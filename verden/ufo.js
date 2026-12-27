@@ -114,12 +114,13 @@ export class Ufo {
   show(on) { for (const p of this.parts) p.visible = on; }
 
   // come går fra 0 langt borte til 1 rett over spot. beam er styrken på strålen. away er 1 når skipet har skutt av gårde.
-  update(time, { spot, ground, come, beam, away = 0 }) {
+  // up er hvor mye høyere den henger når det skjer høyt over bakken.
+  update(time, { spot, ground, come, beam, away = 0, up = 0 }) {
     this.show(come > 0);
     if (!come) return;
     const u = 1 - (1 - come) ** 2;
     const mix = THREE.MathUtils.lerp;
-    this.ufo.position.set(spot.x + mix(-24, 0, u), mix(52, HIGH, u) + 0.25 * Math.sin(time * 1.1), spot.y + mix(-150, 0, u));
+    this.ufo.position.set(spot.x + mix(-24, 0, u), up + mix(52, HIGH, u) + 0.25 * Math.sin(time * 1.1), spot.y + mix(-150, 0, u));
     this.ufo.rotation.set(0.2 * (1 - u), time * 0.1, -0.16 * (1 - u));
     if (away > 0) {
       this.ufo.position.add(new THREE.Vector3(60, 210, -240).multiplyScalar(away));
@@ -129,6 +130,7 @@ export class Ufo {
     this.halo.quaternion.copy(this.ufo.quaternion);
     this.column.position.set(spot.x, ground, spot.y);
     this.beam.material.uniforms.uFoot.value.copy(this.column.position);
+    this.column.scale.y = Math.max(0.1, (up + HIGH - ground) / HIGH); // fra der dere står og opp til skipet
     this.column.visible = beam > 0;
     this.uniforms.uBeam.value = beam;
     this.on.value = beam;

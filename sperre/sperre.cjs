@@ -143,6 +143,13 @@ async function guided(root) {
   console.log(`Mango: viser vei på ${maps.length - left.length} av ${maps.length} baner`);
 }
 
+// Kan man komme bort til alt man skal hente? Møbler og ting står på nye steder hver gang, så hver bane prøves med flere oppsett.
+async function reachable(root) {
+  const said = await run(root, ['martins-kart', 'havet', 'oya', 'bum', 'kopiene', 'romskip', 'arena'].map((map) => [map, 'blind/fremme.cjs', [map, 4], 170]));
+  for (const s of said) if (!/^GRØNT/m.test(s.text) || /^RØDT/m.test(s.text)) stop('Fremme', s.text.match(/^RØDT.*/m)?.[0].slice(5) ?? `${s.name}: ${s.text.trim().slice(-200)}`);
+  console.log(`Fremme: alt kan nås på ${said.filter((s) => /^GRØNT/m.test(s.text) && !/^RØDT/m.test(s.text)).length} av ${said.length} baner`);
+}
+
 (async () => {
   const start = Date.now();
   git('fetch', '-q', 'origin', 'main');
@@ -157,6 +164,7 @@ async function guided(root) {
     pictures(dir, old, path.join(out, 'ark.jpg'));
     await play(tree(now), out);
     await guided(tree(now));
+    await reachable(tree(now));
     if (look.length) console.log(`SE PÅ ${out}/ark.jpg: ${look.join(', ')}`);
     fs.rmSync(path.join(STORE, 'tre'), { recursive: true, force: true });
     fs.writeFileSync(path.join(out, 'svar.json'), JSON.stringify({ now, before, tree: git('rev-parse', `${now}^{tree}`), red, look }, null, 1));

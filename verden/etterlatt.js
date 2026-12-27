@@ -16,7 +16,7 @@ const LEFT = {
     { kind: 'acorn', at: 0.48, text: "Pip's little hat.\nI'm coming!" },
   ],
   // Blomsten ligger i gresset i sola, like ved der du kommer ut. Brillene ligger på gulvet i et av husene. Etterpå lurer Mango på hvem du snakker med.
-  bum: [{ kind: 'flower', at: 0.07, text: "Kiki's flower!", memory: true, big: 1.7, near: 2.6, glow: 1.6 }, { kind: 'glasses', house: true, text: "Pip's glasses!", memory: true, after: 'Who are you talking to?' }],
+  bum: [{ kind: 'flower', at: 0.07, text: "One more flower.\nKiki was here!", memory: true, big: 1.7, near: 2.6, glow: 1.6 }, { kind: 'glasses', house: true, text: "Pip's glasses!", memory: true, after: 'Who are you talking to?' }],
 };
 const BIG = 1.35;   // litt større enn i virkeligheten, så de synes i mørket
 const FOUND = 2.6;  // så nær må du være, i meter
@@ -97,7 +97,7 @@ export class LeftBehind {
     const way = route(bane, cell(game.head), at ? cell(at) : this.gate);
     if (!way.length) return; // du er i lufta eller oppe på noe. Prøv igjen
     this.pointed = now;
-    this.hands.show(along(bane, way));
+    this.hands.show(along(bane, way).filter((_, i) => i % 4 < 2)); // et par her og der er nok, for Mango viser også vei
   }
 
   // Ser du rett på den, og er det ingen vegg imellom?
@@ -111,7 +111,7 @@ export class LeftBehind {
 
   update(delta) {
     const { game } = this.quest;
-    if (this.hands) { this.point(); this.hands.update(); }
+    if (this.hands) { this.point(); if (!this.quest.way?.tells) this.hands.update(); }
     if (this.echo > 0 && (this.echo -= delta) <= 0) this.far();
     for (const trace of this.traces) {
       const { position: p } = trace.mesh;

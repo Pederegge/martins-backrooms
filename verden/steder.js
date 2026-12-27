@@ -87,6 +87,7 @@ export function sinkPearls(bane, random = Math.random) {
   const cell = (from, to) => from + Math.floor(random() * (to - from + 1));
   const clear = (at, list, far) => list.every((o) => Math.hypot(o.x - at.x, o.y - at.y) >= far);
   const [pearls, springs] = [all('perle'), all('bobler')];
+  pearls.at(-1).borne = true; // den siste henger foran munnen på ålen, se Dive i hav.js, så her skal det ikke lyse
   const spread = (many, taken, fits) => {
     const spots = [];
     for (let i = 0; i < 300 && spots.length < many; i++) {

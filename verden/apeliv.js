@@ -2,6 +2,7 @@
 // plukker i pelsen til hverandre og dunker seg på brystet. Når noen ber dem gå et sted, går de dit, og finner på noe der også.
 // Brukes i jungelen i starten, i arenaen og hjemme igjen til slutt.
 import * as THREE from 'three';
+import { chuckle } from './venneprat.js';
 import { Chimp, bodyOf } from './ape.js';
 import { wear } from './pynt.js';
 import { Spring } from '../monstre/fjaer.js';
@@ -123,6 +124,7 @@ export class Mate {
       if (now < spoke.at) spoke.at = -99; // en ny lydklokke
       if (now - spoke.at < (name === spoke.name ? 2 : 1) * CHATTER) return;
       Object.assign(spoke, { at: now, name });
+      if (chuckle(this, name)) return;
     }
     this.sound?.from(name, [this.x, this.chimp.ground + 0.7, this.z], { level, rate: this.rate, reach: 4 });
   }

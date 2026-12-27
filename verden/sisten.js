@@ -161,7 +161,7 @@ const PAINT = '#3dffe6';
 export class Tag extends Squad {
   constructor(chapter) {
     const { game, group, bane } = chapter;
-    super(game, group, { count: chapter.stump?.friends ? FEWER : PALS, door: { x: CAMP.x, z: CAMP.z + 1 }, Kind: Player, guide: null, blind: (bot, at) => this.veiled(bot, at) });
+    super(game, group, { count: chapter.first ? 0 : chapter.stump?.friends ? FEWER : PALS, door: { x: CAMP.x, z: CAMP.z + 1 }, Kind: Player, guide: null, blind: (bot, at) => this.veiled(bot, at) });
     Object.assign(this, { chapter, bane, ways: new Ways(bane), state: 'leir', left: 0, you: false, first: [], rounds: 0, safe: SAFE, clap: 0, wait: 1 });
     this.gate = bane.things.find((t) => t.type === 'portal');
     this.place.home = { x: CAMP.x, z: CAMP.z, r: 6 };

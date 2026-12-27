@@ -1,5 +1,5 @@
 // Stubben i den store jungelen, der vennene dine holder til. Du kan leke her så lenge du vil. Klatrer du opp på den, kommer UFO-en.
-// Hva den gjør, står i ufojakt.js. Den første gangen skjer det på utsiktspunktet over trekronene i stedet, se utsikt.js.
+// Hva den gjør, står i ufojakt.js. Den første gangen skjer det på toppen av trærne i stedet, se oase.js.
 // Har du sett det før, er vennene borte, og da vil den bare ha deg.
 import { loadApes } from './ape.js';
 import { FRIENDS, Mate } from './apeliv.js';
@@ -20,24 +20,23 @@ import { ground } from './villmark.js';
 export const STUMP = { x: 72, z: 78.4, r: 0.62, tall: 3.2 };
 const POST = { x: 70.6, z: 79.7, turn: 0.87 }; // skiltet står ved siden av, så det ikke er i veien når du klatrer
 const HIDE = 9;                                // så langt unna stubben løper vennene dine
-const TELLS = 14;                              // sekunder i jungelen før du får vite om stubben den første gangen
 const SHOWS = { near: 3.2, after: 5, again: 22, most: 3 }; // Kiki klapper for deg når du har vært så nær i så mange sekunder
 const REST = { x: 73.9, z: 76.6 };             // steinen for dem som ikke kom hjem
 const HOME = { x: 74.6, z: 81.6, r: 3.6 };     // der vennene leker
 const [SEEN_AT, LINED] = [60, 2.2];             // lenger unna tegnes vennene ikke, og så nær har de strek rundt seg
 
 export class Stump extends Raid {
-  // first er sant når du kommer rett fra starten av spillet.
-  constructor(chapter, first = false) {
+  constructor(chapter) {
     const { game, bane, group } = chapter;
     super(game, group, { floor: (x, z) => ground.at(x, z), low: ground.at(STUMP.x, STUMP.z) });
-    Object.assign(this, { chapter, bane, first, time: 0 });
+    Object.assign(this, { chapter, bane, time: 0 });
     this.top = this.low + STUMP.tall;
+    if (chapter.first) { this.away = true; return; } // historien begynner, og da er det på toppen det skjer, se toppen.js
     bane.plant({ x: STUMP.x, z: STUMP.z, r: STUMP.r, top: this.top, stand: true });
     this.build(group);
     // Etterpå bor de som kom hjem, her, og steinen ligger her for de andre.
     const { lost } = gang();
-    if (first || !localStorage.getItem(SEEN)) this.company(group, FRIENDS);
+    if (!localStorage.getItem(SEEN)) this.company(group, FRIENDS);
     else if (wasHome()) {
       this.company(group, FRIENDS.filter((f) => !lost.includes(f.id)));
       if (lost.length) this.stone = new Stone(game, group, { ...REST, y: ground.at(REST.x, REST.z) }, lost.map((id) => FRIENDS[id]), game.quest.claps);
@@ -110,15 +109,12 @@ export class Stump extends Raid {
   }
 
   update(delta) {
+    if (this.away) return;
     const { game, chapter } = this;
     const { head } = game;
     this.time += delta;
     this.prints.update(chapter.night.dark);
     if (!this.on && this.mates.length) this.play(delta);
-    if (this.first) {
-      if (game.me) game.me.legs = true; // beina er dine til de tar dem
-      if (this.time > TELLS && !this.told && !this.on && !chapter.tag.on) { this.told = true; game.say('Climb the stump\nto start the story.', 5); }
-    }
     if (!this.on && !game.trip) {
       if (this.rescued && this.time > 2.5) { game.say(this.whole ? 'All four of us.\nHome.' : `${this.rescued.name} is home.`, 5); this.rescued = null; }
       const who = !chapter.tag.on && this.stone?.update(delta);
@@ -190,8 +186,7 @@ export class Stump extends Raid {
     this.gone = true;
     this.quiet();
     for (const m of [...this.mates]) m.dispose();
-    this.prints.dispose();
+    this.prints?.dispose();
     this.stone?.dispose();
-    if (this.first && this.game.me) this.game.me.legs = false;
   }
 }

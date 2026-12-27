@@ -6,6 +6,9 @@ import { EYES } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
 import { dropFigure, loadFigure } from './figur.js';
 import { apeFile } from './valgt.js';
+import { PowerHelp } from '../verden/evnehjelp.js';
+import { ClimbMarks } from '../verden/klatremerker.js';
+import { KeyShow } from '../verden/knappvis.js';
 import { Coach } from '../verden/trener.js';
 import { underlagAt } from '../verden/underlag.js';
 import { Drops, SURFACE } from '../verden/vann.js';
@@ -118,6 +121,7 @@ export class HuntGame extends FightGame {
     this.scare = null;
     this.monsters = [];
     this.skills = new Skills();
+    this.keyshow = new KeyShow(this); // knappen du skal bruke, på hånden din
     this.bracelet = new Bracelet();
     this.sword = new Sword();
     this.queue = [];    // fiendene i bølgen som ikke har kommet opp ennå
@@ -456,7 +460,7 @@ export class HuntGame extends FightGame {
     if (!this.scare && !this.light) for (const e of this.eels) { const h = e.touch(at, r); if (h && !(hit?.deep > h.deep)) [hit, eel] = [h, e]; }
     if (hit) {
       at.addScaledVector(hit.away, Math.min(hit.deep, SHOVED * delta));
-      if (!this.sore) this.sting(hit, eel);
+      if (!this.sore && !eel.mild) this.sting(hit, eel);
     }
     if (!hit) at.addScaledVector(this.push, delta);
     this.push.multiplyScalar(Math.exp(-2.6 * delta));
@@ -626,8 +630,14 @@ export class HuntGame extends FightGame {
       this.arms.paddling = -12; // så lenge går det før du får høre det igjen
       this.say?.('Long strokes!', 4);
     }
+    const [free, hunted] = [!scare && !trip && !this.light, this.hunters.some((h) => h.state === 'jager')];
     this.coach ??= new Coach(this);
-    this.coach.update(delta, !scare && !trip && !this.light && !this.hunters.some((h) => h.state === 'jager'));
+    this.coach.update(delta, free && !hunted);
+    this.powers ??= new PowerHelp(this);
+    this.powers.update(delta, free && !this.bane.bare && !this.quest?.chapter?.pressUse, hunted);
+    this.prints ??= new ClimbMarks(this);
+    this.prints.update(delta, !scare && (!trip || Boolean(trip.free)) && !this.quest?.chapter?.bodiless, this.coach.teaching);
+    this.keyshow.update(this.light ? 0 : delta, hands, Boolean(scare || trip && !trip.free || this.light));
     for (const [side, h] of Object.entries(hands)) this.fists[side] = h.position.clone().addScaledVector(h.direction, 0.35);
     for (const m of this.monsters) {
       m.voice.update(m.root.position, this.head, { present: m.root.visible && !this.light && !(scare && scare.time > scare.strike + DARKEN), chasing: m.hunter.state === 'jager' });
