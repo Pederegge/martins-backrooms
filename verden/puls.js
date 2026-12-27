@@ -151,7 +151,7 @@ const offset = (step, beat, swing) => ((step % 4) + (step % 2 ? swing : 0)) * be
 
 const decoders = {};
 // 32 kHz sparer en tredjedel av minnet i brillene. Frasene til flukten og lobbyen har ingenting over 10 kHz og klarer seg med mindre.
-const rate = (name) => (/^(fly|hyper|hjem|laas|arena|duell|start|lobby|ro|glad|boss|mon|gjem|gang|ett|kokos|ting|jungel|leik|natt|savn|topp|ufo|tatt|lab)-/.test(name) ? 22050 : 32000);
+const rate = (name) => (/^(fly|hyper|hjem|laas|arena|duell|start|lobby|ro|glad|boss|mon|gjem|gang|ett|kokos|ting|jungel|leik|natt|savn|topp|ufo|tatt|lab|tenk|marsj)-/.test(name) ? 22050 : 32000);
 const files = new Map(); // det som er hentet, brukes om igjen på alle kartene
 
 function fetchSound(name, type) {
@@ -272,7 +272,7 @@ export class Pulse {
       source.stop(at + 2);
     }
     this.playing.clear();
-    if (step > this.step && !this.theme.mild) this.hit('stot', at, [0, 0.2, 0.34, 0.6, 0.7][step]);
+    if (step > this.step && (!this.theme.mild || (this.theme.story && step >= HUNT))) this.hit('stot', at, [0, 0.2, 0.34, 0.6, 0.7][step]);
     this.out.gain.setTargetAtTime(LOUD[step], at, 0.05);
     this.step = step;
     // Kommer du ut igjen fra et trygt sted midt i det siste minuttet, begynner musikken der klokka er.
@@ -322,7 +322,7 @@ export class Pulse {
     const calm = this.song[0].calm;
     const target = calm ? 0 : this.target;
     // Opp går det fort, og aller fortest når noe jager deg. Ned går det sakte.
-    this.danger += (target - this.danger) * (1 - Math.exp(-passed / (target >= 1 ? 0.45 : target > this.danger ? 1.3 : 6)));
+    this.danger += (target - this.danger) * (1 - Math.exp(-passed / (this.theme.leaps ? 0.05 : target >= 1 ? 0.45 : target > this.danger ? 1.3 : 6)));
     if (this.step === RUSH && this.rush === null) this.danger = target; // minuttet er over, så den slipper med en gang
     const d = this.danger;
     const reached = STEPS.reduce((step, { up, down }, i) => (i && d > (i <= this.step ? down : up) ? i : step), 0);
@@ -337,7 +337,7 @@ export class Pulse {
       this.step = wanted;
       this.out.gain.setTargetAtTime(LOUD[wanted], at, 0.3);
     }
-    else if (wanted !== this.step && (wanted >= HUNT || this.step === RUSH || this.beat % (wanted > this.step ? 4 : 8) === 0)) this.move(wanted, at);
+    else if (wanted !== this.step && (wanted >= HUNT || this.step === RUSH || this.beat % (this.theme.leaps ? 1 : wanted > this.step ? 4 : 8) === 0)) this.move(wanted, at);
 
     const { step } = this;
     const n = this.beat++;
@@ -438,7 +438,7 @@ export class Pulse {
 
   drum(at, beat, n, calm, near, tones) {
     const { step } = this;
-    if (this.theme.kit && step < RUSH) return; // temaet har sitt eget trommesett i hands
+    if (this.theme.kit && step < (this.theme.story ? HUNT : RUSH)) return; // temaet har sitt eget trommesett i hands
     if (this.scene?.crash || this.scene?.scene === 'laast') { // paukene følger akkordene
       const [, root] = tones.find(([place]) => place === (n % 16) * 4) ?? [];
       const pauke = n % 4 === 0 && { a: 'a', f: 'a', d: 'a', fis: 'a', e: 'e', c: 'e' }[root];

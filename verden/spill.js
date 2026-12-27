@@ -304,7 +304,7 @@ export class Game {
         world.dispose();
         throw new Error('The game was closed on the way.');
       }
-      if (travelling.target.mist) carried = this.sound?.carry();
+      if (travelling.target.mist || travelling.target.marched) carried = this.sound?.carry();
       this.close();
       bane.freeze(); // det kan være det samme rommet på nytt
     }
@@ -328,7 +328,7 @@ export class Game {
     this.context ??= new AudioContext();
     if (!this.asleep || !travelling) this.context.resume();
     this.sound = new Soundscape(this.context, bane, carried);
-    if (carried) this.sound.shine('stor', LINGER);
+    if (carried && !travelling.target.marched) this.sound.shine('stor', LINGER); // marsjen inn i arenaen går bare videre
     if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
     this.humming = new Map(); // lyden fra portalene som er åpnet her
     // Fortsetter du en tur forbi rommene, er nøkkelen alt laget, og da står porten der åpen.

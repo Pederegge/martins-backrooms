@@ -10,7 +10,7 @@ const ALARM = 0.2;
 const TORN = 2.6;       // taket rives av
 const STORM = 1.5;      // vaktene kommer inn
 const CUFFS = 9.2;
-const PUSH = 10.6;      // ringen strammes, og de driver dere av gårde
+export const PUSH = 10.6;      // ringen strammes, og de driver dere av gårde
 const GONE = 13.2;      // det blir mørkt, og du er i arenaen
 const ROSE = 2.6;       // sekunder kjempene bruker på å reise seg
 const SIZE = 6.5;
@@ -98,6 +98,7 @@ export class Arrest {
     this.giants = new Giants(this.group, quest.game, AROUND.length);
     this.guards = [];
     Object.assign(this, { doors, free });
+    quest.game.sound.score?.heart('innmarsj'); // marsjen lastes mens alarmen går
     loadGuards().then(({ f }) => { if (!this.gone) this.enlist(f); }).catch((error) => { console.error(error); });
     const steel = new THREE.MeshBasicMaterial({ color: '#8dffd2' });
     this.cuffs = { L: null, R: null };
