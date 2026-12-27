@@ -1,5 +1,5 @@
-// Vennene snakker apespråk: ett rop fra en ekte ape for hver stavelse, i takt med replikken, og ordene i en liten boble over hodet. De ler også, hver med sin egen latter.
-// Bare ekte opptak, aldri datastemmer (Peder 27.12.2026). Lydene er apesprak.mp3, laget av apesprak_spill.py, og venn-<hvem>-latter<nr>.mp3.
+// Vennene snakker apespråk: hver har tre eller fire korte lyder, stemt til samme tone, som går i en liten melodi mens ordene skrives ut i en boble over hodet. De ler også, hver med sin egen latter.
+// Bare ekte opptak, aldri datastemmer (Peder 27.12.2026). Lydene er apesprak2.mp3, laget av apesprak2.py, og venn-<hvem>-latter<nr>.mp3.
 // chatter(game, vennen, 'hei'), eller chatter(game, 'pip', 'hei', stedet). Med 'deg' kommer det fra din egen munn, uten boble.
 import * as THREE from 'three';
 import { load } from './lyd.js';
@@ -12,12 +12,12 @@ const LINES = {
   kiki: { hei: ['There you are!'], jubel: ['Again! Again!', 'Did you see that?'], kom: ['Catch me!', 'Come on, jump!'], undring: ['So pretty.'], redd: ['I do not like this.'], hjelp: ['Do not let go!'] },
   deg: { jubel: ['Woo hoo!'], undring: ['Wow!'], redd: ['No, no, no!'], hjelp: ['Kiki!'] },
 };
-const MOODS = { hei: [1, 1], jubel: [1.1, 0.9], kom: [1.05, 0.95], undring: [0.92, 1.25], redd: [1.15, 0.85], hjelp: [1.2, 0.85] }; // hvor lyst, og hvor lang tid
-// Hvor i lydfila de er, sekunder mellom stavelsene, og hvor lenge et rop og det lange ropet til slutt varer.
-const FILE = 'apesprak';
-const [CUTS, CUT, CALL] = [6, 0.4, 1.2];
-const VOICES = { pip: { from: 0, beat: 0.12, long: 0.1, end: 0.35 }, bo: { from: 3.6, beat: 0.18, long: 0.2, end: 0.92 }, kiki: { from: 7.2, beat: 0.2, long: 0.31, end: 0.78 }, deg: { from: 10.8, beat: 0.14, long: 0.14, end: 0.53 } };
-const TUNES = [[0.88, 1.12, 1, 1.25], [1, 0.9, 1.2, 1.1], [1.2, 1, 1.12, 0.88], [1, 1.25, 0.94, 1.12]];
+// Melodien i halvtoner, og hvor lang tid hver stavelse får.
+const MOODS = { hei: [[0, 2, 0, 4, 2, 5], 1], jubel: [[0, 4, 7, 4, 9, 7, 12], 0.92], kom: [[0, 0, 5, 0, 7, 5], 0.95], undring: [[0, 2, 4, 7, 9], 1.3], redd: [[5, 6, 5, 8, 6, 9], 0.78], hjelp: [[7, 9, 7, 12], 0.8] };
+// I lydfila har hver ape fire plasser til stavelser og så ett rop til slutt. beat er sekunder mellom stavelsene, end er hvor lenge ropet varer.
+const FILE = 'apesprak2';
+const [CUTS, CUT, CALL] = [4, 0.25, 0.65];
+const VOICES = { pip: { place: 0, beat: 0.1, end: 0.22 }, bo: { place: 1, beat: 0.17, end: 0.49 }, kiki: { place: 2, beat: 0.13, end: 0.2 }, deg: { place: 3, beat: 0.14, end: 0.13 } };
 const COLOUR = { pip: '#d9a066', bo: '#e2603c', kiki: '#ff86ad' };
 const LEVEL = { pip: 1, bo: 1.15, kiki: 1, deg: 0.6, mango: 0.8 };
 const [SAME, ANY] = [1.8, 0.7]; // så mange sekunder mellom hver gang den samme sier noe, og mellom to forskjellige. Rop om hjelp kommer alltid
@@ -50,25 +50,29 @@ function laugh(sound, who, at) {
   return true;
 }
 
-// Ropene for en replikk: når de kommer, hvor i fila de er, og hvor lyse de er.
+// Lydene for en replikk: når de kommer, hvor i fila de er, og hvor lyse de er. words er når hvert ord begynner, så teksten kan følge med.
 export function phrase(who, text, what) {
-  const { from, beat, long, end } = VOICES[who];
-  const [tone, slow] = MOODS[what];
-  const tune = pick(TUNES);
-  const calls = [];
-  let at = 0;
-  let n = 0;
-  for (const word of text.split(/\s+/)) {
+  const { place, beat, end } = VOICES[who];
+  const [tune, slow] = MOODS[what];
+  const from = place * (CUTS * CUT + CALL);
+  const key = 0.97 + 0.06 * Math.random();
+  const step = beat * slow;
+  const [calls, words] = [[], []];
+  let [at, n, last] = [0, 0, -1];
+  for (const word of text.split(' ')) {
+    words.push(at);
     const beats = Math.max(1, (word.replace(/e\b/i, '').match(/[aeiouy]+/gi) ?? []).length);
     for (let i = 0; i < beats; i++, n++) {
-      const rate = tone * tune[n % tune.length] * (0.98 + 0.04 * Math.random());
-      calls.push({ at, from: from + CUT * Math.floor(Math.random() * CUTS), long, rate });
-      at += beat * slow;
+      last = (last + 1 + Math.floor(Math.random() * (CUTS - 1))) % CUTS; // aldri den samme to ganger på rad
+      const rate = key * 2 ** (tune[n % tune.length] / 12);
+      calls.push({ at, from: from + last * CUT, long: CUT, rate, bend: i === beats - 1 ? 1.12 : 0.95, level: i ? 0.8 : 1 });
+      at += step;
     }
-    at += (/[.!?,]$/.test(word) ? 0.16 : 0.05) * slow;
+    at += step * (/[.!?,]$/.test(word) ? 1.3 : 0.35);
   }
-  if (/[!?]$/.test(text)) { calls.push({ at, from: from + CUTS * CUT, long: end, rate: tone }); at += end / tone; }
-  return { calls, long: at + 0.1 };
+  const talk = at;
+  if (/[!?]$/.test(text)) { calls.push({ at, from: from + CUTS * CUT, long: end, rate: key, bend: 1, level: 1 }); at += end; }
+  return { calls, words, talk, long: at + 0.1 };
 }
 
 function speak(sound, who, { calls, long }, at) {
@@ -83,7 +87,9 @@ function speak(sound, who, { calls, long }, at) {
     sound.listen(long);
     calls.forEach((c, i) => {
       const source = new AudioBufferSourceNode(context, { buffer, playbackRate: c.rate });
-      source.connect(gain);
+      source.playbackRate.setValueAtTime(c.rate, start + c.at);
+      source.playbackRate.linearRampToValueAtTime(c.rate * c.bend, start + c.at + c.long / c.rate);
+      source.connect(new GainNode(context, { gain: c.level })).connect(gain);
       source.start(start + c.at, c.from, c.long);
       if (i === calls.length - 1) source.onended = () => { gain.disconnect(); way.disconnect(); };
     });
@@ -91,7 +97,7 @@ function speak(sound, who, { calls, long }, at) {
 }
 
 // Bobla med ordene. Det er bare én, og den hører til den som snakket sist.
-const [WIDE, TALL] = [512, 128];
+const [WIDE, TALL] = [640, 128];
 class Bubble {
   constructor() {
     const canvas = Object.assign(document.createElement('canvas'), { width: WIDE, height: TALL });
@@ -104,8 +110,17 @@ class Bubble {
     this.left = 0;
   }
 
-  show(who, text, mate, seconds) {
-    const { pen } = this;
+  show(who, text, mate, seconds, words) {
+    Object.assign(this, { who, words, text: text.split(' '), shown: 0, mate, left: seconds, time: 0 });
+    this.draw(1);
+    mate.chimp.root.parent?.add(this.sprite);
+  }
+
+  // Tegner de første ordene. Bobla er like stor hele tiden.
+  draw(count) {
+    const { pen, who } = this;
+    const text = this.text.join(' ');
+    this.shown = count;
     pen.clearRect(0, 0, WIDE, TALL);
     pen.font = '700 50px ui-rounded, system-ui, sans-serif';
     pen.textAlign = 'center';
@@ -123,10 +138,9 @@ class Bubble {
     pen.fillStyle = '#fdf8ea';
     pen.fill();
     pen.fillStyle = '#2a2018';
-    pen.fillText(text, WIDE / 2, 52, WIDE - 56);
+    pen.textAlign = 'left';
+    pen.fillText(this.text.slice(0, count).join(' '), x + 26, 52);
     this.map.needsUpdate = true;
-    Object.assign(this, { mate, left: seconds, time: 0 });
-    mate.chimp.root.parent?.add(this.sprite);
   }
 
   update(delta, head) {
@@ -135,11 +149,13 @@ class Bubble {
     this.time += delta;
     const { chimp } = this.mate;
     if (this.left <= 0 || !chimp.root.parent || !chimp.root.visible) { this.left = 0; this.sprite.removeFromParent(); return; }
+    const count = this.words.filter((at) => at <= this.time).length;
+    if (count > this.shown) this.draw(count);
     const { root } = chimp;
     const { sprite } = this;
     const pop = THREE.MathUtils.smoothstep(this.time, 0, 0.16);
     const far = Math.hypot(root.position.x - head.x, root.position.z - head.z);
-    const size = THREE.MathUtils.clamp(far * 0.3, 0.6, 2.2) * (0.7 + 0.3 * pop); // like lett å lese når den er et stykke unna
+    const size = THREE.MathUtils.clamp(far * 0.375, 0.75, 2.75) * (0.7 + 0.3 * pop); // like lett å lese når den er et stykke unna
     sprite.scale.set(size, size * TALL / WIDE, 1);
     sprite.position.set(root.position.x, root.position.y + 1.28 * root.scale.y, root.position.z);
     sprite.material.opacity = pop * THREE.MathUtils.smoothstep(this.left, 0, 0.2);
@@ -165,7 +181,7 @@ export function chatter(game, who, what, at = null) {
     if (SPEAKS) speak(sound, name, said, place);
     else if (what === 'redd') sound.from('sjimp-klynk2', place, { level: 0.8, rate: { pip: 1.2, bo: 0.88, kiki: 1.08, deg: 1 }[name], reach: 5 });
     if (what === 'hjelp') sound.from(SCREAM, place, { level: 0.8, rate: { pip: 1.2, bo: 0.88, kiki: 1.08, deg: 1 }[name], reach: 5 });
-    if (mate) (bubble ??= new Bubble()).show(name, text, mate, said.long + STAYS);
+    if (mate) (bubble ??= new Bubble()).show(name, text, mate, said.long + STAYS, said.words);
   }
   (mate?.chimp ?? game.me)?.alive?.say(0.9);
   return true;
