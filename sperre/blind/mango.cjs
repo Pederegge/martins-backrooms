@@ -3,7 +3,7 @@
 const { open } = require('../lib.cjs');
 const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip: 2, ruinbyen: 3 }; // så mye skal den finne
 (async () => {
-  const [map, seed = 1, most = process.argv[2] === 'martins-kart' ? 360 : 260] = process.argv.slice(2); // i labyrinten går den helt til porten etter Kiki
+  const [map, seed = 1, most = process.argv[2] === 'martins-kart' ? 560 : 260] = process.argv.slice(2); // i labyrinten går den helt til porten etter Kiki. Det tar rundt 355 s når alt går bra
   const first = map === 'martins-kart';
   const s = await open(first ? { fresh: true, seed: +seed } : { map, seed: +seed });
   await s.run(3);
@@ -57,7 +57,7 @@ const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip:
   }, map);
   const began = Date.now();
   let got = 0, last = '';
-  while (Date.now() - began < 120000 && await s.ev(() => T.t) < most) {
+  while (Date.now() - began < 240000 && await s.ev(() => T.t) < most) {
     await s.run(6);
     const now = await s.ev(() => ({ got: T.got(), t: Math.round(T.t), at: T.game.head.toArray().map(Math.round).join(), goal: T.game.quest.help.goal?.toArray().map(Math.round).join() }));
     got = now.got;
