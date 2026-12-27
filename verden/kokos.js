@@ -536,7 +536,7 @@ export class Coconuts {
     game.camera.far = FAR;
     game.camera.updateProjectionMatrix();
     bane.game = game;
-    bane.eyes = () => (this.safe ? Math.max(game.head.y, (this.stood ?? -Infinity) + 0.45) : Infinity);
+    bane.eyes = () => (this.safe ? Math.max(game.aloft, (this.stood ?? -Infinity) + 0.45) : Infinity);
     this.usual = game.me?.figure.light;
     if (game.me) { game.me.figure.light = outside; game.me.figure.samples = null; }
     this.group = new THREE.Group();

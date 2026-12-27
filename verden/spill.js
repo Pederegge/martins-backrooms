@@ -331,6 +331,10 @@ export class Game {
     return (this.bane.groundAt?.(x, z) ?? 0) - (water ? POOL : 0) + EYES - eyes;
   }
 
+  // Øynene slik de teller når det avgjøres hva du står på. Bøyer du deg, eller lander på huk, er dekket fortsatt under deg:
+  // det er kroppen som avgjør, der den var da bildet begynte, så du ikke faller tvers igjennom i stor fart.
+  get aloft() { return Math.max(this.head.y, this.body.position.y + (this.standing ?? EYES) - EYES + 0.45); }
+
   // Er øynene under vannflaten?
   get under() { return this.water.under; }
 

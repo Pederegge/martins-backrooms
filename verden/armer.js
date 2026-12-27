@@ -22,6 +22,12 @@ const BRISK = [0.8, 2.2];  // rolige tak bygger ikke fart, så du fortsatt kan g
 const REST = 1.1;         // sekunder uten nytt tak før rytmen går tapt
 const ROLL = [6, 1.35];   // så fort mister du farten når du bare glir: etter ett rolig drag, og når du har fått opp rytmen
 const LULL = [0.55, 0.8];   // sekunder uten nytt tak før du bremser, også når du hadde rytmen inne
+const STOPS = 9;          // så fort stopper du når armene ikke er på vei til et nytt tak
+const COAST = 0.12;       // så lenge etter at en hånd svingte fram, regnes du for å være på vei videre, i sekunder
+const SWINGS = 0.7;       // så fort svinger en hånd som skal fram til neste tak, i meter i sekundet
+const NIGH = 0.6;         // så nær bakken er du fortsatt på den når du verken hopper eller faller fra en kant, i meter
+const DIPS = 0.3;         // så mye følger du bakken ned uten å falle
+const DOWNHILL = 3;       // og så fort, i meter i sekundet
 const BRAKE = 14;         // og når en hånd holdes i ro mot bakken
 const PLANTED = 0.1;      // så lenge må den ha vært i ro, i sekunder
 const DRAGS = [5, 1];     // så mye holder en hånd igjen når den drar saktere enn du glir: uten og med rytmen inne
@@ -198,6 +204,8 @@ export class Arms {
     this.idle = 9;        // sekunder siden sist svømmetak
     this.paddling = 0;    // så lenge du har hundesvømt, i sekunder
     this.rhythm = 0;      // 0 til 1. Bygges opp av tak på rad, og gjør at du går fortere og fortere
+    this.coast = 0;       // over 0 når en hånd er på vei fram til neste tak
+    this.airborne = false; // du hoppet og har ikke landet
     this.rested = 9;      // sekunder siden sist tak
     this.working = 0;     // så lenge du har dratt deg fram uten å få opp farten
     this.backing = 0;     // over 0 når du rygger, i sekunder
@@ -269,6 +277,8 @@ export class Arms {
     this.rested += delta;
     if (this.rested > REST) this.rhythm = Math.max(0, this.rhythm - delta * 1.2);
     let still = 0;
+    this.coast = Math.max(0, this.coast - delta);
+    if (grounded && this.velocity.y <= 0.01) this.airborne = false;
     let dragging = false;
     for (const side of ['L', 'R']) {
       const hand = this.hands[side];
@@ -283,6 +293,7 @@ export class Arms {
         v.subVectors(from, hand.last).divideScalar(delta).applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
         if (v.length() > WILD) v.set(0, 0, 0);
         hand.speed.lerp(v, 0.6);
+        if (hand.speed.dot(front) > SWINGS) this.coast = COAST;
       }
       hand.last = from;
       const at = long.applyMatrix4(matrix);
@@ -394,14 +405,18 @@ export class Arms {
     else if (raw > 0.7) this.paddling += delta;
     if (swimming && !grips) this.swim(delta, stroke, lifts.length ? Math.min(...lifts) : 0, above, busy);
     else {
-      const stands = grounded || prop || this.propped;
-      if (stands) this.flung = 0;
+      if (grounded || prop || this.propped) this.flung = 0;
+      // Over en dump eller nedover en bakke er du et øyeblikk like over bakken. Du er like fullt på den.
+      const over = low - base;
+      const follows = !grounded && !prop && !this.propped && !swimming && !this.airborne && !this.flung && glide.y <= 0 && over < DIPS;
+      const stands = grounded || prop || this.propped || (!swimming && !this.airborne && !this.flung && glide.y <= 0 && over < NIGH);
       // Har du nettopp sluppet et tau, flyr du videre med den farten.
       const top = Math.max(this.flung, this.boost > 1 ? FASTEST * this.boost : FASTEST + FLYING * this.rhythm); // superfarten er rask nok fra før
       let f = glide.x * front.x + glide.z * front.z;
       let s = glide.x * front.z - glide.z * front.x;
       // Hånden som drar mest, bestemmer. Drar du saktere enn du alt glir, glir du videre.
-      const roll = THREE.MathUtils.lerp(ROLL[0], ROLL[1], smooth(this.rhythm, 0.1, 0.6) * (1 - smooth(this.rested, ...LULL)));
+      // Farten holder bare så lenge armene er på vei til et nytt tak. Løfter du hendene eller lar dem henge, stopper du.
+      const roll = this.coast ? THREE.MathUtils.lerp(ROLL[0], ROLL[1], smooth(this.rhythm, 0.1, 0.6) * (1 - smooth(this.rested, ...LULL))) : STOPS;
       const holding = dragging && ahead < f ? THREE.MathUtils.lerp(...DRAGS, this.rhythm) : 0;
       const slow = Math.exp(-(!stands ? 0 : still && !(ahead > f * 0.5) ? BRAKE : roll + holding) * delta);
       f = ahead > Math.max(f, LEAST) ? ahead : f * slow;
@@ -416,11 +431,12 @@ export class Arms {
       if (fast > top) { glide.x *= top / fast; glide.z *= top / fast; }
       if (leap) {
         glide.y = (jump ? PRESSED_UP : Math.min(HIGHEST, down * 0.9)) * Math.sqrt(this.boost);
-        this.leapt = true;
+        this.leapt = this.airborne = true;
         this.jumps = (this.jumps ?? 0) + 1; // telles i oppgaver.js
         this.propped = false;
       } else if (swimming && jump) this.surge(above);
       else if (swimming && above < 0.05) glide.y = Math.max(glide.y * Math.exp(-2.5 * delta), Math.min(2, haul)); // vannet bærer deg også når du holder i noe
+      else if (follows) glide.y = -Math.min(DOWNHILL, over / delta);
       else if (!grounded || glide.y > 0) glide.y = Math.max(-FALLS, glide.y - GRAVITY * delta);
     }
     this.move.copy(glide).multiplyScalar(delta);
