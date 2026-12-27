@@ -64,7 +64,7 @@ export function tell(game, name, { mates = null } = {}) {
 export function hush(game) {
   const { mate } = game;
   if (!mate?.tale) return;
-  Object.assign(mate, { tale: null, mood: null, later: null });
+  Object.assign(mate, { tale: null, mood: null, queue: [], busy: 0 });
   game.noteLeft = Math.min(game.noteLeft, 0.2);
   mate.silence();
 }

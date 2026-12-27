@@ -26,12 +26,12 @@ const WORDS = {
   'Follow your friend!': 'Follow our friend!',
   '1 stone left.\nFree your friend!': '1 stone left.\nFree our friend!',
   'Home. Alone.': 'Home.\nJust you and me.',
+  'You can not move.': 'Oh no!\nYou can not move!',
+  'Your legs ...': 'Oh no.\nYour legs ...',
 };
-// På operasjonsbordet er det for skummelt for papegøya. Det er det du selv som tenker.
-const THOUGHTS = { 'You can not move.': 'I can not move.', 'Your legs ...': 'My legs ...' };
-// Beskjeder fra selve spillet, og replikker fra andre, sies ikke av papegøya.
-const NOT_MINE = /^“|^Help me!$| to skip$|^You are the OWNER|^Name tag|did not load|^Look up and push|^V up, C down/;
-// Mango sier det som forklarer noe, og bare første gang på denne enheten. Resten står også i bobla til Mango, men uten lyd, så det ikke blir mas. Bare poengene er tekst for seg selv.
+// Alle beskjeder og tanker kommer fra Mango (Peder 27.12.2026). Bare det de andre sier selv, står i anførselstegn uten Mango.
+const NOT_MINE = /^“|^Help me!$|^You are the OWNER|^Name tag|did not load/;
+// Mango prater høyt når det forklarer noe, og bare første gang på denne enheten. Har du hørt det før, holder den bare fram bobla.
 const HELPS = /\b(find|follow|look|stay|swim|hide|throw|shoot|swing|pull|take|climb|open|keep|free|squeeze|grab|eat|get|steer|dodge|duck|click|hold|touch|protect|save|run to|hit|use|press|space|needs?|remember|locked in|one house|that is you|going down|sleeps|know where|found you|lost|trap|home|catch|wait|back to)\b/i;
 const SCORE = /[+-]\d|points/;
 const HEARD = 'chimps.mango';          // det den har forklart
@@ -42,10 +42,8 @@ const DANGER = /\bRUN\b|HOLD ON|Hurry|^Shock/;
 
 export function voiceOf(text, game) {
   if (!COMPANION || NOT_MINE.test(text) || game.quest?.chapter?.disguised) return { who: null, text };
-  if (THOUGHTS[text]) return { who: 'deg', text: THOUGHTS[text] };
-  const said = WORDS[text] ?? text.replace('\nYou are alone.', '\nIt is just us now.');
-  if (game.mate && !game.mate.wants(text)) return SCORE.test(text) ? { who: null, text } : { who: 'fugl', text: said, soft: true };
-  return { who: 'fugl', text: said };
+  if (SCORE.test(text)) return { who: null, text }; // poeng er en tavle, ikke noe noen sier
+  return { who: 'fugl', loud: game.mate?.wants(text) ?? true, text: WORDS[text] ?? text.replace('\nYou are alone.', '\nIt is just us now.') };
 }
 
 const [SMALL, SIZE] = [0.38, 0.62];    // på skulderen, og når den snakker. Modellen er en halv meter høy
@@ -74,7 +72,8 @@ const DITTIES = [
 ];
 const [CALM, SOFT] = [[45, 100], 0.4]; // så mange sekunder med ro før den plystrer for seg selv, og hvor svakt
 const LATE = 2.5;                      // så mange sekunder for sent kan den begynne
-const KEEPS = 5;                        // så mange sekunder er en beskjed verdt å vente på
+const [KEEPS, QUEUE] = [5, 2];          // så mange sekunder er en beskjed verdt å vente på, og så mange kan vente
+const [LINGER, GLIMPSE] = [1, 0.9];     // så lenge står en setning etter at den er sagt, og så lenge står en beskjed uten prat, før den neste kommer
 const HUSH = 1;                        // minst så mange sekunder mellom hver gang den lager lyd
 const [WIDE, TALL, LINE] = [1024, 256, 76];
 const PLATE = [18, 16, 13];
@@ -201,6 +200,8 @@ export class Companion {
     this.group.add(this.air);
     this.seen = { value: new THREE.Vector4(9999, 9999, 9999, 0) }; // hvor langt hver linje er skrevet, og hvor den første begynner
     this.span = { value: new THREE.Vector2() };
+    this.queue = [];    // beskjeder som venter
+    this.busy = 0;      // så lenge er den opptatt med det den sier
     this.out = 0;       // fra 0 på skulderen til 1 på bobla
     this.time = 0;
     this.heading = 0;
@@ -286,11 +287,11 @@ export class Companion {
   }
 
   // Tegner bobla. Svarer nei når teksten ikke er papegøyas eller dine tanker, og da tegnes den som før.
-  tell(pen, { who, text, soft = false }) {
+  tell(pen, { who, text, loud = true }) {
     this.seen.value.set(9999, 9999, 9999, 0);
     this.lines = null;
     this.who = who;
-    this.soft = soft;
+    this.busy = 0;
     if (!who) return false;
     const lines = text.split('\n');
     const mine = who === 'fugl';
@@ -327,8 +328,6 @@ export class Companion {
       pen.restore();
     });
     if (!mine) return true;
-    this.perch = [((left + 78) / WIDE - 0.5) * 1.1, (tall / 2 / TALL) * 0.275];
-    if (soft) { Object.assign(this, { excited: false, danger: false, chat: 0 }); return true; }
 
     // Er det fare, eller har du nettopp hørt det samme, står alt der med en gang.
     const { game } = this;
@@ -336,14 +335,16 @@ export class Companion {
     const again = text === this.last && this.time - this.said < 25;
     Object.assign(this, { last: text, said: this.time, spoke: this.time, spoken: 0, letters: text.replace('\n', '').length, danger });
     this.excited = text.includes('!') || danger;
-    this.chat = danger || again ? 0 : this.letters / LETTERS;
+    this.perch = [((left + 78) / WIDE - 0.5) * 1.1, (tall / 2 / TALL) * 0.275];
+    this.chat = danger || again || !loud ? 0 : this.letters / LETTERS;
+    this.busy = this.time + (this.chat ? this.chat + LINGER : GLIMPSE); // før dette kommer ingen annen beskjed oppå
     if (this.chat) {
       this.lines = lines.map((line, i) => ({ start: (WIDE - widths[i] * squeeze) / 2, at: Array.from({ length: line.length + 1 }, (_, k) => pen.measureText(line.slice(0, k)).width * squeeze) }));
       this.span.value.set(left + 12, left + wide - 12);
       this.seen.value.w = first;
       this.write();
     }
-    this.call(game, danger ? 'redd' : this.chat ? text : 'hei');
+    if (danger || loud) this.call(game, danger ? 'redd' : this.chat ? text : 'hei');
     return true;
   }
 
@@ -419,19 +420,25 @@ export class Companion {
     this.sing(game, this.phrase(text));
   }
 
-  // Forteller den, venter andre beskjeder til den er ferdig. Bare den siste tas vare på, og ikke lenge. Fare og det andre sier, kommer med en gang.
+  // Den sier én ting om gangen. Er den midt i noe, venter det neste, men ikke lenge. Fare og det andre sier, kommer med en gang.
   holds(text, seconds) {
-    if (!this.tale || text === this.must || DANGER.test(text) || NOT_MINE.test(text)) return false;
-    this.later = { text, seconds, at: this.time };
+    if (!COMPANION || this.broken || text === this.must || DANGER.test(text) || NOT_MINE.test(text)) return false;
+    if (!this.tale && (this.time >= this.busy || !(this.game.noteLeft > 0))) return false;
+    if (text === this.saying && !this.tale) return true; // den sier det akkurat nå
+    if (SCORE.test(text)) return true; // poengene ser du på tavla
+    this.queue = [...this.queue.filter((m) => m.text !== text), { text, seconds, at: this.time }].slice(-QUEUE);
     return true;
   }
 
-  // Rekka er ferdig.
-  told() {
-    const { later } = this;
-    Object.assign(this, { tale: null, mood: null, later: null });
-    if (later && this.time - later.at < KEEPS) this.game.say(later.text, later.seconds);
+  // Er den ferdig med det forrige? Da kommer det neste som fortsatt er verdt å høre.
+  next() {
+    if (this.tale || !this.queue.length || (this.time < this.busy && this.game.noteLeft > 0)) return;
+    const { text, seconds, at } = this.queue.shift();
+    if (this.time - at < KEEPS) this.game.say(text, seconds);
   }
+
+  // Rekka er ferdig.
+  told() { Object.assign(this, { tale: null, mood: null }); }
 
   // Stopper lyden midt i. Brukes når noe skjer som er viktigere enn det den sier.
   silence() {
@@ -489,6 +496,7 @@ export class Companion {
     if (!COMPANION || this.broken) return;
     try {
       if (this.tale && !this.game.light && !this.tale.update(delta)) this.told();
+      this.next();
       this.move(delta);
     } catch (error) {
       this.broken = true;
@@ -505,14 +513,13 @@ export class Companion {
     this.notice();
     u.uTime.value = this.time % 1000;
     const { note, camera, head, trip } = game;
-    if (game.context && !this.fetched) { this.fetched = true; for (const name of [VOICE, 'apesprak']) load(game.context, name).catch(() => {}); } // klar før den første beskjeden
+    if (game.context && !this.fetched) { this.fetched = true; for (const name of [VOICE, 'apesprak2']) load(game.context, name).catch(() => {}); } // klar før den første beskjeden
     if (this.lines) {
       this.spoken = Math.min(this.chat, this.spoken + delta);
       this.write();
     }
     const cast = !game.scare && !game.quest?.finale?.alone && !(trip && trip.kind !== 'slutt' && !game.note.visible);
-    const speaks = this.who === 'fugl' && note.visible && game.noteLeft > FLIGHT * 0.6
-      && !(this.soft && (game.beckon ?? game.quest?.help?.lead)); // viser den vei, blir den der den er
+    const speaks = this.who === 'fugl' && note.visible && game.noteLeft > FLIGHT * 0.6;
     this.out = clamp(this.out + (speaks ? delta : -delta) / FLIGHT, 0, 1);
     // På skulderen sitter den bare når du styrer deg selv, og ikke når du er gjort om til en ting.
     const rests = !trip || Boolean(trip.free);
