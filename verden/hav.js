@@ -11,7 +11,7 @@ import { EelFilm } from './aalfilm.js';
 
 export const PEARLS = 3;
 const LAST = PEARLS - 1; // den siste perlen henger på stilken foran munnen på ålen
-const PLUCK = { body: 1.3, hand: 0.7 }; // så nær må du eller hånden din være for å ta den, i meter
+const PLUCK = { rest: 2.2, body: 1.1, hand: 0.8, click: 3.2 }; // så nær må du eller hånden din være for å ta den, i meter. rest er når ålen hviler, og click er når du trykker på skjermen
 
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
 const BREATH = 2;      // så nær en boblestrøm må munnen være
@@ -449,12 +449,16 @@ export class Dive {
     eel.bare = !mine && this.found.size === LAST;
     if (mine) { item.stowed = false; eel.dim(); return; }
     item.home.copy(eel.lure);
+    for (const half of item.mesh.children.at(-1).children.slice(0, 2)) half.visible = false; // her er det ikke noe skjell
     item.mesh.position.copy(eel.lure);
     item.mesh.visible = item.halo.visible = this.beacons[LAST].visible = false; // du ser den på figuren til ålen
-    // De to på bunnen kommer først. Og så lenge den jager deg, må du ta perlen med hånden, for det holder ikke at den svømmer på deg.
+    // De to på bunnen kommer først. Når ålen sikter og stuper, må du ta perlen med hånden, for det holder ikke at den svømmer på deg.
     item.stowed = !eel.bare;
     if (item.stowed && !this.game.note.visible && !this.asked && eel.lure.distanceTo(this.game.head) < 2.6) { this.asked = true; this.game.say('First the pearls\ndown below!', 3.5); }
-    Object.assign(item, PLUCK, !eel.resting && { body: 0 });
+    const { game } = this;
+    const pressed = !game.inVR && (game.mouseDown || game.bladeDown || game.keys.has('Enter') || game.keys.has('KeyE'));
+    item.hand = PLUCK.hand;
+    item.body = pressed ? PLUCK.click : eel.resting ? PLUCK.rest : ['sikter', 'stuper'].includes(eel.state) ? 0 : PLUCK.body;
     if (eel.resting && !this.resting && (this.told2 ??= 0) < 3) { this.told2++; this.game.say('It is tired!\nGrab the pearl!', 3); }
     this.resting = eel.resting;
   }
@@ -500,6 +504,7 @@ export class Dive {
 
   take(id) {
     this.found.add(id);
+    this.shine(id);
     if (this.beacons[id]) this.beacons[id].visible = false;
     const left = PEARLS - this.found.size;
     this.openGate();
@@ -507,7 +512,7 @@ export class Dive {
     const { eel } = game;
     const tell = (first) => {
       if (!left) game.sound.shine('rolig', 25);
-      game.say(!left ? 'The gate is open!' : first ? 'It wants them back!\nSwim! Hide!' : left === 1 && !this.found.has(LAST) ? 'The last one hangs\nby its mouth!' : `${left} left`, 4);
+      game.say(!left ? 'The gate is open!' : first ? 'It wants them back!\nSwim! Hide!' : left === 1 && !this.found.has(LAST) ? 'The last one hangs\nby its mouth!' : `${left} left`, left ? 4 : 1.8);
     };
     if (!eel?.big) { tell(); return; }
     this.hang();
@@ -524,6 +529,26 @@ export class Dive {
     this.quest.finale = new EelFilm(game, eel, () => { chase(); game.arrive(true); });
   }
 
+  // Et glimt der perlen var, en klar tone og et støt i hendene, så ingen er i tvil om at den ble tatt.
+  shine(id) {
+    const { game } = this;
+    const at = this.quest.items.find((i) => i.kind === 'perle' && i.id === id)?.mesh.position ?? game.head;
+    this.flash ??= look.billboards([{ place: [0, 0, 0, 0], size: [1, 1], tint: [4, 5.6, 6, 0] }], look.halo());
+    const { place } = this.flash.geometry.attributes;
+    place.setXYZ(0, at.x, at.y, at.z).needsUpdate = true;
+    this.quest.group.add(this.flash);
+    this.shone = 0;
+    // Under vann er alt dempet. Tonen får slippe gjennom.
+    const { filter } = game.water;
+    if (filter && game.under) {
+      const now = filter.context.currentTime;
+      filter.frequency.setTargetAtTime(6000, now, 0.02);
+      filter.frequency.setTargetAtTime(420, now + 1, 0.2);
+    }
+    game.sound.once('liv');
+    game.shudder?.(0.9, 160);
+  }
+
   // Ålen merker at du tok en. Det høres og kjennes.
   alarm(eel) {
     this.game.shudder?.(1, 900);
@@ -536,6 +561,12 @@ export class Dive {
     hush.value = Math.min(1, hush.value + delta * 0.25); // manetene våger å lyse igjen etter en stund
     // Har du lite luft, kretser de rundt deg uten å stupe, så du rekker boblene.
     if (this.air < SHORT * 2.4) for (const eel of this.game.eels ?? []) eel.held = Math.max(eel.held ?? 0, 1.5);
+    if (this.shone !== undefined) {
+      this.shone += delta / 0.9;
+      const wide = 5 * Math.sqrt(Math.min(1, this.shone)) * (1 - this.shone ** 3);
+      if (this.shone < 1) this.flash.geometry.attributes.size.setXY(0, wide, wide).needsUpdate = true;
+      else { this.shone = undefined; this.flash.removeFromParent(); }
+    }
     this.keepEel();
     this.hang();
     this.warn();

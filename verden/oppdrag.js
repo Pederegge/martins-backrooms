@@ -845,7 +845,7 @@ export class Quest {
   // Porten har nettopp åpnet seg. Nå er det om å gjøre å rekke fram.
   hasten() {
     const { bane, game } = this;
-    if (!this.left || this.fight || this.chapter?.stage || this.chapter?.taken) return;
+    if (!this.left || this.fight || this.dive || this.chapter?.stage || this.chapter?.taken) return; // i havet jager ålen deg til porten, og det er nok
     const out = bane.things.filter((t) => t.type === 'pod' || (t.type === 'portal' && t.locked));
     if (!out.length) return;
     const far = Math.min(...out.map((t) => Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z)));
