@@ -69,7 +69,7 @@ async function places(sha) {
   const dir = path.join(STORE, 'bilder', `${sha.slice(0, 10)}-${how}`);
   if (fs.existsSync(path.join(dir, 'ferdig'))) return dir;
   fs.rmSync(dir, { recursive: true, force: true });
-  const said = await run(tree(sha), [0, 1, 2, 3].map((part) => [part, 'maal.cjs', [part, 4, dir], 240]));
+  const said = await run(tree(sha), [0, 1, 2, 3].map((part) => [part, 'maal.cjs', [part, 4, dir], 480]));
   const crashed = said.map((s) => s.text.trim()).filter(Boolean);
   if (crashed.length) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'krasj.txt'), crashed.join('\n')); } else fs.writeFileSync(path.join(dir, 'ferdig'), '');
   return dir;
