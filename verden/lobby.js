@@ -9,6 +9,7 @@ import { BanHammer } from './hammer.js';
 import { Shop } from './butikk.js';
 import { RankBoard } from './rangtavle.js';
 import { roomsOpen } from './rom.js';
+import { FRIENDS, LobbySigns } from './lobbyskilt.js';
 import { RoomBoard } from './romtavle.js';
 import { Wardrobe } from './garderobe.js';
 import { HatWall, letDown, wearHat } from './hatter.js';
@@ -82,24 +83,6 @@ function drawing(w, h) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return { pen: canvas.getContext('2d'), map };
-}
-
-// En øks som ligger langs y-aksen, med hodet øverst.
-export function axeMesh(low = -0.15) {
-  const kit = new Kit();
-  const wood = worn.wood('#ffffff', LIGHT, { board: 0.3, low, upright: true });
-  const steel = worn.metal('#b4bcbe', LIGHT, { rust: 0.45, size: 0.5 });
-  const red = worn.metal('#7c2a20', LIGHT, { rust: 0.6, size: 0.4 });
-  kit.add(wood, new THREE.CylinderGeometry(0.014, 0.018, 0.56, 8), [0, 0, 0]);
-  kit.box(red, [0.075, 0.08, 0.036], [0.01, 0.24, 0]);
-  // Bladet er bredt ytterst og smalt inne ved skaftet.
-  const blade = new THREE.Shape([[0, -0.036], [0.1, -0.085], [0.118, 0], [0.1, 0.075], [0, 0.036]].map((p) => new THREE.Vector2(...p)));
-  const g = new THREE.ExtrudeGeometry(blade, { depth: 0.012, bevelEnabled: false });
-  g.setIndex([...Array(g.attributes.position.count).keys()]);
-  kit.add(steel, g, [0.045, 0.24, -0.006]);
-  const axe = new THREE.Group();
-  axe.add(...kit.meshes());
-  return axe;
 }
 
 // De små skjermene. Heltallet i uv.x sier hva de viser: 0 støy, 1 et øye, 2 en gang der noe kommer, 3 en puls, 4 lamper på et skap.
@@ -186,12 +169,11 @@ export class Lobby {
     this.group.add(this.mirror.mesh);
     const kit = new Kit();
     this.frame();
-    this.makeTable(kit);
+    this.makeTable();
     this.makePipes(kit);
     this.group.add(...kit.meshes());
     this.makeDoor();
     this.makeFarWall();
-    this.makeWalls();
     const closed = firstVisit();
     this.wardrobe = new Wardrobe(this.game, this.wall(this.group, WARDROBE.back.x, WARDROBE.back.z, WARDROBE.back.turn));
     this.hats = closed ? null : new HatWall(this.game, this.wardrobe.hatPlace);
@@ -200,8 +182,10 @@ export class Lobby {
     this.sofa = new SofaCorner(this);
     if (!closed) this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
     this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
+    // Vennetavla henger ved siden av speilet, så du ser den der du våkner.
+    if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, FRIENDS.x, FRIENDS.z, 0));
+    this.signs = new LobbySigns(this.group);
     // Inne i portalhallen, på veggen mellom den og stua, og innerst.
-    if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, HALL.x[0], 10, Math.PI / 2));
     if (guestsWelcome()) this.guests = new GuestSign(this.quest, this.wall(this.group, HALL.x[0], 1, Math.PI / 2));
     this.best = new TopBoard(this.wall(this.group, HALL.x[1] - 1.75, HALL.z[1], Math.PI));
     if (closed) {
@@ -243,7 +227,8 @@ export class Lobby {
     const at = (x, z) => { const p = group.localToWorld(new THREE.Vector3(x, 0, z)); return { x: p.x, z: p.z }; };
     const places = FITTINGS.map(([name, x, z, turn]) => ({ name, ...at(x, z), turn: turn + turned }));
     // Taket: kanalen går på langs av rommet, men ikke der lampene er.
-    for (let x = WIDE[0] + 1; x < WIDE[1]; x += 2) for (let z = 4; z < DEEP; z += 2) {
+    // Mot hallen er taket fritt, så skiltene i åpningen synes.
+    for (let x = WIDE[0] + 1; x < 1; x += 2) for (let z = 4; z < DEEP; z += 2) {
       const p = at(x, z);
       const lit = bane.things.some((t) => t.type === 'lampe' && [-0.9, 0.9].some((d) => { const q = at(x, z + d); return t.x === Math.floor(q.x / CELL) && t.y === Math.floor(q.z / CELL); }));
       if (!lit) places.push({ name: x > 0 && x < 2 ? 'tak-a' : 'tak-b', ...p, y: HUNG, turn: turned, out: 0 });
@@ -295,9 +280,8 @@ export class Lobby {
     this.group.add(glass);
   }
 
-  // Bordet står på langs, med en krakk på hver side. Boksen med øksene er i enden mot deg når du våkner.
-  makeTable(kit) {
-    const { metal } = this;
+  // Bordet står på langs, med en krakk på hver side.
+  makeTable() {
     const { z } = this.group.worldToLocal(this.position.clone());
     this.group.add(piece('lobby', 'bord', { light: ROOM }).translateZ(z));
     const turned = Math.abs(Math.sin(this.group.rotation.y)) > 0.5;
@@ -307,27 +291,6 @@ export class Lobby {
       stool.position.set(s * 0.78, 0, z);
       this.group.add(stool);
     }
-    const wood = worn.wood('#d8c8b0', LIGHT, { low: TOP + 0.01 });
-    const bz = z + 0.52;
-    kit.box(wood, [0.42, 0.02, 0.62], [0, TOP + 0.01, bz]);
-    for (const s of [-1, 1]) for (const h of [0.055, 0.145]) {
-      kit.box(wood, [0.02, 0.075, 0.62], [s * 0.2, TOP + h, bz]);
-      kit.box(wood, [0.38, 0.075, 0.02], [0, TOP + h, bz + s * 0.3]);
-    }
-    for (const a of [-1, 1]) for (const b of [-1, 1]) kit.box(metal, [0.05, 0.2, 0.05], [a * 0.19, TOP + 0.1, bz + b * 0.29]);
-    this.axes = [[0.05, -0.17, 0.2, 0.3], [-0.06, 0.02, -0.25, -0.12], [0.06, 0.18, 0.15, -0.36]].map(([ax, az, tip, lean], i) => {
-      const axe = axeMesh(TOP + 0.12);
-      axe.position.set(ax, TOP + 0.27, bz + az);
-      axe.rotation.set(tip, i * 2.1, lean);
-      axe.updateMatrixWorld(true);
-      return axe;
-    });
-    // De står stille, så alle treverkene tegnes i ett, og det samme gjelder stålet og malingen.
-    const [first] = this.axes, all = new THREE.Group();
-    first.children.forEach((m, k) => all.add(new THREE.Mesh(look.join(this.axes.map((axe) => axe.children[k].geometry.applyMatrix4(axe.children[k].matrixWorld))), m.material)));
-    this.group.add(all);
-    this.axes = all;
-    this.box = this.group.localToWorld(new THREE.Vector3(0, TOP + 0.35, bz)); // midten av boksen i verden
   }
 
   makePipes(kit) {
@@ -353,7 +316,7 @@ export class Lobby {
       pen.font = '900 70px system-ui, sans-serif';
       pen.textAlign = 'center';
       pen.textBaseline = 'middle';
-      pen.fillText('START HERE', w / 2, h / 2 + 3);
+      pen.fillText('THE STORY', w / 2, h / 2 + 3);
     });
     this.tick();
   }
@@ -413,28 +376,6 @@ export class Lobby {
     pen.font = '800 38px ui-rounded, system-ui, sans-serif';
     pen.fillText(hintOf('jungel').toUpperCase(), 320, 100, 600);
     map.needsUpdate = true;
-  }
-
-  // Noen har skrevet en advarsel på veggen.
-  makeWalls() {
-    this.board(this.wall(this.group, WIDE[0], 5.2, Math.PI / 2), [2.7, 0.874], [1024, 332], [0, 2.1, 0.12], (pen) => {
-      pen.lineCap = 'round';
-      pen.lineJoin = 'round';
-      pen.font = '900 128px "Marker Felt", "Comic Sans MS", system-ui, sans-serif';
-      pen.textAlign = 'center';
-      pen.fillStyle = 'rgba(70, 6, 4, .9)';
-      ['DO NOT TURN', 'AROUND'].forEach((line, row) => [...line].forEach((c, i) => {
-        const n = row * 20 + i;
-        const x = 512 + (i - (line.length - 1) / 2) * 80;
-        const y = 126 + row * 140 + 14 * roll(n);
-        pen.save();
-        pen.translate(x, y);
-        pen.rotate(0.24 * (roll(n + 0.4) - 0.5));
-        pen.fillText(c, 0, 0);
-        pen.restore();
-        if (c !== ' ' && roll(n + 0.7) > 0.5) pen.fillRect(x - 20 + 40 * roll(n + 0.2), y - 20, 5, 30 + 60 * roll(n + 0.9)); // det har rent
-      }));
-    });
   }
 
   // --- Bak speilet ---
@@ -708,8 +649,7 @@ export class Lobby {
     crown(game.me, leads());
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
-    this.axes.visible = Math.hypot(x, z - 5) < 7; // fra portalhallen er de for små til å ses
-    // Det samme gjelder boka, Max og vifta når du står langt inne i hallen. De er tunge å tegne.
+    // Boka, Max og vifta er for små til å ses langt inne i hallen, og de er tunge å tegne.
     const deep = x > HALL.x[0] + 2;
     for (const g of this.far ?? []) g.visible = !deep; // max.update har akkurat satt sin
     if (this.fan) this.fan.visible = !deep;
@@ -748,6 +688,7 @@ export class Lobby {
     this.loose?.traverse((o) => o.geometry?.dispose());
     this.mirror.dispose();
     this.rooms?.dispose();
+    this.signs.dispose();
     this.guests?.dispose();
     this.best.dispose();
     // Har du banhammeren i hånden når du går gjennom en portal, blir den med.
