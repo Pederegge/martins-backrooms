@@ -414,7 +414,7 @@ export class Island {
     if (there) game.shudder(0.45, 90, side);
     game.sound.from('knapp', face.toArray(), { level: 0.6, rate: 1.5, reach: 3 });
     mate.cry('sjimp-glad', 1.3);
-    talk(game, mate, 'I can see! It is you!', 'jubel');
+    talk(game, mate, 'I can see you, Ace!', 'jubel');
     mate.onHug = () => { f.hugged = f.time; game.shudder(0.25, 500); };
     mate.begin('seek', { length: 6 });
   }
