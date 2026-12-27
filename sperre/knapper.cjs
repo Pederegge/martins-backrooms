@@ -141,8 +141,7 @@ async function owner(name) {
       const cards = new Cards(T.game, T.game.scene);
       cards.show([0, 1, 2].map((i) => ({ name: `K${i}`, note: '', art: 'club', price: 5, can: true })), T.game.forward.clone(), 'prøve');
       cards.age = 1; cards.update(0.01, {}); cards.age = 1; cards.update(0.01, {});
-      Object.defineProperty(cards, 'game', { value: Object.assign(Object.create(T.game), { inVR: true, shudder() {} }) });
-      Object.defineProperty(cards.game, 'inVR', { value: true });
+      Object.defineProperty(cards, 'game', { value: Object.create(T.game, { inVR: { value: true }, shudder: { value() {} } }) });
       for (let i = 0; i < 3; i++) for (const [u, v] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
         const { mesh } = cards.faces[i]; mesh.updateWorldMatrix(true, false);
         const at = mesh.localToWorld(new V(u * 0.088, v * 0.118, 0)), n = mesh.localToWorld(new V(u * 0.088, v * 0.118, 1)).sub(at).normalize();
