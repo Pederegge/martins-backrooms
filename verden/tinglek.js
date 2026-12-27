@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Gate } from './ganger.js';
 import { DISGUISES as D } from './lett.js';
+import { livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
 import { signing } from './navn.js';
 import { Steering } from './styring.js';
@@ -13,6 +14,7 @@ import { house } from './tinghus.js';
 import { Pretenders } from './tingaper.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { pick, shuffled, within } from './smaatt.js';
+import { livesIn } from './valg.js';
 
 const REACH = 3.4;       // så langt unna kan du peke på en ting for å bli den
 const KNOCKS = 2.3;      // og så nær må du være for å dunke i en
@@ -37,11 +39,14 @@ export async function map() {
 
 const named = (name) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
 
+// Runden slik den er på graden du spiller på.
+const planOf = (plan) => ({ ...plan, sharp: (plan.sharp ?? 0.8) * rules().aim, run: plan.run && plan.run * rules().fierce });
+
 export class BeAThing {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, state: 'venter', wait: 0, time: 0, round: 0, score: 0, hearts: D.hearts, thing: null, safe: 0, taunted: 0, gliding: false, earned: 0, plan: D.rounds[0], last: null, held: {} });
+    Object.assign(this, { game, bane, state: 'venter', wait: 0, time: 0, round: 0, score: 0, hearts: livesIn('ting', livesOf), thing: null, safe: 0, taunted: 0, gliding: false, earned: 0, plan: D.rounds[0], last: null, held: {} });
     setAside(quest);
     openList('ting');
     this.group = new THREE.Group();
@@ -98,10 +103,10 @@ export class BeAThing {
   begin(round) {
     const { game, apes, things } = this;
     this.round = round;
-    this.plan = D.rounds[round];
+    this.plan = planOf(D.rounds[round]);
     const seek = this.plan.you === 'seek';
     this.shed();
-    Object.assign(this, { state: 'gjem', wait: this.plan.head, hearts: D.hearts, safe: 0, taunted: 0, quiet: 0, happy: false, fit: 1, changed: 0, hush: within(D.hiccup) });
+    Object.assign(this, { state: 'gjem', wait: this.plan.head, hearts: livesIn('ting', livesOf), safe: 0, taunted: 0, quiet: 0, happy: false, fit: 1, changed: 0, hush: within(D.hiccup) });
     things.furnish();
     apes.gather(); // de som ble hentet etter at vi begynte
     apes.begin(seek ? Math.max(0, apes.bots.length - this.plan.hiders) : this.plan.seekers);

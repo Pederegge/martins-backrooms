@@ -8,7 +8,8 @@ import { onFresh } from './friskt.js';
 import { isOpen } from './laaser.js';
 import { TOTAL, foundAll } from './nuggets.js';
 import * as sums from './samlet.js';
-import { EXTRAS, LISTS, scoreOf, worth } from './satser.js';
+import { earnedLevel } from './nivaa.js';
+import { EFFORT, EXTRAS, LISTS, scoreOf, worth } from './satser.js';
 import { GOODS, SLOTS, goodOf } from './varer.js';
 import { TESTING } from './tester.js';
 
@@ -63,7 +64,7 @@ onFresh(() => { mine = null; version++; });
 
 const left = { nugget: () => TOTAL - foundAll(), banan: () => mine.bananas ?? Infinity, sted: () => PLACES - mine.places.length };
 // Det du blir bedt om, må være åpent. Her står det som hører til noe som kan være låst.
-const NEEDS = { treff: 'kokos', bolge: 'gladiator', tv: 'retro', ting: 'ting', boss: 'bossjakt', etasje: 'uendelig', overlevd: 'overlev', levende: 'ettliv', sanket: 'jungel', bygd: 'jungel', banan: 'jungel', lop: 'jungel' };
+const NEEDS = { treff: 'kokos', bolge: 'gladiator', tv: 'retro', ting: 'ting', boss: 'bossjakt', etasje: 'uendelig', overlevd: 'overlev', sanket: 'jungel', bygd: 'jungel', banan: 'jungel', lop: 'jungel' };
 const possible = (t) => (left[t.on]?.() ?? Infinity) >= t.goal && (!NEEDS[t.on] || isOpen(NEEDS[t.on]));
 
 // Finner neste oppgave i lista. but er den som nettopp var framme.
@@ -118,6 +119,21 @@ function gain(n, put) {
 }
 const extra = (what) => gain(EXTRAS[what], (loot) => { loot.extras[what] = (loot.extras[what] ?? 0) + 1; });
 
+// Det du får på graden du spiller på. Det som ikke går opp, blir med til neste gang, så også de minste fiendene gir mer på de høyere gradene.
+let over = 0;
+function harder(n) {
+  const all = n * EFFORT[earnedLevel()] + over;
+  over = all % 1;
+  return Math.floor(all);
+}
+
+// Et sted i historien. Det graden gir i tillegg, føres for seg.
+function reached(what) {
+  extra(what);
+  const more = Math.round(EXTRAS[what] * (EFFORT[earnedLevel()] - 1));
+  if (more) gain(more, (loot) => { loot.extras.nivaa = (loot.extras.nivaa ?? 0) + more; });
+}
+
 // Små tall som spretter opp der det skjedde, se plusser.js. at er stedet, eller ingenting når det er rett foran deg.
 const pops = [];
 export const popped = () => pops.splice(0);
@@ -128,7 +144,7 @@ const nameOf = (kind) => Object.keys(BEASTS).find((k) => BEASTS[k] === kind) ?? 
 // En fiende er slått. kind er slaget i KINDS, og at er hvor den falt. Alle kampene i spillet kaller denne gjennom game.onFell.
 export function foe(kind, at = null) {
   note(`monster-${kind.name ?? nameOf(kind)}`);
-  const n = worth(kind);
+  const n = harder(worth(kind));
   gain(n, (loot) => { loot.foes[n] = (loot.foes[n] ?? 0) + 1; });
   pops.push({ text: `+${n}`, big: n >= 10, at: at && { x: at.x, y: at.y, z: at.z } });
 }
@@ -192,7 +208,7 @@ export function banana(remaining) {
 export function place(key, first = false) {
   read();
   if (first) { if (mine.trip.length) { mine.trip = []; changed(); } }
-  else if (!mine.trip.includes(key)) { mine.trip.push(key); extra(mine.places.includes(key) ? 'igjen' : 'sted'); changed(); }
+  else if (!mine.trip.includes(key)) { mine.trip.push(key); reached(mine.places.includes(key) ? 'igjen' : 'sted'); changed(); }
   if (mine.places.includes(key)) return;
   did('sted');
   mine.places.push(key);
@@ -202,7 +218,7 @@ export function place(key, first = false) {
 // Du kom deg hjem.
 export function home() {
   read().trip = [];
-  extra('hjem');
+  reached('hjem');
   did('hjem');
   changed();
 }

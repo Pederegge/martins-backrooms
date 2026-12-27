@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, cellIndex } from './bane.js';
 import { DUEL as D } from './lett.js';
+import { rules } from './nivaa.js';
 import { Bot, Squad, between, gap } from './medspillere.js';
 import { Furniture } from './moebler.js';
 import { litMaterial } from '../monstre/figur.js';
@@ -230,7 +231,7 @@ class Duellist extends Bot {
 // Alle apene som styres av spillet. range er kapittelet: find(), fire() og toss() gjør det samme for dem som for deg.
 export class Duellists extends Squad {
   constructor(range, door) {
-    super(range.game, range.group, { guide: range.bane.duel.guide, count: D.bots, door, Kind: Duellist, blind: (bot, at) => this.hidden(bot, at) });
+    super(range.game, range.group, { guide: range.bane.duel.guide, count: Math.max(range.many, range.most ?? 0), door, Kind: Duellist, blind: (bot, at) => this.hidden(bot, at) });
     Object.assign(this, { range, match: range.match, armed: true, ease: 1, aimed: new Map() });
   }
 
@@ -353,7 +354,7 @@ export class Duellists extends Squad {
   crew(delta) {
     const { net } = this.range;
     const { match } = this;
-    const room = D.bots - net.pals.length;
+    const room = Math.max(0, this.range.many - net.pals.length);
     if (net.company) this.shared = true;
     if (this.bots.length > room) {
       const looks = net.pals.map((p) => p.guest?.look?.ape);
@@ -431,7 +432,7 @@ export class Duellists extends Squad {
       const { weapon } = b;
       // Helt inntil slår den. Har den et sverd eller en hammer og er modig nok, løper den mot deg for å få brukt det.
       if (far < D.melee.reach && b.load <= 0.5 && this.clear(b, foe.at) && this.fair(b, foe)) {
-        b.load = between(...D.rest) * (weapon === 'hammer' ? 1.3 : 0.9);
+        b.load = between(...D.rest) * (weapon === 'hammer' ? 1.3 : 0.9) * (foe.bot ? 1 : rules().pause);
         b.stop('smack', D.melee.ready + 0.45, { foe: foe.id, with: weapon });
         return null;
       }
@@ -440,7 +441,7 @@ export class Duellists extends Squad {
         return { x: foe.at.x, y: foe.at.y, z: foe.at.z, close: 1, speed: b.who.speed * 1.15, look: foe.chest };
       }
       if (b.load <= 0 && this.clear(b, foe.at) && this.fair(b, foe)) {
-        b.load = between(...D.rest) * (golden ? 0.6 : 1.25 - 0.4 * b.who.nerve);
+        b.load = between(...D.rest) * (golden ? 0.6 : 1.25 - 0.4 * b.who.nerve) * (foe.bot ? 1 : rules().pause);
         if (p.rockets && far > 3) { b.stop('shoot', 4, { foe: foe.id, shots: 1, how: 'rakett' }); return null; }
         const kind = pick(['nuts', 'pines', 'spears'].filter((k) => p[k] > 0));
         if (kind && far > 3.4 && far < 9.5 && Math.random() < 0.55) { b.stop('lob', 0.95, { foe: foe.id, kind }); return null; }
@@ -504,6 +505,7 @@ export class Duellists extends Squad {
 
   // Hvem den går etter. Ingen får alle mot seg, og helst ikke du.
   target(b, seen) {
+    if (this.peace) return null; // i Sandbox, når dere bare leker
     const rivals = (f) => this.bots.filter((o) => o !== b && o.foe === f.id).length;
     const leader = this.match.leader?.id;
     const worth = (f) => 12 - gap(b, f.at) + (f.id === b.shotBy?.id ? 4 : 0) + (f.gold ? 6 * b.who.nerve : 0) + (f.id === leader ? 2 : 0) + (this.match.get(b.name).nemesis === f.id ? 3 : 0) - (!f.bot && rivals(f) >= D.onYou ? 9 : 0) + between(-3, 3);
@@ -563,7 +565,7 @@ export class Duellists extends Squad {
     if (how === 'rakett' && !match.spend(b.name, 'rockets')) return false;
     const far = foe.chest.distanceTo(from);
     const to = foe.chest.clone().addScaledVector(foe.speed, (far / D.bolt) * b.who.wits * between(0.4, 1.05));
-    const off = (D.miss[1] + (D.miss[0] - D.miss[1]) * b.who.wits) * (1 + 0.35 * foe.speed.length()) * (foe.bot ? 1 : (foe.pal ? 1 : this.ease) * (b.behind ? D.fair.miss : 1));
+    const off = (D.miss[1] + (D.miss[0] - D.miss[1]) * b.who.wits) * (1 + 0.35 * foe.speed.length()) * (foe.bot ? 1 : ((foe.pal ? 1 : this.ease) * (b.behind ? D.fair.miss : 1)) / rules().aim);
     const way = to.sub(from).normalize();
     const side = V(-way.z, 0, way.x);
     way.addScaledVector(side, off * (Math.random() + Math.random() - 1) * 1.5).add(V(0, off * 0.5 * (Math.random() - 0.5), 0)).normalize();

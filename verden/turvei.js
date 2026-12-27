@@ -73,8 +73,28 @@ export class Way {
     return into.set(from.x + (to.x - from.x) * k, from.h + (to.h - from.h) * k + lift, from.z + (to.z - from.z) * k);
   }
 
+  // Til fots over dekkene, som en rad med prikker fra det første punktet til det siste.
+  walk(points, time, head) {
+    const [m, p, tint] = [new THREE.Matrix4(), V(), new THREE.Color(BLUE)];
+    let [n, far] = [0, 0.5];
+    for (let i = 1; i < points.length; i++) {
+      const [a, b] = [points[i - 1], points[i]];
+      const long = gap(a, b);
+      for (; far < long && n < DOTS * SHOWS; far++) {
+        const k = far / long;
+        p.set(a.x + (b.x - a.x) * k, a.h + (b.h - a.h) * k + 0.45, a.z + (b.z - a.z) * k);
+        const near = Math.min(1, Math.max(0, (Math.hypot(p.x - head.x, p.z - head.z) - 0.9) / 0.8));
+        const big = near * 0.75 * (1 + 0.9 * Math.max(0, Math.sin(0.55 * n - time * 6)) ** 3); // lyset løper dit du skal
+        this.dots.setMatrixAt(n, m.makeScale(big, big, big).setPosition(p));
+        this.dots.setColorAt(n++, tint);
+      }
+      far -= long;
+    }
+    return n;
+  }
+
   // at er stedet du er på vei fra, og vine er enden av lianen. Lyset løper langs veien mot det neste stedet.
-  update(time, at, head, vine) {
+  update(time, at, head, vine, walk = null) {
     const [m, p, tint] = [new THREE.Matrix4(), V(), new THREE.Color()];
     let n = 0;
     for (let s = 0; s < SHOWS; s++) {
@@ -100,8 +120,10 @@ export class Way {
       this.rings.setColorAt(s, tint.set(s ? PALE : BLUE));
       this.rings.count = s + 1;
     }
+    this.rings.visible = n > 0;
+    if (!n && walk) n = this.walk(walk, time, head);
     this.dots.count = n;
-    this.dots.visible = this.rings.visible = n > 0;
+    this.dots.visible = n > 0;
     for (const mesh of [this.dots, this.rings]) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
   }
 

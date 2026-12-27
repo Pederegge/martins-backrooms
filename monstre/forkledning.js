@@ -71,6 +71,8 @@ export class Disguise {
       if (!o.isSkinnedMesh || !geometry.index) continue;
       if (geometry.userData.body === undefined) {
         const above = o.skeleton.bones.map((bone) => { for (let p = bone; p; p = p.parent) if (p === top) return true; return false; });
+        // Bamsene har kragen i samme nett som øynene. Den sitter på brystet, men rett foran øynene dine.
+        if (o.name.endsWith('Øyne')) o.skeleton.bones.forEach((bone, k) => { if (bone.name === 'Bryst') above[k] = true; });
         const { skinIndex, skinWeight } = geometry.attributes;
         const part = new Uint8Array(skinIndex.count);
         for (let i = 0; i < part.length; i++) for (let k = 0; k < 4; k++) if (above[skinIndex.getComponent(i, k)] && skinWeight.getComponent(i, k) > 0.02) part[i] = 1;
@@ -98,11 +100,13 @@ export class Disguise {
     const hand = hands.L?.position.clone().sub(head);
     const swing = hand && this.last && delta ? hand.distanceTo(this.last) / delta : 0;
     this.last = hand;
-    this.spin += ((swing > 1.2 ? SPIN[1] : SPIN[0]) - this.spin) * Math.min(1, delta * 3);
+    this.rage = Math.max(0, (this.rage ?? 0) - delta); // evnen, se monsterevner.js
+    const wild = swing > 1.2 || this.rage > 0;
+    this.spin += ((wild ? SPIN[1] : SPIN[0]) - this.spin) * Math.min(1, delta * 3);
     this.blade = (this.blade + this.spin * delta) % (2 * Math.PI);
     this.sawHome ??= this.figure.bones.Sag?.quaternion.clone();
     this.figure.bones.Sag?.quaternion.copy(this.sawHome).multiply(q.setFromAxisAngle(axis.set(0, 1, 0), this.blade));
-    this.gas = swing > 1.2 ? 1 : 0;
+    this.gas = wild ? 1 : 0;
     this.wear();
     this.chains?.update(delta, this.gas);
     this.shield?.update(delta, { root: this.root, bones: this.figure.bones, open: false, shown: true });

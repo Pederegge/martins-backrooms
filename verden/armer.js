@@ -186,6 +186,8 @@ export class Arms {
     this.velocity = new THREE.Vector3();
     this.move = new THREE.Vector3();
     this.boost = 1;
+    this.pull = 1; // hvor hardt du dras ned. Månehoppet i Sandbox er lavere
+    this.spring = 1; // hvor høyt figuren du er, hopper, se figurer.js
     this.reset();
   }
 
@@ -411,7 +413,7 @@ export class Arms {
       const follows = !grounded && !prop && !this.propped && !swimming && !this.airborne && !this.flung && glide.y <= 0 && over < DIPS;
       const stands = grounded || prop || this.propped || (!swimming && !this.airborne && !this.flung && glide.y <= 0 && over < NIGH);
       // Har du nettopp sluppet et tau, flyr du videre med den farten.
-      const top = Math.max(this.flung, this.boost > 1 ? FASTEST * this.boost : FASTEST + FLYING * this.rhythm); // superfarten er rask nok fra før
+      const top = Math.max(this.flung, this.boost > 1 ? Math.max(FASTEST * this.boost, this.boost < 1.5 ? FASTEST + FLYING * this.rhythm : 0) : FASTEST + FLYING * this.rhythm); // superfarten er rask nok fra før
       let f = glide.x * front.x + glide.z * front.z;
       let s = glide.x * front.z - glide.z * front.x;
       // Hånden som drar mest, bestemmer. Drar du saktere enn du alt glir, glir du videre.
@@ -430,14 +432,14 @@ export class Arms {
       const fast = Math.hypot(glide.x, glide.z);
       if (fast > top) { glide.x *= top / fast; glide.z *= top / fast; }
       if (leap) {
-        glide.y = (jump ? PRESSED_UP : Math.min(HIGHEST, down * 0.9)) * Math.sqrt(this.boost);
+        glide.y = (jump ? PRESSED_UP : Math.min(HIGHEST, down * 0.9)) * Math.sqrt(this.boost * this.spring);
         this.leapt = this.airborne = true;
         this.jumps = (this.jumps ?? 0) + 1; // telles i oppgaver.js
         this.propped = false;
       } else if (swimming && jump) this.surge(above);
       else if (swimming && above < 0.05) glide.y = Math.max(glide.y * Math.exp(-2.5 * delta), Math.min(2, haul)); // vannet bærer deg også når du holder i noe
       else if (follows) glide.y = -Math.min(DOWNHILL, over / delta);
-      else if (!grounded || glide.y > 0) glide.y = Math.max(-FALLS, glide.y - GRAVITY * delta);
+      else if (!grounded || glide.y > 0) glide.y = Math.max(-FALLS, glide.y - GRAVITY * this.pull * delta);
     }
     this.move.copy(glide).multiplyScalar(delta);
     // Armene senker deg bare rolig ned igjen dit de løftet deg fra. Ut over en kant er det ingenting som holder deg, og da faller du.

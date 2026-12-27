@@ -37,6 +37,7 @@ export function plate(at, heading) {
   const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.045).translate(0.135, 0, 0), new THREE.MeshBasicMaterial({ color: LAMP }));
   bar.position.set(-0.135, -0.185, 0.038);
   bar.scale.x = 0.001;
+  bar.visible = false;
   group.add(steel, front, bar);
   return { group, front, bar };
 }
@@ -54,6 +55,7 @@ export function pressed(delta, game, b, hands) {
   const before = b.held;
   b.held = THREE.MathUtils.clamp(b.held + (on ? delta / HOLD : -delta * 2.5), 0, 1);
   b.bar.scale.x = Math.max(0.001, b.held);
+  b.bar.visible = b.held > 0;
   if (b.held !== before) b.front.material.color.setRGB(1 - 0.75 * b.held, 1, 1 - 0.5 * b.held); // hånda blir grønn mens du holder
   if (on && !before) game.sound.from('knapp', b.at.toArray(), { level: 0.8, reach: 2 });
   if (on && Math.floor(b.held * 6) > Math.floor(before * 6)) game.shudder(0.2 + 0.4 * b.held, 30, on);

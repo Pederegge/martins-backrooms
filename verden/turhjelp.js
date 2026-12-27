@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Pile } from './ruinlys.js';
 import { rollB as roll } from './smaatt.js';
-import { DECKS, STAIRS } from './toppkart.js';
+import { DECKS, MAIN, STAIRS } from './toppkart.js';
 import { bush } from './villbygg.js';
 import { TOWER } from './villferd.js';
 
@@ -27,6 +27,9 @@ export class TourHelp {
         bush(green, [ax + (bx - ax) * t, h + 0.15 + 0.9 * roll(n * 7 + i), az + (bz - az) * t], 0.8, 4, 8100 + n * 40 + i * 5, 1, i % 3 ? [0.9, 1.05, 0.55] : [1.3, 1.1, 1]);
       }
     }
+    // Vennene står på den andre siden av kløfta. Her løper du ikke rett mot dem, men bort til brua.
+    const [x0, x1, z0, , h] = DECKS[1];
+    for (const [ax, bx] of [[x0, MAIN.x0], [MAIN.x1, x1]]) bane.raise({ ax, az: z0, bx, bz: z0, lo: h - 0.4, hi: h + 2.4 });
     // På denne turen hopper du ikke utfor trappa ved et uhell. Rekkverket er høyere enn det ser ut.
     for (const s of STAIRS) {
       const many = s.landing ? 1 : 4;

@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
 import { ADMIN } from './familie.js';
-import { ApeWall } from './figurrom.js';
 import { BanHammer } from './hammer.js';
 import { Shop } from './butikk.js';
 import { RankBoard } from './rangtavle.js';
 import { roomsOpen } from './rom.js';
 import { RoomBoard } from './romtavle.js';
+import { Wardrobe } from './garderobe.js';
 import { HatWall, letDown, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { firstVisit, hintOf, isOpen } from './laaser.js';
@@ -24,8 +24,10 @@ import { MaxCorner } from './makskrok.js';
 import { Book } from './samlebok.js';
 import { crown } from './samling.js';
 import { BLOCKS, SofaCorner } from './sofakrok.js';
-import { MONSTERS, nameOf } from './slagene.js';
-import { leads } from './toppliste.js';
+import { GuestSign, guestsWelcome } from './moduser.js';
+import { HALL, WARDROBE } from './plantegning.js';
+import { TopBoard, leads } from './toppliste.js';
+import { Mirror } from './speil.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
 import { roll } from './smaatt.js';
@@ -33,11 +35,7 @@ import { Shutters } from './stengt.js';
 
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
-const HALF = [CELL / 2, HEIGHT / 2]; // speilet dekker hele ruta
-const NEAR = 9;                // så langt unna virker speilet
 const FAR = 22;                // lenger unna er det alltid vegger imellom
-const STARE = 7;               // sekunder foran speilet før du ikke er alene i det
-const GHOST = 2.4;             // og så lenge står det der
 const WIDE = [-3, 5];           // lobbyens to langvegger
 const DEEP = 12;               // og veggen i den andre enden
 const HALLWAY = -10;           // så langt går gangen bak speilet
@@ -49,16 +47,13 @@ const DECK = [0.5, 0.31, 0.28]; // rødt lys på maskinene bak speilet, litt lys
 const BLUE = [0.36, 0.42, 0.52];
 const GREEN = [0.38, 0.46, 0.38];
 
-const ROW = 0.24;              // meter mellom linjene på monstertavla
-const DOTS = 683;              // og punkter per meter på den
-const [ROWS, COLUMNS] = [5, 2]; // så mange monstre står det på hver side av tavla
 const BUTTONS = [[LAMP, 'MAP'], [LAMP, 'THEM'], [LAMP, 'YOU'], [WARN, 'DO NOT PRESS']];
 
 const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skapene, de samme som i verktoy/teknikk.py
 
 // Det som er satt inn langs veggene: navn, x, z, retning og størrelsen på gulvet.
 const FITTINGS = [
-  ['kasser', WIDE[1] - 0.02, 9.9, -Math.PI / 2, 1.3, 0.7], ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
+  ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
 ];
 const HUNG = 2.27;              // så høyt henger bjelkene under taket
 
@@ -105,136 +100,6 @@ export function axeMesh() {
   const axe = new THREE.Group();
   axe.add(...kit.meshes());
   return axe;
-}
-
-const WHOLE = 14;         // så langt unna ser du det, i meter. Det er hele rommet
-const [CLOSE, SMOOTH, SPARE] = [2.6, 69, 15000]; // meter, bilder i sekundet og millisekunder, se reflect()
-
-// Et speil som virker. Rommet tegnes én gang til, sett fra den andre siden, til et lite bilde.
-class Mirror {
-  // room er gruppen alt i lobbyen ligger i. Speilet henger i veggen der z er null.
-  constructor(room) {
-    this.room = room;
-    this.centre = new THREE.Vector3(0, HALF[1], 0.1);
-    this.mask = null;     // slaget du er, hvis du har valgt et monster på tavla
-    this.target = new THREE.WebGLRenderTarget(864, 1080, { samples: 4 });
-    this.target.texture.colorSpace = THREE.SRGBColorSpace;
-    this.target.texture.internalFormat = 'RGBA8';
-    this.target.isXRRenderTarget = true; // samme fargeregning som ellers, så ingen programmer lages på nytt
-    this.camera = new THREE.PerspectiveCamera();
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(HALF[0] * 2, HALF[1] * 2), new THREE.ShaderMaterial({
-      uniforms: { ...look.shared, uMap: { value: this.target.texture } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D uMap, uNoise; varying vec2 vUv;
-        void main() {
-          vec3 c = pow(texture2D(uMap, vec2(1.0 - vUv.x, vUv.y)).rgb, vec3(2.2));
-          float old = smoothstep(0.5, 0.8, texture2D(uNoise, vUv * vec2(0.7, 0.9)).r + 0.35 * smoothstep(0.32, 0.5, max(abs(vUv.x - 0.5), abs(vUv.y - 0.5))));
-          c = c * vec3(1.16, 1.2, 1.18) * (1.0 - 0.45 * old) + vec3(0.004, 0.006, 0.006);
-          gl_FragColor = vec4(c, 1.0);
-          #include <colorspace_fragment>
-        }`,
-    }));
-    this.mesh.position.copy(this.centre);
-    this.turn = 0;
-    this.stared = 0;
-    this.ghost = 0;
-  }
-
-  // Hodet og blikket, målt fra speilet.
-  look(game) {
-    const { room } = this;
-    const eye = room.worldToLocal(game.head.clone());
-    const gaze = game.forward.clone().applyQuaternion(room.quaternion.clone().invert());
-    return { eye, gaze, away: eye.z - this.centre.z };
-  }
-
-  // Ser du mot speilet, og er du på riktig side av det?
-  seen(game) {
-    const { eye, gaze, away } = this.look(game);
-    return away >= 0.06 && away <= WHOLE && gaze.z < 0.5 && Math.abs(eye.x) < 5.5;
-  }
-
-  watch(delta, game) {
-    if (this.ghost > 0) this.ghost -= delta;
-    const { gaze, away } = this.look(game);
-    const straight = this.seen(game) && gaze.z < -0.75 && away < 5;
-    if (!straight || this.stared > STARE) return;
-    this.stared += delta;
-    if (this.stared > STARE) {
-      this.ghost = GHOST;
-      game.sound.once('pust');
-    }
-  }
-
-  reflect(game) {
-    this.turn++;
-    if (!this.seen(game)) return;
-    // Langt unna er noen få bilder i sekundet nok, men det skal aldri stå stille med et gammelt bilde.
-    const { away } = this.look(game);
-    if (away > NEAR && this.turn % 6) return;
-    // Står du foran det, tegnes det i hvert bilde, så du følger med uten å hakke. Klarer ikke brillene det, blir det annethvert en stund.
-    if (game.inVR) {
-      const now = performance.now();
-      if (game.fps && game.fps < SMOOTH) this.spare = now + SPARE;
-      if (this.turn % 2 && (this.spare > now || away > CLOSE)) return;
-    }
-    const { centre, camera, target, room } = this;
-    const { renderer, scene, head } = game;
-    const { eye } = this.look(game);
-    room.localToWorld(camera.position.set(eye.x, eye.y, centre.z - away));
-    camera.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.PI + room.rotation.y);
-    camera.updateMatrixWorld(true);
-    // Utsnittet er nøyaktig speilet, sett skrått fra der du står.
-    const side = eye.x;
-    const up = centre.y - eye.y;
-    camera.projectionMatrix.makePerspective(side - HALF[0], side + HALF[0], up + HALF[1], up - HALF[1], away, away + 15);
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    // Speilet viser hodet ditt, men ikke tekst og slør foran øynene.
-    const faces = (game.me?.figure.meshes ?? []).filter((m) => m.name.startsWith('Hodet'));
-    const off = [game.veil, game.words, game.note, game.curtain, game.text, game.quest.panel, game.skills?.panel, game.quest.finale?.lids, game.meter?.board, game.mate?.front, this.mesh].filter((o) => o?.visible);
-    for (const o of off) o.visible = false;
-    for (const m of faces) m.visible = true;
-    const back = [];
-    if (game.disguise?.on) {
-      game.disguise.show();
-      back.push(() => game.disguise.back());
-    }
-    const visitor = this.ghost > 0 && game.monsters?.[0];
-    if (visitor) back.push(this.stand(visitor, room.localToWorld(new THREE.Vector3(eye.x + 0.65, 0, eye.z + 1)), room.rotation.y + Math.PI - 0.3));
-    if (game.tag?.on) { game.tag.show(head, camera, true); back.push(() => game.tag.hide()); }
-    const { enabled } = renderer.xr;
-    const before = renderer.getRenderTarget();
-    renderer.xr.enabled = false;
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
-    renderer.setRenderTarget(before);
-    renderer.xr.enabled = enabled;
-    for (const o of off) o.visible = true;
-    for (const m of faces) m.visible = false;
-    for (const restore of back) restore();
-  }
-
-  // Stiller et monster et sted i speilbildet, og bare der. Svarer med det som setter det tilbake.
-  stand({ root, figure }, { x, z }, turn) {
-    const { uHazeMix, uTorch } = figure.uniforms;
-    const kept = [root.visible, root.position.clone(), root.rotation.clone(), uHazeMix.value, uTorch.value, figure.meshes.map((m) => m.visible)];
-    root.visible = true;
-    root.position.set(x, 0, z);
-    root.rotation.set(0, turn, 0);
-    uHazeMix.value = 0;
-    uTorch.value = 0.9;
-    for (const m of figure.meshes) m.visible = true;
-    return () => {
-      root.visible = kept[0];
-      root.position.copy(kept[1]);
-      root.rotation.copy(kept[2]);
-      uHazeMix.value = kept[3];
-      uTorch.value = kept[4];
-      figure.meshes.forEach((m, k) => { m.visible = kept[5][k]; });
-    };
-  }
-
-  dispose() { this.target.dispose(); }
 }
 
 // De små skjermene. Heltallet i uv.x sier hva de viser: 0 støy, 1 et øye, 2 en gang der noe kommer, 3 en puls, 4 lamper på et skap.
@@ -317,7 +182,7 @@ export class Lobby {
     this.redMetal = look.prop('#5a5f62', { light: RED, shine: 0.7 });
     this.redDark = look.prop('#23272a', { light: RED, shine: 0.6 });
     this.screens = monitors();
-    this.mirror = new Mirror(this.group);
+    this.mirror = new Mirror(this.group, { haunted: true });
     this.group.add(this.mirror.mesh);
     const kit = new Kit();
     this.frame();
@@ -328,24 +193,28 @@ export class Lobby {
     this.makeFarWall();
     this.makeWalls();
     const closed = firstVisit();
-    if (!closed) this.makeApeWall();
-    this.hats = closed ? null : new HatWall(this.game, this.wall(this.group, 2.85, 0, 0));
+    this.wardrobe = new Wardrobe(this.game, this.wall(this.group, WARDROBE.back.x, WARDROBE.back.z, WARDROBE.back.turn));
+    this.hats = closed ? null : new HatWall(this.game, this.wardrobe.hatPlace);
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
     this.sofa = new SofaCorner(this);
     if (!closed) this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
     this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
-    if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, WIDE[1], 1.05, -Math.PI / 2));
+    // Inne i portalhallen, på veggen mellom den og stua, og innerst.
+    if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, HALL.x[0], 10, Math.PI / 2));
+    if (guestsWelcome()) this.guests = new GuestSign(this.quest, this.wall(this.group, HALL.x[0], 1, Math.PI / 2));
+    this.best = new TopBoard(this.wall(this.group, HALL.x[1] - 1.75, HALL.z[1], Math.PI));
     if (closed) {
       const shut = new Shutters();
       shut.add(this.wall(this.group, WIDE[0], 5.35, Math.PI / 2), { x: -0.22, wide: 2.3 });
-      shut.add(this.wall(this.group, 0, 0, 0), { x: 2.41, wide: 2.5 });
       shut.add(this.wall(this.group, -2, 0, 0), { wide: 1.5 });
       this.toys.close();
       shut.lid(this.group);
     } else {
-      this.book = new Book(this.game, this.wall(this.group, -2, 0, 0));
-      this.max = new MaxCorner(this, this.wall(this.group, WIDE[0], 3, Math.PI / 2));
+      const [shelf, corner] = [this.wall(this.group, -2, 0, 0), this.wall(this.group, WIDE[0], 3, Math.PI / 2)];
+      this.book = new Book(this.game, shelf);
+      this.max = new MaxCorner(this, corner);
+      this.far = [shelf, corner, this.max.group];
     }
     if (wasHome()) {
       const spot = this.wall(this.group, WIDE[0], 3, Math.PI / 2);
@@ -541,7 +410,7 @@ export class Lobby {
     map.needsUpdate = true;
   }
 
-  // Noen har telt forsøkene på den ene veggen, og ripet inn en advarsel på den andre.
+  // Noen har skrevet en advarsel på veggen.
   makeWalls() {
     this.board(this.wall(this.group, WIDE[0], 5.2, Math.PI / 2), [2.7, 0.874], [1024, 332], [0, 2.1, 0.12], (pen) => {
       pen.lineCap = 'round';
@@ -561,32 +430,6 @@ export class Lobby {
         if (c !== ' ' && roll(n + 0.7) > 0.5) pen.fillRect(x - 20 + 40 * roll(n + 0.2), y - 20, 5, 30 + 60 * roll(n + 0.9)); // det har rent
       }));
     });
-    const g = this.wall(this.group, WIDE[1], 7.2, -Math.PI / 2);
-    this.board(g, [4.6, 1.5], [1536, 512], [0, 1.2, 0.03], (pen) => {
-      pen.lineCap = 'round';
-      for (let row = 0; row < 7; row++) for (let i = 0; i < 26; i++) {
-        const n = row * 26 + i;
-        if (row === 6 && i > 15) break;
-        const [x, y] = [30 + i * 57 + 8 * roll(n), 24 + row * 68 + 8 * roll(n + 0.5)];
-        pen.strokeStyle = `rgba(20, 16, 12, ${0.45 + 0.4 * roll(n + 0.3)})`;
-        pen.lineWidth = 3 + 2 * roll(n + 0.8);
-        pen.beginPath();
-        for (let k = 0; k < 4; k++) { pen.moveTo(x + k * 10 + 3 * roll(n + k), y); pen.lineTo(x + k * 10 + 4 * roll(n * 3 + k), y + 40); }
-        if (row < 6 || i < 15) { pen.moveTo(x - 6, y + 32); pen.lineTo(x + 38, y + 8); }
-        pen.stroke();
-      }
-    });
-  }
-
-  // Rett til høyre for speilet velger du hvilken ape du er. Da er du ikke et monster lenger.
-  makeApeWall() {
-    this.apes = new ApeWall(this.game, this.wall(this.group, 1.5, 0, 0));
-    this.apes.onChoose = () => {
-      if (!this.mirror.mask) return;
-      this.mirror.mask = this.game.wish = null;
-      this.game.dress(null);
-      this.drawMonsters();
-    };
   }
 
   // --- Bak speilet ---
@@ -733,77 +576,13 @@ export class Lobby {
     this.computerAt = new THREE.Vector2(2.7, -7.3);
   }
 
-  // Den innerste fløyen til venstre: tavla med alle monstrene, noen på hver side. Velg ett, og se deg i speilet.
-  makeMonsterBoard() {
-    const g = this.wall(this.hidden, -WING, -7, Math.PI / 2);
-    const top = 0.45 + (ROWS + 1) * ROW;
-    const frame = piece('kontroll', 'ramme', { light: GREEN });
-    frame.position.y = (top - 0.1) / 2 + 0.3;
-    frame.scale.y = (top - 0.1) / 1.9;
-    g.add(frame);
-    this.monsterBoard = this.board(g, [1.5, top - 0.1], [1024, Math.round(DOTS * (top - 0.1))], [0, (top - 0.1) / 2 + 0.3, 0.04], () => {});
-    // Knappene er de samme på alle sidene. De to nederste er deg selv og neste side.
-    const spots = Array.from({ length: ROWS * COLUMNS }, (_, i) => [WARN, Math.floor(i / ROWS), i % ROWS]);
-    this.masks = new Buttons(this.game, [...spots, [LAMP, 0, ROWS], [LAMP, 1, ROWS]].map(([colour, column, row]) => {
-      const button = this.button(g, colour, new THREE.Vector3(column ? 0.65 : -0.09, this.rowHeight(row), 0.062));
-      button.mesh.rotation.x = Math.PI / 2;
-      button.wall = true;
-      return button;
-    }));
-    this.leaf = 0;
-    this.drawMonsters();
+  // Den innerste fløyen til venstre: den samme garderoben som i hallen, men her er alle åpne.
+  makeFigures() {
+    this.figures = new Wardrobe(this.game, this.wall(this.hidden, -WING, -7, Math.PI / 2), { side: 1, along: 2.1, free: true });
   }
 
-  rowHeight(row) { return 0.48 + (ROWS - row) * ROW; }
-
-  get leaves() { return Math.ceil(MONSTERS.length / (ROWS * COLUMNS)); }
-
-  // Monsteret på plass nummer i på siden som er framme.
-  specimen(i) { return MONSTERS[this.leaf * ROWS * COLUMNS + i]?.[0] ?? null; }
-
-  drawMonsters() {
-    const { pen, map } = this.monsterBoard;
-    const { width: w, height: h } = map.image;
-    blank(pen, w, h, '255, 122, 90');
-    write(pen, 'SPECIMENS', 40, 62, 56, BAD, { weight: 700 });
-    write(pen, `${this.leaf + 1}/${this.leaves}`, w - 40, 62, 44, '#9a4a38', { weight: 700, align: 'right' });
-    pen.fillStyle = '#6d3428';
-    pen.fillRect(40, 104, w - 80, 3);
-    const line = (column, row, text, small, on, lit = BAD) => {
-      const [x, y] = [column ? 530 : 24, h - (this.rowHeight(row) - 0.3) * DOTS];
-      pen.fillStyle = on ? BAD : '#1a0a07';
-      pen.fillRect(x, y - 62, 385, 124);
-      write(pen, small, x + 16, y - 30, 24, on ? '#1a0a07' : '#9a4a38');
-      write(pen, text, x + 16, y + 18, 42, on ? '#120403' : lit, { weight: 700 });
-    };
-    for (let i = 0; i < ROWS * COLUMNS; i++) {
-      const kind = this.specimen(i);
-      this.masks.list[i].mesh.visible = Boolean(kind);
-      if (kind) line(Math.floor(i / ROWS), i % ROWS, nameOf(kind), `S-${String(this.leaf * ROWS * COLUMNS + i + 1).padStart(2, '0')}`, this.mirror.mask === kind);
-    }
-    line(0, ROWS, 'YOURSELF', 'YOU', !this.mirror.mask, ON);
-    line(1, ROWS, 'MORE', 'NEXT', false, ON);
-    map.needsUpdate = true;
-  }
-
-  choose(i) {
-    const { game } = this;
-    const all = ROWS * COLUMNS;
-    if (i < all && !this.specimen(i)) return; // tom plass
-    this.masks.list[i].down = 1;
-    game.sound.once('knapp');
-    if (i > all) {
-      this.leaf = (this.leaf + 1) % this.leaves;
-      this.drawMonsters();
-      return;
-    }
-    const m = i < all ? this.specimen(i) : null;
-    this.mirror.mask = game.wish = m; // «Be the monster» begynner med det du valgte
-    game.dress(m).catch((error) => console.warn(error));
-    if (m) game.sound.once('hvisking');
-    game.say(m ? 'Look in the mirror.' : '', 4);
-    this.drawMonsters();
-  }
+  // Alle speilene her. De henger i hvert sitt rom, og spillet tegner det du ser i.
+  get mirrors() { return [this.mirror, this.figures?.mirror, this.wardrobe?.mirror].filter(Boolean); }
 
   press(i) {
     const { game } = this;
@@ -900,7 +679,8 @@ export class Lobby {
   where() {
     const { head } = this.game;
     if (this.bane.floorAt(Math.floor(head.x / CELL), Math.floor(head.z / CELL)) !== LOBBY) return 'ute';
-    return this.group.worldToLocal(head.clone()).z < 0 ? 'bak' : 'lobby';
+    const { x, z } = this.group.worldToLocal(head.clone());
+    return z < 0 && x < HALL.x[0] ? 'bak' : 'lobby'; // garderoben ligger like langt bak speilet som gangen
   }
 
   update(delta) {
@@ -910,31 +690,39 @@ export class Lobby {
     this.group.visible = game.head.distanceTo(this.position) < FAR;
     this.pals.update(delta);
     if (!this.group.visible) return;
-    if (!this.masks && game.dress) this.makeMonsterBoard();
+    if (!this.figures && ADMIN) this.makeFigures(); // bare admin kommer hit
     this.sofa.update(delta);
     this.shop?.update(delta);
     this.max?.update(delta);
     this.rank.update(delta);
     this.rooms?.update(delta);
+    this.guests?.update(delta);
+    this.best.update(delta);
     this.fan?.userData.spin(delta);
     wearHat(game.me, delta);
     crown(game.me, leads());
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
-    this.hidden.visible = z < 0.1;
+    for (const axe of this.axes) axe.visible = Math.hypot(x, z - 5) < 7; // fra portalhallen er de for små til å ses
+    // Det samme gjelder boka, Max og vifta når du står langt inne i hallen. De er tunge å tegne.
+    const deep = x > HALL.x[0] + 2;
+    for (const g of this.far ?? []) g.visible = !deep; // max.update har akkurat satt sin
+    if (this.fan) this.fan.visible = !deep;
+    this.hidden.visible = z < 0.1 && x < HALL.x[0];
     this.panic = Math.max(0, this.panic - delta);
     this.screens.uniforms.uPanic.value = Math.min(1, this.panic, (5 - this.panic) * 2);
-    if (z > 0) { this.apes?.update(delta); this.hats?.update(delta); this.book?.update(delta); }
+    this.wardrobe.update(delta);
+    if (this.wardrobe.group.visible) this.hats?.update(delta);
+    if (z > 0) this.book?.update(delta);
     if (z > 0 || this.where() !== 'bak') return;
     const wing = Math.abs(x) < 0.7 ? '' : `${z > -5 ? 'nær' : 'langt'} ${x > 0 ? 'høyre' : 'venstre'}`;
-    for (const [buttons, place, act] of [[this.buttons, 'nær høyre', this.press], [this.masks, 'langt venstre', this.choose]]) {
-      if (!buttons) continue;
-      const i = wing === place ? buttons.read() : -1;
-      if (wing !== place) buttons.clicked = false;
-      if (i >= 0) act.call(this, i);
-      buttons.spring(delta);
-      for (const b of buttons.list) b.material.uniforms.uGlow.value = 0.5 + b.down;
-    }
+    const { buttons } = this;
+    const i = wing === 'nær høyre' ? buttons.read() : -1;
+    if (wing !== 'nær høyre') buttons.clicked = false;
+    if (i >= 0) this.press(i);
+    buttons.spring(delta);
+    for (const b of buttons.list) b.material.uniforms.uGlow.value = 0.5 + b.down;
+    this.figures?.update(delta);
     this.computer.update(delta, Math.hypot(x - this.computerAt.x, z - this.computerAt.y) < 1.1);
     this.tell('hammer', !this.hammer.side && z < HALLWAY + 1.9 && Math.abs(x) < 1, 'The ban hammer.\nTake it.');
     this.tell('players', wing === 'langt høyre' && x > 3.6 && game.together.room.alone, 'Nobody is here.\nYou think.');
@@ -955,6 +743,8 @@ export class Lobby {
     this.loose?.traverse((o) => o.geometry?.dispose());
     this.mirror.dispose();
     this.rooms?.dispose();
+    this.guests?.dispose();
+    this.best.dispose();
     // Har du banhammeren i hånden når du går gjennom en portal, blir den med.
     if (this.hammer.side && this.game.travelling && this.game.thump) {
       this.game.loseBanner();
@@ -962,7 +752,7 @@ export class Lobby {
       this.hammer.travel();
     } else this.hammer.dispose();
     this.buttons.dispose();
-    this.apes?.dispose();
+    this.wardrobe.dispose();
     this.hats?.dispose();
     letDown();
     this.sofa.dispose();
@@ -974,7 +764,7 @@ export class Lobby {
     this.toys.dispose();
     this.book?.dispose();
     this.computer.dispose();
-    this.masks?.dispose();
+    this.figures?.dispose();
     for (const map of this.boards) map.dispose();
   }
 }

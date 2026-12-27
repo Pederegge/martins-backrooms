@@ -13,10 +13,11 @@ import { Intro } from './intro.js';
 import { Clues, note } from './spor.js';
 import { noted } from './funn.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } from './lett.js';
+import { begins, livesOf, rules } from './nivaa.js';
 import { hello, lost } from './ett-liv.js';
 import { earn, gift, isOpen, played, sealed } from './laaser.js';
 import { cartridge, goldenNut } from './laasting.js';
-import { PLACES, isNew, saveTrip, wasHome } from './lagret.js';
+import { PLACES, cageMango, isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
@@ -40,8 +41,8 @@ import { hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
 import { CHAINS, HIDDEN, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
-import { ModeBoard, isMode } from './moduser.js';
-import { TopBoard } from './toppliste.js';
+import { isMode } from './moduser.js';
+import { Gates } from './portalhall.js';
 import { pack, signIn, signing } from './navn.js';
 import { foe, place } from './oppgaver.js';
 import { settle } from './samlet.js';
@@ -141,7 +142,7 @@ export class Quest {
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til romjageren
     this.midway = null;   // så langt var du i arenaen da du gikk ut av spillet
-    this.lives = LIVES;
+    this.lives = livesOf(LIVES);
     this.single = false;  // modusen Ett liv, se ett-liv.js
     this.run = 0;         // sekunder du har spilt i den
     this.dead = false;    // det ene livet er brukt opp
@@ -182,17 +183,16 @@ export class Quest {
     this.way = null;
     this.lobby?.dispose();
     this.lobby = null;
-    this.menu?.dispose();
-    this.menu = null;
+    this.gates?.dispose();
+    this.gates = null;
     this.smash?.dispose();
     this.smash = null;
-    this.best?.dispose();
-    this.best = null;
     pack();
   }
 
   // Kalles hver gang et kart åpnes.
   enter(bane) {
+    if (!(this.single && this.run) && !(bane.level > 1)) begins(); // i Ett liv og nedover i Endless halls er det den samme runden
     settle(); // poengene fra forrige bane er dine
     this.wasDay = this.knocked = false;
     this.slack = 0; // så mye mer viser klokka enn det som er igjen, mens den spinner ned
@@ -224,6 +224,7 @@ export class Quest {
       const z = (t.y + 0.5) * CELL;
       return new THREE.Vector3(x, bane.groundAt(x, z) + h - (bane.waterAt(t.x, t.y) === 4 ? SEA : 0), z);
     };
+    if (bane.key === 'martins-kart' && this.fresh && !game.journey?.target?.film) cageMango(); // historien begynner helt forfra
     // På kartene i spillet ligger tingene på nye steder hver gang. De flytter seg ikke om du bare er en tur i en hemmelig verden, eller mens du leter etter nøkkelen.
     const kept = this.visit?.key === bane.key || (bane.key === 'martins-kart' && this.started && !this.key);
     if (bane.key && !(kept && this.places.has(bane.key))) this.places.set(bane.key, [...newSpots(bane)].map(([t, at]) => [bane.things.indexOf(t), at]));
@@ -248,10 +249,6 @@ export class Quest {
       if (t.type === 'sverd' && game.wave && !bane.chapter) {
         this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)), this.midway?.wave, this.midway ?? {});
         this.midway = null;
-      }
-      if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) {
-        this.group.add((this.menu = new ModeBoard(this, t)).mesh, (this.best = new TopBoard(t)).mesh);
-        this.menu.onLook = (key) => this.best.look(key);
       }
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') {
@@ -365,6 +362,15 @@ export class Quest {
   extend() { this.left = Math.max(LEAST(this.bane.key), this.left); }
 
   // Du mistet et liv. Det du har funnet, er fortsatt ditt.
+  // Du har byttet vanskelighetsgrad, og får liv mer eller mindre. Er det for få til å ta fra, huskes resten, så ingen får flere liv av å bytte fram og tilbake.
+  graded(more) {
+    if (this.single) return;
+    const lives = this.lives + (this.short ?? 0) + more;
+    this.lives = Math.max(1, lives);
+    this.short = Math.min(0, lives - 1);
+    if (this.aside) this.aside.lives = Math.max(1, this.aside.lives + more);
+  }
+
   retry() {
     const { game } = this;
     this.quiet = this.time + 12; // du har ikke gått bort til en port, du ble satt her
@@ -447,7 +453,7 @@ export class Quest {
   greet() {
     if (this.begun && !this.chapter && !this.fight) return;
     const goal = this.chapter?.hello ?? {
-      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nOut that door.' : '',
+      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: this.fight?.wave ? 'Get ready!' : 'Pull out the sword.',
       havet: 'Find the 3 pearls.',
@@ -608,6 +614,8 @@ export class Quest {
     if (this.bane.floorAt(...cell) === LOBBY && this.bane.things.some((t) => t.type === 'speil')) {
       this.lobby = new Lobby(this, position, this.bane);
       this.group.add(this.lobby.group);
+      this.gates = new Gates(this, this.bane);
+      this.lobby.group.attach(this.gates.group);
     }
     const table = new THREE.Group();
     const light = this.lobby ? [0.46, 0.5, 0.48] : [0.42, 0.52, 0.47];
@@ -758,7 +766,7 @@ export class Quest {
     if (this.chapter?.below) write(pen, this.chapter.below.toUpperCase(), 28, 298, 46, '#ffc46a', { weight: 700 }); // en modus uten liv
     else {
       heart(pen, 54, 298, 25, '#ff5a4a');
-      cells(pen, 100, 274, 392, 48, this.single ? 1 : Math.max(LIVES, this.lives), this.lives, '#ff5a4a', '#3a1512');
+      cells(pen, 100, 274, 392, 48, this.single ? 1 : Math.max(livesOf(LIVES), this.lives), this.lives, '#ff5a4a', '#3a1512');
     }
     this.screen.needsUpdate = true;
   }
@@ -838,7 +846,7 @@ export class Quest {
       const now = `${this.carried.size} ${this.lives}`;
       if (now !== this.breath) {
         const old = +(this.breath?.split(' ')[1] ?? 0);
-        const taken = this.lives < old || (old === 1 && this.lives === LIVES);
+        const taken = this.lives < old || (old === 1 && this.lives === livesOf(LIVES));
         if (taken) this.falls = (this.falls ?? 0) + 1;
         Object.assign(this, { breath: now, rested: Math.max(this.rested ?? 0, this.time + (!this.carried.size ? NEWCOMER : taken ? SHAKEN : BREATHER)) });
       }
@@ -864,8 +872,7 @@ export class Quest {
     this.chapter?.update(delta);
     if (!this.opening && !game.trip && !this.chapter?.story) played(delta);
     this.lobby?.update(delta);
-    this.menu?.update(delta);
-    this.best?.update(delta);
+    this.gates?.update(delta);
     if (!this.opening) this.way?.update(delta);
     this.dusk?.update(delta); // etter tavlene, for den demper dem
     this.unease?.update(delta);
@@ -961,7 +968,7 @@ export class Quest {
     if (this.dive || this.time < 8 || (this.quiet > this.time) || (this.way && !this.way.done)) return; // havet sier det selv, og første gang i lobbyen er det bare døra det gjelder
     let [near, shut] = [Infinity, false];
     for (const t of bane.things) {
-      if (t.type !== 'portal' || !t.to || !game.isShut(t)) continue;
+      if (t.type !== 'portal' || !t.to || t.gate || !game.isShut(t)) continue;
       const far = Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z);
       if (far < near) [near, shut] = [far, sealed(t)];
     }
@@ -997,6 +1004,7 @@ export class Quest {
   spend(delta) {
     const { game } = this;
     if (!this.left || game.seated) return; // klokka står mens du spiller i sofakroken
+    delta *= rules().clock;
     const before = this.left;
     this.left = Math.max(0, this.left - delta);
     if (before > HURRY && this.left <= HURRY) {
@@ -1168,7 +1176,7 @@ export class Quest {
       if (told) { if (!this.begun) this.greet(); else if (this.fight && this.fight.falls <= 2) game.say('Red glow?\nStep back!', 5); }
       else if (!told) game.say(`${why ? `${why}\n` : ''}${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
     } else {
-      this.lives = LIVES;
+      this.lives = livesOf(LIVES);
       this.quiet = this.time + 12;
       const keeps = Boolean(this.table) && this.arrived; // nøkkeldelene du har funnet, beholder du
       if (keeps) Object.assign(this.arrived, { carried: new Set(this.carried), placed: new Set(this.placed), key: this.key });
@@ -1177,7 +1185,7 @@ export class Quest {
       this.reset();
       game.relax?.();
       // I havet, i ruinbyen og i arenaen beholder du det du har gjort.
-      game.say(this.dive || keeps || ['ruinbyen', 'arena'].includes(this.bane.key) ? `You died.\n${LIVES} new lives.` : 'You died.\nThis map starts over.', 5);
+      game.say(this.dive || keeps || ['ruinbyen', 'arena'].includes(this.bane.key) ? `You died.\n${this.lives} new lives.` : 'You died.\nThis map starts over.', 5);
     }
     this.refresh();
   }

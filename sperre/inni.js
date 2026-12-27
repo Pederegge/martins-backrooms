@@ -18,7 +18,7 @@
       const lock = game.lock; game.lock = () => {};
       const loop = r.setAnimationLoop.bind(r);
       r.setAnimationLoop = (f) => { if (T.vr) { T.loop = f && (() => T.vr.frame(now)); if (f && !own) { now = real(); own = true; } loop(f); return; } T.loop = f; if (f && !own) { now = real(); own = true; game.last = now; } if (!f) loop(null); };
-      const say = game.say; game.say = function (t, s) { if (t) { T.says.push([+(T.t).toFixed(1), t]); } return say.call(this, t, s); };
+      const say = game.say; game.say = function (t, s, ...more) { if (t) { T.says.push([+(T.t).toFixed(1), t]); } return say.call(this, t, s, ...more); };
       const enter = game.shot; void enter; void lock; T.tung?.(game);
     },
     t: 0,

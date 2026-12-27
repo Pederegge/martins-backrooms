@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Bane, CELL, cellIndex } from './bane.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { clock, giveBack, setAside } from './moduser.js';
+import { livesOf, rules } from './nivaa.js';
 import { SKILLS } from '../monstre/evner.js';
 import { sameJson } from './samme.js';
 import { enter, openList } from './toppliste.js';
@@ -12,8 +13,8 @@ import { Meal } from '../monstre/sluk.js';
 import { Colossus } from '../monstre/kjempekamp.js';
 import { Deep } from '../monstre/blekkampen.js';
 import { KINDS } from '../monstre/monster.js';
+import { counts, livesIn } from './valg.js';
 
-const LIVES = 3;         // så mange liv begynner du med
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
 const FIRST = 4;         // sekunder fra sverdet er ditt til den første bølgen
 const REST = 3;          // og fra premien er tatt til den neste
@@ -240,7 +241,7 @@ export class Gladiator {
     game.clearFoes();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
-    quest.lives = LIVES;
+    quest.lives = livesIn('gladiator', livesOf);
     this.team.begin();
     game.unlock();
   }
@@ -325,6 +326,7 @@ export class Gladiator {
     this.bane.settings.danger = dangerOf(this.wave);
     const boss = this.wave % BOSS === 0;
     this.chief = boss ? chiefOf(this.wave, this.bodies, Math.random, this.met) : null;
+    if (boss) this.chief = { ...this.chief, blows: this.chief.blows * rules().tough };
     if (this.wave === 2 * BOSS && this.chief.kind in HUGE) try { localStorage.setItem(MET, this.chief.kind); } catch { /* da kommer den samme først neste gang */ }
     const kinds = foesOf(this.wave, Math.random, this.ready, this.chief?.kind);
     shutGate(game);
@@ -403,6 +405,7 @@ export class Gladiator {
 
   // Lagrer det som er bedre enn før. Svarer ja når noe er det.
   score() {
+    if (!counts('gladiator')) return false; // du har stilt om på livene ved portalen
     const { record } = this;
     // Bølgen teller først. Tiden og fiendene teller bare når du kom like langt.
     const further = this.wave > record.wave;
