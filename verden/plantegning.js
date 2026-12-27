@@ -25,18 +25,22 @@ export const TOUR = [
 ];
 
 // Portalene i hallen, i den rekkefølgen man ser dem fra åpningen og bortover. x og y er ruta på kartet, og turn er veien ut av portalen, som for de andre portalene.
+// rgb er fargen på virvelen og lyset fra den, og colour er den nærmeste av lampefargene, til tunnelen du reiser gjennom.
 // side er hvilken vei tavla med rekordene henger: 1 er til høyre når du ser mot portalen, og -1 til venstre.
 export const GATES = [
-  { to: 'gladiator', x: 3, y: 0, turn: 2, colour: 'rod', side: 1 },
-  { to: 'duell', x: 5, y: 0, turn: 2, colour: 'varm', side: 1 },
-  { to: 'monsteret', x: 7, y: 0, turn: 2, colour: 'gronn', side: 1 },
-  { to: 'kokos', x: 9, y: 0, turn: 2, colour: 'varm', side: 1 },
-  { to: 'ting', x: 11, y: 0, turn: 2, colour: 'lilla', side: 1 },
-  { to: 'uendelig', x: 13, y: 0, turn: 2, colour: 'varm', side: 1 },
-  { to: 'overlev', x: 14, y: 2, turn: 3, colour: 'gronn', side: 1 },
-  { to: 'bossjakt', x: 12, y: 3, turn: 0, colour: 'rod', side: 1 },
-  { to: 'ettliv', x: 4, y: 3, turn: 0, colour: 'hvit', side: 1 },
+  { to: 'gladiator', x: 3, y: 0, turn: 2, colour: 'rod', rgb: [1, 0.14, 0.06], side: 1 },
+  { to: 'duell', x: 5, y: 0, turn: 2, colour: 'varm', rgb: [1, 0.4, 0.04], side: 1 },
+  { to: 'monsteret', x: 7, y: 0, turn: 2, colour: 'gronn', rgb: [0.12, 0.9, 0.22], side: 1 },
+  { to: 'kokos', x: 9, y: 0, turn: 2, colour: 'varm', rgb: [1, 0.72, 0.08], side: 1 },
+  { to: 'ting', x: 11, y: 0, turn: 2, colour: 'lilla', rgb: [0.6, 0.16, 1], side: 1 },
+  { to: 'uendelig', x: 13, y: 0, turn: 2, colour: 'bla', rgb: [0.05, 0.6, 1], side: 1 },
+  { to: 'overlev', x: 14, y: 2, turn: 3, colour: 'gronn', rgb: [0.5, 0.85, 0.05], side: 1 },
+  { to: 'bossjakt', x: 12, y: 3, turn: 0, colour: 'rod', rgb: [1, 0.08, 0.42], side: 1 },
+  { to: 'ettliv', x: 4, y: 3, turn: 0, colour: 'hvit', rgb: [0.62, 0.78, 1], side: 1 },
 ];
+
+// Benkene med en plante i midten, ute på gulvet i hallen. Midt foran åpningen er det fritt.
+export const BENCHES = [{ x: 8.2, z: -0.4 }, { x: 8.2, z: 11 }];
 
 // Setter portalene inn på kartet. Den første tar plassen til den gamle portalen ved tavla, for lagrede turer husker tingene etter nummer.
 export function addGates(bane) {

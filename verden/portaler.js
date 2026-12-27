@@ -7,11 +7,24 @@ import { roll } from './smaatt.js';
 const SPARKS = 70;      // for hver portal
 const MOTES = 26;       // støvkorn som henger i lyset
 
+// Den flate utgaven står inne i en ramme på veggen, og fyller den. position er stedet i verden, og normalen er veien ut.
+const FLAT = /* glsl */`
+  attribute vec4 tint; attribute float seed;
+  varying vec2 vUv, vLean; varying vec4 vTint; varying float vSeed, vDist;
+  void main() {
+    vUv = uv; vSeed = seed; vTint = tint;
+    vec3 way = position - cameraPosition;
+    vDist = length(way);
+    way /= vDist;
+    vLean = vec2(dot(way, cross(vec3(0.0, 1.0, 0.0), normal)), way.y);
+    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  }`;
+
 // Selve åpningen. tint.a er hvor stengt den er: 1 er stengt, 0 er åpen.
-export function opening() {
+export function opening({ flat = false } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: look.shared, transparent: true, depthWrite: false,
-    vertexShader: /* glsl */`
+    uniforms: look.shared, transparent: true, depthWrite: false, defines: flat ? { FLAT: '' } : {},
+    vertexShader: flat ? FLAT : /* glsl */`
       ${look.BILLBOARD}
       varying vec2 vLean;
       void main() {
@@ -29,7 +42,12 @@ export function opening() {
       ${look.FINISH}
       void main() {
         vec2 p = (vUv - 0.5) * 2.5;
-        float r = length(p);
+        #ifdef FLAT
+          vec2 q6 = pow(abs(p) * 0.8, vec2(6.0));
+          float r = 0.88 * pow(q6.x + q6.y, 1.0 / 6.0); // et rektangel med runde hjørner i stedet for en sirkel
+        #else
+          float r = length(p);
+        #endif
         float turn = atan(p.y, p.x) / 6.2831853;
         float power = 1.0 - vTint.a;
         float a = textureLod(uNoise, vec2(turn * 3.0 - uTime * 0.07, uTime * 0.11 + vSeed), 1.0).r;
@@ -54,6 +72,9 @@ export function opening() {
         float rim = exp(-ring * 13.0);
         vec3 c = inside * power * body;
         c += vTint.rgb * rim * (0.14 + 2.1 * power) + vec3(1.0) * bolt * power * 0.9;
+        #ifdef FLAT
+          c = pow(c * 0.5, vec3(1.35)); // de står mange på rad, så de er roligere, og fargen går ikke over i hvitt
+        #endif
         float outside = smoothstep(1.25, 0.9, r);
         c = mix(c, uFogColour * vTint.rgb * 0.4 * body, 0.55 * fogAmount(vDist));
         gl_FragColor = vec4(finish(c), max(body * 0.98, min(1.0, rim * outside * (0.25 + 0.75 * power))));
