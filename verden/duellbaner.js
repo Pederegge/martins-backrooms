@@ -139,6 +139,13 @@ const GROUNDS = {
     places: [[12, 18], [20, 18], [17, 16], [11, 13], [19, 13], [15, 11], [13, 7], [20, 7]], golden: [[16, 13], [16, 6], [9, 12], [23, 16]],
     lamps: [],
   },
+  // Skytebanen i kokosnøttmodusen, se skytebane.js. Den er ikke med blant banene man velger. Kassene er bordene våpnene ligger på.
+  skyting: {
+    name: 'GUN RANGE', land: 'jungelen', own: true,
+    start: [16, 23, 0], home: [19, 25, 2], sign: [16, 21],
+    boxes: Array.from({ length: 9 }, (_, i) => [(33 + (i - 4) * 1.55) / CELL, 41.6 / CELL, 0, LOW]),
+    pickups: {}, doors: [[16, 24]], places: [[16, 23]], golden: [[16, 25]], lamps: [],
+  },
   // Gangene fra Endless halls. De er nye hver gang du kommer dit.
   uendelig: { name: 'ENDLESS HALLS', make: maze },
 };
@@ -196,14 +203,14 @@ function maze() {
     doors: lay(10), places: lay(9), golden: lay(4), lamps: [],
   };
 }
-export const KEYS = Object.keys(GROUNDS);
+export const KEYS = Object.keys(GROUNDS).filter((key) => !GROUNDS[key].own);
 export const nameOf = (key) => GROUNDS[key].name;
 
 // Den du valgte sist.
 export function chosen() {
   let key = null;
   try { key = localStorage.getItem(CHOSEN); } catch { /* da er det den første */ }
-  return GROUNDS[key] ? key : KEYS[0];
+  return KEYS.includes(key) ? key : KEYS[0];
 }
 export function choose(key) { try { localStorage.setItem(CHOSEN, key); } catch { /* da huskes den ikke */ } }
 
