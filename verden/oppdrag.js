@@ -15,7 +15,7 @@ import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } 
 import { hello, lost } from './ett-liv.js';
 import { earn, gift, isOpen, played, sealed } from './laaser.js';
 import { cartridge, goldenNut } from './laasting.js';
-import { isNew, saveTrip, wasHome } from './lagret.js';
+import { PLACES, isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
@@ -63,6 +63,7 @@ const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
 const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
 const FLIGHT = 0.24;     // sekunder tingen du tar, bruker på å fly inn i hånden
+const SHOWS = 1.1;       // så lenge henger en perle foran deg før den flyr inn i hånden
 const SLOT = 0.4;        // og så lenge bruker en nøkkelbit på å gli på plass
 const CLIMBS = 14;       // så nær jageren må du være før vennene klatrer opp på den, i meter
 const NEWCOMER = 40;     // sekunder monstrene venter på en som aldri har spilt, hvis ingenting er funnet
@@ -205,6 +206,7 @@ export class Quest {
     } else if (bane.key === 'martins-kart' && this.parked) {
       const gate = bane.things.find((t) => t.type === 'portal' && t.locked);
       if (gate) gate.to = this.parked.map; // porten går dit du slapp
+      this.reminds = 2;
     }
     this.time = 0;
     this.hurried = undefined;
@@ -470,6 +472,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     } else if (kind === 'perle') {
       mesh.add(pearlShell());
+      mesh.scale.setScalar(2.2); // stor nok til at du ser den før du tar den
     } else if (kind === 'nokkel') {
       mesh.add(bigKey(material));
       mesh.scale.setScalar(1.3);
@@ -499,8 +502,12 @@ export class Quest {
     this.flying = this.flying?.filter((f) => f.item !== item);
     if (item.size) { item.mesh.scale.copy(item.size); item.mesh.position.copy(item.home); item.size = null; }
     item.taken = false;
+    if (item.kind === 'perle') this.shells(item, true);
     item.mesh.visible = item.halo.visible = true;
   }
+
+  // Skjellet rundt en perle.
+  shells(item, on) { for (const half of item.mesh.children.at(-1).children.slice(0, 2)) half.visible = on; }
 
   // Tingen du tok, flyr inn i hånden din. hand er stedet den skal.
   fetch(item, side) {
@@ -520,12 +527,21 @@ export class Quest {
 
   carryIn(delta) {
     for (const f of [...(this.flying ?? [])]) {
+      const { mesh, kind } = f.item;
+      if (kind === 'perle' && (f.shown = (f.shown ?? 0) + delta) < SHOWS) { // perlen stopper foran deg, så du ser at du har den
+        const look = this.game.camera.getWorldDirection(new THREE.Vector3());
+        mesh.position.lerp(this.game.head.clone().addScaledVector(look, 0.95).add(new THREE.Vector3(-look.z, 0, look.x).multiplyScalar(0.22)), 1 - Math.exp(-delta * 9));
+        f.from.copy(mesh.position);
+        this.shells(f.item, false);
+        mesh.scale.copy(f.item.size).multiplyScalar(0.5); // bare perlen, ikke skjellet, så den ikke fyller hele synet
+        mesh.rotation.y += delta * 4;
+        continue;
+      }
       f.time += delta / FLIGHT;
-      const { mesh } = f.item;
       const t = Math.min(1, f.time);
       mesh.position.lerpVectors(f.from, this.goal(f.side), t * t);
       mesh.position.y += 0.12 * Math.sin(Math.PI * t);
-      mesh.scale.copy(f.item.size).multiplyScalar(1 - 0.75 * t * t);
+      mesh.scale.copy(f.item.size).multiplyScalar((kind === 'perle' ? 0.5 : 1) * (1 - 0.75 * t * t));
       mesh.rotation.y += delta * 9;
       if (t < 1) continue;
       mesh.visible = false;
@@ -774,6 +790,7 @@ export class Quest {
     if (!game.running || !this.group) return;
     this.placePanel();
     if (game.light) return; // lyset er pause for alt
+    if (this.reminds > 0 && !game.trip && (this.reminds -= delta) <= 0 && this.parked) game.say(`Pause and pick GO BACK\nto return to ${PLACES[this.parked.map].replace(/^The/, 'the')}.`, 6);
     this.time += delta;
     if (!game.trip) this.claps.update(delta);
     for (const item of this.items) {
@@ -899,7 +916,7 @@ export class Quest {
     if (this.spin <= 0) return;
     if (Math.floor(before / 0.11) !== Math.floor(this.spin / 0.11)) { game.flat?.('klikk', 0.35); game.shudder(0.25, 25, 'L'); }
     this.slack = this.over * Math.max(0, 1 - this.spin / SPIN) ** 2;
-    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('They are coming!\nHurry!', 3); }
+    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('They heard us!\nLess time now. Hurry!', 4); }
   }
 
   // Gikk du nettopp gjennom en vegg som ikke er en vegg? Speilet i lobbyen teller ikke.
