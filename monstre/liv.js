@@ -53,7 +53,8 @@ export function livingEye(shader) {
 }
 
 // Munnen til apene: [høyde midt på, halve bredden, hvor mye hjørnene er løftet, om den kan åpnes], målt på figuren i meter.
-const MOUTHS = { blaa: [0.653, 0.032, 0.010, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, 0], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.653, 0.032, 0.010, 1], pip: [0.6347, 0.036, 0.009, 1], bo: [0.6417, 0.062, 0.018, 0] };
+const MOUTHS = { blaa: [0.653, 0.032, 0.010, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, 0], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.653, 0.032, 0.010, 1], pip: [0.6347, 0.036, 0.009, 1], bo: [0.6417, 0.062, 0.018, 0],
+  gibbon: [0.656, 0.040, 0.014, 0], orang: [0.6443, 0.060, 0.018, 1], brole: [0.6787, 0.056, 0.015, 0], tamarin: [0.6409, 0.026, 0.007, 1], mandrill: [0.6266, 0.047, 0.017, 1], saki: [0.6473, 0.041, 0.014, 1] };
 export const FACE = 'Pels Hodet'; // materialet på hodet til apene
 export const mouthOf = (name) => new THREE.Vector4(...(MOUTHS[name] ?? MOUTHS.blaa));
 

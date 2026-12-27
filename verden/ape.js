@@ -50,7 +50,9 @@ export const bodyOf = (file, who) => file.friends?.[who?.id] ?? file;
 // Målene som skiller dem fra den vanlige apen. wide er hvor mye bredere kroppen er, deep hvor mye lenger fram magen går, out hvor hendene
 // settes når den går, room hvor mye mer plass den trenger rundt seg, og crown hvor hendene ligger når den holder dem over hodet. Alt er i meter på en ape i full størrelse, og wide er ganger.
 const PLAIN_BUILD = { wide: 1, deep: 0, out: 0.3, room: 0, crown: 0.8 };
-const BUILDS = { bo: { wide: 1.6, deep: 0.06, out: 0.44, room: 0.22, crown: 0.68 }, pip: { wide: 0.86, deep: -0.02, out: 0.26, room: 0, crown: 0.8 } };
+const BUILDS = { bo: { wide: 1.6, deep: 0.06, out: 0.44, room: 0.22, crown: 0.68 }, pip: { wide: 0.86, deep: -0.02, out: 0.26, room: 0, crown: 0.8 },
+  // Medspillerne, se medspillere.js.
+  gibbon: { wide: 0.88, deep: -0.02, out: 0.38, room: 0.05, crown: 0.95 }, orang: { wide: 1.45, deep: 0.07, out: 0.44, room: 0.2, crown: 0.84 }, tamarin: { wide: 0.80, deep: -0.03, out: 0.25, room: 0, crown: 0.8 }, mandrill: { wide: 1.4, deep: 0.03, out: 0.42, room: 0.18, crown: 0.84 } };
 
 // De ligner på apen du har valgt, så kopiene kan være kopier av deg. Medspillerne har valgt hver sin, se medspillere.js.
 // Uten navn er det den du har valgt, og da følger kroppene til vennene med, se bodyOf.

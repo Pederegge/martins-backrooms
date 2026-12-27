@@ -11,14 +11,15 @@ import { Hunter } from '../monstre/jeger.js';
 import { chosenApe } from '../monstre/valgt.js';
 
 // nerve er hvor modig den er, wits hvor klokt den velger, og restless hvor vanskelig den har for å stå stille, alle fra 0 til 1.
-// plain er de som ligner mest på den vanlige apen. react er sekunder før den skjønner hva den ser, og speed farten når den løper, i meter i sekundet.
+// ape er kroppen. Hver er sin egen apeart: gibbon, orangutang, brøleape, tamarin, mandrill og saki. Kroppene bygges av monstre/verktoy/lag_spiller.py.
+// react er sekunder før den skjønner hva den ser, og speed farten når den løper, i meter i sekundet.
 export const PLAYERS = [
-  { name: 'Ooka', ape: 'anime', plain: true, size: 0.94, nerve: 0.35, wits: 0.45, restless: 0.8, react: 0.3, speed: 2.6, likes: { tumble: 3, hop: 2.5, sit: 0.3 } },
-  { name: 'Gombe', ape: 'r4', plain: true, size: 1.04, nerve: 0.8, wits: 0.85, restless: 0.2, react: 0.5, speed: 2.1, likes: { sit: 2, scratch: 2 } },
-  { name: 'Howla', ape: 'natt', size: 0.98, nerve: 0.55, wits: 0.7, restless: 0.45, react: 0.35, speed: 2.4, likes: { scratch: 2, hop: 1.5 } },
-  { name: 'Lulu', ape: 'baby', size: 0.82, nerve: 0.2, wits: 0.55, restless: 0.55, react: 0.4, speed: 2.3, likes: { sit: 1.5, tumble: 1.5 } },
-  { name: 'Rumba', ape: 'loeve', size: 1.08, nerve: 0.95, wits: 0.35, restless: 0.6, react: 0.45, speed: 2.2, likes: { beat: 5 } },
-  { name: 'Saki', ape: 'stjerne', size: 0.96, nerve: 0.65, wits: 0.65, restless: 0.35, react: 0.28, speed: 2.5, likes: { hop: 2, beat: 1.3 } },
+  { name: 'Ooka', ape: 'gibbon', size: 0.96, nerve: 0.35, wits: 0.45, restless: 0.8, react: 0.3, speed: 2.6, likes: { tumble: 3, hop: 2.5, sit: 0.3 } },
+  { name: 'Gombe', ape: 'orang', size: 1.12, nerve: 0.8, wits: 0.85, restless: 0.2, react: 0.5, speed: 2.1, likes: { sit: 2, scratch: 2 } },
+  { name: 'Howla', ape: 'brole', size: 0.98, nerve: 0.55, wits: 0.7, restless: 0.45, react: 0.35, speed: 2.4, likes: { scratch: 2, hop: 1.5 } },
+  { name: 'Lulu', ape: 'tamarin', size: 0.76, nerve: 0.2, wits: 0.55, restless: 0.55, react: 0.4, speed: 2.3, likes: { sit: 1.5, tumble: 1.5 } },
+  { name: 'Rumba', ape: 'mandrill', size: 1.1, nerve: 0.95, wits: 0.35, restless: 0.6, react: 0.45, speed: 2.2, likes: { beat: 5 } },
+  { name: 'Saki', ape: 'saki', size: 0.96, nerve: 0.65, wits: 0.65, restless: 0.35, react: 0.28, speed: 2.5, likes: { hop: 2, beat: 1.3 } },
 ];
 
 const TAG = [2, 9];        // navnet synes fra så nær til så langt unna, i meter
@@ -291,8 +292,8 @@ export class Squad {
       route: (bot, goal) => this.route(bot, goal),
     };
     game.sound.prepare?.('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'gjennom', 'pesing', 'steg', 'kokos');
-    // Helst de som er lettest å kjenne fra hverandre, og aldri samme ape som du har valgt.
-    const free = PLAYERS.filter((p) => all || p.ape !== chosenApe()).map((p) => [Math.random() + (p.plain ? 1 : 0), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+    // Aldri samme ape som du har valgt.
+    const free = PLAYERS.filter((p) => all || p.ape !== chosenApe()).map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
     this.coming = names ? names.map((name) => PLAYERS.find((p) => p.name === name)) : free.slice(0, count);
     this.fetch();
   }
