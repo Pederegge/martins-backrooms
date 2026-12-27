@@ -12,6 +12,7 @@ import { gap } from './smaatt.js';
 import { Summit } from './toppen.js';
 import { outside } from './vakter.js';
 import { chatter, readyVoices } from './venneprat.js';
+import { BESIDE, POST, Post } from './klatrestamme.js';
 import { ARRIVE, CAPS, NESTS, TOWER, VINES } from './villferd.js';
 
 const [BO, KIKI, PIP] = [0, 1, 2];
@@ -28,7 +29,8 @@ const LIFT = VINES.find((v) => v.lift);
 
 // Veien, slik vennene tar den. at er stedet, how måten de kommer dit på, og stop hvilket av stedene over det er. Der venter de på deg.
 const WAY = [
-  { how: 'walk', at: { x: 75.3, z: 65, h: 1.4 } },
+  { how: 'walk', at: BESIDE },
+  { how: 'arc', at: POST },
   { how: 'arc', at: FIRST },
   { how: 'arc', at: SHORE, stop: 1 },
   { how: 'walk', at: { x: 68.1, z: 66.9, h: SHORE.h } },
@@ -44,6 +46,7 @@ const SPREAD = [[0.9, 0.7], [-0.7, 0.9], [-0.8, -0.8]]; // så de ikke står opp
 const NEEDS = 3.7;            // sekunder lianen bruker opp til toppen
 const [LOOKS, FOLLOW] = [9, 2.6]; // sekunder ved oasen før de løper, og så lenge du ser etter dem på skjerm
 const [HELPS, STUCK] = [13, 50]; // sekunder på samme sted før du får vite hva du skal, og før du flyttes videre
+const LEARNS = 100;           // så lenge får du på å lære å klatre
 const FELL = 3;               // sekunder du kan være nede etter å ha falt fra toppen
 const RUN = [3, 5.4];
 const HELP = ['sopp', 'liane', 'sopp', 'heis']; // det Mango sier da, se fortell.js
@@ -57,6 +60,7 @@ export class Oasis {
     this.hint = new SkipHint(game, { later: 2, shown: 6 });
     game.sound?.prepare('sjimp-glad', 'sjimp-rop', 'sjimp-klynk2', 'sjimp-skrik', 'sjimp-skrik2', 'torden', 'stot');
     readyVoices(game);
+    this.post = new Post(chapter); // stammen der du lærer å klatre
     this.company();
   }
 
@@ -114,6 +118,7 @@ export class Oasis {
   // Det første stykket: fra stranda og opp i kjempetreet.
   climb(delta) {
     this.talk();
+    this.post.update(delta, this.stop === 0 && this.time > LOOKS + 1.5);
     this.reach();
     this.help(delta);
     this.vines(delta);
@@ -126,7 +131,7 @@ export class Oasis {
     const { game, mates } = this;
     const say = (name) => { if (this.told?.has(name)) return; (this.told ??= new Set()).add(name); tell(game, name, { mates }); };
     if (this.time > 1.2 && mates.length) say('oasen');
-    if (this.time > LOOKS && !telling(game)) say('loypa');
+    if (this.time > LOOKS && !telling(game)) say(this.route ??= this.post.needed ? 'klatre' : 'loypa'); // i brillene lærer du å klatre først
   }
 
   // Det blir mørkt når du flyttes, og når du hopper over.
@@ -166,11 +171,11 @@ export class Oasis {
   help(delta) {
     const { game, stop, since, feet } = this;
     if (stop >= STOPS.length - 1) return;
-    if (since > HELPS * ((this.helped ?? 0) + 1) + (stop ? 0 : LOOKS) && !telling(game)) { this.helped = (this.helped ?? 0) + 1; tell(game, HELP[stop], { mates: this.mates }); }
+    if (since > HELPS * ((this.helped ?? 0) + 1) + (stop ? 0 : LOOKS) && !telling(game) && !(stop === 0 && this.post.busy)) { this.helped = (this.helped ?? 0) + 1; tell(game, HELP[stop], { mates: this.mates }); }
     this.fell = stop > 2 && feet < STOPS[stop].h - 2.5 && this.landed ? (this.fell ?? 0) + delta : 0;
     if (this.moving) return;
     if (this.fell > FELL) this.moving = { time: 0, to: STOPS[stop] };
-    else if (since > STUCK + (stop ? 0 : LOOKS)) this.moving = { time: 0, to: STOPS[stop + 1] };
+    else if (since > (stop ? STUCK : this.post.needed ? LEARNS : STUCK) + (stop ? 0 : LOOKS)) this.moving = { time: 0, to: STOPS[stop + 1] };
   }
 
   put(to) {
@@ -208,9 +213,14 @@ export class Oasis {
   springs() {
     const { game, game: { head, keys, forward }, feet, stop, landed } = this;
     if (this.cool > 0 || this.moving) return;
-    const eager = game.inVR ? this.pace > 0.35 : keys.has('KeyW') || keys.has('ArrowUp') || keys.has('KeyV');
+    const jumps = game.arms.jumps ?? 0;
+    if (jumps > (this.jumps ?? jumps)) this.leapt = this.time;
+    this.jumps = jumps;
+    const hop = this.time - (this.leapt ?? -9) < 0.5; // du trykket nettopp på hoppeknappen
+    const eager = game.inVR ? hop || (this.pace > 0.35 && !this.post.atop) : keys.has('KeyW') || keys.has('ArrowUp') || keys.has('KeyV');
     for (const [c, to, from] of [[FIRST, SHORE, null], [SECOND, LOW, BANK]]) {
       const far = gap(head, c);
+      if (c === FIRST && this.post.needed) continue; // først lærer du å klatre
       if (far < c.r + 0.2 && Math.abs(feet - c.h) < 0.35) { // oppe på den
         this.fling(to);
         const { bounce } = this.chapter;
@@ -219,8 +229,8 @@ export class Oasis {
         return;
       }
       const toward = ((c.x - head.x) * forward.x + (c.z - head.z) * forward.z) / (far || 1) > 0.5;
-      if (!landed || !eager || !toward || stop > 2) continue;
-      const near = feet < c.h ? far < c.r + 1.2 : from && gap(head, from) < 2.2 && far < 3.3;
+      if (!(landed || hop) || !eager || !(toward || (hop && c === FIRST && this.post.atop)) || stop > 2) continue;
+      const near = c === FIRST && this.post.atop ? far < 5 : feet < c.h ? far < c.r + 1.2 : from && gap(head, from) < 2.2 && far < 3.3;
       if (near) { this.fling(c); return; }
     }
   }
@@ -243,6 +253,7 @@ export class Oasis {
         swing.speed.set(0, 0, 0);
         swing.free = 0;
       }
+      if (ready && inVR && !game.arms.everHeld) for (const s of ['L', 'R']) game.keyshow?.need('grip', s); // du kom hit uten å ha klemt på knappen
       if (inVR || !(keys.has('KeyW') || keys.has('ArrowUp') || keys.has('KeyV'))) return;
       const rope = ready && head.x < 68.6 ? swing : stop === 3 && gap(head, lift.end) < 1 && Math.abs(feet - LOW.h) < 0.5 ? lift : null;
       if (!rope || this.cool > 0) return;
@@ -317,6 +328,7 @@ export class Oasis {
     this.summit?.quiet();
     if (this.grabs) this.game.keys.delete('KeyV');
     this.hint.dispose();
+    this.post.dispose();
     for (const m of [...this.mates]) m.dispose();
     if (this.game.me) this.game.me.legs = false;
   }
