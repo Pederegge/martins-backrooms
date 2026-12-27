@@ -513,27 +513,28 @@ export class Meadow {
 
 // --- Soppene ---
 
+// Formen på en sopp: hatten først og så stilken. caps er hvor mange av hjørnene som hører til hatten, og sides hvor rund den er.
+function mushroom(sides) {
+  const fine = sides > 20;
+  const few = (points, keep) => (fine ? points : points.filter((_, i) => keep.includes(i))).map(([x, y]) => new THREE.Vector2(x, y));
+  const cap = new THREE.LatheGeometry(few([[0.001, 0.0], [0.3, -0.018], [0.58, -0.07], [0.82, -0.17], [0.96, -0.3], [1.0, -0.4], [0.95, -0.44], [0.7, -0.33], [0.4, -0.24], [0.16, -0.22], [0.001, -0.21]], [0, 2, 3, 5, 6, 8, 10]), sides);
+  const stem = new THREE.LatheGeometry(few([[0.34, 0], [0.25, 0.12], [0.19, 0.4], [0.17, 0.75], [0.2, 1]], [0, 2, 4]), fine ? 12 : Math.min(8, sides));
+  const both = new Pile();
+  both.add(cap, new THREE.Matrix4(), [1, 1, 1]);
+  const caps = both.position.length / 3;
+  both.add(stem, new THREE.Matrix4(), [1, 1, 1]);
+  const base = both.geometry();
+  // LatheGeometry går fra midten og ut, så framsiden er på innsiden. Den snus.
+  for (let i = 0; i < base.index.count; i += 3) { const a = base.index.getX(i); base.index.setX(i, base.index.getX(i + 1)); base.index.setX(i + 1, a); }
+  base.computeVertexNormals();
+  return { base, caps };
+}
+
 export class Mushrooms {
   // list er soppene: x, z, bredden på hatten og hvor høyt over bakken den er. tiny er hvor mange små det står rundt dem, around kula de er inni, og sides hvor runde de er.
   constructor(list = MUSHROOMS, tiny = 90, around = new THREE.Sphere(new THREE.Vector3(GROVE.x, 3, GROVE.z), 24), sides = 24) {
-    const fine = sides > 20;
-    const few = (points, keep) => (fine ? points : points.filter((_, i) => keep.includes(i))).map(([x, y]) => new THREE.Vector2(x, y));
-    const cap = new THREE.LatheGeometry(few([[0.001, 0.0], [0.3, -0.018], [0.58, -0.07], [0.82, -0.17], [0.96, -0.3], [1.0, -0.4], [0.95, -0.44], [0.7, -0.33], [0.4, -0.24], [0.16, -0.22], [0.001, -0.21]], [0, 2, 3, 5, 6, 8, 10]), sides);
-    const stem = new THREE.LatheGeometry(few([[0.34, 0], [0.25, 0.12], [0.19, 0.4], [0.17, 0.75], [0.2, 1]], [0, 2, 4]), fine ? 12 : 8);
-    const both = new Pile();
-    both.add(cap, new THREE.Matrix4(), [1, 1, 1]);
-    const caps = both.position.length / 3;
-    both.add(stem, new THREE.Matrix4(), [1, 1, 1]);
-    const base = both.geometry();
-    // LatheGeometry går fra midten og ut, så framsiden er på innsiden. Den snus.
-    for (let i = 0; i < base.index.count; i += 3) { const a = base.index.getX(i); base.index.setX(i, base.index.getX(i + 1)); base.index.setX(i + 1, a); }
-    base.computeVertexNormals();
-    const g = new THREE.InstancedBufferGeometry();
-    g.index = base.index;
-    g.setAttribute('position', base.attributes.position);
-    g.setAttribute('normal', base.attributes.normal);
-    g.setAttribute('cap', new THREE.Float32BufferAttribute(Array.from({ length: base.attributes.position.count }, (_, i) => (i < caps ? 1 : 0)), 1));
-    // Små sopper i klynger rundt de store. De er bare til å se på.
+    const { base, caps } = mushroom(sides);
+    // Små sopper i klynger rundt de store. De er bare til å se på, og så små at en enklere form holder.
     const small = [];
     for (let i = 0; i < tiny; i++) {
       const [bx, bz, br] = list[i % list.length];
@@ -542,13 +543,23 @@ export class Mushrooms {
       const [x, z] = [bx + Math.cos(a) * r, bz + Math.sin(a) * r];
       small.push([x, z, 0.09 + 0.16 * roll(i * 7), 0.16 + 0.3 * roll(i * 9)]);
     }
-    this.all = [...list, ...small];
-    g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(this.all.flatMap(([x, z, r]) => [x, ground.at(x, z) - 0.04, z, r])), 4));
-    this.shape = new THREE.InstancedBufferAttribute(new Float32Array(this.all.flatMap(([, , , h], i) => [h + 0.04, roll(i * 3 + 1), [0.1, 0.5, 0.9][Math.floor(3 * roll(i * 7 + 2))], -99])), 4);
-    g.setAttribute('shape', this.shape);
-    g.instanceCount = this.all.length;
-    g.boundingSphere = around;
-    this.mesh = new THREE.Mesh(g, fungus());
+    const material = fungus();
+    // first er hvor i rekka de begynner, så hver sopp får sin egen farge.
+    const crowd = (some, first, shape) => {
+      const g = new THREE.InstancedBufferGeometry();
+      g.index = shape.base.index;
+      g.setAttribute('position', shape.base.attributes.position);
+      g.setAttribute('normal', shape.base.attributes.normal);
+      g.setAttribute('cap', new THREE.Float32BufferAttribute(Array.from({ length: shape.base.attributes.position.count }, (_, i) => (i < shape.caps ? 1 : 0)), 1));
+      g.setAttribute('place', new THREE.InstancedBufferAttribute(new Float32Array(some.flatMap(([x, z, r]) => [x, ground.at(x, z) - 0.04, z, r])), 4));
+      g.setAttribute('shape', new THREE.InstancedBufferAttribute(new Float32Array(some.flatMap(([, , , h], n) => { const i = first + n; return [h + 0.04, roll(i * 3 + 1), [0.1, 0.5, 0.9][Math.floor(3 * roll(i * 7 + 2))], -99]; })), 4));
+      g.instanceCount = some.length;
+      g.boundingSphere = around;
+      return new THREE.Mesh(g, material);
+    };
+    this.mesh = crowd(list, 0, { base, caps });
+    this.shape = this.mesh.geometry.attributes.shape;
+    if (tiny) this.mesh.add(crowd(small, list.length, mushroom(10)));
     this.shade = new THREE.InstancedMesh(base, new THREE.MeshBasicMaterial(), list.length);
     list.forEach(([x, z, r, h], i) => this.shade.setMatrixAt(i, new THREE.Matrix4().makeScale(r, r, r).setPosition(x, ground.at(x, z) + h, z)));
   }
