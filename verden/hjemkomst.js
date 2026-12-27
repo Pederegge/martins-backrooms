@@ -1,6 +1,7 @@
 // Hjemme igjen: jungelen fra starten, i sola, med dem du fikk med deg. De løper rundt, klatrer og leker, og kommer bort til deg innimellom.
 // Dette er en del av slutten, og styres av flukt.js. Her kan du være så lenge du vil. Klatrer du opp på stubben, kommer det en ny UFO.
 import * as THREE from 'three';
+import { PipRadio } from './pipradio.js';
 import { Ufo } from './ufo.js';
 import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
@@ -74,6 +75,7 @@ export class Homecoming {
     this.cuddle = new Cuddle(game, this.claps);
     this.unlock = new Unlock(game, (x, z) => bane.earthAt(x, z));
     this.blossom = new Blossom(game, this.place);
+    this.radio = new PipRadio(game, this.group, this.place, this.lost);
     if (this.lost.length) this.memory();
     if (ids.length) loadApes().then((file) => {
       if (this.over) return;
@@ -97,9 +99,9 @@ export class Homecoming {
     this.beckon();
     if (this.time > 1.4 && !this.said) { this.said = true; game.say(!this.lost.length ? 'Home!\nAll of us.' : ids.length ? 'Home.' : 'Home. Alone.', 4); }
     if (this.time > 6.5 && this.lost.length && !this.missed) { this.missed = true; game.say(`We miss ${this.lost.map((f) => f.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`.replace(/^We/, ids.length ? 'We' : 'You'), 5); }
-    if (this.time > LURES && !this.lured && !this.blossom.busy && this.taken === undefined) { this.lured = true; game.say('Climb the stump!', 4); }
+    if (this.time > LURES && !this.lured && !this.blossom.busy && this.taken === undefined && (this.unlock.off || this.unlock.still) && this.radio.update(delta, this.mates)) { this.lured = true; game.say('Climb the stump!', 4); }
     this.jungle.uniforms.uDusk.value = Math.max(EVENING * smooth(this.time, ...SINKS), this.taken === undefined ? 0 : smooth(this.taken, 0, COMES + 2));
-    if (this.taken === undefined && head.y > STUMP.top + 0.6 && Math.hypot(head.x - STUMP.x, head.z - STUMP.z) < STUMP.r + 0.75) this.taken = 0; // i brillene holder det å henge over kanten
+    if (this.taken === undefined && head.y > STUMP.top + 0.6 && Math.hypot(head.x - STUMP.x, head.z - STUMP.z) < STUMP.r + 0.75) { this.taken = 0; this.radio.stop(); } // i brillene holder det å henge over kanten
     if (this.taken !== undefined) { this.unlock.update(delta, null); if (this.blossom.busy) this.blossom.finish(); this.take(delta); return; }
     this.claps.update(delta);
     if (this.stone && this.rescue && this.time > MOURN) this.fetch ??= this.stone.update(delta);
@@ -120,8 +122,8 @@ export class Homecoming {
         continue;
       }
       if (m === helper) { m.update(delta, head, this.unlock.wish(m)); continue; }
-      if (['mourn', 'unpick'].includes(m.act?.name)) { const freed = m.act.name === 'unpick'; m.leave(); if (freed) m.begin('hop'); }
-      const wish = this.blossom.wish(m);
+      if (m.act?.name === 'mourn' || (m.act?.name === 'unpick' && !this.radio.wish(m))) { const freed = m.act.name === 'unpick'; m.leave(); if (freed) m.begin('hop'); }
+      const wish = this.blossom.wish(m) ?? this.radio.wish(m);
       if (wish) { m.update(delta, head, wish); continue; }
       const far = Math.hypot(place.home.x - m.x, place.home.z - m.z);
       m.update(delta, head, far > 7.5 || (m.coming && far > 3) ? { ...place.home, close: 3 } : null);
@@ -203,6 +205,7 @@ export class Homecoming {
     this.stone?.dispose();
     this.unlock.dispose();
     this.blossom.dispose();
+    this.radio.stop();
     for (const m of [...this.mates]) m.dispose();
     game.bane = before.bane;
     this.falls.stop();
