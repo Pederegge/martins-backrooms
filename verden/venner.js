@@ -268,7 +268,7 @@ export class Friends {
       m.prey.eye.set(mate.x, mate.chimp.ground + 0.62 * mate.size, mate.z);
     }
     const { left } = this;
-    if (this.netted || this.wait > 0 || busy >= (this.quest.fight.wave > 4 ? 2 : 1) || !left.length) return;
+    if (this.netted || this.wait > 0 || this.quest.fight?.last || busy >= (this.quest.fight.wave > 4 ? 2 : 1) || !left.length) return;
     const free = left.filter((f) => !f.hunter && !f.aloft);
     const able = game.monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0 && !m.prey && !m.attack && !m.kind.shoots && !m.kind.spits && m.hunter.stun <= 0 && m.hunter.state === 'jager');
     const pairs = able.flatMap((m) => free.map((f) => [gap(m.hunter, f), m, f])).sort((a, b) => a[0] - b[0]);

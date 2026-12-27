@@ -35,6 +35,8 @@ const smooth = THREE.MathUtils.smoothstep;
 const DISSOLVE = 1.5; // så lenge er et hode som løsner, på vei bort i lys
 const v = new THREE.Vector3();
 const toward = new THREE.Vector3();
+// Slag i løse lufta: så nær må fienden stå for at det teller, i meter, så mange på rad før du får et råd, og sekunder til det kan komme igjen.
+const MISSES = { near: 5, many: 3, again: 15 };
 
 export class FightGame extends ScareGame {
   // --- Evnene ---
@@ -966,6 +968,7 @@ export class FightGame extends ScareGame {
     const foe = this.inVR && this.arena && this.monsters.find((m) => m.attack && !m.attack.done && !m.prey && m.away <= 0);
     this.lesson.update(delta, { foe: foe ? foe.hunter : null, head: this.head, across: this.guard.across });
     this.whoosh = sword.swinging && (this.whoosh || !this.striding);
+    this.missed(delta, sword);
     for (const eel of this.eels) {
       if (!sword.swinging || !eel.root.visible || eel.fear || Math.min(sword.distance(eel.middle), sword.distance(eel.snout)) >= 0.7 * eel.kind.size) continue;
       eel.hurt();
@@ -1001,6 +1004,25 @@ export class FightGame extends ScareGame {
       if (loose || counter) this.disarm(m);
       if (dead) this.fell(m, high && !lit ? sword.way : null);
     }
+  }
+
+  // Bommet du på noe som sto like ved? Da høres et tynt sus etter slaget, og bommer du flere ganger på rad, får du et råd.
+  missed(delta, sword) {
+    this.toldFar = Math.max(0, (this.toldFar ?? 0) - delta);
+    if (sword.swinging) { this.swung ||= this.whoosh; this.connected ||= sword.hits.size > 0; return; }
+    if (!this.swung) return;
+    const { connected } = this;
+    this.swung = this.connected = false;
+    if (connected) { this.misses = 0; return; }
+    if (!this.arena) return;
+    const gaps = this.monsters.filter((m) => m.root.visible && m.away <= 0 && m.sunk < 0.5).map((m) => Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z));
+    if (!gaps.length || Math.min(...gaps) > MISSES.near) return;
+    this.flat('esving', 0.35, 1.5);
+    this.misses = (this.misses ?? 0) + 1;
+    if (this.misses < MISSES.many || this.toldFar > 0) return;
+    this.misses = 0;
+    this.toldFar = MISSES.again;
+    this.say?.('Too far!\nGet closer.', 2.5);
   }
 
   // --- Duellen: balanse, svake punkter og våpen. Tallene står i duell.js ---

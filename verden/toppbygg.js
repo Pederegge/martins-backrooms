@@ -25,12 +25,17 @@ function rope(pile, from, to, sag, r = 0.02, parts = 6, tint = [1.4, 1.12, 0.78]
 // Rekkverk av tau mellom stolper, med blomster og løv langs kanten, og ranker som henger ned utenfor.
 function fences(wood, bark, green) {
   for (const { p, q, m, h, n, i, many, at, side } of rails()) {
-    for (const [x, z] of [p, q]) { bark.rod([x, h - 0.35, z], [x, h + 0.86, z], 0.055, [1, 0.86, 0.68], 6); bark.add(new THREE.SphereGeometry(0.075, 6, 4), new THREE.Matrix4().makeTranslation(x, h + 0.87, z), [1.3, 1.1, 0.82], 0.3); }
-    for (const y of [0.42, 0.78]) rope(wood, [p[0], h + y, p[1]], [q[0], h + y, q[1]], 0.09, 0.02, 3);
+    const open = n === 4; // paviljongen har bare en lav kant, så løvet utenfor er det første du ser
+    if (open) {
+      bark.rod([p[0], h + 0.05, p[1]], [q[0], h + 0.05, q[1]], 0.075, [1.1, 0.92, 0.7], 7);
+      for (let k = 0; k < 2; k++) { const [x, z] = at((i + roll(i * 5 + k + 2)) / many); bush(green, [x + side[0] * 0.42, h + 0.02 + 0.14 * roll(i * 3 + k), z + side[1] * 0.42], 0.62, 4, 6100 + i * 13 + k * 5, 1, warm(x * 9, z * 9, i + k)); }
+    }
+    for (const [x, z] of open ? [] : [p, q]) { bark.rod([x, h - 0.35, z], [x, h + 0.86, z], 0.055, [1, 0.86, 0.68], 6); bark.add(new THREE.SphereGeometry(0.075, 6, 4), new THREE.Matrix4().makeTranslation(x, h + 0.87, z), [1.3, 1.1, 0.82], 0.3); }
+    for (const y of open ? [] : [0.42, 0.78]) rope(wood, [p[0], h + y, p[1]], [q[0], h + y, q[1]], 0.09, 0.02, 3);
     for (let k = 0; k < 3; k++) {
       const [x, z] = at((i + roll(n * 9 + i * 3 + k)) / many);
       const kind = roll(n + i * 5 + k * 7);
-      leaf(green, kind > 0.55 ? 'flower' : 'fern', [x + side[0] * 0.16, h - 0.04, z + side[1] * 0.16], [side[0] * 0.5 + 0.7 * (roll(i + k) - 0.5), 1, side[1] * 0.5 + 0.7 * (roll(i * 3 + k) - 0.5)], 0.42 + 0.3 * roll(i * 7 + k), kind > 0.55 ? [1.25, 1.1, 1] : [0.95, 1.1, 0.6]);
+      leaf(green, kind > 0.55 ? 'flower' : 'fern', [x + side[0] * 0.16, h - 0.04, z + side[1] * 0.16], [side[0] * 0.5 + 0.7 * (roll(i + k) - 0.5), 1, side[1] * 0.5 + 0.7 * (roll(i * 3 + k) - 0.5)], 0.42 + 0.3 * roll(i * 7 + k), kind > 0.55 ? [1.25, 1.1, 1] : warm(x * 7, z * 7, i + k));
     }
     if (i % 2) leaf(green, 'vine', [m[0] + side[0] * 0.2, h - 0.05, m[1] + side[1] * 0.2], [side[0] * 0.1, -1, side[1] * 0.1], 1.4 + 1.2 * roll(n * 3 + i), [0.85, 1, 0.5], side[0] ? Math.PI / 2 : 0);
   }
@@ -56,6 +61,24 @@ function deckOf(n, [x0, x1, z0, z1, h], wood, bark, green) {
     if (Math.hypot(x - WELL.x, z - WELL.z) < WELL.r) continue;
     const open = opening(x, z, h) || opening(x - Math.sign(ex) * 0.8, z - Math.sign(ez) * 0.8, h);
     bush(green, [x, h - (open ? 1.7 : 0.75) - 0.7 * roll(n * 3 + i), z], 1.55, 8, n * 50 + i * 9, 1, warm(x, z, i));
+  }
+}
+
+// Blader som har falt ned på dekkene.
+function fallen(wood) {
+  for (const [n, many] of [[4, 190], [1, 150], [3, 40], [5, 40], [0, 30], [2, 30], [6, 30]]) {
+    const [x0, x1, z0, z1, h] = DECKS[n];
+    for (let i = 0; i < many; i++) {
+      // De samler seg mot kantene.
+      const push = (v) => 0.5 + Math.sign(v - 0.5) * 0.5 * Math.abs(v * 2 - 1) ** 0.55;
+      const [u, v] = [roll(n * 91 + i * 3.1), roll(n * 57 + i * 5.7)];
+      const [x, z] = [x0 + 0.25 + (x1 - x0 - 0.5) * (i % 2 ? push(u) : u), z0 + 0.25 + (z1 - z0 - 0.5) * (i % 2 ? v : push(v))];
+      if (n === 1 && x > 52 && x < 61.8 && z > 60.4 && z < 62.6) continue;
+      const [a, s, y] = [roll(i * 7 + n) * 6.28, 0.05 + 0.045 * roll(i * 11 + n), h + 0.012 + 0.02 * roll(i)];
+      const p = (b, r, up) => [x + Math.cos(a + b) * s * r, y + up, z + Math.sin(a + b) * s * r];
+      const c = AMBER[i % 5].map((w) => w * 4.6);
+      wood.quad(p(0, 1.1, 0.02), p(-1.5, 0.5, 0), p(3.14, 0.9, 0.015), p(1.5, 0.5, 0.012), c);
+    }
   }
 }
 
@@ -97,13 +120,13 @@ function hangers(bark, green) {
 }
 
 // Fargene i løvet: grønt i mange toner, og store drag av trær som blomstrer i rav og rosa.
-const GREENS = [[0.13, 0.22, 0.05], [0.18, 0.25, 0.05], [0.09, 0.2, 0.07], [0.22, 0.24, 0.05], [0.1, 0.18, 0.04]];
-const AMBER = [[0.46, 0.27, 0.04], [0.52, 0.2, 0.035], [0.4, 0.3, 0.06]];
-const ROSE = [[0.5, 0.17, 0.2], [0.55, 0.26, 0.24], [0.42, 0.13, 0.2]];
+const GREENS = [[0.12, 0.2, 0.045], [0.17, 0.23, 0.045], [0.08, 0.18, 0.06], [0.24, 0.23, 0.045], [0.09, 0.16, 0.04]];
+const AMBER = [[0.46, 0.23, 0.03], [0.5, 0.16, 0.025], [0.4, 0.27, 0.05], [0.36, 0.1, 0.025], [0.52, 0.3, 0.05]];
+const ROSE = [[0.5, 0.15, 0.17], [0.52, 0.22, 0.2], [0.38, 0.09, 0.11]];
 const drift = (x, z, k) => Math.sin(x * 0.047 + k) * Math.cos(z * 0.041 - k * 1.3) + 0.6 * Math.sin((x + z) * 0.083 + k * 2.1);
 function hue(x, z, seed) {
   const off = 0.9 * (roll(seed * 3 + 1) - 0.5);
-  const list = drift(x, z, 1) + off > 0.62 ? AMBER : drift(x, z, 4.2) + off > 0.78 ? ROSE : GREENS;
+  const list = drift(x, z, 1) + off > 0.02 ? AMBER : drift(x, z, 4.2) + off > 0.72 ? ROSE : GREENS;
   return list[Math.floor(roll(seed * 7 + 2) * list.length)];
 }
 const LIFT = [5.2, 4.6, 7]; // løvet i bildet er grønt, så fargen må løftes for å bli den samme som på kronene
@@ -229,6 +252,17 @@ function stairs() {
     const [out, y] = [7.6 + 1.2 * roll(i * 5 + 2), RISE - 1.6 + 4 * roll(i * 3 + 9)];
     bush(green, [x + 0.8 + Math.sin(a) * out, y, z + 0.8 + Math.cos(a) * out], 2.5, 5, 9900 + i * 11, 0.85, GREENS[i % 5].map((v, k) => v * LIFT[k] * 0.9));
   }
+  // Det siste stykket: løv tett inntil på begge sider og over deg, i alle farger, helt til hodet er ute.
+  const [low, high] = [STAIRS[6].h1, STAIRS[6].h0];
+  for (let i = 0; i < 138; i++) {
+    const s = (i + 0.5) / 138;
+    const px = E1 - (E1 - W1) * s;
+    const foot = low + (high - low) * s;
+    const over = i % 3 === 2; // taket er borte det siste stykket, så det åpner seg
+    if (over && s > 0.62) continue;
+    const at = over ? [px, foot + 1.75 + 0.5 * roll(i), 61.5 + 1.4 * (roll(i * 3) - 0.5)] : [px, Math.min(DECKS[1][4] + 0.25 * roll(i * 9), foot + 0.35 + 1.15 * roll(i * 7)), 61.5 + (i % 2 ? 1 : -1) * (1.12 + 0.35 * roll(i * 5))];
+    bush(green, at, over ? 0.95 : 0.85, 5, 12000 + i * 11, 0.95, warm(i * 13, i * 7, i));
+  }
   return { wood, green };
 }
 
@@ -295,6 +329,7 @@ function camp(wood, bark, green) {
 
 
 // Paviljongen: åtte utskårne søyler i ring, et bredt tak av spon som er åpent mot himmelen i midten, og blomster som henger ned fra kanten.
+const [W1, E1] = [STAIRS[6].x0, STAIRS[6].x1];
 export const PAVILION = { x: 56, z: 25.4, rx: 6.7, rz: 5.3, high: 40 };
 function pavilion(wood, bark, green) {
   const { x, z, rx, rz, high: h } = PAVILION;
@@ -365,7 +400,7 @@ function pavilion(wood, bark, green) {
 }
 
 // Blader og kronblader som driver med vinden rundt deg.
-function adrift(count = 90) {
+function adrift(count = 170) {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -1, 0.42, 0.12, -0.1, 0, 0, 1, 0, 0, 1, -0.42, 0.12, -0.1, 0, 0, -1], 3));
   g.setAttribute('seed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count * 4 }, (_, i) => roll(i * 1.7 + 3)), 4));
@@ -378,11 +413,11 @@ function adrift(count = 90) {
         const float W = 30.0;
         vec3 at = seed.xyz * W + uTime * vec3(0.9, -0.12 + 0.2 * (seed.w - 0.5), 0.45) * (0.7 + 0.6 * seed.w) + 0.7 * sin(uTime * vec3(0.5, 0.8, 0.6) + seed.wxy * 40.0);
         at = cameraPosition + mod(at - cameraPosition, W) - 0.5 * W;
-        float d = distance(at, cameraPosition), size = (0.035 + 0.045 * seed.w) * smoothstep(0.5 * W, 0.38 * W, d) * smoothstep(0.3, 1.0, d);
+        float d = distance(at, cameraPosition), size = (0.045 + 0.055 * seed.w) * smoothstep(0.5 * W, 0.38 * W, d) * smoothstep(0.3, 1.0, d);
         vec3 t = uTime * vec3(1.3, 0.9, 1.7) * (0.5 + seed.w) + seed.zxy * 30.0, c = cos(t), s = sin(t), p = position * size;
         p.yz = vec2(p.y * c.x - p.z * s.x, p.y * s.x + p.z * c.x); p.xz = vec2(p.x * c.y + p.z * s.y, p.z * c.y - p.x * s.y); p.xy = vec2(p.x * c.z - p.y * s.z, p.x * s.z + p.y * c.z);
         vP = at + p;
-        vC = seed.x < 0.4 ? vec3(0.75, 0.36, 0.06) : seed.x < 0.75 ? vec3(0.85, 0.4, 0.42) : vec3(0.4, 0.5, 0.1);
+        vC = seed.x < 0.62 ? vec3(0.8, 0.32, 0.04) : seed.x < 0.82 ? vec3(0.62, 0.14, 0.05) : vec3(0.45, 0.48, 0.08);
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
       }`,
     fragmentShader: /* glsl */`
@@ -396,6 +431,44 @@ function adrift(count = 90) {
       }`,
   }));
   mesh.frustumCulled = false;
+  return mesh;
+}
+
+// Sommerfuglene som satt i løvet, og som letter alle sammen når du stikker hodet opp. uStart er når det skjer.
+function takeoff(count = 70) {
+  const g = new THREE.InstancedBufferGeometry();
+  const wing = [];
+  for (const s of [-1, 1]) wing.push(0, 0, 0.05, s, 0, 0.09, s * 0.75, 0, 0, 0, 0, 0.05, s * 0.75, 0, 0, 0, 0, -0.03, 0, 0, -0.01, s * 0.7, 0, 0, s * 0.62, 0, -0.08);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(wing, 3));
+  g.setAttribute('seed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count * 4 }, (_, i) => roll(i * 2.3 + 11)), 4));
+  g.instanceCount = count;
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { ...air, uStart: { value: -99 }, uFrom: { value: new THREE.Vector3() } }, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`
+      attribute vec4 seed; uniform float uTime, uStart; uniform vec3 uFrom; varying vec3 vP, vC; varying vec2 vW;
+      void main() {
+        float t = max(0.0, uTime - uStart - seed.w * 0.9), a = seed.x * 6.2832, turn = a + t * (0.5 + 0.7 * seed.y) * (seed.z > 0.5 ? 1.0 : -1.0);
+        float r = 1.1 + 1.1 * seed.y + t * (0.7 + 0.9 * seed.z);
+        vec3 c = uFrom + vec3(cos(turn) * r, -0.5 + 0.5 * seed.z + t * (0.42 + 0.5 * seed.y) + 0.14 * sin(t * 6.0 + seed.x * 30.0), sin(turn) * r);
+        float yaw = -turn + (seed.z > 0.5 ? 0.0 : 3.1416), flap = 0.15 + abs(sin(uTime * (12.0 + 5.0 * seed.y) + seed.x * 60.0)) * 1.2;
+        vec3 p = position * vec3(0.06, 1.0, 0.8);
+        p.y = abs(p.x) * sin(flap); p.x *= cos(flap);
+        p.xz = vec2(p.x * cos(yaw) + p.z * sin(yaw), p.z * cos(yaw) - p.x * sin(yaw));
+        vP = c + p * 1.5 * smoothstep(0.0, 0.15, t) * smoothstep(9.0, 6.0, t); vW = position.xz;
+        vC = seed.y < 0.62 ? vec3(0.05, 0.42, 0.95) : vec3(0.95, 0.5, 0.06);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vP, vC; varying vec2 vW;
+      ${DUSTY}
+      void main() {
+        vec3 c = mix(vC, vec3(0.02), smoothstep(0.62, 0.8, abs(vW.x)) + smoothstep(0.1, 0.02, abs(vW.x)));
+        gl_FragColor = vec4(tone(c * (uSoft * 1.7 + uSunny * 0.5)), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.visible = false;
   return mesh;
 }
 
@@ -505,6 +578,7 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   bridges(wood);
   hangers(bark, green);
   camp(wood, bark, green);
+  fallen(wood);
   const hung = pavilion(wood, bark, green);
   const list = forest();
   // Lykter på dekkene og langs hovedbrua. De lyser når det mørkner.
@@ -542,13 +616,15 @@ export function buildTop(renderer, { mats, leaves, beasts }) {
   const birds = new Parrots(beasts, DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 4 ? [] : [[x0 + 0.12, h + 0.93, z0 + 0.12], [x1 - 0.12, h + 0.93, z1 - 0.12]])), 8);
   const sets = [[(c) => c.far < 26, 2], [(c) => c.far >= 26 && c.far < 78, 1]];
   group.add(country(98), lake(), farFalls(), ...sets.flatMap(([f, detail]) => sliced(list.filter(f), (l) => crowns(l, detail))), crowns(list.filter((c) => c.far >= 78), 0), ...meshes, ...sliced(list.filter((c) => c.far < 78), (l) => fluff(l, leaves)), birds.group, flutter, flock(), flies, pollen, adrift(), deep(), gloom(), heaven(), stars);
+  const rise = takeoff();
+  group.add(rise);
   const pipes = chimes(group, mats);
   const shade = new Shade(renderer, [...meshes, ...steps].map((m) => ({ geometry: m.geometry, ...((m === meshes[2] || m === steps[1]) && { map: leaves }) })), new THREE.Vector3(MIDDLE.x, 33, MIDDLE.z), NOON, 62);
-  const bits = new Bits([[0.14, 0.3, 0.05], [0.5, 0.3, 0.05], [0.8, 0.4, 0.5]], { size: 0.055 });
+  const bits = new Bits([[0.16, 0.3, 0.05], [0.8, 0.3, 0.04], [0.7, 0.14, 0.05]], { count: 90, size: 0.065 });
   always.add(bits.mesh);
   group.visible = false;
   return {
-    group, always, below, shade, bits, lit, pipes, shift: SHIFT, daily: [pollen, flutter, birds.group], nightly: [flies, stars],
+    group, always, below, shade, bits, rise, lit, pipes, shift: SHIFT, daily: [pollen, flutter, birds.group], nightly: [flies, stars],
     update(delta, time, game) { if (birds.group.visible) birds.update(delta, game); flies.material.uniforms.uLow.value = game.low; },
     dispose() { shade.dispose(); },
   };

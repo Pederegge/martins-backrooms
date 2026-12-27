@@ -1,4 +1,4 @@
-// Logoen til spillet, brukt i introen og rulleteksten. Forsiden viser samme bilde.
+// Logoen til spillet, brukt i introen og rulleteksten. Den levende utgaven er i tittel.js.
 import * as THREE from 'three';
 
 const FILE = new URL('./bilder/logo-2.webp', import.meta.url).href;

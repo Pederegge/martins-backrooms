@@ -139,9 +139,13 @@ export function lake() {
         vec2 s = texture2D(uNoise, vP.xz * 0.011 + uTime * 0.004).rg + texture2D(uNoise, vP.xz * 0.037 - uTime * 0.007).gr - 1.0;
         vec3 n = normalize(vec3(s.x * 0.1, 1.0, s.y * 0.1)), back = reflect(to, n); back.y = abs(back.y);
         float up = 1.0 - max(dot(-to, n), 0.0);
-        vec3 c = mix(vec3(0.02, 0.1, 0.12) * (uSoft + uSunny * 0.4), airAt(back), 0.15 + 0.8 * up * up * up);
+        float deep = texture2D(uNoise, vP.xz * 0.0045 + uTime * 0.0004).r;
+        vec3 c = mix(mix(vec3(0.02, 0.2, 0.36), vec3(0.03, 0.36, 0.44), deep) * (uSoft * 1.5 + uSunny * 0.22), airAt(back) * vec3(0.7, 0.9, 1.2), 0.08 + 0.42 * up * up * up);
         float glint = max(dot(back, uWay), 0.0);
-        c += uSunny * (pow(glint, 260.0) * 2.2 + pow(glint, 30.0) * 0.16) + vec3(0.03, 0.2, 0.12) * uAurora * 0.5;
+        c += uSunny * (pow(glint, 260.0) * 2.2 + pow(glint, 30.0) * 0.12) + vec3(0.03, 0.2, 0.12) * uAurora * 0.5;
+        // Glitter: små blink som kommer og går, tettest i stripen under sola.
+        float a = texture2D(uNoise, vP.xz * vec2(0.09, 0.03) + uTime * 0.011).r, b = texture2D(uNoise, vP.xz * vec2(0.07, 0.024) - uTime * 0.013).g;
+        c += (uSunny + uGlowing * 0.3) * smoothstep(0.62, 0.76, (a + b) * 0.5 + 0.1 * smoothstep(0.75, 1.0, glint)) * (0.35 + 2.2 * pow(glint, 5.0));
         gl_FragColor = vec4(tone(hazed(c, vP)), 1.0);
         #include <colorspace_fragment>
       }`,
