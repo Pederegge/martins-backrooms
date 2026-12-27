@@ -14,10 +14,11 @@ import { Voice } from './stemme.js';
 import { wrap } from '../verden/smaatt.js';
 
 export const EELS = {
+  // top er hvor dypt halsen minst er, så ryggen og stilken ikke stikker opp av vannet, og rise er det samme mens den stuper.
   // chosen er hvor lenge før den stuper den har valgt retning, i sekunder. Da rekker du å svømme til siden. dash er hvor lenge stupet varer.
   // turn er hvor fort den svinger, og steer hvor mye den kan rette opp mens den stuper, i radianer i sekundet.
   // calm er hvor lenge du får ro etter et bomstup.
-  hav: { size: 2.15, depth: 4, top: 1.6, wide: 3, swim: 2.5, dive: 7, dash: 3.2, chosen: 0.8, turn: 0.95, steer: 0.1, keep: 13, first: 20, wait: [6, 11], aim: 2.2, again: 1.6, most: 2, calm: 4, far: 60, deep: 4 },
+  hav: { size: 2.15, depth: 4, top: 3.4, rise: 2.4, wide: 3, swim: 2.5, dive: 7, dash: 3.2, chosen: 0.8, turn: 0.95, steer: 0.1, keep: 13, first: 20, wait: [6, 11], aim: 2.2, again: 1.6, most: 2, calm: 4, far: 60, deep: 4 },
   basseng: { size: 0.36, depth: 2, top: 0.15, swim: 1.5, dive: 3.6, turn: 2.6, steer: 0.1, keep: 2.6, first: 22, wait: [9, 14], aim: 1.7, again: 1.4, most: 1, calm: 9, bite: 0.42, far: 14, deep: 0, dash: 2.6, chosen: 0.65 },
 };
 // Slik blir den store når du har tatt en perle.
@@ -389,7 +390,7 @@ export class Eel {
     const ground = this.bane.groundAt?.(at.x, at.z) ?? 0;
     const [x, z] = [Math.floor(at.x / CELL), Math.floor(at.z / CELL)];
     const bottom = Math.max(ground - (this.bane.depthAt?.(x, z) || 1.9), this.big ? this.bane.massive?.topAt(at.x, at.z, wide) ?? -Infinity : -Infinity);
-    return clamp(ground + y, bottom + THICK * size + 0.05, ground - this.top - THICK * size * 0.2);
+    return Math.min(Math.max(ground + y, bottom + THICK * size + 0.05), ground - this.top - THICK * size * 0.2);
   }
 
   inWater(x, z) { return this.cells.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL))); }
@@ -464,7 +465,7 @@ export class Eel {
     const diving = this.state === 'stuper';
     this.sway += ((diving ? 0 : 1) - this.sway) * Math.min(1, delta * 5);
     // I stupet får den komme høyere opp mot flaten. Etterpå synker den rolig ned igjen.
-    const top = diving ? Math.min(0.6, this.choices.top) : this.choices.top;
+    const top = diving ? Math.min(this.choices.rise ?? 0.6, this.choices.top) : this.choices.top;
     this.top += clamp(top - this.top, -4 * delta, 1.5 * delta);
     this.stun = Math.max(0, this.stun - delta);
     this.gap = this.snout.distanceTo(head);

@@ -92,7 +92,7 @@ export class Help {
       return cells.length ? cells.map((i) => i.home) : quest.pod ? [quest.beside(quest.pod.position).setY(1)] : [];
     }
     if (dive) {
-      if (quest.unlocked) return []; // porten har sin egen søyle
+      if (quest.unlocked) return [new THREE.Vector3(dive.gate.at[0], WELL, dive.gate.at[1])];
       return dive.next ? [dive.next.home] : [];
     }
     if (quest.table) {
