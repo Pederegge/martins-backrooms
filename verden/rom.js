@@ -18,6 +18,19 @@ const PATIENCE = 12;                        // sekunder før et forsøk gis opp
 const PING = 20;
 const SILENT = 45;                          // så lenge kan det være helt stille før forbindelsen regnes som død
 
+// Rommet du var i. Tar du av brillene, eller laster siden seg på nytt, kommer du tilbake dit uten å taste koden.
+const LAST = 'chimps.rom';
+const FRESH = 30 * 60000;                   // så lenge huskes det, i millisekunder
+function remember(code) {
+  try { if (code) localStorage.setItem(LAST, JSON.stringify({ code, at: Date.now() })); else localStorage.removeItem(LAST); } catch { /* da må koden tastes igjen */ }
+}
+function remembered() {
+  try {
+    const { code, at } = JSON.parse(localStorage.getItem(LAST)) ?? {};
+    return /^\d{6}$/.test(code) && Math.abs(Date.now() - at) < FRESH ? code : null;
+  } catch { return null; }
+}
+
 export const roomsOpen = () => Boolean(ROOMS);
 
 export class Room {
@@ -33,6 +46,14 @@ export class Room {
 
   make() { this.enter('ny'); }
   join(code) { if (/^\d{6}$/.test(code)) this.enter(code); }
+
+  // Tilbake til rommet du var i sist, hvis det ikke er lenge siden. Er det ikke lenger plass, blir du bare stående utenfor.
+  back() {
+    const code = remembered();
+    if (!ROOMS || !code || this.state !== 'ute') return;
+    Object.assign(this, { state: 'leter', code, problem: '', tries: 0 });
+    this.connect(code, true);
+  }
 
   enter(path) {
     if (!ROOMS) return;
@@ -60,6 +81,7 @@ export class Room {
     if (this.line !== line) return;
     const quiet = (Date.now() - this.heard) / 1000;
     if (quiet > (this.inside ? SILENT : PATIENCE)) { this.drop(); this.lost(0); return; }
+    if (this.inside) remember(this.code);
     if (this.inside && quiet > PING) this.post('ping');
   }
 
@@ -73,7 +95,9 @@ export class Room {
     try { line?.close(); } catch { /* den er alt borte */ }
   }
 
-  leave() {
+  // Går du selv, glemmes rommet. keep er når spillet bare lukkes.
+  leave(keep = false) {
+    if (!keep) remember(null);
     clearTimeout(this.retry);
     this.drop();
     const was = this.state;
@@ -83,7 +107,7 @@ export class Room {
   }
 
   fail(problem) {
-    this.leave();
+    this.leave(problem === LOST);
     this.problem = problem;
   }
 
@@ -117,6 +141,7 @@ export class Room {
         Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', name: null, talk: false });
         for (const p of m.who ?? []) this.people.set(p.seat, { seat: p.seat, me: p.me, ...this.known(p) });
         if (this.me) this.post({ t: 'jeg', me: this.me });
+        remember(this.code);
         this.shout('inne', { back });
         break;
       }

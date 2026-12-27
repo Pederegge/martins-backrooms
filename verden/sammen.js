@@ -52,10 +52,12 @@ export class Together {
     game.say(words, 3);
   }
 
-  leave() { this.room.leave(); }
+  // Spillet lukkes. Neste gang det går, prøver du å komme tilbake til det samme rommet.
+  leave() { this.room.leave(true); this.tried = false; }
 
   update(delta) {
     const { room, game } = this;
+    if (!this.tried) { this.tried = true; room.back(); }
     this.voice.update(delta);
     this.builds.update(delta);
     this.convoy.update(delta);
