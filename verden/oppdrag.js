@@ -296,6 +296,7 @@ export class Quest {
     this.fresh = false;
     const met = back && !this.unmet; // kommer du rett fra jungelen i starten, vet du ikke hva du skal her
     if (bane.key === 'martins-kart') this.unmet = false;
+    this.finds = Boolean(finds);
     if (this.opening) {
       // Introen venter på bildene til jungelen, men aldri mer enn ti sekunder.
       this.ready = false;
@@ -304,7 +305,7 @@ export class Quest {
       game.veil.visible = true;
       game.veil.material.opacity = 1;
     } else if (finds && !hasFound()) {
-      this.between = this.finds = true; // rett hjem fra hele historien: det som fortsatt er gjemt
+      this.between = true;
     } else if (!met && !wakes && !bed) {
       this.between = !this.single && !this.begun && hasFilm(bane.key) && !(this.fight && !this.fight.offering) && !this.watched.has(bane.key); // først en kort film om hvor du er
       if (!this.between) this.greet();
@@ -415,15 +416,20 @@ export class Quest {
     game.world.morning();
   }
 
+  // Du har slått på gongen etter slutten. Før en ny runde ser du litt av det som fortsatt er gjemt, én gang.
+  discover(done) {
+    if (!this.finds || hasFound()) return false;
+    this.finds = false;
+    this.finale?.dispose(); // introen har skogen sin framme
+    this.finale = new FoundFilm(this.game, done);
+    return true;
+  }
+
   // Filmen når du kommer hit, og så får du vite hva du skal.
   tell() {
     const { game, bane: { key } } = this;
     this.between = false;
-    if (this.finds) {
-      this.finds = false;
-      this.finale = new FoundFilm(game, () => { game.arrive(true); this.greet(); });
-      return;
-    }
+    if (this.discover(() => { game.arrive(true); this.greet(); })) return;
     this.watched.add(key);
     this.finale = new Between(game, key, () => {
       if (this.chapter?.film && this.chapter.premiere) { this.chapter.premiere(true); return; } // den neste filmen begynner i det samme mørket

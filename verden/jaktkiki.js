@@ -77,8 +77,14 @@ export class Chase extends Taken {
   route(from) {
     const { bane } = this.quest;
     const path = [V(from.x, 0, from.z)];
-    let at = { x: Math.floor(from.x / CELL), y: Math.floor(from.z / CELL) };
     const { far, cost } = this.roads;
+    // Står du inntil et hjørne som regnes som vegg, begynner det i den nærmeste ruta ved siden av.
+    let at = null;
+    for (const [dx, dy] of [[0, 0], ...SIDES]) {
+      const cell = { x: Math.floor(from.x / CELL) + dx, y: Math.floor(from.z / CELL) + dy };
+      if (far.has(cellIndex(cell.x, cell.y)) && !(at && gap(from, { x: middle(cell.x), z: middle(cell.y) }) >= gap(from, { x: middle(at.x), z: middle(at.y) }))) { at = cell; if (!dx && !dy) break; }
+    }
+    if (!at) return null;
     const full = bane.furniture?.crowded(ROOM);
     let last = -1;
     while (far.get(cellIndex(at.x, at.y)) > 0) {
