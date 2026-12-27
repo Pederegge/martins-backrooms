@@ -24,6 +24,7 @@ import { aim } from '../monstre/kropp.js';
 
 export const SEEN = 'chimps.intro-3'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
 const LONGEST = 150;    // sekunder før du er gjennom løvet uansett
+const ASTRAY = 0.9;     // så langt bort fra startmenyen må du se før den kommer etter, i radianer
 const ALONE = 4;        // sekunder etter pytten før du går uten vennene, hvis de ikke er kommet
 const PLAY = [[29.1, 46.4], [33.1, 48.4], [30.9, 45.8]]; // der de leker i starten, i meter. Kiki er nærmest
 // Sett utenfra, i sekunder: apen går inn i skipet, strålen slukkes, og skipet skyter av gårde.
@@ -216,6 +217,7 @@ export class Intro extends Film {
     if (!down) this.loose = true;
     titled.update(delta);
     if (titled.asks && !choices.open && !this.onward) choices.show();
+    this.follow(delta);
     choices.update();
     if (this.onward) this.leaving += delta;
     game.veil.visible = this.leaving > 0;
@@ -228,6 +230,21 @@ export class Intro extends Film {
     this.titled = null;
     this.bright = true;
     game.trip.free = true;
+  }
+
+  // Snur du deg bort fra menyen i brillene, kommer den og logoen etter til de er foran deg igjen.
+  follow(delta) {
+    const { game: { inVR, head, forward }, group, choices } = this;
+    if (!inVR || !choices.open) return;
+    const { PI } = Math;
+    const off = THREE.MathUtils.euclideanModulo(Math.atan2(-forward.x, -forward.z) - group.rotation.y + PI, 2 * PI) - PI;
+    if (Math.abs(off) > ASTRAY) this.turning = true;
+    if (Math.abs(off) < 0.05) this.turning = false;
+    if (this.turning) group.rotation.y += off * Math.min(1, 5 * delta);
+    if (group.position.distanceTo(head) > 0.4) this.moving = true;
+    if (this.moving) group.position.lerp(head, Math.min(1, 5 * delta));
+    if (group.position.distanceTo(head) < 0.05) this.moving = false;
+    group.updateMatrixWorld(true);
   }
 
   // Det du valgte i startmenyen. what er 'new', 'lobby', 'jungle', 'continue' eller 'other', og trip turen du tar opp igjen.
