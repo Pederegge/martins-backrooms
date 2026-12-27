@@ -10,7 +10,7 @@ const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 export class Furniture {
   // boxes er { x, z, turn, wide, deep, high }: midten, retningen og målene i meter. open stopper kroppen, men ikke hendene.
-  // slim er noe smalt i en krok. Det stopper deg, men sperrer ikke veien fra rute til rute for dem som jager.
+  // slim er en søyle eller en stolpe. Den stopper deg, men sperrer ikke veien fra rute til rute for dem som jager.
   constructor(boxes) {
     this.boxes = [];
     this.add(boxes);
@@ -137,7 +137,7 @@ export class Furniture {
 
   // Skjuler et møbel deg for den som står i (x, z)? Bare når du er tett bak det.
   hides(x, z, you) {
-    return this.around(you.x, you.z).some((b) => b.high >= LOW && Furniture.distance(b, you.x, you.z) < COVER && Furniture.crosses(b, x, z, you.x, you.z));
+    return this.around(you.x, you.z).some((b) => b.high >= LOW && !b.slim && Furniture.distance(b, you.x, you.z) < COVER && Furniture.crosses(b, x, z, you.x, you.z));
   }
 
   // Rutene der det ikke er plass til et monster midt i.
@@ -145,7 +145,7 @@ export class Furniture {
     this.full ??= new Map();
     if (!this.full.has(room)) {
       const cells = new Set();
-      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (this.around((x + 0.5) * CELL, (y + 0.5) * CELL).some((b) => Furniture.distance(b, (x + 0.5) * CELL, (y + 0.5) * CELL) < room)) cells.add(cellIndex(x, y));
+      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (this.around((x + 0.5) * CELL, (y + 0.5) * CELL).some((b) => !b.slim && Furniture.distance(b, (x + 0.5) * CELL, (y + 0.5) * CELL) < room)) cells.add(cellIndex(x, y));
       this.full.set(room, cells);
     }
     return this.full.get(room);
