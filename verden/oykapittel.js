@@ -17,7 +17,9 @@ import { Throwing } from './kast.js';
 import { Radar, Ways, leafBush } from './leir.js';
 import { GUARDS, HUNT, RELIEF, SEEN } from './lett.js';
 import { rules } from './nivaa.js';
+import { Siege } from './holdut.js';
 import { AimFilm, Console } from './peilefilm.js';
+import { talk } from './venneprat.js';
 import { Gates } from './porter.js';
 import { beat } from './ror.js';
 import { Pile } from './ruinlys.js';
@@ -52,7 +54,7 @@ const CLOSE = 7;                       // og så nær må du være før du får 
 const [ON, ALONE, LEFT] = [0.27, 10, 6]; // så nær ansiktet hans må brillene være, sekunder før han tar dem selv, og så langt bort kan du gå
 const [PEEKS, STEPS] = [0.8, 1.7];     // sekunder før han tør, og så lang tid tar det ut av buret
 const JUMPS = 0.75;                    // sekunder i lufta inn i portalen
-const HUG = [1.4, 5.5];                // sekunder etter klemmen, og uten den, før alarmen går
+const HUG = [6.4, 9];                  // sekunder etter klemmen, og uten den, før alarmen går
 const DUCK = [0.2, 0.12];              // så mye må du dukke i brillene før bladene er over deg, og før de er av igjen
 
 const clamp = THREE.MathUtils.clamp;
@@ -347,11 +349,15 @@ export class Island {
       this.hinted = true;
       game.say(game.inVR ? 'Clap twice.' : 'Clap twice. (K)', 3);
     }
-    if (this.knows === false && mate.act?.name === 'clap' && mate.act.done) { this.knows = true; game.say('Is it really you?', 2.5); }
+    if (this.knows === false && mate.act?.name === 'clap' && mate.act.done) { this.knows = true; talk(game, mate, 'Is it really you?', 'undring'); }
   }
 
   // Brillene hans er det du som har.
-  blind(mate) { if (mate?.also && !this.seeing) mate.also.visible = false; }
+  blind(mate) {
+    if (this.seeing || !mate) return;
+    if (mate.also) mate.also.visible = false;
+    if (this.quest.keeps?.has('acorn') && mate.chimp.worn) mate.chimp.worn.visible = false; // lua hans har du også
+  }
 
   // Han er ute og ser ingenting. Du holder brillene, og setter dem på ham. Er vaktene alt på vei, tar han dem selv i farten.
   fit(mate) {
@@ -362,7 +368,8 @@ export class Island {
     const mesh = keepsake('glasses', 0.9);
     this.group.add(mesh);
     this.fitting = { mesh, time: 0, hugged: 0 };
-    game.say('Give Pip\nhis glasses!', 4);
+    talk(game, mate, 'You came for me!', 'jubel');
+    game.say(this.quest.keeps?.has('acorn') ? 'Give Pip his glasses\nand his hat!' : 'Give Pip\nhis glasses!', 4);
   }
 
   give(delta, mate) {
@@ -370,7 +377,9 @@ export class Island {
     const { head } = game;
     f.time += delta;
     if (f.on) {
-      // Klemmen, og så går alarmen.
+      // Klemmen, og så det han vet. Så går alarmen.
+      if (f.hugged && !f.told && f.time - f.hugged > 1.2) { f.told = true; talk(game, mate, 'They took Bo and Kiki!', 'redd'); }
+      if (f.told && !f.plan && f.time - f.hugged > 4) { f.plan = true; talk(game, mate, 'I can open the portal!', 'kom'); }
       if (this.alarm || (f.hugged && f.time - f.hugged > HUG[0]) || f.time - f.on > HUG[1]) { this.fitting = null; this.flee(); }
       return;
     }
@@ -397,11 +406,12 @@ export class Island {
     if (there) game.shudder(0.45, 90, side);
     game.sound.from('knapp', face.toArray(), { level: 0.6, rate: 1.5, reach: 3 });
     mate.cry('sjimp-glad', 1.3);
+    talk(game, mate, 'I can see! It is you!', 'jubel');
     mate.onHug = () => { f.hugged = f.time; game.shudder(0.25, 500); };
     mate.begin('seek', { length: 6 });
   }
 
-  see(mate) { this.seeing = true; if (mate.also) mate.also.visible = true; }
+  see(mate) { this.seeing = true; for (const o of [mate.also, mate.chimp.worn]) if (o) o.visible = true; }
 
   // Så mange meter er det å løpe fra buret til portalen, med omveier. Klokka kortes etter det.
   get run() { return 80; }
@@ -434,10 +444,19 @@ export class Island {
     if (!this.alarm) this.game.say('RUN to the beach!', 3.5); // alle vaktene ligger nede
   }
 
-  // Dere er framme. Vennen din vet hvor de andre er, og stiller inn portalen.
+  // Dere er framme. Pip hacker datamaskinen mens du holder vaktene unna, se holdut.js.
+  defend() {
+    this.calm(true);
+    for (const g of this.guards) g.root.visible = false;
+    this.eye.update(1, 0, false);
+    this.siege = new Siege(this, LINES[0], () => { this.siege.dispose(); this.siege = null; this.arrive(); });
+    this.aims();
+  }
+
+  // Han er inne. Vennen din vet hvor de andre er, og stiller inn portalen.
   arrive() {
     const { game } = this;
-    this.calm(true);
+    for (const g of this.guards) g.root.visible = g.state !== 'borte';
     this.quest.finale = new AimFilm(game, this, this.portal, () => {
       this.unlocked = true;
       for (const g of this.guards) if (g.up) g.reset(Math.floor(Math.random() * g.route.length));
@@ -472,7 +491,7 @@ export class Island {
   noise(at, far = EARS) { if (!this.alarm) for (const g of this.guards) if (g.up && Math.hypot(g.x - at.x, g.z - at.z) < far) g.hear(at); }
 
   // Har du sverdet med, virker det på vaktene her også.
-  armed() { if (this.game.sword?.owned && beat(this.game, this.game.sword, this.guards)) this.aims(); }
+  armed() { if (this.game.sword?.owned && beat(this.game, this.game.sword, this.siege?.targets ?? this.guards)) this.aims(); }
 
   // Skjermen er mørk, eller noe annet tar over bildet.
   sheathe() {
@@ -481,13 +500,17 @@ export class Island {
     if (this.back && this.game.trip?.moved) this.restart();
   }
 
-  aims() { this.throwing.targets = this.guards.filter((g) => g.up); }
+  aims() { this.throwing.targets = this.siege?.targets ?? this.guards.filter((g) => g.up); }
+
+  // Traff du en av dem som kom mot Pip?
+  felled() { if (this.throwing.targets.some((g) => !g.up)) { this.aims(); this.game.say('Bonk!', 1.2); } }
 
   // Det porten sier når den er stengt.
   get shut() { return this.found ? '' : 'Free Pip first!'; }
 
   get lines() {
     if (this.unlocked) return ['The portal', 'is open'];
+    if (this.siege) return this.siege.lines;
     if (this.fleeing) return this.alarm && this.lost < 1 ? ['They saw', 'you! RUN'] : ['Get to', 'the beach'];
     if (this.alarm) return this.lost > 1 ? ['Searching', 'HIDE!'] : ['They saw', 'you! RUN'];
     if (this.fitting) return ['Give Pip', 'his glasses'];
@@ -495,7 +518,7 @@ export class Island {
     return left ? ['Gates', `${this.gates.length - left} of ${this.gates.length}`] : ['Free', 'Pip'];
   }
 
-  get mood() { return { tension: this.alarm ? 1 : this.fleeing && !this.unlocked ? 0.85 : 0.35 + 0.6 * this.level, hunted: this.alarm && this.lost < 3 }; }
+  get mood() { return { tension: this.alarm || this.siege ? 1 : this.fleeing && !this.unlocked ? 0.85 : 0.35 + 0.6 * this.level, hunted: this.alarm && this.lost < 3 }; }
 
   update(delta) {
     const { game, throwing } = this;
@@ -507,10 +530,11 @@ export class Island {
     if (this.tip > 0 && (this.tip -= delta) <= 0) game.say(game.inVR ? 'Duck to hide\nunder the leaves!' : 'Hold C to hide\nunder the leaves!', 5);
     this.doors(delta, head);
     this.console.group.visible = Math.hypot(head.x - CONSOLE[0], head.z - CONSOLE[1]) < 24;
-    if (this.fleeing && !this.unlocked && !this.back && Math.hypot(head.x - this.portal.x, head.z - this.portal.z) < CALM && this.friends?.mates.length) { this.arrive(); return; }
+    if (this.fleeing && !this.unlocked && !this.back && Math.hypot(head.x - this.portal.x, head.z - this.portal.z) < CALM && this.friends?.mates.length && !this.siege) this.defend();
     // Nøklene langt unna er bak murene uansett, så de tegnes ikke.
     for (const i of this.quest.items) if (!i.taken && !i.flying) i.mesh.visible = i.halo.visible = Math.hypot(i.home.x - head.x, i.home.z - head.z) < 17;
     this.world.fires.listen(game.sound, head);
+    if (this.siege) { this.siege.update(delta); throwing.update(delta); this.felled(); return; }
     this.watch(delta, head);
     this.meet(delta);
     throwing.update(delta);
@@ -577,8 +601,8 @@ export class Island {
       if (this.lost > HUNT + 1) this.escaped();
     }
     this.eye.update(delta, this.level, this.alarm);
-    if (!this.aim && this.time > 10.5 && !this.alarm) { this.aim = true; if (!this.has(0)) game.say('Find the key.', 4); }
-    if (!this.told && this.time > 18 && !this.alarm) { this.told = true; game.say(game.inVR ? 'Throw coconuts\nat the guards!' : 'Click to throw coconuts\nat the guards', 5); }
+    if (!this.aim && this.time > 10.5 && !this.alarm && !this.found) { this.aim = true; if (!this.has(0)) game.say('Find the key.', 4); }
+    if (!this.told && this.time > 18 && !this.alarm && !this.found) { this.told = true; game.say(game.inVR ? 'Throw coconuts\nat the guards!' : 'Click to throw coconuts\nat the guards', 5); }
   }
 
   // Oppdaget. Sirenen går, og de nærmeste kommer.
@@ -673,6 +697,7 @@ export class Island {
     this.bolts.dispose();
     this.eye.dispose();
     this.cage.dispose();
+    this.siege?.dispose();
     this.left?.dispose();
     this.throwing.dispose();
     this.radar.dispose();

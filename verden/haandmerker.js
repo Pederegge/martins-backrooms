@@ -24,15 +24,15 @@ export function trail(from, to, who = ['bo', 'bo', 'bo', 'bo']) {
 }
 
 // Små spor langs hele veien. way er rutene, i rekkefølge.
-export function along(bane, way) {
+export function along(bane, way, who = ['bo', 'kiki', 'pip'], apart = APART) {
   const marks = [];
   const base = bane.baseCells(); // ikke inne i lobbyen
   for (let i = 1; i < way.length - 2; i++) {
     const [[x, y], next] = [way[i], way[i + 1]];
     if ([way[i], next].some(([a, b]) => base.has(cellIndex(a, b)) || bane.waterAt(a, b) || bane.holeAt(a, b) || bane.cornerAt(a, b) || bane.furniture?.crowded(0.6).has(cellIndex(a, b)))) continue;
     const [a, b] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
-    marks.push(...trail([a, b], [a + (next[0] - x) * LONG, b + (next[1] - y) * LONG], ['bo', 'kiki', 'pip']));
-    i += APART - 1;
+    marks.push(...trail([a, b], [a + (next[0] - x) * LONG, b + (next[1] - y) * LONG], who));
+    i += apart - 1;
   }
   return marks;
 }

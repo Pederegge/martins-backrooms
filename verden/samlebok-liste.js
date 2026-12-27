@@ -1,6 +1,6 @@
 // Alt som kan samles, side for side, og premiene. Vil man ha noe mer i boka, er det bare å legge til en linje her. Sperren (sperre/boka.cjs) sier fra når noe i spillet mangler.
 // name står under bildet, og hint er hjelpen du får når du mangler det. have svarer med hvor mange du har, og of er hvor mange det finnes.
-// Bildene ligger i bilder/bokbilder-9.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
+// Bildene ligger i bilder/bokbilder-10.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
 import { FRIENDS } from './apeliv.js';
 import { PARTS } from './byggedeler.js';
 import { ADMIN } from './familie.js';
@@ -44,7 +44,7 @@ const TROPHIES = {
 const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', loype: 'Vine Dash', loype2: 'Sky Dash' };
 // One life er byttet ut med Sandbox. Den som kom hjem med ett liv, har pokalen sin fortsatt, og ingen andre blir bedt om å ta den.
 const oneLife = () => noted('pokal-ettliv') || topOf('ettliv').some(TROPHIES.ettliv[1]);
-const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look in the grass by the crooked houses.'], glasses: ["Pip's glasses", 'Look inside the crooked houses.'], radio: ['The radio', 'Pip uses it on the island.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
+const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look on the ground in the ruined city.'], acorn: ["Pip's hat", 'Look in the grass by the crooked houses.'], glasses: ["Pip's glasses", 'Look inside the crooked houses.'], radio: ['The radio', 'Pip uses it on the island.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
 const SPOTS = { krone: ['Above the trees', 'Climb the giant tree in the big jungle. Then take the stairs.'], tretopp: ['The treetops', 'Finish the story. Then look behind a wrong picture.'], klosser: ['The blocks', 'Finish the story. Then look behind a wrong picture.'], lava: ['The smelter', 'Finish the story. Then look on the spaceship.'], kjokken: ['The giant kitchen', 'Finish the story. Then look in the smallest crooked house.'], takene: ['The rooftops', 'Finish the story. Then climb to the top of the car park in the ruined city.'], maane: ['The moon', 'Finish the story. Then find the hidden room by the copies.'], jungel: ['The big jungle', 'The green light in the lobby.'] };
 const ROOMS = { 'martins-kart': 'Yellow rooms', havet: 'The sea', bum: 'Crooked houses', ruinbyen: 'Ruined city', oya: 'The island', romskip: 'The spaceship', tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter', kjokken: 'The giant kitchen', takene: 'The rooftops', maane: 'The moon' };
 const ANIMALS = { kapybara: ['Capybara', 'Pet one by the lagoon.'], skilpadde: ['Turtle', 'Pet one on the sand.'], frosk: ['Frog', 'Sneak up on one by the water.'], noodle: ['Noodle', 'Pet him when he swims by.'] };

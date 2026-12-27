@@ -379,7 +379,8 @@ export class Mate {
 
   // Fikler med låsen på armbåndet ditt. act.at er stedet.
   unpick(delta, act, eye) {
-    this.turn(delta, eye.x, eye.z, 6);
+    const { x, z } = act.faces ?? eye;
+    this.turn(delta, x, z, 6);
     const up = smooth(act.time, 0, 0.6);
     const near = this.at(0, 0.5, 0.3).lerp(act.at, Math.min(0.85, 0.75 / Math.max(0.5, act.at.distanceTo(this.at(0, 0.5, 0))))); // den når bare så langt
     const hand = (s) => this.at(s * 0.16, 0.35, 0.2).lerp(near.clone().add(this.at(s * 0.06, 0.02 * Math.sin(act.time * 13 + 2 * s), 0).sub(this.at(0, 0, 0))), up);
