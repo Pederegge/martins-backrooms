@@ -62,7 +62,7 @@ const duck = () => {
 };
 
 // r er størrelsen, spring hvor høyt den spretter, og air hvor mye lufta bremser.
-const TOYS = [
+export const TOYS = [
   { make: () => striped(0.1, ['#d8402e', '#f4ead2'], 6), r: 0.1, spring: 0.78, voice: 'ball' },
   { make: () => striped(0.17, ['#f4ead2', '#e2432f', '#f4ead2', '#2b7fd0', '#f4ead2', '#f3b921'], 12), r: 0.17, spring: 0.72, air: 1.1, voice: 'ball' },
   { make: () => striped(0.075, ['#37b36b', '#d7f25a'], 4), r: 0.075, spring: 0.88, voice: 'ball' },
@@ -495,9 +495,9 @@ function tone(sound, at, { type, from, to, long, level }) {
   note.onended = () => panner.disconnect();
 }
 
-const boing = (sound, at, force, r) => tone(sound, at, { type: 'sine', from: 34 / r, to: 15 / r, long: 0.16, level: 0.5 * force });
+export const boing = (sound, at, force, r) => tone(sound, at, { type: 'sine', from: 34 / r, to: 15 / r, long: 0.16, level: 0.5 * force });
 
-function squeak(sound, at, force) {
+export function squeak(sound, at, force) {
   tone(sound, at, { type: 'triangle', from: 900, to: 1750, long: 0.11, level: 0.3 * force });
   setTimeout(() => { if (!sound.stopped) tone(sound, at, { type: 'triangle', from: 1650, to: 1000, long: 0.13, level: 0.22 * force }); }, 120);
 }

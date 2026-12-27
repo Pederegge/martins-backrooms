@@ -3,6 +3,7 @@
 // Alle mål her er i ruter: [24, 4] er ruta, og [23.1, 7.3] er et punkt inne i ei rute.
 import { Bane, CELL, SHIP, SIZE, cellIndex, edgeIndex } from './bane.js';
 import { DUEL_NAME } from './lett.js';
+import { Levels, lofts, raise } from './duellhoyder.js';
 import { Paths } from './duellvei.js';
 import { newSeed, same } from './froe.js';
 import { halls } from './ganger.js';
@@ -22,6 +23,8 @@ const CHOSEN = 'chimps.duellbane';
 // name: det som står på skiltet. from: banen den er klipt ut av. keep: hvilke ruter som er med. rooms: nye rom [x, y, bredde, dybde].
 // square: skrå hjørner som blir hele ruter.
 // open og shut: vegger som tas bort og settes opp, [loddrett, x, y, hvor mange]. decks: høye steder { x, y, w, h, high, ramps: [[x, y, veien opp]] }.
+// lofts: dekk man kan gå både oppå og under { rects: [[x, y, w, h]], ramps: [[x, y, veien opp]] }. En rampe er to ruter lang, og stedet er der den begynner. Se duellhoyder.js.
+// Et våpen eller en ammokasse med et tredje tall ligger oppe på loftet.
 // start og home er der du kommer inn og portalen hjem, sign er skiltet. lamps kommer i tillegg til dem som er der fra før.
 const GROUNDS = {
   betong: {
@@ -30,89 +33,97 @@ const GROUNDS = {
     shut: [[0, 21, 6, 2], [0, 24, 6, 2], [0, 21, 9, 1], [0, 23, 9, 3], [1, 21, 6, 1], [1, 21, 8, 1], [1, 26, 6, 2]],
     open: [[1, 24, 13], [1, 26, 3], [0, 16, 5], [1, 28, 3], [1, 27, 12]],
     decks: [{ x: 15, y: 8, w: 2, h: 1, high: 1, ramps: [[17, 8, 'v'], [15, 9, 'n']] }, { x: 28, y: 12, w: 1, h: 2, high: 0.8, ramps: [[28, 11, 's'], [29, 13, 'v']] }],
+    rooms: [[20, 15, 11, 7, 3], [16, 11, 1, 8, 3], [17, 18, 3, 1, 3], [18, 13, 2, 1, 3], [18, 14, 1, 4, 3]],
+    lofts: [{ rects: [[20, 15, 2, 7], [22, 18, 6, 1], [28, 17, 3, 3]], ramps: [[23, 21, 'v'], [28, 21, 'n']] }],
     start: [24, 2, 2], home: [24, 0, 0], sign: [24, 4],
-    boxes: [[22, 5, 0.06, TALL], [27, 6, 0.18, LOW], [19, 5, -0.12, LOW], [19, 7, 0.06, TALL], [20, 10, 0.24, LOW], [23, 7, 0.12, LOW], [25, 10, 0.09, TALL], [28, 9, -0.15, LOW], [29, 7, 0.06, TALL], [30, 9, 0.21, LOW], [21, 13, 0.06, TALL], [26, 12, -0.18, LOW]],
-    pickups: { ammo: [[18, 4], [28, 3], [22, 7], [21, 13], [28, 9]], nuts: [[17, 10], [26, 13], [29, 6]], bananas: [[17, 3], [25, 14], [30, 9]], bazooka: [[31, 7]], sword: [[20, 4]], hammer: [[24, 8]], bow: [[15, 8]], spears: [[27, 4]], pines: [[20, 13], [24, 10]], shield: [[28, 13]] },
-    doors: [[17, 4], [30, 8], [16, 10], [29, 14], [20, 13], [28, 4], [23, 13], [19, 5]],
-    places: [[27, 12], [25, 4], [31, 6], [20, 9], [27, 9], [18, 6], [22, 10]], golden: [[23, 7], [18, 9], [27, 6], [22, 12]],
-    lamps: [[21, 4, 'varm'], [23, 7, 'rod'], [25, 9, 'varm'], [18, 7, 'bla'], [16, 9, 'bla'], [17, 4, 'bla'], [30, 7, 'rod'], [28, 5, 'varm'], [28, 9, 'rod'], [28, 3, 'gronn'], [22, 13, 'lilla'], [29, 13, 'gronn'], [28, 11, 'varm'], [25, 13, 'varm']],
+    boxes: [[22, 5, 0.06, TALL], [27, 6, 0.18, LOW], [19, 5, -0.12, LOW], [19, 7, 0.06, TALL], [20, 10, 0.24, LOW], [23, 7, 0.12, LOW], [25, 10, 0.09, TALL], [28, 9, -0.15, LOW], [29, 7, 0.06, TALL], [30, 9, 0.21, LOW], [21, 13, 0.06, TALL], [26, 12, -0.18, LOW], [24, 17, 0.12, TALL], [27, 17, -0.06, LOW], [26, 20, 0.06, TALL], [24, 21, 0.12, LOW], [30, 16, 0.18, LOW], [23, 16, 0.1, LOW]],
+    pickups: { ammo: [[18, 4], [28, 3], [22, 7], [21, 13], [28, 9], [15, 8], [25, 16], [26, 21], [16, 15]], nuts: [[17, 10], [26, 13], [29, 6], [20, 19]], bananas: [[17, 3], [25, 14], [30, 9], [29, 16]], bazooka: [[31, 7]], sword: [[20, 4]], hammer: [[24, 8]], bow: [[20, 16, 1]], spears: [[27, 4]], pines: [[20, 13], [24, 10], [29, 18, 1]], shield: [[28, 13]] },
+    doors: [[17, 4], [30, 8], [16, 10], [29, 14], [20, 13], [28, 4], [23, 13], [19, 5], [30, 20], [16, 17], [22, 16], [27, 15]],
+    places: [[27, 12], [25, 4], [31, 6], [20, 9], [27, 9], [18, 6], [22, 10], [27, 20], [25, 16], [30, 15]], golden: [[23, 7], [18, 9], [27, 6], [22, 12]],
+    lamps: [[21, 4, 'varm'], [23, 7, 'rod'], [25, 9, 'varm'], [18, 7, 'bla'], [16, 9, 'bla'], [17, 4, 'bla'], [30, 7, 'rod'], [28, 5, 'varm'], [28, 9, 'rod'], [28, 3, 'gronn'], [22, 13, 'lilla'], [29, 13, 'gronn'], [28, 11, 'varm'], [25, 13, 'varm'], [24, 16, 'varm'], [27, 16, 'bla'], [24, 20, 'varm'], [27, 20, 'rod'], [30, 15, 'gronn'], [30, 21, 'varm'], [22, 16, 'varm'], [16, 12, 'rod'], [16, 15, 'rod'], [17, 18, 'varm'], [18, 15, 'bla']],
   },
   gule: {
     name: 'YELLOW HALLS', from: 'martins-kart', keep: (x, y, s) => (s === 1 && x <= 15 && y >= 8 && y <= 24) || (s === 3 && x <= 11 && y >= 17),
     // Gangen i vest knytter hallen sammen med betongrommet i sør.
-    rooms: [[1, 19, 2, 4, 3]], square: [[2, 22], [1, 23], [9, 19], [10, 18]], open: [[1, 2, 22], [1, 4, 17], [1, 10, 21, 2], [0, 11, 12], [0, 3, 12]],
-    shut: [[1, 7, 16, 1]],
+    rooms: [[1, 19, 2, 4, 3], [16, 12, 7, 1, 1], [17, 13, 7, 8, 1], [14, 20, 3, 1, 1], [14, 22, 6, 1, 1], [19, 21, 1, 1, 1]], square: [[2, 22], [1, 23], [9, 19], [10, 18]], open: [[1, 2, 22], [1, 4, 17], [1, 10, 21, 2], [0, 11, 12], [0, 3, 12]],
+    shut: [[1, 7, 16, 1], [0, 17, 13, 4]],
     decks: [{ x: 7, y: 9, w: 2, h: 2, high: 1, ramps: [[6, 9, 'ø'], [9, 10, 'v']] }, { x: 5, y: 24, w: 2, h: 1, high: 0.8, ramps: [[4, 24, 'ø'], [7, 24, 'v']] }],
+    lofts: [{ rects: [[17, 19, 7, 2], [22, 15, 2, 4]], ramps: [[17, 17, 's'], [20, 15, 'ø']] }],
     start: [14, 14, 3], home: [15, 14, 1], sign: [11.5, 14],
-    boxes: [[4, 11, 0.06, TALL], [11, 9, 0.24, LOW], [11, 11, -0.12, TALL], [3, 13, 0.12, LOW], [6, 14, 0.06, TALL], [10, 15, 0.18, LOW], [13, 13, -0.06, LOW], [2, 15, 0.12, LOW], [6, 17, 0.12, LOW], [10, 19, 0.3, TALL], [12, 21, 0.06, LOW], [3, 23, 0.12, TALL], [9, 23, -0.12, LOW], [3, 26, 0.06, LOW], [9, 26, 0.18, TALL]],
-    pickups: { ammo: [[5, 8], [12, 9], [0, 14], [10, 18], [6, 27], [9, 23]], nuts: [[2, 9], [13, 15], [2, 24]], bananas: [[1, 17], [12, 22], [6, 13]], bazooka: [[9, 25]], sword: [[3, 15]], hammer: [[2, 21]], bow: [[8, 9]], spears: [[7, 12]], pines: [[11, 20], [8, 15]], shield: [[5, 24]] },
-    doors: [[2, 9], [12, 9], [0, 12], [1, 18], [2, 25], [8, 24], [11, 23], [14, 12]],
-    places: [[5, 11], [10, 11], [4, 13], [12, 12], [5, 16], [9, 17], [3, 27], [6, 22]], golden: [[8, 10], [6, 24], [1, 20], [10, 16]],
-    lamps: [[3, 9, 'varm'], [8, 8, 'varm'], [12, 10, 'gronn'], [1, 14, 'varm'], [6, 13, 'varm'], [10, 13, 'varm'], [14, 13, 'varm'], [7, 16, 'varm'], [2, 17, 'rod'], [1, 20, 'rod'], [10, 19, 'gronn'], [11, 22, 'varm'], [3, 23, 'bla'], [8, 23, 'bla'], [5, 26, 'bla']],
+    boxes: [[4, 11, 0.06, TALL], [11, 9, 0.24, LOW], [11, 11, -0.12, TALL], [3, 13, 0.12, LOW], [6, 14, 0.06, TALL], [10, 15, 0.18, LOW], [13, 13, -0.06, LOW], [2, 15, 0.12, LOW], [6, 17, 0.12, LOW], [10, 19, 0.3, TALL], [12, 21, 0.06, LOW], [3, 23, 0.12, TALL], [9, 23, -0.12, LOW], [3, 26, 0.06, LOW], [9, 26, 0.18, TALL], [19, 16, 0.12, TALL], [21, 18, -0.1, LOW], [20, 14, 0.06, LOW], [18, 15, 0.2, LOW], [21, 17, 0.06, TALL]],
+    pickups: { ammo: [[5, 8], [12, 9], [0, 14], [10, 18], [6, 27], [9, 23], [8, 9], [19, 14], [16, 12], [16, 22]], nuts: [[2, 9], [13, 15], [2, 24], [22, 20]], bananas: [[1, 17], [12, 22], [6, 13], [20, 17]], bazooka: [[9, 25]], sword: [[3, 15]], hammer: [[2, 21]], bow: [[23, 16, 1]], spears: [[7, 12]], pines: [[11, 20], [8, 15], [18, 20, 1]], shield: [[5, 24]] },
+    doors: [[2, 9], [12, 9], [0, 12], [1, 18], [2, 25], [8, 24], [11, 23], [14, 12], [22, 13], [15, 22], [18, 19]],
+    places: [[5, 11], [10, 11], [4, 13], [12, 12], [5, 16], [9, 17], [3, 27], [6, 22], [18, 15], [20, 13], [20, 18]], golden: [[8, 10], [6, 24], [1, 20], [10, 16], [21, 19, 1]],
+    lamps: [[3, 9, 'varm'], [8, 8, 'varm'], [12, 10, 'gronn'], [1, 14, 'varm'], [6, 13, 'varm'], [10, 13, 'varm'], [14, 13, 'varm'], [7, 16, 'varm'], [2, 17, 'rod'], [1, 20, 'rod'], [10, 19, 'gronn'], [11, 22, 'varm'], [3, 23, 'bla'], [8, 23, 'bla'], [5, 26, 'bla'], [18, 14, 'varm'], [21, 14, 'gronn'], [19, 17, 'varm'], [21, 17, 'varm'], [18, 12, 'varm'], [21, 12, 'rod'], [17, 22, 'varm'], [19, 21, 'rod'], [15, 20, 'gronn']],
   },
   romskip: {
     name: 'SPACESHIP', from: 'romskip', keep: (x, y) => x >= 11 && y <= 20 && !(x <= 12 && y >= 6),
-    rooms: [[11, 6, 1, 11], [12, 15, 1, 2]], ship: true,
+    rooms: [[11, 6, 1, 11], [12, 15, 1, 2], [5, 3, 6, 1], [5, 4, 1, 2], [3, 6, 7, 8], [10, 9, 1, 1], [7, 14, 1, 3], [8, 16, 3, 1], [18, 8, 10, 1]], ship: true,
     decks: [{ x: 15, y: 14, w: 3, h: 2, high: 1, ramps: [[16, 13, 's'], [16, 16, 'n']] }, { x: 16, y: 1, w: 2, h: 1, high: 0.9, ramps: [[15, 1, 'ø'], [18, 1, 'v']] }],
+    lofts: [{ rects: [[3, 6, 2, 8], [5, 9, 3, 1], [8, 8, 2, 4]], ramps: [[6, 13, 'v'], [9, 13, 'n']] }],
     start: [16, 17, 2], home: [16, 20, 0], sign: [16, 19],
-    boxes: [[12, 4, 0.06, TALL], [16, 4, 0.18, LOW], [19, 4, -0.12, TALL], [22, 5, 0.06, LOW], [17, 8, 0.06, LOW], [25, 4, 0.12, LOW], [29, 7, -0.06, LOW], [26, 13, 0.12, TALL], [27, 16, -0.18, LOW], [26, 18, 0.06, TALL], [16, 12, 0.06, LOW], [20, 17, 0.18, TALL], [14, 18, -0.12, LOW], [22, 16, 0.06, LOW]],
-    pickups: { ammo: [[12, 2], [20, 4], [27, 6], [24, 12], [19, 13], [11, 10]], nuts: [[15, 5], [26, 18], [14, 16]], bananas: [[21, 2], [27, 11], [14, 19]], bazooka: [[28, 13]], sword: [[17, 7]], hammer: [[11, 13]], bow: [[17, 1]], spears: [[24, 4]], pines: [[22, 15], [13, 4]], shield: [[17, 15]] },
-    doors: [[12, 2], [21, 2], [27, 4], [28, 12], [24, 18], [19, 19], [11, 14], [14, 12]],
-    places: [[14, 4], [18, 5], [28, 8], [24, 14], [27, 17], [19, 12], [14, 18], [16, 7]], golden: [[16, 14], [26, 14], [18, 3], [11, 8]],
-    lamps: [[12, 3, 'lilla'], [16, 4, 'hvit'], [21, 4, 'rod'], [25, 3, 'hvit'], [27, 6, 'bla'], [28, 9, 'hvit'], [24, 12, 'gronn'], [27, 13, 'hvit'], [25, 17, 'hvit'], [21, 15, 'bla'], [18, 12, 'hvit'], [14, 14, 'lilla'], [18, 18, 'hvit'], [14, 18, 'gronn'], [11, 8, 'rod'], [11, 13, 'hvit'], [16, 8, 'hvit']],
+    boxes: [[12, 4, 0.06, TALL], [16, 4, 0.18, LOW], [19, 4, -0.12, TALL], [22, 5, 0.06, LOW], [17, 8, 0.06, LOW], [25, 4, 0.12, LOW], [29, 7, -0.06, LOW], [26, 13, 0.12, TALL], [27, 16, -0.18, LOW], [26, 18, 0.06, TALL], [16, 12, 0.06, LOW], [20, 17, 0.18, TALL], [14, 18, -0.12, LOW], [22, 16, 0.06, LOW], [6, 8, 0.12, LOW], [8, 12, 0.06, TALL], [7, 11, -0.12, LOW], [7, 7, 0.2, TALL]],
+    pickups: { ammo: [[12, 2], [20, 4], [27, 6], [24, 12], [19, 13], [11, 10], [17, 1], [6, 8], [22, 8], [8, 3], [9, 16]], nuts: [[15, 5], [26, 18], [14, 16], [5, 12]], bananas: [[21, 2], [27, 11], [14, 19], [7, 6]], bazooka: [[28, 13]], sword: [[17, 7]], hammer: [[11, 13]], bow: [[3, 7, 1]], spears: [[24, 4]], pines: [[22, 15], [13, 4], [9, 10, 1]], shield: [[17, 15]] },
+    doors: [[12, 2], [21, 2], [27, 4], [28, 12], [24, 18], [19, 19], [11, 14], [14, 12], [9, 6], [5, 4], [7, 13]],
+    places: [[14, 4], [18, 5], [28, 8], [24, 14], [27, 17], [19, 12], [14, 18], [16, 7], [6, 7], [6, 11]], golden: [[16, 14], [26, 14], [18, 3], [11, 8], [3, 12, 1]],
+    lamps: [[12, 3, 'lilla'], [16, 4, 'hvit'], [21, 4, 'rod'], [25, 3, 'hvit'], [27, 6, 'bla'], [28, 9, 'hvit'], [24, 12, 'gronn'], [27, 13, 'hvit'], [25, 17, 'hvit'], [21, 15, 'bla'], [18, 12, 'hvit'], [14, 14, 'lilla'], [18, 18, 'hvit'], [14, 18, 'gronn'], [11, 8, 'rod'], [11, 13, 'hvit'], [16, 8, 'hvit'], [6, 7, 'rod'], [6, 11, 'hvit'], [8, 13, 'lilla'], [9, 7, 'bla'], [7, 15, 'rod'], [9, 16, 'hvit'], [6, 3, 'bla'], [9, 3, 'hvit'], [20, 8, 'rod'], [25, 8, 'bla']],
   },
   kopiene: {
     name: 'COPY LAB', from: 'kopiene', keep: () => false, ship: true,
-    rooms: [[13, 18, 7, 7], [20, 20, 3, 2], [23, 17, 6, 7], [25, 14, 2, 3], [22, 7, 7, 7], [20, 11, 2, 2], [20, 8, 2, 1], [16, 13, 2, 5], [13, 7, 7, 6]],
+    rooms: [[13, 18, 7, 7], [20, 20, 3, 2], [23, 17, 6, 7], [25, 14, 2, 3], [22, 7, 7, 7], [20, 11, 2, 2], [20, 8, 2, 1], [16, 13, 2, 5], [13, 7, 7, 6], [4, 12, 7, 9], [10, 9, 3, 1], [10, 10, 1, 2], [10, 21, 3, 1], [11, 16, 5, 1]],
     shut: [[0, 23, 20, 2], [1, 26, 18, 2], [0, 14, 10, 2], [0, 17, 10, 2], [1, 25, 9, 2], [0, 25, 11, 2]],
     decks: [{ x: 15, y: 20, w: 3, h: 2, high: 1, ramps: [[14, 21, 'ø'], [18, 20, 'v']] }, { x: 28, y: 10, w: 1, h: 2, high: 0.8, ramps: [[28, 9, 's'], [28, 12, 'n']] }],
+    lofts: [{ rects: [[6, 15, 3, 3], [4, 13, 1, 7], [5, 16, 1, 1]], ramps: [[7, 19, 'n'], [8, 13, 's']] }],
     start: [16, 24, 0], home: [14, 24, 1], sign: [16, 22],
-    boxes: [[19, 24, 0.18, LOW], [21, 21, 0.06, LOW], [24, 18, 0.12, TALL], [27, 21, -0.12, TALL], [25, 23, 0.12, LOW], [23, 9, 0.06, LOW], [27, 8, -0.12, TALL], [23, 12, 0.12, TALL], [18, 9, 0.12, LOW], [15, 8, -0.06, TALL], [16, 12, 0.18, LOW], [17, 15, 0.06, LOW]],
-    pickups: { ammo: [[13, 21], [19, 19], [24, 23], [26, 15], [23, 8], [14, 12]], nuts: [[19, 24], [28, 18], [19, 12]], bananas: [[23, 18], [27, 13], [13, 7]], bazooka: [[24, 10]], sword: [[21, 11]], hammer: [[16, 8]], bow: [[28, 11]], spears: [[20, 21]], pines: [[17, 14], [28, 23]], shield: [[17, 21]] },
-    doors: [[13, 18], [19, 23], [28, 17], [24, 22], [28, 8], [23, 13], [13, 11], [19, 7]],
-    places: [[18, 18], [14, 23], [24, 20], [28, 20], [25, 13], [22, 9], [17, 12], [13, 9]], golden: [[16, 20], [27, 19], [25, 8], [16, 11]],
-    lamps: [[14, 19, 'hvit'], [18, 19, 'hvit'], [14, 23, 'hvit'], [18, 22, 'lilla'], [21, 20, 'bla'], [24, 18, 'lilla'], [27, 18, 'hvit'], [24, 22, 'hvit'], [28, 22, 'gronn'], [26, 15, 'bla'], [23, 8, 'hvit'], [27, 8, 'lilla'], [24, 12, 'hvit'], [27, 12, 'gronn'], [20, 11, 'bla'], [18, 8, 'hvit'], [14, 8, 'hvit'], [14, 12, 'gronn'], [18, 11, 'hvit'], [16, 15, 'rod']],
+    boxes: [[19, 24, 0.18, LOW], [21, 21, 0.06, LOW], [24, 18, 0.12, TALL], [27, 21, -0.12, TALL], [25, 23, 0.12, LOW], [23, 9, 0.06, LOW], [27, 8, -0.12, TALL], [23, 12, 0.12, TALL], [18, 9, 0.12, LOW], [15, 8, -0.06, TALL], [16, 12, 0.18, LOW], [17, 15, 0.06, LOW], [6, 15, 0.12, LOW], [9, 19, 0.06, TALL], [10, 14, -0.12, TALL], [6, 20, 0.18, LOW], [10, 18, 0.06, LOW]],
+    pickups: { ammo: [[13, 21], [19, 19], [24, 23], [26, 15], [23, 8], [14, 12], [28, 11], [9, 14], [10, 10], [13, 16], [5, 20]], nuts: [[19, 24], [28, 18], [19, 12], [10, 18]], bananas: [[23, 18], [27, 13], [13, 7], [6, 13]], bazooka: [[24, 10]], sword: [[21, 11]], hammer: [[16, 8]], bow: [[4, 14, 1]], spears: [[20, 21]], pines: [[17, 14], [28, 23], [7, 16, 1]], shield: [[17, 21]] },
+    doors: [[13, 18], [19, 23], [28, 17], [24, 22], [28, 8], [23, 13], [13, 11], [19, 7], [4, 20], [10, 13], [5, 12]],
+    places: [[18, 18], [14, 23], [24, 20], [28, 20], [25, 13], [22, 9], [17, 12], [13, 9], [9, 18], [6, 13], [9, 15]], golden: [[16, 20], [27, 19], [25, 8], [16, 11], [8, 16, 1]],
+    lamps: [[14, 19, 'hvit'], [18, 19, 'hvit'], [14, 23, 'hvit'], [18, 22, 'lilla'], [21, 20, 'bla'], [24, 18, 'lilla'], [27, 18, 'hvit'], [24, 22, 'hvit'], [28, 22, 'gronn'], [26, 15, 'bla'], [23, 8, 'hvit'], [27, 8, 'lilla'], [24, 12, 'hvit'], [27, 12, 'gronn'], [20, 11, 'bla'], [18, 8, 'hvit'], [14, 8, 'hvit'], [14, 12, 'gronn'], [18, 11, 'hvit'], [16, 15, 'rod'], [6, 13, 'hvit'], [9, 13, 'gronn'], [9, 16, 'hvit'], [9, 19, 'hvit'], [6, 19, 'lilla'], [11, 9, 'rod'], [10, 11, 'hvit'], [13, 16, 'rod'], [11, 21, 'hvit']],
     things: [['tank', 23, 23], ['tank', 13, 24], ['tank', 22, 13], ['tank', 13, 12]],
   },
   bum: {
-    name: 'MEADOW', from: 'bum', keep: (x, y) => x >= 7 && x <= 28 && y >= 3 && y <= 17,
+    name: 'MEADOW', from: 'bum', keep: (x, y) => x >= 4 && x <= 28 && y >= 3 && y <= 26,
     // Det store huset på bakken har dør på to sider, og de andre også.
     open: [[0, 12, 10], [1, 14, 12], [1, 26, 13], [0, 20, 6]],
+    lofts: [{ rects: [[17, 13, 8, 1]], ramps: [], level: 2.66 }, { rects: [[13, 20, 3, 2]], ramps: [[11, 20, 'ø'], [17, 21, 'v']] }],
     start: [15, 15, 1], home: [14, 16, 2], sign: [17, 15],
-    boxes: [[9, 7, 0.06, TALL], [12, 6, 0.18, LOW], [16, 5, -0.12, TALL], [18, 9, 0.06, LOW], [18, 12, 0.12, TALL], [22, 10, 0.24, LOW], [24, 12, 0.06, TALL], [22, 14, -0.18, LOW], [25, 5, 0.12, LOW], [27, 10, 0.06, TALL], [20, 16, 0.18, TALL], [12, 16, 0.06, LOW], [9, 12, -0.12, TALL], [24, 16, 0.12, LOW], [20, 4, 0.06, LOW], [16, 13, 0.18, LOW]],
-    pickups: { ammo: [[9, 5], [18, 4], [27, 6], [21, 12], [10, 15], [27, 16], [16, 8], [20, 8], [17, 14]], nuts: [[14, 8], [24, 14], [8, 10]], bananas: [[12, 12], [20, 7], [17, 16]], bazooka: [[27, 13]], sword: [[23, 8]], hammer: [[11, 12]], bow: [[22, 4]], spears: [[15, 11]], pines: [[19, 9], [12, 4]], shield: [[25, 10]] },
-    doors: [[8, 4], [8, 16], [14, 3], [27, 4], [28, 11], [25, 17], [20, 16], [8, 8]],
-    places: [[15, 6], [18, 7], [22, 9], [23, 12], [18, 14], [10, 8], [14, 15], [26, 8]], golden: [[13, 11], [21, 7], [18, 10], [22, 16]],
+    boxes: [[9, 7, 0.06, TALL], [12, 6, 0.18, LOW], [16, 5, -0.12, TALL], [18, 9, 0.06, LOW], [18, 12, 0.12, TALL], [22, 10, 0.24, LOW], [24, 12, 0.06, TALL], [22, 14, -0.18, LOW], [25, 5, 0.12, LOW], [27, 10, 0.06, TALL], [20, 16, 0.18, TALL], [12, 16, 0.06, LOW], [9, 12, -0.12, TALL], [24, 16, 0.12, LOW], [20, 4, 0.06, LOW], [16, 13, 0.18, LOW], [8, 19, 0.12, TALL], [7, 23, -0.1, LOW], [17, 20, 0.2, LOW], [18, 19, 0.06, TALL], [24, 19, -0.12, TALL], [27, 22, 0.1, LOW], [10, 24, 0.12, TALL], [16, 25, 0.2, LOW], [25, 25, 0.06, TALL], [21, 25, 0.12, LOW], [13, 24, 0.1, LOW], [12, 19, -0.1, LOW]],
+    pickups: { ammo: [[9, 5], [18, 4], [27, 6], [21, 12], [10, 15], [27, 16], [16, 8], [20, 8], [17, 14], [7, 19], [22, 23], [25, 21], [12, 24], [17, 23]], nuts: [[14, 8], [24, 14], [8, 10], [22, 4], [18, 25]], bananas: [[12, 12], [20, 7], [17, 16], [6, 24], [27, 24]], bazooka: [[27, 13]], sword: [[23, 8]], hammer: [[11, 12]], bow: [[21, 13, 1]], spears: [[15, 11]], pines: [[19, 9], [12, 4], [14, 20, 1]], shield: [[25, 10]] },
+    doors: [[8, 4], [8, 16], [14, 3], [27, 4], [28, 11], [25, 17], [20, 16], [8, 8], [5, 20], [6, 25], [14, 26], [23, 26], [28, 21]],
+    places: [[15, 6], [18, 7], [22, 9], [23, 12], [18, 14], [10, 8], [14, 15], [26, 8], [9, 20], [17, 22], [24, 20], [12, 25], [26, 24]], golden: [[13, 11], [21, 7], [18, 10], [22, 16], [22, 22]],
     lamps: [],
   },
   arena: {
     name: 'COLOSSEUM', from: 'arena', keep: (x, y) => x >= 9 && x <= 23 && y >= 9 && y <= 23,
     // Fire hjørner av stein rundt midten: utenfor dem er ringen, innenfor er haugen alle vil ha.
     shut: [[0, 12, 12, 2], [1, 12, 12, 2], [0, 19, 12, 2], [1, 21, 12, 2], [0, 12, 21, 2], [1, 12, 19, 2], [0, 19, 21, 2], [1, 21, 19, 2]],
-    decks: [{ x: 15, y: 15, w: 3, h: 3, high: 1.1, ramps: [[16, 14, 's'], [16, 18, 'n']] }],
+    lofts: [{ rects: [[15, 15, 3, 3], [12, 16, 3, 1], [18, 16, 3, 1], [10, 15, 2, 3], [21, 15, 2, 3]], ramps: [[16, 13, 's'], [16, 19, 'n'], [11, 13, 's'], [21, 19, 'n']] }],
     start: [16, 20, 2], home: [16, 23, 0], sign: [16, 22],
     boxes: [[13, 14, 0.06, LOW], [19, 13, -0.12, TALL], [13, 19, 0.12, TALL], [19, 20, 0.24, LOW], [17, 11, 0.06, TALL], [10, 15, 0.06, TALL], [22, 18, -0.06, TALL], [11, 18, 0.18, LOW], [22, 15, 0.12, LOW], [14, 11, 0.18, LOW], [20, 22, -0.12, LOW], [13, 22, 0.12, LOW], [13, 16, 0, LOW], [20, 16, 0, LOW]],
-    pickups: { ammo: [[14, 9], [22, 16], [10, 17], [18, 12], [14, 20], [19, 23]], nuts: [[20, 11], [12, 21], [13, 12]], bananas: [[9, 14], [23, 18], [20, 20]], bazooka: [[16, 10]], sword: [[12, 15]], hammer: [[20, 17]], bow: [[16, 16]], spears: [[14, 13]], pines: [[18, 19], [10, 20]], shield: [[21, 22]] },
+    pickups: { ammo: [[14, 9], [22, 16], [10, 17], [18, 12], [14, 20], [19, 23]], nuts: [[20, 11], [12, 21], [13, 12]], bananas: [[9, 14], [23, 18], [20, 20]], bazooka: [[16, 10]], sword: [[12, 15]], hammer: [[20, 17]], bow: [[16, 16, 1]], spears: [[14, 13]], pines: [[10, 16, 1], [18, 19], [10, 20]], shield: [[22, 16, 1]] },
     doors: [[13, 9], [19, 9], [9, 16], [23, 16], [13, 23], [20, 22], [10, 13], [22, 19]],
-    places: [[13, 14], [19, 18], [16, 12], [11, 16], [21, 15], [16, 20], [12, 11], [18, 10]], golden: [[16, 16], [13, 17], [19, 15], [16, 9]],
+    places: [[13, 14], [19, 18], [16, 12], [12, 18], [20, 14], [16, 20], [12, 11], [18, 10]], golden: [[16, 16, 1], [13, 17], [19, 15], [16, 9]],
     lamps: [],
   },
   // De tre banene ute. land er hvordan de er laget, se duellute.js. plugs er store kasser som stenger der resten av banen begynte.
   jungelen: {
     name: 'JUNGLE', land: 'jungelen',
     decks: [{ x: 14, y: 10, w: 2, h: 2, high: 1.1, ramps: [[13, 11, 'ø'], [16, 10, 'v']] }],
+    lofts: [{ rects: [[12, 16, 6, 1], [14, 15, 1, 1]], ramps: [[19, 16, 'v'], [14, 13, 's']] }],
     start: [16, 23, 0], home: [16, 25, 2], sign: [16, 21],
     boxes: [[13, 22, 0.12, LOW], [18, 21, -0.18, TALL], [11, 20, 0.06, TALL], [20, 17, 0.12, LOW], [12, 15, -0.12, TALL], [17, 16, 0.18, LOW], [19, 13, 0.06, TALL], [11, 11, 0.2, LOW], [18, 9, -0.12, LOW], [13, 8, 0.06, TALL], [20, 24, 0.12, LOW], [10, 25, -0.06, LOW]],
-    pickups: { ammo: [[11, 24], [19, 22], [13, 17], [20, 14], [10, 9], [18, 8], [15, 19], [15, 14]], nuts: [[10, 21], [20, 20], [15, 9]], bananas: [[12, 26], [18, 18], [10, 13]], bazooka: [[20, 10]], sword: [[14, 20]], hammer: [[10, 17]], bow: [[15, 11]], spears: [[17, 24]], pines: [[16, 13], [20, 26]], shield: [[12, 7]] },
+    pickups: { ammo: [[11, 24], [19, 22], [13, 17], [20, 14], [10, 9], [18, 8], [15, 19], [15, 14]], nuts: [[10, 21], [20, 20], [15, 9]], bananas: [[12, 26], [18, 18], [10, 13]], bazooka: [[20, 10]], sword: [[14, 20]], hammer: [[10, 17]], bow: [[15, 11]], spears: [[17, 24], [16, 16, 1]], pines: [[14, 15, 1], [16, 13], [20, 26]], shield: [[12, 7]] },
     doors: [[9, 8], [21, 8], [15, 7], [9, 16], [21, 15], [10, 23], [21, 23], [18, 27]],
-    places: [[12, 12], [18, 12], [12, 18], [18, 17], [16, 16], [12, 23], [19, 25], [16, 8]], golden: [[15, 11], [15, 17], [10, 14], [20, 18]],
+    places: [[12, 12], [18, 12], [12, 18], [18, 17], [16, 18], [12, 23], [19, 25], [16, 8]], golden: [[15, 11], [15, 17], [10, 14], [20, 18]],
     lamps: [],
   },
   ruinbyen: {
     name: 'RUINED CITY', land: 'ruinbyen',
+    lofts: [{ rects: [[5, 24, 8, 1], [8, 21, 1, 3]], ramps: [[3, 24, 'ø'], [14, 24, 'v'], [8, 19, 's']] }, { rects: [[24, 22, 4, 1]], ramps: [[22, 22, 'ø'], [27, 20, 's']] }],
     start: [15, 29, 0], home: [15, 31, 0], sign: [14.8, 27], plugs: Array.from({ length: 32 }, (_, x) => [x, 32]),
     boxes: [[14, 25, 0.12, TALL], [18, 23, -0.12, LOW], [15, 20, 0.18, LOW], [4, 28, 0.12, TALL], [5, 22, -0.12, LOW], [3, 19, 0.2, TALL], [9, 20, 0.12, LOW], [12, 19, -0.18, TALL], [20, 20, 0.12, TALL], [24, 20, -0.12, LOW], [28, 20, 0.12, TALL], [24, 25, 0.06, LOW], [26, 23, -0.12, TALL], [29, 26, 0.18, LOW], [9, 26, 0.06, LOW], [10, 30, 0.12, TALL]],
-    pickups: { ammo: [[3, 24], [11, 28], [17, 21], [23, 22], [29, 22], [9, 18], [6, 26], [19, 26], [26, 25], [14, 24]], nuts: [[14, 28], [27, 18], [6, 30]], bananas: [[2, 18], [22, 26], [13, 22]], bazooka: [[27, 31]], sword: [[21, 24]], hammer: [[8, 23]], bow: [[16, 18]], spears: [[4, 31]], pines: [[19, 18], [11, 24]], shield: [[25, 27]] },
+    pickups: { ammo: [[16, 18], [3, 24], [11, 28], [17, 21], [23, 22], [29, 22], [9, 18], [6, 26], [19, 26], [26, 25], [14, 24]], nuts: [[14, 28], [27, 18], [6, 30]], bananas: [[2, 18], [22, 26], [13, 22]], bazooka: [[27, 31]], sword: [[21, 24]], hammer: [[8, 23]], bow: [[8, 21, 1]], spears: [[4, 31]], pines: [[26, 22, 1], [19, 18], [11, 24]], shield: [[25, 27]] },
     doors: [[2, 30], [2, 20], [9, 31], [13, 18], [21, 18], [29, 18], [29, 25], [18, 30]],
     places: [[5, 25], [8, 28], [11, 21], [16, 23], [20, 19], [24, 23], [28, 23], [6, 18]], golden: [[22, 24], [9, 25], [16, 20], [26, 20]],
     lamps: [],
@@ -120,10 +131,11 @@ const GROUNDS = {
   oya: {
     name: 'ISLAND', land: 'oya',
     decks: [{ x: 16, y: 5, w: 2, h: 1, high: 1, ramps: [[15, 5, 'ø'], [18, 5, 'v']] }],
+    lofts: [{ rects: [[13, 15, 5, 1]], ramps: [[11, 15, 'ø'], [19, 15, 'v']] }, { rects: [[10, 6, 4, 1]], ramps: [[8, 6, 'ø'], [15, 6, 'v']] }],
     start: [20, 3, 3], home: [21, 3, 1], sign: [17.7, 3], plugs: [[9, 21], [10, 21], [21, 21], [22, 21]],
     boxes: [[11, 16, 0.12, LOW], [22, 20, -0.12, TALL], [9, 19, 0.12, LOW], [24, 17, 0.12, LOW], [8, 13, -0.12, TALL], [16, 13, 0.12, LOW], [23, 13, 0.18, LOW], [13, 10.6, 0.12, LOW], [20, 9, -0.12, TALL], [13, 9, 0.12, TALL], [10, 7, 0.12, LOW], [22, 6, -0.18, LOW], [17, 8, 0.06, LOW]],
-    pickups: { ammo: [[13, 17], [20, 17], [8, 16], [24, 11], [14, 13], [12, 5], [16, 9], [22, 14], [16, 15]], nuts: [[25, 18], [11, 12], [21, 8]], bananas: [[9, 20], [19, 12], [16, 3]], bazooka: [[16, 11]], sword: [[14, 18]], hammer: [[25, 13]], bow: [[17, 5]], spears: [[7, 11]], pines: [[18, 14], [10, 8]], shield: [[20, 5]] },
-    doors: [[8, 18], [24, 19], [7, 13], [25, 14], [9, 6], [23, 6], [16, 4], [12, 14]],
+    pickups: { ammo: [[17, 5], [13, 17], [20, 17], [8, 16], [24, 11], [14, 13], [12, 5], [16, 9], [22, 14], [16, 15]], nuts: [[25, 18], [11, 12], [21, 8]], bananas: [[9, 20], [19, 12], [16, 3]], bazooka: [[16, 11]], sword: [[14, 18]], hammer: [[25, 13]], bow: [[16, 15, 1]], spears: [[7, 11]], pines: [[12, 6, 1], [18, 14], [10, 8]], shield: [[20, 5]] },
+    doors: [[8, 18], [24, 19], [7, 13], [25, 14], [9, 8], [23, 6], [16, 4], [12, 14]],
     places: [[12, 18], [20, 18], [17, 16], [11, 13], [19, 13], [15, 11], [13, 7], [20, 7]], golden: [[16, 13], [16, 6], [9, 12], [23, 16]],
     lamps: [],
   },
@@ -135,7 +147,7 @@ const LOOKS = [[1, 'varm'], [3, 'hvit'], [4, 'rod'], [1, 'gronn']];
 // Nye ganger, åpnet så det er ringveier overalt og ingen blindveier, og med alt lagt ut så langt fra hverandre som det går.
 function maze() {
   const [style, colour] = pick(LOOKS);
-  const all = halls({ wide: 13, high: 11, style, colour, nooks: 0, solid: 4, open: 0.4, lamps: 1, flicker: 0.08, apart: 3 });
+  const all = halls({ wide: 17, high: 14, style, colour, nooks: 0, solid: 4, open: 0.4, lamps: 1, flicker: 0.08, apart: 3 });
   const start = all.things.find((t) => t.type === 'start');
   const home = all.things.find((t) => t.type === 'portal');
   const inner = all.inside.filter((c) => c.y < start.y - 1);
@@ -156,24 +168,32 @@ function maze() {
     return c;
   };
   const lay = (many, first = []) => { const own = [...first]; for (let i = 0; i < many; i++) own.push(next(own.length ? own : [start])); return own.slice(first.length).map((c) => [c.x, c.y]); };
-  // Et høyt sted midt i gangene, der det er åpent på to sider.
-  const flat = inner.filter((c) => [-1, 0, 1].every((d) => all.floorAt(c.x + d, c.y)) && !all.edge(true, c.x, c.y) && !all.edge(true, c.x + 1, c.y) && Math.hypot(c.x - start.x, c.y - start.y) > 4);
-  const top = flat.sort((a, b) => Math.hypot(a.x - 16, a.y - 14) - Math.hypot(b.x - 16, b.y - 14))[0];
-  if (top) used.push(...inner.filter((c) => c.y === top.y && Math.abs(c.x - top.x) < 2));
+  // Et loft midt i gangene, der en rad er lang nok: to ruter rampe opp, noen ruter loft og to ruter ned.
+  let top = null;
+  for (const n of [9, 8, 7, 6, 5]) {
+    const rows = inner.filter((c) => Array.from({ length: n + 2 }, (_, i) => c.x - 1 + i).every((x) => all.floorAt(x, c.y)) && Math.abs(c.y - start.y) > 3);
+    if (!rows.length) continue;
+    const { x, y } = rows.sort((a, b) => Math.hypot(a.x + n / 2 - 16, a.y - 14) - Math.hypot(b.x + n / 2 - 16, b.y - 14))[0];
+    top = { x, y, n };
+    for (let i = 0; i <= n; i++) all.wallV[edgeIndex(x + i, y)] = 0; // også foran begge rampene
+    used.push(...inner.filter((c) => c.y === y && c.x >= x && c.x < x + n));
+    break;
+  }
   const [bazooka, hammer, sword, bow, shield] = lay(5);
-  const pickups = { bazooka: [bazooka], hammer: [hammer], sword: [sword], bow: [bow], shield: [shield], ammo: lay(5), nuts: lay(3), bananas: lay(3), pines: lay(2), spears: lay(1) };
+  if (top) bow.splice(0, 3, top.x + Math.floor(top.n / 2), top.y, 1);
+  const pickups = { bazooka: [bazooka], hammer: [hammer], sword: [sword], bow: [bow], shield: [shield], ammo: lay(8), nuts: lay(4), bananas: lay(4), pines: lay(3), spears: lay(1) };
   const boxes = [];
-  for (let tries = 0; tries < 300 && boxes.length < 11; tries++) {
+  for (let tries = 0; tries < 300 && boxes.length < 16; tries++) {
     const { x, y } = pick(inner);
     if (![[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]].every((c) => all.floorAt(...c)) || y > start.y - 3 || boxes.some((b) => Math.hypot(b[0] - x, b[1] - y) < 2)) continue;
-    if (top && Math.abs(y - top.y - 0.5) < 1 && Math.abs(x - top.x - 0.5) < 2) continue;
     if ([[true, x, y], [true, x, y - 1], [false, x, y], [false, x - 1, y]].some((e) => all.edge(...e))) continue;
     boxes.push([x, y, between(-0.2, 0.2), boxes.length % 2 ? TALL : LOW]);
   }
   return {
-    all, keep: () => true, boxes, pickups, decks: top ? [{ x: top.x, y: top.y, w: 1, h: 1, high: 0.8, ramps: [[top.x - 1, top.y, 'ø'], [top.x + 1, top.y, 'v']] }] : [],
+    all, keep: () => true, boxes, pickups, decks: [],
+    lofts: top ? [{ rects: [[top.x + 2, top.y, top.n - 4, 1]], ramps: [[top.x, top.y, 'ø'], [top.x + top.n - 1, top.y, 'v']] }] : [],
     start: [start.x, start.y, 0], home: [home.x, home.y, home.turn], sign: [start.x, start.y - 2],
-    doors: lay(8), places: lay(7), golden: lay(3), lamps: [],
+    doors: lay(10), places: lay(9), golden: lay(4), lamps: [],
   };
 }
 export const KEYS = Object.keys(GROUNDS);
@@ -213,24 +233,6 @@ function rails({ x, y, w, h, high, ramps, low }) {
     else { put(rx, ry, rx, ry + 1, high + 0.1); put(rx + 1, ry, rx + 1, ry + 1, high + 0.1); }
   }
   return list;
-}
-
-// Rutene man kan gå til fra starten, der det også er plass til å stå midt i.
-function around(bane, [sx, sy]) {
-  const full = bane.furniture.crowded(0.36);
-  const seen = new Set([cellIndex(sx, sy)]);
-  for (const i of seen) {
-    const [x, y] = [i % SIZE, Math.floor(i / SIZE)];
-    for (const [dx, dy] of Object.values(WAYS)) {
-      const j = cellIndex(x + dx, y + dy);
-      if (!bane.floorAt(x + dx, y + dy) || seen.has(j) || full.has(j) || bane.cornerAt(x + dx, y + dy) || bane.things.some((t) => ['ild', 'portal'].includes(t.type) && t.x === x + dx && t.y === y + dy)) continue;
-      if (dx ? bane.edge(true, Math.max(x, x + dx), y) : bane.edge(false, x, Math.max(y, y + dy))) continue;
-      const [from, to] = [at([x, y]), at([x + dx, y + dy])];
-      if (bane.furniture.clear(from.x, from.z, to.x, to.z, 0.34)) seen.add(j);
-    }
-  }
-  seen.delete(cellIndex(sx, sy));
-  return seen;
 }
 
 // Ute er bakken aldri flat, og murene følger ikke rutene.
@@ -293,42 +295,48 @@ export async function build(which) {
     const spots = [[d.x, d.y], [d.x + d.w, d.y], [d.x, d.y + d.h], [d.x + d.w, d.y + d.h], ...d.ramps.map(([x, y]) => [x + 0.5, y + 0.5])].map(([x, y]) => bane.groundAt(x * CELL, y * CELL));
     return { ...d, low: Math.min(...spots), high: Math.max(...spots) + d.high };
   });
-  if (decks.length) {
-    const hills = bane.groundAt.bind(bane);
-    // Gulvet i banen tegnes flatt, og plankene legges oppå. Derfor er de høye stedene av mens banen bygges, se Duel.
-    bane.groundAt = (x, z) => (bane.raised ? decks.reduce((high, d) => Math.max(high, rise(d, x, z)), hills(x, z)) : hills(x, z));
-    bane.raised = true;
-  }
-  const pickups = Object.entries(g.pickups).flatMap(([kind, list]) => list.map((c) => ({ kind, ...at(c) })));
+  const hills = bane.groundAt.bind(bane);
+  // Gulvet i banen tegnes flatt, og plankene legges oppå. Derfor er de høye stedene av mens banen bygges, se Duel.
+  const stage = (x, z) => decks.reduce((high, d) => Math.max(high, rise(d, x, z)), hills(x, z));
+  const walled = (x, y, dx, dy) => bane.edge(dx !== 0, Math.max(x, x + dx), Math.max(y, y + dy)) > 0;
+  const up = lofts(g.lofts ?? [], stage, walled);
+  raise(bane, up, { land, solid: hills, ship: g.ship });
+  bane.raised = true;
+  // Ingen lamper der hodet er når du er oppe.
+  bane.things = bane.things.filter((t) => t.type !== 'lampe' || !up.list.some((l) => l.cells.has(cellIndex(t.x, t.y))));
+  const pickups = Object.entries(g.pickups).flatMap(([kind, list]) => list.map((c) => ({ kind, up: Boolean(c[2]), ...at(c) })));
   const lists = Object.fromEntries(['doors', 'golden', 'places'].map((name) => [name, g[name].map(at)]));
-  const busy = [g.start, g.home, ...Object.values(g.pickups).flat(), ...g.doors, ...g.places, ...g.golden, ...decks.flatMap((d) => d.ramps)];
+  const busy = [g.start, g.home, ...Object.values(g.pickups).flat(), ...g.doors, ...g.places, ...g.golden, ...decks.flatMap((d) => d.ramps), ...[...up.ramped, ...up.list.flatMap((l) => [...l.cells])].map((i) => [i % SIZE, Math.floor(i / SIZE)])];
   if (g.ship) {
     const { dressShip } = await import('./innredning.js');
     dressShip(bane, { keep: [...busy, ...decks.flatMap((d) => Array.from({ length: d.w * d.h }, (_, i) => [d.x + i % d.w, d.y + Math.floor(i / d.w)]))], watched: 0 });
     for (const w of bane.fittings.windows) w.view = 0; // ingen som banker på ruta mens du spiller
   }
   if (key === 'bum') (await import('./stueting.js')).moveIn(bane);
-  const crates = [...g.boxes, ...(g.plugs ?? []).map(([x, y]) => [x + 0.5, y + 0.5, 0, HUGE])].map(([x, y, side, size]) => { const p = { x: x * CELL, z: y * CELL }; const low = bane.groundAt(p.x, p.z); return { ...p, turn: side, deep: size.wide, wide: size.wide, tall: size.high, low, high: low + size.high }; });
-  const fences = [...decks.flatMap(rails), ...(land?.fences ?? [])];
+  const clear = ([x, y]) => ![[0, 0], [-1, 0], [0, -1], [-1, -1]].some(([a, b]) => up.ramped.has(cellIndex(Math.floor(x + 0.01) + a, Math.floor(y + 0.01) + b))) && !up.posts.some((p) => Math.hypot(p.x - x * CELL, p.z - y * CELL) < 0.85);
+  const crates = [...g.boxes.filter(clear), ...(g.plugs ?? []).map(([x, y]) => [x + 0.5, y + 0.5, 0, HUGE])].map(([x, y, side, size]) => { const p = { x: x * CELL, z: y * CELL }; const low = stage(p.x, p.z); return { ...p, turn: side, deep: size.wide, wide: size.wide, tall: size.high, low, high: low + size.high }; });
+  const fences = [...decks.flatMap(rails), ...(land?.fences ?? []), ...up.fences];
   // Det som sto der fra før, er målt fra gulvet. Her trengs høyden slik den er på banen.
-  const old = (bane.furniture?.boxes ?? []).map((b) => ({ ...b, high: b.high + bane.groundAt(b.x, b.z) }));
-  bane.furniture = new Furniture([...old, ...crates, ...fences, ...(land ? [...land.walls, ...land.posts] : [])]);
+  const old = (bane.furniture?.boxes ?? []).map((b) => ({ ...b, high: b.high + stage(b.x, b.z) }));
+  bane.furniture = new Levels([...old, ...crates, ...fences, ...up.posts, ...(land ? [...land.walls, ...land.posts] : [])], bane);
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
   // Alt som ligger eller kommer inn et sted, må ha plass. Står det noe der, flyttes det til den nærmeste ledige ruta.
-  const guide = land && new Paths(bane);
-  const spare = guide ? guide.reached(...Object.values(at(g.start))) : [...around(bane, g.start)].map((i) => at([i % SIZE, Math.floor(i / SIZE)]));
+  const guide = new Paths(bane);
+  const spare = guide.reached(...Object.values(at(g.start)));
   const taken = new Set();
   const settle = (p, alone) => {
+    if (p.up && !spare.some((s) => s.up)) p.up = false;
     const far = (o) => Math.hypot(o.x - p.x, o.z - p.z);
-    const best = spare.reduce((a, b) => ((alone && taken.has(b)) || (a && far(a) <= far(b)) ? a : b), null);
+    const best = spare.reduce((a, b) => (b.up !== Boolean(p.up) || (alone && taken.has(b)) || (a && far(a) <= far(b)) ? a : b), null);
     if (alone) taken.add(best);
-    return Object.assign(p, { x: best.x, z: best.z });
+    return Object.assign(p, { x: best.x, y: best.y, z: best.z });
   };
   for (const p of pickups) settle(p, true);
   for (const p of Object.values(lists).flat()) settle(p, false);
   const spots = [...lists.places, ...lists.doors];
   bane.duel = {
-    key, id, name: g.name, guide, crates, fences, decks, slopes: land?.slopes ?? [], walls: land?.walls ?? [], mood: land?.mood ?? 'by', pickups, ...lists, places: spots, sign: at(g.sign), start: at(g.start),
+    key, id, name: g.name, guide, crates, fences, decks, lofts: up,
+    lookouts: up.list.flatMap((l) => [...l.cells].map((i) => settle({ x: (i % SIZE + 0.5) * CELL, z: (Math.floor(i / SIZE) + 0.5) * CELL, up: true }, false))), slopes: land?.slopes ?? [], walls: land?.walls ?? [], mood: land?.mood ?? 'by', pickups, ...lists, places: spots, sign: at(g.sign), start: at(g.start),
     middle: { x: spots.reduce((s, p) => s + p.x, 0) / spots.length, z: spots.reduce((s, p) => s + p.z, 0) / spots.length },
   };
   bane.raised = false;
@@ -347,7 +355,7 @@ export function plan(key) {
       if (bane.edge(false, x, y)) lines.push([x, y, x + 1, y]);
     }
     for (const w of bane.duel.walls) { const [a, b] = [Math.cos(w.turn) * w.wide / 2, -Math.sin(w.turn) * w.wide / 2]; lines.push([w.x - a, w.z - b, w.x + a, w.z + b].map((v) => v / CELL)); }
-    return { name: bane.duel.name, cells, lines, decks: bane.duel.decks };
+    return { name: bane.duel.name, cells, lines, decks: [...bane.duel.decks, ...bane.duel.lofts.list.flatMap((l) => l.rects.map(([x, y, w, h]) => ({ x, y, w, h })))] };
   }).catch((error) => { plans.delete(key); throw error; }));
   return plans.get(key);
 }

@@ -729,6 +729,7 @@ export class HuntGame extends FightGame {
         this.say?.('Shock! Get away!', 2.5);
         continue;
       }
+      if (this.quest?.chapter?.caught?.(m)) continue; // i Sandbox er det ingen skremmer
       this.startScare(m, grabs ? 'spist' : m.kind.chains ? 'sagene' : undefined);
       return;
     }

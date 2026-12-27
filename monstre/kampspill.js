@@ -28,6 +28,8 @@ const AIM = 0.010; // så mye ved siden av kan siktet ligge og likevel hjelpe de
 const BOW_AIM = 0.03; // og så mye med buen, som er tyngre å sikte med
 const DROPS = 0.4; // så ofte slipper en vanlig fiende plasma. De som tåler mer, slipper alltid
 const RARE = 0.22; // og så ofte slipper de ild, strøm eller syre i tillegg. Bossene gjør det alltid
+const ACID = 0.5; // de som spytter syre, slipper oftere, og det er alltid syre
+const sour = (kind) => Boolean(kind.spits || kind.set?.includes('ormspytt'));
 const BASHED = 1.4; // sekunder en fiende er satt ut når du slår den med skjoldet
 const STAGGER = 1.6; // og så lenge er du det selv når skjoldet har tatt imot for mye
 
@@ -870,7 +872,8 @@ export class FightGame extends ScareGame {
     }
     this.world?.arena?.react('felt');
     if (m.kind.health >= 2 || Math.random() < DROPS) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), m.kind.health >= 10 ? 3 : m.kind.health >= 4 ? 2 : 1);
-    if (m.kind.health >= 10 || Math.random() < RARE) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), 1, Object.keys(LOADS)[Math.floor(3 * Math.random())]);
+    const acid = sour(m.kind);
+    if (m.kind.health >= 10 || Math.random() < (acid ? ACID : RARE)) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), 1, acid ? 'syre' : Object.keys(LOADS)[Math.floor(3 * Math.random())]);
     if (way) this.behead(m, way);
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);

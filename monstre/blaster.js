@@ -835,7 +835,7 @@ export class Blaster {
       // Halen vokser ut bak kulen, så den ikke stikker inn i løpet.
       bolt.mesh.material.uniforms.uTail.value.copy(bolt.way).multiplyScalar(-Math.min(bolt.tail, bolt.gone * 0.8 + 0.01));
       bolt.mesh.material.uniforms.uTime.value += delta;
-      const floor = this.floor = bane.groundAt?.(bolt.at.x, bolt.at.z) ?? 0;
+      const floor = this.floor = bane.floorUnder?.(bolt.at.x, bolt.at.z, from.y) ?? bane.groundAt?.(bolt.at.x, bolt.at.z) ?? 0;
       const wall = bolt.at.y < HEIGHT && bane.wallsBetween(from.x, from.z, bolt.at.x, bolt.at.z) > 0;
       const down = bolt.at.y < floor + 0.02;
       const hit = touch(bolt, from, wall || down);

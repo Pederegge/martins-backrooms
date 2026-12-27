@@ -1,29 +1,57 @@
 // Stupet fra utkikken i kjempetreet og ned i lagunen. Det virker også fra klippene, så lenge det er høyt nok.
 // Du faller som ellers. Her er det du kjenner på veien: vinden som stiger, en rolig kant i synsfeltet, og det store plasket.
+// Er det land under deg, åpner det seg et stort blad over hodet ditt, og du daler rolig ned dit du ser. Slik kan man hoppe fra hvor som helst.
 import * as THREE from 'three';
+import { Pile } from './ruinlys.js';
 import { SURFACE } from './vann.js';
 
 const LEAST = 4;       // lavere fall enn dette er bare et hopp, i meter
 const BUBBLES = 1.1;   // sekunder med bobler etter at du traff vannet
 const RISE = 1.5;      // så fort bærer vannet deg opp igjen, i meter i sekundet
 const DEEP = 5.5;      // farten du har med deg ned i vannet, så du ikke slår i bunnen
+const [TALL, FLOOR] = [5, 2.5]; // så langt må du ha falt før bladet åpner seg, og så langt må det være igjen, i meter
+const [BRAKE, SAIL] = [26, 5.2]; // så hardt bremser det, og farten du daler med etterpå
+const DRIFT = 2.8;     // og så fort bærer det deg dit du ser
 const { clamp, smoothstep } = THREE.MathUtils;
+
+// Bladet: en lang, hvelvet skål med en lys nerve midt i.
+function parasol(material) {
+  const pile = new Pile();
+  const [long, wide] = [10, 6];
+  const at = (i, k) => {
+    const [t, s] = [i / long, (k / wide) * 2 - 1];
+    const half = 0.95 * Math.sin(Math.PI * Math.min(1, t * 0.93 + 0.07)) ** 0.7;
+    return [s * half, 0.34 * (1 - s * s) - 0.5 * (t - 0.5) ** 2 - 0.05 * Math.abs(Math.sin(t * 18)) * Math.abs(s), (t - 0.5) * 2.5];
+  };
+  for (let i = 0; i < long; i++) for (let k = 0; k < wide; k++) {
+    const pale = (k === 2 || k === 3 ? 1.35 : 0.95) * (i % 2 ? 1 : 0.9);
+    pile.quad(at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), [0.55 * pale, 1.5 * pale, 0.22 * pale]);
+  }
+  pile.rod([0, 0.36, 1.25], [0, -0.1, 0.1], 0.03, [0.9, 1.5, 0.4], 5);
+  const mesh = pile.mesh(material);
+  mesh.frustumCulled = mesh.visible = false;
+  return mesh;
+}
 
 export class Plunge {
   constructor(chapter) {
-    Object.assign(this, { chapter, game: chapter.game, top: -Infinity, off: false, beat: 0, under: 0 });
+    Object.assign(this, { chapter, game: chapter.game, top: -Infinity, off: false, beat: 0, under: 0, open: 0 });
+    const { toys, mats } = chapter.bane.scenery;
+    if (toys) chapter.top.both.add(this.leaf = parasol(mats.wood));
   }
 
   update(delta) {
     const { game } = this;
     const { head, low } = game;
-    if (game.trip) { this.end(); return; }
+    if (game.trip) { this.end(); this.sail(delta, false); return; }
     this.sunk(delta);
     const base = game.baseAt(head.x, head.z);
     const held = game.slings?.hanging || game.arms.climbing;
     const fast = Math.max(0, ((this.was ?? low) - low) / Math.max(delta, 0.001)); // farten nedover
     this.was = low;
-    if (held || low <= base + 0.05 || fast < 0.05) {
+    const sails = this.leaf && !this.chapter.story && !held && !game.swims && !game.homing && !game.stuck && fast > 0.05 && low - base > (this.open ? 0.3 : FLOOR) && this.top - low > TALL;
+    this.sail(delta, sails, fast);
+    if (held || game.stuck || low <= base + 0.05 || fast < 0.05) {
       const deep = game.swims && low <= base + 0.05;
       if (this.off && deep) this.hit(this.top - base);
       this.end();
@@ -40,6 +68,41 @@ export class Plunge {
     this.wind ??= game.sound?.hold('fallvind', at, { reach: 4 });
     this.wind?.set({ level: 1.3 * much, rate: 0.8 + 0.5 * much, at });
     if ((this.beat -= delta) <= 0) { this.beat = 0.09; game.shudder?.(0.05 + 0.3 * much * much, 40); }
+  }
+
+  // Bladet bremser jevnt, og bærer deg litt dit du ser. Kommer du ut over vannet, slipper det, så du stuper.
+  sail(delta, on, fast = 0) {
+    const { game, leaf } = this;
+    if (!leaf) return;
+    if (on && !this.open) {
+      game.sound?.from('blader', game.head.toArray(), { level: 1.1, rate: 0.7, reach: 3 });
+      game.shudder?.(0.4, 160);
+    }
+    this.open = clamp(this.open + delta * (on ? 3.5 : -4), 0, 1);
+    leaf.visible = this.open > 0.02;
+    if (!leaf.visible) return;
+    const { head, forward, arms } = game;
+    const time = this.chapter.time;
+    leaf.position.set(head.x, head.y + 0.62, head.z);
+    leaf.rotation.set(0.1 * Math.sin(time * 1.7), Math.atan2(-forward.x, -forward.z), 0.13 * Math.sin(time * 2.3));
+    leaf.scale.setScalar(Math.max(0.05, this.open));
+    if (!on) return;
+    const level = Math.hypot(forward.x, forward.z) || 1;
+    const [x, z] = [(forward.x / level) * DRIFT, (forward.z / level) * DRIFT];
+    const k = 1 - Math.exp(-1.6 * delta);
+    if (game.inVR) {
+      const { velocity } = arms;
+      velocity.y = Math.max(velocity.y, Math.min(-SAIL, velocity.y + (BRAKE * delta)));
+      velocity.x += (x - velocity.x) * k;
+      velocity.z += (z - velocity.z) * k;
+      arms.flung = Math.max(0.01, Math.hypot(velocity.x, velocity.z));
+    } else {
+      game.fallSpeed = Math.min(game.fallSpeed, Math.max(SAIL, game.fallSpeed - BRAKE * delta));
+      game.gliding ??= { x: 0, z: 0 };
+      game.gliding.x += (x - game.gliding.x) * k;
+      game.gliding.z += (z - game.gliding.z) * k;
+    }
+    if (fast < SAIL + 1) game.dragged = 0.45; // nå går det jevnt, så du kan se deg om
   }
 
   end() {
@@ -95,5 +158,9 @@ export class Plunge {
     this.note = null;
   }
 
-  leave() { this.end(); }
+  leave() {
+    this.end();
+    this.leaf?.removeFromParent();
+    this.leaf?.geometry.dispose();
+  }
 }

@@ -48,7 +48,7 @@ function tower(of) {
     if (i) for (const y of [0.45, 0.85]) wood.rod([list[i - 1][0], high + y, list[i - 1][1]], [px, high + y - 0.03, pz], 0.022, [1.2, 1, 0.7], 5);
   });
   fence([[54.6, 53.1], [52.1, 53.1], [52.1, 57.5], [52.1, 61.9], [57.8, 61.9]]);
-  fence([[57.4, 53.1], [59.9, 53.1], [59.9, 57], [60.8, 59.9], [60.8, 61.9]]);
+  fence([[59.9, 56.6], [60.8, 59.9], [60.8, 61.9]]); // og mot rutsjebanen og løftelianen, se lekekart.js
   // Røde vimpler ytterst, så du ser planken nedenfra.
   for (const s of [-1, 1]) wood.box([x + s * 0.72, high + 0.06, PLANK.z0 + 0.35], [0.12, 0.05, 0.6], { tint: [2.2, 0.5, 0.35] });
 }
@@ -58,6 +58,7 @@ export function buildFerd(chunks) {
   const of = (kind, x, z) => chunks.of(kind, x, z);
   tower(of);
   for (const [n, p] of STANDS.entries()) {
+    if (p.toy) continue; // tegnes i lekebygg.js
     const [cx, cz] = [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2];
     const [wood, bark, green] = [of('wood', cx, cz), of('bark', cx, cz), of('leaf', cx, cz)];
     planks(wood, p, n * 9 + 610, { tone: 1.08, board: 0.55 });
@@ -73,6 +74,7 @@ export function buildFerd(chunks) {
     for (let k = 0; k < 4; k++) { const a = k * 1.571 + n; bush(green, [cx + Math.cos(a) * (p.x1 - p.x0) * 0.46, h - 0.7 - 0.4 * roll(n + k), cz + Math.sin(a) * (p.z1 - p.z0) * 0.46], 0.8, 4, n * 90 + k * 7 + 5000, 0.85); }
   }
   for (const [n, s] of VINES.entries()) {
+    if (s.toy) continue;
     const [bark, green] = [of('bark', s.x, s.z), of('leaf', s.x, s.z)];
     if (s.lift) { // greina over luka, og et løvkledd hjul lianen går over
       const [x, y, z] = s.rail;
