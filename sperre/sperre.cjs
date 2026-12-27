@@ -150,6 +150,20 @@ async function reachable(root) {
   console.log(`Fremme: alt kan nås på ${said.filter((s) => /^GRØNT/m.test(s.text) && !/^RØDT/m.test(s.text)).length} av ${said.length} baner`);
 }
 
+// Dekker din egen kropp bildet, og blir du i runden selv om du går et skritt inn i portalen hjem?
+async function clear(root, dir) {
+  const parts = [0, 1, 2, 3];
+  let bad = 0;
+  for (const [how, extra] of [['på skjerm', 'skjerm'], ['i briller', 'vr']]) {
+    for (const s of await run(root, parts.map((part) => [how, 'syn.cjs', [part, parts.length, extra, path.join(dir, 'syn')], 240]))) {
+      if (/^GRØNT/m.test(s.text)) continue;
+      bad++;
+      for (const line of s.text.match(/^RØDT.*/gm) ?? [`${s.text.trim().slice(-200)}`]) stop('Syn', `${how}: ${line.replace(/^RØDT,? /, '')}`);
+    }
+  }
+  console.log(`Syn: ${bad ? 'noe dekker bildet eller sender deg hjem' : 'kroppen dekker ikke bildet, og ett skritt i portalen avslutter ingen runde'}`);
+}
+
 (async () => {
   const start = Date.now();
   git('fetch', '-q', 'origin', 'main');
@@ -165,6 +179,7 @@ async function reachable(root) {
     await play(tree(now), out);
     await guided(tree(now));
     await reachable(tree(now));
+    await clear(tree(now), out);
     if (look.length) console.log(`SE PÅ ${out}/ark.jpg: ${look.join(', ')}`);
     fs.rmSync(path.join(STORE, 'tre'), { recursive: true, force: true });
     fs.writeFileSync(path.join(out, 'svar.json'), JSON.stringify({ now, before, tree: git('rev-parse', `${now}^{tree}`), red, look }, null, 1));

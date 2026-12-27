@@ -1,5 +1,5 @@
 // Ser du noe annet enn deg selv, og blir du der du er? Går gjennom stedene og modusene med det største dyret på skulderen, i et vindu som på en bærbar Mac eller i simulerte briller.
-//   node syn.cjs <del> <av> [vr] [mappe til bilder]
+//   node syn.cjs <del> <av> [vr eller skjerm] [mappe til bilder]
 // RØDT når din egen kropp eller det du har på deg, dekker for mye av bildet når du ser rett fram, og når ett skritt inn i portalen hjem avslutter runden i en modus.
 const fs = require('fs'), path = require('path');
 const { boot } = require('./modushjelp.cjs');
