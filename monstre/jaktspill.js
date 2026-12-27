@@ -453,7 +453,7 @@ export class HuntGame extends FightGame {
     if (!this.scare && !this.light) for (const e of this.eels) { const h = e.touch(at, r); if (h && !(hit?.deep > h.deep)) [hit, eel] = [h, e]; }
     if (hit) {
       at.addScaledVector(hit.away, Math.min(hit.deep, SHOVED * delta));
-      if (!this.sore) this.sting(hit, eel);
+      if (!this.sore && !eel.mild) this.sting(hit, eel);
     }
     if (!hit) at.addScaledVector(this.push, delta);
     this.push.multiplyScalar(Math.exp(-2.6 * delta));

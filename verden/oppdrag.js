@@ -963,7 +963,7 @@ export class Quest {
     // Til du har sverdet, er det sverdet som skal lyse i arenaen.
     if (this.fight) for (const item of this.items) if (item.kind === 'liv' && !item.taken && Boolean(item.stowed) !== (this.fight.state === 'sverd')) item.stowed = !(item.mesh.visible = item.halo.visible = this.fight.state !== 'sverd');
     for (const item of this.items) {
-      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
+      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position, item.body, item.hand)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       if (item.kind === 'nugget') { game.say(takeNugget(this, item.id), 4); continue; }
       if (item.kind === 'kassett' || item.kind === 'gullnott') { this.keepsake(item.kind); continue; }
