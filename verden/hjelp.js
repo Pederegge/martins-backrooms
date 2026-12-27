@@ -185,6 +185,7 @@ export class Help {
     if (!on || !goal) { this.lead = null; return; }
     const up = head.y - bane.groundAt(head.x, head.z);
     const spot = this.lead ??= new THREE.Vector3();
+    const ways = this.quest.chapter?.ways;
     let left = FRONT;
     let from = head;
     spot.copy(head);
@@ -195,7 +196,8 @@ export class Help {
         const t = Math.min(1, (Math.min(long, left) * i) / steps / (long || 1));
         ahead.lerpVectors(from, p, t);
         ahead.y = this.open ? ahead.y : bane.groundAt(ahead.x, ahead.z) + up - 0.12;
-        if (!this.sees(ahead)) { this.greet(); return; }
+        // Etter den første svingen må det også gå an å gå rett dit, ellers drar den deg inn i siden på brygga.
+        if (!this.sees(ahead) || (from !== head && ways && !ways.straight(head.x, head.z, ahead.x, ahead.z))) { this.greet(); return; }
         spot.copy(ahead);
       }
       left -= long;
