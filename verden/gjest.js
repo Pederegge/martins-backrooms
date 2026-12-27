@@ -12,6 +12,7 @@ import { loadApes } from './ape.js';
 import { FIGURES } from './figurer.js';
 import { Sign, clap, known } from './gester.js';
 import { HandTrail } from './haandspor.js';
+import { Handful, unpack } from './ihaanden.js';
 import { HATS, hatOff, putHat } from './hatter.js';
 import { nameTag } from './medspillere.js';
 import { live, wear } from './pynt-paa.js';
@@ -46,7 +47,7 @@ export function lookOf(me) {
 
 export class Guest {
   constructor(seat, name = NAMES[seat].name) {
-    Object.assign(this, { seat, name, speaks: 0, snaps: [], off: null, body: null, map: null, shown: false, snug: new Snug(), look: null, role: null, hands: {}, head: new THREE.Vector3(), forward: new THREE.Vector3(0, 0, -1), upward: new THREE.Vector3(0, 1, 0) });
+    Object.assign(this, { seat, name, speaks: 0, snaps: [], off: null, body: null, map: null, shown: false, snug: new Snug(), look: null, role: null, hands: {}, facing: new THREE.Quaternion(), head: new THREE.Vector3(), forward: new THREE.Vector3(0, 0, -1), upward: new THREE.Vector3(0, 1, 0) });
     this.plate = nameTag(this.name, NAMES[seat].colour);
   }
 
@@ -78,7 +79,7 @@ export class Guest {
     this.hidden = m.s === 2;
     this.inVR = m.v === 1;
     if (last && Math.hypot(m.h[0] - last.h[0], m.h[1] - last.h[1], m.h[2] - last.h[2]) > JUMP) { this.snaps.length = 0; this.body?.reset(); this.snug.reset(); }
-    this.snaps.push({ n: m.n, h: m.h, L: fine(m.l, 9) ? m.l : null, R: fine(m.r, 9) ? m.r : null, g: Number.isFinite(m.g) && Math.abs(m.g) < FAR ? m.g : null });
+    this.snaps.push({ n: m.n, h: m.h, L: fine(m.l, 9) ? m.l : null, R: fine(m.r, 9) ? m.r : null, g: Number.isFinite(m.g) && Math.abs(m.g) < FAR ? m.g : null, b: unpack(m.b) });
     if (this.snaps.length > KEEP) this.snaps.shift();
   }
 
@@ -93,9 +94,11 @@ export class Guest {
     const s = to === from ? 1 : THREE.MathUtils.clamp((t - from.n) / (to.n - from.n), 0, 1);
     this.head.fromArray(from.h).lerp(a.fromArray(to.h), s);
     turn.fromArray(from.h, 3).normalize().slerp(goal.fromArray(to.h, 3).normalize(), s);
+    this.facing.copy(turn);
     this.forward.set(0, 0, -1).applyQuaternion(turn);
     this.upward.set(0, 1, 0).applyQuaternion(turn);
     this.floor = to.g;
+    this.between = [from.b, to.b, s];
     this.hands = {};
     for (const side of ['L', 'R']) {
       const [p, q] = [from[side] ?? to[side], to[side]];
@@ -116,13 +119,14 @@ export class Guest {
     if (this.body) this.body.root.visible = this.shown && !inside && !this.beast;
     if (this.beast && !(this.shown && !inside)) { this.beast.root.visible = this.beast.on = false; this.beast.rev(game.sound, { at: this.head }); }
     this.plate.visible = this.shown && !inside;
-    if (!this.shown) { this.sign = null; this.trail?.update(delta, null); return; }
+    if (!this.shown) { this.sign = null; this.trail?.update(delta, null); this.handful?.update(false); return; }
     this.follow(now);
     if (this.sign) this.signal(delta, game);
     const open = this.walls(game);
     Snug.hands(this.hands, this.head, open);
     const head = this.snug.place(delta, this.head, open);
-    this.body.update(delta, { head, forward: this.forward, upward: this.upward, inVR: this.inVR, hands: this.hands, floor: this.inVR ? this.floor : null, eye: game.head });
+    const hands = this.handful.place(...this.between);
+    this.body.update(delta, { head, forward: this.forward, upward: this.upward, inVR: this.inVR, hands, floor: this.inVR ? this.floor : null, eye: game.head });
     this.snug.settle(delta, this.body, this.head, open, { hide: Boolean(this.nookAt(game, this.head.x, this.head.z)), hat: Boolean(this.hats?.length ?? this.hats) });
     if (this.beast) {
       this.prowl(delta, game, !inside);
@@ -144,6 +148,7 @@ export class Guest {
     if (this.beast) this.plate.position.y = Math.max(this.plate.position.y, this.beast.root.position.y + this.beast.tall + 0.2);
     if (this.nookAt(game, this.head.x, this.head.z)) this.plate.visible = false; // navnet skal ikke røpe den som gjemmer seg
     this.plate.material.opacity = this.away ? 0.35 : 1;
+    this.handful.update(!inside && !this.near && !this.nookAt(game, this.head.x, this.head.z));
     // Sporet etter hendene, fra butikken. Det skal ikke røpe den som gjemmer seg.
     this.trail?.update(delta, this.wears.trail, this.body.figure.bones, inside || !this.body.root.visible || this.near || Boolean(this.nookAt(game, this.head.x, this.head.z)));
   }
@@ -215,7 +220,7 @@ export class Guest {
       Object.assign(this, putHat(figure, body.root, look.hat));
       this.called(this.name, roleOf(look.style));
       wear(body, { ...look.wears, style: look.style }, { head: true, hatted: Boolean(look.hat) });
-      Object.assign(this, { body, light, dressed: JSON.stringify(me), wears: look.wears, trail: look.wears.trail ? new HandTrail(game.scene) : null });
+      Object.assign(this, { body, light, dressed: JSON.stringify(me), wears: look.wears, trail: look.wears.trail ? new HandTrail(game.scene) : null, handful: new Handful(this, game.scene) });
       if (beast) {
         Object.assign(this, { beast: new Disguise(beast, KINDS[look.beast] ?? {}, light), kind: look.beast, path, tall: undefined });
         game.scene.add(this.beast.root);
@@ -240,6 +245,8 @@ export class Guest {
     }
     this.trail?.dispose();
     this.trail = null;
+    this.handful?.dispose();
+    this.handful = null;
     this.body?.root.removeFromParent();
     this.plate.removeFromParent();
     this.body?.dispose();

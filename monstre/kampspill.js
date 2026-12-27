@@ -12,6 +12,7 @@ import { SPIN, STORM } from './sverdkraft.js';
 import { ArenaBazooka } from './rakettror.js';
 import { BLAST, CARRY, passes } from './blaster.js';
 import { EACH } from './ammo.js';
+import { rules } from '../verden/nivaa.js';
 import { GIVES, LOADS } from './ladninger.js';
 import { HOLY, REACH } from './ridderskjold.js';
 import { Fright } from './stemme.js';
@@ -33,6 +34,11 @@ const BOW_AIM = 0.03; // og så mye med buen, som er tyngre å sikte med
 const DROPS = 0.4; // så ofte slipper en vanlig fiende plasma. De som tåler mer, slipper alltid
 const RARE = 0.22; // og så ofte slipper de ild, strøm eller syre i tillegg. Bossene gjør det alltid
 const ACID = 0.5; // de som spytter syre, slipper oftere, og det er alltid syre
+// I arenaen kommer fiendene tett, så der er det mindre av alt, for sverdet og skjoldet skal trengs mellom skuddene. På easy er det mer.
+// weak er de som tåler ett slag, firm de andre, og spear er spydet til krigeren. Bossene slipper like mye som ellers.
+const SCARCE = { weak: 0.3, firm: 0.65, rare: 0.15, acid: 0.4, spear: 0.5 };
+const EASED = { weak: 0.4, firm: 0.9, rare: 0.2, acid: 0.5, spear: 0.75 };
+const PLENTY = { weak: DROPS, firm: 1, rare: RARE, acid: ACID, spear: 1 }; // utenfor arenaen
 const sour = (kind) => Boolean(kind.spits || kind.set?.includes('ormspytt'));
 const BASHED = 1.4; // sekunder en fiende er satt ut når du slår den med skjoldet
 const STAGGER = 1.6; // og så lenge er du det selv når skjoldet har tatt imot for mye
@@ -405,6 +411,7 @@ export class FightGame extends ScareGame {
     const solid = this.quest?.chapter?.solid ?? this.quest?.fight?.solid ?? 0;
     while (this.kite.level > 1 && this.kite.level < solid) this.kite.grow();
     this.flat('evne', 0.8);
+    this.shudder(0.8, 180, 'L'); // det sitter på armen med en gang
     if (this.kite.level === HOLY) this.say?.('Holy shield!\nHits drain its light.', 5);
     else if (this.kite.level > 1) this.say?.(`Stronger shield!\nIt holds ${this.kite.holds - 1} hits.`, 4);
     else this.say?.(this.inVR ? 'Shield! Raise your\narm to block.\nPunch with it too.' : 'Hold Q to block.\nE to bash!', 5);
@@ -916,14 +923,30 @@ export class FightGame extends ScareGame {
     });
   }
 
+  get odds() { return !this.arena ? PLENTY : rules().tough < 1 ? EASED : SCARCE; }
+
+  // Det ligger noe til hver av dere etter alle som faller, også de vennen tok. Derfor er det sjeldnere når dere er flere.
+  get share() { return this.arena && this.mates?.company ? 1 / Math.sqrt(1 + this.mates.pals.length) : 1; }
+
+  // Fienden slipper plasma, og noen ganger ild, strøm eller syre.
+  leave(m) {
+    const { kind: { health, size }, root: { position } } = m;
+    const at = v.copy(position).setY(position.y + 0.7 * size);
+    const acid = sour(m.kind);
+    const boss = health >= 10;
+    const { odds, share } = this;
+    if (boss || Math.random() < share * (health >= 2 ? odds.firm : odds.weak)) this.dropAmmo(at, boss ? 3 : health >= 4 ? 2 : 1);
+    if (boss || Math.random() < share * (acid ? odds.acid : odds.rare)) this.dropAmmo(at, 1, acid ? 'syre' : Object.keys(LOADS)[Math.floor(3 * Math.random())]);
+  }
+
   // yours er om det var du, eller Max, som gjorde det. Bare da gir det poeng.
   fell(m, way = null, yours = true) {
     const { mates } = this;
     if (m.twin && !mates?.hushed) { m.twin.kill(); return; } // det er etter en venn, og faller der
     if (yours && m.away <= 0) this.onFell?.(m.kind, { x: m.root.position.x, y: m.root.position.y + 1.4 * m.kind.size, z: m.root.position.z });
     if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
-    // Spydet faller ut av hånden, og nå er det ditt.
-    if (m.armed && weaponOf(m)?.mesh === 'Spyd') {
+    // Spydet faller ut av hånden, og nå er det ditt. Noen ganger holder han på det. Det første du møter, får du alltid.
+    if (m.armed && weaponOf(m)?.mesh === 'Spyd' && (!this.speared || Math.random() < this.share * this.odds.spear)) {
       this.loose.take(m, v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).clone(), this.bane, (at) => this.sound?.from('metall', at.toArray(), { level: 0.3, rate: 1.3, reach: 2 }));
       m.arm(false);
     }
@@ -939,9 +962,7 @@ export class FightGame extends ScareGame {
       this.jolt('nådestøt');
     }
     this.world?.arena?.react('felt');
-    if (m.kind.health >= 2 || Math.random() < DROPS) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), m.kind.health >= 10 ? 3 : m.kind.health >= 4 ? 2 : 1);
-    const acid = sour(m.kind);
-    if (m.kind.health >= 10 || Math.random() < (acid ? ACID : RARE)) this.dropAmmo(v.copy(m.root.position).setY(m.root.position.y + 0.7 * m.kind.size), 1, acid ? 'syre' : Object.keys(LOADS)[Math.floor(3 * Math.random())]);
+    this.leave(m);
     if (way && !m.kind.kneels) this.behead(m, way);
     m.topple(way ?? v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).normalize());
     m.voice.once('hyl3', 0.5);

@@ -1,7 +1,7 @@
 // Skjoldet spilleren finner: et høyt ridderskjold med apeansikt, glorie og vinger, spent fast utenpå venstre underarm med to reimer.
 // I brillene tar det imot bare når armen er løftet foran deg, og på skjermen når du holder knappen inne. Tar du imot for mye på rad, blir du slått ut av balanse selv.
 // Løfter du armen foran deg i brillene, låser det seg i vakt: det retter seg opp der det sitter, vender utover og tar alt som kommer forfra til du senker armen.
-// Det skal alltid sitte utenpå armen, og aldri gå gjennom den. Bare når du finner det, vises det fram foran deg. Det snur seg rolig, også når armen peker rett opp eller ned, eller når du vrir hånden.
+// Det skal alltid sitte utenpå armen, og aldri gå gjennom den. Når du finner det, sitter det der med en gang og glimter. Det snur seg rolig, også når armen peker rett opp eller ned, eller når du vrir hånden.
 // Slår du med det, mister fienden pusten et øyeblikk. I brillene slår du med armen. På skjermen holder du X inne og klikker.
 // Det første er lite og av tre. Med neste del får det beslag av jern, så blir det av stål, og til slutt av stål og gull med hellig lys.
 // Lyset er kraften i det. Hvert slag tømmer det litt, og er det tomt, mister du balansen. Får det være i fred, lader det seg opp igjen.
@@ -22,7 +22,7 @@ const HOLDS = 1;         // så mange slag på rad tar det, og ett til for hver 
 export const HOLY = 4;   // så mange deler til det er ferdig og lyser. Etter det blir det bare sterkere
 const EACH = 3.2;        // sekunder uten slag før det tåler ett til
 const TIRED = 4.5;       // så lenge er armen nede når det ble for mye
-const SHOWN = 2.6;       // så lenge vises det fram foran deg når du får det, før det setter seg på armen
+const GLEAMS = 1.1;      // så lenge glimter det på armen når det er nytt, i sekunder
 const FACES = 0.42;      // så rett mot den som slår må det vende
 const COVER = 0.42;      // så langt fra linja mellom øynene dine og den kan midten være
 const CATCH = 0.33;      // og så nær midten tar det kuler
@@ -43,13 +43,13 @@ const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]
 const material = (uniforms) => new THREE.ShaderMaterial({
   uniforms,
   // Reimene og spennene strekkes så de går rundt armen din, uansett hvilken figur du er.
-  vertexShader: `uniform float uFit; attribute float strap; varying vec3 vN, vWorld; varying vec2 vAt; varying mat3 vTurn;
-    void main() { vAt = uv; vTurn = mat3(modelMatrix); vN = vTurn * normal; vec3 p = position;
+  vertexShader: `uniform float uFit; attribute float strap; varying vec3 vN, vWorld, vOwn; varying vec2 vAt; varying float vStrap; varying mat3 vTurn;
+    void main() { vAt = uv; vOwn = position; vStrap = strap; vTurn = mat3(modelMatrix); vN = vTurn * normal; vec3 p = position;
       if (strap > 0.5) { p.y *= uFit; p.z = (p.z + ${PAD.toFixed(3)}) * uFit - ${PAD.toFixed(3)}; }
       vec4 w = modelMatrix * vec4(p, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */`
     uniform sampler2D uMap, uWay, uKind, uNoise; uniform vec3 uSix[6]; uniform float uOn, uFlash, uLevel, uWood, uHoly;
-    varying vec3 vN, vWorld; varying vec2 vAt; varying mat3 vTurn;
+    varying vec3 vN, vWorld, vOwn; varying vec2 vAt; varying float vStrap; varying mat3 vTurn;
     ${look.FINISH}
     ${look.AROUND}
     void main() {
@@ -85,8 +85,18 @@ const material = (uniforms) => new THREE.ShaderMaterial({
       } else if (vAt.x < 3.5) {
         vec2 p = vAt * vec2(9.0, 6.0);
         float grain = texture2D(uNoise, p).r * 0.6 + texture2D(uNoise, p * 3.1).g * 0.4;
-        c = mix(vec3(0.030, 0.013, 0.006), vec3(0.135, 0.060, 0.026), grain);
         metal = 0.0; rough = 0.62;
+        if (vStrap > 0.5) c = mix(vec3(0.060, 0.026, 0.012), vec3(0.190, 0.085, 0.036), grain); // reimene er av lær
+        else {
+          // Baksiden er den du selv ser hele tiden: planker som står ved siden av hverandre, med to tverrbord. Før var den nesten svart.
+          float bar = step(abs(abs(vOwn.y - 0.02) - 0.17), 0.026);
+          vec2 at = bar > 0.5 ? vOwn.yx : vOwn.xy;
+          float board = floor(at.x / 0.075 + 0.5), side = abs(fract(at.x / 0.075 + 0.5) - 0.5) * 2.0;
+          float vein = texture2D(uNoise, vec2(at.x * 9.0 + board * 0.37, at.y * 0.9 + board * 0.21)).r * 0.65 + texture2D(uNoise, vec2(at.x * 31.0, at.y * 2.3 + board * 0.4)).g * 0.35;
+          c = mix(vec3(0.23, 0.118, 0.052), vec3(0.64, 0.38, 0.18), vein) * (0.82 + 0.36 * fract(board * 0.618 + 0.3));
+          c *= bar > 0.5 ? 1.18 : (1.0 - 0.72 * smoothstep(0.86, 0.98, side)) * (1.0 - 0.45 * smoothstep(0.050, 0.026, abs(abs(vOwn.y - 0.02) - 0.17)));
+          rough = 0.72;
+        }
       } else { c = vec3(0.55, 0.33, 0.12); metal = 1.0; rough = 0.3; }
       vec3 q = n * n;
       vec3 light = q.x * (n.x > 0.0 ? uSix[0] : uSix[1]) + q.y * (n.y > 0.0 ? uSix[2] : uSix[3]) + q.z * (n.z > 0.0 ? uSix[4] : uSix[5]);
@@ -181,7 +191,7 @@ export function kiteMesh(level = 1, uniforms = kiteUniforms(level)) {
   return root;
 }
 
-const kiteUniforms = (level = 1) => ({ ...look.shared, uSix: { value: SIX.map(() => new THREE.Vector3(0.3, 0.27, 0.23)) }, uOn: { value: 1 }, uFlash: { value: 0 }, uFit: { value: 1 }, uLevel: { value: Math.min(HOLY, level) }, uHoly: { value: Number(level >= HOLY) } });
+export const kiteUniforms = (level = 1) => ({ ...look.shared, uSix: { value: SIX.map(() => new THREE.Vector3(0.3, 0.27, 0.23)) }, uOn: { value: 1 }, uFlash: { value: 0 }, uFit: { value: 1 }, uLevel: { value: Math.min(HOLY, level) }, uHoly: { value: Number(level >= HOLY) } });
 
 export class Kite {
   constructor(scene) {
@@ -212,27 +222,22 @@ export class Kite {
 
   get holds() { return HOLDS + this.level; }
 
-  // Du fant en del til. Den vises fram foran deg.
+  // Du fant en del til. Skjoldet sitter på armen med en gang, og glimter.
   grow() {
     this.level++;
-    this.age = 0;
-    this.fresh = true;
+    this.gleam = GLEAMS;
     this.left = this.holds;
     this.tired = 0;
     this.uniforms.uFlash.value = 1;
   }
 
   reset() {
-    this.fresh = false;      // er det nytt, så det skal vises fram? Å starte en bane eller begynne på nytt gjør det ikke nytt
     this.left = this.holds;
-    this.idle = this.tired = this.raised = this.age = this.thrust = this.wait = this.lifted = this.lock = 0;
+    this.idle = this.tired = this.raised = this.gleam = this.thrust = this.wait = this.lifted = this.lock = 0;
     this.locked = false;     // står det i vakt foran deg?
     this.owned = false;
     this.still();
   }
-
-  // Vises det fram foran deg akkurat nå?
-  get shows() { return this.fresh && this.age < SHOWN; }
 
   still() { this.grain = {}; this.tilt = {}; this.last = null; this.pace = this.sweep = 0; this.bashing = false; }
 
@@ -258,12 +263,12 @@ export class Kite {
     uniforms.uFlash.value *= Math.exp(-7 * delta);
     uniforms.uOn.value += ((this.tired > 0 ? 0 : 0.4 + 0.6 * Math.min(1, this.left / this.holds)) - uniforms.uOn.value) * Math.min(1, 5 * delta);
     group.visible = this.owned && Boolean(hand || !this.worn);
-    if (!group.visible) { this.age = this.lifted = this.lock = 0; this.locked = false; this.still(); return; }
+    if (!group.visible) { this.lifted = this.lock = 0; this.locked = false; this.still(); return; }
     this.dress();
     if (six) uniforms.uSix.value = six; // det samme lyset som kroppen din får
-    this.age += delta;
-    if (this.age >= SHOWN) this.fresh = false;
-    const kick = uniforms.uFlash.value * 0.06;
+    this.gleam = Math.max(0, this.gleam - delta);
+    const kick = this.gleam ? 0 : uniforms.uFlash.value * 0.06; // glimtet dytter det ikke
+    if (this.gleam) uniforms.uFlash.value = Math.max(uniforms.uFlash.value, Math.sin(Math.PI * this.gleam / GLEAMS));
     if (hand) {
       // Fram til kroppen har bøyd armen, står det langs hånden. strap() setter det på selve underarmen.
       this.raised = 1;
@@ -277,7 +282,6 @@ export class Kite {
       group.quaternion.multiply(turn.setFromAxisAngle(a.set(0, 1, 0), Math.PI + 0.75 * (1 - r) + 0.15)).multiply(turn.setFromAxisAngle(a.set(0, 0, 1), 0.35 * (1 - r)));
     }
     group.scale.setScalar(hand ? big : big * (1 - 0.28 * this.raised)); // på skjermen skal du se forbi det
-    if (this.shows) this.show(camera, big);
     this.settle();
     if (hand && head) this.measure(delta, a.copy(this.middle).sub(head));
     if (hand && head && forward) { this.lift(delta, hand, head, forward, big, free); }
@@ -296,7 +300,7 @@ export class Kite {
     const to = on ? this.ahead : forward;
     const aims = hand.direction.x * to.x + hand.direction.z * to.z;
     const front = away.x * to.x + away.z * to.z;
-    const up_ = free && !this.tired && !this.shows && away.y > -(on ? GUARD.low : GUARD.high) * big && Math.hypot(away.x, away.z) < GUARD.near * big * (on ? 1.25 : 1)
+    const up_ = free && !this.tired && away.y > -(on ? GUARD.low : GUARD.high) * big && Math.hypot(away.x, away.z) < GUARD.near * big * (on ? 1.25 : 1)
       && front > (on ? -0.05 : 0.05) && aims < (on ? 0.8 : 0.6) && hand.direction.y > -0.4;
     this.lifted = up_ ? this.lifted + delta : 0;
     this.locked = up_ && (on || this.lifted > GUARD.wait);
@@ -360,8 +364,7 @@ export class Kite {
     if (!arm || !hand || !this.group.visible) return;
     const along = b.copy(arm.to).sub(arm.from).normalize();
     this.thick = arm.thick;
-    this.lay(c.lerpVectors(arm.from, arm.to, ALONG).clone(), along.clone(), this.over(hand), this.uniforms.uFlash.value * 0.06, 'arm');
-    if (this.shows) this.show(camera, big);
+    this.lay(c.lerpVectors(arm.from, arm.to, ALONG).clone(), along.clone(), this.over(hand), this.gleam ? 0 : this.uniforms.uFlash.value * 0.06, 'arm');
     this.settle();
   }
 
@@ -381,7 +384,7 @@ export class Kite {
     this.pace += (b.length() - this.pace) * 0.6;
     this.way.lerp(b, 0.4);
     if (b.dot(this.way) < 0 || this.pace < 0.6) { this.sweep = 0; this.way.copy(b); } else this.sweep += b.length() * delta;
-    this.bashing = this.pace > BASH && this.sweep > FAR && !this.shows && !this.tired;
+    this.bashing = this.pace > BASH && this.sweep > FAR && !this.tired;
   }
 
   // Klikket på skjermen, når skjoldet er oppe. Svarer ja når det blir et slag.
@@ -395,17 +398,6 @@ export class Kite {
   get hits() { return this.owned && this.group.visible && this.wait <= 0 && (this.worn ? this.bashing : this.thrust > 0 && this.thrust < THRUST * 0.75); }
 
   hit() { this.wait = AGAIN; this.uniforms.uFlash.value = 0.7; }
-
-  // Snur seg rolig foran deg så du ser det, og flyr så til armen.
-  show(camera, big) {
-    const { group, age } = this;
-    if (!camera) return;
-    const go = THREE.MathUtils.smoothstep(age, SHOWN - 0.8, SHOWN);
-    a.set(-0.16, -0.10, -0.85 * big).applyMatrix4(camera.matrixWorld);
-    camera.getWorldQuaternion(turn).multiply(new THREE.Quaternion().setFromAxisAngle(b.set(0, 1, 0), 0.55 * Math.sin(age * 1.6)));
-    group.position.lerpVectors(a, group.position.clone(), go);
-    group.quaternion.copy(turn.slerp(group.quaternion, go));
-  }
 
   get ready() { return (this.locked || !this.worn) && this.owned && this.group.visible && this.tired <= 0 && this.raised > 0.6; }
 

@@ -187,7 +187,7 @@ function partOf(mesh, name) {
 }
 
 // Våpnene som er slått løs. De snurrer gjennom lufta, faller og blir liggende en stund.
-const KEPT = 4; // så mange spyd kan bli liggende
+const KEPT = 2; // så mange spyd kan bli liggende
 // Veien fra hånden og ut til odden på et langt våpen. Det er den enden som er lengst fra knokkelen det satt på.
 function tipOf(root, middle) {
   const far = new THREE.Vector3();

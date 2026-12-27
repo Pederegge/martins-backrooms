@@ -64,17 +64,23 @@ export const launcher = () => mergeGeometries([
   painted(new THREE.BoxGeometry(0.045, 0.14, 0.05).translate(0, -0.04, 0), '#6b4a30'),
 ]);
 
+// Fargene i en Pile, eller i noe annet med farge i hjørnene, slik en figur kan ha dem i hånden og få det samme lyset som den.
+export const tinted = (g) => {
+  const flat = g.index ? g.toNonIndexed() : g;
+  if (flat.attributes.tint) {
+    flat.setAttribute('color', new THREE.BufferAttribute(new Float32Array(flat.attributes.tint.array.map((c) => Math.min(1, 0.62 * c))), 3));
+    flat.deleteAttribute('tint');
+  }
+  flat.deleteAttribute('uv');
+  return flat;
+};
+
 // Sverdet og hammeren ser ut som dem du finner, men er litt mindre i de små hendene. Skaftet er i origo, og de peker langs minus z.
 export const blade = (kind, big) => {
   const pile = new Pile();
   SHAPES[kind](pile);
   const g = pile.geometry();
-  const flat = g.toNonIndexed();
-  const tint = flat.attributes.tint.array.map((c) => Math.min(1, 0.62 * c));
-  flat.deleteAttribute('tint');
-  flat.deleteAttribute('uv');
-  flat.setAttribute('color', new THREE.BufferAttribute(new Float32Array(tint), 3));
-  return flat.translate(0, kind === 'sword' ? 0.15 : 0, 0).scale(big, big, big).rotateX(-Math.PI / 2);
+  return tinted(g).translate(0, kind === 'sword' ? 0.15 : 0, 0).scale(big, big, big).rotateX(-Math.PI / 2);
 };
 // Buen og skjoldet lar de ligge til deg.
 const TOLD = ['shoot', 'lob', 'smack', 'dodge']; // det venner over nett også skal se

@@ -466,7 +466,7 @@ export class SofaCorner {
 }
 
 // En kontroller: kryss til venstre, to knapper til høyre. x er mot høyre og z mot deg.
-function padShape(colour) {
+export function padShape(colour) {
   const parts = [];
   const put = (g, c) => parts.push(paint(g, c, 0.02));
   put(soft(0.2, 0.03, 0.09, 0.012, [0, 0, 0]), '#e4dcc8');

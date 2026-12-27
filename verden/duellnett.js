@@ -2,31 +2,18 @@
 // Alle ser alle skuddene, men hver spiller avgjør selv om den selv er truffet. Da virker skjold og sverd, og ingen blir tatt av noe de ikke så. Treff på en bot avgjøres av den som skjøt.
 // I meldingene er en spiller s og plassen i rommet, og en bot er navnet sitt. Her hos oss er du «you» og en venn p og plassen.
 import * as THREE from 'three';
-import { EDGE, blade, launcher, painted, pistol } from './duellanter.js';
+import { EDGE } from './duellanter.js';
 import { KEYS, choose, isGround } from './duellbaner.js';
 import { NEAR } from './duellregler.js';
 import { Fellowship, number, short } from './fellesskap.js';
 import { NAMES } from './rom.js';
-import { litMaterial } from '../monstre/figur.js';
-import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const [BOTS, STATE] = [0.1, 0.5]; // sekunder mellom hver gang vi sier hvor botene er, og hvordan det står
-const AHEAD = V(0, 0, -1);
 const ROW = ['score', 'bonks', 'bonked', 'health', 'down', 'safe', 'streak', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed', 'bubble'];
 const KEEP = ['score', 'bonks', 'bonked', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed'];
 const POSES = ['beat', 'hop', 'sit'];
-const SHOWN = { sword: 'sword', hammer: 'hammer', rockets: 'rockets' };
-
-// Sverdet slik vennen har det fra butikken. Det peker langs minus z, som de andre tingene.
-function dressed(id) {
-  const { blade: edge, hilt } = swordLook(id, { uTime: { value: 1 }, uPower: { value: 1 }, uFlash: { value: 0 }, uColour: { value: new THREE.Color(0) } });
-  const turned = new THREE.Group().add(edge, hilt);
-  turned.rotation.x = -Math.PI / 2;
-  edge.frustumCulled = hilt.frustumCulled = false;
-  return new THREE.Group().add(turned);
-}
 
 const list = (v) => [short(v.x), short(v.y), short(v.z)];
 const spot = (a, most = 500) => (Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(x) && Math.abs(x) < most) ? V(...a) : null);
@@ -34,7 +21,7 @@ const spot = (a, most = 500) => (Array.isArray(a) && a.length === 3 && a.every((
 // En venn på banen. Navnet er det samme som i reglene, så kuler og slag vet hvem de kom fra.
 class Pal {
   constructor(net, seat) {
-    Object.assign(this, { net, seat, name: `p${seat}`, title: net.room.nameOf(seat), tone: NAMES[seat].colour, size: 1, heard: 0, chest: V(0, -50, 0), at: { x: 0, z: 0 }, speed: V(), held: null, shield: false, fired: 0 });
+    Object.assign(this, { net, seat, name: `p${seat}`, title: net.room.nameOf(seat), tone: NAMES[seat].colour, size: 1, heard: 0, chest: V(0, -50, 0), at: { x: 0, z: 0 }, speed: V(), fired: 0 });
   }
 
   get guest() { return this.net.range.game.together.guests.get(this.seat); }
@@ -50,7 +37,6 @@ class Pal {
     if (guest.shown && delta > 0) this.speed.lerp(V(head.x - this.at.x, 0, head.z - this.at.z).divideScalar(delta).clampLength(0, 5), Math.min(1, delta * 6));
     this.at = { x: head.x, y: head.y - 0.75, z: head.z };
     this.chest = V(head.x, head.y - 0.22, head.z);
-    this.carry(guest);
     if (net.range.law.bubble) this.stand(guest);
   }
 
@@ -73,43 +59,7 @@ class Pal {
     return p && { id: this.name, pal: this, at, chest, low: chest.y - 0.48, top: chest.y + 0.32, speed: this.speed, down: p.down > 0 || !guest?.shown, safe: p.safe > 0, gold: match.isGold(this.name) };
   }
 
-  // Det vennen har i hendene, så du ser hva du har i møte.
-  carry(guest) {
-    const { body } = guest;
-    if (body !== this.body) this.strip();
-    if (body && !this.things) {
-      this.body = body;
-      const make = (geometry) => {
-        const mesh = new THREE.Mesh(geometry, litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true }), body.figure.uniforms));
-        mesh.frustumCulled = mesh.visible = false;
-        this.net.range.group.add(mesh);
-        return mesh;
-      };
-      const look = LOOKS[guest.wears?.blade] ? dressed(guest.wears.blade) : null;
-      if (look) { look.visible = false; this.net.range.group.add(look); }
-      this.things = { gun: make(pistol(this.tone)), rockets: make(launcher()), sword: look ?? make(blade('sword', 1)), hammer: make(blade('hammer', 0.8)), shield: make(painted(new THREE.CylinderGeometry(0.24, 0.24, 0.035, 20).rotateX(Math.PI / 2), this.tone)) };
-    }
-    if (!this.things) return;
-    const { L, R } = guest.hands;
-    const { forward, head } = guest;
-    // En som spiller på skjerm, har ingen hender å vise. Da holdes tingene foran kroppen.
-    const across = V(-forward.z, 0, forward.x).normalize();
-    const hand = (h, side) => h ?? { position: head.clone().addScaledVector(forward, 0.42).addScaledVector(across, 0.24 * side).setY(head.y - 0.34 + 0.42 * forward.y), direction: forward };
-    const place = (mesh, h) => { mesh.position.copy(h.position).addScaledVector(h.direction, 0.05); mesh.quaternion.setFromUnitVectors(AHEAD, h.direction); };
-    const [left, right] = [hand(L, -1), hand(R, 1)];
-    for (const [kind, mesh] of Object.entries(this.things)) {
-      mesh.visible = guest.shown && (kind === 'gun' || (kind === 'shield' ? this.shield : SHOWN[this.held] === kind));
-      if (mesh.visible) place(mesh, kind === 'gun' || kind === 'shield' ? left : right);
-    }
-    if (this.things.shield.visible) this.things.shield.position.addScaledVector(forward, 0.1).y += 0.06;
-  }
-
-  strip() {
-    for (const m of Object.values(this.things ?? {})) { m.removeFromParent(); m.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
-    this.things = this.body = null;
-  }
-
-  dispose() { this.strip(); if (this.guest) this.guest.ghost = false; }
+  dispose() { if (this.guest) this.guest.ghost = false; }
 }
 
 export class DuelNet extends Fellowship {
@@ -120,7 +70,6 @@ export class DuelNet extends Fellowship {
 
   get ground() { return this.range.ground.id; }
   get settled() { return this.range.match.state === 'runde' && this.company; }
-  get gist() { return { h: this.range.arms?.shown ?? null, s: Boolean(this.range.me.shield) }; }
   get more() { return { f: this.range.me.fired }; }
 
   // Den som ledet, er borte, og nå kjører botene og reglene her.
@@ -173,7 +122,6 @@ export class DuelNet extends Fellowship {
   }
 
   met(p, d, seat) {
-    Object.assign(p, { held: typeof d.h === 'string' ? d.h : null, shield: d.s === true });
     const q = this.range.match.get(p.name);
     if (q) q.name = p.title = this.room.nameOf(seat);
     if (q && this.leads) q.fired = number(d.f, 0, 1e5);
