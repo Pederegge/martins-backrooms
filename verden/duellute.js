@@ -91,7 +91,7 @@ async function city() {
 }
 
 async function jungle() {
-  const { Jungle, jungleMap, loadJungle, restJungle } = await import('./jungel.js');
+  const { Jungle, jungleMap, loadJungle, restJungle, rootsIn } = await import('./jungel.js');
   const all = jungleMap();
   const { earthAt } = all;
   const { place } = await import('./ruinby.js');
@@ -99,7 +99,7 @@ async function jungle() {
   return {
     all: cut(GRASS, (x, z) => all.floorAt(Math.floor(x / CELL), Math.floor(z / CELL)) > 0), earth: (x, z) => Math.max(0, earthAt(x, z)), air: 'dag', mood: 'by', walls: [],
     // Stokken over stien er lav, og resten er stammer.
-    posts: all.trunks.map((t) => post({ ...t, top: t.top + (t.log ? earthAt(t.x, t.z) : 0) })),
+    posts: [...all.trunks.map((t) => post({ ...t, top: t.top + (t.log ? earthAt(t.x, t.z) : 0) })), ...rootsIn(all)],
     async build(renderer, bane) {
       await Promise.all([loadJungle(renderer), picture('sand', { renderer })]);
       const jungle = new Jungle(all);
