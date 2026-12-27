@@ -662,12 +662,14 @@ export class Duel {
     this.out -= delta;
     if (this.out > 0 || game.trip || match.state !== 'runde') return;
     const place = match.spawn(this.places, this.fighters.filter((f) => f.id !== 'you' && !f.down).map((f) => f.at), (a, e) => this.apes.clear(a, e));
-    const [x, y] = [Math.floor(place.x / CELL), Math.floor(place.z / CELL)];
-    // Du ser mot midten av banen: 0 er mot mindre z, 1 mot større x, 2 mot større z og 3 mot mindre x.
-    const [dx, dz] = [this.ground.middle.x - place.x, this.ground.middle.z - place.z];
-    const turn = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0;
     game.fallSpeed = 0;
-    game.trip = { kind: 'portal', target: { x, y, turn }, time: 0, moved: false, speed: 0, plain: true };
+    game.trip = { kind: 'portal', target: this.entry(place), time: 0, moved: false, speed: 0, plain: true };
+  }
+
+  // Du ser mot midten av banen: 0 er mot mindre z, 1 mot større x, 2 mot større z og 3 mot mindre x.
+  entry(place) {
+    const [dx, dz] = [this.ground.middle.x - place.x, this.ground.middle.z - place.z];
+    return { x: Math.floor(place.x / CELL), y: Math.floor(place.z / CELL), turn: Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0 };
   }
 
   // Armene dine er av gull så lenge du er gullapen.

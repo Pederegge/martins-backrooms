@@ -21,6 +21,7 @@ export const OPTIONS = {
   bossjakt: [lives(5, 1, 3, 5, 9)],
   sandbox: [
     { key: 'rules', name: 'RULES', of: ['play', 'bonks'], usual: 'play', say: (v) => ({ play: 'JUST PLAY', bonks: 'BONKS' })[v] }, count('apes', 'OTHER APES', 2, 0, 1, 2, 3),
+    { key: 'monsters', name: 'MONSTERS', of: ['friendly', 'hungry', 'deadly'], usual: 'friendly', say: (v) => v.toUpperCase() },
     { key: 'gravity', name: 'GRAVITY', of: ['earth', 'moon'], usual: 'earth', say: (v) => ({ earth: 'EARTH', moon: 'MOON' })[v] },
   ],
 };

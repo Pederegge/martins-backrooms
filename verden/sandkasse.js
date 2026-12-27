@@ -1,4 +1,4 @@
-// Sandbox: velg en bane og lek. Ingen klokke, ingen poeng og ingen måte å tape på. Alle våpnene er med og går aldri tomme, og i lekeboksen (X, eller G på skjerm)
+// Sandbox: velg en bane og lek. Ingen klokke og ingen poeng. Monstrene kan drepe deg når dere har valgt det, og da er du tilbake med en gang. Alle våpnene er med og går aldri tomme, og i lekeboksen (X, eller G på skjerm)
 // ligger leker, monstre, månehopp og reglene. Banene, apene og våpnene er de samme som i Gun Ape PvP, så kapittelet bygger på Duel i gullape.js.
 // Lekene er i lekeplass.js, monstrene i lekedyr.js og panelet i lekeboks.js. Opptil fire venner i det samme rommet leker sammen, og valgene gjelder for alle.
 import * as THREE from 'three';
@@ -7,7 +7,7 @@ import { DuelNet } from './duellnett.js';
 import { Match } from './duellregler.js';
 import { Duel } from './gullape.js';
 import { ToyBox } from './lekeboks.js';
-import { Beasts, MOST as MONSTERS } from './lekedyr.js';
+import { Beasts, MOODS, MOST as MONSTERS } from './lekedyr.js';
 import { Playground, sizeOf } from './lekeplass.js';
 import { DUEL as D } from './lett.js';
 import { pick } from './valg.js';
@@ -176,22 +176,22 @@ export class Sandbox extends Duel {
 
   // Noen byttet noe i lekeboksen. Det gjelder for alle.
   set(more) {
-    this.takes({ r: more.bonks, g: more.moon, h: more.hungry, n: more.apes });
+    this.takes({ r: more.bonks, g: more.moon, h: more.mood, n: more.apes });
     this.announce();
   }
 
-  announce() { this.net.tell('valg', { r: this.bonks, g: this.moon, h: this.beasts.hungry, n: this.many }); }
+  announce() { this.net.tell('valg', { r: this.bonks, g: this.moon, h: this.beasts.mood, n: this.many }); }
 
   takes({ r, g, h, n }) {
     const { game } = this;
-    if (game.together.room.open) r = false; // blant fremmede er det bare lek
+    if (game.together.room.open) { r = false; if (h === 'deadly') h = 'hungry'; } // blant fremmede er det bare lek
     const words = [];
     if (typeof r === 'boolean' && r !== this.bonks) { this.bonks = r; for (const p of this.match.players.values()) p.safe = 0; words.push(r ? 'Bonks on!' : 'Just play!'); }
     if (typeof g === 'boolean' && g !== this.moon) { this.moon = g; words.push(g ? 'Moon jumps!' : 'Back on Earth!'); }
-    if (typeof h === 'boolean' && h !== this.beasts.hungry) { this.beasts.hungry = h; words.push(h ? 'Monsters are hungry!' : 'Monsters are friendly!'); }
+    if (MOODS.includes(h) && h !== this.beasts.mood) { this.beasts.mood = h; words.push({ friendly: 'Monsters are friendly!', hungry: 'Monsters are hungry!', deadly: 'Monsters can kill you!' }[h]); }
     if (Number.isInteger(n) && n >= 0 && n <= APES) this.apesWanted = n;
-    if (words.length) game.say(words[0], 1.6);
-    if (this.box?.open) this.box.draw();
+    if (this.box?.open) this.box.draw(); // der står det alt, så Mango slipper å stille seg foran
+    else if (words.length) game.say(words[0], 1.6);
   }
 
   // Et fritt sted omtrent så langt foran deg.
@@ -205,10 +205,19 @@ export class Sandbox extends Duel {
     return [...this.places].sort((a, b) => Math.abs(gap(a, head) - far) - Math.abs(gap(b, head) - far))[0];
   }
 
-  // Et sultent monster nådde deg. Det gir en støkk og slipper deg igjen.
+  // Et monster nådde deg. Et sultent gir en støkk og slipper deg igjen. Er de satt til DEADLY, dreper det deg, med den samme skremmen som i historien.
   caught(m) {
     const { game } = this;
-    if (!m) return true;
+    if (!m || game.scare) return true;
+    if (this.beasts.deadly) {
+      if (this.clock - (this.woke ?? -9) > 2.5 && !game.trip) {
+        if (this.box.open) this.box.close();
+        for (const side of ['L', 'R']) this.toys.release(side);
+        game.startScare(m, m.kind.chains ? 'sagene' : undefined);
+      }
+      if (this.net.leads) this.beasts.rest(m, game.head);
+      return true;
+    }
     if (this.clock - (this.grabbed ?? -9) > 2) {
       this.grabbed = this.clock;
       game.shudder(1, 260);
@@ -220,6 +229,20 @@ export class Sandbox extends Duel {
     if (this.net.leads) this.beasts.rest(m, game.head);
     return true;
   }
+
+  // Skremmer finnes her bare når monstrene kan drepe deg.
+  get deadly() { return this.beasts.deadly; }
+
+  get endless() { return true; }
+
+  // Du ble drept, og kommer inn igjen et sted langt fra monstrene.
+  revives() {
+    this.woke = this.clock;
+    const others = this.fighters.filter((f) => f.id !== 'you' && !f.down).map((f) => f.at);
+    return this.entry(this.match.spawn(this.places, [...others, ...this.beasts.list.map((b) => b.at)], (a, e) => this.apes?.clear(a, e) ?? true));
+  }
+
+  restart() { this.beasts.again(); return true; }
 
   // --- Det som er annerledes enn i PvP ---
 
@@ -255,6 +278,7 @@ export class Sandbox extends Duel {
   // Ingen skal bli skutt på når dere bare leker.
   look(delta) {
     super.look(delta);
+    if (this.game.scare) this.fighters[0].down = true;
     if (this.bonks) return;
     this.match.guard?.();
     for (const f of this.fighters) if (!f.bot) f.safe = true;

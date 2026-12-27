@@ -2,7 +2,7 @@
 // Det pekes og trykkes slik som på panelet ved portalene, se portalpanel.js.
 import * as THREE from 'three';
 import { onChange, paint } from './figurer.js';
-import { MOST, kinds } from './lekedyr.js';
+import { MOODS, MOST, kinds } from './lekedyr.js';
 import { KINDS } from './lekeplass.js';
 import { words } from './portalhall.js';
 import { GatePanel } from './portalpanel.js';
@@ -66,7 +66,7 @@ export class ToyBox extends GatePanel {
     this.beast = monsters[this.kind % monsters.length];
     list.push({ id: 'less', x: 32, y: 412, w: 92, h: 128, arrow: -1 }, { id: 'more', x: 380, y: 412, w: 92, h: 128, arrow: 1 });
     list.push({ id: 'beast', x: 134, y: 412, w: 236, h: 128, face: this.beast.id });
-    list.push({ id: 'mood', x: 484, y: 412, w: 254, h: 128, text: range.beasts.hungry ? 'HUNGRY' : 'FRIENDLY', small: 'MONSTERS ARE', on: range.beasts.hungry });
+    list.push({ id: 'mood', x: 484, y: 412, w: 254, h: 128, text: range.beasts.mood.toUpperCase(), small: 'MONSTERS ARE', on: range.beasts.hungry });
     list.push({ id: 'clear', x: 750, y: 412, w: 242, h: 128, text: 'CLEAN UP' });
     const row = [['rules', range.bonks ? 'BONKS' : 'JUST PLAY', 'RULES', range.bonks], ['moon', range.moon ? 'MOON' : 'EARTH', 'JUMP LIKE ON', range.moon], ['apes', String(range.many), 'OTHER APES', range.many > 0], ['party', 'PARTY!', '', false]];
     row.forEach(([id, text, small, on], i) => list.push({ id, x: x(i), y: 556, w: WIDE - 12, h: 128, text, small, on }));
@@ -112,7 +112,7 @@ export class ToyBox extends GatePanel {
     if (it === 'beast' && !range.beasts.add(this.beast.id)) game.say(`${MOST} monsters at a time.`, 2);
     if (it === 'clear') range.tidy(true);
     if (it === 'party') range.party(true);
-    if (it === 'mood') range.set({ hungry: !range.beasts.hungry });
+    if (it === 'mood') range.set({ mood: MOODS[(MOODS.indexOf(range.beasts.mood) + 1) % (game.together.room.open ? 2 : 3)] });
     if (it === 'rules') range.set({ bonks: !range.bonks });
     if (it === 'moon') range.set({ moon: !range.moon });
     if (it === 'apes') range.set({ apes: (range.many + 1) % 4 });
