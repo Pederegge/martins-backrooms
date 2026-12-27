@@ -150,6 +150,9 @@ export function blank(pen, w, h, tint = '125, 255, 184') {
   for (let y = 0; y < h; y += 4) pen.fillRect(0, y, w, 1);
 }
 
+// Hvor bred teksten blir når den skrives med write, i punkter.
+export function wideOf(pen, words, size, weight = 800) { pen.font = `${weight} ${size}px ${MONO}`; return pen.measureText(words).width; }
+
 // room er plassen det er til teksten. Er den for lang, blir den mindre.
 export function write(pen, words, x, y, size, colour = ON, { align = 'left', weight = 600, room = Infinity } = {}) {
   pen.fillStyle = colour;

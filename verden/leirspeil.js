@@ -66,11 +66,11 @@ export class CampMirror {
     // To knapper for hver rad, og nederst: tilfeldig, lagre og de tre stilene.
     this.places = [...ROWS.flatMap((_, i) => [-1, 1].map((step) => ({ ...this.arrow(i, step), row: i, step }))),
       ...['RANDOM', 'SAVE', ...Array.from({ length: LOOKS }, (_, i) => String(i + 1))].map((word, i) => ({ x: [0.24, 0.7, 1.06, 1.3, 1.54][i], y: HIGH - FOOT / 2 + 0.005, word }))];
-    this.buttons = new Buttons(game, this.places.map(({ x, y }) => {
+    this.buttons = new Buttons(game, this.places.map(({ x, y, word }) => {
       const mesh = new THREE.Object3D();
       mesh.position.set(x - WIDE / 2, LOW + HIGH - y, 0.07);
       this.root.add(mesh);
-      return { mesh, place: mesh.position.clone(), down: 0, wall: true };
+      return { mesh, place: mesh.position.clone(), half: word ? [Number(word) ? 0.085 : 0.2, 0.06] : [0.041, (ROW - 0.035) / 2], down: 0, wall: true };
     }), TOUCH, false);
     this.people = new THREE.Group();
     parent.add(this.people);

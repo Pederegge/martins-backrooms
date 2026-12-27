@@ -112,7 +112,7 @@ export class Book {
       this.cells.push({ ...cell, x: RIGHT[0] + ((3 - n) * across) / 2 + col * across + 6, y: TOP + row * ROW, w: across - 12, h: ROW - 14 });
     });
     const spots = [...TABS.map((_, i) => tabSpot(i)), ...this.cells.map((c) => spot(c.x + c.w / 2, c.y + c.h / 2))];
-    this.buttons.list = spots.map((place, i) => { const key = this.keys[i]; key.place.copy(place); key.mesh.position.copy(place); key.down = 0; return key; });
+    this.buttons.list = spots.map((place, i) => { const key = this.keys[i]; const cell = this.cells[i - TABS.length]; key.half = cell ? [(cell.w / 2 / W) * WIDE, (cell.h / 2 / H) * HIGH] : [0.075, 0.065]; key.place.copy(place); key.mesh.position.copy(place); key.down = 0; return key; });
   }
 
   // Åpner fanen der noe er nytt, ellers fra begynnelsen.
