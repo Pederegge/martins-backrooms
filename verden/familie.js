@@ -1,0 +1,14 @@
+// Det som ligger på nettet, kontoene og rommene, er bare for familien til alder og samtykke er løst.
+// Åpne siden med ?family én gang, så husker brillene det. side.js bruker den samme merkelappen.
+const LABEL = 'chimps.familie';
+
+export const FAMILY = (() => {
+  const asked = new URLSearchParams(location.search).has('family');
+  try {
+    if (asked) localStorage.setItem(LABEL, '1');
+    return Boolean(localStorage.getItem(LABEL));
+  } catch { return asked; }
+})();
+
+// Adressen til en tjeneste, eller '' hos alle andre. Da er tjenesten av, og ingenting sendes.
+export const familyOnly = (address) => (FAMILY ? address : '');

@@ -4,8 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, cellIndex } from './bane.js';
 import { DUEL as D } from './lett.js';
-import { Bot, PLAYERS, Squad, between, gap } from './medspillere.js';
-import { loadApes } from './ape.js';
+import { Bot, Squad, between, gap } from './medspillere.js';
 import { Furniture } from './moebler.js';
 import { litMaterial } from '../monstre/figur.js';
 import { SHAPES, stars } from './duellting.js';
@@ -232,7 +231,7 @@ class Duellist extends Bot {
 export class Duellists extends Squad {
   constructor(range, door) {
     super(range.game, range.group, { ...(range.bane.duel.guide && { guide: range.bane.duel.guide }), count: D.bots, door, Kind: Duellist, blind: (bot, at) => this.hidden(bot, at) });
-    Object.assign(this, { range, match: range.match, armed: true, ease: 1, aimed: new Map(), called: new Set() });
+    Object.assign(this, { range, match: range.match, armed: true, ease: 1, aimed: new Map() });
     this.place.free = (x, z) => this.free(x, z);
   }
 
@@ -300,7 +299,7 @@ export class Duellists extends Squad {
     const { game, match } = this;
     const { head } = game;
     const { net } = this.range;
-    if (net.leads) this.crew(delta); else this.follow();
+    if (net.leads) this.crew(delta); else this.follow(net.names);
     const around = this.range.around;
     Object.assign(this.place.home, { x: around.x, z: around.z, r: 2.4 });
     for (const b of this.bots) {
@@ -333,33 +332,9 @@ export class Duellists extends Squad {
     if (playing) this.enter(b, this.range.door());
   }
 
-  admit() {
-    const next = this.waiting?.[0];
-    const b = super.admit();
-    if (b) b.file = next;
-    return b;
-  }
-
   part(b) {
     if (this.range.net.leads) this.match.drop(b.name);
-    this.flash(b, 1.4);
-    b.dispose();
-    (this.waiting ??= []).push(b.file);
-  }
-
-  // Leder en venn, er det de samme botene her som der.
-  follow() {
-    const { names } = this.range.net;
-    for (const b of [...this.bots]) if (!names.includes(b.name)) this.part(b);
-    for (const name of names) {
-      if (this.bots.some((b) => b.name === name)) continue;
-      const i = this.waiting?.findIndex(([, who]) => who.name === name) ?? -1;
-      if (i >= 0) { this.waiting.unshift(...this.waiting.splice(i, 1)); this.admit(); return; }
-      const who = PLAYERS.find((p) => p.name === name);
-      if (!who || this.called.has(name)) continue;
-      this.called.add(name);
-      loadApes(who.ape).then((file) => { if (!this.gone) (this.waiting ??= []).push([file, who]); }, () => { setTimeout(() => this.called.delete(name), 5000); });
-    }
+    super.part(b);
   }
 
   // En bot som tenker hos den som leder. Her går den bare dit den er der.
