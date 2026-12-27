@@ -9,6 +9,8 @@ import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 import { keepsake } from './pynt.js';
 import { note } from './funn.js';
+import { loadGuards } from './vakter.js';
+import { Figure } from '../monstre/figur.js';
 
 const PATIENCE = 5; // så lenge ventes det på apene
 
@@ -181,25 +183,52 @@ const FILMS = {
   ],
   // Kiki er rett foran deg, og så drar de buret opp. Dere må slåss for henne.
   arena: [
-    // Dere er dømt, og kastes ned sammen.
-    { long: 3.6, go(f) {
+    // Vaktene driver dere inn, side om side, med spydene i ryggen.
+    { long: 5.4, go(f) {
       const { game } = f;
       const { x, z } = f.start;
       const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
       const [s, c] = [Math.sin(heading), Math.cos(heading)];
       const y = game.bane.groundAt(x, z);
-      f.outs = [null, ...(game.quest.fight.friends?.ids ?? [])].map((id, i) => f.hero({ x: x + [0, 1.25, -1.05][i] * c - (i ? 0.4 : 0) * s, z: z - [0, 1.25, -1.05][i] * s - (i ? 0.4 : 0) * c, y, heading, who: FRIENDS[id] }));
-      f.stand(...near(game.bane, { x, z }, 3.5, heading + 0.2), { x, z }, 0.06);
-      f.raise(y + 0.7);
+      f.back = { x: x - 1.6 * s, z: z - 1.6 * c };
+      f.way = [s, c];
+      f.outs = [null, ...(game.quest.fight.friends?.ids ?? [])].map((id, i) => f.hero({ x: x + [0, 1.15, -1][i] * c - 1.6 * s, z: z - [0, 1.15, -1][i] * s - 1.6 * c, y, heading, who: FRIENDS[id] }));
+      f.stand(...near(game.bane, { x, z }, 4.2, heading + 0.25), { x, z }, 0.04);
+      f.raise(y + 0.75);
+      f.guards = [];
+      loadGuards().then(({ f: file }) => {
+        if (!f.back) return;
+        for (const side of [-1.7, 0.1, 1.8]) {
+          const g = new Figure(file, game.figureLight, { own: true });
+          g.uniforms.uSkin.value = 0.6;
+          g.uniforms.uAura?.value.set(0.05, 0.035, 0.03);
+          Object.assign(g, { x: f.back.x + side * c - 1.5 * s, z: f.back.z - side * s - 1.5 * c });
+          g.root.rotation.y = heading;
+          g.play('Gå');
+          game.world.group.add(g.root);
+          f.guards.push(g);
+        }
+      }).catch((error) => { console.error(error); });
     }, play(f, t, delta) {
       for (const m of f.game.quest.fight.friends?.mates ?? []) m.chimp.root.visible = false; // de sitter klare til kampen
+      const [s, c] = f.way;
+      const gone = 1.7 * Math.min(1, t / 3.2); // de går inn, og stopper i lyset
+      const walks = t < 3.2;
       for (const [i, h] of f.outs.entries()) {
-        const when = t - 0.35 - 0.3 * i;
-        h?.land(delta, when, 0.75);
-        if (h && when > 1.4) h.to = new THREE.Vector3(h.x, h.y + 5, h.z).add(new THREE.Vector3(Math.sin(h.heading) * 6, 0, Math.cos(h.heading) * 6));
-        if (f.at(1.1 + 0.3 * i) && h) f.hear('kroppsfall', h, 0.9, 6);
+        if (!h) continue;
+        Object.assign(h.chimp, { x: h.x + gone * s, z: h.z + gone * c });
+        if (!walks) h.to = new THREE.Vector3(h.x + 8 * s + 5 * Math.sin(t * 1.4 + i), h.y + 4.5, h.z + 8 * c);
+        h.pose(delta, { moving: walks, mood: walks ? 'scared' : i === 1 ? 'brave' : 'horror' });
       }
-    } },
+      for (const g of f.guards) {
+        g.root.position.set(g.x + gone * s, f.game.bane.groundAt(g.x, g.z), g.z + gone * c);
+        if (!walks) g.play('Stå');
+        g.move(delta);
+      }
+      if (walks && Math.floor(t / 0.5) !== Math.floor((t - delta) / 0.5)) f.hear('steg', f.back, 0.9, 6);
+      if (f.at(0.2)) f.hear('metall', f.back, 0.9, 7);
+      if (f.at(3.3)) { f.game.world.arena?.react('stor'); f.game.shudder?.(0.5, 400); }
+    }, end(f) { f.back = null; for (const g of f.guards ?? []) g.dispose(); f.guards = []; } },
     { long: 6.4, go(f) {
       const { offering } = f.game.quest.fight;
       offering.update(0.01);
