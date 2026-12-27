@@ -6,6 +6,7 @@ import { HEIGHT } from '../verden/bane.js';
 import { looseHead } from './figur.js';
 import { KINDS } from './monster.js';
 import { SKILLS } from './evner.js';
+import { powerOf } from './monsterevner.js';
 import { MOST_POWER } from './sverd.js';
 import { SPIN, STORM } from './sverdkraft.js';
 import { ArenaBazooka } from './rakettror.js';
@@ -96,7 +97,27 @@ export class FightGame extends ScareGame {
     if (this.quest?.chapter?.pressNext?.()) return; // når du bygger, er det noe annet du blar i
     const was = this.skills.chosen;
     this.skills.next();
-    if (was !== this.skills.chosen) this.powers?.did('bytt');
+    const { chosen } = this.skills;
+    if (was !== chosen) this.powers?.did('bytt');
+    if (this.inVR || this.light || this.scare || this.trip || this.bane.bare) return; // i brillene ser du det på armbåndet
+    this.flat('klikk', 0.4, was === chosen ? 0.8 : 1.4);
+    if (was === chosen) this.say?.(chosen ? 'Only one power.\nFind more cards!' : 'No powers yet.\nFind a card!', 2);
+  }
+
+  // Tastene på skjerm som bruker og bytter evner og våpen akkurat nå, til linja nederst. Se KeyBar i tastatur.js.
+  get powerKeys() {
+    const { quest, skills, blaster, cast, bane } = this;
+    const { chapter } = quest ?? {};
+    const mine = (slot = 0) => (cast?.on ? powerOf(cast.beast, slot)?.name ?? 'Power' : null);
+    const second = cast?.on && bane.key !== 'duell' ? [['Z', mine(1)]] : [];
+    const loads = blaster.root.visible && Object.values(blaster.extra).some((n) => n > 0) ? [['B', 'Next ammo']] : [];
+    if (chapter?.box) return cast?.on ? [['F', mine()], ...second, ['B', 'Next weapon'], ['G', 'Toy box']] : [['F', 'Next weapon'], ['G', 'Toy box'], ...loads];
+    if (chapter?.arms) return [['F', 'Next weapon'], ['G', 'Weapon before'], ...loads];
+    if (chapter?.archery) return [['G', chapter.archery.drawn ? 'Put bow away' : 'Bow'], ...(cast?.on ? [['B', mine()]] : []), ...second];
+    if (chapter?.pressUse) return second;
+    const many = [...skills.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1;
+    const power = skills.chosen ? SKILLS[skills.chosen].name : mine();
+    return [...(power ? [['F', power]] : []), ...(many ? [['G', 'Next power']] : []), ...second, ...loads];
   }
 
   pressUse() {
@@ -987,7 +1008,7 @@ export class FightGame extends ScareGame {
   }
 
   // På skjermen slår du med E, og med museknappen når du ikke har noe å skyte med.
-  pressSwing() { if (this.quest?.chapter?.pressSwing?.() || (!this.light && !this.trip && this.quest?.fight?.headsman?.press())) return; if (this.launcher?.owned) { this.launching = true; return; } if (!this.laidDown && !this.light && !this.scare && !this.trip && !this.kite.push()) this.sword.slash(); }
+  pressSwing() { if (!this.inVR && this.loose.held && !this.light && !this.trip) { this.pressed = true; return; } if (this.quest?.chapter?.pressSwing?.() || (!this.light && !this.trip && this.quest?.fight?.headsman?.press())) return; if (this.launcher?.owned) { this.launching = true; return; } if (!this.laidDown && !this.light && !this.scare && !this.trip && !this.kite.push()) this.sword.slash(); }
 
   // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
   // most er hvor mange som kan være oppe samtidig.
@@ -1156,6 +1177,7 @@ export class FightGame extends ScareGame {
     if (how !== 'parert' && this.kite.meets(m.root.position, this.head)) {
       // Skjoldet tar det. Den som slo, spretter litt tilbake.
       this.shielded(this.kite.middle.clone(), m.attack?.how.heavy ? 2 : 1);
+      m.voice.bite();
       if (m.attack?.goes) return true; // det hogger videre
       m.shove(this.head.x, this.head.z, 0.5);
       m.hunter.stun = Math.max(m.hunter.stun, 0.35);
@@ -1169,6 +1191,7 @@ export class FightGame extends ScareGame {
     this.marks.mark(clean ? 'parert' : 'blokkert', at);
     this.onBlock?.();
     if (clean) this.slow(0.3, 0.22);
+    m.voice.bite(); // har den motorsager, skjærer de mot sverdet
     this.hitVoice(at)?.once(clean ? 'parade' : 'dunk', 0.6, undefined, clean ? 1 : 1.25);
     this.hitVoice(at)?.once('eparade', clean ? 0.9 : 0.55, undefined, clean ? 1 : 0.8);
     if (clean) this.jolt('parade', 'R');

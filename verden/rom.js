@@ -1,7 +1,7 @@
 // Forbindelsen til vennene dine: et rom med en kode på seks sifre. Alt går gjennom tjenesten i tjeneste/rom, så ingen ser hvor de andre er på nettet.
 // Rommet er bare på hos familien, se familie.js. Hos alle andre er heller ikke tavla i lobbyen der.
 // Her er ingen tekst fra andre. Det som kommer inn, er tall og valg fra faste lister, og resten kastes. Lyden er for seg, se tale.js.
-import { talksOpen } from './alder.js';
+import { byPost, parentSays, talksOpen } from './alder.js';
 import { familyOnly } from './familie.js';
 import { isName, spell } from './satser.js';
 import { blocked } from './sperret.js';
@@ -47,6 +47,16 @@ const word = globalThis.APE_OPEN ?? stored(WORD, new URLSearchParams(location.se
 export const OPEN_PLACES = { lobby: 'martins-kart', sandbox: 'sandbox', jungel: 'jungel' };
 export const lobbyOpen = () => roomsOpen() && (FOR_ALL || Boolean(word));
 
+// Et spørsmål til tjenesten utenom rommene. Svarer med null uten kontakt.
+export async function askRooms(path, more = {}) {
+  try {
+    const answer = await fetch(`${ROOMS.replace(/^ws/, 'http')}/${path}`, { method: 'POST', body: JSON.stringify({ ord: word, nr: stored(NUMBER), ...more }), signal: AbortSignal.timeout(PATIENCE * 1000) });
+    const said = await answer.json();
+    if (typeof said.nr === 'string') stored(NUMBER, said.nr);
+    return said;
+  } catch { return null; }
+}
+
 export class Room {
   // open er sant på de åpne stedene, place er hvilket, there om du er kommet dit, og number er likt for alle i rommet.
   // squad er koden til rommet laget ditt går tilbake til etterpå.
@@ -68,7 +78,7 @@ export class Room {
     const code = remembered();
     if (!ROOMS || !code || this.state !== 'ute') return;
     Object.assign(this, { state: 'leter', code, problem: '', tries: 0 });
-    this.connect(code, true);
+    this.connect(code, true, this.voicing());
   }
 
   enter(path) {
@@ -78,7 +88,7 @@ export class Room {
     this.problem = '';
     this.tries = 0;
     this.state = 'kobler';
-    this.connect(path);
+    this.connect(path, false, this.voicing());
   }
 
   // Inn på et åpent sted. team er et merke laget deler, så dere havner i samme rom, og size er hvor mange dere er.
@@ -90,9 +100,15 @@ export class Room {
     this.connectOpen();
   }
 
+  // Talen med venner følger de samme reglene for alder som talen med fremmede. Uten den går du inn som før.
+  voicing() { return lobbyOpen() && talksOpen() ? new URLSearchParams({ ord: word, tale: byPost() ? 'f' : '1', nr: stored(NUMBER) }) : ''; }
+
+  // Er dette en av dine egne? I et rom med kode er alle det. På de åpne stedene er det laget du kom med.
+  mate(seat) { return !this.open || this.people.get(seat)?.lag === true; }
+
   connectOpen() {
     const { mark, size } = this.team;
-    this.connect('apen', false, new URLSearchParams({ ord: word, sted: this.place, ...(talksOpen() ? { tale: '1' } : {}), nr: stored(NUMBER), sperret: blocked().map((b) => b.key).join('.'), ...(mark ? { lag: mark, n: size } : {}) }));
+    this.connect('apen', false, new URLSearchParams({ ord: word, sted: this.place, ...(talksOpen() ? { tale: byPost() ? 'f' : '1' } : {}), nr: stored(NUMBER), sperret: blocked().map((b) => b.key).join('.'), ...(mark ? { lag: mark, n: size } : {}) }));
   }
 
   // Ut av den åpne lobbyen, og tilbake til rommet til laget hvis du kom derfra.
@@ -183,7 +199,8 @@ export class Room {
       case 'hei': {
         const back = this.state === 'leter';
         Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', ...this.known(m), talk: m.tale === true, number: Number.isInteger(m.tall) ? m.tall : 0, waiting: false });
-        if (this.open && typeof m.nr === 'string') stored(NUMBER, m.nr);
+        if (typeof m.nr === 'string') stored(NUMBER, m.nr);
+        if (m.nei) parentSays(false); // forelderen har tatt jaet tilbake
         for (const p of m.who ?? []) this.people.set(p.seat, { seat: p.seat, me: p.me, ...this.known(p), lag: p.lag === true });
         if (this.me) this.post({ t: 'jeg', me: this.me });
         if (!this.open) remember(this.code);
@@ -201,6 +218,7 @@ export class Room {
       case 'sperr': if (this.people.has(m.seat) && isName(m.name)) this.shout('sperr', m); break;
       case 'meldt': this.shout('meldt', m); break;
       case 'snakk': if (known) this.shout('snakk', { seat: m.f, on: m.on === true }); return;
+      case 'taus': this.talk = false; parentSays(false); break;
       case 'jeg': if (known) { this.people.get(m.f).me = m.me; this.shout('jeg', { seat: m.f }); } break;
       case 'p': if (known) this.shout('p', m); return;
       case 'm': if (known && typeof m.k === 'string') this.shout(`m:${m.k}`, m.d, m.f); return;

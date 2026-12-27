@@ -1,7 +1,7 @@
 // Lydene til monsteret. De kommer fra der det står, og dempes bak vegger.
 const own = (name) => `./lyd/${name}.mp3`;
 const FILES = { pust: '../verden/lyd/pust.mp3', hvisk: '../verden/lyd/hvisking.mp3' };
-for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag', 'skrik', 'skrik2', 'skrik3', 'sug', 'knas', 'negler', 'mumle', 'skudd', 'fnis', 'boing', 'spilledåse', 'dyp', 'smell', 'jakt1', 'jakt2', 'glefs', 'spytt', 'brus', 'plasma', 'plasmastor', 'plasmatreff', 'plasmasmell', 'lad', 'damp', 'klikk', 'nedslag', 'parade', 'lystreff', 'avvæpnet', 'nådestøt', 'bossfall', 'motorsag', 'sagtomgang', 'esving', 'etreff', 'eparade', 'etenn', 'espinn', 'elyn', 'sverdlad', 'sverdkling']) FILES[name] = own(name.replace('æ', 'ae').replace('å', 'aa').replace('ø', 'oe'));
+for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag', 'skrik', 'skrik2', 'skrik3', 'sug', 'knas', 'negler', 'mumle', 'skudd', 'fnis', 'boing', 'spilledåse', 'dyp', 'smell', 'jakt1', 'jakt2', 'glefs', 'spytt', 'brus', 'plasma', 'plasmastor', 'plasmatreff', 'plasmasmell', 'lad', 'damp', 'klikk', 'nedslag', 'parade', 'lystreff', 'avvæpnet', 'nådestøt', 'bossfall', 'kjedetomgang', 'kjedegass', 'kjederus', 'kjedebitt', 'esving', 'etreff', 'eparade', 'etenn', 'espinn', 'elyn', 'sverdlad', 'sverdkling']) FILES[name] = own(name.replace('æ', 'ae').replace('å', 'aa').replace('ø', 'oe'));
 const TAKES = { slag: 4, dunk: 3, sjokk: 3, esving: 4, etreff: 4, eparade: 2 }; // de som høres ofte, finnes i flere utgaver
 for (const [name, count] of Object.entries(TAKES)) for (let i = 2; i <= count; i++) FILES[`${name}-${i}`] = own(`${name}-${i}`);
 const last = {};
@@ -12,7 +12,6 @@ function take(name) {
   last[name] = i;
   return i > 1 ? `${name}-${i}` : name;
 }
-const [IDLE, FULL] = [0.5, 0.85]; // hvor høyt motorsagene går på tomgang og på full gass
 const PAD = 0.2; // sløyfene har litt ekstra lyd i hver ende, se verden/lyd.js
 
 const buffers = new Map();
@@ -59,6 +58,77 @@ export class Fright {
   }
 }
 
+// En sløyfe som går til noen stopper den.
+function circle(context, buffer, output, pitch = 1) {
+  const source = new AudioBufferSourceNode(context, { buffer, playbackRate: pitch, loop: true, loopStart: PAD, loopEnd: PAD + Math.round((buffer.duration - PAD * 2) * 10) / 10 });
+  source.connect(output);
+  source.start(0, PAD);
+  return source;
+}
+
+// Motoren i motorsagene, den samme enten monsteret jager deg, er en venn, eller er deg selv. Lydene lages av verktoy/lag_motorsag.py.
+const [IDLE, FULL, BITE] = [0.6, 0.85, 1]; // hvor høyt den går på tomgang og på full gass, og hvor høyt den biter
+const HUSHED = 0.3; // så mye er igjen mens noen snakker
+export class Engine {
+  // way er veien ut, og master hovedlyden til rommet, som sier fra når noen snakker, se verden/lyd.js.
+  constructor(context, way, master) {
+    Object.assign(this, { context, way, master, load: 0, last: 0 });
+    this.out = new GainNode(context, { gain: 0 });
+    this.parts = ['kjedetomgang', 'kjedegass'].map((name) => {
+      const part = { gain: new GainNode(context, { gain: 0 }), source: null };
+      part.gain.connect(this.out);
+      load(context, name).then((buffer) => { if (!this.stopped) part.source = circle(context, buffer, part.gain); }).catch(() => {});
+      return part;
+    });
+  }
+
+  // Kalles for hvert bilde den går.
+  run(gas, level = 1) {
+    const now = this.context.currentTime;
+    const [idle, full] = this.parts;
+    if (!this.wired) { this.out.connect(this.way); this.wired = true; }
+    this.load *= Math.exp(-(now - this.last) * 5);
+    this.last = now;
+    // Slutter noen å kalle, for eksempel når spillet får pause, tar den siste linja over og gjør det stille.
+    const { gain } = this.out;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(level * (this.master.hushed?.() ? HUSHED : 1), now, 0.06);
+    gain.setTargetAtTime(0, now + 0.3, 0.12);
+    // Den ene glir over i den andre mens turtallet stiger, og sammen er de like sterke hele veien.
+    const over = Math.min(1, Math.max(0, (gas - 0.08) / 0.4)) * Math.PI / 2;
+    idle.gain.gain.setTargetAtTime(IDLE * Math.cos(over), now, 0.05);
+    full.gain.gain.setTargetAtTime(FULL * Math.sin(over) * (0.7 + 0.3 * gas), now, 0.05);
+    // Turtallet stiger med gassen, vandrer litt, og synker når kjedet får motstand.
+    const pace = (1 + 0.018 * Math.sin(now * 5.3) + 0.012 * Math.sin(now * 2.1 + 1)) * (1 - 0.24 * this.load);
+    idle.source?.playbackRate.setTargetAtTime((0.96 + 1.6 * gas) * pace, now, 0.05);
+    full.source?.playbackRate.setTargetAtTime((0.5 + 0.56 * gas) * pace, now, 0.05);
+  }
+
+  // Kjedet treffer noe.
+  bite() {
+    this.load = 1;
+    load(this.context, 'kjedebitt').then((buffer) => {
+      if (this.stopped || !this.wired) return;
+      const source = new AudioBufferSourceNode(this.context, { buffer, playbackRate: 0.95 + 0.12 * Math.random() });
+      source.connect(new GainNode(this.context, { gain: BITE })).connect(this.out);
+      source.start();
+    }).catch(() => {});
+  }
+
+  // Har den stått en stund, kobles den fra, for retningen koster brillene noe også når det er stille.
+  rest() {
+    if (!this.wired || this.context.currentTime - this.last < 1.5) return;
+    this.out.disconnect();
+    this.wired = false;
+  }
+
+  stop() {
+    this.stopped = true;
+    for (const { source } of this.parts) source?.stop();
+    this.out.disconnect();
+  }
+}
+
 export class Voice {
   // output er hovedlyden til rommet. pitch gjør stemmen lysere eller mørkere.
   constructor(context, bane, output, pitch = 1) {
@@ -79,12 +149,7 @@ export class Voice {
 
   async loop(name, output) {
     const buffer = await load(this.context, name).catch(() => null);
-    if (!buffer || this.stopped) return null;
-    const source = new AudioBufferSourceNode(this.context, { buffer, playbackRate: this.pitch, loop: true, loopStart: PAD, loopEnd: PAD + Math.round((buffer.duration - PAD * 2) * 10) / 10 });
-    source.connect(output);
-    source.start(0, PAD);
-    this.loops.push(source);
-    return source;
+    if (buffer && !this.stopped) this.loops.push(circle(this.context, buffer, output, this.pitch));
   }
 
   // Uten egen tonehøyde blir den litt ulik hver gang, så det samme ikke høres helt likt ut.
@@ -103,38 +168,11 @@ export class Voice {
     return source;
   }
 
-  // Motoren i sagene. gas går fra 0, som er tomgang, til 1. Kalles for hvert bilde den går, og stilner av seg selv når ingen kaller.
-  engine(gas) {
-    const now = this.context.currentTime;
-    if (!this.motor) {
-      const { context } = this;
-      this.motor = ['sagtomgang', 'motorsag'].map((name) => {
-        const part = { gain: new GainNode(context, { gain: 0 }), source: null };
-        this.loop(name, part.gain).then((source) => { part.source = source; });
-        return part;
-      });
-    }
-    const [idle, full] = this.motor;
-    if (!this.running) for (const { gain } of this.motor) gain.connect(this.filter);
-    this.running = true;
-    this.choked = 0;
-    this.fired = now;
-    const loud = Math.min(1, gas * 1.6);
-    idle.gain.gain.setTargetAtTime(IDLE * (1 - loud), now, 0.05);
-    full.gain.gain.setTargetAtTime(FULL * loud * (0.7 + 0.3 * gas), now, 0.05);
-    idle.source?.playbackRate.setTargetAtTime(0.92 + 1.1 * gas, now, 0.06);
-    full.source?.playbackRate.setTargetAtTime(0.62 + 0.5 * gas, now, 0.07); // turtallet stiger med gassen
-  }
+  // Motorsagene. gas går fra 0, som er tomgang, til 1. Kalles for hvert bilde de går, og stilner av seg selv når ingen kaller.
+  engine(gas) { (this.saws ??= new Engine(this.context, this.filter, this.output)).run(gas); }
 
-  // Motoren stopper når ingen gir gass lenger.
-  choke(now) {
-    if (!this.running || now - this.fired < 0.15) return;
-    if (!this.choked) { this.choked = now; for (const { gain, source } of this.motor) { gain.gain.setTargetAtTime(0, now, 0.12); source?.playbackRate.setTargetAtTime(0.4, now, 0.2); } }
-    if (now - this.choked < 1) return;
-    for (const { gain } of this.motor) gain.disconnect();
-    this.running = false;
-    this.choked = 0;
-  }
+  // Sagene treffer noe.
+  bite() { this.saws?.bite(); }
 
   // En lyd midt i hodet.
   flat(name, volume) { return this.once(name, volume, this.output, 1); }
@@ -147,7 +185,7 @@ export class Voice {
     this.far = Math.hypot(at.x - ear.x, at.z - ear.z);
     const walls = this.bane.wallsBetween(at.x, at.z, ear.x, ear.z, 3);
     this.filter.frequency.setTargetAtTime([18000, 2000, 1200, 800][walls], now, 0.1);
-    this.choke(now);
+    this.saws?.rest();
     // Pusten går hele tiden. Er den for langt unna til å høres, kobles den fra, for retningen koster brillene noe også når det er stille.
     const breathes = present && this.far < (this.wired ? 22 : 19);
     if (breathes && !this.wired) { this.breath.connect(this.filter); this.wired = true; }
@@ -159,6 +197,7 @@ export class Voice {
   stop() {
     this.stopped = true;
     for (const s of this.loops) s.stop();
+    this.saws?.stop();
     this.panner.disconnect();
   }
 }

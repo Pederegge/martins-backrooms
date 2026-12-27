@@ -87,9 +87,9 @@ export class KeyBar {
     if (toys) return [['W A S D', 'Walk'], ['ARROWS', 'Look'], ...toys, ['P', 'Pause']];
     return [
       ['W A S D', 'Walk'], ['ARROWS', 'Look'], ['SHIFT', 'Run'], ['SPACE', 'Jump, climb'],
-      ...(shoots ? [['CLICK', 'Shoot'], ['E', chapter?.throws ? 'Hit, throw' : 'Hit']] : [['CLICK', 'Hit, throw'], ['E', 'Hit, hold']]),
+      ...(game.loose?.held ? [['CLICK', 'Throw spear']] : shoots ? [['CLICK', 'Shoot'], ['E', chapter?.throws ? 'Hit, throw' : 'Hit']] : [['CLICK', 'Hit, throw'], ['E', 'Hit, hold']]),
       ...(game.kite?.owned || chapter?.me?.shield ? [['Q', 'Shield']] : []),
-      ...(game.skills?.chosen ? [['F', 'Power']] : []),
+      ...(game.powerKeys ?? []),
       ['P', 'Pause'],
     ];
   }
