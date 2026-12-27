@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { bendArm } from '../monstre/kropp.js';
-import { Alive, mouthOf } from '../monstre/liv.js';
+import { Alive, lidOf, mouthOf } from '../monstre/liv.js';
 import { apeFile, chosenApe, smallApeFile } from '../monstre/valgt.js';
 import { wrap } from './smaatt.js';
 
@@ -95,6 +95,7 @@ export class Chimp {
     this.ape = file.ape;
     this.build = BUILDS[file.ape] ?? PLAIN_BUILD;
     if (file.ape) this.figure.uniforms.uMouth.value = mouthOf(file.ape);
+    this.figure.uniforms.uLid.value = lidOf(file.ape);
     // Med bein er de slik de var før romvesenene tok dem.
     const { meshes } = this.figure;
     for (const m of meshes.filter((m) => m.name.startsWith(legs ? 'Stubb' : 'Bein'))) { m.removeFromParent(); meshes.splice(meshes.indexOf(m), 1); }
