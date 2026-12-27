@@ -40,7 +40,6 @@ const HOLDS = [
 // Der du begynner igjen når du er tatt: under hvilken z det gjelder, og ruta. På flukten begynner du der du var kommet til på vei ut.
 const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const OUT = [[20, { x: 14, y: 5 }], [30, { x: 7, y: 11 }], [99, { x: 24, y: 16 }]];
-const CHASE = 1.16;                    // så mye fortere løper vaktene når Pip er ute
 const KINDER = 0.35;                   // for hver gang du er tatt, bruker de så mye lenger tid på å se deg
 const ADVICE = { after: 4.5, most: 2 };  // så mange sekunder etter at alarmen går, forteller Mango hva du kan gjøre, og så mange ganger
 const OUTSIDE = 2.2;                   // så langt utenfor porten, i meter
@@ -582,13 +581,13 @@ export class Island {
     let saw = null;
     for (const l of this.lamps) much = Math.max(much, l.update(delta, you, { bane: this.bane, hidden: this.hidden, alarm, known }));
     if (this.fleeing && !this.emptied) { this.emptied = true; this.guards[OUTSIDER]?.leaves(); this.aims(); } // stranden er tom når dere kommer ned igjen
-    const hard = this.fleeing && !this.caught; // på flukten er de flere og raskere, til du er tatt én gang
-    // Bare de to nærmeste og de som ser deg, løper etter. Resten blir på rundene sine og passer på.
+    // Bare de to nærmeste løper etter. Resten blir på rundene sine og passer på.
+    // På flukten er det bare de bak deg som løper, så ingen sperrer porten du er på vei mot.
     // En låst port holder dem ute også.
-    const near = alarm ? this.guards.filter((g) => g.up && this.ways.linked(g, known)).sort((a, b) => Math.hypot(a.x - known.x, a.z - known.z) - Math.hypot(b.x - known.x, b.z - known.z)).slice(0, hard ? 3 : 2) : [];
+    const near = alarm ? this.guards.filter((g) => g.up && (!this.fleeing || g.z < known.z + 1) && this.ways.linked(g, known)).sort((a, b) => Math.hypot(a.x - known.x, a.z - known.z) - Math.hypot(b.x - known.x, b.z - known.z)).slice(0, 2) : [];
     for (const g of this.guards) {
       if (g.state === 'borte' && !g.off && g.rested > RELIEF && !alarm) this.relieve(g, head);
-      if (g.update(delta, you, { alarm, chase: near.includes(g), known, lost, haste: hard ? CHASE : 1 }) === 'tatt') {
+      if (g.update(delta, you, { alarm, chase: near.includes(g), known, lost }) === 'tatt') {
         if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Shock!', 2.5); continue; }
         this.taken('A guard got you!');
         return;
