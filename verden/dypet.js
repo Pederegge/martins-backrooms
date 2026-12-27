@@ -33,7 +33,7 @@ function swarmShape() {
   return mergeGeometries([bell, ...threads]);
 }
 
-// Hvor mye manetene lyser. De slukner når en ål våkner, se aalfilm.js.
+// Hvor mye manetene lyser. De slukner når en ål våkner.
 export const hush = { value: 1 };
 
 // Hver sverm driver samlet, og hver manet pulserer for seg selv. Kommer du nær, viker de unna.
