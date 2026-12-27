@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
 import { swordMesh } from './klinge.js';
 import { fistAt } from './kropp.js';
+import { LOOKS, swordLook } from './sverdpynt.js';
 
 export { swordMesh, swordPartMesh } from './klinge.js';
 
@@ -64,6 +65,12 @@ export class Sword {
     this.reset();
     const t = bane.things.find((o) => o.type === 'sverd');
     this.stone = t && !this.owned ? new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL), (t.y + 0.5) * CELL) : null;
+  }
+
+  // Utseendet fra butikken, eller ingenting for strømsverdet. Det endrer ikke hvordan sverdet slår.
+  dress(id) {
+    this.looks ??= {};
+    this.model.dress(LOOKS[id] ? (this.looks[id] ??= swordLook(id, this.model.uniforms)) : null);
   }
 
   lose() {
