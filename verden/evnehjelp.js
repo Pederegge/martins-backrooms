@@ -5,7 +5,7 @@ const STORE = 'chimps.armbaand';   // det du har gjort før, på denne enheten
 const SHOWN = 8;                   // sekunder knappen vises på hånden
 const AGAIN = 28;                  // og så lenge til den vises igjen
 const MOST = 4;                    // flere ganger enn dette sier den det ikke på samme tur
-const FIRST = { kort: 12, bruk: 4.5, bytt: 12 }; // sekunder før hvert råd kommer første gang
+const FIRST = { kort: 12, bruk: 0.6, bytt: 12 }; // sekunder før hvert råd kommer første gang
 
 const known = () => { try { return new Set(JSON.parse(localStorage.getItem(STORE)) ?? []); } catch { return new Set(); } };
 
