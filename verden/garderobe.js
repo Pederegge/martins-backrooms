@@ -216,11 +216,11 @@ function rail(x, z) {
 
 export class Wardrobe {
   // group er bakveggen: x er bortover den, og z er ut mot åpningen. Gulv, vegger, tak og lampe er laget fra før.
-  constructor(game, group) {
-    this.game = game;
-    this.group = group;
-    this.eye = new THREE.Vector3();
-    this.mirror = new Mirror(group, { ...GLASS, out: 0.1, whole: 6, aside: 2.4 });
+  // side er hvor langt det er fra midten til veggene, og along hvor langt fra bakveggen tavlene henger.
+  // free er rommet bak speilet. Der er ingen låst, og det er bare tavlene og speilet.
+  constructor(game, group, { side = SIDE, along = ALONG, free = false } = {}) {
+    Object.assign(this, { game, group, free, eye: new THREE.Vector3() });
+    this.mirror = new Mirror(group, { ...GLASS, out: 0.1, whole: 6, aside: side + 0.4 });
     group.add(this.mirror.mesh);
     const spot = (x, z, turn) => {
       const g = new THREE.Group();
@@ -229,23 +229,25 @@ export class Wardrobe {
       group.add(g);
       return g;
     };
-    const [left, right] = [spot(-SIDE, ALONG, Math.PI / 2), spot(SIDE, ALONG, -Math.PI / 2)];
-    this.walls = [new FigureWall(game, left, 'good', { framed: false }), new FigureWall(game, right, 'bad', { framed: false })];
-    this.hatPlace = spot(-SIDE, HATS_AT, Math.PI / 2); // her er det plass til veggen med hatter
+    const [left, right] = [spot(-side, along, Math.PI / 2), spot(side, along, -Math.PI / 2)];
+    this.walls = [new FigureWall(game, left, 'good', { free, framed: false }), new FigureWall(game, right, 'bad', { free, framed: false })];
     const parts = this.walls.map(({ border, root }) => {
       root.updateMatrix();
       for (const g of [...border.frame, ...border.lamps]) g.applyMatrix4(root.matrix);
       return border;
     });
     parts.push(bulbs(GLASS.wide, GLASS.high, GLASS.low, '#d9975a', '#ffd9a0', 0.08));
-    parts.push({ frame: [
-      ...rail(SIDE - 0.36, 3.05),
-      drape(-SIDE + 0.31, DEEP - 0.08, 0.62, 2.5, '#e0474a'), drape(SIDE - 0.31, DEEP - 0.08, 0.62, 2.5, '#e0474a'),
-      box(2 * SIDE, 0.05, 0.05, 0, 2.52, DEEP - 0.08, '#e8bf66'),
-      ...[-1, 1].map((m) => box(0.38, 0.05, 0.14, m * (SIDE - 0.19), 1.05, DEEP - 0.08, '#ffd070')), // snorene rundt forhenget
-    ] });
+    if (!free) {
+      this.hatPlace = spot(-side, HATS_AT, Math.PI / 2); // her er det plass til veggen med hatter
+      parts.push({ frame: [
+        ...rail(SIDE - 0.36, 3.05),
+        drape(-SIDE + 0.31, DEEP - 0.08, 0.62, 2.5, '#e0474a'), drape(SIDE - 0.31, DEEP - 0.08, 0.62, 2.5, '#e0474a'),
+        box(2 * SIDE, 0.05, 0.05, 0, 2.52, DEEP - 0.08, '#e8bf66'),
+        ...[-1, 1].map((m) => box(0.38, 0.05, 0.14, m * (SIDE - 0.19), 1.05, DEEP - 0.08, '#ffd070')), // snorene rundt forhenget
+      ] });
+    }
     this.made = still(group, parts);
-    this.makeSign();
+    if (!free) this.makeSign();
   }
 
   // Skiltet over åpningen, med pærer rundt.
@@ -262,7 +264,7 @@ export class Wardrobe {
     this.sign = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.name }));
     this.sign.position.set(0, 2.3, DEEP + 0.08);
     const back = box(w + 0.1, h + 0.1, 0.05, 0, 2.3, DEEP + 0.045, '#d9975a');
-    this.made.push(...still(this.group, [{ frame: [back] }]));
+    this.made.push(...still(this.group, [{ frame: [back] }]), this.sign);
     this.group.add(this.sign);
   }
 
@@ -276,7 +278,7 @@ export class Wardrobe {
   }
 
   update() {
-    this.group.visible = this.seen;
+    if (!this.free) this.group.visible = this.seen; // rommet bak speilet skjules av lobbyen
     if (!this.group.visible) return;
     for (const wall of this.walls) wall.update();
   }
@@ -284,7 +286,7 @@ export class Wardrobe {
   dispose() {
     for (const wall of this.walls) wall.dispose();
     this.mirror.dispose();
-    this.name.dispose();
-    for (const mesh of [...this.made, this.sign]) mesh.geometry.dispose();
+    this.name?.dispose();
+    for (const mesh of this.made) mesh.geometry.dispose();
   }
 }
