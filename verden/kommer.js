@@ -39,7 +39,7 @@ const shots = (raid, { fires, floor, deck, near }) => {
       }
       if (f.at(0.1)) f.game.sound.once('ufo');
       if (f.at(SEES + 0.3) && f.pals[2]) f.hear('sjimp-skrik2', spot(f.pals[2]), 1.4, 14);
-      if (f.at(3.4)) f.think('“RUN!”', 1.6);
+      if (f.at(3.4)) f.think('“ACE, RUN!”', 1.6);
       f.audio.update(delta, { drone: 0.3 + 0.6 * smooth(t, 0, 5), rise: 0.7 * smooth(t, 1, 5.4), pulse: t > SEES ? 1.6 : 0 });
     }, end(f) { f.audio.dispose(); } },
     { long: 3.4, go(f) {

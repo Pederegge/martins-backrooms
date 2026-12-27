@@ -26,7 +26,7 @@ const [HITS, HEARD] = [3, 7.5];                       // så mange slag tåler d
 const CALLS = [['Is someone there?', 'hjelp'], ['HELP! In here!', 'hjelp'], ['Please! Hurry!', 'hjelp']];
 const [OFTEN, SEES] = [4.6, 7];                       // sekunder mellom ropene, og så nær du må være før hun ser deg
 // Når hun har sett deg: sekundet, hva hun sier, og hva hun gjør.
-const GLAD = [[0, 'It is YOU!', 'jubel', 'hop'], [2.5, 'I knew it! I knew it!', 'jubel', 'clap'], [5.2, 'Get me out of here!', 'kom', 'warn']];
+const GLAD = [[0, 'Ace! It is YOU!', 'jubel', 'hop'], [2.5, 'I knew it! I knew it!', 'jubel', 'clap'], [5.2, 'Get me out of here!', 'kom', 'warn']];
 const READY = 6.4;                                    // så snakker Mango, og platen lyser
 const TAKES = 3.4;                                    // sekunder strålen bruker på henne
 
