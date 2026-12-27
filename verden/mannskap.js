@@ -3,15 +3,22 @@ import * as THREE from 'three';
 import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
 
-// Der de sitter: til siden, opp fra øynene dine, bakover, veien de er vendt og hvor store de er, målt fra setet ditt.
-// De to minste sitter oppe på dashbordet og ser på deg, og de andre klemmer seg inn på hver side.
-const SEATS = [[0.56, -0.2, -0.93, Math.PI + 0.5, 0.5], [-0.56, -0.2, -0.93, Math.PI - 0.5, 0.5], [-0.66, -0.66, -0.02, -0.5, 0.6], [0.66, -0.66, 0.06, 0.5, 0.6]];
+// Der de sitter, i samme rekkefølge som i FRIENDS: til siden, opp fra øynene dine, bakover og veien de er vendt, målt fra setet ditt. De er like store her som ellers.
+// Pip er minst og sitter oppe på dashbordet, Kiki sitter ved siden av deg, og Bo har fått den lille plassen som er igjen.
+const SEATS = [[0.84, -0.86, 0.02, 0.95], [-0.68, -0.66, 0, -0.5], [-0.64, -0.24, -0.96, Math.PI - 0.55]];
+// Bo kommer sist. Han klatrer inn over kanten, setter seg fast, og blir dyttet på plass når kalesjen smeller igjen. Tidene er sekunder etter at jageren kom.
+const EDGE = [0.85, 0.15, -0.95, Math.PI + 0.6];
+const STUCK = [0.6, -0.62, -0.88, Math.PI + 0.85];
+const [DROPS, JAMS, SLAM, SITS] = [4.0, 4.35, 5.6, 5.85];
+const TIGHT = 0.8;        // så smal må han gjøre seg
 
+const smooth = THREE.MathUtils.smoothstep;
+const mix = (a, b, k) => a.map((v, i) => THREE.MathUtils.lerp(v, b[i], k));
 const at = new THREE.Vector3();
 
 export class Crew {
   constructor(game, seat) {
-    Object.assign(this, { game, seat, mates: [], time: 0 });
+    Object.assign(this, { game, seat, mates: [], time: 0, done: new Set(), wild: 0, lean: 0, thin: 1 });
     this.group = new THREE.Group(); // i verden, for hendene settes i verden
     game.scene.add(this.group);
     const light = { at: (x, y, z, nx, ny, nz) => new Float32Array(10).map((_, i) => (i < 3 ? [0.16, 0.18, 0.2][i] * (0.8 + 0.4 * ny) + this.day * [0.2, 0.18, 0.15][i] : 0)) };
@@ -19,33 +26,66 @@ export class Crew {
     const place = { ground: () => this.floor ?? 0, free: () => false, home: { x: 0, z: 0, r: 0 }, pals: [] };
     loadApes().then((file) => {
       if (this.gone) return;
-      [2, 1, 0].forEach((id, i) => {
-        const mate = new Mate(file, light, this.group, { ...place, pals: [] }, { x: 0, z: 0, who: FRIENDS[id], size: SEATS[i][4], sound: game.sound });
-        this.mates.push(Object.assign(mate, { seat: SEATS[i] }));
+      FRIENDS.forEach((who, i) => {
+        const mate = new Mate(file, light, this.group, { ...place, pals: [] }, { x: 0, z: 0, who, sound: game.sound });
+        this.mates.push(Object.assign(mate, { seat: SEATS[i], big: !i }));
+        if (!i) mate.wedge = (...a) => this.wedge(mate, ...a);
       });
       game.cold = true;
     }).catch((error) => console.error(error)); // da flyr du alene, men kommer deg hjem
   }
 
+  // Bo har det trangt. wild er hvor mye han vrir seg, fra 0 til 1.
+  wedge(mate, delta, act, eye) {
+    const t = this.time * 13;
+    const { wild } = this;
+    const wide = this.jammed ? wild : 0.4 * wild; // på plassen sin holder han hendene unna deg
+    const hand = (s) => mate.at(s * (0.2 + 0.16 * wide), 0.5 - 0.14 * wide + 0.09 * wide * Math.sin(t + s * 1.6), 0.2 + 0.08 * wide);
+    return { look: eye, mood: wild > 0.3 ? 'scared' : 'laugh', roll: -0.3 + 0.16 * wild * Math.sin(t * 0.8), hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Hvor Bo er på vei inn, i sekunder siden jageren kom.
+  squeeze(mate, t) {
+    const { game } = this;
+    const once = (name, when, f) => { if (t >= when && !this.done.has(name)) { this.done.add(name); f(); } };
+    once('inn', DROPS, () => mate.cry('sjimp-rop', 1));
+    once('fast', JAMS + 0.15, () => { mate.cry('sjimp-klynk2', 1); game.say('“I fit! I fit!”', 2.4); });
+    once('smell', SLAM, () => { mate.cry('sjimp-skrik', 0.9); game.sound.once('kroppsfall'); });
+    this.wild = t < DROPS ? 0.2 : t < SLAM ? 1 : 1 - 0.85 * smooth(t, SITS, SITS + 1.2);
+    const [x, y, z, way] = t < SLAM ? mix(EDGE, STUCK, smooth(t, DROPS, JAMS)) : mix(STUCK, mate.seat, smooth(t, SLAM, SITS));
+    this.jammed = t < SLAM;
+    const work = this.jammed && t > JAMS ? 1 : 0;
+    this.lean = 0.13 * work * Math.sin(t * 11);
+    this.thin = 1 - (1 - TIGHT) * smooth(t, DROPS, JAMS);
+    return [x + 0.02 * work * Math.sin(t * 11), y - 0.05 * work * smooth(t, JAMS, SLAM) + 0.03 * work * Math.sin(t * 17), z, way];
+  }
+
   // scary er sant når noe er ved ruta eller dere traff noe.
-  update(delta, part, scary) {
+  update(delta, part, scary, time) {
     const { seat, game } = this;
     this.time += delta;
     this.day += ((['inn', 'knapper', 'tunnel'].includes(part) ? 0 : 1) - this.day) * Math.min(1, delta);
     seat.updateWorldMatrix(true, false);
     const turned = Math.atan2(-seat.matrixWorld.elements[8], -seat.matrixWorld.elements[10]);
     for (const mate of this.mates) {
-      const [x, y, z, way] = mate.seat;
+      const [x, y, z, way] = mate.big && part === 'inn' ? this.squeeze(mate, time) : mate.seat;
       at.set(x, y, z).applyMatrix4(seat.matrixWorld);
       const { chimp } = mate;
       Object.assign(chimp, { x: at.x, z: at.z, heading: turned + way });
       mate.place.ground = () => at.y;
       const glad = part === 'hjem';
-      if (glad && !mate.act?.glad) mate.begin(mate.seat[4] < 0.55 ? 'hop' : 'beat', { glad: true, length: 4 });
-      const act = scary || part === 'hyper' ? 'cower' : null;
-      if (!act && mate.act?.name === 'cower') mate.leave();
+      if (glad && !mate.act?.glad) mate.begin(mate.big ? 'beat' : 'hop', { glad: true, low: true, length: 4 });
+      const act = mate.big && (part === 'inn' || !glad) ? 'wedge' : scary || part === 'hyper' ? 'cower' : null;
+      if (!act && ['cower', 'wedge'].includes(mate.act?.name)) mate.leave();
       if (mate.act?.name === 'tumble') mate.begin('sit');
+      if (mate.act?.name === 'hop') mate.act.low = true; // det er tak rett over
       mate.update(delta, game.head, { x: at.x, z: at.z, act });
+      if (!mate.big) continue;
+      if (part !== 'inn') { this.wild += ((scary || part === 'hyper' ? 0.9 : 0.15) - this.wild) * Math.min(1, delta * 4); this.lean = 0.05 * this.wild * Math.sin(this.time * 11); this.thin = TIGHT; }
+      const { root } = mate.chimp;
+      root.scale.x *= this.thin;
+      root.scale.y *= 1 + 0.4 * (1 - this.thin);
+      root.rotation.z += this.lean;
     }
   }
 
