@@ -7,6 +7,40 @@ import { rollB as roll } from './smaatt.js';
 // Plantene i bilder/planter.webp fra venstre, og hvor høye de er i forhold til bredden.
 export const PLANT = { bregne: [0, 0.3], busk: [1, 0.78], gress: [2, 0.42], kratt: [3, 0.57] };
 
+// Hva av tingene som er i veien, som sirkler: til siden, framover, radius og høyde i meter, slik de står i verktoy/uteting.py. Målt på formene, og de høyeste først.
+// Sirklene ligger litt innenfor kantene, for kroppen har bredde selv. Det som er lavere, skritter du over.
+const FOOT = {
+  kasse: [[0, -0.28, 0.27, 0.46], [0, 0.28, 0.27, 0.46]],
+  vaapenkasse: [[-0.35, 0, 0.27, 0.46], [0, 0, 0.27, 0.46], [0.35, 0, 0.27, 0.46]],
+  aggregat: [[-0.12, 0, 0.28, 0.56], [0.12, 0, 0.28, 0.56]],
+  bord: [[-0.22, 0, 0.36, 0.8], [0.22, 0, 0.36, 0.8]],
+  benk: [[0, -0.92, 0.62, 0.74], [0, 0, 0.62, 0.74], [0, 0.92, 0.62, 0.74]],
+  seng: [[-0.22, -0.95, 0.18, 1.2], [0.22, -0.95, 0.18, 1.2], [-0.22, 0.88, 0.18, 0.84], [0.22, 0.88, 0.18, 0.84], [0, -0.55, 0.4, 0.5], [0, 0, 0.4, 0.5], [0, 0.55, 0.4, 0.5]],
+  skap: [[-0.24, 0, 0.22, 1.12], [0, 0, 0.22, 1.12], [0.24, 0, 0.22, 1.12]],
+  tralle: [[0, -0.24, 0.2, 1.1]],
+  tretonne: [[0, 0, 0.38, 0.88]],
+  tonne: [[0, 0, 0.26, 0.88]],
+  rusttonne: [[0, 0, 0.33, 0.9]],
+  sperre: [[-0.55, 0, 0.23, 0.8], [0, 0, 0.23, 0.8], [0.55, 0, 0.23, 0.8]],
+  sperre2: [[-0.57, 0, 0.21, 1.02], [0, 0, 0.21, 1.02], [0.57, 0, 0.21, 1.02]],
+  bil: [[0, -0.2, 0.86, 1.4], [0, -1.3, 0.86, 1.38], [0, 0.55, 0.86, 1.2], [0, 1.36, 0.82, 0.96]],
+  stein: [[-0.1, -0.6, 0.76, 1.14], [0.26, -0.9, 0.53, 1.13], [-0.14, -0.1, 0.68, 1.12], [-0.18, 0.78, 0.56, 1.04]],
+  blokk: [[0.1, 0.05, 1, 1.72], [-0.46, -0.33, 0.67, 1.55]],
+  flis: [[0.42, 0.04, 0.38, 0.78], [0, -0.02, 0.38, 0.75], [-0.74, -0.02, 0.46, 0.64], [0.78, -0.08, 0.32, 0.54]],
+  mose: [[0.51, 1.02, 0.55, 1.31], [-0.17, -0.78, 0.79, 1.22], [-0.13, 0.06, 0.94, 1.21]],
+  mose2: [[-0.43, -0.39, 0.55, 1.65], [-0.23, -0.03, 0.74, 1.52], [-0.31, 0.33, 0.59, 1.33], [0.49, -0.31, 0.5, 1.09]],
+  strandstein: [[-0.29, 0.05, 0.79, 1.24], [-0.45, 0.41, 0.73, 1.22], [-0.09, -0.39, 0.72, 1.21], [-0.21, 0.89, 0.35, 1.05]],
+  stokk: [[1.6, -0.08, 0.3, 1], [0.8, -0.08, 0.26, 0.92], [0, -0.16, 0.24, 0.91], [-1.6, 0.27, 0.24, 0.86], [-0.8, -0.1, 0.24, 0.66]],
+  rot: [[0.34, -0.7, 0.63, 1.25], [-0.3, -0.78, 0.46, 1.19], [1.38, -0.7, 0.47, 1.12], [0.75, -0.7, 0.59, 1.12], [-1.06, -0.62, 0.46, 0.9], [1.9, -0.26, 0.17, 0.9], [-0.26, 0.14, 0.19, 0.72], [-1.74, -0.38, 0.14, 0.7]],
+};
+const STRIDE = 0.42; // så høyt over bakken må det nå for å være i veien
+
+// Stammene (se terreng.js) til en ting som er satt ut med de samme tallene som i Things.add. ground er høyden på bakken.
+export function footing(name, [x, y, z], { turn = 0, size = 1 } = {}, ground, more = { stand: true }) {
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  return (FOOT[name] ?? []).map(([a, b, r, high]) => ({ x: x + (a * c + b * s) * size, z: z + (b * c - a * s) * size, r: r * size, top: y + high * size, ...more })).filter((t) => t.top > ground(t.x, t.z) + STRIDE);
+}
+
 let shapes;
 export function loadThings(renderer) {
   shapes ??= new GLTFLoader().loadAsync(new URL('./modeller/uteting.glb', import.meta.url).href).then((gltf) => {
