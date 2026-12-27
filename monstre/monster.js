@@ -196,6 +196,10 @@ export class Monster {
     c.breath /= 1 + 2 * more;
     for (const what of ['walk', 'chase', 'sight', 'hearing', 'memory', 'stamina']) c[what] *= this.fierce;
     for (const what of ['breath', 'calm', 'later', 'restless']) c[what] /= this.fierce;
+    // haste gjør dem fortere uten at de også ser og hører bedre, og top er det meste de løper på nært hold.
+    const { haste = 1, top = Infinity } = this.gentle ?? {};
+    c.walk *= haste;
+    c.chase = Math.min(c.chase * haste, top * rules().fierce);
   }
 
   // Dytter det bakover. Det står stille et lite øyeblikk først, og så glir det dit det skal.

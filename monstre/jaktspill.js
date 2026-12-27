@@ -695,7 +695,7 @@ export class HuntGame extends FightGame {
     this.crowd.room(delta, this.monsters, player, this.forward);
     // På den første banen er det bare ett som jager om gangen.
     const turns = (this.bane.gentle ?? GENTLE[this.bane.key])?.turns;
-    const first = turns && this.monsters.find((m) => m.hunter.state === 'jager');
+    const first = turns && this.monsters.find((m) => m.hunter.state === 'jager' && !m.twin); // det som er etter en venn, holder ikke igjen de andre
     if (first) for (const m of this.monsters) if (m !== first) m.hunter.wait = Math.max(m.hunter.wait, turns);
     for (const m of this.monsters) {
       const before = m.hunter.state;

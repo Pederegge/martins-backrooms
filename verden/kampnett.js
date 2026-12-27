@@ -14,8 +14,8 @@ const angle = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 const [MOVES, STATE] = [0.1, 0.5]; // sekunder mellom hver gang vi sier hvor monstrene er, og hvordan det står
 const LOST = 2.5;                  // så lenge uten et ord om et monster før lederen tar det
 const FAR = 500;                   // meter. Alt utenfor er tull
-const [KEEPS, BOSS_KEEPS] = [4, 12]; // sekunder et monster minst er etter den samme
-const NEARER = 2.5;                // så mye nærmere må en annen være før det skifter
+const [KEEPS, BOSS_KEEPS, HALL_KEEPS] = [4, 12, 1.5]; // sekunder et monster minst er etter den samme. I gangene løper det rett forbi en venn hvis det ikke skifter fort
+const [NEARER, HALL_NEARER] = [2.5, 1]; // så mye nærmere må en annen være før det skifter
 const LOAD = 3;                    // hvert monster du alt har etter deg, teller som så mange meter
 const TRUST = 1.2;                 // sekunder dine egne liv gjelder før lederen har fått det med seg
 const HARDEST = 30;                // et slag kan aldri være hardere enn dette
@@ -73,7 +73,7 @@ class Twin {
     for (const what of ['strike', 'dent', 'shove', 'expose']) delete m[what];
     delete m.hunter.update;
     Object.assign(m, { twin: null, prey: null, attack: null, windup: 0, tell: 0, rest: 1, poise: poiseOf(m.kind), greeted: true });
-    Object.assign(m.hunter, { held: false, ring: null, hungry: true, wait: 0 });
+    Object.assign(m.hunter, { held: false, ring: null, hungry: Boolean(this.net.arena), wait: 0 });
   }
 
   // Nå er det etter deg.
@@ -399,12 +399,24 @@ export class FightNet extends Fellowship {
     if (!this.fit) { const to = this.best(m, false); if (to !== null && !(first && m.sunk > 0)) this.give(t, to); return; }
     if (first) { const to = this.best(m, true); if (to !== null && to !== this.seat) this.give(t, to); return; }
     if (m.attack || m.opened > 0 || m.roar > 0 || m.hunter.stun > 0) return;
-    if (t.held < (m.kind.title ? BOSS_KEEPS : KEEPS)) return;
-    t.held = m.kind.title ? 0 : KEEPS - 1;
+    const keeps = m.kind.title ? BOSS_KEEPS : this.arena ? KEEPS : HALL_KEEPS;
+    if (t.held < keeps) return;
+    t.held = m.kind.title ? 0 : keeps - 1;
     const to = this.best(m, false);
     if (to === null) return;
+    if (!this.arena && this.shares(t)) return;
     const pal = this.pals.find((p) => p.seat === to);
-    if (m.kind.title || gap(pal, m.hunter) + NEARER < gap(this.game.head, m.hunter)) this.give(t, to);
+    if (m.kind.title || gap(pal, m.hunter) + (this.arena ? NEARER : HALL_NEARER) < gap(this.game.head, m.hunter)) this.give(t, to);
+  }
+
+  // I gangene skal alle ha noe etter seg. Har en av vennene ingen, får den ett av dine som ikke jager.
+  shares(t) {
+    const mine = this.twins.filter((o) => o.mine && o.m.away <= 0);
+    if (mine.length < 2 || t.m.hunter.state === 'jager') return false;
+    const bare = this.pals.find((p) => p.fit && p.guest?.shown && !this.twins.some((o) => o.owner === p.seat && o.m.away <= 0));
+    if (!bare || mine.some((o) => o !== t && o.m.hunter.state !== 'jager' && gap(bare, o.m.hunter) < gap(bare, t.m.hunter))) return false;
+    this.give(t, bare.seat);
+    return true;
   }
 
   // Den det passer best at monsteret går etter.
