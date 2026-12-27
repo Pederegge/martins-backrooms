@@ -17,7 +17,7 @@ const PRESENCE = 5;     // så mange desibel løftes alt over bassen, for høytt
 const CHASE = [20, 45]; // så lenge skinner musikken når en jakt begynner, og så lenge er det til den kan gjøre det igjen
 const VISIT = [30, 40, 75]; // et besøk av fela og hjertet når alt er stille: lengde, og korteste og lengste vei til neste
 const RUSH = 60;        // så mange sekunder er igjen på klokka når musikken går for fullt
-const STANDS = { 'martins-kart': 'labyrint', krone: 'tretopp', kjokken: 'tretopp', takene: 'tretopp', maane: 'tretopp' }; // kart med et tema som heter noe annet
+const STANDS = { 'martins-kart': 'labyrint', krone: 'tretopp', kopiene: 'tenke', kjokken: 'tretopp', takene: 'tretopp', maane: 'tretopp' }; // kart med et tema som heter noe annet
 const UNSEEN = 0.6;     // så langt opp går faren før noe har sett deg. Selve jakten kommer først da.
 const NEVER = { romskip: 0.6 }; // her er det aldri helt stille. Du kommer rett fra arenaen, og stillhet høres ut som en feil
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
@@ -214,7 +214,7 @@ export class Score {
       if (kind === 'jakt') this.since = 0;
       const { pulse } = this.hearts.get(main);
       this.shining = kind ? 1 : 0;
-      const danger = kind === 'jakt' || chasing ? 1 : kind ? 0 : Math.min(tension, UNSEEN);
+      const danger = kind === 'jakt' || chasing ? 1 : kind ? 0 : theme?.leaps ? UNSEEN * heat : Math.min(tension, UNSEEN);
       this.beat(delta, kind || low ? main : null, danger, { heat, level: kind ? SHINING[pulse?.step ?? 0] : low });
       return began && !pulse; // hjertet har sitt eget slag når jakten begynner
     }
