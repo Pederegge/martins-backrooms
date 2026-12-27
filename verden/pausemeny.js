@@ -55,7 +55,7 @@ export class PauseMenu {
     list.push({ name: "I'M STUCK", about: 'Back to a safe spot', run: () => this.free() });
     if (key !== 'duell') list.push({ name: 'RESTART', about: isMode(key) || !key ? 'Start again from the beginning' : 'Start this level again', run: () => this.again() });
     if (key === 'martins-kart' && quest.parked) list.push({ name: 'GO BACK', about: PLACES[quest.parked.map], run: () => game.startTrip('kart', { to: quest.parked.map, dark: true }) });
-    else if (key) list.push({ name: 'LOBBY', about: PLACES[key] ? 'You can come back here' : 'Hats, games and friends', run: () => this.lobby() });
+    else if (key && key !== 'martins-kart') list.push({ name: 'LOBBY', about: PLACES[key] ? 'You can come back here' : 'Hats, games and friends', run: () => this.lobby() });
     return list;
   }
 
@@ -149,7 +149,7 @@ export class PauseMenu {
   // Et klikk på skjerm. Er musa fri, gjelder stedet du klikket, ellers det du ser på.
   click(e) {
     const { game } = this;
-    if (!e) { this.choose(this.hit(game.head, game.forward)); return; }
+    if (!e) { this.choose(); return; } // den som lyser. Når menyen åpner, er det CONTINUE, selv om du ser litt lavere
     const { left, top, width, height } = game.renderer.domElement.getBoundingClientRect();
     const way = new THREE.Vector3(((e.clientX - left) / width) * 2 - 1, 1 - ((e.clientY - top) / height) * 2, 0.5).unproject(game.camera).sub(game.head).normalize();
     const i = this.hit(game.head, way);
