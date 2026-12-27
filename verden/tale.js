@@ -1,7 +1,9 @@
 // Prating med vennene i rommet. Av til en voksen har sagt ja på forsiden, se tale-side.js, og tjenesten har åpnet for spilleren.
-// Lyden går gjennom rommet, så ingen ser hvor de andre er på nettet. Den spilles av og blir borte. Ingenting tas opp eller lagres noe sted.
+// Lyden går gjennom rommet, så ingen ser hvor de andre er på nettet. Mellom venner spilles den av og blir borte, og ingenting tas opp eller lagres noe sted.
+// På de åpne stedene er det alder.js som sier om du får snakke. Der har tjenesten det siste minuttet i minnet, og lagrer det bare når noen melder fra.
 // Mikrofonen er bare i bruk når det er noen i rommet som kan høre den. De uten tale hører apelyder når de andre prater, og lager sine egne med hånden foran munnen.
 import * as THREE from 'three';
+import { talksOpen } from './alder.js';
 import { playing } from './navn.js';
 import * as nett from './nett.js';
 import { block, blocked } from './sperret.js';
@@ -117,7 +119,7 @@ export class Voice {
   constructor(together) {
     Object.assign(this, { together, room: together.room, speakers: new Map(), loud: new Map(), muted: new Set(), on: true, open: 0, noise: 0.004, kept: [], state: '', near: 0, rest: 0, stamp: 0, problem: '' });
     const { room } = this;
-    room.on('inne', () => { this.muted.clear(); this.prove(); });
+    room.on('inne', () => { this.muted.clear(); this.again = 0; this.prove(); });
     room.on('sperr', (them) => { block(them); this.silence(them.seat); });
     room.on('lyd', (seat, data) => this.hear(seat, data));
     room.on('snakk', ({ seat, on }) => { if (on) this.loud.set(seat, 0); else this.loud.delete(seat); });
@@ -139,7 +141,7 @@ export class Voice {
 
   // Viser rommet hvem vi er. Navnet er fra ordlistene, og det er bare med konto.
   async prove() {
-    if (this.room.open) return; // der er det ingen tale, og ingen konto
+    if (this.room.open) return; // der er det ingen konto, og de du har blokkert, er sagt fra om når du går inn
     const list = blocked();
     if (list.length) this.room.post({ t: 'sperret', list: list.map((b) => b.key) });
     const pass = await nett.pass();
@@ -291,7 +293,7 @@ export class Voice {
 
   // --- Hvert bilde ---
 
-  get wanted() { return this.able && this.on && this.heard && mayTalk() && this.together.game.running; }
+  get wanted() { return this.able && this.on && this.heard && (this.room.open ? voiceWorks() && talksOpen() : mayTalk()) && this.together.game.running; }
 
   update(delta) {
     const { together, room } = this;

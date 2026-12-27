@@ -1,5 +1,7 @@
 // Tavla i lobbyen der du åpner et rom eller taster koden til en venn. Den henger til høyre for speilet, og bare når rommene er åpne, se rom.js.
 import * as THREE from 'three';
+import { bornIn, mayMeet, settled } from './alder.js';
+import { isOpen } from './laaser.js';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';
 import { NAMES, SEATS, lobbyOpen } from './rom.js';
@@ -32,8 +34,11 @@ const BACK = { key: 'tilbake', x: 0.5, y: -0.48, w: 0.38, h: 0.15 };
 const BLOCK = { key: 'sperr', x: 0, y: 0.1, w: 0.9, h: 0.17 };
 const REPORT = { key: 'meld', x: 0, y: -0.12, w: 0.9, h: 0.17 };
 // Grunnene. Nummeret lagres i meldingen, så rekkefølgen må ikke endres. REASONS i tjeneste/rom/rom.js er hvor mange det er.
-const WHY = ['MEAN OR BAD WORDS', 'BULLYING', 'ASKED PRIVATE THINGS', 'GROWN-UP TALK', 'SOMETHING ELSE'];
+export const WHY = ['MEAN OR BAD WORDS', 'BULLYING', 'ASKED PRIVATE THINGS', 'GROWN-UP TALK', 'SOMETHING ELSE'];
 const REASON = WHY.map((words, why) => ({ key: 'grunn', why, x: 0, y: 0.285 - why * 0.14, w: 1.1, h: 0.12 }));
+// De åpne stedene, og årstallet man blir spurt om første gang.
+const PLACES = [['lobby', 'LOBBY'], ['sandbox', 'SANDBOX'], ['jungel', 'JUNGLE']].map(([to, words], i) => ({ key: 'sted', to, words, x: 0, y: 0.25 - i * 0.19, w: 0.9, h: 0.16 }));
+const YEAR = KEYS.map((b) => ({ ...b, y: b.y + 0.03 }));
 const LIST = { key: 'liste', x: -0.36, y: -0.48, w: 0.5, h: 0.13 };
 const SHOWN = 5;              // så mange blokkerte vises om gangen, de siste først
 const FREE = Array.from({ length: SHOWN }, (_, i) => ({ key: 'slipp', i, x: 0.52, y: 0.27 - i * 0.15, w: 0.36, h: 0.12 }));
@@ -56,7 +61,7 @@ export class RoomBoard {
     this.dot = new THREE.Mesh(new THREE.CircleGeometry(0.012, 20), new THREE.MeshBasicMaterial({ color: GOLD }));
     this.dot.visible = false;
     parent.add(frame, screen, this.dot);
-    this.sets = { ute: this.make([...KEYS, OPEN, STREET, LIST]), inne: this.make([STREET_IN, LEAVE, LOCK, MIC, ...REMOVE, ...MUTE, ...MORE]), hvem: this.make([BLOCK, REPORT, BACK]), grunn: this.make([...REASON, BACK]), liste: this.make([...FREE, BACK]) };
+    this.sets = { ute: this.make([...KEYS, OPEN, STREET, LIST]), inne: this.make([STREET_IN, LEAVE, LOCK, MIC, ...REMOVE, ...MUTE, ...MORE]), hvem: this.make([BLOCK, REPORT, BACK]), grunn: this.make([...REASON, BACK]), liste: this.make([...FREE, BACK]), apne: this.make([...PLACES, BACK]), alder: this.make([...YEAR, { ...BACK, x: -0.36 }]) };
     this.deaf = [this.room.on('meldt', ({ ok }) => { this.told = ok ? 'SENT. TELL A GROWN-UP TOO' : 'NO CONTACT. TRY AGAIN'; }), this.room.on('sperr', () => { this.told = 'BLOCKED. YOU CAN LEAVE NOW'; })];
     this.type = (e) => this.typeKey(e);
     addEventListener('keydown', this.type);
@@ -90,8 +95,8 @@ export class RoomBoard {
   typeKey(e) {
     const { game } = this;
     const key = e.key === 'Backspace' ? 'visk' : /^\d$/.test(e.key) ? e.key : '';
-    if (e.repeat || !this.near || this.now !== 'ute' || !game.running || game.inVR || game.seated) return;
-    const b = this.sets.ute.list.find((k) => k.key === key);
+    if (e.repeat || !this.near || !['ute', 'alder'].includes(this.now) || !game.running || game.inVR || game.seated) return;
+    const b = this.sets[this.now].list.find((k) => k.key === key);
     if (b) this.press(b);
   }
 
@@ -108,7 +113,7 @@ export class RoomBoard {
     const near = Math.hypot(game.head.x - this.at.x, game.head.z - this.at.z) < NEAR;
     this.near = near;
     this.point();
-    if (this.page === 'liste' ? !this.outside : this.page && !this.canMute(this.about)) this.turn();
+    if (this.page === 'apne' || this.page === 'alder') { if (room.open || !(this.outside || room.inside)) this.turn(); } else if (this.page === 'liste' ? !this.outside : this.page && !this.canMute(this.about)) this.turn();
     const now = sets[this.now];
     for (const s of Object.values(sets)) if (s !== now || !near) s.clicked = false;
     if (!near) { this.sure = null; if (this.page) this.turn(); }
@@ -125,9 +130,10 @@ export class RoomBoard {
   press(b) {
     const { room, game } = this;
     if (b.key === 'sett ut' && !this.canRemove(b.seat)) return;
-    if (b.key === 'las' && !room.leads) return;
+    if (b.key === 'las' && (room.open || !room.leads)) return;
     if (b.key === 'apen' && (!lobbyOpen() || room.open || (room.state !== 'ute' && !room.inside))) return;
-    if (b.key === 'demp' && (room.open || !this.canMute(b.seat))) return;
+    if (b.key === 'sted' && !this.unlocked(b)) return;
+    if (b.key === 'demp' && !this.canMute(b.seat)) return;
     if (b.key === 'mikrofon' && !this.voice.able) return;
     if (b.key === 'hvem' && !this.canMute(b.seat)) return;
     if ((b.key === 'sperr' || b.key === 'meld') && !this.known) return;
@@ -138,7 +144,8 @@ export class RoomBoard {
     if (b.key !== 'sett ut' && b.key !== 'sperr') this.sure = null;
     switch (b.key) {
       case 'ny': this.typed = ''; room.make(); break;
-      case 'apen': this.typed = ''; game.together.convoy.openLobby(); break;
+      case 'apen': this.typed = ''; this.turn(settled() ? 'apne' : 'alder'); break;
+      case 'sted': this.turn(); game.together.convoy.openLobby(b.to); break;
       case 'ut': room.leave(); break;
       case 'mikrofon': this.voice.toggle(); break;
       case 'demp': this.voice.mute(b.seat); break;
@@ -146,7 +153,7 @@ export class RoomBoard {
       case 'visk': this.typed = this.typed.slice(0, -1); room.problem = ''; break;
       case 'hvem': this.turn('hvem', b.seat); break;
       case 'liste': this.turn('liste'); break;
-      case 'tilbake': this.turn(this.page === 'grunn' ? 'hvem' : ''); break;
+      case 'tilbake': this.typed = ''; this.turn(this.page === 'grunn' ? 'hvem' : ''); break;
       case 'meld': this.turn('grunn'); break;
       case 'grunn': this.turn('hvem'); this.told = 'SENDING'; room.report(this.about, b.why); break;
       case 'slipp': unblock(this.listed[b.i].key); this.told = `${blocked().length}`; if (!blocked().length) this.turn(); break;
@@ -156,13 +163,21 @@ export class RoomBoard {
       default:
         room.problem = '';
         this.typed += b.key;
+        if (this.page === 'alder') {
+          if (this.typed.length < 4) return;
+          if (bornIn(Number(this.typed))) this.turn('apne'); else this.told = 'TRY AGAIN';
+          this.typed = '';
+          return;
+        }
         if (this.typed.length < LONG) return;
         room.join(this.typed);
         this.typed = '';
     }
   }
 
-  canRemove(seat) { return this.room.leads && this.room.people.has(seat); }
+  unlocked({ to }) { return to === 'lobby' || isOpen(to); }
+
+  canRemove(seat) { return !this.room.open && this.room.leads && this.room.people.has(seat); }
 
   canMute(seat) { return this.room.people.has(seat); }
 
@@ -188,12 +203,12 @@ export class RoomBoard {
       write(pen, words, cx, cy + 3, size, on ? '#07100b' : colour, { align: 'center', weight: 800 });
     };
     blank(pen, w, h);
-    text(room.open ? 'OPEN LOBBY' : 'PLAY WITH FRIENDS', 0, 0.51, 60, GOLD, 'center');
+    text(room.open ? 'OPEN LOBBY' : ['apne', 'alder'].includes(this.page) ? 'MEET OTHER APES' : 'PLAY WITH FRIENDS', 0, 0.51, 60, GOLD, 'center');
     const down = (key) => this.sets[this.now].list.some((b) => b.key === key && b.down > 0);
     if (this.page) this.drawPage({ text, plate, down });
     else if (this.outside) {
       if (blocked().length) plate(LIST, `BLOCKED: ${blocked().length}`, 30, DIM, down('liste'));
-      if (lobbyOpen()) plate(STREET, 'OPEN LOBBY', 46, GOLD, down('apen'));
+      if (lobbyOpen()) plate(STREET, 'MEET OTHER APES', 38, GOLD, down('apen'));
       plate(OPEN, 'OPEN A ROOM', 46, ON, down('ny'));
       text('OR TYPE THEIR CODE', -0.36, -0.06, 32, ON, 'center');
       text(this.typed.padEnd(LONG, '-').split('').join(' '), -0.36, -0.2, 58, this.typed ? '#ffffff' : DIM, 'center');
@@ -202,8 +217,8 @@ export class RoomBoard {
     } else {
       const wait = !room.inside;
       const both = lobbyOpen() && !room.open && !wait;
-      text(wait ? 'CONNECTING' : room.open ? 'NO TALKING. JUST PLAY' : room.code.split('').join(' '), both ? -0.24 : 0, 0.36, wait ? 60 : room.open ? 46 : both ? 76 : 96, '#ffffff', 'center');
-      if (both) plate(STREET_IN, 'OPEN LOBBY', 34, GOLD, down('apen'));
+      text(room.waiting ? 'WAITING FOR A PLACE' : wait ? 'CONNECTING' : room.open ? voice.able ? 'TALK TO APES NEAR YOU' : 'VOICE IS OFF' : room.code.split('').join(' '), both ? -0.24 : 0, 0.36, wait ? 60 : room.open ? 46 : both ? 76 : 96, '#ffffff', 'center');
+      if (both) plate(STREET_IN, 'MEET OTHERS', 32, GOLD, down('apen'));
       text(wait ? '' : room.open ? 'PRESS ! TO BLOCK OR REPORT SOMEONE' : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
       if (!wait) for (let seat = 0; seat < SEATS; seat++) {
         const [mine, there] = [seat === room.seat, room.people.has(seat)];
@@ -219,11 +234,11 @@ export class RoomBoard {
         else if (there && voice.isLoud(seat)) text('TALKING', 0.06, y - 0.004, 30, GOLD);
         else if (there && seat === room.boss) text('HOST', 0.06, y - 0.004, 30, ON);
         if (this.canMute(seat)) plate(MORE[seat], '!', 44, GOLD);
-        if (this.canMute(seat) && !room.open) this.speaker(px(MUTE[seat].x, y), voice.muted.has(seat));
+        if (this.canMute(seat)) this.speaker(px(MUTE[seat].x, y), voice.muted.has(seat));
         if (this.canRemove(seat)) plate(REMOVE[seat], 'X', 40, BAD, this.sure === seat);
       }
       if (!wait && voice.able) plate(MIC, voice.problem || (voice.on ? 'MIC IS ON' : 'MIC IS OFF'), voice.problem ? 26 : 38, voice.on && !voice.problem ? ON : BAD, down('mikrofon'));
-      if (room.leads) plate(LOCK, room.locked ? 'UNLOCK' : 'LOCK', 38, room.locked ? BAD : ON, down('las'));
+      if (room.leads && !room.open) plate(LOCK, room.locked ? 'UNLOCK' : 'LOCK', 38, room.locked ? BAD : ON, down('las'));
       plate(LEAVE, wait ? 'STOP' : 'LEAVE', 38, ON, down('ut'));
     }
     map.needsUpdate = true;
@@ -236,6 +251,21 @@ export class RoomBoard {
     if (page === 'liste') {
       text('YOU HAVE BLOCKED', 0, 0.39, 34, ON, 'center');
       this.listed.forEach((b, i) => { text(called(b).toUpperCase(), -0.68, FREE[i].y - 0.004, 38, '#ffffff'); plate(FREE[i], 'UNBLOCK', 30); });
+      return;
+    }
+    if (page === 'apne') {
+      text('WHERE DO YOU WANT TO GO?', 0, 0.39, 34, ON, 'center');
+      for (const b of PLACES) plate(b, this.unlocked(b) ? b.words : `${b.words}: LOCKED`, 50, this.unlocked(b) ? GOLD : DIM);
+      text(mayMeet() ? 'REPORTS SEND US THE LAST MINUTE OF VOICE' : 'VOICE IS FOR 13 AND UP', 0, -0.29, 28, ON, 'center');
+      text(mayMeet() ? 'NO OTHER VOICE IS KEPT' : 'YOU CAN PLAY WITHOUT IT', 0, -0.35, 28, ON, 'center');
+      return;
+    }
+    if (page === 'alder') {
+      text('WHAT YEAR', -0.36, 0.27, 48, '#ffffff', 'center');
+      text('WERE YOU BORN?', -0.36, 0.18, 48, '#ffffff', 'center');
+      text(this.typed.padEnd(4, '-').split('').join(' '), -0.36, 0.01, 72, this.typed ? '#ffffff' : DIM, 'center');
+      text(told || 'WE DO NOT SAVE THE YEAR', -0.36, -0.16, 28, told ? BAD : ON, 'center');
+      for (const k of YEAR) plate(k, k.key === 'visk' ? '<' : k.key, 62, ON, down(k.key));
       return;
     }
     text(room.nameOf(about).toUpperCase(), 0, page === 'grunn' ? 0.39 : 0.33, 56, NAMES[about]?.colour, 'center');

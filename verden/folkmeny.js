@@ -1,0 +1,60 @@
+// Sidene i pausemenyen om dem du er sammen med: demp, blokker eller meld fra der du står, uten å gå til tavla i lobbyen.
+// Den nærmeste står øverst. Rommet står i rom.js, og grunnene er de samme som på tavla.
+import { WHY } from './romtavle.js';
+
+export class PeoplePages {
+  constructor(menu) { Object.assign(this, { menu, room: menu.game.together.room, voice: menu.game.together.voice, about: null, told: '', sure: false, seen: '' }); }
+
+  titles() { return { folk: 'PLAYERS', person: this.room.nameOf(this.about).toUpperCase(), grunn: 'WHAT HAPPENED?' }; }
+
+  // Knappen på den første siden.
+  button() {
+    const { room } = this;
+    if (!room.inside || room.alone) return [];
+    return [{ name: 'PLAYERS', about: 'Mute, block or report', page: 'folk' }];
+  }
+
+  back(page, from) { return { name: 'BACK', about: '', stay: true, run: () => { this.sure = false; this.menu.turn(page, from); } }; }
+
+  far(seat) {
+    const { game } = this.menu;
+    const guest = game.together.guests.get(seat);
+    return guest?.shown ? Math.hypot(guest.head.x - game.head.x, guest.head.z - game.head.z) : Infinity;
+  }
+
+  list() {
+    const { room, voice, menu } = this;
+    const seats = [...room.people.keys()].sort((a, b) => this.far(a) - this.far(b));
+    return [...seats.map((seat) => ({
+      name: room.nameOf(seat).toUpperCase(), about: voice.muted.has(seat) ? 'Muted' : voice.isLoud(seat) ? 'Talking' : room.people.get(seat).lag ? 'On your team' : '', stay: true,
+      run: () => { Object.assign(this, { about: seat, told: '', sure: false }); menu.turn('person'); },
+    })), this.back('root', 'folk')];
+  }
+
+  person() {
+    const { room, voice, about } = this;
+    if (!room.people.has(about)) return [{ name: 'GONE', about: this.told || 'They are not here now', stay: true, run: () => this.menu.turn('folk') }, this.back('folk')];
+    const muted = voice.muted.has(about);
+    const list = [{ name: muted ? 'UNMUTE' : 'MUTE', about: muted ? 'Hear them again' : 'Only you stop hearing them', stay: true, run: () => voice.mute(about) }];
+    // Uten navn fra kontoen er det ingen å blokkere til neste gang.
+    if (room.people.get(about).name) {
+      list.push({ name: this.sure ? 'PRESS AGAIN' : 'BLOCK', about: 'You never see each other again', stay: true, run: () => { if (this.sure) { this.told = 'Blocked'; room.block(about); } this.sure = !this.sure; } });
+      list.push({ name: 'REPORT', about: this.told || (room.open ? 'We get the last minute of their voice' : 'Tell us what happened'), page: 'grunn' });
+    }
+    return [...list, this.back('folk')];
+  }
+
+  reasons() {
+    return [...WHY.map((words, why) => ({ name: words, stay: true, run: () => { this.told = 'Sent. Tell a grown-up too'; this.room.report(this.about, why); this.menu.turn('person'); } })), this.back('person', 'grunn')];
+  }
+
+  // Tegner på nytt når noen kommer, går eller snakker.
+  update() {
+    const { menu, room, voice } = this;
+    if (!['folk', 'person'].includes(menu.page)) return;
+    const now = `${menu.page} ${room.stamp} ${voice.stamp} ${[...room.people.keys()].map((s) => voice.isLoud(s))}`;
+    if (now === this.seen) return;
+    this.seen = now;
+    menu.refresh();
+  }
+}

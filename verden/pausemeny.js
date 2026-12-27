@@ -6,6 +6,7 @@ import { KeySheet } from './kontrollbilde.js';
 import { PLACES } from './lagret.js';
 import { HIGH, MenuBoard, ROW, TALL, TOP } from './menytavle.js';
 import { isMode } from './moduser.js';
+import { PeoplePages } from './folkmeny.js';
 
 const AWAY = 1.35;                  // så langt foran deg, i meter
 const LEAN = 0.5;                   // så skrått opp eller ned kan den stå på skjerm
@@ -21,6 +22,7 @@ export class PauseMenu extends MenuBoard {
   constructor(game) {
     super(game);
     this.crumbs = [];
+    this.people = new PeoplePages(this);
     this.sheet = new KeySheet();
     this.sheet.mesh.position.set(1.14, 0.02, 0.5); // på skrå mot deg, til høyre for menyen
     this.sheet.mesh.rotation.y = -0.8;
@@ -33,12 +35,17 @@ export class PauseMenu extends MenuBoard {
     return Boolean(game.trip || game.scare || game.stuck || game.travelling || game.quest?.finale || game.quest?.dead);
   }
 
-  titles() { return { root: 'PAUSE', ...super.titles() }; }
+  titles() { return { root: 'PAUSE', ...this.people.titles(), ...super.titles() }; }
+
+  // De du er sammen med: demp, blokker eller meld fra der du står.
+  folk() { return this.people.list(); }
+  person() { return this.people.person(); }
+  grunn() { return this.people.reasons(); }
 
   root() {
     const { game } = this;
     const { bane, quest } = game;
-    const list = [{ name: 'CONTINUE', about: 'Keep playing', run: () => {} }];
+    const list = [{ name: 'CONTINUE', about: 'Keep playing', run: () => {} }, ...this.people.button()];
     if (this.busy) return [...list, ...this.extras()];
     const { key } = bane;
     // Midt i en øvelse er det den du vil ut av først.
@@ -82,6 +89,7 @@ export class PauseMenu extends MenuBoard {
   update() {
     const { game } = this;
     if (!this.open) return;
+    this.people.update();
     if (!game.inVR) {
       this.sees(this.hit(game.head, game.forward));
       return;

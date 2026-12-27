@@ -184,6 +184,7 @@ export class Sandbox extends Duel {
 
   takes({ r, g, h, n }) {
     const { game } = this;
+    if (game.together.room.open) r = false; // blant fremmede er det bare lek
     const words = [];
     if (typeof r === 'boolean' && r !== this.bonks) { this.bonks = r; for (const p of this.match.players.values()) p.safe = 0; words.push(r ? 'Bonks on!' : 'Just play!'); }
     if (typeof g === 'boolean' && g !== this.moon) { this.moon = g; words.push(g ? 'Moon jumps!' : 'Back on Earth!'); }

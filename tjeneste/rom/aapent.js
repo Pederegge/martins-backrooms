@@ -17,6 +17,7 @@ const KEPT = 30 * DAY;              // og så lenge ligger lyden fra den som ble
 // Nærmer vi oss, blir det færre rom, og de siste må vente litt. Praten går som før.
 const HOURS = 6500;
 const ROOMS = [[0.8, 400], [1, 12], [Infinity, 4]]; // hvor mye av timene som er brukt, og så mange rom kan det da være på likt
+export const PLACES = ['lobby', 'sandbox', 'jungel']; // de åpne stedene. Et rom er på ett av dem hele tiden
 const STALE = 6 * 36e5;             // et rom ingen har kommet til eller gått fra på så lenge, regnes som borte
 
 // Er lobbyen åpen for denne? AAPEN er en hemmelighet på tjenesten: borte er stengt for alle, 'alle' er åpent, og ellers er det ordet de som prøver den, må ha.
@@ -77,7 +78,7 @@ export function cleanPose(m) {
 export class Fordeler extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.rooms = {};  // koden til rommet: { n, at }
+    this.rooms = {};  // koden til rommet: { n, at, place }
     this.teams = {};  // laget: { code, left, at }
     this.used = null; // { month, hours, at }
     ctx.blockConcurrencyWhile(async () => Object.assign(this, await ctx.storage.get('stand')));
@@ -87,21 +88,21 @@ export class Fordeler extends DurableObject {
 
   // Rommet med flest folk der det er plass til hele laget.
   // Svarer { code }, { out } når spilleren er stengt ute, eller { wait } når det ikke er flere rom.
-  async place({ who, team = null, size = 1, not = null }, now = Date.now()) {
+  async place({ who, team = null, size = 1, not = null, place = PLACES[0] }, now = Date.now()) {
     if ((await this.ctx.storage.get(`dom:${who}`))?.until > now) return { out: true };
     this.tick(now);
     for (const [code, r] of Object.entries(this.rooms)) if (now - r.at > STALE) delete this.rooms[code];
     for (const [name, t] of Object.entries(this.teams)) if (now - t.at > TICKET) delete this.teams[name];
     const held = (code) => Object.entries(this.teams).reduce((sum, [name, t]) => sum + (name !== team && t.code === code && now - t.at < HOLD ? t.left : 0), 0);
     const room = (code) => SEATS - (this.rooms[code]?.n ?? 0) - held(code);
-    const mine = team && this.teams[team];
+    const mine = this.teams[team]?.place === place ? this.teams[team] : null;
     let code = mine && mine.code !== not && room(mine.code) > 0 ? mine.code : null;
     const need = Math.min(SEATS, Math.max(1, mine ? mine.left : size));
-    code ??= Object.keys(this.rooms).filter((c) => c !== not && room(c) >= need).sort((a, b) => this.rooms[b].n - this.rooms[a].n)[0];
+    code ??= Object.keys(this.rooms).filter((c) => c !== not && (this.rooms[c].place ?? PLACES[0]) === place && room(c) >= need).sort((a, b) => this.rooms[b].n - this.rooms[a].n)[0];
     if (!code && Object.keys(this.rooms).length >= this.most) return { wait: true };
     code ??= crypto.randomUUID().slice(0, 13);
-    this.rooms[code] = { n: (this.rooms[code]?.n ?? 0) + 1, at: now };
-    if (team) this.teams[team] = { code, left: Math.max(0, (mine?.code === code ? mine.left : need) - 1), at: mine?.at ?? now };
+    this.rooms[code] = { n: (this.rooms[code]?.n ?? 0) + 1, at: now, place };
+    if (team) this.teams[team] = { code, place, left: Math.max(0, (mine?.code === code ? mine.left : need) - 1), at: mine?.at ?? now };
     await this.save();
     return { code };
   }
@@ -119,7 +120,7 @@ export class Fordeler extends DurableObject {
   // Rommet sier hvor mange det er der nå.
   async count(code, n) {
     this.tick(Date.now());
-    if (n > 0) this.rooms[code] = { n, at: Date.now() }; else delete this.rooms[code];
+    if (n > 0) this.rooms[code] = { place: PLACES[0], ...this.rooms[code], n, at: Date.now() }; else delete this.rooms[code];
     await this.save();
   }
 

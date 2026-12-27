@@ -157,6 +157,12 @@ else try {
   assert.equal((await ask('', 'feil')).status, 403); const [saved] = await (await ask('', 'hemmelig')).json(); assert.equal(saved.why, 0); assert.match(saved.about, /^n/);
   const bytes = new Uint8Array(await (await ask(`/${saved.key}`, 'hemmelig')).arrayBuffer()); assert.equal(bytes.length, 6 * 2 + 2 + 3, 'to pakker ble hørt'); assert.deepEqual([...bytes.slice(4, 8)], [0, 2, 5, 6]);
   t2.send({ t: 'sperr', seat: t1.hei.seat }); await quiet(); t1.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(t2), 0, 'blokkert'); for (const p of [t1, t2, t3]) p.ws.close();
+  // De åpne stedene har hvert sitt rom. I Sandbox deles lekene, og i jungelen er det den som kom først som viser basen sin
+  const [s1, s2] = [await walk('?sted=sandbox'), await walk('?sted=sandbox')]; assert.equal(s2.hei.sted, 'sandbox'); assert.equal(s2.hei.who.length, 1); assert.equal(s1.hei.tall, s2.hei.tall); assert.equal(s2.hei.boss, s1.hei.seat);
+  s2.send({ t: 'm', k: 'sandbox', d: { a: 'leke' } }); assert.equal((await s1.next('m')).k, 'sandbox'); s1.send({ t: 'm', k: 'lag', d: {} }); s1.send({ t: 'm', k: 'rop', d: { n: 1 } }); assert.equal((await s2.next('m')).k, 'rop', 'resten er bare for laget');
+  const [j1, j2, j3] = [await walk('?sted=jungel'), await walk('?sted=jungel'), await walk('?sted=jungel')]; assert.equal(j3.hei.boss, j1.hei.seat);
+  j2.send({ t: 'm', k: 'endre', d: { do: 'add' } }); j2.send({ t: 'm', k: 'bygg?', d: 0 }); assert.equal((await j1.next('m')).k, 'bygg?', 'fremmede kan ikke bygge'); j1.send({ t: 'm', k: 'bygg', d: { parts: Array(100).fill('gulv') } }); let got; do got = await j2.next('m'); while (got.k !== 'bygg');
+  j1.ws.close(); assert.equal((await j2.next('borte')).boss, j2.hei.seat, 'den neste tar over'); for (const p of [s1, s2, j2, j3]) p.ws.close();
   // Et falskt nummer blir til et nytt
   const fake = await walk(`?nr=${bad.hei.nr.slice(0, -1)}x`); assert.notEqual(fake.hei.nr, bad.hei.nr); fake.ws.close();
   assert.equal(await join('apen?land=GB').end, 4009, 'stengt i Storbritannia');
