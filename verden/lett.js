@@ -173,8 +173,20 @@ export const DUEL_BUBBLE = Object.assign(Object.create(DUEL), {
   bubble: { holds: 3, after: 5, speed: 3 }, spills: ['rakett'],
   harm: { ...DUEL.harm, nøtt: 2, rakett: 8, spyd: 2.5 },
   // Når alle tåler mer, må apene også skyte tettere og litt rettere. Ellers er boblen alltid hel igjen før neste treff.
-  bolt: 14, shots: [3, 5], every: 0.36, rest: [0.6, 1.5], miss: [0.045, 0.14],
-  fair: { ...DUEL.fair, miss: 2.6, warn: 2.6, few: 1 }, // few er hvor mange skudd de får når de står bak deg, og så må de rope igjen
+  bolt: 14, shots: [3, 5], every: 0.36, rest: [0.5, 1.3], miss: [0.035, 0.12],
+  fair: { ...DUEL.fair, miss: 2.6, warn: 2.2, few: 2, calm: 0.7 }, // few er hvor mange skudd de får når de står bak deg, og så må de rope igjen
+  // Hvor flinke apene er på hver grad, i tillegg til det som står i LEVELS: hvor fort de skjønner ting, hvor ofte de hopper unna og går i dekning,
+  // hvor ofte de står bak noe mellom skuddene, hvor gjerne de vil ha det store våpenet, hvor mange flere som kan gå etter deg,
+  // og hvor hardt de presser den som nettopp mistet boblen. fair er som over, together at to kan skyte på deg samtidig,
+  // hunt hvor mye heller de går etter mennesker enn hverandre, brawl hvor skjevt de sikter på hverandre,
+  // lead hvor gjerne de går etter den som leder, strafe hvor fort de går til siden mens de skyter,
+  // og mercy hvor skjevt de høyst sikter på deg.
+  skill: {
+    easy: { quick: 0.75, dodge: 0.5, hide: 0.6, cover: 0.1, rocket: 0, crowd: 0, press: 0, hunt: 0, brawl: 2.2, fair: { warn: 2.6, few: 1, calm: 1.1 } },
+    medium: { quick: 1.1, dodge: 1.15, hide: 1, cover: 0.45, rocket: 6, crowd: 1, press: 4, lead: 5, hunt: 0, brawl: 1, mercy: 1.1, fair: { warn: 1.9, few: 3, calm: 0.4, miss: 2 } },
+    hard: { quick: 1.4, dodge: 1.3, hide: 1, cover: 0.6, rocket: 14, crowd: 1, press: 6, lead: 6, hunt: 0, brawl: 0.62, mercy: 0.6, strafe: 1.7, fair: { warn: 1.3, few: 4, calm: 0, miss: 1.2, together: true } },
+    legend: { quick: 1.8, dodge: 1.45, hide: 1, cover: 0.7, rocket: 20, crowd: 2, press: 8, lead: 7, hunt: 2, brawl: 0.5, mercy: 0.45, strafe: 2.2, fair: { warn: 1, few: 5, calm: 0, miss: 1, together: true } },
+  },
   // I høyre hånd har du ett av våpnene i slot om gangen, og to kokosnøtter.
   slot: ['arrows', 'spears', 'pines', 'rockets'],
   carry: { ...DUEL.carry, nuts: { start: 2, pile: 2, most: 2 }, pines: { start: 0, pile: 1, most: 1 }, spears: { start: 0, pile: 2, most: 2 } },
