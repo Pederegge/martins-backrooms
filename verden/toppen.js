@@ -121,7 +121,7 @@ export class Summit extends Raid {
 
   bru() {
     const { head } = this.game;
-    if (head.z < MAIN.z0 - 2.8 && Math.abs(this.game.low - HIGH) < 1.5) { this.next('sammen'); this.ship(); }
+    if (head.z < MAIN.z0 - 2.8 && Math.abs(this.game.head.y - 0.75 - HIGH) < 1.5) { this.next('sammen'); this.ship(); }
   }
 
   // Dere er sammen og ser utover. Så er det Pip som gir deg en klem.

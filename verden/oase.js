@@ -9,6 +9,7 @@ import { SkipHint } from './hopp.js';
 import { Cuddle } from './kos.js';
 import { friends } from './leder.js';
 import { gap } from './smaatt.js';
+import { EYES } from './spill.js';
 import { Summit } from './toppen.js';
 import { outside } from './vakter.js';
 import { chatter, readyVoices } from './venneprat.js';
@@ -96,7 +97,9 @@ export class Oasis {
   }
 
   // Så høyt du står.
-  get feet() { return this.game.low; }
+  // I brillene ligger gulvet i stua lavere enn det apen står på, for spilleren er høyere enn apen. Derfor regnes det om her.
+  get feet() { return this.game.low + this.taller; }
+  get taller() { return (this.game.standing ?? EYES) - EYES; }
 
   get landed() { const { game } = this; return !game.slings?.hanging && game.low <= game.baseAt(game.head.x, game.head.z) + 0.08; }
 
@@ -213,10 +216,10 @@ export class Oasis {
     const { game } = this;
     game.slings?.drop(false);
     game.arms.letGo();
-    game.low = to.h;
+    game.low = to.h - this.taller;
     game.body.position.x += to.x - game.head.x;
     game.body.position.z += to.z - game.head.z;
-    game.body.position.y = to.h;
+    game.body.position.y = game.low;
     game.body.updateMatrixWorld(true);
     game.head.setFromMatrixPosition(game.camera.matrixWorld);
     game.fallSpeed = 0;
@@ -235,7 +238,7 @@ export class Oasis {
   fling(to) {
     const { game } = this;
     const { head, arms } = game;
-    const rise = to.h - game.low;
+    const rise = to.h - this.feet;
     const up = Math.sqrt(2 * GRAVITY * Math.max(0.7, rise + 0.9));
     const time = (up + Math.sqrt(up * up - 2 * GRAVITY * rise)) / GRAVITY;
     const [x, z] = [(to.x - head.x) / time, (to.z - head.z) / time];
