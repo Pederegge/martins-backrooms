@@ -17,7 +17,6 @@ import { Throwing } from './kast.js';
 import { Radar, Ways, leafBush } from './leir.js';
 import { GUARDS, HUNT, RELIEF, SEEN } from './lett.js';
 import { AimFilm, Console } from './peilefilm.js';
-import { Arrival } from './lastebil.js';
 import { Gates } from './porter.js';
 import { beat } from './ror.js';
 import { Pile } from './ruinlys.js';
@@ -124,25 +123,21 @@ export class Island {
     this.waking = 0;
   }
 
-  // Først filmen: øya, og deg selv i vannkanten. Så kommer lastebilen med Pip, og til slutt ser du hva du trenger.
+  // Først filmen, se strandfilm.js. Når den er ferdig, ligger du under bladene, og vet hva du skal.
   show() {
     const { game, quest } = this;
     const wrecked = this.waking != null;
     this.waking = null;
     const keys = quest.items.filter((item) => item.kind === 'nokkel');
-    const last = () => {
-      this.arrival = null;
+    for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = false); // nøklene kommer først når du vet hva de er til
+    quest.finale = new ShoreFilm(game, this, [...(wrecked ? ['lids'] : []), 'washed', 'camp', 'hides', 'passes', 'gate', 'vows', 'cage', 'key'], () => {
       for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = true);
-      quest.finale = new ShoreFilm(game, this, ['cage', 'key'], () => {
-        this.hello = this.after;
-        game.arrive(true);
-        game.say(this.after, 6);
-      }, true);
-    };
-    quest.finale = new ShoreFilm(game, this, wrecked ? ['sea', 'washed'] : ['washed'], () => {
-      this.arrival = new Arrival(this, last);
-      for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = false); // nøkkelen kommer først når du vet hva den er til
+      this.owned = true; // bladene tok du med deg
+      this.shine.visible = this.bush.visible = false;
+      this.hello = this.after;
       game.arrive(true);
+      game.say(this.after, 5);
+      this.tip = 6.5;
     });
   }
 
@@ -209,9 +204,8 @@ export class Island {
     }
     this.lid += ((covered ? 1 : 0) - this.lid) * Math.min(1, delta * 14);
     bush.visible = this.lid > 0.04;
-    // Mens lastebilen kjører forbi, henger de litt høyere, så du ser Pip.
     // De kommer ovenfra, så de aldri går gjennom ansiktet ditt.
-    bush.position.set(head.x, ground.at(head.x, head.z) + 1.1 * (1 - this.lid) + (this.arrival ? 0.58 : 0) + (speed > 0.22 && covered ? 0.05 : 0), head.z);
+    bush.position.set(head.x, ground.at(head.x, head.z) + 1.1 * (1 - this.lid) + (speed > 0.22 && covered ? 0.05 : 0), head.z);
   }
 
   // Tre murer med låste porter, og en nøkkel til hver.
@@ -436,7 +430,7 @@ export class Island {
   // Skjermen er mørk, eller noe annet tar over bildet.
   sheathe() {
     this.eye.mesh.visible = false;
-    this.bush.visible = !this.owned;
+    this.bush.visible = this.quest.finale?.leaves ?? !this.owned;
     if (this.back && this.game.trip?.moved) this.restart();
   }
 
@@ -460,15 +454,10 @@ export class Island {
     const { game, throwing } = this;
     const { head } = game;
     if (this.film) { this.film = false; this.show(); return; }
-    if (this.arrival) { // bare du og lastebilen. Klokka går ikke, og ingen leter etter deg
-      if (this.quest.left) this.quest.left += delta;
-      this.hide(delta, head);
-      this.arrival.update(delta);
-      return;
-    }
     this.time += delta;
     this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
     if (this.quest.late && !this.alarm) this.raise(); // tiden er ute, og alle leter etter deg
+    if (this.tip > 0 && (this.tip -= delta) <= 0) game.say(game.inVR ? 'Duck to hide\nunder the leaves!' : 'Hold C to hide\nunder the leaves!', 5);
     this.doors(delta, head);
     this.console.group.visible = Math.hypot(head.x - CONSOLE[0], head.z - CONSOLE[1]) < 24;
     if (this.fleeing && !this.unlocked && !this.back && Math.hypot(head.x - this.portal.x, head.z - this.portal.z) < CALM && this.friends?.mates.length) { this.arrive(); return; }
@@ -632,7 +621,6 @@ export class Island {
   leave() {
     const { game } = this;
     this.gone = true;
-    this.arrival?.dispose();
     this.calm();
     this.bolts.dispose();
     this.eye.dispose();
