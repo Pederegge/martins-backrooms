@@ -1,6 +1,6 @@
 // Holder det du har kjøpt i butikken, på kroppen din på alle baner, og teller det du gjør for oppgavene.
 import { signing } from './navn.js';
-import { update as count, worn } from './oppgaver.js';
+import { points, update as count, worn } from './oppgaver.js';
 import { live, wear } from './pynt-paa.js';
 import { HandTrail } from './haandspor.js';
 import { Pops } from './plusser.js';
@@ -15,6 +15,7 @@ export class Outfit {
     count(game, delta, signing());
     (this.pops ??= new Pops(game)).update(delta);
     (this.collector ??= new Collector(game)).update(delta); // til samleboka i lobbyen
+    if (game.bracelet) game.bracelet.purse = points();
     const { me } = game;
     if (!me) return;
     const mine = { ...worn(), style: styled() };
