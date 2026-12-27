@@ -34,6 +34,9 @@
   button:disabled { opacity: .45; cursor: default; }
   .main { background: #e9cb52; color: #1b190f; font-size: 28px; padding: 22px 36px; }
   .main:hover { background: #f7dc6c; }
+  #newgame { display: inline-block; margin: 0 0 20px 12px; border-radius: 14px; background: #6fd08c; color: #0f2f28; font-weight: 700; text-decoration: none; }
+  #newgame:hover { background: #8fe6a8; }
+  #newgame:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
   #code { font-size: 52px; font-weight: 700; letter-spacing: 20px; text-align: center; padding-left: 20px; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
   #keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   #keys button { font-size: 30px; padding: 18px 0; }
@@ -77,9 +80,10 @@
     <h1 id="name"><span class="title" role="img" aria-label="APEduction"><img src="bilder/tittel.webp" alt="" hidden onload="this.parentNode.classList.add('on')"><i class="lys"></i><i class="bladV"></i><i class="bladH"></i><i class="ufo"></i><i class="kropp"><b></b></i><i class="hode"></i><i class="blunk"></i><i class="fart"></i><i class="ape"></i><i class="p"></i><i class="duction"></i></span></h1>
     <p id="about">Loading</p>
     <button class="main" id="play" disabled>Please wait</button>
+    <a class="main" id="newgame" href="ny-spiller/">New game</a>
     <p id="problem" role="alert"></p>
     <div id="more">
-      <button id="again" hidden>New game</button>
+      <button id="again" hidden>Start over</button>
       <button id="map" hidden>Play APEduction</button>
       <a id="older" href="../trygg/verden/?old" hidden>Older version</a>
       <a class="link" href="parents.html">For parents</a>

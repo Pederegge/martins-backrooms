@@ -461,7 +461,26 @@ export class Game {
     this.jumping = JUMPS;
   }
 
-  // Avtrekkeren holder deg også fast, men bare når hånden alt er inntil noe du kan klatre i idet du trykker. Ellers er den til våpenet.
+  // Er avtrekkeren på denne hånden opptatt av et våpen, eller av byggingen?
+  armed(side) {
+    const { chapter } = this.quest ?? {};
+    if (chapter?.building || chapter?.match || this.loose?.held) return true;
+    return side === 'R' ? Boolean(this.bow?.owned || chapter?.gun?.owned || chapter?.archery || this.launcher?.owned) : Boolean(this.blaster?.owned);
+  }
+
+  // Klemmer hånden? Pekefingeren griper som sideknappen, så lenge den ikke har et våpen.
+  holding(side) { return this.gripping[side] || (this.pulled[side] && !this.armed(side)); }
+
+  // Knappen som skal vises når du skal gripe med denne hånden.
+  graspKey(side) { return this.armed(side) ? 'grip' : 'trigger'; }
+
+  // Det hånden får vite: sant holder også i gulvet. Med pekefingeren går og løper du på gulvet som ellers, men når hånden treffer noe du kan klatre i, sitter den.
+  clutch(side) {
+    if (this.laden(side)) return false;
+    return this.gripping[side] || this.clinging[side] || (this.holding(side) ? 'finger' : false);
+  }
+
+  // Har hånden et våpen, holder avtrekkeren deg fast bare når hånden alt er inntil noe du kan klatre i idet du trykker.
   cling(side, pressed) {
     const { quest, bow } = this;
     const { chapter } = quest ?? {};
@@ -1160,7 +1179,7 @@ export class Game {
       const pull = this.arms.update(delta, this.bane, {
         palms, eyes: this.camera.position, matrix: this.body.matrixWorld, turn: this.body.rotation.y, head: this.head,
         look: this.forward, low: this.low, standing: this.standing,
-        squeeze: { L: (this.gripping.L || this.clinging.L) && !this.laden('L'), R: (this.gripping.R || this.clinging.R) && !this.laden('R') }, surface: swimming ? surface : null, busy: move.lengthSq() > 0, base: this.baseAt(this.head.x, this.head.z), jump: this.jumping > 0,
+        squeeze: { L: this.clutch('L'), R: this.clutch('R') }, surface: swimming ? surface : null, busy: move.lengthSq() > 0, base: this.baseAt(this.head.x, this.head.z), jump: this.jumping > 0,
         grounded: !swimming && this.low <= this.baseAt(this.head.x, this.head.z) + 0.04,
       });
       this.jumping = this.arms.leapt ? 0 : Math.max(0, (this.jumping ?? 0) - delta);

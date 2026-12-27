@@ -75,7 +75,7 @@ export class Coach {
       this.rests[side] = hand.near && !hand.hung ? this.rests[side] + delta : 0;
       if (this.rests[side] > RESTS || (hand.near && arms.groping > 0.35)) touched = side;
     }
-    if (this.gripping > 0) { this.gripping -= delta; this.on = touched ?? this.on; game.keyshow.need('grip', this.on); return; }
+    if (this.gripping > 0) { this.gripping -= delta; this.on = touched ?? this.on; game.keyshow.need(game.graspKey(this.on), this.on); return; }
     if (!touched || this.taught >= MOST || game.keyshow.showing) return;
     arms.groping = -6; // så lenge må du prøve før du får høre det igjen
     this.rests.L = this.rests.R = -6;

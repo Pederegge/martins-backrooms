@@ -27,7 +27,7 @@ Object.defineProperty(window, 'sessionStorage', { value: memory(session) });
 Object.defineProperty(window, 'localStorage', { value: memory(null) });
 fetch('../index.html', { cache: 'no-cache' }).then((answer) => { if (!answer.ok) throw new Error(answer.status); return answer.text(); }).then((page) => {
   document.open();
-  document.write(page.replace('<head>', '<head>\n<base href="../">\n<style>#meter, #mac { display: none !important; }</style>'));
+  document.write(page.replace('<head>', '<head>\n<base href="../">\n<style>#meter, #mac, #newgame { display: none !important; }</style>'));
   document.close();
 }).catch(() => { document.body.innerHTML = '<p>The game did not load. Check the wifi, and open the page again.</p>'; });
 </script>
