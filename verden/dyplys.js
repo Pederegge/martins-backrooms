@@ -69,7 +69,7 @@ export class DeepSea {
         vec3 way = normalize(vWay);
         float near = max(dot(way, normalize(vLight)), 0.0);
         vec3 c = vec3(0.0012, 0.0048, 0.0075) * (0.85 + 0.5 * way.y) + vec3(0.012, 0.05, 0.058) * (pow(near, 5.0) * 0.7 + pow(near, 40.0) * 1.6) * uBeam;
-        c = mix(c, vec3(0.15, 0.25, 0.235) * (0.35 + 0.65 * pow(near, 1.5)), uGlow * uGlow * smoothstep(-0.7, 0.9, near + uGlow - 0.4));
+        c = mix(c, mix(vec3(0.02, 0.11, 0.12), vec3(0.34, 0.72, 0.7), pow(near, 3.0)), uGlow * uGlow * smoothstep(-0.7, 0.9, near + uGlow - 0.4));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
         gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0;
