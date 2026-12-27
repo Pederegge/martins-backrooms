@@ -1,7 +1,7 @@
 // Kjører inne i siden. Sammenligner det som er tegnet med det du kolliderer med, uten å tegne noe.
 // V.gather() leser alle trekantene i det som står fast. V.map() går over alt man kan stå på, V.roam() spiller på måfå langs kantene.
 (() => {
-  const CELL = 0.5, EYES = 0.75, FAR = 100003;
+  const CELL = 0.5, EYES = 0.75, FAR = 100003, OFF = 0.013; // OFF: midt på streken til en vegg er det ingen vei ut, og der står ingen
   const V = window.V = {};
   // Alt som rører på seg selv, eller hører til deg, er ikke en del av stedet.
   const living = (g) => new Set([g.body, g.camera, g.mate?.group, g.note, g.words, g.veil, g.mist?.mesh, g.passage?.mesh, g.me?.root, g.quest?.friends?.group, ...(g.quest?.items ?? []).flatMap((i) => [i.group, i.mesh, i.model, i.root, i.object])].filter((o) => o?.isObject3D));
@@ -99,7 +99,7 @@
       const queue = [[Math.round(sx / step), Math.round(sz / step), slow]]; let size = 0;
       seen.set(key(queue[0][0], queue[0][1], slow), part);
       for (let n = 0; n < queue.length && nodes < most; n++) {
-        const [i, j, low] = queue[n], x = i * step, z = j * step; nodes++; size++;
+        const [i, j, low] = queue[n], x = i * step + OFF, z = j * step + OFF; nodes++; size++;
         const wet = b.waterAt(Math.floor(x / 2), Math.floor(z / 2));
         // Gulvet under deg.
         const deep = wet > 1 || b.holeAt?.(Math.floor(x / 2), Math.floor(z / 2));
@@ -109,7 +109,7 @@
           else { const over = hit[0] - 0.6; if (over > 0.22) out.floor.push([x, low, z, part, over, nameOf(hit)]); else if (over < -0.2) out.sunk.push([x, low, z, part, -over, nameOf(hit)]); }
         }
         for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const [a, c] = [i + di, j + dj], [ax, az] = [a * step, c * step];
+          const [a, c] = [i + di, j + dj], [ax, az] = [a * step + OFF, c * step + OFF];
           stand(g, x, low, z); g.lastSafe = { x, z };
           const p = g.collide(ax, az), ok = b.isInside(ax, az) && Math.hypot(p.x - ax, p.z - az) < 0.03;
           if (!ok) {
@@ -139,7 +139,7 @@
         if (!b.floorAt(x, y) || been.has(`${x},${y}`)) continue;
         const [px, pz] = [(x + 0.5) * 2, (y + 0.5) * 2]; stand(g, px, 0, pz); g.lastSafe = { x: px, z: pz };
         const p = g.collide(px, pz); if (Math.hypot(p.x - px, p.z - pz) > 0.03) continue;
-        const low = g.baseAt(px, pz); if (low < bottom) continue; const from = seen.size; flood(px, low, pz);
+        const low = g.baseAt(px, pz); if (low < bottom || b.solidAt?.(px, low + 0.5, pz)) continue; const from = seen.size; flood(px, low, pz);
         if (seen.size > from) for (const k of [...seen.keys()].slice(from)) { const q = Math.floor(k / 256); been.add(`${Math.floor(Math.floor(q / 4096) * step / 2)},${Math.floor((q % 4096) * step / 2)}`); }
       }
     }
