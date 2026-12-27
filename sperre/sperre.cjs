@@ -6,6 +6,7 @@ const { execFileSync, spawn } = require('child_process');
 const { createHash } = require('crypto');
 const fs = require('fs'), path = require('path'), os = require('os');
 const args = process.argv.slice(2), fast = args.includes('--raskt'), ref = args.find((a) => !a.startsWith('--')) || 'HEAD';
+const rights = require('./rett.cjs');
 const REPO = path.join(__dirname, '..'), STORE = process.env.SPERRE || '/tmp/sperre';
 const LIMITS = JSON.parse(fs.readFileSync(path.join(__dirname, 'grenser.json'), 'utf8'));
 const GAME = ['verden', 'monstre', 'vendor', 'room']; // mappene spillet består av
@@ -60,6 +61,9 @@ function files(now, before) {
   const size = git('ls-tree', '-r', '-l', now).split('\n').reduce((n, l) => n + (+l.split(/\s+/)[3] || 0), 0) / 1e6;
   if (size > PAGES) stop('Filer', `nettstedet er ${size.toFixed(0)} MB, og grensen er ${PAGES}`);
   console.log(`Filer: ${changes.length} endret, nettstedet er ${size.toFixed(0)} MB`);
+  const { found, count } = rights.game(now);
+  for (const what of found) stop('Rettigheter', what);
+  console.log(`Rettigheter: ${count} filer sett på, ${found.length || 'ingenting'} å rette`);
 }
 
 // Måler alle stedene i en utgave og tar bilder. Gjøres én gang per commit.
