@@ -60,13 +60,13 @@ class Arc {
       was.copy(p);
       s.y -= 9 * STEP / 2;
       p.addScaledVector(s, STEP / 2);
-      if (range.wall(was, p) || p.y > range.roof(p.x, p.z)) { p.copy(was); break; }
-      if (p.y < range.floor(p.x, p.z) + 0.05) break;
+      if (range.wall(was, p) || p.y > range.roof(p.x, p.z, was.y)) { p.copy(was); break; }
+      if (p.y < range.floor(p.x, p.z, was.y) + 0.05) break;
       if (i % 2) dots.setMatrixAt(n++, turn.makeScale(1, 1, 1).setPosition(p));
     }
     dots.count = n;
     dots.instanceMatrix.needsUpdate = true;
-    ring.position.set(p.x, range.floor(p.x, p.z) + 0.04, p.z);
+    ring.position.set(p.x, range.floor(p.x, p.z, was.y) + 0.04, p.z);
     ring.scale.setScalar(wide);
     for (const m of [dots, ring]) { m.visible = true; m.material.color.set(sure ? 0xff4a26 : 0xffd23c); } // rødt når det treffer noen
   }
@@ -146,7 +146,7 @@ export class Throws extends Throwing {
     for (const f of range.fighters) {
       if (f.id === 'you' || f.down) continue;
       const far = gap(f.at, from);
-      if (far > 14 || range.bane.wallsBetween(from.x, from.z, f.at.x, f.at.z)) continue;
+      if (far > 14 || range.bane.wallsBetween(from.x, from.z, f.at.x, f.at.z) || range.bane.lofts.between(from, f.chest)) continue;
       const time = far / quick;
       const to = f.chest.clone().addScaledVector(f.speed, time * 0.7);
       const turn = Math.atan2(speed.x, speed.z) - Math.atan2(to.x - from.x, to.z - from.z);
@@ -228,7 +228,7 @@ export class Throws extends Throwing {
     const { mesh, speed, before } = f;
     mesh.quaternion.setFromUnitVectors(AHEAD, V().copy(speed).normalize());
     const p = mesh.position;
-    if (!this.range.wall(before, p) && p.y > this.range.floor(p.x, p.z) + 0.04 && p.y < this.range.roof(p.x, p.z)) return;
+    if (!this.range.wall(before, p) && p.y > this.range.floor(p.x, p.z, before.y) + 0.04 && p.y < this.range.roof(p.x, p.z, before.y)) return;
     p.copy(before);
     Object.assign(f, { stuck: true, left: 3 });
     this.game.sound.from('metall', p.toArray(), { level: 0.6, rate: 1.6, reach: 6 });
@@ -244,7 +244,7 @@ export class Throws extends Throwing {
     mesh.quaternion.setFromUnitVectors(AHEAD, V().copy(speed).normalize());
     const p = mesh.position;
     const met = range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, before, p, 0.05));
-    if (!met && f.left > 0 && !range.wall(before, p) && p.y > range.floor(p.x, p.z) && p.y < range.roof(p.x, p.z)) return;
+    if (!met && f.left > 0 && !range.wall(before, p) && p.y > range.floor(p.x, p.z, before.y) && p.y < range.roof(p.x, p.z, before.y)) return;
     this.gone(f);
     if (met && range.blocks(met, before, p, 2)) return;
     range.blow(before.clone(), 'pil', f.who, met);
@@ -258,7 +258,7 @@ export class Throws extends Throwing {
     mesh.rotation.x += 8 * delta;
     const back = (axis, keep = f.kind === 'pines' && person(f.who) ? 0.15 : 0.5) => { p.copy(f.before); speed[axis] *= -keep; f.fuse ??= D.fuse; game.sound.from('kokos', p.toArray(), { level: 0.5, reach: 5 }); };
     if (range.wall(f.before, p)) back(range.wall(f.before, { x: p.x, y: p.y, z: f.before.z }) ? 'x' : 'z');
-    const [low, top] = [range.floor(p.x, p.z) + 0.09, range.roof(p.x, p.z) - 0.12];
+    const [low, top] = [range.floor(p.x, p.z, f.before.y) + 0.09, range.roof(p.x, p.z, f.before.y) - 0.12];
     if (p.y < low - 0.45) back('x'); // siden av et høyt sted
     if (p.y < low) { p.y = low; f.fuse ??= D.fuse; if (f.kind === 'pines') f.fuse = Math.min(f.fuse, SHORT); if (speed.y < -1.4) game.sound.from('kokos', p.toArray(), { level: 0.4, reach: 4 }); speed.set(speed.x * 0.62, Math.max(0, -speed.y * 0.34), speed.z * 0.62); }
     if (p.y > top) { p.y = top; speed.y = -Math.abs(speed.y) * 0.4; }
@@ -303,7 +303,7 @@ export class Rockets extends Bazooka {
       f.smoke = (f.smoke ?? 0) - delta;
       if (f.smoke < 0) { f.smoke = 0.03; this.puffs.puff(before.x, before.y, before.z, 0.45, 0.8, 0, 0.3, 0); }
       const met = range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, before, p, 0.12));
-      if (!met && f.left > 0 && p.y > range.floor(p.x, p.z) + 0.05 && p.y < range.roof(p.x, p.z) - 0.05 && !range.wall(before, p)) continue;
+      if (!met && f.left > 0 && p.y > range.floor(p.x, p.z, before.y) + 0.05 && p.y < range.roof(p.x, p.z, before.y) - 0.05 && !range.wall(before, p)) continue;
       f.mesh.removeFromParent();
       this.flying.splice(this.flying.indexOf(f), 1);
       range.blow(before, 'rakett', f.who, met);
@@ -466,7 +466,7 @@ export class Arsenal {
     const { range } = this;
     const { game } = range;
     const { kite } = game;
-    const f = range.fighters.find((o) => o.id !== 'you' && !o.down && !o.safe && gap(o.at, kite.middle) < REACH + 0.35 && kite.middle.y < o.top + 0.3);
+    const f = range.fighters.find((o) => o.id !== 'you' && !o.down && !o.safe && gap(o.at, kite.middle) < REACH + 0.35 && kite.middle.y < o.top + 0.3 && kite.middle.y > o.low - 0.4);
     if (!f) return;
     kite.hit();
     game.sound.from('dunk', f.chest.toArray(), { level: 1, rate: 0.75, reach: 6 });

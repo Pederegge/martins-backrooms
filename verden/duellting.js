@@ -52,9 +52,27 @@ function bake({ position: p, normal: n, tint }, light) {
 }
 
 // De høye stedene: et gulv av planker på bjelker, ramper opp til det og rekkverk rundt.
-export function decking(decks, fences, light, map, slopes = []) {
+// Loftene står på stolper, og under dem er det litt mørkere. steel er for romskipet, og flat er sant der gulvet er flatt.
+export function decking(decks, fences, light, map, slopes = [], lofts = null, { steel = false, flat = false } = {}) {
   const pile = new Pile();
-  const [wood, beam, edge] = [[1.05, 0.9, 0.66], [0.62, 0.5, 0.36], [0.45, 1.05, 0.8]];
+  const [wood, beam, edge] = steel ? [[0.62, 0.76, 0.86], [0.36, 0.44, 0.52], [1.25, 0.8, 0.2]] : [[1.05, 0.9, 0.66], [0.62, 0.5, 0.36], [0.45, 1.05, 0.8]];
+  for (const l of lofts?.list ?? []) {
+    for (const i of l.cells) {
+      const [x, y] = [i % 32, Math.floor(i / 32)];
+      for (const [a, b] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) pile.box([(x + a) * 2, l.high - 0.1, (y + b) * 2], [0.985, 0.2, 0.985], { tint: (a === b) === ((x + y) % 2 > 0) ? wood : wood.map((c) => c * 0.88), scale: 0.5 });
+      pile.box([(x + 0.5) * 2, l.high - 0.25, (y + 0.5) * 2], [2, 0.1, 0.14], { tint: beam, scale: 0.5 });
+    }
+    for (const { x, y, dx, dy, foot, high } of l.ramps) {
+      const at = (u, v, up) => [(x + 0.5) * 2 + dx * (v - 1) + dy * u, up, (y + 0.5) * 2 + dy * (v - 1) - dx * u];
+      const n = 14;
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [4 * i / n, 4 * (i + 1) / n - 0.02];
+        const up = (v) => foot + 0.012 + (high - foot - 0.012) * v / 4;
+        pile.quad(at(1, a, up(a)), at(-1, a, up(a)), at(-1, b, up(b)), at(1, b, up(b)), i % 2 ? wood : wood.map((c) => c * 0.84), null, 0.5);
+      }
+    }
+  }
+  for (const { x, z, low, high } of lofts?.posts ?? []) pile.box([x, (low + high) / 2, z], [0.2, high - low, 0.2], { tint: beam, scale: 0.5, under: false });
   for (const { x, y, w, h, high, ramps, low = 0 } of decks) {
     const [mid, tall] = [(high + low) / 2, high - low];
     // I biter, så lyset fra lampene blir jevnt.
@@ -83,7 +101,13 @@ export function decking(decks, fences, light, map, slopes = []) {
     for (const [z, a, b] of [[z0, x1, x0], [z1, x0, x1]]) pile.quad([a, h0, z], [b, h0, z], [b, b === x1 ? h1 : h0, z], [a, a === x1 ? h1 : h0, z], beam, null, 0.5);
   }
   bake(pile, light);
-  return pile.mesh(lit(map, { pale: 0.35, bright: 3 }));
+  const mesh = pile.mesh(lit(map, { pale: steel ? 0.85 : 0.35, bright: 3 }));
+  const shaded = flat ? lofts.list.flatMap((l) => l.rects) : [];
+  if (!shaded.length) return mesh;
+  const dark = new THREE.Mesh(look.join(shaded.map(([x, y, w, h]) => new THREE.PlaneGeometry(w * 2, h * 2).rotateX(-Math.PI / 2).translate((x + w / 2) * 2, 0.014, (y + h / 2) * 2))), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  const group = new THREE.Group();
+  group.add(dark, mesh);
+  return group;
 }
 
 // --- Kassene ---
@@ -228,18 +252,17 @@ const HALO = { ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.
 const STANDS = { hammer: [0.2, 0.62], sword: [0.36, 1.05], bow: [0.55, 0.9], spears: [0.62, 0.8], shield: [0.55, 1.05] };
 
 export class Pickups {
-  // floor svarer med høyden på gulvet.
-  constructor(group, spots, light, map, floor) {
+  constructor(group, spots, light, map) {
     Object.assign(this, { group, light, time: 0 });
     this.list = spots.map((spot) => {
-      const base = floor(spot.x, spot.z);
+      const base = spot.y;
       const mesh = this.shape(spot.kind, map);
       mesh.material.uniforms.uLit.value.set(...lightAt(light, spot.x, base + 0.6, spot.z)).addScalar(0.35);
       group.add(mesh);
       return { spot, mesh, base, size: 1 };
     });
     // Skinnet rundt alle sammen er ett kall.
-    this.halos = look.billboards(spots.map(({ kind, x, z }) => ({ place: [x, floor(x, z) + 0.5, z, 0], size: [1.3, 1.3], tint: [...HALO[kind], 0] })), look.halo());
+    this.halos = look.billboards(spots.map(({ kind, x, y, z }) => ({ place: [x, y + 0.5, z, 0], size: [1.3, 1.3], tint: [...HALO[kind], 0] })), look.halo());
     group.add(this.halos);
     // Gullkokosnøtten, og skinnet som synes gjennom veggene.
     this.gold = this.shape('gull', map, { pale: 0.35, bright: 1.3, glow: 0.12, shine: 0.6 });
