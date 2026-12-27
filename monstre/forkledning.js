@@ -15,7 +15,7 @@ const HELD = [0.27, 0.3, 0.4]; // på skjerm: så langt ut til siden, ned og fra
 const ARM = 0.06;            // så langt fra midten av armen, i meter på figuren, er det fortsatt arm og ikke vinge
 const EDGE = 0.17;           // og så bred er kanten av vingen du ser selv
 const SHORT = 0.74;          // i brillene er armene så lange i alt, i meter. Er de lengre, stikker albuene ut og armene brettes sammen foran ansiktet
-const THICK = { arm: 0.058, hand: 0.075 }; // og så tykke, fra midten og ut
+const THICK = { arm: 0.085, hand: 0.105 }; // og så tykke, fra midten og ut. Tykke nok til at de er like dem i speilet, for Martin likte store armer
 const NEAR = 0.17;           // nærmere øynene enn dette synes ikke kroppen din
 const TWIST = 0.5;           // så mye av vridningen i håndleddet tar underarmen
 const STRIDE = { Gå: 1.2, Løp: 3.0 }; // farten bevegelsene er laget for, for dem som ikke har sin egen
@@ -55,7 +55,7 @@ export class Disguise {
       if (tint) o.material.color.setRGB(...tint);
       if (glow) o.material.userData.glow.setRGB(...glow);
     }
-    if (kind.rots) this.figure.rot?.turn(kind.rots);
+    this.figure.rot?.set(kind.rots ? 0 : 1); // på tavla er THE TEDDY snill og ROTTEN TEDDY råtten, og slik er du også. Ingen av dem skifter underveis
     this.chains = Chains.in(this.figure) ? new Chains(this.figure) : null;
     if (this.figure.actions.Stå) this.figure.play('Stå'); // den største har ingen egne bevegelser
     this.figure.update(0, a.set(0, 0, 0));
@@ -103,11 +103,14 @@ export class Disguise {
         const { skinIndex, skinWeight } = geometry.attributes;
         const part = new Uint8Array(skinIndex.count);
         for (let i = 0; i < part.length; i++) for (let k = 0; k < 4; k++) if (above[skinIndex.getComponent(i, k)] && skinWeight.getComponent(i, k) > 0.02) part[i] = 1;
-        this.crop(o, part);
+        const held = this.crop(o);
         if (this.kind.wings) this.sail(o, part);
         const { array } = geometry.index;
         const [body, rest] = [[], []];
-        for (let i = 0; i < array.length; i += 3) (part[array[i]] || part[array[i + 1]] || part[array[i + 2]] ? rest : body).push(array[i], array[i + 1], array[i + 2]);
+        for (let i = 0; i < array.length; i += 3) {
+          const three = [array[i], array[i + 1], array[i + 2]];
+          (three.some((k) => part[k]) || three.every((k) => held[k] < 0.6) ? rest : body).push(...three);
+        }
         array.set(body);
         array.set(rest, body.length);
         geometry.index.needsUpdate = true;
@@ -193,14 +196,16 @@ export class Disguise {
 
   // Av din egen kropp ser du bare armene. Brystet og ryggen er hule, så ellers ser du ned i et hull med kant rundt når du ser ned,
   // og de lutende har dem rett foran øynene når de går.
-  crop({ skeleton, geometry: { attributes: { skinIndex, skinWeight } } }, part) {
-    if (!this.armed) return;
-    const arm = skeleton.bones.map((bone) => { for (let p = bone; p; p = p.parent) if (p.name.startsWith('Overarm')) return true; return false; });
-    for (let i = 0; i < part.length; i++) {
-      let held = 0;
-      for (let k = 0; k < 4; k++) if (arm[skinIndex.getComponent(i, k)]) held += skinWeight.getComponent(i, k);
-      if (held < 0.5) part[i] = 1;
+  // Svarer med hvor mye hvert hjørne hører til armen, fra 0 til 1. Kanten mot skulderen klippes jevnt i figur.js.
+  crop({ skeleton, geometry }) {
+    const { skinIndex, skinWeight } = geometry.attributes;
+    const held = new Float32Array(skinIndex.count).fill(this.armed ? 0 : 1);
+    if (this.armed) {
+      const arm = skeleton.bones.map((bone) => { for (let p = bone; p; p = p.parent) if (p.name.startsWith('Overarm')) return true; return false; });
+      for (let i = 0; i < held.length; i++) for (let k = 0; k < 4; k++) if (arm[skinIndex.getComponent(i, k)]) held[i] += skinWeight.getComponent(i, k);
     }
+    geometry.setAttribute('arm', new THREE.BufferAttribute(held, 1));
+    return held;
   }
 
   // Huden på en vinge folder seg sammen rett foran øynene når du bøyer armen. Du ser armen selv, og en smal kant av vingen ut mot spissen.
