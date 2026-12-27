@@ -16,7 +16,7 @@ const closed = (await readPass('prove', await writePass('prove', { who: 'stengt'
 const family = (await Promise.all(['mor', 'far', 'venn'].map(async (who) => (await readPass('prove', await writePass('prove', { who, name: [1, 2, 3], voice: true }))).who))).join(' ');
 const reports = []; // det rommene sender til tjenesten med kontoene
 const port = Number(process.argv[2]) || 0;
-const make = (limit, open = process.env.AAPEN ?? 'alle') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, ...(open && { AAPEN: open }) }, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), KONTROLL: 'hemmelig' }, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
 
@@ -122,9 +122,9 @@ else try {
   w1.send({ t: 'p', n: 1, h: [1, 2, 3, 0, 0, 0, 1], k: 'martins-kart', tull: 'ring meg' }); assert.deepEqual(await w2.next('p'), { t: 'p', h: [1, 2, 3, 0, 0, 0, 1], n: 1, k: 'martins-kart', f: w1.hei.seat });
   w1.send({ t: 'p', h: ['a'] }); w1.send({ t: 'm', k: 'prat', d: 'hei du' }); w1.send({ t: 'm', k: 'lag', d: {} }); w1.send({ t: 'las', on: true }); w1.send({ t: 'ut', seat: 1 }); w1.send({ t: 'snakk', on: true }); w1.send({ t: 'm', k: 'rop', d: { n: 1 } });
   assert.deepEqual((await w2.next('m')).k, 'rop'); await quiet(); assert.equal(w2.all.length, 0, JSON.stringify(w2.all)); assert.equal(w2.closed, null);
-  // Et ekte bevis med ja til tale hjelper ikke, og lyd lukker forbindelsen
+  // Uten ja til tale i den åpne lobbyen går ingen lyd fram, heller ikke med et bevis fra kontoen
   w1.send({ t: 'bevis', b: await writePass('prove', { who: 'mor', name, voice: true }) }); await quiet(); assert.equal(w2.all.length, 0);
-  const loud = await walk(); loud.ws.send(new Uint8Array([1])); assert.equal(await loud.end, 4007); await quiet(); assert.ok(!w2.all.some((m) => m.t === 'lyd'));
+  const loud = await walk(); loud.ws.send(new Uint8Array([1])); await quiet(); loud.ws.close(); await loud.end; await quiet(); assert.ok(!w2.all.some((m) => m.t === 'lyd'));
   // Hele laget kommer i samme rom, også når det er plass til bare noen av dem der de andre er
   const three = await walk(); await quiet();
   const team = await Promise.all([1, 2].map(() => walk('?lag=abcdefghijk1&n=2'))); await quiet();
@@ -144,12 +144,25 @@ else try {
   for (let i = 0; i < 3; i++) await tell(''); assert.equal(bad.closed, null, 'nye nummer teller ikke');
   const twice = await old(); await tell(twice); await tell(twice); await tell(await old()); assert.equal(bad.closed, null, 'to er ikke nok'); await tell(await old()); assert.equal(await bad.end, 4010);
   assert.equal(await join(`apen?nr=${bad.hei.nr}`).end, 4010); assert.equal(reports.length, sent + 7); assert.match(reports.at(-1).about, /^n[0-9a-f]{23}$/);
+  // Tale med fremmede: bare for dem som har ja, bare i nærheten, og ikke til den som har dempet eller blokkert
+  const pose = (p, x) => p.send({ t: 'p', n: 1, h: [x, 1, 0, 0, 0, 0, 1], k: 'martins-kart' });
+  const [t1, t2, t3] = [await walk('?tale=1'), await walk('?tale=1'), await walk()]; assert.equal(t1.hei.tale, true); assert.equal(t3.hei.tale, false); assert.equal(t3.hei.who[0].talk, true);
+  pose(t1, 0); pose(t2, 5); pose(t3, 1); await quiet(); t1.ws.send(new Uint8Array([5, 6])); assert.deepEqual((await t2.next('lyd')).bytes, [t1.hei.seat, 5, 6]); await quiet(); assert.equal(heard(t3), 0);
+  t3.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(t1), 0);
+  pose(t2, 40); await quiet(); t1.ws.send(new Uint8Array([7])); await quiet(); assert.equal(heard(t2), 0, 'for langt unna'); pose(t2, 5);
+  t2.send({ t: 'demp', seat: t1.hei.seat, on: true }); await quiet(); t1.ws.send(new Uint8Array([8])); await quiet(); assert.equal(heard(t2), 0, 'dempet'); t2.send({ t: 'demp', seat: t1.hei.seat, on: false }); await quiet(); t1.ws.send(new Uint8Array([9, 9, 9])); await t2.next('lyd');
+  // Blir den meldt, lagres det den sa, og bare det noen kunne høre. Bare den med hemmeligheten får det
+  const from = url.replace(/^ws/, 'http'); const ask = (path, word) => fetch(`${from}/opptak${path}`, { headers: { 'x-kontroll': word } });
+  assert.deepEqual(await (await ask('', 'hemmelig')).json(), []); t2.send({ t: 'meld', seat: t1.hei.seat, why: 0 }); await t2.next('meldt'); await quiet();
+  assert.equal((await ask('', 'feil')).status, 403); const [saved] = await (await ask('', 'hemmelig')).json(); assert.equal(saved.why, 0); assert.match(saved.about, /^n/);
+  const bytes = new Uint8Array(await (await ask(`/${saved.key}`, 'hemmelig')).arrayBuffer()); assert.equal(bytes.length, 6 * 2 + 2 + 3, 'to pakker ble hørt'); assert.deepEqual([...bytes.slice(4, 8)], [0, 2, 5, 6]);
+  t2.send({ t: 'sperr', seat: t1.hei.seat }); await quiet(); t1.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(t2), 0, 'blokkert'); for (const p of [t1, t2, t3]) p.ws.close();
   // Et falskt nummer blir til et nytt
   const fake = await walk(`?nr=${bad.hei.nr.slice(0, -1)}x`); assert.notEqual(fake.hei.nr, bad.hei.nr); fake.ws.close();
   assert.equal(await join('apen?land=GB').end, 4009, 'stengt i Storbritannia');
   // Uten hemmeligheten er den stengt, og med et ord er den bare for dem som har det. De vanlige rommene går som før
   await mf.dispose(); mf = make(10000, ''); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen').end, 4009); assert.equal(await join('apen?ord=').end, 4009); const plain = join('ny'); await plain.next('hei'); plain.ws.close();
-  await mf.dispose(); mf = make(10000, 'mangotre'); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen?ord=alle').end, 4009); (await walk('?ord=mangotre')).ws.close();
+  await mf.dispose(); mf = make(10000, 'mangotre', ''); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen?ord=alle').end, 4009); const mute = await walk('?ord=mangotre&tale=1'); assert.equal(mute.hei.tale, false, 'talen har sin egen bryter'); mute.ws.close();
   // Fri gjetting stoppes
   await mf.dispose(); mf = make(5); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
   const ends = []; for (let i = 0; i < 9; i++) ends.push(await join(String(200000 + i)).end);
