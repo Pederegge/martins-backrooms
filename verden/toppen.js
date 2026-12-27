@@ -33,7 +33,9 @@ const [TURNS, PATIENT] = [5.4, 7];       // fra da av skal du se mot brua, og s�
 const HANGS = 12;                        // så mye lavere enn ellers henger skipet, så du ser det fra paviljongen
 const CATCHES = { x: 56, y: 37.5 };      // og her ser du deg selv i strålen utenfra
 const REACHES = [6.4, 3, 0.4];           // så langt fra enden av brua hver av dem rekker før de blir tatt
-const [HELPS, STUCK] = [12, 45];
+const [HELPS, STUCK] = [8, 25];
+const [FRONT, SHOWN] = [2.6, 3];         // så langt foran deg går Kiki, og sekundene før Mango gjør det samme
+const AIM = 1.1;                         // så fort du hjelpes inn mot midten av brua på skjerm, i meter i sekundet
 const smooth = THREE.MathUtils.smoothstep;
 // Høyden på brua og dekkene i hver ende av den.
 const floorAt = (z) => HIGH + (DECK - HIGH) * THREE.MathUtils.clamp((z - MAIN.z0) / (MAIN.z1 - MAIN.z0), 0, 1);
@@ -49,7 +51,6 @@ export class Summit extends Raid {
     top.jump(...EVENING);
     top.hold(true);
     game.sound?.score?.heart?.('tretopp');
-    tell(game, 'pip', { mates: this.mates });
   }
 
   get up() { return DECK - HANGS; }
@@ -75,6 +76,7 @@ export class Summit extends Raid {
     this.since += delta;
     this.follow();
     if (this.chapter.top.out && !this.seen) this.emerge();
+    this.guide(delta);
     this[this.part](delta);
     if (!this.on) for (const m of [...this.mates]) m.update(delta, game.head, this.lead(m));
   }
@@ -99,7 +101,19 @@ export class Summit extends Raid {
     const waited = this.time - (this.stood ??= this.time);
     if (this.part !== 'trapp' && this.part !== 'bru' || this.at >= HALL) return;
     if (waited > HELPS * ((this.helped ?? 0) + 1) && !telling(this.game)) { this.helped = (this.helped ?? 0) + 1; const m = this.who(PIP); if (m) chatter(this.game, m, 'kom'); this.game.say(this.at < TOP ? 'Up the stairs!' : 'Over the bridge!', 3); }
-    if (waited > STUCK && !this.story.moving) { this.story.moving = { time: 0, to: WAY[this.at + 1] }; this.stood = this.time; }
+    if (waited > STUCK && !this.story.moving) { this.story.moving = { time: 0, to: WAY[this.at + 1], see: WAY[Math.min(HALL, this.at + 2)] }; this.stood = this.time; }
+  }
+
+  // Mango flyr foran når du blir stående, og på skjerm hjelpes du inn på brua når du er på vei mot den.
+  guide(delta) {
+    const { game, game: { head, forward, inVR }, story, part, at, time } = this;
+    const on = (part === 'trapp' || part === 'bru') && at < HALL;
+    if (on && time - this.stood > SHOWN && !story.moving) story.leads(WAY[at + 1]); else game.beckon = null;
+    const off = 56 - head.x;
+    if (part !== 'bru' || inVR || story.pace < 0.5 || forward.z > -0.4 || head.z < MAIN.z1 - 0.5 || head.z > MAIN.z1 + 4.5 || Math.abs(off) > 4) return;
+    game.body.position.x += Math.sign(off) * Math.min(Math.abs(off), AIM * delta);
+    game.body.updateMatrixWorld(true);
+    head.setFromMatrixPosition(game.camera.matrixWorld);
   }
 
   // Opp trappa, og over brua til paviljongen.
@@ -107,7 +121,7 @@ export class Summit extends Raid {
 
   bru() {
     const { head } = this.game;
-    if (head.z < MAIN.z0 - 2.8 && Math.abs(this.game.low - HIGH) < 1.5) { this.next('sammen'); this.ship(); }
+    if (head.z < MAIN.z0 - 2.8 && Math.abs(this.game.head.y - 0.75 - HIGH) < 1.5) { this.next('sammen'); this.ship(); }
   }
 
   // Dere er sammen og ser utover. Så er det Pip som gir deg en klem.
@@ -142,11 +156,24 @@ export class Summit extends Raid {
     const speed = RUN[0] + (RUN[1] - RUN[0]) * smooth(story.pace, 0.4, 3);
     if (part === 'sammen') { const [x, z] = VIEW[m.id]; return { x, z, close: 0.4, speed: 3.4, act: since < 2 ? 'hop' : Math.sin(this.time * 0.7 + 2 * m.id) > 0.5 ? 'beckon' : 'sit' }; }
     if (m.chimp.ground < FOOT - 2) return story.lead(m); // på vei opp lianen ennå
+    if (part === 'bru' && m.id === KIKI && m.chimp.ground > DECK - 1) return this.first(m, speed);
     const ahead = Math.min(HALL, at + (m.id === KIKI ? 1 : 2));
     const goal = WAY[Math.min(m.up, ahead)];
     if (m.up <= ahead && gap(m, goal) < 1) { if (m.up < HALL) m.up++; else return { x: VIEW[m.id][0], z: VIEW[m.id][1], close: 0.4, speed: 3.4, act: 'beckon' }; }
     if (m.up > ahead) return { x: m.x, z: m.z, act: 'beckon' };
     return { x: goal.x + 0.35 * (m.id - 1), z: goal.z, close: 0.5, speed: Math.max(speed, gap(m, this.game.head) < 3 ? 4.4 : 3.2) };
+  }
+
+  // Kiki går rett foran deg fra bålet og over brua, og ser seg tilbake når du stopper.
+  first(m, speed) {
+    const { head } = this.game;
+    const to = WAY[Math.min(HALL, this.at + 1)];
+    const far = gap(head, to);
+    const k = Math.min(1, FRONT / Math.max(far, 0.1));
+    const spot = { x: head.x + (to.x - head.x) * k, z: head.z + (to.z - head.z) * k };
+    if (spot.z < MAIN.z1 + 0.6 && spot.z > MAIN.z0 - 0.4) spot.x = 56;
+    m.up = Math.max(m.up, Math.min(HALL, this.at + 1));
+    return { ...spot, close: 0.5, speed: Math.max(speed, 4.2), act: 'beckon' };
   }
 
   // Henger en igjen langt nede, kommer den opp trappa bak deg, der du ikke ser det.
@@ -226,7 +253,9 @@ export class Summit extends Raid {
       this.stolen = (this.stolen ?? 0) + 1;
       hush(this.game);
       chatter(this.game, prey, 'hjelp');
-      if (this.stolen === 1) this.game.say(`${prey.who.name}!`, 1.6);
+      const text = `${prey.who.name}!`;
+      if (this.game.mate) this.game.mate.must = text;
+      this.game.say(text, 1.4);
     }
   }
 
