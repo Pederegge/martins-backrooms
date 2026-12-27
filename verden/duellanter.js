@@ -22,7 +22,7 @@ const CLEAR = 16;         // og med boble ikke lenger unna enn dette, for der sk
 export const EDGE = 0.34; // hvor sterkt de lyser i kanten i sin egen farge
 
 // Fargen på pistolen og kulene til hver av dem, så du ser hvem som skyter.
-const COLOURS = { Zip: '#ff5fa8', Moss: '#7be04a', Pixel: '#b06bff', Bean: '#ff9a2e', Duke: '#ff4a30', Nova: '#ffe14a' };
+const COLOURS = { Ooka: '#ff5fa8', Gombe: '#7be04a', Howla: '#b06bff', Lulu: '#ff9a2e', Rumba: '#ff4a30', Saki: '#ffe14a' };
 
 export const painted = (g, colour) => {
   const c = new THREE.Color(colour);

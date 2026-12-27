@@ -22,7 +22,7 @@ const NEAR = 10;                   // så nær må et monster være når det jag
 const ROARS = 5;                   // sekunder mellom hvert rop
 
 // Navnene på apene. De seks siste heter det samme som medspillerne som ser slik ut, se medspillere.js.
-const NAMES = { blaa: 'RIO', r3: 'SUNNY', r4: 'MOSS', anime: 'ZIP', baby: 'BEAN', loeve: 'DUKE', natt: 'PIXEL', stjerne: 'NOVA', kiki: 'KIKI', bo: 'BO', pip: 'PIP' };
+const NAMES = { blaa: 'RIO', r3: 'SUNNY', r4: 'GOMBE', anime: 'OOKA', baby: 'LULU', loeve: 'RUMBA', natt: 'HOWLA', stjerne: 'SAKI', kiki: 'KIKI', bo: 'BO', pip: 'PIP' };
 
 // Hvor du finner dem som er låst.
 const FOUND = { kiki: 'Finish the story', bo: 'Reach the arena', pip: 'Get off the island' };
