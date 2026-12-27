@@ -144,7 +144,7 @@ export class Oasis {
       this.moving.time += delta;
       const { time, to } = this.moving;
       dark = Math.max(dark, smooth(time, 0, 0.35) * (1 - smooth(time, 0.6, 1)));
-      if (time > 0.45 && !this.moving.done) { this.moving.done = true; this.put(to); }
+      if (time > 0.45 && !this.moving.done) { this.moving.done = true; this.put(to); this.count(to); }
       if (time > 1) this.moving = null;
     }
     if (dark > 0 || this.veiled) { game.veil.visible = dark > 0; game.veil.material.opacity = dark; this.veiled = dark > 0; }
@@ -176,6 +176,13 @@ export class Oasis {
     if (this.moving) return;
     if (this.fell > FELL) this.moving = { time: 0, to: STOPS[stop] };
     else if (since > (stop ? STUCK : this.post.needed ? LEARNS : STUCK) + (stop ? 0 : LOOKS)) this.moving = { time: 0, to: STOPS[stop + 1] };
+  }
+
+  // Er du satt av på neste sted, er du kommet dit, også om du henger i noe eller går rett ut av det igjen.
+  count(to) {
+    const i = STOPS.indexOf(to);
+    if (i > this.stop) Object.assign(this, { stop: i, helped: 0, cheer: this.time + 1.4 });
+    this.since = 0;
   }
 
   put(to) {
@@ -254,6 +261,7 @@ export class Oasis {
         swing.free = 0;
       }
       if (ready && inVR && !game.arms.everHeld) for (const s of ['L', 'R']) game.keyshow?.need('grip', s); // du kom hit uten å ha klemt på knappen
+      if (inVR && stop === 3 && gap(head, lift.end) < 1.6) for (const s of ['L', 'R']) game.keyshow?.need('grip', s); // den siste lianen må du gripe selv
       if (inVR || !(keys.has('KeyW') || keys.has('ArrowUp') || keys.has('KeyV'))) return;
       const rope = ready && head.x < 68.6 ? swing : stop === 3 && gap(head, lift.end) < 1 && Math.abs(feet - LOW.h) < 0.5 ? lift : null;
       if (!rope || this.cool > 0) return;

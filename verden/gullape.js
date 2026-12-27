@@ -118,7 +118,7 @@ export class Duel {
   // Velger banen du skal spille på neste gang.
   pick(key) {
     this.picked = key;
-    plan(key).then((map) => { if (!this.gone && this.picked === key) this.board.show(map, key === this.ground.key); }, console.error);
+    plan(key).then((map) => { if (!this.gone && this.picked === key) this.board.show(map, key === this.ground.key, this.game.inVR); }, console.error);
   }
 
   turnPage() {
@@ -217,6 +217,34 @@ export class Duel {
     return true;
   }
 
+  // Et vanlig klikk på skiltet eller tavla er like godt som et skudd.
+  tap() {
+    const { head, forward } = this.game;
+    const aimed = ({ root, open }, wide) => {
+      if (!open) return 0;
+      const to = root.position.clone().sub(head);
+      const far = to.length();
+      return far < 12 && to.angleTo(forward) < Math.atan(wide / far) ? 1 / to.angleTo(forward) : 0;
+    };
+    const [sign, board] = [aimed(this.sign, 1.25), aimed(this.board, 0.8)];
+    if (board > sign) this.turnPage(); else if (sign) this.ring();
+  }
+
+  // Det nye spillere ikke finner ut selv: hvilken knapp som skyter, og at skuddet kan lades.
+  coach(delta) {
+    const { game, match } = this;
+    if (!this.playing) return;
+    if (game.blaster.charge > 0.55) this.charged = true;
+    this.fired ||= this.me.fired > 0;
+    this.lesson = (this.lesson ?? 0) + delta;
+    if (game.note.visible) return;
+    if (!this.fired && !this.toldFire && this.lesson > 4) { this.toldFire = true; game.say(game.inVR ? 'Left trigger shoots!' : 'Right click to shoot!', 3); }
+    if (this.fired && !this.charged && (this.toldCharge ?? 0) < 2 && this.lesson > 14 + 40 * (this.toldCharge ?? 0)) {
+      this.toldCharge = (this.toldCharge ?? 0) + 1;
+      game.say(game.inVR ? 'Hold the trigger.\nLet go for a BIG shot!' : 'Hold right click.\nLet go for a BIG shot!', 4);
+    }
+  }
+
   // A tar det neste du bærer, og X det forrige.
   pressUse() { this.arms?.step(1); }
 
@@ -228,6 +256,7 @@ export class Duel {
   armed(delta, hands, camera) {
     if (!this.arms) return;
     this.slap(delta, hands);
+    if (this.clicked && this.match.state !== 'runde') { this.tap(); this.clicked = false; }
     this.arms.update(delta, hands, camera, this.clicked && !this.close());
     this.clicked = false;
   }
@@ -591,6 +620,7 @@ export class Duel {
     this.cheers = Math.max(0, this.cheers - delta);
     this.reads();
     this.sign.update(delta);
+    this.coach(delta);
     this.board.update(delta);
   }
 
@@ -645,7 +675,7 @@ export class Duel {
     const seen = go ? `g${go}` : last ? `r${again}` : `w${game.inVR}${leader?.who}${leader?.text}${this.best}`;
     if (seen === sign.seen) return;
     sign.seen = seen;
-    if (go) sign.travel(go, game.inVR); else if (last) sign.result(last.table, last.awards, this.me, last.record, again); else sign.welcome(this.best, leader, game.inVR);
+    if (go) sign.travel(go, game.inVR); else if (last) sign.result(last.table, last.awards, this.me, last.record, again, game.inVR); else sign.welcome(this.best, leader, game.inVR);
   }
 
   // --- Det resten av spillet spør om ---
@@ -657,7 +687,7 @@ export class Duel {
 
   get lines() {
     const { match, me } = this;
-    if (match.state !== 'runde') return ['Shoot', 'the sign'];
+    if (match.state !== 'runde') return [this.game.inVR ? 'Shoot' : 'Click', 'the sign'];
     const place = match.table.indexOf(me) + 1;
     return [`${['1st', '2nd', '3rd', '4th', '5th'][place - 1]}  ${me.score}`, `${Math.floor(match.time / 60)}:${String(Math.floor(match.time % 60)).padStart(2, '0')}`];
   }

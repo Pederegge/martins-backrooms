@@ -90,6 +90,7 @@ export class Archery {
 
   swap() {
     this.drawn = !this.drawn;
+    this.known = true;
     this.game.sound?.once('knapp');
     this.game.shudder?.(0.4, 40);
   }

@@ -535,8 +535,8 @@ export class Sign {
     const pen = this.frame();
     write(pen, DUEL_NAME.toUpperCase(), 512, 118, 132, GOLD, { align: 'center', weight: 900 });
     write(pen, 'EVERY APE FOR ITSELF', 512, 224, 48, DIM, { align: 'center', weight: 700 });
-    write(pen, 'SHOOT ME TO START', 512, 346, 82, ON, { align: 'center', weight: 900 });
-    write(pen, vr ? 'LEFT TRIGGER' : 'RIGHT CLICK', 512, 434, 48, '#7fd8ff', { align: 'center', weight: 700 });
+    write(pen, vr ? 'SHOOT ME TO START' : 'CLICK ME TO START', 512, 346, 82, ON, { align: 'center', weight: 900 });
+    write(pen, vr ? 'LEFT TRIGGER   HOLD FOR A BIG SHOT' : 'RIGHT CLICK SHOOTS   HOLD FOR A BIG SHOT', 512, 434, 38, '#7fd8ff', { align: 'center', weight: 700 });
     write(pen, leader ? `LEADER ${leader.who} ${leader.text}` : best ? `BEST ${best}` : 'MOST BONKS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700 });
     this.map.needsUpdate = true;
   }
@@ -546,13 +546,13 @@ export class Sign {
     const pen = this.frame();
     write(pen, 'NEXT STOP', 512, 118, 64, DIM, { align: 'center', weight: 800 });
     write(pen, name, 512, 250, 124, GOLD, { align: 'center', weight: 900 });
-    write(pen, 'SHOOT ME TO GO', 512, 396, 82, ON, { align: 'center', weight: 900 });
-    write(pen, vr ? 'LEFT TRIGGER' : 'RIGHT CLICK', 512, 496, 48, '#7fd8ff', { align: 'center', weight: 700 });
+    write(pen, vr ? 'SHOOT ME TO GO' : 'CLICK ME TO GO', 512, 396, 82, ON, { align: 'center', weight: 900 });
+    write(pen, vr ? 'LEFT TRIGGER' : '', 512, 496, 48, '#7fd8ff', { align: 'center', weight: 700 });
     this.map.needsUpdate = true;
   }
 
   // Etter runden: alle, hva de fikk, og prisen deres.
-  result(table, awards, you, record, again) {
+  result(table, awards, you, record, again, vr) {
     const pen = this.frame();
     const won = table[0] === you;
     write(pen, won ? 'YOU WIN!' : `${table[0].name.toUpperCase()} WINS!`, 40, 66, 84, GOLD, { weight: 900 });
@@ -564,7 +564,7 @@ export class Sign {
       write(pen, awards.get(p.id) ?? '', 380, y, 40, p === you ? GOLD : '#b98f3c', { weight: 700 });
       write(pen, String(p.score), 976, y, 58, p === you ? GOLD : '#58b486', { align: 'right', weight: 900 });
     });
-    write(pen, again ? 'SHOOT ME TO PLAY AGAIN' : '', 512, 536, 46, '#7fd8ff', { align: 'center', weight: 800 });
+    write(pen, again ? `${vr ? 'SHOOT' : 'CLICK'} ME TO PLAY AGAIN` : '', 512, 536, 46, '#7fd8ff', { align: 'center', weight: 800 });
     this.map.needsUpdate = true;
   }
 
@@ -575,7 +575,7 @@ export class Sign {
 export class Board extends Sign {
   constructor(group) { super(group, { size: [1.3, 1.3], dots: [576, 576] }); }
 
-  show({ name, cells, lines, decks }, here) {
+  show({ name, cells, lines, decks }, here, vr) {
     const { pen } = this;
     blank(pen, 576, 576, '127, 216, 255');
     write(pen, name, 288, 54, Math.min(64, 760 / name.length), here ? GOLD : ON, { align: 'center', weight: 900 });
@@ -593,7 +593,7 @@ export class Board extends Sign {
     for (const [ax, ay, bx, by] of lines) { pen.moveTo(ax * k, ay * k); pen.lineTo(bx * k, by * k); }
     pen.stroke();
     pen.restore();
-    write(pen, 'SHOOT: NEXT MAP', 288, 526, 46, '#7fd8ff', { align: 'center', weight: 800 });
+    write(pen, `${vr ? 'SHOOT' : 'CLICK'}: NEXT MAP`, 288, 526, 46, '#7fd8ff', { align: 'center', weight: 800 });
     this.map.needsUpdate = true;
   }
 }
