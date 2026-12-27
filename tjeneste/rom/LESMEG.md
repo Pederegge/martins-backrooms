@@ -38,7 +38,9 @@ Hva som lagres:
 - Fordeleren vet hvor mange det er i hvert rom, og ikke hvem.
 - Steng ute noen for godt ved å legge merket (`mot` i meldingen) inn i `STENGT`.
 
-Gjenstår: e-post når noen melder fra, og prøving på den ekte tjenesten og i ekte briller.
+E-post når noen melder fra: ta bort # foran `[[send_email]]` i wrangler.toml når domenet er hos Cloudflare, og sett adressen med `npx wrangler@latest secret put TIL`. Uten det lagres meldingen, men ingen får beskjed. Ikke prøvd med ekte e-post.
+
+Gjenstår: prøving av e-posten, og prøving på den ekte tjenesten og i ekte briller.
 
 ## Personvern
 

@@ -17,7 +17,8 @@ const [EACH_SECOND, BURST] = [40, 120]; // meldinger fra én spiller
 const SOUND = 900;                    // byte i en pakke
 const [SOUNDS, SOUND_BURST] = [25, 60]; // pakker i sekundet fra én spiller
 const [BLOCKS, KEY] = [30, 12];       // så mange kan én ha blokkert, og så mye av who er merket til den som er blokkert
-const REASONS = 5;                    // så mange grunner å velge mellom når man melder fra, se verden/romtavle.js
+const GROUNDS = ['stygge ord', 'mobbing', 'spurte om private ting', 'voksenprat', 'noe annet'];
+const REASONS = GROUNDS.length;       // så mange grunner å velge mellom når man melder fra, se verden/romtavle.js
 const MAKES = 8;                      // koder vi prøver før vi gir opp å finne en ledig
 // Hvorfor forbindelsen ble lukket. Spillet leser tallene, se WHY i verden/rom.js.
 const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007, enemy: 4008, shut: 4009, pause: 4010 };
@@ -175,9 +176,17 @@ export class Rom extends DurableObject {
     try {
       const text = JSON.stringify({ room: mine.room, from: mine.who ?? null, about: them.who, name: them.name, why, at: Date.now() });
       ok = (await this.env.KONTO.fetch('https://konto/melding', { method: 'POST', body: JSON.stringify({ text, seal: await sign(this.env.BEVIS, `melding ${text}`) }) })).ok;
+      if (ok) this.ctx.waitUntil(this.mail(why, them.who, mine.room));
     } catch { /* spilleren får vite at det ikke gikk */ }
     if (!ok) { const now = ws.deserializeAttachment(); ws.serializeAttachment({ ...now, told: now.told?.filter((k) => k !== keyOf(them)) }); }
     this.send(ws, JSON.stringify({ t: 'meldt', seat, ok }));
+  }
+
+  // Sier fra til den voksne som følger med. Uten TIL og POST i oppsettet skjer det ingenting. Meldingen er lagret uansett.
+  async mail(why, about, room) {
+    const { POST, TIL } = this.env;
+    if (!POST || !TIL) return;
+    try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nSe tjeneste/rom/LESMEG.md for hvordan spilleren stenges ute.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
   }
 
   // Kontoen til spilleren, signert av tjenesten til topplista. Da vises navnet på kontoen, og talen kan åpnes.
