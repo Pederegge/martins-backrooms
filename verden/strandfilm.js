@@ -1,45 +1,174 @@
-// Båten er borte, og du skylles i land. Først øya sett fra vannet, og deg selv i vannkanten. Så spiller du selv: du gjemmer deg for lastebilen, se lastebil.js.
-// Når den er inne i leiren, ser du Pip i buret og nøkkelen du må finne. Mellom hvert bilde er det mørkt, så du flyttes aldri mens du ser.
+// Du er skylt i land og vet ikke hvor du er. Ett sammenhengende stykke film: lyset slipper inn i øynene, en liten ape på en stor, tom strand, noe som kommer,
+// deg selv under bladene, og lastebilen som kjører forbi rett foran deg med Pip i bur. Så ser du hva som må gjøres. Den første delen av scenen er havstormens, se storm.js.
+// Kameraet står alltid stille, det er mørkt mellom bildene, og det sies nesten ingenting.
 import * as THREE from 'three';
 import { Cuts } from './klipp.js';
+import { FilmSound } from './filmspraak.js';
+import { Arrival } from './lastebil.js';
 
 const PATIENCE = 6;                  // så lenge ventes det på at apen er hentet
-const SEA = { x: 31.5, z: 65.5, high: 0.75 };
+const SHORE = { x: 33, z: 53 };      // der du ligger
+const BUSH = { x: 30.6, z: 50.4 };   // og busken du gjemmer deg i
+const TIDE = { x: 32.4, z: 55.9 };   // vannkanten
+const SILENT = 2.8;                  // så lenge er motoren død, med Pip rett foran deg
 const smooth = THREE.MathUtils.smoothstep;
+const V = (...a) => new THREE.Vector3(...a);
+
+// Flytter apen bortover bakken med hendene, slik den går.
+function goes(f, delta, from, to, much) {
+  const { me } = f;
+  if (!me) return;
+  const [x, z] = [from.x + (to.x - from.x) * much, from.z + (to.z - from.z) * much];
+  me.y = f.game.bane.groundAt(x, z);
+  Object.assign(me.chimp, { x, z, heading: Math.atan2(to.x - from.x, to.z - from.z) });
+}
 
 // Hvert bilde: hvor lenge det varer, hva som skjer når det begynner, og i hvert bilde etterpå.
 const SHOTS = {
-  sea: { long: 5.4, go(f) { const { cage } = f.island; f.stand(SEA.x, SEA.z, cage, 0.03); f.raise(SEA.high); }, play(f, t) {
-    if (f.at(0.9)) f.think('That is the island!', 2);
-    f.island.signal.material.uniforms.uMuch.value = 1 + 5 * smooth(t, 2.2, 3.4);
-    if (f.at(2.7)) f.hear('sjimp-rop', f.mate, 1.2, 40);
-    if (f.at(3.4)) f.think('Hold on, Pip!', 1.8);
-  } },
-  // Deg selv i vannkanten, sett utenfra. Du hoster vann og setter deg opp.
-  washed: { long: 5.4, go(f) {
+  // Bare bølger og pust. Så lyset, i en smal stripe, og så helt.
+  lids: { long: 6.6, go(f) {
+    const { x, z } = SHORE;
     const { bane } = f.game;
-    const [x, z] = [(bane.start().x + 0.5) * 2, (bane.start().y + 0.5) * 2];
-    f.me = f.hero({ x, z, heading: Math.PI + 0.5 });
-    f.stand(x + 2.1, z - 1.5, { x, z: z - 0.1 }, -0.24);
-    f.raise(bane.groundAt(x, z) + 0.8);
-  }, play(f, t, delta) {
-    f.island.bush.visible = false;
-    if (f.at(1.4)) f.hear('gisp', f.me ?? f.game.head, 1.1, 6);
-    f.me?.washed(delta, t, [1.5, 2.2], 2.9);
+    f.stand(x, z, { x: x - 5, z: z - 8 }, 0.5);
+    f.raise(bane.groundAt(x, z) + 0.28);
+    f.hear('bolge', { x, z: z + 5 }, 0.5, 9);
+  }, play(f, t) {
+    if (f.at(2.4)) f.hear('gisp', f.game.head, 0.8, 5);
+    if (f.at(3.1)) f.hear('bolge', { x: SHORE.x, z: SHORE.z + 4 }, 0.5, 9);
+    const open = 0.4 * smooth(t, 1.6, 2.3) * (1 - smooth(t, 2.7, 3.1)) + smooth(t, 3.6, 5);
+    f.dip = Math.max(f.dip, 1 - open);
   } },
-  cage: { long: 4.6, go(f) {
+  // En liten ape i vannkanten, og ingenting annet.
+  washed: { long: 8, go(f) {
+    const { bane } = f.game;
+    const { x, z } = TIDE;
+    f.me = f.hero({ x, z, heading: Math.PI + 0.35 });
+    f.stand(x + 2.6, z - 4.6, { x: x - 0.2, z }, -0.1);
+    f.raise(bane.groundAt(x + 2.6, z - 4.6) + 1.15);
+    f.hear('bolge', TIDE, 0.5, 9);
+  }, play(f, t, delta) {
+    if (f.at(1.9)) f.hear('gisp', f.me ?? f.game.head, 0.9, 9);
+    f.me?.washed(delta, t, [2, 2.8], 3.6);
+    if (f.at(5.4)) f.think('Where am I?', 2);
+  } },
+  // Bak ham: leiren, piggtråden og lyset som leter. Du hører motoren før du ser noe.
+  camp: { long: 5.6, go(f) {
+    const { bane } = f.game;
+    const { x, z } = SHORE;
+    f.me = f.hero({ x: x - 0.6, z: z - 1.8, heading: Math.PI + 0.25 });
+    f.stand(x + 0.7, z + 0.9, { x: x - 2.4, z: z - 11 }, 0.05);
+    f.raise(bane.groundAt(x, z) + 0.85);
+    f.truck();
+    f.motor(9, 0.35);
+  }, play(f, t, delta) {
+    if (!f.me) return;
+    f.motor(9 - t, 0.35 + 0.1 * t);
+    f.tones = { drone: 0.6 * smooth(t, 2.4, 5) };
+    f.me.to = t > 2.6 ? V(f.me.x - 9, f.me.y + 0.6, f.me.z - 3) : V(f.me.x - 2, f.me.y + 2.6, f.me.z - 9);
+    f.me.pose(delta, { mood: t > 2.6 ? 'horror' : 'scared' });
+    if (f.at(2.6)) f.think('Someone is coming!', 2);
+  } },
+  // Han løper til busken og drar bladene over seg.
+  hides: { long: 4.4, go(f) {
+    const { bane, sound } = f.game;
+    const { x, z } = BUSH;
+    f.me = f.hero({ x: x + 2.6, z: z + 1.2 });
+    f.stand(x + 1.8, z - 1.9, { x: x + 0.5, z: z + 0.2 }, -0.12);
+    f.raise(bane.groundAt(x + 1.8, z - 1.9) + 0.6);
+    f.leaves = true;
+    sound.prepare('blader');
+  }, play(f, t, delta) {
+    const { bush } = f.island;
+    const y = f.game.bane.groundAt(BUSH.x, BUSH.z);
+    const in_ = smooth(t, 0.2, 1.7);
+    f.motor(6 - t, 0.75);
+    f.tones = { drone: 0.7, rise: 0.4 * smooth(t, 1.5, 4.4), pulse: 1.3 };
+    if (f.me) { goes(f, delta, { x: BUSH.x + 2.6, z: BUSH.z + 1.2 }, BUSH, in_); f.me.pose(delta, { moving: in_ < 1, mood: 'horror' }); }
+    // Bladene løftes og faller ned over ham.
+    const up = smooth(t, 1.1, 1.6) * (1 - smooth(t, 2.0, 2.35));
+    bush.position.set(BUSH.x, y + 0.75 * up, BUSH.z);
+    if (f.at(1.2) || f.at(2.2)) f.hear('blader', BUSH, 1.3, 6);
+    // Frontlysene sveiper over busken.
+    if (t > 2.4) { f.arrival.along = 0.02 + 0.05 * smooth(t, 2.4, 4.4); f.drives(delta, true); }
+  } },
+  // Dine egne øyne, under bladene. Bilen kommer, og i buret bak sitter Pip.
+  passes: { long: 8.6, go(f) {
+    const { bane } = f.game;
+    const { x, z } = BUSH;
+    f.stand(x, z, { x: x - 1.2, z: z - 6 }, 0.02);
+    const floor = bane.groundAt(x, z);
+    f.raise(floor + 0.72);
+    f.island.bush.position.set(x, floor + 0.5, z);
+    f.island.bush.rotation.set(0, 0.1, 0);
+    f.leaves = true;
+    f.arrival.along = 0.1;
+    f.arrival.speed = 1.5;
+    f.arrival.stares = true;
+    f.arrival.said = new Set(['roper', 'ropte', 'tut']);
+  }, play(f, t, delta) {
+    // Motoren hoster og dør med buret rett foran deg. Da er det helt stille, og Pip ser på deg.
+    const { arrival, stalled } = f;
+    const { pip } = arrival;
+    if (stalled === undefined && pip && pip.x > BUSH.x - 0.75) { f.stalled = t; f.tone.still(SILENT); f.hear('motorhost', arrival, 1, 5); }
+    const dead = f.stalled !== undefined && t < f.stalled + SILENT;
+    if (dead) arrival.speed = 0;
+    f.drives(delta, dead);
+    if (f.at(1.2)) f.game.shudder?.(0.35, 1400);
+    f.tones = f.stalled === undefined ? { drone: 0.7, rise: 0.4 + 0.2 * t / 4, pulse: 1.6 } : dead ? {} : { drone: 0.8, rise: 0.8, pulse: 2 };
+    if (f.stalled === undefined) return;
+    if (dead) f.motor(0, 0);
+    if (!f.known && t > f.stalled + 0.9) { f.known = true; f.tone.play('sjimp-klynk2', f.tone.out, 0.7); }
+    if (!f.starts && !dead) { f.starts = true; f.hear('motorhost', arrival, 0.9, 5); f.game.shudder?.(0.35, 900); }
+    // Du kjenner ham igjen, men sier det ikke før det er mørkt.
+    if (!f.named && t > f.stalled + SILENT + 1.4) { f.named = true; f.think('PIP!', 1.6); }
+  } },
+  // Porten smeller igjen bak dem.
+  gate: { long: 5, go(f) {
+    const { bane } = f.game;
+    f.leaves = false;
+    f.stand(46.6, 48.2, { x: 44, z: 40 }, 0.02);
+    f.raise(bane.groundAt(46.6, 48.2) + 0.7);
+    f.arrival.along = 0.63;
+    f.arrival.speed = 3;
+    f.arrival.stares = false;
+  }, play(f, t, delta) {
+    f.drives(delta);
+    const { pip } = f.arrival;
+    if (f.at(1) && pip) f.hear('sjimp-skrik', pip, 1, 8);
+    if (f.arrival.along > 0.97) f.arrival.along = 0.97;
+    f.tones = t < 3.7 ? { drone: 0.7, rise: 0.8, pulse: 2 } : {};
+    if (f.at(3.7)) { f.arrival.dispose(); f.tone.brass(0.8); f.hear('porttung', { x: 44, z: 42 }, 1.3, 9); f.game.shudder?.(0.5, 200); }
+  } },
+  // Bare ansiktet hans. Først redd, og så ikke.
+  vows: { long: 4.6, go(f) {
+    const { bane } = f.game;
+    const { x, z } = BUSH;
+    f.me = f.hero({ x, z, heading: Math.PI });
+    f.stand(x + 0.45, z - 1.5, { x, z }, -0.08);
+    f.raise(bane.groundAt(x, z) + 0.62);
+    f.island.bush.position.y = bane.groundAt(x, z) + 1;
+    f.leaves = true;
+  }, play(f, t, delta) {
+    if (!f.me) return;
+    f.tones = { drone: 0.5 * smooth(t, 1.4, 3), pulse: 1 };
+    f.me.to = V(f.me.x + 5, f.me.y + 0.9, f.me.z - 8);
+    f.me.pose(delta, { mood: t < 2 ? 'sad' : 'brave', roll: 0.06 * (1 - smooth(t, 1.6, 2.4)) });
+    if (f.at(2.2)) f.think('We are getting\nhim out.', 2.1);
+  } },
+  cage: { long: 4.8, go(f) {
     const { cage, friends } = f.island;
     const [s, c] = [Math.sin(cage.heading), Math.cos(cage.heading)];
     f.stand(cage.x + 1.75 * s + 0.35 * c, cage.z + 1.75 * c - 0.35 * Math.abs(s), cage, -0.22);
     friends.caged = true;
     cage.lock.group.visible = false; // først når du står der selv
   }, play(f, t, delta) {
+    f.tones = {};
     if (f.at(0.1)) f.hear('kjetting', f.mate, 1.2, 4);
     if (f.at(1.0)) { f.mate.cry('sjimp-klynk2', 1.6); f.mate.begin('grope', { length: 9 }); }
     f.island.friends.update(delta);
-    if (f.at(1.2)) f.think('They locked him up.', 2.6);
+    if (f.at(1.4)) f.think('Three gates in the way.', 2.6);
   } },
-  key: { long: 3.6, go(f) {
+  key: { long: 3.8, go(f) {
     const { x, z } = f.key.home;
     const y = f.game.bane.groundAt(x, z);
     const from = [[0, 2], [1.4, 1.4], [-1.4, 1.4], [2, 0], [-2, 0]].map(([a, b]) => [x + a, z + b]).find(([a, b]) => f.game.bane.clearAt(a, b, 0.4)) ?? [x, z + 2];
@@ -48,21 +177,44 @@ const SHOTS = {
     f.raise(y + 0.95);
   }, play(f, t, delta) {
     f.key.mesh.rotation.y += delta * 1.1;
-    if (f.at(0.5)) f.think('We need a key.', 2.2);
+    if (f.at(0.5)) f.think('Find the three keys.', 2.6);
   } },
 };
 
 export class ShoreFilm extends Cuts {
-  // names er bildene som skal vises, i rekkefølge. clear er sant når det er lyst når filmen begynner.
-  constructor(game, island, names, done, clear = false) {
-    super(game, names.map((name) => SHOTS[name]), done, { clear });
-    Object.assign(this, { island, waited: 0 });
+  // names er bildene som skal vises, i rekkefølge.
+  constructor(game, island, names, done) {
+    super(game, names.map((name) => SHOTS[name]), done);
+    Object.assign(this, { island, waited: 0, leaves: false }); // leaves er om busken er med i bildet
+    island.world.door.visible = false; // portalen skjønner du ikke hva er ennå
     this.key = game.quest.items.find((i) => i.kind === 'nokkel' && i.id === 0);
-    game.sound.prepare('gisp', 'kjetting', 'sjimp-skrik', 'sjimp-klynk2');
+    game.sound.prepare('gisp', 'kjetting', 'sjimp-skrik', 'sjimp-klynk2', 'bolge', 'blader', 'motorhost', 'porttung');
+    this.tone = new FilmSound(game.sound);
     island.sheathe();
   }
 
-  get mood() { return { tension: 0.3, hunted: false }; }
+  // Lastebilen, som kjøres av filmen.
+  truck() { this.arrival ??= new Arrival(this.island); }
+
+  // Motoren høres fra venstre, så mange meter bak der bilen begynner.
+  motor(far, level) { const { arrival: a } = this; a.motor.set({ level, rate: 0.8, at: [a.x - far, 1, a.z] }); }
+
+  drives(delta, still = false) {
+    const { arrival: a, game } = this;
+    if (a.over) return;
+    a.time += delta;
+    if (!a.truck.root.visible) { a.truck.root.visible = true; game.cold = true; }
+    if (still) a.speed = 0;
+    a.drive(delta, { x: a.x - 3, z: a.z + 3 }); // ingen står i veien, og den kjører sakte
+    a.carry(delta, game.head);
+  }
+
+  play(delta) {
+    super.play(delta);
+    this.tone.update(delta, this.tones); // bunnen, tonen som stiger, og pulsen i bildet vi er i
+  }
+
+  get mood() { return { tension: 0.15, hunted: false }; }
 
   // Mørkt til apen og vaktene er der.
   ready(delta) {
@@ -75,6 +227,9 @@ export class ShoreFilm extends Cuts {
 
   dispose() {
     if (!this.over) this.mate?.leave();
+    this.arrival?.dispose();
+    this.tone.dispose();
+    this.island.world.door.visible = true;
     this.island.cage.lock.group.visible = true;
     super.dispose();
   }

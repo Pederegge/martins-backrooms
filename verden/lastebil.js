@@ -1,5 +1,4 @@
-// Lastebilen som kjører Pip inn i leiren mens du ligger i buskene på stranden. Du hører den før du ser den, og får tid til å gjemme deg.
-// Den venter med å kjøre til du er gjemt, men aldri lenge, så ingen blir stående fast. Etterpå er porten stengt igjen, og du må finne en nøkkel.
+// Lastebilen som kjører Pip inn i leiren mens du ligger i buskene på stranden. Den kjøres av filmen i strandfilm.js. Etterpå er porten stengt igjen.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { evenLight } from './helt.js';
@@ -8,10 +7,7 @@ import { Pile } from './ruinlys.js';
 const ROAD = [[14.6, 45.6], [20, 47], [27, 47.6], [33, 47.3], [39, 45.8], [43, 43.6], [44, 40.5], [44, 34.5]]; // fra venstre, forbi busken og gjennom den høyre porten
 const GATE = 1;                      // hvilken av de to portene i piggtråden den kjører gjennom
 const [SLOW, FAST] = [2.3, 3.4];     // meter i sekundet når den er rett ved deg, og ellers
-const EAGER = 46.5; // går du mot porten med en gang, venter den ikke, z i meter
-const [WARN, ASK, AGAIN, GOES] = [0.9, 3, 10, 17]; // sekunder: når du hører den, når du får vite at du kan gjemme deg, når du får vite det igjen, og når den kjører uansett
-const READY = 1;                     // så lenge du må ligge gjemt før den kommer
-const [BLOCKS, PATIENT] = [2.9, 5];  // står du i veien, stopper den så langt foran deg, og så lenge venter den
+const BLOCKS = 2.9;                  // står noen i veien, stopper den så langt foran dem
 const BED = 0.86;                    // høyden på lasteplanet
 const PEN = { z: -1.0, wide: 0.78, long: 0.86, high: 1.3 }; // buret: midten, halve bredden og lengden, og høyden
 const WHEELS = [[-1.55, 0.44], [1.5, 0.44]];
@@ -113,10 +109,9 @@ class Truck {
 }
 
 export class Arrival {
-  // Banen er i ro mens dette varer. done kalles når bilen er inne i leiren.
-  constructor(island, done) {
+  constructor(island) {
     const { game } = island;
-    Object.assign(this, { island, game, done, time: 0, along: 0, rolled: 0, kept: 0, stuck: 0, speed: 0, over: false, said: new Set() });
+    Object.assign(this, { island, game, time: 0, along: 0, rolled: 0, speed: 0, over: false, said: new Set() });
     this.road = new THREE.CatmullRomCurve3(ROAD.map(([x, z]) => V(x, 0, z)), false, 'centripetal');
     this.long = this.road.getLength();
     this.truck = new Truck(island.group, island.world.mats.iron, (x, z) => island.bane.earth(x, z));
@@ -124,37 +119,9 @@ export class Arrival {
     game.sound.prepare('motorhost', 'kjetting', 'sjimp-klynk2', 'sjimp-skrik');
     [this.x, , this.z] = this.road.getPointAt(0).toArray();
     this.motor = game.sound.hold('motor', [this.x - 14, 1, this.z], { reach: 7 });
-    this.far = 14; // hvor langt bak det første stedet den høres, mens den kommer nærmere
   }
 
   once(name, when) { if (!when || this.said.has(name)) return false; this.said.add(name); return true; }
-
-  think(text, seconds) {
-    if (this.game.mate) this.game.mate.must = text; // Mango sier det høyt
-    this.game.say(text, seconds);
-  }
-
-  update(delta) {
-    const { game, island, truck } = this;
-    if (this.over || game.light) return;
-    this.time += delta;
-    const { time } = this;
-    const { head } = game;
-    for (const g of island.guards) g.root.visible = g.fan.mesh.visible = false;
-    if (this.once('hører', time > WARN)) this.think('Someone is coming!', 2);
-    if (this.once('gjem', time > ASK && !island.owned)) game.say('Hide in the bush!', 4);
-    if (this.once('igjen', time > AGAIN && !island.covered)) game.say(!island.owned ? 'Hide in the bush!' : game.inVR ? 'Duck down!' : 'Hold C to hide!', 4);
-    this.kept = island.covered ? this.kept + delta : 0;
-    if (!this.going) {
-      this.far = Math.max(5, this.far - delta * 0.9);
-      this.motor.set({ level: 0.5 + 0.5 * smooth(time, 0, 5), rate: 0.8, at: [this.x - this.far, 1, this.z] });
-      if (time > ASK && (this.kept > READY || time > GOES || head.z < EAGER)) { this.going = true; truck.root.visible = true; game.cold = true; }
-      return;
-    }
-    this.drive(delta, head);
-    this.carry(delta, head);
-    if (this.along > 0.9 || head.z < 41.5 || this.stuck > PATIENT) this.finish();
-  }
 
   drive(delta, head) {
     const { game, island, truck, road } = this;
@@ -164,7 +131,6 @@ export class Arrival {
     const ahead = dx * way.x + dz * way.z;
     const blocked = ahead > 0 && ahead < 2.7 + BLOCKS && Math.abs(dx * way.z - dz * way.x) < 1.6;
     if (blocked && this.once('tut', true)) game.sound.from('horn', [at.x, 1.4, at.z], { level: 0.8, rate: 1.5, reach: 6 });
-    this.stuck = blocked ? this.stuck + delta : 0;
     const want = blocked ? 0 : SLOW + (FAST - SLOW) * smooth(Math.hypot(dx, dz), 5, 11);
     this.speed += clamp(want - this.speed, -6 * delta, 2.5 * delta);
     this.along = Math.min(1, this.along + (this.speed * delta) / this.long);
@@ -198,22 +164,15 @@ export class Arrival {
     const beside = V(head.x - at.x, 0, head.z - at.z);
     const far = beside.length();
     // Han vender seg mot siden du er på når bilen er nær.
-    const face = far < 9 ? Math.atan2(beside.x, beside.z) + 0.25 * Math.sin(this.time * 1.7) : truck.root.rotation.y + Math.PI;
+    const face = far < 9 ? Math.atan2(beside.x, beside.z) + (this.stares ? 0 : 0.25 * Math.sin(this.time * 1.7)) : truck.root.rotation.y + Math.PI;
     chimp.heading += clamp(Math.atan2(Math.sin(face - chimp.heading), Math.cos(face - chimp.heading)), -3 * delta, 3 * delta);
     Object.assign(chimp, { x: at.x, z: at.z, ground: at.y });
     chimp.root.visible = true;
     const hold = (s) => mate.at(s * 0.22, 0.72 + 0.03 * Math.sin(this.time * 6 + s), 0.55);
-    const turn = 0.5 * Math.sin(this.time * 1.4);
+    const turn = this.stares ? 0 : 0.5 * Math.sin(this.time * 1.4); // stares er når han har fått øye på deg
     chimp.update(delta, head, { nod: V(0, turn, 0), mood: 'scared', hands: { L: hold(1), R: hold(-1) } });
     if (this.once('roper', far < 9)) { game.sound.from('sjimp-klynk2', [at.x, at.y + 0.5, at.z], { level: 1.5, reach: 5 }); }
-    if (this.once('ser', far < 6.5)) this.think('There is Pip!', 1.8);
     if (this.once('ropte', this.along > 0.66)) { game.sound.from('sjimp-skrik', [at.x, at.y + 0.5, at.z], { level: 1.1, reach: 6 }); }
-  }
-
-  finish() {
-    if (this.over) return;
-    this.dispose();
-    this.done();
   }
 
   dispose() {
