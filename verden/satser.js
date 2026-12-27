@@ -102,7 +102,7 @@ export const weekLeft = (now = Date.now()) => ((weekOf(now) + 1) * 7 - 3) * DAY 
 
 // Dagens utfordring er lik for alle. score gjør en runde om til ett tall, der mest er best, og top er mer enn noen kan få.
 export const DAILY = [
-  { key: 'kokos', name: 'Coconut throw', score: (r) => r.score, unit: 'points', top: 6000 },
+  { key: 'kokos', name: 'Coconut throw', score: (r) => r.score, unit: 'points', top: 12000 },
   { key: 'gladiator', name: 'Gladiator', score: (r) => r.felled, unit: 'beaten', top: 900 },
   { key: 'tennis', name: 'Treetop Tennis', score: (r) => r.score, unit: 'points', top: 3000 },
   { key: 'monsteret', name: 'Be the monster', score: (r) => r.score, unit: 'points', top: 600 },
