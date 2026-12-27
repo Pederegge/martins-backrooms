@@ -31,7 +31,7 @@ const WORDS = {
 const THOUGHTS = { 'You can not move.': 'I can not move.', 'Your legs ...': 'My legs ...' };
 // Beskjeder fra selve spillet, og replikker fra andre, sies ikke av papegøya.
 const NOT_MINE = /^“|^Help me!$| to skip$|^You are the OWNER|^Name tag|did not load|^Look up and push|^V up, C down/;
-// Mango sier det som forklarer noe, og bare første gang på denne enheten. Resten er stille tekst: tall, navn, og alt du har hørt før.
+// Mango sier det som forklarer noe, og bare første gang på denne enheten. Resten står også i bobla til Mango, men uten lyd, så det ikke blir mas. Bare poengene er tekst for seg selv.
 const HELPS = /\b(find|follow|look|stay|swim|hide|throw|shoot|swing|pull|take|climb|open|keep|free|squeeze|grab|eat|get|steer|dodge|duck|click|hold|touch|protect|save|run to|hit|use|press|space|needs?|remember|locked in|one house|that is you|going down|sleeps|know where|found you|lost|trap|home|catch|wait|back to)\b/i;
 const SCORE = /[+-]\d|points/;
 const HEARD = 'chimps.mango';          // det den har forklart
@@ -43,8 +43,9 @@ const DANGER = /\bRUN\b|HOLD ON|Hurry|^Shock/;
 export function voiceOf(text, game) {
   if (!COMPANION || NOT_MINE.test(text) || game.quest?.chapter?.disguised) return { who: null, text };
   if (THOUGHTS[text]) return { who: 'deg', text: THOUGHTS[text] };
-  if (game.mate && !game.mate.wants(text)) return { who: null, text };
-  return { who: 'fugl', text: WORDS[text] ?? text.replace('\nYou are alone.', '\nIt is just us now.') };
+  const said = WORDS[text] ?? text.replace('\nYou are alone.', '\nIt is just us now.');
+  if (game.mate && !game.mate.wants(text)) return SCORE.test(text) ? { who: null, text } : { who: 'fugl', text: said, soft: true };
+  return { who: 'fugl', text: said };
 }
 
 const [SMALL, SIZE] = [0.38, 0.62];    // på skulderen, og når den snakker. Modellen er en halv meter høy
@@ -285,10 +286,11 @@ export class Companion {
   }
 
   // Tegner bobla. Svarer nei når teksten ikke er papegøyas eller dine tanker, og da tegnes den som før.
-  tell(pen, { who, text }) {
+  tell(pen, { who, text, soft = false }) {
     this.seen.value.set(9999, 9999, 9999, 0);
     this.lines = null;
     this.who = who;
+    this.soft = soft;
     if (!who) return false;
     const lines = text.split('\n');
     const mine = who === 'fugl';
@@ -325,6 +327,8 @@ export class Companion {
       pen.restore();
     });
     if (!mine) return true;
+    this.perch = [((left + 78) / WIDE - 0.5) * 1.1, (tall / 2 / TALL) * 0.275];
+    if (soft) { Object.assign(this, { excited: false, danger: false, chat: 0 }); return true; }
 
     // Er det fare, eller har du nettopp hørt det samme, står alt der med en gang.
     const { game } = this;
@@ -332,7 +336,6 @@ export class Companion {
     const again = text === this.last && this.time - this.said < 25;
     Object.assign(this, { last: text, said: this.time, spoke: this.time, spoken: 0, letters: text.replace('\n', '').length, danger });
     this.excited = text.includes('!') || danger;
-    this.perch = [((left + 78) / WIDE - 0.5) * 1.1, (tall / 2 / TALL) * 0.275];
     this.chat = danger || again ? 0 : this.letters / LETTERS;
     if (this.chat) {
       this.lines = lines.map((line, i) => ({ start: (WIDE - widths[i] * squeeze) / 2, at: Array.from({ length: line.length + 1 }, (_, k) => pen.measureText(line.slice(0, k)).width * squeeze) }));
@@ -508,7 +511,8 @@ export class Companion {
       this.write();
     }
     const cast = !game.scare && !game.quest?.finale?.alone && !(trip && trip.kind !== 'slutt' && !game.note.visible);
-    const speaks = this.who === 'fugl' && note.visible && game.noteLeft > FLIGHT * 0.6;
+    const speaks = this.who === 'fugl' && note.visible && game.noteLeft > FLIGHT * 0.6
+      && !(this.soft && (game.beckon ?? game.quest?.help?.lead)); // viser den vei, blir den der den er
     this.out = clamp(this.out + (speaks ? delta : -delta) / FLIGHT, 0, 1);
     // På skulderen sitter den bare når du styrer deg selv, og ikke når du er gjort om til en ting.
     const rests = !trip || Boolean(trip.free);

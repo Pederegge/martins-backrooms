@@ -13,6 +13,7 @@ const AWAY = 1.35;                  // så langt foran deg, i meter
 const APART = 1.2;                  // så langt går du mellom hvert trygge sted som huskes
 const BACK = 3.5;                   // så langt unna må det trygge stedet være
 const KEPT = 24;
+const TRIED = 5;                    // sekunder du går mot noe før du får vite om menyen
 const DOWN = 0.6;                   // så mye må stikka bikkes
 
 const [aim, side] = [new THREE.Vector3(), new THREE.Quaternion()];
@@ -59,7 +60,7 @@ export class PauseMenu {
     if (!on) { mesh.removeFromParent(); return; }
     this.list = this.choices();
     this.at = 0;
-    this.held = { fire: true, stick: true }; // det som er nede fra før, teller ikke
+    Object.assign(this.held, { fire: true, stick: true, pointing: false }); // det som er nede fra før, teller ikke
     game.scene.add(mesh);
     aim.set(game.forward.x, 0, game.forward.z);
     if (aim.lengthSq() < 0.01) aim.set(0, 0, -1);
@@ -166,6 +167,15 @@ export class PauseMenu {
     if (last && Math.hypot(last.x - x, last.z - z) < APART) return;
     crumbs.push({ x, z, low: body.position.y });
     if (crumbs.length > KEPT) crumbs.shift();
+  }
+
+  // Prøver du å gå uten å komme noen vei, sier Mango hvordan du kommer løs.
+  pushes(delta, tries, moved) {
+    const { game } = this;
+    this.held.up = tries && moved < 0.15 * delta ? (this.held.up ?? 0) + delta : Math.max(0, (this.held.up ?? 0) - 2 * delta);
+    if (this.held.up < TRIED || game.scare || game.trip) return;
+    this.held.up = -30;
+    game.say(`Stuck? Press ${game.inVR ? 'Y' : 'P'}\nand pick I'M STUCK.`, 6);
   }
 
   forget() { this.crumbs.length = 0; }

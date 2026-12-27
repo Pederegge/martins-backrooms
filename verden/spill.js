@@ -1170,6 +1170,7 @@ export class Game {
     }
 
     this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
+    const [fromX, fromZ] = [this.head.x, this.head.z];
     const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.collide(this.head.x + dx, this.head.z + dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
     // Traff du en vegg, mister du farten inn i den.
@@ -1197,6 +1198,7 @@ export class Game {
     if (!still) {
       this.water.feel(delta, this);
       if (!this.trip && !flying && !swung && (swimming || Math.abs(this.low - this.baseAt(fixed.x, fixed.z)) < 0.05)) this.menu.walked(fixed);
+      this.menu.pushes(delta, move.length() > 0.5 && !swung && !this.seated, Math.hypot(fixed.x - fromX, fixed.z - fromZ));
       if (!free) this.lookForTrips(fixed.x, fixed.z, this.slings?.hanging || this.low > this.baseAt(fixed.x, fixed.z) + (flying ? 0.3 : 0.12));
     }
   }
