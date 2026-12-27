@@ -175,7 +175,7 @@ export class PauseMenu {
     this.held.up = tries && moved < 0.15 * delta ? (this.held.up ?? 0) + delta : Math.max(0, (this.held.up ?? 0) - 2 * delta);
     if (this.held.up < TRIED || game.scare || game.trip) return;
     this.held.up = -30;
-    game.say(`Stuck? Press ${game.inVR ? 'Y' : 'P'}\nand pick I'M STUCK.`, 6);
+    game.say(`Stuck? ${game.inVR ? 'Click the right stick' : 'Press P'}\nand pick I'M STUCK.`, 6);
   }
 
   forget() { this.crumbs.length = 0; }
@@ -188,6 +188,7 @@ export class PauseMenu {
     while (crumbs.length && !spot) { const c = crumbs.pop(); if (Math.hypot(c.x - x, c.z - z) >= BACK) spot = c; }
     if (!spot) { this.home(); return; }
     const turn = Math.atan2(-game.forward.x, -game.forward.z);
+    game.quest.chapter?.calm?.(); // det som jager deg, mister deg av syne
     game.startTrip('hjem', { x: spot.x / CELL - 0.5, y: spot.z / CELL - 0.5, turn: -turn / (Math.PI / 2), again: true });
   }
 
