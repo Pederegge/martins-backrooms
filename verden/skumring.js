@@ -11,8 +11,8 @@ const QUIET = 0.22;
 
 export class Dusk {
   constructor(quest) {
-    const { lobby, menu, best } = quest;
-    Object.assign(this, { quest, game: quest.game, lobby, dark: 1, look: 0, seen: new Set(), items: [], roots: [lobby.group, menu?.mesh, best?.mesh].filter(Boolean) });
+    const { lobby } = quest;
+    Object.assign(this, { quest, game: quest.game, lobby, dark: 1, look: 0, shows: null, seen: new Set(), items: [], roots: [lobby.group] });
     this.collect();
   }
 
@@ -21,12 +21,12 @@ export class Dusk {
 
   // Finner alt som lyser av seg selv, og hvor det henger. Noe kommer først når fila er lastet, så den leter flere ganger.
   collect() {
-    const { lobby, seen, items } = this;
+    const { lobby, quest, seen, items } = this;
     for (const root of this.roots) {
       root.updateWorldMatrix(true, true);
       root.traverse((o) => {
-        if (!o.isMesh || o === lobby.mirror.mesh) return;
-        for (let p = o; p; p = p.parent) if (p === lobby.gate) return;
+        if (!o.isMesh || o === lobby.mirror.mesh || o === lobby.signs?.mesh) return;
+        for (let p = o; p; p = p.parent) if (p === lobby.gate || p === quest.gates?.group) return; // portalene demper seg selv
         for (const m of [o.material].flat()) {
           if (seen.has(m)) continue;
           seen.add(m);
@@ -49,7 +49,8 @@ export class Dusk {
     this.look -= delta;
     if (this.look < 0) { this.look = 1; this.collect(); }
     for (const item of this.items) {
-      const far = Math.max(0, Math.hypot(item.at.x - head.x, item.at.z - head.z) - item.wide * 0.6);
+      const near = ({ x, z }) => Math.max(0, Math.hypot(item.at.x - x, item.at.z - z) - item.wide * 0.6);
+      const far = Math.min(near(head), this.shows ? near(this.shows) : Infinity); // det Mango viser deg, våkner også
       const goal = item.wide > WIDE ? ASLEEP * 2 : ASLEEP + (1 - ASLEEP) * (1 - THREE.MathUtils.smoothstep(far, NEAR, FAR));
       item.level += (goal - item.level) * Math.min(1, delta * 4);
       item.light.copy(item.was).multiplyScalar(item.level);

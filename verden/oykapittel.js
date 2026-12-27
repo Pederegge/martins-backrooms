@@ -16,6 +16,7 @@ import { keepsake } from './pynt.js';
 import { Throwing } from './kast.js';
 import { Radar, Ways, leafBush } from './leir.js';
 import { GUARDS, HUNT, RELIEF, SEEN } from './lett.js';
+import { rules } from './nivaa.js';
 import { AimFilm, Console } from './peilefilm.js';
 import { Gates } from './porter.js';
 import { beat } from './ror.js';
@@ -520,7 +521,7 @@ export class Island {
 
     if (!this.alarm) {
       const before = this.level;
-      this.level = clamp(this.level + (much ? much * SEEN * 0.75 / (1 + KINDER * Math.min(4, this.caught ?? 0)) : -0.45) * delta, 0, 1);
+      this.level = clamp(this.level + (much ? much * SEEN * rules().seen * 0.75 / (1 + KINDER * Math.min(4, this.caught ?? 0)) : -0.45) * delta, 0, 1);
       // Halvveis oppdaget: den som ser deg, går bort for å sjekke.
       if (saw && before < 0.45 && this.level >= 0.45) saw.hear(head);
       if (before < 0.12 && this.level >= 0.12) { game.shudder(0.35, 80); if (this.time - (this.heard ?? -99) > QUIET) { this.heard = this.time; game.sound.once('spenn'); } if (!this.spotted) { this.spotted = true; game.say('Get behind a wall!', 4); } }

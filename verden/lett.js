@@ -1,4 +1,6 @@
 // Hvor lett spillet er. Alt som gjelder tid, liv, luft og hvor mange monstre det er, står her på ett sted.
+import { pick } from './valg.js';
+
 // Banene i den rekkefølgen de kommer. Det er enkelt i starten, og hver bane er litt vanskeligere enn den forrige.
 export const ORDER = ['martins-kart', 'havet', 'bum', 'ruinbyen', 'storm', 'oya', 'kopiene', 'arena', 'romskip'];
 // Hvor langt ut i spillet banen er, fra 0 til 1. Kart som ikke er med i historien, ligger midt i.
@@ -55,7 +57,7 @@ export const REACH = { 'martins-kart': { apart: 9, zones: [[8, 15], [28, 52], [5
 // Be the monster. En omgang er rounds runder, og plans er rundene etter tur: hvor mange som er monster fra starten, sekundene, og hvor fort apene løper.
 // walk, chase, sight, stamina og sniff er for apene som er monstre. patience er sekunder før de lukter deg bak et forheng, nose hvor ofte de velger stedet ditt, og every hvor mange andre steder de tar først.
 export const CATCH = {
-  rounds: 4, apes: 5, most_bodies: 2,
+  get rounds() { return pick('monsteret', 'rounds'); }, apes: 5, most_bodies: 2,
   pick: { first: 30, next: 18, all: 1.5 }, head: 12, after: 4, show: 25, // sekunder til å velge, til å gjemme seg, før neste runde, og med vinneren på skjermen
   points: { take: 15, all: 20, safe: 15, second: 0.5 },                  // for hver du tar, for å ta alle, for å klare hele runden, og for hvert sekund du ikke er tatt
   plans: [
@@ -72,8 +74,7 @@ export const CATCH = {
 
 // De uendelige gangene. floors er hvor mange monstre og hvilke slag det er på hver etasje, og siste linje gjelder videre nedover.
 export const DEEPER = {
-  lives: 3,
-  time: 100,                                                      // sekunder på klokka når du begynner
+  get time() { return pick('uendelig', 'time'); },                // sekunder på klokka når du begynner. Livene står i valg.js
   bonus: (floor) => Math.max(28, 72 - 5 * floor),                // og så mange du får når du kommer ned hit
   points: { floor: 25, banana: 5, gold: 50 },                     // og ett for hvert sekund du holder ut
   bunches: (floor) => Math.min(11, 5 + floor),                    // klaser med bananer
@@ -92,7 +93,7 @@ export const DEEPER = {
 // Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS, og bossene står i monstre/bosser.js.
 // brood er de små som kommer opp rundt dem underveis, se monstre/yngel.js. danger og pace er hvor farlige og hissige de er.
 export const BOSSES = {
-  lives: 5, power: 1, rest: 6,
+  power: 1, rest: 6, // livene står i valg.js
   order: [
     { kind: 'golemboss', name: 'The rock', danger: 0.1, brood: { kind: 'smaastein', first: 14, every: 12, most: 1 }, pace: { pause: 0.75 }, prize: 'sverddel' },
     { kind: 'sagboss', name: 'The saw', danger: 0.15, brood: { kind: 'liten', first: 12, every: 11, most: 1 }, pace: { pause: 0.6 }, prize: 'evne' },
@@ -114,7 +115,7 @@ export const BOSSES = {
 
 // Kokosnøttkastingen. Runden er lik hver gang, så poengene kan sammenlignes. Tallene i par går fra starten av runden til slutten.
 export const COCONUTS = {
-  time: 60, apes: 3,
+  get time() { return pick('kokos', 'time'); }, get apes() { return pick('kokos', 'apes'); },
   points: { red: 10, blue: 20, gold: 50, barrel: 20, middle: 10 }, middle: 0.34, // middle er midten av skiva: hvor stor den er, og hva den gir ekstra
   streak: 3, most: 5,          // så mange treff på rad gir ett trinn til, og så mye kan poengene ganges med
   up: [4, 6], life: [7, 4.6], moving: [0.12, 0.6], blast: 5.5, // blinker framme, hvor lenge de står, hvor mange som beveger seg, og hvor langt tønna når
@@ -127,7 +128,7 @@ export const COCONUTS = {
 // seekers er hvor mange aper som leter mens du gjemmer deg, hiders hvor mange som gjemmer seg mens du leter, head sekunder til å gjemme seg,
 // sharp hvor fort de legger merke til noe, og run farten når de har sett deg.
 export const DISGUISES = {
-  apes: 5, hearts: 3,
+  apes: 5,               // hjertene står i valg.js
   rounds: [
     { you: 'hide', seekers: 2, head: 22, time: 50, sharp: 1.1, run: 1.6 },
     { you: 'seek', hiders: 4, head: 9, time: 100, sly: 0.3 },
@@ -144,7 +145,7 @@ export const DISGUISES = {
 export const DUEL_NAME = 'Gun Ape PvP';
 // Alle mot alle. Tidene er i sekunder, avstandene i meter, og liv og skade i hjerter.
 export const DUEL = {
-  bots: 3, time: 240, health: 4,
+  get bots() { return pick('duell', 'apes'); }, get time() { return pick('duell', 'time'); }, health: 4,
   heal: { after: 6, speed: 0.6 }, bananas: 3,   // så lenge etter et treff du begynner å bli bedre, og hva bananene gir
   safe: 2.6, away: 4.5, quick: 4,                 // urørlig når du kommer inn, borte når du er dunket, og så tett må to dunk være for å telle som to på rad
   harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 3, pil: 3, granat: 4, skjold: 1 }, self: 0.5,

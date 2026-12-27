@@ -52,9 +52,27 @@ function bake({ position: p, normal: n, tint }, light) {
 }
 
 // De høye stedene: et gulv av planker på bjelker, ramper opp til det og rekkverk rundt.
-export function decking(decks, fences, light, map, slopes = []) {
+// Loftene står på stolper, og under dem er det litt mørkere. steel er for romskipet, og flat er sant der gulvet er flatt.
+export function decking(decks, fences, light, map, slopes = [], lofts = null, { steel = false, flat = false } = {}) {
   const pile = new Pile();
-  const [wood, beam, edge] = [[1.05, 0.9, 0.66], [0.62, 0.5, 0.36], [0.45, 1.05, 0.8]];
+  const [wood, beam, edge] = steel ? [[0.62, 0.76, 0.86], [0.36, 0.44, 0.52], [1.25, 0.8, 0.2]] : [[1.05, 0.9, 0.66], [0.62, 0.5, 0.36], [0.45, 1.05, 0.8]];
+  for (const l of lofts?.list ?? []) {
+    for (const i of l.cells) {
+      const [x, y] = [i % 32, Math.floor(i / 32)];
+      for (const [a, b] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) pile.box([(x + a) * 2, l.high - 0.1, (y + b) * 2], [0.985, 0.2, 0.985], { tint: (a === b) === ((x + y) % 2 > 0) ? wood : wood.map((c) => c * 0.88), scale: 0.5 });
+      pile.box([(x + 0.5) * 2, l.high - 0.25, (y + 0.5) * 2], [2, 0.1, 0.14], { tint: beam, scale: 0.5 });
+    }
+    for (const { x, y, dx, dy, foot, high } of l.ramps) {
+      const at = (u, v, up) => [(x + 0.5) * 2 + dx * (v - 1) + dy * u, up, (y + 0.5) * 2 + dy * (v - 1) - dx * u];
+      const n = 14;
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [4 * i / n, 4 * (i + 1) / n - 0.02];
+        const up = (v) => foot + 0.012 + (high - foot - 0.012) * v / 4;
+        pile.quad(at(1, a, up(a)), at(-1, a, up(a)), at(-1, b, up(b)), at(1, b, up(b)), i % 2 ? wood : wood.map((c) => c * 0.84), null, 0.5);
+      }
+    }
+  }
+  for (const { x, z, low, high } of lofts?.posts ?? []) pile.box([x, (low + high) / 2, z], [0.2, high - low, 0.2], { tint: beam, scale: 0.5, under: false });
   for (const { x, y, w, h, high, ramps, low = 0 } of decks) {
     const [mid, tall] = [(high + low) / 2, high - low];
     // I biter, så lyset fra lampene blir jevnt.
@@ -83,7 +101,13 @@ export function decking(decks, fences, light, map, slopes = []) {
     for (const [z, a, b] of [[z0, x1, x0], [z1, x0, x1]]) pile.quad([a, h0, z], [b, h0, z], [b, b === x1 ? h1 : h0, z], [a, a === x1 ? h1 : h0, z], beam, null, 0.5);
   }
   bake(pile, light);
-  return pile.mesh(lit(map, { pale: 0.35, bright: 3 }));
+  const mesh = pile.mesh(lit(map, { pale: steel ? 0.85 : 0.35, bright: 3 }));
+  const shaded = flat ? lofts.list.flatMap((l) => l.rects) : [];
+  if (!shaded.length) return mesh;
+  const dark = new THREE.Mesh(look.join(shaded.map(([x, y, w, h]) => new THREE.PlaneGeometry(w * 2, h * 2).rotateX(-Math.PI / 2).translate((x + w / 2) * 2, 0.014, (y + h / 2) * 2))), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  const group = new THREE.Group();
+  group.add(dark, mesh);
+  return group;
 }
 
 // --- Kassene ---
@@ -146,6 +170,12 @@ export function banana(pile, matrix, tint = [2.1, 1.5, 0.22]) {
 // En kniv, et blad eller et skaft fra a til b, langs z.
 const long = (p, at, a, b, r, tint, end) => p.add(new THREE.CylinderGeometry(end ?? r, r, a - b, 10).rotateX(-Math.PI / 2), at.clone().multiply(M().makeTranslation(0, 0, (a + b) / 2)), tint);
 
+const cells = (p, tint) => {
+  for (const [x, z] of [[-0.12, 0.03], [0.12, 0.03], [0, -0.09]]) {
+    p.tube([x, -0.1, z], [x, 0.14, z], 0.062, tint, 14);
+    for (const y of [-0.12, 0.16]) p.tube([x, y - 0.025, z], [x, y + 0.025, z], 0.072, [0.35, 0.37, 0.42], 14);
+  }
+};
 export const SHAPES = {
   // En ammokasse med tre lysende patroner.
   ammo: (p) => {
@@ -153,6 +183,10 @@ export const SHAPES = {
     p.box([0, 0.085, 0], [0.37, 0.04, 0.25], { tint: [0.24, 0.42, 0.5], scale: 0.4 });
     for (const x of [-0.1, 0, 0.1]) { p.tube([x, 0.09, 0], [x, 0.2, 0], 0.036, [0.5, 1.6, 2.6], 10); p.add(new THREE.SphereGeometry(0.036, 10, 6), M().makeTranslation(x, 0.2, 0), [0.9, 2.2, 3]); }
   },
+  // Patronene med ild, strøm og syre, på skytebanen.
+  ild: (p) => cells(p, [3.2, 0.9, 0.12]),
+  strom: (p) => cells(p, [1.5, 0.8, 3.4]),
+  syre: (p) => cells(p, [0.7, 2.8, 0.3]),
   nuts: (p) => { for (const [x, y, z] of [[-0.1, -0.06, 0.04], [0.11, -0.06, 0.02], [0, 0.11, 0]]) { p.add(nut(), M().makeTranslation(x, y, z), [0.85, 0.5, 0.27], 0.4); p.tube([x, y + 0.1, z], [x + 0.03, y + 0.18, z], 0.014, [2, 1.6, 1], 6); p.add(new THREE.SphereGeometry(0.026, 7, 5), M().makeTranslation(x + 0.03, y + 0.19, z), [3.4, 1.2, 0.25]); } },
   bananas: (p) => { for (const a of [-0.5, 0, 0.5]) banana(p, M().makeRotationY(a).multiply(M().makeRotationX(0.5 * a)).multiply(M().makeTranslation(0, 0.05 * Math.cos(a), 0.05 * a))); },
   bazooka: (p) => {
@@ -223,23 +257,22 @@ export const SHAPES = {
   },
   gull: (p) => goldNut(p, M().makeScale(1.35, 1.35, 1.35), [1.35, 0.72, 0.07]),
 };
-const HALO = { ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
+const HALO = { ild: [0.8, 0.25, 0.05], strom: [0.4, 0.2, 0.9], syre: [0.2, 0.7, 0.1], ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
 // Høye ting må stå litt annerledes over gulvet enn de små.
 const STANDS = { hammer: [0.2, 0.62], sword: [0.36, 1.05], bow: [0.55, 0.9], spears: [0.62, 0.8], shield: [0.55, 1.05] };
 
 export class Pickups {
-  // floor svarer med høyden på gulvet.
-  constructor(group, spots, light, map, floor) {
+  constructor(group, spots, light, map) {
     Object.assign(this, { group, light, time: 0 });
     this.list = spots.map((spot) => {
-      const base = floor(spot.x, spot.z);
+      const base = spot.y;
       const mesh = this.shape(spot.kind, map);
       mesh.material.uniforms.uLit.value.set(...lightAt(light, spot.x, base + 0.6, spot.z)).addScalar(0.35);
       group.add(mesh);
       return { spot, mesh, base, size: 1 };
     });
     // Skinnet rundt alle sammen er ett kall.
-    this.halos = look.billboards(spots.map(({ kind, x, z }) => ({ place: [x, floor(x, z) + 0.5, z, 0], size: [1.3, 1.3], tint: [...HALO[kind], 0] })), look.halo());
+    this.halos = look.billboards(spots.map(({ kind, x, y, z }) => ({ place: [x, y + 0.5, z, 0], size: [1.3, 1.3], tint: [...HALO[kind], 0] })), look.halo());
     group.add(this.halos);
     // Gullkokosnøtten, og skinnet som synes gjennom veggene.
     this.gold = this.shape('gull', map, { pale: 0.35, bright: 1.3, glow: 0.12, shine: 0.6 });
@@ -536,7 +569,7 @@ export class Sign {
     write(pen, DUEL_NAME.toUpperCase(), 512, 118, 132, GOLD, { align: 'center', weight: 900 });
     write(pen, 'EVERY APE FOR ITSELF', 512, 224, 48, DIM, { align: 'center', weight: 700 });
     write(pen, vr ? 'SHOOT ME TO START' : 'CLICK ME TO START', 512, 346, 82, ON, { align: 'center', weight: 900 });
-    write(pen, vr ? 'LEFT TRIGGER   HOLD FOR A BIG SHOT' : 'RIGHT CLICK SHOOTS   HOLD FOR A BIG SHOT', 512, 434, 38, '#7fd8ff', { align: 'center', weight: 700 });
+    write(pen, vr ? 'LEFT TRIGGER   HOLD FOR A BIG SHOT' : 'CLICK SHOOTS   HOLD FOR A BIG SHOT', 512, 434, 38, '#7fd8ff', { align: 'center', weight: 700 });
     write(pen, leader ? `LEADER ${leader.who} ${leader.text}` : best ? `BEST ${best}` : 'MOST BONKS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700 });
     this.map.needsUpdate = true;
   }

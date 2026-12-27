@@ -1,4 +1,4 @@
-// Tavla i lobbyen der du åpner et rom eller taster koden til en venn. Den henger ved portalen, og bare når rommene er åpne, se rom.js.
+// Tavla i lobbyen der du åpner et rom eller taster koden til en venn. Den henger til høyre for speilet, og bare når rommene er åpne, se rom.js.
 import * as THREE from 'three';
 import { Buttons } from './knapper.js';
 import * as look from './flater.js';

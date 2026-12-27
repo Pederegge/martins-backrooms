@@ -5,6 +5,7 @@ import { live, wear } from './pynt-paa.js';
 import { HandTrail } from './haandspor.js';
 import { Pops } from './plusser.js';
 import { Collector } from './samler.js';
+import { styled } from './stil.js';
 
 export class Outfit {
   constructor(game) { this.game = game; }
@@ -16,9 +17,9 @@ export class Outfit {
     (this.collector ??= new Collector(game)).update(delta); // til samleboka i lobbyen
     const { me } = game;
     if (!me) return;
-    const mine = worn();
+    const mine = { ...worn(), style: styled() };
     const crowned = Boolean(me.crowned?.on);
-    const key = `${Object.values(mine)} ${Boolean(me.hat)} ${crowned}`;
+    const key = `${JSON.stringify(mine)} ${Boolean(me.hat)} ${crowned}`;
     if (me.wearing !== key) { // ny kropp, eller noe annet på
       me.wearing = key;
       wear(me, mine, { hatted: Boolean(me.hat), crowned });

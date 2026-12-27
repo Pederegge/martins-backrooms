@@ -9,12 +9,16 @@ import * as look from './flater.js';
 import { bonus, did } from './oppgaver.js';
 import { BLOCKS } from './sofakrok.js';
 import { DIM, ON, blank, write } from './teknikk.js';
+import { HALL, OPENING, WARDROBE } from './plantegning.js';
 
-const ROOM = { min: new THREE.Vector3(-2.96, 0, 0.12), max: new THREE.Vector3(4.96, 2.25, 11.95) };
-export const CRATE = new THREE.Vector3(3.1, 0, 7.9);   // midten av kassa
+// Hele lobbyen med portalhallen og garderoben. Veggene inne i dette er i SOLID.
+const ROOM = { min: new THREE.Vector3(-2.96, 0, WARDROBE.z[0] + 0.1), max: new THREE.Vector3(HALL.x[1] - 0.04, 2.25, HALL.z[1] - 0.05) };
+const wall = (x0, x1, z0, z1) => new THREE.Box3(new THREE.Vector3(x0, -1, z0), new THREE.Vector3(x1, 3, z1));
+const SOLID = [wall(-3, 5.04, WARDROBE.z[0], 0.12), wall(-3, 5, 11.95, 20), wall(4.96, 5.04, 0, OPENING.z[0]), wall(4.96, 5.04, OPENING.z[1], 12), wall(5, WARDROBE.door.x[0], HALL.z[0] - 0.04, HALL.z[0] + 0.04), wall(WARDROBE.door.x[1], 13, HALL.z[0] - 0.04, HALL.z[0] + 0.04)];
+export const CRATE = new THREE.Vector3(3.1, 0, 8.9);   // midten av kassa
 export const [CW, CD, CH] = [0.46, 0.34, 0.3];  // halve bredden, halve dybden og høyden
 export const FLOOR = 0.13;            // bunnen i kassa er hevet, så du når dem
-export const HOOP = new THREE.Vector3(4.46, 1.42, 8.3); // midten av ringen
+export const HOOP = new THREE.Vector3(4.46, 1.42, 9.3); // midten av ringen
 const RING = 0.25;
 export const FALL = 8;
 const POWER = 1.2;             // kastet går litt lenger enn hånden din skulle tilsi
@@ -58,7 +62,7 @@ const duck = () => {
 };
 
 // r er størrelsen, spring hvor høyt den spretter, og air hvor mye lufta bremser.
-const TOYS = [
+export const TOYS = [
   { make: () => striped(0.1, ['#d8402e', '#f4ead2'], 6), r: 0.1, spring: 0.78, voice: 'ball' },
   { make: () => striped(0.17, ['#f4ead2', '#e2432f', '#f4ead2', '#2b7fd0', '#f4ead2', '#f3b921'], 12), r: 0.17, spring: 0.72, air: 1.1, voice: 'ball' },
   { make: () => striped(0.075, ['#37b36b', '#d7f25a'], 4), r: 0.075, spring: 0.88, voice: 'ball' },
@@ -89,7 +93,7 @@ export class Toys {
     for (const t of this.toys) this.home(t);
     this.boxes = [
       block(0, 0.42, table, 0.75, 0.05, 1.5), block(-0.78, 0.13, table, 0.2, 0.13, 1), block(0.78, 0.13, table, 0.2, 0.13, 1),
-      block(4.6, 0.55, 9.9, 0.36, 0.55, 0.65), block(4.7, 1.05, 11.1, 0.28, 1.05, 0.38),
+      block(4.7, 1.05, 11.1, 0.28, 1.05, 0.38),
       block(-2.7, 0.6, 7.5, 0.3, 0.6, 0.78), block(-2.7, 0.7, 5.3, 0.25, 0.7, 0.5), ...BLOCKS.map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)), block(-2.7, 1.05, 8.75, 0.28, 1.05, 0.38),
       block(2, 1.07, 11.95, 0.95, 1.07, 0.05), block(4.93, HOOP.y + 0.3, HOOP.z, 0.05, 0.36, 0.5),
       ...[-1, 1].map((s) => block(CRATE.x + s * CW, CH / 2, CRATE.z, 0.02, CH / 2, CD)), ...[-1, 1].map((s) => block(CRATE.x, CH / 2, CRATE.z + s * CD, CW, CH / 2, 0.02)), block(CRATE.x, FLOOR / 2, CRATE.z, CW, FLOOR / 2, CD),
@@ -380,7 +384,7 @@ export class Toys {
       if (at[axis] < low) { at[axis] = low; this.bounce(t, n.set(0, 0, 0).setComponent('xyz'.indexOf(axis), 1)); }
       if (at[axis] > high) { at[axis] = high; this.bounce(t, n.set(0, 0, 0).setComponent('xyz'.indexOf(axis), -1)); }
     }
-    for (const b of this.boxes) {
+    for (const b of [...this.boxes, ...SOLID]) {
       b.clampPoint(at, v);
       const gap = v.distanceTo(at);
       if (gap >= t.r) continue;
@@ -491,9 +495,9 @@ function tone(sound, at, { type, from, to, long, level }) {
   note.onended = () => panner.disconnect();
 }
 
-const boing = (sound, at, force, r) => tone(sound, at, { type: 'sine', from: 34 / r, to: 15 / r, long: 0.16, level: 0.5 * force });
+export const boing = (sound, at, force, r) => tone(sound, at, { type: 'sine', from: 34 / r, to: 15 / r, long: 0.16, level: 0.5 * force });
 
-function squeak(sound, at, force) {
+export function squeak(sound, at, force) {
   tone(sound, at, { type: 'triangle', from: 900, to: 1750, long: 0.11, level: 0.3 * force });
   setTimeout(() => { if (!sound.stopped) tone(sound, at, { type: 'triangle', from: 1650, to: 1000, long: 0.13, level: 0.22 * force }); }, 120);
 }

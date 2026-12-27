@@ -17,6 +17,7 @@ import { ASIDE, MonsterNet, Puppet, figureOf, seenAs } from './monsternett.js';
 import { Badge, COLOURS, MonsterBoard } from './monstertavle.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
 import { playing, signing } from './navn.js';
+import { chosenBeast, hintOf, isFree, wishFor } from './figurer.js';
 import { nameOf } from './slagene.js';
 import { KINDS } from '../monstre/monster.js';
 import { enter, openList } from './toppliste.js';
@@ -96,7 +97,11 @@ export class BeTheMonster {
     this.board = new MonsterBoard(game, this.group, { x: (this.start.x + 0.5) * 2, z: (this.start.y + 0.5) * 2 - 1.1 }, (what, kind) => this.press(what, kind));
     this.hunt = new Hunt({ on: (what, data) => {
       // Den som ikke rakk å velge, må ha et monster før vennene får vite det.
-      if (what === 'gjemmer' && this.net.leads) this.hunt.settle(BEASTS);
+      if (what === 'gjemmer' && this.net.leads) {
+        const free = BEASTS.filter(isFree);
+        this.mine.kind ??= free[Math.floor(Math.random() * free.length)]; // du får aldri et du ikke har møtt
+        this.hunt.settle(BEASTS);
+      }
       this.net?.told(what, data);
       this.happens(what, data);
     } });
@@ -172,6 +177,7 @@ export class BeTheMonster {
   // Det du trykket på skjermen.
   press(what, kind) {
     const { hunt, game } = this;
+    if (what === 'velg' && !isFree(kind)) { game.say(`${nameOf(kind)} is locked.\n${hintOf(kind)}.`, 3); game.shudder?.(0.2, 30); return; }
     if (!this.net.leads) { if (!signing()) this.net.tell(what, { k: kind }, this.net.boss); game.shudder?.(0.4, 40); return; }
     if (hunt.state === 'slutt') { if (what === 'klar' && !signing()) hunt.wait = 0; return; }
     if (what === 'velg' ? hunt.choose(ME, kind) : hunt.ready(ME)) game.shudder?.(0.4, 40);
@@ -183,7 +189,7 @@ export class BeTheMonster {
     if (Math.hypot(game.head.x - board.at.x, game.head.z - board.at.z) > 2) game.place(this.start); // var du løpt ut, ville porten stengt deg ute fra tavla
     this.gate.set(true);
     game.relock(new Set());
-    if (game.wish && !mine.kind) this.press('velg', game.wish); // det du var i speilet i lobbyen
+    if (isFree(chosenBeast()) && !mine.kind) this.press('velg', chosenBeast()); // det du valgte i garderoben
     if (this.net.leads) pack.gather();
     game.cold = true;
     if (round > 1) game.sound.once('ping');
@@ -193,7 +199,7 @@ export class BeTheMonster {
     const { game, board } = this;
     const own = who.id === ME;
     game.sound.from('knapp', board.root.position.toArray(), { level: own ? 0.9 : 0.5, rate: own ? 1 : 1.15, reach: 4 });
-    if (own) game.wish = kind;
+    if (own && isFree(kind)) wishFor(kind);
   }
 
   on_klar({ who }) { this.game.sound.from('ping', this.board.root.position.toArray(), { level: who.id === ME ? 0.8 : 0.45, rate: who.id === ME ? 1 : 1.2, reach: 4 }); }
@@ -267,6 +273,7 @@ export class BeTheMonster {
     for (const { id, kind } of hunt.monsters) {
       if (id === ME) continue;
       const who = this.find(id);
+      if (who && !who.pal && hunt.get(id).first) who.team = false; // den kan ha vært tatt i forrige runde
       if (!free.length || !who || who.team || !hunt.get(id).first) continue;
       const figure = figureOf(kind);
       const monster = free.find((m) => m.figures[figure]) ?? free[0];
@@ -574,6 +581,7 @@ export class BeTheMonster {
     this.roared = ROAR;
     game.flat('hyl2', 0.75, body.pitch);
     game.shudder(0.9, 500);
+    game.cast?.powers.use(this.mine.kind);
     this.pack.roar(body.roar, SHOWS);
     if (this.net.company) this.net.tell('brol', { k: this.mine.kind });
   }

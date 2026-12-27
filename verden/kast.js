@@ -23,8 +23,8 @@ export class Throwing {
     this.targets = []; // { position, radius, hit(retning) }
     this.thrown = 0;
     this.busy = null; // hånden som er opptatt med noe annet, som et jernrør
-    this.click = (e) => { if (e.button === 0 && document.pointerLockElement) this.clicked = true; };
-    this.key = (e) => { if (e.code === 'KeyT' && !e.repeat) this.clicked = true; };
+    this.click = (e) => { if (e.button === (game.clickShoots ? 2 : 0) && document.pointerLockElement) this.clicked = true; }; // skyter venstre knapp, kaster høyre
+    this.key = (e) => { if ((e.code === 'KeyT' || e.code === 'KeyE') && !e.repeat && !e.metaKey && !e.ctrlKey && game.running && !game.light) this.clicked = true; };
     addEventListener('mousedown', this.click);
     addEventListener('keydown', this.key);
   }

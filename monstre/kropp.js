@@ -11,6 +11,8 @@ const BENT = 1.25;            // så langt fram kan kroppen bøye seg når du hu
 const SMALLEST = 0.6;        // og så mye kryper den sammen først
 const STRIDE = { Gå: 2.0, Løp: 3.6 }; // farten bevegelsene er laget for
 
+const SLIM = 0.068;           // tykkere enn dette får ikke armene være når du ser dem selv, i meter fra midten. Ellers dekker de synet
+
 const homes = new WeakMap(); // hvordan beina står i ro. Filen deles, så dette leses bare én gang
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -96,6 +98,7 @@ export class PlayerBody {
     this.root.updateWorldMatrix(true, true);
     this.height = this.figure.bones.Øyne.getWorldPosition(a).y; // knokkelen Øyne sitter i øyehøyde
     this.learnHands();
+    if (!guest) this.slender();
     this.legs = legs;
     this.strokes = new Strokes();
     this.reset();
@@ -110,6 +113,61 @@ export class PlayerBody {
       material.needsUpdate = true;
     }
   }
+
+  // Den store apen har så tykke armer at du ikke ser forbi dem. Da er de tynnere for deg selv, men ikke i speilet.
+  slender() {
+    this.arms = [];
+    const done = new Map(); // streken rundt figuren bruker det samme nettet
+    for (const mesh of this.figure.meshes) {
+      const { geometry, skeleton } = mesh;
+      if (!skeleton || !geometry.attributes.skinIndex) continue;
+      if (!done.has(geometry)) done.set(geometry, this.thinner(geometry, skeleton));
+      const thin = done.get(geometry);
+      if (thin) mesh.geometry = thin;
+    }
+    this.slim(true);
+  }
+
+  // En kopi av nettet der armene er trukket inn mot midten, eller null når de er tynne nok.
+  thinner(geometry, { bones, boneInverses }) {
+    const { position, skinIndex, skinWeight } = geometry.attributes;
+    const at = (name) => a.clone().setFromMatrixPosition(frame.copy(boneInverses[bones.findIndex((o) => o.name === name)]).invert());
+    const parts = new Map();
+    for (const side of ['L', 'R']) for (const [from, to] of [['Overarm', 'Underarm'], ['Underarm', 'Hånd']]) {
+      const i = bones.findIndex((o) => o.name === from + side);
+      if (i >= 0) parts.set(i, { start: at(from + side), along: at(to + side).sub(at(from + side)) });
+    }
+    const moves = [];
+    let [sum, all] = [0, 0];
+    for (let i = 0; i < position.count; i++) {
+      const pull = new THREE.Vector3();
+      let whole = 0;
+      for (let k = 0; k < 4; k++) {
+        const [part, weight] = [parts.get(skinIndex.getComponent(i, k)), skinWeight.getComponent(i, k)];
+        if (!part || !weight) continue;
+        b.fromBufferAttribute(position, i);
+        const t = THREE.MathUtils.clamp(c.copy(b).sub(part.start).dot(part.along) / part.along.lengthSq(), 0, 1);
+        pull.addScaledVector(c.copy(part.start).addScaledVector(part.along, t).sub(b), weight);
+        whole += weight;
+      }
+      if (!whole) continue;
+      moves.push([i, pull]);
+      if (whole > 0.9) { sum += pull.length(); all++; }
+    }
+    const thick = sum / Math.max(1, all);
+    if (thick <= SLIM) return null;
+    const copy = geometry.clone();
+    const thin = position.clone();
+    for (const [i, pull] of moves) {
+      b.fromBufferAttribute(position, i).addScaledVector(pull, 1 - SLIM / thick);
+      thin.setXYZ(i, b.x, b.y, b.z);
+    }
+    this.arms.push({ geometry: copy, thin, full: copy.attributes.position });
+    return copy;
+  }
+
+  // Tynne armer når du ser dem selv, og de ekte i speilet.
+  slim(on) { for (const { geometry, thin, full } of this.arms ?? []) geometry.setAttribute('position', on ? thin : full); }
 
   // Husker hvordan hendene og fingrene står i Blender. Der peker fingrene ned og tommelen fram.
   learnHands() {
@@ -207,7 +265,7 @@ export class PlayerBody {
     for (const side of ['L', 'R']) this.figure.bones[`Overarm${side}`]?.scale.setScalar(big);
     this.walk(delta);
     this.alive.update(delta);
-    this.figure.bones.Hode?.rotateX(-this.bent).scale.setScalar(1 / this.small); // i speilet er hodet like stort og ser fortsatt fram
+    this.figure.bones.Hode?.rotateX(-this.bent).scale.setScalar((this.headed ?? 1) / this.small); // i speilet er hodet like stort og ser fortsatt fram
     this.root.updateWorldMatrix(true, true);
     for (const side of ['L', 'R']) if (hands[side]) this.reach(side, hands[side], big);
     if (!inVR) this.swim(delta, head, forward, swimming, under, big);

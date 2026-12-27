@@ -6,6 +6,7 @@ import { EYES } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
 import { dropFigure, loadFigure } from './figur.js';
 import { apeFile } from './valgt.js';
+import { Cast } from '../verden/figurer.js';
 import { PowerHelp } from '../verden/evnehjelp.js';
 import { ClimbMarks } from '../verden/klatremerker.js';
 import { KeyShow } from '../verden/knappvis.js';
@@ -24,6 +25,7 @@ import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
 import { CASTING } from '../verden/kamp.js';
 import { FIERCE, GENTLE, MONSTERS } from '../verden/lett.js';
+import { onLevel, rules } from '../verden/nivaa.js';
 import { Crowd } from './flokk.js';
 import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
@@ -42,7 +44,7 @@ import { LITTLE } from './yngel.js';
 
 const RED = 0.6;          // hvor rødt et monster i arenaen lyser rett før det slår
 const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
-const COSTUMES = { ...FIGURES, vakt: './figurer/vakt-lett.glb', titan: './figurer/titan-lett.glb' }; // de du kan være
+const COSTUMES = { ...FIGURES, vakt: './figurer/vakt-lett.glb', titan: './figurer/titan-lett.glb', bamsejeger: './figurer/bamse-2.glb' }; // de du kan være
 const GIANT = './figurer/romvesen-2.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
@@ -117,6 +119,7 @@ export class HuntGame extends FightGame {
   constructor(container, { unmarked = false } = {}) {
     super(container);
     this.unmarked = unmarked;
+    onLevel((now, before) => { this.relax(); this.quest?.graded(now.lives - before.lives); });
     Object.assign(this, makeCurtain());
     this.camera.add(this.curtain, this.text, this.blackness);
     this.scare = null;
@@ -169,8 +172,8 @@ export class HuntGame extends FightGame {
     this.ammo = new Ammo(this.scene); // plasmaet fiendene slipper
     this.charges = new Charges(this); // ild, strøm og syre fra pistolen
     this.might = new SwordPower(this.scene); // ringen, lynet og bølgene fra sverdet
-    addEventListener('mousedown', (e) => { if (e.button === 0) this.bladeDown = document.pointerLockElement !== null; });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.bladeDown = false; });
+    addEventListener('mousedown', (e) => { if (e.button === (this.clickShoots ? 2 : 0)) this.bladeDown = document.pointerLockElement !== null; });
+    addEventListener('mouseup', (e) => { if (e.button === 0 || e.button === 2) this.bladeDown = false; });
     this.targets = [];  // ting blasteren kan ødelegge: { position, radius, hit() }
     this.sparks = new Drops(this.scene, 90, [0.75, 0.3, 1], { lit: { value: 1.2 }, size: 0.018 });
     this.heads = [];    // hoder som går i oppløsning
@@ -198,6 +201,9 @@ export class HuntGame extends FightGame {
 
   async open(bane) {
     const far = bane.things.some((t) => t.type === 'romvesen');
+    this.cast ??= new Cast(this);
+    this.cast.before(bane.key, this.travelling?.target); // hvem du er der, se figurer.js
+    const own = apeFile();
     const danger = bane.settings.danger ?? 0;
     const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y) && t.kind !== 'aal').slice(0, MONSTERS[bane.key] ?? MOST);
     const sea = bane.sea; // i havet er det bare ålen
@@ -209,11 +215,11 @@ export class HuntGame extends FightGame {
     const eel = Eel.kindFor(bane);
     const { travelling } = this;
     const bears = !bane.friendly && Bears.livesOn(bane);
-    const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([apeFile(), ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL[eel], bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
+    const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([own, ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL[eel], bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
     this.moves = fighting ? await Promise.all(MOVES.map(loadFigure)) : null;
     if (this.travelling !== travelling) throw new Error('It took too long.'); // du er alt sendt tilbake
-    const fresh = !travelling || Boolean(bane.single);
+    const fresh = !travelling || Boolean(bane.single || travelling.target.resume);
     await super.open(bane);
     if (fresh) {
       this.loseSkills();
@@ -247,6 +253,7 @@ export class HuntGame extends FightGame {
     for (const m of this.monsters) { m.onArmour = (...how) => this.crack(...how); m.onFall = (o) => this.thud(o); m.onShield = (...how) => this.clang(...how); }
     if (this.arena || bane.friendly) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
+    this.apePath = own;
     this.figureLight = light;
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
     this.giants = far ? new Shadows(giant, giantArm, light, bane, this.sound.master, this.context, {
@@ -301,6 +308,7 @@ export class HuntGame extends FightGame {
     Object.assign(me, { turn: old.turn, last: old.last, speed: old.speed });
     me.root.visible = old.root.visible;
     this.me = me;
+    this.apePath = path;
     this.scene.add(me.root);
     old.dispose();
     // Bildene til den forrige tar plass på skjermkortet. De lastes opp igjen hvis du velger den på nytt.
@@ -369,13 +377,14 @@ export class HuntGame extends FightGame {
   restart(x, z) {
     for (const eel of this.eels) eel.reset({ x, z });
     if (!this.arena) {
-      for (const m of this.monsters) { m.grit = this.grit; m.restart(x, z, this.night); }
+      for (const m of this.monsters) if (!m.twin) { m.grit = this.grit; m.restart(x, z, this.night); }
       this.bears?.reset();
       // Ruinbyen og øya har sine egne fiender, se verden/ruinkapittel.js. Der får ikke dette monsteret være med.
       // Spillmodusene i gangene har prowled, for der er det de vanlige monstrene som går rundt.
       if (this.bane.chapter && !this.bane.prowled) for (const m of this.monsters) { m.banish(); m.sunk = 1; }
       return;
     }
+    if (this.mates) { this.mates.again(); return; } // vennene slåss videre
     // I arenaen går de som er igjen, ned i bakken og bak i køen. Så kommer de opp på nytt.
     this.queue.push(...this.monsters.filter((m) => m.away <= 0).map((m) => m.name));
     this.bury();
@@ -489,9 +498,9 @@ export class HuntGame extends FightGame {
   }
 
   // Hvor hissige monstrene er her, der 1 er vanlig.
-  get fierce() { return (this.bane.fierce ?? FIERCE[this.bane.key] ?? 1) * (this.quest?.eased.get(this.bane.key) ?? 1); }
+  get fierce() { return rules().fierce * (this.bane.fierce ?? FIERCE[this.bane.key] ?? 1) * (this.quest?.eased.get(this.bane.key) ?? 1); }
 
-  // Livene tok slutt, og banen er blitt litt lettere.
+  // Livene tok slutt, og banen er blitt litt lettere, eller du har byttet vanskelighetsgrad.
   relax() {
     for (const m of this.monsters) { m.fierce = this.fierce; m.harden(m.danger); }
     for (const eel of this.eels) eel.tame(this.fierce);
@@ -513,7 +522,7 @@ export class HuntGame extends FightGame {
     if (this.pause > 0) return;
     this.pause = 0.8; // én om gangen, så det ikke hakker
     for (const m of this.monsters) if (Math.abs(m.danger - danger) > 0.1) m.harden(danger);
-    if (!this.queue.length) return;
+    if (!this.queue.length || this.mates?.follows) return;
     if (this.arena && this.monsters.filter((m) => m.away <= 0).length >= (this.most ?? MOST)) return;
     // En boss trenger det monsteret som har kroppen dens, og de andre lar det helst stå.
     const figure = KINDS[this.queue[0]]?.figure ?? this.queue[0];
@@ -608,7 +617,10 @@ export class HuntGame extends FightGame {
     this.skills.how = this.inVR ? 'A' : 'F'; // se pressUse
     if (!this.light) this.skills.update(delta);
 
-    const speed = this.skills.active('fart') ? 1.7 : this.quest?.chapter?.speed ?? 1;
+    this.cast?.update(delta);
+    const { body } = this.cast ?? {};
+    const speed = this.skills.active('fart') ? 1.7 : this.quest?.chapter?.speed ?? body?.speed ?? 1;
+    this.arms.spring = body?.jump ?? 1;
     this.arms.boost = speed;
     this.big += ((this.skills.active('armer') ? 2.1 : 1) - this.big) * Math.min(1, delta * 6);
     this.me.ghost(this.skills.active('usynlig'));
@@ -617,7 +629,7 @@ export class HuntGame extends FightGame {
     this.me.pressing = this.inVR ? Object.fromEntries(['L', 'R'].filter((s) => this.arms.hands[s].touch).map((s) => [s, this.arms.hands[s].trunk || this.arms.hands[s].over ? 0.5 : 0.03])) : null;
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
     if (this.inVR) this.kite.strap(this.me.forearm('L'), hands.L, this.camera, Math.sqrt(this.big));
-    this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, on: !trip && !scare && (this.disguised || ['lobby', 'bak'].includes(this.quest?.lobby?.where())) });
+    this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, on: !trip && !scare && (this.disguised || this.cast?.on) });
     this.effects.update(this.light ? 0 : delta, { skills: this.skills, head: this.head, forward: this.forward, floor: this.bane.groundAt?.(this.head.x, this.head.z) ?? 0, inVR: this.inVR, plunge: this.rushing, output: this.sound?.master, calm: Boolean(scare || trip || this.light) });
     this.wearBracelet(delta, hands);
     this.showPanel();
@@ -673,7 +685,8 @@ export class HuntGame extends FightGame {
       const before = m.hunter.state;
       m.frozen = this.skills.active('frys');
       const reached = m.hunt(delta, m.prey?.at ?? player, this.head, this.forward, this.night);
-      if (m.prey && this.crowd.alone(delta, m, reached, m.prey.at, this.bane)) m.prey.hit();
+      if (m.twin) m.twin.play(delta);
+      else if (m.prey && this.crowd.alone(delta, m, reached, m.prey.at, this.bane)) m.prey.hit();
       const grabs = m.attack?.how.clip === 'Spis' && m.figure.actions.Svelg; // det er slaget der den løfter deg opp og spiser deg
       const caught = m.prey ? false : fair ? this.crowd.strike(delta, m, reached, player) : this.crowd.alone(delta, m, reached, player, this.bane);
       if (m.hunter.state !== before) this.onState(m.hunter.state);
@@ -716,6 +729,7 @@ export class HuntGame extends FightGame {
         this.say?.('Shock! Get away!', 2.5);
         continue;
       }
+      if (this.quest?.chapter?.caught?.(m)) continue; // i Sandbox er det ingen skremmer
       this.startScare(m, grabs ? 'spist' : m.kind.chains ? 'sagene' : undefined);
       return;
     }

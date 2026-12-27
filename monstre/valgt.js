@@ -5,15 +5,41 @@ const STORE = 'chimps.ape';
 // Rekkefølgen er den samme som på bildet i figurer/aper.webp. Den første er den vanlige.
 export const APES = ['blaa', 'r3', 'r4', 'anime', 'baby', 'loeve', 'natt', 'stjerne'];
 
-let mine = null;
+// Vennene fra historien. Dem kan du bare være i lobbyen og i modusene, for i historien er de der selv. Rekkefølgen er den samme som i figurer/venneaper.webp.
+export const PALS = ['kiki', 'bo', 'pip'];
+const PAL = 'chimps.modusape';
 
-export function chosenApe() {
+let mine = null;
+let pal;             // vennen du er i modusene, eller null
+let playful = false; // er du et sted der du kan være en av dem nå?
+
+// Apen du er i historien og på topplistene.
+export function homeApe() {
   if (!mine) {
     try { mine = localStorage.getItem(STORE); } catch { /* da blir det den vanlige */ }
     if (!APES.includes(mine)) [mine] = APES;
   }
   return mine;
 }
+
+export function chosenPal() {
+  if (pal === undefined) {
+    try { pal = localStorage.getItem(PAL); } catch { /* da er du den samme overalt */ }
+    if (!PALS.includes(pal)) pal = null;
+  }
+  return pal;
+}
+
+export function choosePal(name) {
+  pal = name;
+  try { if (name) localStorage.setItem(PAL, name); else localStorage.removeItem(PAL); } catch { /* da gjelder valget bare til du lukker spillet */ }
+}
+
+// Sier fra om du er et sted der du kan være en av vennene, se figurer.js.
+export function allowPal(on) { playful = on; }
+
+// Apen du er akkurat nå.
+export const chosenApe = () => (playful && chosenPal()) || homeApe();
 
 export function chooseApe(name) {
   mine = name;

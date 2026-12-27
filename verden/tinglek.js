@@ -1,18 +1,24 @@
 // Be a thing: du og fem aper bytter på å gjøre dere til ting og å lete etter dem. En omgang er fire runder, se DISGUISES i lett.js.
 // Når dere gjemmer dere, er du en ting hele tiden. Du ser den bakfra og styrer den selv, se styring.js.
 // Du får poeng for hvert sekund du står stille, og flere jo nærmere de som leter er. Når du leter, er du deg selv, og det koster tid å dunke i noe som bare er en ting.
-// Huset er tinghus.js, tingene står i ting.js, og apene i tingaper.js.
+// Huset er tinghus.js, tingene står i ting.js, og apene i tingaper.js. Med venner over nett er en av dere med og leter, se tingnett.js.
 import * as THREE from 'three';
+import { CELL } from './bane.js';
+import { number } from './fellesskap.js';
+import { newSeed, same } from './froe.js';
 import { Gate } from './ganger.js';
 import { DISGUISES as D } from './lett.js';
+import { livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
 import { signing } from './navn.js';
 import { Steering } from './styring.js';
 import { CLOSE, KINDS, TOPS, Things } from './ting.js';
 import { house } from './tinghus.js';
 import { Pretenders } from './tingaper.js';
+import { ThingNet } from './tingnett.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { pick, shuffled, within } from './smaatt.js';
+import { livesIn } from './valg.js';
 
 const REACH = 3.4;       // så langt unna kan du peke på en ting for å bli den
 const KNOCKS = 2.3;      // og så nær må du være for å dunke i en
@@ -37,11 +43,14 @@ export async function map() {
 
 const named = (name) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
 
+// Runden slik den er på graden du spiller på.
+const planOf = (plan) => ({ ...plan, sharp: (plan.sharp ?? 0.8) * rules().aim, run: plan.run && plan.run * rules().fierce });
+
 export class BeAThing {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, state: 'venter', wait: 0, time: 0, round: 0, score: 0, hearts: D.hearts, thing: null, safe: 0, taunted: 0, gliding: false, earned: 0, plan: D.rounds[0], last: null, held: {} });
+    Object.assign(this, { game, bane, state: 'venter', wait: 0, time: 0, round: 0, score: 0, hearts: livesIn('ting', livesOf), thing: null, safe: 0, taunted: 0, gliding: false, earned: 0, plan: D.rounds[0], seed: 0, hunter: null, coming: null, last: null, held: {} });
     setAside(quest);
     openList('ting');
     this.group = new THREE.Group();
@@ -50,6 +59,7 @@ export class BeAThing {
     this.gate.set(false);
     this.start = { ...bane.den, y: bane.den.y + 1, turn: 0 };
     this.things = new Things(this.group, bane, () => game.figureLight);
+    this.net = new ThingNet(this);
     this.apes = new Pretenders(this);
     this.steering = new Steering(this);
     this.things.load().then(() => { game.cold = true; }).catch((error) => { console.warn(error); this.broken = true; });
@@ -69,42 +79,57 @@ export class BeAThing {
   // Kalles av spill.js hvert bilde. Svarer ja når det er tingen som flyttes.
   steer(delta, move, fast) { return this.steering.steer(delta, move, fast); }
 
+  // Det du gjør i denne runden, og det runden handler om. Med venner kan du lete mens de andre gjemmer seg.
+  get role() { return ['gjem', 'leter'].includes(this.state) ? this.plan.you : ''; }
+  get kind() { return D.rounds[this.round].you; }
+
+  // Så mange er det igjen å finne.
+  get hiding() { return this.apes.hiders.length + (this.kind === 'hide' ? this.net.hiding : 0); }
+
   get below() { return this.plan.you === 'hide' && this.state !== 'slutt' ? `${'♥'.repeat(this.hearts)} ${Math.floor(this.score)}` : `${Math.floor(this.score)} points`; }
 
   get lines() {
     if (this.state === 'venter') return ['Be a thing', '...'];
     if (this.state === 'slutt') return ['Score', String(Math.floor(this.score))];
     const time = clock(Math.max(0, Math.ceil(this.wait)));
-    if (this.plan.you === 'seek') return [this.state === 'gjem' ? 'They hide' : `${this.apes.hiders.length} left`, time];
+    if (this.plan.you === 'seek') return [this.state === 'gjem' ? 'They hide' : `${this.hiding} left`, time];
     return [this.gliding ? 'Moving!' : this.steering.locked ? 'Locked' : this.fit < 0.3 ? 'Blends in' : this.fit < 0.6 ? 'A bit odd' : 'Stands out', time];
   }
 
   get mood() {
-    const { spot } = this;
     if (this.state !== 'leter') return { tension: 0.15, hunted: false, heat: 0 };
     const heat = Math.min(1, this.round / 4 + (this.wait < 20 ? 0.35 : 0));
     if (this.plan.you === 'seek') return { tension: this.wait < 20 ? 0.8 : 0.4, hunted: false, heat };
-    const near = Math.min(99, ...this.apes.seekers.map((b) => Math.hypot(b.x - spot.x, b.z - spot.z)));
+    const near = this.nearest;
     return { tension: clamp(1.1 - near / 10, 0.25, 0.95), hunted: this.apes.seekers.some((b) => b.chase), heat };
   }
 
   // --- Rundene ---
 
-  match() {
+  match(how) {
     Object.assign(this, { score: 0, round: 0, last: null });
-    this.begin(0);
+    this.begin(0, how);
   }
 
-  begin(round) {
-    const { game, apes, things } = this;
-    this.round = round;
-    this.plan = D.rounds[round];
+  // Tallet tingene står etter, og den av dere som leter.
+  deal(round) { return { round, seed: newSeed(), hunter: D.rounds[round].you === 'hide' ? this.net.hunter() : null }; }
+
+  begin(round, { seed, hunter } = this.deal(round)) {
+    const { game, apes, things, net } = this;
+    Object.assign(this, { round, seed, hunter, outcome: null });
+    this.plan = planOf(D.rounds[round]);
+    const together = hunter !== null;
+    if (hunter === net.room.seat && net.company) this.plan = { ...this.plan, you: 'seek' };
     const seek = this.plan.you === 'seek';
     this.shed();
-    Object.assign(this, { state: 'gjem', wait: this.plan.head, hearts: D.hearts, safe: 0, taunted: 0, quiet: 0, happy: false, fit: 1, changed: 0, hush: within(D.hiccup) });
-    things.furnish();
-    apes.gather(); // de som ble hentet etter at vi begynte
-    apes.begin(seek ? Math.max(0, apes.bots.length - this.plan.hiders) : this.plan.seekers);
+    Object.assign(this, { state: 'gjem', wait: this.plan.head, hearts: livesIn('ting', livesOf), safe: 0, taunted: 0, quiet: 0, happy: false, fit: 1, changed: 0, hush: within(D.hiccup) });
+    same(seed, () => things.furnish());
+    net.fresh();
+    if (net.follows) apes.idle();
+    else {
+      apes.gather(); // de som ble hentet etter at vi begynte
+      apes.begin(this.kind === 'seek' ? Math.max(0, apes.bots.length - this.plan.hiders) : Math.max(1, this.plan.seekers - (together ? 1 : 0)));
+    }
     this.gate.set(seek);
     game.cold = true;
     if (seek) { game.say('They hide.\nThen you find them!', 5); return; }
@@ -119,9 +144,9 @@ export class BeAThing {
   appear(first = false) {
     const { bane, apes, things, steering } = this;
     const { fire } = bane;
-    const far = (p) => Math.min(99, ...apes.seekers.map((b) => Math.hypot(b.x - p.x, b.z - p.z)));
+    const far = (p) => Math.min(99, ...[...apes.seekers, ...this.net.seekers].map((b) => Math.hypot(b.x - p.x, b.z - p.z)));
     let place = { x: fire.x, z: fire.z + 5.6 };
-    if (!first) {
+    if (!first || this.net.company) {
       const free = shuffled(things.vacant).slice(0, 16).map((p) => ({ x: p.wall[0] + p.out[0] * 0.9, z: p.wall[1] + p.out[1] * 0.9 }));
       place = free.sort((a, b) => Math.min(12, far(b)) - Math.min(12, far(a)))[0] ?? place;
     }
@@ -158,7 +183,11 @@ export class BeAThing {
   }
 
   next() {
-    if (this.round + 1 < D.rounds.length) { this.travel(this.round + 1); return; }
+    if (this.round + 1 < D.rounds.length) this.travel(this.deal(this.round + 1)); else this.close();
+  }
+
+  // Omgangen er ferdig.
+  close() {
     const { game } = this;
     const score = Math.floor(this.score);
     const record = beat('ting', { score });
@@ -170,17 +199,51 @@ export class BeAThing {
   }
 
   // Bildet blir mørkt, og du står i startrommet igjen. sheathe kalles mens det er mørkt.
-  travel(round) {
+  travel(coming) {
     this.state = 'hjem';
-    this.coming = round;
+    this.coming = coming;
     this.game.startTrip('hjem', { ...this.start, again: true });
   }
 
   sheathe() {
-    if (this.coming === undefined || this.coming === null || !this.game.trip?.moved) return;
-    const round = this.coming;
+    if (!this.coming || !this.game.trip?.moved) return;
+    const { coming } = this;
     this.coming = null;
-    if (round) this.begin(round); else this.match();
+    if (coming.round) this.begin(coming.round, coming); else this.match(coming);
+  }
+
+  // --- Med venner over nett ---
+
+  get standing() {
+    const { round, seed, hunter } = this.coming ?? this;
+    return { s: this.state, r: round, n: seed, j: hunter, w: Math.round(this.wait * 10) / 10, o: this.outcome };
+  }
+
+  // Det lederen sier.
+  stands(d) {
+    if (this.coming || this.game.trip || !this.things.ready || !Number.isInteger(d.r) || !D.rounds[d.r] || !Number.isInteger(d.n)) return;
+    if (d.n !== this.seed) {
+      if (d.n > 0 && ['hjem', 'gjem', 'leter'].includes(d.s)) this.travel({ round: d.r, seed: d.n, hunter: Number.isInteger(d.j) ? d.j : null });
+      return;
+    }
+    if (d.s === 'leter' && this.state === 'gjem') this.go();
+    if (d.s === 'ferdig' && ['gjem', 'leter'].includes(this.state)) this.ended(d.o === 'alle' ? 'alle' : 'tid');
+    if (d.s === 'slutt' && this.state === 'ferdig') this.close();
+    if (d.s === this.state) this.wait = number(d.w, -5, 999);
+  }
+
+  // Du er funnet for siste gang, og blir med og leter etter de andre.
+  turn(name) {
+    const { game, thing, net } = this;
+    this.plan = { ...this.plan, you: 'seek' };
+    const at = { x: thing.x / CELL - 0.5, y: thing.z / CELL - 0.5 };
+    this.steering.wink(() => {
+      const facing = game.camera.rotation.y;
+      this.shed();
+      this.steering.stop();
+      game.place({ ...at, turn: game.inVR ? -game.body.rotation.y / (Math.PI / 2) : -facing / (Math.PI / 2) });
+    });
+    game.say(net.hiding ? `${name} got you!\nHelp find the rest.` : `${name} got you!`, 3);
   }
 
   update(delta) {
@@ -189,7 +252,8 @@ export class BeAThing {
     this.gate.update(delta);
     game.glimt = 60; // ingen falske skremsler her
     if (this.state === 'venter') {
-      const here = apes.gather();
+      const here = this.net.follows ? 0 : apes.gather();
+      if (this.net.follows || this.net.waits(this.time)) return; // lederen begynner, og venter på dem som er på vei
       if (things.ready && here && (here >= D.apes || apes.fetched || this.time > WAITS)) this.match();
       else if (this.broken || (this.time > WAITS * 3 && !here)) { if (!this.alone) { this.alone = true; game.say('No apes came.\nTry again later.', 6); } }
       return;
@@ -203,10 +267,9 @@ export class BeAThing {
     this.steering.show(delta);
     if (this.state === 'gjem') {
       if (this.wait < 4 && Math.ceil(this.wait) < Math.ceil(this.wait + delta) && this.wait > 0) game.flat('klikk', 0.5);
-      if (this.wait <= 0) this.go();
+      if (this.wait <= 0 && !this.net.follows) this.go();
     } else if (this.state === 'leter') this.play(delta);
-    else if (this.state === 'ferdig' && this.wait <= 0) this.next();
-    else if (this.state === 'slutt' && this.wait <= 0) this.travel(0);
+    else if (this.wait <= 0 && !this.net.follows) { if (this.state === 'ferdig') this.next(); else if (this.state === 'slutt') this.travel(this.deal(0)); }
     apes.update(delta);
     things.update(delta);
   }
@@ -220,11 +283,11 @@ export class BeAThing {
         const near = this.nearest;
         this.score += delta * (D.still + (near < D.close[0] ? D.close[1] : near < D.near[0] ? D.near[1] : 0));
       }
-      if (this.wait <= 0) { this.score += D.lasted; this.finish(true, `You fooled them! +${D.lasted}`); }
-      return;
     }
-    if (!apes.hiders.length) { const extra = Math.max(0, Math.round(this.wait)); this.score += extra; this.finish(true, `You found them all! +${extra}`); return; }
-    if (this.wait <= 0) { const n = apes.hiders.length; for (const b of apes.hiders) apes.pop(b, game.head); this.finish(false, `${n} fooled you!`); return; }
+    if (this.net.follows) return; // lederen sier når det er slutt
+    if (this.kind === 'seek' ? !apes.hiders.length : plan.you === 'seek' && !this.net.hiding) this.ended('alle');
+    else if (this.wait <= 0) this.ended('tid');
+    if (plan.you === 'hide' || this.state !== 'leter') return;
     this.quiet += delta;
     if (this.quiet > QUIET) {
       this.quiet = QUIET - 8;
@@ -233,10 +296,27 @@ export class BeAThing {
     }
   }
 
+  // Slik gikk det: alle ble funnet, eller tiden gikk ut.
+  ended(outcome) {
+    const { game, apes, plan } = this;
+    const n = this.hiding;
+    this.outcome = outcome;
+    if (plan.you === 'hide') { this.score += D.lasted; this.finish(true, `You fooled them! +${D.lasted}`); return; }
+    const mine = this.kind === 'seek' || this.hunter === this.net.room.seat; // ble du funnet, var det ikke du som skulle finne dem
+    if (outcome === 'alle') {
+      const extra = mine ? Math.max(0, Math.round(this.wait)) : 0;
+      this.score += extra;
+      this.finish(mine, mine ? `You found them all! +${extra}` : 'They found you all!');
+      return;
+    }
+    if (!this.net.follows) for (const b of apes.hiders) apes.pop(b, game.head);
+    this.finish(false, `${n} fooled you!`);
+  }
+
   // Hvor nær den nærmeste som leter er.
   get nearest() {
     const { spot } = this;
-    return Math.min(99, ...this.apes.seekers.map((b) => Math.hypot(b.x - spot.x, b.z - spot.z)));
+    return Math.min(99, ...[...this.apes.seekers, ...this.net.seekers].map((b) => Math.hypot(b.x - spot.x, b.z - spot.z)));
   }
 
   // --- Å være en ting ---
@@ -325,12 +405,25 @@ export class BeAThing {
     if (this.time < (this.rested ?? 0)) return;
     this.rested = this.time + 0.45;
     game.shudder?.(0.7, 80, side === 'mus' ? undefined : side);
-    if (t.fake) { this.found(t.fake, null); return; }
+    if (t.fake?.friend) { this.gotcha(t.fake); return; }
+    if (t.fake) { this.net.finds(t.fake); this.found(t.fake, null); return; }
     game.sound.from('stot', [t.x, 0.5, t.z], { level: 0.8, rate: 1.25, reach: 4 });
     t.glow = 1.2;
     apes.checked.add(t);
     this.wait -= D.wrong;
+    this.net.wrong(D.wrong);
     game.say(`Just ${named(KINDS[t.kind].name)}. -${D.wrong} s`, 1.4);
+  }
+
+  // Tingen var en av vennene dine.
+  gotcha(pal) {
+    const { game, net } = this;
+    if (pal.safe) return;
+    pal.safe = true;
+    net.catches(pal);
+    this.score += D.find;
+    game.sound.once('ping');
+    game.say(`${pal.name}! +${D.find}`, 2);
   }
 
   // En ape ble funnet. by er den som fant den, og ingen når det var deg.
@@ -342,7 +435,7 @@ export class BeAThing {
     game.sound.from('gjennom', [b.x, 0.8, b.z], { level: 0.9, rate: 1.5, reach: 5 });
     if (this.plan.you === 'hide') { game.say(`${by.name} found ${b.name}!`, 2); return; }
     this.quiet = 0;
-    const n = apes.hiders.length;
+    const n = this.hiding;
     if (by) { game.say(`${by.name} found ${b.name}.\n${n} left`, 2); return; }
     this.score += D.find;
     game.sound.once('ping');
@@ -352,15 +445,18 @@ export class BeAThing {
   // Noen fant deg. Du mister et hjerte, og dukker opp som noe annet et stykke unna.
   caught(b) {
     const { game, apes, thing } = this;
-    if (this.state !== 'leter' || this.safe > 0) return;
+    if (this.state !== 'leter' || this.safe > 0 || !thing || this.plan.you !== 'hide') return;
     this.hearts--;
     this.safe = SAFE;
     game.sound.once('bit');
     game.shudder?.(1, 250);
-    apes.laugh(thing);
-    b.pause = 0;
-    b.stop('giggle', 2.6, { to: V(thing.x, 0.7, thing.z) });
+    if (b.stop) { // en av apene her. Ellers ler de hos den som leder
+      apes.laugh(thing);
+      b.pause = 0;
+      b.stop('giggle', 2.6, { to: V(thing.x, 0.7, thing.z) });
+    }
     this.puff(thing, 1);
+    if (this.hearts <= 0 && this.net.company) { this.turn(b.name); return; }
     if (this.hearts <= 0) { this.finish(false, `${b.name} got you!`); return; }
     this.steering.wink(() => this.appear());
     game.say(`${b.name} found you!\nHide again.`, 2.8);
@@ -386,13 +482,14 @@ export class BeAThing {
     game.sound.from('sjimp-klynk', [thing.x, 0.5, thing.z], { level: 0.8, rate: 1.7, reach: 4 });
     game.shudder?.(0.3, 50);
     thing.squash = 0.13;
-    this.loud(0.4);
+    this.loud(0.4, 1);
   }
 
   // De som er nær nok, hører deg.
-  loud(much) {
-    const { apes, thing } = this;
-    if (this.state === 'leter') for (const b of apes.seekers) if (Math.hypot(b.x - thing.x, b.z - thing.z) < 12) apes.hears(b, thing, much);
+  loud(much, kind = 0) {
+    if (this.state !== 'leter') return;
+    this.net.noise(much, kind);
+    if (!this.net.follows) this.apes.alert(this.thing, much);
   }
 
   // Lag lyd og ert dem. Tør du det når de er nær, får du poeng.
@@ -404,7 +501,7 @@ export class BeAThing {
     const near = this.nearest;
     game.sound.from(Math.random() < 0.5 ? 'sjimp-klynk2' : 'sjimp-glad', [thing.x, 0.5, thing.z], { level: 1.2, rate: 1.55, reach: 6 });
     thing.squash = 0.16;
-    this.loud(0.5);
+    this.loud(0.5, 2);
     if (near < D.daring) { this.score += D.dare; game.sound.once('ping'); game.say(`Tease! +${D.dare}`, 1.2); } else game.say('Too far away.', 1.2);
   }
 
@@ -424,6 +521,7 @@ export class BeAThing {
     removeEventListener('mousedown', this.click);
     const score = Math.floor(this.score);
     if (this.state !== 'slutt' && score > 0) { beat('ting', { score }); enter('ting', { score }); }
+    this.net.dispose();
     this.apes.dispose();
     this.steering.dispose();
     this.things.dispose();

@@ -1,6 +1,6 @@
 // Spiller hele historien i ett, fra introen til man våkner i lobbyen igjen. node hele.cjs <seed> <mappe til bilder> [skjerm]
 // Fra et senere sted: START=arena node hele.cjs 1 /tmp/x
-const { open } = require('./lib.cjs'); const fs = require('fs');
+const { open } = require('./lib.cjs'); const { freeMango } = require('./blind/hopp.cjs'); const fs = require('fs');
 const seed = +process.argv[2] || 1, D = process.argv[3] || '/tmp/hele' + seed; fs.mkdirSync(D, { recursive: true });
 const from = process.env.START === 'martins-kart' ? undefined : process.env.START; // den første banen har ingenting å fortsette fra
 (async () => {
@@ -12,7 +12,7 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
   const play = {
     intro: async () => {
       // Bli med vennene fra pytten, gjennom løvet til lagunen, over soppene og lianen, opp trappa og ut i paviljongen. Der kommer UFO-en, og så våkner du i lobbyen.
-      await s.run(20, { until: 'game.quest.finale' }); await s.run(12, { until: '!game.quest.finale.titled' }); await s.run(3); await shot('pytten');
+      await s.run(20, { until: 'game.starts?.open' }); await s.run(1); await shot('startmenyen'); await s.begin(); await s.run(3); await shot('pytten');
       await s.run(40, { until: 'game.quest.finale?.leaders?.met' }); await shot('klemmen');
       await ev(() => { const way = [[31.4, 45], [31, 39.9], [31, 37.3], [31, 29.5]]; T.each = () => { const g = T.game, l = g.quest.finale?.lessons; if (!l || l.now > 3) { T.keys(); return; } const [x, z] = way[l.now], d = Math.hypot(x - g.head.x, z - g.head.z); T.face(x, z); if (d < 0.35) { T.keys(); return; } const hop = l.now >= 1 && g.head.z < 39.7 && g.head.z > 38.8; T.keys('KeyW', ...(hop ? ['Space'] : [])); }; });
       await loops(60, async () => { await s.run(2); return ev(() => T.game.bane.key === 'jungel' && !T.game.trip); }); await s.run(3); await shot('lagunen'); await s.run(8);
@@ -72,7 +72,7 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
   try {
     await ev(() => { T.lost = []; });
     for (const f of ['rom', 'uten-ruter', 'byb', 'stormb', 'oyb', 'kamp']) await s.page.evaluate(fs.readFileSync(`${__dirname}/roboter/${f}.js`, 'utf8'));
-    if (!from) { await play.intro(); j('introen ferdig', await s.state()); await shot('lobby'); }
+    if (!from) { await play.intro(); j('introen ferdig', await s.state()); await shot('lobby'); await freeMango(s); j('Mango er fri'); await shot('mango'); }
     const order = ['martins-kart', 'havet', 'bum', 'ruinbyen', 'oya', 'kopiene', 'arena', 'romskip']; const next = [...order.slice(1), 'martins-kart'];
     for (const key of order.slice(from ? order.indexOf(from) : 0)) {
       const t0 = (await s.state()).t; await s.run(2); await shot(key); saves[key] = await ev(() => localStorage.getItem('chimps.lagret'));

@@ -3,7 +3,10 @@
 import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { HUGE, MIDDLE, arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
+import { number } from './fellesskap.js';
+import { FightNet } from './kampnett.js';
 import { BOSSES } from './lett.js';
+import { livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
 import { enter, openList } from './toppliste.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
@@ -14,11 +17,13 @@ import { PACKED } from '../monstre/kampspill.js';
 import { Meal } from '../monstre/sluk.js';
 import { KINDS } from '../monstre/monster.js';
 import { Brood } from '../monstre/yngel.js';
+import { livesIn } from './valg.js';
 
 const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'krabbe', 'kryper', 'bukk', 'kriger', 'sagmann', 'orm', 'flaggermus', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
 const RECORD = 'bossjakt15'; // en ny rekord begynner når det blir flere bosser
 const SHIELDS = [2, 6, 10]; // etter disse bossene ligger det en del til skjoldet i sanden, aldri samtidig med en sverddel
+const PATIENCE = 14;     // så lenge venter dere på en venn som ikke tar sverdet eller premien, i sekunder
 const HINT = 14;         // sekunder før du får høre om sverdet igjen
 
 export const map = () => arenaMap('Boss rush', 'bossjakt', (quest) => new BossRush(quest));
@@ -27,7 +32,7 @@ export class BossRush {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, grit: 1, giants: {}, waiting: [], ready: new Set(['vanlig', 'stor']), hello: 'Pull out the sword.\nBeat all the bosses!' });
+    Object.assign(this, { game, bane, grit: 1, giants: {}, waiting: [], kinds: new Set(['vanlig', 'stor']), hello: 'Pull out the sword.\nBeat all the bosses!' });
     openList('bossjakt');
     setAside(quest);
     this.board = standBoard(quest);
@@ -37,6 +42,7 @@ export class BossRush {
     this.team = new Team(this);
     this.meal = new Meal(game, this.team);
     this.brood = new Brood(game);
+    this.net = new FightNet(this);
     this.begin();
   }
 
@@ -46,19 +52,19 @@ export class BossRush {
       const learn = await this.game.recruit(kind).catch((error) => console.warn(kind, error));
       if (this.gone) return;
       if (learn) this.waiting.push([kind, learn]);
-      else this.ready.add(`uten ${kind}`);
+      else this.kinds.add(`uten ${kind}`);
     }
     for (const [name, Kind] of Object.entries(HUGE)) {
       const one = await Kind.make(this.game).catch((error) => console.warn(name, error));
       if (this.gone) { one?.dispose(); return; }
       if (one) this.waiting.push([name, () => { this.giants[name] = one; }]);
-      else this.ready.add(`uten ${name}`);
+      else this.kinds.add(`uten ${name}`);
     }
   }
 
   begin() {
     const { game, quest } = this;
-    Object.assign(this, { state: 'sverd', beaten: 0, time: 0, wait: HINT, health: 1, best: recordOf(RECORD).time ?? 0 });
+    Object.assign(this, { state: 'sverd', beaten: 0, geared: false, time: 0, wait: HINT, waited: 0, health: 1, short: false, best: recordOf(RECORD).time ?? 0 });
     this.dropPrize();
     this.drop(this.shield);
     this.shield = null;
@@ -66,9 +72,10 @@ export class BossRush {
     this.brood.stop();
     this.huge?.clear();
     game.clearFoes();
+    this.net.empty();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
-    quest.lives = BOSSES.lives;
+    this.net.start(livesIn('bossjakt', livesOf));
     this.team.begin();
     game.unlock();
   }
@@ -87,30 +94,90 @@ export class BossRush {
   }
 
   update(delta) {
-    const { game, state } = this;
+    const { game } = this;
     this.wait -= delta;
+    this.team.apart(this.net.company);
     this.team.update(delta);
+    const { state } = this;
     this.meal.update(delta, state === 'slag');
     this.huge?.update(delta);
     if (this.shut && state === 'ferdig') this.shut = !openGate(game);
     // Nye figurer settes inn når ingen slåss, én for hvert bilde.
-    if (state !== 'slag' && this.waiting.length) {
-      const [kind, learn] = this.waiting.shift();
-      learn();
-      this.ready.add(kind);
-    }
+    if (state !== 'slag' && this.waiting.length) this.learnNow(this.waiting[0][0]);
+    if (this.net.company) this.together(delta);
     if (state === 'sverd') {
       if (game.sword.owned) {
-        game.sword.power = BOSSES.power;
-        game.gainBlaster();
-        this.rest();
+        if (!this.geared) this.gear();
+        if (!this.net.follows && this.all(delta)) this.rest();
       }
-    } else if (state === 'pause' && this.wait <= 0) this.next();
+    } else if (this.net.follows) this.watch(delta);
+    else if (state === 'pause' && this.wait <= 0 && this.all(delta)) this.next();
     else if (state === 'slag') this.fight(delta);
     this.draw();
   }
 
+  gear() {
+    this.geared = true;
+    this.game.sword.power = Math.max(BOSSES.power, this.strong ?? 0);
+    this.game.gainBlaster();
+  }
+
+  learnNow(kind) {
+    const i = this.waiting.findIndex(([k]) => k === kind);
+    if (i < 0) return;
+    const [[, learn]] = this.waiting.splice(i, 1);
+    learn();
+    this.kinds.add(kind);
+  }
+
+  // --- Med venner over nett, se kampnett.js. Lederen slipper løs bossene, og her skjer det samme. ---
+
+  // Har du det du trenger før neste boss?
+  get ready() { return this.game.sword.owned && (!this.prize || this.prize.taken); }
+
+  // Er alle klare? Du slipper å vente lenge på en som ikke er det.
+  all(delta) {
+    this.waited += delta;
+    return !this.net.company || (this.net.allReady && this.ready) || this.waited > PATIENCE;
+  }
+
+  // Titanen og sjømonsteret er for store til å være de samme hos alle. De hoppes over når dere er flere.
+  together() {
+    if (!this.huge) return;
+    this.huge.clear();
+    this.huge = null;
+    this.brood.stop();
+    if (this.net.leads && this.state === 'slag') { this.state = 'pause'; this.wait = 1; }
+  }
+
+  // Du kom midt i, eller er med på en kamp lederen styrer.
+  watch(delta) {
+    const { game } = this;
+    if (game.sword.owned && !this.geared) this.gear();
+    if (this.state !== 'slag') return;
+    this.time += delta;
+    const m = game.monsters.find((o) => o.name === this.boss.kind && o.away <= 0);
+    if (m) this.health = Math.max(0, m.health / m.kind.health);
+  }
+
+  get standing() { return { s: this.state, n: this.beaten, t: Math.round(this.time * 10) / 10, v: Math.round(this.wait * 10) / 10, p: this.game.sword.power, k: this.short }; }
+
+  // Det lederen sier.
+  stands(d, fresh) {
+    const beaten = number(d.n, 0, ALL);
+    this.strong = number(d.p, 0, 9);
+    this.time = number(d.t, 0, 1e5);
+    this.short = d.k === true;
+    if (d.s === 'sverd') { if (this.state !== 'sverd') this.begin(); return; }
+    if (this.state === 'sverd' && !fresh && !this.game.sword.owned && d.s === 'pause') return;
+    if (beaten > this.beaten && !fresh && this.state === 'slag') { this.beaten = beaten - 1; this.down(); } else this.beaten = beaten;
+    if (d.s === 'slag' && this.state !== 'slag') this.open();
+    else if (d.s === 'pause' && this.state !== 'pause') { this.state = 'pause'; this.wait = number(d.v, 0, 20); }
+    else if (d.s === 'ferdig' && this.state !== 'ferdig') this.win();
+  }
+
   rest() {
+    this.waited = 0;
     this.state = 'pause';
     this.wait = BOSSES.rest;
     this.cheer(4);
@@ -118,22 +185,28 @@ export class BossRush {
 
   next() {
     const { figure = this.boss.kind } = KINDS[this.boss.kind] ?? {};
-    if (this.ready.has(`uten ${figure}`)) { this.beaten++; if (this.beaten >= ALL) this.win(); return; }
-    if (!this.ready.has(figure)) return; // ikke hentet ennå. Klokka står
+    if (this.net.company && this.boss.kind in HUGE) { this.short = true; this.beaten++; if (this.beaten >= ALL) this.win(); return; }
+    if (this.kinds.has(`uten ${figure}`)) { this.beaten++; if (this.beaten >= ALL) this.win(); return; }
+    if (!this.kinds.has(figure)) return; // ikke hentet ennå. Klokka står
+    const { game, boss } = this;
+    this.open();
+    this.huge?.clear();
+    this.huge = this.giants[boss.kind] ?? null;
+    const { huge } = this;
+    const kinds = huge ? [] : [boss.kind];
+    game.wave(kinds.length, kinds, PACKED);
+    this.brood.begin(boss.brood && this.kinds.has(KINDS[boss.brood.kind].figure ?? boss.brood.kind) ? boss.brood : null);
+    if (huge) huge.rouse(boss.blows * rules().tough, MIDDLE);
+  }
+
+  open() {
     const { game, boss } = this;
     this.state = 'slag';
     this.left = Infinity;
     this.health = 1;
     this.bane.settings.danger = boss.danger;
     shutGate(game);
-    this.huge?.clear();
-    this.huge = this.giants[boss.kind] ?? null;
-    const { huge } = this;
-    const kinds = huge ? [] : [boss.kind];
     game.crowd.pace = { ...CALM, ...boss.pace };
-    game.wave(kinds.length, kinds, PACKED);
-    this.brood.begin(boss.brood && this.ready.has(KINDS[boss.brood.kind].figure ?? boss.brood.kind) ? boss.brood : null);
-    if (huge) huge.rouse(boss.blows, MIDDLE);
     game.sound.once('horn');
     game.sound.shine('stor', 24);
     this.cheer(5);
@@ -153,17 +226,23 @@ export class BossRush {
     if (m) {
       // Mister du et liv, er bossen like skadet når den kommer igjen.
       this.left = m.health = Math.min(m.health, this.left);
-      this.health = Math.max(0, m.health / m.kind.health);
+      this.health = Math.max(0, m.health / (m.whole ?? m.kind.health));
       this.brood.update(delta, m.sunk > 0 ? null : { x: m.hunter.x, z: m.hunter.z, angry: m.fury, wide: 0.4 * m.kind.size });
       return;
     }
     if (game.queue.includes(boss.kind)) return;
     // Bossen er slått, og da gir de små seg også.
-    this.dropPrize();
     game.queue.length = 0;
     this.brood.stop();
     for (const o of game.monsters) if (o.away <= 0) game.fell(o, null, false);
+    this.down();
+  }
+
+  down() {
+    const { game, boss } = this;
+    this.dropPrize();
     this.beaten++;
+    this.waited = 0;
     this.team.won();
     this.health = 0;
     this.cheer(7);
@@ -185,8 +264,8 @@ export class BossRush {
   win() {
     const { game } = this;
     const had = recordOf(RECORD).time;
-    const better = beat(RECORD, { time: this.time, beaten: ALL }, ['time']) && (!had || this.time < had);
-    const place = enter('bossjakt', { beaten: ALL, time: this.time });
+    const better = !this.short && beat(RECORD, { time: this.time, beaten: ALL }, ['time']) && (!had || this.time < had);
+    const place = this.short ? 0 : enter('bossjakt', { beaten: ALL, time: this.time }); // uten de to største teller tiden ikke
     this.state = 'ferdig';
     this.last = { better };
     this.best = recordOf(RECORD).time;
@@ -201,11 +280,18 @@ export class BossRush {
     const { game, quest } = this;
     quest.lives--;
     if (quest.lives > 0) { game.say(`${quest.lives} ${quest.lives > 1 ? 'lives' : 'life'} left`, 4); return false; }
+    if (this.net.company) return false; // lederen avgjør når det er slutt for alle
+    this.defeated();
+    return true;
+  }
+
+  // Livene er brukt opp.
+  defeated() {
+    const { game } = this;
     this.list();
     const { beaten } = this;
     this.begin();
     game.say(`${beaten} of ${ALL} beaten.\nTry again!`, 7);
-    return true;
   }
 
   // Runden stoppet før alle var slått.
@@ -260,6 +346,7 @@ export class BossRush {
   leave() {
     this.gone = true;
     this.brood.stop();
+    this.net.dispose();
     for (const o of Object.values(this.giants)) o.dispose();
     this.team.dispose();
     if (this.beaten && this.state !== 'ferdig') this.list();

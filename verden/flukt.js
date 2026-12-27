@@ -1,5 +1,5 @@
 // Slutten: du setter deg i romjageren, starter den mens et romvesen prøver å knuse ruta, styrer den selv forbi kometene, finner jorda og setter hyperfart hjem.
-// De av vennene dine som klarte seg, sitter bak deg. Hjemme venter jungelen, og rulleteksten henger i verdensrommet, så dere flyr forbi den, se rulletekst.js.
+// Vennene dine sitter rundt deg, se mannskap.js. Hjemme venter jungelen, og rulleteksten henger i verdensrommet, så dere flyr forbi den, se rulletekst.js.
 import * as THREE from 'three';
 import { WindowAttack } from '../monstre/vindu.js';
 import { Cockpit } from './cockpit.js';
@@ -224,7 +224,7 @@ export class Finale extends Film {
     const { shake } = game;
     shake.update(delta, part === 'tunnel' ? 0.6 * smooth(time, 0.6, 1.6) * (1 - 0.6 * smooth(time, TUNNEL - 1.5, TUNNEL)) : flown ? Math.max(0.2 * (1 - smooth(this.flight.age, 0, 2)), 0.05, this.flight.bump ** 2) : part === 'hyper' ? smooth(time, 0, 1.6) * (1 - smooth(time, HYPER - 0.7, HYPER)) : 0);
     if (part !== 'inn') shake.move(cockpit.root, 0.014, 0.006);
-    this.crew.update(delta, part, Boolean(this.enemy) || this.flight.bump > 0.3);
+    this.crew.update(delta, part, Boolean(this.enemy) || this.flight.bump > 0.3, time);
     const open = part === 'inn' ? 1 - smooth(time, ...SHUT) ** 2 : 0;
     const busy = part === 'knapper';
     const alarm = part === 'inn' ? smooth(time, 5.2, 6.5) : busy ? 1 : part === 'tunnel' ? 1 - smooth(time, 0.5, 3) : flown ? smooth(this.flight.bump, 0.1, 0.5) : 0;

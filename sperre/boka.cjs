@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path');
 const { open, ROOT } = require('./lib.cjs');
 
 const SKIP = {
+  'pokal:sandbox': 'Sandbox har verken poeng eller toppliste, så det er ingen pokal å ta',
   'ting:liv': 'et ekstra liv brukes opp med en gang',
   'monster:smaa': 'de små rundt bossene er en del av bosskampen, og bossen står i boka', // gjelder alle som begynner slik, se monstre/yngel.js
 };
@@ -33,7 +34,7 @@ const ARMS = { Pipe: 'utstyr-ror' };                                            
   await s.close();
 
   const known = new Set(book.known);
-  const missing = book.wanted.filter(([, id]) => !known.has(id)).map(([, id]) => id);
+  const missing = book.wanted.filter(([what, id]) => !known.has(id) && !SKIP[id.replace(`${what}-`, `${what}:`)]).map(([, id]) => id);
   const text = ['verden', 'monstre'].flatMap((dir) => fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith('.js')).map((f) => [f, fs.readFileSync(path.join(ROOT, dir, f), 'utf8')]));
   const has = (id) => known.has(id) || known.has(`${id}-0`);
   for (const [file, code] of text) {

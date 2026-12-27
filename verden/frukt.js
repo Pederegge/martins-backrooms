@@ -77,6 +77,17 @@ export class Bananas {
 
   get left() { return this.list.filter((b) => !b.taken).length; }
 
+  // En annen tok den.
+  gone(i) {
+    const b = this.list[i];
+    if (!b || b.taken) return null;
+    b.taken = PULL;
+    this.set(b, i, b.at, 0);
+    this.halos.geometry.attributes.size.setXY(i, 0, 0);
+    this.halos.geometry.attributes.size.needsUpdate = true;
+    return b;
+  }
+
   // hands er stedene til hendene. Svarer med dem du tok nå.
   update(delta, head, hands) {
     const got = [];

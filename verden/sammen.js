@@ -3,9 +3,12 @@ import { chosenApe } from '../monstre/valgt.js';
 import { Builds } from './byggnett.js';
 import { chosenHat } from './hatter.js';
 import { Guest, placeOf } from './gjest.js';
-import { joinIn } from './laaser.js';
+import { Convoy } from './lagferd.js';
+import { FAMILY } from './familie.js';
+import { allIn, joinIn } from './laaser.js';
 import { worn } from './oppgaver.js';
 import { Room } from './rom.js';
+import { styled } from './stil.js';
 import { Voice } from './tale.js';
 
 const EVERY = 100;         // millisekunder mellom hver plassering når du rører deg
@@ -26,6 +29,7 @@ export class Together {
     const { room } = this;
     this.voice = new Voice(this);
     this.builds = new Builds(this);
+    this.convoy = new Convoy(this);
     room.on('navn', ({ seat }) => this.guests.get(seat)?.called(room.nameOf(seat)));
     room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
     room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : 'You are in!'); });
@@ -51,10 +55,15 @@ export class Together {
     const { room, game } = this;
     this.voice.update(delta);
     this.builds.update(delta);
+    this.convoy.update(delta);
+    // Også mens noe har tak i deg, eller du har pause. De andre slåss videre.
+    const { net } = game.quest?.chapter ?? {};
+    if (net?.fights || net?.always) net.update(delta);
     if (!room.inside) return;
+    if (FAMILY) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit } });
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit }, style: styled() });
     this.send(now);
     for (const [seat, guest] of this.guests) {
       guest.update(delta, now, game, room.people.get(seat)?.me);

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { chosenApe } from '../monstre/valgt.js';
 import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
+import { mangoFree } from './lagret.js';
 import { firstVisit } from './laaser.js';
 import { HATS, chosenHat, fitHat, fluff, hang, open } from './hatter.js';
 import { Cuddle } from './kos.js';
@@ -358,7 +359,7 @@ export class Pals {
 
   // De ser ikke ut som deg.
   async load() {
-    if (firstVisit()) return; // første gang er det ingen her, se stengt.js
+    if (firstVisit() || !mangoFree()) return; // første gang er det ingen her, se stengt.js, og ikke når Mango sitter i buret
     const looks = PALS.map((p) => Object.keys(p.looks).find((k) => k !== chosenApe()));
     const files = await Promise.all(looks.map((k) => loadApes(k)));
     if (this.gone) return;
@@ -443,7 +444,9 @@ export class Pals {
 
   // --- Hattene ---
 
+  // Hattene henger i garderoben, og dit går de ikke.
   freeHat() {
+    if (this.lobby.hats.root.parent !== this.lobby.group) return null;
     const { lent } = this.lobby.hats;
     return pick(HATS.filter((h) => open(h) && h.kind !== chosenHat() && !lent.has(h.kind)))?.kind;
   }

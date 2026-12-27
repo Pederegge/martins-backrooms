@@ -7,6 +7,7 @@ import { PLACES, isNew, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
 import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
+import { KeyBar } from './tastatur.js';
 import { voiceSwitch } from './tale-side.js';
 
 isNew(); // spørres før spillet lagrer noe annet
@@ -58,8 +59,12 @@ const HELP = vr ? [
   ['Reload', 'Squeeze again when empty, or click the right stick'],
   ['Swap ammo', 'Click the left stick'],
 ] : [
-  ['Move', 'W A S D, faster with Shift'],
-  ['Look', 'Mouse'],
+  ['Move', 'W A S D. Tap Shift to run'],
+  ['Look', 'Trackpad, mouse or arrow keys'],
+  ['Jump and climb', 'Space'],
+  ['Shoot', 'Click, or R. Hold for a big shot'],
+  ['Hit', 'E. Hold it to use things'],
+  ['Shield', 'Q'],
   ['Pause', 'P. Here you can start over and see all the keys'],
   ['Use a power', 'F'],
   ['Next power', 'G'],
@@ -74,6 +79,8 @@ $('help').replaceChildren(...HELP.map(([what, how]) => {
   return line;
 }));
 
+if (!vr) new KeyBar(game, $('keybar'));
+
 function show(next, about) {
   bane = next;
   drawSwitch();
@@ -84,12 +91,11 @@ function show(next, about) {
   drawPlay();
 }
 
-// Er du midt i spillet, er den store knappen «Continue», og en mindre begynner forfra.
+// Om du vil fortsette eller begynne på nytt, velger du i startmenyen inne i spillet, se startmeny.js.
 function drawPlay() {
   const going = bane === map && saved;
-  $('play').textContent = going ? 'Continue' : vr ? 'Enter VR' : 'Play';
-  $('again').hidden = !going;
-  if (bane === map) $('about').textContent = going ? PLACES[saved.trip.map] : wasHome() ? 'You got home! Play again?' : 'The aliens took you. Get home.';
+  $('play').textContent = vr ? 'Enter VR' : 'Play';
+  if (bane === map) $('about').textContent = going ? `You are at: ${PLACES[saved.trip.map]}` : wasHome() ? 'You got home! Play again?' : 'The aliens took you. Get home.';
   $('play').hidden = phone;
   if (phone) $('about').textContent = 'Open this page in the browser on a Meta Quest, or on a computer. It does not work on phones.';
 }
@@ -235,7 +241,7 @@ game.renderer.domElement.addEventListener('webglcontextlost', () => {
 $('out').addEventListener('click', leave);
 
 function setBusy(busy) {
-  for (const b of [$('play'), $('again'), ...$('modes').children, ...$('stops').children]) b.disabled = busy;
+  for (const b of [$('play'), ...$('modes').children, ...$('stops').children]) b.disabled = busy;
 }
 
 async function enter(bane, resume = null, then = null) {
@@ -262,8 +268,7 @@ async function enter(bane, resume = null, then = null) {
   }
   setBusy(false);
 }
-$('play').addEventListener('click', () => (bane === map && saved ? enter(saved.bane, saved.trip) : enter(bane)));
-$('again').addEventListener('click', () => enter(map));
+$('play').addEventListener('click', () => enter(bane));
 $('mac').addEventListener('click', () => {
   $('fetch').hidden = !$('fetch').hidden;
   $('mac').ariaExpanded = String(!$('fetch').hidden);

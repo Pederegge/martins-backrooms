@@ -107,7 +107,7 @@ export class OwnerComputer {
       game.say(game.tag.on ? 'You are the OWNER.' : 'Name tag off.', 4);
     } else {
       game.flying = !game.flying;
-      game.say(!game.flying ? '' : game.inVR ? 'Look up and push the stick.' : 'V up, C down.', 5);
+      game.say(!game.flying ? '' : game.inVR ? 'Look up and push the stick.' : 'SPACE up, C down.', 5);
     }
     this.draw();
   }

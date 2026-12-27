@@ -51,6 +51,7 @@ export class Friend extends Mate {
     chimp.x = from.x + (to.x - from.x) * k;
     chimp.z = from.z + (to.z - from.z) * k;
     chimp.ground = from.h + (to.h - from.h) * k + (dips ? -0.9 : act.arch ?? 0.5 + 0.12 * Math.abs(to.h - from.h)) * 4 * t * (1 - t);
+    act.clear?.(chimp); // til siden for deg, så ingen flyr gjennom hodet ditt
     const at = act.eyes ?? to; // spretter den på stedet, ser den på deg
     this.turn(delta, at.x, at.z, 12);
     if (t === 1) { chimp.ground = to.h; return null; }

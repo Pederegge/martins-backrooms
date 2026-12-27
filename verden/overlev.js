@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Archery } from './bambusbue.js';
 import { CELL } from './bane.js';
 import { BASE, CORE, LANES, TORCHES, VINES, castle } from './borg.js';
+import { CastleNet } from './borgnett.js';
 import { SHAPES } from './byggedeler.js';
 import { rich } from './dagslys.js';
 import { Defence } from './forsvar.js';
@@ -27,6 +28,8 @@ import { Critters } from './villdyr.js';
 import { Gathering, Stuff } from './villsanking.js';
 import { Plank } from './villskilt.js';
 import { night } from './villstoff.js';
+import { livesOf } from './nivaa.js';
+import { livesIn } from './valg.js';
 
 const KEY = 'overlev';
 const GATE = { x: 21, y: 31, turn: 2 };
@@ -36,7 +39,6 @@ const BONUS = [12, 3];    // det du får for en bølge, og så mye mer for hver
 const MINE = 1;           // ekstra når det var du som slo den
 const CHAIN = [3, 4];     // slår du så mange på så mange sekunder, får du mer
 const WHOLE = 100;        // så mye tåler kokosnøtten
-const HEARTS = 5;         // så mange slag tåler du før du går i bakken
 const MEND = 12;          // sekunder uten et slag før du får et hjerte tilbake
 const SAFE = 1.4;         // sekunder du er i fred etter et slag
 const AWAKE = 5;          // sekunder du er i fred når du har vært nede
@@ -83,12 +85,14 @@ export class Survival extends Secret {
     this.core = { ...CORE, h: bane.earth(CORE.x, CORE.z) };
     this.group.add(castle(bane.scenery));
     this.clear();
+    this.net = new CastleNet(this);
     this.horde = new Horde(this, {
+      net: this.net,
       hut: this.hut, core: this.core, onCore: (much, foe) => this.bitten(much, foe), onPlayer: (foe) => this.wounded(foe), onFell: (foe) => this.beaten(foe),
       wallAt: (foe) => this.defence.wallAt(foe), onWall: (wall, much) => this.defence.batter(wall, much),
     });
     this.boost = {};
-    this.defence = new Defence(this, { horde: this.horde, purse: this, boost: this.boost });
+    this.defence = new Defence(this, { horde: this.horde, purse: this, boost: this.boost, net: this.net });
     this.archery = new Archery(this, { horde: this.horde, onHit: (foe, way, full, at) => this.shot(foe, way, full, at) });
     this.cards = new Cards(this.game, this.group);
     this.marks = new Marks(this.group);
@@ -164,7 +168,7 @@ export class Survival extends Secret {
     if (boss.life > boss.full / 2 || boss.called) return;
     boss.called = true;
     boss.m.voice.once('uhyre', 1.6);
-    this.horde.queue.push('liten', 'liten', 'liten', 'liten');
+    if (!this.net.follows) this.horde.queue.push('liten', 'liten', 'liten', 'liten');
     game.say('It calls for help!', 2.5);
   }
 
@@ -191,19 +195,26 @@ export class Survival extends Secret {
 
   bitten(much, foe = null) {
     if (this.over || this.health <= 0) return;
+    if (this.net.asks('nede', { m: much })) return;
     this.health = Math.max(0, this.health - much);
+    this.nibbled(foe);
+    if (this.health <= 0) this.lost();
+  }
+
+  // Den ble spist på.
+  nibbled(foe = true) {
     this.shiver = 1;
     const { core, game } = this;
     if (foe) game.sound?.from('bit', [core.x, core.h + 0.8, core.z], { level: 1, rate: 0.9 + 0.2 * Math.random(), reach: 8 });
     if (this.health > 0 && this.time - (this.warned ?? -99) > 14) { this.warned = this.time; this.call = CALLS; game.say('They are eating the coconut!', 2.5); }
-    if (this.health <= 0) this.lost();
   }
 
   // --- Runden ---
 
   begin() {
-    this.most = HEARTS;
-    Object.assign(this, { waves: 0, health: WHOLE, hearts: HEARTS, bananas: PURSE, state: 'pause', left: READY, played: 0, over: false, calm: 0, hit: 0, warned: -99, asked: 0, perks: {}, offer: null, streak: [], better: false });
+    if (this.net.leads) this.net.run = 1 + Math.floor(Math.random() * 1e6);
+    this.most = livesIn('overlev', livesOf); // så mange slag tåler du før du går i bakken
+    Object.assign(this, { waves: 0, health: WHOLE, hearts: this.most, bananas: PURSE, state: 'pause', left: READY, played: 0, over: false, calm: 0, hit: 0, warned: -99, asked: 0, perks: {}, offer: null, streak: [], better: false });
     Object.assign(this.boost, { club: 0, bow: 0, fire: 0, rate: 1, traps: 1, towers: 1, reload: 1 });
     this.horde.clear();
     this.horde.felled = 0;
@@ -217,14 +228,19 @@ export class Survival extends Secret {
   }
 
   send() {
-    const { game } = this;
     const wave = this.waves + 1;
-    this.state = 'bølge';
-    this.asked = 0;
-    this.cards.hide();
     this.horde.send(wave);
+    this.open(wave, Object.keys(NEWS).find((k) => this.horde.queue.includes(k) && !this.met?.has(k)));
+    this.net.stated = 0;
+  }
+
+  // Bølgen begynner. news er et slag som ikke har vært her før.
+  open(wave, news) {
+    const { game } = this;
+    Object.assign(this, { state: 'bølge', asked: 0, offer: null, fresh: news });
+    this.cards.hide();
     game.sound?.once('horn');
-    const fresh = Object.keys(NEWS).find((k) => this.horde.queue.includes(k) && !this.met?.has(k));
+    const fresh = Object.hasOwn(NEWS, news ?? '') ? news : null;
     if (fresh) (this.met ??= new Set()).add(fresh);
     game.say(fresh ? NEWS[fresh] : `Wave ${wave}\nHere they come!`, 4);
   }
@@ -249,8 +265,16 @@ export class Survival extends Secret {
     this.offered = 2.4;
   }
 
+  // En venn tok et kort som gjelder borgen.
+  shares(key, name) {
+    const perk = PERKS.find((p) => p.key === key);
+    perk.take(this);
+    this.game.say(`${name}: ${perk.name}!`, 1.8);
+  }
+
   choose(perk) {
     const { game } = this;
+    this.net.picks(perk.key);
     perk.take(this);
     this.perks[perk.key] = (this.perks[perk.key] ?? 0) + 1;
     this.offer = null;
@@ -261,6 +285,7 @@ export class Survival extends Secret {
 
   lost() {
     const { game, waves } = this;
+    if (this.net.leads) this.net.all('tapt', { w: waves });
     this.over = true;
     this.cards.hide();
     game.sound?.from('kroppsfall', [this.core.x, this.core.h, this.core.z], { level: 1.3, rate: 0.6, reach: 9 });
@@ -294,19 +319,23 @@ export class Survival extends Secret {
   }
 
   beaten(foe) {
-    const { x, z, h, breed } = foe;
-    const { game } = this;
-    note(`monster-${foe.kind}`); // til samleboka
+    const { breed } = foe;
     const mine = ['du', 'ild', 'stokk'].includes(foe.by);
     const pay = breed.pays + (mine ? MINE : 0);
-    this.bananas += pay;
+    if (mine) this.streak = [...this.streak.filter((t) => this.time - t < CHAIN[1]), this.time];
+    const combo = mine && this.streak.length >= CHAIN[0]; // flere på rad gir mer
+    if (combo) this.streak = [];
+    this.bananas += pay + (combo ? 5 : 0);
+    this.net.all('falt', { i: this.horde.foes.indexOf(foe), p: pay, m: mine, c: combo, x: foe.way?.x ?? null, z: foe.way?.z ?? null });
+    this.reward(foe, pay, mine, combo);
+  }
+
+  reward(foe, pay, mine, combo) {
+    const { x, z, h } = foe;
+    const { game } = this;
+    note(`monster-${foe.kind}`); // til samleboka
     this.marks.show(new THREE.Vector3(x, h + 1.4 * foe.size, z), `+${pay}`, mine ? '#ffe27a' : '#e6d9b8', game.head);
-    if (!mine) return;
-    // Flere på rad gir mer.
-    this.streak = [...this.streak.filter((t) => this.time - t < CHAIN[1]), this.time];
-    if (this.streak.length < CHAIN[0]) return;
-    this.streak = [];
-    this.bananas += 5;
+    if (!combo) return;
     this.marks.show(new THREE.Vector3(x, h + 2.1 * foe.size, z), 'COMBO +5', '#8dfbe0', game.head);
     game.sound?.once('ping');
   }
@@ -377,8 +406,11 @@ export class Survival extends Secret {
   pressUse() {
     if (this.over || this.offer) return;
     if (this.state === 'bølge') { this.asked = this.asked ? 0 : ASKED; if (!this.asked) this.cards.hide(); return; }
-    if (this.horde.ready && this.played > 2) { this.bananas += Math.floor(this.left / 3); this.left = 0; }
+    if (!this.net.asks('na')) this.rush();
   }
+
+  // Neste bølge med en gang.
+  rush() { if (this.state === 'pause' && !this.over && this.horde.ready && this.played > 2) { this.bananas += Math.floor(this.left / 3); this.left = 0; } }
 
   pressNext() { this.archery.swap(); return true; }
 
@@ -460,9 +492,9 @@ export class Survival extends Secret {
     this.calm += delta;
     if (this.calm > MEND && this.hearts < this.most) { this.calm = 0; this.hearts++; }
     if (this.state === 'pause') {
-      if (!this.offer) this.left = Math.max(0, this.left - delta);
-      if (!this.left && this.horde.ready) this.send();
-    } else if (!this.horde.left) this.survived();
+      if (!this.net.choosing(delta)) this.left = Math.max(0, this.left - delta);
+      if (!this.left && this.horde.ready && !this.net.follows) this.send();
+    } else if (!this.horde.left && !this.net.follows) this.survived();
     this.quest.refresh?.();
   }
 
@@ -472,6 +504,7 @@ export class Survival extends Secret {
     this.bane.tick = null;
     this.bounce.leave();
     this.night.leave();
+    this.net.dispose();
     this.horde.dispose();
     this.archery.dispose();
     this.defence.dispose();
