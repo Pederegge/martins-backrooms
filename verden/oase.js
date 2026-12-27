@@ -130,7 +130,7 @@ export class Oasis {
     this.help(delta);
     this.vines(delta);
     this.springs();
-    this.guide.shine.visible = this.stop === 3 && !this.game.slings?.hanging;
+    this.guide.shine.visible = this.stop === 3 && !this.game.slings?.hanging && gap(this.game.head, LIFT) > 1.5; // tett innpå ville det blendet deg
     this.show();
     if (this.stop === STOPS.length - 1 && !this.summit) this.summit = new Summit(this.chapter, this);
   }
