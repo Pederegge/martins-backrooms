@@ -21,7 +21,7 @@ const { x: X, z: Z, rx, rz, high: HIGH } = PAVILION;
 const STAND = { x: 56, z: 28.4 };          // der du står når scenen er slutt, vendt mot sola og vennene dine
 const EVENING = [4, 6];                    // og da er det fortsatt kveld
 const [SITS, SHOWN] = [9, 60];             // sekunder de blir sittende først, og så langt unna tegnes de
-const [ASKS, LIGHTLY] = [2.6, 6];          // så nær gongen klapper Kiki, og sekundene mellom hver gang når du bare streifer den
+const ASKS = 2.6;          // så nær gongen klapper Kiki, i meter
 
 const seen = () => { try { return Boolean(localStorage.getItem(SEEN)); } catch { return false; } };
 
@@ -29,7 +29,7 @@ export class TopLife {
   constructor(chapter) {
     const { game, top } = chapter;
     const { target } = game.journey ?? {};
-    Object.assign(this, { chapter, game, top, mates: [], time: 0, sat: 0, light: -LIGHTLY, home: Boolean(target?.home) });
+    Object.assign(this, { chapter, game, top, mates: [], time: 0, sat: 0, home: Boolean(target?.home) });
     // Har UFO-en tatt dem, er de borte til du har hentet dem hjem.
     this.who = !seen() || wasHome() ? FRIENDS : [];
     chapter.gong.onHit = (force) => this.struck(force);
@@ -73,10 +73,7 @@ export class TopLife {
   struck(force) {
     const { game, chapter } = this;
     if (chapter.story || game.trip) return;
-    if (force > 0.5) { chapter.story = new Encore(chapter, this); return; }
-    if (this.time - this.light < LIGHTLY) return;
-    this.light = this.time;
-    game.say(game.inVR ? 'Harder!' : 'Press F again!', 2.5);
+    if (force > 0.5) chapter.story = new Encore(chapter, this);
   }
 
   update(delta) {
