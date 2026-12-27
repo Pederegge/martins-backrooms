@@ -409,7 +409,7 @@ export class Quest {
     Object.assign(this, { key: a.key, core: a.core, left: a.left, started: a.started, nearExit: 0, wasDay: false });
     game.relock(a.opened);
     game.keepSkills?.(a.skills, a.waiting);
-    const waves = Math.max(0, (this.fight?.wave ?? 0) - 1); // i arenaen er bølgene du har slått, slått, og da er sverdet ditt også
+    const waves = this.fight?.beaten ?? 0; // i arenaen er bølgene du har slått, slått, og da er sverdet ditt også
     if (a.sword && !this.fight?.wave) game.resetSword?.(a.sword);
     // Ekstra liv kommer ikke tilbake, ellers kunne man hente det samme om og om igjen.
     for (const item of this.items) if (item.kind !== 'liv' && item.kind !== 'nugget') this.show(item);
