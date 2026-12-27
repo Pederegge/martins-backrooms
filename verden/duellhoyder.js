@@ -11,13 +11,17 @@ const STEP = 0.3;            // er føttene så lite under loftet, står du på 
 const OVER = 0.36;           // lavere ting enn dette går man rett over
 const BODY = 1.0;            // så høy er en ape
 const EDGE = 0.16;
-const CRAWL = 1.1;           // er det lavere enn dette fra bakken til loftet, er det tett under. Ellers gikk hodet opp gjennom gulvet
+const THIN = 0.2;
+const CRAWL = 1.2;           // er det lavere enn dette fra bakken til loftet, er det tett under. Ellers gikk hodet opp gjennom gulvet
 const ROOF = 0.45;           // så langt over veggene kommer hodet når du hopper på et loft
 const WAYS = { n: [0, -1], ø: [1, 0], s: [0, 1], v: [-1, 0] };
 
 // Møblene, kassene og rekkverket, med hensyn til hvilket nivå du er på. lift er undersiden av det som henger i lufta.
 export class Levels extends Furniture {
   constructor(boxes, bane) { super(boxes); this.bane = bane; }
+
+  // Det som er tynnere enn THIN, løp man tvers gjennom når spillet hakker: et skritt er opptil 0,36 meter.
+  add(boxes) { super.add(boxes.map((b) => ({ ...b, wide: Math.max(THIN, b.wide), deep: Math.max(THIN, b.deep) }))); }
 
   // Er dette i veien for en som står i høyden y?
   static bars(b, y) { return b.high > y + (b.rail ? 0.15 : OVER) && (b.lift ?? -Infinity) < y + BODY; }
@@ -128,10 +132,10 @@ function sides(made, base, walled) {
       }
     }
     // Der bakken stiger opp mot loftet, er det kledd igjen under.
-    for (const i of l.cells) for (const [a, b] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
-      const [x, z] = [(i % 32 + a) * CELL, (Math.floor(i / 32) + b) * CELL];
+    for (const i of l.cells) for (let n = 0; n < 16; n++) {
+      const [x, z] = [(i % 32 + (n % 4 + 0.5) / 4) * CELL, (Math.floor(i / 32) + (Math.floor(n / 4) + 0.5) / 4) * CELL];
       const low = base(x, z);
-      if (low > l.high - CRAWL && low < l.high - 0.35) fences.push({ x, z, turn: 0, wide: 1, deep: 1, low: low - 0.4, high: l.high - 0.24, back: true });
+      if (low > l.high - CRAWL && low < l.high - 0.35) fences.push({ x, z, turn: 0, wide: CELL / 4, deep: CELL / 4, low: low - 0.4, high: l.high - 0.24, back: true });
     }
     // En stolpe i annethvert hjørne holder, og aldri der noen skal gå opp eller inn.
     for (const c of corners) {
