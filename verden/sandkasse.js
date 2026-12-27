@@ -1,8 +1,9 @@
 // Sandbox: velg en bane og lek. Ingen klokke og ingen poeng. Monstrene kan drepe deg når dere har valgt det, og da er du tilbake med en gang. Alle våpnene er med og går aldri tomme, og i lekeboksen (X, eller G på skjerm)
 // ligger leker, monstre, månehopp og reglene. Banene, apene og våpnene er de samme som i Gun Ape PvP, så kapittelet bygger på Duel i gullape.js.
+// Den grønne portalen fører til den neste banen, og i Endless halls til etasjen under. Valgene, monstrene og vennene blir med.
 // Lekene er i lekeplass.js, monstrene i lekedyr.js og panelet i lekeboks.js. Opptil fire venner i det samme rommet leker sammen, og valgene gjelder for alle.
 import * as THREE from 'three';
-import { build, chosen } from './duellbaner.js';
+import { build, chosen, floorOf, isGround } from './duellbaner.js';
 import { DuelNet } from './duellnett.js';
 import { Match } from './duellregler.js';
 import { Duel } from './gullape.js';
@@ -15,13 +16,18 @@ import { pick } from './valg.js';
 const MOON = 0.22;     // så hardt månen drar i deg, der 1 er som ellers
 const REMINDS = 3;     // sekunder mellom hver gang lederen sier hva som er valgt
 const APES = 3;
+const FOLLOWS = 3;     // sekunder fra en venn går videre til du kommer etter
+const STAYS = 20;      // så lenge går du ikke tilbake til en venn som ikke er kommet etter ennå
+const ARRIVES = 3;     // sekunder til monstrene som ble med videre, dukker opp
 
 const V = (...a) => new THREE.Vector3(...a);
 const between = (a, b) => a + (b - a) * Math.random();
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+let kept = null; // det som blir med gjennom den grønne portalen
+
 export async function map(portal = null) {
-  const bane = await build(portal?.ground ?? chosen());
+  const bane = await build(portal?.ground ?? chosen(), { onward: true });
   Object.assign(bane, { key: 'sandbox', name: 'Sandbox' });
   // Monstrene hentes sammen med banen, og ligger klare til du setter dem ut.
   const start = bane.things.find((t) => t.type === 'start');
@@ -56,6 +62,7 @@ export class SandNet extends DuelNet {
     else if (d.a === 'vekk') { if (typeof d.i === 'string') toys?.remove(d.i); }
     else if (d.a === 'rydd') range.tidy();
     else if (d.a === 'fest') range.party();
+    else if (d.a === 'videre') this.goes(pal, d.g);
     else if (d.a === 'valg') range.takes(d);
     else if (d.a === 'dyr') { if (this.claim) beasts?.asked(d); }
     else if (d.a === 'felt') { if (this.claim) beasts?.felled(d); }
@@ -71,6 +78,29 @@ export class SandNet extends DuelNet {
     this.range.announce();
   }
 
+  // Går en av dere gjennom den grønne portalen, kommer de andre etter.
+  update(delta) {
+    super.update(delta);
+    const { game, range } = this;
+    const { target } = game.travelling ?? {};
+    if (target?.onward && !target.follows && !this.told) { this.told = true; if (this.company) this.tell('videre', { g: target.ground }); }
+    if (!this.next || game.trip || game.travelling || game.scare || game.light) return;
+    if ((this.next.left -= delta) > 0) return;
+    const { ground } = this.next;
+    this.next = null;
+    game.startTrip('kart', { ...range.onward, ground, follows: true, turn: 0 });
+  }
+
+  goes(pal, ground) {
+    const { game } = this;
+    if (this.next || game.travelling || !isGround(ground) || ground === this.ground) return;
+    this.next = { ground, left: FOLLOWS };
+    if (!game.trip) game.say(`${pal.name} found the portal!\nHere we go.`, FOLLOWS);
+  }
+
+  // Den som gikk først, venter på de andre i stedet for å gå tilbake til dem.
+  go(ground) { if (ground !== this.range.from || this.age > STAYS) super.go(ground); }
+
   tick(delta) { super.tick(delta); if (!this.range.bonks) this.range.match.guard(); }
 }
 
@@ -78,13 +108,18 @@ export class Sandbox extends Duel {
   constructor(quest) {
     super(quest);
     const { game } = this;
-    this.bonks = pick('sandbox', 'rules') === 'bonks';
-    this.moon = pick('sandbox', 'gravity') === 'moon';
-    this.apesWanted = pick('sandbox', 'apes');
+    this.onward = this.bane.things.find((t) => t.onward);
+    const { bonks, moon, apes, opened, from, monsters = [] } = kept ?? {};
+    this.bonks = bonks ?? pick('sandbox', 'rules') === 'bonks';
+    this.moon = moon ?? pick('sandbox', 'gravity') === 'moon';
+    this.apesWanted = apes ?? pick('sandbox', 'apes');
+    Object.assign(this, { opened, from, brings: monsters });
     this.fell = game.onFell; // monstrene du setter ut selv, gir ingen poeng
     game.onFell = () => {};
     this.toys = new Playground(this);
     this.beasts = new Beasts(this);
+    if (kept) this.beasts.mood = kept.mood;
+    kept = null;
     this.box = new ToyBox(this);
     this.doors = { panel: this.box, get open() { return this.panel.open; }, update() {}, dispose() {} }; // slik får panelet tastene og klikkene, se spill.js
     this.match.state = 'runde';
@@ -298,7 +333,19 @@ export class Sandbox extends Duel {
     this.box.update(delta);
     this.toys.update(delta);
     this.beasts.update(delta);
+    this.bring();
     this.hints(delta);
+  }
+
+  // Monstrene som var ute der du kom fra, dukker opp et stykke unna.
+  bring() {
+    if (!this.brings.length || this.clock < ARRIVES || this.game.trip || this.net.asking) return;
+    const kinds = this.brings;
+    this.brings = [];
+    if (!this.net.leads) return;
+    const near = (p) => Math.min(...this.fighters.filter((f) => !f.bot).map((f) => gap(f.at, p)));
+    const spots = [...this.places].sort((a, b) => near(b) - near(a));
+    kinds.forEach((kind, i) => this.beasts.rise(kind, { ...spots[i] }));
   }
 
   // Hvordan man åpner lekeboksen, til man har gjort det én gang.
@@ -313,7 +360,14 @@ export class Sandbox extends Duel {
 
   get lines() { return [this.game.inVR ? 'Press X' : 'Press G', 'Toy box']; }
 
-  get below() { return 'Sandbox'; }
+  // Navnet på stedet når du kommer dit gjennom den grønne portalen.
+  get hello() {
+    const floor = floorOf(this.ground.id);
+    if (!this.from) return 'Green portal:\nnext place!';
+    return floor > 1 ? `Floor ${floor}` : this.ground.name;
+  }
+
+  get below() { const floor = floorOf(this.ground.id); return floor > 1 ? `Floor ${floor}` : 'Sandbox'; }
 
   get mood() {
     const near = this.beasts.hungry && this.beasts.list.some((b) => b.monster.hunter.state === 'jager');
@@ -322,6 +376,8 @@ export class Sandbox extends Duel {
 
   leave() {
     const { game, quest } = this;
+    const { target } = game.travelling ?? {};
+    kept = target?.onward ? { bonks: this.bonks, moon: this.moon, apes: this.apesWanted, mood: this.beasts.mood, opened: this.opened, from: this.ground.id, monsters: target.follows ? [] : this.beasts.list.map((b) => b.kind) } : null;
     this.toys.dispose();
     this.beasts.dispose();
     this.box.dispose();
