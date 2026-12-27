@@ -7,7 +7,7 @@ import { bendArm } from './kropp.js';
 const SIZE = 1.35;        // så mye større enn din, i forhold til hvor stor han er
 const AIMS = 1.2;         // sekunder før skuddet løfter han den og sikter på deg
 const FLIES = 0.95;       // så lenge flyr den når han mister den
-const LIES = 9;           // og så lenge ligger den, hvis det ikke er din å ta
+const LIES = 9;           // og så lenge ligger den, hvis det ikke er din å ta. Er den det, ligger den til du kan ta den
 const MUZZLE = 0.3;       // fra hånden til enden av løpet
 const [at, way, elbow, out] = Array.from({ length: 4 }, () => new THREE.Vector3());
 const [spin, aim] = [new THREE.Quaternion(), new THREE.Matrix4()];
@@ -97,6 +97,6 @@ export class Gunner {
       bring(root.position);
       if (k === 1) this.fall = null;
     }
-    if (fall.age > LIES) { this.fall = null; root.visible = false; }
+    if (!fall.mine && fall.age > LIES) { this.fall = null; root.visible = false; }
   }
 }
