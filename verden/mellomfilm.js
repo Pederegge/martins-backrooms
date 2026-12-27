@@ -7,7 +7,6 @@ import { PrisonShip } from './fangeskip.js';
 import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
-import { lying } from './pynt.js';
 import { THEMES } from './tema.js';
 import { loadGuards } from './vakter.js';
 import { Figure } from '../monstre/figur.js';
@@ -36,6 +35,18 @@ function sits(f, delta) {
   room.group.visible = true;
   chapter.time += delta;
   for (const b of room.booths) chapter.sit(delta, room, b, {});
+}
+
+// Det en venn har mistet, ligger rett foran deg, og ligger der når filmen er over også, se etterlatt.js.
+function finds(f, kind) {
+  const { traces, bane } = f.game.quest;
+  const { x, z, forward: a } = f.start;
+  traces?.settle(f.start);
+  f.token = traces?.traces.find((t) => t.kind === kind)?.mesh.position ?? new THREE.Vector3(x + 1.5 * a.x, bane.groundAt(x + 1.5 * a.x, z + 1.5 * a.z), z + 1.5 * a.z);
+  const far = Math.hypot(f.token.x - x, f.token.z - z);
+  const close = Math.min(1, 1.15 / far);
+  f.stand(f.token.x + (x - f.token.x) * close, f.token.z + (z - f.token.z) * close, f.token, -0.3);
+  f.raise(f.token.y + 0.7);
 }
 
 // Du tumler ut av portalen, sett utenfra. Er pals gitt, kommer de etter deg.
@@ -155,51 +166,23 @@ const FILMS = {
       f.raise(bane.groundAt(at.x, at.z) - SEA + 1.4);
     }, play(f) { if (f.at(0.7)) f.think('The way to Kiki?\nIt is locked!', 3); } },
   ],
-  // Du tror du er hjemme, og at du har funnet Pip. Ingen av delene er sant.
+  // Du tror du er hjemme. Det er du ikke, men Pip har vært her.
   bum: [
     comesOut({ colour: 'gronn' }),
     { long: 4.2, go(f) { const { x, z } = f.start; f.stand(x, z, { x: x + 1, z: z + 10 }, 0.12); }, play(f) { if (f.at(0.8)) f.think('Sun! Are we home?', 2.4); } },
-    { long: 11.2, go(f) {
-      const { game } = f;
-      const { fakes, traps, bane } = f.game.quest;
-      for (const house of traps) for (const p of bane.glass ?? []) {
-        const c = { x: (house.x + house.w / 2) * CELL, z: (house.y + house.h / 2) * CELL };
-        const out = new THREE.Vector3().crossVectors(p.across, p.up);
-        const [x, z] = [p.at.x + 2 * out.x, p.at.z + 2 * out.z];
-        if (Math.abs(p.at.x - c.x) > house.w * CELL / 2 + 0.5 || Math.abs(p.at.z - c.z) > house.h * CELL / 2 + 0.5 || p.at.y > bane.groundAt(p.at.x, p.at.z) + 2.2 || !clear(bane, x, z, { x: p.at.x + out.x * 0.3, z: p.at.z + out.z * 0.3 })) continue;
-        f.stand(x, z, p.at, 0.02);
-        game.head.x = x; game.head.z = z;
-        fakes.house = null;
-        fakes.choose();
-        if (fakes.house) return;
-      }
-    }, play(f, t, delta) {
-      const { fakes } = f.game.quest;
-      fakes.update(delta);
-      // Den roper to ganger, helt likt. En venn hadde svart deg.
-      if (f.at(3.6)) f.think('Pip? Is that you?', 2.4);
-      if (f.at(8.4)) f.think('Our Pip would\nanswer us.', 2.6);
+    // Lua til Pip ligger i gresset rett foran deg. Tar du den opp, husker du ham, se minne.js.
+    { long: 5.4, go(f) { finds(f, 'acorn'); }, play(f) {
+      if (f.at(0.6)) f.hear('apeop-pip', f.token, 0.35, 3);
+      if (f.at(1)) f.think('Pip’s hat!\nHe was here.', 2.8);
     } },
   ],
   // Blomsten til Kiki ligger i støvet, så hun har vært her. Ute på havet blinker det, og dit har de tatt henne.
   ruinbyen: [
     comesOut({ long: 3.4 }),
-    { long: 5.2, go(f) {
-      const { game } = f;
-      const { x, z } = f.start;
-      const { forward: a } = f.start;
-      const [rx, rz] = [x + 1.05 * a.x, z + 1.05 * a.z];
-      const y = game.bane.groundAt(rx, rz);
-      f.token = lying('flower', 1.5);
-      f.token.position.set(rx, y, rz);
-      f.token.rotation.y = Math.atan2(-a.x, -a.z) + 0.3;
-      game.world.group.add(f.token);
-      f.stand(x, z, { x: rx, z: rz }, -0.3);
-      f.raise(y + 0.7);
-    }, play(f) {
-      if (f.at(0.5)) f.hear('apeop-kiki', f.token.position, 0.35, 3); // som et minne om henne
+    { long: 5.2, go(f) { finds(f, 'flower'); }, play(f) {
+      if (f.at(0.5)) f.hear('apeop-kiki', f.token, 0.35, 3); // som et minne om henne
       if (f.at(0.9)) f.think('Kiki’s flower!\nShe was here.', 2.8);
-    }, end(f) { f.token?.removeFromParent(); } },
+    } },
     { long: 6.6, go(f) {
       const { chapter } = f.game.quest;
       const boat = chapter.boat.root;
@@ -384,11 +367,10 @@ export class Between extends Cuts {
 
   // Mørkt til apene er hentet.
   ready(delta) {
-    const { fakes, chapter, fight, friends } = this.game.quest;
+    const { chapter, fight, friends } = this.game.quest;
     this.waited += delta;
     if (this.waited > PATIENCE) return true;
     if (this.file === undefined) return false;
-    if (fakes) return Boolean(fakes.file);
     if (chapter?.rooms) return chapter.rooms.every((r) => r.booths.every((b) => b.ape));
     if (fight?.offering) return Boolean(fight.offering.kiki);
     return !friends?.ids?.length || friends.mates.length > 0;

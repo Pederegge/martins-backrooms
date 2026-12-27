@@ -1,15 +1,17 @@
-// Skipet som kjemper mot blekkspruten før deg. Det er derfor det flyter en bazooka i vannet: den kom fra våpenkassen om bord.
-// Du ser det på lang avstand. Det skyter, blekkspruten knekker det i to, og kassen flyter opp der det gikk ned.
+// Krigsskipet som leder marinen i kampen mot blekkspruten. Det er derfor det flyter en bazooka i vannet: den kom fra våpenkassen om bord.
+// Du ser dem på lang avstand. Kanonene biter ikke på, men rakettene gjør vondt. Blekkspruten senker de to små først (marinen.js),
+// så knekker den det store i to, og kassen flyter opp der det gikk ned.
 import * as THREE from 'three';
 import { DUSTY, LAMP, Pile, air } from './ruinlys.js';
 import * as look from './flater.js';
 import { LEVEL, heightAt } from './sjo.js';
+import { Navy } from './marinen.js';
 
-const START = 82;               // så langt unna er du når blekkspruten reiser seg
-const SHOTS = [2.1, 3.5, 4.9];  // når skipet skyter
-const [LIFT, SLAM, SUNK, LOOSE] = [5.9, 7.1, 11.6, 9.2]; // armene løftes, de slår, skipet er borte, og kassen flyter opp
+const START = 80;               // så langt unna er du når blekkspruten reiser seg
+const SHOTS = [4.9, 6.4, 8.1];  // når skipet skyter
+const [LIFT, SLAM, SUNK, LOOSE] = [9.2, 10.4, 14.9, 12.5]; // armene løftes, de slår, skipet er borte, og kassen flyter opp
 const FAST = 24;                // rakettene, i meter i sekundet
-const SIZE = 1.4;
+const SIZE = 1.95;
 const TURN = 1.12;              // skipet ligger med siden til
 const smooth = THREE.MathUtils.smoothstep;
 const [a, b, c] = Array.from({ length: 3 }, () => new THREE.Vector3());
@@ -119,7 +121,9 @@ export class Warship {
     for (const s of [-1, 1]) aft.tube([s * 1.3, 7.6, 3.75], [s * 1.6, 1.8, 7.6], 0.02, DARK, 5);
     // Våpenkassene på dekket framme, og sokkelen til rakettstativet.
     for (const [x, z, t] of [[-0.9, -3.0, 0.1], [0.75, -2.6, -0.2], [-0.8, -2.2, 0.05]]) fore.box([x, 2.2, z], [1.3, 0.55, 0.6], { tint: OLIVE, turn: new THREE.Matrix4().makeRotationY(t), scale: 0.6 });
-    fore.tube([0, 1.8, -5.6], [0, 3.3, -5.6], 0.42, DARK, 16, 0.32);
+    fore.tube([0, 1.8, -5], [0, 3.3, -5], 0.42, DARK, 16, 0.32);
+    fore.tube([0, 1.9, -8.1], [0, 3, -8.1], 0.95, DARK, 20);
+    aft.tube([0, 1.6, 8], [0, 2.1, 8], 0.95, DARK, 20);
     // Stativet: seks rør av samme slag som bazookaen.
     for (let i = 0; i < 6; i++) { const [x, y] = [(i % 3 - 1) * 0.42, i > 2 ? 0.42 : 0]; gear.tube([x, y, 1.1], [x, y, -1.3], 0.18, OLIVE, 14); gear.tube([x, y, -1.28], [x, y, -1.36], 0.21, DARK, 14); }
     gear.box([0, 0.2, 0.1], [1.5, 0.16, 0.7], { tint: DARK });
@@ -127,7 +131,7 @@ export class Warship {
     this.aft = new THREE.Group();
     for (const [part, pile] of [[this.fore, fore], [this.aft, aft]]) { part.add(pile.mesh(mats.iron)); part.rotation.order = 'YXZ'; this.root.add(part); }
     this.rack = new THREE.Group();
-    this.rack.position.set(0, 3.45, -5.6);
+    this.rack.position.set(0, 3.45, -5);
     this.rack.add(gear.mesh(mats.iron));
     this.fore.add(this.rack);
     this.fore.add(badges([[[2.47, 1.05, -2.6], 1.9, Math.PI / 2], [[-2.47, 1.05, -2.6], 1.9, -Math.PI / 2]]));
@@ -138,7 +142,8 @@ export class Warship {
     for (let i = 0; i < 3; i++) panes.push(new THREE.PlaneGeometry(0.72, 0.6).translate((i - 1) * 0.88, 4.75, 0).rotateY(Math.PI).translate(0, 0, 1.43));
     for (const s of [-1, 1]) for (let i = 0; i < 2; i++) panes.push(new THREE.PlaneGeometry(0.8, 0.6).rotateY((s * Math.PI) / 2).translate(s * 1.47, 4.75, 2.3 + i * 1.15));
     panes.push(new THREE.SphereGeometry(0.16, 10, 8).translate(0, 9.6, 3.9), new THREE.SphereGeometry(0.14, 10, 8).translate(0, 5.75, 1.3));
-    this.aft.add(new THREE.Mesh(look.join(panes), this.lit));
+    this.panes = new THREE.Mesh(look.join(panes), this.lit);
+    this.aft.add(this.panes);
     this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       uniforms: { ...air, uMuch: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `varying vec2 vAt; varying float vFar; void main() { vAt = position.xy * 2.0; vec4 p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); vFar = length(p.xyz); p.xy += position.xy * 13.0; p.z += 1.5; gl_Position = projectionMatrix * p; }`,
@@ -150,6 +155,7 @@ export class Warship {
     this.aft.add(this.halo);
     this.lamp = { at: [0, 0, 0], tint: [2.6, 1.7, 0.85], reach: 17, flame: 0, seed: 4, level: 0 };
     ride.group.add(this.root);
+    this.navy = new Navy(this);
     this.reset();
   }
 
@@ -159,6 +165,7 @@ export class Warship {
     this.held = 0;        // hvor mye skipet holder blekkspruten her, fra 0 til 1
     this.grabs = [];
     this.root.visible = false;
+    this.navy?.reset();
     for (const r of this.shots ?? []) r.mesh.removeFromParent();
     this.shots = [];
     this.fired = 0;
@@ -179,6 +186,7 @@ export class Warship {
     this.lights(true);
     // Du skal se kampen, så det står ingen vrak mellom deg og skipet.
     for (const o of this.ride.course) { const { position: p } = o.mesh; if (Math.abs(p.x - x) < 9.5 && p.z > z - 12 && p.z < z + START) p.x += (p.x < x ? -1 : 1) * 14; }
+    for (const o of this.ride.course) { const { position: p } = o.mesh; if (p.z > z - 18 && p.z < z + START - 12 && Math.abs(p.x - x) < 44) p.x = x + (p.x < x ? -50 : 50); } // og ingen der de andre skipene ligger
   }
 
   // Mens det står på, går båten saktere.
@@ -187,12 +195,12 @@ export class Warship {
   // Svarer med hvor arm nummer i skal være, eller null når den er fri.
   arm(i, tip) {
     const k = this.grabs.indexOf(i);
-    if (k < 0) return null;
+    if (k < 0) return this.at && this.time >= 0 ? this.navy.arm(i, tip, this.time) : null;
     const { x, z } = this.at;
-    const along = (k - 1) * 7;
+    const along = (k - 1) * 9;
     const [px, pz] = [x + along, z - 0.4 * along];
     const t = this.time;
-    if (t < SLAM - 0.28) return { at: tip.set(px - 1, 19 + 1.5 * k, z - 6), pace: 4, curl: 0.7 };
+    if (t < SLAM - 0.28) return { at: tip.set(px - 1, 25 + 1.5 * k, z - 7), pace: 4, curl: 0.7 };
     return { at: tip.set(px, t < SLAM + 0.5 ? 1.5 : 1.5 - 5 * smooth(t, SLAM + 0.5, SLAM + 3), pz + 1.5), pace: t < SLAM + 0.3 ? 13 : 3.5, curl: 0.2 };
   }
 
@@ -205,12 +213,13 @@ export class Warship {
     if (this.time < 0 && ride.z - z < START) this.time = 0;
     if (this.time >= 0) this.time += delta;
     const t = this.time;
+    this.navy.update(delta, t, SLAM, ride.z - z < 175);
     this.held = t < 0 ? 0 : 1 - smooth(t, LOOSE - 0.6, LOOSE + 3.2);
     if (t > SUNK + 4) { this.reset(); return; }
     // Det vugger tungt. Etter slaget reiser begge halvdelene seg mot hverandre og går ned hver for seg.
     const [sea, wave] = [heightAt(x, z, 2), Math.sin(ride.time * 0.7)];
     const gone = smooth(t, SLAM, SLAM + 0.5), down = Math.max(0, t - SLAM) / (SUNK - SLAM);
-    this.root.position.set(x, LEVEL + (sea - LEVEL) * 0.6 + 0.1, z);
+    this.root.position.set(x, LEVEL + (sea - LEVEL) * 0.6 + 0.6, z);
     this.root.rotation.set(0.05 * wave, TURN, 0.06 * Math.sin(ride.time * 0.9 + 1) * (1 - gone));
     const steep = 0.28 * gone + 0.95 * smooth(down, 0.05, 0.75);
     this.fore.rotation.set(steep, 0, 0.3 * down);
@@ -236,13 +245,13 @@ export class Warship {
     this.fly(delta);
     if (!this.gripped && t > LIFT) {
       this.gripped = true;
-      this.grabs = ride.arms.map((arm, i) => i).filter((i) => ride.limbs[i]).sort((i, j) => Math.abs(ride.arms[i].tip.x - x) - Math.abs(ride.arms[j].tip.x - x)).slice(0, 3).sort((i, j) => ride.arms[i].tip.x - ride.arms[j].tip.x);
+      this.grabs = ride.arms.map((arm, i) => i).filter((i) => ride.limbs[i] && !this.navy.boats.some((o) => o.arm === i && t < o.plan.slam + 2)).sort((i, j) => Math.abs(ride.arms[i].tip.x - x) - Math.abs(ride.arms[j].tip.x - x)).slice(0, 3).sort((i, j) => ride.arms[i].tip.x - ride.arms[j].tip.x);
       ride.hurt = 0;
       sound.from('titanloft', [x, 10, z], { level: 2.4, reach: 40 });
     }
     if (!this.broke && t > SLAM) {
       this.broke = true;
-      for (let i = 0; i < 22; i++) ride.spray.puff(x + (Math.random() - 0.5) * 18, 0.5 + 2 * Math.random(), z + 2 + (Math.random() - 0.5) * 6, 5, 1.8, (Math.random() - 0.5) * 9, 7 + 7 * Math.random(), 3 * Math.random());
+      for (let i = 0; i < 22; i++) ride.spray.puff(x + (Math.random() - 0.5) * 26, 0.5 + 2 * Math.random(), z + 2 + (Math.random() - 0.5) * 6, 5, 1.8, (Math.random() - 0.5) * 9, 7 + 7 * Math.random(), 3 * Math.random());
       ride.gun.blasts.burst(c.set(x + 2, 3, z), 4.2, false); // rakettene om bord
       for (const [name, level, rate] of [['armslag', 3, 0.7], ['skrogslag', 3, 0.6], ['eksplosjon', 2.2, 0.8], ['plaskstor', 2.4, 0.7]]) sound.from(name, [x, 2, z], { level, rate, reach: 40 });
       ride.game.shudder(0.8, 420);
@@ -290,5 +299,5 @@ export class Warship {
     }
   }
 
-  dispose() { this.reset(); this.root.removeFromParent(); }
+  dispose() { this.reset(); this.navy.dispose(); this.root.removeFromParent(); }
 }

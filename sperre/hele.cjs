@@ -53,7 +53,7 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
       await ev(() => { C.storm(1); }); await loops(40, async (i) => { await s.run(12, { until: 'game.bane.key==="oya"' }); if (i % 3 === 1) await shot('storm'); return (await at()) === 'oya'; });
       await ev(() => { T.each = null; T.keys(); }); return done;
     },
-    oya: () => loops(300, async () => { if (await at() !== 'oya') return true; await ev(() => C.turnO()); if (await ev(() => Boolean(T.game.trip))) await s.run(4); }),
+    oya: () => loops(300, async () => { if (await at() !== 'oya') return true; if (await ev(() => Boolean(T.game.quest.chapter?.siege))) { await s.run(3); return false; } await ev(() => C.turnO()); if (await ev(() => Boolean(T.game.trip))) await s.run(4); }),
     kopiene: async () => { await ev(() => { Robot('middels'); const g = T.game; let read = 0; T.each = (dt) => { const c = g.quest.chapter; if (g.trip || g.scare || g.light || g.stuck || !c?.rooms) { T.keys(); return; } if (c.found) { T.keys(); return; }
         if (c.free) { const k = c.kiki; if (c.bold !== undefined || k.step === 'stengt') { T.keys(); return; } // Bo viser vei til Kiki, og så holder du på platen hennes
           const at = k.button.at, out = k.step === 'dit' || k.step === 'slår', to = out ? { x: 25.5, z: 13 } : { x: at.x, z: at.z + 1.1 };

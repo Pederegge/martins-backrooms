@@ -157,7 +157,8 @@ export class City {
       // Mango kan ikke både snakke og fly foran, så den sier det bare første gang. Da står titanen og brøler litt, så du rekker å se hva som skjer.
       if (!this.bane.covered(game.head.x, game.head.z) && !(this.met && this.map.hides)) game.say('Hide under a roof!\nFollow me!', 2);
       if (!this.met) { this.met = true; this.meet = MEET; game.shudder(1, 700); }
-    } else { this.safe = 2.5; game.say('It lost you!\nYou are safe.', 3); }
+    } else if (this.titan.bow?.trail) game.say('It will look in here!\nSneak away!', 3);
+    else { this.safe = 2.5; game.say('It lost you!\nYou are safe.', 3); }
   }
 
   // Øyet er rødt når den ser deg, og grønt straks du er under et tak. Når den har mistet deg, lukker det seg.
@@ -168,7 +169,7 @@ export class City {
     const found = titan.bow?.time >= 0 && titan.seen; // den har bøyd seg ned og sett deg under taket
     const roof = hunted && !found && this.bane.covered(game.head.x, game.head.z);
     if (!hunted) this.told = false;
-    else if (roof && !this.told) { this.told = true; game.say('Good! Stay here.', 3); }
+    else if (roof && !this.told) { this.told = true; game.say('Good! Keep low.', 3); }
     this.safe = hunted ? 0 : Math.max(0, (this.safe ?? 0) - delta);
     this.flee(delta, found ? titan.bow.at : null, hunted && !this.bane.covered(game.head.x, game.head.z));
     this.eye.update(delta, titan.blinded ? 0.65 * titan.level + 0.1 : titan.level, found || (hunted && !roof && !titan.blinded), roof || this.safe > 0);
@@ -193,6 +194,7 @@ export class City {
     const at = [titan.at.x, 6, titan.at.z];
     if (what === 'ned') { game.sound?.from('titanloft', at, { level: 1.6, rate: 0.6, reach: 12 }); game.shudder(0.6, 500); }
     if (what === 'ser') { game.sound?.from('titanbrol', titan.figure.head.toArray(), { level: 0.9, rate: 0.6, reach: 6 }); game.shudder(0.8, 300); game.say('Run!', 1.2); }
+    if (what === 'borte') { this.safe = 2.5; if (!game.trip) game.say('It lost you!\nYou are safe.', 3); }
     if (what === 'hånd') game.sound?.from('titanloft', at, { level: 1.4, rate: 0.9, reach: 8 });
     if (what === 'bom') { game.sound?.from('titansteg', [bow?.at.x ?? at[0], 1, bow?.at.z ?? at[2]], { level: 2, reach: 8 }); game.shudder(0.7, 200); }
     if (what !== 'tatt' || game.trip || game.scare) return;

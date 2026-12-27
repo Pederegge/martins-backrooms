@@ -8,6 +8,7 @@ const AGAIN = 40;      // har du vært ute om natta før, er det så lenge til s
 const EARLY = 8;       // himmelen begynner så smått å skifte farge så lenge før dagen er over
 const DOWN = 0.8;      // og så stor del av solnedgangen er gått når det er helt natt
 const [SKIP, HASTE] = [4, 1.2]; // rolig nok til at du rekker å se deg om, også rett etter at du er tatt. Når noe får sola til å gå ned, går resten av dagen så fort, og selve solnedgangen så fort
+const [SKIP_CORE, HASTE_CORE] = [40, 5]; // har du funnet energikjernen, er det natt etter omtrent ti sekunder
 const AROUND = DAY + SUNSET + NIGHT + DAWN;
 // Lyset ute er bakt som skumring. Dette er hva det ganges med når sola er oppe, når den går ned og om natta.
 const NOON = [2.45, 2.25, 1.8];
@@ -40,8 +41,9 @@ export class DayAndNight {
     this.day = 1 - this.night;
   }
 
-  // Sola går ned nå, og natta varer til kartet begynner igjen.
-  fall() {
+  // Sola går ned nå, og natta varer til kartet begynner igjen. Med quick går det fort.
+  fall(quick = false) {
+    this.quick ||= quick;
     if (this.falling) return;
     this.falling = true;
     // Er det på vei til å bli dag, snur det der det er.
@@ -50,7 +52,7 @@ export class DayAndNight {
   }
 
   reset() {
-    this.falling = false;
+    this.falling = this.quick = false;
     this.time = this.dark ? DAY - AGAIN : 0;
     this.work();
     this.use();
@@ -60,7 +62,7 @@ export class DayAndNight {
     const t = this.time % AROUND;
     if (this.always) this.time = 0;
     else if (!this.falling) this.time += delta;
-    else if (t < DAY + SUNSET) this.time += delta * (t < DAY - EARLY ? SKIP : HASTE);
+    else if (t < DAY + SUNSET) this.time += delta * (t < DAY - EARLY ? (this.quick ? SKIP_CORE : SKIP) : this.quick ? HASTE_CORE : HASTE);
     this.work();
     this.dark ||= this.night > 0.9;
     this.use();

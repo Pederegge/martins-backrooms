@@ -125,7 +125,7 @@ class Anchor {
   constructor(offering, angle, iron) {
     const { game, group } = offering;
     const [x, z] = [X + OUT * Math.sin(angle), Z + OUT * Math.cos(angle)];
-    Object.assign(this, { game, x, z, floor: game.bane.groundAt(x, z), health: HEALTH, state: 'skjult', time: 0, seed: angle });
+    Object.assign(this, { game, x, z, floor: game.bane.groundAt(x, z), health: HEALTH, full: HEALTH, state: 'skjult', time: 0, seed: angle });
     this.root = new THREE.Group();
     this.root.position.set(x, this.floor - DEEP, z);
     this.plate = new THREE.Mesh(plate(), iron);

@@ -18,6 +18,7 @@ import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
 import { Disguise } from './forkledning.js';
 import { Shadows } from './skygger.js';
+import { Visitor } from './besoker.js';
 import { KINDS, Monster } from './monster.js';
 import { MOST_POWER, Sword } from './sverd.js';
 import { Blaster } from './blaster.js';
@@ -30,6 +31,7 @@ import { Crowd } from './flokk.js';
 import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
 import { Kite } from './ridderskjold.js';
+import { Gunner } from './skytter.js';
 import { Ammo } from './ammo.js';
 import { Charges } from './ladninger.js';
 import { SwordPower } from './sverdkraft.js';
@@ -169,6 +171,7 @@ export class HuntGame extends FightGame {
     };
     this.bar = new BossBar(this.scene);
     this.kite = new Kite(this.scene);
+    this.gunner = new Gunner(this.scene);
     this.ammo = new Ammo(this.scene); // plasmaet fiendene slipper
     this.charges = new Charges(this); // ild, strøm og syre fra pistolen
     this.might = new SwordPower(this.scene); // ringen, lynet og bølgene fra sverdet
@@ -215,6 +218,7 @@ export class HuntGame extends FightGame {
     const eel = Eel.kindFor(bane);
     const { travelling } = this;
     const bears = !bane.friendly && Bears.livesOn(bane);
+    const visitor = Visitor.comesTo(bane) ? await Visitor.load() : null; // romvesenet som tar deg i historien
     const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([own, ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL[eel], bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
     this.moves = fighting ? await Promise.all(MOVES.map(loadFigure)) : null;
@@ -261,6 +265,8 @@ export class HuntGame extends FightGame {
       onAim: () => { if (!this.advised.has('hånd')) { this.advised.add('hånd'); this.say?.('Watch the shadows!\nKeep moving.', 5); } },
     }) : null;
     if (far) this.scene.add(this.giants.group);
+    this.visitor = visitor && new Visitor(visitor, light);
+    if (visitor) { this.visitor.warm(this.renderer); this.scene.add(this.visitor.group); }
     this.eel = eel ? new Eel(eelFile, eel, light, bane, this.sound.master, this.context) : null;
     if (eel) {
       this.eel.tame(this.fierce);
@@ -334,6 +340,7 @@ export class HuntGame extends FightGame {
     this.marks.clear();
     this.lag.left = 0;
     this.loose.clear();
+    this.gunner.reset();
     this.guard.reset();
     this.kite.reset();
     this.ammo.clear();
@@ -349,6 +356,8 @@ export class HuntGame extends FightGame {
     this.me?.dispose();
     this.dress(null);
     this.giants?.dispose();
+    this.visitor?.dispose();
+    this.visitor = null;
     for (const eel of this.eels) eel.dispose();
     this.bears?.dispose();
     this.lurkers?.dispose();
@@ -605,6 +614,7 @@ export class HuntGame extends FightGame {
       this.fight(delta, hands);
       this.roll(delta);
       this.hunt(delta, hands);
+      this.gunners(delta);
       this.glow(delta);
       this.dodge(delta);
       this.dive(delta);

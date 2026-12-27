@@ -10,6 +10,8 @@ const PATIENCE = 6;                  // så lenge ventes det på at apen er hent
 const SHORE = { x: 33, z: 53 };      // der du ligger
 const BUSH = { x: 30.6, z: 50.4 };   // og busken du gjemmer deg i
 const TIDE = { x: 32.4, z: 55.9 };   // vannkanten
+const GATE = { x: 44, z: 42 };       // porten bilen kjører gjennom
+const SLAM = 3.7;                    // sekunder ut i bildet, da smeller den igjen
 const SILENT = 2.8;                  // så lenge er motoren død, med Pip rett foran deg
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);
@@ -122,8 +124,8 @@ const SHOTS = {
     // Du kjenner ham igjen, men sier det ikke før det er mørkt.
     if (!f.named && t > f.stalled + SILENT + 1.4) { f.named = true; f.think('PIP!', 1.6); }
   } },
-  // Porten smeller igjen bak dem.
-  gate: { long: 5, go(f) {
+  // Porten slår igjen bak dem: først sakte, så fortere og fortere, og så smeller det i jern så støvet står.
+  gate: { long: 5.8, go(f) {
     const { bane } = f.game;
     f.leaves = false;
     f.stand(46.6, 48.2, { x: 44, z: 40 }, 0.02);
@@ -132,12 +134,30 @@ const SHOTS = {
     f.arrival.speed = 3;
     f.arrival.stares = false;
   }, play(f, t, delta) {
-    f.drives(delta);
+    if (t < SLAM) f.drives(delta);
     const { pip } = f.arrival;
     if (f.at(1) && pip) f.hear('sjimp-skrik', pip, 1, 8);
     if (f.arrival.along > 0.97) f.arrival.along = 0.97;
-    f.tones = t < 3.7 ? { drone: 0.7, rise: 0.8, pulse: 2 } : {};
-    if (f.at(3.7)) { f.arrival.dispose(); f.tone.brass(0.8); f.hear('porttung', { x: 44, z: 42 }, 1.3, 9); f.game.shudder?.(0.5, 200); }
+    f.tones = t < SLAM ? { drone: 0.7, rise: 0.8, pulse: 2 } : {};
+    const [gate] = f.island.gates;
+    if (t < SLAM + 0.7) {
+      // Den spretter litt tilbake når den treffer.
+      const open = t < SLAM ? 1 - Math.max(0, t - SLAM + 1) ** 2.6 : 0.07 * Math.abs(Math.sin((t - SLAM) * 13)) * Math.exp(-(t - SLAM) * 7);
+      if (t > SLAM - 1) for (const { hinge, s } of gate.leaves.slice(2, 4)) hinge.rotation.y = -s * 1.65 * open;
+    }
+    if (f.at(SLAM - 1)) f.hear('knirk', GATE, 1.2, 8);
+    if (f.at(SLAM)) {
+      f.arrival.motor.set({ level: 0 });
+      f.tone.brass(0.8);
+      f.hear('porttung', GATE, 2.4, 12);
+      f.game.sound.from('metall', [GATE.x, 1.4, GATE.z], { level: 1.8, rate: 0.55, reach: 12 });
+      f.hear('skrogslag', GATE, 1.6, 12);
+      f.game.sound.punch?.(1);
+      f.game.shudder?.(1, 420);
+      const y = f.game.bane.groundAt(GATE.x, GATE.z);
+      for (let i = -2; i <= 2; i++) f.game.world.puffs.puff(GATE.x + i * 0.75, y + 0.15, GATE.z + 0.3, 1, 1.5, 0.2 * i, 0.5, 0.6);
+    }
+    if (f.at(SLAM + 0.75)) { f.arrival.dispose(); f.hear('kjetting', GATE, 1.3, 8); }
   } },
   // Bare ansiktet hans. Først redd, og så ikke.
   vows: { long: 4.6, go(f) {
@@ -188,7 +208,7 @@ export class ShoreFilm extends Cuts {
     Object.assign(this, { island, waited: 0, leaves: false }); // leaves er om busken er med i bildet
     island.world.door.visible = false; // portalen skjønner du ikke hva er ennå
     this.key = game.quest.items.find((i) => i.kind === 'nokkel' && i.id === 0);
-    game.sound.prepare('gisp', 'kjetting', 'sjimp-skrik', 'sjimp-klynk2', 'bolge', 'blader', 'motorhost', 'porttung');
+    game.sound.prepare('gisp', 'kjetting', 'sjimp-skrik', 'sjimp-klynk2', 'bolge', 'blader', 'motorhost', 'porttung', 'metall', 'skrogslag', 'knirk');
     this.tone = new FilmSound(game.sound);
     island.sheathe();
   }

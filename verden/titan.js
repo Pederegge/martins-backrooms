@@ -309,6 +309,14 @@ export class Titan {
     this.onPeek('kommer');
   }
 
+  // Den gir opp å kikke. Lette den der du forsvant, er du trygg, og den går et annet sted en stund.
+  quit(bow = this.bow) {
+    this.bow = null;
+    if (!bow.trail) return;
+    this.leaving = TITAN.leave;
+    this.onPeek('borte');
+  }
+
   // Den har vært her og kikket. Holder du deg i det samme huset, blir den mindre ivrig, og kommer du et annet sted, er den som før.
   visited(head) {
     if (!this.haunt || flat(this.haunt.at, head) > 9) this.haunt = { at: head.clone(), times: 0 };
@@ -357,13 +365,14 @@ export class Titan {
       this.bow = null;
       this.still = 0;
       if (!bow.check) this.warm = TITAN.search;
+      else if (bow.trail) this.quit(bow); // ingen der, så den går et annet sted
       this.wait = 0.4;
       return;
     }
     if (past(0.05)) this.onPeek('ned');
     if (bow.check && bow.time > down) {
       bow.much = 1;
-      const found = flat(bow.at, head) < 4.5 && this.bane.covered(head.x, head.z) && !this.game.skills?.active?.('usynlig');
+      const found = flat(bow.at, head) < (bow.trail ? 3 : 4.5) && this.bane.covered(head.x, head.z) && !this.game.skills?.active?.('usynlig');
       if (found) { Object.assign(bow, { check: false, time: down }); bow.at.copy(head); this.onPeek('ser'); } else if (bow.time > down + TITAN.peeks) bow.up = 0;
       return;
     }
@@ -442,6 +451,8 @@ export class Titan {
     this.seen = open;
     this.glimpse = open ? this.glimpse + delta : 0;
     this.away = open && (this.away < 0.3 || this.glimpse > TITAN.peep) ? 0 : this.away + delta;
+    if (!this.away) this.hid = null;
+    else if (!this.hid && this.away > 0.8 && this.bane.covered(head.x, head.z)) this.hid = head.clone(); // der så den deg forsvinne inn under noe
     this.level = 1 - this.away / TITAN.lost;
     if (this.away < TITAN.lost || this.stomping) return;
     this.state = 'leter';
@@ -449,6 +460,15 @@ export class Titan {
     this.warm = 0;
     this.leaving = TITAN.leave;
     this.bow = null;
+    // Før den går, kommer den bort dit du forsvant, bøyer seg ned og ser etter. Er du der ennå, må du løpe.
+    const pose = !this.trust && this.hid && this.tired(this.hid) === 1 ? this.roads.peep(this.hid, this.at) : null;
+    if (pose && flat(pose, this.at) < 45) {
+      this.bow = { pose, at: this.hid.clone(), time: -1, much: 0, reach: 0, check: true, trail: true };
+      this.leaving = 0;
+      this.visited(head);
+      this.onPeek('leter');
+    }
+    this.hid = null;
     this.mild = TITAN.mild;
     this.aim = null;
     this.onSeen(false);
@@ -547,7 +567,7 @@ export class Titan {
     if (hunting && this.away === 0) this.stuck += 0.4;
     this.wait = 0.3;
     this.turn = this.turn === 'L' ? 'R' : 'L';
-    if (this.bow) this.bow = null;
+    if (this.bow) this.quit();
   }
 
   step(side, to) {
