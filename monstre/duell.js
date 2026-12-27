@@ -241,6 +241,17 @@ export class Loose {
     for (const t of kept.slice(0, Math.max(0, kept.length - KEPT))) this.drop(t);
   }
 
+  // Spyd du kan ta, lyser rolig så du ser dem på gulvet. head er deg, eller null når det ikke trengs lenger.
+  shine(delta, head) {
+    this.clock = (this.clock ?? 0) + delta;
+    const beat = 0.5 + 0.5 * Math.sin(this.clock * 5);
+    for (const t of this.things) {
+      if (!t.long) continue;
+      const on = head && t.down && !t.thrown && t !== this.held && t.hold.position.distanceTo(head) < 7 ? 0.25 + 0.55 * beat : 0;
+      t.hold.traverse((o) => o.material?.uniforms?.uAura?.value.set(on, 0.7 * on, 0.15 * on));
+    }
+  }
+
   // Hvor langt det er fra hånden til våpenet. Et spyd kan tas hvor som helst på skaftet.
   reach(t, palm) {
     if (!t.long) return t.hold.position.distanceTo(palm);
