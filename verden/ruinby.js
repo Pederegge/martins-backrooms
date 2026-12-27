@@ -165,6 +165,7 @@ export async function map() {
     ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, high: h })),
   ];
   const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, pieces: PIECES, start: START, trunks, mounds, walls: solid.walls.filter((w) => w[4] < 1 && w[5] > 0.6), rooms, streets: STREETS, houses: solid, climb: true });
+  bane.marks = 2; // bare et par håndavtrykk der du står, ellers ble hele gata full
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new City(quest);
   bane.gate(true);

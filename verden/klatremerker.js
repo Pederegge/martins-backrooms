@@ -1,4 +1,5 @@
 // Gule håndavtrykk på det man kan klatre på: stammer, kanter, stiger og vegger. De er like på alle baner.
+// Er marks på banen 0, som i den store jungelen, er det ingen. Er det et annet tall, er det bare de så mange nærmeste, helt inntil deg.
 // Bare det som er nær deg, har dem, og de tones inn, så skogen ikke blir full av dem. Alt er ett tegnekall.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
@@ -8,6 +9,7 @@ import { Terrain } from './terreng.js';
 const NEAR = 9;                // så langt unna letes det, i meter
 const MOST = 72;               // flest avtrykk på en gang
 const AGAIN = 0.45;            // sekunder mellom hver gang det letes
+const BESIDE = 4;              // og så langt unna der det bare skal være noen få
 const APART = 2.8;             // så langt er det mellom to på en kant eller en vegg
 const HIGH = 1.25;             // så høyt over bakken er de på en stamme
 const LOWEST = 1;              // lavere kanter enn dette går du bare opp på
@@ -106,6 +108,7 @@ export class ClimbMarks {
   }
 
   find(bane, head) {
+    if (bane.marks !== undefined) return bane.marks ? this.edges(bane, head, (x, z) => (bane.earthAt ?? bane.earth)?.call(bane, x, z) ?? 0).filter((m) => m.far < BESIDE).slice(0, bane.marks) : NONE;
     const out = [];
     const land = (x, z) => (bane.earthAt ?? bane.earth)?.call(bane, x, z) ?? 0;
     for (const t of bane.trunksNear?.(head.x, head.z, NEAR) ?? bane.trunks ?? NONE) {
