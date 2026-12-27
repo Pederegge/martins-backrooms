@@ -51,8 +51,9 @@ export const FIGURES = [
 ];
 const figureOf = (id) => FIGURES.find((f) => f.id === id);
 
-// Modusene der du kan være en ape du har valgt, og de der du kan være et monster. I Be a thing er du en ting, og i Gun Ape PvP ser alle aper.
-const GAMES = { good: ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt'], bad: ['gladiator', 'overlev', 'kokos', 'monsteret', 'uendelig', 'bossjakt'] };
+// Modusene der du kan være en ape du har valgt, og den ene der du kan være et monster. Ellers er du bare monster i garderoben og bak speilet.
+// I Be a thing er du en ting, og i Gun Ape PvP ser alle aper.
+const GAMES = { good: ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt', 'sandbox'], bad: ['monsteret'] };
 const OPEN_AIR = ['jungel', 'krone']; // jungelen når historien er ferdig
 
 // --- Hvem du har møtt ---
@@ -167,9 +168,9 @@ export class Cast {
     const none = { good: false, bad: false };
     if (!bane || !quest || quest.single || quest.opening || quest.finale) return none;
     const { key } = bane;
-    if (quest.lobby) { const on = quest.lobby.where() !== 'ute'; return { good: on, bad: on }; }
-    if (OPEN_AIR.includes(key)) { const on = wasHome() && !quest.chapter?.story && !journey?.target.home; return { good: on, bad: on }; }
-    return { good: GAMES.good.includes(key), bad: GAMES.bad.includes(key) && key !== 'monsteret' }; // der bestemmer modusen selv når du er monster
+    if (quest.lobby) { const at = quest.lobby.where(); return { good: at !== 'ute', bad: at === 'bak' || Boolean(quest.lobby.wardrobe?.inside) }; }
+    if (OPEN_AIR.includes(key)) return { good: wasHome() && !quest.chapter?.story && !journey?.target.home, bad: false };
+    return { good: GAMES.good.includes(key), bad: false }; // i Be the monster bestemmer modusen selv når du er monster
   }
 
   // Før kroppen din hentes på et nytt kart, så den riktige hentes med en gang. target er stedet du er på vei til.
@@ -186,7 +187,12 @@ export class Cast {
     if (now) this.wait = 0;
     const { game } = this;
     const at = this.at = this.here;
-    const beast = at.bad && read().bad ? mine.beast : null;
+    if (!at.bad && read().bad) { // du gikk ut av garderoben. Be the monster begynner fortsatt med monsteret du valgte
+      mine.bad = false;
+      keep();
+      changed();
+    }
+    const beast = read().bad ? mine.beast : null;
     // En modus kan ha kledd deg om selv, så det er det du har på nå, som teller.
     if (this.bane !== game.bane) { this.bane = game.bane; this.wore = null; }
     if (beast ? game.dressing !== beast : this.wore) {

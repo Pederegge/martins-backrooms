@@ -5,14 +5,11 @@ import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
 import { ADMIN } from './familie.js';
-import { ApeWall } from './figurrom.js';
 import { BanHammer } from './hammer.js';
 import { Shop } from './butikk.js';
 import { RankBoard } from './rangtavle.js';
 import { roomsOpen } from './rom.js';
 import { RoomBoard } from './romtavle.js';
-import { choose } from './figurer.js';
-import { homeApe } from '../monstre/valgt.js';
 import { Wardrobe } from './garderobe.js';
 import { HatWall, letDown, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
@@ -28,7 +25,7 @@ import { Book } from './samlebok.js';
 import { crown } from './samling.js';
 import { BLOCKS, SofaCorner } from './sofakrok.js';
 import { GuestSign, guestsWelcome } from './moduser.js';
-import { HALL } from './plantegning.js';
+import { HALL, WARDROBE } from './plantegning.js';
 import { TopBoard, leads } from './toppliste.js';
 import { Mirror } from './speil.js';
 import * as worn from './slitt.js';
@@ -196,7 +193,8 @@ export class Lobby {
     this.makeFarWall();
     this.makeWalls();
     const closed = firstVisit();
-    if (!closed) this.makeApeWall();
+    const { back } = WARDROBE;
+    this.wardrobe = new Wardrobe(this.game, this.wall(this.group, back.x, back.z, back.turn));
     this.hats = closed ? null : new HatWall(this.game, this.wall(this.group, 2.85, 0, 0));
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
@@ -210,7 +208,7 @@ export class Lobby {
     if (closed) {
       const shut = new Shutters();
       shut.add(this.wall(this.group, WIDE[0], 5.35, Math.PI / 2), { x: -0.22, wide: 2.3 });
-      shut.add(this.wall(this.group, 0, 0, 0), { x: 2.41, wide: 2.5 });
+      shut.add(this.wall(this.group, 0, 0, 0), { x: 2.85, wide: 1.75 });
       shut.add(this.wall(this.group, -2, 0, 0), { wide: 1.5 });
       this.toys.close();
       shut.lid(this.group);
@@ -432,12 +430,6 @@ export class Lobby {
         if (c !== ' ' && roll(n + 0.7) > 0.5) pen.fillRect(x - 20 + 40 * roll(n + 0.2), y - 20, 5, 30 + 60 * roll(n + 0.9)); // det har rent
       }));
     });
-  }
-
-  // Rett til høyre for speilet velger du hvilken ape du er. Da er du ikke et monster lenger.
-  makeApeWall() {
-    this.apes = new ApeWall(this.game, this.wall(this.group, 1.5, 0, 0));
-    this.apes.onChoose = () => choose(this.game, homeApe());
   }
 
   // --- Bak speilet ---
@@ -709,15 +701,14 @@ export class Lobby {
     this.fan?.userData.spin(delta);
     wearHat(game.me, delta);
     crown(game.me, leads());
+    this.wardrobe.update(delta);
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
     for (const axe of this.axes) axe.visible = Math.hypot(x, z - 5) < 7; // fra portalhallen er de for små til å ses
     this.hidden.visible = z < 0.1 && x < HALL.x[0];
     this.panic = Math.max(0, this.panic - delta);
     this.screens.uniforms.uPanic.value = Math.min(1, this.panic, (5 - this.panic) * 2);
-    const close = Math.hypot(x - 1.5, z) < 9; // ansiktene på tavla er én tegning hver
-    for (const b of this.apes?.buttons.list ?? []) b.mesh.visible = close;
-    if (z > 0) { this.apes?.update(delta); this.hats?.update(delta); this.book?.update(delta); }
+    if (z > 0) { this.hats?.update(delta); this.book?.update(delta); }
     if (z > 0 || this.where() !== 'bak') return;
     const wing = Math.abs(x) < 0.7 ? '' : `${z > -5 ? 'nær' : 'langt'} ${x > 0 ? 'høyre' : 'venstre'}`;
     const { buttons } = this;
@@ -756,7 +747,7 @@ export class Lobby {
       this.hammer.travel();
     } else this.hammer.dispose();
     this.buttons.dispose();
-    this.apes?.dispose();
+    this.wardrobe.dispose();
     this.hats?.dispose();
     letDown();
     this.sofa.dispose();

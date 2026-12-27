@@ -1,5 +1,6 @@
 // Garderoben: en liten krok i lobbyen der du velger hvem du er. De snille henger på veggen til venstre, de onde til høyre, og innerst er et speil.
 // En figur er låst til du har møtt den, se figurer.js. De låste er bare en skygge, og trykker du på en, får du vite hvor den er.
+// Et monster er du bare her inne. Går du ut, er du apen din igjen.
 // De samme veggene henger bak speilet i lobbyen. Der er alle åpne.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
@@ -179,11 +180,13 @@ export class FigureWall {
 
 // --- Rommet ---
 
-const GLASS = { wide: 1.4, high: 1.86, low: 0.14 }; // speilet
-const DEEP = 4;                // fra bakveggen til åpningen
-const SIDE = 2;                // fra midten til veggen på hver side
-const ALONG = 1.35;            // så langt fra bakveggen henger tavlene
-const HATS_AT = 3;             // og så langt fra den er det plass til hattene
+// De største monstrene er over to meter høye og brede, så her er det rom til å gå rundt og slå med armene.
+const [SIDE, DOOR] = [(WARDROBE.x[1] - WARDROBE.x[0]) / 2, (WARDROBE.door.x[1] - WARDROBE.door.x[0]) / 2]; // fra midten til veggen og til kanten av åpningen
+const DEEP = WARDROBE.z[1] - WARDROBE.z[0]; // fra bakveggen til åpningen
+const GLASS = { wide: 2.4, high: 2.3, low: 0.12 }; // speilet
+const SMALL = { wide: 1.4, high: 1.86, low: 0.14 }; // og det i det trange rommet bak speilet i lobbyen
+const ALONG = 2.9;             // så langt fra bakveggen henger tavlene
+const CORNER = 2.75;           // så langt fra midten er kostymene, på hver sin side av speilet
 
 // Et tungt forheng som er trukket til side. Foldene er mørke innerst.
 function drape(x, z, wide, high, tone) {
@@ -201,15 +204,16 @@ function drape(x, z, wide, high, tone) {
   return colour(g, (px, py, pz) => dark.clone().lerp(lit, THREE.MathUtils.clamp(0.5 + (pz - z) * 9, 0, 1)), 0.05);
 }
 
-// Stativet med kostymer. Hvert plagg er en myk form på en henger.
+// Stativet med kostymer, langs bakveggen. Hvert plagg er en myk form på en henger.
 function rail(x, z) {
-  const parts = [box(0.03, 1.36, 0.03, x, 0.68, z - 0.62, '#e3bd6a'), box(0.03, 1.36, 0.03, x, 0.68, z + 0.62, '#e3bd6a'), box(0.03, 0.03, 1.3, x, 1.36, z, '#e3bd6a')];
-  for (const m of [-0.62, 0.62]) parts.push(box(0.44, 0.03, 0.05, x, 0.015, z + m, '#e3bd6a'));
+  const brass = '#e3bd6a';
+  const parts = [box(0.03, 1.36, 0.03, x - 0.72, 0.68, z, brass), box(0.03, 1.36, 0.03, x + 0.72, 0.68, z, brass), box(1.5, 0.03, 0.03, x, 1.36, z, brass)];
+  for (const m of [-0.72, 0.72]) parts.push(box(0.05, 0.03, 0.44, x + m, 0.015, z, brass));
   ['#5aa2ec', '#f0c65a', '#b46ac4', '#7d848c', '#e0594f', '#6cb87c'].forEach((tone, i) => {
-    const [along, long] = [z - 0.48 + i * 0.19, 0.62 + 0.13 * ((i * 7) % 3)];
-    const outline = [[0.03, 0.05], [0.13, 0], [0.17, -0.1], [0.14, -0.3], [0.2, -long]].map(([r, y]) => new THREE.Vector2(r, y));
-    parts.push(colour(new THREE.LatheGeometry(outline, 14).scale(1, 1, 0.42).translate(x, 1.26, along), tone));
-    parts.push(box(0.012, 0.09, 0.012, x, 1.33, along, '#b9bec0'));
+    const [along, long] = [x - 0.55 + i * 0.22, 0.62 + 0.13 * ((i * 7) % 3)];
+    const outline = [[0.03, 0.05], [0.13, 0], [0.17, -0.1], [0.14, -0.3], [0.2, -long]].map(([w, y]) => new THREE.Vector2(w, y));
+    parts.push(colour(new THREE.LatheGeometry(outline, 14).scale(0.42, 1, 1).translate(along, 1.26, z), tone));
+    parts.push(box(0.012, 0.09, 0.012, along, 1.33, z, '#b9bec0'));
   });
   return parts;
 }
@@ -220,7 +224,8 @@ export class Wardrobe {
   // free er rommet bak speilet. Der er ingen låst, og det er bare tavlene og speilet.
   constructor(game, group, { side = SIDE, along = ALONG, free = false } = {}) {
     Object.assign(this, { game, group, free, eye: new THREE.Vector3() });
-    this.mirror = new Mirror(group, { ...GLASS, out: 0.1, whole: 6, aside: side + 0.4 });
+    const glass = free ? SMALL : GLASS;
+    this.mirror = new Mirror(group, { ...glass, out: 0.1, whole: DEEP + 2, aside: side + 0.4 });
     group.add(this.mirror.mesh);
     const spot = (x, z, turn) => {
       const g = new THREE.Group();
@@ -236,14 +241,13 @@ export class Wardrobe {
       for (const g of [...border.frame, ...border.lamps]) g.applyMatrix4(root.matrix);
       return border;
     });
-    parts.push(bulbs(GLASS.wide, GLASS.high, GLASS.low, '#d9975a', '#ffd9a0', 0.08));
+    parts.push(bulbs(glass.wide, glass.high, glass.low, '#d9975a', '#ffd9a0', 0.08));
     if (!free) {
-      this.hatPlace = spot(-side, HATS_AT, Math.PI / 2); // her er det plass til veggen med hatter
       parts.push({ frame: [
-        ...rail(SIDE - 0.36, 3.05),
-        drape(-SIDE + 0.31, DEEP - 0.08, 0.62, 2.5, '#e0474a'), drape(SIDE - 0.31, DEEP - 0.08, 0.62, 2.5, '#e0474a'),
-        box(2 * SIDE, 0.05, 0.05, 0, 2.52, DEEP - 0.08, '#e8bf66'),
-        ...[-1, 1].map((m) => box(0.38, 0.05, 0.14, m * (SIDE - 0.19), 1.05, DEEP - 0.08, '#ffd070')), // snorene rundt forhenget
+        ...rail(-CORNER, 0.42), ...rail(CORNER, 0.42),
+        drape(-DOOR + 0.31, DEEP - 0.08, 0.62, 2.5, '#e0474a'), drape(DOOR - 0.31, DEEP - 0.08, 0.62, 2.5, '#e0474a'),
+        box(2 * DOOR, 0.05, 0.05, 0, 2.52, DEEP - 0.08, '#e8bf66'),
+        ...[-1, 1].map((m) => box(0.38, 0.05, 0.14, m * (DOOR - 0.19), 1.05, DEEP - 0.08, '#ffd070')), // snorene rundt forhenget
       ] });
     }
     this.made = still(group, parts);
@@ -271,10 +275,16 @@ export class Wardrobe {
   // Kan du se inn hit der du står? Fra stua ser du bare gjennom åpningen til hallen.
   get seen() {
     const { x, z } = this.group.worldToLocal(this.eye.copy(this.game.head));
-    const { back, x: [, far], z: [, front] } = WARDROBE;
+    const { back, door: { x: [, far], z: front } } = WARDROBE;
     const [ex, ez] = [x + back.x, z + back.z];
     if (ex >= OPENING.x) return true;
     return ez + (front - ez) * (OPENING.x - ex) / (far - ex) > OPENING.z[0];
+  }
+
+  // Er du inne i garderoben? Bare der kan du være et monster, se figurer.js.
+  get inside() {
+    const { x, z } = this.group.worldToLocal(this.eye.copy(this.game.head));
+    return Math.abs(x) < SIDE && z > 0 && z < DEEP;
   }
 
   update() {
