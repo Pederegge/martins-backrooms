@@ -14,7 +14,7 @@ const MOST = 20;                     // sekunder i ett steg
   const [kind, name] = what === 'flukt' ? ['romskip'] : what.split(':');
   const s = await open({ ...(kind === 'modus' ? { mode: name } : what === 'ny' || what === 'labyrint' ? { fresh: true } : { map: kind, over: name ? JSON.parse(what.slice(kind.length + 1)) : {} }), seed: +seed, quiet: true });
   if (what === 'labyrint') await require('./hopp.cjs').skipFilm(s); // rett til lobbyen, som en ny spiller
-  if (what === 'flukt') await s.ev(() => T.game.quest.launch()); // flukten og hjemkomsten
+  if (what === 'flukt') { await s.run(12); await s.ev(() => T.game.quest.launch()); } // flukten og hjemkomsten. Banen må være tonet helt inn først, ellers er flyturen svart
   // Lydene får retning og avstand, slik du ville hørt dem i brillene.
   await s.ev(() => {
     T.heard = []; T.frames = [];
