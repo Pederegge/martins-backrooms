@@ -76,6 +76,14 @@ export class Wilderness extends Secret {
     return { tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
   }
 
+  // Øvelsen du er midt i, til pausemenyen: { name, stop }, eller null.
+  get running() {
+    if (this.race?.on) return { name: 'THE RACE', stop: () => this.race.stop('Stopped. Hit the gong\nto try again.') };
+    if (this.course?.on) return { name: 'THE RACE', stop: () => this.course.stop() };
+    if (this.tag?.on) return { name: 'THE GAME', stop: () => this.tag.finish(null) };
+    return null;
+  }
+
   get lines() { return this.top?.open ? this.top.lines : this.tag?.lines ?? this.race?.lines ?? this.course?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
 
   // Huskene i basen er tau som alle andre, så tauene lages på nytt når det kommer en til.

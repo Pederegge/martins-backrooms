@@ -1,14 +1,15 @@
-// Pausemenyen. Den kommer når lyset skrus på, for da står alt stille: Y eller trykk på høyre stikke i brillene, L, P eller Esc på skjerm.
+// Pausemenyen. Den kommer når lyset skrus på, for da står alt stille: Y i brillene, L, P eller Esc på skjerm. Ved siden av står arket med knappene.
 // Du peker på en knapp og trykker av, eller velger med stikka og A. På skjerm: mus, eller W og S og Enter.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
+import { KeySheet } from './kontrollbilde.js';
 import { canvasTexture } from './kosmos.js';
 import { PLACES } from './lagret.js';
 import { isMode } from './moduser.js';
 
 const [WIDE, HIGH] = [1.05, 0.98];  // meter
 const [DOTS, TALL] = [768, 717];
-const [TOP, ROW, GAP] = [150, 118, 14]; // punkter
+const [TOP, ROW, GAP] = [150, 110, 12]; // punkter
 const AWAY = 1.35;                  // så langt foran deg, i meter
 const APART = 1.2;                  // så langt går du mellom hvert trygge sted som huskes
 const BACK = 3.5;                   // så langt unna må det trygge stedet være
@@ -30,7 +31,10 @@ export class PauseMenu {
     this.dot = new THREE.Mesh(new THREE.CircleGeometry(0.012, 16), new THREE.MeshBasicMaterial({ color: 0xffd257, depthTest: false, depthWrite: false, toneMapped: false }));
     this.dot.renderOrder = 991;
     this.dot.position.z = 0.004;
-    this.mesh.add(this.dot);
+    this.sheet = new KeySheet();
+    this.sheet.mesh.position.set(1.14, 0.02, 0.5); // på skrå mot deg, til høyre for menyen
+    this.sheet.mesh.rotation.y = -0.8;
+    this.mesh.add(this.dot, this.sheet.mesh);
   }
 
   // Midt i en film, et fall eller en skremsel er det bare å vente som går an.
@@ -45,8 +49,11 @@ export class PauseMenu {
     const list = [{ name: 'CONTINUE', about: 'Keep playing', run: () => {} }];
     if (this.busy) return list;
     const { key } = bane;
+    // Midt i en øvelse er det den du vil ut av først.
+    const task = quest.chapter?.running;
+    if (task) list.push({ name: `STOP ${task.name}`, about: 'Go and play', run: () => task.stop() });
     list.push({ name: "I'M STUCK", about: 'Back to a safe spot', run: () => this.free() });
-    if (key !== 'duell') list.push({ name: 'START OVER', about: isMode(key) || !key ? 'From the beginning' : 'You keep what you found', run: () => this.again() });
+    if (key !== 'duell') list.push({ name: 'RESTART', about: isMode(key) || !key ? 'Start again from the beginning' : 'Start this level again', run: () => this.again() });
     if (key === 'martins-kart' && quest.parked) list.push({ name: 'GO BACK', about: PLACES[quest.parked.map], run: () => game.startTrip('kart', { to: quest.parked.map, dark: true }) });
     else if (key) list.push({ name: 'LOBBY', about: PLACES[key] ? 'You can come back here' : 'Hats, games and friends', run: () => this.lobby() });
     return list;
@@ -62,6 +69,7 @@ export class PauseMenu {
     this.at = 0;
     Object.assign(this.held, { fire: true, stick: true, pointing: false }); // det som er nede fra før, teller ikke
     game.scene.add(mesh);
+    this.sheet.show(Boolean(game.inVR));
     aim.set(game.forward.x, 0, game.forward.z);
     if (aim.lengthSq() < 0.01) aim.set(0, 0, -1);
     aim.normalize();
@@ -175,7 +183,7 @@ export class PauseMenu {
     this.held.up = tries && moved < 0.15 * delta ? (this.held.up ?? 0) + delta : Math.max(0, (this.held.up ?? 0) - 2 * delta);
     if (this.held.up < TRIED || game.scare || game.trip) return;
     this.held.up = -30;
-    game.say(`Stuck? ${game.inVR ? 'Click the right stick' : 'Press P'}\nand pick I'M STUCK.`, 6);
+    game.say(`Stuck? ${game.inVR ? 'Press Y' : 'Press P'}\nand pick I'M STUCK.`, 6);
   }
 
   forget() { this.crumbs.length = 0; }

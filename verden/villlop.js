@@ -1,4 +1,5 @@
 // Hinderløypa på tid. Slå på gongen, så går klokka. Følg prikkene innom alle ringene og tilbake, og slå på gongen igjen.
+// Et lys flyr foran deg langs veien og venter på deg. Y stopper runden når som helst, eller du slår på gongen du begynte ved.
 // Faller du ned på bakken, begynner du igjen ved den siste ringen, og klokka går videre. Den beste runden din løper sammen med deg som en gjennomsiktig ape.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
@@ -21,8 +22,13 @@ const APART = 0.55;                // meter mellom prikkene
 const SEEN = 46;                   // lenger unna tegnes ikke ringene og prikkene
 const REST = 3;                    // sekunder etter målet før gongen kan slås igjen
 const RING = 1.05;
+const LEAD = 6;                    // så mange prikker foran deg flyr lyset som viser vei
+const SHOWN = 26;                  // og så mange prikker foran deg er tent
+const REACH = 34;                  // så langt fram letes det etter hvor du er kommet
+const CLOSE = 5;                   // meter fra veien før lyset regner deg som på den
 
 export const exact = (s) => `${clock(s)}.${Math.floor((s * 10) % 10)}`;
+const v = new THREE.Vector3();
 const V = (...a) => new THREE.Vector3(...a);
 const middle = (p) => V((p.x0 + p.x1) / 2, p.h0, (p.z0 + p.z1) / 2);
 const inside = (p, { x, z }, more = 0) => x > p.x0 - more && x < p.x1 + more && z > p.z0 - more && z < p.z1 + more;
@@ -78,6 +84,10 @@ export class Race {
     };
     this.dots = glow(new THREE.OctahedronGeometry(0.085, 0), Math.max(...this.trails.map((t) => t.length)), { opacity: 0.85 });
     this.rings = glow(new THREE.TorusGeometry(RING, 0.055, 7, 36), Math.max(...RUNS.map((r) => r.gates.length)), { opacity: 0.8 });
+    // Lyset som flyr foran deg.
+    this.lead = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    this.lead.visible = false;
+    this.group.add(this.lead);
     this.makeBoard();
     this.show();
   }
@@ -111,6 +121,7 @@ export class Race {
     game.shudder?.(0.9, 220);
     game.world.puffs?.ring(...at, 0.7, { many: 6, size: 0.3, seconds: 0.8, up: 0.2 });
     if (this.on === run && this.done) this.finish();
+    else if (this.on === run && this.time > 4) this.stop('Stopped. Hit the gong\nto try again.');
     else if (this.chapter.tag?.on) game.say('Finish the game first.', 2.5);
     else this.start(run);
   }
@@ -121,8 +132,10 @@ export class Race {
     if (this.chapter.hut?.on) this.chapter.hut.toggle();
     this.best = bestOf(run.key);
     const top = topOf(run.key)[0]?.time;
-    Object.assign(this, { on: run, time: 0, passed: 0, landed: 0, record: [], beat: 0, splits: [], note: null, noted: 0, told: null, gate: PAD });
-    game.say(top ? `Go! Beat ${exact(top)}` : 'Go! Follow the lights.', 2.5);
+    Object.assign(this, { on: run, time: 0, passed: 0, landed: 0, record: [], beat: 0, splits: [], note: null, noted: 0, told: null, gate: PAD, along: 0 });
+    this.lead.position.copy(this.trails[RUNS.indexOf(run)][0].at);
+    this.lead.material.color.set(run.colour);
+    game.say(`${top ? `Go! Beat ${exact(top)}` : 'Go! Follow the light.'}\n${game.inVR ? 'Y' : 'P'} to stop.`, 4);
     if (this.best) this.haunt();
     this.show();
   }
@@ -132,6 +145,7 @@ export class Race {
     if (!this.on) return;
     this.on = null;
     this.told = null;
+    this.lead.visible = false;
     if (this.ghost) this.ghost.root.visible = false;
     if (words) this.game.say(words, 2);
     this.show();
@@ -166,10 +180,10 @@ export class Race {
     const most = this.dots.instanceMatrix.count;
     RUNS.forEach((run, i) => {
       if (this.on && this.on !== run) return;
-      for (const { at, leg } of this.trails[i]) {
-        if (n >= most || (this.on ? leg < this.passed || leg > this.passed + 1 : leg > 0)) continue;
+      for (const [k, { at, leg }] of this.trails[i].entries()) {
+        if (n >= most || (this.on ? k <= this.along || k > this.along + SHOWN : leg > 0)) continue;
         this.dots.setMatrixAt(n, m.makeTranslation(at.x, at.y, at.z));
-        this.dots.setColorAt(n++, tint.set(run.colour).multiplyScalar(!this.on || leg === this.passed ? 1 : 0.35));
+        this.dots.setColorAt(n++, tint.set(run.colour).multiplyScalar(!this.on ? 1 : 1 - 0.75 * ((k - this.along) / SHOWN)));
       }
     });
     this.dots.count = n;
@@ -241,12 +255,40 @@ export class Race {
     if ((this.beat -= delta) <= 0) { this.beat += BEAT; this.remember(); }
     this.follow(delta);
     if (game.trip) return;
-    const next = this.on.gates[this.passed];
+    this.guide(delta);
+    const { gates } = this.on;
+    // Spratt du forbi en ring og rett til den neste, teller begge.
+    const over = gates[this.passed + 1];
+    if (over && inside(over, head, 0.35) && head.y > over.h0 + 0.35 && head.y < over.h0 + 3) this.pass();
+    const next = gates[this.passed];
     if (next && inside(next, head, 0.35) && head.y > next.h0 + 0.35 && head.y < next.h0 + 3) this.pass();
     const base = this.bane.groundAt(head.x, head.z);
     const down = !game.slings?.hanging && !game.arms.climbing && game.low <= game.baseAt(head.x, head.z) + 0.05 && base < ground.at(head.x, head.z) + 0.12 && (this.passed > 0 || head.z > PAD.z1);
     this.landed = down ? this.landed + delta : 0;
     if (this.landed > EASE) this.back();
+  }
+
+  // Finner hvor langt du er kommet på veien, slukker prikkene bak deg og flyr lyset videre. Er du utenfor veien, venter det.
+  guide(delta) {
+    const { head } = this.game;
+    const line = this.trails[RUNS.indexOf(this.on)];
+    let [best, near] = [this.along, CLOSE];
+    for (let k = Math.max(0, this.along - 8); k < Math.min(line.length, this.along + REACH); k++) {
+      if (line[k].leg > this.passed + 1) break;
+      const { at } = line[k];
+      const far = Math.hypot(at.x - head.x, (at.y - head.y) * 0.7, at.z - head.z) + 0.04 * Math.abs(k - this.along);
+      if (far < near) [best, near] = [k, far];
+    }
+    if (best !== this.along) { this.along = best; this.show(); }
+    // Den stopper ved ringen du skal innom, til du har vært der.
+    let k = Math.min(line.length - 1, this.along + LEAD);
+    while (k > 0 && line[k].leg > this.passed && line[k - 1].leg > this.passed) k--;
+    const { lead } = this;
+    const { at } = line[k];
+    lead.visible = true;
+    lead.position.lerp(v.copy(at).setY(at.y + 0.35 + 0.12 * Math.sin(this.clock * 5)), 1 - Math.exp(-5 * delta));
+    lead.rotation.y += 4 * delta;
+    lead.scale.setScalar(1 + 0.25 * Math.sin(this.clock * 7));
   }
 
   // Gongene: de svinger etter et slag, og hånden slår når den går fort nok.
@@ -359,7 +401,7 @@ export class Race {
     this.ghost?.dispose();
     this.veil?.dispose();
     this.group.removeFromParent();
-    for (const m of [...this.discs, this.dots, this.rings, this.board]) { m.geometry.dispose(); m.material.dispose(); }
+    for (const m of [...this.discs, this.dots, this.rings, this.lead, this.board]) { m.geometry.dispose(); m.material.dispose(); }
     this.map.dispose();
   }
 }

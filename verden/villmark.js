@@ -201,6 +201,7 @@ const NEAR = 9; // de stammene som er nærmere deg enn dette, er de resten av sp
 export class Wild extends Height {
   constructor(more) {
     super({ kill: -40, roof: ROOF, ground: ground.at, wide: WIDE / CELL, long: LONG / CELL, open: [], ...more });
+    this.marks = 0; // vennene viser vei her, ikke håndavtrykk
     for (let y = 0; y < this.long; y++) for (let x = 0; x < this.wide; x++) if (open(x * CELL + 1, y * CELL + 1)) this.cells[y * this.wide + x] = 3;
     this.deep = new Uint8Array(this.wide * this.long); // rutene der man svømmer
     this.nest = Array.from({ length: this.wide * this.long }, () => ({ pieces: [], trunks: [], panels: [], uppers: [], rails: [] }));

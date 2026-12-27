@@ -6,6 +6,8 @@ import { ghost, handShape } from './viserhender.js';
 const STORE = { land: 'chimps.fort', vann: 'chimps.svomt' };
 const HELD = 'chimps.holdt';
 const JUMPED = 'chimps.hoppet';
+const PAUSED = 'chimps.pauset';
+const BREAK = 70;      // sekunder du styrer selv før du får vite hvor pausen er
 const RESTS = 0.9;     // sekunder en hånd ligger inntil noe du kan klatre i, før du får se knappen
 const GRIP = 7;        // så lenge står den der
 const LEAPS = 25;      // sekunder du går omkring før du får vite om hoppeknappen
@@ -42,6 +44,8 @@ export class Coach {
     this.taught = 0;
     this.held = kept(HELD);
     this.jumped = kept(JUMPED);
+    this.paused = kept(PAUSED);
+    this.playing = 0;
     this.rests = { L: 0, R: 0 };
     this.gripping = 0; // sekunder igjen med gripeknappen på hånden
     this.roaming = 0;
@@ -99,6 +103,21 @@ export class Coach {
     else game.say('Press B to jump!', 4);
   }
 
+  // Pauseknappen. Den har du bruk for når du vil begynne på nytt eller slutte med en øvelse. Bare én gang.
+  pausing(delta, free) {
+    const { game } = this;
+    if (this.paused || !free) return;
+    this.playing += delta;
+    if (this.playing < BREAK) return;
+    if (this.playing - delta < BREAK) {
+      if (game.keyshow.showing || game.note.visible) { this.playing -= 4; return; }
+      game.say('Press Y to pause.\nYou can restart there.', 5);
+      keep(PAUSED);
+    }
+    if (this.playing < BREAK + GRIP) game.keyshow.need('y', 'L');
+    else this.paused = true;
+  }
+
   // free er sant når du styrer selv og ingenting jager deg.
   update(delta, free) {
     const { game } = this;
@@ -109,6 +128,7 @@ export class Coach {
     for (const k of ['land', 'vann']) this.wait[k] -= delta;
     this.holding(delta, free);
     this.jumping(delta, free);
+    this.pausing(delta, free);
     if (this.left > 0) {
       this.left -= delta;
       if (!free || this.kind !== kind) this.left = 0;

@@ -443,8 +443,9 @@ export class Game {
       }
       if (source.handedness === 'left' || source.handedness === 'right') this.gripping[source.handedness === 'left' ? 'L' : 'R'] = Boolean(pad.buttons[1]?.pressed);
       if (source.handedness === 'left' || source.handedness === 'right') this.cling(source.handedness === 'left' ? 'L' : 'R', Boolean(pad.buttons[0]?.pressed));
-      // Høyre: A bruker en evne, B hopper, og et trykk på stikka er lyset. Venstre: X bytter evne, og Y er lyset, men lader når du har pistolen.
-      const names = source.handedness === 'left' ? [[4, 'pressNext'], [5, this.pressLoad ? 'pressLoad' : 'pressLight'], [0, 'pressFire'], [3, 'pressSwap']] : [[4, 'pressUse'], [5, 'pressJump'], [3, 'pressLight']];
+      // Hver knapp har én jobb, og den bytter aldri. Høyre: A bruker en evne, B hopper, trykk på stikka lader. Venstre: X bytter evne, Y er pause, trykk på stikka bytter våpen.
+      // Bildet i kontrollbilde.js og listen i side.js sier det samme.
+      const names = source.handedness === 'left' ? [[4, 'pressNext'], [5, 'pressLight'], [0, 'pressFire'], [3, 'pressSwap']] : [[4, 'pressUse'], [5, 'pressJump'], [3, 'pressLoad']];
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
         const key = `${press}-${source.handedness}`;
@@ -514,7 +515,7 @@ export class Game {
       const turn = new THREE.Quaternion(o.x, o.y, o.z, o.w);
       const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(turn);
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
-      out[source.handedness === 'left' ? 'L' : 'R'] = { position: new THREE.Vector3(p.x, p.y, p.z), direction, up };
+      out[source.handedness === 'left' ? 'L' : 'R'] = { position: new THREE.Vector3(p.x, p.y, p.z), direction, up, grip: new THREE.Quaternion().copy(grip.transform.orientation) };
     }
     return out;
   }
@@ -570,7 +571,7 @@ export class Game {
       Object.assign(w, { held: this.held, trip: this.trip, bane: this.bane, x, y, z, a: e[12], b: e[13], c: e[14], d: e[0], e: e[8], at: this.findHands() });
     }
     const out = {};
-    for (const side in w.at) { const h = w.at[side]; out[side] = { position: h.position.clone(), direction: h.direction.clone(), up: h.up?.clone() }; }
+    for (const side in w.at) { const h = w.at[side]; out[side] = { position: h.position.clone(), direction: h.direction.clone(), up: h.up?.clone(), grip: h.grip?.clone() }; }
     return out;
   }
 
@@ -585,7 +586,7 @@ export class Game {
         stopAtTrunk(this.bane, this.head, position, this.arms.hands[side].over);
       }
       position.addScaledVector(direction, -PALM);
-      out[side] = { position, direction, up: h.up?.clone().transformDirection(this.body.matrixWorld) };
+      out[side] = { position, direction, up: h.up?.clone().transformDirection(this.body.matrixWorld), grip: h.grip && this.body.quaternion.clone().multiply(h.grip) };
     }
     return out;
   }

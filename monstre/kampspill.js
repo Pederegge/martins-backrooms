@@ -510,17 +510,15 @@ export class FightGame extends ScareGame {
     if (this.dazed > 0) { if (this.blaster.owned) this.flat('klikk', 0.5); return; }
     if (this.blaster.owned && this.blaster.empty) {
       this.flat('klikk', 0.5);
-      if (this.inVR) this.say?.(this.blaster.spare ? 'Pull the slide\nor press Y!' : 'No ammo!', 2);
-      else if (!this.blaster.reload()) this.say?.('No ammo!', 2);
+      if (!this.blaster.reload()) this.say?.('No ammo!', 2); // tom: et trykk til lader
       return;
     }
     this.fired(this.blaster.fire(this.aim));
   }
 
-  // Y på venstre kontroller lader pistolen. Har du den ikke, er det lyset.
+  // Et trykk på høyre stikke lader pistolen.
   pressLoad() {
-    if (this.light || !this.blaster.root.visible) this.pressLight();
-    else if (!this.scare && !this.trip) this.blaster.reload();
+    if (!this.light && this.blaster.root.visible && !this.scare && !this.trip) this.blaster.reload();
   }
 
   releaseFire() {
@@ -601,7 +599,7 @@ export class FightGame extends ScareGame {
         if (what !== 'tomt') this.shudder(feel, what === 'ladet' ? 110 : what === 'ved' ? 25 : 60, 'R');
         if (what !== 'ved' && what !== 'grep') this.shudder(feel, what === 'ladet' ? 110 : 45, 'L');
       }
-      if (what === 'tomt') this.advise('lade', this.inVR ? 'Empty!\nPull the slide or press Y.' : 'Empty!\nClick to reload.', 4);
+      if (what === 'tomt') this.advise('lade', this.inVR ? 'Empty!\nSqueeze again to reload.' : 'Empty!\nClick to reload.', 4);
       return;
     }
     this.chargeSound?.stop();

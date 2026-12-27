@@ -38,6 +38,8 @@ Lamper som flimrer, skifter aldri oftere enn hvert 0,35 sekund. Det gir under to
 
 Rommene bak vinduene i `hus.js` og bildet `bilder/hus-rom.webp` bygger på [three-fenestra](https://www.npmjs.com/package/three-fenestra) 0.3.0 av Edgar Perez, med MIT-lisens. Lisensen ligger i `bibliotek/three-fenestra-LICENSE.txt`. Kledningen, taket, gresset, listene og trærne på gressbanen er fra [Poly Haven](https://polyhaven.com) (CC0): Weathered Plank Siding, Raw Plank Wall, Grey Roof Tiles, Sparse Grass og Tree Small 02.
 
+Kontrollerne i `modeller/touchplus.glb` og `bilder/kontrollere.webp` er fra [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles) 1.0.20 med MIT-lisens (`bibliotek/LICENSE-webxr-input-profiles.txt`). `verktoy/touchplus.py` slår dem sammen.
+
 `bibliotek/peerjs.min.js` er [PeerJS](https://peerjs.com) 1.5.5 med MIT-lisens.
 
 ## Oppdraget
