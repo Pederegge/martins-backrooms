@@ -78,7 +78,7 @@ export class Buddy extends Mate {
     const { arm, chimp, nut } = this;
     if (!arm) return;
     if (nut) this.fly(delta);
-    arm.visible = Boolean(this.armed) && chimp.root.visible && !this.task?.zap && !(nut && this.act?.name === 'toss' && this.act.gone) && this.act?.name !== 'knocked';
+    arm.visible = Boolean(this.armed) && chimp.root.visible && !this.task?.zap && !(nut && this.act?.name === 'toss' && this.act.gone) && !['knocked', 'type'].includes(this.act?.name);
     if (!arm.visible) return;
     const here = V(this.x, chimp.ground, this.z);
     const walking = chimp.pace > 0.3;
@@ -179,15 +179,19 @@ export class Brawl {
   // De har våpen så snart du har fått sverdet, og helt til kampen er vunnet.
   get on() { return !['sverd', 'ferdig', undefined].includes(this.friends.quest.fight?.state); }
 
+  // Det de passer på: deg, eller Pip ved datamaskinen.
+  get core() { return this.friends.quest.fight.hack?.desk ?? this.game.head; }
+
   get foes() { return this.game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.tip === null && m.away <= 0); }
 
-  // Det de skal slå på nå. Mens festene til Kiki står, og det er stille, hamrer de løs på dem. Da ser du hva som må gjøres.
+  // Det de skal slå på nå. Mens festene til Kiki står, og det er nesten stille, hamrer de løs på dem. Da ser du hva som må gjøres.
   targets(mate) {
     const { fight } = this.friends.quest;
-    if (fight.state === 'slag') return this.foes;
-    const anchors = fight.state === 'valg' && mate.id !== 2 ? fight.offering?.left ?? [] : [];
+    const { foes } = this;
+    if (fight.state === 'slag' && !(mate.id === 0 && fight.chained && foes.length < 2)) return foes;
+    const anchors = (fight.state === 'valg' || fight.chained) && mate.id !== 2 ? fight.offering?.left ?? [] : [];
     const far = anchors.at(-1); // det du står nærmest, er ditt
-    if (!far) return [];
+    if (!far) return fight.state === 'slag' ? foes : [];
     if (!this.posts.has(far)) this.posts.set(far, { iron: true, hunter: { x: far.x, z: far.z }, root: { visible: true, position: V(far.x, far.floor, far.z) }, kind: { size: 0.7, health: 1 } });
     return [this.posts.get(far)];
   }
@@ -197,7 +201,7 @@ export class Brawl {
     if (mate.hunter && all.includes(mate.hunter)) return mate.hunter;
     if (all.includes(mate.foe) && mate.time < mate.rethink) return mate.foe;
     mate.rethink = mate.time + between(2.5, 5);
-    const { head } = this.game;
+    const head = this.core;
     const cost = (m) => 0.7 * gap(m.hunter, head) + 0.6 * gap(m.hunter, mate) + (this.friends.left.some((o) => o !== mate && o.foe === m) ? 3 : 0);
     return all.map((m) => [cost(m), m]).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null;
   }
@@ -210,7 +214,7 @@ export class Brawl {
     const here = { x: mate.x, z: mate.z };
     if (!foe) {
       if (name === 'hop') return null; // de jubler når bølgen er slått
-      const { head } = this.game;
+      const head = this.core;
       return gap(mate, head) > 6 || mate.coming ? { x: head.x, z: head.z, close: 3.6, speed: mate.kit.speed } : { ...here, act: 'ward' };
     }
     const { hunter } = foe;

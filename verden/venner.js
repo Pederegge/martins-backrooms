@@ -223,7 +223,8 @@ export class Friends {
     if (this.ride) return { x: this.ride.x + 1.9 * Math.sign(SEATS[mate.id][0]), z: this.ride.z + SEATS[mate.id][1], close: 0.4, speed: 3 };
     if (mate.task) return this.doing(mate);
     if (mate.act?.name === 'knocked') return { x: mate.x, z: mate.z, act: 'knocked' };
-    if (this.post) return { close: 0.3, ...this.post(mate) };
+    const post = this.post?.(mate);
+    if (post) return { close: 0.3, ...post };
     if (mate.armed) return this.brawl.wish(mate);
     if (mate.hunter && mate.chased > RUNS) return { x: mate.x, z: mate.z, act: 'cower' };
     const near = fighting ? game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0 && !m.prey).sort((a, b) => gap(a.hunter, mate) - gap(b.hunter, mate))[0] : null;
@@ -276,17 +277,24 @@ export class Friends {
     const { left } = this;
     if (this.wait > 0 || this.quest.fight?.last || busy >= (this.quest.fight.wave > 4 ? 2 : 1) || !left.length) return;
     const free = left.filter((f) => !f.hunter && !f.aloft && !f.floored && !f.task);
-    const able = game.monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0 && !m.prey && !m.attack && !m.kind.shoots && !m.kind.spits && m.hunter.stun <= 0 && m.hunter.state === 'jager');
-    const pairs = able.flatMap((m) => free.map((f) => [gap(m.hunter, f), m, f])).sort((a, b) => a[0] - b[0]);
+    const pairs = this.able().flatMap((m) => free.map((f) => [gap(m.hunter, f), m, f])).sort((a, b) => a[0] - b[0]);
     if (!pairs.length || pairs[0][0] > REACH) return;
     const [, m, mate] = pairs[0];
     this.wait = PAUSE[0] + Math.random() * (PAUSE[1] - PAUSE[0]);
+    this.chase(m, mate);
+    if (!this.told) { this.told = true; game.say('Protect your friends!', 4); }
+  }
+
+  // De som kan gå etter en av vennene nå.
+  able() { return this.game.monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0 && !m.prey && !m.attack && !m.kind.shoots && !m.kind.spits && m.hunter.stun <= 0 && m.hunter.state === 'jager'); }
+
+  // m går etter mate.
+  chase(m, mate) {
     mate.hunter = m;
     mate.chased = 0;
     m.prey = { mate, at: { x: mate.x, z: mate.z, running: true, hidden: false, sheltered: false, lifted: false }, eye: V(mate.x, 0.6, mate.z), hit: () => this.hurt(mate, m) };
     m.hunter.ring = null;
     mate.cry('sjimp-skrik', 1.6);
-    if (!this.told) { this.told = true; game.say('Protect your friends!', 4); }
   }
 
   // Hver av dem hjelper deg på sin måte, om og om igjen så lenge bølgen varer.
