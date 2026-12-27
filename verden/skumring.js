@@ -25,7 +25,7 @@ export class Dusk {
     for (const root of this.roots) {
       root.updateWorldMatrix(true, true);
       root.traverse((o) => {
-        if (!o.isMesh || o === lobby.mirror.mesh) return;
+        if (!o.isMesh || o === lobby.mirror.mesh || o === lobby.signs?.mesh) return;
         for (let p = o; p; p = p.parent) if (p === lobby.gate || p === quest.gates?.group) return; // portalene demper seg selv
         for (const m of [o.material].flat()) {
           if (seen.has(m)) continue;

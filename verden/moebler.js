@@ -9,7 +9,7 @@ const WIDE = 512;   // flere punkter enn det er bortover et kart
 const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 export class Furniture {
-  // boxes er { x, z, turn, wide, deep, high }: midten, retningen og målene i meter.
+  // boxes er { x, z, turn, wide, deep, high }: midten, retningen og målene i meter. open stopper kroppen, men ikke hendene.
   constructor(boxes) {
     this.boxes = [];
     this.add(boxes);
@@ -41,7 +41,7 @@ export class Furniture {
     return Math.hypot(Math.max(0, Math.abs(u) - b.wide / 2), Math.max(0, Math.abs(v) - b.deep / 2));
   }
 
-  touches(x, y, z, room = 0.05) { return this.around(x, z).some((b) => y < b.high + room && Furniture.distance(b, x, z) < room); }
+  touches(x, y, z, room = 0.05) { return this.around(x, z).some((b) => !b.open && y < b.high + room && Furniture.distance(b, x, z) < room); }
 
   // Skyver et punkt ut, så det blir reach meter fra alle møblene som er høyere enn over.
   push(x, z, reach, over = 0) {
