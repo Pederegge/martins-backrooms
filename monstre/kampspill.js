@@ -199,8 +199,8 @@ export class FightGame extends ScareGame {
     sword.flash = 1;
     this.flat('etenn', 0.9, 1 - 0.05 * sword.power);
     const { stormAt } = this;
-    if (sword.power === stormAt) this.say?.(this.inVR ? 'LIGHTNING SWORD!\nHold right trigger.\nPoint it at the sky!' : 'LIGHTNING SWORD!\nHold until gold: slash.\nHold longer: lightning.', 7);
-    else if (sword.power === this.spinAt) this.say?.(this.inVR ? 'SPIN ATTACK!\nHold right trigger.\nSwing when it rings!' : 'SPIN ATTACK!\nHold click.\nLet go when it rings!', 7);
+    if (sword.power === stormAt) this.say?.(this.inVR ? 'LIGHTNING SWORD!\nHold right trigger.\nPoint it at the sky!' : 'LIGHTNING SWORD!\nHold E until gold: slash.\nHold longer: lightning.', 7);
+    else if (sword.power === this.spinAt) this.say?.(this.inVR ? 'SPIN ATTACK!\nHold right trigger.\nSwing when it rings!' : 'SPIN ATTACK!\nHold E.\nLet go when it rings!', 7);
     else this.say?.(sword.power < MOST_POWER ? 'Stronger sword!' : 'The sword is complete!', 4);
   }
 
@@ -212,7 +212,7 @@ export class FightGame extends ScareGame {
 
   // Holdes høyre avtrekker inne? Holder hånden seg fast i noe, teller det ikke.
   get loading() {
-    if (!this.inVR) return Boolean(this.bladeDown) || this.keys.has('Space');
+    if (!this.inVR) return Boolean(this.bladeDown) || this.keys.has('KeyE');
     if (this.racking || this.clinging?.R || this.arms.hands.R.hung) return false;
     for (const s of this.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') return Boolean(s.gamepad?.buttons[0]?.pressed);
     return false;
@@ -356,7 +356,7 @@ export class FightGame extends ScareGame {
     this.blaster.owned = true;
     this.blaster.refill();
     this.flat('evne', 0.8);
-    this.say?.(this.inVR ? 'Left trigger to shoot.\nHold to charge.' : 'Right click to shoot.\nHold to charge.', 5);
+    this.say?.(this.inVR ? 'Left trigger to shoot.\nHold to charge.' : 'Click to shoot. E to hit.\nHold to charge.', 5);
   }
 
   // Skjoldet lå på bakken, og nå spennes det fast på armen din. Har du det alt, blir det sterkere.
@@ -368,7 +368,7 @@ export class FightGame extends ScareGame {
     this.flat('evne', 0.8);
     if (this.kite.level === HOLY) this.say?.('Holy shield!\nHits drain its light.', 5);
     else if (this.kite.level > 1) this.say?.(`Stronger shield!\nIt holds ${this.kite.holds - 1} hits.`, 4);
-    else this.say?.(this.inVR ? 'Shield! Raise your\narm to block.\nPunch with it too.' : 'Hold X to block.\nClick to bash!', 5);
+    else this.say?.(this.inVR ? 'Shield! Raise your\narm to block.\nPunch with it too.' : 'Hold Q to block.\nE to bash!', 5);
   }
 
   // Fyller blasteren, for eksempel mellom to bosser. count er hvor mange skudd du får i reserve. Uten tall blir alt fylt.
@@ -408,7 +408,7 @@ export class FightGame extends ScareGame {
   gainBow() {
     this.bow.gain();
     this.flat('evne', 0.8);
-    this.say?.(this.inVR ? 'Grab the string: right trigger.\nPull, aim, let go!' : 'Hold right click to pull.\nLet go to shoot!', 5);
+    this.say?.(this.inVR ? 'Grab the string: right trigger.\nPull, aim, let go!' : 'Hold click to pull.\nLet go to shoot!', 5);
   }
 
   // Er sverdet lagt bort fordi høyre hånd har noe annet?
@@ -509,7 +509,15 @@ export class FightGame extends ScareGame {
     }
   }
 
-  // Avtrekkeren på venstre hånd, eller høyre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
+  // På skjerm: skyter venstre museknapp nå? Ellers slår den, kaster eller trykker på det du ser på.
+  get clickShoots() {
+    if (this.inVR || this.launcher?.owned || this.loose.held) return false;
+    const { chapter } = this.quest ?? {};
+    if (chapter?.building || chapter?.box?.open || (chapter?.match?.state && chapter.match.state !== 'runde')) return false;
+    return this.bow.owned || Boolean(this.blaster.owned && this.blaster.root.visible);
+  }
+
+  // Avtrekkeren på venstre hånd, eller venstre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
   pressFire() {
     if (this.loose.held || this.launcher?.owned || this.banner?.side === 'L' || this.quest?.chapter?.pressFire?.()) return;
     if (this.bow.owned) { this.bow.holding = !this.inVR && !this.light && !this.scare && !this.trip; return; }
@@ -917,7 +925,7 @@ export class FightGame extends ScareGame {
     if (code === 'KeyZ' && this.blaster.root.visible) this.blaster.reload();
   }
 
-  // På skjermen slår du med museknappen eller mellomrom.
+  // På skjermen slår du med E, og med museknappen når du ikke har noe å skyte med.
   pressSwing() { if (this.quest?.chapter?.pressSwing?.()) return; if (this.launcher?.owned) { this.launching = true; return; } if (!this.laidDown && !this.light && !this.scare && !this.trip && !this.kite.push()) this.sword.slash(); }
 
   // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
@@ -951,7 +959,7 @@ export class FightGame extends ScareGame {
       this.gainSword();
       this.flat('etenn', 1);
       this.show('sjokk');
-      this.say?.(this.inVR ? 'Swing it hard!' : 'Click to swing', 5);
+      this.say?.(this.inVR ? 'Swing it hard!' : 'Press E to swing', 5);
     }
     const { lobby } = this.quest ?? {};
     lobby?.hammer?.carry(delta, hands, this.camera, !this.scare && !this.trip && lobby.where() !== 'ute');

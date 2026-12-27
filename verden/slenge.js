@@ -404,7 +404,7 @@ export class Slings {
     if (!this.list.some((s) => Math.hypot(s.end.x - game.head.x, s.end.z - game.head.z) < TIP && Math.abs(s.end.y - game.head.y) < 2.5)) return;
     this.told = this.time + 14;
     this.tips = (this.tips ?? 0) + 1;
-    game.say(game.inVR ? 'Squeeze your pointer finger\nto grab. Let go to fly!' : 'Hold V to grab.\nLet go to fly!', 5);
+    game.say(game.inVR ? 'Squeeze your pointer finger\nto grab. Let go to fly!' : 'Hold SPACE to grab.\nLet go to fly!', 5);
   }
 
   draw() {

@@ -28,6 +28,7 @@ import { Arrivals } from './ankomst.js';
 import { Companion, voiceOf } from './folge.js';
 import { card } from './metall.js';
 import { onSetting, setting } from './innstillinger.js';
+import { Typing } from './tastatur.js';
 import { PictureStore } from './bildelager.js';
 
 const WALK = 2.0;             // meter i sekundet
@@ -141,6 +142,7 @@ export class Game {
     this.passage = new Passage(this.scene); // tunnelen mellom portalene
     this.shake = new Shake(this);
     this.keys = new Set();
+    this.typing = new Typing(this.keys);
     this.head = new THREE.Vector3();
     this.forward = new THREE.Vector3();
     this.low = 0;
@@ -185,21 +187,23 @@ export class Game {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
       if ((this.starts ?? this.menu).key(e.code)) { e.preventDefault(); return; }
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
-      this.keys.add(e.code);
+      this.typing.press(e.code, e.repeat);
       if (this.seated) { e.preventDefault(); return; }
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat) this.pressUse?.();
-      if (e.code === 'Space' && !e.repeat) this.pressSwing?.();
+      if (e.code === 'KeyE' && !e.repeat) this.pressSwing?.();
+      if (e.code === 'Space' && !e.repeat && !this.light) this.quest?.chapter?.pressJump?.();
       if (e.code === 'KeyR' && !e.repeat) this.pressFire?.();
       if (e.code === 'KeyG' && !e.repeat) this.pressNext?.();
       if (!e.repeat) this.press?.(e.code);
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
     addEventListener('keyup', (e) => {
-      this.keys.delete(e.code);
+      this.typing.lift(e.code);
       if (e.code === 'KeyR') this.releaseFire?.();
+      if (e.code === 'KeyR' || e.code === 'KeyE') this.quest?.chapter?.archery?.lift?.();
     });
-    addEventListener('blur', () => this.keys.clear());
+    addEventListener('blur', () => this.typing.clear());
     canvas.addEventListener('click', (e) => {
       if (!this.running || this.inVR) return;
       if (this.starts) { this.starts.click(e); return; }
@@ -207,12 +211,23 @@ export class Game {
       if (free) this.lock();
       if (this.light) this.menu.click(free ? e : null);
       else if (this.quest?.gates?.panel.click(free ? e : null)) return;
-      else if (free) return;
+      else if (free || this.shot) return; // klikket var et skudd
       else this.pressSwing?.();
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && this.running && !this.inVR && !this.seated) this.pressFire?.(); });
-    addEventListener('mouseup', (e) => { if (e.button === 2 && this.running && !this.inVR) this.releaseFire?.(); });
+    // Har du noe å skyte med, skyter venstre knapp og høyre slår. Ellers er det omvendt.
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 0) this.shot = false;
+      if (!this.running || this.inVR || this.seated || this.light || document.pointerLockElement !== canvas) return;
+      if (e.button === 0 && this.clickShoots) { this.shot = true; this.firing = 0; this.pressFire?.(); }
+      if (e.button !== 2) return;
+      if (this.clickShoots) this.pressSwing?.(); else { this.firing = 2; this.pressFire?.(); }
+    });
+    addEventListener('mouseup', (e) => {
+      if (e.button !== this.firing) return;
+      this.firing = null;
+      if (this.running && !this.inVR) this.releaseFire?.();
+    });
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas;
@@ -224,8 +239,9 @@ export class Game {
       if (document.pointerLockElement !== canvas) return;
       // Nettlesere melder av og til et kjempehopp. Det hopper vi over.
       if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
-      this.camera.rotation.y -= e.movementX * 0.0022;
-      this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x - e.movementY * 0.0022, -1.45, 1.45);
+      const pace = 0.0022 * setting('look');
+      this.camera.rotation.y -= e.movementX * pace;
+      this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x - e.movementY * pace, -1.45, 1.45);
     });
   }
 
@@ -258,7 +274,7 @@ export class Game {
     this.asleep = on;
     if (on) {
       this.meter?.save();
-      this.keys.clear();
+      this.typing.clear();
       this.context?.suspend();
     } else if (this.running) this.context?.resume();
     this.arms.letGo();
@@ -388,7 +404,7 @@ export class Game {
     this.quest?.leave();
     this.note.visible = false;
     this.endTrip();
-    this.keys.clear();
+    this.typing.clear();
     this.sound?.stop();
     this.sound = null;
     if (this.world) {
@@ -1115,11 +1131,13 @@ export class Game {
       this.byStick = move.lengthSq() > 0;
     } else {
       const down = (...codes) => codes.some((c) => this.keys.has(c));
-      move.set(down('KeyD') - down('KeyA'), down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp'));
+      move.set(down('KeyD') - down('KeyA'), down('KeyS') - down('KeyW'));
       if (move.lengthSq() > 1) move.normalize();
-      const turn = this.seated ? 0 : down('ArrowLeft', 'KeyQ') - down('ArrowRight', 'KeyE');
-      this.camera.rotation.y += turn * delta * 2;
-      fast = down('ShiftLeft', 'ShiftRight');
+      const turn = this.seated ? 0 : down('ArrowLeft') - down('ArrowRight');
+      const tilt = this.seated || (this.trip && !this.trip.free) ? 0 : down('ArrowUp') - down('ArrowDown'); // i filmene og cockpiten styrer pilene noe annet
+      this.camera.rotation.y += turn * delta * 2 * setting('look');
+      if (tilt) this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x + tilt * delta * 1.3 * setting('look'), -1.45, 1.45);
+      fast = this.typing.running(move.lengthSq() > 0);
     }
 
     // I jungelen i starten styrer du selv, selv om det er en film.
