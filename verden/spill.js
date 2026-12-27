@@ -1001,7 +1001,7 @@ export class Game {
       trip.moved = true;
       if (trip.kind === 'kart') this.travel(trip);
       else {
-        if (fell) this.quest.lose(false, trip.why);
+        if (fell && !trip.target?.saved) this.quest.lose(false, trip.why);
         this.place(trip.target);
       }
     }
@@ -1032,7 +1032,7 @@ export class Game {
     const [wide, tall] = this.bane.sea ? [1.9, 7] : [0.7, 3.4];
     const over = !aloft && [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([a, b]) => this.bane.holeAt(Math.floor((x + a * 0.15) / CELL), Math.floor((z + b * 0.15) / CELL)));
     if (over) {
-      this.startTrip('hull', this.bane.start());
+      this.startTrip('hull', this.quest?.seized?.rescue ?? this.bane.start());
       return;
     }
     // Rygger du inn i porten bak deg, blir du ikke sendt av gårde. Du må gå inn i den med ansiktet først.
