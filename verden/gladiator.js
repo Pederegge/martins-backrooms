@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Bane, CELL, cellIndex } from './bane.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
+import { FightNet } from './kampnett.js';
 import { clock, giveBack, setAside } from './moduser.js';
 import { SKILLS } from '../monstre/evner.js';
 import { sameJson } from './samme.js';
@@ -12,6 +13,7 @@ import { Meal } from '../monstre/sluk.js';
 import { Colossus } from '../monstre/kjempekamp.js';
 import { Deep } from '../monstre/blekkampen.js';
 import { KINDS } from '../monstre/monster.js';
+import { number } from './fellesskap.js';
 import { livesOf } from './nivaa.js';
 import { counts, livesIn } from './valg.js';
 
@@ -29,6 +31,8 @@ const TRICKY = 4;        // og fra denne har de vanlige fiendene flere slag å v
 const HARD = 10;         // men den første bossen kan stoppes med sverdet
 const GATE = { x: 16, y: 23 };   // portalen tilbake til lobbyen
 const MORE = 1.5;        // så mange flere fiender er det fordi du har to med deg
+const FRIEND = 0.8;      // og for hver venn over nett, når boter ikke er med
+const PATIENCE = 14;     // så lenge venter dere på en som ikke tar sverdet eller premien, i sekunder
 const CLEAR = 1.6;               // så langt fra den må du være før den åpner seg, i meter
 const START = { x: 16, y: 22 };
 const INSIDE = [9, 23];  // radene på kartet som er selve arenaen
@@ -87,11 +91,11 @@ export function chiefOf(wave, bodies, random = Math.random, met = 'titan') {
 
 // Fiendene i en bølge, i den rekkefølgen de kommer. To like kommer sjelden etter hverandre, og bossen kommer sist.
 // ready er slagene som er hentet.
-export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES)), chief = 'miniboss') {
+export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES)), chief = 'miniboss', more = MORE) {
   const boss = wave % BOSS === 0 && (chief !== 'miniboss' || ready.has('sag')); // miniboss er bygget av den med saga
-  let left = (3 + 1.8 * (wave - 1)) * MORE;
+  let left = (3 + 1.8 * (wave - 1)) * more;
   const kinds = [];
-  if (boss) left = (2.5 * (wave / BOSS) * MORE - 0.5) * (chief in HUGE ? 0.6 : 1); // rundt de største må det være plass
+  if (boss) left = (2.5 * (wave / BOSS) * more - 0.5) * (chief in HUGE ? 0.6 : 1); // rundt de største må det være plass
   else {
     // Et nytt slag er alltid med den første gangen det kan komme. De første bølgene får bare ett av dem, så de ikke blir hardere.
     for (const k of Object.keys(FOES)) {
@@ -204,13 +208,14 @@ export class Gladiator {
     this.board = standBoard(quest);
     const water = bane.things.find((t) => t.type === 'sverd');
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
-    this.ready = new Set(FIRSTS);
+    this.kinds = new Set(FIRSTS);
     this.bodies = new Set(); // og kroppene bossene trenger
     this.giants = {};    // de som er for store til å være vanlige monstre
     this.waiting = [];   // slag som er hentet, men ikke satt inn ennå
     this.fetch();
     this.team = new Team(this);
     this.meal = new Meal(game, this.team);
+    this.net = new FightNet(this);
     this.begin();
   }
 
@@ -239,15 +244,17 @@ export class Gladiator {
     this.meal.reset();
     this.huge?.clear();
     game.clearFoes();
+    this.net.empty();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
-    quest.lives = livesIn('gladiator', livesOf);
+    this.net.start(livesIn('gladiator', livesOf));
     this.team.begin();
     game.unlock();
   }
 
   leave() {
     this.gone = true;
+    this.net.dispose();
     for (const o of Object.values(this.giants)) o.dispose();
     this.team.dispose();
     this.score();
@@ -273,21 +280,19 @@ export class Gladiator {
   }
 
   update(delta) {
-    const { game, state } = this;
+    const { game } = this;
     this.wait -= delta;
+    const { state } = this;
+    this.team.apart(this.net.company);
     this.team.update(delta);
     this.meal.update(delta, state === 'slag');
     this.huge?.update(delta);
     if (this.shut && state !== 'slag') this.shut = !openGate(game);
+    if (this.net.company) this.together(delta);
     // Nye slag settes inn når ingen angriper, ett for hvert bilde.
-    if (state !== 'slag' && this.waiting.length) {
-      const [kind, learn] = this.waiting.shift();
-      learn();
-      this.bodies.add(kind);
-      if (kind in FOES) this.ready.add(kind);
-      if (kind === 'kriger') this.ready.add('skjold'); // samme figur, med skjold
-    }
-    if (state === 'sverd' && game.sword.owned) this.rest(FIRST);
+    if (state !== 'slag' && this.waiting.length) this.learnNow(this.waiting[0][0]);
+    if (this.net.follows) { this.draw(); return; }
+    if (state === 'sverd' && game.sword.owned && this.all(delta)) this.rest(FIRST);
     else if (state === 'pause' && this.wait <= 0) this.send();
     else if (state === 'slag') {
       this.time += delta;
@@ -297,7 +302,7 @@ export class Gladiator {
       this.before = foes;
       if (!foes) this.beaten();
     } else if (state === 'premie') {
-      if (this.prize.taken) this.rest(REST);
+      if (this.prize.taken && this.all(delta)) this.rest(REST);
       else if (this.wait <= 0) {
         this.wait = NUDGE;
         game.say('Take the prize\nto start the next wave.', 4);
@@ -306,12 +311,59 @@ export class Gladiator {
     this.draw();
   }
 
+  // Figuren settes inn nå, for den trengs.
+  learnNow(kind) {
+    const i = this.waiting.findIndex(([k]) => k === kind);
+    if (i < 0) return;
+    const [[, learn]] = this.waiting.splice(i, 1);
+    learn();
+    this.bodies.add(kind);
+    if (kind in FOES) this.kinds.add(kind);
+    if (kind === 'kriger') this.kinds.add('skjold'); // samme figur, med skjold
+  }
+
+  // --- Med venner over nett, se kampnett.js. Lederen slipper løs bølgene, og her skjer det samme. ---
+
+  // Har du det du trenger før neste bølge?
+  get ready() { return this.state === 'premie' ? Boolean(this.prize?.taken) : this.game.sword.owned; }
+
+  // Er alle klare? Du slipper å vente lenge på en som ikke er det.
+  all(delta) {
+    this.waited = (this.waited ?? 0) + delta;
+    return !this.net.company || this.net.allReady || this.waited > PATIENCE;
+  }
+
+  together(delta) {
+    const { game } = this;
+    // De to største er for store til å være de samme hos alle. De venter til du er alene.
+    if (this.huge) { this.huge.clear(); this.huge = null; }
+    if (this.net.follows && this.state === 'slag') this.time += delta;
+    if (game.sword.owned && !this.pulled) game.sword.power = Math.max(game.sword.power, this.strong ?? 0); // kom du midt i, er sverdet ditt like sterkt
+    this.pulled = game.sword.owned;
+  }
+
+  get standing() { return { s: this.state, w: this.wave, k: this.chief?.kind ?? null, b: this.chief?.blows ?? 0, t: Math.round(this.time * 10) / 10, n: this.felled, v: Math.round(this.wait * 10) / 10, p: this.game.sword.power }; }
+
+  // Det lederen sier.
+  stands(d) {
+    const wave = number(d.w, 0, 999);
+    this.strong = number(d.p, 0, 9);
+    Object.assign(this, { time: number(d.t, 0, 1e5), felled: number(d.n, 0, 1e5) });
+    if (d.s === 'slag' && (this.state !== 'slag' || this.wave !== wave)) {
+      this.wave = wave;
+      this.open(Object.hasOwn(KINDS, d.k ?? '') ? { kind: d.k, blows: number(d.b, 1, 200) } : null);
+    } else if (d.s === 'premie' && this.state !== 'premie') { this.wave = wave; this.beaten(); }
+    else if (d.s === 'pause' && this.state !== 'pause') { this.wave = wave; this.rest(number(d.v, 0, 20)); }
+    else if (d.s === 'sverd' && this.state !== 'sverd') this.begin();
+  }
+
   // Bossen er lettere de første gangene, og tar du skade på den før du mister et liv, er den like skadet når den kommer igjen.
   wearDown() {
     for (const m of this.game.monsters) if (m.name === this.chief?.kind && m.away <= 0) { this.boss = m.health = Math.min(m.health, this.boss); m.whole = this.chief.blows; }
   }
 
   rest(seconds) {
+    this.waited = 0;
     this.state = 'pause';
     this.wait = seconds;
     this.cheer(4);
@@ -320,26 +372,33 @@ export class Gladiator {
   // Slipper løs neste bølge. Portalen er stengt til den er slått, så du ikke rygger inn i den.
   send() {
     const { game } = this;
+    const { company, pals } = this.net;
     this.wave++;
-    this.state = 'slag';
-    this.dropPrize();
-    this.bane.settings.danger = dangerOf(this.wave);
     const boss = this.wave % BOSS === 0;
-    this.chief = boss ? chiefOf(this.wave, this.bodies, Math.random, this.met) : null;
+    this.chief = boss ? chiefOf(this.wave, company ? new Set([...this.bodies].filter((k) => !(k in HUGE))) : this.bodies, Math.random, this.met) : null;
     if (this.wave === 2 * BOSS && this.chief.kind in HUGE) try { localStorage.setItem(MET, this.chief.kind); } catch { /* da kommer den samme først neste gang */ }
-    const kinds = foesOf(this.wave, Math.random, this.ready, this.chief?.kind);
-    shutGate(game);
-    game.sound.once('horn');
-    game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
-    this.cheer(5);
-    game.crowd.pace = paceOf(this.wave);
+    const kinds = foesOf(this.wave, Math.random, this.kinds, this.chief?.kind, company ? FRIEND * (pals.length + 1) : MORE);
+    this.open(this.chief);
     this.huge?.clear();
     this.huge = this.giants[this.chief?.kind] ?? null;
     const { huge } = this;
     game.wave(kinds.length, kinds, huge ? 2 : CROWD[this.wave - 1] ?? CROWD.at(-1));
     if (huge) huge.rouse(this.chief.blows, MIDDLE);
     this.before = this.foes;
-    this.boss = this.chief?.blows ?? 0;
+  }
+
+  // Bølgen begynner. chief er sjefen, hvis det er en.
+  open(chief) {
+    const { game } = this;
+    const boss = this.wave % BOSS === 0 && Boolean(chief);
+    Object.assign(this, { chief, state: 'slag', boss: chief?.blows ?? 0 });
+    this.dropPrize();
+    this.bane.settings.danger = dangerOf(this.wave);
+    shutGate(game);
+    game.sound.once('horn');
+    game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
+    this.cheer(5);
+    game.crowd.pace = paceOf(this.wave);
     game.say(this.chief?.kind === 'miniboss' ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? HUGE[this.chief.kind].title}!` : `Wave ${this.wave}`, boss ? 5 : 3);
   }
 
@@ -348,6 +407,7 @@ export class Gladiator {
     this.state = 'premie';
     this.team.won();
     this.wait = NUDGE;
+    this.waited = 0;
     this.cheer(7);
     this.score();
     this.shut = true;
@@ -390,13 +450,20 @@ export class Gladiator {
       game.say(`${quest.lives} ${quest.lives > 1 ? 'lives' : 'life'} left`, 5);
       return false;
     }
+    if (this.net.company) return false; // lederen avgjør når det er slutt for alle
+    this.defeated();
+    return true;
+  }
+
+  // Livene er brukt opp.
+  defeated() {
+    const { game } = this;
     const { wave, time, felled } = this;
     const better = this.score();
     this.last = { wave, time, felled, better, place: this.list() };
     this.begin();
     game.sound.once('jubel');
     game.say(`${better ? 'New record!' : this.last.place ? `Number ${this.last.place} on the list!` : 'Game over.'} \nWave ${wave}, ${clock(time)}`, 9);
-    return true;
   }
 
   // Hele runden settes inn i topplista når den er slutt.

@@ -321,6 +321,14 @@ export class Squad {
     (this.waiting ??= []).push(b.file);
   }
 
+  // Er det venner med over nett, er det ikke bruk for noen av dem. De kommer tilbake når du er alene igjen.
+  apart(on) {
+    if (!on) { if (this.resting?.length) { this.waiting = [...(this.waiting ?? []), ...this.resting]; this.resting = null; } return; }
+    if (this.bots.length) this.calm?.();
+    for (const b of [...this.bots]) { this.flash(b, 1.4); b.dispose(); (this.resting ??= []).push(b.file); }
+    if (this.waiting?.length) (this.resting ??= []).push(...this.waiting.splice(0));
+  }
+
   // Leder en venn, er det de samme her som der. Én kommer om gangen. Svarer med den som kom.
   follow(names) {
     for (const b of [...this.bots]) if (!names.includes(b.name)) this.part(b);
