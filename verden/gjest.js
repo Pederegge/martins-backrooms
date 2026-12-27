@@ -10,6 +10,7 @@ import { showPower } from '../monstre/monsterevner.js';
 import { APES, PALS } from '../monstre/valgt.js';
 import { loadApes } from './ape.js';
 import { FIGURES } from './figurer.js';
+import { Sign, clap, known } from './gester.js';
 import { HandTrail } from './haandspor.js';
 import { HATS, hatOff, putHat } from './hatter.js';
 import { nameTag } from './medspillere.js';
@@ -115,8 +116,9 @@ export class Guest {
     if (this.body) this.body.root.visible = this.shown && !inside && !this.beast;
     if (this.beast && !(this.shown && !inside)) { this.beast.root.visible = this.beast.on = false; this.beast.rev(game.sound, { at: this.head }); }
     this.plate.visible = this.shown && !inside;
-    if (!this.shown) { this.trail?.update(delta, null); return; }
+    if (!this.shown) { this.sign = null; this.trail?.update(delta, null); return; }
     this.follow(now);
+    if (this.sign) this.signal(delta, game);
     const open = this.walls(game);
     Snug.hands(this.hands, this.head, open);
     const head = this.snug.place(delta, this.head, open);
@@ -146,6 +148,14 @@ export class Guest {
     this.trail?.update(delta, this.wears.trail, this.body.figure.bones, inside || !this.body.root.visible || this.near || Boolean(this.nookAt(game, this.head.x, this.head.z)));
   }
 
+  // Vennen spiller på skjerm og gjør en gest. Alt annet enn navnene vi kjenner, stopper den som er i gang.
+  gesture(id) { if (known(id)) this.sign = new Sign(id); else this.sign?.stop(); }
+
+  signal(delta, game) {
+    if (!this.inVR) this.hands = this.sign.hands(delta, this.head, this.forward, (id) => clap(game, id, this.head));
+    if (this.inVR || this.sign.over) this.sign = null;
+  }
+
   // Forhenget vennen er bak, i Be the monster.
   nookAt(game, x, z) { return game.quest?.chapter?.curtains?.at?.(x, z) ?? null; }
 
@@ -170,12 +180,14 @@ export class Guest {
     const high = head.y - base;
     this.tall = this.tall === undefined || Math.abs(high - this.tall) > 3 ? high : this.tall + (high - this.tall) * Math.min(1, delta * (high < this.tall ? 2 : 0.4));
     const hands = { ...this.hands };
+    const signs = Object.entries(hands).filter(([, h]) => h.on < 1);
     // En som spiller på skjerm, har ingen hender å sende. Da er de der hendene på apen er.
     for (const side of ['L', 'R']) if (!hands[side]) {
       const at = (name) => body.figure.bones[`${name}${side}`].getWorldPosition(new THREE.Vector3());
       const position = at('Hånd');
       hands[side] = { position, direction: position.clone().sub(at('Underarm')).normalize() };
     }
+    for (const [side, h] of signs) h.position.lerpVectors(body.figure.bones[`Hånd${side}`].getWorldPosition(a), h.position, h.on); // på vei opp eller ned
     beast.appear(delta, { me: body, head, forward: this.forward, hands, floor: base + Math.max(0, high - this.tall - 0.12), eye: game.head, on });
   }
 

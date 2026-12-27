@@ -1,6 +1,7 @@
 // Du og vennene dine: sender hvor hodet og hendene dine er, og viser de andre der de er. Rommet følger med fra kart til kart til du går ut av spillet.
 import { chosenApe } from '../monstre/valgt.js';
 import { Builds } from './byggnett.js';
+import { signOf } from './gester.js';
 import { chosenHat } from './hatter.js';
 import { Guest, placeOf } from './gjest.js';
 import { Convoy } from './lagferd.js';
@@ -32,7 +33,7 @@ export class Together {
     this.convoy = new Convoy(this);
     // Evnen til monsteret du er, synes og høres hos vennene også.
     game.onPower = (kind) => { if (!room.alone) room.tell('evne', kind); };
-    room.hear('evne', (kind, seat) => this.guests.get(seat)?.uses(game, kind));
+    room.hear('evne', (kind, seat) => { const sign = signOf(kind); if (sign) this.guests.get(seat)?.gesture(sign); else this.guests.get(seat)?.uses(game, kind); });
     room.on('navn', ({ seat }) => this.guests.get(seat)?.called(room.nameOf(seat)));
     room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
     room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : 'You are in!'); });
