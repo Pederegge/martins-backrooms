@@ -1,0 +1,246 @@
+// Figurene du kan være: de snille og de onde. Hvem de er, hvor du møter dem, hva de kan, og hvor de kan spilles.
+// Du velger i garderoben (garderobe.js), ved portalene og i rommet bak speilet. Alle tre bruker det som står her.
+//
+// En figur er låst til du har møtt den. Monstrene møter du når de jager deg eller når du slår dem, og vennene når du har funnet dem i historien.
+// I historien og i Ett liv er du alltid deg selv.
+import { ADMIN } from './familie.js';
+import { onFresh } from './friskt.js';
+import { note, noted } from './funn.js';
+import { anyLocked } from './laaser.js';
+import { isNew, wasHome } from './lagret.js';
+import { hasPlace, tell } from './oppgaver.js';
+import { CELL, COLUMNS, SHOWN } from './samlebok-bilder.js';
+import { MONSTERS } from './slagene.js';
+import { TESTING } from './tester.js';
+import { KINDS } from '../monstre/monster.js';
+import { APES, PALS, allowPal, apeFile, chooseApe, choosePal, chosenPal, homeApe } from '../monstre/valgt.js';
+
+const STORE = `chimps.figur${TESTING ? '.test' : ''}`;
+const EVERY = 0.4;                 // sekunder mellom hver gang det sjekkes hvem du har møtt og hvor du er
+const NEAR = 10;                   // så nær må et monster være når det jager deg for at du har møtt det, i meter
+const ROARS = 5;                   // sekunder mellom hvert rop
+
+// Navnene på apene. De seks siste heter det samme som medspillerne som ser slik ut, se medspillere.js.
+const NAMES = { blaa: 'RIO', r3: 'SUNNY', r4: 'MOSS', anime: 'ZIP', baby: 'BEAN', loeve: 'DUKE', natt: 'PIXEL', stjerne: 'NOVA', kiki: 'KIKI', bo: 'BO', pip: 'PIP' };
+
+// Hvor du finner dem som er låst.
+const FOUND = { kiki: 'Finish the story', bo: 'Reach the arena', pip: 'Get off the island' };
+const THERE = {
+  vanlig: 'The yellow halls', liten: 'Gladiator', stor: 'The yellow halls', sag: 'The yellow halls', kriger: 'The arena', skjold: 'The arena', kryper: 'The spaceship', hornet: 'The spaceship',
+  spytter: 'Gladiator', kjempe: 'Gladiator', mutant: 'Gladiator', sagmann: 'Gladiator, wave 6', vakt: 'The island', titan: 'The ruined city', bamsejeger: 'The crooked houses',
+};
+const STARTERS = ['vanlig', 'liten', 'stor']; // disse er åpne fra begynnelsen, så Be the monster kan spilles med en gang
+
+// Hva kroppen kan. speed er farten, jump farten oppover i et hopp, hit hvor hardt den slår, og 1 er som deg selv. Forskjellene er små, så topplistene er like for alle.
+const PLAIN = { speed: 1, jump: 1, hit: 1 };
+const FAST = { speed: 1.12 };
+const SPRINGY = { jump: 1.2 };
+const STRONG = { speed: 0.96, hit: 1.25 };
+const BODIES = {
+  kiki: SPRINGY, bo: STRONG, pip: FAST,
+  liten: FAST, kryper: FAST, sagmann: FAST, bukkboss: FAST, sag: FAST, edderkoppboss: SPRINGY, flaggermusboss: SPRINGY, vakt: SPRINGY, mutant: SPRINGY, bamsejeger: SPRINGY,
+  stor: STRONG, kriger: STRONG, skjold: STRONG, hornet: STRONG, kjempe: STRONG, golemboss: STRONG, krabbeboss: STRONG, titan: STRONG, sagboss: STRONG, skjoldboss: STRONG, mutantboss: STRONG, kjempeboss: STRONG, bamseboss: STRONG,
+};
+export const bodyOf = (id) => ({ ...PLAIN, ...BODIES[id] });
+// Det samme med ord.
+export const giftOf = (id) => ({ [FAST.speed]: 'FAST' })[bodyOf(id).speed] ?? (bodyOf(id).jump > 1 ? 'JUMPS HIGH' : bodyOf(id).hit > 1 ? 'HITS HARD' : '');
+
+export const FIGURES = [
+  ...[...APES, ...PALS].map((id) => ({ id, name: NAMES[id], side: 'good', pal: PALS.includes(id) })),
+  ...[...MONSTERS, ['bamsejeger', 'ROTTEN TEDDY']].map(([id, name]) => ({ id, name, side: 'bad' })),
+];
+const figureOf = (id) => FIGURES.find((f) => f.id === id);
+
+// Modusene der du kan være en ape du har valgt, og de der du kan være et monster. I Be a thing er du en ting, og i Gun Ape PvP ser alle aper.
+const GAMES = { good: ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt'], bad: ['gladiator', 'overlev', 'kokos', 'monsteret', 'uendelig', 'bossjakt'] };
+const OPEN_AIR = ['jungel', 'krone']; // jungelen når historien er ferdig
+
+// --- Hvem du har møtt ---
+
+export function met(id) {
+  if (TESTING && !anyLocked()) return true; // på testdager er alt åpent
+  const { side, pal } = figureOf(id) ?? {};
+  if (side === 'bad') return STARTERS.includes(id) || noted(`mott-${id}`) || noted(`monster-${id}`);
+  if (!pal) return Boolean(side);
+  return wasHome() || noted(`venn-${NAMES[id][0]}${NAMES[id].slice(1).toLowerCase()}`) || (id === 'pip' && hasPlace('kopiene')) || (id === 'bo' && hasPlace('arena'));
+}
+export const isFree = (id) => ADMIN || met(id); // admin kan være alle
+export const hintOf = (id) => FOUND[id] ?? THERE[id] ?? 'Boss rush';
+
+const news = []; // de du har møtt siden sist det ble sagt
+
+export function meet(id) {
+  if (!figureOf(id) || met(id)) return;
+  note(`mott-${id}`);
+  news.push(id);
+  changed();
+}
+
+// --- Hvem du er ---
+
+let mine = null; // { bad: du er et monster nå, beast: monsteret du valgte sist }
+function read() {
+  if (mine) return mine;
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(STORE)); } catch { /* da er du deg selv */ }
+  const beast = figureOf(s?.beast)?.side === 'bad' ? s.beast : null;
+  mine = { bad: Boolean(beast && s.bad), beast };
+  return mine;
+}
+
+function keep() { try { localStorage.setItem(STORE, JSON.stringify(mine)); } catch { /* da gjelder valget bare til du lukker spillet */ } }
+
+const listeners = new Set();
+// f kalles når noe er valgt eller låst opp, og når bildene er kommet. Svarer med det som melder den av igjen.
+export function onChange(f) { listeners.add(f); return () => listeners.delete(f); }
+function changed() { for (const f of listeners) f(); }
+onFresh(() => { mine = null; changed(); });
+
+export const chosen = () => (read().bad ? mine.beast : chosenPal() ?? homeApe());
+// Monsteret du valgte sist, også når du er en ape nå. Be the monster begynner med det.
+export const chosenBeast = () => read().beast;
+
+// Monsteret du vil begynne med neste gang, uten at du blir det nå.
+export function wishFor(id) {
+  if (figureOf(id)?.side !== 'bad' || read().beast === id) return;
+  mine.beast = id;
+  keep();
+}
+
+// Svarer nei når figuren er låst. free er rommet bak speilet, der alt er åpent.
+export function choose(game, id, { free = false } = {}) {
+  const f = figureOf(id);
+  if (!f || !(free || isFree(id))) return false;
+  read();
+  if (f.side === 'bad') Object.assign(mine, { bad: true, beast: id });
+  else {
+    mine.bad = false;
+    choosePal(f.pal ? id : null);
+    if (!f.pal) chooseApe(id);
+  }
+  keep();
+  game.cast?.refresh(true);
+  changed();
+  return true;
+}
+
+// Figurene som kan spilles i en modus, slik portalene viser dem.
+export const choicesFor = (key) => FIGURES.filter((f) => GAMES[f.side].includes(key)).map((f) => ({ id: f.id, name: f.name, side: f.side, open: isFree(f.id), hint: hintOf(f.id), gift: giftOf(f.id) }));
+
+// --- Bildene ---
+
+const pictures = {};
+function picture(path) {
+  return pictures[path] ??= Object.assign(new Image(), { onload: changed, src: new URL(path, import.meta.url).href });
+}
+let scrap = null;
+
+// Tegner figuren på et lerret. De låste er bare en skygge. Svarer nei når bildet ikke er kommet ennå, og da kalles onChange når det er det.
+export function paint(pen, id, x, y, size, { open = isFree(id) } = {}) {
+  const f = figureOf(id);
+  if (!f) return false;
+  const i = f.side === 'bad' ? SHOWN.indexOf(`monster-${id}`) : (f.pal ? PALS : APES).indexOf(id);
+  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-7.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper.webp'), 256, 3] : [picture('../monstre/figurer/aper.webp'), 256, 4];
+  if (i < 0 || !image.complete || !image.naturalWidth) return false;
+  const from = [(i % across) * cell, Math.floor(i / across) * cell, cell, cell];
+  if (open) { pen.drawImage(image, ...from, x, y, size, size); return true; }
+  scrap ??= Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
+  const ink = scrap.getContext('2d');
+  ink.globalCompositeOperation = 'copy';
+  ink.drawImage(image, ...from, 0, 0, 256, 256);
+  ink.globalCompositeOperation = 'source-atop';
+  ink.fillStyle = f.side === 'bad' ? '#3a2620' : 'rgba(9, 22, 18, .8)';
+  ink.fillRect(0, 0, 256, 256);
+  pen.drawImage(scrap, x, y, size, size);
+  return true;
+}
+
+// --- I spillet ---
+
+// Gir deg kroppen du har valgt der du kan ha den, og følger med på hvem du møter. Spillet har én av denne, og den kalles i hvert bilde.
+export class Cast {
+  constructor(game) { Object.assign(this, { game, wait: 0, bane: null, wore: null, on: false, hush: 0 }); }
+
+  // Hva du kan være her: { good, bad }.
+  get here() {
+    const { game: { bane, quest, journey } } = this;
+    const none = { good: false, bad: false };
+    if (!bane || !quest || quest.single || quest.opening || quest.finale) return none;
+    const { key } = bane;
+    if (quest.lobby) { const on = quest.lobby.where() !== 'ute'; return { good: on, bad: on }; }
+    if (OPEN_AIR.includes(key)) { const on = wasHome() && !quest.chapter?.story && !journey?.target.home; return { good: on, bad: on }; }
+    return { good: GAMES.good.includes(key), bad: GAMES.bad.includes(key) && key !== 'monsteret' }; // der bestemmer modusen selv når du er monster
+  }
+
+  // Før kroppen din hentes på et nytt kart, så den riktige hentes med en gang. target er stedet du er på vei til.
+  before(key, target) { allowPal(GAMES.good.includes(key) || (key === 'martins-kart' && !target?.film && !isNew())); }
+
+  // Hva kroppen din kan akkurat nå.
+  get body() {
+    const { good, bad } = this.at ?? {};
+    const id = chosen();
+    return (figureOf(id)?.side === 'bad' ? bad : good) ? bodyOf(id) : PLAIN;
+  }
+
+  refresh(now = false) {
+    if (now) this.wait = 0;
+    const { game } = this;
+    const at = this.at = this.here;
+    const beast = at.bad && read().bad ? mine.beast : null;
+    // En modus kan ha kledd deg om selv, så det er det du har på nå, som teller.
+    if (this.bane !== game.bane) { this.bane = game.bane; this.wore = null; }
+    if (beast ? game.dressing !== beast : this.wore) {
+      this.wore = beast;
+      game.dress(beast).catch((error) => { console.warn(beast, error); this.wore = null; });
+    }
+    this.on = Boolean(beast);
+    allowPal(at.good);
+    const path = apeFile();
+    if (game.apePath !== path && this.fetching !== path) {
+      this.fetching = path;
+      game.changeApe().catch((error) => console.warn(path, error)).finally(() => { this.fetching = null; });
+    }
+  }
+
+  update(delta) {
+    this.hush = Math.max(0, this.hush - delta);
+    this.wait -= delta;
+    if (this.wait > 0 || !this.game.me || this.game.travelling) return;
+    this.wait = EVERY;
+    this.refresh();
+    if (!this.game.trip && !this.game.scare) this.watch();
+  }
+
+  // Hvem er her? I Be the monster er det medspillerne som er monstre, og de teller ikke.
+  watch() {
+    const { game } = this;
+    const { quest, bane, head } = game;
+    const { chapter } = quest;
+    if (bane.key !== 'monsteret') {
+      for (const m of game.monsters) {
+        const far = Math.hypot(m.hunter.x - head.x, m.hunter.z - head.z);
+        if (m.root.visible && m.hunter.state === 'jager' && m.away <= 0 && far < NEAR) meet(Object.keys(KINDS).find((k) => KINDS[k] === m.kind));
+      }
+      if (chapter?.titan?.state === 'jager' || (chapter?.huge?.alive && chapter.huge === chapter.giants?.titan)) meet('titan');
+      if (chapter?.guards?.some((g) => Math.hypot(g.x - head.x, g.z - head.z) < 7)) meet('vakt');
+    }
+    if (!news.length || game.feeling?.hunted) return;
+    tell(news.length > 1 ? `${news.length} new monsters\nin the wardrobe!` : `New in the wardrobe!\n${figureOf(news[0]).name}`);
+    news.length = 0;
+  }
+
+  // Ropet ditt, når du trykker på knappen for evner og ikke har noen.
+  roar() {
+    const { game } = this;
+    if (this.hush > 0 || !game.sound) return;
+    this.hush = ROARS;
+    const id = this.on ? read().beast : chosen();
+    if (this.on) {
+      game.flat('hyl2', 0.7, Math.min(1.6, Math.max(0.5, KINDS[id]?.pitch ?? 0.7)));
+      game.shudder?.(0.8, 420);
+    } else {
+      game.sound.once(PALS.includes(id) ? `venn-${id}-latter1` : 'sjimp-glad');
+      game.shudder?.(0.35, 120);
+    }
+  }
+}

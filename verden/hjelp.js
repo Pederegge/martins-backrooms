@@ -155,7 +155,7 @@ export class Help {
     const waits = this.known ? (game.mate?.struggling ? KNOWN_HARD : KNOWN) : always || (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK);
     if (quest.lives < this.lives && !this.known) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
     this.lives = quest.lives;
-    if ((quest.way && !quest.way.done) || quest.chapter?.arrival || quest.seized?.leads) Object.assign(this, { still: 0, left: Math.min(this.left, 0.5) }); // du er ikke kommet ut av lobbyen ennå, eller ser på lastebilen
+    if ((quest.way && !quest.way.done) || quest.chapter?.arrival || quest.seized?.leads || quest.gates?.open) Object.assign(this, { still: 0, left: Math.min(this.left, 0.5) }); // du er ikke kommet ut av lobbyen ennå, ser på lastebilen, eller velger ved en portal
     else if (goals.length && !scared && !game.asleep) this.still += delta;
     if (!this.left) {
       this.lead = null;

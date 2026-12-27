@@ -1,6 +1,7 @@
 // Kan man komme seg gjennom banen bare ved å følge Mango? Ingen jager, og roboten vet ingenting annet enn hvor fuglen er.
 // node sperre/blind/mango.cjs <bane> [frø] [sekunder]. Går ut med feil når den ikke finner det den skal.
 const { open } = require('../lib.cjs');
+const { freeMango } = require('./hopp.cjs');
 const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip: 2, ruinbyen: 3 }; // så mye skal den finne
 (async () => {
   const [map, seed = 1, most = process.argv[2] === 'martins-kart' ? 560 : 260] = process.argv.slice(2); // i labyrinten går den helt til porten etter Kiki. Det tar rundt 355 s når alt går bra
@@ -12,6 +13,7 @@ const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip:
       await s.ev(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', bubbles: true }))); await s.run(1.7);
       await s.ev(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter', key: 'Enter', bubbles: true }))); await s.run(0.4);
     }
+    await freeMango(s);
     await s.ev(() => { const [x, , z] = T.game.quest.way.out; return T.walk(x, z, { limit: 60 }); });
     await s.run(4);
   }

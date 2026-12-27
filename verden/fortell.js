@@ -18,13 +18,37 @@ const STORIES = {
   klem: [['You four always\nstick together.', 2.8, PIP, 'latter']],
   ufo: [['What is THAT?', 1.6, PIP, 'redd', 'redd'], ['That is not the moon!', 1.6, BO, 'redd', 'redd']],
   'kiki-ting': [['Look! The flower from\nKiki\'s hair.', 2.6, null, null, 'urolig'], ['She was just here!', 2.2, null, null, 'urolig']],
-  nokkel: [['I do not know where we are.\nI want to go home.', 2.8, null, null, 'urolig'], ['Watch out for monsters.\nHurry, so we can save Kiki!', 3, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
+  // Mango slipper ut av buret og viser deg lobbyen, se mangobur.js.
+  fri: [['Free! Thank you!', 1.8, 'mango', 'latter'], ['I am Mango!', 1.6], ['I do not know\nwhy we are here.', 2.6, null, null, 'urolig'], ['I think the aliens\nare testing us!', 2.8, null, null, 'urolig'], ['Come on!\nI will show you around.', 2.4]],
+  garderobe: [['The wardrobe! Be a good guy\nor a bad guy.', 2.8]],
+  portaler: [['Every portal is a game.', 2.2], ['Play the story,\nand more doors open!', 2.8]],
+  stue: [['And a sofa with TV games!\nMy favourite.', 2.6]],
+  dora: [['I think I know\nwhere they have Kiki.', 2.6], ['Follow me!\nLet us find her!', 2.4]],
+  nokkel: [['I have never been\nout here before.', 2.6, null, null, 'urolig'], ['Watch out for monsters.\nHurry, so we can save Kiki!', 3, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
   jakt: [['There! He has Kiki!\nRun!', 2.2, null, null, 'redd']],
   'jakt-igjen': [['There they are!\nRun!', 1.8, null, null, 'redd']],
 };
 
+// Så lenge Mango sitter i buret i lobbyen, er det vennene som sier dette. Først hvem som snakker, og så det samme som over.
+const FRIENDS = {
+  hvem: [['kiki', 'Look, that is you!', 2.4, null, null, 'rolig']],
+  folg: [['kiki', 'Follow us!', 2.2]],
+  sprett: [['kiki', 'Bounce!', 1.8, PIP, 'jubel']],
+  sving: [['pip', 'Grab the vine\nand swing!', 2.4, KIKI, 'jubel']],
+  kiki: [['pip', 'Kiki always hugs first!', 2.4, KIKI, 'latter']],
+  bo: [['kiki', 'Careful, Bo!\nYou are too strong!', 2.6, BO, 'latter']],
+  pip: [['bo', 'Pip can fix anything.\nEven my radio!', 2.8, PIP, 'latter']],
+  oasen: [['kiki', 'The lagoon!\nLast one in smells like Bo!', 2.8, BO, 'latter']],
+  topp: [['pip', 'Wow. Look at that!', 2.4, 'deg', 'undring'], ['kiki', 'All of this is home.', 2.6]],
+  klem: [['pip', 'We four always\nstick together.', 2.8, BO, 'latter']],
+  ufo: [['pip', 'What is THAT?', 1.6, KIKI, 'redd', 'redd'], ['bo', 'That is not the moon!', 1.6, null, null, 'redd']],
+};
+
 class Tale {
-  constructor(game, name, mates) { Object.assign(this, { game, name, lines: STORIES[name], mates, at: -1, left: 0 }); }
+  constructor(game, name, mates) {
+    const friends = game.mate.caged && FRIENDS[name];
+    Object.assign(this, { game, name, lines: friends ? friends.map(([speaker, ...line]) => Object.assign(line, { speaker })) : STORIES[name], mates, at: -1, left: 0 });
+  }
 
   update(delta) {
     this.left -= delta;
@@ -43,7 +67,7 @@ class Tale {
     this.reply = what ? { who, what, at: long * 0.42 } : null;
     game.mate.mood = mood; // rolig, urolig eller redd
     game.mate.must = text; // den skal sies, også når den er hørt før
-    game.say(text, long + 0.15);
+    game.say(text, long + 0.15, line.speaker);
     return true;
   }
 }

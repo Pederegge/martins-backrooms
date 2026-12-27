@@ -15,6 +15,7 @@ import { PACKED } from '../monstre/kampspill.js';
 import { Meal } from '../monstre/sluk.js';
 import { KINDS } from '../monstre/monster.js';
 import { Brood } from '../monstre/yngel.js';
+import { livesIn } from './valg.js';
 
 const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'krabbe', 'kryper', 'bukk', 'kriger', 'sagmann', 'orm', 'flaggermus', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
@@ -69,7 +70,7 @@ export class BossRush {
     game.clearFoes();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
-    quest.lives = livesOf(BOSSES.lives);
+    quest.lives = livesIn('bossjakt', livesOf);
     this.team.begin();
     game.unlock();
   }

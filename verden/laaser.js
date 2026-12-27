@@ -74,7 +74,8 @@ export const anyLocked = () => Object.keys(LOCKS).some((key) => !isOpen(key));
 export const firstVisit = () => isNew() && !guest && !mine.all;
 
 // Porten til den store jungelen står i lobbyen fra begynnelsen, men er stengt til historien er fullført.
-export const sealed = (portal) => portal.to === 'jungel' && !isOpen('jungel');
+// Portalene i hallen har samme lås som modusen de fører til.
+export const sealed = (portal) => (portal.to === 'jungel' || Boolean(portal.gate)) && !isOpen(portal.to);
 
 export const hintOf = (key) => LOCKS[lockOf(key)].hint;
 

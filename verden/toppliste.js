@@ -1,8 +1,7 @@
 // De beste rundene i hver modus, og tavla i lobbyen som viser hvem som leder.
 // Listene ligger bare på enheten. Hver runde har de tre bokstavene til den som spilte, se navn.js, og ansiktet til apen som ble brukt.
 import * as THREE from 'three';
-import { APES, chosenApe } from '../monstre/valgt.js';
-import { CELL } from './bane.js';
+import { APES, homeApe } from '../monstre/valgt.js';
 import { PLACES } from './lagret.js';
 import { BOSSES, CATCH, DEEPER, DUEL_NAME, ORDER } from './lett.js';
 import { clock, recordOf } from './moduser.js';
@@ -10,6 +9,7 @@ import { NOBODY, ask, playing } from './navn.js';
 import { begins, earnedLevel } from './nivaa.js';
 import { round as reward } from './oppgaver.js';
 import { DIM, ON, blank, write } from './teknikk.js';
+import { counts } from './valg.js';
 
 const STORE = 'chimps.toppliste';
 const KEEP = 5;
@@ -98,12 +98,12 @@ export const leads = () => crowns().has(playing());
 // Kom den med, spør navn.js hvem som spilte når runden er over.
 export function enter(key, round) {
   const { order, good } = LISTS[key];
-  if (!good(round)) return 0;
+  if (!good(round) || !counts(key)) return 0; // har du stilt om på tid eller liv ved portalen, kan ikke rundene sammenlignes
   round = { ...round, level: earnedLevel() };
   begins();
   const [first] = topOf(key);
   reward(key, round, Boolean(first) && order(round, first) < 0);
-  const row = { ...round, ape: chosenApe(), at: Date.now() };
+  const row = { ...round, ape: homeApe(), at: Date.now() };
   const rows = [...topOf(key), row].sort(order).slice(0, KEEP);
   const place = rows.indexOf(row) + 1;
   if (!place) return 0;
@@ -113,9 +113,12 @@ export function enter(key, round) {
   return place;
 }
 
+// Når runden du spilte sist ble satt inn i denne lista, så tavla ved portalen kan vise den.
+export const latestRound = (key) => (latest?.key === key ? latest.at : null);
+
 // --- Tavla i lobbyen ---
 
-const [WIDE, HIGH, LOW] = [1.5, 2.045, 0.42]; // meter. Den er like høy som tavla med modusene
+const [WIDE, HIGH, LOW] = [1.5, 2.045, 0.42]; // meter. Den henger innerst i portalhallen
 const DOTS = 640;
 const TALL = Math.round((DOTS * HIGH) / WIDE);
 const TURNS = [9, 7];    // sekunder den viser lederne, og de fem beste i ett spill
@@ -123,10 +126,9 @@ const GOLD = '#ffc94d';
 const MEDALS = [GOLD, '#d5dde0', '#d58b52'];
 
 export class TopBoard {
-  // portal er den ved tavla med modusene. Denne henger på andre siden av den tavla.
-  constructor(portal) {
+  // parent er et sted ved veggen: x er bortover den, og z er ut i rommet.
+  constructor(parent) {
     const canvas = Object.assign(document.createElement('canvas'), { width: DOTS, height: TALL });
-    this.portal = portal;
     this.pen = canvas.getContext('2d');
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
@@ -136,9 +138,10 @@ export class TopBoard {
     const back = new THREE.Mesh(new THREE.BoxGeometry(WIDE + 0.1, HIGH + 0.1, 0.05), new THREE.MeshBasicMaterial({ color: 0x6b5220 }));
     back.position.z = -0.03;
     this.mesh.add(back, face);
-    this.mesh.position.set((portal.x + 0.5) * CELL + 3.78, LOW + HIGH / 2, portal.y * CELL + 0.08);
+    this.mesh.position.set(0, LOW + HIGH / 2, 0.08);
+    parent.add(this.mesh);
     // Kommer du rett fra en runde, vises lista den står på først.
-    Object.assign(this, { page: latest?.key ?? null, wait: latest ? 14 : TURNS[0], chosen: portal.to });
+    Object.assign(this, { page: latest?.key ?? null, wait: latest ? 14 : TURNS[0] });
     this.draw();
     // Ansiktene er de samme som på veggen der du velger ape.
     const faces = new Image();
@@ -146,13 +149,10 @@ export class TopBoard {
     faces.src = new URL('../monstre/figurer/aper.webp', import.meta.url).href;
   }
 
-  // Viser lederne og de fem beste etter tur. Velger du en modus, kommer lista for den med en gang.
+  // Viser lederne og de fem beste etter tur.
   update(delta) {
     this.wait -= delta;
-    if (this.portal.to !== this.chosen) {
-      this.chosen = this.portal.to;
-      if (LISTS[this.chosen]) this.turn(this.chosen, 12);
-    } else if (this.wait <= 0) {
+    if (this.wait <= 0) {
       if (this.page) this.turn(null, TURNS[0]);
       else {
         const keys = Object.keys(LISTS).filter((k) => topOf(k).length);
@@ -161,9 +161,6 @@ export class TopBoard {
       }
     } else if (this.seen !== this.stamp()) this.draw();
   }
-
-  // Du har trykket på en modus på tavla, åpen eller låst.
-  look(key) { this.chosen = this.portal.to; if (LISTS[key]) this.turn(key, 12); }
 
   stamp() { try { return localStorage.getItem(STORE); } catch { return null; } }
 

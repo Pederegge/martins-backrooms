@@ -123,7 +123,7 @@ export class Soundscape {
       if (t.type === 'lyd') this.add(t.sound, at).eerie = true; // høres bare om natta, der det er dag og natt
       if (t.type === 'musikk') this.add(`musikk-${t.music}`, at);
       if (t.type === 'ild') this.add('ild', at);
-      if (t.type === 'portal' && !t.locked && !sealed(t)) this.add('portal', at);
+      if (t.type === 'portal' && !t.locked && !sealed(t) && !(t.gate && t.x % 4 !== 3)) this.add('portal', at);
       if (t.type === 'lampe' && t.mode === 'flimrer') this.add('summing', [at[0], 2.6, at[2]]);
     }
     for (const f of bane.fittings?.fans ?? []) this.add('vifte', [f.x + 0.3 * Math.sin(f.turn), 2.05, f.z + 0.3 * Math.cos(f.turn)]);

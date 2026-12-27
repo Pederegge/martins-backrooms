@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { joined } from './laasting.js';
-import { CELL as PIC, COLUMNS, SHOWN } from './samlebok-bilder.js';
+import { isFree, onChange, paint } from './figurer.js';
 import { MONSTERS } from './slagene.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
 
@@ -16,23 +16,6 @@ const READY = { x: 340, y: 772, w: 520, h: 84 };
 const [TOUCH, BACK] = [0.045, 0.1];   // så nær må fingeren være for å trykke, og så langt vekk før den kan trykke igjen
 const RISES = 0.5;                    // sekunder den bruker på å komme opp og forsvinne
 export const COLOURS = ['#ffd84a', '#5fd0ff', '#ff8a5c', '#8dff7a', '#ff7fd0', '#c9a2ff'];
-
-let atlas = null;
-function pictures() {
-  if (atlas) return atlas;
-  atlas = new Image();
-  atlas.src = new URL('./bilder/bokbilder-7.webp', import.meta.url).href;
-  return atlas;
-}
-
-// Tegner bildet av et monster. Svarer nei når bildene ikke er kommet ennå.
-function paint(pen, kind, x, y, size) {
-  const i = SHOWN.indexOf(`monster-${kind}`);
-  const image = pictures();
-  if (i < 0 || !image.complete || !image.naturalWidth) return false;
-  pen.drawImage(image, (i % COLUMNS) * PIC, Math.floor(i / COLUMNS) * PIC, PIC, PIC, x, y, size, size);
-  return true;
-}
 
 function round(pen, x, y, w, h, r, fill, stroke = null, line = 4) {
   pen.beginPath();
@@ -72,7 +55,7 @@ export class MonsterBoard {
     group.add(this.root);
     this.click = (e) => { if (e.button === 0) this.clicked = true; };
     addEventListener('mousedown', this.click);
-    pictures().addEventListener?.('load', () => { this.stamp = ''; }, { once: true });
+    this.off = onChange(() => { this.stamp = ''; });
   }
 
   // Skjermen kommer opp i høyde med øynene dine.
@@ -178,7 +161,7 @@ export class MonsterBoard {
   // Tegnes bare når noe er nytt.
   draw(hunt, me) {
     const all = hunt.all;
-    const stamp = [this.mode, hunt.round, atlas?.complete, ...all.map((p) => `${p.id}${p.kind}${p.ready}${p.monster}${this.mode === 'slutt' ? p.score : ''}`)].join('|');
+    const stamp = [this.mode, hunt.round, ...all.map((p) => `${p.id}${p.kind}${p.ready}${p.monster}${this.mode === 'slutt' ? p.score : ''}`)].join('|');
     if (stamp === this.stamp) return;
     this.stamp = stamp;
     const { pen } = this;
@@ -199,7 +182,7 @@ export class MonsterBoard {
       const colour = COLOURS[i % COLOURS.length];
       round(pen, x, y, w, h, 14, p.monster ? '#33100a' : '#0a1c14', p.id === me ? '#ffffff' : p.ready ? colour : '#26312c', p.id === me ? 6 : 4);
       write(pen, p.name.toUpperCase(), x + w / 2, y + 24, 28, colour, { align: 'center', weight: 800 });
-      if (p.kind) paint(pen, p.kind, x + w / 2 - 66, y + 42, 132);
+      if (p.kind) paint(pen, p.kind, x + w / 2 - 66, y + 42, 132, { open: true });
       else write(pen, '?', x + w / 2, y + 108, 90, '#3d4a44', { align: 'center', weight: 800 });
       write(pen, p.monster ? 'MONSTER' : 'HIDES', x + w / 2, y + 206, 27, p.monster ? BAD : ON, { align: 'center', weight: 800 });
       if (p.ready) this.check(x + w - 30, y + 58, colour);
@@ -209,7 +192,7 @@ export class MonsterBoard {
       const who = all.filter((p) => p.kind === kind);
       const own = mine?.kind === kind;
       round(pen, x, y, s, s, 12, own ? '#3a3414' : '#101614', own ? '#ffffff' : who.length ? COLOURS[all.indexOf(who[0]) % COLOURS.length] : '#26302c', own ? 6 : who.length ? 5 : 3);
-      paint(pen, kind, x + 5, y + 5, s - 10);
+      paint(pen, kind, x + 5, y + 5, s - 10, { open: isFree(kind) });
       who.forEach((p, n) => { pen.beginPath(); pen.fillStyle = COLOURS[all.indexOf(p) % COLOURS.length]; pen.arc(x + 16 + n * 24, y + s - 16, 10, 0, 7); pen.fill(); });
     });
     const can = mine?.kind && !mine.ready;
@@ -225,7 +208,7 @@ export class MonsterBoard {
       const y = 116 + i * 106;
       round(pen, EDGE, y, W - 2 * EDGE, 96, 14, p.id === me ? '#1b2f24' : '#0c1311', i ? '#26312c' : '#ffd84a', i ? 3 : 5);
       write(pen, String(i + 1), EDGE + 44, y + 50, 48, i ? '#7d8a84' : '#ffd84a', { align: 'center', weight: 800 });
-      if (p.kind) paint(pen, p.kind, EDGE + 86, y + 3, 90);
+      if (p.kind) paint(pen, p.kind, EDGE + 86, y + 3, 90, { open: true });
       write(pen, p.name.toUpperCase(), EDGE + 200, y + 50, 44, COLOURS[all.indexOf(p) % COLOURS.length], { weight: 800 });
       write(pen, `${p.got} CAUGHT`, 760, y + 50, 32, '#a8b5ae', { align: 'right' });
       write(pen, String(p.score), W - EDGE - 34, y + 50, 58, '#ffffff', { align: 'right', weight: 800 });
@@ -251,6 +234,7 @@ export class MonsterBoard {
 
   dispose() {
     removeEventListener('mousedown', this.click);
+    this.off();
     this.map.dispose();
     this.clockMap.dispose();
     this.root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
@@ -279,7 +263,7 @@ export class Badge {
     pen.lineWidth = 7;
     pen.strokeStyle = colour;
     pen.stroke();
-    this.drawn = paint(pen, kind, 16, 16, 128);
+    this.drawn = paint(pen, kind, 16, 16, 128, { open: true });
     this.map.needsUpdate = true;
     if (this.kind !== kind) this.size = 0; // den spretter fram når noe nytt er valgt
     this.kind = kind;

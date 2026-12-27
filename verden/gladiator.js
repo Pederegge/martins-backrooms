@@ -13,8 +13,8 @@ import { Meal } from '../monstre/sluk.js';
 import { Colossus } from '../monstre/kjempekamp.js';
 import { Deep } from '../monstre/blekkampen.js';
 import { KINDS } from '../monstre/monster.js';
+import { counts, livesIn } from './valg.js';
 
-const LIVES = 3;         // så mange liv begynner du med
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
 const FIRST = 4;         // sekunder fra sverdet er ditt til den første bølgen
 const REST = 3;          // og fra premien er tatt til den neste
@@ -241,7 +241,7 @@ export class Gladiator {
     game.clearFoes();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
-    quest.lives = livesOf(LIVES);
+    quest.lives = livesIn('gladiator', livesOf);
     this.team.begin();
     game.unlock();
   }
@@ -405,6 +405,7 @@ export class Gladiator {
 
   // Lagrer det som er bedre enn før. Svarer ja når noe er det.
   score() {
+    if (!counts('gladiator')) return false; // du har stilt om på livene ved portalen
     const { record } = this;
     // Bølgen teller først. Tiden og fiendene teller bare når du kom like langt.
     const further = this.wave > record.wave;

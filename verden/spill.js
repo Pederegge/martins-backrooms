@@ -7,7 +7,7 @@ import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 import { AFLOAT, Arms, FALLS, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
 import { Water } from './vann.js';
-import { firstVisit, sealed } from './laaser.js';
+import { sealed } from './laaser.js';
 import { isMode, leadsBack } from './moduser.js';
 import { PauseMenu } from './pausemeny.js';
 import { Quest } from './oppdrag.js';
@@ -184,6 +184,7 @@ export class Game {
     addEventListener('keydown', (e) => {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
       if ((this.starts ?? this.menu).key(e.code)) { e.preventDefault(); return; }
+      if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       this.keys.add(e.code);
       if (this.seated) { e.preventDefault(); return; }
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
@@ -205,6 +206,7 @@ export class Game {
       const free = document.pointerLockElement !== canvas;
       if (free) this.lock();
       if (this.light) this.menu.click(free ? e : null);
+      else if (this.quest?.gates?.panel.click(free ? e : null)) return;
       else if (free) return;
       else this.pressSwing?.();
     });
@@ -465,7 +467,7 @@ export class Game {
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
         const key = `${press}-${source.handedness}`;
-        if (pressed && !this[key] && (!this.light || press === 'pressLight')) this[press]?.(); // i pausen er knappene menyens
+        if (pressed && !this[key] && ((!this.light && !this.quest?.gates?.open) || press === 'pressLight')) this[press]?.(); // i pausen er knappene menyens, og ved en portal er de panelets
         if (!pressed && this[key] && press === 'pressFire') this.releaseFire?.();
         this[key] = pressed;
       }
@@ -664,7 +666,10 @@ export class Game {
     this.arrivals.update(now);
     this.sound?.update(delta, this.head, this.forward, { ...(this.feeling = this.quest.mood()), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
-    if (!this.trip || this.quest.finale?.mirrored) this.quest.lobby?.mirror?.reflect(this);
+    if (!this.trip || this.quest.finale?.mirrored) {
+      // Du ser aldri inn i to på én gang, for de henger i hvert sitt rom.
+      for (const mirror of this.quest.lobby?.mirrors ?? []) mirror.reflect(this);
+    }
     if (!this.light) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
     this.meter?.draw();
@@ -705,10 +710,11 @@ export class Game {
   }
 
   // Viser en beskjed foran spilleren. \n gir ny linje.
-  say(text, seconds = 3) {
-    if (!text || this.mate.holds(text, seconds)) return;
+  // who er vennen som sier det mens Mango sitter i buret: 'pip', 'bo' eller 'kiki'.
+  say(text, seconds = 3, who = null) {
+    if (!text || this.mate.holds(text, seconds, who)) return;
     this.mate.saying = text;
-    if (this.mate.tell(this.notePen, voiceOf(text, this))) this.showNote(seconds);
+    if (this.mate.tell(this.notePen, voiceOf(text, this, who))) this.showNote(seconds);
     else this.sayPlain(text, seconds);
   }
 
@@ -784,7 +790,6 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.veil.visible = false;
-    this.quest.way?.wake();
     if (this.quest.lobby) this.quest.finale = new Waking(this);
     else this.up();
   }
@@ -794,7 +799,7 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.endTrip();
-    this.place(this.quest.way?.stands ?? this.bane.start()); // første gang står du nær døra, se utdratt.js
+    this.place(this.quest.way?.stands ?? this.bane.start()); // første gang står du foran buret, se mangobur.js
     // Du ser samme vei som du gjorde på bordet, også om hodet er vridd i stua.
     if (this.inVR) {
       const look = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -1065,7 +1070,7 @@ export class Game {
     // Rygger du inn i porten bak deg, blir du ikke sendt av gårde. Du må gå inn i den med ansiktet først.
     let inside = null;
     for (const t of this.bane.things) {
-      if (t.type !== 'portal' || this.isShut(t) || this.head.y - groundOf(this.bane, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL) > tall || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > wide) continue;
+      if (t.type !== 'portal' || t.gate || this.isShut(t) || this.head.y - groundOf(this.bane, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL) > tall || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > wide) continue;
       if (t.to && this.quest?.seized?.busy) continue;
       if (t.to) {
         inside = t;
@@ -1073,11 +1078,6 @@ export class Game {
         const [px, pz] = [(t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z];
         const ahead = px * this.forward.x + pz * this.forward.z > 0.1;
         if (this.reversing || (this.shy === t && !ahead)) { this.shy = t; continue; }
-        if (isMode(t.to) && !isMode(this.bane.key) && firstVisit()) { // Kiki først, modusene etter den første banen
-          if (this.shy !== t) this.say('Find Kiki first!', 3);
-          this.shy = t;
-          continue;
-        }
         if (!(this.quest && leapsIn(this.quest, t))) this.startTrip('kart', t);
         return;
       }
@@ -1372,7 +1372,7 @@ export class Game {
       } else this.low += (bottom - this.low) * Math.min(1, delta * 7);
       // På kart der man må over kløfter, er hoppet på skjerm et ordentlig hopp.
       if (this.bane.leaps && this.keys.has('KeyV') && !trunk && !this.leapt && Math.abs(over) < 0.12 && !this.fallSpeed) {
-        this.fallSpeed = -LEAP;
+        this.fallSpeed = -LEAP * Math.sqrt(this.arms?.spring ?? 1);
         this.jumps = (this.jumps ?? 0) + 1;
         this.gliding = { x: 0, z: 0 };
       }
@@ -1454,7 +1454,7 @@ export class Game {
       x += (ox / d) * (reach - d);
       z += (oz / d) * (reach - d);
     };
-    const walls = this.bane.wallsAt?.(x, z, this.head.y) ?? [];
+    const walls = [...this.bane.wallsAt?.(x, z, this.head.y) ?? [], ...this.quest?.way?.fences ?? []]; // buret og feltet i døra i lobbyen
     for (let round = 0; round < 2; round++) {
       for (let j = cz - 1; j <= cz + 2; j++) {
         for (let i = cx - 1; i <= cx + 2; i++) {

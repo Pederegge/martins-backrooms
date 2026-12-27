@@ -221,7 +221,7 @@ export class RankBoard {
     else if (nett.problem && nett.joined()) line = 'NO CONNECTION. YOUR POINTS ARE SAFE';
     else if (tab === 'week' && score()) line = ahead ? `${many(ahead.points - score() + 1, 'POINT')} TO PASS ${ahead.name.toUpperCase()}` : 'YOU ARE IN THE LEAD!';
     else if (tab === 'week') line = 'PLAY ANYTHING TO GET ON THE LIST';
-    else if (tab === 'day') line = isOpen(dailyOf().key) ? 'EVERYONE PLAYS THE SAME ONE TODAY' : 'LOCKED. LOOK AT THE GAME MODES';
+    else if (tab === 'day') line = isOpen(dailyOf().key) ? 'EVERYONE PLAYS THE SAME ONE TODAY' : 'LOCKED. LOOK AT ITS PORTAL';
     else if (tab === 'all' && profile()) line = `YOU ARE ${spell(profile().name).toUpperCase()}`;
     if (line) write(pen, line, 40, mid, line.length > 40 ? 32 : 40, '#e8e2cf', { weight: 700 });
   }

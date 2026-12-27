@@ -186,6 +186,7 @@ export class Arms {
     this.velocity = new THREE.Vector3();
     this.move = new THREE.Vector3();
     this.boost = 1;
+    this.spring = 1; // hvor høyt figuren du er, hopper, se figurer.js
     this.reset();
   }
 
@@ -411,7 +412,7 @@ export class Arms {
       const follows = !grounded && !prop && !this.propped && !swimming && !this.airborne && !this.flung && glide.y <= 0 && over < DIPS;
       const stands = grounded || prop || this.propped || (!swimming && !this.airborne && !this.flung && glide.y <= 0 && over < NIGH);
       // Har du nettopp sluppet et tau, flyr du videre med den farten.
-      const top = Math.max(this.flung, this.boost > 1 ? FASTEST * this.boost : FASTEST + FLYING * this.rhythm); // superfarten er rask nok fra før
+      const top = Math.max(this.flung, this.boost > 1 ? Math.max(FASTEST * this.boost, this.boost < 1.5 ? FASTEST + FLYING * this.rhythm : 0) : FASTEST + FLYING * this.rhythm); // superfarten er rask nok fra før
       let f = glide.x * front.x + glide.z * front.z;
       let s = glide.x * front.z - glide.z * front.x;
       // Hånden som drar mest, bestemmer. Drar du saktere enn du alt glir, glir du videre.
@@ -430,7 +431,7 @@ export class Arms {
       const fast = Math.hypot(glide.x, glide.z);
       if (fast > top) { glide.x *= top / fast; glide.z *= top / fast; }
       if (leap) {
-        glide.y = (jump ? PRESSED_UP : Math.min(HIGHEST, down * 0.9)) * Math.sqrt(this.boost);
+        glide.y = (jump ? PRESSED_UP : Math.min(HIGHEST, down * 0.9)) * Math.sqrt(this.boost * this.spring);
         this.leapt = this.airborne = true;
         this.jumps = (this.jumps ?? 0) + 1; // telles i oppgaver.js
         this.propped = false;

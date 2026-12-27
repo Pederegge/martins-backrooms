@@ -1,6 +1,6 @@
 // Spiller hele historien i ett, fra introen til man våkner i lobbyen igjen. node hele.cjs <seed> <mappe til bilder> [skjerm]
 // Fra et senere sted: START=arena node hele.cjs 1 /tmp/x
-const { open } = require('./lib.cjs'); const fs = require('fs');
+const { open } = require('./lib.cjs'); const { freeMango } = require('./blind/hopp.cjs'); const fs = require('fs');
 const seed = +process.argv[2] || 1, D = process.argv[3] || '/tmp/hele' + seed; fs.mkdirSync(D, { recursive: true });
 const from = process.env.START === 'martins-kart' ? undefined : process.env.START; // den første banen har ingenting å fortsette fra
 (async () => {
@@ -72,7 +72,7 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
   try {
     await ev(() => { T.lost = []; });
     for (const f of ['rom', 'uten-ruter', 'byb', 'stormb', 'oyb', 'kamp']) await s.page.evaluate(fs.readFileSync(`${__dirname}/roboter/${f}.js`, 'utf8'));
-    if (!from) { await play.intro(); j('introen ferdig', await s.state()); await shot('lobby'); }
+    if (!from) { await play.intro(); j('introen ferdig', await s.state()); await shot('lobby'); await freeMango(s); j('Mango er fri'); await shot('mango'); }
     const order = ['martins-kart', 'havet', 'bum', 'ruinbyen', 'oya', 'kopiene', 'arena', 'romskip']; const next = [...order.slice(1), 'martins-kart'];
     for (const key of order.slice(from ? order.indexOf(from) : 0)) {
       const t0 = (await s.state()).t; await s.run(2); await shot(key); saves[key] = await ev(() => localStorage.getItem('chimps.lagret'));
