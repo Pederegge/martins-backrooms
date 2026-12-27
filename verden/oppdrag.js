@@ -25,7 +25,7 @@ import { WindowApes } from './vindusaper.js';
 import { FarCalls } from './aperop.js';
 import { Chase } from './jaktkiki.js';
 import { Help } from './hjelp.js';
-import { FirstCard } from './kort.js';
+import { FirstCard } from './forstekort.js';
 import { firstTime } from './forklart.js';
 import { LampSmash } from './lampeknus.js';
 import { Lobby, TOP } from './lobby.js';
@@ -233,7 +233,7 @@ export class Quest {
     const kept = this.visit?.key === bane.key || (bane.key === 'martins-kart' && this.started && !this.key);
     if (bane.key && !(kept && this.places.has(bane.key))) this.places.set(bane.key, [...newSpots(bane)].map(([t, at]) => [bane.things.indexOf(t), at]));
     for (const [i, at] of this.places.get(bane.key) ?? []) Object.assign(bane.things[i], at);
-    // I labyrinten kommer det første kortet når du har funnet to deler, se kort.js. De hemmelige kortene ligger der de lå.
+    // I labyrinten kommer det første kortet når du har funnet to deler, se forstekort.js. De hemmelige kortene ligger der de lå.
     const first = bane.key === 'martins-kart' && !this.single;
     const moved = new Set((this.places.get(bane.key) ?? []).map(([i]) => bane.things[i]));
     let n = 0;
