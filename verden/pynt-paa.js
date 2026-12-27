@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { HANDS, SUITS } from '../monstre/drakt.js';
 import { litMaterial } from '../monstre/figur.js';
+import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
 import { paint } from './formfarge.js';
 
-const PAINTED = { gullhender: 'gull', galaksehender: 'galakse' }; // hendene som heter noe annet i drakt.js
+const PAINTED = { gullhender: 'gull', galaksehender: 'galakse', piratdrakt: 'pirat', godteridrakt: 'godteri', robotdrakt: 'robot' }; // det som heter noe annet i drakt.js
 const INK = '#0b1030';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const [ball, tube, move] = [
@@ -196,6 +197,56 @@ const SHAPES = {
     return parts;
   },
   romring: () => [paint(new THREE.TorusGeometry(0.155, 0.02, 12, 48).rotateX(Math.PI / 2).translate(0, 0.565, 0.0), '#c9ced8', 0), ...[-1, 0, 1].map((s) => paint(ball(0.013, [0.155 * Math.sin(s * 0.5), 0.57, 0.155 * Math.cos(s * 0.5) + 0.012]), '#f2701c', 0))],
+  // Trekantet hatt med gullkant. Merket foran er en banan over to kryssede bein.
+  pirathatt: (e) => {
+    const parts = [];
+    const brim = (t, k) => { const a = t * 2 * Math.PI; const up = Math.max(0, Math.cos(1.5 * (a - Math.PI))) ** 0.8; const r = 0.13 + 0.115 * k * (1 - 0.35 * up); return V(1.12 * r * Math.sin(a), 0.012 + 0.125 * k ** 1.3 * (0.35 + 0.65 * Math.abs(Math.cos(1.5 * a))), r * Math.cos(a)); };
+    const [n, m] = [66, 6];
+    const at = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const q = [brim(i / n, j / m), brim((i + 1) / n, j / m), brim((i + 1) / n, (j + 1) / m), brim(i / n, (j + 1) / m)]; for (const k of [0, 1, 2, 0, 2, 3]) at.push(...q[k].toArray()); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    g.computeVertexNormals();
+    parts.push(paint(g, '#1a1c2e', 0.05));
+    parts.push(paint(new THREE.SphereGeometry(0.135, 30, 14, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1.1, 0.95, 1), '#22243a', 0.05));
+    parts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 60 }, (_, i) => brim(i / 60, 1)), true), 120, 0.0075, 7, true), '#ffb91f', 0));
+    const front = (s) => s.rotateX(-0.28).translate(0, 0.082, 0.212);
+    for (const s of [-1, 1]) {
+      parts.push(paint(front(new THREE.CapsuleGeometry(0.0062, 0.075, 5, 10).rotateZ(s * 1.05)), '#f6efdc', 0));
+      for (const [k, h] of [[-1, 0.006], [-1, -0.007], [1, 0.006], [1, -0.007]]) parts.push(paint(front(ball(0.0085, [k * 0.037, k * s * -0.021 + h, 0], [1, 1, 1], 10)), '#f6efdc', 0));
+    }
+    parts.push(paint(front(taper([[-0.026, 0.022, 0.009], [0, 0.007, 0.012], [0.028, 0.024, 0.009]], (t) => 0.0115 * Math.sin(Math.PI * (0.12 + 0.76 * t)), 18, 8)), '#ffd23f', 0));
+    parts.push(paint(taper([[0.11, 0.1, -0.05], [0.19, 0.19, -0.1], [0.2, 0.22, -0.2], [0.14, 0.16, -0.28]], (t) => 0.026 * Math.sin(Math.PI * (0.1 + 0.85 * t)) + 0.002, 24, 8), '#e0263a', 0.08));
+    return parts.map((q) => q.rotateX(-0.1).translate(0, e.y + 0.145, e.z - 0.195));
+  },
+  // En topp av krem med et kirsebær.
+  kremtopp: (e) => {
+    const parts = [];
+    for (const [r, y, tint] of [[0.108, 0.0, '#fff4e2'], [0.082, 0.045, '#ffe3ea'], [0.052, 0.083, '#fff4e2']]) {
+      parts.push(paint(new THREE.TorusGeometry(r * 0.62, r * 0.46, 12, 40).rotateX(Math.PI / 2).translate(0, y, 0), tint, 0));
+    }
+    parts.push(paint(ball(0.037, [0, 0.135, 0], [1, 0.95, 1], 24), '#d80f2c', 0), paint(ball(0.0085, [0.013, 0.153, 0.024]), '#ffd9de', 0));
+    parts.push(paint(taper([[0, 0.162, 0], [0.012, 0.195, -0.004], [0.036, 0.222, -0.01]], () => 0.0042, 10, 7), '#3f7d2a', 0));
+    for (let i = 0; i < 15; i++) { const [a, k] = [i * 2.4, i / 15]; const r = 0.112 - 0.055 * k; parts.push(paint(new THREE.CapsuleGeometry(0.0048, 0.015, 4, 8).rotateZ(1.2).rotateY(i).translate(Math.cos(a) * r, 0.018 + 0.07 * k, Math.sin(a) * r), ['#2f7bff', '#ffd23f', '#35c98a', '#ff4f8a'][i % 4], 0)); }
+    return parts.map((q) => q.scale(1.45, 1.3, 1.45).rotateX(0.12).translate(0, e.y + 0.2, e.z - 0.13));
+  },
+  // To antenner, og de runde lokkene over ørene.
+  robothode: (e) => {
+    const top = e.y + 0.165;
+    const parts = [];
+    for (const s of [-1, 1]) {
+      const [x, z] = [s * 0.1, e.z - 0.14];
+      parts.push(paint(ball(0.036, [x, top - 0.012, z], [1, 0.6, 1]), '#3a4250', 0), paint(tube([[x, top, z], [x + s * 0.018, top + 0.055, z], [x + s * 0.045, top + 0.1, z]], 0.0075), '#aab4c2', 0));
+      parts.push(paint(ball(0.026, [x + s * 0.05, top + 0.118, z]), s > 0 ? '#ff3f9a' : '#2ee6d6', 0), paint(ball(0.0075, [x + s * 0.05 + 0.008, top + 0.129, z + 0.02]), '#ffffff', 0));
+    }
+    for (const s of [-1, 1]) {
+      const disc = (r, h, x, tint) => parts.push(paint(new THREE.CylinderGeometry(r, r * 1.06, h, 28).rotateZ(-s * Math.PI / 2).translate(s * x, e.y + 0.01, e.z - 0.2), tint, 0));
+      disc(0.076, 0.034, 0.262, '#f2701c');
+      disc(0.052, 0.02, 0.286, '#3a4250');
+      disc(0.024, 0.014, 0.3, '#2ee6d6');
+    }
+    return parts;
+  },
   gullkrone: (e) => {
     const parts = [];
     const g = new THREE.CylinderGeometry(0.135, 0.12, 0.05, 60, 1, true);
@@ -211,7 +262,7 @@ const SHAPES = {
   },
 };
 // Hva som hører til hver drakt, og hvilken knokkel det sitter på.
-const EXTRA = { frosk: [['froskehode', 'Hode']], ninja: [['ninjahode', 'Hode']], romfarer: [['romsekk', 'Bryst'], ['romring', 'Bryst'], ['hjelm', 'Hode']], gull: [['gullkrone', 'Hode']] };
+const EXTRA = { frosk: [['froskehode', 'Hode']], ninja: [['ninjahode', 'Hode']], romfarer: [['romsekk', 'Bryst'], ['romring', 'Bryst'], ['hjelm', 'Hode']], gull: [['gullkrone', 'Hode']], piratdrakt: [['pirathatt', 'Hode']], godteridrakt: [['kremtopp', 'Hode']], robotdrakt: [['robothode', 'Hode']] };
 const PERCH = [-0.225, 0.53, 0.085];   // høyre skulder. Mango sitter på den venstre
 const BUDDY = 1.2;
 
@@ -260,11 +311,12 @@ function eyesOf(figure) {
 const inverse = new THREE.Matrix4();
 
 // me er kroppen din (PlayerBody) eller en annen ape med samme skjelett. what er { face, hands, buddy, suit } med id-er fra varer.js.
+// armed gir apen sverdet i hånden. Ditt eget henger ikke på kroppen, for det er i monstre/sverd.js.
 // head sier om det på hodet skal synes med en gang. På deg selv vises det bare i speil, som resten av hodet.
-export function wear(me, what = {}, { head = false, hatted = false, crowned = false } = {}) {
+export function wear(me, what = {}, { head = false, hatted = false, crowned = false, armed = false } = {}) {
   if (!me) return;
   const { figure } = me;
-  figure.uniforms.uDress.value.set(Math.max(0, SUITS.indexOf(what.suit ?? '')), Math.max(0, HANDS.indexOf(PAINTED[what.hands] ?? what.hands ?? '')));
+  figure.uniforms.uDress.value.set(Math.max(0, SUITS.indexOf(PAINTED[what.suit] ?? what.suit ?? '')), Math.max(0, HANDS.indexOf(PAINTED[what.hands] ?? what.hands ?? '')));
   takeOff(me);
   const list = [];
   if (what.face && !(what.suit === 'skjelett' && what.face === 'nese')) list.push([what.face, 'Hode']);
@@ -311,6 +363,22 @@ export function wear(me, what = {}, { head = false, hatted = false, crowned = fa
       figure.meshes.push(p);
     }
     me.pynt.push({ holder, parts });
+  }
+  if (armed && LOOKS[what.blade]) {
+    const bone = figure.bones.HåndR;
+    const { skeleton } = figure.meshes.find((m) => m.skeleton?.bones.includes(bone)) ?? {};
+    if (!skeleton) return;
+    const { blade, hilt } = swordLook(what.blade, { uTime: { value: 1 }, uPower: { value: 6 }, uFlash: { value: 0 }, uColour: { value: new THREE.Color(0) } });
+    const holder = new THREE.Group();
+    holder.applyMatrix4(inverse.copy(skeleton.boneInverses[skeleton.bones.indexOf(bone)]));
+    const grip = new THREE.Group();
+    grip.position.set(-0.372, -0.045, 0.045);
+    grip.rotation.set(0.5, 0, 0.42);
+    grip.scale.setScalar(0.72);
+    grip.add(blade, hilt);
+    holder.add(grip);
+    bone.add(holder);
+    me.pynt.push({ holder, parts: [blade, hilt] });
   }
 }
 
