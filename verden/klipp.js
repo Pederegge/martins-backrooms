@@ -33,7 +33,8 @@ export class Cuts extends Glimpse {
       if (this.reel || (this.fetched += delta) > FETCHES) this.tape = null; else return;
     }
     super.update(delta);
-    if (this.reel && !this.over) { this.reel.update(this.time); this.game.veil.visible = this.leaving > 0; } // mørket er med i opptaket
+    if (this.reel && !this.over && !this.reel.update(this.time, delta)) { this.reel.dispose(); this.reel = null; this.game.veil.visible = true; }
+    if (this.reel && !this.over) { this.game.veil.visible = this.leaving > 0; } // mørket er med i opptaket
   }
 
   get alone() { return true; } // Mango er ikke med i bildet

@@ -6,13 +6,16 @@ const DARK = 5;                          // det eneste laget du ser mens lerrete
 const [AWAY, WIDE, SHAPE] = [5, 1.36, 1920 / 804]; // meter til lerretet, hvor stor vinkel det dekker, og formatet
 const DOWN = -0.12;                      // midten henger litt lavere enn øynene
 const [LAGS, LOST] = [0.06, 0.6];        // sekunder: så mye kan bildet være etter før det tar igjen, og når det hopper
+const STUCK = 1.2;                       // henger det etter så mange sekunder i strekk, vises den levende filmen
 const PAUSED = 300;                      // står spillet stille så mange millisekunder, gjør opptaket det også
 const ready = new Map();
 
 const play = (name) => {
   const video = document.createElement('video');
-  Object.assign(video, { src: new URL(`./opptak/${name}.webm`, import.meta.url).href, muted: true, playsInline: true, preload: 'auto' });
-  video.load();
+  Object.assign(video, { muted: true, playsInline: true, preload: 'auto' });
+  // Hele filen hentes først, så bildet aldri venter på nettet midt i filmen.
+  fetch(new URL(`./opptak/${name}.webm`, import.meta.url)).then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+    .then((file) => { video.src = URL.createObjectURL(file); video.load(); }, () => { video.failed = true; });
   return video;
 };
 
@@ -34,7 +37,7 @@ export class Reel {
   // Svarer null når opptaket ikke er klart.
   static of(game, name) {
     const video = ready.get(name);
-    return video && !video.error && video.readyState >= 3 ? new Reel(game, name, video) : null;
+    return video?.src && !video.error && video.readyState >= 3 ? new Reel(game, name, video) : null;
   }
 
   constructor(game, name, video) {
@@ -69,14 +72,16 @@ export class Reel {
     video.currentTime = 0;
   }
 
-  // Bildet følger klokka til filmen.
-  update(time) {
+  // Bildet følger klokka til filmen. Svarer false når opptaket har stoppet opp.
+  update(time, delta) {
     const { video } = this;
     this.seen = performance.now();
     if (video.paused && !video.ended) video.play().catch(() => {});
     const late = time - video.currentTime;
     if (Math.abs(late) > LOST && !video.seeking && time < video.duration) video.currentTime = time;
     video.playbackRate = Math.abs(late) > LAGS ? 1 + THREE.MathUtils.clamp(late, -0.25, 0.25) : 1;
+    this.stuck = Math.abs(late) > LOST && !video.ended ? (this.stuck ?? 0) + delta : 0;
+    return this.stuck < STUCK;
   }
 
   dispose() {
@@ -88,6 +93,7 @@ export class Reel {
     for (const m of this.root.children) m.geometry.dispose();
     this.material.dispose();
     this.map.dispose();
+    URL.revokeObjectURL(this.video.src);
     ready.delete(this.name); // spilles den igjen, hentes den på nytt fra nettleserens lager
   }
 }
