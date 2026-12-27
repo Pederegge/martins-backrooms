@@ -19,6 +19,7 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 - Samleboka: noe som kan samles, slås, bygges eller låses opp, er ikke med i boka i lobbyen, eller mangler bilde. Prøves alene med `node sperre/boka.cjs` på noen sekunder.
 - Syn: din egen kropp eller det du har på deg, dekker for mye av bildet, eller ett skritt inn i portalen hjem avslutter runden i en modus. Prøves alene med `node sperre/syn.cjs 0 1`, og med `vr` bak i simulerte briller.
 - Knapper: en knapp på en tavle tar ikke trykket ute i hjørnene. En bred knapp trenger `half` i `Buttons`, og `mid` når merket sitter ved siden av teksten. Prøves alene med `node sperre/knapper.cjs <mappe>`, som også tegner inn hvor hver knapp virker.
+- Portaler: rommet synes mens du er i tunnelen, eller stedet er ikke klart når det blir lyst, så bildet stopper. Prøves alene med `node sperre/portaler.cjs 0 6` (del 0 av 6), og med `vr` bak i simulerte briller.
 
 ## Hva den ikke ser
 

@@ -225,6 +225,7 @@ export class HuntGame extends FightGame {
     if (this.travelling !== travelling) throw new Error('It took too long.'); // du er alt sendt tilbake
     const fresh = !travelling || Boolean(bane.single || travelling.target.resume);
     await super.open(bane);
+    await this.breathe(travelling);
     if (fresh) {
       this.loseSkills();
       this.loseSword();
