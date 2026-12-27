@@ -995,6 +995,7 @@ export class Game {
       if (t.to && this.quest?.seized?.busy) continue;
       if (t.to) {
         inside = t;
+        if (isMode(this.bane.key) && this.quest.time < 12) continue; // du er nettopp kommet, og skal ikke rett ut igjen
         const [px, pz] = [(t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z];
         const ahead = px * this.forward.x + pz * this.forward.z > 0.1;
         if (this.reversing || (this.shy === t && !ahead)) { this.shy = t; continue; }
