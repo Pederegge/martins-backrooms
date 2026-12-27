@@ -914,7 +914,7 @@ export class Game {
   // Henter kartet en portal fører til, og åpner det.
   async reach(trip) {
     const portal = trip.target;
-    const next = portal.again && !this.bane.key ? this.bane : await loadMap(portal.to, portal);
+    const next = portal.again && !this.bane.key ? this.bane : (this.quest?.visit?.key === portal.to && this.quest.visit.bane) || await loadMap(portal.to, portal); // tilbake fra en bonusverden er det det samme kartet
     // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
     const back = !portal.again && !portal.dark && !next.single && this.bane.key && portal.to !== this.bane.key && next.things.find((t) => t.type === 'portal' && leadsBack(t, this.bane.key) && next.floorAt(t.x, t.y));
     if (back) next.arrival = this.front(back, next);

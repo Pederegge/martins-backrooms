@@ -1,7 +1,9 @@
 // Ruinbyen: kartet, og alt du ser der. Du kommer inn i sør (høy z) og skal nordover til porten i muren og stranden bak den.
 import * as THREE from 'three';
 import { rooms } from './ruinrom.js';
-import { CELL } from './bane.js';
+import { CELL, LAMP_COLOURS } from './bane.js';
+import { standing } from './portaler.js';
+import { addSecrets } from './skjult.js';
 import { Terrain, bumps } from './terreng.js';
 import { shared } from './flater.js';
 import { loadMaterials } from './verden.js';
@@ -165,6 +167,7 @@ export async function map() {
     ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, high: h })),
   ];
   const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, pieces: PIECES, start: START, trunks, mounds, walls: solid.walls.filter((w) => w[4] < 1 && w[5] > 0.6), rooms, streets: STREETS, houses: solid, climb: true });
+  addSecrets(bane);
   bane.marks = 2; // bare et par håndavtrykk der du står, ellers ble hele gata full
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new City(quest);
@@ -312,6 +315,7 @@ export async function build(bane, renderer) {
     if (gulls.group.visible) gulls.update(delta, game);
   };
 
+  for (const t of bane.things) if (t.type === 'portal') group.add(standing([(t.x + 0.5) * CELL, bane.topAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL), (t.y + 0.5) * CELL], LAMP_COLOURS[t.colour].rgb.map((c) => c * 0.4)));
   await foam;
   const sky = skyDome(shared.uNoise);
   const sea = new Sea(shared.uNoise, { depth: '(11.4 - vP.z) * 0.17', shore: 1 });

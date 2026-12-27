@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
+import { isBonus } from './skjult.js';
 import { stepsFrom } from './steder.js';
 
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -65,7 +66,7 @@ export const nextTo = (bane, steps, { x, y }) => SIDES.map(([dx, dy], turn) => (
 
 // Søylen over utgangen. Den synes over veggene, så du alltid vet hvor du skal.
 export function guide(bane) {
-  const goal = bane.things.find((t) => t.type === 'pod') ?? bane.things.find((t) => t.type === 'portal');
+  const goal = bane.things.find((t) => t.type === 'pod') ?? bane.things.find((t) => t.type === 'portal' && !isBonus(t.to));
   if (!goal) return null;
   const uniforms = { ...look.shared, uOn: { value: 0 } };
   const more = { uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide };
