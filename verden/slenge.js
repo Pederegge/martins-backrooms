@@ -340,7 +340,7 @@ export class Slings {
   // Første gang du kommer bort til et tau, får du vite hvordan man griper.
   hint() {
     const { game } = this;
-    if (known || this.tips >= 2 || this.told > this.time || game.note.visible || game.quest?.help?.lead || game.feeling?.hunted) return;
+    if (known || this.tips >= 2 || this.told > this.time || game.note.visible || game.quest?.help?.lead || game.quest?.chapter?.cards?.open || game.feeling?.hunted) return;
     if (!this.list.some((s) => Math.hypot(s.end.x - game.head.x, s.end.z - game.head.z) < TIP && Math.abs(s.end.y - game.head.y) < 2.5)) return;
     this.told = this.time + 14;
     this.tips = (this.tips ?? 0) + 1;
