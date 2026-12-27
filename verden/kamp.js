@@ -36,8 +36,8 @@ const SPARES = 2;
 const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
 
 export class Fight {
-  // Med wave er de første bølgene alt slått, og sverdet er ditt. owed sier at delen etter den siste av dem ligger igjen, og friends er de som lever.
-  constructor(quest, spot, wave = 0, { owed = false, friends, falls = 0, left = null, boss = Infinity } = {}) {
+  // Med wave er de første bølgene alt slått, og sverdet er ditt. owed sier at delen etter den siste av dem ligger igjen.
+  constructor(quest, spot, wave = 0, { owed = false, falls = 0, left = null, boss = Infinity } = {}) {
     wave = Math.min(wave, WAVES.length);
     this.quest = quest;
     this.spot = spot;          // der delene til sverdet dukker opp
@@ -53,9 +53,9 @@ export class Fight {
     this.boss = boss;          // det bossen har igjen å gå på
     const from = quest.bane.start();
     const [x, z] = [(from.x + 0.5) * CELL, (from.y + 0.5) * CELL];
-    // Kiki er ikke med før hun har kommet seg ut av buret. De som ble lagret av en eldre utgave, kan ha henne med.
+    // Kiki er ikke med før hun har kommet seg ut av buret.
     const free = wave === WAVES.length;
-    const ids = (friends ?? (free ? [0, 1, 2] : THROWN)).filter((id) => (free ? id < 3 : THROWN.includes(id)));
+    const ids = free ? [0, 1, 2] : THROWN; // alle er med, også de som var tapt i en eldre lagring
     this.friends = quest.friends = new Friends(quest, LANDS.map(([a, b]) => [x + a, z + b]), { home: { x, z, r: 4.5 }, ids, thrown: Boolean(quest.game.travelling?.target.thrown) });
     // Max er med hvis du har ham, men ikke i Ett liv, for der er det en toppliste.
     if (hasMax() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
@@ -113,7 +113,7 @@ export class Fight {
   get lines() {
     const boss = WAVES[this.wave - 1]?.boss;
     return {
-      sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], valg: ['Stop', 'the cage'], slag: [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.friends.ids.length ? `${this.friends.ids.length} friend${this.friends.ids.length > 1 ? 's' : ''}` : 'Alone'],
+      sverd: ['Pull out', 'the sword'], pause: ['Get', 'ready'], valg: ['Stop', 'the cage'], slag: [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, `${this.quest.game.foes} left`],
       del: boss ? ['Take', 'the blaster'] : ['Take', WAVES[this.wave - 1]?.prize === 'skjold' ? 'the shield' : 'the part'], hack: this.terminal?.needs ? ['Open', 'the box'] : ['Pip is', 'hacking'], konsoll: ['Shoot the', 'projectors'], ferdig: ['It was', 'not real'],
     }[this.state];
   }

@@ -436,7 +436,7 @@ export class Quest {
     const goal = this.chapter?.hello ?? {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
-      arena: `${this.fight?.friends.ids.length === 0 ? '' : 'Keep your friends alive!\n'}${this.fight?.wave ? 'Get ready!' : 'Pull out the sword.'}`,
+      arena: this.fight?.wave ? 'Get ready!' : 'Pull out the sword.',
       havet: 'Find the 3 pearls.',
       bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
