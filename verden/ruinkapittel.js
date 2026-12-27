@@ -493,8 +493,10 @@ export class City {
       this.titan.hide();
       this.showCan();
       if (game.trip || this.quest.finale) this.outside();
-      else this.quest.finale = new RunFilm(game, this);
-      if (this.kiki) this.kiki.group.visible = false; // romskipet skal ikke henge stille i filmen
+      else {
+        this.kiki?.dispose(); // nå flyr de med henne ut i stormen, se portfilm.js
+        this.quest.finale = new RunFilm(game, this, () => { game.arrive(true); this.outside(); });
+      }
     }
   }
 

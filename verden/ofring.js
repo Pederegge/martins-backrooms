@@ -1,14 +1,13 @@
 // Kiki skal ofres. Hun henger i tre kjettinger rett over sverdet, og hele arenaen ser på.
 // Hun venter ikke på deg: hun filer på jernet og kaster kokosnøtter i hodet på monstrene.
-// Rett før runde tre roper hun det samme som den gangen, og du husker resten. Så kommer tre fester opp av sanden, ett for hver kjetting.
+// Rett før runde tre viser en kort film hva du må gjøre: hun roper, og tre fester kommer opp av sanden, ett for hver kjetting.
 // Hver gang du slår ett av dem i stykker, synker hun et hakk. Når det siste ryker, svinger hun seg ned, sparker et monster og er fri.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { Chimp, bodyOf, loadApes } from './ape.js';
 import { FRIENDS } from './apeliv.js';
+import { Cuts } from './klipp.js';
 import * as look from './flater.js';
-import { Recall } from './minne.js';
-import { Shout } from './rop.js';
 import { wear } from './pynt.js';
 import { gap } from './smaatt.js';
 
@@ -25,7 +24,6 @@ const THROWS = [8, 12];                       // sekunder mellom hver nøtt
 const FLIES = 0.85;
 const AIMS = 0.6;                             // så lenge tar hun sikte
 const STUNS = 1.8;
-const [CRIES, RECALLS] = [0.8, 2.6];          // sekunder før runde tre: hun roper, og du husker
 const SWINGS = 1.5;                           // så lenge svinger hun seg ned
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -182,12 +180,34 @@ class Anchor {
   }
 }
 
+// Filmen før runde tre. Først Kiki, så festet som holder henne fast, med kjettingen opp til henne.
+const chained = (o) => [
+  { long: 3, go(f) {
+    f.stand(X + 0.9, Z + 3.1, { x: X, z: Z }, 0.12);
+    f.raise(HANGS[0]);
+  }, play(f, t, delta) {
+    o.update(delta);
+    if (f.at(0.4)) o.noise('sjimp-skrik', o.cage.position, { level: 1.6, rate: 1.1, reach: 14 });
+    if (f.at(0.7)) f.think('“Help me!”', 1.8);
+  } },
+  { long: 6, go(f) {
+    const [a] = o.anchors;
+    const [x, z] = [a.x - X, a.z - Z].map((c) => c / OUT); // utover fra midten
+    f.stand(a.x + 3.6 * x + 1.5 * z, a.z + 3.6 * z - 1.5 * x, { x: a.x - 1.2 * x, z: a.z - 1.2 * z }, 0.16);
+    f.raise(a.floor + 0.95);
+  }, play(f, t, delta) {
+    if (f.at(0.6)) o.raise();
+    o.update(delta);
+    if (f.at(2)) f.think('Break the 3 chains!\nFree Kiki!', 3.4);
+  } },
+];
+
 export class Offering {
   // cut er hvor mange fester som alt er knust, og out sier at de skal være oppe med en gang.
   constructor(fight, { cut = 0, out = false } = {}) {
     const { quest } = fight;
     const { game } = quest;
-    // phase er henger, minne, fester, faller eller ferdig.
+    // phase er henger, redd, fester, faller eller ferdig.
     Object.assign(this, { fight, quest, game, time: 0, wait: 5, nut: null, act: 'fil', acted: 0, phase: 'henger', clock: 0, swing: 0, cut, high: HANGS[Math.min(2, cut)] });
     this.group = new THREE.Group();
     quest.group.add(this.group);
@@ -235,8 +255,18 @@ export class Offering {
   // Rett før runde tre.
   begin() {
     const { game } = this;
-    if (game.leftDoor) { this.raise(); this.fight.release(); return; } // du har husket det før
-    Object.assign(this, { phase: 'minne', clock: 0 });
+    if (game.shownChains) { this.raise(); this.fight.release(); return; } // du har sett det før
+    this.phase = 'redd';
+    const { quest, fight } = this;
+    quest.finale = new Cuts(game, chained(this), () => {
+      const { travelled } = game;
+      game.travelled = false; // ellers kastes du ned i sanden på nytt
+      game.arrive(true);
+      game.travelled = travelled;
+      game.shownChains = true;
+      if (this.phase === 'redd') this.raise(); // filmen ble hoppet over
+      fight.release();
+    }, { clear: true });
   }
 
   // Festene kommer opp av sanden.
@@ -261,7 +291,6 @@ export class Offering {
   update(delta) {
     const { game, cage: box } = this;
     this.time += delta;
-    if (this.phase === 'minne') this.remember(delta);
     if (this.say > 0 && (this.say -= delta) <= 0) game.say(this.cut ? 'Break the chains!' : 'Break the 3 chains!\nFree Kiki!', 4);
     for (const a of this.anchors) a.update(delta);
     const goal = this.phase === 'faller' || this.done ? TOP + 6 : HANGS[Math.min(2, this.cut)];
@@ -280,31 +309,6 @@ export class Offering {
     if (this.phase === 'faller') this.leap(delta);
   }
 
-  // Hun roper det samme som den gangen, og du er tilbake der et øyeblikk.
-  remember(delta) {
-    const { game } = this;
-    const before = this.clock;
-    this.clock += delta;
-    const now = (t) => before < t && this.clock >= t;
-    if (now(CRIES)) {
-      this.noise('sjimp-skrik', this.cage.position, { level: 2.4, rate: 1.1, reach: 14 });
-      if (this.kiki) this.shout = new Shout(this.kiki.root, 1.5, 2.2);
-      game.sound.listen?.(2);
-    }
-    if (!now(RECALLS)) return;
-    this.shout?.dispose();
-    this.shout = null;
-    this.quest.finale = new Recall(game, 'door', () => {
-      const { travelled } = game;
-      game.travelled = false; // ellers kastes du ned i sanden på nytt
-      game.arrive(true);
-      game.travelled = travelled;
-      game.leftDoor = true;
-      this.raise();
-      this.fight.release();
-    });
-  }
-
   // Det hun gjør mens hun henger der: filer på jernet, ser på deg og tar sikte.
   live(delta) {
     const { kiki, game, fight } = this;
@@ -313,7 +317,7 @@ export class Offering {
     this.acted += delta;
     const { position: p } = this.cage;
     Object.assign(kiki, { x: p.x, z: p.z, ground: this.high + 0.04 });
-    const scared = this.phase === 'minne' || this.swing > 0.09;
+    const scared = this.phase === 'redd' || this.swing > 0.09;
     const watching = this.act !== 'fil' || scared;
     const aim = this.mark ? this.mark.root.position : head;
     const want = Math.atan2(aim.x - kiki.x, aim.z - kiki.z);
@@ -325,7 +329,7 @@ export class Offering {
     else if (watching) pose = { look: head, mood: 'happy', hands: { L: kiki.spot(0.42, 0.85, 0.1), R: kiki.spot(-0.38, 1.1 + 0.12 * Math.sin(t * 11), 0.42) } };
     else pose = { look: kiki.spot(0.05, 0, 0.5), mood: 'busy', nod: null, hands: { L: kiki.spot(0.12, 0.1, 0.34 + 0.12 * Math.sin(t * 13)), R: kiki.spot(-0.1, 0.1, 0.34 + 0.12 * Math.sin(t * 13)) } };
     kiki.update(delta, head, pose);
-    if (this.phase === 'minne') return;
+    if (this.phase === 'redd') return;
     if (this.act === 'fil') { this.scrape = (this.scrape ?? 1) - delta; if (this.scrape < 0) { this.scrape = 0.5 + 0.9 * Math.random(); this.noise('knirk', p, { level: 0.5, rate: 2.2, reach: 7 }); } }
     if (!this.mark && this.acted > (this.act === 'fil' ? 6 : 2.6)) {
       this.acted = 0;
@@ -428,7 +432,6 @@ export class Offering {
 
   dispose() {
     this.gone = true;
-    this.shout?.dispose();
     for (const a of this.anchors) a.dispose();
     this.kiki?.dispose();
     this.group.removeFromParent();

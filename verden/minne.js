@@ -176,8 +176,8 @@ function stretch(mesh, from, to, much) {
 
 export class Recall extends Glimpse {
   // kind er tingen du tok opp, se pynt.js.
-  constructor(game, kind, done) {
-    super(game, STORIES[kind].long, done, { clear: true });
+  constructor(game, kind, done, { dark = false } = {}) {
+    super(game, STORIES[kind].long, done, { clear: !dark });
     note(`minne-${kind}`); // til samleboka
     Object.assign(this, { kind, story: STORIES[kind], waited: 0, said: 0, mates: [], music: STORIES[kind].night ? 'lobby' : 'hjem' });
     game.sound.prepare('regn', 'klapp-2', 'kroppsfall', 'musikk-radio', 'skurr', 'straale', 'steg', 'loft', 'torden');
