@@ -453,11 +453,16 @@ export class Duellists extends Squad {
       }
       if (b.load <= 0 && this.clear(b, foe.at) && this.fair(b, foe)) {
         b.load = between(...this.law.rest) * (golden ? 0.6 : 1.25 - 0.4 * b.who.nerve) * (foe.bot ? 1 : rules().pause);
+        // Med boble får den bare noen få skudd når du ikke ser den, og så må den rope igjen.
+        if (b.behind && !foe.bot && this.law.fair.few) {
+          b.warned = 0;
+          if (p.rounds && Math.random() < b.who.nerve) b.stop('shoot', 4, { foe: foe.id, shots: this.law.fair.few, how: 'pistol' });
+          return null;
+        }
         if (p.rockets && far > 3) { b.stop('shoot', 4, { foe: foe.id, shots: 1, how: 'rakett' }); return null; }
         const kind = pick(['nuts', 'pines', 'spears'].filter((k) => p[k] > 0));
         if (kind && far > 3.4 && far < 9.5 && Math.random() < 0.55) { b.stop('lob', 0.95, { foe: foe.id, kind }); return null; }
-        if (b.behind && !foe.bot && this.law.fair.few) b.warned = 0; // den må rope igjen før neste gang
-        if (p.rounds) { b.stop('shoot', 4, { foe: foe.id, shots: b.behind && !foe.bot ? Math.min(this.law.fair.few ?? 9, Math.round(between(...this.law.shots))) : Math.round(between(...this.law.shots)), how: 'pistol' }); return null; }
+        if (p.rounds) { b.stop('shoot', 4, { foe: foe.id, shots: Math.round(between(...this.law.shots)), how: 'pistol' }); return null; }
       }
       // Mellom rekkene flytter den seg rundt, nærmere eller lenger unna. Den som er skadet, ser etter bananer først.
       if (!loose && (!weak || golden)) {

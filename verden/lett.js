@@ -174,7 +174,7 @@ export const DUEL_BUBBLE = Object.assign(Object.create(DUEL), {
   harm: { ...DUEL.harm, nøtt: 2, rakett: 8, spyd: 2.5 },
   // Når alle tåler mer, må apene også skyte tettere og litt rettere. Ellers er boblen alltid hel igjen før neste treff.
   bolt: 14, shots: [3, 5], every: 0.36, rest: [0.6, 1.5], miss: [0.045, 0.14],
-  fair: { ...DUEL.fair, miss: 2.6, warn: 2.6, few: 2 }, // few er hvor mange skudd de får når de står bak deg, og så må de rope igjen
+  fair: { ...DUEL.fair, miss: 2.6, warn: 2.6, few: 1 }, // few er hvor mange skudd de får når de står bak deg, og så må de rope igjen
   // I høyre hånd har du ett av våpnene i slot om gangen, og to kokosnøtter.
   slot: ['arrows', 'spears', 'pines', 'rockets'],
   carry: { ...DUEL.carry, nuts: { start: 2, pile: 2, most: 2 }, pines: { start: 0, pile: 1, most: 1 }, spears: { start: 0, pile: 2, most: 2 } },
