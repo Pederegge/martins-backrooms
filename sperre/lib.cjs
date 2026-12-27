@@ -22,8 +22,8 @@ function serve() {
 // Lagringen slik den skal være når man fortsetter på en bane. over kan bytte ut felter.
 const trip = (map, over = {}) => ({ map, lives: 5, core: !['havet', 'bum'].includes(map), friends: null, skills: ['fart'], waiting: [], time: 0, route: 5, sword: map === 'romskip' ? { owned: true, power: 3, blaster: true } : { owned: false, power: 0, blaster: false }, ...over });
 
-// map: banen, over «Continue». save: en annen lagring i råform. fresh: introen fra start. mode: en spillmodus. seed: gjør tilfeldighetene like hver gang.
-async function open({ map, over, save, fresh, mode, seed = 1, vr, w = 960, h = 600, scale = +(process.env.SKALA || 1), quiet, prepare, query = '', base = '' } = {}) {
+// health: vis helsevarselet som første gang. map: banen, over «Continue». save: en annen lagring i råform. fresh: introen fra start. mode: en spillmodus. seed: gjør tilfeldighetene like hver gang.
+async function open({ map, over, save, fresh, health, mode, seed = 1, vr, w = 960, h = 600, scale = +(process.env.SKALA || 1), quiet, prepare, query = '', base = '' } = {}) {
   const server = await serve();
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   const page = await (await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale, serviceWorkers: 'block' })).newPage();
@@ -34,6 +34,7 @@ async function open({ map, over, save, fresh, mode, seed = 1, vr, w = 960, h = 6
   if (vr) await page.addInitScript(fs.readFileSync(path.join(__dirname, 'node_modules/iwer/build/iwer.min.js'), 'utf8') + ';\n' + fs.readFileSync(path.join(__dirname, 'briller.js'), 'utf8'));
   const stored = save ?? (map ? trip(map, over) : null);
   await page.addInitScript(([s, seed]) => { if (s) localStorage.setItem('chimps.lagret', JSON.stringify(s)); T.seed(seed); }, [stored, seed]);
+  if (!health) await page.addInitScript(() => localStorage.setItem('chimps.helse', '1')); // helsevarselet står bare der når prøven ber om det
   if (prepare) await page.addInitScript(prepare);
   if (process.env.PYNT) await page.addInitScript((v) => { for (const k of ['chimps.poeng', 'chimps.poeng.test']) if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, process.env.PYNT); // butikken: PYNT er JSON i chimps.poeng
   await page.goto(`http://localhost:${server.address().port}${base}/verden/${query}`);
