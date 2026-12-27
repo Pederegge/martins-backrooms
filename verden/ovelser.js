@@ -15,7 +15,7 @@ const smooth = THREE.MathUtils.smoothstep;
 const LESSONS = [
   { show: 'walk', x: 31.4, z: 45.9, up: 0.75, vr: 'Pull yourself forward\nwith your hands!', screen: 'W A S D to walk' },
   { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Hold SHIFT to run' },
-  { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Press B to jump\nover the log!', screen: 'V to jump' },
+  { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Press B to jump\nover the log!', screen: 'SPACE to jump' },
   { show: 'walk', x: 31, z: CURTAIN, up: 0.75, vr: 'Through the leaves!', screen: 'Through the leaves!' },
 ];
 

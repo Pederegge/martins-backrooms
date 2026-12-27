@@ -1,6 +1,7 @@
 // Byggingen i den store jungelen. Man kan bygge overalt, også oppe i trærne: delene klikker på plass i et rutenett av fliser på to meter,
 // og hver del må bæres av bakken, et tre eller andre deler. Fargen viser hvor godt den står, og mister den støtten, raser den.
 // A (F på skjerm) tar fram byggetavla. Høyre avtrekker setter ned, venstre tar bort og gir tilbake alt den kostet, og X (G) snur.
+import { notches } from './tastatur.js';
 import * as THREE from 'three';
 import { PART, PARTS, SHAPES } from './byggedeler.js';
 import { Board } from './byggetavle.js';
@@ -101,7 +102,7 @@ export class Hut {
     // Det som sto fra før vi fikk styrke, blir stående.
     for (const [key, p] of this.parts) if (this.power.get(key) < WEAK) p.fast = true;
     this.settle();
-    if (!game.inVR) addEventListener('wheel', this.wheel = (e) => { if (this.on) this.step(Math.sign(e.deltaY)); }, { passive: true });
+    if (!game.inVR) addEventListener('wheel', this.wheel = notches((d) => { if (this.on) this.step(d); }), { passive: true });
   }
 
   copies(base, many) {
@@ -672,7 +673,7 @@ export class Hut {
     this.ghost.visible = this.beam.visible = false;
     if (on) {
       this.drawBoard();
-      if (!this.taught) { this.taught = true; this.game.say(this.game.inVR ? 'Touch a part to pick it.\nRight trigger: place. Left: remove.' : 'Scroll to pick a part.\nClick: place. Right click: remove.', 6); }
+      if (!this.taught) { this.taught = true; this.game.say(this.game.inVR ? 'Touch a part to pick it.\nRight trigger: place. Left: remove.' : 'Scroll to pick a part.\nClick: place. R: remove.', 6); }
     }
     this.game.sound?.once('knapp');
   }

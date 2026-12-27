@@ -292,7 +292,7 @@ export class Oasis {
     if (stop !== SHORE) return;
     const next = STATIONS[stop + 1];
     const far = gap(head, next);
-    const eager = hopped || (game.inVR ? this.pace > 0.3 : keys.has('KeyW') || keys.has('ArrowUp') || keys.has('KeyV'));
+    const eager = hopped || (game.inVR ? this.pace > 0.3 : keys.has('KeyW') || keys.has('KeyV'));
     const toward = ((next.x - head.x) * forward.x + (next.z - head.z) * forward.z) / (far || 1) > 0.4;
     if (far < next.r + 1 || (eager && toward && far < next.r + 2.4) || (hopped && toward && far < 6)) this.launch(stop + 1);
   }
@@ -334,7 +334,7 @@ export class Oasis {
         game.keyshow?.need(game.graspKey(s), s);
         if (since > 0.4 && game.holding(s) && hands[s]) [side, hand] = [s, hands[s].position.clone()];
       }
-    } else if (since > 0.4 && (keys.has('KeyW') || keys.has('ArrowUp') || keys.has('KeyV') || this.clicks)) {
+    } else if (since > 0.4 && (keys.has('KeyW') || keys.has('KeyV') || this.clicks)) {
       [side, hand] = ['R', head.clone().add({ x: 0, y: 0.34, z: 0 })];
       keys.add('KeyV');
       this.grabs = true;

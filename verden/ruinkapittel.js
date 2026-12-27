@@ -212,7 +212,7 @@ export class City {
     if (pipe.find(hands)) {
       game.sound.once('metall');
       game.shudder(0.7, 110);
-      game.say(game.inVR ? 'Swing it hard!' : 'Click to swing', 4);
+      game.say(game.inVR ? 'Swing it hard!' : 'Press E to swing', 4);
     }
     this.throwing.busy = pipe.owned && game.inVR ? 'R' : null;
     pipe.carry(delta, hands.R ?? null, game.inVR && !hands.R ? null : camera, Math.sqrt(game.big ?? 1));
@@ -442,7 +442,7 @@ export class City {
     const event = power.update(delta, hands);
     const { x, z } = power.main.place;
     const here = Math.hypot(head.x - x + 2, head.z - z) < 5;
-    if ((game.inVR ? here : Math.hypot(head.x - x, head.z - z) < NEAR) && power.parts.some((p) => p.state === 'med') && !this.helped) { this.helped = true; game.say(game.inVR ? 'Put the part in!' : 'Put the part in!\nHold SPACE', 5); }
+    if ((game.inVR ? here : Math.hypot(head.x - x, head.z - z) < NEAR) && power.parts.some((p) => p.state === 'med') && !this.helped) { this.helped = true; game.say(game.inVR ? 'Put the part in!' : 'Put the part in!\nHold E', 5); }
     if (event?.what === 'funnet') {
       game.sound.once('metall');
       game.shudder(0.7, 110);
@@ -454,7 +454,7 @@ export class City {
       game.sound.from('spak', event.part.mesh.position.toArray(), { level: 0.9, reach: 4 });
       game.shudder(1, 160);
       this.sparks(event.part.mesh.position);
-      if (power.stage === 'bryter' || power.parts.every((p) => p.slide === 1)) game.say(game.inVR ? 'Open the gate!\nPull the big lever.' : 'Open the gate!\nHold SPACE by the lever', 4);
+      if (power.stage === 'bryter' || power.parts.every((p) => p.slide === 1)) game.say(game.inVR ? 'Open the gate!\nPull the big lever.' : 'Open the gate!\nHold E by the lever', 4);
     } else if (event?.what === 'strøm') {
       game.sound.from('loft', power.main.grip.toArray(), { level: 1.3, reach: 6 });
       game.shudder(1, 500);
