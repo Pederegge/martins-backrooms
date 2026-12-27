@@ -91,7 +91,7 @@ const FILMS = {
       const at = gateOf(bane);
       f.stand(...near(bane, at, 6), at, 0.04);
       f.raise(bane.groundAt(at.x, at.z) - SEA + 1.4);
-    }, play(f) { if (f.at(0.7)) f.think('The way to Kiki!\nIt needs 3 pearls.', 3); } },
+    }, play(f) { if (f.at(0.7)) f.think('The way to Kiki?\nIt is locked!', 3); } },
   ],
   // Du tror du er hjemme, og at du har funnet Pip. Ingen av delene er sant.
   bum: [

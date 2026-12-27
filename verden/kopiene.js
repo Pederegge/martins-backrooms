@@ -595,7 +595,6 @@ export class Copies {
     quest.stage = SAVED + this.rooms.filter((r) => r.done).map((r) => r.i).join('');
     quest.save();
     game.say("Bo is in the next room.\nFollow his hands.", 3.5);
-    quest.help.show(); // rommet han er i nå, ligger et annet sted
   }
 
   // Rommet er ferdig. Cellene blir tomme, ellers står man og prøver platene der inne en gang til.
