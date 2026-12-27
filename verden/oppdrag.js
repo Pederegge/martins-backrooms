@@ -2,11 +2,13 @@
 import { FoundFilm, hasFound } from './funnfilm.js';
 import { Recall } from './minne.js';
 import { Between, hasFilm } from './mellomfilm.js';
+import { Tally } from './regnskap.js';
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
 import { Finale } from './flukt.js';
+import { BoardFilm } from './tilskipet.js';
 import { loadJungle } from './jungel.js';
 import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
@@ -47,8 +49,8 @@ import { CHAINS, HIDDEN, isBonus, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
 import { isMode } from './moduser.js';
 import { Gates } from './portalhall.js';
-import { pack, signIn, signing } from './navn.js';
-import { foe, place } from './oppgaver.js';
+import { placed } from './navn.js';
+import { foe, onTheWay, place, tallied } from './oppgaver.js';
 import { settle } from './samlet.js';
 import { Outfit } from './antrekk.js';
 import { swordPartMesh } from '../monstre/sverd.js';
@@ -193,7 +195,6 @@ export class Quest {
     this.gates = null;
     this.smash?.dispose();
     this.smash = null;
-    pack();
   }
 
   // Kalles hver gang et kart åpnes.
@@ -440,6 +441,14 @@ export class Quest {
     this.finale?.dispose(); // introen har skogen sin framme
     this.finale = new FoundFilm(this.game, done);
     return true;
+  }
+
+  // Er en bane i historien nettopp ferdig, telles det du gjorde der, opp før du ser det nye stedet. Da kalles done når det er gjort.
+  reckon(done) {
+    if (!this.arrived) this.remember();
+    const sum = this.finale ? null : tallied();
+    if (sum) this.finale = new Tally(this.game, sum, done);
+    return Boolean(sum);
   }
 
   // Filmen når du kommer hit, og så får du vite hva du skal.
@@ -802,7 +811,7 @@ export class Quest {
 
   placePanel() {
     const { game, panel } = this;
-    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare && !game.seated && !this.bane?.bare && (game.inVR || !signing()); // I jungelen har man ikke klokke på. I sofaen skal klokka ikke ligge oppå TV-bildet.
+    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare && !game.seated && !this.bane?.bare && (game.inVR || !this.lobby?.rooms?.near); // I jungelen har man ikke klokke på. I sofaen skal klokka ikke ligge oppå TV-bildet.
     if (!panel.visible) return;
     const grip = game.inVR ? game.hands?.().L : null;
     if (game.inVR) {
@@ -833,6 +842,8 @@ export class Quest {
     if (this.single && !game.light) this.run += delta;
     if (this.dead && !game.scare && (!game.trip || game.trip.kind === 'slutt')) { this.startOver(); return; }
     if (game.trip?.kind === 'slutt') {
+      // Stormen og flukten hjem er en del av banen, og teller med i tiden i regnskapet. Filmene og regnskapet selv gjør det ikke.
+      if (this.finale && !this.finale.wantsOut && !(this.finale instanceof Tally) && !game.light) onTheWay(delta);
       this.finale?.update(delta);
       if (!this.finale?.timed) return;
       if (!game.light) this.spend(delta * this.tempo.rate(delta, this.left, this.finale.done ?? null)); // i stormen
@@ -906,7 +917,7 @@ export class Quest {
     if (!this.opening) this.way?.update(delta);
     this.dusk?.update(delta); // etter tavlene, for den demper dem
     this.unease?.update(delta);
-    signIn(game, delta);
+    placed(game, delta);
     this.outfit.update(delta);
     if (!this.seized?.flees) this.traces?.update(delta); // ingen minner midt i jakten
     this.calls?.update(delta);
@@ -1061,7 +1072,7 @@ export class Quest {
     for (const item of this.items) {
       if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position, item.body, item.hand)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
-      if (item.kind === 'nugget') { game.say(takeNugget(this, item.id), 4); continue; }
+      if (item.kind === 'nugget') { game.say(takeNugget(this, item.id, item.home), 4); continue; }
       if (item.kind === 'kassett' || item.kind === 'gullnott') { this.keepsake(item.kind); continue; }
       game.sound.once(item.kind === 'liv' ? 'liv' : 'bit');
       if (item.kind === 'bit') {
@@ -1151,7 +1162,10 @@ export class Quest {
   launch() {
     this.tempo.finish();
     this.game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
-    this.finale = new Finale(this.game);
+    this.finale = new BoardFilm(this.game, this.pod, () => {
+      this.game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
+      this.finale = new Finale(this.game, { seated: true });
+    });
   }
 
   // Husene der noe venter på deg akkurat nå.

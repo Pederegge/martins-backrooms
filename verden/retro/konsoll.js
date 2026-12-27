@@ -19,7 +19,7 @@ const NOTHING = {};
 export class Console {
   // say får navnet på alt som skjer og skal høres. empty svarer ja når det ikke står noen kassett i. onRun får { key, score, wins } når en rekke med seire er over.
   constructor({ say = () => {}, onRun = () => {}, leader = () => null, empty = () => false } = {}) {
-    Object.assign(this, { say, onRun, leader, empty, seats: [null, null], minds: [{}, {}], screen: new Pixels(), time: 0, behind: 0, ticks: 0, state: 'title', pick: 0, wait: 0, run: { score: 0, wins: 0 }, losses: 0, was: {}, paused: false, waiting: false });
+    Object.assign(this, { say, onRun, leader, empty, seats: [null, null], minds: [{}, {}], screen: new Pixels(), time: 0, behind: 0, ticks: 0, state: 'title', pick: 0, wait: 0, run: { score: 0, wins: 0 }, losses: 0, was: {}, waiting: false });
     this.key = GAMES[0].key;
     this.draw();
   }
@@ -82,7 +82,7 @@ export class Console {
 
   pads() {
     return this.seats.map((s, side) => {
-      if (this.paused || !s) return NOTHING;
+      if (!s) return NOTHING;
       const mind = this.minds[side];
       return s.read ? s.read() : (mind.pad = this.game?.think(side, mind, this.skill()) ?? NOTHING);
     });
@@ -199,7 +199,8 @@ export class Console {
       this.sample(s, i, x + 57, y + 66, on);
       Game.help.forEach((words, k) => s.text(words, x + 57, y + 72 + k * 10, on ? C.sky : C.grey, { align: 'center' }));
       const best = this.leader(key);
-      s.text(best ? `${best.who ?? ''} ${best.text}`.trim().slice(0, 18) : 'NO SCORE YET', x + 57, y + 105, best ? C.gold : C.grey, { align: 'center' });
+      if (best) s.text(best.who.toUpperCase().slice(0, 18), x + 57, y + 96, C.white, { align: 'center' });
+      s.text(best ? best.text.slice(0, 18) : 'NO SCORE YET', x + 57, y + 106, best ? C.gold : C.grey, { align: 'center' });
     });
     const foe = this.seats[1 - Math.max(0, this.human)];
     if (this.waiting && foe) s.text(`${foe.name} IS COMING`, W / 2, 171, C.white, { align: 'center', shadow: C.ink });

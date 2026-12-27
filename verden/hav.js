@@ -7,6 +7,7 @@ import { rules } from './nivaa.js';
 import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
 import { beacon, glowOf, hush } from './dypet.js';
+import { showGate } from './sjoport.js';
 import { rollC as roll } from './smaatt.js';
 
 export const PEARLS = 3;
@@ -526,9 +527,9 @@ export class Dive {
       this.game.shudder?.(0.25 + 0.4 * part, 300);
     }
     if (this.waking) return;
-    this.openGate();
+    showGate(this); // filmen der porten åpner seg og dyret er rett bak deg
     this.game.sound.shine('rolig', 25);
-    this.game.say('The gate is open!\nGo!', 3);
+    if (!this.quest.finale) this.game.say('The gate is open!\nGo!', 3);
   }
 
   // Er porten åpen?

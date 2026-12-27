@@ -176,6 +176,7 @@ export class Bracelet {
     this.ring.visible = false;
     this.root.add(this.ring);
     this.shown = '';
+    this.purse = null; // poengene du har å handle for, settes i antrekk.js
 
     this.cards = new Map(IDS.map((id) => {
       const card = memoryCard(id);
@@ -217,7 +218,7 @@ export class Bracelet {
     const state = !s ? ['NO MODULE', ''] : s.left > 0 ? ['ACTIVE', `${Math.ceil(s.left)}s`] : s.rest > 0 ? ['CHARGING', `${Math.ceil(s.rest)}s`] : [this.how ? `PRESS ${this.how}` : 'READY', ''];
     const share = !s ? 0 : s.left > 0 ? s.left / SKILLS[id].time : s.rest > 0 ? 1 - s.rest / SKILLS[id].rest : 1;
     this.more = [...skills.owned.keys()].filter((k) => !SKILLS[k].passive).length > 1;
-    const text = `${id} ${state} ${skills.owned.size} ${this.waiting.length} ${this.more}`;
+    const text = `${id} ${state} ${skills.owned.size} ${this.waiting.length} ${this.more} ${this.purse}`;
     if (text === this.shown) return;
     this.shown = text;
     const { pen } = this;
@@ -231,7 +232,13 @@ export class Bracelet {
     write(name, 14, 46, name.length > 11 ? 33 : 38, on);
     write(state.join(' '), 14, 80, 24, on);
     if (this.more) write('X: NEXT', 196, 80, 24, dim); else write(`${skills.owned.size}/${IDS.length}`, 262, 80, 24, dim);
-    for (let i = 0; i < 24; i++) { pen.fillStyle = i < Math.round(share * 24) ? on : dim; pen.fillRect(14 + i * 12.2, 96, 9, 18); }
+    // Poengene står nederst til høyre, og streken for evnen til venstre for dem.
+    const purse = this.purse === null ? '' : `\u2605${this.purse}`;
+    pen.font = '700 34px ui-monospace, "Roboto Mono", monospace';
+    const wide = purse ? pen.measureText(purse).width : 0;
+    if (purse) write(purse, 306 - wide, 117, 34, '#ffd35c');
+    const bars = Math.floor((292 - wide - (purse ? 14 : 0)) / 12.2);
+    for (let i = 0; i < bars; i++) { pen.fillStyle = i < Math.round(share * bars) ? on : dim; pen.fillRect(14 + i * 12.2, 96, 9, 18); }
     this.map.needsUpdate = true;
   }
 

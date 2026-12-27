@@ -17,6 +17,7 @@ import { Passage } from './portaler.js';
 import { Mist } from './taake.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
+import { SleepFilm } from './sover.js';
 import { Waking } from './vaakne.js';
 import { leapsIn } from './gaainn.js';
 import { Sharpness } from './skarphet.js';
@@ -815,8 +816,10 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.veil.visible = false;
-    if (this.quest.lobby) this.quest.finale = new Waking(this);
-    else this.up();
+    const wakes = () => { this.veil.visible = false; this.quest.finale = new Waking(this); };
+    if (!this.quest.lobby) this.up();
+    else if (this.slept) wakes();
+    else { this.slept = true; this.quest.finale = new SleepFilm(this, wakes); } // bare den første gangen
   }
 
   // Du er våken, står på gulvet foran speilet og kan styre selv.
@@ -895,6 +898,14 @@ export class Game {
       clearTimeout(late);
       if (this.travelling === trip) this.travelling = null;
     }
+    // På vei til den neste banen telles det opp i mørket, se regnskap.js. Etterpå er tunnelen borte.
+    const { trip: open } = this;
+    if (this.bane !== from && !portal.wakes && !portal.mist && this.quest?.reckon(() => { this.trip = open; this.settleIn(portal, true, from); })) return;
+    this.settleIn(portal, trip.plain, from);
+  }
+
+  // Du er framme, og det er mørkt.
+  settleIn(portal, plain, from) {
     if (portal.wakes) {
       // Alt begynner på nytt, og de har tatt det du hadde med deg.
       this.resetSword?.({ owned: false, power: 0 });
@@ -908,7 +919,7 @@ export class Game {
       // Filmen om stedet kommer først, i det samme mørket. Ellers så du banen et øyeblikk før den begynte.
       this.endTrip();
       this.quest.tell(true);
-    } else this.arrive(trip.plain);
+    } else this.arrive(plain);
   }
 
   // En ny UFO har tatt deg hjemme i jungelen. Du våkner på bordet i lobbyen igjen, uten introen.

@@ -2,7 +2,6 @@
 // Med venner er det alltid en voksen som slår den på. Med fremmede kan de over 13 gjøre det selv, se alder.js.
 import { bornIn, isTeen, mayMeet, parentSays, settled, switchOpen, talksOpen } from './alder.js';
 import { FAMILY } from './familie.js';
-import { playing } from './navn.js';
 import { joined } from './nett.js';
 import { letTalk, mayTalk, microphone, voiceOpen, voiceWorks } from './tale.js';
 import { lobbyOpen, roomsOpen } from './rom.js';
@@ -83,7 +82,7 @@ export function voiceSwitch(button, panel) {
   button.addEventListener('click', () => {
     if (page.mine) { page.close(); return; }
     // Uten konto er det ingen å lagre jaet på.
-    if (!mayTalk()) { page.open(`Voice chat${playing() ? ` for ${playing()}` : ''}`, list(RULES), joined() ? grownUp('Allow voice chat', allow, page.close) : make('p', NEEDS)); return; }
+    if (!mayTalk()) { page.open(`Voice chat`, list(RULES), joined() ? grownUp('Allow voice chat', allow, page.close) : make('p', NEEDS)); return; }
     letTalk(false).then(draw);
     draw();
   });

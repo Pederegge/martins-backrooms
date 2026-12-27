@@ -6,10 +6,13 @@ import { KINDS as BEASTS } from '../monstre/monster.js';
 import { note } from './funn.js';
 import { onFresh } from './friskt.js';
 import { isOpen } from './laaser.js';
+import { PLACES as NAMES } from './lagret.js';
+import { ORDER } from './lett.js';
 import { foundAll, leftNow } from './nuggets.js';
 import * as sums from './samlet.js';
 import { earnedLevel } from './nivaa.js';
 import { EFFORT, EXTRAS, LISTS, scoreOf, worth } from './satser.js';
+import { isSecret } from './skjult.js';
 import { GOODS, SLOTS, goodOf } from './varer.js';
 import { TESTING } from './tester.js';
 
@@ -24,7 +27,10 @@ export const KINDS = Object.keys(LISTS);
 const number = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
 const words = (list) => (Array.isArray(list) ? list.filter((w) => typeof w === 'string') : []);
 
+const legOf = (l) => ({ map: typeof l?.map === 'string' ? l.map : null, points: number(l?.points), nuggets: number(l?.nuggets), time: number(l?.time), had: Number.isFinite(l?.had) ? l.had : null });
+
 let mine = null;
+let onLeg = false;        // er du på en bane i historien, eller i en av de hemmelige verdenene derfra?
 let version = 0;          // går opp hver gang noe er endret, så tavlene vet når de må tegnes på nytt
 let dirty = false;
 const news = [];          // det du skal få høre når det passer
@@ -44,6 +50,7 @@ function read() {
     places: words(s?.places),
     nuggets: number(s?.nuggets),  // så mange nuggets det er gitt poeng for
     trip: words(s?.trip),         // steder i historien siden sist du kom hjem
+    leg: legOf(s?.leg),           // det du har tjent på banen du er på i historien
     bananas: Number.isInteger(s?.bananas) ? s.bananas : null, // gullbananer som er igjen å finne
   };
   const extra = foundAll() - mine.nuggets;
@@ -112,7 +119,9 @@ export function swap(kind) {
 
 // Alt som tjenes, går gjennom her. put legger det i regnskapet i samlet.js.
 function gain(n, put) {
-  read().points += Math.round(n);
+  const { leg, points: had } = read();
+  mine.points += Math.round(n);
+  if (onLeg) { leg.had ??= had; leg.points += Math.round(n); }
   sums.gain(n, put);
   dirty = true;
   version++;
@@ -187,21 +196,55 @@ export function round(key, row, leads = false) {
   sums.keep();
 }
 
-export function nugget() {
+// Det du plukker opp, spretter opp med summen din under, der det lå.
+const picked = (what, at) => pops.push({ text: `+${EXTRAS[what]}`, sum: mine.points, at: at && { x: at.x, y: at.y, z: at.z } });
+
+export function nugget(at = null) {
   read();
   // Den første gangen lista leses, er denne alt med.
   if (mine.nuggets < foundAll()) { mine.nuggets++; extra('nugget'); }
+  if (onLeg) mine.leg.nuggets++;
+  picked('nugget', at);
   did('nugget');
   changed();
 }
 
 // left er hvor mange som er igjen etter denne.
-export function banana(remaining) {
+export function banana(remaining, at = null) {
   read().bananas = remaining;
   extra('banan');
+  picked('banan', at);
   did('banan');
   changed();
 }
+
+// Det neste du kan spare til: det billigste du ikke har råd til ennå. left er poengene som mangler.
+export function nextGood() {
+  const has = points();
+  const good = GOODS.filter((g) => g.price > has && !owns(g.id)).sort((a, b) => a.price - b.price)[0];
+  return good ? { name: good.name, left: good.price - has } : null;
+}
+
+// En bane i historien er ferdig. Regnskapet vises i mørket før den neste, se regnskap.js. key er dit du er kommet, eller ingenting når du er hjemme.
+let due = null;
+function sumUp(key = null) {
+  const { map: from, points: n, nuggets, had, time } = mine.leg;
+  mine.leg = legOf({ map: key });
+  if (!from || (key && ORDER.indexOf(key) <= ORDER.indexOf(from))) return;
+  const [now] = GOODS.filter((g) => g.price > (had ?? mine.points) && g.price <= mine.points && !owns(g.id)).sort((a, b) => b.price - a.price);
+  const next = nextGood();
+  due = { from, key, points: n, nuggets, time, total: mine.points, good: now ? `${now.name} is in the shop!` : next ? `${next.left} more for ${next.name}` : '' };
+}
+
+// Tid på banen der du styrer noe annet enn deg selv: båten i stormen og romjageren.
+export function onTheWay(delta) {
+  if (!onLeg) return;
+  read().leg.time += delta;
+  dirty = true;
+}
+
+// Regnskapet som venter, én gang.
+export function tallied() { const sum = due; due = null; return sum; }
 
 // Du er kommet til et sted i historien. Den første banen gir ingenting, for dit kommer man rett fra lobbyen.
 // Et sted gir mest første gangen, og litt igjen hver gang man spiller historien på nytt.
@@ -209,6 +252,7 @@ export function place(key, first = false) {
   read();
   if (first) { if (mine.trip.length) { mine.trip = []; changed(); } }
   else if (!mine.trip.includes(key)) { mine.trip.push(key); reached(mine.places.includes(key) ? 'igjen' : 'sted'); changed(); }
+  if (mine.leg.map !== key) { sumUp(key); changed(); }
   if (mine.places.includes(key)) return;
   did('sted');
   mine.places.push(key);
@@ -219,6 +263,7 @@ export function place(key, first = false) {
 export function home() {
   read().trip = [];
   reached('hjem');
+  sumUp();
   did('hjem');
   changed();
 }
@@ -255,7 +300,13 @@ const last = { x: 0, y: 0, z: 0, jumps: 0, fresh: false, saved: 0, calm: 0 };
 
 // Kalles i hvert bilde mens man spiller. Teller det du går, hopper og klatrer, og sier fra når noe er gjort.
 export function update(game, delta, busy = false) {
-  const { head } = game;
+  const { head, bane, quest } = game;
+  // I lobbyen begynner ikke turen før du går ut, og er du der på besøk, hører ingenting til banen du kom fra.
+  const start = bane?.key === ORDER[0];
+  onLeg = !quest?.single && (ORDER.includes(bane?.key) || isSecret(bane?.key)) && !(start && !quest?.started);
+  if (start && !quest?.started && !quest?.parked && (read().leg.map !== ORDER[0] || mine.leg.time || mine.leg.points)) mine.leg = legOf({ map: ORDER[0] });
+  if (onLeg && !busy && !game.trip) read().leg.time += delta;
+  due = null; // det gjelder bare på veien mellom to baner
   const jumps = (game.arms?.jumps ?? 0) + (game.jumps ?? 0);
   if (game.trip || game.travelling || busy) last.fresh = false;
   else if (last.fresh && delta > 0) {
@@ -271,7 +322,7 @@ export function update(game, delta, busy = false) {
   if (dirty && last.saved > SAVES) { last.saved = 0; save(); sums.keep(); }
 
   // Beskjeden venter til det er stille, så den ikke tar plassen til noe viktig.
-  const quiet = !game.trip && !game.travelling && !busy && !game.note.visible && !game.feeling?.hunted && !game.scare;
+  const quiet = !game.trip && !game.travelling && !quest?.finale && !busy && !game.note.visible && !game.feeling?.hunted && !game.scare;
   last.calm = game.trip || game.travelling ? -5 : quiet ? last.calm + delta : Math.min(last.calm, 0); // først det banen selv vil si
   const beaten = quiet && sums.passed();
   if (beaten) news.push({ big: true, text: beaten.ghost ? 'Your best week ever!' : `You passed\n${beaten.name}!` });

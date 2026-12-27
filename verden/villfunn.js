@@ -76,9 +76,9 @@ export class Bananas {
   take(i) {
     const { game } = this;
     this.found.add(i);
-    banana(BANANAS.length - this.size);
     try { localStorage.setItem(STORE, JSON.stringify([...this.found])); } catch { /* da huskes den bare til siden lukkes */ }
     const [x, y, z] = this.spots[i];
+    banana(BANANAS.length - this.size, { x, y, z });
     game.world.puffs?.ring(x, y, z, 0.6, { many: 8, size: 0.4, seconds: 1, up: 0.8 });
     game.sound?.once(this.size === BANANAS.length ? 'jubel' : 'nokkel');
     game.shudder?.(0.8, 160);

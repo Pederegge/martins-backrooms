@@ -72,7 +72,7 @@ const comesOut = ({ long = 3.6, far = 3.6, high = 0.85, colour = 'gronn', pals =
 function parade(f, back) {
   const { game } = f;
   const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
-  const [s, c] = f.way = [Math.sin(heading), Math.cos(heading)];
+  const [s, c] = f.road = [Math.sin(heading), Math.cos(heading)];
   const { x, z } = f.start;
   const at = (side, ahead) => ({ x: x + side * c + (ahead - back) * s, z: z - side * s + (ahead - back) * c });
   f.floor = game.bane.groundAt(x, z);
@@ -97,7 +97,7 @@ function parade(f, back) {
 
 // Alle går rett fram i takt, i meter i sekundet.
 function march(f, t, delta, pace) {
-  const [s, c] = f.way;
+  const [s, c] = f.road;
   const gone = pace * t;
   for (const m of f.game.quest.fight.friends?.mates ?? []) m.chimp.root.visible = false; // de sitter klare til kampen
   for (const [i, h] of f.outs.entries()) {
@@ -132,21 +132,34 @@ const FILMS = {
       f.me.to = new THREE.Vector3(f.me.x + 2 + 3 * Math.sin(t * 1.3), f.me.y + 1.8, f.me.z - 4);
       f.me.float(delta, t);
     } },
-    { long: 8.2, go(f) {
+    // Porten førte deg feil, og det var meningen. Skipet tar Kiki med seg bort fra deg, helt til det er borte i tåka.
+    { long: 7.4, go(f) {
       const { game } = f;
       const { x, z } = f.start;
       f.stand(x, z, { x, z: z - 10 }, 0.2);
       f.raise(f.was.at.y + game.camera.position.y + 0.25);
       f.ship = new PrisonShip(game, game.scene, look.prop('#6b4632', { light: [0.6, 0.66, 0.68], glow: 0.25 }), { up: -12, near: 0.5, shine: [0.36, 0.06, 0.12] });
       f.ship.seen = true; // navnet hennes er det du som roper
+      f.ship.from.set(x - 3, z - 13);
+      f.ship.to.set(x + 9, z - 62);
+      f.ship.time = 3.5; // den henger alt der når det blir lyst
     }, play(f, t, delta) {
-      f.ship.update(delta);
-      if (f.at(0.6)) f.think('Where are we?', 1.8);
-      if (f.at(3.6)) f.think('They have Kiki!', 1.8);
-      if (f.at(6.0)) f.think('Hold on, Kiki!\nWe are coming!', 1.8);
+      f.ship.update(delta * (1 + smooth(t, 2, 6)));
+      if (f.at(0.7)) f.think('“Help me!”', 1.6);
+      if (f.at(2.9)) f.think('Kiki! Come back!', 1.8);
+    }, end(f) { f.ship.dispose(); } },
+    // Og så er du alene. En liten ape i et hav uten kanter.
+    { long: 5.2, go(f) {
+      const { x, z } = f.start;
+      const y = f.game.bane.groundAt(x, z);
+      f.me = f.hero({ x, z, y: y - 0.42, heading: Math.PI + 0.3, light: MOON });
+      f.stand(x + 1.6, z + 4.6, { x: x + 1.6, z: z - 6 }, -0.1);
+      f.raise(y + 1.5);
+    }, play(f, t, delta) {
+      if (f.me) { f.me.to = new THREE.Vector3(f.me.x + 4, f.me.y + 3, f.me.z - 30); f.me.float(delta, t); }
+      if (f.at(1.6)) f.think('It was a trap.', 2.4);
     } },
     { long: 4.8, go(f) {
-      f.ship.dispose();
       const { bane } = f.game;
       const at = gateOf(bane);
       f.stand(...near(bane, at, 6), at, 0.04);
@@ -213,7 +226,7 @@ const FILMS = {
     { long: 6, go(f) {
       parade(f, 0.7);
       const { x, z } = f.start;
-      const [s, c] = f.way;
+      const [s, c] = f.road;
       f.stand(x - 3.6 * s + 0.5 * c, z - 3.6 * c - 0.5 * s, { x: x + 3 * s, z: z + 3 * c }, 0.02);
       f.raise(f.floor + 0.7);
     }, play(f, t, delta) {
@@ -225,7 +238,7 @@ const FILMS = {
     { long: 5.4, go(f) {
       parade(f, -1.5);
       const { x, z } = f.start;
-      const [s, c] = f.way;
+      const [s, c] = f.road;
       f.stand(x + 8.5 * s + 6 * c, z + 8.5 * c - 6 * s, { x: x + 2.5 * s, z: z + 2.5 * c }, -0.25);
       f.raise(f.floor + 3.9);
       f.loud = true;
@@ -343,7 +356,7 @@ export const hasFilm = (key) => key in FILMS;
 export class Between extends Cuts {
   // dark er sant når det alt er mørkt.
   constructor(game, key, done, { dark = false } = {}) {
-    super(game, FILMS[key], done, { clear: !dark });
+    super(game, FILMS[key], done, { clear: !dark, reel: key === 'arena' ? key : undefined });
     Object.assign(this, { key, waited: 0 });
   }
 

@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { Cuts } from './klipp.js';
 
-const LONG = 3.6;
+const LONG = 4.8;
 const [FROM, STOPS, RUNS] = [2.7, 1.15, 0.9];  // meter foran porten den kommer fra og stopper, og sekundene det tar
-const [LEAPS, GONE] = [2.35, 0.55];            // når den hopper, og så lenge hoppet varer
+const [LEAPS, GONE] = [3.5, 0.55];            // når den hopper, og så lenge hoppet varer
 const [AWAY, HIGH] = [3.6, 1.05];              // der du ser det fra
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -39,6 +39,7 @@ const leap = (gate, out) => ({ long: LONG, go(f) {
   const crouch = smooth(t, LEAPS - 0.35, LEAPS - 0.05) * (1 - jump);
   const hand = (s) => (jump ? me.at(0.3 * s, 0.95, 0.5) : me.at(s * (0.32 - 0.12 * (s > 0 ? reach : 0)), 0.12 + 0.65 * (s > 0 ? reach : 0), 0.25 + 0.3 * (s > 0 ? reach : 0)));
   me.pose(delta, { high: 0.75 * Math.sin(Math.PI * Math.min(1, jump * 0.75)) - 0.1 * crouch, moving: ran < 1, hands: ran < 1 ? null : { L: hand(1), R: hand(-1) }, mood: 'brave' });
+  if (f.at(0.7)) f.think('They took Kiki!\nWe must save her!', 2.4);
   if (f.at(LEAPS)) f.hear('sjimp-rop', gate, 1.2, 6);
   if (f.at(LEAPS + GONE)) { f.hear('loft', gate, 1.2, 6); game.spark?.(new THREE.Vector3(gate.x + 0.2 * out.x, gate.y + 1.3, gate.z + 0.2 * out.z), 40); }
 } });
