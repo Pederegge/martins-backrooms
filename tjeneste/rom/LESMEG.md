@@ -15,6 +15,33 @@ Tjenesten er ikke lagt ut. Tavla «Play with friends» i lobbyen vises først n�
 - Den som har vært der lengst, er vert. Verten kan låse rommet og ta ut noen, og da låses det samtidig. Går verten, tar den neste over.
 - Ryker nettet, prøver spillet i rundt 20 sekunder å komme tilbake til det samme rommet.
 
+## Den åpne lobbyen
+
+Her møtes spillere som ikke kjenner hverandre. **Den er stengt til Peder har sagt ja**, både på tjenesten og i spillet.
+
+- Tjenesten: hemmeligheten `AAPEN`. Finnes den ikke, er lobbyen stengt. Er den et ord, slipper bare de med ordet inn, og er den `alle`, er den åpen.
+  - Prøve med familien: `npx wrangler@latest secret put AAPEN`, og skriv et ord. Åpne så siden med `?family&apen=<ordet>` én gang på hver brille.
+  - Stenge med en gang: `npx wrangler@latest secret delete AAPEN`. Alle som er inne, kobles fra, og ingen kommer inn igjen. Det trengs ingen ny utgave av spillet.
+- Spillet: `FOR_ALL` i `verden/rom.js` må være sant før knappen vises for alle.
+- Stengt i landene i `SHUT` i `aapent.js`, nå Storbritannia. Landet kommer fra Cloudflare og lagres ikke.
+- Fordeleren setter deg i rommet med flest folk der hele laget får plass. Det er fire i hvert rom, og et nytt åpnes når det trengs.
+- Går du inn i en portal, er du ute av den åpne lobbyen og tilbake i rommet til laget ditt. Fremmede blir aldri med inn i en modus.
+- Ingen tale, heller ikke for laget. Tjenesten lukker forbindelsen til den som sender lyd.
+- Mellom fremmede går bare plasseringen, utseendet, evnen til et monster og tre apelyder. Alt annet stoppes i tjenesten. Leker, hatter og møbler flyttes bare hos deg selv, så de kan ikke brukes til å skrive eller tegne til andre.
+- Det er ingen vert, og ingen kan ta ut andre. Blokkerer du noen, blir dere borte for hverandre med en gang, og neste gang også. De andre merker ingenting.
+- Kommer en fremmed tett på, blir den gjennomsiktig.
+
+Hva som lagres:
+- Brillene får et tilfeldig nummer, signert av oss. Det ligger bare på brillene. Vi ser det når du kobler til, men lagrer det ikke. Sletter du nettleserdataene, får du et nytt.
+- Melder noen fra, lagres et merke regnet ut av nummeret, merket til den som meldte fra, rommet, tiden og grunnen, i 90 dager som før. I tillegg husker fordeleren de to merkene i ett døgn for å telle.
+- Har tre ulike spillere meldt fra om den samme på ett døgn, er den ute av den åpne lobbyen i et døgn. Nummer som er yngre enn ti minutter, teller ikke. Merket til den som er ute, slettes når døgnet er over, senest en time etterpå.
+- Fordeleren vet hvor mange det er i hvert rom, og ikke hvem.
+- Steng ute noen for godt ved å legge merket (`mot` i meldingen) inn i `STENGT`.
+
+E-post når noen melder fra: ta bort # foran `[[send_email]]` i wrangler.toml når domenet er hos Cloudflare, og sett adressen med `npx wrangler@latest secret put TIL`. Uten det lagres meldingen, men ingen får beskjed. Ikke prøvd med ekte e-post.
+
+Gjenstår: prøving av e-posten, og prøving på den ekte tjenesten og i ekte briller.
+
 ## Personvern
 
 - Rommet lagrer ingenting, bortsett fra når noen melder fra om en spiller, se under. Mens man er inne, husker rommet plassen, apen, hatten og klærne. Når den siste går, er alt borte.

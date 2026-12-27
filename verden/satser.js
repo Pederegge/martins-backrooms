@@ -119,6 +119,8 @@ export const LAST = ['Mango', 'Coconut', 'Gorilla', 'Parrot', 'Gibbon', 'Panda',
 export const NUMBERS = 99;
 export const randomName = (roll = Math.random) => [Math.floor(roll() * FIRST.length), Math.floor(roll() * LAST.length), 1 + Math.floor(roll() * NUMBERS)];
 export const isName = (n) => Array.isArray(n) && n.length === 3 && n.every(Number.isInteger) && n[0] >= 0 && n[0] < FIRST.length && n[1] >= 0 && n[1] < LAST.length && n[2] >= 1 && n[2] <= NUMBERS;
+// Et navn regnet ut av et stort tall. Det samme tallet gir alltid det samme navnet.
+export const nameOf = (n) => [n % FIRST.length, Math.floor(n / 1000) % LAST.length, 1 + (Math.floor(n / 1e6) % NUMBERS)];
 export const spell = (n) => (isName(n) ? `${FIRST[n[0]]} ${LAST[n[1]]} ${n[2]}` : 'Mystery Ape');
 
 // --- Regnskapet som sendes. ---

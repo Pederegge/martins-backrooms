@@ -574,12 +574,15 @@ export class HuntGame extends FightGame {
   get disguised() { return Boolean(this.quest?.chapter?.disguised || this.quest?.chapter?.bodiless); }
 
   // Gjør deg til et monster, eller til deg selv igjen når kind er null. Ellers gjelder det bare i lobbyen og bak speilet.
+  // Filen med kroppen til et monster, eller null når det ikke finnes.
+  costumeOf(kind) { const figure = (Object.hasOwn(KINDS, kind) && KINDS[kind].figure) || kind; return Object.hasOwn(COSTUMES, figure) ? COSTUMES[figure] : null; }
+
   async dress(kind) {
     this.disguise?.dispose();
     this.disguise = null;
     this.dressing = kind;
     const old = this.costume;
-    const path = this.costume = kind ? COSTUMES[KINDS[kind]?.figure ?? kind] : null;
+    const path = this.costume = kind ? this.costumeOf(kind) : null;
     if (old && old !== path) dropFigure(old, this.scene); // bare én om gangen, det er tungt å ha alle framme
     if (!kind) return;
     const { bane } = this;

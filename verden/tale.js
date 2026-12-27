@@ -139,6 +139,7 @@ export class Voice {
 
   // Viser rommet hvem vi er. Navnet er fra ordlistene, og det er bare med konto.
   async prove() {
+    if (this.room.open) return; // der er det ingen tale, og ingen konto
     const list = blocked();
     if (list.length) this.room.post({ t: 'sperret', list: list.map((b) => b.key) });
     const pass = await nett.pass();

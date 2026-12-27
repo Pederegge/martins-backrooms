@@ -17,6 +17,8 @@ const MOVED = 0.006;       // så mye må noe ha flyttet seg, i meter
 const CLAP = 0.17;         // så nær må to hender være for å slå i hverandre
 const APART = 0.34;        // og så langt fra hverandre før de kan det igjen
 
+const LOBBY = 'martins-kart';
+
 const short = (v) => Math.round(v * 1000) / 1000;
 
 export class Together {
@@ -30,6 +32,9 @@ export class Together {
     this.voice = new Voice(this);
     this.builds = new Builds(this);
     this.convoy = new Convoy(this);
+    // Evnen til monsteret du er, synes og høres hos vennene også.
+    game.onPower = (kind) => { if (!room.alone) room.tell('evne', kind); };
+    room.hear('evne', (kind, seat) => this.guests.get(seat)?.uses(game, kind));
     room.on('navn', ({ seat }) => this.guests.get(seat)?.called(room.nameOf(seat)));
     room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
     room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : 'You are in!'); });
@@ -39,7 +44,9 @@ export class Together {
 
   meet(seat) {
     this.guests.get(seat)?.dispose();
-    this.guests.set(seat, new Guest(seat, this.room.nameOf(seat)));
+    const guest = new Guest(seat, this.room.nameOf(seat));
+    guest.shy = this.room.open && !this.room.people.get(seat)?.lag;
+    this.guests.set(seat, guest);
   }
 
   cheer(words) {
@@ -49,21 +56,25 @@ export class Together {
     game.say(words, 3);
   }
 
-  leave() { this.room.leave(); }
+  // Spillet lukkes. Neste gang det går, prøver du å komme tilbake til det samme rommet.
+  leave() { this.room.leave(true); this.tried = false; }
 
   update(delta) {
     const { room, game } = this;
+    if (!this.tried) { this.tried = true; room.back(); }
     this.voice.update(delta);
     this.builds.update(delta);
     this.convoy.update(delta);
     // Også mens noe har tak i deg, eller du har pause. De andre slåss videre.
     const { net } = game.quest?.chapter ?? {};
     if (net?.fights || net?.always) net.update(delta);
+    // Den åpne lobbyen er bare i lobbyen. Går du et annet sted, er du med laget ditt igjen, eller alene.
+    if (room.open && ((game.travelling && game.travelling.target?.to !== LOBBY) || game.bane?.key !== LOBBY)) room.leaveOpen();
     if (!room.inside) return;
-    if (FAMILY) allIn();
+    if (FAMILY && !room.open) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit }, style: styled() });
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit }, style: styled(), beast: game.dressing ?? null });
     this.send(now);
     for (const [seat, guest] of this.guests) {
       guest.update(delta, now, game, room.people.get(seat)?.me);

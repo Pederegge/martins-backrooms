@@ -52,6 +52,7 @@ export class Disguise {
     const box = new THREE.Box3();
     for (const o of this.figure.meshes) { o.computeBoundingBox?.(); box.union((o.boundingBox ?? o.geometry.boundingBox ?? new THREE.Box3()).clone().applyMatrix4(o.matrixWorld)); }
     this.size = Math.min(kind.size ?? 1, TALLEST / Math.max(0.3, box.max.y));
+    this.tall = box.max.y * this.size * (kind.low ?? 1);
     this.split();
     if (kind.shield) {
       this.shield = new Shield(this.figure);
@@ -95,7 +96,28 @@ export class Disguise {
     this.root.visible = this.on = on && me.root.visible;
     if (!this.on) return;
     me.root.visible = false;
-    this.figure.update(delta, head);
+    this.whirl(delta, head);
+    this.wear();
+    this.chains?.update(delta, this.gas);
+    this.shield?.update(delta, { root: this.root, bones: this.figure.bones, open: false, shown: true });
+  }
+
+  // Slik en venn over nett ser ut for deg, stående på floor. eye er dine egne øyne.
+  appear(delta, { me, head, forward, hands, floor, eye, on }) {
+    Object.assign(this, { me, head, forward, hands });
+    this.root.visible = this.on = on;
+    me.root.visible = false;
+    if (!on) return;
+    this.whirl(delta, eye);
+    this.show(floor);
+    this.figure.spot = this.root.position;
+    this.chains?.update(delta, this.gas);
+    this.shield?.update(delta, { root: this.root, bones: this.figure.bones, open: false, shown: true });
+  }
+
+  whirl(delta, eye) {
+    const { hands, head } = this;
+    this.figure.update(delta, eye);
     // Bladet får full fart når du svinger sagarmen.
     const hand = hands.L?.position.clone().sub(head);
     const swing = hand && this.last && delta ? hand.distanceTo(this.last) / delta : 0;
@@ -107,9 +129,6 @@ export class Disguise {
     this.sawHome ??= this.figure.bones.Sag?.quaternion.clone();
     this.figure.bones.Sag?.quaternion.copy(this.sawHome).multiply(q.setFromAxisAngle(axis.set(0, 1, 0), this.blade));
     this.gas = wild ? 1 : 0;
-    this.wear();
-    this.chains?.update(delta, this.gas);
-    this.shield?.update(delta, { root: this.root, bones: this.figure.bones, open: false, shown: true });
   }
 
   // Slik du ser deg selv: armene fra dine egne skuldre, og ikke noe hode foran øynene.
@@ -134,20 +153,21 @@ export class Disguise {
   }
 
   // Slik du ser ut i speilet: hele monsteret i sin egen størrelse. Strekker du armene helt ut, gjør det også det.
-  show() {
+  show(floor = null) {
     const { me, head, size } = this;
     this.pose({ size, headless: false });
-    this.root.position.set(head.x, 0, head.z);
+    this.root.position.set(head.x, floor ?? 0, head.z);
     this.root.updateWorldMatrix(true, true);
     const more = (this.long * size) / ((this.upright ? 1 : 1.65) * REACH);
     this.arms((side) => {
       const from = me.figure.bones[`Overarm${side}`].getWorldPosition(a);
       const to = this.figure.bones[`Overarm${side}`].getWorldPosition(new THREE.Vector3());
       to.addScaledVector(b.copy(this.hands[side].position).sub(from), more);
-      to.y = Math.max(to.y, 0.05);
+      to.y = Math.max(to.y, (floor ?? 0) + 0.05);
       return to;
     });
     this.nod();
+    if (floor !== null) return; // lyset i speilet er sitt eget
     this.figure.uniforms.uHazeMix.value = 0;
     this.figure.uniforms.uTorch.value = 0.9;
   }

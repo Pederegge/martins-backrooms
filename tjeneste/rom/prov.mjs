@@ -4,7 +4,8 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { makePass, readPass } from '../bevis.js';
+import { makePass, readPass, sign } from '../bevis.js';
+import { isName } from '../../verden/satser.js';
 
 const writePass = (secret, { who, name, voice }) => makePass(secret, { id: who, name, ape: 'natt', voice });
 const need = createRequire(`${process.env.MODULER ?? process.cwd()}/x.js`);
@@ -15,7 +16,7 @@ const closed = (await readPass('prove', await writePass('prove', { who: 'stengt'
 const family = (await Promise.all(['mor', 'far', 'venn'].map(async (who) => (await readPass('prove', await writePass('prove', { who, name: [1, 2, 3], voice: true }))).who))).join(' ');
 const reports = []; // det rommene sender til tjenesten med kontoene
 const port = Number(process.argv[2]) || 0;
-const make = (limit) => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed }, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+const make = (limit, open = process.env.AAPEN ?? 'alle') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, ...(open && { AAPEN: open }) }, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
 
@@ -112,6 +113,43 @@ else try {
   b.ws.close(); await b.end; await quiet();
   assert.equal(await join(hi.code).end, 4002);
   const h = join(`${hi.code}?igjen`); assert.equal((await h.next('hei')).code, hi.code); h.ws.close();
+  // --- Den åpne lobbyen ---
+  const walk = async (more = '') => { const p = join(`apen${more}`); Object.assign(p, { hei: await p.next('hei') }); return p; };
+  const old = async (days = 1) => { const id = crypto.randomUUID().replaceAll('-', ''); const born = Date.now() - days * 864e5; return `${id}.${born}.${await sign('prove', `nummer ${id}.${born}`)}`; };
+  const w1 = await walk(); assert.equal(w1.hei.apen, true); assert.equal(w1.hei.code, ''); assert.equal(w1.hei.boss, null); assert.ok(isName(w1.hei.name));
+  const w2 = await walk(); assert.equal(w2.hei.who.length, 1, 'den neste kommer til den første'); assert.deepEqual((await w1.next('inn')).name, w2.hei.name); assert.notEqual(w1.hei.nr, w2.hei.nr);
+  // Bare tall i plasseringen, og ingen beskjeder utenom de faste
+  w1.send({ t: 'p', n: 1, h: [1, 2, 3, 0, 0, 0, 1], k: 'martins-kart', tull: 'ring meg' }); assert.deepEqual(await w2.next('p'), { t: 'p', h: [1, 2, 3, 0, 0, 0, 1], n: 1, k: 'martins-kart', f: w1.hei.seat });
+  w1.send({ t: 'p', h: ['a'] }); w1.send({ t: 'm', k: 'prat', d: 'hei du' }); w1.send({ t: 'm', k: 'lag', d: {} }); w1.send({ t: 'las', on: true }); w1.send({ t: 'ut', seat: 1 }); w1.send({ t: 'snakk', on: true }); w1.send({ t: 'm', k: 'rop', d: { n: 1 } });
+  assert.deepEqual((await w2.next('m')).k, 'rop'); await quiet(); assert.equal(w2.all.length, 0, JSON.stringify(w2.all)); assert.equal(w2.closed, null);
+  // Et ekte bevis med ja til tale hjelper ikke, og lyd lukker forbindelsen
+  w1.send({ t: 'bevis', b: await writePass('prove', { who: 'mor', name, voice: true }) }); await quiet(); assert.equal(w2.all.length, 0);
+  const loud = await walk(); loud.ws.send(new Uint8Array([1])); assert.equal(await loud.end, 4007); await quiet(); assert.ok(!w2.all.some((m) => m.t === 'lyd'));
+  // Hele laget kommer i samme rom, også når det er plass til bare noen av dem der de andre er
+  const three = await walk(); await quiet();
+  const team = await Promise.all([1, 2].map(() => walk('?lag=abcdefghijk1&n=2'))); await quiet();
+  assert.ok(team.some((p) => p.hei.who.some((o) => o.lag)), 'laget ser hverandre som lag'); assert.ok(team.every((p) => p.hei.who.length < 2), 'i et nytt rom');
+  team[0].send({ t: 'm', k: 'lag', d: { a: 'drar' } }); assert.equal((await team[1].next('m')).k, 'lag');
+  const four = await walk(); assert.equal(four.hei.who.length, 3, 'fyller opp det fulleste');
+  const five = await walk(); assert.equal(five.hei.who.length, 2, 'og så det neste');
+  // Blokkering: borte for hverandre med en gang, de andre merker ingenting, og det gjelder neste gang også
+  for (const p of [w1, w2, three, four]) p.all.length = 0;
+  w1.send({ t: 'sperr', seat: w2.hei.seat }); const cut = await w1.next('sperr'); assert.match(cut.key, /^[0-9a-z]{12}$/); assert.ok(isName(cut.name)); await w1.next('borte'); assert.equal((await w2.next('borte')).seat, w1.hei.seat);
+  w2.send({ t: 'p', n: 2, h: [1, 2, 3, 0, 0, 0, 1] }); await three.next('p'); await quiet(); assert.ok(!w1.all.some((m) => m.t === 'p')); assert.equal(w2.closed, null);
+  w1.ws.close(); await w1.end; await quiet(); const again = await walk(`?nr=${w1.hei.nr}&sperret=${cut.key}`); assert.equal(again.hei.nr, w1.hei.nr); assert.deepEqual(again.hei.name, w1.hei.name); assert.ok(!again.hei.who.some((o) => o.seat === w2.hei.seat), 'ser den ikke'); await quiet(); assert.ok(!w2.all.some((m) => m.t === 'inn'));
+  for (const p of [again, w2, three, four, five, ...team]) p.ws.close(); await quiet(); await quiet();
+  // Tre ulike spillere melder fra: ute i et døgn. Helt nye nummer teller ikke
+  const bad = await walk(`?nr=${await old()}`); const sent = reports.length;
+  const tell = async (nr) => { const p = await walk(nr ? `?nr=${nr}` : ''); p.send({ t: 'meld', seat: bad.hei.seat, why: 1 }); assert.equal((await p.next('meldt')).ok, true); p.ws.close(); await p.end; await quiet(); };
+  for (let i = 0; i < 3; i++) await tell(''); assert.equal(bad.closed, null, 'nye nummer teller ikke');
+  const twice = await old(); await tell(twice); await tell(twice); await tell(await old()); assert.equal(bad.closed, null, 'to er ikke nok'); await tell(await old()); assert.equal(await bad.end, 4010);
+  assert.equal(await join(`apen?nr=${bad.hei.nr}`).end, 4010); assert.equal(reports.length, sent + 7); assert.match(reports.at(-1).about, /^n[0-9a-f]{23}$/);
+  // Et falskt nummer blir til et nytt
+  const fake = await walk(`?nr=${bad.hei.nr.slice(0, -1)}x`); assert.notEqual(fake.hei.nr, bad.hei.nr); fake.ws.close();
+  assert.equal(await join('apen?land=GB').end, 4009, 'stengt i Storbritannia');
+  // Uten hemmeligheten er den stengt, og med et ord er den bare for dem som har det. De vanlige rommene går som før
+  await mf.dispose(); mf = make(10000, ''); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen').end, 4009); assert.equal(await join('apen?ord=').end, 4009); const plain = join('ny'); await plain.next('hei'); plain.ws.close();
+  await mf.dispose(); mf = make(10000, 'mangotre'); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen?ord=alle').end, 4009); (await walk('?ord=mangotre')).ws.close();
   // Fri gjetting stoppes
   await mf.dispose(); mf = make(5); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
   const ends = []; for (let i = 0; i < 9; i++) ends.push(await join(String(200000 + i)).end);
