@@ -168,6 +168,18 @@ async function clear(root, dir) {
   console.log(`Syn: ${bad ? 'noe dekker bildet eller sender deg hjem' : 'kroppen dekker ikke bildet, og ett skritt i portalen avslutter ingen runde'}`);
 }
 
+// Er du i tunnelen hele veien gjennom en portal, og er stedet klart når det blir lyst?
+async function through(root) {
+  const parts = [0, 1, 2, 3, 4, 5];
+  let bad = 0;
+  for (const s of await run(root, parts.map((part) => ['portaler', 'portaler.cjs', [part, parts.length, 'vr'], 420]))) {
+    if (/^GRØNT/m.test(s.text)) continue;
+    bad++;
+    for (const line of s.text.match(/^RØDT.*/gm) ?? [s.text.trim().slice(-200)]) stop('Portaler', line.replace(/^RØDT,? /, ''));
+  }
+  console.log(`Portaler: ${bad ? 'noe er ikke klart når du kommer fram' : 'tunnelen dekker hele veien, og stedet er klart når det blir lyst'}`);
+}
+
 (async () => {
   const start = Date.now();
   git('fetch', '-q', 'origin', 'main');
@@ -184,6 +196,7 @@ async function clear(root, dir) {
     await guided(tree(now));
     await reachable(tree(now));
     await clear(tree(now), out);
+    await through(tree(now));
     if (look.length) console.log(`SE PÅ ${out}/ark.jpg: ${look.join(', ')}`);
     fs.rmSync(path.join(STORE, 'tre'), { recursive: true, force: true });
     fs.writeFileSync(path.join(out, 'svar.json'), JSON.stringify({ now, before, tree: git('rev-parse', `${now}^{tree}`), red, look }, null, 1));
