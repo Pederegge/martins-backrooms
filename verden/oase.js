@@ -10,6 +10,7 @@ import { SkipHint } from './hopp.js';
 import { Cuddle } from './kos.js';
 import { friends } from './leder.js';
 import { gap } from './smaatt.js';
+import { Butterfly } from './sommerfugl.js';
 import { EYES } from './spill.js';
 import { Summit } from './toppen.js';
 import { outside } from './vakter.js';
@@ -46,6 +47,7 @@ export class Oasis {
     readyVoices(game);
     this.way = new Way(group);
     this.guide = new TourHelp(chapter);
+    this.butterfly = new Butterfly(game);
     this.company();
     this.mouse = (e) => { if (e.button === 0) this.clicks = e.type === 'mousedown'; }; // mange klikker for å gripe
     for (const name of ['mousedown', 'mouseup']) addEventListener(name, this.mouse);
@@ -97,10 +99,11 @@ export class Oasis {
       this.pace += (quick - this.pace) * Math.min(1, delta * 2);
       if (this.stop < TOP || this.flight) this.climb(delta);
     }
-    this.way.update(this.time, this.flight || this.stop < TOP ? this.stop - (this.flight ? 1 : 0) : TOP, game.head, this.swing?.end);
+    this.way.update(this.time, this.flight || this.stop < TOP ? this.stop - (this.flight ? 1 : 0) : TOP, game.head, this.swing?.end, this.summit?.walk);
     this.cuddle?.update(delta, this.mates);
     if (this.summit) this.summit.update(delta);
     else for (const m of this.mates) m.update(delta, game.head, this.lead(m));
+    this.butterfly.update(delta);
     this.veil(delta);
   }
 
@@ -425,6 +428,7 @@ export class Oasis {
     if (this.grabs) this.game.keys.delete('KeyV');
     this.hint.dispose();
     this.way.dispose();
+    this.butterfly.dispose();
     if (this.flight) this.game.stuck = false;
     this.game.wordsAt = undefined;
     this.guide.dispose();
