@@ -13,6 +13,8 @@ import { nextTo } from './veiviser.js';
 const DOOR = 3.4;             // så nær døra, i meter, er du når det begynner
 const [AHEAD, WAITS] = [4.4, 6.4]; // så langt foran deg løper han, og så langt foran stopper han og venter
 const [FAST, TOP, SLOW] = [3.9, 9, 1.6]; // meter i sekundet: som du løper, det meste han klarer, og når han er godt foran
+const CROWDS = 0.4;           // kommer du opp på siden av ham eller forbi, stopper han. Han løper aldri etter deg
+const [SKIPS, FURTHER] = [3.2, 14]; // og når han er ute av syne, står han så langt foran deg igjen, bak et hjørne om det finnes
 const GIVES = 5;              // står du stille så lenge, viser Mango vei i stedet
 const LOST = 20;              // er du så langt unna, begynner det på nytt der du er
 const LAST = 1;               // ruter foran porten, der han venter til du ser ham
@@ -29,6 +31,7 @@ export class Chase extends Taken {
     this.portal = portal;
     this.real = { gate: this.gate, out: this.out };
     this.steps = stepsFrom(bane, portal);
+    this.dry = stepsFrom(bane, portal, true); // veien utenom vannet
     this.door = lobby.gate.localToWorld(V(0, 0, 0));
     this.speed = this.idle = this.shut = 0;
     this.game.sound.prepare?.('sjimp-klynk2');
@@ -52,7 +55,7 @@ export class Chase extends Taken {
     let at = { x: Math.floor(from.x / CELL), y: Math.floor(from.z / CELL) };
     let last = -1;
     while (at && this.steps[cellIndex(at.x, at.y)] > 0) {
-      const open = nextTo(bane, this.steps, at);
+      const open = nextTo(bane, this.dry[cellIndex(at.x, at.y)] > 0 ? this.dry : this.steps, at);
       at = open.find((n) => n.turn === last) ?? open[0];
       if (!at) return null;
       last = at.turn;
@@ -83,6 +86,8 @@ export class Chase extends Taken {
     }
     this.group.visible = true;
     this.next('flykter');
+    this.way = undefined;
+    this.place(0); // ellers står han igjen ved porten, og er for langt unna
     const p = this.on(this.s);
     this.noise('sjimp-skrik', { x: p.x, y: EYES, z: p.z }, { level: 2.4, rate: 1.12, reach: 14 });
     sound.listen?.(3);
@@ -106,11 +111,23 @@ export class Chase extends Taken {
   follow({ x, z }) {
     let best = Infinity;
     let you = this.you;
-    for (let s = Math.max(0, this.you - 4); s <= Math.min(this.s, this.you + 6); s += 0.25) {
-      const far = gap(this.on(s), { x, z });
-      if (far < best) [best, you] = [far, s];
+    const { bane } = this.quest;
+    for (let s = Math.max(0, this.you - 4); s <= Math.min(this.end, this.you + 6); s += 0.25) {
+      const p = this.on(s);
+      const far = gap(p, { x, z });
+      if (far < best && (s <= this.s || !bane.wallsBetween(x, z, p.x, p.z))) [best, you] = [far, s];
     }
     this.you = you;
+  }
+
+  // Er du kommet forbi ham, og ser du ham ikke, er han foran deg igjen neste gang du ser ham.
+  overtaken() {
+    const { game: { head, forward: f }, quest: { bane }, gate } = this;
+    const seen = (p) => ((p.x - head.x) * f.x + (p.z - head.z) * f.z) / ((gap(p, head) || 1) * (Math.hypot(f.x, f.z) || 1)) > 0.2 && !bane.wallsBetween(head.x, head.z, p.x, p.z);
+    if (this.you < this.s - CROWDS || seen(gate)) return;
+    for (let s = this.you + SKIPS; s <= Math.min(this.end, this.you + FURTHER); s += 0.4) if (!seen(this.on(s))) { this.s = s; this.speed = FAST; return; }
+    // Du er framme før ham. Da går han inn i porten like foran deg.
+    if (this.end - this.you < SKIPS + 1 && this.idle > 0.4) this.s = this.end;
   }
 
   update(delta) {
@@ -130,11 +147,12 @@ export class Chase extends Taken {
     const was = this.you;
     this.follow(head);
     this.idle = this.you > was + 0.01 ? 0 : this.idle + delta;
+    this.overtaken();
     const ahead = this.s - this.you;
     const near = gap(head, this.gate);
     const last = this.s >= this.end;
     let wants = ahead > WAITS ? 0 : THREE.MathUtils.clamp(FAST + (AHEAD - ahead) * 1.7, SLOW, TOP);
-    if (last) wants = 0;
+    if (last || ahead < CROWDS) wants = 0; // du er kommet opp på siden av ham eller forbi
     this.speed += (wants - this.speed) * Math.min(1, delta * 6);
     this.s = Math.min(this.end, this.s + this.speed * delta);
     if (last && near < WAITS && !quest.bane.wallsBetween(head.x, head.z, this.gate.x, this.gate.z)) { this.leap(); return; }
@@ -149,7 +167,9 @@ export class Chase extends Taken {
     const [p, on] = [this.on(this.s), this.on(this.s + 0.9)];
     const way = Math.atan2(on.x - p.x, on.z - p.z);
     if (gap(p, on) > 0.05) this.way = this.way === undefined ? way : this.way + Math.atan2(Math.sin(way - this.way), Math.cos(way - this.way)) * Math.min(1, delta * 8);
-    this.gate = p.setY(bane.groundAt(p.x, p.z));
+    const deep = bane.depthAt(Math.floor(p.x / CELL), Math.floor(p.z / CELL));
+    this.sunk = (this.sunk ?? 0) + (Math.min(deep, 0.9) - (this.sunk ?? 0)) * Math.min(1, delta * 9); // må han uti, vasser han
+    this.gate = p.setY(bane.groundAt(p.x, p.z) - this.sunk);
     this.out = { x: -Math.sin(this.way ?? 0), z: -Math.cos(this.way ?? 0) };
     this.far = 0;
     if (this.speed > 0.5) this.guard.play('Jakt', { speed: Math.max(0.6, this.speed / 2.6) }); else this.guard.play('Stå');

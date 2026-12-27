@@ -265,10 +265,31 @@ const FILMS = {
 };
 
 // Øya langt ute, med et lys som blinker.
+const DEEP = 16; // så langt ned i havet går den
 function isle(x, z) {
   const group = new THREE.Group();
-  const rock = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#5b5550', fog: false }));
-  rock.scale.set(26, 7, 6);
+  // Land som går ned i havet. Foten må langt under vannet, ellers svever øya over horisonten som et romskip.
+  const [stone, leaf] = ['#7d7269', '#5a5b4c'].map((color) => new THREE.MeshBasicMaterial({ color, fog: false }));
+  const hill = (px, wide, tall) => {
+    const rock = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), stone);
+    const p = rock.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) { const n = 1 + 0.07 * Math.sin(p.getX(i) * 11 + px) + 0.05 * Math.sin(p.getX(i) * 23 + 2 * px); p.setY(i, p.getY(i) * n); }
+    rock.scale.set(wide, tall + DEEP, wide * 0.4);
+    rock.position.set(px, -DEEP, 0);
+    group.add(rock);
+  };
+  hill(-9, 26, 9); hill(8, 22, 14); hill(20, 17, 6);
+  // Palmer, så du ser at det er en øy.
+  for (const [px, y, tall, lean] of [[-22, 2, 7, -0.2], [-16, 5, 8, 0.12], [-6, 7, 6, -0.1], [18, 6, 8, 0.2], [24, 2, 6, -0.12]]) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, tall, 5).translate(0, tall / 2, 0), stone);
+    trunk.position.set(px, y, 3); trunk.rotation.z = lean;
+    for (let i = 0; i < 7; i++) {
+      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 4.2, 4).translate(0, 2.1, 0), leaf);
+      frond.position.y = tall; frond.scale.z = 0.3; frond.rotation.z = -2.1 + i * 0.7;
+      trunk.add(frond);
+    }
+    group.add(trunk);
+  }
   const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
   const pen = c.getContext('2d');
   const glow = pen.createRadialGradient(32, 32, 1, 32, 32, 31);
@@ -276,8 +297,8 @@ function isle(x, z) {
   pen.fillStyle = glow; pen.fillRect(0, 0, 64, 64);
   const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   lamp.scale.setScalar(11);
-  lamp.position.set(4, 9, 0);
-  group.add(rock, lamp);
+  lamp.position.set(9, 13.5, 4);
+  group.add(lamp);
   group.position.set(x, -0.5, z);
   group.userData.lamp = lamp;
   return group;

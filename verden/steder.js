@@ -7,7 +7,7 @@ const MOVES = ['bit', 'evne', 'liv', 'sverddel', 'perle', 'celle'];
 const STEADY = ['portal', 'monster', 'perle', 'base', 'pod', 'sverd', 'tank', 'hologram', 'ild', 'start', 'speil', 'bobler'];
 
 // Hvor mange ruter er det å gå fra start? Hemmelige vegger, hull og stengte dører teller som tett, så alt som får et tall her, kan nås.
-export function stepsFrom(bane, start) {
+export function stepsFrom(bane, start, dry = false) {
   const steps = new Int16Array(SIZE * SIZE).fill(-1);
   const queue = [[start.x, start.y]];
   const tanks = new Set(bane.things.filter((t) => t.type === 'tank').map((t) => cellIndex(t.x, t.y))); // de fyller hele ruta
@@ -16,6 +16,7 @@ export function stepsFrom(bane, start) {
     for (const [dx, dy] of SIDES) {
       const [nx, ny] = [x + dx, y + dy];
       if (!bane.floorAt(nx, ny) || bane.holeAt(nx, ny) || tanks.has(cellIndex(nx, ny)) || steps[cellIndex(nx, ny)] >= 0) continue;
+      if (dry && bane.waterAt(nx, ny)) continue;
       if (bane.edge(dx !== 0, Math.max(x, nx), Math.max(y, ny))) continue;
       steps[cellIndex(nx, ny)] = steps[cellIndex(x, y)] + 1;
       queue.push([nx, ny]);

@@ -107,8 +107,9 @@ export class Water {
     const { head, bane, arms } = game;
     this.quiet -= delta;
     this.time += delta;
-    const wading = bane.waterAt(Math.floor(head.x / CELL), Math.floor(head.z / CELL));
-    const surface = (bane.groundAt?.(head.x, head.z) ?? 0) + SURFACE;
+    const tide = bane.tide?.(head.x, head.z) ?? null; // høyden på sjøen ved en strand, der bunnen er en vanlig bakke
+    const wading = bane.waterAt(Math.floor(head.x / CELL), Math.floor(head.z / CELL)) || Number(tide !== null && game.low < tide - 0.05);
+    const surface = tide ?? (bane.groundAt?.(head.x, head.z) ?? 0) + SURFACE;
     const deep = wading > 1;
     const down = game.inVR ? arms.velocity.y : ((game.low - (this.low ?? game.low)) / delta);
     this.low = game.low;
@@ -139,8 +140,9 @@ export class Water {
       const p = h.position;
       const was = (this.palms ??= {})[side];
       const now = this.palms[side] = { at: p.clone(), wait: Math.max(0, (was?.wait ?? 0) - delta) };
-      if (!was || !game.bane.waterAt(Math.floor(p.x / CELL), Math.floor(p.z / CELL))) continue;
-      const surface = (game.bane.groundAt?.(p.x, p.z) ?? 0) + SURFACE;
+      const tide = game.bane.tide?.(p.x, p.z) ?? null;
+      if (!was || (tide === null && !game.bane.waterAt(Math.floor(p.x / CELL), Math.floor(p.z / CELL)))) continue;
+      const surface = tide ?? (game.bane.groundAt?.(p.x, p.z) ?? 0) + SURFACE;
       const speed = p.clone().sub(was.at).divideScalar(delta);
       if (speed.length() > 25 || now.wait > 0) continue;
       if (this.under) { // bobler etter hånden når du svømmer
