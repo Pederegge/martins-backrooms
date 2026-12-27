@@ -5,7 +5,8 @@ import { CELL, cellIndex } from '../verden/bane.js';
 import { EYES } from '../verden/spill.js';
 import { Light } from '../verden/lys.js';
 import { dropFigure, loadFigure } from './figur.js';
-import { apeFile, goingTo } from './valgt.js';
+import { apeFile } from './valgt.js';
+import { Cast } from '../verden/figurer.js';
 import { PowerHelp } from '../verden/evnehjelp.js';
 import { ClimbMarks } from '../verden/klatremerker.js';
 import { KeyShow } from '../verden/knappvis.js';
@@ -42,7 +43,7 @@ import { LITTLE } from './yngel.js';
 
 const RED = 0.6;          // hvor rødt et monster i arenaen lyser rett før det slår
 const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
-const COSTUMES = { ...FIGURES, vakt: './figurer/vakt-lett.glb', titan: './figurer/titan-lett.glb' }; // de du kan være
+const COSTUMES = { ...FIGURES, vakt: './figurer/vakt-lett.glb', titan: './figurer/titan-lett.glb', bamsejeger: './figurer/bamse-2.glb' }; // de du kan være
 const GIANT = './figurer/romvesen-2.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
@@ -198,7 +199,9 @@ export class HuntGame extends FightGame {
 
   async open(bane) {
     const far = bane.things.some((t) => t.type === 'romvesen');
-    goingTo(bane.key);
+    this.cast ??= new Cast(this);
+    this.cast.before(bane.key, this.travelling?.target); // hvem du er der, se figurer.js
+    const own = apeFile();
     const danger = bane.settings.danger ?? 0;
     const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y) && t.kind !== 'aal').slice(0, MONSTERS[bane.key] ?? MOST);
     const sea = bane.sea; // i havet er det bare ålen
@@ -210,7 +213,7 @@ export class HuntGame extends FightGame {
     const eel = Eel.kindFor(bane);
     const { travelling } = this;
     const bears = !bane.friendly && Bears.livesOn(bane);
-    const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([apeFile(), ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL[eel], bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
+    const [player, giant, giantArm, eelFile, bearFile, ...figures] = await Promise.all([own, ...(far ? [GIANT, GIANT_ARM] : [null, null]), eel && EEL[eel], bears && BEAR, ...kinds.map((k) => FIGURES[k])].map((path) => path && loadFigure(path)));
     const files = Object.fromEntries(kinds.map((k, i) => [k, figures[i]]));
     this.moves = fighting ? await Promise.all(MOVES.map(loadFigure)) : null;
     if (this.travelling !== travelling) throw new Error('It took too long.'); // du er alt sendt tilbake
@@ -248,6 +251,7 @@ export class HuntGame extends FightGame {
     for (const m of this.monsters) { m.onArmour = (...how) => this.crack(...how); m.onFall = (o) => this.thud(o); m.onShield = (...how) => this.clang(...how); }
     if (this.arena || bane.friendly) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
+    this.apePath = own;
     this.figureLight = light;
     this.scene.add(this.me.root, ...this.monsters.map((m) => m.root));
     this.giants = far ? new Shadows(giant, giantArm, light, bane, this.sound.master, this.context, {
@@ -302,6 +306,7 @@ export class HuntGame extends FightGame {
     Object.assign(me, { turn: old.turn, last: old.last, speed: old.speed });
     me.root.visible = old.root.visible;
     this.me = me;
+    this.apePath = path;
     this.scene.add(me.root);
     old.dispose();
     // Bildene til den forrige tar plass på skjermkortet. De lastes opp igjen hvis du velger den på nytt.
@@ -609,7 +614,10 @@ export class HuntGame extends FightGame {
     this.skills.how = this.inVR ? 'A' : 'F'; // se pressUse
     if (!this.light) this.skills.update(delta);
 
-    const speed = this.skills.active('fart') ? 1.7 : this.quest?.chapter?.speed ?? 1;
+    this.cast?.update(delta);
+    const { body } = this.cast ?? {};
+    const speed = this.skills.active('fart') ? 1.7 : this.quest?.chapter?.speed ?? body?.speed ?? 1;
+    this.arms.spring = body?.jump ?? 1;
     this.arms.boost = speed;
     this.big += ((this.skills.active('armer') ? 2.1 : 1) - this.big) * Math.min(1, delta * 6);
     this.me.ghost(this.skills.active('usynlig'));
@@ -618,7 +626,7 @@ export class HuntGame extends FightGame {
     this.me.pressing = this.inVR ? Object.fromEntries(['L', 'R'].filter((s) => this.arms.hands[s].touch).map((s) => [s, this.arms.hands[s].trunk || this.arms.hands[s].over ? 0.5 : 0.03])) : null;
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands, big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
     if (this.inVR) this.kite.strap(this.me.forearm('L'), hands.L, this.camera, Math.sqrt(this.big));
-    this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, on: !trip && !scare && (this.disguised || ['lobby', 'bak'].includes(this.quest?.lobby?.where())) });
+    this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, on: !trip && !scare && (this.disguised || this.cast?.on) });
     this.effects.update(this.light ? 0 : delta, { skills: this.skills, head: this.head, forward: this.forward, floor: this.bane.groundAt?.(this.head.x, this.head.z) ?? 0, inVR: this.inVR, plunge: this.rushing, output: this.sound?.master, calm: Boolean(scare || trip || this.light) });
     this.wearBracelet(delta, hands);
     this.showPanel();

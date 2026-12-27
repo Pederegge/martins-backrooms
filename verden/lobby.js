@@ -26,6 +26,7 @@ import { crown } from './samling.js';
 import { BLOCKS, SofaCorner } from './sofakrok.js';
 import { MONSTERS, nameOf } from './slagene.js';
 import { leads } from './toppliste.js';
+import { Mirror } from './speil.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
 import { roll } from './smaatt.js';
@@ -33,11 +34,7 @@ import { Shutters } from './stengt.js';
 
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
-const HALF = [CELL / 2, HEIGHT / 2]; // speilet dekker hele ruta
-const NEAR = 9;                // så langt unna virker speilet
 const FAR = 22;                // lenger unna er det alltid vegger imellom
-const STARE = 7;               // sekunder foran speilet før du ikke er alene i det
-const GHOST = 2.4;             // og så lenge står det der
 const WIDE = [-3, 5];           // lobbyens to langvegger
 const DEEP = 12;               // og veggen i den andre enden
 const HALLWAY = -10;           // så langt går gangen bak speilet
@@ -105,136 +102,6 @@ export function axeMesh() {
   const axe = new THREE.Group();
   axe.add(...kit.meshes());
   return axe;
-}
-
-const WHOLE = 14;         // så langt unna ser du det, i meter. Det er hele rommet
-const [CLOSE, SMOOTH, SPARE] = [2.6, 69, 15000]; // meter, bilder i sekundet og millisekunder, se reflect()
-
-// Et speil som virker. Rommet tegnes én gang til, sett fra den andre siden, til et lite bilde.
-class Mirror {
-  // room er gruppen alt i lobbyen ligger i. Speilet henger i veggen der z er null.
-  constructor(room) {
-    this.room = room;
-    this.centre = new THREE.Vector3(0, HALF[1], 0.1);
-    this.mask = null;     // slaget du er, hvis du har valgt et monster på tavla
-    this.target = new THREE.WebGLRenderTarget(864, 1080, { samples: 4 });
-    this.target.texture.colorSpace = THREE.SRGBColorSpace;
-    this.target.texture.internalFormat = 'RGBA8';
-    this.target.isXRRenderTarget = true; // samme fargeregning som ellers, så ingen programmer lages på nytt
-    this.camera = new THREE.PerspectiveCamera();
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(HALF[0] * 2, HALF[1] * 2), new THREE.ShaderMaterial({
-      uniforms: { ...look.shared, uMap: { value: this.target.texture } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D uMap, uNoise; varying vec2 vUv;
-        void main() {
-          vec3 c = pow(texture2D(uMap, vec2(1.0 - vUv.x, vUv.y)).rgb, vec3(2.2));
-          float old = smoothstep(0.5, 0.8, texture2D(uNoise, vUv * vec2(0.7, 0.9)).r + 0.35 * smoothstep(0.32, 0.5, max(abs(vUv.x - 0.5), abs(vUv.y - 0.5))));
-          c = c * vec3(1.16, 1.2, 1.18) * (1.0 - 0.45 * old) + vec3(0.004, 0.006, 0.006);
-          gl_FragColor = vec4(c, 1.0);
-          #include <colorspace_fragment>
-        }`,
-    }));
-    this.mesh.position.copy(this.centre);
-    this.turn = 0;
-    this.stared = 0;
-    this.ghost = 0;
-  }
-
-  // Hodet og blikket, målt fra speilet.
-  look(game) {
-    const { room } = this;
-    const eye = room.worldToLocal(game.head.clone());
-    const gaze = game.forward.clone().applyQuaternion(room.quaternion.clone().invert());
-    return { eye, gaze, away: eye.z - this.centre.z };
-  }
-
-  // Ser du mot speilet, og er du på riktig side av det?
-  seen(game) {
-    const { eye, gaze, away } = this.look(game);
-    return away >= 0.06 && away <= WHOLE && gaze.z < 0.5 && Math.abs(eye.x) < 5.5;
-  }
-
-  watch(delta, game) {
-    if (this.ghost > 0) this.ghost -= delta;
-    const { gaze, away } = this.look(game);
-    const straight = this.seen(game) && gaze.z < -0.75 && away < 5;
-    if (!straight || this.stared > STARE) return;
-    this.stared += delta;
-    if (this.stared > STARE) {
-      this.ghost = GHOST;
-      game.sound.once('pust');
-    }
-  }
-
-  reflect(game) {
-    this.turn++;
-    if (!this.seen(game)) return;
-    // Langt unna er noen få bilder i sekundet nok, men det skal aldri stå stille med et gammelt bilde.
-    const { away } = this.look(game);
-    if (away > NEAR && this.turn % 6) return;
-    // Står du foran det, tegnes det i hvert bilde, så du følger med uten å hakke. Klarer ikke brillene det, blir det annethvert en stund.
-    if (game.inVR) {
-      const now = performance.now();
-      if (game.fps && game.fps < SMOOTH) this.spare = now + SPARE;
-      if (this.turn % 2 && (this.spare > now || away > CLOSE)) return;
-    }
-    const { centre, camera, target, room } = this;
-    const { renderer, scene, head } = game;
-    const { eye } = this.look(game);
-    room.localToWorld(camera.position.set(eye.x, eye.y, centre.z - away));
-    camera.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.PI + room.rotation.y);
-    camera.updateMatrixWorld(true);
-    // Utsnittet er nøyaktig speilet, sett skrått fra der du står.
-    const side = eye.x;
-    const up = centre.y - eye.y;
-    camera.projectionMatrix.makePerspective(side - HALF[0], side + HALF[0], up + HALF[1], up - HALF[1], away, away + 15);
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    // Speilet viser hodet ditt, men ikke tekst og slør foran øynene.
-    const faces = (game.me?.figure.meshes ?? []).filter((m) => m.name.startsWith('Hodet'));
-    const off = [game.veil, game.words, game.note, game.curtain, game.text, game.quest.panel, game.skills?.panel, game.quest.finale?.lids, game.meter?.board, game.mate?.front, this.mesh].filter((o) => o?.visible);
-    for (const o of off) o.visible = false;
-    for (const m of faces) m.visible = true;
-    const back = [];
-    if (game.disguise?.on) {
-      game.disguise.show();
-      back.push(() => game.disguise.back());
-    }
-    const visitor = this.ghost > 0 && game.monsters?.[0];
-    if (visitor) back.push(this.stand(visitor, room.localToWorld(new THREE.Vector3(eye.x + 0.65, 0, eye.z + 1)), room.rotation.y + Math.PI - 0.3));
-    if (game.tag?.on) { game.tag.show(head, camera, true); back.push(() => game.tag.hide()); }
-    const { enabled } = renderer.xr;
-    const before = renderer.getRenderTarget();
-    renderer.xr.enabled = false;
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
-    renderer.setRenderTarget(before);
-    renderer.xr.enabled = enabled;
-    for (const o of off) o.visible = true;
-    for (const m of faces) m.visible = false;
-    for (const restore of back) restore();
-  }
-
-  // Stiller et monster et sted i speilbildet, og bare der. Svarer med det som setter det tilbake.
-  stand({ root, figure }, { x, z }, turn) {
-    const { uHazeMix, uTorch } = figure.uniforms;
-    const kept = [root.visible, root.position.clone(), root.rotation.clone(), uHazeMix.value, uTorch.value, figure.meshes.map((m) => m.visible)];
-    root.visible = true;
-    root.position.set(x, 0, z);
-    root.rotation.set(0, turn, 0);
-    uHazeMix.value = 0;
-    uTorch.value = 0.9;
-    for (const m of figure.meshes) m.visible = true;
-    return () => {
-      root.visible = kept[0];
-      root.position.copy(kept[1]);
-      root.rotation.copy(kept[2]);
-      uHazeMix.value = kept[3];
-      uTorch.value = kept[4];
-      figure.meshes.forEach((m, k) => { m.visible = kept[5][k]; });
-    };
-  }
-
-  dispose() { this.target.dispose(); }
 }
 
 // De små skjermene. Heltallet i uv.x sier hva de viser: 0 støy, 1 et øye, 2 en gang der noe kommer, 3 en puls, 4 lamper på et skap.
@@ -317,7 +184,7 @@ export class Lobby {
     this.redMetal = look.prop('#5a5f62', { light: RED, shine: 0.7 });
     this.redDark = look.prop('#23272a', { light: RED, shine: 0.6 });
     this.screens = monitors();
-    this.mirror = new Mirror(this.group);
+    this.mirror = new Mirror(this.group, { haunted: true });
     this.group.add(this.mirror.mesh);
     const kit = new Kit();
     this.frame();
