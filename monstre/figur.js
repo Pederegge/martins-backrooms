@@ -103,9 +103,9 @@ export function litMaterial(from, common, extra = null) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform vec3 uNeck;\nattribute float head;\nvarying float vHead;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform float uMine;\nuniform vec3 uNeck;\nattribute float head;\nattribute float arm;\nvarying float vHead;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
       // Er hodet borte, samles alt i det i halsen, og den lukker seg.
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;\nvHead = head;\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;\nvHead = head;\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;\nif (uMine > 0.0) vCut = arm - 1.0;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         #ifndef USE_SKINNING
           vec3 transformedNormal = normalMatrix * normal; // det figuren holder i, har ikke egne knokler
@@ -125,6 +125,7 @@ export function litMaterial(from, common, extra = null) {
           if (!gl_FrontFacing) discard;
           float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           if (length(vView) < uMine * (1.0 + 0.45 * grain)) discard;
+          if (-vCut > 0.2 + 0.12 * grain) discard; // armen slutter jevnt ved skulderen
         }
         vec3 wN = normalize(vWn), six = vSix;
         ${SKIN}

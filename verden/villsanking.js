@@ -128,6 +128,28 @@ const spot = (n) => `${n.x.toFixed(1)} ${n.z.toFixed(1)}`;
 const timber = () => [...TREES.filter((t) => !t.ring), ...PALMS.map((p) => ({ ...p, r: 0.2 })), ...HOMES.map(([i, j, r]) => ({ x: GLADE.x + i * GLADE.tile, z: GLADE.z + j * GLADE.tile, r }))]
   .map(({ x, z, r }) => ({ kind: TIMBER, x, z, y: ground.at(x, z), size: r * 1.3, left: KINDS[TIMBER].hits, loads: LOADS, up: 1, shaken: -9, gone: 0 }));
 
+// Klubba og spydet, med neven i origo og spissen oppover y. Vennene ser dem også, se ihaanden.js.
+export function clubShape(p) {
+  p.tube([0, -0.12, 0], [0, 0.62, 0], 0.021, [1.25, 1.1, 0.6], 9);
+  for (const y of [0.02, 0.24, 0.4]) p.rod([0, y, 0], [0, y + 0.02, 0], 0.025, [0.7, 0.6, 0.3], 8);
+  const g = new THREE.IcosahedronGeometry(0.1, 2);
+  const at = g.attributes.position;
+  for (let i = 0; i < at.count; i++) { const k = 1 + 0.12 * Math.sin(at.getX(i) * 31) * Math.cos(at.getY(i) * 27); at.setXYZ(i, at.getX(i) * k * 1.45, at.getY(i) * k * 0.8, at.getZ(i) * k * 0.72); }
+  g.computeVertexNormals();
+  p.add(g, new THREE.Matrix4().makeTranslation(0, HEAD, 0), [0.62, 0.66, 0.7], 0.6);
+  for (const s of [-1, 1]) p.tube([s * 0.045, HEAD - 0.075, 0.05 * s], [s * -0.045, HEAD + 0.085, 0.055 * s], 0.014, [1.6, 1.25, 0.7], 6);
+  for (const y of [HEAD - 0.1, HEAD + 0.085]) p.tube([0, y, 0], [0, y + 0.03, 0], 0.034, [1.6, 1.25, 0.7], 8);
+}
+
+export function spearShape(p) {
+  p.tube([0, -0.55, 0], [0, POINT - 0.14, 0], 0.019, [1.25, 1.1, 0.6], 9);
+  for (const y of [-0.4, -0.1, 0.2, 0.5]) p.rod([0, y, 0], [0, y + 0.02, 0], 0.023, [0.7, 0.6, 0.3], 8);
+  p.add(new THREE.ConeGeometry(0.052, 0.3, 4), new THREE.Matrix4().makeScale(1, 1, 0.42).setPosition(0, POINT, 0), [0.62, 0.66, 0.7], 0.6);
+  for (const y of [POINT - 0.22, POINT - 0.17]) p.tube([0, y, 0], [0, y + 0.035, 0], 0.03, [1.6, 1.25, 0.7], 8);
+  // Fjærene ved spissen.
+  for (const [a, c] of [[0.5, [2.2, 0.5, 0.25]], [2.6, [0.35, 1.2, 1.9]], [4.7, [2.4, 1.8, 0.35]]]) p.add(new THREE.ConeGeometry(0.02, 0.17, 5).rotateX(Math.PI), new THREE.Matrix4().makeTranslation(Math.cos(a) * 0.035, POINT - 0.3, Math.sin(a) * 0.035), c, 0.05);
+}
+
 // --- Det man har ---
 
 export class Stuff {
@@ -204,15 +226,7 @@ export class Gathering {
 
   club() {
     const p = new Pile();
-    p.tube([0, -0.12, 0], [0, 0.62, 0], 0.021, [1.25, 1.1, 0.6], 9);
-    for (const y of [0.02, 0.24, 0.4]) p.rod([0, y, 0], [0, y + 0.02, 0], 0.025, [0.7, 0.6, 0.3], 8);
-    const g = new THREE.IcosahedronGeometry(0.1, 2);
-    const at = g.attributes.position;
-    for (let i = 0; i < at.count; i++) { const k = 1 + 0.12 * Math.sin(at.getX(i) * 31) * Math.cos(at.getY(i) * 27); at.setXYZ(i, at.getX(i) * k * 1.45, at.getY(i) * k * 0.8, at.getZ(i) * k * 0.72); }
-    g.computeVertexNormals();
-    p.add(g, new THREE.Matrix4().makeTranslation(0, HEAD, 0), [0.62, 0.66, 0.7], 0.6);
-    for (const s of [-1, 1]) p.tube([s * 0.045, HEAD - 0.075, 0.05 * s], [s * -0.045, HEAD + 0.085, 0.055 * s], 0.014, [1.6, 1.25, 0.7], 6);
-    for (const y of [HEAD - 0.1, HEAD + 0.085]) p.tube([0, y, 0], [0, y + 0.03, 0], 0.034, [1.6, 1.25, 0.7], 8);
+    clubShape(p);
     const mesh = p.mesh(rich(grit(this.bane.scenery.plank, { pale: 0.9, bright: 2.5 }), { relief: 0.015, moss: 0, worn: 0.3 }));
     mesh.visible = false;
     return mesh;
@@ -230,12 +244,7 @@ export class Gathering {
 
   spear() {
     const p = new Pile();
-    p.tube([0, -0.55, 0], [0, POINT - 0.14, 0], 0.019, [1.25, 1.1, 0.6], 9);
-    for (const y of [-0.4, -0.1, 0.2, 0.5]) p.rod([0, y, 0], [0, y + 0.02, 0], 0.023, [0.7, 0.6, 0.3], 8);
-    p.add(new THREE.ConeGeometry(0.052, 0.3, 4), new THREE.Matrix4().makeScale(1, 1, 0.42).setPosition(0, POINT, 0), [0.62, 0.66, 0.7], 0.6);
-    for (const y of [POINT - 0.22, POINT - 0.17]) p.tube([0, y, 0], [0, y + 0.035, 0], 0.03, [1.6, 1.25, 0.7], 8);
-    // Fjærene ved spissen.
-    for (const [a, c] of [[0.5, [2.2, 0.5, 0.25]], [2.6, [0.35, 1.2, 1.9]], [4.7, [2.4, 1.8, 0.35]]]) p.add(new THREE.ConeGeometry(0.02, 0.17, 5).rotateX(Math.PI), new THREE.Matrix4().makeTranslation(Math.cos(a) * 0.035, POINT - 0.3, Math.sin(a) * 0.035), c, 0.05);
+    spearShape(p);
     const mesh = p.mesh(rich(grit(this.bane.scenery.plank, { pale: 0.9, bright: 2.5 }), { relief: 0.015, moss: 0, worn: 0.3 }));
     mesh.visible = false;
     return mesh;

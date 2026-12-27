@@ -53,7 +53,7 @@ async function buildRoom() {
       if (!r.ok) throw new Error('fant ikke room.json');
       return r.json();
     }),
-    loadTexture('wallpaper'),
+    loadTexture('wallpaper-leaf'),
     loadTexture('carpet'),
     loadTexture('ceiling'),
     loadTexture('lamp'),

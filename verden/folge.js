@@ -217,6 +217,8 @@ export class Companion {
     this.seen = { value: new THREE.Vector4(9999, 9999, 9999, 0) }; // hvor langt hver linje er skrevet, og hvor den første begynner
     this.span = { value: new THREE.Vector2() };
     this.queue = [];    // beskjeder som venter
+    this.box = [0.45, 0.08];
+    this.perch = [-0.35, 0.08];
     this.busy = 0;      // så lenge er den opptatt med det den sier
     this.out = 0;       // fra 0 på skulderen til 1 på bobla
     this.time = 0;
@@ -367,6 +369,7 @@ export class Companion {
     const wide = Math.max(...widths) * squeeze + 84;
     const tall = Math.min(TALL - 10, lines.length * LINE + 26);
     const [left, top] = [(WIDE - wide) / 2, (TALL - tall) / 2];
+    this.box = [(wide / 2 / WIDE) * 1.1, (tall / 2 / TALL) * 0.275]; // halve bredden og høyden i meter, se plass.js
     pen.fillStyle = `rgba(${PLATE.join(', ')}, ${mine ? 0.82 : 0.5})`;
     pen.beginPath();
     pen.roundRect(left, top, wide, tall, mine ? 34 : tall / 2);
@@ -602,7 +605,7 @@ export class Companion {
     if (this.caged) { this.sitIn(delta); return; }
     const cast = !game.scare && !game.quest?.finale?.alone && !(trip && trip.kind !== 'slutt' && !game.note.visible);
     const lead = this.target(note);
-    const speaks = this.who === 'fugl' && note.visible && !this.aloft && game.noteLeft > FLIGHT * 0.6;
+    const speaks = this.who === 'fugl' && note.visible && !this.aloft && !game.seated && game.noteLeft > FLIGHT * 0.6;
     this.out = clamp(this.out + (speaks ? delta : -delta) / FLIGHT, 0, 1);
     // På skulderen sitter den bare når du styrer deg selv, og ikke når du er gjort om til en ting.
     const rests = !trip || Boolean(trip.free);

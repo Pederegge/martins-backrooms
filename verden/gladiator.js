@@ -52,21 +52,22 @@ const LATER = ['sagmann', 'mutant', 'sag', 'stor', 'spytter', 'kriger', 'hornet'
 // Bossene på bølge 5, 10, 15 og så videre, og figuren hver av dem trenger. Etterpå er det tilfeldig hvem av de vanskeligste som kommer.
 // blows er hvor mange slag de tåler. titan og kraken er for store til å være vanlige monstre, og har egne filer, se HUGE.
 // På bølge 10 og 15 kommer de to største. Den du ikke møtte sist, kommer først, se chiefOf.
+const GUNMAN = 'miniboss'; // han skyter med blasteren du får. Han er bygget av den med saga, så han trenger ingen egen kropp
 const CHIEFS = [
-  { kind: 'golemboss', blows: 11 }, null, null, { kind: 'krabbeboss', blows: 17 }, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'flaggermusboss', blows: 27 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 80 }, { kind: 'kraken', blows: 66 },
+  { kind: GUNMAN, blows: TOUGH[0] + TOUGH[1] }, null, null, { kind: 'golemboss', blows: 16 }, { kind: 'krabbeboss', blows: 17 }, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'flaggermusboss', blows: 27 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 80 }, { kind: 'kraken', blows: 66 },
 ];
 const BIGGEST = { titan: [46, 54], kraken: [36, 44] }; // slagene de tåler på bølge 10 og på bølge 15
 const MET = 'apeduction.sistekjempe';
 export const HUGE = { titan: Colossus, kraken: Deep };
 const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'krabbe', 'flaggermus', 'romvesen'];
-// Premiene etter de første bølgene. Etterpå er det liv og evner annenhver gang.
-const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'blaster', 'sverddel', 'evne', 'liv', 'evne', 'sverddel', 'liv', 'evne', 'sverddel', 'evne', 'liv', 'sverddel'];
+// Premiene etter de første bølgene. Blasteren kommer fra skytteren på bølge 5, se disarm. Etterpå er det liv og evner annenhver gang.
+const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'evne', 'sverddel', 'evne', 'liv', 'evne', 'sverddel', 'liv', 'evne', 'sverddel', 'evne', 'liv', 'sverddel'];
 const BOW = [6, 0.1]; // fra denne bølgen kan buen være premien, og så ofte. Høyst én gang i hver kamp
 const SHIELDS = [2, 4, 7, 9]; // etter disse bølgene ligger skjoldet, og så en ny del til det, ved siden av premien. Aldri samtidig med en sverddel. De ligger der til du tar dem
 const ROCKET = 6; // og en bazooka med fire raketter så ofte
 const HINTS = {
   sverddel: 'Take the sword part.', evne: 'Take the power card.', liv: 'An extra life!',
-  blaster: 'Take his blaster.', bue: 'Take the bow!',
+  blaster: 'He dropped his\nblaster. Take it!', bue: 'Take the bow!',
 };
 
 // Hvor farlig det er, fra 0 og oppover. Monstrene blir fortere og mer utholdende av det.
@@ -79,20 +80,20 @@ export function paceOf(wave) {
   return { windup: 0.95 - 0.27 * k, pause: 0.45 - 0.3 * k, together: 1 + (wave >= DOUBLE) + (wave >= TRIPLE), firm: 1 + 0.9 * k, tricks: wave >= TRICKY, steady: wave < STEADY || (wave % BOSS === 0 && wave < HARD) ? 0 : 1 };
 }
 
-// Hvem som er sjefen på denne bølgen. bodies er kroppene som er hentet. Mangler den, kommer den gamle med blasteren.
+// Hvem som er sjefen på denne bølgen. bodies er kroppene som er hentet. Mangler den, kommer skytteren.
 export function chiefOf(wave, bodies, random = Math.random, met = 'titan') {
   const nth = wave / BOSS - 1;
   const first = met === 'kraken' ? 'titan' : 'kraken';
   const giant = nth === 1 ? first : nth === 2 ? (first === 'titan' ? 'kraken' : 'titan') : null;
-  const chief = giant ? { kind: giant, blows: BIGGEST[giant][nth - 1] } : CHIEFS[nth] ?? CHIEFS[5 + Math.floor(random() * (CHIEFS.length - 5))];
+  const chief = giant ? { kind: giant, blows: BIGGEST[giant][nth - 1] } : CHIEFS[nth] ?? CHIEFS[6 + Math.floor(random() * (CHIEFS.length - 6))];
   if (chief.kind in HUGE && !bodies.has(chief.kind)) return chiefOf(wave + BOSS, bodies, random, met);
-  return bodies.has(KINDS[chief.kind]?.figure ?? chief.kind) ? chief : { kind: 'miniboss', blows: TOUGH[0] + TOUGH[1] * (nth + 1) };
+  return bodies.has(KINDS[chief.kind]?.figure ?? chief.kind) ? chief : { kind: GUNMAN, blows: TOUGH[0] + TOUGH[1] * (nth + 1) };
 }
 
 // Fiendene i en bølge, i den rekkefølgen de kommer. To like kommer sjelden etter hverandre, og bossen kommer sist.
 // ready er slagene som er hentet.
-export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES)), chief = 'miniboss', more = MORE) {
-  const boss = wave % BOSS === 0 && (chief !== 'miniboss' || ready.has('sag')); // miniboss er bygget av den med saga
+export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES)), chief = GUNMAN, more = MORE) {
+  const boss = wave % BOSS === 0 && (chief !== GUNMAN || ready.has('sag')); // miniboss er bygget av den med saga
   let left = (3 + 1.8 * (wave - 1)) * more;
   const kinds = [];
   if (boss) left = (2.5 * (wave / BOSS) * more - 0.5) * (chief in HUGE ? 0.6 : 1); // rundt de største må det være plass
@@ -289,6 +290,7 @@ export class Gladiator {
     this.huge?.update(delta);
     if (this.shut && state !== 'slag') this.shut = !openGate(game);
     if (this.net.company) this.together(delta);
+    if (this.state === 'slag') this.disarm();
     // Nye slag settes inn når ingen angriper, ett for hvert bilde.
     if (state !== 'slag' && this.waiting.length) this.learnNow(this.waiting[0][0]);
     if (this.net.follows) { this.draw(); return; }
@@ -388,6 +390,17 @@ export class Gladiator {
     this.before = this.foes;
   }
 
+  // Har sjefen en blaster du ikke har ennå? Da er det den du får av ham.
+  get gunman() { return this.chief?.kind === GUNMAN && !this.game.blaster.owned; }
+
+  // Han mister den idet han faller, og du kan ta den med en gang, også om det er flere igjen.
+  disarm() {
+    const { game } = this;
+    if (this.prize || !this.gunman || !game.gunner.fall?.mine) return;
+    this.prize = this.quest.addItem('blaster', this.spot);
+    game.say(HINTS.blaster, 4);
+  }
+
   // Bølgen begynner. chief er sjefen, hvis det er en.
   open(chief) {
     const { game } = this;
@@ -400,7 +413,8 @@ export class Gladiator {
     game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
     this.cheer(5);
     game.crowd.pace = paceOf(this.wave);
-    game.say(this.chief?.kind === 'miniboss' ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? HUGE[this.chief.kind].title}!` : `Wave ${this.wave}`, boss ? 5 : 3);
+    game.gunner.goal = this.gunman ? this.spot.clone() : null; // der blasteren hans lander
+    game.say(this.chief?.kind === GUNMAN ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? HUGE[this.chief.kind].title}!` : `Wave ${this.wave}`, boss ? 5 : 3);
   }
 
   beaten() {
@@ -412,12 +426,12 @@ export class Gladiator {
     this.cheer(7);
     this.score();
     this.shut = true;
-    const what = prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
+    const what = this.prize || this.gunman ? 'blaster' : prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
     this.bowed ||= what === 'bue';
-    this.prize = quest.addItem(what, this.spot, what === 'evne' ? this.newSkill() : undefined);
+    this.prize ??= quest.addItem(what, this.spot, what === 'evne' ? this.newSkill() : undefined);
     if (game.kite.level < SHIELDS.filter((n) => n <= this.wave).length && (!this.shield || this.shield.taken)) this.shield = quest.addItem('skjold', this.spot.clone().add(new THREE.Vector3(1.5, 0.35, 0.4)));
     if (this.wave % ROCKET === 0) game.offerBazooka(this.spot.clone().add(new THREE.Vector3(-1.9, 0.1, 0.4)));
-    game.say(this.wave === ROCKET ? 'A bazooka!' : HINTS[what], 4);
+    if (!this.prize.taken) game.say(this.wave === ROCKET ? 'A bazooka!' : HINTS[what], 4);
   }
 
   // En evne du ikke har ennå. Har du alle, blir de klare igjen med en gang.

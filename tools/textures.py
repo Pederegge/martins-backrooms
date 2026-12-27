@@ -30,17 +30,47 @@ def save(name, rgb, quality=88):
     cv2.imwrite(f'{OUT}/{name}.webp', image, [cv2.IMWRITE_WEBP_QUALITY, quality])
 
 
+def leaf(length, width, tears):
+    """Et bananblad som ligger langs x fra 0 til length: omrisset, med noen få rifter inn fra kanten, stilken, og streken midt i."""
+    t = np.linspace(0, 1, 160)
+    half = width * np.sin(np.pi * t ** 0.8) ** 0.75
+    sides = []
+    for side in (1, -1):
+        edge = half.copy()
+        for at in tears[side]:
+            edge *= 1 - 0.72 * np.clip(1 - np.abs(t - at) / 0.022, 0, 1)
+        sides.append(np.stack([t * length, side * edge], 1))
+    return np.concatenate([sides[0], sides[1][::-1]]), np.array([[-0.2 * length, 0], [0.02 * length, 0]]), np.array([[0.05 * length, 0], [0.93 * length, 0]])
+
+
+def sprigs(size):
+    """Et stort og et lite bananblad fra samme stilk, om og om igjen, annethvert par speilvendt, med annenhver rad forskjøvet. Høyden er strukket så bladene blir riktige på veggen."""
+    ink = np.zeros((size, size), np.uint8)
+    metre = np.array([size / 2.4, size / 2.7])
+    fine = 16  # cv2 tegner med brøkdeler av et punkt
+    columns, rows = 8, 8
+    pair = [(72, 0.20, 0.040, {1: (0.34, 0.6), -1: (0.47, 0.76)}), (142, 0.125, 0.029, {1: (0.5,), -1: (0.66,)})]
+    for column in range(columns):
+        for row in range(rows):
+            centre = np.array([(column + 0.5) * 2.4 / columns, (row + 0.72 + 0.5 * (column % 2)) * 2.7 / rows])
+            flip = (column + row) % 2
+            for degrees, length, width, tears in pair:
+                a = np.radians(180 - degrees if flip else degrees)
+                turn = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+                shape, stalk, rib = (points @ turn.T * [1, -1] for points in leaf(length, width, tears))
+                for dx in (-2.4, 0, 2.4):
+                    for dy in (-2.7, 0, 2.7):
+                        place = lambda points: np.round((points + centre + [dx, dy]) * metre * fine).astype(np.int32)
+                        cv2.fillPoly(ink, [place(shape)], 215, cv2.LINE_AA, 4)
+                        cv2.polylines(ink, [place(stalk)], False, 215, 5, cv2.LINE_AA, 4)
+                        cv2.polylines(ink, [place(rib)], False, 40, 4, cv2.LINE_AA, 4)
+    return ink.astype(np.float32) / 255
+
+
 def wallpaper(size=2048):
-    # Dekker 2,4 meter i bredden og hele vegghøyden på 2,7 meter.
-    y, x = np.mgrid[0:size, 0:size].astype(np.float32)
-    band = size / 16
-    u = (x % band) / band
-    v = (y % (size / 24)) / (size / 24)
-    arrow = np.abs((v - np.abs(u - 0.5) * 1.1) % 1 - 0.25)
-    motif = np.clip((0.09 - arrow) * 40, 0, 1) * (np.abs(u - 0.5) < 0.3)
-    inner = np.clip((0.03 - np.abs(arrow - 0.17)) * 60, 0, 1) * (np.abs(u - 0.5) < 0.22)
-    stripe = np.clip((0.035 - np.abs(u - 0.06)) * 60, 0, 1) + np.clip((0.035 - np.abs(u - 0.94)) * 60, 0, 1)
-    ink = gaussian_filter(np.clip(motif + 0.6 * inner + 0.8 * stripe, 0, 1), 1.2, mode='wrap')
+    # Dekker 2,4 meter i bredden og hele vegghøyden på 2,7 meter. Bananblader, ikke vinkler og striper: det mønsteret er det andre som gjør krav på.
+    x = np.mgrid[0:size, 0:size][1].astype(np.float32)
+    ink = gaussian_filter(sprigs(size), 1.2, mode='wrap')
     ink *= np.clip(0.8 + 0.22 * noise(size, 14) + 0.1 * noise(size, 2), 0.2, 1.1)  # slitt trykk
 
     paper = 0.6 * noise(size, 1.2) + 0.4 * noise(size, 4)
@@ -53,7 +83,7 @@ def wallpaper(size=2048):
     base = np.array([214, 190, 104], np.float32)
     print_colour = np.array([171, 143, 62], np.float32)
     rgb = base + (print_colour - base) * (0.72 * ink)[..., None]
-    save('wallpaper', rgb * shade[..., None])
+    save('wallpaper-leaf', rgb * shade[..., None])
 
 
 def carpet(size=1024):

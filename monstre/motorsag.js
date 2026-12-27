@@ -1,4 +1,4 @@
-// Motorsagene til Saw monster: kjedene som går, håndleddene som skjelver, og motoren du hører. Figuren er laget i verktoy/lag_sagmann.py.
+// Motorsagene til Sword-Saw: kjedene som går, håndleddene som skjelver, og motoren du hører. Figuren er laget i verktoy/lag_sagmann.py.
 import * as THREE from 'three';
 
 const SIDES = ['L', 'R'];

@@ -4,6 +4,7 @@ import { Figure } from './figur.js';
 import { HELD as HOLDS, basis, bendArm, setWorld, thinned } from './kropp.js';
 import { Chains } from './motorsag.js';
 import { Shield } from './skjold.js';
+import { Engine } from './stemme.js';
 
 const SIDES = ['L', 'R'];
 const NECK = ['Hals0', 'Hals1', 'Hals2', 'Hals3', 'Hals4', 'Hals5', 'Hals6'];
@@ -15,10 +16,13 @@ const HELD = [0.27, 0.3, 0.4]; // på skjerm: så langt ut til siden, ned og fra
 const ARM = 0.06;            // så langt fra midten av armen, i meter på figuren, er det fortsatt arm og ikke vinge
 const EDGE = 0.17;           // og så bred er kanten av vingen du ser selv
 const SHORT = 0.74;          // i brillene er armene så lange i alt, i meter. Er de lengre, stikker albuene ut og armene brettes sammen foran ansiktet
-const THICK = { arm: 0.058, hand: 0.075 }; // og så tykke, fra midten og ut
+const THICK = { arm: 0.085, hand: 0.105 }; // og så tykke, fra midten og ut. Tykke nok til at de er like dem i speilet, for Martin likte store armer
 const NEAR = 0.17;           // nærmere øynene enn dette synes ikke kroppen din
 const TWIST = 0.5;           // så mye av vridningen i håndleddet tar underarmen
 const STRIDE = { Gå: 1.2, Løp: 3.0 }; // farten bevegelsene er laget for, for dem som ikke har sin egen
+const SAWING = [1, 3.2];     // så fort svinger du armen når sagene begynner å ruse, og når de ikke ruser mer av det, i meter i sekundet
+const SWUNG = 0.65;          // så mye gass gir det. Full gass er for evnen, ellers hyler de for hvert skritt du tar med armene
+const MINE = 0.5;            // så høyt går dine egne sager, som du har rett ved ørene hele tiden
 const SPIN = [5, 34];        // hvor fort sagbladet går når armen er i ro, og når du svinger den
 
 const [a, b, axis] = Array.from({ length: 3 }, () => new THREE.Vector3());
@@ -55,7 +59,7 @@ export class Disguise {
       if (tint) o.material.color.setRGB(...tint);
       if (glow) o.material.userData.glow.setRGB(...glow);
     }
-    if (kind.rots) this.figure.rot?.turn(kind.rots);
+    this.figure.rot?.set(kind.rots ? 0 : 1); // på tavla er THE TEDDY snill og ROTTEN TEDDY råtten, og slik er du også. Ingen av dem skifter underveis
     this.chains = Chains.in(this.figure) ? new Chains(this.figure) : null;
     if (this.figure.actions.Stå) this.figure.play('Stå'); // den største har ingen egne bevegelser
     this.figure.update(0, a.set(0, 0, 0));
@@ -103,11 +107,14 @@ export class Disguise {
         const { skinIndex, skinWeight } = geometry.attributes;
         const part = new Uint8Array(skinIndex.count);
         for (let i = 0; i < part.length; i++) for (let k = 0; k < 4; k++) if (above[skinIndex.getComponent(i, k)] && skinWeight.getComponent(i, k) > 0.02) part[i] = 1;
-        this.crop(o, part);
+        const held = this.crop(o);
         if (this.kind.wings) this.sail(o, part);
         const { array } = geometry.index;
         const [body, rest] = [[], []];
-        for (let i = 0; i < array.length; i += 3) (part[array[i]] || part[array[i + 1]] || part[array[i + 2]] ? rest : body).push(array[i], array[i + 1], array[i + 2]);
+        for (let i = 0; i < array.length; i += 3) {
+          const three = [array[i], array[i + 1], array[i + 2]];
+          (three.some((k) => part[k]) || three.every((k) => held[k] < 0.6) ? rest : body).push(...three);
+        }
         array.set(body);
         array.set(rest, body.length);
         geometry.index.needsUpdate = true;
@@ -193,14 +200,16 @@ export class Disguise {
 
   // Av din egen kropp ser du bare armene. Brystet og ryggen er hule, så ellers ser du ned i et hull med kant rundt når du ser ned,
   // og de lutende har dem rett foran øynene når de går.
-  crop({ skeleton, geometry: { attributes: { skinIndex, skinWeight } } }, part) {
-    if (!this.armed) return;
-    const arm = skeleton.bones.map((bone) => { for (let p = bone; p; p = p.parent) if (p.name.startsWith('Overarm')) return true; return false; });
-    for (let i = 0; i < part.length; i++) {
-      let held = 0;
-      for (let k = 0; k < 4; k++) if (arm[skinIndex.getComponent(i, k)]) held += skinWeight.getComponent(i, k);
-      if (held < 0.5) part[i] = 1;
+  // Svarer med hvor mye hvert hjørne hører til armen, fra 0 til 1. Kanten mot skulderen klippes jevnt i figur.js.
+  crop({ skeleton, geometry }) {
+    const { skinIndex, skinWeight } = geometry.attributes;
+    const held = new Float32Array(skinIndex.count).fill(this.armed ? 0 : 1);
+    if (this.armed) {
+      const arm = skeleton.bones.map((bone) => { for (let p = bone; p; p = p.parent) if (p.name.startsWith('Overarm')) return true; return false; });
+      for (let i = 0; i < held.length; i++) for (let k = 0; k < 4; k++) if (arm[skinIndex.getComponent(i, k)]) held[i] += skinWeight.getComponent(i, k);
     }
+    geometry.setAttribute('arm', new THREE.BufferAttribute(held, 1));
+    return held;
   }
 
   // Huden på en vinge folder seg sammen rett foran øynene når du bøyer armen. Du ser armen selv, og en smal kant av vingen ut mot spissen.
@@ -220,10 +229,12 @@ export class Disguise {
     }
   }
 
-  update(delta, { me, head, forward, hands, on }) {
+  update(delta, { me, head, forward, hands, signs = null, on }) {
     this.time = (this.time ?? 0) + delta;
     this.real = Boolean(hands.L || hands.R);
     if (!this.real) hands = heldOut(head, forward, this.time, this.kind);
+    // En gest på skjerm går ut fra der armene er.
+    if (signs) hands = { ...hands, ...Object.fromEntries(Object.entries(signs).map(([side, h]) => [side, { ...h, position: hands[side].position.clone().lerp(h.position, h.on), direction: hands[side].direction.clone().lerp(h.direction, h.on).normalize(), up: hands[side].up.clone().lerp(h.up, h.on).normalize() }])) };
     Object.assign(this, { me, head, forward, hands });
     this.root.visible = this.on = on && me.root.visible;
     if (!this.on) return;
@@ -270,16 +281,46 @@ export class Disguise {
     this.tread();
     this.figure.update(delta, eye);
     // Bladet får full fart når du svinger sagarmen.
-    const hand = hands.L?.position.clone().sub(head);
-    const swing = hand && this.last && delta ? hand.distanceTo(this.last) / delta : 0;
-    this.last = hand;
+    const held = SIDES.map((side) => hands[side]?.position.clone().sub(head));
+    const [swing, right] = held.map((hand, i) => (hand && this.last?.[i] && delta ? hand.distanceTo(this.last[i]) / delta : 0));
+    this.last = held;
     this.rage = Math.max(0, (this.rage ?? 0) - delta); // evnen, se monsterevner.js
     const wild = swing > 1.2 || this.rage > 0;
     this.spin += ((wild ? SPIN[1] : SPIN[0]) - this.spin) * Math.min(1, delta * 3);
     this.blade = (this.blade + this.spin * delta) % (2 * Math.PI);
     this.sawHome ??= this.figure.bones.Sag?.quaternion.clone();
     this.figure.bones.Sag?.quaternion.copy(this.sawHome).multiply(q.setFromAxisAngle(axis.set(0, 1, 0), this.blade));
-    this.gas = wild ? 1 : 0;
+    this.gas = this.rage > 0 ? 1 : SWUNG * THREE.MathUtils.smoothstep(Math.max(swing, right), ...SAWING);
+    this.disc = (this.disc ?? 0) + ((this.rage > 0 ? 1 : 0) - (this.disc ?? 0)) * (1 - Math.exp(-delta * 6));
+  }
+
+  // Lyden av sagene. De med motorsager har den på hele tiden, og de med sagblad bare når de bruker evnen. sound er lyden i rommet.
+  // Er det en venn, er at hodet og walls hvor mange vegger det er mellom dere. Uten at er det deg selv, og da høres den midt i hodet.
+  rev(sound, { at = null, walls = 0 } = {}) {
+    if (!sound || !(this.chains || this.figure.bones.Sag)) return;
+    if (this.saws?.sound !== sound) { // et nytt sted har sin egen lyd
+      this.hush();
+      if (!this.on) return;
+      const { context, master } = sound;
+      const [way, dull] = at ? [sound.way(at.toArray(), 2.5), new BiquadFilterNode(context, { type: 'lowpass', frequency: 18000 })] : [];
+      dull?.connect(way);
+      this.saws = { sound, way, dull, engine: new Engine(context, dull ?? master, master) };
+    }
+    const { way, dull, engine } = this.saws;
+    const gas = this.chains?.gas ?? this.disc;
+    if (this.on && (this.chains || gas > 0.03)) engine.run(gas, at ? 1 : MINE); else engine.rest();
+    if (!at) return;
+    const now = sound.context.currentTime;
+    for (const axis of ['x', 'y', 'z']) way[`position${axis.toUpperCase()}`].setTargetAtTime(at[axis], now, 0.04);
+    dull.frequency.setTargetAtTime([18000, 2000, 1200, 800][walls], now, 0.1);
+  }
+
+  bite() { this.saws?.engine.bite(); }
+
+  hush() {
+    this.saws?.engine.stop();
+    this.saws?.way?.disconnect();
+    this.saws = null;
   }
 
   // Beina går når du flytter deg, så føttene ikke glir bortover. Litt slingring ved overgangene, så den ikke skifter fram og tilbake.
@@ -392,6 +433,7 @@ export class Disguise {
 
   dispose() {
     this.gone = true;
+    this.hush();
     for (const { geometry } of this.thin ?? []) geometry.dispose();
     this.figure.dispose();
   }

@@ -27,7 +27,7 @@ export const KINDS = Object.keys(LISTS);
 const number = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
 const words = (list) => (Array.isArray(list) ? list.filter((w) => typeof w === 'string') : []);
 
-const legOf = (l) => ({ map: typeof l?.map === 'string' ? l.map : null, points: number(l?.points), nuggets: number(l?.nuggets), time: number(l?.time), had: Number.isFinite(l?.had) ? l.had : null });
+const legOf = (l) => ({ map: typeof l?.map === 'string' ? l.map : null, points: number(l?.points), nuggets: number(l?.nuggets), done: number(l?.done), time: number(l?.time), had: Number.isFinite(l?.had) ? l.had : null });
 
 let mine = null;
 let onLeg = false;        // er du på en bane i historien, eller i en av de hemmelige verdenene derfra?
@@ -138,9 +138,11 @@ function harder(n) {
 
 // Et sted i historien. Det graden gir i tillegg, føres for seg.
 function reached(what) {
+  const before = read().leg.points;
   extra(what);
   const more = Math.round(EXTRAS[what] * (EFFORT[earnedLevel()] - 1));
   if (more) gain(more, (loot) => { loot.extras.nivaa = (loot.extras.nivaa ?? 0) + more; });
+  mine.leg.done += mine.leg.points - before; // egen linje i regnskapet
 }
 
 // Små tall som spretter opp der det skjedde, se plusser.js. at er stedet, eller ingenting når det er rett foran deg.
@@ -228,12 +230,12 @@ export function nextGood() {
 // En bane i historien er ferdig. Regnskapet vises i mørket før den neste, se regnskap.js. key er dit du er kommet, eller ingenting når du er hjemme.
 let due = null;
 function sumUp(key = null) {
-  const { map: from, points: n, nuggets, had, time } = mine.leg;
+  const { map: from, points: n, nuggets, done, had, time } = mine.leg;
   mine.leg = legOf({ map: key });
   if (!from || (key && ORDER.indexOf(key) <= ORDER.indexOf(from))) return;
   const [now] = GOODS.filter((g) => g.price > (had ?? mine.points) && g.price <= mine.points && !owns(g.id)).sort((a, b) => b.price - a.price);
   const next = nextGood();
-  due = { from, key, points: n, nuggets, time, total: mine.points, good: now ? `${now.name} is in the shop!` : next ? `${next.left} more for ${next.name}` : '' };
+  due = { from, key, points: n, nuggets, done, time, total: mine.points, good: now ? `${now.name} is in the shop!` : next ? `${next.left} more for ${next.name}` : '' };
 }
 
 // Tid på banen der du styrer noe annet enn deg selv: båten i stormen og romjageren.

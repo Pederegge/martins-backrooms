@@ -665,7 +665,7 @@ export class Duel {
     this.marks.update(delta);
     this.sting.update(delta);
     if (this.later && (this.later.left -= delta) < 0) { game.say(this.later.words, 3); this.later = null; }
-    this.gauge.update(match.state === 'runde' && me.down <= 0 && !this.unarmed, me, match.isGold('you'), this.arms?.list ?? [], this.arms?.held);
+    this.gauge.update(match.state === 'runde' && me.down <= 0 && !this.unarmed, me, match.isGold('you'), this.arms?.list ?? [], this.arms?.held, this.throws?.ready(this.arms?.held) ?? true);
     this.cheers = Math.max(0, this.cheers - delta);
     this.reads();
     this.sign.update(delta);
