@@ -161,7 +161,8 @@ export function raise(bane, up, { land, solid, ship }) {
   bane.ceilingAt = (x, z) => Math.min(ceiling(x, z), up.roof(x, z, feet()));
   bane.headroomAt = (x, z) => {
     const inside = !land && !bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL));
-    return Math.min(up.roof(x, z, feet()), headroom(x, z), inside ? HEIGHT + ROOF : Infinity);
+    // Taket måles fra gulvet i huset. Husene på bakkene ligger høyere enn 0, og målt derfra ble du dyttet ned under gulvet i døra.
+    return Math.min(up.roof(x, z, feet()), headroom(x, z), inside ? solid(x, z) + HEIGHT + ROOF : Infinity);
   };
   // Kanten av et loft går det an å ta tak i, så man kan klatre rett opp.
   bane.holdAt = (x, y, z, hung = false) => {
