@@ -9,7 +9,7 @@ import { EFFORT } from './satser.js';
 
 const MOST = 8;                            // så mange knapper er det plass til
 export const [TOP, ROW, GAP] = [140, 100, 10]; // punkter
-const DOTS = 768;
+export const DOTS = 768;
 export const TALL = TOP + MOST * ROW + 30;
 export const WIDE = 1.05;                  // meter
 export const HIGH = (WIDE * TALL) / DOTS;
@@ -252,6 +252,9 @@ export class MenuBoard {
   // Så langt ned på tavla knappene går, i punkter.
   get end() { return 22 + Math.max(...this.list.map(({ box }, i) => (box ? box[1] + box[3] + GAP : TOP + (i + 1) * ROW))); }
 
+  // Så langt ned overskriften står, i punkter.
+  get high() { return 80; }
+
   // Det som skal stå på siden utenom knappene. text(ord, x, y, størrelse, farge) skriver midtstilt.
   paint() {}
 
@@ -269,7 +272,7 @@ export class MenuBoard {
     pen.textAlign = 'center';
     pen.fillStyle = '#ffd257';
     pen.font = `800 68px ${FONT}`;
-    pen.fillText(this.titles()[this.page], DOTS / 2, 80);
+    pen.fillText(this.titles()[this.page], DOTS / 2, this.high);
     this.paint((words, x, y, size, colour) => {
       pen.fillStyle = colour;
       pen.font = `800 ${size}px ${FONT}`;

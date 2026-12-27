@@ -8,6 +8,7 @@ import { receive } from './overfor.js';
 import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
 import { KeyBar } from './tastatur.js';
+import { PurseCorner } from './pung.js';
 import { meetSwitch, voiceSwitch } from './tale-side.js';
 
 isNew(); // spørres før spillet lagrer noe annet
@@ -79,7 +80,7 @@ $('help').replaceChildren(...HELP.map(([what, how]) => {
   return line;
 }));
 
-if (!vr) new KeyBar(game, $('keybar'));
+if (!vr) { new KeyBar(game, $('keybar')); new PurseCorner(game, $('purse')); }
 
 function show(next, about) {
   bane = next;

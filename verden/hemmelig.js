@@ -290,11 +290,11 @@ export function fling(game, [ax, up, az]) {
 }
 
 // Du fant en nugget. Svarer med det som skal stå.
-export function takeNugget(quest, id) {
+export function takeNugget(quest, id, at = null) {
   const { game } = quest;
   const place = id.slice(0, id.lastIndexOf('-'));
   if (!keepNugget(id)) return '';
-  earned();
+  earned(at);
   const many = foundAll();
   if (quest.bane?.game) quest.bane.wake = 2.4; // apekongen merker det
   game.sound?.once(foundIn(place) === NUGGETS[place] ? 'jubel' : 'nokkel');
