@@ -6,8 +6,11 @@ import { CELL } from './bane.js';
 import { Fires } from './bakkelys.js';
 import { shared } from './flater.js';
 import { sky } from './kronehimmel.js';
+import { passing } from './nattehimmel.js';
 import { air, setMood } from './ruinlys.js';
+import { THEMES } from './tema.js';
 import { HASTE, HOURS, STOPS } from './toppdogn.js';
+import { HEARTHS } from './toppkrok.js';
 import { CHIME, DECKS, FIRE, MIDDLE, RISE, STAIRS } from './toppkart.js';
 import { night } from './villstoff.js';
 
@@ -28,11 +31,16 @@ export class Treetop {
     this.look.group.add(this.group);
     this.both = new THREE.Group();    // og dette synes både oppe og nede
     game.world.group.add(this.both);
-    this.fires = new Fires(this.group, [{ at: [FIRE.x, FLOOR + 0.1, FIRE.z], flame: 0.85, reach: 11, tint: [3, 1.3, 0.4] }, ...this.look.lit.map((at) => ({ at, tint: [2.2, 1.2, 0.48], reach: 9 }))]);
+    this.fires = new Fires(this.group, [{ at: [FIRE.x, FLOOR + 0.1, FIRE.z], flame: 0.85, reach: 11, tint: [3, 1.3, 0.4] }, ...HEARTHS.filter((f) => !f.kept).map((f) => ({ at: [f.x, f.y - 0.04, f.z], flame: f.flame, reach: 7, tint: [2.7, 1.15, 0.36] })), ...this.look.lit.map((at) => ({ at, tint: [2.2, 1.2, 0.48], reach: 9 }))]);
     this.fires.off();
   }
 
-  get mood() { return { tension: 0.1, heat: 0.6, hunted: false, theme: 'tretopp' }; }
+  // Om natten er det bålmusikk her oppe. Den åpner seg når nordlyset er sterkt, og når en komet går forbi.
+  get mood() {
+    if (night.value < 0.5 || !THEMES.baal) return { tension: 0.1, heat: 0.6, hunted: false, theme: 'tretopp' };
+    const swell = 0.5 - 0.5 * Math.cos(this.chapter.time * 0.07); // rolig opp og ned på halvannet minutt
+    return { tension: 0, heat: Math.max(swell * sky.uAurora.value, passing(air.uTime.value)), hunted: false, theme: 'baal' };
+  }
 
   get lines() { return ['Above', 'the trees']; }
 
@@ -111,7 +119,8 @@ export class Treetop {
       return;
     } else if (head.y < RISE - 3 && !this.arrive) { this.swap(false); return; } // du reiste et annet sted
     this.tick(delta);
-    this.fires.fires.forEach((f) => { f.level = f.flame ? 0.7 + 0.3 * night.value : 0.15 + 0.85 * night.value; });
+    this.look.planets.visible = night.value > 0.01 && !chapter.story; // når UFO-en kommer, skal den ha himmelen for seg selv
+    this.fires.fires.forEach((f, i) => { f.level = f.flame ? (0.7 + 0.3 * night.value) * (i ? 1 : 1 + 0.7 * (chapter.play?.heat ?? 0)) : 0.15 + 0.85 * night.value; });
     this.fires.update(chapter.time, head);
     this.fires.listen(game.sound, head);
     this.look.update(delta, chapter.time, game);
@@ -162,6 +171,7 @@ export class Treetop {
       if (clock.step === this.goal) { this.goal = this.speed = undefined; clock.time = 0; }
     }
     const [, a, b, , , , , n0, n1] = HOURS[clock.step];
+    if (clock.step !== before && clock.step === 5 && THEMES.baal) game.sound?.score?.heart?.('baal'); // hentes mens sola går ned
     const still = a === b && n0 === n1 && before === clock.step;
     if (!still) this.light();
     this.wait = (this.wait ?? 0) - delta;
@@ -205,8 +215,9 @@ export class Treetop {
   press() { if (this.near) this.strike(); }
 
   // Tiden løper til neste vakre stund på dagen.
-  strike(hard = 0.7) {
+  strike(hard = 0.7, mine = true) {
     if (this.ring > 1.6 || this.held) return;
+    if (mine) this.chapter.play?.tell('klokke', { h: hard });
     this.ring = 3;
     const { game, clock } = this;
     this.tones = [1.5, 1.88, 2.24, 2.98].map((rate, i) => ({ rate, at: this.chapter.time + i * 0.13, level: 0.28 + 0.2 * hard }));

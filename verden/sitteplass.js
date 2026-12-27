@@ -20,8 +20,8 @@ export const seat = (name) => spot(...SEATS[name]);
 export const seatOf = ({ who }) => seat(who.name.toLowerCase());
 
 // En saccosekk: rund og tung nederst, med en grop å sitte i og en høyere rygg bak.
-function bag(r, low) {
-  const g = new THREE.SphereGeometry(1, 20, 14);
+export function bag(r, low, around = 20, rings = 14) {
+  const g = new THREE.SphereGeometry(1, around, rings);
   const at = g.attributes.position;
   for (let i = 0; i < at.count; i++) {
     const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
