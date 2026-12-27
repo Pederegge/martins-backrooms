@@ -6,6 +6,7 @@ import { loadFigure } from '../monstre/figur.js';
 import { Monster } from '../monstre/monster.js';
 import { LANES } from './borg.js';
 import { reach as toss } from './kokos.js';
+import { rules } from './nivaa.js';
 import { gap } from './smaatt.js';
 import { outside } from './vakter.js';
 import { Ways } from './villvei.js';
@@ -452,8 +453,8 @@ export class Horde {
 
   send(wave) {
     this.queue = [...this.next.list];
-    this.tough = 1 + 0.08 * (wave - 1);
-    this.haste = Math.min(1.5, 0.96 + 0.03 * wave);
+    this.tough = (1 + 0.08 * (wave - 1)) * rules().tough;
+    this.haste = Math.min(1.5, 0.96 + 0.03 * wave) * rules().fierce;
     this.most = Math.min(MOST, 3 + wave);
     this.wait = 0.6;
     this.count = 0;

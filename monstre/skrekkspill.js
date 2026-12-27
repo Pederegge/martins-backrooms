@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
 import { nameFor } from '../verden/fiendenavn.js';
+import { setting } from '../verden/innstillinger.js';
 import { EYES, Game } from '../verden/spill.js';
 import { BITES, SCARES, pick } from './skremsel.js';
 import { clutch, meet, seize } from './tak.js';
@@ -127,6 +128,8 @@ export class ScareGame extends Game {
     // Musikken gir plass til et hardt slag, men ikke når det rister hele tiden.
     if (strong >= 0.75 && now - (this.shook ?? -1e3) > 300) this.sound?.punch?.(strong);
     this.shook = now;
+    strong *= setting('rumble');
+    if (!strong) return;
     this.felt ??= {};
     for (const { gamepad, handedness } of this.renderer.xr.getSession?.()?.inputSources ?? []) {
       const hand = handedness === 'left' ? 'L' : 'R';

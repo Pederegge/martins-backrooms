@@ -7,6 +7,7 @@ import { dress } from './gangrom.js';
 import { Curtains, centre, halls, shuffled } from './ganger.js';
 import { note } from './funn.js';
 import { DEEPER } from './lett.js';
+import { livesOf } from './nivaa.js';
 import { Marks } from './duellting.js';
 import { Bananas } from './frukt.js';
 import { Explorers } from './utforskere.js';

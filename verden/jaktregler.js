@@ -5,6 +5,7 @@
 // Rekkefølgen: 'velger' (alle velger monster mens de andre ser på), 'gjemmer', 'jakt', 'ferdig', og så 'velger' igjen. Etter den siste runden kommer 'slutt'.
 // Mellom rundene venter reglene i 'hjem' til alle er tilbake i rommet. Da kalles open().
 import { CATCH as H } from './lett.js';
+import { rules } from './nivaa.js';
 
 const NOTHING = { score: 0, got: 0, hid: 0, safe: 0 };
 
@@ -50,7 +51,8 @@ export class Hunt {
     const last = H.plans.length - 1;
     const plan = H.plans[n > last ? last - ((last - n) % 2 ? 1 : 0) : Math.max(0, n)];
     const more = Math.min(H.most, Math.max(0, n - last) * H.more);
-    return { ...plan, run: plan.run * (1 + more), chase: plan.chase * (1 + more) };
+    const { fierce, aim } = rules();
+    return { ...plan, run: plan.run * (1 + more) * fierce, chase: plan.chase * (1 + more) * fierce, nose: plan.nose * aim, patience: plan.patience / aim };
   }
 
   // --- Runden ---
