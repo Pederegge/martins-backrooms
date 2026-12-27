@@ -239,19 +239,29 @@ function stairs() {
       for (let i = 0; i <= 4; i++) { const at = p.map((v, j) => v + (q[j] - v) * (i / 4)); wood.rod(up(at, -0.1), up(at, 0.86), 0.04, [1.15, 0.94, 0.68], 5); }
     }
   }
+  // Løvet står aldri inn over trinnene, for da ser du ikke hvor trappa går videre.
+  const clear = (a, out, y, dz, size) => {
+    for (; out < 12; out += 0.3) {
+      const [px, pz] = [x + 0.8 + Math.sin(a) * out, z + dz + Math.cos(a) * out];
+      const near = STAIRS.some((s) => y > Math.min(s.h0, s.h1) - 0.6 && y < Math.max(s.h0, s.h1) + 2.6 && Math.hypot(Math.max(s.x0 - px, 0, px - s.x1), Math.max(s.z0 - pz, 0, pz - s.z1)) < size * 0.8);
+      if (!near) break;
+    }
+    return out;
+  };
   for (let i = 0; i < 150; i++) {
     const a = i * 2.39996;
     const y = 25.6 + 6.6 * (i / 150);
     const thick = 1 - Math.min(1, Math.abs(y - RISE) / 4);
-    const out = i % 4 === 0 ? 1.6 + 0.9 * roll(i) : 6.3 + 1.7 * roll(i * 3);
+    const out = i % 4 === 0 ? 1.6 + 0.9 * roll(i) : clear(a, 6.3 + 1.7 * roll(i * 3), y, 0.6, 1.9);
     const at = [x + 0.8 + Math.sin(a) * out, y, z + 0.6 + Math.cos(a) * out];
     if (at[2] < 52 && Math.abs(at[0] - x) < 2.4 && y < 27) continue; // over planken er det åpent
-    bush(green, at, out < 3 ? 1.1 : 1.9, 5 + Math.round(4 * thick), 8000 + i * 11, 0.9, GREENS[i % 5].map((v, k) => v * LIFT[k] * 0.95));
+    bush(green, at, out < 3 ? 0.7 : 1.9, 5 + Math.round(4 * thick), 8000 + i * 11, 0.9, GREENS[i % 5].map((v, k) => v * LIFT[k] * 0.95));
   }
   // En vegg av løv utenfor trappa, akkurat der bildet bytter.
   for (let i = 0; i < 96; i++) {
     const a = i * 2.39996;
-    const [out, y] = [7.6 + 1.2 * roll(i * 5 + 2), RISE - 1.6 + 4 * roll(i * 3 + 9)];
+    const y = RISE - 1.6 + 4 * roll(i * 3 + 9);
+    const out = clear(a, 7.6 + 1.2 * roll(i * 5 + 2), y, 0.8, 2.5);
     bush(green, [x + 0.8 + Math.sin(a) * out, y, z + 0.8 + Math.cos(a) * out], 2.5, 5, 9900 + i * 11, 0.85, GREENS[i % 5].map((v, k) => v * LIFT[k] * 0.9));
   }
   // Det siste stykket: løv tett inntil på begge sider og over deg, i alle farger, helt til hodet er ute.
@@ -262,7 +272,8 @@ function stairs() {
     const foot = low + (high - low) * s;
     const over = i % 3 === 2; // taket er borte det siste stykket, så det åpner seg
     if (over && s > 0.62) continue;
-    const at = over ? [px, foot + 1.75 + 0.5 * roll(i), 61.5 + 1.4 * (roll(i * 3) - 0.5)] : [px, Math.min(DECKS[1][4] + 0.25 * roll(i * 9), foot + 0.35 + 1.15 * roll(i * 7)), 61.5 + (i % 2 ? 1 : -1) * (1.12 + 0.35 * roll(i * 5))];
+    if (!over && s > 0.6 && !(i % 2)) continue; // ved det øverste trinnet ser du rett inn på dekket
+    const at = over ? [px, foot + 1.75 + 0.5 * roll(i), 61.5 + 1.4 * (roll(i * 3) - 0.5)] : [px, Math.min(DECKS[1][4] + 0.25 * roll(i * 9), foot + 0.3 + (1.15 - 0.85 * Math.min(1, s * 1.6)) * roll(i * 7)), 61.5 + (i % 2 ? 1 : -1) * (1.12 + 0.35 * roll(i * 5))];
     bush(green, at, over ? 0.95 : 0.85, 5, 12000 + i * 11, 0.95, warm(i * 13, i * 7, i));
   }
   return { wood, green };

@@ -97,12 +97,8 @@ export class Raid {
       if (m.risen !== undefined) {
         if (!m.shown) { m.shown = true; inBeam(chimp); }
         this.light(m, 1);
-        // Oppover i strålen, mens den spreller.
         m.risen += delta;
-        chimp.ground += delta * (1 + 9 * m.risen);
-        chimp.heading += delta * 3;
-        const arm = (s) => m.at(0.34 * s, 0.9 + 0.35 * Math.sin(m.risen * 13 + s), 0.2);
-        chimp.update(delta, head, { hands: { L: arm(1), R: arm(-1) }, mood: 'horror' });
+        this.rise(m, delta);
         if (chimp.ground > this.ufo.ufo.position.y - 1) { mates.splice(mates.indexOf(m), 1); m.dispose(); }
         continue;
       }
@@ -112,9 +108,23 @@ export class Raid {
       m.update(delta, head, { close: 0.4, speed: 3, ...m.flight });
     }
     const free = mates.filter((m) => m.risen === undefined);
-    if (this.phase === 'snatches' && this.since > LAST) for (const m of free) m.risen = 0;
+    if (this.phase === 'snatches' && this.since > this.last) for (const m of free) m.risen = 0;
     return free.sort((a, b) => gap(a, { x: spot.x, z: spot.y }) - gap(b, { x: spot.x, z: spot.y }))[0] ?? null;
   }
+
+  // Oppover i strålen, mens den spreller.
+  rise(m, delta) {
+    const { chimp, risen } = m;
+    chimp.ground += delta * (1 + 9 * risen);
+    chimp.heading += delta * 3;
+    const arm = (s) => m.at(0.34 * s, 0.9 + 0.35 * Math.sin(risen * 13 + s), 0.2);
+    chimp.update(delta, this.game.head, { hands: { L: arm(1), R: arm(-1) }, mood: 'horror' });
+  }
+
+  // Sekundene strålen bruker på hver av dem, og sekundene før alle er tatt uansett.
+  get spends() { return HELD; }
+
+  get last() { return LAST; }
 
   // Strålen er så lys at en venn foran den bare blir en skygge, så den får lys fra din side også.
   light({ x, z, chimp: { figure, ground } }, much) {
@@ -213,7 +223,7 @@ export class Raid {
     if (this.toward(prey, SNATCH, delta) > 0.7) return;
     prey.leave();
     prey.risen = 0;
-    this.holding = HELD;
+    this.holding = this.spends;
     prey.cry('sjimp-skrik', 1.8);
     this.game.sound?.from('loft', [prey.x, prey.chimp.ground + 1, prey.z], { level: 1.2, reach: 8 });
   }
