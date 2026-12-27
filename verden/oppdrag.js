@@ -1103,7 +1103,7 @@ export class Quest {
       this.lives = 0;
     } else if (this.lives > 0) {
       this.retry();
-      if (told) { if (!this.begun) this.greet(); }
+      if (told) { if (!this.begun) this.greet(); else if (this.fight && this.fight.falls <= 2) game.say('Red glow?\nStep back!', 5); }
       else if (!told) game.say(`${this.lives} ${this.lives > 1 ? 'lives' : 'life'} left`, 4);
     } else {
       this.lives = LIVES;
