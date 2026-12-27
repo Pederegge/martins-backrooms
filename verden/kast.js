@@ -58,11 +58,12 @@ export class Throwing {
     return out;
   }
 
-  take(side) {
+  // quiet er når du får en ny i hånden av deg selv.
+  take(side, quiet = false) {
     const mesh = this.make();
     this.group.add(mesh);
     this.held[side] = mesh;
-    this.game.sound?.once('bit');
+    if (!quiet) this.game.sound?.once('nottgrep');
     return mesh;
   }
 
@@ -135,12 +136,16 @@ export class Throwing {
     this.flying.push({ mesh, speed, left: 5, before: mesh.position.clone() });
   }
 
+  // Lyden når den treffer det du siktet på.
+  lands(at) { this.game.sound?.from(this.sound, at.toArray(), { level: 1.6, rate: 0.93 + 0.14 * Math.random(), reach: 5 }); }
+
   fly(delta) {
     for (const f of [...this.flying]) {
       f.left -= delta;
       f.before.copy(f.mesh.position);
       f.speed.y -= FALL * delta;
       f.mesh.position.addScaledVector(f.speed, delta);
+      f.mesh.position.y += 0.5 * FALL * delta * delta; // så den følger samme bue uansett hvor mange bilder i sekundet det er
       f.mesh.rotation.x += this.spin * delta;
       f.mesh.rotation.z += this.spin * 0.6 * delta;
       const at = f.mesh.position;
@@ -152,7 +157,7 @@ export class Throwing {
         if (done || t.position.distanceTo(f.before.clone().addScaledVector(path, k)) > t.radius) continue;
         t.hit(f.speed, f.before.clone().addScaledVector(path, k), f);
         f.hit = true;
-        this.game.sound?.from(this.sound, at.toArray(), { level: 1.6, reach: 5 });
+        this.lands(at, f);
         done = true;
       }
       const low = this.floor(at.x, at.z, at.y + 0.6);

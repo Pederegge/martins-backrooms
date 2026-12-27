@@ -240,15 +240,14 @@ export class Range extends Duel {
     f.hit();
     const { game } = this;
     game.spark(f.chest, 20);
-    game.sound.from('kokos', f.chest.toArray(), { level: 0.9, rate: 1.3, reach: 14 });
-    if (by !== 'you') return true;
+    if (by !== 'you') { game.sound.from('nottdunk', f.chest.toArray(), { level: 0.8, rate: 1.1, reach: 14 }); return true; }
     const far = Math.round(Math.hypot(f.at.x - game.head.x, f.at.z - game.head.z));
     this.hits++;
     this.streak++;
     this.best = Math.max(this.best, this.streak);
     this.far = Math.max(this.far, far);
     game.shudder(0.5, 55);
-    game.sound.from('ping', f.chest.toArray(), { level: 0.9, rate: Math.min(2, 0.9 + 0.07 * this.streak), reach: 14 });
+    game.sound.from('nottdunk', f.chest.toArray(), { level: 1.2, rate: Math.min(1.45, 1 + 0.04 * this.streak) + 0.08 * Math.random(), reach: 14 });
     this.marks.show(f.chest, this.streak > 2 ? `${this.streak} IN A ROW` : `${far} M`, this.streak > 2 ? '#ff9a4a' : '#fff3dc', game.head);
     return true;
   }

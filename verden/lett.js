@@ -120,7 +120,7 @@ export const COCONUTS = {
   streak: 3, most: 5,          // så mange treff på rad gir ett trinn til, og så mye kan poengene ganges med
   up: [4, 6], life: [7, 4.6], moving: [0.12, 0.6], blast: 5.5, // blinker framme, hvor lenge de står, hvor mange som beveger seg, og hvor langt tønna når
   help: [0.09, 0.8], loft: 0.55, // hvor skjevt du kan kaste og fortsatt treffe, og hvor lite høyden teller mot sideveien
-  power: 2.1, slowest: 10, fastest: 19, mouse: 17, // fart i meter i sekundet
+  power: 2.1, slowest: 10, fastest: 19, mouse: 21, // fart i meter i sekundet
   first: 420, par: 180,        // poengene de andre sikter mot før de vet hvor god du er, og det minste
 };
 

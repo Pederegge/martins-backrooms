@@ -3,6 +3,8 @@
 // Løfter du armen foran deg i brillene, låser det seg i vakt: det retter seg opp der det sitter, vender utover og tar alt som kommer forfra til du senker armen.
 // Det skal alltid sitte utenpå armen, og aldri gå gjennom den. Når du finner det, sitter det der med en gang og glimter. Det snur seg rolig, også når armen peker rett opp eller ned, eller når du vrir hånden.
 // Slår du med det, mister fienden pusten et øyeblikk. I brillene slår du med armen. På skjermen holder du X inne og klikker.
+// Løfter du det like før slaget kommer, er blokken perfekt, og den som slo, står åpen. Kuler spretter tilbake til den som skjøt.
+// Hver blokk samler kraft, som lyser i tre steiner på baksiden. Er det fullt, blir neste slag med skjoldet en bølge som velter alle rundt deg.
 // Det første er lite og av tre. Med neste del får det beslag av jern, så blir det av stål, og til slutt av stål og gull med hellig lys.
 // Lyset er kraften i det. Hvert slag tømmer det litt, og er det tomt, mister du balansen. Får det være i fred, lader det seg opp igjen.
 // Formene lages i verktoy/lag_ridderskjold.py. Der er x langs armen, y opp og z ut fra den, og armen ligger bak skjoldet.
@@ -18,15 +20,19 @@ const PAD = 0.01;        // og så tykk er puta mellom armen og skjoldet
 const BENT = 1.9;       // så mye rettes det ut
 const AIR = 0.022;       // luft, så pelsen ikke stikker gjennom
 const ALONG = 0.6;       // så langt fra albuen mot håndleddet midten av skjoldet sitter
-const HOLDS = 1;         // så mange slag på rad tar det, og ett til for hver del du har funnet. Så mister du balansen
+const HOLDS = 2;         // så mange slag på rad tar det, og ett til for hver del du har funnet. Så mister du balansen
 export const HOLY = 4;   // så mange deler til det er ferdig og lyser. Etter det blir det bare sterkere
-const EACH = 3.2;        // sekunder uten slag før det tåler ett til
-const TIRED = 4.5;       // så lenge er armen nede når det ble for mye
+const EACH = 2.4;        // sekunder uten slag før det tåler ett til
+const TIRED = 3;       // så lenge er armen nede når det ble for mye
+const SHARP = [0.55, 0.85]; // løfter du det så kort tid før slaget, er det perfekt, i sekunder. Det andre tallet er på easy
+const LOWERED = 0.3;     // men det må ha vært nede så lenge først, så det ikke hjelper å vifte med det
+export const FULL = 3;   // så mye kraft samler det. En vanlig blokk gir én, en perfekt gir to
+const KEEPS = 25;        // så lenge holder det på kraften, i sekunder
 const GLEAMS = 1.1;      // så lenge glimter det på armen når det er nytt, i sekunder
 const FACES = 0.42;      // så rett mot den som slår må det vende
 const COVER = 0.42;      // så langt fra linja mellom øynene dine og den kan midten være
 const CATCH = 0.33;      // og så nær midten tar det kuler
-const GUARD = { high: 0.52, low: 0.68, near: 0.75, wait: 0.1, wide: 0.05, catch: 0.62, turns: 5 }; // vakten: hvor høyt armen må for å låse og slippe, og hvor fort den snur seg i radianer i sekundet
+const GUARD = { high: 0.52, low: 0.68, near: 0.75, close: 0.62, higher: 0.16, wait: 0.1, wide: 0.05, catch: 0.62, turns: 5 }; // vakten: hvor høyt armen må for å låse og slippe, og hvor fort den snur seg i radianer i sekundet
 const TWIST = 0.25;      // så mye av vridningen i håndleddet følger det med på
 const EASY = 7;          // så fort kan det snu seg rundt armen, i radianer i sekundet
 const BASH = 2.1;        // så fort må skjoldet gå for å slå noen, i meter i sekundet
@@ -48,7 +54,7 @@ const material = (uniforms) => new THREE.ShaderMaterial({
       if (strap > 0.5) { p.y *= uFit; p.z = (p.z + ${PAD.toFixed(3)}) * uFit - ${PAD.toFixed(3)}; }
       vec4 w = modelMatrix * vec4(p, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D uMap, uWay, uKind, uNoise; uniform vec3 uSix[6]; uniform float uOn, uFlash, uLevel, uWood, uHoly;
+    uniform sampler2D uMap, uWay, uKind, uNoise; uniform vec3 uSix[6]; uniform float uOn, uFlash, uLevel, uWood, uHoly, uPower;
     varying vec3 vN, vWorld, vOwn; varying vec2 vAt; varying float vStrap; varying mat3 vTurn;
     ${look.FINISH}
     ${look.AROUND}
@@ -96,6 +102,15 @@ const material = (uniforms) => new THREE.ShaderMaterial({
           c = mix(vec3(0.23, 0.118, 0.052), vec3(0.64, 0.38, 0.18), vein) * (0.82 + 0.36 * fract(board * 0.618 + 0.3));
           c *= bar > 0.5 ? 1.18 : (1.0 - 0.72 * smoothstep(0.86, 0.98, side)) * (1.0 - 0.45 * smoothstep(0.050, 0.026, abs(abs(vOwn.y - 0.02) - 0.17)));
           rough = 0.72;
+          // Tre steiner på det øverste tverrbordet viser kraften. De lyser opp én etter én, og banker når det er fullt.
+          for (int i = 0; i < 3; i++) {
+            float far = length(vec2(vOwn.x - (float(i) - 1.0) * 0.07, vOwn.y - 0.19));
+            float on = clamp(uPower - float(i), 0.0, 1.0), full = step(2.99, uPower) * (0.5 + 0.5 * sin(uTime * 9.0));
+            float stone = smoothstep(0.021, 0.018, far);
+            c = mix(c, vec3(0.30, 0.22, 0.10), smoothstep(0.029, 0.026, far));
+            c = mix(c, vec3(0.05, 0.06, 0.08), stone);
+            lit += vec3(1.0, 0.66, 0.20) * on * (stone * (1.5 + 1.2 * full) + (0.30 + 0.5 * full) * exp(-far * 34.0));
+          }
         }
       } else { c = vec3(0.55, 0.33, 0.12); metal = 1.0; rough = 0.3; }
       vec3 q = n * n;
@@ -191,7 +206,7 @@ export function kiteMesh(level = 1, uniforms = kiteUniforms(level)) {
   return root;
 }
 
-export const kiteUniforms = (level = 1) => ({ ...look.shared, uSix: { value: SIX.map(() => new THREE.Vector3(0.3, 0.27, 0.23)) }, uOn: { value: 1 }, uFlash: { value: 0 }, uFit: { value: 1 }, uLevel: { value: Math.min(HOLY, level) }, uHoly: { value: Number(level >= HOLY) } });
+export const kiteUniforms = (level = 1) => ({ ...look.shared, uSix: { value: SIX.map(() => new THREE.Vector3(0.3, 0.27, 0.23)) }, uOn: { value: 1 }, uPower: { value: 0 }, uFlash: { value: 0 }, uFit: { value: 1 }, uLevel: { value: Math.min(HOLY, level) }, uHoly: { value: Number(level >= HOLY) } });
 
 export class Kite {
   constructor(scene) {
@@ -220,7 +235,7 @@ export class Kite {
 
   get earned() { return this.level > 0; }
 
-  get holds() { return HOLDS + this.level; }
+  get holds() { return HOLDS + this.level + (this.easy ? 1 : 0); }
 
   // Du fant en del til. Skjoldet sitter på armen med en gang, og glimter.
   grow() {
@@ -234,6 +249,9 @@ export class Kite {
   reset() {
     this.left = this.holds;
     this.idle = this.tired = this.raised = this.gleam = this.thrust = this.wait = this.lifted = this.lock = 0;
+    this.power = this.kept = this.since = 0;
+    this.down = LOWERED;     // sekunder siden det var oppe
+    this.sharp = false;      // var det løftet akkurat i tide?
     this.locked = false;     // står det i vakt foran deg?
     this.owned = false;
     this.still();
@@ -263,7 +281,7 @@ export class Kite {
     uniforms.uFlash.value *= Math.exp(-7 * delta);
     uniforms.uOn.value += ((this.tired > 0 ? 0 : 0.4 + 0.6 * Math.min(1, this.left / this.holds)) - uniforms.uOn.value) * Math.min(1, 5 * delta);
     group.visible = this.owned && Boolean(hand || !this.worn);
-    if (!group.visible) { this.lifted = this.lock = 0; this.locked = false; this.still(); return; }
+    if (!group.visible) { this.lifted = this.lock = this.since = 0; this.locked = false; this.still(); return; }
     this.dress();
     if (six) uniforms.uSix.value = six; // det samme lyset som kroppen din får
     this.gleam = Math.max(0, this.gleam - delta);
@@ -285,7 +303,29 @@ export class Kite {
     this.settle();
     if (hand && head) this.measure(delta, a.copy(this.middle).sub(head));
     if (hand && head && forward) { this.lift(delta, hand, head, forward, big, free); }
+    this.time(delta);
   }
+
+  // Hvor lenge det har vært oppe. Løftet du det like før slaget kom, er blokken perfekt.
+  time(delta) {
+    if (this.ready) { if (!this.since) this.fair = this.down >= LOWERED; this.since += delta; this.down = 0; } else { this.since = 0; this.down += delta; }
+    this.sharp = this.since > 0 && this.fair && this.since < SHARP[Number(Boolean(this.easy))];
+    this.kept = Math.max(0, this.kept - delta);
+    if (!this.kept) this.power = 0;
+    const { uPower } = this.uniforms;
+    uPower.value += (this.power - uPower.value) * (1 - Math.exp(-10 * delta));
+  }
+
+  // Slaget du tok imot, blir til kraft. Svarer ja når det ble fullt nå.
+  store(much) {
+    const was = this.power;
+    this.power = Math.min(FULL, was + much);
+    this.kept = KEEPS;
+    return was < FULL && this.power === FULL;
+  }
+
+  // En perfekt blokk koster ingenting, og gir litt tilbake.
+  spare() { this.uniforms.uFlash.value = 1; this.idle = 0; this.left = Math.min(this.holds, this.left + 1); }
 
   // Vrir du håndleddet, følger skjoldet bare litt med, så det ikke vipper rundt på armen.
   over(hand) { return hand.up ? new THREE.Vector3(0, 1, 0).lerp(hand.up, TWIST) : THREE.Object3D.DEFAULT_UP; }
@@ -300,8 +340,10 @@ export class Kite {
     const to = on ? this.ahead : forward;
     const aims = hand.direction.x * to.x + hand.direction.z * to.z;
     const front = away.x * to.x + away.z * to.z;
-    const up_ = free && !this.tired && away.y > -(on ? GUARD.low : GUARD.high) * big && Math.hypot(away.x, away.z) < GUARD.near * big * (on ? 1.25 : 1)
-      && front > (on ? -0.05 : 0.05) && aims < (on ? 0.8 : 0.6) && hand.direction.y > -0.4;
+    // Peker armen fram fordi du sikter med blasteren, er det ingen blokk. Holder du den tett foran deg, eller har du ingen blaster, er det det, men da må den litt høyere, så du ikke blokkerer bare ved å stå der.
+    const close = !this.aimed || Math.hypot(away.x, away.z) < GUARD.close * big;
+    const up_ = free && !this.tired && away.y > -((on ? GUARD.low : GUARD.high) - (close && aims > 0.6 ? GUARD.higher : 0)) * big && Math.hypot(away.x, away.z) < GUARD.near * big * (on ? 1.25 : 1)
+      && front > (on ? -0.05 : 0.05) && aims < (close ? 2 : on ? 0.8 : 0.6) && hand.direction.y > -0.4;
     this.lifted = up_ ? this.lifted + delta : 0;
     this.locked = up_ && (on || this.lifted > GUARD.wait);
     if (this.locked && !on) { this.clicked = true; this.uniforms.uFlash.value = Math.max(this.uniforms.uFlash.value, 0.5); }
