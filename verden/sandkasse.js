@@ -165,10 +165,20 @@ export class Sandbox extends Duel {
   // Høyre hånd holder en leke, og da er våpenet borte så lenge.
   get handful() { return Boolean(this.toys?.held.R); }
 
-  // Alt er alltid fullt.
-  fill() {
+  // Det som smeller når du kaster det, tar slutt og kommer tilbake litt etter litt.
+  get grows() { return D.grows; }
+
+  // Alt annet er alltid fullt. Uten delta fylles alt.
+  fill(delta = Infinity) {
     const { me, game: { blaster } } = this;
-    for (const [what, { most }] of Object.entries(D.carry)) if (what !== 'shield') me[what] = most;
+    this.grown ??= {};
+    for (const [what, { most }] of Object.entries(D.carry)) {
+      if (what === 'shield') continue;
+      const wait = delta < Infinity && D.grows[what];
+      if (!wait) { me[what] = most; continue; }
+      this.grown[what] = me[what] < most ? (this.grown[what] ?? 0) + delta : 0;
+      if (this.grown[what] >= wait) { me[what]++; this.grown[what] = 0; }
+    }
     if ('spare' in blaster) blaster.spare = Math.max(blaster.spare, D.rounds.most - blaster.rounds);
     me.rounds = D.rounds.most;
   }
@@ -407,7 +417,7 @@ export class Sandbox extends Duel {
     // Panelet skal ikke ha pistolen foran seg.
     this.unarmed = this.box.open;
     if (this.unarmed) game.blaster.owned = false;
-    this.fill();
+    this.fill(delta);
     for (const id of game.skills.owned.keys()) if (!game.skills.active(id) && !game.skills.ready(id)) { game.skills.clear(); break; } // brukt opp. Den ligger i lekeboksen
     super.update(delta);
     this.box.update(delta);
