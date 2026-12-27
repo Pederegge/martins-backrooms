@@ -72,7 +72,7 @@ const comesOut = ({ long = 3.6, far = 3.6, high = 0.85, colour = 'gronn', pals =
 function parade(f, back) {
   const { game } = f;
   const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
-  const [s, c] = f.way = [Math.sin(heading), Math.cos(heading)];
+  const [s, c] = f.road = [Math.sin(heading), Math.cos(heading)];
   const { x, z } = f.start;
   const at = (side, ahead) => ({ x: x + side * c + (ahead - back) * s, z: z - side * s + (ahead - back) * c });
   f.floor = game.bane.groundAt(x, z);
@@ -97,7 +97,7 @@ function parade(f, back) {
 
 // Alle går rett fram i takt, i meter i sekundet.
 function march(f, t, delta, pace) {
-  const [s, c] = f.way;
+  const [s, c] = f.road;
   const gone = pace * t;
   for (const m of f.game.quest.fight.friends?.mates ?? []) m.chimp.root.visible = false; // de sitter klare til kampen
   for (const [i, h] of f.outs.entries()) {
@@ -226,7 +226,7 @@ const FILMS = {
     { long: 6, go(f) {
       parade(f, 0.7);
       const { x, z } = f.start;
-      const [s, c] = f.way;
+      const [s, c] = f.road;
       f.stand(x - 3.6 * s + 0.5 * c, z - 3.6 * c - 0.5 * s, { x: x + 3 * s, z: z + 3 * c }, 0.02);
       f.raise(f.floor + 0.7);
     }, play(f, t, delta) {
@@ -238,7 +238,7 @@ const FILMS = {
     { long: 5.4, go(f) {
       parade(f, -1.5);
       const { x, z } = f.start;
-      const [s, c] = f.way;
+      const [s, c] = f.road;
       f.stand(x + 8.5 * s + 6 * c, z + 8.5 * c - 6 * s, { x: x + 2.5 * s, z: z + 2.5 * c }, -0.25);
       f.raise(f.floor + 3.9);
       f.loud = true;

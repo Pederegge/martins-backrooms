@@ -14,10 +14,10 @@ export const FILMS = {
     { fov: 56, lens: 0.015, boost: 0.3, flare: 0.6, light: 0.85, focus: (f, V) => V(56, 48, 37.5) },
   ] },
   arena: { map: 'arena', begin: 'q.finale?.dispose(); q.finale = null; g.trip = null; q.tell();', list: [
-    { fov: 40, lens: 0.07, aim: (f, V) => { const c = f.outs[0].chimp; const [s, k] = f.way; return V(c.x + 0.25 * k, c.ground + 1, c.z - 0.25 * s); } },
+    { fov: 40, lens: 0.07, aim: (f, V) => { const c = f.outs[0].chimp; const [s, k] = f.road; return V(c.x + 0.25 * k, c.ground + 1, c.z - 0.25 * s); } },
     // Forfra, helt lavt og mellom de to fremste vaktene, så ansiktene synes.
-    { fov: 36, lens: 0.06, boost: 1.5, eye: (f, V) => { const c = f.outs[0].chimp; const [s, k] = f.way; return V(c.x + 4.4 * s + 0.2 * k, c.ground + 0.65, c.z + 4.4 * k - 0.2 * s); },
-      aim: (f, V) => { const c = f.outs[0].chimp; return V(c.x, c.ground + 0.95, c.z); }, focus: (f, V) => { const c = f.outs[0].chimp; const [s, k] = f.way; return V(c.x + 0.3 * s, c.ground + 0.7, c.z + 0.3 * k); } },
+    { fov: 36, lens: 0.06, boost: 1.5, eye: (f, V) => { const c = f.outs[0].chimp; const [s, k] = f.road; return V(c.x + 4.6 * s + 0.5 * k, c.ground + 0.7, c.z + 4.6 * k - 0.5 * s); },
+      aim: (f, V) => { const c = f.outs[0].chimp; return V(c.x, c.ground + 0.95, c.z); }, focus: (f, V) => { const c = f.outs[0].chimp; const [s, k] = f.road; return V(c.x + 0.3 * s, c.ground + 0.7, c.z + 0.3 * k); } },
     { fov: 32, lens: 0.05, aim: (f, V) => { const p = f.game.quest.fight.offering.cage.position; return V(p.x, p.y + 0.4, p.z); }, focus: (f, V) => { const p = f.game.quest.fight.offering.cage.position; return V(p.x, p.y + 0.4, p.z + 0.2); } },
     { fov: 34, lens: 0.05, eye: (f, V) => { const p = f.game.sword.root.getWorldPosition(V(0, 0, 0)); return V(p.x + 0.4, p.y + 0.35, p.z + 2.6 - 0.05 * f.t); }, aim: (f, V) => f.game.sword.root.getWorldPosition(V(0, 0, 0)), focus: (f, V) => f.game.sword.root.getWorldPosition(V(0, 0, 0)) },
   ] },
