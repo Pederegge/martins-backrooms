@@ -178,6 +178,7 @@ export class ModeBoard {
     if (!isOpen(key)) { this.game.say(`${name} is locked.\n${hintOf(key)}.`, 5); return; }
     chosen = this.portal.to = key;
     this.draw();
+    if (firstVisit()) { this.game.say('Find Kiki first!', 3); return; }
     this.game.say(`${name}\nWalk into the red portal.`, 4);
   }
 

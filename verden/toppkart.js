@@ -122,7 +122,10 @@ export function sea(x, z) {
   const d = Math.hypot(x - MIDDLE.x, z - MIDDLE.z);
   let h = 27;
   for (const [a, b, top, r] of POINTS) h = Math.max(h, top - 1.5 - 0.3 * Math.max(0, Math.hypot(x - a, z - b) - r));
-  // Mot nord faller skogen brattere, så man ser rett ned på elva og innsjøen fra paviljongen.
-  const north = Math.min(1, Math.max(0, (17 - z) / 80));
-  return h - 16 * Math.min(1, Math.max(0, (d - 90) / 190)) - 15 * north * north * (3 - 2 * north);
+  // Mot nord ligger løvet like under blikket fra paviljongen, og skråner jevnt utover. Da når det helt opp til innsjøen, og fyller alt foran deg.
+  const p = DECKS[4];
+  const away = Math.hypot(Math.max(p[0] - x, 0, x - p[1]), Math.max(p[2] - z, 0, z - p[3]));
+  const north = Math.min(1, Math.max(0, (24 - z) / 18));
+  const far = h - 16 * Math.min(1, Math.max(0, (d - 90) / 190));
+  return far + (Math.max(far, 39.3 - 0.138 * away) - far) * north;
 }

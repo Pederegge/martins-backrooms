@@ -63,7 +63,8 @@ $('help').replaceChildren(...HELP.map(([what, how]) => {
 function show(next, about) {
   bane = next;
   drawSwitch();
-  $('name').replaceChildren(bane === map ? logo : bane.name);
+  if (bane !== map) $('name').replaceChildren(bane.name);
+  else if (!logo.isConnected) $('name').replaceChildren(logo); // settes den inn på nytt, begynner filmen i den forfra
   $('about').textContent = about;
   $('play').disabled = false;
   drawPlay();
