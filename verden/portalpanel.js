@@ -86,6 +86,8 @@ export class GatePanel {
   team() {
     const { room } = this.game.together ?? {};
     if (!room || room.alone) return '';
+    const inside = this.game.together.convoy.inside(this.gate.key);
+    if (inside.length) return `${inside.join(' AND ').toUpperCase()} ${inside.length > 1 ? 'ARE' : 'IS'} IN HERE. YOU PLAY TOGETHER`;
     const names = [...room.people.keys()].map((seat) => room.nameOf(seat).toUpperCase());
     return `YOU AND ${names.join(', ')}. ${names.length + 1} OF ${this.gate.mode.seats ?? 4} PLAYERS`;
   }
@@ -258,7 +260,7 @@ export class GatePanel {
     plate(40, low, 250, PLAY - 26, 34, at === 'back' ? '#ffd257' : '#33464a');
     words(pen, 'BACK', 165, low + (PLAY - 26) / 2, 50, at === 'back' ? '#11181a' : '#ffffff', { align: 'center' });
     plate(314, low, VALUE[1] - 314, PLAY - 26, 34, at === 'play' ? '#ffd257' : '#7c6a34');
-    words(pen, 'PLAY', (314 + VALUE[1]) / 2, low + (PLAY - 26) / 2, 72, at === 'play' ? '#11181a' : '#ffffff', { align: 'center', weight: 900 });
+    words(pen, this.game.together?.convoy?.inside(key).length ? 'JOIN' : 'PLAY', (314 + VALUE[1]) / 2, low + (PLAY - 26) / 2, 72, at === 'play' ? '#11181a' : '#ffffff', { align: 'center', weight: 900 });
     map.needsUpdate = true;
   }
 

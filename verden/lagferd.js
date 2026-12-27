@@ -33,6 +33,9 @@ export class Convoy {
     return this.way(portal);
   }
 
+  // Navnene på vennene som er inne i denne modusen nå.
+  inside(mode) { return [...this.rounds].filter(([, r]) => r.mode === mode).map(([seat]) => this.room.nameOf(seat)); }
+
   begin(round) {
     this.round = round;
     share(round.mode, round.picks);
