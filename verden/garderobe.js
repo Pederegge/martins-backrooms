@@ -97,7 +97,7 @@ export class FigureWall {
       const [x, y] = this.placeOf(i);
       mesh.position.set(x - this.wide / 2, low + this.high - y, 0.15);
       parent.add(mesh);
-      return { mesh, place: mesh.position.clone(), down: 0, wall: true };
+      return { mesh, place: mesh.position.clone(), half: [this.style.size / 2 - 0.01, this.style.size / 2 - 0.01], down: 0, wall: true };
     }), TOUCH, false);
     this.off = onChange(() => { this.stale = true; });
   }

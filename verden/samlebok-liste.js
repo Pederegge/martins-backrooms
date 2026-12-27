@@ -1,6 +1,6 @@
 // Alt som kan samles, side for side, og premiene. Vil man ha noe mer i boka, er det bare å legge til en linje her. Sperren (sperre/boka.cjs) sier fra når noe i spillet mangler.
 // name står under bildet, og hint er hjelpen du får når du mangler det. have svarer med hvor mange du har, og of er hvor mange det finnes.
-// Bildene ligger i bilder/bokbilder-10.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
+// Bildene ligger i bilder/bokbilder-11.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
 import { FRIENDS } from './apeliv.js';
 import { PARTS } from './byggedeler.js';
 import { ADMIN } from './familie.js';
@@ -29,7 +29,7 @@ const part = (title, items) => items.map((i) => ({ ...i, part: title }));
 
 const FOES = [
   ['vanlig', 'The thin one', 'It walks the yellow rooms.'], ['liten', 'The creep', 'Small and fast. Try Gladiator.'], ['stor', 'The big one', 'It sees you from far away.'],
-  ['sag', 'The saw', 'You hear it before you see it.'], ['kriger', 'The warrior', 'It waits in the arena.'], ['skjold', 'The shield', 'Block it. Then strike.'],
+  ['sag', 'The saw', 'You hear it before you see it.'], ['kriger', 'The warrior', 'It waits in the arena.'], ['boddel', 'The executioner', 'He waits in the arena. Take his sword.'], ['skjold', 'The shield', 'Block it. Then strike.'],
   ['kryper', 'The crawler', 'Fastest of them all.'], ['hornet', 'The horned', 'Break the bones it wears.'], ['spytter', 'The spitter', 'Hit its spit back.'],
   ['kjempe', 'The giant', 'It comes late in Gladiator.'], ['mutant', 'The mutant', 'It waves like a friend.'], ['sagmann', 'Saw monster', 'Gladiator, after wave 6.'],
   ['bamsejeger', 'The rotten teddy', 'It waves when the sun goes down.'], ['kopi', 'The mimic', 'It looks like your friend.'], ['vakt', 'The guard', 'Bonk one on the island.'], ['miniboss', 'The gunner', 'He shoots in the arena.'], ['aal', 'The deep eel', 'Take all the pearls. Then swim!', { wide: true }],
@@ -81,7 +81,7 @@ export const CHAPTERS = [
   ] },
   { key: 'utstyr', name: 'GEAR', colour: '#5f6f86', items: [
     ...part('WEAPONS', [
-      once('utstyr-sverd', 'The sword', 'Pull it out in Gladiator.'), once('utstyr-snurr', 'Spin attack', 'A sword with 2 parts.'), once('utstyr-lyn', 'Lightning', 'A sword with 4 parts.'),
+      once('utstyr-sverd', 'The sword', 'Take it in the arena, or pull it out in Gladiator.'), once('utstyr-snurr', 'Spin attack', 'A sword with 2 parts.'), once('utstyr-lyn', 'Lightning', 'A sword with 4 parts.'),
       once('utstyr-pistol', 'The blaster', 'Take it in the arena.'), once('utstyr-ild', 'Fire ammo', 'Monsters drop it when you have the blaster. It keeps burning.'), once('utstyr-strom', 'Shock ammo', 'Monsters drop it when you have the blaster. It jumps to the next one.'), once('utstyr-syre', 'Acid ammo', 'Monsters drop it when you have the blaster. It eats armour.'), once('utstyr-bue', 'The bow', 'Sometimes it lies in the story.'), once('utstyr-bazooka', 'The bazooka', 'It is on the boat in the storm.'),
       once('utstyr-spyd', 'The spear', 'Warriors drop it.'), ...(ADMIN || noted('utstyr-hammer') ? [once('utstyr-hammer', 'Ban hammer', 'Walk through the mirror.')] : []), once('utstyr-ror', 'Iron pipe', 'It stands in the ruined city.'),
       once('utstyr-stein', 'The rock', 'Throw one in the ruined city.'), once('utstyr-kokos', 'The coconut', 'Throw one on the island.'), once('utstyr-klubbe', 'Stone club', 'Hit a tree in the jungle.'),

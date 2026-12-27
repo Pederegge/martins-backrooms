@@ -115,7 +115,9 @@ export class Monster {
     // De som ikke vises, trenger ikke regnes ut.
     const { updateMatrixWorld } = figure.root;
     figure.root.updateMatrixWorld = function (force) { if (this.visible) updateMatrixWorld.call(this, force); };
-    figure.actions.Løp ??= figure.actions.Gå; // bamsen har bare én gange
+    figure.actions.Løp ??= figure.actions.Jakt ?? figure.actions.Gå; // bamsen har bare én gange
+    if (figure.actions.Vent) figure.actions.Stå = figure.actions.Vent; // bøddelen har mistet sverdet
+    figure.root.scale.setScalar(KINDS[name]?.fit ?? 1);
     figure.root.visible = false;
     this.root.add(figure.root);
     this.figures[name] = figure;
@@ -368,7 +370,7 @@ export class Monster {
     root.position.set(hunter.x + this.slip.x + this.room.x, hunter.y + high, hunter.z + this.slip.z + this.room.z);
     root.rotation.set(0, hunter.turn, 0);
     this.ground();
-    if (this.tip !== null && !this.limp) {
+    if (this.tip !== null && !this.limp && !this.kind.kneels) {
       // Faller fortere og fortere, og gir seg litt når det treffer bakken.
       const t = Math.min(1, this.tip / FALLS);
       const bump = this.tip > FALLS ? 0.07 * Math.exp(-(this.tip - FALLS) * 9) * Math.sin((this.tip - FALLS) * 22) : 0;
@@ -401,14 +403,16 @@ export class Monster {
     if (this.tip !== null) {
       const was = this.tip;
       this.tip += delta;
-      if (!this.limp && was < FALLS && this.tip >= FALLS) this.onFall?.(this);
-      if (this.tip < LIES) {
+      const [falls, lies] = this.kind.kneels ?? [FALLS, LIES];
+      if (!this.limp && was < falls && this.tip >= falls) this.onFall?.(this);
+      if (this.tip < lies) {
         this.time += delta;
         this.slip.multiplyScalar(Math.exp(-12 * delta));
         this.sunk = 0.001;
         this.show();
         this.draw(eye, look);
-        if (!this.limp) this.figure.play('Stå', { speed: 0.15 });
+        if (this.kind.kneels) this.figure.play('Fall', { once: true, fade: 0.12 });
+        else if (!this.limp) this.figure.play('Stå', { speed: 0.15 });
         this.pose(delta, eye);
         return false;
       }
@@ -433,7 +437,7 @@ export class Monster {
       this.root.rotation.z = Math.sin(this.time * 9) * 0.12 * this.sunk;
     }
     this.draw(eye, look);
-    if (!this.limp) this.figure.play('Stå', { speed: this.tip === null ? 2 : 0 });
+    if (!this.limp && (this.tip === null || !this.kind.kneels)) this.figure.play('Stå', { speed: this.tip === null ? 2 : 0 });
     this.pose(delta, eye);
     return false;
   }

@@ -43,6 +43,7 @@ export class Disguise {
     this.root.visible = false;
     this.figure.uniforms.uWet.value = kind.wet ?? 1;
     this.figure.uniforms.uDried.value *= kind.dried ?? 1;
+    this.figure.root.scale.setScalar(kind.fit ?? 1);
     for (const o of this.figure.meshes) {
       const [tint, glow] = [kind.tint?.[o.name], kind.glow?.[o.name]];
       if (tint) o.material.color.setRGB(...tint);

@@ -63,7 +63,7 @@ export class MaxCorner {
     const place = V(SIGN.x + SIGN.wide / 2 - 0.075, SIGN.low + 0.075, SIGN.z + 0.014);
     knob.position.copy(place);
     parent.add(knob);
-    this.act = new Buttons(game, [{ mesh: knob, material: knob.material, place, down: 0, wall: true }], 0.1, false);
+    this.act = new Buttons(game, [{ mesh: knob, material: knob.material, place, half: [SIGN.wide / 2 - 0.02, 0.055], mid: [0.075 - SIGN.wide / 2, 0], down: 0, wall: true }], 0.08, false);
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.bed = parent.localToWorld(V(BED.x, 0, BED.z));

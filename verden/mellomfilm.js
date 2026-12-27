@@ -9,7 +9,38 @@ import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 import { THEMES } from './tema.js';
 import { loadGuards } from './vakter.js';
-import { Figure } from '../monstre/figur.js';
+import { Figure, loadFigure } from '../monstre/figur.js';
+
+// Der alle står når bøddelen venter, i filmen og i scenen etterpå.
+export const BLOCK = { you: { x: 33, z: 45 }, headsman: { x: 33, z: 40.3 }, pip: { x: 33.4, z: 42.1 }, bo: { x: 31.2, z: 43 } };
+let man = null;
+export const loadHeadsman = () => (man ??= loadFigure('./figurer/boddel.glb').then((file) => ({ file, size: 1 })).catch(() => loadGuards().then(({ f: file }) => ({ file, size: 1.6 })))); // kommer han ikke, tar en vakt plassen
+// Hudfargen hans er malt på, så han skal ikke bleknes slik monstrene blir.
+export function dressHeadsman(file, light) {
+  const f = new Figure(file, light, { own: true, wet: 0.15 });
+  f.uniforms.uDried.value = 1;
+  f.uniforms.uRim.value = 1.6; // så han skiller seg fra mørket bak
+  return f;
+}
+// Kaldt lys som faller ned bak ham, så han står mørk og tydelig mot tribunen. Et kort som alltid vender mot deg.
+export function shaft() {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.ShaderMaterial({
+    uniforms: { uShow: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`
+      uniform float uShow; varying vec2 vUv;
+      void main() {
+        float wide = mix(1.0, 0.3, vUv.y); // smalner oppover
+        float x = abs(vUv.x - 0.5) * 2.0 / wide;
+        float a = pow(max(0.0, 1.0 - x * x), 1.6) * smoothstep(0.02, 0.3, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+        gl_FragColor = vec4(vec3(0.34, 0.5, 0.72) * a * 0.38 * uShow, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  m.scale.set(4.6, 9, 1);
+  m.renderOrder = 2;
+  return m;
+}
 
 const PATIENCE = 5; // så lenge ventes det på apene
 const STEP = 60 / 84; // vaktene går i takt med marsjen, se innmarsj i tema.js
@@ -262,11 +293,58 @@ const FILMS = {
       if (f.at(0.9)) f.think('“Help me!”', 1.8);
       if (f.at(3.1)) f.think('Kiki! Hold on!', 2);
     }, end(f) { const { offering } = f.game.quest.fight; if (offering.phase === 'redd') offering.phase = 'henger'; } },
-    // Sverdet står rett under henne.
-    { long: 3.4, go(f) {
-      const at = middle(f.game.bane.things.find((t) => t.type === 'sverd'));
-      f.stand(at.x + 0.3, at.z + 2.4, at, -0.12);
-    }, play(f) { f.game.sword.root.visible = true; if (f.at(0.6)) f.think('Take the sword!', 2.2); } },
+    // Lavt bak Pip: bøddelen står mot lyset og venter. Scenen etterpå begynner med alle på de samme stedene, se BLOCK.
+    { long: 5.2, go(f) {
+      f.floor = f.game.bane.groundAt(BLOCK.pip.x, BLOCK.pip.z);
+      const place = (who, spot, more) => f.hero({ ...spot, y: f.floor, heading: Math.atan2(BLOCK.headsman.x - spot.x, BLOCK.headsman.z - spot.z), who, ...more });
+      f.pip = place(FRIENDS[2], BLOCK.pip);
+      f.bo = place(FRIENDS[0], BLOCK.bo);
+      f.guards = [];
+      const mine = f.crew = {};
+      loadHeadsman().then(({ file, size }) => {
+        if (f.crew !== mine || f.over) return;
+        const h = f.headsman = dressHeadsman(file, f.game.figureLight);
+        h.root.scale.setScalar(size);
+        h.root.position.set(BLOCK.headsman.x, f.floor, BLOCK.headsman.z);
+        h.root.rotation.y = 0; // mot deg
+        h.play('Stå');
+        f.game.world.group.add(h.root);
+        f.guards.push(h);
+      }).catch((error) => { console.error(error); });
+      // Til venstre for Pip, så hele bøddelen synes ved siden av ham.
+      const eye = { x: BLOCK.headsman.x - 0.35, z: BLOCK.pip.z + 1.45 };
+      f.stand(eye.x, eye.z, BLOCK.headsman, 0.24);
+      f.raise(f.floor + 0.42);
+      const ray = f.ray = shaft();
+      const away = Math.atan2(BLOCK.headsman.x - eye.x, BLOCK.headsman.z - eye.z);
+      ray.position.set(BLOCK.headsman.x + 1.3 * Math.sin(away), f.floor - 0.1, BLOCK.headsman.z + 1.3 * Math.cos(away));
+      ray.rotation.y = away + Math.PI;
+      f.game.world.group.add(ray);
+    }, play(f, t, delta) {
+      const { headsman, pip, bo } = f;
+      for (const m of f.game.quest.fight.friends?.mates ?? []) m.chimp.root.visible = false; // de er med i bildet i stedet
+      const up = new THREE.Vector3(BLOCK.headsman.x, f.floor + 2.6 * smooth(t, 1, 2.2), BLOCK.headsman.z); // de ser oppover ham
+      for (const h of [pip, bo]) if (h) { h.to = up; h.pose(delta, { high: h === pip ? -0.05 + 0.008 * Math.sin(t * 34) * smooth(t, 1.8, 2.4) : 0, mood: 'scared' }); }
+      headsman?.update(delta, f.game.head);
+      f.ray.material.uniforms.uShow.value = smooth(t, 0.2, 1.4);
+      const grip = headsman?.bones.Grep;
+      if (grip) {
+        headsman.root.updateWorldMatrix(true, true);
+        f.game.sword.taken = { position: grip.getWorldPosition(new THREE.Vector3()), quaternion: grip.getWorldQuaternion(new THREE.Quaternion()), size: 1.7, glow: 0.25 };
+        f.game.sword.filmed = true;
+        f.game.sword.ride(delta);
+      }
+      if (f.at(0.5)) f.hear('tungeskritt', BLOCK.headsman, 1.1, 9);
+      if (f.at(1.9)) { f.hear('metall', BLOCK.headsman, 1.2, 9); f.game.shudder?.(0.3, 200); }
+      if (f.at(2.8)) f.hear('sjimp-klynk', BLOCK.pip, 1, 6);
+    }, end(f) {
+      fallOut(f);
+      f.headsman = null;
+      Object.assign(f.game.sword, { taken: null, filmed: false });
+      f.ray.removeFromParent();
+      f.ray.geometry.dispose();
+      f.ray.material.dispose();
+    } },
   ],
   // Dere er sammen igjen, og nå skal dere hjem.
   romskip: [
@@ -356,7 +434,7 @@ export const hasFilm = (key) => key in FILMS;
 export class Between extends Cuts {
   // dark er sant når det alt er mørkt.
   constructor(game, key, done, { dark = false } = {}) {
-    super(game, FILMS[key], done, { clear: !dark, reel: key === 'arena' ? key : undefined });
+    super(game, FILMS[key], done, { clear: !dark, reel: key === 'arena' ? key : undefined, until: key === 'arena' ? 17 : undefined });
     Object.assign(this, { key, waited: 0 });
   }
 

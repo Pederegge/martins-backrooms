@@ -28,6 +28,7 @@ import { Gathering, Stuff } from './villsanking.js';
 import { Plank } from './villskilt.js';
 import { giveBack, isMode, setAside } from './moduser.js';
 import { Treetop } from './topp.js';
+import { TopPlay } from './toppleker.js';
 import { TopLife } from './toppliv.js';
 import { night } from './villstoff.js';
 
@@ -67,6 +68,7 @@ export class Wilderness extends Secret {
     if (!isMode(bane.key)) setAside(quest);
     if (this.game.journey?.target.home) { this.empty(); this.hello = ''; }
     if (!this.first) this.life = new TopLife(this);
+    this.play = new TopPlay(this);
     this.tag = new Tag(this);
     this.critters = new Critters(this);
     this.race = new Race(this);
@@ -138,7 +140,7 @@ export class Wilderness extends Secret {
   pressUse() {
     if (this.gong.press()) return;
     if (this.story) return;
-    if (this.top.open) { this.top.press(); return; }
+    if (this.top.open) { if (!this.play.press()) this.top.press(); return; }
     if (this.use.resting) { this.use.press(); return; }
     if (this.race.on && !this.race.done) this.race.stop('Race stopped.');
     else if (this.race.near) this.race.strike(this.race.near);
@@ -170,7 +172,7 @@ export class Wilderness extends Secret {
 
   pressNext() { if (this.busy) return false; if (this.hut.on) this.hut.spin(); return this.hut.on; }
 
-  pressSwing() { if (this.gong.press(true)) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
+  pressSwing() { if (this.gong.press(true)) return true; if (this.top.open && !this.story) return this.play.click(); return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 
@@ -192,6 +194,7 @@ export class Wilderness extends Secret {
     bane.gather(game.head.x, game.head.z, game.inVR ? undefined : game.head.y);
     super.update(delta);
     this.top.update(delta);
+    this.play.update(delta);
     this.gong.update(delta);
     this.life?.update(delta);
     if (!this.story?.flight) this.plunge.update(delta);
@@ -221,6 +224,7 @@ export class Wilderness extends Secret {
     if (!isMode(this.bane.key)) giveBack(this.quest);
     this.story?.leave();
     this.gong.dispose();
+    this.play.leave();
     this.top.leave();
     this.bounce.leave();
     this.life?.leave();
