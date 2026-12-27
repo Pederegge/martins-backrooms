@@ -25,9 +25,11 @@ const [ASIDE, TURNS, BESIDE] = [0.75, 0.62, 2]; // ser du en annen vei enn dit d
 const HARD = 18;            // og så lenge når du har mistet flere liv på banen, eller er helt ny i spillet
 const CALLED = 9;           // i arenaen vet du hva du skal ta, men ikke hvor det er, så der kommer den fort
 const ABOARD = 3;           // på romskipet haster det, og der flyr den foran nesten hele tiden
+const COPIED = 5;           // hos kopiene ser alle rommene like ut, så der viser den alltid veien til det neste
 const SOON = 6;             // etter at du har mistet et liv
 const [SHOWN, CLEAR, MOST] = [22, 0.6, 150]; // så lenge viser den vei når du ikke følger etter, så tydelig, og så lenge når du gjør det
 const [FRONT, OVER] = [4.2, 0.5]; // så langt foran deg flyr Mango, og så høyt over tingen når du er framme
+const ABOVE = 1.7;          // og over en perle
 const [LEADS, SITS] = [22, 14]; // når tiden er ute: så lenge flyr den foran, og så lenge hviler den imellom
 const GASP = 20;            // sekunder med luft igjen når Mango svømmer til boblene
 const [WARNS, WAITS] = [30, 15]; // så sjelden sier Mango at et monster står i veien, og så lenge venter den
@@ -137,7 +139,8 @@ export class Help {
     const { gasping } = this;
     const scared = game.feeling?.hunted && !quest.dive; // i havet er det alltid noe etter deg
     if (gasping && !this.left) this.still = Infinity;
-    const waits = quest.needs ? ABOARD : quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK;
+    const always = quest.needs ? ABOARD : quest.bane.key === 'kopiene' ? COPIED : 0;
+    const waits = always || (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK);
     if (quest.lives < this.lives) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
     this.lives = quest.lives;
     if ((quest.way && !quest.way.done) || quest.chapter?.arrival || quest.seized?.leads) Object.assign(this, { still: 0, left: Math.min(this.left, 0.5) }); // du er ikke kommet ut av lobbyen ennå, eller ser på lastebilen
@@ -146,7 +149,7 @@ export class Help {
       this.lead = null;
       if (this.still < waits || scared || (game.note.visible && !gasping)) return;
       this.choose(goals);
-      this.still = waits - (quest.needs ? ABOARD : Math.min(AGAIN, waits + SHOWN));
+      this.still = waits - (always || Math.min(AGAIN, waits + SHOWN));
       if (!this.goal || this.goal.distanceTo(game.head) < FOUND + 1) return; // du står ved det allerede
       Object.assign(this, { left: SHOWN, led: 0, near: Infinity, hinted: true });
       if (this.asks++) game.mate?.chirp(); else game.say('Follow me!', 2.5);
@@ -199,7 +202,8 @@ export class Help {
       if (left <= 0) break;
       from = p;
     }
-    if (goal.distanceTo(spot) < 0.9) spot.set(goal.x, goal.y + OVER, goal.z);
+    if (this.quest.dive && !this.gasping && goal.distanceTo(head) < FRONT + 2) spot.set(goal.x, goal.y + ABOVE, goal.z); // da skjuler den ikke perlen
+    else if (goal.distanceTo(spot) < 0.9) spot.set(goal.x, goal.y + OVER, goal.z);
     this.skirt();
     this.greet();
   }

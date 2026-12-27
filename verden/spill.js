@@ -57,7 +57,7 @@ const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på karten
 const JUMPS = 0.16;   // så lenge husker spillet at du trykket på hoppeknappen, i sekunder
 const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
 const STEER = 0.15;           // så mye av styrespaken virker i lufta når du alt er på vei mot en sopp
-const LOWLY = 0.3;            // lavere ting enn dette på gulvet stopper deg ikke, i meter
+const LOWLY = 0.36;           // lavere ting enn dette på gulvet stopper deg ikke, i meter
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 
 // Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.

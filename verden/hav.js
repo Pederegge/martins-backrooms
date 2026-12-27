@@ -11,6 +11,7 @@ import { EelFilm } from './aalfilm.js';
 
 export const PEARLS = 3;
 const LAST = PEARLS - 1; // den siste perlen henger på stilken foran munnen på ålen
+const SEES = 1.4; // sekunder du ser på den første perlen før filmen om ålen
 const PLUCK = { rest: 2.2, body: 1.1, hand: 0.8, click: 3.2 }; // så nær må du eller hånden din være for å ta den, i meter. rest er når ålen hviler, og click er når du trykker på skjermen
 
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
@@ -420,6 +421,7 @@ export class Dive {
   }
 
   reset() {
+    this.soon = null;
     // Perlene du har funnet, beholder du når banen begynner på nytt. Ellers får nesten ingen åpnet porten.
     this.found ??= new Set();
     this.beacons.forEach((b, i) => { b.visible = !this.found.has(i); });
@@ -526,7 +528,7 @@ export class Dive {
     }
     const chase = () => { eel.loose(game.head, game.forward); tell(true); };
     if (this.film === false) { chase(); return; }
-    this.quest.finale = new EelFilm(game, eel, () => { chase(); game.arrive(true); });
+    this.soon = { left: SEES, run: () => { this.quest.finale = new EelFilm(game, eel, () => { chase(); game.arrive(true); }); } }; // først ser du perlen du tok
   }
 
   // Et glimt der perlen var, en klar tone og et støt i hendene, så ingen er i tvil om at den ble tatt.
@@ -567,6 +569,7 @@ export class Dive {
       if (this.shone < 1) this.flash.geometry.attributes.size.setXY(0, wide, wide).needsUpdate = true;
       else { this.shone = undefined; this.flash.removeFromParent(); }
     }
+    if (this.soon && (this.soon.left -= delta) <= 0) { const { run } = this.soon; this.soon = null; run(); return; }
     this.keepEel();
     this.hang();
     this.warn();
