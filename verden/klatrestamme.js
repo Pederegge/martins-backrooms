@@ -55,7 +55,7 @@ export class Post {
     if (holds) this.held += delta;
     if (this.step === 'grip' && this.held > DONE) { this.step = 'opp'; this.told = 99; this.times = 0; game.sound?.once('knapp'); }
     // Knappen lyser på den hånden som ikke holder, for det er den som skal ta neste tak.
-    if (near) { for (const s of ['L', 'R']) if (!arms.hands[s].hung) game.keyshow?.need('grip', s); }
+    if (near) { for (const s of ['L', 'R']) if (!arms.hands[s].hung) game.keyshow?.need(game.graspKey(s), s); }
     if (near && !this.near) { this.told = Math.max(this.told, TELLS[0]); this.times = 0; } // nå trenger du noe annet enn på vei hit
     this.near = near;
     if (this.told < TELLS[Math.min(this.times, TELLS.length) - 1] || game.mate?.tale) return;

@@ -59,6 +59,7 @@ const FLYING = 1.1;       // og så mye fortere går det med full rytme
 const LEAST = 0.12;       // saktere enn dette er bare skjelving på hånden
 const WILD = 14;          // fortere enn dette er brillene som har mistet kontrolleren et øyeblikk
 const LEAP = 2.6;         // så fort må begge hendene dyttes ned for at du skal hoppe
+const LEDGE = 0.35;       // så høyt over føttene er noe en kant og ikke gulv, i meter
 const HIGHEST = 3.4;      // farten oppover i det høyeste hoppet
 const PRESSED_UP = 3.7;   // og når du hopper med knappen. Det blir 70 cm
 const SURFACING = [1.9, 3.2]; // under vann stiger du med den, og i vannflaten kommer du opp på kanten
@@ -287,6 +288,7 @@ export class Arms {
       const at = long.applyMatrix4(matrix);
       const { y } = at;
       const grip = Boolean(squeeze[side]);
+      const nailed = grip && squeeze[side] !== 'finger'; // pekefingeren holder ikke i gulvet du går på, bare i det som er høyere enn føttene
       const reached = (hand.raw ??= new THREE.Vector3()).copy(at); // der hånden ville vært uten vegger
       if (!grip) hand.hung = false;
       if (hand.hung) { // den slipper ikke før knappen slippes
@@ -343,7 +345,7 @@ export class Arms {
       if (!touch) continue;
       grips++;
       // Klemmer du mot bakken eller kanten, sitter hånden fast, og kroppen går dit du drar eller skyver.
-      if (grip && (!wall || (swimming && wall === CLIFF))) { this.hang(hand, reached); holds.push(hand); continue; }
+      if ((nailed || (grip && (swimming || ground - low > LEDGE))) && (!wall || (swimming && wall === CLIFF))) { this.hang(hand, reached); holds.push(hand); continue; }
       const gain = PULL * this.boost * (1 + RHYTHM * this.rhythm);
       hand.calm = Math.hypot(hand.speed.x, hand.speed.z) < STILL ? (hand.calm ?? 0) + delta : 0;
       if (hand.calm > PLANTED && hand.held > PLANTED) still++;
