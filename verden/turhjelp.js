@@ -1,7 +1,6 @@
-// Hjelpen på turen opp i starten av historien: lyset ned over lianen som drar deg opp, og de bruene som ikke er med på turen, er stengt med greiner.
+// Hjelpen på turen opp i starten av historien: de bruene på toppen som ikke er med på turen, er stengt med greiner.
 // Da er det bare én vei å gå, og den er lett å se. Se oase.js og toppen.js.
 import * as THREE from 'three';
-import { shafts } from './dagslys.js';
 import { Pile } from './ruinlys.js';
 import { rollB as roll } from './smaatt.js';
 import { DECKS, STAIRS } from './toppkart.js';
@@ -17,8 +16,7 @@ const SHUT = [
 ];
 
 export class TourHelp {
-  // lift er lianen, og low høyden på dekket under den.
-  constructor({ bane, top }, lift, low) {
+  constructor({ bane, top }) {
     const [wood, green] = [new Pile(), new Pile()];
     for (const [n, [ax, az, bx, bz, h]] of SHUT.entries()) {
       bane.raise({ ax, az, bx, bz, lo: h - 0.5, hi: h + TALL });
@@ -42,14 +40,11 @@ export class TourHelp {
       }
     }
     const { mats } = bane.scenery;
-    this.shine = shafts([{ at: [lift.x, low - 0.1, lift.z], wide: 0.75, long: 9 }, { at: [lift.x, low - 0.1, lift.z], wide: 0.35, long: 7 }], [0, 1, 0.02], [1, 0.86, 0.5], 1);
-    this.shine.visible = false;
-    this.meshes = [wood.mesh(mats.wood), green.mesh(mats.leaf), this.shine];
+    this.meshes = [wood.mesh(mats.wood), green.mesh(mats.leaf)];
     top.both.add(...this.meshes);
   }
 
   dispose() {
     for (const m of this.meshes) { m.removeFromParent(); m.geometry.dispose(); }
-    this.shine.material.dispose();
   }
 }

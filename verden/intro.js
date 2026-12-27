@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Film, padsDown } from './film.js';
 import { SkipHint } from './hopp.js';
 import { LENGTH, Operation } from './inngrep.js';
-import { Jungle, START, STUMP, jungleMap, restJungle, roarAt } from './jungel.js';
+import { Jungle, LOG, START, STUMP, jungleMap, restJungle, roarAt, wood } from './jungel.js';
 import { isNew } from './lagret.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, earth, restSpace, shader } from './kosmos.js';
@@ -17,7 +17,6 @@ import { Bay } from './skiprom.js';
 import { HIGH, Ufo } from './ufo.js';
 import { Cuddle } from './kos.js';
 import { loadApes } from './ape.js';
-import { wood } from './hjemkomst.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { apeFile } from '../monstre/valgt.js';
 import { aim } from '../monstre/kropp.js';
@@ -307,6 +306,7 @@ export class Intro extends Film {
     if (asks || met) lessons.update(delta);
     this.play(delta);
     this.dark = this.bright ? 0 : 1 - smooth(t, 0, 1.8);
+    this.vault(delta);
     this.steps(delta);
     if (this.leaving || asks) return;
     if (lessons.answer !== 'learn') this.exit = lessons.answer;
@@ -319,6 +319,20 @@ export class Intro extends Film {
   space() {
     const { keys } = this.game;
     if (keys.has('Space')) { keys.add('KeyV'); this.spaced = true; } else if (this.spaced) { keys.delete('KeyV'); this.spaced = false; }
+  }
+
+  // Løper du mot stokken over stien, hopper du over den av deg selv. Nye spillere så ikke at de skulle hoppe.
+  vault(delta) {
+    const { game } = this;
+    const { head, keys, inVR } = game;
+    this.vaulted = Math.max(0, (this.vaulted ?? 0) - delta);
+    if (this.sprung && this.vaulted < 0.6) { keys.delete('KeyV'); this.sprung = false; }
+    const at = head.z - LOG;
+    const speed = this.before ? (this.before.z - head.z) / Math.max(delta, 0.001) : 0;
+    const eager = inVR ? speed > 0.4 : (keys.has('KeyW') || keys.has('ArrowUp')) && game.forward.z < -0.4;
+    if (this.vaulted || !eager || at < 0.3 || at > 1.5) return;
+    this.vaulted = 1;
+    if (inVR) game.pressJump(); else { keys.add('KeyV'); this.sprung = true; }
   }
 
   // Hva står du på nå?
