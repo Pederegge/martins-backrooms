@@ -17,7 +17,6 @@ import { Throwing } from './kast.js';
 import { Radar, Ways, leafBush } from './leir.js';
 import { GUARDS, HUNT, RELIEF, SEEN } from './lett.js';
 import { AimFilm, Console } from './peilefilm.js';
-import { Arrival } from './lastebil.js';
 import { Gates } from './porter.js';
 import { beat } from './ror.js';
 import { Pile } from './ruinlys.js';
@@ -36,6 +35,7 @@ const HOLDS = [
 // Der du begynner igjen når du er tatt: under hvilken z det gjelder, og ruta. På flukten begynner du der du var kommet til på vei ut.
 const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const OUT = [[20, { x: 14, y: 5 }], [30, { x: 7, y: 11 }], [99, { x: 24, y: 16 }]];
+const CHASE = 1.16;                    // så mye fortere løper vaktene når Pip er ute
 const KINDER = 0.35;                   // for hver gang du er tatt, bruker de så mye lenger tid på å se deg
 const OUTSIDE = 2.2;                   // så langt utenfor porten, i meter
 const GRACE = 9;                       // så lenge ser ingen deg etter at du er tatt, så du rekker å se deg om
@@ -62,7 +62,7 @@ export class Island {
     this.far = game.camera.far;
     game.camera.far = 320;
     game.camera.updateProjectionMatrix();
-    bane.eyes = () => game.head.y;
+    bane.eyes = () => game.aloft;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.film = !quest.visit; // først ser du Pip i buret
@@ -124,25 +124,21 @@ export class Island {
     this.waking = 0;
   }
 
-  // Først filmen: øya, og deg selv i vannkanten. Så kommer lastebilen med Pip, og til slutt ser du hva du trenger.
+  // Først filmen, se strandfilm.js. Når den er ferdig, ligger du under bladene, og vet hva du skal.
   show() {
     const { game, quest } = this;
     const wrecked = this.waking != null;
     this.waking = null;
     const keys = quest.items.filter((item) => item.kind === 'nokkel');
-    const last = () => {
-      this.arrival = null;
+    for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = false); // nøklene kommer først når du vet hva de er til
+    quest.finale = new ShoreFilm(game, this, [...(wrecked ? ['lids'] : []), 'washed', 'camp', 'hides', 'passes', 'gate', 'vows', 'cage', 'key'], () => {
       for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = true);
-      quest.finale = new ShoreFilm(game, this, ['cage', 'key'], () => {
-        this.hello = this.after;
-        game.arrive(true);
-        game.say(this.after, 6);
-      }, true);
-    };
-    quest.finale = new ShoreFilm(game, this, wrecked ? ['sea', 'washed'] : ['washed'], () => {
-      this.arrival = new Arrival(this, last);
-      for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = false); // nøkkelen kommer først når du vet hva den er til
+      this.owned = true; // bladene tok du med deg
+      this.shine.visible = this.bush.visible = false;
+      this.hello = this.after;
       game.arrive(true);
+      game.say(this.after, 5);
+      this.tip = 6.5;
     });
   }
 
@@ -209,9 +205,8 @@ export class Island {
     }
     this.lid += ((covered ? 1 : 0) - this.lid) * Math.min(1, delta * 14);
     bush.visible = this.lid > 0.04;
-    // Mens lastebilen kjører forbi, henger de litt høyere, så du ser Pip.
     // De kommer ovenfra, så de aldri går gjennom ansiktet ditt.
-    bush.position.set(head.x, ground.at(head.x, head.z) + 1.1 * (1 - this.lid) + (this.arrival ? 0.58 : 0) + (speed > 0.22 && covered ? 0.05 : 0), head.z);
+    bush.position.set(head.x, ground.at(head.x, head.z) + 1.1 * (1 - this.lid) + (speed > 0.22 && covered ? 0.05 : 0), head.z);
   }
 
   // Tre murer med låste porter, og en nøkkel til hver.
@@ -436,7 +431,7 @@ export class Island {
   // Skjermen er mørk, eller noe annet tar over bildet.
   sheathe() {
     this.eye.mesh.visible = false;
-    this.bush.visible = !this.owned;
+    this.bush.visible = this.quest.finale?.leaves ?? !this.owned;
     if (this.back && this.game.trip?.moved) this.restart();
   }
 
@@ -460,15 +455,10 @@ export class Island {
     const { game, throwing } = this;
     const { head } = game;
     if (this.film) { this.film = false; this.show(); return; }
-    if (this.arrival) { // bare du og lastebilen. Klokka går ikke, og ingen leter etter deg
-      if (this.quest.left) this.quest.left += delta;
-      this.hide(delta, head);
-      this.arrival.update(delta);
-      return;
-    }
     this.time += delta;
     this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
     if (this.quest.late && !this.alarm) this.raise(); // tiden er ute, og alle leter etter deg
+    if (this.tip > 0 && (this.tip -= delta) <= 0) game.say(game.inVR ? 'Duck to hide\nunder the leaves!' : 'Hold C to hide\nunder the leaves!', 5);
     this.doors(delta, head);
     this.console.group.visible = Math.hypot(head.x - CONSOLE[0], head.z - CONSOLE[1]) < 24;
     if (this.fleeing && !this.unlocked && !this.back && Math.hypot(head.x - this.portal.x, head.z - this.portal.z) < CALM && this.friends?.mates.length) { this.arrive(); return; }
@@ -497,12 +487,13 @@ export class Island {
     let much = 0;
     let saw = null;
     for (const l of this.lamps) much = Math.max(much, l.update(delta, you, { bane: this.bane, hidden: this.hidden, alarm, known }));
+    const hard = this.fleeing && !this.caught; // på flukten er de flere og raskere, til du er tatt én gang
     // Bare de to nærmeste og de som ser deg, løper etter. Resten blir på rundene sine og passer på.
     // En låst port holder dem ute også.
-    const near = alarm ? this.guards.filter((g) => g.up && this.ways.linked(g, known)).sort((a, b) => Math.hypot(a.x - known.x, a.z - known.z) - Math.hypot(b.x - known.x, b.z - known.z)).slice(0, 2) : [];
+    const near = alarm ? this.guards.filter((g) => g.up && this.ways.linked(g, known)).sort((a, b) => Math.hypot(a.x - known.x, a.z - known.z) - Math.hypot(b.x - known.x, b.z - known.z)).slice(0, hard ? 3 : 2) : [];
     for (const g of this.guards) {
       if (g.state === 'borte' && g.rested > RELIEF && !alarm) this.relieve(g, head);
-      if (g.update(delta, you, { alarm, chase: near.includes(g), known, lost }) === 'tatt') {
+      if (g.update(delta, you, { alarm, chase: near.includes(g), known, lost, haste: hard ? CHASE : 1 }) === 'tatt') {
         if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Shock!', 2.5); continue; }
         this.taken('A guard got you!');
         return;
@@ -632,7 +623,6 @@ export class Island {
   leave() {
     const { game } = this;
     this.gone = true;
-    this.arrival?.dispose();
     this.calm();
     this.bolts.dispose();
     this.eye.dispose();

@@ -46,7 +46,7 @@ const COSTUMES = { ...FIGURES, vakt: './figurer/vakt-lett.glb', titan: './figure
 const GIANT = './figurer/romvesen-2.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
-const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], bossjakt: ['vanlig', 'stor'], henting: ['vanlig', 'liten', 'stor', 'sag', 'kriger', 'kryper'], andre: ['vanlig', 'liten', 'sag'] };
+const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], bossjakt: ['vanlig', 'stor'], andre: ['vanlig', 'liten', 'sag'] };
 const MOVES = ['./figurer/angrep.glb', './figurer/angrep-sag.glb']; // angrepene, for de vanlige og for den med saga
 const EEL = { hav: './figurer/dypaal.glb', basseng: './figurer/aal.glb' };
 const BEAR = './figurer/bamse-2.glb';
@@ -584,7 +584,7 @@ export class HuntGame extends FightGame {
     super.step(delta);
     if (!this.me) return;
     const { trip, scare } = this;
-    if (trip?.kind === 'slutt') for (const m of this.monsters) m.root.visible = false;
+    if (trip?.kind === 'slutt') for (const m of [...this.monsters, ...(this.eels ?? [])]) m.root.visible = false;
     const hands = this.hands();
     if (scare) this.playScare(delta);
     else if (this.light || trip) for (const m of this.monsters) { m.figure.update(0, this.head); m.features?.(); } // står som statuer

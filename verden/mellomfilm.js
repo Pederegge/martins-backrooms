@@ -9,6 +9,8 @@ import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 import { keepsake } from './pynt.js';
 import { note } from './funn.js';
+import { loadGuards } from './vakter.js';
+import { Figure } from '../monstre/figur.js';
 
 const PATIENCE = 5; // så lenge ventes det på apene
 
@@ -181,25 +183,52 @@ const FILMS = {
   ],
   // Kiki er rett foran deg, og så drar de buret opp. Dere må slåss for henne.
   arena: [
-    // Dere er dømt, og kastes ned sammen.
-    { long: 3.6, go(f) {
+    // Vaktene driver dere inn, side om side, med spydene i ryggen.
+    { long: 5.4, go(f) {
       const { game } = f;
       const { x, z } = f.start;
       const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
       const [s, c] = [Math.sin(heading), Math.cos(heading)];
       const y = game.bane.groundAt(x, z);
-      f.outs = [null, ...(game.quest.fight.friends?.ids ?? [])].map((id, i) => f.hero({ x: x + [0, 1.25, -1.05][i] * c - (i ? 0.4 : 0) * s, z: z - [0, 1.25, -1.05][i] * s - (i ? 0.4 : 0) * c, y, heading, who: FRIENDS[id] }));
-      f.stand(...near(game.bane, { x, z }, 3.5, heading + 0.2), { x, z }, 0.06);
-      f.raise(y + 0.7);
+      f.back = { x: x - 1.6 * s, z: z - 1.6 * c };
+      f.way = [s, c];
+      f.outs = [null, ...(game.quest.fight.friends?.ids ?? [])].map((id, i) => f.hero({ x: x + [0, 1.15, -1][i] * c - 1.6 * s, z: z - [0, 1.15, -1][i] * s - 1.6 * c, y, heading, who: FRIENDS[id] }));
+      f.stand(...near(game.bane, { x, z }, 4.2, heading + 0.25), { x, z }, 0.04);
+      f.raise(y + 0.75);
+      f.guards = [];
+      loadGuards().then(({ f: file }) => {
+        if (!f.back) return;
+        for (const side of [-1.7, 0.1, 1.8]) {
+          const g = new Figure(file, game.figureLight, { own: true });
+          g.uniforms.uSkin.value = 0.6;
+          g.uniforms.uAura?.value.set(0.05, 0.035, 0.03);
+          Object.assign(g, { x: f.back.x + side * c - 1.5 * s, z: f.back.z - side * s - 1.5 * c });
+          g.root.rotation.y = heading;
+          g.play('Gå');
+          game.world.group.add(g.root);
+          f.guards.push(g);
+        }
+      }).catch((error) => { console.error(error); });
     }, play(f, t, delta) {
       for (const m of f.game.quest.fight.friends?.mates ?? []) m.chimp.root.visible = false; // de sitter klare til kampen
+      const [s, c] = f.way;
+      const gone = 1.7 * Math.min(1, t / 3.2); // de går inn, og stopper i lyset
+      const walks = t < 3.2;
       for (const [i, h] of f.outs.entries()) {
-        const when = t - 0.35 - 0.3 * i;
-        h?.land(delta, when, 0.75);
-        if (h && when > 1.4) h.to = new THREE.Vector3(h.x, h.y + 5, h.z).add(new THREE.Vector3(Math.sin(h.heading) * 6, 0, Math.cos(h.heading) * 6));
-        if (f.at(1.1 + 0.3 * i) && h) f.hear('kroppsfall', h, 0.9, 6);
+        if (!h) continue;
+        Object.assign(h.chimp, { x: h.x + gone * s, z: h.z + gone * c });
+        if (!walks) h.to = new THREE.Vector3(h.x + 8 * s + 5 * Math.sin(t * 1.4 + i), h.y + 4.5, h.z + 8 * c);
+        h.pose(delta, { moving: walks, mood: walks ? 'scared' : i === 1 ? 'brave' : 'horror' });
       }
-    } },
+      for (const g of f.guards) {
+        g.root.position.set(g.x + gone * s, f.game.bane.groundAt(g.x, g.z), g.z + gone * c);
+        if (!walks) g.play('Stå');
+        g.move(delta);
+      }
+      if (walks && Math.floor(t / 0.5) !== Math.floor((t - delta) / 0.5)) f.hear('steg', f.back, 0.9, 6);
+      if (f.at(0.2)) f.hear('metall', f.back, 0.9, 7);
+      if (f.at(3.3)) { f.game.world.arena?.react('stor'); f.game.shudder?.(0.5, 400); }
+    }, end(f) { f.back = null; for (const g of f.guards ?? []) g.dispose(); f.guards = []; } },
     { long: 6.4, go(f) {
       const { offering } = f.game.quest.fight;
       offering.update(0.01);
@@ -210,7 +239,7 @@ const FILMS = {
     }, play(f, t, delta) {
       const { offering } = f.game.quest.fight;
       offering.acted = 0;
-      if (t < 1.9) offering.high = 0.7; // etterpå drar kjettingen den opp av seg selv
+      if (t < 1.9) offering.high = 1.8; // etterpå drar kjettingen den opp av seg selv
       offering.update(delta);
       if (f.at(0.5)) f.hear('apeop-kiki', f.game.head, 1.2, 6);
       if (f.at(1.9)) f.think('They have Kiki!', 1.6);
@@ -265,10 +294,31 @@ const FILMS = {
 };
 
 // Øya langt ute, med et lys som blinker.
+const DEEP = 16; // så langt ned i havet går den
 function isle(x, z) {
   const group = new THREE.Group();
-  const rock = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#5b5550', fog: false }));
-  rock.scale.set(26, 7, 6);
+  // Land som går ned i havet. Foten må langt under vannet, ellers svever øya over horisonten som et romskip.
+  const [stone, leaf] = ['#7d7269', '#5a5b4c'].map((color) => new THREE.MeshBasicMaterial({ color, fog: false }));
+  const hill = (px, wide, tall) => {
+    const rock = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), stone);
+    const p = rock.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) { const n = 1 + 0.07 * Math.sin(p.getX(i) * 11 + px) + 0.05 * Math.sin(p.getX(i) * 23 + 2 * px); p.setY(i, p.getY(i) * n); }
+    rock.scale.set(wide, tall + DEEP, wide * 0.4);
+    rock.position.set(px, -DEEP, 0);
+    group.add(rock);
+  };
+  hill(-9, 26, 9); hill(8, 22, 14); hill(20, 17, 6);
+  // Palmer, så du ser at det er en øy.
+  for (const [px, y, tall, lean] of [[-22, 2, 7, -0.2], [-16, 5, 8, 0.12], [-6, 7, 6, -0.1], [18, 6, 8, 0.2], [24, 2, 6, -0.12]]) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, tall, 5).translate(0, tall / 2, 0), stone);
+    trunk.position.set(px, y, 3); trunk.rotation.z = lean;
+    for (let i = 0; i < 7; i++) {
+      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 4.2, 4).translate(0, 2.1, 0), leaf);
+      frond.position.y = tall; frond.scale.z = 0.3; frond.rotation.z = -2.1 + i * 0.7;
+      trunk.add(frond);
+    }
+    group.add(trunk);
+  }
   const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
   const pen = c.getContext('2d');
   const glow = pen.createRadialGradient(32, 32, 1, 32, 32, 31);
@@ -276,8 +326,8 @@ function isle(x, z) {
   pen.fillStyle = glow; pen.fillRect(0, 0, 64, 64);
   const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   lamp.scale.setScalar(11);
-  lamp.position.set(4, 9, 0);
-  group.add(rock, lamp);
+  lamp.position.set(9, 13.5, 4);
+  group.add(lamp);
   group.position.set(x, -0.5, z);
   group.userData.lamp = lamp;
   return group;

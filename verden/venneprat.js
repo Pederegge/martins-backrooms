@@ -103,7 +103,7 @@ class Bubble {
     this.pen = canvas.getContext('2d');
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
-    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.map, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.map, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false })); // teksten vises også om en vegg er litt i veien
     this.sprite.renderOrder = 970;
     this.sprite.center.set(0.5, 0);
     this.left = 0;
@@ -122,6 +122,8 @@ class Bubble {
     this.shown = count;
     pen.clearRect(0, 0, WIDE, TALL);
     pen.font = '700 50px ui-rounded, system-ui, sans-serif';
+    const fits = Math.min(1, (WIDE - 70) / pen.measureText(text).width); // en lang setning får mindre bokstaver
+    if (fits < 1) pen.font = `700 ${Math.floor(50 * fits)}px ui-rounded, system-ui, sans-serif`;
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     const wide = Math.min(WIDE - 12, pen.measureText(text).width + 52);
@@ -162,6 +164,17 @@ class Bubble {
 }
 let bubble = null;
 export const updateTalk = (delta, head) => bubble?.update(delta, head);
+
+// Vennen sier akkurat dette, med melodien what. Hold det under rundt 22 tegn, så det får plass i bobla.
+export function talk(game, mate, text, what = 'hei') {
+  const name = NAMES[mate?.who?.id];
+  if (!name) return;
+  turn(game.sound, name, true);
+  const said = phrase(name, text, what);
+  speak(game.sound, name, said, [mate.x, mate.chimp.ground + 0.8 * mate.size, mate.z]);
+  (bubble ??= new Bubble()).show(name, text, mate, said.long + STAYS, said.words);
+  mate.chimp.alive?.say(0.9);
+}
 
 const mouth = new THREE.Vector3();
 export function chatter(game, who, what, at = null) {

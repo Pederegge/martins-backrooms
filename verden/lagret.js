@@ -6,7 +6,7 @@ const own = (key) => (TESTING ? `${key}.test` : key); // på testdager røres ik
 const STORE = own('chimps.lagret');
 const SINGLE = own('chimps.ettliv'); // turen i modusen Ett liv
 const HOME = own('chimps.hjemme');
-const GANG = own('chimps.gjengen'); // hvem av vennene som mangler
+const DONE = own('chimps.klart');     // banene du har kommet deg gjennom før
 const NEW = own('chimps.ny');        // sann til du er kommet forbi den første banen
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -26,6 +26,8 @@ const MOVED = { 1: { bum: 'kopiene', arena: 'kopiene', romskip: 'arena' }, 2: { 
 const EARLY = ['havet', 'bum']; // her har du ikke funnet strømkjernen ennå
 
 export function saveTrip(trip, single = false) {
+  const from = read(storeOf(single))?.map ?? 'martins-kart';
+  if (from !== trip.map) through(from);
   write(storeOf(single), { ...trip, route: ROUTE });
   isNew(); // du er kommet videre, og det skal huskes også om turen slettes
 }
@@ -44,36 +46,22 @@ export function readTrip(single = false) {
   const map = t.route === ROUTE ? t.map : MOVED[t.route ?? 1]?.[t.map] ?? t.map;
   // Er du forbi de skeive husene, har du strømkjernen. I rute 3 og 4 var de unnagjort før havet, og da går porten der rett til byen, se oppdrag.js.
   const core = t.core === true || !EARLY.includes(map) || ([3, 4].includes(t.route) && t.map !== 'bum');
-  const friends = Array.isArray(t.friends) ? t.friends.filter((id) => [0, 1, 2].includes(id)) : null; // de som klarte seg i arenaen
-  // Midt i arenaen: bølgene som er slått, om delen etter den siste ligger igjen, og hvem av vennene som lever.
+  // Midt i arenaen: bølgene som er slått, og om delen etter den siste ligger igjen.
   const f = map === 'arena' && sword?.owned && Number.isInteger(t.fight?.wave) && t.fight.wave > 0 ? t.fight : null;
-  const fight = f && { wave: f.wave, owed: f.owed === true, friends: Array.isArray(f.friends) ? f.friends.filter((id) => [0, 1, 2].includes(id)) : undefined };
-  return { map, lives, time, core, friends, fight, sword: sword || null, stage: typeof t.stage === 'string' ? t.stage : null, skills: names(t.skills), waiting: names(t.waiting) };
+  const fight = f && { wave: f.wave, owed: f.owed === true };
+  return { map, lives, time, core, fight, sword: sword || null, stage: typeof t.stage === 'string' ? t.stage : null, skills: names(t.skills), waiting: names(t.waiting) };
 }
 
 // Du kom deg hjem. Neste gang begynner spillet forfra.
 export function madeIt() {
+  through('romskip');
   write(HOME, true);
   dropTrip();
 }
 
-// Vennene som ikke kom med hjem, og om alle fire noen gang har kommet hjem uten at noen gikk tapt. Den som var hjemme før dette fantes, mangler ingen.
-export function gang() {
-  const g = read(GANG);
-  return { lost: Array.isArray(g?.lost) ? [0, 1, 2].filter((id) => g.lost.includes(id)) : [], gold: g?.gold === true };
-}
-
-// ids er dem du kom hjem med.
-export function cameHome(ids) {
-  const lost = [0, 1, 2].filter((id) => !ids.includes(id));
-  write(GANG, { lost, gold: gang().gold || !lost.length });
-}
-
-// Du hentet en av dem i arenaen, se hente.js.
-export function broughtBack(id) {
-  const g = gang();
-  write(GANG, { ...g, lost: g.lost.filter((other) => other !== id) });
-}
+// Har du klart denne banen før? Da kan du veien, og Mango hjelper bare hvis du står helt fast.
+const through = (map) => { const done = names(read(DONE)); if (!done.includes(map)) write(DONE, [...done, map]); };
+export const cleared = (map) => wasHome() || names(read(DONE)).includes(map);
 
 export const wasHome = () => read(HOME) === true;
 

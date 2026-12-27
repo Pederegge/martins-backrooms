@@ -1,4 +1,5 @@
 // Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom banene, redd vennene dine, og flykt fra arenaen i romjageren.
+import { FoundFilm, hasFound } from './funnfilm.js';
 import { Between, hasFilm } from './mellomfilm.js';
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
@@ -139,7 +140,6 @@ export class Quest {
     this.placed = new Set();
     this.key = false;     // nøkkelen er satt sammen
     this.core = false;    // strømkjernen til romjageren
-    this.survivors = null; // vennene som klarte seg i arenaen. Før det er alle med
     this.midway = null;   // så langt var du i arenaen da du gikk ut av spillet
     this.lives = LIVES;
     this.single = false;  // modusen Ett liv, se ett-liv.js
@@ -291,11 +291,12 @@ export class Quest {
     if (this.timed && !(this.table && this.started)) this.left = this.tempo.begin(bane.key, TIMES[bane.key] ?? TIME);
     const back = resume(this);
     this.refresh();
-    const { film, wakes, bed } = game.journey?.target ?? {};
+    const { film, wakes, bed, finds } = game.journey?.target ?? {};
     this.opening = bane.key === 'martins-kart' && (film ?? (this.fresh && 'lek')); // hvor i introen du begynner
     this.fresh = false;
     const met = back && !this.unmet; // kommer du rett fra jungelen i starten, vet du ikke hva du skal her
     if (bane.key === 'martins-kart') this.unmet = false;
+    this.finds = Boolean(finds);
     if (this.opening) {
       // Introen venter på bildene til jungelen, men aldri mer enn ti sekunder.
       this.ready = false;
@@ -303,6 +304,8 @@ export class Quest {
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
+    } else if (finds && !hasFound()) {
+      this.between = true;
     } else if (!met && !wakes && !bed) {
       this.between = !this.single && !this.begun && hasFilm(bane.key) && !(this.fight && !this.fight.offering) && !this.watched.has(bane.key); // først en kort film om hvor du er
       if (!this.between) this.greet();
@@ -352,7 +355,7 @@ export class Quest {
     const { sword } = game;
     place(key, key === ORDER[1]);
     saveTrip({
-      map: key, lives, core, stage, friends: this.survivors, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
+      map: key, lives, core, stage, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
       sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned), shield: game.kite?.level ?? 0 },
     }, this.single);
     if (!this.single) gift(); // den første banen er klart
@@ -407,16 +410,26 @@ export class Quest {
       game.clearFoes?.();
       if (game.targets) game.targets.length = 0;
       this.fight.dispose();
-      const { falls, left, boss, spot } = this.fight;
-      this.fight = new Fight(this, spot, waves, this.single ? {} : { falls, left, boss });
+      const { falls, left, boss, spot, chains: cut } = this.fight;
+      this.fight = new Fight(this, spot, waves, this.single ? {} : { falls, left, boss, cut });
     }
     game.world.morning();
+  }
+
+  // Du har slått på gongen etter slutten. Før en ny runde ser du litt av det som fortsatt er gjemt, én gang.
+  discover(done) {
+    if (!this.finds || hasFound()) return false;
+    this.finds = false;
+    this.finale?.dispose(); // introen har skogen sin framme
+    this.finale = new FoundFilm(this.game, done);
+    return true;
   }
 
   // Filmen når du kommer hit, og så får du vite hva du skal.
   tell() {
     const { game, bane: { key } } = this;
     this.between = false;
+    if (this.discover(() => { game.arrive(true); this.greet(); })) return;
     this.watched.add(key);
     this.finale = new Between(game, key, () => {
       if (this.chapter?.film && this.chapter.premiere) { this.chapter.premiere(true); return; } // den neste filmen begynner i det samme mørket
@@ -436,7 +449,7 @@ export class Quest {
     const goal = this.chapter?.hello ?? {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
-      arena: `${this.fight?.friends.ids.length === 0 ? '' : 'Keep your friends alive!\n'}${this.fight?.wave ? 'Get ready!' : 'Pull out the sword.'}`,
+      arena: this.fight?.wave ? 'Get ready!' : 'Pull out the sword.',
       havet: 'Find the 3 pearls.',
       bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
@@ -672,7 +685,7 @@ export class Quest {
   crew(pod) {
     const { game, bane } = this;
     const { x, y } = bane.start();
-    this.friends = new Friends(this, null, { home: { x: (x + 0.5) * CELL, z: (y + 0.5) * CELL, r: 3 }, ids: this.survivors ?? undefined });
+    this.friends = new Friends(this, null, { home: { x: (x + 0.5) * CELL, z: (y + 0.5) * CELL, r: 3 } });
     this.friends.scares = () => game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0).map((m) => m.hunter);
     this.friends.ready = () => this.unlocked && Math.hypot(pod.x - game.head.x, pod.z - game.head.z) < CLIMBS;
   }
@@ -1097,7 +1110,7 @@ export class Quest {
   launch() {
     this.tempo.finish();
     this.game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
-    this.finale = new Finale(this.game, this.friends.ids);
+    this.finale = new Finale(this.game);
   }
 
   // Husene der noe venter på deg akkurat nå.
@@ -1145,8 +1158,6 @@ export class Quest {
   lose(told = false, why = '') {
     const { game } = this;
     if (this.chapter?.lose) return this.chapter.lose();
-    // Faller du i gropa i arenaen når det ikke er kamp, er det bare et uhell.
-    if (this.fight && this.fight.state !== 'slag' && !this.single) { game.say('Careful!\nDo not fall in.', 3); return; }
     this.lives--;
     if (this.single) {
       if (!this.dead) lost(this);

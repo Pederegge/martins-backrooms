@@ -37,7 +37,7 @@ export class ArenaBazooka extends Bazooka {
     super(game, group, { iron: metal() }, {
       puffs: smoke, load: ROCKETS, most: ROCKETS, self: 4,
       targets: () => this.foes(),
-      ground: (x, z) => (game.bane.isInside(x, z) ? game.bane.groundAt?.(x, z) ?? 0 : game.quest?.fight?.state === 'konsoll' ? 0 : 99), // veggen stopper den også, men ikke når du skal treffe maskinen oppe på tribunen
+      ground: (x, z) => (game.bane.isInside(x, z) ? game.bane.groundAt?.(x, z) ?? 0 : 99), // veggen stopper den også, men ikke når du skal treffe maskinen oppe på tribunen
       onEmpty: () => this.hurl(),
     });
     Object.assign(this, { cloud: puffs.mesh, sea: false, state: 'borte', spin: new THREE.Vector3(), speed: new THREE.Vector3(), last: null, squeezed: false, over: 0, hit: new Set() });

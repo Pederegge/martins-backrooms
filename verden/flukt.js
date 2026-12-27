@@ -5,15 +5,15 @@ import { WindowAttack } from '../monstre/vindu.js';
 import { Cockpit } from './cockpit.js';
 import { Fighter } from './jager.js';
 import { Flight, NOSE } from './flytur.js';
+import { Guns } from './jagerskudd.js';
 import { Film } from './film.js';
 import { Space, earth, planet, ringOf, shader } from './kosmos.js';
-import { Homecoming } from './hjemkomst.js';
 import { Crew } from './mannskap.js';
 import { loadJungle } from './jungel.js';
 import { loadApes } from './ape.js';
 import { Credits, LONG } from './rulletekst.js';
 import { won } from './ett-liv.js';
-import { cameHome, madeIt } from './lagret.js';
+import { madeIt } from './lagret.js';
 import { FRIENDS } from './apeliv.js';
 import { note } from './funn.js';
 import { finished } from './laaser.js';
@@ -26,7 +26,6 @@ const SHUT = [4.8, 5.7];  // når kalesjen legger seg over deg
 const START = [-2.4, -2.9, -10]; // der jageren er når du ser den først
 const LETGO = [0.5, 2.6]; // sekunder ut i tunnelen: når romvesenet mister taket, og når vingene begynner å slå seg ut
 const LATE = 24;          // finner du ikke jorda på så lenge, gjør jageren det
-const SETTLED = 7;        // sekunder hjemme før den varme musikken kommer
 const PATIENCE = 22;      // gjør du ikke noe, tar jageren det trinnet selv
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -73,18 +72,12 @@ const hatch = () => shader({ uOpen: { value: 0 }, uOn: { value: 0.15 } }, `unifo
 
 
 export class Finale extends Film {
-  // Vennene som kom hjem, kommer med i samleboka. Momo er på vei ut av historien og telles ikke.
-  remember() {
-    const crew = FRIENDS.filter((f) => f.name !== 'Momo');
-    const back = crew.filter((f) => this.friends.includes(f.id));
-    note(...back.map((f) => `venn-${f.name}`), ...(back.length === crew.length ? ['venn-alle'] : []));
-  }
+  // Vennene kommer med i samleboka når dere er hjemme.
+  remember() { note(...FRIENDS.map((f) => `venn-${f.name}`), 'venn-alle'); }
 
-  // friends er hvem av vennene som er med, se apeliv.js.
-  constructor(game, friends = []) {
+  constructor(game) {
     super(game, 900); // galaksen er mye lenger unna enn noe annet i spillet
     this.part = 'inn';    // inn, knapper, tunnel, fly, sikte, hyper, hjem og jungel
-    this.friends = friends;
     this.hands = true;    // hendene dine skal synes her
     loadJungle(game.renderer); // begge skal være klare når du lander
     loadApes().catch(() => {});
@@ -100,8 +93,8 @@ export class Finale extends Film {
     this.locked = false;  // sant når jorda er i siktet, og bare den store knappen gjenstår
     this.fighter = new Fighter(game, this.cockpit.root);
     this.window = this.cockpit.window;
-    this.crew = new Crew(game, this.cockpit.root, friends);
-    this.credits = new Credits(this.flight, 1 + friends.length);
+    this.crew = new Crew(game, this.cockpit.root);
+    this.credits = new Credits(this.flight);
     for (const e of game.sound.emitters) game.sound.remove(e);
     // Nøkkelen først og den store knappen sist. Spakene og de andre knappene kommer i ny rekkefølge hver gang.
     const [key, left, right, a, b, c, launch] = this.cockpit.list;
@@ -133,6 +126,7 @@ export class Finale extends Film {
     this.group.add(this.hangar, this.hatch, this.back);
     // Det som er langt borte, svinger når du styrer.
     this.flight = new Flight(this.game, this.group, { onHit: (o) => this.crash(o) });
+    this.guns = new Guns(this.game, this.flight);
     this.flight.onPass = (o) => this.game.sound.from('kast', this.flight.field.localToWorld(o.at.clone()), { level: 1.6, rate: o.comet ? 0.55 : 0.75, reach: 6 });
     this.flight.away.add(this.stars.sky, this.stars.galaxy, this.stars.sun, this.giant, this.moon, this.earth);
     this.giant.visible = this.moon.visible = this.earth.visible = false;
@@ -159,7 +153,7 @@ export class Finale extends Film {
     const { cockpit } = this;
     if (this.part === 'knapper') cockpit.draw(c.words, { icon: c.name ?? c.kind, done: this.done, of: this.steps.length, colour: '#ff7a5a' });
     else if (this.wait) cockpit.draw(['HIT', 'LAUNCH'], { icon: 'start' });
-    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: ['STEER', 'CLEAR'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
+    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: ['SHOOT', 'ROCKS'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
   }
 
   // Et trinn er gjort.
@@ -201,7 +195,6 @@ export class Finale extends Film {
 
   update(delta) {
     const { game, cockpit } = this;
-    if (this.home) { this.visit(delta); return; }
     this.time += delta;
     this.clock += delta;
     this.idle += delta;
@@ -310,7 +303,7 @@ export class Finale extends Film {
       if (time > HYPER) {
         const { quest } = game;
         if (quest.single) game.say(won(quest), 8);
-        else { madeIt(); cameHome(this.friends); finished(); gotHome(); this.remember(); }
+        else { madeIt(); finished(); gotHome(); this.remember(); }
         this.go('hjem');
       }
     }
@@ -334,6 +327,8 @@ export class Finale extends Film {
     this.stars.galaxy.rotation.z += delta * 0.004;
     const goal = part === 'sikte' ? this.target : null;
     const { turned, climbed, locked } = flight.update(delta, cockpit.steer(delta), { goal, steady: this.locked, late: goal && time > LATE, sun: this.sunny.set(-0.6, 0.35, 0.7) });
+    this.guns.update(delta, { able: !this.wait && flight.age > 0.5, mouse: cockpit.mouse });
+    if (!this.told && flight.age > 5.5) { this.told = true; if (this.guns.shots < 3) game.say(game.inVR ? 'Trigger: shoot!' : 'Space: shoot!', 4); }
     // Det nære støvet svinger litt med og retter seg inn etter jageren igjen.
     const { rotation } = this.stars.stars;
     const slack = Math.exp(-delta * 1.2);
@@ -386,25 +381,8 @@ export class Finale extends Film {
     veil.material.opacity = dark;
   }
 
-  // Bildet er mørkt. Romjageren blir borte, og du står på stien i jungelen.
-  land() {
-    this.go('jungel');
-    this.group.visible = false;
-    this.music = 'jungel';
-    this.crew.dispose();
-    this.home = new Homecoming(this.game, this.friends, !this.game.quest.single);
-  }
-
-  visit(delta) {
-    const { game, home } = this;
-    if (game.light) return; // lyset er pause her også
-    this.time += delta;
-    home.update(delta);
-    this.music = home.music ?? (this.time > SETTLED ? 'hjem' : 'jungel');
-    this.fade(Math.max(1 - smooth(this.time, 0.4, 2.2), home.dark));
-    if (home.fetch) game.whisk({ to: 'henting', dark: true, friend: home.fetch.id });
-    else if (home.done) game.wakeInLobby();
-  }
+  // Bildet er mørkt. Du er hjemme, på toppen av den store jungelen, der slutten spilles. Resten står i toppliv.js.
+  land() { this.game.whisk({ to: 'jungel', dark: true, home: true, film: 'hjemme' }); }
 
   // Jorda kommer mot deg med natta først. Så går sola opp bak kanten, og du flyr inn over dagen.
   approach(delta, t) {
@@ -421,9 +399,9 @@ export class Finale extends Film {
   }
 
   dispose() {
-    this.home?.dispose();
     this.crew.dispose();
     this.enemy?.stop();
+    this.guns.dispose();
     this.fighter.dispose();
     this.cockpit.dispose();
     this.credits.dispose();

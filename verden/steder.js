@@ -7,7 +7,7 @@ const MOVES = ['bit', 'evne', 'liv', 'sverddel', 'perle', 'celle'];
 const STEADY = ['portal', 'monster', 'perle', 'base', 'pod', 'sverd', 'tank', 'hologram', 'ild', 'start', 'speil', 'bobler'];
 
 // Hvor mange ruter er det å gå fra start? Hemmelige vegger, hull og stengte dører teller som tett, så alt som får et tall her, kan nås.
-export function stepsFrom(bane, start) {
+export function stepsFrom(bane, start, dry = false) {
   const steps = new Int16Array(SIZE * SIZE).fill(-1);
   const queue = [[start.x, start.y]];
   const tanks = new Set(bane.things.filter((t) => t.type === 'tank').map((t) => cellIndex(t.x, t.y))); // de fyller hele ruta
@@ -16,12 +16,27 @@ export function stepsFrom(bane, start) {
     for (const [dx, dy] of SIDES) {
       const [nx, ny] = [x + dx, y + dy];
       if (!bane.floorAt(nx, ny) || bane.holeAt(nx, ny) || tanks.has(cellIndex(nx, ny)) || steps[cellIndex(nx, ny)] >= 0) continue;
+      if (dry && bane.waterAt(nx, ny)) continue;
       if (bane.edge(dx !== 0, Math.max(x, nx), Math.max(y, ny))) continue;
       steps[cellIndex(nx, ny)] = steps[cellIndex(x, y)] + 1;
       queue.push([nx, ny]);
     }
   }
   return steps;
+}
+
+// Ruta en vei skal regnes fra når du står her. Står du helt inntil et hjørne, kan hodet være i en rute som regnes som vegg, og da er det den nærmeste åpne ved siden av. Null når ingen er nåbar.
+export function footing(bane, steps, { x, z }) {
+  const [i, j] = [Math.floor(x / CELL), Math.floor(z / CELL)];
+  if (steps[cellIndex(i, j)] >= 0) return { x: i, y: j };
+  let best = null;
+  for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
+    if (a < 0 || b < 0 || a >= SIZE || b >= SIZE || steps[cellIndex(a, b)] < 0) continue;
+    const [cx, cz] = [(a + 0.5) * CELL, (b + 0.5) * CELL];
+    const far = Math.hypot(cx - x, cz - z) + (bane.wallsBetween(x, z, cx, cz) ? 10 : 0); // helst en du kan gå rett til
+    if (!best || far < best.far) best = { x: a, y: b, far };
+  }
+  return best;
 }
 
 // Rutene der det går an å sette fra seg noe: nåbare, langt nok fra start, og ikke oppå noe annet.
@@ -81,6 +96,8 @@ function bulk([whale, head, wreck], start) {
   const off = (at, ...spots) => spots.map(([x, y]) => ({ x: at.x + x, y: at.y + y }));
   return [off(whale, [-3.2, -4.8], [-1.7, -2.2], [1.6, 0]), off(head, [(head.x - start.x) * back, (head.y - start.y) * back]), off(wreck, [0, -3.8], [-1, -0.8])];
 }
+const ALONE = 9;  // så mange ruter er det til den første perlen, så du rekker å se ålen gli forbi
+const APART = 12; // så mange ruter er det mellom de to perlene på bunnen, så ålen rekker å følge etter deg
 export function sinkPearls(bane, random = Math.random) {
   const all = (type) => bane.things.filter((t) => t.type === type);
   const [start, gate] = [bane.start(), all('portal')[0]];
@@ -103,6 +120,7 @@ export function sinkPearls(bane, random = Math.random) {
     const alone = spread(pearls.length - beside.length, relics, (at, list) => clear(at, [...list, ...beside], 8));
     const spots = [...beside, ...alone].sort((a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y));
     if (relics.length < RELICS || spots.length < pearls.length || beside.includes(spots[0])) continue;
+    if (Math.hypot(spots[0].x - spots[1].x, spots[0].y - spots[1].y) < APART || Math.hypot(spots[0].x - start.x, spots[0].y - start.y) < ALONE) continue;
     const bodies = bulk(relics, start);
     const solid = bodies.flat();
     if (alone.some((p) => !clear(p, solid, 4.2)) || bodies.some((b) => b.some((p) => !clear(p, [gate, start], 4.5) || bodies.some((o) => o !== b && !clear(p, o, 4))))) continue;

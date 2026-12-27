@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
-import { stepsFrom } from './steder.js';
+import { footing, stepsFrom } from './steder.js';
 import { pillar } from './strom.js';
 import { clear } from './snik.js';
-import { wasHome } from './lagret.js';
+import { cleared, wasHome } from './lagret.js';
 import { nextTo } from './veiviser.js';
 
 const MANY = 7;             // små lys. De skal så vidt vise retningen, ikke være en sti
@@ -26,6 +26,7 @@ const HARD = 18;            // og så lenge når du har mistet flere liv på ban
 const CALLED = 9;           // i arenaen vet du hva du skal ta, men ikke hvor det er, så der kommer den fort
 const ABOARD = 3;           // på romskipet haster det, og der flyr den foran nesten hele tiden
 const COPIED = 5;           // hos kopiene ser alle rommene like ut, så der viser den alltid veien til det neste
+const [KNOWN, KNOWN_HARD, GLANCE] = [120, 60, 10]; // har du klart banen før, må du stå fast så lenge, eller så lenge når du har mistet flere liv, og da viser den vei så kort
 const SOON = 6;             // etter at du har mistet et liv
 const [SHOWN, CLEAR, MOST] = [22, 0.6, 150]; // så lenge viser den vei når du ikke følger etter, så tydelig, og så lenge når du gjør det
 const [FRONT, OVER] = [4.2, 0.5]; // så langt foran deg flyr Mango, og så høyt over tingen når du er framme
@@ -61,7 +62,7 @@ export const sparks = () => new THREE.ShaderMaterial({
 
 export class Help {
   constructor(quest) {
-    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, left: 0, led: 0, flow: 0, hinted: false, lead: null });
+    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, known: cleared(quest.bane.key), left: 0, led: 0, flow: 0, hinted: false, lead: null });
   }
 
   // Hvor tydelig hjelpen er nå, fra 0 til 1.
@@ -74,7 +75,7 @@ export class Help {
   get ahead() { return this.goal && this.much > 0.1 ? this.path[0] ?? this.goal : null; }
 
   // Du skal videre nå, og veien er ny. Mango flyr foran med en gang.
-  show() { this.still = Infinity; }
+  show() { if (!this.known) this.still = Infinity; }
 
   // Er du nesten tom for luft?
   get gasping() { return Boolean(this.quest.dive && this.game.under && this.quest.dive.air < GASP); }
@@ -142,17 +143,17 @@ export class Help {
     if (this.flees && !flees) Object.assign(this, { left: 0, still: this.rested }); // du er under taket
     if (flees && !this.flees) this.rested = this.still;
     this.flees = flees;
-    if (flees && !this.left) this.still = Infinity;
+    if (flees && !this.left && !this.known) this.still = Infinity;
     const hunted = game.feeling?.hunted && !quest.dive; // i havet er det alltid noe etter deg
     const guides = Boolean(quest.table) || quest.bane.key === 'kopiene'; // i ganger der alt ser likt ut, flyr Mango foran deg også når du løper for livet
     const fled = Boolean(quest.seized?.flees); // vakten løper med Kiki, og ingenting jager deg
     const scared = hunted && !fled && !flees && (!guides || this.barred());
-    if (hunted && guides && !this.left && goals.length && !quest.seized?.leads) this.still = Infinity;
+    if (hunted && guides && !this.known && !this.left && goals.length && !quest.seized?.leads) this.still = Infinity;
     if (gasping && !this.left) this.still = Infinity;
     const lost = !wasHome() && (quest.dive || quest.chapter?.ways); // under vann og i byen finner ingen nye fram alene
-    const always = quest.needs ? ABOARD : quest.bane.key === 'kopiene' || lost ? COPIED : 0;
-    const waits = always || (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK);
-    if (quest.lives < this.lives) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
+    const always = this.known ? 0 : quest.needs ? ABOARD : quest.bane.key === 'kopiene' || lost ? COPIED : 0;
+    const waits = this.known ? (game.mate?.struggling ? KNOWN_HARD : KNOWN) : always || (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? HARD : STUCK);
+    if (quest.lives < this.lives && !this.known) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
     this.lives = quest.lives;
     if ((quest.way && !quest.way.done) || quest.chapter?.arrival || quest.seized?.leads) Object.assign(this, { still: 0, left: Math.min(this.left, 0.5) }); // du er ikke kommet ut av lobbyen ennå, eller ser på lastebilen
     else if (goals.length && !scared && !game.asleep) this.still += delta;
@@ -160,9 +161,9 @@ export class Help {
       this.lead = null;
       if (this.still < waits || scared || (game.note.visible && !gasping && !fled && !flees)) return;
       this.choose(goals);
-      this.still = waits - (always || Math.min(AGAIN, waits + SHOWN));
+      this.still = this.known ? 0 : waits - (always || Math.min(AGAIN, waits + SHOWN));
       if (!this.goal || this.goal.distanceTo(game.head) < (flees ? 0.5 : FOUND + 1)) return; // du står ved det allerede
-      Object.assign(this, { left: SHOWN, led: 0, near: Infinity, hinted: true });
+      Object.assign(this, { left: this.known ? GLANCE : SHOWN, led: 0, near: Infinity, hinted: true });
       if (flees) game.mate?.chirp(); else if (this.asks++) game.mate?.chirp(); else game.say('Follow me!', 2.5);
     }
     this.left = Math.max(0, this.left - delta);
@@ -173,7 +174,7 @@ export class Help {
     if (goals.length) this.choose(goals); else this.goal = null;
     this.drift();
     // Kommer du nærmere, blir den med deg videre.
-    if (this.far < this.near - 0.5 && this.led < MOST) Object.assign(this, { near: this.far, left: Math.max(this.left, SHOWN * 0.7) });
+    if (this.far < this.near - 0.5 && this.led < MOST) Object.assign(this, { near: this.far, left: Math.max(this.left, (this.known ? GLANCE : SHOWN) * 0.7) });
     this.fly(!scared && this.left > 0 && !this.wary(delta));
     this.shine(this.left && this.goal !== quest.chapter?.door ? goals.filter((g) => this.goal && g.distanceTo(this.goal) < 0.1) : []);
     if (!this.left) this.mesh.visible = false;
@@ -321,11 +322,12 @@ export class Help {
     const { bane } = this;
     const [x, y] = [Math.floor(goal.x / CELL), Math.floor(goal.z / CELL)];
     const steps = stepsFrom(bane, { x, y });
-    const far = steps[cellIndex(at.x, at.y)];
-    if (far < 0) return null;
-    const path = [];
+    const from = footing(bane, steps, this.game.head);
+    if (!from) return null;
+    const far = steps[cellIndex(from.x, from.y)];
+    const path = from.x === at.x && from.y === at.y ? [] : [new THREE.Vector3((from.x + 0.5) * CELL, 0, (from.y + 0.5) * CELL)];
     let last = -1;
-    for (let here = at; path.length < 6 && steps[cellIndex(here.x, here.y)] > 0;) {
+    for (let here = from; path.length < 6 && steps[cellIndex(here.x, here.y)] > 0;) {
       const open = nextTo(bane, steps, here);
       here = open.find((n) => n.turn === last) ?? open[0];
       if (!here) break;

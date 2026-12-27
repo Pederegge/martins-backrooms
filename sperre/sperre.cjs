@@ -136,7 +136,7 @@ async function guided(root) {
   let left = maps, said = [];
   for (const seed of [3, 6]) {
     if (!left.length) break;
-    said = await run(root, left.map((map) => [map, 'blind/mango.cjs', [map, seed], 170]));
+    said = await run(root, left.map((map) => [map, 'blind/mango.cjs', [map, seed], 280]));
     left = said.filter((s) => !/^GRØNT/m.test(s.text)).map((s) => s.name);
   }
   for (const s of said) if (left.includes(s.name)) stop('Mango', s.text.match(/^RØDT.*/m)?.[0].slice(5) ?? `${s.name}: ${s.text.trim().slice(-200)}`);

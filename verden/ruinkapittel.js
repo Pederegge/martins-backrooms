@@ -11,7 +11,7 @@ import { Pipe, beat } from './ror.js';
 import { Guard, loadGuards, outside } from './vakter.js';
 import { boatModel, canModel } from './baat.js';
 import { Ride } from './storm.js';
-import { boat, wet, wild } from './sjo.js';
+import { boat, heightAt, wet, wild } from './sjo.js';
 import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
 import { Eye } from './snik.js';
 import { NEAR, PARTS, Power } from './strom.js';
@@ -44,8 +44,9 @@ export class City {
     this.far = game.camera.far;
     game.camera.far = FAR;
     game.camera.updateProjectionMatrix();
-    bane.eyes = () => game.head.y;
+    bane.eyes = () => game.aloft;
     bane.arrival = null;
+    bane.tide = (x, z) => { if (z > 16 || (x > JETTY.x0 && x < JETTY.x1 && z < JETTY.z1)) return null; const y = heightAt(x, z, 2); return base.at(x, z) < y ? y : null; }; // så det spruter når du går uti
     bane.air = 'by';
     bane.gate(true);
     wild.value = 0.07;
@@ -426,6 +427,7 @@ export class City {
     }
     if (!this.kiki && this.stage === 'by' && this.time > KIKI && titan.state !== 'jager') this.kiki = new PrisonShip(game, this.group, world.mats.iron);
     this.kiki?.update(delta);
+    if (this.kiki && !this.kiki.over) this.kiki.group.visible = true;
     if (this.throwing.targets.some((g) => !g.up)) this.aims();
     this.throwing.update(delta);
     if (this.stage === 'by') this.city(delta, world, head);
@@ -476,6 +478,7 @@ export class City {
       this.showCan();
       if (game.trip || this.quest.finale) this.outside();
       else this.quest.finale = new RunFilm(game, this);
+      if (this.kiki) this.kiki.group.visible = false; // romskipet skal ikke henge stille i filmen
     }
   }
 
@@ -533,8 +536,22 @@ export class City {
     }
   }
 
+  // Uti sjøen: bølgene skvulper rundt deg når du går, og når det blir for dypt, sier Mango hvorfor du ikke kommer lenger.
+  bathe(delta, head) {
+    const { game, bane } = this;
+    const before = this.waded ?? { x: head.x, z: head.z, far: 0 };
+    const far = before.far + Math.hypot(head.x - before.x, head.z - before.z);
+    this.waded = { x: head.x, z: head.z, far };
+    const tide = bane.tide(head.x, head.z);
+    if (tide === null || game.low > tide - 0.05) return;
+    if (far > 0.75) { this.waded.far = 0; game.water.splash(game, head.x + 0.3 * game.forward.x, tide, head.z + 0.3 * game.forward.z, 0.16); }
+    this.deep = Math.max(0, (this.deep ?? 0) - delta);
+    if (head.z < 10.7 && !this.deep) { this.deep = 25; game.say('Too deep!\nTake the boat.', 3); }
+  }
+
   beach(delta, head) {
     const { game } = this;
+    this.bathe(delta, head);
     if (this.can === 'ligger') {
       const hands = Object.values(game.hands());
       const near = Math.hypot(this.canAt.x - head.x, this.canAt.z - head.z) < 1.4 && Math.abs(this.canAt.y - head.y) < 2; // også når du står oppå kisten ved siden av

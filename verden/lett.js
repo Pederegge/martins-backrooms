@@ -7,7 +7,7 @@ const climb = (first, last) => (key) => first + (last - first) * step(key);
 
 export const TIME = 480;       // sekunder kraftfeltet rundt lobbyen holder
 // Sekunder på klokka på de andre kartene, før tempo.js retter dem etter spilleren. I arenaen går den bare mens dere slåss, og gladiatorkampene har ingen.
-export const TIMES = { havet: 420, ruinbyen: 540, storm: 390, oya: 480, bum: 480, arena: 600, kopiene: 420, romskip: 420 };
+export const TIMES = { havet: 540, ruinbyen: 540, storm: 390, oya: 480, bum: 480, arena: 600, kopiene: 420, romskip: 420 };
 export const LEAST = climb(210, 120); // mister du et liv, har du minst så mange sekunder igjen
 export const HURRY = 60;       // da begynner det å haste, med alarm, rød klokke og full musikk
 export const SPARE = climb(50, 22);   // sekunder som er igjen når du kommer deg ut, hvis klokka treffer. Se tempo.js
@@ -21,7 +21,7 @@ export const GLANCE = 0.9;       // hvor fort titanen oppdager deg. Halvparten e
 export const GUARDS = 5;       // så mange vakter går runder på øya
 export const HUNT = 6;         // sekunder du må holde deg skjult på øya før de slutter å lete etter deg
 export const RELIEF = 40;      // sekunder før en ny vakt tar over runden til en du har felt
-export const SEEN = 0.75;        // hvor fort du blir oppdaget på øya. Halvparten er dobbelt så snilt
+export const SEEN = 0.9;        // hvor fort du blir oppdaget på øya. Halvparten er dobbelt så snilt
 export const HEAD = 4;         // så mange raketter tåler hodet til blekkspruten når alle armene er skutt av. En rakett tar to armer
 export const ROCKETS = 5;      // så mange raketter er det plass til. Det kommer alltid flere før du går tom
 export const HULL = 7;         // så mange støt tåler båten

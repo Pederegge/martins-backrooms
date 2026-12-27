@@ -14,6 +14,7 @@ import { Slings } from './slenge.js';
 import { Bananas } from './villfunn.js';
 import { BANANAS, MUSHROOMS, ROPES } from './villmark.js';
 import { Nightfall } from './villnatt.js';
+import { BigGong } from './storgong.js';
 import { Critters } from './villdyr.js';
 import { Oasis } from './oase.js';
 import { Race } from './villlop.js';
@@ -23,8 +24,9 @@ import * as FERD from './villferd.js';
 import { Plunge } from './villstup.js';
 import { Gathering, Stuff } from './villsanking.js';
 import { Plank } from './villskilt.js';
-import { Stump } from './villstubbe.js';
+import { giveBack, isMode, setAside } from './moduser.js';
 import { Treetop } from './topp.js';
+import { TopLife } from './toppliv.js';
 import { night } from './villstoff.js';
 
 export class Wilderness extends Secret {
@@ -56,24 +58,44 @@ export class Wilderness extends Secret {
       reach: true,
       after: (spring) => this.race.after(spring, this.bounce.targets),
     });
+    this.gong = new BigGong(this);
     this.first = Boolean(this.game.journey?.target.first); // historien begynner her, se oase.js
-    this.stump = new Stump(this); // før apene, så de vet at den står der
+    // Sverd, skjold, blaster og evner blir igjen utenfor jungelen. Du får dem tilbake når du drar, men ikke når historien er ferdig.
+    if (!isMode(bane.key)) setAside(quest);
+    if (this.game.journey?.target.home) { this.empty(); this.hello = ''; }
+    if (!this.first) this.life = new TopLife(this);
     this.tag = new Tag(this);
     this.critters = new Critters(this);
     this.race = new Race(this);
     this.plunge = new Plunge(this);
     this.plank = new Plank(this.game, this.top.both);
-    if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; }
+    if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
+  }
+
+  // Det du hadde med deg da du kom, er brukt opp.
+  empty() { const { aside } = this.quest; if (aside) Object.assign(aside, { sword: { owned: false, power: 0, blaster: false, shield: 0 }, skills: [], waiting: [] }); }
+
+  // Mens historien begynner, er det ingenting å samle, bygge eller leke med. Da er det borte, så brillene får tid til turen.
+  spare() {
+    const { bananas, gathering, hut, race, tag, night: { gong } } = this;
+    for (const m of [bananas.mesh, bananas.shine, ...gathering.kinds.map((k) => k.mesh ?? k), hut.group, race.group, tag.drum, gong]) if (m?.isObject3D) m.visible = false;
   }
 
   // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.
   get mood() {
     if (this.story) return this.story.mood;
     if (this.top?.open) return this.top.mood;
-    if (this.stump?.on) return { tension: 0.8, hunted: false, theme: 'ufo' };
     const play = Math.max(this.tag?.heat ?? 0, this.race?.heat ?? 0);
     this.asleep = night.value > (this.asleep ? 0.4 : 0.6);
     return { tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
+  }
+
+  // Øvelsen du er midt i, til pausemenyen: { name, stop }, eller null.
+  get running() {
+    if (this.race?.on) return { name: 'THE RACE', stop: () => this.race.stop('Stopped. Hit the gong\nto try again.') };
+    if (this.course?.on) return { name: 'THE RACE', stop: () => this.course.stop() };
+    if (this.tag?.on) return { name: 'THE GAME', stop: () => this.tag.finish(null) };
+    return null;
   }
 
   get lines() { return this.top?.open ? this.top.lines : this.tag?.lines ?? this.race?.lines ?? this.course?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
@@ -103,15 +125,15 @@ export class Wilderness extends Secret {
   }
 
   // Porten hjem er stengt mens dere leker.
-  get shut() { return this.stump.on ? '' : 'Hit the drum to stop the game.'; }
+  get shut() { return 'Hit the drum to stop the game.'; }
 
   // --- Knappene ---
 
   pressUse() {
+    if (this.gong.press()) return;
     if (this.story) return;
     if (this.top.open) { this.top.press(); return; }
     if (this.use.resting) { this.use.press(); return; }
-    if (this.stump.on || this.stump.prints.click()) return;
     if (this.race.on && !this.race.done) this.race.stop('Race stopped.');
     else if (this.race.near) this.race.strike(this.race.near);
     else if (this.hut.on) this.hut.toggle();
@@ -142,7 +164,7 @@ export class Wilderness extends Secret {
 
   pressNext() { if (this.busy) return false; if (this.hut.on) this.hut.spin(); return this.hut.on; }
 
-  pressSwing() { return this.busy ? false : this.hut.place() || this.gathering.click(); }
+  pressSwing() { if (this.gong.press()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 
@@ -164,7 +186,9 @@ export class Wilderness extends Secret {
     bane.gather(game.head.x, game.head.z, game.inVR ? undefined : game.head.y);
     super.update(delta);
     this.top.update(delta);
-    this.plunge.update(delta);
+    this.gong.update(delta);
+    this.life?.update(delta);
+    if (!this.story?.flight) this.plunge.update(delta);
     if (this.story) { // bygging og leker venter til historien har begynt
       if (!this.top.open) { this.bounce.update(delta); this.night.update(delta); this.critters.update(delta); }
       this.story.update(delta);
@@ -180,17 +204,18 @@ export class Wilderness extends Secret {
     this.bananas.update(delta);
     this.gathering.update(delta);
     this.tag.update(delta);
-    this.stump.update(delta);
     this.critters.update(delta);
     this.race.update(delta);
   }
 
   leave() {
     this.bane.tick = null;
+    if (!isMode(this.bane.key)) giveBack(this.quest);
     this.story?.leave();
+    this.gong.dispose();
     this.top.leave();
     this.bounce.leave();
-    this.stump.leave();
+    this.life?.leave();
     this.critters.dispose();
     this.race.dispose();
     this.plunge.leave();

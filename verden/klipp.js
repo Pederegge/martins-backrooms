@@ -1,12 +1,15 @@
 // En film satt sammen av flere korte bilder. Mellom hvert bilde er det mørkt, så du flyttes aldri mens du ser.
+// Bildet glir umerkelig rett fram mot det du ser på, så det lever. Med still: true står det helt.
 // Et bilde er { long, go(film), play(film, sekunder, delta), end(film) }. go bygger det i mørket, play kalles i hvert bilde etterpå, og end rydder.
 import * as THREE from 'three';
 import { loadApes } from './ape.js';
 import { Glimpse } from './blikk.js';
+import { GLIDE, glide } from './filmspraak.js';
 import { Doorway, Hero } from './helt.js';
 
 const [LEAST, WAITS] = [3, 1.5]; // så mange bilder holdes det mørkt i begynnelsen, og så mange sekunder ventes det på at det nye er klart til å tegnes
 const CUT = 0.4; // så fort blir det mørkt og lyst igjen
+const NEARER = 0.12; // så stor del av veien fram til det du ser på, kan bildet gli i alt
 const smooth = THREE.MathUtils.smoothstep;
 
 export class Cuts extends Glimpse {
@@ -22,7 +25,15 @@ export class Cuts extends Glimpse {
 
   get alone() { return true; } // Mango er ikke med i bildet
 
-  arrive() { this.clean(); [this.shot] = this.shots; this.shot.go(this); [this.frames, this.held, this.going] = [0, 0, false]; }
+  arrive() { this.clean(); this.left = 0; [this.shot] = this.shots; this.shot.go(this); [this.frames, this.held, this.going] = [0, 0, false]; }
+
+  // Husker hvor bildet ser, så det kan gli dit.
+  stand(x, z, to, tilt) {
+    super.stand(x, z, to, tilt);
+    this.way = new THREE.Vector3(to.x - x, 0, to.z - z);
+    this.left = NEARER * this.way.length();
+    this.way.normalize();
+  }
 
   // Deg selv eller en av vennene, sett utenfra i dette bildet. Uten figur er det bare stedet du ser.
   hero(how) {
@@ -54,6 +65,7 @@ export class Cuts extends Glimpse {
     const { long } = this.shot;
     const cut = Math.max(this.from ? 1 - smooth(t, 0, CUT) : 0, this.shots.length > 1 ? smooth(t, long - CUT, long) : 0);
     this.dip = 0;
+    if (this.left > 0 && !this.shot.still) { this.left -= GLIDE * delta; glide(this, this.way, delta); }
     this.shot.play?.(this, t, delta);
     this.dip = Math.max(cut, this.dip);
   }

@@ -7,11 +7,9 @@ import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
 import { beacon, glowOf, hush } from './dypet.js';
 import { rollC as roll } from './smaatt.js';
-import { EelFilm } from './aalfilm.js';
 
 export const PEARLS = 3;
 const LAST = PEARLS - 1; // den siste perlen henger på stilken foran munnen på ålen
-const SEES = 1.4; // sekunder du ser på den første perlen før filmen om ålen
 const PLUCK = { rest: 2.2, body: 1.1, hand: 0.8, click: 3.2 }; // så nær må du eller hånden din være for å ta den, i meter. rest er når ålen hviler, og click er når du trykker på skjermen
 
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
@@ -421,7 +419,6 @@ export class Dive {
   }
 
   reset() {
-    this.soon = null;
     // Perlene du har funnet, beholder du når banen begynner på nytt. Ellers får nesten ingen åpnet porten.
     this.found ??= new Set();
     this.beacons.forEach((b, i) => { b.visible = !this.found.has(i); });
@@ -455,8 +452,8 @@ export class Dive {
     item.mesh.position.copy(eel.lure);
     item.mesh.visible = item.halo.visible = this.beacons[LAST].visible = false; // du ser den på figuren til ålen
     // De to på bunnen kommer først. Når ålen sikter og stuper, må du ta perlen med hånden, for det holder ikke at den svømmer på deg.
-    item.stowed = !eel.bare;
-    if (item.stowed && !this.game.note.visible && !this.asked && eel.lure.distanceTo(this.game.head) < 2.6) { this.asked = true; this.game.say('First the pearls\ndown below!', 3.5); }
+    item.stowed = !eel.bare || eel.state === 'følger'; // så lenge den bare følger etter deg, går det ikke an å snike seg til den
+    if (!eel.bare && !this.game.note.visible && !this.asked && eel.lure.distanceTo(this.game.head) < 2.6) { this.asked = true; this.game.say('First the pearls\ndown below!', 3.5); }
     const { game } = this;
     const pressed = !game.inVR && (game.mouseDown || game.bladeDown || game.keys.has('Enter') || game.keys.has('KeyE'));
     item.hand = PLUCK.hand;
@@ -484,7 +481,19 @@ export class Dive {
   keepEel() {
     const { eel } = this.game;
     if (!eel?.big || eel.angry) return;
-    if (this.found.size) eel.rage();
+    if (this.found.size) eel.follow();
+  }
+
+  // Det første du ser der nede, er ålen som glir forbi. Og når den har fulgt etter deg lenge nok, kommer den.
+  meet() {
+    const { game } = this;
+    const { eel } = game;
+    if (!eel?.big) return;
+    if (!this.met && game.under) { this.met = true; if (!eel.angry && !this.found.size) eel.pass(game.head, game.forward); }
+    if (!eel.roused) return;
+    eel.roused = false;
+    this.alarm(eel);
+    if (!this.hunted) { this.hunted = true; game.say('It wants them back!\nSwim! Hide!', 4); }
   }
 
   // Ålen har bitt eller stukket deg. Den slår luft ut av deg, men aldri den siste.
@@ -512,23 +521,22 @@ export class Dive {
     this.openGate();
     const { game } = this;
     const { eel } = game;
-    const tell = (first) => {
+    const tell = () => {
       if (!left) game.sound.shine('rolig', 25);
-      game.say(!left ? 'The gate is open!' : first ? 'It wants them back!\nSwim! Hide!' : left === 1 && !this.found.has(LAST) ? 'The last one hangs\nby its mouth!' : `${left} left`, left ? 4 : 1.8);
+      game.say(!left ? 'The gate is open!' : left === 1 && !this.found.has(LAST) ? 'The last one hangs\nby its mouth!' : `${left} left`, left ? 4 : 1.8);
     };
     if (!eel?.big) { tell(); return; }
     this.hang();
     this.alarm(eel);
-    // Filmen vises bare for den første perlen. Etterpå hører du den, og så er den etter deg igjen.
+    // Ingen film. Du ser den selv: den kommer nærmere og blir mørk, så blir den borte, og så kommer den.
     if (eel.angry) {
       if (id === LAST) eel.hurt(4); // den rykker til, og så er den etter deg helt til porten
       else eel.recall();
       tell();
       return;
     }
-    const chase = () => { eel.loose(game.head, game.forward); tell(true); };
-    if (this.film === false) { chase(); return; }
-    this.soon = { left: SEES, run: () => { this.quest.finale = new EelFilm(game, eel, () => { chase(); game.arrive(true); }); } }; // først ser du perlen du tok
+    eel.follow();
+    game.say('Something woke up...', 3);
   }
 
   // Et glimt der perlen var, en klar tone og et støt i hendene, så ingen er i tvil om at den ble tatt.
@@ -569,8 +577,8 @@ export class Dive {
       if (this.shone < 1) this.flash.geometry.attributes.size.setXY(0, wide, wide).needsUpdate = true;
       else { this.shone = undefined; this.flash.removeFromParent(); }
     }
-    if (this.soon && (this.soon.left -= delta) <= 0) { const { run } = this.soon; this.soon = null; run(); return; }
     this.keepEel();
+    this.meet();
     this.hang();
     this.warn();
     const spring = game.under && this.springs.some(([x, z]) => Math.hypot(x - head.x, z - head.z) < BREATH);

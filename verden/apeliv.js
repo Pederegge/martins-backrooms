@@ -367,6 +367,16 @@ export class Mate {
     return { look: act.from, hands: { L: hand(1), R: hand(-1) } };
   }
 
+  // Slår med begge nevene på noe foran seg, ett slag hvert act.beat sekund.
+  smash(delta, act) {
+    this.turn(delta, act.at.x, act.at.z, 7);
+    const t = (act.time % act.beat) / act.beat;
+    const up = smooth(t, 0, 0.55) * (1 - smooth(t, 0.62, 0.74));
+    act.high = 0.14 * up;
+    const hand = (s) => this.at(s * 0.15, 0.5, 0.5).lerp(this.at(s * 0.2, 1.1, -0.02), up);
+    return { look: act.at, mood: 'brave', hands: { L: hand(1), R: hand(-1) } };
+  }
+
   // Fikler med låsen på armbåndet ditt. act.at er stedet.
   unpick(delta, act, eye) {
     this.turn(delta, eye.x, eye.z, 6);

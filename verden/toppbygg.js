@@ -407,8 +407,8 @@ function pavilion(wood, bark, green) {
     leaf(green, 'flower', edge, [Math.sin(a), 0.1, -Math.cos(a)], 0.55, [1.35, 1.1, 1.05], a);
     bush(green, at(a, 1.0 - 0.3 * roll(i), 3.55 + 0.5 * roll(i * 5)), 0.6, 2, 5200 + i * 5, 1, warm(a * 40, i * 9, i));
   }
-  // Benkene langs kanten, og en sol lagt inn i gulvet.
-  for (const q of [1, 3, 5, 7]) for (let k = -3; k < 3; k++) {
+  // Benkene langs kanten (der den fjerde skulle stått, henger gongen, se storgong.js), og en sol lagt inn i gulvet.
+  for (const q of [3, 5, 7]) for (let k = -3; k < 3; k++) {
     const [a, b] = [q * Math.PI / 4 + k * 0.075, q * Math.PI / 4 + (k + 1) * 0.075];
     wood.quad(at(a, 0.88, 0.42), at(b, 0.88, 0.42), at(b, 0.8, 0.42), at(a, 0.8, 0.42), [1.4, 1.1, 0.74]);
     wood.quad(at(b, 0.8, 0), at(a, 0.8, 0), at(a, 0.8, 0.42), at(b, 0.8, 0.42), [0.8, 0.62, 0.42]);

@@ -27,6 +27,53 @@ const THROWN = {
   spears: { how: 'spyd', quick: 2.6, speed: [9, 22], mouse: 21 },
 };
 
+// I brillene holder du avtrekkeren inne, ser hvor det lander, og slipper. Svinger du armen, blir det et vanlig kast i stedet.
+const TOSS = { nuts: [12, 1.6], pines: [10.5, 2.2], spears: [20, 0.4] }; // farten når du bare slipper, og litt av den oppover
+const SWUNG = 2.6;   // meter i sekundet hånden må ha for at det er et kast med armen
+const DOTS = 18;     // prikkene i buen
+const STEP = 0.075;  // og tiden mellom dem
+const SHORT = 0.9;   // sekunder igjen av lunta når ananasen har truffet gulvet
+
+// Buen som viser hvor det lander, og ringen der.
+// Er det et menneske som kastet? Da smeller ananasen når den treffer noen, og den spretter nesten ikke tilbake mot deg.
+const person = (who) => /^(you|p\d)$/.test(who);
+
+class Arc {
+  constructor(group) {
+    const plain = (colour, opacity) => new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+    this.dots = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.028, 1), plain(0xffd23c, 0.9), DOTS);
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 36).rotateX(-Math.PI / 2), plain(0xffd23c, 0.75));
+    this.dots.frustumCulled = false;
+    this.turn = new THREE.Matrix4();
+    group.add(this.dots, this.ring);
+    this.hide();
+  }
+
+  hide() { this.dots.visible = this.ring.visible = false; }
+
+  // Følger kastet til det treffer noe. wide er hvor stor ringen skal være.
+  show(range, from, speed, wide, sure) {
+    const { dots, ring, turn } = this;
+    const p = from.clone(), s = speed.clone(), was = p.clone();
+    let n = 0;
+    for (let i = 0; i < DOTS * 2; i++) {
+      was.copy(p);
+      s.y -= 9 * STEP / 2;
+      p.addScaledVector(s, STEP / 2);
+      if (range.wall(was, p) || p.y > range.roof(p.x, p.z)) { p.copy(was); break; }
+      if (p.y < range.floor(p.x, p.z) + 0.05) break;
+      if (i % 2) dots.setMatrixAt(n++, turn.makeScale(1, 1, 1).setPosition(p));
+    }
+    dots.count = n;
+    dots.instanceMatrix.needsUpdate = true;
+    ring.position.set(p.x, range.floor(p.x, p.z) + 0.04, p.z);
+    ring.scale.setScalar(wide);
+    for (const m of [dots, ring]) { m.visible = true; m.material.color.set(sure ? 0xff4a26 : 0xffd23c); } // rødt når det treffer noen
+  }
+
+  dispose() { for (const m of [this.dots, this.ring]) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } }
+}
+
 // Pilene til en venn flyr også her. Dine egne er buens.
 const FLIES = { ...THROWN, arrows: { how: 'pil' } };
 
@@ -36,7 +83,7 @@ const FLIES = { ...THROWN, arrows: { how: 'pil' } };
 export class Throws extends Throwing {
   constructor(range, mats) {
     super(range.game, range.group, { make: () => this.build(this.kind), spots: [], floor: (x, z) => range.floor(x, z), spin: 8, sound: 'kokos' });
-    Object.assign(this, { range, busy: 'L', kind: 'nuts' }); // pistolen er i venstre hånd
+    Object.assign(this, { range, busy: 'L', kind: 'nuts', arc: new Arc(range.group) }); // pistolen er i venstre hånd
     const one = (paint) => { const pile = new Pile(); paint(pile); return pile.geometry(); };
     this.shapes = { nuts: [nut(), mats.nut], pines: [one((p) => SHAPES.pine(p, new THREE.Matrix4())), mats.thing], spears: [one((p) => SHAPES.spear(p, new THREE.Matrix4())), mats.thing] };
     this.shapes.arrows = this.shapes.spears;
@@ -80,7 +127,35 @@ export class Throws extends Throwing {
       m.visible = Boolean(hand) && this.able && kind === this.kind && !R;
       if (m.visible) this.lay(m, hand);
     }
-    if (R && hand) { this.lay(R, hand); hand.hold = 1; }
+    if (R && hand) { this.lay(R, hand); hand.hold = 1; this.aim = hand.direction.clone(); }
+    // Buen vises mens du holder. På skjermen vises den for ananasen.
+    const ready = this.able && this.kind !== 'spears' && (R && hand ? R : mus && this.kind === 'pines' ? mus : null);
+    if (!ready) { this.arc.hide(); return; }
+    const { speed, sure } = this.plan(ready.position, R ? this.eased() : game.forward.clone().multiplyScalar(THROWN[this.kind].mouse), !R);
+    this.arc.show(range, ready.position, speed, this.kind === 'pines' ? D.blast.granat * 0.5 : 0.4, sure);
+  }
+
+  // Farten når du bare slipper: dit hånden peker.
+  eased() { const [fast, lift] = TOSS[this.kind]; const s = this.aim.clone().multiplyScalar(fast); s.y += lift; return s; }
+
+  // Retter kastet inn mot den som står i den retningen. sure er om det var noen der.
+  plan(from, speed, mouse) {
+    const { range, kind } = this;
+    const quick = Math.max(6, Math.hypot(speed.x, speed.z));
+    let best = null;
+    for (const f of range.fighters) {
+      if (f.id === 'you' || f.down) continue;
+      const far = gap(f.at, from);
+      if (far > 14 || range.bane.wallsBetween(from.x, from.z, f.at.x, f.at.z)) continue;
+      const time = far / quick;
+      const to = f.chest.clone().addScaledVector(f.speed, time * 0.7);
+      const turn = Math.atan2(speed.x, speed.z) - Math.atan2(to.x - from.x, to.z - from.z);
+      const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+      if (off < 0.16 + 0.5 / Math.max(1, far) && (!best || off < best.off)) best = { off, to, time };
+    }
+    if (best) speed.copy(reach(from, best.to, Math.max(0.12, best.time)));
+    else if (mouse && kind !== 'spears') speed.y += 1.8;
+    return { speed, sure: Boolean(best) };
   }
 
   lay(mesh, hand) {
@@ -92,26 +167,13 @@ export class Throws extends Throwing {
     const { game, range, kind } = this;
     const how = THROWN[kind];
     const mouse = !game.inVR;
-    if (!mouse && speed.length() < 1.6) { mesh.removeFromParent(); return; } // du slapp den bare
     if (!range.match.spend('you', kind)) { mesh.removeFromParent(); return; }
     if (kind === 'nuts') this.thrown++; // samleboka teller dem
     game.sound.once('kast');
     if (mouse) speed.copy(game.forward).multiplyScalar(how.mouse);
+    else if (speed.length() < SWUNG || speed.dot(game.forward) < 0) speed.copy(this.eased());
     else speed.setLength(THREE.MathUtils.clamp(speed.length() * how.quick, ...how.speed));
-    const quick = Math.max(6, Math.hypot(speed.x, speed.z));
-    let best = null;
-    for (const f of range.fighters) {
-      if (f.id === 'you' || f.down) continue;
-      const far = gap(f.at, mesh.position);
-      if (far > 14) continue;
-      const time = far / quick;
-      const to = f.chest.clone().addScaledVector(f.speed, time * 0.7);
-      const turn = Math.atan2(speed.x, speed.z) - Math.atan2(to.x - mesh.position.x, to.z - mesh.position.z);
-      const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
-      if (off < 0.16 + 0.5 / Math.max(1, far) && (!best || off < best.off)) best = { off, to, time };
-    }
-    if (best) speed.copy(reach(mesh.position, best.to, Math.max(0.12, best.time)));
-    else if (mouse && kind !== 'spears') speed.y += 1.8;
+    this.plan(mesh.position, speed, mouse);
     this.toss(mesh, speed, 'you', kind);
   }
 
@@ -152,7 +214,7 @@ export class Throws extends Throwing {
         if (met && !range.blocks(met, f.before, p, 2)) range.land(met, f.who, 'spyd', f.before);
         continue;
       }
-      if (met && f.kind === 'pines') { p.copy(f.before); speed.multiplyScalar(-0.25); continue; } // den spretter av folk også
+      if (met && f.kind === 'pines' && !person(f.who)) { p.copy(f.before); speed.multiplyScalar(-0.25); continue; } // den til en bot spretter av folk, men din smeller
       if (!met && f.left > 0 && !(f.fuse !== null && f.fuse <= 0)) continue;
       this.gone(f);
       range.blow(p.clone(), FLIES[f.kind].how, f.who);
@@ -194,11 +256,11 @@ export class Throws extends Throwing {
     const { mesh, speed } = f;
     const p = mesh.position;
     mesh.rotation.x += 8 * delta;
-    const back = (axis, keep = 0.5) => { p.copy(f.before); speed[axis] *= -keep; f.fuse ??= D.fuse; game.sound.from('kokos', p.toArray(), { level: 0.5, reach: 5 }); };
+    const back = (axis, keep = f.kind === 'pines' && person(f.who) ? 0.15 : 0.5) => { p.copy(f.before); speed[axis] *= -keep; f.fuse ??= D.fuse; game.sound.from('kokos', p.toArray(), { level: 0.5, reach: 5 }); };
     if (range.wall(f.before, p)) back(range.wall(f.before, { x: p.x, y: p.y, z: f.before.z }) ? 'x' : 'z');
     const [low, top] = [range.floor(p.x, p.z) + 0.09, range.roof(p.x, p.z) - 0.12];
     if (p.y < low - 0.45) back('x'); // siden av et høyt sted
-    if (p.y < low) { p.y = low; f.fuse ??= D.fuse; if (speed.y < -1.4) game.sound.from('kokos', p.toArray(), { level: 0.4, reach: 4 }); speed.set(speed.x * 0.62, Math.max(0, -speed.y * 0.34), speed.z * 0.62); }
+    if (p.y < low) { p.y = low; f.fuse ??= D.fuse; if (f.kind === 'pines') f.fuse = Math.min(f.fuse, SHORT); if (speed.y < -1.4) game.sound.from('kokos', p.toArray(), { level: 0.4, reach: 4 }); speed.set(speed.x * 0.62, Math.max(0, -speed.y * 0.34), speed.z * 0.62); }
     if (p.y > top) { p.y = top; speed.y = -Math.abs(speed.y) * 0.4; }
     f.spark = (f.spark ?? 0) - delta;
     if (f.spark < 0) { f.spark = 0.05; range.puffs.puff(p.x, p.y + 0.1, p.z, 0.16, 0.35, 0, 0.3, 0); }
@@ -208,7 +270,7 @@ export class Throws extends Throwing {
     if (f.who !== 'you' && gap(p, game.head) < D.blast.granat + 0.8 && !range.bane.wallsBetween(p.x, p.z, game.head.x, game.head.z)) range.sting.warn(p);
   }
 
-  dispose() { super.dispose(); for (const m of Object.values(this.palm)) m.removeFromParent(); }
+  dispose() { super.dispose(); this.arc.dispose(); for (const m of Object.values(this.palm)) m.removeFromParent(); }
 }
 
 // --- Rakettene ---

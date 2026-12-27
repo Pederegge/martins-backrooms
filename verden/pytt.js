@@ -20,6 +20,7 @@ const LEAN = 0.68;
 const BIGGER = 1.35;       // og det er litt større enn i virkeligheten, så ansiktet synes godt
 const BITES = 3;
 const PATIENCE = 40;       // sekunder før det går videre uansett
+const [DOWN, CORNER] = [-0.35, [-0.5, -0.72]]; // ser du så langt ned, flytter Mango seg dit: til venstre og ned, i meter
 const STAYS = 5;             // så nær må du være for å se speilbildet etterpå
 const AWAY = 2.7;          // går du din vei, går det også videre
 const [NEAR, OFF] = [0.24, 0.34]; // så nær munnen må hånden for å ta en bit, i meter, og så langt bort før den neste
@@ -207,6 +208,9 @@ export class Puddle {
     rings.value.z += delta;
     const { me } = game;
     if (!me) return;
+    // Ser du ned i pytten, holder Mango seg nede i hjørnet, så ansiktet ditt er fritt.
+    const looks = game.camera.getWorldDirection(b).y < DOWN && Math.hypot(game.head.x - this.at.x, game.head.z - this.at.z) < STAYS;
+    game.wordsAside = looks ? CORNER : undefined;
     if (this.done) { this.linger(delta); return; }
     const t = this.time;
     if (!game.inVR && !this.over) this.tilt(delta, t);
@@ -331,6 +335,7 @@ export class Puddle {
   }
 
   dispose() {
+    this.game.wordsAside = undefined;
     this.gone = true;
     this.twin?.dispose();
   }

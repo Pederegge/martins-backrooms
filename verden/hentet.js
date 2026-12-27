@@ -1,48 +1,78 @@
 // Du er løftet opp fra toppen av trærne, og ser deg selv utenfra i noen sekunder: den blå apen spreller oppover i strålen over kronene
-// og blir borte i skipet. Så skyter skipet av gårde, og filmen går videre inne i det, se intro.js. Bygger på klipp.js og helt.js.
+// og blir borte i skipet. Så ser du det langt fra, helt stille, før skipet skyter av gårde, og filmen går videre inne i det, se intro.js. Bygger på klipp.js og helt.js.
 import * as THREE from 'three';
+import { FilmSound } from './filmspraak.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 import { HIGH } from './ufo.js';
 import { inBeam } from './ufojakt.js';
 import { chatter } from './venneprat.js';
 
-const [INSIDE, SHUT, LEAVES, LONG] = [3.4, 3.9, 4.3, 6]; // sekunder: den er inne, strålen slukkes, skipet drar, og bildet er slutt
+const [INSIDE, CUT] = [4.4, 2.7];       // sekunder: den er inne i skipet, og bildet byttes fra nært til vidt
+const [SHUT, LEAVES, LONG] = [2.5, 4.1, 6.2]; // i det vide bildet: strålen slukkes, skipet drar, og filmen er slutt. Imens er det helt stille
+const HEARD = 0.35;                     // lyden av at det drar, kommer litt etter, for det er langt unna
 const [ASIDE, ABOVE] = [12, 5.5];       // så langt unna og så høyt over dekket du ser det fra
+const VAST = { x: 13, z: 19, high: 2.6, up: 0.24 }; // og i det vide bildet, der apen er bitte liten under skipet
 const BIG = 1.7;                        // litt større enn ekte, så man ser hva som skjer
 const smooth = THREE.MathUtils.smoothstep;
 
-// raid er det som tok deg, se ufojakt.js, og base høyden på dekket du sto på.
-const lifted = (raid, base) => ({ long: LONG, go(f) {
+// Den blå apen på vei opp. s er sekunder siden strålen tok den, og svaret er hvor høyt den er.
+function hoist(f, raid, base, s, delta) {
+  const { me } = f;
+  const up = Math.min(1, s / INSIDE);
+  const y = 2 + (raid.up + HIGH - base - 3) * up ** 1.5;
+  if (!me) return y;
   const { spot } = raid;
+  me.chimp.root.visible = up < 1;
+  Object.assign(me.chimp, { x: spot.x + 0.25 * Math.sin(s * 1.3), z: spot.y + 0.25 * Math.cos(s * 1.7), heading: 2.4 + 0.9 * s });
+  const w = s * 7;
+  const hand = (side) => me.at(side * (0.42 + 0.1 * Math.sin(w * 0.7 + side)), 0.95 + 0.3 * Math.sin(w + 1.6 * side), 0.25);
+  me.pose(delta, { high: y, roll: 0.35 * Math.sin(s * 2.1), spin: 0.3 * Math.sin(s * 1.4), hands: { L: hand(1), R: hand(-1) }, mood: 'horror' });
+  return y;
+}
+
+function appear(f, { spot }, base, size) {
   f.me = f.hero({ x: spot.x, z: spot.y, y: base, heading: 2.4, light: evenLight([0.3, 0.62, 0.5], [0.3, 0.6, 0.5], [0.1, 0.12, 0.12]) });
   if (f.me) inBeam(f.me.chimp);
-  f.me?.chimp.root.scale.setScalar(BIG);
+  f.me?.chimp.root.scale.setScalar(size);
+}
+
+// raid er det som tok deg, se ufojakt.js, og base høyden på dekket du sto på. Først nært, så du ser at det er deg.
+const lifted = (raid, base) => ({ long: CUT, go(f) {
+  const { spot } = raid;
+  appear(f, raid, base, BIG);
   f.stand(spot.x + ASIDE * 0.86, spot.y + ASIDE * 0.5, { x: spot.x, z: spot.y }, 0.1);
   f.raise(base + ABOVE);
 }, play(f, t, delta) {
-  const { me, game } = f;
-  const { spot, ufo } = raid;
-  const up = Math.min(1, t / INSIDE);
-  const top = raid.up + HIGH - base; // så høyt over deg er skipet
-  const y = 2 + (top - 3) * up ** 1.5;
-  if (me) {
-    me.chimp.root.visible = up < 1;
-    Object.assign(me.chimp, { x: spot.x + 0.25 * Math.sin(t * 1.3), z: spot.y + 0.25 * Math.cos(t * 1.7), heading: 2.4 + 0.9 * t });
-    const w = t * 7;
-    const hand = (s) => me.at(s * (0.42 + 0.1 * Math.sin(w * 0.7 + s)), 0.95 + 0.3 * Math.sin(w + 1.6 * s), 0.25);
-    me.pose(delta, { high: y, roll: 0.35 * Math.sin(t * 2.1), spin: 0.3 * Math.sin(t * 1.4), hands: { L: hand(1), R: hand(-1) }, mood: 'horror' });
-  }
-  if (!game.inVR) game.camera.rotation.x += (Math.atan2(Math.min(y, top - 3) - ABOVE, ASIDE) * 0.8 - game.camera.rotation.x) * Math.min(1, delta * 2.5);
+  const { game } = f;
+  const y = hoist(f, raid, base, t, delta);
+  if (!game.inVR) game.camera.rotation.x += (Math.atan2(y - ABOVE, ASIDE) * 0.8 - game.camera.rotation.x) * Math.min(1, delta * 2.5);
   if (f.at(0.5)) chatter(game, 'deg', 'hjelp');
-  if (f.at(SHUT)) game.sound.once('avgang');
-  const beam = 0.7 * (1 - smooth(t, INSIDE, SHUT));
-  ufo.update(40 + t, { spot, ground: base, come: 1, beam, head: game.head, up: raid.up, away: smooth(t, LEAVES, LEAVES + 1.9) ** 3 });
-  raid.lay(beam);
+  raid.ufo.update(40 + t, { spot: raid.spot, ground: base, come: 1, beam: 0.7, head: game.head, up: raid.up });
+  raid.lay(0.7);
 } });
+
+// Så langt unna, uten en lyd: skipet, skogen, og en liten prikk i strålen. Lyset slukkes, og ingenting skjer. Så drar det.
+const vanish = (raid, base) => ({ long: LONG, go(f) {
+  const { spot } = raid;
+  appear(f, raid, base, BIG);
+  f.stand(spot.x + VAST.x, spot.y + VAST.z, { x: spot.x, z: spot.y }, VAST.up);
+  f.raise(base + VAST.high);
+  f.audio = new FilmSound(f.game.sound);
+  f.audio.mute(true);
+}, play(f, t, delta) {
+  const { audio, game } = f;
+  hoist(f, raid, base, CUT + t, delta);
+  if (f.at(SHUT + 0.6)) audio.beat(1);
+  if (f.at(LEAVES + HEARD)) { audio.mute(false); audio.brass(0.8); game.sound?.once('avgang'); game.shudder?.(0.7, 600); }
+  audio.update(delta);
+  const beam = 0.7 * (1 - smooth(t, SHUT - 0.35, SHUT));
+  raid.ufo.update(40 + CUT + t, { spot: raid.spot, ground: base, come: 1, beam, head: game.head, up: raid.up, away: smooth(t, LEAVES, LEAVES + 1.9) ** 3 });
+  raid.lay(beam);
+}, end(f) { f.audio.dispose(); } });
 
 export function seenTaken(raid, base, done) {
   raid.quiet();
   const { game } = raid;
-  game.quest.finale = new Cuts(game, [lifted(raid, base)], done);
+  game.quest.finale = new Cuts(game, [lifted(raid, base), vanish(raid, base)], done);
 }

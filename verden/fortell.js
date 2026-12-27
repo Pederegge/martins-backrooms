@@ -5,23 +5,22 @@ import { chatter, readyVoices } from './venneprat.js';
 const [BO, KIKI, PIP] = [0, 1, 2];
 // [teksten, sekunder, og hvem som ler eller sier noe rett etterpå]
 const STORIES = {
-  hvem: [['Look, that is you!\nBlue, brave and a bit silly.', 3.3], ['I am Mango.\nI do the talking!', 2.7, 'mango', 'latter']],
-  kiki: [['That is Kiki. She hugs first\nand asks questions later.', 3, KIKI, 'latter'], ['Hey, are you blushing?', 2.2, 'mango', 'latter']],
-  bo: [['That is Bo. He lifts rocks\nthe way I lift peanuts.', 3, BO, 'jubel'], ['I let him win. Every time.', 2.2, BO, 'latter']],
-  oasen: [['The lagoon!\nYou four grew up here.', 2.7, KIKI, 'undring'], ['Last one in smells like Bo!', 2.6, BO, 'latter']],
-  loypa: [['See the mushroom?\nJump on it and you fly!', 2.8, KIKI, 'jubel'], ['Bo did it. So can you!', 2.2, BO, 'latter']],
-  klatre: [['Pip can climb that little tree.\nSo can you!', 2.8, PIP, 'jubel'], ['Yellow hands mean\nyou can climb it.', 2.8, PIP]],
-  pip: [['That is Pip, your best friend.\nHe can fix anything.', 3, PIP, 'hei'], ['He is only afraid of frogs.', 2, PIP, 'redd'], ['And moths. And me.', 2, PIP, 'latter']],
-  topp: [['Wow. Look at that!', 2.2, 'deg', 'undring'], ['The whole jungle!\nAll of this is home.', 3.2, KIKI, 'undring'], ['Nothing bad ever happens\nup here.', 3.2]],
-  klem: [['You four always stick together.', 2.8, PIP, 'latter'], ['No matter what.\nThat is the only rule.', 3.2, BO, 'latter']],
+  hvem: [['Look, that is you!', 2.2], ['And I am Mango!', 2, 'mango', 'latter']],
+  // Turen med vennene: én kort ting om gangen, og bare det du skal gjøre nå.
+  folg: [['Follow your friends!', 2.5, KIKI, 'kom']],
+  sprett: [['Bounce!', 1.8, KIKI, 'jubel']],
+  sving: [['Grab the vine\nand swing!', 2.4, PIP, 'jubel']],
+  kiki: [['That is Kiki.\nShe hugs first!', 2.6, KIKI, 'latter']],
+  bo: [['That is Bo.\nNobody is stronger!', 2.6, BO, 'jubel']],
+  pip: [['That is Pip, your best friend.\nHe can fix anything.', 2.8, PIP, 'hei']],
+  oasen: [['The lagoon!\nLast one in smells like Bo!', 2.8, BO, 'latter']],
+  topp: [['Wow. Look at that!', 2.2, 'deg', 'undring'], ['All of this is home.', 2.4, KIKI, 'undring']],
+  klem: [['You four always\nstick together.', 2.8, PIP, 'latter']],
   ufo: [['What is THAT?', 1.6, PIP, 'redd', 'redd'], ['That is not the moon!', 1.6, BO, 'redd', 'redd']],
   'kiki-ting': [['Look! The flower from\nKiki\'s hair.', 2.6, null, null, 'urolig'], ['She was just here!', 2.2, null, null, 'urolig']],
   nokkel: [['I do not know where we are.\nI want to go home.', 2.8, null, null, 'urolig'], ['Watch out for monsters.\nHurry, so we can save Kiki!', 3, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
   jakt: [['There! He has Kiki!\nRun!', 2.2, null, null, 'redd']],
   'jakt-igjen': [['There they are!\nRun!', 1.8, null, null, 'redd']],
-  sopp: [['Jump right on the big mushroom!', 3.5]],
-  liane: [['Grab the vine, then swing!', 3.5]],
-  heis: [['Grab this vine and hold on.\nIt takes us up!', 3.5]],
 };
 
 class Tale {
