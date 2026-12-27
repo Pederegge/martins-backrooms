@@ -793,7 +793,7 @@ export class Coconuts {
     const over = state === 'slutt' || (state === 'klar' && this.last);
     const running = state === 'runde' || state === 'teller';
     write(pen, running ? 'TIME' : over ? (this.last.record ? 'NEW RECORD' : 'YOUR SCORE') : 'COCONUT THROW', 34, 46, running || over ? 40 : 42, over && this.last.record ? '#ffc94d' : DIM, { weight: 800 });
-    write(pen, running ? String(Math.ceil(this.time)) : over ? String(you.score) : '1 MIN', 34, 146, 130, running && this.time <= 10 ? BAD : ON, { weight: 800 });
+    write(pen, running ? String(Math.ceil(this.time)) : over ? String(you.score) : C.time < 60 ? `${C.time}` : `${C.time / 60} MIN`, 34, 146, 130, running && this.time <= 10 ? BAD : ON, { weight: 800 });
     const times = this.times(you);
     write(pen, running ? (times > 1 ? `COMBO x${times}` : 'HIT 3 IN A ROW') : 'HIT THE GONG', 34, 252, times > 1 && running ? 58 : 40, running && times > 1 ? '#ff9a4a' : '#ffc94d', { weight: 800 });
     write(pen, this.first ? `LEADER ${this.first.who} ${this.first.text}` : 'NO LEADER YET', 34, 314, 34, this.first ? '#ffc94d' : DIM, { weight: 700 });

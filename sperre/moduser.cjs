@@ -1,20 +1,57 @@
-// Fra lobbyen: velger modus på tavla, går inn i portalen, spiller litt og går hjem igjen. node moduser.cjs <del> <av> <mappe til bilder>
+// Fra lobbyen: går bort til portalen til hver modus, bytter litt på panelet, går inn, spiller litt og går hjem igjen. node moduser.cjs <del> <av> <mappe til bilder>
 const { go } = require('./modushjelp.cjs');
 const [part, of] = [+process.argv[2] || 0, +process.argv[3] || 1];
 const fs = require('fs'); const D = process.argv[4] || '/tmp/moduser'; fs.mkdirSync(D, { recursive: true });
 go({ vr: true, seed: 9 }, async (s, L) => {
   const lobby = async () => { await s.stop(11, 3); await s.ev(() => { const g = T.game; g.startTrip('kart', g.bane.things.find((t) => t.type === 'portal')); }); await s.run(9); };
-  const names = await s.ev(() => [...document.querySelectorAll('#modes button')].map((b) => b.firstChild.textContent)); // samme rekkefølge som tavla
+  const names = await s.ev(() => [...document.querySelectorAll('#modes button')].map((b) => b.firstChild.textContent)); // samme rekkefølge som MODES
+  // Peker på et sted på panelet med høyre hånd og trykker av. it er 'play', 'back' eller [linje, -1 eller 1].
+  const press = async (it) => {
+    for (let k = 0; k < 3; k++) {
+      await s.ev((it) => {
+        const g = T.game, p = g.quest.gates.panel, V = g.head.constructor, Q = g.body.quaternion.constructor, h = g.hands().R;
+        const spots = { play: [650, p.high - 66], back: [160, p.high - 66] };
+        const [x, y] = spots[it] ?? [it[1] < 0 ? 376 : 938, 176 + it[0] * 122 + 55];
+        const to = p.mesh.localToWorld(new V((x / 1024 - 0.5) * 1.36, (0.5 - y / 1024) * 1.36, 0)).sub(h.position).normalize();
+        const turn = new Q().setFromUnitVectors(h.direction.clone().normalize(), to), b = g.body.getWorldQuaternion(new Q());
+        const c = T.vr.device.controllers.right.quaternion, q = b.clone().invert().multiply(turn).multiply(b).multiply(new Q(c.x, c.y, c.z, c.w));
+        c.set(q.x, q.y, q.z, q.w);
+      }, it);
+      await s.run(0.1);
+    }
+    const seen = await s.ev(() => String(T.game.quest.gates.panel.at));
+    await s.ev(() => T.vr.press('R', 'trigger', 1)); await s.run(0.15); await s.ev(() => T.vr.press('R', 'trigger', 0)); await s.run(0.15);
+    return seen === String(it);
+  };
+  const values = () => s.ev(() => T.game.quest.gates.panel.rows.map((r) => r.value()));
   await lobby();
   for (const [i, navn] of names.entries()) {
     if (i % of !== part) continue;
     if (await s.ev(() => T.game.bane.key) !== 'martins-kart') await lobby();
-    const fra = await s.ev((i) => { const g = T.game, m = g.quest.menu, t = m.portal; m.choose(i); return [(t.x + .5) * 2, (t.y + .5) * 2, t.to, g.isShut(t)]; }, i);
-    await s.tp(fra[0], fra[1]); await s.run(10); const a = JSON.parse(await s.st());
+    const near = (far) => s.ev(([i, far]) => {
+      const g = T.game, gate = g.quest.gates.gates.find((q) => q.mode.name === document.querySelectorAll('#modes button')[i].firstChild.textContent);
+      const p = gate.wall.clone().addScaledVector(gate.out, far);
+      g.place({ x: p.x / 2 - 0.5, y: p.z / 2 - 0.5, turn: (gate.thing.turn + 2) % 4 }); T.vr.look(0, 0);
+      return { to: gate.key, shut: g.isShut(gate.thing), at: [gate.wall.x, gate.wall.z] };
+    }, [i, far]);
+    const gate = await near(3); await s.run(0.5); await near(1.5); await s.run(0.8);
+    const open = await s.ev(() => T.game.quest.gates.open);
+    // Alle linjene et hakk fram, og så tilbake igjen.
+    const before = await values(); let hits = true, turned = true;
+    for (let r = 0; open && r < before.length; r++) { const was = (await values())[r]; hits = await press([r, 1]) && hits; turned = (await values())[r] !== was && turned; }
+    await s.shot(`${D}/panel-${i}.png`);
+    for (let r = before.length - 1; open && r >= 0; r--) hits = await press([r, -1]) && hits; // bakfra, for graden endrer det vanlige antallet liv
+    const after = await values();
+    const panel = open && hits && turned && after.join() === before.join();
+    if (open) await press('play');
+    await s.run(10); const a = JSON.parse(await s.st());
     await s.ev(() => { T.vr.crawl(); T.each = (dt) => T.vr.crawling?.(dt); }); await s.run(20); await s.ev(() => { T.each = null; });
     const b = JSON.parse(await s.st()); await s.shot(`${D}/modus-${i}.png`);
     const hjem = await s.ev(() => { const g = T.game, t = g.bane.things.find((t) => t.type === 'portal' && t.to === 'martins-kart' && !g.isShut(t)); if (!t) return null; return [(t.x + .5) * 2, (t.y + .5) * 2]; });
     let c = null; if (hjem) { for (let k = 0; k < 8 && await s.ev(() => !!T.game.trip || !!T.game.scare); k++) await s.run(2); await s.tp(...hjem); await s.run(10); c = JSON.parse(await s.st()); } else await s.out();
-    L(`MODUS ${navn} | inn ${a.map} | hjem ${c ? c.map : 'ingen'} | port`, fra.join(), '| etter 20 s:', b.map, 'liv', b.liv, 'flyttet', Math.hypot(b.h[0] - a.h[0], b.h[2] - a.h[2]).toFixed(1));
+    // Du skal komme ut av den samme portalen som du gikk inn i.
+    const back = !c || Math.hypot(c.h[0] - gate.at[0], c.h[2] - gate.at[1]) < 4.5;
+    if (!panel || !back) L(`KRASJ ${navn}: ${panel ? 'kom ut et annet sted enn portalen' : `panelet virker ikke, ${JSON.stringify({ open, hits, turned, before, after })}`}`);
+    L(`MODUS ${navn} | inn ${a.map} | hjem ${c ? c.map : 'ingen'} | port`, gate.at.join(), gate.to, gate.shut, '| etter 20 s:', b.map, 'liv', b.liv, 'flyttet', Math.hypot(b.h[0] - a.h[0], b.h[2] - a.h[2]).toFixed(1));
   }
 });

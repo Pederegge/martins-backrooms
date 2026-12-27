@@ -27,7 +27,9 @@ import { MaxCorner } from './makskrok.js';
 import { Book } from './samlebok.js';
 import { crown } from './samling.js';
 import { BLOCKS, SofaCorner } from './sofakrok.js';
-import { leads } from './toppliste.js';
+import { GuestSign, guestsWelcome } from './moduser.js';
+import { HALL } from './plantegning.js';
+import { TopBoard, leads } from './toppliste.js';
 import { Mirror } from './speil.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
@@ -54,7 +56,7 @@ const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skape
 
 // Det som er satt inn langs veggene: navn, x, z, retning og størrelsen på gulvet.
 const FITTINGS = [
-  ['kasser', WIDE[1] - 0.02, 9.9, -Math.PI / 2, 1.3, 0.7], ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
+  ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
 ];
 const HUNG = 2.27;              // så høyt henger bjelkene under taket
 
@@ -201,7 +203,10 @@ export class Lobby {
     this.sofa = new SofaCorner(this);
     if (!closed) this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
     this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
-    if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, WIDE[1], 1.05, -Math.PI / 2));
+    // Inne i portalhallen, på veggen mellom den og stua, og innerst.
+    if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, HALL.x[0], 10, Math.PI / 2));
+    if (guestsWelcome()) this.guests = new GuestSign(this.quest, this.wall(this.group, HALL.x[0], 1, Math.PI / 2));
+    this.best = new TopBoard(this.wall(this.group, HALL.x[1] - 1.75, HALL.z[1], Math.PI));
     if (closed) {
       const shut = new Shutters();
       shut.add(this.wall(this.group, WIDE[0], 5.35, Math.PI / 2), { x: -0.22, wide: 2.3 });
@@ -407,7 +412,7 @@ export class Lobby {
     map.needsUpdate = true;
   }
 
-  // Noen har telt forsøkene på den ene veggen, og ripet inn en advarsel på den andre.
+  // Noen har skrevet en advarsel på veggen.
   makeWalls() {
     this.board(this.wall(this.group, WIDE[0], 5.2, Math.PI / 2), [2.7, 0.874], [1024, 332], [0, 2.1, 0.12], (pen) => {
       pen.lineCap = 'round';
@@ -426,21 +431,6 @@ export class Lobby {
         pen.restore();
         if (c !== ' ' && roll(n + 0.7) > 0.5) pen.fillRect(x - 20 + 40 * roll(n + 0.2), y - 20, 5, 30 + 60 * roll(n + 0.9)); // det har rent
       }));
-    });
-    const g = this.wall(this.group, WIDE[1], 7.2, -Math.PI / 2);
-    this.board(g, [4.6, 1.5], [1536, 512], [0, 1.2, 0.03], (pen) => {
-      pen.lineCap = 'round';
-      for (let row = 0; row < 7; row++) for (let i = 0; i < 26; i++) {
-        const n = row * 26 + i;
-        if (row === 6 && i > 15) break;
-        const [x, y] = [30 + i * 57 + 8 * roll(n), 24 + row * 68 + 8 * roll(n + 0.5)];
-        pen.strokeStyle = `rgba(20, 16, 12, ${0.45 + 0.4 * roll(n + 0.3)})`;
-        pen.lineWidth = 3 + 2 * roll(n + 0.8);
-        pen.beginPath();
-        for (let k = 0; k < 4; k++) { pen.moveTo(x + k * 10 + 3 * roll(n + k), y); pen.lineTo(x + k * 10 + 4 * roll(n * 3 + k), y + 40); }
-        if (row < 6 || i < 15) { pen.moveTo(x - 6, y + 32); pen.lineTo(x + 38, y + 8); }
-        pen.stroke();
-      }
     });
   }
 
@@ -697,7 +687,8 @@ export class Lobby {
   where() {
     const { head } = this.game;
     if (this.bane.floorAt(Math.floor(head.x / CELL), Math.floor(head.z / CELL)) !== LOBBY) return 'ute';
-    return this.group.worldToLocal(head.clone()).z < 0 ? 'bak' : 'lobby';
+    const { x, z } = this.group.worldToLocal(head.clone());
+    return z < 0 && x < HALL.x[0] ? 'bak' : 'lobby'; // garderoben ligger like langt bak speilet som gangen
   }
 
   update(delta) {
@@ -713,14 +704,19 @@ export class Lobby {
     this.max?.update(delta);
     this.rank.update(delta);
     this.rooms?.update(delta);
+    this.guests?.update(delta);
+    this.best.update(delta);
     this.fan?.userData.spin(delta);
     wearHat(game.me, delta);
     crown(game.me, leads());
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
-    this.hidden.visible = z < 0.1;
+    for (const axe of this.axes) axe.visible = Math.hypot(x, z - 5) < 7; // fra portalhallen er de for små til å ses
+    this.hidden.visible = z < 0.1 && x < HALL.x[0];
     this.panic = Math.max(0, this.panic - delta);
     this.screens.uniforms.uPanic.value = Math.min(1, this.panic, (5 - this.panic) * 2);
+    const close = Math.hypot(x - 1.5, z) < 9; // ansiktene på tavla er én tegning hver
+    for (const b of this.apes?.buttons.list ?? []) b.mesh.visible = close;
     if (z > 0) { this.apes?.update(delta); this.hats?.update(delta); this.book?.update(delta); }
     if (z > 0 || this.where() !== 'bak') return;
     const wing = Math.abs(x) < 0.7 ? '' : `${z > -5 ? 'nær' : 'langt'} ${x > 0 ? 'høyre' : 'venstre'}`;
@@ -751,6 +747,8 @@ export class Lobby {
     this.loose?.traverse((o) => o.geometry?.dispose());
     this.mirror.dispose();
     this.rooms?.dispose();
+    this.guests?.dispose();
+    this.best.dispose();
     // Har du banhammeren i hånden når du går gjennom en portal, blir den med.
     if (this.hammer.side && this.game.travelling && this.game.thump) {
       this.game.loseBanner();

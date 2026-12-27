@@ -27,6 +27,8 @@ import { Critters } from './villdyr.js';
 import { Gathering, Stuff } from './villsanking.js';
 import { Plank } from './villskilt.js';
 import { night } from './villstoff.js';
+import { livesOf } from './nivaa.js';
+import { livesIn } from './valg.js';
 
 const KEY = 'overlev';
 const GATE = { x: 21, y: 31, turn: 2 };
@@ -36,7 +38,6 @@ const BONUS = [12, 3];    // det du får for en bølge, og så mye mer for hver
 const MINE = 1;           // ekstra når det var du som slo den
 const CHAIN = [3, 4];     // slår du så mange på så mange sekunder, får du mer
 const WHOLE = 100;        // så mye tåler kokosnøtten
-const HEARTS = 5;         // så mange slag tåler du før du går i bakken
 const MEND = 12;          // sekunder uten et slag før du får et hjerte tilbake
 const SAFE = 1.4;         // sekunder du er i fred etter et slag
 const AWAKE = 5;          // sekunder du er i fred når du har vært nede
@@ -202,8 +203,8 @@ export class Survival extends Secret {
   // --- Runden ---
 
   begin() {
-    this.most = HEARTS;
-    Object.assign(this, { waves: 0, health: WHOLE, hearts: HEARTS, bananas: PURSE, state: 'pause', left: READY, played: 0, over: false, calm: 0, hit: 0, warned: -99, asked: 0, perks: {}, offer: null, streak: [], better: false });
+    this.most = livesIn('overlev', livesOf); // så mange slag tåler du før du går i bakken
+    Object.assign(this, { waves: 0, health: WHOLE, hearts: this.most, bananas: PURSE, state: 'pause', left: READY, played: 0, over: false, calm: 0, hit: 0, warned: -99, asked: 0, perks: {}, offer: null, streak: [], better: false });
     Object.assign(this.boost, { club: 0, bow: 0, fire: 0, rate: 1, traps: 1, towers: 1, reload: 1 });
     this.horde.clear();
     this.horde.felled = 0;

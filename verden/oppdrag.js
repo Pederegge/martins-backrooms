@@ -40,8 +40,8 @@ import { hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
 import { CHAINS, HIDDEN, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
-import { ModeBoard, isMode } from './moduser.js';
-import { TopBoard } from './toppliste.js';
+import { isMode } from './moduser.js';
+import { Gates } from './portalhall.js';
 import { pack, signIn, signing } from './navn.js';
 import { foe, place } from './oppgaver.js';
 import { settle } from './samlet.js';
@@ -182,12 +182,10 @@ export class Quest {
     this.way = null;
     this.lobby?.dispose();
     this.lobby = null;
-    this.menu?.dispose();
-    this.menu = null;
+    this.gates?.dispose();
+    this.gates = null;
     this.smash?.dispose();
     this.smash = null;
-    this.best?.dispose();
-    this.best = null;
     pack();
   }
 
@@ -248,10 +246,6 @@ export class Quest {
       if (t.type === 'sverd' && game.wave && !bane.chapter) {
         this.fight = new Fight(this, at(t, 0.6).add(new THREE.Vector3(0, 0, 3.4)), this.midway?.wave, this.midway ?? {});
         this.midway = null;
-      }
-      if (t.type === 'portal' && isMode(t.to) && !isMode(bane.key)) {
-        this.group.add((this.menu = new ModeBoard(this, t)).mesh, (this.best = new TopBoard(t)).mesh);
-        this.menu.onLook = (key) => this.best.look(key);
       }
       if (t.type === 'base') this.makeTable(at(t));
       if (t.type === 'pod') {
@@ -608,6 +602,8 @@ export class Quest {
     if (this.bane.floorAt(...cell) === LOBBY && this.bane.things.some((t) => t.type === 'speil')) {
       this.lobby = new Lobby(this, position, this.bane);
       this.group.add(this.lobby.group);
+      this.gates = new Gates(this, this.bane);
+      this.lobby.group.attach(this.gates.group);
     }
     const table = new THREE.Group();
     const light = this.lobby ? [0.46, 0.5, 0.48] : [0.42, 0.52, 0.47];
@@ -864,8 +860,7 @@ export class Quest {
     this.chapter?.update(delta);
     if (!this.opening && !game.trip && !this.chapter?.story) played(delta);
     this.lobby?.update(delta);
-    this.menu?.update(delta);
-    this.best?.update(delta);
+    this.gates?.update(delta);
     if (!this.opening) this.way?.update(delta);
     this.dusk?.update(delta); // etter tavlene, for den demper dem
     this.unease?.update(delta);
@@ -961,7 +956,7 @@ export class Quest {
     if (this.dive || this.time < 8 || (this.quiet > this.time) || (this.way && !this.way.done)) return; // havet sier det selv, og første gang i lobbyen er det bare døra det gjelder
     let [near, shut] = [Infinity, false];
     for (const t of bane.things) {
-      if (t.type !== 'portal' || !t.to || !game.isShut(t)) continue;
+      if (t.type !== 'portal' || !t.to || t.gate || !game.isShut(t)) continue;
       const far = Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z);
       if (far < near) [near, shut] = [far, sealed(t)];
     }

@@ -12,6 +12,8 @@ import { Bananas } from './frukt.js';
 import { Explorers } from './utforskere.js';
 import { beat, clock, giveBack, setAside, tensionOf } from './moduser.js';
 import { enter, openList } from './toppliste.js';
+import { livesOf } from './nivaa.js';
+import { livesIn } from './valg.js';
 
 // Slik ser etasjene ut etter tur.
 const LOOKS = [
@@ -76,7 +78,7 @@ export class Endless {
     // Livene, evnene, klokka og poengene følger deg nedover. Bare den første etasjen begynner på nytt.
     if (this.floor === 1 || !quest.aside) {
       setAside(quest);
-      quest.lives = DEEPER.lives;
+      quest.lives = livesIn('uendelig', livesOf);
       this.before = quest.reached; // så langt kom du forrige gang
       quest.reached = null;
       quest.run = { left: DEEPER.time, time: 0, cleared: 0, fruit: 0 };

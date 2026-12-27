@@ -529,7 +529,7 @@ export async function buildWorld(bane, renderer) {
     const x = (t.x + 0.5) * CELL;
     const z = (t.y + 0.5) * CELL;
     const low = bane.groundAt(x, z) - bane.depthAt(t.x, t.y);
-    if (t.type === 'portal') {
+    if (t.type === 'portal' && !t.gate) { // de i hallen tegnes av portalhall.js
       // Første gang du er i lobbyen, skal ikke modusene rope høyere enn nøkkelbitene. Når du har vært videre, lyser porten deres for fullt.
       const asleep = Boolean(t.to) && !t.locked && bane.floorAt(t.x, t.y) === LOBBY && isNew();
       const rgb = LAMP_COLOURS[t.colour].rgb.map((v) => v * (asleep ? ASLEEP : 1));
@@ -564,7 +564,9 @@ export async function buildWorld(bane, renderer) {
   const aboard = [bane.key, bane.looks].some((k) => ['romskip', 'kopiene'].includes(k)); // om bord er det lyst
   if (bane.key && !bane.sea && !aboard) {
     // Røyk som kryper langs gulvet. Den er tynn, og bare noen få skyer er nære nok til å bli tegnet samtidig.
-    const free = (x, y) => bane.floorAt(x, y) && !bane.holeAt(x, y) && !bane.cornerAt(x, y);
+    // Foran portalene i lobbyen ville den lagt seg over tavlene med rekordene.
+    const gates = bane.things.filter((t) => t.gate);
+    const free = (x, y) => bane.floorAt(x, y) && !bane.holeAt(x, y) && !bane.cornerAt(x, y) && !gates.some((t) => Math.abs(t.x - x) < 2 && Math.abs(t.y - y) < 2);
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
       if (!free(x, y) || (x * 7 + y * 13 + ((x * y) % 5)) % 9 || (Math.floor(x / 2) + y) % 2) continue;
       const [cx, cz] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
