@@ -434,7 +434,7 @@ export const hasFilm = (key) => key in FILMS;
 export class Between extends Cuts {
   // dark er sant når det alt er mørkt.
   constructor(game, key, done, { dark = false } = {}) {
-    super(game, FILMS[key], done, { clear: !dark, reel: key === 'arena' ? key : undefined, until: key === 'arena' ? 17 : undefined });
+    super(game, FILMS[key], done, { clear: !dark, reel: key === 'arena' ? 'arena-2' : undefined });
     Object.assign(this, { key, waited: 0 });
   }
 
