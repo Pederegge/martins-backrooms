@@ -85,7 +85,7 @@
   };
   const nameOf = (hit) => V.names[V.what[hit[1]]];
   // Setter deg et sted uten å spille, og spør spillet om det samme som når du går.
-  const stand = (g, x, low, z) => { g.head.set(x, low + EYES, z); g.body.position.y = low; g.low = low; };
+  const stand = (g, x, low, z) => { g.head.set(x, low + EYES, z); g.body.position.y = low; g.low = low; g.bane.gather?.(x, z, low + EYES); }; // i jungelen regnes bare stammene nær deg med
   const keep = (g) => { const was = { head: g.head.clone(), body: g.body.position.clone(), low: g.low, safe: g.lastSafe }; return () => { g.head.copy(was.head); g.body.position.copy(was.body); g.low = was.low; g.lastSafe = was.safe; }; };
   // step er rutene i meter. seeds er flere steder å begynne, ellers prøves alle ruter som ikke ble nådd, hver for seg.
   V.map = ({ step = 0.2, most = 400000, all = true } = {}) => {
