@@ -1,4 +1,6 @@
-# [▶ SPILL](https://pederegge.github.io/martins-backrooms/verden/)
+# [▶ NEW GAME (nytt spill)](https://pederegge.github.io/martins-backrooms/ny/)
+
+# [▶ CONTINUE (fortsett)](https://pederegge.github.io/martins-backrooms/verden/)
 
 ## [Testrommet](https://pederegge.github.io/martins-backrooms/)
 
