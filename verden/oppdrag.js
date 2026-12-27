@@ -775,9 +775,14 @@ export class Quest {
     if (['holdt', 'kast'].includes(game.trip?.kind)) { this.friends?.update(delta); this.chapter?.update(delta); }
     if (game.trip || game.scare) return;
     if (this.between) { this.tell(); return; }
-    const { night } = game.world;
-    if (this.wasDay && night > 0.02 && !this.late) game.say('The sun is going down.', 4);
-    this.wasDay = night < 0.02;
+    // Først når himmelen skifter farge, og så rett før det blir farlig.
+    const { low } = game.world;
+    if (low < 0.02) this.wasDay = 2;
+    for (const [left, when, what] of [[2, 0.12, 'The sun is going down.'], [1, 0.42, game.bears ? 'The bears change at night.\nKeep your distance!' : null]]) {
+      if (this.wasDay !== left || low < when) continue;
+      this.wasDay = left - 1;
+      if (what && !this.late) game.say(what, 4.5);
+    }
     // Er du helt ny, får du finne den første nøkkeldelen i fred, og litt pusterom etter hver del og hver gang du er tatt.
     if (this.table && !this.single && !wasHome()) {
       const now = `${this.carried.size} ${this.lives}`;
