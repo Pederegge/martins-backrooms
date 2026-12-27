@@ -18,7 +18,7 @@ const { skipFilm } = require('./hopp.cjs');
     // Åpne steder langt fra hverandre som du kan gå til.
     const step = 1, seen = new Set(), queue = [[Math.round(g.head.x), Math.round(g.head.z)]], safe = g.lastSafe;
     const free = (x, z) => b.isInside(x, z) && (() => { const p = g.collide(x, z); return Math.hypot(p.x - x, p.z - z) < 0.05; })();
-    for (const [x, z] of queue) for (const [a, c] of [[x + step, z], [x - step, z], [x, z + step], [x, z - step]]) { const k = `${a},${c}`; if (seen.has(k) || !free(a, c)) continue; seen.add(k); queue.push([a, c]); many.push([a, c]); }
+    for (const [x, z] of queue) for (const [a, c] of [[x + step, z], [x - step, z], [x, z + step], [x, z - step]]) { const k = `${a},${c}`; if (seen.has(k) || !free(a, c)) continue; seen.add(k); queue.push([a, c]); if ([[2, 0], [-2, 0], [0, 2], [0, -2]].every(([i, j]) => free(a + i, c + j))) many.push([a + 0.3, c + 0.2]); }
     g.lastSafe = safe;
     while (out.length < 4 && many.length) { let best = null, far = -1; for (const p of many) { const d = Math.min(...out.map((o) => Math.hypot(o[0] - p[0], o[1] - p[1]))); if (d > far) [best, far] = [p, d]; } out.push(best); }
     return out;
