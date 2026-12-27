@@ -115,7 +115,7 @@ export class Guest {
     this.plate.material.color.setScalar(this.speaks ? 1 : 0.72);
     const big = this.speaks ? 1.15 + 0.12 * this.speaks : 1;
     this.plate.scale.set(0.48 * big, 0.12 * this.plate.userData.tall * big, 1);
-    this.plate.position.set(this.head.x, this.head.y + ABOVE + 0.3 * Math.max(0, (this.body.headed ?? 1) - 1), this.head.z);
+    this.plate.position.set(this.head.x, this.head.y + ABOVE + 0.13 * (this.plate.userData.tall - 1) + 0.3 * Math.max(0, (this.body.headed ?? 1) - 1), this.head.z);
     this.plate.material.opacity = this.away ? 0.35 : 1;
   }
 
