@@ -5,18 +5,20 @@ import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import { Taken } from './bortfort.js';
 import { tell } from './fortell.js';
+import { leapsIn } from './gaainn.js';
 import { gap } from './smaatt.js';
 import { stepsFrom } from './steder.js';
 import { nextTo } from './veiviser.js';
 
 const DOOR = 3.4;             // så nær døra, i meter, er du når det begynner
-const [AHEAD, WAITS] = [5.2, 7.5]; // så langt foran deg løper han, og så langt foran stopper han og venter
+const [AHEAD, WAITS] = [4.4, 6.4]; // så langt foran deg løper han, og så langt foran stopper han og venter
 const [FAST, TOP, SLOW] = [3.9, 9, 1.6]; // meter i sekundet: som du løper, det meste han klarer, og når han er godt foran
 const GIVES = 9;              // står du stille så lenge, viser Mango vei i stedet
 const LOST = 20;              // er du så langt unna, begynner det på nytt der du er
 const LAST = 1;               // ruter foran porten, der han venter til du ser ham
 const CRIES = [2.6, 4.2];     // sekunder mellom ropene hennes
 const CLEARS = 9;             // monstre nærmere ham enn dette, går hjem
+const SUCKS = 1.4;            // så nær porten blir du dratt med inn etter dem
 const EYES = 1.5;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -109,7 +111,7 @@ export class Chase extends Taken {
 
   update(delta) {
     const { game, quest, kiki } = this;
-    if (!kiki || (this.state !== 'venter' && !this.flees)) { super.update(delta); return; }
+    if (!kiki || (this.state !== 'venter' && !this.flees)) { super.update(delta); this.after(); return; }
     if (game.trip || game.scare || quest.finale) return;
     const { head } = game;
     this.time += delta;
@@ -167,6 +169,14 @@ export class Chase extends Taken {
       h.stun = Math.max(h.stun, 0.4);
       if ((gap(h, gate) < CLEARS || gap(h, head) < CLEARS) && bane.wallsBetween(h.x, h.z, head.x, head.z)) h.hide?.(head.x, head.z);
     }
+  }
+
+  // Løp du rett etter ham, står du alt i lyset når det slipper deg inn. Da blir du med.
+  after() {
+    const { game, quest, portal } = this;
+    if (this.state !== 'borte' || this.busy || this.through || game.trip || quest.finale || game.scare || gap(game.head, this.gate) > SUCKS) return;
+    this.through = true;
+    if (!leapsIn(quest, portal)) game.startTrip('kart', portal);
   }
 
   // Siste stykket, inn i portalen.

@@ -15,7 +15,6 @@ import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } 
 import { hello, lost } from './ett-liv.js';
 import { earn, gift, isOpen, played, sealed } from './laaser.js';
 import { cartridge, goldenNut } from './laasting.js';
-import { tell } from './fortell.js';
 import { isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { LeftBehind } from './etterlatt.js';
@@ -415,7 +414,6 @@ export class Quest {
 
   greet() {
     if (this.begun && !this.chapter && !this.fight) return;
-    if (this.bane.key === 'havet' && !this.single && !this.greeted && !wasHome()) { this.greeted = true; tell(this.game, 'borte'); return; } // du løp etter Kiki, og hun er ikke her
     const goal = this.chapter?.hello ?? {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
@@ -810,7 +808,7 @@ export class Quest {
     this.unease?.update(delta);
     signIn(game, delta);
     this.outfit.update(delta);
-    this.traces?.update(delta);
+    if (!this.seized?.flees) this.traces?.update(delta); // ingen minner midt i jakten
     this.fakes?.update(delta);
     this.calls?.update(delta);
     this.seize(delta);
