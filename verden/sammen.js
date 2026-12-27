@@ -56,7 +56,7 @@ export class Together {
     this.convoy.update(delta);
     // Også mens noe har tak i deg, eller du har pause. De andre slåss videre.
     const { net } = game.quest?.chapter ?? {};
-    if (net?.fights) net.update(delta);
+    if (net?.fights || net?.always) net.update(delta);
     if (!room.inside) return;
     const now = performance.now();
     const { face, hands, buddy, suit } = worn();
