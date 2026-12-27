@@ -45,7 +45,7 @@ const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to surv
 // One life er byttet ut med Sandbox. Den som kom hjem med ett liv, har pokalen sin fortsatt, og ingen andre blir bedt om å ta den.
 const oneLife = () => noted('pokal-ettliv') || topOf('ettliv').some(TROPHIES.ettliv[1]);
 const KEPT = { scarf: ["Bo's scarf", 'He lost it in the yellow rooms.'], flower: ["Kiki's flower", 'Look in the grass by the crooked houses.'], glasses: ["Pip's glasses", 'Look inside the crooked houses.'], radio: ['The radio', 'Listen in the ruined city.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
-const SPOTS = { krone: ['Above the trees', 'Climb the giant tree in the big jungle. Then take the stairs.'], tretopp: ['The treetops', 'A gold portal behind a wrong picture.'], klosser: ['The blocks', 'A gold portal behind a wrong picture.'], lava: ['The smelter', 'A gold portal on the spaceship.'], jungel: ['The big jungle', 'The green light in the lobby.'] };
+const SPOTS = { krone: ['Above the trees', 'Climb the giant tree in the big jungle. Then take the stairs.'], tretopp: ['The treetops', 'Finish the story. Then look behind a wrong picture.'], klosser: ['The blocks', 'Finish the story. Then look behind a wrong picture.'], lava: ['The smelter', 'Finish the story. Then look on the spaceship.'], jungel: ['The big jungle', 'The green light in the lobby.'] };
 const ROOMS = { 'martins-kart': 'Yellow rooms', havet: 'The sea', bum: 'Crooked houses', ruinbyen: 'Ruined city', oya: 'The island', romskip: 'The spaceship', tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter' };
 const ANIMALS = { kapybara: ['Capybara', 'Pet one by the lagoon.'], skilpadde: ['Turtle', 'Pet one on the sand.'], frosk: ['Frog', 'Sneak up on one by the water.'], noodle: ['Noodle', 'Pet him when he swims by.'] };
 // Bildene av spillene er tatt inne i dem.
@@ -65,7 +65,7 @@ export const CHAPTERS = [
     ...Object.entries(SPOTS).map(([key, [name, hint]]) => once(`sted-${key}`, name, hint)),
   ] },
   { key: 'gull', name: 'GOLD', colour: '#c98a12', items: [
-    ...Object.keys(ROOMS).map((key) => ({ id: `gull-${key}`, name: ROOMS[key], hint: key in SPOTS ? 'A secret world. Climb high.' : 'Look high up and in dark corners.', icon: 'nugget', of: NUGGETS[key] ?? 0, have: () => foundIn(key) })),
+    ...Object.keys(ROOMS).map((key) => ({ id: `gull-${key}`, name: ROOMS[key], hint: key in SPOTS ? 'A bonus world. Finish the story first.' : 'Look high up and in dark corners.', icon: 'nugget', of: NUGGETS[key] ?? 0, have: () => foundIn(key) })),
     { id: 'gull-jungel', name: 'The big jungle', hint: 'Hidden all over the jungle.', icon: 'jungelgull', of: GOLD, have: goldFound },
     ...part('TREASURES', [
       several('skatt-bit', 4, 'The broken key', 'Four pieces in the yellow rooms.', 'havet'), several('skatt-perle', 3, 'The pearls', 'The deep eels sleep on them.', 'bum'),
