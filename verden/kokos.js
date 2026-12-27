@@ -92,8 +92,8 @@ async function build(bane, renderer) {
     const [x, z] = [-22 + 110 * roll(i * 1.31), -22 + 100 * roll(i * 2.17 + 3)];
     const lane = 7 + Math.max(0, 46 - z) * 0.46; // blinkene skal synes
     if ((Math.abs(x - MIDDLE) < lane && z > 16) || (Math.abs(x - MIDDLE) < 13 && z <= 20) || (z > 40 && Math.abs(x - MIDDLE) < 8.5 && z < 60) || around.some(([a, b]) => Math.hypot(a - x, b - z) < 5.6)) continue;
-    around.push([x, z]);
     const r = 0.8 + 1.1 * roll(i + 9);
+    around.push([x, z, r]);
     trunk(trunks, x, z, r, DOWN, 62, i, { sides: 13 });
     for (let k = 0; k < 6; k++) {
       const a = roll(i * 3 + k) * 6.28;
@@ -104,6 +104,8 @@ async function build(bane, renderer) {
     }
   }
   for (let i = 0; i < 80; i++) bush(green, [-6 + 78 * roll(i * 1.9), -5 - 7 * roll(i * 3.1), -6 + 76 * roll(i * 2.3)], 5.5, 5, i * 31 + 4000, 0.55);
+
+  bane.stops = stopper(decks.slice(1), around);
 
   // Apekongen ser på. Øynene lyser når du har mange treff på rad.
   const [kx, ky, kz] = KING.at;
@@ -141,6 +143,28 @@ async function build(bane, renderer) {
   const { use } = world;
   world.use = () => { use.call(world); shade.use(); };
   return world;
+}
+
+// Hva en nøtt treffer når den bommer: småplassene blinkene står på, stammene, kongen, tavla og skogen bakerst. Svarer med stedet, eller null.
+const EDGE = 9; // bak denne linja er det bare tett skog
+function stopper(decks, trunks) {
+  const [kx, ky, kz] = KING.at;
+  const wall = kz + KING.size * 0.42;
+  const cut = (a, b, k) => a.clone().lerp(b, k);
+  return (a, b) => {
+    for (const [x0, x1, z0, z1, h] of decks) {
+      if (a.y < h || b.y > h) continue;
+      const p = cut(a, b, (a.y - h) / Math.max(1e-4, a.y - b.y));
+      if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) return p.setY(h + 0.06);
+    }
+    for (const [z, x, y, wide, high] of [[BOARD[2] + 0.12, BOARD[0], BOARD[1], 3, 1.3], [wall, kx, ky, KING.size * 0.55, KING.size * 0.6], [EDGE, kx, ky, 99, 99]]) {
+      if (a.z < z || b.z > z) continue;
+      const p = cut(a, b, (a.z - z) / Math.max(1e-4, a.z - b.z));
+      if (Math.abs(p.x - x) < wide && Math.abs(p.y - y) < high) return p;
+    }
+    for (const [x, z, r] of trunks) if (Math.hypot(b.x - x, b.z - z) < r) return a.clone();
+    return b.y < 7 ? b.clone() : null;
+  };
 }
 
 // Rekkverket, kurvene med kokosnøtter og disken du kaster over.
@@ -362,6 +386,52 @@ export class Marks {
   dispose() { for (const m of this.list) { m.map.dispose(); m.mesh.material.dispose(); } }
 }
 
+// Merkene etter nøttene som bommet: en hvit skvett i et brunt skall, stor nok til å ses på avstand.
+class Splats {
+  constructor(group) {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
+    const pen = canvas.getContext('2d');
+    const star = (r, spikes, colour) => {
+      pen.fillStyle = colour;
+      pen.beginPath();
+      for (let i = 0; i < spikes * 2; i++) { const a = (i * Math.PI) / spikes; const k = r * (i % 2 ? 0.52 : 0.8 + 0.2 * roll(i * 3)); pen.lineTo(64 + Math.cos(a) * k, 64 + Math.sin(a) * k); }
+      pen.fill();
+    };
+    star(63, 11, 'rgba(58, 30, 14, .92)');
+    star(53, 11, '#fff6e2');
+    pen.fillStyle = '#8a4f26';
+    pen.beginPath(); pen.arc(64, 64, 13, 0, 6.3); pen.fill();
+    this.map = new THREE.CanvasTexture(canvas);
+    this.map.colorSpace = THREE.SRGBColorSpace;
+    this.list = Array.from({ length: 3 }, (_, i) => {
+      const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.map, transparent: true, depthWrite: false, depthTest: false, rotation: i * 1.3 }));
+      mesh.visible = false;
+      mesh.renderOrder = 19;
+      group.add(mesh);
+      return { mesh, age: 9 };
+    });
+    this.next = 0;
+  }
+
+  show(at, eye) {
+    const s = this.list[this.next++ % this.list.length];
+    s.mesh.position.copy(at);
+    s.age = 0;
+    s.big = 0.075 * Math.max(6, at.distanceTo(eye));
+  }
+
+  update(delta) {
+    for (const s of this.list) {
+      s.age += delta;
+      s.mesh.visible = s.age < 1.7;
+      s.mesh.scale.setScalar(s.big * (0.4 + 0.6 * smooth(s.age, 0, 0.1)) || 0.01);
+      s.mesh.material.opacity = 1 - smooth(s.age, 1.1, 1.7);
+    }
+  }
+
+  dispose() { this.map.dispose(); for (const { mesh } of this.list) mesh.material.dispose(); }
+}
+
 // --- Kastet ---
 
 const flight = V(0, 0, 0);
@@ -432,6 +502,24 @@ class Coconut extends Throwing {
   }
 
   missed(f) { this.range.miss(f.who); }
+
+  // Traff den noe annet enn en blink, stopper den der og setter et merke, så du ser om du kastet for høyt eller for lavt.
+  fly(delta) {
+    super.fly(delta);
+    const { range } = this;
+    for (const f of [...this.flying]) {
+      const { head } = this.game;
+      const p = f.mesh.position;
+      // Forsvinner den ned bak disken, settes merket der du så den sist.
+      const over = p.z < DECK[2] && head.z > DECK[2] ? head.y + ((p.y - head.y) * (head.z - DECK[2])) / (head.z - p.z) : Infinity;
+      const at = range.bane.stops(f.before, p) ?? (f.who === 'you' && over < DECK[4] + 0.6 ? f.before.clone() : null);
+      if (!at) continue;
+      if (f.who === 'you') range.splat(at);
+      this.missed(f);
+      f.mesh.removeFromParent();
+      this.flying.splice(this.flying.indexOf(f), 1);
+    }
+  }
 }
 
 // --- Runden ---
@@ -456,6 +544,7 @@ export class Coconuts {
     this.board = this.sign();
     this.gong = this.drum();
     this.marks = new Marks(this.group);
+    this.splats = new Splats(this.group);
     this.throwing = new Coconut(this);
     this.throwing.targets = this.hits();
     this.apes = new Throwers(this);
@@ -576,6 +665,14 @@ export class Coconuts {
     for (const o of this.targets) if (o !== t && o.open && o.position.distanceTo(t.position) < C.blast) this.score(o, who, o.position, V(0, 0, -1));
   }
 
+  // Nøtta di bommet og traff noe annet.
+  splat(at) {
+    const { game } = this;
+    this.splats.show(at, game.head);
+    this.bane.bits.burst(at, 7, 1.4, 0.2);
+    game.sound.from('kokos', at.toArray(), { level: 0.8, rate: 0.75, reach: 12 });
+  }
+
   miss(who) {
     if (this.state !== 'runde' || !who) return;
     const player = who === 'you' ? this.you : who.card;
@@ -610,6 +707,7 @@ export class Coconuts {
     this.apes.update(delta);
     for (const t of [...this.targets]) if (t.update(delta)) { t.remove(); this.targets.splice(this.targets.indexOf(t), 1); }
     this.marks.update(delta);
+    this.splats.update(delta);
     this.swingGong(delta);
     this.teach();
     if (this.state === 'teller') this.count(delta);
@@ -675,7 +773,7 @@ export class Coconuts {
     game.sound.once('horn');
     if (won || record) game.sound.once('jubel');
     const words = record ? 'New record!' : won ? 'You win!' : `${table[0].name} wins!`;
-    game.say(`${words}\n${you.score} points`, 4.5);
+    game.say(`${words}\n${you.score} points`, 2.6);
   }
 
   // Alle etter poeng, med den beste først. Er det likt, er du foran.
@@ -743,6 +841,7 @@ export class Coconuts {
     this.throwing.dispose();
     this.apes.dispose();
     this.marks.dispose();
+    this.splats.dispose();
     this.board.map.dispose();
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
     game.camera.far = this.far;
