@@ -83,6 +83,8 @@ function field() {
   });
 }
 
+const [NARROW, SOFT] = [2.6, 0.7]; // bredden på lyset rundt buret i meter, og styrken
+
 export class MangoCage {
   constructor(quest) {
     const { game, lobby } = quest;
@@ -174,6 +176,10 @@ export class MangoCage {
       spare.geometry.dispose();
       spare.material.dispose();
     }
+    // Buret står nær et hjørne, og lyset for en portal er så bredt at veggen ville kuttet det med en rett kant.
+    const { size, tint } = this.shine.children[0].geometry.attributes;
+    size.setXY(0, NARROW, NARROW);
+    tint.setXYZ(0, tint.getX(0) * SOFT, tint.getY(0) * SOFT, tint.getZ(0) * SOFT);
     group.add(this.shine);
   }
 

@@ -91,15 +91,21 @@ export class BehindWalls {
       o.updateWorldMatrix(true, false);
       BehindWalls.show(o, home.setFromMatrixPosition(o.matrixWorld).distanceToSquared(from) > 0.01 || sees(cells));
     }
-    for (const thing of this.quest.children) {
-      if (thing === this.lobby) continue;
-      const { place } = thing.geometry?.attributes ?? {};
-      if (place && thing.geometry.instanceCount !== 1) continue;
-      if (place) spot.set(place.getX(0), 0, place.getZ(0));
-      else thing.getWorldPosition(spot);
-      const on = (place && Math.hypot(spot.x - head.x, spot.z - head.z) < GLOWS) || sees(covered(spot.x, spot.x, spot.z, spot.z, 1).filter((c) => this.sight.inside(c)).concat(cellOf(spot.x, spot.z)));
-      thing.traverse((o) => { if (o.isMesh) BehindWalls.show(o, on); });
+    for (const thing of this.quest.children) if (thing !== this.lobby) this.look(thing, head, sees);
+  }
+
+  look(thing, head, sees) {
+    const { place } = thing.geometry?.attributes ?? {};
+    if (place && thing.geometry.instanceCount !== 1) return;
+    if (place) spot.set(place.getX(0), 0, place.getZ(0));
+    else thing.getWorldPosition(spot);
+    // En gruppe som ikke er flyttet, sier ingenting om hvor det i den står.
+    if (!place && !thing.isMesh && !spot.x && !spot.z) {
+      for (const one of thing.children) this.look(one, head, sees);
+      return;
     }
+    const on = (place && Math.hypot(spot.x - head.x, spot.z - head.z) < GLOWS) || sees(covered(spot.x, spot.x, spot.z, spot.z, 1).filter((c) => this.sight.inside(c)).concat(cellOf(spot.x, spot.z)));
+    thing.traverse((o) => { if (o.isMesh) BehindWalls.show(o, on); });
   }
 
   // Alt synes igjen.
