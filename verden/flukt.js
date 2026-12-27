@@ -22,6 +22,7 @@ import { home as gotHome } from './oppgaver.js';
 const ROLLS = 2.5;        // sekunder ut i verdensrommet før det første navnet dukker opp
 const [CLIMB, TUNNEL, FLY, HYPER, HOME] = [7.5, 7, ROLLS + LONG, 9, 11]; // sekunder i hver del av turen
 const RISES = [3.1, 4.7]; // når cockpiten løfter seg opp rundt deg
+const SEATED = 3.5;       // så langt ut i den første delen er du når du alt sitter der
 const SHUT = [4.8, 5.7];  // når kalesjen legger seg over deg
 const START = [-2.4, -2.9, -10]; // der jageren er når du ser den først
 const LETGO = [0.5, 2.6]; // sekunder ut i tunnelen: når romvesenet mister taket, og når vingene begynner å slå seg ut
@@ -75,13 +76,15 @@ export class Finale extends Film {
   // Vennene kommer med i samleboka når dere er hjemme.
   remember() { note(...FRIENDS.map((f) => `venn-${f.name}`), 'venn-alle'); }
 
-  constructor(game) {
+  // seated er sant når du alt har sett dere løpe om bord, se tilskipet.js. Da sitter du i setet når det blir lyst.
+  constructor(game, { seated = false } = {}) {
     super(game, 900); // galaksen er mye lenger unna enn noe annet i spillet
     this.part = 'inn';    // inn, knapper, tunnel, fly, sikte, hyper, hjem og jungel
     this.hands = true;    // hendene dine skal synes her
     loadJungle(game.renderer); // begge skal være klare når du lander
     loadApes().catch(() => {});
-    this.time = 0;        // sekunder i denne delen
+    this.seated = seated;
+    this.time = seated ? SEATED : 0; // sekunder i denne delen
     this.speed = 0;
     this.along = 0;
     this.clock = 0;
@@ -102,7 +105,7 @@ export class Finale extends Film {
     this.steps = [key, ...mixed([left, right]), ...mixed([a, b, c]), launch];
     this.launch = launch;
     this.cockpit.draw(['NO POWER'], { colour: '#ff5a3a' });
-    game.say('Get in!', 4);
+    if (!seated) game.say('Get in!', 4);
     game.sound.once('alarm');
   }
 
@@ -207,10 +210,11 @@ export class Finale extends Film {
 
     // Jageren glir inn under deg og løfter seg opp til du sitter i den. Hodet ditt og rommet står stille, så ingen blir kvalme.
     const glide = part === 'inn' ? 1 - smooth(time, 0.5, RISES[0] + 0.1) : 0;
-    const sunk = part === 'inn' ? 1 - smooth(time, ...RISES) : 0;
+    const sunk = part === 'inn' && !this.seated ? 1 - smooth(time, ...RISES) : 0;
     cockpit.root.position.set(START[0] * glide, START[1] * sunk, START[2] * glide);
     cockpit.root.rotation.set(0, -0.8 * glide, 0);
     if (part === 'inn') {
+      if (this.seated) this.fade(1 - smooth(time, SEATED + 0.2, SEATED + 0.8));
       this.once('pod', 0.3);
       this.once('metall', SHUT[1] - 0.15);
       this.once('torden', SHUT[1] - 0.1);

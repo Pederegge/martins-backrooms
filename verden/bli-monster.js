@@ -16,7 +16,6 @@ import { CATCH } from './lett.js';
 import { ASIDE, MonsterNet, Puppet, figureOf, seenAs } from './monsternett.js';
 import { Badge, COLOURS, MonsterBoard } from './monstertavle.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
-import { playing, signing } from './navn.js';
 import { chosenBeast, hintOf, isFree, wishFor } from './figurer.js';
 import { nameOf } from './slagene.js';
 import { heldOut } from '../monstre/forkledning.js';
@@ -106,7 +105,7 @@ export class BeTheMonster {
       this.net?.told(what, data);
       this.happens(what, data);
     } });
-    this.hunt.join({ id: ME, name: playing() ?? 'YOU', real: true });
+    this.hunt.join({ id: ME, name: 'YOU', real: true });
     this.net = new MonsterNet(this); // venner over nett
     this.pack = new Prey(this);
     for (const m of game.monsters) m.banish();
@@ -179,8 +178,8 @@ export class BeTheMonster {
   press(what, kind) {
     const { hunt, game } = this;
     if (what === 'velg' && !isFree(kind)) { game.say(`${nameOf(kind)} is locked.\n${hintOf(kind)}.`, 3); game.shudder?.(0.2, 30); return; }
-    if (!this.net.leads) { if (!signing()) this.net.tell(what, { k: kind }, this.net.boss); game.shudder?.(0.4, 40); return; }
-    if (hunt.state === 'slutt') { if (what === 'klar' && !signing()) hunt.wait = 0; return; }
+    if (!this.net.leads) { this.net.tell(what, { k: kind }, this.net.boss); game.shudder?.(0.4, 40); return; }
+    if (hunt.state === 'slutt') { if (what === 'klar') hunt.wait = 0; return; }
     if (what === 'velg' ? hunt.choose(ME, kind) : hunt.ready(ME)) game.shudder?.(0.4, 40);
   }
 
@@ -477,7 +476,7 @@ export class BeTheMonster {
     if (this.net.leads && hunt.state === 'velger') { const b = pack.arrive(delta); if (b) hunt.join({ id: b.id, name: b.name, ape: b.who.ape }); }
     this.sync();
     if (!this.net.leads) this.count(delta);
-    else if (this.net.company || !(hunt.state === 'slutt' && signing())) hunt.update(delta);
+    else hunt.update(delta);
     if (this.then) return; // på vei hjem
     this.shine(delta);
     this.gate.update(delta);

@@ -10,7 +10,6 @@ import { Gate } from './ganger.js';
 import { DISGUISES as D } from './lett.js';
 import { livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
-import { signing } from './navn.js';
 import { Steering } from './styring.js';
 import { CLOSE, KINDS, TOPS, Things } from './ting.js';
 import { house } from './tinghus.js';
@@ -258,7 +257,7 @@ export class BeAThing {
       else if (this.broken || (this.time > WAITS * 3 && !here)) { if (!this.alone) { this.alone = true; game.say('No apes came.\nTry again later.', 6); } }
       return;
     }
-    if (this.state !== 'hjem' && !(this.state === 'slutt' && signing())) this.wait -= delta;
+    if (this.state !== 'hjem') this.wait -= delta;
     this.safe = Math.max(0, this.safe - delta);
     this.taunted = Math.max(0, this.taunted - delta);
     if (this.thing) this.judge(delta); else this.gliding = false;
@@ -373,7 +372,7 @@ export class BeAThing {
     this.clicked = false;
     for (const t of things.list) t.glow = Math.max(0, t.glow - delta * 4);
     const hide = plan.you === 'hide';
-    if (game.trip || signing() || (hide && !this.thing) || !(hide ? ['gjem', 'leter'] : ['leter']).includes(this.state)) return;
+    if (game.trip || (hide && !this.thing) || !(hide ? ['gjem', 'leter'] : ['leter']).includes(this.state)) return;
     const hands = game.inVR ? Object.entries(game.hands()) : [['mus', { position: game.head, direction: game.forward }]];
     const pressed = {};
     for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) { const side = { left: 'L', right: 'R' }[s.handedness]; if (side) pressed[side] = Boolean(s.gamepad?.buttons[0]?.pressed); }

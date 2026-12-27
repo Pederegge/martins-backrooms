@@ -71,6 +71,11 @@
   #version { font-size: 18px; color: #c9bf94; }
   #keybar { position: fixed; left: 0; right: 0; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 12px; font-size: 15px; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 6px #000; opacity: .85; }
   #keybar b { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 6px; background: #000a; color: #ffd257; }
+  #purse { position: fixed; top: 14px; right: 18px; text-align: right; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+  #purse b { display: block; font-size: 28px; line-height: 1.1; color: #ffd257; transform-origin: right; }
+  #purse span { font-size: 15px; opacity: .85; }
+  #purse.more b { animation: more .5s ease-out; }
+  @keyframes more { 30% { transform: scale(1.35); } }
   #out { position: fixed; top: 16px; left: 16px; font-size: 18px; }
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
@@ -112,6 +117,7 @@
   </section>
 </main>
 <div id="keybar" hidden></div>
+<div id="purse" hidden><b></b><span></span></div>
 <button id="out" hidden>Back</button>
 <script src="feil.js"></script>
 <script src="vrstart.js"></script>

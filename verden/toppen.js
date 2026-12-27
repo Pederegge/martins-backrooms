@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { tell, hush, telling } from './fortell.js';
 import { seenTaken } from './hentet.js';
 import { embrace, waves } from './leder.js';
+import { fetchReel } from './kino.js';
+import { ArriveFilm } from './kommer.js';
 import { seatOf } from './sitteplass.js';
 import { gap } from './smaatt.js';
 import { GONG } from './storgong.js';
@@ -40,6 +42,7 @@ const FAR = { x: 45, z: -80 };            // der svaret kom fra
 const EVENING = [4, 0];                  // solnedgangen, se HOURS i toppdogn.js
 const [DARK, FAST] = [7, 90];           // og så fort det blir mørkt når den kommer
 const [CALLED, FLEES] = [3.2, 3.6];      // sekunder etter at den kommer: vennene roper, og løper mot deg
+const SEEN = 3.7;                        // så langt er den kommet når du har sett den utenfra
 const EDGE = MAIN.z0 - 1.2;              // lenger ut enn hit kommer du ikke i vinden
 const CLEAR = 32.8;                      // her er det bare himmel over deg
 const [TURNS, PATIENT] = [5.4, 7];       // fra da av skal du se mot brua, og så lenge venter den på at du snur deg
@@ -305,6 +308,7 @@ export class Summit extends Raid {
   }
 
   begin() {
+    if (!this.again) fetchReel('hentet');
     const { game, chapter: { top } } = this;
     this.edge = Math.max(EDGE, game.head.z + 0.6);
     this.nearest = NEAREST;
@@ -317,6 +321,19 @@ export class Summit extends Raid {
     if (!this.again) tell(game, 'ufo', { mates: this.mates }); // andre gangen vet alle hva det er
     game.sound?.once('torden');
     game.sound?.from('vinger', [game.head.x + 5, game.head.y + 4, game.head.z - 5], { reach: 8 });
+    if (!this.again) this.arrives();
+  }
+
+  // Du ser den komme utenfra, og så er du tilbake der du sto, med vennene på vei mot deg.
+  arrives() {
+    const { game } = this;
+    this.ufo.ufo.visible = true;
+    game.quest.finale = new ArriveFilm(this, { fires: CAMPFIRE, floor: floorAt, deck: DECK, near: { x: 48, z: 58.5 } }, () => {
+      this.taken = SEEN;
+      for (const m of this.mates) { const [x, z] = CAMPFIRE[m.id]; Object.assign(m.chimp, { x, z, ground: DECK }); }
+      game.trip = null;
+      game.arrive(true);
+    });
   }
 
   // Den kommer rett over bålet, og ikke bak deg.
