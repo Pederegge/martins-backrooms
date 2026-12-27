@@ -1,6 +1,7 @@
 // UFO-en som kommer og tar deg og vennene dine. Strålen er på vei mot deg, men noen dytter deg ut av den. Den tar vennene, og så deg.
 // Er det ingen andre der, vil den bare ha deg. Brukes på toppen av trærne i starten (toppen.js) og på stubben i den store jungelen (villstubbe.js).
 import * as THREE from 'three';
+import { FilmSound } from './filmspraak.js';
 import { GLOWING, loadSpace, shader } from './kosmos.js';
 import { load } from './lyd.js';
 import { Shout } from './rop.js';
@@ -15,6 +16,8 @@ const [PUSH, PUSHED] = [5.2, 0.55];            // farten når du dyttes, og seku
 const [SNATCH, HELD] = [7, 1.2];               // farten til strålen når den går etter vennene, og sekundene den bruker på hver av dem
 const LAST = 10;                               // sekunder etter dyttet er alle tatt uansett
 const [SLOW, QUICK, TIRES] = [1.5, 5.5, 7];    // så fort jakter den på deg, og sekundene før den er raskest
+const HUSH = 1.1;                              // så lenge er alt helt stille før strålen slås på
+const EMPTY = 2.2;                             // og etter at den siste vennen er borte, før du skjønner at det er deg den vil ha
 const RISEN = 8;                               // så høyt kommer du, i meter
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -48,6 +51,7 @@ export class Raid {
   start() {
     const { game } = this;
     if (!this.ufo) this.ship();
+    this.film ??= new FilmSound(game.sound);
     this.taken = 0;
     this.phase = 'comes';
     for (const m of this.mates) m.leave();
@@ -151,6 +155,7 @@ export class Raid {
     const t = this.taken += delta;
     this.since = (this.since ?? 0) + delta;
     if (before <= 0.3 && t > 0.3) sound?.once('ufo');
+    this.swell(delta, before, t);
     const prey = this.escape(delta);
     this[this.phase](delta, prey);
     this.stumble(delta);
@@ -161,6 +166,17 @@ export class Raid {
     if (beam) this.listen(beam);
     const lit = beam * smooth(3, 1, Math.hypot(head.x - this.spot.x, head.z - this.spot.y));
     game.me?.figure.uniforms.uAura.value.set(0.05 * lit, 0.24 * lit, 0.15 * lit);
+  }
+
+  // En tone som stiger og stiger mens den kommer. Så er alt stille, og så kommer strålen med et støt.
+  swell(delta, before, t) {
+    const { film, phase } = this;
+    if (!film) return;
+    if (before <= BEAM - HUSH && t > BEAM - HUSH) film.still(HUSH);
+    if (before <= BEAM && t > BEAM) { film.brass(1); this.game.shudder?.(0.8, 420); }
+    const comes = t < BEAM - HUSH ? smooth(t, COMES, BEAM - HUSH) : 0;
+    const chased = phase === 'hunts' ? smooth(this.since, EMPTY, EMPTY + 5) : this.lifted ? 1 - smooth(this.lifted, LIFT - 1.2, LIFT - 0.4) : 0;
+    film.update(delta, { drone: 0.7 * comes + 0.3 * chased, rise: 0.8 * comes + 0.55 * chased, pulse: comes ? 0.8 + 1.4 * comes : 0 });
   }
 
   // Skipet er på vei. Er vennene her, begynner strålen bak deg.
@@ -219,7 +235,7 @@ export class Raid {
   snatches(delta, prey) {
     if (this.since > 3) this.hush();
     if (this.holding > 0) { this.holding -= delta; return; }
-    if (!prey) { this.next('hunts'); return; }
+    if (!prey) { this.next('hunts'); this.film?.still(EMPTY - 0.6); this.pulse = EMPTY - 0.8; return; }
     if (this.toward(prey, SNATCH, delta) > 0.7) return;
     prey.leave();
     prey.risen = 0;
@@ -277,6 +293,8 @@ export class Raid {
     this.hush();
     this.hum?.stop();
     this.hum = null;
+    this.film?.dispose();
+    this.film = null;
     this.game.me?.figure.uniforms.uAura.value.set(0, 0, 0);
   }
 }
