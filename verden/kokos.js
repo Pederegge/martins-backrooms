@@ -860,7 +860,7 @@ export class Coconuts {
     write(pen, running ? String(Math.ceil(this.time)) : over ? String(you.score) : C.time < 60 ? `${C.time}` : `${C.time / 60} MIN`, 34, 146, 130, running && this.time <= 10 ? BAD : ON, { weight: 800 });
     const times = this.times(you);
     write(pen, running ? (times > 1 ? `COMBO x${times}` : 'HIT 3 IN A ROW') : 'HIT THE GONG', 34, 252, times > 1 && running ? 58 : 40, running && times > 1 ? '#ff9a4a' : '#ffc94d', { weight: 800 });
-    write(pen, this.first ? `LEADER ${this.first.who} ${this.first.text}` : 'NO LEADER YET', 34, 314, 34, this.first ? '#ffc94d' : DIM, { weight: 700 });
+    write(pen, this.first ? `LEADER ${this.first.who.toUpperCase()} ${this.first.text}` : 'NO LEADER YET', 34, 314, 34, this.first ? '#ffc94d' : DIM, { weight: 700, room: pen.canvas.width / 2 - 50 });
     pen.fillStyle = DIM;
     pen.fillRect(452, 26, 3, 300);
     table.forEach((p, i) => {

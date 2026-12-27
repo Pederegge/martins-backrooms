@@ -570,7 +570,7 @@ export class Sign {
     write(pen, 'EVERY APE FOR ITSELF', 512, 224, 48, DIM, { align: 'center', weight: 700 });
     write(pen, vr ? 'SHOOT ME TO START' : 'CLICK ME TO START', 512, 346, 82, ON, { align: 'center', weight: 900 });
     write(pen, vr ? 'LEFT TRIGGER   HOLD FOR A BIG SHOT' : 'CLICK SHOOTS   HOLD FOR A BIG SHOT', 512, 434, 38, '#7fd8ff', { align: 'center', weight: 700 });
-    write(pen, leader ? `LEADER ${leader.who} ${leader.text}` : best ? `BEST ${best}` : 'MOST BONKS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700 });
+    write(pen, leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST BONKS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700, room: 980 });
     this.map.needsUpdate = true;
   }
 

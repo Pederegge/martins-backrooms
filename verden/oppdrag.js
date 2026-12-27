@@ -2,6 +2,7 @@
 import { FoundFilm, hasFound } from './funnfilm.js';
 import { Recall } from './minne.js';
 import { Between, hasFilm } from './mellomfilm.js';
+import { Tally } from './regnskap.js';
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
@@ -49,7 +50,7 @@ import { Slings, indoors } from './slenge.js';
 import { isMode } from './moduser.js';
 import { Gates } from './portalhall.js';
 import { pack, signIn, signing } from './navn.js';
-import { foe, place } from './oppgaver.js';
+import { foe, place, tallied } from './oppgaver.js';
 import { settle } from './samlet.js';
 import { Outfit } from './antrekk.js';
 import { swordPartMesh } from '../monstre/sverd.js';
@@ -443,6 +444,14 @@ export class Quest {
     return true;
   }
 
+  // Er en bane i historien nettopp ferdig, telles det du gjorde der, opp før du ser det nye stedet. Da kalles done når det er gjort.
+  reckon(done) {
+    if (!this.arrived) this.remember();
+    const sum = this.finale ? null : tallied();
+    if (sum) this.finale = new Tally(this.game, sum, done);
+    return Boolean(sum);
+  }
+
   // Filmen når du kommer hit, og så får du vite hva du skal.
   // dark er sant når du kommer rett fra en annen bane, og det ikke har blitt lyst ennå.
   tell(dark = false) {
@@ -803,7 +812,7 @@ export class Quest {
 
   placePanel() {
     const { game, panel } = this;
-    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare && !game.seated && !this.bane?.bare && (game.inVR || !signing()); // I jungelen har man ikke klokke på. I sofaen skal klokka ikke ligge oppå TV-bildet.
+    panel.visible = (!game.trip || Boolean(this.finale?.timed)) && !game.scare && !game.seated && !this.bane?.bare && (game.inVR || !(signing() || this.lobby?.rooms?.near)); // I jungelen har man ikke klokke på. I sofaen skal klokka ikke ligge oppå TV-bildet.
     if (!panel.visible) return;
     const grip = game.inVR ? game.hands?.().L : null;
     if (game.inVR) {
@@ -1062,7 +1071,7 @@ export class Quest {
     for (const item of this.items) {
       if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position, item.body, item.hand)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
-      if (item.kind === 'nugget') { game.say(takeNugget(this, item.id), 4); continue; }
+      if (item.kind === 'nugget') { game.say(takeNugget(this, item.id, item.home), 4); continue; }
       if (item.kind === 'kassett' || item.kind === 'gullnott') { this.keepsake(item.kind); continue; }
       game.sound.once(item.kind === 'liv' ? 'liv' : 'bit');
       if (item.kind === 'bit') {

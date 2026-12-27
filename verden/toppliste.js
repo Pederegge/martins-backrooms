@@ -5,9 +5,10 @@ import { APES, homeApe } from '../monstre/valgt.js';
 import { PLACES } from './lagret.js';
 import { BOSSES, CATCH, DEEPER, DUEL_NAME, ORDER } from './lett.js';
 import { clock, recordOf } from './moduser.js';
-import { NOBODY, ask, playing } from './navn.js';
+import { ask, playing } from './navn.js';
 import { begins, earnedLevel } from './nivaa.js';
 import { round as reward } from './oppgaver.js';
+import { isYou, nameOf } from './samlet.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 import { counts } from './valg.js';
 
@@ -78,10 +79,10 @@ export function joinList(key, rows) {
   keep(key, [...here, ...rows.filter((r) => good(r) && !twin(r))].sort(order).slice(0, KEEP));
 }
 
-// Den som leder nå, eller null: hvem, og hva det er å slå.
+// Den som leder nå, eller null: hvem, og hva det er å slå. short er bokstavene, der det ikke er plass til navnet.
 export function leaderOf(key) {
   const [first] = topOf(key);
-  return first ? { who: first.who ?? NOBODY, ape: first.ape, text: LISTS[key].text(first)[0] } : null;
+  return first ? { who: nameOf(first.who), short: first.who ?? '', ape: first.ape, text: LISTS[key].text(first)[0] } : null;
 }
 
 // Hvor mange av spillene hver av dem leder i.
@@ -124,6 +125,7 @@ const TALL = Math.round((DOTS * HIGH) / WIDE);
 const TURNS = [9, 7];    // sekunder den viser lederne, og de fem beste i ett spill
 const GOLD = '#ffc94d';
 const MEDALS = [GOLD, '#d5dde0', '#d58b52'];
+const YOURS = '#17452f';  // bak dine egne plasser
 
 export class TopBoard {
   // parent er et sted ved veggen: x er bortover den, og z er ut i rommet.
@@ -200,14 +202,14 @@ export class TopBoard {
     write(pen, 'LEADERS', DOTS / 2, 54, 76, GOLD, { align: 'center', weight: 800 });
     const best = [...crowns()].sort((a, b) => b[1] - a[1]);
     const king = best.length && (best.length < 2 || best[0][1] > best[1][1]) ? best[0] : null;
-    write(pen, king ? `${king[0]} HAS THE MOST CROWNS: ${king[1]}` : 'WHO WILL TAKE THE CROWN?', DOTS / 2, 110, 30, king ? ON : DIM, { align: 'center', weight: 700 });
+    write(pen, king ? `${nameOf(king[0]).toUpperCase()} HAS ${king[1]} CROWN${king[1] > 1 ? 'S' : ''}` : 'WHO WILL TAKE THE CROWN?', DOTS / 2, 110, 30, king ? ON : DIM, { align: 'center', weight: 700, room: DOTS - 40 });
     const keys = Object.keys(LISTS);
     const row = Math.min(118, (TALL - 142) / keys.length);
     keys.forEach((key, i) => {
       const top = 138 + i * row;
       const [first] = topOf(key);
       const fresh = first?.at && latest?.at === first.at;
-      if (fresh) { pen.fillStyle = '#3a2c0c'; pen.fillRect(14, top + 4, DOTS - 28, row - 6); }
+      if (fresh || (first && isYou(first.who))) { pen.fillStyle = fresh ? '#3a2c0c' : YOURS; pen.fillRect(14, top + 4, DOTS - 28, row - 6); }
       pen.fillStyle = DIM;
       pen.fillRect(28, top, DOTS - 56, 2);
       write(pen, LISTS[key].name.toUpperCase(), 34, top + row * 0.27, row * 0.25, '#58b486', { weight: 700 });
@@ -215,8 +217,8 @@ export class TopBoard {
       if (!first) { write(pen, 'NOBODY YET', 34, y, row * 0.33, DIM, { weight: 700 }); return; }
       this.star(34 + row * 0.22, y, row * 0.42);
       this.face(first, 34 + row * 0.52, y, row * 0.56);
-      write(pen, first.who ?? NOBODY, 34 + row * 1.2, y + 2, row * 0.52, GOLD, { weight: 800 });
-      write(pen, LISTS[key].text(first)[0].toUpperCase(), DOTS - 32, y + 2, row * (LISTS[key].text(first)[0].length > 12 ? 0.27 : 0.4), ON, { align: 'right', weight: 700 });
+      write(pen, nameOf(first.who).toUpperCase(), 34 + row * 1.2, y + 2, row * 0.46, GOLD, { weight: 800, room: 330 });
+      write(pen, LISTS[key].text(first)[0].toUpperCase(), DOTS - 32, y + 2, row * 0.42, ON, { align: 'right', weight: 700, room: 560 - row * 1.2 - 340 });
     });
   }
 
@@ -231,19 +233,19 @@ export class TopBoard {
       const tall = i ? 124 : 236;
       const row = rows[i];
       const mid = top + tall / 2;
-      if (row?.at && row.at === latest?.at) { pen.fillStyle = i ? '#123524' : '#3a2c0c'; pen.fillRect(14, top + 4, DOTS - 28, tall - 6); }
+      const now = row?.at && row.at === latest?.at;
+      if (now || (row && isYou(row.who))) { pen.fillStyle = now ? '#3a2c0c' : YOURS; pen.fillRect(14, top + 4, DOTS - 28, tall - 6); }
       pen.fillStyle = DIM;
       pen.fillRect(28, top, DOTS - 56, 2);
-      const size = i ? 60 : 118;
       if (row) {
         const [big, small] = list.text(row);
         if (!i) this.star(104, top + 48, 78);
         else write(pen, String(i + 1), 50, mid, 56, MEDALS[i] ?? '#58b486', { align: 'center', weight: 800 });
         this.face(row, i ? 88 : 38, i ? mid : mid + 32, i ? 84 : 132);
-        write(pen, row.who ?? NOBODY, i ? 190 : 196, i ? mid : mid - 26, size, i ? ON : GOLD, { weight: 800 });
+        write(pen, nameOf(row.who).toUpperCase(), i ? 190 : 196, mid - 26, i ? 40 : 52, i ? ON : GOLD, { weight: 800, room: DOTS - (i ? 222 : 228) });
         if (i) {
-          write(pen, big.toUpperCase(), DOTS - 32, mid - (small ? 14 : 0), big.length > 9 ? 32 : 46, ON, { align: 'right', weight: 700 });
-          write(pen, small.toUpperCase(), DOTS - 32, mid + 28, 26, '#58b486', { align: 'right', weight: 600 });
+          write(pen, big.toUpperCase(), 190, mid + 26, 42, '#ffffff', { weight: 700, room: 240 });
+          write(pen, small.toUpperCase(), DOTS - 32, mid + 28, 28, '#58b486', { align: 'right', weight: 600, room: 170 });
         } else {
           write(pen, big.toUpperCase(), 198, mid + 62, big.length > 12 ? 40 : 58, ON, { weight: 700 });
           write(pen, small.toUpperCase(), DOTS - 32, mid + 66, 32, '#58b486', { align: 'right', weight: 600 });

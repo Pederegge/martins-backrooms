@@ -199,7 +199,7 @@ export class Console {
       this.sample(s, i, x + 57, y + 66, on);
       Game.help.forEach((words, k) => s.text(words, x + 57, y + 72 + k * 10, on ? C.sky : C.grey, { align: 'center' }));
       const best = this.leader(key);
-      s.text(best ? `${best.who ?? ''} ${best.text}`.trim().slice(0, 18) : 'NO SCORE YET', x + 57, y + 105, best ? C.gold : C.grey, { align: 'center' });
+      s.text(best ? `${best.short} ${best.text}`.trim().slice(0, 18) : 'NO SCORE YET', x + 57, y + 105, best ? C.gold : C.grey, { align: 'center' });
     });
     const foe = this.seats[1 - Math.max(0, this.human)];
     if (this.waiting && foe) s.text(`${foe.name} IS COMING`, W / 2, 171, C.white, { align: 'center', shadow: C.ink });

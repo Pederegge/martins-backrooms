@@ -8,7 +8,8 @@ import { onChange, paint } from './figurer.js';
 import * as look from './flater.js';
 import { firstVisit, hintOf, isGift, isOpen } from './laaser.js';
 import { MODES } from './moduser.js';
-import { NOBODY } from './navn.js';
+import { playing } from './navn.js';
+import { isYou, nameOf, stamp } from './samlet.js';
 import { LEVELS } from './nivaa.js';
 import { BENCHES, GATES, HALL } from './plantegning.js';
 import { GatePanel } from './portalpanel.js';
@@ -248,7 +249,7 @@ export class Gates {
   stamp() {
     let lists = null;
     try { lists = localStorage.getItem('chimps.toppliste'); } catch { /* da er det bare låsene som kan endre seg */ }
-    return `${this.gates.filter((g) => isOpen(g.key)).length} ${lists?.length} ${lists?.slice(-60)} ${this.gates.map((g) => this.friends(g.key))}`;
+    return `${playing()} ${stamp()} ${this.gates.filter((g) => isOpen(g.key)).length} ${lists?.length} ${lists?.slice(-60)} ${this.gates.map((g) => this.friends(g.key))}`;
   }
 
   // Vennene som er inne i modusen nå.
@@ -322,7 +323,7 @@ export class Gates {
       const tall = i ? 126 : 162;
       const mid = top + tall / 2;
       const row = rows[i];
-      pen.fillStyle = row?.at && row.at === latest ? '#4a3a10' : i % 2 ? '#101516' : '#161c1e';
+      pen.fillStyle = row?.at && row.at === latest ? '#4a3a10' : row && isYou(row.who) ? '#17452f' : i % 2 ? '#101516' : '#161c1e';
       pen.fillRect(12, top + 3, w - 24, tall - 6);
       if (row) {
         const face = tall - 30;
@@ -331,8 +332,11 @@ export class Gates {
         const [big, small] = list.text(row);
         const left = 82 + face;
         const level = LEVELS.find((l) => l.id === row.level && l.id !== 'medium');
-        words(pen, big.toUpperCase(), left, mid - (i ? 20 : 26), i ? 48 : 62, i ? '#ffffff' : GOLD, { room: w - left - 22 });
-        words(pen, [row.who ?? NOBODY, level?.name ?? small.toUpperCase()].filter(Boolean).join('  '), left, mid + (i ? 28 : 36), i ? 34 : 40, '#9fb3b0', { weight: 700, room: w - left - 22 });
+        const extra = level?.name ?? small.toUpperCase();
+        const room = w - left - 22;
+        words(pen, big.toUpperCase(), left, mid - (i ? 20 : 26), i ? 48 : 62, i ? '#ffffff' : GOLD, { room: room - (extra ? 92 : 0) });
+        if (extra) words(pen, extra, w - 22, mid - (i ? 20 : 26), 28, '#9fb3b0', { align: 'right', weight: 700, room: 82 });
+        words(pen, nameOf(row.who).toUpperCase(), left, mid + (i ? 28 : 36), i ? 36 : 40, '#cfe3df', { weight: 800, room });
       } else words(pen, i || rows.length ? String(i + 1) : 'BE THE FIRST!', i || rows.length ? 40 : w / 2, mid, i ? 46 : 50, i || rows.length ? '#4a5658' : GOLD, { align: 'center' });
       top += tall;
     }

@@ -131,10 +131,10 @@ class Signer {
     this.closing = true;
     remember(name);
     this.what.then(name);
-    for (const f of listeners) f(name);
+    const player = listeners.map((f) => f(name)).find(Boolean) ?? name; // spillernavnet, se samlet.js
     const { game } = this;
     game.sound.once('nokkel');
-    if (this.what.place) game.say(this.what.place === 1 ? `${name} takes the lead!` : `${name} is number ${this.what.place}.`, 4);
+    if (this.what.place) game.say(this.what.place === 1 ? `${player}\ntakes the lead!` : `${player}\nis number ${this.what.place}.`, 4);
     if (this.what.place === 1) for (let i = 0; i < 3; i++) game.spark?.(this.mesh.position.clone().add(new THREE.Vector3((i - 1) * 0.25, 0.25, 0)), 22);
   }
 
