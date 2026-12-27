@@ -1,4 +1,5 @@
 // Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom banene, redd vennene dine, og flykt fra arenaen i romjageren.
+import { FoundFilm, hasFound } from './funnfilm.js';
 import { Between, hasFilm } from './mellomfilm.js';
 import * as THREE from 'three';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
@@ -290,7 +291,7 @@ export class Quest {
     if (this.timed && !(this.table && this.started)) this.left = this.tempo.begin(bane.key, TIMES[bane.key] ?? TIME);
     const back = resume(this);
     this.refresh();
-    const { film, wakes, bed } = game.journey?.target ?? {};
+    const { film, wakes, bed, finds } = game.journey?.target ?? {};
     this.opening = bane.key === 'martins-kart' && (film ?? (this.fresh && 'lek')); // hvor i introen du begynner
     this.fresh = false;
     const met = back && !this.unmet; // kommer du rett fra jungelen i starten, vet du ikke hva du skal her
@@ -302,6 +303,8 @@ export class Quest {
       // Det er mørkt til brillene vet hvor du er, og så begynner introen.
       game.veil.visible = true;
       game.veil.material.opacity = 1;
+    } else if (finds && !hasFound()) {
+      this.between = this.finds = true; // rett hjem fra hele historien: det som fortsatt er gjemt
     } else if (!met && !wakes && !bed) {
       this.between = !this.single && !this.begun && hasFilm(bane.key) && !(this.fight && !this.fight.offering) && !this.watched.has(bane.key); // først en kort film om hvor du er
       if (!this.between) this.greet();
@@ -416,6 +419,11 @@ export class Quest {
   tell() {
     const { game, bane: { key } } = this;
     this.between = false;
+    if (this.finds) {
+      this.finds = false;
+      this.finale = new FoundFilm(game, () => { game.arrive(true); this.greet(); });
+      return;
+    }
     this.watched.add(key);
     this.finale = new Between(game, key, () => {
       if (this.chapter?.film && this.chapter.premiere) { this.chapter.premiere(true); return; } // den neste filmen begynner i det samme mørket
