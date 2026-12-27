@@ -30,6 +30,7 @@ const [INSIDE, SHUT, GONE, SEEN_IT] = [4.6, 5.1, 6.1, 7.6];
 const [ASIDE, ABOVE] = [11.5, 7.5]; // så langt unna og så høyt over bakken ser du det fra
 // Ved vinduet, i sekunder.
 const [LEAVE, WARP, OUT, NIGHT] = [2.8, 3.6, 7, 10];
+const PATIENCE = 6; // så lenge venter vi i svart på rommene om bord
 
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -464,8 +465,21 @@ export class Intro extends Film {
     });
   }
 
+  // Det er svart til begge rommene og apen er klare. Da er resten av filmen uten stopp.
+  boards(delta) {
+    this.dark = 1;
+    this.time = 0;
+    this.waits = (this.waits ?? 0) + delta;
+    if (!(this.bay.ready && this.operation.file) && this.waits < PATIENCE) return false;
+    this.operation.rig();
+    this.game.cold = true;
+    this.boarded = true;
+    return false;
+  }
+
   // Jorda blir borte, stjernene strekker seg ut, og så er du langt inne i galaksen.
   vindu(delta, t) {
+    if (!this.boarded && !this.boards(delta)) return;
     this.room.visible = true;
     this.once('hyper', WARP - 0.6);
     this.once('knapp', NIGHT - 1.4);
