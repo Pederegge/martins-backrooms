@@ -107,6 +107,8 @@ export class Toys {
     this.net = new ToyNet(this);
     this.click = (e) => { if (e.button === 0 && document.pointerLockElement) this.clicked = true; };
     addEventListener('mousedown', this.click);
+    this.key = (e) => { if (e.code === 'KeyE' && !e.repeat && !e.metaKey && !e.ctrlKey && game.running && !game.light) this.threw = true; };
+    addEventListener('keydown', this.key);
   }
 
   // Lokket er på kassa.
@@ -148,6 +150,13 @@ export class Toys {
 
   // Hvem som har den, om noen: L og R er hendene dine.
   holder(t) { return Object.keys(this.held).find((k) => this.held[k] === t) ?? null; }
+
+  // Det linja nederst på skjermen skal vise når du holder noe eller ser på noe, se tastatur.js.
+  get keys() {
+    const t = this.held.R;
+    if (t) return [...(t.food ? [['CLICK', 'Eat']] : t.voice === 'mik' ? [['CLICK', 'Sing']] : t.stick ? [['CLICK', 'Drum']] : []), [t.food || t.home && t.voice !== 'panne' ? 'E' : 'CLICK', 'Throw']];
+    return this.aim ? [['CLICK', this.aim]] : null;
+  }
 
   // Kassa, kurven og skyggene.
   build() {
@@ -209,7 +218,7 @@ export class Toys {
 
   // Kalles i hvert bilde når hendene er på plass. here er om du er i lobbyen.
   carry(delta, hands, camera, here) {
-    if (!this.group.visible || this.closed) { this.clicked = false; return; }
+    if (!this.group.visible || this.closed) { this.clicked = this.threw = false; return; }
     if (!this.shade.parent) this.group.parent?.add(this.shade);
     const { game } = this;
     const dt = Math.min(delta, 0.05);
@@ -253,22 +262,26 @@ export class Toys {
         inside(v.set(0.22, -0.2, -0.5).applyMatrix4(camera.matrixWorld), t.at);
         if (t.home) this.point(t, w.copy(game.forward).applyQuaternion(this.group.quaternion.clone().invert()));
       }
-      if (this.clicked && here && this.corners.update(delta, palms, head, new THREE.Ray(head, w.copy(game.forward).applyQuaternion(this.group.quaternion.clone().invert()).clone()))) this.clicked = false;
+      // På skjerm: et klikk tar det du ser på, eller bruker det du holder. E kaster. Slik går alt med styreflate.
+      this.aim = null;
       if (t && !here) this.release('R', false);
-      else if (this.clicked && here) {
-        if (t) {
+      else if (here) {
+        const back = this.group.quaternion.clone().invert();
+        const ray = new THREE.Ray(head, w.copy(game.forward).applyQuaternion(back).clone());
+        const near = t ? null : this.toys.filter((o) => o.at.distanceTo(head) < NEAR && ray.distanceToPoint(o.at) < o.r + 0.1).sort((a, b) => ray.distanceToPoint(a.at) - ray.distanceToPoint(b.at))[0];
+        const drum = this.corners.aimed(head, ray, t);
+        this.aim = near ? 'Take' : drum ? 'Drum' : null;
+        if (this.clicked && drum && !near) this.corners.hit(drum.i, 0.8, true);
+        else if (this.clicked && t && this.corners.use(t)) { /* maten er spist, eller du sang */ } else if (t && (this.threw || (this.clicked && !t.stick))) {
           this.held.R = null;
           this.net.touch(t);
           t.by = 'you';
-          t.speed.copy(game.forward).multiplyScalar(6).add(v.set(0, 2.4, 0)).applyQuaternion(this.group.quaternion.clone().invert());
+          t.speed.copy(game.forward).multiplyScalar(6).add(v.set(0, 2.4, 0)).applyQuaternion(back);
           this.toss(t);
-        } else {
-          const ray = new THREE.Ray(head, w.copy(game.forward).applyQuaternion(this.group.quaternion.clone().invert()).clone());
-          const near = this.toys.filter((o) => o.at.distanceTo(head) < NEAR && ray.distanceToPoint(o.at) < o.r + 0.1).sort((a, b) => ray.distanceToPoint(a.at) - ray.distanceToPoint(b.at))[0];
-          if (near) this.take('R', near);
-        }
+        } else if (near && (this.clicked || this.threw)) this.take('R', near);
       }
     }
+    this.threw = false;
     this.clicked = false;
     this.corners.update(delta, palms, head);
     this.net.update(delta);
@@ -512,6 +525,7 @@ export class Toys {
 
   dispose() {
     removeEventListener('mousedown', this.click);
+    removeEventListener('keydown', this.key);
     for (const t of this.toys) t.mesh.geometry.dispose();
     this.net.dispose();
     this.corners.dispose();

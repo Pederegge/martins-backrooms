@@ -211,13 +211,10 @@ export class Corners {
     this.set = new THREE.Mesh(mergeGeometries(parts), roomPaint());
     this.menu = menu();
     group.add(this.set, this.menu);
-    this.press = (e) => { if (e.button === 2 && document.pointerLockElement) this.bites = true; };
-    addEventListener('mousedown', this.press);
   }
 
-  // Kalles fra leker.js. palms er håndflatene, head er hodet, og ray er det du ser på når du klikker på skjermen.
-  // Svarer om klikket er brukt.
-  update(delta, palms, head, ray) {
+  // Kalles fra leker.js. palms er håndflatene, og head er hodet.
+  update(delta, palms, head) {
     this.wait -= delta;
     const { toys } = this;
     // Fra stua er maten på disken for liten til å ses. bakvegg.js styrer visible, så dette går på laget.
@@ -232,10 +229,13 @@ export class Corners {
     }
     for (const t of toys.toys) if (!t.rest && !toys.holder(t)) this.strike(t.i, t.at, delta); else delete this.last[t.i];
     this.eat(head);
-    if (!ray) return false;
-    const drum = DRUMS.filter((d) => mouth.set(d.x, d.y, d.z).distanceTo(head) < SEES && ray.distanceToPoint(mouth) < d.r).sort((a, b) => ray.distanceSqToPoint(mouth.set(a.x, a.y, a.z)) - ray.distanceSqToPoint(mouth.set(b.x, b.y, b.z)))[0];
-    if (drum && (!toys.held.R || toys.held.R.stick)) { this.hit(DRUMS.indexOf(drum), 0.8, true); return true; }
-    return false;
+  }
+
+  // Tromma du ser på når du er på skjerm. Du kan slå med tom hånd eller med en stikke.
+  aimed(head, ray, held) {
+    if (held && !held.stick) return null;
+    const off = (d) => ray.distanceToPoint(mouth.set(d.x, d.y, d.z));
+    return DRUMS.map((d, i) => ({ ...d, i })).filter((d) => off(d) < d.r && mouth.distanceTo(head) < SEES).sort((a, b) => off(a) - off(b))[0] ?? null;
   }
 
   // Går punktet ned gjennom skinnet, er det et slag.
@@ -258,25 +258,33 @@ export class Corners {
     if (mine) this.toys.net.struck(i, force);
   }
 
-  // Maten du holder foran munnen, blir spist i tre biter. Så ligger det en ny på disken. På skjerm er det høyre museknapp.
+  // Maten du holder foran munnen, blir spist, og mikrofonen gjør at du synger. På skjerm er det et klikk.
   eat(head) {
+    if (!this.game.inVR || this.wait > 0) return;
+    mouth.copy(head).setY(head.y - 0.09);
+    const { held } = this.toys;
+    const side = ['L', 'R'].find((k) => held[k] && (held[k].food || held[k].voice === 'mik') && held[k].at.distanceTo(mouth) < 0.21);
+    if (side) this.use(held[side], side);
+  }
+
+  // Svarer om dette er noe man kan bruke. Etter tre biter ligger det en ny på disken.
+  use(t, side = 'R') {
     const { game, toys } = this;
-    const click = this.bites;
-    this.bites = false;
-    for (const side of ['L', 'R']) {
-      const t = toys.held[side];
-      if (!t || this.wait > 0) continue;
-      const close = t.at.distanceTo(mouth.copy(head).setY(head.y - 0.09)) < (game.inVR ? 0.21 : 0);
-      if (t.voice === 'mik' && close) { this.wait = 1.6; game.sound?.from('sjimp-glad', this.group.localToWorld(mouth.copy(t.at)).toArray(), { level: 1.1, rate: 0.9 + 0.3 * Math.random(), reach: 7 }); continue; }
-      if (!t.food || !(close || click)) continue;
-      this.wait = 0.75;
-      t.eaten = (t.eaten ?? 0) + 1;
-      this.munch(t);
-      game.shudder?.(0.3, 60, side);
-      if (t.eaten > 2) { toys.held[side] = null; toys.home(t); t.rest = 1; }
-      t.mesh.scale.setScalar(1 - 0.18 * t.eaten);
-      toys.net.touch(t);
+    if (!t.food && t.voice !== 'mik') return false;
+    if (this.wait > 0) return true;
+    if (t.voice === 'mik') {
+      this.wait = 1.6;
+      game.sound?.from('sjimp-glad', this.group.localToWorld(mouth.copy(t.at)).toArray(), { level: 1.1, rate: 0.9 + 0.3 * Math.random(), reach: 7 });
+      return true;
     }
+    this.wait = 0.6;
+    t.eaten = (t.eaten ?? 0) + 1;
+    this.munch(t);
+    game.shudder?.(0.3, 60, side);
+    if (t.eaten > 2) { toys.held[side] = null; toys.home(t); t.rest = 1; }
+    t.mesh.scale.setScalar(1 - 0.18 * t.eaten);
+    toys.net.touch(t);
+    return true;
   }
 
   munch(t) {
@@ -287,7 +295,6 @@ export class Corners {
   }
 
   dispose() {
-    removeEventListener('mousedown', this.press);
     this.set.geometry.dispose();
     this.menu.geometry.dispose();
     this.menu.material.map.dispose();
