@@ -610,7 +610,7 @@ export class Sign {
     write(pen, 'EVERY APE FOR ITSELF', 512, 224, 48, DIM, { align: 'center', weight: 700 });
     write(pen, vr ? 'SHOOT ME TO START' : 'CLICK ME TO START', 512, 346, 82, ON, { align: 'center', weight: 900 });
     write(pen, vr ? 'LEFT TRIGGER   HOLD FOR A BIG SHOT' : 'CLICK SHOOTS   HOLD FOR A BIG SHOT', 512, 434, 38, '#7fd8ff', { align: 'center', weight: 700 });
-    write(pen, goal ? `FIRST TO ${goal} BONKS WINS` : leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST BONKS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700, room: 980 });
+    write(pen, goal ? `FIRST TO ${goal} POINTS WINS` : leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST POINTS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700, room: 980 });
     this.map.needsUpdate = true;
   }
 
@@ -628,13 +628,13 @@ export class Sign {
   result(table, awards, you, record, again, vr) {
     const pen = this.frame();
     const won = table[0] === you;
-    write(pen, won ? 'YOU WIN!' : `${table[0].name.toUpperCase()} WINS!`, 40, 66, 84, GOLD, { weight: 900 });
-    write(pen, record ? 'NEW RECORD' : 'BONKS', 984, 66, 44, record ? GOLD : DIM, { align: 'right', weight: 800 });
+    write(pen, won ? 'YOU WIN!' : `${table[0].name.toUpperCase()} WINS!`, 40, 66, 84, GOLD, { weight: 900, room: record ? 640 : 740 });
+    write(pen, record ? 'NEW RECORD' : 'POINTS', 984, 66, 44, record ? GOLD : DIM, { align: 'right', weight: 800 });
     table.slice(0, 5).forEach((p, i) => {
       const y = 158 + i * 72;
       if (p === you) { pen.fillStyle = '#123524'; pen.fillRect(26, y - 33, 972, 66); }
-      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 44, y, 52, p === you ? ON : '#58b486', { weight: 800 });
-      write(pen, awards.get(p.id) ?? '', 380, y, 40, p === you ? GOLD : '#b98f3c', { weight: 700 });
+      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 44, y, 52, p === you ? ON : '#58b486', { weight: 800, room: 372 });
+      write(pen, awards.get(p.id) ?? '', 440, y, 40, p === you ? GOLD : '#b98f3c', { weight: 700, room: 420 });
       write(pen, String(p.score), 976, y, 58, p === you ? GOLD : '#58b486', { align: 'right', weight: 900 });
     });
     write(pen, again ? `${vr ? 'SHOOT' : 'CLICK'} ME TO PLAY AGAIN` : '', 512, 536, 46, '#7fd8ff', { align: 'center', weight: 800 });
