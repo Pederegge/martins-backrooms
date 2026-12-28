@@ -333,11 +333,11 @@ export class Cockpit {
         break;
       }
     }
-    // Tommelstikkene virker også, og på skjermen er det tastene.
+    // Tommelstikkene virker også, når ingen holder i stikka. De går samme vei som den: dras de mot deg, går nesa opp. På skjermen er det tastene.
     if (game.inVR) {
-      for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) {
+      if (!stick.hold) for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) {
         const [x, y] = [s.gamepad?.axes[2] ?? 0, s.gamepad?.axes[3] ?? 0];
-        if (Math.hypot(x, y) > 0.18) want = { x, y: -y };
+        if (Math.hypot(x, y) > 0.18) want = { x, y };
       }
     } else {
       const down = (...codes) => Number(codes.some((c) => game.keys.has(c)));

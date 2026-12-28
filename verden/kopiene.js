@@ -742,7 +742,12 @@ export class Copies {
     const { game } = this;
     const { hunter } = c;
     const { sword } = game;
-    if (sword?.owned && sword.strikes(c, hunter.x, hunter.z, 0.1, 1.4, 0.36)) { this.wound(c, sword.force * (1 + 0.25 * sword.power)); return; }
+    if (sword?.owned && c.up) game.finesse?.offer(c, hunter.x, 0.85, hunter.z, { size: 0.8 });
+    if (sword?.owned && sword.strikes(c, hunter.x, hunter.z, 0.1, 1.4, 0.36)) {
+      const much = sword.clean && c.cut ? game.slice(c.cut, sword.contact(hunter.x, hunter.z, 0.1, 1.4)).much : 1;
+      this.wound(c, sword.force * (1 + 0.25 * sword.power) * much);
+      return;
+    }
     if (!game.skills?.active('armer') || hunter.stun > 0.6) return;
     const near = game.inVR ? Object.values(game.hands()).some((h) => h.position.distanceTo(c.position) < 0.7) : c.position.distanceTo(game.head) < 1.9 && c.position.clone().sub(game.head).dot(game.forward) > 0;
     if (near) { hunter.stun = 3; this.wound(c, 1); }
