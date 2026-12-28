@@ -11,7 +11,8 @@ import { DUEL as D } from './lett.js';
 import { number } from './kokos.js';
 import { Pile } from './ruinlys.js';
 import { Endless, SandNet } from './sandkasse.js';
-import { DIM, ON, write } from './teknikk.js';
+import * as style from './tavlestil.js';
+import { write } from './teknikk.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
@@ -287,17 +288,17 @@ export class Range extends Duel {
     const seen = [weapon.name, game.inVR, this.hits, this.streak].join();
     if (seen === sign.seen) return;
     sign.seen = seen;
-    const pen = sign.frame();
-    const line = (words, y, size, colour) => write(pen, words, 512, y, size, colour, { align: 'center', weight: 900 });
-    line(weapon.name, 100, Math.min(124, 1500 / weapon.name.length), GOLD);
-    line(weapon.how[game.inVR ? 'vr' : 'screen'], 218, 52, ON);
-    line(weapon.tip, 290, 42, '#7fd8ff');
-    for (const [i, [name, value]] of [['HITS', this.hits], ['IN A ROW', this.streak], ['BEST ROW', this.best], ['FARTHEST', `${this.far} M`]].entries()) {
-      const x = 136 + i * 250;
-      write(pen, name, x, 396, 36, DIM, { align: 'center', weight: 800 });
-      write(pen, String(value), x, 480, 84, ON, { align: 'center', weight: 900 });
-    }
-    sign.map.needsUpdate = true;
+    sign.paint((pen) => {
+      style.headline(pen, weapon.name, 512, 92, Math.min(118, 1500 / weapon.name.length), style.SUN, { room: 960 });
+      style.write(pen, weapon.how[game.inVR ? 'vr' : 'screen'], 512, 204, 50, style.PALE, { align: 'center', weight: 900, room: 960 });
+      style.write(pen, weapon.tip, 512, 278, 42, style.ICE, { align: 'center', room: 960 });
+      for (const [i, [name, value]] of [['HITS', this.hits], ['IN A ROW', this.streak], ['BEST ROW', this.best], ['FARTHEST', `${this.far} M`]].entries()) {
+        style.panel(pen, 34 + i * 242, 340, 230, 200);
+        style.write(pen, name, 149 + i * 242, 382, 32, style.SOFT, { align: 'center', room: 210 });
+        style.write(pen, String(value), 149 + i * 242, 464, 88, style.SUN, { align: 'center', weight: 900, room: 210 });
+      }
+      return true;
+    });
   }
 
   get lines() { return [this.weapon.name.split(' ')[0], `${this.hits} hits`]; }

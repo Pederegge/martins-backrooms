@@ -12,6 +12,7 @@ const PASSED = 1.2;        // så lenge kan du ikke ta tak bakover i rekka, i se
 const GRIP = 5.2;          // så langt nede henger du best i dem, og hånden glir rolig dit
 const CARRY = [3.4, 4.8];  // farten du har med deg over i den neste, minst og mest
 const PUMP = 2.8;          // så mye fart du får dit du ser, i meter i sekundet for hvert sekund
+const HOIST = 1.4;         // farten når et tau med hoist drar deg opp, i meter i sekundet
 const HIGHEST = 0.5;       // så høyt opp svinger du av deg selv, som en del av lengden på tauet
 const DRAG = 0.1;          // så mye av farten du mister i lufta
 const FLING = 1.12;        // farten du har med deg når du slipper
@@ -224,6 +225,7 @@ export class Slings {
   // lift og land er en liane som drar deg opp til et dekk og setter deg av, og carry er farten. lean er hvor langt ut til siden tauet henger klart.
   // line er nummeret i en rekke lianer man svinger seg langs, med ett tall hoppet over der det er noe å lande på imellom. meet er hvor langt den neste svinger ut for å møte deg, og land er stedet du kommer til når du slipper: { x, z, top }.
   // wheel er en mast tauene snurrer rundt: { arm, many }, og turn er hvor på runden. Med arm er det selve armen, og den holder man ikke i.
+  // hoist er hvor langt tauet drar deg opp når du griper det fra bakken, i meter, og pump er farten du får dit du ser, i stedet for den vanlige.
   // rope er materialet på tauene, links gjør dem til kjettinger, og leafy er hvor grønne og bladrike de er, fra 0 til 1. grip er det man holder i nederst: { geometry, material }.
   constructor(game, group, list, { rope, grip = null, links = false, leafy = 0, grabbed = null }) {
     this.game = game;
@@ -519,6 +521,12 @@ export class Slings {
     held.from.copy(out);
     if (!game.inVR) held.long = clamp(held.long + (game.keys.has('KeyC') - (game.keys.has('ShiftLeft') || game.keys.has('ShiftRight'))) * 1.2 * delta, 0.3, sling.long);
     if (sling.line !== undefined && held.long < GRIP) held.long = Math.min(GRIP, held.long + 1.2 * delta);
+    // Noen tau drar deg litt opp når du griper, så beina slipper bakken.
+    if (sling.hoist && (held.hoisted ?? 0) < sling.hoist) {
+      const up = Math.min(sling.hoist - (held.hoisted ?? 0), HOIST * delta);
+      held.hoisted = (held.hoisted ?? 0) + up;
+      held.long = Math.max(0.3, held.long - up);
+    }
     if (sling.wheel) return this.whirl(delta, at);
     if (sling.rail) {
       out.copy(sling.rail).sub(sling.top);
@@ -530,7 +538,7 @@ export class Slings {
     // Du får fart dit du ser, så lenge du er på vei den veien. Bakover går det av seg selv.
     flat.set(game.forward.x, 0, game.forward.z).normalize();
     const lift = (held.long - (sling.top.y - at.y)) / held.long;
-    if (!sling.rail && speed.dot(flat) > -0.25 && lift < HIGHEST) speed.addScaledVector(flat, PUMP * delta);
+    if (!sling.rail && speed.dot(flat) > -0.25 && lift < HIGHEST) speed.addScaledVector(flat, (sling.pump ?? PUMP) * delta);
     speed.y -= GRAVITY * delta;
     speed.multiplyScalar(Math.exp(-(sling.rail ? 1.4 : DRAG) * delta));
     // Hånden kan ikke komme lenger fra festet enn tauet rekker.
@@ -583,7 +591,7 @@ export class Slings {
     if (!this.list.some((s) => Math.hypot(s.end.x - game.head.x, s.end.z - game.head.z) < TIP && Math.abs(s.end.y - game.head.y) < 2.5)) return;
     this.told = this.time + 14;
     this.tips = (this.tips ?? 0) + 1;
-    game.say(game.inVR ? 'Squeeze your pointer finger\nto grab. Let go to fly!' : 'Hold SPACE to grab.\nLet go to fly!', 5);
+    game.say(game.inVR ? `${game.armed('R') ? 'Hold the side button' : 'Squeeze your pointer finger'}\nto grab. Let go to fly!` : 'Hold SPACE to grab.\nLet go to fly!', 5);
   }
 
   // Leddene i ett tau, ett lite steg fram i tid.

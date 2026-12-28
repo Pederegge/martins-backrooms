@@ -56,6 +56,7 @@ async function island() {
     async build(renderer, bane) {
       const home = bane.things.find((t) => t.type === 'portal');
       land.things = [{ ...home }];
+      land.duel = bane.duel; // så det ikke gror foran tavlene
       const world = await land.build(renderer);
       world.tunePortal(0);
       world.openPortal();
