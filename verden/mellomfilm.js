@@ -7,6 +7,7 @@ import { PrisonShip } from './fangeskip.js';
 import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
+import { emerge, submerge } from './sjoport.js';
 import { THEMES } from './tema.js';
 import { loadGuards } from './vakter.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
@@ -148,6 +149,50 @@ function fallOut(f) { f.crew = null; for (const g of f.guards ?? []) g.dispose()
 
 const MOON = evenLight([0.1, 0.15, 0.22], [0.3, 0.4, 0.52], [0.12, 0.16, 0.2]);
 
+const LEAVES = 3.7; // sekunder før ufoen med Kiki skyter fart, i det første bildet av den
+
+const ALARM = 4.2;  // sekunder ut i filmen på romskipet
+const CHARGE = 2.3; // meter i sekundet når vaktene stormer
+
+// Den lange gangen på romskipet, målt fra et sted lenger inne og fra der du begynner: hall(til siden, framover).
+function hallOf(f) {
+  const { x, z, forward: a } = f.start;
+  f.floor = f.game.bane.groundAt(x, z);
+  const from = (ahead) => (side, on) => ({ x: x + a.x * (ahead + on) - a.z * side, z: z + a.z * (ahead + on) + a.x * side });
+  return [from(17), from(0)];
+}
+
+// Vakter med spyd som løper mot kameraet. spots er [til siden, hvor langt unna] for hver av dem.
+function patrol(f, hall, spots) {
+  f.guards = [];
+  const mine = f.crew = {};
+  loadGuards().then(({ f: file }) => {
+    if (f.crew !== mine || f.over) return;
+    const { forward: a } = f.start;
+    for (const [i, [side, far]] of spots.entries()) {
+      const g = new Figure(file, f.game.figureLight, { own: true });
+      g.uniforms.uSkin.value = 0.6;
+      g.uniforms.uAura?.value.set(0.075, 0.022, 0.018); // rødt fra alarmen, så du ser dem i mørket
+      g.uniforms.uRim.value = 1.4;
+      g.at = hall(side, far);
+      g.root.rotation.y = Math.atan2(-a.x, -a.z);
+      g.play('Jakt', { fade: 0, speed: 0.9 });
+      if (g.now) g.now.time = 0.27 * i; // ikke i takt
+      f.game.world.group.add(g.root);
+      f.guards.push(g);
+    }
+  }).catch((error) => { console.error(error); });
+}
+
+function storm(f, t, delta) {
+  const { forward: a } = f.start;
+  for (const g of f.guards) {
+    g.root.position.set(g.at.x - a.x * CHARGE * t, f.floor, g.at.z - a.z * CHARGE * t);
+    g.update(delta, f.game.head);
+  }
+  if (f.guards.length && Math.floor(t / 0.3) !== Math.floor((t - delta) / 0.3)) f.hear('steg', f.guards[0].root.position, 0.9, 9);
+}
+
 const FILMS = {
   // Du mister sporet av Kiki, men hun lever.
   havet: [
@@ -164,7 +209,7 @@ const FILMS = {
       f.me.float(delta, t);
     } },
     // Porten førte deg feil, og det var meningen. Skipet tar Kiki med seg bort fra deg, helt til det er borte i tåka.
-    { long: 7.4, go(f) {
+    { long: 6.4, go(f) {
       const { game } = f;
       const { x, z } = f.start;
       f.stand(x, z, { x, z: z - 10 }, 0.2);
@@ -175,7 +220,10 @@ const FILMS = {
       f.ship.to.set(x + 9, z - 62);
       f.ship.time = 3.5; // den henger alt der når det blir lyst
     }, play(f, t, delta) {
-      f.ship.update(delta * (1 + smooth(t, 2, 6)));
+      const { game } = f;
+      f.ship.rush = 150 * smooth(t, LEAVES, LEAVES + 2.4) ** 2.5; // og så er den borte på et blunk
+      f.ship.update(delta);
+      if (f.at(LEAVES)) { game.sound.once('avgang'); game.shudder?.(0.7, 700); }
       if (f.at(0.7)) f.think('“Help me!”', 1.6);
       if (f.at(2.9)) f.think('Kiki! Come back!', 1.8);
     }, end(f) { f.ship.dispose(); } },
@@ -193,9 +241,10 @@ const FILMS = {
     { long: 4.8, go(f) {
       const { bane } = f.game;
       const at = gateOf(bane);
-      f.stand(...near(bane, at, 6), at, 0.04);
-      f.raise(bane.groundAt(at.x, at.z) - SEA + 1.4);
-    }, play(f) { if (f.at(0.7)) f.think('The way to Kiki?\nIt is locked!', 3); } },
+      submerge(f, 'tang');
+      f.stand(...near(bane, at, 9), at, 0.04);
+      f.raise(bane.groundAt(at.x, at.z) - SEA + 2);
+    }, play(f) { if (f.at(0.7)) f.think('Open this gate\nto save Kiki!', 3); }, end(f) { emerge(f); f.game.water.under = false; } },
   ],
   // Du tror du er hjemme. Det er du ikke, men Pip har vært her.
   bum: [
@@ -346,12 +395,13 @@ const FILMS = {
       f.ray.material.dispose();
     } },
   ],
-  // Dere er sammen igjen, og nå skal dere hjem.
+  // Dere er sammen igjen. Så går alarmen, vaktene kommer, og Mango forklarer hvordan dere skal komme dere hjem.
   romskip: [
-    { long: 7.4, go(f) {
+    { long: 5.6, go(f) {
       const { game } = f;
       const { x, z } = f.start;
       const mates = game.quest.friends?.mates ?? [];
+      game.world.setAlarm(false); // stille til de oppdager dere
       f.stand(x, z, { x: x + f.start.forward.x, z: z + f.start.forward.z }, -0.1);
       const { forward: a } = f.start;
       for (const [i, m] of mates.entries()) {
@@ -361,14 +411,26 @@ const FILMS = {
         m.begin(i === 1 || mates.length < 2 ? 'hop' : 'beat', { length: 2.4 });
       }
     }, play(f, t, delta) {
-      const { quest: { friends }, head } = f.game;
+      const { quest: { friends }, head, sound, world } = f.game;
       const mates = friends?.mates ?? [];
       for (const m of mates) { m.chimp.root.visible = true; m.update(delta, head, m.act ? null : { x: m.x, z: m.z, act: 'sit' }); }
-      if (f.at(2.5)) mates.at(mates.length > 1 ? 1 : 0)?.begin('seek'); // og en klem
-      if (f.at(1.0)) f.think('All of us!', 2.2);
-    } },
+      if (f.at(2)) mates.at(mates.length > 1 ? 1 : 0)?.begin('seek'); // og en klem
+      if (f.at(0.8)) f.think('All of us!', 2.2);
+      if (f.at(ALARM)) { world.setAlarm(true); sound.once('alarm'); f.game.shudder?.(0.5, 500); }
+    }, end(f) { f.game.world.setAlarm(true); } },
+    // Lavt i gangen: vaktene kommer løpende rett mot deg med spydene.
+    { long: 4.4, go(f) {
+      const [hall] = f.halls = hallOf(f);
+      patrol(f, hall, [[-1, 11.4], [0.85, 12.6], [-0.1, 14.2]]);
+      f.stand(hall(0.1, 0).x, hall(0.1, 0).z, hall(0, 12), 0.1);
+      f.raise(f.floor + 0.5);
+    }, play(f, t, delta) {
+      storm(f, t, delta);
+      if (f.at(0.6)) f.think('“They got out!\nStop them!”', 2.4);
+      if (f.at(1.9)) f.hear('sjimp-klynk', f.halls[0](0, -2), 0.6, 6);
+    }, end: fallOut },
     // Ryggene deres, side om side, og skipet foran dere.
-    { long: 5, go(f) {
+    { long: 8.6, go(f) {
       const { game } = f;
       const { pod, friends } = game.quest;
       const [x, z] = near(game.bane, pod.position, 11, 0.8);
@@ -382,10 +444,28 @@ const FILMS = {
       for (const [i, h] of f.outs.entries()) {
         if (!h) continue;
         const next = f.outs[i ? 0 : 1];
-        h.to = next && t > 2.4 && t < 4.2 ? next.at(0, 0.7, 0) : f.game.quest.pod.position; // dere ser på hverandre
-        h.pose(delta, { mood: 'happy' });
-      } if (f.at(0.8)) f.think('That ship can\ntake us home.', 2.8);
+        h.to = next && t > 5.4 && t < 7 ? next.at(0, 0.7, 0) : f.game.quest.pod.position; // dere ser på hverandre
+        h.pose(delta, { mood: 'brave' });
+      }
+      if (f.at(0.5)) f.think('We steal that ship\nand fly home!', 2.5);
+      if (f.at(3.2)) f.think('But it needs\n2 fuel cells.', 2.3);
+      if (f.at(5.8)) f.think('They have ships too.\nHurry!', 2.3);
     } },
+    // Bak ryggene deres der du begynner. Innerst i gangen kommer de.
+    { long: 4, go(f) {
+      const [, hall] = f.halls;
+      const row = [null, ...(f.game.quest.friends?.ids ?? [])];
+      const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
+      f.outs = row.map((id, i) => f.hero({ ...hall([0.95, -1.05, 1.75, -1.95][i], [0.6, 0.9, 1.1, 0.4][i]), heading, who: FRIENDS[id] }));
+      patrol(f, hall, [[-0.45, 12.4], [0.6, 13.6], [0.05, 15.6]]);
+      f.stand(hall(0, -2.4).x, hall(0, -2.4).z, hall(0, 12), 0);
+      f.raise(f.floor + 1.3);
+    }, play(f, t, delta) {
+      storm(f, t, delta);
+      const back = 0.25 * smooth(t, 0.7, 1.2);
+      for (const h of f.outs) if (h) { h.to = f.guards[0]?.root.position.clone().setY(f.floor + 1.3) ?? null; h.pose(delta, { high: 0.12 * Math.sin(Math.PI * smooth(t, 0.6, 1)), spin: -0.3 * back, mood: 'scared' }); }
+      if (f.at(0.7)) f.think('Here they come!', 2);
+    }, end: fallOut },
   ],
 };
 

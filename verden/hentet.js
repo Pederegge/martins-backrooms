@@ -9,7 +9,7 @@ import { inBeam } from './ufojakt.js';
 import { chatter } from './venneprat.js';
 
 const [INSIDE, CUT] = [4.4, 2.7];       // sekunder: den er inne i skipet, og bildet byttes fra nært til vidt
-const [SHUT, LEAVES, LONG] = [2.5, 4.1, 6.2]; // i det vide bildet: strålen slukkes, skipet drar, og filmen er slutt. Imens er det helt stille
+const [SHUT, LEAVES, LONG] = [2.5, 4.1, 6.2]; // i det vide bildet: strålen slukkes, skipet drar, og filmen er slutt. Musikken går hele veien
 const HEARD = 0.35;                     // lyden av at det drar, kommer litt etter, for det er langt unna
 const [ASIDE, ABOVE] = [12, 5.5];       // så langt unna og så høyt over dekket du ser det fra
 const VAST = { x: 13, z: 19, high: 2.6, up: 0.24 }; // og i det vide bildet, der apen er bitte liten under skipet
@@ -40,6 +40,7 @@ function appear(f, { spot }, base, size) {
 // raid er det som tok deg, se ufojakt.js, og base høyden på dekket du sto på. Først nært, så du ser at det er deg.
 const lifted = (raid, base) => ({ long: CUT, go(f) {
   const { spot } = raid;
+  f.audio = new FilmSound(f.game.sound);
   appear(f, raid, base, BIG);
   f.stand(spot.x + ASIDE * 0.86, spot.y + ASIDE * 0.5, { x: spot.x, z: spot.y }, 0.1);
   f.raise(base + ABOVE);
@@ -48,31 +49,41 @@ const lifted = (raid, base) => ({ long: CUT, go(f) {
   const y = hoist(f, raid, base, t, delta);
   if (!game.inVR) game.camera.rotation.x += (Math.atan2(y - ABOVE, ASIDE) * 0.8 - game.camera.rotation.x) * Math.min(1, delta * 2.5);
   if (f.at(0.5)) chatter(game, 'deg', 'hjelp');
+  f.audio.update(delta, { drone: 0.6 });
   raid.ufo.update(40 + t, { spot: raid.spot, ground: base, come: 1, beam: 0.7, head: game.head, up: raid.up });
   raid.lay(0.7);
 } });
 
-// Så langt unna, uten en lyd: skipet, skogen, og en liten prikk i strålen. Lyset slukkes, og ingenting skjer. Så drar det.
+// Så langt unna: skipet, skogen, og en liten prikk i strålen. Lyset slukkes, og ingenting skjer. Så drar det.
 const vanish = (raid, base) => ({ long: LONG, go(f) {
   const { spot } = raid;
   appear(f, raid, base, BIG);
   f.stand(spot.x + VAST.x, spot.y + VAST.z, { x: spot.x, z: spot.y }, VAST.up);
   f.raise(base + VAST.high);
-  f.audio = new FilmSound(f.game.sound);
-  f.audio.mute(true);
 }, play(f, t, delta) {
   const { audio, game } = f;
   hoist(f, raid, base, CUT + t, delta);
   if (f.at(SHUT + 0.6)) audio.beat(1);
-  if (f.at(LEAVES + HEARD)) { audio.mute(false); audio.brass(0.8); game.sound?.once('avgang'); game.shudder?.(0.7, 600); }
-  audio.update(delta);
+  if (f.at(LEAVES + HEARD)) { audio.brass(0.8); game.sound?.once('avgang'); game.shudder?.(0.7, 600); }
+  audio.update(delta, { drone: 0.6 - 0.25 * smooth(t, SHUT - 0.35, SHUT) + 0.5 * smooth(t, LEAVES - 1, LEAVES) }); // lavere når lyset slukkes, men aldri helt borte
   const beam = 0.7 * (1 - smooth(t, SHUT - 0.35, SHUT));
   raid.ufo.update(40 + CUT + t, { spot: raid.spot, ground: base, come: 1, beam, head: game.head, up: raid.up, away: smooth(t, LEAVES, LEAVES + 1.9) ** 3 });
   raid.lay(beam);
-}, end(f) { f.audio.dispose(); } });
+} });
+
+class TakenFilm extends Cuts {
+  constructor(raid, base, done) {
+    super(raid.game, [lifted(raid, base), vanish(raid, base)], done, { reel: 'hentet' });
+    this.raid = raid;
+  }
+
+  get mood() { return this.raid.mood; } // den samme musikken som da dere ble tatt
+
+  dispose() { super.dispose(); this.audio?.dispose(); }
+}
 
 export function seenTaken(raid, base, done) {
   raid.quiet();
   const { game } = raid;
-  game.quest.finale = new Cuts(game, [lifted(raid, base), vanish(raid, base)], done, { reel: 'hentet' });
+  game.quest.finale = new TakenFilm(raid, base, done);
 }
