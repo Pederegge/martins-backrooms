@@ -119,7 +119,11 @@ export class Wilderness extends Secret {
     if (this.top?.open) return this.top.mood;
     const play = Math.max(this.tag?.heat ?? 0, this.race?.heat ?? 0);
     this.asleep = night.value > (this.asleep ? 0.4 : 0.6);
-    return { tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, race: this.race?.song ?? null, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
+    // Ved lagunen er det en egen låt, og den gir seg ikke før du er et godt stykke unna.
+    const { x, z } = this.game.head;
+    this.ashore = lagoonAt(x, z) < (this.ashore ? 1.9 : 1.45);
+    const song = play || this.race?.on || this.asleep ? null : this.ashore ? 'lagunen' : 'skogen';
+    return { song, tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, race: this.race?.song ?? null, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
   }
 
   // Øvelsen du er midt i, til pausemenyen: { name, stop }, eller null.
