@@ -68,6 +68,7 @@ const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn 
 const STEER = 0.15;           // så mye av styrespaken virker i lufta når du alt er på vei mot en sopp
 const LINGER_HERE = 1.3;      // så lenge må du stå i portalen hjem fra en modus, i sekunder
 const LOWLY = 0.36;           // lavere ting enn dette på gulvet stopper deg ikke, i meter
+const HIGH_WORDS = 0.42;      // og der hjertene står nede, står den over siktet
 const LOW_WORDS = -0.64;       // så langt ned står teksten på skjerm, målt en og en halv meter fram
 const RELOCK = 1400;           // ms fra nettleseren sa nei til å låse musa, til vi spør igjen
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
@@ -882,7 +883,7 @@ export class Game {
     const caption = this.inVR ? this.mate.caption : null;
     const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
     const spot = this.spot ??= new THREE.Vector2(0, -0.28);
-    const usual = this.inVR ? -0.28 : LOW_WORDS; // på skjerm sikter du midt i bildet, så der står teksten lenger ned
+    const usual = this.inVR ? -0.28 : this.quest?.chapter?.gauge || this.quest?.chapter?.plank ? HIGH_WORDS : LOW_WORDS; // på skjerm sikter du midt i bildet, så der står teksten lenger ned
     const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? (this.inVR ? -0.22 : usual) : aside?.[1] ?? usual)];
     let [x, y] = [side, this.inVR && low < 0 ? low * RAISED : low];
     const free = this.seated || !(fights || aside || this.wordsAt !== undefined || caption || this.light);
@@ -1250,7 +1251,7 @@ export class Game {
   // Portalen hjem fra en modus står ofte rett bak deg når du kommer. Du må bli stående i den litt, så ingen mister runden sin fordi de gikk feil.
   lingers(portal) {
     const { quest } = this;
-    if (quest.chapter?.doorway > 1.5) return true; // i Gun Ape PvP og Sandbox har du alt stått der, se gate() i gullape.js
+    if (quest.chapter?.doorway > (this.inVR ? 1.5 : 4)) return true; // i Gun Ape PvP og Sandbox har du alt stått der, se gate() i gullape.js
     const now = quest.time;
     if (this.doorstep?.portal !== portal || now - this.doorstep.seen > 0.5) {
       this.doorstep = { portal, since: now };

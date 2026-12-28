@@ -94,6 +94,7 @@ export class KeyBar {
     const { chapter } = game.quest ?? {};
     const flight = cockpitOf(game);
     if (flight) return flight.wanted() ? [['MOUSE', 'Look at it'], ['CLICK', 'Press or hold']] : [['W A S D', 'Steer'], ['CLICK', 'Shoot'], ['MOUSE', 'Look']];
+    if (chapter?.box?.open) return [['MOUSE', 'Point'], ...(named('E') === 'E' ? [['CLICK', 'Pick'], ['G', 'Close']] : [['ENTER', 'Pick'], ['C', 'Close']])];
     if (chapter?.building) return [['SCROLL', 'Pick part'], ['CLICK', 'Place'], ['R', 'Remove'], ['G', 'Turn part'], ['F', 'Done']];
     if (game.signs?.choosing > 0) return SIGNS.map((s, i) => [String(i + 1), s.name]);
     const shoots = game.clickShoots;

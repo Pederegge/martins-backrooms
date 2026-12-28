@@ -30,6 +30,7 @@ const KEYS = {
 };
 const FIRE = 7;             // RT
 const MENU = { 0: 'Enter', 1: 'Escape', 9: 'KeyP', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
+const PICKS = { 0: 'Enter', 1: 'KeyC', 4: 'KeyG', 9: 'KeyP', 12: 'PadUp', 13: 'PadDown', 14: 'PadLeft', 15: 'PadRight' };
 
 // Det tastene heter på kontrolleren, til linja nederst, arket i pausen og det Mango sier.
 const NAMES = {
@@ -55,7 +56,7 @@ const curve = (v) => { const far = Math.min(1, Math.max(0, (Math.abs(v) - DEAD) 
 
 export class Pad {
   constructor(game) {
-    Object.assign(this, { game, active: false, was: [], sticks: new Set(), turn: 0, nod: 0, x: 0, y: 0, next: 0, since: 0 });
+    Object.assign(this, { game, active: false, menus: false, was: [], sticks: new Set(), turn: 0, nod: 0, x: 0, y: 0, next: 0, since: 0 });
     latest = this;
     const typed = (e) => { if (e.isTrusted) this.use(false); };
     addEventListener('keydown', typed);
@@ -101,6 +102,7 @@ export class Pad {
 
   play(now, lx, ly, rx, ry) {
     this.down ??= {};
+    if (this.game.quest?.chapter?.box?.open) { this.picks(now); return; }
     for (const [i, codes] of Object.entries(KEYS)) {
       if (now[i] && !this.was[i]) { this.down[i] = codes; for (const c of codes) this.key('keydown', c); }
       if (!now[i] && this.down[i]) { delete this.down[i]; for (const c of codes) this.key('keyup', c); }
@@ -114,6 +116,14 @@ export class Pad {
       this.key(on ? 'keydown' : 'keyup', c);
     }
     Object.assign(this, { x: lx, y: ly, turn: -rx * TURN * setting('look'), nod: -ry * NOD * setting('look') * setting('invert') });
+  }
+
+  // Lekekassen i Sandbox: styrekrysset flytter, A velger og B lukker. Høyre pinne peker som ellers.
+  picks(now) {
+    for (const [i, code] of Object.entries(PICKS)) if (now[i] && !this.was[i]) { this.key('keydown', code); this.key('keyup', code); }
+    if (now[FIRE] && !this.was[FIRE]) { this.key('keydown', 'Enter'); this.key('keyup', 'Enter'); }
+    const [, , rx, ry] = this.pad.axes.map((v) => curve(v ?? 0));
+    Object.assign(this, { x: 0, y: 0, turn: -rx * TURN * 0.5 * setting('look'), nod: -ry * NOD * 0.5 * setting('look') * setting('invert') });
   }
 
   choose(now, pad) {

@@ -850,6 +850,7 @@ export class Quest {
     if (game.trip?.kind === 'slutt') {
       // Stormen og flukten hjem er en del av banen, og teller med i tiden i regnskapet. Filmene og regnskapet selv gjør det ikke.
       if (this.finale && !this.finale.wantsOut && !(this.finale instanceof Tally) && !game.light) onTheWay(delta);
+      if (game.light && !game.inVR) return; // på skjerm er pausen pause her også
       this.finale?.update(delta);
       if (!this.finale?.timed) return;
       if (!game.light) this.spend(delta * this.tempo.rate(delta, this.left, this.finale.done ?? null)); // i stormen

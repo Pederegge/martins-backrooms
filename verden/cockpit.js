@@ -451,6 +451,8 @@ export class Cockpit {
       // Spaken flytter seg når du skyver den. Har du først tatt i den, holder du den til du slipper knappen.
       if (this.gripped === wanted && wanted?.kind === 'lever') aimed = wanted;
     }
+    // Heter knappen det samme som en på håndkontrollen, virker den også.
+    if (game.pad?.active && wanted?.kind === 'button' && game.keys.has({ a: 'Space', b: 'KeyC', c: 'KeyR', start: 'Space' }[wanted.name])) aimed = wanted;
     this.gripped = aimed;
     for (const c of list) {
       const spot = at(c);

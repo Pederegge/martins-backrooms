@@ -50,7 +50,7 @@ export function pressed(delta, game, b, hands) {
     for (const [side, h] of Object.entries(hands)) if (Math.min(h.position.distanceTo(b.at), V().copy(h.position).addScaledVector(h.direction, 0.09).distanceTo(b.at)) < NEAR) on = side;
   } else if (b.at.distanceTo(game.head) < CLOSE && (game.mouseDown || game.keys.has('Enter') || game.keys.has('Space'))) {
     const ray = new THREE.Ray(game.head.clone(), game.forward.clone());
-    if (ray.distanceToPoint(b.at) < (b.wide ?? 0.42)) on = 'R'; // du trenger ikke sikte nøye
+    if (ray.distanceToPoint(b.at) < (b.wide ?? 0.42) || (b.beside && ray.distanceToPoint(b.beside) < 0.7)) on = 'R'; // du trenger ikke sikte nøye
   }
   const before = b.held;
   b.held = THREE.MathUtils.clamp(b.held + (on ? delta / HOLD : -delta * 2.5), 0, 1);

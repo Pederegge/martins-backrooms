@@ -34,6 +34,27 @@ async function begin(how) {
 }
 
 const checks = {
+  // Lekekassen i Sandbox med håndkontroll: styrekrysset flytter, A velger og B lukker.
+  async lekekasse() {
+    const s = await begin({ mode: 'sandbox', prepare: fakePad });
+    const press = async (b, sec = 0.12) => { await s.ev((b) => { PAD.down = { [b]: true }; }, b); await s.run(sec); await s.ev(() => { PAD.down = {}; }); await s.run(0.4); };
+    const at = () => s.ev(() => ({ open: T.game.quest.chapter.box.open, at: String(T.game.quest.chapter.box.at) }));
+    await s.run(3);
+    await s.page.mouse.click(W / 2, H / 2); await s.settle();
+    await s.ev(() => { PAD.on = true; });
+    await press(4);
+    const a = await at();
+    tell(a.open, 'lekekassen: LB åpner');
+    await press(12); const b = await at();
+    await press(14); const c = await at();
+    tell(a.at !== b.at && b.at !== c.at && c.at !== 'play', 'lekekassen: styrekrysset flytter', `${a.at}, ${b.at}, ${c.at}`);
+    await s.snap('lekekasse');
+    await press(0);
+    tell((await at()).open, 'lekekassen: A velger uten å lukke');
+    await press(1);
+    tell(!(await at()).open, 'lekekassen: B lukker');
+    await s.done('lekekasse');
+  },
   // Buen i Build to survive: et kort klikk er et skudd, og du ser at du traff.
   async bue() {
     const s = await begin({ mode: 'overlev' });

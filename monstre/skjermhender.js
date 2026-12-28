@@ -5,6 +5,7 @@ import { fistAt } from './kropp.js';
 
 const TILT = 0.95;   // så mye bladet peker opp fra hånden, se sverd.js
 const LEAN = 0.3;    // så mye pistolgrepet heller, se blaster.js
+const ONE = new THREE.Vector3(1, 1, 1);
 const GRIP = 0.055;  // fra hjaltet til midten av grepet
 
 const way = (root, x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(root.quaternion);
@@ -18,7 +19,7 @@ function around(side, root, fingers, thumb, direction, up, off) {
 }
 
 // Svarer med hendene slik kropp.js vil ha dem, og bare for det som synes.
-export function screenHands({ sword, blaster }) {
+export function screenHands({ sword, blaster, carried, camera }) {
   const hands = {};
   if (sword?.root.visible && !sword.stone) {
     const { root } = sword;
@@ -26,6 +27,15 @@ export function screenHands({ sword, blaster }) {
     const direction = fingers.clone().multiplyScalar(Math.sin(TILT)).addScaledVector(thumb, Math.cos(TILT));
     const up = thumb.clone().multiplyScalar(Math.sin(TILT)).addScaledVector(fingers, -Math.cos(TILT));
     hands.R = around('R', root, fingers, thumb, direction, up, thumb.clone().multiplyScalar(-GRIP * root.scale.x));
+  }
+  if (!hands.R && carried?.visible && carried.parent) {
+    // En nøtt eller noe annet rundt: hånden ligger under, med håndflaten opp.
+    const [right, up, back] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, i));
+    const fingers = back.negate().addScaledVector(right, -0.45).normalize();
+    const thumb = right.clone().addScaledVector(fingers, -right.dot(fingers)).normalize();
+    const hand = around('R', { position: carried.position, scale: ONE }, fingers, thumb, fingers, thumb, up.multiplyScalar(-0.075));
+    hand.hold = 0.35;
+    hands.R = hand;
   }
   if (blaster?.root.visible) {
     const { root } = blaster;
