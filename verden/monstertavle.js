@@ -4,17 +4,20 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { joined } from './laasting.js';
-import { isFree, onChange, paint } from './figurer.js';
-import { MONSTERS } from './slagene.js';
+import { met, onChange, paint } from './figurer.js';
+import { ORDER, goal, unlocked } from './monsterrekke.js';
+import { nameOf } from './slagene.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
 
 const [W, H] = [1200, 880];           // punkter
 const [WIDE, HIGH] = [1.23, 0.9];      // meter
-const [EDGE, TILE, GRID] = [44, 139, 338]; // kanten, en rute, og hvor rutene begynner
-const [ACROSS, ROWS] = [8, 3];
+const [EDGE, TILE, GRID] = [46, 123, 328]; // kanten, en rute, og hvor rutene begynner
+const [ACROSS, ROWS] = [9, 3];
+const GOAL = { y: 702, h: 62 };        // stripen med det neste monsteret
 const READY = { x: 340, y: 772, w: 520, h: 84 };
 const [TOUCH, BACK] = [0.045, 0.1];   // så nær må fingeren være for å trykke, og så langt vekk før den kan trykke igjen
 const RISES = 0.5;                    // sekunder den bruker på å komme opp og forsvinne
+const GOLD = '#ffd84a';
 export const COLOURS = ['#ffd84a', '#5fd0ff', '#ff8a5c', '#8dff7a', '#ff7fd0', '#c9a2ff'];
 
 function round(pen, x, y, w, h, r, fill, stroke = null, line = 4) {
@@ -34,7 +37,7 @@ const canvasOf = (w, h) => {
 
 export class MonsterBoard {
   constructor(game, group, { x, z }, onPress) {
-    Object.assign(this, { game, onPress, up: 0, want: 0, ready: {}, stamp: '', at: { x, z }, time: 0 });
+    Object.assign(this, { game, onPress, fresh: null, up: 0, want: 0, ready: {}, stamp: '', at: { x, z }, time: 0 });
     this.root = new THREE.Group();
     this.root.position.set(x, 1.3, z);
     [this.map, this.pen] = canvasOf(W, H);
@@ -73,13 +76,13 @@ export class MonsterBoard {
     if (px > READY.x - 20 && px < READY.x + READY.w + 20 && py > READY.y - 8 && py < H) return { klar: true, x: READY.x, y: READY.y, w: READY.w, h: READY.h };
     const [c, r] = [Math.floor((px - EDGE) / TILE), Math.floor((py - GRID) / TILE)];
     if (this.mode === 'slutt' || c < 0 || r < 0 || c >= ACROSS || r >= ROWS) return null;
-    const kind = MONSTERS[r * ACROSS + c]?.[0];
+    const kind = ORDER[r * ACROSS + c]?.[0];
     return kind ? { kind, x: EDGE + c * TILE + 4, y: GRID + r * TILE + 4, w: TILE - 8, h: TILE - 8 } : null;
   }
 
   // Stedet i verden der dette monsteret er på skjermen, så apene kan peke på det.
   placeOf(kind) {
-    const i = Math.max(0, MONSTERS.findIndex(([k]) => k === kind));
+    const i = Math.max(0, ORDER.findIndex(([k]) => k === kind));
     return new THREE.Vector3(((EDGE + (i % ACROSS + 0.5) * TILE) / W - 0.5) * WIDE, (0.5 - (GRID + (Math.floor(i / ACROSS) + 0.5) * TILE) / H) * HIGH, 0).applyQuaternion(this.root.quaternion).add(this.root.position);
   }
 
@@ -162,7 +165,7 @@ export class MonsterBoard {
   // Tegnes bare når noe er nytt.
   draw(hunt, me) {
     const all = hunt.all;
-    const stamp = [this.mode, hunt.round, ...all.map((p) => `${p.id}${p.kind}${p.ready}${p.monster}${this.mode === 'slutt' ? p.score : ''}`)].join('|');
+    const stamp = [this.mode, goal()?.done, hunt.round, ...all.map((p) => `${p.id}${p.kind}${p.ready}${p.monster}${this.mode === 'slutt' ? p.score : ''}`)].join('|');
     if (stamp === this.stamp) return;
     this.stamp = stamp;
     const { pen } = this;
@@ -188,17 +191,40 @@ export class MonsterBoard {
       write(pen, p.monster ? 'MONSTER' : 'HIDES', x + w / 2, y + 206, 27, p.monster ? BAD : ON, { align: 'center', weight: 800 });
       if (p.ready) this.check(x + w - 30, y + 58, colour);
     });
-    MONSTERS.forEach(([kind], i) => {
+    const next = goal();
+    ORDER.forEach(([kind], i) => {
       const [x, y, s] = [EDGE + (i % ACROSS) * TILE + 4, GRID + Math.floor(i / ACROSS) * TILE + 4, TILE - 8];
       const who = all.filter((p) => p.kind === kind);
       const own = mine?.kind === kind;
-      round(pen, x, y, s, s, 12, own ? '#3a3414' : '#101614', own ? '#ffffff' : who.length ? COLOURS[all.indexOf(who[0]) % COLOURS.length] : '#26302c', own ? 6 : who.length ? 5 : 3);
-      paint(pen, kind, x + 5, y + 5, s - 10, { open: isFree(kind) });
+      const wanted = next?.kind === kind || next?.as === kind; // det neste, og det du må være for å få det
+      round(pen, x, y, s, s, 12, own ? '#3a3414' : next?.kind === kind ? '#8a7434' : '#101614', own ? '#ffffff' : who.length ? COLOURS[all.indexOf(who[0]) % COLOURS.length] : wanted ? GOLD : '#26302c', own ? 6 : who.length || wanted ? 5 : 3);
+      paint(pen, kind, x + 5, y + 5, s - 10, { open: met(kind) });
+      if (next?.kind === kind || this.fresh === kind) this.tag(this.fresh === kind ? 'NEW' : 'NEXT', x + s / 2, y + 14);
       who.forEach((p, n) => { pen.beginPath(); pen.fillStyle = COLOURS[all.indexOf(p) % COLOURS.length]; pen.arc(x + 16 + n * 24, y + s - 16, 10, 0, 7); pen.fill(); });
     });
+    this.next(next);
     const can = mine?.kind && !mine.ready;
     round(pen, READY.x, READY.y, READY.w, READY.h, 18, can ? '#1d6b41' : '#141a18', can ? ON : DIM, 5);
     write(pen, mine?.ready ? 'WAITING FOR THE OTHERS' : mine?.kind ? 'READY!' : 'PICK ONE', W / 2, READY.y + READY.h / 2 + 2, mine?.ready ? 34 : 46, can ? '#ffffff' : '#7d8a84', { align: 'center', weight: 800 });
+  }
+
+  tag(words, x, y) {
+    round(this.pen, x - 38, y - 13, 76, 26, 8, GOLD);
+    write(this.pen, words, x, y + 1, 20, '#1a1406', { align: 'center', weight: 800 });
+  }
+
+  // Stripen under monstrene: hvem som er den neste, hva som skal til, og hvor langt du er kommet.
+  next(goal) {
+    const { pen } = this;
+    const { y, h } = GOAL;
+    const middle = y + h / 2 + 1;
+    round(pen, EDGE, y, W - 2 * EDGE, h, 14, '#17140a', GOLD, 3);
+    if (!goal) { write(pen, `ALL ${unlocked()} MONSTERS UNLOCKED!`, W / 2, middle, 34, GOLD, { align: 'center', weight: 800 }); return; }
+    round(pen, EDGE + 8, y + 5, h - 10, h - 10, 10, '#8a7434');
+    paint(pen, goal.kind, EDGE + 8, y + 5, h - 10, { open: false });
+    write(pen, goal.name, EDGE + 76, middle, 32, GOLD, { weight: 800, room: 240 });
+    write(pen, `${goal.words}${goal.as ? ` as ${nameOf(goal.as)}` : ''}`.toUpperCase(), EDGE + 332, middle, 28, '#ffffff', { weight: 700, room: 610 });
+    write(pen, `${goal.done}/${goal.need}`, W - EDGE - 20, middle, 40, GOLD, { align: 'right', weight: 800 });
   }
 
   winners(table, me, all) {

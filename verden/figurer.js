@@ -48,7 +48,7 @@ export const giftOf = (id) => powerOf(id)?.name ?? ({ [FAST.speed]: 'FAST' })[bo
 
 export const FIGURES = [
   ...[...APES, ...PALS].map((id) => ({ id, name: NAMES[id], side: 'good', pal: PALS.includes(id) })),
-  ...[...MONSTERS, ['bamsejeger', 'ROTTEN TEDDY']].map(([id, name]) => ({ id, name, side: 'bad' })),
+  ...MONSTERS.map(([id, name]) => ({ id, name, side: 'bad' })),
 ];
 const figureOf = (id) => FIGURES.find((f) => f.id === id);
 

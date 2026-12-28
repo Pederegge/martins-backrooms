@@ -125,7 +125,7 @@ export class FigureWall {
     const { game } = this;
     if (!this.open(id)) {
       game.flat?.('klikk', 0.5);
-      game.say(`LOCKED\n${hintOf(id)}`, 3);
+      game.say(`LOCKED\n${hintOf(id)}${side === 'bad' ? '\nor Be the monster' : ''}`, 3);
       return;
     }
     game.sound.once('knapp');
