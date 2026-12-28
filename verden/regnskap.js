@@ -16,7 +16,8 @@ import { THEMES } from './tema.js';
 import { PACKS, SHELF, goodOf } from './varer.js';
 
 const [W, H] = [1024, 1024];
-const WIDE = 1.5;                       // meter
+const WIDE = 1.3;                       // meter
+const BELOW = [0.03, 0.2];              // så langt under øynene midten av den henger, på skjermen og i brillene
 const [AWAY, CLOSE] = [1.9, 1.3];       // så langt foran deg den henger i brillene, og på skjermen
 const [TURNED, SWING] = [0.7, 2.5];     // snur du deg mer enn dette, i radianer, kommer den etter
 const [LEVEL, DOWN] = [0.12, 0.8];      // ser du mer ned enn dette, kommer den etter, men aldri lenger ned enn hit
@@ -125,17 +126,14 @@ export function partsOf({ key, rounds, parts }) {
   return lines.filter(([, n]) => n > 0).map(([name, n]) => ({ name, count: n, plus: true }));
 }
 
-// Linjene for en bane. leg er det du gjorde der, se oppgaver.js.
-export function linesOf({ from, points, nuggets, done = 0, time }) {
+// Linjene for en bane: gullet og tiden. Alt annet du fikk poeng for, står samlet i LEVEL POINTS under, så det er lite å lese.
+export function linesOf({ from, nuggets, time }) {
   const from2 = Object.keys(SECRETS).filter((key) => SECRETS[key].from === from && NUGGETS[key] && foundIn(key));
   const places = [from, ...from2].filter((key) => NUGGETS[key]);
   const gold = nuggets * EXTRAS.nugget;
   const lines = [];
   if (places.length) lines.push({ name: 'GOLD NUGGETS', count: places.reduce((n, key) => n + foundIn(key), 0), of: places.reduce((n, key) => n + NUGGETS[key], 0), gives: gold });
   lines.push({ name: 'TIME', count: Math.floor(time), clock: true });
-  if (done > 0) lines.push({ name: 'LEVEL DONE', count: done, plus: true }); // like mye på hver bane, og mer på de høyere gradene
-  const rest = points - done - (places.length ? gold : 0);
-  if (rest > 0) lines.push({ name: 'BATTLES AND MORE', count: rest, plus: true });
   return lines;
 }
 
@@ -193,7 +191,7 @@ export class Tally {
     const nod = game.inVR ? clamp(Math.asin(clamp(game.forward.y / game.forward.length(), -1, 1)) + LEVEL, -DOWN, 0) : 0;
     this.nod = this.nod === undefined ? nod : THREE.MathUtils.damp(this.nod, nod, SWING, delta);
     const out = away * Math.cos(this.nod);
-    mesh.position.set(this.at.x + Math.sin(this.way) * out, this.at.y - 0.03 + away * Math.sin(this.nod), this.at.z + Math.cos(this.way) * out);
+    mesh.position.set(this.at.x + Math.sin(this.way) * out, this.at.y - BELOW[Number(game.inVR)] + away * Math.sin(this.nod), this.at.z + Math.cos(this.way) * out);
     mesh.rotation.set(this.nod, this.way + Math.PI, 0, 'YXZ');
   }
 
@@ -264,7 +262,7 @@ export class Tally {
     lines.forEach((line, i) => {
       const t = (time - FIRST - i * APART) / COUNTS;
       if (t <= 0) return;
-      const y = 236 + i * (lines.length > 4 ? 62 : 74);
+      const y = lines.length < 3 ? 290 + i * 120 : 236 + i * (lines.length > 4 ? 62 : 74);
       const n = Math.round(line.count * smooth(clamp(t, 0, 1)));
       this.words(line.name, 70, y, 46, CREAM, 'left', 510);
       const gives = line.gives > 0;
