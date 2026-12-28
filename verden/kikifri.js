@@ -17,13 +17,13 @@ const EMBRACE = { long: 7, still: true, go(f) {
   const { game } = f;
   const { x, z, forward } = f.start;
   // Du ser mot henne der hun landet, og alle begynner der de er.
-  const turn = Math.atan2(f.from.x - x, f.from.z - z);
+  const turn = Math.atan2(f.landed.x - x, f.landed.z - z);
   const [s, c] = [Math.sin(turn), Math.cos(turn)];
-  f.runs = Math.max(NEAR + 0.5, Math.hypot(f.from.x - x, f.from.z - z));
+  f.runs = Math.max(NEAR + 0.5, Math.hypot(f.landed.x - x, f.landed.z - z));
   f.spot = (side, ahead) => ({ x: x + side * c + ahead * s, z: z - side * s + ahead * c });
   f.stand(x, z, f.spot(0, 5), -0.05);
   f.raise(game.bane.groundAt(x, z) + 0.82);
-  f.kiki = f.hero({ ...f.from, heading: turn + Math.PI, who: KIKI, light: WARM });
+  f.kiki = f.hero({ ...f.landed, heading: turn + Math.PI, who: KIKI, light: WARM });
   const mates = game.quest.friends?.mates ?? [];
   const come = (id, who, side) => {
     const mate = mates.find((m) => m.id === id);
@@ -67,7 +67,7 @@ export class FreedFilm extends Cuts {
   // from er stedet hun landet, se ofring.js. Etterpå står de rundt deg der filmen slapp dem.
   constructor(game, from, done) {
     super(game, [EMBRACE], () => { this.around(); done(); }, { clear: true });
-    this.from = from;
+    this.landed = from;
     this.foes = (game.monsters ?? []).filter((m) => m.root.visible); // de er borte fra bildet så lenge, men de er ikke slått
     game.sound.prepare('sjimp-glad', 'kroppsfall');
   }

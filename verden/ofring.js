@@ -381,7 +381,7 @@ export class Offering {
     this.noise('sjimp-skrik', this.cage.position, { level: 1.6, rate: 1.15, reach: 12 });
     const left = this.anchors.length - this.cut;
     if (left) { game.say(left === 2 ? '2 chains left!' : '1 chain left!', 2.5); return; }
-    Object.assign(this, { phase: 'faller', held: 0 });
+    Object.assign(this, { phase: 'faller', held: 0, say: 0 });
   }
 
   update(delta) {
