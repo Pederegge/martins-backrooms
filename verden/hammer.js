@@ -2,7 +2,7 @@
 // På skjermen klikker du for å ta den og for å slå. Holder du den når du går gjennom en portal, blir den med deg, og der virker den på fiendene.
 // Slipper du den i lobbyen og går ut, henger den på veggen igjen.
 import * as THREE from 'three';
-import { CELL, HEIGHT, LOBBY } from './bane.js';
+import { CELL, LOBBY, LOFT } from './bane.js';
 import { fistAt } from '../monstre/kropp.js';
 
 const GRAB = 0.5;      // så nær skaftet må hånden være, i meter
@@ -245,7 +245,7 @@ export class BanHammer {
     const flat = (t, normal) => { if (t >= 0 && t <= far && (!best || t < best.t)) best = { t, normal }; };
     const low = this.roams ? this.bane.groundAt?.(from.x, from.z) ?? 0 : 0;
     if (way.y < -0.01) flat(Math.max(0, (low - from.y) / way.y), new THREE.Vector3(0, 1, 0));
-    if (way.y > 0.01 && !this.roams) flat(Math.max(0, (HEIGHT - from.y) / way.y), new THREE.Vector3(0, -1, 0));
+    if (way.y > 0.01 && !this.roams) flat(Math.max(0, (LOFT - from.y) / way.y), new THREE.Vector3(0, -1, 0));
     for (const axis of ['x', 'z']) {
       const w = way[axis];
       if (Math.abs(w) < 0.01) continue;

@@ -12,7 +12,7 @@ import { NUGGETS, SECRETS } from './skjult.js';
 import { foundIn } from './nuggets.js';
 import { EXTRAS } from './satser.js';
 import { LISTS } from './toppliste.js';
-import { GOODS } from './varer.js';
+import { PACKS, SHELF, goodOf } from './varer.js';
 
 const [W, H] = [1024, 1024];
 const WIDE = 1.5;                       // meter
@@ -72,9 +72,19 @@ export function board(pen, w, h) {
   pen.stroke();
 }
 
-// Bildene av varene, de samme som på hylla i butikken.
-export const icons = () => Object.assign(new Image(), { src: new URL('bilder/butikk-2.webp', import.meta.url).href });
+// Bildene av varene: de som selges for seg, og de som hører til en pakke.
+const picture = (name) => Object.assign(new Image(), { src: new URL(`bilder/${name}.webp`, import.meta.url).href });
+export const icons = () => ({ shelf: picture('butikk-2'), packs: picture('pakker'), get complete() { return this.shelf.complete && this.packs.complete; } });
 const [ACROSS, TILE] = [5, 192];
+const COLUMN = { pack: 0, suit: 1, hat: 1, blade: 2, trail: 3, build: 4 }; // i pakker.webp har hver pakke sin rad
+
+// Bildet av en vare, og hvor det er på arket.
+export function tileOf({ shelf, packs }, good) {
+  const row = PACKS.findIndex((p) => p.id === (good.pack ?? good.id));
+  const at = SHELF.indexOf(good);
+  const [sheet, x, y] = row >= 0 ? [packs, COLUMN[good.slot], row] : [shelf, at % ACROSS, Math.floor(at / ACROSS)];
+  return (row >= 0 || at >= 0) && sheet.complete && sheet.naturalWidth ? [sheet, x * TILE, y * TILE, TILE, TILE] : null;
+}
 
 // Navnet på modusen, og hvordan det gikk.
 export function titleOf({ key, row, rounds }) {
@@ -87,12 +97,12 @@ export function titleOf({ key, row, rounds }) {
 export function goal(pen, sum, t, { x, y, wide, icons: shop }) {
   const good = sum.now ?? sum.next;
   if (!good) return;
-  const at = GOODS.findIndex((g) => g.id === good.id);
+  const tile = tileOf(shop, goodOf(good.id));
   const have = Math.min(good.price, sum.total - sum.points + Math.round(sum.points * t));
   const enough = have >= good.price;
   pen.fillStyle = '#0c1a10';
   pen.beginPath(); pen.roundRect(x, y, 170, 170, 26); pen.fill();
-  if (shop.complete && shop.naturalWidth && Math.floor(at / ACROSS) * TILE < shop.naturalHeight) pen.drawImage(shop, (at % ACROSS) * TILE, Math.floor(at / ACROSS) * TILE, TILE, TILE, x + 6, y + 6, 158, 158);
+  if (tile) pen.drawImage(...tile, x + 6, y + 6, 158, 158);
   const left = x + 200;
   const long = wide - 200;
   words(pen, good.name.toUpperCase(), left, y + 28, 44, enough ? LEAF : CREAM, 'left', long - 210);
