@@ -189,11 +189,11 @@ async function build(bane, renderer, [ox, oz]) {
   group.add(flames);
 
   // Portalen hjem.
-  const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
+  const set = { portal: opening({ to: ['martins-kart'] }), rays: rays(), specks: specks(), pool: pool() };
   const home = bane.things.find((t) => t.type === 'portal');
   const [px, pz] = [(home.x + 0.5) * CELL, (home.y + 0.5) * CELL];
   const { rgb } = LAMP_COLOURS[home.colour];
-  const door = look.billboards([{ place: [px, 1.3, pz, 0.4], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
+  const door = look.billboards([{ place: [px, 1.3, pz, set.portal.seed(home.to)], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
   const halo = shineAround([px, 1.3, pz], 0.02, rgb, set);
   for (const m of [door, ...halo.children]) m.renderOrder = 12;
   group.add(door, halo);

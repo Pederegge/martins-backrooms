@@ -1,9 +1,11 @@
 // Spillerens egen kropp. Den følger hodet, og armene følger kontrollerne i VR.
 import * as THREE from 'three';
 import { Figure } from './figur.js';
-import { Alive } from './liv.js';
+import { MARKS, mark } from './kjennetegn.js';
+import { Alive, faceOf } from './liv.js';
 import { grow } from './pels.js';
 import { Strokes } from './svommetak.js';
+import { chosenApe } from './valgt.js';
 
 const HIDDEN = 'Hodet';       // delen man ellers ville sett innsiden av
 const LONGEST = 2.3;          // så mye kan armene strekke seg for å nå fram til kontrolleren
@@ -15,6 +17,8 @@ const SWAYS = 0.5;            // og så mye den slenger etter i tillegg
 const SHRUG = [0.22, 0.16];   // så mye vris og heises skulderen som bærer, i radianer
 const HANGS = 0.45;           // så mye av hellingen på tauet kroppen følger når du svinger
 const SLIM = 0.068;           // tykkere enn dette får ikke armene være når du ser dem selv, i meter fra midten. Ellers dekker de synet
+
+const OVER = 0.009;           // teip og armbånd ligger så mye utenpå armene
 
 const homes = new WeakMap(); // hvordan beina står i ro. Filen deles, så dette leses bare én gang
 
@@ -153,10 +157,14 @@ export function thinned(geometry, { bones, boneInverses }, { arm, hand = Infinit
 
 export class PlayerBody {
   // guest er en venn som er med over nett. Da synes hodet, og delene er sydd sammen så den er lett å tegne.
-  constructor(file, light, { guest = false, legs = false } = {}) {
+  // ape er hvem kroppen er. Uten er det den du har valgt.
+  constructor(file, light, { guest = false, legs = false, ape = chosenApe() } = {}) {
     const without = legs ? 'Stubb' : 'Bein';
     this.figure = new Figure(file, light, { own: true, whole: guest && ((name) => !name.startsWith(without)) });
     this.figure.uniforms.uFur.value = 1;
+    this.ape = ape;
+    faceOf(this.figure, ape);
+    mark(this.figure, ape, legs);
     grow(this.figure);
     this.alive = new Alive(this.figure); // ansiktet ser du bare i speil
     this.root = this.figure.root;
@@ -189,7 +197,7 @@ export class PlayerBody {
     for (const mesh of this.figure.meshes) {
       const { geometry, skeleton } = mesh;
       if (!skeleton || !geometry.attributes.skinIndex) continue;
-      if (!done.has(geometry)) done.set(geometry, this.thinner(geometry, skeleton));
+      if (!done.has(geometry)) done.set(geometry, this.thinner(geometry, skeleton, SLIM + (mesh.name === MARKS ? OVER : 0)));
       const thin = done.get(geometry);
       if (thin) mesh.geometry = thin;
     }
@@ -197,8 +205,8 @@ export class PlayerBody {
   }
 
   // En kopi av nettet der armene er trukket inn mot midten, eller null når de er tynne nok.
-  thinner(geometry, skeleton) {
-    const made = thinned(geometry, skeleton, { arm: SLIM });
+  thinner(geometry, skeleton, arm) {
+    const made = thinned(geometry, skeleton, { arm });
     if (made) this.arms.push(made);
     return made?.geometry ?? null;
   }
@@ -240,6 +248,7 @@ export class PlayerBody {
   get legs() { return this.whole; }
   set legs(on) {
     this.whole = on;
+    mark(this.figure, this.ape, on);
     for (const m of this.figure.meshes) {
       if (m.name.startsWith('Bein')) m.visible = on;
       if (m.name.startsWith('Stubber')) m.visible = !on;

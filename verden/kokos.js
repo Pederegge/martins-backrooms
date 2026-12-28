@@ -47,9 +47,11 @@ const ABOVE = 7;           // så høyt over blinken går tauet
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
 
-// Skytebanen er et valg ved siden av kastingen, se skytebane.js.
+// Skytebanen og mesterskapet er valg ved siden av kastingen, se skytebane.js og mesterskap.js.
 export async function map() {
-  return choice('kokos', 'play') === 'range' ? (await import('./skytebane.js')).map() : deck();
+  const play = choice('kokos', 'play');
+  if (play === 'throw') return deck();
+  return (play === 'cup' ? await import('./mesterskap.js') : await import('./skytebane.js')).map();
 }
 
 function deck() {
@@ -255,8 +257,8 @@ const CREAM = [2.1, 1.85, 1.45];
 const BLUE = [0.3, 0.8, 1.9];
 const GOLD = [2.6, 1.7, 0.3];
 // Tallet på skiva er det den er verdt. Hver rad i et siffer er tre ruter, og 4, 2 og 1 er rutene fra venstre.
-const DIGITS = { 0: '75557', 1: '26227', 2: '71747', 5: '74717' };
-function number(pile, value, cell, z) {
+const DIGITS = { 0: '75557', 1: '26227', 2: '71747', 3: '71717', 5: '74717' };
+export function number(pile, value, cell, z) {
   const text = String(value);
   const left = -(text.length * 4 - 1) / 2;
   for (const [grow, tint, out] of [[0.4, [0.05, 0.03, 0.02], 0], [0, [3, 2.9, 2.6], 0.006]]) {

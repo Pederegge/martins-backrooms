@@ -94,7 +94,7 @@ export class Standing {
     }
     const top = rows[0].score;
     const alone = top > 0 && rows.filter((r) => r.score === top).length === 1;
-    const tight = each < 200 && list.some((r) => r.score > 9); // to siffer ved siden av navnet får ikke plass
+    const tight = each < 200 ? list.some((r) => r.score > 9) : each < 260 && list.some((r) => r.score > 99); // så mange siffer ved siden av navnet får ikke plass
     for (const r of list) {
       const leads = alone && r.score === top;
       const lit = this.lit.get(r.id) > 0;

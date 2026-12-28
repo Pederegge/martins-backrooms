@@ -160,7 +160,7 @@ export async function finish(bane, renderer, group, { mood, fog, sky = true, upd
   boards(bane, group);
   for (const t of bane.things.filter((o) => o.type === 'portal')) {
     const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
-    group.add(standing([x, bane.topAt(x, z), z], LAMP_COLOURS[t.colour].rgb.map((c, i) => c * [0.42, 0.34, 0.2][i]))); // mot en lys himmel blir den ellers bare hvit
+    group.add(standing([x, bane.topAt(x, z), z], LAMP_COLOURS[t.colour].rgb.map((c, i) => c * [0.42, 0.34, 0.2][i]), t.to)); // mot en lys himmel blir den ellers bare hvit
   }
   if (sky) group.add(skyDome(shared.uNoise));
   const puffs = new Puffs(shared.uNoise, 40, [0.8, 0.78, 0.74]);

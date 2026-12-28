@@ -3,6 +3,7 @@
 // Mellom bølge 2 og 3 kommer en boss med en blaster. I bølge 3 skal Kiki ned, og da går alarmen og vaktene strømmer til.
 // Etter bølge 4 kommer den siste, store kampen: Pip hacker seg inn mens dere andre holder fiendene unna, se hacking.js, og så brytes illusjonen, se illusjonsfilm.js.
 // Bak den er romskipet du har vært i hele tiden. Vennene dine er med hele veien, og monstrene går etter dem også, se venner.js.
+import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
@@ -13,6 +14,8 @@ import { Headsman } from './boddel.js';
 import { Hack } from './hacking.js';
 import { IllusionFilm } from './illusjonsfilm.js';
 import { fetchReel } from './kino.js';
+import { loaded, piece } from './teknikk.js';
+import { readySwordParts } from '../monstre/sverd.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 // prize er det som ligger igjen etterpå. Etter bølge 2 er det ingenting, for der kommer bossen med blasteren rett etter.
@@ -49,6 +52,18 @@ const HASTE = { pause: 0.6, together: 2, rush: 0.7 }; // og så hissige er de da
 const SPARES = 2;
 const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
 
+// Det som dukker opp midt i kampen. Det ligger her usynlig fra starten, så det er bygget og kjent for skjermkortet når det trengs. Ellers rykker bildet.
+function readyStock({ group, game }) {
+  const stock = new THREE.Group();
+  stock.visible = false;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 4, height: 4 })), fog: false }));
+  stock.add(...readySwordParts(), screen);
+  // Et liv, og maskinen til Pip, se hacking.js. De kan ikke gjøres klare før formene er lastet ned.
+  for (const [file, name] of [['teknikk', 'ampulle'], ['kontroll', 'datamaskin']]) loaded(file, game.renderer).then(() => stock.add(piece(file, name))).catch(() => {});
+  group.add(stock);
+  return stock;
+}
+
 export class Fight {
   // cut er hvor mange av kjettingene til Kiki som er av.
   // Med wave er de første bølgene alt slått, og sverdet er ditt. owed sier at delen etter den siste av dem ligger igjen, og friends er de som er med.
@@ -77,6 +92,7 @@ export class Fight {
     if (hasMax() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
     this.offering = free ? null : new Offering(this, { cut, out: wave >= RESCUE || cut > 0 });
     this.headsman = quest.game.world.arena && !quest.single && !wave ? new Headsman(this) : null;
+    this.stock = readyStock(quest);
     this.kept = null;          // det som lagres, så du kan gå ut og fortsette etter den siste bølgen du slo
     if (wave) this.keep(owed);
     const prize = owed && WAVES[wave - 1]?.prize;
@@ -362,6 +378,7 @@ export class Fight {
     this.gone = true;
     this.quest.game.finding = false;
     if (this.quest.game.onBlock === this.block) this.quest.game.onBlock = null;
+    this.stock.removeFromParent();
     this.max?.dispose();
     this.offering?.dispose();
     this.headsman?.dispose();

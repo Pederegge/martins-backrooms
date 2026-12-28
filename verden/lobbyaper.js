@@ -16,7 +16,7 @@ import { between, gap, pick } from './smaatt.js';
 
 const PALS = [
   { id: 'en', size: 1.02, fond: 1, likes: { beat: 2, tumble: 1.5, wander: 0.6 }, looks: { mandrill: 'Rumba' }, at: [3.3, 6.6], arm: 0.72 },
-  { id: 'to', size: 0.84, fond: 1.6, likes: { hop: 2.5, tumble: 2, sit: 0.5, wander: 0.6 }, looks: { saki: 'Saki' }, at: [1.7, 9.9], arm: 0.55 },
+  { id: 'to', size: 0.84, fond: 1.6, likes: { hop: 2.5, tumble: 2, sit: 0.5, wander: 0.6 }, looks: { saki: 'Saki' }, at: [0.9, 8.6], arm: 0.55 },
 ]; // looks er slaget og navnet, de samme som i medspillere.js, så du kjenner dem igjen i modusene. arm er hvor ofte de treffer kurven
 const EDGE = { x: [-2.15, 4.45], z: [0.55, 11.4] };
 const WALK = 1.6;
@@ -447,7 +447,7 @@ export class Pals {
     return this.outside(spots.sort((a, b) => gap(a, p) - gap(b, p))[0]);
   }
 
-  shootFrom() { return this.outside(V(HOOP.x - between(1, 1.35), 0, HOOP.z + pick([-1, 1]) * between(0.75, 1.15))); }
+  shootFrom() { return this.outside(V(HOOP.x - between(1, 1.35), 0, HOOP.z + between(0.4, 1.1))); }
 
   // --- Hattene ---
 

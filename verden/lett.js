@@ -22,6 +22,14 @@ export const TITAN = 14;       // sekunder før titanen begynner å lete etter d
 export const GLANCE = 0.9;       // hvor fort titanen oppdager deg. Halvparten er dobbelt så snilt
 export const GUARDS = 6;       // så mange vakter går runder på øya, den siste på stranden utenfor porten
 export const HUNT = 6;         // sekunder du må holde deg skjult på øya før de slutter å lete etter deg
+// Nøklene på øya. Vakten mister nøkkelen selv når du er tatt så mange ganger, eller har lett så mange sekunder, uten å få den.
+// slow er farten på runden til en vakt med nøkkel, og stands hvor mye lenger den står på hjørnene.
+export const KEYHELP = {
+  easy: { caught: 1, after: 30, slow: 0.6, stands: 2 },
+  medium: { caught: 1, after: 35, slow: 0.7, stands: 1.7 },
+  hard: { caught: 4, after: 150, slow: 1, stands: 1 },
+  legend: { caught: 6, after: 200, slow: 1, stands: 1 },
+};
 export const RELIEF = 40;      // sekunder før en ny vakt tar over runden til en du har felt
 export const SEEN = 0.7;        // hvor fort du blir oppdaget på øya. Halvparten er dobbelt så snilt
 export const HEAD = 4;         // så mange raketter tåler hodet til blekkspruten når alle armene er skutt av. En rakett tar to armer
@@ -126,6 +134,10 @@ export const COCONUTS = {
   power: 2.1, slowest: 10, fastest: 19, mouse: 21, // fart i meter i sekundet
   first: 420, par: 180,        // poengene de andre sikter mot før de vet hvor god du er, og det minste
 };
+
+// Mesterskapet på skytebanen: våpnene i rundene, sekunder per runde, før den første, mellom dem og før du kan spille igjen, og hvor lenge vi venter på apene.
+// moves er runden da alle blinkene begynner å gli, slide hvor langt, rest pausen mellom skuddene til apene, og par det minste de sikter mot til sammen.
+export const CUP = { apes: 3, rounds: ['nuts', 'ammo', 'spears', 'bow', 'bazooka'], time: 25, arrives: 6, pause: 5, shows: 6, late: 7, moves: 2, slide: 0.8, rest: [1, 2], par: 700 };
 
 // Be a thing. I hver runde er du enten en ting som gjemmer seg, eller den som leter. Resten av apene gjør det motsatte, eller er med deg.
 // seekers er hvor mange aper som leter mens du gjemmer deg, hiders hvor mange som gjemmer seg mens du leter, head sekunder til å gjemme seg,

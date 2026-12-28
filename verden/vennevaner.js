@@ -9,7 +9,7 @@ import { SITS } from './toppkrok.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
-const STAYS = new Set(['drumming', 'roast', 'brew', 'tinker', 'scope', 'handstand', 'dance', 'raise', 'lamp', 'munch', 'sip', 'startle', 'shrug', 'point', 'sulk', 'soften', 'nods', 'chill', 'lean', 'taunt', 'scheme', 'clash']); // dem går den ikke fra selv om du kommer nær
+const STAYS = new Set(['drumming', 'roast', 'brew', 'tinker', 'scope', 'handstand', 'dance', 'raise', 'lamp', 'munch', 'sip', 'startle', 'shrug', 'point', 'sulk', 'soften', 'nods', 'chill', 'lean', 'taunt', 'scheme', 'clash', 'kiss']); // dem går den ikke fra selv om du kommer nær
 const HELD = new Set(['settle', 'snooze', 'upon']);
 // Trommeslagene i en takt på fire: når, hvilken hånd, og hvor hardt.
 const GROOVE = [[0, 1, 0.75], [1.5, -1, 0.3], [2, 1, 0.5], [3, -1, 0.4], [3.5, 1, 0.3]];
