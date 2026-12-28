@@ -1,6 +1,7 @@
-// Etter den siste bølgen: Pip ser at noe ikke stemmer, og løper bort til datamaskinen som styrer rommet.
-// Du, Bo og Kiki holder fiendene unna mens Pip hacker, i tre omganger. For hver omgang flimrer himmelen mer. Når Pip er inne, blir fiendene borte, for de var aldri ekte.
-// Blir Pip slått over ende, stopper hackingen et øyeblikk, men den kan aldri mislykkes.
+// Den siste, store kampen: Pip ser at noe ikke stemmer, og løper bort til datamaskinen som styrer rommet.
+// Du, Bo og Kiki holder vaktene unna mens Pip hacker, i tre omganger som blir lengre og verre. For hver omgang ryker mer av illusjonen, og til slutt går alarmen og bøddelen er tilbake.
+// Når Pip er inne, blir alle borte, for de var aldri ekte.
+// Blir Pip slått over ende, stopper hackingen og går litt tilbake, men den kan aldri mislykkes.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { BAD, DIM, ON, blank, piece, write } from './teknikk.js';
@@ -10,12 +11,18 @@ import { CALM } from '../monstre/flokk.js';
 const PLACE = { x: 33, z: 18.02 };             // inntil muren, midt imot der du kom inn
 const DESK = { x: 32.75, z: 19.02 };           // der Pip står
 const RISES = 1.6;                             // sekunder den bruker på å komme opp av sanden
-const TYPES = 8;                               // så lenge hacker Pip i hver omgang
+const TYPES = [14, 18, 24];                    // så lenge hacker Pip i hver omgang
+const SLIPS = 2.5;                             // og så mye går tapt når Pip blir slått over ende
+const BEGINS = 4.2;                            // sekunder før de første kommer, så Pip rekker å si hva som skal skje
 const LATE = 12;                               // kommer Pip ikke fram, går det likevel etter så lenge
-const HUNTS = [3, 6];                          // sekunder mellom hver gang en av dem går etter Pip
-// Hvem som kommer i hver omgang. De er lette, for nå er det mye å passe på.
-const ROUNDS = [['liten', 'vanlig', 'kryper'], ['kriger', 'liten', 'kryper'], ['kriger', 'vanlig', 'liten', 'kriger']];
-const MOST = 3;
+const HUNTS = [2, 4];                          // sekunder mellom hver gang en av dem går etter Pip
+// Hvem som kommer i hver omgang, og hva som ryker når den er ferdig. Blir det tomt før Pip er ferdig, kommer det en vakt til.
+const ROUNDS = [['vakt', 'vakt', 'liten', 'vakt'], ['vakt', 'kriger', 'vakt', 'kryper', 'skjold'], ['boddel', 'vakt', 'vakt', 'kriger', 'vakt', 'liten']];
+const PARTS = ['SKY', 'WALLS', 'SAND'];
+const TORN = [0, 0.16, 0.34, 0.5];             // så mye av himmelen er borte etter hver omgang, fra 0 til 1
+const [MOST, KEPT] = [3, 2];                   // så mange er oppe samtidig, og så mange i køen blir med til neste omgang
+const MERCY = 3;                               // for hvert liv du mister, kommer det én færre, til det er så få igjen
+const EMPTY = 2.5;                             // sekunder det er tomt før det kommer en vakt til
 const PACE = { pause: 0.8, windup: 1.15, steady: 1 };
 const FLICKERS = 1.1;                          // så lenge varer hvert flimmer
 const [W, H] = [512, 358];
@@ -26,7 +33,7 @@ export class Hack {
   constructor(fight) {
     const { quest, friends } = fight;
     const { game } = quest;
-    Object.assign(this, { fight, game, friends, time: 0, round: 0, typed: 0, late: 0, tick: 0, wait: 4, shook: 9, shown: '', done: false, desk: DESK });
+    Object.assign(this, { fight, game, friends, time: 0, round: 0, typed: 0, late: 0, tick: 0, wait: 4, falls: 0, calm: 0, shook: 9, shown: '', done: false, desk: DESK });
     const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
     this.pen = canvas.getContext('2d');
     this.map = new THREE.CanvasTexture(canvas);
@@ -48,8 +55,11 @@ export class Hack {
     game.world.arena?.crater(PLACE.x, PLACE.z + 0.5, 1);
     friends.post = (mate) => this.post(mate);
     this.pip?.cry('sjimp-rop', 1.6);
-    game.say('Pip hacks this place.\nProtect Pip!', 4.5);
-    this.send();
+    game.say('“This place is fake.\nI can break it!”', 3.8, 'pip');
+    const [x, z] = [PLACE.x - 2.6, PLACE.z + 3.4];
+    game.offerBazooka?.(V(x, game.bane.groundAt(x, z), z));
+    game.sound.shine('stor', 60);
+    this.back = BEGINS;
   }
 
   noise(name, y, more) { this.game.sound.from(name, [PLACE.x, y, PLACE.z + 0.4], more); }
@@ -66,15 +76,22 @@ export class Hack {
   // Slipper løs fiendene i denne omgangen.
   send() {
     const { game } = this;
-    const kinds = ROUNDS[this.round];
-    if (!this.sent) game.wave(kinds.length, kinds, MOST); else game.queue.push(...kinds);
+    const { falls, round } = this;
+    const can = game.monsters.some((m) => m.boss && m.figures.boddel);
+    const all = ROUNDS[round].map((k) => (k === 'boddel' && !can ? 'kjempe' : k));
+    const kinds = all.slice(0, Math.max(MERCY, all.length - falls));
+    const most = falls > 1 ? MOST - 1 : MOST;
+    if (!this.sent) game.wave(kinds.length, kinds, most); else game.queue.splice(0, Infinity, ...kinds, ...game.queue.slice(0, KEPT));
     this.sent = true;
-    if (game.crowd) game.crowd.pace = { ...CALM, ...PACE };
+    this.big = round === ROUNDS.length - 1;    // den store er på vei, og han skal rett mot Pip
+    if (game.crowd) game.crowd.pace = { ...CALM, ...PACE, pause: PACE.pause + 0.3 * Math.min(3, falls), windup: PACE.windup + 0.1 * Math.min(3, falls) };
+    this.fight.alarm(round > 0);
     game.sound.once('horn');
+    if (!round && !falls) game.say('The last fight!\nProtect Pip!', 3.5);
   }
 
   // Du mistet et liv. Fiendene er borte et øyeblikk, og Pip fortsetter der det slapp.
-  again() { this.sent = false; this.back = 5; }
+  again() { this.sent = false; this.back = 5; this.falls++; }
 
   update(delta) {
     const { game, friends, pip } = this;
@@ -84,6 +101,11 @@ export class Hack {
     if (this.back > 0 && (this.back -= delta) <= 0) this.send();
     this.flicker(delta);
     if (this.done) return;
+    // Det skal aldri bli stille så lenge Pip holder på.
+    this.calm = this.sent && !game.foes ? this.calm + delta : 0;
+    if (this.calm > EMPTY) { this.calm = 0; game.queue.push('vakt'); }
+    const boss = this.big && game.monsters.find((m) => ['boddel', 'kjempe'].includes(m.name) && m.away <= 0);
+    if (boss) { this.big = false; friends.next(boss, 2, 8); boss.voice.once('uhyre', 1.3, undefined, 0.9); }
     // En av dem går etter Pip. Det er den du må stoppe.
     this.wait -= delta;
     if (pip && this.wait < 0 && !pip.hunter && pip.act?.name === 'type') {
@@ -92,7 +114,7 @@ export class Hack {
       if (m) friends.chase(m, pip);
     }
     const down = pip?.act?.name === 'knocked';
-    if (down && !this.down) game.say('Pip is down!\nProtect Pip!', 2.5);
+    if (down && !this.down) { game.say('Pip is down!\nProtect Pip!', 2.5); this.typed = Math.max(0, this.typed - SLIPS); }
     if (down) pip.health = 2;                     // så Pip reiser seg fort igjen hver gang
     this.down = down;
     const there = pip?.act?.name === 'type';
@@ -102,7 +124,7 @@ export class Hack {
       this.tick -= delta;
       if (this.tick < 0) { this.tick = 0.09 + 0.12 * Math.random(); this.noise('knapp', 0.7, { level: 0.6, rate: 1.7 + 0.5 * Math.random(), reach: 5 }); }
     }
-    if (this.typed > TYPES) this.next();
+    if (this.typed > TYPES[this.round]) this.next();
     this.draw();
   }
 
@@ -116,12 +138,13 @@ export class Hack {
     game.sound.once('feltav');
     game.shudder?.(0.6, 500);
     if (this.round < ROUNDS.length) {
-      game.say(this.round === 1 ? 'The sky is breaking!\nKeep them away!' : 'Almost in!', 3);
+      game.say(this.round === 1 ? 'The sky is breaking!\nKeep them away!' : 'He is back!\nProtect Pip!', 3.5);
       this.send();
       return;
     }
     // Pip er inne. De som er igjen, var aldri ekte.
     this.done = true;
+    this.fight.alarm(false);
     game.queue.length = 0;
     for (const m of game.monsters) if (m.root.visible && m.away <= 0) game.spark?.(V(m.hunter.x, m.root.position.y + 0.8 * m.kind.size, m.hunter.z), 60);
     this.friends.calm();                       // ingen skal stå igjen med en fiende som ikke finnes
@@ -136,8 +159,8 @@ export class Hack {
   // Himmelen flimrer: hullene åpner seg og lukker seg igjen, litt større for hver gang.
   flicker(delta) {
     this.shook += delta;
-    const rest = 0.05 * this.round;
-    const big = 0.12 + 0.11 * this.round;
+    const rest = TORN[this.round];
+    const big = 0.12 + 0.08 * this.round;
     const k = Math.min(1, this.shook / FLICKERS);
     this.game.world.arena?.illusion.glitch(this.done ? Math.max(rest, big * smooth(this.shook, 0, 0.6)) : rest + big * Math.sin(Math.PI * k) * (this.round ? 1 : 0));
   }
@@ -145,7 +168,7 @@ export class Hack {
   // Det som står på skjermen nå. Den tegnes bare på nytt når noe er endret.
   draw() {
     const { pen, round, done } = this;
-    const share = done ? 1 : (round + Math.min(1, this.typed / TYPES)) / ROUNDS.length;
+    const share = done ? 1 : (round + Math.min(1, this.typed / TYPES[round])) / ROUNDS.length;
     const now = [Math.floor(share * 36), this.down, done].join();
     if (now === this.shown) return;
     this.shown = now;
@@ -158,8 +181,8 @@ export class Hack {
       pen.strokeRect(46 + i * 144, 160, 132, 64);
       pen.fillStyle = ON;
       pen.fillRect(53 + i * 144, 167, 118 * THREE.MathUtils.clamp(share * ROUNDS.length - i, 0, 1), 50);
+      write(pen, i < round ? 'FAKE' : PARTS[i], 112 + i * 144, 278, 38, i < round ? BAD : i === round ? ON : DIM, mid);
     }
-    write(pen, `${Math.min(round + (done ? 0 : 1), ROUNDS.length)} OF ${ROUNDS.length}`, W / 2, 292, 44, DIM, mid);
     this.map.needsUpdate = true;
   }
 

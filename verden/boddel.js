@@ -542,6 +542,7 @@ export class Headsman {
     monster.sunk = 0;
     monster.hunter.turn = at.turn;
     monster.show();
+    this.wakes = true;
     this.finish();
   }
 
@@ -556,9 +557,39 @@ export class Headsman {
     for (const id of [0, 2]) { const mate = this.mate(id); if (mate) mate.led = null; }
   }
 
-  // Vaktene og kjettingene synker ned i sanden når kampen er i gang.
+  // Vaktene som holdt Bo, kommer seg på beina igjen. take(vakt) gir monsteret som skal ta over for den, eller ingenting når det ikke er noe ledig.
+  // Svarer nei når de ikke ligger der.
+  wake(take) {
+    if (!this.guards || this.part !== 'over' || !this.group.visible || this.guards.some((g) => g.fell === undefined)) return false;
+    this.take = take;
+    this.rising = 0;
+    for (const { figure } of this.guards) Object.assign(figure.actions.Fall, { paused: false, timeScale: -1 }); // fallet baklengs
+    return true;
+  }
+
+  // Oppe igjen. Fra nå av er de fiender som alle andre.
+  stood() {
+    for (const { figure, x, z } of this.guards) {
+      const m = this.take({ x, z });
+      if (!m) continue;
+      m.rise('vakt', { x, z }, true);
+      m.sunk = 0;
+      m.hunter.turn = figure.root.rotation.y;
+      m.show();
+    }
+    for (const g of this.guards) g.figure.root.visible = false;
+    this.take = null;
+    this.left = 0;
+  }
+
+  // Kjettingene synker ned i sanden når vaktene har reist seg, og vaktene også hvis de blir liggende.
   leave(delta) {
     if (!this.group.visible) return;
+    if (this.wakes) {
+      this.tether(delta);
+      if (this.take && (this.rising += delta) > this.guards[0].figure.actions.Fall.getClip().duration) { this.stood(); this.wakes = false; }
+      return;
+    }
     this.left += delta;
     this.group.position.y = -1.2 * smooth(1, 1 + SINKS, this.left);
     this.tether(delta);
