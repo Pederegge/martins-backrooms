@@ -215,6 +215,12 @@ export class Intro extends Film {
   // Dekker logoen og menyen alt? Da tegnes ikke jungelen, og den og lobbyen gjøres klare imens, se bakmenyen.js.
   get covered() { return Boolean(this.titled) && this.titled.parts === Infinity; }
 
+  // Er filmen et annet sted enn i lobbyen? Da gjøres lobbyen klar mens du ser på.
+  get distant() { return this.part !== 'lek'; }
+
+  // Ved vinduet i skipet er jungelen laget, men den vises ikke.
+  get unseen() { return this.world.visible ? [] : [this.world]; }
+
   menu() { return new StartMenu(this.game, this.group, { played: this.skippable, hurry: () => this.titled.skip(), pick: (what, trip) => this.pick(what, trip) }); }
 
   // Helsevarselet, bare aller første gang. Logoen begynner når det er lukket.

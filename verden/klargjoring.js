@@ -13,11 +13,42 @@ const NEW = 2;          // og så mange programmer som aldri har vært brukt, fo
 const HASTE = 4;        // er det helt svart, er det ingen tunnel som kan hakke, og da gjøres så mange ganger mer om gangen
 const APART = 30;       // laget i three.js det tegnes i, så bare de som står for tur, blir med
 
+const KEPT = 400;       // så mange programmer beholdes, også når ingen bruker dem lenger
+
 const materialsOf = (o) => [o.material].flat().filter(Boolean);
 const isDrawn = (o) => (o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.geometry;
 const sizeOf = (map) => (map.image?.width ?? 0) * (map.image?.height ?? 0);
 // To ting med samme materiale trenger hvert sitt program når de er bygget ulikt.
 const shapeOf = (o) => [o.isInstancedMesh, o.isSkinnedMesh, Boolean(o.instanceColor), o.receiveShadow, ...Object.keys(o.geometry.attributes)].join();
+
+// Et program er det som tar lengst tid å lage, og three.js kaster det når den siste som bruker det, er borte.
+// Her beholdes de til du kommer tilbake, eller til det neste stedet trenger det samme. Er det for mange, kastes de som er brukt for lengst siden.
+const kept = new Set();
+function keep({ info: { programs }, properties }, material) {
+  for (const p of kept) if (!programs.includes(p)) kept.delete(p); // skjermkortet har begynt på nytt
+  for (const p of programs) {
+    if (!kept.has(p)) p.usedTimes++;
+    else if (p.usedTimes === 1) continue;
+    kept.delete(p);
+    kept.add(p); // de som er i bruk, står sist
+  }
+  for (const p of kept) {
+    if (kept.size <= KEPT || p.usedTimes > 1) break;
+    const used = material && properties.get(material).programs;
+    if (!used) break;
+    kept.delete(p);
+    used.set(`gammelt ${p.id}`, p); // three.js kaster det sammen med dette materialet
+  }
+}
+
+// three.js gir en egen shader et nytt nummer hver gang den siste som bruker den, er borte, og da finner den ikke igjen programmet. Derfor får den ikke vite det.
+const numbered = new WeakSet();
+const stay = ({ target }) => { target.isShaderMaterial = false; queueMicrotask(() => { target.isShaderMaterial = true; }); };
+function keepNumber(material) {
+  if (!material.isShaderMaterial || numbered.has(material)) return;
+  numbered.add(material);
+  material.addEventListener('dispose', stay);
+}
 
 // Et lite bilde ingen ser, med samme fargeregning som i brillene. Ellers lages programmene på nytt der.
 export function hiddenPicture(renderer) {
@@ -68,7 +99,7 @@ export class Readying {
   update(now) {
     const from = performance.now();
     const { veil, passage } = this.game;
-    this.haste = veil.visible && veil.material.opacity > 0.97 && !passage.mesh.visible ? HASTE : this.pace;
+    this.haste = veil.visible && veil.material.opacity > 0.97 && !passage.mesh.visible && !this.calm ? HASTE : this.pace;
     this.began ??= now;
     let over = now - this.began > this.holds;
     if (!over && this.busy()) return false;
@@ -98,8 +129,12 @@ export class Readying {
     return false;
   }
 
+  // Noen har ventet lenge nok. Nå får den bare så mange millisekunder til, og det meste av hvert bilde.
+  hurry(holds) { if (this.calm) Object.assign(this, { calm: false, holds, began: undefined }); }
+
   stop() {
     this.work.return();
+    keep(this.renderer, this.last);
     this.ready();
   }
 
@@ -166,6 +201,8 @@ export class Readying {
 
   // compile() tar med alt som henger under, så barna tas av imens. De får sin egen tur.
   compile(o) {
+    this.last = materialsOf(o)[0] ?? this.last;
+    materialsOf(o).forEach(keepNumber); // før three.js ser det, så vi hører det først når det kastes
     const { children } = o;
     o.children = [];
     try { this.renderer.compile(o, this.camera, this.scene); } finally { o.children = children; }
