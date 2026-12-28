@@ -183,10 +183,10 @@ export class Sword {
     const tip = new THREE.Vector3(0, 0.05 + this.model.length, 0).applyMatrix4(root.matrixWorld);
     // Farten måles i forhold til kroppen, så det ikke slår bare fordi du går.
     const own = tip.clone().sub(camera.getWorldPosition(b));
-    const now = this.tip ? own.distanceTo(this.tip) / delta : 0;
+    const now = this.tip && delta > 0 ? own.distanceTo(this.tip) / delta : 0;
     this.speed = now > 40 ? 0 : THREE.MathUtils.lerp(this.speed, now, 0.6);
     this.tip = own;
-    if (hand) this.follow(delta, a.copy(hand.position).sub(b));
+    if (hand && delta > 0) this.follow(delta, a.copy(hand.position).sub(b));
     this.end = tip;
     this.strokes.update(delta, this.swinging, this.began);
     this.began = false;
