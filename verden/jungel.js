@@ -26,6 +26,7 @@ export function wood(bane, home) {
 }
 
 const TALL = 30;
+const TABLE = 0.46;        // så brede er stubbene på skytebanen
 const STUMPED = { roots: 0.75, seed: 0.37 }; // røttene på stubben
 const KNEE = 0.45;         // og er de høyere enn dette, er de i veien
 const ROOTS = 2.6;         // så langt ut røttene når, ganger tykkelsen på stammen
@@ -33,18 +34,27 @@ const WIDE = 84;           // så mye av terrenget lages, i meter
 const FALLS = 5;           // z der fossen faller
 export const roarAt = [MIDDLE, 3, FALLS]; // og stedet lyden av den kommer fra
 
-// Med tree er det starten av spillet.
-export function jungleMap({ tree = false } = {}) {
+// Skytebanen: her står det ingenting mellom deg og blinkene. Bare de små plantene på bakken er igjen.
+const LANE = { x0: 25.6, x1: 40.4, z0: 13, z1: 47.5 };
+
+// Med tree er det starten av spillet. range er skytebanen: hvor den lave stokken man kaster bak ligger, eller stubbene våpnene ligger på.
+export function jungleMap({ tree = false, range = null } = {}) {
   const bane = new Bane();
   bane.name = 'The jungle';
   for (let y = ROOM.y; y < ROOM.y + ROOM.h; y++) for (let x = ROOM.x; x < ROOM.x + ROOM.w; x++) bane.floor[cellIndex(x, y)] = GRASS;
   // Bakken er litt ujevn, med noen større hauger på sidene.
   for (const [x, z, h, top, foot] of [[22, 46, 1.3, 1, 6], [41, 42, 1.6, 1.5, 6.5], [21, 33, 2.1, 2, 7], [42, 29, 1.9, 1, 7], [26, 24, 0.7, 1, 4.5], [37, 22, 1.1, 1, 5], [34.5, 50, 0.35, 0.4, 3], [27.5, 41, 0.4, 0.3, 3]]) bane.hills.push({ x, z, h, top, foot });
-  bane.trunks = [tree ? TREE : STUMP];
+  bane.trunks = range ? [] : [tree ? TREE : STUMP];
+  bane.log = range ? range.log : { z: LOG, y: 0.1, thick: 1, lean: 0.05 };
+  bane.range = range;
   // Den veltede stokken: korte stolper tett i tett, så hendene får tak oppå den.
-  for (let x = 26.2; x < 36; x += 0.42) bane.trunks.push({ x, z: LOG + 0.05 * (x - MIDDLE), r: 0.34, top: 0.42, log: true });
+  if (!range) for (let x = 26.2; x < 36; x += 0.42) bane.trunks.push({ x, z: LOG + 0.05 * (x - MIDDLE), r: 0.34, top: 0.42, log: true });
+  if (range?.log) for (let x = range.log.x - 5.4; x < range.log.x + 5.5; x += 0.42) bane.trunks.push({ x, z: range.log.z, r: 0.25, top: 0.42, log: true });
+  for (const t of range?.tables ?? []) bane.trunks.push({ ...t, r: TABLE, top: range.high, log: true });
   // Trærne inne på plassen. De er for høye til å komme helt opp i.
-  for (const [x, z, r] of [[25.4, 48.5, 0.6], [37.2, 46.4, 0.7], [24.2, 37.6, 0.75], [38.4, 35.2, 0.6], [25.9, 30.8, 0.65], [36.6, 27.6, 0.8], [25.2, 17.6, 0.7], [23.6, 22.6, 0.6], [40.5, 19.5, 0.7]]) bane.trunks.push({ x, z, r, top: TALL, tree: true });
+  const trees = range ? [[25.4, 48.5, 0.6], [40.6, 46.8, 0.7], [23.4, 37.6, 0.75], [41.2, 35.6, 0.6], [23, 30.4, 0.65], [40.6, 27.2, 0.8], [24.6, 17.6, 0.7], [23.2, 22.6, 0.6], [41, 19.5, 0.7]] // litt lenger ut, så ingen står foran en blink
+    : [[25.4, 48.5, 0.6], [37.2, 46.4, 0.7], [24.2, 37.6, 0.75], [38.4, 35.2, 0.6], [25.9, 30.8, 0.65], [36.6, 27.6, 0.8], [25.2, 17.6, 0.7], [23.6, 22.6, 0.6], [40.5, 19.5, 0.7]];
+  for (const [x, z, r] of trees) bane.trunks.push({ x, z, r, top: TALL, tree: true });
   const ground = bane.groundAt.bind(bane);
   bane.eyes = () => 0; // høyden på øynene dine
   // Er du oppe over kanten? Når du først står der, må du et stykke ned før du faller av.
@@ -311,7 +321,10 @@ export class Jungle {
     const cut = this.bane.trunks.includes(STUMP);
     const stump = cut && trunkShape({ x: STUMP.x, y: 0, z: STUMP.z, r: STUMP.r, tall: STUMP.top, sides: 30, rows: 10, ...STUMPED, broken: 1 });
     if (cut) this.roots.push({ x: STUMP.x, z: STUMP.z, r: 1.7, trunk: STUMP.r });
-    const g = mergeGeometries([...near, ...far, ...limbs, ...(cut ? [stump] : [])]);
+    const tables = (this.bane.range?.tables ?? []).map(({ x, z }, i) => ({ x, z, y: this.bane.earthAt(x, z), seed: 0.13 + 0.31 * i }));
+    for (const { x, z } of tables) this.roots.push({ x, z, r: 0.95, soft: true });
+    const low = tables.map((t) => trunkShape({ ...t, r: TABLE * 0.9, tall: this.bane.range.high, sides: 20, rows: 5, roots: 0.12, broken: 1 }));
+    const g = mergeGeometries([...near, ...far, ...limbs, ...(cut ? [stump] : []), ...low]);
     this.barkCode = `
       vec4 t = texture2D(uBark, vUv), big = texture2D(uBark, vUv * 0.31 + 0.4);
       float h = t.a * 0.75 + big.a * 0.25;
@@ -334,7 +347,9 @@ export class Jungle {
       ${this.barkCode}
       vec3 s = shadeAt(vP);
       c = lit(c, vP, n, 0.0, 0.1 * (1.0 - moss), vec2(s.x, 1.0), vSeed); ${DONE} }`)));
-    const top = new THREE.Mesh(new THREE.CircleGeometry(STUMP.r * 1.05, 28).rotateX(-Math.PI / 2), this.make('void main() { vUv = uv; vN = vec3(0.0, 1.0, 0.0); vSeed = 0.0; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', `void main() {
+    const flat = (r) => new THREE.CircleGeometry(r * 1.05, 28).rotateX(-Math.PI / 2);
+    const tops = tables.length ? mergeGeometries(tables.map((t) => flat(TABLE * 0.94).rotateY(t.seed * 9).translate(t.x, t.y + this.bane.range.high, t.z))) : flat(STUMP.r);
+    const top = new THREE.Mesh(tops, this.make('void main() { vUv = uv; vN = vec3(0.0, 1.0, 0.0); vSeed = 0.0; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', `void main() {
       vec2 q = vUv * 2.0 - 1.0; float r = length(q + 0.05 * (texture2D(uNoise, q * 0.4).rg - 0.5));
       float ring = 0.5 + 0.5 * sin(r * 62.0 + 3.0 * texture2D(uNoise, q * 0.3).g), fine = texture2D(uNoise, q * 1.7).b;
       vec3 c = mix(vec3(0.3, 0.18, 0.085), vec3(0.13, 0.075, 0.04), ring * 0.7) * (0.5 + fine);
@@ -342,8 +357,8 @@ export class Jungle {
       float moss = smoothstep(0.5, 0.68, texture2D(uNoise, q * 0.5 + 0.3).g + 0.25 * r);
       c = mix(c, vec3(0.13, 0.2, 0.025) * (0.35 + 1.5 * fine), moss);
       c = lit(c, vP, vN, 0.0, 0.05, vec2(shadeAt(vP).x, 1.0), 1.0); ${DONE} }`));
-    top.position.set(STUMP.x, STUMP.top, STUMP.z);
-    if (cut) this.add(top); else { top.geometry.dispose(); top.material.dispose(); }
+    if (cut) top.position.set(STUMP.x, STUMP.top, STUMP.z);
+    if (cut || tables.length) this.add(top); else { top.geometry.dispose(); top.material.dispose(); }
     this.fungi = mushrooms(this, [...this.bane.trunks.filter((t) => t.tree), ...(cut ? [{ x: STUMP.x, z: STUMP.z, r: STUMP.r }] : []), ...this.roots.slice(0, 60).filter((t) => t.trunk && Math.hypot(t.x - MIDDLE, t.z - 38) < 21).map((t) => ({ x: t.x, z: t.z, r: t.trunk }))].filter((t, i, all) => all.findIndex((o) => o.x === t.x && o.z === t.z) === i), instanced, DONE);
   }
 
@@ -404,6 +419,7 @@ export class Jungle {
         const [x, z] = [MIDDLE + (roll(i + seed) - 0.5) * 36, 11 + roll(i + seed + 0.6) * 48];
         const path = Math.abs(x - MIDDLE - winding(z));
         if (path < near || Math.hypot(x - STUMP.x, z - STUMP.z) < 2.2 || (z < 15 && path < 6)) continue;
+        if (bane.range && near > 1 && x > LANE.x0 && x < LANE.x1 && z > LANE.z0 && z < LANE.z1) continue;
         // Tett inntil stien og ute i kantene, tynnere der imellom.
         const wild = inRoom(x, z, 1) ? 0 : 1;
         if (!wild && path > 4.5 && roll(i + seed + 0.9) < 0.45) continue;
@@ -777,6 +793,8 @@ export class Jungle {
 
   // Stokken over stien.
   log() {
+    const { log: lies } = this.bane;
+    if (!lies) return;
     const g = new THREE.CylinderGeometry(0.32, 0.36, 11, 20, 14).rotateZ(Math.PI / 2);
     const at = g.attributes.position;
     for (let i = 0; i < at.count; i++) { // litt bulkete, og ikke helt rund
@@ -790,8 +808,9 @@ export class Jungle {
       ${this.barkCode.replace('texture2D(uNoise, vec2(vUv.x * 0.21, vP.y * 0.13)).a', '0.3 * vN.y + texture2D(uNoise, vP.xz * 0.23).a')}
       vec3 s = shadeAt(vP);
       c = lit(c, vP, n, 0.0, 0.06, s.xy, smoothstep(-0.05, 0.3, vP.y) * 0.75 + 0.25); ${DONE} }`)));
-    m.position.set(MIDDLE, 0.1, LOG);
-    m.rotation.y = -0.05;
+    m.position.set(lies.x ?? MIDDLE, lies.y, lies.z);
+    m.rotation.y = -lies.lean;
+    m.scale.set(1, lies.thick, lies.thick);
   }
 }
 
