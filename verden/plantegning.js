@@ -22,7 +22,9 @@ export const BULBS = [[9, 2.1, [1, 0.74, 0.44], 5], [6.45, 1.9, [1, 0.74, 0.44],
 // De to stasjonene på langveggen, rett imot åpningen: poengene over bordet, og butikken ved siden av, der gulvet er fritt. z er midten.
 // you og board er din egen tavle og topplista, målt fra midten.
 export const SHOP = { x: LOUNGE.x[0], z: 7.3 };
-export const SCORES = { x: LOUNGE.x[0], z: 3.62, you: -1.02, board: 0.5 };
+export const SCORES = { x: LOUNGE.x[0], z: 3.62, you: -1.1, board: 0.5 };
+// Gullsporene til historien, fra gulvet der du kommer inn, forbi bordet og bort til døra. Punktene er [x, z].
+export const TO_STORY = [[1.75, 7.6], [1.75, 4.2], [1.1, 2.4], [-0.2, 1.35], [-2.5, 1.0]];
 // Kurven til Max, på den korte veggen mellom speilet og åpningen.
 export const KENNEL = { x: LOUNGE.x[1], z: 1.05, turn: -quarter };
 
