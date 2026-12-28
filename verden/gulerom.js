@@ -122,6 +122,7 @@ function unpacked(packed) {
   return new THREE.BufferAttribute(out, 3);
 }
 
+const MODELS = { gulerom: 'gulerom-2', kjeller: 'kjeller' }; // døra til lobbyen er flyttet i den første, se verktoy/flyttdor.cjs
 const files = {};
 const users = {}; // så mange baner bruker bildene nå
 
@@ -137,7 +138,7 @@ function load(name, renderer, walls, lamps) {
       return map;
     };
     const [gltf, ceiling, things, light, blink, thingLight, thingBlink] = await Promise.all([
-      new GLTFLoader().loadAsync(here(`./modeller/${name}.glb`)), name === 'gulerom' ? loader.loadAsync(here('../room/ceiling.webp')) : null,
+      new GLTFLoader().loadAsync(here(`./modeller/${MODELS[name]}.glb`)), name === 'gulerom' ? loader.loadAsync(here('../room/ceiling.webp')) : null,
       picture('ting', true, true), picture('lys'), picture('blink'), picture('ting-lys'), picture('ting-blink'),
     ]);
     if (ceiling) Object.assign(ceiling, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
