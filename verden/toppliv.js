@@ -7,6 +7,7 @@ import { hush } from './fortell.js';
 import { askAll } from './flokk.js';
 import { FullCircle } from './fullsirkel.js';
 import { HomeFilm } from './hjemtur.js';
+import { SkipHint } from './hopp.js';
 import { SEEN } from './intro.js';
 import { answer } from './klapp.js';
 import { Cuddle } from './kos.js';
@@ -117,6 +118,8 @@ export class TopLife {
   leave() { this.gone = true; this.day?.leave(); this.day = null; for (const m of this.mates.splice(0)) m.dispose(); }
 }
 
+const DARKENS = 0.6; // sekunder fra du hopper over til turen går videre
+
 // Gongen er slått på, og UFO-en kommer tilbake. Den ser ut som veien opp i oase.js for toppen.js, som gjør resten.
 export class Encore {
   constructor(chapter, life) {
@@ -125,6 +128,7 @@ export class Encore {
     hush(game);
     for (const [i, m] of this.mates.entries()) { m.id ??= i; m.leg = TOP; m.chimp.root.visible = true; }
     this.summit = new Summit(chapter, this, { again: true });
+    this.hint = new SkipHint(game, { later: 7, shown: 12, what: '' }); // du har sett dette før. Teksten kommer når det har svart, og knappen virker hele tiden
   }
 
   get mood() { return this.summit.mood; }
@@ -139,7 +143,9 @@ export class Encore {
     this.cuddle?.update(delta, this.mates);
     this.summit.update(delta);
     if (this.over) return;
-    const { dark } = this.summit;
+    if (this.leaving === undefined && this.hint.update(delta)) this.leaving = 0;
+    if (this.leaving !== undefined && (this.leaving += delta) > DARKENS) { this.go({ bed: true }); return; }
+    const dark = Math.max(this.summit.dark, Math.min(1, (this.leaving ?? 0) / (DARKENS - 0.1)));
     if (dark > 0 || this.veiled) { game.veil.visible = dark > 0; game.veil.material.opacity = dark; this.veiled = dark > 0; }
   }
 
@@ -147,6 +153,7 @@ export class Encore {
   go(more) {
     const { game } = this;
     this.over = true;
+    if (this.hint) this.hint.mesh.visible = false;
     this.chapter.empty();
     askAll([]); // vennene blir tatt
     cageMango(); // og Mango sitter i buret igjen, og du ser Kiki bli tatt
@@ -154,5 +161,5 @@ export class Encore {
     game.whisk({ to: 'martins-kart', dark: true, finds: true, ...more });
   }
 
-  leave() { this.summit.quiet(); this.game.wordsAt = undefined; this.game.beckon = null; }
+  leave() { this.hint.dispose(); this.summit.quiet(); this.game.wordsAt = undefined; this.game.beckon = null; }
 }

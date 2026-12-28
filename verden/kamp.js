@@ -28,6 +28,7 @@ const WAVES = [
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => !['miniboss', 'boddel'].includes(k));
 const MANY = WAVES.filter((w) => !w.boss).length;
 const THROWN = [0, 2]; // de som kastes ned sammen med deg, se FRIENDS i apeliv.js. Kiki henger i kjettinger, se ofring.js
+const AT_CHAIN = 2.6; // så nær et feste holder du på med det
 const RESCUE = 4;     // i denne av bølgene, som heter runde tre, kommer festene opp og Kiki kan reddes
 // Vaktene vil ikke at du skal ta Kiki. Den første kommer når du slår på et feste, så én for hvert nytt feste, og ellers én om gangen så lenge hun henger der og det er tomt.
 const GUARDS = ['kriger', 'kriger', 'skjold', 'kriger', 'kriger'];
@@ -120,6 +121,13 @@ export class Fight {
 
   // Henger Kiki der fortsatt, i bølgen der hun skal ned?
   get chained() { return this.state === 'slag' && this.wave === RESCUE && this.offering?.phase === 'fester'; }
+
+  // Står du ved et feste og hogger, eller er Kiki på vei ned? Da skal ingen råd om noe annet komme.
+  get atChain() {
+    const { offering: o } = this;
+    const { head } = this.quest.game;
+    return this.state === 'slag' && (o?.phase === 'faller' || (this.chained && o.left.some((a) => Math.hypot(a.x - head.x, a.z - head.z) < AT_CHAIN)));
+  }
 
   // Bølgene som er slått.
   get beaten() { return this.hack ? this.wave : Math.max(0, this.wave - 1); }
