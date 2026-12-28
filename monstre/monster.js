@@ -383,6 +383,7 @@ export class Monster {
     this.show();
     this.draw(eye, look);
     const name = this.kind.title ? 'Gå' : 'Løp';
+    if (!figure.actions[name]) figure.play('Stå'); // romvesenet glir på armene sine
     figure.play(name, { speed: stroll / (this.kind.stride ?? STRIDE)[name] / this.kind.size });
     this.beat('tramp', 0.7);
     this.pose(delta, eye);

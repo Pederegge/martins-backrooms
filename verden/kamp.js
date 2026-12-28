@@ -102,7 +102,7 @@ export class Fight {
     quest.game.world.setAlarm(false);
     if (arena && !this.headsman && !wave) quest.game.recruit?.('boddel').then((learn) => { if (!this.gone) learn(); }).catch((error) => { console.error(error); });
     // Romvesenet er med i den siste kampen. Kroppen hentes nå, og bygges i den første pausen, så det ikke rykker mens du slåss.
-    if (arena) quest.game.recruit?.('romvesen').then((learn) => { if (wave) { if (!this.gone) learn(); } else this.learn = learn; }).catch((error) => { console.error(error); });
+    if (arena) quest.game.recruit?.('romvesen').then((learn) => { this.learn = learn; }).catch((error) => { console.error(error); });
   }
 
   async whistle({ x, z }) {
@@ -169,6 +169,7 @@ export class Fight {
     const { quest, state } = this;
     const { game } = quest;
     this.wait -= delta;
+    if (this.learn && this.wave && state !== 'slag') { this.learn(); this.learn = null; }
     this.friends.update(delta);
     this.offering?.update(delta);
     if (this.max) {
@@ -388,7 +389,6 @@ export class Fight {
   }
 
   rest(seconds) {
-    if (this.wave) { this.learn?.(); this.learn = null; }
     this.state = 'pause';
     this.wait = seconds;
     this.cheer(4);
