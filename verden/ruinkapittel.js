@@ -20,8 +20,10 @@ import { firstTime } from './forklart.js';
 import { tell } from './fortell.js';
 import { PrisonShip } from './fangeskip.js';
 import { GateFilm, RunFilm } from './portfilm.js';
+import { NoticeFilm, StompFilm, lookout } from './kjempefilm.js';
 
 const AWAKE = 4;      // så langt må du gå fra der du begynner før titanen leter etter deg
+const SCENT = 9;      // sekunder etter det får den ferten av deg
 const FAR = 320;
 const KIKI = 40;      // sekunder i byen før romskipet med Kiki kommer over takene
 const MIDDLE = { x: 16, y: 43, turn: 0 }; // hit kommer du tilbake når du har funnet en del. Det er rett ved transformatoren
@@ -33,6 +35,7 @@ const flat = (x, z, at) => Math.hypot(x - at.x, z - at.z);
 const pick = (list, n) => [...list].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, v]) => v);
 
 const ELSEWHERE = 6; // så langt unna er et annet tak
+const SHUT = 0.65;    // så langt inn i fallet er det helt mørkt, se playTrip i spill.js
 const MEET = 3.5;     // sekunder titanen står og brøler første gang den ser deg
 const SETTLE = 12;    // sekunder du får i fred etter at du går fra stedet der du begynte på nytt
 const HEAD_START = { film: 5, again: [16, 40, 75] }; // sekunder på stranden før titanen begynner å lete etter deg: rett etter filmen, og når den har tatt deg der én, to og flere ganger
@@ -147,6 +150,21 @@ export class City {
     this.titan.appear(x, z, Math.atan2(head.x - x, head.z - z));
     this.wait = COMES;
     this.from = null; // der du begynner. Den leter ikke før du har gått litt derfra
+  }
+
+  // Første gang i byen: når du har gått litt, får den ferten av deg. Du ser at den oppdager deg, og så er jakten i gang.
+  scent(delta, head, blind) {
+    if (this.met || (this.smells = (this.smells ?? SCENT) - delta) > 0 || blind || this.power.busy) return;
+    this.wait = Math.max(this.wait, 0.5); // den venter på at du er ute i det fri
+    const spot = this.bane.covered(head.x, head.z) || this.bane.perched(head.x, head.z) ? null : lookout(this.titan, head, this.game.forward);
+    if (!spot) { this.smells = 0.5; if ((this.tries = (this.tries ?? 0) + 1) > 40) this.smells = Infinity; return; }
+    this.quest.finale = new NoticeFilm(this.game, this, spot, () => {
+      const { titan, game } = this;
+      titan.appear(spot.x, spot.z, Math.atan2(game.head.x - spot.x, game.head.z - spot.z));
+      this.wait = 0;
+      titan.hunt(game.head);
+      game.arrive(true);
+    });
   }
 
   // Titanen har fått øye på deg, eller den har mistet deg.
@@ -353,7 +371,7 @@ export class City {
   }
 
   // En fot traff bakken.
-  step(at, heavy, hit) {
+  step(at, heavy, hit, hand) {
     const { game, world } = this;
     const far = flat(at.x, at.z, game.head);
     game.sound?.from(heavy ? 'titantramp' : 'titansteg', [at.x, at.y + 0.5, at.z], { level: heavy ? 2.6 : 2, rate: 0.92 + 0.14 * Math.random(), reach: heavy ? 9 : 14 });
@@ -362,17 +380,35 @@ export class City {
     // Er du under et dekk når det smeller over deg, drysser det.
     if (heavy && far < 6 && this.bane.covered(game.head.x, game.head.z)) for (let i = 0; i < 5; i++) world.puffs.puff(game.head.x + (Math.random() - 0.5) * 4, game.head.y + 1.3, game.head.z + (Math.random() - 0.5) * 4, 1.1, 1.8, 0, -0.9, 0);
     if (heavy) for (const g of this.guards) if (g.up && flat(at.x, at.z, g) < 1.7 && Math.abs(g.y - at.y) < 1) { g.crush(); this.aims(); }
-    if (hit && !(this.meet > 0)) this.die('The giant stepped on you!');
+    if (hit && !(this.meet > 0)) this.die('The giant stepped on you!', hand ? () => this.grabbed(hand) : () => this.stomped(at));
   }
 
-  die(why) {
+  // Trampet på. Du ser det utenfra, og så begynner du på nytt. Har du sett hele før, vises bare slutten.
+  stomped(at) {
+    const { game } = this;
+    this.quest.finale = new StompFilm(game, this, new THREE.Vector3(at.x, at.y, at.z), { short: this.squashed }, () => {
+      this.squashed = true;
+      this.titan.hide();
+      game.startTrip('hull', this.bane.start(), 'The giant stepped on you!');
+      game.trip.time = SHUT;
+    });
+  }
+
+  // Hånden som slo i taket, tar deg med seg opp.
+  grabbed(side) {
+    const { titan, game } = this;
+    this.taken = new Taken(game, titan.figure, { feet: titan.feet, heading: titan.heading, side, much: 0.8, peek: 0 });
+  }
+
+  // how er det du ser når den tar deg. Uten det blir det bare mørkt.
+  die(why, how = null) {
     const { game, bane } = this;
     if (game.trip || game.scare) return;
     if (game.skills?.use?.('sjokk')) { game.say('Shock! Run!', 2.5); for (const g of this.guards) if (flat(g.x, g.z, game.head) < 3) g.hit({ x: g.x - game.head.x, z: g.z - game.head.z }); this.aims(); return; }
     this.throwing.drop();
     game.shudder(1, 500);
     game.flat('sjokk', 0.9);
-    game.startTrip('hull', bane.start(), why);
+    if (how) how(); else game.startTrip('hull', bane.start(), why);
   }
 
   // Livet er borte, og du begynner på nytt et stykke tilbake.
@@ -439,7 +475,7 @@ export class City {
       this.from ??= head.clone();
       if (this.from !== true && Math.hypot(head.x - this.from.x, head.z - this.from.z) > AWAKE) this.from = true;
       if (late) this.wait = 0;
-      else if (this.from === true) this.wait -= delta;
+      else if (this.from === true) { this.wait -= delta; this.scent(delta, head, blind); }
       titan.fierce = late || this.open ? 1 : 0.3 + 0.6 * (this.power.found / NEEDED);
       titan.update(delta, { blind, calm: this.wait > 0 });
       this.watched(delta);

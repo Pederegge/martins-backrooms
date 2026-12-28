@@ -156,7 +156,7 @@ class Ray {
 }
 
 export class Titan {
-  // onStep(sted, tungt, traff) kalles hver gang en fot treffer bakken.
+  // onStep(sted, tungt, traff, hånd) kalles hver gang en fot treffer bakken, eller hånden 'L' eller 'R' et tak.
   // onSeen(sant eller usant) kalles når den oppdager deg, og når den mister deg.
   // onPeek(hva) kalles når den går ned på huk for å se etter deg: 'ned', 'ser', 'hånd', 'bom' og 'tatt'.
   // houses er det som er i veien for blikket: { x0, z0, x1, z1, high }. area er der den kan se, og roads er der den har plass.
@@ -224,6 +224,14 @@ export class Titan {
   // Hvor nær er den, fra 0 til 1?
   get near() { return this.state === 'borte' ? 0 : 1 - smooth(flat(this.at, this.game.head), 10, 60); }
 
+  // Den har fått øye på deg i en film, og jager deg fra første stund.
+  hunt(head) {
+    this.last = head.clone();
+    this.state = 'jager';
+    this.level = 1;
+    this.onSeen(true);
+  }
+
   call(seconds = 2.4) {
     this.calling = seconds;
     this.game.sound?.from('titanbrol', [this.at.x, 22, this.at.z], { level: 2.6, reach: 26 });
@@ -232,10 +240,9 @@ export class Titan {
   // Jager den deg uten å se deg akkurat nå?
   get blinded() { return this.state === 'jager' && this.away > 0.3; }
 
-  // Er det fri sikt fra øynene til deg? Hus og tak er i veien.
-  clear(head) {
+  // Er det fri sikt fra øynene til deg? Hus og tak er i veien. from er et annet sted den kunne stått.
+  clear(head, from = this.figure.head) {
     if (this.bane.covered(head.x, head.z)) return false;
-    const from = this.figure.head;
     const up = TITAN.roofs && this.bane.perched(head.x, head.z);
     return !this.houses.some(({ x0, z0, x1, z1, high }) => {
       if (up && head.x > x0 - 1 && head.x < x1 + 1 && head.z > z0 - 1 && head.z < z1 + 1) return false; // du er oppå det
@@ -404,7 +411,7 @@ export class Titan {
     uMuch.value = smooth(w.time, 0, 0.35);
     uClose.value = smooth(w.time, 0.4, hit);
     if (was < hit && w.time >= hit) {
-      this.onStep(w.at, true, Math.hypot(head.x - w.at.x, head.z - w.at.z) < wide && Math.abs(head.y - 0.7 - w.at.y) < 1.6 && !bane.covered(head.x, head.z));
+      this.onStep(w.at, true, Math.hypot(head.x - w.at.x, head.z - w.at.z) < wide && Math.abs(head.y - 0.7 - w.at.y) < 1.6 && !bane.covered(head.x, head.z), w.side);
     }
     if (w.time < back) return;
     this.blow = null;
