@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GOLD, Sign } from './duellting.js';
 import { choicesFor, choose, chosen, onChange, paint } from './figurer.js';
-import { DIM, ON, blank, write } from './teknikk.js';
+import { ON, blank, write } from './teknikk.js';
 
 const DOTS = 620;                       // punkter for hver meter
 const [WIDE, HIGH] = [1.44, 1.5];
@@ -94,9 +94,9 @@ export class Gallery extends Sign {
     blank(pen, W, H, '255, 201, 77');
     const on = this.list[at] ?? null;
     const locked = on && !on.open;
-    write(pen, locked ? 'LOCKED' : on && on !== mine ? 'BE THIS ONE?' : 'YOU ARE', W / 2, 40, 36, locked ? LOCKED : DIM, { align: 'center', weight: 800 });
+    write(pen, locked ? 'LOCKED' : on && on !== mine ? 'BE THIS ONE?' : 'YOU ARE', W / 2, 40, 40, locked ? LOCKED : ON, { align: 'center', weight: 800 });
     write(pen, (on ?? mine)?.name.toUpperCase() ?? '', W / 2, 98, 74, locked ? LOCKED : on && on !== mine ? '#ffffff' : GOLD, { align: 'center', weight: 900, room: W - 60 });
-    write(pen, locked ? on.hint.toUpperCase() : 'SHOOT A PICTURE TO CHANGE', W / 2, 158, 34, locked ? '#ffffff' : '#7fd8ff', { align: 'center', weight: 800, room: W - 60 });
+    write(pen, locked ? on.hint.toUpperCase() : 'SHOOT ONE TO CHANGE', W / 2, 158, 42, locked ? '#ffffff' : '#7fd8ff', { align: 'center', weight: 800, room: W - 60 });
     let all = true;
     this.list.forEach((f, i) => {
       const [x, y] = this.corner(i, grid);
@@ -107,9 +107,9 @@ export class Gallery extends Sign {
       const who = friends.filter((o) => o.figure === f.id);
       pen.fillStyle = f === mine ? '#4a3a10' : lit ? '#2c4a44' : f.open ? '#15302a' : '#0d1a18';
       pen.beginPath(); pen.roundRect(a, b, w, w, size * 0.08); pen.fill();
-      const inner = size * 0.8;
+      const inner = size * 0.74;
       all = paint(pen, f.id, x + (size - inner) / 2, b + size * 0.01, inner, { open: f.open }) && all;
-      write(pen, f.open ? f.name.toUpperCase() : '?', x + size / 2, b + w - size * 0.075, f.open ? size * 0.12 : size * 0.16, f === mine ? GOLD : f.open ? ON : '#6f8c84', { align: 'center', weight: 900, room: w - size * 0.08 });
+      write(pen, f.open ? f.name.toUpperCase() : '?', x + size / 2, b + w - size * 0.08, f.open ? size * 0.12 : size * 0.16, f === mine ? GOLD : f.open ? ON : '#6f8c84', { align: 'center', weight: 900, room: w - size * 0.08 });
       pen.lineWidth = size * (lit || f === mine ? 0.035 : 0.012);
       pen.strokeStyle = lit && this.no > 0 ? '#ff5a48' : lit ? '#ffffff' : f === mine ? GOLD : '#33564c';
       pen.beginPath(); pen.roundRect(a, b, w, w, size * 0.08); pen.stroke();

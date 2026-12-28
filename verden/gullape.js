@@ -146,8 +146,8 @@ export class Duel {
     if (best) this.board.put(V(best.x, this.floor(best.x, best.z) + 1.2, best.z), eye);
     const other = best === spots[1] ? 1 : -1;
     const hung = this.hang(p, eye, way, best, other);
-    // De andre apene samler seg på den andre siden, så de ikke står foran skiltet eller tavlene.
-    const places = [[3.4, 1.2], [2.6, 1.2], [-3.9, 0.9], [2.4, -1.5], [-3, -1.8], [0, -2.4]].map(([far, out]) => ({ x: p.x + Math.cos(way) * far * other + Math.sin(way) * out, z: p.z - Math.sin(way) * far * other + Math.cos(way) * out }));
+    // De andre apene samler seg ved enden av rekka, så de ikke står foran noe.
+    const places = [[-4, 0.2], [4.2, 0.2], [3.4, 1.2], [2.6, 1.2], [-3.9, 0.9], [2.4, -1.5], [-3, -1.8], [0, -2.4]].map(([far, out]) => ({ x: p.x + Math.cos(way) * far * other + Math.sin(way) * out, z: p.z - Math.sin(way) * far * other + Math.cos(way) * out }));
     // Er det trangt, står de ved siden av deg eller bak deg, aldri mellom deg og skiltet.
     const shows = [p, best, hung].filter(Boolean);
     const clear = (q) => shows.every((s) => away(q, eye, s) > 0.75);
@@ -317,6 +317,12 @@ export class Duel {
     return true;
   }
 
+  // Står q mellom noen av dere og noe dere skal lese eller skyte på?
+  blocks(q) {
+    const people = [this.game.head, ...this.net.pals.filter((p) => p.guest?.shown).map((p) => p.at)];
+    return [this.sign, this.board, this.gallery].some((s) => s?.open && people.some((at) => gap(s.position, at) < 7 && away(q, at, s.position) < 0.85));
+  }
+
   // Hvilket bilde i galleriet du sikter på nå.
   points() {
     const { gallery, game } = this;
@@ -419,7 +425,7 @@ export class Duel {
       if (bolt.mine && gallery?.open) {
         const i = gallery.under(from, to.clone().sub(from).normalize());
         const past = gallery.root.worldToLocal(to.clone()).z < 0.12;
-        if (i !== null && past) { if (gallery.at === null) gallery.at = i; this.change(); return true; }
+        if (i !== null && past) { gallery.at = i; this.change(); return true; } // der kula traff, for våpenet hopper når du skyter
       }
       const met = (s, wide) => bolt.mine && s.open && Math.abs(to.y - s.root.position.y) < 0.85 && passes(from, to, V(s.root.position.x, to.y, s.root.position.z)) < wide;
       const [sign, board] = [met(this.sign, 1.1), met(this.board, 0.75)];
@@ -767,10 +773,13 @@ export class Duel {
     const { head, forward } = game;
     const way = Math.atan2(forward.x, forward.z);
     let best = null;
-    for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2, 3.1]) for (const far of [2.6, 2]) {
+    // Helst et sted uten stolper og kasser mellom deg og skiltet, og ikke på den andre siden av kanten på et loft.
+    const under = (q) => this.roof(q.x, q.z) - this.floor(q.x, q.z) < 2.6;
+    const seen = (p, side) => [-1, -0.6, -0.25, 0.25, 0.6, 1].map((s) => ({ x: p.x + s * side[0], z: p.z + s * side[1] })).every((q) => this.apes.clear(head, q) && under(q) === under(head));
+    for (const open of [true, false]) for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 2, -2, 3.1]) for (const far of [2.6, 2]) {
       const p = { x: head.x + Math.sin(way + off) * far, z: head.z + Math.cos(way + off) * far };
       const side = [Math.cos(way + off) * 1.1, -Math.sin(way + off) * 1.1];
-      if (!best && [-1, 0, 1].every((s) => this.apes.free(p.x + s * side[0], p.z + s * side[1]) && !this.bane.wallsBetween(head.x, head.z, p.x + s * side[0], p.z + s * side[1]))) best = p;
+      if (!best && (!open || seen(p, side)) && [-1, 0, 1].every((s) => this.apes.free(p.x + s * side[0], p.z + s * side[1]) && !this.bane.wallsBetween(head.x, head.z, p.x + s * side[0], p.z + s * side[1]))) best = p;
     }
     best ??= this.ground.sign;
     const aside = Math.atan2(best.x - head.x, best.z - head.z) - way;
