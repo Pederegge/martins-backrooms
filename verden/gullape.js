@@ -7,6 +7,7 @@ import { named } from './handkontroll.js';
 import { CELL } from './bane.js';
 import { build, choose, chosen, fresh, keysOf, nameOf, plan } from './duellbaner.js';
 import { DuelNet } from './duellnett.js';
+import { hangUp } from './duelltau.js';
 import { Gallery } from './figurvegg.js';
 import { Bubbles } from './duellboble.js';
 import { GIVES, Match } from './duellregler.js';
@@ -18,6 +19,8 @@ import { DUEL, DUEL_BUBBLE, DUEL_NAME } from './lett.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
 import { Puffs, air, picture, setMood } from './ruinlys.js';
 import { shared } from './flater.js';
+import { chosen as current } from './figurer.js';
+import { LEAF } from './tavlestil.js';
 import { Standing } from './stilling.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { passes } from '../monstre/blaster.js';
@@ -103,12 +106,14 @@ export class Duel {
   // Bildet på kassene hentes, og lyset fra lampene regnes inn. Lyset kommer først etter at kapittelet er laget.
   async dress() {
     const planks = await picture('hus-gulv', { renderer: this.game.renderer, along: 4 });
+    const bark = ['jungelen', 'oya'].includes(this.ground.key) ? await picture('bark', { renderer: this.game.renderer, along: 4 }) : null; // der henger det lianer
     while (!this.game.figureLight && !this.gone) await new Promise((next) => setTimeout(next, 50));
     if (this.gone) return;
     const light = this.light = this.game.figureLight;
-    const { ground } = this;
+    const { game, ground } = this;
     this.group.add(crates(ground.crates, light, planks));
     if (ground.fences.length) this.group.add(decking(ground.decks, ground.fences, light, planks, ground.slopes, ground.lofts, { steel: this.bane.looks === 'kopiene', flat: !this.bane.air && !this.bane.hills.length }));
+    this.slings = game.slings = hangUp(game, this.group, ground.ropes, { light, planks, bark });
     this.pickups = new Pickups(this.group, this.match.spots, light, planks);
     this.arms = new Arsenal(this, planks);
     this.throws = new Throws(this, this.arms.mats);
@@ -183,7 +188,7 @@ export class Duel {
   // Velger banen du skal spille på neste gang.
   pick(key) {
     this.picked = key;
-    plan(key).then((map) => { if (!this.gone && this.picked === key) this.board.show(map, key === this.ground.key, this.game.inVR); }, console.error);
+    plan(key).then((map) => { if (!this.gone && this.picked === key) this.board.show(map, key === this.ground.key, this.game.inVR, keysOf(this.mode).indexOf(key), keysOf(this.mode).length); }, console.error);
   }
 
   // Du byttet mellom håndkontroll og taster, så skiltene må tegnes på nytt.
@@ -857,8 +862,8 @@ export class Duel {
     this.marks.update(delta);
     this.sting.update(delta);
     if (this.later && (this.later.left -= delta) < 0) { game.say(this.later.words, 3); this.later = null; }
-    this.gauge.update(match.state === 'runde' && me.down <= 0 && !this.unarmed, me, match.isGold('you'), this.arms?.list ?? [], this.arms?.held, this.throws?.ready(this.arms?.held) ?? true);
-    this.standing.update(delta, match.state === 'runde' && this.mode === 'duell', this.tally());
+    this.gauge.update(match.state === 'runde' && me.down <= 0 && !this.unarmed && !this.harmless, me, match.isGold('you'), this.arms?.list ?? [], this.arms?.held, this.throws?.ready(this.arms?.held) ?? true);
+    this.standing.update(delta, this.ranked, this.tally());
     this.cheers = Math.max(0, this.cheers - delta);
     this.reads();
     this.sign.update(delta);
@@ -930,6 +935,18 @@ export class Duel {
     return { rows: match.table.map((p) => ({ id: p.id, name: p.name, score: p.score, you: p === me, colour: tone(p) })), time: match.time, goal: this.law.goal };
   }
 
+  // Alle som er med, slik skiltet viser dem: deg først, så vennene og apene.
+  get crew() {
+    const mine = { id: 'you', name: 'You', figure: current(), tone: LEAF, you: true };
+    const pals = this.net.pals.map((p) => ({ id: p.name, name: p.title, figure: p.guest?.look?.beast ?? p.guest?.look?.ape, tone: p.tone }));
+    return [mine, ...pals, ...(this.apes?.bots ?? []).map((b) => ({ id: b.name, name: b.name, figure: b.who.ape, tone: b.tone }))];
+  }
+
+  get harmless() { return false; } // der ingen kan bli truffet, trengs det ingen hjerter
+
+  // Om stillingen står øverst nå.
+  get ranked() { return this.match.state === 'runde' && this.mode === 'duell'; }
+
   reads() {
     const { sign, last, match, game } = this;
     if (!sign.want) return;
@@ -938,10 +955,10 @@ export class Duel {
     const go = this.picked === this.ground.key ? null : nameOf(this.picked);
     const { muster } = this;
     const wait = muster && !go ? { left: Math.max(0, Math.ceil(muster.left)), me: muster.ids.has('you'), names: this.net.pals.filter((p) => muster.ids.has(p.name) !== muster.ids.has('you')).map((p) => p.title) } : null;
-    const seen = wait ? `k${JSON.stringify(wait)}` : go ? `g${go}` : last ? `r${again}` : `w${game.inVR}${leader?.who}${leader?.text}${this.best}`;
+    const seen = wait ? `k${JSON.stringify(wait)}` : go ? `g${go}` : last ? `r${again}` : `w${game.inVR}${leader?.who}${leader?.text}${this.best}${this.crew.map((c) => c.figure + c.name)}`;
     if (seen === sign.seen) return;
     sign.seen = seen;
-    if (wait) sign.gather(wait, game.inVR); else if (go) sign.travel(go, game.inVR); else if (last) sign.result(last.table, last.awards, this.me, last.record, again, game.inVR); else sign.welcome(this.best, leader, game.inVR, this.law.goal);
+    if (wait) sign.gather(wait, game.inVR); else if (go) sign.travel(go, game.inVR); else if (last) sign.result(last.table, last.awards, this.me, last.record, again, game.inVR, this.crew); else sign.welcome(this.best, leader, game.inVR, this.law.goal, this.crew);
   }
 
   // --- Det resten av spillet spør om ---
@@ -983,6 +1000,7 @@ export class Duel {
     this.pickups?.dispose();
     this.bubbles?.dispose();
     this.beam?.dispose();
+    this.slings?.dispose();
     this.marks.dispose();
     this.gauge.dispose();
     this.standing.dispose();

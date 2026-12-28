@@ -7,7 +7,14 @@ const REST = [35, 60];  // stille mellom hver gang
 const SAFE = 12;        // så lenge må det være trygt før den kommer tilbake
 const PARTS = [0, 12.05, 24.05, 48.05]; // her begynner delene i låta, i sekunder
 const LEVEL = 1.1;
-const RATE = 22050;     // halvparten av minnet, og låta har ingenting over 10 kHz
+const RATE = 22050;     // halvparten av minnet, og låtene har ingenting over 10 kHz
+
+// En hel låt fra lyd/.
+export async function fetchSong(name) {
+  const r = await fetch(new URL(`./lyd/${name}.mp3`, import.meta.url));
+  if (!r.ok) throw new Error(`Fant ikke ${name}`);
+  return new OfflineAudioContext(2, 1, RATE).decodeAudioData(await r.arrayBuffer());
+}
 
 export class SeaSong {
   constructor(context, output) {
@@ -16,10 +23,7 @@ export class SeaSong {
     this.from = 0;
     this.gain = new GainNode(context, { gain: 0 });
     this.gain.connect(output);
-    fetch(new URL('./lyd/hav-laat.mp3', import.meta.url)).then((r) => {
-      if (!r.ok) throw new Error('Fant ikke låta i havet');
-      return r.arrayBuffer();
-    }).then((data) => new OfflineAudioContext(2, 1, RATE).decodeAudioData(data)).then((buffer) => { this.buffer = buffer; }).catch((error) => console.error(error));
+    fetchSong('hav-laat').then((buffer) => { this.buffer = buffer; }).catch((error) => console.error(error));
   }
 
   get playing() { return Boolean(this.source); }

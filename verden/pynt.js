@@ -19,6 +19,10 @@ const THINGS = {
     const parts = [paint(new THREE.TorusGeometry(0.135, 0.038, 7, 22).rotateX(Math.PI / 2 - 0.12).scale(1, 0.85, 0.95), '#a8412c')];
     parts.push(paint(new THREE.SphereGeometry(0.036, 8, 6).translate(0.03, -0.02, 0.15), '#8f3424'));
     for (const [x, turn, long] of [[0.0, -0.22, 0.17], [0.06, 0.25, 0.13]]) parts.push(paint(new THREE.CylinderGeometry(0.018, 0.04, long, 6).scale(1, 1, 0.35).translate(0, -long / 2, 0).rotateZ(turn).rotateX(lying ? -1.5 : -0.18).translate(x, -0.03, 0.155), '#a8412c'));
+    // Slitt i endene, og lappet med en gul bit.
+    const hang = lying ? -1.5 : -0.18;
+    for (const [x, turn, long] of [[0.0, -0.22, 0.17], [0.06, 0.25, 0.13]]) for (let i = -2; i < 3; i++) parts.push(paint(new THREE.CylinderGeometry(0.0045, 0.0018, 0.055 + (i % 2 ? 0.018 : 0), 4).translate(i * 0.014, -long - 0.022 - 0.006 * ((i * i) % 3), 0).rotateZ(turn).rotateX(hang).translate(x, -0.03, 0.155), i % 2 ? '#8f3424' : '#c25a40'));
+    parts.push(paint(new THREE.BoxGeometry(0.034, 0.034, 0.006).rotateZ(0.2).translate(0, -0.10, 0.016).rotateZ(-0.22).rotateX(hang).translate(0, -0.03, 0.155), '#d9a441'));
     return parts;
   },
   // En oransje blomst ved øret.
@@ -83,7 +87,7 @@ const WORN = {
 const FITS = {
   bo: { scarf: [[0, 0.205, 0.04], [0.40, 0.62, 0], [1.35, 1.2, 1.5]] },
   kiki: { flower: [[0.175, 0.300, 0.115], [-0.35, 0.65, -0.35], [1.2, 1.2, 1.2]] },
-  pip: { acorn: [[0, 0.345, -0.03], [-0.12, 0, 0.12], [1.12, 1.12, 1.12]] },
+  pip: { acorn: [[0, 0.345, -0.03], [-0.12, 0, 0.12], [1.12, 1.12, 1.12]], glasses: [[0, 0.085, 0.275], [0.16, 0, 0], [0.84, 0.84, 0.84]] }, // brillene har sklidd ned på nesa
 };
 // Så høyt over bakken ligger det når det er mistet, og hvor mye det er vridd da.
 const LYING = { scarf: [0.05, [0.05, 0, 0]], beads: [0.03, [0, 0, 0]], flower: [0.04, [-1.3, 0, 0]], acorn: [0.02, [0, 0, 0.12]], glasses: [0.09, [-0.5, 0, 0.12]], radio: [0, [0, 0, 0]] };

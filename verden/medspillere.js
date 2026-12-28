@@ -11,7 +11,6 @@ import { along, fill } from './flokk.js';
 import { Jokes } from './ablegoyer.js';
 import { FRIENDS } from './apeliv.js';
 import { talk } from './venneprat.js';
-import { mouthOf } from '../monstre/liv.js';
 import { Hunter } from '../monstre/jeger.js';
 import { chosenApe } from '../monstre/valgt.js';
 
@@ -88,7 +87,6 @@ export class Bot extends Mate {
     super(file, squad.light, squad.group, squad.place, { ...at, who: who.pal === undefined ? null : who, size: who.size, sound: squad.game.sound });
     this.who = { id: -1, ...who };
     this.squad = squad;
-    this.chimp.figure.uniforms.uMouth.value = mouthOf(who.ape);
     this.plate = nameTag(who.name);
     squad.group.add(this.plate);
     Object.assign(this, { noticed: new Map(), pace: 0, pause: 0, glance: 0, gaze: null, feeling: null, met: -99, risen: 0, tired: 0, call: Infinity });

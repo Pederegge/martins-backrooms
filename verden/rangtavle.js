@@ -53,7 +53,7 @@ export class RankBoard {
     this.lay();
     const faces = new Image();
     faces.onload = () => { if (!this.gone) { this.faces = faces; this.drawn = ''; } };
-    faces.src = new URL('../monstre/figurer/aper.webp', import.meta.url).href;
+    faces.src = new URL('../monstre/figurer/aper-2.webp', import.meta.url).href;
   }
 
   // Knappene på siden som er framme: teksten, hvor den står, og hva den gjør.

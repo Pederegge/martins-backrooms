@@ -51,7 +51,7 @@ export const FIGURES = [
   ...[...APES, ...PALS].map((id) => ({ id, name: NAMES[id], side: 'good', pal: PALS.includes(id) })),
   ...MONSTERS.map(([id, name]) => ({ id, name, side: 'bad' })),
 ];
-const figureOf = (id) => FIGURES.find((f) => f.id === id);
+export const figureOf = (id) => FIGURES.find((f) => f.id === id);
 
 // Stedene der du kan være noen andre enn apen din. bad er monstrene som er med, og uten den er alle med.
 // I Gun Ape PvP er det et lite knippe, så det er lett å se hvem som er hvem. Be the monster har sin egen tavle, og i garderoben kan du prøve dem.
@@ -168,7 +168,7 @@ export function paint(pen, id, x, y, size, { open = isFree(id) } = {}) {
   const f = figureOf(id);
   if (!f) return false;
   const i = f.side === 'bad' ? SHOWN.indexOf(`monster-${id}`) : (f.pal ? PALS : APES).indexOf(id);
-  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-13.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper.webp'), 256, 3] : [picture('../monstre/figurer/aper.webp'), 256, 4];
+  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-13.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper-2.webp'), 256, 3] : [picture('../monstre/figurer/aper-2.webp'), 256, 4];
   if (i < 0 || !image.complete || !image.naturalWidth) return false;
   const from = [(i % across) * cell, Math.floor(i / across) * cell, cell, cell];
   if (open) { pen.drawImage(image, ...from, x, y, size, size); return true; }

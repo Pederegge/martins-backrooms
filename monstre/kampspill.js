@@ -474,8 +474,10 @@ export class FightGame extends ScareGame {
   get fullHands() { return this.bow.owned || Boolean(this.launcher?.owned) || this.banner?.side === 'L' || Boolean(this.quest?.chapter?.arms?.gat?.owned); }
 
   // Legger en bazooka på bakken, så du kan ta den. Har du en fra før, blir den fylt.
+  readyBazooka() { this.launcher ??= new ArenaBazooka(this, this.scene); }
+
   offerBazooka(at) {
-    this.launcher ??= new ArenaBazooka(this, this.scene);
+    this.readyBazooka();
     if (this.launcher.owned) this.launcher.fill(Infinity); else this.launcher.offer(at);
   }
 

@@ -16,8 +16,8 @@ import { feat } from './laaser.js';
 import { keepsake } from './pynt.js';
 import { Throwing } from './kast.js';
 import { Radar, Ways, behindWall, leafBush } from './leir.js';
-import { EASE, EASIEST, GUARDS, HUNT, LIVES, RELIEF, SEEN } from './lett.js';
-import { livesOf, rules } from './nivaa.js';
+import { EASE, EASIEST, GUARDS, HUNT, KEYHELP, LIVES, RELIEF, SEEN } from './lett.js';
+import { level, livesOf, rules } from './nivaa.js';
 import { Siege } from './holdut.js';
 import { AimFilm, Console, HackFilm } from './peilefilm.js';
 import { talk } from './venneprat.js';
@@ -281,9 +281,21 @@ export class Island {
   belts(delta, head, film = false) {
     const { game } = this;
     const hands = Object.entries(game.hands());
+    const { caught, after, slow, stands } = KEYHELP[level()];
+    const wanted = this.keyring[this.gates.findIndex((q) => !q.open)];
+    if (!film && wanted?.on && !this.alarm) this.sought = (this.sought ?? 0) + delta;
     for (const k of this.keyring) {
       const { on: g } = k;
       if (!g || k.taken) continue;
+      Object.assign(g, { slow, stands });
+      // Går det ikke, mister vakten den selv. Den går videre, og nøkkelen ligger igjen.
+      if (!film && k === wanted && g.state === 'vakt' && g.going && ((this.missed ?? 0) >= caught || this.sought > after)) {
+        this.lays(k, { x: g.x, z: g.z });
+        Object.assign(g, { slow: 1, stands: 1 });
+        game.sound.from('kjetting', k.home.toArray(), { level: 1, rate: 1.8, reach: 9 });
+        game.say('He dropped the key!\nGet it!', 4);
+        continue;
+      }
       if (g.state === 'borte' || (g.state === 'nede' && g.time > FALLS_OFF)) { this.lays(k, { x: g.x, z: g.z }); game.sound.from('kjetting', k.home.toArray(), { level: 0.7, rate: 1.8, reach: 4 }); continue; }
       const [s, c] = [Math.sin(g.heading), Math.cos(g.heading)];
       const { mesh, home } = k;
@@ -305,6 +317,7 @@ export class Island {
       }
       k.halo.removeFromParent();
       k.on = null;
+      Object.assign(g, { slow: 1, stands: 1 });
       this.quest.fetch(k, side ?? null);
       game.sound.once('bit');
       game.shudder(0.6, 120, side);
@@ -557,6 +570,7 @@ export class Island {
 
   // stolen er sant når du tok den fra beltet på en vakt.
   take(i, stolen = false) {
+    this.missed = this.sought = 0;
     this.game.mate.queue = this.game.mate.queue.filter((m) => !/guard has|Sneak up/.test(m.text)); // rådet kommer ikke etter at du har klart det
     this.game.sound.from('kjetting', this.keyring[i].home.toArray(), { level: 0.8, rate: 1.7, reach: 3 });
     this.game.say(stolen ? (i ? 'You stole it!' : 'You stole the key!\nOpen the gate.') : i ? 'Another key!' : 'A key!\nOpen the gate.', 3.5);
@@ -798,6 +812,7 @@ export class Island {
   taken(why) {
     const { game } = this;
     this.caught = (this.caught ?? 0) + 1;
+    this.missed = (this.missed ?? 0) + 1; // siden forrige nøkkel
     this.throwing.drop();
     game.shudder(1, 500);
     game.flat('sjokk', 0.9);

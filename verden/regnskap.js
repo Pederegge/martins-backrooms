@@ -159,7 +159,7 @@ export class Tally {
     this.dark();
     const faces = new Image();
     faces.onload = () => { this.faces = faces; };
-    faces.src = new URL('../monstre/figurer/aper.webp', import.meta.url).href;
+    faces.src = new URL('../monstre/figurer/aper-2.webp', import.meta.url).href;
   }
 
   get alone() { return true; } // Mango er ikke med i bildet

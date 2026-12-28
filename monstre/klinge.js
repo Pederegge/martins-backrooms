@@ -426,12 +426,27 @@ export function swordMesh() {
   };
 }
 
-// Delen som ligger og venter. level er kraften sverdet har fra før, så man finner den neste.
-export function swordPartMesh(level = 1) {
-  const root = new THREE.Group();
+// Å bygge et helt sverd for å ta ut én del av det er tungt. Der delene skal deles ut midt i en kamp, bygges de derfor på forhånd og ligger her.
+const made = new Map();
+export function readySwordParts() {
   const whole = swordMesh();
   whole.update(100, 4);
-  const mesh = whole.root.children[2 + THREE.MathUtils.clamp(level, 0, MOST - 1)];
+  whole.root.children.slice(2, 2 + MOST).forEach((mesh, level) => made.set(level, swordPart(mesh)));
+  return [...made.values()];
+}
+
+// Delen som ligger og venter. level er kraften sverdet har fra før, så man finner den neste.
+export function swordPartMesh(level = 1) {
+  const which = THREE.MathUtils.clamp(level, 0, MOST - 1);
+  const ready = made.get(which);
+  if (ready) { made.delete(which); return ready; }
+  const whole = swordMesh();
+  whole.update(100, 4);
+  return swordPart(whole.root.children[2 + which]);
+}
+
+function swordPart(mesh) {
+  const root = new THREE.Group();
   mesh.removeFromParent();
   const middle = new THREE.Box3().setFromObject(mesh);
   const size = middle.getSize(new THREE.Vector3()).length();

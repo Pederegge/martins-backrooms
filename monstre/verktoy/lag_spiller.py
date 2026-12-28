@@ -36,7 +36,7 @@ KOSE = dict(
     clean=False, fringe=0.0, white=(0.93, 0.90, 0.88), ring=1.0, rim=1.0, brows=(0.010, 0.0046, 0.015, 0.22), brow_colour=None, skew=0.0, lip=False, holes=False,
     # Slaget ape: armene fra skulder til håndledd og hvor tykke de er, kroppen som tykkelser nedenfra og opp, hvor bred den er, og størrelsen på hendene.
     arm=((0.136, 0.005, 0.925), (0.262, 0.01, 0.690), (0.360, -0.01, 0.440)), thick=(0.058, 0.052, 0.040), body=(0.188, 0.170, 0.132), wide=1.0, paw=1.0, tail=True, shoulder=0.0,
-    halo=None, cap=None, saddle=None, limbs=None, nick=False, lashes=0.0, scars=(), ridge=0.0, cock=0.0, straw=None,
+    halo=None, cap=None, saddle=None, limbs=None, nick=False, lashes=0.0, scars=(), scar_colour=(0.96, 0.80, 0.72), smirk=0.0, cockslope=0.0, ridge=0.0, cock=0.0, straw=None,
     # Medspillerne: kinnputer (x, y, z, bredde, høyde, farge), skjegg (halv bredde, lengde, antall lokker, farge), farge på hårkammen, malt snute (midten og sidene),
     # lange lokker ned fra skuldrene, hår rundt ansiktet som en hette, hvor tykk halen er, streken i munnen, og lyset rundt snuten.
     pads=None, beard=None, crest=None, mantle=0.985, stripe=None, cape=0.0, hood=None, bushy=1.0, stroke=(0.34, 0.13, 0.13), muzzle=None)   # lys ring rundt ansiktet, mørk lue av pels, lys rygg, egen farge på underarmene og hakk i øret
@@ -160,6 +160,16 @@ WAYS.update({
                  snout=(-0.108, 1.070, 0.056, 0.050, 0.034), nose=(-0.1630, 1.092, 1.35), button=(0.10, 0.07, 0.10), mouth=(1.0560, 9.0, 0.032), skew=-0.12, lip=False, ear=(0.140, 1.120, 0.024, 0.028), tuft='bust', hood='hette',
                  face=(0.058, 1.130, 0.076, 0.080, 0.124, 1.078, 0.064), skin=((0.99, 0.90, 0.74), (1.0, 0.94, 0.81)), blush=0.35, muzzle=(0.62, 0.48, 0.44, 0.45), fur=((0.155, 0.135, 0.235), (0.215, 0.19, 0.32)), tip=((0.42, 0.34, 0.66), (0.54, 0.45, 0.80)),
                  pale=((0.155, 0.135, 0.235), (0.215, 0.19, 0.32)), hands=(0.20, 0.17, 0.24), brow_colour=(0.12, 0.09, 0.16), brows=(0.014, 0.0052, 0.016, -0.04), brow=1.0, cock=0.010, body=(0.186, 0.170, 0.136), cape=1.0, thick=(0.058, 0.052, 0.040), arm=((0.138, 0.005, 0.925), (0.262, 0.01, 0.690), (0.356, -0.01, 0.440)), bushy=1.75, fringe=1.35),
+})
+
+# Holdningen til de fire vennene, malt i ansiktet: skjevt smil, ett løftet bryn, og villere pels på Ace. Tallene for munnen må stemme med MOUTHS og LEANS i liv.js.
+B, K, P, A = WAYS['bo'], WAYS['kiki'], WAYS['pip'], WAYS['valgt']
+WAYS.update({
+    'bo': dict(B, brows=(0.026, 0.0110, -0.001, -0.16), cock=0.019, cockslope=0.12, skew=0.36, smirk=9.0),
+    'kiki': dict(K, brows=(0.017, 0.0062, 0.007, -0.16), cock=0.027, cockslope=0.24, skew=0.20, smirk=16.0, mouth=(K['mouth'][0], K['mouth'][1], K['mouth'][2] * 1.45)),
+    'pip': dict(P, brows=(0.015, 0.0058, 0.010, -0.16), cock=0.018, cockslope=0.22, skew=0.22, smirk=16.0, mouth=(P['mouth'][0], P['mouth'][1], P['mouth'][2] * 1.5)),
+    'valgt': dict(A, tuft='vill', fringe=1.6, nick=True, brows=(0.015, 0.0056, 0.010, -0.16), cock=0.010, cockslope=0.08, skew=0.18, smirk=14.0, mouth=(A['mouth'][0], A['mouth'][1], A['mouth'][2] * 1.6),
+                 scars=(((0.080, 1.092), (0.104, 1.078)), ((0.084, 1.081), (0.106, 1.068))), scar_colour=(0.90, 0.50, 0.44)),
 })
 WAY = WAYS[os.environ.get('APE', 'valgt')]
 
@@ -483,7 +493,7 @@ def button(p):
 
 def lip(p):
     """Høyden på munnen. Den kan være litt skjev."""
-    return WAY['mouth'][0] + WAY['mouth'][1] * p[:, 0] ** 2 + WAY['skew'] * p[:, 0]
+    return WAY['mouth'][0] + WAY['mouth'][1] * p[:, 0] ** 2 + WAY['skew'] * p[:, 0] + WAY['smirk'] * np.maximum(p[:, 0], 0) ** 2
 
 
 def smile(p):
@@ -526,6 +536,11 @@ TUFTS['fjaerkam'] = [([(m * 0.006, y, 1.262), (m * 0.036 * k, y + 0.012, 1.322 +
                      ((-0.096, 0.000, 0.62, 0.000), (-0.058, 0.026, 0.90, 0.010), (-0.010, 0.030, 1.08, 0.030), (0.040, 0.014, 1.12, 0.060), (0.084, -0.020, 1.00, 0.090))] + [([(0.0, y, 1.262), (0.0, y + 0.004, 1.330 + h), (0.004, y + 0.040, 1.382 + h)], (0.034, 0.028, 0.0015)) for y, h in ((-0.080, -0.012), (-0.040, 0.018), (0.010, 0.016), (0.060, -0.012))]
 TUFTS['spiss'] = [([(0.0, 0.060, 1.210), (0.0, 0.040, 1.262), (0.0, -0.006, 1.290)], (0.064, 0.074, 0.060)), ([(0.0, -0.020, 1.310), (0.0, 0.006, 1.372), (0.0, 0.052, 1.424)], (0.050, 0.036, 0.002)), ([(0.0, 0.030, 1.310), (0.0, 0.064, 1.350), (0.0, 0.108, 1.374)], (0.044, 0.030, 0.002)),
                   ([(0.030, -0.010, 1.306), (0.044, 0.012, 1.346), (0.066, 0.044, 1.376)], (0.034, 0.022, 0.002)), ([(-0.030, -0.010, 1.306), (-0.044, 0.012, 1.346), (-0.066, 0.044, 1.376)], (0.034, 0.022, 0.002))]
+# En spiss tust. Den villeste luggen, den Ace har.
+def spike(x, y, dx, dz, thick=0.020, back=0.0):
+    return ([(x, y, 1.284), (x + dx * 0.45, y - 0.004 + back * 0.5, 1.290 + dz * 0.55), (x + dx, y - 0.010 + back, 1.290 + dz)], (thick, thick * 0.72, 0.0014))
+TUFTS['vill'] = [spike(-0.004, -0.004, 0.040, 0.136, 0.028), spike(-0.024, 0.004, -0.050, 0.108, 0.026), spike(0.022, 0.0, 0.100, 0.082, 0.026), spike(-0.046, 0.010, -0.112, 0.058, 0.024), spike(0.050, 0.012, 0.118, 0.026, 0.022),
+                  spike(0.000, 0.040, -0.010, 0.112, 0.026, 0.044), spike(-0.012, -0.040, -0.046, 0.040, 0.018, -0.036), spike(0.040, 0.044, 0.070, 0.066, 0.022, 0.040)]
 CURLS = TUFTS[WAY['tuft']]
 # Hår som faller rundt ansiktet: bare en bustete topp, eller en hel hette med midtskill.
 HOOD = {None: [], 'topp': [([(x * 0.5, 0.0, 1.290), (x, -0.030, 1.318 - 0.25 * abs(x)), (x * 1.7, -0.052, 1.310 - 0.5 * abs(x))], (0.040, 0.026, 0.003)) for x in (-0.066, -0.030, 0.012, 0.050, 0.080)],
@@ -774,7 +789,7 @@ def head_colour(p, n, open_):
         c = f.mix(c, vec(0.20, 0.10, 0.09), WAY['rim'] ** 0.2 * smooth(0.0012 + 0.0022 * above, 0.0004 + 0.0014 * above, rim / max(WAY['rim'], 0.01)) * front)
         bx = m * p[:, 0] - EYE[0]
         long, thick, lift, slope = WAY['brows']
-        brow = np.hypot(np.maximum(np.abs(bx) - long, 0), p[:, 2] - (EYE[1] + TALL + lift + (WAY['cock'] if m < 0 else 0) - slope * bx - 12 * bx ** 2))
+        brow = np.hypot(np.maximum(np.abs(bx) - long, 0), p[:, 2] - (EYE[1] + TALL + lift + (WAY['cock'] if m < 0 else 0) - (slope + (WAY['cockslope'] if m < 0 else 0)) * bx - 12 * bx ** 2))
         c = f.mix(c, vec(*(WAY['brow_colour'] or BLUE[0])), WAY['brow'] * smooth(thick, thick * (0.7 if CLEAN else 0.26), brow) * front)
         if WAY['lashes']:   # to små vipper ytterst på hvert øye
             for (ax, az), (cx, cz) in (((0.66, 0.70), (0.98, 1.00)), ((0.86, 0.42), (1.24, 0.62))):
@@ -786,7 +801,7 @@ def head_colour(p, n, open_):
         a, b = np.array(a), np.array(b)
         q = p[:, [0, 2]] - a
         t = np.clip(q @ (b - a) / ((b - a) @ (b - a)), 0, 1)
-        c = f.mix(c, vec(0.96, 0.80, 0.72), 0.9 * smooth(0.0052 * (1.2 - np.abs(2 * t - 1)), 0.0030 * (1.2 - np.abs(2 * t - 1)), np.linalg.norm(q - t[:, None] * (b - a), axis=1)) * front)
+        c = f.mix(c, vec(*WAY['scar_colour']), 0.9 * smooth(0.0052 * (1.2 - np.abs(2 * t - 1)), 0.0030 * (1.2 - np.abs(2 * t - 1)), np.linalg.norm(q - t[:, None] * (b - a), axis=1)) * front)
     muzzle = np.hypot(p[:, 0] / 0.052, (p[:, 2] - 1.086) / 0.034)
     light = WAY['muzzle'] or (1.00, 0.92, 0.83, 0.12 if WAY['ridge'] else 0.6)
     c = f.mix(c, vec(*light[:3]), light[3] * smooth(1.2, 0.6, muzzle) * front)

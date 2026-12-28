@@ -14,6 +14,7 @@ import { cellMesh } from '../../monstre/ammo.js';
 import { BOSS_FIGURES } from '../../monstre/bosser.js';
 import { bowMesh } from '../../monstre/bue.js';
 import { Figure, loadFigure } from '../../monstre/figur.js';
+import { apeFile } from '../../monstre/valgt.js';
 import { Disguise } from '../../monstre/forkledning.js';
 import { ARENA } from '../../monstre/kjempekamp.js';
 import { swordMesh } from '../../monstre/klinge.js';
@@ -177,7 +178,7 @@ async function worn({ slot, id }) {
   const all = slot === 'pack' ? Object.fromEntries(GOODS.filter((g) => g.pack === id).map((g) => [g.slot, g.id])) : null; // hele pakken på én gang
   if (all) slot = 'suit';
   if (slot === 'buddy') return { root: await model(id), turn: 0.5, high: 0.25 };
-  const figure = new Figure(await loadFigure('./figurer/spiller.glb'), lit(0.75), { own: true });
+  const figure = new Figure(await loadFigure(apeFile('blaa')), lit(0.75), { own: true });
   figure.uniforms.uFur.value = 1;
   for (const m of figure.meshes) if (m.name.startsWith('Stubb')) m.visible = false;
   figure.play('Stå');

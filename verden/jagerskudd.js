@@ -42,6 +42,7 @@ export class Guns {
     this.list = [];
     this.pieces = [];
     this.fires = [];
+    this.foes = []; // skipene som jager dere, se forfolgere.js
   }
 
   // Holdes en avtrekker inne? På skjermen er det mellomrom eller museknappen.
@@ -56,12 +57,12 @@ export class Guns {
   target() {
     const { flight } = this;
     let best = null;
-    for (const o of flight.list) {
+    for (const o of [...this.foes.filter((f) => f.ready), ...flight.list]) {
       v.subVectors(o.at, flight.at);
       const far = v.length();
       if (far < NEAR || far > FAR) continue;
       const off = Math.max(0, v.angleTo(flight.way) - Math.atan(o.size / far));
-      const worth = off + far * 0.00025;
+      const worth = off + far * 0.00025 - (o.ship ? 0.06 : 0); // skipene går foran
       if (off < HELP && (!best || worth < best.worth)) best = { o, worth };
     }
     return best?.o ?? null;
@@ -82,21 +83,31 @@ export class Guns {
     game.shudder?.(0.35, 40);
   }
 
-  // Steinen sprekker. Er den nær, kjennes det.
-  burst(o) {
+  // Et glimt der noe smeller.
+  flash(at, size) {
+    if (this.fires.length >= FLASHES) this.fires.shift();
+    this.fires.push({ at: at.clone(), size, age: 0 });
+  }
+
+  // Noe går i tusen biter.
+  blow(at, much, colour) {
     const { game, flight } = this;
-    const far = o.at.distanceTo(flight.at);
-    this.broke++;
-    const colour = o.comet ? [0.6, 0.85, 1] : [0.46, 0.38, 0.32];
+    const far = at.distanceTo(flight.at);
     for (let i = 0; i < EACH; i++) {
       if (this.pieces.length >= BITS) this.pieces.shift();
       v.randomDirection();
-      this.pieces.push({ at: o.at.clone().addScaledVector(v, o.size * 0.5), speed: v.clone().multiplyScalar(6 + 14 * Math.random()).addScaledVector(flight.way, 12), axis: w.randomDirection().clone(), spin: 3 + 6 * Math.random(), size: o.size * (0.1 + 0.2 * Math.random()), age: 0, colour, dim: 0.5 + 0.7 * Math.random() });
+      this.pieces.push({ at: at.clone().addScaledVector(v, much * 0.5), speed: v.clone().multiplyScalar(6 + 14 * Math.random()).addScaledVector(flight.way, 12), axis: w.randomDirection().clone(), spin: 3 + 6 * Math.random(), size: much * (0.1 + 0.2 * Math.random()), age: 0, colour, dim: 0.5 + 0.7 * Math.random() });
     }
-    if (this.fires.length >= FLASHES) this.fires.shift();
-    this.fires.push({ at: o.at.clone(), size: 2 + 2.2 * o.size, age: 0 });
-    game.sound.from('eksplosjon', flight.field.localToWorld(o.at.clone()).setLength(Math.min(far, 14)).toArray(), { level: 1.7, rate: 0.75 + 0.3 * Math.random(), reach: 12 });
+    this.flash(at, 2 + 2.2 * much);
+    game.sound.from('eksplosjon', flight.field.localToWorld(at.clone()).setLength(Math.min(far, 14)).toArray(), { level: 1.7, rate: 0.75 + 0.3 * Math.random(), reach: 12 });
     if (far < 90) game.shudder?.(0.6, 140);
+  }
+
+  // Steinen sprekker. Er den nær, kjennes det.
+  burst(o) {
+    const { flight } = this;
+    this.broke++;
+    this.blow(o.at, o.size, o.comet ? [0.6, 0.85, 1] : [0.46, 0.38, 0.32]);
     // Den er borte, og en ny kommer langt framme så lenge det skal være steiner.
     if (flight.leaving) o.at.copy(flight.at).addScaledVector(flight.way, -500); else flight.lay(o, 400);
   }
@@ -108,11 +119,11 @@ export class Guns {
     this.list = this.list.filter((b) => {
       b.left -= delta;
       const step = b.pace * delta;
-      for (const o of flight.list) {
+      for (const o of [...this.foes.filter((f) => f.ready), ...flight.list]) {
         v.subVectors(o.at, b.at);
         const along = THREE.MathUtils.clamp(v.dot(b.way), 0, step);
         if (v.addScaledVector(b.way, -along).length() > o.size + 1.3) continue;
-        this.burst(o);
+        if (o.ship) o.hit(b.at); else this.burst(o);
         return false;
       }
       b.at.addScaledVector(b.way, step);

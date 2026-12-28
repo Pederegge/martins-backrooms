@@ -269,7 +269,10 @@ function depths() {
         if (way.y > 0.006) return c;
         // Havet utenfor kartet.
         float far = min(max(cameraPosition.y + 0.07, 0.1) / max(-way.y, 0.0005), 2000.0);
-        return mix(ocean(cameraPosition.xz + way.xz * far, way, far), c, smoothstep(-0.004, 0.006, way.y));
+        vec2 hit = cameraPosition.xz + way.xz * far, off = abs(hit - 32.0);
+        // Der flaten ligger over, ser du dette gjennom vannet. Da er det mørkt som bunnen langt ute, ellers synes det hvor bunnen slutter.
+        vec3 sea = mix(ocean(hit, way, far), vec3(0.0004, 0.0018, 0.0033), smoothstep(62.0, 40.0, max(off.x, off.y)));
+        return mix(sea, c, smoothstep(-0.004, 0.006, way.y));
       }
       void main() {
         vec3 way = normalize(vWay);

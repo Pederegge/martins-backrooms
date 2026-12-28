@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { Disguise } from '../monstre/forkledning.js';
 import { dropFigure, loadFigure } from '../monstre/figur.js';
-import { mouthOf } from '../monstre/liv.js';
 import { Snug } from '../monstre/inntil.js';
 import { PlayerBody } from '../monstre/kropp.js';
 import { KINDS } from '../monstre/monster.js';
@@ -215,8 +214,7 @@ export class Guest {
       const path = look.beast && game.costumeOf(look.beast);
       const [file, beast] = await Promise.all([loadApes(look.ape), path ? loadFigure(path) : null]);
       if (this.gone || game.bane !== bane || game.figureLight !== light || !light) return;
-      const body = new PlayerBody(file, light, { guest: true, legs: look.legs });
-      body.figure.uniforms.uMouth.value = mouthOf(look.ape);
+      const body = new PlayerBody(file, light, { guest: true, legs: look.legs, ape: look.ape });
       const { figure } = body;
       Object.assign(this, putHat(figure, body.root, look.hat));
       this.called(this.name, roleOf(look.style));
