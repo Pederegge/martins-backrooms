@@ -220,6 +220,16 @@ async function sturdy(root) {
   console.log(`Robust: ${bad ? 'noe tåler ikke at det går galt' : 'spillet tåler sperret lagring, feil, tomme kontrollere og nett som ryker'}`);
 }
 
+// Finnes alle navnene koden bruker, og starter spillet når man trykker Play uten hjelp fra prøvene?
+async function begins(root) {
+  const [names, pressed] = await run(root, [['navn', 'navn.cjs', [], 60], ['trykk', 'trykk.cjs', [], 300]]);
+  for (const [gate, { text }] of [['Navn', names], ['Play', pressed]]) {
+    const wrong = text.match(/^RØDT.*/gm) ?? (/^GRØNT/m.test(text) && !/^KRASJ/m.test(text) ? [] : [text.trim().slice(-200)]);
+    for (const line of wrong) stop(gate, line.replace(/^RØDT /, ''));
+  }
+  console.log(`Play: ${/^RØDT|^KRASJ/m.test(names.text + '\n' + pressed.text) ? 'spillet starter ikke for alle' : 'spillet starter for nye og gamle spillere, på skjerm og i briller'}`);
+}
+
 (async () => {
   const start = Date.now();
   git('fetch', '-q', 'origin', 'main');
@@ -232,6 +242,7 @@ async function sturdy(root) {
     fs.mkdirSync(out, { recursive: true });
     weigh(dir, old);
     pictures(dir, old, path.join(out, 'ark.jpg'));
+    await begins(tree(now));
     await desk(tree(now));
     await play(tree(now), out);
     await guided(tree(now));
