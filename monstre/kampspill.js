@@ -115,7 +115,7 @@ export class FightGame extends ScareGame {
     if (chapter?.box) return cast?.on ? [['F', mine()], ...second, ['B', 'Next weapon'], ['G', 'Toy box']] : [['F', 'Next weapon'], ['G', 'Toy box'], ...loads];
     if (chapter?.arms) return [['F', 'Next weapon'], ['G', 'Weapon before'], ...loads];
     if (chapter?.archery) return [['G', chapter.archery.drawn ? 'Put bow away' : 'Bow'], ...(cast?.on ? [['B', mine()]] : []), ...second];
-    if (chapter?.pressUse) return second;
+    if (chapter?.pressUse) return [...(chapter.roared === undefined ? [] : [['F', 'Roar']]), ...second];
     const many = [...skills.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1;
     const power = skills.chosen ? SKILLS[skills.chosen].name : mine();
     return [...(power ? [['F', power]] : []), ...(many ? [['G', 'Next power']] : []), ...second, ...loads];
@@ -565,6 +565,7 @@ export class FightGame extends ScareGame {
     if (this.inVR || this.launcher?.owned || this.loose.held) return false;
     const { chapter } = this.quest ?? {};
     if (chapter?.building || chapter?.box?.open || (chapter?.match?.state && chapter.match.state !== 'runde')) return false;
+    if (chapter?.archery?.drawn) return true; // buen av bambus
     return this.bow.owned || Boolean(this.blaster.owned && this.blaster.root.visible);
   }
 
@@ -610,7 +611,7 @@ export class FightGame extends ScareGame {
   }
 
   // På skjermen går skuddet dit du ser. Ligger siktet på en fiende, går det rett mot den.
-  get aim() { return this.prey?.clone() ?? (this.inVR ? null : this.head.clone().addScaledVector(this.forward, 14)); }
+  get aim() { return this.prey?.clone() ?? (this.inVR ? null : this.head.clone().addScaledVector(this.forward, this.reaches ?? 14)); }
 
   // Finner hva siktet ligger på, og flytter ringen dit.
   takeAim(delta) {
@@ -622,7 +623,7 @@ export class FightGame extends ScareGame {
     if (!on) { blaster.sight.update(delta, { on }); return; }
     const [from, way] = [new THREE.Vector3(), new THREE.Vector3()];
     if (drawn) { bow.root.getWorldPosition(from); way.copy(bow.way); } else blaster.barrel(from, way);
-    if (!this.inVR) way.copy(this.head).addScaledVector(this.forward, 14).sub(from).normalize();
+    if (!this.inVR) { from.copy(this.head); way.copy(this.forward); } // på skjerm er siktet midt i bildet, også på nært hold
     // Veien fram til første vegg eller gulvet.
     let far = 0;
     const at = from.clone();
@@ -631,6 +632,7 @@ export class FightGame extends ScareGame {
       at.addScaledVector(way, 0.25);
       if (at.y < (this.bane.groundAt?.(at.x, at.z) ?? 0) || (at.y < HEIGHT && this.bane.wallsBetween(x, z, at.x, at.z))) break;
     }
+    this.reaches = Math.min(14, Math.max(2.5, far));
     let best = drawn ? BOW_AIM : AIM;
     for (const { position, radius } of this.aims()) {
       const to = v.copy(position).sub(from);
@@ -1169,7 +1171,7 @@ export class FightGame extends ScareGame {
       const counter = !blocked && attack?.locked && !attack.done && !attack.spent && !(attack.how.heavy && this.crowd.pace.steady > 0);
       const loose = !blocked && hitsWeapon(m, sword);
       const lit = m.opened > 0;
-      const dead = this.wound(m, sword.power, sword.force * (high && !lit ? 1.4 : 1), undefined, (p, r) => sword.distance(p) < r + (sword.swing > 0 ? 0.35 : 0));
+      const dead = this.wound(m, sword.power, sword.force * (high && !lit ? 1.4 : 1), undefined, (p, r) => sword.distance(p) < r + (sword.swing > 0 ? (this.inVR ? 0.35 : 0.5) : 0));
       if (!dead && !dull && hard) m.stall = Math.max(m.stall, 0.09); // et hardt slag biter seg fast et øyeblikk
       if (counter && !dead) this.throwOff(m);
       if (loose || counter) this.disarm(m);

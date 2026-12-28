@@ -33,7 +33,7 @@ const MENU = { 0: 'Enter', 1: 'Escape', 9: 'KeyP', 12: 'ArrowUp', 13: 'ArrowDown
 
 // Det tastene heter på kontrolleren, til linja nederst, arket i pausen og det Mango sier.
 const NAMES = {
-  'W A S D': 'LEFT STICK', ARROWS: 'RIGHT STICK', 'W W': 'PUSH LEFT STICK', SPACE: 'A', ENTER: 'A', CLICK: 'RT', E: 'RB', Q: 'LT', F: 'Y', G: 'LB', R: 'X', C: 'B', B: 'D-PAD LEFT', X: 'PUSH RIGHT STICK', V: 'D-PAD UP', Z: 'D-PAD DOWN', T: 'D-PAD RIGHT', P: 'MENU', H: 'VIEW',
+  'W A S D': 'LEFT STICK', ARROWS: 'RIGHT STICK', MOUSE: 'RIGHT STICK', SCROLL: 'RB', 'W W': 'PUSH LEFT STICK', SPACE: 'A', ENTER: 'A', CLICK: 'RT', E: 'RB', Q: 'LT', F: 'Y', G: 'LB', R: 'X', C: 'B', B: 'D-PAD LEFT', X: 'PUSH RIGHT STICK', V: 'D-PAD UP', Z: 'D-PAD DOWN', T: 'D-PAD RIGHT', P: 'MENU', H: 'VIEW',
 };
 const SAID = [[/\bWASD\b|W A S D/g, 'Left stick'], [/\b(hold|press) click\b/gi, 'Hold RT'], [/\bclick\b(?= (?:to|bamboo|a))/gi, 'RT'], [/\bSPACE\b|\bSpace\b/g, 'A'], [/\bENTER\b|\bEnter\b/g, 'A']];
 const LETTERS = /(^|\n|\b(?:Press|Hold|PRESS|press|hold) )([EQFGRCBTPXVZ])(?=$|\n|:|!|\.| (?:to|for|and|by|until|jumps|at)\b)/g;

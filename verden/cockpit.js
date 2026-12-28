@@ -439,11 +439,15 @@ export class Cockpit {
     let touched = null;
     // På skjermen ser du på den og holder knappen på musa inne, eller trykker mellomrom.
     let aimed = null;
-    if (!game.inVR && (this.mouse || clicked || game.keys.has('Space') || game.keys.has('KeyE'))) {
+    this.over = null;
+    if (!game.inVR) {
       const ray = new THREE.Ray(game.head.clone(), game.forward.clone());
-      const gaps = list.map((c) => ray.distanceToPoint(at(c)));
+      const gaps = list.map((c) => ray.distanceToPoint(at(c)) - (c === wanted ? 0.06 : 0)); // den som skal tas i nå, er lettest å treffe
       const best = gaps.indexOf(Math.min(...gaps));
-      if (gaps[best] < 0.11) aimed = list[best];
+      if (gaps[best] < 0.11) this.over = list[best];
+    }
+    if (!game.inVR && (this.mouse || clicked || game.keys.has('Space') || game.keys.has('KeyE'))) {
+      aimed = this.over;
       // Spaken flytter seg når du skyver den. Har du først tatt i den, holder du den til du slipper knappen.
       if (this.gripped === wanted && wanted?.kind === 'lever') aimed = wanted;
     }

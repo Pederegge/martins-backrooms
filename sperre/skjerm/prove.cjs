@@ -34,6 +34,48 @@ async function begin(how) {
 }
 
 const checks = {
+  // Buen i Build to survive: et kort klikk er et skudd, og du ser at du traff.
+  async bue() {
+    const s = await begin({ mode: 'overlev' });
+    await s.page.mouse.click(W / 2, H / 2); await s.settle();
+    await s.run(3);
+    await s.tap('KeyG');
+    await s.ev(() => { const { bow } = T.game.quest.chapter.archery, { loose } = bow; T.arrows = 0; bow.loose = (t) => { const shot = loose.call(bow, t); if (shot) T.arrows++; return shot; }; });
+    await s.page.mouse.down(); await s.run(0.08); await s.page.mouse.up();
+    await s.run(0.5);
+    tell(await s.ev(() => T.arrows === 1), 'buen: et kort klikk skyter en pil');
+    await s.snap('pil');
+    await s.run(40, { until: 'game.quest.chapter.horde.foes.some((f) => f.there)' });
+    const life = await s.ev(() => {
+      const { game } = T, { chapter } = game.quest, f = chapter.horde.foes.find((o) => o.there), was = f.life;
+      chapter.shot(f, game.forward.clone(), false, f.middle());
+      return [was, f.life];
+    });
+    await s.page.waitForTimeout(60);
+    tell(life[1] < life[0] && await s.ev(() => !document.querySelector('#aim .cross').hidden), 'buen: krysset kommer når du treffer', life.join(' til '));
+    await s.done('bue');
+  },
+  // Cockpiten: prikken og tastene er der, og et klikk på det som blinker, virker.
+  async cockpit() {
+    const s = await begin({ map: 'romskip' });
+    await s.page.mouse.click(W / 2, H / 2); await s.settle();
+    await s.ev(() => { T.game.quest.launch(); });
+    await s.run(40, { until: 'game.quest.finale?.part === "knapper"' });
+    await s.run(0.3); await s.page.waitForTimeout(400);
+    tell(await s.ev(() => !document.getElementById('aim').hidden && !document.getElementById('keybar').hidden), 'cockpiten: prikken og tastelinja er framme');
+    await s.snap('cockpit');
+    const before = await s.ev(() => T.game.quest.finale.done);
+    await s.ev(() => {
+      const { game } = T, at = game.head.clone();
+      game.quest.finale.wanted().spot.getWorldPosition(at);
+      const d = at.sub(game.head).normalize();
+      game.camera.rotation.set(Math.asin(d.y), Math.atan2(-d.x, -d.z) - game.body.rotation.y, 0, 'YXZ');
+    });
+    await s.run(0.1); await s.snap('cockpit-sikter');
+    await s.page.mouse.down(); await s.run(1); await s.page.mouse.up();
+    tell(await s.ev(() => T.game.quest.finale.done) > before, 'cockpiten: hold inne på det som blinker');
+    await s.done('cockpit');
+  },
   // Fra forsiden og inn: musa må være fri til å velge i startmenyen, og låst når du er i jungelen.
   async start() {
     const s = await begin({});

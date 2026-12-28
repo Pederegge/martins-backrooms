@@ -11,7 +11,7 @@ const SWIPE = { mus: [900, 0.12], flate: [380, 0.22] }[device] ?? [380, 0.22]; /
 const SECRET = ['jungel', 'krone'];         // kart uten plass i historien. De åpnes som en modus
 const MOST = 20;                             // sekunder i ett steg
 const PADS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, view: 8, menu: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15 };
-const NAMES = { space: 'Space', shift: 'ShiftLeft', enter: 'Enter', esc: 'Escape', tab: 'Tab', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', backspace: 'Backspace' };
+const NAMES = { space: 'Space', shift: 'ShiftLeft', enter: 'Enter', esc: 'Escape', tab: 'Tab', ctrl: 'ControlLeft', left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', backspace: 'Backspace' };
 const code = (k) => (/^[a-z]$/i.test(k) ? `Key${k.toUpperCase()}` : /^\d$/.test(k) ? `Digit${k}` : NAMES[k.toLowerCase()] ?? k);
 const HELP = device === 'kontroll'
   ? 'stick <x> <y> <sek> (venstre stikke, -1 til 1, y 1 er fram), aim <x> <y> <sek> (høyre stikke), both <x> <y> <x2> <y2> <sek>, press <a b x y lb rb lt rt view menu l3 r3 up down left right> [sek], wait <sek>, around'
@@ -20,7 +20,7 @@ const HELP = device === 'kontroll'
 (async () => {
   fs.mkdirSync(dir, { recursive: true });
   const [kind, name] = what.split(':');
-  const how = what === 'forside' ? {} : what === 'lobby' ? { fresh: true } : kind === 'modus' || SECRET.includes(kind) ? { mode: name ?? kind } : { map: kind === 'flukt' ? 'romskip' : kind, over: name ? JSON.parse(what.slice(kind.length + 1)) : {} };
+  const how = what === 'forside' ? {} : what === 'lobby' ? { fresh: true } : kind === 'modus' || SECRET.includes(kind) ? { mode: name ?? kind } : kind === 'storm' ? { map: 'ruinbyen', over: { stage: 'båt' } } : { map: kind === 'flukt' ? 'romskip' : kind, over: name ? JSON.parse(what.slice(kind.length + 1)) : {} };
   const s = await open({ ...how, seed: +seed, quiet: true, w: W, h: H, prepare });
   const { page } = s;
   if (what === 'lobby') await require('../blind/hopp.cjs').skipFilm(s);
@@ -57,7 +57,8 @@ const HELP = device === 'kontroll'
         const [a, b, c, d] = word === 'both' ? num : word === 'aim' ? [0, 0, ...num] : [...num.slice(0, 2), 0, 0];
         await pad({ axes: [a, -b, c, -d] }); await spend(sec(word === 'both' ? 4 : 2, 0.5)); await pad({ axes: [0, 0, 0, 0] }); await pass(0.05);
       } else if (word === 'press' && rest[0]?.toLowerCase() in PADS) { const b = PADS[rest[0].toLowerCase()]; await s.ev((b) => { PAD.down[b] = true; }, b); await spend(sec(1)); await s.ev((b) => { PAD.down[b] = false; }, b); await pass(0.1); } else return `Kjenner ikke «${line}». ${HELP}`;
-    } else if (word === 'hold') { const k = keys(); await down(k); await spend(sec(1, 1)); await up(k); }
+    } else if (word === 'tap' && rest[0]?.toLowerCase() === 'esc' && await s.ev(() => Boolean(document.pointerLockElement))) { await s.ev(() => document.exitPointerLock()); await page.waitForTimeout(200); await pass(0.3); } // nettleseren tar det første trykket på Esc og slipper musa, og spillet får det ikke
+    else if (word === 'hold') { const k = keys(); await down(k); await spend(sec(1, 1)); await up(k); }
     else if (word === 'tap') { const k = keys(); await down(k); await pass(0.12); await up(k); await pass(0.2); }
     else if (word === 'twice') { const k = keys(); await down(k); await pass(0.08); await up(k); await pass(0.08); await down(k); await spend(sec(1, 1)); await up(k); }
     else if (word === 'look') await look(num[0] || 0, num[1] || 0);

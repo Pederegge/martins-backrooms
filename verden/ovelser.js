@@ -20,7 +20,7 @@ const smooth = THREE.MathUtils.smoothstep;
 // Øvelsene i rekkefølge. x og z er stedet, og up er hvor høyt over det bananen henger.
 const LESSONS = [
   { show: 'walk', x: 31.4, z: 45.9, up: 0.75, vr: 'Walk with the left stick,\nor pull with your hands!', screen: 'W A S D to walk' },
-  { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Hold SHIFT to run' },
+  { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Tap W twice to run' },
   { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Press B to jump\nover the log!', screen: 'SPACE to jump' },
   { show: 'keys', x: 31, z: CURTAIN + 0.5, up: 1.15, vr: 'These are your buttons.\nPress Y to see them again!', screen: 'These are your keys.\nPress P to see them again!' },
   { show: 'walk', x: 31, z: CURTAIN, up: 0.75, vr: 'Through the leaves!', screen: 'Through the leaves!' },

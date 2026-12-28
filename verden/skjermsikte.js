@@ -2,15 +2,23 @@
 // og beskjeden om å klikke når musa er fri. I brillene ser du alt dette med egne øyne.
 const NEAR = 2.3;         // så nær må noe være før sverdet når fram, i meter
 const WARNS = 6;          // så langt unna kan det som slår, være før det varsles
-const YOURS = 1.6;        // sekunder etter at du slo eller skjøt som et treff regnes som ditt
+const YOURS = 0.9;        // sekunder etter at du slo eller skjøt som et treff regnes som ditt
+const LASTS = 2.2;         // og så lenge står det hvor mye den du traff, tåler ennå
 const SHOWS = 0.22;       // så lenge krysset står
 const OWN = ['duell', 'kokos']; // disse har egne sikter og egne merker
 
+// Romskipet du sitter i akkurat nå, når det er noe å trykke på eller styre der.
+export function cockpitOf(game) {
+  const flight = game.quest?.finale ?? game.quest?.chapter;
+  return flight?.cockpit && (flight.wanted?.() || ['fly', 'sikte'].includes(flight.part)) ? flight : null;
+}
+
 export class ScreenAim {
   constructor(game, root) {
-    Object.assign(this, { game, root, health: new Map(), hit: 0, tried: -9, clock: 0 });
-    root.innerHTML = '<i class="dot"></i><i class="cross"></i><i class="arc"></i><p></p>';
-    [this.dot, this.cross, this.arc, this.words] = root.children;
+    Object.assign(this, { game, root, health: new Map(), hit: 0, tried: -9, clock: 0, life: 0 });
+    game.struck = (life, full) => this.struck(life, full); // for det som ikke er blant monstrene, som bølgene i Build to survive
+    root.innerHTML = '<i class="dot"></i><i class="cross"></i><i class="arc"></i><i class="life"><b></b></i><p></p>';
+    [this.dot, this.cross, this.arc, this.bar, this.words] = root.children;
     let last = performance.now();
     const loop = () => {
       requestAnimationFrame(loop);
@@ -24,7 +32,15 @@ export class ScreenAim {
   // Styrer du deg selv akkurat nå?
   get on() {
     const { game } = this;
-    return game.running && !game.inVR && !game.light && !game.starts && !game.seated && !game.asleep && !game.scare && !(game.trip && !game.trip.free);
+    return game.running && !game.inVR && !game.light && !game.starts && !game.seated && !game.asleep && !game.scare && !(game.trip && !game.trip.free && !cockpitOf(game));
+  }
+
+  // Du traff noe: krysset, og hvor mye det tåler ennå.
+  struck(life, full) {
+    this.hit = SHOWS;
+    this.cross.classList.toggle('kill', life <= 0);
+    this.life = life > 0 ? LASTS : 0;
+    this.bar.firstChild.style.width = `${100 * Math.min(1, Math.max(0, life / full))}%`;
   }
 
   update(delta) {
@@ -39,7 +55,11 @@ export class ScreenAim {
     const own = OWN.includes(game.bane?.key) || Boolean(game.quest?.chapter?.thing) || Boolean(game.quest?.chapter?.box?.open);
     const gun = Boolean(game.blaster?.owned && game.blaster.root.visible);
     this.dot.hidden = own || (gun && !game.bow?.owned) || Boolean(game.quest?.chapter?.bodiless);
-    this.watch(own);
+    const cockpit = cockpitOf(game)?.cockpit;
+    if (cockpit) this.dot.classList.toggle('near', Boolean(cockpit.over)); else this.watch(own);
+    if (cockpit) this.arc.hidden = true;
+    this.life = Math.max(0, this.life - delta);
+    this.bar.hidden = this.life <= 0;
     this.hit = Math.max(0, this.hit - delta);
     this.cross.hidden = this.hit <= 0;
   }
@@ -61,13 +81,18 @@ export class ScreenAim {
       if (m.attack && !m.attack.done && !m.prey && far < WARNS && Math.abs(off) > 0.8 && (!behind || far < behind.far)) behind = { far, off };
       const was = this.health.get(m);
       if (was !== undefined && m.health < was - 0.01 && this.clock - this.tried < YOURS && Math.abs(off) < 0.7) {
-        this.hit = SHOWS;
-        this.cross.classList.toggle('kill', m.health <= 0);
+        this.struck(m.health, m.full ?? m.kind?.health ?? 1);
       }
       this.health.set(m, m.health);
     }
+    for (const f of game.quest?.chapter?.horde?.foes ?? []) { // bølgene i Build to survive
+      if (!f.there || !f.act?.player || f.act.done) continue;
+      const [x, z] = [f.x - head.x, f.z - head.z];
+      const off = Math.atan2(Math.sin(Math.atan2(x, z) - flat), Math.cos(Math.atan2(x, z) - flat));
+      if (Math.abs(off) > 0.8) behind = { far: Math.hypot(x, z), off };
+    }
     this.dot.classList.toggle('near', close && Boolean(game.sword?.owned));
-    if (own) this.hit = 0;
+    if (own) this.hit = this.life = 0;
     this.arc.hidden = own || !behind;
     if (behind) this.arc.style.transform = `rotate(${-behind.off}rad)`;
   }

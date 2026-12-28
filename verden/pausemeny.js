@@ -71,7 +71,7 @@ export class PauseMenu extends MenuBoard {
     const { game, mesh } = this;
     if (!on) { this.lower(); return; }
     game.scene.add(mesh);
-    this.sheet.show(Boolean(game.inVR));
+    this.sheet.show(Boolean(game.inVR), game.keyRows?.());
     if (!game.inVR) { this.raise(); this.flat(); return; }
     this.sheet.mesh.position.set(1.14, 0.02, 0.5); // på skrå mot deg, til høyre for menyen
     this.sheet.mesh.rotation.y = -0.8;

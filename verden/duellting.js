@@ -2,6 +2,7 @@
 // Reglene står i duellregler.js, og banen og runden i gullape.js.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { named } from './handkontroll.js';
 import { DUEL, DUEL_NAME } from './lett.js';
 import { Pile } from './ruinlys.js';
 import { DIM, ON, blank, write } from './teknikk.js';
@@ -608,8 +609,8 @@ export class Sign {
     const pen = this.frame();
     write(pen, DUEL_NAME.toUpperCase(), 512, 118, 132, GOLD, { align: 'center', weight: 900 });
     write(pen, 'EVERY APE FOR ITSELF', 512, 224, 48, DIM, { align: 'center', weight: 700 });
-    write(pen, vr ? 'SHOOT ME TO START' : 'CLICK ME TO START', 512, 346, 82, ON, { align: 'center', weight: 900 });
-    write(pen, vr ? 'LEFT TRIGGER   HOLD FOR A BIG SHOT' : 'CLICK SHOOTS   HOLD FOR A BIG SHOT', 512, 434, 38, '#7fd8ff', { align: 'center', weight: 700 });
+    write(pen, vr ? 'SHOOT ME TO START' : `${named('CLICK')}: START`, 512, 346, 82, ON, { align: 'center', weight: 900 });
+    write(pen, vr ? 'LEFT TRIGGER   HOLD FOR A BIG SHOT' : `${named('CLICK')} SHOOTS   HOLD FOR A BIG SHOT`, 512, 434, 38, '#7fd8ff', { align: 'center', weight: 700 });
     write(pen, goal ? `FIRST TO ${goal} BONKS WINS` : leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST BONKS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700, room: 980 });
     this.map.needsUpdate = true;
   }
@@ -619,7 +620,7 @@ export class Sign {
     const pen = this.frame();
     write(pen, 'NEXT STOP', 512, 118, 64, DIM, { align: 'center', weight: 800 });
     write(pen, name, 512, 250, 124, GOLD, { align: 'center', weight: 900 });
-    write(pen, vr ? 'SHOOT ME TO GO' : 'CLICK ME TO GO', 512, 396, 82, ON, { align: 'center', weight: 900 });
+    write(pen, vr ? 'SHOOT ME TO GO' : `${named('CLICK')}: GO`, 512, 396, 82, ON, { align: 'center', weight: 900 });
     write(pen, vr ? 'LEFT TRIGGER' : '', 512, 496, 48, '#7fd8ff', { align: 'center', weight: 700 });
     this.map.needsUpdate = true;
   }
@@ -637,7 +638,7 @@ export class Sign {
       write(pen, awards.get(p.id) ?? '', 380, y, 40, p === you ? GOLD : '#b98f3c', { weight: 700 });
       write(pen, String(p.score), 976, y, 58, p === you ? GOLD : '#58b486', { align: 'right', weight: 900 });
     });
-    write(pen, again ? `${vr ? 'SHOOT' : 'CLICK'} ME TO PLAY AGAIN` : '', 512, 536, 46, '#7fd8ff', { align: 'center', weight: 800 });
+    write(pen, again ? (vr ? 'SHOOT ME TO PLAY AGAIN' : `${named('CLICK')}: PLAY AGAIN`) : '', 512, 536, 46, '#7fd8ff', { align: 'center', weight: 800 });
     this.map.needsUpdate = true;
   }
 
@@ -666,7 +667,7 @@ export class Board extends Sign {
     for (const [ax, ay, bx, by] of lines) { pen.moveTo(ax * k, ay * k); pen.lineTo(bx * k, by * k); }
     pen.stroke();
     pen.restore();
-    write(pen, `${vr ? 'SHOOT' : 'CLICK'}: NEXT MAP`, 288, 526, 46, '#7fd8ff', { align: 'center', weight: 800 });
+    write(pen, `${vr ? 'SHOOT' : named('CLICK')}: NEXT MAP`, 288, 526, 46, '#7fd8ff', { align: 'center', weight: 800 });
     this.map.needsUpdate = true;
   }
 }

@@ -823,7 +823,7 @@ export class Game {
   // Viser en beskjed foran spilleren. \n gir ny linje.
   // who er vennen som sier det mens Mango sitter i buret: 'pip', 'bo' eller 'kiki'.
   say(text, seconds = 3, who = null) {
-    if (!this.inVR) text = worded(text);
+    if (!this.inVR) text = worded(text)?.replace?.('Pull out the sword.', 'Stand by the sword\nto pull it out.'); // på skjerm holder det å stå inntil
     if (!text || this.mate.holds(text, seconds, who)) return;
     this.mate.saying = text;
     if (this.mate.tell(this.notePen, voiceOf(text, this, who))) this.showNote(seconds);

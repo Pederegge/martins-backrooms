@@ -243,10 +243,13 @@ game.renderer.domElement.addEventListener('webglcontextlost', () => {
   leave();
   $('problem').textContent = vr ? 'The headset ran out of memory. Reload the page and try again.' : 'The picture stopped. Close other tabs, reload this page and try again.';
 });
-$('out').addEventListener('click', leave);
+// Ett klikk spør først, så et bomtrykk i pausen ikke kaster deg ut.
+let sure = 0;
+const calm = () => { clearTimeout(sure); sure = 0; $('out').textContent = 'Quit'; };
+$('out').addEventListener('click', () => { if (sure) { calm(); leave(); return; } $('out').textContent = 'Sure? Quit'; sure = setTimeout(calm, 3000); });
 $('out').tabIndex = -1; // i spillet er tastene til å spille med
 // Knappen ut er bare framme når musa er fri. Ellers er det pausen som er veien ut.
-document.addEventListener('pointerlockchange', () => { if (!vr && game.running) $('out').hidden = Boolean(document.pointerLockElement); });
+document.addEventListener('pointerlockchange', () => { if (!vr && game.running) { $('out').hidden = Boolean(document.pointerLockElement); calm(); } });
 
 function setBusy(busy) {
   for (const b of [$('play'), ...$('modes').children, ...$('stops').children]) b.disabled = busy;

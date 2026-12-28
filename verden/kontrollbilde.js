@@ -22,7 +22,17 @@ const KEYS = [
 ];
 const TYPED = [['W A S D', 'Walk. Tap W twice to run'], ['ARROWS', 'Look, or use the trackpad'], ['SPACE', 'Jump. Hold at a tree to climb'], ['CLICK', 'Shoot. Hold for a big shot'], ['E', 'Hit, hold and eat'], ['Q', 'Shield'], ['F', 'Use power'], ['G', 'Next power'], ['R', 'Reload'], ['B', 'Swap ammo'], ['C', 'Duck'], ['X', 'Turn around'], ['V', 'Wave, then 1 to 5'], ['P', 'Pause']];
 
-const PADDED = { 'W A S D': 'Walk. Push it in to run', ARROWS: 'Look' }; // og på håndkontrollen
+const PADDED = { 'W A S D': 'Walk. Push it in to run', ARROWS: 'Look', V: 'Wave' }; // og på håndkontrollen
+
+const MORE = ['ARROWS', 'R', 'C', 'X', 'V', 'P']; // disse gjelder overalt, også når linja nederst ikke har plass til dem
+
+// Det som gjelder akkurat her, først, slik det står på linja nederst. rows er den linja.
+function rowsFor(rows) {
+  if (!rows?.length) return TYPED;
+  const list = [...rows];
+  for (const row of TYPED) if (MORE.includes(row[0]) && !list.some(([k]) => k === row[0] || named(k) === named(row[0]))) list.push(row);
+  return list.slice(0, 14);
+}
 
 let picture = null;
 export const fetchPicture = () => (picture ??= new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = new URL('./bilder/kontrollere.webp', import.meta.url).href; }));
@@ -36,9 +46,10 @@ export class KeySheet {
     this.mesh.frustumCulled = false;
   }
 
-  // Kalles når pausen begynner.
-  show(inVR) {
-    const now = inVR || named('E'); // på skjerm: tastene, eller knappene på håndkontrollen
+  // Kalles når pausen begynner. rows er tastene som gjelder der du er.
+  show(inVR, rows = null) {
+    this.rows = inVR ? null : rowsFor(rows);
+    const now = inVR || `${named('E')} ${this.rows}`; // på skjerm: tastene, eller knappene på håndkontrollen
     if (this.drawn === now) return;
     this.drawn = now;
     this.draw(null);
@@ -67,7 +78,8 @@ export class KeySheet {
     this.write('CONTROLS', DOTS / 2, 72, 64, GOLD, 'center');
     const now = this.drawn;
     if (now !== true) {
-      TYPED.forEach(([key, does], i) => { const y = 142 + i * 52; this.write(named(key), 640, y, 40, GOLD, 'right'); this.write((now !== 'E' && PADDED[key]) || does, 700, y, 40, '#ffffff', 'left'); });
+      const step = Math.min(66, 728 / this.rows.length);
+      this.rows.forEach(([key, does], i) => { const y = 142 + i * step; this.write(named(key), 640, y, 40, GOLD, 'right'); this.write((named('E') !== 'E' && PADDED[key]) || does, 700, y, 40, '#ffffff', 'left'); });
       this.map.needsUpdate = true;
       return;
     }
