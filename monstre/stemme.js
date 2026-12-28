@@ -1,4 +1,5 @@
 // Lydene til monsteret. De kommer fra der det står, og dempes bak vegger.
+import { speakers } from '../verden/lydbryter.js';
 import { later } from '../verden/senere.js';
 
 const own = (name) => `./lyd/${name}.mp3`;
@@ -37,7 +38,7 @@ export class Fright {
     this.context = context;
     this.roof = new DynamicsCompressorNode(context, { threshold: -16, knee: 6, ratio: 20, attack: 0.001, release: 0.12 });
     this.gain = new GainNode(context, { gain: LOUDEST });
-    this.roof.connect(this.gain).connect(context.destination);
+    this.roof.connect(this.gain).connect(speakers(context));
     this.playing = new Set();
     this.turn = {};
   }

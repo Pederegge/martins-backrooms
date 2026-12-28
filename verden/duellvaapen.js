@@ -27,7 +27,7 @@ const AHEAD = V(0, 0, -1);
 export const ITEMS = ['nuts', 'pines', 'spears', 'sword', 'hammer', 'arrows', 'rockets', 'gatling', 'mines', 'gas'];
 
 // Det som kan kastes. how er navnet reglene bruker, quick er hvor mye fortere enn hånden det går, og fuse er lunta fra den slippes.
-const THROWN = {
+export const THROWN = {
   nuts: { how: 'nøtt', quick: 1.9, speed: [5, 15], mouse: 13 },
   pines: { how: 'granat', quick: 1.9, speed: [4, 14], mouse: 11, fuse: D.pine },
   spears: { how: 'spyd', quick: 2.6, speed: [9, 22], mouse: 21 },
@@ -170,6 +170,7 @@ export class Throws extends Throwing {
   // Retter kastet inn mot den som står i den retningen. sure er om det var noen der.
   plan(from, speed, mouse) {
     const { range, kind } = this;
+    if (mouse && range.guided) return range.guided(from, speed);
     const quick = Math.max(6, Math.hypot(speed.x, speed.z));
     let best = null;
     for (const f of kind === 'mines' ? [] : range.fighters) { // en mine legges der du peker

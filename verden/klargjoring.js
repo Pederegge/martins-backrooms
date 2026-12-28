@@ -82,6 +82,19 @@ export class Breath {
   stop() { this.ready(); }
 }
 
+// Venter til noe banen selv setter i gang, er ferdig, men aldri lenger enn most millisekunder. Da lages det mens det er mørkt.
+export class Patience {
+  constructor(work, most) {
+    this.done = new Promise((ready) => { this.ready = ready; });
+    work.then(this.ready, this.ready);
+    setTimeout(this.ready, most);
+  }
+
+  update() { return false; }
+
+  stop() { this.ready(); }
+}
+
 export class Readying {
   // earlier er den første runden, og det den gjorde, gjøres ikke om igjen.
   // skip er det som ikke skal med, og pace er hvor mye som gjøres om gangen når det ikke er mørkt.
@@ -101,14 +114,15 @@ export class Readying {
     const { veil, passage } = this.game;
     this.haste = veil.visible && veil.material.opacity > 0.97 && !passage.mesh.visible && !this.calm ? HASTE : this.pace;
     this.began ??= now;
+    let finished = false;
     let over = now - this.began > this.holds;
     if (!over && this.busy()) return false;
     while (!over && performance.now() - from < PIECE * this.haste) {
       const { value, done } = this.work.next();
-      over = done;
+      over = finished = done;
       if (value === 'next') { this.mark(); break; } // resten av dette bildet er brukt opp på skjermkortet
     }
-    if (over) this.stop();
+    if (over) { this.short = !finished; this.stop(); }
     return over;
   }
 

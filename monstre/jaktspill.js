@@ -70,6 +70,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const GRIT = [2.2, 0.9]; // har du sverdet, tåler de så mange ganger mer, og litt til for hver del på sverdet
 const SORE = 1.6;          // sekunder fra ålen stikker deg til den kan gjøre det igjen
 const SHOVED = 4;          // så fort kroppen dens skyver deg unna, i meter i sekundet
+const TOWERS = ['sandbox', 'monsteret', 'gladiator', 'bossjakt', 'uendelig']; // modusene der et høyt monster ser ut av sine egne øyne
 const crown = new THREE.Vector3(); // veien issen din peker
 
 // Mørket som lukker seg rundt synsfeltet, og teksten etterpå. Sitter fast foran øynene.
@@ -614,6 +615,13 @@ export class HuntGame extends FightGame {
   // I en av spillmodusene er du monsteret selv.
   get disguised() { return Boolean(this.quest?.chapter?.disguised || this.quest?.chapter?.bodiless); }
 
+  // Så mye høyere enn apen sine er øynene dine når du er et monster, i meter. I Gun Ape PvP er alle like høye, og i historien er banene laget for apen.
+  get raised() {
+    const { disguise, bane, quest } = this;
+    if (!disguise || !bane || !(this.disguised || this.cast?.on) || !(quest?.lobby || TOWERS.includes(bane.key))) return 0;
+    return disguise.lift;
+  }
+
   // Gjør deg til et monster, eller til deg selv igjen når kind er null. Ellers gjelder det bare i lobbyen og bak speilet.
   // Filen med kroppen til et monster, eller null når det ikke finnes.
   costumeOf(kind) { const figure = (Object.hasOwn(KINDS, kind) && KINDS[kind].figure) || kind; return Object.hasOwn(COSTUMES, figure) ? COSTUMES[figure] : null; }
@@ -722,7 +730,7 @@ export class HuntGame extends FightGame {
       hidden: this.skills.active('usynlig') || Boolean(this.quest?.chapter?.unseen), sheltered: Boolean(this.bane.sheltered?.(...cell)),
       guard: (m) => ((this.sword.owned && !this.laidDown) || this.kite.ready) && this.parry(m),
       brace: (m) => this.kite.meets(m.root.position, this.head) && this.halt(m),
-      lifted: this.head.y - (this.bane.groundAt?.(this.head.x, this.head.z) ?? 0) > EYES + 0.2, // du er i lufta
+      lifted: this.level - (this.bane.groundAt?.(this.head.x, this.head.z) ?? 0) > EYES + 0.2, // du er i lufta
     };
     if (this.skills.active('armer')) this.punch(delta, hands);
     if (this.arena) this.erupt(delta);

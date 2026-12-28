@@ -340,7 +340,7 @@ export class Colossus {
   }
 
   // Er du i lufta?
-  get jumps() { const { head, bane } = this.game; return head.y - (bane.groundAt?.(head.x, head.z) ?? 0) > 1.85; }
+  get jumps() { const { head, bane, level } = this.game; return level - (bane.groundAt?.(head.x, head.z) ?? 0) > 1.85; }
 
   // Kan den ta deg nå?
   get open() { return this.mercy <= 0 && !this.game.trip && !this.game.scare; }

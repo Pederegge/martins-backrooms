@@ -83,7 +83,7 @@ export class Duel {
     this.puffs = new Puffs(shared.uNoise, 60, [0.7, 0.66, 0.6]);
     this.group.add(this.puffs.mesh);
     game.sound.prepare?.('eksplosjon', 'bazooka', 'kokos', 'kast', 'horn', 'jubel', 'ping', 'nokkel', 'metall', 'stot', 'bit', 'knapp', 'liv', 'alarm', 'gjennom', 'publikum-bra', 'publikum-gisp', 'lampeknus', 'energi', 'syretreff', 'susing', 'bobler');
-    this.dress().catch((error) => { console.error(error); });
+    this.dressed = this.dress().then(() => this.apes?.settle()).catch((error) => { console.error(error); }); // turen hit venter på dette, se travel i spill.js
     // Kulene spør her først om de har truffet noe, se impact i kampspill.js.
     this.impact = this.impact.bind(this);
   }
@@ -111,7 +111,7 @@ export class Duel {
     if (this.gone) return;
     const light = this.light = this.game.figureLight;
     const { game, ground } = this;
-    this.group.add(crates(ground.crates, light, planks));
+    if (ground.crates.length) this.group.add(crates(ground.crates, light, planks));
     if (ground.fences.length) this.group.add(decking(ground.decks, ground.fences, light, planks, ground.slopes, ground.lofts, { steel: this.bane.looks === 'kopiene', flat: !this.bane.air && !this.bane.hills.length }));
     this.slings = game.slings = hangUp(game, this.group, ground.ropes, { light, planks, bark });
     this.pickups = new Pickups(this.group, this.match.spots, light, planks);
@@ -141,7 +141,7 @@ export class Duel {
   // Så dypt vannet er her. Bare i bassengene i Sandbox.
   sunk(x, z) { return this.ground.wet ? this.bane.depthAt(Math.floor(x / CELL), Math.floor(z / CELL)) : 0; }
 
-  roof(x, z, from) { return this.bane.roofOver(x, z, from ?? this.game.head.y); }
+  roof(x, z, from) { return this.bane.roofOver(x, z, from ?? this.game.level); }
 
   // Setter opp skiltet, med tavla for banene ved siden av der det er plass.
   stand(p, eye) {
@@ -219,7 +219,7 @@ export class Duel {
     const { head } = game;
     if (this.was && delta > 0) this.drift.lerp(V(head.x - this.was.x, 0, head.z - this.was.z).divideScalar(delta).clampLength(0, 5), Math.min(1, delta * 6));
     this.was = { x: head.x, z: head.z };
-    this.fighters = [{ id: 'you', at: { x: head.x, y: this.floor(head.x, head.z), z: head.z }, low: head.y - 0.7, top: head.y + 0.1, chest: V(head.x, head.y - 0.22, head.z), speed: this.drift, down: me.down > 0 || Boolean(game.trip), safe: me.safe > 0, gold: match.isGold('you') }];
+    this.fighters = [{ id: 'you', at: { x: head.x, y: this.floor(head.x, head.z), z: head.z }, low: game.level - 0.7, top: head.y + 0.1, chest: V(head.x, head.y - 0.22 - 0.3 * game.lift, head.z), speed: this.drift, down: me.down > 0 || Boolean(game.trip), safe: me.safe > 0, gold: match.isGold('you') }];
     for (const b of this.apes?.bots ?? []) {
       const p = match.get(b.name);
       if (!p) continue;

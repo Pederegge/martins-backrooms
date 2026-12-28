@@ -96,21 +96,22 @@ export class KeyBar {
     if (flight) return flight.wanted() ? [['MOUSE', 'Look at it'], ['CLICK', 'Press or hold']] : [['W A S D', 'Steer'], ['CLICK', 'Shoot'], ['MOUSE', 'Look']];
     if (chapter?.box?.open) return [['MOUSE', 'Point'], ...(named('E') === 'E' ? [['CLICK', 'Pick'], ['G', 'Close']] : [['ENTER', 'Pick'], ['C', 'Close']])];
     if (chapter?.building) return [['SCROLL', 'Pick part'], [named('E') === 'E' ? 'TAB' : 'E', 'Next page'], ['CLICK', 'Place'], ['R', 'Remove'], ['G', 'Turn part'], ['F', 'Done']];
+    if (game.signs?.open) return [['MOUSE', 'Choose'], ['CLICK', 'Do it'], ['1 - 5', 'Quick pick']];
     if (game.signs?.choosing > 0) return SIGNS.map((s, i) => [String(i + 1), s.name]);
     const shoots = game.clickShoots;
-    const social = game.together?.room.alone === false ? [['V', 'Wave']] : [];
+    const social = game.together?.room.alone === false ? [['V', 'Wave and more']] : [];
     const toys = game.quest?.lobby?.toys?.keys; // i lobbyen: det du holder eller ser på
-    if (toys) return [['W A S D', 'Walk'], ['MOUSE', 'Look'], ...toys, ...social, ['P', 'Pause']];
-    if (chapter?.beast && chapter.state === 'jakt') return [['W A S D', 'Walk'], ['MOUSE', 'Look'], ['W W', 'Run'], ['X', 'Turn'], ['CLICK', 'Grab'], ['F', chapter.roared > 0 ? `Roar in ${Math.ceil(chapter.roared)}` : 'Roar'], ...social, ['P', 'Pause']];
-    if (chapter?.thing) return [['W A S D', 'Move'], ['MOUSE', 'Look'], ['SPACE', 'Hop'], ['C', 'Lock'], ['F', 'Tease'], ...social, ['P', 'Pause']];
-    if (game.under || game.swims) return [['W A S D', 'Swim'], ['MOUSE', 'Look'], ['SPACE', 'Up'], ['C', 'Down'], ['E', game.quest?.dive?.within ? 'Grab the pearl' : 'Grab'], ...(shoots ? [['CLICK', 'Shoot']] : []), ...(game.powerKeys ?? []), ...social, ['P', 'Pause']];
+    if (toys) return [...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...toys, ['P', 'Pause']];
+    if (chapter?.beast && chapter.state === 'jakt') return [...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ['W W', 'Run'], ['X', 'Turn'], ['CLICK', 'Grab'], ['F', chapter.roared > 0 ? `Roar in ${Math.ceil(chapter.roared)}` : 'Roar'], ['P', 'Pause']];
+    if (chapter?.thing) return [['W A S D', 'Move'], ['MOUSE', 'Look'], ['SPACE', 'Hop'], ['C', 'Lock'], ['F', 'Tease'], ['P', 'Pause']];
+    if (game.under || game.swims) return [['W A S D', 'Swim'], ['MOUSE', 'Look'], ['SPACE', 'Up'], ['C', 'Down'], ['E', game.quest?.dive?.within ? 'Grab the pearl' : 'Grab'], ...(shoots ? [['CLICK', 'Shoot']] : []), ...(game.powerKeys ?? []), ['P', 'Pause']];
     const bow = Boolean(game.bow?.owned || chapter?.archery?.drawn);
     const loads = Boolean(shoots && !bow && game.blaster?.spare && game.blaster.root.visible);
     return [
-      ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...(game.typing.runs ? [] : [['W W', 'Run']]), game.climbable ? ['SPACE', 'Hold to climb'] : ['SPACE', 'Jump'], ['X', 'Turn'],
+      ...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...(game.typing.runs ? [] : [['W W', 'Run']]), game.climbable ? ['SPACE', 'Hold to climb'] : ['SPACE', 'Jump'], ['X', 'Turn'],
       ...(game.loose?.held ? [['CLICK', 'Throw spear']] : shoots || bow ? [['CLICK', bow ? 'Shoot, hold for more' : 'Shoot'], ...(loads ? [['R', 'Reload']] : []), ...(chapter?.archery?.drawn ? [] : [['E', chapter?.throws ? 'Hit, throw' : 'Hit']])] : [['CLICK', 'Hit, throw'], ['E', 'Hit, hold']]),
       ...(game.kite?.owned || chapter?.me?.shield ? [['Q', 'Shield']] : []),
-      ...(game.powerKeys ?? []), ...social,
+      ...(game.powerKeys ?? []),
       ['P', 'Pause'],
     ];
   }

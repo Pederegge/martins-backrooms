@@ -414,6 +414,16 @@ export class Duellists extends Squad {
     return { ...wish, x: to.x, y: to.y, z: to.z, close: 0.05 };
   }
 
+  // Mens det er mørkt på vei hit, kommer de inn alle sammen, én for hvert bilde. Ellers ville det hakket hver gang en av dem kom.
+  async settle() {
+    const { range } = this;
+    await this.fetching;
+    while (!this.gone && !range.clock && !range.net.company && this.waiting?.length && this.bots.length < range.many) {
+      this.match.join(this.admit(true).name);
+      await new Promise((next) => setTimeout(next, 20));
+    }
+  }
+
   // Botene kommer inn én om gangen. En venn tar plassen til en av dem, og går vennen, kommer den tilbake.
   crew(delta) {
     const { net } = this.range;

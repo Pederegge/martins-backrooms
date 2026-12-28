@@ -15,6 +15,9 @@ const ALL = ['vanlig', 'liten', 'stor', 'mutant', 'sagmann', 'sag', 'kriger', 's
 export const kinds = () => ALL.filter(isFree).map((id) => ({ id, name: nameOf(id) }));
 
 const SPITS = 4.5;   // så langt unna står spytteren
+const LAGS = 9;      // hvor tett et monster i gripestrålen følger hånden
+const THROWN = 13;   // så fort kan du kaste det, i meter i sekundet
+const LOST = 1.2;    // sekunder uten beskjed fra den som holder det, før det faller
 const EYES = 0.75;   // så høyt over gulvet banen regner med at øynene er
 
 const short = (x) => Math.round(x * 100) / 100;
@@ -42,9 +45,9 @@ export class Beasts {
   add(kind) {
     const { net } = this.range;
     if (this.list.length >= MOST) return false;
-    const { head, bane } = this.range.game;
+    const { level, bane } = this.range.game;
     const at = { ...this.range.spotAhead(4.5) };
-    at.y ??= bane.floorFor(at.x, at.z, head.y - 0.45); // der du står, oppe på loftet eller nede
+    at.y ??= bane.floorFor(at.x, at.z, level - 0.45); // der du står, oppe på loftet eller nede
     if (!net.leads) net.tell('dyr', { k: kind, x: short(at.x), y: short(at.y), z: short(at.z) }, net.boss);
     else this.rise(kind, at);
     return true;
@@ -82,10 +85,113 @@ export class Beasts {
     const own = Object.getPrototypeOf(hunter);
     hunter.depth = () => from(() => own.depth.call(hunter));
     hunter.update = (delta, ...rest) => from(() => {
+      if (beast.fly) return this.soar(beast, Math.min(delta, 0.05));
       if (!net.leads) return this.walk(beast, delta);
       this.spaced(beast.monster);
       return own.update.call(hunter, delta, ...rest);
     });
+  }
+
+  // --- I gripestrålen ---
+
+  middle({ monster: { hunter, kind } }) { return new THREE.Vector3(hunter.x, hunter.y + 0.8 * kind.size, hunter.z); }
+
+  grab(b) {
+    const { hunter } = b.monster;
+    b.fly = { at: new THREE.Vector3(hunter.x, hunter.y, hunter.z), speed: new THREE.Vector3(), held: true, mine: true, wait: 0, spin: 0 };
+    b.monster.voice.once('hyl2', 0.5);
+  }
+
+  // Den som holder det, flytter det mot to. Svarer nei når det ikke går lenger.
+  lift(b, to, dt) {
+    const { fly, monster } = b;
+    if (!fly?.mine || !this.list.includes(b) || monster.away > 0) return false;
+    const { bane } = this.range;
+    if (bane.wallsBetween(this.game.head.x, this.game.head.z, fly.at.x, fly.at.z)) { this.toss(b); return false; }
+    const go = to.setY(to.y - 0.8 * monster.kind.size).sub(fly.at).multiplyScalar(LAGS).clampLength(0, THROWN);
+    fly.speed.lerp(go, 1 - Math.exp(-14 * dt));
+    this.shift(b, dt);
+    this.tells(b, dt);
+    return true;
+  }
+
+  toss(b, speed = null) {
+    const { fly } = b;
+    if (!fly) return;
+    if (speed) fly.speed.copy(speed);
+    fly.held = false;
+    fly.speed.clampLength(0, THROWN);
+    fly.spin = Math.min(9, fly.speed.length());
+    if (fly.speed.length() > 3) this.game.sound.once('kast');
+    this.tells(b, 9);
+  }
+
+  // Lederen må vite hvor det er når en av de andre holder det.
+  tells({ slot, fly }, dt) {
+    const { net } = this.range;
+    if (net.leads || (fly.wait -= dt) > 0) return;
+    fly.wait = SPEAKS;
+    net.tell('loft', { i: slot, h: fly.held ? 1 : 0, p: fly.at.toArray().map(short), v: fly.speed.toArray().map(short) }, net.boss);
+  }
+
+  lifted(d, seat) {
+    const b = this.list.find((o) => o.slot === d.i && o.ready);
+    const good = (a, most) => Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(x) && Math.abs(x) < most);
+    if (!b || b.monster.away > 0 || !good(d.p, 500) || !good(d.v, 60) || !this.range.bane.isInside(d.p[0], d.p[2])) return;
+    if (b.fly?.held && b.fly.seat !== seat) return; // en annen har det
+    if (!b.fly && !d.h) return;
+    b.fly ??= { at: new THREE.Vector3(b.monster.hunter.x, b.monster.hunter.y, b.monster.hunter.z), speed: new THREE.Vector3(), wait: 0, spin: 0, seat };
+    Object.assign(b.fly, { seat, held: d.h === 1, goal: new THREE.Vector3(...d.p), heard: this.range.clock });
+    b.fly.speed.set(...d.v).clampLength(0, THROWN);
+    if (!d.h) { b.fly.at.copy(b.fly.goal); b.fly.spin = Math.min(9, b.fly.speed.length()); }
+  }
+
+  // Flytter det et stykke, men ikke gjennom vegger, gulv og tak. Svarer med om det står på gulvet.
+  shift({ fly, monster: { kind } }, dt) {
+    const { bane, toys } = this.range;
+    const { at, speed } = fly;
+    const wide = 0.3 * kind.size;
+    for (let left = dt; left > 1e-4; left -= 0.02) {
+      const step = Math.min(left, 0.02);
+      for (const axis of ['x', 'z']) {
+        const go = speed[axis] * step;
+        const edge = { x: at.x, z: at.z };
+        edge[axis] += go + Math.sign(go) * wide;
+        if (go && toys.stops({ x: at.x, y: at.y + 0.5, z: at.z }, edge.x, edge.z, 0.4)) speed[axis] *= -0.35; else at[axis] += go;
+      }
+      at.y += speed.y * step;
+    }
+    const floor = toys.under({ x: at.x, y: at.y + 0.5, z: at.z }, 0.4);
+    const roof = Math.max(floor, bane.roofOver(at.x, at.z, at.y + 0.5) - 1.75 * kind.size);
+    if (at.y > roof) { at.y = roof; speed.y = Math.min(0, speed.y); }
+    if (at.y > floor) return false;
+    at.y = floor;
+    speed.y = Math.max(0, speed.y);
+    return true;
+  }
+
+  // Et monster som er i lufta. Det spreller med beina, og blir liggende litt fortumlet når det lander.
+  soar(b, dt) {
+    const { fly, monster } = b;
+    const { hunter } = monster;
+    if (fly.held && !fly.mine) {
+      fly.goal.addScaledVector(fly.speed, dt);
+      fly.at.lerp(fly.goal, 1 - Math.exp(-14 * dt));
+      if (this.range.clock - fly.heard > LOST) fly.held = false;
+    } else if (!fly.held) {
+      fly.speed.y -= 9 * (this.game.arms?.pull ?? 1) * dt;
+      const fast = fly.speed.length();
+      if (this.shift(b, dt)) {
+        b.fly = null;
+        hunter.stun = Math.max(hunter.stun, fast > 4 ? 3 : 1);
+        monster.shaking = fast > 4;
+        this.game.sound.from('bit', [fly.at.x, fly.at.y, fly.at.z], { level: Math.min(1, 0.2 + fast * 0.08), rate: 0.4 });
+        this.range.puffs.puff(fly.at.x, fly.at.y + 0.1, fly.at.z, 0.4 * monster.kind.size, 0.6, 0, 0.3, 0);
+      }
+    }
+    hunter.turn += fly.spin * dt;
+    Object.assign(hunter, { x: fly.at.x, y: fly.at.y, z: fly.at.z, speed: b.fly ? 3.5 : 0, state: 'lusker', goal: null });
+    return false;
   }
 
   // Spytteren holder avstand og spytter i stedet for å løpe helt bort til deg.
@@ -101,6 +207,7 @@ export class Beasts {
 
   drop(beast, quick = true) {
     this.list.splice(this.list.indexOf(beast), 1);
+    beast.fly = null;
     const { monster } = beast;
     delete monster.hunter.update;
     delete monster.hunter.depth;
@@ -141,18 +248,19 @@ export class Beasts {
       monster.root.visible = true;
       if (monster.kind.shoots && (!this.hungry || this.game.skills.active('usynlig'))) Object.assign(monster, { reload: Math.max(monster.reload, 2), full: 0 }); // snille monstre spytter ikke
       b.at = { x: monster.hunter.x, z: monster.hunter.z };
-      monster.prey = net.leads ? this.aim(monster) : CALM;
+      monster.prey = net.leads && !b.fly ? this.aim(monster) : CALM;
     }
     if (!net.leads || !net.company || (this.wait -= delta) >= 0) return;
     this.wait = SPEAKS;
-    if (this.list.length || this.told) net.tell('dyrene', { l: this.list.filter((b) => b.ready).map((b) => [b.slot, b.kind, short(b.monster.hunter.x), short(b.monster.hunter.z), short(b.monster.hunter.turn), b.monster.hunter.state === 'jager' ? 1 : 0, short(b.monster.hunter.y)]) });
+    if (this.list.length || this.told) net.tell('dyrene', { l: this.list.filter((b) => b.ready).map((b) => [b.slot, b.kind, short(b.monster.hunter.x), short(b.monster.hunter.z), short(b.monster.hunter.turn), b.monster.hunter.state === 'jager' ? 1 : 0, short(b.monster.hunter.y), b.fly ? 1 : 0]) });
     this.told = this.list.length > 0;
   }
 
   // Hos dem som ikke leder: kroppen går dit den er der.
   walk({ monster: { hunter }, goal }, delta) {
     if (!goal) { hunter.speed = 0; return false; }
-    if (Math.abs(goal.y - hunter.y) > 0.8) hunter.y = goal.y;
+    if (goal.flies) hunter.y += (goal.y - hunter.y) * (1 - Math.exp(-12 * delta));
+    else if (Math.abs(goal.y - hunter.y) > 0.8) hunter.y = goal.y;
     const far = gap(goal, hunter);
     const k = far > 3 ? 1 : 1 - Math.exp(-9 * delta);
     const [x, z] = [hunter.x, hunter.z];
@@ -161,7 +269,7 @@ export class Beasts {
     hunter.turn += angle(goal.turn - hunter.turn) * Math.min(1, delta * 8);
     const pace = far > 3 || !delta ? 0 : Math.hypot(hunter.x - x, hunter.z - z) / delta;
     hunter.speed += (Math.min(4, pace) - hunter.speed) * Math.min(1, delta * 6);
-    hunter.y += (hunter.depth() - hunter.y) * Math.min(1, delta * 9);
+    if (!goal.flies) hunter.y += (hunter.depth() - hunter.y) * Math.min(1, delta * 9);
     hunter.state = goal.chases ? 'jager' : 'lusker';
     return false;
   }
@@ -178,14 +286,14 @@ export class Beasts {
   follow(d) {
     if (!Array.isArray(d.l) || this.game.scare) return;
     const seen = new Set();
-    for (const [slot, kind, x, z, turn, chases, y = 0] of d.l.slice(0, MOST)) {
+    for (const [slot, kind, x, z, turn, chases, y = 0, flies = 0] of d.l.slice(0, MOST)) {
       if (![x, z, turn, y].every(Number.isFinite) || !this.game.monsters[slot]) continue;
       seen.add(slot);
       if (this.fallen?.slot === slot && this.range.clock < this.fallen.until) continue;
       const b = this.list.find((o) => o.slot === slot);
       if (b && b.kind !== kind) this.drop(b);
       if (!b || b.kind !== kind) this.rise(kind, { x, y, z }, slot);
-      else b.goal = { x, y, z, turn, chases: chases === 1 };
+      else b.goal = { x, y, z, turn, chases: chases === 1, flies: flies === 1 };
     }
     for (const b of [...this.list]) if (!seen.has(b.slot) && b.ready) { this.game.fell(b.monster, null, false); b.monster.away = Infinity; this.drop(b, false); }
   }

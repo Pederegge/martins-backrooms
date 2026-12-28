@@ -166,7 +166,7 @@ export class Together {
       }
       pose.v = 1;
       pose.o = this.firm();
-      pose.g = short(game.baseAt(head.x, head.z) + game.standing - 0.75);
+      pose.g = short(game.floorAt(head.x, head.z));
     }
     pose.k = placeOf(game.bane);
     if (game.trip || game.travelling || game.quest?.finale) pose.s = 2; // på vei et sted, og ikke til å se
