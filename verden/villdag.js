@@ -30,6 +30,7 @@ import { giveBack, isMode, setAside } from './moduser.js';
 import { Treetop } from './topp.js';
 import { TopPlay } from './toppleker.js';
 import { TopLife } from './toppliv.js';
+import { TopGate } from './toppport.js';
 import { night } from './villstoff.js';
 
 export class Wilderness extends Secret {
@@ -67,6 +68,7 @@ export class Wilderness extends Secret {
     // Sverd, skjold, blaster og evner blir igjen utenfor jungelen. Du får dem tilbake når du drar, men ikke når historien er ferdig.
     if (!isMode(bane.key)) setAside(quest);
     if (this.game.journey?.target.home) { this.empty(); this.hello = ''; }
+    this.topgate = new TopGate(this);
     if (!this.first) this.life = new TopLife(this);
     this.play = new TopPlay(this);
     this.tag = new Tag(this);
@@ -212,6 +214,7 @@ export class Wilderness extends Secret {
     super.update(delta);
     this.top.update(delta);
     this.play.update(delta);
+    this.topgate.update(delta);
     this.gong.update(delta);
     this.life?.update(delta);
     if (!this.story?.flight) this.plunge.update(delta);
@@ -242,6 +245,7 @@ export class Wilderness extends Secret {
     this.story?.leave();
     this.gong.dispose();
     this.play.leave();
+    this.topgate.leave();
     this.top.leave();
     this.bounce.leave();
     this.life?.leave();
