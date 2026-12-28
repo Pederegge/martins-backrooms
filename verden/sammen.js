@@ -56,10 +56,11 @@ export class Together {
       if (n > TALKS && !room.old) { room.old = true; room.stamp++; this.warn = WARN; }
     });
     room.on('flyttet', () => this.note('You were moved\nto another room.'));
-    room.hear('hade', (d, seat) => this.leaving.set(seat, true));
+    room.hear('hade', (d, seat) => this.leaving.set(seat, d === 1 ? 'closed the game.' : 'left.'));
+    if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.bye()); // også når siden lastes på nytt
     room.on('borte', ({ seat }) => {
       const guest = this.guests.get(seat);
-      if (guest && !guest.shy && room.state !== 'ute' && this.leaving.get(seat) !== false) this.note(this.leaving.has(seat) ? `${guest.name} left.` : `Lost contact with\n${guest.name}.`);
+      if (guest && !guest.shy && room.state !== 'ute' && this.leaving.get(seat) !== false) this.note(this.leaving.has(seat) ? `${guest.name}${guest.name.length > 7 ? '\n' : ' '}${this.leaving.get(seat)}` : `Lost contact with\n${guest.name}.`);
       this.leaving.delete(seat);
     });
     room.on('borte', ({ seat }) => { this.guests.get(seat)?.dispose(); this.guests.delete(seat); });
@@ -118,7 +119,10 @@ export class Together {
   }
 
   // Spillet lukkes. Neste gang det går, prøver du å komme tilbake til det samme rommet.
-  leave() { this.room.leave(true); this.tried = false; }
+  leave() { this.bye(); this.room.leave(true); this.tried = false; }
+
+  // Så de andre ser at du lukket spillet, og ikke tror at nettet røk.
+  bye() { const { room } = this; if (room.inside && !room.open && !room.alone) room.tell('hade', 1); }
 
   update(delta) {
     const { room, game } = this;

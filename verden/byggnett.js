@@ -5,7 +5,7 @@
 import { NAMES } from './rom.js';
 
 const PLACE = 'jungel';
-const PIECE = 100;          // deler i hver melding når hele basen sendes
+const PIECE = 100;          // deler i hver melding når hele basen sendes. Tjenesten tar ikke imot mer enn 4000 tegn i en melding
 const CHECK = 5;            // sekunder mellom hver gang eieren sier hvordan basen ser ut
 const ASK = 3;              // sekunder før en gjest spør på nytt
 const GONE = 25;            // så lenge venter vi på en eier som mistet nettet, før en annen tar over. Lenger enn rommet bruker på å koble til igjen
@@ -75,8 +75,12 @@ export class Builds {
     const all = this.hut ? this.hut.dump().parts : (await import('./hytte.js')).stored().parts; // hentes først når den trengs, for den er tung
     const { hut } = this;
     if (!this.mine) return;
-    const many = Math.max(1, Math.ceil(all.length / PIECE));
-    for (let n = 0; n < many; n++) room.tell('bygg', { n, many, parts: all.slice(n * PIECE, (n + 1) * PIECE), ...(n === many - 1 && { open: this.opened(), theirs: [...this.theirs], her: Boolean(hut) }) }, to);
+    // Hvem som har satt opp hva, og hva som er åpent, går i egne biter, ellers blir den siste for stor.
+    const theirs = [...this.theirs];
+    const open = this.opened();
+    const many = Math.max(1, ...[all, theirs, open].map((l) => Math.ceil(l.length / PIECE)));
+    const piece = (l, n) => l.slice(n * PIECE, (n + 1) * PIECE);
+    for (let n = 0; n < many; n++) room.tell('bygg', { n, many, parts: piece(all, n), open: piece(open, n), theirs: piece(theirs, n), ...(n === many - 1 && { her: Boolean(hut) }) }, to);
   }
 
   opened() { return this.hut ? [...this.hut.parts].filter(([, p]) => p.open).map(([id]) => id).slice(0, 200) : []; }
@@ -144,12 +148,14 @@ export class Builds {
     if (!hut || !this.visiting || !Array.isArray(d?.parts) || !Number.isInteger(d.n)) return;
     if (d.n === 0) this.pieces = [];
     if (d.n !== this.pieces.length) return; // en bit fra en sending vi ikke så starten på
-    this.pieces.push(d.parts);
+    const list = (l) => (Array.isArray(l) ? l : []);
+    this.pieces.push({ parts: d.parts, open: list(d.open), theirs: list(d.theirs) });
     if (d.n !== d.many - 1) return;
-    hut.load({ v: 2, parts: this.pieces.flat() });
+    const { pieces } = this;
     this.pieces = [];
-    for (const id of Array.isArray(d.open) ? d.open : []) if (MOVES.has(hut.parts.get(id)?.[0])) hut.apply({ do: 'use', id, open: true });
-    this.theirs = new Set(Array.isArray(d.theirs) ? d.theirs : []);
+    hut.load({ v: 2, parts: pieces.flatMap((p) => p.parts) });
+    for (const id of pieces.flatMap((p) => p.open)) if (MOVES.has(hut.parts.get(id)?.[0])) hut.apply({ do: 'use', id, open: true });
+    this.theirs = new Set(pieces.flatMap((p) => p.theirs));
     this.away = d.her !== true;
     if (!this.ready) this.together.cheer(`${this.nameOfOwner}'s jungle.\n${this.away ? 'Wait for them to come here.' : this.mates(this.owner) ? 'Build together!' : 'Look around and play!'}`);
     this.ready = true;

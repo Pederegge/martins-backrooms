@@ -18,6 +18,8 @@ export const NAMES = [{ name: 'Rocket', colour: '#ff8a5c' }, { name: 'Biscuit', 
 
 const WHY = { 4001: 'The room is full.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Wait a minute.', 4006: 'Press UPDATE GAME.', 4007: 'Something went wrong.', 4008: 'You blocked someone there.', 4009: 'The open lobby is closed.', 4010: 'You need a break from open places.' };
 const OLD = 4006;                           // tjenesten vil ha en nyere utgave
+const RUDE = 4007;                          // det kom noe tjenesten ikke godtar, for eksempel altfor mye på én gang etter at nettet sto stille
+const AGAINS = 3;                           // så mange ganger går vi inn igjen etter det
 const MOVED = 4012;                         // de andre i det åpne rommet ville at du skulle flyttes
 const WAIT = 4011;                          // det er ikke plass til flere rom akkurat nå
 const AGAIN = 12;                           // sekunder før vi spør igjen
@@ -66,7 +68,7 @@ export class Room {
   // open er sant på de åpne stedene, place er hvilket, there om du er kommet dit, og number er likt for alle i rommet.
   // squad er koden til rommet laget ditt går tilbake til etterpå.
   constructor() {
-    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, ears: new Map() });
+    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, rude: 0, ears: new Map() });
   }
 
   get inside() { return this.state === 'inne'; }
@@ -91,7 +93,7 @@ export class Room {
     this.squad = '';
     this.leave();
     this.problem = '';
-    this.tries = 0;
+    this.tries = this.rude = 0;
     this.state = 'kobler';
     this.connect(path, false, this.voicing());
   }
@@ -209,7 +211,8 @@ export class Room {
     if (this.waiting) { this.retry = setTimeout(() => this.connectOpen(), AGAIN * 1000); this.stamp++; return; }
     if (code === OLD) this.old = true;
     if (code === MOVED && this.open) { this.empty(); this.state = 'leter'; this.shout('flyttet'); this.connectOpen(); return; }
-    if (WHY[code] || !(this.code || this.open) || this.tries >= TRIES.length) { this.fail(WHY[code] ?? LOST); return; }
+    const again = code === RUDE && this.inside && !this.open && this.rude++ < AGAINS;
+    if ((WHY[code] && !again) || !(this.code || this.open) || this.tries >= TRIES.length) { this.fail(WHY[code] ?? LOST); return; }
     this.empty();
     this.state = 'leter';
     this.retry = setTimeout(() => (this.open ? this.connectOpen() : this.connect(this.code, true, this.voicing())), TRIES[this.tries++] * 1000);
