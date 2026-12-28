@@ -46,9 +46,10 @@ import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
 import { ShipGuards } from './skipsvakter.js';
 import { SmallTalk } from './smaaprat.js';
-import { hasNugget, nuggetMesh } from './nuggets.js';
+import { foundIn, hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
-import { CHAINS, HIDDEN, isBonus, isSecret } from './skjult.js';
+import { Plaques, emptied } from './kiste.js';
+import { CHAINS, HIDDEN, NUGGETS, isBonus, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
 import { isMode } from './moduser.js';
 import { Gates } from './portalhall.js';
@@ -301,6 +302,7 @@ export class Quest {
     this.timed = this.table ? this.maze : bane.key in TIMES;
     this.small = new SmallTalk(this); // hver bane har sine egne replikker
     this.help = new Help(this); // når tiden er ute
+    this.plaques = new Plaques(this); // over portalene til bonusverdenene
     if (first) this.card = new FirstCard(this);
     this.wonders = first ? new Wonders(this) : null;
     this.wasOpen = this.unlocked;
@@ -499,7 +501,7 @@ export class Quest {
     const t = bane.things.find((o) => o.type === 'portal' && isBonus(o.to) && !this.pointed.has(o.to) && Math.hypot((o.x + 0.5) * CELL - game.head.x, (o.y + 0.5) * CELL - game.head.z) < SPOTTED);
     if (!t || Math.abs(game.head.y - (bane.topAt ?? bane.groundAt).call(bane, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL)) > 2.4) return;
     this.pointed.add(t.to);
-    game.say('A secret bonus world!\nYou come right back here.', 5);
+    game.say(emptied(t.to) ? 'We have the treasure\nfrom in there!' : foundIn(t.to) ? `Go back in! We need\n${NUGGETS[t.to] - foundIn(t.to)} more for the chest.` : 'A secret world! Open the\ntreasure chest in there.', 5);
   }
 
   // Har du alt gjort noe her? Da er oppgaven du fikk først, feil å gjenta.
@@ -886,6 +888,7 @@ export class Quest {
       item.mesh.position.y = item.home.y + 0.05 * Math.sin(this.time * 1.7 + item.home.x);
     }
     this.pointOut(delta);
+    this.plaques.update();
     this.carryIn(delta);
     if (this.keyModel) this.keyModel.rotation.y += delta * (this.key ? 1.6 : 0.5);
     if (this.falling && this.field) {

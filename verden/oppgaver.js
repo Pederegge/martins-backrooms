@@ -390,6 +390,12 @@ export function grant(id) {
   return Boolean(good?.book) && !owns(id) && give(good, 'bok');
 }
 
+// Hatten i en skattekiste, se kiste.js. Den kan ikke fås på noen annen måte.
+export function fromChest(id) {
+  const good = goodOf(id);
+  return Boolean(good?.chest) && !owns(id) && give(good, 'kiste');
+}
+
 // Tar på eller av noe du eier.
 export function putOn(id, on = true) {
   if (!owns(id)) return;

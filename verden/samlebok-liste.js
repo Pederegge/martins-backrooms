@@ -1,6 +1,6 @@
 // Alt som kan samles, side for side, og premiene. Vil man ha noe mer i boka, er det bare å legge til en linje her. Sperren (sperre/boka.cjs) sier fra når noe i spillet mangler.
 // name står under bildet, og hint er hjelpen du får når du mangler det. have svarer med hvor mange du har, og of er hvor mange det finnes.
-// Bildene ligger i bilder/bokbilder-13.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
+// Bildene ligger i bilder/bokbilder-14.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
 import { FRIENDS } from './apeliv.js';
 import { PARTS } from './byggedeler.js';
 import { ADMIN } from './familie.js';
@@ -12,7 +12,7 @@ import { BOSSES, DUEL_NAME, ORDER } from './lett.js';
 import { MEMORIES } from './minne.js';
 import { foundIn } from './nuggets.js';
 import { hasPlace, owns } from './oppgaver.js';
-import { NUGGETS } from './skjult.js';
+import { NUGGETS, WORLDS } from './skjult.js';
 import { topOf } from './toppliste.js';
 import { GOODS, PACKS, SHELF } from './varer.js';
 import { GOLD, goldFound } from './villfunn.js';
@@ -65,7 +65,7 @@ export const CHAPTERS = [
     ...Object.entries(SPOTS).map(([key, [name, hint]]) => once(`sted-${key}`, name, hint)),
   ] },
   { key: 'gull', name: 'GOLD', colour: '#c98a12', items: [
-    ...Object.keys(ROOMS).map((key) => ({ id: `gull-${key}`, name: ROOMS[key], hint: key in SPOTS ? 'A bonus world. Finish the story first.' : 'Look high up and in dark corners.', icon: 'nugget', of: NUGGETS[key] ?? 0, have: () => foundIn(key) })),
+    ...Object.keys(ROOMS).map((key) => ({ id: `gull-${key}`, name: ROOMS[key], hint: key in SPOTS ? 'Fill the treasure chest there. Finish the story first.' : 'Look high up and in dark corners.', icon: 'nugget', of: NUGGETS[key] ?? 0, have: () => foundIn(key) })),
     { id: 'gull-jungel', name: 'The big jungle', hint: 'Hidden all over the jungle.', icon: 'jungelgull', of: GOLD, have: goldFound },
     ...part('TREASURES', [
       several('skatt-bit', 4, 'The broken key', 'Four pieces in the yellow rooms.', 'havet'), several('skatt-perle', 3, 'The pearls', 'The deep eels sleep on them.', 'bum'),
@@ -101,6 +101,7 @@ export const CHAPTERS = [
   { key: 'klar', name: 'CLOTHES', colour: '#8456c4', pale: true, items: [
     ...HATS.map((h) => ({ id: `hatt-${h.kind}`, name: `${h.kind[0].toUpperCase()}${h.kind.slice(1)} hat`, hint: `Find ${h.needs} gold nuggets.`, of: 1, have: () => Number(open(h)) })),
     ...SHELF.map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),
+    ...part('TREASURE CHESTS', GOODS.filter((g) => g.chest).map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `Open the chest in ${WORLDS[g.chest]}.`, of: 1, have: () => Number(owns(g.id)) }))),
     // Alt i pakkene fra butikken, med byggedelene.
     ...PACKS.flatMap((pack) => part(pack.name.toUpperCase(), [
       ...GOODS.filter((g) => g.pack === pack.id && !['hat', 'build'].includes(g.slot)).map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),

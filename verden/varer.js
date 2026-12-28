@@ -37,6 +37,14 @@ export const GOODS = [
   // Gaven på det øverste nivået, se nivaaer.js.
   { id: 'junglekrone', slot: 'hat', name: 'Jungle crown', level: 8 },
 
+  // Hattene fra skattekistene. chest er bonusverdenen de ligger i, se kiste.js.
+  { id: 'redehatt', slot: 'hat', name: 'Parrot nest', chest: 'tretopp' },
+  { id: 'klosshatt', slot: 'hat', name: 'Block stack', chest: 'klosser' },
+  { id: 'smeltehjelm', slot: 'hat', name: 'Lava helmet', chest: 'lava' },
+  { id: 'kokkehatt', slot: 'hat', name: 'Chef hat', chest: 'kjokken' },
+  { id: 'pipehatt', slot: 'hat', name: 'Chimney hat', chest: 'takene' },
+  { id: 'astronauthjelm', slot: 'hat', name: 'Astronaut helmet', chest: 'maane' },
+
   // Medaljene. Du får den når du tar en av pokalene i cups, se pokalene i samlebok-liste.js. win er stedet du vinner den, og tint er båndet.
   { id: 'medalje-gladiator', slot: 'medal', name: 'Gladiator medal', cups: ['gladiator'], win: 'Gladiator', tint: '#d3202c' },
   { id: 'medalje-duell', slot: 'medal', name: 'PvP medal', cups: ['duell'], win: 'Gun Ape PvP', tint: '#f2701c' },

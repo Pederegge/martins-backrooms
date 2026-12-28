@@ -15,6 +15,7 @@ import { SIX } from '../monstre/figur.js';
 import { ICE, METAL, SUN, bar, glass, halo, framed, lights, tinted } from './lysramme.js';
 import { icons, tileOf } from './regnskap.js';
 import { DIM, ON, write } from './teknikk.js';
+import { WORLDS } from './skjult.js';
 import { GOODS, PACKS, goodOf, partsIn } from './varer.js';
 
 const GOLD = '#ffc94d';
@@ -35,7 +36,18 @@ const NEAR = 1.9;                       // så nær må du stå for å trykke
 const SEEN = 6;                         // og så nær for at noe tegnes på nytt eller rører seg
 
 const V = (...a) => new THREE.Vector3(...a);
-const list = (slot) => GOODS.filter((g) => g.slot === slot).sort((a, b) => Boolean(a.level) - Boolean(b.level)); // gaven på det øverste nivået står sist
+const list = (slot) => GOODS.filter((g) => g.slot === slot).sort((a, b) => (a.chest ? 1 : a.level ? 2 : 0) - (b.chest ? 1 : b.level ? 2 : 0)); // det som ikke kan kjøpes, står sist
+const placeOf = (good) => WORLDS[good.chest];
+// En liten skattekiste, i stedet for bildet av det som ligger i en av dem. Den er åpen når du har tatt skatten.
+function chest(pen, x, y, r, open) {
+  const part = (colour, ...box) => { pen.fillStyle = colour; pen.beginPath(); pen.roundRect(...box); pen.fill(); };
+  const lift = open ? r * 0.5 : 0;
+  part('#8a2f1c', x - r, y, 2 * r, r * 0.9, 5);
+  part('#a03a22', x - r, y - r * 0.75 - lift, 2 * r, r * 0.7, [r * 0.5, r * 0.5, 4, 4]);
+  if (open) part('#ffd65c', x - r * 0.85, y - r * 0.42, 1.7 * r, r * 0.42, 6);
+  for (const s of [-0.72, 0.52]) { part(GOLD, x + s * r, y, r * 0.2, r * 0.9, 2); part(GOLD, x + s * r, y - r * 0.75 - lift, r * 0.2, r * 0.7, 2); }
+  part(GOLD, x - r * 0.17, y - r * 0.2 - lift, r * 0.34, r * 0.42, 4);
+}
 // Medaljen på hylla. Den du ikke har, er grå.
 function medal(pen, tint, x, y, size, mine) {
   const r = size * 0.24;
@@ -518,7 +530,7 @@ export class Shop {
     const { game, pick } = this;
     this.act.down = 1;
     if (owns(pick.id)) { if (this.canWear) putOn(pick.id, worn()[pick.slot] !== pick.id); game.sound.once('knapp'); return; }
-    if (!pick.price) { game.sound.once('knapp'); game.say(pick.cups ? `Win a trophy in ${pick.win}.` : pick.level ? `Reach level ${pick.level} to get it.` : `Find ${pick.book} things for the book.`, 4); return; }
+    if (!pick.price) { game.sound.once('knapp'); game.say(pick.cups ? `Win a trophy in ${pick.win}.` : pick.chest ? `Open the treasure chest\nin ${placeOf(pick)}.` : pick.level ? `Reach level ${pick.level} to get it.` : `Find ${pick.book} things for the book.`, 4); return; }
     const short = priceOf(pick.id) - points();
     if (!buy(pick.id)) {
       game.sound.once('knapp');
@@ -573,7 +585,7 @@ export class Shop {
     const left = 128;
     write(pen, pick.name.toUpperCase(), left, 54, 54, GOLD, { weight: 800, room: 440 });
     if (mine) write(pen, on ? 'YOU HAVE IT ON' : 'IT IS YOURS', left, 118, 40, ON, { weight: 800, room: 410 });
-    else if (!pick.price) write(pen, pick.cups ? `WIN IT: ${pick.win.toUpperCase()}` : pick.level ? `TROPHY: LEVEL ${pick.level}` : `TROPHY: FIND ${pick.book}`, left, 118, 40, '#e8e2cf', { weight: 800, room: 410 });
+    else if (!pick.price) write(pen, pick.cups ? `WIN IT: ${pick.win.toUpperCase()}` : pick.chest ? `TREASURE: ${placeOf(pick).toUpperCase()}` : pick.level ? `TROPHY: LEVEL ${pick.level}` : `TROPHY: FIND ${pick.book}`, left, 118, 40, '#e8e2cf', { weight: 800, room: 410 });
     else write(pen, `${price} POINTS`, left, 118, 52, points() >= price ? ON : '#ff9a7a', { weight: 800, room: 410 });
     if (!mine && pick.price && points() < price) write(pen, `${price - points()} TO GO`, left, 160, 26, '#e8e2cf', { weight: 700 });
     const label = mine ? (!this.canWear ? '' : on ? 'OFF' : 'WEAR') : pick.price ? 'BUY' : '';
@@ -617,9 +629,10 @@ export class Shop {
       if (image) pen.drawImage(...image, x - size / 2, y - b + 8, size, size);
       else if (good.cups) medal(pen, good.tint, x, y - b + 8 + size / 2, size, owns(good.id));
       else if (good.level) write(pen, `LV ${good.level}`, x, y - b + 8 + size / 2, 34, GOLD, { align: 'center', weight: 800 });
+      else if (good.chest) chest(pen, x, y - b + 10 + size / 2, size * 0.36, owns(good.id));
       if (name) write(pen, name, x, y + b - 56, 26, '#e8e2cf', { align: 'center', weight: 800, room: 2 * a - 14 });
       const price = priceOf(good.id);
-      write(pen, owns(good.id) ? 'YOURS' : price ? String(price) : 'TROPHY', x, y + b - 21, name ? 30 : 26, on ? '#1c1206' : owns(good.id) ? ON : GOLD, { align: 'center', weight: 800, room: 2 * a - 10 });
+      write(pen, owns(good.id) ? 'YOURS' : price ? String(price) : good.chest ? 'TREASURE' : 'TROPHY', x, y + b - 21, name ? 30 : 26, on ? '#1c1206' : owns(good.id) ? ON : GOLD, { align: 'center', weight: 800, room: 2 * a - 10 });
     };
     if (pack) [...SETS.map((slot) => partsIn(pack.id).find((g) => g.slot === slot)), pack].forEach((good, i) => tile(this.setAt(i), [0.15, 0.135], good, ONE[good.slot] ?? 'ALL OF IT'));
     else goods.forEach((good, i) => tile(this.tileAt(i), [0.092, 0.13], good));
