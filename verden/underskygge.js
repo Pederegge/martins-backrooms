@@ -12,7 +12,7 @@ export function grounded(places) {
   g.setAttribute('much', new THREE.InstancedBufferAttribute(new Float32Array(places.map(({ much = 0.6 }) => much)), 1));
   g.instanceCount = places.length;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     vertexShader: /* glsl */`
       attribute vec4 place, shape; attribute float much; varying vec2 vAt; varying vec4 vShape; varying float vMuch;
       void main() {

@@ -127,11 +127,11 @@ export async function build(bane, renderer) {
       for (let k = 1; k < many; k++) under(cx, h, z0 + (k * d) / many, [w / 2 - 0.35, 0.012], { soft: 0.05, much: 0.75 });
     }
     if (kind === 'fat') {
-      gloss.add(lathe([[0, 0.02], [2.3, 0.02], [2.6, 0.1], [3.5, 0.42], [3.62, 0.36], [2.7, 0], [0, 0]], 64), at(cx, TABLE + 0.02, cz), white);
+      gloss.add(lathe([[0, 0.1], [2.3, 0.1], [2.62, 0.16], [3.5, 0.42], [3.62, 0.36], [2.7, 0], [0, 0]], 64), at(cx, TABLE + 0.02, cz), white);
       gloss.add(new THREE.TorusGeometry(3.3, 0.07, 8, 64).rotateX(Math.PI / 2), at(cx, TABLE + 0.4, cz), [0.12, 0.28, 0.62]);
-      gloss.add(new THREE.TorusGeometry(2.75, 0.03, 6, 64).rotateX(Math.PI / 2), at(cx, TABLE + 0.2, cz), [0.12, 0.28, 0.62]);
+      gloss.add(new THREE.TorusGeometry(2.75, 0.03, 6, 64).rotateX(Math.PI / 2), at(cx, TABLE + 0.23, cz), [0.12, 0.28, 0.62]);
       under(cx, TABLE, cz, [3.2, 3.2], { round: 1, soft: 0.9 });
-      under(cx, TABLE + 0.03, cz, [1.1, 1.1], { round: 1, soft: 0.8, much: 0.45 });
+      under(cx, TABLE + 0.12, cz, [1.1, 1.1], { round: 1, soft: 0.8, much: 0.45 });
     }
     if (kind === 'kjeks') {
       // Ujevn i kanten og litt sprukket på toppen, med sjokoladebiter som stikker opp.
@@ -343,7 +343,10 @@ export async function build(bane, renderer) {
   show('tegning', [53.06, 23.4, 34.2], 4.4, 3.45, -Math.PI / 2, -0.04);
   const magnet = (y, z, tint, sides) => gloss.add(new THREE.CylinderGeometry(0.34, 0.4, 0.2, sides).rotateZ(Math.PI / 2), at(53, y, z), tint);
   magnet(25, 34.3, red, 24); magnet(25.4, 30.4, gold, 6); magnet(22.6, 37.4, [0.12, 0.36, 0.75], 24); magnet(15, 31.6, [0.25, 0.55, 0.15], 5);
-  show('klokke', [X1 - 0.24, 24, 16.5], 5, 5, -Math.PI / 2);
+  const face = new THREE.CircleGeometry(2.5, 48);
+  const [u0, v0, u1, v1] = spotOf('klokke');
+  for (let i = 0, q = face.attributes.uv; i < q.count; i++) q.setXY(i, u0 + (u1 - u0) * q.getX(i), v1 + (v0 - v1) * q.getY(i));
+  print.add(face, at(X1 - 0.24, 24, 16.5).multiply(turned(-Math.PI / 2)));
   gloss.add(new THREE.TorusGeometry(2.55, 0.26, 14, 56).rotateY(Math.PI / 2), at(X1 - 0.24, 24, 16.5), red);
 
   const meshes = Object.fromEntries(Object.entries({ wood, gloss, steel, baked, matt, print, wall, floor }).map(([name, pile]) => [name, pile.mesh(mats[name])]));
@@ -384,7 +387,7 @@ export async function build(bane, renderer) {
 
   for (const [lines, [x, y, z], turn, more] of [
     [['WHO ATE', 'MY COOKIE?'], [53.0, 23.2, 29.4], -Math.PI / 2, { kind: 'papir', wide: 3.4, high: 2.5, board: '#fbf3c8', ink: '#4a3a2a', tilt: 0.05 }],
-    [['SMALL APE,', 'BIG SNACK'], [34.4, 11.2, 40], 0.2, { wide: 2, high: 1, board: '#7a5230' }],
+    [['SMALL APE,', 'BIG SNACK'], [31.2, 11.2, 39.6], 0, { wide: 2, high: 1, board: '#7a5230' }],
     [['STAND ON', 'THE TOAST'], [9.9, 15.1, 11.62], 0, { kind: 'papir', wide: 2.2, high: 1.3, board: '#fff3b0', ink: '#8a2418', tilt: -0.04 }],
   ]) { const m = sign(lines, { bright: 0.9, ...more }); m.position.set(x, y, z); m.rotation.y = turn; group.add(m); if (y === 11.2) { const post = loose((l) => l.rod([x, TABLE, z - 0.08], [x, 11.5, z - 0.08], 0.06, oak, 8), mats.wood); post.name = 'stolpe'; } }
 
