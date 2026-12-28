@@ -537,11 +537,12 @@ export class Dive {
   // Er porten åpen?
   get ready() { return this.found.size >= PEARLS; }
 
-  // Porten synes først når den er åpen.
+  // Dørene står stengt til du har alle perlene. Portalen synes først når de er åpne.
   openGate() {
     const open = this.ready;
     if (this.gate) this.game.world?.hidePortal?.(this.gate.portal, !open);
     if (this.gate) { this.gate.light.visible = open; if (open) this.gate.light.material.uniforms.uTint.value.set(...GREEN).multiplyScalar(1.6); }
+    this.quest.bane.seaDoor?.set(this.found, open, !this.game.under && !this.quest.finale);
     if (open) this.game.unlock();
   }
 
@@ -567,8 +568,8 @@ export class Dive {
   // Den siste perlen: første gang du ser lyset på nært hold, skjønner du hva det henger på.
   spy() {
     const { eel, head, forward } = this.game;
-    if (this.spied || !eel?.bare || !eel.lure || eel.lure.distanceTo(head) > 17) return;
-    if (eel.lure.clone().sub(head).normalize().dot(forward) < 0.8) return;
+    if (this.spied || !eel?.bare || !eel.lure || eel.lure.distanceTo(head) > 24) return;
+    if (eel.lure.clone().sub(head).normalize().dot(forward) < 0.7) return;
     this.spied = true;
     this.game.say('Take the pearl\nby its mouth!', 4);
   }
@@ -680,6 +681,15 @@ export class Dive {
     if (Math.hypot(dx, dz) > 1.2 && !((this.turned ?? 0) > this.quest.time)) { this.turned = this.quest.time + 40; game.say('Too dark out there!', 3); }
   }
 
+  // De stengte dørene i porten er faste, og svinger opp når de skal.
+  bar(delta) {
+    const { game } = this;
+    const door = this.quest.bane.seaDoor;
+    if (!door) return;
+    door.update(delta, game.head);
+    if (game.under && !game.trip) game.body.position.z += door.block(game.head);
+  }
+
   update(delta) {
     const { game } = this;
     const { head, sound } = game;
@@ -699,6 +709,7 @@ export class Dive {
     this.glimmer(delta);
     this.spy();
     this.current(delta);
+    this.bar(delta);
     this.warn();
     const spring = game.under && this.springs.some(([x, z]) => Math.hypot(x - head.x, z - head.z) < BREATH);
     const before = this.air;

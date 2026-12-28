@@ -11,6 +11,7 @@ const smooth = THREE.MathUtils.smoothstep;
 const [a, b, c] = Array.from({ length: 3 }, () => new THREE.Vector3());
 const QUICK = 110;    // granatene, i meter i sekundet
 const FLASH = 0.2;    // så lenge lyser det i munningen
+export const BEHIND = { x: -20, z: -66 }; // der blekkspruten ligger, målt fra det store skipet
 const KICK = 0.55;    // så langt slår tårnet tilbake
 // Hvor de ligger, målt fra det store skipet, hvilken vei de ligger, når armen løftes og når den slår. De er borte GONE sekunder etter slaget.
 export const ESCORTS = [
@@ -150,7 +151,7 @@ export class Navy {
       if (o.broke && down < 0.9 && Math.random() < delta * 8) ride.spray.puff(x + (Math.random() - 0.5) * 9, 0.4, z + (Math.random() - 0.5) * 5, 2.6, 1.3, 0, 2.4, 0);
     }
     // Før den er oppe, sikter de på vannet der den ligger.
-    const goal = t < 0 ? this.deep.set(at.x - 9, 0, at.z - 28) : ride.kraken.head;
+    const goal = t < 0 ? this.deep.set(at.x + BEHIND.x, 0, at.z + BEHIND.z) : ride.kraken.head;
     for (const o of [...this.boats.flatMap((q) => q.guns), ...this.guns]) {
       o.kick = Math.max(0, o.kick - delta * 1.6);
       o.gun.children[0].position.z = o.kick; // rekylen
@@ -178,7 +179,7 @@ export class Navy {
     const { ship: { ride } } = this;
     const wide = blind || this.turn % 4 === 0;
     const limb = ride.limbs.map((on, i) => (on ? i : -1)).filter((i) => i >= 0);
-    const at = wide ? c.set(this.ship.at.x - 9, 0, this.ship.at.z - 24) : c.copy(this.turn % 3 ? ride.sores[limb[this.turn % limb.length]]?.position ?? goal : goal);
+    const at = wide ? c.set(this.ship.at.x + BEHIND.x, 0, this.ship.at.z + BEHIND.z + 6) : c.copy(this.turn % 3 ? ride.sores[limb[this.turn % limb.length]]?.position ?? goal : goal);
     o.kick = KICK;
     for (const side of [-0.45, 0.45]) {
       const s = this.shells.find((q) => !q.mesh.visible);

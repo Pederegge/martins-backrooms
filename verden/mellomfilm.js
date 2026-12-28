@@ -242,8 +242,9 @@ const FILMS = {
       const { bane } = f.game;
       const at = gateOf(bane);
       submerge(f, 'tang');
-      f.stand(...near(bane, at, 9), at, 0.04);
-      f.raise(bane.groundAt(at.x, at.z) - SEA + 2);
+      f.stand(...near(bane, at, 7.5), at, 0.06);
+      f.raise(bane.groundAt(at.x, at.z) - SEA + 2.4);
+      bane.seaDoor?.update(0, at);
     }, play(f) { if (f.at(0.7)) f.think('Open this gate\nto save Kiki!', 3); }, end(f) { emerge(f); f.game.water.under = false; } },
   ],
   // Du tror du er hjemme. Det er du ikke, men Pip har vært her.

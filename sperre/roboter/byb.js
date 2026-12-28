@@ -1,6 +1,7 @@
 // Spiller hele byen fra tilstanden. Svarer med neste mål.
 C.shelters = [[14,133.5],[46.5,134],[29,127.5],[35.4,117],[7,121],[9,104.5],[28.4,95.5],[7.2,86],[29,82.5],[35.8,78.5],[7,74.5],[28.4,65.5],[9,61.5],[35.6,58],[7,48.5],[29,46],[19,35.6],[41.5,40.5],[54,50],[55.5,36.5],[54,89],[42,89.5]];
 C.goal = () => { const g = T.game, c = g.quest.chapter, p = c.power, h = g.head;
+  if (c.stage === 'strand' && !c.empty && c.can === 'ligger') return { what: 'båt', x: 33.5, z: 5, near: 0.6 };
   if (c.stage === 'strand') return c.can === 'ligger' ? { what: 'kanne', x: c.canAt.x, z: c.canAt.z, near: 1 } : { what: 'båt', x: 33.5, z: 4, near: 0.6 };
   if (c.stage === 'båt') return null;
   if (C.hide && c.titan.state === 'jager' && !c.bane.covered(h.x, h.z)) { const s = C.shelters.map((s) => [Math.hypot(s[0]-h.x, s[1]-h.z), s]).sort((a, b) => a[0]-b[0])[0][1]; return { what: 'skjul', x: s[0], z: s[1], near: 0.6 }; }
