@@ -27,7 +27,7 @@ const RISES = [3.1, 4.7]; // når cockpiten løfter seg opp rundt deg
 const SEATED = 3.5;       // så langt ut i den første delen er du når du alt sitter der
 const SHUT = [4.8, 5.7];  // når kalesjen legger seg over deg
 const START = [-2.4, -2.9, -10]; // der jageren er når du ser den først
-const LETGO = [0.5, 2.6]; // sekunder ut i tunnelen: når romvesenet mister taket, og når vingene begynner å slå seg ut
+const LETGO = [2.3, 4.3]; // sekunder ut i tunnelen: når romvesenet mister taket, og når vingene begynner å slå seg ut
 const LATE = 24;          // finner du ikke jorda på så lenge, gjør jageren det
 const PATIENCE = 22;      // gjør du ikke noe, tar jageren det trinnet selv
 
@@ -159,7 +159,7 @@ export class Finale extends Film {
     const { cockpit } = this;
     if (this.part === 'knapper') cockpit.draw(c.words, { icon: c.name ?? c.kind, done: this.done, of: this.steps.length, colour: '#ff7a5a' });
     else if (this.wait) cockpit.draw(['HIT', 'LAUNCH'], { icon: 'start' });
-    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: this.calm ? ['ALL CLEAR'] : this.chasers?.over || !this.chasers ? ['SHOOT', 'ROCKS'] : ['SHOOT', 'THEM!'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
+    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: this.calm ? ['ALL CLEAR'] : this.chasers?.over || !this.chasers ? ['SHOOT', 'ROCKS'] : this.chasers.downed ? (this.chasers.luck ? ['COMET', 'HIT IT!'] : ['DIRECT', 'HIT!']) : ['SHOOT', 'IT DOWN!'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
   }
 
   // Et trinn er gjort.
@@ -237,8 +237,9 @@ export class Finale extends Film {
     const alarm = part === 'inn' ? smooth(time, 5.2, 6.5) : busy ? 1 : part === 'tunnel' ? 1 - smooth(time, 0.5, 3) : flown ? smooth(this.flight.bump, 0.1, 0.5) : 0;
     if (busy && this.clock - (this.rang ?? -9) > 7) { this.rang = this.clock; game.sound.once('alarm'); }
     if (this.enemy) {
-      this.enemy.update(delta, busy ? Math.min(1, 0.15 + this.done / this.steps.length + this.idle * 0.012) : 0.1, game.head);
+      this.enemy.update(delta, busy ? Math.min(1, 0.15 + this.done / this.steps.length + this.idle * 0.012) : part === 'tunnel' && !this.loose ? 1 : 0.1, game.head);
       // Når motorene tenner, mister det taket og blir slynget bakover, forbi kalesjen. Det ytterste glasset blåser av.
+      if (part === 'tunnel' && time > 0.3 && !this.clings) { this.clings = true; game.say('It won\'t let go!', 2); }
       if (part === 'tunnel' && time > LETGO[0] && !this.loose) {
         this.loose = true;
         this.enemy.letGo();
@@ -264,7 +265,7 @@ export class Finale extends Film {
     const mixed = (a, b) => a.map((v, i) => v + (b[i] - v) * space);
     const way = part === 'hjem' ? this.sun.clone().applyQuaternion(this.group.quaternion.clone().invert()) : new THREE.Vector3(0.45, 0.75, space ? -0.4 : 0.3);
     this.fighter.update(cockpit.uniforms.uCab.value, {
-      wings: part === 'tunnel' ? smooth(time, LETGO[1] + 0.3, LETGO[1] + 2.4) : flying ? 1 : 0,
+      wings: part === 'tunnel' ? smooth(time, LETGO[1] + 0.3, LETGO[1] + 2.2) : flying ? 1 : 0,
       thrust: part === 'inn' ? 0.35 : busy ? 0.2 + 0.3 * this.power : warp > 0.1 ? 1.6 : 1,
       air: warp > 0.2 ? [0.12, 0.2, 0.34] : mixed([0.12, 0.17, 0.155], [0.07, 0.075, 0.095]), sun: mixed([0.6, 0.72, 0.68], [1.5, 1.36, 1.15]), way,
     });
@@ -335,7 +336,9 @@ export class Finale extends Film {
     const goal = part === 'sikte' ? this.target : null;
     const { turned, climbed, locked } = flight.update(delta, cockpit.steer(delta), { goal, steady: this.locked, late: goal && time > LATE, sun: this.sunny.set(-0.6, 0.35, 0.7) });
     this.guns.update(delta, { able: !this.wait && !this.calm && flight.age > 0.5, mouse: cockpit.mouse });
-    this.chasers?.update(delta, { sun: this.sunny.clone().applyQuaternion(flight.away.getWorldQuaternion(new THREE.Quaternion())) });
+    const sun = this.sunny.clone().applyQuaternion(flight.away.getWorldQuaternion(new THREE.Quaternion()));
+    this.guns.sun.value.copy(sun);
+    this.chasers?.update(delta, { sun });
     if (!this.told && flight.age > 9) { this.told = true; if (this.guns.shots < 3) game.say(game.inVR ? 'Trigger: shoot!' : 'Space: shoot!', 4); }
     // Det nære støvet svinger litt med og retter seg inn etter jageren igjen.
     const { rotation } = this.stars.stars;
@@ -376,11 +379,12 @@ export class Finale extends Film {
     this.game.say('Find EARTH!', 4);
   }
 
-  // Romvesenene kommer etter dere i skipene sine.
+  // Romvesenene kommer etter dere i det store skipet sitt.
   chase() {
     this.chasers = new Pursuers(this.game, this.flight, this.guns, { group: this.window, width: 1.6, height: 0.8 }, {
       onHit: () => { this.flight.bump = Math.max(this.flight.bump, 0.75); this.crash(); },
       onChange: () => this.draw(),
+      onWave: () => { this.flight.bump = Math.max(this.flight.bump, 0.7); this.cockpit.hit(0.8); this.game.say('YEAH!', 2.5); },
     });
   }
 
