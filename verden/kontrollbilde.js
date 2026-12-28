@@ -22,14 +22,14 @@ const KEYS = [
 ];
 const TYPED = [['W A S D', 'Walk. Tap W twice to run'], ['ARROWS', 'Look, or use the trackpad'], ['SPACE', 'Jump. Hold at a tree to climb'], ['CLICK', 'Shoot. Hold for a big shot'], ['E', 'Hit, hold and eat'], ['Q', 'Shield'], ['F', 'Use power'], ['G', 'Next power'], ['R', 'Reload'], ['B', 'Swap ammo'], ['C', 'Duck'], ['X', 'Turn around'], ['V', 'Wave, then 1 to 5'], ['P', 'Pause']];
 
-const PADDED = { 'W A S D': 'Walk. Push it in to run', ARROWS: 'Look', V: 'Wave' }; // og på håndkontrollen
+const PADDED = { 'W A S D': 'Walk. Push it in to run', ARROWS: 'Look', V: 'Wave', 'W W': 'Run' }; // og på håndkontrollen
 
-const MORE = ['ARROWS', 'R', 'C', 'X', 'V', 'P']; // disse gjelder overalt, også når linja nederst ikke har plass til dem
+const MORE = ['ARROWS', 'C', 'X', 'V', 'P']; // disse gjelder overalt, også når linja nederst ikke har plass til dem
 
 // Det som gjelder akkurat her, først, slik det står på linja nederst. rows er den linja.
 function rowsFor(rows) {
   if (!rows?.length) return TYPED;
-  const list = [...rows];
+  const list = rows.map(([k, does]) => (k === 'W W' ? [k, 'Run. Or hold SHIFT'] : [k, does]));
   for (const row of TYPED) if (MORE.includes(row[0]) && !list.some(([k]) => k === row[0] || named(k) === named(row[0]))) list.push(row);
   return list.slice(0, 14);
 }

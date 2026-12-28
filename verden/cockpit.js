@@ -442,7 +442,7 @@ export class Cockpit {
     this.over = null;
     if (!game.inVR) {
       const ray = new THREE.Ray(game.head.clone(), game.forward.clone());
-      const gaps = list.map((c) => ray.distanceToPoint(at(c)) - (c === wanted ? 0.06 : 0)); // den som skal tas i nå, er lettest å treffe
+      const gaps = list.map((c) => ray.distanceToPoint(at(c)) - (c === wanted ? 0.12 : 0)); // den som skal tas i nå, er lettest å treffe
       const best = gaps.indexOf(Math.min(...gaps));
       if (gaps[best] < 0.11) this.over = list[best];
     }

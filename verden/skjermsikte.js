@@ -4,7 +4,7 @@ const NEAR = 2.3;         // så nær må noe være før sverdet når fram, i me
 const WARNS = 6;          // så langt unna kan det som slår, være før det varsles
 const SEEKS = 30;         // i kamp vises veien til den nærmeste fienden når ingen er i bildet
 const YOURS = 0.9;        // sekunder etter at du slo eller skjøt som et treff regnes som ditt
-const LASTS = 1.4;         // og så lenge står det hvor mye den du traff, tåler ennå
+const LASTS = 0.9;         // og så lenge står det hvor mye den du traff, tåler ennå
 const SHOWS = 0.22;       // så lenge krysset står
 const OWN = ['duell', 'kokos']; // disse har egne sikter og egne merker
 
@@ -18,8 +18,8 @@ export class ScreenAim {
   constructor(game, root) {
     Object.assign(this, { game, root, health: new Map(), hit: 0, tried: -9, clock: 0, life: 0 });
     game.struck = (life, full) => this.struck(life, full); // for det som ikke er blant monstrene, som bølgene i Build to survive
-    root.innerHTML = '<i class="dot"></i><i class="cross"></i><i class="arc"></i><i class="life"><b></b></i><p></p>';
-    [this.dot, this.cross, this.arc, this.bar, this.words] = root.children;
+    root.innerHTML = '<i class="dot"></i><i class="cross"></i><i class="arc"></i><i class="life"><b></b></i><em></em><p></p>';
+    [this.dot, this.cross, this.arc, this.bar, this.mark, this.words] = root.children;
     let last = performance.now();
     const loop = () => {
       requestAnimationFrame(loop);
@@ -51,18 +51,38 @@ export class ScreenAim {
     if (root.hidden === on) root.hidden = !on;
     if (!on) { this.health.clear(); return; }
     const free = document.pointerLockElement !== game.renderer.domElement;
-    const words = free && !game.pad?.active ? 'Click to look around' : '';
+    this.point();
+    const words = free && !game.pad?.active && !game.quest?.chapter?.board?.open ? 'Click to look around' : '';
     if (this.words.textContent !== words) this.words.textContent = words;
     const own = OWN.includes(game.bane?.key) || Boolean(game.quest?.chapter?.thing) || Boolean(game.quest?.chapter?.box?.open);
     const gun = Boolean(game.blaster?.owned && game.blaster.root.visible);
     const cockpit = cockpitOf(game)?.cockpit;
     this.dot.hidden = own || Boolean(cockpit && !cockpitOf(game).wanted?.()) || (gun && !game.bow?.owned) || Boolean(game.quest?.chapter?.bodiless);
-    if (cockpit) this.dot.classList.toggle('near', Boolean(cockpit.over)); else this.watch(own);
+    if (cockpit) this.dot.classList.toggle('near', Boolean(cockpit.over && cockpit.over === cockpitOf(game).wanted?.())); else this.watch(own);
     if (cockpit) this.arc.hidden = true;
+    if (game.scare || game.quest?.chapter?.cards?.open) this.life = 0;
     this.life = Math.max(0, this.life - delta);
     this.bar.hidden = this.life <= 0;
     this.hit = Math.max(0, this.hit - delta);
     this.cross.hidden = this.hit <= 0;
+  }
+
+  // Merket som viser veien til noe viktig på banen, som bazookaen: { x, y, z, name }. Er det utenfor bildet, står det i kanten.
+  point() {
+    const { game, mark } = this;
+    const goal = game.quest?.chapter?.beacon;
+    if (mark.hidden === Boolean(goal)) mark.hidden = !goal;
+    if (!goal) return;
+    const p = game.head.clone().set(goal.x, goal.y, goal.z);
+    const far = Math.round(p.distanceTo(game.head));
+    const behind = p.clone().sub(game.head).dot(game.forward) < 0;
+    p.project(game.camera);
+    let [x, y] = behind ? [-p.x, -p.y] : [p.x, p.y];
+    if (behind || Math.abs(x) > 0.86) x = 0.86 * Math.sign(x || 1);
+    mark.style.left = `${50 + 50 * x}%`;
+    mark.style.top = `${50 - 50 * Math.min(0.6, Math.max(0.16, y))}%`;
+    const words = `${goal.name} ${far} m`;
+    if (mark.textContent !== words) mark.textContent = words;
   }
 
   // Hvem står foran deg, hvem ble truffet, og hvem slår deg uten at du ser det?

@@ -19,7 +19,7 @@ function around(side, root, fingers, thumb, direction, up, off) {
 }
 
 // Svarer med hendene slik kropp.js vil ha dem, og bare for det som synes.
-export function screenHands({ sword, blaster, carried, camera }) {
+export function screenHands({ sword, blaster, carried, poke, camera }) {
   const hands = {};
   if (sword?.root.visible && !sword.stone) {
     const { root } = sword;
@@ -36,6 +36,14 @@ export function screenHands({ sword, blaster, carried, camera }) {
     const hand = around('R', { position: carried.position, scale: ONE }, fingers, thumb, fingers, thumb, up.multiplyScalar(-0.075));
     hand.hold = 0.35;
     hands.R = hand;
+  }
+  if (!hands.R && poke > 0) {
+    // Et slag med bare neven.
+    const out = Math.sin(Math.PI * Math.min(1, poke / 0.32));
+    const [right, up, back] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, i));
+    const fingers = back.negate();
+    const at = new THREE.Vector3(0.34 - 0.22 * out, -0.36 + 0.16 * out, -0.42 - 0.38 * out).applyMatrix4(camera.matrixWorld);
+    hands.R = around('R', { position: at, scale: ONE }, fingers, right.negate().addScaledVector(up, 0.6).normalize(), fingers, up, new THREE.Vector3());
   }
   if (blaster?.root.visible) {
     const { root } = blaster;

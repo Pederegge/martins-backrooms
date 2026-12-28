@@ -53,7 +53,7 @@ export class MonsterBoard {
     this.root.add(this.face, this.count, this.ring, new THREE.Mesh(joined([bar(WIDE + 0.08, HIGH + 0.08, 0.05, 0, 0), ...legs]), steel));
     this.root.visible = false;
     group.add(this.root);
-    this.click = (e) => { if (e.button === 0) this.clicked = true; };
+    this.click = (e) => { if (e.button !== 0) return; this.clicked = true; this.from = !game.inVR && e.isTrusted && !document.pointerLockElement ? e : null; }; // er musa fri, gjelder stedet den er
     addEventListener('mousedown', this.click);
     this.off = onChange(() => { this.stamp = ''; });
   }
@@ -135,7 +135,8 @@ export class MonsterBoard {
         }
       } else {
         const eye = game.head.clone().sub(root.position).applyQuaternion(flat);
-        const way = game.forward.clone().applyQuaternion(flat);
+        const e = this.clicked ? this.from : null;
+        const way = (e ? new THREE.Vector3((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2, 0.5).unproject(game.camera).sub(game.head).normalize() : game.forward.clone()).applyQuaternion(flat);
         const far = (0.03 - eye.z) / way.z;
         if (far > 0 && far < 4 && eye.z > 0) over = this.spot(eye.x + far * way.x, eye.y + far * way.y);
         pressed = Boolean(over && this.clicked);

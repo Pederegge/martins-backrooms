@@ -553,6 +553,14 @@ export class Duel {
     this.game.say(`${FOUND[spot.kind].replace('!', '')}\nin the middle soon!`, 2.4);
   }
 
+  // Veien til det store våpenet, på skjerm. Se skjermsikte.js.
+  get beacon() {
+    const { match, game } = this;
+    if (game.inVR || match.state !== 'runde') return null;
+    const s = match.spots.find((o) => o.big && (o.away <= 0 || this.due > 0));
+    return s && gap(s, game.head) > 2 ? { x: s.x, y: s.y + 1, z: s.z, name: FOUND[s.kind].replace('!', '') } : null;
+  }
+
   lies({ spot }) {
     if (!spot.big) { this.rings(spot); return; }
     this.due = 0;

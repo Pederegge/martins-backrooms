@@ -18,6 +18,7 @@ export class SkipHint {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.072), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
     this.mesh.position.set(0, -0.68, -1.5);
     this.mesh.rotation.x = -0.4;
+    if (!game.inVR) { this.mesh.position.set(0, 0.96, -1.5); this.mesh.rotation.x = 0; } // på skjerm står snakkeboblene nederst
     if (game.inVR) this.mesh.scale.setScalar(1.35); // i brillene er synsfeltet større, og da blir den ellers for liten
     this.mesh.renderOrder = 979;
     this.mesh.frustumCulled = false;
