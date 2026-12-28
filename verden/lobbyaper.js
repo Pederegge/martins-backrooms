@@ -383,6 +383,12 @@ export class Pals {
     return !this.walls.some((b) => x > b.x[0] - room && x < b.x[1] + room && z > b.z[0] - room && z < b.z[1] + room);
   }
 
+  // Står det noe i stua her? For dem som går rundt i hele lobbyen, se folger.js. Stedet er i verden.
+  blocks(x, z) {
+    const p = this.inside(V(x, 0, z));
+    return p.x > EDGE.x[0] && p.x < EDGE.x[1] && p.z > EDGE.z[0] && p.z < EDGE.z[1] && !this.clear(p.x, p.z);
+  }
+
   sees(a, b) {
     const far = Math.hypot(a.x - b.x, a.z - b.z);
     const n = Math.ceil(far / 0.12);

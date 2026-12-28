@@ -3,6 +3,7 @@
 // Vennene ser hva du holder, hører trommene og ser lyktene dine. Stedene står i toppkrok.js.
 import * as THREE from 'three';
 import { Pile, air } from './ruinlys.js';
+import { follows } from './flokk.js';
 import { BELL, CUPS, DRUMS, HEARTHS, JARS, RACKS, SITS, TASTES, cup } from './toppkrok.js';
 import { FIRE } from './toppkart.js';
 import { night } from './villstoff.js';
@@ -209,7 +210,8 @@ export class TopPlay {
       const score = straight - far * 0.08;
       if ((straight > 0.82 || (t.what === 'sit' && far < 0.6)) && (!best || score > best.score)) best = { ...t, score };
     }
-    return best;
+    const m = best || resting ? null : this.day?.hello.facing(2.3, 0.93); // ser du på en venn, kan du be den bli med
+    return m && !m.item ? { what: follows(m.id) ? 'stay here' : 'team up', at: m.at(0, 1.12, 0), friend: m } : best;
   }
 
   // --- Knappene ---
@@ -218,7 +220,7 @@ export class TopPlay {
   press() {
     if (!this.on) return false;
     if (this.game.inVR) {
-      if (this.resting) this.getUp(); else if (this.near) this.rest(this.near.s); else return false;
+      if (this.resting) this.getUp(); else if (this.near?.friend) this.day.hello.team(this.near.friend); else if (this.near) this.rest(this.near.s); else return false;
       return true;
     }
     if (this.held.R) { if (!(this.near?.what === 'give' && this.day.hello.give('R', this.near.friend))) this.use('R'); return true; }
@@ -227,10 +229,11 @@ export class TopPlay {
     return false;
   }
 
-  click() { return this.on && !this.game.inVR && Boolean(this.held.R || (this.near && this.near.what !== 'sit')) && this.press(); }
+  click() { return this.on && !this.game.inVR && Boolean(this.held.R || (this.near && this.near.what !== 'sit' && !this.near.friend)) && this.press(); }
 
   act(t) {
-    if (t.what === 'sit') this.rest(t.s);
+    if (t.friend && t.what !== 'take') this.day.hello.team(t.friend);
+    else if (t.what === 'sit') this.rest(t.s);
     else if (t.what === 'ring') this.ring();
     else if (t.what === 'drum') this.drum(t.i, 0.7);
     else this.take('R', t);

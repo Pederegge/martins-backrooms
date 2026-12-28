@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, cellIndex } from './bane.js';
+import { fill } from './flokk.js';
 import { level, rules } from './nivaa.js';
 import { Bot, PLAYERS, Squad, between, gap, nameTag } from './medspillere.js';
 import { Furniture } from './moebler.js';
@@ -23,7 +24,7 @@ const CLEAR = 16;         // og med boble ikke lenger unna enn dette, for der sk
 export const EDGE = 0.34; // hvor sterkt de lyser i kanten i sin egen farge
 
 // Fargen på pistolen og kulene til hver av dem, så du ser hvem som skyter.
-const COLOURS = { Ooka: '#ff5fa8', Gombe: '#7be04a', Howla: '#b06bff', Lulu: '#ff9a2e', Rumba: '#ff4a30', Saki: '#ffe14a' };
+const COLOURS = { Ooka: '#ff5fa8', Gombe: '#7be04a', Howla: '#b06bff', Lulu: '#ff9a2e', Rumba: '#ff4a30', Saki: '#ffe14a', Bo: '#e2603c', Kiki: '#ff86ad', Pip: '#5fe0d0' };
 
 // Vanen til hver av dem, i reglene med boble. Den er den samme hver gang, så du kan lære deg hvem som gjør hva. role står under navnet før runden.
 // likes er hvor langt unna de helst står, hides hvor lett de går i dekning når boblen er sprukket, og nuts hvor ofte de kaster i stedet for å skyte.
@@ -35,10 +36,14 @@ const HABITS = {
   Lulu: { role: 'THROWER', nuts: 0.95, likes: [4, 9], hides: 1.2 },
   Rumba: { role: 'CHARGER', charges: true, likes: [1.3, 3.5], hides: 0.35 },
   Saki: { role: 'SNEAK', flank: 3.5, likes: [2.6, 7] },
+  // Vennene dine. De skyter ikke på laget ditt, se friend().
+  Bo: { role: 'BODYGUARD', charges: true, likes: [1.5, 4], hides: 0.2 },
+  Kiki: { role: 'DAREDEVIL', flank: 4, likes: [2, 6], hides: 0.5 },
+  Pip: { role: 'HACKER', high: 10, likes: [6, 13], hides: 1.3 },
 };
 const PLAIN = {};
 // Med vaner er alle like lette å kjenne igjen, så da trekkes det likt mellom dem.
-const drawn = (n) => PLAYERS.filter((p) => p.ape !== chosenApe()).map((p) => [Math.random(), p.name]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, name]) => name);
+const drawn = (n) => fill(PLAYERS.filter((p) => p.ape !== chosenApe()).map((p) => [Math.random(), p.name]).sort((a, b) => a[0] - b[0]).map(([, name]) => name), n);
 const SAME = { quick: 1, dodge: 1, hide: 1, cover: 0, rocket: 0, crowd: 0, press: 0, hunt: 0, brawl: 1 };
 
 export const painted = (g, colour) => {
@@ -438,7 +443,7 @@ export class Duellists extends Squad {
     if (net.company) this.shared = true;
     if (this.bots.length > room) {
       const looks = net.pals.map((p) => p.guest?.look?.ape);
-      const worth = (b) => (match.isGold(b.name) ? 99 : 0) + (match.get(b.name)?.score ?? 0) - (looks.includes(b.who.ape) ? 50 : 0);
+      const worth = (b) => (match.isGold(b.name) ? 99 : 0) + (b.who.pal === undefined ? 0 : 200) + (match.get(b.name)?.score ?? 0) - (looks.includes(b.who.ape) ? 50 : 0);
       this.part([...this.bots].sort((a, b) => worth(a) - worth(b))[0]);
       return;
     }
@@ -491,7 +496,7 @@ export class Duellists extends Squad {
     // Ligger det en ananas og piper, løper den.
     const bomb = this.range.throws?.ticking.find((at) => gap(at, b) < this.law.blast.granat + 0.6 && this.clear(at, b));
     if (b.notices('ananas', Boolean(bomb), delta, 0.8) && bomb) { b.feeling = 'scared'; return { ...this.flight(b, bomb), close: 0.3, speed: b.who.speed * 1.25 }; }
-    const rivals = this.range.fighters.filter((f) => f.id !== b.name && !f.down);
+    const rivals = this.range.fighters.filter((f) => f.id !== b.name && !f.down && !this.friend(b, f));
     const golden = this.match.isGold(b.name);
     // Hvem den ser akkurat nå. Den husker hvor den sist så dem.
     const seen = rivals.filter((f) => b.notices(f.id, b.sees(f.at, 17) || (b.shotBy?.id === f.id && this.clock - b.shotBy.at < 1 && this.clear(b, f.at)), delta, 1 / this.skill.quick));
@@ -609,6 +614,13 @@ export class Duellists extends Squad {
   }
 
   // Hvem den går etter. Ingen får alle mot seg, og helst ikke du.
+  // Vennene du har bedt med, er på lag med dere så lenge det er noen andre å slåss mot.
+  friend(b, f) {
+    if (b.who.pal === undefined) return false;
+    const pal = (o) => o?.who.pal !== undefined;
+    return (!f.bot || pal(f.bot)) && this.bots.some((o) => !pal(o));
+  }
+
   target(b, seen) {
     if (this.peace) return null; // i Sandbox, når dere bare leker
     const rivals = (f) => this.bots.filter((o) => o !== b && o.foe === f.id).length;

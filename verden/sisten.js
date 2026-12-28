@@ -1,6 +1,7 @@
 // Sisten i den store jungelen. Den som har den, har maling på seg, og alle den tar, får et håndavtrykk og blir med og jakter. Sist igjen vinner.
 // Annenhver gang er det du som begynner med å ha den. Medspillerne er de samme som i modusene, se medspillere.js, og de klatrer og hopper som deg.
 import * as THREE from 'three';
+import { follows } from './flokk.js';
 import { picture } from './gjormehender.js';
 import { sign } from './hemmelig.js';
 import { Squad, between, gap } from './medspillere.js';
@@ -374,6 +375,7 @@ export class Tag extends Squad {
     this.ways.warm();
     this.clap = Math.max(0, this.clap - delta);
     this.wait -= delta;
+    if (!this.on && !this.chapter.first) this.gather([0, 1, 2].filter(follows));
     if (this.wait < 0 && this.waiting?.length && !this.on && !game.trip) { this.wait = 1.5; const b = this.admit(); if (b) { b.red = false; } }
     this.drumming(delta);
     if (this.on && !game.trip) this.play(delta);
@@ -440,8 +442,9 @@ export class Tag extends Squad {
   }
 
   // De som kommer, begynner rundt omkring. Er dere i en runde, kommer de inn ved tromma.
-  spawn() {
+  spawn(who) {
     if (this.on) return super.spawn();
+    if (who?.pal !== undefined) return this.life.beside() ?? super.spawn();
     const spot = this.life.start();
     return gap(spot, this.game.head) > 1.5 ? { ...spot, heading: Math.random() * 6.28 } : super.spawn();
   }

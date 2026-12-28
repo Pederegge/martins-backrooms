@@ -9,6 +9,7 @@ import { between, gap, pick } from './smaatt.js';
 import { CAFE, DRUMS, JARS, RACKS, SITS } from './toppkrok.js';
 import { FIRE } from './toppkart.js';
 import { open, route, zoneOf } from './toppveier.js';
+import { owner } from './flokk.js';
 import { Hello } from './hilsing.js';
 import { chatter, talk } from './venneprat.js';
 import { seatAt } from './vennevaner.js';
@@ -226,7 +227,8 @@ export class Day {
     for (let t = 0; t < 25; t += this.delta) {
       const p = this.person(seat);
       if (!p) return false;
-      Object.assign(s, { x: short(p.head.x), z: short(p.head.z) });
+      Object.assign(s, { x: short(p.head.x), z: short(p.head.z), v: gap(p.head, m) > 6 ? CHASE : HURRY });
+      if (m.blocked > 6) return false;
       if (gap(p.head, m) < far + 0.35 && Math.abs(p.head.y - m.chimp.ground) < 2.5) return true;
       yield;
     }
@@ -359,6 +361,43 @@ export class Day {
     yield* this.go(m, 'settle', { at: n === null ? seatOf(m) : SITS[n], close: 0.5, speed: HURRY, args: n === null ? {} : { n }, who: seat });
     for (let t = 0; t < 75 && this.person(seat)?.sits; t += this.delta) yield;
     yield* this.wait(2);
+  }
+
+  // Du ba den bli med. Den går etter deg, setter seg når du setter deg, og gjør noe eget når du står stille.
+  *tags(m, seat) {
+    const own = { [BO]: ['beat', 'scratch'], [KIKI]: ['tumble', 'hop'], [PIP]: ['nods', 'scratch'] }[m.id];
+    for (let calm = between(5, 9); ; calm -= this.delta) {
+      const p = this.person(seat);
+      if (!p) { yield; continue; }
+      const far = gap(p.head, m);
+      if (p.sits && far < 9) { const n = this.hello.seatNear(p.sits); if (n !== undefined) yield* this.joins(m, seat, n); }
+      if (far > 2.7) { calm = between(5, 9); if (!(yield* this.near(m, seat, 1.7)) && this.person(seat)) this.beside(m, p); } else if (calm < 0) { calm = between(7, 14); yield* this.does(m, pick(own), 1.6, { long: 1.6 }); }
+      yield;
+    }
+  }
+
+  // Rett bort til en av dere, når den har vært et annet sted eller ikke finner fram.
+  beside(m, p) {
+    const h = m.place.ground(p.head.x, p.head.z, { chimp: { ground: p.head.y - 0.7 } });
+    const way = Math.atan2(p.forward.x, p.forward.z);
+    const at = [2.6, -2.6, 3.14, 1.4, -1.4].map((a) => ({ x: p.head.x + 1.5 * Math.sin(way + a), z: p.head.z + 1.5 * Math.cos(way + a) })).find((o) => open(o.x, o.z, m) && Math.abs(m.place.ground(o.x, o.z, { chimp: { ground: h } }) - h) < 0.4) ?? { x: p.head.x, z: p.head.z };
+    Object.assign(m.chimp, { ...at, ground: h });
+    m.was = h;
+  }
+
+  // Hvem som følger hvem, og hvem som ikke er her fordi den er med noen et annet sted.
+  tagging() {
+    for (const m of this.mates) {
+      const seat = owner(m.id, this.mine);
+      const p = seat === null ? null : this.person(seat);
+      const out = seat !== null && !p;
+      if (m.out && !out && p && gap(p.head, m) > 5) this.beside(m, p);
+      m.out = out;
+      if (!this.leads || seat === (m.tied ?? null)) continue;
+      m.tied = seat;
+      m.wanted = seat !== null;
+      if (seat === null) this.stop(m); else this.start([m], this.tags(m, seat));
+    }
   }
 
   // --- To eller tre sammen ---
@@ -591,12 +630,12 @@ export class Day {
     if (this.settled) { this.settled = false; for (const m of mates) this.start([m], this.sits(m, 14 + 7 * m.id)); }
     for (const s of [...this.scripts]) {
       if (s.cast.some((m) => m.react || this.touched(m))) continue;
-      if (s.gen.next().done) { const i = this.scripts.indexOf(s); if (i >= 0) this.scripts.splice(i, 1); for (const m of s.cast) m.wanted = false; }
+      if (s.gen.next().done) { const i = this.scripts.indexOf(s); if (i >= 0) this.scripts.splice(i, 1); for (const m of s.cast) m.wanted = (m.tied ?? null) !== null; }
     }
     for (const m of mates) if (!this.busy(m) && !m.react) this.choose(m);
     // Er du alene et sted, kommer den som har holdt på lengst.
     this.away = this.focus && mates.every((m) => gap(m, all[0].head) > 16) ? this.away + delta : 0;
-    if (this.away > ALONE) { this.away = 0; const m = pick(mates.filter((o) => !o.wanted)); if (m) { m.lately = null; this.start([m], m.id === KIKI ? this.flips(m) : m.id === PIP ? this.tinkers(m) : this.focus === 'fire' ? this.drums(m) : this.sits(m)); } }
+    if (this.away > ALONE) { this.away = 0; const m = pick(mates.filter((o) => !o.wanted && !o.out)); if (m) { m.lately = null; this.start([m], m.id === KIKI ? this.flips(m) : m.id === PIP ? this.tinkers(m) : this.focus === 'fire' ? this.drums(m) : this.sits(m)); } }
     this.duet -= delta;
     if (this.duet < 0) { this.duet = between(...DUETS); this.pair(); }
     // Kiki spør om du vil løpe. Svarer du ikke, spør hun ikke igjen før du har vært borte.
@@ -651,12 +690,13 @@ export class Day {
     const { mates, game } = this;
     const was = this.leads;
     this.leads = this.host;
-    if (this.leads && !was) for (const m of mates) if (!m.spec) m.wanted = false;
+    if (this.leads && !was) for (const m of mates) { m.tied = null; if (!m.spec) m.wanted = false; }
     this.hello.update(delta);
+    this.tagging();
     if (this.leads) this.lead(delta);
     for (const m of mates) {
       const { root } = m.chimp;
-      root.visible = this.top.open && gap(m, game.head) < 60;
+      root.visible = this.top.open && !m.out && gap(m, game.head) < 60;
       const now = m.react ?? m.spec;
       const who = (now?.w ?? null) !== null ? this.person(now.w) : null;
       const near = who ?? this.nearest(m);

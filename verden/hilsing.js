@@ -1,10 +1,13 @@
 // Det du gjør mot Pip, Bo og Kiki på toppen: vinker, slår deg på brystet, holder opp hånda for en high five, gir dem noe, setter deg, eller bare ser på dem.
 // Her merkes det, og så sies det til den som bestemmer hva vennene gjør, se vennedag.js. Hva de husker om deg, står i vennskap.js.
 import * as THREE from 'three';
+import { ask, follows } from './flokk.js';
 import { gap } from './smaatt.js';
 import { bond, lately, memory, shared, slaps } from './vennskap.js';
 
 const [BO, KIKI, PIP] = [0, 1, 2];
+const YES = [['I am in.', 'hei'], ['Yes! Where to?', 'jubel'], ['With you? OK!', 'jubel']]; // når du ber dem bli med
+const BYE = [['I guard the fire.', 'hei'], ['See you up here!', 'kom'], ['I wait here. Safe!', 'hei']];
 const FIVE = 1.45;           // så nær må du stå for å slå i hånda, i meter
 const SEES = 13;             // og så langt unna ser de at du vinker
 const LOOKS = 1.1;           // sekunder du ser på en før den ser tilbake
@@ -54,6 +57,17 @@ export class Hello {
     day.give(m, kind, form);
     const sour = kind === 'pinne' && form !== 2 && !(m.id === BO && form === 3) && form !== 1;
     day.respond(m, kind === 'pinne' ? 'munch' : 'sip', { long: kind === 'pinne' ? 3.2 : 2.8, args: { sour: sour ? 1 : 0 }, who, then: () => { day.drop(m); if (!sour) day.respond(m, m.id === BO ? 'beat' : m.id === KIKI ? 'tumble' : 'hop', { long: m.id === KIKI ? 0.95 : 1.8, who }); } });
+  }
+
+  // Du ber den bli med deg, eller bli her. Den følger etter deg, og med gjennom portalen, se flokk.js.
+  team(m) {
+    const on = !follows(m.id);
+    ask(m.id, on);
+    this.day.say(m, ...(on ? YES : BYE)[m.id]);
+    this.want(m.id, on ? 'bryst' : 'vink');
+    this.game.shudder?.(0.4, 60);
+    if (on && !this.told) { this.told = true; this.game.say(`${m.who.name} follows you.
+Also through portals.`, 3.5); }
   }
 
   // Noe dere gjorde sammen, til neste gang.

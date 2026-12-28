@@ -4,6 +4,7 @@
 import { loadApes } from './ape.js';
 import { FRIENDS } from './apeliv.js';
 import { hush } from './fortell.js';
+import { askAll } from './flokk.js';
 import { FullCircle } from './fullsirkel.js';
 import { HomeFilm } from './hjemtur.js';
 import { SEEN } from './intro.js';
@@ -147,6 +148,7 @@ export class Encore {
     const { game } = this;
     this.over = true;
     this.chapter.empty();
+    askAll([]); // vennene blir tatt
     cageMango(); // og Mango sitter i buret igjen, og du ser Kiki bli tatt
     game.quest.keeps = null;
     game.whisk({ to: 'martins-kart', dark: true, finds: true, ...more });

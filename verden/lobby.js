@@ -19,6 +19,7 @@ import { BLOCKS as CORNERS, raised } from './kroker.js';
 import { CD, CRATE, CW, FLOOR, Toys } from './leker.js';
 import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
+import { Followers } from './folger.js';
 import { Pals } from './lobbyaper.js';
 import { Portrait } from './bildet.js';
 import { isNew, wasHome } from './lagret.js';
@@ -184,6 +185,7 @@ export class Lobby {
     this.hats = closed ? null : new HatWall(this.game, this.wardrobe.hatPlace);
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
+    if (wasHome()) this.followers = new Followers(this);
     this.sofa = new SofaCorner(this);
     if (!closed) this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
     this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
@@ -647,6 +649,7 @@ export class Lobby {
     this.tick();
     this.group.visible = game.head.distanceTo(this.position) < FAR;
     this.pals.update(delta);
+    this.followers?.update(delta);
     if (!this.group.visible) return;
     if (!this.figures && ADMIN) this.makeFigures(); // bare admin kommer hit
     this.sofa.update(delta);
@@ -719,6 +722,7 @@ export class Lobby {
     this.portrait?.dispose();
     this.rank.dispose();
     this.pals.dispose();
+    this.followers?.dispose();
     this.toys.dispose();
     this.book?.dispose();
     this.computer.dispose();
