@@ -142,7 +142,7 @@ const late = async () => {
     const early = got.filter((url) => /lyd\/puls\/|musikk-jakt|monstre\/lyd\/skrik/.test(url));
     must(!early.length, `hentes for tidlig: ${early[0]}`);
     await s.pick('GO TO LOBBY');
-    await s.run(25, { until: "game.bane.key==='martins-kart'&&!game.trip" });
+    await s.run(45, { until: "game.bane.key==='martins-kart'&&!game.trip" }); // til filmen der du våkner er ferdig, for lydene hentes først da
     for (let i = 0; i < 20 && !(await s.ev(() => T.game.sound.score.hearts.get(T.game.sound.score.main)?.pulse && T.game.sound.score.hearts.get('lobby')?.pulse)); i++) { await s.run(1); await wait(500); }
     must(await s.ev(() => Boolean(T.game.sound.score.hearts.get(T.game.sound.score.main)?.pulse)), 'musikken i labyrinten kom aldri');
     must(await s.ev(() => Boolean(T.game.sound.score.hearts.get('lobby')?.pulse)), 'musikken i lobbyen kom aldri');
