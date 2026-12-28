@@ -207,7 +207,7 @@ export class Game {
     new ResizeObserver(this.resize).observe(this.container);
     addEventListener('keydown', (e) => {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
-      if (e.code === 'Tab') { e.preventDefault(); return; } // ellers havner man på en knapp på siden, og neste Enter trykker på den
+      if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && !this.light && !this.inVR && this.quest?.chapter?.building) this.quest.chapter.hut.nextTab(); return; } // ellers havner man på en knapp på siden, og neste Enter trykker på den
       if ((this.starts ?? this.menu).key(e.code)) { e.preventDefault(); return; }
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       // Tallene er også våpen og kort, så en gest skal ta tasten alene.
@@ -1753,6 +1753,7 @@ export class Game {
       for (const [ax, az, bx, bz] of walls) push(ax, az, bx, bz, 0.15 + BODY);
       // Stammer stopper deg til du er oppe over kanten.
       for (const t of this.bane.trunks ?? []) if (!this.bane.above?.(t)) push(t.x, t.z, t.x, t.z, t.r + BODY);
+      for (const { x: mx, z: mz, r } of this.bulky ?? []) push(mx, mz, mx, mz, r); // bossene, på skjerm
       if (this.bane.furniture) ({ x, z } = this.bane.furniture.push(x, z, BODY, LOWLY)); // det lave skritter du over
       for (const t of this.bane.things) {
         // Bordet i lobbyen er to meter langt, med en krakk på hver side.

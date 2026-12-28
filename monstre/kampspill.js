@@ -1121,6 +1121,12 @@ export class FightGame extends ScareGame {
   // Og hvilke slag de er. Bossen er med til den er slått.
   get foesLeft() { return [...this.monsters.filter((m) => m.away <= 0).map((m) => m.name), ...this.queue]; }
 
+  // På skjerm holdes øynene utenfor de store kroppene, ellers fyller de hele bildet.
+  get bulky() {
+    if (this.inVR || !this.arena || this.scare) return null;
+    return this.monsters.filter((m) => m.root.visible && m.away <= 0 && m.sunk < 0.3 && m.kind.size > 1.3 && !m.attack?.goes).map((m) => ({ x: m.hunter.x, z: m.hunter.z, r: Math.min(1.5, 0.35 + 0.38 * m.kind.size) }));
+  }
+
   fight(delta, hands) {
     const { sofa } = this.quest?.lobby ?? {};
     sofa?.carry(delta, hands, !this.scare && !this.trip && this.quest.lobby.where() === 'lobby');
