@@ -23,7 +23,7 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
       await s.run(120, { until: "game.quest.chapter?.story?.summit?.part === 'sammen'" }); await s.run(4); await shot('paviljongen');
       await s.run(90, { until: 'game.quest.chapter?.story?.summit?.on' }); await s.run(10); await shot('straalen');
       await loops(20, async () => { await s.run(2); return ev(() => Boolean(T.game.quest.finale)); }); await s.run(2); await shot('utenfra');
-      await s.run(20, { until: "game.quest.finale?.part === 'vindu'" });
+      await s.run(40, { until: "game.quest.finale?.part === 'vindu'" }); // skipet flyr inn over fjellene først, se kommer.js
       await s.run(200, { until: "game.bane.key === 'martins-kart' && !game.quest.finale && !game.trip" }); await ev(() => { T.each = null; T.keys(); });
     },
     'martins-kart': () => loops(70, async () => {
