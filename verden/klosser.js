@@ -39,6 +39,8 @@ const BLOCKS = [
 ];
 // Klossapen: der den sitter, og hvor store klosser den er laget av.
 const KING = { at: [50, 8, 13.5], size: 0.6 };
+// Beina og føttene til klossapen, som du møter foran magen.
+const LEGS = [45.8, 51.8].flatMap((x) => [[x, x + 2.4, 8, 9.8, 16, 18.4], [x, x + 2.4, 8, 10.4, 18.3, 18.9]]);
 const POOL = [8, 10, 7, 8, 40, 42, 'vann']; // dammen i vest, som renner utfor kanten
 // Der de små klossdyrene hopper: x0, x1, høyden, z0, z1.
 const MEADOWS = [[25, 32, 8, 58, 65], [23, 29, 8, 38, 43], [46, 50, 9, 40.5, 42.5], [5, 13, 8, 28.6, 30.4], [25, 35, 14, 11, 16.4], [43, 57, 8, 20.6, 23.4], [27, 37, 8, 33.5, 36]];
@@ -76,7 +78,7 @@ export function map() {
   const door = box(DOOR);
   const bane = new Height({
     name: 'Block world', key: 'klosser', wide: WIDE / 2, long: LONG / 2, kill: 0.5, roof: 26, open: [[2, 2, WIDE - 2, LONG - 2]], start: START,
-    pieces: [...BLOCKS.map(box), box([46, 54, 8, 15, 11, 16]), ...beats, ...crumbles, ...bonks, door],
+    pieces: [...BLOCKS.map(box), box([46, 54, 8, 15, 11, 16]), ...LEGS.map(box), ...beats, ...crumbles, ...bonks, door],
     things: [{ type: 'portal', x: 14, y: 31, turn: 0, colour: 'varm', to: 'martins-kart' }, { type: 'portal', x: 15, y: 3, turn: 2, colour: 'varm', to: 'martins-kart' }],
   });
   Object.assign(bane, { beats, crumbles, bonks, door, air: 'lek', pressed: 0 });

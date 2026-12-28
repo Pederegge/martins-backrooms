@@ -73,7 +73,7 @@ export class Wilderness extends Secret {
     this.critters = new Critters(this);
     this.race = new Race(this);
     this.plunge = new Plunge(this);
-    if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group); // bare i jungelen selv, ikke i modusene som spilles her
+    if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group, bane); // bare i jungelen selv, ikke i modusene som spilles her
     if (bane.race && !first) this.rides = new Rides(this);
     this.plank = new Plank(this.game, this.top.both);
     if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
@@ -86,7 +86,8 @@ export class Wilderness extends Secret {
   spare() {
     const { bananas, gathering, hut, race, tag, bane, night: { gong } } = this;
     for (const m of [bananas.mesh, bananas.shine, ...gathering.kinds.map((k) => k.mesh ?? k), hut.group, race.group, tag.drum, gong, bane.scenery.toys?.group]) if (m?.isObject3D) m.visible = false;
-    for (const p of FERD.STANDS) if (p.toy) bane.lay(p, true); // og ingenting å gå på eller holde i der de står
+    for (const p of FERD.STANDS) if (p.toy) bane.lay(p, true);
+    for (const t of [...bane.all]) if (t.toy) bane.plant(t, true); // og ingenting å gå på eller holde i der de står
   }
 
   // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.

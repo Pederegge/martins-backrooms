@@ -2,7 +2,7 @@
 // Du svinger i krokene fra kranene, kjører heisen til vindusvaskeren, balanserer på en kranarm og blir blåst opp av en vifte.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { Height, Secret, finish, fling, sign } from './hemmelig.js';
+import { Height, Secret, finish, fling, sign, pin, plate } from './hemmelig.js';
 import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
 import { Shade, mist, rich } from './dagslys.js';
 import { Bits, Parrots, loadBeasts } from './dyr.js';
@@ -34,6 +34,8 @@ const PLACES = [
   [49, 50.1, 13, 40.4, 17.5, 0.7, 'arm'],
   [39.6, 49.4, 26, 27.1, 18.6, 0.7, 'arm'],
 ];
+// Pipene: midten og høyden på taket de står på.
+const CHIMNEYS = [[25.4, 74.6, 14], [26.8, 74.8, 14], [38.6, 52.6, 14], [56.6, 41.6, 17], [38.4, 21.4, 19]];
 const PLANK = { x0: 17.7, x1: 24.3, z0: 45.6, z1: 46.8, h0: 12.65, h1: 14.05, along: 'x', solid: false, thick: 0.2 };
 const STAIR = { x0: 12.6, x1: 14.2, z0: 31.8, z1: 40.2, h0: 16.05, h1: 12.65, along: 'z', solid: false, thick: 0.2 };
 const LIFT = { x: 43, z: 48, wide: 3.6, deep: 5, low: 13.9, high: 17.1 };
@@ -59,9 +61,17 @@ export function map() {
   const lift = { ...flat([LIFT.x - LIFT.wide / 2, LIFT.x + LIFT.wide / 2, LIFT.z - LIFT.deep / 2, LIFT.z + LIFT.deep / 2, LIFT.low, 0.4, 'heis']), moves: true };
   const bane = new Height({
     name: 'The rooftops', key: 'takene', wide: WIDE / 2, long: LONG / 2, kill: 6, roof: 44, open: [[4, 4, WIDE - 4, LONG - 4]], start: START,
-    pieces: [...PLACES.map(flat), PLANK, STAIR, lift],
+    pieces: [...PLACES.map(flat), ...CHIMNEYS.map(([x, z, h]) => flat([x - 0.45, x + 0.45, z - 0.45, z + 0.45, h + 1.8, 1.9, 'pipe'])), PLANK, STAIR, lift],
     things: [{ type: 'portal', x: 16, y: 37, turn: 0, colour: 'varm', to: 'ruinbyen' }, { type: 'portal', x: 14, y: 4, turn: 2, colour: 'varm', to: 'ruinbyen' }],
   });
+  // Stolper, rør og beina under vanntårnet. Høyere enn et hode når de du ikke skal klatre i.
+  const post = (x, z, h) => pin(x, z, h - 0.2, h + 2.6);
+  bane.plates.push(
+    ...[[35.6, 60.8], [39, 60.8], [39, 62.6], [35.6, 62.6], [22.4 + 0.07, 60.5], [39.6 + 0.07, 60.5], [24.2, 61.8], [37.8, 61.8], [35.4, 66.6], [36, 67.2], [25, 66], [25, 73.4], [39, 40]].map(([x, z]) => post(x, z, 14)),
+    post(35.4, 14.2, 26), post(28, 8.2, 26), post(27, 27.5, 19), post(26.4, 30.6, 19), post(12.6, 27.5, 16), post(16.6, 52.6, 12.6), post(56.6, 54.6, 17),
+    ...[7.4, 12, 16.6].flatMap((x) => [post(x, 24.4, 16), post(x, 22.8, 16)]),
+    ...[[51.4, 42.4, 53, 42.4], [53, 42.4, 53, 44], [53, 44, 51.4, 44], [51.4, 44, 51.4, 42.4]].map(([a, b, c, d]) => plate([a, b], [c, d], 16.8, 27)),
+  );
   Object.assign(bane, { lift, air: 'tak' });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Secret(quest, { hello: 'You are above\nthe clouds!', nuggets: NUGGETS, slings: { list: ROPES, ...bane.hooks }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
@@ -238,7 +248,7 @@ async function build(bane, renderer) {
   for (const x of [7.4, 12, 16.6]) { iron.rod([x, 16, 24.4], [x, 23.4, 24.4], 0.09, dark, 7); iron.rod([x, 16, 22.6], [x, 21.5, 24.3], 0.06, dark, 6); }
   // Antenner, piper og tøy på snor.
   for (const [x, z, h] of [[39, 40, 14], [56.6, 54.6, 17], [26.4, 30.6, 19], [28, 8.2, 26], [16.6, 52.6, 12.6]]) { iron.rod([x, h, z], [x, h + 2.6, z], 0.035, dark, 5); for (let k = 0; k < 4; k++) iron.rod([x - 0.6 + k * 0.1, h + 1.6 + k * 0.28, z], [x + 0.6 - k * 0.1, h + 1.6 + k * 0.28, z], 0.02, dark, 4); }
-  for (const [x, z, h] of [[25.4, 74.6, 14], [26.8, 74.8, 14], [38.6, 52.6, 14], [56.6, 41.6, 17], [38.4, 21.4, 19]]) { walls.box([x, h + 0.9, z], [0.9, 1.8, 0.9], { tint: [0.72, 0.4, 0.3], scale: 0.2 }); gloss.add(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 14), at(x, h + 2, z), [0.7, 0.36, 0.24]); }
+  for (const [x, z, h] of CHIMNEYS) { walls.box([x, h + 0.9, z], [0.9, 1.8, 0.9], { tint: [0.72, 0.4, 0.3], scale: 0.2 }); gloss.add(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 14), at(x, h + 2, z), [0.7, 0.36, 0.24]); }
   iron.rod([25, 16.4, 66], [25, 16.4, 73.4], 0.015, white, 4);
   for (const z of [66, 73.4]) iron.rod([25, 14, z], [25, 16.5, z], 0.05, white, 6);
   [[1, 0.5, 0.3], [0.95, 0.9, 0.8], [0.35, 0.6, 0.75], [1, 0.78, 0.3], [0.85, 0.3, 0.35]].forEach((c, k) => { const z = 66.6 + k * 1.35; for (let j = 0; j < 4; j++) gloss.box([25 + 0.05 * Math.sin(k + j * 2), 15.75, z + j * 0.27], [0.03, 1.2 - 0.1 * (k % 2), 0.28], { tint: c.map((v) => v * (0.88 + 0.12 * (j % 2))) }); });

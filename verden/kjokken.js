@@ -34,6 +34,8 @@ const PLACES = [
   [43.4, 52.8, 4, 9, 19.4, 0.6, 'vifte'],
 ];
 const MUG = { x: 22.6, z: 51.6, r: 2.5, rim: 14.2, cocoa: 12.5 };
+// Salt og pepper.
+const SHAKERS = [[33.6, 53.4], [35.3, 53.9]];
 const SPOON = [24.6, 31.4, 51.1, 52.1]; // skjea er en rampe opp til kanten av koppen
 // Marshmallowene i kakaoen: midten, bredden, og hvor fort de synker når du står på dem.
 const MALLOWS = [[23.7, 51.7, 1.25, 0.35], [21.6, 50.5, 1.2, 0.5], [21.6, 52.9, 1.2, 0.5]];
@@ -61,8 +63,9 @@ const flat = ([x0, x1, z0, z1, h, thick, kind]) => ({ x0, x1, z0, z1, h0: h, h1:
 
 export function map() {
   const { x, z, r, rim } = MUG;
-  const wall = 0.4;
-  const mug = [[x - r, x + r, z - r, z - r + wall], [x - r, x + r, z + r - wall, z + r], [x - r, x - r + wall, z - r, z + r], [x + r - wall, x + r, z - r, z + r]].map((b) => flat([...b, rim, rim - TABLE, 'kopp']));
+  // Kanten av koppen er rund, så den er satt sammen av små stykker tett i tett.
+  const [half, round] = [0.22, 36];
+  const mug = Array.from({ length: round }, (_, i) => (i / round) * Math.PI * 2).map((a) => [x + Math.cos(a) * (r - half), z + Math.sin(a) * (r - half)]).map(([a, b]) => flat([a - half, a + half, b - half, b + half, rim, rim - TABLE, 'kopp']));
   const mallows = MALLOWS.map(([mx, mz, w, speed]) => ({ ...flat([mx - w / 2, mx + w / 2, mz - w / 2, mz + w / 2, 13.3, 1, 'myk']), moves: true, rest: 13.3, speed }));
   const duck = { ...flat([0, DUCK.wide, 0, DUCK.wide, DUCK.top, 1.6, 'and']), moves: true };
   const [sx0, sx1, sz0, sz1] = SPOON;
@@ -71,6 +74,7 @@ export function map() {
     pieces: [...PLACES.map(flat), { x0: sx0, x1: sx1, z0: sz0, z1: sz1, h0: rim + 0.1, h1: TABLE + 0.25, along: 'x', solid: false, thick: 0.25 }, ...mug, ...mallows, duck],
     things: [{ type: 'portal', x: 15, y: 27, turn: 0, colour: 'varm', to: 'bum' }, { type: 'portal', x: 19, y: 4, turn: 2, colour: 'varm', to: 'bum' }],
   });
+  bane.trunks.push(...SHAKERS.map(([a, b]) => ({ x: a, z: b, r: 0.76, top: TABLE + 3.2, stand: true })));
   Object.assign(bane, { mallows, duck, air: 'kjokken' });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Secret(quest, { hello: 'You are tiny!\nFind 5 nuggets.', nuggets: NUGGETS, slings: { list: BAGS, ...bane.bags }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
@@ -252,7 +256,7 @@ async function build(bane, renderer) {
   for (const [z, turn] of [[41.62, 0], [38.18, Math.PI]]) { const m = sign(['BANANA', 'FLAKES'], { wide: 3.1, high: 3.2, board: '#e9a52f', ink: '#5a2f12', bright: 0.9 }); m.position.set(40.1, 12.7, z); m.rotation.y = turn; group.add(m); }
   const jar = (x, y, z, size, tint, lid = red) => { gloss.add(lathe([[0, 0], [0.9, 0], [1, 0.12], [1, 1.7], [0.72, 2], [0.72, 2.1], [0, 2.1]], 26), at(x, y, z).scale(new THREE.Vector3(size, size, size)), tint); gloss.add(new THREE.CylinderGeometry(0.8, 0.8, 0.34, 24), at(x, y + 2.25 * size, z).scale(new THREE.Vector3(size, size, size)), lid); };
   for (const [i, [x, size]] of [[15, 1.2], [18.2, 1], [20.8, 1.15], [24.4, 1.3]].entries()) jar(x, SHELF, 5.2, size, [[0.8, 0.16, 0.2], [0.95, 0.6, 0.12], [0.35, 0.5, 0.2], [0.5, 0.2, 0.45]][i], i % 2 ? [0.95, 0.75, 0.3] : white);
-  for (const [x, z, tint] of [[33.6, 53.4, white], [35.3, 53.9, [0.25, 0.22, 0.22]]]) { gloss.add(lathe([[0, 0], [0.75, 0], [0.8, 0.2], [0.5, 2.3], [0.58, 2.7], [0.4, 3.1], [0, 3.2]], 22), at(x, TABLE, z), tint); }
+  for (const [x, z, tint] of [[...SHAKERS[0], white], [...SHAKERS[1], [0.25, 0.22, 0.22]]]) { gloss.add(lathe([[0, 0], [0.75, 0], [0.8, 0.2], [0.5, 2.3], [0.58, 2.7], [0.4, 3.1], [0, 3.2]], 22), at(x, TABLE, z), tint); }
   slab(matt, [29.6, 32.4, 4.6, 7, SHELF + 3.6, 3.6], [0.85, 0.35, 0.22]);
   for (let k = 0; k < 4; k++) gloss.add(lathe([[0, 0], [1.3, 0.05], [1.9, 0.5], [2, 0.5], [1.4, -0.03], [0, -0.05]], 32), at(11, SHELF + 0.05 + k * 0.16, 5.7), k % 2 ? white : [0.5, 0.7, 0.8]);
   // Et kakefat på benken i øst, og en bakt banankake.

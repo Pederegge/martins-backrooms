@@ -159,6 +159,7 @@ export async function arenaMap(name, key, chapter) {
   bane.things = bane.things.filter((t) => inside(t.y) && !['liv', 'portal', 'start'].includes(t.type));
   bane.things.push({ type: 'start', ...START, turn: 0 }, { type: 'portal', ...GATE, colour: 'bla', turn: 0, to: 'martins-kart', locked: true });
   bane.settings.danger = 0;
+  (await import('./arena.js')).furnishArena(bane);
   return bane;
 }
 

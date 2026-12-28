@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { shared } from './flater.js';
-import { Height, Secret, finish, sign } from './hemmelig.js';
+import { Height, Secret, finish, sign, pin } from './hemmelig.js';
 import { DUSTY, MOODS, Pile, air, falling, grit, gritMany, picture } from './ruinlys.js';
 import { lamplit, rich } from './dagslys.js';
 import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour } from './dyr.js';
@@ -79,6 +79,7 @@ export function map() {
     walls: [[32, 10.95, 42, 10.95, 6.4], [32, 13.05, 42, 13.05, 6.4]],
     things: [{ type: 'portal', x: 13, y: 33, turn: 0, colour: 'varm', to: 'romskip' }, { type: 'portal', x: 13, y: 4, turn: 2, colour: 'varm', to: 'romskip' }],
   });
+  bane.trunks.push(...BARRELS.map(([x, h, z]) => ({ x, z, r: 0.35, top: h + 0.95, stand: true })));
   Object.assign(bane, { sinks, slides, air: 'smelte' });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Secret(quest, { hello: 'The floor is lava!', nuggets: NUGGETS, slings: { list: CHAINS, ...bane.chains }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
@@ -260,6 +261,7 @@ async function build(bane, renderer) {
     if (!thin) for (const s of [-1, 1]) {
       const [x, z] = [cx + s * (w / 2 - 0.15), cz + s * (d / 2 - 0.15)];
       iron.rod([x, h, z], [x, h + 2.2, z], 0.05, steel, 6);
+      bane.plates.push(pin(x, z, h, h + 2.2));
       iron.add(new THREE.CylinderGeometry(0.05, 0.24, 0.16, 10), new THREE.Matrix4().makeTranslation(x, h + 2.46, z), steel, 0.4);
     }
   }
@@ -453,13 +455,15 @@ async function build(bane, renderer) {
   return world;
 }
 
+const BARRELS = [[31.3, 5, 59], [31.2, 5, 59.9], [22.8, 5, 33], [51.2, 4, 39.2], [50.4, 4, 39.3], [43, 5, 17.2], [8.8, 5, 12], [9.7, 5, 11.8], [31.2, 5, 17.2]];
+
 // Det arbeiderne lot stå igjen: tønner, bøtter, spader og det de spiste.
 function belongings(iron, plate) {
   const barrel = (x, h, z, k = 1) => {
     iron.add(new THREE.CylinderGeometry(0.34 * k, 0.34 * k, 0.95 * k, 16), new THREE.Matrix4().makeTranslation(x, h + 0.475 * k, z), [0.75, 0.45, 0.32], 0.5);
     for (const y of [0.03, 0.33, 0.63, 0.93]) iron.add(new THREE.TorusGeometry(0.345 * k, 0.022, 6, 18).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(x, h + y * k, z), [0.95, 0.85, 0.8], 0.5);
   };
-  for (const [x, h, z] of [[31.3, 5, 59], [31.2, 5, 59.9], [22.8, 5, 33], [51.2, 4, 39.2], [50.4, 4, 39.3], [43, 5, 17.2], [8.8, 5, 12], [9.7, 5, 11.8], [31.2, 5, 17.2]]) barrel(x, h, z);
+  for (const [x, h, z] of BARRELS) barrel(x, h, z);
   for (const [x, h, z, turn] of [[23, 5, 64, 0.4], [14.6, 5, 33.4, 2], [43.4, 5, 11.4, 1]]) {
     iron.add(new THREE.CylinderGeometry(0.2, 0.15, 0.32, 12, 1, true), new THREE.Matrix4().makeTranslation(x, h + 0.16, z), [0.9, 0.9, 0.95], 0.5);
     // En spade ligger ved siden av.
