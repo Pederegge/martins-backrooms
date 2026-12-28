@@ -188,16 +188,19 @@ const SHOTS = {
     f.island.friends.update(delta);
     if (f.at(1.4)) f.think('Three gates in the way.', 2.6);
   } },
-  key: { long: 3.8, go(f) {
-    const { x, z } = f.key.home;
-    const y = f.game.bane.groundAt(x, z);
-    const from = [[0, 2], [1.4, 1.4], [-1.4, 1.4], [2, 0], [-2, 0]].map(([a, b]) => [x + a, z + b]).find(([a, b]) => f.game.bane.clearAt(a, b, 0.4)) ?? [x, z + 2];
-    f.stand(...from, f.key.home, -0.3);
-    f.key.mesh.visible = true; // uten skinnet rundt, for så lavt nede ville sanden kuttet det i en rett strek
-    f.raise(y + 0.95);
+  // En vakt sett bakfra. Nøkkelen henger i beltet, og så går han videre.
+  key: { long: 5, go(f) {
+    const { key: { on: guard, home }, game: { bane } } = f;
+    if (guard) { guard.reset(); guard.wait = 1.9; f.island.belts(0.01, home, true); }
+    const [s, c] = guard ? [Math.sin(guard.heading), Math.cos(guard.heading)] : [0, -1];
+    const at = { x: home.x - 1.5 * s, z: home.z - 1.5 * c };
+    f.stand(at.x, at.z, home, -0.1);
+    f.raise(bane.groundAt(at.x, at.z) + 1.15);
   }, play(f, t, delta) {
-    f.key.mesh.rotation.y += delta * 1.1;
-    if (f.at(0.5)) f.think('Find the three keys.', 2.6);
+    const { key: { on: guard, home } } = f;
+    guard?.update(delta, { x: 0, y: 0, z: 999 });
+    f.island.belts(delta, home, true);
+    if (f.at(0.5)) f.think('The guards have the keys.', 2.8);
   } },
 };
 

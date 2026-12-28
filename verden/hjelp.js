@@ -90,6 +90,7 @@ export class Help {
     const { chapter, dive, clues } = quest;
     if (this.gasping) return dive.springs.map(([x, z]) => new THREE.Vector3(x, WELL, z));
     const gates = () => bane.things.filter((t) => t.type === 'portal' && !isBonus(t.to) && (t.locked || (quest.core && !quest.table))).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
+    if (chapter?.siege) return []; // da skal du passe på Pip
     if (chapter?.refuge) return [chapter.refuge]; // titanen jager deg, og da er det bare taket som gjelder
     if (chapter) return chapter.found ? gates() : chapter.wanted ?? [];
     const stone = quest.fight?.state === 'sverd' && this.game.sword?.stone;
@@ -313,17 +314,16 @@ export class Help {
   shine(goals) {
     const { quest, bane, beams, much } = this;
     if (quest.bane.key !== 'oya' && !quest.clues) return;
-    for (const [key, beam] of beams) if (!goals.some((g) => key === g.toArray().join())) { beam.removeFromParent(); beams.delete(key); }
-    for (const g of goals) {
-      const key = g.toArray().join();
-      if (!beams.has(key)) {
+    for (const [n, beam] of beams) if (n >= goals.length) { beam.removeFromParent(); beams.delete(n); }
+    for (const [n, g] of goals.entries()) {
+      if (!beams.has(n)) {
         const beam = pillar(new THREE.Color(...GREEN));
-        beam.position.set(g.x, bane.groundAt(g.x, g.z) - 0.9, g.z);
         beam.frustumCulled = false;
-        beams.set(key, beam);
+        beams.set(n, beam);
         quest.group.add(beam);
       }
-      beams.get(key).material.uniforms.uMuch.value = 1.3 * much;
+      beams.get(n).position.set(g.x, bane.groundAt(g.x, g.z) - 0.9, g.z); // nøklene på øya flytter seg med vaktene
+      beams.get(n).material.uniforms.uMuch.value = 1.3 * much;
     }
   }
 
