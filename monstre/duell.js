@@ -17,6 +17,10 @@ const SWUNG = 0.28;             // og et sving kan være så gammelt
 const HOLDS = 3;                // så mange slag på rad tar sverdet imot før det slukner et øyeblikk
 const REST = 2.2;               // sekunder før det tåler ett til
 const LIES = 14;                // så lenge ligger et våpen på bakken
+const MISSED = 3;               // et spyd som bommet eller prellet av, blir ikke liggende lenger enn dette
+const FADES = 0.7;              // så lang tid bruker det på å løse seg opp
+const DEEP = 0.24;              // så langt inn i kroppen går odden, i meter for en figur i vanlig størrelse
+const STUCK = 3;                // så mange spyd kan sitte i dem samtidig
 const FETCH = 4;                // sekunder før eieren går og henter det
 const TAKE = 0.7;               // så nær må hånden din være for å ta det opp, i meter
 const STOOP = 1.15;             // et spyd på gulvet kommer opp i hånden herfra når du holder den lavt, så du slipper å bøye deg helt ned
@@ -187,7 +191,7 @@ function partOf(mesh, name) {
 }
 
 // Våpnene som er slått løs. De snurrer gjennom lufta, faller og blir liggende en stund.
-const KEPT = 2; // så mange spyd kan bli liggende
+const KEPT = 1; // så mange spyd kan bli liggende
 // Veien fra hånden og ut til odden på et langt våpen. Det er den enden som er lengst fra knokkelen det satt på.
 function tipOf(root, middle) {
   const far = new THREE.Vector3();
@@ -200,7 +204,7 @@ function tipOf(root, middle) {
       if (d > most) { most = d; far.copy(c); }
     }
   });
-  return far.sub(middle).normalize();
+  return far.sub(middle);
 }
 
 // Midten av hånden.
@@ -233,18 +237,57 @@ export class Loose {
     const middle = box.getCenter(new THREE.Vector3());
     const hold = new THREE.Group();
     hold.position.copy(middle);
-    if (how.mesh) hold.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tipOf(root, middle)); // odden peker mot pluss z, så den kommer først når du kaster
+    const end = how.mesh ? tipOf(root, middle) : null;
+    const tip = end?.length() ?? 0; // fra midten og ut til odden
+    if (end) hold.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), end.normalize()); // odden peker mot pluss z, så den kommer først når du kaster
     this.scene.add(hold);
     hold.attach(root);
     const push = a.copy(way).setY(0).normalize();
-    this.things.push({ hold, bane, owner: m, back: root.quaternion.clone(), onLand, age: 0, down: false, long: how.mesh === 'Spyd', speed: new THREE.Vector3(push.x * 2.6 + push.z * 1.4, 3.6, push.z * 2.6 - push.x * 1.4), axis: new THREE.Vector3(push.z, 0.35, -push.x).normalize() });
+    this.things.push({ hold, bane, tip, owner: m, back: root.quaternion.clone(), onLand, age: 0, down: false, long: how.mesh === 'Spyd', speed: new THREE.Vector3(push.x * 2.6 + push.z * 1.4, 3.6, push.z * 2.6 - push.x * 1.4), axis: new THREE.Vector3(push.z, 0.35, -push.x).normalize() });
   }
 
-  // Eieren er borte. Spydet hans blir liggende til du tar det, men aldri så mange at det blir tungt å tegne.
+  // Eieren er borte. Spydet hans blir liggende en stund så du kan ta det, men aldri mer enn ett, så det ikke blir rot på gulvet.
   orphan(m) {
-    for (const t of this.things) if (t.owner === m) { t.owner = null; if (t.long) t.mine = true; }
-    const kept = this.things.filter((t) => t.mine && t !== this.held && !t.thrown);
+    for (const t of this.things) if (t.owner === m) { t.owner = null; if (t.long) { t.mine = true; t.age = 0; } }
+    const kept = this.things.filter((t) => t.mine && t !== this.held && !t.thrown && !t.stuck);
     for (const t of kept.slice(0, Math.max(0, kept.length - KEPT))) this.drop(t);
+  }
+
+  // Er det et spyd du kan ta, eller et du alt holder?
+  get spare() { return this.things.some((t) => t.long && t.mine && !t.stuck && !t.thrown && !t.used); }
+
+  // Spydet blir stående i m. at er der det traff, og way er veien det kom. Det følger knokkelen, og er borte når kroppen er det.
+  stick(t, m, at, way) {
+    const { bones } = m.figure;
+    let bone = null;
+    let near = Infinity;
+    for (const name of ['Bryst', 'Rygg', 'Hofte', 'Hode']) {
+      if (!bones[name]) continue;
+      const far = bones[name].getWorldPosition(c).distanceTo(at) + (name === 'Hode' ? 0.15 : 0);
+      if (far < near) { near = far; bone = bones[name]; }
+    }
+    if (!bone) return false;
+    const { size } = m.kind;
+    a.copy(way).normalize();
+    bone.getWorldPosition(c);
+    // Det skal gå inn i kroppen og ikke forbi den, også når kastet så vidt traff.
+    b.copy(at).sub(c);
+    b.addScaledVector(a, -b.dot(a)).clampLength(0, 0.09 * size).add(c);
+    t.hold.position.copy(b).addScaledVector(a, DEEP * size * 0.5 - t.tip);
+    t.hold.quaternion.setFromUnitVectors(c.set(0, 0, 1), a);
+    bone.updateWorldMatrix(true, false);
+    bone.attach(t.hold);
+    Object.assign(t, { stuck: m, body: m.figure, thrown: false, down: false, owner: null, age: 0 });
+    t.hold.traverse((o) => o.material?.uniforms?.uAura?.value.set(0, 0, 0));
+    const all = this.things.filter((o) => o.stuck).sort((p, q) => q.age - p.age);
+    for (const old of all.slice(0, Math.max(0, all.length - STUCK))) this.drop(old);
+    return true;
+  }
+
+  // Løser det opp i lys, og tar det bort når ingenting er igjen.
+  fade(t, much) {
+    if (much >= 1) { this.drop(t); return; }
+    t.hold.traverse((o) => { if (o.material?.uniforms?.uFade) o.material.uniforms.uFade.value = Math.max(0, much); });
   }
 
   // Spyd du kan ta, lyser rolig så du ser dem på gulvet. head er deg, eller null når det ikke trengs lenger.
@@ -252,8 +295,8 @@ export class Loose {
     this.clock = (this.clock ?? 0) + delta;
     const beat = 0.5 + 0.5 * Math.sin(this.clock * 5);
     for (const t of this.things) {
-      if (!t.long) continue;
-      const on = head && t.down && !t.thrown && t !== this.held && t.hold.position.distanceTo(head) < 7 ? 0.25 + 0.55 * beat : 0;
+      if (!t.long || t.stuck) continue;
+      const on = head && !t.used && t.down && !t.thrown && t !== this.held && t.hold.position.distanceTo(head) < 7 ? 0.25 + 0.55 * beat : 0;
       t.hold.traverse((o) => o.material?.uniforms?.uAura?.value.set(on, 0.7 * on, 0.15 * on));
     }
   }
@@ -271,6 +314,11 @@ export class Loose {
       const { hold, speed, bane } = t;
       if (t === this.held || t.thrown) continue;
       t.age += delta;
+      if (t.stuck) {
+        const m = t.stuck;
+        if (m.figure !== t.body || m.sunk === 1 || !m.root.visible) this.drop(t);
+        continue;
+      }
       if (!t.down) {
         speed.y -= 9.8 * delta;
         const [x, z] = [hold.position.x, hold.position.z];
@@ -299,9 +347,9 @@ export class Loose {
         }
       } else {
         hold.quaternion.slerp(t.flat, 1 - Math.exp(-12 * delta));
-        if (t.age > LIES && !t.mine) hold.position.y -= delta * 0.12;
       }
-      if (t.age > LIES + 3 && !t.mine) this.drop(t);
+      const lasts = t.used ? MISSED : LIES;
+      if (t.age > lasts) this.fade(t, (t.age - lasts) / FADES);
     }
   }
 
@@ -329,17 +377,17 @@ export class Loose {
         if (!hands[side] || !grips[side] || this.squeezed[side] > EAGER) continue;
         const palm = palmOf(hands[side]);
         for (const t of this.things) {
-          const far = t.down && !t.thrown && this.within(t, palm, head) ? this.reach(t, palm) : Infinity;
+          const far = t.down && !t.thrown && !t.used && this.within(t, palm, head) ? this.reach(t, palm) : Infinity;
           if (far < best) { best = far; this.held = t; this.side = side; }
         }
       }
     } else if (!this.held && press) {
       const far = (t) => Math.hypot(t.hold.position.x - head.x, t.hold.position.z - head.z);
-      this.held = this.things.find((t) => t.down && !t.thrown && far(t) < NEAR_IT) ?? null;
+      this.held = this.things.find((t) => t.down && !t.thrown && !t.used && far(t) < NEAR_IT) ?? null;
       this.side = 'L';
       if (this.held) press = false;
     }
-    if (this.held && this.held !== this.had) { Object.assign(this.held, { owner: null, mine: this.held.long }); this.trail.length = 0; what = 'tatt'; }
+    if (this.held && this.held !== this.had) { Object.assign(this.held, { owner: null, mine: this.held.long }); this.fade(this.held, 0); this.trail.length = 0; what = 'tatt'; }
     this.had = this.held;
     const hand = hands?.[this.side];
     const grip = grips[this.side];
@@ -383,7 +431,7 @@ export class Loose {
     Object.assign(t, { thrown: true, speed, left: 2.5 });
   }
 
-  // De som er kastet. hits(from, to) svarer ja når det traff noe.
+  // De som er kastet. hits(from, to, spydet) svarer ja når det traff noe.
   fly(delta, hits) {
     for (const t of [...this.things]) {
       if (!t.thrown) continue;
@@ -395,9 +443,12 @@ export class Loose {
       if (t.long) hold.quaternion.setFromUnitVectors(c.set(0, 0, 1), b.copy(speed).normalize());
       else hold.rotateOnWorldAxis(c.set(0, 1, 0), 22 * delta); // saga snurrer flatt gjennom lufta
       const floor = bane.groundAt?.(hold.position.x, hold.position.z) ?? 0;
-      if (hits(from, hold.position) || t.left <= 0) {
+      t.used = t.mine; // ett kast per spyd, så det ikke blir liggende igjen
+      const met = hits(from, hold.position, t);
+      if (t.stuck) continue; // det står i den nå
+      if (met || t.left <= 0) {
         if (!t.mine) { this.drop(t); continue; }
-        // Spydet ditt faller ned ved siden av den du traff, så du kan ta det igjen.
+        // Det prellet av.
         hold.position.copy(from);
         t.axis.set(speed.z, 0, -speed.x).normalize();
         Object.assign(t, { thrown: false, down: false, age: 0, speed: new THREE.Vector3(-0.12 * speed.x, 1.6, -0.12 * speed.z) });
