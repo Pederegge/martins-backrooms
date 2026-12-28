@@ -100,6 +100,7 @@ export class Summit extends Raid {
   update(delta) {
     const { game } = this;
     this.time += delta;
+    if (this.again) game.wordsAt = LOWER; // vennene står rett foran deg, og teksten skal ikke dekke dem
     if (this.on) { this.take(delta); if (this.carried && !this.over) { this.over = true; this.spot.copy(CATCHES); seenTaken(this, floorAt(CATCHES.y), () => this.story.go({ film: 'vindu' })); } return; }
     if (game.trip) return;
     this.since += delta;
@@ -455,7 +456,7 @@ export class Summit extends Raid {
     super.take(delta);
     if (this.game.trip) return;
     const { spot, phase, mates } = this;
-    this.game.wordsAt = phase === 'snatches' ? LOWER : undefined; // Mango skal ikke stå foran den som blir tatt
+    this.game.wordsAt = this.again || phase === 'snatches' ? LOWER : undefined; // Mango skal ikke stå foran den som blir tatt
     const risen = mates.filter((m) => m.risen !== undefined && m.risen < REACHING + 0.7).sort((a, b) => a.risen - b.risen)[0]; // den siste som ble tatt
     if (phase === 'comes') this.look(delta, { x: 56, y: DECK + 3 + 7 * smooth(this.taken, 3, 7) * (1 - smooth(this.taken, 7.2, 8)), z: 50 });
     else if (risen) this.look(delta, { x: risen.x, y: Math.min(risen.chimp.ground + 0.6, HIGH + 2.4), z: risen.z });
