@@ -226,7 +226,7 @@ export class PingPong {
     }
     this.away(side);
     this.sound(at, 760, 0.3);
-    this.tell(['h', side, ...at, ...speed, this.rally, ...this.score, this.server]);
+    this.tell(['h', side, ...at, ...speed, this.rally - 1, ...this.score, this.server]);
   }
 
   away(side) {
