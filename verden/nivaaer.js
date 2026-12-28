@@ -31,3 +31,23 @@ export function badge(pen, x, y, r, level) {
   pen.textBaseline = 'middle';
   pen.fillText(String(level), x, y + r * 0.06);
 }
+
+// Hvor langt du er kommet mot det neste nivået: merket, navnet og en strek. total er alt du har tjent. Svarer med nivået.
+export function ladderBar(pen, total, { x, y, wide, size = 40, write }) {
+  const level = levelOf(total);
+  const [now, next] = [LEVELS[level - 1], LEVELS[level]];
+  const left = x + size * 2.7;
+  const long = wide - size * 2.7;
+  badge(pen, x + size, y, size, level);
+  write(now.name.toUpperCase(), left, y - size * 0.52, size * 0.95, now.tint, 'left', long * 0.45);
+  write(next ? `${(next.from - total).toLocaleString('en')} TO LEVEL ${level + 1}` : 'THE TOP LEVEL!', x + wide, y - size * 0.52, size * 0.78, '#e8f7ff', 'right', long * 0.52);
+  const [top, high] = [y + size * 0.15, size * 0.56];
+  pen.fillStyle = 'rgba(84, 228, 255, 0.16)';
+  pen.beginPath(); pen.roundRect(left, top, long, high, high / 2); pen.fill();
+  const part = next ? (total - now.from) / (next.from - now.from) : 1;
+  pen.save();
+  Object.assign(pen, { fillStyle: now.tint, shadowColor: now.tint, shadowBlur: 16 });
+  pen.beginPath(); pen.roundRect(left, top, Math.max(high, long * part), high, high / 2); pen.fill();
+  pen.restore();
+  return level;
+}

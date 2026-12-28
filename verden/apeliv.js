@@ -55,7 +55,7 @@ export class Mate {
   constructor(file, light, group, place, { x, z, heading = 0, who = null, size = who?.size ?? 1, legs = false, sound = null }) {
     this.chimp = new Chimp(bodyOf(file, who), light, group, { x, z, heading, legs, whole: true });
     this.chimp.root.scale.setScalar(size);
-    if (who) wear(this.chimp, who.wears);
+    if (who?.wears) wear(this.chimp, who.wears);
     if (who?.also) this.also = wear(this.chimp, who.also);
     Object.assign(this, { who, place, size, sound, act: null, time: Math.random() * 20, call: between(2, 9), rate: 1.12 - 0.14 * size + 0.05 * Math.random(), last: null });
     this.chimp.ground = place.ground(x, z, this);
@@ -613,9 +613,9 @@ export class Mate {
 }
 
 // De fire som var sammen med deg i jungelen. likes er hva de helst gjør, der 1 er som alle andre, fond hvor ofte de vil ha en klem,
-// og wears og also det de har på seg, se pynt.js. Kroppene deres står i ape.js. Hva de hjelper deg med i kampen, står i venner.js.
+// og wears og also det de har på seg, se pynt.js. Brillene til Pip er also, for de er ikke noe han kan være uten. Kroppene deres står i ape.js. Hva de hjelper deg med i kampen, står i venner.js.
 export const FRIENDS = [
   { id: 0, name: 'Bo', size: 1.22, wears: 'scarf', fond: 1, likes: { beat: 4, climb: 1.4, sit: 0.7 } },        // stor og modig, og passer på
   { id: 1, name: 'Kiki', size: 0.92, wears: 'flower', fond: 1.4, likes: { tumble: 3, hop: 2.5, tag: 2, sit: 0.3 } }, // kan ikke sitte stille
-  { id: 2, name: 'Pip', size: 0.7, wears: 'acorn', also: 'glasses', fond: 2, likes: { sit: 2.5, climb: 1.5, beat: 0.1, tumble: 0.5 } }, // minst, og hører alt
+  { id: 2, name: 'Pip', size: 0.7, also: 'glasses', fond: 2, likes: { sit: 2.5, climb: 1.5, beat: 0.1, tumble: 0.5 } }, // minst, og hører alt
 ];

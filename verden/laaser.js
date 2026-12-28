@@ -26,7 +26,7 @@ export const LOCKS = {
   kokos: { name: 'Coconut throw', hint: SOON, first: true, after: 15 },
   gladiator: { name: 'Gladiator', hint: FIRST, first: true, after: 30 },
   sandbox: { name: 'Sandbox', hint: FIRST, first: true, after: 30 },
-  ting: { name: 'Be a thing', hint: 'Find the hat in the tall grass', after: 120 },
+  ting: { name: 'Be a thing', hint: "Find Pip's glasses by the crooked houses", after: 120 },
   uendelig: { name: 'Endless halls', hint: 'Some yellow walls are fake', after: 120 },
   bossjakt: { name: 'Boss rush', hint: 'Beat a boss. Not a scratch', after: 120 },
   retro: { name: 'The TV games', hint: 'Look in the crooked houses', after: 120 },

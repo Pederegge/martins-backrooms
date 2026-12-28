@@ -59,7 +59,6 @@ export class Buddy extends Friend {
     const { item } = this;
     if (!item) return;
     const moving = this.chimp.pace > 0.3;
-    if (item.kind === 'hatt' && moving) this.grip = { at: this.at(0, 1.04, 0.02), way: V(Math.sin(this.chimp.heading), 0, Math.cos(this.chimp.heading)) }; // hatten på hodet når hun løper
     if (this.act?.name === 'hop' && !moving) this.grip = { at: this.at(0, 1.08 + 0.1 * Math.sin(this.time * 13), 0.1), way: V(Math.sin(this.chimp.heading), 0, Math.cos(this.chimp.heading)) }; // viser den fram
     if (this.act?.name === 'offer' && this.act.palm) this.grip = { at: this.item.kind === 'kopp' ? this.act.palm.clone().add(V(0.11 * Math.sin(this.chimp.heading), 0, 0.11 * Math.cos(this.chimp.heading))) : this.act.palm, way: this.at(-0.45, 1.2, 0.35).sub(this.at(0, 0.3, 0.2)).normalize() }; // pinnen peker opp, og ikke i ansiktet ditt
     const grip = this.grip ?? (moving ? { at: this.at(-0.1, 0.55, 0.32), way: V(Math.cos(this.chimp.heading), 0, -Math.sin(this.chimp.heading)) } : { at: this.at(-0.16, 0.36, 0.26), way: this.at(-0.1, 0.9, 0.9).sub(this.at(-0.16, 0.36, 0.26)).normalize() });
@@ -223,7 +222,7 @@ export class Buddy extends Friend {
     return { look: points ? this.at(0, 0.7, 5) : eye, mood: 'laugh', hands: { L: head(1), R: points ? this.at(-0.12, 0.75 + 0.03 * Math.sin(act.time * 7), 0.5) : head(-1) } };
   }
 
-  // Lei seg for hatten: hendene på det bare hodet.
+  // Lei seg for brillene: hendene på hodet.
   sulk(delta, act) {
     const { crown } = this.chimp.build;
     if (act.at) this.turn(delta, act.at.x, act.at.z, 6);

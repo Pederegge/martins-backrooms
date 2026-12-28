@@ -70,7 +70,7 @@ function nook(n, wood, bark, bulbs) {
     const [a, b] = [(i / SIDES) * 6.2832, ((i + 1) / SIDES) * 6.2832];
     wood.quad(spot(a, r0, 0.016), spot(b, r0, 0.016), spot(b, r1, 0.016), spot(a, r1, 0.016), tint, null, 0.004);
   }
-  for (const { x: bx, z: bz, a, k } of bagsOf(n)) wood.add(bag(k ? 0.46 : 0.52, false, 14, 9), new THREE.Matrix4().makeRotationY(Math.atan2(x - bx, z - bz)).setPosition(bx, h + 0.02, bz), n.tints[k + 1], 0.004);
+  for (const { x: bx, z: bz, a, k } of bagsOf(n)) bag(wood, k ? 0.46 : 0.52, false, new THREE.Matrix4().makeRotationY(Math.atan2(x - bx, z - bz)).setPosition(bx, h + 0.02, bz), n.tints[k + 1], { around: 18, rings: 11, sewn: false });
   // Skåla: en flat stein under, en krans av steiner, og ved i midten.
   bark.tube([x, h, z], [x, h + 0.07, z], 0.44, [0.6, 0.6, 0.63], 16, 0.42);
   bark.tube([x, h + 0.05, z], [x, h + BOWL - 0.04, z], 0.2, [0.55, 0.55, 0.58], 14, 0.38);

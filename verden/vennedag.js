@@ -33,7 +33,7 @@ const PLACES = {             // der de står når de gjør noe eget. Hvert sted 
 const RADIO = { pav: [51.6, 27.2], fire: [61.6, 53.4], cafe: [58.2, 82.4] };
 const SCOPE = { pav: [53.4, 20.8], fire: [49.2, 59.8], cafe: [52.4, 81] };
 const LOG = { x: 53.8, y: FLOOR.fire + 0.09, z: 50.1 };
-const ITEMS = ['pinne', 'kopp', 'lykt', 'stokk', 'radio', 'kikkert', 'hatt'];
+const ITEMS = ['pinne', 'kopp', 'lykt', 'stokk', 'radio', 'kikkert', 'briller'];
 const ACTS = new Set(['sit', 'drumming', 'roast', 'raise', 'bears', 'snooze', 'settle', 'lounge', 'brew', 'tinker', 'scope', 'upon', 'sulk', 'handstand', 'dance', 'lamp', 'munch', 'sip', 'startle', 'wave', 'nods', 'shrug', 'point', 'five', 'offer', 'clap', 'beat', 'hop', 'tumble', 'groom', 'touch', 'seek', 'beckon', 'scratch', 'peek', 'shield', 'cower', 'chill', 'lean', 'taunt', 'scheme', 'clash', 'kiss']);
 const BLOWS = 0.3; // så ofte Kiki slenger et kyss før hun stikker av
 const TALKS = ['hei', 'jubel', 'kom', 'undring', 'redd'];
@@ -72,7 +72,7 @@ export class Day {
     });
     const { group } = this.play;
     const { wood } = top.look.mats;
-    this.props = { stokk: new THREE.Mesh(log(), wood), kikkert: new THREE.Mesh(scope(), wood), radio: keepsake('radio', 0.7), hatt: keepsake('acorn', 0.7) };
+    this.props = { stokk: new THREE.Mesh(log(), wood), kikkert: new THREE.Mesh(scope(), wood), radio: keepsake('radio', 0.7), briller: keepsake('glasses', 0.9) };
     this.props.radio.scale.setScalar(1.15);
     for (const [kind, p] of Object.entries(this.props)) { p.visible = kind === 'stokk' || kind === 'radio'; group.add(p); }
     for (const w of mates) Object.assign(w, { spec: null, react: null, item: null, ended: null, lay: (mesh, kind, form, grip) => this.lay(mesh, kind, form, grip), goal: null });
@@ -168,7 +168,7 @@ export class Day {
     this.drop(m);
     m.item = { kind, form, mesh: this.props[kind] ?? (kind === 'lykt' ? null : this.play.prop()), at: V() };
     if (m.item.mesh) m.item.mesh.visible = true;
-    if (kind === 'hatt') { const { worn } = this.mates[PIP].chimp; if (worn) worn.visible = false; }
+    if (kind === 'briller') { const { also } = this.mates[PIP]; if (also) also.visible = false; }
   }
 
   drop(m) {
@@ -177,8 +177,8 @@ export class Day {
     m.item = null;
     if (!this.props[item.kind]) { item.mesh?.removeFromParent(); return; }
     if (item.kind === 'stokk') this.rest();
-    if (item.kind === 'kikkert' || item.kind === 'hatt') item.mesh.visible = false;
-    if (item.kind === 'hatt') { const { worn } = this.mates[PIP].chimp; if (worn) worn.visible = true; }
+    if (item.kind === 'kikkert' || item.kind === 'briller') item.mesh.visible = false;
+    if (item.kind === 'briller') { const { also } = this.mates[PIP]; if (also) also.visible = true; }
     if (item.kind === 'radio') { const { x, z, chimp } = m; item.mesh.position.set(x + 0.42 * Math.sin(chimp.heading), chimp.ground, z + 0.42 * Math.cos(chimp.heading)); }
   }
 
@@ -407,13 +407,13 @@ export class Day {
 
   // --- To eller tre sammen ---
 
-  // Kiki tar hatten til Pip, og så løper de.
-  *hat(kiki, pip) {
+  // Kiki tar brillene til Pip, og så løper de.
+  *glasses(kiki, pip) {
     const zone = zoneOf(pip) ?? 'fire';
     this.set(pip, 'scratch', { long: null });
     const s = this.set(kiki, 'hop', { at: pip, close: 0.95, speed: HURRY });
     for (let t = 0; gap(kiki, pip) > 1.15; t += this.delta) { if (t > 30) return; Object.assign(s, { x: short(pip.x), z: short(pip.z) }); yield; }
-    this.give(kiki, 'hatt');
+    this.give(kiki, 'briller');
     this.laugh(kiki);
     pip.cry('sjimp-klynk2', 1);
     const ring = [...PLACES[zone]].sort((a, b) => gap(kiki, { x: b[0], z: b[1] }) - gap(kiki, { x: a[0], z: a[1] }));
@@ -422,14 +422,14 @@ export class Day {
       const after = this.set(pip, 'sulk', { at: kiki, speed: CHASE * 0.92, close: 1.1, args: {} });
       for (let t = 0; t < 7 && (gap(kiki, run) > 0.9 || gap(kiki, pip) > 2.7); t += this.delta) { Object.assign(after, { x: short(kiki.x), z: short(kiki.z) }); yield; }
       if (i === 0) this.say(kiki, 'Catch me, genius!', 'kom');
-      if (i === 1) this.say(pip, 'My hat! Kiki!', 'redd');
+      if (i === 1) this.say(pip, 'My glasses! Kiki!', 'redd');
     }
-    // og så får han den tilbake.
+    // og så får han dem tilbake.
     this.set(kiki, 'touch', { args: { x: pip.x, y: pip.chimp.ground + 0.6, z: pip.z } });
     this.set(pip, 'hop', { long: null });
     yield* this.wait(0.7);
     this.drop(kiki);
-    this.say(pip, 'I LET you take it.', 'hei');
+    this.say(pip, 'I LET you take them.', 'hei');
     this.set(kiki, 'taunt');
     yield* this.wait(2.2);
   }
@@ -838,7 +838,7 @@ export class Day {
   // To av dem finner på noe sammen, helst der du er.
   pair() {
     const [bo, kiki, pip] = this.mates;
-    const list = [[[kiki, pip], 'hat', 3], [[bo, pip], 'shoulders', 2.5], [[kiki, bo], 'poke', this.focus === 'pav' || bo.act?.name === 'snooze' ? 3 : 0], [[pick([kiki, pip]), bo], 'grooms', 1], [[pip, bo], 'scare', this.time > 40 ? 2.5 : 0], [[kiki, bo], 'rivals', 1.6], [[bo, kiki, pip], 'band', this.focus === 'fire' ? 2 : 0.3], [[pip, bo], 'banana', this.focus === 'fire' ? 5 : 0], [[pip, bo], 'behind', 3.5], [[kiki, pip, bo], 'brags', 2.5], [[bo, pick([kiki, pip])], 'uptop', 2.5]].filter(([cast, name]) => name !== this.lately && cast.every((m) => !m.react && !m.wanted));
+    const list = [[[kiki, pip], 'glasses', 3], [[bo, pip], 'shoulders', 2.5], [[kiki, bo], 'poke', this.focus === 'pav' || bo.act?.name === 'snooze' ? 3 : 0], [[pick([kiki, pip]), bo], 'grooms', 1], [[pip, bo], 'scare', this.time > 40 ? 2.5 : 0], [[kiki, bo], 'rivals', 1.6], [[bo, kiki, pip], 'band', this.focus === 'fire' ? 2 : 0.3], [[pip, bo], 'banana', this.focus === 'fire' ? 5 : 0], [[pip, bo], 'behind', 3.5], [[kiki, pip, bo], 'brags', 2.5], [[bo, pick([kiki, pip])], 'uptop', 2.5]].filter(([cast, name]) => name !== this.lately && cast.every((m) => !m.react && !m.wanted));
     if (!list.length) return;
     let left = Math.random() * list.reduce((sum, [, , w]) => sum + w, 0);
     const [cast, name] = list.find(([, , w]) => (left -= w) <= 0) ?? list[0];
@@ -933,7 +933,7 @@ export class Day {
       if (!this.leads) this.follow(m, delta);
     }
     if (this.fresh) this.fresh = false;
-    for (const p of [this.props.radio, this.props.hatt]) p.children[0].material.color.setScalar(1 - 0.68 * night.value); // de er laget for dagslys
+    for (const p of [this.props.radio, this.props.briller]) p.children[0].material.color.setScalar(1 - 0.68 * night.value); // de er laget for dagslys
     this.share(delta);
   }
 

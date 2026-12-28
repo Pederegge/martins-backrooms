@@ -1,10 +1,11 @@
-// Poengene for runden du nettopp spilte: hva den ga, summen din, og hvor langt det er til det neste du kan kjøpe.
+// Poengene for runden du nettopp spilte: hva den ga, summen din, og hvor langt det er til det neste nivået.
 // Kortet kommer når runden er slutt, og stopper ingenting. Går du ut av modusen, kommer det store regnskapet i mørket i stedet, se regnskap.js.
 // I brillene henger det litt under blikket og følger rolig etter når du snur deg. På skjerm står det nederst i bildet.
 import * as THREE from 'three';
 import { canvasTexture } from './kosmos.js';
 import { roundDue, roundSeen } from './oppgaver.js';
-import { GOLD, LEAF, CREAM, board, count, goal, icons, knock, ladder, titleOf, words } from './regnskap.js';
+import { ICE, pane, slot } from './lysramme.js';
+import { GOLD, LEAF, CREAM, climb, climbs, count, knock, ladder, titleOf, words } from './regnskap.js';
 import { newPlace } from './navn.js';
 
 const [W, H] = [1024, 560];
@@ -49,7 +50,6 @@ export class RoundCard {
       this.map.anisotropy = 4;
       this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, H / W), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
       Object.assign(this.mesh, { renderOrder: 899, frustumCulled: false });
-      this.icons = icons();
     }
     this.game.scene.add(this.mesh);
     Object.assign(this, { sum, time: 0, ticked: 0, rung: false, turn: null, done: false, place: newPlace() });
@@ -91,7 +91,7 @@ export class RoundCard {
     if (this.ticked <= 0 && time > FIRST && pour < 1) { this.ticked = TICK; knock(sound, pour < 0 ? 12 : ladder(pour) + 5, pour < 0 ? 0.05 : 0.08, 0.06); }
     if (pour < 1 || this.rung) return;
     this.rung = true;
-    [0, 4, 7, ...(sum.now ? [12, 16] : [])].forEach((step, i) => knock(sound, step + 5, 0.14, 0.4 + 0.1 * i, i * 0.1));
+    [0, 4, 7, ...(climbs(sum) ? [12, 16] : [])].forEach((step, i) => knock(sound, step + 5, 0.14, 0.4 + 0.1 * i, i * 0.1));
     this.game.shudder?.(0.4, 120);
   }
 
@@ -99,16 +99,18 @@ export class RoundCard {
     const { pen, sum, time } = this;
     const pour = clamp((time - FIRST - COUNTS) / POUR, 0, 1);
     const swell = 1 + 0.2 * Math.max(0, 1 - Math.abs(time - FIRST - COUNTS) * 5);
-    board(pen, W, H);
+    pane(pen, W, H);
     const { name, text } = titleOf(sum);
-    words(pen, name, 60, 76, 46, CREAM, 'left', 900);
+    words(pen, name, 60, 82, 50, CREAM, 'left', 900);
     const small = [text, this.place && `NUMBER ${this.place} ON THE LIST`].filter(Boolean).join('  \u00b7  ');
-    if (small) words(pen, small, 60, 128, 34, LEAF, 'left', 560);
-    words(pen, `+${count(sum.points, (time - FIRST) / COUNTS)}`, 60, 232, 128 * swell, GOLD, 'left', 420);
-    words(pen, 'YOUR POINTS', 964, 176, 34, CREAM, 'right', 400);
-    words(pen, `\u2605 ${sum.total - sum.points + Math.round(sum.points * pour)}`, 964, 244, 84 * (1 + 0.15 * Math.max(0, 1 - Math.abs(pour - 1) * 6)), GOLD, 'right', 480);
-    goal(pen, sum, pour, { x: 60, y: 326, wide: W - 120, icons: this.icons });
+    if (small) words(pen, small, 60, 134, 32, LEAF, 'left', 900);
+    slot(pen, 56, 172, 410, 176, ICE);
+    slot(pen, 490, 172, 478, 176, GOLD, 0.2);
+    words(pen, `+${count(sum.points, (time - FIRST) / COUNTS)}`, 86, 262, 116 * swell, CREAM, 'left', 360);
+    words(pen, 'YOUR POINTS', 940, 206, 34, GOLD, 'right', 400);
+    words(pen, (sum.total - sum.points + Math.round(sum.points * pour)).toLocaleString('en'), 940, 286, 92 * (1 + 0.15 * Math.max(0, 1 - Math.abs(pour - 1) * 6)), GOLD, 'right', 420);
+    if (climb(pen, sum, pour, { x: 56, y: 432, wide: W - 112, size: 48 })) words(pen, 'LEVEL UP!', W / 2, 502, 38, LEAF, 'center');
     this.map.needsUpdate = true;
-    this.done = pour >= 1 && this.icons.complete;
+    this.done = pour >= 1;
   }
 }

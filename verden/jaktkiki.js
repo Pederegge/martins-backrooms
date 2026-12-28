@@ -1,18 +1,25 @@
-// Nøkkelen er ferdig, og du går ut i gangene igjen. Der ute løper vakten med Kiki over skulderen, og du skal etter.
-// Han holder seg så vidt foran deg hele veien til porten. Sakker du av, stopper han og ser seg tilbake, så du aldri mister dem, og aldri tar dem igjen.
+// Nøkkelen er ferdig, og du er nesten framme ved porten. Da kommer vakten løpende fram bak en vegg med Kiki over skulderen, rett forbi deg. Det er første gang du ser dem.
+// Han løper foran deg til porten, og du haler inn på ham hele veien. Rett før porten er du så nær at du nesten når hånden hennes.
 // Siste stykket inn i portalen er det samme som før, se bortfort.js. Ingen monstre er i veien mens det varer.
 import * as THREE from 'three';
-import { CELL } from './bane.js';
+import { CELL, cellIndex } from './bane.js';
 import { tell } from './fortell.js';
 import { leapsIn } from './gaainn.js';
+import { stepsFrom } from './steder.js';
 import { gap } from './smaatt.js';
 import { Runner } from './vaktloper.js';
 import { Road } from './vaktvei.js';
 
 const PERCH = [2, 1.1, 0.2];    // meter foran deg, til siden og over øynene dine Mango flyr
-const DOOR = 3.4;             // så nær døra, i meter, er du når det begynner
-const [AHEAD, WAITS] = [6.5, 11]; // så langt foran deg løper han, og så langt foran stopper han og venter
-const [FAST, TOP, SLOW] = [4.6, 9, 2.4]; // meter i sekundet: når du løper rett bak, det meste han klarer, og når han er godt foran og du skal få ta ham igjen
+const [BEGINS, LATEST] = [17, 9]; // så mange ruter fra porten er du når han kan komme, og her kommer han uansett om det finnes en god vegg eller ikke
+const [LOOKS, TRIES] = [0.2, 6];  // sekunder mellom hver gang han ser etter en vegg, og hvor mange steder han prøver da
+const [CROSSES, HIDDEN] = [[2.4, 7.5], [1.2, 5]]; // så langt fra deg kommer han fram, og så langt løper han bak veggen først, i meter
+const HEARD = 0.55;           // sekunder du hører henne før du ser dem
+const [AHEAD, ALMOST] = [6, 1.7]; // så langt foran deg løper han først, og så langt foran når han er ved porten
+const CATCHES = [14, 2];      // meter igjen til porten når du begynner å hale inn, og når du er nærmest
+const WAITS = 11;             // er han framme før deg, går han inn når du er så nær
+const TOUCH = 2.3;            // så nær er du når du nesten har henne
+const [FAST, TOP, SLOW] = [4.6, 9, 1.8]; // meter i sekundet: når du løper rett bak, det meste han klarer, og når han er godt foran og du skal få ta ham igjen. Han står aldri stille og venter
 const CROWDS = 0.4;           // kommer du opp på siden av ham eller forbi, stopper han. Han løper aldri etter deg
 const [SKIPS, FURTHER] = [3.2, 14]; // og når han er ute av syne, står han så langt foran deg igjen, bak et hjørne om det finnes
 const GIVES = 5;              // står du stille så lenge, viser Mango vei i stedet
@@ -33,6 +40,8 @@ export class Chase extends Runner {
     this.real = { gate: this.gate, out: this.out };
     this.road = new Road(bane, portal);
     this.door = lobby.gate.localToWorld(V(0, 0, 0));
+    this.steps = stepsFrom(bane, portal);
+    this.look = 0;
     this.speed = this.idle = this.shut = 0;
     this.game.sound.prepare?.('sjimp-klynk2');
   }
@@ -40,7 +49,7 @@ export class Chase extends Runner {
   get flees() { return this.state === 'flykter'; }
 
   // Han går foran og viser vei, så da er det ikke bruk for Mango.
-  // Ser du ham ikke, for eksempel fordi du ennå står inne i lobbyen, er det Mango som viser hvor de ble av.
+  // Ser du ham ikke, er det Mango som viser hvor de ble av.
   get leads() {
     const { quest: { bane, lobby }, game: { head }, gate } = this;
     return this.flees && this.idle < GIVES && lobby.where() === 'ute' && !bane.wallsBetween(head.x, head.z, gate.x, gate.z);
@@ -50,26 +59,72 @@ export class Chase extends Runner {
 
   get walking() { return this.flees || super.walking; }
 
-  // Lag veien på nytt fra der du er, og sett ham så langt fram som du kan se.
-  begin() {
-    const { game: { head, sound }, quest: { bane } } = this;
-    const path = this.road.from(head);
-    if (!path) return false;
-    this.lay(path, this.road.reaches);
-    Object.assign(this, { you: 0, idle: 0, speed: FAST, cry: 1.6 });
-    this.s = 1.6;
-    while (this.s < AHEAD && this.s < this.end) {
-      const p = this.on(this.s + 0.4);
-      if (bane.wallsBetween(head.x, head.z, p.x, p.z)) break;
-      this.s += 0.4;
+  // Hvor mange ruter det er til porten fra der du er.
+  get left() {
+    const { head } = this.game;
+    const n = this.steps[cellIndex(Math.floor(head.x / CELL), Math.floor(head.z / CELL))];
+    return n >= 0 ? n : Infinity;
+  }
+
+  // Et sted bak en vegg like ved, der veien hans til porten går rett forbi foran deg. Gir veien, og hvor langt ut på den du ser ham.
+  hiding() {
+    const { game: { head }, quest: { bane }, road, left } = this;
+    const mine = road.from(head);
+    if (!mine) return null;
+    const on = mine[Math.min(mine.length - 1, 20)]; // dit du er på vei
+    const [ax, az] = [on.x - head.x, on.z - head.z];
+    const long = Math.hypot(ax, az) || 1;
+    const spots = [];
+    const [cx, cy] = [Math.floor(head.x / CELL), Math.floor(head.z / CELL)];
+    for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 5; x <= cx + 5; x++) {
+      if (!bane.floorAt(x, y) || bane.holeAt?.(x, y) || bane.waterAt(x, y)) continue;
+      const steps = this.steps[cellIndex(x, y)];
+      const at = { x: (x + 0.5) * CELL, z: (y + 0.5) * CELL };
+      const far = gap(at, head);
+      if (steps < 3 || steps > left + 1 || far < 2.5 || far > 10 || !bane.wallsBetween(head.x, head.z, at.x, at.z)) continue;
+      const front = ((at.x - head.x) * ax + (at.z - head.z) * az) / (far * long);
+      if (front > 0) spots.push({ at, much: Math.abs(front - 0.6) * 4 + far * 0.3 }); // helst litt fra siden
     }
+    spots.sort((a, b) => a.much - b.much);
+    for (const { at } of spots.slice(0, TRIES)) {
+      const path = road.from(at);
+      if (!path) continue;
+      for (let i = 1, s = 0; i < path.length && s < HIDDEN[1]; i++) {
+        s += gap(path[i], path[i - 1]);
+        if (bane.wallsBetween(head.x, head.z, path[i].x, path[i].z)) continue;
+        const far = gap(path[i], head);
+        if (s > HIDDEN[0] && far > CROSSES[0] && far < CROSSES[1]) return { path, reaches: road.reaches, shows: s };
+        break;
+      }
+    }
+    return null;
+  }
+
+  // Finnes det ingen god vegg, kommer han rundt det neste hjørnet på veien din.
+  corner() {
+    const { game: { head }, quest: { bane }, road } = this;
+    const path = road.from(head);
+    if (!path) return null;
+    let s = 0;
+    for (let i = 1; i < path.length && s < FURTHER; i++) { s += gap(path[i], path[i - 1]); if (bane.wallsBetween(head.x, head.z, path[i].x, path[i].z)) break; }
+    return { path, reaches: road.reaches, shows: 0, from: Math.max(AHEAD, s - 1) };
+  }
+
+  // Der du er nå, kommer han fram. sudden er når du er så nær porten at det må skje.
+  begin(sudden) {
+    const { game } = this;
+    const way = this.hiding() ?? (sudden ? this.corner() : null);
+    if (!way) return false;
+    this.lay(way.path, way.reaches);
+    Object.assign(this, { you: 0, idle: 0, speed: 0, cry: 1.4, shows: way.shows, yours: FAST, hold: HEARD, touched: false });
+    this.s = Math.min(this.end, way.from ?? 0);
     this.group.visible = true;
     this.next('flykter');
     this.place(0); // ellers står han igjen ved porten, og er for langt unna
     const p = this.on(this.s);
     this.noise('sjimp-skrik', { x: p.x, y: EYES, z: p.z }, { level: 2.4, rate: 1.12, reach: 14 });
-    sound.listen?.(3);
-    tell(this.game, this.began ? 'jakt-igjen' : 'jakt');
+    game.sound.listen?.(3);
+    tell(game, this.began ? 'jakt-igjen' : 'jakt');
     this.began = true;
     return true;
   }
@@ -84,12 +139,14 @@ export class Chase extends Runner {
     let best = Infinity;
     let you = this.you;
     const { bane } = this.quest;
-    for (let s = Math.max(0, this.you - 4); s <= Math.min(this.end, this.you + 6); s += 0.25) {
+    for (let s = Math.max(0, this.you - 4); s <= Math.min(this.end, Math.max(0, this.you) + 6); s += 0.25) {
       const p = this.on(s);
       const far = gap(p, { x, z });
       if (far < best && (s <= this.s || !bane.wallsBetween(x, z, p.x, p.z))) [best, you] = [far, s];
     }
-    this.you = you;
+    // Før du er kommet inn på veien hans, er du så langt bak stedet der han kom fram.
+    const start = this.on(this.shows);
+    this.you = best > 1.5 && you <= this.shows + 1 ? this.shows - gap(start, { x, z }) : you;
   }
 
   // Er du kommet forbi ham, og ser du ham ikke, er han foran deg igjen neste gang du ser ham.
@@ -109,8 +166,13 @@ export class Chase extends Runner {
     const { head } = game;
     this.time += delta;
     if (!this.flees) {
-      if (this.time < 1 || (quest.lobby.where() !== 'ute' && gap(head, this.door) > DOOR)) return;
-      if (gap(head, this.real.gate) < 5 || !this.begin()) super.update(delta); // du er alt framme
+      if (quest.lobby.where() !== 'ute') return;
+      const { left } = this;
+      if (left > BEGINS) return;
+      this.look -= delta;
+      if (this.look > 0) return;
+      this.look = LOOKS;
+      if (gap(head, this.real.gate) < 5 || (!this.begin(left <= LATEST) && left <= LATEST)) { this.time = Math.max(this.time, 2); super.update(0); } // du er alt framme
       return;
     }
     if (gap(head, this.gate) > LOST) { this.shut += delta; if (this.shut > 1) { this.firm(); this.group.visible = false; this.shut = 0; this.next('venter'); } return; }
@@ -119,7 +181,9 @@ export class Chase extends Runner {
     const was = this.you;
     this.follow(head);
     this.idle = this.you > was + 0.01 ? 0 : this.idle + delta;
-    this.overtaken();
+    this.hold = Math.max(0, this.hold - delta);
+    const comes = this.s < this.shows + 0.5; // han er ennå bak veggen
+    if (comes) this.idle = 0; else this.overtaken();
     if (this.idle > STUCK) this.eased = this.you + 4;
     if (quest.bane.furniture) quest.bane.furniture.soft = this.you < (this.eased ?? 0);
     const ahead = this.s - this.you;
@@ -127,14 +191,25 @@ export class Chase extends Runner {
     const last = this.s >= this.end;
     // Han holder den samme farten som deg, så han verken drar fra deg eller stopper og går om hverandre.
     if (delta > 0) this.yours = (this.yours ?? FAST) + (THREE.MathUtils.clamp((this.you - was) / delta, 0, TOP) - (this.yours ?? FAST)) * Math.min(1, delta * 1.5);
-    let wants = ahead > WAITS ? 0 : THREE.MathUtils.clamp(this.yours + (AHEAD - ahead) * 1.5, ahead < AHEAD + 1.5 ? SLOW : 0, TOP);
-    if (last || ahead < CROWDS) wants = 0; // du er kommet opp på siden av ham eller forbi
+    const keeps = THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(this.end - this.s, CATCHES[1], CATCHES[0]), CATCHES[1], CATCHES[0], ALMOST, AHEAD);
+    let wants = THREE.MathUtils.clamp(this.yours + (keeps - ahead) * 1.5, SLOW, TOP);
+    if (comes) wants = this.hold ? 0 : FAST;
+    else if (last || ahead < CROWDS) wants = 0; // du er kommet opp på siden av ham eller forbi
     this.speed += (wants - this.speed) * Math.min(1, delta * 4);
     this.s = Math.min(this.end, this.s + this.speed * delta);
     if (last && near < WAITS && !quest.bane.wallsBetween(head.x, head.z, this.gate.x, this.gate.z)) { this.leap(); return; }
     this.place(delta);
     this.sounds(delta);
     this.pose(delta, head);
+    this.nearly(head);
+  }
+
+  // Så nær at du nesten har henne: hun roper, og det dirrer i hendene dine.
+  nearly(head) {
+    if (this.touched || gap(this.kiki, head) > TOUCH) return;
+    this.touched = true;
+    this.game.shudder?.(0.45, 160);
+    this.noise('sjimp-klynk2', { ...this.gate, y: this.gate.y + EYES }, { level: 2.2, rate: 1.1, reach: 11 });
   }
 
   // Der Mango flyr under jakten: litt foran deg og godt til siden for vakten, så du ser ham og Kiki.

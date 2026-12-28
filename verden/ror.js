@@ -72,6 +72,8 @@ export class Pipe extends Sword {
 
 // Slår våpenet i hånden ned noen av vaktene? Brukes av røret i byen, og av sverdet der man har det med.
 export function beat(game, weapon, guards) {
+  const blade = weapon === game.sword; // sverdet har en strek av lys å slå langs, se monstre/finesse.js
+  if (blade && weapon.root.visible) for (const g of guards) if (g.up && Math.hypot(g.x - game.head.x, g.z - game.head.z) < 5) game.finesse.offer(g, g.x, g.y + 1.25, g.z);
   if (!weapon.swinging) return false;
   let any = false;
   for (const g of guards) {
@@ -79,6 +81,7 @@ export function beat(game, weapon, guards) {
     // Veien våpenet går. På skjermen er det rett fram.
     const way = weapon.swing > 0 ? game.forward.clone().setY(0).setLength(9) : weapon.way.clone().setY(0).multiplyScalar(3);
     if (way.length() < 2) way.set(g.x - game.head.x, 0, g.z - game.head.z).setLength(7);
+    if (blade && weapon.clean && g.cut) { const { along, finish } = game.slice(g.cut, weapon.end.clone()); if (along || finish) way.multiplyScalar(1.5); }
     g.hit(way, new THREE.Vector3(g.x, THREE.MathUtils.clamp(weapon.end.y, g.y + 0.6, g.y + 1.7), g.z));
     game.sound.from('rorslag', [g.x, g.y + 1.3, g.z], { level: 1.8, reach: 4, rate: 0.94 + 0.12 * Math.random() });
     game.shudder(1, 170);

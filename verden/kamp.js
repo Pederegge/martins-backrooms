@@ -13,6 +13,7 @@ import { Offering } from './ofring.js';
 import { Headsman } from './boddel.js';
 import { Hack } from './hacking.js';
 import { IllusionFilm } from './illusjonsfilm.js';
+import { FindFilm } from './oppdagelse.js';
 import { fetchReel } from './kino.js';
 import { loaded, piece } from './teknikk.js';
 import { readySwordParts } from '../monstre/sverd.js';
@@ -42,7 +43,7 @@ const LULL = 7;       // sekunder fra det er tomt til en kommer selv om du ikke 
 const ALARM = 0.6;    // så sterkt lyser alarmen da
 const RISEN = 4.5;    // så lenge har du bøddelen for deg selv, før vaktene som holdt Bo, kommer seg på beina
 const LANDS = [[-1.7, -1.1], [1.7, -0.9], [-0.7, -2.6], [1, -2.9]]; // der vennene havner når dere kastes ned, målt fra deg
-const REST = 7;       // sekunder mellom delen er tatt og neste bølge
+const REST = 3.5;     // sekunder mellom delen er tatt og neste bølge
 const NUDGE = 14;    // sekunder før du får et hint til
 const [LINGERS, DRIFTS] = [20, 1.4]; // så lenge ligger delen og venter. Så kommer den til deg, i meter i sekundet, for kampen går ikke videre uten
 const [BREATH, MARVEL] = [2.4, 4]; // sekunder fra den siste er slått til filmen, og til reisen prøves igjen hvis den ikke gikk
@@ -320,11 +321,22 @@ export class Fight {
     this.lull = 0;
   }
 
-  // Alle bølgene er slått, og Pip vil inn i datamaskinen. Det er den siste, store kampen.
+  // Alle bølgene er slått. Pip finner datamaskinen, se oppdagelse.js, og så er det den siste, store kampen.
   breach() {
-    if (!this.quest.game.world.arena) { this.win(); return; }
+    const { quest } = this;
+    if (!quest.game.world.arena) { this.win(); return; }
     this.state = 'slag';
-    this.hack = new Hack(this);
+    const on = () => { this.hack = new Hack(this); };
+    if (this.found || quest.finale) { on(); return; }
+    this.found = true;
+    quest.finale = new FindFilm(quest.game, quest.group, () => {
+      const { game } = quest;
+      const { travelled } = game;
+      game.travelled = false; // du står der du sto, midt i arenaen
+      game.arrive(true);
+      game.travelled = travelled;
+      on();
+    });
   }
 
   // Alt er over. Vennene kommer bort til deg, og så begynner filmen.

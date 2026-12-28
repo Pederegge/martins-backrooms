@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { FRIENDS } from './apeliv.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
+import { portrait } from './naerbilde.js';
 
 const [BO, KIKI, PIP] = FRIENDS;
 const GLOW = evenLight([0.2, 0.28, 0.26], [0.36, 0.46, 0.42], [0.1, 0.06, 0.03]);
@@ -43,11 +44,11 @@ const SHOTS = [
       h.to = new THREE.Vector3(f.pod.x, f.floor + 1.6, f.pod.z);
       h.pose(delta, { moving: true, mood: i ? 'scared' : 'brave' });
     }
-    if (f.at(0.5)) f.think('To the ship! Run!', 2);
+    if (f.at(0.5)) f.think('Run! Follow me!', 2);
     for (const s of [0.4, 1, 1.6, 2.2, 2.8]) if (f.at(s)) f.hear('steg', f.outs[0]?.chimp ?? f.pod, 0.8, 7);
   } },
   // Ved jageren. De hopper opp etter tur og setter seg. Bo er den siste.
-  { long: 5.4, go(f) {
+  { long: 3.6, go(f) {
     cast(f, [3.4, 4.2, 4.9, 6.6]);
     f.stand(at(f, 4.1, 3.5).x, at(f, 0, 3.5).z, at(f, 0.5, 0.1), -0.02);
     f.raise(f.floor + 1.75);
@@ -67,8 +68,22 @@ const SHOTS = [
       h.pose(delta, { moving: air === 0, high: seat[1] * air + 0.55 * Math.sin(Math.PI * air), hands: air ? { L: hand(1), R: hand(-1) } : null, mood: air < 1 ? 'brave' : 'happy' });
       if (f.at(arrives + HOP)) { f.hear('metall', f.pod, 0.5, 6); f.game.shudder?.(0.3, 90); }
     }
-    if (f.at(2.6)) f.think('“Wait for me!”', 1.8);
+    if (f.at(0.5)) f.think('“Wait for me!”', 1.6);
   } },
+  // Pip er inne. Han holder pusten, og så skjønner han at de klarte det.
+  portrait({ long: 2.6, far: [0.95, 0.85], turn: (f) => -25 * f.side, who(f) {
+    f.outs = RUNNERS.map(({ who, seat }) => f.hero({ ...at(f, seat[0] * f.side, seat[2]), y: f.floor + seat[1], heading: 0, who: who ?? null, light: GLOW }));
+    return f.outs[2];
+  }, beats: [
+    [0, { mood: 'horror', to: (f) => f.star.at(0, 0.8, 6) }],
+    [0.9, { closed: true }],
+    [1.05, { closed: false }],
+    [1.2, { to: (f) => f.game.head }],
+    [1.5, { mood: 'happy' }],
+  ], play(f, t, delta) {
+    for (const h of f.outs) if (h && h !== f.star) h.pose(delta, { mood: 'brave' });
+    if (f.at(0.2)) f.hear('metall', f.pod, 0.5, 6);
+  } }),
 ];
 
 export class BoardFilm extends Cuts {
@@ -84,5 +99,5 @@ export class BoardFilm extends Cuts {
     game.sound.prepare('steg', 'metall');
   }
 
-  get mood() { return { tension: 0.8, hunted: false }; }
+  get mood() { return { act: 'inn' }; } // fanfaren går hele veien fra hallen til dere sitter i jageren
 }

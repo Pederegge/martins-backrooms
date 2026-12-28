@@ -26,7 +26,7 @@ const [ASIDE, TURNS, BESIDE] = [0.75, 0.62, 2]; // ser du en annen vei enn dit d
 const HARD = 18;            // og så lenge når du har mistet flere liv på banen, eller er helt ny i spillet
 const CALLED = 9;           // i arenaen vet du hva du skal ta, men ikke hvor det er, så der kommer den fort
 const ABOARD = 3;           // på romskipet haster det, og der flyr den foran nesten hele tiden
-const LOOKS = { havet: 50, oya: 50, kopiene: 50, ruinbyen: 20 }; // her skal du få lete selv først, så lenge
+const LOOKS = { havet: 50, oya: 50, kopiene: 50, ruinbyen: 60 }; // her skal du få lete selv først, så lenge
 const [KNOWN, KNOWN_HARD, GLANCE] = [120, 60, 10]; // har du klart banen før, må du stå fast så lenge, eller så lenge når du har mistet flere liv, og da viser den vei så kort
 const [LOST, LOOKED, RESTED] = [7, 2.5, 25]; // står du stille så lenge og ser deg rundt så mye, i radianer, leter du. Så lenge til den ser etter det igjen
 const THINKS = ['oya', 'kopiene']; // her står du stille fordi du gjemmer deg eller tenker
@@ -152,13 +152,13 @@ export class Help {
     this.flees = flees;
     if (flees && !this.left && !this.known) this.still = Infinity;
     const hunted = game.feeling?.hunted && !quest.dive; // i havet er det alltid noe etter deg
-    const guides = Boolean(quest.table) || (quest.bane.key === 'kopiene' && this.asks > 0); // i ganger der alt ser likt ut, flyr Mango foran deg også når du løper for livet
+    const guides = Boolean(quest.table) || Boolean(quest.needs) || (quest.bane.key === 'kopiene' && this.asks > 0); // i ganger der alt ser likt ut, og på romskipet, flyr Mango foran deg også når du løper for livet
     const fled = Boolean(quest.seized?.flees); // vakten løper med Kiki, og ingenting jager deg
     const scared = hunted && !fled && !flees && (!guides || this.barred());
     if (hunted && guides && !this.known && !this.left && goals.length && !quest.seized?.leads) this.still = Infinity;
     if (gasping && !this.left) this.still = Infinity;
     if (quest.dive?.ready && !this.woke) { this.woke = true; this.still = Infinity; } // porten er åpen, og du skal dit
-    const lost = this.lost(delta) && !this.left && goals.length > 0;
+    const lost = this.lost(delta) && !this.left && goals.length > 0 && (this.known || this.still >= (LOOKS[quest.bane.key] ?? 0)); // der du skal lete selv først, hjelper det ikke å stå stille
     if (lost) this.still = Infinity;
     const urgent = Boolean(quest.dive && quest.unlocked);
     const always = urgent || (quest.needs && !this.known) ? ABOARD : 0; // her er Mango nesten aldri borte
@@ -169,13 +169,13 @@ export class Help {
     else if (goals.length && !scared && !game.asleep) this.still += delta;
     if (!this.left) {
       this.lead = null;
-      if (this.still < waits || scared || (game.note.visible && !gasping && !fled && !flees)) return;
+      if (this.still < waits || scared || (game.note.visible && !gasping && !fled && !flees && !always)) return; // haster det, viser den vei også mens den forteller
       this.choose(goals);
       this.still = this.known || always ? 0 : waits - Math.min(AGAIN, waits + SHOWN);
       if (!this.goal || this.goal.distanceTo(game.head) < (flees ? 0.5 : FOUND + 1)) return; // du står ved det allerede
       Object.assign(this, { left: this.known && !lost && !urgent ? GLANCE : SHOWN, led: 0, off: 0, near: Infinity, hinted: true });
       const tip = quest.chapter?.adviceFor?.(this.goal); // i bonusverdenene sier den hva du skal gjøre der
-      if (tip) game.say(tip, 4); else if (flees) game.mate?.chirp(); else if (this.asks++ && !lost) game.mate?.chirp(); else game.say('Follow me!', 2.5);
+      if (tip) game.say(tip, 4); else if (flees) game.mate?.chirp(); else if ((this.asks++ && !lost) || game.note.visible) game.mate?.chirp(); else game.say('Follow me!', 2.5);
     }
     this.left = Math.max(0, this.left - delta);
     this.led += delta;
