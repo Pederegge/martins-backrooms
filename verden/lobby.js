@@ -250,6 +250,8 @@ export class Lobby {
       furniture.lobby = true;
       furniture.add(FITTINGS.map(([, x, z, turn, wide, deep]) => ({ ...at(x + Math.sin(turn) * deep / 2, z), turn: turn + turned, wide, deep, high: 1.4 })));
       furniture.add([{ ...at(CRATE.x, CRATE.z), turn: turned, wide: CW * 2, deep: CD * 2, high: FLOOR }, ...[...BLOCKS, ...CORNERS].map((b) => ({ ...b, ...at(b.x, b.z), turn: turned }))]);
+      // Skapet innerst, se makeFarWall: sidene på det, og dørene som er slått opp.
+      for (const s of [-1, 1]) furniture.add([{ ...at(2 - s * 0.95, DEEP - 0.32), turn: turned, wide: 0.06, deep: 0.6, high: 2.15 }, { ...at(2 - s * 1.115, DEEP - 1.046), turn: turned + Math.PI + s * 1.9, wide: 0.9, deep: 0.06, high: 2.1 }]);
     }
     game.cold = true;
   }
