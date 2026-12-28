@@ -198,7 +198,7 @@ export class Guest {
   // Vennen er et monster. Armene følger hendene, og kroppen står på bakken og løftes når den hopper.
   prowl(delta, game, on) {
     const { head, body, beast } = this;
-    const base = game.baseAt(head.x, head.z);
+    const base = game.floorAt(head.x, head.z);
     const high = head.y - base;
     this.tall = this.tall === undefined || Math.abs(high - this.tall) > 3 ? high : this.tall + (high - this.tall) * Math.min(1, delta * (high < this.tall ? 2 : 0.4));
     const hands = { ...this.hands };

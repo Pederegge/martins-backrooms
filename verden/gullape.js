@@ -141,7 +141,7 @@ export class Duel {
   // Så dypt vannet er her. Bare i bassengene i Sandbox.
   sunk(x, z) { return this.ground.wet ? this.bane.depthAt(Math.floor(x / CELL), Math.floor(z / CELL)) : 0; }
 
-  roof(x, z, from) { return this.bane.roofOver(x, z, from ?? this.game.head.y); }
+  roof(x, z, from) { return this.bane.roofOver(x, z, from ?? this.game.level); }
 
   // Setter opp skiltet, med tavla for banene ved siden av der det er plass.
   stand(p, eye) {
@@ -219,7 +219,7 @@ export class Duel {
     const { head } = game;
     if (this.was && delta > 0) this.drift.lerp(V(head.x - this.was.x, 0, head.z - this.was.z).divideScalar(delta).clampLength(0, 5), Math.min(1, delta * 6));
     this.was = { x: head.x, z: head.z };
-    this.fighters = [{ id: 'you', at: { x: head.x, y: this.floor(head.x, head.z), z: head.z }, low: head.y - 0.7, top: head.y + 0.1, chest: V(head.x, head.y - 0.22, head.z), speed: this.drift, down: me.down > 0 || Boolean(game.trip), safe: me.safe > 0, gold: match.isGold('you') }];
+    this.fighters = [{ id: 'you', at: { x: head.x, y: this.floor(head.x, head.z), z: head.z }, low: game.level - 0.7, top: head.y + 0.1, chest: V(head.x, head.y - 0.22 - 0.3 * game.lift, head.z), speed: this.drift, down: me.down > 0 || Boolean(game.trip), safe: me.safe > 0, gold: match.isGold('you') }];
     for (const b of this.apes?.bots ?? []) {
       const p = match.get(b.name);
       if (!p) continue;
