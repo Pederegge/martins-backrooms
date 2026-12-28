@@ -491,7 +491,8 @@ export class PlayerBody {
     palm.updateWorldMatrix(false, true);
   }
 
-  // Slik armene ser ut i speilet: like lange som på figuren. Selv ser du dem strekke seg, så hånden fortsatt er der du holder den.
+  // Slik armene ser ut i speilet og for de andre: like lange som på figuren. Selv ser du dem strekke seg, så hånden fortsatt er der du holder den.
+  // hand.firm er hvor mye hånden holder fast i noe, fra 0 til 1. Da når den helt fram likevel.
   // Svarer med hvor langt hver hånd ble flyttet, og det som setter armene tilbake.
   mirrored() {
     const moved = {};
@@ -508,7 +509,7 @@ export class PlayerBody {
       upper.updateWorldMatrix(false, true);
       const [from, elbow] = [upper, lower].map((bone) => bone.getWorldPosition(new THREE.Vector3()));
       const long = from.distanceTo(elbow) + elbow.distanceTo(palm.getWorldPosition(new THREE.Vector3()));
-      this.reach(side, { ...hand, hold: undefined, slack: 1, position: natural(from, was, long) }, big);
+      this.reach(side, { ...hand, hold: undefined, slack: 1, position: natural(from, was, long).lerp(was, hand.firm ?? 0) }, big);
       moved[side] = palm.getWorldPosition(new THREE.Vector3()).sub(was);
     }
     this.pressing = pressing;
