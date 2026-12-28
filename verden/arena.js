@@ -90,7 +90,7 @@ export class Arena {
     this.bowls = COLUMNS;
     for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, key: 3.4, down: null, corners: [[0, 0]] }); // key: figurene får mer av det enn sanden, så de synes mot mørket
     this.bowls.forEach((b, i) => look.shared.uBowls.value[i].set(b.x, b.y + 0.4, b.z));
-    this.doors = new Doors(MIDDLE, FLAT, SLANT);
+    this.doors = bane.key === 'bossjakt' ? null : new Doors(MIDDLE, FLAT, SLANT); // i Boss rush er bildet tungt nok fra før, og der kommer alle opp av sanden
     this.tracks = new Tracks(MIDDLE, 2 * FLAT + 4);
     // Lyskasterne henger på muren bak benkene, på hver sin side.
     this.spotlights = new Spotlights(light, MIDDLE, [[-1, 0.42], [1, -0.42]].map(([a, b]) => [MIDDLE + a * (FLAT + BACK - 0.9), WALL - 0.7, MIDDLE + b * FLAT]));
@@ -298,7 +298,7 @@ export class Arena {
     this.illusion.fallers.push(arcade);
     meshes.push(arcade);
     this.people.material.uniforms.uBreak = this.illusion.uBreak;
-    meshes.push(this.illusion.group, this.spotlights.group, ...this.doors.meshes);
+    meshes.push(this.illusion.group, this.spotlights.group, ...(this.doors?.meshes ?? []));
     return meshes;
   }
 
@@ -324,7 +324,7 @@ export class Arena {
 
   update(delta, eye) {
     this.illusion.update(delta);
-    this.doors.update(delta, this.illusion.uBreak.value === 0);
+    this.doors?.update(delta, this.illusion.uBreak.value === 0);
     this.torches.visible = this.glows.visible = this.illusion.uBreak.value < 0.12; // de slukner først
     this.loud = Math.max(0, (this.loud ?? 0) - delta);
     this.rest = Math.max(0, (this.rest ?? 0) - delta);
