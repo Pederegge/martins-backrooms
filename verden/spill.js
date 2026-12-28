@@ -268,7 +268,7 @@ export class Game {
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas;
-      if (!locked && this.running && !this.inVR && !this.light && !this.seated && !this.asleep) this.pressLight(); // Esc er pause
+      if (!locked && performance.now() > (this.swapping ?? 0) && this.running && !this.inVR && !this.light && !this.seated && !this.asleep) this.pressLight(); // Esc er pause
       this.onLock(locked);
     });
     addEventListener('mousemove', (e) => {

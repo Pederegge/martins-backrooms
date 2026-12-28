@@ -11,6 +11,7 @@ import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
 import { ScreenAim } from './skjermsikte.js';
 import { listen, reportButton } from './varsel.js';
+import { ScreenKeys } from './skjermknapper.js';
 import { SignWheel } from './gestehjul.js';
 import { KeyBar } from './tastatur.js';
 import { PurseCorner } from './pung.js';
@@ -79,6 +80,8 @@ const HELP = vr ? [
   ['Reload', 'R'],
   ['Swap ammo', 'B'],
   ['Turn around', 'X'],
+  ['Full screen', 'U'],
+  ['Game sound on or off', 'O'],
   ['Gamepad', 'Works too. Just press a button'],
 ];
 $('help').replaceChildren(...HELP.map(([what, how]) => {
@@ -89,7 +92,7 @@ $('help').replaceChildren(...HELP.map(([what, how]) => {
   return line;
 }));
 
-if (!vr) { new ScreenAim(game, $('aim')); new KeyBar(game, $('keybar')); new SignWheel(game, $('signs'), $('wave')); new PurseCorner(game, $('purse')); }
+if (!vr) { new ScreenAim(game, $('aim')); new KeyBar(game, $('keybar')); new SignWheel(game, $('signs'), $('wave')); if (!phone) new ScreenKeys(game, $('corner')); new PurseCorner(game, $('purse')); }
 
 function show(next, about) {
   bane = next;
