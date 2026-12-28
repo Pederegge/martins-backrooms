@@ -43,7 +43,7 @@ const SHOTS = [
   }, play(f, t, delta) {
     const { pip } = f;
     f.noise.set({ level: t < 2.2 ? 0.25 + 0.2 * t : 0 });
-    if (f.at(2.2)) f.tone.still(3.4);
+    if (f.at(2.2)) { f.broken = true; f.tone.still(3.4, 'room'); } // musikken går over i den til UFO-en
     if (!pip) return;
     pip.to = t < 1.7 ? f.radio.position : V(pip.x - 1.4, f.floor + 5, pip.z + 4);
     pip.pose(delta, { high: breathe(t, 2), mood: t < 1.7 ? 'calm' : 'scared', hands: { L: pip.at(0.2, 0.3, 0.32), R: t < 1.9 ? pip.at(-0.2, 0.28, 0.22) : pip.at(-0.17, 0.62, 0.2) } });
@@ -120,6 +120,8 @@ export class IllusionFilm extends Cuts {
     this.illusion = game.world.arena.illusion;
     this.floor = game.bane.groundAt(HERE.x, HERE.z);
     this.tone = new FilmSound(game.sound);
+    Object.assign(this, { broken: false, turned: 0 }); // broken er sann fra Pip ser at ingenting er ekte
+    for (const theme of ['ufo', 'flukt']) game.sound.score?.heart?.(theme); // flukten er neste film, og den skal begynne med en gang
     this.stage = new THREE.Group();
     group.add(this.stage);
     this.sets = new Backdrops(this.stage);
@@ -129,7 +131,8 @@ export class IllusionFilm extends Cuts {
     game.sound.prepare('skurr', 'feltav', 'ras', 'spak', 'sjimp-rop');
   }
 
-  get mood() { return { tension: 0.2, hunted: false }; }
+  // Seieren spiller til Pip ser det. Så er det musikken til dem som sto bak hele tiden, og den stiger til hånden er over dere.
+  get mood() { return !this.broken ? { tension: 0.2, hunted: false } : { tension: 0.6 * smooth(this.turned, 6, 18), hunted: false, theme: 'ufo', turns: true }; }
 
   // Kjempene reiser seg bak kulissene og bøyer seg inn over dere. near er hvor nær den midterste er, fra 0 til 1.
   lean(delta, up, near) {
@@ -145,6 +148,7 @@ export class IllusionFilm extends Cuts {
     super.play(delta);
     this.sets.update(delta, this.game);
     this.tone.update(delta, this.tones);
+    if (this.broken) this.turned += delta;
   }
 
   dispose() {

@@ -1294,7 +1294,9 @@ export class Quest {
       if (m.state === 'jager') hunted = true;
       tension = Math.max(tension, 1 - Math.hypot(m.x - game.head.x, m.z - game.head.z) / 16);
     }
-    if (this.seized?.flees || (this.patrol?.close && !game.light)) return { tension: 0.9, hunted: true };
+    // Når romjageren er klar, begynner musikken til flukten, også om noen er etter deg.
+    const act = this.unlocked && this.pod && !game.light ? 'inn' : null;
+    if (!act && (this.seized?.flees || (this.patrol?.close && !game.light))) return { tension: 0.9, hunted: true };
     if (game.light) return { tension: 0, hunted: false };
     if (this.fight?.headsman?.mood) return this.fight.headsman.mood;
     if (this.bane.sea) { // i havet er det bare låta fra havlaat.js, og den tier når en ål er ute etter deg
@@ -1305,8 +1307,7 @@ export class Quest {
     // Lobbyen har sin egen musikk så lenge kraftfeltet holder. Bak speilet er den uhyggelig.
     const where = this.left > 0 ? this.lobby?.where() : null;
     if (where === 'lobby' || where === 'bak') return { only: where === 'bak' ? 'uro' : 'lobby', quiet: game.seated ? 0.3 : this.dusk?.quiet ?? 1 }; // TV-en har sin egen musikk
-    // Når romjageren er klar og ingen jager deg, begynner musikken til flukten.
-    return { tension: Math.min(1, tension), hunted, act: this.unlocked && this.pod && !hunted ? 'inn' : null, heat: this.fight ? Math.min(1, this.fight.wave / 4) : 0 };
+    return { tension: Math.min(1, tension), hunted, act, heat: this.fight ? Math.min(1, this.fight.wave / 4) : 0 };
   }
 }
 
