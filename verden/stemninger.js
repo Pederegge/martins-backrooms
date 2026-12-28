@@ -26,8 +26,8 @@ const ARENA = {
   mist: { tint: [1.2, 0.72, 0.38], thick: 0.06, high: 0.8, way: [0.3, 0.14] },
   far: { tint: [0.1, 0.22, 0.42], much: 0.3, between: [16, 50] },
   drifts: [
-    { many: 90, tint: [1.5, 0.5, 0.1], tint2: [1.4, 0.8, 0.3], size: 0.015, way: [0.12, 0.42, 0.06], sway: 0.5, blink: 0.6, wide: 18, tall: 6 },
-    { many: 60, tint: [0.55, 0.38, 0.22], size: 0.011, way: [0.5, -0.02, 0.22], sway: 0.4, wide: 13, tall: 2 },
+    { many: 90, tint: [0.95, 0.24, 0.03], tint2: [0.9, 0.42, 0.09], size: 0.015, way: [0.12, 0.42, 0.06], sway: 0.5, blink: 0.6, wide: 18, tall: 6 },
+    { many: 60, tint: [0.2, 0.12, 0.06], size: 0.011, way: [0.5, -0.02, 0.22], sway: 0.4, wide: 13, tall: 2 },
   ],
 };
 const VINES = [{ share: 0.14, sag: [0.4, 1.6], wide: [0.012, 0.026], tint: [0.12, 0.2, 0.05] }];
@@ -114,8 +114,8 @@ const RECIPES = {
       { share: 0.05, sag: [0.6, 1.4], wide: [0.12, 0.26], tint: [0.4, 0.2, 0.13], sway: 1.6, rag: 1 },
     ],
     drifts: [
-      { many: 26, tint: [1.3, 0.45, 0.1], tint2: [1.2, 0.7, 0.25], size: 0.014, way: [0.5, 0.22, 0.25], sway: 0.6, blink: 0.8, wide: 16, tall: 6, on: () => air.uSunny.value.x > 1 },
-      { many: 90, tint: [0.5, 0.36, 0.24], size: 0.01, way: [1.5, -0.05, 0.6], sway: 0.3, wide: 12, tall: 2.4, on: () => air.uSunny.value.x > 1 },
+      { many: 26, tint: [0.95, 0.2, 0.02], tint2: [0.9, 0.36, 0.06], size: 0.014, way: [0.5, 0.22, 0.25], sway: 0.6, blink: 0.8, wide: 16, tall: 6, on: () => air.uSunny.value.x > 1 },
+      { many: 90, tint: [0.13, 0.08, 0.045], size: 0.01, way: [1.5, -0.05, 0.6], sway: 0.3, wide: 12, tall: 2.4, on: () => air.uSunny.value.x > 1 },
     ],
   },
 
@@ -196,10 +196,10 @@ const RECIPES = {
   lava: {
     shade: [0.94, 0.82, 1.06], bright: [1.2, 1, 0.78], vivid: 0.24, far: { tint: [0.4, 0.12, 0.05], much: 0.34, between: [10, 50] },
     hangs: [{ share: 0.14, sag: [0.4, 1.4], wide: [0.012, 0.024], tint: [0.12, 0.1, 0.1] }],
-    drifts: [{ many: 90, tint: [1.6, 0.5, 0.08], tint2: [1.5, 0.85, 0.25], size: 0.016, way: [0.1, 0.7, 0.05], sway: 0.5, blink: 0.5, wide: 16, tall: 9, low: -3 }],
+    drifts: [{ many: 90, tint: [1.0, 0.24, 0.03], tint2: [0.95, 0.42, 0.08], size: 0.016, way: [0.1, 0.7, 0.05], sway: 0.5, blink: 0.5, wide: 16, tall: 9, low: -3 }],
   },
   kjokken: { shade: [0.9, 0.94, 1.14], bright: [1.1, 1.01, 0.88], vivid: 0.2, far: { tint: [1, 0.8, 0.54], much: 0.26, between: [14, 60] }, drifts: [{ many: 80, tint: [0.95, 0.75, 0.45], size: 0.014, way: [0.05, -0.05, 0.03], sway: 0.4, blink: 0.6, wide: 16, tall: 8, low: -2 }] },
-  takene: { shade: [0.86, 0.88, 1.24], bright: [1.14, 1, 0.86], vivid: 0.22, far: { tint: [0.7, 0.36, 0.46], much: 0.2, between: [24, 110] }, hangs: [{ share: 0.12, sag: [0.5, 1.4], wide: [0.1, 0.24], tint: [0.6, 0.18, 0.14], sway: 1.8, rag: 1 }], drifts: [{ many: 34, tint: [1.2, 0.7, 0.3], size: 0.016, way: [0.7, 0.1, 0.3], sway: 0.6, blink: 0.7, wide: 18, tall: 6 }] },
+  takene: { shade: [0.86, 0.88, 1.24], bright: [1.14, 1, 0.86], vivid: 0.22, far: { tint: [0.7, 0.36, 0.46], much: 0.2, between: [24, 110] }, hangs: [{ share: 0.12, sag: [0.5, 1.4], wide: [0.1, 0.24], tint: [0.6, 0.18, 0.14], sway: 1.8, rag: 1 }], drifts: [{ many: 34, tint: [0.95, 0.4, 0.1], size: 0.016, way: [0.7, 0.1, 0.3], sway: 0.6, blink: 0.7, wide: 18, tall: 6 }] },
   maane: { shade: [0.76, 0.94, 1.3], bright: [1.05, 1.01, 0.95], vivid: 0.14, mist: { tint: [0.16, 0.2, 0.3], thick: 0.02, high: 0.5, way: [0.05, 0.02] }, drifts: [{ many: 50, tint: [0.6, 0.7, 0.95], size: 0.01, way: [0.02, 0.03, 0.02], sway: 0.3, blink: 0.9, wide: 14, tall: 4 }] },
 
   // Jungelen og stedet over trærne er løftet før. Her er det bare dybde i fargene og litt liv i lufta.

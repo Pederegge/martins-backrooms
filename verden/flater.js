@@ -158,14 +158,14 @@ export const SETTLE = /* glsl */`
   vec3 settle(vec3 c, vec3 p, vec3 light) {
     if (uDrift.w + uBeyond.w <= 0.0) return c;
     vec3 to = p - cameraPosition; float d = length(to);
-    c = mix(c, uBeyond.rgb * light, uBeyond.w * smoothstep(uBeyondAt.x, uBeyondAt.y, d));
+    c = mix(c, uBeyond.rgb * light, uBeyond.w * smoothstep(uBeyondAt.x, uBeyondAt.y, d) * smoothstep(5.0 * uBeyondAt.y, 2.0 * uBeyondAt.y, d)); // helt ute tar himmelen over
     if (uDrift.w <= 0.0) return c;
     // Disen er tettest nederst. Dette er summen av den hele veien fra øyet og bort til flaten.
     float eye = max(cameraPosition.y - uDriftAt.x, 0.0) / uDriftAt.y, end = max(p.y - uDriftAt.x, 0.0) / uDriftAt.y, rise = end - eye;
     float sum = abs(rise) < 0.02 ? exp(-eye) : (exp(-eye) - exp(-end)) / rise;
     vec2 q = p.xz * 0.55 - uDriftAt.zw * uTime;
     float drift = 1.0 + 0.45 * sin(q.x + 1.7 * sin(q.y * 0.6)) * sin(q.y * 1.3 + 1.1 * sin(q.x * 0.7));
-    return mix(c, uDrift.rgb * (light + 0.035), 1.0 - exp(-uDrift.w * d * sum * drift));
+    return mix(c, uDrift.rgb * (light + 0.035), (1.0 - exp(-uDrift.w * d * sum * drift)) * smoothstep(240.0, 70.0, d));
   }
   vec3 vivid(vec3 c) { return max(mix(vec3(dot(c, vec3(0.3, 0.56, 0.14))), c, 1.0 + uVivid), 0.0); }`;
 
