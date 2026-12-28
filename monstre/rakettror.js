@@ -12,6 +12,8 @@ const NEAR = 1.3;          // så nær går du for å ta den første gangen, i m
 const PALM = 0.75;         // og så nær må høyre hånd være for å ta den opp igjen
 const FLING = 1.6;         // meter i sekundet hånden må ha for at det er et kast og ikke bare at du åpner den
 const HARD = 2.2;          // så hardt slår den når den treffer noen
+const FLIES = 1.5;         // sekunder den er i lufta når publikum kaster den ned til deg
+const [OFF, HIGH] = [12, 5]; // så langt unna og så høyt oppe sitter de
 const RESTS = 4;           // sekunder en tom en blir liggende
 
 const metal = () => new THREE.ShaderMaterial({
@@ -56,12 +58,37 @@ export class ArenaBazooka extends Bazooka {
     return list;
   }
 
-  // Ligger klar på bakken til du kommer og tar den.
+  // Noen på tribunen kaster den ned til deg, og der ligger den til du tar den.
   offer(at) {
+    const { game } = this;
     this.fill(ROCKETS);
-    this.state = 'premie';
+    this.state = 'kommer';
     this.owned = false;
     this.lie(at, 0.6);
+    const way = at.clone().sub(game.head).setY(0);
+    if (way.lengthSq() < 0.1) way.copy(game.forward).setY(0);
+    this.from = at.clone().addScaledVector(way.normalize(), OFF).setY(at.y + HIGH);
+    this.to = this.root.position.clone();
+    this.rest = this.root.quaternion.clone();
+    this.age = 0;
+    this.root.position.copy(this.from);
+    game.flat('sving', 0.7, 0.6);
+    game.world?.arena?.cheer(4);
+    game.say?.('The crowd threw you\na bazooka!', 3.5);
+  }
+
+  arrive(delta) {
+    const { root, game } = this;
+    this.age += delta;
+    const t = Math.min(1, this.age / FLIES);
+    root.position.lerpVectors(this.from, this.to, t);
+    root.position.y += 2.4 * Math.sin(Math.PI * t);
+    root.quaternion.setFromAxisAngle(this.spin.set(1, 0.2, 0.3).normalize(), 9 * (1 - t)).multiply(this.rest);
+    if (t < 1) return;
+    root.quaternion.copy(this.rest);
+    this.state = 'premie';
+    game.sound?.from('metall', this.to.toArray(), { level: 0.9, rate: 0.7, reach: 5 });
+    game.crowd?.onDust?.({ x: this.to.x, z: this.to.z }, 0.8);
   }
 
   grab() {
@@ -116,7 +143,8 @@ export class ArenaBazooka extends Bazooka {
       }
       return;
     }
-    if (this.state === 'kastet') this.tumble(delta);
+    if (this.state === 'kommer') this.arrive(delta);
+    else if (this.state === 'kastet') this.tumble(delta);
     else if (this.state === 'premie' && Math.hypot(root.position.x - game.head.x, root.position.z - game.head.z) < NEAR && !game.laidDown) this.grab();
     else if (this.state === 'ligger') {
       const reach = hands.R && Math.min(hands.R.position.distanceTo(root.position), 0.35 + Math.hypot(hands.R.position.x - root.position.x, hands.R.position.z - root.position.z));

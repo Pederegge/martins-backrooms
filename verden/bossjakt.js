@@ -24,6 +24,7 @@ const ALL = BOSSES.order.length;
 const RECORD = 'bossjakt15'; // en ny rekord begynner når det blir flere bosser
 const SHIELDS = [2, 6, 10]; // etter disse bossene ligger det en del til skjoldet i sanden, aldri samtidig med en sverddel
 const PATIENCE = 14;     // så lenge venter dere på en venn som ikke tar sverdet eller premien, i sekunder
+const LIES = 12;         // så lenge ligger blasteren før du får den uansett, så ingen blir stående
 const HINT = 14;         // sekunder før du får høre om sverdet igjen
 
 export const map = () => arenaMap('Boss rush', 'bossjakt', (quest) => new BossRush(quest));
@@ -66,6 +67,8 @@ export class BossRush {
     const { game, quest } = this;
     Object.assign(this, { state: 'sverd', beaten: 0, geared: false, time: 0, wait: HINT, waited: 0, health: 1, short: false, best: recordOf(RECORD).time ?? 0 });
     this.dropPrize();
+    this.drop(this.pistol);
+    this.pistol = quest.addItem('blaster', this.spot.clone().add(new THREE.Vector3(-1.1, 0.1, -2.6))); // den ligger ved steinen fra starten
     this.drop(this.shield);
     this.shield = null;
     this.meal.reset();
@@ -108,6 +111,9 @@ export class BossRush {
     if (state === 'sverd') {
       if (game.sword.owned) {
         if (!this.geared) this.gear();
+        this.alone = (this.alone ?? 0) + delta;
+        if (this.pistol && !this.pistol.taken && this.alone < LIES) return void this.draw();
+        if (!game.blaster.owned) { game.gainBlaster(); this.drop(this.pistol); }
         if (!this.net.follows && this.all(delta)) this.rest();
       }
     } else if (this.net.follows) this.watch(delta);
@@ -119,7 +125,8 @@ export class BossRush {
   gear() {
     this.geared = true;
     this.game.sword.power = Math.max(BOSSES.power, this.strong ?? 0);
-    this.game.gainBlaster();
+    this.alone = 0;
+    if (!this.game.blaster.owned) this.game.say('Take the blaster!', 4);
   }
 
   learnNow(kind) {
