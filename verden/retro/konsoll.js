@@ -16,6 +16,8 @@ const HARDER = 0.12;        // og så mye bedre er den for hver du slår
 const REST = 5;             // sekunder mellom kampene når bare botene spiller
 const NOTHING = {};
 
+const HIT = [13, 26, 1.1]; // hånda og vinkelen på racketen når ballen treffes i menyen
+
 export class Console {
   // say får navnet på alt som skjer og skal høres. empty svarer ja når det ikke står noen kassett i. onRun får { key, score, wins } når en rekke med seire er over.
   constructor({ say = () => {}, onRun = () => {}, leader = () => null, empty = () => false } = {}) {
@@ -213,12 +215,25 @@ export class Console {
     s.dress(0, lookOf('blaa').colours);
     s.dress(1, lookOf('loeve').colours);
     const fists = (w) => ({ ...idle(t * 1.3 + w), handF: [15 + (w ? 0 : 8 * Math.max(0, Math.sin(t * 7))), 29], handB: [11, 25], face: 'angry' });
-    for (const w of [0, 1]) drawApe(s, w, x + (w ? 32 : -32), y, w ? -1 : 1, i ? fists(w) : { ...idle(t + w), handF: [11, 26], racket: 1.1 + 0.6 * Math.sin(t * 4 + w * 3) }, lookOf(w ? 'loeve' : 'blaa'), { size: 0.86 });
+    // Ballen er hos den til venstre når u er 0, og hos den til høyre når u er 1.
+    const u = (t * 0.8 + 0.5) % 2;
+    // Slaget: racketen er bak før ballen kommer, treffer den når away er 0, og følger etter.
+    const strike = (w) => {
+      const away = ((u - w + 3) % 2) - 1;
+      const calm = Math.min(1, Math.max(0, Math.abs(away) - 0.12) / 0.45);
+      const from = away < 0 ? [4, 27, 2.3] : [15, 29, 0.6];
+      const [hx, hy, turn] = HIT.map((v, k) => v + (from[k] - v) * Math.sin(Math.PI * Math.min(1, Math.abs(away) / 0.3) / 2));
+      const [rx, ry, rest] = [11, 25, 1.3];
+      return { ...idle(t + w), handF: [hx + (rx - hx) * calm, hy + (ry - hy) * calm], racket: turn + (rest - turn) * calm };
+    };
+    const [apart, size] = [i ? 32 : 39, 0.86];
+    for (const w of [0, 1]) drawApe(s, w, x + (w ? apart : -apart), y, w ? -1 : 1, i ? fists(w) : strike(w), lookOf(w ? 'loeve' : 'blaa'), { size });
     if (i) return;
     s.rect(x - 1, y - 18, 2, 18, C.cream);
-    const u = (t * 0.7) % 2;
     const go = u < 1 ? u : 2 - u;
-    s.disc(x - 22 + 44 * go, y - 26 - 14 * Math.sin(Math.PI * go), 3, C.lime);
+    // Ballen møter midten av racketen, som er 14 punkter ut fra hånda.
+    const reach = apart - (HIT[0] + 14 * Math.cos(HIT[2])) * size - 3;
+    s.disc(x - reach + 2 * reach * go, y - (HIT[1] + 14 * Math.sin(HIT[2])) * size - 13 * Math.sin(Math.PI * go), 3, C.lime);
   }
 
   drawResult(s) {
