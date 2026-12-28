@@ -20,6 +20,7 @@
 // Veldig lav "fart", som 0.04, fryser bildet. "logo": 0 for filmer under ti sekunder, så de går i ring.
 // "start" er hvor råklippet begynner i hele filmen, i sekunder, og brukes bare i klippelista.
 // midt er hvor i bredden et liggende bilde beskjæres, fra 0 til 1. hvor er høyden på teksten, fra 0 øverst til 1 nederst.
+// "stor": true på en tekst dobler størrelsen. "plate": true gir en tekst mørk bakgrunn når bildet er lyst. "side": "left" eller "right" flytter en boble bort fra ansiktet.
 // Tekst legges mellom 0.12 og 0.7, for resten dekkes av knapper og tekst i appene.
 // Opptak fra brillene kan ha stemmen til den som spiller. Derfor stopper verktøyet hvis lyden skal med, og stemmeAv ikke er satt av en som har hørt gjennom.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -73,7 +74,9 @@ for (const [i, d] of deler.entries()) {
   // midt er et punkt mellom ytterkantene av utsnittet, sikte er et punkt i bildet. Under regnes alt som venstre kant i piksler.
   const edge = (w) => (d.sikte ? d.sikte.map(([t, c]) => [t - from, Math.min(v.width - w, Math.max(0, c * v.width - w / 2))]) : [[0, (v.width - w) * (d.midt ?? 0.5)]]);
   const follow = (keys) => keys.reduceRight((rest, [t, x], k) => { const next = keys[k + 1]; const here = next ? `${x}+(t-${t})*${(next[1] - x) / (next[0] - t)}` : `${x}`; return next ? `if(lt(t,${next[0]}),${k ? here : `if(lt(t,${t}),${x},${here})`},${rest})` : here; }, '');
-  const start = `[${i}:v]trim=duration=${to - from},setpts=PTS-STARTPTS`, end = `setpts=PTS/${speed},fps=${FPS},setsar=1,format=yuv420p[v${i}]`;
+  // Hver del får nøyaktig så mange bilder som den skal, ellers kommer klippene litt for tidlig etter sakte bilder, og tekst og lyd kommer for sent.
+  const frames = Math.round((total + long) * FPS) - Math.round(total * FPS);
+  const start = `[${i}:v]trim=duration=${to - from},setpts=PTS-STARTPTS`, end = `setpts=PTS/${speed},fps=${FPS},tpad=stop_mode=clone:stop_duration=2,trim=end_frame=${frames},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[v${i}]`;
   const [w, narrow] = [even(seen), even(fill)];
   if (!wide) graph.push(`${start},crop=iw:trunc(iw*${H}/${W}/2)*2:0:(ih-oh)/2,scale=${W}:${H}:flags=lanczos,${end}`);
   else if (w <= narrow) graph.push(`${start},crop=${narrow}:ih:x='${follow(edge(narrow))}':y=0,scale=${W}:${H}:flags=lanczos,${end}`);
@@ -92,9 +95,9 @@ graph.push(`[pv]tpad=stop_mode=clone:stop_duration=${logo}[long]`);
 let last = 'long';
 const pictures = [];
 const over = (png, from, to, fade) => { pictures.push({ fil: path.basename(png), fra: +from.toFixed(3), til: +Math.min(to, all).toFixed(3), inntoning: fade }); inputs.push('-loop', '1', '-r', String(FPS), '-t', String(all), '-i', png); graph.push(`[${n}:v]format=rgba,${from > 0 ? `fade=t=in:st=${from}:d=${fade}:alpha=1,` : ''}fade=t=out:st=${Math.max(from, to - fade)}:d=${fade}:alpha=1[o${n}]`, `[${last}][o${n}]overlay=enable='between(t,${from},${to})'[l${n}]`); last = `l${n}`; n++; };
-for (const [i, t] of tekst.entries()) over(picture(`t${i}`, `<p style="top:${(t.hvor ?? 0.2) * 100}%">${escape(t.ord)}</p>`), t.fra ?? 0, t.til ?? total, t.fra ? 0.12 : 0.001);
+for (const [i, t] of tekst.entries()) over(picture(`t${i}`, `<p style="top:${(t.hvor ?? 0.2) * 100}%${t.stor ? ';font-size:150px' : ''}">${t.plate ? `<span style="display:inline-block;padding:14px 34px;border-radius:28px;background:#10141cd9">${escape(t.ord)}</span>` : escape(t.ord)}</p>`), t.fra ?? 0, t.til ?? total, t.fra ? 0.12 : 0.001);
 // Replikker som varer inn i logoen, legges over den, ellers blir bobla med i det uskarpe bildet bak.
-const bubble = (r, i) => over(picture(`r${i}`, `<p style="top:${(r.hvor ?? 0.65) * 100}%"><span style="display:inline-block;max-width:820px;padding:16px 38px;border-radius:48px;border:8px solid #4d9be6;background:#fdf8ea;color:#2a2018;font-size:62px;-webkit-text-stroke:0">${escape(r.ord)}</span></p>`), r.ved, Math.min(all, r.til ?? r.ved + r.lengde + 0.35), 0.08);
+const bubble = (r, i) => over(picture(`r${i}`, `<p style="top:${(r.hvor ?? 0.65) * 100}%;text-align:${r.side ?? 'center'}"><span style="display:inline-block;max-width:820px;padding:16px 38px;border-radius:48px;border:8px solid #4d9be6;background:#fdf8ea;color:#2a2018;font-size:76px;-webkit-text-stroke:0">${escape(r.ord)}</span></p>`), r.ved, Math.min(all, r.til ?? r.ved + r.lengde + 0.35), 0.08);
 const late = (r) => logo && (r.til ?? r.ved + r.lengde + 0.35) > total;
 replikker.forEach((r, i) => { if (!late(r)) bubble(r, i); });
 if (logo) {
