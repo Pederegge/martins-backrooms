@@ -41,6 +41,9 @@ export function ask(place, then) {
   news = { place, name: listeners.map((f) => f(who)).find(Boolean), late: 0 };
 }
 
+// Plassen du nettopp fikk, når den står på kortet i rundetavle.js i stedet for å bli sagt.
+export function newPlace() { const place = news?.place ?? 0; news = null; return place; }
+
 // Kalles i hvert bilde når du kan bevege deg. Sier hvilken plass du fikk, når den forrige beskjeden er borte.
 export function placed(game, delta) {
   if (!news || (game.note?.visible && (news.late += delta) < LATEST)) return;
