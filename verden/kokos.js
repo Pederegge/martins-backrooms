@@ -909,8 +909,8 @@ export class Coconuts {
     table.forEach((p, i) => {
       const y = 62 + i * 76;
       if (p === you) { pen.fillStyle = '#123524'; pen.fillRect(470, y - 34, 410, 68); }
-      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 488, y, 48, p === you ? ON : '#58b486', { weight: 800, room: 360 - 33 * String(p.score).length });
-      write(pen, String(p.score), 866, y, 52, p === you ? '#ffc94d' : '#58b486', { align: 'right', weight: 800 });
+      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 488, y, 48, p === you ? ON : '#58b486', { weight: 800, room: 362 - 27 * String(p.score).length });
+      write(pen, String(p.score), 866, y, 44, p === you ? '#ffc94d' : '#58b486', { align: 'right', weight: 800 });
     });
     map.needsUpdate = true;
   }

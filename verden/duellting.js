@@ -628,13 +628,13 @@ export class Sign {
   result(table, awards, you, record, again, vr) {
     const pen = this.frame();
     const won = table[0] === you;
-    write(pen, won ? 'YOU WIN!' : `${table[0].name.toUpperCase()} WINS!`, 40, 66, 84, GOLD, { weight: 900 });
+    write(pen, won ? 'YOU WIN!' : `${table[0].name.toUpperCase()} WINS!`, 40, 66, 84, GOLD, { weight: 900, room: 640 });
     write(pen, record ? 'NEW RECORD' : 'BONKS', 984, 66, 44, record ? GOLD : DIM, { align: 'right', weight: 800 });
     table.slice(0, 5).forEach((p, i) => {
       const y = 158 + i * 72;
       if (p === you) { pen.fillStyle = '#123524'; pen.fillRect(26, y - 33, 972, 66); }
-      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 44, y, 52, p === you ? ON : '#58b486', { weight: 800 });
-      write(pen, awards.get(p.id) ?? '', 380, y, 40, p === you ? GOLD : '#b98f3c', { weight: 700 });
+      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 44, y, 52, p === you ? ON : '#58b486', { weight: 800, room: 316 });
+      write(pen, awards.get(p.id) ?? '', 380, y, 40, p === you ? GOLD : '#b98f3c', { weight: 700, room: 576 - 36 * String(p.score).length });
       write(pen, String(p.score), 976, y, 58, p === you ? GOLD : '#58b486', { align: 'right', weight: 900 });
     });
     write(pen, again ? `${vr ? 'SHOOT' : 'CLICK'} ME TO PLAY AGAIN` : '', 512, 536, 46, '#7fd8ff', { align: 'center', weight: 800 });
