@@ -14,16 +14,18 @@ export const GRAVITY = 9.8;
 export const FALLS = 20;   // raskere enn dette faller du aldri, i meter i sekundet
 const HELD = 1.2;         // høyere opp enn dette senker ikke armene deg ned igjen
 const EDGE = 0.25;        // er bakken så mye lavere enn der du satte hendene, har du gått ut over en kant
-const PULL = 1.1;         // så mye lenger kroppen går enn hånden drar
+const PULL = 1.3;         // så mye lenger kroppen går enn hånden drar
 const RHYTHM = 0.35;      // så mye mer gir hvert tak når du har fått opp farten
 const PULLED = 0.14;      // så langt må din egen hånd dra før taket teller med i rytmen, i meter
-const GAIN = 0.26;        // så mye øker rytmen for hvert tak. Fire tak på rad gir full fart
+const GAIN = 0.34;        // så mye øker rytmen for hvert tak. Tre tak på rad gir full fart
 const BRISK = [0.8, 2.2];  // rolige tak bygger ikke fart, så du fortsatt kan gå forsiktig
 const REST = 1.1;         // sekunder uten nytt tak før rytmen går tapt
 const ROLL = [6, 1.35];   // så fort mister du farten når du bare glir: etter ett rolig drag, og når du har fått opp rytmen
 const LULL = [0.55, 0.8];   // sekunder uten nytt tak før du bremser, også når du hadde rytmen inne
-const STOPS = 9;          // så fort stopper du når armene ikke er på vei til et nytt tak
-const COAST = 0.12;       // så lenge etter at en hånd svingte fram, regnes du for å være på vei videre, i sekunder
+const STOPS = 18;         // så fort stopper du når armene ikke er på vei til et nytt tak
+const COAST = 0.08;       // så lenge etter at en hånd svingte fram, regnes du for å være på vei videre, i sekunder
+const LANDS = 32;         // så fort stopper du når du lander fra et hopp, en sopp eller et tau og ikke drar deg videre
+const LANDING = [0.12, 0.25]; // så lenge må du ha vært i lufta for at det er en landing, og så lenge bremser den, i sekunder
 const SWINGS = 0.7;       // så fort svinger en hånd som skal fram til neste tak, i meter i sekundet
 const NIGH = 0.6;         // så nær bakken er du fortsatt på den når du verken hopper eller faller fra en kant, i meter
 const DIPS = 0.3;         // så mye følger du bakken ned uten å falle
@@ -41,7 +43,7 @@ const UNDER = 0.05;       // drar den ene hånden mens den andre skyver, bestemm
 const BACKING = 0.6;      // så lenge etter et slikt skyv regnes du for å rygge, i sekunder
 const SIDE = 0.6;         // det samme til siden
 const WALL = 0.35;        // og når du dytter rett mot en vegg
-const WATER = 1.35;       // så mye av et langt svømmetak som blir til fart
+const WATER = 1.14;       // så mye av et langt svømmetak som blir til fart
 const SWIM = 3.3;         // det raskeste du svømmer, i meter i sekundet
 const TAKE = [0.08, 0.22]; // så langt må din egen hånd dra før taket begynner å virke, og før det virker helt. Kort hundesvømming gir mindre
 const PADDLE = 0.3;        // så mye av farten du likevel får av små plask
@@ -59,12 +61,13 @@ const CLIMB = 5;          // det raskeste du drar deg opp en stamme
 const FLING = 3.4;        // og farten du har med deg når du slipper
 const FIRM = 45;          // så stivt sitter hånden fast. Lavere gjør skjelvingen mindre, men da henger kroppen etter
 const LEASH = 0.12;       // stopper noe kroppen, flytter taket seg med når hånden er så langt unna, i meter
-const FASTEST = 3.6;      // meter i sekundet, før du har fått opp rytmen
+const FASTEST = 4.1;      // meter i sekundet, før du har fått opp rytmen
 const FASTEST_BACK = 2.6; // og bakover, der du ikke ser hvor du skal
 const FLYING = 1.1;       // og så mye fortere går det med full rytme
 const LEAST = 0.12;       // saktere enn dette er bare skjelving på hånden
 const WILD = 14;          // fortere enn dette er brillene som har mistet kontrolleren et øyeblikk
 const LEAP = 2.6;         // så fort må begge hendene dyttes ned for at du skal hoppe
+const EACH = 0.9;         // og så fort må hver av dem. Ellers hoppet du når en hånd slo hardt i bakken mens du løp
 const LEDGE = 0.35;       // så høyt over føttene er noe en kant og ikke gulv, i meter
 const HIGHEST = 3.4;      // farten oppover i det høyeste hoppet
 const PRESSED_UP = 3.7;   // og når du hopper med knappen. Det blir 70 cm
@@ -208,6 +211,8 @@ export class Arms {
     this.rhythm = 0;      // 0 til 1. Bygges opp av tak på rad, og gjør at du går fortere og fortere
     this.coast = 0;       // over 0 når en hånd er på vei fram til neste tak
     this.airborne = false; // du hoppet og har ikke landet
+    this.aloft = 0;       // sekunder siden du sist sto på noe
+    this.landing = 0;     // over 0 når du nettopp har landet
     this.rested = 9;      // sekunder siden sist tak
     this.working = 0;     // så lenge du har dratt deg fram uten å få opp farten
     this.backing = 0;     // over 0 når du rygger, i sekunder
@@ -263,6 +268,7 @@ export class Arms {
     let ahead = 0;
     let aside = 0;
     let down = 0;
+    let pressing = 0;
     let pushes = 0;
     let retreat = 0;
     const moves = [];
@@ -382,6 +388,7 @@ export class Arms {
       if (Math.abs(s) > Math.abs(aside)) aside = s;
       if (wall && swimming) haul = Math.max(haul, -hand.speed.y);
       if (hand.speed.y < 0 && !wall) down += -hand.speed.y / 2;
+      if (hand.speed.y < -EACH && !wall) pressing++;
     }
     // Hvilken vei vil du? Mens du rygger, teller ikke hånden som er på vei tilbake til neste skyv.
     const quick = this.velocity.x * front.x + this.velocity.z * front.z > 0.3;
@@ -399,7 +406,7 @@ export class Arms {
     if (this.climb(delta, holds)) return this.move;
 
     const glide = this.velocity;
-    const leap = !swimming && (grounded || this.propped) && (jump || (grips === 2 && down > LEAP));
+    const leap = !swimming && (grounded || this.propped) && (jump || (pressing === 2 && grips === 2 && down > LEAP));
     // Armene bærer deg så lenge du ikke er på vei opp i et hopp.
     const prop = support > low - 0.02 && glide.y <= 0 && !leap;
     // Mye bevegelse og lite fart er hundesvømming.
@@ -412,13 +419,15 @@ export class Arms {
       const over = low - base;
       const follows = !grounded && !prop && !this.propped && !swimming && !this.airborne && !this.flung && glide.y <= 0 && over < DIPS;
       const stands = grounded || prop || this.propped || (!swimming && !this.airborne && !this.flung && glide.y <= 0 && over < NIGH);
+      this.landing = stands && this.aloft > LANDING[0] ? LANDING[1] : Math.max(0, this.landing - delta);
+      this.aloft = stands ? 0 : this.aloft + delta;
       // Har du nettopp sluppet et tau, flyr du videre med den farten.
       const top = Math.max(this.flung, this.boost > 1 ? Math.max(FASTEST * this.boost, this.boost < 1.5 ? FASTEST + FLYING * this.rhythm : 0) : FASTEST + FLYING * this.rhythm); // superfarten er rask nok fra før
       let f = glide.x * front.x + glide.z * front.z;
       let s = glide.x * front.z - glide.z * front.x;
       // Hånden som drar mest, bestemmer. Drar du saktere enn du alt glir, glir du videre.
       // Farten holder bare så lenge armene er på vei til et nytt tak. Løfter du hendene eller lar dem henge, stopper du.
-      const roll = this.coast ? THREE.MathUtils.lerp(ROLL[0], ROLL[1], smooth(this.rhythm, 0.1, 0.6) * (1 - smooth(this.rested, ...LULL))) : STOPS;
+      const roll = this.landing && !this.coast ? LANDS : this.coast ? THREE.MathUtils.lerp(ROLL[0], ROLL[1], smooth(this.rhythm, 0.1, 0.6) * (1 - smooth(this.rested, ...LULL))) : STOPS;
       const holding = dragging && ahead < f ? THREE.MathUtils.lerp(...DRAGS, this.rhythm) : 0;
       const slow = Math.exp(-(!stands ? 0 : still && !(ahead > f * 0.5) ? BRAKE : roll + holding) * delta);
       f = ahead > Math.max(f, LEAST) ? ahead : f * slow;

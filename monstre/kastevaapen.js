@@ -9,7 +9,7 @@ import { Rocks, rockShape } from './stein.js';
 export const THINGS = {
   lava: { size: 0.17, weight: 7, far: 1.4, force: 2.5, sound: 'nedslag', rate: 0.7 },
   stein: { size: 0.2, weight: 9, far: 1.1, force: 2.5, sound: 'smell', rate: 1.1 },
-  nett: { size: 0.13, weight: 3.5, far: 0.9, force: 1, sound: 'plask', rate: 1.4 },
+  nett: { size: 0.13, weight: 3.5, far: 1.4, force: 1, sound: 'plask', rate: 1.4 },
   spyd: { size: 0.12, weight: 3, far: 0.6, force: 3, sound: 'dunk', rate: 1.3 },
 };
 const SPEED = [6.5, 14];   // så fort går et kast, fra det svakeste til det hardeste
@@ -100,7 +100,8 @@ export class Throws {
   toward(kind, from, pace) {
     const { head, forward } = this.game;
     let [best, most] = [null, AIMS];
-    for (const { at } of this.preys?.() ?? []) {
+    for (const { at, hidden } of this.preys?.() ?? []) {
+      if (hidden) continue; // da ville kastet røpet hvor den er
       a.copy(at).sub(head);
       const far = a.length();
       const off = Math.acos(THREE.MathUtils.clamp(a.setY(0).normalize().dot(b.copy(forward).setY(0).normalize()), -1, 1));

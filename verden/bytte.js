@@ -5,6 +5,7 @@ import { CELL, cellIndex } from './bane.js';
 import { centre, shuffled } from './ganger.js';
 import { CATCH } from './lett.js';
 import { Bot, Squad, between, gap } from './medspillere.js';
+import { throwable } from '../monstre/kastevaapen.js';
 
 // Vennene over nett er med som apene, se Pal i monsternett.js. Leder en av dem, tenker apene der, og her gjør de bare det samme.
 
@@ -19,6 +20,9 @@ const TOUCH = 0.7;       // så nær må en på laget ditt være for å ta en an
 const LUCK = 0.55;       // og så ofte får den tak når den prøver
 const SIGHT = 9;         // så langt ser de på laget ditt
 const TURNS = 1.7;       // sekunder det tar å bli med på laget
+const [STUCK, DIZZY, SLOW] = [5, 2.4, 5]; // sekunder den sitter i nettet, er ør etter et smell, og går sakte etter syre
+const LIMPS = 0.5;       // så mye av farten har den da
+const BLOWN = 1.2;       // sekunder forhenget blafrer etter et smell
 const NEVER = 1e9;
 const NOISY = 0.3;       // så mye kan en venn røre seg mens det snuser
 const SOUNDS = { 'sjimp-klynk': [1.2, 3.5], 'sjimp-klynk2': [1.2, 3.5], 'sjimp-skrik': [1.1, 5], 'sjimp-skrik2': [1.1, 5] }; // hvor høyt, og hvor langt det bærer
@@ -73,6 +77,7 @@ export class Prey extends Squad {
       blind: (bot, at) => { const [a, b] = [curtains.at(bot.x, bot.z), curtains.at(at.x, at.z)]; return a !== b && ((a && a.open < 0.35 && gap(at, bot) > 3) || (b && b.open < 0.35)); },
     });
     this.chapter = chapter;
+    this.webs = [];
     this.places = [
       ...curtains.list.map((nook) => {
         const out = V(SIDES[nook.side][0], 0, SIDES[nook.side][1]);
@@ -151,7 +156,7 @@ export class Prey extends Squad {
     for (const arm of b.chimp.own) arm.foot = null;
     const { at } = this.chapter.board;
     const [x, z] = [[-1.12, -0.05], [1.15, -0.1], [-1.75, 0.3], [1.75, -0.3], [-1.6, -0.6], [1.5, -0.85]][i % 6];
-    Object.assign(b, { state: 'velger', team: false, beast: false, awake: false, spotted: false, secret: false, shown: 0, red: 0, tired: 0, pause: 0, plan: null, known: null, goal: null, nook: null, feeling: null, seat: V(at.x + x, 0, at.z + z), thinks: between(1.2, 5.5), minds: Math.random() < 0.35 + 0.5 * b.who.restless ? 1 : 0, wish: null });
+    Object.assign(b, { state: 'velger', team: false, beast: false, awake: false, spotted: false, secret: false, shown: 0, red: 0, tired: 0, pause: 0, plan: null, known: null, goal: null, nook: null, feeling: null, webbed: 0, dizzy: 0, slow: 0, seat: V(at.x + x, 0, at.z + z), thinks: between(1.2, 5.5), minds: Math.random() < 0.35 + 0.5 * b.who.restless ? 1 : 0, wish: null });
     b.chimp.root.visible = true;
   }
 
@@ -207,12 +212,13 @@ export class Prey extends Squad {
     b.leave();
     b.forget();
     for (const arm of b.chimp.own) arm.foot = null;
-    Object.assign(b, { team: false, awake: false, state: 'leter', plan, wait: between(0.2, away ? 3.5 : 1.6) * (1.3 - b.who.wits * 0.5), beast: false, spotted: false, nerves: 0, feeling: null, shown: 0, peep: between(...PEEPS), breath: CATCH.breath, tired: 0, pause: 0, nook: null, known: null, goal: null, mark: null, sneaks: false });
+    Object.assign(b, { team: false, awake: false, state: 'leter', plan, wait: between(0.2, away ? 3.5 : 1.6) * (1.3 - b.who.wits * 0.5), beast: false, spotted: false, nerves: 0, feeling: null, shown: 0, peep: between(...PEEPS), breath: CATCH.breath, tired: 0, pause: 0, nook: null, known: null, goal: null, mark: null, sneaks: false, webbed: 0, dizzy: 0, slow: 0 });
   }
 
   update(delta) {
     super.update(delta);
     const { head } = this.game;
+    this.recover(delta);
     for (const c of this.chapter.curtains.list) c.shiver = 0;
     for (const b of this.bots) {
       if (b.beast) { b.chimp.root.visible = b.plate.visible = false; continue; } // nå er den et monster, se leteren.js
@@ -326,7 +332,7 @@ export class Prey extends Squad {
   }
 
   // Så fort løper den nå.
-  pace(b) { return this.chapter.plan.run * (b.who.speed / 2.35) ; }
+  pace(b) { return this.chapter.plan.run * (b.who.speed / 2.35) * (b.slow > 0 ? LIMPS : 1); }
 
   settle(b) {
     const { round } = this.chapter;
@@ -384,6 +390,7 @@ export class Prey extends Squad {
 
   // Den legger på sprang.
   bolt(b, risk) {
+    if (b.webbed > 0 || b.dizzy > 0) return; // den kommer seg ingen vei
     const stiff = 0.45 * (1 - b.who.nerve) * Math.random();
     b.former = b.plan;
     b.forget();
@@ -469,10 +476,57 @@ export class Prey extends Squad {
 
   // --- De som er tatt, og nå jakter sammen med deg ---
 
+  // Evnen til et monster traff b: nettet holder den fast, syren gjør den treg, og et smell gjør den ør. Svarer nei når den har det slik fra før.
+  daze(b, what) {
+    if (b.team || b.beast) return false;
+    const how = what === 'nett' ? 'webbed' : what === 'skudd' ? 'slow' : 'dizzy';
+    if (b[how] > 0) return false;
+    b[how] = { webbed: STUCK, slow: SLOW, dizzy: DIZZY }[how];
+    b.shown = Math.max(b.shown, 0.8);
+    if (b.nook && how !== 'slow') this.blow(b.nook);
+    if (!this.net.leads) return true; // hos den som leder, stopper den
+    this.sounds(b, 'sjimp-klynk2');
+    if (how === 'slow') return true;
+    b.former = b.plan;
+    b.forget();
+    Object.assign(b, { state: 'flykter', feeling: 'horror', plan: null, sneaks: false, looks: 0, through: false, trip: between(2, 5), again: 1.2 });
+    b.stop(how === 'webbed' ? 'freeze' : 'cower', b[how], { fear: 1 });
+    return true;
+  }
+
+  // Forhenget blåser til side.
+  blow(nook) { nook.torn = true; nook.blown = BLOWN; }
+
+  recover(delta) {
+    const { list } = this.chapter.curtains;
+    for (const c of list) if (c.blown > 0 && (c.blown -= delta) <= 0) c.torn = this.chapter.seekers.some((s) => s.rip?.nook === c);
+    let used = 0;
+    for (const b of this.bots) {
+      for (const how of ['webbed', 'dizzy', 'slow']) b[how] = Math.max(0, (b[how] ?? 0) - delta);
+      if (!b.webbed || b.beast) continue;
+      const web = (this.webs[used++] ??= this.weave());
+      web.visible = b.chimp.root.visible;
+      web.position.set(b.x, (b.chimp.ground ?? 0) + 0.42 * b.size, b.z);
+      web.scale.setScalar(0.36 * b.size * Math.min(1, 6 * (STUCK - b.webbed) + 0.3, 5 * b.webbed));
+    }
+    for (const web of this.webs.slice(used)) web.visible = false;
+  }
+
+  weave() {
+    const web = throwable('nett');
+    this.chapter.group.add(web);
+    return web;
+  }
+
+  dispose() {
+    for (const web of this.webs) { web.geometry.dispose(); web.material.dispose(); }
+    super.dispose();
+  }
+
   // b ble tatt. Etter et øyeblikk er den en av dine.
   take(b) {
     b.leave();
-    Object.assign(b, { team: true, awake: false, state: 'jakter', feeling: null, plan: null, known: null, goal: null, shown: 0, tired: 0, tries: 0, checked: new Set() });
+    Object.assign(b, { team: true, awake: false, state: 'jakter', feeling: null, plan: null, known: null, goal: null, shown: 0, tired: 0, tries: 0, webbed: 0, dizzy: 0, slow: 0, checked: new Set() });
     b.stop('turned', TURNS);
     this.flash(b, 1.6);
   }
