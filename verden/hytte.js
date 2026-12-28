@@ -1,10 +1,11 @@
 // Byggingen i den store jungelen. Man kan bygge overalt, også oppe i trærne: delene klikker på plass i et rutenett av fliser på to meter,
 // og hver del må bæres av bakken, et tre eller andre deler. Fargen viser hvor godt den står, og mister den støtten, raser den.
 // A (F på skjerm) tar fram byggetavla. Høyre avtrekker setter ned, venstre tar bort og gir tilbake alt den kostet, og X (G) snur.
+import { inFront } from './forrest.js';
 import { notches } from './tastatur.js';
 import * as THREE from 'three';
 import { PART, PARTS, SHAPES } from './byggedeler.js';
-import { Board } from './byggetavle.js';
+import { Board, COLS } from './byggetavle.js';
 import { rich } from './dagslys.js';
 import { owns } from './oppgaver.js';
 import { Pile, gritMany } from './ruinlys.js';
@@ -20,6 +21,7 @@ const LEVELS = 24;       // høydene man kan bygge i, en meter mellom hver
 const [LOW, HIGH] = [5, 71]; // rutene man kan bygge i, begge veier
 const TALL = 2;          // så mange høyder er en vegg
 const MOST = 420;        // så mange deler er det plass til
+const [NIGH, LOOKS] = [1.4, 5]; // på skjerm: så nær og så langt unna settes delene, i meter
 const REACH = 9;         // så langt unna kan du bygge
 const RISE = 0.22;       // sekunder en ny del bruker på å komme på plass
 const PACE = 0.2;        // sekunder mellom delene når du holder knappen inne
@@ -368,7 +370,7 @@ export class Hut {
   }
 
   // Trampolinene man har bygget. Soppene er stammer på kartet og kommer med derfra.
-  get springs() { return [...this.parts.values()].filter((p) => p[0] === 'sprett').map((p) => p.held[0][1]); }
+  get springs() { return [...this.parts.values()].filter((p) => p[0] === 'sprett' || p[0] === 'sopp').map((p) => p.held[0][1]); }
 
   // Alt rives, og basen er slik den var da du begynte.
   rebuild(first) {
@@ -537,6 +539,14 @@ export class Hut {
     return [x, y + { gulv: 0, hjorne: 1, kant: part[0] === 'rekkverk' ? 0.3 : 0.9, flis: 0.35 }[PART[part[0]].at], z];
   }
 
+  // På skjerm: stedet midt i bildet, der blikket treffer noe du har bygget eller bakken.
+  looked(from, way) {
+    const hit = this.crossed(from, way, REACH);
+    let far = Math.max(NIGH, hit ? hit.far - 0.2 : LOOKS);
+    for (let d = NIGH; d < far; d += 0.15) if (from.y + way.y * d < this.bane.groundAt(from.x + way.x * d, from.z + way.z * d)) { far = d; break; }
+    return from.clone().addScaledVector(way, far);
+  }
+
   // Den ledige plassen som er nærmest det du peker på.
   aimed(from, way) {
     const { kind, at } = PARTS[this.chosen];
@@ -547,10 +557,17 @@ export class Hut {
     const high = { gulv: 0, hjorne: 1, kant: kind === 'rekkverk' ? 0.3 : 0.9, flis: 0.35 }[at];
     const [k0, k1] = [Math.max(0, Math.floor(from.y - 1 - REACH)), Math.min(LEVELS - 1, Math.ceil(from.y - 1 + REACH))];
     const list = [];
+    const goal = this.game.inVR ? null : this.looked(from, way);
+    const [close, joined] = goal ? [0.5, 0.45] : [0.09, 0.09];
     for (let k = k0; k <= k1; k++) for (let j = cj - r; j <= cj + r + 1; j++) for (let i = ci - r; i <= ci + r + 1; i++) for (const d of at === 'kant' ? [0, 1] : [at === 'hjorne' || likeOf(kind) === 'gulv' ? 0 : facing]) {
       const half = at === 'gulv' || at === 'flis';
       const [dx, dy, dz] = [(i + (half || (at === 'kant' && !d) ? 0.5 : 0)) * T - from.x, levelOf(k) + high - from.y, (j + (half || (at === 'kant' && d) ? 0.5 : 0)) * T - from.z];
       const far = Math.hypot(dx, dy, dz);
+      if (goal) {
+        const off = Math.hypot(from.x + dx - goal.x, from.y + dy - goal.y, from.z + dz - goal.z);
+        if (off < 2.6 && far > 0.5) list.push([off, [kind, i, j, k, d]]);
+        continue;
+      }
       if (far > REACH || far < 0.5) continue;
       const along = (dx * way.x + dy * way.y + dz * way.z) / far;
       if (along < 0.86) continue;
@@ -561,10 +578,10 @@ export class Hut {
     // Det som henger sammen med noe du har bygget, vinner over det som står alene, når de er omtrent like nære.
     let best = null;
     for (const [score, part] of list.slice(0, 60)) {
-      if (best && score > best.score + 0.09) break;
+      if (best && score > best.score + close) break;
       const power = this.fits(part);
       if (!power) continue;
-      const near = this.touches(part) ? 0.09 : 0;
+      const near = this.touches(part) ? joined : 0;
       if (!best || score - near < best.score - best.near) best = { part: Object.assign(part, { power }), score, near };
     }
     return best?.part ?? null;
@@ -657,6 +674,18 @@ export class Hut {
     this.choose(n);
   }
 
+  // Opp og ned på styrekrysset: samme plass i raden over eller under, slik delene ligger på tavla.
+  row(by) {
+    const list = this.board.shown ?? [], at = list.indexOf(this.chosen), next = list[at + by * COLS];
+    if (next !== undefined) this.choose(next); else if (at >= 0 && by > 0 && at < list.length - 1 && Math.floor(at / COLS) < Math.floor((list.length - 1) / COLS)) this.choose(list.at(-1));
+  }
+
+  // Neste fane på tavla.
+  nextTab() {
+    const tabs = this.board.tabs.map((t) => t.key);
+    this.turnTo(tabs[(tabs.indexOf(PARTS[this.chosen].tab) + 1) % tabs.length]);
+  }
+
   spin() {
     this.twist = (this.twist + 1) % 4;
     this.spot = null;
@@ -670,10 +699,12 @@ export class Hut {
     if (on === this.on) return;
     this.on = on;
     this.board.mesh.visible = on;
+    if (!this.game.inVR) inFront(this.board.mesh, this.game); // ellers skjuler bladene du står i, boka
+    this.ghost.material.depthTest = this.game.inVR; // og skissen
     this.ghost.visible = this.beam.visible = false;
     if (on) {
       this.drawBoard();
-      if (!this.taught) { this.taught = true; this.game.say(this.game.inVR ? 'Touch a part to pick it.\nRight trigger: place. Left: remove.' : 'Scroll to pick a part.\nClick: place. R: remove.', 6); }
+      if (!this.taught) { this.taught = true; this.game.say(this.game.inVR ? 'Touch a part to pick it.\nRight trigger: place. Left: remove.' : 'Scroll to pick a part.\nTab: next page. Click: place.', 6); }
     }
     this.game.sound?.once('knapp');
   }

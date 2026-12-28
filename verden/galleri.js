@@ -171,7 +171,7 @@ export function gallery(bays, stone, uBreak) {
           c = mix(c, vec3(0.08, 0.9, 0.75) * (0.12 + 0.9 * step(0.9, fract(vWorld.y * 14.0))), smoothstep(-0.12, 0.08, gone));
         }
         c = mix(c, uFogColour * 0.05, fogAmount(distance(vWorld, cameraPosition)));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vWorld, vec3(0.05 + 0.1 * uLevels.w)), 1.0);
         #include <colorspace_fragment>
       }`,
   }));

@@ -2,6 +2,7 @@
 // og roper og peker når de ser den. Monstrene ser dem også. De løper, gjemmer seg eller blir tatt, og er med igjen på neste etasje.
 import * as THREE from 'three';
 import { cellIndex } from './bane.js';
+import { along, fill } from './flokk.js';
 import { centre, shuffled } from './ganger.js';
 import { Bot, Squad, between, gap } from './medspillere.js';
 
@@ -12,6 +13,8 @@ const FINDS = 9;         // så langt unna kjenner de igjen portalen
 const SPIES = 7.5;        // og så langt ser de et monster
 const HOLD = 0.4;        // så langt inn bak forhenget står de
 const TAKEN = 1.2;       // sekunder monsteret står igjen etter at det tok en av dem
+// Det vennene dine kan her: Bo stiller seg i veien for monsteret som er etter deg, Kiki lokker det med seg, og Pip hacker seg fram til hvor portalen er.
+const HELPS = [{ far: 6, near: 1.5, stun: 3.5, again: [22, 30] }, { far: 9, again: [18, 26] }, { first: [9, 14], again: [22, 32] }];
 const SPARED = 14;        // og så lenge etterpå bryr det seg bare om deg
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -26,7 +29,7 @@ export class Explorers extends Squad {
   constructor(chapter) {
     const { game, bane, group, curtains } = chapter;
     if (chapter.floor === 1) crew = null;
-    super(game, group, { count: COUNT, names: crew, door: centre(bane.den), Kind: Explorer,
+    super(game, group, { count: COUNT, names: crew && fill(crew, Math.max(COUNT, along().length)), door: centre(bane.den), Kind: Explorer,
       blind: (bot, at) => { const [a, b] = [curtains.at(bot.x, bot.z), curtains.at(at.x, at.z)]; return a !== b && ((a && a.open < 0.35 && gap(at, bot) > 3) || (b && b.open < 0.35)); } });
     crew = this.coming.map((p) => p.name);
     this.chapter = chapter;
@@ -81,6 +84,7 @@ export class Explorers extends Squad {
     if (b.pause > 0) return null;
     b.wait -= delta;
     const { head } = this.game;
+    if (b.who.pal !== undefined) { const wish = this.aid(b, delta); if (wish) return wish; if (b.pause > 0) return null; }
     if (this.fear(b, delta)) return null;
     if (b.state === 'flykter') return this.run(b, delta);
     if (b.state === 'gjemt') return this.hide(b);
@@ -117,6 +121,50 @@ export class Explorers extends Squad {
     }
     if (!b.goal) return far > 3.4 ? { x: head.x, z: head.z, close: 2.2, speed: 1.6 } : null;
     return { x: b.goal.x, z: b.goal.z, close: 0.5, speed: 1.65 + 0.5 * b.who.restless };
+  }
+
+  // Monsteret som er etter deg akkurat nå.
+  chaser(reach) { const { head } = this.game; return this.dangers.filter((m) => !m.prey && !m.twin && m.hunter.state === 'jager' && m.hunter.stun <= 0 && gap(m.hunter, head) < reach).sort((p, q) => gap(p.hunter, head) - gap(q.hunter, head))[0]; }
+
+  // Hjelpen fra en av vennene dine. Svarer med dit den skal, eller null.
+  aid(b, delta) {
+    const how = HELPS[b.who.pal];
+    const { head } = this.game;
+    b.ready = (b.ready ?? (how.first ? between(...how.first) : 2)) - delta;
+    if (b.saves) {
+      const { m, time } = b.saves;
+      b.saves.time += delta;
+      const { hunter } = m;
+      if (time > 4 || hunter.stun > 0 || m.sunk > 0.5 || m.away > 0) { b.saves = null; return null; }
+      if (gap(b, hunter) > how.near) return { x: hunter.x, z: hunter.z, close: how.near * 0.9, speed: 4.2 };
+      hunter.stun = Math.max(hunter.stun, how.stun);
+      m.shaking = true;
+      this.game.spark?.(V((b.x + hunter.x) / 2, 1, (b.z + hunter.z) / 2), 24);
+      b.saves = null;
+      b.stop('beat', 1.6);
+      return null;
+    }
+    if (b.ready > 0 || b.state === 'gjemt') return null;
+    if (b.who.pal === 2) {
+      const { exit } = this.chapter;
+      if (this.found || b.state !== 'leter' || gap(b, head) > 6 || !b.sees(head, 7)) return null;
+      // Han peker dit du må gå først, ikke rett gjennom veggen.
+      b.ready = between(...how.again);
+      const steps = this.steps(exit);
+      const first = this.cells.filter(({ i, at }) => steps[i] >= 0 && gap(at, head) < 5 && !this.bane.wallsBetween(head.x, head.z, at.x, at.z)).sort((p, q) => steps[p.i] - steps[q.i])[0]?.at;
+      if (!first) return null;
+      b.says('This way! I think.', 'kom');
+      b.stop('point', 2.2, { to: V(first.x, 1, first.z), said: true });
+      b.goal = first;
+      return null;
+    }
+    const m = this.chaser(how.far);
+    if (!m || gap(b, m.hunter) > how.far + 3 || this.bane.wallsBetween(b.x, b.z, m.hunter.x, m.hunter.z)) return null;
+    b.ready = between(...how.again);
+    if (b.who.pal === 0) { b.says('Get behind me!', 'redd'); b.saves = { m, time: 0 }; b.feeling = 'brave'; Object.assign(b, { state: 'leter', plan: null }); return null; }
+    b.says('Catch me!', 'kom');
+    this.lure(m, b);
+    return null;
   }
 
   waitThere(b, delta, exit, far, head) {
@@ -227,7 +275,7 @@ export class Explorers extends Squad {
         Object.assign(prey.at, { x: b.x, z: b.z, hidden: b.safe || b.state === 'ute', running: b.pace > 1.8 });
         prey.eye.set(b.x, b.chimp.ground + 0.62 * b.size, b.z);
         // Kommer du i veien, er det deg det går etter.
-        const you = gap(hunter, head) < Math.max(gap(hunter, b), 5) && gap(hunter, head) < 9 && !this.bane.wallsBetween(hunter.x, hunter.z, head.x, head.z);
+        const you = !(b.who.pal === 1 && this.clock - prey.since < 5) && gap(hunter, head) < Math.max(gap(hunter, b), 5) && gap(hunter, head) < 9 && !this.bane.wallsBetween(hunter.x, hunter.z, head.x, head.z);
         if (hunter.state !== 'jager' || you || b.state === 'ute' || m.sunk > 0) { m.prey = null; m.fed = SPARED; }
         continue;
       }
@@ -235,13 +283,19 @@ export class Explorers extends Squad {
       if (m.fed > 0 || hunter.stalks || hunter.state !== 'lusker' || m.sunk > 0 || m.away > 0 || hunter.wait > 0 || hunter.stun > 0) continue;
       for (const b of this.left) {
         if (b.safe || !hunter.sees({ x: b.x, z: b.z, running: b.pace > 1.8 })) continue;
-        m.prey = { mate: b, at: { x: b.x, z: b.z, running: true, hidden: false, sheltered: false, lifted: false }, eye: V(b.x, 0.62, b.z), hit: () => this.take(b, m) };
-        Object.assign(hunter, { state: 'jager', lost: 0, goal: { x: b.x, z: b.z } });
-        m.voice.once('knurr', 1);
-        if (b.state !== 'flykter') this.bolt(b, hunter, between(0.1, 0.4));
+        this.lure(m, b);
         break;
       }
     }
+  }
+
+  // Monsteret går etter b i stedet.
+  lure(m, b) {
+    const { hunter } = m;
+    m.prey = { mate: b, at: { x: b.x, z: b.z, running: true, hidden: false, sheltered: false, lifted: false }, eye: V(b.x, 0.62, b.z), since: this.clock, hit: () => this.take(b, m) };
+    Object.assign(hunter, { state: 'jager', lost: 0, goal: { x: b.x, z: b.z } });
+    m.voice.once('knurr', 1);
+    if (b.state !== 'flykter') this.bolt(b, hunter, between(0.1, 0.4));
   }
 
   take(b, m) {

@@ -8,6 +8,7 @@ import { clock, giveBack, setAside } from './moduser.js';
 import { livesOf, rules } from './nivaa.js';
 import { SKILLS } from '../monstre/evner.js';
 import { sameJson } from './samme.js';
+import { Race } from './rekordjakt.js';
 import { enter, openList } from './toppliste.js';
 import { Team } from './lagkamerater.js';
 import { Meal } from '../monstre/sluk.js';
@@ -27,7 +28,8 @@ const CROWD = [2, 3, 3, 4]; // så mange kan være oppe samtidig i de første b�
 const DOUBLE = 2;        // fra denne bølgen kan to angripe samtidig
 const TRIPLE = 8;        // og fra denne tre
 const STEADY = 2;        // fra denne bølgen fullfører de tunge slagene, også når du treffer dem. Da må du gå unna
-const TRICKY = 4;        // og fra denne har de vanlige fiendene flere slag å velge mellom
+const TRICKY = 4;        // og fra denne har de vanlige fiendene flere slag å velge mellom, først sjelden
+const ALWAYS = 9;        // og fra denne hele tiden
 const HARD = 10;         // men den første bossen kan stoppes med sverdet
 const GATE = { x: 16, y: 23 };   // portalen tilbake til lobbyen
 const MORE = 1.5;        // så mange flere fiender er det fordi du har to med deg
@@ -77,7 +79,7 @@ export const dangerOf = (wave) => Math.min(2.5, 0.2 + 0.2 * (wave - 1));
 // firm er hvor mye mer som skal til før de mister balansen, og hvor mye kortere de står åpne. Se monstre/flokk.js.
 export function paceOf(wave) {
   const k = Math.min(1, (wave - 1) / 7);
-  return { windup: 0.95 - 0.27 * k, pause: 0.45 - 0.3 * k, together: 1 + (wave >= DOUBLE) + (wave >= TRIPLE), firm: 1 + 0.9 * k, tricks: wave >= TRICKY, steady: wave < STEADY || (wave % BOSS === 0 && wave < HARD) ? 0 : 1 };
+  return { windup: 0.95 - 0.27 * k, pause: 0.45 - 0.3 * k, together: 1 + (wave >= DOUBLE) + (wave >= TRIPLE), firm: 1 + 0.9 * k, tricks: wave < TRICKY ? 0 : Math.min(1, 0.25 + 0.75 * (wave - TRICKY) / (ALWAYS - TRICKY)), steady: wave < STEADY || (wave % BOSS === 0 && wave < HARD) ? 0 : 1 };
 }
 
 // Hvem som er sjefen på denne bølgen. bodies er kroppene som er hentet. Mangler den, kommer skytteren.
@@ -213,6 +215,7 @@ export class Gladiator {
     // Det du hadde med deg fra resten av spillet, får du tilbake når du går herfra. Her begynner alle likt.
     setAside(quest);
     this.board = standBoard(quest);
+    this.race = new Race(game, game.world.group, 'gladiator', { value: (r) => r.felled ?? 0 });
     const water = bane.things.find((t) => t.type === 'sverd');
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
     this.kinds = new Set(FIRSTS);
@@ -264,6 +267,7 @@ export class Gladiator {
     this.net.dispose();
     for (const o of Object.values(this.giants)) o.dispose();
     this.team.dispose();
+    this.race.dispose();
     this.score();
     this.list();
     giveBack(this.quest);
@@ -294,6 +298,7 @@ export class Gladiator {
     const { game } = this;
     this.wait -= delta;
     const { state } = this;
+    this.race.race(delta, ['slag', 'pause', 'premie'].includes(state) && !game.scare, this.felled, { team: this.net.company });
     this.team.apart(this.net.company);
     this.team.update(delta);
     this.meal.update(delta, state === 'slag');

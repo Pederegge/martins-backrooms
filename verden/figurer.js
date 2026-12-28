@@ -2,8 +2,8 @@
 // Du velger i garderoben (garderobe.js), ved portalene og i rommet bak speilet. Alle tre bruker det som står her.
 //
 // En figur er låst til du har møtt den. Monstrene møter du når de jager deg eller når du slår dem, og vennene når du har funnet dem i historien.
-// I historien er du alltid deg selv.
-import { ADMIN } from './familie.js';
+// Apen din, med klærne og fargene, er den samme overalt. De andre figurene kan du bare være der det er en del av leken, se PLACES.
+import { staff } from './familie.js';
 import { onFresh } from './friskt.js';
 import { note, noted } from './funn.js';
 import { anyLocked } from './laaser.js';
@@ -25,7 +25,7 @@ const ROARS = 5;                   // sekunder mellom hvert rop
 const NAMES = { blaa: 'ACE', r3: 'SUNNY', r4: 'MOSS', anime: 'ZIP', baby: 'BEAN', loeve: 'DUKE', natt: 'PIXEL', stjerne: 'NOVA', kiki: 'KIKI', bo: 'BO', pip: 'PIP' };
 
 // Hvor du finner dem som er låst.
-const FOUND = { kiki: 'Finish the story', bo: 'Reach the arena', pip: 'Get off the island' };
+const FOUND = { kiki: 'Story: finish it', bo: 'Story: reach the arena', pip: 'Story: get off the island' };
 const THERE = {
   vanlig: 'The yellow halls', liten: 'Gladiator', stor: 'The yellow halls', sag: 'The yellow halls', kriger: 'The arena', skjold: 'The arena', kryper: 'The spaceship', hornet: 'The spaceship',
   spytter: 'Gladiator', kjempe: 'Gladiator', mutant: 'Gladiator', sagmann: 'Gladiator, wave 6', vakt: 'The island', titan: 'The ruined city', bamsejeger: 'The crooked houses',
@@ -48,11 +48,23 @@ export const giftOf = (id) => powerOf(id)?.name ?? ({ [FAST.speed]: 'FAST' })[bo
 
 export const FIGURES = [
   ...[...APES, ...PALS].map((id) => ({ id, name: NAMES[id], side: 'good', pal: PALS.includes(id) })),
-  ...[...MONSTERS, ['bamsejeger', 'ROTTEN TEDDY']].map(([id, name]) => ({ id, name, side: 'bad' })),
+  ...MONSTERS.map(([id, name]) => ({ id, name, side: 'bad' })),
 ];
 const figureOf = (id) => FIGURES.find((f) => f.id === id);
 
-// Modusene der du kan være en ape du har valgt, og de der du kan være et monster. Monsteret følger med deg i hele lobbyen og i jungelen også.
+// Stedene der du kan være noen andre enn apen din. bad er monstrene som er med, og uten den er alle med.
+// I Gun Ape PvP er det et lite knippe, så det er lett å se hvem som er hvem. Be the monster har sin egen tavle, og i garderoben kan du prøve dem.
+const PLACES = {
+  duell: { bad: ['sagmann', 'mutant', 'stor', 'kriger', 'kryper', 'hornet', 'golemboss', 'bamseboss'] },
+  sandbox: {},
+};
+const canBe = (id, key) => {
+  const place = PLACES[key];
+  const f = figureOf(id);
+  return Boolean(place && f) && (f.side === 'good' ? f.pal || id === homeApe() : !place.bad || place.bad.includes(id));
+};
+
+// Med bryteren bak speilet på følger figuren med i disse modusene, i hele lobbyen og i jungelen.
 // I Be a thing er du en ting. I Gun Ape PvP er figuren bare utseende: alle er like store, like raske og tåler det samme, og ingen har evner. I historien er du alltid apen din, men valget står til du er tilbake.
 const GAMES = { good: ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt', 'sandbox'], bad: ['monsteret', 'duell', 'gladiator', 'overlev', 'kokos', 'uendelig', 'bossjakt', 'sandbox'] };
 const BUSY = ['jungel', 'krone', 'overlev']; // her er A opptatt med noe annet, så evnen er på trykk på venstre stikke, eller B på skjerm
@@ -68,8 +80,8 @@ export function met(id) {
   if (!pal) return Boolean(side);
   return wasHome() || noted(`venn-${NAMES[id][0]}${NAMES[id].slice(1).toLowerCase()}`) || (id === 'pip' && hasPlace('kopiene')) || (id === 'bo' && hasPlace('arena'));
 }
-export const isFree = (id) => ADMIN || met(id); // admin kan være alle
-export const hintOf = (id) => FOUND[id] ?? THERE[id] ?? 'Boss rush';
+export const isFree = (id) => staff() || met(id); // med bryteren bak speilet på er alle åpne
+export const hintOf = (id) => FOUND[id] ?? `Meet it: ${THERE[id] ?? 'Boss rush'}`;
 
 const news = []; // de du har møtt siden sist det ble sagt
 
@@ -97,7 +109,7 @@ function keep() { try { localStorage.setItem(STORE, JSON.stringify(mine)); } cat
 const listeners = new Set();
 // f kalles når noe er valgt eller låst opp, og når bildene er kommet. Svarer med det som melder den av igjen.
 export function onChange(f) { listeners.add(f); return () => listeners.delete(f); }
-function changed() { for (const f of listeners) f(); }
+export function changed() { for (const f of listeners) f(); }
 onFresh(() => { mine = null; changed(); });
 
 export const chosen = () => (read().bad ? mine.beast : chosenPal() ?? homeApe());
@@ -111,10 +123,10 @@ export function wishFor(id) {
   keep();
 }
 
-// Svarer nei når figuren er låst. free er rommet bak speilet, der alt er åpent.
-export function choose(game, id, { free = false } = {}) {
+// Svarer nei når figuren er låst.
+export function choose(game, id) {
   const f = figureOf(id);
-  if (!f || !(free || isFree(id))) return false;
+  if (!f || !isFree(id)) return false;
   read();
   if (f.side === 'bad') Object.assign(mine, { bad: true, beast: id });
   else {
@@ -129,7 +141,11 @@ export function choose(game, id, { free = false } = {}) {
 }
 
 // Figurene som kan spilles i en modus, slik portalene viser dem.
-export const choicesFor = (key) => FIGURES.filter((f) => GAMES[f.side].includes(key)).map((f) => ({ id: f.id, name: f.name, side: f.side, open: isFree(f.id), hint: hintOf(f.id), gift: key === 'duell' ? '' : giftOf(f.id) }));
+export function choicesFor(key) {
+  const list = staff() && GAMES.bad.includes(key) && key !== 'monsteret' ? FIGURES : FIGURES.filter((f) => canBe(f.id, key));
+  return list.map((f) => ({ id: f.id, name: f.name, side: f.side, open: isFree(f.id), hint: hintOf(f.id), gift: key === 'duell' ? '' : giftOf(f.id) }));
+}
+
 
 // --- Bildene ---
 
@@ -144,7 +160,7 @@ export function paint(pen, id, x, y, size, { open = isFree(id) } = {}) {
   const f = figureOf(id);
   if (!f) return false;
   const i = f.side === 'bad' ? SHOWN.indexOf(`monster-${id}`) : (f.pal ? PALS : APES).indexOf(id);
-  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-12.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper.webp'), 256, 3] : [picture('../monstre/figurer/aper.webp'), 256, 4];
+  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-13.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper.webp'), 256, 3] : [picture('../monstre/figurer/aper.webp'), 256, 4];
   if (i < 0 || !image.complete || !image.naturalWidth) return false;
   const from = [(i % across) * cell, Math.floor(i / across) * cell, cell, cell];
   if (open) { pen.drawImage(image, ...from, x, y, size, size); return true; }
@@ -169,15 +185,17 @@ export class Cast {
   get here() {
     const { game: { bane, quest, journey } } = this;
     const none = { good: false, bad: false };
+    const free = staff();
     if (!bane || !quest || quest.single || quest.opening || quest.finale) return none;
     const { key } = bane;
-    if (quest.lobby) { const at = quest.lobby.where(); return { good: at !== 'ute', bad: at !== 'ute' }; }
-    if (OPEN_AIR.includes(key)) { const free = wasHome() && !quest.chapter?.story && !journey?.target.home; return { good: free, bad: free }; }
+    if (quest.lobby) { const at = free ? quest.lobby.where() !== 'ute' : Boolean(quest.lobby.wardrobe?.inside); return { good: at, bad: at }; }
+    if (!free) return { good: Boolean(PLACES[key]), bad: canBe(read().beast, key) };
+    if (OPEN_AIR.includes(key)) { const home = wasHome() && !quest.chapter?.story && !journey?.target.home; return { good: home, bad: home }; }
     return { good: GAMES.good.includes(key), bad: key !== 'monsteret' && GAMES.bad.includes(key) }; // i Be the monster bestemmer modusen selv når du er monster
   }
 
   // Før kroppen din hentes på et nytt kart, så den riktige hentes med en gang. target er stedet du er på vei til.
-  before(key, target) { allowPal(GAMES.good.includes(key) || (key === 'martins-kart' && !target?.film && !isNew())); }
+  before(key, target) { allowPal(staff() ? GAMES.good.includes(key) || (key === 'martins-kart' && !target?.film && !isNew()) : Boolean(PLACES[key])); }
 
   // Hva kroppen din kan akkurat nå.
   get body() {
@@ -197,6 +215,10 @@ export class Cast {
       this.wore = beast;
       game.dress(beast).catch((error) => { console.warn(beast, error); this.wore = null; });
     }
+    // Kom du ut av garderoben som en annen, er du deg selv igjen.
+    const tried = Boolean(game.quest?.lobby) && at.good && Boolean(beast || chosenPal());
+    if (this.tried && !tried && !this.warned && game.quest?.lobby && chosen() !== homeApe()) { this.warned = true; tell(`${figureOf(chosen()).name} waits\nin the wardrobe.`); }
+    this.tried = tried;
     if (this.on && !beast) this.powers.stop();
     this.on = Boolean(beast);
     allowPal(at.good);

@@ -9,6 +9,7 @@ import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
 import { launcher, pistol, tinted } from './duellanter.js';
 import { SHAPES } from './duellting.js';
 import { nut } from './kokos.js';
+import { whole } from './maskingevaer.js';
 import { NAMES } from './rom.js';
 import { Pile } from './ruinlys.js';
 import { padShape } from './sofakrok.js';
@@ -57,6 +58,7 @@ const THINGS = [
   { name: 'stein', build: () => throwable('stein') },
   { name: 'nett', build: () => throwable('nett') },
   { name: 'monsterspyd', build: () => throwable('spyd') },
+  { name: 'nøttesprøyte', grip: PISTOL, ...plain(() => shape(whole)) },
 ];
 const CODE = Object.fromEntries(THINGS.map(({ name }, i) => [name, i]));
 const THROWN = { nuts: 'kokosnøtt', pines: 'ananas', spears: 'kastespyd' };
@@ -71,7 +73,7 @@ function blade({ look, lit }) {
 // --- Det du holder ---
 
 // Alt du har i hendene nå. Hver er [slag, tingen, side, extra].
-function* carried(game) {
+export function* carried(game) {
   const { quest, inVR } = game;
   const { chapter, lobby, smash } = quest ?? {};
   const arms = chapter?.arms;
@@ -83,6 +85,7 @@ function* carried(game) {
   if (loose?.held) yield ['spyd', loose.held.hold, loose.side];
   for (const b of [bow, chapter?.archery?.bow]) if (b?.owned) yield ['bue', b.root, 'L'];
   for (const b of [tube, arms?.rockets]) if (b?.owned) yield ['bazooka', b.root, 'R'];
+  if (arms?.gat?.owned) yield ['nøttesprøyte', arms.gat.root, 'R'];
   // Det som kastes. På skjerm ligger det klart foran deg.
   for (const t of [chapter?.throwing, smash?.throwing]) for (const [side, mesh] of Object.entries(t?.held ?? {})) if (mesh) yield [t.sound === 'kokos' ? 'kokosnøtt' : 'steinting', mesh, side];
   const { throws } = chapter ?? {};

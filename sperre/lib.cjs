@@ -3,7 +3,7 @@
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(process.env.ROOT || path.join(__dirname, '..'));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.glb': 'model/gltf-binary', '.png': 'image/png', '.woff2': 'font/woff2', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.flac': 'audio/flac', '.glb': 'model/gltf-binary', '.png': 'image/png', '.woff2': 'font/woff2', '.css': 'text/css' };
 const MARK = "const game = new HuntGame($('view'));";
 function serve() {
   return new Promise((ok) => {
@@ -50,7 +50,7 @@ async function open({ map, over, save, fresh, health, mode, seed = 1, vr, w = 96
       await page.evaluate((code) => { for (const type of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true })); }, `Digit${i + 1}`);
     },
     // Venter på startmenyen og begynner en ny tur.
-    begin: async (level = 'MEDIUM') => { await s.run(15, { until: 'game.starts?.open' }); await s.pick('START NEW GAME'); await s.pick(level); await s.run(4, { until: '!game.quest.finale?.titled' }); },
+    begin: async (level = 'MEDIUM') => { await s.run(15, { until: 'game.starts?.open' }); await s.pick(await s.ev(() => ['START THE STORY', 'START NEW GAME'].find((name) => T.game.starts.list.some((l) => l.name === name)))); await s.pick(level); await s.run(4, { until: '!game.quest.finale?.titled' }); },
     // Tegner bildet slik det er nå, og lagrer det.
     shot: async (file) => { const url = await page.evaluate(() => T.draw()); fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64')); },
     close: async () => { await browser.close(); server.close(); } };

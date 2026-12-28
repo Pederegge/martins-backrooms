@@ -6,6 +6,9 @@ import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
+import { along, fill } from './flokk.js';
+import { FRIENDS } from './apeliv.js';
+import { talk } from './venneprat.js';
 import { mouthOf } from '../monstre/liv.js';
 import { Hunter } from '../monstre/jeger.js';
 import { chosenApe } from '../monstre/valgt.js';
@@ -21,6 +24,14 @@ export const PLAYERS = [
   { name: 'Rumba', ape: 'mandrill', size: 1.1, nerve: 0.95, wits: 0.35, restless: 0.6, react: 0.45, speed: 2.2, likes: { beat: 5 } },
   { name: 'Saki', ape: 'saki', size: 0.96, nerve: 0.65, wits: 0.65, restless: 0.35, react: 0.28, speed: 2.5, likes: { hop: 2, beat: 1.3 } },
 ];
+
+// Vennene dine, når de er med, se flokk.js. pal er nummeret deres i FRIENDS i apeliv.js. Bo er modig og treg, Kiki er rask og kan ikke stå stille, og Pip er redd og lur.
+export const PALS = [
+  { ape: 'bo', nerve: 1, wits: 0.6, restless: 0.2, react: 0.45, speed: 2.3 },
+  { ape: 'kiki', nerve: 0.85, wits: 0.6, restless: 0.95, react: 0.24, speed: 2.9 },
+  { ape: 'pip', nerve: 0.25, wits: 0.95, restless: 0.4, react: 0.26, speed: 2.4 },
+].map((p, pal) => ({ ...FRIENDS[pal], ...p, id: pal, pal }));
+const known = (name) => PLAYERS.find((p) => p.name === name) ?? PALS.find((p) => p.name === name);
 
 const TAG = [2, 9];        // navnet synes fra så nær til så langt unna, i meter
 const SIDE = 1.25;         // så langt til hver side ser de, i radianer fra dit hodet peker
@@ -72,7 +83,7 @@ export function outlined(mate, on) {
 
 export class Bot extends Mate {
   constructor(squad, file, who, at) {
-    super(file, squad.light, squad.group, squad.place, { ...at, who: null, size: who.size, sound: squad.game.sound });
+    super(file, squad.light, squad.group, squad.place, { ...at, who: who.pal === undefined ? null : who, size: who.size, sound: squad.game.sound });
     this.who = { id: -1, ...who };
     this.squad = squad;
     this.chimp.figure.uniforms.uMouth.value = mouthOf(who.ape);
@@ -83,6 +94,9 @@ export class Bot extends Mate {
   }
 
   get name() { return this.who.name; }
+
+  // En av vennene dine sier noe. De andre snakker ikke.
+  says(text, what) { if (this.who.pal !== undefined) talk(this.squad.game, this, text, what); }
   get head() { return V(this.x, this.chimp.ground + 0.72 * this.size, this.z); }
 
   // Ser den dette stedet? Den ser ikke bak seg og ikke gjennom vegger. blind er steder som skjuler mer, som et forheng.
@@ -297,7 +311,8 @@ export class Squad {
     game.sound.prepare?.('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'gjennom', 'pesing', 'steg', 'kokos');
     // Aldri samme ape som du har valgt.
     const free = PLAYERS.filter((p) => all || p.ape !== chosenApe()).map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
-    this.coming = names ? names.map((name) => PLAYERS.find((p) => p.name === name)) : free.slice(0, count);
+    // Har du bedt med noen av vennene, tar de plassen til like mange av de andre.
+    this.coming = (names ?? fill(free.map((p) => p.name), Math.max(count, along().length))).map(known);
     this.fetch();
   }
 
@@ -318,7 +333,7 @@ export class Squad {
     const next = this.waiting?.shift();
     if (!next) return null;
     const [file, who] = next;
-    const bot = new this.Kind(this, file, who, this.spawn());
+    const bot = new this.Kind(this, file, who, this.spawn(who));
     bot.file = next;
     this.game.cold = true;
     bot.join();
@@ -347,12 +362,24 @@ export class Squad {
       if (this.bots.some((b) => b.name === name)) continue;
       const i = this.waiting?.findIndex(([, who]) => who.name === name) ?? -1;
       if (i >= 0) { this.waiting.unshift(...this.waiting.splice(i, 1)); return this.admit(); }
-      const who = PLAYERS.find((p) => p.name === name);
+      const who = known(name);
       if (!who || this.called.has(name)) continue;
       this.called.add(name);
       loadApes(who.ape).then((file) => { if (!this.gone) (this.waiting ??= []).push([file, who]); }, () => { setTimeout(() => this.called.delete(name), 5000); });
     }
     return null;
+  }
+
+  // Vennene dine kommer og går mens du er her, i jungelen. ids er de som skal være med nå.
+  gather(ids) {
+    for (const b of [...this.bots]) if (b.who.pal !== undefined && !ids.includes(b.who.pal)) { this.flash(b, 1.4); b.dispose(); }
+    for (const id of ids) {
+      const { name } = PALS[id];
+      if (this.bots.some((b) => b.who.pal === id) || this.waiting?.some(([, who]) => who.pal === id) || this.called.has(name) || !this.fetched) continue;
+      this.called.add(name);
+      loadApes(PALS[id].ape).then((file) => { this.called.delete(name); if (!this.gone) (this.waiting ??= []).unshift([file, PALS[id]]); }, () => { setTimeout(() => this.called.delete(name), 5000); });
+    }
+    if (this.waiting) this.waiting = this.waiting.filter(([, who]) => who.pal === undefined || ids.includes(who.pal));
   }
 
   // Et ledig sted ved inngangen.

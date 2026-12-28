@@ -19,5 +19,15 @@ export const ADMIN = (() => {
   } catch { return false; }
 })();
 
+// Admin spiller som alle andre til bryteren bak speilet er på. Da er alle figurene åpne, og de følger med overalt.
+const STAFF = 'chimps.stab';
+let on = false;
+try { on = ADMIN && localStorage.getItem(STAFF) === '1'; } catch { /* da er den av */ }
+export const staff = () => on;
+export function setStaff(value) {
+  on = ADMIN && value;
+  try { if (on) localStorage.setItem(STAFF, '1'); else localStorage.removeItem(STAFF); } catch { /* da gjelder det bare til du lukker spillet */ }
+}
+
 // Adressen til en tjeneste, eller '' hos alle andre. Da er tjenesten av, og ingenting sendes.
 export const familyOnly = (address) => (FAMILY ? address : '');

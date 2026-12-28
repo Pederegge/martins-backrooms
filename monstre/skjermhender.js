@@ -5,7 +5,9 @@ import { fistAt } from './kropp.js';
 
 const TILT = 0.95;   // så mye bladet peker opp fra hånden, se sverd.js
 const LEAN = 0.3;    // så mye pistolgrepet heller, se blaster.js
+export const POKE = 0.4; // sekunder et slag med neven synes
 const ARM = 1.5;     // lenger unna enn dette holder du det ikke selv
+const REST = [0.31, -0.33, -0.54]; // til siden, ned og fram fra øynene
 const ONE = new THREE.Vector3(1, 1, 1);
 const GRIP = 0.055;  // fra hjaltet til midten av grepet
 
@@ -20,7 +22,21 @@ function around(side, root, fingers, thumb, direction, up, off) {
 }
 
 // Svarer med hendene slik kropp.js vil ha dem, og bare for det som synes.
-export function screenHands({ sword, blaster, carried, poke, camera }) {
+// Hender som ikke holder i noe, henger nederst i bildet, så du ser at du har noen. Svømmer eller klatrer du, gjør armene sitt eget.
+function resting(side, camera, { big = 1, swims, arms }, busy) {
+  if (busy || swims || arms?.climbing || big > 1.3) return null;
+  const [right, up, back] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, i));
+  const s = side === 'R' ? 1 : -1, bob = 0.012 * Math.sin(1.7 * performance.now() / 1000 + s);
+  const fingers = back.negate().addScaledVector(up, 0.35).addScaledVector(right, -0.25 * s).normalize();
+  const thumb = right.clone().multiplyScalar(-s).addScaledVector(up, 0.8);
+  thumb.addScaledVector(fingers, -thumb.dot(fingers)).normalize();
+  const hand = around(side, { position: new THREE.Vector3(REST[0] * s, REST[1] + bob, REST[2]).applyMatrix4(camera.matrixWorld), scale: ONE }, fingers, thumb, fingers, thumb, new THREE.Vector3());
+  hand.hold = 0.55;
+  return hand;
+}
+
+export function screenHands(game, base = {}) {
+  const { sword, blaster, carried, poke, camera } = game;
   const hands = {};
   // Sverdet kan også stå hos noen andre, som bøddelen, og da skal ikke armen din strekke seg etter det.
   const yours = (root) => root.position.distanceTo(new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld)) < ARM;
@@ -42,7 +58,7 @@ export function screenHands({ sword, blaster, carried, poke, camera }) {
   }
   if (!hands.R && poke > 0) {
     // Et slag med bare neven.
-    const out = Math.sin(Math.PI * Math.min(1, poke / 0.32));
+    const out = Math.sin(Math.PI * Math.min(1, poke / POKE));
     const [right, up, back] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, i));
     const fingers = back.negate();
     const at = new THREE.Vector3(0.34 - 0.22 * out, -0.36 + 0.16 * out, -0.42 - 0.38 * out).applyMatrix4(camera.matrixWorld);
@@ -55,5 +71,6 @@ export function screenHands({ sword, blaster, carried, poke, camera }) {
     const fingers = direction.clone().multiplyScalar(Math.cos(LEAN)).addScaledVector(up, -Math.sin(LEAN));
     hands.L = around('L', root, fingers, thumb, direction, up, up.clone().multiplyScalar(-0.042 * root.scale.x).addScaledVector(direction, -0.028 * root.scale.x));
   }
+  for (const side of ['L', 'R']) { const h = resting(side, camera, game, hands[side] || base[side]); if (h) hands[side] = h; }
   return hands;
 }

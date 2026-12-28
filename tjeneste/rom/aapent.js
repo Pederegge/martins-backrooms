@@ -11,6 +11,20 @@ const DAY = 864e5;
 const REPORTERS = 3;                // så mange ulike spillere må melde fra på ett døgn før en er stengt ute i et døgn
 const GROWN = 10 * 60e3;            // et nummer må være så gammelt før meldinger fra det teller, så ingen lager tre nye for å stenge ut en annen
 const [HOLD, TICKET] = [30e3, 10 * 60e3]; // så lenge holdes plassene til resten av laget, og så lenge finner de hverandre
+// Et rom kan flytte en bråkmaker til et annet rom. Det er ingen straff, og den kan ikke bli tatt bort av en vennegjeng: et lag har én stemme til sammen.
+const VOTES = 2;                    // så mange som ikke er på samme lag, må være enige
+const STANDS = 3 * 60e3;            // så lenge gjelder en stemme
+const [CASTS, WITHIN] = [3, 10 * 60e3]; // så mange ulike kan én stemme mot på ti minutter
+const SETTLED = 20e3;               // så lenge må dere ha vært i samme rom først
+// all er de som er i rommet. Svarer null når stemmen ikke gjelder, og ellers { votes, cast }: hvor mange som er enige, og stemmene til den som stemte.
+export function vote(mine, them, all, now, settled = SETTLED) {
+  if ((mine.team && mine.team === them.team) || now - mine.born < GROWN || now - Math.max(mine.since, them.since) < settled) return null;
+  const cast = Object.fromEntries(Object.entries(mine.cast ?? {}).filter(([, at]) => now - at < WITHIN));
+  if (!(them.who in cast) && Object.keys(cast).length >= CASTS) return null;
+  cast[them.who] = now;
+  const sides = new Set([mine, ...all].filter((p) => p.who !== them.who && (!them.team || p.team !== them.team) && now - ((p.who === mine.who ? cast : p.cast)?.[them.who] ?? -Infinity) < STANDS).map((p) => p.team ?? p.who));
+  return { votes: sides.size, enough: sides.size >= VOTES, cast };
+}
 const LADDER = [DAY, 7 * DAY, Infinity]; // så lenge er man ute den første, andre og tredje gangen
 const FORGIVEN = 365 * DAY;         // så lenge huskes det at noen har vært ute
 const KEPT = 30 * DAY;              // og så lenge ligger lyden fra den som ble meldt
@@ -91,11 +105,12 @@ export class Fordeler extends DurableObject {
     super(ctx, env);
     this.rooms = {};  // koden til rommet: { n, at, place }
     this.teams = {};  // laget: { code, left, at }
+    this.moved = {};  // den som ble flyttet: { code, at }. Den kommer ikke tilbake til det samme rommet med en gang
     this.used = null; // { month, hours, at }
     ctx.blockConcurrencyWhile(async () => Object.assign(this, await ctx.storage.get('stand')));
   }
 
-  save() { return this.ctx.storage.put('stand', { rooms: this.rooms, teams: this.teams, used: this.used }); }
+  save() { return this.ctx.storage.put('stand', { rooms: this.rooms, teams: this.teams, moved: this.moved, used: this.used }); }
 
   // Rommet med flest folk der det er plass til hele laget.
   // Svarer { code }, { out } når spilleren er stengt ute, eller { wait } når det ikke er flere rom.
@@ -104,12 +119,14 @@ export class Fordeler extends DurableObject {
     this.tick(now);
     for (const [code, r] of Object.entries(this.rooms)) if (now - r.at > STALE) delete this.rooms[code];
     for (const [name, t] of Object.entries(this.teams)) if (now - t.at > TICKET) delete this.teams[name];
+    for (const [name, m] of Object.entries(this.moved)) if (now - m.at > TICKET) delete this.moved[name];
+    const shun = (code) => code === not || code === this.moved[who]?.code;
     const held = (code) => Object.entries(this.teams).reduce((sum, [name, t]) => sum + (name !== team && t.code === code && now - t.at < HOLD ? t.left : 0), 0);
     const room = (code) => SEATS - (this.rooms[code]?.n ?? 0) - held(code);
     const mine = this.teams[team]?.place === place ? this.teams[team] : null;
-    let code = mine && mine.code !== not && room(mine.code) > 0 ? mine.code : null;
+    let code = mine && !shun(mine.code) && room(mine.code) > 0 ? mine.code : null;
     const need = Math.min(SEATS, Math.max(1, mine ? mine.left : size));
-    code ??= Object.keys(this.rooms).filter((c) => c !== not && (this.rooms[c].place ?? PLACES[0]) === place && room(c) >= need).sort((a, b) => this.rooms[b].n - this.rooms[a].n)[0];
+    code ??= Object.keys(this.rooms).filter((c) => !shun(c) && (this.rooms[c].place ?? PLACES[0]) === place && room(c) >= need).sort((a, b) => this.rooms[b].n - this.rooms[a].n)[0];
     if (!code && Object.keys(this.rooms).length >= this.most) return { wait: true };
     code ??= crypto.randomUUID().slice(0, 13);
     this.rooms[code] = { n: (this.rooms[code]?.n ?? 0) + 1, at: now, place };
@@ -127,6 +144,13 @@ export class Fordeler extends DurableObject {
   }
 
   get most() { return ROOMS.find(([part]) => this.used.hours < part * HOURS)[1]; }
+
+  // Rommet flyttet disse. De finner et nytt, og et lag finner det samme.
+  async move(code, names, now = Date.now()) {
+    for (const who of names) this.moved[who] = { code, at: now };
+    await this.save();
+    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + DAY);
+  }
 
   // Rommet sier hvor mange det er der nå.
   async count(code, n) {
@@ -173,6 +197,8 @@ export class Fordeler extends DurableObject {
     const { storage } = this.ctx;
     const now = Date.now();
     let more = false;
+    for (const [who, m] of Object.entries(this.moved)) if (now - m.at > TICKET) delete this.moved[who]; else more = true;
+    await this.save();
     for (const [prefix, over] of [['meldt:', (at) => now - at >= DAY], ['dom:', ({ at, until }) => until !== Infinity && now - at > FORGIVEN], ['lyd:', ({ at }) => now - at >= KEPT], ['spurt:', ({ at }) => now - at >= WAITING], ['ja:', ({ at }) => now - at >= LASTS], ['av:', ({ at }) => now - at >= LASTS]]) {
       for (const [key, value] of await storage.list({ prefix })) if (over(value)) await storage.delete(key); else more = true;
     }

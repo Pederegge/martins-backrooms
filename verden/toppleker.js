@@ -3,6 +3,7 @@
 // Vennene ser hva du holder, hører trommene og ser lyktene dine. Stedene står i toppkrok.js.
 import * as THREE from 'three';
 import { Pile, air } from './ruinlys.js';
+import { follows } from './flokk.js';
 import { BELL, CUPS, DRUMS, HEARTHS, JARS, RACKS, SITS, TASTES, cup } from './toppkrok.js';
 import { FIRE } from './toppkart.js';
 import { night } from './villstoff.js';
@@ -180,16 +181,25 @@ export class TopPlay {
     for (const r of RACKS) yield { what: 'lantern', hand: true, at: V(r.x, r.h + 1.0, r.z), wide: 0.5 };
     yield { what: 'ring', at: V(BELL.x, BELL.y, BELL.z), touch: true };
     for (const [i, d] of DRUMS.entries()) yield { what: 'drum', at: V(d.x, d.y, d.z), touch: true, i };
+    if (this.day) yield* this.day.offers();
   }
 
+  // Dagen til Pip, Bo og Kiki, se vennedag.js.
+  get day() { return this.chapter.life?.day ?? null; }
+
+  shapeOf(t) { return stateOf(t); }
+
   // Sitter en venn der fra før?
-  taken(s) { for (const g of this.guests()) if (flat(g.head, s) < 0.55 && Math.abs(g.head.y - s.y - EYE) < 0.7) return true; return false; }
+  taken(s) { for (const g of this.guests()) if (flat(g.head, s) < 0.55 && Math.abs(g.head.y - s.y - EYE) < 0.7) return true; return Boolean(this.day?.mates.some((m) => m.act?.held && flat(m, s) < 0.5)); }
 
   *guests() { for (const g of this.game.together?.guests.values() ?? []) if (g.shown) yield g; }
 
   look() {
     const { game, resting } = this;
-    if (this.held.R && !game.inVR) return null;
+    if (this.held.R && !game.inVR) { // ser du på en venn mens du holder noe, kan du gi det bort
+      const m = this.day?.hello.taker;
+      return m ? { what: 'give', at: m.at(0, 0.95, 0), friend: m } : null;
+    }
     let best = null;
     for (const t of this.things()) {
       if (game.inVR && t.what !== 'sit') continue;
@@ -200,7 +210,8 @@ export class TopPlay {
       const score = straight - far * 0.08;
       if ((straight > 0.82 || (t.what === 'sit' && far < 0.6)) && (!best || score > best.score)) best = { ...t, score };
     }
-    return best;
+    const m = best || resting ? null : this.day?.hello.facing(2.3, 0.93); // ser du på en venn, kan du be den bli med
+    return m && !m.item ? { what: follows(m.id) ? 'stay here' : 'team up', at: m.at(0, 1.12, 0), friend: m } : best;
   }
 
   // --- Knappene ---
@@ -209,19 +220,20 @@ export class TopPlay {
   press() {
     if (!this.on) return false;
     if (this.game.inVR) {
-      if (this.resting) this.getUp(); else if (this.near) this.rest(this.near.s); else return false;
+      if (this.resting) this.getUp(); else if (this.near?.friend) this.day.hello.team(this.near.friend); else if (this.near) this.rest(this.near.s); else return false;
       return true;
     }
-    if (this.held.R) { this.use('R'); return true; }
+    if (this.held.R) { if (!(this.near?.what === 'give' && this.day.hello.give('R', this.near.friend))) this.use('R'); return true; }
     if (this.near) { this.act(this.near); return true; }
     if (this.resting) { this.getUp(); return true; }
     return false;
   }
 
-  click() { return this.on && !this.game.inVR && Boolean(this.held.R || (this.near && this.near.what !== 'sit')) && this.press(); }
+  click() { return this.on && !this.game.inVR && Boolean(this.held.R || (this.near && this.near.what !== 'sit' && !this.near.friend)) && this.press(); }
 
   act(t) {
-    if (t.what === 'sit') this.rest(t.s);
+    if (t.friend && t.what !== 'take') this.day.hello.team(t.friend);
+    else if (t.what === 'sit') this.rest(t.s);
     else if (t.what === 'ring') this.ring();
     else if (t.what === 'drum') this.drum(t.i, 0.7);
     else this.take('R', t);
@@ -235,7 +247,11 @@ export class TopPlay {
 
   // --- Å holde noe ---
 
-  take(side, { what, taste = 0, given }) {
+  take(side, { what, taste = 0, given, friend, form }) {
+    if (friend) { // en av vennene rakte det til deg
+      given = this.given(friend.item.kind, form);
+      this.day.hello.take(friend);
+    }
     const kind = { roast: 'pinne', drink: 'kopp', lantern: 'lykt' }[what] ?? given?.kind;
     const t = given ?? { kind, cook: 0, eaten: false, taste, left: SIPS, wait: 0 };
     this.held[side] = Object.assign(t, { mesh: kind === 'lykt' ? null : this.prop(), at: V(), since: this.time });
@@ -347,16 +363,17 @@ export class TopPlay {
 
   // --- Trommer, bjelle og lykter ---
 
-  drum(i, hard, mine = true) {
+  drum(i, hard, mine = true, loud = 1) {
     if (mine && this.time - this.struck[i] < 0.09) return;
     this.struck[i] = this.time;
     const d = DRUMS[i];
-    this.sound('kokos', d, { level: 1.1 * (0.5 + 0.6 * hard), rate: 0.42 + 0.3 * (d.rate - 0.5), reach: 9 });
-    this.sound('kroppsfall', d, { level: 0.7 * (0.5 + 0.6 * hard), rate: 1.9 * d.rate + 0.3, reach: 8 });
+    this.sound('kokos', d, { level: 1.1 * loud * (0.5 + 0.6 * hard), rate: 0.42 + 0.3 * (d.rate - 0.5), reach: 9 });
+    this.sound('kroppsfall', d, { level: 0.7 * loud * (0.5 + 0.6 * hard), rate: 1.9 * d.rate + 0.3, reach: 8 });
     this.game.world.puffs?.ring(d.x, d.y + 0.02, d.z, d.r, { many: 4, size: 0.12, seconds: 0.4, up: 0.3 });
     const was = this.heat;
     this.heat = Math.min(1, this.heat + WARM);
     if (was < 0.95 && this.heat >= 0.95) { this.game.spark?.(V(FIRE.x, d.y + 0.4, FIRE.z), 26); this.sound('ild', V(FIRE.x, d.y, FIRE.z), { level: 1, rate: 0.8, reach: 9 }); }
+    if (loud === 1) this.day?.drummed(i, hard);
     if (!mine) return;
     this.once('tromme', 'Drum to feed the fire!');
     this.game.shudder?.(0.4 + 0.4 * hard, 50);
@@ -371,6 +388,7 @@ export class TopPlay {
     if (!mine) return;
     this.game.shudder?.(0.35, 50);
     this.tell('bjelle', {});
+    this.day?.rang(this.day.mine);
   }
 
   release([x, y, z]) {
@@ -494,8 +512,9 @@ export class TopPlay {
       return;
     }
     if (!this.on) return;
+    if (this.day?.hears(d, seat)) return;
     if (d.d === 'tromme' && DRUMS[d.i]) this.drum(d.i, clamp(Number(d.h) || 0.5, 0.2, 1), false);
-    else if (d.d === 'bjelle') this.ring(false);
+    else if (d.d === 'bjelle') { this.ring(false); this.day?.rang(seat); }
     else if (d.d === 'lykt' && Array.isArray(d.p) && d.p.length === 3 && d.p.every((x) => sure(x))) this.release(d.p);
     else if (d.d === 'klokke') this.top.strike(clamp(Number(d.h) || 0.7, 0, 1), false);
     else if (d.d === 'tid' && Number.isInteger(d.s) && d.s >= 0 && d.s < 10 && sure(d.t, 1000)) this.agree(d.s, d.t);
@@ -511,11 +530,14 @@ export class TopPlay {
       const { kind, form } = t;
       t.mesh.removeFromParent();
       this.theirs.get(g.seat)[s] = null;
-      this.take(side, { given: { kind, cook: [0, COOK[0], COOK[1], COOK[2], 0][form] + 0.01, eaten: kind === 'pinne' && form === 4, taste: form % 3, left: kind === 'kopp' && form === 3 ? 0 : SIPS, wait: 0.6 } });
+      this.take(side, { given: this.given(kind, form) });
       return true;
     }
     return false;
   }
+
+  // Det du fikk av en annen, slik det var.
+  given(kind, form) { return { kind, cook: [0, COOK[0], COOK[1], COOK[2], 0][form] + 0.01, eaten: kind === 'pinne' && form === 4, taste: form % 3, left: kind === 'kopp' && form === 3 ? 0 : SIPS, wait: 0.6 }; }
 
   // Det er like sent hos alle. Den av dere som er her oppe og kom først, bestemmer.
   agree(step, time) {
@@ -553,6 +575,7 @@ export class TopPlay {
     const { lamps } = this;
     const at = [this.held.L, this.held.R].filter((t) => t?.kind === 'lykt').map((t) => t.at);
     for (const both of this.theirs.values()) for (const s of ['L', 'R']) if (both[s]?.kind === 'lykt' && both[s].at) at.push(both[s].at.clone().add(V(0, -0.2, 0)));
+    at.push(...this.day?.lamps ?? []);
     if (!at.length && !this.carried) return;
     this.carried = at.length;
     for (let i = 0; i < 8; i++) lamps.set(HANG + FLY + WILD + i, (at[i] ?? V()).toArray(), 0, at[i] ? 0.9 : 0, i * 0.3, 0);

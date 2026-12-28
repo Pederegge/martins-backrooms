@@ -2,12 +2,14 @@
 import { Bane, holdAll, example, fromCode, loadMap, martinsKart } from './bane.js';
 import { anyLocked, hintOf, isOpen, letGuestIn } from './laaser.js';
 import { MODES, noteOf } from './moduser.js';
+import { careFirst } from './helsevarsel.js';
 import { HuntGame } from '../monstre/jaktspill.js';
 import { PLACES, isNew, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
 import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
 import { ScreenAim } from './skjermsikte.js';
+import { listen, reportButton } from './varsel.js';
 import { KeyBar } from './tastatur.js';
 import { PurseCorner } from './pung.js';
 import { meetSwitch, voiceSwitch } from './tale-side.js';
@@ -39,6 +41,7 @@ $('mac').hidden = $('meter').hidden = !family && !TESTING;
 
 at('graphics');
 const game = new HuntGame($('view'));
+listen(game);
 at('headset');
 const vr = await HuntGame.canVR();
 at('map');
@@ -235,10 +238,12 @@ function leave() {
   $('view').hidden = true;
   $('menu').hidden = false;
   $('out').hidden = true;
+  warn();
 }
 game.onEnd = leave;
 // Det som går galt inne i brillene, står her når man kommer ut.
 game.onTrouble = (error) => { $('problem').textContent = `A place did not load. Check the wifi and press ${$('play').textContent}. (${error.message})`; };
+game.onBroken = () => { $('problem').textContent = `Something broke. Press ${$('play').textContent} to go on from where you were.`; };
 game.renderer.domElement.addEventListener('webglcontextlost', () => {
   leave();
   $('problem').textContent = vr ? 'The headset ran out of memory. Reload the page and try again.' : 'The picture stopped. Close other tabs, reload this page and try again.';
@@ -253,6 +258,11 @@ document.addEventListener('pointerlockchange', () => { if (!vr && game.running) 
 
 function setBusy(busy) {
   for (const b of [$('play'), ...$('modes').children, ...$('stops').children]) b.disabled = busy;
+}
+
+// Kan ikke nettleseren lagre, må spilleren få vite det før de har spilt i to timer.
+function warn() {
+  if (window.forgetful && !$('problem').textContent) $('problem').textContent = 'This browser is not saving. Your game is lost when you close the page.';
 }
 
 async function enter(bane, resume = null, then = null) {
@@ -343,7 +353,7 @@ async function fetchModes() {
       small.textContent = note;
       button.append(small);
     }
-    if (open) button.addEventListener('click', () => enter(modes[mode.key]));
+    if (open) button.addEventListener('click', () => careFirst(() => enter(modes[mode.key])));
     else button.setAttribute('aria-disabled', 'true');
     return button;
   }));
@@ -353,6 +363,7 @@ async function fetchModes() {
 
 voiceSwitch($('voice'), $('voicepanel'));
 meetSwitch($('meet'), $('voicepanel'));
+reportButton($('wrong'), $('wrongpanel'));
 
 $('guest').addEventListener('click', () => { letGuestIn(); fetchModes(); });
 
@@ -364,7 +375,7 @@ async function fetchStops() {
     const button = document.createElement('button');
     button.textContent = `${i + 1}. ${name}`;
     button.disabled = !banes[i];
-    button.addEventListener('click', () => enter(banes[i], trip, then));
+    button.addEventListener('click', () => careFirst(() => enter(banes[i], trip, then)));
     return button;
   }));
   $('stopsname').before($('modesname'), $('modes')); // modusene skal prøves først
@@ -389,3 +400,5 @@ if (await window.appStart?.ready && window.appStart.session) $('play').click(); 
 await fetchModes();
 HuntGame.prepare('gladiator').catch(() => {}); // så det er klart når man trykker
 fetchStops();
+warn();
+if (vr) navigator.storage?.persist?.().catch(() => {}); // så brillene ikke sletter turen når det blir trangt

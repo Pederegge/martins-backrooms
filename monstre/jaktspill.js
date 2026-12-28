@@ -16,6 +16,7 @@ import { Drops, SURFACE } from '../verden/vann.js';
 import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
+import { inFront } from '../verden/forrest.js';
 import { screenHands } from './skjermhender.js';
 import { Disguise } from './forkledning.js';
 import { Shadows } from './skygger.js';
@@ -39,6 +40,7 @@ import { SwordPower } from './sverdkraft.js';
 import { Effects } from './virkning.js';
 import { Lurkers } from './husgjest.js';
 import { Bears } from './bamser.js';
+import { Finesse } from './finesse.js';
 import { Guard, Lesson, Loose } from './duell.js';
 import { Marks } from './treff.js';
 import { DARKEN, GLIMPSE } from './skrekkspill.js';
@@ -185,6 +187,7 @@ export class HuntGame extends FightGame {
     this.splinters = new Drops(this.scene, 70, [0.42, 0.33, 0.22], { lit: { value: 0.8 }, size: 0.045 });
     this.gold = new Drops(this.scene, 120, [1, 0.72, 0.25], { lit: { value: 1.3 }, size: 0.02 }); // lyset som spruter fra det svake punktet
     this.guard = new Guard();
+    this.finesse = new Finesse(this.scene);
     this.loose = new Loose(this.scene);
     this.lesson = new Lesson(this.scene);
     this.marks = new Marks(this.scene);
@@ -344,6 +347,7 @@ export class HuntGame extends FightGame {
     this.loose.clear();
     this.gunner.reset();
     this.guard.reset();
+    this.finesse.reset();
     this.kite.reset();
     this.ammo.clear();
     this.charges.clear();
@@ -479,10 +483,13 @@ export class HuntGame extends FightGame {
   shoved(at, r, delta) {
     this.push ??= at.clone().set(0, 0, 0);
     let [hit, eel] = [null, null];
-    if (!this.scare && !this.light) for (const e of this.eels) { const h = e.touch(at, r); if (h && !(hit?.deep > h.deep)) [hit, eel] = [h, e]; }
+    if (!this.scare && !this.light) for (const e of this.eels) {
+      const h = e.touch(at, this.inVR ? r : r + 0.9); // på skjerm holdes øynene utenfor piggene også
+      if (h && !(hit?.deep > h.deep)) [hit, eel] = [h, e];
+    }
     if (hit) {
-      at.addScaledVector(hit.away, Math.min(hit.deep, SHOVED * delta));
-      if (!this.sore && !eel.mild) this.sting(hit, eel);
+      at.addScaledVector(hit.away, Math.min(hit.deep, (this.inVR ? 1 : 2) * SHOVED * delta));
+      if (!this.sore && !eel.mild && (this.inVR || hit.deep > 0.9)) this.sting(hit, eel);
     }
     if (!hit) at.addScaledVector(this.push, delta);
     this.push.multiplyScalar(Math.exp(-2.6 * delta));
@@ -645,8 +652,13 @@ export class HuntGame extends FightGame {
     this.me.root.visible = (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands)) && !this.quest?.chapter?.bodiless;
     this.me.pressing = this.inVR ? Object.fromEntries(['L', 'R'].filter((s) => this.arms.hands[s].touch).map((s) => [s, this.arms.hands[s].trunk || this.arms.hands[s].over ? 0.5 : 0.03])) : null;
     this.poke = Math.max(0, (this.poke ?? 0) - (this.light ? 0 : delta));
+    if (!this.inVR) {
+      const near = (root) => () => root.position.distanceTo(this.head) < 1.5; // det bøddelen holder, er ikke ditt
+      for (const root of [this.me.root, this.disguise?.root]) if (root) inFront(root, this);
+      for (const root of [this.sword.root, this.blaster.root]) inFront(root, this, near(root));
+    }
     const signs = this.signs?.update(this.light ? 0 : delta) ?? null; // gester på skjerm
-    this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands: this.quest?.fight?.headsman?.paws(hands) ?? signs ?? (this.inVR || scare || trip ? hands : { ...hands, ...screenHands(this) }), big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
+    this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands: this.quest?.fight?.headsman?.paws(hands) ?? signs ?? (this.inVR || scare || trip ? hands : { ...hands, ...screenHands(this, hands) }), big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
     if (this.inVR) this.kite.strap(this.me.forearm('L'), hands.L, this.camera, Math.sqrt(this.big));
     this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, signs, on: !trip && !scare && (this.disguised || this.cast?.on) });
     if (this.disguise && !this.light) this.disguise.rev(this.sound);
@@ -700,7 +712,7 @@ export class HuntGame extends FightGame {
     this.crowd.room(delta, this.monsters, player, this.forward);
     // På den første banen er det bare ett som jager om gangen.
     const turns = (this.bane.gentle ?? GENTLE[this.bane.key])?.turns;
-    const first = turns && this.monsters.find((m) => m.hunter.state === 'jager');
+    const first = turns && this.monsters.find((m) => m.hunter.state === 'jager' && !m.twin); // det som er etter en venn, holder ikke igjen de andre
     if (first) for (const m of this.monsters) if (m !== first) m.hunter.wait = Math.max(m.hunter.wait, turns);
     for (const m of this.monsters) {
       const before = m.hunter.state;
@@ -726,7 +738,7 @@ export class HuntGame extends FightGame {
       else if (m.tell > 0) {
         // Varselet før et slag. I arenaen i historien blir det helt rødt, og det vokser hele veien, så du rekker å gå unna.
         const { attack } = m;
-        const red = this.quest?.fight && !this.quest.single ? RED * Math.max(m.tell, attack && !attack.done ? 0.3 + 0.7 * Math.min(1, attack.time / attack.wind) : 0) : 0.19 * m.tell;
+        const red = (this.quest?.fight && !this.quest.single) || (!this.inVR && this.arena && m.kind.title) ? RED * Math.max(m.tell, attack && !attack.done ? 0.3 + 0.7 * Math.min(1, attack.time / attack.wind) : 0) : 0.19 * m.tell;
         uAura.value.set(red, 0.07 * red, 0);
       }
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
@@ -799,9 +811,9 @@ export class HuntGame extends FightGame {
   showPanel() {
     const { panel } = this.skills;
     if (this.inVR || this.light || this.scare || this.trip || this.bane.bare || !this.skills.owned.size) { panel.visible = false; return; }
-    panel.scale.setScalar(4);
+    panel.scale.setScalar(2.8);
     const high = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    panel.position.set(high * this.camera.aspect - 0.36, 0.17 - high, -1).applyMatrix4(this.camera.matrixWorld);
+    panel.position.set(high * this.camera.aspect - 0.25, 0.14 - high, -1).applyMatrix4(this.camera.matrixWorld);
     panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
   }
 }

@@ -12,6 +12,7 @@ import { HOLDS, LOADS } from './ladninger.js';
 import { DARK, Kit, MIRROR, MIRROR_UNIFORMS, STEEL } from './klinge.js';
 
 const AGAIN = 0.36;      // sekunder mellom skuddene. Tettere blir det mer enn tre glimt i sekundet
+const [CALM, SOFT] = [1, 0.02]; // skyter noen igjen før så mange sekunder er gått, lyser glimtene bare så mye. Tre glimt per skudd ble ti blink i sekundet
 export const ROUNDS = 8; // så mange skudd er det i magasinet
 export const SPARE = 8;  // så mange har du i reserve når du får den
 export const CARRY = 24;         // og så mange kan du bære
@@ -377,11 +378,12 @@ function boltMesh(colour) {
 // Der plasmaet treffer: et skall som sprenger seg utover, og et sår som gløder og blir kaldt.
 class Splash {
   constructor(scene) {
+    this.rest = 0;
     const make = (geometry, fragmentShader, more = {}) => {
       const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-        uniforms: { uAge: { value: 1 }, uSeed: { value: 0 }, uFlow: { value: 0 }, uPlasma: { value: 1 }, uColour: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false,
+        uniforms: { uAge: { value: 1 }, uSeed: { value: 0 }, uFlow: { value: 0 }, uPlasma: { value: 1 }, uSoft: { value: 1 }, uColour: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false,
         vertexShader: `uniform float uSeed; varying vec2 vUv; varying vec3 vN, vV; void main() { vUv = uv; vec3 p = position; ${more.lumpy ? 'p *= 0.75 + 0.30 * sin(p.x * 3.1 + uSeed) * sin(p.y * 3.7 - uSeed) + 0.22 * sin(p.z * 5.3 + uSeed * 2.0) + 0.12 * sin(p.x * 9.0 + p.y * 8.0);' : ''} vec4 w = modelViewMatrix * vec4(p, 1.0); vN = normalMatrix * normal; vV = -w.xyz; gl_Position = projectionMatrix * w; }`,
-        fragmentShader: `uniform float uAge, uSeed, uPlasma; uniform vec3 uColour; varying vec2 vUv; varying vec3 vN, vV; ${NOISE} ${MOLTEN} ${fragmentShader}`, ...more.look,
+        fragmentShader: `uniform float uAge, uSeed, uPlasma, uSoft; uniform vec3 uColour; varying vec2 vUv; varying vec3 vN, vV; ${NOISE} ${MOLTEN} ${fragmentShader}`, ...more.look,
       }));
       mesh.visible = false;
       mesh.frustumCulled = false;
@@ -394,7 +396,7 @@ class Splash {
       float torn = smoothstep(0.25 + uAge * 0.7, 0.45 + uAge * 0.7, n);
       float hot = pow(1.0 - uAge, 3.0);
       vec3 c = uColour * (0.3 + 1.1 * n + 0.9 * pow(1.0 - face, 1.5)) + mix(vec3(1.0), uColour, 0.2) * hot * (0.25 + 0.8 * smoothstep(0.45, 0.75, n)) * face;
-      gl_FragColor = vec4(c * torn * (1.0 - uAge) * smoothstep(0.15, 0.85, face) * 0.6, 1.0);
+      gl_FragColor = vec4(c * torn * (1.0 - uAge) * smoothstep(0.15, 0.85, face) * 0.6 * uSoft, 1.0);
       #include <colorspace_fragment>
     }`, { lumpy: true, look: { blending: THREE.AdditiveBlending } }));
     // Såret: plasmaet klasker ut til en klatt, renner nedover veggen, og størkner til en mørk skorpe.
@@ -418,7 +420,7 @@ class Splash {
       float heat = clamp(1.25 * exp(-uAge * 3.4) + 0.35 * thick * exp(-uAge * 2.8), 0.0, 1.0);
       vec3 c = uPlasma > 0.5 ? molten(0.12 + 1.9 * abs(n - 0.5) + 0.45 * (1.0 - thick) * uAge, heat) : mix(vec3(0.02), uColour * (0.6 + n), heat);
       c += vec3(0.05, 0.10, 0.14) * smoothstep(0.55, 0.75, n) * on;    // blank skorpe
-      float glow = exp(-5.0 * r) * heat * (1.0 - on) * smoothstep(1.2, 0.7, max(abs(vUv.x * 2.0 - 1.0), abs(vUv.y * 2.0 - 1.0)) * 1.25);
+      float glow = uSoft * exp(-5.0 * r) * heat * (1.0 - on) * smoothstep(1.2, 0.7, max(abs(vUv.x * 2.0 - 1.0), abs(vUv.y * 2.0 - 1.0)) * 1.25);
       float gone = 1.0 - smoothstep(0.8, 1.0, uAge);
       gl_FragColor = vec4((c * on + uColour * glow * 0.6) * gone, on * gone);
       #include <colorspace_fragment>
@@ -429,8 +431,11 @@ class Splash {
 
   // way er veien kulen kom, og flat er flaten den traff, om den traff en.
   hit(at, colour, size, flat = null, plasma = true) {
+    const soft = this.rest > 0 ? SOFT : 1;
+    this.rest = CALM;
     const ball = this.balls[this.turn % this.balls.length];
     this.start(ball, at, colour, size * 0.75, 0.26 + 0.10 * size);
+    ball.mesh.material.uniforms.uSoft.value = soft;
     ball.mesh.rotation.set(Math.random() * 6, Math.random() * 6, 0);
     if (flat) {
       const scar = this.scars[this.turn % this.scars.length];
@@ -444,8 +449,9 @@ class Splash {
       scar.mesh.scale.setScalar(scar.size);
       scar.mesh.material.uniforms.uFlow.value = wall ? 1 : 0;
       scar.mesh.material.uniforms.uPlasma.value = plasma ? 1 : 0;
+      scar.mesh.material.uniforms.uSoft.value = soft;
       const light = this.lights[this.turn % this.lights.length];
-      light.on = 1;
+      light.on = Math.sqrt(soft);
       light.mesh.position.copy(at).addScaledVector(flat, 0.025);
       light.mesh.quaternion.copy(scar.mesh.quaternion);
       light.mesh.scale.setScalar(1.1 + 1.0 * size);
@@ -463,6 +469,7 @@ class Splash {
   }
 
   update(delta) {
+    this.rest = Math.max(0, this.rest - delta);
     for (const o of [...this.balls, ...this.scars]) {
       if (!o.mesh.visible) continue;
       o.age += delta / o.life;
@@ -608,7 +615,7 @@ export class Blaster {
     this.extra = { ild: 0, strom: 0, syre: 0 };
     this.put(null);
     this.refill();
-    this.wait = this.dry = 0;
+    this.wait = this.dry = this.rest = 0;
     this.open = 0;          // hvor langt bak sluttstykket er, fra 0 til 1
     this.grip = null;       // hvor den andre hånden tok tak i det
     this.cocked = 0;        // så lenge har det vært trukket langt nok til å lade
@@ -708,6 +715,7 @@ export class Blaster {
     this.splash.update(delta);
     this.globs.update(delta);
     this.wait = Math.max(0, this.wait - delta);
+    this.rest = Math.max(0, this.rest - delta);
     const was = this.held;
     if (this.holding && this.owned) this.held += delta;
     if (was < PRESS && this.held >= PRESS && this.shots + this.paid >= this.dear) this.onSound('lad');
@@ -790,7 +798,8 @@ export class Blaster {
     }
     else this.rounds = Math.max(0, this.rounds - cost);
     if (this.empty) this.onSound('tomt');
-    this.flash = 1;
+    this.flash = this.rest > 0 ? 0.15 : 0.5;
+    this.rest = CALM;
     this.kick = charge ? 1.35 : 1;
     // Litt av plasmaet spruter ut av munningen sammen med kulen.
     for (let i = 0; i < (charge ? 10 : 5); i++) this.globs.throw(from, c.copy(way).multiplyScalar(2.5 + 4 * Math.random()).add(random(1.6)), 0.012, this.floor ?? 0, 0.9);
@@ -801,7 +810,7 @@ export class Blaster {
   send(from, way, mine, speed = mine ? FAST : SLOW, size = mine ? 0.12 : 0.26, heavy = 0, { who = null, spit = false, kind = 'plasma', load = null } = {}) {
     const bolt = this.bolts.find((o) => o.mine === mine && !o.live);
     if (!bolt) return;
-    Object.assign(bolt, { live: true, gone: 0, speed, size, back: false, weak: false, heavy, who, spit, kind, load });
+    Object.assign(bolt, { live: true, soft: this.rest > 0 ? SOFT : 0.15, gone: 0, speed, size, back: false, weak: false, heavy, who, spit, kind, load });
     bolt.at.copy(from);
     bolt.way.copy(way).normalize();
     const { uTail, uSize, uColour } = bolt.mesh.material.uniforms;
@@ -815,6 +824,7 @@ export class Blaster {
 
   // Kulen har truffet. flat er retningen ut fra flaten.
   burst(bolt, at, flat = null, floor = 0) {
+    if (bolt.kind === 'gatling') return; // de kommer så tett at det ville blinket
     this.splash.hit(at, bolt.mesh.material.uniforms.uColour.value, bolt.heavy ? BLAST * 0.8 : bolt.mine ? 0.65 : 0.8, flat, bolt.mine && !bolt.load);
     if (!bolt.mine) return;
     // Klattene spretter ut fra flaten, eller til alle kanter når den traff noe levende.
@@ -849,11 +859,11 @@ export class Blaster {
         bolt.mesh.position.copy(bolt.at);
         bolt.mesh.visible = true;
         const high = bolt.at.y - floor;
-        bolt.light.visible = high < 3;
+        bolt.light.visible = high < 3 && bolt.kind !== 'gatling';
         bolt.light.position.set(bolt.at.x, floor + 0.03, bolt.at.z);
         bolt.light.rotation.x = -Math.PI / 2;
         bolt.light.scale.setScalar(0.7 + 0.5 * high + 2 * bolt.size);
-        bolt.light.material.uniforms.uOn.value = 0.75 * Math.max(0, 1 - high / 3);
+        bolt.light.material.uniforms.uOn.value = 0.75 * bolt.soft * Math.max(0, 1 - high / 3);
         bolt.light.material.uniforms.uColour.value.copy(bolt.mesh.material.uniforms.uColour.value);
         if (!bolt.blob) continue;
         bolt.blob.visible = true;

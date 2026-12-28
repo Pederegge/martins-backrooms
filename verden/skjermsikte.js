@@ -1,5 +1,7 @@
 // Det som bare finnes på skjerm, midt i bildet: prikken du sikter med, krysset når du treffer, en rød bue mot det som er i ferd med å slå deg bakfra,
 // og beskjeden om å klikke når musa er fri. I brillene ser du alt dette med egne øyne.
+import { named } from './handkontroll.js';
+
 const NEAR = 2.3;         // så nær må noe være før sverdet når fram, i meter
 const WARNS = 6;          // så langt unna kan det som slår, være før det varsles
 const SEEKS = 30;         // i kamp vises veien til den nærmeste fienden når ingen er i bildet
@@ -18,8 +20,9 @@ export class ScreenAim {
   constructor(game, root) {
     Object.assign(this, { game, root, health: new Map(), hit: 0, tried: -9, clock: 0, life: 0 });
     game.struck = (life, full) => this.struck(life, full); // for det som ikke er blant monstrene, som bølgene i Build to survive
-    root.innerHTML = '<i class="dot"></i><i class="cross"></i><i class="arc"></i><i class="life"><b></b></i><em></em><p></p>';
-    [this.dot, this.cross, this.arc, this.bar, this.mark, this.words] = root.children;
+    game.glanced = () => this.glanced();
+    root.innerHTML = '<i class="dot"></i><i class="cross"></i><i class="arc"></i><i class="life"><b></b></i><em></em><p></p><i class="hold"></i>';
+    [this.dot, this.cross, this.arc, this.bar, this.mark, this.words, this.ring] = root.children;
     let last = performance.now();
     const loop = () => {
       requestAnimationFrame(loop);
@@ -39,9 +42,17 @@ export class ScreenAim {
   // Du traff noe: krysset, og hvor mye det tåler ennå.
   struck(life, full) {
     this.hit = SHOWS;
+    this.cross.classList.remove('dull');
     this.cross.classList.toggle('kill', life <= 0);
     this.life = life > 0 ? LASTS : 0;
     this.bar.firstChild.style.width = `${100 * Math.min(1, Math.max(0, life / full))}%`;
+  }
+
+  // Det traff, men panseret eller skjoldet tok det.
+  glanced() {
+    this.hit = SHOWS;
+    this.cross.classList.remove('kill');
+    this.cross.classList.add('dull');
   }
 
   update(delta) {
@@ -52,7 +63,10 @@ export class ScreenAim {
     if (!on) { this.health.clear(); return; }
     const free = document.pointerLockElement !== game.renderer.domElement;
     this.point();
-    const words = free && !game.pad?.active && !game.quest?.chapter?.board?.open ? 'Click to look around' : '';
+    const hold = game.holdable?.until > performance.now() ? game.holdable : null;
+    this.ring.hidden = !hold?.near;
+    if (hold) this.ring.style.setProperty('--much', `${360 * hold.much}deg`);
+    const words = hold ? (hold.near ? `Hold ${named('E')}` : 'Come closer') : free && !game.pad?.active && !game.quest?.chapter?.board?.open ? 'Click to look around' : '';
     if (this.words.textContent !== words) this.words.textContent = words;
     const own = OWN.includes(game.bane?.key) || Boolean(game.quest?.chapter?.thing) || Boolean(game.quest?.chapter?.box?.open);
     const gun = Boolean(game.blaster?.owned && game.blaster.root.visible);
@@ -70,7 +84,7 @@ export class ScreenAim {
   // Merket som viser veien til noe viktig på banen, som bazookaen: { x, y, z, name }. Er det utenfor bildet, står det i kanten.
   point() {
     const { game, mark } = this;
-    const goal = game.quest?.chapter?.beacon;
+    const goal = game.quest?.chapter?.beacon ?? game.quest?.lobby?.beacon;
     if (mark.hidden === Boolean(goal)) mark.hidden = !goal;
     if (!goal) return;
     const p = game.head.clone().set(goal.x, goal.y, goal.z);
@@ -81,7 +95,8 @@ export class ScreenAim {
     if (behind || Math.abs(x) > 0.86) x = 0.86 * Math.sign(x || 1);
     mark.style.left = `${50 + 50 * x}%`;
     mark.style.top = `${50 - 50 * Math.min(0.6, Math.max(0.16, y))}%`;
-    const words = `${goal.name} ${far} m`;
+    const off = behind || Math.abs(x) >= 0.86 ? Math.sign(x || 1) : 0; // utenfor bildet: pilen viser hvilken vei du skal snu deg
+    const words = `${off < 0 ? '◀ ' : ''}${goal.name} ${far} m${off > 0 ? ' ▶' : ''}`;
     if (mark.textContent !== words) mark.textContent = words;
   }
 
@@ -116,7 +131,7 @@ export class ScreenAim {
       look(Math.hypot(x, z), off);
       if (Math.abs(off) > 0.8 && f.act?.player && !f.act.done) behind = { far: Math.hypot(x, z), off };
     }
-    this.dot.classList.toggle('near', (close && Boolean(game.sword?.owned)) || Boolean(game.quest?.dive?.within)); // gult betyr at du når det
+    this.dot.classList.toggle('near', (close && Boolean(game.sword?.owned)) || Boolean(game.quest?.dive?.within) || performance.now() - (game.overButton ?? -1e9) < 150); // gult betyr at du når det
     if (!behind && !seen && next) behind = { ...next, calm: true }; // bare når ingen er i bildet, og aldri der du skal skremmes
     this.arc.hidden = own || !behind;
     this.arc.classList.toggle('calm', Boolean(behind?.calm));

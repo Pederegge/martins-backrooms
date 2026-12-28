@@ -133,9 +133,10 @@ const BARE = { ...ATTACKS.vanlig, arms: ['L'], wind: 1.35 };
 const STUMP = { ...ATTACKS.vanlig, clip: 'Angrep', arms: ['R'], wind: 1.35 };
 export const attackOf = (m) => {
   const name = m.kind.figure ?? m.name;
-  if (m.trick && !(m.kind.moves && m.armed === false)) return ATTACKS[m.trick];
-  if (m.armed === false && name === 'kriger') return BARE;
-  if (m.armed === false && name === 'sag') return STUMP;
+  // armed er false for alle som aldri har hatt et våpen også, og de har slagene sine i behold.
+  const lost = m.armed === false ? { kriger: BARE, sag: STUMP }[name] : null;
+  if (m.trick && !(m.kind.moves && lost)) return ATTACKS[m.trick];
+  if (lost) return lost;
   return ATTACKS[name] ?? ATTACKS.vanlig;
 };
 

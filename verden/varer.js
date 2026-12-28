@@ -1,5 +1,5 @@
 // Det du kan kjøpe for poeng i butikken i lobbyen. Priser og navn endres her, og ingen andre steder.
-// slot er hvor den sitter. Du kan ha én av hver slot på samtidig. Bildene ligger i bilder/butikk.webp i samme rekkefølge, fem bortover.
+// slot er hvor den sitter. Du kan ha én av hver slot på samtidig. Bildene ligger i bilder/butikk-2.webp i samme rekkefølge, fem bortover.
 // Ingenting her gjør deg sterkere eller raskere, og alt du har kjøpt, er ditt for alltid. Max er unntaket: han slåss sammen med deg, se max.js.
 // Han står ikke på hylla, men har sin egen plass ved siden av, se makskrok.js.
 export const GOODS = [

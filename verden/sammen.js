@@ -4,6 +4,7 @@ import { Builds } from './byggnett.js';
 import { signOf } from './gester.js';
 import { chosenHat } from './hatter.js';
 import { Guest, placeOf } from './gjest.js';
+import { connect } from './flokk.js';
 import { Convoy } from './lagferd.js';
 import { FAMILY } from './familie.js';
 import { handful } from './ihaanden.js';
@@ -11,13 +12,15 @@ import { allIn, joinIn } from './laaser.js';
 import { PLACES } from './lagret.js';
 import { isMode } from './moduser.js';
 import { worn } from './oppgaver.js';
-import { OPEN_PLACES, Room } from './rom.js';
+import { OPEN_PLACES, Room, TALKS } from './rom.js';
 import { styled } from './stil.js';
 import { Voice } from './tale.js';
 
 const EVERY = 100;         // millisekunder mellom hver plassering når du rører deg
 const STILL = 600;         // og når du står helt stille
 const MOVED = 0.006;       // så mye må noe ha flyttet seg, i meter
+const ANSWERS = 6;         // sekunder en venn har på å si hvilken utgave den har
+const WARN = 4;            // sekunder før du får vite at din er gammel, så det ikke drukner i hilsenen
 const HELLO = 0.5;         // sekunder før vi hilser en som kom, så navnet laget kjenner den under, rekker fram
 const CLAP = 0.17;         // så nær må to hender være for å slå i hverandre
 const APART = 0.34;        // og så langt fra hverandre før de kan det igjen
@@ -36,6 +39,7 @@ export class Together {
     this.voice = new Voice(this);
     this.builds = new Builds(this);
     this.convoy = new Convoy(this);
+    connect(room);
     // Evnen til monsteret du er, synes og høres hos vennene også.
     game.onPower = (kind) => { if (!room.alone) room.tell('evne', kind); };
     room.hear('evne', (kind, seat) => { const sign = signOf(kind); if (sign) this.guests.get(seat)?.gesture(sign); else this.guests.get(seat)?.uses(game, kind); });
@@ -43,6 +47,14 @@ export class Together {
     room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
     room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : 'You are in!'); });
     room.on('kom', ({ seat }) => { this.meet(seat); this.sent = -Infinity; this.guests.get(seat).hello = HELLO; });
+    // Har dere hver deres utgave av spillet, er det den med den eldste som må hente den nye.
+    room.hear('utgave', (n, seat) => {
+      const guest = this.guests.get(seat);
+      if (!guest || !Number.isInteger(n)) return;
+      guest.talks = n;
+      if (n > TALKS && !room.old) { room.old = true; room.stamp++; this.warn = WARN; }
+    });
+    room.on('flyttet', () => this.note('You were moved\nto another room.'));
     room.hear('hade', (d, seat) => this.leaving.set(seat, true));
     room.on('borte', ({ seat }) => {
       const guest = this.guests.get(seat);
@@ -57,6 +69,8 @@ export class Together {
     const guest = new Guest(seat, this.room.nameOf(seat));
     guest.shy = this.room.open && !this.room.people.get(seat)?.lag;
     this.guests.set(seat, guest);
+    guest.asked = ANSWERS;
+    this.room.tell('utgave', TALKS, seat);
   }
 
   cheer(words) {
@@ -114,6 +128,9 @@ export class Together {
       if ((to && to !== map) || (room.there && game.bane?.key !== map)) room.leaveOpen();
     }
     if (!room.inside) return;
+    if (this.warn > 0 && (this.warn -= delta) <= 0) {
+      if (game.trip || game.travelling || game.scare || game.light || game.quest?.finale) this.warn = WARN; else this.note(`There is a new version!\n${game.inVR ? 'Press Y' : 'Press P'} and pick UPDATE GAME.`);
+    }
     if (FAMILY && !room.open) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit, trail, blade } = worn();
@@ -123,6 +140,7 @@ export class Together {
       guest.update(delta, now, game, room.people.get(seat)?.me);
       joinIn(guest.map?.split(':')[0]);
       this.follow(seat, guest);
+      if (guest.asked > 0 && (guest.asked -= delta) <= 0 && !guest.shy && (guest.talks ?? 1) < TALKS) this.note(`${guest.name} has an old version.\nAsk them to restart the game.`);
       if (guest.hello > 0 && (guest.hello -= delta) <= 0) this.cheer(`${guest.name} is here!`);
       this.explain(guest);
     }

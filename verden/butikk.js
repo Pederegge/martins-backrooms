@@ -95,7 +95,7 @@ export class Shop {
     this.draw();
     this.icons = new Image();
     this.icons.onload = () => { this.ready = true; this.drawn = ''; };
-    this.icons.src = new URL('./bilder/butikk.webp', import.meta.url).href;
+    this.icons.src = new URL('./bilder/butikk-2.webp', import.meta.url).href;
     this.packed = new Image();
     this.packed.onload = () => { this.drawn = ''; };
     this.packed.src = new URL('./bilder/pakker.webp', import.meta.url).href;
@@ -176,7 +176,7 @@ export class Shop {
     const { buttons, act } = this;
     const left = eye.x < (TASKS.x + SHELF.x) / 2 + 0.05;
     for (const b of buttons.list) b.off = !this.works(b.kind, left);
-    if (near) this.touch(buttons.list[buttons.read()]); else buttons.clicked = false;
+    if (near) this.touch(buttons.list[buttons.read()]); else buttons.far();
     buttons.spring(delta);
     const afford = this.pick?.price && !owns(this.pick.id) && points() >= this.pick.price;
     this.beat = (this.beat ?? 0) + delta;

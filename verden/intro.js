@@ -6,7 +6,7 @@ import { Film, padsDown } from './film.js';
 import { SkipHint } from './hopp.js';
 import { LENGTH, Operation } from './inngrep.js';
 import { Jungle, LOG, START, STUMP, jungleMap, restJungle, roarAt, wood } from './jungel.js';
-import { freeMango, isNew, swapTrips, wasHome } from './lagret.js';
+import { freeMango, isNew, playsFirst, swapTrips, wasHome } from './lagret.js';
 import { HealthNote, warned } from './helsevarsel.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, earth, restSpace, shader } from './kosmos.js';
@@ -270,7 +270,7 @@ export class Intro extends Film {
     if (!game.inVR) game.lock(); // musa var fri i menyen
     if (what === 'new') { this.titled.go(); return; }
     if (trip) freeMango(); // er du forbi den første banen, slapp du den ut den gangen
-    if (trip || wasHome()) game.quest.way?.release(); // Mango er med deg fra før. Buret er bare for den som begynner historien forfra
+    if (trip || wasHome() || playsFirst()) game.quest.way?.release(); // Mango er med deg fra før. Buret er bare for den som begynner historien forfra
     if (what === 'other') swapTrips();
     const go = trip ? () => this.leave({ to: trip.map, dark: true, again: true, resume: trip }) : what === 'jungle' ? () => this.roam() : () => this.finish();
     this.onward = go;
@@ -324,7 +324,7 @@ export class Intro extends Film {
     if (!this.game.quest.discover(() => this.game.wake())) this.game.wake();
   }
 
-  // Ut i den store jungelen, for den som har låst den opp.
+  // Ut i den store jungelen.
   roam() { this.leave({ to: 'jungel', dark: true }); }
 
   // Gjennom løvet og ut ved oasen i den store jungelen.

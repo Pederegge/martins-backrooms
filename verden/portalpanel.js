@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import { keysOf, choose as chooseGround, chosen as chosenGround, goalOf, nameOf as groundName } from './duellbaner.js';
 import { choicesFor, choose, chosen, onChange, paint } from './figurer.js';
+import { NAMES, askAll, crew } from './flokk.js';
 import { canvasTexture } from './kosmos.js';
+import { wasHome } from './lagret.js';
 import { LEVELS, level, livesOf, onLevel, setLevel } from './nivaa.js';
 import { words } from './portalhall.js';
 import { OPTIONS, counts, own, pick, put } from './valg.js';
@@ -101,10 +103,16 @@ export class GatePanel {
     const { mode } = this.gate;
     const rows = [];
     const cycle = (list, now, by) => list[(Math.max(0, list.indexOf(now)) + by + list.length) % list.length];
-    const figures = choicesFor(key).filter((f) => f.open);
-    if (figures.length) {
+    const figures = key === 'duell' ? [] : choicesFor(key).filter((f) => f.open); // i Gun Ape PvP velger du i galleriet inne på banen
+    if (figures.length > 1) {
       const now = () => figures.find((f) => f.id === (this.who ?? chosen())) ?? figures[0];
       rows.push({ name: 'PLAY AS', face: () => now().id, value: () => now().name, about: () => now().gift, step: (by) => { this.who = cycle(figures, now(), by).id; } });
+    }
+    // Vennene dine fra historien. Uten dem er det de tilfeldige apene som er med.
+    if (wasHome() && key !== 'overlev') { // der er det ingen andre aper å bytte ut
+      const teams = [[], [0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2]];
+      const now = () => teams.find((t) => String(t) === String(crew())) ?? teams[0];
+      rows.push({ name: 'TEAM UP', value: () => now().map((id) => NAMES[id]).join(' + ').toUpperCase() || 'ANYONE', about: () => '', step: (by) => askAll(cycle(teams, now(), by)) });
     }
     const grade = () => LEVELS.find((l) => l.id === level());
     if (mode?.level !== false) rows.push({ name: 'LEVEL', value: () => grade().name, about: () => grade().about.toUpperCase(), step: (by) => setLevel(cycle(LEVELS, grade(), by).id) });

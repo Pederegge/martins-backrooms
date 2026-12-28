@@ -22,10 +22,111 @@ function whole(bane, start) {
   return bane.floor.every((f, i) => !f || steps[i] >= 0);
 }
 
+// Er noen ruter stengt inne, åpnes en vegg inn til dem, eller det graves en gang dit.
+function mend(bane, start) {
+  for (let steps = stepsFrom(bane, start); ; steps = stepsFrom(bane, start)) {
+    const lost = [...bane.floor.keys()].filter((i) => bane.floor[i] && steps[i] < 0);
+    if (!lost.length) return;
+    const doors = lost.flatMap((i) => { const [x, y] = [i % SIZE, Math.floor(i / SIZE)]; return [0, 1, 2, 3].filter((s) => { const [a, b] = [x + SIDES[s][0], y + SIDES[s][1]]; return bane.floorAt(a, b) && steps[cellIndex(a, b)] >= 0; }).map((s) => [x, y, s]); });
+    if (doors.length) setWall(bane, ...doors[roll(doors.length)], 0);
+    else {
+      const cell = (i) => [i % SIZE, Math.floor(i / SIZE)];
+      const reached = [...bane.floor.keys()].filter((i) => steps[i] >= 0);
+      const near = (i) => { const [x, y] = cell(i); return reached.map((j) => { const [a, b] = cell(j); return [Math.abs(a - x) + Math.abs(b - y), i, j]; }).sort((a, b) => a[0] - b[0])[0]; };
+      const [, i, j] = lost.map(near).sort((a, b) => a[0] - b[0])[0];
+      const [[x, y], [a, b]] = [cell(i), cell(j)];
+      for (let k = x; k !== a; k += Math.sign(a - x)) bane.floor[cellIndex(k, y)] ||= bane.floor[i];
+      for (let k = y; k !== b; k += Math.sign(b - y)) bane.floor[cellIndex(a, k)] ||= bane.floor[i];
+    }
+  }
+}
+
+// Formene gulvet kan ha. Hver av dem får { x0, y0, wide, high, middle, put, gone, divide }: put setter en vegg, gone tar bort gulvet, og divide deler opp et rom.
+// Rutene rett foran startrommet er alltid der, se gone.
+const SHAPES = {
+  maze({ x0, y0, wide, high, divide }) { divide(x0, y0, wide, high); },
+
+  // En stor hall med søyler, og noen vegger mellom dem.
+  pillars({ x0, y0, wide, high, put, gone }) {
+    const [sx, sy] = [roll(2), roll(2)];
+    for (let y = y0 + 1 + sy; y < y0 + high - 1; y += 3) for (let x = x0 + 1 + sx; x < x0 + wide - 1; x += 3) {
+      if (Math.random() < 0.85) gone(x, y);
+      if (Math.random() < 0.4) for (const k of [1, 2]) put(x + k, y, 0);
+      if (Math.random() < 0.4) for (const k of [1, 2]) put(x, y + k, 3);
+    }
+  },
+
+  // Ganger i ring utenpå hverandre, med noe midt inne.
+  rings({ x0, y0, wide, high, put, gone }) {
+    for (let k = 2; Math.min(wide, high) - 2 * k > 2; k += 2 + roll(2)) {
+      const [x, y, w, h] = [x0 + k, y0 + k, wide - 2 * k, high - 2 * k];
+      const round = [...Array.from({ length: w }, (_, i) => [[x + i, y, 0], [x + i, y + h - 1, 2]]).flat(), ...Array.from({ length: h }, (_, i) => [[x, y + i, 3], [x + w - 1, y + i, 1]]).flat()];
+      const doors = new Set(shuffled(round).slice(0, 4 + roll(3)));
+      for (const c of round) if (!doors.has(c)) put(...c);
+      // Her og der er ringen stengt, så du må innover eller utover.
+      for (let n = roll(3); n > 0; n--) { const [i, side] = [x + 1 + roll(w - 2), roll(2)]; for (const j of [1, 2]) put(i, side ? y - j : y + h - 1 + j, 3); }
+    }
+    const [mx, my] = [x0 + Math.floor(wide / 2), y0 + Math.floor(high / 2)];
+    if (Math.random() < 0.6) for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) gone(mx + a, my + b);
+  },
+
+  // En bred hovedgang rett fram, én på tvers, og rom på begge sider.
+  rooms({ x0, y0, wide, high, middle, put, divide }) {
+    const [left, right, cross] = [middle - 1, middle + 1, y0 + 3 + roll(high - 7)]; // gangen er rutene fra og med left til right
+    for (const [x, w, side] of [[x0, left - x0, 1], [right + 1, x0 + wide - right - 1, 3]]) for (const [from, to] of [[y0, cross], [cross + 2, y0 + high]]) {
+      for (let y = from; y < to;) {
+        const h = to - y < 5 ? to - y : 3 + roll(2);
+        const door = y + roll(h);
+        for (let j = y; j < y + h; j++) if (j !== door) put(side === 1 ? x + w - 1 : x, j, side);
+        const through = Math.random() < 0.4 ? x + roll(w) : -1; // en dør rett til neste rom
+        for (let i = x; i < x + w; i++) if (i !== through) { put(i, y, 0); if (y + h === to && to < y0 + high) put(i, y + h - 1, 2); }
+        if (w > 5 && Math.random() < 0.75) divide(x, y, w, h);
+        y += h;
+      }
+    }
+  },
+
+  // Hjørnene mangler, så gulvet blir et kryss, en L eller en T.
+  cross({ x0, y0, wide, high, gone, divide }) {
+    const missing = shuffled([[0, 0], [1, 0], [0, 1], [1, 1]]).slice(0, 2 + roll(3));
+    divide(x0, y0, wide, high);
+    for (const [right, down] of missing) {
+      const [w, h] = [2 + roll(Math.floor(wide / 3)), 2 + roll(Math.floor(high / 3))];
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) gone(right ? x0 + wide - 1 - i : x0 + i, down ? y0 + high - 1 - j : y0 + j);
+    }
+  },
+
+  // Krokete rom uten rette linjer. Hjørnene er skrå.
+  caves({ x0, y0, wide, high, gone, bane }) {
+    let solid = new Set();
+    const at = (x, y) => x < x0 || y < y0 || x >= x0 + wide || y >= y0 + high || solid.has(cellIndex(x, y));
+    const cells = Array.from({ length: wide * high }, (_, i) => [x0 + i % wide, y0 + Math.floor(i / wide)]);
+    for (const [x, y] of cells) if (Math.random() < 0.4) solid.add(cellIndex(x, y));
+    for (let n = 0; n < 2; n++) solid = new Set(cells.filter(([x, y]) => { let near = 0; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (at(x + a, y + b)) near++; return near >= 5; }).map(([x, y]) => cellIndex(x, y)));
+    for (const [x, y] of cells) if (solid.has(cellIndex(x, y))) gone(x, y);
+    bane.slanted = 0.85;
+  },
+};
+export const shapes = Object.keys(SHAPES);
+
+// Der to sider på rad er utenfor gulvet, kan hjørnet skjæres av. share er hvor ofte.
+const CUTS = [[3, 0], [0, 1], [1, 2], [2, 3]];
+function slant(bane, share, keep) {
+  for (let i = 0; i < bane.floor.length; i++) {
+    const [x, y] = [i % SIZE, Math.floor(i / SIZE)];
+    if (!bane.floor[i] || keep(x, y)) continue;
+    const out = (s) => !bane.floorAt(x + SIDES[s][0], y + SIDES[s][1]);
+    const fits = CUTS.findIndex(([a, b]) => out(a) && out(b) && [0, 1, 2, 3].every((s) => s === a || s === b || (!out(s) && !wall(bane, x, y, s))));
+    if (fits >= 0 && Math.random() < share) bane.corner[i] = fits + 1;
+  }
+}
+
 // wide og high er størrelsen på gulvet i ruter. nooks er antall gjemmesteder, solid hvor mange steder gulvet er borte,
 // open hvor stor del av veggene som tas bort igjen, lamps hvor stor del av lampene som virker,
 // apart hvor mange ruter det er mellom dem, og pools hvor mange dammer det er på gulvet.
-export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, open = 0.12, lamps = 0.75, flicker = 0.18, apart = 3, pools = 0, colour = 'varm', to = 'martins-kart' } = {}) {
+// shape er en av SHAPES, og slanted hvor mange av hjørnene som er skrå. other er { style, colour } i den ene delen av gulvet.
+// flood setter en del av gulvet under vann, og secrets er hvor mange lukkede rom det er bak en falsk vegg. De står i bane.secrets, og bare du kan gå inn.
+export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, open = 0.12, lamps = 0.75, flicker = 0.18, apart = 3, pools = 0, colour = 'varm', to = 'martins-kart', shape = 'maze', slanted = 0, other = null, flood = false, secrets = 0 } = {}) {
   const bane = new Bane();
   const [x0, y0] = [Math.floor((SIZE - wide) / 2), Math.floor((SIZE - high - 3) / 2)];
   const middle = x0 + Math.floor(wide / 2);
@@ -52,18 +153,34 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
     }
     if (across) { divide(x, y, w, at); divide(x, y + at, w, h - at); } else { divide(x, y, at, h); divide(x + at, y, w - at, h); }
   };
-  divide(x0, y0, wide, high);
+  const plan = { bane, x0, y0, wide, high, middle, divide };
+  plan.put = (x, y, side) => { if (bane.floorAt(x, y) && y < low && bane.floorAt(x + SIDES[side][0], y + SIDES[side][1])) { setWall(bane, x, y, side, 1); walls.push([x, y, side]); } };
+  plan.gone = (x, y) => { if (Math.abs(x - middle) > 1 || y < low - 2) bane.floor[cellIndex(x, y)] = 0; };
+  SHAPES[shape](plan);
   for (const w of shuffled(walls).slice(0, Math.floor(walls.length * open))) setWall(bane, ...w, 0);
+  mend(bane, start);
 
   // Noen steder er det bare en tykk søyle i stedet for gulv.
   for (let n = 0, tries = 0; n < solid && tries < 40; tries++) {
     const [x, y] = [x0 + 1 + roll(wide - 2), y0 + 1 + roll(high - 3)];
     const i = cellIndex(x, y);
+    if (!bane.floor[i]) continue;
     bane.floor[i] = 0;
     if (whole(bane, start)) n++;
     else bane.floor[i] = style;
   }
 
+  if (other) {
+    const [across, first] = [Math.random() < 0.5, Math.random() < 0.5];
+    const line = across ? y0 + Math.floor(high * (0.35 + 0.3 * Math.random())) : x0 + Math.floor(wide * (0.35 + 0.3 * Math.random()));
+    for (let y = y0; y < low; y++) for (let x = x0; x < x0 + wide; x++) if (bane.floorAt(x, y) && ((across ? y : x) < line) === (across || first)) bane.floor[cellIndex(x, y)] = other.style;
+  }
+  slant(bane, bane.slanted ?? slanted, (x, y) => y >= low || (Math.abs(x - middle) < 2 && y > low - 3));
+
+  if (flood) {
+    const [right, w, h] = [Math.random() < 0.5, Math.floor(wide * 0.6), Math.floor(high * 0.5)];
+    for (let y = y0; y < y0 + h; y++) for (let x = 0; x < w; x++) { const i = cellIndex(right ? x0 + wide - 1 - x : x0 + x, y); if (bane.floor[i]) bane.water[i] = 1; }
+  }
   for (let n = 0; n < pools; n++) {
     const [x, y, w, h] = [x0 + roll(wide - 3), y0 + roll(high - 5), 2 + roll(3), 2 + roll(2)];
     for (let j = y; j < Math.min(y + h, low - 2); j++) for (let i = x; i < Math.min(x + w, x0 + wide); i++) if (bane.floorAt(i, j)) bane.water[cellIndex(i, j)] = 1;
@@ -73,6 +190,30 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
   const spots = [];
   const inside = [];
   for (let y = y0; y < y0 + high; y++) for (let x = x0; x < x0 + wide; x++) if (bane.floorAt(x, y)) inside.push([x, y]);
+
+  // De lukkede rommene ligger utenfor gulvet, eller er blindveier som mures igjen med feil slags vegg.
+  bane.secrets = [];
+  for (const [x, y] of secrets ? shuffled(inside) : []) {
+    if (bane.secrets.length >= secrets) break;
+    if (bane.cornerAt(x, y) || Math.hypot(x - middle, y - low) < 5) continue;
+    const side = shuffled([0, 1, 2, 3]).find((s) => {
+      const [dx, dy] = SIDES[s];
+      return [1, 2].every((k) => { const [a, b] = [x + dx * k, y + dy * k]; return a > 0 && b > 0 && a < SIZE - 1 && b < y0 + high && !bane.floorAt(a, b) && [[dy, dx], [-dy, -dx]].every(([c, d]) => !bane.floorAt(a + c, b + d)); }) && !bane.floorAt(x + dx * 3, y + dy * 3);
+    });
+    if (side === undefined) continue;
+    const [dx, dy] = SIDES[side];
+    const cells = [1, 2].map((k) => ({ x: x + dx * k, y: y + dy * k }));
+    for (const c of cells) bane.floor[cellIndex(c.x, c.y)] = bane.floorAt(x, y);
+    setWall(bane, x, y, side, 2);
+    bane.secrets.push({ x, y, side, cells });
+  }
+
+  const cut = inside.filter(([x, y]) => bane.cornerAt(x, y)).map(([x, y]) => ({ x, y }));
+  const flat = inside.filter(([x, y]) => !bane.cornerAt(x, y));
+  inside.splice(0, inside.length, ...flat); // midt i en skrå rute står du inne i veggen
+  const hid = new Set(bane.secrets.flatMap((s) => s.cells).map((c) => cellIndex(c.x, c.y)));
+  // Rommene bak de falske veggene regnes ikke med her. Dit skal bare du.
+  const joined = () => { const steps = stepsFrom(bane, start); return bane.floor.every((f, i) => !f || steps[i] >= 0 || hid.has(i)); };
   for (const [x, y] of shuffled(inside)) {
     if (spots.length >= nooks) break;
     if (Math.hypot(x - middle, y - low) < 4 || spots.some((s) => Math.hypot(s.x - x, s.y - y) < 3)) continue;
@@ -80,8 +221,9 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
     if (!ways.length) continue;
     const side = ways[roll(ways.length)];
     const shut = ways.filter((s) => s !== side);
+    if ([0, 1, 2, 3].some((s) => wall(bane, x, y, s) === 2)) continue;
     for (const s of shut) setWall(bane, x, y, s, 1);
-    if (whole(bane, start)) spots.push({ x, y, side });
+    if (joined()) spots.push({ x, y, side });
     else for (const s of shut) setWall(bane, x, y, s, 0);
   }
 
@@ -89,13 +231,13 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
   for (const [x, y] of inside) {
     if ((x - x0) % apart !== 1 || (y - y0) % apart !== 1 || taken(x, y)) continue;
     const works = Math.random() < lamps;
-    bane.things.push({ type: 'lampe', x, y, colour, mode: !works ? 'odelagt' : Math.random() < flicker ? 'flimrer' : 'lyser' });
+    bane.things.push({ type: 'lampe', x, y, colour: other && bane.floorAt(x, y) === other.style ? other.colour : colour, mode: !works ? 'odelagt' : Math.random() < flicker ? 'flimrer' : 'lyser' });
   }
   bane.things.push({ type: 'lampe', x: middle, y: low, colour, mode: 'lyser' }, { type: 'start', ...start }, { type: 'portal', x: middle + 1, y: low + 1, colour: 'bla', turn: 3, to });
   const steps = stepsFrom(bane, start);
   // Hjørner og blindveier. Der sitter man også godt.
   const corners = inside.filter(([x, y]) => !taken(x, y) && [0, 1, 2, 3].filter((s) => bane.edge(s % 2 === 1, x + (s === 1), y + (s === 2))).length >= 2 && steps[cellIndex(x, y)] > 4).map(([x, y]) => ({ x, y }));
-  Object.assign(bane, { spots, corners, den: { x: middle, y: low }, inside: inside.filter(([x, y]) => !taken(x, y)).map(([x, y]) => ({ x, y, far: steps[cellIndex(x, y)] })) });
+  Object.assign(bane, { spots, corners, cut, den: { x: middle, y: low }, inside: inside.filter(([x, y]) => !taken(x, y)).map(([x, y]) => ({ x, y, far: steps[cellIndex(x, y)] })) });
   return bane;
 }
 

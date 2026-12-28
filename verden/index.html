@@ -58,7 +58,7 @@
   #voicepanel p { margin: 0 0 12px; }
   #voicepanel input { font: inherit; width: 120px; padding: 14px; margin-right: 12px; border: 0; border-radius: 14px; }
   #voicepanel input[type=email] { display: block; box-sizing: border-box; width: 100%; margin: 0 0 12px; }
-  #voicepanel button { margin: 0 12px 12px 0; }
+  #voicepanel button, #wrongpanel button { margin: 0 12px 12px 0; }
   #meter { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
   #meter[aria-pressed=true] { border-color: #7dff9a; color: #7dff9a; }
   #measured { margin-top: 24px; font-size: 20px; }
@@ -68,6 +68,9 @@
   #measured button { margin-top: 16px; font-size: 18px; font-weight: 400; padding: 10px 16px; }
   #measured .bad { color: #ff9a80; }
   #measured pre { margin: 16px 0 0; white-space: pre-wrap; font: 14px/1.4 monospace; color: #c9bf94; }
+  #care { font-size: 18px; color: #c9bf94; }
+  #health { max-width: 560px; padding: 28px 32px; border: 1px solid #4b4530; border-radius: 18px; background: #1b190f; color: inherit; }
+  #health::backdrop { background: #000b; }
   #older, .link { align-self: center; padding: 16px 8px; color: #c9bf94; }
   #version { font-size: 18px; color: #c9bf94; }
   #keybar { position: fixed; left: 0; right: 0; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 12px; font-size: 15px; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 6px #000; opacity: .85; }
@@ -83,6 +86,8 @@
   #aim .dot { width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fffd; box-shadow: 0 0 0 1.5px #0009; transition: transform .1s, background .1s; }
   #aim .dot.near { transform: scale(2); background: #ffd257; }
   #aim .cross { width: 26px; height: 26px; margin: -13px; background: linear-gradient(45deg, #0000 47%, #fff 47% 53%, #0000 53%), linear-gradient(-45deg, #0000 47%, #fff 47% 53%, #0000 53%); mask: radial-gradient(circle, #0000 5px, #000 6px); filter: drop-shadow(0 0 1px #000); }
+  #aim .cross.dull { filter: brightness(.6) drop-shadow(0 0 1px #000); width: 18px; height: 18px; margin: -9px; }
+  #aim .hold { width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: conic-gradient(#ffd257 var(--much, 0deg), #fff5 0); mask: radial-gradient(circle, #0000 17px, #000 18px); }
   #aim .cross.kill { width: 36px; height: 36px; margin: -18px; background: linear-gradient(45deg, #0000 46%, #ff5a4a 46% 54%, #0000 54%), linear-gradient(-45deg, #0000 46%, #ff5a4a 46% 54%, #0000 54%); }
   #aim .arc { width: 300px; height: 300px; margin: -150px; border-radius: 50%; background: radial-gradient(circle, #0000 132px, #ff3b2ae0 136px 146px, #0000 150px); mask: conic-gradient(from -28deg, #000 0 56deg, #0000 56deg); }
   #aim .arc.calm { background: none; mask: none; }
@@ -94,6 +99,7 @@
   #aim p:empty { display: none; }
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script src="lager.js"></script>
 <script src="gamlenavn.js"></script>
 </head>
 <body>
@@ -104,6 +110,7 @@
     <p id="about">Loading</p>
     <button class="main" id="play" disabled>Please wait</button>
     <a class="main" id="newgame" href="ny-spiller/">Try as a new player</a>
+    <p id="care">Flashing lights and scary parts. Ages 10 and up.</p>
     <p id="problem" role="alert"></p>
     <div id="more">
       <button id="map" hidden>Play APEduction</button>
@@ -122,6 +129,8 @@
     <button id="voice" aria-pressed="false" hidden>Voice chat: off</button>
     <button id="meet" aria-pressed="false" hidden>Voice chat: off</button>
     <section id="voicepanel" hidden></section>
+    <button id="wrong" aria-expanded="false" aria-controls="wrongpanel" hidden>Something went wrong</button>
+    <section id="wrongpanel" hidden></section>
     <button id="meter" aria-pressed="false">Meter: off</button>
     <div id="measured" hidden></div>
   </section>

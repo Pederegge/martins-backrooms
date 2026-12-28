@@ -7,6 +7,7 @@ import * as look from './flater.js';
 import { NAMES, SEATS, lobbyOpen } from './rom.js';
 import { blocked, called, unblock } from './sperret.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
+import { update } from './utgave.js';
 
 const [WIDE, HIGH, MIDDLE] = [1.5, 1.2, 0.82];  // meter. Øynene er 75 cm over gulvet
 const DOTS = 640;             // punkter per meter
@@ -150,7 +151,9 @@ export class RoomBoard {
     game.sound?.once('knapp');
     if (b.key !== 'sett ut' && b.key !== 'sperr') this.sure = null;
     switch (b.key) {
-      case 'ny': this.typed = ''; room.make(); break;
+      case 'ny':
+        if (room.old) { update(); break; }
+        this.typed = ''; room.make(); break;
       case 'apen': this.typed = ''; this.turn(settled() ? 'apne' : 'alder'); break;
       case 'sted': this.turn(); game.together.convoy.openLobby(b.to); break;
       case 'ut': room.leave(); break;
@@ -216,7 +219,7 @@ export class RoomBoard {
     else if (this.outside) {
       if (blocked().length) plate(LIST, `BLOCKED: ${blocked().length}`, 30, DIM, down('liste'));
       if (lobbyOpen()) plate(STREET, 'MEET OTHER APES', 38, GOLD, down('apen'));
-      plate(OPEN, 'OPEN A ROOM', 46, ON, down('ny'));
+      plate(OPEN, room.old ? 'UPDATE GAME' : 'OPEN A ROOM', 46, ON, down('ny'));
       text('OR TYPE THEIR CODE', -0.36, -0.06, 32, ON, 'center');
       text(this.typed.padEnd(LONG, '-').split('').join(' '), -0.36, -0.2, 58, this.typed ? '#ffffff' : DIM, 'center');
       if (room.problem) text(room.problem.toUpperCase(), -0.36, -0.36, 26, BAD, 'center');

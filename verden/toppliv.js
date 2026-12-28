@@ -1,16 +1,16 @@
 // Livet på toppen av jungelen når historien ikke begynner: vennene dine bor i paviljongen, og den svære gongen henger der.
-// Hit kommer du når du er ferdig med spillet. Først ser dere solnedgangen sammen, se fullsirkel.js, og så er toppen din.
+// Hva de gjør hele dagen, står i vennedag.js. Hit kommer du når du er ferdig med spillet. Først ser dere solnedgangen sammen, se fullsirkel.js, og så er toppen din.
 // Slår du ordentlig på gongen, kommer UFO-en igjen, akkurat som i toppen.js, og så våkner du i lobbyen og historien begynner på nytt.
 import { loadApes } from './ape.js';
 import { FRIENDS } from './apeliv.js';
 import { hush } from './fortell.js';
+import { askAll } from './flokk.js';
 import { FullCircle } from './fullsirkel.js';
 import { HomeFilm } from './hjemtur.js';
 import { SEEN } from './intro.js';
 import { answer } from './klapp.js';
 import { Cuddle } from './kos.js';
 import { cageMango, wasHome } from './lagret.js';
-import { Friend } from './leder.js';
 import { Tour } from './rundtur.js';
 import { FACING, MIDDLE, SUN, seatOf, spot } from './sitteplass.js';
 import { gap } from './smaatt.js';
@@ -19,11 +19,12 @@ import { PAVILION } from './toppbygg.js';
 import { Summit } from './toppen.js';
 import { TOP } from './turvei.js';
 import { outside } from './vakter.js';
+import { Day } from './vennedag.js';
+import { Buddy } from './vennevaner.js';
 
 const { x: X, z: Z, rx, rz, high: HIGH } = PAVILION;
 const TURN = -Math.atan2(-SUN.x, -SUN.z) / (Math.PI / 2); // du overtar der du satt, mellom Kiki og Bo, og ser mot sola
 const EVENING = [4, 6];                    // og da er det fortsatt kveld
-const SHOWN = 60;                          // så langt unna tegnes de
 const ASKS = 2.6;          // så nær gongen klapper Kiki, i meter
 
 const seen = () => { try { return Boolean(localStorage.getItem(SEEN)); } catch { return false; } };
@@ -48,11 +49,12 @@ export class TopLife {
     const place = { home: { x: X - 0.6, z: Z, r: 3.4 }, pals: [], perches: [], ground, free };
     loadApes().then((file) => {
       if (this.gone) return;
-      this.mates = this.who.map((who) => new Friend(file, outside, top.both, place, { ...seatOf({ who }), heading: FACING, who, legs: !wasHome(), sound: game.sound }));
+      this.mates = this.who.map((who) => new Buddy(file, outside, top.both, place, { ...seatOf({ who }), heading: FACING, who, legs: !wasHome(), sound: game.sound }));
       for (const [i, m] of this.mates.entries()) Object.assign(m, { id: i }).chimp.ground = HIGH;
       this.cuddle = new Cuddle(game, game.quest?.claps);
       this.cuddle.wait = Infinity; // de blir sittende. Klapper du, svarer de
       game.cold = true;
+      if (this.mates.length === 3) this.day = new Day(this, { settled: Boolean(this.ended) });
     }).catch((error) => console.error(error)); // da er du alene
   }
 
@@ -66,6 +68,7 @@ export class TopLife {
     this.company();
     // Først kommer dere hjem og klatrer opp, så slutten, så viser Mango hva som er åpnet, og så er toppen din.
     const { quest } = game;
+    this.ended = true;
     const mine = () => {
       quest.finale = null;
       top.put(x, z, TURN);
@@ -83,7 +86,11 @@ export class TopLife {
   struck(force) {
     const { game, chapter } = this;
     if (chapter.story || game.trip) return;
-    if (force > 0.5) chapter.story = new Encore(chapter, this);
+    if (force <= 0.5) { this.day?.hello.want(2, 'skvett', { x: GONG.x, y: GONG.h + 1.5, z: GONG.z }); return; }
+    this.day?.end();
+    this.day?.leave();
+    this.day = null;
+    chapter.story = new Encore(chapter, this);
   }
 
   update(delta) {
@@ -94,14 +101,7 @@ export class TopLife {
     if (top.open) this.company();
     if (chapter.story) return;
     this.cuddle?.update(delta, this.mates);
-    const { head } = game;
-    for (const m of this.mates) {
-      const { root } = m.chimp;
-      root.visible = top.open && gap(m, head) < SHOWN;
-      if (!root.visible) continue;
-      const at = seatOf(m);
-      m.update(delta, head, { ...at, close: 0.5, speed: 2.5, act: 'lounge', more: { at: { ...at, h: HIGH } } });
-    }
+    if (top.open) this.day?.update(delta); else for (const m of this.mates) m.chimp.root.visible = false;
     this.ask();
   }
 
@@ -111,10 +111,10 @@ export class TopLife {
     if (this.told || game.trip || !gong.near || Math.hypot(game.head.x - GONG.x, game.head.z - GONG.z) > ASKS) return;
     this.told = true;
     const kiki = this.mates.find((m) => m.who.name === 'Kiki');
-    if (kiki && !kiki.busy) answer(kiki, { times: 1 });
+    if (kiki && !kiki.busy && gap(kiki, GONG) < 9) answer(kiki, { times: 1 });
   }
 
-  leave() { this.gone = true; for (const m of this.mates.splice(0)) m.dispose(); }
+  leave() { this.gone = true; this.day?.leave(); this.day = null; for (const m of this.mates.splice(0)) m.dispose(); }
 }
 
 // Gongen er slått på, og UFO-en kommer tilbake. Den ser ut som veien opp i oase.js for toppen.js, som gjør resten.
@@ -148,6 +148,7 @@ export class Encore {
     const { game } = this;
     this.over = true;
     this.chapter.empty();
+    askAll([]); // vennene blir tatt
     cageMango(); // og Mango sitter i buret igjen, og du ser Kiki bli tatt
     game.quest.keeps = null;
     game.whisk({ to: 'martins-kart', dark: true, finds: true, ...more });

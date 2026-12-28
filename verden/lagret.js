@@ -96,7 +96,15 @@ export const wasHome = () => read(HOME) === true;
 // Har du aldri vært lenger enn den første banen? Da er lobbyen mørk, se skumring.js. Den som har spilt før dette kom, er aldri ny.
 // Må spørres når siden åpnes, før det er lagret noe annet.
 const PLAYED = ['chimps.lagret', 'chimps.hjemme', 'chimps.rekorder', 'chimps.poeng', 'chimps.nuggets', 'chimps.toppliste'];
-export function isNew() {
+export const isNew = () => !playsFirst() && isFresh();
+
+// Valgte du å spille med venner før du begynte på historien? Da er lobbyen lys og åpen, og Mango er ute av buret.
+const FIRST = own('chimps.lek-forst');
+export const playsFirst = () => read(FIRST) === true;
+export function playFirst() { if (isNew()) { write(FIRST, true); freeMango(); } }
+
+// Det samme som isNew, men uten hensyn til at du valgte å leke først. Har du klart den første banen, er du ikke fersk.
+export function isFresh() {
   const before = read(NEW);
   let blank = false;
   try { blank = !PLAYED.some((key) => localStorage.getItem(own(key))); } catch { /* uten lagring er alt åpent */ }

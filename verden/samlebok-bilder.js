@@ -1,4 +1,4 @@
-// Laget av verktoy/bokbilder.cjs. Bildene i bilder/bokbilder-12.webp, i rekkefølgen de ligger.
+// Laget av verktoy/bokbilder.cjs. Bildene i bilder/bokbilder-13.webp, i rekkefølgen de ligger.
 export const [CELL, COLUMNS] = [256, 10];
 export const SHOWN = [
   'monster-vanlig', 'monster-liten', 'monster-stor', 'monster-sag', 'monster-kriger', 'monster-boddel', 'monster-skjold', 'monster-kryper', 'monster-hornet', 'monster-spytter',

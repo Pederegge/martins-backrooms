@@ -68,9 +68,10 @@ const checks = {
     const a = await at();
     tell(a.on && before.bar.includes('F,Build'), 'byggingen: Y åpner tavla, og det står på linja');
     await press(15); const b = await at();
-    await press(5); const c = await at();
-    await press(14); const d = await at();
-    tell(a.part !== b.part && b.part !== c.part && d.part === b.part && c.many === a.many, 'byggingen: styrekrysset og RB blar, og bygger ikke', [a, b, c, d].map((o) => o.part).join(', '));
+    await press(13); const c = await at();
+    await press(12); const d = await at();
+    await press(5); const e = await at();
+    tell(b.part === a.part + 1 && c.part > b.part + 1 && d.part === b.part && e.part > c.part && e.many === a.many, 'byggingen: styrekrysset følger rutene, RB bytter fane, og ingenting bygges', [a, b, c, d, e].map((o) => o.part).join(', '));
     await s.snap('bygging');
     await press(3);
     tell(!(await at()).on, 'byggingen: Y er ferdig');
@@ -132,7 +133,7 @@ const checks = {
     await page.mouse.move(...at); await s.run(0.1);
     tell(await s.ev(() => T.game.starts.list[T.game.starts.at].name === 'DIFFICULTY'), 'startmenyen: knappen under musa lyser');
     await s.snap('startmeny');
-    await s.press('START NEW GAME');
+    await s.press(await s.ev(() => ['START THE STORY', 'START NEW GAME'].find((name) => T.game.starts.list.some((l) => l.name === name))));
     tell(await s.ev(() => T.game.starts?.page === 'fresh'), 'startmenyen: et klikk virker');
     await s.press('MEDIUM');
     await s.run(4, { until: '!game.quest.finale?.titled' });

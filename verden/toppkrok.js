@@ -119,6 +119,7 @@ function cafe(wood, bark, green, bulbs) {
     wood.quad([e[0], e[1], p], [e[0], e[1] - 0.2, (p + q) / 2], [e[0], e[1] - 0.2, (p + q) / 2], [e[0], e[1], q], c, null, 0.01);
   }
   for (const c of CUPS) cup(wood, [c.x, c.y - 0.035, c.z], c.taste);
+  wood.box([x + 0.84, h, z + 0.15], [0.46, 0.2, 0.52], { tint: [1.5, 1.1, 0.65] }); // kassa Pip står på når han mikser
   // Krakker foran, bjella, og en kurv med kokosnøtter.
   for (const k of [-0.6, 0.6]) { bark.tube([x - 0.85, h, z + k], [x - 0.85, h + 0.24, z + k], 0.17, [1.1, 0.95, 0.75], 14, 0.19); wood.tube([x - 0.85, h + 0.24, z + k], [x - 0.85, h + 0.28, z + k], 0.2, k < 0 ? TEAL : PINK, 16); }
   wood.tube([BELL.x, BELL.y - 0.02, BELL.z], [BELL.x, BELL.y, BELL.z], 0.075, [0.8, 0.5, 0.3], 14);

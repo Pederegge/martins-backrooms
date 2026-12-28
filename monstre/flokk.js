@@ -27,10 +27,10 @@ const SCORCH = 0.6;      // så lenge kan du stå i lava, i sekunder
 const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
 
 // Hvor hardt de presser på. together er hvor mange som kan angripe samtidig, pause og windup ganger pausene og varselet,
-// med tricks bruker de vanlige fiendene flere slag enn det ene de er kjent for,
+// tricks er hvor ofte de vanlige fiendene velger blant flere slag enn det ene de er kjent for, fra 0 til 1,
 // firm er hvor mye mer som skal til før de mister balansen,
 // og med steady over 0 fullfører de tunge slagene selv om du treffer dem etter at retningen er låst.
-export const CALM = { together: 1, pause: 1, windup: 1, steady: 0, firm: 1 };
+export const CALM = { together: 1, pause: 1, windup: 1, steady: 0, firm: 1, tricks: 0 };
 
 export class Crowd {
   // slam(at) kalles når noen slår i bakken, så spillet kan sprute støv og riste i kontrolleren.
@@ -151,11 +151,20 @@ export class Crowd {
   stop(m) {
     m.attack?.drop?.(); // slipper apen den holder i
     if (m.attack && m.fury && m.kind.second) m.trick = m.trick ? null : m.kind.second; // en rasende boss veksler mellom to slag
-    if (m.attack && m.kind.moves) m.trick = this.pace.tricks ? m.kind.moves[Math.floor(Math.random() * m.kind.moves.length)] : null;
+    if (m.attack && m.kind.moves) m.trick = Math.random() < this.pace.tricks ? m.kind.moves[Math.floor(Math.random() * m.kind.moves.length)] : null;
     if (m.attack && m.kind.tricks) m.trick = m.kind.tricks[Math.floor(Math.random() * m.kind.tricks.length)];
     m.attack = null;
     m.windup = m.tell = 0;
     m.hunter.held = false;
+  }
+
+  // Du viftet mot den, og nå er det dens tur med en gang.
+  provoke(m, dazed = false) {
+    if (m.attack || m.twin || m.kind.spits || (m.hunter.stun > 0 && !dazed)) return;
+    if (!this.active.includes(m)) this.active.push(m);
+    m.rest = this.pause = m.hunter.wait = 0;
+    m.hunter.ring = null;
+    m.clock = GROWL + 0.01;
   }
 
   // Tar en ut av kampen for denne gang.

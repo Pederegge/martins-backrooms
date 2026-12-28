@@ -115,13 +115,13 @@ const SHAPES = {
     return [...parts, ...eyes(0.026, 0.062, 0.102, 0.0135)];
   },
   drage: () => {
-    const [body, belly, wing] = ['#7a35d8', '#ffce5c', '#ff5f8a'];
+    const [body, belly, wing] = ['#4f8f5a', '#f6ecd4', '#35b6c4'];
     const parts = [
-      paint(ball(0.05, [0, 0.058, -0.004], [1, 1.15, 1]), (x, y, z) => (z > 0.022 && Math.abs(x) < 0.03 ? (Math.sin(y * 330) > 0.75 ? '#e0a63c' : belly) : body), 0.03),
+      paint(ball(0.05, [0, 0.058, -0.004], [1, 1.15, 1]), (x, y, z) => (z > 0.022 && Math.abs(x) < 0.03 ? (Math.sin(y * 330) > 0.75 ? '#d9c39a' : belly) : body), 0.03),
       paint(ball(0.047, [0, 0.142, 0.018], [1.08, 0.94, 1], 26), body, 0.03),
       paint(ball(0.027, [0, 0.128, 0.056], [1.12, 0.72, 0.9]), body, 0.03),
       paint(taper([[0, 0.04, -0.04], [0.02, 0.018, -0.085], [0.07, 0.012, -0.1], [0.105, 0.03, -0.08], [0.112, 0.056, -0.06]], (t) => 0.024 * (1 - t) ** 0.8 + 0.005, 22, 10), body, 0.03),
-      paint(new THREE.ConeGeometry(0.017, 0.036, 4).translate(0.113, 0.074, -0.052), '#ff9a2e', 0),
+      paint(new THREE.ConeGeometry(0.017, 0.036, 4).translate(0.113, 0.074, -0.052), '#c8503c', 0),
     ];
     for (const s of [-1, 1]) {
       parts.push(paint(taper([[s * 0.026, 0.178, 0.004], [s * 0.036, 0.206, -0.012], [s * 0.03, 0.228, -0.034]], (t) => 0.0105 * (1 - t) + 0.0015, 10, 8), belly, 0));
@@ -139,7 +139,7 @@ const SHAPES = {
       if (s < 0) { g.scale(-1, 1, 1); for (let i = 0, p = g.attributes.position, n = g.attributes.normal; i < p.count; i += 3) for (const a of [p, n]) for (let c = 0; c < 3; c++) { const k = a.getComponent(i + 1, c); a.setComponent(i + 1, c, a.getComponent(i + 2, c)); a.setComponent(i + 2, c, k); } }
       parts.push(paint(g.rotateY(s * 0.5).translate(s * 0.03, 0.08, -0.034), wing, 0.03));
     }
-    for (let i = 0; i < 5; i++) parts.push(paint(new THREE.ConeGeometry(0.0095, 0.022, 5).rotateX(-0.5 - 0.42 * i).translate(0, [0.19, 0.168, 0.13, 0.096, 0.062][i], [-0.012, -0.03, -0.034, -0.05, -0.055][i]), '#ff9a2e', 0));
+    for (let i = 0; i < 5; i++) parts.push(paint(new THREE.ConeGeometry(0.0095, 0.022, 5).rotateX(-0.5 - 0.42 * i).translate(0, [0.19, 0.168, 0.13, 0.096, 0.062][i], [-0.012, -0.03, -0.034, -0.05, -0.055][i]), '#c8503c', 0));
     return [...parts, ...eyes(0.031, 0.154, 0.052, 0.0135)];
   },
 
