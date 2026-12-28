@@ -738,7 +738,7 @@ export class HuntGame extends FightGame {
       else if (m.tell > 0) {
         // Varselet før et slag. I arenaen i historien blir det helt rødt, og det vokser hele veien, så du rekker å gå unna.
         const { attack } = m;
-        const red = this.quest?.fight && !this.quest.single ? RED * Math.max(m.tell, attack && !attack.done ? 0.3 + 0.7 * Math.min(1, attack.time / attack.wind) : 0) : 0.19 * m.tell;
+        const red = (this.quest?.fight && !this.quest.single) || (!this.inVR && this.arena && m.kind.title) ? RED * Math.max(m.tell, attack && !attack.done ? 0.3 + 0.7 * Math.min(1, attack.time / attack.wind) : 0) : 0.19 * m.tell;
         uAura.value.set(red, 0.07 * red, 0);
       }
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter

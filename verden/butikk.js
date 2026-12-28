@@ -176,7 +176,7 @@ export class Shop {
     const { buttons, act } = this;
     const left = eye.x < (TASKS.x + SHELF.x) / 2 + 0.05;
     for (const b of buttons.list) b.off = !this.works(b.kind, left);
-    if (near) this.touch(buttons.list[buttons.read()]); else buttons.clicked = false;
+    if (near) this.touch(buttons.list[buttons.read()]); else buttons.far();
     buttons.spring(delta);
     const afford = this.pick?.price && !owns(this.pick.id) && points() >= this.pick.price;
     this.beat = (this.beat ?? 0) + delta;

@@ -475,6 +475,7 @@ export class BeTheMonster {
     this.time += delta;
     this.fresh = Math.max(0, this.fresh - delta);
     this.roared = Math.max(0, this.roared - delta);
+    if (this.eager && !this.roared) { this.eager = false; this.pressUse(); } // trykket som kom litt for tidlig
     this.lunge = Math.max(0, (this.lunge ?? 0) - delta);
     if (!game.inVR) this.whisper(delta);
     if (this.after && (this.after.left -= delta) <= 0) { game.say(this.after.words, 2.6); this.after = null; }
@@ -597,7 +598,7 @@ export class BeTheMonster {
   pressUse() {
     const { game } = this;
     if (this.state !== 'jakt' || !this.beast) return;
-    if (this.roared > 0) { game.flat('klikk', 0.5); if (!game.inVR) game.say(`Roar in ${Math.ceil(this.roared)}`, 1); return; }
+    if (this.roared > 0) { game.flat('klikk', 0.5); if (!game.inVR) { this.eager = this.roared < 1.5; game.say(`Roar in ${Math.ceil(this.roared)}`, 1); } return; }
     const body = bodyOf(this.mine.kind);
     this.roared = ROAR;
     game.flat('hyl2', 0.75, body.pitch);

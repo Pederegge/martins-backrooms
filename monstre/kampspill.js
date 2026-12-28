@@ -691,7 +691,7 @@ export class FightGame extends ScareGame {
         if (what !== 'tomt') this.shudder(feel, what === 'ladet' ? 110 : what === 'ved' ? 25 : 60, 'R');
         if (what !== 'ved' && what !== 'grep') this.shudder(feel, what === 'ladet' ? 110 : 45, 'L');
       }
-      if (what === 'tomt') this.advise('lade', this.inVR ? 'Empty!\nSqueeze again to reload.' : 'Empty!\nPress R to reload.', 4);
+      if (what === 'tomt') this.advise('lade', this.inVR ? 'Empty!\nSqueeze again to reload.' : this.blaster.spare ? 'Empty!\nPress R to reload.' : 'No ammo!\nUse the sword: Press E', 4);
       return;
     }
     this.chargeSound?.stop();
@@ -1103,7 +1103,20 @@ export class FightGame extends ScareGame {
   }
 
   // På skjermen slår du med E, og med museknappen når du ikke har noe å skyte med.
-  pressSwing() { if (!this.inVR && this.loose.held && !this.light && !this.trip) { this.pressed = true; return; } if (this.quest?.chapter?.pressSwing?.() || (!this.light && !this.trip && this.quest?.fight?.headsman?.press())) return; if (this.launcher?.owned) { this.launching = true; return; } if (!this.laidDown && !this.light && !this.scare && !this.trip && !this.kite.push()) { this.sword.slash(); if (!this.sword.owned && !this.poke) this.poke = POKE; } }
+  pressSwing() { if (!this.inVR && this.loose.held && !this.light && !this.trip) { this.pressed = true; return; } if (this.quest?.chapter?.pressSwing?.() || (!this.light && !this.trip && this.quest?.fight?.headsman?.press())) return; if (this.launcher?.owned) { this.launching = true; return; } if (!this.laidDown && !this.light && !this.scare && !this.trip && !this.kite.push()) { this.sword.slash(); if (!this.sword.owned && !this.poke) { this.poke = POKE; if (!this.inVR) this.prod(); } } }
+
+  // Neven på skjermen treffer også det som bare er til å dytte på, som dokkene i garderoben.
+  prod() {
+    for (const t of this.targets) {
+      if (!t.prods) continue;
+      const [x, z] = [t.position.x - this.head.x, t.position.z - this.head.z];
+      const far = Math.hypot(x, z);
+      if (far > 1.9 || (x * this.forward.x + z * this.forward.z) / (far * Math.hypot(this.forward.x, this.forward.z) || 1) < 0.92) continue;
+      t.hit(1);
+      this.marks?.mark('treff', t.position.clone().addScaledVector(this.forward, -t.radius), { big: 0.7 });
+      return;
+    }
+  }
 
   // Slipper fiender opp av bakken. kinds er slagene som er med, og de brukes etter tur. Høyst tre er oppe samtidig.
   // most er hvor mange som kan være oppe samtidig.
@@ -1181,7 +1194,7 @@ export class FightGame extends ScareGame {
       if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
       const { x, z } = m.hunter;
       const low = m.root.position.y;
-      if (!sword.strikes(m, x, z, low + 0.1, low + 1.6 * m.kind.size, 0.42 * m.kind.size)) continue;
+      if (!sword.strikes(m, x, z, low + 0.1, low + 1.6 * m.kind.size, 0.42 * m.kind.size + (this.inVR ? 0 : 0.4 * Math.max(0, m.kind.size - 1)))) continue; // på skjermen ser du ikke avstanden til en stor kropp
       const at = sword.contact(x, z, low + 0.1, low + 1.6 * m.kind.size);
       // Er buen for kort ennå, får slaget gå videre før det avgjøres.
       if (sword.rested && !sword.clean) { sword.hits.delete(m); sword.struck = false; sword.strokes.short = [m, at]; continue; }

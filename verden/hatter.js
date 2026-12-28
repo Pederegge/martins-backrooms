@@ -375,7 +375,7 @@ export class HatWall {
     this.root.getWorldPosition(this.at);
     const near = Math.hypot(game.head.x - this.at.x, game.head.z - this.at.z) < NEAR;
     const i = near ? buttons.read() : -1;
-    if (!near) buttons.clicked = false;
+    if (!near) buttons.far();
     if (i >= 0) this.choose(i);
   }
 
