@@ -248,6 +248,29 @@ const SHAPES = {
     }
     return parts;
   },
+  // Gaven på det øverste nivået: en gullring med store blader rundt, og en rød stein foran.
+  junglekrone: (e) => {
+    const parts = [paint(new THREE.TorusGeometry(0.142, 0.021, 12, 60).rotateX(Math.PI / 2).translate(0, 0.012, 0), '#ffb91f', 0)];
+    const leaf = (long, wide) => {
+      const s = new THREE.Shape();
+      s.moveTo(0, 0);
+      s.quadraticCurveTo(wide, long * 0.35, 0, long);
+      s.quadraticCurveTo(-wide, long * 0.35, 0, 0);
+      const g = new THREE.ExtrudeGeometry(s, { depth: 0.006, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 1, curveSegments: 14 });
+      const at = g.attributes.position;
+      for (let i = 0; i < at.count; i++) at.setZ(i, at.getZ(i) + 1.9 * at.getY(i) ** 2); // de bøyer seg ut
+      g.computeVertexNormals();
+      return g;
+    };
+    for (let i = 0; i < 12; i++) {
+      const a = ((i + 0.5) / 12) * 2 * Math.PI;
+      const long = i % 2 ? 0.14 : 0.19;
+      parts.push(paint(leaf(long, i % 2 ? 0.05 : 0.06).rotateX(0.16).translate(0, 0.014, i % 2 ? 0.15 : 0.138).rotateY(a), (x, y) => (y > long * 0.72 ? '#b6e34a' : i % 2 ? '#2f9a45' : '#48b84a'), 0.03));
+      parts.push(paint(ball(0.0125, [0.162 * Math.sin(a + 0.26), 0.012, 0.162 * Math.cos(a + 0.26)], [1, 1, 1], 12), i % 2 ? '#ffe27a' : '#ff7a2a', 0));
+    }
+    parts.push(paint(ball(0.034, [0, 0.022, 0.158], [1, 1.2, 0.6]), '#e0203a', 0), paint(ball(0.008, [0.01, 0.038, 0.177]), '#ffffff', 0));
+    return parts.map((p) => p.rotateX(-0.08).translate(0, e.y + 0.185, e.z - 0.19));
+  },
   gullkrone: (e) => {
     const parts = [];
     const g = new THREE.CylinderGeometry(0.135, 0.12, 0.05, 60, 1, true);
@@ -327,7 +350,10 @@ export function wear(me, what = {}, { head = false, hatted = false, crowned = fa
   if (what.face && !(what.suit === 'skjelett' && what.face === 'nese')) list.push([what.face, 'Hode']);
   if (what.buddy) list.push([what.buddy, 'Bryst']);
   // Har du hatt på, er det ikke plass til det som hører til drakta på hodet.
-  for (const [name, bone] of EXTRA[what.suit] ?? []) if (!(hatted && bone === 'Hode') && !(crowned && name === 'gullkrone')) list.push([name, bone]);
+  // En hatt fra butikken tar den samme plassen, men en hatt fra veggen går foran.
+  const own = !hatted && what.hat;
+  if (own) list.push([what.hat, 'Hode']);
+  for (const [name, bone] of EXTRA[what.suit] ?? []) if (!((hatted || own) && bone === 'Hode') && !(crowned && name === 'gullkrone')) list.push([name, bone]);
   me.pynt = [];
   me.buddy = null;
   const e = eyesOf(figure);

@@ -83,7 +83,7 @@ function nook(n, wood, bark, bulbs) {
   for (const [a, b] of [[0, 1], [1, 2], [2, 3], [0, 3], [0, 2], [1, 3]]) string(wood, top(posts[a]), top(posts[b]), 0.24, bulbs);
 }
 
-function drum(wood, bark, { x, y, z, high, r }) {
+export function drum(wood, bark, { x, y, z, high, r }) {
   const h = y - high;
   bark.tube([x, h, z], [x, h + high * 0.45, z], r * 0.72, [1.25, 0.6, 0.35], 18, r * 0.66);
   bark.tube([x, h + high * 0.45, z], [x, y - 0.01, z], r * 0.66, [1.25, 0.6, 0.35], 18, r);
@@ -136,7 +136,7 @@ function rack(wood, bark, { x, z, h }) {
   bark.rod([x - 0.66, h + 1.32, z], [x + 0.66, h + 1.32, z], 0.035, [1.05, 0.9, 0.68], 7);
 }
 
-function jar(wood, bark, { x, z, h }) {
+export function jar(wood, bark, { x, z, h }) {
   bark.tube([x, h, z], [x, h + 0.24, z], 0.085, [1.3, 0.62, 0.36], 14, 0.11);
   for (let i = 0; i < 4; i++) { const a = i * 1.6 + x; const tip = [x + cos(a) * 0.11, h + 0.58, z + sin(a) * 0.11]; wood.rod([x + cos(a) * 0.03, h + 0.1, z + sin(a) * 0.03], tip, 0.008, [1.4, 1.1, 0.75], 5); wood.add(new THREE.CapsuleGeometry(0.026, 0.06, 2, 6), new THREE.Matrix4().makeTranslation(tip[0], tip[1] - 0.02, tip[2]), [3.4, 2.8, 1.3], 0.3); }
 }
