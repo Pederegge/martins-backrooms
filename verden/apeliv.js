@@ -16,7 +16,7 @@ const ASIDE = 0.6;     // og så langt til siden, i radianer
 const BACK = 0.8;      // like langt ut fra ryggen din holder de seg også, så du kan rygge
 const ARMS = 1.12;       // men så nær går de når de rekker deg noe
 const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem. place.room kan gi deg mer plass
-const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'clap', 'grope', 'unpick', 'warn', 'peek', 'hold', 'shield', 'offer']; // mens de gjør dette, blir de stående selv om du kommer
+const WITH = ['seek', 'pat', 'five', 'kiss', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'clap', 'grope', 'unpick', 'warn', 'peek', 'hold', 'shield', 'offer']; // mens de gjør dette, blir de stående selv om du kommer
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
 const AWAY = 2.3;        // og de slår seg ikke ned nærmere enn dette
 const LEANS = 0.22;      // så mye kan du flytte hodet i en klem før den slipper og går unna
@@ -46,7 +46,7 @@ const ACTS = {
 };
 
 // Ansiktet de har når de holder på med noe.
-const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror', clap: 'happy', grope: 'scared', unpick: 'busy', warn: 'horror', peek: 'scared', hold: 'scared', shield: 'brave' };
+const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', kiss: 'cosy', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror', clap: 'happy', grope: 'scared', unpick: 'busy', warn: 'horror', peek: 'scared', hold: 'scared', shield: 'brave' };
 const NEAR = 4.5;        // så nær må et monster være før det synes på dem
 
 export class Mate {
@@ -322,6 +322,17 @@ export class Mate {
     const up = smooth(act.time, 0, 0.25) * (1 - smooth(act.time, act.length - 0.3, act.length));
     const hand = (s) => this.at(s * (0.16 + (wide - 0.16) * up), 0.35 + 0.17 * up, 0.2 + 0.13 * up);
     return { look: eye, hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Slenger et kyss i forbifarten: hånda til munnen, og så ut mot deg. Uskyldig og ertende. act.onBlow(hånda) er når det slippes.
+  kiss(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 7);
+    const t = act.time;
+    const [up, out] = [smooth(t, 0.05, 0.4), smooth(t, 0.7, 0.95)];
+    if (out > 0.5 && !act.blown) { act.blown = true; this.cry('sjimp-glad', 0.7); }
+    const hand = this.at(-0.16, 0.3, 0.16).lerp(this.at(-0.03, 0.56, 0.27), up).lerp(this.at(-0.42, 0.44, 0.5), out);
+    if (out === 1 && !act.sent) { act.sent = true; act.onBlow?.(hand); }
+    return { look: eye, roll: 0.24 * up - 0.1 * out, mood: out > 0.5 ? 'laugh' : 'cosy', hands: { R: hand, L: this.at(0.2, 0.26, 0.1) } };
   }
 
   // Går det siste stykket bort til deg, så hendene deres når hverandre. Står du lenger unna enn most, blir den stående.
