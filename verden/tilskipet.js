@@ -43,7 +43,7 @@ const SHOTS = [
       h.to = new THREE.Vector3(f.pod.x, f.floor + 1.6, f.pod.z);
       h.pose(delta, { moving: true, mood: i ? 'scared' : 'brave' });
     }
-    if (f.at(0.5)) f.think('To the ship! Run!', 2);
+    if (f.at(0.5)) f.think('Run! Follow me!', 2);
     for (const s of [0.4, 1, 1.6, 2.2, 2.8]) if (f.at(s)) f.hear('steg', f.outs[0]?.chimp ?? f.pod, 0.8, 7);
   } },
   // Ved jageren. De hopper opp etter tur og setter seg. Bo er den siste.

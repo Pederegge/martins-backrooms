@@ -901,10 +901,10 @@ export class Quest {
     if (game.trip?.kind === 'portal' && !this.finale && !this.between) this.fight?.headsman?.wait(); // det blir lyst
     if (game.trip || game.scare) return;
     if (this.between) { this.tell(); return; }
-    // Først når himmelen skifter farge, og så rett før det blir farlig.
+    // Når himmelen skifter farge. At bamsene forandrer seg, skal du oppdage selv (Peder 28.12.2026).
     const { low } = game.world;
     if (low < 0.02) this.wasDay = 2;
-    for (const [left, when, what] of [[2, 0.12, 'The sun is going down.'], [1, 0.42, game.bears ? 'The bears change at night.\nKeep your distance!' : null]]) {
+    for (const [left, when, what] of [[2, 0.12, 'The sun is going down.'], [1, 0.42, null]]) {
       if (this.wasDay !== left || low < when) continue;
       this.wasDay = left - 1;
       if (what && !this.late && !(this.core && left === 2)) game.say(what, 4.5);

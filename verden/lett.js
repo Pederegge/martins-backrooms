@@ -172,8 +172,6 @@ export const DUEL = {
   },
   // Så mange sekunder må det gå mellom to kast av det samme, og all mellom to kast av hva som helst. Kastene til en venn som kommer dobbelt så tett, blir ikke tatt imot.
   pace: { nuts: 0.8, pines: 1.8, spears: 0.7, all: 0.6 },
-  // I Sandbox kommer de tilbake av seg selv, én om gangen, etter så mange sekunder.
-  grows: { nuts: 2.5, pines: 6, rockets: 5 },
   again: { ammo: 14, nuts: 24, bananas: 22, pines: 30, spears: 20, bow: 32, bazooka: 38, sword: 26, hammer: 34, shield: 30, gatling: 70 },
   // Banen har flere plasser enn det som ligger der samtidig, så gulvet ikke blir fullt: så mange er ute av hvert slag. Når noen tar en, kommer den neste på en annen plass.
   lies: [[['ammo'], 4], [['nuts'], 2], [['bananas'], 2], [['pines'], 1], [['sword', 'hammer', 'bow', 'spears', 'shield'], 3]],
