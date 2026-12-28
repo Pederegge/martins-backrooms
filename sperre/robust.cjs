@@ -213,6 +213,26 @@ const board = async () => {
     await s.ev(() => T.game.whisk({ to: 'romskip', dark: true }));
     await s.run(60, { until: 'game.quest.finale?.board' });
     must(await s.ev(() => Boolean(T.game.aside)), 'regnskapet venter på at den neste banen skal bli klar, og da er det svart imens');
+    // Tavla og bladene dekker alt, så det bak skal ikke tegnes, heller ikke når det er klart.
+    const calls = await s.ev(() => {
+      const { game } = T;
+      const { info } = game.renderer;
+      const { aside, cold } = game;
+      const { autoReset } = info;
+      game.aside = null;
+      game.cold = false;
+      info.autoReset = false;
+      info.reset();
+      const { dry } = T;
+      T.dry = false;
+      game.frame(performance.now());
+      const { calls } = info.render;
+      T.dry = dry;
+      Object.assign(info, { autoReset });
+      Object.assign(game, { aside, cold });
+      return calls;
+    });
+    must(calls > 0 && calls < 60, `${calls} tegnekall med regnskapet framme, så noe bak tavla tegnes`);
     // To trykk, så du går videre med en gang.
     for (let i = 0; i < 2; i++) {
       await s.ev(() => T.game.keys.add('Enter'));
@@ -232,7 +252,20 @@ const board = async () => {
   } finally { await s.close(); }
 };
 
-const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late, journey, start, board];
+// Våpen, kasser og aper i Gun Ape PvP skal være laget når du kommer fram. Ellers hakker det mens du spiller.
+const dressed = async () => {
+  const s = await open({ quiet: true, map: 'arena' });
+  try {
+    await s.run(3);
+    await s.ev(() => T.game.startTrip('kart', { to: 'duell', dark: true }));
+    await s.run(60, { until: "game.bane.key === 'duell' && !game.travelling && !game.readying" });
+    const [apes, many] = await s.ev(() => { const { chapter } = T.game.quest; return [chapter.apes?.bots.length ?? 0, chapter.many]; });
+    must(many > 0 && apes === many, `${apes} av ${many} aper er framme når du kommer til Gun Ape PvP`);
+    must(!s.errors.length, `Gun Ape PvP: ${s.errors[0]?.slice(0, 200)}`);
+  } finally { await s.close(); }
+};
+
+const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late, journey, start, board, dressed];
 (async () => {
   for (const [i, test] of all.entries()) {
     if (i % parts !== part) continue;
