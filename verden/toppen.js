@@ -56,9 +56,10 @@ FLIGHT.forEach((p, i) => { p.far = i ? FLIGHT[i - 1].far + gap(p, FLIGHT[i - 1])
 const BRINK = FLIGHT[3].far;             // her begynner brua ned
 const AHEADS = [8.6, 6, 3.8];            // så langt foran deg løper Bo, Kiki og Pip. Den fremste tas først, så du ser det, og Pip til slutt
 const GUSTS = 3.6;                       // nærmere lyset enn dette kommer du ikke mens det holder en av dem
-const [SPRINT, CHASE] = [7, 6.2];        // så fort løper de, og så fort kommer strålen etter, i meter i sekundet
+const [SPRINT, CHASE] = [8, 6.2];        // så fort løper de, og så fort kommer strålen etter, i meter i sekundet
 const BACK = 7;                          // og så langt bak deg er den til den slår til
-const RESCUED = [[55.7, 36.4], [56.3, 34.6], [56, 37.6]]; // der de er på brua når du ser dem igjen etter filmen
+const RESCUED = [[55.7, 33.2], [56.3, 34.8], [56, 36.4]]; // der de er på brua når du ser dem igjen etter filmen
+const PATIENT = 8.6;                     // står du og ser feil vei så lenge, snus du dit vennene er
 const [CLIMBS, WAITS, SPENDS] = [4, 11, 2.7]; // så langt må du ha løpt før den slår til, så lenge venter den likevel, og så lenge har dere til å se på hverandre
 const [REACHING, LIFTS] = [1.9, 0.55];    // sekundene en venn strekker seg mot deg, og farten opp imens
 const DRAGS = 2.2;                       // på skjerm bæres du framover så fort om du ikke løper selv
@@ -385,6 +386,13 @@ export class Summit extends Raid {
     if (taken > TURNS - 0.8 && !this.called) { this.called = true; game.say('This way! RUN!', 2.4, 'kiki'); const kiki = this.who(KIKI); if (kiki) chatter(game, kiki, 'hjelp'); }
     if (taken > TURNS && taken < TURNS + 3) this.greet(this.point(BRINK));
     else game.beckon = null;
+    if (taken > PATIENT && !this.faced) {
+      this.faced = true;
+      const { head, forward } = game;
+      const to = this.point(this.ran + 6);
+      const off = Math.atan2(-(to.x - head.x), -(to.z - head.z)) - Math.atan2(-forward.x, -forward.z);
+      if (game.inVR && this.quick < 0.5 && Math.cos(off) < 0.4) game.turnBody(Math.atan2(Math.sin(off), Math.cos(off)));
+    }
     const behind = this.point(this.ran - BACK);
     if (taken > SEEN + 0.6) this.toward(this.ran < BACK ? { x: 56, z: 44 } : behind, CHASE, delta);
     if (taken < 7.6 || (taken < WAITS && this.ran - Math.max(this.began, BRINK - 3) < CLIMBS)) return;
