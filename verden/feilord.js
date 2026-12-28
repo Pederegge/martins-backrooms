@@ -24,7 +24,7 @@ export function machineOf(agent) {
 // Feilen uten det som kan si noe om hvem det er: adresser blir til filnavnet, og tekst i anførselstegn, e-post og lange tall blir borte.
 export function clean(text) {
   return String(text)
-    .replace(/(?:https?|wss?|blob|file|data):\S*/gi, (url) => url.match(/([\w.-]+\.(?:js|glb|webp|mp3|wav|json))(?:\?[^\s:)]*)?(:\d+)?/i)?.slice(1).filter(Boolean).join('') ?? '(address)')
+    .replace(/(?:https?|wss?|blob|file|data):\S*/gi, (url) => url.match(/([\w.-]+\.(?:js|glb|webp|mp3|wav|flac|json))(?:\?[^\s:)]*)?(:\d+)?/i)?.slice(1).filter(Boolean).join('') ?? '(address)')
     .replace(/"[^"]*"?|“[^”]*”?|`[^`]*`?/g, '"…"')
     .replace(/\S+@\S+/g, '(mail)')
     .replace(/(\.\w+):(\d{1,5})\b/g, (_, end, line) => `${end}:${[...line].map((d) => String.fromCharCode(0xe000 + Number(d))).join('')}`) // linjenummeret skal stå

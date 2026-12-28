@@ -25,6 +25,7 @@ import { leapsIn } from './gaainn.js';
 import { Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
+import { hold } from './senere.js';
 import { Comfort } from './komfort.js';
 import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
@@ -343,6 +344,7 @@ export class Game {
     // Lydsystemet må startes av et klikk, og det er nettopp det som har skjedd når vi kommer hit.
     this.context ??= new AudioContext();
     if (!this.asleep || !travelling) this.context.resume();
+    hold(bane.key === 'martins-kart' && this.quest.starts(travelling?.target)); // musikken og monstrene her er langt unna ennå
     this.sound = new Soundscape(this.context, bane, carried);
     if (carried && !travelling.target.marched) this.sound.shine('stor', LINGER); // marsjen inn i arenaen går bare videre
     if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });

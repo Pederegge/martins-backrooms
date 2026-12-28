@@ -6,7 +6,7 @@
 const { execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const REPO = path.join(__dirname, '..');
-const MEDIA = /\.(webp|png|jpe?g|gif|svg|avif|glb|gltf|bin|ktx2|mp3|ogg|wav|m4a|webm|mp4|woff2?|ttf|otf)$/i;
+const MEDIA = /\.(webp|png|jpe?g|gif|svg|avif|glb|gltf|bin|ktx2|mp3|ogg|wav|flac|m4a|webm|mp4|woff2?|ttf|otf)$/i;
 const TEXT = /\.(m?js|html|css|json|md|txt|webmanifest)$/i;
 
 // Navn andre eier. Spillet skal ikke vise dem, og vi skal ikke selge med dem.

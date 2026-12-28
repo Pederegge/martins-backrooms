@@ -11,7 +11,7 @@ const REPO = path.join(__dirname, '..'), STORE = process.env.SPERRE || '/tmp/spe
 const LIMITS = JSON.parse(fs.readFileSync(path.join(__dirname, 'grenser.json'), 'utf8'));
 const GAME = ['verden', 'monstre', 'vendor', 'room']; // mappene spillet består av
 const FIXED = ['reserve/', 'trygg/'];                 // gamle utgaver som skal stå urørt
-const BINARY = /\.(webp|png|jpe?g|glb|mp3|ogg|wav|bin|ktx2|woff2?)$/i;
+const BINARY = /\.(webp|png|jpe?g|glb|mp3|ogg|wav|flac|bin|ktx2|woff2?)$/i;
 const PRIVATE = /\.(jpe?g|heic|mov|mp4|wav|m4a)$/i;   // slik kommer bilder og opptak fra telefoner
 const BIG = 8, PAGES = 900;                           // MB per fil, og for hele nettstedet
 
@@ -186,7 +186,7 @@ async function through(root) {
 
 // Tåler spillet sperret lagring, en feil i hvert bilde, tomme kontrollere og nett som ryker?
 async function sturdy(root) {
-  const parts = [0, 1, 2, 3, 4, 5];
+  const parts = [0, 1, 2, 3, 4, 5, 6];
   let bad = 0;
   for (const s of await run(root, parts.map((part) => ['robust', 'robust.cjs', [part, parts.length], 240]))) {
     if (/^GRØNT/m.test(s.text)) continue;

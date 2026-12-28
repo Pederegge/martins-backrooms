@@ -1,13 +1,13 @@
 // Melding til oss når noe går galt hos andre. Hva den inneholder, står i feilord.js, og alt om det i tjeneste/LESMEG.md.
 // Ingen navn, konto, stemme eller nummer som viser hvem det er, og ingenting spilleren skriver. En melding sendes når noen trykker på knappen.
 // Har en voksen sagt ja på forsiden, sender spillet også feilene det merker selv.
-// Alt er av, og knappene er borte, til ON er sann. Før det må verden/parents.html og personvernsiden si det samme, og tjenesten må være lagt ut med /feil.
+// Peder sa ja 28.12.2026. verden/parents.html og personvernsiden sier hva som sendes. Endrer du hva det er, må de endres først. Med ON som false er alt av, og knappene er borte.
 import { checked, clean, FAULT, machineOf, REASONS } from './feilord.js';
 import { TESTING } from './tester.js';
 import { version } from './utgave.js';
 import { grownUpSum } from './voksen.js';
 
-const ON = globalThis.APE_REPORT ?? false; // globalThis er bare for prøvene
+const ON = globalThis.APE_REPORT ?? true; // globalThis er bare for prøvene
 const SERVER = globalThis.APE_SERVER ?? 'https://ape-toppliste.apeduction.workers.dev';
 const YES = 'chimps.varsel';   // «ja» når en voksen har sagt ja til at spillet melder fra selv
 const MOST = 5;                // så mange feil meldes selv til siden lukkes

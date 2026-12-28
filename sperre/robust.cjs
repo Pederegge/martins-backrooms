@@ -92,9 +92,9 @@ const offline = async () => {
   } finally { await s.close(); }
 };
 
-// Feilmeldingen: av fra begynnelsen, og ingenting sendes før noen trykker.
+// Feilmeldingen: borte når den er slått av, og ingenting sendes før noen trykker.
 const report = async () => {
-  let s = await open({ quiet: true });
+  let s = await open({ quiet: true, prepare: 'globalThis.APE_REPORT = false;' });
   must(await s.ev(() => document.querySelector('#wrong').hidden), 'knappen for feil vises selv om den er av');
   await s.close();
   const sent = [];
@@ -129,7 +129,27 @@ const report = async () => {
   } finally { await s.close(); service.close(); }
 };
 
-const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report];
+// Musikken og monsterlydene i labyrinten venter mens du er i jungelen i starten, og er der når du kommer til lobbyen.
+const late = async () => {
+  const s = await open({ quiet: true, prepare: "localStorage.setItem('chimps.intro-3', '1')" });
+  try {
+    const got = [];
+    s.page.on('request', (q) => got.push(q.url()));
+    await s.ev(() => T.side.enter(T.side.map));
+    await s.run(15, { until: 'game.starts?.open' });
+    const early = got.filter((url) => /lyd\/puls\/|musikk-jakt|monstre\/lyd\/skrik/.test(url));
+    must(!early.length, `hentes for tidlig: ${early[0]}`);
+    await s.pick('GO TO LOBBY');
+    await s.run(25, { until: "game.bane.key==='martins-kart'&&!game.trip" });
+    for (let i = 0; i < 20 && !(await s.ev(() => T.game.sound.score.hearts.get(T.game.sound.score.main)?.pulse && T.game.sound.score.hearts.get('lobby')?.pulse)); i++) { await s.run(1); await wait(500); }
+    must(await s.ev(() => Boolean(T.game.sound.score.hearts.get(T.game.sound.score.main)?.pulse)), 'musikken i labyrinten kom aldri');
+    must(await s.ev(() => Boolean(T.game.sound.score.hearts.get('lobby')?.pulse)), 'musikken i lobbyen kom aldri');
+    must(got.some((url) => /monstre\/lyd\/skrik/.test(url)), 'lydene til monstrene kom aldri');
+    must(!s.errors.length, `musikk som venter: ${s.errors[0]?.slice(0, 200)}`);
+  } finally { await s.close(); }
+};
+
+const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late];
 (async () => {
   for (const [i, test] of all.entries()) {
     if (i % parts !== part) continue;

@@ -13,6 +13,7 @@ import { loadJungle } from './jungel.js';
 import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
+import { release } from './senere.js';
 import { Clues, note } from './spor.js';
 import { noted } from './funn.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } from './lett.js';
@@ -323,6 +324,9 @@ export class Quest {
       if (!this.between) this.greet();
     }
   }
+
+  // Begynner spillet i jungelen her?
+  starts(target) { return this.fresh && !target?.film; }
 
   // Alle livene er brukt opp. Det du ikke har tatt, ligger på nye steder når banen begynner på nytt.
   scatter() {
@@ -841,6 +845,7 @@ export class Quest {
       game.cold = true; // skogen og UFO-en gjøres klare før de skal vises
     }
     if (this.opening) return;
+    if (!this.finale && !game.trip) release();
     if (!this.arrived) this.remember();
     if (this.single && !game.light) this.run += delta;
     if (this.dead && !game.scare && (!game.trip || game.trip.kind === 'slutt')) { this.startOver(); return; }
@@ -1257,6 +1262,7 @@ export class Quest {
   feel() {
     const { game } = this;
     if (game.trip?.kind === 'slutt') return this.finale?.mood ?? { only: this.finale?.music ?? 'hjem', act: this.finale?.locked && this.finale.part === 'sikte' ? 'laast' : this.finale?.part };
+    if (this.opening === 'lek') return { only: 'stille' };
     if (this.chapter) return game.light ? { tension: 0, hunted: false } : this.chapter.mood;
     let tension = this.table && this.started && !this.key ? 0.25 * Math.max(0, 1 - this.left / TIME) + (this.left < HURRY ? 0.35 : 0) : 0.15;
     if (this.unlocked && this.pod) tension = 0.6;
