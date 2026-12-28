@@ -597,6 +597,7 @@ export class Duel {
     this.arm();
     if (this.apes) this.apes.ease = 1;
     match.start();
+    this.throws?.pluck();
     this.last = null;
     if (this.mode !== 'duell') return;
     const mine = starts?.get('you');

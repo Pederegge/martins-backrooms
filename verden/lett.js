@@ -163,7 +163,7 @@ export const DUEL = {
   get bots() { return pick('duell', 'apes'); }, get time() { return pick('duell', 'time'); }, health: 4,
   heal: { after: 6, speed: 0.6 }, bananas: 3,   // så lenge etter et treff du begynner å bli bedre, og hva bananene gir
   safe: 2.6, away: 4.5, quick: 4,                 // urørlig når du kommer inn, borte når du er dunket, og så tett må to dunk være for å telle som to på rad
-  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 3, pil: 3, granat: 4, skjold: 1, gatling: 0.45 }, self: 0.5,
+  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 4, pil: 3, granat: 4, skjold: 1, gatling: 0.45 }, self: 0.5,
   rounds: { start: 24, box: 20, most: 40, heavy: 3 },
   // Det du bærer i tillegg til pistolen: hva du begynner med, hva du får når du finner det, og det meste du kan ha.
   carry: {
@@ -175,6 +175,8 @@ export const DUEL = {
   // I Sandbox kommer de tilbake av seg selv, én om gangen, etter så mange sekunder.
   grows: { nuts: 2.5, pines: 6, rockets: 5 },
   again: { ammo: 14, nuts: 24, bananas: 22, pines: 30, spears: 20, bow: 32, bazooka: 38, sword: 26, hammer: 34, shield: 30, gatling: 70 },
+  // Banen har flere plasser enn det som ligger der samtidig, så gulvet ikke blir fullt: så mange er ute av hvert slag. Når noen tar en, kommer den neste på en annen plass.
+  lies: [[['ammo'], 4], [['nuts'], 2], [['bananas'], 2], [['pines'], 1], [['sword', 'hammer', 'bow', 'spears', 'shield'], 3]],
   late: { gatling: 45 },                          // det som ikke ligger der fra start, og sekunder til det kommer
   blast: { nøtt: 2.3, granat: 3, rakett: 3, stor: 1.5, pil: 1.8 }, fuse: 1.1, pine: 2,   // pine er lunta på ananasen, fra den slippes
   melee: { reach: 1.35, ready: 0.5 },             // så langt når et slag fra en av apene, og så lenge ser du at det kommer
@@ -187,11 +189,12 @@ export const DUEL = {
 };
 // Reglene med boble, som BUNKER har. Det som ikke står her, er som i DUEL.
 // Boblen tåler treff først, og den kommer tilbake når du har vært i fred en stund. Under den er hjertene, og de kommer bare av bananer.
-// Bare det i spills går gjennom en boble som sprekker. Derfor er det store våpenet det eneste som dunker noen på ett treff.
+// Bare det i spills går gjennom en boble som sprekker. Det store våpenet er det eneste som dunker noen på ett treff. Spydet sprekker en hel boble og tar halvparten av hjertene.
 export const DUEL_BUBBLE = Object.assign(Object.create(DUEL), {
   health: 3, heal: null, gold: null, away: 3.5, goal: 8,   // goal er så mange dunk det er til man har vunnet
-  bubble: { holds: 3, after: 5, speed: 3 }, spills: ['rakett'],
-  harm: { ...DUEL.harm, nøtt: 2, rakett: 8, spyd: 2.5 },
+  bubble: { holds: 3, after: 5, speed: 3 }, spills: ['rakett', 'spyd'],
+  harm: { ...DUEL.harm, nøtt: 2, rakett: 8, spyd: 4.5 },
+  lies: [[['ammo'], 3], [['nuts'], 2], [['bananas'], 2], [['pines'], 1], [['bow', 'spears'], 2]],
   // Når alle tåler mer, må apene også skyte tettere og litt rettere. Ellers er boblen alltid hel igjen før neste treff.
   bolt: 14, shots: [3, 5], every: 0.36, rest: [0.5, 1.3], miss: [0.035, 0.12],
   fair: { ...DUEL.fair, miss: 2.6, warn: 2.2, few: 2, calm: 0.7 }, // few er hvor mange skudd de får når de står bak deg, og så må de rope igjen
