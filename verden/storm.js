@@ -1052,6 +1052,7 @@ export class Ride {
 
   weather(delta) {
     const part = past(this.z, ...NIGHT);
+    this.city.front.update(delta, { much: 1 - part, near: 1, at: this });
     // Uværet blir verre og verre helt til du er framme. Bare bølgene legger seg inne ved land.
     const p = this.stage === 'fart' || this.stage === 'synker' || this.stage === 'velter' ? this.progress : 0;
     // Rett før tsunamien legger bølgene seg og lufta klarner, så du ser det som kommer.

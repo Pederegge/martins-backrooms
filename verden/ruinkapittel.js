@@ -16,6 +16,7 @@ import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
 import { Eye } from './snik.js';
 import { NEAR, PARTS, Power } from './strom.js';
 import { CityWays } from './byveier.js';
+import { Front } from './uvaer.js';
 import { LampRow } from './lykterad.js';
 import { firstTime } from './forklart.js';
 import { tell } from './fortell.js';
@@ -82,6 +83,7 @@ export class City {
     const [begin, middle, machine, gate] = [cell(START), cell(MIDDLE), { x: STATION.x - 0.5, z: STATION.z - 1.6 }, { x: 32, z: WALL.z1 + 1.5 }];
     const parts = this.power.parts.map((p) => p.place);
     this.row = new LampRow(this.group, this.map, this.world.mats.posts, [...parts.map((p, i) => [p, begin, ...(i ? [middle, parts[i - 1]] : [])]), [machine, middle, parts.at(-1)], [gate, middle, machine]]);
+    this.front = new Front(this.group, game.sound);
     this.prowl();
     this.guards = [];
     loadGuards().then((file) => {
@@ -505,6 +507,9 @@ export class City {
     this.throwing.update(delta);
     if (this.stage === 'by') this.city(delta, world, head);
     else this.beach(delta, head);
+    // Uværet du skal ut i, brygger opp over sjøen. Det ligger der når porten går opp, og har kommet nærmere når du har bensinen.
+    this.front.update(delta, { much: this.open && !this.dived ? 1 : 0, near: this.can === 'med' ? 1 : this.stage === 'by' ? 0 : 0.35, at: head });
+    if (this.stage === 'strand' && head.z < 22 && this.front.much > 0.9 && !this.warned && !game.note.visible) { this.warned = true; game.say('A storm is coming!', 3); }
     this.boat.idle();
     if (this.can === 'med') this.carry();
   }
@@ -704,6 +709,7 @@ export class City {
     this.titan.dispose();
     this.kiki?.dispose();
     this.eye.dispose();
+    this.front.dispose();
     this.hum?.stop();
     for (const g of this.guards) g.dispose();
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
