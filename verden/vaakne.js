@@ -33,8 +33,10 @@ const eyelids = () => {
 };
 
 export class Waking {
-  constructor(game) {
+  // done kalles når du er oppe. Uten den står du på gulvet med en gang.
+  constructor(game, done = () => game.up()) {
     this.game = game;
+    this.awake = done;
     this.time = 0;
     this.pose = '';
     this.done = new Set();
@@ -127,7 +129,7 @@ export class Waking {
   finish() {
     if (this.over) return;
     this.over = true;
-    this.game.up();
+    this.awake();
   }
 
   dispose() {
