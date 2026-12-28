@@ -6,6 +6,7 @@ import { EDGE } from './duellanter.js';
 import { KEYS, choose, isGround } from './duellbaner.js';
 import { NEAR } from './duellregler.js';
 import { Fellowship, number, short } from './fellesskap.js';
+import { sendPea } from './maskingevaer.js';
 import { NAMES } from './rom.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -159,6 +160,12 @@ export class DuelNet extends Fellowship {
     if (!who || !from || !way || way.lengthSq() < 1e-4 || !range.throws || range.match.state !== 'runde') return;
     if (d.k === 'kule') {
       const { blaster } = range.game;
+      if (d.w === 1) {
+        const pea = sendPea(blaster, from, way, who, number(d.q, 4, 60, 30));
+        if (pea) this.bolts.set(pea, { gone: 0, back: false });
+        range.game.sound.from('kokos', from.toArray(), { level: 0.7, rate: 1.8, reach: 6 });
+        return;
+      }
       const heavy = number(d.s, 0, 1);
       blaster.send(from, way, false, number(d.q, 4, 60, range.law.bolt), 0.15 + 0.15 * heavy, heavy, { who });
       const bolt = blaster.bolts.findLast((o) => o.live && o.who === who && o.gone === 0);
@@ -367,7 +374,7 @@ export class DuelNet extends Fellowship {
       bolts.set(o, { gone: o.gone, back: o.back });
       if (match.state !== 'runde' || !(turned || (fresh && !o.who?.net))) continue;
       const from = turned ? o.at : o.at.clone().addScaledVector(o.way, -o.gone);
-      this.tell('skudd', { b: this.wire(o.mine || o.back ? 'you' : o.who?.name ?? 'you'), k: 'kule', p: list(from), v: list(o.way.clone().multiplyScalar(10)), q: short(o.speed), s: o.heavy ? short(o.heavy) : undefined });
+      this.tell('skudd', { b: this.wire(o.mine || o.back ? 'you' : o.who?.name ?? 'you'), k: 'kule', p: list(from), v: list(o.way.clone().multiplyScalar(10)), q: short(o.speed), s: o.heavy ? short(o.heavy) : undefined, w: o.kind === 'gatling' ? 1 : undefined });
     }
     const send = (f, k, p, v, g) => {
       if (f.told) return;

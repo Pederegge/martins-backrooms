@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { KeySheet } from './kontrollbilde.js';
 import { PLACES } from './lagret.js';
-import { DOTS, HIGH, MenuBoard, TALL, WIDE } from './menytavle.js';
+import { DOTS, HIGH, MenuBoard, MOST, TALL, WIDE } from './menytavle.js';
 import { isMode } from './moduser.js';
 import { PeoplePages } from './folkmeny.js';
 import { nextGood, points } from './oppgaver.js';
+import { reasonRows, reportingOpen } from './varsel.js';
 
 const AWAY = 1.35;                  // så langt foran deg, i meter
 const [SHEET, BESIDE] = [1.3, 0.06]; // på skjerm: hvor bredt arket med tastene er, og lufta mellom det og menyen
@@ -35,7 +36,7 @@ export class PauseMenu extends MenuBoard {
     return Boolean(game.trip || game.scare || game.stuck || game.travelling || game.quest?.finale || game.quest?.dead);
   }
 
-  titles() { return { root: 'PAUSE', ...this.people.titles(), ...super.titles() }; }
+  titles() { return { root: 'PAUSE', galt: this.answer || 'WHAT HAPPENED?', ...this.people.titles(), ...super.titles() }; }
 
   // Poengene dine, og det neste du kan spare til i butikken, står under overskriften.
   get high() { return this.page === 'root' ? 58 : super.high; }
@@ -54,7 +55,7 @@ export class PauseMenu extends MenuBoard {
     const { game } = this;
     const { bane, quest } = game;
     const list = [{ name: 'CONTINUE', about: 'Keep playing', run: () => {} }, ...this.people.button()];
-    if (this.busy) return [...list, ...this.extras()];
+    if (this.busy) return this.rest(list);
     const { key } = bane;
     // Midt i en øvelse er det den du vil ut av først.
     const task = quest.chapter?.running;
@@ -63,8 +64,16 @@ export class PauseMenu extends MenuBoard {
     if (key !== 'duell') list.push({ name: 'RESTART', about: isMode(key) || !key ? 'Start again from the beginning' : 'Back to the start, keep your things', run: () => this.again() });
     if (key === 'martins-kart' && quest.parked) list.push({ name: 'GO BACK', about: PLACES[quest.parked.map], run: () => game.startTrip('kart', { to: quest.parked.map, dark: true }) });
     else if (key && key !== 'martins-kart') list.push({ name: 'LOBBY', about: PLACES[key] ? 'You can come back here' : 'Hats, games and friends', run: () => this.lobby() });
-    return [...list, ...this.extras()];
+    return this.rest(list);
   }
+
+  // Knappen for å si fra om feil er med når det er på, og det er plass til den.
+  rest(list) {
+    const all = [...list, ...this.extras()];
+    if (reportingOpen() && all.length < MOST) { this.answer = ''; all.push({ name: 'SOMETHING WENT WRONG', about: 'Tell us. No name is sent', page: 'galt' }); }
+    return all;
+  }
+  galt() { return [...reasonRows((answer) => { this.answer = answer; if (this.open && this.page === 'galt') this.draw(); }), { name: 'BACK', about: '', stay: true, run: () => { this.answer = ''; this.turn('root', 'galt'); } }]; }
 
   // Kalles når lyset skrus på og av.
   show(on) {

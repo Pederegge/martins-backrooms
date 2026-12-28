@@ -100,9 +100,11 @@ export class Race {
 
   // Gongen du står ved, eller ingen.
   get near() {
-    const { head } = this.game;
+    const { head, forward, inVR } = this.game;
     if (head.y < PAD.h0 + 0.2) return null;
-    return RUNS.find(({ gong }) => Math.hypot(head.x - gong.x, head.z - gong.z) < NEAR) ?? null;
+    // På skjerm må du se på den, og kan stå litt lenger unna.
+    const seen = (dx, dz) => (dx * forward.x + dz * forward.z) / (Math.hypot(dx, dz) * Math.hypot(forward.x, forward.z) || 1) > 0.7;
+    return RUNS.find(({ gong }) => Math.hypot(head.x - gong.x, head.z - gong.z) < (inVR ? NEAR : 2.8) && (inVR || seen(gong.x - head.x, gong.z - head.z))) ?? null;
   }
 
   get done() { return Boolean(this.on) && this.passed === this.on.gates.length; }

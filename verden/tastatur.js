@@ -95,12 +95,13 @@ export class KeyBar {
     const flight = cockpitOf(game);
     if (flight) return flight.wanted() ? [['MOUSE', 'Look at it'], ['CLICK', 'Press or hold']] : [['W A S D', 'Steer'], ['CLICK', 'Shoot'], ['MOUSE', 'Look']];
     if (chapter?.box?.open) return [['MOUSE', 'Point'], ...(named('E') === 'E' ? [['CLICK', 'Pick'], ['G', 'Close']] : [['ENTER', 'Pick'], ['C', 'Close']])];
-    if (chapter?.building) return [['SCROLL', 'Pick part'], ['CLICK', 'Place'], ['R', 'Remove'], ['G', 'Turn part'], ['F', 'Done']];
+    if (chapter?.building) return [['SCROLL', 'Pick part'], ...(named('E') === 'E' ? [] : [['E', 'Next tab']]), ['CLICK', 'Place'], ['R', 'Remove'], ['G', 'Turn part'], ['F', 'Done']];
     if (game.signs?.choosing > 0) return SIGNS.map((s, i) => [String(i + 1), s.name]);
     const shoots = game.clickShoots;
     const social = game.together?.room.alone === false ? [['V', 'Wave']] : [];
     const toys = game.quest?.lobby?.toys?.keys; // i lobbyen: det du holder eller ser på
     if (toys) return [['W A S D', 'Walk'], ['MOUSE', 'Look'], ...toys, ...social, ['P', 'Pause']];
+    if (chapter?.beast && chapter.state === 'jakt') return [['W A S D', 'Walk'], ['MOUSE', 'Look'], ['W W', 'Run'], ['X', 'Turn'], ['CLICK', 'Grab'], ['F', 'Roar'], ...social, ['P', 'Pause']];
     if (chapter?.thing) return [['W A S D', 'Move'], ['MOUSE', 'Look'], ['SPACE', 'Hop'], ['C', 'Lock'], ['F', 'Tease'], ...social, ['P', 'Pause']];
     if (game.under || game.swims) return [['W A S D', 'Swim'], ['MOUSE', 'Look'], ['SPACE', 'Up'], ['C', 'Down'], ['E', game.quest?.dive?.within ? 'Grab the pearl' : 'Grab'], ...(shoots ? [['CLICK', 'Shoot']] : []), ...(game.powerKeys ?? []), ...social, ['P', 'Pause']];
     const bow = Boolean(game.bow?.owned || chapter?.archery?.drawn);
@@ -116,10 +117,12 @@ export class KeyBar {
 
   draw() {
     const { game, root } = this;
-    const on = game.running && !game.inVR && !game.light && !game.seated && !game.starts?.open && !game.quest?.finale?.titled && !(game.trip && !game.trip.free && !cockpitOf(game));
+    const film = game.quest?.finale;
+    const skips = Boolean(film?.wantsOut) && film.skippable !== false; // en film du kan hoppe over
+    const on = game.running && !game.inVR && !game.light && !game.seated && !game.starts?.open && !film?.titled && (skips || !(game.trip && !game.trip.free && !cockpitOf(game)));
     root.hidden = !on;
     if (!on) return;
-    const list = this.hidden ? [['H', 'Keys']] : [...this.keys(), ['H', 'Hide']];
+    const list = skips ? [['ENTER', 'Hold to skip']] : this.hidden ? [['H', 'Keys']] : [...this.keys(), ['H', 'Hide keys']];
     const now = String(list) + named('E');
     if (now === this.drawn) return;
     this.drawn = now;

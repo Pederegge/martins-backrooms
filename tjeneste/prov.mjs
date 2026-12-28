@@ -14,7 +14,7 @@ const port = Number(process.argv[2]) || 0;
 // En liksom-Meta som går god for engangstallet «ekte»
 const fake = createServer((q, r) => { let t = ''; q.on('data', (d) => { t += d; }).on('end', () => r.end(JSON.stringify({ is_valid: new URLSearchParams(t).get('nonce') === 'ekte' }))); });
 await new Promise((go) => { fake.listen(0, '127.0.0.1', go); });
-const mf = new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, d1Databases: ['DB'], bindings: { HEMMELIG: 'bare til prøver', BEVIS: 'også bare til prøver', PROVE: '1', META: 'OC|1|prøve', META_URL: `http://127.0.0.1:${fake.address().port}` }, ratelimits: { FORSOK: { namespace_id: '4772', simple: { limit: 4000, period: 60 } } } });
+const mf = new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, d1Databases: ['DB'], bindings: { HEMMELIG: 'bare til prøver', BEVIS: 'også bare til prøver', PROVE: '1', META: 'OC|1|prøve', META_URL: `http://127.0.0.1:${fake.address().port}` }, ratelimits: { FEIL: { namespace_id: '4774', simple: { limit: 20, period: 60 } }, FORSOK: { namespace_id: '4772', simple: { limit: 4000, period: 60 } } } });
 const db = await mf.getD1Database('DB');
 for (const q of readFileSync(here('skjema.sql'), 'utf8').replace(/--.*$/gm, '').split(';').map((s) => s.trim()).filter(Boolean)) await db.prepare(q).run();
 const url = String(await mf.ready).replace(/\/$/, '');
@@ -40,9 +40,18 @@ else try {
   assert.equal((await post('/spill', 'null')).status, 400);
   assert.equal((await send({ ...a, name: ['Peder', 1, 1] }, loot())).status, 400);
   assert.equal((await post('/spill', 'x'.repeat(70000))).status, 413);
+  // Feil fra spillet: like meldinger telles sammen, og det som ikke er vårt, slipper ikke inn
+  const wrong = { version: '2026-12-28T00:17', place: 'arena', machine: 'quest3', vr: true, what: 'feil', text: `Cannot read 'x' of "Ola Nordmann" 47123456 ola@x.no at https://apeduction.com/verden/spill.js?a=b:1234:5` };
+  assert.equal((await post('/feil', wrong)).status, 200); assert.equal((await post('/feil', { ...wrong, name: 'Ola', id: a.id })).status, 200);
+  const { results: faults } = await db.prepare('SELECT * FROM feil').all();
+  assert.equal(faults.length, 1); assert.equal(faults[0].antall, 2);
+  assert.match(faults[0].tekst, /'x'.*spill\.js:1234/); assert.doesNotMatch(faults[0].tekst, /Ola|ola|47123456|apeduction|a=b/);
+  for (const bad of [{ place: 'Ola N' }, { machine: 'min' }, { what: 'fri tekst' }, { version: 'x' }, { vr: 1 }]) assert.equal((await post('/feil', { ...wrong, ...bad })).status, 400);
+  let full = 0; for (let i = 0; i < 25; i++) full = (await post('/feil', { ...wrong, text: `nr ${String.fromCharCode(97 + i)}` })).status;
+  assert.equal(full, 429);
   // Rare tall kan ikke gi rare poeng
   r = await send(a, { rounds: [['gladiator', { wave: 1e99 }], ['tull', null], 'nei'].filter(Array.isArray), foes: { 9999: 1, '-5': 3, 2: -4, x: 1e9 }, extras: { constructor: 5, nugget: 'x' }, tasks: [{}, 'finnes ikke'] });
-  assert.equal(r.status, 200); assert.equal(mine(r.week).points, 80 + 40 + 25);
+  assert.equal(r.status, 200); assert.equal(mine(r.week).points, 80 + 40 + 50); // 50 er det dyreste monsteret på legend
   // Juks: en million poeng på en gang gir bare det det er plass til, og det fylles sakte på
   const j = await make(2);
   r = await send(j, loot({ foes: { 25: 2000 } })); assert.equal(mine(r.week).points, 600);

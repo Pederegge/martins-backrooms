@@ -5,7 +5,8 @@ import { LAMP, blank, write } from './teknikk.js';
 
 const HOLD = 0.9;        // sekunder hånda må ligge på platen
 const NEAR = 0.24;       // så nær platen må hånda være
-const CLOSE = 2.3;       // og så nær må du stå på skjermen
+const CLOSE = 2.9;       // og så nær må du stå på skjermen
+const SEEN = 5;          // herfra får du vite at du må nærmere
 
 const V = (...a) => new THREE.Vector3(...a);
 
@@ -48,9 +49,14 @@ export function pressed(delta, game, b, hands) {
   let on = null;
   if (game.inVR) {
     for (const [side, h] of Object.entries(hands)) if (Math.min(h.position.distanceTo(b.at), V().copy(h.position).addScaledVector(h.direction, 0.09).distanceTo(b.at)) < NEAR) on = side;
-  } else if (b.at.distanceTo(game.head) < CLOSE && (game.mouseDown || game.keys.has('Enter') || game.keys.has('Space'))) {
+  } else {
+    const far = b.at.distanceTo(game.head);
     const ray = new THREE.Ray(game.head.clone(), game.forward.clone());
-    if (ray.distanceToPoint(b.at) < (b.wide ?? 0.42) || (b.beside && ray.distanceToPoint(b.beside) < 0.7)) on = 'R'; // du trenger ikke sikte nøye
+    const aimed = far < SEEN && (ray.distanceToPoint(b.at) < (b.wide ?? 0.42) || Boolean(b.beside && ray.distanceToPoint(b.beside) < 0.7)); // du trenger ikke sikte nøye
+    const held = game.mouseDown || game.keys.has('Enter') || game.keys.has('Space');
+    if (aimed && far < CLOSE && held) on = 'R';
+    // Det du kan holde på, sier fra midt i bildet, se skjermsikte.js.
+    if (aimed && b.held < 1 && (far < CLOSE || held)) game.holdable = { near: far < CLOSE, much: b.held, until: performance.now() + 150 };
   }
   const before = b.held;
   b.held = THREE.MathUtils.clamp(b.held + (on ? delta / HOLD : -delta * 2.5), 0, 1);

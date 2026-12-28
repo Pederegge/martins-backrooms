@@ -46,6 +46,7 @@ class Feast {
     }
     // Du redder den ved å slå på hånden, eller ved å treffe bossen nok ganger.
     this.hold(at);
+    if (!game.inVR) game.marks.gleam(at.clone(), 0.6 + 0.4 * Math.sin(this.time * 9)); // hånden lyser, så du ser hvor du skal treffe
     const near = game.sword.swinging && game.sword.from && game.sword.distance(at) < 0.32 + 0.16 * m.kind.size;
     if (near || this.blows >= BLOWS) { this.rescue(at); return 'ferdig'; }
     if (this.time > REACH + LIFT + HOLD) { this.chew(); return 'ferdig'; }

@@ -50,6 +50,14 @@ Dette lagres, og ikke noe mer:
 - Databasen lages med `--jurisdiction=eu`, så den blir liggende i EU. Det kan bare velges når den lages.
 - Før andre enn familien får lage konto: et nøytralt spørsmål om aldersgruppe, et samtykke som holder, en kort personvernerklæring, og noen som kan jussen. Aldersgrensen i Norge er 13 år, og den er foreslått hevet til 15.
 
+## Meldinger om feil i spillet (på fra utgaven etter 28.12.2026)
+
+Knappen «Something went wrong» på forsiden og i pausemenyen, og feil spillet merker selv når en voksen har sagt ja. Koden er `verden/varsel.js` og `feil.js` her. Hva som kan være med, står i `verden/feilord.js`: utgave, sted, type maskin, briller eller skjerm, valget spilleren gjorde, og selve feilen uten adresser, lange tall og tekst i anførselstegn. Ikke navn, konto, IP-adresse eller klokkeslett. Like meldinger samme dag er én rad med et antall. Alt slettes etter 90 dager.
+
+Peder sa ja 28.12.2026. Skal den slås på et nytt sted, er rekkefølgen: personvernsiden og `verden/parents.html` sier hva som sendes, `skjema.sql` kjøres på nytt og tjenesten legges ut (se under), og til slutt settes `ON` i `verden/varsel.js` til sann.
+
+Les listen: `npx wrangler@latest d1 execute ape-toppliste --remote --command "SELECT utgave, sted, maskin, vr, hva, tekst, SUM(antall) AS n FROM feil GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY n DESC LIMIT 40"`
+
 ## Juks
 
 Spillet kjører hos spilleren, og koden er åpen, så juks kan ikke stoppes helt. Dette gjør det lite verdt:

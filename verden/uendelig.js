@@ -6,30 +6,37 @@ import { SKILLS } from '../monstre/evner.js';
 import { CELL, cellIndex } from './bane.js';
 import { footing, stepsFrom } from './steder.js';
 import { dress } from './gangrom.js';
-import { Curtains, centre, halls, shuffled } from './ganger.js';
+import { Curtains, centre, halls, shapes, shuffled } from './ganger.js';
 import { number } from './fellesskap.js';
 import { newSeed, same } from './froe.js';
 import { note } from './funn.js';
 import { FightNet } from './kampnett.js';
 import { DEEPER } from './lett.js';
-import { livesOf } from './nivaa.js';
+import { livesOf, rules } from './nivaa.js';
 import { Marks } from './duellting.js';
 import { Bananas } from './frukt.js';
 import { Explorers } from './utforskere.js';
 import { beat, clock, giveBack, setAside, tensionOf } from './moduser.js';
+import { Race } from './rekordjakt.js';
 import { enter, openList } from './toppliste.js';
 import { livesIn } from './valg.js';
 
-// Slik ser etasjene ut etter tur.
+// Slik kan en etasje se ut. other er det andre slaget rom på den samme etasjen. Rekkefølgen er ny hver runde, og ingen kommer igjen før alle er brukt.
 const LOOKS = [
   { style: 1, colour: 'varm', fogColour: 'gul', darkness: 0.1, fog: 0.12, music: 'morke', sounds: ['summing', 'knirk', 'skritt'] },
   { style: 2, colour: 'hvit', fogColour: 'gra', darkness: 0.2, fog: 0.14, music: 'spilledase', sounds: ['drypp', 'drypp', 'metall'], pools: 4 },
   { style: 3, colour: 'hvit', fogColour: 'gra', darkness: 0.18, fog: 0.22, music: 'morke', sounds: ['vind', 'banking', 'metall'] },
   { style: 4, colour: 'rod', fogColour: 'rod', darkness: 0.2, fog: 0.18, music: 'kor', sounds: ['piping', 'metall', 'torden'] },
   { style: 5, colour: 'bla', fogColour: 'bla', darkness: 0.1, fog: 0.16, music: 'romskip', sounds: ['summing', 'hvisking', 'piping'] },
+  { style: 1, colour: 'varm', other: { style: 2, colour: 'gronn' }, fogColour: 'gronn', darkness: 0.12, fog: 0.14, music: 'spilledase', sounds: ['knirk', 'drypp', 'summing'], pools: 2 },
+  { style: 3, colour: 'varm', other: { style: 4, colour: 'rod' }, fogColour: 'gra', darkness: 0.16, fog: 0.16, music: 'morke', sounds: ['banking', 'metall', 'vind'] },
+  { style: 2, colour: 'gronn', other: { style: 3, colour: 'hvit' }, fogColour: 'gronn', darkness: 0.14, fog: 0.2, music: 'kor', sounds: ['drypp', 'pust', 'metall'], flood: true },
+  { style: 4, colour: 'varm', other: { style: 1, colour: 'lilla' }, fogColour: 'gul', darkness: 0.14, fog: 0.14, music: 'morke', sounds: ['piping', 'knirk', 'hvisking'] },
+  { style: 3, colour: 'lilla', other: { style: 2, colour: 'bla' }, fogColour: 'bla', darkness: 0.12, fog: 0.18, music: 'romskip', sounds: ['vind', 'drypp', 'hvisking'], pools: 3 },
 ];
+const BLACKOUT = { from: 2, share: 0.6, wait: [18, 30], lasts: 7, light: 0.14 }; // strømmen kan gå fra og med denne etasjen: hvor ofte, når, hvor lenge, og hvor mye lys som er igjen
 const HIGHEST = 20;      // gulvet blir aldri dypere enn dette, i ruter
-const AWAY = 5;          // så langt fra start står det nærmeste monsteret, i ruter
+const AWAY = 8;          // så langt fra start står det nærmeste monsteret, i ruter
 const LUCKY = 3;         // på hver tredje etasje ligger det et ekstra liv
 const MOST = 5;          // flere liv enn dette får du ikke
 const SHORT = 10;        // de siste sekundene tikker det
@@ -41,14 +48,17 @@ const HERE = /^uendelig:(\d+):(\d+)$/; // tallet gangene er laget av, og etasjen
 // Alle som kommer hit med det samme tallet, går i de samme gangene.
 export async function map(portal = null) {
   const [floor, seed] = [portal?.floor ?? 1, portal?.seed ?? newSeed()];
-  return same(seed + 7919 * floor, () => dig(floor, seed));
+  // Formene og utseendet kommer i en rekkefølge som hører til runden. Den første etasjen er lett å lese.
+  const [order, forms] = same(seed, () => [shuffled(LOOKS), shuffled(shapes)]);
+  if (['caves', 'pillars'].includes(forms[0])) forms.push(forms.shift());
+  return same(seed + 7919 * floor, () => dig(floor, seed, order[(floor - 1) % order.length], forms[(floor - 1) % forms.length]));
 }
 
-function dig(floor, seed) {
-  const { sounds, style, colour, pools = 0, ...settings } = LOOKS[(floor - 1) % LOOKS.length];
+function dig(floor, seed, look, shape) {
+  const { sounds, style, colour, other = null, flood = false, pools = 0, ...settings } = look;
   const wide = DEEPER.size(floor);
   const bane = halls({
-    wide, high: Math.min(HIGHEST, wide - 1), style, colour, pools, nooks: 3 + Math.floor(floor / 3), solid: 3 + Math.floor(floor / 2),
+    wide, high: Math.min(HIGHEST, wide - 1), shape, style, colour, other, flood, pools, slanted: Math.random() < 0.4 ? 0.7 : 0, secrets: 1, nooks: 3 + Math.floor(floor / 3), solid: 3 + Math.floor(floor / 2),
     lamps: Math.max(0.5, 0.95 - 0.04 * floor), flicker: Math.min(0.5, 0.15 + 0.04 * floor), apart: wide > 17 ? 4 : 3,
   });
   // Veien ned står blant de rutene som er lengst unna.
@@ -56,16 +66,25 @@ function dig(floor, seed) {
   const exit = far[Math.floor(Math.random() * Math.min(5, far.length))];
   bane.things.push({ type: 'portal', x: exit.x, y: exit.y, colour: 'gronn', turn: 2, to: 'uendelig', floor: floor + 1, seed, glow: 6 });
   const free = shuffled(bane.inside.filter((c) => c.far >= AWAY && Math.hypot(c.x - exit.x, c.y - exit.y) > 1.5));
-  for (const kind of DEEPER.floors[Math.min(floor, DEEPER.floors.length) - 1]) bane.things.push({ type: 'monster', kind, ...pick(free.splice(0, 1)[0]) });
+  // Ingen av dem står der du ser dem med en gang.
+  const door = centre(bane.den);
+  const unseen = free.filter((c) => bane.wallsBetween((c.x + 0.5) * CELL, (c.y + 0.5) * CELL, door.x, door.z));
+  const lair = () => { const c = unseen.shift() ?? free[0]; free.splice(free.indexOf(c), 1); return pick(c); };
+  for (const kind of DEEPER.floors[Math.min(floor, DEEPER.floors.length) - 1]) bane.things.push({ type: 'monster', kind, ...lair() });
   for (const sound of sounds) bane.things.push({ type: 'lyd', sound, ...pick(free.splice(0, 1)[0]) });
   if (floor > 1) bane.things.push({ type: 'take', ...pick(free.splice(0, 1)[0]) });
-  // Bananene ligger i små klaser, og gullkokosnøtten i en krok langt fra veien ned.
+  // Bananene ligger i små klaser, og gullkokosnøtten i en krok langt fra veien ned. Bak den falske veggen er det en hel haug.
   const hidden = shuffled(bane.corners).sort((a, b) => Math.hypot(b.x - exit.x, b.y - exit.y) - Math.hypot(a.x - exit.x, a.y - exit.y)).slice(0, 4);
   const gold = hidden[Math.floor(Math.random() * hidden.length)] ?? free[0];
   const bunches = shuffled(free.filter((c) => c !== gold)).slice(0, DEEPER.bunches(floor));
-  bane.fruit = [...bunches.flatMap((c) => bunch(centre(c))), { ...flat(centre(gold)), gold: true }];
-  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', shared: `uendelig:${seed}:${floor}`, seed, level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { calm: DEEPER.calm(floor), rush: 0.35, scent: 2, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
-  dress(bane, { goal: exit, arrows: DEEPER.arrows(floor) });
+  const stash = bane.secrets.flatMap(({ cells }) => ring(centre(cells[1]), 5));
+  bane.fruit = [...stash, ...bunches.flatMap((c) => bunch(centre(c))), { ...flat(centre(gold)), gold: true }];
+  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', shared: `uendelig:${seed}:${floor}`, seed, level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { haste: DEEPER.haste(floor), top: DEEPER.top(floor), notice: 0.6 / rules().fierce ** 3, stamina: DEEPER.stamina(floor), memory: 5, calm: DEEPER.calm(floor), rush: 0.4, scent: 2.5, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
+  // Et område har mange like ting på rekke, og et annet er så høyt at taket blir borte i mørket.
+  const [here, high] = [pick(free[Math.floor(Math.random() * free.length)] ?? exit), pick(free[Math.floor(Math.random() * free.length)] ?? exit)];
+  const tall = new Set(bane.inside.concat(bane.cut).filter((c) => Math.max(Math.abs(c.x - high.x), Math.abs(c.y - high.y)) <= 2).map((c) => cellIndex(c.x, c.y)));
+  dress(bane, { goal: exit, arrows: DEEPER.arrows(floor), outer: 0.2, rows: { ...here, r: 3 }, tall });
+  bane.blackout = floor >= BLACKOUT.from && Math.random() < BLACKOUT.share ? BLACKOUT.wait[0] + Math.random() * (BLACKOUT.wait[1] - BLACKOUT.wait[0]) : Infinity;
   bane.settings = { ...bane.settings, ...settings, darkness: Math.min(0.42, settings.darkness + 0.02 * floor), surprises: floor > 3 ? 2 : 1, danger: 0 };
   bane.chapter = (quest) => new Endless(quest);
   return bane;
@@ -79,6 +98,9 @@ function bunch({ x, z }) {
   const [many, way] = [1 + Math.floor(Math.random() * 3), Math.random() * Math.PI];
   return Array.from({ length: many }, (_, i) => ({ x: x + Math.cos(way) * 0.5 * (i - (many - 1) / 2), z: z + Math.sin(way) * 0.5 * (i - (many - 1) / 2) }));
 }
+
+// Mange bananer i ring.
+const ring = ({ x, z }, many) => Array.from({ length: many }, (_, i) => ({ x: x + 0.45 * Math.cos((i / many) * Math.PI * 2), z: z + 0.45 * Math.sin((i / many) * Math.PI * 2) }));
 
 const points = ({ time, cleared, fruit }) => Math.floor(time) + DEEPER.points.floor * cleared + fruit;
 
@@ -123,7 +145,7 @@ export class Endless {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, floor: bane.level, nose: 0, over: false });
+    Object.assign(this, { game, bane, floor: bane.level, nose: 0, over: false, here: 0, dark: false });
     // Livene, evnene, klokka og poengene følger deg nedover. Bare den første etasjen begynner på nytt.
     const begins = this.floor === 1 || !quest.aside;
     if (begins) {
@@ -145,6 +167,7 @@ export class Endless {
     this.curtains = new Curtains(bane, this.group, [0.3, 0.3, 0.28]);
     this.bananas = new Bananas(this.group, bane.fruit, game.world.light);
     this.marks = new Marks(this.group);
+    this.board = new Race(game, this.group, 'uendelig', { jump: 4 });
     this.exit = centre(bane.exit, 1);
     const [first, second] = bane.treasure.map((c) => centre(c, 0.55));
     const free = Object.keys(SKILLS).filter((id) => !game.skills.owned.has(id) && !game.bracelet.waiting.includes(id));
@@ -207,7 +230,8 @@ export class Endless {
     this.pals.update(delta);
     for (const b of this.bananas.update(delta, head, Object.values(game.hands()).map((h) => h.position))) this.pick(b);
     this.marks.update(delta);
-    this.gloom = (this.gloom ?? 1) + ((this.late ? DARK : 1) - (this.gloom ?? 1)) * Math.min(1, delta * 1.6);
+    this.board.race(delta, !this.over && !game.scare, this.score, { time: run.left, team: this.net.company });
+    this.gloom = (this.gloom ?? 1) + ((this.late ? DARK : this.dark ? BLACKOUT.light : 1) - (this.gloom ?? 1)) * Math.min(1, delta * (this.dark ? 5 : 1.6));
     game.world.setPower(this.gloom);
     if (!this.over) return;
     // Alle livene er brukt. Nå begynner det på øverste etasje igjen.
@@ -220,7 +244,7 @@ export class Endless {
     const { game, run } = this;
     if (this.late) {
       // Du får fortsatt lov til å rekke portalen, men de blir raskere og raskere, og poengene står.
-      for (const { hunter } of game.monsters) { hunter.wait = Math.min(hunter.wait, 0.5); hunter.choices.chase = Math.min(DEEPER.last, hunter.choices.chase * (1 + 0.03 * delta)); }
+      for (const { hunter } of game.monsters) { hunter.wait = Math.min(hunter.wait, 0.5); hunter.choices.secretWalls = true; hunter.choices.chase = Math.min(DEEPER.last, hunter.choices.chase * (1 + 0.03 * delta)); }
       return;
     }
     const before = run.left;
@@ -233,6 +257,19 @@ export class Endless {
       return;
     }
     this.prowl(delta);
+    this.outage(delta);
+  }
+
+  // Strømmen går én gang på noen av etasjene. Den går ikke mens noe er etter deg.
+  outage(delta) {
+    const { game, bane } = this;
+    this.here += delta;
+    if (!this.dark && this.here >= bane.blackout && game.monsters.every((m) => m.hunter.state !== 'jager')) { this.dark = true; this.back = this.here + BLACKOUT.lasts; bane.blackout = Infinity; }
+    else if (this.dark && this.here >= this.back) this.dark = false;
+    else return;
+    game.sound.once(this.dark ? 'feltav' : 'stot');
+    game.shudder?.(this.dark ? 0.6 : 0.3, this.dark ? 300 : 90);
+    if (this.dark) game.say('Lights out!', 2);
   }
 
   // Tiden er ute. Nå har du bare ett liv å gå på. Rekker du portalen, får du de andre tilbake.
@@ -335,6 +372,7 @@ export class Endless {
     this.curtains.dispose();
     this.bananas.dispose();
     this.marks.dispose();
+    this.board.dispose();
     giveBack(this.quest);
   }
 }

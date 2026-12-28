@@ -8,6 +8,7 @@ import { FightNet } from './kampnett.js';
 import { BOSSES } from './lett.js';
 import { livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
+import { Race } from './rekordjakt.js';
 import { enter, openList } from './toppliste.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
 import { Team } from './lagkamerater.js';
@@ -37,6 +38,7 @@ export class BossRush {
     openList('bossjakt');
     setAside(quest);
     this.board = standBoard(quest);
+    this.race = new Race(game, game.world.group, 'bossjakt', { value: (r) => r.beaten ?? 0 });
     const water = bane.things.find((t) => t.type === 'sverd');
     this.spot = new THREE.Vector3((water.x + 0.5) * CELL, 0.6, (water.y + 0.5) * CELL + 3.4); // her dukker premiene opp
     this.fetch();
@@ -102,6 +104,7 @@ export class BossRush {
     this.team.apart(this.net.company);
     this.team.update(delta);
     const { state } = this;
+    this.race.race(delta, ['slag', 'pause', 'premie'].includes(state) && !game.scare, this.beaten, { team: this.net.company });
     this.meal.update(delta, state === 'slag');
     this.huge?.update(delta);
     if (this.shut && state === 'ferdig') this.shut = !openGate(game);
@@ -356,6 +359,7 @@ export class BossRush {
     this.net.dispose();
     for (const o of Object.values(this.giants)) o.dispose();
     this.team.dispose();
+    this.race.dispose();
     if (this.beaten && this.state !== 'ferdig') this.list();
     this.board.map.dispose();
     giveBack(this.quest);

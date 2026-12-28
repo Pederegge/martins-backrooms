@@ -66,12 +66,14 @@ export class Shade {
 
 // Bytter ut lyset i et materiale fra ruinlys.js (grit eller gritMany). relief er hvor dypt bildet er, i meter,
 // moss er hvor mye mose det er på det som vender opp, worn er hvor slitt og ujevnt det er, og warm er hvor mye av lyset som slippes gjennom i skyggen.
-export function rich(material, { relief = 0.02, moss = 0, worn = 0.3, shade = true, warm = 0.1 } = {}) {
-  Object.assign(material.uniforms, shade ? shading : {}, { uNoise: shared.uNoise, uFine: shared.uFine });
+// more er tillegg fra andre filer, som jungly() i villglans.js: { uniforms, head, skin, sun, light }.
+export function rich(material, { relief = 0.02, moss = 0, worn = 0.3, shade = true, warm = 0.1, more = null } = {}) {
+  Object.assign(material.uniforms, shade ? shading : {}, { uNoise: shared.uNoise, uFine: shared.uFine }, more?.uniforms);
   material.fragmentShader = /* glsl */`
     uniform sampler2D uMap, uNoise; uniform float uPale, uBright, uWet, uFine; varying vec3 vN, vP, vTint; varying vec2 vUv;
     ${DUSTY}
     ${shade ? SHADE : ''}
+    ${more?.head ?? ''}
     float high(vec2 at) { return dot(texture2D(uMap, at).rgb, vec3(0.35, 0.5, 0.15)); }
     void main() {
       vec3 n = normalize(vN), v = cameraPosition - vP; float far = length(v); v /= far;
@@ -94,8 +96,11 @@ export function rich(material, { relief = 0.02, moss = 0, worn = 0.3, shade = tr
       c *= 1.0 - ${worn.toFixed(2)} * smoothstep(0.62, 0.36, spots.r) - ${(worn * 0.5).toFixed(2)} * smoothstep(0.6, 0.4, texture2D(uNoise, vP.xz * 0.53 + vP.yy * 0.4).g);
       ${moss ? `float green = smoothstep(0.52, 0.68, spots.g * 0.6 + texture2D(uNoise, vP.xz * 0.9 + vP.yy * 0.7).r * 0.4 + 0.16 * flat_.y - 0.12 * h) * ${moss.toFixed(2)};
       c = mix(c, vec3(0.2, 0.3, 0.07) * (0.5 + 1.1 * texture2D(uNoise, vP.xz * 2.7 + vP.yy * 2.1).g), green);` : ''}
+      ${more?.skin ?? ''}
       float open = ${shade ? `mix(${warm.toFixed(2)}, 1.0, reaches(vP, flat_))` : '1.0'};
+      ${more?.sun ?? ''}
       vec3 light = uSoft * (0.72 + 0.4 * n.y) + uSunny * max(dot(n, uWay), 0.0) * open + gazeOn(vP, n);
+      ${more?.light ?? ''}
       c *= light;
       c += (uWet + 0.05) * light * open * pow(max(dot(reflect(-uWay, n), v), 0.0), 18.0) * 0.6;
       gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
@@ -141,22 +146,25 @@ export function blocky(material, [cols, rows], { shade = true, smooth = false } 
   return material;
 }
 
+// more er tillegg fra andre filer: { uniforms, head, sun, skin }, der sun står i vertex shaderen.
 // Løv av flate kort. Normalen peker ut fra midten av busken, så den blir rund i lyset, og sola skinner gjennom bladene.
-export function leafy(map, { bright = 1.5, sway = 1 } = {}) {
+export function leafy(map, { bright = 1.5, sway = 1, more = null } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...air, ...shading, uPush: shared.uPush, uMap: { value: map } },
+    uniforms: { ...air, ...shading, uPush: shared.uPush, uMap: { value: map }, ...more?.uniforms },
     side: THREE.DoubleSide, alphaToCoverage: true,
     vertexShader: /* glsl */`
       attribute vec3 tint; uniform float uTime; varying vec3 vP, vTint, vN; varying vec2 vUv; varying float vSun;
       ${PUSH}
       ${SHADE}
+      ${more?.head ?? ''}
       void main() {
         vec3 w = position;
         vSun = mix(0.12, 1.0, reaches(w + uWayOut(), vec3(0.0)));
+        ${more?.sun ?? ''}
         w += pushed(vec3(w.x, w.y - 0.3, w.z), 0.8) * ${(0.75 * sway).toFixed(2)};
         float gust = 0.6 + 0.6 * sin(uTime * 0.31 + w.x * 0.05 + w.z * 0.07);
         w += ${sway.toFixed(2)} * gust * vec3(sin(uTime * 1.7 + w.x * 0.8 + w.z * 0.5) * 0.06, sin(uTime * 2.3 + w.x * 1.7 + w.y) * 0.035, cos(uTime * 1.3 + w.z * 0.7) * 0.06);
-        vP = w; vN = normal; vTint = tint; vUv = uv;
+        vP = w; vN = normal; vTint = tint${more ? ' * hue' : ''}; vUv = uv;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
       }`.replace('uWayOut()', 'normal * 0.25'),
     fragmentShader: /* glsl */`
@@ -170,7 +178,7 @@ export function leafy(map, { bright = 1.5, sway = 1 } = {}) {
         vec3 n = normalize(vN), to = normalize(vP - cameraPosition);
         float through = pow(max(dot(to, uWay), 0.0), 3.0);
         vec3 light = uSoft * (0.8 + 0.5 * n.y) + uSunny * vSun * (0.12 + 0.62 * max(dot(n, uWay) * 0.75 + 0.25, 0.0));
-        c = c * light + c * vec3(1.15, 1.2, 0.35) * uSunny * vSun * through * 0.9;
+        c = c * light + c * vec3(1.15, 1.2, 0.35) * uSunny * vSun * through * ${more ? '1.5' : '0.9'};
         gl_FragColor = vec4(tone(throughAir(c, vP)), min(a, 1.0));
         #include <colorspace_fragment>
       }`,

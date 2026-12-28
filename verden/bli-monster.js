@@ -20,6 +20,7 @@ import { chosenBeast, hintOf, isFree, wishFor } from './figurer.js';
 import { nameOf } from './slagene.js';
 import { heldOut } from '../monstre/forkledning.js';
 import { KINDS } from '../monstre/monster.js';
+import { Standing } from './stilling.js';
 import { enter, openList } from './toppliste.js';
 
 // Slik er du som monster. speed er farten din, reach hvor langt unna du kan ta en ape, og roar hvor langt brølet når. De andre er omtrent som den store.
@@ -40,6 +41,7 @@ const PLACES = [
 ];
 
 const ME = 'du';         // navnet ditt i reglene
+const [LUNGE, GRASP] = [0.35, 2.3]; // på skjerm: sekunder et grep varer, og hvor langt det når
 const HAND = 0.5;        // så nær en ape må hånda di være
 const ROAR = 11;         // sekunder før du kan brøle igjen
 const SHOWS = 3;         // og så lenge skinner apene gjennom veggene etterpå
@@ -93,6 +95,7 @@ export class BeTheMonster {
     this.gate = new Gate(bane, this.group);
     this.gate.set(false); // åpen til veiene er regnet ut. Den stenges når valget begynner
     this.marks = new Marks(this.group);
+    this.standing = new Standing(game, this.group);
     this.start = { ...bane.den, y: bane.den.y + 1, turn: 0 };
     this.board = new MonsterBoard(game, this.group, { x: (this.start.x + 0.5) * 2, z: (this.start.y + 0.5) * 2 - 1.1 }, (what, kind) => this.press(what, kind));
     this.hunt = new Hunt({ on: (what, data) => {
@@ -221,7 +224,7 @@ export class BeTheMonster {
     this.gate.set(false);
     game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
     game.shudder(0.5, 160);
-    game.say('Run and hide!', 3);
+    game.say(game.inVR || this.told.has('skjul') ? 'Run and hide!' : 'Run and hide!\nCurtains hide you.', 3);
   }
 
   fetch(figure) {
@@ -254,7 +257,7 @@ export class BeTheMonster {
     game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
     if (this.beast) {
       game.shudder(0.6, 200);
-      game.say(this.told.has('jakt') ? 'Hunt!' : game.inVR ? 'Touch them!\nA to roar.' : 'Touch them!\nF to roar.', 4);
+      game.say(this.told.has('jakt') ? 'Hunt!' : game.inVR ? 'Touch them!\nA to roar.' : 'Click to grab them!\nF: roar shows where they hide.', 4);
       this.told.add('jakt');
     } else {
       game.sound.once('feltav');
@@ -313,7 +316,8 @@ export class BeTheMonster {
       game.shudder(0.9, 160);
       this.marks.show(V(b.x, 1.1, b.z), `+${CATCH.points.take}`, '#ffd84a', game.head, { big: 1.1 });
     }
-    if (left) game.say(`${by?.id === ME ? 'Got' : `${by?.name ?? 'It'} got`} ${b.name}!\n${left > 1 || this.beast ? `${left} left` : hunt.apes[0]?.id === ME ? 'Only you left!' : '1 left'}`, 2.4);
+    if (left) game.say(`${by?.id === ME ? 'Got' : `${by?.name ?? 'It'} got`} ${b.name}!${!game.inVR && by?.id === ME && !this.toldTeam ? ' Now they hunt too.' : ''}\n${left > 1 || this.beast ? `${left} left` : hunt.apes[0]?.id === ME ? 'Only you left!' : '1 left'}`, 2.4);
+    if (by?.id === ME) this.toldTeam = true;
   }
 
   on_ferdig({ all, safe }) {
@@ -323,6 +327,7 @@ export class BeTheMonster {
     if (!won) game.sound.once('horn'); else game.sound.once('liv');
     if (!this.beast) this.marks.show(game.head.clone().addScaledVector(game.forward, 2), `+${CATCH.points.safe}`, '#ffd84a', game.head, { big: 1.3 });
     game.say(all ? (mine.first ? 'You got them all!' : 'Everyone is caught!') : this.beast ? `Time is up!\n${safe.length} got away.` : 'You made it!', 3.2);
+    if (!game.inVR) this.after = { left: 3.2, words: `You: ${mine.score} points\nNumber ${this.hunt.table.indexOf(mine) + 1} of ${this.hunt.table.length}` };
   }
 
   on_hjem() { this.goHome(() => { if (this.net.leads) this.hunt.open(); }); }
@@ -431,6 +436,7 @@ export class BeTheMonster {
     const { game } = this;
     game.sound.from('pust', [hunter.x, 1.6, hunter.z], { level: 1.6, reach: 8 });
     game.shudder?.(0.4, 200);
+    this.warned = 9; // da skal ingen si at du skal stå stille
     game.say('It smells you.\nMove!', 4);
   }
 
@@ -469,6 +475,9 @@ export class BeTheMonster {
     this.time += delta;
     this.fresh = Math.max(0, this.fresh - delta);
     this.roared = Math.max(0, this.roared - delta);
+    this.lunge = Math.max(0, (this.lunge ?? 0) - delta);
+    if (!game.inVR) this.whisper(delta);
+    if (this.after && (this.after.left -= delta) <= 0) { game.say(this.after.words, 2.6); this.after = null; }
     game.glimt = 60; // ingen falske skremsler her
     this.net.update(delta);
     if (!this.net.leads) { this.net.play(); this.match(); if (this.then) return; }
@@ -490,6 +499,7 @@ export class BeTheMonster {
     this.reach();
     this.curtains.update(delta, this.passers, game.sound);
     this.marks.update(delta, game.head);
+    this.standing.update(delta, ['gjemmer', 'jakt'].includes(this.hunt.state) && !game.scare, { rows: this.hunt.table.map((p) => ({ id: p.id, name: p.name, score: p.score, you: p === this.mine, colour: p.monster ? '#ff6a4d' : '#6fc3ff' })), time: Math.max(0, this.hunt.state === 'jakt' ? this.hunt.clock : this.hunt.wait) });
     this.wearBadges(delta);
   }
 
@@ -547,6 +557,16 @@ export class BeTheMonster {
     this.wave = lerp(this.wave, Math.min(waved, 6), Math.min(1, delta * 8));
   }
 
+  // På skjerm er det vanskeligere å høre hvor det er. Da sier vi fra når det er like ved, og når du er skjult.
+  whisper(delta) {
+    this.warned = Math.max(0, (this.warned ?? 0) - delta);
+    if (this.beast || this.state !== 'jakt' || this.warned > 0 || this.hunted) return;
+    const { head } = this.game;
+    const near = this.seekers.some((s) => s.awake && Math.hypot(s.hunter.x - head.x, s.hunter.z - head.z) < 7);
+    if (near) { this.warned = 12; this.game.say(this.unseen ? 'It is close!\nHold still.' : 'It is close!\nHide!', 2.2); }
+    else if (this.unseen && !this.told.has('trygg')) { this.told.add('trygg'); this.warned = 4; this.game.say('You are hidden.\nHold still!', 2.4); }
+  }
+
   // Er det lenge siden du så noen, røper en av dem seg.
   search(delta) {
     this.quiet = this.pack.left.some((b) => b.seen) ? 0 : this.quiet + delta;
@@ -577,13 +597,14 @@ export class BeTheMonster {
   pressUse() {
     const { game } = this;
     if (this.state !== 'jakt' || !this.beast) return;
-    if (this.roared > 0) { game.flat('klikk', 0.5); return; }
+    if (this.roared > 0) { game.flat('klikk', 0.5); if (!game.inVR) game.say(`Roar in ${Math.ceil(this.roared)}`, 1); return; }
     const body = bodyOf(this.mine.kind);
     this.roared = ROAR;
     game.flat('hyl2', 0.75, body.pitch);
     game.shudder(0.9, 500);
     game.cast?.powers.use(this.mine.kind);
     this.pack.roar(body.roar, SHOWS);
+    if (!game.inVR && !this.pack.left.some((b) => b.shown > 0)) game.say('Nobody near.\nTry somewhere else.', 2);
     if (this.net.company) this.net.tell('brol', { k: this.mine.kind });
   }
 
@@ -598,8 +619,15 @@ export class BeTheMonster {
   paws(hands) {
     const { game } = this;
     if (game.inVR) return hands;
-    this.grab = (this.grab ?? 0) + ((this.close ? 1 : 0) - (this.grab ?? 0)) * 0.12;
+    this.grab = (this.grab ?? 0) + ((this.close || this.lunge > 0 ? 1 : 0) - (this.grab ?? 0)) * (this.lunge > 0 ? 0.3 : 0.12);
     return heldOut(game.head, game.forward, this.time, KINDS[game.dressing], this.grab);
+  }
+
+  // På skjerm griper du etter det du ser på med et klikk eller E, og når litt lenger enn når du bare går.
+  pressSwing() {
+    if (this.game.inVR || !this.beast || this.state !== 'jakt') return false;
+    if (!(this.lunge > 0)) { this.lunge = LUNGE; this.game.flat('sveip', 0.4, 0.8); }
+    return true;
   }
 
   // Har du tak i noen? En hånd på dem eller et langt skritt er nok.
@@ -610,11 +638,12 @@ export class BeTheMonster {
     if (this.state !== 'jakt' || !this.beast || this.fresh > 0) return;
     const hands = game.inVR ? Object.values(game.hands()) : [];
     const { reach } = bodyOf(this.mine.kind);
+    const ahead = (b, far) => ((b.x - head.x) * game.forward.x + (b.z - head.z) * game.forward.z) / (far * Math.hypot(game.forward.x, game.forward.z) || 1) > 0.8;
     for (const b of this.pack.left) {
       const far = Math.hypot(b.x - head.x, b.z - head.z);
       if (far < 2.4 && b.seen) this.close = true;
       const touched = hands.some((h) => Math.hypot(h.position.x - b.x, h.position.z - b.z) < HAND && h.position.y < 1.9);
-      if ((far < reach || touched) && !this.bane.wallsBetween(head.x, head.z, b.x, b.z)) this.take(b.id, ME);
+      if ((far < reach || touched || (this.lunge > 0 && far < GRASP && ahead(b, far))) && !this.bane.wallsBetween(head.x, head.z, b.x, b.z)) this.take(b.id, ME);
     }
   }
 
@@ -648,6 +677,7 @@ export class BeTheMonster {
     for (const s of this.seekers) s.leave();
     for (const badge of this.badges.values()) badge.dispose();
     this.board.dispose();
+    this.standing.dispose();
     this.pack.dispose();
     this.curtains.dispose();
     giveBack(this.quest);
