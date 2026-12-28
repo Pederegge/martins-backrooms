@@ -95,7 +95,8 @@ export class FightGame extends ScareGame {
     skills.earn(id);
     this.powers?.did('kort');
     this.flat('evne', 0.9);
-    this.say?.(`${SKILLS[id].name}!\n${SKILLS[id].about}`, 5);
+    const { name, about, passive } = SKILLS[id];
+    this.say?.(passive ? `${name}!\n${about}` : `${name}!\nPress ${this.inVR ? 'A' : 'F'} to use it.`, 5);
   }
 
   pressNext() {
