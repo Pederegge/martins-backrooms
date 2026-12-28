@@ -509,7 +509,7 @@ export class Titan {
     air.uGazeFrom.value.copy(figure.head);
     air.uGazeWay.value.copy(ahead);
     air.uGazeTight.value = Math.cos(Math.atan(TITAN.gaze * 1.1 / Math.max(6, spot.distanceTo(figure.head))));
-    air.uGaze.value.set(tint.r, tint.g, tint.b).multiplyScalar(1.7 * this.lit);
+    air.uGaze.value.set(tint.r, tint.g, tint.b).multiplyScalar((1.7 - 0.8 * (1 - (tint.g - RED.g) / (PALE.g - RED.g))) * this.lit); // rødt dekker alt, så da er det svakere
   }
 
   get stomping() { return this.swing?.kind === 'tramp'; }

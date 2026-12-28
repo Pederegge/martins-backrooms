@@ -21,6 +21,7 @@ const LOUD = 2;               // så mye høyere stemmene spilles av
 const GIVE = [0.9, 0.6, 0.5]; // sekunder lydene og musikken viker etter siste ord, og så mye som er igjen av dem. Venner prater mye, så de viker mindre enn for Mango
 const DUMB = 15;              // sekunder uten en eneste lyd før vi sier fra at mikrofonen er stille
 const HOLD = 0.5;             // sekunder mikrofonen holdes åpen etter siste lyd
+const [EACH, HEAP] = [20, 12]; // pakker i sekundet vi sender, og så mange på likt. Henger spillet mens du snakker, kommer resten av lyden samlet, og den er for gammel til å sendes
 const BEFORE = 2;             // pakker fra rett før du begynte, så starten på ordet er med
 const [WAIT, LATE] = [0.12, 0.45]; // så lenge venter vi med å spille av, og så langt etter kan vi bli
 const MOUTH = 0.14;           // så nær munnen er hånden for et rop
@@ -275,8 +276,17 @@ export class Voice {
     const data = new Uint8Array(chunk.byteLength);
     chunk.copyTo(data);
     this.kept.push(data);
-    if (this.open > 0) { for (const d of this.kept) this.room.voice(d); this.kept.length = 0; }
+    if (this.open > 0) { for (const d of this.kept) if (this.paced()) this.room.voice(d); this.kept.length = 0; }
     while (this.kept.length > BEFORE) this.kept.shift();
+  }
+
+  // Er det plass til en pakke til? Tjenesten kaster ut den som sender for fort.
+  paced(now = performance.now()) {
+    this.spare = Math.min(HEAP, (this.spare ?? HEAP) + ((now - (this.last ?? now)) / 1000) * EACH);
+    this.last = now;
+    if (this.spare < 1) return false;
+    this.spare--;
+    return true;
   }
 
   // --- Apelyder for dem uten tale ---

@@ -50,7 +50,7 @@ const EMBRACE = { long: 7, still: true, go(f) {
   }
   if (f.at(0.5)) f.hear('sjimp-glad', kiki.chimp, 1.4, 9);
   if (f.at(ARRIVES)) { f.game.shudder?.(0.5, 260); f.hear('kroppsfall', kiki.chimp, 0.3, 4); }
-  if (f.at(ARRIVES + 0.7)) f.think('“You found me!”', 2.2);
+  if (f.at(ARRIVES + 0.7)) f.think('“You saved me!”', 2.2);
   if (f.at(4.2)) { f.game.shudder?.(0.2, 400); if (pip) f.hear('sjimp-glad', pip.chimp, 0.8, 5); }
 } };
 

@@ -34,7 +34,7 @@ export class DraggedOut extends Taken {
       this.noise('sjimp-skrik', { ...this.at(this.far), y: 1.4 }, { level: 2.4, rate: 1.12, reach: 14 });
       game.sound.listen?.(3);
       this.noise('apeop-kiki', { ...this.at(this.far), y: 1.4 }, { level: 2, reach: 12 });
-      game.say('There! Kiki!', 2);
+      game.say('“Kiki!”', 2); // det er du som roper
     } else if (state === 'bæres') {
       this.far -= WALKS * delta;
       this.stamp(delta, 0.5);

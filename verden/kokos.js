@@ -9,6 +9,7 @@ import { Throwing } from './kast.js';
 import { Throwers } from './kastere.js';
 import { COCONUTS as C } from './lett.js';
 import { rules } from './nivaa.js';
+import { NutSight, landing } from './nottesikte.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
 import { MOODS, Pile, falling, grit, picture } from './ruinlys.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
@@ -446,15 +447,27 @@ class Splats {
 
 // --- Kastet ---
 
+const HAND = [0.34, -0.3, -0.8]; // nøtta på skjermen, sett fra øyet
+const AHEAD = 40;                // så langt ser siktet etter noe å treffe
 const flight = V(0, 0, 0);
 // Farten et kast må ha for å treffe at etter seconds sekunder.
 export const reach = (from, at, seconds) => flight.copy(at).sub(from).divideScalar(seconds).setY((at.y - from.y) / seconds + 0.5 * FALL * seconds).clone();
 
 class Coconut extends Throwing {
   constructor(range) {
-    super(range.game, range.group, { make: () => new THREE.Mesh(nut(), range.bane.mats.nut), spots: [], floor: () => -40, sound: 'kokos', spin: 7 });
+    super(range.game, range.group, { make: () => new THREE.Mesh(nut(), range.bane.mats.nut), spots: [], floor: () => -40, sound: 'nottdunk', spin: 7 });
     this.range = range;
     this.wait = 0;
+    this.sight = new NutSight(range.group);
+  }
+
+  dispose() { super.dispose(); this.sight.dispose(); }
+
+  // Et dunk i tre, litt lysere for hvert treff på rad. Her er ingen toner, for det høres femti ganger i minuttet.
+  lands(at, f) {
+    const mine = f.who === 'you';
+    const up = mine ? 0.04 * Math.min(10, this.range.you.streak) : -0.1;
+    this.game.sound?.from(this.sound, at.toArray(), { level: mine ? 1.5 : 0.7, rate: 0.95 + up + 0.1 * Math.random(), reach: 12 });
   }
 
   // Det er nok å lukke hånden, uansett hvor den er. På skjermen har du alltid en klar.
@@ -464,12 +477,60 @@ class Coconut extends Throwing {
 
   update(delta, hands) {
     this.wait -= delta;
-    if (!this.game.inVR && !this.game.entering && !this.held.mus && this.wait <= 0) this.take('mus');
+    if (!this.game.inVR && !this.game.entering && !this.held.mus && this.wait <= 0) this.take('mus', true);
     super.update(delta, hands);
-    this.held.mus?.position.set(0.34, -0.3, -0.8).applyMatrix4(this.game.camera.matrixWorld);
+    this.held.mus?.position.set(...HAND).applyMatrix4(this.game.camera.matrixWorld);
+    this.aim(delta);
   }
 
-  // Kaster du omtrent riktig, treffer du. Jo mer nøyaktig du kaster, jo nærmere midten.
+  // Retter kastet inn. Kaster du omtrent riktig, treffer du. Jo mer nøyaktig du kaster, jo nærmere midten.
+  // Bommer du på skjermen, lander nøtta der du ser. Svarer med hvor den stopper, og om det er på en blink.
+  plan(from, speed) {
+    const { game, range } = this;
+    const mouse = !game.inVR;
+    const quick = speed.length();
+    const eye = mouse ? game.head : from;
+    let best = null;
+    for (const t of range.aims) {
+      const far = t.position.distanceTo(from);
+      const time = far / quick;
+      const at = t.position.clone();
+      if (t.speed) at.set(at.x + t.speed.x * time, t.out < 1 ? t.spot.at[1] : at.y, at.z + t.speed.z * time); // er den på vei ned fra løvet, siktes det dit den stopper
+      const help = (mouse ? 0.03 + (0.9 * t.radius) / far : C.help[0] + C.help[1] / far) * rules().help;
+      // På skjermen kan du sikte på blinken der den er, eller dit den er på vei.
+      for (const line of mouse ? [at.clone().sub(eye), t.position.clone().sub(eye)] : [reach(from, at, time)]) {
+        const yaw = Math.atan2(speed.x, -speed.z) - Math.atan2(line.x, -line.z);
+        const pitch = Math.atan2(speed.y, Math.hypot(speed.x, speed.z)) - Math.atan2(line.y, Math.hypot(line.x, line.z));
+        const off = [Math.atan2(Math.sin(yaw), Math.cos(yaw)), pitch * (mouse ? 1 : C.loft)];
+        const wrong = Math.hypot(...off) / help;
+        if (wrong < (mouse ? 1 : 1.6) && (!best || wrong < best.wrong)) best = { wrong, off: off.map((o) => o / help), at, time, radius: t.radius };
+      }
+    }
+    const at = best ? best.at.add(flight.set(best.off[0], best.off[1], 0).multiplyScalar(best.radius * 0.95)) : mouse && landing(eye, speed, range.bane.stops, AHEAD / quick, 0).at;
+    if (!at) return null;
+    let time = best?.time ?? at.distanceTo(from) / quick;
+    let end = null;
+    // Er tavla eller en stamme i veien for buen, kaster du flatere på skjermen.
+    for (let i = 0; i < (mouse ? 5 : 1); i++, time *= 0.82) {
+      speed.copy(reach(from, at, time));
+      if (!mouse) break;
+      end = landing(from, speed, range.bane.stops, time);
+      if (end.free || end.at.distanceTo(at) < 1.2) break;
+    }
+    return { end, sure: Boolean(best && end?.free) };
+  }
+
+  // Siktet på skjermen viser det samme kastet som klikket gir.
+  aim(delta) {
+    const { game, range } = this;
+    const on = !game.inVR && !game.entering && !game.trip && !game.light && range.state !== 'slutt';
+    if (!on) { this.sight.update(delta, false); return; }
+    const from = V(...HAND).applyMatrix4(game.camera.matrixWorld);
+    const speed = game.forward.clone().multiplyScalar(C.mouse);
+    const { end, sure } = this.plan(from, speed);
+    this.sight.update(delta, true, from, speed, end, sure, game.camera);
+  }
+
   launch(mesh, speed) {
     const { game, range } = this;
     const mouse = !game.inVR;
@@ -481,26 +542,9 @@ class Coconut extends Throwing {
       speed.setLength(THREE.MathUtils.clamp(speed.length() * C.power, C.slowest, C.fastest));
     }
     this.thrown++;
-    game.sound?.once('kast');
-    const quick = speed.length();
+    game.sound?.once('nottsus');
     const from = mesh.position;
-    const eye = mouse ? game.head : from;
-    let best = null;
-    for (const t of range.aims) {
-      const far = t.position.distanceTo(from);
-      const time = far / quick;
-      const at = t.position.clone().addScaledVector(t.speed ?? flight.set(0, 0, 0), time);
-      const need = reach(from, at, time);
-      const line = mouse ? at.clone().sub(eye) : need;
-      const yaw = Math.atan2(speed.x, -speed.z) - Math.atan2(line.x, -line.z);
-      const pitch = Math.atan2(speed.y, Math.hypot(speed.x, speed.z)) - Math.atan2(line.y, Math.hypot(line.x, line.z));
-      const off = [Math.atan2(Math.sin(yaw), Math.cos(yaw)), pitch * (mouse ? 1 : C.loft)];
-      const help = (mouse ? 0.03 + (0.9 * t.radius) / far : C.help[0] + C.help[1] / far) * rules().help;
-      const wrong = Math.hypot(...off) / help;
-      if (wrong < 1.6 && (!best || wrong < best.wrong)) best = { wrong, off: off.map((o) => o / help), at, time, radius: t.radius };
-    }
-    if (best) speed.copy(reach(from, best.at.add(flight.set(best.off[0], best.off[1], 0).multiplyScalar(best.radius * 0.95)), best.time));
-    else if (mouse) speed.y += 2.2;
+    this.plan(from, speed);
     this.flying.push({ mesh, speed, left: 4, before: from.clone(), who: 'you' });
     range.net.threw(from, speed);
   }
@@ -511,7 +555,7 @@ class Coconut extends Throwing {
     mesh.position.copy(from);
     this.group.add(mesh);
     this.flying.push({ mesh, speed, left: 4, before: from.clone(), who });
-    this.game.sound?.from('kast', from.toArray(), { level: 0.5, reach: 3 });
+    this.game.sound?.from('nottsus', from.toArray(), { level: 0.5, rate: 0.85 + 0.2 * Math.random(), reach: 3 });
   }
 
   missed(f) { this.range.miss(f.who); }
@@ -567,7 +611,7 @@ export class Coconuts {
     this.apes = new Throwers(this);
     this.you = this.fresh('You');
     this.net = new CoconutNet(this);
-    game.sound.prepare?.('kokos', 'kast', 'horn', 'jubel', 'ping', 'eksplosjon', 'metall', 'skrogslag', 'nokkel', 'publikum-gisp', 'publikum-bra');
+    game.sound.prepare?.('nottsus', 'nottsus-2', 'nottsus-3', 'nottdunk', 'nottdunk-2', 'nottdunk-3', 'nottstokk', 'nottgrep', 'sjimp-glad', 'horn', 'jubel', 'eksplosjon', 'metall', 'skrogslag', 'publikum-gisp', 'publikum-bra');
   }
 
   get hello() { return ''; } // teach sier det når vi vet om du har briller på
@@ -676,9 +720,7 @@ export class Coconuts {
     player.score += points;
     if (!mine) { who.scored?.(t); return; }
     game.shudder?.(middle ? 0.9 : 0.5, middle ? 90 : 55);
-    if (t.kind === 'gold') game.sound.from('nokkel', where.toArray(), { level: 1.4, reach: 12 });
-    // Tonen stiger for hvert treff på rad.
-    game.sound.from('ping', where.toArray(), { level: 0.9, rate: Math.min(2, 0.9 + 0.07 * player.streak), reach: 12 });
+    if (t.kind === 'gold') game.sound.from('sjimp-glad', where.toArray(), { level: 1.1, reach: 12 });
     this.marks.show(where, `+${points}`, middle || t.kind === 'gold' ? '#ffd257' : '#fff3dc', game.head);
     if (player.streak % C.streak === 0 && times <= C.most && player.streak / C.streak < C.most) {
       this.marks.show(V(where.x, where.y + 0.9, where.z), `COMBO x${times}`, '#ff9a4a', game.head);
@@ -714,7 +756,7 @@ export class Coconuts {
     const { game } = this;
     this.splats.show(at, game.head);
     this.bane.bits.burst(at, 7, 1.4, 0.2);
-    game.sound.from('kokos', at.toArray(), { level: 0.8, rate: 0.75, reach: 12 });
+    game.sound.from('nottdunk', at.toArray(), { level: 0.7, rate: 0.66 + 0.12 * Math.random(), reach: 12 });
   }
 
   miss(who) {
@@ -792,7 +834,7 @@ export class Coconuts {
   count(delta) {
     this.wait -= delta;
     const n = Math.ceil(this.wait);
-    if (n < this.said && n > 0 && n < 4) { this.said = n; this.game.sound.once('ping'); this.game.say(String(n), 0.9); }
+    if (n < this.said && n > 0 && n < 4) { this.said = n; this.game.sound.once('nottstokk'); this.game.say(String(n), 0.9); }
     if (this.wait > 0) return;
     this.state = 'runde';
     this.game.sound.once('horn');
@@ -805,7 +847,7 @@ export class Coconuts {
     const before = Math.ceil(this.time);
     this.time = Math.max(0, this.time - delta);
     const now = Math.ceil(this.time);
-    if (now < before && now <= 5 && now > 0) game.sound.once('ping');
+    if (now < before && now <= 5 && now > 0) game.sound.once('nottstokk');
     if (now < before && now === 10) game.say('10 seconds!', 1.5);
     const part = 1 - this.time / C.time;
     if (this.net.follows) return;
@@ -829,14 +871,16 @@ export class Coconuts {
     const place = enter('kokos', { score: you.score, hits: you.hits });
     this.best = Math.max(this.best, you.score);
     const table = this.table;
-    const won = table[0] === you && you.score > 0;
+    const top = table[0].score;
+    const best = table.filter((p) => p.score === top);
+    const won = top > 0 && best.includes(you);
     this.form = [...this.form, you.score].slice(-3); // de andre retter seg etter hvordan det går med deg
     this.last = { record, place, won, rank: table.indexOf(you) + 1, table };
     this.apes.end(table);
     game.sound.once('horn');
     if (won || record) game.sound.once('jubel');
-    const words = record ? 'New record!' : won ? 'You win!' : `${table[0].name} wins!`;
-    game.say(`${words}\n${you.score} points`, 2.6);
+    const words = !top ? 'Nobody scored!' : best.length > 1 ? 'It is a tie!' : won ? 'You win!' : `${best[0].name} wins!`;
+    game.say(`${words}\n${record ? 'New record: ' : 'You got '}${you.score} points`, 2.6);
   }
 
   // Alle etter poeng, med den beste først. Er det likt, er du foran.
@@ -865,8 +909,8 @@ export class Coconuts {
     table.forEach((p, i) => {
       const y = 62 + i * 76;
       if (p === you) { pen.fillStyle = '#123524'; pen.fillRect(470, y - 34, 410, 68); }
-      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 488, y, 48, p === you ? ON : '#58b486', { weight: 800 });
-      write(pen, String(p.score), 866, y, 52, p === you ? '#ffc94d' : '#58b486', { align: 'right', weight: 800 });
+      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 488, y, 48, p === you ? ON : '#58b486', { weight: 800, room: 362 - 27 * String(p.score).length });
+      write(pen, String(p.score), 866, y, 44, p === you ? '#ffc94d' : '#58b486', { align: 'right', weight: 800 });
     });
     map.needsUpdate = true;
   }

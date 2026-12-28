@@ -213,9 +213,9 @@ export class RankBoard {
       pen.fillRect(24, mid - tall / 2 + 2, W - 48, tall - 4);
       write(pen, r.rank > 999 ? '999+' : String(r.rank), 84, mid + 2, r.rank > 99 ? 38 : 50, MEDALS[r.rank - 1] ?? '#58b486', { align: 'center', weight: 800 });
       this.face(r, 134, mid, tall * 0.92);
-      const name = r.name.toUpperCase();
-      write(pen, name, 220, mid + 2, 50, r.you ? ON : r.ghost ? '#9ab8a8' : '#e8e2cf', { weight: 700 });
-      write(pen, r.points.toLocaleString('en'), W - 44, mid + 2, 50, r.rank === 1 ? GOLD : ON, { align: 'right', weight: 800 });
+      const [name, points] = [r.name.toUpperCase(), r.points.toLocaleString('en')];
+      write(pen, name, 220, mid + 2, 50, r.you ? ON : r.ghost ? '#9ab8a8' : '#e8e2cf', { weight: 700, room: W - 290 - 31 * points.length });
+      write(pen, points, W - 44, mid + 2, 50, r.rank === 1 ? GOLD : ON, { align: 'right', weight: 800 });
     });
     this.next(H - 208);
   }
@@ -231,7 +231,7 @@ export class RankBoard {
     else if (tab === 'week') line = 'PLAY ANYTHING TO GET ON THE LIST';
     else if (tab === 'day') line = isOpen(dailyOf().key) ? 'EVERYONE PLAYS THE SAME ONE TODAY' : 'LOCKED. LOOK AT ITS PORTAL';
     else if (tab === 'all' && profile()) line = `YOU ARE ${spell(profile().name).toUpperCase()}`;
-    if (line) write(pen, line, 40, mid, line.length > 40 ? 32 : 40, '#e8e2cf', { weight: 700 });
+    if (line) write(pen, line, 40, mid, line.length > 40 ? 32 : 40, '#e8e2cf', { weight: 700, room: W - 80 });
   }
 
   grown() {

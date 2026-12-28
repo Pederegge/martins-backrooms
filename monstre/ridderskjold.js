@@ -3,6 +3,9 @@
 // Løfter du armen foran deg i brillene, låser det seg i vakt: det retter seg opp der det sitter, vender utover og tar alt som kommer forfra til du senker armen.
 // Det skal alltid sitte utenpå armen, og aldri gå gjennom den. Når du finner det, sitter det der med en gang og glimter. Det snur seg rolig, også når armen peker rett opp eller ned, eller når du vrir hånden.
 // Slår du med det, mister fienden pusten et øyeblikk. I brillene slår du med armen. På skjermen holder du X inne og klikker.
+// Løfter du det like før slaget kommer, er blokken perfekt, og den som slo, står åpen. Kuler spretter tilbake til den som skjøt.
+// Hver blokk samler kraft, som lyser i tre steiner på baksiden. Er det fullt, blir neste slag med skjoldet en bølge som velter alle rundt deg.
+// Løfter du det foran deg, blir det større, så du kan gjemme deg bak det, og det blir lite igjen når du senker armen. Det vokser mest nedover, så du fortsatt ser over kanten.
 // Det første er lite og av tre. Med neste del får det beslag av jern, så blir det av stål, og til slutt av stål og gull med hellig lys.
 // Lyset er kraften i det. Hvert slag tømmer det litt, og er det tomt, mister du balansen. Får det være i fred, lader det seg opp igjen.
 // Formene lages i verktoy/lag_ridderskjold.py. Der er x langs armen, y opp og z ut fra den, og armen ligger bak skjoldet.
@@ -12,21 +15,29 @@ import { loadFigure } from './figur.js';
 
 const FILES = { tre: './figurer/ridderskjold-tre.glb', stål: './figurer/ridderskjold.glb' };
 const SIZES = [0.62, 0.78, 0.9, 1]; // hvor stort det er for hver del. De to første er av tre
+const MORE = 0.34;       // så mye større blir det når du gjemmer deg bak det, lagt til tallene over
+const HINGE = 0.2;       // høyden på skjoldet som står stille når det vokser. Alt under går nedover
+const SPRING = [260, 23]; // hvor fort det spretter ut, og hvor fort det roer seg
+const HALF = 0.213;      // fra midten og ut til siden
 const STRAP = 0.056;     // så tykk er armen reimene er laget til, i meter
 const SMALL = 0.72;      // de av tre er tegnet mindre, med like store reimer
 const PAD = 0.01;        // og så tykk er puta mellom armen og skjoldet
 const BENT = 1.9;       // så mye rettes det ut
 const AIR = 0.022;       // luft, så pelsen ikke stikker gjennom
 const ALONG = 0.6;       // så langt fra albuen mot håndleddet midten av skjoldet sitter
-const HOLDS = 1;         // så mange slag på rad tar det, og ett til for hver del du har funnet. Så mister du balansen
+const HOLDS = 2;         // så mange slag på rad tar det, og ett til for hver del du har funnet. Så mister du balansen
 export const HOLY = 4;   // så mange deler til det er ferdig og lyser. Etter det blir det bare sterkere
-const EACH = 3.2;        // sekunder uten slag før det tåler ett til
-const TIRED = 4.5;       // så lenge er armen nede når det ble for mye
+const EACH = 2.4;        // sekunder uten slag før det tåler ett til
+const TIRED = 3;       // så lenge er armen nede når det ble for mye
+const SHARP = [0.55, 0.85]; // løfter du det så kort tid før slaget, er det perfekt, i sekunder. Det andre tallet er på easy
+const LOWERED = 0.3;     // men det må ha vært nede så lenge først, så det ikke hjelper å vifte med det
+export const FULL = 3;   // så mye kraft samler det. En vanlig blokk gir én, en perfekt gir to
+const KEEPS = 25;        // så lenge holder det på kraften, i sekunder
 const GLEAMS = 1.1;      // så lenge glimter det på armen når det er nytt, i sekunder
 const FACES = 0.42;      // så rett mot den som slår må det vende
 const COVER = 0.42;      // så langt fra linja mellom øynene dine og den kan midten være
 const CATCH = 0.33;      // og så nær midten tar det kuler
-const GUARD = { high: 0.52, low: 0.68, near: 0.75, wait: 0.1, wide: 0.05, catch: 0.62, turns: 5 }; // vakten: hvor høyt armen må for å låse og slippe, og hvor fort den snur seg i radianer i sekundet
+const GUARD = { high: 0.52, low: 0.68, near: 0.75, close: 0.62, higher: 0.16, wait: 0.1, wide: 0.05, catch: 0.62, turns: 5 }; // vakten: hvor høyt armen må for å låse og slippe, og hvor fort den snur seg i radianer i sekundet
 const TWIST = 0.25;      // så mye av vridningen i håndleddet følger det med på
 const EASY = 7;          // så fort kan det snu seg rundt armen, i radianer i sekundet
 const BASH = 2.1;        // så fort må skjoldet gå for å slå noen, i meter i sekundet
@@ -43,12 +54,13 @@ const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]
 const material = (uniforms) => new THREE.ShaderMaterial({
   uniforms,
   // Reimene og spennene strekkes så de går rundt armen din, uansett hvilken figur du er.
-  vertexShader: `uniform float uFit; attribute float strap; varying vec3 vN, vWorld, vOwn; varying vec2 vAt; varying float vStrap; varying mat3 vTurn;
+  vertexShader: `uniform float uFit, uGrow; attribute float strap; varying vec3 vN, vWorld, vOwn; varying vec2 vAt; varying float vStrap; varying mat3 vTurn;
     void main() { vAt = uv; vOwn = position; vStrap = strap; vTurn = mat3(modelMatrix); vN = vTurn * normal; vec3 p = position;
       if (strap > 0.5) { p.y *= uFit; p.z = (p.z + ${PAD.toFixed(3)}) * uFit - ${PAD.toFixed(3)}; }
+      else { p.x *= 1.0 + uGrow; p.y = ${HINGE.toFixed(2)} + (p.y - ${HINGE.toFixed(2)}) * (1.0 + uGrow); }
       vec4 w = modelMatrix * vec4(p, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D uMap, uWay, uKind, uNoise; uniform vec3 uSix[6]; uniform float uOn, uFlash, uLevel, uWood, uHoly;
+    uniform sampler2D uMap, uWay, uKind, uNoise; uniform vec3 uSix[6]; uniform float uOn, uFlash, uLevel, uWood, uHoly, uPower;
     varying vec3 vN, vWorld, vOwn; varying vec2 vAt; varying float vStrap; varying mat3 vTurn;
     ${look.FINISH}
     ${look.AROUND}
@@ -96,6 +108,15 @@ const material = (uniforms) => new THREE.ShaderMaterial({
           c = mix(vec3(0.23, 0.118, 0.052), vec3(0.64, 0.38, 0.18), vein) * (0.82 + 0.36 * fract(board * 0.618 + 0.3));
           c *= bar > 0.5 ? 1.18 : (1.0 - 0.72 * smoothstep(0.86, 0.98, side)) * (1.0 - 0.45 * smoothstep(0.050, 0.026, abs(abs(vOwn.y - 0.02) - 0.17)));
           rough = 0.72;
+          // Tre steiner på det øverste tverrbordet viser kraften. De lyser opp én etter én, og banker når det er fullt.
+          for (int i = 0; i < 3; i++) {
+            float far = length(vec2(vOwn.x - (float(i) - 1.0) * 0.07, vOwn.y - 0.19));
+            float on = clamp(uPower - float(i), 0.0, 1.0), full = step(2.99, uPower) * (0.5 + 0.5 * sin(uTime * 9.0));
+            float stone = smoothstep(0.021, 0.018, far);
+            c = mix(c, vec3(0.30, 0.22, 0.10), smoothstep(0.029, 0.026, far));
+            c = mix(c, vec3(0.05, 0.06, 0.08), stone);
+            lit += vec3(1.0, 0.66, 0.20) * on * (stone * (1.5 + 1.2 * full) + (0.30 + 0.5 * full) * exp(-far * 34.0));
+          }
         }
       } else { c = vec3(0.55, 0.33, 0.12); metal = 1.0; rough = 0.3; }
       vec3 q = n * n;
@@ -123,10 +144,11 @@ const aura = (uniforms) => {
     uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     // Dybden skyves 16 cm bort fra øyet, så lyset alltid ligger bak skjoldet, både forfra og bakfra.
     vertexShader: /* glsl */`
-      varying vec2 vAt;
+      uniform float uGrow; varying vec2 vAt;
       void main() {
         vAt = position.xy;
-        vec4 at = modelViewMatrix * vec4(position, 1.0);
+        vec3 p = position; p.x *= 1.0 + uGrow; p.y = ${HINGE.toFixed(2)} + (p.y - ${HINGE.toFixed(2)}) * (1.0 + uGrow);
+        vec4 at = modelViewMatrix * vec4(p, 1.0);
         vec4 away = projectionMatrix * vec4(at.xyz * (1.0 + 0.16 / max(length(at.xyz), 0.05)), 1.0);
         gl_Position = projectionMatrix * at;
         gl_Position.z = away.z / away.w * gl_Position.w;
@@ -175,6 +197,8 @@ function flatten(geometry) {
 
 const kindOf = (level) => (level < 3 ? 'tre' : 'stål');
 export const sizeOf = (level) => SIZES[Math.min(level, SIZES.length) - 1] ?? SIZES[0];
+// Så mye større er det når det er helt ute. grown går fra 0 til 1.
+export const growth = (level, grown) => (MORE / sizeOf(level)) * grown;
 
 // Bare selve skjoldet, i den størrelsen det har på armen. level er hvor mange deler det har.
 export function kiteMesh(level = 1, uniforms = kiteUniforms(level)) {
@@ -191,7 +215,7 @@ export function kiteMesh(level = 1, uniforms = kiteUniforms(level)) {
   return root;
 }
 
-export const kiteUniforms = (level = 1) => ({ ...look.shared, uSix: { value: SIX.map(() => new THREE.Vector3(0.3, 0.27, 0.23)) }, uOn: { value: 1 }, uFlash: { value: 0 }, uFit: { value: 1 }, uLevel: { value: Math.min(HOLY, level) }, uHoly: { value: Number(level >= HOLY) } });
+export const kiteUniforms = (level = 1) => ({ ...look.shared, uSix: { value: SIX.map(() => new THREE.Vector3(0.3, 0.27, 0.23)) }, uOn: { value: 1 }, uPower: { value: 0 }, uFlash: { value: 0 }, uFit: { value: 1 }, uGrow: { value: 0 }, uLevel: { value: Math.min(HOLY, level) }, uHoly: { value: Number(level >= HOLY) } });
 
 export class Kite {
   constructor(scene) {
@@ -200,6 +224,7 @@ export class Kite {
     this.group.visible = false;
     scene.add(this.group);
     this.middle = new THREE.Vector3();
+    this.low = new THREE.Vector3(); // midt i den nederste delen
     this.facing = new THREE.Vector3(0, 0, 1);
     this.way = new THREE.Vector3();
     this.level = 0; // så mange deler du har funnet. Uten noen har du ikke skjoldet
@@ -216,11 +241,11 @@ export class Kite {
   }
 
   // Er det lite, må du treffe bedre med det.
-  get cover() { return 0.45 + 0.55 * sizeOf(this.level); }
+  get cover() { return 0.45 + 0.55 * (sizeOf(this.level) + MORE * this.grown); }
 
   get earned() { return this.level > 0; }
 
-  get holds() { return HOLDS + this.level; }
+  get holds() { return HOLDS + this.level + (this.easy ? 1 : 0); }
 
   // Du fant en del til. Skjoldet sitter på armen med en gang, og glimter.
   grow() {
@@ -234,8 +259,12 @@ export class Kite {
   reset() {
     this.left = this.holds;
     this.idle = this.tired = this.raised = this.gleam = this.thrust = this.wait = this.lifted = this.lock = 0;
+    this.power = this.kept = this.since = 0;
+    this.down = LOWERED;     // sekunder siden det var oppe
+    this.sharp = false;      // var det løftet akkurat i tide?
     this.locked = false;     // står det i vakt foran deg?
     this.owned = false;
+    this.grown = this.growing = 0; // hvor langt ute det er, fra 0 til 1, og farten
     this.still();
   }
 
@@ -263,8 +292,9 @@ export class Kite {
     uniforms.uFlash.value *= Math.exp(-7 * delta);
     uniforms.uOn.value += ((this.tired > 0 ? 0 : 0.4 + 0.6 * Math.min(1, this.left / this.holds)) - uniforms.uOn.value) * Math.min(1, 5 * delta);
     group.visible = this.owned && Boolean(hand || !this.worn);
-    if (!group.visible) { this.lifted = this.lock = 0; this.locked = false; this.still(); return; }
+    if (!group.visible) { this.lifted = this.lock = this.since = this.grown = this.growing = 0; this.locked = false; this.still(); return; }
     this.dress();
+    this.unfold(delta);
     if (six) uniforms.uSix.value = six; // det samme lyset som kroppen din får
     this.gleam = Math.max(0, this.gleam - delta);
     const kick = this.gleam ? 0 : uniforms.uFlash.value * 0.06; // glimtet dytter det ikke
@@ -277,7 +307,8 @@ export class Kite {
       this.raised += ((up_ || this.thrust ? 1 : 0) - this.raised) * (1 - Math.exp(-14 * delta));
       const r = this.raised;
       const push = Math.sin(Math.PI * this.thrust / THRUST) * 0.34;
-      group.position.set(-0.66 + 0.52 * r + 0.10 * push, -0.62 + 0.46 * r, -0.66 + 0.08 * r + kick - push).applyMatrix4(camera.matrixWorld);
+      const wide = HALF * sizeOf(this.level) * 0.72 * uniforms.uGrow.value; // det vokser bort fra siktet
+      group.position.set(-0.66 + 0.52 * r + 0.10 * push - wide, -0.62 + 0.46 * r, -0.66 + 0.08 * r + kick - push).applyMatrix4(camera.matrixWorld);
       camera.getWorldQuaternion(group.quaternion);
       group.quaternion.multiply(turn.setFromAxisAngle(a.set(0, 1, 0), Math.PI + 0.75 * (1 - r) + 0.15)).multiply(turn.setFromAxisAngle(a.set(0, 0, 1), 0.35 * (1 - r)));
     }
@@ -285,7 +316,37 @@ export class Kite {
     this.settle();
     if (hand && head) this.measure(delta, a.copy(this.middle).sub(head));
     if (hand && head && forward) { this.lift(delta, hand, head, forward, big, free); }
+    this.time(delta);
   }
+
+  // Det spretter ut når du gjemmer deg bak det, og går inn igjen når du senker det.
+  unfold(delta) {
+    const step = Math.min(delta, 1 / 30);
+    this.growing += ((this.ready ? 1 : 0) - this.grown) * SPRING[0] * step - this.growing * SPRING[1] * step;
+    this.grown = THREE.MathUtils.clamp(this.grown + this.growing * step, 0, 1.15);
+    this.uniforms.uGrow.value = growth(this.level, this.grown);
+  }
+
+  // Hvor lenge det har vært oppe. Løftet du det like før slaget kom, er blokken perfekt.
+  time(delta) {
+    if (this.ready) { if (!this.since) this.fair = this.down >= LOWERED; this.since += delta; this.down = 0; } else { this.since = 0; this.down += delta; }
+    this.sharp = this.since > 0 && this.fair && this.since < SHARP[Number(Boolean(this.easy))];
+    this.kept = Math.max(0, this.kept - delta);
+    if (!this.kept) this.power = 0;
+    const { uPower } = this.uniforms;
+    uPower.value += (this.power - uPower.value) * (1 - Math.exp(-10 * delta));
+  }
+
+  // Slaget du tok imot, blir til kraft. Svarer ja når det ble fullt nå.
+  store(much) {
+    const was = this.power;
+    this.power = Math.min(FULL, was + much);
+    this.kept = KEEPS;
+    return was < FULL && this.power === FULL;
+  }
+
+  // En perfekt blokk koster ingenting, og gir litt tilbake.
+  spare() { this.uniforms.uFlash.value = 1; this.idle = 0; this.left = Math.min(this.holds, this.left + 1); }
 
   // Vrir du håndleddet, følger skjoldet bare litt med, så det ikke vipper rundt på armen.
   over(hand) { return hand.up ? new THREE.Vector3(0, 1, 0).lerp(hand.up, TWIST) : THREE.Object3D.DEFAULT_UP; }
@@ -300,8 +361,10 @@ export class Kite {
     const to = on ? this.ahead : forward;
     const aims = hand.direction.x * to.x + hand.direction.z * to.z;
     const front = away.x * to.x + away.z * to.z;
-    const up_ = free && !this.tired && away.y > -(on ? GUARD.low : GUARD.high) * big && Math.hypot(away.x, away.z) < GUARD.near * big * (on ? 1.25 : 1)
-      && front > (on ? -0.05 : 0.05) && aims < (on ? 0.8 : 0.6) && hand.direction.y > -0.4;
+    // Peker armen fram fordi du sikter med blasteren, er det ingen blokk. Holder du den tett foran deg, eller har du ingen blaster, er det det, men da må den litt høyere, så du ikke blokkerer bare ved å stå der.
+    const close = !this.aimed || Math.hypot(away.x, away.z) < GUARD.close * big;
+    const up_ = free && !this.tired && away.y > -((on ? GUARD.low : GUARD.high) - (close && aims > 0.6 ? GUARD.higher : 0)) * big && Math.hypot(away.x, away.z) < GUARD.near * big * (on ? 1.25 : 1)
+      && front > (on ? -0.05 : 0.05) && aims < (close ? 2 : on ? 0.8 : 0.6) && hand.direction.y > -0.4;
     this.lifted = up_ ? this.lifted + delta : 0;
     this.locked = up_ && (on || this.lifted > GUARD.wait);
     if (this.locked && !on) { this.clicked = true; this.uniforms.uFlash.value = Math.max(this.uniforms.uFlash.value, 0.5); }
@@ -372,6 +435,7 @@ export class Kite {
     const { group } = this;
     group.updateMatrixWorld(true);
     this.middle.set(0, 0.03, 0.02).applyMatrix4(group.matrixWorld);
+    this.low.set(0, -0.3 * sizeOf(this.level), 0.02).applyMatrix4(group.matrixWorld);
     this.facing.set(0, 0, 1).applyQuaternion(group.quaternion);
   }
 
@@ -413,7 +477,13 @@ export class Kite {
   }
 
   // Treffer kulen skjoldet på veien fra a til b?
-  stops(was, at, passes, size) { return this.ready && passes(was, at, this.middle) < (this.locked ? GUARD.catch : CATCH * this.cover) + size; }
+  stops(was, at, passes, size) {
+    if (!this.ready) return false;
+    const far = (this.locked ? GUARD.catch : CATCH * this.cover) + size;
+    if (passes(was, at, this.middle) < far) return true;
+    // Det som har vokst ut nedover, tar også imot.
+    return this.grown > 0.5 && passes(was, at, this.low) < far;
+  }
 
   // Tok støyten. Tunge slag teller for to. Svarer ja når det ble for mye, og du mister balansen.
   spend(much = 1) {

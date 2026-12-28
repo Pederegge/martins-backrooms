@@ -6,21 +6,21 @@ import { picture } from './ruinlys.js';
 // Retning (x, z), lengde i meter, høyde i full storm, og fart.
 export const WAVES = [[0.12, 0.99, 130, 4, 9], [0.25, 0.97, 46, 2.3, 6.4], [-0.62, 0.78, 27, 1.25, 5.2], [0.86, 0.5, 15, 0.55, 4.0], [-0.95, 0.3, 8.3, 0.24, 3.0]];
 const PINCH = 0.8;      // hvor mye vannet trekkes inn mot toppen (Gerstner). Over 1 går flaten gjennom seg selv
-export const LONG = 100; // den lengste bølgen er selve havet som løfter seg, og tar båten med seg. Den dempes litt mindre rundt båten enn de andre
+export const LONG = 100; // den lengste bølgen er selve havet som løfter seg. Den har sin egen demping rundt båten, for den går i den takten man blir sjøsyk av
 
 const foam = { value: null };
 export const FOAM = { uFoam: foam };
 export async function loadFoam(renderer = null) { foam.value ??= await picture('skum', { colour: false, along: 6, renderer }); }
 
 const out = { h: 0, x: 0, z: 0 };
-// Punktet (x, z) på stille vann er her når bølgene er med. some er hvor mange av dem, regnet fra den lengste.
-function move(x, z, time, calm, some) {
+// Punktet (x, z) på stille vann er her når bølgene er med. calm er dempingen av den lengste bølgen og av de andre. some er hvor mange av dem, regnet fra den lengste.
+function move(x, z, time, [heave, calm], some) {
   out.h = out.x = out.z = 0;
   for (let i = 0; i < some; i++) {
     const [a, b, long, high, speed] = WAVES[i];
     const f = (a * x + b * z - speed * time) * (6.2832 / long);
     const s = 0.5 + 0.5 * Math.sin(f);
-    const lift = high * (long > LONG ? 0.3 + 0.7 * calm : calm);
+    const lift = high * (long > LONG ? heave : calm);
     out.h += lift * (2 * s * s - 0.75);
     out.x += lift * PINCH * a * Math.cos(f);
     out.z += lift * PINCH * b * Math.cos(f);
@@ -37,8 +37,8 @@ export function swellHeight(x, z, time, calm, wild, some = WAVES.length) {
 
 export const SWELL = /* glsl */`
   struct Swell { vec3 move; vec2 slope; float fold, trail, crest; };
-  // p er stedet på stille vann, calm er dempingen rundt båten, away er avstanden til deg, og wild er hvor vilt havet er.
-  Swell swellAt(vec2 p, float time, float calm, float away, float wild) {
+  // p er stedet på stille vann, calm er dempingen rundt båten av den lengste bølgen og av de andre, away er avstanden til deg, og wild er hvor vilt havet er.
+  Swell swellAt(vec2 p, float time, vec2 calm, float away, float wild) {
     Swell o = Swell(vec3(0.0), vec2(0.0), 0.0, 0.0, 0.0);
     ${WAVES.map(([a, b, long, high, speed]) => {
     const k = 6.2832 / long;
@@ -46,7 +46,7 @@ export const SWELL = /* glsl */`
       const vec2 way = vec2(${a.toFixed(3)}, ${b.toFixed(3)});
       float f = (dot(way, p) - ${speed.toFixed(2)} * time) * ${k.toFixed(5)}, si = sin(f), co = cos(f), s = 0.5 + 0.5 * si;
       float fine = 1.0 - smoothstep(${(long * 2.6).toFixed(1)}, ${(long * 6).toFixed(1)}, away);
-      float lift = ${high.toFixed(3)} * wild * fine * ${long > LONG ? '(0.3 + 0.7 * calm)' : 'calm'};
+      float lift = ${high.toFixed(3)} * wild * fine * ${long > LONG ? 'calm.x' : 'calm.y'};
       o.move += vec3(way.x * ${PINCH.toFixed(2)} * co, 2.0 * s * s - 0.75, way.y * ${PINCH.toFixed(2)} * co) * lift;
       o.slope += way * lift * 2.0 * s * co * ${k.toFixed(5)};
       o.fold += lift * ${(PINCH * k).toFixed(5)} * si;

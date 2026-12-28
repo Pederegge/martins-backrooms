@@ -77,6 +77,7 @@ export class DuelNet extends Fellowship {
     const { match, apes } = this.range;
     match.next = Math.max(match.next ?? 0, 15);
     match.said ??= 4;
+    match.first ||= [...match.players.values(), ...this.kept.values()].some((p) => p.bonks); // det første dunket kan være gjort før du tok over
     if (match.state === 'teller') match.wait = Math.max(match.wait, 0.1);
     for (const b of apes?.bots ?? []) Object.assign(b, { foe: null, goal: null, load: 1, charges: 0 });
   }

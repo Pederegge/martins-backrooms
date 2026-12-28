@@ -18,6 +18,7 @@ const [EACH_SECOND, BURST] = [40, 120]; // meldinger fra én spiller
 // TALE i wrangler.toml avgjør hvem det er åpent for: tom er av for alle, 'alle' er på, og ellers er det en liste med spillere.
 const SOUND = 900;                    // byte i en pakke
 const [SOUNDS, SOUND_BURST] = [25, 60]; // pakker i sekundet fra én spiller
+const FLOOD = 500;                    // så mange for mye før vi regner med at det ikke er spillet som sender
 const [BLOCKS, KEY] = [30, 12];       // så mange kan én ha blokkert, og så mye av who er merket til den som er blokkert
 const GROUNDS = ['stygge ord', 'mobbing', 'spurte om private ting', 'voksenprat', 'noe annet'];
 const REASONS = GROUNDS.length;       // så mange grunner å velge mellom når man melder fra, se verden/romtavle.js
@@ -195,10 +196,16 @@ export class Rom extends DurableObject {
     return p.left < 0;
   }
 
+  // Henger spillet, kan mye lyd komme på én gang. Det som er for mye, blir borte, og bare den som fortsetter lenge, må ut.
+  tooLoud(ws, data) {
+    const fast = this.tooFast(ws, this.voices, SOUNDS, SOUND_BURST);
+    if (data.byteLength > SOUND || this.voices.get(ws).left < -FLOOD) { this.out(ws, NO.rude); return true; }
+    return fast;
+  }
+
   // Lyden fra en som snakker. Foran legges plassen den kom fra. Den går bare til dem som også har tale, og som ikke har dempet den som snakker.
   sound(ws, mine, data) {
-    if (data.byteLength > SOUND || this.tooFast(ws, this.voices, SOUNDS, SOUND_BURST)) { this.out(ws, NO.rude); return; }
-    if (!mine.talk) return;
+    if (this.tooLoud(ws, data) || !mine.talk) return;
     this.check(ws, mine);
     const out = new Uint8Array(data.byteLength + 1);
     out[0] = mine.seat;
@@ -461,8 +468,7 @@ export class Aapen extends Rom {
 
   // Lyden går bare til laget og til dem i nærheten som også har tale. Det siste minuttet ligger i minnet, i tilfelle noen melder fra.
   sound(ws, mine, data) {
-    if (data.byteLength > SOUND || this.tooFast(ws, this.voices, SOUNDS, SOUND_BURST)) { this.out(ws, NO.rude); return; }
-    if (!mine.talk) return;
+    if (this.tooLoud(ws, data) || !mine.talk) return;
     this.check(ws, mine);
     const to = this.seenBy(ws, mine).filter((p) => p.talk && !p.muted?.includes(mine.who) && ((mine.team && p.team === mine.team) || this.near(ws, p.ws)));
     if (!to.length) return;
