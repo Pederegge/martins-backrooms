@@ -29,7 +29,7 @@ const WASHES = 12;     // og så mange sekunder før den forrige er glemt
 const FOLLOWS = 3;     // sekunder fra en venn går videre til du kommer etter
 const STAYS = 20;      // så lenge går du ikke tilbake til en venn som ikke er kommet etter ennå
 // Med ubegrenset ammo: så tett kan de kastes, og så mange får være i lufta. Den eldste smeller når det blir flere.
-const SPAM = Object.assign(Object.create(D), { pace: { nuts: 0.12, pines: 0.12, spears: 0.12, all: 0.12 } });
+const SPAM = Object.assign(Object.create(D), { pace: { nuts: 0.12, pines: 0.12, spears: 0.12, mines: 0.3, gas: 0.3, all: 0.12 } });
 const FLYING = 16;
 const WADES = 0.28;    // sekunder mellom hver skvett rundt noen som går i vannet
 const ARRIVES = 3;     // sekunder til monstrene som ble med videre, dukker opp
@@ -38,6 +38,7 @@ const V = (...a) => new THREE.Vector3(...a);
 const between = (a, b) => a + (b - a) * Math.random();
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+const taught = {}; // det du har fått vist siden du åpnet spillet
 let kept = null; // det som blir med gjennom den grønne portalen
 
 export async function map(portal = null) {
@@ -80,6 +81,7 @@ export class SandNet extends DuelNet {
     else if (d.a === 'videre') this.goes(pal, d.g);
     else if (d.a === 'valg') range.takes(d);
     else if (d.a === 'dyr') { if (this.claim) beasts?.asked(d); }
+    else if (d.a === 'loft') { if (this.claim) beasts?.lifted(d, seat); }
     else if (d.a === 'felt') { if (this.claim) beasts?.felled(d); }
     else if (d.a === 'dyrene') { if (seat === this.boss) beasts?.follow(d); }
     else if (d.a === 'tatt') { if (seat === this.boss) range.caught(this.game.monsters[d.i]); }
@@ -175,6 +177,8 @@ export class Sandbox extends Duel {
 
   // Høyre hånd holder en leke, og da er våpenet borte så lenge.
   get handful() { return Boolean(this.toys?.held.R); }
+
+  get play() { return this.toys; } // spillet ser etter det du har i hendene her, og da klatrer du ikke
 
   get law() { return this.spam ? SPAM : D; }
 
@@ -475,6 +479,7 @@ export class Sandbox extends Duel {
     const flying = this.throws?.flying ?? [];
     for (const f of flying.slice(0, Math.max(0, flying.length - FLYING))) f.left = 0;
     this.box.update(delta);
+    this.teach(delta);
     this.toys.update(delta);
     this.beasts.update(delta);
     this.splashes(delta);
@@ -499,6 +504,20 @@ export class Sandbox extends Duel {
     if ((this.hinted = (this.hinted ?? 0) + 1) > 3) return;
     this.hint = 14;
     this.game.say(this.game.inVR ? 'Press X: toy box!' : 'Press G: toy box!', 4);
+  }
+
+  // Gripestrålen vises første gang noe er kommet ut, og størrelsen første gang du holder en leke.
+  teach(delta) {
+    const { game, toys, beasts } = this;
+    if (this.box.open || game.trip || game.scare) return;
+    const held = toys.held.R ?? toys.held.L;
+    if (held) taught.pulls = true;
+    const next = held && !held.beast && !held.pulls && !taught.sizes ? 'sizes' : !taught.pulls && (toys.toys.length || beasts.list.length) ? 'pulls' : null;
+    if (!next) { this.lesson = 0; return; }
+    if ((this.lesson = (this.lesson ?? 0) + delta) < 1.2) return;
+    taught[next] = true;
+    if (next === 'pulls') game.say(game.inVR ? 'Point and squeeze:\npull things to you!' : `Look at it and press ${named('T')}:\npull things to you!`, 4);
+    else game.say(game.inVR ? 'Use both hands:\nstretch it bigger!' : 'Scroll:\nmake it bigger or smaller!', 4);
   }
 
   reads() {}

@@ -173,20 +173,22 @@ export const DUEL = {
   get bots() { return pick('duell', 'apes'); }, get time() { return pick('duell', 'time'); }, health: 4,
   heal: { after: 6, speed: 0.6 }, bananas: 3,   // så lenge etter et treff du begynner å bli bedre, og hva bananene gir
   safe: 2.6, away: 4.5, quick: 4,                 // urørlig når du kommer inn, borte når du er dunket, og så tett må to dunk være for å telle som to på rad
-  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 4, pil: 3, granat: 4, skjold: 1, gatling: 0.45 }, self: 0.5,
+  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 4, pil: 3, granat: 4, skjold: 1, gatling: 0.45, mine: 4, gass: 0.45 }, self: 0.5,
+  stink: 0.7,                                     // sekunder mellom hver gang stanken svir
   rounds: { start: 24, box: 20, most: 40, heavy: 3 },
   // Det du bærer i tillegg til pistolen: hva du begynner med, hva du får når du finner det, og det meste du kan ha.
   carry: {
     nuts: { start: 1, pile: 2, most: 3 }, pines: { start: 1, pile: 1, most: 2 }, spears: { start: 0, pile: 2, most: 3 }, arrows: { start: 0, pile: 4, most: 4 }, rockets: { start: 0, pile: 2, most: 2 }, gatling: { start: 0, pile: 60, most: 60 },
+    mines: { start: 0, pile: 2, most: 3 }, gas: { start: 0, pile: 1, most: 2 },
     sword: { start: 0, pile: 1, most: 1 }, hammer: { start: 0, pile: 1, most: 1 }, shield: { start: 0, pile: 1, most: 3 },
   },
   // Så mange sekunder må det gå mellom to kast av det samme, og all mellom to kast av hva som helst. Kastene til en venn som kommer dobbelt så tett, blir ikke tatt imot.
-  pace: { nuts: 0.8, pines: 1.8, spears: 0.7, all: 0.6 },
-  again: { ammo: 14, nuts: 24, bananas: 22, pines: 30, spears: 20, bow: 32, bazooka: 38, sword: 26, hammer: 34, shield: 30, gatling: 70 },
+  pace: { nuts: 0.8, pines: 1.8, spears: 0.7, mines: 1, gas: 1.8, all: 0.6 },
+  again: { ammo: 14, nuts: 24, bananas: 22, pines: 30, spears: 20, bow: 32, bazooka: 38, sword: 26, hammer: 34, shield: 30, gatling: 70, mines: 28, gas: 28 },
   // Banen har flere plasser enn det som ligger der samtidig, så gulvet ikke blir fullt: så mange er ute av hvert slag. Når noen tar en, kommer den neste på en annen plass.
-  lies: [[['ammo'], 4], [['nuts'], 2], [['bananas'], 2], [['pines'], 1], [['sword', 'hammer', 'bow', 'spears', 'shield'], 3]],
+  lies: [[['ammo'], 4], [['nuts'], 2], [['bananas'], 2], [['pines'], 1], [['sword', 'hammer', 'bow', 'spears', 'shield'], 3], [['mines', 'gas'], 1]],
   late: { gatling: 45 },                          // det som ikke ligger der fra start, og sekunder til det kommer
-  blast: { nøtt: 2.3, granat: 3, rakett: 3, stor: 1.5, pil: 1.8 }, fuse: 1.1, pine: 2,   // pine er lunta på ananasen, fra den slippes
+  blast: { nøtt: 2.3, granat: 3, rakett: 3, stor: 1.5, pil: 1.8, mine: 3, gass: 2.5 }, fuse: 1.1, pine: 2,   // pine er lunta på ananasen, fra den slippes
   melee: { reach: 1.35, ready: 0.5 },             // så langt når et slag fra en av apene, og så lenge ser du at det kommer
   gold: { first: 55, again: 40, last: 20, lies: 22, lasts: 22, tough: 0.5, prize: 3 },
   // Slik skyter apene: farten på kulene, sekunder mellom skuddene og mellom rekkene, og hvor skjevt de sikter i radianer.
@@ -202,7 +204,7 @@ export const DUEL_BUBBLE = Object.assign(Object.create(DUEL), {
   health: 3, heal: null, gold: null, away: 3.5, goal: 8,   // goal er så mange dunk det er til man har vunnet
   bubble: { holds: 3, after: 5, speed: 3 }, spills: ['rakett', 'spyd'],
   harm: { ...DUEL.harm, nøtt: 2, rakett: 8, spyd: 4.5 },
-  lies: [[['ammo'], 3], [['nuts'], 2], [['bananas'], 2], [['pines'], 1], [['bow', 'spears'], 2]],
+  lies: [[['ammo'], 3], [['nuts'], 2], [['bananas'], 2], [['pines'], 1], [['bow', 'spears', 'mines', 'gas'], 3]],
   // Når alle tåler mer, må apene også skyte tettere og litt rettere. Ellers er boblen alltid hel igjen før neste treff.
   bolt: 14, shots: [3, 5], every: 0.36, rest: [0.5, 1.3], miss: [0.035, 0.12],
   fair: { ...DUEL.fair, miss: 2.6, warn: 2.2, few: 2, calm: 0.7 }, // few er hvor mange skudd de får når de står bak deg, og så må de rope igjen
@@ -219,8 +221,8 @@ export const DUEL_BUBBLE = Object.assign(Object.create(DUEL), {
     legend: { quick: 1.8, dodge: 1.45, hide: 1, cover: 0.7, rocket: 20, crowd: 2, press: 8, lead: 7, hunt: 2, brawl: 0.5, mercy: 0.45, strafe: 2.2, fair: { warn: 1, few: 5, calm: 0, miss: 1, together: true } },
   },
   // I høyre hånd har du ett av våpnene i slot om gangen, og to kokosnøtter.
-  slot: ['arrows', 'spears', 'pines', 'rockets', 'gatling'],
-  carry: { ...DUEL.carry, nuts: { start: 2, pile: 2, most: 2 }, pines: { start: 0, pile: 1, most: 1 }, spears: { start: 0, pile: 2, most: 2 } },
+  slot: ['arrows', 'spears', 'pines', 'rockets', 'gatling', 'mines', 'gas'],
+  carry: { ...DUEL.carry, nuts: { start: 2, pile: 2, most: 2 }, pines: { start: 0, pile: 1, most: 1 }, spears: { start: 0, pile: 2, most: 2 }, mines: { start: 0, pile: 2, most: 2 }, gas: { start: 0, pile: 1, most: 1 } },
   again: { ...DUEL.again, ammo: 18, nuts: 20, bananas: 30, pines: 35, spears: 25, bow: 30 },
   big: { kind: 'bazooka', first: 30, every: 60, horn: 10 }, // det store våpenet: når det kommer, og hvor lenge før hornet går
 });

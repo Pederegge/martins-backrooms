@@ -5,8 +5,8 @@ import { DUEL as D } from './lett.js';
 
 const NOBODY = { score: 0, bonks: 0, bonked: 0, best: 0, gold: 0, fired: 0, landed: 0, blasts: 0, close: 0, longest: 0, revenge: 0 };
 // Hva du får av det som ligger på banen. Ammo og bananer er for seg.
-export const GIVES = { nuts: 'nuts', pines: 'pines', spears: 'spears', bow: 'arrows', bazooka: 'rockets', sword: 'sword', hammer: 'hammer', shield: 'shield', gatling: 'gatling' };
-const LOUD = ['nøtt', 'granat', 'rakett', 'stor', 'pil'];
+export const GIVES = { nuts: 'nuts', pines: 'pines', spears: 'spears', bow: 'arrows', bazooka: 'rockets', sword: 'sword', hammer: 'hammer', shield: 'shield', gatling: 'gatling', mines: 'mines', gas: 'gas' };
+const LOUD = ['nøtt', 'granat', 'rakett', 'stor', 'pil', 'mine'];
 export const NEAR = ['dask', 'sverd', 'hammer', 'skjold'];
 
 export class Match {

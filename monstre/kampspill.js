@@ -661,19 +661,20 @@ export class FightGame extends ScareGame {
     // Veien fram til første vegg eller gulvet.
     let far = 0;
     const at = from.clone();
-    for (; far < 26; far += 0.25) {
+    const { steady, outlook = 26 } = this.quest?.chapter ?? {}; // på skytebanen er det lengre å se, og mer hjelp uten briller
+    for (; far < outlook; far += 0.25) {
       const [x, z] = [at.x, at.z];
       at.addScaledVector(way, 0.25);
       if (at.y < (this.bane.groundAt?.(at.x, at.z) ?? 0) || (at.y < HEIGHT && this.bane.wallsBetween(x, z, at.x, at.z))) break;
     }
     this.reaches = Math.min(14, Math.max(2.5, far));
-    let best = drawn ? BOW_AIM : AIM * (this.inVR ? 1 : 2.2); // med styreflate og stikke er det lettere å bomme litt
-    for (const { position, radius } of this.aims()) {
-      const to = v.copy(position).sub(from);
+    let best = drawn ? BOW_AIM : AIM * (this.inVR ? 1 : steady ?? 2.2); // med styreflate og stikke er det lettere å bomme litt
+    for (const { position, radius, lead } of this.aims()) {
+      const to = v.copy(lead ?? position).sub(from);
       const along = to.dot(way);
       if (along < 0.3 || along > far + radius) continue;
       const off = Math.max(0, Math.sqrt(Math.max(0, to.lengthSq() - along * along)) - radius) / along;
-      if (off < best) { best = off; this.prey = position.clone(); }
+      if (off < best) { best = off; this.prey = (lead ?? position).clone(); }
     }
     if (this.prey) {
       // Rett på kroppen treffer skuddet der du peker. Like ved siden av hjelper siktet deg det siste stykket.
@@ -688,7 +689,7 @@ export class FightGame extends ScareGame {
 
   // Alt det går an å sikte på: fiender, ålen og ting som kan ødelegges.
   aims() {
-    const list = this.targets.map(({ position, radius }) => ({ position, radius }));
+    const list = this.targets.map(({ position, radius, lead }) => ({ position, radius, lead })); // lead er dit den er på vei, om den glir
     const held = this.inVR ? null : this.quest?.chapter?.meal?.held;
     if (held?.caught && !held.over) list.push({ position: held.hold(new THREE.Vector3()), radius: 0.3 + 0.18 * held.m.kind.size });
     for (const m of this.monsters) {

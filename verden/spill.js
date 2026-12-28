@@ -33,7 +33,7 @@ import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
 import { loadJungle } from './jungel.js';
 import { BehindMenu } from './bakmenyen.js';
-import { Breath, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
+import { Breath, Patience, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Companion, voiceOf } from './folge.js';
 import { carried } from './ihaanden.js';
 import { Room } from './plass.js';
@@ -46,6 +46,9 @@ import { PictureStore } from './bildelager.js';
 const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
 const RAISED = 0.55;                  // i brillene står teksten så mye nærmere midten av blikket enn på skjerm (Peder 27.12.2026: den var for langt nede)
+const [sunk, bowed] = [new THREE.Matrix4(), new THREE.Vector3()];
+const BOWS = 0.3;                   // så langt under taket holder et høyt monster øynene, i meter
+const DANGLE = [0.35, 1.1];         // henger hånden så langt under øynene, begynner armen til et høyt monster å bli lengre, og her når den gulvet
 export const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
 const CREEP = [2.8, 2.3];     // farten med styrespaken i VR: vanlig, og med mest COMFORT. Det er fortere å bruke armene
 const HURRY = [1.45, 0.2, 0.9]; // holder du spaken helt fram, går det så mye fortere, og det kommer jevnt mellom så mange sekunder
@@ -65,6 +68,7 @@ const CALM = 400;              // millisekunder mellom hvert lysskifte, så knap
 const DARKNESS = [0.3, 0.4, 0.8];
 const TUNNEL = [0.45, 1.6, 2.3];
 const LINGER = 14;              // sekunder musikken fra kampen spiller videre etter at tåken har lagt seg
+const DRESSES = 4000;          // så mange millisekunder venter vi i mørket på det banen selv henter
 const BESIDE = 2;               // så mye av den neste banen gjøres klart i hvert bilde bak tavla, der det er lite å tegne
 const IN_FILM = 0.5;            // og så mye av lobbyen mens du ser en film
 const TOO_LONG = 30;            // sekunder i tunnelen før du sendes tilbake dit du kom fra
@@ -173,6 +177,7 @@ export class Game {
     this.head = new THREE.Vector3();
     this.forward = new THREE.Vector3();
     this.low = 0;
+    this.lift = 0;
     this.light = false; // lyset er på, og spillet har pause
     this.menu = new PauseMenu(this);
     this.arms = new Arms();
@@ -219,7 +224,7 @@ export class Game {
       if ((this.starts ?? this.menu).key(e.code)) { e.preventDefault(); return; }
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       // Tallene er også våpen og kort, så en gest skal ta tasten alene.
-      if (e.code !== 'KeyV' || !e.repeat) if (!this.inVR && !this.starts && this.signs.key(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (!this.inVR && !this.starts && this.signs.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
       this.typing.press(e.code, e.repeat);
       if (this.seated) { e.preventDefault(); return; }
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
@@ -234,12 +239,14 @@ export class Game {
     });
     addEventListener('keyup', (e) => {
       this.typing.lift(e.code);
+      this.signs.lift(e.code);
       if (e.code === 'KeyR') this.releaseFire?.();
       if (e.code === 'KeyR' || e.code === 'KeyE') this.quest?.chapter?.archery?.lift?.();
     });
     addEventListener('blur', () => this.typing.clear());
     canvas.addEventListener('click', (e) => {
       if (!this.running || this.inVR) return;
+      if (this.signed) { this.signed = false; e.stopImmediatePropagation(); return; } // klikket valgte en gest
       if (this.starts) { this.starts.click(e); return; }
       const free = document.pointerLockElement !== canvas;
       if (this.light) { this.menu.click(free ? e : null); return; } // musa låses igjen når menyen går bort
@@ -251,8 +258,9 @@ export class Game {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     // Har du noe å skyte med, skyter venstre knapp og høyre slår. Ellers er det omvendt.
     canvas.addEventListener('mousedown', (e) => {
-      if (e.button === 0) this.shot = false;
+      if (e.button === 0) this.shot = this.signed = false;
       if (!this.running || this.inVR || this.seated || this.light || document.pointerLockElement !== canvas) return;
+      if (e.button === 0 && this.signs.click()) { this.signed = true; e.stopImmediatePropagation(); return; }
       if (e.button === 0 && this.clickShoots) { this.shot = true; this.firing = 0; this.pressFire?.(); }
       if (e.button !== 2) return;
       if (this.clickShoots) this.pressSwing?.(); else { this.firing = 2; this.pressFire?.(); }
@@ -265,7 +273,7 @@ export class Game {
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas;
-      if (!locked && this.running && !this.inVR && !this.light && !this.seated && !this.asleep) this.pressLight(); // Esc er pause
+      if (!locked && performance.now() > (this.swapping ?? 0) && this.running && !this.inVR && !this.light && !this.seated && !this.asleep) this.pressLight(); // Esc er pause
       this.onLock(locked);
     });
     addEventListener('mousemove', (e) => {
@@ -273,6 +281,7 @@ export class Game {
       if (document.pointerLockElement !== canvas) return;
       // Nettlesere melder av og til et kjempehopp. Det hopper vi over.
       if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
+      if (this.signs.steer(e.movementX, e.movementY)) return;
       const pace = 0.0022 * setting('look');
       const over = setting('invert');
       this.camera.rotation.y -= e.movementX * pace;
@@ -422,14 +431,38 @@ export class Game {
   // Hvor høyt skal gulvet i stua ligge her, så øynene kommer rett over bakken? I dypt vann flyter du med hodet over vannet.
   baseAt(x, z) {
     const water = this.bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL));
-    const eyes = this.standing ?? EYES;
+    const eyes = this.tall ?? EYES;
     if (water > 1) return (this.bane.groundAt?.(x, z) ?? 0) + AFLOAT - eyes;
-    return (this.bane.groundAt?.(x, z) ?? 0) + (this.quest?.lobby?.seatAt(x, z) ?? 0) - (water ? POOL : 0) + EYES - eyes;
+    return (this.bane.groundAt?.(x, z) ?? 0) + (this.quest?.lobby?.seatAt(x, z) ?? 0) - (water ? POOL : 0) + EYES - eyes + this.upAt(x, z);
+  }
+
+  // Er du et høyt monster, er øynene så mye høyere oppe enn apen sine, se raised i jaktspill.js. tall er høyden din i stua, og standing er den spillet regner fra.
+  get standing() { return this.tall === undefined ? undefined : this.tall - this.lift; }
+
+  // Så mye høyere er de her. Under lave tak bøyer du deg, og i vannet flyter du som alle andre.
+  upAt(x, z) {
+    if (!this.lift || this.seated || this.bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) > 1) return 0;
+    return THREE.MathUtils.clamp(this.bane.headroomAt(x, z) - (this.bane.groundAt?.(x, z) ?? 0) - BOWS - EYES, 0, this.lift);
+  }
+
+  // Bakken der føttene dine er, uansett hvor høy du er i stua og i spillet.
+  floorAt(x, z) { return this.baseAt(x, z) - this.upAt(x, z) + (this.tall ?? EYES) - EYES; }
+
+  // Hodet der det ville vært om du var en ape. Det er det banene måler høyder fra.
+  get level() { return this.head.y - this.lift; }
+
+  // Blir du et monster, eller deg selv igjen, skifter høyden med en gang. Å stige sakte gjør en uvel i brillene.
+  rise() {
+    const more = (this.raised ?? 0) - this.lift;
+    if (!more) return;
+    this.lift += more;
+    this.low += more;
+    this.body.position.y += more;
   }
 
   // Øynene slik de teller når det avgjøres hva du står på. Bøyer du deg, eller lander på huk, er dekket fortsatt under deg:
   // det er kroppen som avgjør, der den var da bildet begynte, så du ikke faller tvers igjennom i stor fart.
-  get aloft() { return Math.max(this.head.y, this.body.position.y + (this.standing ?? EYES) - EYES + 0.45); }
+  get aloft() { return Math.max(this.level, this.body.position.y + (this.standing ?? EYES) - EYES + 0.45); }
 
   // Er øynene under vannflaten?
   get under() { return this.water.under; }
@@ -440,7 +473,8 @@ export class Game {
     const facing = () => this.body.rotation.y + (this.inVR ? 0 : this.camera.rotation.y);
     const before = facing();
     // Du kan sitte eller stå i stua. Høyden din måles her, og øynene kommer like høyt over bakken uansett.
-    this.standing = this.inVR ? Math.max(0.3, this.camera.position.y) : EYES;
+    this.tall = this.inVR ? Math.max(0.3, this.camera.position.y) : EYES;
+    this.lift = this.raised ?? 0;
     this.sinking = 0;
     this.fitting = false;
     this.arms.reset();
@@ -694,7 +728,12 @@ export class Game {
     for (const [side, h] of Object.entries(this.held ?? {})) {
       const direction = h.direction.clone().transformDirection(this.body.matrixWorld);
       const palm = h.position.clone().addScaledVector(h.direction, PALM);
-      const position = stretch(palm, this.camera.position).applyMatrix4(this.body.matrixWorld);
+      const position = stretch(palm, this.camera.position);
+      if (this.lift) { // lange armer, så du når det som ligger på gulvet
+        const { x, z } = this.head;
+        position.y -= this.upAt(x, z) * THREE.MathUtils.clamp((this.camera.position.y - position.y - DANGLE[0]) / (DANGLE[1] - DANGLE[0]), 0, 1);
+      }
+      position.applyMatrix4(this.body.matrixWorld);
       if (this.trip?.kind !== 'slutt' || this.trip.free) { // romjageren er utenfor kartet
         stopAt(this.bane, this.head, position);
         stopAtTrunk(this.bane, this.head, position, this.arms.hands[side].over);
@@ -811,6 +850,7 @@ export class Game {
       else this.walls.update(delta, this.head);
     }
     const early = Boolean(this.quest.opening); // det er helt mørkt til startmenyen eller filmen er laget
+    const board = Boolean(this.quest.finale?.board); // tavla og bladene dekker alt, så det bak tegnes ikke
     const { aside } = this; // den neste banen gjøres klar bak tavla, se regnskap.js
     if (early || this.quest.finale?.covered) {
       this.behind ??= new BehindMenu(this, this.late?.drawn);
@@ -827,7 +867,7 @@ export class Game {
     }
     if (aside?.update(now)) {
       this.late = aside;
-      this.aside = aside.more() ? Object.assign(new Readying(this, aside), { calm: aside.calm }) : null;
+      this.aside = aside.more() ? Object.assign(new Readying(this, aside), aside.calm && { calm: true, holds: Infinity }) : null;
     }
     if (this.cold && this.warmed === this.world && !(this.veil.visible && this.veil.material.opacity > 0.95)) { this.cold = false; this.arrivals.search(now); } // midt i spillet: litt om gangen
     if (this.cold && !aside && this.late?.more() && (this.passage.mesh.visible || (this.veil.visible && this.veil.material.opacity > 0.95))) {
@@ -846,14 +886,17 @@ export class Game {
       // Du ser aldri inn i to på én gang, for de henger i hvert sitt rom.
       for (const mirror of this.quest.lobby?.mirrors ?? []) mirror.reflect(this);
     }
-    if (!this.light && !early && !aside) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
+    if (!this.light && !early && !board) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
     this.ahead.update(delta);
     this.waits.update(delta);
     this.meter?.draw();
-    if (early || aside) this.drawLittle(); else this.renderer.render(this.scene, this.camera);
+    if (early || board) this.drawLittle(); else this.renderer.render(this.scene, this.camera);
     this.meter?.end();
   }
+
+  // Er alt gjort klart bak tavla, trenger det ikke å tegnes en gang til. Det er et tungt bilde, og tavla ville stoppet.
+  get prepared() { return Boolean(this.quest?.finale?.board && this.late && !this.late.short && !this.late.more()); }
 
   // Du er i tunnelen, og stedet den fører til, gjøres klart. Spillet der begynner først når det er ferdig.
   prepare(now, delta) {
@@ -928,8 +971,10 @@ export class Game {
       o.frustumCulled = false;
     });
     const target = hiddenPicture(renderer);
-    this.rehearse?.();
-    drawHidden(renderer, scene, this.camera, target);
+    if (!this.prepared) {
+      this.rehearse?.();
+      drawHidden(renderer, scene, this.camera, target);
+    }
     for (const [o, visible, culled] of changed) {
       o.visible = visible;
       o.frustumCulled = culled;
@@ -1150,6 +1195,8 @@ export class Game {
     }
     if (this.running) {
       const { trip: open } = this;
+      const { dressed } = this.quest?.chapter ?? {}; // våpen, kasser og aper som lages etter at banen er åpnet
+      if (dressed && !(await this.inTunnel(trip, new Patience(dressed, DRESSES)))) return;
       const readying = new Readying(this);
       // På vei til den neste banen telles det opp i mørket, se regnskap.js. Tavla vises med en gang, og banen gjøres klar bak den. Etterpå er tunnelen borte.
       if (this.bane !== from && !portal.wakes && !portal.mist && this.quest?.reckon(() => { this.trip = open; this.settleIn(portal, true, from); })) {
@@ -1421,6 +1468,7 @@ export class Game {
   }
 
   step(delta) {
+    if (!this.trip) this.rise();
     const move = new THREE.Vector2();
     let fast = false;
     if (this.inVR) {
@@ -1535,10 +1583,12 @@ export class Game {
         const { sofa, arcade } = this.quest?.lobby ?? {};
         if (!sofa?.near(palm) && !arcade?.near(palm)) palms[side] = palm;
       }
+      // Et høyt monster drar seg fram som apen, med gulvet like langt under skuldrene. Ellers nådde ikke hendene ned.
+      const up = this.upAt(this.head.x, this.head.z);
       const pull = this.arms.update(delta, this.bane, {
-        palms, eyes: this.camera.position, matrix: this.body.matrixWorld, turn: this.body.rotation.y, head: this.head,
-        look: this.forward, low: this.low, standing: this.standing,
-        squeeze: { L: this.clutch('L'), R: this.clutch('R') }, surface: swimming ? surface : null, busy: move.lengthSq() > 0, base: this.baseAt(this.head.x, this.head.z), jump: this.jumping > 0,
+        palms, eyes: this.camera.position, matrix: up ? sunk.copy(this.body.matrixWorld).setPosition(this.body.position.x, this.body.position.y - up, this.body.position.z) : this.body.matrixWorld, turn: this.body.rotation.y, head: up ? bowed.copy(this.head).setY(this.head.y - up) : this.head,
+        look: this.forward, low: this.low - up, standing: this.tall,
+        squeeze: { L: this.clutch('L'), R: this.clutch('R') }, surface: swimming ? surface : null, busy: move.lengthSq() > 0, base: this.baseAt(this.head.x, this.head.z) - up, jump: this.jumping > 0,
         grounded: !swimming && this.low <= this.baseAt(this.head.x, this.head.z) + 0.04,
       });
       this.jumping = this.arms.leapt ? 0 : Math.max(0, (this.jumping ?? 0) - delta);
@@ -1733,18 +1783,19 @@ export class Game {
       // På skjerm dukker du med C og hopper med V. I brillene gjør du det selv.
       this.hop = this.keys.has('KeyV') && !this.hop && !this.bane.leaps ? 0.75 : Math.max(0, (this.hop ?? 0) - delta);
       if (this.hop === 0.75) this.jumps = (this.jumps ?? 0) + 1;
-      const goal = EYES + (swimming ? 0 : this.hop ? 0.5 * Math.sin((this.hop / 0.75) * Math.PI) : this.keys.has('KeyC') ? -0.35 : 0);
+      const room = this.lift ? THREE.MathUtils.clamp(this.bane.headroomAt(at.x, at.z) - 0.15 - this.low - EYES, 0, 0.5) : 0.5; // de høye skal ikke hoppe hodet gjennom taket
+      const goal = EYES + (swimming ? 0 : this.hop ? room * Math.sin((this.hop / 0.75) * Math.PI) : this.keys.has('KeyC') ? -0.35 : 0);
       this.camera.position.y += (goal - this.camera.position.y) * Math.min(1, delta * 14);
       return;
     }
     // Setter eller reiser du deg i stua, finner spillet rolig den nye høyden din.
-    const off = this.camera.position.y - this.standing;
+    const off = this.camera.position.y - this.tall;
     // Det gjelder også når en annen får brillene. Har den først begynt, går den helt fram. Er du gjemt i kassen, venter den.
     this.ducking = Math.max(0, (this.ducking ?? 0) - delta);
     if (this.ducking || Math.abs(off) < 0.03) this.fitting = false;
     this.sinking = Math.abs(off) > 0.3 && !this.ducking ? this.sinking + delta : 0;
     if (this.sinking > 1.5) this.fitting = true;
-    if (this.fitting) this.standing = Math.max(0.3, this.standing + Math.sign(off) * Math.min(Math.abs(off), delta * 0.4));
+    if (this.fitting) this.tall = Math.max(0.3, this.tall + Math.sign(off) * Math.min(Math.abs(off), delta * 0.4));
     if (swimming) this.float(delta, at, bottom);
     else if (this.low <= bottom) {
       const up = bottom - this.low;
