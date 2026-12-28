@@ -153,13 +153,13 @@ function ropes(material, count, base, { links = false } = {}) {
       vec3 colour = vec3(1.0);
       vN = u * position.x + w * position.z;
       ${links ? 'vP = mid + vN * kind.x; vN = u * normal.x + w * normal.z - way * normal.y;' : /* glsl */`
-      float twist = cos(ang * 2.0 - far * 17.0 - kind.y), green = kind.z * (0.55 + 0.45 * sin(far * 1.9 + kind.y * 3.0));
+      float twist = cos(ang * 2.0 - far * 17.0 - kind.y), green = kind.z * (0.7 + 0.3 * sin(far * 1.9 + kind.y * 3.0));
       vP = mid + vN * kind.x * (1.0 + 0.24 * twist + 0.1 * sin(far * 9.0 + kind.y));
       vN = normalize(vN + 0.5 * sin(ang * 2.0 - far * 17.0 - kind.y) * cross(way, vN));
-      colour = mix(vec3(1.0), vec3(0.72, 1.12, 0.46), green) * (1.12 + 0.34 * twist);
+      colour = mix(vec3(1.0), vec3(0.56, 1.05, 0.32), green) * (1.12 + 0.34 * twist);
       if (leaf.w > 0.5) {
         // Bladene helt inntil øynene trekker seg sammen, så du ser ut.
-        float size = 0.13 * kind.z * smoothstep(0.35, 1.1, distance(mid, cameraPosition));
+        float size = 0.17 * kind.z * smoothstep(0.35, 1.2, distance(mid, cameraPosition));
         vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), vN) + vec3(0.001, 0.0, 0.0));
         vP = mid + vN * (kind.x + leaf.x * size) + side * leaf.y * size - vec3(0.0, leaf.z * size, 0.0);
         vN = normalize(vN * 0.5 + vec3(0.0, 0.9, 0.0));
