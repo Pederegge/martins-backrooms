@@ -1,6 +1,7 @@
 // Knapper man kan trykke på. Med hånden i brillene, og på skjermen med tallene 1 til 9 eller ved å se på knappen og klikke.
 import * as THREE from 'three';
 
+const CALLS = 7;          // klikker du på en knapp nærmere enn dette, men utenfor rekkevidde, får du beskjed, i meter
 const REACH = 0.085;    // så nær må hånden være for å trykke
 
 const EYED = 0.03;      // så langt utenfor kanten på en bred knapp du kan klikke på skjermen
@@ -75,14 +76,30 @@ export class Buttons {
       if (held && !ready[`key${i}`]) { ready[`key${i}`] = true; return i; }
       if (!held) ready[`key${i}`] = false;
     }
-    if (clicked && !game.inVR) {
-      if (this.aim) return this.aim();
-      const ray = new THREE.Ray(game.head.clone(), game.forward.clone());
-      const gaps = spots.map((p, i) => (list[i].off ? Infinity : list[i].half ? sight(list[i], ray) : ray.distanceToPoint(p)));
-      const best = gaps.indexOf(Math.min(...gaps));
-      if (gaps[best] < (list[best]?.half ? EYED : 0.09)) return best;
-    }
-    return -1;
+    if (game.inVR) return -1;
+    if (this.aim) return clicked ? this.aim() : -1;
+    const best = this.seen(spots);
+    if (best >= 0) game.overButton = performance.now(); // prikken blir gul, se skjermsikte.js
+    return clicked ? best : -1;
+  }
+
+  // Knappen du sikter på på skjermen, eller -1.
+  seen(spots) {
+    const { game, list } = this;
+    const ray = new THREE.Ray(game.head.clone(), game.forward.clone());
+    const gaps = spots.map((p, i) => (list[i].off ? Infinity : list[i].half ? sight(list[i], ray) : ray.distanceToPoint(p)));
+    const best = gaps.indexOf(Math.min(...gaps));
+    return gaps[best] < (list[best]?.half ? EYED : 0.09) ? best : -1;
+  }
+
+  // Klikket du på en knapp du står for langt unna, får du vite det.
+  far() {
+    const { game, clicked } = this;
+    this.clicked = false;
+    if (!clicked || game.inVR || this.aim) return;
+    const spots = this.list.map((b) => b.mesh.getWorldPosition(new THREE.Vector3()));
+    const i = this.seen(spots);
+    if (i >= 0 && spots[i].distanceTo(game.head) < CALLS) game.say('Come closer.', 1.5);
   }
 
   // Knappene spretter opp igjen.

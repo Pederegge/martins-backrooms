@@ -116,7 +116,7 @@ export class FigureWall {
     this.root.getWorldPosition(this.at);
     const near = Math.hypot(game.head.x - this.at.x, game.head.z - this.at.z) < NEAR;
     const i = near ? buttons.read() : -1;
-    if (!near) buttons.clicked = false;
+    if (!near) buttons.far();
     if (i >= 0) this.press(this.list[i]);
     if (this.stale) this.draw();
   }
@@ -236,7 +236,7 @@ const dollShape = () => doll ??= mergeGeometries([
 
 class Doll {
   constructor(game, group, [x, z]) {
-    Object.assign(this, { game, lean: new Spring(30, 3.2), down: 0, last: {}, radius: 0.3, position: new THREE.Vector3(), axis: new THREE.Vector3(1, 0, 0) });
+    Object.assign(this, { game, lean: new Spring(30, 3.2), down: 0, last: {}, prods: true, radius: 0.3, position: new THREE.Vector3(), axis: new THREE.Vector3(1, 0, 0) });
     this.mesh = new THREE.Mesh(dollShape(), roomPaint());
     this.mesh.position.set(x, 0, z);
     this.mesh.rotation.y = Math.atan2(-x, 3 - z);

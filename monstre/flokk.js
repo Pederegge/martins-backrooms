@@ -158,6 +158,15 @@ export class Crowd {
     m.hunter.held = false;
   }
 
+  // Du viftet mot den, og nå er det dens tur med en gang.
+  provoke(m, dazed = false) {
+    if (m.attack || m.twin || m.kind.spits || (m.hunter.stun > 0 && !dazed)) return;
+    if (!this.active.includes(m)) this.active.push(m);
+    m.rest = this.pause = m.hunter.wait = 0;
+    m.hunter.ring = null;
+    m.clock = GROWL + 0.01;
+  }
+
   // Tar en ut av kampen for denne gang.
   leave(m, rest) {
     this.stop(m);

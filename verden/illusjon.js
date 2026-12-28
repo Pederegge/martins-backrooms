@@ -31,11 +31,11 @@ export function crumbling(material, uBreak) {
         float stay = step(vWorld.y, ${LOW.toFixed(2)} + 0.5 * hash(vec3(cell.xz, 3.0)));
         float gone = uBreak * 1.25 - when;
         if (gone > 0.1 && stay < 0.5) discard;`)
-    .replace('gl_FragColor = vec4(finish(c), 1.0);', `// Rett før en rute blir borte, ser du at den bare er lys.
+    .replace('gl_FragColor = vec4(finish(c, vWorld, vLight), 1.0);', `// Rett før en rute blir borte, ser du at den bare er lys.
         float edge = smoothstep(-0.12, 0.08, gone) * (1.0 - stay) * step(0.001, uBreak);
         float grid = step(0.9, fract(vWorld.y * 14.0)) + step(0.93, fract((vWorld.x + vWorld.z) * 9.0));
         c = mix(c, vec3(0.08, 0.9, 0.75) * (0.12 + 0.9 * grid), edge);
-        gl_FragColor = vec4(finish(c), 1.0);`);
+        gl_FragColor = vec4(finish(c, vWorld, vLight), 1.0);`);
   return m;
 }
 
@@ -65,8 +65,8 @@ export function clearing(material, tiles, uBreak, from) {
         vec3 way = normalize(vWorld - cameraPosition);
         clean += vec3(0.5, 0.75, 0.72) * pow(1.0 - abs(way.y), 5.0) * (0.35 + 0.3 * worn) * seam;
         c = mix(c * vLight, clean * (0.55 + 0.4 * glare), turned);`)
-    .replace('gl_FragColor = vec4(finish(c), 1.0);', `c = mix(c, vec3(0.35, 1.0, 0.9), 0.45 * spark);
-        gl_FragColor = vec4(finish(c), 1.0);`);
+    .replace('gl_FragColor = vec4(finish(c, vWorld, vLight), 1.0);', `c = mix(c, vec3(0.35, 1.0, 0.9), 0.45 * spark);
+        gl_FragColor = vec4(finish(c, vWorld, vLight), 1.0);`);
   return m;
 }
 

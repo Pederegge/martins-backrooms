@@ -244,6 +244,7 @@ export class MangoCage {
 
   loose() {
     this.unbar();
+    if (!this.game.inVR) this.lock.front.visible = this.lock.bar.visible = false; // et brukt skilt skal ikke be deg om å holde
     freeMango();
     this.game.mate.leave();
   }

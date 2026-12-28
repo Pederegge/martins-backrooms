@@ -107,6 +107,8 @@ export class Wilderness extends Secret {
     return null;
   }
 
+  get beacon() { return this.race?.beacon ?? null; }
+
   get lines() { return this.top?.open ? this.top.lines : this.tag?.lines ?? this.race?.lines ?? this.course?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
 
   // Huskene i basen er tau som alle andre, så tauene lages på nytt når det kommer en til.
@@ -176,7 +178,18 @@ export class Wilderness extends Secret {
 
   pressNext() { if (this.busy) return false; if (this.hut.on) this.hut.spin(); return this.hut.on; }
 
-  pressSwing() { if (this.gong.press(true)) return true; if (this.top.open && !this.story) return this.play.click(); return this.busy ? false : this.hut.place() || this.gathering.click(); }
+  // På skjerm slår klikket på det du ser på: en gong eller tromma til leken.
+  rings() {
+    const { game } = this;
+    if (game.inVR || this.busy || this.hut.on) return false;
+    const run = this.race.near;
+    if (run) { this.race.strike(run); return true; }
+    if (this.night.near) { this.night.strike(); return true; }
+    if (this.tag.near) { this.tag.beat(); return true; }
+    return false;
+  }
+
+  pressSwing() { if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 

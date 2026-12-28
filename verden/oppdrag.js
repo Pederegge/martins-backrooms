@@ -4,6 +4,7 @@ import { Recall } from './minne.js';
 import { Between, hasFilm } from './mellomfilm.js';
 import { Tally } from './regnskap.js';
 import * as THREE from 'three';
+import { inFront } from './forrest.js';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
@@ -13,6 +14,7 @@ import { loadJungle } from './jungel.js';
 import { loadSpace } from './kosmos.js';
 import { loadWindowAttack } from '../monstre/vindu.js';
 import { Intro } from './intro.js';
+import { release } from './senere.js';
 import { Clues, note } from './spor.js';
 import { noted } from './funn.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } from './lett.js';
@@ -323,6 +325,9 @@ export class Quest {
       if (!this.between) this.greet();
     }
   }
+
+  // Begynner spillet i jungelen her?
+  starts(target) { return this.fresh && !target?.film; }
 
   // Alle livene er brukt opp. Det du ikke har tatt, ligger på nye steder når banen begynner på nytt.
   scatter() {
@@ -829,6 +834,7 @@ export class Quest {
       panel.visible = !game.light;
       panel.position.set(0.095 - high * game.camera.aspect, high - 0.07, -0.5).applyMatrix4(game.camera.matrixWorld);
       panel.quaternion.setFromRotationMatrix(game.camera.matrixWorld);
+      inFront(panel, game);
     }
   }
 
@@ -844,6 +850,7 @@ export class Quest {
       game.cold = true; // skogen og UFO-en gjøres klare før de skal vises
     }
     if (this.opening) return;
+    if (!this.finale && !game.trip) release();
     if (!this.arrived) this.remember();
     if (this.single && !game.light) this.run += delta;
     if (this.dead && !game.scare && (!game.trip || game.trip.kind === 'slutt')) { this.startOver(); return; }
@@ -1079,7 +1086,7 @@ export class Quest {
     // Til du har sverdet, er det sverdet som skal lyse i arenaen.
     if (this.fight) for (const item of this.items) if (item.kind === 'liv' && !item.taken && Boolean(item.stowed) !== (this.fight.state === 'sverd')) item.stowed = !(item.mesh.visible = item.halo.visible = this.fight.state !== 'sverd');
     for (const item of this.items) {
-      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position, item.body, item.hand, item.tall)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
+      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, game.inVR ? 0.7 : 1.3, 0.36, game.inVR ? 0.8 : 1.4) : near(item.mesh.position, item.body, item.hand, item.tall)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       if (item.kind === 'nugget') { game.say(takeNugget(this, item.id, item.home), 4); continue; }
       if (item.kind === 'kassett' || item.kind === 'gullnott') { this.keepsake(item.kind); continue; }
@@ -1262,6 +1269,7 @@ export class Quest {
   feel() {
     const { game } = this;
     if (game.trip?.kind === 'slutt') return this.finale?.mood ?? { only: this.finale?.music ?? 'hjem', act: this.finale?.locked && this.finale.part === 'sikte' ? 'laast' : this.finale?.part };
+    if (this.opening === 'lek') return { only: 'stille' };
     if (this.chapter) return game.light ? { tension: 0, hunted: false } : this.chapter.mood;
     let tension = this.table && this.started && !this.key ? 0.25 * Math.max(0, 1 - this.left / TIME) + (this.left < HURRY ? 0.35 : 0) : 0.15;
     if (this.unlocked && this.pod) tension = 0.6;

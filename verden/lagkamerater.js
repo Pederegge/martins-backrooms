@@ -6,6 +6,7 @@ import { CELL } from './bane.js';
 import { Bot, Squad, between, gap, wrap } from './medspillere.js';
 import { litMaterial } from '../monstre/figur.js';
 import { attackOf } from '../monstre/angrep.js';
+import { along } from './flokk.js';
 import { Max, hasMax } from './max.js';
 import { pick } from './smaatt.js';
 
@@ -26,6 +27,15 @@ const BIG = 10;          // livet til dem som regnes som bosser
 const EASY = [0.3, 1.2]; // sekunder mellom slagene når det er en boss. Da slår de oftere og svakere, se aid i monstre/monster.js
 const SHY = 3.5;         // så lenge holder den som nettopp ble slått av en boss, seg unna
 const TEASE = 0.35;      // så ofte slår de seg på brystet for å lokke en stor en vekk fra deg, mens de venter på en åpning
+// Vennene dine er bedre enn de tilfeldige på hver sin måte. health er slagene de tåler, force hvor hardt de slår, og lures hvor gjerne monstrene går etter dem.
+// Bo tåler mye og slår monstrene over ende, Kiki er lett å bli irritert på og slår dem vekk fra deg, og Pip hacker, så lynet slår ned i dem som er nærmest deg.
+const GIFTS = [
+  { health: 6, force: 1.6, lures: 4, stun: 1.8, every: [7, 10], shove: 1.6 },
+  { health: 3, force: 0.9, lures: 2.5, stun: 0.8, every: [4, 6], shove: 2.6 },
+  { health: 2, force: 0.7, lures: -3, zap: [12, 16], types: 1.1, stun: 2.6, most: 3, far: 10 },
+];
+const NONE = { health: HEALTH, force: 1, lures: 0 };
+const WARNS = [7, 14];   // sekunder mellom hver gang Pip sier fra om det som er bak deg
 const CLOSE = 5.5;       // så langt fra deg går de når ingen er etter dem
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -61,7 +71,19 @@ class Fighter extends Bot {
     this.sword.visible = false;
     this.squad.group.add(this.sword);
     this.edge = V(0, 1, 0); // veien bladet peker
-    Object.assign(this, { health: HEALTH, rest: between(0.5, 2), foe: null, floored: false });
+    Object.assign(this, { rest: between(0.5, 2), foe: null, floored: false, trick: between(4, 7), warns: 3 });
+    this.health = this.gift.health;
+  }
+
+  get gift() { return GIFTS[this.who.pal] ?? NONE; }
+
+  // Pip taster på armbåndet.
+  type(delta, act) {
+    const { gift, squad } = this;
+    if (!act.said) { act.said = true; this.says('Hacking...', 'undring'); }
+    if (act.time > gift.types && !act.done) { act.done = true; squad.zap(this); }
+    const tap = (s) => this.at(s * 0.1, 0.5 + 0.03 * Math.sin(act.time * 24 + s * 1.6), 0.28);
+    return { look: this.at(0, 0.35, 0.4), hands: { L: tap(1), R: tap(-1) } };
   }
 
   update(delta, eye, wish) {
@@ -174,17 +196,18 @@ class Part {
 
 export class Team extends Squad {
   // Har du med Max, er han med i stedet for den ene av dem. Da er dere like mange uansett.
-  constructor(chapter, count = hasMax() ? 1 : 2) {
+  constructor(chapter, count = Math.max(hasMax() ? 1 : 2, along().length)) {
     const { game, quest } = chapter;
     super(game, quest.group, { count, door: { x: 16.5 * CELL, z: 21.4 * CELL }, Kind: Fighter });
     this.chapter = chapter;
+    this.maxed = hasMax() && count < 3; // er alle tre vennene med, er laget fullt
     this.place.yields = true;
     this.place.perches = (game.world.arena?.bowls ?? []).map(({ x, z }) => ({ x, z, r: 0.33, top: 2.2 }));
     this.block = (x, z) => this.place.perches.some((p) => gap(p, { x, z }) < p.r + 0.12);
     this.place.threat = (x, z) => (this.fighting ? Math.min(99, ...this.foes.map((m) => gap(m.hunter, { x, z }))) : 99);
     this.wait = 4;
     this.idle = 0;
-    if (hasMax()) this.whistle().catch((error) => { console.error(error); });
+    if (this.maxed) this.whistle().catch((error) => { console.error(error); });
   }
 
   async whistle() {
@@ -216,7 +239,7 @@ export class Team extends Squad {
 
   heal(b) {
     if (b.floored) b.leave();
-    Object.assign(b, { health: HEALTH, floored: false, foe: null, feeling: null, helped: 0 });
+    Object.assign(b, { health: b.gift.health, floored: false, foe: null, feeling: null, helped: 0 });
   }
 
   // Bølgen er slått. De som ligger nede, kommer seg opp igjen, og alle feirer.
@@ -225,7 +248,7 @@ export class Team extends Squad {
     this.max?.cheer();
     for (const b of this.bots) {
       if (b.floored) { this.heal(b); b.stop('pant', between(1.5, 2.5)); }
-      b.health = HEALTH;
+      b.health = b.gift.health;
       Object.assign(b, { foe: null, joy: between(3, 5), late: between(0.2, 1.2), fived: Math.random() < 0.35, feeling: null });
     }
   }
@@ -316,6 +339,7 @@ export class Team extends Squad {
       this.lift(mate, delta);
       return { x: b.x, z: b.z, act: 'point', more: { to: mate.head, cry: 'sjimp-klynk2', said: true } };
     }
+    if (this.helps(b, delta, foes)) return null;
     const all = part ? [...foes, part] : foes;
     if (!b.foe || !all.includes(b.foe) || (b.rethink -= delta) < 0) this.target(b, all);
     const foe = b.foe;
@@ -355,6 +379,34 @@ export class Team extends Squad {
     if (!this.free(at.x, at.z)) { b.side *= -1; return { x: b.x, z: b.z, act: 'guard', more: { foe } }; }
     return { ...at, close: 0.25, speed: b.who.speed * 0.8, look: { x: hunter.x, y: 1, z: hunter.z } };
   }
+
+  // Det bare Pip kan: hacke, og si fra om det som er bak deg.
+  helps(b, delta, foes) {
+    b.trick -= delta;
+    if (!b.gift.zap) return false;
+    const { head, forward } = this.game;
+    b.warns -= delta;
+    if (b.warns < 0 && foes.some((m) => m.attack && !m.prey && gap(m.hunter, head) < 4 && (m.hunter.x - head.x) * forward.x + (m.hunter.z - head.z) * forward.z < 0)) { b.warns = between(...WARNS); b.says('Behind you!', 'redd'); }
+    if (b.trick > 0 || !this.struck(b).length || foes.some((m) => gap(m.hunter, b) < 2.2)) return false;
+    b.trick = between(...b.gift.zap);
+    b.stop('type', b.gift.types + 0.4);
+    return true;
+  }
+
+  // De lynet tar: de nærmeste deg.
+  struck(b) { const { head } = this.game; return this.foes.filter((m) => m.hunter.stun <= 0 && gap(m.hunter, head) < b.gift.far).sort((p, q) => gap(p.hunter, head) - gap(q.hunter, head)).slice(0, b.gift.most); }
+
+  zap(b) {
+    const { game } = this;
+    const list = this.struck(b);
+    for (const [i, m] of list.entries()) {
+      const { x, z } = m.hunter;
+      game.might.strike(V(x, this.ground(x, z), z), 0.1 + 0.14 * i, () => { if (!this.gone && m.root.visible) { this.stagger(m, b.gift.stun); m.shaking = true; } });
+    }
+    if (list.length) game.flat('elyn', 0.5, 1.25);
+  }
+
+  stagger(m, seconds) { m.hunter.stun = Math.max(m.hunter.stun, seconds * (m.kind.health >= BIG ? 0.4 : 1)); }
 
   // Et merke på bakken: der kommer foten, hånden, armen eller en stein. Den som skjønner det i tide, løper ut av det, og en hånd som feier, hopper den over.
   clear(b, delta, huge) {
@@ -415,7 +467,9 @@ export class Team extends Squad {
     const dull = m.blocks(b.x, b.z) || m.armour > 0 || m.roar > 0;
     if (dull) game.spark(at, 10); else game.glint(at, 9);
     m.voice.once(dull ? 'dunk' : 'slag', 0.6, undefined, 1.2);
-    const dead = m.aid(b.x, b.z, game.sword.power, FORCE);
+    const { gift } = b;
+    const dead = m.aid(b.x, b.z, game.sword.power, FORCE * gift.force);
+    if (gift.shove && !dead && !dull && b.trick < 0 && !(m instanceof Part)) { b.trick = between(...gift.every); m.shove(b.x, b.z, m.kind.health >= BIG ? 0.5 : gift.shove); this.stagger(m, gift.stun); b.cry('sjimp-rop', 1); }
     if (m.prey) m.prey.had = m.health;
     if (!dead) return;
     game.fell(m, V(hunter.x - b.x, 0, hunter.z - b.z).normalize(), false);
@@ -446,7 +500,7 @@ export class Team extends Squad {
     // Er det flere av dem, går omtrent halvparten etter de andre. Er det bare én, er det helst deg.
     if (busy >= Math.max(1, Math.floor(foes.length / 2)) || (foes.length < 2 && Math.random() < ALONE)) return;
     const able = foes.filter((m) => !m.prey && !m.attack && !m.kind.shoots && !m.kind.spits && m.sunk === 0 && m.hunter.stun <= 0 && m.hunter.state === 'jager');
-    const [best] = able.flatMap((m) => standing.map((b) => [gap(m.hunter, b) - 0.5 * gap(m.hunter, game.head), m, b])).sort((a, b) => a[0] - b[0]);
+    const [best] = able.flatMap((m) => standing.map((b) => [gap(m.hunter, b) - (b.gift?.lures ?? 0) - 0.5 * gap(m.hunter, game.head), m, b])).sort((a, b) => a[0] - b[0]);
     if (!best) return;
     const [, m, b] = best;
     b.hunter = m;
@@ -498,7 +552,6 @@ export class Team extends Squad {
     if (b.helped < LIFTS) return;
     const { game } = this;
     this.heal(b);
-    b.health = HEALTH;
     b.stop('hop', 1);
     this.flash(b, 1.2);
     game.sound.from('liv', [b.x, 0.8, b.z], { level: 0.7, rate: 1.2, reach: 5 });

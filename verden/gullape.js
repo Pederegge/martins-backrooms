@@ -1,7 +1,9 @@
 // Alle mot alle i fire minutter, og den med flest dunk vinner. Banene er klipt ut av dem i historien, og du velger på tavla ved siden av skiltet.
 // Midt i runden dukker gullkokosnøtten opp. Den som tar den, blir gullapen: et treff er nok, men alle ser hvor den er.
 // Banene er i duellbaner.js, reglene i duellregler.js, apene i duellanter.js, våpnene i duellvaapen.js, tingene i duellting.js, og tallene er DUEL i lett.js.
+import { along } from './flokk.js';
 import * as THREE from 'three';
+import { named } from './handkontroll.js';
 import { CELL } from './bane.js';
 import { build, choose, chosen, fresh, keysOf, nameOf, plan } from './duellbaner.js';
 import { DuelNet } from './duellnett.js';
@@ -22,11 +24,11 @@ import { passes } from '../monstre/blaster.js';
 const V = (...a) => new THREE.Vector3(...a);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const level = (a, y) => Math.abs((a.y ?? y) - y) < 1.1; // er dette på det samme nivået?
-const COLOUR = { pistol: '#fff3dc', stor: '#7fd8ff', nøtt: '#ffb35c', rakett: '#ff7a4a', dask: '#ff8fc4', sverd: '#7fe4ff', hammer: '#ff5a48', spyd: '#8ff0c8', granat: '#ffd23c', pil: '#ff9a3c', skjold: '#c8d8ff' };
+const COLOUR = { pistol: '#fff3dc', stor: '#7fd8ff', nøtt: '#ffb35c', rakett: '#ff7a4a', dask: '#ff8fc4', sverd: '#7fe4ff', hammer: '#ff5a48', spyd: '#8ff0c8', granat: '#ffd23c', pil: '#ff9a3c', skjold: '#c8d8ff', gatling: '#ffc24a' };
 // Det du ser når du finner noe, og når du dunker noen med det.
-const FOUND = { nuts: 'COCONUTS', pines: 'PINEAPPLES', spears: 'SPEARS', bow: 'BOW!', bazooka: 'BAZOOKA!', sword: 'SWORD!', hammer: 'BAN HAMMER!', shield: 'SHIELD!' };
-const GLOWS = { ammo: '#7fd8ff', nuts: '#ffb35c', bazooka: '#ff7a4a', bananas: '#ffe14a', pines: '#ffd23c', spears: '#8ff0c8', bow: '#ff9a3c', sword: '#7fe4ff', hammer: '#ff5a48', shield: '#c8d8ff' };
-const SAYS = { pistol: 'BONK!', dask: 'SLAP!', sverd: 'SWISH!', hammer: 'WHAM!', spyd: 'POKE!', skjold: 'CLONK!', granat: 'FRUIT SALAD!' };
+const FOUND = { nuts: 'COCONUTS', pines: 'PINEAPPLES', spears: 'SPEARS', bow: 'BOW!', bazooka: 'BAZOOKA!', sword: 'SWORD!', hammer: 'BAN HAMMER!', shield: 'SHIELD!', gatling: 'NUT GATLING!' };
+const GLOWS = { ammo: '#7fd8ff', nuts: '#ffb35c', bazooka: '#ff7a4a', bananas: '#ffe14a', pines: '#ffd23c', spears: '#8ff0c8', bow: '#ff9a3c', sword: '#7fe4ff', hammer: '#ff5a48', shield: '#c8d8ff', gatling: '#ffc24a' };
+const SAYS = { pistol: 'BONK!', gatling: 'NUTS!', dask: 'SLAP!', sverd: 'SWISH!', hammer: 'WHAM!', spyd: 'POKE!', skjold: 'CLONK!', granat: 'FRUIT SALAD!' };
 
 // portal er den du kom gjennom. Den kan si hvilken bane du har valgt på tavla.
 export async function map(portal = null) {
@@ -81,7 +83,7 @@ export class Duel {
   // Mango holder seg unna mens du slåss, så den ikke er i veien for siktet.
   get alone() { return this.mode === 'duell' && ['teller', 'runde'].includes(this.match?.state); }
 
-  get many() { return this.law.bots; } // så mange aper styres av spillet
+  get many() { return Math.max(this.law.bots, along().length); } // så mange aper styres av spillet
 
   rules(how) { return new Match(how); }
 
@@ -147,6 +149,12 @@ export class Duel {
     plan(key).then((map) => { if (!this.gone && this.picked === key) this.board.show(map, key === this.ground.key, this.game.inVR); }, console.error);
   }
 
+  // Du byttet mellom håndkontroll og taster, så skiltene må tegnes på nytt.
+  relabel() {
+    this.sign.seen = null;
+    this.pick(this.picked);
+  }
+
   turnPage() {
     const { game, board } = this;
     if (this.match.state === 'teller') return;
@@ -199,6 +207,7 @@ export class Duel {
     if (match.state !== 'runde') return Boolean(game.trip);
     if (!this.playing) return true;
     if (this.arms?.shown === 'arrows') return false; // buen har den samme knappen
+    if (this.arms?.shown === 'gatling') return true; // den ser selv at knappen er nede
     if (this.me.rounds > 0) return game.blaster.busy > 0 && game.blaster.empty; // midt i en lading skjer det ingenting
     // Helt tomt. Ammoen på banen lyser sterkere til du har funnet noe, og du kan alltids daske.
     game.flat('klikk', 0.5);
@@ -231,7 +240,10 @@ export class Duel {
   }
 
   // Er høyre hånd opptatt av noe du ikke kan daske med?
-  get full() { return ['sword', 'hammer', 'arrows', 'rockets'].includes(this.arms?.shown); }
+  get full() { return ['sword', 'hammer', 'arrows', 'rockets', 'gatling'].includes(this.arms?.shown); }
+
+  // Så fort du går, der 1 er det vanlige. Det tyngste våpenet gjør deg langsom.
+  get burden() { return this.arms?.gat.burden ?? 1; }
 
   // Står det noen så nær at et klikk er et dask?
   close() { const { head, forward } = this.game; return !this.game.inVR && !this.full && this.fighters.some((f) => f.id !== 'you' && !f.down && gap(f.at, { x: head.x + 0.7 * forward.x, z: head.z + 0.7 * forward.z }) < 0.7); }
@@ -361,7 +373,7 @@ export class Duel {
       if (wall && this.bane.wallsBetween(from.x, from.z, f.at.x, f.at.z)) continue; // den står på den andre siden
       if (f.safe) { this.game.spark(to, 8); return true; }
       if (bolt.heavy) { this.blow(to.clone(), 'stor', by, f); return true; }
-      this.land(f, by, 'pistol', from);
+      this.land(f, by, bolt.kind === 'gatling' ? 'gatling' : 'pistol', from);
       return true;
     }
     if (!wall && !this.boxed(to)) return false;
@@ -377,7 +389,7 @@ export class Duel {
     const far = shooter ? gap(shooter.at, f.at) : 0;
     this.hitFrom = shooter && shooter !== f ? shooter.at : from;
     const inn = this.net.hurts(f, by, how, { far, ...(much !== undefined && { much }) });
-    if (inn) this.game.spark(f.chest, how === 'pistol' ? 12 : 24);
+    if (inn) this.game.spark(f.chest, how === 'pistol' ? 12 : how === 'gatling' ? 6 : 24);
     if (inn && by === 'you' && f.id !== 'you' && !this.game.inVR) { const p = this.match.get(f.id); if (p) this.game.struck?.(p.health + p.bubble, this.law.health + (this.law.bubble?.holds ?? 0)); }
     return inn;
   }
@@ -540,7 +552,7 @@ export class Duel {
     // Har du nettopp fått noe å velge mellom, er det viktigst å vite hvordan du bytter.
     if (this.arms.list.length > 2 && !this.told) { this.told = true; this.later = { left: 3.2, words: inVR ? 'A: switch weapon' : 'F: switch weapon' }; }
     const toss = inVR ? 'Hold right trigger.\nAim. Let go!' : 'E to throw!';
-    const words = { nuts: toss, pines: inVR ? 'Pineapple bomb!\nHold right trigger.\nAim. Let go!' : 'Pineapple bomb!\nE to throw!', spears: toss, bazooka: inVR ? 'Right trigger!' : 'E to fire!', sword: inVR ? 'Swing it hard!' : 'E to hit!', hammer: inVR ? 'Swing it hard!' : 'E to hit!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold click.\nLet go to shoot!' }[kind];
+    const words = { nuts: toss, pines: inVR ? 'Pineapple bomb!\nHold right trigger.\nAim. Let go!' : 'Pineapple bomb!\nE to throw!', spears: toss, bazooka: inVR ? 'Right trigger!' : 'E to fire!', gatling: inVR ? 'Left hand: turn the crank!\nRight hand: aim!' : 'Hold click!', sword: inVR ? 'Swing it hard!' : 'E to hit!', hammer: inVR ? 'Swing it hard!' : 'E to hit!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold click.\nLet go to shoot!' }[kind];
     if (!words || this.taught.has(kind)) return;
     this.taught.add(kind);
     this.game.say(words, 3);
@@ -630,6 +642,8 @@ export class Duel {
       if (!best && [-1, 0, 1].every((s) => this.apes.free(p.x + s * side[0], p.z + s * side[1]) && !this.bane.wallsBetween(head.x, head.z, p.x + s * side[0], p.z + s * side[1]))) best = p;
     }
     best ??= this.ground.sign;
+    const aside = Math.atan2(best.x - head.x, best.z - head.z) - way;
+    if (!game.inVR && Math.cos(aside) < 0.85) game.say(table[0] === me ? `YOU WIN!\n${me.score} points` : `${table[0].name} wins!\nYou: number ${table.indexOf(me) + 1} of ${table.length}`, 5); // skiltet står utenfor bildet
     this.stand(best, head);
     this.sign.want = 1;
     for (const b of this.apes.bots) if (b.act?.name === 'bonked' || b.away) this.apes.enter(b, this.apes.free(this.around.x, this.around.z) ? { ...this.apes.near(this.around) } : this.places[0]);
@@ -704,7 +718,7 @@ export class Duel {
     const { game, match } = this;
     const hands = game.inVR ? Object.values(game.hands()).map((h) => h.position) : [];
     const floor = this.floor(game.head.x, game.head.z);
-    const near = (s) => (gap(s, game.head) < 0.8 && level(s, floor)) || hands.some((h) => gap(s, h) < 0.4 && h.y > s.y - 0.1 && h.y < s.y + 1.4);
+    const near = (s) => (gap(s, game.head) < (game.inVR ? 0.8 : 1.2) && level(s, floor)) || hands.some((h) => gap(s, h) < 0.4 && h.y > s.y - 0.1 && h.y < s.y + 1.4);
     let offer = null;
     for (const s of match.spots) {
       if (s.away > 0 || !near(s)) continue;
@@ -729,7 +743,11 @@ export class Duel {
   // Akkurat på stedet, for midten av ruta kan være inne i en skrå vegg. Du ser mot midten av banen: 0 er mot mindre z, 1 mot større x, 2 mot større z og 3 mot mindre x.
   entry(place) {
     const [dx, dz] = [this.ground.middle.x - place.x, this.ground.middle.z - place.z];
-    return { x: place.x / CELL - 0.5, y: place.z / CELL - 0.5, turn: Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0 };
+    let turn = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0;
+    // På skjerm er det tungt å snu seg, så der ser du aldri rett i en vegg.
+    const open = (t) => [6, 4, 2.5].find((far) => this.apes.clear(place, { x: place.x + [0, far, 0, -far][t], y: place.y, z: place.z + [-far, 0, far, 0][t] })) ?? 0;
+    if (!this.game.inVR && open(turn) < 4) turn = [0, 1, 2, 3].reduce((a, b) => (open(b) > open(a) ? b : a), turn);
+    return { x: place.x / CELL - 0.5, y: place.z / CELL - 0.5, turn };
   }
 
   // Armene dine er av gull så lenge du er gullapen.
@@ -769,7 +787,7 @@ export class Duel {
 
   get lines() {
     const { match, me } = this;
-    if (match.state !== 'runde') return [this.game.inVR ? 'Shoot' : 'Click', 'the sign'];
+    if (match.state !== 'runde') return [this.game.inVR ? 'Shoot' : named('CLICK'), 'the sign'];
     const place = match.table.indexOf(me) + 1;
     return [`${['1st', '2nd', '3rd', '4th', '5th'][place - 1]}  ${me.score}`, `${Math.floor(match.time / 60)}:${String(Math.floor(match.time % 60)).padStart(2, '0')}`];
   }

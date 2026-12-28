@@ -1,0 +1,267 @@
+// Nøttesprøyta: et tungt gevær med seks bambusløp som du sveiver rundt. Løpene skyter småe nøtter fra en kokosnøtt på toppen.
+// I brillene holder og sikter høyre hånd, og venstre hånd tar sveiven på siden. Så fort du sveiver, så fort skyter den, og ingen knapp må holdes.
+// På skjerm holder du inne museknappen, og da sveiver den seg i gang selv.
+// Den blir varm av å skyte. Blir den for varm, damper den og står en liten stund.
+import * as THREE from 'three';
+import { nut } from './kokos.js';
+import { Pile } from './ruinlys.js';
+
+const BARRELS = 6;                                  // løp, og like mange skudd på én runde med sveiven
+const MIDDLE = new THREE.Vector3(0, 0.1, 0);        // løpene går rundt denne linja, sett fra høyre hånd
+const NOSE = -0.8;                                  // så langt fram er munningen
+const AXLE = new THREE.Vector3(-0.2, 0.09, -0.17);  // midten av runden venstre neve går i
+const ARM = 0.075;                                  // og hvor stor den er
+const GRAB = { side: 0.17, near: 0.21, lose: 0.34 }; // så nær sveiven tar hånden den, og så langt unna slipper den
+const STILL = 0.12;                                 // meter i sekundet. Saktere enn dette er bare en hånd som skjelver
+const FULL = 1.5;                                   // runder i sekundet når den går for fullt. Fortere sveiving gir ikke mer
+const SLOW = 0.3;                                   // og så sakte at den ikke skyter
+const [UP, UP_SELF, DOWN] = [7, 2.4, 2];            // hvor fort den kommer opp i fart når du sveiver, når den går selv, og hvor lett den ruller videre
+const HEAT = { shot: 0.043, cool: 0.13, rest: 0.4, stop: 2.4 }; // varme per skudd, kjøling mens den går og når den står, og sekunder den må stå
+const LOOSE = [0.018, 0.034];                       // hvor skjevt skuddene går i radianer, kald og så mye mer når den er varm
+const SPEED = 30;                                   // meter i sekundet
+export const PEA = 0.055;                             // størrelsen på det den skyter
+export const PEAS = [0.75, 0.36, 0.1];                 // og fargen
+
+const [BAMBOO, JOINT, BRASS, WOOD, DARK, ROPE] = [[1.25, 0.98, 0.42], [0.78, 0.56, 0.22], [1.7, 1.15, 0.36], [0.72, 0.42, 0.22], [0.2, 0.16, 0.14], [1.3, 1.02, 0.66]];
+const ME = { name: 'you' };
+const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+
+// Løpene rundt linja si. De ligger for seg selv, for de går rundt.
+function barrels(pile, [x, y, z] = [0, 0, 0]) {
+  for (let i = 0; i < BARRELS; i++) {
+    const w = (i / BARRELS) * Math.PI * 2;
+    const [u, v] = [x + 0.05 * Math.cos(w), y + 0.05 * Math.sin(w)];
+    pile.tube([u, v, z - 0.2], [u, v, z + NOSE], 0.021, BAMBOO, 12, 0.019);
+    for (const k of [-0.33, -0.52, -0.68]) pile.tube([u, v, z + k + 0.006], [u, v, z + k - 0.006], 0.024, JOINT, 12);
+    pile.tube([u, v, z + NOSE + 0.012], [u, v, z + NOSE - 0.004], 0.024, DARK, 12);
+  }
+  for (const k of [-0.26, -0.74]) pile.tube([x, y, z + k + 0.014], [x, y, z + k - 0.014], 0.079, BRASS, 24);
+  for (const k of [-0.42, -0.435, -0.45, -0.6, -0.615]) pile.tube([x, y, z + k + 0.007], [x, y, z + k - 0.007], 0.0755, ROPE, 20);
+}
+
+// Det som står stille: tønna, grepet, bøylen og kokosnøtta på toppen.
+function body(pile) {
+  const { y } = MIDDLE;
+  pile.tube([0, y, 0.09], [0, y, -0.2], 0.083, WOOD, 24, 0.088);
+  for (const z of [0.07, -0.05, -0.18]) pile.tube([0, y, z + 0.012], [0, y, z - 0.012], 0.092, BRASS, 24);
+  pile.add(new THREE.SphereGeometry(0.083, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 1).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(0, y, 0.09), WOOD, 0.4);
+  pile.tube([0, 0.02, 0.0], [0, -0.1, 0.03], 0.021, WOOD, 14, 0.026); // grepet
+  pile.tube([0, -0.095, 0.029], [0, -0.108, 0.032], 0.029, BRASS, 14);
+  // Trakta: en halv kokosnøtt full av småe nøtter.
+  const top = y + 0.105;
+  pile.tube([0, y + 0.07, -0.08], [0, top, -0.08], 0.026, BRASS, 14, 0.034);
+  pile.add(new THREE.SphereGeometry(0.066, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.Matrix4().makeTranslation(0, top + 0.06, -0.08), [0.62, 0.36, 0.18], 0.5);
+  pile.add(new THREE.TorusGeometry(0.065, 0.007, 8, 24).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(0, top + 0.06, -0.08), [1.7, 1.55, 1.25]);
+}
+
+// Nøttene som ligger i trakta. De forsvinner etter hvert som du skyter.
+const HEAP = [[0, 0.012, 0], [0.045, 0, 0.02], [-0.045, 0, 0.018], [0.012, 0, -0.05], [-0.012, 0, 0.055], [0.05, -0.004, -0.032], [-0.05, -0.004, -0.032]];
+const heap = (pile, n) => { for (const [x, y, z] of HEAP.slice(0, n)) pile.add(nut().scale(0.2, 0.2, 0.2), new THREE.Matrix4().makeTranslation(x * 0.66, MIDDLE.y + 0.167 + y, z * 0.66 - 0.08), [1.25, 0.72, 0.36]); };
+
+// Sveiven. Den går rundt en linje langs x, og neven holder knotten ytterst.
+function handle(pile, [x, y, z] = [0, 0, 0]) {
+  pile.tube([x + 0.12, y, z], [x + 0.045, y, z], 0.016, BRASS, 14);
+  pile.add(new THREE.SphereGeometry(0.024, 12, 8), new THREE.Matrix4().makeTranslation(x + 0.05, y, z), BRASS);
+  pile.tube([x + 0.05, y - 0.02, z], [x + 0.05, y + ARM + 0.014, z], 0.013, WOOD, 12);
+  pile.tube([x + 0.058, y + ARM, z], [x - 0.052, y + ARM, z], 0.017, [1.5, 0.5, 0.2], 14, 0.02);
+}
+
+// Hele greia i ett stykke, til den som ligger på banen og den en venn holder.
+export function whole(pile) {
+  barrels(pile, MIDDLE.toArray());
+  body(pile);
+  heap(pile, HEAP.length);
+  handle(pile, AXLE.toArray());
+}
+
+export class Gatling {
+  // range er modusen. mats er flatene som resten av våpnene har.
+  constructor(range, mat) {
+    Object.assign(this, { range, game: range.game, owned: false, spin: 0, load: 0, heat: 0, stop: 0, held: false, at: 0, kick: 0, tick: 0 });
+    const part = (make) => { const pile = new Pile(); make(pile); return pile.mesh(mat); };
+    this.root = new THREE.Group();
+    this.drum = part((p) => barrels(p));
+    this.drum.position.copy(MIDDLE);
+    this.crank = part((p) => handle(p));
+    this.crank.position.copy(AXLE);
+    this.heaps = HEAP.map((_, i) => part((p) => heap(p, i + 1)));
+    // Løpene gløder når de er varme.
+    this.glow = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.5, 24, 1, true).rotateX(Math.PI / 2).translate(0, 0, NOSE + 0.27), new THREE.ShaderMaterial({
+      uniforms: { uOn: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying float vFar; void main() { vFar = position.z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uOn; varying float vFar; void main() { gl_FragColor = vec4(vec3(1.0, 0.24, 0.04) * uOn * smoothstep(${(NOSE + 0.52).toFixed(2)}, ${(NOSE + 0.05).toFixed(2)}, vFar), 1.0); }`,
+    }));
+    this.drum.add(this.glow);
+    this.root.add(this.drum, this.crank, part(body), ...this.heaps);
+    this.root.visible = false;
+    // Siktet: en ring der den peker, og en bue utenfor som fylles når den blir varm.
+    const flat = (inner, outer, opacity) => {
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 48, 1, Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity, depthTest: false, side: THREE.DoubleSide }));
+      mesh.renderOrder = 8;
+      return mesh;
+    };
+    this.ring = new THREE.Group();
+    this.ring.add(this.sight = flat(0.5, 0.6, 0.85), this.warm = flat(0.72, 0.92, 0.95));
+    this.ring.visible = false;
+    range.group.add(this.root, this.ring);
+  }
+
+  // Så mye tyngre du går med den.
+  get burden() { return !this.owned ? 1 : this.spin > SLOW ? 0.55 : 0.8; }
+
+  put(on) {
+    Object.assign(this, { owned: on, spin: 0, load: 0, held: false });
+    this.root.visible = this.ring.visible = false;
+    if (on) { this.heat = this.stop = 0; this.game.sound?.from('metall', this.game.head.toArray(), { level: 0.8, rate: 0.7, reach: 3 }); }
+  }
+
+  sheathe() { this.root.visible = this.ring.visible = false; }
+
+  // Kalles i hvert bilde når hendene er på plass.
+  carry(delta, hands, camera) {
+    const { game, root, range } = this;
+    if (!this.owned) return;
+    const hand = hands.R;
+    root.visible = !game.inVR || Boolean(hand);
+    if (!root.visible) { this.held = this.ring.visible = false; return; } // hånden er ute av syne et øyeblikk
+    const way = new THREE.Vector3();
+    this.kick = Math.max(0, this.kick - delta * 9);
+    if (hand) {
+      way.copy(hand.direction);
+      hand.hold = 1;
+      root.position.copy(hand.position);
+    } else {
+      camera.getWorldDirection(way);
+      root.position.set(0.24, -0.34, -0.34).applyMatrix4(camera.matrixWorld);
+    }
+    root.up.set(0, 1, 0);
+    root.lookAt(a.copy(root.position).sub(way)); // munningen er mot minus z
+    root.position.addScaledVector(way, -0.018 * this.kick);
+    root.updateMatrixWorld(true);
+    this.warms(delta);
+    this.turn(delta, hands.L);
+    this.drum.rotation.z -= this.spin * Math.PI * 2 * delta;
+    this.crank.rotation.x = this.at;
+    const left = Math.ceil((range.me.gatling / range.law.carry.gatling.most) * HEAP.length);
+    this.heaps.forEach((m, i) => { m.visible = i === left - 1; });
+    this.shoot(delta, way);
+    this.aims(delta, way);
+  }
+
+  // Sveiven: hvor fort den går rundt nå, og hvor den står.
+  turn(delta, hand) {
+    const { game, root } = this;
+    let want = 0;
+    if (!game.inVR) {
+      this.held = !this.stop && ([0, 2].includes(game.firing) || game.keys.has('KeyE') || game.keys.has('KeyR'));
+      want = this.held ? FULL : 0;
+      this.at += this.spin * Math.PI * 2 * delta;
+    } else if (hand) {
+      const palm = root.worldToLocal(a.copy(hand.position).addScaledVector(hand.direction, 0.06)).sub(AXLE);
+      const far = Math.hypot(palm.y, palm.z);
+      const was = this.held;
+      this.held = Math.abs(palm.x) < (was ? GRAB.lose : GRAB.side) && far < (was ? GRAB.lose : GRAB.near);
+      if (this.held && !was) { this.last = null; game.shudder(0.5, 50, 'L'); game.sound?.from('metall', hand.position.toArray(), { level: 0.5, rate: 1.7, reach: 2 }); }
+      if (this.held) {
+        // Det er veien hånden går som teller, ikke hvor rund runden er. Da må du ikke se på den, og begge veier er like gode.
+        const quick = this.last && delta > 0 ? Math.hypot(palm.y - this.last.y, palm.z - this.last.z) / delta : 0;
+        this.last = palm.clone();
+        want = Math.min(FULL, Math.max(0, quick - STILL) / (Math.PI * 2 * ARM));
+        if (far > 0.02) this.at = Math.atan2(palm.z, palm.y);
+        this.fist(hand);
+      }
+    } else this.held = false;
+    if (this.stop) want = 0;
+    const [up, down] = [game.inVR ? UP : UP_SELF, DOWN];
+    this.spin += (want - this.spin) * (1 - Math.exp(-delta * (want > this.spin ? up : down)));
+    if (this.spin < 0.01) this.spin = 0;
+  }
+
+  // Neven sitter på knotten, også når hånden din går litt utenfor runden.
+  fist(hand) {
+    const { root } = this;
+    b.set(AXLE.x, AXLE.y + ARM * Math.cos(this.at), AXLE.z + ARM * Math.sin(this.at));
+    root.localToWorld(b);
+    hand.hold = 1;
+    hand.fingers = c.set(0, 0, -1).applyQuaternion(root.quaternion).clone();
+    hand.thumb = c.set(1, 0, 0).applyQuaternion(root.quaternion).clone();
+    hand.position.copy(b).addScaledVector(hand.fingers, -0.06).addScaledVector(c.set(0, 1, 0).applyQuaternion(root.quaternion), 0.03);
+  }
+
+  warms(delta) {
+    const { game, range } = this;
+    this.heat = Math.max(0, this.heat - delta * (this.spin > SLOW ? HEAT.cool : HEAT.rest));
+    this.glow.material.uniforms.uOn.value = 0.9 * Math.max(0, this.heat - 0.35) ** 1.5;
+    if (!this.stop) return;
+    this.stop = Math.max(0, this.stop - delta);
+    this.heat = this.stop / HEAT.stop;
+    if ((this.steam = (this.steam ?? 0) - delta) < 0) {
+      this.steam = 0.07;
+      const p = this.root.localToWorld(a.set(0, 0.16, NOSE + 0.5 * Math.random()));
+      range.puffs.puff(p.x, p.y, p.z, 0.22, 0.8, 0, 0.9, 0);
+    }
+    if (!this.stop) { game.flat('klikk', 0.6, 1.3); game.shudder(0.5, 60); }
+  }
+
+  // Et klikk og et støt for hvert løp som går forbi, og et skudd når det er noe å skyte med.
+  shoot(delta, way) {
+    const { game, range } = this;
+    if (this.spin < SLOW || !this.held) { this.load = Math.min(this.load, 0.9); return; }
+    this.load += this.spin * BARRELS * delta;
+    while (this.load >= 1) {
+      this.load -= 1;
+      if (this.stop || !range.match.spend('you', 'gatling')) { game.shudder(0.2, 25, 'L'); game.flat('klikk', 0.25, 1.6); continue; }
+      const from = this.root.localToWorld(new THREE.Vector3(0, MIDDLE.y + 0.05, NOSE - 0.03));
+      const goal = game.inVR ? null : game.aim;
+      const line = goal ? goal.clone().sub(from).normalize() : way.clone();
+      const off = (LOOSE[0] + LOOSE[1] * this.heat) * Math.sqrt(Math.random());
+      const round = Math.random() * Math.PI * 2;
+      b.set(-line.z, 0, line.x).normalize();
+      c.crossVectors(b, line);
+      line.addScaledVector(b, off * Math.cos(round)).addScaledVector(c, off * Math.sin(round)).normalize();
+      if (range.wall(game.head, from)) from.copy(game.head).addScaledVector(way, 0.1).setY(from.y); // munningen er inne i en vegg
+      sendPea(game.blaster, from, line, ME);
+      this.heat += HEAT.shot;
+      this.kick = 1;
+      game.spark(from, 3);
+      game.sound.from('kokos', from.toArray(), { level: 0.8, rate: 1.7 + 0.25 * Math.random(), reach: 5 });
+      game.hitVoice(from)?.once('skudd', 0.35, undefined, 1.35 + 0.1 * Math.random());
+      game.shudder(0.55, 40, 'R');
+      game.shudder(0.35, 30, 'L');
+      if (this.heat < 1) continue;
+      this.stop = HEAT.stop;
+      this.heat = 1;
+      this.load = this.spin = 0;
+      game.flat('damp', 0.7);
+      game.shudder(1, 220);
+      if (!this.told) { this.told = true; game.say('Too hot!\nLet it cool.', 2); }
+    }
+  }
+
+  aims(delta, way) {
+    const { ring, sight, warm, game } = this;
+    const from = game.inVR ? this.root.localToWorld(a.set(0, MIDDLE.y, NOSE)) : game.head;
+    b.copy(from).addScaledVector(way, 9);
+    if (ring.visible) ring.position.lerp(b, Math.min(1, delta * 22)); else ring.position.copy(b);
+    ring.visible = true;
+    ring.lookAt(game.head);
+    ring.scale.setScalar(ring.position.distanceTo(game.head) * 0.05);
+    warm.geometry.setDrawRange(0, 6 * Math.round(48 * Math.min(1, this.heat)));
+    warm.material.color.setHSL(0.13 * (1 - Math.min(1, this.heat)), 1, 0.55);
+    sight.material.color.set(this.stop ? 0x8a8a84 : 0xffffff);
+  }
+
+  dispose() {
+    this.root.removeFromParent();
+    this.ring.removeFromParent();
+    for (const m of [this.sight, this.warm, this.glow]) { m.geometry.dispose(); m.material.dispose(); }
+  }
+}
+
+// En liten nøtt på vei. Den ligger blant kulene til de andre, så den koster lite og drypper ikke. Svarer med kulen.
+export function sendPea(blaster, from, way, who, speed = SPEED) {
+  blaster.send(from, way, false, speed, PEA, 0, { who, kind: 'gatling' });
+  const bolt = blaster.bolts.findLast((o) => o.live && o.who === who && o.gone === 0);
+  bolt?.mesh.material.uniforms.uColour.value.set(...PEAS);
+  return bolt;
+}

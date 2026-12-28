@@ -170,7 +170,7 @@ export class CampMirror {
     }
     const near = this.near && !game.trip;
     const i = near ? buttons.read() : -1;
-    if (!near) { buttons.clicked = false; this.saving = false; }
+    if (!near) { buttons.far(); this.saving = false; }
     if (i >= 0) this.press(this.places[i]);
     const now = JSON.stringify([this.wore, chosen(), worn(), styled(), chosenHat(), this.saving, looks()]);
     if (far < SEEN && now !== this.drawn) { this.drawn = now; this.draw(); }

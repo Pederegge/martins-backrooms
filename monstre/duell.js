@@ -119,7 +119,7 @@ export class Guard {
   update(delta, sword, forward) {
     this.idle += delta;
     if (this.idle > REST && this.left < HOLDS) { this.left++; this.idle = 0; }
-    this.since = sword.swinging ? 0 : this.since + delta;
+    this.since = sword.swinging && !sword.messy ? 0 : this.since + delta;
     const up = sword.root.visible && !sword.dead && sword.from && sword.end;
     if (up) b.copy(sword.end).sub(sword.from).normalize();
     this.across = Boolean(up) && Math.abs(b.y) < FLAT && Math.abs(b.x * forward.x + b.z * forward.z) < 0.7;
@@ -128,7 +128,7 @@ export class Guard {
 
   // Slaget fra m er framme nå. Svarer med «parert», «blokkert» eller ingenting.
   meets(m, sword, head, forward) {
-    if (!sword.root.visible || sword.dead || !sword.from) return null;
+    if (!sword.root.visible || sword.dead || !sword.from || sword.messy) return null; // vifting tar ikke imot noe
     a.set(m.root.position.x - head.x, 0, m.root.position.z - head.z).normalize();
     if (a.x * forward.x + a.z * forward.z < 0.25) return null; // det kommer fra siden eller bakfra
     if (this.since < SWUNG) return 'parert';

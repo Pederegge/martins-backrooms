@@ -15,6 +15,7 @@ import { CLOSE, KINDS, TOPS, Things } from './ting.js';
 import { house } from './tinghus.js';
 import { Pretenders } from './tingaper.js';
 import { ThingNet } from './tingnett.js';
+import { Race } from './rekordjakt.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { pick, shuffled, within } from './smaatt.js';
 import { livesIn } from './valg.js';
@@ -54,6 +55,7 @@ export class BeAThing {
     openList('ting');
     this.group = new THREE.Group();
     game.world.group.add(this.group);
+    this.race = new Race(game, this.group, 'ting', { jump: 4 });
     this.gate = new Gate(bane, this.group, [1, 0.62, 0.2]);
     this.gate.set(false);
     this.start = { ...bane.den, y: bane.den.y + 1, turn: 0 };
@@ -248,6 +250,7 @@ export class BeAThing {
   update(delta) {
     const { game, apes, things } = this;
     this.time += delta;
+    this.race.race(delta, ['gjem', 'leter'].includes(this.state), this.score, { time: this.wait, others: this.net.pals.map((p) => ({ id: p.seat, name: p.name, score: p.score ?? 0 })) });
     this.gate.update(delta);
     game.glimt = 60; // ingen falske skremsler her
     if (this.state === 'venter') {
@@ -521,6 +524,7 @@ export class BeAThing {
     const score = Math.floor(this.score);
     if (this.state !== 'slutt' && score > 0) { beat('ting', { score }); enter('ting', { score }); }
     this.net.dispose();
+    this.race.dispose();
     this.apes.dispose();
     this.steering.dispose();
     this.things.dispose();

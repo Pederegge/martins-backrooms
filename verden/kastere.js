@@ -19,6 +19,7 @@ class Thrower extends Bot {
     this.card = squad.range.fresh(who.name);
     this.home = squad.homes.shift() ?? PLACES[0];
     this.level = squad.levels.shift() ?? 0.8;
+    if (who.pal !== undefined) this.level = [0.7, 1.04, 0.86][who.pal]; // Bo kaster hardt, men ikke så rett
     this.rest = between(0.5, 1.5);
     this.nut = new THREE.Mesh(nut(), squad.game.bane.mats.nut);
     this.nut.visible = false;

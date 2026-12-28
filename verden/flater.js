@@ -42,6 +42,15 @@ export const shared = {
   uSunOn: { value: 0 },
   uMoon: { value: 0 }, // 1 der månen skinner på vannet
   uDeep: { value: 0 }, // 1 når du er under vann på havbanen, og ser månelyset gjennom vannet
+  // Stemningen på banen, se stemning.js. Alt er av når tallene er null.
+  uDrift: { value: new THREE.Vector4() },    // disen langs gulvet: farge, og hvor tett den er
+  uDriftAt: { value: new THREE.Vector4(0, 0.5, 0, 0) }, // hvor gulvet er, hvor høyt disen står, og veien den driver
+  uBeyond: { value: new THREE.Vector4() },     // fargen på det som er langt unna, og hvor mye av den
+  uBeyondAt: { value: new THREE.Vector2(6, 26) }, // hvor den begynner, og hvor den er på det meste
+  uVivid: { value: 0 },                     // sterkere farger over null, og blekere under
+  uPunch: { value: 0 },                     // hvor mye mørkere det blir mellom lampene
+  uToneLow: { value: new THREE.Vector3() }, // det mørke og det lyse i bildet på banene ute, i tillegg til 1
+  uToneHigh: { value: new THREE.Vector3() },
   uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
 };
 
@@ -96,7 +105,7 @@ const LIT_VERTEX = /* glsl */`
   attribute vec3 lightS, lightA, lightB;
   attribute vec2 lightF; // ild og hjørneskygge
   uniform vec4 uLevels;
-  uniform float uGain;
+  uniform float uGain, uPunch;
   uniform vec3 uAmbient, uDaylight;
   vec3 bakedLight() {
     #ifdef OUTDOORS
@@ -105,6 +114,8 @@ const LIT_VERTEX = /* glsl */`
       vec3 steady = lightS;
     #endif
     vec3 l = steady * uLevels.x + lightA * uLevels.y + lightB * uLevels.z + vec3(1.0, 0.42, 0.1) * lightF.x * uLevels.w;
+    float most = max(l.r, max(l.g, l.b)) * uGain;
+    l *= 1.0 + uPunch * (1.9 * smoothstep(0.02, 0.55, most) - 0.7); // lyset samler seg under lampene
     return (l * uGain + uAmbient) * lightF.y;
   }`;
 
@@ -141,6 +152,23 @@ export const SUN = /* glsl */`
     return s * 0.25;
   }`;
 
+// Dis og avstand, det siste som skjer med en flate før fargene. light er lyset der flaten er, så disen ikke lyser i mørket.
+export const SETTLE = /* glsl */`
+  uniform vec4 uDrift, uDriftAt, uBeyond; uniform vec2 uBeyondAt; uniform float uVivid;
+  vec3 settle(vec3 c, vec3 p, vec3 light) {
+    if (uDrift.w + uBeyond.w <= 0.0) return c;
+    vec3 to = p - cameraPosition; float d = length(to);
+    c = mix(c, uBeyond.rgb * light, uBeyond.w * smoothstep(uBeyondAt.x, uBeyondAt.y, d) * smoothstep(5.0 * uBeyondAt.y, 2.0 * uBeyondAt.y, d)); // helt ute tar himmelen over
+    if (uDrift.w <= 0.0) return c;
+    // Disen er tettest nederst. Dette er summen av den hele veien fra øyet og bort til flaten.
+    float eye = max(cameraPosition.y - uDriftAt.x, 0.0) / uDriftAt.y, end = max(p.y - uDriftAt.x, 0.0) / uDriftAt.y, rise = end - eye;
+    float sum = abs(rise) < 0.02 ? exp(-eye) : (exp(-eye) - exp(-end)) / rise;
+    vec2 q = p.xz * 0.55 - uDriftAt.zw * uTime;
+    float drift = 1.0 + 0.45 * sin(q.x + 1.7 * sin(q.y * 0.6)) * sin(q.y * 1.3 + 1.1 * sin(q.x * 0.7));
+    return mix(c, uDrift.rgb * (light + 0.035), (1.0 - exp(-uDrift.w * d * sum * drift)) * smoothstep(240.0, 70.0, d));
+  }
+  vec3 vivid(vec3 c) { return max(mix(vec3(dot(c, vec3(0.3, 0.56, 0.14))), c, 1.0 + uVivid), 0.0); }`;
+
 export const FINISH = /* glsl */`
   ${FILM}
   uniform float uFog, uTime;
@@ -150,8 +178,8 @@ export const FINISH = /* glsl */`
   // Fargen på vannet den veien du ser: lyst mot månen og flaten, og svart nedover. Alt langt unna går i ett med det, så du ser omrisset av det som er foran.
   vec3 waterAt(vec3 way) {
     float up = way.y * 0.5 + 0.5, down = clamp(-cameraPosition.y / 14.0, 0.0, 1.0);
-    vec3 c = mix(vec3(0.0015, 0.008, 0.014), vec3(0.012, 0.056, 0.08), pow(up, 2.6) * (1.0 - 0.35 * down));
-    c += vec3(0.04, 0.125, 0.145) * pow(max(dot(way, normalize(vec3(0.33, 0.62, -0.86))), 0.0), 5.0) * (1.0 - 0.4 * down);
+    vec3 c = mix(vec3(0.003, 0.012, 0.034), vec3(0.01, 0.1, 0.125), pow(up, 2.2) * (1.0 - 0.35 * down)); // dypblått ned og grønnblått opp
+    c += vec3(0.05, 0.19, 0.2) * pow(max(dot(way, normalize(vec3(0.33, 0.62, -0.86))), 0.0), 5.0) * (1.0 - 0.4 * down);
     return c * uDeep;
   }
   vec3 inSea(vec3 c, vec3 p) {
@@ -159,13 +187,16 @@ export const FINISH = /* glsl */`
     vec3 to = p - cameraPosition; float d = length(to);
     return c + waterAt(to / max(d, 0.01)) * (1.0 - exp(-pow(d * 0.05, 1.35)));
   }
+  ${SETTLE}
   vec3 finish(vec3 c) {
     c = film(c);
-    c *= mix(uShade, uGrade, smoothstep(0.0, 0.3, dot(c, vec3(0.33))));
+    c = vivid(c * mix(uShade, uGrade, smoothstep(0.0, 0.3, dot(c, vec3(0.33)))));
     // Litt korn, så mørke flater ikke får synlige striper.
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     return max(c + (grain - 0.5) * c * 0.02 + (grain - 0.5) / 2000.0, 0.0);
-  }`;
+  }
+  // For flater som står i rommet: p er stedet, og light er lyset som faller på den.
+  vec3 finish(vec3 c, vec3 p, vec3 light) { return finish(settle(c, p, 0.02 + min(light, 1.6))); }`;
 
 // Skyggene fra skyene, som driver over gresset om dagen.
 export const CLOUDS = /* glsl */`
@@ -581,7 +612,11 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #ifdef SEA
           c = inSea(c, vWorld);
         #endif
-        gl_FragColor = vec4(finish(c), 1.0);
+        #ifdef CROWN
+          gl_FragColor = vec4(finish(c, vWorld, vLight * smoothstep(0.0, 0.3, left_)), 1.0);
+        #else
+          gl_FragColor = vec4(finish(c, vWorld, vLight), 1.0);
+        #endif
         #include <colorspace_fragment>
       }`,
     ...rest,
@@ -1050,7 +1085,7 @@ export function prop(colour, { glow = 0, light = [0.25, 0.3, 0.28], shine = 0.5,
         float pulse = 0.82 + 0.18 * sin(uTime * 2.2);
         c += uColour * uGlow * pulse * (0.45 + 0.9 * rim);
         c = mix(c, uFogColour * uLight * 0.6, fogAmount(distance(vWorld, cameraPosition)) * (uGlow > 0.0 ? 0.5 : 1.0));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vWorld, uLight), 1.0);
         #include <colorspace_fragment>
       }`,
     ...rest,

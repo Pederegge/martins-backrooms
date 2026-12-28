@@ -56,7 +56,7 @@ export function linesOf({ from, points, nuggets, done = 0, time }) {
   const lines = [];
   if (places.length) lines.push({ name: 'GOLD NUGGETS', count: places.reduce((n, key) => n + foundIn(key), 0), of: places.reduce((n, key) => n + NUGGETS[key], 0), gives: gold });
   lines.push({ name: 'TIME', count: Math.floor(time), clock: true });
-  lines.push({ name: FOUND[from] ? `YOU FOUND ${FOUND[from].toUpperCase()}!` : 'FRIENDS FOUND', count: friends.length, of: Object.keys(FOUND).length, glad: Boolean(FOUND[from]) });
+  lines.push({ name: FOUND[from] ? `${FOUND[from].toUpperCase()} FOUND! FRIENDS` : 'FRIENDS FOUND', count: friends.length, of: Object.keys(FOUND).length, glad: Boolean(FOUND[from]) });
   if (done > 0) lines.push({ name: 'LEVEL DONE', count: done, plus: true }); // like mye på hver bane, og mer på de høyere gradene
   const rest = points - done - (places.length ? gold : 0);
   if (rest > 0) lines.push({ name: 'BATTLES AND MORE', count: rest, plus: true });
