@@ -22,6 +22,12 @@ async function mend(now) {
   return true;
 }
 
+// Du trykket på UPDATE GAME. Siden lastes på nytt med de nyeste filene. Rommet huskes, så du kommer tilbake til vennene dine.
+export async function update() {
+  await published().then(mend).catch(() => false);
+  location.reload();
+}
+
 // idle sier om det er greit å laste siden på nytt nå. Svaret er en funksjon som sjekker med en gang.
 export function keepNew(place, idle) {
   let mine = 0;

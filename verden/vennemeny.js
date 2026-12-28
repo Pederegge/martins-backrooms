@@ -2,6 +2,7 @@
 // Rommet er det samme som på tavla i lobbyen (romtavle.js), og selve forbindelsen står i rom.js. Rommet følger med når menyen lukkes.
 import { GAP, ROW, TOP } from './menytavle.js';
 import { NAMES } from './rom.js';
+import { update } from './utgave.js';
 
 const LONG = 6;                      // sifre i koden
 const [LEFT, FULL, SPACE] = [40, 688, 11]; // punkter: venstre kant, bredden på en knapp, og luft mellom tastene
@@ -29,6 +30,7 @@ export class FriendsPage {
         if (name === 'BACK') return { ...back, box, big: true };
         return { name, box, big: true, stay: true, run: () => (name === '<' ? this.erase() : this.type(name)) };
       });
+      if (room.old) return [{ name: 'UPDATE GAME', about: 'Restart with the new version', box: row(TOP), stay: true, run: update }, ...keys];
       return [{ name: 'OPEN A ROOM', about: 'Get a code for your friends', box: row(TOP), stay: true, run: () => this.open() }, ...keys];
     }
     if (!room.inside || this.joining) return [{ name: 'STOP', stay: true, box: row(BELOW - 100), run: () => this.stop() }];

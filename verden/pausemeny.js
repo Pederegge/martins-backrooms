@@ -8,6 +8,7 @@ import { DOTS, HIGH, MenuBoard, ROW, TALL, TOP } from './menytavle.js';
 import { isMode } from './moduser.js';
 import { PeoplePages } from './folkmeny.js';
 import { nextGood, points } from './oppgaver.js';
+import { update } from './utgave.js';
 
 const AWAY = 1.35;                  // så langt foran deg, i meter
 const LEAN = 0.5;                   // så skrått opp eller ned kan den stå på skjerm
@@ -54,7 +55,7 @@ export class PauseMenu extends MenuBoard {
   root() {
     const { game } = this;
     const { bane, quest } = game;
-    const list = [{ name: 'CONTINUE', about: 'Keep playing', run: () => {} }, ...this.people.button()];
+    const list = [{ name: 'CONTINUE', about: 'Keep playing', run: () => {} }, ...(game.together.room.old ? [{ name: 'UPDATE GAME', about: 'Restart with the new version', stay: true, run: update }] : []), ...this.people.button()];
     if (this.busy) return [...list, ...this.extras()];
     const { key } = bane;
     // Midt i en øvelse er det den du vil ut av først.

@@ -8,12 +8,16 @@ import { blocked } from './sperret.js';
 
 const ROOMS = globalThis.APE_ROOMS ?? familyOnly('wss://ape-rom.apeduction.workers.dev'); // adressen til tjenesten, bare for familien til videre. globalThis er bare for prøvene
 const PROTO = 1;                            // den samme som i tjeneste/rom/rom.js
+// Det spillet sier til vennene, uten at tjenesten bryr seg. Økes når de meldingene endres. Den som har det laveste tallet, får beskjed om å hente den nye utgaven.
+// Er tallet borte, er utgaven fra før 28. desember 2026.
+export const TALKS = globalThis.APE_TALKS ?? 2;
 export const SEATS = 4;
 
 // Navnene følger plassen i rommet. Ingen kan skrive sitt eget, så ingen kan røpe hvem de er.
 export const NAMES = [{ name: 'Rocket', colour: '#ff8a5c' }, { name: 'Biscuit', colour: '#ffd257' }, { name: 'Turbo', colour: '#7fd0ff' }, { name: 'Noodle', colour: '#c79bff' }];
 
-const WHY = { 4001: 'The room is full.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Wait a minute.', 4006: 'Restart the game to update.', 4007: 'Something went wrong.', 4008: 'You blocked someone there.', 4009: 'The open lobby is closed.', 4010: 'You need a break from open places.' };
+const WHY = { 4001: 'The room is full.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Wait a minute.', 4006: 'Press UPDATE GAME.', 4007: 'Something went wrong.', 4008: 'You blocked someone there.', 4009: 'The open lobby is closed.', 4010: 'You need a break from open places.' };
+const OLD = 4006;                           // tjenesten vil ha en nyere utgave
 const WAIT = 4011;                          // det er ikke plass til flere rom akkurat nå
 const AGAIN = 12;                           // sekunder før vi spør igjen
 const LOST = 'No contact. Try again.';
@@ -61,7 +65,7 @@ export class Room {
   // open er sant på de åpne stedene, place er hvilket, there om du er kommet dit, og number er likt for alle i rommet.
   // squad er koden til rommet laget ditt går tilbake til etterpå.
   constructor() {
-    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', stamp: 0, line: null, me: null, tries: 0, ears: new Map() });
+    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, ears: new Map() });
   }
 
   get inside() { return this.state === 'inne'; }
@@ -191,6 +195,7 @@ export class Room {
     this.line = null;
     this.waiting = code === WAIT && this.open;
     if (this.waiting) { this.retry = setTimeout(() => this.connectOpen(), AGAIN * 1000); this.stamp++; return; }
+    if (code === OLD) this.old = true;
     if (WHY[code] || !(this.code || this.open) || this.tries >= TRIES.length) { this.fail(WHY[code] ?? LOST); return; }
     this.empty();
     this.state = 'leter';
