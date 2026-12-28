@@ -203,7 +203,7 @@ export class TopBoard {
     const best = [...crowns()].sort((a, b) => b[1] - a[1]);
     const king = best.length && (best.length < 2 || best[0][1] > best[1][1]) ? best[0] : null;
     write(pen, king ? `${nameOf(king[0]).toUpperCase()} HAS ${king[1]} CROWN${king[1] > 1 ? 'S' : ''}` : 'WHO WILL TAKE THE CROWN?', DOTS / 2, 110, 30, king ? ON : DIM, { align: 'center', weight: 700, room: DOTS - 40 });
-    const keys = Object.keys(LISTS);
+    const keys = Object.keys(LISTS).filter((key) => key !== 'ettliv' || topOf(key).length); // One life finnes ikke lenger, men den som ledet der, står
     const row = Math.min(118, (TALL - 142) / keys.length);
     keys.forEach((key, i) => {
       const top = 138 + i * row;
