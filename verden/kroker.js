@@ -1,11 +1,14 @@
 // Kjøkkenet og scenen i portalhallen, til å leke at dere har restaurant og band. Alt som kan holdes, er leker i leker.js: maten, stekepanna,
-// mikrofonen og trommestikkene. Trommene og bjella lyder når noe treffer dem, og de andre i rommet hører det.
+// instrumentene og trommestikkene. Trommene, tangentene og bjella lyder når noe treffer dem, og de andre i rommet hører det.
+// Scenen og det som står på den, er i scene.js, og lydene i bandlyd.js.
 // Målene er lobbyens egne, se plantegning.js. Begge krokene står langs veggen mot stua, med ryggen til den.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { Beat, banana, drum, key, strum, tone } from './bandlyd.js';
 import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { HALL } from './plantegning.js';
+import { BAND, DRUMKIT, GEAR, MIC, SPEAKER, STAGE, STAGE_BLOCKS, STRINGS, StageLights, buildStage } from './scene.js';
 import { LAMP, WARN, blank, write } from './teknikk.js';
 
 const WALL = HALL.x[0] + 0.04;
@@ -13,8 +16,10 @@ const TOP = 0.5;                                  // høyden på disken. Øynene
 const DESK = { x: 6.5, z: 9.9, wide: 0.46, long: 2.7 };
 const STOVE = { x: WALL + 0.24, z: 9.3, wide: 0.44, long: 1.1 };
 const STOOLS = [9, 9.9, 10.8].map((z) => ({ x: 7.12, z }));
-const STAGE = { x: WALL + 0.95, z: 12.75, wide: 1.9, long: 1.7, high: 0.1 };
-const QUICK = 0.7;                                // så fort må noe slå, i meter i sekundet
+const [QUICK, SOFT] = [0.7, 0.3];                  // så fort må noe slå, i meter i sekundet, og det som kan trykkes rolig på
+const STRUM = 0.45;                               // så fort må hånda gå over strengene
+const SHAKE = 0.9;                                // og så fort må et rytmeegg gå når det snur
+const CHEERS = 2.5;                               // sekunder mellom hver gang publikum jubler
 const SEES = 2.2;                                 // så nær må du være på skjermen
 
 const cyl = (top, low, high, n = 20) => new THREE.CylinderGeometry(top, low, high, n);
@@ -52,12 +57,6 @@ const pan = () => [
   paint(new THREE.SphereGeometry(0.028, 14, 8).scale(1, 0.55, 1).translate(0.018, 0.018, 0.195), '#ffb81c', 0),
 ];
 
-const mic = () => [
-  paint(cyl(0.022, 0.016, 0.16, 14).rotateX(Math.PI / 2), '#26282c', 0.05),
-  paint(cyl(0.026, 0.026, 0.014, 14).rotateX(Math.PI / 2).translate(0, 0, 0.083), '#ffcf3a', 0),
-  paint(new THREE.SphereGeometry(0.036, 18, 12).translate(0, 0, 0.115), (x, y, z) => (Math.sin(x * 420) * Math.sin(y * 420) * Math.sin(z * 420) > 0 ? '#c3c9ce' : '#878e95'), 0),
-];
-
 const REACH = 0.3; // fra hånda til tuppen av stikka
 const stick = () => [
   paint(cyl(0.008, 0.011, 0.38, 8).rotateX(Math.PI / 2).translate(0, 0, 0.1), '#e2b06a', 0.05),
@@ -72,28 +71,28 @@ export const PROPS = [
   { make: shake, r: 0.06, spring: 0.2, voice: 'mat', food: 'sug', level: true, home: [6.52, on(0.065), 9.95] },
   { make: cake, r: 0.055, spring: 0.1, voice: 'mat', food: 'bit', level: true, home: [6.48, on(0.06), 10.35] },
   { make: pan, r: 0.03, spring: 0.25, voice: 'panne', flat: true, home: [WALL + 0.26, on(0.045), 9.28], turn: Math.PI / 2 },
-  { make: mic, r: 0.03, spring: 0.3, voice: 'mik', flat: true, home: [WALL + 1.6, 0.66, 12.2], hangs: true, turn: Math.PI / 2 },
-  { make: stick, r: 0.02, spring: 0.4, voice: 'pinne', flat: true, stick: true, home: [WALL + 1.02, 0.47, 12.62], hangs: true, turn: -Math.PI / 2 },
-  { make: stick, r: 0.02, spring: 0.4, voice: 'pinne', flat: true, stick: true, home: [WALL + 1.02, 0.47, 12.74], hangs: true, turn: -Math.PI / 2 },
+  MIC,
+  { make: stick, r: 0.02, spring: 0.4, voice: 'pinne', flat: true, stick: true, home: [DRUMKIT[0].x - 0.1, 0.51, DRUMKIT[0].z - 0.06], hangs: true, turn: -Math.PI / 2 },
+  { make: stick, r: 0.02, spring: 0.4, voice: 'pinne', flat: true, stick: true, home: [DRUMKIT[0].x - 0.1, 0.51, DRUMKIT[0].z + 0.06], hangs: true, turn: -Math.PI / 2 },
+  ...GEAR, // nye ting settes bakerst, for vennene kjenner dem på nummeret
 ];
 
-// --- Trommene. y er skinnet, og r er hvor bredt det er. Trommeslageren sitter mot veggen og ser ut i hallen ---
+// --- Det man slår på, i den rekkefølgen vennene kjenner dem. Nye settes bakerst ---
 const DRUMS = [
-  { kind: 'stor', x: WALL + 1.12, y: 0.44, z: 12.9, r: 0.24 },
-  { kind: 'skarp', x: WALL + 0.72, y: 0.4, z: 12.5, r: 0.15 },
-  { kind: 'dyp', x: WALL + 0.76, y: 0.38, z: 13.36, r: 0.18 },
-  { kind: 'fat', x: WALL + 1.15, y: 0.66, z: 13.36, r: 0.2 },
-  { kind: 'bjelle', x: 6.6, y: on(0.075), z: 11.05, r: 0.075 },
+  ...DRUMKIT,
+  { kind: 'bjelle', x: 6.6, y: on(0.075), z: 11.05, r: 0.075, verb: 'Ring' },
+  ...BAND,
 ];
+const indexOf = (kind) => DRUMS.findIndex((d) => d.kind === kind);
 
 // Det som står i veien for deg og lekene: midten, størrelsen og høyden. open stopper kroppen din, men ikke hendene, se moebler.js.
 export const BLOCKS = [
   { x: DESK.x, z: DESK.z, wide: DESK.wide, deep: DESK.long, high: TOP, open: true },
   { x: STOVE.x, z: STOVE.z, wide: STOVE.wide, deep: STOVE.long, high: TOP, open: true },
-  { x: WALL + 1.02, z: 12.98, wide: 0.6, deep: 1, high: 0.4, open: true },
+  ...STAGE_BLOCKS,
 ];
 
-// Krakkene er 32 cm høye, og scenen 10. Du løftes mykt opp når du går inn på dem. x og z er i lobbyens mål.
+// Krakkene er 32 cm høye, og scenen 14. Du løftes mykt opp når du går inn på dem. x og z er i lobbyens mål.
 const SEAT = 0.3;
 export function raised(x, z) {
   let up = STAGE.high * THREE.MathUtils.smoothstep(Math.min(STAGE.wide / 2 - Math.abs(x - STAGE.x), STAGE.long / 2 - Math.abs(z - STAGE.z)), -0.05, 0.1);
@@ -137,40 +136,6 @@ function kitchen(put) {
   put(cyl(0.008, 0.008, 0.016, 8).translate(bell.x, TOP + 0.075, bell.z), '#fff1d8', 0);
 }
 
-function stage(put) {
-  const { x, z, wide, long, high } = STAGE;
-  put(box(wide, high, long).translate(x, high / 2, z), '#5d3a22', 0.18);
-  for (let i = 1; i < 8; i++) put(box(wide, 0.004, 0.008).translate(x, high + 0.001, z - long / 2 + i * long / 8), '#2e1b0f', 0);
-  put(box(0.03, high + 0.01, long + 0.02).translate(x + wide / 2, high / 2, z), '#ffcf3a', 0.05);
-  // Forhenget bak: bølger av rødt.
-  for (let i = 0; i < 17; i++) put(cyl(0.06, 0.066, 1.6, 10).scale(0.7, 1, 1).translate(WALL + 0.05, high + 0.8, z - long / 2 + 0.05 + i * 0.1), i % 2 ? '#a01f2c' : '#c22a38', 0.12);
-  put(box(0.14, 0.13, long + 0.06).translate(WALL + 0.07, high + 1.6, z), '#ffcf3a', 0.05);
-  const shell = (d, tall, colour) => {
-    put(cyl(d.r, d.r, tall, 28).translate(d.x, d.y - tall / 2 - 0.004, d.z), colour, 0.04);
-    put(cyl(d.r - 0.008, d.r - 0.008, 0.006, 28).translate(d.x, d.y - 0.002, d.z), '#f6f0e0', 0.02);
-    for (const y of [d.y - 0.006, d.y - tall]) put(new THREE.TorusGeometry(d.r, 0.01, 6, 32).rotateX(Math.PI / 2).translate(d.x, y, d.z), '#d5dade', 0.02);
-    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; put(cyl(0.008, 0.008, d.y - high - 0.02, 6).translate(d.x + Math.sin(a) * d.r, high + (d.y - high) / 2 - 0.02, d.z + Math.cos(a) * d.r), '#c9ced2', 0); }
-  };
-  const [big, snare, deep, plate] = DRUMS;
-  shell(big, 0.3, '#2b7fd0');
-  shell(snare, 0.1, '#ffcf3a');
-  shell(deep, 0.2, '#2b7fd0');
-  put(cyl(0.008, 0.008, plate.y - high, 8).translate(plate.x, high + (plate.y - high) / 2, plate.z), '#c9ced2', 0);
-  put(cyl(0.03, plate.r, 0.022, 30).rotateZ(-0.12).translate(plate.x, plate.y - 0.008, plate.z), '#e2b43a', 0.05);
-  // Krakken bak trommene, stativet til mikrofonen, og høyttaleren.
-  put(cyl(0.15, 0.14, 0.06, 22).translate(WALL + 0.36, high + 0.2, 12.95), '#22292c', 0.05);
-  put(cyl(0.025, 0.1, 0.18, 12).translate(WALL + 0.36, high + 0.09, 12.95), '#c9ced2', 0);
-  const { home: [mx, my, mz] } = PROPS.find((p) => p.voice === 'mik');
-  put(cyl(0.11, 0.12, 0.02, 22).translate(mx - 0.04, high + 0.01, mz), '#22292c', 0);
-  put(cyl(0.009, 0.009, my - high - 0.02, 8).translate(mx - 0.04, high + (my - high) / 2, mz), '#c9ced2', 0);
-  put(new THREE.TorusGeometry(0.024, 0.006, 6, 16, 4.4).rotateY(Math.PI / 2).translate(mx - 0.04, my, mz), '#22292c', 0);
-  put(box(0.3, 0.44, 0.32).translate(WALL + 0.28, high + 0.22, 12.12), '#22292c', 0.05);
-  for (const [y, r] of [[0.15, 0.1], [0.33, 0.055]]) {
-    put(cyl(r, r, 0.012, 24).rotateZ(Math.PI / 2).translate(WALL + 0.435, high + y, 12.12), '#565d62', 0);
-    put(cyl(r * 0.55, r * 0.8, 0.016, 20).rotateZ(-Math.PI / 2).translate(WALL + 0.44, high + y, 12.12), '#15191b', 0);
-  }
-}
-
 // Menyen på veggen over komfyren. Det koster bananer.
 function menu() {
   const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 300 });
@@ -197,35 +162,41 @@ function menu() {
   return mesh;
 }
 
-const [tip, ahead, mouth] = Array.from({ length: 3 }, () => new THREE.Vector3());
+const [tip, ahead, mouth, over] = Array.from({ length: 4 }, () => new THREE.Vector3());
 
 export class Corners {
   // toys er lekene i leker.js, og alt ligger i gruppen til lobbyen.
   constructor(toys) {
     const { game, group } = toys;
-    Object.assign(this, { toys, game, group, last: {}, wait: 0, ate: new Map() });
+    Object.assign(this, { toys, game, group, last: {}, wait: 0, ate: new Map(), beat: new Beat(), strums: 0, cheer: 0, swing: {}, pick: {} });
     const parts = [];
     const put = (g, colour, uneven = 0.08) => parts.push(paint(g, colour, uneven));
     kitchen(put);
-    stage(put);
+    buildStage(put);
     this.set = new THREE.Mesh(mergeGeometries(parts), roomPaint());
     this.menu = menu();
     group.add(this.set, this.menu);
+    this.lights = new StageLights(group);
   }
 
   // Kalles fra leker.js. palms er håndflatene, og head er hodet.
   update(delta, palms, head) {
     this.wait -= delta;
+    this.cheer -= delta;
+    this.beat.update();
     const { toys } = this;
     // Fra stua er maten på disken for liten til å ses. bakvegg.js styrer visible, så dette går på laget.
     const near = head.x > WALL - 0.1;
     for (const t of toys.toys) if (t.home) t.mesh.layers.mask = near || t.at.x < WALL + 0.1 ? 1 : 0;
     this.menu.layers.mask = near ? 1 : 0;
+    this.lights.update(delta, this.beat.on ? this.beat.step : null, near);
     for (const [side, palm] of Object.entries(palms)) {
       const t = toys.held[side];
       tip.copy(palm);
       if (t?.stick) tip.add(ahead.set(0, 0, REACH).applyQuaternion(t.mesh.quaternion));
       this.strike(side, tip, delta, side);
+      if (t?.plays === 'gitar') this.strings(side, t, palms, delta);
+      else if (t?.plays === 'riste') this.shake(side, t, delta);
     }
     for (const t of toys.toys) if (!t.rest && !toys.holder(t)) this.strike(t.i, t.at, delta); else delete this.last[t.i];
     this.eat(head);
@@ -233,9 +204,8 @@ export class Corners {
 
   // Tromma du ser på når du er på skjerm. Du kan slå med tom hånd eller med en stikke.
   aimed(head, ray, held) {
-    if (held && !held.stick) return null;
     const off = (d) => ray.distanceToPoint(mouth.set(d.x, d.y, d.z));
-    return DRUMS.map((d, i) => ({ ...d, i })).filter((d) => off(d) < d.r && mouth.distanceTo(head) < SEES).sort((a, b) => off(a) - off(b))[0] ?? null;
+    return DRUMS.map((d, i) => ({ ...d, i })).filter((d) => !d.held && (!held || held.stick || d.button) && off(d) < d.r && mouth.distanceTo(head) < SEES).sort((a, b) => off(a) - off(b))[0] ?? null;
   }
 
   // Går punktet ned gjennom skinnet, er det et slag.
@@ -244,19 +214,84 @@ export class Corners {
     this.last[who] = { x: at.x, y: at.y, z: at.z };
     if (!was) return;
     const fast = (was.y - at.y) / Math.max(delta, 0.001);
-    if (fast < QUICK || fast > 30) return;
-    const i = DRUMS.findIndex((d) => was.y > d.y && at.y <= d.y + 0.004 && Math.hypot(at.x - d.x, at.z - d.z) < d.r + 0.03);
+    if (fast < SOFT || fast > 30) return;
+    const over = (d) => (d.half ? Math.abs(at.x - d.x) < d.half[0] + 0.02 && Math.abs(at.z - d.z) < d.half[1] : Math.hypot(at.x - d.x, at.z - d.z) < d.r + 0.03);
+    const i = DRUMS.findIndex((d) => !d.held && was.y > d.y && at.y <= d.y + 0.004 && (d.soft || fast > QUICK) && over(d));
     if (i < 0) return;
-    this.hit(i, Math.min(1, 0.3 + fast / 5), true);
+    this.hit(i, Math.min(1, (DRUMS[i].soft ? 0.5 : 0.3) + fast / 5), true);
     if (side) this.game.shudder?.(0.35 + 0.1 * Math.min(4, fast), 45, side);
   }
 
-  hit(i, force, mine = false) {
+  // Den andre hånda går over strengene. t er gitaren, og side hånda som holder i halsen.
+  strings(side, t, palms, delta) {
+    const left = side === 'L' ? 1 : 0;
+    if ((t.eaten ?? 0) !== left) { t.eaten = left; this.toys.net.touch(t); }
+    const hand = palms[side === 'L' ? 'R' : 'L'];
+    const was = this.pick[side];
+    if (!hand) { this.pick[side] = null; return; }
+    over.copy(hand).sub(t.at).applyQuaternion(t.mesh.quaternion.clone().invert());
+    if (left) over.x = -over.x;
+    this.pick[side] = { y: over.y };
+    if (!was || Math.abs(over.x - STRINGS) > 0.2 || Math.abs(over.z) > 0.2 || Math.sign(was.y) === Math.sign(over.y)) return;
+    const fast = Math.abs(over.y - was.y) / Math.max(delta, 0.001);
+    if (fast < STRUM || fast > 30) return;
+    this.play(t, Math.min(1, 0.45 + fast / 5));
+    this.game.shudder?.(0.4, 60, side === 'L' ? 'R' : 'L');
+  }
+
+  // Et rytmeegg lyder når det snur.
+  shake(side, t, delta) {
+    const was = this.swing[side];
+    const speed = was ? t.at.clone().sub(was.at).divideScalar(Math.max(delta, 0.001)) : new THREE.Vector3();
+    const top = Math.max(speed.length(), (was?.top ?? 0) * Math.exp(-delta * 9));
+    this.swing[side] = { at: t.at.clone(), speed, top };
+    if (!was || was.top < SHAKE || was.top > 30 || speed.dot(was.speed) > 0 || was.speed.lengthSq() < 0.01) return;
+    this.swing[side].top = 0;
+    this.play(t, Math.min(1, 0.25 + was.top / 5));
+    this.game.shudder?.(0.25, 30, side);
+  }
+
+  // Spiller på noe du holder.
+  play(t, force) { this.hit(indexOf(t.plays), force, true, t); }
+
+  hit(i, force, mine = false, t = null) {
     const d = DRUMS[i];
     if (!d || !(force >= 0 && force <= 1)) return;
-    drum(this.game.sound, this.group.localToWorld(mouth.set(d.x, d.y, d.z)).toArray(), d.kind, force);
+    const { game } = this;
+    const { sound } = game;
+    // Det som holdes, lyder der det er. Hører vi en venn spille, er det den vennen holder.
+    const held = d.held && (t ?? this.toys.toys.find((o) => o.plays === d.kind && o.seat !== undefined) ?? this.toys.toys.find((o) => o.plays === d.kind));
+    const spot = held ? held.at : mouth.set(d.x, d.y, d.z);
+    const at = this.group.localToWorld(over.copy(spot)).toArray();
+    if (d.kind === 'takt') force = this.turn(mine ? !this.beat.on : force > 0.5) ? 1 : 0.2;
+    else if (d.kind === 'jubel') { if (this.cheer > 0) return; this.applaud(at); }
+    else if (d.kind === 'tangent') key(sound, at, d.note, force);
+    else if (d.kind === 'banan') banana(sound, at, d.note, force);
+    else if (d.kind === 'gitar') strum(sound, at, this.beat.chord ?? Math.floor(this.strums++ / 4), force); // fire slag på hver akkord
+    else drum(sound, at, d.kind, force);
     if (mine) this.toys.net.struck(i, force);
-    if (!this.game.inVR) this.game.marks?.mark('treff', this.group.localToWorld(mouth.set(d.x, d.y + 0.03, d.z)).clone(), { big: 0.7 }); // slaget synes også
+    if (!game.inVR && !held) game.marks?.mark('treff', this.group.localToWorld(mouth.set(d.x, d.y + 0.03, d.z)).clone(), { big: 0.7 }); // slaget synes også
+  }
+
+  // Slår trommene og bassen på eller av, og svarer med om de er på.
+  turn(on) {
+    const { sound } = this.game;
+    sound?.once('knapp');
+    if (on) this.beat.start(sound, this.group.localToWorld(mouth.set(...SPEAKER)).toArray()); else this.beat.stop();
+    return on;
+  }
+
+  applaud(at) {
+    this.cheer = CHEERS;
+    const { sound, sparks } = this.game;
+    sound?.from('jubel', at, { level: 0.9, reach: 7 });
+    for (const s of [-1, 1]) {
+      const from = this.group.localToWorld(new THREE.Vector3(STAGE.x + 1.1, STAGE.high + 0.9, STAGE.z + s * 1.6));
+      sparks?.burst(26, 0, (d) => {
+        d.at.copy(from);
+        d.speed.set(Math.random() - 0.5, 0.5 + Math.random(), Math.random() - 0.5).multiplyScalar(4.5);
+      });
+    }
   }
 
   // Maten du holder foran munnen, blir spist, og mikrofonen gjør at du synger. På skjerm er det et klikk.
@@ -271,6 +306,7 @@ export class Corners {
   // Svarer om dette er noe man kan bruke. Etter tre biter ligger det en ny på disken.
   use(t, side = 'R') {
     const { game, toys } = this;
+    if (t.plays) { this.play(t, 0.8); return true; }
     if (!t.food && t.voice !== 'mik') return false;
     if (this.wait > 0) return true;
     if (t.voice === 'mik') {
@@ -296,50 +332,11 @@ export class Corners {
   }
 
   dispose() {
+    this.beat.stop();
+    this.lights.dispose();
     this.set.geometry.dispose();
     this.menu.geometry.dispose();
     this.menu.material.map.dispose();
     this.menu.material.dispose();
   }
-}
-
-// --- Lyden, laget her og nå ---
-
-function tone(sound, at, { type = 'sine', from, to, long, level }) {
-  const { context } = sound ?? {};
-  if (!context || context.state === 'closed') return;
-  const now = context.currentTime;
-  const [note, gain, panner] = [new OscillatorNode(context, { type, frequency: from }), new GainNode(context, { gain: level }), sound.way(at, 6)];
-  note.frequency.exponentialRampToValueAtTime(to, now + long * 0.6);
-  gain.gain.exponentialRampToValueAtTime(0.0008, now + long);
-  note.connect(gain).connect(panner);
-  note.start(now);
-  note.stop(now + long + 0.02);
-  note.onended = () => panner.disconnect();
-}
-
-let hiss = null;
-function noise(sound, at, { type, pitch, long, level }) {
-  const { context } = sound ?? {};
-  if (!context || context.state === 'closed') return;
-  if (hiss?.sampleRate !== context.sampleRate) {
-    hiss = new AudioBuffer({ length: context.sampleRate, sampleRate: context.sampleRate });
-    const data = hiss.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  }
-  const now = context.currentTime;
-  const [source, filter, gain, panner] = [new AudioBufferSourceNode(context, { buffer: hiss, loop: true }), new BiquadFilterNode(context, { type, frequency: pitch, Q: 0.7 }), new GainNode(context, { gain: level }), sound.way(at, 6)];
-  gain.gain.exponentialRampToValueAtTime(0.0008, now + long);
-  source.connect(filter).connect(gain).connect(panner);
-  source.start(now, Math.random() * 0.5);
-  source.stop(now + long + 0.02);
-  source.onended = () => panner.disconnect();
-}
-
-function drum(sound, at, kind, force) {
-  if (kind === 'stor') { tone(sound, at, { from: 130, to: 44, long: 0.42, level: 1.3 * force }); noise(sound, at, { type: 'lowpass', pitch: 900, long: 0.05, level: 0.4 * force }); }
-  if (kind === 'skarp') { tone(sound, at, { type: 'triangle', from: 240, to: 160, long: 0.14, level: 0.5 * force }); noise(sound, at, { type: 'highpass', pitch: 1500, long: 0.2, level: 0.6 * force }); }
-  if (kind === 'dyp') tone(sound, at, { from: 170, to: 80, long: 0.4, level: 1.1 * force });
-  if (kind === 'fat') { noise(sound, at, { type: 'highpass', pitch: 5500, long: 1.1, level: 0.42 * force }); tone(sound, at, { type: 'square', from: 3300, to: 3100, long: 0.25, level: 0.03 * force }); }
-  if (kind === 'bjelle') { tone(sound, at, { from: 2100, to: 2096, long: 1.2, level: 0.4 * force }); tone(sound, at, { from: 5650, to: 5640, long: 0.5, level: 0.13 * force }); }
 }

@@ -6,6 +6,7 @@ import * as look from './flater.js';
 import { CELL, LOBBY } from './bane.js';
 import { route } from './etterlatt.js';
 import { tell, telling } from './fortell.js';
+import { isOpen } from './laaser.js';
 import { freeMango } from './lagret.js';
 import { mouse, plate, pressed } from './plate.js';
 import { CAGE, TOUR, WAKE } from './plantegning.js';
@@ -109,7 +110,7 @@ export class MangoCage {
     this.build();
     this.makeField();
     // Stopp som ligger utenfor lobbyen slik den er nå, hoppes over.
-    this.tour = TOUR.map((t) => ({ name: t.name, at: this.spot(t.x, t.z), see: this.spot(t.se[0], t.se[2], t.se[1]) })).filter(({ at }) => quest.bane.floorAt(Math.floor(at.x / CELL), Math.floor(at.z / CELL)) === LOBBY);
+    this.tour = TOUR.filter((t) => t.name !== 'garderobe' || isOpen('garderobe')).map((t) => ({ name: t.name, at: this.spot(t.x, t.z), see: this.spot(t.se[0], t.se[2], t.se[1]) })).filter(({ at }) => quest.bane.floorAt(Math.floor(at.x / CELL), Math.floor(at.z / CELL)) === LOBBY);
     this.door = lobby.gate.localToWorld(V(0, HEIGHT, 0.45));
     this.before = lobby.gate.localToWorld(V(0, HEIGHT, BEFORE));
     this.unmouse = mouse(game);

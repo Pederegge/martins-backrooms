@@ -49,7 +49,7 @@ const SPOTS = { krone: ['Above the trees', 'Finish the story. Then climb the gia
 const ROOMS = { 'martins-kart': 'Yellow rooms', havet: 'The sea', bum: 'Crooked houses', ruinbyen: 'Ruined city', oya: 'The island', romskip: 'The spaceship', tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter', kjokken: 'The giant kitchen', takene: 'The rooftops', maane: 'The moon' };
 const ANIMALS = { kapybara: ['Capybara', 'Pet one by the lagoon.'], skilpadde: ['Turtle', 'Pet one on the sand.'], frosk: ['Frog', 'Sneak up on one by the water.'], noodle: ['Noodle', 'Pet him when he swims by.'] };
 // Bildene av spillene er tatt inne i dem.
-const GAMES = Object.entries(LOCKS).filter(([key]) => key !== 'krone').map(([key, { name, hint }]) => ({ id: `spill-${key}`, name, hint: `${hint}.`, lock: key, wide: true, of: 1, have: () => Number(earned(key)) }));
+const GAMES = Object.entries(LOCKS).filter(([key]) => !['krone', 'garderobe'].includes(key)).map(([key, { name, hint }]) => ({ id: `spill-${key}`, name, hint: `${hint}.`, lock: key, wide: true, of: 1, have: () => Number(earned(key)) }));
 const POWERS = Object.entries(SKILLS).map(([id, s]) => once(`evne-${id}`, s.name, 'Find its card. Then use it.'));
 
 // Vennene som er i historien. Momo er på vei ut, og er derfor ikke med.
