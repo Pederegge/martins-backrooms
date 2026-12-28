@@ -27,7 +27,8 @@ const TESTS = {
   'ut av døra en gang til: du ser Kiki bli tatt': async (s) => {
     await s.run(15, { until: 'game.starts?.open' }); await s.pick('GO TO LOBBY'); await s.run(60, { until: '!game.trip && !game.quest.finale && game.quest.way' }); await s.ev(() => { const { way } = T.game.quest; if (way.home) way.home.over = true; });
     await listen(s); await toDoor(s); if (D) await s.shot(`${D}/doera.png`); const r = await info(s), said = await s.ev(() => SAID);
-    return [r.kiki && said.includes('“Kiki!”'), { ...r, said }];
+    const flower = await s.ev(() => Boolean(T.game.quest.traces?.traces.some((t) => t.kind === 'flower' && t.memory)));
+    return [r.kiki && flower && said.includes('“Kiki!”'), { ...r, flower, said }];
   },
   'tingene til vennene er med etter Continue': async (s) => {
     await s.run(15, { until: 'game.starts?.open' }); await s.pick('CONTINUE'); await s.run(30, { until: "game.bane.key === 'kopiene' && !game.trip && !game.quest.finale && game.quest.chapter?.rooms?.[0]?.bos?.[0]?.ape" });
