@@ -75,9 +75,10 @@ export class ScreenKeys {
     document.body.classList.toggle('still', !game.running || Boolean(game.light || game.starts));
     this.show('full', document.fullscreenElement ? 'small' : 'full', document.fullscreenElement ? 'Exit full screen' : 'Full screen');
     this.show('sound', muted() ? 'hush' : 'sound', muted() ? 'Game sound: off' : 'Game sound: on', muted());
-    const talks = Boolean(voice.able && voice.on);
+    const deaf = Boolean(voice.able && voice.on && voice.problem); // nettleseren gir oss ikke mikrofonen, så ingen hører deg
+    const talks = Boolean(voice.able && voice.on && !deaf);
     this.voice.hidden = !(game.running && !room.alone && (voice.able || this.asks));
-    this.show('voice', talks ? 'mic' : 'nomic', talks ? 'Voice chat: on' : 'Voice chat: off', !talks);
+    this.show('voice', talks ? 'mic' : 'nomic', talks ? 'Voice chat: on' : deaf ? 'Voice chat: no microphone' : 'Voice chat: off', !talks);
   }
 
   show(id, icon, words, off = false) {
