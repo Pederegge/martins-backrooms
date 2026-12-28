@@ -1,0 +1,76 @@
+// Lysende rammer til butikken og poengene i lobbyen: mørkt metall med lyslister, og skjær på veggen bak.
+// Lyset er malt på, så en ramme koster to tegnekall og ingenting å regne ut.
+import * as THREE from 'three';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+
+export const METAL = '#141b22';
+export const ICE = '#54e4ff';
+export const SUN = '#ffc94d';
+
+// En form med én farge, klar til å slås sammen med andre.
+export function tinted(g, colour) {
+  const { r, g: green, b } = new THREE.Color(colour);
+  const n = g.attributes.position.count;
+  const c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.set([r, green, b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  return g.index ? g.toNonIndexed() : g;
+}
+export const bar = (w, h, d, x, y, z, colour) => tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), colour);
+export const lights = (parts) => new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }));
+
+// Skjæret på veggen rundt noe som lyser. wide og high er målene på det som lyser.
+export function halo(wide, high, colour, much = 0.6, reach = 0.6) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide + 2 * reach, high + 2 * reach), new THREE.ShaderMaterial({
+    uniforms: { uHalf: { value: new THREE.Vector2(wide / 2, high / 2) }, uTint: { value: new THREE.Color(colour).multiplyScalar(much) }, uReach: { value: reach } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec2 uHalf; uniform vec3 uTint; uniform float uReach; varying vec2 vAt; void main() { float far = max(1.0 - length(max(abs(vAt) - uHalf, 0.0)) / uReach, 0.0); gl_FragColor = vec4(uTint * far * far, 1.0); }',
+  }));
+  mesh.position.z = 0.03;
+  return mesh;
+}
+
+// Rammen rundt en tavle som henger out fra veggen, med midten i null: metall bak, en lyslist rundt, og sterkere hjørner.
+export function framed(wide, high, out, colour) {
+  const root = new THREE.Group();
+  const [w, h] = [wide / 2 + 0.028, high / 2 + 0.028];
+  const parts = [bar(wide + 0.1, high + 0.1, 0.06, 0, 0, out - 0.035, METAL)];
+  for (const s of [-1, 1]) {
+    parts.push(bar(2 * w, 0.01, 0.012, 0, s * h, out, colour), bar(0.01, 2 * h, 0.012, s * w, 0, out, colour));
+    for (const t of [-1, 1]) parts.push(bar(0.16, 0.022, 0.018, s * (w - 0.075), t * h, out + 0.002, '#e9fbff'), bar(0.022, 0.16, 0.018, s * w, t * (h - 0.075), out + 0.002, '#e9fbff'));
+  }
+  root.add(lights(parts), halo(wide + 0.1, high + 0.1, colour));
+  return root;
+}
+
+// Bakgrunnen på tavlene: mørkt glass som er lysere øverst, med et svakt rutenett.
+export function glass(pen, w, h, tint = '84, 228, 255') {
+  pen.globalAlpha = 1;
+  const down = pen.createLinearGradient(0, 0, 0, h);
+  down.addColorStop(0, '#0d2431');
+  down.addColorStop(0.45, '#07121b');
+  down.addColorStop(1, '#040a10');
+  pen.fillStyle = down;
+  pen.fillRect(0, 0, w, h);
+  pen.fillStyle = `rgba(${tint}, .045)`;
+  for (let y = 0; y < h; y += 40) pen.fillRect(0, y, w, 1.5);
+  for (let x = 0; x < w; x += 40) pen.fillRect(x, 0, 1.5, h);
+}
+
+// Lyslister høyt på veggene, med lys som faller nedover veggen. Hver er [x, z, lengden, veien den ser], som i wall() i lobby.js.
+export function ledges(list, y, out, colour, much = 0.17, fall = 1.7) {
+  const root = new THREE.Group();
+  const place = (g, [x, z, , turn]) => g.rotateY(turn).translate(x, 0, z);
+  root.add(lights(list.flatMap((at) => [place(bar(at[2], 0.05, 0.05, 0, y + 0.035, out + 0.02, METAL), at), place(bar(at[2], 0.016, 0.03, 0, y, out + 0.025, '#c9f6ff'), at)])));
+  const wash = list.map((at) => {
+    const g = tinted(new THREE.PlaneGeometry(at[2], fall, 24, 6).translate(0, y - fall / 2, out + 0.012), colour);
+    const { position: p, color: c } = g.attributes;
+    for (let i = 0; i < p.count; i++) { const k = much * (1 - (y - p.getY(i)) / fall) ** 2 * Math.min(1, (at[2] / 2 - Math.abs(p.getX(i))) / 0.8); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
+    return place(g, at);
+  });
+  root.add(new THREE.Mesh(mergeGeometries(wash), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
+  return root;
+}
