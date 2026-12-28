@@ -153,7 +153,7 @@ export class Encore {
   go(more) {
     const { game } = this;
     this.over = true;
-    this.hint.mesh.visible = false;
+    if (this.hint) this.hint.mesh.visible = false;
     this.chapter.empty();
     askAll([]); // vennene blir tatt
     cageMango(); // og Mango sitter i buret igjen, og du ser Kiki bli tatt
