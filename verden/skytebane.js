@@ -1,18 +1,18 @@
 // Skytebanen i kokosnøttmodusen: en lysning i jungelen med blinker på alle avstander, og alle skyte- og kastevåpnene i spillet på rekke. Ingenting går tomt, og det er ingen klokke.
 // Våpnene er de samme som i Gun Ape PvP, så kapittelet bygger på Duel i gullape.js. Banen heter skyting i duellbaner.js.
-// Man kommer hit fra valget ved portalen, eller ved å treffe skiltet på dekket i kokos.js.
+// Man kommer hit fra valget ved portalen.
 import * as THREE from 'three';
 import { LOADS } from '../monstre/ladninger.js';
 import { passes } from '../monstre/blaster.js';
 import { build } from './duellbaner.js';
 import { Duel } from './gullape.js';
-import { GOLD, Pickups, Sign, lightAt, lit } from './duellting.js';
+import { GOLD, Pickups, lightAt, lit } from './duellting.js';
 import { DUEL as D } from './lett.js';
+import { number } from './kokos.js';
 import { Pile } from './ruinlys.js';
 import { Endless, SandNet } from './sandkasse.js';
 import * as style from './tavlestil.js';
 import { DIM, ON, write } from './teknikk.js';
-import { put } from './valg.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
@@ -24,7 +24,7 @@ const [DOWN, UP] = [1.5, 0.45];    // sekunder en truffet blink ligger, og så l
 const LEFT = { vr: 'LEFT TRIGGER', screen: 'CLICK' };
 const RIGHT = { vr: 'RIGHT TRIGGER', screen: 'E' };
 const THROW = { vr: 'HOLD RIGHT TRIGGER. LET GO', screen: 'E' };
-const WEAPONS = [
+export const WEAPONS = [
   { kind: 'syre', load: 'syre', name: 'ACID', how: LEFT, tip: 'LEAVES A PUDDLE' },
   { kind: 'strom', load: 'strom', name: 'SHOCK', how: LEFT, tip: 'JUMPS TO THE NEXT ONE' },
   { kind: 'ild', load: 'ild', name: 'FIRE', how: LEFT, tip: 'KEEPS BURNING' },
@@ -35,7 +35,7 @@ const WEAPONS = [
   { kind: 'bow', hold: 'arrows', name: 'BOW', how: { vr: 'GRAB THE STRING. PULL. LET GO', screen: 'HOLD CLICK. LET GO' }, tip: 'PULL FAR, SHOOT FAR' },
   { kind: 'bazooka', hold: 'rockets', name: 'BAZOOKA', how: RIGHT, tip: 'STAND BACK!' },
 ];
-const ROW = { x: 33, z: 41.6, apart: 1.55, high: 0.5 };
+export const ROW = { x: 33, z: 41.6, apart: 1.55, high: 0.5 };
 const tableAt = (i) => ({ x: ROW.x + (i - (WEAPONS.length - 1) / 2) * ROW.apart, z: ROW.z });
 
 // Blinkene: stedet, og hvor langt til siden de glir. De bak stokken står på høyere stolper.
@@ -49,12 +49,15 @@ export async function map() {
 }
 
 // Skiven er malt i ringer og står på en stolpe. Origo er midt i skiven, og foten er så langt ned.
-function disc(foot, moving) {
+// I mesterskapet står det på den hva den er verdt, og fargen sier det samme.
+const PAINT = { 10: [2.2, 0.26, 0.14], 20: [0.25, 0.75, 1.9], 30: [2.6, 1.5, 0.2] };
+function disc(foot, moving, worth) {
   const pile = new Pile();
   const put = (z) => new THREE.Matrix4().makeTranslation(0, 0, z);
   pile.add(new THREE.CylinderGeometry(R + 0.04, R + 0.04, 0.07, 28).rotateX(Math.PI / 2), put(-0.04), [0.55, 0.36, 0.2], 0.5);
-  const paint = moving ? [0.25, 0.75, 1.9] : [2.2, 0.26, 0.14];
+  const paint = PAINT[worth || (moving ? 20 : 10)];
   [paint, [2, 1.8, 1.45], paint, [2.5, 1.6, 0.25]].forEach((tint, i) => pile.add(new THREE.CircleGeometry(R * (1 - i / 4), 28), put(i * 0.006), tint, 0.5));
+  if (worth) number(pile, worth, 0.085, 0.03);
   pile.rod([0, -foot, -0.1], [0, -0.1, -0.1], 0.05, [0.75, 0.55, 0.36], 7);
   return pile.geometry();
 }
@@ -63,10 +66,10 @@ function disc(foot, moving) {
 class Dummy {
   constructor(range, [x, z, slide = 0], i) {
     const foot = z < 29 ? 1.75 : 1.2;
-    Object.assign(this, { range, id: `blink${i}`, dummy: true, home: x, slide, foot, floor: range.floor(x, z), fell: 0, clock: i * 1.7, safe: false, gold: false, speed: V(0, 0, 0) });
+    Object.assign(this, { range, id: `blink${i}`, dummy: true, home: x, slide, still: slide, worth: z > 30 ? 10 : z > 21 ? 20 : 30, foot, floor: range.floor(x, z), fell: 0, clock: i * 1.7, safe: false, gold: false, speed: V(0, 0, 0) });
     this.at = { x, y: this.floor, z };
     this.chest = V(x, this.floor + foot, z);
-    this.mesh = new THREE.Mesh(disc(foot, slide > 0), range.paint);
+    this.mesh = new THREE.Mesh(disc(foot, slide > 0, range.numbered && this.worth), range.paint);
     this.mesh.rotation.order = 'YXZ';
     range.group.add(this.mesh);
   }
@@ -93,7 +96,7 @@ class Dummy {
   }
 }
 
-class RangeNet extends SandNet {
+export class RangeNet extends SandNet {
   // Lekeboksen finnes ikke her, så det bare den bruker, hopper vi over.
   heard(d, seat, pal) { if (!['leke', 'vekk', 'rydd', 'fest', 'valg', 'dyr', 'felt', 'dyrene', 'tatt'].includes(d.a)) super.heard(d, seat, pal); }
 }
@@ -106,8 +109,7 @@ export class Range extends Duel {
     const eye = V(ROW.x, 0, 46);
     const place = (x, z, up) => V(x, this.floor(x, z) + up, z);
     this.sign.put(place(24.5, 41.4, 2.2), eye);
-    this.board.put(place(41.4, 41.6, 1.7), eye);
-    this.turns();
+    Object.assign(this.board, { want: 0, shown: 0 }); // her er det ingen baner å velge mellom
     this.fill();
   }
 
@@ -116,6 +118,12 @@ export class Range extends Duel {
   get theme() { return 'kokos'; }
 
   get many() { return 0; }
+
+  get onward() { return {}; } // det er bare i Sandbox man går videre herfra
+
+  get harmless() { return true; }
+
+  get numbered() { return false; } // om det står på blinkene hva de er verdt
 
   rules(how) { return new Endless(this, how); }
 
@@ -167,15 +175,6 @@ export class Range extends Duel {
     geometry.setIndex(index);
     this.labels = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map }));
     this.group.add(this.labels);
-  }
-
-  // Skiltet tilbake til kastingen.
-  turns() {
-    const { pen, map } = this.board;
-    pen.fillStyle = '#0b0d0e';
-    pen.fillRect(0, 0, 576, 576);
-    for (const [words, y, size, colour] of [['COCONUT', 150, 100, GOLD], ['THROW', 256, 100, GOLD], ['SHOOT ME', 400, 70, ON], ['TO GO THERE', 480, 52, DIM]]) write(pen, words, 288, y, size, colour, { align: 'center', weight: 900 });
-    map.needsUpdate = true;
   }
 
   // Alt er alltid fullt.
@@ -255,9 +254,7 @@ export class Range extends Duel {
   }
 
   impact(bolt, from, wall) {
-    const { board, game } = this;
-    const s = board.root.position;
-    if (bolt.mine && Math.abs(bolt.at.y - s.y) < 0.75 && passes(from, bolt.at, V(s.x, bolt.at.y, s.z)) < 0.7) { this.goBack(); return true; }
+    const { game } = this;
     const was = this.hits;
     const stops = super.impact(bolt, from, wall);
     if (!stops || !bolt.mine) return stops;
@@ -272,15 +269,6 @@ export class Range extends Duel {
       if (next) { game.charges.leap(bolt.at, next.chest); this.land(next, 'you', 'pistol', bolt.at); }
     }
     return stops;
-  }
-
-  goBack() {
-    const { game, board } = this;
-    if (game.trip) return;
-    put('kokos', 'play', undefined); // ellers ville RESTART på kastedekket sendt deg hit igjen
-    board.hit = 1;
-    game.sound.from('metall', board.position.toArray(), { level: 0.9, rate: 1.1, reach: 9 });
-    game.startTrip('kart', { ...this.home, to: 'kokos', ground: 'kast', turn: 0 });
   }
 
   // --- Hvert bilde ---
@@ -300,17 +288,17 @@ export class Range extends Duel {
     const seen = [weapon.name, game.inVR, this.hits, this.streak].join();
     if (seen === sign.seen) return;
     sign.seen = seen;
-    const pen = sign.frame();
-    const line = (words, y, size, colour) => write(pen, words, 512, y, size, colour, { align: 'center', weight: 900 });
-    line(weapon.name, 100, Math.min(124, 1500 / weapon.name.length), GOLD);
-    line(weapon.how[game.inVR ? 'vr' : 'screen'], 218, 52, ON);
-    line(weapon.tip, 290, 42, '#7fd8ff');
-    for (const [i, [name, value]] of [['HITS', this.hits], ['IN A ROW', this.streak], ['BEST ROW', this.best], ['FARTHEST', `${this.far} M`]].entries()) {
-      const x = 136 + i * 250;
-      write(pen, name, x, 396, 36, DIM, { align: 'center', weight: 800 });
-      write(pen, String(value), x, 480, 84, ON, { align: 'center', weight: 900 });
-    }
-    sign.map.needsUpdate = true;
+    sign.paint((pen) => {
+      style.headline(pen, weapon.name, 512, 92, Math.min(118, 1500 / weapon.name.length), style.SUN, { room: 960 });
+      style.write(pen, weapon.how[game.inVR ? 'vr' : 'screen'], 512, 204, 50, style.PALE, { align: 'center', weight: 900, room: 960 });
+      style.write(pen, weapon.tip, 512, 278, 42, style.ICE, { align: 'center', room: 960 });
+      for (const [i, [name, value]] of [['HITS', this.hits], ['IN A ROW', this.streak], ['BEST ROW', this.best], ['FARTHEST', `${this.far} M`]].entries()) {
+        style.panel(pen, 34 + i * 242, 340, 230, 200);
+        style.write(pen, name, 149 + i * 242, 382, 32, style.SOFT, { align: 'center', room: 210 });
+        style.write(pen, String(value), 149 + i * 242, 464, 88, style.SUN, { align: 'center', weight: 900, room: 210 });
+      }
+      return true;
+    });
   }
 
   get lines() { return [this.weapon.name.split(' ')[0], `${this.hits} hits`]; }
@@ -325,19 +313,3 @@ export class Range extends Duel {
     super.leave();
   }
 }
-
-// Skiltet på kastedekket. Treffer du det med en kokosnøtt, kommer du hit.
-export class RangeSign extends Sign {
-  constructor(group, at, eye) {
-    super(group, { size: [1.9, 1.07], dots: [1024, 576] });
-    this.paint((pen) => {
-      style.headline(pen, 'GUN RANGE', 512, 140, 150, style.SUN, { room: 940 });
-      style.write(pen, 'TRY ALL THE WEAPONS', 512, 276, 60, style.ICE, { align: 'center', room: 940 });
-      style.button(pen, 'HIT ME TO GO', 172, 376, 680, 112);
-      return true;
-    });
-    this.put(at, eye);
-    this.radius = 0.8;
-  }
-}
-

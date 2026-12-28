@@ -68,6 +68,7 @@ export const ROUNDS = {
   bossjakt: (r) => ({ counts: { boss: r.beaten }, points: 5 * r.beaten }),
   duell: (r) => ({ counts: { dunk: r.bonks }, points: 4 + (r.score ?? 0) }),
   kokos: (r) => ({ counts: { treff: r.hits }, points: 3 + Math.round((r.hits ?? 0) / 2) }),
+  mester: (r) => ({ counts: { treff: r.hits }, points: 5 + Math.round((r.hits ?? 0) / 2) }),
   tennis: (r) => ({ counts: { tv: 1 }, points: 3 + 4 * (r.wins ?? 0) }),
   brawl: (r) => ({ counts: { tv: 1 }, points: 3 + 4 * (r.wins ?? 0) }),
   ting: () => ({ counts: { ting: 1 }, points: 8 }),

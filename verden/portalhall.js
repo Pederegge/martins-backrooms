@@ -17,6 +17,7 @@ import { opening, pool } from './portaler.js';
 import { roomsOpen } from './rom.js';
 import { roll } from './smaatt.js';
 import { LISTS, latestRound, topOf } from './toppliste.js';
+import { pick } from './valg.js';
 
 const LIGHT = [0.42, 0.44, 0.42];
 const [HOLE, TALL] = [0.83, 1.96];      // halve bredden av åpningen, og høyden
@@ -189,7 +190,7 @@ export class Gates {
     if (this.wait < 0) {
       this.wait = 0.5;
       const seen = this.stamp();
-      if (this.seen !== seen || this.stale) this.draw();
+      if (this.seen !== seen || this.stale || this.play !== pick('kokos', 'play')) this.draw();
     }
     let turned = false;
     for (const g of gates) {
@@ -269,6 +270,7 @@ export class Gates {
 
   draw() {
     this.stale = false;
+    this.play = pick('kokos', 'play');
     this.seen = this.stamp();
     this.gates.forEach((g, i) => this.drawGate(g, ...this.tile(i)));
     if (this.panel?.gate) this.panel.draw();
@@ -314,9 +316,10 @@ export class Gates {
   drawScores({ key, css }, w, h) {
     const { pen } = this;
     if (key === 'sandbox') { this.drawIdeas(css, w, h); return; }
-    const list = LISTS[key];
-    const rows = topOf(key);
-    const latest = latestRound(key);
+    const name = key === 'kokos' && this.play === 'cup' ? 'mester' : key; // mesterskapet har sin egen liste
+    const list = LISTS[name];
+    const rows = topOf(name);
+    const latest = latestRound(name);
     words(pen, 'HIGH SCORE', w / 2, 38, 46, css, { align: 'center' });
     let top = 72;
     for (let i = 0; i < 3; i++) {
