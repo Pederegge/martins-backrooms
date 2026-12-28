@@ -6,7 +6,8 @@ import { write } from './teknikk.js';
 const [WIDE, HIGH] = [1024, 108]; // punkter
 const MOST = 5;                   // så mange får plass
 const [GOLD, YOU, PLAIN] = ['#ffc94d', '#7dffb8', '#f1ead9'];
-const [FAR, UP, BIG] = [1.5, 0.52, 1.2]; // i brillene: meter foran deg, meter over øynene og bredden i meter
+const [FAR, UP, BIG] = [1.5, 0.26, 1.2]; // i brillene: meter foran deg, radianer over blikket og bredden i meter
+const [LEVEL, DOWN] = [0.12, 0.75];      // ser du mer ned enn dette, kommer den etter ned, men aldri lenger enn hit
 const LOOSE = 0.22;               // så mye kan du snu deg før den kommer etter, i radianer
 const V = (...a) => new THREE.Vector3(...a);
 
@@ -64,12 +65,17 @@ export class Standing {
       return;
     }
     const now = Math.atan2(forward.x, forward.z);
+    const first = this.turn === null;
     this.turn ??= now;
     const off = Math.atan2(Math.sin(now - this.turn), Math.cos(now - this.turn));
     const over = Math.abs(off) - LOOSE;
     if (over > 0) this.turn += Math.sign(off) * over * (1 - Math.exp(-delta * 7));
     mesh.scale.setScalar(BIG);
-    mesh.position.copy(head).add(V(Math.sin(this.turn) * FAR, UP, Math.cos(this.turn) * FAR));
+    // Ser du ned på hendene, ville den ellers vært over kanten av bildet.
+    const down = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(forward.y / forward.length(), -1, 1)) + LEVEL, -DOWN, 0);
+    this.tip = first ? down : THREE.MathUtils.damp(this.tip, down, 4, delta);
+    const lift = UP + this.tip;
+    mesh.position.copy(head).add(V(Math.sin(this.turn) * Math.cos(lift), Math.sin(lift), Math.cos(this.turn) * Math.cos(lift)).multiplyScalar(FAR));
     mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(head, mesh.position, V(0, 1, 0)));
   }
 

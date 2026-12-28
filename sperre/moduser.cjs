@@ -28,6 +28,8 @@ go({ vr: true, seed: 9 }, async (s, L) => {
   for (const [i, navn] of names.entries()) {
     if (i % of !== part) continue;
     if (await s.ev(() => T.game.bane.key) !== 'martins-kart') await lobby();
+    // Fikk roboten poeng i modusen før, telles de opp i mørket før lobbyen vises, se regnskap.js. Portalen svarer først når det er ferdig.
+    for (let k = 0; k < 20 && await s.ev(() => !!T.game.trip || !!T.game.quest.finale); k++) await s.run(1);
     const near = (far) => s.ev(([i, far]) => {
       const g = T.game, gate = g.quest.gates.gates.find((q) => q.mode.name === document.querySelectorAll('#modes button')[i].firstChild.textContent);
       const p = gate.wall.clone().addScaledVector(gate.out, far);
