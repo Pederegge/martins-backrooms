@@ -136,7 +136,7 @@ export class City {
   premiere(dark = false) {
     this.film = false;
     this.world.gate.group.visible = this.boat.root.visible = true;
-    this.quest.finale = new GateFilm(this.game, this, { dark });
+    this.quest.finale = new PrisonFilm(this.game, this, { dark });
   }
 
   // Filmen er slutt, og du er tilbake der du var.

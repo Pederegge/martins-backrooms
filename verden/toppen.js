@@ -8,7 +8,6 @@ import * as THREE from 'three';
 import { tell, hush, telling } from './fortell.js';
 import { seenTaken } from './hentet.js';
 import { embrace, waves } from './leder.js';
-import { fetchReel } from './kino.js';
 import { ArriveFilm } from './kommer.js';
 import { FACING, MIDDLE as PLACE, seatOf } from './sitteplass.js';
 import { gap } from './smaatt.js';
@@ -277,7 +276,7 @@ export class Summit extends Raid {
 
   // De løper over brua og ned til bålet. Når de er nesten nede, kommer den.
   mat(delta) {
-    const down = this.mates.every((m) => m.id === KIKI || m.z > MAIN.z1 - 3);
+    const down = this.mates.every((m) => m.z > MAIN.z1 - 3);
     this.look(delta, { x: CALLS.x, y: HIGH + 1, z: CALLS.z });
     this.greet(CALLS);
     const kiki = this.who(KIKI);
@@ -301,8 +300,7 @@ export class Summit extends Raid {
     }
     if (part === 'mat') {
       if (since < 0.35 * m.id) return { x: m.x, z: m.z, act: 'cower' };
-      if (m.id === KIKI && Math.abs(m.z - CALLS.z) < 0.8 && Math.abs(m.x - CALLS.x) < 1) return { x: m.x, z: m.z, act: 'beckon' };
-      return this.down(m, m.id === KIKI ? [CALLS.x, CALLS.z] : CAMPFIRE[m.id], 5.2);
+      return this.down(m, CAMPFIRE[m.id], 5.2);
     }
     const speed = RUN[0] + (RUN[1] - RUN[0]) * smooth(story.pace, 0.4, 3);
     if (part === 'sammen' && since > SETTLES) { const at = seatOf(m); return { ...at, close: 0.5, speed: 3.4, act: 'lounge', more: { at: { ...at, h: HIGH } } }; } // i saccosekkene, og din er ledig
@@ -353,7 +351,6 @@ export class Summit extends Raid {
   }
 
   begin() {
-    fetchReel('hentet');
     const { game, chapter: { top } } = this;
     this.edge = Math.max(EDGE, game.head.z + 0.6);
     this.start();

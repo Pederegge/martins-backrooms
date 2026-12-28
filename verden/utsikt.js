@@ -23,11 +23,11 @@ const breathe = (t, i) => 0.012 * Math.sin(1.5 * t + 1.7 * i);
 const eyes = (f, at, to, y, tilt) => { f.stand(at.x, at.z, to, tilt); f.raise(FLOOR + y); };
 const row = (f, light) => { f.all = NAMES.map((n) => f.hero({ ...seat(n), y: FLOOR + SOFT, heading: FACING, who: WHO[n] ?? null, light, legs: true })); };
 
-// Flyr rett fram i jevn fart. Høyt over trærne tåler man mer fart enn ellers i filmene, for alt er langt unna. Farten er der alt når det blir lyst.
-const fly = (f, from, to, tilt) => {
+// Høyt over trærne tåler man mer fart enn ellers i filmene, for alt er langt unna.
+const fly = (f, from, to, tilt, how) => {
   f.stand(from.x, from.z, to, tilt);
   f.raise(from.y);
-  f.course = V(to.x - from.x, 0, to.z - from.z).normalize();
+  f.flies(how);
 };
 
 const far = (right) => V(spot(right, 60).x, FLOOR + 3, spot(right, 60).z);
@@ -35,19 +35,18 @@ const far = (right) => V(spot(right, 60).x, FLOOR + 3, spot(right, 60).z);
 const rests = (f, t, delta) => { for (const [i, h] of f.all.entries()) if (h && h !== f.star) { h.to = far(0); h.pose(delta, { high: breathe(t, i), mood: 'happy' }); } };
 
 const SHOTS = [
-  // Inn over skogen, mot fjellene og sola. Paviljongen er bare en prikk der framme.
-  { long: 4.2, still: true, go(f) {
-    fly(f, { x: 58, y: FLOOR + 20, z: 132 }, { x: 55, z: 21 }, -0.13);
-    f.hear('blader', { x: 58, y: FLOOR + 12, z: 120 }, 0.7, 30);
-  }, play(f, t, delta) { glide(f, f.course, delta, 5); } },
-  // Fra siden: fossen, sjøen og broene mellom trærne.
-  { long: 3.6, still: true, go(f) { fly(f, { x: -2, y: FLOOR + 11, z: 59 }, { x: 56, z: 23 }, -0.09); }, play(f, t, delta) { glide(f, f.course, delta, 3.6); } },
-  // Rett mot dere, over løvet. Fire små aper helt ute på kanten.
-  { long: 4.4, still: true, go(f) {
+  // Lavt over kronene, og så stiger dere og svinger mot sola. Paviljongen er bare en prikk der framme.
+  { long: 5.6, still: true, go(f) {
+    fly(f, { x: 82, y: FLOOR + 8, z: 126 }, { x: 92, z: 60 }, -0.1, { speed: 6, rise: 2.4, turn: -9, bank: 5 });
+    f.hear('blader', { x: 80, y: FLOOR + 6, z: 116 }, 0.7, 30);
+  } },
+  // Rundt toppen i en bue: fossen, sjøen og broene mellom trærne.
+  { long: 5, still: true, go(f) { fly(f, { x: 0, y: FLOOR + 13, z: 72 }, { x: 40, z: 74 }, -0.13, { speed: 5, rise: -0.8, turn: -10, bank: 5 }); } },
+  // Fram mot dere, over løvet. Fire små aper helt ute på kanten.
+  { long: 4.8, still: true, go(f) {
     row(f, GOLD);
-    fly(f, { ...spot(0.55, 17.5), y: FLOOR + 2.7 }, spot(0.55, 0), -0.07);
+    fly(f, { ...spot(5.5, 17.5), y: FLOOR + 1.6 }, spot(3.4, 0), -0.05, { speed: 2.6, rise: 0.35, turn: 4, bank: 2 });
   }, play(f, t, delta) {
-    glide(f, f.course, delta, 2.6);
     for (const [i, h] of f.all.entries()) if (h) { h.to = V(f.game.head.x, f.game.head.y + 2, f.game.head.z); h.pose(delta, { high: breathe(t, i), mood: 'happy' }); }
   } },
   // Fra lufta utenfor kanten: fire ansikter i det gule lyset.

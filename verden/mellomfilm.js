@@ -7,7 +7,7 @@ import { PrisonShip } from './fangeskip.js';
 import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
-import { keyed, nods, portrait } from './naerbilde.js';
+import { nods, portrait } from './naerbilde.js';
 import { emerge, submerge } from './sjoport.js';
 import { THEMES } from './tema.js';
 import { loadGuards } from './vakter.js';
@@ -89,6 +89,10 @@ const comesOut = ({ long = 3.6, far = 3.6, high = 0.85, colour = 'gronn', pals =
   for (const [i, h] of f.outs.entries()) h?.tumble(delta, t - 0.45 * i);
 } });
 
+// Hvem som går hvor, målt til siden og framover: du først, og de to andre litt bak, i hver sin takt.
+const FILE = [[0, 0.3], [1, -0.5], [-0.95, -0.85]];
+const RHYTHM = [[1, 0, 0.8], [0.84, 0.45, 0.05], [1.22, 0.2, 0.3]]; // hvor fort de går i gang, forsprang i sekunder, og hvor mye de ser seg om
+
 // Vaktene fører dere inn, med spydene i ryggen. back er hvor langt bak der du skal stå dere begynner.
 function parade(f, back) {
   const { game } = f;
@@ -97,7 +101,7 @@ function parade(f, back) {
   const { x, z } = f.start;
   const at = (side, ahead) => ({ x: x + side * c + (ahead - back) * s, z: z - side * s + (ahead - back) * c });
   f.floor = game.bane.groundAt(x, z);
-  f.outs = [null, ...(game.quest.fight.friends?.ids ?? [])].map((id, i) => f.hero({ ...at([0, 1.05, -1.05][i], 0), y: f.floor, heading, who: FRIENDS[id] }));
+  f.outs = [null, ...(game.quest.fight.friends?.ids ?? [])].map((id, i) => f.hero({ ...at(...FILE[i]), y: f.floor, heading, who: FRIENDS[id] }));
   f.guards = [];
   const mine = f.crew = {};
   loadGuards().then(({ f: file }) => {
@@ -116,16 +120,20 @@ function parade(f, back) {
   }).catch((error) => { console.error(error); });
 }
 
-// Alle går rett fram i takt, i meter i sekundet.
+// Alle går rett fram, i meter i sekundet. Vaktene går i takt, og apene gjør det ikke.
 function march(f, t, delta, pace) {
   const [s, c] = f.road;
   const gone = pace * t;
   for (const m of f.game.quest.fight.friends?.mates ?? []) m.chimp.root.visible = false; // de sitter klare til kampen
   for (const [i, h] of f.outs.entries()) {
     if (!h) continue;
-    Object.assign(h.chimp, { x: h.x + gone * s, z: h.z + gone * c });
-    h.to = new THREE.Vector3(h.x + 9 * s + 5 * Math.sin(t * 1.1 + 2 * i), h.y + 3.5, h.z + 9 * c);
-    h.pose(delta, { moving: true, mood: 'scared' });
+    const [rate, ahead, sway] = RHYTHM[i];
+    if (!h.stepped) { h.stepped = true; for (let k = 0; k < 4; k++) h.pose(ahead / 4, { moving: true, mood: 'scared' }); }
+    const lags = 0.1 * Math.sin(t * (1.1 + 0.3 * i) + 2 * i); // henger etter og tar igjen
+    const aside = 0.05 * Math.sin(t * 1.4 * rate + i);
+    Object.assign(h.chimp, { x: h.x + (gone + lags) * s + aside * c, z: h.z + (gone + lags) * c - aside * s });
+    h.to = new THREE.Vector3(h.x + 9 * s + (3 + 4 * sway) * Math.sin(t * (0.8 + 0.35 * i) + 2.4 * i), h.y + [3.5, 1.2, 4.5][i], h.z + 9 * c);
+    h.pose(delta * rate, { moving: true, mood: ['scared', 'brave', 'horror'][i] });
   }
   for (const g of f.guards) {
     g.root.position.set(g.x + gone * s, f.game.bane.groundAt(g.x, g.z), g.z + gone * c);
@@ -135,11 +143,6 @@ function march(f, t, delta, pace) {
 }
 
 function fallOut(f) { f.crew = null; for (const g of f.guards ?? []) g.dispose(); f.guards = []; }
-
-const MOON = evenLight([0.1, 0.15, 0.22], [0.3, 0.4, 0.52], [0.12, 0.16, 0.2]);
-
-// Månen fra siden, så ansiktet hans får en mørk side ute i det store mørket.
-const MOONLIT = keyed(2.2, [0.42, 0.52, 0.66], [0.1, 0.14, 0.2], [0.1, 0.13, 0.18]);
 
 const LEAVES = 3.7; // sekunder før ufoen med Kiki skyter fart, i det første bildet av den
 
@@ -213,31 +216,21 @@ function stare(f, delta) {
 }
 
 const FILMS = {
-  // Du mister sporet av Kiki, men hun lever.
+  // Du mister sporet av Kiki, men hun lever. Alt er sett med dine egne øyne: du ligger i vannflaten, og så dykker du.
   havet: [
-    // Alene i det mørke vannet.
-    { long: 2.6, go(f) {
-      const { x, z } = f.start;
-      const y = f.game.bane.groundAt(x, z); // vannflaten
-      f.stand(x + 0.7, z - 2.2, { x, z }, -0.05);
-      f.raise(y + 0.42);
-      f.me = f.hero({ x, z, y: y - 0.42, heading: Math.PI - 0.6, light: MOON });
-    }, play(f, t, delta) {
-      if (!f.me) return;
-      f.me.to = new THREE.Vector3(f.me.x + 2 + 3 * Math.sin(t * 1.3), f.me.y + 1.8, f.me.z - 4);
-      f.me.float(delta, t);
-    } },
-    // Porten førte deg feil, og det var meningen. Skipet tar Kiki med seg bort fra deg, helt til det er borte i tåka.
-    { long: 6.2, go(f) {
+    // Porten førte deg feil, og det var meningen. Skipet tar Kiki med seg bort fra deg, helt til det er borte i tåka. Da er du alene, og så synker du.
+    { long: 10.4, still: true, go(f) {
       const { game } = f;
       const { x, z } = f.start;
-      f.stand(x, z, { x, z: z - 10 }, 0.2);
-      f.raise(f.was.at.y + game.camera.position.y + 0.25);
+      f.stand(x, z, { x, z: z - 10 }, 0.16);
+      f.sea = game.bane.groundAt(x, z); // vannflaten
+      f.raise(f.sea + 0.42);
       f.ship = new PrisonShip(game, game.scene, look.prop('#6b4632', { light: [0.6, 0.66, 0.68], glow: 0.25 }), { up: -12, near: 0.5, shine: [0.36, 0.06, 0.12] });
       f.ship.seen = true; // navnet hennes er det du som roper
       f.ship.from.set(x - 3, z - 13);
       f.ship.to.set(x + 9, z - 62);
       f.ship.time = 3.5; // den henger alt der når det blir lyst
+      f.hear('gisp', game.head, 0.8, 5);
     }, play(f, t, delta) {
       const { game } = f;
       f.ship.rush = 150 * smooth(t, LEAVES, LEAVES + 2.4) ** 2.5; // og så er den borte på et blunk
@@ -245,40 +238,22 @@ const FILMS = {
       if (f.at(LEAVES)) { game.sound.once('avgang'); game.shudder?.(0.7, 700); }
       if (f.at(0.7)) f.think('“Help me!”', 1.6);
       if (f.at(2.9)) f.think('Kiki! Come back!', 1.8);
-    }, end(f) { f.ship.dispose(); } },
-    // Ansiktet hans når det grønne lyset fra skipet dør ut. Han synker sammen, og så ser han opp igjen.
-    portrait({ long: 3.4, far: [1.2, 0.85], turn: 25, who(f) {
-      const { x, z } = f.start;
-      return f.hero({ x, z, y: f.game.bane.groundAt(x, z) - 0.42, heading: Math.PI - 0.14, light: MOONLIT });
-    }, beats: [
-      [0, { mood: 'scared', to: (f) => new THREE.Vector3(f.start.x + 6, f.star.y + 7, f.start.z - 40) }],
-      [1, { mood: 'sad' }],
-      [1.5, { to: (f) => f.star.at(0.1, 0, 1.4) }],
-      [2.2, { to: (f) => new THREE.Vector3(f.start.x + 5, f.star.y + 3.4, f.start.z - 40) }],
-      [2.4, { mood: 'brave' }],
-    ], more: (f, t) => f.star.treads(t), play(f, t) {
-      const glow = 1 - smooth(t, 0.2, 1.2);
-      f.star?.chimp.figure.uniforms.uAura.value.set(0.05 * glow, 0.2 * glow, 0.13 * glow);
-    } }),
-    // Og så er du alene. En liten ape i et hav uten kanter, og bildet trekker seg bort fra ham.
-    { long: 4.4, go(f) {
-      const { x, z } = f.start;
-      const y = f.game.bane.groundAt(x, z);
-      f.me = f.hero({ x, z, y: y - 0.42, heading: Math.PI + 0.3, light: MOON });
-      f.stand(x + 1.6, z + 4.6, { x: x + 1.6, z: z - 6 }, -0.1);
-      f.raise(y + 1.5);
-      f.moves(0, 0, -0.2);
-    }, play(f, t, delta) {
-      if (f.me) { f.me.to = new THREE.Vector3(f.me.x + 4, f.me.y + 3, f.me.z - 30); f.me.float(delta, t); }
-      if (f.at(1.2)) f.think('It was a trap.', 2.4);
-    } },
-    { long: 4.4, go(f) {
+      if (f.at(6.6)) f.think('It was a trap.', 2);
+      // Bølgene løfter deg litt. Til slutt lukker vannet seg over deg.
+      const down = smooth(t, 8.6, 10.4);
+      f.raise(f.sea + 0.42 + 0.05 * Math.sin(t * 1.5) - 1.5 * down);
+      if (f.at(9)) { game.sound.once('bobler'); game.shudder?.(0.4, 500); }
+      f.dip = Math.max(f.dip, smooth(t, 9.1, 9.6));
+    }, end(f) { f.ship.dispose(); f.ship = null; } },
+    // Under flaten, med lyset fra porten foran deg.
+    { long: 4.8, go(f) {
       const { bane } = f.game;
       const at = gateOf(bane);
       submerge(f, 'tang');
-      f.stand(...near(bane, at, 9), at, 0.04);
-      f.raise(bane.groundAt(at.x, at.z) - SEA + 2);
-    }, play(f) { if (f.at(0.7)) f.think('Open this gate\nto save Kiki!', 3); }, end(f) { emerge(f); f.game.water.under = false; } },
+      f.stand(...near(bane, at, 10), at, 0.04);
+      f.raise(bane.groundAt(at.x, at.z) - SEA + 2.2);
+      f.moves(0, -0.06, 0.35);
+    }, play(f) { if (f.at(0.9)) f.think('Open this gate\nto save Kiki!', 3); }, end(f) { emerge(f); f.game.water.under = false; } },
   ],
   // Du tror du er hjemme. Det er du ikke.
   bum: [
@@ -508,7 +483,7 @@ export const hasFilm = (key) => key in FILMS;
 export class Between extends Cuts {
   // dark er sant når det alt er mørkt.
   constructor(game, key, done, { dark = false } = {}) {
-    super(game, FILMS[key], done, { clear: !dark, reel: key === 'arena' ? 'arena-2' : undefined });
+    super(game, FILMS[key], done, { clear: !dark });
     Object.assign(this, { key, waited: 0 });
   }
 

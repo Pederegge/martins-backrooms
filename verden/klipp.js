@@ -15,6 +15,8 @@ const CUT = 0.4; // så fort blir det mørkt og lyst igjen
 const FETCHES = 1.2; // så lenge ventes det i mørket på et opptak som nesten er klart
 const NEARER = 0.12; // så stor del av veien fram til det du ser på, kan bildet gli i alt
 const FOLLOWS = 4;   // så fort følger bildet etter på skjerm
+const UP = new THREE.Vector3(0, 1, 0);
+const turned = new THREE.Quaternion();
 const smooth = THREE.MathUtils.smoothstep;
 const half = (lens) => Math.tan(THREE.MathUtils.degToRad(lens / 2));
 
@@ -46,6 +48,7 @@ export class Cuts extends Glimpse {
   arrive() {
     if (!this.shot) this.hush();
     this.clean();
+    this.level();
     [this.left, this.drift, this.watch] = [0, null, null];
     [this.shot] = this.shots;
     this.shot.go(this);
@@ -63,6 +66,37 @@ export class Cuts extends Glimpse {
     if (this.game.inVR && setting('comfort') > 1) { this.left = 0; return; }
     const { x, z } = this.way;
     this.drift = new THREE.Vector3(ahead * x - right * z, up, ahead * z + right * x);
+  }
+
+  // En flytur høyt over alt: framover, oppover, i en sving, og på skrå i svingen slik en fugl gjør. Kalles etter stand.
+  // speed og rise er meter i sekundet, turn er grader i sekundet mot høyre, og bank er hvor skjevt det blir på det meste, i grader.
+  // Farten er der alt når det blir lyst, og svingen er myk i begge ender. Mest komfort: rett fram.
+  flies({ speed, rise = 0, turn = 0, bank = 0 }) {
+    const calm = this.game.inVR && setting('comfort') > 1;
+    this.flight = { speed, rise: calm ? 0 : rise, turn: calm ? 0 : THREE.MathUtils.degToRad(turn), bank: calm ? 0 : THREE.MathUtils.degToRad(bank), yaw: 0, from: this.game.body.quaternion.clone() };
+  }
+
+  fly(t, delta) {
+    const { flight: v, way, shot: { long }, game: { body, head } } = this;
+    const much = smooth(t, 0, 1.2) * (1 - smooth(t, long - 1.4, long));
+    way.applyAxisAngle(UP, -v.turn * much * delta);
+    v.yaw -= v.turn * much * delta;
+    const eye = head.clone().addScaledVector(way, v.speed * delta);
+    eye.y += v.rise * smooth(t, 0, 1) * delta;
+    body.quaternion.setFromAxisAngle(way, v.bank * much * Math.sign(v.turn)).multiply(turned.setFromAxisAngle(UP, v.yaw)).multiply(v.from);
+    this.settle();
+    body.position.add(eye).sub(head);
+    this.settle();
+  }
+
+  // Vannrett igjen.
+  level() {
+    const { flight, game: { body } } = this;
+    this.flight = null;
+    if (!flight) return;
+    body.quaternion.setFromAxisAngle(UP, flight.yaw).multiply(flight.from);
+    body.rotation.set(0, body.rotation.reorder('YXZ').y, 0, 'XYZ');
+    this.settle();
   }
 
   zoom(lens) {
@@ -126,7 +160,8 @@ export class Cuts extends Glimpse {
     const { long } = this.shot;
     const cut = Math.max(this.from ? 1 - smooth(t, 0, CUT) : 0, this.shots.length > 1 ? smooth(t, long - CUT, long) : 0);
     this.dip = 0;
-    if (this.drift) glide(this, this.drift, delta, 1);
+    if (this.flight) this.fly(t, delta);
+    else if (this.drift) glide(this, this.drift, delta, 1);
     else if (this.left > 0 && !this.shot.still) { this.left -= GLIDE * delta; glide(this, this.way, delta); }
     this.shot.play?.(this, t, delta);
     this.follow(1 - Math.exp(-FOLLOWS * delta));
@@ -139,7 +174,7 @@ export class Cuts extends Glimpse {
   // Setter øynene i en høyde, uten å snu dem.
   raise(high) { const { game } = this; game.body.position.y += high - game.head.y; game.low = game.body.position.y; this.settle(); }
 
-  dispose() { this.clean(); this.zoom(); this.reel?.dispose(); this.reel = null; super.dispose(); }
+  dispose() { this.clean(); this.level(); this.zoom(); this.reel?.dispose(); this.reel = null; super.dispose(); }
 
   hear(name, { x, y = 1.2, z }, level, reach) { this.game.sound.from(name, [x, y, z], { level, reach }); }
 }

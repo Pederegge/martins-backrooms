@@ -1,5 +1,5 @@
 // Slutten: de fire er hjemme, i paviljongen på toppen av trærne, i den samme solnedgangen som da UFO-en kom.
-// Pip har lurt Bo med radioen, Bo gir deg skjerfet sitt, og Kiki gir deg blomsten og legger hodet på skulderen din. Midt i det blir det stille, akkurat som den gangen.
+// Bo og Pip slår hendene sammen, Bo gir deg skjerfet sitt, og Kiki gir deg blomsten og legger hodet på skulderen din. Midt i det blir det stille, akkurat som den gangen.
 // Alle ser opp, men det er bare et stjerneskudd. Til slutt sitter dere fire på rekke, der det sto en tom plass i det første bildet.
 // Scenen startes av villdag.js når dere er kommet hjem, og går rett over i spillet igjen.
 import * as THREE from 'three';
@@ -8,7 +8,7 @@ import { evenLight } from './helt.js';
 import { glide } from './filmspraak.js';
 import { Cuts } from './klipp.js';
 import { LastLight } from './kveldslys.js';
-import { keepsake, wear } from './pynt.js';
+import { wear } from './pynt.js';
 import { FACING, MIDDLE, SEATS, SOFT, SUN, seat, spot } from './sitteplass.js';
 import { DECKS } from './toppkart.js';
 
@@ -34,8 +34,6 @@ function sits(f, name, light = GOLD, more = {}) {
   return h;
 }
 
-const DOWN = spot(-0.02, 1.42); // her legger Kiki blomsten, der du ser den fra plassen din
-
 // Alle på rekke. gifts er sant når du har fått skjerfet, og blomst når du har fått blomsten.
 function row(f, light, names, { scarf = false, flower = false } = {}) {
   const all = Object.fromEntries(names.map((n) => [n, sits(f, n, light)]));
@@ -43,6 +41,8 @@ function row(f, light, names, { scarf = false, flower = false } = {}) {
   if (flower && all.kiki) f.gives(all.kiki, all.me, 'flower');
   return all;
 }
+
+const PAIR = 0.4; // Bo og Pip er litt snudd mot hverandre
 
 const breathe = (t, i) => 0.012 * Math.sin(1.5 * t + 1.7 * i);
 
@@ -65,32 +65,29 @@ const SHOTS = [
     bo?.pose(delta, { high: breathe(t, 0), mood: 'cosy' });
     pip?.pose(delta, { high: breathe(t, 2), mood: 'cosy' });
   } },
-  // Pip slår av radioen. Det er ingen å lytte etter lenger.
-  { long: 5, go(f) {
-    const at = seat('pip');
-    f.pip = sits(f, 'pip', RIM, { heading: FACING + 0.15 });
-    f.bo = sits(f, 'bo', RIM);
-    f.radio = keepsake('radio', 0.9);
-    const by = spot(SEATS.pip[0] + 0.56, 0.3);
-    f.radio.position.set(by.x, FLOOR, by.z);
-    f.radio.rotation.y = FACING - 0.2;
-    f.game.world.group.add(f.radio);
-    f.noise = f.game.sound.hold('skurr', [by.x, FLOOR + 0.2, by.z], { reach: 3 });
-    eyes(f, spot(SEATS.pip[0] + 0.35, 1.5), at, 0.85, -0.16); // fra kanten, med sola bak deg
+  // Pip rekker opp hånda, og Bo slår til. De klarte det.
+  { long: 5, lens: 52, go(f) {
+    f.bo = sits(f, 'bo', RIM, { heading: FACING + PAIR });
+    f.pip = sits(f, 'pip', RIM, { heading: FACING - PAIR });
+    const [a, b] = [seat('bo'), seat('pip')];
+    const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    eyes(f, { x: mid.x + 1.6 * SUN.x, z: mid.z + 1.6 * SUN.z }, mid, 0.86, -0.06); // fra kanten, med sola bak deg
+    f.moves(0, 0, 0.08);
   }, play(f, t, delta) {
     const { pip, bo } = f;
-    f.noise.set({ level: t < 1.3 ? 0.35 : 0 });
-    if (f.at(1.3)) f.hear('ping', f.radio.position, 0.5, 4);
-    bo?.pose(delta, { high: breathe(t, 0), mood: 'cosy' });
-    if (pip) {
-      const press = smooth(t, 0.4, 1.2) * (1 - smooth(t, 1.5, 2.1));
-      const knob = f.radio.position.clone().setY(FLOOR + 0.24);
-      pip.to = t < 1.7 ? knob : V(f.game.head.x - 0.2, f.game.head.y, f.game.head.z);
-      const near = pip.at(-0.2, 0.32, 0.2).lerp(knob, press);
-      pip.pose(delta, { high: breathe(t, 2), mood: t < 1.7 ? 'calm' : 'happy', hands: { R: near, L: pip.at(0.2, 0.3, 0.2) } });
-    }
-    if (f.at(2.2)) f.think('“It was never broken.\nI just like this song.”', 2.8);
-  }, end(f) { f.noise?.stop(); f.radio?.removeFromParent(); } },
+    if (!pip || !bo) return;
+    const hit = 2.3;
+    const up = smooth(t, 0.9, 1.5) * (1 - smooth(t, 3.1, 3.7)), meet = smooth(t, 1.7, hit) * (1 - smooth(t, hit + 0.25, hit + 0.8));
+    const [mine, his] = [pip.at(0.32, 1.05, 0.22), bo.at(-0.42, 0.62, 0.3)];
+    const mid = mine.clone().lerp(his, 0.5).setY(FLOOR + 0.98);
+    pip.to = t < 0.7 ? high(spot(1, 40), 5) : bo.at(0, 0.75, 0);
+    bo.to = t < 1.2 ? high(spot(1, 40), 5) : pip.at(0, 0.75, 0);
+    const joy = t > hit;
+    pip.pose(delta, { high: breathe(t, 2) + (joy ? 0.05 * Math.abs(Math.sin((t - hit) * 7)) * (1 - smooth(t, 3.6, 4.6)) : 0), mood: joy ? 'laugh' : 'happy', hands: { L: pip.at(0.2, 0.28, 0.24).lerp(mine, up).lerp(mid, meet), R: pip.at(-0.2, 0.28, 0.24) } });
+    bo.pose(delta, { high: breathe(t, 0), mood: joy ? 'happy' : 'calm', hands: { R: bo.at(-0.3, 0.22, 0.3).lerp(his, smooth(t, 1.3, 1.8) * (1 - smooth(t, 3.1, 3.7))).lerp(mid, meet), L: bo.at(0.3, 0.22, 0.3) } });
+    if (f.at(hit)) { f.hear('klapp', bo.chimp, 0.9, 4); f.game.shudder?.(0.3, 120); }
+    if (f.at(hit + 0.2)) f.think('“We did it!”', 1.8);
+  } },
   // Bo legger skjerfet sitt om halsen din.
   { long: 5, go(f) {
     f.all = row(f, RIM, ['me', 'bo']);
@@ -109,9 +106,10 @@ const SHOTS = [
     if (over >= 0.98) { f.scarf.visible = true; f.his.visible = false; }
     const neck = me.at(0, 0.5, 0.04);
     const from = bo.at(0.16, 0.66, 0.3);
-    const hand = (up) => from.clone().lerp(neck, over * 0.8).add(V(0, up + 0.14 * Math.sin(Math.PI * over), 0));
+    const wide = bo.at(1, 0, 0).sub(bo.at(0, 0, 0)).normalize().multiplyScalar(0.15); // hver hånd på sin side, så armene ikke krysser
+    const hand = (s) => from.clone().lerp(neck, over * 0.8).addScaledVector(wide, s).add(V(0, 0.14 * Math.sin(Math.PI * over), 0));
     const lean = me.at(-0.3, 0.44, -0.02);
-    bo.pose(delta, { high: breathe(t, 0), mood: 'happy', hands: { L: hand(0.02).lerp(lean, rest), R: hand(-0.05).lerp(bo.at(-0.3, 0.2, 0.3), rest) } });
+    bo.pose(delta, { high: breathe(t, 0), mood: 'happy', hands: { L: hand(1).lerp(lean, rest), R: hand(-1).lerp(bo.at(-0.3, 0.2, 0.3), rest) } });
     me.pose(delta, { high: breathe(t, 3), mood: t < 1.8 ? 'calm' : 'happy' });
     if (f.at(1.6)) f.hear('blader', me.chimp, 0.5, 3);
     if (f.at(2.4)) f.think('“I knew you\nwould come.”', 2.3);
@@ -145,25 +143,29 @@ const SHOTS = [
     const { kiki, flower, game } = f;
     if (!kiki) return;
     const [take, gives, leans] = [smooth(t, 1, 1.8), smooth(t, 2, 3.2), smooth(t, 7.9, 9.9)];
-    // Først rekker hun deg blomsten fra håret. Så setter hun seg inntil deg.
+    // Først rekker hun deg blomsten fra håret. Så setter hun den i håret ditt, og seg selv inntil deg.
     const [lays, lets] = [smooth(t, 4.5, 6.7), smooth(t, 7, 8)];
-    const bends = lays * (1 - lets); // hun lener seg fram mens hun legger den ned
-    const side = spot(-0.62 + 0.04 * leans + 0.22 * bends, 0.72 - 0.12 * leans + 0.26 * bends);
+    const bends = lays * (1 - lets); // hun lener seg fram og strekker seg opp mens hun setter den fast
+    const side = spot(-0.62 + 0.04 * leans + 0.1 * bends, 0.72 - 0.12 * leans - 0.06 * bends);
     Object.assign(kiki.chimp, { x: side.x, z: side.z });
     const you = Math.atan2(MIDDLE.x - side.x, MIDDLE.z - side.z);
     kiki.chimp.heading = you + 0.45 * leans * Math.atan2(Math.sin(FACING - you), Math.cos(FACING - you)); // så du ser ansiktet hennes fra siden
-    kiki.to = leans > 0.4 ? high(spot(1.4, 1.5), 0.55) : bends > 0.25 ? high(DOWN, 0) : game.head; // hun ser på den mens hun legger den fra seg
+    kiki.to = leans > 0.4 ? high(spot(1.4, 1.5), 0.55) : bends > 0.25 ? V(game.head.x, game.head.y + 0.16, game.head.z) : game.head; // hun ser på håret ditt mens hun setter den fast
     const ear = kiki.at(0.22, 0.86, 0.12);
     const out = kiki.at(0.06, 0.5, 0.5);
-    // Så legger hun den ned på plankene. Hånda følger den helt ned, og slipper ikke før den ligger.
-    const down = high(DOWN, 0.05);
-    const palm = kiki.at(0.2, 0.3, 0.2).lerp(ear, take).lerp(out, gives).lerp(down, lays);
-    kiki.pose(delta, { high: breathe(t, 1) - 0.12 * bends, roll: (LEANS + 0.1) * leans, mood: t < 2 ? 'happy' : 'cosy', hands: { L: palm.clone().lerp(kiki.at(0.2, 0.2, 0.3), lets), R: kiki.at(-0.16, 0.25, 0.25) } });
+    // Opp forbi øynene dine og inn i pelsen over pannen, på siden der hun sitter.
+    const eye = game.head;
+    const front = V(side.x - eye.x, 0, side.z - eye.z).normalize();
+    const hair = V(eye.x + 0.2 * front.x, eye.y + 0.27, eye.z + 0.2 * front.z);
+    const palm = kiki.at(0.2, 0.3, 0.2).lerp(ear, take).lerp(out, gives).lerp(hair, lays);
+    palm.addScaledVector(front, 0.14 * Math.sin(Math.PI * lays)); // aldri for nær øynene
+    kiki.pose(delta, { high: breathe(t, 1) + 0.1 * bends, roll: (LEANS + 0.1) * leans, mood: t < 2 ? 'happy' : 'cosy', hands: { L: palm.clone().lerp(kiki.at(0.2, 0.2, 0.3), lets), R: kiki.at(-0.16, 0.25, 0.25) } });
     kiki.chimp.closed = t > 10.6;
     if (flower && t > 1.8) {
       if (flower.parent !== game.world.group) game.world.group.attach(flower);
-      if (lets === 0) flower.position.copy(palm).add(V(0, 0.07 - 0.05 * lays, 0)); // siden ligger den der hun la den
-      flower.rotation.set(-0.35 - 0.75 * lays, FACING + Math.PI + 0.35 - 0.2 * lays, 0.2); // så du ser rett inn i den
+      flower.visible = lets === 0; // så sitter den i håret ditt, der du ikke ser den
+      flower.position.copy(palm).add(V(0, 0.07 - 0.02 * lays, 0));
+      flower.rotation.set(-0.35 + 0.5 * lays, FACING + Math.PI + 0.35, 0.2); // så du ser rett inn i den
       if (f.at(6.7)) game.shudder?.(0.35, 120);
     }
     if (f.at(1)) f.hear('sjimp-klynk2', kiki.chimp, 0.6, 3);
@@ -189,7 +191,7 @@ export class FullCircle extends Cuts {
   constructor(game, scene, done) {
     super(game, SHOTS, done);
     Object.assign(this, { scene, extra: [] });
-    game.sound.prepare('sjimp-glad', 'sjimp-klynk2', 'blader', 'ping', 'skurr');
+    game.sound.prepare('sjimp-glad', 'sjimp-klynk2', 'blader', 'klapp');
     scene.top.jump(EVENING, FROM);
     scene.top.hold(false);
     this.light = new LastLight(game, scene.top.both); // sola, stjerneskuddet, stillheten og melodien

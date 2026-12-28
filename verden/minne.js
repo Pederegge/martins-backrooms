@@ -28,7 +28,8 @@ const STORIES = {
   // Bo er stor og passer på alle. Du fryser, og han rekker deg enden av skjerfet sitt.
   scarf: {
     who: 0, long: 8.8, gone: 6.1,
-    sit: { 0: [0.06, -1.3], 2: [-1.0, -1.7], 1: [1.25, -1.75] }, // målt fra deg
+    you: { x: 52.4, z: 55.4 }, top: true, night: true, // ved bålet på toppen, og det er natt
+    sit: { 0: [0.3, -1.35], 2: [-1.6, -0.9], 1: [1.5, -1.5] }, // målt fra deg. Bålet er på skrå bak Bo
     talk: [[0.5, 'Bo.\nMy big friend.', 2.2], [2.9, 'I was cold.\nHe shared his scarf.', 2.7], [6.4, 'Who takes care\nof Bo now?', 2.1]],
     gives: [2.4, 5.4],      // Bo rekker deg enden av skjerfet
     play(r) {
@@ -39,6 +40,7 @@ const STORIES = {
   // Kiki gir deg en blomst og klapper med deg. Du skal akkurat til å si noe, og så faller Pip ned fra et tre.
   flower: {
     who: 1, long: 15.6, gone: 13,
+    you: { x: 31.8, z: 24.6 },   // lenger inne i skogen
     sit: { 1: [0.06, -1.3], 0: [-1.15, -1.9], 2: [0.95, -1.75] },
     talk: [[1.0, 'Kiki.\nShe gave me a flower.', 3], [8.0, 'I wanted to tell her\nsomething nice.', 2.6], [10.9, 'Then Pip fell\nout of a tree!', 2], [13.3, 'I never told her.', 2]],
     play(r, t, delta) {
@@ -105,6 +107,7 @@ const STORIES = {
   // Pip er bestevennen din. Han får liv i den gamle radioen, og uten brillene finner han deg bare med hendene.
   glasses: {
     who: 2, long: 14.4, gone: 11.5,
+    you: { x: 34.5, z: 44.5 },   // ved den veltede stokken
     sit: { 2: [-0.12, -1.3], 1: [1.1, -1.7], 0: [-1.2, -1.8] },
     radio: [0.52, -1.62],
     talk: [[1.0, 'Pip.\nMy best friend.', 2.8], [3.4, 'He can fix anything.', 2.2], [6.8, 'But he sees nothing\nwithout his glasses.', 3], [11.8, 'Hold on, Pip.\nI have them.', 2.4]],
@@ -123,13 +126,13 @@ const STORIES = {
       if (r.at(9.2)) pip.begin('seek'); // en klem
     },
   },
-  // Kvelden på toppen av trærne en gang til. Du står i paviljongen, og de løper over brua til deg. Strålen tar dem en for en, rett foran hendene dine.
+  // Kvelden på toppen av trærne en gang til. De løper fra strålen, forbi deg og bort over brua, slik de gjorde. Den tar dem en for en, og du rekker ikke fram.
   door: {
     long: 10.6, you: { x: 56, z: 29.9 }, faces: { x: 56, z: 42 }, top: true, night: true,
-    sit: { 2: [0.3, 9.6], 1: [-0.35, 12.4], 0: [0.2, 15.6] },
-    reaches: { 2: 1.35, 1: 4.2, 0: 7 },  // så nær deg hver av dem kommer
+    sit: { 2: [0.35, 1.5], 1: [-0.4, 2.3], 0: [0.2, 3.2] },
+    reaches: { 0: 7, 1: 5, 2: 3.4 },     // så langt fra deg er de når den tar dem. Pip er minst og kommer kortest
     lost: { 0: 2.6, 1: 4.5, 2: 6.5 },   // sekundet strålen har dem
-    talk: [[0.9, 'They could have hidden.', 2.1], [4.7, 'They ran to me.', 2], [8.3, 'Now I run to them.', 2.2]],
+    talk: [[0.9, 'We all ran.', 1.6], [4.7, 'I could not\nreach them.', 1.9], [8.3, 'Now I run to them.', 2.2]],
     play(r, t, delta) {
       const { game: { head, sound }, story: { lost, reaches }, mates, spotted: you } = r;
       const floor = (z) => r.game.bane.earthAt(56, z);
@@ -150,7 +153,7 @@ const STORIES = {
         light(m, head, on * smooth(Math.hypot(m.x - r.spot.x, m.z - r.spot.y), 6, 1.5));
         if (s < 0) {
           const goal = { x: 56 + 0.32 * (id - 1), z: you.z + reaches[id] };
-          m.update(delta, head, { ...goal, close: 0.25, speed: 4.6, act: 'reach', more: { to: new THREE.Vector3(head.x, chimp.ground + 0.62, head.z) } });
+          m.update(delta, head, { ...goal, close: 0.25, speed: id === 2 ? 1.3 : 2.4, act: 'reach', more: { to: new THREE.Vector3(56, chimp.ground + 0.62, you.z + 14) } });
           continue;
         }
         if (r.at(lost[id])) {
