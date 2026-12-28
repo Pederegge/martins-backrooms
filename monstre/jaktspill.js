@@ -10,6 +10,7 @@ import { Cast } from '../verden/figurer.js';
 import { PowerHelp } from '../verden/evnehjelp.js';
 import { ClimbMarks } from '../verden/klatremerker.js';
 import { KeyShow } from '../verden/knappvis.js';
+import { Heave } from './dytt.js';
 import { Coach } from '../verden/trener.js';
 import { underlagAt } from '../verden/underlag.js';
 import { Drops, SURFACE } from '../verden/vann.js';
@@ -164,6 +165,8 @@ export class HuntGame extends FightGame {
       this.sound?.from('sandbrudd', [at.x, 0.3, at.z], { level: 1.1, rate: 1.3, reach: 5 });
       this.world?.arena?.crater(at.x, at.z, at.wide);
     });
+    this.heave = new Heave(this);
+    this.crowd.onHeave = (at, reach, far) => this.heave.from(at, reach, far);
     this.crowd.onDust = (at, wide) => {
       this.world?.arena?.crater(at.x, at.z, wide);
       const floor = this.bane.groundAt?.(at.x, at.z) ?? 0;
@@ -721,6 +724,7 @@ export class HuntGame extends FightGame {
   }
 
   hunt(delta, hands) {
+    this.heave.update(delta);
     this.webbed = Math.max(0, (this.webbed ?? 0) - delta);
     this.lag.left = Math.max(0, this.lag.left - delta);
     if (this.lag.left > 0) delta *= this.lag.much;
@@ -779,7 +783,8 @@ export class HuntGame extends FightGame {
       if (m.roar > 0) uAura.value.set(0.3, 0.03, 0);
       else if (m.poise === Infinity) m.poise = 5;
       if (m.hunter.stun <= 0) m.shaking = false;
-      if (m.attack && !m.prey && this.sword.owned && this.arena) this.advise('blokk', this.inVR ? 'Sword sideways\nto block!' : 'Red glow?\nStep back!', 3);
+      if (m.attack?.how.charge && m.kind.title && !m.prey && this.arena) this.advise('storm', 'It charges!\nJump to the side!', 3);
+      else if (m.attack && !m.prey && this.sword.owned && this.arena) this.advise('blokk', this.inVR ? 'Sword sideways\nto block!' : 'Red glow?\nStep back!', 3);
       if (m.stepped) this.stepOf(m);
       if (m.hunter.state === 'jager' && !m.prey) near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
       if (!caught) continue;

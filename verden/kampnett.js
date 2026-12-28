@@ -4,6 +4,7 @@
 // Uten venner her gjør filen ingenting. Reglene for hver modus står i modusen selv, se gladiator.js, bossjakt.js og uendelig.js.
 import * as THREE from 'three';
 import { ATTACKS, Attack } from '../monstre/angrep.js';
+import { reels } from '../monstre/flokk.js';
 import { poiseOf } from '../monstre/duell.js';
 import { KINDS, Monster } from '../monstre/monster.js';
 import { Fellowship, number, short } from './fellesskap.js';
@@ -143,6 +144,7 @@ class Twin {
     if (roar > 0 && m.roar <= 0) m.voice.once('uhyre', 1, undefined, 0.8 * m.kind.pitch + 0.3);
     if (fury && !m.fury && m.kind.molten) for (const o of m.figure.meshes) if (o.name === 'Glød') o.material.userData.glow.setRGB(...m.kind.molten);
     Object.assign(m, { health, armour, shield, roar, fury: fury === 1, whole: whole || null, opened, wide: Math.max(m.wide ?? 0, opened) });
+    if (whole) m.full = whole;
     if (stun > 0) m.shaking = true;
     this.stun = m.hunter.stun = number(stun, 0, 20);
     this.fear = m.hunter.fear = number(fear, 0, 20);
@@ -194,12 +196,13 @@ export class FightNet extends Fellowship {
   // Smell i bakken og skudd vises også hos de andre.
   watch() {
     const { crowd } = this.game;
-    const kept = { slam: crowd.slam, mark: crowd.mark, onShoot: crowd.onShoot };
+    const kept = { slam: crowd.slam, mark: crowd.mark, onShoot: crowd.onShoot, onHeave: crowd.onHeave };
     const send = (a, more) => { if (this.company && !this.hushed) this.tell(a, more); };
     crowd.slam = (at, far, speed) => { kept.slam.call(crowd, at, far, speed); send('smell', { x: short(at.x), z: short(at.z), f: short(far), s: short(speed) }); };
     crowd.mark = (x, z, wide, time, rock = false, pool = 0) => { send('merke', { x: short(x), z: short(z), w: short(wide), t: short(time), k: rock, p: pool }); return kept.mark.call(crowd, x, z, wide, time, rock, pool); };
     crowd.onShoot = (m, how) => { kept.onShoot(m, how); send('skudd', { i: this.game.monsters.indexOf(m), h: how }); };
-    this.unwatch = () => { delete crowd.slam; delete crowd.mark; crowd.onShoot = kept.onShoot; };
+    crowd.onHeave = (at, reach, far) => { kept.onHeave(at, reach, far); send('puff', { x: short(at.x), z: short(at.z), r: short(reach), f: short(far) }); };
+    this.unwatch = () => { crowd.onHeave = kept.onHeave; delete crowd.slam; delete crowd.mark; crowd.onShoot = kept.onShoot; };
   }
 
   dispose() {
@@ -259,7 +262,7 @@ export class FightNet extends Fellowship {
     if (a === 'over') { if (twin && Array.isArray(d.r) && d.t > twin.turn && Number.isInteger(d.o)) this.handed(twin, d); return; }
     if (a === 'felt') { if (twin && d.t > twin.turn) this.fallen(twin, d); return; }
     if (a === 'bort') { if (twin && d.t > twin.turn) { twin.turn = d.t; twin.clear(); } return; }
-    if (a === 'smell' || a === 'merke' || a === 'skudd') { this.seen(d, twin); return; }
+    if (a === 'smell' || a === 'merke' || a === 'skudd' || a === 'puff') { this.seen(d, twin); return; }
     if (a === 'liv') {
       const change = number(d.d, -5, 5, 0);
       this.lives = quest.lives = Math.max(0, quest.lives + change);
@@ -352,6 +355,7 @@ export class FightNet extends Fellowship {
     this.hushed = true;
     crowd.bane ??= bane;
     if (d.a === 'smell') crowd.slam({ x: d.x, z: d.z }, number(d.f, 0, 20), number(d.s, 0, 20));
+    if (d.a === 'puff') crowd.onHeave({ x: d.x, z: d.z }, number(d.r, 0, 8), number(d.f, 0, 4));
     if (d.a === 'merke') crowd.mark(d.x, d.z, number(d.w, 0, 6), number(d.t, 0, 6), d.k === true, number(d.p, 0, 10));
     if (d.a === 'skudd' && twin?.on && twin.goal && d.h) {
       const { h } = d;
@@ -398,8 +402,8 @@ export class FightNet extends Fellowship {
     if (!this.arena && this.game.scare) return; // det som tok deg, går et stykke unna etterpå, akkurat som når du er alene
     if (!this.fit) { const to = this.best(m, false); if (to !== null && !(first && m.sunk > 0)) this.give(t, to); return; }
     if (first) { const to = this.best(m, true); if (to !== null && to !== this.seat) this.give(t, to); return; }
-    if (m.attack || m.opened > 0 || m.roar > 0 || m.hunter.stun > 0) return;
-    const keeps = m.kind.title ? BOSS_KEEPS : this.arena ? KEEPS : HALL_KEEPS;
+    if (m.attack || reels(m)) return; // en boss som bare rykker til av slagene dine, kan fortsatt snu seg mot en venn
+    const keeps = m.kind.title ? this.chapter.keeps ?? BOSS_KEEPS : this.arena ? KEEPS : HALL_KEEPS;
     if (t.held < keeps) return;
     t.held = m.kind.title ? 0 : keeps - 1;
     const to = this.best(m, false);

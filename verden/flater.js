@@ -753,7 +753,8 @@ export function water() {
 // --- Ting som alltid snur seg mot deg ---
 
 // Hver ting har et sted, en størrelse og et tilfeldig tall. Alle tegnes i én omgang.
-export function billboards(items, material) {
+// around er hvor langt ut fra stedet de kan nå, i meter. Er det oppgitt, hoppes de over når de er bak deg.
+export function billboards(items, material, around = 0) {
   const plane = new THREE.PlaneGeometry(1, 1);
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.index = plane.index;
@@ -764,7 +765,11 @@ export function billboards(items, material) {
   geometry.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap((i) => i.tint ?? [1, 1, 1, 0])), 4));
   geometry.instanceCount = items.length;
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = around > 0;
+  if (around) {
+    geometry.boundingSphere = new THREE.Sphere().setFromPoints(items.map(({ place }) => new THREE.Vector3(...place)));
+    geometry.boundingSphere.radius += around;
+  }
   return mesh;
 }
 
