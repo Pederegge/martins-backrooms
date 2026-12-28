@@ -15,6 +15,7 @@ import { ground } from './villmark.js';
 const STORE = `chimps.loype${TESTING ? '.test' : ''}`;
 const [HIT, NEAR] = [0.5, 1.9];    // så nær gongen må hånden være for å slå, og så nær må du stå for at A skal gjøre det
 const EASE = 0.7;                  // sekunder på bakken før du settes tilbake
+const HEARD = 30;                        // så nær plassen hentes låta
 const LONGEST = 300;               // sekunder før runden stopper av seg selv
 const BEAT = 0.12;                 // sekunder mellom hvert sted gjenferdet husker
 const MOST = 1400;                 // så mange steder huskes høyst
@@ -109,6 +110,14 @@ export class Race {
 
   get done() { return Boolean(this.on) && this.passed === this.on.gates.length; }
 
+  // Løpet slik låta i loypelaat.js trenger det. På plassen er det { near: true }, så den er hentet når du slår på gongen.
+  get song() {
+    if (this.on) return { time: this.time, last: this.done };
+    if (this.told) return { won: true };
+    const { head } = this.game;
+    return Math.hypot(head.x - 76, head.z - PAD.z1) < HEARD ? { near: true } : null;
+  }
+
   // Hvor ivrig musikken er: den stiger for hver ring.
   get heat() { return this.on ? 0.4 + (0.6 * this.passed) / this.on.gates.length : 0; }
 
@@ -192,6 +201,7 @@ export class Race {
     this.dots.instanceMatrix.needsUpdate = true;
     if (this.dots.instanceColor) this.dots.instanceColor.needsUpdate = true;
     this.rings.count = this.on?.gates.length ?? 0;
+    this.rings.visible = this.rings.count > 0;
     this.on?.gates.forEach((p, i) => {
       const at = middle(p);
       const from = i ? middle(this.on.gates[i - 1]) : middle(PAD);

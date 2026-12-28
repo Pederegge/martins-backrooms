@@ -183,8 +183,8 @@ async function build(bane, renderer) {
   const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
   const at = [x, ground.at(x, z) + 1.3, z];
   const { rgb } = LAMP_COLOURS[t.colour];
-  const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
-  const door = look.billboards([{ place: [...at, 0.4], size: [2.3, 3.1], tint: [...rgb, 1] }], set.portal);
+  const set = { portal: opening({ to: [t.to] }), rays: rays(), specks: specks(), pool: pool() };
+  const door = look.billboards([{ place: [...at, set.portal.seed(t.to)], size: [2.3, 3.1], tint: [...rgb, 1] }], set.portal);
   door.renderOrder = 3; // etter sjøen, ellers tegnes den over
   group.add(door);
   let halo = null;

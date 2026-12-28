@@ -2,10 +2,10 @@
 // Valget ligger bare i nettleseren.
 const STORE = 'chimps.ape';
 
-// Rekkefølgen er den samme som på bildet i figurer/aper.webp. Den første er den vanlige.
+// Rekkefølgen er den samme som på bildet i figurer/aper-2.webp. Den første er den vanlige.
 export const APES = ['blaa', 'r3', 'r4', 'anime', 'baby', 'loeve', 'natt', 'stjerne'];
 
-// Vennene fra historien. Dem kan du bare være i lobbyen og i modusene, for i historien er de der selv. Rekkefølgen er den samme som i figurer/venneaper.webp.
+// Vennene fra historien. Dem kan du bare være i lobbyen og i modusene, for i historien er de der selv. Rekkefølgen er den samme som i figurer/venneaper-2.webp.
 export const PALS = ['kiki', 'bo', 'pip'];
 const PAL = 'chimps.modusape';
 
@@ -46,7 +46,9 @@ export function chooseApe(name) {
   try { localStorage.setItem(STORE, name); } catch { /* da gjelder valget bare til du lukker spillet */ }
 }
 
-const file = (part, ape = chosenApe()) => `./figurer/${part}${ape === APES[0] ? '' : `-${ape}`}.glb`;
+// Hvilken utgave av figuren som gjelder. Endres en figur som er ute, må filen få nytt navn, ellers kan noen få hodet fra den gamle og kroppen fra den nye.
+const EDITION = { blaa: 2, bo: 2, kiki: 2, pip: 2 };
+const file = (part, ape = chosenApe()) => `./figurer/${part}${ape === APES[0] ? '' : `-${ape}`}${EDITION[ape] ? `-${EDITION[ape]}` : ''}.glb`;
 
 // Uten ape er det den du har valgt.
 export const apeFile = (ape) => file('spiller', ape);      // hele figuren

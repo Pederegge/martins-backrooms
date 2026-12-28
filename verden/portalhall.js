@@ -92,7 +92,9 @@ export class Gates {
     this.gates = GATES.map((g) => {
       const thing = bane.things.find((t) => t.gate && t.to === g.to);
       const [bx, bz] = [[0, 1], [-1, 0], [0, -1], [1, 0]][g.turn]; // inn i veggen
-      const wall = new THREE.Vector3((g.x + 0.5 + bx * 0.49) * CELL, 0, (g.y + 0.5 + bz * 0.49) * CELL);
+      // Der det er et rom på den andre siden, er veggen tykkere. Portalen må stå utenpå den, ellers er den gjemt inne i veggen.
+      const deep = bane.floorAt(g.x + bx, g.y + bz) ? 0.44 : 0.49;
+      const wall = new THREE.Vector3((g.x + 0.5 + bx * deep) * CELL, 0, (g.y + 0.5 + bz * deep) * CELL);
       const [right, out] = [new THREE.Vector3(-bz, 0, bx), new THREE.Vector3(-bx, 0, -bz)];
       const place = new THREE.Matrix4().makeBasis(right, new THREE.Vector3(0, 1, 0), out).setPosition(wall);
       return { key: g.to, thing, side: g.side, mode: MODES.find((m) => m.key === g.to), rgb: g.rgb, css: `rgb(${g.rgb.map((v) => Math.round(255 * Math.min(1, 0.32 + 0.75 * v))).join()})`, wall, right, out, place, shut: isOpen(g.to) ? 0 : 1 };
@@ -144,8 +146,10 @@ export class Gates {
     // Virvlene. Fargen og hvor stengt hver av dem er, ligger i tint.
     const swirl = look.join(gates.map((g) => new THREE.PlaneGeometry(HOLE * 2 + 0.02, TALL + 0.02).translate(0, TALL / 2, 0.07).applyMatrix4(g.place)));
     swirl.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(gates.length * 16), 4));
-    swirl.setAttribute('seed', new THREE.Float32BufferAttribute(gates.flatMap((_, i) => Array(4).fill(roll(i * 3.7))), 1));
-    this.swirl = add(new THREE.Mesh(swirl, opening({ flat: true })));
+    const inside = opening({ flat: true, to: gates.map((g) => g.key) });
+    swirl.setAttribute('seed', new THREE.Float32BufferAttribute(gates.flatMap((g, i) => Array(4).fill(inside.seed(g.key, roll(i * 3.7)))), 1));
+    swirl.setAttribute('foot', new THREE.Float32BufferAttribute(gates.flatMap((g) => Array(4).fill(g.wall.toArray()).flat()), 3));
+    this.swirl = add(new THREE.Mesh(swirl, inside));
     this.floor = add(look.billboards(gates.map((g) => ({ place: [...g.wall.clone().addScaledVector(g.out, 0.95).toArray(), 0], size: [3, 3], tint: [0, 0, 0, 0] })), pool()));
     this.floor.renderOrder = -1;
 
@@ -363,5 +367,6 @@ export class Gates {
     this.off();
     this.panel.dispose();
     this.map.dispose();
+    this.swirl.material.pictures.dispose();
   }
 }

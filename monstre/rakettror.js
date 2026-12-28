@@ -44,7 +44,7 @@ export class ArenaBazooka extends Bazooka {
     });
     Object.assign(this, { cloud: puffs.mesh, sea: false, state: 'borte', spin: new THREE.Vector3(), speed: new THREE.Vector3(), last: null, squeezed: false, over: 0, hit: new Set() });
     group.add(puffs.mesh);
-    this.root.visible = false;
+    this.root.visible = this.cloud.visible = false;
   }
 
   // Det raketten kan finne: fiendene, og ansiktet og kroppen til de største.
@@ -128,6 +128,7 @@ export class ArenaBazooka extends Bazooka {
 
   update(delta, hands, { clicked, grip, busy }) {
     const { game, root } = this;
+    this.cloud.visible = this.state !== 'borte';
     air.uTime.value += delta; // røyken og ilden går etter denne, og i arenaen er det ingen andre som stiller den
     this.fly(delta);
     this.blasts.rings.visible = false; // trykkbølgen er skum på vann, og her er det sand

@@ -518,6 +518,8 @@ export class Between extends Cuts {
     Object.assign(this, { key, waited: 0 });
   }
 
+  get indoors() { return this.key === 'romskip'; } // det bak veggene tegnes ikke, se skjerming.js
+
   get mood() {
     if (this.key === 'arena' && THEMES.innmarsj) return { tension: 0.3, hunted: false, theme: 'innmarsj', heat: this.loud ? 1 : 0 };
     return { tension: 0.1, hunted: false };

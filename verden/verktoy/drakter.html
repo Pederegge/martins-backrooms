@@ -7,7 +7,9 @@
 <script type="module">
 import * as THREE from 'three';
 import { Figure, loadFigure } from '../../monstre/figur.js';
-import { Alive } from '../../monstre/liv.js';
+import { mark } from '../../monstre/kjennetegn.js';
+import { Alive, faceOf } from '../../monstre/liv.js';
+import { apeFile } from '../../monstre/valgt.js';
 import { makeNoise, shared } from '../flater.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
@@ -30,16 +32,18 @@ window.show = async ({ ape = '', wear = {}, turn = 0.4, view = [0.52, 2.7, 0.75]
   scene.clear();
   let figure = null;
   if (thing) { const m = await pynt.model(thing); m.rotation.y = turn; scene.add(m); } else {
-    const file = await loadFigure(`./figurer/spiller${ape && ape !== 'blaa' ? `-${ape}` : ''}.glb`);
+    const file = await loadFigure(apeFile(ape || 'blaa'));
     figure = new Figure(file, light, { own: true });
     figure.uniforms.uFur.value = 1;
     for (const m of figure.meshes) if (m.name.startsWith('Stubb')) m.visible = false;
+    faceOf(figure, ape || 'blaa');
+    mark(figure, ape, true);
     const alive = new Alive(figure);
     if (!rest) figure.play('Stå');
     figure.root.rotation.y = turn;
     scene.add(figure.root);
     figure.update(0.01, figure.root.position);
-    alive.update(0.01);
+    for (let i = 0; i < 60; i++) alive.update(0.02);
     figure.root.updateWorldMatrix(true, true);
     pynt?.wear({ figure, root: figure.root }, wear, { head: true });
     figure.update(0.01, figure.root.position);

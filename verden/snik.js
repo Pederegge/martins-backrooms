@@ -276,7 +276,7 @@ export class Watch extends Guard {
       if (this.wait < 0) {
         const to = { x: this.route[this.next][0], z: this.route[this.next][1] };
         if (!this.going) { this.going = true; this.play('Gå', { speed: 1.15 }); }
-        if (!this.walk(delta, to, WALK) || flat(this, to) < 0.25) { this.next = (this.next + 1) % this.route.length; this.stops(); }
+        if (!this.walk(delta, to, WALK * (this.slow ?? 1)) || flat(this, to) < 0.25) { this.next = (this.next + 1) % this.route.length; this.stops(undefined, STOPS * (this.stands ?? 1)); }
       } else {
         // På hjørnet stopper den og snur seg rolig før den går videre. Da rekker du å komme deg forbi.
         const to = this.route[this.next];

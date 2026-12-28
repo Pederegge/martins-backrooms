@@ -4,6 +4,7 @@ import { GRASS } from './bane.js';
 import { load, play } from './lyd.js';
 import { Pulse, loadPulse } from './puls.js';
 import { SeaSong } from './havlaat.js';
+import { RaceSong } from './loypelaat.js';
 import { later } from './senere.js';
 import { THEMES } from './tema.js';
 import { between } from './smaatt.js';
@@ -148,9 +149,18 @@ export class Score {
     v.gain.gain.setTargetAtTime(level, this.context.currentTime, seconds / 3);
   }
 
-  // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. watched er sann når noe er ute etter deg uten at du merker det ennå. Svarer ja i det øyeblikket jakten begynner.
-  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1, watched = false } = {}) {
+  // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. watched er sann når noe er ute etter deg uten at du merker det ennå. race er løpet du er i, se loypelaat.js, og near når du står på plassen der det begynner. Svarer ja i det øyeblikket jakten begynner.
+  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1, watched = false, race = null } = {}) {
     this.sea?.update(delta, !watched && !hunted && tension < 0.05 && !only && !act && !this.moment && this.hunting <= 0 && (left === null || left > RUSH + 5));
+    if (race && !this.race) this.race = new RaceSong(this.context, this.output); // hentes når du nærmer deg gongene
+    this.race?.update(race?.near ? null : race);
+    if (this.race?.playing) {
+      for (const name of this.voices.keys()) this.fade(name, 0, 0.6);
+      this.moment = null;
+      this.shining = 0.6;
+      this.beat(delta, null);
+      return false;
+    }
     const wanted = theme ?? this.home; // en scene kan be om et annet tema en stund
     if (this.pulsing && wanted !== this.main) { this.main = wanted; this.heart(wanted); this.span = 0; this.resting = true; }
     const { main } = this;
@@ -252,6 +262,7 @@ export class Score {
   stop() {
     this.stopped = true;
     this.sea?.stop();
+    this.race?.stop();
     for (const h of this.hearts.values()) silence(h);
     for (const v of this.voices.values()) {
       v.source?.stop();

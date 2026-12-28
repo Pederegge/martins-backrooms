@@ -15,22 +15,26 @@ import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, FORT, GIANTS, GLADE, GROVE, 
 import { LEAF, leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildToys } from './lekebygg.js';
+import { buildSwing } from './svingbygg.js';
 import { buildFerd } from './villferdbygg.js';
 import { buildTop } from './toppbygg.js';
 import { shared } from './flater.js';
+import { Thicket, buildTown, crown } from './lyktebyen.js';
+import { Rests } from './naert.js';
 import { LOGS as SEATS, cosyCamp } from './leirkos.js';
 import { fort } from './villborg.js';
 
 // Sola står fast mens den er oppe, og månen står et annet sted. Skyggene tegnes på nytt når de bytter, midt i skumringen.
 export const SUN = [-0.55, 0.62, -0.42];
 export const MOON = [0.5, 0.6, -0.55];
-MOODS.jungeldag = { low: [0.27, 0.44, 0.4], glow: [1.08, 0.88, 0.52], high: [0.1, 0.34, 0.72], sun: [2.7, 2.15, 1.35], soft: [0.33, 0.4, 0.4], way: SUN, thick: 0.0088 };
+MOODS.jungeldag = { low: [0.42, 0.3, 0.25], glow: [1.35, 0.68, 0.3], high: [0.16, 0.2, 0.42], sun: [2.5, 1.35, 0.6], soft: [0.3, 0.27, 0.32], way: SUN, thick: 0.0102 };
 MOODS.jungelkveld = { low: [0.3, 0.2, 0.24], glow: [1.3, 0.5, 0.2], high: [0.12, 0.13, 0.3], sun: [2.1, 0.9, 0.36], soft: [0.22, 0.2, 0.27], way: SUN, thick: 0.0095 };
 MOODS.jungelskumring = { low: [0.07, 0.085, 0.15], glow: [0.2, 0.13, 0.2], high: [0.025, 0.035, 0.1], sun: [0, 0, 0], soft: [0.11, 0.135, 0.22], way: SUN, thick: 0.011 };
 MOODS.jungelmorke = { ...MOODS.jungelskumring, way: MOON };
 MOODS.jungelnatt = { low: [0.03, 0.055, 0.085], glow: [0.075, 0.125, 0.18], high: [0.008, 0.016, 0.045], sun: [0.32, 0.46, 0.68], soft: [0.07, 0.1, 0.155], way: MOON, thick: 0.0145 };
 
 const CHUNK = 38;
+const SMALL = 1700; // hjørner
 
 // En klynge med løv, mørk innerst og nederst. many er antall greiner.
 export function bush(pile, [x, y, z], wide, many, seed, tone = 1, tint = [0.9, 1.05, 0.55]) {
@@ -59,7 +63,22 @@ export class Chunks {
     return this.piles.get(key);
   }
 
+  // Små biter blir med i én felles, for hver bit er en tegning til.
+  gather() {
+    for (const [key, pile] of [...this.piles]) {
+      if (pile.position.length > SMALL * 3) continue;
+      this.piles.delete(key);
+      const all = `${key.split(' ')[0]} rest`;
+      const into = this.piles.get(all) ?? new Pile();
+      const from = into.position.length / 3;
+      for (const k of ['position', 'normal', 'uv', 'tint']) for (const v of pile[k]) into[k].push(v);
+      for (const i of pile.index) into.index.push(i + from);
+      this.piles.set(all, into);
+    }
+  }
+
   meshes(mats) {
+    this.gather();
     return [...this.piles].map(([key, pile]) => {
       const kind = key.split(' ')[0];
       const mesh = pile.mesh(mats[kind]);
@@ -79,7 +98,7 @@ export function pole(pile, from, to, r, tint, sides, more = {}) {
 }
 
 // En kampestein som fyller en firkant. Sidene er ujevne, men toppen er flat, for der skal du gå.
-function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8, 0.8, 0.74], step = 0.9, rough = 0.5, flat = true } = {}) {
+export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8, 0.8, 0.74], step = 0.9, rough = 0.5, flat = true } = {}) {
   const [w, h, d] = [x1 - x0, top - low, z1 - z0];
   const [nx, ny, nz] = [w, h, d].map((k) => Math.max(2, Math.round(k / step)));
   const g = new THREE.BoxGeometry(w, h, d, nx, ny, nz);
@@ -334,7 +353,7 @@ function forest(chunks, palmBark, fronds) {
     const crowns = t.ring ? 4 : 5;
     const tone = t.ring ? 0.7 : 0.95;
     const hue = roll(t.seed + 31);
-    const tint = [0.78 + 0.35 * hue, 1.05, 0.5 + 0.15 * (1 - hue)];
+    const tint = crown(t.seed, [0.78 + 0.35 * hue, 1.05, 0.5 + 0.15 * (1 - hue)]);
     for (let k = 0; k < crowns; k++) {
       const a = (k / crowns) * 6.28 + t.seed;
       const h = y + t.tall * (t.ring ? 0.35 + 0.6 * (k / crowns) : 0.62 + 0.36 * roll(t.seed + k * 3));
@@ -477,7 +496,7 @@ function water(material) {
 // --- Plantene rundt deg ---
 
 // Et blad som bøyer seg av sin egen vekt. parts er hvor mange ledd det har, og droop hvor mye det henger.
-function bent(pile, kind, from, out, size, tint, { parts = 3, droop = 0.9, twist = 0 } = {}) {
+export function bent(pile, kind, from, out, size, tint, { parts = 3, droop = 0.9, twist = 0 } = {}) {
   const [u, v, w, h] = LEAF[kind];
   const e = 0.004;
   const way = new THREE.Vector3(...out).normalize();
@@ -700,6 +719,8 @@ export async function build(bane, renderer) {
     if (s.y < 13 && ground.at(x, z) > -0.4) trunk(pile, x, z, 0.3, ground.at(x, z) - 0.4, s.y + 1.6, n + 40, { sides: 8 }), posts.push({ x, z, r: 0.3, top: s.y + 1.6, post: true }, ...skirt(x, z, 0.3, ground.at(x, z) - 0.4, s.y + 1.6).map((t) => ({ ...t, post: true })));
   }
   const ferd = bane.race ? buildFerd(chunks) : null; // soppene langs veiene i trærne
+  const town = buildTown(chunks, bane.race);
+  await breathe();
   const meshes = chunks.meshes(mats);
   await breathe();
   const palms = [palmBark.mesh(mats.bark), fronds.mesh(cards(palm, { sway: 1, pale: 0.05, bright: 2.1 }))];
@@ -708,13 +729,14 @@ export async function build(bane, renderer) {
   const course = bane.race ? buildCourse(mats, leaves) : null;
   await breathe();
   const toys = bane.race ? buildToys(mats) : null; // rutsjebanene, husken og alt det andre i lekekart.js
+  const swing = bane.race ? buildSwing(mats) : null; // lianene og greinene vest i jungelen
   for (const t of [...bane.all]) if (t.post) bane.plant(t, true); // fra sist det ble bygd
   for (const t of posts) bane.plant(t);
   await breathe();
   // Krystallene i gangen under ruinen og i hulen bak fossen.
   const crystal = new Pile();
   const spike = (x, y, z, tall, lean, turn, tint) => crystal.add(new THREE.CylinderGeometry(0.001, tall * 0.2, tall, 6, 1).toNonIndexed(), new THREE.Matrix4().compose(new THREE.Vector3(x, y + tall * 0.4, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, turn, 0, 'YXZ')), new THREE.Vector3(1, 1, 1)), tint);
-  const glows = [];
+  const glows = [...town.glows];
   const cluster = (x, y, z, tint, seed, many = 6) => { for (let i = 0; i < many; i++) spike(x + 0.35 * (roll(seed + i) - 0.5), y - 0.08, z + 0.35 * (roll(seed + i * 3) - 0.5), 0.35 + 0.65 * roll(seed + i * 5), 0.5 * roll(seed + i * 7), i * 1.3 + seed, tint); glows.push({ at: [x, y + 0.6, z], tint: tint.map((c) => c * 0.8), reach: 6, flame: 0, always: true }); };
   for (const [x, s, tint] of [[29, 1, [0.25, 1.5, 1.7]], [36, -1, [1.4, 0.4, 1.7]], [43, 1, [0.25, 1.5, 1.7]]]) cluster(x, RUIN.base, RUIN.z + s * 1.2, tint, x);
   cluster(70.7, 0.42, 12.2, [0.3, 1.7, 1.1], 3);
@@ -725,12 +747,17 @@ export async function build(bane, renderer) {
   const [falls, haze] = [cascade(), spray()];
   const sea = water(lagoon(FOAM.uFoam.value));
   const king = idol(beasts, { at: [RUIN.x, RUIN.base + STORY * 5 + 1.5, RUIN.z + 1.7], size: 1.9, kind: 'stein', turn: Math.PI });
-  const reach = 32;
+  const reach = 25;
   const meadow = new Meadow([sprouts(leaves, { reach }), sprouts(leaves, { reach, bright: 1.5 }), sprouts(leaves, { reach, bright: 1.7 }), sprouts(leaves, { reach })], reach);
-  group.add(floor(soil({ grass, litter, sand })), ...meshes, ...palms, mushrooms.mesh, ...(course ? [course.group, ferd.mesh] : []), gems, falls, haze, king, meadow.group, sea);
+  const rests = new Rests(); // det som ikke tegnes når du er langt unna
+  rests.add(king, RUIN.x, RUIN.z, 48);
+  rests.add(mushrooms.mesh, GROVE.x, GROVE.z, 52);
+  if (course) for (const m of course.group.children) if (m.geometry && m.frustumCulled) rests.ball(m, 40);
+  const thicket = new Thicket(leaves);
+  group.add(...town.meshes, thicket.group, floor(soil({ grass, litter, sand })), ...meshes, ...palms, mushrooms.mesh, ...(course ? [course.group, ferd.mesh] : []), gems, falls, haze, king, meadow.group, sea);
   // Papegøyer på kanter og stolper, og sommerfugler der det er blomster.
   const perches = [...GIANTS.flatMap(([x, z, h]) => [[x - 3.8, h + 0.02, z - 1.2], [x + 3.8, h + 0.02, z + 1.4]]), [80.1, 0.82, 44.3], [82.3, 0.82, 56.3], [40, 11, 30], [57, 9, 17.5], [88, 9, 17], [RUIN.x - 3, RUIN.base + STORY * 5, RUIN.z - 3], [RUIN.x + 7.6, RUIN.base + STORY * 3, RUIN.z + 7.4], [73.4, 1.55, 80], [44, 5.2, 46.6]];
-  const parrots = new Parrots(beasts, perches, 9);
+  const parrots = new Parrots(beasts, perches, 9, { seen: 30 });
   await breathe();
   const flutter = butterflies([[72, 70], [64, 76], [46, 80], [40, 58], [86, 78], [90, 98], [60, 100], [100, 62], [66, 62], [84, 92], [30, 92], [104, 106]].map(([x, z]) => [x, ground.at(x, z), z]), 3);
   const flies = fireflies();
@@ -742,7 +769,7 @@ export async function build(bane, renderer) {
   group.add(parrots.group, flutter, flies, eyes, rays, pollen, sky);
 
   const casters = meshes.map((m) => ({ geometry: m.geometry, ...(m.name.startsWith('leaf') && { map: leaves }) }));
-  if (course) casters.push(...course.casters, ...toys.casters);
+  if (course) casters.push(...course.casters, ...toys.casters, ...swing.casters.slice(0, 2), { geometry: swing.casters[2].geometry, map: leaves });
   casters.push({ geometry: palms[0].geometry }, { geometry: palms[1].geometry, map: palm });
   const middle = new THREE.Vector3(WIDE / 2, 4, LONG / 2);
   const shades = { sun: new Shade(renderer, casters, middle, SUN, 92), moon: null };
@@ -750,9 +777,9 @@ export async function build(bane, renderer) {
   if (course) shades.sun.scene.add(course.caps.shade, ferd.shade);
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
   all.add(group, bits.mesh);
-  const reflection = new Reflection(renderer, group, [sea, haze, meadow.group, flutter, flies, eyes, rays, pollen, parrots.group]);
+  const reflection = new Reflection(renderer, group, [sea, haze, meadow.group, thicket.group, flutter, flies, eyes, rays, pollen, parrots.group]);
   const top = bane.race ? await buildTop(renderer, { mats, leaves, beasts }) : null;
-  if (top) { group.add(top.below); all.add(top.group, top.always, toys.group); }
+  if (top) { group.add(top.below); all.add(top.group, top.always, toys.group, swing.group); }
   bane.shed = (at, many, wide) => bits.burst(at, many, 0.7, wide);
   const grabbed = (at, sling, hard) => {
     const { game } = bane;
@@ -762,7 +789,7 @@ export async function build(bane, renderer) {
   };
   bane.vines = { grabbed, leafy: 1, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: curl(), material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
-  Object.assign(bane, { scenery: { top, reflection, below: group, course, ferd, toys, mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
+  Object.assign(bane, { rests, scenery: { top, reflection, below: group, course, ferd, toys, swing, mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
   let shade = shades.sun;
   bane.shine = (which) => { // bytter mellom sola og månen
     if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, [], middle, MOON, 92); shades.moon.scene = shades.sun.scene; }
@@ -776,6 +803,8 @@ export async function build(bane, renderer) {
   const world = await finish(bane, renderer, all, { sky: false, mood: 'jungeldag', fog: [0.4, 0.42, 0.34], dispose: () => { shades.sun.dispose(); shades.moon?.dispose(); top?.dispose(); reflection.dispose(); }, update: (delta, head) => {
     if (bane.aloft) return;
     meadow.update(head);
+    thicket.update(head);
+    rests.update(head);
     if (Math.hypot(head.x - LAGOON.x, head.z - LAGOON.z) < 75) reflection.update(delta);
     if (bane.game) parrots.update(delta, bane.game);
     bane.tick?.(delta, head);

@@ -149,7 +149,7 @@ export class TopBoard {
     // Ansiktene er de samme som på veggen der du velger ape.
     const faces = new Image();
     faces.onload = () => { if (!this.gone) { this.faces = faces; this.draw(); } };
-    faces.src = new URL('../monstre/figurer/aper.webp', import.meta.url).href;
+    faces.src = new URL('../monstre/figurer/aper-2.webp', import.meta.url).href;
   }
 
   // Viser lederne og de fem beste etter tur.

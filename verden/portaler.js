@@ -2,34 +2,64 @@
 // Her er også reisen mellom kartene: ett blink, og så en tunnel av lys mens det nye kartet bygges.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { PICTURE, Pictures } from './portalbilde.js';
 import { roll } from './smaatt.js';
 
 const SPARKS = 70;      // for hver portal
 const MOTES = 26;       // støvkorn som henger i lyset
 
+const SETTLES = 1.6;    // sekunder før stedet inne i en portal har snudd seg mot der du står nå
+
+// Hvor du står, uten de små bevegelsene med hodet. Kalles for hvert bilde.
+export function standAt(head, delta) {
+  const at = look.shared.uStand.value;
+  if (Math.hypot(head.x - at.x, head.z - at.z) > 4) at.copy(head); else at.lerp(head, 1 - Math.exp(-delta / SETTLES));
+}
+
 // Den flate utgaven står inne i en ramme på veggen, og fyller den. position er stedet i verden, og normalen er veien ut.
 const FLAT = /* glsl */`
   attribute vec4 tint; attribute float seed;
   varying vec2 vUv, vLean; varying vec4 vTint; varying float vSeed, vDist;
+  #ifdef SPOTS
+    attribute vec3 foot; uniform vec3 uStand; varying vec3 vPlace, vEye, vStand; // foot er midt under portalen
+  #endif
   void main() {
     vUv = uv; vSeed = seed; vTint = tint;
     vec3 way = position - cameraPosition;
+    vec3 right = cross(vec3(0.0, 1.0, 0.0), normal);
+    #ifdef SPOTS
+      mat3 inwards = mat3(right, vec3(0.0, 1.0, 0.0), normal);
+      vPlace = (position - foot) * inwards; vEye = (cameraPosition - foot) * inwards; vStand = (uStand - foot) * inwards;
+    #endif
     vDist = length(way);
     way /= vDist;
-    vLean = vec2(dot(way, cross(vec3(0.0, 1.0, 0.0), normal)), way.y);
+    vLean = vec2(dot(way, right), way.y);
     gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
   }`;
 
 // Selve åpningen. tint.a er hvor stengt den er: 1 er stengt, 0 er åpen.
-export function opening({ flat = false } = {}) {
-  return new THREE.ShaderMaterial({
-    uniforms: look.shared, transparent: true, depthWrite: false, defines: flat ? { FLAT: '' } : {},
+// to er stedene portalene leder til. Da ser du stedet inne i dem, og det tilfeldige tallet til hver portal lages med material.seed(sted, tall).
+export function opening({ flat = false, to = [] } = {}) {
+  const pictures = new Pictures(to);
+  const many = pictures.keys.length;
+  const material = new THREE.ShaderMaterial({
+    uniforms: many ? { ...look.shared, ...pictures.uniforms } : look.shared, transparent: true, depthWrite: false, defines: { ...(flat && { FLAT: '' }), ...(many && { SPOTS: many }) },
     vertexShader: flat ? FLAT : /* glsl */`
       ${look.BILLBOARD}
       varying vec2 vLean;
+      #ifdef SPOTS
+        uniform vec3 uStand; varying vec3 vPlace, vEye, vStand;
+      #endif
       void main() {
         vUv = uv; vSeed = place.w; vTint = tint;
         vec3 at = facing(place.xyz, position.xy * size, true);
+        #ifdef SPOTS
+          // Stedet vender mot der du har stått en stund, likt for begge øynene. Ellers ble det flatt.
+          vec3 out_ = normalize(vec3(uStand.x - place.x, 0.0, uStand.z - place.z) + 1e-4);
+          mat3 inwards = mat3(cross(vec3(0.0, 1.0, 0.0), out_), vec3(0.0, 1.0, 0.0), out_);
+          vec3 foot = place.xyz - vec3(0.0, 0.42 * size.y, 0.0);
+          vPlace = (at - foot) * inwards; vEye = (cameraPosition - foot) * inwards; vStand = (uStand - foot) * inwards;
+        #endif
         // Hvor skrått du ser på den. Da flytter lagene bak seg, som om det er et rom der inne.
         vec3 way = normalize(at - cameraPosition);
         vec3 right = normalize(vec3(-(place.z - cameraPosition.z), 0.0, place.x - cameraPosition.x) + 1e-4);
@@ -40,6 +70,10 @@ export function opening({ flat = false } = {}) {
       uniform sampler2D uNoise;
       varying vec2 vUv, vLean; varying vec4 vTint; varying float vSeed, vDist;
       ${look.FINISH}
+      #ifdef SPOTS
+        varying vec3 vPlace, vEye, vStand;
+        ${PICTURE}
+      #endif
       void main() {
         vec2 p = (vUv - 0.5) * 2.5;
         #ifdef FLAT
@@ -54,9 +88,16 @@ export function opening({ flat = false } = {}) {
         float b = textureLod(uNoise, vec2(turn * 7.0 + uTime * 0.13, vSeed - uTime * 0.2), 0.0).g;
         float edge = 0.86 + power * (0.2 * (a - 0.5) + 0.1 * (b - 0.5));
         float body = smoothstep(edge, edge - 0.04, r);
+        float swirl = 1.0; // hvor mye av virvelen som synes
+        #ifdef SPOTS
+          int spot = int(floor(vSeed)) - 1;
+          float near = smoothstep(edge - 0.3, edge - 0.02, r); // inn mot kanten
+          if (spot >= 0) swirl = mix(1.0, 0.04 + 0.45 * near * near, uShown);
+        #endif
         // Fem lag nedover i tunnelen, hvert mindre og mørkere enn det forrige.
         vec3 inside = vec3(0.0);
         for (float i = 0.0; i < 4.0; i++) {
+          if (swirl < 0.9 && i > 1.5) break; // med et bilde er to lag nok
           vec2 q = (p + vLean * (0.35 + 0.5 * i)) * (1.0 + 0.55 * i);
           float d = length(q);
           float t = atan(q.y, q.x) / 6.2831853;
@@ -65,22 +106,33 @@ export function opening({ flat = false } = {}) {
           inside += mix(vTint.rgb, vec3(0.75, 0.9, 1.0), 0.12 + 0.13 * i) * arm * (0.95 - 0.2 * i);
         }
         float core = exp(-dot(p + vLean * 1.6, p + vLean * 1.6) * 9.0);
-        inside += (vTint.rgb * 0.7 + 0.5) * core * (0.8 + 0.2 * sin(uTime * 2.1));
+        inside += (vTint.rgb * 0.7 + 0.5) * core * smoothstep(0.7, 1.0, swirl) * (0.8 + 0.2 * sin(uTime * 2.1));
         // Lyn langs kanten.
         float ring = abs(r - edge + 0.05);
         float bolt = smoothstep(0.035, 0.0, abs(r - edge + 0.07 + 0.16 * (b - 0.5)));
         float rim = exp(-ring * 13.0);
-        vec3 c = inside * power * body;
-        c += vTint.rgb * rim * (0.14 + 2.1 * power) + vec3(1.0) * bolt * power * 0.9;
+        vec3 c = inside * power * body * swirl;
+        c += vTint.rgb * rim * (0.14 + 2.1 * power) * (0.3 + 0.7 * smoothstep(0.6, 1.0, swirl)) + vec3(1.0) * bolt * power * (swirl < 0.9 ? 0.35 : 0.9);
         #ifdef FLAT
           c = pow(c * 0.5, vec3(1.35)); // de står mange på rad, så de er roligere, og fargen går ikke over i hvitt
         #endif
         float outside = smoothstep(1.25, 0.9, r);
         c = mix(c, uFogColour * vTint.rgb * 0.4 * body, 0.55 * fogAmount(vDist));
-        gl_FragColor = vec4(finish(c), max(body * 0.98, min(1.0, rim * outside * (0.25 + 0.75 * power))));
+        c = finish(c);
+        #ifdef SPOTS
+          // Bildet er tatt av den ferdige skjermen, så det skal ikke gjennom fargene en gang til.
+          if (spot >= 0) {
+            vec3 seen = placeBehind(spot, vPlace, vEye, vStand, near * near * 0.05 * vec2(a - 0.5, b - 0.5));
+            // En stengt portal er mørk og nesten uten farger. Første gang i lobbyen er lyset i den også svakt.
+            seen = mix(vec3(dot(seen, vec3(0.3, 0.6, 0.1))), seen, 0.3 + 0.7 * power) * mix(0.22, 1.0, power);
+            c += mix(seen, uFogColour * 0.5, 0.4 * fogAmount(vDist)) * body * (1.0 - 0.55 * near * near) * uShown;
+          }
+        #endif
+        gl_FragColor = vec4(c, max(body * 0.98, min(1.0, rim * outside * (0.25 + 0.75 * power))));
         #include <colorspace_fragment>
       }`,
   });
+  return Object.assign(material, { pictures, seed: (key, chance = 0.4) => pictures.seed(key, chance) });
 }
 
 // Strålene som brer seg ut i støvet rundt.
@@ -272,10 +324,10 @@ export class Passage {
 }
 
 // En portal som står for seg selv på et sted som er laget i kode. at er gulvet midt under den.
-export function standing([x, low, z], rgb) {
-  const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
+export function standing([x, low, z], rgb, to) {
+  const set = { portal: opening({ to: [to] }), rays: rays(), specks: specks(), pool: pool() };
   const group = new THREE.Group();
-  const door = look.billboards([{ place: [x, low + 1.3, z, 0.4], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
+  const door = look.billboards([{ place: [x, low + 1.3, z, set.portal.seed(to)], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
   const halo = shineAround([x, low + 1.3, z], low + 0.03, rgb, set);
   for (const m of [door, ...halo.children]) m.renderOrder = 12;
   group.add(door, halo);
