@@ -34,6 +34,8 @@ const STORIES = {
   'spor-1': [['Look! Clues!', 1.6], ['The tracks go\nright out this door.', 2.4, null, null, 'urolig']],
   'spor-2': [['Hand prints! Ape hands!', 2], ['Did somebody take\nyour friends out here?', 2.6, null, null, 'urolig']],
   'spor-3': [['Hurry! The tracks\nare still fresh.', 2.2], ['I think they took\nyour friends this way.', 2.6, null, null, 'urolig']],
+  // Første gang historien spilles igjen etter at du kom deg hjem: hva som er nytt.
+  'runde-2': [['You did it once!\nNow secret worlds are open.', 2.8, null, 'jubel'], ['Yellow wallpaper in a\nstrange place? Walk in!', 2.8], ['There is a treasure\nin each one.', 2.2]],
   etter: [['Is Kiki your friend?\nThey are taking her away!', 2.6, null, null, 'redd'], ['We must save her.\nCome on!', 2.4]],
   nokkel: [['I have never been\nout here before.', 2.6, null, null, 'urolig'], ['Watch out for monsters.\nHurry, so we can save Kiki!', 3, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
   'hjem-portaler': [['You did it! All the games\nare open now.', 2.8, null, 'jubel']],
