@@ -210,7 +210,9 @@ function buildFloor(parts, bane, x, y) {
   };
 
   function waterSheet() {
-    parts.sheet(parts.get('water', x, y), [0, 1, 2], [0, 1, 2], true, (u, v) => [x0 + u, -0.07, z0 + v], () => [wet - 1, 0], sample(0), [0, 0, 0], () => 1, cut);
+    // Du begynner midt i en rute. På havet ligger hjørnene derfor litt ved siden av midten: havner de akkurat i øyets plan, tegnes ikke vannet rett foran deg.
+    const steps = low === -SEA && !cut ? [0, 0.93, 2] : [0, 1, 2];
+    parts.sheet(parts.get('water', x, y), steps, steps, true, (u, v) => [x0 + u, -0.07, z0 + v], () => [wet - 1, 0], sample(0), [0, 0, 0], () => 1, cut);
   }
 
   // I ferdige rom er det bare vannet som mangler.
