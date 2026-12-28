@@ -41,11 +41,11 @@ const LANDER = { x: 60, z: 74 };
 const LAND = [[-2.6, 2.6, -2.6, 2.6, 3.4, 1.4], [-1.7, 1.7, -1.7, 1.7, 6.4, 3]];
 
 const NUGGETS = [
-  { at: [LANDER.x, 7.6, LANDER.z] }, // oppå månelanderen
-  { at: [46, -2.6, 26] },            // på bunnen av det dypeste krateret, i skyggen
-  { at: [58, 13.6, 62] },            // rett over krateret som blåser
-  { at: [57, 13.7, 26] },            // på den nest høyeste søylen
-  { at: [17, 27.8, 26] },            // på øya som svever
+  { at: [LANDER.x, 7.6, LANDER.z], hint: 'Climb the moon lander!' }, // oppå månelanderen
+  { at: [46, -2.6, 26], hint: 'Look in the dark crater.' },            // på bunnen av det dypeste krateret, i skyggen
+  { at: [58, 13.6, 62], hint: 'Use the smoking hole!\nIt blows us up.', via: (bane, { head }) => (head.y < 6 ? [58, ground(58, 62) + 1, 62] : null) },            // rett over krateret som blåser
+  { at: [57, 13.7, 26], hint: 'Climb the tall rocks!' },            // på den nest høyeste søylen
+  { at: [17, 27.8, 26], hint: 'Get to\nthe floating island!' },            // på øya som svever
 ];
 
 // De løse steinene på bakken: midten og størrelsen.
@@ -114,7 +114,7 @@ export function map() {
 
 class Moon extends Secret {
   constructor(quest) {
-    super(quest, { hello: 'Jump! You weigh\nalmost nothing here.', nuggets: NUGGETS, tick });
+    super(quest, { hello: 'Jump! We weigh\nalmost nothing here.', nuggets: NUGGETS, chest: { at: [38.8, 68], turn: 0.42 }, tick });
     this.bane.clock = () => this.time;
     this.game.arms.pull = PULL;
   }

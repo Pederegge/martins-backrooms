@@ -1,6 +1,6 @@
 // Laget reiser sammen: når en av vennene i rommet går inn i en portal i lobbyen, blir de andre i lobbyen med etter en kort nedtelling.
 // Valgene til den som gikk først, gjelder for alle så lenge runden varer. De lagres ikke hos de andre. Den som kommer etterpå, får de samme.
-import { KEYS, chosen } from './duellbaner.js';
+import { ALL, KEYS, chosen } from './duellbaner.js';
 import { crew, crewOf, travel } from './flokk.js';
 import { newSeed } from './froe.js';
 import { ASIDE } from './monsternett.js';
@@ -94,7 +94,7 @@ export class Convoy {
     if (d?.a === 'hjem') { this.rounds.delete(seat); if (this.call?.seat === seat) this.call = null; return; }
     if (d?.a === STREET) { this.together.leaving.set(seat, false); if (!this.home) this.tellOf(seat, 'went to\nthe open lobby.'); if (!room.open && this.home && !firstVisit() && lobbyOpen() && /^[a-z0-9]{12}$/.test(d.t)) this.call = { seat, name: room.nameOf(seat), round: { mode: STREET, place: Object.hasOwn(OPEN_PLACES, d.o) ? d.o : 'lobby', team: d.t, size: whole(d.s, 2, SEATS) ? d.s : 2 }, left: COUNT, said: 0 }; return; }
     if (d?.a === 'jungel') { joinIn(JUNGLE); if (!this.home) this.tellOf(seat, 'went to\nthe jungle.'); else if (!firstVisit()) this.call = { seat, name: room.nameOf(seat), round: { mode: JUNGLE }, left: COUNT, said: 0 }; return; }
-    if (!['drar', 'er'].includes(d?.a) || !isMode(d.m) || !isLevel(d.l) || !whole(d.n, 1, 999999) || !whole(d.e, 1, LEVELS_DOWN) || (d.g != null && !KEYS.includes(d.g))) return;
+    if (!['drar', 'er'].includes(d?.a) || !isMode(d.m) || !isLevel(d.l) || !whole(d.n, 1, 999999) || !whole(d.e, 1, LEVELS_DOWN) || (d.g != null && !ALL.includes(d.g))) return;
     const round = { mode: d.m, picks: d.p && typeof d.p === 'object' ? d.p : {}, level: d.l, ground: d.g ?? null, seed: d.n, floor: d.e, crew: crewOf(d.f) };
     this.rounds.set(seat, round);
     if (d.a !== 'drar') return;

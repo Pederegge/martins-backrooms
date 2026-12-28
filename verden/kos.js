@@ -1,6 +1,6 @@
 // Det du og vennene dine gjør når det er rolig: de kommer og gir deg en klem, og du kan klappe dem på hodet. Første gang får du vite hva de heter.
 import * as THREE from 'three';
-import { did } from './oppgaver.js';
+import { did, play } from './oppgaver.js';
 import { gap } from './smaatt.js';
 import { Claps, answer } from './klapp.js';
 
@@ -48,6 +48,7 @@ export class Cuddle {
       this.name(m);
       m.hugs = (m.hugs ?? 0) + 1;
       did('klem');
+      play('klem', m.at(0, 1, 0));
       this.game.shudder?.(0.18, 500);
     };
     mate.begin('seek', { length: 14 });

@@ -3,6 +3,7 @@
 // Alt regnes ut i lobbyens egne mål: x er mot høyre når du ser i speilet, og z er utover i rommet.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { PingPong } from './bordtennis.js';
 import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import * as look from './flater.js';
@@ -13,12 +14,12 @@ import { bonus, did } from './oppgaver.js';
 import { BLOCKS } from './sofakrok.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 import { STAGE } from './butikk.js';
-import { CABINET, SHOP as STORE, HALL, OPENING, WARDROBE, beside } from './plantegning.js';
+import { BACKDOOR, CABINET, SHOP as STORE, HALL, OPENING, WARDROBE, beside } from './plantegning.js';
 
 // Hele lobbyen med portalhallen og garderoben. Veggene inne i dette er i SOLID.
 const ROOM = { min: new THREE.Vector3(-2.96, 0, WARDROBE.z[0] + 0.1), max: new THREE.Vector3(HALL.x[1] - 0.04, 2.25, HALL.z[1] - 0.05) };
 const wall = (x0, x1, z0, z1) => new THREE.Box3(new THREE.Vector3(x0, -1, z0), new THREE.Vector3(x1, 3, z1));
-const SOLID = [wall(-3, 5.04, WARDROBE.z[0], 0.12), wall(-3, 5, 11.95, 20), wall(4.96, 5.04, 0, OPENING.z[0]), wall(4.96, 5.04, OPENING.z[1], 12), wall(5, WARDROBE.door.x[0], HALL.z[0] - 0.04, HALL.z[0] + 0.04), wall(WARDROBE.door.x[1], 13, HALL.z[0] - 0.04, HALL.z[0] + 0.04)];
+const SOLID = [wall(-3, 5.04, WARDROBE.z[0], 0.12), wall(4.96, 5.04, 0, OPENING.z[0]), wall(4.96, 5.04, OPENING.z[1], BACKDOOR.z[0]), wall(5, WARDROBE.door.x[0], HALL.z[0] - 0.04, HALL.z[0] + 0.04), wall(WARDROBE.door.x[1], 13, HALL.z[0] - 0.04, HALL.z[0] + 0.04)];
 export const CRATE = new THREE.Vector3(4.4, 0, 0.55);   // midten av kassa
 export const [CW, CD, CH] = [0.46, 0.34, 0.3];  // halve bredden, halve dybden og høyden
 export const FLOOR = 0.13;            // bunnen i kassa er hevet, så du når dem
@@ -37,6 +38,7 @@ const LOST = 25;               // sekunder før en leke som ligger langt unna, e
 const [v, w, n] = Array.from({ length: 3 }, () => new THREE.Vector3());
 const turn = new THREE.Quaternion();
 const euler = new THREE.Euler();
+const grip = new THREE.Matrix4();
 
 const banana = () => {
   const line = new THREE.CatmullRomCurve3([[-0.13, 0.045], [-0.085, 0], [0, -0.03], [0.085, 0], [0.135, 0.055]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
@@ -103,12 +105,13 @@ export class Toys {
       block(0, 0.42, table, 0.75, 0.05, 1.5), block(-0.78, 0.13, table, 0.2, 0.13, 1), block(0.78, 0.13, table, 0.2, 0.13, 1),
       block(-2.7, 1.05, 1.7, 0.28, 1.05, 0.38),
       block(stage.x, 0.6, stage.z, 0.45, 0.6, STAGE.wide / 2), ...BLOCKS.map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)),
-      block(CABINET.x, 1.07, 11.95, 0.95, 1.07, 0.05), ...[...SHOP, PLANKS].map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)), block(4.93, HOOP.y + 0.3, HOOP.z, 0.05, 0.36, 0.5),
+      block(CABINET.x, 1.07, CABINET.z - 0.05, 0.95, 1.07, 0.05), ...[...SHOP, PLANKS].map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)), block(4.93, HOOP.y + 0.3, HOOP.z, 0.05, 0.36, 0.5),
       ...[-1, 1].map((s) => block(CRATE.x + s * CW, CH / 2, CRATE.z, 0.02, CH / 2, CD)), ...[-1, 1].map((s) => block(CRATE.x, CH / 2, CRATE.z + s * CD, CW, CH / 2, 0.02)), block(CRATE.x, FLOOR / 2, CRATE.z, CW, FLOOR / 2, CD),
     ];
     this.build();
     this.corners = new Corners(this);
     this.net = new ToyNet(this);
+    this.pong = new PingPong(this);
     this.click = (e) => { if (e.button === 0 && document.pointerLockElement) this.clicked = true; };
     addEventListener('mousedown', this.click);
     this.key = (e) => { if (e.code === 'KeyE' && !e.repeat && !e.metaKey && !e.ctrlKey && game.running && !game.light) this.threw = true; };
@@ -118,6 +121,7 @@ export class Toys {
   // Lokket er på kassa.
   close() {
     this.closed = true;
+    this.pong.close();
     for (const t of this.toys) t.mesh.removeFromParent();
   }
 
@@ -126,7 +130,7 @@ export class Toys {
     else { const [x, z] = HOMES[t.i]; t.at.set(CRATE.x + x, FLOOR + t.r + 0.01, CRATE.z + z); }
     t.speed.set(0, 0, 0);
     t.spin.set(0, 0, 0);
-    t.mesh.quaternion.setFromEuler(new THREE.Euler(0, t.turn ?? t.i * 1.7, t.lean ?? 0));
+    t.mesh.quaternion.setFromEuler(new THREE.Euler(0, t.turn ?? t.i * 1.7, t.lean ?? t.roll ?? 0));
     t.eaten = t.quiet = 0;
     t.mesh.scale.set(...sizeOf(t));
     t.rest = t.hangs ? 1 : 0; // det som henger i et stativ, faller ikke
@@ -247,7 +251,7 @@ export class Toys {
         if (t) {
           hand.hold = 1;
           t.at.copy(palm);
-          this.point(t, w.copy(hand.direction).applyQuaternion(this.group.quaternion.clone().invert()));
+          this.point(t, w.copy(hand.direction).applyQuaternion(this.group.quaternion.clone().invert()), hand.up);
           if (!down[side]) this.release(side, true, head);
         } else if (this.shut[side] < EARLY) {
           const near = this.toys.map((o) => [o, gapTo(o, (p) => p.distanceTo(palm))]).filter(([o, off]) => o !== this.held.L && o !== this.held.R && off < GRAB + o.r).sort((a, b) => a[1] - b[1])[0]?.[0];
@@ -291,6 +295,7 @@ export class Toys {
     this.clicked = false;
     this.corners.update(delta, palms, head);
     this.net.update(delta);
+    this.pong.update(delta, head);
     this.hitters = hitters;
     this.pushed = this.wasAt ? Math.hypot(head.x - this.wasAt.x, head.z - this.wasAt.z) / Math.max(dt, 0.001) : 0;
     this.wasAt = { x: head.x, z: head.z };
@@ -317,7 +322,13 @@ export class Toys {
   }
 
   // Slik ligger den i hånda. Maten holdes rett, og resten peker dit hånda peker.
-  point(t, way) {
+  point(t, way, up = null) {
+    if (t.racket && up) { // racketen følger hånda når den vris
+      n.copy(up).applyQuaternion(turn.copy(this.group.quaternion).invert());
+      const side = n.cross(way).normalize();
+      if (side.lengthSq() > 0.5) t.mesh.quaternion.setFromRotationMatrix(grip.makeBasis(side, v.copy(way).cross(side), way));
+      return;
+    }
     if (t.level) way.setY(0);
     if (way.lengthSq() < 1e-4) return;
     if (t.home) t.mesh.quaternion.setFromEuler(euler.set(-Math.asin(THREE.MathUtils.clamp(way.y / way.length(), -1, 1)), Math.atan2(way.x, way.z), 0, 'YXZ'));
@@ -328,7 +339,7 @@ export class Toys {
   settle(t, dt) {
     if (t.speed.length() > 0.8 || (t.lean && this.racked(t))) return; // gitaren henger på skrå i stativet
     w.set(0, 0, 1).applyQuaternion(t.mesh.quaternion);
-    t.mesh.quaternion.slerp(turn.setFromEuler(euler.set(t.lean ? -Math.PI / 2 : 0, t.lean ? this.yawOf(t) : Math.atan2(w.x, w.z), 0, 'YXZ')), Math.min(1, dt * 12));
+    t.mesh.quaternion.slerp(turn.setFromEuler(euler.set(t.lean ? -Math.PI / 2 : 0, t.lean ? this.yawOf(t) : Math.atan2(w.x, w.z), t.roll ?? 0, 'YXZ')), Math.min(1, dt * 12));
   }
 
   // Gitaren legger seg på ryggen, og halsen peker dit den pekte.
@@ -542,6 +553,7 @@ export class Toys {
     removeEventListener('mousedown', this.click);
     removeEventListener('keydown', this.key);
     for (const t of this.toys) t.mesh.geometry.dispose();
+    this.pong.dispose();
     this.net.dispose();
     this.corners.dispose();
     this.set.geometry.dispose();

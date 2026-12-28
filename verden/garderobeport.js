@@ -2,6 +2,7 @@
 // Hva som skal til, står i LOCKS i laaser.js. Skiltet viser hvem du har møtt og hvor mange som mangler. Er den nettopp åpnet, ruller den opp mens du ser på.
 import * as THREE from 'three';
 import { LOFT } from './bane.js';
+import { staff } from './familie.js';
 import { MEETS, metList, onChange, paint } from './figurer.js';
 import { firstTime, knows } from './forklart.js';
 import * as fortell from './fortell.js';
@@ -22,7 +23,7 @@ export class WardrobeDoor {
   constructor(lobby, place, onOpen) {
     Object.assign(this, { lobby, game: lobby.game, place, onOpen, rolled: 0, opening: false, shut: true });
     const open = isOpen('garderobe');
-    if (open && !(isGift('garderobe') && !knows(SEEN))) { this.shut = false; this.wall(false); onOpen(true); return; }
+    if (open && (staff() || !isGift('garderobe') || knows(SEEN))) { this.shut = false; this.wall(false); onOpen(true); return; }
     this.wall(true);
     const wide = WARDROBE.door.x[1] - WARDROBE.door.x[0];
     const shutters = new Shutters();

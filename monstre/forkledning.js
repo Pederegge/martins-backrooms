@@ -1,7 +1,7 @@
 // Når du har valgt et monster på tavla bak speilet, er du det. Armene følger dine egne hender, både foran deg og i speilet.
 import * as THREE from 'three';
 import { Figure } from './figur.js';
-import { HELD as HOLDS, basis, bendArm, setWorld, thinned } from './kropp.js';
+import { HELD as HOLDS, basis, bendArm, natural, setWorld, thinned } from './kropp.js';
 import { Chains } from './motorsag.js';
 import { Shield } from './skjold.js';
 import { Engine } from './stemme.js';
@@ -370,7 +370,9 @@ export class Disguise {
     this.arms((side) => {
       const from = me.figure.bones[`Overarm${side}`].getWorldPosition(a);
       const to = this.figure.bones[`Overarm${side}`].getWorldPosition(new THREE.Vector3());
+      const shoulder = to.clone();
       to.addScaledVector(b.copy(this.hands[side].position).sub(from), more);
+      if (this.upright) to.copy(natural(shoulder, to, this.long * size)); // de har korte armer, og skal ikke se ut som strikk
       to.y = Math.max(to.y, (floor ?? 0) + 0.05);
       return to;
     });

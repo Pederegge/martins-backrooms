@@ -1,5 +1,5 @@
 // Lar være å tegne det som står bak vegger. Fra hodet går det stråler ut til alle kanter i rutene på kartet,
-// og ting som bare står i ruter ingen stråle når, hoppes over. Svaret er romslig: naborutene teller alltid med.
+// og ting som bare står i ruter ingen stråle når, hoppes over. Svaret er romslig: naborutene teller alltid med for vegger og ting, og for figurer og skinn når det er åpent dit.
 // Gjelder bare baner der veggene er tette og høyere enn deg. Tingene i baner som har en ferdig liste, tar bakvegg.js seg av.
 // Figurene får i tillegg en kule rundt seg som følger knoklene. Da hoppes de over når de står bak deg, på alle baner.
 import * as THREE from 'three';
@@ -15,8 +15,8 @@ const box = new THREE.Box3();
 const sum = new THREE.Vector3();
 const one = new THREE.Vector3();
 const back = new THREE.Matrix4();
+const NEAR = [-1, 0, 1].flatMap((b) => [-1, 0, 1].map((a) => [a, b])); // ruta selv og de åtte rundt
 const LOOSE = 0.25;        // luft rundt figurene, for pels og strek og det som svinger
-const AROUND = 1.2;        // så langt fra stedet sitt kan gnister og røyk drive
 const AWAY = new THREE.Sphere(new THREE.Vector3(0, -1e7, 0), 0); // en kule ingen kan se
 
 const lengths = new WeakMap(); // hvor langt ut fra hver knokkel figuren går
@@ -152,6 +152,7 @@ export class Screening {
     this.on = false; // om wide gjelder akkurat nå
     this.seen = new Uint8Array(SIZE * SIZE);
     this.wide = new Uint8Array(SIZE * SIZE);
+    this.open = new Uint8Array(SIZE * SIZE); // det samme, uten naborutene som ligger bak en vegg
     this.boxes = new WeakMap(); // rutene hver ting står i, og hvor den sto da de ble regnet ut
     this.wait = 0;
     this.hidden = new Set();
@@ -200,8 +201,9 @@ export class Screening {
 
   // Rutene du kan se, og de ved siden av.
   look({ x, z }) {
-    const { bane, seen, wide } = this;
+    const { bane, seen, wide, open } = this;
     seen.fill(0);
+    open.fill(0);
     for (const [dx, dz] of FROM) {
       const [cx, cz] = [Math.floor(x / CELL), Math.floor(z / CELL)];
       const [sx, sz] = [Math.floor((x + dx) / CELL), Math.floor((z + dz) / CELL)];
@@ -211,8 +213,22 @@ export class Screening {
     wide.fill(0);
     for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) {
       if (!seen[cellIndex(i, j)]) continue;
-      for (let b = Math.max(0, j - 1); b <= Math.min(SIZE - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(SIZE - 1, i + 1); a++) wide[cellIndex(a, b)] = 1;
+      for (const [a, b] of NEAR) {
+        if (i + a < 0 || j + b < 0 || i + a >= SIZE || j + b >= SIZE) continue;
+        const c = cellIndex(i + a, j + b);
+        wide[c] = 1;
+        if (this.leads(i, j, a, b)) open[c] = 1;
+      }
     }
+  }
+
+  // Kommer man fra ruta til naboen uten å gå gjennom en vegg? Gjør man ikke det, kan ingen se inn dit herfra. På skrå er det nok at én av veiene er åpen.
+  leads(i, j, a, b) {
+    const side = (y) => !a || !this.wall(true, i + Math.max(a, 0), y);
+    const ahead = (x) => !b || !this.wall(false, x, j + Math.max(b, 0));
+    if (!a || !b) return side(j) && ahead(i);
+    const { bane } = this;
+    return (Boolean(bane.floorAt(i + a, j)) && side(j) && ahead(i + a)) || (Boolean(bane.floorAt(i, j + b)) && ahead(i) && side(j + b));
   }
 
   // Går fra rute til rute til strålen treffer en vegg.
@@ -259,10 +275,10 @@ export class Screening {
   shines({ geometry: { attributes: { place, size } } }) {
     for (let k = 0; k < place.count; k++) {
       const [x, y, z] = [place.getX(k), place.getY(k), place.getZ(k)];
-      const r = Math.max(size.getX(k), size.getY(k), 2 * AROUND) / 2;
+      const r = Math.max(size.getX(k), size.getY(k)) / 2 + LOOSE;
       if (y + size.getY(k) / 2 > TOP) return true;
       const at = { i0: Math.floor((x - r) / CELL), i1: Math.floor((x + r) / CELL), j0: Math.floor((z - r) / CELL), j1: Math.floor((z + r) / CELL) };
-      if (this.sees(at)) return true;
+      if (this.sees(at, this.open)) return true;
     }
     return false;
   }
@@ -297,12 +313,12 @@ export class Screening {
     else o.geometry.setDrawRange(0, Infinity);
   }
 
-  sees({ i0, i1, j0, j1 }) {
+  sees({ i0, i1, j0, j1 }, cells = this.wide) {
     let floor = false;
     for (let j = Math.max(0, j0); j <= Math.min(SIZE - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(SIZE - 1, i1); i++) {
       if (!this.bane.floorAt(i, j)) continue;
       floor = true;
-      if (this.wide[cellIndex(i, j)]) return true;
+      if (cells[cellIndex(i, j)]) return true;
     }
     return !floor;
   }
@@ -310,7 +326,7 @@ export class Screening {
   // Står alt i boksen bak vegger?
   covers({ min, max }) {
     if (!this.on || max.y > TOP) return false;
-    return !this.sees({ i0: Math.floor(min.x / CELL), i1: Math.floor(max.x / CELL), j0: Math.floor(min.z / CELL), j1: Math.floor(max.z / CELL) });
+    return !this.sees({ i0: Math.floor(min.x / CELL), i1: Math.floor(max.x / CELL), j0: Math.floor(min.z / CELL), j1: Math.floor(max.z / CELL) }, this.open);
   }
 
   showAll() {

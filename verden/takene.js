@@ -42,11 +42,11 @@ const LIFT = { x: 43, z: 48, wide: 3.6, deep: 5, low: 13.9, high: 17.1 };
 const FAN = { x: 32, z: 22.4, r: 1.5, up: 14.2 };
 
 const NUGGETS = [
-  { at: [37.3, 18.2, 61.6] },  // under vanntårnet
-  { at: [9, 15.8, 43] },       // oppå dueslaget
-  { at: [49.5, 18.3, 14.4] },  // ytterst på kranarmen
-  { at: [32, 27.1, 9.4] },     // øverst av alt
-  { at: [8, 16.8, 22] },       // bak reklametavla
+  { at: [37.3, 18.2, 61.6], hint: 'Climb up under\nthe water tower!' },  // under vanntårnet
+  { at: [9, 15.8, 43], hint: 'Climb the pigeon house!' },       // oppå dueslaget
+  { at: [49.5, 18.3, 14.4], hint: 'Follow the crane arm\nto the tip.' },  // ytterst på kranarmen
+  { at: [32, 27.1, 9.4], hint: 'Use the big fan!\nIt blows us up.', via: (bane, { head }) => (head.y < 26 ? [FAN.x, 20, FAN.z] : null) },     // øverst av alt
+  { at: [8, 16.8, 22], hint: 'Look behind\nthe big sign.' },       // bak reklametavla
 ];
 const ROPES = [
   { x: 29, y: 21.2, z: 57, long: 7.2, wide: 2.6, way: [0, 1], phase: 0, thick: 0.03 },
@@ -74,7 +74,7 @@ export function map() {
   );
   Object.assign(bane, { lift, air: 'tak' });
   bane.build = (renderer) => build(bane, renderer);
-  bane.chapter = (quest) => new Secret(quest, { hello: 'You are above\nthe clouds!', nuggets: NUGGETS, slings: { list: ROPES, ...bane.hooks }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
+  bane.chapter = (quest) => new Secret(quest, { hello: 'We are above\nthe clouds!', nuggets: NUGGETS, chest: { at: [30.6, 62.9], turn: 0.5 }, slings: { list: ROPES, ...bane.hooks }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
   return bane;
 }
 
