@@ -19,7 +19,7 @@ const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunde
 const WAKING = 32;      // så lenge er porten om å våkne når du har den siste perlen, i sekunder. Imens er ålen etter deg
 const REACH = { body: 2, tall: 2.4, click: 4.2 }; // det samme for perlene på bunnen, på skjerm
 const SHY = [9, 17];    // en perle på bunnen lyser først når du er så nær, i meter
-const HELP = [110, 150]; // har du lett så lenge uten å finne noen, begynner den nærmeste å lyse likevel
+const HELP = [110, 150], SOON = [18, 32]; // SOON er på skjerm, der du ikke hører hvor perlen synger. Har du lett så lenge uten å finne noen, begynner den nærmeste å lyse likevel
 const BREATH = 2;      // så nær en boblestrøm må munnen være
 const GREEN = [0.2, 1, 0.45]; // lyset i porten
 const WELL = [0.045, 0.085, 0.095]; // skjæret i boblestrømmene
@@ -515,7 +515,7 @@ export class Dive {
       const b = item.kind === 'perle' && this.beacons[item.id];
       if (!b || item.id === LAST) continue;
       const close = 1 - THREE.MathUtils.smoothstep(Math.hypot(item.home.x - game.head.x, item.home.z - game.head.z), ...SHY);
-      const help = item === near ? 0.7 * THREE.MathUtils.smoothstep(this.since, ...HELP) : 0;
+      const help = item === near ? 0.7 * THREE.MathUtils.smoothstep(this.since, ...(game.inVR ? HELP : SOON)) : 0;
       const on = this.found.has(item.id) ? 0 : Math.max(close, help);
       b.visible = on > 0.01;
       if (b.visible) b.material.uniforms.uTint.value.set(...glowOf(item.id)).multiplyScalar(7 * on);

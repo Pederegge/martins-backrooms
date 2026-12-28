@@ -147,6 +147,12 @@ export class Duel {
     plan(key).then((map) => { if (!this.gone && this.picked === key) this.board.show(map, key === this.ground.key, this.game.inVR); }, console.error);
   }
 
+  // Du byttet mellom håndkontroll og taster, så skiltene må tegnes på nytt.
+  relabel() {
+    this.sign.seen = null;
+    this.pick(this.picked);
+  }
+
   turnPage() {
     const { game, board } = this;
     if (this.match.state === 'teller') return;
@@ -773,7 +779,7 @@ export class Duel {
 
   get lines() {
     const { match, me } = this;
-    if (match.state !== 'runde') return [this.game.inVR ? 'Shoot' : 'Click', 'the sign'];
+    if (match.state !== 'runde') return [this.game.inVR ? 'Shoot' : named('CLICK'), 'the sign'];
     const place = match.table.indexOf(me) + 1;
     return [`${['1st', '2nd', '3rd', '4th', '5th'][place - 1]}  ${me.score}`, `${Math.floor(match.time / 60)}:${String(Math.floor(match.time % 60)).padStart(2, '0')}`];
   }

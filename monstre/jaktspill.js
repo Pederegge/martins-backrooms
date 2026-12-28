@@ -16,6 +16,7 @@ import { Drops, SURFACE } from '../verden/vann.js';
 import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
+import { inFront } from '../verden/forrest.js';
 import { screenHands } from './skjermhender.js';
 import { Disguise } from './forkledning.js';
 import { Shadows } from './skygger.js';
@@ -645,6 +646,11 @@ export class HuntGame extends FightGame {
     this.me.root.visible = (trip?.kind !== 'slutt' || Boolean(trip.free) || Boolean(this.inVR && this.quest.finale?.hands)) && !this.quest?.chapter?.bodiless;
     this.me.pressing = this.inVR ? Object.fromEntries(['L', 'R'].filter((s) => this.arms.hands[s].touch).map((s) => [s, this.arms.hands[s].trunk || this.arms.hands[s].over ? 0.5 : 0.03])) : null;
     this.poke = Math.max(0, (this.poke ?? 0) - (this.light ? 0 : delta));
+    if (!this.inVR) {
+      const near = (root) => () => root.position.distanceTo(this.head) < 1.5; // det bøddelen holder, er ikke ditt
+      for (const root of [this.me.root, this.disguise?.root]) if (root) inFront(root, this);
+      for (const root of [this.sword.root, this.blaster.root]) inFront(root, this, near(root));
+    }
     const signs = this.signs?.update(this.light ? 0 : delta) ?? null; // gester på skjerm
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands: this.quest?.fight?.headsman?.paws(hands) ?? signs ?? (this.inVR || scare || trip ? hands : { ...hands, ...screenHands(this, hands) }), big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
     if (this.inVR) this.kite.strap(this.me.forearm('L'), hands.L, this.camera, Math.sqrt(this.big));

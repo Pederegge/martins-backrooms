@@ -4,6 +4,7 @@ import { Recall } from './minne.js';
 import { Between, hasFilm } from './mellomfilm.js';
 import { Tally } from './regnskap.js';
 import * as THREE from 'three';
+import { inFront } from './forrest.js';
 import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
@@ -829,6 +830,7 @@ export class Quest {
       panel.visible = !game.light;
       panel.position.set(0.095 - high * game.camera.aspect, high - 0.07, -0.5).applyMatrix4(game.camera.matrixWorld);
       panel.quaternion.setFromRotationMatrix(game.camera.matrixWorld);
+      inFront(panel, game);
     }
   }
 

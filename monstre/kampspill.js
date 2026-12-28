@@ -580,7 +580,7 @@ export class FightGame extends ScareGame {
     if (this.dazed > 0) { if (this.blaster.owned) this.flat('klikk', 0.5); return; }
     if (this.blaster.owned && this.blaster.empty) {
       this.flat('klikk', 0.5);
-      if (!this.blaster.reload() && !this.blaster.spare && !(this.blaster.busy > 0)) this.say?.('No ammo!', 2); // tom: et trykk til lader
+      if (!this.blaster.reload() && !this.blaster.spare && !(this.blaster.busy > 0)) this.say?.(!this.inVR && this.sword.owned && !this.laidDown ? 'No ammo!\nUse the sword: Press E' : 'No ammo!', 2.4); // tom: et trykk til lader
       return;
     }
     this.fired(this.blaster.fire(this.aim));

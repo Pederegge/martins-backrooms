@@ -837,6 +837,7 @@ export class Game {
 
   // Begynte du å bruke håndkontrollen, eller gikk du tilbake til tastene? Da skal beskjeden som står der, vise de rette knappene.
   reword() {
+    if (!this.inVR) this.quest?.chapter?.relabel?.();
     if (this.inVR || !this.note.visible || !this.lastSaid?.text) return;
     const text = worded(this.lastSaid.text);
     if (text === this.mate.saying) return;

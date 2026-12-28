@@ -254,7 +254,7 @@ export class BeTheMonster {
     game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
     if (this.beast) {
       game.shudder(0.6, 200);
-      game.say(this.told.has('jakt') ? 'Hunt!' : game.inVR ? 'Touch them!\nA to roar.' : 'Touch them!\nF to roar.', 4);
+      game.say(this.told.has('jakt') ? 'Hunt!' : game.inVR ? 'Touch them!\nA to roar.' : 'Click to grab them!\nF: roar shows where they hide.', 4);
       this.told.add('jakt');
     } else {
       game.sound.once('feltav');
@@ -313,7 +313,8 @@ export class BeTheMonster {
       game.shudder(0.9, 160);
       this.marks.show(V(b.x, 1.1, b.z), `+${CATCH.points.take}`, '#ffd84a', game.head, { big: 1.1 });
     }
-    if (left) game.say(`${by?.id === ME ? 'Got' : `${by?.name ?? 'It'} got`} ${b.name}!\n${left > 1 || this.beast ? `${left} left` : hunt.apes[0]?.id === ME ? 'Only you left!' : '1 left'}`, 2.4);
+    if (left) game.say(`${by?.id === ME ? 'Got' : `${by?.name ?? 'It'} got`} ${b.name}!${!game.inVR && by?.id === ME && !this.toldTeam ? ' Now they hunt too.' : ''}\n${left > 1 || this.beast ? `${left} left` : hunt.apes[0]?.id === ME ? 'Only you left!' : '1 left'}`, 2.4);
+    if (by?.id === ME) this.toldTeam = true;
   }
 
   on_ferdig({ all, safe }) {
