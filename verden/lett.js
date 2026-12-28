@@ -22,6 +22,14 @@ export const TITAN = 14;       // sekunder før titanen begynner å lete etter d
 export const GLANCE = 0.9;       // hvor fort titanen oppdager deg. Halvparten er dobbelt så snilt
 export const GUARDS = 6;       // så mange vakter går runder på øya, den siste på stranden utenfor porten
 export const HUNT = 6;         // sekunder du må holde deg skjult på øya før de slutter å lete etter deg
+// Nøklene på øya. Vakten mister nøkkelen selv når du er tatt så mange ganger, eller har lett så mange sekunder, uten å få den.
+// slow er farten på runden til en vakt med nøkkel, og stands hvor mye lenger den står på hjørnene.
+export const KEYHELP = {
+  easy: { caught: 1, after: 30, slow: 0.6, stands: 2 },
+  medium: { caught: 1, after: 35, slow: 0.7, stands: 1.7 },
+  hard: { caught: 4, after: 150, slow: 1, stands: 1 },
+  legend: { caught: 6, after: 200, slow: 1, stands: 1 },
+};
 export const RELIEF = 40;      // sekunder før en ny vakt tar over runden til en du har felt
 export const SEEN = 0.7;        // hvor fort du blir oppdaget på øya. Halvparten er dobbelt så snilt
 export const HEAD = 4;         // så mange raketter tåler hodet til blekkspruten når alle armene er skutt av. En rakett tar to armer
