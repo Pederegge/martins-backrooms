@@ -511,7 +511,8 @@ function poolMap(bane) {
   return texture;
 }
 
-export async function buildWorld(bane, renderer) {
+// behind er når startmenyen vises først. Da sendes bildene til skjermkortet bak den, se bakmenyen.js.
+export async function buildWorld(bane, renderer, behind = false) {
   if (bane.build) return bane.build(renderer);
   const set = await loadMaterials(renderer);
   const group = new THREE.Group();
@@ -520,7 +521,7 @@ export async function buildWorld(bane, renderer) {
   // Det meste av Martins kart hentes ferdig, med møbler og lys, se gulerom.js.
   const pictures = LOOKS.map((style, i) => style && { wall: set[`wall${i}`].uniforms.uMap.value, floor: set[`floor${i}`].uniforms.uMap.value });
   const lampsHere = bane.things.filter((t) => t.type === 'lampe' && t.mode !== 'odelagt').map((t) => ({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL, rgb: LAMP_COLOURS[t.colour].rgb, group: lampGroup(t) }));
-  const rooms = bane.glows ? await Promise.all(['gulerom', 'kjeller'].map((name) => madeRooms(name, renderer, pictures, lampsHere))) : [];
+  const rooms = bane.glows ? await Promise.all(['gulerom', 'kjeller'].map((name) => madeRooms(name, renderer, pictures, lampsHere, behind))) : [];
   const made = rooms.length && rooms.every(Boolean) ? rooms : null;
   if (made) {
     parts.done = (x, y) => isMade(bane.floorAt(x, y));
