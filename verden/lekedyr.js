@@ -83,6 +83,7 @@ export class Beasts {
       try { return f(); } finally { bane.eyes = eyes; }
     };
     const own = Object.getPrototypeOf(hunter);
+    if (this.range.wilds) { this.range.wilds.bane.duel.guide.lead(hunter); hunter.seeks = () => this.hungry; }
     hunter.depth = () => from(() => own.depth.call(hunter));
     hunter.update = (delta, ...rest) => from(() => {
       if (beast.fly) return this.soar(beast, Math.min(delta, 0.05));
@@ -238,6 +239,7 @@ export class Beasts {
     const { monster } = beast;
     delete monster.hunter.update;
     delete monster.hunter.depth;
+    this.range.wilds?.bane.duel.guide.free(monster.hunter);
     monster.prey = CALM;
     if (quick) { monster.banish(); monster.sunk = 1; monster.root.visible = false; }
   }

@@ -86,7 +86,9 @@ export class ToyBox extends GatePanel {
     if (this.page === 'rules') {
       const rows = [['rules', range.bonks ? 'BONKS' : 'JUST PLAY', 'RULES', range.bonks], ['moon', range.moon ? 'MOON' : 'EARTH', 'JUMP LIKE ON', range.moon], ['apes', String(range.many), 'OTHER APES', range.many > 0], ['spam', range.spam ? 'ON' : 'OFF', 'UNLIMITED AMMO', range.spam]];
       rows.forEach(([id, text, small, on], i) => list.push({ id, x: 32 + (i % 2) * 486, y: 200 + Math.floor(i / 2) * 186, w: 474, h: 174, text, small, on }));
-      list.push({ id: 'party', x: 32, y: 572, w: 960, h: 156, text: 'PARTY!' });
+      const { wilds } = range; // bare i jungelen er det dag og natt
+      if (wilds) list.push({ id: 'sky', x: 518, y: 572, w: 474, h: 156, text: wilds.dark ? 'NIGHT' : 'DAY', small: 'THE SKY', on: wilds.dark });
+      list.push({ id: 'party', x: 32, y: 572, w: wilds ? 474 : 960, h: 156, text: 'PARTY!' });
     }
     list.push({ id: 'clear', x: 32, y: 846, w: 474, h: 82, text: 'CLEAN UP' }, { id: 'back', x: 518, y: 846, w: 474, h: 82, text: 'CLOSE' });
     this.keys = list;
@@ -155,6 +157,7 @@ export class ToyBox extends GatePanel {
     if (it === 'party') range.party(true);
     if (it === 'mood') range.set({ mood: MOODS[(MOODS.indexOf(range.beasts.mood) + 1) % (game.together.room.open ? 2 : 3)] });
     if (it === 'rules') range.set({ bonks: !range.bonks });
+    if (it === 'sky') range.set({ dark: !range.wilds.dark });
     if (it === 'moon') range.set({ moon: !range.moon });
     if (it === 'spam') range.set({ spam: !range.spam });
     if (it === 'apes') range.set({ apes: (range.many + 1) % 4 });
