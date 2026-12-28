@@ -415,9 +415,6 @@ export class FightGame extends ScareGame {
   // Skjoldet lå på bakken, og nå spennes det fast på armen din. Har du det alt, blir det sterkere.
   gainShield() {
     this.kite.grow();
-    // I historien er det få deler, så den andre gir skjoldet av stål med en gang.
-    const solid = this.quest?.chapter?.solid ?? this.quest?.fight?.solid ?? 0;
-    while (this.kite.level > 1 && this.kite.level < solid) this.kite.grow();
     this.flat('evne', 0.8);
     this.shudder(0.8, 180, 'L'); // det sitter på armen med en gang
     if (this.kite.level === HOLY) this.say?.('Holy shield!\nHits drain its light.', 5);
@@ -779,7 +776,7 @@ export class FightGame extends ScareGame {
   shieldUp(delta, hands) {
     const { kite, inVR } = this;
     // På romskipet løper du, og der er det nok med blaster og sverd (Peder, 27.12).
-    kite.owned = kite.earned && !this.fullHands && !this.disguised && this.bane.key !== 'romskip';
+    kite.owned = kite.earned && !this.fullHands && !this.disguised && this.bane.key !== 'romskip' && !this.quest?.fight; // i historien er du uten, også om du har det lagret fra før
     kite.easy = rules().tough < 1;
     kite.aimed = this.blaster.owned && this.blaster.root.visible;
     kite.worn = inVR; // på armen, og ikke styrt med en knapp
@@ -1046,7 +1043,7 @@ export class FightGame extends ScareGame {
     const { mates } = this;
     if (m.twin && !mates?.hushed) { m.twin.kill(); return; } // det er etter en venn, og faller der
     if (yours && m.away <= 0) this.onFell?.(m.kind, { x: m.root.position.x, y: m.root.position.y + 1.4 * m.kind.size, z: m.root.position.z });
-    if (m.kind.shield) this.shieldAt = m.root.position.clone(); // der ligger skjoldet du kan ta, se kamp.js og gladiator.js
+    if (m.kind.shield) this.shieldAt = m.root.position.clone(); // der ligger skjoldet du kan ta, se gladiator.js
     if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
     // Spydet faller ut av hånden, og nå er det ditt. Noen ganger holder han på det. Det første du møter, får du alltid.
     if (m.armed && weaponOf(m)?.mesh === 'Spyd' && (!this.speared || Math.random() < this.share * this.odds.spear)) {
@@ -1504,7 +1501,7 @@ export class FightGame extends ScareGame {
     const { pace } = this.crowd;
     const again = pace.angry; // har du mistet et liv underveis, blir den ikke enda raskere
     if (!again) Object.assign(pace, { angry: true, pause: 0.7 * pace.pause, windup: 0.92 * pace.windup });
-    const calls = again ? [] : this.quest?.fight?.calls ?? m.kind.calls ?? [];
+    const calls = again ? [] : m.kind.calls ?? [];
     const free = calls.filter((k) => m.figures[KINDS[k]?.figure ?? k]);
     if (free.length) { if (this.mates) this.mates.calling(free); else this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
     if (m.kind.regrows && !again) m.regrow();
