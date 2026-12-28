@@ -3,7 +3,7 @@
 // Den som har vært der lengst, er sjef. Hos sjefen kjører botene og reglene i en modus. Går sjefen, tar den neste over.
 import { DurableObject } from 'cloudflare:workers';
 import { readPass, same, sign } from '../bevis.js';
-import { Minute, PLACES, SHUT, cleanPose, isOpen, numberOf, talkOpen } from './aapent.js';
+import { Minute, PLACES, SHUT, cleanPose, isOpen, numberOf, talkOpen, vote } from './aapent.js';
 import { fromGame, fromKws, offPage, parentPage, parentsReady } from './forelder.js';
 
 export { Fordeler } from './aapent.js';
@@ -24,7 +24,7 @@ const GROUNDS = ['stygge ord', 'mobbing', 'spurte om private ting', 'voksenprat'
 const REASONS = GROUNDS.length;       // så mange grunner å velge mellom når man melder fra, se verden/romtavle.js
 const MAKES = 8;                      // koder vi prøver før vi gir opp å finne en ledig
 // Hvorfor forbindelsen ble lukket. Spillet leser tallene, se WHY i verden/rom.js.
-const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007, enemy: 4008, shut: 4009, pause: 4010, wait: 4011 };
+const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007, enemy: 4008, shut: 4009, pause: 4010, wait: 4011, moved: 4012 };
 const STILL = 60e3;                   // så ofte sjekker vi at forelderen ikke har tatt jaet tilbake mens barnet prater
 const REACH = 14;                     // meter. Lenger unna enn dette går ikke praten i den åpne lobbyen
 // Et tall fra 1 til 999999 som er likt for alle i rommet, så de får den samme banen.
@@ -409,7 +409,7 @@ export class Aapen extends Rom {
     const [theirs, ours] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(ours);
     const seat = [...Array(SEATS).keys()].find((i) => !here.some((p) => p.seat === i));
-    const mine = { seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, room: code, ...me };
+    const mine = { seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, room: code, since: Date.now(), ...me };
     ours.serializeAttachment(mine);
     const mate = (p) => Boolean(mine.team && p.team === mine.team);
     const seen = this.seenBy(ours, mine);
@@ -451,6 +451,7 @@ export class Aapen extends Rom {
       }
       case 'sperr': this.block(ws, mine, m.seat); break;
       case 'meld': await this.report(ws, mine, m); break;
+      case 'flytt': await this.vote(ws, mine, m.seat); break;
       default:
     }
   }
@@ -489,6 +490,21 @@ export class Aapen extends Rom {
     this.send(ws, JSON.stringify({ t: 'sperr', seat, key, name: them.name }));
     this.gone(ws, seat);
     this.gone(them.ws, mine.seat);
+  }
+
+  // Noen vil ha en bråkmaker bort. Er to som ikke er på samme lag enige, flyttes den til et annet rom, sammen med laget sitt. Se vote i aapent.js.
+  // Bare den som stemte, får vite noe, og den som flyttes, får ikke vite hvem det var.
+  async vote(ws, mine, seat) {
+    const all = this.people();
+    const them = this.seenBy(ws, mine).find((p) => p.seat === seat);
+    if (!them) return;
+    const result = vote(mine, them, all, Date.now(), this.env.PROVE ? 0 : undefined);
+    if (result) ws.serializeAttachment({ ...mine, cast: result.cast });
+    this.send(ws, JSON.stringify({ t: 'flytt', seat, ok: Boolean(result), done: result?.enough === true }));
+    if (!result?.enough) return;
+    const go = all.filter((p) => p.who === them.who || (them.team && p.team === them.team));
+    await hall(this.env).move(mine.room, go.map((p) => p.who));
+    for (const p of go) this.out(p.ws, NO.moved);
   }
 
   // Meldingen lagres som ellers. Har nok ulike spillere meldt fra om den samme, er den ute i et døgn.

@@ -52,6 +52,7 @@ export class Together {
       guest.talks = n;
       if (n > TALKS && !room.old) { room.old = true; room.stamp++; this.warn = WARN; }
     });
+    room.on('flyttet', () => this.note('You were moved\nto another room.'));
     room.hear('hade', (d, seat) => this.leaving.set(seat, true));
     room.on('borte', ({ seat }) => {
       const guest = this.guests.get(seat);

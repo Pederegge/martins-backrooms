@@ -18,6 +18,7 @@ export const NAMES = [{ name: 'Rocket', colour: '#ff8a5c' }, { name: 'Biscuit', 
 
 const WHY = { 4001: 'The room is full.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Wait a minute.', 4006: 'Press UPDATE GAME.', 4007: 'Something went wrong.', 4008: 'You blocked someone there.', 4009: 'The open lobby is closed.', 4010: 'You need a break from open places.' };
 const OLD = 4006;                           // tjenesten vil ha en nyere utgave
+const MOVED = 4012;                         // de andre i det åpne rommet ville at du skulle flyttes
 const WAIT = 4011;                          // det er ikke plass til flere rom akkurat nå
 const AGAIN = 12;                           // sekunder før vi spør igjen
 const LOST = 'No contact. Try again.';
@@ -196,6 +197,7 @@ export class Room {
     this.waiting = code === WAIT && this.open;
     if (this.waiting) { this.retry = setTimeout(() => this.connectOpen(), AGAIN * 1000); this.stamp++; return; }
     if (code === OLD) this.old = true;
+    if (code === MOVED && this.open) { this.empty(); this.state = 'leter'; this.shout('flyttet'); this.connectOpen(); return; }
     if (WHY[code] || !(this.code || this.open) || this.tries >= TRIES.length) { this.fail(WHY[code] ?? LOST); return; }
     this.empty();
     this.state = 'leter';
@@ -232,6 +234,7 @@ export class Room {
         break;
       case 'sperr': if (this.people.has(m.seat) && isName(m.name)) this.shout('sperr', m); break;
       case 'meldt': this.shout('meldt', m); break;
+      case 'flytt': this.shout('flytt', m); break;
       case 'snakk': if (known) this.shout('snakk', { seat: m.f, on: m.on === true }); return;
       case 'taus': this.talk = false; parentSays(false); break;
       case 'jeg': if (known) { this.people.get(m.f).me = m.me; this.shout('jeg', { seat: m.f }); } break;
@@ -269,6 +272,9 @@ export class Room {
   // Blokkere en av de andre, og melde fra om den. Virker for dem som har konto. why er nummeret på grunnen.
   block(seat) { if (this.inside) this.post({ t: 'sperr', seat }); }
   report(seat, why) { if (this.inside) this.post({ t: 'meld', seat, why }); }
+
+  // På et åpent sted: be om at en bråkmaker flyttes til et annet rom. Tjenesten teller, se vote i tjeneste/rom/aapent.js.
+  moveOut(seat) { if (this.inside && this.open) this.post({ t: 'flytt', seat }); }
 
   // Svarer med en funksjon som slutter å lytte.
   on(what, f) {
