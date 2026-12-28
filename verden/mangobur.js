@@ -175,7 +175,7 @@ export class MangoCage {
     root.updateWorldMatrix(true, true);
     const heading = root.rotation.y;
     const spot = root.localToWorld(V(...PLATE));
-    this.lock = { at: spot, held: 0, wide: 0.6, beside: game.inVR ? null : this.root.position.clone().setY(spot.y), ...plate(spot, heading) };
+    this.lock = { at: spot, held: 0, wide: 0.6, beside: this.game.inVR ? null : this.root.position.clone().setY(spot.y), ...plate(spot, heading) };
     const [slab] = this.lock.group.children; // stålet er alt med i buret
     slab.removeFromParent();
     slab.geometry.dispose();
