@@ -12,7 +12,7 @@ import { STAGE as BAND, gapTo, sizeOf } from './scene.js';
 import { ToyNet } from './lekenett.js';
 import { bonus, did } from './oppgaver.js';
 import { BLOCKS } from './sofakrok.js';
-import { DIM, ON, blank, write } from './teknikk.js';
+import { ICE, SOFT as DIM, SUN as ON, backdrop, write } from './tavlestil.js';
 import { STAGE } from './butikk.js';
 import { BACKDOOR, CABINET, SHOP as STORE, HALL, OPENING, WARDROBE, beside } from './plantegning.js';
 
@@ -210,7 +210,7 @@ export class Toys {
     const now = `${this.score} ${this.theirs}`;
     if (this.shown === now) return;
     this.shown = now;
-    blank(this.pen, 256, 176);
+    backdrop(this.pen, 256, 176, ICE);
     write(this.pen, String(this.score), 128, this.theirs ? 112 : 96, this.theirs ? 100 : 120, this.score ? ON : DIM, { align: 'center', weight: 800 });
     if (this.theirs) write(this.pen, `APES ${this.theirs}`, 128, 30, 28, DIM, { align: 'center', weight: 700 });
     this.map.needsUpdate = true;

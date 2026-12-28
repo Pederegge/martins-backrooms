@@ -163,11 +163,11 @@ export class ToyBox extends GatePanel {
       else if (k.face) { paint(pen, k.face, x - 46, k.y + 2, 92); style.write(pen, this.beast.name, x, k.y + 108, 28, ink, { align: 'center', room: k.w - 16 }); }
       else if (k.dot) {
         const r = k.big > 3 ? 42 : 24;
-        this.ball(k.dot, x, k.y + 54, r);
+        const toy = /DUCK/.test(k.text) ? 'duck' : /BANANA/.test(k.text) ? 'banana' : /BEACH/.test(k.text) ? 'beach' : 'ball';
+        this[toy](k.dot, x, k.y + 54, r);
         style.write(pen, k.text, x, k.y + 118, 27, ink, { align: 'center', room: k.w - 16 });
       } else {
         style.write(pen, k.text, x, k.small ? y + 14 : y, k.h < 100 ? 48 : 42, ink, { align: 'center', weight: 900, room: k.w - 20 });
-        if (k.ring) for (const side of [-1, 1]) this.ball(k.ring, x + side * 310, y, 26);
         if (k.small) style.write(pen, k.small, x, y - 34, 25, lit ? style.SUN : style.SOFT, { align: 'center', weight: 700, room: k.w - 16 });
       }
     }
@@ -185,6 +185,48 @@ export class ToyBox extends GatePanel {
     lamp.addColorStop(1, `#${new THREE.Color(colour).multiplyScalar(0.32).getHexString()}`);
     pen.fillStyle = lamp;
     pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fill();
+  }
+
+  // En badeball: ballen med hvite striper.
+  beach(colour, x, y, r) {
+    const { pen } = this;
+    this.ball(colour, x, y, r);
+    pen.save();
+    pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.clip();
+    pen.fillStyle = 'rgba(255, 255, 255, .88)';
+    for (const a of [-0.5, 1.6, 3.7]) { pen.beginPath(); pen.moveTo(x - r * 0.2, y - r * 0.3); pen.arc(x, y, r * 1.4, a, a + 1.05); pen.fill(); }
+    pen.restore();
+  }
+
+  // Alt som ikke er rundt, har samme lys som ballene og en mørk strek rundt.
+  shape(colour, x, y, r, path) {
+    const { pen } = this;
+    const lamp = pen.createRadialGradient(x - r * 0.4, y - r * 0.6, r * 0.1, x, y, r * 1.5);
+    lamp.addColorStop(0, '#fff6c8');
+    lamp.addColorStop(0.3, colour);
+    lamp.addColorStop(1, `#${new THREE.Color(colour).multiplyScalar(0.4).getHexString()}`);
+    Object.assign(pen, { fillStyle: lamp, strokeStyle: '#2a1a04', lineWidth: r * 0.09, lineJoin: 'round' });
+    pen.beginPath(); path(); pen.closePath(); pen.stroke(); pen.fill();
+  }
+
+  duck(colour, x, y, r) {
+    const { pen } = this;
+    const at = (a, b) => [x + a * r, y + b * r];
+    this.shape('#ff8a1e', x, y, r, () => { pen.moveTo(...at(0.7, -0.62)); pen.quadraticCurveTo(...at(1.3, -0.6), ...at(1.25, -0.38)); pen.quadraticCurveTo(...at(1, -0.2), ...at(0.68, -0.3)); });
+    this.shape(colour, x, y, r, () => { pen.moveTo(...at(-1.2, -0.3)); pen.quadraticCurveTo(...at(-0.7, 0.1), ...at(-0.1, -0.05)); pen.lineTo(...at(0.75, 0)); pen.bezierCurveTo(...at(1.15, 0.9), ...at(0.4, 0.95), ...at(-0.1, 0.92)); pen.bezierCurveTo(...at(-0.9, 0.95), ...at(-1.2, 0.5), ...at(-1.2, -0.3)); });
+    this.shape(colour, ...at(0.32, -0.48), r * 0.55, () => { pen.arc(...at(0.32, -0.48), r * 0.52, 0, 7); });
+    this.shape(colour, ...at(-0.25, 0.35), r * 0.5, () => { pen.moveTo(...at(-0.85, 0.15)); pen.quadraticCurveTo(...at(0.1, 0), ...at(0.2, 0.3)); pen.quadraticCurveTo(...at(-0.2, 0.75), ...at(-0.85, 0.15)); });
+    pen.fillStyle = '#141006'; pen.beginPath(); pen.arc(...at(0.46, -0.6), r * 0.11, 0, 7); pen.fill();
+    pen.fillStyle = '#ffffff'; pen.beginPath(); pen.arc(...at(0.49, -0.64), r * 0.045, 0, 7); pen.fill();
+  }
+
+  banana(colour, x, y, r) {
+    const { pen } = this;
+    const at = (a, b) => [x + a * r, y + b * r];
+    this.shape(colour, x, y, r, () => { pen.moveTo(...at(-1.05, -0.45)); pen.bezierCurveTo(...at(-0.6, 0.25), ...at(0.35, 0.2), ...at(0.85, -0.7)); pen.lineTo(...at(1.08, -0.62)); pen.bezierCurveTo(...at(0.95, 0.75), ...at(-0.55, 1.15), ...at(-1.15, -0.25)); });
+    this.shape('#6b4a1a', x, y, r * 0.6, () => { pen.moveTo(...at(0.8, -0.65)); pen.lineTo(...at(0.86, -0.98)); pen.lineTo(...at(1.06, -0.95)); pen.lineTo(...at(1.08, -0.6)); });
+    Object.assign(pen, { strokeStyle: 'rgba(120, 74, 8, .55)', lineWidth: r * 0.07 });
+    pen.beginPath(); pen.moveTo(...at(-0.95, -0.2)); pen.bezierCurveTo(...at(-0.45, 0.62), ...at(0.6, 0.5), ...at(0.95, -0.5)); pen.stroke();
   }
 
   dispose() {

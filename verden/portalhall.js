@@ -3,11 +3,13 @@
 //
 // Alle portalene tegnes sammen: rammene er én form, virvlene én, skinnet på gulvet én, og alle skiltene ligger på ett bilde.
 import * as THREE from 'three';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, LOBBY, SIZE } from './bane.js';
-import { onChange, paint } from './figurer.js';
+import { onChange } from './figurer.js';
 import * as look from './flater.js';
 import { firstVisit, hintOf, isGift, isOpen } from './laaser.js';
 import { MODES } from './moduser.js';
+import { bar } from './lysramme.js';
 import { playing } from './navn.js';
 import { isYou, nameOf, stamp } from './samlet.js';
 import { LEVELS } from './nivaa.js';
@@ -16,6 +18,7 @@ import { GatePanel } from './portalpanel.js';
 import { opening, pool } from './portaler.js';
 import { roomsOpen } from './rom.js';
 import { roll } from './smaatt.js';
+import * as style from './tavlestil.js';
 import { LISTS, latestRound, topOf } from './toppliste.js';
 import { pick } from './valg.js';
 
@@ -28,11 +31,11 @@ const SIGN = { wide: 1.96, high: 0.36, y: 2.33, out: 0.15 };
 const BOARD = { wide: 1.36, high: 1.5, y: 1.1, out: 0.075, along: 1.86 }; // along er hvor langt til siden for portalen den henger
 const [SHEET, ACROSS, TILE] = [2048, 3, 682];   // bildet med alle skiltene, og plassen hver modus har
 const DOTS = [682, 126, 500, 552];              // skiltet og tavla i punkter
+const WHITE = [600, 400];                       // en hvit flekk der det ikke står noe
 const ASLEEP = [0.16, 0.8];             // første gang: hvor sterkt de lyser, og hvor tomme de er
 const OPENS = 2.2;                      // sekunder en portal bruker på å våkne
-const GOLD = '#ffc94d';
-const MEDALS = [GOLD, '#d5dde0', '#d58b52'];
-const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+const PALEST = '#dff8ff';                // hjørnene på lyslistene
+const MEDALS = ['#ffc94d', '#d5dde0', '#d58b52'];
 
 const smooth = (t) => t * t * (3 - 2 * t);
 const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -50,40 +53,14 @@ function arch(half, high, round, way = new THREE.Shape()) {
 }
 
 // Rammen rundt en portal, med festene til skiltet og tavla. x er til høyre når du ser mot portalen, og z er ut fra veggen.
-function frame(side) {
+function frame(side, lift) {
   const shape = arch(HOLE + RIM, TALL + RIM, ROUND + RIM);
   shape.holes.push(arch(HOLE, TALL, ROUND, new THREE.Path()));
   const rim = new THREE.ExtrudeGeometry(shape, { depth: DEEP - 0.04, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1, curveSegments: 6 });
   rim.setIndex([...Array(rim.attributes.position.count).keys()]);
-  const list = [rim, box(SIGN.wide + 0.06, SIGN.high + 0.06, SIGN.out - 0.01, 0, SIGN.y, (SIGN.out - 0.01) / 2), box(BOARD.wide + 0.08, BOARD.high + 0.08, BOARD.out - 0.01, side * BOARD.along, BOARD.y, (BOARD.out - 0.01) / 2)];
+  const list = [rim, box(SIGN.wide + 0.06, SIGN.high + 0.06, SIGN.out - 0.01, 0, SIGN.y, (SIGN.out - 0.01) / 2), box(BOARD.wide + 0.08, BOARD.high + 0.08, BOARD.out - 0.01, side * BOARD.along, BOARD.y, (BOARD.out - 0.01) / 2 + lift)];
   for (const s of [-1, 1]) list.push(box(RIM + 0.12, 0.16, DEEP + 0.1, s * (HOLE + RIM / 2), 0.08, (DEEP + 0.1) / 2), box(RIM + 0.05, 0.1, DEEP + 0.04, s * (HOLE + RIM / 2), 1.05, (DEEP + 0.04) / 2));
   return list;
-}
-
-// En liten hengelås, midt på x og y.
-export function padlock(pen, x, y, r, colour) {
-  pen.fillStyle = pen.strokeStyle = colour;
-  pen.lineWidth = r * 0.3;
-  pen.beginPath();
-  pen.arc(x, y - r * 0.35, r * 0.55, Math.PI, 0);
-  pen.lineTo(x + r * 0.55, y);
-  pen.moveTo(x - r * 0.55, y - r * 0.35);
-  pen.lineTo(x - r * 0.55, y);
-  pen.stroke();
-  pen.beginPath();
-  pen.roundRect(x - r * 0.85, y - r * 0.05, r * 1.7, r * 1.15, r * 0.2);
-  pen.fill();
-}
-
-// Skriver med runde bokstaver, og gjør dem mindre når det ikke er plass.
-export function words(pen, text, x, y, size, colour, { align = 'left', weight = 800, room = 9999 } = {}) {
-  pen.font = `${weight} ${size}px ${FONT}`;
-  const wide = pen.measureText(text).width;
-  if (wide > room) pen.font = `${weight} ${Math.floor((size * room) / wide)}px ${FONT}`;
-  pen.fillStyle = colour;
-  pen.textAlign = align;
-  pen.textBaseline = 'middle';
-  pen.fillText(text, x, y);
 }
 
 export class Gates {
@@ -97,7 +74,10 @@ export class Gates {
       const wall = new THREE.Vector3((g.x + 0.5 + bx * deep) * CELL, 0, (g.y + 0.5 + bz * deep) * CELL);
       const [right, out] = [new THREE.Vector3(-bz, 0, bx), new THREE.Vector3(-bx, 0, -bz)];
       const place = new THREE.Matrix4().makeBasis(right, new THREE.Vector3(0, 1, 0), out).setPosition(wall);
-      return { key: g.to, thing, side: g.side, mode: MODES.find((m) => m.key === g.to), rgb: g.rgb, css: `rgb(${g.rgb.map((v) => Math.round(255 * Math.min(1, 0.32 + 0.75 * v))).join()})`, wall, right, out, place, shut: isOpen(g.to) ? 0 : 1 };
+      // Tavla henger en rute bortenfor. Er veggen tykkere der enn ved portalen, må den lenger ut.
+      const step = Math.sign(g.side);
+      const lift = deep > 0.45 && bane.floorAt(g.x + bx - bz * step, g.y + bz + bx * step) ? 0.05 * CELL : 0;
+      return { key: g.to, lift, thing, side: g.side, mode: MODES.find((m) => m.key === g.to), rgb: g.rgb, css: `rgb(${g.rgb.map((v) => Math.round(255 * Math.min(1, 0.32 + 0.75 * v))).join()})`, wall, right, out, place, shut: isOpen(g.to) ? 0 : 1 };
     });
     this.build(bane);
     this.panel = new GatePanel(this);
@@ -114,7 +94,7 @@ export class Gates {
     const cells = [];
     for (let y = 0; y < SIZE; y++) for (let x = Math.floor((10 + HALL.z[0]) / CELL); x < (10 + HALL.z[1]) / CELL; x++) if (y < (13 - HALL.x[0]) / CELL && bane.floorAt(x, y) === LOBBY) cells.push(y * SIZE + x);
     const add = (mesh) => { mesh.userData.cells = cells; group.add(mesh); return mesh; };
-    const steel = look.join(gates.flatMap((g) => frame(g.side).map((part) => part.applyMatrix4(g.place))));
+    const steel = look.join(gates.flatMap((g) => frame(g.side, g.lift).map((part) => part.applyMatrix4(g.place))));
     add(new THREE.Mesh(steel, look.prop('#4a5356', { light: LIGHT, shine: 0.65 })));
 
     // Benkene. De står på langs av hallen, med en plante i midten. Den er lav, så du ser garderoben over den.
@@ -168,9 +148,19 @@ export class Gates {
     };
     const signs = gates.flatMap((g, i) => {
       const [tx, ty] = this.tile(i);
-      return [print(SIGN.wide, SIGN.high, [tx, ty, sw, sh]).translate(0, SIGN.y, SIGN.out), print(BOARD.wide, BOARD.high, [tx, ty + sh + 2, bw, bh]).translate(g.side * BOARD.along, BOARD.y, BOARD.out)].map((p) => p.applyMatrix4(g.place));
+      return [print(SIGN.wide, SIGN.high, [tx, ty, sw, sh]).translate(0, SIGN.y, SIGN.out), print(BOARD.wide, BOARD.high, [tx, ty + sh + 2, bw, bh]).translate(g.side * BOARD.along, BOARD.y, BOARD.out + g.lift)].map((p) => p.applyMatrix4(g.place));
     });
-    this.signs = add(new THREE.Mesh(look.join(signs), new THREE.MeshBasicMaterial({ map: this.map })));
+    // Lyslistene rundt skiltene og tavlene, i fargen til portalen.
+    const strips = gates.flatMap((g) => {
+      const edge = (w, h, x, y, z) => [-1, 1].flatMap((s) => [
+        bar(w + 0.035, 0.013, 0.012, x, y + s * (h / 2 + 0.012), z, g.css), bar(0.013, h + 0.035, 0.012, x + s * (w / 2 + 0.012), y, z, g.css),
+        ...[-1, 1].flatMap((t) => [bar(0.14, 0.026, 0.018, x + s * (w / 2 - 0.05), y + t * (h / 2 + 0.014), z + 0.003, PALEST), bar(0.026, 0.12, 0.018, x + s * (w / 2 + 0.014), y + t * (h / 2 - 0.04), z + 0.003, PALEST)])]);
+      return [...edge(SIGN.wide, SIGN.high, 0, SIGN.y, SIGN.out), ...edge(BOARD.wide, BOARD.high, g.side * BOARD.along, BOARD.y, BOARD.out + g.lift)].map((part) => part.applyMatrix4(g.place));
+    });
+    // De ligger i samme form som skiltene og henter hvitt fra en flekk på bildet, så de koster ingenting ekstra.
+    for (const g of strips) g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [WHITE[0] / SHEET, 1 - WHITE[1] / SHEET]).flat(), 2));
+    const all = [...signs.map((g) => { const flat = g.toNonIndexed(); flat.deleteAttribute('normal'); return flat.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(flat.attributes.position.count * 3).fill(1), 3)); }), ...strips];
+    this.signs = add(new THREE.Mesh(mergeGeometries(all), new THREE.MeshBasicMaterial({ map: this.map, vertexColors: true })));
   }
 
   tile(i) { return [(i % ACROSS) * TILE, Math.floor(i / ACROSS) * TILE]; }
@@ -264,12 +254,9 @@ export class Gates {
   drawTeam({ key, css }, w, h, fresh) {
     const { pen } = this;
     const names = this.friends(key);
-    if (names.length) {
-      pen.fillStyle = css;
-      pen.fillRect(0, h - 62, w, 62);
-      words(pen, `${names.join(' AND ').toUpperCase()} ${names.length > 1 ? 'ARE' : 'IS'} IN HERE`, w / 2, h - 30, 42, '#0b0e0f', { align: 'center', weight: 900, room: w - 30 });
-    } else if (fresh) words(pen, 'NEW! TRY IT', w / 2, h - 28, 34, '#ffc46a', { align: 'center', room: w - 30 });
-    else if (roomsOpen()) words(pen, 'PLAY WITH FRIENDS, UP TO 4', w / 2, h - 28, 32, '#9fb3b0', { align: 'center', weight: 700, room: w - 30 });
+    const said = names.length ? `${names.join(' AND ').toUpperCase()} ${names.length > 1 ? 'ARE' : 'IS'} IN HERE` : fresh ? 'NEW! TRY IT' : roomsOpen() ? 'WITH FRIENDS, UP TO 4' : null;
+    if (names.length) style.button(pen, said, 14, h - 66, w - 28, 52, { tone: css, mark: false });
+    else if (said) style.chip(pen, said, w / 2, h - 36, 27, fresh ? style.SUN : style.ICE, { room: w - 40 });
   }
 
   draw() {
@@ -277,6 +264,8 @@ export class Gates {
     this.play = pick('kokos', 'play');
     this.seen = this.stamp();
     this.gates.forEach((g, i) => this.drawGate(g, ...this.tile(i)));
+    this.pen.fillStyle = '#ffffff';
+    this.pen.fillRect(WHITE[0] - 16, WHITE[1] - 16, 32, 32);
     if (this.panel?.gate) this.panel.draw();
     this.map.needsUpdate = true;
   }
@@ -288,33 +277,36 @@ export class Gates {
     const open = isOpen(key);
     pen.save();
     pen.translate(tx, ty);
-    pen.fillStyle = '#0b0e0f';
+    pen.fillStyle = '#04080c';
     pen.fillRect(0, 0, TILE, TILE);
     // Navnet over portalen.
-    pen.fillStyle = open ? css : '#3b4446';
-    pen.fillRect(0, sh - 8, sw, 8);
+    style.backdrop(pen, sw, sh, style.ICE);
     const title = mode.name.toUpperCase();
-    words(pen, title, sw / 2 + (open ? 0 : 34), sh / 2 - 2, 78, open ? '#ffffff' : '#98a3a5', { align: 'center', weight: 900, room: sw - (open ? 50 : 130) });
-    if (!open) padlock(pen, 48, sh / 2 - 2, 27, '#98a3a5');
+    if (open) style.headline(pen, title, sw / 2, sh / 2 + 3, 80, css, { room: sw - 70 });
+    else {
+      style.write(pen, title, sw / 2 + 34, sh / 2 + 3, 76, style.SOFT, { align: 'center', weight: 900, room: sw - 150 });
+      style.lock(pen, 58, sh / 2 - 4, 62);
+    }
     // Tavla ved siden av.
     pen.translate(0, sh + 2);
     pen.beginPath();
     pen.rect(0, 0, bw, bh);
     pen.clip();
+    style.backdrop(pen, bw, bh, style.ICE);
     if (open) this.drawScores(g, bw, bh); else this.drawLocked(g, bw, bh);
     pen.restore();
   }
 
   drawLocked({ key }, w, h) {
     const { pen } = this;
-    padlock(pen, w / 2, 170, 74, '#98a3a5');
-    words(pen, 'LOCKED', w / 2, 296, 58, '#c9d2d3', { align: 'center' });
+    style.panel(pen, w / 2 - 95, 44, 190, 190, { round: 40 });
+    style.lock(pen, w / 2, 130, 130, style.PALE);
+    style.write(pen, 'LOCKED', w / 2, 290, 60, style.PALE, { align: 'center', weight: 900 });
     // Hintet får to linjer når det er langt.
     const lines = [''];
     for (const word of hintOf(key).toUpperCase().split(' ')) { if (lines.at(-1).length + word.length > 17 && lines.at(-1)) lines.push(''); lines[lines.length - 1] = `${lines.at(-1)} ${word}`.trim(); }
-    lines.forEach((line, i) => words(pen, line, w / 2, 376 + i * 48, 40, '#ffc46a', { align: 'center', weight: 700, room: w - 40 }));
-    pen.fillStyle = '#3b4446';
-    pen.fillRect(0, h - 6, w, 6);
+    style.panel(pen, 20, 344, w - 40, 34 + lines.length * 48, { tone: style.SUN });
+    lines.forEach((line, i) => style.write(pen, line, w / 2, 386 + i * 48, 40, style.SUN, { align: 'center', room: w - 80 }));
   }
 
   drawScores({ key, css }, w, h) {
@@ -324,27 +316,32 @@ export class Gates {
     const list = LISTS[name];
     const rows = topOf(name);
     const latest = latestRound(name);
-    words(pen, 'HIGH SCORE', w / 2, 38, 46, css, { align: 'center' });
-    let top = 72;
+    style.headline(pen, 'HIGH SCORE', w / 2, 40, 48, css, { room: w - 40 });
+    let top = 76;
     for (let i = 0; i < 3; i++) {
-      const tall = i ? 126 : 162;
+      const tall = i ? 122 : 158;
       const mid = top + tall / 2;
       const row = rows[i];
-      pen.fillStyle = row?.at && row.at === latest ? '#4a3a10' : row && isYou(row.who) ? '#17452f' : i % 2 ? '#101516' : '#161c1e';
-      pen.fillRect(12, top + 3, w - 24, tall - 6);
+      const fresh = row?.at && row.at === latest;
+      const mine = row && isYou(row.who);
+      style.panel(pen, 14, top + 4, w - 28, tall - 8, { tone: mine ? style.LEAF : i ? style.ICE : style.SUN, lit: Boolean(fresh || mine), edge: fresh || mine ? 4 : 2 });
       if (row) {
-        const face = tall - 30;
-        words(pen, String(i + 1), 40, mid, i ? 46 : 58, MEDALS[i], { align: 'center' });
-        paint(pen, row.ape, 68, mid - face / 2, face, { open: true });
+        const face = tall - 34;
+        const r = i ? 24 : 29;
+        pen.fillStyle = MEDALS[i];
+        pen.beginPath(); pen.arc(48, mid, r, 0, Math.PI * 2); pen.fill();
+        style.write(pen, String(i + 1), 48, mid + 2, r * 1.45, '#141006', { align: 'center', weight: 900 });
+        style.portrait(pen, row.ape, 86, mid - face / 2, face, i ? style.ICE : style.SUN);
         const [big, small] = list.text(row);
-        const left = 82 + face;
+        const left = 102 + face;
         const level = LEVELS.find((l) => l.id === row.level && l.id !== 'medium');
         const extra = level?.name ?? small.toUpperCase();
-        const room = w - left - 22;
-        words(pen, big.toUpperCase(), left, mid - (i ? 20 : 26), i ? 48 : 62, i ? '#ffffff' : GOLD, { room: room - (extra ? 92 : 0) });
-        if (extra) words(pen, extra, w - 22, mid - (i ? 20 : 26), 28, '#9fb3b0', { align: 'right', weight: 700, room: 82 });
-        words(pen, nameOf(row.who).toUpperCase(), left, mid + (i ? 28 : 36), i ? 36 : 40, '#cfe3df', { weight: 800, room });
-      } else words(pen, i || rows.length ? String(i + 1) : 'BE THE FIRST!', i || rows.length ? 40 : w / 2, mid, i ? 46 : 50, i || rows.length ? '#4a5658' : GOLD, { align: 'center' });
+        const room = w - left - 30;
+        style.write(pen, big.toUpperCase(), left, mid - (i ? 18 : 24), i ? 46 : 58, i ? style.PALE : style.SUN, { weight: 900, room: room - (extra ? 86 : 0) });
+        if (extra) style.write(pen, extra, w - 30, mid - (i ? 18 : 24), 27, style.SOFT, { align: 'right', weight: 700, room: 78 });
+        style.write(pen, nameOf(row.who).toUpperCase(), left, mid + (i ? 27 : 34), i ? 34 : 38, mine ? style.LEAF : style.PALE, { room });
+      } else if (i || rows.length) style.write(pen, String(i + 1), 48, mid + 2, 36, style.SOFT, { align: 'center', weight: 900 });
+      else style.write(pen, 'BE THE FIRST!', w / 2, mid + 2, 50, style.SUN, { align: 'center', weight: 900, room: w - 60 });
       top += tall;
     }
     this.drawTeam({ key, css }, w, h, isGift(key) && !rows.length);
@@ -353,12 +350,12 @@ export class Gates {
   // I Sandbox er det ingen poeng. Der står det hva du kan gjøre.
   drawIdeas(css, w, h) {
     const { pen } = this;
-    words(pen, 'JUST PLAY', w / 2, 38, 46, css, { align: 'center' });
+    style.headline(pen, 'JUST PLAY', w / 2, 40, 48, css, { room: w - 40 });
     ['GIANT TOYS', 'TAME MONSTERS', 'ALL THE WEAPONS', 'MOON JUMPS'].forEach((idea, i) => {
-      const top = 72 + i * 103;
-      pen.fillStyle = i % 2 ? '#101516' : '#161c1e';
-      pen.fillRect(12, top + 3, w - 24, 97);
-      words(pen, idea, w / 2, top + 51, 50, ['#ffd21f', '#8fe08a', '#ff9a4a', '#9ec8ff'][i], { align: 'center', room: w - 60 });
+      const top = 76 + i * 100;
+      const tone = [style.SUN, style.LEAF, '#ff9a4a', '#9ec8ff'][i];
+      style.panel(pen, 14, top + 4, w - 28, 92, { tone, lit: true, edge: 3 });
+      style.write(pen, idea, w / 2, top + 52, 48, tone, { align: 'center', weight: 900, room: w - 70 });
     });
     this.drawTeam({ key: 'sandbox', css }, w, h, isGift('sandbox'));
   }
