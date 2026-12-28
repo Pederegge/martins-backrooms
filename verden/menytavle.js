@@ -291,10 +291,10 @@ export class MenuBoard {
       pen.textAlign = big ? 'center' : 'left';
       pen.fillStyle = on ? '#1a2016' : '#ffffff';
       pen.font = `800 ${big && name.length < 2 ? 56 : 42}px ${FONT}`;
-      pen.fillText(name, big ? x + w / 2 : 72, y + (about ? 33 : h / 2 + 2));
+      pen.fillText(name, big ? x + w / 2 : x + 32, y + (about ? 33 : h / 2 + 2), w - 48);
       pen.fillStyle = on ? '#4a4220' : '#b9c4b6';
       pen.font = `600 28px ${FONT}`;
-      if (about) pen.fillText(about, 72, y + 69);
+      if (about) pen.fillText(about, x + 32, y + 69, w - 48);
       pen.textAlign = 'right';
       if (note) pen.fillText(note, DOTS - 72, y + 33);
     });

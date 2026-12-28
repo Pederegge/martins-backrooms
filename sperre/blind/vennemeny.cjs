@@ -73,10 +73,10 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
   await c.until(() => T.game.together.room.problem === 'The room is full.', 6, 'ingen beskjed om fullt rom'); await c.picture('fullt');
   // En helt ny spiller med koden, når det er plass igjen
   await a.ev(() => { for (const r of window.more) r.leave(); }); await rest(600);
-  await c.digits(code); await c.lobby('en ny spiller kom ikke til lobbyen'); await c.run(1); await c.picture('ny-i-lobbyen');
-  await a.type('Enter'); await a.lobby('den første kom ikke til lobbyen');
+  await c.digits(code); await c.until(() => T.game.bane.key === 'jungel' && !T.game.trip && T.game.together.room.inside, 40, 'en ny spiller kom ikke til jungelen'); await c.run(1); await c.picture('ny-i-jungelen');
+  need((await a.names()).includes('GO TO JUNGLE'), 'den nye verten får ikke gå til jungelen'); await a.ev(() => T.game.starts.press('GO TO JUNGLE')); await a.until(() => T.game.bane.key === 'jungel' && !T.game.trip, 40, 'den første kom ikke til jungelen');
   await a.run(1); await rest(300); await b.run(0.5); await a.run(0.5);
-  need(await a.ev((code) => T.game.together.room.code === code && [...T.game.together.guests.values()].filter((g) => g.shown).length === 2, code), 'de tre ser ikke hverandre i lobbyen');
+  need(await a.ev((code) => T.game.together.room.code === code && [...T.game.together.guests.values()].filter((g) => g.shown).length >= 1, code), 'de to nye ser ikke hverandre i jungelen');
   for (const [name, s] of Object.entries({ a, b, c })) { need(!s.errors.length, `${name}: ${s.errors[0]}`); await s.close(); }
   console.log(bad.length ? `RØDT vennemeny: ${bad.join('; ')}` : 'GRØNT vennemeny'); process.exit(bad.length ? 1 : 0);
 })().catch((e) => { console.error('RØDT', e); process.exit(1); });

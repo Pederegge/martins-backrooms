@@ -1,5 +1,5 @@
 // Rekka i Be the monster: ett monster om gangen er det neste, og det låses opp med en liten oppgave mens du spiller.
-// Oppgavene går helst innom et monster du nettopp har fått, så du får prøvd det det kan. Hvert mål skal kunne klares på omtrent en omgang.
+// Oppgavene går helst innom et monster du nettopp har fått, så du får prøvd det det kan. De seks første går på omtrent en omgang hver, så det kommer noe nytt med en gang. Resten tar to til tre.
 // Monstre du har møtt andre steder i spillet, hoppes over, og de gamle måtene å låse opp på virker som før.
 // Vil man bytte på rekkefølgen eller gjøre noe lettere, er det bare LADDER som endres. Modusen kaller did() når noe skjer, og viser goal().
 import { met, meet, onChange } from './figurer.js';
@@ -19,24 +19,24 @@ const LADDER = [
   { kind: 'hornet', on: 'tatt', need: 2, cloth: true, words: 'Catch 2 apes behind curtains' },
   { kind: 'sagmann', on: 'tatt', need: 3, as: 'sag', via: 'sag', words: 'Catch 3 apes with the chainsaw' },
   { kind: 'spytter', on: 'trygg', need: 1, words: 'Hide a whole round' },
-  { kind: 'kriger', on: 'traff', need: 3, as: 'spytter', via: 'skudd', words: 'Hit 3 apes with acid' },
-  { kind: 'skjold', on: 'tatt', need: 5, words: 'Catch 5 apes' },
-  { kind: 'golemboss', on: 'tatt', need: 1, early: true, words: 'Catch an ape in the first 20 seconds' },
-  { kind: 'bamseboss', on: 'traff', need: 3, as: 'golemboss', via: 'kast', words: 'Hit 3 apes with lava balls' },
-  { kind: 'mutant', on: 'tatt', need: 2, as: 'bamseboss', via: 'klem', words: 'Hug 2 apes' },
-  { kind: 'flaggermusboss', on: 'gjemt', need: 60, words: 'Hide behind curtains for 60 seconds' },
+  { kind: 'kriger', on: 'traff', need: 6, as: 'spytter', via: 'skudd', words: 'Hit 6 apes with acid' },
+  { kind: 'skjold', on: 'tatt', need: 10, words: 'Catch 10 apes' },
+  { kind: 'golemboss', on: 'tatt', need: 3, early: true, words: 'Catch 3 apes in the first 20 seconds' },
+  { kind: 'bamseboss', on: 'traff', need: 6, as: 'golemboss', via: 'kast', words: 'Hit 6 apes with lava balls' },
+  { kind: 'mutant', on: 'tatt', need: 5, as: 'bamseboss', via: 'klem', words: 'Hug 5 apes' },
+  { kind: 'flaggermusboss', on: 'gjemt', need: 150, words: 'Hide behind curtains for 150 seconds' },
   { kind: 'kjempe', on: 'tatt', need: 3, round: true, words: 'Catch 3 apes in one round' },
-  { kind: 'vakt', on: 'traff', need: 3, as: 'kjempe', via: 'kast', words: 'Hit 3 apes with boulders' },
-  { kind: 'bamsejeger', on: 'alle', need: 1, words: 'Catch everyone in one round' },
-  { kind: 'krabbeboss', on: 'tatt', need: 4, cloth: true, words: 'Catch 4 apes behind curtains' },
-  { kind: 'bukkboss', on: 'traff', need: 4, as: 'krabbeboss', via: 'skudd', words: 'Hit 4 apes with bubbles' },
-  { kind: 'ormboss', on: 'tatt', need: 3, as: 'bukkboss', via: 'storm', words: 'Ram 3 apes' },
-  { kind: 'romboss', on: 'trygg', need: 2, words: 'Hide 2 whole rounds' },
-  { kind: 'titan', on: 'traff', need: 4, as: 'romboss', via: 'skudd', words: 'Zap 4 apes with lightning' },
-  { kind: 'sagboss', on: 'vant', need: 1, words: 'Win a game' },
-  { kind: 'skjoldboss', on: 'tatt', need: 4, as: 'sagboss', via: 'sag', words: 'Catch 4 apes with the chainsaws' },
-  { kind: 'mutantboss', on: 'tatt', need: 3, as: 'skjoldboss', via: 'storm', words: 'Bash 3 apes' },
-  { kind: 'kjempeboss', on: 'tatt', need: 8, words: 'Catch 8 apes' },
+  { kind: 'vakt', on: 'traff', need: 7, as: 'kjempe', via: 'kast', words: 'Hit 7 apes with boulders' },
+  { kind: 'bamsejeger', on: 'alle', need: 2, words: 'Catch everyone in 2 rounds' },
+  { kind: 'krabbeboss', on: 'tatt', need: 8, cloth: true, words: 'Catch 8 apes behind curtains' },
+  { kind: 'bukkboss', on: 'traff', need: 9, as: 'krabbeboss', via: 'skudd', words: 'Hit 9 apes with bubbles' },
+  { kind: 'ormboss', on: 'tatt', need: 7, as: 'bukkboss', via: 'storm', words: 'Ram 7 apes' },
+  { kind: 'romboss', on: 'trygg', need: 4, words: 'Hide 4 whole rounds' },
+  { kind: 'titan', on: 'traff', need: 9, as: 'romboss', via: 'skudd', words: 'Zap 9 apes with lightning' },
+  { kind: 'sagboss', on: 'vant', need: 2, words: 'Win 2 games' },
+  { kind: 'skjoldboss', on: 'tatt', need: 9, as: 'sagboss', via: 'sag', words: 'Catch 9 apes with the chainsaws' },
+  { kind: 'mutantboss', on: 'tatt', need: 7, as: 'skjoldboss', via: 'storm', words: 'Bash 7 apes' },
+  { kind: 'kjempeboss', on: 'tatt', need: 20, words: 'Catch 20 apes' },
 ];
 const RULES = ['as', 'via', 'stuck', 'cloth', 'early'];
 

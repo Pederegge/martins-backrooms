@@ -46,7 +46,7 @@ const need = (ok, what) => { if (!ok) { bad.push(what); console.log('FEIL', what
     need(await s.ev(() => !T.game.quest.finale.titled.hurry), 'knappen som lukket varselet, hoppet over logoen');
     if (vr) await s.ev(() => T.vr.press('R', 'trigger', 0));
     await s.run(15, { until: 'game.starts?.open' });
-    same((await state()).names, ['START NEW GAME', 'DIFFICULTY', 'SETTINGS'], 'menyen etter varselet');
+    same((await state()).names, ['PLAY IN THE JUNGLE', 'START THE STORY', 'DIFFICULTY', 'SETTINGS'], 'menyen etter varselet');
     if (!vr) {
       await s.ev(() => document.querySelector('#out').click()); await new Promise((r) => setTimeout(r, 1500));
       await enter(); await s.run(0.5); need((await state()).logo, 'varselet kom igjen');
@@ -57,11 +57,11 @@ const need = (ok, what) => { if (!ok) { bad.push(what); console.log('FEIL', what
   part('helse i brillene', () => note(true));
   part('ny', async () => { // Helt ny
     const s = await start({});
-    same(await s.names(), ['START NEW GAME', 'DIFFICULTY', 'SETTINGS'], 'ny spiller');
+    same(await s.names(), ['PLAY IN THE JUNGLE', 'START THE STORY', 'DIFFICULTY', 'SETTINGS'], 'ny spiller');
     await picture(s, 'ny');
     await s.pick('SETTINGS'); await s.run(0.2); await picture(s, 'innstillinger');
     await s.pick('MUSIC'); need(await s.ev(() => JSON.parse(localStorage.getItem('chimps.innstillinger')).music === 3 && T.game.sound.loudness.gain), 'MUSIC endret ikke noe');
-    await s.pick('BACK'); await s.pick('START NEW GAME'); await s.run(0.2); await picture(s, 'grad');
+    await s.pick('BACK'); await s.pick('START THE STORY'); await s.run(0.2); await picture(s, 'grad');
     await s.pick('LEGEND'); await s.run(5, { until: '!game.quest.finale.titled' }); await s.run(1.5);
     need(await s.ev(() => localStorage.getItem('chimps.nivaa') === 'legend' && !T.game.starts && T.game.quest.finale?.part === 'lek' && T.game.trip.free), 'ny tur begynte ikke');
     await picture(s, 'pytten');
@@ -69,7 +69,7 @@ const need = (ok, what) => { if (!ok) { bad.push(what); console.log('FEIL', what
   });
   part('lobby', async () => { // Har vært i lobbyen, men ikke fullført
     const s = await start({ prepare: PLAYED + LOCKED });
-    same(await s.names(), ['START NEW GAME', 'GO TO LOBBY', 'DIFFICULTY', 'SETTINGS'], 'har vært i lobbyen');
+    same(await s.names(), ['START NEW GAME', 'GO TO LOBBY', 'GO TO JUNGLE', 'DIFFICULTY', 'SETTINGS'], 'har vært i lobbyen');
     await s.pick('GO TO LOBBY'); need(await s.at('martins-kart'), 'kom ikke til lobbyen');
     await s.run(3); await picture(s, 'lobby'); need(await s.ev(() => !T.game.quest.finale || T.game.quest.finale.part !== 'lek'), 'introen fortsatte'); await end(s, 'lobby');
   });
@@ -81,7 +81,7 @@ const need = (ok, what) => { if (!ok) { bad.push(what); console.log('FEIL', what
   part('fortsett', async () => { // Midt i en tur, med våpen. Fortsett, og se at alt er med
     const sword = { owned: true, power: 2, blaster: true, shield: 1 };
     const s = await start({ prepare: `${PLAYED}${LOCKED} if (!localStorage.getItem('chimps.lagret')) localStorage.setItem('chimps.lagret', '${JSON.stringify(trip('romskip', { lives: 3, sword }))}');` });
-    same(await s.names(), ['CONTINUE', 'START NEW GAME', 'GO TO LOBBY', 'DIFFICULTY', 'SETTINGS'], 'midt i en tur');
+    same(await s.names(), ['CONTINUE', 'START NEW GAME', 'GO TO LOBBY', 'GO TO JUNGLE', 'DIFFICULTY', 'SETTINGS'], 'midt i en tur');
     await picture(s, 'fortsett');
     await s.pick('CONTINUE'); need(await s.at('romskip'), 'CONTINUE kom ikke fram');
     same(await s.ev(() => { const g = T.game; return [g.quest.lives, g.quest.core, g.sword.owned, g.sword.power, g.blaster.owned, g.kite.level, [...g.skills.owned.keys()].length > 0, g.quest.fresh]; }), [3, true, true, 2, true, 1, true, false], 'tingene etter CONTINUE');
