@@ -871,14 +871,16 @@ export class Coconuts {
     const place = enter('kokos', { score: you.score, hits: you.hits });
     this.best = Math.max(this.best, you.score);
     const table = this.table;
-    const won = table[0] === you && you.score > 0;
+    const top = table[0].score;
+    const best = table.filter((p) => p.score === top);
+    const won = top > 0 && best.includes(you);
     this.form = [...this.form, you.score].slice(-3); // de andre retter seg etter hvordan det går med deg
     this.last = { record, place, won, rank: table.indexOf(you) + 1, table };
     this.apes.end(table);
     game.sound.once('horn');
     if (won || record) game.sound.once('jubel');
-    const words = record ? 'New record!' : won ? 'You win!' : `${table[0].name} wins!`;
-    game.say(`${words}\n${you.score} points`, 2.6);
+    const words = !top ? 'Nobody scored!' : best.length > 1 ? 'It is a tie!' : won ? 'You win!' : `${best[0].name} wins!`;
+    game.say(`${words}\n${record ? 'New record: ' : 'You got '}${you.score} points`, 2.6);
   }
 
   // Alle etter poeng, med den beste først. Er det likt, er du foran.
@@ -907,7 +909,7 @@ export class Coconuts {
     table.forEach((p, i) => {
       const y = 62 + i * 76;
       if (p === you) { pen.fillStyle = '#123524'; pen.fillRect(470, y - 34, 410, 68); }
-      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 488, y, 48, p === you ? ON : '#58b486', { weight: 800 });
+      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 488, y, 48, p === you ? ON : '#58b486', { weight: 800, room: 360 - 33 * String(p.score).length });
       write(pen, String(p.score), 866, y, 52, p === you ? '#ffc94d' : '#58b486', { align: 'right', weight: 800 });
     });
     map.needsUpdate = true;

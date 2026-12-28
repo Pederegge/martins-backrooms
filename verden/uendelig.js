@@ -351,7 +351,7 @@ export class Endless {
   leave() {
     // Lista får runden når du er tatt eller går hjem.
     const to = this.game.travelling?.target;
-    if (to?.to !== 'uendelig' || to.floor === 1) {
+    if (to?.to !== 'uendelig' || (to.floor ?? 1) === 1) {
       beat('uendelig', { score: this.score });
       enter('uendelig', { floor: this.floor, score: this.score });
     }

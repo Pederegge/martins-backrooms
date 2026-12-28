@@ -563,6 +563,7 @@ export class BeTheMonster {
     const on = hunt.state === 'velger';
     if (!on && ![...badges.values()].some((b) => b.sprite.visible)) return;
     const all = hunt.all;
+    for (const [id, badge] of badges) if (!pack.bots.some((b) => b.id === id)) { badge.dispose(); badges.delete(id); } // en venn tok plassen
     for (const b of pack.bots) {
       const p = hunt.get(b.id);
       if (!p) continue;
