@@ -20,6 +20,7 @@ export const CHOICES = {
   later: 0,         // så mye lenger venter det den aller første gangen
   calm: 18,         // sekunder fred når du begynner, og etter at det har tatt deg
   unmarked: false,  // skal det være monster også på kart uten en «monster»-plass?
+  dry: 0,           // så mange ekstra ruter er en rute med vann verdt når det velger vei, så det går rundt et basseng. Dypt vann teller dobbelt. Da lusker det heller ikke i vannet
   secretWalls: false, // kan det gå gjennom hemmelige vegger?
 };
 
@@ -124,6 +125,32 @@ export class Hunter {
     return out;
   }
 
+  // Det samme, men en rute med vann teller mer, så veien går rundt der det går an.
+  paths(x, y) {
+    const { dry } = this.choices;
+    if (!dry) return this.distances(x, y);
+    const out = new Int16Array(SIZE * SIZE).fill(-1);
+    if (!this.bane.floorAt(x, y)) return out;
+    const done = new Uint8Array(SIZE * SIZE);
+    const rounds = [[cellIndex(x, y)]];
+    out[rounds[0][0]] = 0;
+    for (let far = 0; far < rounds.length; far++) for (const cell of rounds[far] ?? []) {
+      if (done[cell]) continue;
+      done[cell] = 1;
+      const cx = cell % SIZE, cy = (cell - cx) / SIZE;
+      for (let side = 0; side < 4; side++) {
+        const [nx, ny] = [cx + SIDES[side][0], cy + SIDES[side][1]];
+        if (!(this.ways[cell] & (1 << side)) || !this.walkable(nx, ny)) continue;
+        const to = cellIndex(nx, ny), wet = this.bane.waterAt(nx, ny);
+        const long = far + 1 + (wet > 1 ? 2 * dry : wet ? dry : 0);
+        if (out[to] >= 0 && out[to] <= long) continue;
+        out[to] = long;
+        (rounds[long] ??= []).push(to);
+      }
+    }
+    return out;
+  }
+
   // Setter monsteret på plassen sin. Er du for nær den, eller har det ingen, velger det et sted langt unna,
   // helst der det ikke synes. Svarer nei hvis rommet er for lite.
   hide(px, pz) {
@@ -194,16 +221,25 @@ export class Hunter {
     return true;
   }
 
+  // Går den rette veien dit gjennom vann, når det ikke er etter deg og helst vil være tørt?
+  wades(x, z) {
+    if (!this.choices.dry || this.state === 'jager' || this.swimming) return false;
+    const [dx, dz] = [x - this.x, z - this.z];
+    const n = Math.ceil(Math.hypot(dx, dz) / 0.5);
+    for (let i = 1; i <= n; i++) if (this.bane.waterAt(Math.floor((this.x + (dx * i) / n) / CELL), Math.floor((this.z + (dz * i) / n) / CELL))) return true;
+    return false;
+  }
+
   // Neste sted å gå mot for å komme til målet rundt hjørnene.
   next(goal) {
     const gx = Math.floor(goal.x / CELL);
     const gy = Math.floor(goal.z / CELL);
     const same = gx === Math.floor(this.x / CELL) && gy === Math.floor(this.z / CELL);
-    if ((same && !this.shut(gx, gy)) || this.clear(goal.x, goal.z)) return goal;
+    if ((same && !this.shut(gx, gy)) || (this.clear(goal.x, goal.z) && !this.wades(goal.x, goal.z))) return goal;
     // Du står inntil et møbel. Da er det siste stykket for trangt til å gå fra rute til rute.
     const beside = this.bane.furniture?.way(this.bane, this, goal, this.choices.reach * 0.8, ROOM - 0.08);
     if (beside) return beside;
-    if (!this.map || this.map.gx !== gx || this.map.gy !== gy) this.map = { gx, gy, steps: this.distances(gx, gy) };
+    if (!this.map || this.map.gx !== gx || this.map.gy !== gy) this.map = { gx, gy, steps: this.paths(gx, gy) };
     const { steps } = this.map;
     let x = Math.floor(this.x / CELL);
     let y = Math.floor(this.z / CELL);
@@ -218,7 +254,7 @@ export class Hunter {
       x += step[0];
       y += step[1];
       const spot = this.spot(x, y);
-      if (best && !this.clear(spot.x, spot.z)) break;
+      if (best && (!this.clear(spot.x, spot.z) || this.wades(spot.x, spot.z))) break;
       best = spot;
     }
     // Står det for skjevt til å komme rett til neste rute, går det innom midten av sin egen først.
@@ -423,7 +459,7 @@ export class Hunter {
   somewhere(player) {
     const steps = this.distances(Math.floor(this.x / CELL), Math.floor(this.z / CELL));
     let best = null;
-    const places = [...steps.keys()].filter((i) => steps[i] > 1);
+    const places = [...steps.keys()].filter((i) => steps[i] > 1 && !(this.choices.dry && this.bane.waterAt(i % SIZE, Math.floor(i / SIZE))));
     for (let i = 0; i < 6 && places.length; i++) {
       const spot = places[Math.floor(Math.random() * places.length)];
       const at = this.spot(spot % SIZE, Math.floor(spot / SIZE));
