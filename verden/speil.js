@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CELL, HEIGHT } from './bane.js';
 import * as look from './flater.js';
+import { carried } from './ihaanden.js';
 
 const NEAR = 9;                // så langt unna virker speilet
 const STARE = 7;               // sekunder foran speilet før du ikke er alene i det
@@ -11,6 +12,27 @@ const [CLOSE, SMOOTH, SPARE] = [2.6, 69, 15000]; // meter, bilder i sekundet og 
 
 const BACK = new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.PI);
 const way = new THREE.Quaternion();
+
+// Armene er like lange som på figuren i speilet, og det du holder og armbåndet følger med hendene. Svarer med det som setter alt tilbake.
+function shorten(game) {
+  const { moved, back } = game.me.mirrored();
+  const { bracelet, quest } = game;
+  const things = [...carried(game)].map(([, model, side]) => [model, side]);
+  for (const [side, toy] of Object.entries(quest.lobby?.toys?.held ?? {})) if (toy?.mesh) things.push([toy.mesh, side]);
+  if (bracelet?.root) things.push([bracelet.root, bracelet.side ?? 'R']);
+  const kept = [];
+  for (const [o, side] of things) {
+    if (!moved[side] || !o?.parent || kept.some(([other]) => other === o)) continue;
+    kept.push([o, o.position.clone()]);
+    const at = o.getWorldPosition(new THREE.Vector3()).add(moved[side]);
+    o.position.copy(o.parent.worldToLocal(at));
+    o.updateMatrixWorld(true);
+  }
+  return () => {
+    for (const [o, at] of kept) { o.position.copy(at); o.updateMatrixWorld(true); }
+    back();
+  };
+}
 
 // Rommet tegnes én gang til, sett fra den andre siden, til et lite bilde.
 export class Mirror {
@@ -105,6 +127,7 @@ export class Mirror {
     }
     game.me?.slim(false);
     back.push(() => game.me?.slim(true));
+    if (game.inVR && game.me && !game.disguise?.on) back.push(shorten(game));
     const visitor = this.ghost > 0 && game.monsters?.[0];
     if (visitor) back.push(this.stand(visitor, room.localToWorld(new THREE.Vector3(eye.x + 0.65, 0, eye.z + 1)), room.rotation.y + Math.PI - 0.3));
     if (game.tag?.on) { game.tag.show(head, camera, true); back.push(() => game.tag.hide()); }
