@@ -497,8 +497,8 @@ export class Duel {
     const big = how !== 'stor';
     const huge = ['rakett', 'granat', 'pil'].includes(how);
     if (big) {
-      this.arms.rockets.blasts.burst(p, huge ? 2.6 : 1.8, false);
-      for (let i = 0; i < 7; i++) this.puffs.puff(p.x, p.y, p.z, wide * 0.4, 1.2, Math.cos(i * 0.9) * wide, 0.7, Math.sin(i * 0.9) * wide);
+      this.arms.rockets.blasts.burst(p, huge ? 2.6 : 1.8, false, this.floor(p.x, p.z, p.y + 0.3));
+      for (let i = 0; i < 9; i++) this.puffs.puff(p.x, p.y, p.z, wide * 0.36, 1.5, Math.cos(i * 0.7) * wide * 1.7, 0.35, Math.sin(i * 0.7) * wide * 1.7);
       game.sound.from('eksplosjon', p.toArray(), { level: huge ? 2.2 : 1.5, rate: huge ? 0.95 : 1.35, reach: 9 });
       game.shudder(Math.max(0.15, 1 - p.distanceTo(game.head) / 12), huge ? 260 : 160);
     } else game.sound.from('eksplosjon', p.toArray(), { level: 0.7, rate: 1.8, reach: 7 });

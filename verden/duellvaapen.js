@@ -328,7 +328,7 @@ export class Throws extends Throwing {
 
 export class Rockets extends Bazooka {
   constructor(range, mat) {
-    super(range.game, range.group, { iron: mat }, { targets: () => range.prey, puffs: range.puffs, ground: (x, z) => range.floor(x, z), load: 0, most: D.carry.rockets.most, onEmpty: () => {} });
+    super(range.game, range.group, { iron: mat }, { targets: () => range.prey, puffs: range.puffs, ground: (x, z) => range.floor(x, z), land: true, load: 0, most: D.carry.rockets.most, onEmpty: () => {} });
     this.range = range;
   }
 
