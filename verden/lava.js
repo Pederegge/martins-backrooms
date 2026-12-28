@@ -386,7 +386,7 @@ async function build(bane, renderer) {
     [sign(['THE FLOOR', 'IS LAVA'], { wide: 1.8, high: 0.95, board: '#4b2a1e', ink: '#ffb45a' }), [29.6, 6.1, 58.4], 0, 5],
     [sign(['SUS?'], { wide: 0.9, high: 0.5, board: '#444a50', ink: '#e8e4da', tilt: -0.06 }), [42.12, 6.75, 12], Math.PI / 2, null],
     [sign(['GET GOOD'], { wide: 1.6, high: 0.6, board: '#3c3632', ink: '#ffcf80' }), [12, 7.6, 26.1], 0, null],
-    [sign(["DON'T WALK.", 'GO APE!'], { wide: 1.6, high: 0.85, board: '#4b3a2c', ink: '#f0dcb0' }), [44.8, 5.1, 32.3], 0, 4],
+    [sign(["DON'T WALK.", 'SWING!'], { wide: 1.6, high: 0.85, board: '#4b3a2c', ink: '#f0dcb0' }), [44.8, 5.1, 32.3], 0, 4],
   ];
   for (const [mesh, [x, y, z], turn, low] of words) {
     mesh.position.set(x, y, z);

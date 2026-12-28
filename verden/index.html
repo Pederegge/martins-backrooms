@@ -68,6 +68,9 @@
   #measured button { margin-top: 16px; font-size: 18px; font-weight: 400; padding: 10px 16px; }
   #measured .bad { color: #ff9a80; }
   #measured pre { margin: 16px 0 0; white-space: pre-wrap; font: 14px/1.4 monospace; color: #c9bf94; }
+  #care { font-size: 18px; color: #c9bf94; }
+  #health { max-width: 560px; padding: 28px 32px; border: 1px solid #4b4530; border-radius: 18px; background: #1b190f; color: inherit; }
+  #health::backdrop { background: #000b; }
   #older, .link { align-self: center; padding: 16px 8px; color: #c9bf94; }
   #version { font-size: 18px; color: #c9bf94; }
   #keybar { position: fixed; left: 0; right: 0; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 12px; font-size: 15px; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 6px #000; opacity: .85; }
@@ -107,6 +110,7 @@
     <p id="about">Loading</p>
     <button class="main" id="play" disabled>Please wait</button>
     <a class="main" id="newgame" href="ny-spiller/">Try as a new player</a>
+    <p id="care">Flashing lights and scary parts. Ages 10 and up.</p>
     <p id="problem" role="alert"></p>
     <div id="more">
       <button id="map" hidden>Play APEduction</button>

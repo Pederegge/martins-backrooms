@@ -29,7 +29,7 @@ export const KINDS = {
   ball: { name: 'BALL', of: red, big: 1.4 },
   beach: { name: 'BEACH BALL', of: beach, big: 1.6 },
   huge: { name: 'GIANT BALL', of: beach, big: 4.2, air: 0.5 },
-  bouncy: { name: 'SUPER BALL', of: green, big: 1.5, spring: 0.97 },
+  bouncy: { name: 'BOUNCY BALL', of: green, big: 1.5, spring: 0.97 },
   duck: { name: 'DUCK', of: duck, big: 1.4 },
   hugeduck: { name: 'GIANT DUCK', of: duck, big: 7, spring: 0.55 },
   banana: { name: 'BANANA', of: banana, big: 1.5 },

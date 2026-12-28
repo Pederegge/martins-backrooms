@@ -2,6 +2,7 @@
 import { Bane, holdAll, example, fromCode, loadMap, martinsKart } from './bane.js';
 import { anyLocked, hintOf, isOpen, letGuestIn } from './laaser.js';
 import { MODES, noteOf } from './moduser.js';
+import { careFirst } from './helsevarsel.js';
 import { HuntGame } from '../monstre/jaktspill.js';
 import { PLACES, isNew, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
@@ -352,7 +353,7 @@ async function fetchModes() {
       small.textContent = note;
       button.append(small);
     }
-    if (open) button.addEventListener('click', () => enter(modes[mode.key]));
+    if (open) button.addEventListener('click', () => careFirst(() => enter(modes[mode.key])));
     else button.setAttribute('aria-disabled', 'true');
     return button;
   }));
@@ -374,7 +375,7 @@ async function fetchStops() {
     const button = document.createElement('button');
     button.textContent = `${i + 1}. ${name}`;
     button.disabled = !banes[i];
-    button.addEventListener('click', () => enter(banes[i], trip, then));
+    button.addEventListener('click', () => careFirst(() => enter(banes[i], trip, then)));
     return button;
   }));
   $('stopsname').before($('modesname'), $('modes')); // modusene skal prøves først

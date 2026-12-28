@@ -1,4 +1,4 @@
-// Lager bilder/butikk.webp, bildene av tingene i butikken, ved å ta bilder av apen med hver ting på. Kjøres når noe i varer.js, pynt-paa.js eller drakt.js er endret.
+// Lager bilder/butikk-2.webp, bildene av tingene i butikken, ved å ta bilder av apen med hver ting på. Kjøres når noe i varer.js, pynt-paa.js eller drakt.js er endret.
 // node verden/verktoy/butikkbilder.cjs   (trenger playwright)
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -53,7 +53,7 @@ const OWN = { salamander: { view: [0.04, 0.5, 0.24], turn: 0.7 }, drage: { view:
     }
     return canvas.toDataURL('image/webp', 0.9);
   }, [VIEWS, OWN, CELL, COLUMNS]);
-  fs.writeFileSync(path.join(ROOT, 'verden/bilder/butikk.webp'), Buffer.from(url.split(',')[1], 'base64'));
+  fs.writeFileSync(path.join(ROOT, 'verden/bilder/butikk-2.webp'), Buffer.from(url.split(',')[1], 'base64'));
   await browser.close();
   server.close();
 })();
