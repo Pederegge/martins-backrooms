@@ -4,8 +4,10 @@ import { trunk } from './dagslys.js';
 import { leaf } from './tretopp.js';
 import { Mushrooms, bush, planks, pole } from './villbygg.js';
 import { GIANTS, PIECES, TREES, ground, roll, towerRoots } from './villmark.js';
+import { log as swingLog } from './svingbygg.js';
 import { Terrain } from './terreng.js';
 import { CAPS, PLANK, STANDS, TOWER, VINES } from './villferd.js';
+import { HIGHWAYS, SKIDS, WAYS } from './svingkart.js';
 
 const REACHES = 3.4; // lenger unna enn dette holder ikke treet dekket
 const BARK = [0.92, 0.87, 0.78];
@@ -49,10 +51,42 @@ function tower(of) {
   for (const s of [-1, 1]) wood.box([x + s * 0.72, high + 0.06, PLANK.z0 + 0.35], [0.12, 0.05, 0.6], { tint: [2.2, 0.5, 0.35] });
 }
 
+// En vei høyt oppe: en tykk liane fra tre til tre, som de andre henger i. Greinene midtveis henger i den.
+function highway(of, way, n) {
+  const legs = HIGHWAYS[n];
+  const [first, last] = [way[0], way.at(-1)];
+  const post = ([x, z], y) => { const t = nearest(x, z); return V(t.x, y + 0.9, t.z); };
+  const points = [post(first, legs[0][0].y), ...legs.flat().map((s) => V(s.x, s.y + 0.12, s.z)), post(last.slice(3), legs.at(-1).at(-1).y)];
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    const [bark, green] = [of('bark', a.x, a.z), of('leaf', a.x, a.z)];
+    let was = a;
+    for (let k = 1; k <= 3; k++) {
+      const t = k / 3;
+      const now = a.clone().lerp(b, t).add(V(0, (k < 3 ? 0.32 : 0) + 0.1 * roll(n * 7 + i * 3 + k), 0));
+      bark.rod(was.toArray(), now.toArray(), 0.13, BARK, 5);
+      leaf(green, 'vine', [now.x, now.y, now.z], [0.05, -1, 0.03], 0.9 + 0.9 * roll(n + i * 5 + k), [0.8, 0.95, 0.5], k + i);
+      was = now;
+    }
+    if (i < points.length - 1) bush(green, [b.x, b.y + 0.25, b.z], 0.9, 5, n * 70 + i * 17 + 6100, 1);
+  }
+  if (way.length < 2) return;
+  const p = SKIDS[WAYS.filter((w) => w.length > 1).indexOf(way)];
+  const [x, z] = [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2];
+  const [bark, green] = [of('bark', x, z), of('leaf', x, z)];
+  swingLog(bark, green, p, n);
+  const top = Math.min(legs[0].at(-1).y, legs[1][0].y);
+  for (const [ex, ez] of [[way[0][3], way[0][4]], [way[1][0], way[1][1]]]) {
+    const [hx, hz] = [x + (ex - x) * 0.75, z + (ez - z) * 0.75];
+    for (const s of [-1, 1]) bark.rod([hx + (p.along === 'z' ? s * 0.72 : 0), p.h0 - 0.5, hz + (p.along === 'x' ? s * 0.72 : 0)], [x + (ex - x) * 0.55, top + 0.35, z + (ez - z) * 0.55], 0.055, BARK, 4);
+  }
+}
+
 // chunks er haugene resten av jungelen tegnes i, så dette ikke koster noen flere tegnekall.
 export function buildFerd(chunks) {
   const of = (kind, x, z) => chunks.of(kind, x, z);
   tower(of);
+  WAYS.forEach((way, n) => highway(of, way, n));
   for (const [n, p] of STANDS.entries()) {
     if (p.toy) continue; // tegnes i lekebygg.js
     const [cx, cz] = [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2];

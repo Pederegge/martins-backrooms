@@ -56,7 +56,7 @@ export const VINES = [
   { x: LIFT.x, y: L + 5.4, z: LIFT.z, long: 5, rail: [LIFT.x, H + 6.2, LIFT.z - 0.5], toss: [0, -2.6], lift: true, course: true },
   { x: 57.4, y: 12.4, z: 13, long: 2.5, rail: [44, 11.7, 33], over: 1.4, course: true },
   { x: 88.4, y: 12.4, z: 14, long: 2.5, rail: [103.4, 4.8, 44], over: 1.4, course: true },
-  ...leker.LIFTS, leker.SWING, ...leker.SPINNERS, ...sving.VINES,
+  ...leker.LIFTS, leker.SWING, ...leker.SPINNERS, ...sving.VINES, ...sving.HIGHWAYS.flat(2),
 ];
 
 // Det man kan sikte på når man spretter fra en sopp.

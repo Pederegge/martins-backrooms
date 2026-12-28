@@ -137,9 +137,10 @@ export class Wilderness extends Secret {
   hang(swings) {
     if (!this.hut) return;
     const { slings } = this;
+    const first = Boolean(this.game.journey?.target.first); // i åpningen fører turen deg, se oase.js
     slings.drop(false);
     slings.clear();
-    this.game.slings = this.slings = new Slings(this.game, this.group, [...this.tied, ...swings], this.bane.vines);
+    this.game.slings = this.slings = new Slings(this.game, this.group, [...this.tied, ...swings], { ...this.bane.vines, ...(first && { lands: null }) });
     this.top.share(this.slings.mesh, this.slings.grips);
   }
 

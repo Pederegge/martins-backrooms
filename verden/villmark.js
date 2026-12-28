@@ -10,7 +10,7 @@ import { Height } from './hemmelig.js';
 import { Terrain, bumps } from './terreng.js';
 import * as course from './villloype.js';
 import * as ferd from './villferd.js';
-import { TREES as SWINGERS } from './svingkart.js';
+import { SKIDS, TREES as SWINGERS } from './svingkart.js';
 import * as leker from './lekekart.js';
 import * as topp from './toppkart.js';
 
@@ -172,7 +172,7 @@ export const HOMES = [[3, 3, 0.62], [8, 2, 0.55], [6, 6, 0.75], [2, 9, 0.55], [9
 
 const open = (x, z) => x > 10 && z > 8 && x < WIDE - 10 && z < LONG - 10;
 let planted = false; // er skogen på plass?
-export const taken = (x, z, far) => PIECES.some((p) => (planted || !ferd.STANDS.includes(p)) && x > p.x0 - far && x < p.x1 + far && z > p.z0 - far && z < p.z1 + far)
+export const taken = (x, z, far) => PIECES.some((p) => !p.high && (planted || !ferd.STANDS.includes(p)) && x > p.x0 - far && x < p.x1 + far && z > p.z0 - far && z < p.z1 + far)
   || MUSHROOMS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + far) || ROPES.some((s) => Terrain.gap([s.x, s.z, s.rail?.[0] ?? s.x + 0.01, s.rail?.[2] ?? s.z], x, z) < 4.4) || course.inWay(x, z) || (planted && ferd.inWay(x, z));
 
 // Vanlige trær: { x, z, r, tall, seed, ring }. De i ringen står utenfor det man kan gå på.
@@ -214,7 +214,7 @@ for (const t of TREES) {
 
 // Trehusene, portene og bruene i lyktebyen. De er bare med i den store jungelen.
 export const TOWN = town(TREES, ground);
-PIECES.push(...TOWN.pieces);
+PIECES.push(...TOWN.pieces, ...SKIDS);
 
 // --- Banen ---
 
