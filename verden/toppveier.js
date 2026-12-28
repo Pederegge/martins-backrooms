@@ -59,7 +59,12 @@ export function route(m, goal) {
   return { x: eye.x + (0.85 * side * -dz + 0.5 * dx) / far, z: eye.z + (0.85 * side * dx + 0.5 * dz) / far };
 }
 
+// Bak disken på kafeen. Hjørnet mellom disken og kassen er en krok man ikke kommer rett ut av.
+const behind = ({ x, z }) => x > CAFE.x + 0.1 && x < CAFE.x + 1.5 && z > CAFE.z - 1.5 && z < CAFE.z + 1.9;
+const OUT = { x: CAFE.x + 1.55, z: CAFE.z - 1.95 };
+
 function next(m, goal) {
+  if (behind(m) && !behind(goal)) return OUT;
   const zone = zoneOf(m);
   if (zone && zone === zoneOf(goal) && (zone !== 'fire' || clear(m, goal))) return goal;
   const [from, to] = [along(m), along(goal)];
