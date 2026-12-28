@@ -5,8 +5,18 @@ const MENDED = 'apeduction.byttet'; // utgaven vi alt har hentet gamle filer på
 // GitHub setter samme tid på alle filene hver gang noe legges ut.
 async function published() {
   const answer = await fetch(new URL('./index.html', import.meta.url), { method: 'HEAD', cache: 'no-store' });
-  return answer.ok ? Date.parse(answer.headers.get('Last-Modified')) || 0 : 0;
+  if (!answer.ok) return 0;
+  const when = Date.parse(answer.headers.get('Last-Modified'));
+  if (when) return when;
+  // apeduction.com sier ikke når filene er lagt ut. Der legger samle.sh tiden i en egen fil.
+  const stamp = await fetch(new URL('./utgave.txt', import.meta.url), { cache: 'no-store' });
+  return stamp.ok ? Date.parse((await stamp.text()).trim()) || 0 : 0;
 }
+
+let mine = 0; // utgaven siden ble åpnet med
+
+// Tiden den ble lagt ut, som i 2026-12-28T00:17, eller ingenting før vi vet det.
+export const version = () => (mine ? new Date(mine).toISOString().slice(0, 16) : '');
 
 // Uten nyeste.js kan nettleseren ha brukt kodefiler fra forrige utgave. De hentes på nytt, og svaret er om det var noen.
 async function mend(now) {
@@ -24,7 +34,6 @@ async function mend(now) {
 
 // idle sier om det er greit å laste siden på nytt nå. Svaret er en funksjon som sjekker med en gang.
 export function keepNew(place, idle) {
-  let mine = 0;
   const check = async () => {
     const now = await published().catch(() => 0);
     if (!now) return;

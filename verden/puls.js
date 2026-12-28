@@ -172,7 +172,7 @@ const phrasesOf = ({ rounds = [], rare = [], calls = [], answers = [], pads = []
 export async function loadPulse(song) {
   const takes = Object.entries({ ...TAKES, ...Object.fromEntries((THEMES[song]?.skins ?? []).map((name) => [name, EXTRA[name]])) }).flatMap(([name, count]) => Array.from({ length: count }, (_, i) => name + (i + 1)));
   const long = ['grunn', 'stot', ...(song === 'flukt' ? ['krasj', 'braak'] : []), ...SONGS[song].flatMap(phrasesOf)];
-  const list = [...takes.map((name) => [name, KIT.test(name) ? 'mp3' : 'wav']), ...[...new Set(long)].map((name) => [name, 'mp3'])];
+  const list = [...takes.map((name) => [name, KIT.test(name) ? 'mp3' : 'flac']), ...[...new Set(long)].map((name) => [name, 'mp3'])];
   // Bare hjertet i spillet og låten som skal spilles nå, blir liggende i minnet.
   const keep = new Set([...list.map(([name]) => name), ...SONGS.spill.flatMap(phrasesOf)]);
   for (const name of files.keys()) if (!keep.has(name)) files.delete(name);

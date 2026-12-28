@@ -73,7 +73,7 @@ function blade({ look, lit }) {
 // --- Det du holder ---
 
 // Alt du har i hendene nå. Hver er [slag, tingen, side, extra].
-function* carried(game) {
+export function* carried(game) {
   const { quest, inVR } = game;
   const { chapter, lobby, smash } = quest ?? {};
   const arms = chapter?.arms;
