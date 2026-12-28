@@ -1,6 +1,6 @@
 // Det vennene sier underveis, i bobla over hodet, mens dere går. Korte replikker om hvor dere er, og hvorfor. Stille når noe er etter dere, og når det står annen tekst i bildet.
 // Hver replikk er [hvem, teksten, melodien], og hver liste sies i rekkefølge, én gang. Så kan det stå om det er et svar som kommer med en gang, og hva den gjør mens den sier det. Den som skal snakke, må være i nærheten.
-// Hvordan de er mot hverandre: Bo er kul og sier lite, Kiki erter, og Pip er smart og lurer Bo.
+// Hvordan de er mot hverandre: Bo er kul og sier lite, Kiki erter søtt, som i skolegården, og Pip er smart og lurer Bo.
 import { FRIENDS } from './apeliv.js';
 import { gap } from './smaatt.js';
 import { chatter, talk } from './venneprat.js';
@@ -41,7 +41,7 @@ const SAYS = {
     [BO, 'Pip. Behind you.', 'undring'],
     [PIP, 'AAH! What?!', 'redd', true, 'peek'],
     [BO, 'Every time.', 'hei', true],
-    [KIKI, 'Race you, slowpoke!', 'kom', false, 'hop'],
+    [KIKI, 'Race you, slowpoke!', 'kom', false, 'kiss'],
   ],
 };
 
@@ -79,6 +79,7 @@ export class SmallTalk {
     const { game } = this;
     if (act === 'five') { mate.begin('five', { length: WAITS, times: 1, ...this.slap(mate) }); return; }
     if (act === 'peek') { mate.begin('peek', { length: 2, at: mate.at(0.6, 0.6, -3) }); return; }
+    if (act === 'kiss') { mate.begin('kiss', { length: 1.7, onBlow: (at) => game.spark?.(at, 5) }); return; }
     mate.begin(act, { length: 1.5 });
     if (Math.random() < 0.6) chatter(game, mate, 'latter');
   }
