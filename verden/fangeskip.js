@@ -17,9 +17,9 @@ const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 
 export class PrisonShip {
-  // up er hvor høyt over jungelhøyden det flyr, near hvor stor del av avstanden det er til det, og shine fargen Kiki lyser i selv der det ikke er noe annet lys.
-  constructor(game, parent, iron, { up = UP, near = 1, shine = null } = {}) {
-    Object.assign(this, { game, up, glow: shine, time: 0, calls: [...CALLS] });
+  // up er hvor høyt over jungelhøyden det flyr, near hvor stor del av avstanden det er til det, mood hvordan hun har det, og shine fargen Kiki lyser i selv der det ikke er noe annet lys.
+  constructor(game, parent, iron, { up = UP, near = 1, shine = null, mood = 'happy' } = {}) {
+    Object.assign(this, { game, up, glow: shine, mood, time: 0, calls: [...CALLS] });
     this.group = new THREE.Group();
     parent.add(this.group);
     this.ufo = new Ufo(this.group);
@@ -92,7 +92,7 @@ export class PrisonShip {
       hand = (s) => spot(s * (0.03 + 0.35 * Math.min(1, Math.abs(c) * 3)), 0.6, 0.34);
       if (c > 0.8) { this.clap = undefined; this.answered = false; }
     }
-    kiki.update(delta, head, { look: head, mood: 'happy', hands: { L: hand(1), R: hand(-1) } });
+    kiki.update(delta, head, { look: head, mood: this.mood, hands: { L: hand(1), R: hand(-1) } });
     kiki.root.scale.setScalar(FRIENDS[1].size * BIG);
     if (t > GONE) this.dispose();
   }

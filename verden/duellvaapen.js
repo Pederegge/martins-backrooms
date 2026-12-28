@@ -428,8 +428,7 @@ export class Arsenal {
   // Det du har i sekken nå.
   get list() { return ITEMS.filter((k) => this.has(k)); }
 
-  // Det som kommer tilbake av seg selv, blir i hånden også når det er tomt en stund.
-  has(kind) { const { me, grows } = this.range; return me[kind] > 0 || Boolean(grows?.[kind]); }
+  has(kind) { return this.range.me[kind] > 0; }
 
   step(d) {
     const { list } = this;
