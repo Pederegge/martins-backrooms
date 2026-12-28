@@ -109,7 +109,7 @@ function pictures(dir, before, sheet) {
 
 async function play(root, dir) {
   fs.mkdirSync(dir, { recursive: true });
-  const story = (seed, env) => ['historien', 'hele.cjs', [seed, path.join(dir, 'historien')], 400, env];
+  const story = (seed, env) => ['historien', 'hele.cjs', [seed, path.join(dir, 'historien')], 560, env];
   const [told, book, ...modes] = await run(root, [story(212), ['boka', 'boka.cjs', [], 120], ...[0, 1].map((part) => ['moduser', 'moduser.cjs', [part, 2, path.join(dir, 'moduser')], 240])]);
   // Roboten er ikke perfekt. Stopper den, får den to nye forsøk fra samme bane. Tre stopp på rad er spillet.
   let text = told.text, all = text;
