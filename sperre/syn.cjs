@@ -53,7 +53,7 @@ fs.mkdirSync(out, { recursive: true });
         await s.ev((gate) => { T.each = () => { T.face(...gate); T.keys('KeyW'); }; }, gate);
         await s.run(0.45);
         await s.ev(() => { T.each = null; T.keys(); });
-        stays = await s.ev(() => !T.game.trip && !T.game.travelling);
+        stays = await s.ev(() => T.game.trip?.kind !== 'kart' && !T.game.travelling); // blir du slått ned, våkner du i den samme runden, og det er greit
         if (!stays) say(`${name}: ett skritt inn i portalen hjem, og runden er borte`);
       }
     }
