@@ -83,6 +83,22 @@ const CLIPS = {
       return { from: l(3.5 - 0.12 * t, 0.25, 0.95), to: l(0.8, 0.2, 0.55), fov: 50, alone: true };
     },
   },
+  // Apebyen, tre steder. Den er med på turen i åpningen, se apeby.js.
+  jungel: {
+    long: 3.9,
+    ready: async () => {
+      const g = T.game;
+      if (!T.sent) { T.sent = true; g.whisk({ to: 'jungel', dark: true, first: true }); }
+      if (g.trip || !g.quest.chapter?.story?.mates.length) { await T.run(1); return false; }
+      await T.run(2);
+      return true;
+    },
+    film: (t) => {
+      const [from, to] = [[[44, 3.4, 50.5], [45, 3.5, 60]], [[67.6, 2.2, 58.8], [67.6, 3.4, 48]], [[53, 7.5, 41], [45, 8, 37]]][Math.min(2, Math.floor(t / 1.3))];
+      const go = 0.03 * (t % 1.3);
+      return { from: from.map((v, i) => v + (to[i] - v) * go), to, fov: 60 };
+    },
+  },
 };
 
 const HELP = () => {
@@ -152,7 +168,7 @@ const HELP = () => {
     g.scene.add(c);
     c.position.set(...from); c.fov = fov; c.aspect = innerWidth / innerHeight; c.near = 0.1;
     c.lookAt(new V(...to)); c.updateProjectionMatrix(); c.updateMatrixWorld(true);
-    const mine = [...g.camera.children, ...g.body.children.filter((o) => o !== g.camera), g.me?.root, g.arms?.root, g.mate?.group, g.quest?.panel, g.quest?.chapter?.race?.mesh, g.sword?.model, g.blaster?.model, g.bar?.mesh, ...(T.apes || T.monster ? T.extras() : T.names())].filter((o) => o?.isObject3D && o.visible);
+    const mine = [...g.camera.children, ...g.body.children.filter((o) => o !== g.camera), g.me?.root, g.arms?.root, g.mate?.group, g.quest?.panel, g.quest?.chapter?.race?.mesh, g.sword?.model, g.blaster?.model, g.bar?.mesh, ...(g.quest?.chapter?.story?.way?.meshes ?? []), ...(T.apes || T.monster ? T.extras() : T.names())].filter((o) => o?.isObject3D && o.visible);
     for (const o of mine) o.visible = false;
     if (T.apes || T.monster) for (const m of g.monsters) if (m === T.monster) for (const o of m.figure.meshes) o.visible = true; else if (m.root.visible) { m.root.visible = false; mine.push(m.root); }
     T.dry = false;
@@ -161,7 +177,7 @@ const HELP = () => {
 };
 
 async function take(key, folder, every) {
-  const clip = CLIPS[key];
+  const clip = CLIPS[key], long = clip.long ?? LONG;
   const s = await open({ mode: clip.mode ?? key, seed: clip.seed ?? 7, w: WIDE, h: HIGH, scale: SCALE, quiet: true, prepare: "localStorage.setItem('chimps.laaser', '{\"all\":true}'); localStorage.setItem('chimps.intro-3', '1');" });
   try {
     await s.run(6);
@@ -173,7 +189,7 @@ async function take(key, folder, every) {
     // Alt som skal vises, må være tegnet noen ganger først, se ankomst.js.
     for (let i = 0; i < 8; i++) { await s.ev(() => { const view = T.shoot(0, 1 / 24); T.follow(view); T.film(view); }); await s.run(1 / FPS); }
     let n = 0;
-    for (let i = 0; i < FPS * LONG; i++) {
+    for (let i = 0; i < FPS * long; i++) {
       const url = await s.ev(([t, dt, draws]) => { const view = T.shoot(t, dt); T.follow(view); return draws ? T.film(view) : null; }, [i / FPS, 1 / FPS, i % every === 0]);
       if (url) fs.writeFileSync(path.join(folder, `${String(n++).padStart(3, '0')}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
       await s.run(1 / FPS);
@@ -201,7 +217,7 @@ function keep(key, folder) {
   const keys = args.length ? args : Object.keys(CLIPS);
   for (const key of keys) {
     const folder = fs.mkdtempSync(path.join(require('os').tmpdir(), 'visning-'));
-    await take(key, folder, trial ? Math.ceil(FPS * LONG / 8) : 1);
+    await take(key, folder, trial ? Math.ceil(FPS * (CLIPS[key].long ?? LONG) / 8) : 1);
     if (trial) {
       fs.mkdirSync(trial, { recursive: true });
       execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(folder, '%03d.jpg'), '-vf', 'scale=480:-2,tile=4x2', '-frames:v', '1', path.join(trial, `${key}.jpg`)]);

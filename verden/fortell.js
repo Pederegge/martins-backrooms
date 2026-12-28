@@ -44,6 +44,7 @@ const STORIES = {
   'klipp-monsteret': [['Be the monster!\nCatch all the apes.', 2.5]],
   'klipp-ting': [['Be a thing!\nHide as a chair.', 2.5, 'mango', 'latter']],
   'klipp-bossjakt': [['Boss rush!\nOnly the big ones.', 2.5, null, null, 'redd']],
+  'klipp-jungel': [['And our jungle!\nSo many apes!', 3.8, 'mango', 'latter']],
   'hjem-garderobe': [['Try on anyone\nyou met out there!', 2.4]],
   'hjem-jungel': [['The green portal goes\nto our jungle.', 2.6], ['Go there any time\nyou like!', 2.2]],
   jaget: [['Why do they chase us?\nI do not know!', 2.8, null, null, 'urolig'], ['But they are dangerous.\nStay away from them!', 2.8, null, null, 'urolig']],

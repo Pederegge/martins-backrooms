@@ -8,6 +8,7 @@ export const CLIPS = { // nummeret i filnavnet, i den rekkefølgen de vises. Det
   monsteret: 1,
   ting: 1,
   bossjakt: 1,
+  jungel: 1,
 };
 const [WIDE, TALL] = [2.4, 1.35]; // meter
 const [OPENS, SWAPS] = [0.3, 0.12]; // sekunder skjermen bruker på å åpne seg, og på å blinke over til neste klipp
