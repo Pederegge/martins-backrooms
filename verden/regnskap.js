@@ -27,6 +27,7 @@ const [FIRST, APART, COUNTS] = [0.45, 0.62, 0.42]; // når den første linja kom
 const [POUR, STEP, STAYS] = [1.3, 0.8, 5];         // sekunder poengene renner over i summen, steget på kartet tar, og tavla står til slutt
 const TICK = 0.07;                      // sekunder mellom hvert klakk
 export const [GOLD, CREAM, LEAF, SHADE] = ['#ffd35c', '#fff4d6', '#8be07a', '#0c1a10'];
+const PATIENCE = 6000;                   // millisekunder den neste banen får til når tavla er ferdig
 const BRIEF = 3;                        // og så lenge etter en modus, der det er mindre å lese
 const ORDER = ALL.filter((key) => key !== 'storm'); // stormen er andre halvdel av ruinbyen, og har ikke noe eget regnskap
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19]; // trinnene i melodien, i halvtoner
@@ -214,14 +215,17 @@ export class Tally {
     this.hang(delta);
     this.time += delta;
     if (this.pressed()) {
-      if (this.time < this.steps + STEP) { this.time = this.steps + STEP; this.heard = this.lines.length; this.finale(); } else this.ends = Math.min(this.ends, this.time + OUT);
+      if (this.time < this.steps + STEP) { this.time = this.steps + STEP; this.heard = this.lines.length; this.finale(); } else { this.ends = Math.min(this.ends, this.time + OUT); this.left = true; }
     }
+    // Den neste banen gjøres klar bak tavla. Er den ikke ferdig, blir tavla hengende, og går du videre, står du mellom bladene så lenge.
+    const { aside } = game;
+    if (aside && this.ends - this.time <= OUT) { aside.hurry(PATIENCE); if (!this.left) this.ends = this.time + OUT; }
     const left = this.ends - this.time;
     mesh.material.opacity = Math.min(1, this.time / IN, Math.max(0, left / OUT));
-    this.leaves.update(delta, game.head, this.way, mesh.material.opacity);
+    this.leaves.update(delta, game.head, this.way, aside && this.time > IN ? 1 : mesh.material.opacity);
     this.listen(delta);
     this.draw();
-    if (left <= 0) this.finish();
+    if (left <= 0 && !aside) this.finish();
   }
 
   // Et slag i klangen til tellingen. step er halvtoner over G.

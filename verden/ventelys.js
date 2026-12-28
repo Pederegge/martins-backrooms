@@ -1,10 +1,13 @@
 // Ildfluer i mørket. Blir det svart mer enn et øyeblikk, fordi det neste stedet bygges, tennes de rundt deg, så du aldri står i et tomt, svart rom.
 // Når bildet kommer, slukner de først. Klippene i filmene er kortere enn dette, og regnskapet har sin egen tavle.
 import * as THREE from 'three';
+import { LeafRoom } from './loevrom.js';
 
 const MANY = 90;
 const LATE = 0.7;            // sekunder med svart før de første tennes
 const [COMES, GOES] = [1.2, 0.2]; // sekunder de bruker på å tennes og slukne
+const LEAVES = 0.5;          // og så lenge bruker bladene på å komme når du er på vei til jungelen
+const SWING = 1.5;           // så fort de kommer etter når du snur deg
 const BLACK = 0.97;          // så tett må mørket være
 
 export class WaitingLights {
@@ -42,16 +45,38 @@ export class WaitingLights {
           #include <colorspace_fragment>
         }`,
     }));
-    this.mesh.renderOrder = 991; // over sløret
+    this.mesh.renderOrder = 991.5; // over sløret og bladene
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.game.scene.add(this.mesh);
   }
 
+  // Er du på vei til jungelen, står du mellom bladene og ikke i mørket.
+  wood(delta, black) {
+    const { game } = this;
+    const goal = game.trip?.kind === 'kart' ? game.trip.target : (game.travelling || game.readying) && game.journey?.target;
+    const comes = black && goal?.to === 'jungel';
+    if (comes && !this.leaves) this.leaves = new LeafRoom(game.scene);
+    if (!this.leaves) return;
+    // Åpningen mellom bladene er der du ser, og kommer rolig etter når du snur deg. Er du flyttet, er den der med en gang.
+    game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
+    const way = Math.atan2(game.forward.x, game.forward.z);
+    const moved = this.leaves.mesh.position.distanceTo(game.head) > 1;
+    if (!this.show || moved) this.way = way;
+    this.way += Math.atan2(Math.sin(way - this.way), Math.cos(way - this.way)) * (1 - Math.exp(-SWING * delta));
+    this.show = THREE.MathUtils.clamp((this.show ?? 0) + (comes ? delta / LEAVES : -delta / GOES), 0, 1);
+    this.leaves.mesh.visible = this.show > 0;
+    if (this.show) this.leaves.update(delta, game.head, this.way, this.show);
+  }
+
+  // Det som tegnes når resten ikke er klart.
+  get shown() { return [this.mesh, this.leaves?.mesh]; }
+
   update(delta) {
     const { veil, words, quest, head } = this.game;
     const black = veil.visible && veil.material.opacity > BLACK && !words.visible && !quest?.finale?.board;
     this.dark = black ? this.dark + delta : 0;
+    this.wood(delta, black);
     if (this.dark > LATE && !this.mesh) this.light();
     const { mesh, uniforms } = this;
     if (!mesh) return;

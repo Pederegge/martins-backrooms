@@ -152,10 +152,11 @@ const late = async () => {
 };
 
 // På vei til en ny bane i mørket: ildfluene skal synes også mens stedet gjøres klart, og lista over filer som hentes på forhånd, skal stemme.
+// Turen går bakover i historien, for ellers kommer regnskapet i stedet for mørket.
 const journey = async () => {
   const lists = JSON.parse(fs.readFileSync(path.join(ROOT, 'verden/rom/filer.json'), 'utf8'));
   for (const file of new Set(Object.values(lists).flat())) must(fs.existsSync(path.join(ROOT, file)), `rom/filer.json har en fil som er borte: ${file}. Kjør verden/verktoy/filer.cjs`);
-  const s = await open({ quiet: true, map: 'kopiene' });
+  const s = await open({ quiet: true, map: 'romskip' });
   try {
     await s.run(5);
     await s.ev(() => {
@@ -174,9 +175,9 @@ const journey = async () => {
       game.quest.finale?.dispose();
       game.quest.finale = null;
       game.waits.dark = 5; // som om det alt har vært mørkt lenge
-      game.whisk({ to: 'romskip', dark: true });
+      game.whisk({ to: 'arena', dark: true });
     });
-    await s.run(60, { until: `!game.travelling && !game.readying && game.bane.key === 'romskip'` });
+    await s.run(60, { until: `!game.travelling && !game.readying && game.bane.key === 'arena'` });
     const { all: frames, lit } = await s.ev(() => window.seen);
     must(frames > 3 && lit > frames * 0.6, `det er helt svart mens banen gjøres klar (${lit} av ${frames} bilder har ildfluer)`);
     must(!s.errors.length, `reisen: ${s.errors[0]?.slice(0, 200)}`);
@@ -204,7 +205,34 @@ const start = async () => {
   } finally { await s.close(); }
 };
 
-const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late, journey, start];
+// Kommer regnskapet før den neste banen er klar, og går turen videre når den er det? Kommer du tilbake til et sted, skal det ikke lages på nytt.
+const board = async () => {
+  const s = await open({ quiet: true, map: 'arena' });
+  try {
+    await s.run(3);
+    await s.ev(() => T.game.whisk({ to: 'romskip', dark: true }));
+    await s.run(60, { until: 'game.quest.finale?.board' });
+    must(await s.ev(() => Boolean(T.game.aside)), 'regnskapet venter på at den neste banen skal bli klar, og da er det svart imens');
+    // To trykk, så du går videre med en gang.
+    for (let i = 0; i < 2; i++) {
+      await s.ev(() => T.game.keys.add('Enter'));
+      await s.run(0.1);
+      await s.ev(() => T.game.keys.delete('Enter'));
+      await s.run(0.1);
+    }
+    await s.run(30, { until: '!game.quest.finale?.board' });
+    must(await s.ev(() => !T.game.aside && T.game.bane.key === 'romskip' && T.game.running), 'turen går ikke videre etter regnskapet');
+    const made = await s.ev(() => { window.before = new Set(T.game.renderer.info.programs.map((p) => p.cacheKey)); return window.before.size; });
+    const go = (to) => s.ev((to) => { const { game } = T; game.quest.finale?.dispose(); game.quest.finale = null; game.whisk({ to, dark: true }); }, to);
+    await go('arena');
+    await s.run(60, { until: `!game.travelling && !game.readying && !game.aside && game.bane.key === 'arena'` });
+    const kept = await s.ev(() => { const now = new Set(T.game.renderer.info.programs.map((p) => p.cacheKey)); return [...window.before].filter((k) => now.has(k)).length; });
+    must(kept === made, `skjermkortet må lage ${made - kept} av ${made} programmer på nytt når du kommer tilbake`);
+    must(!s.errors.length, `regnskapet: ${s.errors[0]?.slice(0, 200)}`);
+  } finally { await s.close(); }
+};
+
+const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late, journey, start, board];
 (async () => {
   for (const [i, test] of all.entries()) {
     if (i % parts !== part) continue;
