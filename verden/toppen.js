@@ -1,7 +1,8 @@
 // Toppen av trærne i starten av historien. Vennene dine tar deg med opp trappa gjennom løvet, og hodet ditt kommer opp over hele jungelen i solnedgang.
 // Dere går over brua til paviljongen og er sammen der et øyeblikk. Så løper de ned til bålet for å lage mat, og da kommer UFO-en.
 // Etterpå vil de at du skal slå på den svære gongen, se storgong.js. Det er den UFO-en hører.
-// De løper mot deg over brua, og du ser dem bli tatt en for en, før strålen kommer etter deg. Til slutt ser du deg selv utenfra, se hentet.js.
+// De løper mot deg over brua og roper, og så prøver dere å stikke av sammen, ned den lange brua mot vest. Strålen er rett bak dere,
+// og du ser dem bli tatt en for en foran deg, før den kommer etter deg. Til slutt ser du deg selv utenfra, se hentet.js.
 // Dekkene står i toppkart.js, døgnet og lyset i topp.js, og hva UFO-en gjør i ufojakt.js.
 import * as THREE from 'three';
 import { tell, hush, telling } from './fortell.js';
@@ -38,23 +39,30 @@ const [STILL, LIGHT, ASK, RUNS] = [3.4, 5.6, 6.9, 8.6]; // sekunder etter slaget
 const ASIDE = [[49.6, 60.4], [55.6, 60.2], [50, 58.4]]; // der de venter mens du ser utsikten for første gang
 const LOOKING = 3.6;                     // sekunder
 const CALLS = { x: 56, z: MAIN.z0 - 0.5 }; // Kiki stopper her ved brua og vinker, så du ser hvor de løp
+const DROPS = DECK - 1;                 // og faller du mens den er her, tar den deg i lufta
 const [LOST, DROPPED] = [DECK - 4, 1.5];  // er du lavere enn dette så mange sekunder, har du falt ned og flyttes opp igjen
 const FAR = { x: 45, z: -80 };            // der svaret kom fra
 const EVENING = [4, 0];                  // solnedgangen, se HOURS i toppdogn.js
 const [DARK, FAST] = [7, 90];           // og så fort det blir mørkt når den kommer
-const [CALLED, FLEES] = [3.2, 3.6];      // sekunder etter at den kommer: vennene roper, og løper mot deg
 const SEEN = 3.7;                        // så langt er den kommet når du har sett den utenfra
 const EDGE = MAIN.z0 - 1.2;              // lenger ut enn hit kommer du ikke i vinden
 const CLEAR = 32.8;                      // her er det bare himmel over deg
-const [TURNS, PATIENT] = [5.4, 7];       // fra da av skal du se mot brua, og så lenge venter den på at du snur deg
+const TURNS = 5;                         // så lenge ser du på skipet, og så ser du dit dere skal løpe
 const HANGS = 12;                        // så mye lavere enn ellers henger skipet, så du ser det fra paviljongen
 const CATCHES = { x: 56, y: 37.5 };      // og her ser du deg selv i strålen utenfra
-const REACHES = [1.8, 4.2, 6.4];         // så langt fra enden av brua står den første, den andre og den tredje. Den første tas, rett foran deg, og så løper den neste fram
-const [WAITS, SPENDS] = [11.5, 4];     // så lenge venter strålen på at de er framme, og så lenge har dere til å se på hverandre
-const [REACHING, LIFTS] = [2.8, 0.55];    // sekundene en venn strekker seg mot deg, og farten opp imens
+// Veien dere flykter: fra brua gjennom paviljongen, ned den lange brua mot vest, over dekket der og videre ned til det neste.
+const FLIGHT = [[56, 38], [55.8, 31.5], [50.5, 26.6], [47.6, 26], [30.2, 26], [26, 29], [25, 33.4], [25, 52.6], [25, 58]].map(([x, z]) => ({ x, z }));
+FLIGHT.forEach((p, i) => { p.far = i ? FLIGHT[i - 1].far + gap(p, FLIGHT[i - 1]) : 0; });
+const BRINK = FLIGHT[3].far;             // her begynner brua ned
+const AHEADS = [8.6, 6, 3.8];            // så langt foran deg løper Bo, Kiki og Pip. Den fremste tas først, så du ser det, og Pip til slutt
+const GUSTS = 3.6;                       // nærmere lyset enn dette kommer du ikke mens det holder en av dem
+const [SPRINT, CHASE] = [7, 6.2];        // så fort løper de, og så fort kommer strålen etter, i meter i sekundet
+const BACK = 7;                          // og så langt bak deg er den til den slår til
+const RESCUED = [[55.7, 36.4], [56.3, 34.6], [56, 37.6]]; // der de er på brua når du ser dem igjen etter filmen
+const [CLIMBS, WAITS, SPENDS] = [4, 11, 2.7]; // så langt må du ha løpt før den slår til, så lenge venter den likevel, og så lenge har dere til å se på hverandre
+const [REACHING, LIFTS] = [1.9, 0.55];    // sekundene en venn strekker seg mot deg, og farten opp imens
+const DRAGS = 2.2;                       // på skjerm bæres du framover så fort om du ikke løper selv
 const LOWER = -0.68;                      // og så lavt henger det Mango sier imens
-const NEAREST = MAIN.z0 - 1.9;           // de løper av brua og nesten inn til deg
-const STAGE = MAIN.z0 - 4.6;               // lenger inne i paviljongen enn dette ser du dem dårlig
 const [HELPS, STUCK] = [8, 25];
 const [FRONT, SIDE, SHOWN] = [3, 1.3, 3]; // så langt foran deg og til siden for deg går Kiki, og sekundene før Mango gjør det samme
 const AIM = 1.1;                         // så fort du hjelpes inn mot midten av brua på skjerm, i meter i sekundet
@@ -86,7 +94,32 @@ export class Summit extends Raid {
   }
 
   // Veien du skal gå over dekket og brua, til merkene i turvei.js.
-  get walk() { return this.part === 'bru' ? WAY.slice(Math.max(TOP, this.at), HALL) : null; }
+  // Når dere stikker av, viser de veien ned brua.
+  get walk() {
+    if (this.on) return this.ran === undefined || !['comes', 'snatches'].includes(this.phase) || this.game.trip ? null : [2, 5, 9, 13, 17].map((d) => { const p = this.point(this.ran + d); return { ...p, h: this.floor(p.x, p.z) }; });
+    return this.part === 'bru' ? WAY.slice(Math.max(TOP, this.at), HALL) : null;
+  }
+
+  // Stedet så mange meter ut på veien dere flykter.
+  point(far) {
+    const i = Math.max(1, FLIGHT.findIndex((p) => p.far >= far));
+    const [a, b] = far >= FLIGHT.at(-1).far ? [FLIGHT.at(-1), FLIGHT.at(-1)] : [FLIGHT[i - 1], FLIGHT[i]];
+    const k = a === b ? 0 : Math.max(0, (far - a.far) / (b.far - a.far));
+    return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+  }
+
+  // Og hvor langt ut på den dette er.
+  along(at) {
+    let [best, far] = [0, Infinity];
+    for (let i = 1; i < FLIGHT.length; i++) {
+      const [a, b] = [FLIGHT[i - 1], FLIGHT[i]];
+      const long = b.far - a.far;
+      const k = THREE.MathUtils.clamp(((at.x - a.x) * (b.x - a.x) + (at.z - a.z) * (b.z - a.z)) / long ** 2, 0, 1);
+      const d = Math.hypot(a.x + (b.x - a.x) * k - at.x, a.z + (b.z - a.z) * k - at.z);
+      if (d < far - 0.01) [best, far] = [a.far + k * long, d];
+    }
+    return best;
+  }
 
   who(id) { return this.mates.find((m) => m.id === id); }
 
@@ -320,7 +353,6 @@ export class Summit extends Raid {
     fetchReel('hentet');
     const { game, chapter: { top } } = this;
     this.edge = Math.max(EDGE, game.head.z + 0.6);
-    this.nearest = NEAREST;
     this.start();
     this.chapter.gong.hush();
     this.spot.set(56, 54);
@@ -339,44 +371,57 @@ export class Summit extends Raid {
     this.ufo.ufo.visible = true;
     game.quest.finale = new ArriveFilm(this, { fires: CAMPFIRE, floor: floorAt, deck: DECK, near: { x: 48, z: 58.5 } }, () => {
       this.taken = SEEN;
-      for (const m of this.mates) { const [x, z] = CAMPFIRE[m.id]; Object.assign(m.chimp, { x, z, ground: DECK }); }
+      for (const m of this.mates) { const [x, z] = RESCUED[m.id]; Object.assign(m.chimp, { x, z, ground: floorAt(z) }); m.ran = this.along(m); }
       game.trip = null;
       game.arrive(true);
     });
   }
 
-  // Den kommer rett over bålet, og ikke bak deg.
+  // Den kommer over bålet, og vennene løper forbi deg og ned brua mot vest. Den følger etter, og slår til når du er på vei.
   comes(delta) {
     const { game, taken } = this;
-    if (taken > TURNS && !this.watching) {
-      // I brillene kan du stå og se utover når den kommer. Da venter den til du har snudd deg.
-      this.watching = !game.inVR || game.forward.z > 0.35 * Math.hypot(game.forward.x, game.forward.z);
-      // Mango flyr inn i kanten av bildet og drar blikket med seg. Står du likevel og ser feil vei, snus du i et blunk, så ingen går glipp av det.
-      if (this.watching) this.game.beckon = null; else this.greet({ x: 56, z: 46 });
-      if (!this.watching && taken > TURNS + PATIENT) { this.game.turnBody(Math.PI - Math.atan2(-this.game.forward.x, -this.game.forward.z)); this.watching = true; this.game.beckon = null; }
-      if (!this.watching && !this.called && taken > TURNS + 0.6) { this.called = true; game.say('Behind you!', 2.5); const kiki = this.who(KIKI); if (kiki) chatter(game, kiki, 'hjelp'); }
-    }
-    if (taken < 7.2 || (!this.watching && taken < 7.2 + PATIENT)) return;
-    if (taken < WAITS && this.mates.some((m) => !m.flight || gap(m, m.flight) > 0.9)) { this.toward({ x: 56, z: 46 }, 1.6, delta); return; }
-    this.game.sound?.once('straale');
-    this.game.shudder?.(0.5, 200);
+    this.ran = this.along(game.head);
+    this.began ??= this.ran;
+    if (taken > TURNS - 0.8 && !this.called) { this.called = true; game.say('This way! RUN!', 2.4, 'kiki'); const kiki = this.who(KIKI); if (kiki) chatter(game, kiki, 'hjelp'); }
+    if (taken > TURNS && taken < TURNS + 3) this.greet(this.point(BRINK));
+    else game.beckon = null;
+    const behind = this.point(this.ran - BACK);
+    if (taken > SEEN + 0.6) this.toward(this.ran < BACK ? { x: 56, z: 44 } : behind, CHASE, delta);
+    if (taken < 7.6 || (taken < WAITS && this.ran - Math.max(this.began, BRINK - 3) < CLIMBS)) return;
+    game.beckon = null;
+    game.sound?.once('straale');
+    game.shudder?.(0.5, 200);
     super.next('snatches');
   }
 
-  // Vennene ser den, og så løper de mot deg.
+  // De løper foran deg hele veien. Blir du stående, stopper de og roper på deg.
   escape(delta) {
     const { taken, mates, game } = this;
-    if (taken < FLEES) {
-      for (const m of mates) { const [x, z] = CAMPFIRE[m.id]; m.update(delta, game.head, taken < 1.5 && m.id !== KIKI ? this.down(m, [x, z], 5) : { x: m.x, z: m.z, act: 'cower' }); }
-      if (taken > CALLED && !this.cried) { this.cried = true; const pip = this.who(PIP); if (pip) chatter(game, pip, 'hjelp'); }
-      return null;
+    this.ran = this.along(game.head);
+    if (taken > SEEN && !this.cried) { this.cried = true; const pip = this.who(PIP); if (pip) chatter(game, pip, 'hjelp'); }
+    if (!this.broken && [...mates, game.head].some((m) => this.along(m) > BRINK - 1.6)) { // rett gjennom greinene som stengte brua
+      this.broken = true;
+      this.story.guide.open();
+      const at = new THREE.Vector3(FLIGHT[3].x, HIGH + 0.7, FLIGHT[3].z);
+      for (let i = 0; i < 3; i++) this.chapter.top.look.bits.burst({ x: at.x, y: at.y - 0.3 + 0.4 * i, z: at.z }, 16, 0.9, 1.3);
+      game.sound?.from('blader', at.toArray(), { level: 1.6, reach: 8 });
+      game.sound?.from('stot', at.toArray(), { level: 0.8, reach: 6 });
     }
-    this.nearest = Math.max(this.nearest, Math.min(game.head.z + 1.4, this.edge)); // de vil helt bort til deg
     const row = mates.filter((m) => m.risen === undefined).sort((a, b) => a.id - b.id);
+    const end = FLIGHT.at(-1).far;
+    const held = this.phase === 'snatches' && this.holding > 0;
     for (const [n, m] of row.entries()) {
-      this.light(m, Math.max(m.id === KIKI ? 1.2 : 0, 0.55 * smooth(taken, 7.2, 8.4))); // Kiki sitter nærmest og skal synes hele tiden
-      if (m.act?.name === 'arc') continue;
-      m.flight = this.down(m, [56 + 0.4 * (m.id - 1), this.nearest + REACHES[n]], 5.6 - 0.5 * n, { act: ['shield', 'cower', 'reach'][m.id], more: { from: { x: this.spot.x, z: this.spot.y, y: m.chimp.ground + 5 }, to: game.head } }) ?? m.flight;
+      this.light(m, Math.max(m.id === KIKI ? 1.2 : 0.3, 0.55 * smooth(taken, 7.2, 8.4)));
+      const at = this.along(m);
+      const goal = held && n === 0 ? at : Math.min(end - 1.4 * m.id, this.ran + AHEADS[m.id]);
+      const prey = this.phase === 'snatches' && !n;
+      const waits = held || (Math.abs(goal - at) < 0.7 && this.quick < 1.2);
+      const [a, b] = [this.point(waits ? at : Math.min(Math.max(goal, at + 0.05), at + 1.8)), this.point(at + 2.2)];
+      const wide = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const side = [0, 0.4, -0.45][m.id]; // ved siden av hverandre, så du ser fram
+      m.flight = waits || (prey && gap(m, { x: this.spot.x, z: this.spot.y }) < 3)
+        ? { x: m.x, z: m.z, act: held ? 'cower' : prey ? ['shield', 'reach', 'reach'][m.id] : 'beckon', more: { from: { x: this.spot.x, z: this.spot.y, y: m.chimp.ground + 5 }, to: game.head } }
+        : { x: a.x + (side * (b.z - a.z)) / wide, z: a.z - (side * (b.x - a.x)) / wide, close: 0.2, speed: Math.min(SPRINT, 3.4 + 2 * Math.max(0, goal - at)), act: 'beckon' };
     }
     super.escape(delta);
     return row.find((m) => m.risen === undefined) ?? null;
@@ -428,21 +473,39 @@ export class Summit extends Raid {
       this.gust = (this.gust ?? 0) - delta;
       if (this.gust < 0) { this.gust = 1.4; game.shudder?.(0.5, 200); game.sound?.from('susing', [game.head.x, game.head.y, game.head.z + 2], { level: 1.2, reach: 5 }); this.chapter.top.look.bits.burst({ x: game.head.x, y: game.head.y - 0.4, z: game.head.z + 1.2 }, 16, 0.8, 1.2); }
     }
-    // På skjerm trekkes du ut mot brua, så du ser hvem det er. I brillene flyttes du aldri uten at du vil det selv.
-    const far = STAGE - game.head.z;
-    if (!game.inVR && far > 0 && !game.trip && ['comes', 'snatches'].includes(this.phase)) {
-      game.body.position.z += Math.min(far, 1.4 * delta);
-      game.body.position.x += Math.max(-1, Math.min(1, 56 - game.head.x)) * Math.min(1, delta);
+    // Så fort går det bortover veien akkurat nå.
+    const [now, was] = [this.ran ?? 0, this.went ?? this.ran ?? 0];
+    if (delta > 0) this.quick = (this.quick ?? 0) + ((now - was) / delta - (this.quick ?? 0)) * Math.min(1, delta * 4);
+    this.went = now;
+    // På skjerm bæres du med nedover, så du ser at dere stikker av. I brillene flyttes du aldri uten at du vil det selv.
+    const free = !(this.holding > 0);
+    if (!game.inVR && !game.trip && this.taken > TURNS && free && ['comes', 'snatches'].includes(this.phase) && now < FLIGHT.at(-1).far - 8) {
+      const p = this.point(now + 1.2);
+      const far = Math.hypot(p.x - game.head.x, p.z - game.head.z) || 1;
+      game.body.position.x += ((p.x - game.head.x) / far) * DRAGS * delta;
+      game.body.position.z += ((p.z - game.head.z) / far) * DRAGS * delta;
       game.body.updateMatrixWorld(true);
       game.head.setFromMatrixPosition(game.camera.matrixWorld);
     }
+    // Lyset blåser deg tilbake mens det holder en av dem.
+    const near = Math.hypot(game.head.x - this.spot.x, game.head.z - this.spot.y);
+    if (!game.trip && this.phase === 'snatches' && this.holding > 0 && near < GUSTS && near > 0.05) {
+      const push = Math.min(GUSTS - near, 5 * delta);
+      const to = game.collide(game.head.x + ((game.head.x - this.spot.x) / near) * push, game.head.z + ((game.head.z - this.spot.y) / near) * push);
+      game.body.position.x += to.x - game.head.x;
+      game.body.position.z += to.z - game.head.z;
+      game.body.updateMatrixWorld(true);
+      game.head.setFromMatrixPosition(game.camera.matrixWorld);
+    }
+    // Hopper du over kanten, tar den deg i fallet.
+    if (!game.trip && game.head.y < DROPS && this.phase !== 'lifts') this.catch();
     super.stumble(delta);
   }
 
   // Taket på paviljongen er over deg, så strålen drar deg ut på brua før det går rett opp.
   draw(delta) {
     const { game } = this;
-    const want = CLEAR - game.head.z;
+    const want = Math.abs(game.head.x - 56) < 8.6 ? CLEAR - game.head.z : 0; // ute på brua er det bare himmel
     if (want > 0) game.body.position.z += Math.min(want, 3.6 * delta);
     game.body.updateMatrixWorld(true);
     game.head.setFromMatrixPosition(game.camera.matrixWorld);
@@ -454,9 +517,12 @@ export class Summit extends Raid {
     const { spot, phase, mates } = this;
     this.game.wordsAt = phase === 'snatches' ? LOWER : undefined; // Mango skal ikke stå foran den som blir tatt
     const risen = mates.filter((m) => m.risen !== undefined && m.risen < REACHING + 0.7).sort((a, b) => a.risen - b.risen)[0]; // den siste som ble tatt
-    if (phase === 'comes') this.look(delta, { x: 56, y: DECK + 3 + 7 * smooth(this.taken, 3, 7) * (1 - smooth(this.taken, 7.2, 8)), z: 50 });
+    const next = this.point((this.ran ?? 0) + 5);
+    const ahead = { x: next.x, y: this.floor(next.x, next.z) + 0.7, z: next.z };
+    if (phase === 'comes' && this.taken > TURNS) this.look(delta, ahead);
+    else if (phase === 'comes') this.look(delta, { x: 56, y: DECK + 3 + 7 * smooth(this.taken, 3, 7) * (1 - smooth(this.taken, 7.2, 8)), z: 50 });
     else if (risen) this.look(delta, { x: risen.x, y: Math.min(risen.chimp.ground + 0.6, HIGH + 2.4), z: risen.z });
-    else if (phase === 'snatches') this.look(delta, { x: spot.x, y: DECK + 3, z: spot.y });
+    else if (phase === 'snatches') this.look(delta, ahead);
   }
 
   // På skjerm snus blikket mykt mot det som skjer. I brillene er det lyden som viser vei.
