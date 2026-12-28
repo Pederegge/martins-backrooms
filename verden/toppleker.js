@@ -211,6 +211,7 @@ export class TopPlay {
       if ((straight > 0.82 || (t.what === 'sit' && far < 0.6)) && (!best || score > best.score)) best = { ...t, score };
     }
     const m = best || resting ? null : this.day?.hello.facing(2.3, 0.93); // ser du på en venn, kan du be den bli med
+    if (m?.act?.name === 'five' && m.act.asks && !m.act.hit) return { what: 'high five', at: m.at(0, 1.3, 0), friend: m };
     return m && !m.item ? { what: follows(m.id) ? 'stay here' : 'team up', at: m.at(0, 1.12, 0), friend: m } : best;
   }
 
@@ -220,7 +221,7 @@ export class TopPlay {
   press() {
     if (!this.on) return false;
     if (this.game.inVR) {
-      if (this.resting) this.getUp(); else if (this.near?.friend) this.day.hello.team(this.near.friend); else if (this.near) this.rest(this.near.s); else return false;
+      if (this.resting) this.getUp(); else if (this.near?.what === 'high five') this.day.hello.five(this.near.friend); else if (this.near?.friend) this.day.hello.team(this.near.friend); else if (this.near) this.rest(this.near.s); else return false;
       return true;
     }
     if (this.held.R) { if (!(this.near?.what === 'give' && this.day.hello.give('R', this.near.friend))) this.use('R'); return true; }
@@ -232,7 +233,8 @@ export class TopPlay {
   click() { return this.on && !this.game.inVR && Boolean(this.held.R || (this.near && this.near.what !== 'sit' && !this.near.friend)) && this.press(); }
 
   act(t) {
-    if (t.friend && t.what !== 'take') this.day.hello.team(t.friend);
+    if (t.what === 'high five') this.day.hello.five(t.friend);
+    else if (t.friend && t.what !== 'take') this.day.hello.team(t.friend);
     else if (t.what === 'sit') this.rest(t.s);
     else if (t.what === 'ring') this.ring();
     else if (t.what === 'drum') this.drum(t.i, 0.7);

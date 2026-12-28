@@ -1,4 +1,5 @@
 // Dagen til Pip, Bo og Kiki på toppen av jungelen etter historien. Hver av dem har sine egne ting: Bo trommer, griller og løfter, Kiki danser og løper, Pip mikser og skrur.
+// De erter hverandre og deg: Pip lurer Bo, Kiki jukser og stikker av, og Bo er den kule som vil ha high five. Den som ble lurt sist, vinner neste gang. Se guiden i fakter.js og ablegoyer.js.
 // De gjør også ting sammen, og de merker hva du gjør: vinker du, vinker de, slår du på brystet, svarer Bo, og setter du deg, kommer en av dem.
 // Er dere flere på toppen, bestemmer den som kom først i rommet hva vennene gjør, og de andre får det tilsendt. Bevegelsene står i vennevaner.js, og det du gjør mot dem i hilsing.js.
 import * as THREE from 'three';
@@ -7,6 +8,7 @@ import { Pile } from './ruinlys.js';
 import { SOFT, SUN, seatOf } from './sitteplass.js';
 import { between, gap, pick } from './smaatt.js';
 import { CAFE, DRUMS, JARS, RACKS, SITS } from './toppkrok.js';
+import { clashes } from './fakter.js';
 import { FIRE } from './toppkart.js';
 import { open, route, zoneOf } from './toppveier.js';
 import { owner } from './flokk.js';
@@ -19,7 +21,7 @@ export const [BO, KIKI, PIP] = [0, 1, 2];
 const FLOOR = { pav: 40, fire: 33.5, cafe: 32 };
 const [STROLL, HURRY, CHASE] = [2.2, 3.4, 4.6]; // meter i sekundet
 const ALONE = 14;            // sekunder du kan være et sted før en av dem kommer dit
-const [DUETS, INVITES] = [[35, 65], 80]; // sekunder mellom hver gang to av dem finner på noe, og mellom hver gang de vil ha med deg
+const [DUETS, INVITES] = [[28, 50], 80]; // sekunder mellom hver gang to av dem finner på noe, og mellom hver gang de vil ha med deg
 const FED = [90, 200];       // og før Kiki stjeler en marshmallow igjen
 const TEMPO = 76;            // slag i minuttet når musikken er stille
 const SENDS = 0.22;          // sekunder mellom hver gang de andre får vite hvor vennene er
@@ -32,7 +34,7 @@ const RADIO = { pav: [51.6, 27.2], fire: [61.6, 53.4], cafe: [58.2, 82.4] };
 const SCOPE = { pav: [53.4, 20.8], fire: [49.2, 59.8], cafe: [52.4, 81] };
 const LOG = { x: 53.8, y: FLOOR.fire + 0.09, z: 50.1 };
 const ITEMS = ['pinne', 'kopp', 'lykt', 'stokk', 'radio', 'kikkert', 'hatt'];
-const ACTS = new Set(['sit', 'drumming', 'roast', 'raise', 'bears', 'snooze', 'settle', 'lounge', 'brew', 'tinker', 'scope', 'upon', 'sulk', 'handstand', 'dance', 'lamp', 'munch', 'sip', 'startle', 'wave', 'nods', 'shrug', 'point', 'five', 'offer', 'clap', 'beat', 'hop', 'tumble', 'groom', 'touch', 'seek', 'beckon', 'scratch', 'peek', 'shield', 'cower']);
+const ACTS = new Set(['sit', 'drumming', 'roast', 'raise', 'bears', 'snooze', 'settle', 'lounge', 'brew', 'tinker', 'scope', 'upon', 'sulk', 'handstand', 'dance', 'lamp', 'munch', 'sip', 'startle', 'wave', 'nods', 'shrug', 'point', 'five', 'offer', 'clap', 'beat', 'hop', 'tumble', 'groom', 'touch', 'seek', 'beckon', 'scratch', 'peek', 'shield', 'cower', 'chill', 'lean', 'taunt', 'scheme', 'clash']);
 const TALKS = ['hei', 'jubel', 'kom', 'undring', 'redd'];
 const LOCAL = new Set(['pat', 'clap']); // det du får dem til selv, og som bare du ser
 const V = (...a) => new THREE.Vector3(...a);
@@ -59,7 +61,7 @@ export class Day {
   // settled er sant når dere kommer rett fra slutten av historien. Da sitter alle i sekkene først.
   constructor(life, { settled = false } = {}) {
     const { game, top, mates } = life;
-    Object.assign(this, { life, game, top, mates, time: 0, delta: 0, scripts: [], keys: 0, duet: between(...DUETS) * (settled ? 1.6 : 0.6), ask: INVITES * 0.6, ignored: 0, steal: 40, sent: 0, away: 0, settled, fresh: !settled, notes: [], all: [] });
+    Object.assign(this, { life, game, top, mates, time: 0, delta: 0, scripts: [], keys: 0, duet: between(...DUETS) * (settled ? 1.6 : 0.6), ask: INVITES * 0.6, ignored: 0, fooled: Math.random() < 0.5 ? BO : PIP, first: false, steal: 40, sent: 0, away: 0, settled, fresh: !settled, notes: [], all: [] });
     this.hello = new Hello(this);
     const [m] = mates;
     this.old = { ...m.place };
@@ -127,7 +129,8 @@ export class Day {
     const seated = Number.isInteger(g.n) && SITS[g.n] ? seatAt(g.n) : { ...seatOf(m), h: FLOOR.pav + SOFT, to: null };
     switch (a) {
       case 'drumming': return { at: DRUMS[g.i] ?? DRUMS[0], beat: () => this.beat(), hit: (hard, i) => play.drum(i ?? g.i ?? 0, hard, false, 0.6) };
-      case 'dance': return { beat: () => this.beat() };
+      case 'dance': case 'chill': return { beat: () => this.beat() };
+      case 'clash': return { pal: this.mates[g.i], misses: g.times ?? 0, onHit: (at) => { game.sound?.from('klapp-2', at.toArray(), { level: 1, rate: 1, reach: 6 }); game.spark?.(at, 8); } };
       case 'roast': return { at: { ...FIRE, y: FLOOR.fire + 0.1 } };
       case 'snooze': case 'settle': return { seat: seated };
       case 'lounge': return { at: { ...seatOf(m), h: FLOOR.pav } };
@@ -135,13 +138,13 @@ export class Day {
       case 'tinker': return { at: V(g.x, g.y, g.z), zap: () => { game.spark?.(V(g.x, g.y + 0.2, g.z), 14); play.sound('energi', { x: g.x, y: g.y, z: g.z }, { level: 0.3, rate: 2.4, reach: 3 }); } };
       case 'shield': return { from: V(g.x, g.y, g.z) };
       case 'scope': case 'point': return { to: V(g.x, g.y, g.z) };
-      case 'startle': case 'sulk': case 'peek': case 'touch': return sure(g.x) ? { at: V(g.x, g.y, g.z) } : {};
+      case 'startle': case 'sulk': case 'peek': case 'touch': case 'scheme': return sure(g.x) ? { at: V(g.x, g.y, g.z) } : {};
       case 'upon': return { on: this.mates[BO] };
       case 'groom': return { pal: this.mates[g.i] ?? this.mates[BO] };
       case 'lamp': return { flies: (at) => { this.drop(m); play.release(at.toArray()); } };
       case 'munch': return { sour: g.sour };
       case 'clap': return { times: g.times ?? 1, wait: 0.3 };
-      case 'five': return { times: g.times ?? 1, tease: g.tease, ...this.hello.fives(m, w) };
+      case 'five': return { times: g.times ?? 1, tease: g.tease, asks: g.asks, ...this.hello.fives(m, w, g.asks) };
       default: return {};
     }
   }
@@ -276,7 +279,7 @@ export class Day {
     yield* this.wait(0.7);
     this.give(bo, 'stokk');
     yield* this.does(bo, 'raise', 9, { at: { x: LOG.x + 1.1, z: LOG.z + 2.4 }, close: 0.5 });
-    yield* this.does(bo, 'beat', 2, { long: 2 });
+    yield* this.does(bo, 'chill', 2.4, { long: 2.4 });
     this.set(bo, 'peek', { at: { x: LOG.x, z: LOG.z + 0.75 }, args: { x: LOG.x, y: LOG.y, z: LOG.z }, close: 0.3 });
     yield* this.wait(1.6);
     this.drop(bo);
@@ -365,7 +368,7 @@ export class Day {
 
   // Du ba den bli med. Den går etter deg, setter seg når du setter deg, og gjør noe eget når du står stille.
   *tags(m, seat) {
-    const own = { [BO]: ['beat', 'scratch'], [KIKI]: ['tumble', 'hop'], [PIP]: ['nods', 'scratch'] }[m.id];
+    const own = { [BO]: ['chill', 'chill', 'scratch'], [KIKI]: ['taunt', 'tumble', 'lean'], [PIP]: ['scheme', 'nods', 'scratch'] }[m.id];
     for (let calm = between(5, 9); ; calm -= this.delta) {
       const p = this.person(seat);
       if (!p) { yield; continue; }
@@ -416,6 +419,7 @@ export class Day {
       const run = this.set(kiki, 'hop', { at: { x, z }, speed: CHASE, close: 0.5 });
       const after = this.set(pip, 'sulk', { at: kiki, speed: CHASE * 0.92, close: 1.1, args: {} });
       for (let t = 0; t < 7 && (gap(kiki, run) > 0.9 || gap(kiki, pip) > 2.7); t += this.delta) { Object.assign(after, { x: short(kiki.x), z: short(kiki.z) }); yield; }
+      if (i === 0) this.say(kiki, 'Catch me, genius!', 'kom');
       if (i === 1) this.say(pip, 'My hat! Kiki!', 'redd');
     }
     // og så får han den tilbake.
@@ -423,9 +427,9 @@ export class Day {
     this.set(pip, 'hop', { long: null });
     yield* this.wait(0.7);
     this.drop(kiki);
-    this.laugh(pip);
-    this.set(kiki, 'hop');
-    yield* this.wait(1.8);
+    this.say(pip, 'I LET you take it.', 'hei');
+    this.set(kiki, 'taunt');
+    yield* this.wait(2.2);
   }
 
   // Pip vil se bedre, så Bo løfter ham opp.
@@ -437,12 +441,13 @@ export class Day {
     for (let t = 0; gap(pip, bo) > 1.7; t += this.delta) { if (t > 20) return; yield; }
     this.set(pip, 'upon', { at: bo, close: 99 });
     yield* this.wait(4);
-    this.say(pip, pick(['I am so tall!', 'I see everything!']), 'jubel');
+    this.say(pip, pick(['Faster, Bo!', 'I am the captain!', 'Finally. Fresh air.']), 'jubel');
     yield* this.wait(3);
     for (const [x, z] of PLACES[zone]) { if (gap(bo, { x, z }) < 1) continue; yield* this.go(bo, 'bears', { at: { x, z }, speed: 1.7 }); yield* this.wait(3.5); }
     this.set(pip, 'hop', { at: { x: bo.x + 0.8, z: bo.z + 0.4 }, close: 1.2 });
-    this.set(bo, 'nods', { long: 1.6 });
-    yield* this.wait(1.8);
+    this.set(bo, 'chill', { long: 2 });
+    this.say(bo, 'You weigh a banana.', 'hei');
+    yield* this.wait(2.2);
   }
 
   // Bo sover, og Kiki klarer ikke å la være.
@@ -453,12 +458,13 @@ export class Day {
     yield* this.wait(2.6);
     this.set(bo, 'startle', { long: 1.8, args: { x: kiki.x, y: kiki.chimp.ground + 0.6, z: kiki.z } });
     yield* this.wait(0.7);
-    this.set(kiki, 'hop');
+    this.set(kiki, 'taunt');
+    this.say(kiki, 'Morning, sleepy!', 'jubel');
+    yield* this.wait(1.9);
+    this.set(bo, 'chill', { long: 2.2 });
+    this.say(bo, 'I was winning a dream.', 'hei');
+    yield* this.wait(2);
     this.laugh(kiki);
-    yield* this.wait(1.6);
-    this.set(bo, 'beat', { long: 1.8 });
-    yield* this.wait(1.6);
-    this.laugh(bo);
     yield* this.wait(1.4);
   }
 
@@ -486,28 +492,41 @@ export class Day {
     this.say(bo, 'Just a branch.', 'hei');
     yield* this.wait(1.6);
     this.set(bo, 'touch', { args: { x: pip.x, y: pip.chimp.ground + 0.75 * pip.size, z: pip.z } }); // og en hånd på hodet
-    this.set(pip, 'nods', { long: 2 });
+    this.say(pip, 'I was NOT scared.', 'hei');
+    this.set(pip, 'shrug', { long: 1.6 });
     yield* this.wait(2.2);
+    this.set(bo, 'chill', { long: 1.8 });
+    this.say(bo, 'Sure, boss.', 'hei');
+    yield* this.wait(1.9);
   }
 
   creak(at) { this.game.sound?.from('knirk', at, { level: 1, rate: 0.8, reach: 9 }); this.game.sound?.from('blader', at, { level: 0.9, rate: 0.7, reach: 9 }); }
 
-  // Kiki løper om kapp med Bo når du ikke vil. Bo rekker det aldri.
+  // Kiki løper om kapp med Bo når du ikke vil. Hun tyvstarter. Annenhver gang gidder ikke Bo å løpe, og siden de skal tilbake til start, var han der først.
   *rivals(kiki, bo) {
+    const lazy = this.last === 'bo';
+    this.last = lazy ? 'kiki' : 'bo';
     const ends = { pav: [{ x: 53.6, z: 27.6 }, { x: 59, z: 27.8 }], cafe: [{ x: 54, z: 81.4 }, { x: 57, z: 87.6 }], fire: [{ x: 58.6, z: 51.2 }, { x: 62.8, z: 63 }] }[this.zoneFor(kiki)];
     const beside = (p, k) => ({ x: p.x + k, z: p.z });
     this.set(bo, 'beat', { at: beside(ends[0], -0.7), speed: HURRY });
     if (!(yield* this.go(kiki, 'hop', { at: beside(ends[0], 0.6), speed: HURRY }))) return;
     for (let t = 0; bo.act?.name !== 'beat'; t += this.delta) { if (t > 20) return; yield; }
-    yield* this.wait(1.6);
+    yield* this.wait(1.2);
+    this.say(kiki, 'Ready, banana, GO!', 'kom');
+    if (lazy) this.set(bo, 'chill');
     for (const to of [ends[1], ends[0]]) {
-      this.set(bo, 'sit', { at: beside(to, -0.7), speed: 3.1 });
+      if (!lazy) this.set(bo, 'sit', { at: beside(to, -0.7), speed: 3.1 });
       if (!(yield* this.go(kiki, 'hop', { at: beside(to, 0.6), speed: CHASE }))) return;
     }
-    this.laugh(kiki);
+    this.say(kiki, 'I won!', 'jubel');
+    if (lazy) { yield* this.wait(1.8); this.say(bo, 'I was here first.', 'hei'); this.set(kiki, 'shrug', { long: 1.6 }); yield* this.wait(2.2); this.laugh(kiki); return; }
     for (let t = 0; t < 6 && bo.act?.name !== 'sit'; t += this.delta) yield;
-    this.set(bo, 'shrug', { long: 1.6 });
-    yield* this.wait(1.6);
+    this.set(bo, 'chill', { long: 2 });
+    this.say(bo, 'You cheated.', 'hei');
+    yield* this.wait(1.8);
+    this.set(kiki, 'taunt', { long: 1.8 });
+    this.say(kiki, 'Prove it!', 'jubel');
+    yield* this.wait(1.8);
   }
 
   // Pelsen til Bo trenger alltid litt stell.
@@ -530,7 +549,203 @@ export class Day {
     for (let t = 45; t > 0; t -= this.delta) { if (t < 32 && t + this.delta >= 32) this.set(pip, 'clap', { args: { times: 24 }, long: 12 }); yield; }
   }
 
+  // Pip lurer Bo: mens Bo ser etter en banan som ikke finnes, tar Pip marshmallowen hans. Ble Bo lurt sist, har han brent den med vilje.
+  *banana(pip, bo) {
+    const knew = this.fooled === BO;
+    const jar = JARS.at(-1);
+    const a = 3.3;
+    const by = { x: FIRE.x + 1.42 * Math.cos(a), z: FIRE.z + 1.42 * Math.sin(a) };
+    const side = { x: by.x - 0.5, z: by.z + this.close(bo, 0.1) };
+    this.set(pip, 'scheme', { at: side, args: { x: by.x, y: FLOOR.fire + 0.7, z: by.z } });
+    yield* this.go(bo, 'peek', { at: { x: jar.x + 0.3, z: jar.z - 0.45 }, args: { x: jar.x, y: jar.h + 0.4, z: jar.z }, speed: HURRY });
+    yield* this.wait(0.9);
+    this.give(bo, 'pinne', 0);
+    if (!(yield* this.does(bo, 'roast', 6.5, { at: by, close: 0.2 }))) return;
+    this.give(bo, 'pinne', knew ? 3 : 2);
+    for (let t = 0; pip.act?.name !== 'scheme'; t += this.delta) { if (t > 12) return; yield; }
+    const far = { x: by.x - 6, y: FLOOR.fire + 1, z: by.z - 5 };
+    this.set(pip, 'point', { args: far });
+    this.say(pip, pick(['Bo! Is that a banana?', 'Bo! A flying banana!']), 'kom');
+    yield* this.wait(1.7);
+    this.set(bo, 'peek', { args: far, long: 9 }); // han snur seg, og da er veien fri
+    yield* this.wait(0.8);
+    this.set(pip, 'touch', { args: { x: bo.x, y: bo.chimp.ground + 0.45, z: bo.z } });
+    yield* this.wait(0.6);
+    this.drop(bo);
+    this.give(pip, 'pinne', knew ? 3 : 2);
+    this.laugh(pip);
+    this.set(pip, 'munch', { at: { x: side.x + 0.4, z: side.z + 1.5 }, speed: CHASE, long: 3.2, args: { sour: knew ? 1 : 0 } });
+    yield* this.wait(0.8);
+    this.set(bo, 'scratch', { long: null });
+    this.say(bo, 'No banana.', 'undring');
+    for (let t = 0; t < 8 && pip.act?.name !== 'munch'; t += this.delta) yield;
+    yield* this.wait(knew ? 1.4 : 2.4);
+    if (knew) {
+      this.set(bo, 'chill', { long: 4 });
+      this.say(bo, 'I burned that one.', 'jubel');
+      yield* this.wait(2.2);
+      this.drop(pip);
+      this.set(pip, 'shrug', { long: 1.6 });
+      this.say(pip, 'Yuck! Well played.', 'redd');
+    } else {
+      this.drop(pip);
+      this.set(pip, 'scheme', { args: {} });
+      this.say(pip, 'I am a genius.', 'jubel');
+      yield* this.wait(1.9);
+      this.set(bo, 'shrug', { long: 1.6 });
+      this.say(bo, 'I was full anyway.', 'hei');
+    }
+    this.fooled = knew ? PIP : BO;
+    yield* this.wait(2);
+  }
+
+  // Pip prikker Bo på den ene skulderen og står på den andre siden. Ble Bo lurt sist, snur han seg rett mot Pip.
+  *behind(pip, bo) {
+    const knew = this.fooled === BO;
+    const at = this.spotIn(this.zoneFor(bo), bo);
+    if (!(yield* this.go(bo, 'chill', { at }))) return;
+    yield* this.wait(0.8);
+    const way = bo.chimp.heading;
+    const out = this.close(bo, -0.35);
+    const spot = (turn) => ({ x: bo.x + out * Math.sin(way + turn), z: bo.z + out * Math.cos(way + turn) });
+    const body = { x: bo.x, y: bo.chimp.ground + 0.7 * bo.size, z: bo.z };
+    if (!(yield* this.go(pip, 'touch', { at: spot(2), args: body, speed: HURRY, close: 0.3 }))) return;
+    yield* this.wait(0.9);
+    if (!knew) {
+      const empty = spot(1.6);
+      this.set(bo, 'peek', { args: { x: empty.x, y: body.y, z: empty.z }, long: 6 });
+      yield* this.go(pip, 'scheme', { at: spot(-2), args: body, speed: CHASE, close: 0.3 });
+      this.say(bo, 'Who did that?', 'undring');
+      yield* this.wait(2);
+      this.say(pip, 'A ghost, maybe.', 'hei');
+      yield* this.wait(2);
+      this.laugh(pip);
+    } else {
+      this.set(bo, 'peek', { args: { x: pip.x, y: pip.chimp.ground + 0.6, z: pip.z }, long: 6 });
+      this.say(bo, 'Boo.', 'hei');
+      yield* this.wait(0.5);
+      this.set(pip, 'startle', { long: 1.6, args: body });
+      yield* this.wait(1.7);
+      this.set(pip, 'shrug', { long: 1.6 });
+      this.say(pip, 'I was NOT scared.', 'redd');
+      this.set(bo, 'chill', { long: 2.4 });
+      yield* this.wait(1.8);
+      this.laugh(bo);
+    }
+    this.fooled = knew ? PIP : BO;
+    yield* this.wait(1.4);
+  }
+
+  // Bo skryter aldri av seg selv, så de andre gjør det for ham. Da blir han flau.
+  *brags(kiki, pip, bo) {
+    const at = this.spotIn(this.zoneFor(bo), bo);
+    const you = this.all[0]?.head ?? { x: at.x, z: at.z + 3 };
+    const way = Math.atan2(you.x - at.x, you.z - at.z);
+    const out = this.close(bo, -0.1);
+    const spot = (turn) => ({ x: at.x + out * Math.sin(way + turn), z: at.z + out * Math.cos(way + turn) });
+    const body = { x: at.x, y: FLOOR[this.zoneFor(bo)] + 0.7, z: at.z };
+    this.set(bo, 'chill', { at, speed: HURRY });
+    this.set(kiki, 'lean', { at: spot(1.4), speed: HURRY });
+    this.set(pip, 'scheme', { at: spot(-1.4), speed: HURRY, args: body });
+    for (let t = 0; [bo, kiki, pip].some((m) => !['chill', 'lean', 'scheme'].includes(m.act?.name)); t += this.delta) { if (t > 20) return; yield; }
+    yield* this.wait(0.8);
+    this.set(kiki, 'point', { args: body });
+    this.say(kiki, 'Bo lifts ten logs!', 'jubel');
+    yield* this.wait(2.4);
+    this.set(pip, 'point', { args: body });
+    this.say(pip, 'Twelve! I counted.', 'jubel');
+    yield* this.wait(2.4);
+    this.set(bo, 'scratch', { long: null });
+    this.say(bo, 'Stop it.', 'hei');
+    yield* this.wait(1.6);
+    this.say(kiki, 'He is blushing!', 'jubel');
+    this.set(kiki, 'taunt');
+    yield* this.wait(2.2);
+  }
+
+  // High five mellom to av dem. Pip når ikke opp før på tredje forsøk.
+  *uptop(bo, m) {
+    const at = this.spotIn(this.zoneFor(bo), bo);
+    const misses = m.id === PIP ? 2 : 0;
+    this.set(bo, 'chill', { at });
+    for (let t = 0; bo.act?.name !== 'chill'; t += this.delta) { if (t > 20) return; yield; }
+    const you = this.all[0]?.head ?? { x: at.x, z: at.z + 3 };
+    const way = Math.atan2(you.x - bo.x, you.z - bo.z) + 1.35;
+    const out = bo.chimp.build.room + m.chimp.build.room + 0.72;
+    if (!(yield* this.go(m, 'sit', { at: { x: bo.x + out * Math.sin(way), z: bo.z + out * Math.cos(way) }, close: 0.2, speed: HURRY }))) return;
+    this.say(bo, 'Up top!', 'jubel');
+    this.set(bo, 'clash', { args: { i: m.id, times: misses } });
+    this.set(m, 'clash', { args: { i: BO, times: misses } });
+    const long = clashes(misses);
+    yield* this.wait(misses ? 2.2 : long);
+    if (misses) { this.say(m, 'Lower, Bo! LOWER!', 'redd'); yield* this.wait(long - 2.2); }
+    this.set(bo, 'chill', { long: 2 });
+    this.set(m, m.id === PIP ? 'nods' : 'hop', { long: 1.5 });
+    if (misses) this.say(m, 'Easy.', 'hei');
+    yield* this.wait(2);
+  }
+
   // --- Med deg ---
+
+  // Du står stille og ser på en av dem. Bo vil ha high five, Kiki erter, og Pip viser deg hvordan man lurer Bo.
+  visits(m, seat) {
+    const bo = this.mates[BO];
+    const pal = m.id === PIP && !bo.wanted && !bo.react && !bo.item && gap(bo, m) < 25;
+    const cast = pal ? [m, bo] : [m];
+    for (const c of cast) c.wanted = true;
+    this.start(cast, m.id === BO ? this.tops(m, seat) : m.id === KIKI ? this.boops(m, seat) : pal ? this.cons(m, bo, seat) : this.plans(m, seat));
+  }
+
+  // Bo holder opp hånda og venter. Slår du ikke, tar han seg av det selv.
+  *tops(bo, seat) {
+    if (!(yield* this.near(bo, seat, 1.35))) return;
+    const s = this.set(bo, 'five', { who: seat, args: { times: 1, asks: 1 }, long: 7 });
+    this.say(bo, 'Up top!', 'jubel');
+    yield* this.wait(0.2);
+    let hit = false;
+    for (let t = 0; t < 8 && bo.ended !== s.k; t += this.delta) { hit ||= Boolean(bo.act?.hit); yield; }
+    if (!hit) { this.set(bo, 'clap', { args: { times: 1 }, long: 1.4 }); yield* this.wait(1.2); this.say(bo, 'Fine. I got it.', 'hei'); }
+    yield* this.does(bo, 'chill', 2.6, { long: 2.6, who: seat });
+  }
+
+  // Kiki kommer helt bort, sier noe frekt og stikker av. Tar du henne igjen, må hun gi seg.
+  *boops(kiki, seat) {
+    if (!(yield* this.near(kiki, seat, 1.35))) return;
+    this.set(kiki, 'lean', { who: seat });
+    this.say(kiki, pick(['Did you miss me?', 'Boop!', 'You again? Good.', 'Do not blink.']), 'hei');
+    yield* this.wait(2.4);
+    this.set(kiki, 'taunt', { who: seat });
+    this.say(kiki, 'Catch me, slowpoke!', 'kom');
+    yield* this.wait(1.4);
+    const zone = zoneOf(kiki) ?? 'fire';
+    const ring = [...PLACES[zone]].sort((a, b) => gap(kiki, { x: b[0], z: b[1] }) - gap(kiki, { x: a[0], z: a[1] }));
+    let got = false;
+    for (const [x, z] of ring.slice(0, 2)) {
+      const s = this.set(kiki, 'taunt', { at: { x, z }, speed: CHASE, close: 0.5 });
+      for (let t = 0; t < 6 && !got; t += this.delta) { const p = this.person(seat); if (!p) return; got = t > 0.8 && gap(p.head, kiki) < 1.7 && kiki.spec === s; yield; }
+      if (got) break;
+    }
+    this.set(kiki, got ? 'hop' : 'lean', { who: seat });
+    this.say(kiki, got ? 'OK, OK! You got me!' : 'Too slow!', 'jubel');
+    yield* this.wait(2.4);
+  }
+
+  // Pip vil ha deg med på en spøk, og så lurer han Bo mens du ser på.
+  *cons(pip, bo, seat) {
+    this.set(bo, 'chill', { long: null });
+    if (!(yield* this.near(pip, seat, 1.45))) return;
+    this.set(pip, 'scheme', { who: seat, args: { x: bo.x, y: bo.chimp.ground + 0.7, z: bo.z } });
+    this.say(pip, pick(['Psst. Watch this.', 'Want to fool Bo?']), 'hei');
+    yield* this.wait(2.6);
+    yield* this.behind(pip, bo);
+  }
+
+  *plans(pip, seat) {
+    if (!(yield* this.near(pip, seat, 1.45))) return;
+    this.set(pip, 'scheme', { who: seat, args: {} });
+    this.say(pip, pick(['I have a plan.', 'Trust me. I am a genius.', 'Do not tell Bo.']), 'hei');
+    yield* this.wait(2.8);
+  }
 
   // Kiki vil løpe om kapp. Du sier ja ved å løpe.
   *race(kiki, seat) {
@@ -541,24 +756,30 @@ export class Day {
     const to = from === 'fire' ? pick(['pav', 'cafe']) : 'fire';
     const goal = to === 'pav' ? { x: 56, z: 29 } : to === 'cafe' ? { x: 56, z: 81.6 } : from === 'pav' ? { x: 57, z: 51.4 } : { x: 57.5, z: 63.8 };
     const start = { x: p.head.x, z: p.head.z };
-    this.say(kiki, pick(['Race me!', 'Race you!']), 'kom');
+    this.say(kiki, pick(['Race you, slowpoke!', 'Race me. Scared?']), 'kom');
     this.set(kiki, 'point', { args: { x: goal.x, y: FLOOR[to] + 1, z: goal.z } });
+    // Annenhver gang tyvstarter hun mens hun teller.
+    const cheats = this.first = !this.first;
     let yes = false;
-    for (let t = 9; t > 0 && !yes; t -= this.delta) { const now = this.person(seat); if (!now) return; yes = gap(now.head, start) > 1.4 && gap(now.head, goal) < gap(start, goal) - 0.8; yield; }
-    if (!yes) { this.ignored++; this.set(kiki, 'shrug', { long: 1.4 }); yield* this.wait(1.4); return; }
+    for (let t = 9; t > 0 && !yes; t -= this.delta) {
+      if (cheats && t < 6.4 && t + this.delta >= 6.4) this.say(kiki, 'Three, two...', 'kom');
+      if (cheats && t < 5) { this.say(kiki, 'GO! Ha!', 'jubel'); break; } const now = this.person(seat); if (!now) return; yes = gap(now.head, start) > 1.4 && gap(now.head, goal) < gap(start, goal) - 0.8; yield; }
+    if (!yes && !cheats) { this.ignored++; this.set(kiki, 'taunt', { long: 1.8 }); this.say(kiki, 'I win, then!', 'jubel'); yield* this.wait(1.8); return; }
     this.ignored = 0;
     this.laugh(kiki);
     const run = this.set(kiki, 'hop', { at: goal, speed: CHASE, close: 0.7 });
     for (let t = 0; t < 45; t += this.delta) {
       const now = this.person(seat);
       if (!now) return;
+      yes ||= gap(now.head, start) > 1.4 && gap(now.head, goal) < gap(start, goal) - 0.8;
+      if (!yes && t > 4) { this.ignored++; this.say(kiki, 'I win! You slept!', 'jubel'); yield* this.does(kiki, 'taunt', 2, { long: 2 }); return; }
       const lead = gap(now.head, goal) - gap(kiki, goal);
       run.v = lead > 5 ? 2.4 : lead < -3 ? 5.6 : CHASE; // det skal være jevnt
       const [hers, yours] = [gap(kiki, goal) < 1.1, gap(now.head, goal) < 2];
       if (hers || yours) {
-        if (yours) { this.set(kiki, 'clap', { args: { times: 3 }, long: 3 }); this.say(kiki, 'You are fast!', 'jubel'); } else { this.set(kiki, 'hop'); this.say(kiki, 'I won! Again?', 'jubel'); }
+        if (yours) { this.set(kiki, 'lean', { long: 3 }); this.say(kiki, 'Lucky! Again!', 'jubel'); } else { this.set(kiki, 'taunt', { long: 3 }); this.say(kiki, 'Too slow, slowpoke!', 'jubel'); }
         this.play.tell('sammen', { i: KIKI, s: seat, w: 'races' });
-        if (seat === this.mine) this.hello.did(kiki, 'races', yours ? 'You beat me once!' : 'I won last time!');
+        if (seat === this.mine) this.hello.did(kiki, 'races', yours ? 'You got lucky once.' : 'I won. Remember?');
         yield* this.wait(3);
         return;
       }
@@ -579,7 +800,8 @@ export class Day {
     yield* this.go(kiki, 'munch', { at: away, speed: CHASE, long: 3.2 });
     yield* this.wait(3);
     this.drop(kiki);
-    yield* this.does(kiki, 'shrug', 1.4, { long: 1.4, who: seat });
+    this.say(kiki, 'Finders keepers!', 'jubel');
+    yield* this.does(kiki, 'lean', 2, { long: 2, who: seat });
     yield* this.roasts(kiki, seat);
   }
 
@@ -613,7 +835,7 @@ export class Day {
   // To av dem finner på noe sammen, helst der du er.
   pair() {
     const [bo, kiki, pip] = this.mates;
-    const list = [[[kiki, pip], 'hat', 3], [[bo, pip], 'shoulders', 2.5], [[kiki, bo], 'poke', this.focus === 'pav' || bo.act?.name === 'snooze' ? 3 : 0], [[pick([kiki, pip]), bo], 'grooms', 1], [[pip, bo], 'scare', this.time > 40 ? 2.5 : 0], [[kiki, bo], 'rivals', 1.6], [[bo, kiki, pip], 'band', this.focus === 'fire' ? 2 : 0.3]].filter(([cast, name]) => name !== this.lately && cast.every((m) => !m.react && !m.wanted));
+    const list = [[[kiki, pip], 'hat', 3], [[bo, pip], 'shoulders', 2.5], [[kiki, bo], 'poke', this.focus === 'pav' || bo.act?.name === 'snooze' ? 3 : 0], [[pick([kiki, pip]), bo], 'grooms', 1], [[pip, bo], 'scare', this.time > 40 ? 2.5 : 0], [[kiki, bo], 'rivals', 1.6], [[bo, kiki, pip], 'band', this.focus === 'fire' ? 2 : 0.3], [[pip, bo], 'banana', this.focus === 'fire' ? 5 : 0], [[pip, bo], 'behind', 3.5], [[kiki, pip, bo], 'brags', 2.5], [[bo, pick([kiki, pip])], 'uptop', 2.5]].filter(([cast, name]) => name !== this.lately && cast.every((m) => !m.react && !m.wanted));
     if (!list.length) return;
     let left = Math.random() * list.reduce((sum, [, , w]) => sum + w, 0);
     const [cast, name] = list.find(([, , w]) => (left -= w) <= 0) ?? list[0];
@@ -754,7 +976,7 @@ export class Day {
       const { p, s, h } = row ?? {};
       if (!m || !s || !ACTS.has(s.a) || !Array.isArray(p) || !p.every((n) => sure(n)) || ![s.x, s.z, s.c, s.v].every((n) => sure(n)) || typeof s.k !== 'string') continue;
       const g = {};
-      for (const k of ['i', 'n', 'x', 'y', 'z', 'times', 'sour', 'tease']) if (sure(Number(s.g?.[k])) && s.g[k] !== null) g[k] = s.g[k];
+      for (const k of ['i', 'n', 'x', 'y', 'z', 'times', 'sour', 'tease', 'asks']) if (sure(Number(s.g?.[k])) && s.g[k] !== null) g[k] = s.g[k];
       m.react = null;
       m.spec = { k: s.k.slice(0, 20), a: s.a, x: s.x, z: s.z, c: s.c, v: Math.min(8, s.v), g, w: Number.isInteger(s.w) ? s.w : null, l: sure(s.l) ? s.l : null };
       m.told = { x: p[0], z: p[1], h: p[2] };

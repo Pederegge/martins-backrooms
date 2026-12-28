@@ -380,6 +380,7 @@ export class Tag extends Squad {
     if (this.wait < 0 && this.waiting?.length && !this.on && !game.trip) { this.wait = 1.5; const b = this.admit(); if (b) { b.red = false; } }
     this.drumming(delta);
     if (this.on && !game.trip) this.play(delta);
+    this.jokes(delta, !this.on && !this.panic);
     for (const b of this.bots) {
       b.cool = (b.cool ?? 0) - delta;
       const wish = this.panic ? this.panic(b, delta) : !this.on ? this.life.update(b, delta) : b.red ? this.hunt(b, delta) : this.run(b, delta);
