@@ -82,7 +82,8 @@ export class StartWay {
   // Ute i gangen: først blomsten, så hva dere må gjøre. Aldri mens noe jager deg.
   explain(delta) {
     const { game, quest } = this;
-    if (this.part === 2 || game.trip || quest.finale) return;
+    if (quest.key) this.part = 2; // nøkkelen er laget, så du vet det alt
+    if (this.part === 2 || this.kiki || game.trip || quest.finale || (!this.part && telling(game))) return;
     this.outside = (this.outside ?? 0) + delta;
     if (!this.part) {
       if (gap(game.head, this.flower.position) > NEAR && this.outside < LATER) return;
@@ -97,9 +98,10 @@ export class StartWay {
     const { game, lobby, quest } = this;
     this.cage?.update(delta);
     this.home?.update(delta);
-    if (this.done) { if (this.flower) this.explain(delta); return; }
+    // Løper du ut etter dem, går det videre til de er ute av syne.
     this.kiki?.update(delta);
-    if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; game.wordsAside = undefined; tell(game, 'etter'); this.followed = true; }
+    if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; if ([CORNER, ACROSS].includes(game.wordsAside)) game.wordsAside = undefined; if (this.done && this.first) this.thin(false); tell(game, 'etter'); this.followed = true; }
+    if (this.done) { if (this.flower) this.explain(delta); return; }
     if (lobby.where() === 'ute' || quest.carried.size) { this.finish(); return; }
     if (this.cage && !this.cage.opened) return; // Mango har ikke vist deg døra ennå
     if (this.home && !this.home.over) return; // og nå viser den deg det du har åpnet
@@ -144,9 +146,7 @@ export class StartWay {
 
   // Lyset som viser veien ut, er borte. Blomsten blir liggende.
   dim() {
-    this.kiki?.dispose();
-    this.kiki = null;
-    if (this.first) { this.thin(false); if ([CORNER, ACROSS].includes(this.game.wordsAside)) this.game.wordsAside = undefined; }
+    if (this.first) this.thin(false);
     if (this.game.beckon === this.door) this.game.beckon = null;
     this.clear(this.shine);
   }
@@ -155,6 +155,9 @@ export class StartWay {
     this.home?.dispose();
     if (!this.done) this.dim();
     this.done = true;
+    this.kiki?.dispose();
+    this.kiki = null;
+    if ([CORNER, ACROSS].includes(this.game.wordsAside)) this.game.wordsAside = undefined;
     this.cage?.dispose();
     this.cage = null;
     if (this.flower) this.clear(this.flower, this.gleam);

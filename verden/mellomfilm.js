@@ -207,12 +207,12 @@ const FILMS = {
       if (f.at(1)) f.think('Pip’s hat!\nHe was here.', 2.8);
     } },
   ],
-  // Blomsten til Kiki ligger i støvet, så hun har vært her. Ute på havet blinker det, og dit har de tatt henne.
+  // Skjerfet til Bo ligger i støvet, så han har vært her. Ute på havet blinker det, og dit har de tatt dem.
   ruinbyen: [
     comesOut({ long: 3.4 }),
-    { long: 5.2, go(f) { finds(f, 'flower'); }, play(f) {
-      if (f.at(0.5)) f.hear('apeop-kiki', f.token, 0.35, 3); // som et minne om henne
-      if (f.at(0.9)) f.think('One of her flowers!\nKiki was here.', 2.8);
+    { long: 5.2, go(f) { finds(f, 'scarf'); }, play(f) {
+      if (f.at(0.5)) f.hear('apeop-bo', f.token, 0.35, 3); // som et minne om ham
+      if (f.at(0.9)) f.think('Bo’s scarf!\nThey took him too.', 2.8);
     } },
     { long: 6.6, go(f) {
       const { chapter } = f.game.quest;

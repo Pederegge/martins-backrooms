@@ -13,13 +13,13 @@ import { earn } from './laaser.js';
 // Hvor langt på veien fra lobbyen til porten de ligger, fra 0 til 1.
 const LEFT = {
   'martins-kart': [
-    { kind: 'scarf', at: 0.1, text: "Bo's scarf!", memory: true },
-    { kind: 'flower', at: 0.48, text: "Kiki's flower!\nIt fell from her hair!" },
+    // Her er det bare Kiki. Skjerfet til Bo ligger i ruinbyen, så du leter etter én venn om gangen.
+    { kind: 'flower', at: 0.3, text: "Another flower!\nKiki was here.", memory: true },
   ],
   // Lua til Pip ligger i gresset i sola, rett foran der du kommer ut. Brillene ligger på gulvet i et av husene. Etterpå lurer Mango på hvem du snakker med.
   bum: [{ kind: 'acorn', ahead: 2.2, text: "Pip's hat!\nPick it up.", memory: true, big: 1.7, near: 3, glow: 1.6 }, { kind: 'glasses', house: true, text: "Pip's glasses!", memory: true, after: 'Who are you talking to?' }],
-  // Blomsten til Kiki ligger i støvet der du kommer ut, se filmen for ruinbyen i mellomfilm.js.
-  ruinbyen: [{ kind: 'flower', ahead: 1.05, text: "She leaves flowers for us!\nTake it with you.", memory: true, big: 1.5, near: 3, glow: 1.3 }],
+  // Skjerfet til Bo ligger i støvet der du kommer ut, se filmen for ruinbyen i mellomfilm.js.
+  ruinbyen: [{ kind: 'scarf', ahead: 1.05, text: "Bo's scarf!\nTake it with you.", memory: true, big: 1.5, near: 3, glow: 1.3 }],
 };
 const BIG = 1.35;   // litt større enn i virkeligheten, så de synes i mørket
 const FOUND = 2.6;  // så nær må du være, i meter
