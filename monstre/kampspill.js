@@ -125,7 +125,7 @@ export class FightGame extends ScareGame {
     if (chapter?.box) return cast?.on ? [['F', mine()], ...second, ['B', 'Next weapon'], ['G', 'Toy box']] : [['F', 'Next weapon'], ['G', 'Toy box'], ...loads];
     if (chapter?.arms && !chapter.siege) return [['F', 'Next weapon'], ['G', 'Weapon before'], ...loads];
     if (chapter?.cards?.open) return [];
-    if (chapter?.archery) return [['G', chapter.archery.drawn ? 'Put bow away' : 'Bow'], ...(cast?.on ? [['B', mine()]] : []), ...second];
+    if (chapter?.archery) return [...(chapter.keys ?? []), ['G', chapter.archery.drawn ? 'Put bow away' : 'Bow'], ...(cast?.on ? [['B', mine()]] : []), ...second];
     if (chapter?.hut && !chapter.busy && !chapter.tag?.near && !chapter.night?.near && !chapter.use?.near) return [['F', 'Build'], ...second];
     if (chapter?.keys) return chapter.keys;
     if (chapter?.pressUse) return [...(chapter.roared === undefined ? [] : [['F', 'Roar']]), ...second];

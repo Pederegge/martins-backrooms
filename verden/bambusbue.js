@@ -9,7 +9,7 @@ import { gap } from './smaatt.js';
 const SPARE = 5;          // piler man ser på buen
 const [HIGH, NOCK, LONGEST] = [0.072, 0.135, 0.5]; // der pila ligger, og strengen i ro og helt trukket, som i bue.js
 const SWIFT = 1.25;       // pilene er så mye raskere enn i den store buen, for her er det langt til fiendene
-const HELP = 0.11;        // så skjevt kan du sikte og fortsatt treffe, i radianer
+const HELP = 0.075;        // så skjevt kan du sikte og fortsatt treffe, i radianer
 const REACH = 45;         // og så langt unna
 const FULL = 22;          // går pila fortere enn dette, var buen trukket mer enn halvveis
 const up = new THREE.Vector3(0, 1, 0);

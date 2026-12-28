@@ -1,10 +1,10 @@
-// Tre kort som henger foran deg i Build to survive: det du kan sette på en plass, eller forbedringene du velger mellom etter en bølge.
+// Tre kort som henger foran deg i Build to survive: premiene du velger mellom når kjempen er slått. Tegningene brukes også på kartet, se borgkart.js.
 // I brillene tar du på et kort. På skjermen tar et klikk det kortet som er nærmest midten av bildet, eller under musepekeren når den er løs. Du kan også trykke 1, 2 eller 3.
 import * as THREE from 'three';
 import { aside } from './knapper.js';
+import { ICE, PALE, RED, SOFT, SUN, backdrop, headline, panel, write } from './tavlestil.js';
 
 const [WIDE, HIGH] = [256, 336];
-const FONT = 'ui-rounded, system-ui, sans-serif';
 const HALF = [0.09, 0.12]; // og så langt fra midten kortet virker, til siden og opp
 const TOUCH = 0.1;       // så nær må fingertuppen være
 const AIMED = 0.93;      // så nær midten av bildet må et kort være for å kunne klikkes, som cosinus til vinkelen
@@ -28,7 +28,7 @@ export function banana(pen, x, y, s) {
 }
 
 // Tegningene. Midten er null, og de er omtrent 60 til hver side.
-const DRAW = {
+export const DRAW = {
   spikes(pen) { for (const x of [-48, -24, 0, 24, 48]) shape(pen, [x - 11, 40], [x, -44 + Math.abs(x) * 0.3], [x + 11, 40]); pen.lineWidth = 9; line(pen, [-62, 42], [62, 42]); },
   honey(pen) { ball(pen, 0, 22, 34); pen.beginPath(); pen.ellipse(0, 40, 62, 18, 0, 0, 6.3); pen.fill(); pen.lineWidth = 8; line(pen, [10, -52], [2, -4]); ball(pen, 2, -8, 12); },
   wall(pen) { for (const x of [-45, -15, 15, 45]) shape(pen, [x - 13, 44], [x - 13, -26], [x, -48], [x + 13, -26], [x + 13, 44]); },
@@ -48,6 +48,16 @@ const DRAW = {
   nut(pen) { ball(pen, 0, 8, 42); shape(pen, [-30, -34], [-30, -60], [-14, -44], [0, -64], [14, -44], [30, -60], [30, -34]); },
   bananas(pen) { banana(pen, -20, -14, 34); banana(pen, 16, 12, 38); },
 };
+
+// Tegningen på et kort, med lys rundt.
+export function emblem(pen, art, x, y, size, tone) {
+  pen.save();
+  pen.translate(x, y);
+  pen.scale(size, size);
+  Object.assign(pen, { fillStyle: tone, strokeStyle: tone, lineCap: 'round', lineJoin: 'round', shadowColor: tone, shadowBlur: 16 });
+  DRAW[art](pen);
+  pen.restore();
+}
 
 export class Cards {
   constructor(game, group) {
@@ -163,25 +173,18 @@ export class Cards {
       f.text = text;
       const { pen } = f;
       pen.clearRect(0, 0, WIDE, HIGH);
-      pen.beginPath(); pen.roundRect(7, 7, WIDE - 14, HIGH - 14, 30);
-      pen.fillStyle = c.can ? '#6b3f1f' : '#453a32'; pen.fill();
-      pen.lineWidth = 9; pen.strokeStyle = c.can ? '#ffcf5a' : '#7b6c5b'; pen.stroke();
-      const ink = c.can ? '#fff1cf' : '#a99c8a';
-      pen.textAlign = 'center'; pen.textBaseline = 'middle';
-      pen.font = `900 34px ${FONT}`; pen.fillStyle = ink;
-      pen.fillText(c.name, WIDE / 2, 46, WIDE - 36);
+      const tone = c.can ? SUN : SOFT;
       pen.save();
-      pen.translate(WIDE / 2, 140); pen.scale(1.05, 1.05);
-      pen.fillStyle = pen.strokeStyle = c.can ? '#ffcf5a' : '#8f8270'; pen.lineCap = pen.lineJoin = 'round';
-      DRAW[c.art](pen);
+      pen.beginPath(); pen.roundRect(9, 9, WIDE - 18, HIGH - 18, 26); pen.clip();
+      backdrop(pen, WIDE, HIGH, ICE);
       pen.restore();
-      pen.font = `800 27px ${FONT}`; pen.fillStyle = ink;
-      pen.fillText(c.note, WIDE / 2, 232, WIDE - 34);
-      if (c.price) {
-        banana(pen, WIDE / 2 - 34, 284, 19);
-        pen.font = `900 42px ${FONT}`; pen.fillStyle = c.can ? '#fff1cf' : '#ff8a6a';
-        pen.fillText(String(c.price), WIDE / 2 + 26, 286);
-      }
+      Object.assign(pen, { shadowColor: tone, shadowBlur: 14 });
+      panel(pen, 9, 9, WIDE - 18, HIGH - 18, { tone, round: 26, edge: 6 });
+      pen.shadowBlur = 0;
+      headline(pen, c.name, WIDE / 2, 48, 36, tone, { room: WIDE - 40 });
+      emblem(pen, c.art, WIDE / 2, 146, 1.05, tone);
+      write(pen, c.note, WIDE / 2, 240, 27, c.can ? PALE : SOFT, { align: 'center', room: WIDE - 40 });
+      if (c.price) { banana(pen, WIDE / 2 - 34, 284, 19); write(pen, String(c.price), WIDE / 2 + 2, 290, 42, c.can ? SUN : RED, { weight: 900 }); }
       f.map.needsUpdate = true;
     });
   }

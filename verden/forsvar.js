@@ -124,7 +124,7 @@ const FORMS = {
 const ROOM = { plate: SLOTS.length, log: LANES.length, gold: GOLDS, bench: 1 };
 // Småtingene tegnes i én omgang. Hver av dem får hele haugen, og bare den delen som er valgt, har noen størrelse.
 const SMALL = ['knob', 'nut', 'dart', 'flame', 'crown', 'bee', 'mark'];
-const BITS = 90;
+const BITS = 110;
 
 // Det samme materialet, men bare den delen av haugen som er valgt, blir tegnet.
 function sorted(material) {
@@ -141,7 +141,7 @@ export class Defence {
   // purse er { bananas }, og boost er det forbedringene ganger med.
   constructor(chapter, { horde, purse, boost, net = null }) {
     const { game, bane } = chapter;
-    Object.assign(this, { chapter, game, bane, horde, purse, boost, net, time: 0, eyed: null });
+    Object.assign(this, { chapter, game, bane, horde, purse, boost, net, time: 0 });
     this.group = new THREE.Group();
     chapter.group.add(this.group);
     const material = rich(gritMany(bane.scenery.plank, { pale: 0.84, bright: 3.1 }), { relief: 0.02, moss: 0.03, worn: 0.2 });
@@ -155,7 +155,7 @@ export class Defence {
       const g = new THREE.InstancedBufferGeometry();
       g.index = base.index;
       for (const [name, a] of Object.entries(base.attributes)) g.setAttribute(name, a);
-      const many = small ? BITS : ROOM[kind] ?? SLOTS.length;
+      const many = small ? BITS : ROOM[kind] ?? 2 * SLOTS.length; // også dem på kartet
       for (const [name, size] of [['place', 4], ['turn', 4], ['tone', 1], ...(small ? [['pick', 1]] : [])]) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(many * size), size));
       g.instanceCount = 0;
       const mesh = new THREE.Mesh(g, small ? sorted(material) : material);
@@ -300,20 +300,6 @@ export class Defence {
     s.lit = LIT;
     this.game.sound?.from('ild', [s.x, s.y + 0.4, s.z], { level: 1.1, rate: 1.2, reach: 9 });
     this.chapter.marks.show(v.set(s.x, s.y + 1.6, s.z), 'FIRE TRAP!', '#ffb14a', this.game.head);
-  }
-
-  // Plassen du ser på, eller den du står ved.
-  look(far) {
-    const { head, forward } = this.game;
-    let best = null;
-    for (const s of this.slots) {
-      const off = gap(s, head);
-      if (off > far) continue;
-      const seen = v.set(s.x - head.x, s.y + 0.3 - head.y, s.z - head.z).normalize().dot(forward);
-      const need = off < 2.4 ? 0.8 : 0.965;
-      if (seen > need && (!best || seen > best.seen)) best = { s, seen };
-    }
-    return best?.s ?? null;
   }
 
   // Murene er hele igjen før neste bølge.
@@ -507,16 +493,16 @@ export class Defence {
     const meshes = Object.values(this.meshes);
     for (const m of meshes) m.geometry.instanceCount = 0;
     for (const s of this.slots) {
-      if (s.bench) { this.put('bench', s.x, s.y, s.z, q.setFromAxisAngle(UP, s.turn), 1, s === this.eyed ? 1.5 : 1); continue; }
+      if (s.bench) { this.put('bench', s.x, s.y, s.z, q.setFromAxisAngle(UP, s.turn)); continue; }
       const t = Math.min(1, (this.time - s.born) / 0.35);
       const grown = 0.3 + 0.7 * t + 0.25 * Math.sin(t * Math.PI);
       const shake = this.time - s.hit < 0.3 ? 0.05 * Math.sin(this.time * 60) : 0;
-      if (!s.kind || (s.kind === 'wall' && s.health <= 0)) { this.put('plate', s.x, s.y, s.z, q.setFromAxisAngle(UP, s.turn), 1, s === this.eyed ? 1.9 : this.glow(s)); if (!s.kind) { this.point(s); continue; } }
+      if (!s.kind || (s.kind === 'wall' && s.health <= 0)) { this.put('plate', s.x, s.y, s.z, q.setFromAxisAngle(UP, s.turn), 1, this.glow(s)); if (!s.kind) { this.point(s); continue; } }
       if (s.kind === 'wall' && s.health <= 0) continue;
       const tower = Boolean(GEAR[s.kind].every);
       q.setFromAxisAngle(UP, tower ? s.aim : s.turn + shake);
       const back = tower ? 0.16 * s.kick : 0;
-      this.put(s.kind, s.x - Math.sin(s.aim) * back, s.y, s.z - Math.cos(s.aim) * back, q, grown * (0.94 + 0.09 * s.level), (s === this.eyed || s.pep > 0 ? 1.5 : 1) * (0.9 + 0.14 * s.level) * (s.kind === 'wall' ? 0.6 + 0.4 * (s.health / this.power(s)) : 1));
+      this.put(s.kind, s.x - Math.sin(s.aim) * back, s.y, s.z - Math.cos(s.aim) * back, q, grown * (0.94 + 0.09 * s.level), (s.pep > 0 ? 1.5 : 1) * (0.9 + 0.14 * s.level) * (s.kind === 'wall' ? 0.6 + 0.4 * (s.health / this.power(s)) : 1));
       this.trim(s);
     }
     this.chapter.golds((x, y, z, turn, size = 1) => this.put('gold', x, y, z, q.setFromAxisAngle(UP, turn), size, 1));
@@ -533,13 +519,14 @@ export class Defence {
       this.put('log', x, y, z, q, 1, 1);
     }
     for (const o of this.shots) this.put(o.kind === 'darts' ? 'dart' : 'nut', o.at.x, o.at.y, o.at.z, q.setFromUnitVectors(AHEAD, v.copy(o.speed).normalize()));
+    this.chapter.table?.minis((...a) => this.put(...a));
     for (const m of meshes) { m.visible = m.geometry.instanceCount > 0; for (const name of ['place', 'turn', 'tone', 'pick']) if (m.geometry.attributes[name]) m.geometry.attributes[name].needsUpdate = true; }
   }
 
   // Pila som hopper over en tom plass før bølgen kommer.
   point(s) {
-    const { showing, building } = this.chapter;
-    if (!building || s === this.eyed || (showing ? s !== this.slots[FIRST_SLOT] : !this.horde.lanes.includes(s.lane))) return;
+    const { showing, plotting } = this.chapter;
+    if (!plotting || (showing ? s !== this.slots[FIRST_SLOT] : !this.horde.lanes.includes(s.lane))) return;
     this.put('mark', s.x, s.y + 0.75 + 0.14 * Math.abs(Math.sin(this.time * 3.2)), s.z, q.setFromAxisAngle(UP, this.time * 1.5), showing ? 1.5 : 1, 1);
   }
 
