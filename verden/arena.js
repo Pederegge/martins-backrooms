@@ -75,13 +75,10 @@ export function fence(at, r) {
 // Søylene med ildfat, ett i hvert hjørne. y er høyden på fatet.
 const COLUMNS = ring(-0.55).map(([x, z]) => ({ x, z, y: 3.5 }));
 
-// Søylene og steinen i vannet er faste. Søylene står så tett i krokene at de som jager deg, ikke kan ha dem i veien.
+// Søylene er faste. De står så tett i krokene at de som jager deg, ikke kan ha dem i veien.
+// Steinen i vannet stikker bare tjue centimeter opp, så den går man over. Var den fast, ble man stående mot den midt i kampen.
 export function furnishArena(bane) {
-  bane.furniture = new Furniture([
-    ...COLUMNS.map(({ x, z, y }) => ({ x, z, turn: Math.atan2(MIDDLE - x, MIDDLE - z), wide: 0.56, deep: 0.56, high: y, slim: true })),
-    // Steinen måles fra bunnen av vannet. På tørr sand stikker den så lite opp at man går over den.
-    ...(bane.waterAt(16, 16) ? [{ x: MIDDLE, z: MIDDLE, turn: 0.4, wide: 0.9, deep: 0.9, high: 0.6, open: true }] : []),
-  ]);
+  bane.furniture = new Furniture(COLUMNS.map(({ x, z, y }) => ({ x, z, turn: Math.atan2(MIDDLE - x, MIDDLE - z), wide: 0.56, deep: 0.56, high: y, slim: true })));
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
 }
 
