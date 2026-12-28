@@ -49,7 +49,7 @@ export function kelp() {
       void main() {
         float s = fract(place.w), tall = 1.6 + 6.5 * fract(place.w * 7.31), up = uv.x;
         float turn = s * 6.283;
-        float wide = (0.05 + 0.07 * fract(place.w * 3.7)) * (1.35 - 1.1 * up * up);
+        float wide = (0.05 + 0.07 * fract(place.w * 3.7)) * (1.35 - 1.1 * up * up) * smoothstep(0.3, 1.7, distance(place.xz, cameraPosition.xz)); // smalner inn når du svømmer gjennom, så den ikke dekker synet
         vec2 sway = vec2(sin(uTime * 0.7 + up * 2.6 + place.x), cos(uTime * 0.55 + up * 2.1 + place.z)) * 0.45 * up * up * (0.4 + tall * 0.25);
         vec3 at = place.xyz + vec3(cos(turn), 0.0, sin(turn)) * position.x * wide * 2.0 + vec3(0.0, up * tall, 0.0) + vec3(sway.x, 0.0, sway.y);
         vTint = tint; vUv = uv; vWorld = at; vSeed = s;
@@ -70,8 +70,8 @@ export function kelp() {
         // Lyset kommer gjennom bladet når det står mellom deg og lyset, mest der det er tynt.
         vec3 face = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
         float through = pow(1.0 - abs(dot(face, view / d)), 1.5) * (1.3 - 0.7 * thick);
-        c = c * thick * (0.55 + 0.45 * abs(face.y + 0.4)) * (vTint * 1.7 + 0.012) + c * c * 5.0 * through * vTint;
-        c *= mix(0.45, 1.0, smoothstep(0.0, 0.25, vUv.x)) * mix(0.35, 1.0, smoothstep(0.4, 2.2, d));
+        c = c * thick * (0.55 + 0.45 * abs(face.y + 0.4)) * (vTint * 1.7 + 0.012 + vec3(0.2, 0.34, 0.36) / (1.0 + 0.04 * d * d)) + c * c * 5.0 * through * vTint;
+        c *= mix(0.45, 1.0, smoothstep(0.0, 0.25, vUv.x)) * mix(0.6, 1.0, smoothstep(0.4, 2.2, d));
         c = inSea(mix(c, uFogColour * (0.02 + vTint), fogAmount(d)), vWorld);
         gl_FragColor = vec4(finish(c, vWorld, vTint), 1.0);
         #include <colorspace_fragment>

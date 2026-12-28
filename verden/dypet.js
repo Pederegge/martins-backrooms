@@ -277,9 +277,12 @@ export function buildDeep(bane, { shapes, stone, rust, bone }) {
   if (c) set(WRECK, 'vrak', { map: rust, size: 2.2, metal: true, colour: [1.3, 1.3, 1.3], grown: 0.5 }, c, 2.4, { shift: [-3.2, -4.4], tilt: [0.12, 0.44], lift: 3.1 });
   if (all.gate) set(GATE, 'port', { map: stone, size: 1.8 }, all.gate.at, 0, { shift: [0, -0.6] });
   const stones = rocks(bane, shapes);
-  if (stones.length) out.push(new THREE.Mesh(mergeGeometries(stones), relic(WHALE, new THREE.Vector3(0, 900, 0), { map: stone, size: 2, colour: [0.8, 0.85, 0.85] })));
+  const cliffs = bane.abyss?.cliffs(SEA, 0, SIZE * CELL) ?? [];
+  const rocky = relic(WHALE, new THREE.Vector3(0, 900, 0), { map: stone, size: 2, colour: [0.8, 0.85, 0.85] });
+  if (stones.length) out.push(new THREE.Mesh(mergeGeometries(stones), rocky));
   // Alt som ligger på bunnen, er fast. Hendene stopper også mot det.
-  bane.massive = new Massive(out, bane.abyss?.walls(SEA, 0, SIZE * CELL));
+  bane.massive = new Massive(out, cliffs.map((g) => new THREE.Mesh(g)));
+  if (cliffs.length) out.push(new THREE.Mesh(mergeGeometries(cliffs), rocky));
   bane.solidAt = (x, y, z) => bane.massive.touches(x, y, z, 0.05);
   if (all.gate) {
     bane.seaDoor = new SeaDoor(all.gate.at, relic(GATE, all.gate.at.clone().add(new THREE.Vector3(0, 2.6, 2.4)), { map: rust, size: 1.6, metal: true, colour: [1.5, 1.35, 1.1], grown: 0.5 }), bane.things.filter((t) => t.type === 'perle').map((_, i) => glowOf(i)));

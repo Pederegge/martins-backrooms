@@ -539,17 +539,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           spots_ *= c;
         #endif
         #ifdef SEA // månelyset som slipper ned gjennom flaten, i et nett som beveger seg
-          vec3 slope_ = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
-          vec3 mine_ = vec3(0.0);
-          float steep_ = smoothstep(0.97, 0.6, abs(slope_.y) + 0.35 * (net + stain.g - 0.5));
-          if (steep_ > 0.0) { // stupene er fjell i lag. Rett foran deg ser du dem i skjæret fra deg selv
-            vec4 rock_ = texture2D(uNoise, vec2(vWorld.x * 0.07 + vWorld.z * 0.05, vWorld.y * 0.16)), crack_ = texture2D(uNoise, vWorld.xy * vec2(0.31, 0.23) + vWorld.zz * 0.19);
-            float layer_ = 0.5 + 0.5 * sin(vWorld.y * 2.6 + rock_.r * 9.0);
-            c = mix(c, vec3(0.2, 0.23, 0.22) * (0.35 + 0.75 * layer_ * crack_.g + 0.7 * smoothstep(0.35, 0.7, rock_.b)) * smoothstep(0.24, 0.42, crack_.r + 0.1), steep_);
-            vec3 to_ = cameraPosition - vWorld; float gone_ = length(to_);
-            mine_ = steep_ * (vec3(0.4, 0.62, 0.68) * abs(dot(slope_, to_ / gone_)) / (1.0 + 0.035 * gone_ * gone_) + vec3(0.03, 0.1, 0.12) * uDeep);
-          }
-          c *= vLight + mine_ + vec3(0.05, 0.135, 0.165) * uDeep * (0.22 + max(slope_.y, 0.0)) * (0.7 + 2.6 * pow(max(1.0 - abs(net) * 5.0, 0.0), 2.0)) * max(smoothstep(-24.0, 0.0, vWorld.y), 0.3);
+          c *= vLight + vec3(0.05, 0.135, 0.165) * uDeep * (0.22 + max(normalize(cross(dFdx(vWorld), dFdy(vWorld))).y, 0.0)) * (0.7 + 2.6 * pow(max(1.0 - abs(net) * 5.0, 0.0), 2.0)) * max(smoothstep(-24.0, 0.0, vWorld.y), 0.3);
         #else
         c *= vLight;
         #endif

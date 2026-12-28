@@ -64,7 +64,7 @@ export class Light {
       }
       // På havbunnen lyser perlene og boblene opp det som ligger rundt.
       // Fargen er den samme som på søylen over perlen. key og soft er slik at armene dine ikke blir hvite når du strekker dem mot den.
-      if (sea && ((t.type === 'perle' && !t.borne) || t.type === 'bobler')) this.sources.push({ x, z, y: low + 1.6, rgb: t.type === 'perle' ? PEARLY[pearls++ % PEARLY.length] : [0.2, 0.5, 0.6], group: STEADY, power: t.type === 'perle' ? 20 : 7, soft: t.type === 'perle' ? 9 : 3, key: t.type === 'perle' ? 0.3 : 1, down: null, reach: 13, corners: [[0, 0]] });
+      if (sea && ((t.type === 'perle' && !t.borne) || t.type === 'bobler')) this.sources.push({ x, z, y: low + 1.6, rgb: t.type === 'perle' ? PEARLY[pearls++ % PEARLY.length] : [0.2, 0.5, 0.6], group: STEADY, power: t.type === 'perle' ? 13 : 7, soft: t.type === 'perle' ? 9 : 3, key: t.type === 'perle' ? 0.3 : 1, down: null, reach: 13, corners: [[0, 0]] });
       if (t.type === 'portal') {
         this.sources.push({ x, z, y: low + 1.3, rgb: t.rgb ?? LAMP_COLOURS[t.colour].rgb, group: STEADY, power: sea ? 14 : t.gate ? (sealed(t) ? 0.3 : 1.5) : t.glow ?? 2.4, down: null, corners: [[0, 0]] });
       }
