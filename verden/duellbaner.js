@@ -2,7 +2,7 @@
 // Hver bane er en ring av rom og ganger med minst to veier ut av alle steder, et høyt sted man kan ta og miste, kasser i passe avstand, og våpen som alltid ligger på samme sted.
 // Alle mål her er i ruter: [24, 4] er ruta, og [23.1, 7.3] er et punkt inne i ei rute.
 import { Bane, CELL, SHIP, SIZE, cellIndex, edgeIndex } from './bane.js';
-import { DUEL_NAME } from './lett.js';
+import { DUEL_BUBBLE, DUEL_NAME } from './lett.js';
 import { Levels, lofts, raise } from './duellhoyder.js';
 import { Paths } from './duellvei.js';
 import { newSeed, same } from './froe.js';
@@ -220,6 +220,7 @@ export const KEYS = ['bunker', ...Object.keys(GROUNDS).filter((key) => !GROUNDS[
 // Banene i en modus. I Sandbox er reglene andre, så der er den vanlige nok.
 export const keysOf = (mode) => (mode === 'duell' ? KEYS : KEYS.filter((key) => !GROUNDS[key].like));
 export const nameOf = (key) => GROUNDS[key].name;
+export const goalOf = (key) => (GROUNDS[key].bubble ? DUEL_BUBBLE.goal : null); // så mange poeng er det til man har vunnet
 
 // Den du valgte sist.
 export function chosen(mode = 'duell') {

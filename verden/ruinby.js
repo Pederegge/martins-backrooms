@@ -391,7 +391,7 @@ export async function build(bane, renderer) {
   for (const t of bane.things) if (t.type === 'portal') group.add(standing([(t.x + 0.5) * CELL, bane.topAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL), (t.y + 0.5) * CELL], LAMP_COLOURS[t.colour].rgb.map((c) => c * 0.4)));
   await foam;
   const sky = skyDome(shared.uNoise);
-  const sea = new Sea(shared.uNoise, { depth: '(11.4 - vP.z) * 0.17', shore: 1 });
+  const sea = new Sea(shared.uNoise, { depth: '(11.4 - vP.z) * 0.17', shore: 1, ends: 30 });
   group.add(sea.mesh);
   const ash = falling(260);
   const puffs = new Puffs(shared.uNoise);

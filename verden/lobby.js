@@ -515,7 +515,7 @@ export class Lobby {
       pen.lineWidth = 3;
       pen.strokeRect(50, y - 58, w - 100, 116);
       write(pen, `0${i + 1}`, 80, y + 3, 40, DIM);
-      write(pen, !here ? 'EMPTY' : i ? room.nameOf(seats[i]).toUpperCase() : 'YOU', 170, y + 3, 56, here ? ON : DIM, { weight: 700 });
+      write(pen, !here ? 'EMPTY' : i ? room.nameOf(seats[i]).toUpperCase() : 'YOU', 170, y + 3, 56, here ? ON : DIM, { weight: 700, room: w - 380 });
       if (here) write(pen, 'ALIVE', w - 80, y + 3, 34, ON, { align: 'right' });
     }
     if (seats.length < 4) write(pen, 'WAITING FOR OTHERS', 50, 890, 34, DIM);

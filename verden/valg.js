@@ -14,7 +14,7 @@ export const OPTIONS = {
   gladiator: [lives(3, 1, 3, 5, 9)],
   duell: [time(240, 120, 240, 480), count('apes', 'OTHER APES', 3, 1, 2, 3)],
   overlev: [lives(5, 3, 5, 8)],
-  kokos: [{ key: 'play', name: 'PLAY', of: ['throw', 'range'], usual: 'throw', say: (v) => ({ throw: 'COCONUTS', range: 'GUN RANGE' })[v] }, time(60, 30, 60, 120), count('apes', 'OTHER APES', 3, 1, 2, 3)],
+  kokos: [{ key: 'play', aside: true, name: 'PLAY', of: ['throw', 'range'], usual: 'throw', say: (v) => ({ throw: 'COCONUTS', range: 'GUN RANGE' })[v] }, time(60, 30, 60, 120), count('apes', 'OTHER APES', 3, 1, 2, 3)],
   ting: [lives(3, 1, 3, 5)],
   monsteret: [count('rounds', 'ROUNDS', 4, 2, 4, 6)],
   uendelig: [time(100, 60, 100, 180), lives(3, 1, 3, 5, 9)],
@@ -59,7 +59,8 @@ export function put(mode, key, value) {
 }
 
 // Teller runden på topplista? Ikke når du har endret noe selv, for da kan ikke poengene sammenlignes. bossjakt15 er rekorden i bossjakt.
+// aside er et valg som ikke gjør runden lettere eller vanskeligere. Skytebanen har ingen poeng, så den spør aldri.
 export function counts(mode) {
   const name = mode.replace(/\d+$/, '');
-  return (OPTIONS[name] ?? []).every((o) => own(name, o.key) === undefined);
+  return (OPTIONS[name] ?? []).every((o) => o.aside || own(name, o.key) === undefined);
 }

@@ -156,6 +156,10 @@ async function reachable(root) {
 
 // Tar knappene trykket helt ut i hjørnene? Dekker din egen kropp bildet, og blir du i runden selv om du går et skritt inn i portalen hjem?
 async function clear(root, dir) {
+  const [starts] = await run(root, [['starter', 'starter.cjs', [], 240]]);
+  const odd = starts.text.match(/^RØDT.*/gm) ?? (/^GRØNT/m.test(starts.text) ? [] : [starts.text.trim().slice(-200)]);
+  for (const line of odd) stop('Starter', line.replace(/^RØDT,? /, '').slice(0, 300));
+  console.log(`Starter: ${odd.length ? 'noen er på feil sted når du kommer en annen vei inn' : 'Mango, Kiki og tingene dine er riktige på alle fem veiene inn'}`);
   const parts = [0, 1, 2, 3];
   const [keys] = await run(root, [['knapper', 'knapper.cjs', [], 240]]);
   const wrong = /^GRØNT/m.test(keys.text) ? [] : keys.text.match(/^RØDT.*/gm) ?? [keys.text.trim().slice(-200)];

@@ -326,7 +326,7 @@ export function update(game, delta, busy = false) {
   // Beskjeden venter til det er stille, så den ikke tar plassen til noe viktig.
   const quiet = !game.trip && !game.travelling && !quest?.finale && !busy && !game.note.visible && !game.feeling?.hunted && !game.scare;
   last.calm = game.trip || game.travelling ? -5 : quiet ? last.calm + delta : Math.min(last.calm, 0); // først det banen selv vil si
-  const beaten = quiet && sums.passed();
+  const beaten = quiet && !KINDS.includes(bane?.key) && sums.passed(); // ikke midt i en runde, for da høres det ut som noen du spiller mot
   if (beaten) news.push({ big: true, text: beaten.ghost ? 'Your best week ever!' : `You passed\n${beaten.name}!` });
   if (!news.length || last.calm < 0.8 || game.quest?.chapter?.story || game.quest?.fight?.headsman?.staged) return; // i starten av historien venter det til dere er i lobbyen
   const { text, big } = news.shift();

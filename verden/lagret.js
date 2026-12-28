@@ -69,7 +69,7 @@ export function readTrip(single = false, store = storeOf(single)) {
   // Midt i arenaen: bølgene som er slått, og om delen etter den siste ligger igjen.
   const f = map === 'arena' && sword?.owned && Number.isInteger(t.fight?.wave) && t.fight.wave > 0 ? t.fight : null;
   const fight = f && { wave: f.wave, owed: f.owed === true };
-  return { map, lives, time, core, fight, sword: sword || null, stage: typeof t.stage === 'string' ? t.stage : null, skills: names(t.skills), waiting: names(t.waiting) };
+  return { map, lives, time, core, fight, sword: sword || null, stage: typeof t.stage === 'string' ? t.stage : null, skills: names(t.skills), waiting: names(t.waiting), keeps: names(t.keeps) };
 }
 
 // Du kom deg hjem. Neste gang begynner spillet forfra.
