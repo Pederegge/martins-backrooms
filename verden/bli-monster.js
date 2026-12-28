@@ -17,7 +17,7 @@ import { ASIDE, MonsterNet, Puppet, figureOf, seenAs } from './monsternett.js';
 import { Badge, COLOURS, MonsterBoard } from './monstertavle.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
 import { chosenBeast, hintOf, met, wishFor } from './figurer.js';
-import { ADMIN } from './familie.js';
+import { staff } from './familie.js';
 import * as ladder from './monsterrekke.js';
 import { nameOf } from './slagene.js';
 import { passes } from '../monstre/blaster.js';
@@ -62,8 +62,8 @@ const SLIT = 0.09;       // sprekken midt i forhenget, som du kan kikke ut gjenn
 const [BRIGHT, DARK] = [1.45, 0.52]; // hvor lyst det er mens alle velger, og i mørket når du gjemmer deg, der 1 er vanlig
 
 const V = (...a) => new THREE.Vector3(...a);
-// Hvilke monstre du kan velge her. Her må admin også låse dem opp, ellers var det ingenting å spille for, men den de har på seg, kan de være.
-const mayBe = (kind) => met(kind) || (ADMIN && kind === chosenBeast());
+// Hvilke monstre du kan velge her. Med bryteren bak speilet på kan du også være det du har på deg.
+const mayBe = (kind) => met(kind) || (staff() && kind === chosenBeast());
 const AFTER = { webbed: ['STUCK!', '#f4f1e6'], slow: ['SLOW!', '#a8e04a'], dizzy: ['DIZZY!', '#ffb84a'] };
 const { clamp, lerp } = THREE.MathUtils;
 
