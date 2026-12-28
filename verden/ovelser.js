@@ -12,8 +12,7 @@ const AFTER = 0.1;             // sekunder etter at du er framme ved løvet, fø
 const PAST = 1;                // meter forbi, så teller det også. Den som løper fra bananen, skal ikke løpe fra vennene sine
 const PASSED = 8;              // men er du alt over stokken, bare så lenge
 const STICK = 9;               // sekunder du ser stikka du går med
-const BIG = 1.4;               // så mye større enn i pausen er arket med knappene
-const STOPS = 1.5;             // så langt fra arket med knappene stopper du
+const ASIDE = [1.45, 0.62];    // så langt til høyre for stien henger arket med knappene, i meter, og så mye er det snudd mot deg
 const AGAIN = 9;               // så ofte kommer beskjeden på nytt
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -106,7 +105,7 @@ export class Lessons {
     this.told = got ? AGAIN - 1.2 : AGAIN;
   }
 
-  // Et ark med alle knappene foran løvet, og hvilken som er pause. Der blir du stående til du har prøvd den, eller en liten stund. Bare første gang.
+  // Et ark med alle knappene ved siden av stien, og hvilken som er pause. Du kan gå rett forbi (Peder 28.12: det sto i veien). Bare første gang.
   board(delta, l) {
     const { game, sheet } = this;
     if (!this.time && kept(PAUSED)) { this.now++; this.told = AGAIN - 1.2; return; }
@@ -117,17 +116,15 @@ export class Lessons {
       this.shifts = game.shifted;
       this.sheet = new KeySheet();
       this.sheet.mesh.material.depthTest = true; // vennene kan gå foran det
-      this.sheet.mesh.position.copy(at);
-      this.sheet.mesh.scale.setScalar(game.inVR ? BIG : 1);
+      this.sheet.mesh.position.copy(at).x += ASIDE[0];
+      this.sheet.mesh.rotation.y = -ASIDE[1];
       this.sheet.mesh.onBeforeRender = (r, s, c, g, material) => { material.opacity = game.light ? 0 : smooth(this.time, 0, 0.5); }; // i pausen henger det et ark til
       this.sheet.show(Boolean(game.inVR));
       this.group.parent.add(this.sheet.mesh);
       game.say(game.inVR ? l.vr : l.screen, 7);
     }
     if (this.time > 2) game.keyshow?.need('y', 'L');
-    const past = l.z + STOPS - game.head.z;
-    if (past > 0) { game.body.position.z += past; game.body.updateMatrixWorld(true); game.head.setFromMatrixPosition(game.camera.matrixWorld); }
-    if (game.shifted === this.shifts && this.time < PATIENCE[this.now]) return;
+    if (game.shifted === this.shifts && this.time < PATIENCE[this.now] && game.head.z > l.z + 0.2) return;
     keep(PAUSED);
     this.clear();
     this.now++;
