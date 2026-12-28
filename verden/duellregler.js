@@ -8,6 +8,8 @@ const NOBODY = { score: 0, bonks: 0, bonked: 0, out: 0, best: 0, gold: 0, fired:
 export const GIVES = { nuts: 'nuts', pines: 'pines', spears: 'spears', bow: 'arrows', bazooka: 'rockets', sword: 'sword', hammer: 'hammer', shield: 'shield', gatling: 'gatling', mines: 'mines', gas: 'gas' };
 const GONE = 9999;  // så lenge er den borte som ikke har flere liv
 const LOUD = ['nøtt', 'granat', 'rakett', 'stor', 'pil', 'mine'];
+// Så hardt slår dette på nært hold. headset er om den som slår, har briller, og flat om den som blir truffet, spiller på skjerm.
+export const strike = (law, how, headset, flat) => ((headset && law.headset[how]) || law.harm[how]) * (headset && flat ? law.headset.flat : 1);
 export const NEAR = ['dask', 'sverd', 'hammer', 'skjold'];
 
 export class Match {

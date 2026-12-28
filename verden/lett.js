@@ -164,6 +164,9 @@ export const DUEL = {
   heal: { after: 6, speed: 0.6 }, bananas: 3,   // så lenge etter et treff du begynner å bli bedre, og hva bananene gir
   safe: 2.6, away: 4.5, quick: 4,                 // urørlig når du kommer inn, borte når du er dunket, og så tett må to dunk være for å telle som to på rad
   harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 4, pil: 3, granat: 4, skjold: 1, gatling: 0.45, mine: 4, gass: 0.45 }, self: 0.5,
+  // Et sverd i brillene svinges mye fortere enn ett på skjerm, så der trengs det tre slag og ikke to. flat er hvor mye av et slag fra noen med briller en på skjerm kjenner.
+  // slash er sekunder mellom to sverdhugg på den samme, og guard er hvor ofte sverdet tar imot et slag av seg selv på skjerm.
+  headset: { sverd: 1.35, flat: 0.75 }, slash: 0.55, guard: 1.5,
   stink: 0.7,                                     // sekunder mellom hver gang stanken svir
   rounds: { start: 24, box: 20, most: 40, heavy: 3 },
   // Det du bærer i tillegg til pistolen: hva du begynner med, hva du får når du finner det, og det meste du kan ha.

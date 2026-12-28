@@ -60,7 +60,8 @@ export function bake({ position: p, normal: n, tint }, light) {
 // Loftene står på stolper, og under dem er det litt mørkere. steel er for romskipet, og flat er sant der gulvet er flatt.
 export function decking(decks, fences, light, map, slopes = [], lofts = null, { steel = false, flat = false } = {}) {
   const pile = new Pile();
-  const [wood, beam, edge] = steel ? [[0.62, 0.76, 0.86], [0.36, 0.44, 0.52], [1.25, 0.8, 0.2]] : [[1.05, 0.9, 0.66], [0.62, 0.5, 0.36], [0.45, 1.05, 0.8]];
+  const grab = [2.3, 1.35, 0.12]; // gult er det man kan ta tak i og klatre på, og bare det
+  const [wood, beam, edge] = steel ? [[0.62, 0.76, 0.86], [0.36, 0.44, 0.52], [0.3, 0.85, 1.05]] : [[1.05, 0.9, 0.66], [0.62, 0.5, 0.36], [0.45, 1.05, 0.8]];
   for (const l of lofts?.list ?? []) {
     for (const i of l.cells) {
       const [x, y] = [i % 32, Math.floor(i / 32)];
@@ -94,9 +95,9 @@ export function decking(decks, fences, light, map, slopes = [], lofts = null, { 
     }
   }
   // Rekkverket: tett nederst, så man kan gjemme seg bak det, og en malt planke øverst.
-  for (const { x, z, wide, deep, high, low = 0 } of fences) {
+  for (const { x, z, wide, deep, high, low = 0, hold } of fences) {
     pile.box([x, (high + low) / 2, z], [wide - 0.04, high - low - 0.06, deep - 0.04], { tint: beam, scale: 0.5, under: false });
-    pile.box([x, high - 0.045, z], [wide, 0.09, deep], { tint: edge, scale: 0.5 });
+    pile.box([x, high - 0.045, z], [wide + (hold ? 0.03 : 0), hold ? 0.14 : 0.09, deep + (hold ? 0.03 : 0)], { tint: hold ? grab : edge, scale: 0.5 });
   }
   // Plankebruer mellom to høyder, langs x.
   for (const { x0, x1, z0, z1, h0, h1 } of slopes) {
@@ -124,7 +125,7 @@ export function crates(spots, light, map) {
     const rot = M().makeRotationY(turn);
     const at = (a, b, c) => V(a, b, c).applyMatrix4(rot).add(V(x, low, z)).toArray();
     const wood = [[1.05, 0.9, 0.66], [0.95, 0.85, 0.7], [1.15, 0.92, 0.6]][i % 3];
-    const edge = i % 2 ? [1.7, 0.55, 0.2] : [0.45, 1.05, 0.8]; // malte kanter, så de er lette å se
+    const edge = i % 2 ? [0.3, 0.62, 1.15] : [0.45, 1.05, 0.8]; // malte kanter, så de er lette å se
     const w = wide - 0.06;
     pile.box(at(0, high / 2, 0), [w, high - 0.04, w], { turn: rot, tint: wood, scale: 0.55, under: false });
     for (const a of [-1, 1]) for (const b of [-1, 1]) {

@@ -425,7 +425,7 @@ export async function build(which, { onward = false } = {}) {
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
   // Tau å svinge i. De får ikke stå der noen kommer inn, eller oppå noe man skal ta.
   const ropes = it.own ? [] : swings(bane, {
-    ship: g.ship, land, sky: g.from === 'arena', near: lists.places, start: [g.start, g.sign, g.home].map(at),
+    ship: g.ship, land, sky: g.from === 'arena', vines: key === 'jungelen', near: lists.places, start: [g.start, g.sign, g.home].map(at),
     avoid: [...pickups, ...lists.doors, ...lists.golden, ...bane.things.filter((t) => t.type === 'portal').map((t) => at([t.x, t.y])), ...up.list.flatMap((l) => l.ramps.map((r) => at([r.x - r.dx, r.y - r.dy]))), ...decks.flatMap((d) => d.ramps.map((r) => at(r)))],
   });
   bane.furniture.add(legsOf(ropes));
