@@ -147,9 +147,16 @@ class Anchor {
     this.way = this.path(this.floor).normalize();
     this.chain.quaternion.setFromUnitVectors(up, this.way);
     group.add(this.root, this.chain);
+    this.root.visible = this.chain.visible = false; // til det gløder, tegnes alle de kalde festene i ett, se Offering
     this.box = { x, z, turn: 0, wide: POST, deep: POST, high: 1.2, slim: true };
     game.bane.furniture?.add([this.box]);
     this.target = { position: V(x, this.floor + 0.7, z), radius: 0.5, hit: (force = 1) => this.hurt(force) };
+  }
+
+  // Festet og kjettingen slik de står, til å slå sammen med de andre.
+  get still() {
+    this.chain.updateMatrix();
+    return [block().translate(this.x, this.floor, this.z), this.chain.geometry.clone().applyMatrix4(this.chain.matrix)];
   }
 
   // Fra hjulet og ned til øyet på festet, når foten av det er i høyden y.
@@ -160,7 +167,7 @@ class Anchor {
   // Sprekkene begynner å gløde. Fra nå av kan det knuses.
   light() {
     Object.assign(this, { state: 'oppe', time: 0 });
-    this.halo.visible = true;
+    this.root.visible = this.chain.visible = this.halo.visible = true;
     this.game.targets?.push(this.target);
     this.game.sound.from('metall', [this.x, this.floor + 0.6, this.z], { level: 1.3, rate: 0.6, reach: 9 });
     this.game.spark?.(V(this.x, this.floor + 0.7, this.z), 30);
@@ -310,6 +317,9 @@ export class Offering {
     this.group.add(this.cage, this.lines, this.stem);
     this.anchors = AROUND.map((a) => new Anchor(this, a, iron));
     this.anchors.forEach((a, i) => { a.broke = () => this.drop(); if (i < cut) a.skip(); });
+    this.cold = new THREE.Mesh(look.join(this.anchors.filter((a) => a.state === 'kald').flatMap((a) => a.still)), iron);
+    this.cold.frustumCulled = false;
+    this.group.add(this.cold);
     if (out) this.raise();
     this.coconut = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 9), look.prop('#5b4128', { light: [0.6, 0.5, 0.4], shine: 0.2 }));
     this.coconut.visible = false;
@@ -357,6 +367,7 @@ export class Offering {
   // Festene gløder, og kan knuses.
   raise() {
     this.phase = 'fester';
+    this.cold.visible = false;
     for (const a of this.anchors) if (a.state === 'kald') a.light();
     this.game.shudder?.(0.6, 500);
     this.say = 2.4; // når bølgen er ropt opp
@@ -370,7 +381,7 @@ export class Offering {
     this.noise('sjimp-skrik', this.cage.position, { level: 1.6, rate: 1.15, reach: 12 });
     const left = this.anchors.length - this.cut;
     if (left) { game.say(left === 2 ? '2 chains left!' : '1 chain left!', 2.5); return; }
-    Object.assign(this, { phase: 'faller', held: 0 });
+    Object.assign(this, { phase: 'faller', held: 0, say: 0 });
   }
 
   update(delta) {

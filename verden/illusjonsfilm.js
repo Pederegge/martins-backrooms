@@ -93,7 +93,7 @@ const SHOTS = [
       h.chimp.z = h.z + back;
       h.pose(delta, { high: breathe(t, i), moving: back > 0 && back < 0.5, mood: name === 'bo' && t > 3 ? 'brave' : 'horror', hands: name === 'bo' && t > 3 ? { L: h.at(0.62, 0.7, 0.2), R: h.at(-0.62, 0.7, 0.2) } : null });
     });
-    if (f.at(4)) { f.hear('sjimp-rop', f.all.bo?.chimp ?? HERE, 1.4, 9); f.think('“RUN! To the ship!”', 2); }
+    if (f.at(4)) { f.hear('sjimp-rop', f.all.bo?.chimp ?? HERE, 1.4, 9); f.think('“RUN! Follow me!”', 2); }
   } },
   // En hånd, og så ingenting.
   { long: 3, go(f) {
