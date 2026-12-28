@@ -7,9 +7,9 @@ import { pick } from './smaatt.js';
 
 const NAMES = ['bo', 'kiki', 'pip']; // samme nummer som i FRIENDS i apeliv.js
 const LINES = {
-  pip: { hei: ['Hey! Over here!', 'Wait for me!'], jubel: ['We did it!', 'Ha! It worked!'], kom: ['Come on, come on!', 'This way!'], undring: ['Whoa. Look at that.'], redd: ['What was that?', 'Oh no, oh no!'], hjelp: ['Help!'] },
-  bo: { hei: ['Hey, little buddy.'], jubel: ['Too easy!', 'Good job!'], kom: ['This way.', 'Up you go!'], undring: ['Wow. That is big.'], redd: ['Get behind me!'], hjelp: ['Let go of me!'] },
-  kiki: { hei: ['There you are!'], jubel: ['Again! Again!', 'Did you see that?'], kom: ['Catch me!', 'Come on, jump!'], undring: ['So pretty.'], redd: ['I do not like this.'], hjelp: ['Do not let go!'] },
+  pip: { hei: ['Shh. I have a plan.', 'Hey! Over here!'], jubel: ['I am a genius!', 'Ha! It worked!'], kom: ['This way! Trust me.', 'Come on, come on!'], undring: ['Whoa. I want one.'], redd: ['What was that?', 'That was NOT me!'], hjelp: ['Help!'] },
+  bo: { hei: ['Hey, Ace.'], jubel: ['Too easy!', 'Is that all?'], kom: ['This way.', 'Try to keep up.'], undring: ['Huh. Big.'], redd: ['Get behind me!'], hjelp: ['Let go of me!'] },
+  kiki: { hei: ['Did you miss me?'], jubel: ['Beat that!', 'Did you see that?'], kom: ['Catch me, slowpoke!', 'Scared to jump?'], undring: ['Okay. That is pretty.'], redd: ['I do not like this.'], hjelp: ['Do not let go!'] },
   deg: { jubel: ['Woo hoo!'], undring: ['Wow!'], redd: ['No, no, no!'], hjelp: ['Kiki!'] },
 };
 // Melodien i halvtoner, og hvor lang tid hver stavelse får.
@@ -30,7 +30,9 @@ let last = -99;
 export const nameOf = (id) => NAMES[id];
 
 // Henter lydene, så de kommer med en gang.
-export function readyVoices(game) { game.sound?.prepare(FILE, SCREAM, ...['pip', 'bo', 'kiki', 'deg', 'mango'].flatMap((w) => [`venn-${w}-latter1`, `venn-${w}-latter2`])); }
+// Lydfila med latteren til en venn, nummer 1 eller 2. Bo ler «ho ho ho» med sine egne stavelser, for den første latteren hans var ekkel (Peder 28.12).
+export const laughFile = (who, n = 1) => `venn-${who}-latter${who === 'bo' ? n + 2 : n}`;
+export function readyVoices(game) { game.sound?.prepare(FILE, SCREAM, ...['pip', 'bo', 'kiki', 'deg', 'mango'].flatMap((w) => [laughFile(w), laughFile(w, 2)])); }
 
 // Er det plass til at den sier noe nå?
 function turn(sound, who, always) {
@@ -45,7 +47,7 @@ function turn(sound, who, always) {
 
 function laugh(sound, who, at) {
   if (!turn(sound, who)) return false;
-  sound.from(`venn-${who}-latter${1 + Math.floor(Math.random() * 2)}`, at, { level: LEVEL[who], rate: 0.97 + 0.06 * Math.random(), reach: who === 'deg' || who === 'mango' ? 2 : 5 });
+  sound.from(laughFile(who, 1 + Math.floor(Math.random() * 2)), at, { level: LEVEL[who], rate: 0.97 + 0.06 * Math.random(), reach: who === 'deg' || who === 'mango' ? 2 : 5 });
   return true;
 }
 

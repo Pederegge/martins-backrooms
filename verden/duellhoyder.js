@@ -13,7 +13,7 @@ const BODY = 1.0;            // så høy er en ape
 const EDGE = 0.16;
 const THIN = 0.2;
 const CRAWL = 1.2;           // er det lavere enn dette fra bakken til loftet, er det tett under. Ellers gikk hodet opp gjennom gulvet
-const ROOF = 0.45;           // så langt over veggene kommer hodet når du hopper på et loft
+const ROOF = 1.05;           // så langt over der rommene slutter kan hodet være. Det er plass til et ordentlig hopp på et loft, og veggene går høyere enn dette
 const WAYS = { n: [0, -1], ø: [1, 0], s: [0, 1], v: [-1, 0] };
 
 // Møblene, kassene og rekkverket, med hensyn til hvilket nivå du er på. lift er undersiden av det som henger i lufta.

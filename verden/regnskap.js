@@ -22,8 +22,6 @@ const [POUR, STEP, STAYS] = [1.3, 0.8, 5];         // sekunder poengene renner o
 const TICK = 0.07;                      // sekunder mellom hvert klakk
 const [GOLD, CREAM, LEAF, SHADE] = ['#ffd35c', '#fff4d6', '#8be07a', '#0c1a10'];
 const ORDER = ALL.filter((key) => key !== 'storm'); // stormen er andre halvdel av ruinbyen, og har ikke noe eget regnskap
-// Vennen du finner på hver av disse banene. Du kommer ikke videre uten.
-const FOUND = { oya: 'Pip', kopiene: 'Bo', arena: 'Kiki' };
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19]; // trinnene i melodien, i halvtoner
 
 const clamp = THREE.MathUtils.clamp;
@@ -52,11 +50,9 @@ export function linesOf({ from, points, nuggets, done = 0, time }) {
   const from2 = Object.keys(SECRETS).filter((key) => SECRETS[key].from === from && NUGGETS[key] && foundIn(key));
   const places = [from, ...from2].filter((key) => NUGGETS[key]);
   const gold = nuggets * EXTRAS.nugget;
-  const friends = Object.entries(FOUND).filter(([key]) => ORDER.indexOf(key) <= ORDER.indexOf(from));
   const lines = [];
   if (places.length) lines.push({ name: 'GOLD NUGGETS', count: places.reduce((n, key) => n + foundIn(key), 0), of: places.reduce((n, key) => n + NUGGETS[key], 0), gives: gold });
   lines.push({ name: 'TIME', count: Math.floor(time), clock: true });
-  lines.push({ name: FOUND[from] ? `${FOUND[from].toUpperCase()} FOUND! FRIENDS` : 'FRIENDS FOUND', count: friends.length, of: Object.keys(FOUND).length, glad: Boolean(FOUND[from]) });
   if (done > 0) lines.push({ name: 'LEVEL DONE', count: done, plus: true }); // like mye på hver bane, og mer på de høyere gradene
   const rest = points - done - (places.length ? gold : 0);
   if (rest > 0) lines.push({ name: 'BATTLES AND MORE', count: rest, plus: true });
@@ -145,9 +141,7 @@ export class Tally {
     const i = Math.floor(at);
     if (i >= 0 && i < lines.length && at - i < COUNTS / APART && lines[i].count > 1 && this.ticked <= 0) { this.ticked = TICK; knock(sound, SCALE[i] + 12, 0.05, 0.05); }
     if (this.heard < lines.length && at > this.heard + COUNTS / APART) {
-      const { glad } = lines[this.heard];
       knock(sound, SCALE[this.heard], 0.16, 0.4);
-      if (glad) { knock(sound, 12, 0.14, 0.5, 0.12); knock(sound, 16, 0.14, 0.6, 0.24); sound?.once('sjimp-glad'); }
       this.heard++;
     }
     if (time > this.pours && time < this.pours + POUR && this.sum.points > 0 && this.ticked <= 0) {
@@ -191,7 +185,7 @@ export class Tally {
       if (t <= 0) return;
       const y = 236 + i * (lines.length > 4 ? 62 : 74);
       const n = Math.round(line.count * smooth(clamp(t, 0, 1)));
-      this.words(line.name, 70, y, 46, line.glad ? LEAF : CREAM, 'left', 510);
+      this.words(line.name, 70, y, 46, CREAM, 'left', 510);
       const gives = line.gives > 0;
       const value = line.clock ? clock(n) : line.of ? `${n} / ${line.of}` : `+${n}`;
       const swell = 1 + 0.25 * Math.max(0, 1 - Math.abs(t - 1) * 4);

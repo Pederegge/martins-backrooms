@@ -197,8 +197,8 @@ export class Wilderness extends Secret {
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 
-  // Slår du på gongen etter historien, er det vennene du skal se på, så Mango er ikke med. I åpningen er den det heller ikke.
-  get alone() { return Boolean(this.story?.summit?.again); }
+  // Slår du på gongen etter historien, er det vennene du skal se på, så Mango er ikke med.
+  get alone() { return Boolean(this.story?.again); }
 
   // Her bygges det ikke: på toppen, og mens historien begynner.
   get busy() { return this.top.open || Boolean(this.story); }
