@@ -11,7 +11,8 @@ import { ToyNet } from './lekenett.js';
 import { bonus, did } from './oppgaver.js';
 import { BLOCKS } from './sofakrok.js';
 import { DIM, ON, blank, write } from './teknikk.js';
-import { HALL, OPENING, WARDROBE } from './plantegning.js';
+import { STAGE } from './butikk.js';
+import { SHOP as STORE, HALL, OPENING, WARDROBE } from './plantegning.js';
 
 // Hele lobbyen med portalhallen og garderoben. Veggene inne i dette er i SOLID.
 const ROOM = { min: new THREE.Vector3(-2.96, 0, WARDROBE.z[0] + 0.1), max: new THREE.Vector3(HALL.x[1] - 0.04, 2.25, HALL.z[1] - 0.05) };
@@ -98,7 +99,7 @@ export class Toys {
     this.boxes = [
       block(0, 0.42, table, 0.75, 0.05, 1.5), block(-0.78, 0.13, table, 0.2, 0.13, 1), block(0.78, 0.13, table, 0.2, 0.13, 1),
       block(4.7, 1.05, 11.1, 0.28, 1.05, 0.38),
-      block(-2.7, 0.6, 7.5, 0.3, 0.6, 0.78), block(-2.7, 0.7, 5.3, 0.25, 0.7, 0.5), ...BLOCKS.map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)), block(-2.7, 1.05, 8.75, 0.28, 1.05, 0.38),
+      block(STORE.x + 0.45, 0.6, STORE.z - STAGE.x, 0.45, 0.6, STAGE.wide / 2), ...BLOCKS.map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)), block(-2.7, 1.05, 8.75, 0.28, 1.05, 0.38),
       block(2, 1.07, 11.95, 0.95, 1.07, 0.05), ...SHOP.map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)), block(4.93, HOOP.y + 0.3, HOOP.z, 0.05, 0.36, 0.5),
       ...[-1, 1].map((s) => block(CRATE.x + s * CW, CH / 2, CRATE.z, 0.02, CH / 2, CD)), ...[-1, 1].map((s) => block(CRATE.x, CH / 2, CRATE.z + s * CD, CW, CH / 2, 0.02)), block(CRATE.x, FLOOR / 2, CRATE.z, CW, FLOOR / 2, CD),
     ];

@@ -46,6 +46,8 @@ export class Room {
     }
     const card = quest?.outfit?.round?.sight; // poengene for runden, se rundetavle.js
     if (card) list.push(this.seen(...card));
+    const desk = quest?.lobby?.shop?.sight; // pulten i butikken
+    if (desk) list.push(this.seen(...desk));
     for (const at of game.keyshow?.places() ?? []) list.push(this.seen(at, 0.09, 0.14));
     return list.filter(Boolean);
   }
