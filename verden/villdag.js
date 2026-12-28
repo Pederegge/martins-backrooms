@@ -24,6 +24,7 @@ import { ROPES as HIGH } from './toppkart.js';
 import * as FERD from './villferd.js';
 import { Plunge } from './villstup.js';
 import { Rides } from './rutsje.js';
+import { Swingway } from './svingtur.js';
 import { Gathering, Stuff } from './villsanking.js';
 import { Plank } from './villskilt.js';
 import { giveBack, isMode, setAside } from './moduser.js';
@@ -81,7 +82,7 @@ export class Wilderness extends Secret {
     this.race = new Race(this);
     this.plunge = new Plunge(this);
     if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group, bane); // bare i jungelen selv, ikke i modusene som spilles her
-    if (bane.race && !first) this.rides = new Rides(this);
+    if (bane.race && !first) { this.rides = new Rides(this); this.swingway = new Swingway(this); }
     if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this) });
     this.plank = new Plank(this.game, this.top.both);
     if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
@@ -235,6 +236,7 @@ export class Wilderness extends Secret {
     this.life?.update(delta);
     if (!this.story?.flight) this.plunge.update(delta);
     this.rides?.update(delta);
+    this.swingway?.update(delta);
     if (this.story) { // bygging og leker venter til historien har begynt
       if (!this.top.open) { this.bounce.update(delta); this.night.update(delta); this.critters.update(delta); }
       this.story.update(delta);
