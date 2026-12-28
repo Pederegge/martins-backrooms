@@ -41,6 +41,7 @@ const REST = 1.1;       // sekunder før du kan bruke dem igjen
 const REACHES = 1.6;    // sagen er lang, så den når lenger
 const CLOSE = 0.9;      // så nær må du være når du stormer eller sager
 const CEILING = 6;      // høyere over bakken enn dette løfter ikke vingene deg
+const STOOPS = 1;           // så mye brattere enn du ser kan et skudd fra et høyt monster gå, i radianer
 const SQUEEZE = 1.4;    // så lenge klemmer bamsen før det knuses
 const ARMS = 0.75;      // og så langt foran deg holder den det
 
@@ -144,8 +145,25 @@ export class BeastPowers {
     for (let i = 0; i < fan; i++) {
       way.copy(forward).applyAxisAngle(UP, (i - (fan - 1) / 2) * 0.22);
       at.copy(head).addScaledVector(way, 0.3).setY(head.y - 0.08);
+      if (game.lift) this.stoop(way, at);
       game.blaster.send(at, way, true, 8, 0.13, 0, { load });
     }
+  }
+
+  // Ser du ut av øynene til et høyt monster, går et skudd rett fram over hodet på apene. Er det noen rett foran deg, går det ned til dem.
+  stoop(aim, from) {
+    let best = null;
+    for (const { at: goal, hidden } of this.preys()) {
+      if (hidden) continue; // da ville skuddet røpet hvor den er
+      gap.copy(goal).sub(from);
+      const far = Math.hypot(gap.x, gap.z);
+      const beside = Math.abs(gap.x * aim.z - gap.z * aim.x);
+      if (far > 12 || gap.x * aim.x + gap.z * aim.z <= 0 || beside > 0.4 + 0.08 * far || Math.abs(Math.atan2(gap.y, far) - Math.asin(aim.y)) > STOOPS || (best && best.far < far)) continue;
+      best = { far, y: gap.y };
+    }
+    if (!best) return;
+    const flat = Math.hypot(aim.x, aim.z) || 1;
+    aim.set((aim.x / flat) * best.far, best.y, (aim.z / flat) * best.far).normalize();
   }
 
   fling(ahead, up) {

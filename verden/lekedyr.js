@@ -45,9 +45,9 @@ export class Beasts {
   add(kind) {
     const { net } = this.range;
     if (this.list.length >= MOST) return false;
-    const { head, bane } = this.range.game;
+    const { level, bane } = this.range.game;
     const at = { ...this.range.spotAhead(4.5) };
-    at.y ??= bane.floorFor(at.x, at.z, head.y - 0.45); // der du står, oppe på loftet eller nede
+    at.y ??= bane.floorFor(at.x, at.z, level - 0.45); // der du står, oppe på loftet eller nede
     if (!net.leads) net.tell('dyr', { k: kind, x: short(at.x), y: short(at.y), z: short(at.z) }, net.boss);
     else this.rise(kind, at);
     return true;

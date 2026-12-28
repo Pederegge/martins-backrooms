@@ -36,7 +36,7 @@ class Pal {
     guest.ghost = (p?.down ?? 0) > 0;
     const { head } = guest;
     if (guest.shown && delta > 0) this.speed.lerp(V(head.x - this.at.x, 0, head.z - this.at.z).divideScalar(delta).clampLength(0, 5), Math.min(1, delta * 6));
-    this.at = { x: head.x, y: head.y - 0.75, z: head.z };
+    this.at = { x: head.x, y: guest.beast?.on ? Math.min(head.y - 0.75, guest.floor ?? Infinity) : head.y - 0.75, z: head.z };
     this.chest = V(head.x, head.y - 0.22, head.z);
     if (net.range.law.bubble) this.stand(guest);
   }
@@ -45,7 +45,7 @@ class Pal {
   stand({ beast, body, head }) {
     const { game } = this.net.range;
     if (beast) {
-      const high = Math.max(0.6, head.y - game.baseAt(head.x, head.z)) + 0.12;
+      const high = Math.max(0.6, head.y - game.floorAt(head.x, head.z)) + 0.12;
       beast.natural ??= beast.tall / beast.size;
       beast.size = Math.min(1, high / beast.natural);
       beast.tall = beast.natural * beast.size;
