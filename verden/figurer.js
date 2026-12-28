@@ -51,7 +51,7 @@ export const FIGURES = [
   ...[...APES, ...PALS].map((id) => ({ id, name: NAMES[id], side: 'good', pal: PALS.includes(id) })),
   ...MONSTERS.map(([id, name]) => ({ id, name, side: 'bad' })),
 ];
-const figureOf = (id) => FIGURES.find((f) => f.id === id);
+export const figureOf = (id) => FIGURES.find((f) => f.id === id);
 
 // Stedene der du kan være noen andre enn apen din. bad er monstrene som er med, og uten den er alle med.
 // I Gun Ape PvP er det et lite knippe, så det er lett å se hvem som er hvem. Be the monster har sin egen tavle, og i garderoben kan du prøve dem.

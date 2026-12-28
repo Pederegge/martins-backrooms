@@ -1,10 +1,16 @@
-// Lager monstre/figurer/venneaper.webp, ansiktene til Kiki, Bo og Pip på veggen ved speilet. Kjøres når en av de tre kroppene er endret.
-// node verden/verktoy/venneaper.cjs   (trenger playwright)
+// Lager monstre/figurer/venneaper.webp, ansiktene til Kiki, Bo og Pip på veggen ved speilet, og motaper.webp, ansiktene til de datastyrte apene på tavlene i modusene (MATES i tavlestil.js).
+// Kjøres når en av kroppene er endret.
+// node verden/verktoy/venneaper.cjs [venneaper|motaper]   (trenger playwright)
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '../..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
-const FACES = [['kiki', [0.72, 1.85, 0.77]], ['bo', [0.72, 1.7, 0.78]], ['pip', [0.72, 1.85, 0.77]]]; // [midten i høyden, avstanden, høyden på kameraet]
+// [midten i høyden, avstanden, høyden på kameraet]
+const SHEETS = {
+  venneaper: [['kiki', [0.72, 1.85, 0.77]], ['bo', [0.72, 1.7, 0.78]], ['pip', [0.72, 1.85, 0.77]]],
+  motaper: ['gibbon', 'orang', 'brole', 'tamarin', 'mandrill', 'saki'].map((ape) => [ape, [0.74, 1.8, 0.78]]),
+};
+const only = process.argv[2]; // navnet på det ene arket, eller begge
 
 (async () => {
   const server = http.createServer((q, r) => {
@@ -17,7 +23,9 @@ const FACES = [['kiki', [0.72, 1.85, 0.77]], ['bo', [0.72, 1.7, 0.78]], ['pip', 
   page.on('pageerror', (e) => console.log(e.message));
   await page.goto(`http://localhost:${server.address().port}/verden/verktoy/drakter.html`);
   await page.waitForFunction(() => window.ready);
-  const url = await page.evaluate(async (FACES) => {
+  for (const [sheet, FACES] of Object.entries(SHEETS)) {
+    if (only && only !== sheet) continue;
+    const url = await page.evaluate(async (FACES) => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 256 * FACES.length, height: 256 });
     const pen = canvas.getContext('2d');
     for (const [i, [ape, view]] of FACES.entries()) {
@@ -28,7 +36,8 @@ const FACES = [['kiki', [0.72, 1.85, 0.77]], ['bo', [0.72, 1.7, 0.78]], ['pip', 
     }
     return canvas.toDataURL('image/webp', 0.9);
   }, FACES);
-  fs.writeFileSync(path.join(ROOT, 'monstre/figurer/venneaper.webp'), Buffer.from(url.split(',')[1], 'base64'));
+    fs.writeFileSync(path.join(ROOT, `monstre/figurer/${sheet}.webp`), Buffer.from(url.split(',')[1], 'base64'));
+  }
   await browser.close();
   server.close();
 })();

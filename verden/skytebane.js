@@ -10,6 +10,7 @@ import { GOLD, Pickups, Sign, lightAt, lit } from './duellting.js';
 import { DUEL as D } from './lett.js';
 import { Pile } from './ruinlys.js';
 import { Endless, SandNet } from './sandkasse.js';
+import * as style from './tavlestil.js';
 import { DIM, ON, write } from './teknikk.js';
 import { put } from './valg.js';
 
@@ -329,11 +330,12 @@ export class Range extends Duel {
 export class RangeSign extends Sign {
   constructor(group, at, eye) {
     super(group, { size: [1.9, 1.07], dots: [1024, 576] });
-    const pen = this.frame();
-    write(pen, 'GUN RANGE', 512, 170, 160, GOLD, { align: 'center', weight: 900 });
-    write(pen, 'TRY ALL THE WEAPONS', 512, 310, 66, ON, { align: 'center', weight: 800 });
-    write(pen, 'HIT ME TO GO', 512, 440, 66, '#7fd8ff', { align: 'center', weight: 800 });
-    this.map.needsUpdate = true;
+    this.paint((pen) => {
+      style.headline(pen, 'GUN RANGE', 512, 140, 150, style.SUN, { room: 940 });
+      style.write(pen, 'TRY ALL THE WEAPONS', 512, 276, 60, style.ICE, { align: 'center', room: 940 });
+      style.button(pen, 'HIT ME TO GO', 172, 376, 680, 112);
+      return true;
+    });
     this.put(at, eye);
     this.radius = 0.8;
   }

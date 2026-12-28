@@ -6,7 +6,8 @@ import { named } from './handkontroll.js';
 import { DUEL, DUEL_NAME } from './lett.js';
 import { whole } from './maskingevaer.js';
 import { Pile } from './ruinlys.js';
-import { DIM, ON, blank, write } from './teknikk.js';
+import * as style from './tavlestil.js';
+import { blank, write } from './teknikk.js';
 import { goldNut, nut } from './kokos.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -569,17 +570,10 @@ export class Sting {
 
 // --- Skiltet ---
 
-// Skiltet du skyter på for å begynne. Etter runden viser det tabellen og prisene.
+// Skiltet du skyter på for å begynne. Etter runden viser det tabellen og prisene. Utseendet kommer fra tavlestil.js.
 export class Sign {
-  constructor(group, { size = [2.3, 1.29], dots = [1024, 576] } = {}) {
-    const canvas = Object.assign(document.createElement('canvas'), { width: dots[0], height: dots[1] });
-    this.map = new THREE.CanvasTexture(canvas);
-    this.map.colorSpace = THREE.SRGBColorSpace;
-    this.map.anisotropy = 4;
-    this.pen = canvas.getContext('2d');
-    this.root = new THREE.Group();
-    const [w, h] = size;
-    this.root.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, h + 0.1, 0.06).translate(0, 0, -0.036), new THREE.MeshBasicMaterial({ color: '#8a5f12' })), new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.map })));
+  constructor(group, { size = [2.3, 1.29], dots = [1024, 576], tone = style.SUN } = {}) {
+    Object.assign(this, style.mounted(size, dots, tone), { dots, tone, wait: 0 });
     group.add(this.root);
     Object.assign(this, { shown: 1, want: 1, hit: 0, time: 0, position: V(0, 1.25, 0), radius: 0.75 });
   }
@@ -601,60 +595,98 @@ export class Sign {
     this.root.position.copy(this.position).y += 0.03 * Math.sin(this.time * 1.6) + 1.6 * (1 - k);
     this.root.scale.setScalar(Math.max(0.01, k));
     this.root.rotation.x = -0.3 * this.hit * Math.cos(this.time * 24);
+    // Bildene av figurene var ikke kommet, så det males på nytt til de er det.
+    if (this.late && (this.wait -= delta) < 0) this.late();
   }
 
-  frame() {
-    blank(this.pen, 1024, 576, '255, 201, 77');
-    return this.pen;
+  // Maler med draw, som svarer nei så lenge et bilde mangler.
+  paint(draw) {
+    const go = () => {
+      style.backdrop(this.pen, ...this.dots, this.tone);
+      this.late = draw(this.pen) ? null : go;
+      this.wait = 0.4;
+      this.map.needsUpdate = true;
+    };
+    go();
   }
 
-  // Før den første runden.
-  welcome(best, leader, vr, goal) {
-    const pen = this.frame();
-    write(pen, DUEL_NAME.toUpperCase(), 512, 118, 132, GOLD, { align: 'center', weight: 900 });
-    write(pen, 'EVERY APE FOR ITSELF', 512, 224, 48, DIM, { align: 'center', weight: 700 });
-    write(pen, vr ? 'SHOOT ME TO START' : `${named('CLICK')}: START`, 512, 346, 82, ON, { align: 'center', weight: 900 });
-    write(pen, vr ? 'LEFT TRIGGER   HOLD FOR A BIG SHOT' : `${named('CLICK')} SHOOTS   HOLD FOR A BIG SHOT`, 512, 434, 38, '#7fd8ff', { align: 'center', weight: 700 });
-    write(pen, goal ? `FIRST TO ${goal} POINTS WINS` : leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST POINTS WINS', 512, 524, 42, GOLD, { align: 'center', weight: 700, room: 980 });
-    this.map.needsUpdate = true;
+  // Før den første runden. crew er alle som er med: { figure, tone, name, you }.
+  welcome(best, leader, vr, goal, crew = []) {
+    this.paint((pen) => {
+      style.headline(pen, DUEL_NAME.toUpperCase(), 512, 84, 118, style.SUN, { room: 940 });
+      const wide = style.write(pen, 'EVERY APE FOR ITSELF', 512, 166, 34, style.SOFT, { align: 'center' });
+      pen.fillStyle = style.SOFT;
+      for (const s of [-1, 1]) pen.fillRect(512 + s * (wide / 2 + 85) - 60, 164, 120, 3);
+      const step = Math.min(164, 940 / Math.max(1, crew.length));
+      const size = step - 42;
+      const all = crew.map((c, i) => {
+        const x = 512 + (i - (crew.length - 1) / 2) * step;
+        style.write(pen, c.you ? 'YOU' : c.name.toUpperCase(), x, 208 + size + 20, 26, c.you ? style.LEAF : style.PALE, { align: 'center', room: step - 10 });
+        return style.portrait(pen, c.figure, x - size / 2, 204, size, c.tone, { lit: c.you });
+      });
+      style.button(pen, vr ? 'SHOOT ME TO START' : `${named('CLICK')} TO START`, 152, 370, 720, 98);
+      const right = goal ? `FIRST TO ${goal} WINS` : leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST POINTS WINS';
+      style.chip(pen, vr ? 'HOLD THE TRIGGER: BIG SHOT' : `HOLD ${named('CLICK')}: BIG SHOT`, 36, 526, 30, style.ICE, { align: 'left', room: 520 });
+      style.chip(pen, right, 988, 526, 30, style.SUN, { align: 'right', room: 420 });
+      return all.every(Boolean);
+    });
   }
 
   // Dere er flere, og en av dere er klar. me er om du er det, names de som er klare når du ikke er det, og ellers dem vi venter på.
   gather({ left, me, names }, vr) {
-    const pen = this.frame();
-    const who = names.join(' AND ').toUpperCase();
-    write(pen, me ? 'YOU ARE READY' : `${who || 'YOUR FRIEND'} ${names.length > 1 ? 'ARE' : 'IS'} READY`, 512, 100, 66, me ? ON : GOLD, { align: 'center', weight: 900, room: 960 });
-    write(pen, String(left), 512, 272, 210, GOLD, { align: 'center', weight: 900 });
-    write(pen, me ? (who ? `WAITING FOR ${who}` : 'HERE WE GO') : vr ? 'SHOOT ME: READY' : `${named('CLICK')}: READY`, 512, 440, me ? 58 : 82, me ? '#7fd8ff' : ON, { align: 'center', weight: 900, room: 960 });
-    write(pen, 'PICK WHO YOU ARE', 512, 526, 40, DIM, { align: 'center', weight: 700 });
-    this.map.needsUpdate = true;
+    this.paint((pen) => {
+      const who = names.join(' AND ').toUpperCase();
+      style.headline(pen, me ? 'YOU ARE READY' : `${who || 'YOUR FRIEND'} ${names.length > 1 ? 'ARE' : 'IS'} READY`, 512, 78, 70, me ? style.LEAF : style.SUN, { room: 960 });
+      // Ringen tømmes mens dere venter.
+      Object.assign(pen, { lineWidth: 18, lineCap: 'round', strokeStyle: 'rgba(147, 180, 196, .22)' });
+      pen.beginPath(); pen.arc(512, 238, 106, 0, Math.PI * 2); pen.stroke();
+      pen.strokeStyle = style.SUN;
+      pen.beginPath(); pen.arc(512, 238, 106, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, left / 10)); pen.stroke();
+      style.headline(pen, String(left), 512, 246, 138);
+      if (me) style.write(pen, who ? `WAITING FOR ${who}` : 'HERE WE GO', 512, 424, 54, style.ICE, { align: 'center', weight: 900, room: 940 });
+      else style.button(pen, vr ? 'SHOOT ME: READY' : `${named('CLICK')}: READY`, 172, 372, 680, 98);
+      style.chip(pen, 'PICK WHO YOU ARE', 512, 530, 30);
+      return true;
+    });
   }
 
   // Du har valgt en annen bane på tavla.
   travel(name, vr) {
-    const pen = this.frame();
-    write(pen, 'NEXT STOP', 512, 118, 64, DIM, { align: 'center', weight: 800 });
-    write(pen, name, 512, 250, 124, GOLD, { align: 'center', weight: 900 });
-    write(pen, vr ? 'SHOOT ME TO GO' : `${named('CLICK')}: GO`, 512, 396, 82, ON, { align: 'center', weight: 900 });
-    write(pen, vr ? 'LEFT TRIGGER' : '', 512, 496, 48, '#7fd8ff', { align: 'center', weight: 700 });
-    this.map.needsUpdate = true;
+    this.paint((pen) => {
+      style.write(pen, 'NEXT STOP', 512, 100, 46, style.SOFT, { align: 'center' });
+      style.headline(pen, name, 512, 214, 132, style.SUN, { room: 940 });
+      // Piler som peker mot banen.
+      Object.assign(pen, { strokeStyle: style.ICE, lineWidth: 10, lineCap: 'round', lineJoin: 'round' });
+      for (let i = 0; i < 5; i++) { pen.globalAlpha = 0.25 + 0.17 * i; pen.beginPath(); pen.moveTo(434 + i * 36, 298); pen.lineTo(452 + i * 36, 318); pen.lineTo(434 + i * 36, 338); pen.stroke(); }
+      pen.globalAlpha = 1;
+      style.button(pen, vr ? 'SHOOT ME TO GO' : `${named('CLICK')} TO GO`, 172, 392, 680, 104);
+      return true;
+    });
   }
 
-  // Etter runden: alle, hva de fikk, og prisen deres.
-  result(table, awards, you, record, again, vr) {
-    const pen = this.frame();
-    const won = table[0] === you;
-    write(pen, won ? 'YOU WIN!' : `${table[0].name.toUpperCase()} WINS!`, 40, 66, 84, GOLD, { weight: 900, room: record ? 640 : 740 });
-    write(pen, record ? 'NEW RECORD' : 'POINTS', 984, 66, 44, record ? GOLD : DIM, { align: 'right', weight: 800 });
-    table.slice(0, 5).forEach((p, i) => {
-      const y = 158 + i * 72;
-      if (p === you) { pen.fillStyle = '#123524'; pen.fillRect(26, y - 33, 972, 66); }
-      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 44, y, 52, p === you ? ON : '#58b486', { weight: 800, room: 372 });
-      write(pen, awards.get(p.id) ?? '', 440, y, 40, p === you ? GOLD : '#b98f3c', { weight: 700, room: 420 });
-      write(pen, String(p.score), 976, y, 58, p === you ? GOLD : '#58b486', { align: 'right', weight: 900 });
+  // Etter runden: alle, hva de fikk, og prisen deres. crew er som i welcome, med id.
+  result(table, awards, you, record, again, vr, crew = []) {
+    this.paint((pen) => {
+      const won = table[0] === you;
+      style.headline(pen, won ? 'YOU WIN!' : `${table[0].name.toUpperCase()} WINS!`, 36, 64, 84, won ? style.LEAF : style.SUN, { align: 'left', room: 660 });
+      if (record) style.chip(pen, 'NEW RECORD', 988, 64, 36, style.SUN, { align: 'right' }); else style.write(pen, 'POINTS', 972, 72, 34, style.SOFT, { align: 'right' });
+      const all = table.slice(0, 5).map((p, i) => {
+        const y = 122 + i * 70;
+        const c = crew.find((o) => o.id === p.id);
+        const mine = p === you;
+        style.panel(pen, 28, y, 968, 63, { tone: mine ? style.LEAF : i ? style.ICE : style.SUN, lit: mine, edge: mine ? 4 : 2, round: 14 });
+        // De tre beste får medalje.
+        if (i < 3) { pen.fillStyle = ['#ffc94d', '#c9d6de', '#d98f5a'][i]; pen.beginPath(); pen.arc(68, y + 32, 24, 0, Math.PI * 2); pen.fill(); }
+        style.write(pen, String(i + 1), 68, y + 34, 34, i < 3 ? '#141006' : style.SOFT, { align: 'center', weight: 900 });
+        const here = style.portrait(pen, c?.figure, 106, y + 5, 53, c?.tone);
+        style.write(pen, p.name.toUpperCase(), 176, y + 34, 40, mine ? style.LEAF : style.PALE, { room: 280 });
+        if (awards.get(p.id)) style.chip(pen, awards.get(p.id).toUpperCase(), 860, y + 32, 27, style.SUN, { align: 'right', room: 390 });
+        style.write(pen, String(p.score), 972, y + 34, 50, i && !mine ? style.PALE : style.SUN, { align: 'right', weight: 900 });
+        return here;
+      });
+      if (again) style.button(pen, vr ? 'SHOOT ME TO PLAY AGAIN' : `${named('CLICK')} TO PLAY AGAIN`, 202, 484, 620, 72);
+      return all.every(Boolean);
     });
-    write(pen, again ? (vr ? 'SHOOT ME TO PLAY AGAIN' : `${named('CLICK')}: PLAY AGAIN`) : '', 512, 536, 46, '#7fd8ff', { align: 'center', weight: 800 });
-    this.map.needsUpdate = true;
   }
 
   dispose() { this.map.dispose(); }
@@ -662,27 +694,30 @@ export class Sign {
 
 // Tavla ved siden av skiltet: banen sett ovenfra. Du skyter på den for å bla til den neste.
 export class Board extends Sign {
-  constructor(group) { super(group, { size: [1.3, 1.3], dots: [576, 576] }); }
+  constructor(group) { super(group, { size: [1.3, 1.3], dots: [640, 640], tone: style.ICE }); }
 
-  show({ name, cells, lines, decks }, here, vr) {
-    const { pen } = this;
-    blank(pen, 576, 576, '127, 216, 255');
-    write(pen, name, 288, 54, Math.min(64, 760 / name.length), here ? GOLD : ON, { align: 'center', weight: 900 });
-    const [xs, ys] = [cells.map((c) => c[0]), cells.map((c) => c[1])];
-    const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1];
-    const k = Math.min(500 / (x1 - x0), 372 / (y1 - y0));
-    pen.save();
-    pen.translate(288 - k * (x0 + x1) / 2, 290 - k * (y0 + y1) / 2);
-    const COLOURS = { 1: '#8d7a34', 3: '#5e6a72', 5: '#3d6f78', 6: '#4c7a34', 7: '#9a6a48', 8: '#b08f52' };
-    for (const [x, y, style] of cells) { pen.fillStyle = COLOURS[style] ?? '#5e6a72'; pen.fillRect(x * k - 0.5, y * k - 0.5, k + 1, k + 1); }
-    pen.fillStyle = '#ffc94d';
-    for (const d of decks) pen.fillRect(d.x * k, d.y * k, d.w * k, d.h * k);
-    Object.assign(pen, { strokeStyle: '#eafcff', lineWidth: 4, lineCap: 'round' });
-    pen.beginPath();
-    for (const [ax, ay, bx, by] of lines) { pen.moveTo(ax * k, ay * k); pen.lineTo(bx * k, by * k); }
-    pen.stroke();
-    pen.restore();
-    write(pen, `${vr ? 'SHOOT' : named('CLICK')}: NEXT MAP`, 288, 526, 46, '#7fd8ff', { align: 'center', weight: 800 });
-    this.map.needsUpdate = true;
+  // at er hvilken bane det er av many.
+  show({ name, cells, lines, decks }, here, vr, at = 0, many = 1) {
+    this.paint((pen) => {
+      style.headline(pen, name, 320, 58, 62, here ? style.SUN : style.ICE, { room: 580 });
+      style.panel(pen, 30, 104, 580, 396);
+      const [xs, ys] = [cells.map((c) => c[0]), cells.map((c) => c[1])];
+      const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1];
+      const k = Math.min(530 / (x1 - x0), 356 / (y1 - y0));
+      pen.save();
+      pen.translate(320 - k * (x0 + x1) / 2, 302 - k * (y0 + y1) / 2);
+      const COLOURS = { 1: '#8d7a34', 3: '#3f6478', 5: '#2f7f8c', 6: '#4c8a3a', 7: '#9a6a48', 8: '#b08f52' };
+      for (const [x, y, floor] of cells) { pen.fillStyle = COLOURS[floor] ?? '#3f6478'; pen.fillRect(x * k - 0.5, y * k - 0.5, k + 1, k + 1); }
+      pen.fillStyle = '#ffc94d';
+      for (const d of decks) pen.fillRect(d.x * k, d.y * k, d.w * k, d.h * k);
+      Object.assign(pen, { strokeStyle: '#dff8ff', lineWidth: 4, lineCap: 'round', shadowColor: style.ICE, shadowBlur: 12 });
+      pen.beginPath();
+      for (const [ax, ay, bx, by] of lines) { pen.moveTo(ax * k, ay * k); pen.lineTo(bx * k, by * k); }
+      pen.stroke();
+      pen.restore();
+      style.button(pen, vr ? 'SHOOT: NEXT MAP' : `${named('CLICK')}: NEXT MAP`, 80, 520, 480, 66, { tone: style.ICE });
+      style.pages(pen, at, many, 320, 617);
+      return true;
+    });
   }
 }
