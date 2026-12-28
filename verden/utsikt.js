@@ -5,6 +5,7 @@ import { FRIENDS } from './apeliv.js';
 import { glide } from './filmspraak.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
+import { portrait } from './naerbilde.js';
 import { FACING, SOFT, SUN, seat, spot } from './sitteplass.js';
 import { PAVILION } from './toppbygg.js';
 
@@ -29,16 +30,20 @@ const fly = (f, from, to, tilt) => {
   f.course = V(to.x - from.x, 0, to.z - from.z).normalize();
 };
 
+const far = (right) => V(spot(right, 60).x, FLOOR + 3, spot(right, 60).z);
+// De andre sitter og ser utover mens bildet handler om én av dem.
+const rests = (f, t, delta) => { for (const [i, h] of f.all.entries()) if (h && h !== f.star) { h.to = far(0); h.pose(delta, { high: breathe(t, i), mood: 'happy' }); } };
+
 const SHOTS = [
   // Inn over skogen, mot fjellene og sola. Paviljongen er bare en prikk der framme.
-  { long: 5.2, still: true, go(f) {
+  { long: 4.2, still: true, go(f) {
     fly(f, { x: 58, y: FLOOR + 20, z: 132 }, { x: 55, z: 21 }, -0.13);
     f.hear('blader', { x: 58, y: FLOOR + 12, z: 120 }, 0.7, 30);
   }, play(f, t, delta) { glide(f, f.course, delta, 5); } },
   // Fra siden: fossen, sjøen og broene mellom trærne.
-  { long: 4.8, still: true, go(f) { fly(f, { x: -2, y: FLOOR + 11, z: 59 }, { x: 56, z: 23 }, -0.09); }, play(f, t, delta) { glide(f, f.course, delta, 3.6); } },
+  { long: 3.6, still: true, go(f) { fly(f, { x: -2, y: FLOOR + 11, z: 59 }, { x: 56, z: 23 }, -0.09); }, play(f, t, delta) { glide(f, f.course, delta, 3.6); } },
   // Rett mot dere, over løvet. Fire små aper helt ute på kanten.
-  { long: 5, still: true, go(f) {
+  { long: 4.4, still: true, go(f) {
     row(f, GOLD);
     fly(f, { ...spot(0.55, 17.5), y: FLOOR + 2.7 }, spot(0.55, 0), -0.07);
   }, play(f, t, delta) {
@@ -51,16 +56,27 @@ const SHOTS = [
     eyes(f, spot(0.55, EDGE + 1.1), spot(0.55, 0), 0.8, -0.08);
   }, play(f, t, delta) {
     const [kiki] = f.all;
-    const far = V(spot(-2, 60).x, FLOOR + 3, spot(-2, 60).z);
     const points = smooth(t, 0.5, LOOKS[1]);
     for (const [i, h] of f.all.entries()) {
       if (!h) continue;
-      h.to = t > LOOKS[0] && i % 2 ? f.all[i - 1]?.at(0, 0.7, 0) : far;
+      h.to = t > LOOKS[0] && i % 2 ? f.all[i - 1]?.at(0, 0.7, 0) : far(-2);
       h.pose(delta, { high: breathe(t, i) + (h === kiki ? 0.05 * points * Math.abs(Math.sin(t * 6)) : 0), mood: 'happy', hands: h === kiki && points ? { R: h.at(-0.2, 0.3, 0.2).lerp(h.at(-0.35, 1, 0.55), points) } : null });
     }
     if (f.at(0.5)) f.hear('sjimp-glad', seat('kiki'), 0.8, 5);
     if (f.at(0.6)) f.think('“You can see\neverything!”', 2.2);
   } },
+  // Kiki ser utover, og så på deg.
+  portrait({ long: 2.6, far: [0.95], turn: 25, side: 0.12, who: (f) => (row(f, GOLD), f.all[0]), beats: [
+    [0, { mood: 'happy', to: () => far(-6) }],
+    [0.9, { to: (f) => f.all[1]?.at(0, 0.7, 0) }],
+    [1.2, { mood: 'laugh' }],
+  ], play: rests }),
+  // Bo passer på. Han ser ned på Pip, og så smiler han.
+  portrait({ long: 2.8, far: [1.2], turn: 15, high: -0.15, who: (f) => (row(f, GOLD), f.all[2]), beats: [
+    [0, { mood: 'calm', to: () => far(6) }],
+    [1, { to: (f) => f.all[3]?.at(0, 0.7, 0) }],
+    [1.5, { mood: 'happy' }],
+  ], play: rests }),
   // Bak dere, tett sammen. Alt det andre er jungel og himmel. Etterpå sitter du der selv.
   { long: 5, still: true, go(f) {
     row(f, DARK);

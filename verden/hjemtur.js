@@ -5,7 +5,8 @@ import { FRIENDS } from './apeliv.js';
 import { evenLight } from './helt.js';
 import { Fighter } from './jager.js';
 import { Cuts } from './klipp.js';
-import { SUN, spot } from './sitteplass.js';
+import { nods, portrait } from './naerbilde.js';
+import { SUN, seat, spot } from './sitteplass.js';
 import { SET } from './toppdogn.js';
 import { DECKS } from './toppkart.js';
 
@@ -27,7 +28,7 @@ const eyes = (f, at, to, y, tilt) => { f.stand(at.x, at.z, to, tilt); f.raise(FL
 
 const SHOTS = [
   // Utsikten fra åpningen igjen. Noe blinker ved siden av sola, og så er det dere.
-  { long: 7, still: true, go(f) {
+  { long: 6.4, still: true, go(f) {
     const ship = f.ship = new THREE.Group();
     f.game.world.group.add(ship);
     f.fighter = new Fighter(f.game, ship);
@@ -84,6 +85,22 @@ const SHOTS = [
     }
     if (f.at(3.1)) f.hear('sjimp-glad', { x: 55.4, y: FLOOR, z: EDGE }, 0.9, 5);
   } },
+  // Kiki ser sekkene deres. Den blå er tom. Så hører hun noe ved kanten.
+  portrait({ long: 2.8, far: [0.95], turn: 25, side: 0.12, who(f) {
+    const mine = seat('me');
+    const at = { x: 55, z: EDGE + 0.75 };
+    f.rest = [[PIP, 53.9, 0.7], [BO, 56.3, 0.55]].map(([who, x, z]) => f.hero({ x, z: EDGE + z, y: FLOOR, heading: 0, who, light: GOLD }));
+    return f.hero({ ...at, y: FLOOR, heading: Math.atan2(mine.x - at.x, mine.z - at.z), who: KIKI, light: GOLD });
+  }, beats: [
+    [0, { mood: 'happy', to: () => V(seat('bo').x, FLOOR + 0.4, seat('bo').z) }],
+    [0.8, { to: () => V(seat('me').x, FLOOR + 0.35, seat('me').z) }],
+    [1, { mood: 'sad' }],
+    [1.6, { to: (f) => f.star.at(-2, 0.3, 0.6) }],
+    [1.8, { mood: 'laugh' }],
+  ], play(f, t, delta) {
+    for (const h of f.rest) if (h) { h.to = V(56, FLOOR + 0.6, EDGE + 4); h.pose(delta, { mood: 'happy' }); }
+    if (f.at(1.5)) f.hear('knirk', { x: 55.6, y: FLOOR, z: EDGE }, 0.6, 4);
+  } }),
   // Dine egne øyne, i det du kommer over kanten. Bo rekker deg hånda.
   { long: 3.6, go(f) {
     const at = { x: 55.6, z: EDGE - 0.15 };
@@ -94,12 +111,12 @@ const SHOTS = [
     const { bo, kiki, game: { head } } = f;
     const out = smooth(t, 0.4, 1.3);
     if (bo) {
-      bo.to = head;
-      const hand = bo.at(-0.25, 0.4, 0.3).lerp(V(head.x + 0.3, head.y - 0.1, head.z + 0.5), out);
-      bo.pose(delta, { high: 0.01 * Math.sin(t * 1.5), roll: 0, mood: 'happy', hands: { R: hand, L: V(55.15, FLOOR + 0.05, EDGE + 0.6) } });
+      bo.to = V(head.x, head.y - nods(t, 2, 0.12), head.z);
+      const hand = bo.at(-0.25, 0.4, 0.3).lerp(V(head.x + 0.34, head.y - 0.26, head.z + 0.5), out);
+      bo.pose(delta, { high: 0.01 * Math.sin(t * 1.5), roll: 0, mood: t < 1.5 ? 'calm' : 'happy', hands: { R: hand, L: V(55.15, FLOOR + 0.05, EDGE + 0.6) } });
     }
     if (kiki) { kiki.to = head; kiki.pose(delta, { high: 0.06 * Math.abs(Math.sin(t * 5)), mood: 'happy' }); }
-    if (f.at(0.7)) f.think('“Give me\nyour hand!”', 2);
+    if (f.at(0.7)) f.think('“High five!”', 2);
     if (f.at(2.7)) { f.hear('klapp', { x: 55.6, y: FLOOR, z: EDGE }, 0.8, 4); f.game.shudder?.(0.5, 200); }
   } },
 ];

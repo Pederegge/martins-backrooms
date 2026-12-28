@@ -7,6 +7,7 @@ import { PrisonShip } from './fangeskip.js';
 import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
+import { keyed, nods, portrait } from './naerbilde.js';
 import { emerge, submerge } from './sjoport.js';
 import { THEMES } from './tema.js';
 import { loadGuards } from './vakter.js';
@@ -67,18 +68,6 @@ function sits(f, delta) {
   room.group.visible = true;
   chapter.time += delta;
   for (const b of room.booths) chapter.sit(delta, room, b, {});
-}
-
-// Det en venn har mistet, ligger rett foran deg, og ligger der når filmen er over også, se etterlatt.js.
-function finds(f, kind) {
-  const { traces, bane } = f.game.quest;
-  const { x, z, forward: a } = f.start;
-  traces?.settle(f.start);
-  f.token = traces?.traces.find((t) => t.kind === kind)?.mesh.position ?? new THREE.Vector3(x + 1.5 * a.x, bane.groundAt(x + 1.5 * a.x, z + 1.5 * a.z), z + 1.5 * a.z);
-  const far = Math.hypot(f.token.x - x, f.token.z - z);
-  const close = Math.min(1, 1.15 / far);
-  f.stand(f.token.x + (x - f.token.x) * close, f.token.z + (z - f.token.z) * close, f.token, -0.3);
-  f.raise(f.token.y + 0.7);
 }
 
 // Du tumler ut av portalen, sett utenfra. Er pals gitt, kommer de etter deg.
@@ -149,6 +138,10 @@ function fallOut(f) { f.crew = null; for (const g of f.guards ?? []) g.dispose()
 
 const MOON = evenLight([0.1, 0.15, 0.22], [0.3, 0.4, 0.52], [0.12, 0.16, 0.2]);
 
+// Månen fra siden, så ansiktet hans får en mørk side ute i det store mørket.
+const MOONLIT = keyed(2.2, [0.42, 0.52, 0.66], [0.1, 0.14, 0.2], [0.1, 0.13, 0.18]);
+const DUSTY = keyed(2.1, [0.5, 0.42, 0.32], [0.2, 0.2, 0.22], [0.14, 0.14, 0.15]);
+
 const LEAVES = 3.7; // sekunder før ufoen med Kiki skyter fart, i det første bildet av den
 
 const ALARM = 4.2;  // sekunder ut i filmen på romskipet
@@ -160,6 +153,15 @@ function hallOf(f) {
   f.floor = f.game.bane.groundAt(x, z);
   const from = (ahead) => (side, on) => ({ x: x + a.x * (ahead + on) - a.z * side, z: z + a.z * (ahead + on) + a.x * side });
   return [from(17), from(0)];
+}
+
+// Alarmen går midt i klemmen. Hun åpner øynene tett foran deg, ser forbi deg ned gangen, og bestemmer seg.
+function startles(f, m, t, delta) {
+  const { head } = f.game;
+  const { forward: a } = f.start;
+  m.chimp.closed = t < 0.1;
+  const behind = new THREE.Vector3(head.x - 5 * a.x + 1.6 * a.z, head.y + 0.1, head.z - 5 * a.z - 1.6 * a.x);
+  m.chimp.update(delta, head, { look: t < 0.4 ? head : behind, mood: t < 0.2 ? 'cosy' : t < 0.8 ? 'horror' : 'brave', hands: { L: m.at(0.3, 0.42, 0.34), R: m.at(-0.3, 0.42, 0.34) } });
 }
 
 // Vakter med spyd som løper mot kameraet. spots er [til siden, hvor langt unna] for hver av dem.
@@ -193,11 +195,29 @@ function storm(f, t, delta) {
   if (f.guards.length && Math.floor(t / 0.3) !== Math.floor((t - delta) / 0.3)) f.hear('steg', f.guards[0].root.position, 0.9, 9);
 }
 
+// Alle fire side om side i hallen, vendt mot skipet. ahead er hvor langt fram de står. Svarer med stedet bak dem, der du ser dem fra.
+function lineup(f, ahead = 2.9) {
+  const { bane, quest: { pod, friends } } = f.game;
+  const [x, z] = near(bane, pod.position, 11, 0.8);
+  const way = Math.atan2(pod.position.x - x, pod.position.z - z);
+  const [s, c] = [Math.sin(way), Math.cos(way)];
+  for (const m of friends?.mates ?? []) m.chimp.root.visible = false;
+  f.ids = [null, ...(friends?.ids ?? [])];
+  f.outs = f.ids.map((id, i) => { const side = (i - (f.ids.length - 1) / 2) * 1.05; return f.hero({ x: x + ahead * s - side * c, z: z + ahead * c + side * s, heading: way, who: FRIENDS[id] }); });
+  return { x, z };
+}
+const mate = (f, id) => f.outs[f.ids.indexOf(id)];
+
+// De ser mot skipet, alle unntatt den bildet handler om.
+function stare(f, delta) {
+  for (const h of f.outs) if (h && h !== f.star) { h.to = f.game.quest.pod.position; h.pose(delta, { mood: 'brave' }); }
+}
+
 const FILMS = {
   // Du mister sporet av Kiki, men hun lever.
   havet: [
     // Alene i det mørke vannet.
-    { long: 3.4, go(f) {
+    { long: 2.6, go(f) {
       const { x, z } = f.start;
       const y = f.game.bane.groundAt(x, z); // vannflaten
       f.stand(x + 0.7, z - 2.2, { x, z }, -0.05);
@@ -209,7 +229,7 @@ const FILMS = {
       f.me.float(delta, t);
     } },
     // Porten førte deg feil, og det var meningen. Skipet tar Kiki med seg bort fra deg, helt til det er borte i tåka.
-    { long: 6.4, go(f) {
+    { long: 6.2, go(f) {
       const { game } = f;
       const { x, z } = f.start;
       f.stand(x, z, { x, z: z - 10 }, 0.2);
@@ -227,18 +247,33 @@ const FILMS = {
       if (f.at(0.7)) f.think('“Help me!”', 1.6);
       if (f.at(2.9)) f.think('Kiki! Come back!', 1.8);
     }, end(f) { f.ship.dispose(); } },
-    // Og så er du alene. En liten ape i et hav uten kanter.
-    { long: 5.2, go(f) {
+    // Ansiktet hans når det grønne lyset fra skipet dør ut. Han synker sammen, og så ser han opp igjen.
+    portrait({ long: 3.4, far: [1.2, 0.85], turn: 25, who(f) {
+      const { x, z } = f.start;
+      return f.hero({ x, z, y: f.game.bane.groundAt(x, z) - 0.42, heading: Math.PI - 0.14, light: MOONLIT });
+    }, beats: [
+      [0, { mood: 'scared', to: (f) => new THREE.Vector3(f.start.x + 6, f.star.y + 7, f.start.z - 40) }],
+      [1, { mood: 'sad' }],
+      [1.5, { to: (f) => f.star.at(0.1, 0, 1.4) }],
+      [2.2, { to: (f) => new THREE.Vector3(f.start.x + 5, f.star.y + 3.4, f.start.z - 40) }],
+      [2.4, { mood: 'brave' }],
+    ], more: (f, t) => f.star.treads(t), play(f, t) {
+      const glow = 1 - smooth(t, 0.2, 1.2);
+      f.star?.chimp.figure.uniforms.uAura.value.set(0.05 * glow, 0.2 * glow, 0.13 * glow);
+    } }),
+    // Og så er du alene. En liten ape i et hav uten kanter, og bildet trekker seg bort fra ham.
+    { long: 4.4, go(f) {
       const { x, z } = f.start;
       const y = f.game.bane.groundAt(x, z);
       f.me = f.hero({ x, z, y: y - 0.42, heading: Math.PI + 0.3, light: MOON });
       f.stand(x + 1.6, z + 4.6, { x: x + 1.6, z: z - 6 }, -0.1);
       f.raise(y + 1.5);
+      f.moves(0, 0, -0.2);
     }, play(f, t, delta) {
       if (f.me) { f.me.to = new THREE.Vector3(f.me.x + 4, f.me.y + 3, f.me.z - 30); f.me.float(delta, t); }
-      if (f.at(1.6)) f.think('It was a trap.', 2.4);
+      if (f.at(1.2)) f.think('It was a trap.', 2.4);
     } },
-    { long: 4.8, go(f) {
+    { long: 4.4, go(f) {
       const { bane } = f.game;
       const at = gateOf(bane);
       submerge(f, 'tang');
@@ -250,37 +285,14 @@ const FILMS = {
   bum: [
     comesOut({ colour: 'gronn' }),
     { long: 4.2, go(f) { const { x, z } = f.start; f.stand(x, z, { x: x + 1, z: z + 10 }, 0.12); }, play(f) { if (f.at(0.8)) f.think('Sun! Are we home?', 2.4); } },
-    // Lua til Pip ligger i gresset rett foran deg. Tar du den opp, husker du ham, se minne.js.
-    { long: 5.4, go(f) { finds(f, 'acorn'); }, play(f) {
-      if (f.at(0.6)) f.hear('apeop-pip', f.token, 0.35, 3);
-      if (f.at(1)) f.think('Pip’s hat!\nHe was here.', 2.8);
-    } },
   ],
   // Skjerfet til Bo ligger i støvet, så han har vært her. Ute på havet blinker det, og dit har de tatt dem.
   ruinbyen: [
     comesOut({ long: 3.4 }),
-    { long: 5.2, go(f) { finds(f, 'scarf'); }, play(f) {
-      if (f.at(0.5)) f.hear('apeop-bo', f.token, 0.35, 3); // som et minne om ham
-      if (f.at(0.9)) f.think('Bo’s scarf!\nThey took him too.', 2.8);
-    } },
-    { long: 6.6, go(f) {
-      const { chapter } = f.game.quest;
-      const boat = chapter.boat.root;
-      boat.visible = true;
-      const { x, z } = boat.position;
-      f.stand(x + 2.2, z + 6.4, { x: x - 0.3, z }, -0.16);
-      f.raise(1.9);
-      f.isle = isle(x - 62, -190);
-      f.game.world.group.add(f.isle);
-    }, play(f, t) {
-      f.isle.userData.lamp.material.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4));
-      if (f.at(0.8)) f.think('A light out there!\nIs that where they go?', 2.8);
-      if (f.at(4)) f.think('We need a boat.', 2.2);
-    }, end(f) { f.isle?.removeFromParent(); } },
   ],
   // Fire Bo, og bare én av dem er vennen din.
   kopiene: [
-    comesOut({ pals: [2], long: 4, colour: 'bla' }), // Pip er med deg nå
+    comesOut({ pals: [2], long: 3.4, colour: 'bla' }), // Pip er med deg nå
     // Først ser det ut som han sitter der helt alene.
     { long: 3.4, go(f) {
       const { booths } = f.game.quest.chapter.rooms[0];
@@ -290,15 +302,27 @@ const FILMS = {
       sits(f, delta);
       if (f.at(1.3)) f.think('Bo?', 1.6);
     } },
-    { long: 6, go(f) {
+    { long: 5.2, go(f) {
       const { booths } = f.game.quest.chapter.rooms[0];
       const c = booths.reduce((s, b) => s.add(b.middle), new THREE.Vector3()).divideScalar(booths.length);
       f.stand(c.x, c.z + 7.4, c, -0.04);
     }, play(f, t, delta) {
       sits(f, delta);
       if (f.at(0.7)) f.think('And Bo? And Bo?', 2);
-      if (f.at(3.2)) f.think('Which one is\nour friend?', 2.4);
+      if (f.at(2.8)) f.think('Which one is\nour friend?', 2.2);
     } },
+    // Pip regner på det. Øynene hopper mellom de fire, og så ser han på deg.
+    portrait({ long: 3, far: [1, 0.85], turn: 25, high: 0.12, who(f) {
+      const { booths } = f.game.quest.chapter.rooms[0];
+      f.bos = booths.map((b) => b.middle.clone().setY(b.middle.y + 0.8));
+      const c = f.bos.reduce((s, b) => s.add(b), new THREE.Vector3()).divideScalar(f.bos.length);
+      return f.hero({ x: c.x, z: c.z + 4.6, heading: Math.PI, who: FRIENDS[2] });
+    }, beats: [
+      [0, { mood: 'busy', to: (f) => f.bos[[0, 2, 1, 3][Math.floor(f.t / 0.35) % 4] % f.bos.length] }],
+      [1.6, { mood: 'scared' }],
+      [2, { to: (f) => f.star.at(-1.6, 1.3, 1.6) }],
+      [2.2, { mood: 'brave' }],
+    ], play(f, t, delta) { sits(f, delta); } }),
   ],
   // Dere føres inn i arenaen som gladiatorer. Publikum jubler, og Kiki henger i kjettinger over sverdet.
   arena: [
@@ -397,7 +421,7 @@ const FILMS = {
   ],
   // Dere er sammen igjen. Så går alarmen, vaktene kommer, og Mango forklarer hvordan dere skal komme dere hjem.
   romskip: [
-    { long: 5.6, go(f) {
+    { long: 6, go(f) {
       const { game } = f;
       const { x, z } = f.start;
       const mates = game.quest.friends?.mates ?? [];
@@ -413,8 +437,12 @@ const FILMS = {
     }, play(f, t, delta) {
       const { quest: { friends }, head, sound, world } = f.game;
       const mates = friends?.mates ?? [];
-      for (const m of mates) { m.chimp.root.visible = true; m.update(delta, head, m.act ? null : { x: m.x, z: m.z, act: 'sit' }); }
-      if (f.at(2)) mates.at(mates.length > 1 ? 1 : 0)?.begin('seek'); // og en klem
+      const hugs = mates[mates.length > 1 ? 1 : 0];
+      for (const m of mates) {
+        m.chimp.root.visible = true;
+        if (m === hugs && t > ALARM) startles(f, m, t - ALARM, delta); else m.update(delta, head, m.act ? null : { x: m.x, z: m.z, act: 'sit' });
+      }
+      if (f.at(2)) hugs?.begin('seek'); // og en klem
       if (f.at(0.8)) f.think('All of us!', 2.2);
       if (f.at(ALARM)) { world.setAlarm(true); sound.once('alarm'); f.game.shudder?.(0.5, 500); }
     }, end(f) { f.game.world.setAlarm(true); } },
@@ -430,27 +458,34 @@ const FILMS = {
       if (f.at(1.9)) f.hear('sjimp-klynk', f.halls[0](0, -2), 0.6, 6);
     }, end: fallOut },
     // Ryggene deres, side om side, og skipet foran dere.
-    { long: 8.6, go(f) {
-      const { game } = f;
-      const { pod, friends } = game.quest;
-      const [x, z] = near(game.bane, pod.position, 11, 0.8);
-      const way = Math.atan2(pod.position.x - x, pod.position.z - z);
-      const [s, c] = [Math.sin(way), Math.cos(way)];
-      for (const m of friends?.mates ?? []) m.chimp.root.visible = false;
-      const row = [null, ...(friends?.ids ?? [])];
-      f.outs = row.map((id, i) => { const side = (i - (row.length - 1) / 2) * 1.05; return f.hero({ x: x + 2.9 * s - side * c, z: z + 2.9 * c + side * s, heading: way, who: FRIENDS[id] }); });
-      f.stand(x, z, pod.position, -0.02);
+    { long: 3.4, go(f) {
+      const { x, z } = lineup(f);
+      f.stand(x, z, f.game.quest.pod.position, -0.02);
     }, play(f, t, delta) {
-      for (const [i, h] of f.outs.entries()) {
-        if (!h) continue;
-        const next = f.outs[i ? 0 : 1];
-        h.to = next && t > 5.4 && t < 7 ? next.at(0, 0.7, 0) : f.game.quest.pod.position; // dere ser på hverandre
-        h.pose(delta, { mood: 'brave' });
-      }
+      stare(f, delta);
       if (f.at(0.5)) f.think('We steal that ship\nand fly home!', 2.5);
-      if (f.at(3.2)) f.think('But it needs\n2 fuel cells.', 2.3);
-      if (f.at(5.8)) f.think('They have ships too.\nHurry!', 2.3);
     } },
+    // Bo vet hva som mangler. Han ser ned på Pip, og så nikker han.
+    portrait({ long: 2.9, far: [1.2, 1.15], turn: 20, high: -0.15, who: (f) => (lineup(f, 0.6), mate(f, 0)), beats: [
+      [0, { mood: 'calm', to: (f) => f.game.quest.pod.position }],
+      [1.1, { to: (f) => mate(f, 2)?.at(0, 0.7, 0) }],
+      [1.5, { mood: 'happy' }],
+    ], play(f, t, delta) {
+      stare(f, delta);
+      if (f.star?.to) { f.star.to = f.star.to.clone(); f.star.to.y -= nods(t, 1.8); }
+      if (f.at(0.4)) f.think('But it needs\n2 fuel cells.', 2);
+    } }),
+    // Og så du, i det røde lyset. Først redd, og så ikke.
+    portrait({ long: 2.9, far: [1.2, 0.85], turn: 20, who: (f) => (lineup(f, 0.6), f.outs[0]), beats: [
+      [0, { mood: 'scared', to: (f) => f.star.at(-2.5, 1, 6) }],
+      [1, { to: (f) => f.outs[1]?.at(0, 0.7, 0) ?? null }],
+      [1.5, { mood: 'brave' }],
+      [2, { to: (f) => f.game.quest.pod.position }],
+    ], play(f, t, delta) {
+      stare(f, delta);
+      const red = 0.05 + 0.04 * Math.sin(5 * t);
+      f.star?.chimp.figure.uniforms.uAura.value.set(red, 0.2 * red, 0.15 * red);
+    } }),
     // Bak ryggene deres der du begynner. Innerst i gangen kommer de.
     { long: 4, go(f) {
       const [, hall] = f.halls;
@@ -464,7 +499,7 @@ const FILMS = {
       storm(f, t, delta);
       const back = 0.25 * smooth(t, 0.7, 1.2);
       for (const h of f.outs) if (h) { h.to = f.guards[0]?.root.position.clone().setY(f.floor + 1.3) ?? null; h.pose(delta, { high: 0.12 * Math.sin(Math.PI * smooth(t, 0.6, 1)), spin: -0.3 * back, mood: 'scared' }); }
-      if (f.at(0.7)) f.think('Here they come!', 2);
+      if (f.at(0.7)) f.think('They have ships too.\nHurry!', 2.3);
     }, end: fallOut },
   ],
 };

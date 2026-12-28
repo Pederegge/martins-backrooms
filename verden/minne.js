@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
 import { Glimpse } from './blikk.js';
+import { glide } from './filmspraak.js';
 import { note } from './funn.js';
+import { setting } from './innstillinger.js';
 import { Jungle, STUMP, jungleMap, loadJungle, restJungle, wood } from './jungel.js';
 import { keepsake, lying } from './pynt.js';
 import { gap } from './smaatt.js';
@@ -15,6 +17,7 @@ import { inBeam } from './ufojakt.js';
 const YOU = { x: STUMP.x + 0.1, z: STUMP.z + 3.6 }; // der du sitter, ved foten av stubben
 const PATIENCE = 8;     // så lenge ventes det på jungelen og apene
 const UP = 21.5;        // så mye høyere skipet henger når dere er på toppen av trærne
+const [CREEP, CLOSER] = [0.03, 0.2]; // du lener deg mot vennen: meter i sekundet, og meter i alt
 const DUSK = 0.1;       // sola står lavt
 const smooth = THREE.MathUtils.smoothstep;
 
@@ -289,6 +292,7 @@ export class Recall extends Glimpse {
     story.play(this, time, delta);
     if (story.gone) this.lose(story.gone);
     if (story.own || this.empty) return;
+    if (owner && time * CREEP < CLOSER && !(game.inVR && setting('comfort') > 1)) glide(this, new THREE.Vector3(owner.spot.x - this.spotted.x, 0, owner.spot.z - this.spotted.z).normalize(), delta, CREEP);
     const [from, to] = story.gives ?? [99, 99];
     const give = smooth(time, from, from + 0.9) * (1 - smooth(time, to, to + 0.8));
     for (const m of this.mates) {

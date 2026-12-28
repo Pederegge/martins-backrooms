@@ -65,11 +65,13 @@ export class Hero {
     this.chimp.heading = this.heading - 1.1 * smooth(t, wakes + 0.5, wakes + 2); // og så ser den seg om
   }
 
-  // Flyter i vannet og holder seg oppe med armene.
-  float(delta, t) {
+  // Stillingen når den flyter i vannet og holder seg oppe med armene.
+  treads(t) {
     const hand = (side) => this.at(side * (0.5 + 0.08 * Math.sin(t * 3)), 0.42 + 0.12 * Math.sin(t * 3 + 1.2 * side), 0.22);
-    this.pose(delta, { high: 0.07 * Math.sin(t * 1.5), spin: 0.12 + 0.05 * Math.sin(t * 1.1), hands: { L: hand(1), R: hand(-1) }, mood: 'scared' });
+    return { high: 0.07 * Math.sin(t * 1.5), spin: 0.12 + 0.05 * Math.sin(t * 1.1), hands: { L: hand(1), R: hand(-1) } };
   }
+
+  float(delta, t) { this.pose(delta, { ...this.treads(t), mood: 'scared' }); }
 
   // Faller ned og lander på hendene. lands er når.
   land(delta, t, lands) {
