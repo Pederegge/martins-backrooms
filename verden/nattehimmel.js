@@ -5,7 +5,8 @@ import { shared } from './flater.js';
 import { air } from './ruinlys.js';
 import { night } from './villstoff.js';
 
-// [veien dit, hvor stor, hva slags, hvor skjevt den står]. 0 er kjempen med ringene, 1 er den blå med skyer, 2 er den røde, og 3 er den lilla med striper.
+// [veien dit, hvor stor, hva slags, hvor skjevt den står]. 0 er kjempen med ringene, 1 er den rosa med gullstriper og et stort uvær, 2 er den røde, og 3 er den lilla med striper.
+// Ingen av dem skal være blå med land og skyer. Da ser det ut som jorda, og den står vi jo på.
 const PLANETS = [
   [[-0.5, 0.36, -0.78], 0.6, 0, 0.42],
   [[0.93, 0.5, -0.12], 0.2, 1, 0.2],
@@ -82,7 +83,10 @@ export function wonders() {
             float band = texture2D(uNoise, vec2(0.13 + turn * 0.12, lat * 0.62 + swirl * 0.1)).g;
             skin = mix(vec3(0.62, 0.28, 0.17), vec3(1.0, 0.78, 0.48), smoothstep(0.36, 0.62, band)); rim = vec3(1.0, 0.55, 0.3);
           } else if (vKind < 1.5) {
-            skin = mix(vec3(0.03, 0.22, 0.5), vec3(0.1, 0.5, 0.42), smoothstep(-0.02, 0.06, swirl)); skin = mix(skin, vec3(0.9), smoothstep(0.52, 0.64, texture2D(uNoise, vec2(turn * 2.0 + 0.4, lat * 0.5)).g)); rim = vec3(0.25, 0.75, 1.0);
+            vec2 eye = (n.xy - vec2(0.2, -0.22)) * vec2(1.0, 1.9); float storm = smoothstep(0.34, 0.1, length(eye));
+            float band = texture2D(uNoise, vec2(0.31 + turn * 0.1, lat * 0.8 + swirl * 0.1 + storm * 0.12)).g;
+            skin = mix(vec3(0.75, 0.16, 0.3), vec3(1.0, 0.74, 0.42), smoothstep(0.36, 0.62, band));
+            skin = mix(skin, vec3(1.0, 0.9, 0.78), storm * (0.55 + 0.45 * sin(length(eye) * 42.0))); rim = vec3(1.0, 0.5, 0.6);
           } else if (vKind < 2.5) { skin = mix(vec3(0.5, 0.15, 0.08), vec3(0.95, 0.45, 0.25), 0.5 + swirl * 3.0); rim = vec3(1.0, 0.4, 0.2); }
           else {
             float band = texture2D(uNoise, vec2(0.6 + turn * 0.12, lat * 0.5 + swirl * 0.14)).g;
