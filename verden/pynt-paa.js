@@ -7,6 +7,7 @@ import { litMaterial } from '../monstre/figur.js';
 import { covered } from '../monstre/kjennetegn.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
 import { paint } from './formfarge.js';
+import { CHEST_SHAPES } from './kistehatter.js';
 import { paintOf } from './stil.js';
 
 const PAINTED = { gullhender: 'gull', galaksehender: 'galakse', piratdrakt: 'pirat', godteridrakt: 'godteri', robotdrakt: 'robot' }; // det som heter noe annet i drakt.js
@@ -45,6 +46,7 @@ const eyes = (x, y, z, r) => [-1, 1].flatMap((s) => [paint(ball(r, [s * x, y, z]
 
 // e er øynene på akkurat denne apen: x er halve avstanden mellom dem, og y, z og r er høyden, hvor langt fram de er og hvor store.
 const SHAPES = {
+  ...CHEST_SHAPES,
   nese: (e) => [paint(ball(0.037, [0, e.y - 0.055, e.z + 0.036]), '#e0182a', 0)],
   briller: (e) => {
     const out = [];

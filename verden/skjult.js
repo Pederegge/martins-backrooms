@@ -34,7 +34,9 @@ export const CHAINS = {
 
 // Første gang du spiller historien, finnes ikke bonusverdenene. De kommer når du har kommet deg hjem én gang (Peder 27.12.2026), også om du begynner på nytt etterpå.
 export const bonusOpen = () => wasHome();
-const BONUS = ['tretopp', 'klosser', 'lava', 'kjokken', 'takene', 'maane'];
+// Og hva de heter der det skal stå hvor noe er.
+export const WORLDS = { tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter', kjokken: 'The giant kitchen', takene: 'The rooftops', maane: 'The moon' };
+const BONUS = Object.keys(WORLDS);
 // Nuggetene man kan finne akkurat nå.
 export const reachable = (place) => bonusOpen() || !BONUS.includes(place);
 

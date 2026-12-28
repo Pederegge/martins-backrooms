@@ -67,7 +67,7 @@ export const sparks = () => new THREE.ShaderMaterial({
 
 export class Help {
   constructor(quest) {
-    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, known: cleared(quest.bane.key) && !NEWEACH.includes(quest.bane.key), left: 0, led: 0, flow: 0, hinted: false, lead: null });
+    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, known: cleared(quest.bane.key) && !NEWEACH.includes(quest.bane.key) && !isBonus(quest.bane.key), left: 0, led: 0, flow: 0, hinted: false, lead: null });
   }
 
   // Hvor tydelig hjelpen er nå, fra 0 til 1.
@@ -174,7 +174,8 @@ export class Help {
       this.still = this.known || always ? 0 : waits - Math.min(AGAIN, waits + SHOWN);
       if (!this.goal || this.goal.distanceTo(game.head) < (flees ? 0.5 : FOUND + 1)) return; // du står ved det allerede
       Object.assign(this, { left: this.known && !lost && !urgent ? GLANCE : SHOWN, led: 0, off: 0, near: Infinity, hinted: true });
-      if (flees) game.mate?.chirp(); else if (this.asks++ && !lost) game.mate?.chirp(); else game.say('Follow me!', 2.5);
+      const tip = quest.chapter?.tip?.(this.goal); // i bonusverdenene sier den hva du skal gjøre der
+      if (tip) game.say(tip, 4); else if (flees) game.mate?.chirp(); else if (this.asks++ && !lost) game.mate?.chirp(); else game.say('Follow me!', 2.5);
     }
     this.left = Math.max(0, this.left - delta);
     this.led += delta;

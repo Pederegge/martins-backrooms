@@ -48,11 +48,11 @@ const JETS = [[29.4, 0], [25.6, 1.6], [21.6, 0.7]];
 const [ROUND, BURN, WARN] = [3.2, 1.15, 0.6]; // sekunder på en runde, hvor lenge det brenner, og hvor lenge det bare ryker først
 
 const NUGGETS = [
-  { at: [31.4, 6.1, 48.2] },  // på søylen som synker fort
-  { at: [36.6, 5.7, 12] },    // i luftekanalen
-  { at: [12.1, 14.2, 24.1] }, // på toppen av tårnet
-  { at: [10, 8.5, 33.7] },    // øverst på kassene
-  { at: [48, 3.1, 24.2] },    // under broen
+  { at: [31.4, 6.1, 48.2], hint: 'Grab it fast!\nThat one sinks.' },  // på søylen som synker fort
+  { at: [36.6, 5.7, 12], hint: 'Look in the pipe.' },    // i luftekanalen
+  { at: [12.1, 14.2, 24.1], hint: 'Climb the tower!' }, // på toppen av tårnet
+  { at: [10, 8.5, 33.7], hint: 'Climb the crates!' },    // øverst på kassene
+  { at: [48, 3.1, 24.2], hint: 'Look under the bridge.' },    // under broen
 ];
 
 const CHAINS = [
@@ -82,7 +82,7 @@ export function map() {
   bane.trunks.push(...BARRELS.map(([x, h, z]) => ({ x, z, r: 0.35, top: h + 0.95, stand: true })));
   Object.assign(bane, { sinks, slides, air: 'smelte' });
   bane.build = (renderer) => build(bane, renderer);
-  bane.chapter = (quest) => new Secret(quest, { hello: 'The floor is lava!', nuggets: NUGGETS, slings: { list: CHAINS, ...bane.chains }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
+  bane.chapter = (quest) => new Secret(quest, { hello: 'The floor is lava!', nuggets: NUGGETS, chest: { at: [24.5, 59], turn: 0.55 }, slings: { list: CHAINS, ...bane.chains }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
   return bane;
 }
 

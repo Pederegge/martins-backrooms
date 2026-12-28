@@ -56,7 +56,7 @@ function sources(files, credits, groups) {
     }
     for (const who of g.credits ?? []) if (!credits.includes(who)) found.push(`verden/credits.html nevner ikke ${who}, og det krever vi for «${g.navn}»`);
   }
-  // En fil som byttes, får nytt nummer (bokbilder-11 blir bokbilder-13). Da er kilden den samme.
+  // En fil som byttes, får nytt nummer (bokbilder-11 blir bokbilder-14). Da er kilden den samme.
   const same = new Set([...known.keys()].map(bare));
   for (const file of files) if (MEDIA.test(file) && !same.has(bare(file))) found.push(`${file} har ingen kilde. Skriv den inn i sperre/kilder.json, med lisens og hvor du fant den`);
   return found;

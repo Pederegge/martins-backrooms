@@ -51,7 +51,7 @@ const [BEAT, STAYS] = [1.9, 2.7]; // sekunder mellom hvert slag, og hvor lenge e
 const CRUMBLES = [[38.6, 40.8, 8, 38, 40.4], [41.6, 43.8, 8, 38.6, 41], [17.2, 19, 8, 29, 31], [19.8, 21.4, 8, 30, 32]];
 const [HOLDS, AWAY] = [0.9, 3]; // sekunder de tåler deg, og hvor lenge de er borte
 // Klossene med noe inni: midten og undersiden.
-const BONKS = [{ at: [26, 57], what: 'nei' }, { at: [28, 57], what: 'ape' }, { at: [32, 57], what: 'nugget' }];
+const BONKS = [{ at: [34.3, 59.2], what: 'nei' }, { at: [34.3, 61.2], what: 'ape' }, { at: [32, 57], what: 'nugget' }];
 const UNDER = 1.5;        // så høyt over bakken er undersiden av dem
 // Trampolinene: midten, høyden, farten oppover og farten bortover som [x, z].
 const PADS = [[39.5, 33, 4, 10.6, [-2.4, 0]], [30, 29.2, 8, 9.6, [0, -3.3]], [30, 20.4, 11, 9.4, [0, -3.4]]];
@@ -60,11 +60,11 @@ const PLATES = [[48.5, 32.5], [48.5, 39.5], [46.5, 36], [50.5, 36]];
 const DOOR = [53, 54, 9, 12, 34, 35];
 
 const NUGGETS = [
-  { at: [32, 8.75, 58.4], shut: true }, // kommer ut av klossen
-  { at: [32.6, 4.8, 31] },    // i hulen
-  { at: [9.5, 13.8, 35.5] },  // på toppen av kaken
-  { at: [53.5, 9.8, 31.4] },  // i det låste rommet
-  { at: [26.5, 21.8, 7.4] },  // i det høyeste treet
+  { at: [32, 8.75, 58.4], shut: true, hint: 'Hit the block\nwith a hand on it!', via: (bane) => (bane.bonks.find((b) => b.what === 'nugget').used ? null : [32, 9.4, 57]) }, // kommer ut av klossen
+  { at: [32.6, 4.8, 31], hint: 'Look down the hole!', via: (bane, { head }) => (head.y > 7.5 ? [26, 7.6, 32] : null) },    // i hulen
+  { at: [9.5, 13.8, 35.5], hint: 'Climb the cake!' },  // på toppen av kaken
+  { at: [53.5, 9.8, 31.4], hint: 'Open the door! Step on\nsun, moon, star, leaf.', via: (bane) => (bane.door.gone ? null : [PLATES[bane.pressed][0], 9.8, PLATES[bane.pressed][1]]) },  // i det låste rommet
+  { at: [26.5, 21.8, 7.4], hint: 'Climb the tallest tree!' },  // i det høyeste treet
 ];
 const VINES = [{ x: 19, y: 14.6, z: 36, long: 6.45, wide: 2.8, way: [1, 0], thick: 0.05 }];
 
@@ -83,7 +83,7 @@ export function map() {
   });
   Object.assign(bane, { beats, crumbles, bonks, door, air: 'lek', pressed: 0 });
   bane.build = (renderer) => build(bane, renderer);
-  bane.chapter = (quest) => new Secret(quest, { hello: 'Everything is blocks!', nuggets: NUGGETS, slings: { list: VINES, ...bane.vines }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
+  bane.chapter = (quest) => new Secret(quest, { hello: 'Everything is blocks!', nuggets: NUGGETS, chest: { at: [26.9, 55.2], turn: 0.5 }, slings: { list: VINES, ...bane.vines }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
   return bane;
 }
 

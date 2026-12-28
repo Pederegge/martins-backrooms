@@ -36,11 +36,11 @@ const LOGS = [[52.2, 53.8, 23.6, 38.4, 14, 10], [17.2, 18.8, 23.6, 40.4, 12.5, 1
 const CLIMBS = [[36, 45.6, 0.7, 15.6, 1.0], [33, 18.4, 1.05, 20.4, 1.1]];
 
 const NUGGETS = [
-  { at: [36, 16.3, 45.6] },   // i utkikkstreet
-  { at: [51.4, 10.9, 18.6] }, // på hyllen under dekket
-  { at: [33, 21.2, 18.4] },   // helt øverst
-  { at: [7.4, 13.2, 19.4] },  // bak løvet
-  { at: [45.9, 11.1, 59.8] }, // på den lille plassen
+  { at: [36, 16.3, 45.6], hint: 'Climb the lookout tree!' },   // i utkikkstreet
+  { at: [51.4, 10.9, 18.6], hint: 'Look under\nthe high deck.' }, // på hyllen under dekket
+  { at: [33, 21.2, 18.4], hint: 'Climb to the very top!' },   // helt øverst
+  { at: [7.4, 13.2, 19.4], hint: 'Look behind the leaves!' },  // bak løvet
+  { at: [45.9, 11.1, 59.8], hint: 'Swing to\nthe little deck!' }, // på den lille plassen
 ];
 
 const ROPES = [
@@ -80,7 +80,7 @@ export function map() {
   });
   bane.air = 'tre';
   bane.build = (renderer) => build(bane, renderer);
-  bane.chapter = (quest) => new Secret(quest, { hello: 'Grab the vines!', nuggets: NUGGETS, slings: { list: ROPES, ...bane.vines } });
+  bane.chapter = (quest) => new Secret(quest, { hello: 'Grab the vines!', nuggets: NUGGETS, chest: { at: [30.9, 55.3], turn: 0.5 }, slings: { list: ROPES, ...bane.vines } });
   return bane;
 }
 
