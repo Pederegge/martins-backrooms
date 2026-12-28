@@ -179,7 +179,7 @@ const SHOTS = {
     f.me.pose(delta, { mood: t < 2 ? 'sad' : 'brave', roll: 0.06 * (1 - smooth(t, 1.6, 2.4)) });
     if (f.at(2.2)) f.think('We are getting\nhim out.', 2.1);
   } },
-  // Pip, tett på, rett foran åpningen mellom to stenger. Brillene og lua har du. Han hører noe, og bestemmer seg.
+  // Pip, tett på, rett foran åpningen mellom to stenger. Brillene har du. Han hører noe, og bestemmer seg.
   cage: portrait({ long: 4.8, far: [1.08, 0.92], turn: 0, high: 0.1, who(f) {
     const { cage, friends } = f.island;
     friends.caged = true;
