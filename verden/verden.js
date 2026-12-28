@@ -76,7 +76,7 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), holo: holo() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), holo: holo() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;
@@ -556,6 +556,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   const sparks = [];
   const clouds = [];
   const portals = [];
+  const doors = opening({ to: bane.things.filter((t) => t.type === 'portal' && !t.gate).map((t) => t.to) }); // med bilde av stedet de leder til
   const locked = new Map(); // stengte portaler, og hvor stengt hver av dem er
   for (const t of bane.things) {
     if (!bane.floorAt(t.x, t.y)) continue;
@@ -566,9 +567,9 @@ export async function buildWorld(bane, renderer, behind = false) {
       // Første gang du er i lobbyen, skal ikke modusene rope høyere enn nøkkelbitene. Når du har vært videre, lyser porten deres for fullt.
       const asleep = Boolean(t.to) && !t.locked && bane.floorAt(t.x, t.y) === LOBBY && isNew();
       const rgb = LAMP_COLOURS[t.colour].rgb.map((v) => v * (asleep ? ASLEEP : 1));
-      const item = { place: [x, low + middleOf(bane), z, Math.random()], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : asleep ? SHUT : 0] };
+      const item = { place: [x, low + middleOf(bane), z, doors.seed(t.to, Math.random())], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : asleep ? SHUT : 0] };
       if (t.locked || sealed(t)) {
-        const mesh = look.billboards([item], set.portal);
+        const mesh = look.billboards([item], doors);
         locked.set(t, { mesh, shut: 1, opening: false });
         group.add(mesh);
       } else {
@@ -626,7 +627,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   if (made) group.add(...made.flatMap((r) => r.meshes), look.billboards(bane.glows.map((g) => ({ place: [g.x, g.y, g.z, 0], size: g.under ? [1.5, 1.1] : [2.2, 1.8], tint: [...g.rgb, STEADY] })), set.halo));
   group.add(...surfaces, ...buildLamps(bane, set));
   if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
-  if (portals.length) group.add(look.billboards(portals, set.portal));
+  if (portals.length) group.add(look.billboards(portals, doors));
   if (feet.length) group.add(look.contacts(feet));
   if (clouds.length) group.add(look.billboards(clouds, set.mist));
 
@@ -803,6 +804,7 @@ export async function buildWorld(bane, renderer, behind = false) {
       lamps?.dispose();
       glow.dispose();
       pools.dispose();
+      doors.pictures.dispose();
     },
   };
 }

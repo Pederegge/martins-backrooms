@@ -8,6 +8,7 @@ const WORLD = SIZE * CELL;
 // Felles tall som alle flatene leser. Endres ett sted, og gjelder overalt.
 export const shared = {
   uTime: { value: 0 },
+  uStand: { value: new THREE.Vector3() }, // der du har stått det siste sekundet, se portalene i portaler.js
   uLevels: { value: new THREE.Vector4(1, 1, 1, 1) }, // styrken på fast lys, flimmer A, flimmer B og ild
   uAmbient: { value: new THREE.Color() },
   uGain: { value: 1 },
