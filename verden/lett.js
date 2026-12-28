@@ -25,8 +25,8 @@ export const HUNT = 6;         // sekunder du må holde deg skjult på øya før
 // Nøklene på øya. Vakten mister nøkkelen selv når du er tatt så mange ganger, eller har lett så mange sekunder, uten å få den.
 // slow er farten på runden til en vakt med nøkkel, og stands hvor mye lenger den står på hjørnene.
 export const KEYHELP = {
-  easy: { caught: 1, after: 50, slow: 0.7, stands: 1.7 },
-  medium: { caught: 2, after: 80, slow: 0.8, stands: 1.4 },
+  easy: { caught: 1, after: 30, slow: 0.6, stands: 2 },
+  medium: { caught: 1, after: 35, slow: 0.7, stands: 1.7 },
   hard: { caught: 4, after: 150, slow: 1, stands: 1 },
   legend: { caught: 6, after: 200, slow: 1, stands: 1 },
 };
