@@ -41,6 +41,7 @@ const LAG = 4.5;           // og så mye bremser lufta dem
 const TAUT = 210;          // stykket mellom festet og hånden din er strammere
 const SLENDER = 0.52;      // så tynne er lianene i forhold til tauene, så neven når rundt
 const DETAIL = 20;         // nærmere enn dette tegnes de med blader og tvinnet bark, i meter
+const GONE = 40;           // og lianene i svingløypa tegnes ikke lenger unna enn dette
 const CLOSE = 9;           // men aldri flere enn så mange
 
 const WIND = 'susing';      // sløyfa som brukes til lufta forbi ørene
@@ -635,7 +636,9 @@ export class Slings {
     const steps = Math.ceil(passed / 0.014);
     const close = new Set(this.far ? this.list.filter((s) => { s.off = this.held?.sling === s ? 0 : Math.hypot(s.end.x - head.x, s.end.z - head.z); return s.off < DETAIL; }).sort((a, b) => a.off - b.off).slice(0, CLOSE) : this.list);
     const many = new Map([[this.near, 0], [this.far, 0]]);
-    this.list.forEach((s, i) => {
+    let i = 0;
+    for (const s of this.list) {
+      if (s.line !== undefined && s.off > GONE) continue; // svingløypa synes ikke fra andre siden av jungelen
       if (!close.has(s)) { s.lively = false; this.straight(s); }
       else if (!s.lively) { s.lively = true; this.straight(s); }
       else for (let k = 0; k < steps; k++) this.bend(s, passed / steps);
@@ -645,13 +648,15 @@ export class Slings {
       const { attributes } = mesh.geometry;
       s.joints.forEach(({ at, down }, k) => attributes[`j${k}`].setXYZW(n, at.x, at.y, at.z, down));
       attributes.kind.setXYZW(n, s.thick, s.seed, s.leafy, s.long);
-      if (!this.grips) return;
+      if (!this.grips) continue;
       const { place, turn } = this.grips.geometry.attributes;
       const [last, over] = [s.joints[JOINTS - 1].at, s.joints[JOINTS - 2].at];
       const q = new THREE.Quaternion().setFromUnitVectors(THREE.Object3D.DEFAULT_UP, out.copy(over).sub(last).lengthSq() > 1e-4 ? out.normalize() : out.set(0, 1, 0));
       place.setXYZW(i, last.x, last.y, last.z, 1);
       turn.setXYZW(i, q.x, q.y, q.z, q.w);
-    });
+      i += 1;
+    }
+    if (this.grips) this.grips.geometry.instanceCount = i;
     for (const [mesh, n] of many) {
       if (!mesh) continue;
       mesh.geometry.instanceCount = n;
