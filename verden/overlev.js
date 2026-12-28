@@ -136,12 +136,12 @@ export class Survival extends Secret {
       const [kind, i] = o.name.split(' ');
       if ({ rock: 2, wood: 1, bark: 3, leaf: 3 }[kind] <= Number(i) || ['leaf 2 0', 'bark 2 0'].includes(o.name)) o.visible = false;
     });
-    // Små ting langt borte står bak trærne, og du kommer aldri dit.
+    // Små ting langt borte står bak trærne, og du kommer aldri dit. Himmelen og dyrene ligger i origo og flyttes av skyggeleggeren, så de skal være med.
     const [box, size, there] = [new THREE.Box3(), new THREE.Vector3(), new THREE.Vector3()];
     for (const o of this.bane.scenery.reflection.group.children) {
       if (!o.isMesh || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry) continue;
       box.setFromObject(o);
-      if (box.getSize(size).length() < SMALL && gap(box.getCenter(there), CORE) > FAR) o.visible = false;
+      if (box.getSize(size).length() < SMALL && box.getCenter(there).length() > SMALL && gap(there, CORE) > FAR) o.visible = false;
     }
     for (const n of [1, 2]) this.gathering.kinds[n].mesh.visible = false;
     this.night.gong.visible = false;
