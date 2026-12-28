@@ -53,7 +53,7 @@ async function dressUp({ name, turn, lift }) {
     const { x, z: along } = T.game.head;
     chimp.heading = turn - 0.3;
     chimp.ground = lift; // høyt nok til at den fyller portalen
-    update.call(chimp, delta, eye, { look: { x, y: chimp.ground + 0.85, z: along }, hands: { R: chimp.spot(-0.25, 0.6, 0.24), L: chimp.spot(0.3, 0.12, 0.05) } });
+    update.call(chimp, delta, eye, { look: { x, y: chimp.ground + 0.85, z: along }, hands: { R: chimp.spot(-0.3, 0.5, 0.26), L: chimp.spot(0.3, 0.12, 0.05) } });
     // Fingrene knyttes rundt skjeftet.
     for (const [bone, much] of [['FingreR', 1.45], ['TupperR', 1.6], ['TommelR', -0.6]]) figure.bones[bone].quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), much));
   };
@@ -65,9 +65,9 @@ async function dressUp({ name, turn, lift }) {
     paint(new THREE.BoxGeometry(0.042, 0.15, 0.065).rotateX(-0.25).translate(0, -0.03, 0), '#4a2e1c', 0),
     paint(new THREE.TorusGeometry(0.03, 0.006, 8, 24).rotateY(Math.PI / 2).translate(0, 0.012, -0.07), '#aeb6c6', 0),
   ].map((g) => { g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; }));
-  Object.defineProperty(b, 'aims', { get: () => new THREE.Vector3(-0.06, 1, 0.1).normalize(), set() {} });
+  Object.defineProperty(b, 'aims', { get: () => new THREE.Vector3(-0.1, 1, 0.1).normalize(), set() {} });
   const all = b.update.bind(b);
-  b.update = (...how) => { all(...how); b.gun.rotateZ(Math.PI / 2); b.gun.scale.multiplyScalar(0.85); }; // fra siden, så formen synes
+  b.update = (...how) => { all(...how); b.gun.rotateZ(-Math.PI / 2); b.gun.translateY(0.06).translateZ(-0.01); };  // fra siden, og så langt ut av hånda at grepet og avtrekkeren synes
 }
 
 const SHOTS = {
