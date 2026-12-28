@@ -12,7 +12,8 @@ import { NUGGETS, SECRETS } from './skjult.js';
 import { foundIn } from './nuggets.js';
 import { EXTRAS } from './satser.js';
 import { LISTS } from './toppliste.js';
-import { GOODS } from './varer.js';
+import { THEMES } from './tema.js';
+import { PACKS, SHELF, goodOf } from './varer.js';
 
 const [W, H] = [1024, 1024];
 const WIDE = 1.3;                       // meter
@@ -28,6 +29,10 @@ export const [GOLD, CREAM, LEAF, SHADE] = ['#ffd35c', '#fff4d6', '#8be07a', '#0c
 const BRIEF = 3;                        // og så lenge etter en modus, der det er mindre å lese
 const ORDER = ALL.filter((key) => key !== 'storm'); // stormen er andre halvdel av ruinbyen, og har ikke noe eget regnskap
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19]; // trinnene i melodien, i halvtoner
+// Klangen i tellingen: trinnene, hvor mye lavere enn G den ligger, hvor sterk den er, og tonene til slutt.
+// Hjemme og etter en modus er den lys og glad. Midt i historien er den dyp, svak og i a moll, som musikken under.
+const GLAD = { scale: SCALE, down: 0, level: 1, long: 1, ends: [5, 9, 12, 17] };
+const GRIM = { scale: [0, 3, 5, 7, 10, 12, 15, 17, 19], down: 10, level: 0.6, long: 1.6, ends: [-10, -3] };
 
 const clamp = THREE.MathUtils.clamp;
 const smooth = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
@@ -73,9 +78,19 @@ export function board(pen, w, h) {
   pen.stroke();
 }
 
-// Bildene av varene, de samme som på hylla i butikken.
-export const icons = () => Object.assign(new Image(), { src: new URL('bilder/butikk-2.webp', import.meta.url).href });
+// Bildene av varene: de som selges for seg, og de som hører til en pakke.
+const picture = (name) => Object.assign(new Image(), { src: new URL(`bilder/${name}.webp`, import.meta.url).href });
+export const icons = () => ({ shelf: picture('butikk-2'), packs: picture('pakker'), get complete() { return this.shelf.complete && this.packs.complete; } });
 const [ACROSS, TILE] = [5, 192];
+const COLUMN = { pack: 0, suit: 1, hat: 1, blade: 2, trail: 3, build: 4 }; // i pakker.webp har hver pakke sin rad
+
+// Bildet av en vare, og hvor det er på arket.
+export function tileOf({ shelf, packs }, good) {
+  const row = PACKS.findIndex((p) => p.id === (good.pack ?? good.id));
+  const at = SHELF.indexOf(good);
+  const [sheet, x, y] = row >= 0 ? [packs, COLUMN[good.slot], row] : [shelf, at % ACROSS, Math.floor(at / ACROSS)];
+  return (row >= 0 || at >= 0) && sheet.complete && sheet.naturalWidth ? [sheet, x * TILE, y * TILE, TILE, TILE] : null;
+}
 
 // Navnet på modusen, og hvordan det gikk.
 export function titleOf({ key, row, rounds }) {
@@ -88,12 +103,12 @@ export function titleOf({ key, row, rounds }) {
 export function goal(pen, sum, t, { x, y, wide, icons: shop }) {
   const good = sum.now ?? sum.next;
   if (!good) return;
-  const at = GOODS.findIndex((g) => g.id === good.id);
+  const tile = tileOf(shop, goodOf(good.id));
   const have = Math.min(good.price, sum.total - sum.points + Math.round(sum.points * t));
   const enough = have >= good.price;
   pen.fillStyle = '#0c1a10';
   pen.beginPath(); pen.roundRect(x, y, 170, 170, 26); pen.fill();
-  if (shop.complete && shop.naturalWidth && Math.floor(at / ACROSS) * TILE < shop.naturalHeight) pen.drawImage(shop, (at % ACROSS) * TILE, Math.floor(at / ACROSS) * TILE, TILE, TILE, x + 6, y + 6, 158, 158);
+  if (tile) pen.drawImage(...tile, x + 6, y + 6, 158, 158);
   const left = x + 200;
   const long = wide - 200;
   words(pen, good.name.toUpperCase(), left, y + 28, 44, enough ? LEAF : CREAM, 'left', long - 210);
@@ -125,7 +140,7 @@ export function linesOf({ from, nuggets, time }) {
 export class Tally {
   // done kalles i mørket når den er ferdig.
   constructor(game, sum, done) {
-    Object.assign(this, { game, sum, done, lines: sum.mode ? partsOf(sum) : linesOf(sum), time: 0, ticked: 0, heard: 0, over: false, down: true });
+    Object.assign(this, { game, sum, done, tune: sum.mode || !sum.key ? GLAD : GRIM, lines: sum.mode ? partsOf(sum) : linesOf(sum), time: 0, ticked: 0, heard: 0, over: false, down: true });
     const { pen, map } = canvasTexture(W, H);
     Object.assign(this, { pen, map });
     map.anisotropy = 4;
@@ -147,7 +162,12 @@ export class Tally {
 
   get alone() { return true; } // Mango er ikke med i bildet
   get board() { return true; } // tavla henger i mørket, se ventelys.js
-  get mood() { return { tension: 0, hunted: false }; }
+  // Midt i historien ligger hjertet lavt under tellingen. Marsjen inn i arenaen går videre.
+  get mood() {
+    const calm = { tension: 0, hunted: false };
+    if (this.tune === GLAD) return calm;
+    return this.sum.key === 'arena' && THEMES.innmarsj ? { ...calm, theme: 'innmarsj' } : { ...calm, only: 'regnskap' };
+  }
 
   dark() {
     const { veil, words } = this.game;
@@ -201,20 +221,24 @@ export class Tally {
     if (left <= 0) this.finish();
   }
 
-  // Klakkene mens det telles, en tone for hver linje, og en liten melodi når summen er i mål.
+  // Et slag i klangen til tellingen. step er halvtoner over G.
+  knock(step, level, long, wait) { knock(this.game.sound, step, level * this.tune.level, long * this.tune.long, wait); }
+
+  // Klakkene mens det telles, en tone for hver linje, og noen toner når summen er i mål.
   listen(delta) {
-    const { game: { sound }, time, lines } = this;
+    const { time, lines, tune: { scale, down } } = this;
     const at = (time - FIRST) / APART;
     this.ticked -= delta;
     const i = Math.floor(at);
-    if (i >= 0 && i < lines.length && at - i < COUNTS / APART && lines[i].count > 1 && this.ticked <= 0) { this.ticked = TICK; knock(sound, SCALE[i] + 12, 0.05, 0.05); }
+    if (i >= 0 && i < lines.length && at - i < COUNTS / APART && lines[i].count > 1 && this.ticked <= 0) { this.ticked = TICK; this.knock(down ? -down : scale[i] + 12, 0.05, 0.05); }
     if (this.heard < lines.length && at > this.heard + COUNTS / APART) {
-      knock(sound, SCALE[this.heard], 0.16, 0.4);
+      this.knock(scale[this.heard] - down, 0.16, 0.4);
       this.heard++;
     }
     if (time > this.pours && time < this.pours + POUR && this.sum.points > 0 && this.ticked <= 0) {
       this.ticked = TICK;
-      knock(sound, SCALE[Math.min(SCALE.length - 1, Math.floor(((time - this.pours) / POUR) * SCALE.length))] + 5, 0.08, 0.07);
+      // Når det er mørkt, blir den på samme tone, som en klokke som tikker, i stedet for å løpe oppover.
+      this.knock(down ? -down : scale[Math.min(scale.length - 1, Math.floor(((time - this.pours) / POUR) * scale.length))] + 5, 0.08, 0.07);
     }
     if (time > this.pours + POUR) this.finale();
   }
@@ -222,7 +246,8 @@ export class Tally {
   finale() {
     if (this.rung) return;
     this.rung = true;
-    [0, 4, 7, 12].forEach((step, i) => knock(this.game.sound, step + 5, 0.15, 0.35 + 0.15 * i, i * 0.11));
+    const { ends } = this.tune;
+    ends.forEach((step, i) => this.knock(step, 0.15, 0.35 + 0.15 * i, i * (ends.length > 2 ? 0.11 : 0.3)));
     this.game.shudder?.(0.4, 120);
   }
 

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { tell, telling } from './fortell.js';
+import { GoldTrail } from './gullspor.js';
 import { MangoCage } from './mangobur.js';
 import { HomeTour, showsHome } from './hjemvisning.js';
 import { askAll } from './flokk.js';
@@ -34,6 +35,7 @@ export class StartWay {
     this.door = lobby.gate.localToWorld(new THREE.Vector3(0, 1.35, 0.35));
     this.shine = shineAround([at.x, at.y, at.z, 0.3], 0.02, [0.95, 0.66, 0.24], { rays: rays(), pool: pool(), specks: specks() });
     quest.group.add(this.shine);
+    this.trail = new GoldTrail(lobby.group);
     this.cage = quest.game.mate?.caged ? new MangoCage(quest) : null;
     this.home = !this.cage && showsHome() ? new HomeTour(quest) : null;
     this.thick = quest.field?.material.uniforms.uStrength.value ?? 0.55;
@@ -96,6 +98,7 @@ export class StartWay {
 
   update(delta) {
     const { game, lobby, quest } = this;
+    this.trail.update(delta, !this.done && !this.kiki && !quest.finale && !(this.cage && !this.cage.opened) && !(this.home && !this.home.over));
     this.cage?.update(delta);
     this.home?.update(delta);
     // Løper du ut etter dem, går det videre til de er ute av syne.
@@ -152,6 +155,7 @@ export class StartWay {
   }
 
   dispose() {
+    this.trail.dispose();
     this.home?.dispose();
     if (!this.done) this.dim();
     this.done = true;

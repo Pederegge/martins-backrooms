@@ -2,11 +2,11 @@
 //
 // Alt måles fra speilet: x er mot høyre når du ser i det, z er utover i lobbyen, og bak speilet er z under null.
 import * as THREE from 'three';
-import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
+import { CELL, HEIGHT, LOBBY, LOFT, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
 import { ADMIN } from './familie.js';
 import { BanHammer } from './hammer.js';
-import { Shop } from './butikk.js';
+import { STAGE, Shop, WIDTH } from './butikk.js';
 import { RankBoard } from './rangtavle.js';
 import { roomsOpen } from './rom.js';
 import { FRIENDS, LobbySigns } from './lobbyskilt.js';
@@ -28,8 +28,10 @@ import { Book } from './samlebok.js';
 import { crown } from './samling.js';
 import { BLOCKS, SofaCorner } from './sofakrok.js';
 import { GuestSign, guestsWelcome } from './moduser.js';
-import { HALL, WARDROBE } from './plantegning.js';
+import { ICE, ledges } from './lysramme.js';
+import { HALL, KENNEL, SCORES, SHOP, WARDROBE } from './plantegning.js';
 import { TopBoard, leads } from './toppliste.js';
+import { YourBoard } from './poengkort.js';
 import { Mirror } from './speil.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
@@ -58,7 +60,7 @@ const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skape
 const FITTINGS = [
   ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
 ];
-const HUNG = 2.27;              // så høyt henger bjelkene under taket
+const HUNG = 2.27 + LOFT - HEIGHT;              // så høyt henger bjelkene under taket
 
 // Samler former etter farge, så hver farge tegnes i én omgang.
 class Kit {
@@ -177,6 +179,8 @@ export class Lobby {
     this.frame();
     this.makeTable();
     this.makePipes(kit);
+    // Lyslister under taket i stua. Den første gangen er lobbyen mørk.
+    if (!firstVisit()) this.group.add(ledges([[WIDE[0], DEEP / 2, DEEP - 0.3, Math.PI / 2], [(WIDE[0] + WIDE[1]) / 2, 0, WIDE[1] - WIDE[0] - 0.3, 0], [(WIDE[0] + WIDE[1]) / 2, DEEP, WIDE[1] - WIDE[0] - 0.3, Math.PI], [WIDE[1], 10, 3.7, -Math.PI / 2]], 3.2, 0.1, ICE));
     this.group.add(...kit.meshes());
     this.makeDoor();
     this.makeFarWall();
@@ -187,8 +191,10 @@ export class Lobby {
     this.pals = new Pals(this);
     if (wasHome()) this.followers = new Followers(this);
     this.sofa = new SofaCorner(this);
-    if (!closed) this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
-    this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
+    if (!closed) this.shop = new Shop(this.game, this.wall(this.group, SHOP.x, SHOP.z, Math.PI / 2));
+    // x bortover veggen er mot mindre z her.
+    if (!closed) this.yours = new YourBoard(this.game, this.wall(this.group, SCORES.x, SCORES.z - SCORES.you, Math.PI / 2));
+    this.rank = new RankBoard(this.game, this.wall(this.group, SCORES.x, SCORES.z - SCORES.board, Math.PI / 2));
     // Vennetavla henger ved siden av speilet, så du ser den der du våkner.
     if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, FRIENDS.x, FRIENDS.z, 0));
     this.signs = new LobbySigns(this.group);
@@ -197,18 +203,18 @@ export class Lobby {
     this.best = new TopBoard(this.wall(this.group, HALL.x[1] - 1.75, HALL.z[1], Math.PI));
     if (closed) {
       const shut = new Shutters();
-      shut.add(this.wall(this.group, WIDE[0], 5.35, Math.PI / 2), { x: -0.22, wide: 2.3 });
+      shut.add(this.wall(this.group, SHOP.x, SHOP.z, Math.PI / 2), { wide: WIDTH });
       shut.add(this.wall(this.group, -2, 0, 0), { wide: 1.5 });
       this.toys.close();
       shut.lid(this.group);
     } else {
-      const [shelf, corner] = [this.wall(this.group, -2, 0, 0), this.wall(this.group, WIDE[0], 3, Math.PI / 2)];
+      const [shelf, corner] = [this.wall(this.group, -2, 0, 0), this.wall(this.group, KENNEL.x, KENNEL.z, KENNEL.turn)];
       this.book = new Book(this.game, shelf);
       this.max = new MaxCorner(this, corner);
       this.far = [shelf, corner, this.max.group];
     }
     if (wasHome()) {
-      const spot = this.wall(this.group, WIDE[0], 3, Math.PI / 2);
+      const spot = this.wall(this.group, KENNEL.x, KENNEL.z, KENNEL.turn);
       spot.position.y = 1.72;
       spot.translateZ(0.14);
       this.portrait = new Portrait(spot);
@@ -251,6 +257,7 @@ export class Lobby {
     if (furniture && !furniture.lobby) {
       furniture.lobby = true;
       furniture.add(FITTINGS.map(([, x, z, turn, wide, deep]) => ({ ...at(x + Math.sin(turn) * deep / 2, z), turn: turn + turned, wide, deep, high: 1.4 })));
+      if (this.shop) furniture.add([{ ...at(SHOP.x + 0.5, SHOP.z - STAGE.x), turn: turned, wide: 1, deep: STAGE.wide, high: 1.4 }]); // scenen i butikken
       furniture.add([{ ...at(CRATE.x, CRATE.z), turn: turned, wide: CW * 2, deep: CD * 2, high: FLOOR }, ...[...BLOCKS, ...CORNERS].map((b) => ({ ...b, ...at(b.x, b.z), turn: turned }))]);
       // Skapet innerst, se makeFarWall: sidene på det, og dørene som er slått opp.
       for (const s of [-1, 1]) furniture.add([{ ...at(2 - s * 0.95, DEEP - 0.32), turn: turned, wide: 0.06, deep: 0.6, high: 2.15 }, { ...at(2 - s * 1.115, DEEP - 1.046), turn: turned + Math.PI + s * 1.9, wide: 0.9, deep: 0.06, high: 2.1 }]);
@@ -304,7 +311,7 @@ export class Lobby {
 
   makePipes(kit) {
     const from = 2.2; // forbi døra
-    for (const [x, r, start] of [[WIDE[1] - 0.18, 0.09, 0], [WIDE[1] - 0.4, 0.05, 0], [WIDE[0] + 0.14, 0.07, from]]) kit.add(this.metal, new THREE.CylinderGeometry(r, r, DEEP - start, 10), [x, HEIGHT - 0.16, (DEEP + start) / 2], [Math.PI / 2, 0, 0]);
+    for (const [x, r, start] of [[WIDE[1] - 0.18, 0.09, 0], [WIDE[1] - 0.4, 0.05, 0], [WIDE[0] + 0.14, 0.07, from]]) kit.add(this.metal, new THREE.CylinderGeometry(r, r, DEEP - start, 10), [x, LOFT - 0.16, (DEEP + start) / 2], [Math.PI / 2, 0, 0]);
   }
 
   // Den første gangen viser et merke på skjermen hvor historien begynner. Se skjermsikte.js.
@@ -665,6 +672,7 @@ export class Lobby {
     this.sofa.update(delta);
     this.shop?.update(delta);
     this.max?.update(delta);
+    this.yours?.update(delta);
     this.rank.update(delta);
     this.rooms?.update(delta);
     this.guests?.update(delta);
@@ -730,6 +738,7 @@ export class Lobby {
     this.shop?.dispose();
     this.max?.dispose();
     this.portrait?.dispose();
+    this.yours?.dispose();
     this.rank.dispose();
     this.pals.dispose();
     this.followers?.dispose();
