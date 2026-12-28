@@ -45,7 +45,7 @@ export function lightAt(light, x, y, z, n = [0, 0, 0]) {
 }
 
 // Lyset fra lampene legges inn i hvert hjørne av det som står fast.
-function bake({ position: p, normal: n, tint }, light) {
+export function bake({ position: p, normal: n, tint }, light) {
   for (let i = 0; i < p.length; i += 3) {
     const l = lightAt(light, p[i] + n[i] * 0.1, p[i + 1], p[i + 2] + n[i + 2] * 0.1, [n[i], n[i + 1], n[i + 2]]);
     const low = 0.5 + 0.5 * smooth(p[i + 1], 0, 0.4);

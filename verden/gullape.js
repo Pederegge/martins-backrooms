@@ -7,6 +7,7 @@ import { named } from './handkontroll.js';
 import { CELL } from './bane.js';
 import { build, choose, chosen, fresh, keysOf, nameOf, plan } from './duellbaner.js';
 import { DuelNet } from './duellnett.js';
+import { hangUp } from './duelltau.js';
 import { Gallery } from './figurvegg.js';
 import { Bubbles } from './duellboble.js';
 import { GIVES, Match } from './duellregler.js';
@@ -103,12 +104,14 @@ export class Duel {
   // Bildet på kassene hentes, og lyset fra lampene regnes inn. Lyset kommer først etter at kapittelet er laget.
   async dress() {
     const planks = await picture('hus-gulv', { renderer: this.game.renderer, along: 4 });
+    const bark = ['jungelen', 'oya'].includes(this.ground.key) ? await picture('bark', { renderer: this.game.renderer, along: 4 }) : null; // der henger det lianer
     while (!this.game.figureLight && !this.gone) await new Promise((next) => setTimeout(next, 50));
     if (this.gone) return;
     const light = this.light = this.game.figureLight;
-    const { ground } = this;
+    const { game, ground } = this;
     this.group.add(crates(ground.crates, light, planks));
     if (ground.fences.length) this.group.add(decking(ground.decks, ground.fences, light, planks, ground.slopes, ground.lofts, { steel: this.bane.looks === 'kopiene', flat: !this.bane.air && !this.bane.hills.length }));
+    this.slings = game.slings = hangUp(game, this.group, ground.ropes, { light, planks, bark });
     this.pickups = new Pickups(this.group, this.match.spots, light, planks);
     this.arms = new Arsenal(this, planks);
     this.throws = new Throws(this, this.arms.mats);
@@ -983,6 +986,7 @@ export class Duel {
     this.pickups?.dispose();
     this.bubbles?.dispose();
     this.beam?.dispose();
+    this.slings?.dispose();
     this.marks.dispose();
     this.gauge.dispose();
     this.standing.dispose();

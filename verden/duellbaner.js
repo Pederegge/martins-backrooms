@@ -6,6 +6,7 @@ import { DUEL_BUBBLE, DUEL_NAME } from './lett.js';
 import { Levels, lofts, raise } from './duellhoyder.js';
 import { Paths } from './duellvei.js';
 import { newSeed, same } from './froe.js';
+import { legsOf, swings } from './duelltau.js';
 import { halls } from './ganger.js';
 import { Furniture } from './moebler.js';
 import { sameJson } from './samme.js';
@@ -373,6 +374,12 @@ export async function build(which, { onward = false } = {}) {
   if (leaning.length) { const { standing } = await import('./hus.js'); posts.push(...leaning.map((t) => standing(bane, t))); }
   bane.furniture = new Levels([...old, ...crates, ...posts, ...fences, ...up.posts, ...(land ? [...land.walls, ...land.posts] : [])], bane);
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
+  // Tau å svinge i. De får ikke stå der noen kommer inn, eller oppå noe man skal ta.
+  const ropes = it.own ? [] : swings(bane, {
+    ship: g.ship, land, sky: g.from === 'arena', near: lists.places, start: [g.start, g.sign, g.home].map(at),
+    avoid: [...pickups, ...lists.doors, ...lists.golden, ...bane.things.filter((t) => t.type === 'portal').map((t) => at([t.x, t.y])), ...up.list.flatMap((l) => l.ramps.map((r) => at([r.x - r.dx, r.y - r.dy]))), ...decks.flatMap((d) => d.ramps.map((r) => at(r)))],
+  });
+  bane.furniture.add(legsOf(ropes));
   // Alt som ligger eller kommer inn et sted, må ha plass. Står det noe der, flyttes det til den nærmeste ledige ruta.
   const guide = new Paths(bane);
   const spare = guide.reached(...Object.values(at(g.start)));
@@ -388,7 +395,7 @@ export async function build(which, { onward = false } = {}) {
   for (const p of Object.values(lists).flat()) settle(p, false);
   const spots = [...lists.places, ...lists.doors];
   bane.duel = {
-    key, id, name: g.name, bubble: g.bubble === true, guide, crates, fences, decks, lofts: up,
+    key, id, name: g.name, bubble: g.bubble === true, guide, crates, fences, decks, lofts: up, ropes,
     lookouts: up.list.flatMap((l) => [...l.cells].map((i) => settle({ x: (i % SIZE + 0.5) * CELL, z: (Math.floor(i / SIZE) + 0.5) * CELL, up: true }, false))), slopes: land?.slopes ?? [], walls: land?.walls ?? [], mood: land?.mood ?? 'by', pickups, ...lists, places: spots, sign: at(g.sign), start: at(g.start),
     middle: { x: spots.reduce((s, p) => s + p.x, 0) / spots.length, z: spots.reduce((s, p) => s + p.z, 0) / spots.length },
   };
