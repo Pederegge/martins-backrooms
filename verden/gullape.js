@@ -313,7 +313,7 @@ export class Duel {
     if (!gallery?.open || gallery.at === null) return false;
     const f = gallery.take(gallery.at);
     const at = gallery.position.toArray();
-    if (f) { game.sound.from('ping', at, { level: 0.9, reach: 6 }); game.sound.from('metall', at, { level: 0.6, rate: 1.4, reach: 6 }); game.shudder(0.5, 80); } else game.sound.from('klikk', at, { level: 1, rate: 0.7, reach: 6 });
+    if (f) { game.sound.from('ping', at, { level: 0.9, reach: 6 }); game.sound.from('metall', at, { level: 0.6, rate: 1.4, reach: 6 }); game.shudder(0.5, 80); } else game.flat('klikk', 0.5, 0.8);
     return true;
   }
 
