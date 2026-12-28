@@ -168,10 +168,13 @@ export class Bot extends Mate {
     const { plate, squad } = this;
     const far = gap(this, eye);
     const { forward } = squad.game;
+    // På skjerm er alle i kampen like små, så der er vennene merket med grønt, også på lang avstand.
+    const pals = !squad.game.inVR && Boolean(squad.game.arena);
+    const edge = pals ? 24 : TAG[1];
     const ahead = ((this.x - eye.x) * forward.x + (this.z - eye.z) * forward.z) / (far || 1);
-    const on = this.chimp.root.visible && !this.secret && far < (this.floored ? 3 : 1) * TAG[1] && ahead > 0.8 ? smooth(far, 0.7, 1.1) * (this.floored ? 1 : 1 - smooth(far, TAG[1] - 2.5, TAG[1])) : 0;
+    const on = this.chimp.root.visible && !this.secret && far < (this.floored ? 3 : 1) * edge && ahead > 0.8 ? smooth(far, 0.7, 1.1) * (this.floored ? 1 : 1 - smooth(far, edge - 2.5, edge)) : 0;
     const m = plate.material;
-    m.color.setRGB(1, this.floored ? 0.35 : 1, this.floored ? 0.25 : 1); // rødt når den trenger hjelp
+    m.color.setRGB(pals && !this.floored ? 0.45 : 1, this.floored ? 0.35 : 1, this.floored ? 0.25 : pals ? 0.5 : 1); // rødt når den trenger hjelp
     m.opacity += (0.9 * on - m.opacity) * 0.15;
     plate.visible = m.opacity > 0.02;
     if (!plate.visible) return;
