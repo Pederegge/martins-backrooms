@@ -79,6 +79,20 @@
   #version { font-size: 18px; color: #c9bf94; }
   #keybar { position: fixed; left: 0; right: 0; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 12px; font-size: 15px; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 6px #000; opacity: .85; }
   #keybar b { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 6px; background: #000a; color: #ffd257; }
+  #wave { position: fixed; right: 18px; bottom: 84px; display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 10px; border: 1px solid #ffd25780; border-radius: 14px; background: #000a; color: #fff; font: 700 16px ui-rounded, system-ui, sans-serif; }
+  #wave b, #signs b { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 6px; background: #ffd257; color: #000; }
+  #wave b { margin: 0; }
+  #wave i { font: normal 26px/1 system-ui; transform-origin: 70% 80%; }
+  #wave.new { font-size: 20px; }
+  #wave.new i { font-size: 34px; animation: hello 1.4s infinite; }
+  @keyframes hello { 0%, 50%, 100% { transform: none; } 10%, 30% { transform: rotate(18deg); } 20%, 40% { transform: rotate(-14deg); } }
+  #signs { position: fixed; left: 50%; top: 50%; width: 380px; height: 380px; margin: -190px; border-radius: 50%; background: radial-gradient(circle, #0000 58px, #000a 60px 189px, #0000 190px); }
+  #signs button { position: absolute; left: 50%; top: 50%; width: 124px; height: 104px; margin: -52px -62px; padding: 6px 0; border: 0; border-radius: 22px; background: none; color: #fff; font: 700 14px ui-rounded, system-ui, sans-serif; transform: rotate(var(--way)) translateY(-125px) rotate(calc(-1 * var(--way))); }
+  #signs i { display: block; margin-bottom: 6px; font: normal 46px/1.1 system-ui; }
+  #signs span { white-space: nowrap; }
+  #signs .on { background: #ffd257; color: #000; }
+  #signs .on b { background: #000; color: #ffd257; }
+  #wave[hidden], #signs[hidden] { display: none; }
   #purse { position: fixed; top: 14px; right: 18px; text-align: right; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
   #purse b { display: block; font-size: 28px; line-height: 1.1; color: #ffd257; transform-origin: right; }
   #purse span { font-size: 15px; opacity: .85; }
@@ -150,6 +164,8 @@
 </main>
 <div id="aim" hidden></div>
 <div id="keybar" hidden></div>
+<button id="wave" type="button" tabindex="-1" aria-label="Wave, V" hidden><b>V</b><i>👋</i>Wave</button>
+<div id="signs" hidden></div>
 <div id="purse" hidden><b></b><span></span></div>
 <button id="out" hidden>Quit</button>
 <script src="feil.js"></script>

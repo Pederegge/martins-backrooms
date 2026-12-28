@@ -219,7 +219,7 @@ export class Game {
       if ((this.starts ?? this.menu).key(e.code)) { e.preventDefault(); return; }
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       // Tallene er også våpen og kort, så en gest skal ta tasten alene.
-      if (e.code !== 'KeyV' || !e.repeat) if (!this.inVR && !this.starts && this.signs.key(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (!this.inVR && !this.starts && this.signs.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
       this.typing.press(e.code, e.repeat);
       if (this.seated) { e.preventDefault(); return; }
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
@@ -234,12 +234,14 @@ export class Game {
     });
     addEventListener('keyup', (e) => {
       this.typing.lift(e.code);
+      this.signs.lift(e.code);
       if (e.code === 'KeyR') this.releaseFire?.();
       if (e.code === 'KeyR' || e.code === 'KeyE') this.quest?.chapter?.archery?.lift?.();
     });
     addEventListener('blur', () => this.typing.clear());
     canvas.addEventListener('click', (e) => {
       if (!this.running || this.inVR) return;
+      if (this.signed) { this.signed = false; e.stopImmediatePropagation(); return; } // klikket valgte en gest
       if (this.starts) { this.starts.click(e); return; }
       const free = document.pointerLockElement !== canvas;
       if (this.light) { this.menu.click(free ? e : null); return; } // musa låses igjen når menyen går bort
@@ -251,8 +253,9 @@ export class Game {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     // Har du noe å skyte med, skyter venstre knapp og høyre slår. Ellers er det omvendt.
     canvas.addEventListener('mousedown', (e) => {
-      if (e.button === 0) this.shot = false;
+      if (e.button === 0) this.shot = this.signed = false;
       if (!this.running || this.inVR || this.seated || this.light || document.pointerLockElement !== canvas) return;
+      if (e.button === 0 && this.signs.click()) { this.signed = true; e.stopImmediatePropagation(); return; }
       if (e.button === 0 && this.clickShoots) { this.shot = true; this.firing = 0; this.pressFire?.(); }
       if (e.button !== 2) return;
       if (this.clickShoots) this.pressSwing?.(); else { this.firing = 2; this.pressFire?.(); }
@@ -273,6 +276,7 @@ export class Game {
       if (document.pointerLockElement !== canvas) return;
       // Nettlesere melder av og til et kjempehopp. Det hopper vi over.
       if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
+      if (this.signs.steer(e.movementX, e.movementY)) return;
       const pace = 0.0022 * setting('look');
       const over = setting('invert');
       this.camera.rotation.y -= e.movementX * pace;
