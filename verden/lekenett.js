@@ -1,6 +1,7 @@
 // Lekene i lobbyen over nett: den som tar, dytter eller kaster en leke, sier hvor den er, og hos de andre følger den med.
 // Mellom meldingene regner alle ut resten selv, se move() i leker.js. mark teller hvem som rørte den sist.
 import * as THREE from 'three';
+import { sizeOf } from './scene.js';
 
 const EVERY = 0.1;    // sekunder mellom hver melding
 const GONE = 1.5;     // hører vi ikke noe fra den som holder den, slippes den
@@ -76,7 +77,7 @@ export class ToyNet {
     Object.assign(t, { mine: false, mark, by: `p${seat}`, rest: 0, quiet: 0 });
     if (eaten > (t.eaten ?? 0) && t.food) toys.corners.munch(t);
     t.eaten = Math.max(0, Math.min(2, eaten));
-    t.mesh.scale.setScalar(1 - 0.18 * t.eaten);
+    t.mesh.scale.set(...sizeOf(t));
     t.speed.set(vx, vy, vz).clampLength(0, 12);
     (t.way ??= new THREE.Quaternion()).set(qx, qy, qz, qw).normalize();
     if (held) {

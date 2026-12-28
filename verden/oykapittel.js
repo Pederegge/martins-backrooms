@@ -1,4 +1,4 @@
-// Det som skjer på øya. Vennen din sitter i et bur innerst i leiren, bak tre låste porter. Du sniker deg fra mur til mur og finner nøklene,
+// Det som skjer på øya. Vennen din sitter i et bur innerst i leiren, bak tre låste porter. Du sniker deg fra mur til mur og stjeler nøklene fra beltet på vaktene,
 // mens vaktene går rundene sine og lyskasterne sveiper. Når buret går opp, går alarmen, og dere må flykte tilbake til portalen på stranden.
 // Blir du oppdaget, kommer de nærmeste. Holder du deg skjult lenge nok, gir de seg og går tilbake.
 // Blir du tatt, mister du et liv og begynner i begynnelsen av den delen av leiren du var kommet til. Er det siste livet brukt, får du nye og begynner på stranden,
@@ -15,11 +15,11 @@ import { answer } from './klapp.js';
 import { feat } from './laaser.js';
 import { keepsake } from './pynt.js';
 import { Throwing } from './kast.js';
-import { Radar, Ways, leafBush } from './leir.js';
+import { Radar, Ways, behindWall, leafBush } from './leir.js';
 import { EASE, EASIEST, GUARDS, HUNT, LIVES, RELIEF, SEEN } from './lett.js';
 import { livesOf, rules } from './nivaa.js';
 import { Siege } from './holdut.js';
-import { AimFilm, Console } from './peilefilm.js';
+import { AimFilm, Console, HackFilm } from './peilefilm.js';
 import { talk } from './venneprat.js';
 import { Gates } from './porter.js';
 import { beat } from './ror.js';
@@ -27,20 +27,22 @@ import { Pile } from './ruinlys.js';
 import { hull } from './baat.js';
 import { Shards } from './skaar.js';
 import { CaughtFilm } from './tattfilm.js';
-import { Eye, Lamp, SIGHT, Watch, clear } from './snik.js';
+import { Eye, Lamp, SIGHT, Watch, behind, clear } from './snik.js';
 import { Lightning } from './uvaer.js';
 import { loadGuards, outside } from './vakter.js';
 
 const LOOSE = [[29.5, 49], [35, 46.5], [21, 43.6], [29.4, 37], [37, 32.6], [46.4, 36], [24.2, 31.4], [29.4, 24.6], [45.8, 24], [31.7, 18.4], [41.5, 18.8]]; // kokosnøtter på bakken
-// Nøklene: den første ligger på stranden, og de andre i hver sin gård, inne i et hus eller bak en mur. Hver ligger på ett av stedene i lista si, og åpner den neste muren.
-const HOLDS = [
-  [[22.4, 49.2], [45.2, 47.8], [34.4, 45.2]],
-  [[24.4, 36.4], [25, 34.8], [17.4, 34.6], [42.2, 36.4], [49.2, 36], [38.8, 34.8]],
-  [[20.8, 24.4], [23.6, 25.6], [12.8, 25.2], [40.8, 26], [48.4, 24.2], [36.6, 24]],
-];
+// Nøklene henger bak i beltet på en vakt. For hver mur står rundene til vaktene som kan ha den, i ROUTES: den første går på stranden, og de andre i hver sin gård.
+const BEARERS = [[5], [0, 1], [2, 3]];
+const BELT = { back: 0.27, side: 0.2, up: 0.02, big: 1.05 }; // så langt bak og til siden for hofta henger den, i meter, og hvor stor den er
+const STEAL = { hand: 0.34, body: 0.95, screen: 1.55 };    // så nær må hånden din være, eller hodet ditt i brillene og på skjerm
+const SCREENED = 6;      // nærmere enn dette tegnes en vakt alltid
+const FALLS_OFF = 1.5;                                     // sekunder etter at en vakt er slått ut, ligger nøkkelen på bakken
+const KEYLIGHT = [[1.5, 1.1]];                             // lyset rundt den mens den henger der
 // Der du begynner igjen når du er tatt: under hvilken z det gjelder, og ruta. På flukten begynner du der du var kommet til på vei ut.
 const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const OUT = [[20, { x: 14, y: 5 }], [30, { x: 7, y: 11 }], [99, { x: 24, y: 16 }]];
+const AWAY = 3.5;                      // så mange sekunder får du løpe på flukten før noen kommer etter
 const KINDER = 0.35;                   // for hver gang du er tatt, bruker de så mye lenger tid på å se deg
 const ADVICE = { after: 4.5, most: 2 };  // så mange sekunder etter at alarmen går, forteller Mango hva du kan gjøre, og så mange ganger
 const OUTSIDE = 2.2;                   // så langt utenfor porten, i meter
@@ -113,7 +115,8 @@ export class Island {
       this.guards = ROUTES.slice(0, GUARDS).map((route) => new Watch(file, game, bane, this.group, route, { ground: ground.at, veiled: this.veiled, ways }));
       game.cold = true;
       this.aims();
-    }).catch(console.error);
+      this.hangs();
+    }).catch((error) => { console.error(error); for (const k of this.keyring) this.lays(k); });
   }
 
   // Du våkner på stranden ved siden av båten, som er slått i stykker.
@@ -143,10 +146,7 @@ export class Island {
     const { game, quest } = this;
     const wrecked = this.waking != null;
     this.waking = null;
-    const keys = quest.items.filter((item) => item.kind === 'nokkel');
-    for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = false); // nøklene kommer først når du vet hva de er til
     quest.finale = new ShoreFilm(game, this, [...(wrecked ? ['lids'] : []), 'washed', 'camp', 'hides', 'passes', 'gate', 'vows', 'cage', 'key'], () => {
-      for (const item of keys) item.stowed = !(item.mesh.visible = item.halo.visible = true);
       this.owned = true; // bladene tok du med deg
       this.shine.visible = this.bush.visible = false;
       this.hello = this.after;
@@ -228,14 +228,90 @@ export class Island {
     const { game, bane } = this;
     this.gates = LINES.map((line) => new Gates(game, this.group, this.world.mats.iron, ground.at, line));
     for (const g of this.gates) bane.walls.push(...g.walls);
-    for (const [i, spots] of HOLDS.entries()) {
-      const [x, z] = spots[Math.floor(Math.random() * spots.length)];
-      this.quest.addItem('nokkel', new THREE.Vector3(x, ground.at(x, z) + 0.55, z), i);
-    }
+    this.keyring = BEARERS.map((routes, i) => {
+      const n = routes[Math.floor(Math.random() * routes.length)];
+      const [x, z] = ROUTES[n][0];
+      const item = this.quest.addItem('nokkel', new THREE.Vector3(x, ground.at(x, z) + 0.55, z), i);
+      item.stowed = !(item.mesh.visible = item.halo.visible = false); // den vises når vakten som har den, er der
+      return Object.assign(item, { bearer: n, big: item.mesh.scale.x, wide: item.halo, on: null });
+    });
     this.console = new Console(this.group, CONSOLE, ground.at(...CONSOLE));
   }
 
-  has(i) { return this.quest.items.some((item) => item.kind === 'nokkel' && item.id === i && item.taken); }
+  has(i) { return Boolean(this.keyring[i]?.taken); }
+
+  // En vakt som er helt bak en mur, tegnes ikke. Prøven går litt utenfor kroppen og spydet, så den er der før du ser den rundt hjørnet.
+  screens(head) {
+    for (const g of this.guards) {
+      const far = Math.hypot(g.x - head.x, g.z - head.z);
+      const [x, z] = far > SCREENED ? [(g.z - head.z) / far, (head.x - g.x) / far] : [0, 0];
+      const hidden = far > SCREENED && [-1.3, -0.65, 0, 0.65, 1.3].every((w) => behindWall(this.bane.walls, head, { x: g.x + x * w, y: g.y + 2.3, z: g.z + z * w }));
+      g.root.visible = g.state !== 'borte' && !hidden;
+    }
+  }
+
+  // --- Nøklene på vaktene ---
+
+  // Hver nøkkel får vakten sin. Der henger den i beltet bak, med et lite lys rundt.
+  hangs() {
+    for (const k of this.keyring) {
+      if (k.taken) continue;
+      k.on = this.guards[k.bearer] ?? this.guards[0];
+      k.halo = look.billboards(KEYLIGHT.map(([wide, much]) => ({ place: [0, 0, 0, 0], size: [wide, wide], tint: [much, 0.6 * much, 0.14 * much, 0] })), look.halo());
+      k.wide.visible = false;
+      this.quest.group.add(k.halo);
+      k.mesh.scale.setScalar(BELT.big);
+    }
+  }
+
+  // Vakten er slått ut, og nøkkelen ligger på bakken ved siden av den. Der kan alle ta den.
+  lays(k, at = k.home) {
+    if (k.on) { k.halo.removeFromParent(); k.halo = k.wide; }
+    k.on = null;
+    k.stowed = false;
+    k.mesh.rotation.set(0, 0, 0);
+    k.mesh.scale.setScalar(k.big);
+    const [x, z] = [at.x, at.z];
+    const y = ground.at(x, z) + 0.55;
+    this.quest.move(k, x, y, z);
+    k.halo.position.y = y - k.halo.geometry.attributes.place.getY(0);
+  }
+
+  // Nøklene følger vaktene, og du kan ta dem når du står bak ryggen på dem. I en film er det ingen som tar dem.
+  belts(delta, head, film = false) {
+    const { game } = this;
+    const hands = Object.entries(game.hands());
+    for (const k of this.keyring) {
+      const { on: g } = k;
+      if (!g || k.taken) continue;
+      if (g.state === 'borte' || (g.state === 'nede' && g.time > FALLS_OFF)) { this.lays(k, { x: g.x, z: g.z }); game.sound.from('kjetting', k.home.toArray(), { level: 0.7, rate: 1.8, reach: 4 }); continue; }
+      const [s, c] = [Math.sin(g.heading), Math.cos(g.heading)];
+      const { mesh, home } = k;
+      g.figure.bones.Hofte.getWorldPosition(home);
+      home.x += -s * BELT.back - c * BELT.side;
+      home.z += -c * BELT.back + s * BELT.side;
+      home.y += BELT.up;
+      k.swing = (k.swing ?? 0) + delta * (g.going ? 7 : 2);
+      mesh.position.copy(home);
+      mesh.rotation.set(0.1 * Math.sin(k.swing * 0.7), g.heading, (g.going ? 0.2 : 0.07) * Math.sin(k.swing));
+      k.halo.position.copy(home);
+      mesh.visible = k.halo.visible = g.root.visible && Math.hypot(home.x - head.x, home.z - head.z) < 24;
+      if (film || g.state === 'nede' || g.mad || !behind(g, head)) continue;
+      const far = Math.hypot(home.x - head.x, home.z - head.z);
+      const [side, hand] = hands.sort((a, b) => a[1].position.distanceTo(home) - b[1].position.distanceTo(home))[0] ?? [];
+      if (!(far < (game.inVR ? STEAL.body : STEAL.screen)) && !(hand && hand.position.distanceTo(home) < STEAL.hand)) {
+        if (far < 4.5 && !this.creeps && !this.alarm) { this.creeps = true; game.say('Sneak up behind him.\nTake the key!', 3.5); }
+        continue;
+      }
+      k.halo.removeFromParent();
+      k.on = null;
+      this.quest.fetch(k, side ?? null);
+      game.sound.once('bit');
+      game.shudder(0.6, 120, side);
+      g.robbed = 0;
+      this.take(k.id, true);
+    }
+  }
 
   // Portene åpner seg når du kommer bort til dem med riktig nøkkel.
   doors(delta, head) {
@@ -243,7 +319,7 @@ export class Island {
     this.barred = Math.max(0, (this.barred ?? 0) - delta);
     for (const [i, g] of this.gates.entries()) {
       if (!g.open && g.near(head)) {
-        if (this.has(i)) { g.unlock(); game.shudder(0.5, 120); } else if (!this.barred && !this.alarm) { this.barred = 25; game.say('Locked.\nFind the key.', 3); }
+        if (this.has(i)) { g.unlock(); game.shudder(0.5, 120); } else if (!this.barred && !this.alarm) { this.barred = 25; game.say('Locked.\nA guard has the key.', 3); }
       }
       if (!g.update(delta, this.fleeing && !this.unlocked)) continue;
       for (const w of g.walls) { bane.walls.splice(bane.walls.indexOf(w), 1); ways?.unshut(w); }
@@ -457,12 +533,13 @@ export class Island {
     if (!this.alarm) this.game.say('RUN to the beach!', 3.5); // alle vaktene ligger nede
   }
 
-  // Dere er framme. Pip hacker datamaskinen mens du holder vaktene unna, se holdut.js.
+  // Dere er framme. Først en kort film der Pip begynner og alarmen går. Så hacker han mens du holder vaktene unna, se holdut.js.
   defend() {
     this.calm(true);
     for (const g of this.guards) g.root.visible = false;
     this.eye.update(1, 0, false);
     this.siege = new Siege(this, LINES[0], () => { this.siege.dispose(); this.siege = null; this.arrive(); });
+    this.quest.finale = new HackFilm(this.game, this, this.siege, () => { this.game.arrive(true); this.aims(); });
     this.aims();
   }
 
@@ -478,20 +555,22 @@ export class Island {
     });
   }
 
-  take(i) {
-    this.game.sound.from('kjetting', this.quest.items.find((item) => item.kind === 'nokkel' && item.id === i).home.toArray(), { level: 0.8, rate: 1.7, reach: 3 });
-    this.game.say(i ? 'Another key!' : 'A key!\nOpen the gate.', 3.5);
+  // stolen er sant når du tok den fra beltet på en vakt.
+  take(i, stolen = false) {
+    this.game.mate.queue = this.game.mate.queue.filter((m) => !/guard has|Sneak up/.test(m.text)); // rådet kommer ikke etter at du har klart det
+    this.game.sound.from('kjetting', this.keyring[i].home.toArray(), { level: 0.8, rate: 1.7, reach: 3 });
+    this.game.say(stolen ? (i ? 'You stole it!' : 'You stole the key!\nOpen the gate.') : i ? 'Another key!' : 'A key!\nOpen the gate.', 3.5);
   }
 
   get found() { return Boolean(this.cage.freed); }
 
   // Den neste nøkkelen, så porten den passer til, og til slutt buret.
   get wanted() {
-    const { cage, quest } = this;
+    const { cage } = this;
     this.door ??= new THREE.Vector3(cage.front.x, ground.at(cage.front.x, cage.front.z) + 0.8, cage.front.z);
     const i = this.gates.findIndex((g) => !g.open);
     if (i < 0) return cage.freed ? [] : [this.door];
-    return this.has(i) ? this.gates[i].goals : quest.items.filter((item) => item.kind === 'nokkel' && item.id === i).map((item) => item.home);
+    return this.has(i) ? this.gates[i].goals : [this.keyring[i].home];
   }
 
   // Hvor mye som er gjort, der flukten er den siste fjerdedelen.
@@ -503,12 +582,21 @@ export class Island {
   // Noe bråker. Vaktene i nærheten går dit og ser etter.
   noise(at, far = EARS) { if (!this.alarm) for (const g of this.guards) if (g.up && Math.hypot(g.x - at.x, g.z - at.z) < far) g.hear(at); }
 
+  // Nøttesprøyta du har mens Pip hacker.
+  get arms() { return this.siege?.gat ? this.siege : null; }
+
+  get burden() { return this.siege?.gat.burden ?? 1; }
+
   // Har du sverdet med, virker det på vaktene her også.
-  armed() { if (this.game.sword?.owned && beat(this.game, this.game.sword, this.siege?.targets ?? this.guards)) this.aims(); }
+  armed(delta, hands, camera) {
+    if (this.siege && !this.quest.finale) this.siege.gat.carry(delta, hands, camera);
+    if (this.game.sword?.owned && beat(this.game, this.game.sword, this.siege?.targets ?? this.guards)) this.aims();
+  }
 
   // Skjermen er mørk, eller noe annet tar over bildet.
   sheathe() {
     this.eye.mesh.visible = false;
+    this.siege?.gat.sheathe();
     this.bush.visible = this.quest.finale?.leaves ?? !this.owned;
     if (this.back && this.game.trip?.moved) this.restart();
   }
@@ -557,12 +645,13 @@ export class Island {
     this.time += delta;
     this.bolts.update(delta, { every: 14, strong: 0.26, at: head, ahead: 0 });
     if (this.quest.late && !this.alarm) this.raise(); // tiden er ute, og alle leter etter deg
-    if (this.tip > 0 && (this.tip -= delta) <= 0) game.say(game.inVR ? 'Duck to hide\nunder the leaves!' : 'Hold C to hide\nunder the leaves!', 5);
+    if (!this.siege && this.tip > 0 && (this.tip -= delta) <= 0) game.say(game.inVR ? 'Duck to hide\nunder the leaves!' : 'Hold C to hide\nunder the leaves!', 5);
     this.doors(delta, head);
+    this.belts(delta, head);
     this.console.group.visible = Math.hypot(head.x - CONSOLE[0], head.z - CONSOLE[1]) < 24;
     if (this.fleeing && !this.unlocked && !this.back && Math.hypot(head.x - this.portal.x, head.z - this.portal.z) < CALM && this.friends?.mates.length && !this.siege) this.defend();
     // Nøklene langt unna er bak murene uansett, så de tegnes ikke.
-    for (const i of this.quest.items) if (!i.taken && !i.flying) i.mesh.visible = i.halo.visible = Math.hypot(i.home.x - head.x, i.home.z - head.z) < 17;
+    for (const i of this.quest.items) if (!i.taken && !i.flying && !i.on && !i.stowed) i.mesh.visible = i.halo.visible = Math.hypot(i.home.x - head.x, i.home.z - head.z) < 17;
     this.world.fires.listen(game.sound, head);
     if (this.siege) { this.siege.update(delta); throwing.update(delta); this.felled(); return; }
     this.watch(delta, head);
@@ -589,9 +678,11 @@ export class Island {
     for (const l of this.lamps) much = Math.max(much, l.update(delta, you, { bane: this.bane, hidden: this.hidden, alarm, known }));
     if (this.fleeing && !this.emptied) { this.emptied = true; this.guards[OUTSIDER]?.leaves(); this.aims(); } // stranden er tom når dere kommer ned igjen
     // Bare de to nærmeste løper etter. Resten blir på rundene sine og passer på.
-    // På flukten er det bare de bak deg som løper, så ingen sperrer porten du er på vei mot.
+    // På flukten er det bare de bak deg som løper, så ingen sperrer porten du er på vei mot. Du får et forsprang også.
+    if (this.fleeing) this.ran = (this.ran ?? 0) + delta;
+    const away = this.fleeing && this.ran < AWAY;
     // En låst port holder dem ute også.
-    const near = alarm ? this.guards.filter((g) => g.up && (!this.fleeing || g.z < known.z + 1) && this.ways.linked(g, known)).sort((a, b) => Math.hypot(a.x - known.x, a.z - known.z) - Math.hypot(b.x - known.x, b.z - known.z)).slice(0, 2) : [];
+    const near = alarm && !away ? this.guards.filter((g) => g.up && (!this.fleeing || g.z < known.z + 1) && this.ways.linked(g, known)).sort((a, b) => Math.hypot(a.x - known.x, a.z - known.z) - Math.hypot(b.x - known.x, b.z - known.z)).slice(0, 2) : [];
     for (const g of this.guards) {
       if (g.state === 'borte' && !g.off && g.rested > RELIEF && !alarm) this.relieve(g, head);
       if (g.update(delta, you, { alarm, chase: near.includes(g), known, lost }) === 'tatt') {
@@ -601,6 +692,7 @@ export class Island {
       }
       if (g.strength > much) { much = g.strength; saw = g; }
     }
+    this.screens(head);
     this.radar.update(delta, head, game.forward, this.guards, { alarm });
     this.shards.update(delta);
     if (this.dark) { this.dark = false; this.aims(); }
@@ -635,7 +727,7 @@ export class Island {
       this.advise(delta);
     }
     this.eye.update(delta, this.level, this.alarm);
-    if (!this.aim && this.time > 10.5 && !this.alarm && !this.found) { this.aim = true; if (!this.has(0)) game.say('Find the key.', 4); }
+    if (!this.aim && this.time > 10.5 && !this.alarm && !this.found) { this.aim = true; if (!this.has(0)) game.say('A guard has the key.\nSneak up behind him!', 4.5); }
     if (!this.told && this.time > 18 && !this.alarm && !this.found) { this.told = true; game.say(game.inVR ? 'Throw coconuts at\nguards and lights!' : 'Click to throw coconuts\nat guards and lights', 5); }
   }
 

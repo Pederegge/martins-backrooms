@@ -25,6 +25,7 @@ import { Hunter, CHOICES } from '../monstre/jeger.js';
 import { Voice } from '../monstre/stemme.js';
 import { shuffled } from './smaatt.js';
 import { Blackout } from './kopimorke.js';
+import { CopyClock } from './kopiklokke.js';
 import { HandMarks, along, trail } from './haandmerker.js';
 import { route } from './etterlatt.js';
 
@@ -163,6 +164,7 @@ export class Copies {
     game.sound.prepare('apeop-kiki', 'metall', 'horn', 'alarm');
     this.kiki = new KikiRoom(this);
     this.dusk = new Blackout(this);
+    this.clock = new CopyClock(this);
     prepare().catch(() => {}); // sier fra selv hvis den mangler
     bane.freeze();
     loadApes().then((file) => { if (!this.gone) this.fill(file); }).catch((error) => { console.error(error); game.onTrouble(error); });
@@ -257,7 +259,7 @@ export class Copies {
 
   get shut() { return this.free ? 'Not without Kiki!' : 'Not without Bo!'; }
 
-  get overtime() { return 'They know where you are!'; }
+  get overtime() { return 'The copies get out!'; }
 
   get lines() { return this.free ? this.kiki.lines : ['Find Bo', `${this.freed} of ${ROOMS.length}`]; }
 
@@ -295,6 +297,7 @@ export class Copies {
       if (room.group.visible || room.booths.some((b) => b.open && !b.loose && !b.friend)) this.watch(delta, room, hands, far);
     }
     this.dusk.update(delta);
+    this.clock.update(delta);
     if (this.taken) { this.kiki.update(delta); this.taken.update(delta); return; }
     if (this.bold !== undefined) this.stand(delta);
     this.kiki.update(delta);
@@ -819,6 +822,7 @@ export class Copies {
     this.taken?.dispose();
     this.kiki.dispose();
     this.dusk.dispose();
+    this.clock.dispose();
     this.beam.dispose();
     const { game } = this;
     this.quest.stage = undefined;

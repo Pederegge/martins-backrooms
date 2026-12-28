@@ -13,9 +13,10 @@ import { Hunter } from '../monstre/jeger.js';
 import { between, gap } from './smaatt.js';
 
 const HEALTH = 2;            // så mange slag tåler de
-const FIRST = 7;             // sekunder ut i en bølge før noen går etter dem
-const PAUSE = [9, 14];       // og så lenge er det mellom hver gang
+const FIRST = 5;             // sekunder ut i en bølge før noen går etter dem
+const PAUSE = [5, 9];        // og så lenge er det mellom hver gang
 const REACH = 13;            // så langt unna kan den som velges være, i meter
+const SHAKEN = 0.35;         // et slag fra deg får monsteret til å slippe den det er etter. Et dytt fra en av de andre er ikke nok
 const RUNS = 3.2;            // så lenge løper den som blir jaget, før den gjemmer hodet i armene
 const PATIENCE = 16;         // får ikke monsteret tak i den på så lenge, gir det opp
 const SCARY = 3.4;           // kommer et monster nærmere enn dette, flytter de seg
@@ -23,19 +24,20 @@ const BEAMED = 2.2;            // sekunder i strålen
 // Bo og Kiki løper inn i monsteret som er nærmest deg. first er når det skjer første gang i en bølge, again pausen etterpå, og far hvor langt unna deg det kan være.
 // Bo velter det, så det lyser i brystet og du kan gi det et hardt slag. Kiki sparker det vekk fra deg.
 const RAMS = {
-  0: { first: 4, again: [8, 11], far: 9, speed: 6.2, force: 1, shove: 1.9, stun: 2.2, opens: true },
-  1: { first: 6, again: [9, 12], far: 9, speed: 6.6, force: 0.7, shove: 2.6, stun: 1.6 },
+  0: { first: 6, again: [14, 18], far: 9, speed: 6.2, force: 1, shove: 1.9, stun: 2.2, opens: true },
+  1: { first: 9, again: [15, 20], far: 9, speed: 6.6, force: 0.7, shove: 2.6, stun: 1.6 },
 };
 const RUSHES = 3.5;           // kommer de ikke fram på så lenge, gir de opp
 // Pip hacker arenaen, og lynet slår ned i dem som er nærmest deg. types er hvor lenge den taster først.
-const ZAP = { first: 8, again: [11, 15], far: 10, most: 3, types: 1.1, stun: 2.8, force: 0.5 };
+const ZAP = { first: 12, again: [18, 24], far: 10, most: 3, types: 1.1, stun: 2.8, force: 0.5 };
 const BOSSY = 0.4;            // en boss blir stående bare så stor del av tida
 const [BEHIND, WARNS] = [7, 9]; // så langt bak deg hører Pip et monster, og sekunder mellom hver gang den sier fra
 const SEATS = [[0.75, 0.6], [-0.75, 0.2], [0.3, -1.5], [-0.3, -2.3]]; // der de sitter på jageren, til siden og framover, i meter
 const LEAP = 0.7;
 const [BESIDE, BEHIND_YOU] = [1.6, 0.1]; // nærmere enn dette tegnes de alltid. Ellers må de være foran deg, og det er cosinus til vinkelen
-const [DOWN, LIES] = [2.2, 8]; // så lenge ligger den som ble slått over ende, og den som fikk for mye
-const [HELPS, LIFTS] = [1.4, 0.8]; // står du så nær den, er den oppe igjen etter så mange sekunder
+const [DOWN, LIES] = [2.2, 16]; // så lenge ligger den som ble slått over ende, og den som fikk for mye
+const [HELPS, LIFTS] = [1.6, 0.8]; // står du så nær den, er den oppe igjen etter så mange sekunder
+const CALLS = 3.2;            // og så ofte roper den på deg imens
 const [ROOM, CALM] = [2.2, 1.6]; // så langt unna deg holder de seg når det er fare, så du kan svinge sverdet og rygge, og ellers
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -89,6 +91,7 @@ export class Friends {
     this.turns = {};          // sekunder til hver av dem hjelper deg igjen
     this.shown = new Set();   // det du har fått vite at de gjør
     this.warn = 3;
+    this.waiting = [];        // fiender som skal gå etter en bestemt av dem, se next
     this.cuddle = new Cuddle(quest.game, quest.claps);
     const { game } = this;
     const { bane } = quest;
@@ -265,7 +268,7 @@ export class Friends {
       if (!m.prey) continue;
       const { mate } = m.prey;
       mate.chased += delta;
-      const struck = m.hunter.stun > 0 && !m.frozen;
+      const struck = m.hunter.stun > SHAKEN && !m.frozen;
       if (mate.taken !== undefined || struck || m.sunk > 0.5 || m.away > 0 || !m.root.visible || mate.chased > PATIENCE) {
         this.release(m);
         continue;
@@ -276,7 +279,13 @@ export class Friends {
       m.prey.eye.set(mate.x, mate.chimp.ground + 0.62 * mate.size, mate.z);
     }
     const { left } = this;
-    if (this.wait > 0 || this.quest.fight?.last || busy >= (this.quest.fight.wave > 4 ? 2 : 1) || !left.length) return;
+    for (const w of [...this.waiting]) {
+      const mate = left.find((f) => f.id === w.id && !f.hunter && !f.floored);
+      const go = mate && this.able().includes(w.m);
+      if (go) this.chase(w.m, mate);
+      if (go || (w.left -= delta) < 0) this.waiting.splice(this.waiting.indexOf(w), 1);
+    }
+    if (this.wait > 0 || this.quest.fight?.last || busy >= (this.quest.fight.wave > 1 ? 2 : 1) || !left.length) return;
     const free = left.filter((f) => !f.hunter && !f.aloft && !f.floored && !f.task);
     const pairs = this.able().flatMap((m) => free.map((f) => [gap(m.hunter, f), m, f])).sort((a, b) => a[0] - b[0]);
     if (!pairs.length || pairs[0][0] > REACH) return;
@@ -285,6 +294,9 @@ export class Friends {
     this.chase(m, mate);
     if (!this.told) { this.told = true; game.say('Protect your friends!', 4); }
   }
+
+  // m går etter den vennen som har dette nummeret, så snart begge er klare til det. Etter left sekunder er det glemt.
+  next(m, id, left = 2) { this.waiting.push({ m, id, left }); }
 
   // De som kan gå etter en av vennene nå.
   able() { return this.game.monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0 && !m.prey && !m.attack && !m.kind.shoots && !m.kind.spits && m.hunter.stun <= 0 && m.hunter.state === 'jager'); }
@@ -338,7 +350,7 @@ export class Friends {
       game.sound.from('sjimp-skrik', [sneaks.hunter.x, 1, sneaks.hunter.z], { level: 1.5, rate: 1.25, reach: 6 }); // lyden kommer derfra faren er
     }
     // Kiki lokker monsteret etter seg når en venn ikke kommer unna.
-    const kiki = !this.helped.has(1) && ready(1);
+    const kiki = !this.quest.fight?.hack && !this.helped.has(1) && ready(1);
     const hunted = kiki && game.monsters.find((m) => m.prey && m.prey.mate.chased > RUNS && m.prey.mate !== kiki && gap(m.hunter, kiki) < 9);
     if (hunted) {
       this.helped.add(1);
@@ -422,8 +434,11 @@ export class Friends {
   nurse(delta, mate) {
     const { head } = this.game;
     mate.floored -= delta;
+    mate.calls = (mate.calls ?? CALLS / 2) - delta;
+    if (mate.calls < 0) { mate.calls = CALLS; mate.cry('sjimp-klynk2', 1.7); }
     mate.helped = gap(head, mate) < HELPS ? (mate.helped ?? 0) + delta : 0;
     if (mate.floored > 0 && mate.helped < LIFTS) return;
+    if (mate.helped >= LIFTS && this.quest.fight) { this.turns[mate.id] = 1.5; this.game.say(`You saved ${mate.who.name}!`, 2); } // og så hjelper den deg med en gang
     this.lift(mate);
   }
 
@@ -458,6 +473,7 @@ export class Friends {
     this.stop(mate);
     if (mate.health > 0) { mate.begin('knocked', { length: DOWN }); return; }
     mate.floored = LIES;
+    mate.calls = CALLS / 2;
     mate.begin('knocked', { length: Infinity });
     game.say(`${mate.who.name} is down!${this.shown.has('hjelp') ? '' : '\nGo and help.'}`, 3);
     this.shown.add('hjelp');

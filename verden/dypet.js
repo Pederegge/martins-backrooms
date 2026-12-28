@@ -130,7 +130,7 @@ function swarms(bane, { pearls, gate }) {
   const p = new THREE.BufferGeometry();
   p.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
   for (const [name, data, size] of [['place2', place, 4], ['off', off, 4], ['tint', tint, 3]]) p.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
-  return [new THREE.Mesh(g, swarmLook()), new THREE.Points(p, glowLook())].map((m) => { m.frustumCulled = false; return m; });
+  return [new THREE.Mesh(g, swarmLook()), new THREE.Points(p, glowLook())].map((m) => { m.frustumCulled = false; m.name = 'sverm'; return m; });
 }
 
 // --- Det som ligger på bunnen ---
