@@ -140,7 +140,7 @@ export class BossRush {
   // --- Med venner over nett, se kampnett.js. Lederen slipper løs bossene, og her skjer det samme. ---
 
   // Har du det du trenger før neste boss?
-  get ready() { return this.game.sword.owned && (!this.prize || this.prize.taken); }
+  get ready() { return this.state !== 'slag' && this.game.sword.owned && (!this.prize || this.prize.taken); }
 
   // Er alle klare? Du slipper å vente lenge på en som ikke er det.
   all(delta) {

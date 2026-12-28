@@ -1028,6 +1028,7 @@ export class Game {
     const back = !portal.again && !portal.dark && !next.single && this.bane.key && portal.to !== this.bane.key && next.things.find((t) => t.type === 'portal' && leadsBack(t, this.bane.key) && next.floorAt(t.x, t.y));
     if (back) next.arrival = this.front(back, next);
     if (this.trip !== trip) throw new Error('The game was closed on the way.');
+    this.together.convoy.beside(next);
     await this.open(next);
   }
 
