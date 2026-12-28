@@ -4,8 +4,10 @@
 import * as THREE from 'three';
 import { SETTINGS, settingName, stepSetting } from './innstillinger.js';
 import { canvasTexture } from './kosmos.js';
+import { glowing } from './lysramme.js';
 import { LEVELS, level, rules, setLevel } from './nivaa.js';
 import { EFFORT } from './satser.js';
+import * as style from './tavlestil.js';
 
 export const MOST = 8;                            // så mange knapper er det plass til
 export const [TOP, ROW, GAP] = [140, 100, 10]; // punkter
@@ -14,7 +16,6 @@ export const TALL = TOP + MOST * ROW + 30;
 export const WIDE = 1.05;                  // meter
 export const HIGH = (WIDE * TALL) / DOTS;
 const DOWN = 0.6;                          // så mye må stikka bikkes
-const FONT = 'ui-rounded, system-ui, sans-serif';
 
 const [spot, side, point, away] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()];
 const FORWARD = new THREE.Vector3(0, 0, -1);
@@ -262,41 +263,26 @@ export class MenuBoard {
 
   draw() {
     const { pen, map, list, at } = this;
+    const edge = () => { pen.beginPath(); pen.roundRect(16, 16, DOTS - 32, this.end - 24, 40); };
     pen.clearRect(0, 0, DOTS, TALL);
-    pen.fillStyle = 'rgba(18, 26, 20, 0.92)';
-    pen.strokeStyle = '#ffd257';
-    pen.lineWidth = 8;
-    pen.beginPath();
-    pen.roundRect(8, 8, DOTS - 16, this.end - 8, 44);
-    pen.fill();
-    pen.stroke();
-    pen.textBaseline = 'middle';
-    pen.textAlign = 'center';
-    pen.fillStyle = '#ffd257';
-    pen.font = `800 68px ${FONT}`;
-    pen.fillText(this.titles()[this.page], DOTS / 2, this.high);
-    this.paint((words, x, y, size, colour) => {
-      pen.fillStyle = colour;
-      pen.font = `800 ${size}px ${FONT}`;
-      pen.fillText(words, x, y, DOTS - 80);
-    });
+    pen.save();
+    edge();
+    pen.clip();
+    style.backdrop(pen, DOTS, TALL, style.SUN);
+    pen.restore();
+    glowing(pen, style.SUN, 16, () => { Object.assign(pen, { strokeStyle: style.SUN, lineWidth: 6 }); edge(); pen.stroke(); });
+    style.headline(pen, this.titles()[this.page], DOTS / 2, this.high, 72, style.SUN, { room: DOTS - 90 });
+    this.paint((words, x, y, size, colour) => style.write(pen, words, x, y, size, colour, { align: 'center', room: DOTS - 80 }));
     list.forEach(({ name, about, note, mark, big, box }, i) => {
       const [x, y, w, h] = box ?? [40, TOP + i * ROW, DOTS - 80, ROW - GAP];
       const on = i === at;
-      pen.fillStyle = on ? '#ffd257' : 'rgba(255, 255, 255, 0.1)';
-      pen.beginPath();
-      pen.roundRect(x, y, w, h, 24);
-      pen.fill();
-      if (mark && !on) { pen.lineWidth = 5; pen.stroke(); }
-      pen.textAlign = big ? 'center' : 'left';
-      pen.fillStyle = on ? '#1a2016' : '#ffffff';
-      pen.font = `800 ${big && name.length < 2 ? 56 : 42}px ${FONT}`;
-      pen.fillText(name, big ? x + w / 2 : x + 32, y + (about ? 33 : h / 2 + 2), w - 48);
-      pen.fillStyle = on ? '#4a4220' : '#b9c4b6';
-      pen.font = `600 28px ${FONT}`;
-      if (about) pen.fillText(about, x + 32, y + 69, w - 48);
-      pen.textAlign = 'right';
-      if (note) pen.fillText(note, DOTS - 72, y + 33);
+      if (on) style.cap(pen, x, y, w, h - 7);
+      else style.panel(pen, x, y, w, h, { tone: mark ? style.SUN : style.ICE, lit: Boolean(mark), edge: mark ? 5 : 2, round: 24 });
+      const room = w - 56;
+      const beside = note ? 190 : 0;
+      style.write(pen, name, big ? x + w / 2 : x + 32, y + (about ? 33 : h / 2 + 1), big && name.length < 2 ? 56 : 42, on ? style.INK : style.PALE, { align: big ? 'center' : 'left', weight: 900, room: room - beside });
+      if (about) style.write(pen, about, x + 32, y + 68, 28, on ? '#4a3a10' : style.SOFT, { weight: 700, room });
+      if (note) style.write(pen, note, DOTS - 72, y + 33, 28, on ? '#4a3a10' : style.SUN, { align: 'right', weight: 700 });
     });
     map.needsUpdate = true;
   }

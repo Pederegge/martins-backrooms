@@ -125,6 +125,8 @@ export class Guest {
     if (!this.shown) { this.sign = null; this.trail?.update(delta, null); this.handful?.update(false); return; }
     this.follow(now);
     if (this.sign) this.signal(delta, game);
+    if (this.grasp && !this.hands.R) this.hands.R = this.grasp; // en leke i lobbyen, se lekenett.js
+    this.grasp = null;
     const open = this.walls(game);
     Snug.hands(this.hands, this.head, open);
     const head = this.snug.place(delta, this.head, open);
