@@ -120,7 +120,7 @@ async function owner(name) {
     // Sidene som ikke er framme med en gang.
     const board = async (name, change, label) => { await s.ev(`window.owner('${name}').then((o) => { ${change} })`); await s.run(0.5); await tell(label, name); await picture(label.replace(/\W+/g, '-'), name); };
     await s.page.evaluate(`window.owner = ${owner};`);
-    await board('Shop', 'o.page = 1; o.pick = o.pack; o.draw(); for (const b of o.buttons.list) b.off = !o.works(b.kind, false);', 'Butikken, pakkene');
+    await board('Shop', "o.go('suit', o.goods.findIndex((g) => g.pack)); o.extra = o.pack; o.draw(); for (const b of o.buttons.list) b.off = !o.works(b);", 'Butikken, pakkene');
     for (const page of ['players', 'door', 'grown', 'login', 'whose', 'mine', 'code']) await board('RankBoard', `${page === 'grown' ? 'o.sum = { a: 6, b: 7, right: 42, answers: [42, 41, 48] };' : ''} o.page = '${page}'; o.lay(); o.draw();`, `Topplista, ${page}`);
   } catch (e) { red++; console.log('RØDT, prøven stoppet:', e.message.slice(0, 300)); }
   try {
