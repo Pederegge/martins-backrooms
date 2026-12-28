@@ -35,10 +35,16 @@ const TIP = 2.4;           // så nær må du være før du får vite hvordan ma
 const HAND = [0.42, 0.34]; // på skjerm: så langt foran og over øynene er hånden
 
 // Slik henger lianene. Hver er delt i ledd som henger litt etter, så den bøyer seg når den svinger og smeller etter når du slipper.
-const JOINTS = 8;
+const JOINTS = 11;
 const STIFF = [170, 75];   // så hardt dras leddene tilbake dit de skal, øverst og ytterst
 const LAG = 4.5;           // og så mye bremser lufta dem
 const TAUT = 210;          // stykket mellom festet og hånden din er strammere
+const WAVE = 14;           // så fort går en bølge langs stykket du henger i, i meter i sekundet. Saktere gir mer buk i svingen
+const AIR = [0.7, 0.16];  // og så mye bremser lufta en liane som får bevege seg fritt: jevnt, og mer jo fortere den går
+const SNAPS = 14;          // så fort smekker lianen inn i hånden når du griper, i meter i sekundet
+const ARCS = 0.86;         // hvor mye den kan bøye seg på et sted. 1 er helt stiv
+const MEETS = 34;          // så ivrig svinger den neste i rekka mot deg
+const RECOILS = 3.2;       // og så hardt spretter den opp når du slipper
 const SLENDER = 0.52;      // så tynne er lianene i forhold til tauene, så neven når rundt
 const DETAIL = 20;         // nærmere enn dette tegnes de med blader og tvinnet bark, i meter
 const GONE = 40;           // og lianene i svingløypa tegnes ikke lenger unna enn dette
@@ -54,6 +60,8 @@ const spot = new THREE.Vector3();
 const out = new THREE.Vector3();
 const move = new THREE.Vector3();
 const flat = new THREE.Vector3();
+const side = new THREE.Vector3();
+const lean = new THREE.Vector3();
 let known = false; // du har fått det til én gang
 
 // En kjetting av ordentlige ledd, annethvert på tvers. Den er én høy langs y, og bredden er 1, så den bøyer seg som tauet.
@@ -243,13 +251,13 @@ export class Slings {
     this.wheels = new Map();
     for (const s of this.list) if (s.wheel && !this.wheels.has(s.wheel)) this.wheels.set(s.wheel, new Wheel(s.wheel));
     this.list.forEach((s, i) => {
-      s.joints = Array.from({ length: JOINTS }, () => ({ at: new THREE.Vector3(), speed: new THREE.Vector3(), down: 0 }));
+      s.joints = Array.from({ length: JOINTS }, () => ({ at: new THREE.Vector3(), speed: new THREE.Vector3(), was: new THREE.Vector3(), down: 0 }));
       s.seed = i * 2.17;
       if (leafy && !s.arm) s.thick *= SLENDER;
       s.leafy = s.arm || s.rail || s.wheel || s.lean ? 0.35 * leafy * Number(!s.arm) : leafy;
     });
     const count = this.list.length;
-    this.near = ropes(rope, count, links ? chain() : vine(8, 26, leafy ? 40 : 0), { links });
+    this.near = ropes(rope, count, links ? chain() : vine(6, 40, leafy ? 40 : 0), { links });
     this.far = links ? null : ropes(rope, count, vine(4, 10, 0)); // langt unna holder det med en enkel strek
     this.mesh = new THREE.Group().add(this.near);
     if (this.far) this.mesh.add(this.far);
@@ -273,7 +281,7 @@ export class Slings {
 
   // Veien opp langs tauet du henger i.
   // up er veien tauet går oppover, sway er hvor langt kroppen henger etter, og loose er 1 der svingen snur og 0 der den er raskest.
-  get pull() { return this.held && this.knee ? { up: this.up.copy(this.held.sling.top).sub(this.knee).normalize(), sway: this.soft.at, loose: this.soft.loose, side: this.held.side } : null; }
+  get pull() { return this.held && this.knee ? { up: this.up.copy(this.held.sling.top).sub(this.knee).normalize(), speed: this.held.speed, sway: this.soft.at, loose: this.soft.loose, side: this.held.side } : null; }
 
   // Det myke i kroppen: en fjær som slenger etter farten, og litt forbi når den snur.
   give() {
@@ -317,6 +325,7 @@ export class Slings {
       s.gone += delta;
       if (s.meet) s.near = (s.near ?? 0) + (Number(this.awaits(s)) - (s.near ?? 0)) * (1 - Math.exp(-COMES * delta));
       if (s.near > 0.02) s.out = clamp((s.meet * s.long) / clamp(s.y - this.game.head.y - 0.3, 2, s.long), 0, 0.8 * s.long); // der hånden din er, er den alltid like nær
+      if (s.lively && this.hangs(s)) continue; // den henger av seg selv, i dangle()
       this.rest(s, spot);
       if (s.free >= SETTLE || s.arm) { s.end.copy(spot); continue; }
       s.free += delta;
@@ -363,6 +372,17 @@ export class Slings {
     let best = null;
     for (const s of this.list) {
       if (s === but || s.arm) continue;
+      if (s.lively && this.hangs(s)) {
+        const reach = this.reach(s);
+        for (let i = 1; i < JOINTS; i++) {
+          const [a, b] = [s.joints[i - 1], s.joints[i]];
+          out.copy(b.at).sub(a.at);
+          const t = clamp(spot.copy(at).sub(a.at).dot(out) / Math.max(1e-6, out.lengthSq()), i === 1 ? 0.6 : 0, 1);
+          const far = spot.copy(a.at).addScaledVector(out, t).distanceTo(at);
+          if (far < reach && far < (best?.far ?? Infinity)) best = { sling: s, far, long: a.down + t * (b.down - a.down) };
+        }
+        continue;
+      }
       out.copy(s.end).sub(s.top);
       const long = out.length();
       const down = clamp(spot.copy(at).sub(s.top).dot(out) / (long * long), 0.12, 1);
@@ -461,7 +481,17 @@ export class Slings {
   }
 
   // Tauet du slapp, svinger videre av seg selv.
-  leave(sling) { sling.speed.copy(this.held.speed).multiplyScalar(0.7); sling.free = 0; sling.gone = 0; }
+  leave(sling) {
+    sling.speed.copy(this.held.speed).multiplyScalar(0.7);
+    sling.free = 0;
+    sling.gone = 0;
+    if (!sling.lively || !this.hangs(sling)) return;
+    // Tyngden din er borte, så lianen spretter opp og bukter seg.
+    const hold = this.held.long / sling.long;
+    flat.copy(sling.top).sub(sling.end).normalize();
+    side.set(flat.z, 0, -flat.x).normalize();
+    sling.joints.forEach(({ speed, down }) => { const t = down / sling.long; speed.addScaledVector(flat, RECOILS * Math.min(1, t / hold)).addScaledVector(side, RECOILS * 0.4 * Math.sin(t * 7)); });
+  }
 
   // Den ene hånden slapp. Holder den andre fortsatt i noe, henger du i den.
   other(side) {
@@ -518,7 +548,7 @@ export class Slings {
     held.arm.lerp(spot.copy(out).sub(held.from).divideScalar(Math.max(delta, 0.001)).clampLength(0, 6), 0.3);
     held.from.copy(out);
     if (!game.inVR) held.long = clamp(held.long + (game.keys.has('KeyC') - (game.keys.has('ShiftLeft') || game.keys.has('ShiftRight'))) * 1.2 * delta, 0.3, sling.long);
-    if (sling.line !== undefined && held.long < GRIP) held.long = Math.min(GRIP, held.long + 1.2 * delta);
+    if (sling.line !== undefined && held.long < GRIP && at.distanceTo(sling.top) > 0.96 * held.long) held.long = Math.min(GRIP, held.long + 1.2 * delta);
     if (sling.wheel) return this.whirl(delta, at);
     if (sling.rail) {
       out.copy(sling.rail).sub(sling.top);
@@ -586,8 +616,82 @@ export class Slings {
     game.say(game.inVR ? 'Squeeze your pointer finger\nto grab. Let go to fly!' : 'Hold SPACE to grab.\nLet go to fly!', 5);
   }
 
+  // Lianer og løse tau henger i seg selv. Det som er stivt eller drives av noe, følger festet sitt.
+  hangs(s) { return !(this.links || s.arm || s.wheel || s.lean); }
+
+  // Et tau med tyngde i hele lengden, ett lite steg fram i tid. Over hånden er det stramt og bølger, under henger det fritt.
+  dangle(s, delta) {
+    const { joints, long } = s;
+    const mine = this.held?.sling === s && this.knee;
+    const part = mine ? clamp(this.held.long / long, 0.05, 1) : 0;
+    const grip = mine ? clamp(Math.round(part * (JOINTS - 1)), 1, JOINTS - 1) : 0; // leddet hånden din holder i
+    const below = JOINTS - 1 - grip;
+    const gap = (i) => (i <= grip ? (long * part) / grip : (long * (1 - part)) / below);
+    const tight = mine ? smooth(this.knee.distanceTo(s.top) / (long * part), 0.86, 0.98) : 0;
+    joints[0].at.copy(s.top);
+    joints[0].down = 0;
+    const comes = mine ? 0 : MEETS * (s.near ?? 0);
+    const deep = clamp(s.y - this.game.head.y - 0.3, 2, long); // så langt nede på lianen er hånden din
+    if (!mine) this.rest(s, lean).sub(s.top).divideScalar(Math.max(0.5, -lean.y)); // en liane som skal et sted, blir dratt dit i hele lengden
+    for (let i = 1; i < JOINTS; i++) {
+      const { at, speed, was } = joints[i];
+      joints[i].down = joints[i - 1].down + gap(i);
+      was.copy(at);
+      if (mine && i === grip) { at.add(flat.copy(this.knee).sub(at).clampLength(0, this.held.gone > 0.3 ? 99 : SNAPS * delta)); continue; }
+      flat.set(0, -GRAVITY, 0);
+      if (i < grip) flat.addScaledVector(side.copy(joints[i - 1].at).add(joints[i + 1].at).addScaledVector(at, -2), tight * Math.min(3000, (WAVE / gap(i)) ** 2));
+      if (!mine && comes < 0.1) { flat.x += GRAVITY * lean.x; flat.z += GRAVITY * lean.z; }
+      if (comes > 0.1) { // den neste i rekka blir dratt mot hånden din der hånden er, og resten under henger løst
+        const at_ = joints[i].down / deep;
+        const pull = comes * (at_ < 1 ? at_ * at_ : Math.max(0, 1 - 1.6 * (at_ - 1)) ** 2);
+        const far = s.meet * Math.min(1, at_);
+        flat.x += pull * (s.top.x - s.way[0] * far - at.x);
+        flat.z += pull * (s.top.z - s.way[1] * far - at.z);
+      }
+      // Et lite drag i lufta, som går nedover lianen.
+      const wind = 0.4 * s.leafy * Math.sin(this.time * 1.3 + s.seed - i * 0.5);
+      flat.x += wind;
+      flat.z += 0.7 * wind;
+      speed.addScaledVector(flat, delta).multiplyScalar(Math.exp(-(AIR[0] + AIR[1] * speed.length() + (i < grip ? 1.6 : 0)) * delta));
+      at.addScaledVector(speed, delta);
+    }
+    // Tauet strekker seg ikke. Den stramme delen får bukte seg litt.
+    for (let n = 0; n < 7; n++) {
+      for (let i = 1; i < JOINTS; i++) {
+        const [a, b] = [joints[i - 1].at, joints[i].at];
+        const far = flat.copy(b).sub(a).length() || 1e-6;
+        const over = far - gap(i) * (i <= grip ? 1.012 : 1);
+        if (over <= 0 && (i <= grip || over > -0.15 * gap(i))) continue;
+        flat.multiplyScalar(over / far);
+        const [up, down] = [i > 1 && i - 1 !== grip, i !== grip];
+        if (up) a.addScaledVector(flat, down ? 0.5 : 1);
+        if (down) b.addScaledVector(flat, up ? -0.5 : -1);
+      }
+      // En liane er seigere enn et tau. Den bøyer seg i en bue, og brekker ikke i en knekk.
+      for (let i = 1; i < JOINTS - 1; i++) {
+        const [a, b] = [joints[i - 1].at, joints[i + 1].at];
+        const far = flat.copy(b).sub(a).length() || 1e-6;
+        const least = ARCS * (gap(i) + gap(i + 1));
+        if (far < least) {
+          flat.multiplyScalar((least - far) / far);
+          const [up, down] = [i > 1 && i - 1 !== grip, i + 1 !== grip];
+          if (up) a.addScaledVector(flat, down ? -0.06 : -0.1);
+          if (down) b.addScaledVector(flat, up ? 0.06 : 0.1);
+        }
+        if (i > grip) joints[i].at.addScaledVector(flat.copy(a).add(b).multiplyScalar(0.5).sub(joints[i].at), 0.012);
+      }
+    }
+    for (let i = 1; i < JOINTS; i++) {
+      const { at, speed, was } = joints[i];
+      speed.copy(at).sub(was).divideScalar(delta).clampLength(0, 22);
+      if (!(at.x < Infinity)) { this.straight(s); return; }
+    }
+    s.end.copy(joints[JOINTS - 1].at);
+  }
+
   // Leddene i ett tau, ett lite steg fram i tid.
   bend(s, delta) {
+    if (this.hangs(s)) { this.dangle(s, delta / 2); this.dangle(s, delta / 2); return; }
     const { joints, long } = s;
     const mine = this.held?.sling === s && this.knee;
     const part = mine ? clamp(this.held.long / long, 0.05, 1) : 1;
@@ -691,7 +795,7 @@ export class Slings {
       const roll = sway.x * -game.forward.z + sway.z * game.forward.x;
       fingers.applyAxisAngle(along, 0.9 * roll - 0.15 * loose * inward);
       along.applyAxisAngle(fingers, 1.1 * roll + WRIST * inward * (0.4 + loose));
-      const now = { ...hand_, direction: fingers, fingers, thumb: along, up: along, hold: 1 - LOOSENS * loose, slack: 1.07 + BENDS * loose, elbow: new THREE.Vector3(-game.forward.z * inward * 0.8, -0.9, game.forward.x * inward * 0.8).addScaledVector(sway, 2.2) };
+      const now = { ...hand_, direction: fingers, fingers, thumb: along, up: along, hold: 1 - LOOSENS * loose, slack: 1.13 + BENDS * loose, elbow: new THREE.Vector3(-game.forward.z * inward * 0.8, -0.9, game.forward.x * inward * 0.8).addScaledVector(sway, 2.2) };
       now.position = hand_.position.clone().add(out.copy(at).sub(fistAt(side, hand_, fingers, along, game.big ?? 1, new THREE.Vector3())));
       shown[side] = now;
     }
