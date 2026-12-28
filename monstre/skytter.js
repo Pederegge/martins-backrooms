@@ -19,7 +19,7 @@ export class Gunner {
   constructor(scene) {
     this.scene = scene;
     this.model = null;
-    // goal er dit den skal lande, når det er meningen at du skal ta den.
+    // goal settes når det er meningen at du skal ta den. Den lander ved ham, og goal sier hvor høyt, og hvor den havner hvis det ikke er plass der.
     this.reset();
   }
 
@@ -35,14 +35,14 @@ export class Gunner {
   muzzle(m) { return m === this.who ? new THREE.Vector3(0, 0.02, -MUZZLE).applyMatrix4(this.model.root.matrixWorld) : null; }
 
   // bring flytter blasteren du kan ta, når den finnes. Da er det den som flyr. Svarer med «mistet» idet han slipper den.
-  update(delta, monsters, eye, { floor = () => 0, bring = null } = {}) {
+  update(delta, monsters, eye, { floor = () => 0, clear = () => true, bring = null } = {}) {
     const m = monsters.find((o) => isGunner(o) && o.root.visible && o.away <= 0 && !(o.sunk > 0) && o.tip === null);
     if (!m && !this.who && !this.fall) return null;
     const model = this.model ??= blasterMesh();
     const { root, uniforms } = model;
     if (!root.parent) this.scene.add(root);
     uniforms.uTime.value += delta;
-    if (this.who && this.who !== m) { this.drop(floor); this.who = null; if (!m) return 'mistet'; }
+    if (this.who && this.who !== m) { this.drop(floor, clear, eye); this.who = null; if (!m) return 'mistet'; }
     if (m) { this.who = m; this.fall = null; this.hold(delta, m, eye); return null; }
     this.tumble(delta, bring);
     return null;
@@ -74,11 +74,25 @@ export class Gunner {
     root.updateMatrixWorld(true);
   }
 
-  drop(floor) {
+  // Rett ved siden av ham, på den siden du står. Er det en vegg eller vann der, prøves de andre sidene.
+  beside({ hunter: { x, z }, kind }, clear, eye) {
+    const turn = Math.atan2(eye.x - x, eye.z - z);
+    for (const far of [0.9, 1.5, 2.4, 3.4]) {
+      for (const aside of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+        const p = { x: x + far * kind.size * Math.sin(turn + aside), z: z + far * kind.size * Math.cos(turn + aside) };
+        if (clear(p.x, p.z)) return p;
+      }
+    }
+    return null;
+  }
+
+  drop(floor, clear, eye) {
     const { root } = this.model;
     const from = root.position.clone();
-    const to = this.goal?.clone() ?? from.clone().add(at.set(0.6, 0, 0.6));
-    to.y = this.goal ? this.goal.y : floor(to.x, to.z) + 0.12;
+    const near = this.beside(this.who, clear, eye);
+    const to = new THREE.Vector3().copy(this.goal ?? from);
+    if (near) Object.assign(to, near);
+    to.y = floor(to.x, to.z) + (this.goal ? this.goal.y : 0.12);
     this.model.uniforms.uCharge.value = 0;
     this.fall = { from, to, age: 0, mine: Boolean(this.goal), size: root.scale.x, axis: new THREE.Vector3(1, 0.4, 0.2).normalize() };
   }

@@ -243,9 +243,10 @@ export class Deep extends Colossus {
   struck() {
     const { game } = this;
     const { sword } = game;
+    this.open();
     if (!sword.swinging || game.striding) return;
     if (this.state === 'nede') {
-      if (this.time > 0.6 && sword.strikes(this.skull, this.face.x, this.face.z, 0, this.face.y + 0.9, 1.15)) this.hurt('hode');
+      if (this.time > 0.6 && sword.strikes(this.skull, this.face.x, this.face.z, 0, this.face.y + 0.9, 1.15)) this.hurt('hode', null, this.force(this.skull));
       return;
     }
     for (const arm of this.arms) {
@@ -255,9 +256,26 @@ export class Deep extends Colossus {
       if (hit) sword.strokes.touch();
       if (!hit || sword.hits.has(arm.key)) continue;
       sword.hit(arm.key);
-      this.hurt('arm', null, undefined, arm);
+      this.hurt('arm', null, this.force(arm), arm);
       return;
     }
+  }
+
+  // En strek av lys på det som kan kuttes nå: armene i sanden, eller hodet når det ligger nede.
+  open() {
+    const { game: { finesse } } = this;
+    if (this.state === 'nede') { finesse.offer(this.skull, this.face.x, Math.min(1.6, this.face.y + 0.4), this.face.z, { open: this.time > 0.6, size: 2, health: 10 }); return; }
+    for (const arm of this.arms) {
+      if (!arm.strike?.lies || arm.gone) continue;
+      this.outward(this.figure.spot(arm.i, SORE, spot));
+      if (spot.y < 1.7) finesse.offer(arm, spot.x, spot.y + 0.1, spot.z, { size: 1.4, health: 10, stab: false });
+    }
+  }
+
+  // Så hardt treffer sverdet. Følger det streken, gjør det mer.
+  force(part) {
+    const { game, game: { sword } } = this;
+    return sword.force * sword.bite * (sword.clean && part.cut ? game.slice(part.cut, sword.end.clone()).much : 1);
   }
 
   hurt(what, where = null, force = this.game.sword.force * this.game.sword.bite, arm = null) {
