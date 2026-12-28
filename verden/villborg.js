@@ -1,7 +1,7 @@
 // Inngangen til Build to survive, ved kanten av byggeplassen: en liten borg med pigger, en halmfigur å øve på og et skilt.
 // Er modusen åpen, går man rett inn herfra. Ellers står det hva som åpner den, og det er å bygge en trehytte like ved.
 import * as THREE from 'three';
-import { sign } from './hemmelig.js';
+import { sign } from './skilt.js';
 import { isOpen } from './laaser.js';
 import { pole } from './villbygg.js';
 import { FORT, ground } from './villmark.js';
