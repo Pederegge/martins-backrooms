@@ -888,7 +888,7 @@ export class Duel {
     this.gallery?.update(delta);
   }
 
-  // Portalen hjem står inne på banen. Midt i runden må du stå i den et øyeblikk, så du ikke forsvinner fordi du løp forbi.
+  // Portalen hjem står inne på banen. Midt i runden må du gå rett inn i den eller stå der et øyeblikk, så du ikke forsvinner fordi du løp forbi.
   gate(delta) {
     const { game, bane, home } = this;
     const near = gap({ x: (home.x + 0.5) * CELL, z: (home.y + 0.5) * CELL }, game.head) < 1.1;
