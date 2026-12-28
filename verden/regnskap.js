@@ -7,6 +7,7 @@ import { APES, homeApe } from '../monstre/valgt.js';
 import { canvasTexture } from './kosmos.js';
 import { PLACES } from './lagret.js';
 import { ORDER as ALL } from './lett.js';
+import { LeafRoom } from './loevrom.js';
 import { MODES, clock } from './moduser.js';
 import { NUGGETS, SECRETS } from './skjult.js';
 import { foundIn } from './nuggets.js';
@@ -148,6 +149,7 @@ export class Tally {
     this.mesh.renderOrder = 992; // over mørket
     this.mesh.frustumCulled = false;
     game.scene.add(this.mesh);
+    this.leaves = new LeafRoom(game.scene);
     this.pours = FIRST + this.lines.length * APART + 0.25;
     this.steps = this.pours + POUR + 0.2;
     this.ends = this.steps + STEP + (sum.mode ? BRIEF : STAYS);
@@ -216,6 +218,7 @@ export class Tally {
     }
     const left = this.ends - this.time;
     mesh.material.opacity = Math.min(1, this.time / IN, Math.max(0, left / OUT));
+    this.leaves.update(delta, game.head, this.way, mesh.material.opacity);
     this.listen(delta);
     this.draw();
     if (left <= 0) this.finish();
@@ -335,6 +338,7 @@ export class Tally {
   // Du går ut av spillet midt i.
   dispose() {
     this.over = true;
+    this.leaves.dispose();
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
