@@ -1,6 +1,6 @@
 // Tittelen: logoen som liten film. UFO-en kommer inn, strålen tar apen, og P-en løsner. Så flytter logoen seg til siden og gir plass til startmenyen.
 // Når du har valgt, glir bladene til side og du er i jungelen.
-// Alt er flate tegninger i litt ulik avstand, så det blir dybde i brillene. Forsiden har den samme filmen, se tittel.css.
+// Alt er flate tegninger. Dybden i brillene kommer av at bladene og lyset i jungelen er lenger unna og nærmere enn logoen. Forsiden har den samme filmen, se tittel.css.
 import * as THREE from 'three';
 import { DROP, FRAME, HINGE, LAYERS, NECK, SHEET } from './tittel-lag.js';
 
@@ -15,8 +15,9 @@ const PARTS = 0.9;      // så lenge bruker bladene på å gli til side
 const HURRY = 8;        // så mye fortere går det når man vil videre
 const [ASIDE, SMALL] = [-1.05, 0.8]; // meter til venstre, og så stor er logoen ved siden av menyen
 const DARK = 0x0f2f28;
-// Lagene bakfra. Lenger unna er de større, så de dekker like mye av synet som i logoen.
-const ORDER = [['lys', 2.9], ['bladV', 2.85], ['bladH', 2.85], ['ufo', 2.55], ['kropp', 2.75], ['hode', 2.68], ['blunk', 2.68], ['fart', 2.6], ['ape', 2.6], ['p', 2.5], ['duction', 2.45]];
+// Lagene bakfra. De henger sammen og må stå i samme avstand. Ellers glir de fra hverandre når logoen eller hodet flytter seg til siden,
+// og strålen havner ved siden av UFO-en.
+const ORDER = ['lys', 'bladV', 'bladH', 'ufo', 'kropp', 'hode', 'blunk', 'fart', 'ape', 'p', 'duction'];
 const LEAVES = [[17, 0x1d5445, 5, 0.6], [17, 0x174a3c, 4.4, 0.7], [16, 0x11392e, 3.8, 0.79], [15, 0x0b2a22, 3.3, 0.88]]; // antall, farge, avstand og hvor langt ut fra midten de slutter, i radianer
 
 const { clamp, degToRad, smoothstep } = THREE.MathUtils;
@@ -64,11 +65,11 @@ export class Title {
     this.layers = {};
     this.logo = new THREE.Group();
     this.root.add(this.logo);
-    for (const [name, z] of ORDER) {
+    for (const name of ORDER) {
       const pivot = { ufo: [HINGE[0], 80], lys: [HINGE[0] - 3, 120], bladV: [250, 850], bladH: [735, 850], ape: [488, 960], duction: [488, 1000], fart: [HINGE[0], 800], kropp: [HINGE[0], NECK] }[name] ?? HINGE;
       const mesh = paint(plane(name, pivot), { map: this.map });
       this.logo.add(mesh);
-      this.layers[name] = { mesh, pivot, z };
+      this.layers[name] = { mesh, pivot };
     }
     game.sound?.prepare('straale', 'loft', 'sjimp-klynk2');
     this.pose(0);
@@ -123,11 +124,10 @@ export class Title {
     const seen = 1 - smoothstep(gone, 0, 0.35);
     // x og y er i bildepunkter i logoen, og turn i grader mot klokka.
     const put = (name, { x = 0, y = 0, turn = 0, wide = 1, tall = wide, show = 1 } = {}) => {
-      const { mesh, pivot, z } = this.layers[name];
-      const far = z / AWAY;
-      mesh.position.set((pivot[0] + x - FRAME[0] / 2) * meters * far, (RISE - (pivot[1] + y - FRAME[1] / 2) * meters) * far, -z);
+      const { mesh, pivot } = this.layers[name];
+      mesh.position.set((pivot[0] + x - FRAME[0] / 2) * meters, RISE - (pivot[1] + y - FRAME[1] / 2) * meters, -AWAY);
       mesh.rotation.z = degToRad(turn);
-      mesh.scale.set(Math.max(wide, 1e-4) * far, Math.max(tall, 1e-4) * far, 1);
+      mesh.scale.set(Math.max(wide, 1e-4), Math.max(tall, 1e-4), 1);
       mesh.material.opacity = show * seen;
       mesh.visible = mesh.material.opacity > 0.01 && tall > 0.001;
     };
