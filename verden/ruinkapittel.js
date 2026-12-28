@@ -146,7 +146,6 @@ export class City {
     this.film = false;
     if (firstTime('kjempen')) tell(this.game, 'kjempen');
     else this.game.say('Open the gate!\nFind the light beam.', 5);
-    this.quest.help?.show();
     this.prowl();
   }
 

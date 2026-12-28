@@ -82,13 +82,14 @@ export class Summit extends Raid {
     chapter.gong.onHit = () => this.rung();
     top.jump(...EVENING);
     top.hold(true);
-    game.sound?.score?.heart?.('tretopp');
+    for (const theme of ['tretopp', 'ufo']) game.sound?.score?.heart?.(theme);
   }
 
   get up() { return DECK - HANGS; }
 
   get mood() {
     if (this.on) return this.stolen ? { tension: 1, hunted: false, theme: 'tatt' } : { tension: 0.6 * smooth(this.taken, 0, 6), hunted: false, theme: 'ufo' };
+    if (['svar', 'mat'].includes(this.part)) return { tension: 0, hunted: false, theme: 'ufo' }; // fra slaget på gongen, så det aldri er helt stille før den kommer
     if (!this.chapter.top.out) return { tension: 0.56, heat: 0.8, hunted: false, theme: 'jungel' };
     return { tension: 0, heat: this.part === 'sammen' ? 0 : 1, hunted: false, theme: 'tretopp' };
   }

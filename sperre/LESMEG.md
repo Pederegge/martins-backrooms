@@ -25,7 +25,7 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 - Starter: Mango, Kiki eller tingene du har med deg er feil når du kommer inn med Continue, fra lobbyen eller med gongen. Prøves alene med `node sperre/starter.cjs <mappe>`.
 - Portaler: rommet synes mens du er i tunnelen, eller stedet er ikke klart når det blir lyst, så bildet stopper. Prøves alene med `node sperre/portaler.cjs 0 6` (del 0 av 6), og med `vr` bak i simulerte briller.
 - Vegger: en spiller som løper på måfå i 40 sekunder med ti bilder i sekundet på hvert sted, går gjennom noe som er tegnet, faller gjennom gulvet, får øynene under gulvet, kastes av gårde eller sitter fast. Prøves alene med `node sperre/vegger.cjs vakt 0 1`.
-- Robust: spillet starter ikke når nettleseren ikke får lagre, bildet fryser ved en feil, det går videre uten kontrollere, hendene ses bak Meta-menyen, en reise uten nett låser seg, feilmeldingen sender noe den ikke skal, eller startmenyen venter på at lobbyen skal tegnes. Prøves alene med `node sperre/robust.cjs 0 9` (del 0 av 9).
+- Robust: spillet starter ikke når nettleseren ikke får lagre, bildet fryser ved en feil, det går videre uten kontrollere, hendene ses bak Meta-menyen, en reise uten nett låser seg, feilmeldingen sender noe den ikke skal, startmenyen venter på at lobbyen skal tegnes, eller regnskapet venter på den neste banen. Prøves alene med `node sperre/robust.cjs 0 10` (del 0 av 10).
 
 ## Hva den ikke ser
 

@@ -17,6 +17,7 @@ const NEAR = 2.6;             // herfra går den rett på deg og stikker
 const HIDES = 9;              // er en så nær, gjemmer vennene dine seg bak deg
 const LOST = 24;              // er den så langt unna, gir den opp
 const FLUNG = 2.1;            // så mye hardere enn ellers flyr de
+const CLEAN = 1.5;            // og enda så mye mer når slaget følger streken av lys
 const FIST = 2.2;             // så fort må neven gå, i meter i sekundet
 const [STABS, CALM] = [3, 25]; // så mange stikk på rad koster et liv, og så lenge uten stikk før de er glemt
 const GENTLER = 3;            // har de tatt deg så mange ganger, lar de deg være. Før det kommer de sjeldnere for hver gang
@@ -113,11 +114,11 @@ export class ShipGuards {
   }
 
   // Bort med den. way er veien den flyr, og uten den flyr den rett vekk fra deg.
-  knock(g, at = null, hand = null) {
+  knock(g, at = null, hand = null, much = 1) {
     if (!g.up) return;
     const { game } = this;
     this.aim(g, false);
-    g.hit({ x: 12 * (g.x - game.head.x), z: 12 * (g.z - game.head.z) }, at);
+    g.hit({ x: 12 * much * (g.x - game.head.x), z: 12 * much * (g.z - game.head.z) }, at);
     const spot = at ?? g.position.clone();
     game.marks?.mark('hardt', spot, { big: 1.2 });
     game.shine(spot, 26);
@@ -150,7 +151,12 @@ export class ShipGuards {
     const { game } = this;
     const { sword } = game;
     if (sword?.owned && !game.laidDown && !(game.dazed > 0) && sword.strikes(g, g.x, g.z, g.y + 0.1, g.y + 1.75, 0.42)) {
-      if (sword.clean) { this.knock(g, sword.contact(g.x, g.z, g.y + 0.1, g.y + 1.75), 'R'); return; }
+      if (sword.clean) {
+        const at = sword.contact(g.x, g.z, g.y + 0.1, g.y + 1.75);
+        const { along, finish } = game.slice(g.cut, at);
+        this.knock(g, at, 'R', along || finish ? CLEAN : 1);
+        return;
+      }
       if (sword.rested) { sword.hits.delete(g); sword.struck = false; } // buen er for kort ennå, og slaget får gå videre
       else { const at = sword.contact(g.x, g.z, g.y + 0.1, g.y + 1.75); game.spark(at, 6); game.marks?.mark('matt', at); game.hitVoice(at)?.once('dunk', 0.3, undefined, 1.5); }
     }
@@ -202,7 +208,7 @@ export class ShipGuards {
     if (quest.lives !== this.lives) { this.lives = quest.lives; this.clear(); }
     this.spared = Math.max(0, this.spared - delta);
     if (this.stabbed && (this.calm -= delta) <= 0) this.stabbed = 0;
-    for (const g of crew) { if (g.up) this.struck(g, delta); this.move(g, delta); if (game.trip) return; }
+    for (const g of crew) { if (g.up) { game.finesse.offer(g, g.x, g.y + 1.25, g.z); this.struck(g, delta); } this.move(g, delta); if (game.trip) return; }
     if (game.inVR) for (const [side, h] of Object.entries(game.hands())) if (h) (this.fists[side] ??= new THREE.Vector3()).copy(h.position);
     this.shelter();
     const { up } = this;

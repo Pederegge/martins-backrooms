@@ -60,6 +60,8 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
         if (c.free) { const k = c.kiki; if (c.bold !== undefined || k.step === 'stengt') { T.keys(); return; } // Bo viser vei til Kiki, og så holder du på platen hennes
           const at = k.button.at, out = k.step === 'dit' || k.step === 'slår', to = out ? { x: 25.5, z: 13 } : { x: at.x, z: at.z + 1.1 };
           if (Math.hypot(to.x - g.head.x, to.z - g.head.z) > 0.45) { T.robot.go(dt, to.x, to.z, false); return; } const o = T.robot.face(dt, at.x, at.z, at.y); if (k.step !== 'klar' || o > 0.12) T.keys(); else T.keys('Enter'); return; }
+        const h = g.head, eye = c.cameras.lit(h.x, h.z, 0.6), soon = c.cameras.lit(h.x + g.forward.x * 1.2, h.z + g.forward.z * 1.2, 0.5); // kameraene skanner gulvet, så den går unna lyset og venter til det er forbi
+        if (eye && !c.cameras.rest) { T.face(2 * h.x - eye.x, 2 * h.z - eye.z); T.keys('KeyW'); return; } if (soon && !c.cameras.rest) { T.keys(); return; }
         const b = c.rooms[c.freed].booths.find((b) => b.real && !b.friend); if (!b || b.open) { T.keys(); return; } const to = { x: b.at.x + Math.sin(b.heading) * 1.1, z: b.at.z + Math.cos(b.heading) * 1.1 };
         if (Math.hypot(to.x - g.head.x, to.z - g.head.z) > 0.45) { read = 0; T.robot.go(dt, to.x, to.z, false); return; } read += dt; const o = T.robot.face(dt, b.at.x, b.at.z, b.at.y); if (read < 2 || o > 0.12) T.keys(); else T.keys('Enter'); }; });
       await s.run(500, { until: "(game.bane.key ?? 'kopiene') !== 'kopiene'" }); await ev(() => { T.each = null; T.keys(); }); },

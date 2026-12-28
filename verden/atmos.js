@@ -7,7 +7,7 @@ import { within as between } from './smaatt.js';
 const PLACES = {
   bygg: { bed: 'atmos-bygg', level: 0.6, wait: [11, 26], far: [9, 17], events: ['tungeskritt', 'kjetting', 'skriklangt', 'metall', 'knirk', 'banking'] },
   skip: { bed: 'atmos-skip', level: 0.55, wait: [12, 28], far: [8, 16], events: ['kjetting', 'hvisking', 'tungeskritt', 'metall', 'skriklangt'] },
-  ute: { bed: 'atmos-ute', level: 0.65, wait: [10, 24], far: [12, 22], events: ['skriklangt', 'tungeskritt', 'knirk', 'hvisking', 'skriklangt'] },
+  ute: { bed: 'atmos-ute', level: 0.65, wait: [7, 15], far: [12, 22], events: ['natt-ugle', 'skriklangt', 'natt-ugle', 'tungeskritt', 'natt-rev', 'natt-ugle', 'knirk', 'natt-ulv', 'hvisking'] },
   hav: { bed: 'atmos-hav', level: 0.95, wait: [16, 34], far: [14, 26], events: ['hval', 'hval', 'knirk'] },
   flate: { bed: 'atmos-flate', level: 0.7, wait: [20, 40], far: [18, 26], events: ['hval'] },
   arena: { bed: 'atmos-arena', level: 0.55, wait: [16, 32], far: [14, 22], events: ['kjetting', 'skriklangt', 'tungeskritt'] },
@@ -25,7 +25,7 @@ const PLACES = {
   storm: { bed: 'atmos-storm', level: 0.9, wait: [6, 13], far: [20, 34], events: ['torden'] },
   oy: { bed: 'atmos-oy', level: 0.7, wait: [16, 34], far: [14, 22], events: ['knirk', 'hval'] },
 };
-const LOUD = { hval: 2.4, skriklangt: 1.5, tungeskritt: 2, kjetting: 1.3, metall: 1, knirk: 1.1, banking: 1.1, hvisking: 1, ras: 0.7, torden: 2.2 };
+const LOUD = { hval: 2.4, skriklangt: 1.5, tungeskritt: 2, kjetting: 1.3, metall: 1, knirk: 1.1, banking: 1.1, hvisking: 1, ras: 0.7, torden: 2.2, 'natt-ugle': 1.5, 'natt-rev': 1.1, 'natt-ulv': 1.3 };
 
 export class Atmosphere {
   constructor(sound) {

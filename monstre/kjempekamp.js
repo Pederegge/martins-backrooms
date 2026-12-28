@@ -78,6 +78,7 @@ export class Colossus {
     this.eyes = PALE.clone();
     this.glow = new THREE.Vector3(); // anklene og nakken
     this.parts = { ankel: {}, hånd: {}, nakke: {} }; // det sverdet kan treffe
+    this.heels = { L: {}, R: {} };                  // og hver ankel for seg, der streken av lys er
     this.state = 'borte';
   }
 
@@ -611,18 +612,34 @@ export class Colossus {
   struck() {
     const { game, parts, hand, figure } = this;
     const { sword } = game;
+    this.open();
     if (!sword.swinging || game.striding) return;
     if (this.state === 'ned') {
       const { neck } = figure;
-      if (this.time > FALLS && this.peek.much > 0.6 && sword.strikes(parts.nakke, neck.x, neck.z, 0.2, neck.y + 0.4, 1.15)) this.hurt('nakke');
+      if (this.time > FALLS && this.peek.much > 0.6 && sword.strikes(parts.nakke, neck.x, neck.z, 0.2, neck.y + 0.4, 1.15)) this.hurt('nakke', null, this.force(parts.nakke));
       return;
     }
     for (const s of SIDES) {
       const f = this.feet[s];
-      if (f.y < 0.4 && sword.strikes(parts.ankel, f.x, f.z, 0, 2.2, 0.95)) { this.hurt('ankel'); return; }
+      if (f.y < 0.4 && sword.strikes(parts.ankel, f.x, f.z, 0, 2.2, 0.95)) { this.hurt('ankel', null, this.force(this.heels[s])); return; }
     }
     const palm = figure.hands[hand.side];
-    if (hand.lies && sword.strikes(parts.hånd, palm.x, palm.z, 0, 1.4, 1.2)) this.hurt('hånd');
+    if (hand.lies && sword.strikes(parts.hånd, palm.x, palm.z, 0, 1.4, 1.2)) this.hurt('hånd', null, this.force(parts.hånd));
+  }
+
+  // En strek av lys der den kan kuttes nå: i ankelen, i hånden som ligger, eller i nakken.
+  open() {
+    const { game: { finesse }, parts, hand, figure } = this;
+    const show = (part, { x, z }, y, open) => finesse.offer(part, x, y, z, { open, size: 2, health: 10 });
+    if (this.state === 'ned') { show(parts.nakke, figure.neck, Math.min(1.5, figure.neck.y + 0.2), this.time > FALLS && this.peek.much > 0.6); return; }
+    for (const s of SIDES) { const f = this.feet[s]; show(this.heels[s], f, 0.85, f.y < 0.4); }
+    if (hand.lies) show(parts.hånd, figure.hands[hand.side], 0.7, true);
+  }
+
+  // Så hardt treffer sverdet. Følger det streken, gjør det mer.
+  force(part) {
+    const { game, game: { sword } } = this;
+    return sword.force * sword.bite * (sword.clean && part.cut ? game.slice(part.cut, sword.end.clone()).much : 1);
   }
 
   hurt(what, at = null, force = this.game.sword.force * this.game.sword.bite) {

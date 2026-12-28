@@ -3,6 +3,7 @@
 // På skjerm holder du inne museknappen, og da sveiver den seg i gang selv.
 // Den blir varm av å skyte. Blir den for varm, damper den og står en liten stund.
 import * as THREE from 'three';
+import * as look from './flater.js';
 import { nut } from './kokos.js';
 import { Pile } from './ruinlys.js';
 
@@ -23,6 +24,8 @@ export const PEA = 0.055;                             // størrelsen på det den
 export const PEAS = [0.75, 0.36, 0.1];                 // og fargen
 
 const [BAMBOO, JOINT, BRASS, WOOD, DARK, ROPE] = [[1.25, 0.98, 0.42], [0.78, 0.56, 0.22], [1.7, 1.15, 0.36], [0.72, 0.42, 0.22], [0.2, 0.16, 0.14], [1.3, 1.02, 0.66]];
+const FLASH = 0.05;                                   // sekunder munningen lyser etter hvert skudd
+const SOUNDS = ['nottskudd', 'nottskudd-2', 'nottskudd-3', 'nottskudd-4', 'nottsveiv'];
 const ME = { name: 'you' };
 const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
@@ -74,6 +77,31 @@ export function whole(pile) {
   handle(pile, AXLE.toArray());
 }
 
+// Flammen i munningen: en skjev stjerne og en tunge framover. Lyset er sterkest i midten og borte ytterst.
+function flame() {
+  const [place, tint] = [[], []];
+  const put = (p, c) => { place.push(...p); tint.push(...c); };
+  const [hot, mid, none] = [[1, 0.86, 0.5], [0.9, 0.36, 0.05], [0, 0, 0]];
+  const ray = (w, long, half, z) => { // en stråle i ringen
+    const [x, y] = [Math.cos(w), Math.sin(w)];
+    put([0, 0, 0], hot); put([-y * half + x * 0.03, x * half + y * 0.03, 0], mid); put([x * long, y * long, z], none);
+    put([0, 0, 0], hot); put([x * long, y * long, z], none); put([y * half + x * 0.03, -x * half + y * 0.03, 0], mid);
+  };
+  for (let i = 0; i < 9; i++) ray((i / 9) * Math.PI * 2, 0.13 + 0.09 * ((i * 5) % 3), 0.035, -0.05);
+  for (const w of [0, 1.05, 2.1]) for (const s of [-1, 1]) {
+    const [x, y] = [0.055 * Math.cos(w) * s, 0.055 * Math.sin(w) * s];
+    put([0, 0, 0], hot); put([x, y, -0.09], mid); put([0, 0, -0.42], none);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(place, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
+  m.renderOrder = 7;
+  m.position.set(0, MIDDLE.y + 0.05, NOSE - 0.02);
+  m.visible = false;
+  return m;
+}
+
 export class Gatling {
   // range er modusen. mats er flatene som resten av våpnene har.
   constructor(range, mat) {
@@ -92,7 +120,10 @@ export class Gatling {
       fragmentShader: `uniform float uOn; varying float vFar; void main() { gl_FragColor = vec4(vec3(1.0, 0.24, 0.04) * uOn * smoothstep(${(NOSE + 0.52).toFixed(2)}, ${(NOSE + 0.05).toFixed(2)}, vFar), 1.0); }`,
     }));
     this.drum.add(this.glow);
-    this.root.add(this.drum, this.crank, part(body), ...this.heaps);
+    this.flash = flame();
+    this.lit = 0;
+    this.root.add(this.drum, this.crank, part(body), ...this.heaps, this.flash);
+    this.game.sound?.prepare?.(...SOUNDS);
     this.root.visible = false;
     // Siktet: en ring der den peker, og en bue utenfor som fylles når den blir varm.
     const flat = (inner, outer, opacity) => {
@@ -112,10 +143,21 @@ export class Gatling {
   put(on) {
     Object.assign(this, { owned: on, spin: 0, load: 0, held: false });
     this.root.visible = this.ring.visible = false;
+    this.hush();
     if (on) { this.heat = this.stop = 0; this.game.sound?.from('metall', this.game.head.toArray(), { level: 0.8, rate: 0.7, reach: 3 }); }
   }
 
-  sheathe() { this.root.visible = this.ring.visible = false; }
+  sheathe() { this.root.visible = this.ring.visible = false; this.hush(); }
+
+  // Treverket som går rundt, hører du så lenge sveiven går.
+  whirrs() {
+    const { spin, game, root } = this;
+    if (spin < 0.08) { this.whirr?.set({ level: 0 }); return; }
+    this.whirr ??= game.sound?.hold?.('nottsveiv', root.position.toArray(), { reach: 2 });
+    this.whirr?.set({ level: 0.42 * Math.min(1, spin), rate: 0.55 + 0.55 * spin, at: root.position.toArray() });
+  }
+
+  hush() { this.whirr?.stop(); this.whirr = null; }
 
   // Kalles i hvert bilde når hendene er på plass.
   carry(delta, hands, camera) {
@@ -144,7 +186,10 @@ export class Gatling {
     this.crank.rotation.x = this.at;
     const left = Math.ceil((range.me.gatling / range.law.carry.gatling.most) * HEAP.length);
     this.heaps.forEach((m, i) => { m.visible = i === left - 1; });
+    this.lit -= delta;
     this.shoot(delta, way);
+    this.flash.visible = this.lit > 0;
+    this.whirrs();
     this.aims(delta, way);
   }
 
@@ -223,9 +268,11 @@ export class Gatling {
       if (range.fire) range.fire(from, line); else sendPea(game.blaster, from, line, ME); // på øya flyr nøttene for seg selv, se holdut.js
       this.heat += HEAT.shot;
       this.kick = 1;
-      game.spark(from, 3);
-      game.sound.from('kokos', from.toArray(), { level: 0.8, rate: 1.7 + 0.25 * Math.random(), reach: 5 });
-      game.hitVoice(from)?.once('skudd', 0.35, undefined, 1.35 + 0.1 * Math.random());
+      this.lit = FLASH;
+      this.flash.rotation.z = Math.random() * 6.28;
+      this.flash.scale.setScalar(0.45 + 0.3 * Math.random());
+      if ((this.shots = (this.shots ?? 0) + 1) % 3 === 0) range.puffs?.puff(from.x + 0.15 * line.x, from.y + 0.02, from.z + 0.15 * line.z, 0.12, 0.45, line.x, 0.5, line.z);
+      game.sound.from('nottskudd', from.toArray(), { level: 0.95, rate: 0.95 + 0.1 * Math.random(), reach: 6 });
       game.shudder(0.55, 40, 'R');
       game.shudder(0.35, 30, 'L');
       if (this.heat < 1) continue;
@@ -254,8 +301,36 @@ export class Gatling {
   dispose() {
     this.root.removeFromParent();
     this.ring.removeFromParent();
-    for (const m of [this.sight, this.warm, this.glow]) { m.geometry.dispose(); m.material.dispose(); }
+    this.hush();
+    for (const m of [this.sight, this.warm, this.glow, this.flash]) { m.geometry.dispose(); m.material.dispose(); }
   }
+}
+
+// Eikenøttene den skyter på øya, i samme slag som lua til Pip: spissen foran, hatten bak, og et spor av lys etter dem. De ligger langs z.
+// De tegnes mange i ett, og det kan ikke flatene i flater.js. Lyset ovenfra er derfor malt på hjørnene.
+export function acorn() {
+  const paint = (list) => {
+    const tint = [];
+    const shape = look.join(list.map(([g]) => g));
+    let n = 0;
+    for (const [g, [r, green, blue]] of list) for (let i = 0; i < g.attributes.position.count; i++, n++) {
+      const much = 0.45 + 0.55 * Math.max(0, 0.35 + 0.65 * shape.attributes.normal.getY(n));
+      tint.push(r * much, green * much, blue * much);
+    }
+    return shape.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  };
+  const [BODY, CAP] = [[0.95, 0.52, 0.16], [0.3, 0.15, 0.06]];
+  const nut = paint([
+    [new THREE.SphereGeometry(0.052, 12, 9).scale(1, 1, 1.35), BODY], [new THREE.ConeGeometry(0.018, 0.035, 8).rotateX(Math.PI / 2).translate(0, 0, 0.08), CAP],
+    [new THREE.SphereGeometry(0.063, 12, 6, 0, Math.PI * 2, 0, 1.45).rotateX(-Math.PI / 2).translate(0, 0, -0.014), CAP], [new THREE.CylinderGeometry(0.009, 0.012, 0.045, 6).rotateX(Math.PI / 2).translate(0, 0, -0.092), CAP],
+  ]);
+  const trail = new THREE.CylinderGeometry(0.02, 0.003, 1, 8, 4, true).rotateX(Math.PI / 2).translate(0, 0, -0.5);
+  const { position } = trail.attributes;
+  const tint = [];
+  for (let i = 0; i < position.count; i++) { const much = 0.2 * Math.max(0, 1 + position.getZ(i)) ** 1.6; tint.push(much, 0.5 * much, 0.12 * much); }
+  trail.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  const chip = paint([[new THREE.TetrahedronGeometry(0.03).scale(1, 0.5, 1), BODY]].map(([g, c]) => [g.index ? g : g.setIndex([...g.attributes.position.array.keys()].filter((k) => k % 3 === 0).map((k) => k / 3)), c]));
+  return { nut, trail, chip };
 }
 
 // En liten nøtt på vei. Den ligger blant kulene til de andre, så den koster lite og drypper ikke. Svarer med kulen.

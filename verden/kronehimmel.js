@@ -134,13 +134,25 @@ export function lake() {
       uniform sampler2D uNoise; uniform float uAurora; varying vec3 vP;
       ${DUSTY}
       ${HAZE}
+      float wave(vec2 p, float s, float k) { return sin(p.x / s + k) * cos(p.y / (s * 1.13) + k * 1.7) + 0.5 * sin((p.x + p.y * 0.7) / (s * 0.47) + k * 2.3) + 0.28 * cos((p.y - p.x * 0.6) / (s * 0.23) + k * 3.1); }
       void main() {
-        vec3 to = normalize(vP - cameraPosition);
+        vec3 to = normalize(vP - cameraPosition); float far = distance(vP, cameraPosition);
+        // Hvor nær bredden det er: 0 ute på dypet og 1 der landet begynner, se land().
+        vec2 q = vP.xz - uShift.xz;
+        float shore = smoothstep(0.72, 1.06, length((q - vec2(${LAKE.x.toFixed(1)}, ${LAKE.z.toFixed(1)})) / vec2(${LAKE.rx.toFixed(1)}, ${LAKE.rz.toFixed(1)})) + 0.09 * wave(q, 60.0, 4.0));
         vec2 s = texture2D(uNoise, vP.xz * 0.011 + uTime * 0.004).rg + texture2D(uNoise, vP.xz * 0.037 - uTime * 0.007).gr - 1.0;
-        vec3 n = normalize(vec3(s.x * 0.1, 1.0, s.y * 0.1)), back = reflect(to, n); back.y = abs(back.y);
+        s *= mix(0.1, 0.035, smoothstep(150.0, 600.0, far)); // langt unna jevner bølgene seg ut
+        vec3 n = normalize(vec3(s.x, 1.0, s.y)), back = reflect(to, n); back.y = abs(back.y);
         float up = 1.0 - max(dot(-to, n), 0.0);
         float deep = texture2D(uNoise, vP.xz * 0.0045 + uTime * 0.0004).r;
-        vec3 c = mix(mix(vec3(0.02, 0.2, 0.36), vec3(0.03, 0.36, 0.44), deep) * (uSoft * 1.5 + uSunny * 0.22), airAt(back) * vec3(0.7, 0.9, 1.2), 0.08 + 0.42 * up * up * up);
+        vec3 body = mix(mix(vec3(0.02, 0.15, 0.24), vec3(0.03, 0.27, 0.31), deep), vec3(0.2, 0.36, 0.24), shore * 0.75) * (uSoft * 1.5 + uSunny * 0.22);
+        // Flaten speiler himmelen, mest når du ser den på skrå, og åsene bak som mørke, dirrende striper nærmest den andre bredden.
+        vec3 sky_ = airAt(normalize(vec3(back.x, back.y + 0.1, back.z)));
+        float hills = smoothstep(0.17, 0.03, back.y + s.y * 1.6) * smoothstep(-300.0, -560.0, q.y);
+        vec3 c = mix(body, sky_ * mix(vec3(0.92, 0.97, 1.04), vec3(0.42, 0.5, 0.44), hills * 0.75), 0.1 + 0.68 * up * up * up);
+        // Drag av vind over vannet, og lys kant der det er grunt.
+        c *= 0.9 + 0.28 * smoothstep(0.42, 0.62, texture2D(uNoise, q * vec2(0.0035, 0.013) + uTime * 0.0012).g);
+        c = mix(c, vec3(0.62, 0.6, 0.48) * (uSoft * 1.5 + uSunny * 0.3), smoothstep(0.86, 1.0, shore) * 0.55);
         float glint = max(dot(back, uWay), 0.0);
         c += uSunny * (pow(glint, 260.0) * 2.2 + pow(glint, 30.0) * 0.12) + vec3(0.03, 0.2, 0.12) * uAurora * 0.5;
         // Glitter: små blink som kommer og går, tettest i stripen under sola.
@@ -178,9 +190,13 @@ export function farFalls() {
       ${HAZE}
       void main() {
         float run = texture2D(uNoise, vec2(vAt.x * 0.13 + vAt.z * 0.3, vAt.y * 0.32 + uTime * 0.035)).r * 0.6 + texture2D(uNoise, vec2(vAt.x * 0.37, vAt.y * 0.7 + uTime * 0.06)).g * 0.4;
-        float edge = smoothstep(1.0, 0.45, abs(vAt.x) + (run - 0.5) * 0.7);
-        vec3 c = vec3(0.85, 0.9, 0.92) * (uSoft * 1.5 + uSunny * 0.45) * (0.7 + 0.6 * run);
-        gl_FragColor = vec4(tone(hazed(c, vP)), edge * smoothstep(0.0, 0.1, vAt.y));
+        // Den deler seg i strenger på vei ned, og blir bredere og tynnere nederst, der dråpene står som en sky.
+        float falls = 1.0 - vAt.y, strand = texture2D(uNoise, vec2(vAt.x * 0.21 + vAt.z * 0.37 + 0.02 * sin(vAt.y * 9.0), 0.3 + vAt.y * 0.05 + uTime * 0.004)).g;
+        float edge = smoothstep(1.0, 0.25, abs(vAt.x) * (1.25 - 0.35 * falls) + (run - 0.5) * 0.9);
+        float thin = mix(1.0, smoothstep(0.34, 0.6, strand + 0.25 * (run - 0.5)), 0.25 + 0.6 * falls);
+        float spray = smoothstep(0.3, 0.0, vAt.y) * smoothstep(1.0, 0.2, abs(vAt.x));
+        vec3 c = vec3(0.8, 0.88, 0.92) * (uSoft * 1.5 + uSunny * 0.45) * (0.62 + 0.7 * run);
+        gl_FragColor = vec4(tone(hazed(c, vP)), max(edge * thin * 0.95, spray * 0.6 * run * 1.6) * smoothstep(0.0, 0.08, vAt.y) * smoothstep(1.0, 0.97, vAt.y));
         #include <colorspace_fragment>
       }`,
   }));

@@ -3,10 +3,11 @@ import { named } from '../verden/handkontroll.js';
 import * as THREE from 'three';
 
 // colour er fargen på minnekortet, time er hvor lenge evnen virker, og rest er hvor lenge den må hvile etterpå, i sekunder.
+// Rekkefølgen er den du finner dem i. De to første må være noe du slår på selv, for med det andre kortet lærer du å bytte.
 export const SKILLS = {
   fart: { colour: '#ffd23d', name: 'Super Speed', about: 'Run!', time: 15, rest: 40 },
-  sjokk: { colour: '#4db8ff', name: 'Shock Skin', about: 'Saves you from one bite.', passive: true, time: 0, rest: 75 },
   armer: { colour: '#ff6a3d', name: 'Giant Arms', about: 'Punch them!', time: 15, rest: 45 },
+  sjokk: { colour: '#4db8ff', name: 'Shock Skin', about: 'Saves you from one bite.', passive: true, time: 0, rest: 75 },
   usynlig: { colour: '#d9e6ff', name: 'Invisible', about: 'They cannot see you.', time: 8, rest: 45 },
   brol: { colour: '#ff3d5a', name: 'Giant Roar', about: 'It scares them.', time: 1, rest: 50 },
   frys: { colour: '#5fffe6', name: 'Time Freeze', about: 'They freeze.', time: 6, rest: 60 },

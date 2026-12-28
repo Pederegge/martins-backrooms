@@ -22,6 +22,13 @@ export class Furniture {
     this.full = this.steps = undefined;
   }
 
+  // Tar bort et møbel som er lagt til med add.
+  remove(box) {
+    const left = this.boxes.filter((b) => b.x !== box.x || b.z !== box.z);
+    this.boxes = [];
+    this.add(left);
+  }
+
   // Bare møblene rundt ruta er verdt å se på.
   around(x, z) {
     const key = cellIndex(Math.floor(x / CELL), Math.floor(z / CELL));

@@ -119,9 +119,11 @@ export const SONGS = {
     ], rare: [[['lobby-cello1', 0, 0.75], ['vibra1', 0, 0.6]], [['vibra2', 0, 0.63], ['plukk2', 0, 0.54], ['fele5', 58, 0.54]]] }],
   // Flukten har scener i stedet for trinn, og Finale i flukt.js bestemmer hvilken. like er trinnet den låner trommene fra.
   flukt: [
-    { scene: 'start', like: 2, tempo: 94, loud: 0.5, hands: [['kjempe', 0.55, 0, '9...............', '9...........6.7.'], ...CREEP], line: [DANGER, up4(['a', 'a', 'd', 'a'])], rounds: [
-      [['fare-tre2', 0, 0.5], ['fare-stryk', 0, 0.45], ['fare-varsel', 0, 0.35]],
-      [['fare-tre2', 0, 0.5], ['start-horn', 0, 0.8]],
+    { scene: 'start', like: 3, tempo: 108, loud: 0.62, crash: true, burst: true, hands: STORM, line: FLIGHT, rounds: [ // full fanfare fra dere løper mot skipet
+      [['fly-bunn1', 0, 0.6], ['flukt-rop1', 0, 1], ['opptakt', 48, 0.4]],
+      [['fly-bunn2', 0, 0.6], ['flukt-rop2', 0, 1], ['fly-aper2', 0, 0.4]],
+      [['fly-bunn1', 0, 0.6], ['flukt-rop1', 0, 1], ['fly-aper1', 0, 0.4], ['opptakt', 48, 0.4]],
+      [['fly-bunn2', 0, 0.65], ['flukt-rop2', 0, 1.05], ['fly-aper2', 0, 0.45]],
     ] },
     { scene: 'ut', like: 3, tempo: 108, loud: 0.62, hands: RUN.slice(0, 3), line: CHASE, rounds: [
       [['jakt-stryk2', 0, 0.5], ['ut-drag', 0, 1.1]], // draget er tolv slag, og så er du ute

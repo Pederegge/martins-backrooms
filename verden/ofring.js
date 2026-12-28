@@ -1,6 +1,6 @@
 // Kiki skal ofres. Hun henger i tre kjettinger rett over sverdet, og hele arenaen ser på.
 // Hun venter ikke på deg: hun filer på jernet og kaster kokosnøtter i hodet på monstrene.
-// Rett før runde tre viser en kort film hva du må gjøre: hun roper, og tre fester kommer opp av sanden, ett for hver kjetting.
+// Tre fester står i sanden fra første stund, ett for hver kjetting. De er mørke og tåler alt til runde tre. Da viser en kort film hva du må gjøre: hun roper, og festene begynner å gløde.
 // Hver gang du slår ett av dem i stykker, synker hun et hakk. Når det siste ryker, svinger hun seg ned, sparker et monster og er fri.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
@@ -17,14 +17,18 @@ const TOP = 9;                               // her møtes kjettingene, i et tun
 const [WALLS, CREST, SAGS] = [22.05, 11.7, 0.7]; // fire grove kjettinger holder hjulet oppe. Så langt ut og så høyt sitter de i muren bak benkene, og så mye henger de
 const HOOP = 0.5;
 const [OUT, AROUND] = [8, [Math.PI / 3, Math.PI, -Math.PI / 3]]; // så langt fra sverdet står festene, og veien dit
-const DEEP = 1.06;                            // de står så dypt i sanden til de kommer opp. Da er det bare øyet på toppen som synes, midt i jernplata
-const RISES = 1.4;
+const SINKS = 1.4;                            // et knust feste synker så dypt i sanden
+const LIGHTS = 1.2;                           // sekunder til gløden er på sitt sterkeste
+const COLD = 0.1;                             // så mørke er sprekkene før det
+const POST = 0.4;                             // så tykt er festet. Verken du eller fiendene går gjennom det
 const HEALTH = 3;                             // slag med sverdet, eller skudd
 const THROWS = [8, 12];                       // sekunder mellom hver nøtt
 const FLIES = 0.85;
 const AIMS = 0.6;                             // så lenge tar hun sikte
 const STUNS = 1.8;
 const SWINGS = 1.5;                           // så lenge svinger hun seg ned
+const BOUNCES = 0.9;                          // og så lenge er hoppet fra den hun sparker, og bort til deg
+const LANDS = 3.6;                            // så langt foran deg lander hun
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
@@ -124,15 +128,15 @@ class Anchor {
   constructor(offering, angle, iron) {
     const { game, group } = offering;
     const [x, z] = [X + OUT * Math.sin(angle), Z + OUT * Math.cos(angle)];
-    Object.assign(this, { game, x, z, floor: game.bane.groundAt(x, z), health: HEALTH, full: HEALTH, state: 'skjult', time: 0, seed: angle });
+    Object.assign(this, { game, x, z, floor: game.bane.groundAt(x, z), health: HEALTH, full: HEALTH, state: 'kald', time: 0, seed: angle });
     this.root = new THREE.Group();
-    this.root.position.set(x, this.floor - DEEP, z);
+    this.root.position.set(x, this.floor, z);
     this.glow = new THREE.MeshBasicMaterial({ map: ember() });
     this.ember = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.285, 0.34, 8, 1, true).translate(0, 0.66, 0), this.glow);
-    this.ember.visible = false;                 // ligger nede i sanden
+    this.glow.color.setScalar(COLD);
     this.root.add(new THREE.Mesh(block(), iron), this.ember);
     this.halo = look.billboards([{ place: [0, 0.75, 0, 0], size: [2.6, 2.6], tint: [2.2, 0.8, 0.15, 3] }], look.halo());
-    this.halo.visible = false;                  // det lyser ikke før det er oppe
+    this.halo.visible = false;                  // det lyser ikke før det kan knuses
     this.root.add(this.halo);
     // Kjettingen går fra toppen og ned til festet.
     this.peak = V(X, TOP, Z);
@@ -140,31 +144,67 @@ class Anchor {
     this.chain = new THREE.Mesh(look.join(links(0, 0, 0.3, this.long, 0.065)), iron);
     this.chain.frustumCulled = false;
     this.chain.position.copy(this.peak);
-    this.tighten();
+    this.way = this.path(this.floor).normalize();
+    this.chain.quaternion.setFromUnitVectors(up, this.way);
     group.add(this.root, this.chain);
+    this.root.visible = this.chain.visible = false; // til det gløder, tegnes alle de kalde festene i ett, se Offering
+    this.box = { x, z, turn: 0, wide: POST, deep: POST, high: 1.2, slim: true };
+    game.bane.furniture?.add([this.box]);
     this.target = { position: V(x, this.floor + 0.7, z), radius: 0.5, hit: (force = 1) => this.hurt(force) };
+  }
+
+  // Festet og kjettingen slik de står, til å slå sammen med de andre.
+  get still() {
+    this.chain.updateMatrix();
+    return [block().translate(this.x, this.floor, this.z), this.chain.geometry.clone().applyMatrix4(this.chain.matrix)];
   }
 
   // Fra hjulet og ned til øyet på festet, når foten av det er i høyden y.
   path(y) { return V(this.x, y + 1.42, this.z).sub(this.peak); }
 
-  // Kjettingen sitter i øyet hele tiden, også mens festet kommer opp.
-  tighten() {
-    const way = this.path(this.root.position.y);
-    this.chain.scale.y = way.length() / this.long;
-    this.way = way.normalize();
-    this.chain.quaternion.setFromUnitVectors(up, this.way);
-  }
+  get up() { return this.state === 'oppe' && this.time > LIGHTS * 0.5; }
 
-  get up() { return this.state === 'oppe' && this.time > RISES * 0.7; }
-
-  rise() {
+  // Sprekkene begynner å gløde. Fra nå av kan det knuses.
+  light() {
     Object.assign(this, { state: 'oppe', time: 0 });
-    this.halo.visible = this.ember.visible = true;
+    this.root.visible = this.chain.visible = this.halo.visible = true;
     this.game.targets?.push(this.target);
-    this.game.sound.from('ras', [this.x, this.floor + 0.4, this.z], { level: 1.3, reach: 9 });
-    this.game.world.arena?.crater(this.x, this.z, 1.1);
+    this.game.sound.from('metall', [this.x, this.floor + 0.6, this.z], { level: 1.3, rate: 0.6, reach: 9 });
+    this.game.spark?.(V(this.x, this.floor + 0.7, this.z), 30);
   }
+
+  // Du slår på det før tiden. Det klinger i jernet, men det gir seg ikke.
+  clank() {
+    const { game } = this;
+    game.sound.from('metall', [this.x, this.floor + 0.8, this.z], { level: 1.2, rate: 0.75, reach: 6 });
+    game.spark?.(V(this.x, this.floor + 0.8, this.z), 10);
+    game.shudder?.(0.5, 80, 'R');
+  }
+
+  // Treffer sverdet det nå?
+  struck() {
+    const { sword, laidDown, dazed } = this.game;
+    return Boolean(sword?.owned) && !laidDown && !(dazed > 0) && sword.strikes(this, this.x, this.z, this.floor + 0.1, this.floor + 1.4, 0.34);
+  }
+
+  // Fiendene går rundt det. De som kommer rett på, sklir av til siden der det er kortest.
+  part() {
+    for (const m of this.game.monsters ?? []) {
+      if (!m.root.visible || m.away > 0 || m.sunk > 0.6 || m.tip !== null) continue;
+      const { hunter: h } = m;
+      const room = POST + 0.3 * m.kind.size;
+      const [dx, dz] = [h.x - this.x, h.z - this.z];
+      const far = Math.hypot(dx, dz);
+      if (far >= room) continue;
+      const [s, c] = far > 0.01 ? [dx / far, dz / far] : [Math.sin(h.turn), Math.cos(h.turn)];
+      const side = Math.sin(h.turn) * c - Math.cos(h.turn) * s < 0 ? -1 : 1;
+      h.x = this.x + s * room + side * c * 0.03;
+      h.z = this.z + c * room - side * s * 0.03;
+    }
+  }
+
+  // Det står ikke i veien lenger.
+  clear() { this.game.bane.furniture?.remove?.(this.box); }
 
   hurt(force = 1) {
     if (!this.up) return;
@@ -187,31 +227,33 @@ class Anchor {
     game.shudder?.(0.9, 350);
     game.world.arena?.react('stor');
     this.halo.visible = false;
-    this.glow.color.setScalar(0.12);
+    this.glow.color.setScalar(COLD);
+    this.clear();
     this.broke?.();
   }
 
   // Er festet alt knust når du kommer, er det ikke der, og kjettingen heller ikke.
-  skip() { this.state = 'borte'; this.root.visible = this.chain.visible = false; } // plata blir liggende
+  skip() { this.state = 'borte'; this.root.visible = this.chain.visible = false; this.clear(); } // plata blir liggende
 
   update(delta) {
     this.time += delta;
     const { root, chain, state, time, game } = this;
-    if (state === 'oppe') {
-      root.position.y = this.floor - DEEP * (1 - smooth(time, 0, RISES));
-      this.tighten();
+    if (state === 'kald' || state === 'oppe') this.part();
+    if (state === 'kald') { if (this.struck()) this.clank(); }
+    else if (state === 'oppe') {
+      const lit = smooth(time, 0, LIGHTS);
+      this.halo.scale.setScalar(Math.max(0.01, lit));
       this.flash = Math.max(0, (this.flash ?? 0) - 3 * delta);
-      this.glow.color.setScalar(0.95 + 0.25 * Math.sin(time * 3 + this.seed) + 1.2 * this.flash);
+      this.glow.color.setScalar(mix(COLD, 0.95 + 0.25 * Math.sin(time * 3 + this.seed), lit) + 1.2 * this.flash);
       root.rotation.z = 0.08 * this.flash * Math.sin(time * 40);
-      const { sword } = game;
-      if (this.up && sword?.owned && !game.laidDown && !(game.dazed > 0) && sword.strikes(this, this.x, this.z, this.floor + 0.1, this.floor + 1.4, 0.34)) {
+      if (this.up && this.struck()) {
         this.hurt(1);
         game.shudder?.(0.8, 100, 'R');
       }
     } else if (state === 'knust') {
       // Klossen velter og synker, og kjettingen slenger inn og ruller seg opp på hjulet.
       root.rotation.x = -0.5 * smooth(time, 0, 0.5);
-      root.position.y = this.floor - (DEEP + 0.3) * smooth(time, 1.2, 3.4);
+      root.position.y = this.floor - SINKS * smooth(time, 1.2, 3.4);
       const loose = smooth(time, 0, 0.8);
       const swing = 0.5 * Math.exp(-time * 1.5) * Math.sin(time * 6);
       chain.quaternion.setFromUnitVectors(up, V().copy(this.way).lerp(V(swing, -1, swing), 0.7 * loose).normalize());
@@ -224,6 +266,7 @@ class Anchor {
   dispose() {
     const { targets } = this.game;
     if (targets?.includes(this.target)) targets.splice(targets.indexOf(this.target), 1);
+    this.clear();
     this.glow.dispose();
   }
 }
@@ -251,7 +294,7 @@ const chained = (o) => [
 ];
 
 export class Offering {
-  // cut er hvor mange fester som alt er knust, og out sier at de skal være oppe med en gang.
+  // cut er hvor mange fester som alt er knust, og out sier at de skal gløde med en gang.
   constructor(fight, { cut = 0, out = false } = {}) {
     const { quest } = fight;
     const { game } = quest;
@@ -274,6 +317,9 @@ export class Offering {
     this.group.add(this.cage, this.lines, this.stem);
     this.anchors = AROUND.map((a) => new Anchor(this, a, iron));
     this.anchors.forEach((a, i) => { a.broke = () => this.drop(); if (i < cut) a.skip(); });
+    this.cold = new THREE.Mesh(look.join(this.anchors.filter((a) => a.state === 'kald').flatMap((a) => a.still)), iron);
+    this.cold.frustumCulled = false;
+    this.group.add(this.cold);
     if (out) this.raise();
     this.coconut = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 9), look.prop('#5b4128', { light: [0.6, 0.5, 0.4], shine: 0.2 }));
     this.coconut.visible = false;
@@ -318,10 +364,11 @@ export class Offering {
     }, { clear: true });
   }
 
-  // Festene kommer opp av sanden.
+  // Festene gløder, og kan knuses.
   raise() {
     this.phase = 'fester';
-    for (const a of this.anchors) if (a.state === 'skjult') a.rise();
+    this.cold.visible = false;
+    for (const a of this.anchors) if (a.state === 'kald') a.light();
     this.game.shudder?.(0.6, 500);
     this.say = 2.4; // når bølgen er ropt opp
   }
@@ -334,7 +381,7 @@ export class Offering {
     this.noise('sjimp-skrik', this.cage.position, { level: 1.6, rate: 1.15, reach: 12 });
     const left = this.anchors.length - this.cut;
     if (left) { game.say(left === 2 ? '2 chains left!' : '1 chain left!', 2.5); return; }
-    Object.assign(this, { phase: 'faller', held: 0 });
+    Object.assign(this, { phase: 'faller', held: 0, say: 0 });
   }
 
   update(delta) {
@@ -428,55 +475,70 @@ export class Offering {
   // Den siste kjettingen er av. Hun slipper seg, sparker det nærmeste monsteret og lander hos deg.
   leap(delta) {
     const { game, kiki } = this;
-    const { head, forward: f } = game;
+    const { head } = game;
     this.held += delta;
     if (this.held < 0.35) return;
     if (!this.arc) {
       this.prey = game.monsters.filter((m) => m.root.visible && m.sunk < 0.4 && m.away <= 0 && m.tip === null && gap(m.hunter, { x: X, z: Z }) < 12).sort((a, b) => gap(a.hunter, head) - gap(b.hunter, head))[0] ?? null;
-      const l = Math.hypot(f.x, f.z) || 1;
-      const goal = this.prey ? { x: this.prey.hunter.x, z: this.prey.hunter.z } : { x: head.x + (2.4 * f.x) / l, z: head.z + (2.4 * f.z) / l };
-      this.arc = { time: 0, from: V(X, this.high, Z), hit: V(goal.x, this.prey ? 0.75 : game.bane.groundAt(goal.x, goal.z), goal.z) };
+      const goal = this.prey?.hunter ?? this.landing();
+      this.arc = { time: 0, long: SWINGS, high: 0.9, from: V(X, this.high, Z), hit: V(goal.x, this.prey ? 0.75 : game.bane.groundAt(goal.x, goal.z), goal.z) };
       this.free = true;
       this.mark = null;
       this.noise('apeop-kiki', this.arc.from, { level: 2, reach: 12 });
     }
     const { arc, prey } = this;
     arc.time += delta;
-    const t = Math.min(1, arc.time / SWINGS);
+    const t = Math.min(1, arc.time / arc.long);
     if (prey) { arc.hit.x = prey.hunter.x; arc.hit.z = prey.hunter.z; }
     if (kiki) {
       const s = t * t * (3 - 2 * t);
-      Object.assign(kiki, { x: mix(arc.from.x, arc.hit.x, s), z: mix(arc.from.z, arc.hit.z, s), ground: mix(arc.from.y, arc.hit.y, t * t) + 0.9 * Math.sin(Math.PI * t) });
+      Object.assign(kiki, { x: mix(arc.from.x, arc.hit.x, s), z: mix(arc.from.z, arc.hit.z, s), ground: mix(arc.from.y, arc.hit.y, t * t) + arc.high * Math.sin(Math.PI * t) });
       kiki.heading = Math.atan2(arc.hit.x - arc.from.x, arc.hit.z - arc.from.z);
       kiki.update(delta, head, { look: arc.hit, mood: 'brave', hands: { L: kiki.spot(0.4, 1.1, 0.1), R: kiki.spot(-0.4, 1.1, 0.1) } });
     }
-    if (t === 1) this.land(arc.hit);
+    if (t < 1) return;
+    if (!prey) { this.land(arc.hit); return; }
+    this.kick(prey, arc);
+    // Sparket sender henne videre bort til deg, i ett hopp til.
+    const to = this.landing();
+    this.prey = null;
+    this.arc = { time: 0, long: BOUNCES, high: 1.3, from: arc.hit.clone(), hit: V(to.x, game.bane.groundAt(to.x, to.z), to.z) };
+  }
+
+  // Der hun lander: et stykke rett foran deg, med fri vei bort. Derfra løper hun til deg i filmen, se kikifri.js.
+  landing() {
+    const { head, forward: f } = this.game;
+    const { friends } = this.fight;
+    const ahead = Math.atan2(f.x, f.z);
+    const at = (turn, far) => ({ x: head.x + far * Math.sin(ahead + turn), z: head.z + far * Math.cos(ahead + turn) });
+    const good = (turn) => [0.5, 0.75, 1].every((k) => { const p = at(turn, k * LANDS); return friends.free(p.x, p.z); });
+    return at([0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, Math.PI].find(good) ?? 0, LANDS);
+  }
+
+  kick(prey, { from, hit: at }) {
+    if (prey.away > 0) return;
+    const { game } = this;
+    prey.hunter.stun = Math.max(prey.hunter.stun, 3);
+    prey.shove(from.x, from.z, 1.6);
+    prey.shaking = true;
+    this.noise('stot', at, { level: 2, reach: 8 });
+    game.spark?.(at.clone(), 40);
+    game.world.arena?.react('stor');
   }
 
   land(at) {
-    const { game, fight, prey } = this;
+    const { game, fight } = this;
     const { friends } = fight;
-    if (prey && prey.away <= 0) {
-      prey.hunter.stun = Math.max(prey.hunter.stun, 3);
-      prey.shove(this.arc.from.x, this.arc.from.z, 1.6);
-      prey.shaking = true;
-      this.noise('stot', at, { level: 2, reach: 8 });
-      game.spark?.(at.clone(), 40);
-      game.world.arena?.react('stor');
-    }
     this.kiki?.dispose();
     this.kiki = null;
-    // Hun lander mellom deg og det hun sparket.
     const { head } = game;
-    const spots = [0.45, 0.3, 0.6, 0.15, 0.8].map((k) => ({ x: mix(at.x, head.x, k), z: mix(at.z, head.z, k) }));
-    const spot = spots.find((s) => gap(s, head) > 1.2 && friends.free(s.x, s.z)) ?? spots.find((s) => friends.free(s.x, s.z)) ?? { x: head.x, z: head.z };
     this.phase = 'ferdig';
     fight.freed();
     if (!friends.file) { friends.ids = [...friends.ids, 1]; return; } // figurene er ikke hentet ennå, og da kommer hun med dem
-    const mate = friends.join(1, { ...spot, heading: Math.atan2(head.x - spot.x, head.z - spot.z) });
-    mate.begin('hop', { length: 2 });
+    const mate = friends.join(1, { x: at.x, z: at.z, heading: Math.atan2(head.x - at.x, head.z - at.z) });
+    mate.begin('hop', { length: 1.2 });
     if (fight.quest.finale) return;
-    fight.quest.finale = new FreedFilm(game, () => {
+    fight.quest.finale = new FreedFilm(game, { x: at.x, z: at.z }, () => {
       const { travelled } = game;
       game.travelled = false; // du står der du sto, midt i kampen
       game.arrive(true);

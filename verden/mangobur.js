@@ -24,7 +24,7 @@ const [CALLS, CLOSE] = [[3.2, 4.6], 2.2];       // sekunder mellom ropene, og n�
 const FAR = ['Hey! Over here!', 'Psst! Down here!', 'Let me out! Please!'];
 const PLATE = [0.56, 0.62, 0.2];                // platen står til høyre for buret, i brysthøyde for en ape
 const [ARRIVES, WAITS] = [3.4, 13];             // så nær et stopp må du være, og så lenge venter Mango der
-const CRIES = 4.7;                              // sekunder etter at Mango begynner å snakke ved døra, og så skriker Kiki
+const CRIES = 3.4;                              // sekunder etter at Mango begynner å snakke ved døra, og så hører du Kiki langt borte
 const [AT_DOOR, LAZY] = [3.2, 16];              // og det samme ved døra
 const BEFORE = 2.3;                             // så langt inne i rommet er stedet foran døra du skal til
 export const POST = [1.02, 1.5, 0.95];          // og der venter Mango, ved siden av åpningen, så den ikke står foran det du skal se
@@ -100,6 +100,13 @@ export function leadTo(tour, to, there) {
     if (seen) goal = (tour.turn ??= V()).set(seen.x, HEIGHT, seen.z);
   }
   game.beckon = goal;
+}
+
+// Mango setter seg ikke foran deg når den forteller i lobbyen. Den flagrer rundt der den er, og snakker derfra. there er midten.
+export function flutter(there, spot, time) {
+  spot.set(there.x + 0.32 * Math.sin(1.1 * time), there.y + 0.1 * Math.sin(2.3 * time), there.z + 0.32 * Math.cos(1.1 * time));
+  spot.stays = true;
+  return spot;
 }
 
 export class MangoCage {
@@ -291,6 +298,8 @@ export class MangoCage {
 
   // Mango flyr ut, setter seg foran deg og forteller.
   ut() {
+    const { x, z } = this.root.position, { head } = this.game, far = Math.max(0.01, Math.hypot(head.x - x, head.z - z));
+    this.hover((this.mid ??= V()).set(x + (0.7 * (head.x - x)) / far, HEIGHT - 0.1, z + (0.7 * (head.z - z)) / far));
     if (!this.told && this.time > 0.9) { this.told = true; tell(this.game, 'fri'); }
     if (this.told && !telling(this.game)) this.go();
   }
@@ -307,15 +316,18 @@ export class MangoCage {
     const { game } = this;
     const { name, at, see } = this.tour[this.stop];
     if (this.hurries()) return;
-    if (this.told) { if (!telling(game)) this.go(); return; }
+    if (this.told) { this.hover(this.mid); if (!telling(game)) this.go(); return; }
     this.guide(at, (this.show ??= V()).set(at.x + 0.45 * (see.x - at.x), HEIGHT, at.z + 0.45 * (see.z - at.z)));
     this.light(see);
-    if (gap(game.head, at) > ARRIVES && this.time < WAITS) return;
+    if (gap(game.head, at) > ARRIVES) { if (this.time > WAITS) this.go(); return; } // den snakker bare til deg når du er der
+    (this.mid ??= V()).copy(this.show);
     this.told = true;
     tell(game, name);
   }
 
-  guide(to, there) { leadTo(this, to, there); }
+  guide(to, there) { if (there === this.show) there.stays = false; leadTo(this, to, there); }
+
+  hover(at) { this.game.beckon = flutter(at, this.show ??= V(), this.time); }
 
   // Det Mango viser deg, våkner i mørket.
   light(at) { if (this.quest.dusk) this.quest.dusk.shows = at; }
@@ -333,11 +345,11 @@ export class MangoCage {
     const { game, before, door } = this;
     this.guide(before, this.post);
     this.light(null);
-    // Hun roper der ute før feltet går av, så du vet hvem det er du får se.
+    // Et rop langt der ute før feltet går av.
     if (this.told && !this.heard && this.time > CRIES) {
       this.heard = true;
       const { x, y, z } = this.field.position;
-      game.sound?.from('sjimp-skrik', [x, y, z], { level: 1.3, rate: 1.12, reach: 9 });
+      game.sound?.from('sjimp-skrik', [x, y, z], { level: 0.6, rate: 1.05, reach: 9 });
       game.shudder?.(0.3, 160);
     }
     if (this.told) { if (!telling(game) || this.time > 9) this.unlock(); return; }

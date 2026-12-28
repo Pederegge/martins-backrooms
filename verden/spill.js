@@ -65,6 +65,8 @@ const CALM = 400;              // millisekunder mellom hvert lysskifte, så knap
 const DARKNESS = [0.3, 0.4, 0.8];
 const TUNNEL = [0.45, 1.6, 2.3];
 const LINGER = 14;              // sekunder musikken fra kampen spiller videre etter at tåken har lagt seg
+const BESIDE = 2;               // så mye av den neste banen gjøres klart i hvert bilde bak tavla, der det er lite å tegne
+const IN_FILM = 0.5;            // og så mye av lobbyen mens du ser en film
 const TOO_LONG = 30;            // sekunder i tunnelen før du sendes tilbake dit du kom fra
 const FLYING = 1.7;             // så mye fortere går det å fly enn å gå
 const THROWN = 7; // meter over sanden når romvesenene slipper deg i arenaen
@@ -469,7 +471,8 @@ export class Game {
     this.wellAt = null;
     this.readying?.stop();
     this.behind?.stop();
-    this.readying = this.behind = null;
+    this.aside?.stop();
+    this.readying = this.behind = this.aside = null;
     this.slings = null;
     this.quest?.finale?.dispose();
     if (this.quest) this.quest.finale = null;
@@ -807,35 +810,48 @@ export class Game {
       if ((this.trip && !this.quest.finale?.indoors) || this.cold) this.walls.release(); // i en film inne i rommene skjules det bak veggene som ellers
       else this.walls.update(delta, this.head);
     }
-    const early = this.quest.opening === 'lek'; // det er helt mørkt til startmenyen er laget
+    const early = Boolean(this.quest.opening); // det er helt mørkt til startmenyen eller filmen er laget
+    const { aside } = this; // den neste banen gjøres klar bak tavla, se regnskap.js
     if (early || this.quest.finale?.covered) {
       this.behind ??= new BehindMenu(this, this.late?.drawn);
       this.cold = false;
       if (!early) this.behind.update(now);
+    } else if (this.behind && this.quest.finale?.distant) {
+      if (this.cold) { // noe nytt i filmen skal vises, og det er mørkt imens
+        this.cold = false;
+        this.readying = this.behind.first(this.quest.finale.unseen);
+        this.prepare(now, 0);
+        return;
+      }
+      this.behind.update(now);
+    }
+    if (aside?.update(now)) {
+      this.late = aside;
+      this.aside = aside.more() ? Object.assign(new Readying(this, aside), { calm: aside.calm }) : null;
     }
     if (this.cold && this.warmed === this.world && !(this.veil.visible && this.veil.material.opacity > 0.95)) { this.cold = false; this.arrivals.search(now); } // midt i spillet: litt om gangen
-    if (this.cold && this.late?.more() && (this.passage.mesh.visible || (this.veil.visible && this.veil.material.opacity > 0.95))) {
+    if (this.cold && !aside && this.late?.more() && (this.passage.mesh.visible || (this.veil.visible && this.veil.material.opacity > 0.95))) {
       // Noe lages først når spillet på det nye stedet har begynt. Det gjøres klart på samme måte.
       this.readying = new Readying(this, this.late);
       this.late = null;
       this.prepare(now, 0);
       return;
     }
-    if (this.cold) this.warm();
+    if (this.cold && !aside) this.warm();
     this.screening.update(delta, this.head, this.trip?.kind === 'slutt' && !this.quest.finale?.indoors);
-    if (!this.behind || this.behind.near) this.arrivals.update(now);
+    if (!aside && (!this.behind || this.behind.near)) this.arrivals.update(now);
     this.sound?.update(delta, this.head, this.forward, { ...(this.feeling = this.quest.mood()), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
     if (!early && (!this.trip || this.quest.finale?.mirrored)) {
       // Du ser aldri inn i to på én gang, for de henger i hvert sitt rom.
       for (const mirror of this.quest.lobby?.mirrors ?? []) mirror.reflect(this);
     }
-    if (!this.light && !early) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
+    if (!this.light && !early && !aside) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
     this.ahead.update(delta);
     this.waits.update(delta);
     this.meter?.draw();
-    if (early) this.drawLittle(); else this.renderer.render(this.scene, this.camera);
+    if (early || aside) this.drawLittle(); else this.renderer.render(this.scene, this.camera);
     this.meter?.end();
   }
 
@@ -859,8 +875,9 @@ export class Game {
 
   // Bare tunnelen, eller mørket med ildfluene, tegnes. Resten er ikke klart ennå.
   drawLittle() {
-    const { scene, body, camera } = this;
-    const shown = new Set([body, camera, this.passage.mesh, this.mist.mesh, this.veil, this.words, this.note, this.waits.mesh]);
+    const { scene, body, camera, quest } = this;
+    const board = quest?.finale?.board ? [quest.finale.mesh, quest.finale.leaves.group] : [];
+    const shown = new Set([body, camera, this.passage.mesh, this.mist.mesh, this.veil, this.words, this.note, ...this.waits.shown, ...board]);
     const hidden = [scene, body, camera].flatMap((o) => o.children).filter((o) => o.visible && !shown.has(o));
     for (const o of hidden) o.visible = false;
     try { this.renderer.render(scene, camera); } finally { for (const o of hidden) o.visible = true; }
@@ -1132,13 +1149,21 @@ export class Game {
       if (this.travelling === trip) this.travelling = null;
     }
     if (this.running) {
+      const { trip: open } = this;
       const readying = new Readying(this);
-      if (!(await this.inTunnel(trip, readying))) return;
-      this.late = readying;
+      // På vei til den neste banen telles det opp i mørket, se regnskap.js. Tavla vises med en gang, og banen gjøres klar bak den. Etterpå er tunnelen borte.
+      if (this.bane !== from && !portal.wakes && !portal.mist && this.quest?.reckon(() => { this.trip = open; this.settleIn(portal, true, from); })) {
+        this.aside = Object.assign(readying, { calm: true, pace: BESIDE, holds: Infinity });
+        return;
+      }
+      if (this.quest?.opening && portal.film) { // filmen er et annet sted, så lobbyen kan vente til du ser på den
+        this.behind = new BehindMenu(this, undefined, IN_FILM);
+        this.cold = false;
+      } else {
+        if (!(await this.inTunnel(trip, readying))) return;
+        this.late = readying;
+      }
     }
-    // På vei til den neste banen telles det opp i mørket, se regnskap.js. Etterpå er tunnelen borte.
-    const { trip: open } = this;
-    if (this.bane !== from && !portal.wakes && !portal.mist && this.quest?.reckon(() => { this.trip = open; this.settleIn(portal, true, from); })) return;
     this.settleIn(portal, trip.plain, from);
   }
 

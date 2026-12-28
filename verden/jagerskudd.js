@@ -1,4 +1,4 @@
-// Kanonene på romjageren. Begge avtrekkerne skyter, og holder du inne, går det av seg selv, ett skudd fra hver vinge.
+// Kanonene på romjageren. Begge avtrekkerne skyter, og holder du inne, går det av seg selv, ett skudd fra hvert løp.
 // Skuddene går dit siktet peker og finner den steinen som er nærmest. Steiner og kometer sprekker, så veien blir fri.
 import * as THREE from 'three';
 
@@ -7,7 +7,7 @@ const FAST = 190;        // meter i sekundet, i tillegg til jagerens egen fart
 const LIVES = 1.9;       // sekunder et skudd varer
 const HELP = 0.13;       // så langt fra siktet kan steinen være og fortsatt bli truffet, i radianer
 const [NEAR, FAR] = [14, 330]; // og så langt framme, i meter
-const WINGS = [2.6, -0.9, -5]; // der skuddene kommer fra, i forhold til deg
+const MOUTHS = [0.5, -1.2, -4.6]; // der løpene under snuta ender, i forhold til deg
 const [BOLTS, BITS, FLASHES] = [16, 110, 5];
 const EACH = 20;         // biter av hver stein
 const BURNS = 0.55;      // sekunder glimtet varer
@@ -73,7 +73,7 @@ export class Guns {
     this.wait = AGAIN;
     this.shots++;
     this.side *= -1;
-    const at = v.set(WINGS[0] * this.side, WINGS[1], WINGS[2]).applyQuaternion(flight.quaternion).add(flight.at).clone();
+    const at = v.set(MOUTHS[0] * this.side, MOUTHS[1], MOUTHS[2]).applyQuaternion(flight.quaternion).add(flight.at).clone();
     const goal = this.target();
     const pace = FAST + flight.speed;
     const to = goal ? goal.at.clone().addScaledVector(goal.pace, goal.at.distanceTo(at) / pace) : flight.at.clone().addScaledVector(flight.way, 260);
