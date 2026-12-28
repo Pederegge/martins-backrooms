@@ -11,7 +11,7 @@ import { stepsFrom } from './steder.js';
 
 const PERCH = [2, 1.1, 0.2];    // meter foran deg, til siden og over øynene dine Mango flyr
 const DOOR = 3.4;             // så nær døra, i meter, er du når det begynner
-const [AHEAD, WAITS] = [4.2, 9]; // så langt foran deg løper han, og så langt foran stopper han og venter
+const [AHEAD, WAITS] = [6.5, 11]; // så langt foran deg løper han, og så langt foran stopper han og venter
 const [FAST, TOP, SLOW] = [4.6, 9, 2.4]; // meter i sekundet: når du løper rett bak, det meste han klarer, og når han er godt foran og du skal få ta ham igjen
 const CROWDS = 0.4;           // kommer du opp på siden av ham eller forbi, stopper han. Han løper aldri etter deg
 const [SKIPS, FURTHER] = [3.2, 14]; // og når han er ute av syne, står han så langt foran deg igjen, bak et hjørne om det finnes

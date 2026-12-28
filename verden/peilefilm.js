@@ -240,6 +240,7 @@ export class AimFilm extends Cuts {
       const ape = this.hero({ x: portal.x + x, z: portal.z + 0.3, y, who, light: outside });
       ape?.chimp.figure.uniforms.uAura.value.set(...light);
       if (ape) ape.to = V(portal.x, y + 0.6, portal.z + 6);
+      if (ape && who === KIKI) ape.chimp.worn.visible = false; // blomsten har hun mistet på veien
       return ape;
     });
     const bars = [];

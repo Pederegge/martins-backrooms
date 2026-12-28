@@ -7,7 +7,7 @@ import { pick } from './smaatt.js';
 
 const NAMES = ['bo', 'kiki', 'pip']; // samme nummer som i FRIENDS i apeliv.js
 const LINES = {
-  pip: { hei: ['Shh. I have a plan.', 'Hey! Over here!'], jubel: ['I am a genius!', 'Ha! It worked!'], kom: ['This way! Trust me.', 'Come on, come on!'], undring: ['Whoa. I want one.'], redd: ['What was that?', 'I am NOT scared!'], hjelp: ['Help!'] },
+  pip: { hei: ['Shh. I have a plan.', 'Hey! Over here!'], jubel: ['I am a genius!', 'Ha! It worked!'], kom: ['This way! Trust me.', 'Come on, come on!'], undring: ['Whoa. I want one.'], redd: ['What was that?', 'That was NOT me!'], hjelp: ['Help!'] },
   bo: { hei: ['Hey, Ace.'], jubel: ['Too easy!', 'Is that all?'], kom: ['This way.', 'Try to keep up.'], undring: ['Huh. Big.'], redd: ['Get behind me!'], hjelp: ['Let go of me!'] },
   kiki: { hei: ['Did you miss me?'], jubel: ['Beat that!', 'Did you see that?'], kom: ['Catch me, slowpoke!', 'Scared to jump?'], undring: ['Okay. That is pretty.'], redd: ['I do not like this.'], hjelp: ['Do not let go!'] },
   deg: { jubel: ['Woo hoo!'], undring: ['Wow!'], redd: ['No, no, no!'], hjelp: ['Kiki!'] },

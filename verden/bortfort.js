@@ -7,7 +7,6 @@ import { bendArm } from '../monstre/kropp.js';
 import { FRIENDS } from './apeliv.js';
 import { Chimp, bodyOf, loadApes } from './ape.js';
 import { CELL } from './bane.js';
-import { wear } from './pynt.js';
 import { SIDES } from './ting.js';
 import { loadGuards } from './vakter.js';
 
@@ -39,7 +38,7 @@ export class Taken {
     Promise.all([loadApes(), loadGuards()]).then(([apes, { f }]) => {
       if (this.gone) return;
       this.kiki = new Chimp(bodyOf(apes, FRIENDS[1]), game.figureLight, this.group, { x: this.gate.x, z: this.gate.z, heading: 0, whole: true });
-      wear(this.kiki, FRIENDS[1].wears);
+      // Blomsten har hun mistet på veien, så håret er tomt til hun er fri.
       this.guard = new Figure(f, game.figureLight, { own: true });
       this.guard.uniforms.uSkin.value = 0.6;
       this.guard.uniforms.uAura.value.set(0.012, 0.014, 0.013);

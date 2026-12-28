@@ -72,6 +72,7 @@ export class KikiRoom {
   fill(file) {
     const { x, z } = this.middle;
     this.kiki = new Mate(file, this.game.figureLight, this.room, { home: { x, z, r: 0 }, pals: [], ground: () => this.up, free: () => false }, { x, z, who: FRIENDS[1], heading: 0, sound: this.game.sound });
+    this.kiki.chimp.worn.visible = false; // blomsten har hun mistet på veien
     this.kiki.call = Infinity; // hun roper når vi vil
   }
 

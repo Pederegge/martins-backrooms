@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { Chimp, bodyOf, loadApes } from './ape.js';
 import { FRIENDS } from './apeliv.js';
 import * as look from './flater.js';
-import { wear } from './pynt.js';
 import { Pile } from './ruinlys.js';
 import { HIGH, Ufo } from './ufo.js';
 
@@ -51,7 +50,7 @@ export class PrisonShip {
     loadApes().then((file) => {
       if (this.over) return;
       this.kiki = new Chimp(bodyOf(file, FRIENDS[1]), light, this.group, { x: 0, z: 0, heading: 0, whole: true });
-      wear(this.kiki, FRIENDS[1].wears);
+      // Blomsten har hun mistet på veien, så håret er tomt til hun er fri.
       if (this.glow) this.kiki.figure.uniforms.uAura.value.set(...this.glow);
       game.cold = true;
     }).catch((error) => console.error(error));
