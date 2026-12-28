@@ -81,7 +81,7 @@ const [ACROSS, TILE] = [5, 192];
 const COLUMN = { pack: 0, suit: 1, hat: 1, blade: 2, trail: 3, build: 4 }; // i pakker.webp har hver pakke sin rad
 
 // Bildet av en vare, og hvor det er på arket.
-function tileOf({ shelf, packs }, good) {
+export function tileOf({ shelf, packs }, good) {
   const row = PACKS.findIndex((p) => p.id === (good.pack ?? good.id));
   const at = SHELF.indexOf(good);
   const [sheet, x, y] = row >= 0 ? [packs, COLUMN[good.slot], row] : [shelf, at % ACROSS, Math.floor(at / ACROSS)];

@@ -1,11 +1,12 @@
 // Din egen tavle, ved siden av topplista: hvor mange poeng du har, hvilket nivå du er på og hva det neste gir, og de tre oppgavene som gir mer.
 import * as THREE from 'three';
+import { SUN, framed, glass } from './lysramme.js';
 import { homeApe, APES } from '../monstre/valgt.js';
 import { Buttons } from './knapper.js';
 import { LEVELS, badge, levelOf } from './nivaaer.js';
 import { KINDS, points, stamp, swap, task } from './oppgaver.js';
 import * as sums from './samlet.js';
-import { ON, blank, write } from './teknikk.js';
+import { ON, write } from './teknikk.js';
 import { goodOf } from './varer.js';
 
 const GOLD = '#ffc94d';
@@ -27,8 +28,8 @@ export class YourBoard {
     this.map.anisotropy = 4;
     const face = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, HIGH), new THREE.MeshBasicMaterial({ map: this.map }));
     face.position.set(0, LOW + HIGH / 2, OUT);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(WIDE + 0.09, HIGH + 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0xa87a18 }));
-    back.position.set(0, LOW + HIGH / 2, OUT - 0.035);
+    const back = framed(WIDE, HIGH, OUT, SUN);
+    back.position.set(0, LOW + HIGH / 2, 0);
     parent.add(back, face);
     this.buttons = new Buttons(game, KINDS.map((_, i) => {
       const mesh = new THREE.Object3D();
@@ -61,7 +62,7 @@ export class YourBoard {
 
   draw() {
     const { pen, faces } = this;
-    blank(pen, W, H, '255, 201, 77');
+    glass(pen, W, H);
     const me = sums.ranking('all').find((r) => r.you);
     const total = me?.points ?? 0;
     const level = levelOf(total);

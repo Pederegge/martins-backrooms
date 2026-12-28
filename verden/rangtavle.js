@@ -2,6 +2,7 @@
 // Uka begynner på nytt hver mandag, så alle har en sjanse. Under står hvem som ligger rett foran deg, og hvor mye du mangler.
 // Er lista for hele verden på, se nett.js, vises den, og da finnes også vennegrupper. Ellers er det de som deler brillene.
 import * as THREE from 'three';
+import { ICE, framed, glass } from './lysramme.js';
 import { APES } from '../monstre/valgt.js';
 import { Buttons } from './knapper.js';
 import { isOpen } from './laaser.js';
@@ -10,7 +11,7 @@ import * as nett from './nett.js';
 import { everyone, newName, profile, ranking, rival, score, stamp, swapTo } from './samlet.js';
 import { badge, levelOf } from './nivaaer.js';
 import { EXTRAS, dailyOf, spell, weekLeft } from './satser.js';
-import { DIM, ON, blank, wideOf, write } from './teknikk.js';
+import { DIM, ON, wideOf, write } from './teknikk.js';
 import { grownUpSum } from './voksen.js';
 
 const [WIDE, HIGH, LOW] = [1.9, 1.5, 0.42]; // meter
@@ -44,8 +45,8 @@ export class RankBoard {
     this.mesh = new THREE.Group();
     const face = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, HIGH), new THREE.MeshBasicMaterial({ map: this.map }));
     face.position.set(0, LOW + HIGH / 2, OUT);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(WIDE + 0.09, HIGH + 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0x6b5220 }));
-    back.position.set(0, LOW + HIGH / 2, OUT - 0.035);
+    const back = framed(WIDE, HIGH, OUT, ICE);
+    back.position.set(0, LOW + HIGH / 2, 0);
     this.mesh.add(back, face);
     parent.add(this.mesh);
     this.shape = new THREE.CylinderGeometry(0.036, 0.042, 0.026, 28).rotateX(Math.PI / 2);
@@ -184,7 +185,7 @@ export class RankBoard {
 
   draw() {
     const { pen } = this;
-    blank(pen, W, H, '255, 201, 77');
+    glass(pen, W, H);
     const { page } = this;
     if (page === 'grown') this.grown(); else if (page === 'code') this.digits(); else if (page === 'list') this.rows(); else this.account();
     for (const { label, at, tab, big } of this.list) if (label) write(pen, label, x(at[0] + textAt(big)), y(at[1]), sizeOf(tab, big), tab ? (tab === this.tab ? ON : DIM) : GOLD, { weight: 800 });

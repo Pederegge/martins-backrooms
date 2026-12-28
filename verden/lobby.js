@@ -2,7 +2,7 @@
 //
 // Alt måles fra speilet: x er mot høyre når du ser i det, z er utover i lobbyen, og bak speilet er z under null.
 import * as THREE from 'three';
-import { CELL, HEIGHT, LOBBY, SIZE } from './bane.js';
+import { CELL, HEIGHT, LOBBY, LOFT, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
 import { ADMIN } from './familie.js';
 import { BanHammer } from './hammer.js';
@@ -28,6 +28,7 @@ import { Book } from './samlebok.js';
 import { crown } from './samling.js';
 import { BLOCKS, SofaCorner } from './sofakrok.js';
 import { GuestSign, guestsWelcome } from './moduser.js';
+import { ICE, ledges } from './lysramme.js';
 import { HALL, KENNEL, SCORES, SHOP, WARDROBE } from './plantegning.js';
 import { TopBoard, leads } from './toppliste.js';
 import { YourBoard } from './poengkort.js';
@@ -59,7 +60,7 @@ const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skape
 const FITTINGS = [
   ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
 ];
-const HUNG = 2.27;              // så høyt henger bjelkene under taket
+const HUNG = 2.27 + LOFT - HEIGHT;              // så høyt henger bjelkene under taket
 
 // Samler former etter farge, så hver farge tegnes i én omgang.
 class Kit {
@@ -178,6 +179,8 @@ export class Lobby {
     this.frame();
     this.makeTable();
     this.makePipes(kit);
+    // Lyslister under taket i stua. Den første gangen er lobbyen mørk.
+    if (!firstVisit()) this.group.add(ledges([[WIDE[0], DEEP / 2, DEEP - 0.3, Math.PI / 2], [(WIDE[0] + WIDE[1]) / 2, 0, WIDE[1] - WIDE[0] - 0.3, 0], [(WIDE[0] + WIDE[1]) / 2, DEEP, WIDE[1] - WIDE[0] - 0.3, Math.PI], [WIDE[1], 10, 3.7, -Math.PI / 2]], 3.2, 0.1, ICE));
     this.group.add(...kit.meshes());
     this.makeDoor();
     this.makeFarWall();
@@ -308,7 +311,7 @@ export class Lobby {
 
   makePipes(kit) {
     const from = 2.2; // forbi døra
-    for (const [x, r, start] of [[WIDE[1] - 0.18, 0.09, 0], [WIDE[1] - 0.4, 0.05, 0], [WIDE[0] + 0.14, 0.07, from]]) kit.add(this.metal, new THREE.CylinderGeometry(r, r, DEEP - start, 10), [x, HEIGHT - 0.16, (DEEP + start) / 2], [Math.PI / 2, 0, 0]);
+    for (const [x, r, start] of [[WIDE[1] - 0.18, 0.09, 0], [WIDE[1] - 0.4, 0.05, 0], [WIDE[0] + 0.14, 0.07, from]]) kit.add(this.metal, new THREE.CylinderGeometry(r, r, DEEP - start, 10), [x, LOFT - 0.16, (DEEP + start) / 2], [Math.PI / 2, 0, 0]);
   }
 
   // Den første gangen viser et merke på skjermen hvor historien begynner. Se skjermsikte.js.
