@@ -510,7 +510,7 @@ export class Slings {
       const rise = p.h0 + base - game.low;
       if (far > reach || far < 0.2 || rise > above || rise < -5) continue;
       const along = (dx * fx + dz * fz) / far;
-      const worth = along - 0.03 * far - 0.04 * Math.abs(rise);
+      const worth = along - 0.03 * far + 0.06 * rise; // helst det høyeste
       if (along > (far < 1.8 ? 0.3 : 0.86) && worth > best) [best, land] = [worth, { dx, dz, far, rise, h: p.h0 + base }];
     }
     if (!land) return false;

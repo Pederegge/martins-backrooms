@@ -78,7 +78,11 @@ function highway(of, way, n) {
   const top = Math.min(legs[0].at(-1).y, legs[1][0].y);
   for (const [ex, ez] of [[way[0][3], way[0][4]], [way[1][0], way[1][1]]]) {
     const [hx, hz] = [x + (ex - x) * 0.75, z + (ez - z) * 0.75];
-    for (const s of [-1, 1]) bark.rod([hx + (p.along === 'z' ? s * 0.72 : 0), p.h0 - 0.5, hz + (p.along === 'x' ? s * 0.72 : 0)], [x + (ex - x) * 0.55, top + 0.35, z + (ez - z) * 0.55], 0.055, BARK, 4);
+const [ox, oz] = p.along === 'z' ? [1, 0] : [0, 1];
+    const [tx, tz] = [x + (ex - x) * 0.6, z + (ez - z) * 0.6];
+    // Tauene går opp på hver sin side, så det er åpent mellom dem der man svinger seg inn.
+    for (const s of [-1, 1]) bark.rod([hx + ox * s * 0.74, p.h0 - 0.5, hz + oz * s * 0.74], [tx + ox * s * 0.95, top + 0.35, tz + oz * s * 0.95], 0.055, BARK, 4);
+    bark.rod([tx - ox * 1.2, top + 0.35, tz - oz * 1.2], [tx + ox * 1.2, top + 0.35, tz + oz * 1.2], 0.09, BARK, 5);
   }
 }
 
