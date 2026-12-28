@@ -13,7 +13,7 @@ import { Bounce } from './sprett.js';
 import { Tag } from './sisten.js';
 import { Slings } from './slenge.js';
 import { Bananas } from './villfunn.js';
-import { BANANAS, MUSHROOMS, ROPES } from './villmark.js';
+import { BANANAS, GLADE, LAGOON, MUSHROOMS, ROPES } from './villmark.js';
 import { Nightfall } from './villnatt.js';
 import { BigGong } from './storgong.js';
 import { Critters } from './villdyr.js';
@@ -78,6 +78,9 @@ export class Wilderness extends Secret {
     this.play = new TopPlay(this);
     this.tag = new Tag(this);
     this.critters = new Critters(this);
+    // Husene på byggeplassen og dyrene i lagunen hviler når du er langt unna.
+    bane.rests.add(this.hut.group, GLADE.x + GLADE.n, GLADE.z + GLADE.n, 43);
+    for (const m of [this.critters.mesh, this.critters.fish]) bane.rests.add(m, LAGOON.x, LAGOON.z, 52);
     this.race = new Race(this);
     this.plunge = new Plunge(this);
     if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group, bane); // bare i jungelen selv, ikke i modusene som spilles her

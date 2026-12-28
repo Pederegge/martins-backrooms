@@ -105,8 +105,8 @@ function herd(shape, count, material) {
 // Papegøyer som sitter på kantene. coat er en annen drakt, call er ropet, og shy er hvor nær du kan komme.
 // perches er [x, y, z]. Kommer du for nær, eller slenger du deg forbi, flyr de til et annet sted.
 export class Parrots {
-  constructor(shapes, perches, count, { coat = null, call = 'papegoye', shy = 0, size = 1.15, arc = 2.6, lean = 0 } = {}) {
-    Object.assign(this, { perches, call, shy, arc, lean }); // arc er hvor høyt de flyr, og lean hvor langt fram de lener seg når de sitter
+  constructor(shapes, perches, count, { coat = null, call = 'papegoye', shy = 0, size = 1.15, arc = 2.6, lean = 0, seen = Infinity } = {}) {
+    Object.assign(this, { perches, call, shy, arc, lean, seen }); // seen er hvor langt unna de tegnes, arc er hvor høyt de flyr, og lean hvor langt fram de lener seg når de sitter
     const material = skin('fugl', coat);
     this.sitting = herd(shapes.papegoye, count, material);
     this.flying = herd(shapes['papegoye-flyr'], count, material);
@@ -162,6 +162,7 @@ export class Parrots {
           if (far < 1.8) game.shudder?.(0.25, 60);
         }
       }
+      if (Math.hypot(x - head.x, z - head.z) > this.seen) continue;
       const mesh = wild ? this.flying : this.sitting;
       const i = counts[wild ? 1 : 0]++;
       mesh.geometry.attributes.place.setXYZW(i, x, y + (wild ? 0 : (0.2 - 0.07 * this.lean) * bird.size), z, bird.seed);
