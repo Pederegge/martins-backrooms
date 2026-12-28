@@ -3,6 +3,10 @@
 // Spillet er ikke lastet ennå, så her tegner vi logoen og tre prikker selv til det er klart. Meta vil se noe i brillene innen fire sekunder.
 (() => {
   if (!navigator.xr) return;
+  // Hentes med en gang, ellers står den i kø bak resten av spillet. Ikke tittel.webp, for der ligger apen i deler på et ark.
+  const logo = new Image();
+  logo.fetchPriority = 'high';
+  logo.src = new URL('bilder/logo-2.webp', document.baseURI).href;
   const VERT = 'attribute vec2 p; uniform mat4 view, proj; uniform vec4 box; varying vec2 uv; void main() { uv = p * .5 + .5; gl_Position = proj * view * vec4(box.xy + p * box.zw, -2.5, 1.); }';
   const FRAG = 'precision mediump float; varying vec2 uv; uniform sampler2D pic; uniform float dot; void main() { gl_FragColor = dot < 0. ? texture2D(pic, uv) : vec4(.91, .8, .32, 1.) * dot * smoothstep(.5, .44, length(uv - .5)); }';
 
@@ -30,8 +34,7 @@
     gl.clearColor(0.106, 0.098, 0.059, 1);
 
     let shape = 0; // høyden delt på bredden, og 0 til bildet er hentet
-    const logo = new Image();
-    logo.onload = () => {
+    const ready = () => {
       if (done) return;
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -40,9 +43,9 @@
       for (const [name, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
       shape = logo.height / logo.width;
     };
-    logo.src = document.querySelector('#name img').src;
 
     let done = false;
+    if (logo.complete && logo.naturalWidth) ready(); else logo.onload = ready;
     let next = 0;
     let high = null; // øyehøyden, så logoen står rett foran både store og små
     const quad = (x, y, w, h, dot) => { gl.uniform4f(at.box, x, y, w, h); gl.uniform1f(at.dot, dot); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };

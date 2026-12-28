@@ -1,6 +1,7 @@
 // Lager ganger og rom som er nye hver gang: et stort gulv som deles opp av vegger med åpninger i.
 // Nederst ligger et lite startrom med portalen hjem. Bak noen av forhengene er det plass til å gjemme seg.
 import * as THREE from 'three';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import * as look from './flater.js';
 import { Bane, CELL, HEIGHT, SIZE, cellIndex, edgeIndex } from './bane.js';
 import { stepsFrom } from './steder.js';
@@ -264,12 +265,26 @@ function drape() {
   return g;
 }
 
+// Begge halvdelene ved siden av hverandre og trukket for, i ett. wide er bredden på hver av dem.
+function closed(wide) {
+  const halves = [-1, 1].map((m) => {
+    const g = drape().clone().applyMatrix4(new THREE.Matrix4().makeScale(-m * wide, 1, 1)).translate(m * (CELL / 2 - 0.02), 0, 0);
+    // Flatene i flater.js regner normalen rett gjennom skalaen, så her må den også det. Ellers skifter stoffet lys idet noen går bort til det.
+    const { normal } = drape().attributes;
+    for (let i = 0; i < normal.count; i++) g.attributes.normal.setXYZ(i, -m * wide * normal.getX(i), normal.getY(i), normal.getZ(i));
+    if (m > 0) for (let i = 0, { array } = g.index; i < array.length; i += 3) [array[i], array[i + 1]] = [array[i + 1], array[i]]; // speilvendt, så trekantene må snus
+    return g;
+  });
+  return mergeGeometries(halves);
+}
+
 export class Curtains {
   constructor(bane, group, light = [0.34, 0.3, 0.22], slit = 0) { // slit er hvor stor sprekk det er mellom dem
     this.slit = slit;
     this.materials = ['#6d2a22', '#4b5038', '#5b4a2c'].map((c) => look.prop(c, { light, shine: 0.12, cloth: 0.06, side: THREE.DoubleSide }));
     const rod = look.prop('#6b6d6a', { light, shine: 1 });
     this.materials.push(rod);
+    const shut = this.shut = closed((CELL / 2 - 0.03) * (1 - slit));
     this.list = bane.spots.map((s, i) => {
       const holder = new THREE.Group();
       const [dx, dy] = SIDES[s.side];
@@ -282,10 +297,13 @@ export class Curtains {
         holder.add(mesh);
         return mesh;
       });
+      // Henger det i ro, tegnes begge halvdelene i ett.
+      const whole = new THREE.Mesh(shut, this.materials[i % 3]);
+      whole.visible = false;
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, CELL - 0.1, 8).rotateZ(Math.PI / 2).translate(0, Math.min(HEIGHT, CLOTH + 0.07), 0), rod);
-      holder.add(bar);
+      holder.add(whole, bar);
       group.add(holder);
-      return { ...s, holder, halves, open: 0, middle: centre(s) };
+      return { ...s, holder, halves, whole, open: 0, middle: centre(s) };
     });
   }
 
@@ -299,7 +317,10 @@ export class Curtains {
       const before = c.open;
       c.open += ((near ? 1 : 0) - c.open) * Math.min(1, delta * (near ? 8 : 4));
       if (before < 0.1 && c.open >= 0.1) sound?.from('armslag', [x, 1.2, z], { level: 0.5, reach: 2 });
-      if (Math.abs(before - c.open) < 0.0005 && !c.shiver) continue;
+      const still = Math.abs(before - c.open) < 0.0005 && !c.shiver;
+      c.whole.visible = still && 0.72 * c.open <= Math.max(this.slit, 0.002);
+      for (const mesh of c.halves) mesh.visible = !c.whole.visible;
+      if (still) continue;
       const wide = (CELL / 2 - 0.03) * (1 - Math.max(this.slit, 0.72 * c.open) - (c.shiver ?? 0));
       c.halves.forEach((mesh, i) => { mesh.scale.x = (i ? -1 : 1) * wide; });
     }
@@ -313,7 +334,7 @@ export class Curtains {
   // Forhenget rundt ruta dette stedet er i, eller ingenting.
   at(x, z) { return this.list.find((c) => c.x === Math.floor(x / CELL) && c.y === Math.floor(z / CELL)); }
 
-  dispose() { for (const m of this.materials) m.dispose(); }
+  dispose() { for (const m of [...this.materials, this.shut]) m.dispose(); }
 }
 
 // En flat rute av kraftfelt i åpningen til startrommet.
