@@ -250,10 +250,10 @@ const FILMS = {
       const { bane } = f.game;
       const at = gateOf(bane);
       submerge(f, 'tang');
-      f.stand(...near(bane, at, 7.5), at, 0.06);
-      f.raise(bane.groundAt(at.x, at.z) - SEA + 2.4);
+      f.stand(...near(bane, at, 9.5), at, 0.05);
+      f.raise(bane.groundAt(at.x, at.z) - SEA + 2.3);
+      f.moves(0, -0.03, 0.35);
       bane.seaDoor?.update(0, at);
-      f.moves(0, -0.06, 0.35);
     }, play(f) { if (f.at(0.7)) f.think('Open this gate\nto save Kiki!', 3); }, end(f) { emerge(f); f.game.water.under = false; } },
   ],
   // Du tror du er hjemme. Det er du ikke.

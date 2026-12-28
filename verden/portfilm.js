@@ -5,7 +5,10 @@ import { WALL } from './ruinby.js';
 import { PrisonShip } from './fangeskip.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
+import { portrait } from './naerbilde.js';
 import { Run } from './titanlop.js';
+import { loadGuards } from './vakter.js';
+import { Figure } from '../monstre/figur.js';
 
 const SHOTS = [
   // Inne i byen, bak titanen. Så ute på brygga, med båten foran deg og porten bak den.
@@ -148,13 +151,27 @@ const AHEAD = 9; // meter du er kommet lenger fram når filmen er slutt, så den
 const NIGHTFALL = evenLight([0.26, 0.28, 0.3], [0.34, 0.36, 0.38], [0.05, 0.05, 0.06]);
 const sight = new THREE.Vector3();
 
+// Vakten som tok henne, står på taket av buret og passer på.
+function rides(f, ship) {
+  loadGuards().then(({ f: file }) => {
+    if (f.ship !== ship || f.over) return;
+    const g = f.guard = new Figure(file, f.game.figureLight, { own: true });
+    g.uniforms.uAura?.value.set(0.05, 0.05, 0.06);
+    g.root.position.set(0.28, 1.5, 0.3); // i burets egne mål, der alt er tre ganger så stort
+    g.play('Stå');
+    ship.cage.add(g.root);
+  }).catch((error) => { console.error(error); });
+}
+
 const RUN = [
   { long: AWAY + 0.2, go(f) {
     const { game, city } = f;
     city.titan.hide();
     f.stand(EYES.x, EYES.z, { x: 34, z: -20 }, 0.14);
-    const ship = f.ship = new PrisonShip(game, city.group, city.world.mats.iron, { up: ABOVE, shine: [0.2, 0.05, 0.08] });
+    f.moves(0, 0.12, 0.5);
+    const ship = f.ship = new PrisonShip(game, city.group, city.world.mats.iron, { up: ABOVE, shine: [0.2, 0.05, 0.08], mood: 'horror' });
     Object.assign(ship, { time: SETTLED, calls: [], seen: true });
+    rides(f, ship);
   }, play(f, t, delta) {
     const { ship, game } = f;
     // Den henger over brygga, og så drar den utover og oppover.
@@ -163,10 +180,17 @@ const RUN = [
     ship.from.set(35 + 10 * off ** 2, -14 - 150 * off ** 2);
     ship.to.copy(ship.from);
     ship.update(delta);
+    f.guard?.update(delta, game.head);
     if (f.at(0.5)) { game.sound.from('apeop-kiki', [34, 6, 4], { level: 1.6, reach: 14 }); f.think('Kiki!', 1.6); }
     if (f.at(HANGING)) { game.sound.once('avgang'); game.shudder?.(0.4, 400); }
-    if (f.at(3)) f.think('Into the storm!\nTake the boat!', 2.8);
-  }, end(f) { f.ship.dispose(); } },
+    if (f.at(3)) f.think('Into the storm!', 2.4);
+  }, end(f) { f.guard?.dispose(); f.guard = null; f.ship.dispose(); f.ship = null; } },
+  // Du ser etter dem. Så ser du ned på båten, og bestemmer deg.
+  portrait({ long: 3.4, far: [1.1, 0.85], turn: 20, who: (f) => f.hero({ x: EYES.x, z: EYES.z - 3, heading: Math.PI, light: NIGHTFALL }), beats: [
+    [0, { mood: 'horror', to: (f) => f.star.at(0.2, 2.6, 6) }],
+    [1, { mood: 'sad' }],
+    [1.8, { mood: 'brave', to: (f) => f.star.at(0.6, 0.6, 5) }],
+  ], play(f, t) { if (f.at(1.7)) f.think('Take the boat!', 1.6); } }),
 ];
 
 // Båten er tom for bensin. Du ser deg tilbake, og titanen bryter ut gjennom porten.
