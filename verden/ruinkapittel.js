@@ -21,7 +21,8 @@ import { LampRow } from './lykterad.js';
 import { firstTime } from './forklart.js';
 import { tell } from './fortell.js';
 import { PrisonShip } from './fangeskip.js';
-import { GateFilm, RunFilm } from './portfilm.js';
+import { PrisonFilm } from './fengselsfilm.js';
+import { RunFilm } from './portfilm.js';
 import { NoticeFilm, StompFilm, lookout } from './kjempefilm.js';
 
 const AWAKE = 4;      // så langt må du gå fra der du begynner før titanen leter etter deg
