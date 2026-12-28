@@ -634,7 +634,7 @@ export class Island {
   }
 
   // Traff du en av dem som kom mot Pip?
-  felled() { if (this.throwing.targets.some((g) => g.up === false)) { this.aims(); this.game.say('Bonk!', 1.2); } }
+  felled() { if (this.throwing.targets.some((g) => g.up === false)) this.aims(); }
 
   // Det porten sier når den er stengt.
   get shut() { return this.found ? '' : 'Free Pip first!'; }
@@ -712,7 +712,7 @@ export class Island {
     if (throwing.targets.some((g) => g.up === false)) {
       this.aims();
       const left = this.guards.filter((g) => g.up).length;
-      if (!left) { this.calm(); game.say('All guards are down!', 4); feat('vakter'); } else if (!this.alarm) game.say('Bonk!', 2);
+      if (!left) { this.calm(); game.say('All guards are down!', 4); feat('vakter'); }
     }
 
     // Piggtråden rasler når du kommer borti den.

@@ -8,6 +8,7 @@ import * as look from './flater.js';
 import { CELL } from './bane.js';
 import { tell, telling } from './fortell.js';
 import { GoldTrail } from './gullspor.js';
+import { firstTime, knows } from './forklart.js';
 import { MangoCage, POST } from './mangobur.js';
 import { HomeTour, showsHome } from './hjemvisning.js';
 import { askAll } from './flokk.js';
@@ -25,6 +26,7 @@ const [NEAR, LATER, BIG] = [3.2, 5, 2.3]; // så nær må du være før Mango se
 const GOES = 1.7;         // så nær døra er du når du har spilt historien før og er på vei ut igjen
 const [GREETS, CLUES, HASTY] = [0.9, 4, 2.2]; // sekunder før Mango sier noe om sporene, hvor mange utgaver det er, og så nær døra er du når den ikke rekker det
 const CLUE = 'chimps.spor-nr';
+const AGAIN = 'runde-2';  // det Mango forklarer den første gangen du spiller historien igjen
 const THIN = 0.06;
 
 // Et nytt nummer hver gang, så Mango ikke sier det samme to ganger på rad.
@@ -142,8 +144,12 @@ export class StartWay {
     if (this.greet === undefined) { this.greet = 0; game.mate?.waitAt(this.post); this.waits(true); }
     this.greet += delta;
     if (this.hinted || this.greet < GREETS) return;
+    const hasty = gap(game.head, this.door) <= HASTY;
+    if (!hasty && this.news === undefined && wasHome() && !knows(AGAIN)) { this.news = tell(game, AGAIN) > 0; return; }
+    if (this.news && telling(game) === AGAIN) return;
+    if (this.news && !hasty) firstTime(AGAIN); // løp du ut før den var ferdig, kommer det igjen neste gang
     this.hinted = true;
-    if (gap(game.head, this.door) > HASTY) tell(game, clue());
+    if (!hasty) tell(game, clue());
   }
 
   // Nå er du på vei, og da får du vite hva du leter etter.
