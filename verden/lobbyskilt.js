@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { firstVisit } from './laaser.js';
-import { OPENING } from './plantegning.js';
+import { OPENING, SCORES, SHOP } from './plantegning.js';
 import { roomsOpen } from './rom.js';
 
 const [WIDE, HIGH] = [1024, 176]; // ett skilt på bildet
@@ -16,7 +16,10 @@ export const FRIENDS = { x: 2.5, z: 0 };
 
 // w er bredden i meter. at er midten, i lobbyens mål, og turn er veien skiltet ser.
 const SIGNS = [
-  { text: 'PLAY WITH FRIENDS', css: '#56c8ff', w: 2.5, at: [FRIENDS.x, 1.86, 0.17], turn: 0, on: roomsOpen },
+  { text: 'PLAY WITH FRIENDS', css: '#56c8ff', w: 2.9, at: [FRIENDS.x, 1.9, 0.17], turn: 0, on: roomsOpen },
+  { text: 'SHOP', css: '#ff6a5a', w: 2.6, at: [SHOP.x + 0.2, 2.26, SHOP.z + 0.55], turn: quarter },
+  { text: 'YOU', css: '#ffd42e', w: 1.2, at: [SCORES.x + 0.2, 2.2, SCORES.z - SCORES.you], turn: quarter, on: () => !firstVisit() },
+  { text: 'SCORES', css: '#56e4ff', w: 1.85, at: [SCORES.x + 0.2, 2.2, SCORES.z - SCORES.board], turn: quarter },
   { text: 'GAMES', css: '#ffb43c', w: 2.3, at: [OPENING.x - 0.12, 2.28, 5.9], turn: -quarter },
   { text: 'WARDROBE', arrow: -1, css: '#ff7ab8', w: 2.3, at: [OPENING.x - 0.12, 2.28, 3.4], turn: -quarter },
   { text: 'STORY', css: '#ffd42e', w: 2.3, at: [OPENING.x + 0.12, 2.28, 3.4], turn: quarter },

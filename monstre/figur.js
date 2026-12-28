@@ -11,7 +11,7 @@ import { ink, toon } from './strek.js';
 import { sew } from './sy.js';
 import { Rot, rotOf } from './raate.js';
 
-const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+export const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const tone = new THREE.Vector3();
 const NIGHT = new THREE.Vector3(1, 1, 1);
 const FLESH = [0.2, 0.1, 0.07]; // fargen på lyset som skinner gjennom tynn hud. Dempet rødt, så det ikke ligner kjøtt
