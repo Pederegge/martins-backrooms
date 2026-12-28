@@ -2,7 +2,7 @@
 // Kartet er arenaen uten gangene. Du kommer hit fra portalen i lobbyen eller fra knappen på forsiden.
 import * as THREE from 'three';
 import { Bane, CELL, cellIndex } from './bane.js';
-import { BAD, DIM, ON, blank, write } from './teknikk.js';
+import * as style from './tavlestil.js';
 import { FightNet } from './kampnett.js';
 import { clock, giveBack, setAside } from './moduser.js';
 import { livesOf, rules } from './nivaa.js';
@@ -167,28 +167,26 @@ export async function arenaMap(name, key, chapter) {
 
 export const map = () => arenaMap('Gladiator', 'gladiator', (quest) => new Gladiator(quest));
 
-// En skjerm som henger på en vegg.
-function screen(wide, high, w, h) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Group();
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(wide, high), new THREE.MeshBasicMaterial({ map }));
-  const back = new THREE.Mesh(new THREE.BoxGeometry(wide + 0.08 * high, high * 1.08, 0.05), new THREE.MeshBasicMaterial({ color: 0x0b0d0e }));
-  back.position.z = -0.03;
-  mesh.add(back, face);
-  return { mesh, map, pen: canvas.getContext('2d') };
-}
-
-// Tavla henger på tribunen, der skjermen i historien ellers er.
+// Tavla henger på tribunen, der skjermen i historien ellers er: åtte ganger fire meter, og rammen er like grov som tavla er stor.
 export function standBoard({ game, group }) {
   const { illusion } = game.world.arena;
   illusion.mend();
-  const board = screen(8, 4, 1024, 512);
-  board.mesh.position.copy(illusion.spot).y += 2.5;
-  board.mesh.rotation.y = illusion.turn;
-  group.add(board.mesh);
+  const board = style.mounted([2.6, 1.3], [1024, 512]);
+  board.root.scale.setScalar(8 / 2.6);
+  board.root.position.copy(illusion.spot).y += 2.5;
+  board.root.rotation.y = illusion.turn;
+  group.add(board.root);
   return board;
+}
+
+// Tre ruter ved siden av hverandre på tavla, hver med et navn over et stort tall: [navn, verdi, farge].
+function cards(pen, y, high, all) {
+  all.forEach(([name, value, tone = style.ICE], i) => {
+    const x = 184 + i * 328;
+    style.panel(pen, x - 152, y, 304, high, { tone });
+    style.write(pen, name, x, y + high * 0.22, 38, tone, { align: 'center', room: 270 });
+    style.write(pen, String(value), x, y + high * 0.64, high * 0.52, style.PALE, { align: 'center', weight: 900, room: 270 });
+  });
 }
 
 // Portalen er stengt under kampen. Monstre holder seg ellers unna portaler, og da kunne man stått trygt i den.
@@ -533,16 +531,14 @@ export class Gladiator {
     if (seen === this.seen) return;
     this.seen = seen;
     const { pen, map } = this.board;
-    blank(pen, 1024, 512);
-    write(pen, over ? (last.better ? 'NEW RECORD' : 'GAME OVER') : 'GLADIATOR', 512, 64, 84, over && !last.better ? BAD : ON, { align: 'center', weight: 800 });
-    [['WAVE', now.wave || '-'], ['TIME', clock(now.time)], ['BEATEN', now.felled]].forEach(([name, value], i) => {
-      const x = [170, 512, 854][i];
-      write(pen, name, x, 164, 48, DIM, { align: 'center', weight: 700 });
-      write(pen, String(value), x, 262, 124, ON, { align: 'center', weight: 700 });
-    });
-    pen.fillStyle = DIM;
-    pen.fillRect(50, 352, 924, 4);
-    write(pen, record.wave ? `BEST: WAVE ${record.wave}, ${clock(record.time)}` : 'NO RECORD YET', 512, 430, 64, '#ffc46a', { align: 'center', weight: 700 });
+    const best = record.wave ? `BEST: WAVE ${record.wave}, ${clock(record.time)}` : 'NO RECORD YET';
+    style.backdrop(pen, 1024, 512);
+    style.headline(pen, over ? (last.better ? 'NEW RECORD!' : 'GAME OVER') : 'GLADIATOR', 512, 76, 100, over && !last.better ? style.RED : style.SUN, { room: 950 });
+    if (state === 'sverd' && !over) {
+      style.write(pen, 'HOW MANY WAVES CAN YOU BEAT?', 512, 190, 48, style.PALE, { align: 'center', room: 950 });
+      style.button(pen, 'PULL OUT THE SWORD', 132, 254, 760, 108, { mark: false });
+    } else cards(pen, 146, 222, [['WAVE', now.wave || '-', style.SUN], ['TIME', clock(now.time)], ['BEATEN', now.felled]]);
+    style.chip(pen, best, 512, 440, 46, record.wave ? style.SUN : style.ICE, { room: 950 });
     map.needsUpdate = true;
   }
 }
