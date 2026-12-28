@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { doorLeaf } from './byggedeler.js';
 import { downhill } from './hytte.js';
 import { nut } from './kokos.js';
+import { play } from './oppgaver.js';
 import { Pile } from './ruinlys.js';
 import { Terrain } from './terreng.js';
 
@@ -147,6 +148,7 @@ export class Use {
     const cheer = (reach) => chapter.tag?.life.cheer(at, reach);
     const shake = () => { part.shaken = hut.time; };
     game.shudder?.(0.3 + 0.4 * hard, 60);
+    if (kind !== 'dor') play('bruke', at);
     if (kind === 'koye' || kind === 'bord') this.rest(part);
     else if (kind === 'dor') { hut.turn(part, !part.open); sound('knirk', 0.7, part.open ? 1.25 : 1); } else if (kind === 'lykt') { hut.turn(part, !part.open); sound('knapp', 0.8, part.open ? 0.8 : 1.1, 3); } else if (kind === 'klokke') {
       shake();

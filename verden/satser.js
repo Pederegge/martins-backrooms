@@ -8,22 +8,22 @@ const PLAIN = ['tennis', 'brawl', 'loype', 'loype2'];
 const OTHER = 8;                 // for en runde i en modus som ikke har fått sin egen linje i ROUNDS
 
 // Småting. Den som henter en ting, får dette hver gang.
-export const EXTRAS = { nugget: 10, banan: 5, kurv: 1, sted: 25, igjen: 10, hjem: 60, dagens: 30, nivaa: 1 };
+// lek er noe man gjør i jungelen eller Sandbox, én gang om dagen for hver ting, se play() i oppgaver.js. bok er noe nytt i samleboka, og pokal er en ny pokal.
+export const EXTRAS = { nugget: 10, banan: 5, kurv: 1, sted: 25, igjen: 10, hjem: 60, dagens: 30, nivaa: 1, lek: 5, bok: 10, pokal: 40 };
 
 // Oppgavene. Hver liste gås gjennom ovenfra og ned, så de blir vanskeligere. Vil man ha andre oppgaver, er det bare å bytte linjene her.
 // on er det som teller, goal hvor mye som skal til, og best betyr at alt må skje i én runde. Er lista ferdig, kommer de med again på nytt.
-// Det som kan telles: meter, hopp, opp, kurv, klem, nugget, banan, sanket, bygd, sted, hjem, leder, og det som er i ROUNDS.
+// Å gå og hoppe gir ingenting, for det er ingen kunst (Peder 28.12.2026).
+// Det som kan telles: opp, kurv, klem, stup, lek, nugget, banan, sanket, bygd, sted, hjem, leder, og det som er i ROUNDS.
 export const LISTS = {
   move: [
-    { id: 'gaa1', text: 'Move 100 metres', on: 'meter', goal: 100, points: 15 },
-    { id: 'hopp1', text: 'Jump 5 times', on: 'hopp', goal: 5, points: 15 },
     { id: 'kurv1', text: 'Score 3 baskets', on: 'kurv', goal: 3, points: 20 },
     { id: 'opp1', text: 'Climb 10 metres up', on: 'opp', goal: 10, points: 20 },
-    { id: 'hopp2', text: 'Jump 25 times', on: 'hopp', goal: 25, points: 25, again: true },
-    { id: 'gaa2', text: 'Move 500 metres', on: 'meter', goal: 500, points: 30, again: true },
+    { id: 'stup1', text: 'Jungle: dive from high up', on: 'stup', goal: 1, points: 20 },
+    { id: 'lek3', text: 'Jungle: try 3 fun things', on: 'lek', goal: 3, points: 25 },
     { id: 'kurv2', text: 'Score 15 baskets', on: 'kurv', goal: 15, points: 35, again: true },
     { id: 'opp2', text: 'Climb 50 metres up', on: 'opp', goal: 50, points: 40, again: true },
-    { id: 'gaa3', text: 'Move 2000 metres', on: 'meter', goal: 2000, points: 80 },
+    { id: 'stup5', text: 'Jungle: dive 5 times', on: 'stup', goal: 5, points: 30, again: true },
   ],
   play: [
     { id: 'kokos1', text: 'Hit 5 coconut targets', on: 'treff', goal: 5, points: 20 },
@@ -130,13 +130,15 @@ export const spell = (n) => (isName(n) ? `${FIRST[n[0]]} ${LAST[n[1]]} ${n[2]}` 
 export const empty = () => ({ rounds: [], foes: {}, extras: {}, tasks: [] });
 const whole = (n, most) => (Number.isFinite(n) && n > 0 ? Math.min(most, Math.floor(n)) : 0);
 const ALL = Object.values(LISTS).flat();
+// Oppgaver som er tatt bort. En eldre utgave av spillet kan fortsatt sende dem.
+const GONE = { gaa1: 15, gaa2: 30, gaa3: 80, hopp1: 15, hopp2: 25 };
 
 export function sum(loot) {
   let n = 0;
   for (const [key, row] of (loot?.rounds ?? []).slice(0, 60)) if (row && typeof row === 'object') n += scoreOf(String(key), row).points;
   for (const [each, many] of Object.entries(loot?.foes ?? {}).slice(0, 40)) n += whole(+each, HUGE * EFFORT.legend) * whole(many, 2000);
   for (const [what, many] of Object.entries(loot?.extras ?? {}).slice(0, 20)) n += (Object.hasOwn(EXTRAS, what) ? EXTRAS[what] : 0) * whole(many, 500);
-  for (const id of (loot?.tasks ?? []).slice(0, 60)) n += ALL.find((t) => t.id === id)?.points ?? 0;
+  for (const id of (loot?.tasks ?? []).slice(0, 60)) n += ALL.find((t) => t.id === id)?.points ?? (Object.hasOwn(GONE, id) ? GONE[id] : 0);
   return n;
 }
 

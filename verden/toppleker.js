@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Pile, air } from './ruinlys.js';
 import { follows } from './flokk.js';
+import { play } from './oppgaver.js';
 import { BELL, CUPS, DRUMS, HEARTHS, JARS, RACKS, SITS, TASTES, cup } from './toppkrok.js';
 import { FIRE } from './toppkart.js';
 import { night } from './villstoff.js';
@@ -349,6 +350,7 @@ export class TopPlay {
     const { game } = this;
     const state = stateOf(t);
     t.eaten = true;
+    play('grille', this.game.head);
     this.sound('blader', game.head, { level: 0.5, rate: 1.9, reach: 2 });
     game.shudder?.(0.3, 60, side);
     game.say(['', 'Warm and gooey!', 'Perfect!', 'Crunchy...'][state], 2);
@@ -365,6 +367,7 @@ export class TopPlay {
     this.sound('bobler', game.head, { level: 0.5, rate: 1.5, reach: 2 });
     game.shudder?.(0.2, 60, side);
     if (t.left === SIPS - 1) game.say(`${TASTES[t.taste].name}!`, 1.6);
+    if (!t.left) play('drikke', game.head);
     if (!t.left) { this.sound('kokos', game.head, { level: 0.4, rate: 1.4, reach: 2 }); this.show(); }
   }
 
@@ -385,6 +388,7 @@ export class TopPlay {
     this.beat?.();
     if (!mine) return;
     this.once('tromme', this.kit.drumming);
+    if (this.heat >= 0.95) play('tromme', d); // først når det er blitt en rytme
     this.game.shudder?.(0.4 + 0.4 * hard, 50);
     this.tell('tromme', { i, h: short(hard) });
   }

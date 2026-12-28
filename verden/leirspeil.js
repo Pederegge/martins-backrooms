@@ -101,7 +101,7 @@ export class CampMirror {
 
   // --- Apen på stubben ---
 
-  get look() { const { face, hands, buddy, suit } = worn(); return { face, hands, buddy, suit, style: styled() }; }
+  get look() { const { face, hands, buddy, suit, medal } = worn(); return { face, hands, buddy, suit, medal, style: styled() }; }
 
   async fetch() {
     const ape = this.ape = chosenApe();
