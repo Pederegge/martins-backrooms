@@ -228,6 +228,7 @@ export class Secret {
     nuggets.forEach((n, i) => { if (!n.shut) this.reveal(i); });
     setup?.(this);
     if (chest) this.chest = new Chest(this, { ...chest, at: [chest.at[0], bane.topAt(...chest.at), chest.at[1]] });
+    this.hello = this.greeting();
     this.points = nuggets.map((n) => new THREE.Vector3(...n.at));
     const start = bane.start();
     this.lift = Infinity; // du skal stå øverst når du kommer
@@ -246,7 +247,8 @@ export class Secret {
 
   get done() { return null; }
 
-  get hello() {
+  // Det første som blir sagt.
+  greeting() {
     const [n, of] = [foundIn(this.key), NUGGETS[this.key]];
     if (!this.chest) return `${this.then}\n${of} hidden nuggets.`;
     if (this.chest.done) return 'We opened this chest!\nNow we can just play.';
