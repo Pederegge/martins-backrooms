@@ -595,7 +595,7 @@ export class Game {
   // Har hånden noe i seg, holder den det og ikke deg.
   laden(side) {
     const { chapter, lobby, smash } = this.quest ?? {};
-    return Boolean(chapter?.throwing?.held?.[side] || chapter?.play?.held?.[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hammer?.side === side || this.banner?.side === side || (side === 'R' && (this.launcher?.owned || this.racking || this.blaster?.wants)) || (this.loose?.held && this.loose.side === side));
+    return Boolean(chapter?.throwing?.held?.[side] || chapter?.play?.held?.[side] || chapter?.camp?.held?.[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hammer?.side === side || this.banner?.side === side || (side === 'R' && (this.launcher?.owned || this.racking || this.blaster?.wants)) || (this.loose?.held && this.loose.side === side));
   }
 
   // Hvor kontrollerne er akkurat nå, sett fra stuegulvet, og hvilken vei de peker.

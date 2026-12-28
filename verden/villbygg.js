@@ -10,13 +10,15 @@ import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
 import { Reflection, cascade, jungly, leafier, spray, survey } from './villglans.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
-import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, toPath } from './villmark.js';
+import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, FORT, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, toPath } from './villmark.js';
 import { LEAF, leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildToys } from './lekebygg.js';
 import { buildFerd } from './villferdbygg.js';
 import { buildTop } from './toppbygg.js';
 import { shared } from './flater.js';
+import { LOGS as SEATS, cosyCamp } from './leirkos.js';
+import { fort } from './villborg.js';
 
 // Sola står fast mens den er oppe, og månen står et annet sted. Skyggene tegnes på nytt når de bytter, midt i skumringen.
 export const SUN = [-0.55, 0.62, -0.42];
@@ -382,7 +384,7 @@ function camp(chunks, group, race) {
   const base = ground.at(FIRE.x, FIRE.z);
   for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.28; stone(rock, [FIRE.x + Math.cos(a) * 0.78, base + 0.06, FIRE.z + Math.sin(a) * 0.78], 0.2 + 0.06 * roll(i), i, [0.42, 0.4, 0.37]); }
   for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28; bark.rod([FIRE.x + Math.cos(a) * 0.52, base + 0.03, FIRE.z + Math.sin(a) * 0.52], [FIRE.x - Math.cos(a) * 0.08, base + 0.52, FIRE.z - Math.sin(a) * 0.08], 0.065, [0.3, 0.26, 0.22], 7); }
-  for (const [x, z, a] of [[73.4, 80, 1.75], [78.7, 80, -1.75], [76, 76.7, 0]]) {
+  for (const [x, z, a] of SEATS) {
     const [c, s] = [Math.cos(a), Math.sin(a)];
     const y = ground.at(x, z) + 0.2;
     bark.tube([x - c * 0.95, y, z + s * 0.95], [x + c * 0.95, y, z - s * 0.95], 0.22, [1, 0.95, 0.85], 12);
@@ -416,6 +418,10 @@ function camp(chunks, group, race) {
     if (p.raft) { for (let i = 0; i < 9; i++) chunks.of('bark', p.x0, p.z0).tube([p.x0, p.h0 - 0.2, p.z0 + 0.24 + i * 0.44], [p.x1, p.h0 - 0.2, p.z0 + 0.24 + i * 0.44], 0.21, [1.1, 1, 0.85], 9); for (const x of [p.x0 + 0.5, p.x1 - 0.5]) pile.box([x, p.h0 + 0.02, (p.z0 + p.z1) / 2], [0.16, 0.06, 4], { tint: [0.8, 0.66, 0.5] }); continue; }
     planks(pile, p, n * 23 + 40);
     for (let z = p.z0 + 0.3; z < p.z1; z += 3) for (const x of [p.x0 + 0.12, p.x1 - 0.12]) pole(pile, [x, ground.at(x, z) - 0.4, z], [x, p.h0 + 0.32, z], 0.1, [0.75, 0.62, 0.48], 8, { top: p.h0 - 0.1 });
+  }
+  if (race) {
+    cosyCamp(wood, bark);
+    fort(chunks.of('wood', FORT.x, FORT.z), chunks.of('bark', FORT.x, FORT.z));
   }
   // Hjørnene av byggeplassen er merket med pæler.
   const g = GLADE;
@@ -540,7 +546,7 @@ export class Meadow {
       const [x, z] = [3 + (WIDE - 6) * roll(i * 1.37 + 9), 3 + (LONG - 6) * roll(i * 2.23 + 5)];
       const y = ground.at(x, z);
       const path = toPath(x, z);
-      if (y < 0.35 || path < 1.3 || hard(x, z) || lagoonAt(x, z) < 1.3 || Math.hypot(x - CAMP.x, z - CAMP.z) < 6.5) continue;
+      if (y < 0.35 || path < 1.3 || hard(x, z) || lagoonAt(x, z) < 1.3 || Math.hypot(x - CAMP.x, z - CAMP.z) < 6.5 || Math.hypot(x - FORT.x - 1, z - FORT.z - 0.7) < FORT.room - 1) continue;
       const glade = x > GLADE.x - 1 && x < GLADE.x + 25 && z > GLADE.z - 1 && z < GLADE.z + 25;
       if (glade && roll(i + 77) > 0.25) continue;
       const root = Math.min(4, ...(stems.get(Math.floor(z / 4) * 100 + Math.floor(x / 4)) ?? []).map((t) => Math.hypot(t.x - x, t.z - z) - t.r));

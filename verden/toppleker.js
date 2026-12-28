@@ -111,18 +111,22 @@ function lanterns() {
   return { body, shine, set, next: 0 };
 }
 
+// Det toppen har. leirkos.js bruker de samme lekene med sine egne steder.
+const PEAK = { topic: 'topp', SITS, JARS, CUPS, RACKS, BELL, DRUMS, HEARTHS, fire: FIRE, drumming: 'Drum to feed the fire!' };
+
 export class TopPlay {
-  constructor(chapter) {
+  constructor(chapter, kit = PEAK) {
     const { game, top } = chapter;
-    Object.assign(this, { chapter, game, top, time: 0, held: { L: null, R: null }, down: { L: true, R: true }, last: {}, rung: 0, struck: DRUMS.map(() => -9), heat: 0, resting: null, near: null, theirs: new Map(), said: new Set() });
+    this.kit = kit;
+    Object.assign(this, { chapter, game, top, time: 0, held: { L: null, R: null }, down: { L: true, R: true }, last: {}, rung: 0, struck: kit.DRUMS.map(() => -9), heat: 0, resting: null, near: null, theirs: new Map(), said: new Set() });
     this.group = new THREE.Group();
-    top.group.add(this.group);
-    this.lamps = lanterns();
-    this.group.add(this.lamps.body, this.lamps.shine);
+    (kit.parent ?? top.group).add(this.group);
+    this.lamps = kit.RACKS.length ? lanterns() : null;
+    if (this.lamps) this.group.add(this.lamps.body, this.lamps.shine);
     this.forms = { pinne: [0, 1, 2, 3, 4].map((s) => stick(s).geometry()), kopp: [0, 1, 2, -1].map((t) => { const p = new Pile(); cup(p, [0, -0.02, 0], t); return p.geometry(); }) };
     this.tip = this.label();
     const { room } = game.together ?? {};
-    this.deaf = room?.hear('topp', (d, seat) => this.heard(d, seat));
+    this.deaf = room?.hear(kit.topic, (d, seat) => this.heard(d, seat));
   }
 
   get on() { return this.top.open && !this.chapter.story && !this.game.trip; }
@@ -175,11 +179,12 @@ export class TopPlay {
 
   // Stedene, med hvor de er og hva man gjør der. hand er det man tar i med hendene, og ellers er det A.
   *things() {
+    const { SITS, JARS, CUPS, RACKS, BELL, DRUMS } = this.kit;
     for (const s of SITS) if (!this.taken(s)) yield { what: 'sit', at: V(s.x, s.y + 0.25, s.z), s };
     for (const j of JARS) yield { what: 'roast', hand: true, at: V(j.x, j.h + 0.45, j.z) };
     for (const c of CUPS) yield { what: 'drink', hand: true, at: V(c.x, c.y, c.z), taste: c.taste };
     for (const r of RACKS) yield { what: 'lantern', hand: true, at: V(r.x, r.h + 1.0, r.z), wide: 0.5 };
-    yield { what: 'ring', at: V(BELL.x, BELL.y, BELL.z), touch: true };
+    if (BELL) yield { what: 'ring', at: V(BELL.x, BELL.y, BELL.z), touch: true };
     for (const [i, d] of DRUMS.entries()) yield { what: 'drum', at: V(d.x, d.y, d.z), touch: true, i };
     if (this.day) yield* this.day.offers();
   }
@@ -264,7 +269,7 @@ export class TopPlay {
   }
 
   prop() {
-    const mesh = new THREE.Mesh(this.forms.pinne[0], this.top.look.mats.wood);
+    const mesh = new THREE.Mesh(this.forms.pinne[0], this.kit.wood ?? this.top.look.mats.wood);
     mesh.frustumCulled = false;
     this.group.add(mesh);
     return mesh;
@@ -293,7 +298,7 @@ export class TopPlay {
     const from = kind === 'lykt' ? at(0.12, -0.34, -0.75) : kind === 'kopp' ? at(0.2, -0.19 + 0.1 * this.lift(), -0.42) : at(0.24, -0.26, -0.4);
     let to = at(0.06, -0.05, -1.2);
     // Står du ved et bål og ser mot det, holder du pinnen over flammen.
-    const hearth = kind === 'pinne' && HEARTHS.find((f) => Math.hypot(f.x - game.head.x, f.z - game.head.z) < 2.4 && Math.abs(f.y - game.head.y) < 1.8 && V(f.x, f.y + 0.3, f.z).sub(game.head).normalize().dot(game.forward) > 0.8);
+    const hearth = kind === 'pinne' && this.kit.HEARTHS.find((f) => Math.hypot(f.x - game.head.x, f.z - game.head.z) < 2.4 && Math.abs(f.y - game.head.y) < 1.8 && V(f.x, f.y + 0.3, f.z).sub(game.head).normalize().dot(game.forward) > 0.8);
     if (hearth) { to = V(hearth.x, hearth.y + 0.42, hearth.z); from.lerp(to, clamp(1 - STICK / from.distanceTo(to), 0, 1)); }
     return { at: from, way: to.sub(from).normalize(), up: UP };
   }
@@ -325,7 +330,7 @@ export class TopPlay {
     const end = p.at.clone().addScaledVector(p.way, STICK - 0.03);
     if (t.eaten) return;
     if (game.inVR && t.cook > COOK[0] && end.distanceTo(mouth) < 0.17) { this.eat(t, side); return; }
-    const over = HEARTHS.find((f) => Math.hypot(f.x - end.x, f.z - end.z) < 0.24 + 0.35 * f.flame && end.y > f.y - 0.05 && end.y < f.y + 0.5 + f.flame);
+    const over = this.kit.HEARTHS.find((f) => Math.hypot(f.x - end.x, f.z - end.z) < 0.24 + 0.35 * f.flame && end.y > f.y - 0.05 && end.y < f.y + 0.5 + f.flame);
     if (!over) return;
     const was = stateOf(t);
     t.cook += delta;
@@ -366,16 +371,18 @@ export class TopPlay {
   drum(i, hard, mine = true, loud = 1) {
     if (mine && this.time - this.struck[i] < 0.09) return;
     this.struck[i] = this.time;
+    const { DRUMS, fire } = this.kit;
     const d = DRUMS[i];
     this.sound('kokos', d, { level: 1.1 * loud * (0.5 + 0.6 * hard), rate: 0.42 + 0.3 * (d.rate - 0.5), reach: 9 });
     this.sound('kroppsfall', d, { level: 0.7 * loud * (0.5 + 0.6 * hard), rate: 1.9 * d.rate + 0.3, reach: 8 });
     this.game.world.puffs?.ring(d.x, d.y + 0.02, d.z, d.r, { many: 4, size: 0.12, seconds: 0.4, up: 0.3 });
     const was = this.heat;
     this.heat = Math.min(1, this.heat + WARM);
-    if (was < 0.95 && this.heat >= 0.95) { this.game.spark?.(V(FIRE.x, d.y + 0.4, FIRE.z), 26); this.sound('ild', V(FIRE.x, d.y, FIRE.z), { level: 1, rate: 0.8, reach: 9 }); }
+    if (was < 0.95 && this.heat >= 0.95) { this.game.spark?.(V(fire.x, d.y + 0.4, fire.z), 26); this.sound('ild', V(fire.x, d.y, fire.z), { level: 1, rate: 0.8, reach: 9 }); }
     if (loud === 1) this.day?.drummed(i, hard);
+    this.beat?.();
     if (!mine) return;
-    this.once('tromme', 'Drum to feed the fire!');
+    this.once('tromme', this.kit.drumming);
     this.game.shudder?.(0.4 + 0.4 * hard, 50);
     this.tell('tromme', { i, h: short(hard) });
   }
@@ -473,14 +480,14 @@ export class TopPlay {
       const speed = own.distanceTo(was) / Math.max(delta, 0.001);
       for (const t of close) if (t.touch) {
         const off = Math.hypot(t.at.x - palm.x, t.at.z - palm.z);
-        if (t.what === 'drum') { const y = t.at.y + 0.03; if (fell > HIT && was.y + game.head.y > y && palm.y <= y && palm.y > y - 0.35 && off < DRUMS[t.i].r + 0.07) this.drum(t.i, clamp(fell / 4, 0.2, 1)); } else if (speed > 0.4 && off < 0.13 && Math.abs(palm.y - t.at.y - 0.04) < 0.13) this.ring();
+        if (t.what === 'drum') { const y = t.at.y + 0.03; if (fell > HIT && was.y + game.head.y > y && palm.y <= y && palm.y > y - 0.35 && off < this.kit.DRUMS[t.i].r + 0.07) this.drum(t.i, clamp(fell / 4, 0.2, 1)); } else if (speed > 0.4 && off < 0.13 && Math.abs(palm.y - t.at.y - 0.04) < 0.13) this.ring();
       }
     }
   }
 
   // --- Venner ---
 
-  tell(d, more) { const { room } = this.game.together ?? {}; if (room?.inside && !room.alone) room.tell('topp', { d, ...more }); }
+  tell(d, more) { const { room } = this.game.together ?? {}; if (room?.inside && !room.alone) room.tell(this.kit.topic, { d, ...more }); }
 
   // Sier hva du holder. form er 0 til 4, og hva den betyr, kommer an på tingen.
   show() {
@@ -513,9 +520,9 @@ export class TopPlay {
     }
     if (!this.on) return;
     if (this.day?.hears(d, seat)) return;
-    if (d.d === 'tromme' && DRUMS[d.i]) this.drum(d.i, clamp(Number(d.h) || 0.5, 0.2, 1), false);
-    else if (d.d === 'bjelle') { this.ring(false); this.day?.rang(seat); }
-    else if (d.d === 'lykt' && Array.isArray(d.p) && d.p.length === 3 && d.p.every((x) => sure(x))) this.release(d.p);
+    if (d.d === 'tromme' && this.kit.DRUMS[d.i]) this.drum(d.i, clamp(Number(d.h) || 0.5, 0.2, 1), false);
+    else if (d.d === 'bjelle' && this.kit.BELL) { this.ring(false); this.day?.rang(seat); }
+    else if (d.d === 'lykt' && this.lamps && Array.isArray(d.p) && d.p.length === 3 && d.p.every((x) => sure(x))) this.release(d.p);
     else if (d.d === 'klokke') this.top.strike(clamp(Number(d.h) || 0.7, 0, 1), false);
     else if (d.d === 'tid' && Number.isInteger(d.s) && d.s >= 0 && d.s < 10 && sure(d.t, 1000)) this.agree(d.s, d.t);
   }
@@ -552,7 +559,7 @@ export class TopPlay {
     let first = true;
     for (const g of this.guests()) if (g.seat < room.seat && g.head.y > 30) first = false;
     this.wait = (this.wait ?? 0) - delta;
-    if (this.wait < 0) { this.wait = 4; if (first && this.top.goal === undefined) this.tell('tid', { s: this.top.clock.step, t: short(this.top.clock.time) }); this.show(); }
+    if (this.wait < 0) { this.wait = 4; if (first && this.lamps && this.top.goal === undefined) this.tell('tid', { s: this.top.clock.step, t: short(this.top.clock.time) }); this.show(); }
     for (const [seat, both] of this.theirs) {
       const g = this.game.together.guests.get(seat);
       for (const side of ['L', 'R']) {
@@ -573,6 +580,7 @@ export class TopPlay {
   // Lyktene i hendene ligger bakerst i den samme haugen som resten.
   carry() {
     const { lamps } = this;
+    if (!lamps) return;
     const at = [this.held.L, this.held.R].filter((t) => t?.kind === 'lykt').map((t) => t.at);
     for (const both of this.theirs.values()) for (const s of ['L', 'R']) if (both[s]?.kind === 'lykt' && both[s].at) at.push(both[s].at.clone().add(V(0, -0.2, 0)));
     at.push(...this.day?.lamps ?? []);
