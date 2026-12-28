@@ -137,7 +137,7 @@ export class Together {
     if (FAMILY && !room.open) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit, hat, trail, blade, medal } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null });
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null, owner: Boolean(game.tag?.on && !room.open) }); // eierskiltet er bare for dem du kjenner
     this.send(now);
     for (const [seat, guest] of this.guests) {
       guest.update(delta, now, game, room.people.get(seat)?.me);
