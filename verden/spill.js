@@ -76,6 +76,8 @@ const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på karten
 const JUMPS = 0.16;   // så lenge husker spillet at du trykket på hoppeknappen, i sekunder
 const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
 const STEER = 0.15;           // så mye av styrespaken virker i lufta når du alt er på vei mot en sopp
+const STRAYED = 2.5;          // har du vært så langt unna portalen hjem, virker den med en gang du går inn i den
+const RUNS_BY = 0.6;          // på skjerm løper man lett innom den midt i runden, så der må du være i den så lenge
 const LINGER_HERE = 1.3;      // så lenge må du stå i portalen hjem fra en modus, i sekunder
 const STRIDE = 0.2;           // lengre enn dette flyttes du aldri uten at det sjekkes om noe er i veien, i meter
 const LOWLY = 0.36;           // lavere ting enn dette på gulvet stopper deg ikke, i meter
@@ -1373,12 +1375,14 @@ export class Game {
     }
     // Rygger du inn i porten bak deg, blir du ikke sendt av gårde. Du må gå inn i den med ansiktet først.
     let inside = null;
+    if (this.strayed?.bane !== this.bane) this.strayed = { bane: this.bane, from: new Set() };
     for (const t of this.bane.things) {
+      if (t.type === 'portal' && t.to && Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > STRAYED) this.strayed.from.add(t);
       if (t.type !== 'portal' || t.gate || this.isShut(t) || this.head.y - groundOf(this.bane, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL) > tall || Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) > wide) continue;
       if (t.to && this.quest?.seized?.busy) continue;
       if (t.to) {
         inside = t;
-        if (isMode(this.bane.key) && this.quest.time < 12) continue; // du er nettopp kommet, og skal ikke rett ut igjen
+        if (isMode(this.bane.key) && this.quest.time < 12 && !this.strayed.from.has(t)) continue; // du er nettopp kommet, og skal ikke rett ut igjen
         const [px, pz] = [(t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z];
         const ahead = px * this.forward.x + pz * this.forward.z > 0.1;
         if (this.reversing || (this.shy === t && !ahead)) { this.shy = t; continue; }
@@ -1394,17 +1398,20 @@ export class Game {
     if (!inside) this.shy = this.doorstep = null;
   }
 
-  // Portalen hjem fra en modus står ofte rett bak deg når du kommer. Du må bli stående i den litt, så ingen mister runden sin fordi de gikk feil.
+  // Portalen hjem fra en modus står ofte rett bak deg når du kommer. Har du ikke vært borte fra den, må du bli stående litt, så ingen mister runden sin fordi de gikk feil.
+  // Ellers virker den med en gang i brillene, og nesten med en gang på skjerm (Peder 28.12.2026).
   lingers(portal) {
     const { quest } = this;
+    const back = this.strayed?.from.has(portal);
+    if (back && this.inVR) return true;
     if (quest.chapter?.doorway > (this.inVR ? 1.5 : 4)) return true; // i Gun Ape PvP og Sandbox har du alt stått der, se gate() i gullape.js
     const now = quest.time;
     if (this.doorstep?.portal !== portal || now - this.doorstep.seen > 0.5) {
       this.doorstep = { portal, since: now };
-      this.say('Stay here to go home.', LINGER_HERE);
+      if (!back) this.say('Stay here to go home.', LINGER_HERE);
     }
     this.doorstep.seen = now;
-    return now - this.doorstep.since > LINGER_HERE;
+    return now - this.doorstep.since > (back ? RUNS_BY : LINGER_HERE);
   }
 
   // Ruta foran portalen, med ryggen til den. Der kommer du ut.
