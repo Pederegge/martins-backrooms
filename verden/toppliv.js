@@ -118,7 +118,7 @@ export class TopLife {
 }
 
 // Gongen er slått på, og UFO-en kommer tilbake. Den ser ut som veien opp i oase.js for toppen.js, som gjør resten.
-class Encore {
+export class Encore {
   constructor(chapter, life) {
     const { game } = chapter;
     Object.assign(this, { chapter, game, mates: life.mates, cuddle: life.cuddle, stop: TOP, flight: null, moving: null, pace: 0 });
