@@ -662,6 +662,8 @@ export class FightGame extends ScareGame {
   // Alt det går an å sikte på: fiender, ålen og ting som kan ødelegges.
   aims() {
     const list = this.targets.map(({ position, radius }) => ({ position, radius }));
+    const held = this.inVR ? null : this.quest?.chapter?.meal?.held;
+    if (held?.caught && !held.over) list.push({ position: held.hold(new THREE.Vector3()), radius: 0.3 + 0.18 * held.m.kind.size });
     for (const m of this.monsters) {
       if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
       const { x, z } = m.hunter;
@@ -887,6 +889,9 @@ export class FightGame extends ScareGame {
     const { at } = bolt;
     if (bolt.mine || bolt.back) {
       for (const t of this.targets) if (passes(from, at, t.position) < t.radius + bolt.size) { this.spark(at, 40); t.hit?.(bolt.heavy ? 3 : 1); return true; }
+      // På skjerm redder et skudd i hånden også vennen din.
+      const held = this.inVR ? null : this.quest?.chapter?.meal?.held;
+      if (held?.caught && !held.over && passes(from, at, held.hold(new THREE.Vector3())) < 0.3 + 0.18 * held.m.kind.size + bolt.size) { this.spark(at, 30); this.marks.mark('treff', at.clone(), { big: 1.2 }); held.blows += bolt.heavy ? 2 : 1; return true; }
       for (const eel of this.eels) if (eel.root.visible && passes(from, at, eel.middle) < 0.75 * eel.kind.size + bolt.size) { this.spark(at, 30); eel.hurt(); return true; }
       if (this.huge?.shot(from, at, bolt, passes)) { this.spark(at, 30); return true; }
       for (const m of this.monsters) {
@@ -1279,6 +1284,11 @@ export class FightGame extends ScareGame {
     if (this.misses < MISSES.many || this.toldFar > 0) return;
     this.misses = 0;
     this.toldFar = MISSES.again;
+    if (!this.inVR && this.monsters.some((m) => {
+      const [dx, dz] = [m.hunter.x - this.head.x, m.hunter.z - this.head.z];
+      const far = Math.hypot(dx, dz);
+      return m.root.visible && m.away <= 0 && far < 3.2 && (dx * this.forward.x + dz * this.forward.z) / (far * Math.hypot(this.forward.x, this.forward.z) || 1) < 0.75;
+    })) { this.say?.('Turn to face it!', 2.2); return; }
     this.say?.('Too far!\nGet closer.', 2.5);
   }
 

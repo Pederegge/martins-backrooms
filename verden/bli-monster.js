@@ -224,7 +224,7 @@ export class BeTheMonster {
     this.gate.set(false);
     game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
     game.shudder(0.5, 160);
-    game.say('Run and hide!', 3);
+    game.say(game.inVR || this.told.has('skjul') ? 'Run and hide!' : 'Run and hide!\nCurtains hide you.', 3);
   }
 
   fetch(figure) {
@@ -327,6 +327,7 @@ export class BeTheMonster {
     if (!won) game.sound.once('horn'); else game.sound.once('liv');
     if (!this.beast) this.marks.show(game.head.clone().addScaledVector(game.forward, 2), `+${CATCH.points.safe}`, '#ffd84a', game.head, { big: 1.3 });
     game.say(all ? (mine.first ? 'You got them all!' : 'Everyone is caught!') : this.beast ? `Time is up!\n${safe.length} got away.` : 'You made it!', 3.2);
+    if (!game.inVR) this.after = { left: 3.2, words: `You: ${mine.score} points\nNumber ${this.hunt.table.indexOf(mine) + 1} of ${this.hunt.table.length}` };
   }
 
   on_hjem() { this.goHome(() => { if (this.net.leads) this.hunt.open(); }); }
@@ -435,6 +436,7 @@ export class BeTheMonster {
     const { game } = this;
     game.sound.from('pust', [hunter.x, 1.6, hunter.z], { level: 1.6, reach: 8 });
     game.shudder?.(0.4, 200);
+    this.warned = 9; // da skal ingen si at du skal stå stille
     game.say('It smells you.\nMove!', 4);
   }
 
@@ -475,6 +477,7 @@ export class BeTheMonster {
     this.roared = Math.max(0, this.roared - delta);
     this.lunge = Math.max(0, (this.lunge ?? 0) - delta);
     if (!game.inVR) this.whisper(delta);
+    if (this.after && (this.after.left -= delta) <= 0) { game.say(this.after.words, 2.6); this.after = null; }
     game.glimt = 60; // ingen falske skremsler her
     this.net.update(delta);
     if (!this.net.leads) { this.net.play(); this.match(); if (this.then) return; }

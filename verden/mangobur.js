@@ -234,7 +234,6 @@ export class MangoCage {
   release() {
     const { game, lock, root } = this;
     lock.front.material.color.setScalar(0.18);
-    if (!game.inVR) lock.front.visible = false; // et brukt skilt skal ikke be deg om å holde
     lock.bar.visible = false;
     this.anchor.visible = false; // da er bobla borte også
     game.sound?.from('port', [root.position.x, 0.8, root.position.z], { level: 1.1, rate: 1.7, reach: 4 });
@@ -245,6 +244,7 @@ export class MangoCage {
 
   loose() {
     this.unbar();
+    if (!this.game.inVR) this.lock.front.visible = this.lock.bar.visible = false; // et brukt skilt skal ikke be deg om å holde
     freeMango();
     this.game.mate.leave();
   }

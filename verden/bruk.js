@@ -213,6 +213,14 @@ export class Use {
     const [least, most] = [order[0], order[2]];
     const cost = [0, 0, 0];
     cost[most] = TRADE[0];
+    // På skjerm er F også byggetasten, så der spør benken først.
+    const { game } = this, now = performance.now();
+    if (!game.inVR && stuff.stock[most] - stuff.stock[least] >= TRADE[0] && !(now - this.asked < 5000)) {
+      this.asked = now;
+      game.say(`${TRADE[0]} ${NAMES[most]} for ${TRADE[1]} ${NAMES[least]}?\nPress F again.`, 4);
+      return;
+    }
+    this.asked = undefined;
     if (stuff.stock[most] - stuff.stock[least] < TRADE[0] || !stuff.pay(cost)) { this.game.say('Nothing to trade yet.', 2.5); return; }
     const gift = [0, 0, 0];
     gift[least] = TRADE[1];
