@@ -45,6 +45,8 @@ const RUN = 3.6;
 const RAISED = 0.55;                  // i brillene står teksten så mye nærmere midten av blikket enn på skjerm (Peder 27.12.2026: den var for langt nede)
 export const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
 const CREEP = 2.3;            // farten med styrespaken i VR. Det er fortere å bruke armene
+const HURRY = [1.4, 0.4, 1.2]; // holder du spaken helt fram, går det så mye fortere, og det kommer jevnt mellom så mange sekunder
+const EDGES = [0.4, 0.65];    // så mørk er kanten av bildet når spaken er helt inne: med COMFORT på, og med mest COMFORT
 // Slik kjennes det å ta i forskjellige ting: hvor hardt støtet er, og hvor lenge det varer. Hardt er kort, mykt er langt.
 const FEEL = { metall: [1.25, 0.7], flis: [1.15, 0.75], betong: [1.15, 0.85], grus: [1, 1.3], tre: [1, 1.1], teppe: [0.75, 1.4], gress: [0.65, 1.6], sand: [0.6, 1.8], vann: [0.4, 2.2] };
 const PALM = 0.07;            // håndflaten er litt foran kontrolleren
@@ -1420,7 +1422,9 @@ export class Game {
     const swimming = this.swims = wading > 1;
     const flying = this.flying && !swimming && !this.trip;
     const surface = this.bane.groundAt?.(this.head.x, this.head.z) ?? 0;
-    const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.7 * (this.inVR ? 1.35 : this.me?.strokes?.surge ?? 1) : wading ? 0.6 : 1) * (this.webbed > 0 ? 0.45 : 1) * this.arms.boost * (this.quest?.chapter?.burden ?? 1) * delta;
+    this.hurried = this.inVR && !still && !swimming && move.y < -0.85 && setting('comfort') < 2 ? (this.hurried ?? 0) + delta : 0;
+    const hurry = 1 + (HURRY[0] - 1) * THREE.MathUtils.smoothstep(this.hurried, HURRY[1], HURRY[2]);
+    const speed = (this.inVR ? CREEP * hurry : fast ? RUN : WALK) * (swimming ? 0.7 * (this.inVR ? 1.35 : this.me?.strokes?.surge ?? 1) : wading ? 0.6 : 1) * (this.webbed > 0 ? 0.45 : 1) * this.arms.boost * (this.quest?.chapter?.burden ?? 1) * delta;
     let dx = still ? 0 : (move.x * Math.cos(heading) + move.y * Math.sin(heading)) * speed;
     let dz = still ? 0 : (move.y * Math.cos(heading) - move.x * Math.sin(heading)) * speed;
 
@@ -1490,10 +1494,15 @@ export class Game {
     const [fromX, fromZ] = [this.head.x, this.head.z];
     const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.glide(dx, dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
-    // Traff du en vegg, mister du farten inn i den. På vei mot en sopp eller et dekk glir du heller rundt stammen, ellers falt du rett ned midt i hoppet.
-    if (!this.homing) {
-      if (Math.abs(fixed.x - this.head.x - dx) > 0.001) this.arms.velocity.x *= 0.2;
-      if (Math.abs(fixed.z - this.head.z - dz) > 0.001) this.arms.velocity.z *= 0.2;
+    // Traff du noe, mister du bare farten rett inn i det. Langs veggen og rundt stammen fortsetter du.
+    // På vei mot en sopp eller et dekk beholder du alt, ellers falt du rett ned midt i hoppet.
+    const [offX, offZ] = [fixed.x - this.head.x - dx, fixed.z - this.head.z - dz];
+    const off = Math.hypot(offX, offZ);
+    if (!this.homing && off > 0.001) {
+      const { velocity } = this.arms;
+      const into = Math.min(0, (velocity.x * offX + velocity.z * offZ) / off);
+      velocity.x -= (into * offX) / off;
+      velocity.z -= (into * offZ) / off;
     }
     this.body.position.x += fixed.x - this.head.x;
     this.body.position.z += fixed.z - this.head.z;
@@ -1503,7 +1512,7 @@ export class Game {
     else if (!still) this.settle(delta, fixed, swimming);
     this.slings?.draw();
     this.falls(before, still || flying || swimming);
-    if (!still) this.dragged = Math.max(flying ? 0.8 : 0.65, 0) * Math.min(1, move.length()) + Math.min(1, this.rushing / 6);
+    if (!still) this.dragged = (flying ? 0.8 : EDGES[Number(setting('comfort') > 1)]) * Math.min(1, move.length()) + Math.min(1, this.rushing / 6);
     // Farten i et tau, og i lufta rett etterpå.
     if (!still && (swung || this.arms.flung)) this.dragged = Math.max(this.dragged, 0.7 * Math.min(1, (this.slings?.held?.speed ?? this.arms.velocity).length() / 6));
     // Kom du ikke dit armene ville, flytter taket seg med.

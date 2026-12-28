@@ -22,7 +22,8 @@ const BRISK = [0.8, 2.2];  // rolige tak bygger ikke fart, så du fortsatt kan g
 const REST = 1.1;         // sekunder uten nytt tak før rytmen går tapt
 const ROLL = [6, 1.35];   // så fort mister du farten når du bare glir: etter ett rolig drag, og når du har fått opp rytmen
 const LULL = [0.55, 0.8];   // sekunder uten nytt tak før du bremser, også når du hadde rytmen inne
-const STOPS = 18;         // så fort stopper du når armene ikke er på vei til et nytt tak
+const STOPS = [18, 4.5];  // så fort stopper du når armene ikke er på vei til et nytt tak: når du går rolig, og når du løper. Da triller du litt ut
+const RUNNING = [3.4, 4.8]; // så fort går det når du går, og når du løper, i meter i sekundet
 const COAST = 0.08;       // så lenge etter at en hånd svingte fram, regnes du for å være på vei videre, i sekunder
 const LANDS = 32;         // så fort stopper du når du lander fra et hopp, en sopp eller et tau og ikke drar deg videre
 const LANDING = [0.12, 0.25]; // så lenge må du ha vært i lufta for at det er en landing, og så lenge bremser den, i sekunder
@@ -69,8 +70,8 @@ const WILD = 14;          // fortere enn dette er brillene som har mistet kontro
 const LEAP = 2.6;         // så fort må begge hendene dyttes ned for at du skal hoppe
 const EACH = 0.9;         // og så fort må hver av dem. Ellers hoppet du når en hånd slo hardt i bakken mens du løp
 const LEDGE = 0.35;       // så høyt over føttene er noe en kant og ikke gulv, i meter
-const HIGHEST = 3.4;      // farten oppover i det høyeste hoppet
-const PRESSED_UP = 3.7;   // og når du hopper med knappen. Det blir 70 cm
+const HIGHEST = 3.9;      // farten oppover i det høyeste hoppet
+const PRESSED_UP = 4.3;   // og når du hopper med knappen. Det blir 94 cm
 const SURFACING = [1.9, 3.2]; // under vann stiger du med den, og i vannflaten kommer du opp på kanten
 
 const v = new THREE.Vector3();
@@ -213,6 +214,7 @@ export class Arms {
     this.airborne = false; // du hoppet og har ikke landet
     this.aloft = 0;       // sekunder siden du sist sto på noe
     this.landing = 0;     // over 0 når du nettopp har landet
+    this.ran = 0;
     this.rested = 9;      // sekunder siden sist tak
     this.working = 0;     // så lenge du har dratt deg fram uten å få opp farten
     this.backing = 0;     // over 0 når du rygger, i sekunder
@@ -427,7 +429,8 @@ export class Arms {
       let s = glide.x * front.z - glide.z * front.x;
       // Hånden som drar mest, bestemmer. Drar du saktere enn du alt glir, glir du videre.
       // Farten holder bare så lenge armene er på vei til et nytt tak. Løfter du hendene eller lar dem henge, stopper du.
-      const roll = this.landing && !this.coast ? LANDS : this.coast ? THREE.MathUtils.lerp(ROLL[0], ROLL[1], smooth(this.rhythm, 0.1, 0.6) * (1 - smooth(this.rested, ...LULL))) : STOPS;
+      this.ran = this.landing || still ? 0 : Math.max(f, this.ran - delta); // hvor fort det gikk nå nettopp
+      const roll = this.landing && !this.coast ? LANDS : this.coast ? THREE.MathUtils.lerp(ROLL[0], ROLL[1], smooth(this.rhythm, 0.1, 0.6) * (1 - smooth(this.rested, ...LULL))) : THREE.MathUtils.lerp(...STOPS, smooth(this.ran, ...RUNNING));
       const holding = dragging && ahead < f ? THREE.MathUtils.lerp(...DRAGS, this.rhythm) : 0;
       const slow = Math.exp(-(!stands ? 0 : still && !(ahead > f * 0.5) ? BRAKE : roll + holding) * delta);
       f = ahead > Math.max(f, LEAST) ? ahead : f * slow;
