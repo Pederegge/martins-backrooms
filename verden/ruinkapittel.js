@@ -2,7 +2,7 @@
 // og på stranden trenger du bensin til båten.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { BEACH, BLOCKS, CANS, JETTY, LONG, STATION, STONES, WALL, WIDE, base } from './ruinby.js';
+import { START, BEACH, BLOCKS, CANS, JETTY, LONG, STATION, STONES, WALL, WIDE, base } from './ruinby.js';
 import { Pile, Puffs, many, setMood } from './ruinlys.js';
 import { Titan } from './titan.js';
 import { Taken } from '../monstre/grep.js';
@@ -16,6 +16,7 @@ import { PARTS as NEEDED, TIMES, TITAN as COMES } from './lett.js';
 import { Eye } from './snik.js';
 import { NEAR, PARTS, Power } from './strom.js';
 import { CityWays } from './byveier.js';
+import { LampRow } from './lykterad.js';
 import { firstTime } from './forklart.js';
 import { tell } from './fortell.js';
 import { PrisonShip } from './fangeskip.js';
@@ -77,6 +78,10 @@ export class City {
     this.map = new CityWays(bane, WIDE, LONG);
     const kept = quest.visit?.key === bane.key ? quest.visit.kept : null; // du er tilbake fra en bonusverden
     this.power = new Power(game, bane, this.group, this.world.mats, kept?.parts?.map((p) => p.place) ?? PARTS.slice(0, NEEDED).map((spots) => pick(spots, 1)[0]));
+    const cell = ({ x, y }) => ({ x: 2 * x + 1, z: 2 * y + 1 });
+    const [begin, middle, machine, gate] = [cell(START), cell(MIDDLE), { x: STATION.x - 0.5, z: STATION.z - 1.6 }, { x: 32, z: WALL.z1 + 1.5 }];
+    const parts = this.power.parts.map((p) => p.place);
+    this.row = new LampRow(this.group, this.map, this.world.mats.posts, [...parts.map((p, i) => [p, begin, ...(i ? [middle, parts[i - 1]] : [])]), [machine, middle, parts.at(-1)], [gate, middle, machine]]);
     this.prowl();
     this.guards = [];
     loadGuards().then((file) => {
@@ -137,6 +142,7 @@ export class City {
     this.film = false;
     if (firstTime('kjempen')) tell(this.game, 'kjempen');
     else this.game.say('Open the gate!\nFind the light beam.', 5);
+    this.quest.help?.show();
     this.prowl();
   }
 
@@ -458,6 +464,7 @@ export class City {
     const { head } = game;
     this.time += delta;
     this.map.grow();
+    this.row.update(delta, this.stage !== 'by' || this.film ? -1 : this.open ? this.power.parts.length + 1 : this.power.next ? this.power.parts.indexOf(this.power.next) : this.power.parts.length);
     world.fires.listen(game.sound, head);
     world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
@@ -514,6 +521,7 @@ export class City {
       game.shudder(0.7, 110);
       this.bane.arrival = MIDDLE;
       game.say(power.next ? 'One more!\nFind the next beam.' : 'Take them to\nthe big machine!', 4);
+      this.quest.help?.show();
     } else if (event?.what === 'satt inn') {
       world.gate.show(power.placed);
     } else if (event?.what === 'klikk') {

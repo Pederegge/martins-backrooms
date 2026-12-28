@@ -106,6 +106,8 @@ export function column({ wall, iron }, x, z, low, high, r, seed, { tint = [1, 1,
   for (let k = 0; k < bars; k++) rebar(iron, [x + (k & 1 ? 1 : -1) * r * 0.55, high - r, z + (k & 2 ? 1 : -1) * r * 0.55], [(roll(seed + k) - 0.5) * 0.7, 1, (roll(seed + k * 3) - 0.5) * 0.7], r + 0.5 + 0.7 * roll(seed + k * 7), seed + k, 0.25, 1);
 }
 
+const FOOT = 0.6; // meter ned i bakken
+
 // Et utbombet hus. Veggene er tykke, vinduene har dype karmer, og toppen er revet av skrått.
 // Med solid får du bare vite hva som er i veien, så det du støter mot og klatrer på, er det samme som du ser: walls er [ax, az, bx, bz, lo, hi], der hver bit
 // av veggen er tett fra lo til hi, floors er etasjene, og posts er søylene. Høyere enn CLIMB regnes det ikke.
@@ -126,7 +128,7 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
     if ((i && i < nx && j && j < nz) && top > low + 2 * high) continue; // søylene inne i huset ses nesten ikke
     const [x, z] = at(i, j);
     if (solid) { solid.posts.push({ x, z, r: 0.27, top, low: low || undefined }); continue; }
-    column({ wall: concrete, iron }, x, z, low, top, 0.27, seed + i * 3 + j * 17, { tint: shade(3), broken: true, parts: top > 9 ? 1 : 2, sides: 4, bars: top < 8 ? 3 : top < 16 ? 1 : 0 });
+    column({ wall: concrete, iron }, x, z, low || -FOOT, top, 0.27, seed + i * 3 + j * 17, { tint: shade(3), broken: true, parts: top > 9 ? 1 : 2, sides: 4, bars: top < 8 ? 3 : top < 16 ? 1 : 0 });
   }
   const stands = (i, j, f) => i >= 0 && j >= 0 && i < nx && j < nz && Math.min(tall(i, j), tall(i + 1, j), tall(i, j + 1), tall(i + 1, j + 1)) >= f - 0.6
     && !(i > 0 && j > 0 && i < nx - 1 && j < nz - 1 && f < floors && roll(seed + f + i * 3 + j) > 0.35);
@@ -161,6 +163,8 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
     const tint = shade(y0).map((c, n) => c * (0.9 + 0.2 * roll(seed + k + f * 5)) * [1, 0.99, 0.97][n]);
     // Høyden på det som står igjen, bortover veggen.
     const edgeAt = (u) => low + high * mix(h0, h1, u / long) + 0.9 * (wave(u * 0.8 + k * 5, seed) - 0.5) + 0.7 * (wave(u * 2.6 + k * 9, seed + 7) - 0.5);
+    // Nede på gata går veggen et stykke ned i bakken, ellers ser du under den der bakken er lav.
+    const planted = f || low ? spot : (u, v, d) => spot(u, v < y0 + 0.01 ? v - FOOT : v, d);
     const sill = y0 + 0.85;
     const lintel = Math.min(y1 - 0.3, y0 + 2.35);
     const wide = kind > 0.62 ? [[long * 0.5 - 0.95, long * 0.5 + 0.95]] : [[long * 0.24 - 0.55, long * 0.24 + 0.55], [long * 0.76 - 0.55, long * 0.76 + 0.55]];
@@ -206,7 +210,7 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
     }
     const holes = [];
     if (door && whole) {
-      rim(edge, ring.slice(1, 8), spot, 0, 0.3, tint, (p) => p !== ring[7]);
+      rim(edge, ring.slice(1, 8), planted, 0, 0.3, tint, (p) => p !== ring[7]);
     } else if (shot && whole) {
       const [u, v, r] = [long * (0.35 + 0.3 * roll(k)), y0 + 1.45, 0.95 + 0.3 * roll(k + f)];
       holes.push(Array.from({ length: 11 }, (_, i) => { const a = (i / 11) * Math.PI * 2; const s = r * (0.72 + 0.5 * roll(seed + k + i * 3)); return [u + Math.cos(a) * s * 1.15, Math.min(y1 - 0.12, Math.max(y0 + 0.12, v + Math.sin(a) * s))]; }));
@@ -223,7 +227,7 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
         room: long / wide.length, floor: (sill + lintel) / 2 - y0, roof: y1 - (sill + lintel) / 2, seed: roll(seed + k * 11 + f * 5 + n) * 50 });
     }
     // Mørkere rett under vinduene og nederst, der vannet har rent.
-    sheet(wall, ring, holes, spot, { tint, depth: 0 });
+    sheet(wall, ring, holes, planted, { tint, depth: 0 });
     const deep = 0.3;
     if (f < 3) for (const hole of holes) rim(shot ? edge : concrete, THREE.ShapeUtils.isClockWise(hole.map(([u, v]) => new THREE.Vector2(u, v))) ? hole : [...hole].reverse(), spot, 0, deep, times(tint, 0.85));
     if (!whole) rim(edge, ring, spot, 0, deep, tint, (p, q) => Math.min(p[1], q[1]) > y0 + 0.05 && Math.abs(p[0] - q[0]) > 0.01 && Math.min(p[1], q[1]) < y1 - 0.01);
