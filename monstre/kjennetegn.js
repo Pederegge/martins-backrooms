@@ -18,15 +18,12 @@ const paint = (g, colour) => {
 };
 const matrix = (at, turn) => new THREE.Matrix4().compose(V(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), V(1, 1, 1));
 
-// Delene, som [knokkel, former]. wrist er hvor lang underarmen er, og langs armen er y.
+// Delene, som [knokkel, former, plassen på knokkelen, og leddet formene går over]. wrist er hvor lang underarmen er, og langs armen er y.
 const PARTS = {
-  // Stripene ligger litt skjevt over hverandre.
+  // Stripene ligger litt skjevt over hverandre, og bøyer seg med håndleddet.
   bo(wrist) {
-    const strip = (y, rx, rz, i) => paint(cylinder(1, 1, 0.030, 18, 1, true).scale(rx, 1, rz).rotateX(0.09 * (i % 2 ? 1 : -1)).rotateZ(0.07 * (i % 3 - 1)).translate(0, y, 0), ['#efe3c8', '#dccba7', '#e6d8b8'][i % 3]);
-    return ['L', 'R'].flatMap((side) => [
-      [`Underarm${side}`, [0, 1, 2, 3].map((i) => strip(wrist - 0.080 + i * 0.021, 0.093 - 0.001 * i, 0.091, i))],
-      [`Hånd${side}`, [0, 1, 2].map((i) => strip(0.004 + i * 0.020, 0.096, 0.100, i + 1))],
-    ]);
+    const strip = (i) => paint(cylinder(1.03, 1, 0.031, 18, 1, true).scale(0.095 + 0.003 * (i % 2), 1, 0.096 + 0.003 * (i % 2)).rotateX(0.10 * (i % 2 ? 1 : -1)).rotateZ(0.07 * (i % 3 - 1)).translate(0, wrist - 0.085 + i * 0.021, 0), i % 2 ? '#efe3c8' : '#bda57c');
+    return ['L', 'R'].map((side) => [`Underarm${side}`, [0, 1, 2, 3, 4, 5, 6].map(strip), null, { to: `Hånd${side}`, from: wrist - 0.03, full: wrist + 0.04 }]);
   },
   kiki(wrist, legs) {
     const ring = (colour, i, tilt) => paint(new THREE.TorusGeometry(0.057 - 0.002 * i, 0.0095, 6, 16).rotateX(Math.PI / 2).rotateZ(tilt).translate(0, wrist - 0.062 - i * 0.022, 0), colour);
@@ -71,13 +68,18 @@ function shape(ape, legs, { bones, boneInverses }) {
   const indexOf = (bone) => bones.findIndex((b) => b.name === bone);
   const home = (bone) => boneInverses[indexOf(bone)].clone().invert();
   const wrist = V().setFromMatrixPosition(home('UnderarmL')).distanceTo(V().setFromMatrixPosition(home('HåndL')));
-  const g = mergeGeometries(PARTS[ape](wrist, legs).flatMap(([bone, parts, seat]) => parts.map((part) => {
+  const g = mergeGeometries(PARTS[ape](wrist, legs).flatMap(([bone, parts, seat, joint]) => parts.map((part) => {
     if (seat) part.applyMatrix4(seat);
-    part.applyMatrix4(home(bone));
-    const { count } = part.attributes.position;
-    part.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(count * 4).map((_, i) => (i % 4 ? 0 : indexOf(bone))), 4));
-    part.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(count * 4).map((_, i) => (i % 4 ? 0 : 1)), 4));
-    return part;
+    const { position } = part.attributes;
+    const [index, weight] = [new Uint16Array(position.count * 4), new Float32Array(position.count * 4)];
+    for (let i = 0; i < position.count; i++) {
+      const over = joint ? THREE.MathUtils.smoothstep(position.getY(i), joint.from, joint.full) : 0;
+      index.set([indexOf(bone), joint ? indexOf(joint.to) : 0], i * 4);
+      weight.set([1 - over, over], i * 4);
+    }
+    part.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4));
+    part.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+    return part.applyMatrix4(home(bone));
   })));
   shapes.set(name, g);
   return g;

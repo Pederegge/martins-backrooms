@@ -15,7 +15,7 @@ export const FAKTER = {
     const b = act.beat?.() ?? act.time * 1.3;
     const up = smooth(act.time, 0, 0.4);
     const { heading } = this.chimp;
-    const hand = (s) => Object.assign(this.at(s * (0.2 - 0.3 * up), 0.24 + (s > 0 ? 0.08 : 0.03) * up, s > 0 ? 0.21 : 0.16), { way: V(-s * Math.cos(heading), 0.25, s * Math.sin(heading)).normalize() }); // fingrene peker innover
+    const hand = (s) => Object.assign(this.at(s * (0.2 - 0.25 * up), 0.24 + (s > 0 ? 0.14 : 0.07) * up, s > 0 ? 0.34 : 0.28), { way: V(-s * Math.cos(heading), 0.3, s * Math.sin(heading)).normalize() }); // fingrene peker innover, og armene ligger utenpå magen
     const nod = 0.5 + 0.5 * Math.cos(2 * Math.PI * b);
     return { look: eye, nod: V(0.15 * nod - 0.05, 0, 0), roll: 0.04 * Math.sin(Math.PI * b), mood: 'brave', hands: { L: hand(1), R: hand(-1) } };
   },
