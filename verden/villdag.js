@@ -31,7 +31,7 @@ import { Treetop } from './topp.js';
 import { TopPlay } from './toppleker.js';
 import { CampPlay } from './leirkos.js';
 import { Fort } from './villborg.js';
-import { RAFT, UP } from './turvei.js';
+import { RAFT, STRAW, TOYS, UP } from './turvei.js';
 import { TopLife } from './toppliv.js';
 import { FirstSteps } from './nykommer.js';
 import { TopGate } from './toppport.js';
@@ -102,10 +102,10 @@ export class Wilderness extends Secret {
     for (const t of [...bane.all]) if (t.toy) bane.plant(t, true); // og ingenting å gå på eller holde i der de står
   }
 
-  // Fra den første soppen etter lianen og til utkikken er det mest å tegne, og lekene står bak trærne. Der hviler de.
+  // Langs byggeplassen, og der dere spretter rundt kjempetreet, er det mest å tegne, og lekene står bak trærne. Der hviler de.
   toys() {
     const { bane: { scenery: { toys } }, story: { stop } } = this;
-    if (toys) toys.group.visible = stop <= RAFT + 1 || stop >= UP - 1;
+    if (toys) toys.group.visible = stop <= RAFT + 1 || (stop > STRAW && stop <= TOYS + 1) || stop >= UP - 1;
   }
 
   // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.

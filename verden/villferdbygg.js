@@ -7,6 +7,7 @@ import { PIECES, TREES, ground, roll, towerRoots } from './villmark.js';
 import { Terrain } from './terreng.js';
 import { CAPS, PLANK, STANDS, TOWER, VINES } from './villferd.js';
 
+const REACHES = 3.4; // lenger unna enn dette holder ikke treet dekket
 const BARK = [0.92, 0.87, 0.78];
 const DARK = [0.45, 0.36, 0.28];
 const V = (...a) => new THREE.Vector3(...a);
@@ -61,9 +62,10 @@ export function buildFerd(chunks) {
     const h = p.h0;
     for (const z of [p.z0 + 0.1, p.z1 - 0.1]) wood.box([cx, h - 0.22, z], [p.x1 - p.x0, 0.24, 0.2], { tint: DARK });
     for (const x of [p.x0 + 0.1, p.x1 - 0.1]) wood.box([x, h - 0.22, cz], [0.2, 0.24, p.z1 - p.z0], { tint: DARK });
-    if (p.poles) for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) pole(bark, [x, ground.at(x, z) - 0.3, z], [x, h - 0.2, z], 0.16, BARK, 7);
+    const near = p.nest && nearest(cx, cz);
+    // Er treet det hang i, borte, står dekket på stolper. Ellers går støttene fra treet tvers over stien.
+    if (p.poles || (near && Math.hypot(near.x - cx, near.z - cz) > REACHES)) for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) pole(bark, [x, ground.at(x, z) - 0.3, z], [x, h - 0.2, z], 0.16, BARK, 7);
     else if (p.nest) {
-      const near = nearest(cx, cz);
       for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) bark.rod([near.x, Math.max(h - 2.4, ground.at(near.x, near.z) + 0.2), near.z], [x, h - 0.25, z], 0.1, BARK, 5);
     }
     for (let k = 0; k < 4; k++) { const a = k * 1.571 + n; bush(green, [cx + Math.cos(a) * (p.x1 - p.x0) * 0.46, h - 0.7 - 0.4 * roll(n + k), cz + Math.sin(a) * (p.z1 - p.z0) * 0.46], 0.8, 4, n * 90 + k * 7 + 5000, 0.85); }

@@ -1,6 +1,7 @@
 // Starten av historien i den store jungelen: én tur sammen med vennene dine, fra stranda og helt opp på toppen av trærne.
 // Du løper mot den første soppen, og så spretter dere over lagunen, svinger dere i lianen og spretter videre rundt kjempetreet uten stopp.
 // Det er bare to ting du må gjøre selv: løpe til soppen og gripe lianen. Resten av veien bærer sprangene deg, så ingen kan gå feil.
+// På veien ser du de andre apene som bor her, og alt de finner på, se turliv.js.
 // Vennene er like foran og like bak deg i lufta. Blir du stående, venter de, roper, og Kiki kommer tilbake og henter deg.
 // Stedene og de lyseblå prikkene står i turvei.js, og det som skjer på toppen, i toppen.js.
 import * as THREE from 'three';
@@ -16,7 +17,8 @@ import { Summit } from './toppen.js';
 import { outside } from './vakter.js';
 import { chatter, readyVoices } from './venneprat.js';
 import { TourHelp } from './turhjelp.js';
-import { RAFT, SHORE, STATIONS, TOP, UP, Way, arch, heightIn, hop } from './turvei.js';
+import { Commons } from './turliv.js';
+import { HEARTH, RAFT, SHORE, STATIONS, STRAW, TOP, TOYS, UP, Way, YARD, arch, heightIn, hop } from './turvei.js';
 import { VINES } from './villferd.js';
 
 const [BO, KIKI, PIP] = [0, 1, 2];
@@ -36,6 +38,7 @@ const FELL = 1;               // sekunder du kan ligge i vannet før et sprett t
 const [ROOM, HEIGHT] = [1.7, 2.2]; // så langt fra hodet ditt holder vennene seg i lufta, bortover og oppover
 const HIGHEST = 7;            // høyere enn dette løftes du ikke i ett sprang
 const [ASTRAY, TURNS] = [0.7, 1.05]; // så langt bort må du se, og så mye snus du da, i radianer
+const SEES = 0.8;             // så mye drar det som skjer ved siden av veien, i blikket ditt på skjerm
 const STREAK = 0.05;          // så mye lysere blir lyden for hver sopp på rad
 const MAIN_END = { x: 56, z: 49 }; // brua til paviljongen begynner her
 const smooth = THREE.MathUtils.smoothstep;
@@ -50,6 +53,7 @@ export class Oasis {
     readyVoices(game);
     this.way = new Way(group);
     this.guide = new TourHelp(chapter);
+    this.commons = new Commons(chapter);
     this.butterfly = new Butterfly(game);
     this.company();
     this.mouse = (e) => { if (e.button === 0) this.clicks = e.type === 'mousedown'; }; // mange klikker for å gripe
@@ -107,6 +111,7 @@ export class Oasis {
     if (this.summit) this.summit.update(delta);
     else for (const m of this.mates) m.update(delta, game.head, this.lead(m));
     this.butterfly.update(delta);
+    this.commons.update(delta, this.stop);
     this.veil(delta);
   }
 
@@ -127,7 +132,7 @@ export class Oasis {
     if (stop === SHORE && time > 4.5 && !telling(this.game)) this.say('sprett');
     if (stop === 2) this.say('oasen');
     if (stop === RAFT && !this.flight && since > 0.2) this.say('sving');
-    if (stop === 7) this.say('pip');
+    for (const [at, name] of [[YARD, 'bygger'], [STRAW, 'ovelse'], [HEARTH, 'baalet'], [TOYS, 'lekene']]) if (stop === at) this.say(name);
   }
 
   say(name) {
@@ -272,8 +277,11 @@ export class Oasis {
     const next = STATIONS[stop + 1] ?? MAIN_END;
     const k = smooth(flight.t / flight.time, 0.4, 1);
     const [x, z] = [flight.to.x + (next.x - flight.to.x) * k, flight.to.z + (next.z - flight.to.z) * k];
+    const { see } = flight.to;
     if (Math.hypot(x - head.x, z - head.z) < 0.8) return;
-    const off = Math.atan2(-(x - head.x), -(z - head.z)) - Math.atan2(-forward.x, -forward.z);
+    const [a, b] = [Math.hypot(x - head.x, z - head.z), see ? Math.hypot(see.x - head.x, see.z - head.z) : 1];
+    const part = see ? SEES : 0; // litt mot det som skjer ved siden av
+    const off = Math.atan2(-((x - head.x) / a + (part * (see?.x - head.x || 0)) / b), -((z - head.z) / a + (part * (see?.z - head.z || 0)) / b)) - Math.atan2(-forward.x, -forward.z);
     game.turnBody(Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, delta * 2.4));
   }
 
@@ -444,6 +452,7 @@ export class Oasis {
     if (this.grabs) this.game.keys.delete('KeyV');
     this.hint.dispose();
     this.way.dispose();
+    this.commons.dispose();
     this.butterfly.dispose();
     if (this.flight) this.game.stuck = false;
     this.game.wordsAt = undefined;

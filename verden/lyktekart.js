@@ -9,7 +9,7 @@ export const DECK = 3.05;      // fra stammen og ut til kanten av gulvet
 export const WALL = 2.3;       // og til veggen
 export const HIGH = 1.75;      // så høy er veggen
 export const HATCH = [0.05, 1.35, 0.72]; // luka ved siden av stammen: fra barken, bredden, og halve lengden
-export const PAVILION = { x: 65.4, z: 76.4, r: 2.6, up: 0.3 };
+export const PAVILION = { x: 65.6, z: 88.6, r: 2.6, up: 0.3 };
 // Portene over stiene: stedet og hvilken vei de står på tvers.
 export const GATES = [{ x: 60.2, z: 81.1, turn: -1.107 }, { x: 97.5, z: 107, turn: 2.356 }, { x: 72.6, z: 67.2, turn: -0.464 }].map((g) => ({ ...g, wide: 2.4, tall: 4.6 }));
 
