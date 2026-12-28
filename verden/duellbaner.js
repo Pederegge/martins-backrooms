@@ -389,7 +389,13 @@ export async function build(which, { onward = false } = {}) {
     const [x, y] = farthest(g, new Set([...up.ramped, ...up.list.flatMap((l) => [...l.cells]), ...Object.values(g.pickups).flat().map((c) => cellIndex(c[0], c[1])), ...decks.flatMap((d) => [...d.ramps.map((r) => cellIndex(r[0], r[1])), ...Array.from({ length: d.w * d.h }, (_, i) => cellIndex(d.x + i % d.w, d.y + Math.floor(i / d.w)))])]));
     bane.things.push({ type: 'portal', x, y, turn: 2, colour: 'gronn', to: 'sandbox', ground: after(id), onward: true });
   }
-  const pickups = Object.entries(g.pickups).flatMap(([kind, list]) => list.map((c) => ({ kind, up: Boolean(c[2]), ...at(c) })));
+  // Minene og stinkfrukten ligger der noe av ammoen ellers kunne ligget, eller på plassene til gullnøtten der det er lite ammo.
+  const found = { ...g.pickups };
+  if (!found.mines && !g.own) {
+    const spare = found.ammo.length > 6 ? found.ammo.slice(-2) : g.golden.slice(0, 2);
+    Object.assign(found, { ammo: found.ammo.filter((c) => !spare.includes(c)), mines: spare.slice(0, 1), gas: spare.slice(1) });
+  }
+  const pickups = Object.entries(found).flatMap(([kind, list]) => list.map((c) => ({ kind, up: Boolean(c[2]), ...at(c) })));
   const lists = Object.fromEntries(['doors', 'golden', 'places'].map((name) => [name, g[name].map(at)]));
   const busy = [g.start, g.home, ...Object.values(g.pickups).flat(), ...g.doors, ...g.places, ...g.golden, ...decks.flatMap((d) => d.ramps), ...[...up.ramped, ...up.list.flatMap((l) => [...l.cells])].map((i) => [i % SIZE, Math.floor(i / SIZE)])];
   if (g.ship) {

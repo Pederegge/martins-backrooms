@@ -59,9 +59,11 @@ const THINGS = [
   { name: 'nett', build: () => throwable('nett') },
   { name: 'monsterspyd', build: () => throwable('spyd') },
   { name: 'nøttesprøyte', grip: PISTOL, ...plain(() => shape(whole)) },
+  { name: 'kokosmine', ...plain(() => shape((p) => SHAPES.mine(p))) },
+  { name: 'stinkfrukt', ...plain(() => shape((p) => SHAPES.stinker(p))) },
 ];
 const CODE = Object.fromEntries(THINGS.map(({ name }, i) => [name, i]));
-const THROWN = { nuts: 'kokosnøtt', pines: 'ananas', spears: 'kastespyd' };
+const THROWN = { nuts: 'kokosnøtt', pines: 'ananas', spears: 'kastespyd', mines: 'kokosmine', gas: 'stinkfrukt' };
 
 // Sverdet, med pynten fra butikken. Ditt eget har mange flere deler, men det er for tungt å tegne hos alle.
 function blade({ look, lit }) {

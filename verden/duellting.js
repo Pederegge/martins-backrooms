@@ -9,6 +9,7 @@ import { Pile } from './ruinlys.js';
 import * as style from './tavlestil.js';
 import { blank, write } from './teknikk.js';
 import { goldNut, nut } from './kokos.js';
+import { mine, stinker } from './miner.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
@@ -217,6 +218,9 @@ export const SHAPES = {
     p.add(new THREE.SphereGeometry(0.02, 8, 6), at.clone().multiply(M().makeTranslation(0, 0.18, 0)), [3.6, 1, 0.2]);
   },
   pines: (p) => { for (const [x, y, a] of [[-0.12, 0, 0.25], [0.12, 0.02, -0.25]]) SHAPES.pine(p, M().makeTranslation(x, y, 0).multiply(M().makeRotationZ(a)).multiply(M().makeScale(1.35, 1.35, 1.35))); },
+  mine, stinker,
+  mines: (p) => { for (const [x, y, z, a] of [[-0.13, -0.08, 0.03, 0.2], [0.13, -0.08, 0, -0.2], [0, 0.1, 0, 0.1]]) mine(p, M().makeTranslation(x, y, z).multiply(M().makeRotationX(0.5)).multiply(M().makeRotationZ(a))); },
+  gas: (p) => stinker(p, M().makeRotationZ(0.2).multiply(M().makeScale(1.9, 1.9, 1.9))),
   // Spydet: treskaft, bånd og en flat steinspiss. Det peker mot minus z.
   spear: (p, at) => {
     long(p, at, 0.62, -0.5, 0.014, [0.8, 0.5, 0.26]);
@@ -261,7 +265,7 @@ export const SHAPES = {
   gatling: (p) => { const g = new Pile(); whole(g); p.add(g.geometry().translate(0, -0.1, 0.35).rotateY(Math.PI / 2), M(), [1, 1, 1]); p.tint.splice(-g.tint.length, g.tint.length, ...g.tint); },
   gull: (p) => goldNut(p, M().makeScale(1.35, 1.35, 1.35), [1.35, 0.72, 0.07]),
 };
-const HALO = { gatling: [0.8, 0.5, 0.1], ild: [0.8, 0.25, 0.05], strom: [0.4, 0.2, 0.9], syre: [0.2, 0.7, 0.1], ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
+const HALO = { mines: [0.8, 0.12, 0.05], gas: [0.35, 0.7, 0.06], gatling: [0.8, 0.5, 0.1], ild: [0.8, 0.25, 0.05], strom: [0.4, 0.2, 0.9], syre: [0.2, 0.7, 0.1], ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
 // Høye ting må stå litt annerledes over gulvet enn de små.
 const STANDS = { hammer: [0.2, 0.62], sword: [0.36, 1.05], bow: [0.55, 0.9], spears: [0.62, 0.8], shield: [0.55, 1.05] };
 
@@ -494,6 +498,8 @@ function icon(pen, kind, x, y, colour) {
   const ball = (a, b, rx, ry = rx) => { pen.beginPath(); pen.ellipse(a, b, rx, ry, 0, 0, 7); pen.fill(); };
   if (kind === 'nuts') { ball(0, 3, 14); pen.globalCompositeOperation = 'destination-out'; for (const [a, b] of [[-5, 0], [5, 0], [0, 8]]) ball(a, b, 2.5); }
   if (kind === 'pines') { ball(0, 6, 11, 14); for (const a of [-9, 0, 9]) line([0, -7], [a, -18]); }
+  if (kind === 'mines') { pen.beginPath(); pen.arc(0, 8, 15, Math.PI, 0); pen.fill(); pen.fillRect(-19, 9, 38, 6); ball(0, -12, 4); }
+  if (kind === 'gas') { ball(0, 4, 10, 12); for (let i = 0; i < 9; i++) { const a = i * 0.698; line([9 * Math.sin(a), 4 + 11 * Math.cos(a)], [15 * Math.sin(a), 4 + 17 * Math.cos(a)]); } }
   if (kind === 'spears') { line([-13, 15], [8, -9]); pen.beginPath(); pen.moveTo(16, -18); pen.lineTo(12, -3); pen.lineTo(2, -12); pen.fill(); }
   if (kind === 'sword') { line([-5, 5], [15, -16]); line([-12, -3], [2, 12]); line([-8, 8], [-15, 16]); }
   if (kind === 'hammer') { pen.fillRect(-16, -17, 32, 15); line([0, 0], [0, 17]); }
