@@ -65,6 +65,8 @@ const SKIN = 0.12;    // og så langt fra muren blir den liggende
 const UP = new THREE.Vector3(0, 1, 0);
 const FALLS = 0.42;  // og så lenge bruker det på å velte
 const LIES = 1.2;    // før det begynner å synke ned i bakken
+const INSIDE = 2.2;  // så langt inne i gangen begynner den som kommer ut av en dør, i meter
+const COMING = 0.7;   // og så mye regnes den som nede til den er ute
 const FAR = 30; // lenger unna enn dette ser du det ikke
 const SMALL = { Pupiller: 14, Tenner: 22 }; // og så langt ser du det minste på det
 const turn = new THREE.Quaternion();
@@ -359,6 +361,33 @@ export class Monster {
     this.show();
   }
 
+  // Kommer gående ut av en dør i muren i stedet, se verden/porter.js. Til den er ute på sanden, er den som en som ennå ligger nede: ingen når den, og den når ingen.
+  enter(door) {
+    const out = this.girth + 0.3;
+    Object.assign(this.hunter, { x: door.x - door.out.x * out, z: door.z - door.out.z * out, turn: Math.atan2(-door.out.x, -door.out.z) });
+    this.entry = { out: door.out, left: out + INSIDE + 0.5 * this.kind.size };
+    this.sunk = COMING;
+    this.show();
+    return this.entry.left / this.stroll; // så lenge tar det
+  }
+
+  // Farten den går ut med, i meter i sekundet.
+  get stroll() { return this.kind.title ? 1.25 : 1.75; }
+
+  walkIn(delta, eye, look) {
+    const { entry, hunter, figure, stroll } = this;
+    this.time += delta;
+    entry.left -= stroll * delta;
+    hunter.speed = stroll;
+    if (entry.left <= 0) { this.entry = null; this.sunk = 0; }
+    this.show();
+    this.draw(eye, look);
+    const name = this.kind.title ? 'Gå' : 'Løp';
+    figure.play(name, { speed: stroll / (this.kind.stride ?? STRIDE)[name] / this.kind.size });
+    this.beat('tramp', 0.7);
+    this.pose(delta, eye);
+  }
+
   shape() {
     const { size, low = 1 } = this.kind;
     this.root.scale.set(size, size * low, size);
@@ -369,7 +398,7 @@ export class Monster {
     this.gather();
     this.slip.set(0, 0, 0);
     this.stall = this.hurt = this.opened = this.lean = 0;
-    this.tip = null;
+    this.tip = this.entry = null;
     this.weight.reset();
   }
 
@@ -405,9 +434,10 @@ export class Monster {
   show() {
     const { hunter, root } = this;
     this.keepOut();
-    const high = this.high - (this.kind.droop ?? 0) * this.lean - DEEP * this.sunk * (this.kind.own ? Math.max(1, this.kind.size) : 1);
+    const { entry } = this;
+    const high = this.high - (this.kind.droop ?? 0) * this.lean - DEEP * (entry ? 0 : this.sunk) * (this.kind.own ? Math.max(1, this.kind.size) : 1);
     root.position.set(hunter.x + this.slip.x + this.room.x, hunter.y + high, hunter.z + this.slip.z + this.room.z);
-    hunter.bane.fence?.(root.position, this.girth);
+    if (entry) { root.position.x += entry.out.x * entry.left; root.position.z += entry.out.z * entry.left; } else hunter.bane.fence?.(root.position, this.girth);
     root.rotation.set(0, hunter.turn, 0);
     this.ground();
     if (this.tip !== null && !this.limp && !this.kind.kneels) {
@@ -428,7 +458,7 @@ export class Monster {
     const { shadow, hunter } = this;
     const { x, z } = this.root.position;
     const { bane } = hunter;
-    const much = hunter.swimming || !this.figure.meshes[0]?.visible ? 0 : 1 - Math.min(1, this.sunk * 1.6);
+    const much = hunter.swimming || !this.figure.meshes[0]?.visible ? 0 : 1 - Math.min(1, (this.entry ? 0 : this.sunk) * 1.6);
     const wide = much > 0.05 ? 0.88 * this.kind.size * (0.6 + 0.4 * much) * (this.tip === null ? 1 : 1.35) : 0;
     const at = bane.groundAt?.(x, z) ?? 0;
     shadow.lay(x, Math.min(at, hunter.y + 0.02), z, wide, this.figure, bane.hills?.length ? (a, b) => bane.groundAt(a, b) : null);
@@ -485,6 +515,7 @@ export class Monster {
   // Svarer ja når det har tatt deg.
   hunt(delta, player, eye, look, night = 1) {
     this.hurt = Math.max(0, (this.hurt ?? 0) - delta * 5);
+    if (this.entry && this.root.visible) { this.walkIn(delta, eye, look); return false; }
     if (!this.root.visible || !this.dig(delta, night, eye, look)) return false;
     const { hunter, figure } = this;
     this.time += delta;

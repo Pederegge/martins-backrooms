@@ -1,139 +1,173 @@
-// De låste portene i leiren på øya, og nøklene til dem. Hver nøkkel åpner begge portene i den samme muren, så du kan velge vei gjennom.
+// Dørene i muren rundt arenaen. Vaktene og de andre levende kommer ut av dem, og de som ligger i sanden, kommer opp av den som før, se muster i jaktspill.js.
+// Fem av dem er små, og én er stor. Den er til bossene. Bak hver dør er det en gang inn i mørket, og foran den et gitter som heises opp.
+// Muren er ett stykke uten hull. Derfor tegnes den først, så viskes den ut i åpningen, og så tegnes gangen og den som kommer.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { spike } from './leir.js';
-import { Pile } from './ruinlys.js';
 
-const NEAR = 1.9;               // så nær porten må du være før nøkkelen går i låsen
-const [IN, TURNS, SWINGS] = [0.3, 0.85, 1.1]; // sekunder til nøkkelen er inne i låsen, til den er vridd om, og så lenge porten går opp
-const WIDE_OPEN = 1.75;         // radianer
-const OUTER = 0.26;             // så langt fra låsen begynner nøkkelen, i meter
-const [SEEN, CLOSE] = [34, 15]; // lenger unna tegnes de ikke, og låsene bare når du er nær
-const [LOCKED, DARK, ALARM] = [[0.5, 0.13, 0.06], [0, 0, 0], [1.3, 0.1, 0.05]]; // lampa på stolpen. Den slukner når porten er åpen
+const [BIG, SMALL] = [{ half: 1.5, high: 2.6 }, { half: 0.82, high: 2.3 }]; // halve bredden og høyden på åpningen, i meter
+// Hvor de er, som en åttedel av en runde fra sør. Ingen i sør, der du kommer inn, og ingen i nord, der maskinen til Pip kommer opp.
+const PLACES = [[5, BIG], [3, SMALL], [2, SMALL], [6, SMALL], [1, SMALL], [7, SMALL]];
+const ARCH = 0.45;              // så høy er buen øverst
+const EDGE = 0.34;              // bredden på karmen
+const [FRONT, BACK] = [0.2, 0.06]; // så langt stikker den ut av muren, og inn i den
+const DEEP = 5.5;               // lengden på gangen
+const GATE = 0.3;               // så langt inne henger gitteret
+const [LIFTS, DROPS] = [0.8, 1.3]; // sekunder opp og ned
+const CLOSE = 5;                // er du nærmere enn dette, kommer det ingen derfra
+const AHEAD = 0.9;              // så langt til siden regnes som foran deg, i radianer
+const RINGS = 8;
 
-// En stor nøkkel i slitt messing. material er det den er laget av.
-export function bigKey(material) {
-  const parts = [
-    new THREE.TorusGeometry(0.075, 0.021, 10, 26).translate(0, 0.17, 0),
-    new THREE.CylinderGeometry(0.019, 0.019, 0.3, 12).translate(0, -0.05, 0),
-    new THREE.CylinderGeometry(0.031, 0.031, 0.03, 14).translate(0, 0.08, 0),
-    new THREE.BoxGeometry(0.085, 0.034, 0.022).translate(0.05, -0.18, 0),
-    new THREE.BoxGeometry(0.06, 0.03, 0.022).translate(0.038, -0.125, 0),
-  ];
-  return new THREE.Mesh(look.join(parts), material);
+const V = (...a) => new THREE.Vector3(...a);
+
+// Omrisset av åpningen, fra gulvet på den ene siden og over til den andre. more er hvor mye større det skal være.
+function outline({ half, high }, more = 0) {
+  const [w, h] = [half + more, high + more];
+  const points = [[w, 0]];
+  for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; points.push([w * Math.cos(a), h - ARCH + ARCH * Math.sin(a)]); }
+  points.push([-w, 0]);
+  return points;
+}
+const shapeOf = (points) => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+const indexed = (g) => { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); return g; };
+// uv sier hvilken dør det hører til, og hvor langt inne det er.
+const tag = (g, door) => { const { position: p, uv } = g.attributes; for (let i = 0; i < p.count; i++) uv.setXY(i, door, Math.max(0, -p.getZ(i))); return g; };
+
+// Karmen av stein, med sokler, kapiteler og en sluttstein. Den ser mot midten av arenaen, langs z.
+function frame(size) {
+  const { half, high } = size;
+  const outer = shapeOf([[half + EDGE, 0], [half + EDGE, high - ARCH * 0.4], ...outline(size, EDGE).slice(2, -2), [-half - EDGE, high - ARCH * 0.4], [-half - EDGE, 0], ...outline(size).reverse()]);
+  const parts = [new THREE.ExtrudeGeometry(outer, { depth: FRONT + BACK, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, -BACK)];
+  for (const s of [-1, 1]) {
+    parts.push(new THREE.BoxGeometry(EDGE + 0.14, 0.34, FRONT + 0.14).translate(s * (half + EDGE / 2), 0.17, FRONT / 2 + 0.04));
+    parts.push(new THREE.BoxGeometry(EDGE + 0.12, 0.14, FRONT + 0.12).translate(s * (half + EDGE / 2), high - ARCH - 0.02, FRONT / 2 + 0.04));
+  }
+  parts.push(new THREE.BoxGeometry(0.34, EDGE + 0.16, FRONT + 0.14).translate(0, high + EDGE / 2, FRONT / 2 + 0.04));
+  return parts.map(indexed);
 }
 
-// Én mur med to porter. line er { z, gaps, high }.
-export class Gates {
-  constructor(game, group, iron, ground, line) {
-    Object.assign(this, { game, z: line.z, open: false, time: 0, free: false, pulse: 0, leaves: [], keys: [], moving: new THREE.Group() });
-    this.group = new THREE.Group();
-    group.add(this.group);
-    const brass = look.prop('#b58a3a', { light: [0.8, 0.74, 0.6], shine: 0.7 });
-    const [lamps, bulbs, locks, holes] = [[], [], [], []];
-    this.walls = line.gaps.map(([a, b]) => {
-      const y = Math.min(ground(a, line.z), ground(b, line.z), ground((a + b) / 2, line.z));
-      for (const s of [1, -1]) this.leaves.push(this.leaf(iron, s, s > 0 ? a : b, y, (b - a) / 2, line.high));
-      const middle = (a + b) / 2;
-      // Låsen henger midt på, på den siden du kommer fra.
-      const lock = [middle, y + 0.95, line.z + 0.12];
-      locks.push(new THREE.BoxGeometry(0.22, 0.24, 0.09).translate(...lock), new THREE.TorusGeometry(0.075, 0.018, 8, 18, Math.PI).translate(lock[0], lock[1] + 0.12, lock[2]));
-      holes.push(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 14).rotateX(Math.PI / 2).translate(lock[0], lock[1] + 0.02, lock[2] + 0.046), new THREE.BoxGeometry(0.026, 0.075, 0.01).translate(lock[0], lock[1] - 0.03, lock[2] + 0.046));
-      const key = bigKey(brass);
-      key.rotation.x = Math.PI / 2; // ringen er mot deg, og skjegget går inn i låsen
-      key.position.set(lock[0], lock[1], lock[2]);
-      key.visible = false;
-      this.keys.push(key);
-      this.group.add(key);
-      const bulb = [a - 0.1, y + line.high + 0.32, line.z];
-      bulbs.push(new THREE.SphereGeometry(0.075, 12, 8).translate(...bulb));
-      lamps.push({ place: [...bulb, 0], size: [1.9, 1.9], tint: [...LOCKED, 0] });
-      return Object.assign([a, line.z, b, line.z, y + line.high], { gate: this, sealed: true });
+// Gangen innover: gulv, vegger og tak i ringer, og mørket innerst.
+function tunnel(size) {
+  const around = outline(size, 0.04);
+  const closed = [...around, around[0]];
+  const [position, normal, uv, index] = [[], [], [], []];
+  for (let k = 0; k <= RINGS; k++) for (const [x, y] of closed) { position.push(x, y + 0.004, -DEEP * (k / RINGS) ** 1.4); normal.push(0, 1, 0); uv.push(0, 0); }
+  const n = closed.length;
+  for (let k = 0; k < RINGS; k++) for (let i = 0; i < n - 1; i++) { const a = k * n + i; index.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, wide] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, wide));
+  g.setIndex(index);
+  return [g, new THREE.ShapeGeometry(shapeOf(around)).translate(0, 0, -DEEP)];
+}
+
+// Gitteret, med spisser nederst.
+function bars({ half, high }) {
+  const parts = [];
+  const n = Math.round((2 * half) / 0.27);
+  for (let i = 0; i <= n; i++) {
+    const x = -half + (2 * half * i) / n;
+    parts.push(new THREE.BoxGeometry(0.055, high - 0.12, 0.055).translate(x, high / 2 + 0.06, -GATE), new THREE.ConeGeometry(0.04, 0.12, 4).rotateX(Math.PI).translate(x, 0.06, -GATE));
+  }
+  for (let y = 0.4; y < high; y += 0.5) parts.push(new THREE.BoxGeometry(2 * half, 0.07, 0.04).translate(0, y, -GATE));
+  return parts;
+}
+
+// Åpningen i muren. Den skriver over det muren har tegnet, så alt bak den synes.
+const hole = () => new THREE.ShaderMaterial({
+  depthFunc: THREE.AlwaysDepth,
+  vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }',
+  fragmentShader: 'void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); }',
+});
+
+// Gangen og gitteret. Når døra går opp, tennes det en fakkel der inne, så du ser hvor den neste kommer fra.
+const inside = (uOpen, iron) => new THREE.ShaderMaterial({
+  uniforms: { ...look.shared, uOpen }, side: iron ? THREE.FrontSide : THREE.DoubleSide, defines: { DOORS: PLACES.length, ...(iron && { IRON: '' }) },
+  vertexShader: /* glsl */`
+    uniform float uOpen[DOORS];
+    varying vec3 vWorld, vN; varying float vDeep, vOpen;
+    void main() {
+      vOpen = uOpen[int(uv.x + 0.5)]; vDeep = uv.y; vWorld = position; vN = normal;
+      vec3 p = position;
+      #ifdef IRON
+        p.y += vOpen * 2.6;
+      #endif
+      gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+    }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D uNoise;
+    varying vec3 vWorld, vN; varying float vDeep, vOpen;
+    ${look.FINISH}
+    void main() {
+      float grit = texture2D(uNoise, vec2(vWorld.x + vWorld.z, vWorld.y) * 0.5).r * 0.6 + texture2D(uNoise, vec2(vWorld.x - vWorld.z, vWorld.y) * 1.7).g * 0.4;
+      float flame = 0.9 + 0.1 * sin(uTime * 9.0) * sin(uTime * 5.3 + 1.0);
+      #ifdef IRON
+        vec3 view = normalize(cameraPosition - vWorld);
+        float rim = pow(1.0 - abs(dot(normalize(vN), view)), 2.0);
+        vec3 c = vec3(0.075, 0.06, 0.05) * (0.5 + 1.2 * grit) + vec3(0.16, 0.09, 0.045) * rim * grit;
+      #else
+        float torch = exp(-pow((vDeep - 2.0) / 1.5, 2.0)) * (0.12 + 0.88 * vOpen) * flame;
+        vec3 c = vec3(0.34, 0.26, 0.18) * (0.35 + 1.1 * grit) * (0.34 * exp(-vDeep * 1.3) + vec3(1.15, 0.52, 0.2) * torch * smoothstep(2.9, 0.6, abs(vWorld.y - 1.5) + 0.6));
+        c *= smoothstep(${DEEP.toFixed(1)}, 3.2, vDeep);
+      #endif
+      c = mix(c, uFogColour * 0.05, fogAmount(distance(vWorld, cameraPosition)));
+      gl_FragColor = vec4(finish(c), 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+
+export class Doors {
+  // middle er midten av arenaen, og flat og slant er hvor langt det er fra den til de rette og de skrå sidene.
+  constructor(middle, flat, slant) {
+    this.uOpen = { value: PLACES.map(() => 0) };
+    this.list = PLACES.map(([eighth, size], i) => {
+      const way = eighth * Math.PI / 4;
+      const [s, c] = [Math.sin(way), Math.cos(way)];
+      const far = eighth % 2 ? slant : flat;
+      return { i, size, big: size === BIG, x: middle + far * s, z: middle + far * c, out: { x: s, z: c }, wait: 0, open: 0 };
     });
-    this.bulbs = new THREE.Mesh(look.join(bulbs), new THREE.MeshBasicMaterial({ fog: false }));
-    this.locks = new THREE.Mesh(look.join(locks), brass);
-    this.holes = new THREE.Mesh(look.join(holes), new THREE.MeshBasicMaterial({ color: '#070504' }));
-    this.locks.add(this.holes);
-    this.group.add(this.bulbs, this.locks);
-    // Portene er i ett når de står stille, stengt eller åpne. Hver del for seg tegnes bare mens de går opp.
-    this.still = [0, 1].map((t) => { this.swing(t); const all = new Pile(); all.swallow(this.moving); const mesh = all.mesh(iron); this.group.add(mesh); return mesh; });
-    this.group.add(this.moving);
-    this.swing(0);
-    this.show(0);
-    this.glow = look.billboards(lamps, look.halo());
-    this.glow.renderOrder = 5;
-    this.group.add(this.glow);
-    this.goals = line.gaps.map(([a, b]) => new THREE.Vector3((a + b) / 2, ground((a + b) / 2, line.z) + 0.95, line.z + 1));
-    this.paint(LOCKED);
-  }
-
-  // En halv port av bølgeblikk på en ramme av rør. s er veien den strekker seg fra hengslene.
-  leaf(iron, s, x, y, wide, high) {
-    const pile = new Pile();
-    const [rust, dull] = [[1.5, 1.0, 0.7], [1.75, 1.7, 1.6]];
-    const w = wide - 0.03;
-    const many = Math.round(w / 0.16);
-    for (let i = 0; i < many; i++) pile.box([s * (i + 0.5) * (w / many), high / 2, i % 2 ? 0.012 : -0.012], [w / many + 0.004, high - 0.12, 0.03], { tint: dull.map((c) => c * (i % 2 ? 1 : 0.78)), scale: 0.5 });
-    for (const h of [0.1, high * 0.52, high - 0.06]) for (const d of [-0.05, 0.05]) pile.rod([0, h, d], [s * w, h, d], 0.028, rust, 6);
-    for (let i = 0; i < many; i += 2) { const x = s * (i + 0.5) * (w / many); spike(pile, [x, high - 0.08, 0], [x, high + 0.3, 0], 0.034, rust); } // pigger på toppen
-    for (const d of [-0.05, 0.05]) { pile.rod([s * 0.04, 0.02, d], [s * 0.04, high, d], 0.034, rust, 6); pile.rod([s * (w - 0.03), 0.02, d], [s * (w - 0.03), high, d], 0.03, rust, 6); pile.rod([s * 0.06, 0.14, d], [s * (w - 0.05), high * 0.5, d], 0.02, rust, 5); }
-    const hinge = new THREE.Group();
-    hinge.position.set(x, y, this.z);
-    hinge.add(pile.mesh(iron));
-    this.moving.add(hinge);
-    return { hinge, s };
-  }
-
-  // t er 0 når portene er stengt og 1 når de er åpne.
-  swing(t) { for (const { hinge, s } of this.leaves) hinge.rotation.y = s * WIDE_OPEN * t; this.moving.updateMatrixWorld(true); }
-
-  show(t) { this.still[0].visible = t <= 0; this.still[1].visible = t >= 1; this.moving.visible = t > 0 && t < 1; }
-
-  paint(rgb) {
-    const { tint } = this.glow.geometry.attributes;
-    for (let i = 0; i < tint.count; i++) tint.setXYZW(i, ...rgb, 0);
-    this.bulbs.material.color.setRGB(...rgb.map((c) => Math.min(1, c * 1.6 + 0.05)));
-    tint.needsUpdate = true;
-  }
-
-  // Står du foran en av portene?
-  near(head) { return this.goals.some((g) => Math.abs(head.x - g.x) < NEAR && Math.abs(head.z - this.z) < NEAR); }
-
-  // key er sant når det er du som låser opp. Når alarmen går, slår alle opp av seg selv.
-  unlock(key = true) {
-    if (this.open) return;
-    this.open = true;
-    this.time = key ? 0 : TURNS;
-    const { head, sound } = this.game;
-    const [at] = [...this.goals].sort((a, b) => Math.abs(a.x - head.x) - Math.abs(b.x - head.x));
-    if (!key) return;
-    for (const k of this.keys) k.visible = true;
-    sound.from('kjetting', [at.x, at.y, this.z], { level: 1, rate: 1.3, reach: 4 });
-  }
-
-  // Svarer ja akkurat når det går an å gå gjennom. alarm er sant når alle lampene skal blinke rødt.
-  update(delta, alarm) {
-    const far = Math.abs(this.game.head.z - this.z);
-    this.group.visible = far < SEEN;
-    this.locks.visible = far < CLOSE && !(this.open && this.time >= TURNS);
-    // Litt over ett blink i sekundet.
-    this.pulse = alarm ? this.pulse + delta : 0;
-    const state = alarm ? 1 + Math.floor(this.pulse * 2.4) % 2 : this.open ? 3 : 0;
-    if (state !== this.shown) { this.shown = state; this.paint([LOCKED, ALARM, ALARM.map((c) => c * 0.12), DARK][state]); }
-    if (!this.open || this.time > TURNS + SWINGS) return false;
-    const before = this.time;
-    this.time += delta;
-    for (const key of this.keys) {
-      key.position.z = this.z + 0.12 + 0.2 + OUTER * (1 - THREE.MathUtils.smoothstep(this.time, 0, IN));
-      key.rotation.y = THREE.MathUtils.smoothstep(this.time, IN, TURNS - 0.1) * Math.PI / 2;
-      key.visible = key.visible && this.time < TURNS;
+    const [stone, dark, iron, gaps] = [[], [], [], []];
+    for (const { i, size, x, z, out } of this.list) {
+      const put = (list, all) => { for (const g of all) list.push(tag(g, i).applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(-out.x, -out.z)).setPosition(x, 0, z))); };
+      put(stone, frame(size));
+      put(dark, tunnel(size));
+      put(iron, bars(size));
+      put(gaps, [new THREE.ShapeGeometry(shapeOf(outline(size, 0.04)))]);
     }
-    if (before <= TURNS && this.time > TURNS) for (const g of this.goals) this.game.sound.from('porttung', [g.x, g.y, this.z], { level: 0.9, rate: 1.5, reach: 5 });
-    const t = THREE.MathUtils.smoothstep(this.time, TURNS, TURNS + SWINGS);
-    this.swing(t);
-    this.show(t);
-    if (this.free || t < 0.35) return false;
-    this.free = true;
-    return true;
+    this.frames = new THREE.Mesh(look.join(stone), look.prop('#8d7a5c', { light: [0.42, 0.3, 0.2], shine: 0.1 }));
+    this.gap = new THREE.Mesh(look.join(gaps), hole());
+    this.gap.renderOrder = -1;                  // rett etter muren, og før alt annet
+    this.halls = new THREE.Mesh(look.join(dark), inside(this.uOpen, false));
+    this.gates = new THREE.Mesh(look.join(iron), inside(this.uOpen, true));
+    this.gates.frustumCulled = false;
+    this.meshes = [this.frames, this.gap, this.halls, this.gates];
+  }
+
+  // Døra den neste kommer ut av. Den er foran deg når det går, og aldri like ved deg. big er til dem som ikke får plass i de små.
+  pick({ x, z }, forward, big) {
+    const flat = Math.hypot(forward.x, forward.z) || 1;
+    const off = (d) => {
+      const [dx, dz] = [d.x - x, d.z - z];
+      return Math.acos(THREE.MathUtils.clamp((dx * forward.x + dz * forward.z) / (Math.hypot(dx, dz) * flat || 1), -1, 1));
+    };
+    const free = this.list.filter((d) => d.big === big && !(d.wait > 0) && Math.hypot(d.x - x, d.z - z) > CLOSE).sort((a, b) => off(a) - off(b));
+    const ahead = free.filter((d) => off(d) < AHEAD);
+    return ahead.length ? ahead[Math.floor(Math.random() * ahead.length)] : free[0] ?? null;
+  }
+
+  // Heiser gitteret og holder det oppe så lenge.
+  lift(door, seconds, sound) {
+    door.wait = seconds;
+    const at = [door.x, door.big ? 1.8 : 1.4, door.z];
+    sound?.from('kjetting', at, { level: door.big ? 2 : 1.4, rate: door.big ? 0.75 : 1, reach: door.big ? 12 : 8 });
+    sound?.from('knirk', at, { level: door.big ? 1.6 : 1, rate: door.big ? 0.5 : 0.8, reach: 9 });
+  }
+
+  // whole er sant så lenge muren står. Når den ryker, er det ingen ganger bak den.
+  update(delta, whole) {
+    for (const d of this.list) {
+      d.wait -= delta;
+      d.open = THREE.MathUtils.clamp(d.open + (d.wait > 0 ? delta / LIFTS : -delta / DROPS), 0, 1);
+      this.uOpen.value[d.i] = d.open * d.open * (3 - 2 * d.open);
+    }
+    for (const m of this.meshes) m.visible = whole;
   }
 }

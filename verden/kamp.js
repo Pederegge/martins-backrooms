@@ -42,7 +42,7 @@ const LULL = 7;       // sekunder fra det er tomt til en kommer selv om du ikke 
 const ALARM = 0.6;    // så sterkt lyser alarmen da
 const RISEN = 4.5;    // så lenge har du bøddelen for deg selv, før vaktene som holdt Bo, kommer seg på beina
 const LANDS = [[-1.7, -1.1], [1.7, -0.9], [-0.7, -2.6], [1, -2.9]]; // der vennene havner når dere kastes ned, målt fra deg
-const REST = 7;       // sekunder mellom delen er tatt og neste bølge
+const REST = 3.5;     // sekunder mellom delen er tatt og neste bølge
 const NUDGE = 14;    // sekunder før du får et hint til
 const [LINGERS, DRIFTS] = [20, 1.4]; // så lenge ligger delen og venter. Så kommer den til deg, i meter i sekundet, for kampen går ikke videre uten
 const [BREATH, MARVEL] = [2.4, 4]; // sekunder fra den siste er slått til filmen, og til reisen prøves igjen hvis den ikke gikk
@@ -100,8 +100,9 @@ export class Fight {
     const { arena } = quest.game.world;
     arena?.illusion.mend();
     quest.game.world.setAlarm(false);
-    // Bøddelen er med i den siste kampen også, så kroppen hans må være hentet når du fortsetter midt i.
-    if (arena && !this.headsman) quest.game.recruit?.('boddel').then((learn) => { if (!this.gone) learn(); }).catch((error) => { console.error(error); });
+    if (arena && !this.headsman && !wave) quest.game.recruit?.('boddel').then((learn) => { if (!this.gone) learn(); }).catch((error) => { console.error(error); });
+    // Romvesenet er med i den siste kampen. Kroppen hentes nå, og bygges i den første pausen, så det ikke rykker mens du slåss.
+    if (arena) quest.game.recruit?.('romvesen').then((learn) => { if (wave) { if (!this.gone) learn(); } else this.learn = learn; }).catch((error) => { console.error(error); });
   }
 
   async whistle({ x, z }) {
@@ -387,6 +388,7 @@ export class Fight {
   }
 
   rest(seconds) {
+    if (this.wave) { this.learn?.(); this.learn = null; }
     this.state = 'pause';
     this.wait = seconds;
     this.cheer(4);
