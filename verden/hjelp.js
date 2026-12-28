@@ -100,7 +100,7 @@ export class Help {
       return cells.length ? cells.map((i) => i.home) : quest.pod ? [quest.beside(quest.pod.position).setY(1)] : [];
     }
     if (dive) {
-      if (quest.unlocked || dive.waking > 0) return [new THREE.Vector3(dive.gate.at[0], WELL, dive.gate.at[1])];
+      if (quest.unlocked) return [new THREE.Vector3(dive.gate.at[0], WELL, dive.gate.at[1])];
       return dive.next ? [dive.next.home] : [];
     }
     if (quest.table) {
@@ -155,10 +155,10 @@ export class Help {
     const scared = hunted && !fled && !flees && (!guides || this.barred());
     if (hunted && guides && !this.known && !this.left && goals.length && !quest.seized?.leads) this.still = Infinity;
     if (gasping && !this.left) this.still = Infinity;
-    if (quest.dive?.waking > 0 && !this.woke) { this.woke = true; this.still = Infinity; } // porten våkner, og du skal dit
+    if (quest.dive?.ready && !this.woke) { this.woke = true; this.still = Infinity; } // porten er åpen, og du skal dit
     const lost = this.lost(delta) && !this.left && goals.length > 0;
     if (lost) this.still = Infinity;
-    const urgent = Boolean(quest.dive && (quest.dive.waking > 0 || quest.unlocked));
+    const urgent = Boolean(quest.dive && quest.unlocked);
     const always = urgent || (quest.needs && !this.known) ? ABOARD : 0; // her er Mango nesten aldri borte
     const waits = always || (this.known ? (game.mate?.struggling ? KNOWN_HARD : KNOWN) : (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? Math.max(HARD, (LOOKS[quest.bane.key] ?? 0) * (game.mate?.struggling ? 0.4 : 1)) : LOOKS[quest.bane.key] ?? STUCK));
     if (quest.lives < this.lives && !this.known) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen

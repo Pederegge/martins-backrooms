@@ -1,109 +1,242 @@
-// Porten i vannet åpner seg langt borte. Så ser du deg selv fra siden: en liten ape som svømmer alt den kan, og det svære dyret rett bak.
-// Kameraet er så langt unna at begge er med. Etterpå er du tilbake der du var, og dyret er like langt unna som før.
+// De to filmene i havet, sett utenfra. Først dyret som har den siste perlen og blir sint. Og når du har tatt perlen:
+// porten åpner seg, dyret våkner, og du svømmer rett mot kameraet med det like bak deg.
+// Etter den siste filmen er du vendt mot porten, med dyret bak deg, så du vet hvor du skal.
 import * as THREE from 'three';
 import { CELL, SEA } from './bane.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 
 const BLUE = evenLight([0.26, 0.4, 0.48], [0.4, 0.6, 0.68], [0.1, 0.2, 0.22]);
-const [OPENS, SIDE, SWIMS] = [0.9, 10.5, 2.6];   // når porten åpner seg, hvor langt unna du ser flukten fra, og meter i sekundet
-const [SNOUT, BEHIND, GAINS] = [1.9, 2.9, 0.12];  // fra halsen til munnen i forhold til størrelsen, så langt bak deg er munnen, og så mye tar den igjen i sekundet
+const SNOUT = 1.9;                    // fra halsen til munnen i forhold til størrelsen
+const SWIMS = 2.1;                    // meter i sekundet mot kameraet
+const FLIGHT = [30, 46];              // så langt fra porten begynner du flukten, i meter
 const V = (...a) => new THREE.Vector3(...a);
-const smooth = THREE.MathUtils.smoothstep;
+const { smoothstep: smooth, lerp: mix } = THREE.MathUtils;
 
-const shots = (dive) => [
-  { long: 3.8, go(f) {
+// En rett vei gjennom åpent vann der du er. Dyret er stort, så den går dit det er færrest steiner.
+// at0(fram, ut) er et sted på veien, målt fra deg.
+function lane(f) {
+  const { bane, head } = f.game;
+  const { x, z } = f.start;
+  const low = f.deep = Math.max(-SEA + 3.2, Math.min(-5, head.y));
+  const inside = (px, pz) => bane.isInside(px, pz);
+  const hits = (px, pz, r) => Boolean(bane.massive?.touches(px, low + 0.5, pz, r));
+  const best = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).map((way) => {
+    const [sx, sz] = [Math.sin(way), Math.cos(way)];
+    let score = 0;
+    for (let k = -16; k <= 9; k++) {
+      const [px, pz] = [x + sx * k, z + sz * k];
+      if (k > -7 && !inside(px, pz)) score -= 3;
+      if (hits(px, pz, k < 6 ? 1.7 : 1)) score -= k > -7 ? 4 : 1;
+    }
+    return { way, score };
+  }).reduce((p, q) => (q.score > p.score ? q : p));
+  const way = f.heading = best.way;
+  f.at0 = (along, out = 0) => ({ x: x + Math.sin(way) * along + Math.cos(way) * out, z: z + Math.cos(way) * along - Math.sin(way) * out });
+}
+
+// Under vann, også når du lå i overflaten da filmen begynte. clears er det som ellers står i veien for bildet.
+export function submerge(f, ...clears) {
+  f.game.water.under = true;
+  f.hidden = [];
+  f.game.world.group.traverse((o) => { if (clears.includes(o.name) && o.visible) f.hidden.push(o); });
+  for (const o of f.hidden) o.visible = false;
+}
+
+export function emerge(f) { for (const o of f.hidden ?? []) o.visible = true; f.hidden = []; }
+
+// Filmen låner dyret. Alt settes tilbake når filmen er over.
+function borrow(f) {
+  const { eel } = f.game;
+  if (!eel?.big || f.beast) return;
+  const { turn, tilt, gape, state, woken, mad, lit } = eel;
+  f.beast = { at: eel.at.clone(), track: eel.track.map((p) => p.clone()), rest: { turn, tilt, gape, state, woken, mad, lit } };
+}
+
+function giveBack(f) {
+  const { eel } = f.game;
+  if (!f.beast) return;
+  eel.at.copy(f.beast.at);
+  Object.assign(eel, f.beast.rest, { track: f.beast.track });
+  eel.lay();
+  eel.paint(0);
+  f.beast = null;
+}
+
+// Munnen er i { x, z }, og kroppen ligger rett bak. look er hvor langt hodet er snudd, i radianer.
+function beast(f, delta, mouth, { y = f.deep, turn = f.heading, look = 0, tilt = 0, gape = 0, woken = 0, mad = 0, wave = 2.4 }) {
+  if (!f.beast) return;
+  const { eel } = f.game;
+  const far = SNOUT * eel.kind.size;
+  eel.at.set(mouth.x - Math.sin(turn) * far, y, mouth.z - Math.cos(turn) * far);
+  Object.assign(eel, { turn, tilt });
+  eel.straight();
+  Object.assign(eel, { turn: turn + look, gape, woken, mad });
+  eel.time += delta;
+  eel.wave += delta * wave;
+  eel.lay();
+  eel.mad = 0.35 * mad; // øynene er røde, men huden skal synes
+  eel.paint(delta);
+  eel.figure.uniforms.uAura.value.set(0.012 + 0.03 * mad, 0.034, 0.042);
+  for (const { mesh } of eel.fine) if (!mesh.userData.gone) mesh.visible = true;
+  eel.root.visible = true;
+  eel.figure.update(0, f.game.head);
+}
+
+const roar = (f, loud = 1.3, pitch = 0.5) => { f.game.eel?.voice?.once?.('dyp', loud, undefined, pitch); f.game.shudder?.(0.8, 900); };
+
+// --- Dyret som har den siste perlen ---
+
+const ANGRY = [
+  // Et lys i mørket. Så ser du hva det henger på.
+  { long: 4.6, go(f) {
+    lane(f);
+    submerge(f, 'maneter', 'sverm');
+    borrow(f);
+    const eye = f.at0(6.5, 3.4);
+    f.stand(eye.x, eye.z, f.at0(-2), 0);
+    f.raise(f.deep + 0.2);
+  }, play(f, t, delta) {
+    beast(f, delta, f.at0(mix(-6.5, -2.4, smooth(t, 0, 4.4))), { look: 0.1 * Math.sin(t * 0.8), gape: 0.08 });
+    if (f.at(1)) f.think('It has the last pearl!', 2.8);
+  }, end: emerge },
+  // Den ser deg.
+  { long: 4.4, go(f) {
+    submerge(f, 'maneter', 'sverm');
+    const eye = f.at0(5.6, 0.7);
+    f.stand(eye.x, eye.z, f.at0(-3), 0);
+    f.raise(f.deep - 0.1);
+  }, play(f, t, delta) {
+    const angry = smooth(t, 0.9, 1.7);
+    beast(f, delta, f.at0(mix(-3.4, -1.6, smooth(t, 0.8, 4.2))), { look: 0.5 * (1 - smooth(t, 0.2, 1)), gape: 0.05 + 0.95 * angry * (0.8 + 0.2 * Math.sin(t * 5)), woken: angry, mad: angry, wave: 2 + 4 * angry });
+    if (f.at(1)) roar(f, 1.5);
+    if (f.at(1.7)) f.think('It is angry!\nGrab the pearl!', 2.4);
+  }, end(f) { emerge(f); giveBack(f); } },
+];
+
+export class AngryFilm extends Cuts {
+  constructor(game, done) { super(game, ANGRY, done, { clear: true }); }
+
+  get mood() { return { tension: 0.8, hunted: false }; }
+
+  dispose() { super.dispose(); giveBack(this); }
+}
+
+// --- Porten åpner seg, og jakten begynner ---
+
+const HUNT = [
+  { long: 4.2, go(f) {
     const { bane } = f.game;
-    const door = bane.things.find((t) => t.type === 'portal');
-    const at = f.gate = { x: (door.x + 0.5) * CELL, z: (door.y + 0.5) * CELL };
+    const { gate: at } = f;
+    lane(f);
+    submerge(f, 'tang');
     const want = Math.atan2(f.start.x - at.x, f.start.z - at.z);
-    const spot = [0, 0.4, -0.4, 0.9, -0.9, 1.5, -1.5, 2.2, -2.2].flatMap((turn) => [11, 8, 5.5].map((far) => [far - Math.abs(turn), at.x + Math.sin(want + turn) * far, at.z + Math.cos(want + turn) * far])).filter(([, x, z]) => bane.isInside(x, z) && !bane.wallsBetween(x, z, at.x, at.z)).sort((p, q) => q[0] - p[0])[0];
+    const spot = [0, 0.4, -0.4, 0.9, -0.9, 1.5, -1.5, 2.2, -2.2].flatMap((turn) => [10, 8, 5.5].map((far) => [far - Math.abs(turn), at.x + Math.sin(want + turn) * far, at.z + Math.cos(want + turn) * far])).filter(([, x, z]) => bane.isInside(x, z) && !bane.wallsBetween(x, z, at.x, at.z)).sort((p, q) => q[0] - p[0])[0];
     f.stand(spot?.[1] ?? at.x, spot?.[2] ?? at.z + 6, at, 0.04);
     f.raise(bane.groundAt(at.x, at.z) - SEA + 2.4);
   }, play(f, t) {
-    if (f.at(OPENS)) { dive.openGate(); f.hear('port', { ...f.gate, y: -SEA + 1.5 }, 1.6, 20); f.game.shudder?.(0.5, 700); }
-    if (f.at(1.5)) f.think('The gate is open!', 2);
-  } },
-  { long: 5.4, go(f) {
-    const { game } = f;
-    const { bane, eel } = game;
-    // Den veien der det er lengst fritt vann, og med plass til kameraet på siden.
-    const { x, z } = f.start;
-    const free = (a, most) => { let n = 0; while (n < most && bane.isInside(x + Math.sin(a) * (n + 1), z + Math.cos(a) * (n + 1))) n++; return n; };
-    // Så mange steder veien går gjennom stein eller vrak, og så mange steder noe står foran deg i bildet. Dyret er stort og begynner langt bak deg.
-    const low = Math.min(-5, game.head.y);
-    const hits = (px, pz, r) => Boolean(bane.massive?.touches(px, low + 0.5, pz, r));
-    const count = (n, at) => { let sum = 0; for (let i = 0; i < n; i++) if (at(i)) sum++; return sum; };
-    const spots = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).flatMap((a) => {
-      const [sx, sz] = [Math.sin(a), Math.cos(a)];
-      const rocks = count(24, (i) => hits(x + sx * (i - 12), z + sz * (i - 12), 1.5));
-      const room = free(a, 14) + 0.5 * free(a + Math.PI, 8);
-      return [1, -1].map((side) => {
-        const out = Math.min(SIDE, free(a + (side * Math.PI) / 2, 11));
-        const [ex, ez] = [x + sx * 3.5 + side * sz * out, z + sz * 3.5 - side * sx * out];
-        // Tre blikk fra kameraet: bak deg, på deg og foran deg.
-        const hidden = [-5, 2, 9].reduce((sum, to) => sum + count(8, (i) => hits(ex + (x + sx * to - ex) * (i / 9), ez + (z + sz * to - ez) * (i / 9), 0.5)), 0);
-        return { a, side, out, score: room + out - 2 * rocks - 4 * hidden - (hits(ex, ez, 1.5) ? 20 : 0) };
-      });
-    });
-    const { a: way, side, out: far } = spots.sort((p, q) => q.score - p.score)[0];
-    f.heading = way;
-    f.deep = low;
-    f.at0 = (along, out = 0) => ({ x: x + Math.sin(way) * along + Math.sin(way + (side * Math.PI) / 2) * out, z: z + Math.cos(way) * along + Math.cos(way + (side * Math.PI) / 2) * out });
-    f.me = f.hero({ ...f.at0(0), y: f.deep, heading: way, light: BLUE });
-    const eye = f.at0(3.5, far);
-    f.stand(eye.x, eye.z, f.at0(3), 0);
-    f.raise(f.deep + 0.5);
-    if (eel?.big) f.beast = { at: eel.at.clone(), turn: eel.turn, tilt: eel.tilt, track: eel.track.map((p) => p.clone()), gape: eel.gape, state: eel.state };
+    if (f.at(0.3)) { f.hear('porttung', { ...f.gate, y: -SEA + 3 }, 1.5, 20); f.game.shudder?.(0.4, 600); }
+    if (f.at(1.3)) { f.dive.openGate(); f.hear('port', { ...f.gate, y: -SEA + 1.5 }, 1.6, 20); f.game.shudder?.(0.6, 700); }
+    if (f.at(1.7)) f.think('The gate is open!', 2.1);
+  }, end: emerge },
+  // Lyset er borte, og den er rasende.
+  { long: 3, go(f) {
+    submerge(f, 'maneter', 'sverm');
+    borrow(f);
+    const eye = f.at0(5.6, -0.6);
+    f.stand(eye.x, eye.z, f.at0(-3), 0);
+    f.raise(f.deep - 0.2);
   }, play(f, t, delta) {
-    const { game: { eel }, me } = f;
-    const along = SWIMS * t - 3;
+    const angry = smooth(t, 0.5, 1.1);
+    beast(f, delta, f.at0(mix(-4, 0.6, smooth(t, 0.9, 3) ** 2)), { look: -0.6 * (1 - smooth(t, 0.1, 0.7)), gape: angry * (0.85 + 0.15 * Math.sin(t * 7)), woken: 0.3 + 0.7 * angry, mad: 1, wave: 3 + 5 * angry });
+    if (f.at(0.5)) roar(f, 1.6);
+    if (f.at(0.7)) f.think('It wants the pearl back!', 2);
+  }, end: emerge },
+  // Du svømmer rett mot kameraet alt du kan, og bak deg fyller den hele bildet.
+  { long: 5, still: true, go(f) {
+    submerge(f, 'maneter', 'sverm');
+    f.me = f.hero({ ...f.at0(-6), y: f.deep, heading: f.heading, light: BLUE });
+    const eye = f.at0(6.4, 0.9);
+    f.stand(eye.x, eye.z, f.at0(-6), 0);
+    f.raise(f.deep + 0.35);
+  }, play(f, t, delta) {
+    const { me } = f;
+    const along = -6.5 + SWIMS * t;
     if (me) {
       Object.assign(me.chimp, f.at0(along));
       const stroke = t * 7;
       const hand = (s) => me.at(s * (0.5 - 0.15 * Math.cos(stroke)), 0.62 + 0.42 * Math.sin(stroke), 0.45 + 0.3 * Math.cos(stroke)); // begge armene samtidig, som i brystsvømming
-      me.to = V(...Object.values(f.at0(along + 9)).flatMap((v, i) => (i ? [f.deep + 0.6, v] : [v])));
-      me.pose(delta, { high: 0.08 * Math.sin(stroke), spin: 0.95, hands: { L: hand(1), R: hand(-1) }, mood: 'horror' });
+      const { x, z } = f.at0(along + 9, 1);
+      me.to = V(x, f.deep + 0.6, z);
+      me.pose(delta, { high: 0.08 * Math.sin(stroke), spin: 1.25, nod: V(-0.75, 0, 0), hands: { L: hand(1), R: hand(-1) }, mood: 'horror' });
     }
-    if (f.beast) {
-      const { x, z } = f.at0(along - SNOUT * eel.kind.size - BEHIND + GAINS * t);
-      eel.at.set(x, f.deep + 0.5, z);
-      Object.assign(eel, { turn: f.heading, tilt: 0, gape: 0.35 + 0.45 * smooth(Math.sin(t * 2.6), 0, 1) });
-      eel.wave += delta * 3.2;
-      eel.root.visible = true;
-      eel.straight();
-      eel.lay();
-    }
-    if (f.at(0.5)) { f.game.sound.once('bobler'); f.think('SWIM! It is\nright behind you!', 2.6); }
-    if (f.at(1.6)) { eel?.voice?.once?.('dyp', 1.2, undefined, 0.5); f.game.shudder?.(0.7, 900); }
-  }, end(f) {
-    const { eel } = f.game;
-    if (!f.beast) return;
-    const { at, track, ...rest } = f.beast;
-    eel.at.copy(at);
-    Object.assign(eel, rest, { track });
-    eel.lay();
-    f.beast = null;
-  } },
+    const near = mix(5.2, 2, smooth(t, 0, 4.4));
+    beast(f, delta, f.at0(along - near, -0.4), { y: f.deep + 0.5, gape: 0.45 + 0.5 * smooth(Math.sin(t * 3.4), -0.2, 0.9), woken: 1, mad: 1, wave: 6 });
+    if (f.at(0.4)) { f.game.sound.once('bobler'); f.think('SWIM!', 2); }
+    if (f.at(2.2)) roar(f, 1.3, 0.6);
+    if (f.at(3.4)) f.game.eel?.voice?.once?.('glefs', 1, undefined, 0.8);
+  }, end(f) { emerge(f); giveBack(f); } },
 ];
 
 export class SeaGateFilm extends Cuts {
   // dive er det som skjer i havet, se hav.js. done kalles i mørket.
-  constructor(game, dive, done) { super(game, shots(dive), done, { clear: true }); this.dive = dive; }
+  constructor(game, dive, done) {
+    super(game, HUNT, done, { clear: true });
+    const door = game.bane.things.find((t) => t.type === 'portal');
+    Object.assign(this, { dive, gate: { x: (door.x + 0.5) * CELL, z: (door.y + 0.5) * CELL } });
+  }
 
   get mood() { return { tension: 1, hunted: true }; }
+
+  dispose() { super.dispose(); giveBack(this); }
+
+  // Der flukten begynner: så langt unna at den blir spennende, og med fri vei og fri sikt til porten.
+  begins() {
+    const { gate, start, game: { eel, bane, head } } = this;
+    const y = Math.max(-SEA + 3, Math.min(-3, head.y));
+    const [from, to] = [V(), V(gate.x, y, gate.z)];
+    const fits = (x, z) => {
+      const far = Math.hypot(x - gate.x, z - gate.z);
+      return far > FLIGHT[0] && far < FLIGHT[1] && !bane.massive?.touches(x, y, z, 1.5) && eel.clear(from.set(x, y, z), gate.x, gate.z) && (!bane.massive || bane.massive.sees(from, to));
+    };
+    if (!eel?.big) return null;
+    if (fits(start.x, start.z)) return { ...start, y };
+    let best = null;
+    for (let x = 1; x < 64; x += CELL) for (let z = 1; z < 64; z += CELL) {
+      const off = Math.hypot(x - start.x, z - start.z);
+      if (eel.inWater(x, z) && !(best && best.off <= off) && fits(x, z)) best = { x, y, z, off };
+    }
+    return best;
+  }
 }
 
-// Kalles i stedet for dive.openGate() når porten skal åpne seg. Filmen vises én gang, og etterpå svømmer du videre der du var.
-export function showGate(dive) {
+// Filmen vises én gang. show svarer usant når det ikke passer.
+function show(dive, name, make) {
   const { game, quest } = dive;
-  if (dive.shown || quest.finale || game.trip) { dive.openGate(); return; }
-  dive.shown = true;
-  quest.finale = new SeaGateFilm(game, dive, () => {
-    dive.openGate(); // også når filmen ble hoppet over
+  dive.films ??= new Set();
+  if (dive.films.has(name) || quest.finale || game.trip) return false;
+  dive.films.add(name);
+  quest.finale = make((then) => {
+    then();
     const { travelled } = game;
     game.travelled = false; // ellers falt du ned i havet en gang til
     game.arrive(true);
     game.travelled = travelled;
   });
+  return true;
 }
+
+// Du har de to på bunnen, og den siste henger foran munnen på dyret.
+export const showAngry = (dive, then) => show(dive, 'sint', (back) => new AngryFilm(dive.game, () => back(then)));
+
+// Du har alle perlene. Kommer filmen ikke, åpnes porten likevel.
+export const showGate = (dive, then) => show(dive, 'port', (back) => {
+  const { game } = dive;
+  const film = new SeaGateFilm(game, dive, () => back(() => {
+    dive.openGate(); // også når filmen ble hoppet over
+    const at = film.begins();
+    if (at) { film.stand(at.x, at.z, film.gate, 0); film.raise(at.y); }
+    then();
+  }));
+  return film;
+});

@@ -7,7 +7,7 @@ import { rules } from './nivaa.js';
 import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
 import { beacon, glowOf, hush } from './dypet.js';
-import { showGate } from './sjoport.js';
+import { showAngry, showGate } from './sjoport.js';
 import { rollC as roll } from './smaatt.js';
 
 export const PEARLS = 3;
@@ -16,7 +16,6 @@ const LOOKS = 28;         // sekunder du får svømme rundt før Mango sier noe 
 const PLUCK = { rest: 2.2, body: 1.1, hand: 0.8, click: 3.2 }; // så nær må du eller hånden din være for å ta den, i meter. rest er når ålen hviler, og click er når du trykker på skjermen
 
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
-const WAKING = 32;      // så lenge er porten om å våkne når du har den siste perlen, i sekunder. Imens er ålen etter deg
 const REACH = { body: 2, tall: 2.4, click: 4.2 }; // det samme for perlene på bunnen, på skjerm
 const SHY = [9, 17];    // en perle på bunnen lyser først når du er så nær, i meter
 const HELP = [110, 150], SOON = [18, 32]; // SOON er på skjerm, der du ikke hører hvor perlen synger. Har du lett så lenge uten å finne noen, begynner den nærmeste å lyse likevel
@@ -397,8 +396,8 @@ export function buildSea(bane, light) {
   const blade = new THREE.PlaneGeometry(1, 1, 1, 14);
   // Bladet er flatt i x, og uv.x er veien oppover.
   for (let i = 0; i < blade.attributes.uv.count; i++) blade.attributes.uv.setXY(i, blade.attributes.uv.getY(i), blade.attributes.uv.getX(i));
-  if (weed.length) out.push(instanced(blade, weed, kelp()));
-  if (jellies.length) out.push(instanced(jellyShape(), jellies, jelly()));
+  if (weed.length) out.push(Object.assign(instanced(blade, weed, kelp()), { name: 'tang' }));
+  if (jellies.length) out.push(Object.assign(instanced(jellyShape(), jellies, jelly()), { name: 'maneter' }));
   out.push(instanced(fishShape(), shoals(bane, light), fish()));
   if (shafts.length) for (const wide of [0.75, 1.15]) out.push(instanced(new THREE.CylinderGeometry(wide, wide * 1.9, SEA, 24, 1, true).translate(0, -SEA / 2, 0), shafts, shaft()));
   // Måneskinnet kommer på skrå ned gjennom flaten, i brede striper mellom de andre lysene.
@@ -451,7 +450,6 @@ export class Dive {
   reset() {
     // Perlene du har funnet, beholder du når banen begynner på nytt. Ellers får nesten ingen åpnet porten.
     this.found ??= new Set();
-    this.waking = 0;
     this.since = 0;
     for (const item of this.quest.items) if (item.kind === 'perle' && this.found.has(item.id)) this.quest.hide(item);
     this.hang();
@@ -533,31 +531,14 @@ export class Dive {
     game.sound.from('liv', near.home.toArray(), { level: 0.3, rate: 0.55, reach: 6 });
   }
 
-  // Porten våkner ikke med en gang. Lyset i den vokser mens ålen jager deg, og så kan du svømme gjennom.
-  rouse(delta) {
-    if (!this.waking) return;
-    const before = this.waking;
-    this.waking = Math.max(0, before - delta);
-    const part = 1 - this.waking / WAKING;
-    this.gate?.light.material.uniforms.uTint.value.set(...GREEN).multiplyScalar(0.25 + 1.2 * part * part);
-    if (this.gate && Math.floor(before / 6) !== Math.floor(this.waking / 6)) {
-      this.game.sound.from('porttung', [this.gate.at[0], -SEA + 3, this.gate.at[1]], { level: 0.5 + 0.8 * part, rate: 0.7, reach: 14 });
-      this.game.shudder?.(0.25 + 0.4 * part, 300);
-    }
-    if (this.waking) return;
-    showGate(this); // filmen der porten åpner seg og dyret er rett bak deg
-    this.game.sound.shine('rolig', 25);
-    if (!this.quest.finale) this.game.say('The gate is open!\nGo!', 3);
-  }
-
   // Er porten åpen?
-  get ready() { return this.found.size >= PEARLS && !this.waking; }
+  get ready() { return this.found.size >= PEARLS; }
 
   // Porten synes først når den er åpen.
   openGate() {
     const open = this.ready;
     if (this.gate) this.game.world?.hidePortal?.(this.gate.portal, !open);
-    if (this.gate) { this.gate.light.visible = open || this.waking > 0; if (open) this.gate.light.material.uniforms.uTint.value.set(...GREEN).multiplyScalar(1.6); }
+    if (this.gate) { this.gate.light.visible = open; if (open) this.gate.light.material.uniforms.uTint.value.set(...GREEN).multiplyScalar(1.6); }
     if (open) this.game.unlock();
   }
 
@@ -586,7 +567,7 @@ export class Dive {
     if (this.spied || !eel?.bare || !eel.lure || eel.lure.distanceTo(head) > 17) return;
     if (eel.lure.clone().sub(head).normalize().dot(forward) < 0.8) return;
     this.spied = true;
-    this.game.say('The last pearl!\nBy its mouth!', 4);
+    this.game.say('Take the pearl\nby its mouth!', 4);
   }
 
   // Ålen har bitt eller stukket deg. Den slår luft ut av deg, men aldri den siste.
@@ -597,7 +578,7 @@ export class Dive {
     if (bitten && !this.bit) { this.bit = true; this.game.say('It stings!\nYou lost some air.', 4); }
   }
 
-  // Først ser du deg rundt. Så forteller Mango hva porten trenger, hvis du ikke alt har funnet ut av det.
+  // Først ser du deg rundt. Så forteller Mango hvor perlene er, hvis du ikke alt har funnet en.
   hint(delta) {
     const { game, quest } = this;
     if (this.explained || this.found.size || quest.unlocked) { this.explained = true; return; }
@@ -605,7 +586,7 @@ export class Dive {
     this.swum = (this.swum ?? 0) + delta;
     if (this.swum < LOOKS || game.note.visible) return;
     this.explained = true;
-    game.say('The gate is locked.\nMaybe pearls can open it!', 4.5);
+    game.say('Look for pearls\non the bottom!', 4.5);
   }
 
   // De to første gangene den sikter på deg, får du vite hva du skal gjøre.
@@ -622,26 +603,37 @@ export class Dive {
     this.shine(id);
     this.since = 0;
     const left = PEARLS - this.found.size;
-    if (!left) this.waking = WAKING;
-    this.openGate();
     const { game } = this;
     const { eel } = game;
-    const tell = () => {
-      // Den siste perlen sier vi bare litt om. Du ser et lys som flytter på seg der ute.
-      game.say(!left ? 'The gate is waking!\nKeep swimming!' : left === 1 && !this.found.has(LAST) ? 'One light is moving...\nout in the dark.' : `${left} left`, 4);
-    };
-    if (!eel?.big) { tell(); return; }
+    if (!left) { this.flee(); return; }
+    this.openGate();
+    if (!eel?.big) { game.say(`${left} left`, 4); return; }
     this.hang();
     this.alarm(eel);
-    // Ingen film. Du ser den selv: den kommer nærmere og blir mørk, så blir den borte, og så kommer den.
     if (eel.angry) {
-      if (id === LAST) eel.hound(); // den rykker til, og så er den etter deg helt til porten
-      else eel.recall();
-      tell();
+      eel.recall();
+      if (!eel.bare || !showAngry(this, () => {})) game.say(eel.bare ? 'One light is moving...\nout in the dark.' : `${left} left`, 4);
       return;
     }
     eel.follow();
     game.say('Something woke up...', 3);
+  }
+
+  // Du har den siste perlen. Porten åpner seg, og dyret er etter deg helt dit.
+  flee() {
+    const { game } = this;
+    const { eel } = game;
+    this.hang();
+    if (eel?.big) this.alarm(eel);
+    const go = () => {
+      this.breathe();
+      if (eel?.big) eel.chase(game.head, game.forward);
+      game.sound.shine('rolig', 25);
+      game.say('Swim to the\ngreen light!', 4);
+    };
+    if (showGate(this, go)) return;
+    this.openGate();
+    go();
   }
 
   // Et glimt der perlen var, en klar tone og et støt i hendene, så ingen er i tvil om at den ble tatt.
@@ -702,7 +694,6 @@ export class Dive {
     this.meet();
     this.hang();
     this.glimmer(delta);
-    this.rouse(delta);
     this.spy();
     this.current(delta);
     this.warn();

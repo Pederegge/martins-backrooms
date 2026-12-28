@@ -64,6 +64,7 @@ export class PrisonShip {
     const before = this.time;
     const t = this.time += delta;
     this.spot.lerpVectors(this.from, this.to, smooth(t, -4, CROSS + 5));
+    if (this.rush) this.spot.addScaledVector(new THREE.Vector2().subVectors(this.to, this.from).normalize(), this.rush); // i film kan det fly sin vei med en gang
     const down = this.up + 34 * (1 - smooth(t, 0, 3.5)) + 130 * smooth(t, RISES, GONE) ** 2; // ut av skyene, og inn i dem igjen
     this.ufo.update(t, { spot: this.spot, ground: 0, come: 1, beam: 0, head });
     this.ufo.ufo.position.y += down;
