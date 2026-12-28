@@ -10,7 +10,7 @@ const here = (path) => new URL(path, import.meta.url).href;
 // file er nummeret på bildet. high er hvor høyt over gulvet det er tatt, deep hvor langt det er til det som er bakerst, og roof hvor høyt det er under taket, alt i meter.
 export const PLACES = {
   'martins-kart': { file: 3, high: 0.9, deep: 6.2, roof: 3.7 },
-  jungel: { file: 2, high: 2.4, deep: 16 },
+  jungel: { file: 3, high: 15, deep: 20 },
   gladiator: { file: 1, high: 0.9, deep: 14 },
   duell: { file: 1, high: 0.9, deep: 10 },
   monsteret: { file: 2, high: 0.9, deep: 7, roof: 2.7 },

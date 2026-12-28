@@ -3,12 +3,15 @@
 import * as THREE from 'three';
 import { LOADS } from './ladninger.js';
 
-const MANY = 14;       // så mange kan ligge ute samtidig
-const LIES = 30;       // sekunder før de slukner
+const MANY = 8;        // plass til de som ligger, og de som er på vei bort
+const MOST = 3;        // flere enn dette blir ikke liggende. Da slukner den eldste
+const LIES = 14;       // sekunder før de slukner
 const PULLS = 2.4;    // herfra triller den til deg
 const TAKE = 1.15;     // så nær må du gå, i meter
 const HAND = 0.45;     // eller så nær må hånden være
 export const EACH = 2; // så mange skudd er det i hver
+
+const GONE = 0.5;      // så fort krymper den bort
 
 const NOTHING = new THREE.Matrix4().makeScale(0, 0, 0);
 const [place, turn, size] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3()];
@@ -52,24 +55,27 @@ export class Ammo {
     }), MANY);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
-    this.list = Array.from({ length: MANY }, () => ({ left: 0, at: new THREE.Vector3(), speed: new THREE.Vector3(), floor: 0, spin: 0, load: null }));
+    this.list = Array.from({ length: MANY }, () => ({ left: 0, at: new THREE.Vector3(), speed: new THREE.Vector3(), floor: 0, spin: 0, load: null, worth: 1 }));
     for (let i = 0; i < MANY; i++) this.mesh.setColorAt(i, PLAIN);
     this.next = 0;
     scene.add(this.mesh);
   }
 
-  // load er ild, strøm eller syre. Uten er det vanlig plasma.
+  // De som ligger ute nå, de eldste først.
+  get lying() { return this.list.filter((o) => o.left > GONE).sort((p, q) => p.left - q.left); }
+
+  // load er ild, strøm eller syre. Uten er det vanlig plasma. Er det flere, blir det én stor patron i stedet for mange små.
   drop(at, floor, count = 1, load = null) {
-    for (let i = 0; i < count; i++) {
-      const o = this.list[this.next];
-      this.mesh.setColorAt(this.next, load ? dyed[load] : PLAIN);
-      this.mesh.instanceColor.needsUpdate = true;
-      this.next = (this.next + 1) % MANY;
-      const w = Math.random() * 2 * Math.PI;
-      o.at.copy(at);
-      o.speed.set(Math.cos(w) * 1.1, 2.6 + Math.random(), Math.sin(w) * 1.1);
-      Object.assign(o, { left: LIES, floor, spin: Math.random() * 6, load });
-    }
+    const o = this.list[this.next];
+    this.mesh.setColorAt(this.next, load ? dyed[load] : PLAIN);
+    this.mesh.instanceColor.needsUpdate = true;
+    this.next = (this.next + 1) % MANY;
+    const w = Math.random() * 2 * Math.PI;
+    o.at.copy(at);
+    o.speed.set(Math.cos(w) * 1.1, 2.6 + Math.random(), Math.sin(w) * 1.1);
+    Object.assign(o, { left: LIES, floor, spin: Math.random() * 6, load, worth: count });
+    const { lying } = this;
+    for (const old of lying.slice(0, Math.max(0, lying.length - MOST))) old.left = GONE;
   }
 
   // take() kalles for hver du tar, og svarer nei når du ikke har plass til mer. room er om du har plass.
@@ -87,7 +93,7 @@ export class Ammo {
         o.at.addScaledVector(o.speed, delta);
         if (solid(x, z, o.at.x, o.at.z)) { o.at.x = x; o.at.z = z; o.speed.x = o.speed.z = 0; }
         if (o.at.y < rest && o.speed.y < 0) { o.at.y = rest; o.speed.set(0, 0, 0); }
-      } else if ((Math.hypot(o.at.x - head.x, o.at.z - head.z) < TAKE || hands.some((h) => h.position.distanceTo(o.at) < HAND)) && take(o.at, o.load)) o.left = 0;
+      } else if ((Math.hypot(o.at.x - head.x, o.at.z - head.z) < TAKE || hands.some((h) => h.position.distanceTo(o.at) < HAND)) && take(o.at, o.load, o.worth)) o.left = 0;
       else if (room || o.load) {
         // Er du like ved, triller den bort til deg.
         const [dx, dz] = [head.x - o.at.x, head.z - o.at.z];
@@ -99,7 +105,7 @@ export class Ammo {
       // De siste sekundene blafrer de rolig, så du ser at de er på vei bort.
       const s = o.left <= 0 ? 0 : Math.min(1, o.left * 2) * (o.left < 5 ? 0.8 + 0.2 * Math.sin(o.left * 8) : 1);
       turn.setFromEuler(tilt.set(0.45, o.spin, 0));
-      this.mesh.setMatrixAt(i, place.compose(size.set(o.at.x, o.at.y + 0.03 * Math.sin(o.spin * 1.7), o.at.z).clone(), turn, size.setScalar(s * (o.load ? 2 : 1.25))));
+      this.mesh.setMatrixAt(i, place.compose(size.set(o.at.x, o.at.y + 0.03 * Math.sin(o.spin * 1.7), o.at.z).clone(), turn, size.setScalar(s * (o.load ? 2 : 1.25 + 0.3 * Math.min(2, o.worth - 1)))));
     });
     this.mesh.visible = any;
     if (any) this.mesh.instanceMatrix.needsUpdate = true;

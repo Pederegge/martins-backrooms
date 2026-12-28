@@ -10,7 +10,7 @@ import { livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
 import { Race } from './rekordjakt.js';
 import { enter, openList } from './toppliste.js';
-import { BAD, DIM, ON, blank, write } from './teknikk.js';
+import * as style from './tavlestil.js';
 import { Team } from './lagkamerater.js';
 import { SKILLS } from '../monstre/evner.js';
 import { CALM } from '../monstre/flokk.js';
@@ -336,20 +336,30 @@ export class BossRush {
     if (seen === this.seen) return;
     this.seen = seen;
     const { pen, map } = this.board;
-    blank(pen, 1024, 512);
-    const title = state === 'slag' ? this.boss.name.toUpperCase() : state === 'ferdig' ? (last.better ? 'NEW RECORD' : 'ALL BEATEN') : 'BOSS RUSH';
-    write(pen, title, 512, 66, 84, state === 'slag' ? BAD : ON, { align: 'center', weight: 800 });
-    pen.fillStyle = '#3a1512';
-    pen.fillRect(80, 132, 864, 56);
-    pen.fillStyle = '#ff5a4a';
-    if (state === 'slag') pen.fillRect(80, 132, 864 * health, 56);
-    write(pen, clock(time), 512, 268, 124, ON, { align: 'center', weight: 700 });
-    // En rute for hver boss.
-    for (let i = 0; i < ALL; i++) {
-      pen.fillStyle = i < beaten ? ON : DIM;
-      pen.fillRect(80 + (i * 864) / ALL + 6, 352, 864 / ALL - 12, 30);
+    const fights = state === 'slag';
+    const waits = state === 'sverd';
+    const full = (x, y, w, h, colour) => { pen.beginPath(); pen.roundRect(x, y, w, h, 10); pen.fillStyle = colour; pen.fill(); }; // helt fylt, så det synes tvers over arenaen
+    style.backdrop(pen, 1024, 512);
+    style.headline(pen, fights ? this.boss.name.toUpperCase() : state === 'ferdig' ? (last.better ? 'NEW RECORD!' : 'ALL BEATEN!') : 'BOSS RUSH', 512, 74, 96, fights ? style.RED : style.SUN, { room: 950 });
+    if (waits) style.button(pen, 'PULL OUT THE SWORD', 132, 158, 760, 108, { mark: false });
+    else {
+      // Hvor mye bossen har igjen.
+      if (fights) {
+        style.panel(pen, 60, 134, 904, 46, { tone: style.RED, round: 23 });
+        if (health > 0.02) full(66, 140, 892 * health, 34, style.RED);
+      }
+      style.write(pen, clock(time), 512, fights ? 256 : 212, fights ? 110 : 140, style.PALE, { align: 'center', weight: 900 });
     }
-    write(pen, best ? `BEST: ${clock(best)}` : 'NO RECORD YET', 512, 450, 64, '#ffc46a', { align: 'center', weight: 700 });
+    style.write(pen, `${beaten} OF ${ALL} BEATEN`, 512, 330, 36, style.SOFT, { align: 'center' });
+    // En rute for hver boss. De du har slått, lyser.
+    const step = 904 / ALL;
+    for (let i = 0; i < ALL; i++) {
+      const [x, wide] = [60 + i * step + 5, step - 10];
+      if (i < beaten) full(x, 358, wide, 34, style.LEAF);
+      else if (fights && i === beaten) full(x, 358, wide, 34, style.RED);
+      else style.panel(pen, x, 358, wide, 34, { round: 10 });
+    }
+    style.chip(pen, best ? `BEST: ${clock(best)}` : 'NO RECORD YET', 512, 450, 44, best ? style.SUN : style.ICE, { room: 950 });
     map.needsUpdate = true;
   }
 

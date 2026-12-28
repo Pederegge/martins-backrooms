@@ -12,7 +12,7 @@ const { open } = require('../../sperre/lib.cjs');
 
 const SHOTS = {
   'martins-kart': { lobby: true, at: [13, 6.2], to: [13, 0] },
-  jungel: { mode: true, at: [78.5, 43], to: [72, 14] },
+  jungel: { mode: true, at: [106, 71], to: [75, 20] },
   gladiator: { mode: true, at: [33, 43], to: [33, 20], cast: [['kriger', 'kriger', 33.7, 38.8]] },
   bossjakt: { mode: true, as: 'gladiator', at: [20, 35], to: [40, 30], cast: [['golem', 'golemboss', 26.2, 33.4]] },
   duell: { mode: true, at: [57, 22], to: [57, 5], cast: [['ape', '', 57.1, 18.8]] },
