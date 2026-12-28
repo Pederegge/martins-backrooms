@@ -8,6 +8,7 @@ import { isOpen } from './laaser.js';
 import { playing } from './navn.js';
 import * as nett from './nett.js';
 import { everyone, newName, profile, ranking, rival, score, stamp, swapTo } from './samlet.js';
+import { badge, levelOf } from './nivaaer.js';
 import { EXTRAS, dailyOf, spell, weekLeft } from './satser.js';
 import { DIM, ON, blank, wideOf, write } from './teknikk.js';
 import { grownUpSum } from './voksen.js';
@@ -214,7 +215,10 @@ export class RankBoard {
       write(pen, r.rank > 999 ? '999+' : String(r.rank), 84, mid + 2, r.rank > 99 ? 38 : 50, MEDALS[r.rank - 1] ?? '#58b486', { align: 'center', weight: 800 });
       this.face(r, 134, mid, tall * 0.92);
       const [name, points] = [r.name.toUpperCase(), r.points.toLocaleString('en')];
-      write(pen, name, 220, mid + 2, 50, r.you ? ON : r.ghost ? '#9ab8a8' : '#e8e2cf', { weight: 700, room: W - 290 - 31 * points.length });
+      write(pen, name, 220, mid + 2, 50, r.you ? ON : r.ghost ? '#9ab8a8' : '#e8e2cf', { weight: 700, room: W - 370 - 31 * points.length });
+      // Nivået står rett etter navnet. Fra lista for hele verden er det bare kjent når alle poengene er med.
+      const total = r.total ?? (tab === 'all' ? r.points : null);
+      if (total !== null && !r.ghost) badge(pen, 262 + Math.min(wideOf(pen, name, 50, 700), W - 370 - 31 * points.length), mid, 30, levelOf(total));
       write(pen, points, W - 44, mid + 2, 50, r.rank === 1 ? GOLD : ON, { align: 'right', weight: 800 });
     });
     this.next(H - 208);
