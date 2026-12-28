@@ -5,11 +5,11 @@ import { SKILLS } from '../monstre/evner.js';
 import { onChange, paint } from './figurer.js';
 import { MOODS, MOST, kinds } from './lekedyr.js';
 import { KINDS } from './lekeplass.js';
-import { words } from './portalhall.js';
 import { GatePanel } from './portalpanel.js';
+import * as style from './tavlestil.js';
 
-const DOTS = 1024;
-const SIZE = 1.36;           // meter
+const DOTS = [1024, 952];
+const SIZE = [1.3, 1.21];    // meter
 const STEPS = { PadUp: [0, -1], PadDown: [0, 1], PadLeft: [-1, 0], PadRight: [1, 0] }; // styrekrysset, se handkontroll.js
 const OUT = 0.36;            // det samme som i portalpanel.js
 const [WIDE, HIGH] = [240, 150];
@@ -20,7 +20,7 @@ const COLOURS = { ball: '#e2563f', beach: '#4aa3ea', huge: '#4aa3ea', bouncy: '#
 
 export class ToyBox extends GatePanel {
   constructor(range) {
-    super({ game: range.game, go() {} });
+    super({ game: range.game, go() {} }, { size: SIZE, dots: DOTS, tone: COLOUR });
     this.range = range;
     this.kind = this.gift = 0;
     range.group.add(this.mesh);
@@ -46,7 +46,7 @@ export class ToyBox extends GatePanel {
     this.shut = true; // knappen som åpnet det, er nede ennå
     game.noteLeft = 0; // beskjeden skal ikke stå foran
     this.lay();
-    mesh.position.copy(at).setY(game.head.y + (game.inVR ? -0.04 : 0.04) - (1.36 * (DOTS - this.high)) / DOTS / 2);
+    mesh.position.copy(at).setY(game.head.y + (game.inVR ? -0.04 : 0.04));
     mesh.rotation.y = Math.atan2(out.x, out.z);
     mesh.visible = true;
     mesh.scale.setScalar(0.01);
@@ -79,7 +79,6 @@ export class ToyBox extends GatePanel {
     list.push({ id: 'before', x: 32, y: 700, w: 92, h: 128, arrow: -1 }, { id: 'power', x: 134, y: 700, w: 756, h: 128, text: SKILLS[gift].name.toUpperCase(), small: 'USE A POWER', ring: SKILLS[gift].colour }, { id: 'after', x: 900, y: 700, w: 92, h: 128, arrow: 1 });
     list.push({ id: 'back', x: 32, y: 844, w: 960, h: 84, text: 'CLOSE' });
     this.keys = list;
-    this.high = 952;
   }
 
   find(x, y) { return this.keys.find((k) => x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h)?.id ?? null; }
@@ -125,7 +124,7 @@ export class ToyBox extends GatePanel {
       if (k !== now && along > 20 && (!best || along + 2 * aside < best.off)) best = { k, off: along + 2 * aside };
     }
     const [bx, by] = mid(best?.k ?? now);
-    const to = this.mesh.localToWorld(new THREE.Vector3((bx / DOTS - 0.5) * SIZE, (0.5 - by / DOTS) * SIZE, 0)).sub(head).normalize();
+    const to = this.mesh.localToWorld(new THREE.Vector3((bx / DOTS[0] - 0.5) * SIZE[0], (0.5 - by / DOTS[1]) * SIZE[1], 0)).sub(head).normalize();
     camera.rotation.set(Math.asin(to.y), Math.atan2(-to.x, -to.z) - body.rotation.y, 0, 'YXZ');
   }
 
@@ -152,38 +151,45 @@ export class ToyBox extends GatePanel {
   draw() {
     if (!this.gate) return;
     this.lay();
-    const { pen, map, keys, at, high } = this;
-    pen.clearRect(0, 0, DOTS, DOTS);
-    const plate = (x, y, w, h, r, fill) => { pen.fillStyle = fill; pen.beginPath(); pen.roundRect(x, y, w, h, r); pen.fill(); };
-    plate(4, 4, DOTS - 8, high - 8, 48, COLOUR);
-    plate(12, 12, DOTS - 24, high - 24, 42, '#11181a');
-    words(pen, 'TOY BOX', DOTS / 2, 56, 66, '#ffffff', { align: 'center', weight: 900 });
+    const { pen, map, keys, at } = this;
+    style.backdrop(pen, ...DOTS, COLOUR);
+    style.headline(pen, 'TOY BOX', DOTS[0] / 2, 54, 72, COLOUR);
     for (const k of keys) {
       const lit = k.id === at;
-      plate(k.x, k.y, k.w, k.h, 24, lit ? '#ffd257' : k.on ? '#7c3a5e' : '#2a3a3e');
-      const ink = lit ? '#11181a' : '#ffffff';
+      style.panel(pen, k.x, k.y, k.w, k.h, { tone: lit ? style.SUN : k.on ? COLOUR : style.ICE, lit: lit || k.on, round: 22 });
+      const ink = lit ? style.SUN : style.PALE;
       const [x, y] = [k.x + k.w / 2, k.y + k.h / 2];
       if (k.arrow) this.arrow(x, y, k.arrow, ink);
-      else if (k.face) { paint(pen, k.face, x - 46, k.y + 2, 92); words(pen, this.beast.name, x, k.y + 108, 28, ink, { align: 'center', weight: 800, room: k.w - 16 }); }
+      else if (k.face) { paint(pen, k.face, x - 46, k.y + 2, 92); style.write(pen, this.beast.name, x, k.y + 108, 28, ink, { align: 'center', room: k.w - 16 }); }
       else if (k.dot) {
-        pen.fillStyle = k.dot;
-        pen.beginPath();
-        pen.arc(x, k.y + 54, k.big > 3 ? 42 : 22, 0, 7);
-        pen.fill();
-        words(pen, k.text, x, k.y + 118, 27, ink, { align: 'center', weight: 800, room: k.w - 16 });
+        const r = k.big > 3 ? 42 : 24;
+        this.ball(k.dot, x, k.y + 54, r);
+        style.write(pen, k.text, x, k.y + 118, 27, ink, { align: 'center', room: k.w - 16 });
       } else {
-        words(pen, k.text, x, k.small ? y + 14 : y, k.h < 100 ? 48 : 42, ink, { align: 'center', weight: 900, room: k.w - 20 });
-        if (k.ring) for (const side of [-1, 1]) { pen.fillStyle = k.ring; pen.beginPath(); pen.arc(x + side * 310, y, 26, 0, 7); pen.fill(); }
-        if (k.small) words(pen, k.small, x, y - 34, 25, lit ? '#11181a' : '#ffc46a', { align: 'center', weight: 700, room: k.w - 16 });
+        style.write(pen, k.text, x, k.small ? y + 14 : y, k.h < 100 ? 48 : 42, ink, { align: 'center', weight: 900, room: k.w - 20 });
+        if (k.ring) for (const side of [-1, 1]) this.ball(k.ring, x + side * 310, y, 26);
+        if (k.small) style.write(pen, k.small, x, y - 34, 25, lit ? style.SUN : style.SOFT, { align: 'center', weight: 700, room: k.w - 16 });
       }
     }
     map.needsUpdate = true;
+  }
+
+  // En rund ting med lys fra siden og skygge under.
+  ball(colour, x, y, r) {
+    const { pen } = this;
+    pen.fillStyle = 'rgba(0, 0, 0, .4)';
+    pen.beginPath(); pen.ellipse(x, y + r * 0.98, r * 0.8, r * 0.16, 0, 0, 7); pen.fill();
+    const lamp = pen.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r);
+    lamp.addColorStop(0, '#ffffff');
+    lamp.addColorStop(0.35, colour);
+    lamp.addColorStop(1, `#${new THREE.Color(colour).multiplyScalar(0.32).getHexString()}`);
+    pen.fillStyle = lamp;
+    pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fill();
   }
 
   dispose() {
     this.offs();
     super.dispose();
     this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
   }
 }
