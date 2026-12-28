@@ -19,7 +19,7 @@ const LEFT = {
   // Lua til Pip ligger i gresset i sola, rett foran der du kommer ut. Brillene ligger på gulvet i et av husene. Etterpå lurer Mango på hvem du snakker med.
   bum: [{ kind: 'acorn', ahead: 2.2, text: "Pip's hat!\nPick it up.", memory: true, big: 1.7, near: 3, glow: 1.6 }, { kind: 'glasses', house: true, text: "Pip's glasses!", memory: true, after: 'Who are you talking to?' }],
   // Skjerfet til Bo ligger i støvet der du kommer ut, se filmen for ruinbyen i mellomfilm.js.
-  ruinbyen: [{ kind: 'scarf', ahead: 1.05, text: "Bo's scarf!\nTake it with you.", memory: true, big: 1.5, near: 3, glow: 1.3 }],
+  ruinbyen: [{ kind: 'scarf', ahead: 1.8, text: "Bo's scarf!\nTake it with you.", memory: true, big: 1.5, near: 3, glow: 1.3 }],
 };
 const BIG = 1.35;   // litt større enn i virkeligheten, så de synes i mørket
 const FOUND = 2.6;  // så nær må du være, i meter

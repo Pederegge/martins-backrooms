@@ -12,6 +12,7 @@ import { shared } from '../verden/flater.js';
 import { Figure } from './figur.js';
 import { Voice } from './stemme.js';
 import { wrap } from '../verden/smaatt.js';
+import { rules } from '../verden/nivaa.js';
 
 export const EELS = {
   // top er hvor dypt halsen minst er, så ryggen og stilken ikke stikker opp av vannet, og rise er det samme mens den stuper.
@@ -26,11 +27,13 @@ const RAGE = { swim: 3.5, dive: 8, turn: 1.15, aim: 1.7, again: 1.3, chosen: 0.7
 const RISE = 2.6;      // sekunder fra du tar perlen til den er på vei
 const LOST = [4, 11];  // så lenge må du være ute av syne før den mister deg, og så lenge leter den
 const CHASE = { room: 3.6, gain: 0.6, most: 5, first: 4.5, far: [19, 29] }; // avstanden bak deg i forhold til størrelsen, hvor fort den tar igjen forspranget, toppfart, ro før første stup, og hvor langt unna den er når jakten begynner
+// Har du alle perlene, ligger den rett bak deg hele veien til porten, og snapper etter føttene dine.
+const LAST = { room: 2.7, gain: 0.9, most: 6.5, first: 6, far: [12, 20], chew: [0.9, 0.8], dives: 2.9 };
 const REST = 3.5;      // sekunder ro etter et stup
 // Før den jager, følger den etter deg. Først svømmer den fram og tilbake der du ser, nærmere og nærmere, og blir mørk. Så slukner lysene, og det blir helt stille (hush).
 // first er etter den første perlen, again etter den neste, og between når den har stupt ferdig.
-const STALK = { first: 24, again: 18, between: 12, room: [22, 14], hush: 5 };
-const PASS = { from: [18, 27], side: 0.95, clear: 14, long: 14 }; // når du kommer ned: så langt unna begynner den, hvor langt til siden, hvor nær den går, og hvor lenge
+const STALK = { first: 14, again: 9, between: 6, room: [18, 9], hush: 3 };
+const PASS = { from: [16, 25], side: 0.95, clear: 10, long: 13 }; // når du kommer ned: så langt unna begynner den, hvor langt til siden, hvor nær den går, og hvor lenge
 // Når bare perlen foran munnen er igjen, blir den sliten etter hvert stup. Den stopper opp så lenge, og litt lenger for hver gang.
 // Avstanden er fra halsen til deg, og patience er hvor lenge den holder ut uten å få stupt.
 const DROOP = [0.4, 0.05, 0, 0, 0]; // så mye er hvert ledd i stilken bøyd framover, så perlen henger rett foran munnen
@@ -243,7 +246,7 @@ export class Eel {
   // Den har sett deg, men venter. Den jager ikke før tiden er ute.
   follow(seconds = STALK.first) {
     this.rage();
-    this.bide = this.bides = seconds;
+    this.bide = this.bides = STALK.hush + (seconds - STALK.hush) * rules().pause;
     this.stun = this.fear = this.lost = this.unseen = this.tries = 0;
     this.goal = null;
     this.go('følger');
@@ -312,7 +315,8 @@ export class Eel {
       const [x, z] = [((i % SIZE) + 0.5) * CELL, (Math.floor(i / SIZE) + 0.5) * CELL];
       const [dx, dz] = [x - head.x, z - head.z];
       const far = Math.hypot(dx, dz);
-      if (far < CHASE.far[0] || far > CHASE.far[1]) continue;
+      const [least, longest] = this.last ? LAST.far : CHASE.far;
+      if (far < least || far > longest) continue;
       b.set(x, 0, z);
       if (!this.clear(b, head.x, head.z)) continue;
       b.y = this.level(b, head.y + 2);
@@ -329,7 +333,7 @@ export class Eel {
     this.mad = 1;
     this.speed = CHASE.most;
     this.go('jager');
-    this.wait = CHASE.first;
+    this.wait = (this.last ? LAST : CHASE).first;
     this.lay();
   }
 
@@ -593,13 +597,14 @@ export class Eel {
       // Rett etter deg, like fort som du svømmer og litt til. Har du et forsprang, tar den det igjen. Så sikter den.
       this.wait -= delta;
       const away = Math.hypot(head.x - at.x, head.z - at.z);
-      const room = CHASE.room * size + 1 + (this.held > 0 ? 7 : 0); // må du ha ro, blir den litt lenger bak
+      const how = this.last ? LAST : CHASE;
+      const room = how.room * size + 1 + (this.held > 0 ? (this.last ? 2.5 : 7) : 0); // må du ha ro, blir den litt lenger bak
       [x, y, z] = [head.x, head.y - surface - 0.3 * size, head.z];
-      fast = clamp(this.pace + (away - room) * CHASE.gain, 0.7, CHASE.most * this.fierce);
+      fast = clamp(this.pace + (away - room) * how.gain, 0.7, how.most * this.fierce);
       bend *= 1.3;
       gape = 0.3 + 0.25 * Math.sin(this.time * 2.2);
       const off = Math.abs(wrap(Math.atan2(head.x - at.x, head.z - at.z) - this.turn));
-      if (this.wait <= 0 && this.turnToDive() && off < 0.5 && away > 3.4 * size + 0.8 && away < room + 6 && this.clear(at, head.x, head.z) && this.sees(head)) {
+      if (this.wait <= 0 && this.turnToDive() && off < 0.5 && away > (this.last ? LAST.dives : 3.4) * size + 0.8 && away < room + 6 && this.clear(at, head.x, head.z) && this.sees(head)) {
         this.go('sikter');
         this.tries = 0;
         this.voice.once('dyp', 1);
@@ -607,7 +612,7 @@ export class Eel {
       // Svømmer du rett mot den, glir den forbi og snur, i stedet for å bli liggende oppå deg.
       if (away < 2.4 * size && this.state === 'jager') { this.tries = 0; this.go('snur'); }
       this.chew = (this.chew ?? 2) - delta;
-      if (this.chew <= 0) { this.chew = 1.8 + 1.5 * Math.random(); this.shut = 0.25; this.voice.once('glefs', 0.8, undefined, 0.8); }
+      if (this.chew <= 0) { this.chew = this.last ? LAST.chew[0] + LAST.chew[1] * Math.random() : 1.8 + 1.5 * Math.random(); this.shut = 0.25; this.voice.once('glefs', this.last ? 1 : 0.8, undefined, 0.8); }
     } else if (this.state === 'sikter') {
       // Står nesten stille, ser rett på deg og åpner kjeften. Etter en bom går det fortere.
       const aim = this.tries > 0 ? choices.again : choices.aim;

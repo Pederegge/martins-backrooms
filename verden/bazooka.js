@@ -337,9 +337,9 @@ export class Bazooka {
     for (const f of [...this.flying]) {
       const { position } = f.mesh;
       f.left -= delta;
-      if (f.goal) f.way.lerp(f.goal.position.clone().sub(position).normalize(), Math.min(1, delta * 3)).normalize();
+      if (f.goal) f.way.lerp(f.goal.position.clone().sub(position).normalize(), Math.min(1, delta * 3 * (f.fast ?? FAST) / FAST)).normalize();
       const before = position.clone();
-      position.addScaledVector(f.way, FAST * delta);
+      position.addScaledVector(f.way, (f.fast ?? FAST) * delta);
       f.mesh.lookAt(position.clone().sub(f.way));
       f.smoke = (f.smoke ?? 0) - delta;
       if (f.smoke < 0) { f.smoke = 0.035; this.puffs.puff(before.x, before.y, before.z, 0.7, 1.1, 0, 0.3, 0); }
