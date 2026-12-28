@@ -41,6 +41,15 @@
     }
   },
   {
+    "navn": "Latteren til Bo",
+    "kilde": "Vårt eget opptak, spilt inn til Bo 28.12.2026 og gjort dypere og mer apete",
+    "lisens": "vår egen",
+    "bevis": "Opptaket ligger hos oss og ikke i repoet",
+    "filer": {
+      "verden/lyd": "venn-bo-latter5.mp3 venn-bo-latter6.mp3"
+    }
+  },
+  {
     "navn": "Apespråket",
     "kilde": "Freesound 219816, 588625, 417823 og 59827",
     "lisens": "CC0",
