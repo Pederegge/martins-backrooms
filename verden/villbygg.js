@@ -20,7 +20,7 @@ import { buildFerd } from './villferdbygg.js';
 import { buildTop } from './toppbygg.js';
 import { shared } from './flater.js';
 import { Thicket, buildTown, crown } from './lyktebyen.js';
-import { Rests } from './naert.js';
+import { Around, Rests } from './naert.js';
 import { LOGS as SEATS, cosyCamp } from './leirkos.js';
 import { fort } from './villborg.js';
 
@@ -589,30 +589,26 @@ export class Meadow {
     }
   }
 
-  // Bytter ut plantene når du har gått et stykke.
-  update(head) {
-    if (this.at && Math.hypot(this.at.x - head.x, this.at.z - head.z) < 3) return;
-    this.at = { x: head.x, z: head.z };
+  // Bytter ut plantene når du har gått et stykke eller snudd deg.
+  update(head, eye) {
+    this.around ??= new Around(this.kinds.map((k) => k.mesh), (at) => this.pick(at), (kind, i, p) => {
+      const { place, other } = this.kinds[kind].mesh.geometry.attributes;
+      place.setXYZW(i, p.x, p.y, p.z, p.size);
+      other.setXYZW(i, p.turn, p.tone, p.tall, p.hue);
+    });
+    this.around.update(head, eye);
+  }
+
+  // De nærmeste, og aldri flere enn det er plass til.
+  pick(head) {
     const { reach } = this;
     const near = [];
     for (let j = Math.floor((head.z - reach) / 8); j <= Math.floor((head.z + reach) / 8); j++) for (let i = Math.floor((head.x - reach) / 8); i <= Math.floor((head.x + reach) / 8); i++) for (const p of this.cells.get(`${i} ${j}`) ?? []) {
       const far = Math.hypot(p.x - head.x, p.z - head.z);
       if (far < reach + 3) near.push([far, p]);
     }
-    near.sort((a, b) => a[0] - b[0]);
     const count = [0, 0, 0, 0];
-    for (const [, p] of near) {
-      const { mesh, most } = this.kinds[p.kind];
-      const k = count[p.kind];
-      if (k >= most) continue;
-      count[p.kind]++;
-      mesh.geometry.attributes.place.setXYZW(k, p.x, p.y, p.z, p.size);
-      mesh.geometry.attributes.other.setXYZW(k, p.turn, p.tone, p.tall, p.hue);
-    }
-    for (const [k, { mesh }] of this.kinds.entries()) {
-      mesh.geometry.instanceCount = count[k];
-      mesh.geometry.attributes.place.needsUpdate = mesh.geometry.attributes.other.needsUpdate = true;
-    }
+    return near.sort((a, b) => a[0] - b[0]).map(([, p]) => p).filter((p) => count[p.kind]++ < this.kinds[p.kind].most);
   }
 }
 
@@ -794,7 +790,7 @@ export async function build(bane, renderer) {
   };
   bane.vines = { grabbed, leafy: 1, lands: bane.race ? PIECES.filter((p) => p.h0 === p.h1 && p.h0 > 2 && ['dekk', 'gren', 'ruin', 'klippe'].includes(p.kind)) : null, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: curl(), material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
-  Object.assign(bane, { rests, scenery: { top, reflection, below: group, course, ferd, toys, swing, mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
+  Object.assign(bane, { rests, scenery: { top, reflection, below: group, course, ferd, toys, swing, mats, leaves, plank, bark, meadow, thicket, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
   let shade = shades.sun;
   bane.shine = (which) => { // bytter mellom sola og månen
     if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, [], middle, MOON, 92); shades.moon.scene = shades.sun.scene; }
@@ -807,8 +803,8 @@ export async function build(bane, renderer) {
   group.add(skyDome(shared.uNoise)); // toppen har sin egen himmel
   const world = await finish(bane, renderer, all, { sky: false, mood: 'jungeldag', fog: [0.4, 0.42, 0.34], dispose: () => { shades.sun.dispose(); shades.moon?.dispose(); top?.dispose(); reflection.dispose(); }, update: (delta, head) => {
     if (bane.aloft) return;
-    meadow.update(head);
-    thicket.update(head);
+    meadow.update(head, bane.game?.camera);
+    thicket.update(head, bane.game?.camera);
     rests.update(head);
     if (Math.hypot(head.x - LAGOON.x, head.z - LAGOON.z) < 75) reflection.update(delta);
     if (bane.game) parrots.update(delta, bane.game);
