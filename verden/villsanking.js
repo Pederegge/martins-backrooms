@@ -23,7 +23,7 @@ const ARM = 2.7;         // så langt rekker slaget på skjermen
 const HEAD = 0.52;       // fra neven til hodet på klubba
 const POINT = 1.0;       // og til spissen på spydet
 const TILT = 0.75;
-const SEEN = 34;         // så langt unna tegnes det, og de siste meterne vokser det fram
+const SEEN = 27;         // så langt unna tegnes det, og de siste meterne vokser det fram
 
 // hits er slag før den er løs, gives hvor mye man får, r og tall hvor stor den er.
 const KINDS = [

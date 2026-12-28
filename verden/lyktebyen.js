@@ -36,7 +36,7 @@ class Lamps {
 
   // Alle lyktene er én tegning, og glansen rundt dem en til.
   meshes() {
-    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.55, 0.17) }), this.list.length);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.55, 0.17) }), this.list.length);
     const m = new THREE.Matrix4();
     this.list.forEach(([x, y, z, s], i) => bulbs.setMatrixAt(i, m.makeScale(s, s * 1.2, s).setPosition(x, y, z)));
     const c = document.createElement('canvas');
@@ -71,12 +71,12 @@ function house(chunks, lamps, n) {
   }
   for (let i = 0; i < 8; i++) {
     const [a, b] = [at(DECK, i, -0.06), at(DECK, i + 1, -0.06)];
-    bark.rod(a, b, 0.09, WOOD, 6);
+    bark.rod(a, b, 0.09, WOOD, 5);
     const back = cos((i - 0.5) * PI / 4), side = sin((i - 0.5) * PI / 4);
-    bark.rod([x + r * 0.8 * back, h - 1.7, z + r * 0.8 * side], [x + 2.5 * back, h - 0.12, z + 2.5 * side], 0.1, WOOD, 6); // skråstiverne under
+    bark.rod([x + r * 0.8 * back, h - 1.7, z + r * 0.8 * side], [x + 2.5 * back, h - 0.12, z + 2.5 * side], 0.1, WOOD, 5); // skråstiverne under
     // Rekkverket, med åpning foran døra.
     const post = at(DECK - 0.08, i, 0);
-    bark.rod(post, [post[0], h + 0.62, post[2]], 0.055, WOOD, 6);
+    bark.rod(post, [post[0], h + 0.62, post[2]], 0.055, WOOD, 5);
     if (i === door) continue;
     const next = at(DECK - 0.08, i + 1, 0.6);
     line(bark, curve([at(DECK - 0.08, i, 0.6), [(post[0] + next[0]) / 2, h + 0.5, (post[2] + next[2]) / 2], next], 3), 0.04, WOOD, 5);
@@ -84,18 +84,18 @@ function house(chunks, lamps, n) {
     const [p, q] = [at(WALL, i, 0), at(WALL, i + 1, 0)];
     const lift = ([a1, , c1]) => [a1, h + HIGH, c1];
     both(wood, q, p, lift(p), lift(q), PALE.map((c) => c * (0.62 + 0.14 * roll(seed + i))));
-    bark.rod(p, lift(p), 0.07, WOOD, 6);
+    bark.rod(p, lift(p), 0.07, WOOD, 5);
     if ((i + door) % 2) {
       const out = V((p[0] + q[0]) / 2 - x, 0, (p[2] + q[2]) / 2 - z).normalize();
       const mid = [(p[0] + q[0]) / 2, h + 1.0, (p[2] + q[2]) / 2];
       const along = V(-out.z, 0, out.x);
       lamps.add([mid[0] - out.x * 0.08, mid[1], mid[2] - out.z * 0.08], 0.27);
-      line(bark, Array.from({ length: 9 }, (_, k) => { const t = k / 8 * 2 * PI; return [mid[0] + along.x * 0.3 * cos(t) + out.x * 0.05, mid[1] + 0.36 * sin(t), mid[2] + along.z * 0.3 * cos(t) + out.z * 0.05]; }), 0.045, PALE, 5);
+      line(bark, Array.from({ length: 8 }, (_, k) => { const t = k / 7 * 2 * PI; return [mid[0] + along.x * 0.3 * cos(t) + out.x * 0.05, mid[1] + 0.36 * sin(t), mid[2] + along.z * 0.3 * cos(t) + out.z * 0.05]; }), 0.045, PALE, 4);
     }
   }
   const last = at(WALL, door, 0);
-  bark.rod(last, [last[0], h + HIGH, last[2]], 0.07, WOOD, 6);
-  bark.rod(at(WALL, door, HIGH), at(WALL, door + 1, HIGH), 0.07, WOOD, 6);
+  bark.rod(last, [last[0], h + HIGH, last[2]], 0.07, WOOD, 5);
+  bark.rod(at(WALL, door, HIGH), at(WALL, door + 1, HIGH), 0.07, WOOD, 5);
   // Taket av strå og blader i to lag, og løv langs kanten.
   for (const [far, up, near, top, dim] of [[WALL + 0.75, HIGH - 0.18, 1.25, HIGH + 0.95, 1], [1.6, HIGH + 0.75, r * 0.8, HIGH + 2.1, 1.15]]) for (let i = 0; i < 8; i++) both(wood, at(far, i + 1, up), at(far, i, up), at(near, i, top), at(near, i + 1, top), THATCH.map((c) => c * dim * (0.85 + 0.3 * roll(i + seed))));
   for (let i = 0; i < 8; i++) {
@@ -110,7 +110,7 @@ function house(chunks, lamps, n) {
   for (const [turn, tint] of [[0.5, [2.6, 0.7, 0.35]], [-0.5, [0.45, 1.3, 1.9]]]) wood.tube(inside(turn, 1.75, 0.0), inside(turn, 1.75, 0.13), 0.3, tint, 10, 0.24);
   for (let k = 0; k < 3; k++) wood.add(new THREE.IcosahedronGeometry(0.09, 1), new THREE.Matrix4().setPosition(...inside(0.12 * (k - 1), 1.95, 0.09)), k === 1 ? [2.8, 1.9, 0.4] : [2.6, 0.9, 0.3]);
   // Trinn å se etter på stammen, og en lykt under gulvet, så du finner opp.
-  for (let k = 0; k < (h - low) / 0.42 - 1; k++) { const t = k % 2 ? 0.28 : -0.28; bark.rod([x + r * 0.9, low + 0.5 + k * 0.42, z + t], [x + r + 0.2, low + 0.52 + k * 0.42, z + t * 1.3], 0.04, PALE, 5); }
+  for (let k = 0; k < (h - low) / 0.42 - 1; k++) { const t = k % 2 ? 0.28 : -0.28; bark.rod([x + r * 0.9, low + 0.5 + k * 0.42, z + t], [x + r + 0.2, low + 0.52 + k * 0.42, z + t * 1.3], 0.04, PALE, 4); }
   lamps.add([x + r + 0.45, h - 0.75, z + 1.15], 0.1);
 }
 
@@ -120,8 +120,8 @@ function bridge(chunks, lamps, { x, z0, z1, h0, h1 }) {
   const up = (t) => h0 + (h1 - h0) * t;
   for (let i = 0; i < many; i++) { const t = (i + 0.5) / many; wood.box([x, up(t) - 0.05, z0 + (z1 - z0) * t], [1.5, 0.09, 0.29], { tint: WOOD.map((c) => c * (0.85 + 0.35 * roll(i * 3 + x))) }); }
   for (const s of [-0.78, 0.78]) {
-    line(bark, Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [x + s, up(t) + 0.62 - 0.35 * t * (1 - t), z0 + (z1 - z0) * t]; }), 0.045, PALE, 5);
-    line(bark, Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [x + s * 0.9, up(t) - 0.12 - 2.2 * (2 * t - 1) ** 4 * 0.4, z0 + (z1 - z0) * t]; }), 0.08, WOOD, 6);
+    line(bark, Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [x + s, up(t) + 0.62 - 0.35 * t * (1 - t), z0 + (z1 - z0) * t]; }), 0.045, PALE, 4);
+    line(bark, Array.from({ length: 7 }, (_, i) => { const t = i / 6; return [x + s * 0.9, up(t) - 0.12 - 2.2 * (2 * t - 1) ** 4 * 0.4, z0 + (z1 - z0) * t]; }), 0.08, WOOD, 5);
     for (let i = 0; i <= 4; i++) { const t = i / 4; bark.rod([x + s, up(t) - 0.05, z0 + (z1 - z0) * t], [x + s, up(t) + 0.6, z0 + (z1 - z0) * t], 0.035, WOOD, 5); }
   }
   lamps.string([x - 0.78, h0 + 1.5, z0], [x - 0.78, h1 + 1.5, z1], 6, 0.35);
@@ -134,7 +134,7 @@ function gate(chunks, lamps, { x, z, turn, wide, tall }) {
   const at = (u, v, w = 0) => [x + u * cos(turn) - w * sin(turn), low + v, z + u * sin(turn) + w * cos(turn)];
   for (const e of [-1, 1]) {
     for (const [o, r] of [[0, 0.13], [0.34, 0.08]]) line(bark, curve([at(e * (wide + o), -0.4), at(e * (wide + 0.15 + o), tall * 0.35), at(e * (wide * 0.8 + o * 0.7), tall * 0.72, o * 0.4), at(e * 0.35, tall * (0.97 + o * 0.25), o * 0.3), at(-e * 0.55, tall * (1.08 + o * 0.4))], 12), r, PALE, 7);
-    line(bark, Array.from({ length: 11 }, (_, i) => { const a = (i / 10) * 5.2 + 0.4; const r = 0.55 * (1 - i / 14); return at(e * (wide * 0.66 + r * cos(a) * 0.9), tall * 0.72 + r * sin(a) + 0.35); }), 0.045, PALE, 5);
+    line(bark, Array.from({ length: 11 }, (_, i) => { const a = (i / 10) * 5.2 + 0.4; const r = 0.55 * (1 - i / 14); return at(e * (wide * 0.66 + r * cos(a) * 0.9), tall * 0.72 + r * sin(a) + 0.35); }), 0.045, PALE, 4);
     bush(green, at(e * (wide + 0.25), 0.35), 1, 6, x + e * 3, 0.9, VINE);
     for (let k = 0; k < 5; k++) leaf(green, 'vine', at(e * wide * (1 - 0.16 * k), tall * (0.7 + 0.075 * k)), [0.03, -1, 0.02], 0.8 + 0.6 * roll(k + x), VINE, k);
   }
@@ -153,8 +153,8 @@ function pavilion(chunks, lamps) {
     const [a, b] = [(i / many) * 2 * PI, ((i + 1) / many) * 2 * PI];
     const m = (a + b) / 2;
     line(bark, curve([at(a, r, -0.2), at(a, r + 0.12, 1.5), at(a, r, 2.7), at(a, r * 0.62, 3.7), at(a, 0.12, 4.6), at(a, 0.02, 5.3)], 9), 0.08, PALE, 6);
-    line(bark, curve([at(a, r, 2.1), at(m, r * 0.97, 2.95), at(b, r, 2.1)], 6), 0.05, PALE, 5);
-    line(bark, curve([at(a, r * 0.72, 3.45), at(m, r * 0.55, 3.75), at(b, r * 0.72, 3.45)], 4), 0.035, PALE, 5);
+    line(bark, curve([at(a, r, 2.1), at(m, r * 0.97, 2.95), at(b, r, 2.1)], 6), 0.05, PALE, 4);
+    line(bark, curve([at(a, r * 0.72, 3.45), at(m, r * 0.55, 3.75), at(b, r * 0.72, 3.45)], 4), 0.035, PALE, 4);
     if (i > 1) bark.tube(at(a, r - 0.45, 0.24), at(b, r - 0.45, 0.24), 0.15, WOOD, 8);
     bush(green, at(a, r * 0.8, 3.3), 0.9, 4, i * 7, 1, i % 2 ? VINE : GOLDEN);
     leaf(green, 'vine', at(a, r + 0.1, 2.9), [0.02, -1, 0], 1.2, VINE, i);
@@ -172,7 +172,7 @@ const LANDS = 7.4; // så høyt forsvinner fossene bak kanten foran
 function mountain(chunks) {
   const falls = [];
   for (const [x0, x1, z0, z1, top, fx] of PEAKS) {
-    boulder(chunks.of('stone', (x0 + x1) / 2, z1), { x0, x1, z0, z1 }, top, 4, x0, { step: 1.9, rough: 1.5, flat: false, tint: [1.2, 1.12, 0.98] });
+    boulder(chunks.of('stone', (x0 + x1) / 2, z1), { x0, x1, z0, z1 }, top, 4, x0, { step: 2.7, rough: 1.5, flat: false, tint: [1.2, 1.12, 0.98] });
     for (let i = 0; i < 9; i++) bush(chunks.of('leaf', x0, z1), [x0 + (x1 - x0) * roll(i + x0), top + 0.4 - (i % 3 ? 0 : (top - 9) * roll(i * 3)), z1 - 0.4 + 1.1 * roll(i)], 2.9, 6, i * 11 + x0, 0.9, i % 3 === 0 ? GOLDEN : VINE);
     if (fx) falls.push(pour([fx, top - 0.55, z1 + 0.8], { wide: 2.6, out: 2.2, fall: top - LANDS }));
   }
@@ -184,8 +184,8 @@ function mountain(chunks) {
 // --- Underskogen ---
 
 const [BUSH, YOUNG, FERN, BROAD] = [0, 1, 2, 3];
-const MOST = [170, 64, 46, 100]; // så mange av hver tegnes på en gang
-const REACH = 40;
+const MOST = [130, 54, 40, 84]; // så mange av hver tegnes på en gang
+const REACH = 36;
 
 // En stilk i bladbildet: midt i det store bladet er det helt tett, så der hentes fargen.
 function stalk(pile, from, to, r, tint) {

@@ -33,6 +33,7 @@ MOODS.jungelmorke = { ...MOODS.jungelskumring, way: MOON };
 MOODS.jungelnatt = { low: [0.03, 0.055, 0.085], glow: [0.075, 0.125, 0.18], high: [0.008, 0.016, 0.045], sun: [0.32, 0.46, 0.68], soft: [0.07, 0.1, 0.155], way: MOON, thick: 0.0145 };
 
 const CHUNK = 38;
+const SMALL = 1700; // hjørner
 
 // En klynge med løv, mørk innerst og nederst. many er antall greiner.
 export function bush(pile, [x, y, z], wide, many, seed, tone = 1, tint = [0.9, 1.05, 0.55]) {
@@ -61,7 +62,22 @@ export class Chunks {
     return this.piles.get(key);
   }
 
+  // Små biter blir med i én felles, for hver bit er en tegning til.
+  gather() {
+    for (const [key, pile] of [...this.piles]) {
+      if (pile.position.length > SMALL * 3) continue;
+      this.piles.delete(key);
+      const all = `${key.split(' ')[0]} rest`;
+      const into = this.piles.get(all) ?? new Pile();
+      const from = into.position.length / 3;
+      for (const k of ['position', 'normal', 'uv', 'tint']) for (const v of pile[k]) into[k].push(v);
+      for (const i of pile.index) into.index.push(i + from);
+      this.piles.set(all, into);
+    }
+  }
+
   meshes(mats) {
+    this.gather();
     return [...this.piles].map(([key, pile]) => {
       const kind = key.split(' ')[0];
       const mesh = pile.mesh(mats[kind]);
@@ -729,7 +745,7 @@ export async function build(bane, renderer) {
   const [falls, haze] = [cascade(), spray()];
   const sea = water(lagoon(FOAM.uFoam.value));
   const king = idol(beasts, { at: [RUIN.x, RUIN.base + STORY * 5 + 1.5, RUIN.z + 1.7], size: 1.9, kind: 'stein', turn: Math.PI });
-  const reach = 32;
+  const reach = 25;
   const meadow = new Meadow([sprouts(leaves, { reach }), sprouts(leaves, { reach, bright: 1.5 }), sprouts(leaves, { reach, bright: 1.7 }), sprouts(leaves, { reach })], reach);
   const rests = new Rests(); // det som ikke tegnes når du er langt unna
   rests.add(king, RUIN.x, RUIN.z, 48);
@@ -739,7 +755,7 @@ export async function build(bane, renderer) {
   group.add(...town.meshes, thicket.group, floor(soil({ grass, litter, sand })), ...meshes, ...palms, mushrooms.mesh, ...(course ? [course.group, ferd.mesh] : []), gems, falls, haze, king, meadow.group, sea);
   // Papegøyer på kanter og stolper, og sommerfugler der det er blomster.
   const perches = [...GIANTS.flatMap(([x, z, h]) => [[x - 3.8, h + 0.02, z - 1.2], [x + 3.8, h + 0.02, z + 1.4]]), [80.1, 0.82, 44.3], [82.3, 0.82, 56.3], [40, 11, 30], [57, 9, 17.5], [88, 9, 17], [RUIN.x - 3, RUIN.base + STORY * 5, RUIN.z - 3], [RUIN.x + 7.6, RUIN.base + STORY * 3, RUIN.z + 7.4], [73.4, 1.55, 80], [44, 5.2, 46.6]];
-  const parrots = new Parrots(beasts, perches, 9, { seen: 42 });
+  const parrots = new Parrots(beasts, perches, 9, { seen: 30 });
   await breathe();
   const flutter = butterflies([[72, 70], [64, 76], [46, 80], [40, 58], [86, 78], [90, 98], [60, 100], [100, 62], [66, 62], [84, 92], [30, 92], [104, 106]].map(([x, z]) => [x, ground.at(x, z), z]), 3);
   const flies = fireflies();
