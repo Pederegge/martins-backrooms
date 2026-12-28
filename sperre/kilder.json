@@ -3,10 +3,11 @@
     "navn": "Fiolinen",
     "kilde": "Bach Violin Dataset: John Garner, MinJi Kim og Ko Donghwi (Team DR)",
     "lisens": "CC BY 3.0",
-    "bevis": "verden/lyd/puls/LICENSE-violin.txt. Sidene hos YouTube og Musopen er sett 27.12.2026",
+    "bevis": "verden/lyd/puls/LICENSE-violin.txt. Sidene hos YouTube og Musopen er sett 27.12.2026. hav-laat.mp3 er en egen låt med de samme klippene, resten av instrumentene er CC0 (VCSL, VSCO 2 CE, Karoryfer)",
     "credits": ["John Garner", "MinJi Kim", "Ko Donghwi", "CC BY 3.0"],
     "filer": {
-      "verden/lyd/puls": "fare-fele1.mp3 fare-fele3.mp3 fele1.mp3 fele2.mp3 fele4.mp3 fele5.mp3 jakt-fele1.mp3 uro-fele1.mp3 uro-fele3.mp3"
+      "verden/lyd/puls": "fare-fele1.mp3 fare-fele3.mp3 fele1.mp3 fele2.mp3 fele4.mp3 fele5.mp3 jakt-fele1.mp3 uro-fele1.mp3 uro-fele3.mp3",
+      "verden/lyd": "hav-laat.mp3"
     }
   },
   {
@@ -36,7 +37,7 @@
     "bevis": "Sidene hos Freesound sett 27.12.2026",
     "credits": ["akapastels"],
     "filer": {
-      "verden/lyd": "venn-bo-latter1.mp3 venn-bo-latter2.mp3 venn-deg-latter1.mp3 venn-deg-latter2.mp3 venn-kiki-latter1.mp3 venn-kiki-latter2.mp3 venn-mango-latter1.mp3 venn-mango-latter2.mp3 venn-pip-latter1.mp3 venn-pip-latter2.mp3"
+      "verden/lyd": "venn-deg-latter1.mp3 venn-deg-latter2.mp3 venn-kiki-latter1.mp3 venn-kiki-latter2.mp3 venn-mango-latter1.mp3 venn-mango-latter2.mp3 venn-pip-latter1.mp3 venn-pip-latter2.mp3"
     }
   },
   {

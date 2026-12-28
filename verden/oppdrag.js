@@ -52,7 +52,7 @@ import { Slings, indoors } from './slenge.js';
 import { isMode } from './moduser.js';
 import { Gates } from './portalhall.js';
 import { placed } from './navn.js';
-import { foe, onTheWay, place, tallied } from './oppgaver.js';
+import { foe, onTheWay, place, roundDue, tallied, visited } from './oppgaver.js';
 import { settle } from './samlet.js';
 import { Outfit } from './antrekk.js';
 import { swordPartMesh } from '../monstre/sverd.js';
@@ -454,9 +454,15 @@ export class Quest {
   // Er en bane i historien nettopp ferdig, telles det du gjorde der, opp før du ser det nye stedet. Da kalles done når det er gjort.
   reckon(done) {
     if (!this.arrived) this.remember();
-    const sum = this.finale ? null : tallied();
+    const sum = this.finale ? null : tallied() ?? this.modeSum();
     if (sum) this.finale = new Tally(this.game, sum, done);
     return Boolean(sum);
+  }
+
+  // Det du tjente i modusen du går ut av, også når du går midt i. Begynner du på nytt der med venner, kan de ikke vente, og da kommer det lille kortet i stedet.
+  modeSum() {
+    const { bane, game } = this;
+    return isMode(bane.key) && !game.together.room.alone ? null : visited(bane.key);
   }
 
   // Filmen når du kommer hit, og så får du vite hva du skal.
@@ -932,7 +938,7 @@ export class Quest {
     if (!this.opening) this.way?.update(delta);
     this.dusk?.update(delta); // etter tavlene, for den demper dem
     this.unease?.update(delta);
-    placed(game, delta);
+    if (!roundDue()) placed(game, delta); // plassen står på kortet, se rundetavle.js
     this.outfit.update(delta);
     if (!this.seized?.flees) this.traces?.update(delta); // ingen minner midt i jakten
     this.calls?.update(delta);
@@ -1283,9 +1289,10 @@ export class Quest {
     if (this.seized?.flees) return { tension: 0.9, hunted: true };
     if (game.light) return { tension: 0, hunted: false };
     if (this.fight?.headsman?.mood) return this.fight.headsman.mood;
-    if (this.bane.sea) { // i havet er det stille til en ål jager deg
-      const dread = Math.max(0, ...(game.eels ?? []).filter((e) => e.hunting).map((e) => e.dread));
-      return { tension: dread, hunted: dread > 0.3 };
+    if (this.bane.sea) { // i havet er det bare låta fra havlaat.js, og den tier når en ål er ute etter deg
+      const after = (game.eels ?? []).filter((e) => e.hunting);
+      const dread = Math.max(0, ...after.map((e) => e.dread));
+      return { tension: dread, hunted: dread > 0.3, watched: after.length > 0 };
     }
     // Lobbyen har sin egen musikk så lenge kraftfeltet holder. Bak speilet er den uhyggelig.
     const where = this.left > 0 ? this.lobby?.where() : null;

@@ -14,7 +14,7 @@ import { earn } from './laaser.js';
 const LEFT = {
   'martins-kart': [
     { kind: 'scarf', at: 0.1, text: "Bo's scarf!", memory: true },
-    { kind: 'flower', at: 0.48, text: "Another flower!\nShe leaves us a trail!" },
+    { kind: 'flower', at: 0.48, text: "Kiki's flower!\nIt fell from her hair!" },
   ],
   // Lua til Pip ligger i gresset i sola, rett foran der du kommer ut. Brillene ligger på gulvet i et av husene. Etterpå lurer Mango på hvem du snakker med.
   bum: [{ kind: 'acorn', ahead: 2.2, text: "Pip's hat!\nPick it up.", memory: true, big: 1.7, near: 3, glow: 1.6 }, { kind: 'glasses', house: true, text: "Pip's glasses!", memory: true, after: 'Who are you talking to?' }],

@@ -43,6 +43,7 @@ export class SleepFilm extends Cuts {
   constructor(game, done) {
     const { group, position } = game.quest.lobby;
     super(game, shots(group, group.worldToLocal(position.clone()).z), done);
+    if (game.quest.lobby.shop) game.quest.lobby.shop.people.visible = false; // apen i butikken ligner deg, og nå skal det bare være én av dem. Den kommer igjen når du er våken, se update i butikk.js
     if (game.quest.table) { this.station = game.quest.table; this.station.visible = false; } // nøkkelstasjonen står der du ligger
   }
 

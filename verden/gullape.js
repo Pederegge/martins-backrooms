@@ -339,6 +339,7 @@ export class Duel {
     if (game.blaster.charge > 0.55) this.charged = true;
     this.fired ||= this.me.fired > 0;
     this.lesson = (this.lesson ?? 0) + delta;
+    this.shows(delta);
     if (game.note.visible) return;
     if (!this.fired && !this.toldFire && this.lesson > 4) { this.toldFire = true; game.say(game.inVR ? 'Left trigger shoots!' : 'Click to shoot!', 3); }
     if (this.fired && !this.charged && (this.toldCharge ?? 0) < 2 && this.lesson > 14 + 40 * (this.toldCharge ?? 0)) {
@@ -347,18 +348,35 @@ export class Duel {
     }
   }
 
+  // Bærer du to ting i høyre hånd, må du vite hvordan du bytter. Rådet kommer til du har gjort det, høyst tre ganger, og knappen lyser på hånden så lenge.
+  shows(delta) {
+    const { game } = this;
+    if (this.switched || this.arms.list.length < 2 || this.lesson < 9) { this.swapping = 1.5; return; } // først må du få vite hvordan du skyter
+    if ((this.glow = (this.glow ?? 0) - delta) > 0) game.keyshow?.need('a', 'R');
+    if ((this.swapping -= delta) > 0 || (this.toldSwap ?? 0) >= 3 || game.note.visible) return;
+    this.toldSwap = (this.toldSwap ?? 0) + 1;
+    this.swapping = 20;
+    this.glow = 4;
+    game.say(game.inVR ? 'Press A to\nswitch weapon!' : 'Press F to\nswitch weapon!', 3);
+  }
+
   // A tar det neste du bærer, og X det forrige.
   // Står du ved et annet våpen enn det du har, bytter A til det.
   pressUse() {
     const { offer, me } = this;
-    if (!offer || !this.playing) { this.arms?.step(1); return; }
+    if (!offer || !this.playing) { this.turns(1); return; }
     me.trade = true;
     this.net.pickUp(offer);
     me.trade = false;
     this.offer = null;
   }
 
-  pressNext() { this.arms?.step(-1); return true; }
+  pressNext() { this.turns(-1); return true; }
+
+  turns(way) {
+    if (this.playing && this.arms?.list.length > 1) this.switched = true;
+    this.arms?.step(way);
+  }
 
   sheathe() { this.arms?.sheathe(); }
 
@@ -686,8 +704,6 @@ export class Duel {
   teach(kind) {
     this.taught ??= new Set();
     const { inVR } = this.game;
-    // Har du nettopp fått noe å velge mellom, er det viktigst å vite hvordan du bytter.
-    if (this.arms.list.length > 2 && !this.told) { this.told = true; this.later = { left: 3.2, words: inVR ? 'A: switch weapon' : 'F: switch weapon' }; }
     const toss = inVR ? 'Hold right trigger.\nAim. Let go!' : 'E to throw!';
     const words = { nuts: toss, pines: inVR ? 'Pineapple bomb!\nHold right trigger.\nAim. Let go!' : 'Pineapple bomb!\nE to throw!', spears: toss, bazooka: inVR ? 'Right trigger!' : 'E to fire!', gatling: inVR ? 'Left hand: turn the crank!\nRight hand: aim!' : 'Hold click!', sword: inVR ? 'Swing it hard!' : 'E to hit!', hammer: inVR ? 'Swing it hard!' : 'E to hit!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold click.\nLet go to shoot!' }[kind];
     if (!words || this.taught.has(kind)) return;
@@ -758,13 +774,20 @@ export class Duel {
     return gold.spot ? V(gold.spot.x, gold.spot.y + 0.62, gold.spot.z) : null;
   }
 
+  // Runden settes inn i topplista. Svarer ja når det er en rekord.
+  enlisted() {
+    const { me } = this;
+    const record = beat('duell', { score: me.score });
+    enter('duell', { score: me.score, bonked: me.bonked, bonks: me.bonks });
+    return record;
+  }
+
   ends({ table, awards }) {
     const { game, me } = this;
     this.later = null; // skiltet sier hvem som vant, så ingenting skal stå foran det
     this.cheers = 5;
     this.out = 0;
-    const record = beat('duell', { score: me.score });
-    enter('duell', { score: me.score, bonked: me.bonked, bonks: me.bonks });
+    const record = this.enlisted();
     this.best = Math.max(this.best, me.score);
     this.last = { table, awards, record };
     game.sound.once('horn');
@@ -950,6 +973,8 @@ export class Duel {
 
   leave() {
     const { game } = this;
+    // Går du midt i runden, teller det du rakk. Skytebanen har ingen runder.
+    if (this.mode === 'duell' && this.match.state === 'runde' && this.me.score > 0) this.enlisted();
     this.gone = true;
     this.net.dispose();
     this.throws?.dispose();

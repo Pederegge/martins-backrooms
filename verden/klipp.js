@@ -73,6 +73,7 @@ export class Cuts extends Glimpse {
       this.from += this.shot.long;
       this.shots.shift();
       this.arrive();
+      this.reel?.cut(this.from);
       t = this.time - this.from;
     }
     [this.t, this.before] = [t, t - delta];

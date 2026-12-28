@@ -1,5 +1,5 @@
 // Slutten: de fire er hjemme, i paviljongen på toppen av trærne, i den samme solnedgangen som da UFO-en kom.
-// Pip er ikke redd lenger, Bo gir deg skjerfet sitt, og Kiki gir deg blomsten og legger hodet på skulderen din. Midt i det blir det stille, akkurat som den gangen.
+// Pip har lurt Bo med radioen, Bo gir deg skjerfet sitt, og Kiki gir deg blomsten og legger hodet på skulderen din. Midt i det blir det stille, akkurat som den gangen.
 // Alle ser opp, men det er bare et stjerneskudd. Til slutt sitter dere fire på rekke, der det sto en tom plass i det første bildet.
 // Scenen startes av villdag.js når dere er kommet hjem, og går rett over i spillet igjen.
 import * as THREE from 'three';
@@ -87,7 +87,7 @@ const SHOTS = [
       const near = pip.at(-0.2, 0.32, 0.2).lerp(knob, press);
       pip.pose(delta, { high: breathe(t, 2), mood: t < 1.7 ? 'calm' : 'happy', hands: { R: near, L: pip.at(0.2, 0.3, 0.2) } });
     }
-    if (f.at(2.2)) f.think('“I’m not scared\nanymore.”', 2.4);
+    if (f.at(2.2)) f.think('“It was never broken.\nI just like this song.”', 2.8);
   }, end(f) { f.noise?.stop(); f.radio?.removeFromParent(); } },
   // Bo legger skjerfet sitt om halsen din.
   { long: 5, go(f) {

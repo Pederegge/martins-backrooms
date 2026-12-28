@@ -6,6 +6,7 @@ import { GLOWING, shader } from './kosmos.js';
 import { FilmSound } from './filmspraak.js';
 import { air } from './ruinlys.js';
 import { streaks } from './striper.js';
+import { laughFile } from './venneprat.js';
 
 const LIGHT = new THREE.Vector3(0, 16, -7); // der lyset er
 const FAR = 45;                             // så langt ut går havet
@@ -35,7 +36,7 @@ export class DeepSea {
     this.group = new THREE.Group();
     group.add(this.group);
     this.audio = new FilmSound(game.sound);
-    for (const name of ['kiki', 'pip', 'bo']) game.sound?.prepare?.(`venn-${name}-latter1`);
+    for (const name of ['kiki', 'pip', 'bo']) game.sound?.prepare?.(laughFile(name));
     this.at = 0;
     const down = LIGHT.clone().negate().normalize();
     const uniforms = this.uniforms = { uBeam: { value: 0 }, uGlow: { value: 0 }, uRise: { value: 0 }, uLight: { value: LIGHT.clone() }, uDown: { value: down } };
@@ -171,7 +172,7 @@ export class DeepSea {
 
   // Når en av tingene til vennene kommer fram: en latter langt borte, og tre toner. who er 'kiki', 'pip' eller 'bo'.
   recall(who) {
-    this.audio.far(`venn-${who}-latter1`, 0.55);
+    this.audio.far(laughFile(who), 0.55);
     this.audio.bells(TUNES[who], 0.8);
   }
 

@@ -12,6 +12,8 @@ const TEXT = /\.(m?js|html|css|json|md|txt|webmanifest)$/i;
 // Navn andre eier. Spillet skal ikke vise dem, og vi skal ikke selge med dem.
 const NAMES = /\b(back ?rooms?|gorilla ?tag|saw monster|roblox|minecraft|fortnite|freddy(?:'s)?|fnaf|huggy|poppy playtime|donkey kong|banjo|kazooie|super mario|nintendo|pok[eé]mon|sonic the|star wars|light ?sabers?|jedi|goldeneye|james bond|halo infinite|master chief|solid snake|metal gear|squid game|jigsaw|a24|oculus)\b/i;
 const SELLING = /\b(gorillas?|meta approved|official meta|better than|number one|100 ?% safe|completely safe|loot ?box(?:es)?)\b/i; // bare på sidene
+// Ekte fornavn på dem som lager og prøver spillet. Utad bruker vi kallenavn, se verden/kallenavn.js. Navnet på foretaket må stå på personvernsiden, og er unntatt der.
+const PEOPLE = /\b(Martin|Peder|Jonas|Lukas)s?\b/g, BUSINESS = /Peder Martin Rønneberg Egge Produksjoner/g;
 const OLD = ['verden/gamlenavn.js', 'verden/flytting.js']; // leser lagringen fra den gang spillet het noe annet
 
 // Hvem spillet og sidene får snakke med eller lenke til, og hvorfor. En ny må også stå på personvernsiden hvis den får vite noe om spilleren.
@@ -34,6 +36,7 @@ function read(file, text, { page = false } = {}) {
   const found = [], at = (m, what) => found.push(`${file}:${line(text, m.index)} ${what}`);
   const plain = shown(file, text).replace(/martins-backrooms/g, '-'); // nettadressen fra den gang. Se navnebyttet
   if (!OLD.includes(file)) for (const m of plain.matchAll(new RegExp(NAMES, 'gi'))) at(m, `sier «${m[0]}», som andre har rett til`);
+  if (!/\.md$/.test(file)) for (const m of plain.replace(/(privacy\.html|eier\.txt)$/.test(file) ? BUSINESS : /$^/, (all) => ' '.repeat(all.length)).matchAll(PEOPLE)) at(m, `sier «${m[0]}». Bruk kallenavnet, se verden/kallenavn.js`);
   if (page) for (const m of plain.matchAll(new RegExp(SELLING, 'gi'))) at(m, `sier «${m[0]}», og det skal ikke stå på sidene`);
   for (const m of plain.matchAll(/\b(?:https?|wss?):\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) if (!HOSTS[m[1].toLowerCase()]) at(m, `bruker ${m[1]}, som ikke står i HOSTS i sperre/rett.cjs`);
   const secret = text.match(SECRET); if (secret) at(secret, 'ser ut til å ha en nøkkel i seg');

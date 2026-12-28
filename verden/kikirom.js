@@ -23,10 +23,10 @@ const WAITS = { x: 13.6, z: 8.6 };                    // og der han venter på d
 const PIPS = { x: 9.2, z: 8.2 };
 const BEAT = 0.9;                                     // sekunder mellom slagene
 const [HITS, HEARD] = [3, 7.5];                       // så mange slag tåler døra, og så nær må du være før det siste
-const CALLS = [['Is someone there?', 'hjelp'], ['HELP! In here!', 'hjelp'], ['Please! Hurry!', 'hjelp']];
+const CALLS = [['Hey! Anyone?', 'hjelp'], ['HELP! In here!', 'hjelp'], ['Hurry up, slowpoke!', 'hjelp']];
 const [OFTEN, SEES] = [4.6, 7];                       // sekunder mellom ropene, og så nær du må være før hun ser deg
 // Når hun har sett deg: sekundet, hva hun sier, og hva hun gjør.
-const GLAD = [[0, 'Ace! It is YOU!', 'jubel', 'hop'], [2.5, 'I knew it! I knew it!', 'jubel', 'clap'], [5.2, 'Get me out of here!', 'kom', 'warn']];
+const GLAD = [[0, 'Took you long enough!', 'jubel', 'hop'], [2.5, 'I was almost out!', 'jubel', 'clap'], [5.2, 'Now get me out!', 'kom', 'warn']];
 const READY = 6.4;                                    // så snakker Mango, og platen lyser
 const TAKES = 3.4;                                    // sekunder strålen bruker på henne
 
@@ -72,6 +72,7 @@ export class KikiRoom {
   fill(file) {
     const { x, z } = this.middle;
     this.kiki = new Mate(file, this.game.figureLight, this.room, { home: { x, z, r: 0 }, pals: [], ground: () => this.up, free: () => false }, { x, z, who: FRIENDS[1], heading: 0, sound: this.game.sound });
+    this.kiki.chimp.worn.visible = false; // blomsten har hun mistet på veien
     this.kiki.call = Infinity; // hun roper når vi vil
   }
 
