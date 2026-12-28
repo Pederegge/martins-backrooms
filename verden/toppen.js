@@ -58,6 +58,7 @@ const AHEADS = [8.6, 6, 3.8];            // så langt foran deg løper Bo, Kiki 
 const GUSTS = 3.6;                       // nærmere lyset enn dette kommer du ikke mens det holder en av dem
 const [SPRINT, CHASE] = [8, 6.2];        // så fort løper de, og så fort kommer strålen etter, i meter i sekundet
 const BACK = 7;                          // og så langt bak deg er den til den slår til
+const LEADS = 5;                          // så langt foran deg er Bo før den slår til
 const PATIENT = 8.6;                     // står du og ser feil vei så lenge, snus du dit vennene er
 const [CLIMBS, WAITS, SPENDS] = [4, 11, 2.7]; // så langt må du ha løpt før den slår til, så lenge venter den likevel, og så lenge har dere til å se på hverandre
 const [REACHING, LIFTS] = [1.9, 0.55];    // sekundene en venn strekker seg mot deg, og farten opp imens
@@ -396,6 +397,8 @@ export class Summit extends Raid {
     }
     const behind = this.point(this.ran - BACK);
     if (taken > SEEN + 0.6) this.toward(this.ran < BACK ? { x: 56, z: 44 } : behind, CHASE, delta);
+    const bo = this.who(BO);
+    if (bo && taken < WAITS && this.along(bo) < this.ran + LEADS) return; // de må være forbi deg, så du ser det
     if (taken < 7.6 || (taken < WAITS && this.ran - Math.max(this.began, BRINK - 3) < CLIMBS)) return;
     game.beckon = null;
     game.sound?.once('straale');
