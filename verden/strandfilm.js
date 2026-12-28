@@ -189,10 +189,13 @@ const SHOTS = {
     return f.hero({ x: cage.x + 0.18 * s, z: cage.z + 0.18 * c, y, heading: cage.heading, who: { ...FRIENDS[2], wears: null, also: null }, light: outside });
   }, beats: [
     [0, { mood: 'scared', to: (f) => f.star.at(-2.5, 0.2, 2) }],
-    [1.2, { mood: 'sad', to: (f) => f.star.at(0.2, 0.1, 1.5) }],
+    [1, { mood: 'sad', to: (f) => f.star.at(0.2, 0.1, 1.5) }],
     [2.4, { roll: 0.16, to: (f) => f.star.at(1.4, 1.1, 3) }],
-    [2.8, { mood: 'brave' }],
-  ], more: (f) => ({ hands: { L: f.star.at(0.26, 0.42, 0.3), R: f.star.at(-0.26, 0.38, 0.3) } }), play(f) {
+    [3.9, { roll: 0.04, mood: 'brave' }],
+  ], more: (f, t) => {
+    const cold = 0.012 * Math.sin(t * 38) * (0.6 + 0.4 * Math.sin(t * 3)); // han skjelver
+    return { high: Math.abs(cold), hands: { L: f.star.at(0.22 + cold, 0.44, 0.26), R: f.star.at(-0.22 + cold, 0.4, 0.26) } };
+  }, play(f) {
     f.tones = {};
     f.mate.chimp.root.visible = false; // den ekte Pip sitter bak ham
     if (f.at(0.1)) f.hear('kjetting', f.mate, 1.2, 4);

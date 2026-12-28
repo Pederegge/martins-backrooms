@@ -140,7 +140,6 @@ const MOON = evenLight([0.1, 0.15, 0.22], [0.3, 0.4, 0.52], [0.12, 0.16, 0.2]);
 
 // Månen fra siden, så ansiktet hans får en mørk side ute i det store mørket.
 const MOONLIT = keyed(2.2, [0.42, 0.52, 0.66], [0.1, 0.14, 0.2], [0.1, 0.13, 0.18]);
-const DUSTY = keyed(2.1, [0.5, 0.42, 0.32], [0.2, 0.2, 0.22], [0.14, 0.14, 0.15]);
 
 const LEAVES = 3.7; // sekunder før ufoen med Kiki skyter fart, i det første bildet av den
 
@@ -281,12 +280,12 @@ const FILMS = {
       f.raise(bane.groundAt(at.x, at.z) - SEA + 2);
     }, play(f) { if (f.at(0.7)) f.think('Open this gate\nto save Kiki!', 3); }, end(f) { emerge(f); f.game.water.under = false; } },
   ],
-  // Du tror du er hjemme. Det er du ikke, men Pip har vært her.
+  // Du tror du er hjemme. Det er du ikke.
   bum: [
     comesOut({ colour: 'gronn' }),
     { long: 4.2, go(f) { const { x, z } = f.start; f.stand(x, z, { x: x + 1, z: z + 10 }, 0.12); }, play(f) { if (f.at(0.8)) f.think('Sun! Are we home?', 2.4); } },
   ],
-  // Skjerfet til Bo ligger i støvet, så han har vært her. Ute på havet blinker det, og dit har de tatt dem.
+  // Du ser byen først. Kjempen kommer i neste film, se portfilm.js, og skjerfet til Bo ligger foran deg etterpå, se etterlatt.js.
   ruinbyen: [
     comesOut({ long: 3.4 }),
   ],
@@ -503,46 +502,6 @@ const FILMS = {
     }, end: fallOut },
   ],
 };
-
-// Øya langt ute, med et lys som blinker.
-const DEEP = 16; // så langt ned i havet går den
-function isle(x, z) {
-  const group = new THREE.Group();
-  // Land som går ned i havet. Foten må langt under vannet, ellers svever øya over horisonten som et romskip.
-  const [stone, leaf] = ['#7d7269', '#5a5b4c'].map((color) => new THREE.MeshBasicMaterial({ color, fog: false }));
-  const hill = (px, wide, tall) => {
-    const rock = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), stone);
-    const p = rock.geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) { const n = 1 + 0.07 * Math.sin(p.getX(i) * 11 + px) + 0.05 * Math.sin(p.getX(i) * 23 + 2 * px); p.setY(i, p.getY(i) * n); }
-    rock.scale.set(wide, tall + DEEP, wide * 0.4);
-    rock.position.set(px, -DEEP, 0);
-    group.add(rock);
-  };
-  hill(-9, 26, 9); hill(8, 22, 14); hill(20, 17, 6);
-  // Palmer, så du ser at det er en øy.
-  for (const [px, y, tall, lean] of [[-22, 2, 7, -0.2], [-16, 5, 8, 0.12], [-6, 7, 6, -0.1], [18, 6, 8, 0.2], [24, 2, 6, -0.12]]) {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, tall, 5).translate(0, tall / 2, 0), stone);
-    trunk.position.set(px, y, 3); trunk.rotation.z = lean;
-    for (let i = 0; i < 7; i++) {
-      const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 4.2, 4).translate(0, 2.1, 0), leaf);
-      frond.position.y = tall; frond.scale.z = 0.3; frond.rotation.z = -2.1 + i * 0.7;
-      trunk.add(frond);
-    }
-    group.add(trunk);
-  }
-  const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
-  const pen = c.getContext('2d');
-  const glow = pen.createRadialGradient(32, 32, 1, 32, 32, 31);
-  glow.addColorStop(0, '#fff'); glow.addColorStop(0.2, '#ffd08a'); glow.addColorStop(1, 'rgba(255,150,60,0)');
-  pen.fillStyle = glow; pen.fillRect(0, 0, 64, 64);
-  const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  lamp.scale.setScalar(11);
-  lamp.position.set(9, 13.5, 4);
-  group.add(lamp);
-  group.position.set(x, -0.5, z);
-  group.userData.lamp = lamp;
-  return group;
-}
 
 export const hasFilm = (key) => key in FILMS;
 

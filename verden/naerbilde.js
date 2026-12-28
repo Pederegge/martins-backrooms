@@ -5,6 +5,7 @@ import * as THREE from 'three';
 const FACE = 0.7;                       // midten av ansiktet, i meter over bakken på en ape i vanlig størrelse
 const LENS = 46;                        // på skjerm ser bildet smalere enn ellers, i grader. I brillene er det avstanden som teller
 const PROFILE = 0.8;                    // så langt bort fra deg kan den snu seg uten at du mister ansiktet, i radianer
+const CLOSER = 0.8;                     // i brillene ser du mye rundt ansiktet, så der er du nærmere
 const rad = THREE.MathUtils.degToRad;
 
 // Lys fra én kant, så ansiktet får en lys og en mørk side. from er veien lyset kommer fra, i radianer rundt på kartet.
@@ -17,6 +18,7 @@ export const keyed = (from, key, fill, top = [0, 0, 0]) => ({ at: (x, y, z, nx, 
 // og side er hvor fort bildet glir til siden, i meter i sekundet.
 export function near(f, h, long, { far: [from, to = from], turn = 20, high = 0, side = 0 }) {
   h.pose(0);
+  if (f.game.inVR) [from, to] = [from * CLOSER, to * CLOSER];
   if (typeof turn === 'function') turn = turn(f);
   const face = h.at(0, FACE, 0.1);
   const way = h.chimp.heading + rad(turn);

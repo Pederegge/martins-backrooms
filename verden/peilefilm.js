@@ -325,6 +325,7 @@ export class HackFilm extends DeskFilm {
   constructor(game, island, siege, done) {
     super(game, island, START, done);
     Object.assign(this, { siege, gate: V(siege.gate.x, game.bane.groundAt(siege.gate.x, siege.gate.z), siege.gate.z) });
+    if (siege.radio?.visible) this.hid.push(siege.radio); // filmen har sin egen, på den andre siden av pulten
   }
 
   get crew() { return this.siege.crew; }
