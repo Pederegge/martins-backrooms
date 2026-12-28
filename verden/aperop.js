@@ -29,9 +29,9 @@ export class FarCalls {
     return next ? { name: SOUND[next.kind], at: next.mesh.position } : null;
   }
 
-  // Den første gangen i lobbyen roper de rett utenfor døra, én etter én.
+  // I lobbyen roper Kiki utenfor døra. De to andre er langt borte.
   beckon(at) {
-    const name = ALL[this.turn = ((this.turn ?? -1) + 1) % ALL.length];
+    const name = 'apeop-kiki';
     this.game.sound.from(name, at, { level: 1.1, rate: 0.94 + 0.12 * Math.random(), reach: 7 });
     this.wait = Math.max(this.wait, FIRST);
     this.last = name;

@@ -323,7 +323,7 @@ export class Game {
       if (over) this.resume = null; // turen du fortsatte på, er også ferdig
       this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
-      if (resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
+      if (resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, keeps: new Set(resume.keeps), ...(resume.lives && { lives: resume.lives }) });
       if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;

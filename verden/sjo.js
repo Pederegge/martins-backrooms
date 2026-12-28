@@ -62,7 +62,8 @@ const RINGS = `
 export class Sea {
   // depth er hvor dypt det er ved p, i meter, skrevet i GLSL. Der det er grunt, ser du bunnen, og bølgene legger skum langs kanten.
   // shore er hvor dypt det er der bølgene begynner å bli lave inn mot land, så sjøen ikke skyller over hele stranden. 0 er ingen strand.
-  constructor(noise, { depth = '50.0', shore = 0 } = {}) {
+  // ends er z der det ikke er mer sjø. I ruinbyen er det muren, ellers ligger vannet som et tak over den tørre kanalen bak den. 0 er ingen grense.
+  constructor(noise, { depth = '50.0', shore = 0, ends = 0 } = {}) {
     const [rings, sides] = [104, 132];
     const position = [];
     const index = [];
@@ -99,6 +100,7 @@ export class Sea {
         ${BEND}
         ${RINGS}
         void main() {
+          ${ends ? `if (vP.z > ${ends.toFixed(1)}) discard;` : ''}
           if (uBoat.z > 0.0 && inBoat(vP)) discard;
           float before = 100.0;
           if (uWall.y > 0.0) { before = vP.z - uWall.x - uWall.z - bendAt(vP.x); if (before < -5.0) discard; } // der tar den store bølgen over
