@@ -11,6 +11,7 @@ import { shared } from './flater.js';
 import { Height, Secret, finish, slant } from './hemmelig.js';
 import { MIDDLE, country, crowns, farFalls, flock, heaven, lake, sky } from './kronehimmel.js';
 import { Pile, air, falling, grit, gritMany, picture, setMood } from './ruinlys.js';
+import { curl } from './slenge.js';
 import { rollB as roll } from './smaatt.js';
 import { HASTE, HOURS, MOON, MORNING, NOON, STOPS } from './toppdogn.js';
 import { leaf } from './tretopp.js';
@@ -217,8 +218,6 @@ async function build(bane, renderer) {
   group.add(country(), lake(), farFalls(), crowns(near, 3), crowns(far, 1), ...meshes, birds.group, flutter, flock(), flies, pollen, heaven(), stars);
   const shade = new Shade(renderer, [{ geometry: meshes[0].geometry }, { geometry: meshes[1].geometry }, { geometry: meshes[2].geometry, map: leaves }], new THREE.Vector3(60, 14, 54), NOON, 62);
 
-  const knot = new THREE.IcosahedronGeometry(0.085, 1);
-  knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.8, 0.4, 0.5]], { size: 0.055 });
   group.add(bits.mesh);
   bane.shed = (at, many, wide) => bits.burst(at, many, 0.7, wide);
@@ -227,7 +226,7 @@ async function build(bane, renderer) {
     bits.burst({ x: bane.game.head.x, y: Math.min(sling.top.y, bane.game.head.y + 2.2), z: bane.game.head.z }, 9 + Math.round(6 * hard), 0.7, 1);
     bane.game.sound?.from('blader', at.toArray(), { level: 0.7, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
   };
-  bane.vines = { grabbed, rope: grit(barkMap, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(barkMap, { pale: 0.1, bright: 4.6 }) } };
+  bane.vines = { grabbed, leafy: 1, rope: grit(barkMap, { pale: 0.1, bright: 4.6 }), grip: { geometry: curl(), material: gritMany(barkMap, { pale: 0.1, bright: 4.6 }) } };
   Object.assign(bane, { scenery: { mats, lit, flies, stars, pollen, flutter, birds, shade } });
   const world = await finish(bane, renderer, group, { mood: MORNING, fog: [0.45, 0.5, 0.52], sky: false, dispose: () => shade.dispose(), update: (delta) => { if (bane.game && !night.value) birds.update(delta, bane.game); } });
   const { use } = world;
