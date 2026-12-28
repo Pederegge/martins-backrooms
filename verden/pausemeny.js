@@ -70,7 +70,8 @@ export class PauseMenu extends MenuBoard {
 
   // Knappen for å si fra om feil er med når det er på, og det er plass til den.
   rest(list) {
-    const all = [...list, ...this.extras()];
+    let all = [...list, ...this.extras()];
+    if (all.length > MOST) all = all.filter((b) => b.name !== 'RESTART'); // midt i en øvelse, med venner og en ny utgave
     if (reportingOpen() && all.length < MOST) { this.answer = ''; all.push({ name: 'SOMETHING WENT WRONG', about: 'Tell us. No name is sent', page: 'galt' }); }
     return all;
   }
