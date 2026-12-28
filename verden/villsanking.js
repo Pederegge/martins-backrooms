@@ -98,7 +98,7 @@ const SHAPES = [
 
 // Der det vokser. Noe av hvert er alltid nær byggeplassen.
 const OUTSIDE = (x, z) => x < GLADE.x - 0.8 || z < GLADE.z - 0.8 || x > GLADE.x + 24.8 || z > GLADE.z + 24.8;
-function growths() {
+export function growths() {
   const wide = (kind) => (kind === GIANT ? 1.5 : 1.1);
   const list = [];
   const good = (x, z, far, kind) => x > 11 && z > 9 && x < WIDE - 11 && z < LONG - 11 && ground.at(x, z) > 0.35 && toPath(x, z) > 1.7 && OUTSIDE(x, z) && !taken(x, z, 0.9)

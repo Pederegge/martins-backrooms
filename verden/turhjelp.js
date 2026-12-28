@@ -1,5 +1,5 @@
 // Hjelpen på turen opp i starten av historien: de bruene på toppen som ikke er med på turen, er stengt med greiner.
-// Da er det bare én vei å gå, og den er lett å se. Se oase.js og toppen.js.
+// Da er det bare én vei å gå, og den er lett å se. Når UFO-en kommer, bryter vennene seg gjennom greinene mot vest. Se oase.js og toppen.js.
 import * as THREE from 'three';
 import { Pile } from './ruinlys.js';
 import { rollB as roll } from './smaatt.js';
@@ -15,11 +15,17 @@ const SHUT = [
   [48.2, 25, 48.2, 27, HALL], [63.8, 22, 63.8, 24, HALL], [63.8, 28, 63.8, 30.2, HALL],
 ];
 
+const WEST = 3; // den vennene bryter seg gjennom
+
 export class TourHelp {
   constructor({ bane, top }) {
-    const [wood, green] = [new Pile(), new Pile()];
+    const { mats } = bane.scenery;
+    const [rest, west] = [[new Pile(), new Pile()], [new Pile(), new Pile()]];
     for (const [n, [ax, az, bx, bz, h]] of SHUT.entries()) {
-      bane.raise({ ax, az, bx, bz, lo: h - 0.5, hi: h + TALL });
+      const [wood, green] = n === WEST ? west : rest;
+      const wall = { ax, az, bx, bz, lo: h - 0.5, hi: h + TALL };
+      bane.raise(wall);
+      if (n === WEST) this.open = () => { if (!this.gate) return; bane.raise(wall, true); for (const m of this.gate) m.visible = false; this.gate = null; };
       // To greiner i kryss, og løv og blomster foran.
       for (const [a, b] of [[0.15, 1.35], [1.35, 0.15]]) wood.rod([ax, h + a, az], [bx, h + b, bz], 0.06, [1.3, 1, 0.7], 7);
       for (let i = 0; i < 7; i++) {
@@ -42,8 +48,9 @@ export class TourHelp {
         if (s.landing || s.along === 'x') bane.raise({ ax: at(s.x0, s.x1, 0), az: z, bx: at(s.x0, s.x1, 1), bz: z, lo, hi });
       }
     }
-    const { mats } = bane.scenery;
-    this.meshes = [wood.mesh(mats.wood), green.mesh(mats.leaf)];
+    const made = ([wood, green]) => [wood.mesh(mats.wood), green.mesh(mats.leaf)];
+    this.gate = made(west);
+    this.meshes = [...made(rest), ...this.gate];
     top.both.add(...this.meshes);
   }
 

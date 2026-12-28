@@ -13,7 +13,7 @@ import { Bounce } from './sprett.js';
 import { Tag } from './sisten.js';
 import { Slings } from './slenge.js';
 import { Bananas } from './villfunn.js';
-import { BANANAS, MUSHROOMS, ROPES } from './villmark.js';
+import { BANANAS, GLADE, LAGOON, MUSHROOMS, ROPES } from './villmark.js';
 import { Nightfall } from './villnatt.js';
 import { BigGong } from './storgong.js';
 import { Critters } from './villdyr.js';
@@ -32,7 +32,7 @@ import { Treetop } from './topp.js';
 import { TopPlay } from './toppleker.js';
 import { CampPlay } from './leirkos.js';
 import { Fort } from './villborg.js';
-import { RAFT, UP } from './turvei.js';
+import { RAFT, STRAW, TOYS, UP } from './turvei.js';
 import { TopLife } from './toppliv.js';
 import { FirstSteps } from './nykommer.js';
 import { TopGate } from './toppport.js';
@@ -79,6 +79,9 @@ export class Wilderness extends Secret {
     this.play = new TopPlay(this);
     this.tag = new Tag(this);
     this.critters = new Critters(this);
+    // Husene på byggeplassen og dyrene i lagunen hviler når du er langt unna.
+    bane.rests.add(this.hut.group, GLADE.x + GLADE.n, GLADE.z + GLADE.n, 43);
+    for (const m of [this.critters.mesh, this.critters.fish]) bane.rests.add(m, LAGOON.x, LAGOON.z, 52);
     this.race = new Race(this);
     this.plunge = new Plunge(this);
     if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group, bane); // bare i jungelen selv, ikke i modusene som spilles her
@@ -100,10 +103,10 @@ export class Wilderness extends Secret {
     for (const t of [...bane.all]) if (t.toy) bane.plant(t, true); // og ingenting å gå på eller holde i der de står
   }
 
-  // Fra den første soppen etter lianen og til utkikken er det mest å tegne, og lekene står bak trærne. Der hviler de.
+  // Langs byggeplassen, og der dere spretter rundt kjempetreet, er det mest å tegne, og lekene står bak trærne. Der hviler de.
   toys() {
     const { bane: { scenery: { toys } }, story: { stop } } = this;
-    if (toys) toys.group.visible = stop <= RAFT + 1 || stop >= UP - 1;
+    if (toys) toys.group.visible = stop <= RAFT + 1 || (stop > STRAW && stop <= TOYS + 1) || stop >= UP - 1;
   }
 
   // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.

@@ -3,6 +3,7 @@
 //
 // Alt er i meter. x går mot øst og z mot sør. Leiren er i midten, lagunen i nord, byggeplassen i vest, kjempetrærne i øst,
 // soppskogen i sørøst og ruinene i sørvest.
+import { town } from './lyktekart.js';
 import { CELL } from './bane.js';
 import { addSecrets } from './skjult.js';
 import { Height } from './hemmelig.js';
@@ -195,6 +196,10 @@ for (let i = 0; i < 700 && PALMS.length < 26; i++) {
 // Trærne som står i veien for dekkene og lianene i villferd.js, tas bort igjen, så resten av skogen står der den sto.
 for (const list of [TREES, PALMS]) list.splice(0, list.length, ...list.filter((t) => t.ring || !(ferd.inWay(t.x, t.z) || ferd.inNest(t.x, t.z))));
 planted = true;
+
+// Trehusene, portene og bruene i lyktebyen. De er bare med i den store jungelen.
+export const TOWN = town(TREES, ground);
+PIECES.push(...TOWN.pieces);
 
 // --- Banen ---
 
@@ -464,7 +469,7 @@ export function trunksOf(race = true) {
     ...GIANTS.map(([x, z, , r]) => ({ x, z, r, top: 27, tree: true })),
     ...HOMES.map(([i, j, r]) => ({ x: GLADE.x + i * GLADE.tile, z: GLADE.z + j * GLADE.tile, r, top: 20, tree: true })),
     ...MUSHROOMS.flatMap(([x, z, r, h]) => shroom(x, z, r, land(x, z) + h)),
-    ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true })), ...SWINGERS.map(([x, z, r, top]) => ({ x, z, r, top, tree: true, toy: true })), ...ferd.CAPS.flatMap((c) => shroom(...c)), { x: tower.x, z: tower.z, r: tower.r, top: tower.top, tree: true }, ...stakes(land)] : []),
+    ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true })), ...SWINGERS.map(([x, z, r, top]) => ({ x, z, r, top, tree: true, toy: true })), ...ferd.CAPS.flatMap((c) => shroom(...c)), { x: tower.x, z: tower.z, r: tower.r, top: tower.top, tree: true }, ...stakes(land), ...TOWN.stems] : []),
     ...TREES.filter((t) => !t.ring).flatMap((t) => skirt(t.x, t.z, t.r, land(t.x, t.z) - 0.4, land(t.x, t.z) + t.tall)),
     ...GIANTS.flatMap(([x, z, , r]) => skirt(x, z, r, land(x, z) - 0.5, 27)), ...GIANTS.flatMap((g, n) => giantRoots(g, n).flatMap(stubs)),
     // Foten av trærne utenfor kanten, der den stikker inn til deg.
@@ -481,7 +486,7 @@ export async function wildMap({ name, key, start, gate, chapter }) {
   const race = key === 'jungel'; // i de andre modusene her er løypa borte, så de har plass til sitt
   const bane = new Wild({ name, key, start, pieces: race ? PIECES : PIECES.filter((p) => !p.course), trunks: trunksOf(race), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
   bane.race = race;
-  if (race) bane.crown();
+  if (race) { bane.crown(); for (const w of TOWN.walls) bane.raise(w); }
   for (const w of curbs()) bane.raise(w);
   addSecrets(bane);
   bane.air = 'dag';
