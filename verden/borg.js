@@ -9,11 +9,11 @@ import { ROPES, ground } from './villmark.js';
 export const CORE = { x: 29, z: 75 };
 
 // Hver sti går fra kokosnøtten og ut i skogen. gate er meter ut til porten med stokken, og pull er tauet som slipper den.
-// tower er plassen ved siden av stien.
+// towers er plassene ved siden av stien.
 export const LANES = [
-  { name: 'south', points: [[28.6, 77], [27, 82], [28.3, 89], [27, 98]], gate: 5, pull: [26.3, 79.4], tower: [23.8, 84.4] },
-  { name: 'north', points: [[29, 73.2], [29, 64], [30, 57], [30.5, 50]], gate: 8.2, pull: [28.3, 65], tower: [32.4, 65.6] },
-  { name: 'east', points: [[31, 75], [36, 73.4], [44, 73], [50, 76], [54, 78.4]], gate: 8, pull: [38.3, 73], tower: [41, 69.8] },
+  { name: 'south', points: [[28.6, 77], [27, 82], [28.3, 89], [27, 98]], gate: 5, pull: [26.3, 79.4], towers: [[23.8, 84.4], [31.9, 87.4]] },
+  { name: 'north', points: [[29, 73.2], [29, 64], [30, 57], [30.5, 50]], gate: 8.2, pull: [28.3, 65], towers: [[32.4, 65.6], [26, 59.5]] },
+  { name: 'east', points: [[31, 75], [36, 73.4], [44, 73], [50, 76], [54, 78.4]], gate: 8, pull: [38.3, 73], towers: [[41, 69.8], [44.4, 76.9]] },
 ].map((lane) => {
   const { points } = lane;
   const legs = points.slice(1).map((b, i) => ({ a: points[i], b, long: Math.hypot(b[0] - points[i][0], b[1] - points[i][1]) }));
@@ -43,9 +43,12 @@ export const LANES = [
 
 // Plassene man kan sette noe på. De på stien er til feller og murer, og de ved siden av er til tårn.
 export const SLOTS = LANES.flatMap((lane, n) => [
-  ...[3.4, 8.2].map((far) => { const s = lane.gate + far; const { x, z, dx, dz } = lane.at(s); return { lane: n, s, x, z, turn: Math.atan2(dx, dz), path: true }; }),
-  { lane: n, x: lane.tower[0], z: lane.tower[1], turn: 0, path: false },
+  ...[3.4, 7.8, 12.2].map((far) => { const s = lane.gate + far; const { x, z, dx, dz } = lane.at(s); return { lane: n, s, x, z, turn: Math.atan2(dx, dz), path: true }; }),
+  ...lane.towers.map(([x, z]) => ({ lane: n, x, z, turn: 0, path: false })),
 ]);
+export const FIRST_SLOT = 0;         // plassen Mango viser deg først, midt i porten på den første stien
+// Arbeidsbenken ved reiret, der du gjør våpnene dine bedre. Den er en plass som de andre.
+export const BENCH = { x: 24.4, z: 75.4, turn: 2.2, bench: true };
 
 // Delene er de samme som i den frie byggingen, men her står de fast. Gulvene er tre meter over bakken.
 const HIGH = 3;
@@ -77,6 +80,31 @@ const WOOD = [1.5, 0.95, 0.48];
 const CORD = [2.1, 1.65, 1.0];
 const RED = [2.6, 0.45, 0.25];
 
+// Hula ytterst på stien, der monstrene kommer fra: en haug av stein og svarte røtter rundt et mørkt hull, med røde øyne inni.
+function den(p, lane, n) {
+  const { x, z, dx, dz } = lane.at(lane.long);
+  const at = (aside, up, out) => { const [a, b] = [x - dz * aside + dx * out, z + dx * aside + dz * out]; return [a, ground.at(a, b) + up, b]; };
+  const turn = Math.atan2(dx, dz);
+  const [ROCK, ROOT, GLOW] = [[0.62, 0.58, 0.56], [0.42, 0.24, 0.2], [7, 0.7, 0.25]];
+  // Hullet er en svart, buet vegg litt inne i haugen.
+  p.add(new THREE.CircleGeometry(1.45, 20).rotateY(Math.PI + turn), new THREE.Matrix4().makeTranslation(...at(0, 0.75, 0.75)), [0.01, 0.005, 0.01], 0.3);
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 12) * Math.PI;
+    const r = 1.75 + 0.22 * roll(i + n * 20);
+    const g = new THREE.DodecahedronGeometry(0.52 + 0.2 * roll(i * 3 + n), 0);
+    p.add(g, new THREE.Matrix4().makeRotationY(roll(i * 7 + n) * 6).setPosition(...at(r * Math.cos(a), r * Math.sin(a) * 1.05 + 0.1, 0.7 + 0.3 * roll(i * 5))), ROCK.map((c) => c * (0.8 + 0.5 * roll(i * 11 + n))), 0.5);
+  }
+  for (let i = 0; i < 9; i++) p.add(new THREE.DodecahedronGeometry(0.75 + 0.3 * roll(i + n * 9), 0), new THREE.Matrix4().makeRotationY(i).setPosition(...at(-1.5 + 0.38 * i, 0.5 + 0.9 * Math.sin((i / 8) * Math.PI), 1.6)), ROCK.map((c) => c * 0.75), 0.5);
+  // Røttene stikker fram som klør.
+  for (let i = 0; i < 7; i++) {
+    const a = 0.35 + (i / 6) * 2.45;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    p.tube(at(1.95 * c, 1.95 * s, 0.6), at(1.7 * c, 1.75 * s, 0), 0.13, ROOT, 7, 0.09);
+    p.tube(at(1.7 * c, 1.75 * s, 0), at(1.05 * c, 1.2 * s, -0.25), 0.09, ROOT, 7, 0.012);
+  }
+  for (const [u, up] of [[-0.55, 0.85], [0.5, 1.15], [0.05, 0.5]]) for (const s of [-1, 1]) p.add(new THREE.SphereGeometry(0.065, 7, 5), new THREE.Matrix4().makeTranslation(...at(u + s * 0.12, up, 0.66)), GLOW, 0.05);
+}
+
 // Stiene, portene og tauene som slipper stokkene. Alt tegnes i én omgang.
 export function castle(scenery) {
   const p = new Pile();
@@ -89,6 +117,7 @@ export function castle(scenery) {
       const g = new THREE.CylinderGeometry(0.3 + 0.17 * roll(i + 5 * side), 0.44 + 0.12 * roll(i + 5 * side), 0.12, 7);
       p.add(g, new THREE.Matrix4().makeRotationY(roll(i * 5) * 6).setPosition(a, ground.at(a, b) + 0.005, b), [1.2 * pale, 1.0 * pale, 0.72 * pale], 0.5);
     }
+    den(p, lane, n);
     const { x, z, dx, dz } = lane.at(lane.gate);
     const y = ground.at(x, z);
     const post = (s) => [x - dz * s, z + dx * s];

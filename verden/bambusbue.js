@@ -73,10 +73,10 @@ export function bambooBow(material) {
 }
 
 export class Archery {
-  // onHit(monsteret, veien, om buen var helt trukket, stedet) tar modusen seg av.
-  constructor(chapter, { horde, onHit }) {
+  // onHit(monsteret, veien, om buen var helt trukket, stedet) og onLand(stedet) tar modusen seg av.
+  constructor(chapter, { horde, onHit, onLand = null }) {
     const { game } = chapter;
-    Object.assign(this, { chapter, game, horde, onHit, drawn: false });
+    Object.assign(this, { chapter, game, horde, onHit, onLand, drawn: false });
     const material = rich(grit(chapter.bane.scenery.plank, { pale: 0.88, bright: 2.7 }), { relief: 0.012, moss: 0, worn: 0.25 });
     this.bow = new Bow(chapter.group, { onSound: (name, level, rate) => { const { x, y, z } = game.head; game.sound?.from(name, [x, y - 0.2, z], { level, rate, reach: 3 }); }, onBang: () => {} });
     this.bow.model = bambooBow(material);
@@ -142,6 +142,7 @@ export class Archery {
   }
 
   landed(at) {
+    this.onLand?.(at);
     this.game.sound?.from('kokos', at.toArray(), { level: 0.6, rate: 1.7, reach: 5 });
     this.game.world.puffs?.ring(at.x, at.y, at.z, 0.15, { many: 3, size: 0.2, seconds: 0.5, up: 0.1 });
   }
