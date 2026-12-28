@@ -16,7 +16,9 @@ import { Beasts, MOODS, MOST as MONSTERS } from './lekedyr.js';
 import { Playground, sizeOf } from './lekeplass.js';
 import { DUEL as D } from './lett.js';
 import { pick } from './valg.js';
+import { play } from './oppgaver.js';
 
+const FUN = 180;        // sekunder med lek før det gir poeng, én gang om dagen
 const MOON = 0.22;     // så hardt månen drar i deg, der 1 er som ellers
 const REMINDS = 3;     // sekunder mellom hver gang lederen sier hva som er valgt
 const APES = 3;
@@ -419,6 +421,7 @@ export class Sandbox extends Duel {
     // Panelet skal ikke ha pistolen foran seg.
     this.unarmed = this.box.open;
     if (this.unarmed) game.blaster.owned = false;
+    if (this.playing && (this.played = (this.played ?? 0) + delta) > FUN) play('sandkasse', game.head);
     this.fill(delta);
     for (const id of game.skills.owned.keys()) if (!game.skills.active(id) && !game.skills.ready(id)) { game.skills.clear(); break; } // brukt opp. Den ligger i lekeboksen
     super.update(delta);

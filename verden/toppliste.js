@@ -96,12 +96,16 @@ export function crowns() {
 // Leder den som spilte sist, i minst ett spill? Da har apen krone på.
 export const leads = () => crowns().has(playing());
 
+// Poengene for en runde som ikke kan stå på lista.
+export const unlisted = (key, round) => reward(key, { ...round, level: earnedLevel() }, false, true);
+
 // Setter en runde inn i lista. Svarer med plassen, der 1 er best, eller 0 når den ikke kom med.
 // Kom den med, føres den på den som spiller.
 export function enter(key, round) {
   const { order, good } = LISTS[key];
-  if (!good(round) || !counts(key)) return 0; // har du stilt om på tid eller liv ved portalen, kan ikke rundene sammenlignes
+  if (!good(round)) return 0;
   round = { ...round, level: earnedLevel() };
+  if (!counts(key)) { reward(key, round, false, true); return 0; } // har du stilt om på tid eller liv ved portalen, får du poengene, men rundene kan ikke sammenlignes på lista
   begins();
   const [first] = topOf(key);
   reward(key, round, Boolean(first) && order(round, first) < 0);
