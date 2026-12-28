@@ -15,10 +15,11 @@ import { fetchReel } from './kino.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 // prize er det som ligger igjen etterpå. Sverdet og skjoldet bygges ut annenhver gang, aldri samtidig.
+// Den siste i bølge 2 bærer skjoldet du får, og det blir liggende der han faller.
 // pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
 const WAVES = [
   { kinds: ['boddel', 'liten', 'kryper'], most: 2, prize: 'sverddel', pace: { pause: 0.9, windup: 1.1 } },
-  { kinds: ['kryper', 'sag', 'liten', 'stor', 'vanlig'], most: 3, prize: 'skjold', pace: { pause: 0.7, windup: 1.05, steady: 1 } },
+  { kinds: ['kryper', 'sag', 'liten', 'stor', 'skjold'], most: 3, prize: 'skjold', pace: { pause: 0.7, windup: 1.05, steady: 1 } },
   { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true, pace: { pause: 1.1, windup: 1.15 } },
   { kinds: ['spytter', 'kryper', 'stor', 'liten'], most: 3, prize: 'sverddel', pace: { pause: 0.55, windup: 1, steady: 1, together: 2, tricks: true } },
   { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.7, windup: 1.1, steady: 1, tricks: true } },
@@ -96,8 +97,14 @@ export class Fight {
   offerShield() {
     const { quest, spot } = this;
     if (this.wave < 3 || quest.game.kite?.level >= SOLID || quest.items.some((i) => i.kind === 'skjold' && !i.taken)) return;
-    quest.addItem('skjold', spot.clone().setX(spot.x + 1.5).setY(spot.y + 0.35));
+    quest.addItem('skjold', this.dropped ?? spot.clone().setX(spot.x + 1.5).setY(spot.y + 0.35));
   }
+
+  // Der den siste med skjold falt, eller ingenting.
+  get dropped() { const at = this.quest.game.shieldAt; return at ? at.clone().setY(this.spot.y + 0.1) : null; }
+
+  // Bossen roper på en vakt med skjold når han blir rasende, og det er skjoldet hans som gjør ditt sterkere.
+  get calls() { return WAVES[this.wave - 1]?.boss && this.state === 'slag' && (this.quest.game.kite?.level ?? 0) < SOLID ? ['skjold'] : undefined; }
 
   keep(owed) { this.kept = { wave: this.wave, owed, friends: [...this.friends.ids], cut: this.chains }; }
 
@@ -175,6 +182,7 @@ export class Fight {
       this.wave++;
       if (this.wave >= RESCUE - 1 && game.world.arena) fetchReel('illusjon'); // klar til siste vakt faller
       this.state = 'slag';
+      game.shieldAt = null;
       this.wait = 2;
       this.cheer(5);
       game.sound.once('horn');
@@ -207,7 +215,7 @@ export class Fight {
       const { prize } = WAVES[this.wave - 1];
       if (prize) {
         this.state = 'del';
-        this.part = quest.addItem(prize, this.spot);
+        this.part = quest.addItem(prize, prize === 'skjold' ? this.dropped ?? this.spot : this.spot);
         this.wait = 0;
       } else this.over = true;
       this.offerShield();
@@ -223,7 +231,7 @@ export class Fight {
     }
     else if (this.state === 'del' && this.wait <= 0) {
       this.wait = NUDGE;
-      game.say(this.part.kind === 'blaster' ? 'He dropped his\nblaster. Take it!' : this.part.kind === 'skjold' ? 'Take the shield.' : 'Take the sword part.', 4);
+      game.say(this.part.kind === 'blaster' ? 'He dropped his\nblaster. Take it!' : this.part.kind === 'skjold' ? 'He dropped his\nshield. Take it!' : 'Take the sword part.', 4);
     }
     this.lain = this.state === 'del' && !this.part.taken ? (this.lain ?? 0) + delta : 0;
     if (this.lain > LINGERS) this.bring(delta);

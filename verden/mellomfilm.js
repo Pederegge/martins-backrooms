@@ -212,7 +212,7 @@ const FILMS = {
     comesOut({ long: 3.4 }),
     { long: 5.2, go(f) { finds(f, 'flower'); }, play(f) {
       if (f.at(0.5)) f.hear('apeop-kiki', f.token, 0.35, 3); // som et minne om henne
-      if (f.at(0.9)) f.think('Kiki’s flower!\nShe was here.', 2.8);
+      if (f.at(0.9)) f.think('One of her flowers!\nKiki was here.', 2.8);
     } },
     { long: 6.6, go(f) {
       const { chapter } = f.game.quest;
@@ -225,7 +225,7 @@ const FILMS = {
       f.game.world.group.add(f.isle);
     }, play(f, t) {
       f.isle.userData.lamp.material.opacity = 0.35 + 0.65 * Math.max(0, Math.sin(t * 4));
-      if (f.at(0.8)) f.think('A light out there!\nThey took her to sea.', 2.8);
+      if (f.at(0.8)) f.think('A light out there!\nIs that where they go?', 2.8);
       if (f.at(4)) f.think('We need a boat.', 2.2);
     }, end(f) { f.isle?.removeFromParent(); } },
   ],
@@ -365,7 +365,7 @@ const FILMS = {
       const mates = friends?.mates ?? [];
       for (const m of mates) { m.chimp.root.visible = true; m.update(delta, head, m.act ? null : { x: m.x, z: m.z, act: 'sit' }); }
       if (f.at(2.5)) mates.at(mates.length > 1 ? 1 : 0)?.begin('seek'); // og en klem
-      if (f.at(1.0)) { if (mates.length > 2) f.think('All of us!', 2.2); else if (!mates.length) f.think('It is just us two.', 2.2); else f.think('We are not all here.', 2.4); }
+      if (f.at(1.0)) f.think('All of us!', 2.2);
     } },
     // Ryggene deres, side om side, og skipet foran dere.
     { long: 5, go(f) {
