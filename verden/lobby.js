@@ -210,7 +210,7 @@ export class Lobby {
     this.signs = new LobbySigns(this.group);
     // Inne i portalhallen, på veggen mellom den og stua, og innerst.
     if (guestsWelcome()) this.guests = new GuestSign(this.quest, this.wall(this.group, HALL.x[0], 1, Math.PI / 2));
-    this.best = new TopBoard(this.wall(this.group, HALL.x[1] - 1.75, HALL.z[1], Math.PI));
+    this.best = new TopBoard(this.wall(this.group, HALL.x[1] - 1.95, HALL.z[1], Math.PI));
     if (closed) {
       const shut = new Shutters();
       shut.add(this.wall(this.group, SHOP.x, SHOP.z, SHOP.turn), { wide: WIDTH });
