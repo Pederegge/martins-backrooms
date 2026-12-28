@@ -37,7 +37,7 @@ const TIMED = Object.keys(LOCKS).filter((key) => LOCKS[key].after);
 
 // Vanskelige ting i historien som gir et merke i samleboka. many er hvor mange ganger det må gjøres, og icon er bildet.
 export const FEATS = {
-  blokk: { name: 'Iron arms', hint: 'Block 10 hits in the arena', many: 10, icon: 'utstyr-skjold3' },
+  blokk: { name: 'Iron arms', hint: 'Arena: block 10 hits with the sword', many: 10, icon: 'utstyr-sverd' },
   vakter: { name: 'Bonk master', hint: 'Bonk every guard on the island', icon: 'monster-vakt' },
 };
 
