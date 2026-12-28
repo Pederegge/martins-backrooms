@@ -41,13 +41,13 @@ export const PRANKS = 2;       // så mange av husene har noe som venter på deg
 export const COPIES = { health: 3, chase: 2.2, stamina: 12, breath: 6 };
 
 // Hvor mange monstre som er på hvert kart. Der det ikke står noe, bestemmer kartet selv.
-export const MONSTERS = { 'martins-kart': 4, bum: 2, romskip: 3 };
+export const MONSTERS = { 'martins-kart': 6, bum: 2, romskip: 3 };
 
 // Den første banen er den letteste: monstrene er litt tregere der, og gir seg før. De skal likevel søke etter deg og følge etter. I brillene løper man 3,6 meter i sekundet, så alt under det halve føles som om de ikke bryr seg. Se monstre/jeger.js.
 // På romskipet får du litt mer fred, for der er det også hender ovenfra. Bare ett av dem jager deg om gangen. restless er hvor lenge det går uten å ha sett deg før det går dit du er. turns er sekunder de andre venter etterpå, og later hvor mye lenger hvert av dem går rundt før det bryr seg om deg.
 // På romskipet kommer hendene først og monstrene etterpå, så du lærer én ting om gangen.
 export const GENTLE = {
-  'martins-kart': { walk: 1.35, chase: 1.8, rush: 0.45, scent: 2, sight: 12, hearing: 6, memory: 6, stamina: 11, breath: 10, calm: 14, closer: 0.4, turns: 7, later: 12, restless: 14, notice: 1.2 },
+  'martins-kart': { walk: 1.45, chase: 1.95, rush: 0.5, scent: 2, sight: 13, hearing: 6.5, memory: 6, stamina: 12, breath: 9, calm: 12, closer: 0.4, turns: 3.5, later: 7, restless: 14, notice: 1.1, swim: 0.7, dry: 5 },
   bum: { walk: 1.6, chase: 2.7, rush: 0.4, scent: 2.5, sight: 16, hearing: 7, memory: 7, stamina: 16, breath: 8, calm: 8, restless: 12, notice: 0.9 },
   romskip: { walk: 1.5, chase: 2.4, rush: 0.4, scent: 2.5, memory: 6, stamina: 14, calm: 12, later: 30, turns: 3, breath: 8, restless: 13 },
 };
