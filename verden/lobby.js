@@ -182,7 +182,7 @@ export class Lobby {
     this.redMetal = look.prop('#5a5f62', { light: RED, shine: 0.7 });
     this.redDark = look.prop('#23272a', { light: RED, shine: 0.6 });
     this.screens = monitors();
-    this.mirror = new Mirror(this.group, { haunted: true });
+    this.mirror = new Mirror(this.group, { haunted: true, within: [WIDE[0] - 0.3, OPENING.x + 0.3, -0.3, DEEP + 0.3] });
     this.group.add(this.mirror.mesh);
     const kit = new Kit();
     this.frame();

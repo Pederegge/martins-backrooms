@@ -52,6 +52,7 @@ const RECOILS = 3.2;       // og så hardt spretter den opp når du slipper
 const SLENDER = 0.52;      // så tynne er lianene i forhold til tauene, så neven når rundt
 const DETAIL = 20;         // nærmere enn dette tegnes de med blader og tvinnet bark, i meter
 const GONE = 40;           // og lianene i den store jungelen tegnes ikke lenger unna enn dette
+const CHAINS = 16;         // kjettingene inne i gangene og på romskipet henger bak vegger, og tegnes ikke lenger unna enn dette
 const TIPS = 28;           // tuppene er så små at de ikke synes lenger unna enn dette
 const CLOSE = 9;           // men aldri flere enn så mange
 
@@ -811,11 +812,13 @@ export class Slings {
     const passed = clamp(this.time - (this.drawn ?? this.time), 0, 0.1);
     this.drawn = this.time;
     const steps = Math.ceil(passed / 0.014);
-    const close = new Set(this.far ? this.list.filter((s) => { s.off = this.held?.sling === s ? 0 : Math.hypot(s.end.x - head.x, s.end.z - head.z); return s.off < DETAIL; }).sort((a, b) => a.off - b.off).slice(0, CLOSE) : this.list);
+    for (const s of this.list) s.off = this.held?.sling === s ? 0 : Math.hypot(s.end.x - head.x, s.end.z - head.z);
+    const close = new Set(this.far ? this.list.filter((s) => { return s.off < DETAIL; }).sort((a, b) => a.off - b.off).slice(0, CLOSE) : this.list);
     const many = new Map([[this.near, 0], [this.far, 0]]);
     let held = 0;
     for (const s of this.list) {
       if (s.off > GONE && this.lands && !s.rail && !s.wheel) continue;
+      if (this.links && s.off > CHAINS) { s.lively = false; continue; }
       if (!close.has(s)) { s.lively = false; this.straight(s); }
       else if (!s.lively) { s.lively = true; this.straight(s); }
       else for (let k = 0; k < steps; k++) this.bend(s, passed / steps);
