@@ -7,7 +7,7 @@ import { rules } from './nivaa.js';
 import { gap } from './smaatt.js';
 import { Guard, loadGuards } from './vakter.js';
 
-const FIRST = 5;              // sekunder fra du kan gå til den første kommer
+const FIRST = 3;              // sekunder fra du kan gå til den første kommer
 const WAVES = [1, 1, 2, 1, 2, 2]; // så mange kommer om gangen. Etterpå kommer det én i ny og ne
 const RESTS = [9, 26];        // sekunder fri mellom dem, og når rekken er ferdig
 const APART = 1.6;            // sekunder mellom to som kommer sammen
@@ -19,12 +19,13 @@ const LOST = 24;              // er den så langt unna, gir den opp
 const FLUNG = 2.1;            // så mye hardere enn ellers flyr de
 const FIST = 2.2;             // så fort må neven gå, i meter i sekundet
 const [STABS, CALM] = [3, 25]; // så mange stikk på rad koster et liv, og så lenge uten stikk før de er glemt
+const GENTLER = 3;            // har de tatt deg så mange ganger, lar de deg være. Før det kommer de sjeldnere for hver gang
 const SPARED = 3.2;           // sekunder etter et stikk da ingen treffer deg
 
 export class ShipGuards {
   constructor(quest) {
     const { game, bane } = quest;
-    Object.assign(this, { quest, game, bane, crew: [], sent: 0, wait: FIRST, due: 0, stabbed: 0, spared: 0, calm: 0, lives: quest.lives, fists: {} });
+    Object.assign(this, { quest, game, bane, crew: [], sent: 0, wait: FIRST, due: 0, stabbed: 0, falls: 0, spared: 0, calm: 0, lives: quest.lives, fists: {} });
     this.group = new THREE.Group();
     quest.group.add(this.group);
     // Kartet slik vakter.js vil ha det. Den er laget for steder uten vegger.
@@ -53,13 +54,16 @@ export class ShipGuards {
 
   get up() { return this.crew.filter((g) => g.up); }
 
+  // Så lenge er det rolig til den neste kommer.
+  get rest() { return RESTS[this.sent < WAVES.length ? 0 : 1] * (1 + 1.5 * this.falls); }
+
   // Er noen av dem like ved?
   get close() { return this.crew.some((g) => g.up && gap(g, this.game.head) < 12); }
 
   // Alle går, og det blir rolig en stund.
-  clear(wait = RESTS[0]) {
+  clear() {
     for (const g of this.crew) { this.aim(g, false); g.state = 'borte'; g.root.visible = g.stars.visible = false; g.shadow.lay(g.x, g.y, g.z, 0, g.figure); }
-    Object.assign(this, { wait, due: 0, stabbed: 0 });
+    Object.assign(this, { wait: this.rest, due: 0, stabbed: 0 });
     this.shelter();
   }
 
@@ -168,6 +172,7 @@ export class ShipGuards {
     game.shudder?.(1, 300);
     game.flat('sjokk', 0.7);
     if (++this.stabbed < STABS) { game.say(this.stabbed === 1 ? 'Ouch!\nHit the guard!' : 'Watch out!\nOne more and he gets you!', 2.5); return; }
+    this.falls++;
     this.clear();
     game.startTrip('hull', quest.bane.start(), 'The guards got you!');
   }
@@ -206,11 +211,11 @@ export class ShipGuards {
       this.wait -= delta;
       if (this.wait > 0) return;
       this.wait = this.send() ? APART : 1;
-      if (this.wait === APART && !--this.due) { this.sent++; this.wait = this.sent < WAVES.length ? RESTS[0] : RESTS[1]; }
+      if (this.wait === APART && !--this.due) { this.sent++; this.wait = this.rest; }
       return;
     }
-    if (up.length || game.monsters.some((m) => m.hunter.state === 'jager') || (this.wait -= delta) > 0) return;
-    this.due = Math.min(rules().tough < 1 ? 1 : 2, WAVES[this.sent] ?? 1);
+    if (this.falls >= GENTLER || up.length || game.monsters.some((m) => m.hunter.state === 'jager') || (this.wait -= delta) > 0) return;
+    this.due = Math.min(rules().tough < 1 || this.falls ? 1 : 2, WAVES[this.sent] ?? 1);
     this.wait = 0;
   }
 
