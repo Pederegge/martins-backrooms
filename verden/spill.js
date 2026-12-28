@@ -876,7 +876,7 @@ export class Game {
   // Bare tunnelen, eller mørket med ildfluene, tegnes. Resten er ikke klart ennå.
   drawLittle() {
     const { scene, body, camera, quest } = this;
-    const board = quest?.finale?.board ? [quest.finale.mesh, quest.finale.leaves.mesh] : [];
+    const board = quest?.finale?.board ? [quest.finale.mesh, quest.finale.leaves.group] : [];
     const shown = new Set([body, camera, this.passage.mesh, this.mist.mesh, this.veil, this.words, this.note, ...this.waits.shown, ...board]);
     const hidden = [scene, body, camera].flatMap((o) => o.children).filter((o) => o.visible && !shown.has(o));
     for (const o of hidden) o.visible = false;

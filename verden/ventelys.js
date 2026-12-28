@@ -7,7 +7,6 @@ const MANY = 90;
 const LATE = 0.7;            // sekunder med svart før de første tennes
 const [COMES, GOES] = [1.2, 0.2]; // sekunder de bruker på å tennes og slukne
 const LEAVES = 0.5;          // og så lenge bruker bladene på å komme når du er på vei til jungelen
-const SWING = 1.5;           // så fort de kommer etter når du snur deg
 const BLACK = 0.97;          // så tett må mørket være
 
 export class WaitingLights {
@@ -56,21 +55,20 @@ export class WaitingLights {
     const { game } = this;
     const goal = game.trip?.kind === 'kart' ? game.trip.target : (game.travelling || game.readying) && game.journey?.target;
     const comes = black && goal?.to === 'jungel';
-    if (comes && !this.leaves) this.leaves = new LeafRoom(game.scene);
+    if (comes && !this.leaves) this.leaves = new LeafRoom(game.scene, game.head);
     if (!this.leaves) return;
-    // Åpningen mellom bladene er der du ser, og kommer rolig etter når du snur deg. Er du flyttet, er den der med en gang.
-    game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
-    const way = Math.atan2(game.forward.x, game.forward.z);
-    const moved = this.leaves.mesh.position.distanceTo(game.head) > 1;
-    if (!this.show || moved) this.way = way;
-    this.way += Math.atan2(Math.sin(way - this.way), Math.cos(way - this.way)) * (1 - Math.exp(-SWING * delta));
+    // Lysningen er der du ser når bladene kommer, og jungelen står stille når du snur deg. Er du flyttet, vendes den på nytt.
+    if (!this.show || this.leaves.group.position.distanceTo(game.head) > 1) {
+      game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
+      this.leaves.face(Math.atan2(game.forward.x, game.forward.z));
+    }
     this.show = THREE.MathUtils.clamp((this.show ?? 0) + (comes ? delta / LEAVES : -delta / GOES), 0, 1);
-    this.leaves.mesh.visible = this.show > 0;
-    if (this.show) this.leaves.update(delta, game.head, this.way, this.show);
+    this.leaves.group.visible = this.show > 0;
+    if (this.show) this.leaves.update(delta, game.head, this.show);
   }
 
   // Det som tegnes når resten ikke er klart.
-  get shown() { return [this.mesh, this.leaves?.mesh]; }
+  get shown() { return [this.mesh, this.leaves?.group]; }
 
   update(delta) {
     const { veil, words, quest, head } = this.game;

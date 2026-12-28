@@ -150,11 +150,9 @@ let [visit, lap, card] = [null, null, null];
 const begin = (key) => ({ key, had: read().points, points: 0, rounds: 0, row: null, parts: { round: 0, foes: 0, tasks: 0, more: 0 } });
 function count(n, part) { for (const v of [visit, lap]) if (v) { v.points += n; v.parts[part] += n; } }
 
-// Det som skal stå på tavla: summen din nå, og det du kan kjøpe eller er på vei til.
-function close(v) {
-  const [now] = wanted().filter((g) => g.price > v.had && g.price <= mine.points).sort((a, b) => b.price - a.price);
-  return { ...v, mode: true, total: mine.points, now: now ?? null, next: nextGood() };
-}
+// Det som skal stå på tavla: summen din nå, og alt du har tjent, som nivået følger. Hva som er i butikken, står bare i butikken (Peder 28.12.2026).
+const close = (v) => ({ ...v, mode: true, total: mine.points, earned: earned() });
+const earned = () => sums.ranking('all').find((r) => r.you)?.points ?? mine.points;
 
 // Er du i en modus? Kalles når du styrer deg selv.
 function enters(key) {
@@ -335,12 +333,10 @@ export function nextGood() {
 // En bane i historien er ferdig. Regnskapet vises i mørket før den neste, se regnskap.js. key er dit du er kommet, eller ingenting når du er hjemme.
 let due = null;
 function sumUp(key = null) {
-  const { map: from, points: n, nuggets, done, had, time } = mine.leg;
+  const { map: from, points: n, nuggets, done, time } = mine.leg;
   mine.leg = legOf({ map: key });
   if (!from || (key && ORDER.indexOf(key) <= ORDER.indexOf(from))) return;
-  const [now] = wanted().filter((g) => g.price > (had ?? mine.points) && g.price <= mine.points).sort((a, b) => b.price - a.price);
-  const next = nextGood();
-  due = { from, key, points: n, nuggets, done, time, total: mine.points, good: now ? `${now.name} is in the shop!` : next ? `${next.left} more for ${next.name}` : '' };
+  due = { from, key, points: n, nuggets, done, time, total: mine.points, earned: earned() };
 }
 
 // Tid på banen der du styrer noe annet enn deg selv: båten i stormen og romjageren.
@@ -426,7 +422,7 @@ function climb() {
     if (owns(good.id)) { mine.points += good.price ?? 0; name = good.price ? `${good.price} points` : ''; } else { got(good.id, 'gave'); name = good.name; }
   }
   const { length } = up;
-  tell(`LEVEL ${up[length - 1]}! ${LEVELS[up[length - 1] - 1].name}\n${length > 1 ? `${length} gifts in the shop` : `Gift: ${name}`}`, true);
+  tell(`LEVEL ${up[length - 1]}! ${LEVELS[up[length - 1] - 1].name}\n${length > 1 ? `${length} new gifts` : `Gift: ${name}`}`, true);
   changed();
 }
 
