@@ -105,7 +105,7 @@ function swarms(bane, { pearls, gate }) {
   const from = new THREE.Vector3((start.x + 0.5) * CELL, -5, (start.y + 0.5) * CELL);
   const hearts = [];
   // Svermene ligger som en sti av lys fra der du faller i, og ned til hver perle.
-  for (const { kind, at } of pearls) for (const k of [0.36, 0.72, 0.98]) hearts.push({ at: from.clone().lerp(at.clone().setY(at.y + (k > 0.9 ? 5.5 : 4)), k), rgb: kind.colour, many: k > 0.9 ? 34 : 24, wide: k > 0.9 ? 4.5 : 2.6 });
+  for (const { kind, at } of pearls) for (const k of [0.36, 0.72, 0.98]) hearts.push({ at: from.clone().lerp(at.clone().setY(at.y + (k > 0.9 ? 5.5 : 4)), k), rgb: kind.colour, many: k > 0.9 ? 26 : 14, wide: k > 0.9 ? 4.5 : 2.6 });
   hearts.push({ at: from.clone().setY(-7), rgb: [0.4, 0.7, 1], many: 30, wide: 5 });
   const [place, off, tint] = [[], [], []];
   let n = 5;
@@ -240,8 +240,8 @@ function rocks(bane, shapes) {
     const size = 0.35 + 2.1 * roll(i + 0.4) ** 3;
     out.push(shapes[`stein${i % 4}`].clone().scale(size * 1.15, size * 0.85, size).rotateY(roll(i) * 6).translate(x * CELL, size * 0.15 - bed(x * CELL, y * CELL), y * CELL));
   }
-  // Flere i stupene, så de ser ut som fjell.
-  for (let i = 0; bane.abyss && i < 260; i++) {
+  // Noen i stupene også. Selve fjellet er i grop.js.
+  for (let i = 0; bane.abyss && i < 70; i++) {
     const [x, y] = [1.5 + 29 * roll(i + 0.17), 5 + 20 * roll(i + 0.57)];
     if (bane.abyss.flat(x * CELL, y * CELL, 1.6)) continue;
     const size = 0.5 + 1.5 * roll(i + 0.37) ** 2;
