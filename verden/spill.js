@@ -18,6 +18,7 @@ import { NameTag } from './eier.js';
 import { Passage } from './portaler.js';
 import { Mist } from './taake.js';
 import { WaitingLights } from './ventelys.js';
+import { Ahead } from './forut.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
 import { SleepFilm } from './sover.js';
@@ -159,6 +160,7 @@ export class Game {
     this.mate = new Companion(this); // papegøya som snakker til deg
     this.passage = new Passage(this.scene); // tunnelen mellom portalene
     this.waits = new WaitingLights(this); // ildfluene når det er svart lenge
+    this.ahead = new Ahead(this); // henter filene til den neste banen
     this.shake = new Shake(this);
     this.keys = new Set();
     this.typing = new Typing(this.keys);
@@ -816,6 +818,7 @@ export class Game {
     }
     if (!this.light) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
+    this.ahead.update(delta);
     this.waits.update(delta);
     this.meter?.draw();
     this.renderer.render(this.scene, this.camera);
@@ -829,9 +832,12 @@ export class Game {
     this.mist.update(delta, this.head);
     shared.uTime.value = now / 1000; // klokka tunnelen og tåken går etter
     this.sharp.update(now, true);
-    // Bare tunnelen eller mørket tegnes. Resten er ikke klart ennå.
+    this.body.updateMatrixWorld(true); // du er alt flyttet til det nye stedet
+    this.head.setFromMatrixPosition(this.camera.matrixWorld);
+    this.waits.update(delta);
+    // Bare tunnelen, eller mørket med ildfluene, tegnes. Resten er ikke klart ennå.
     const { scene, body, camera } = this;
-    const shown = new Set([body, camera, this.passage.mesh, this.mist.mesh, this.veil, this.words, this.note]);
+    const shown = new Set([body, camera, this.passage.mesh, this.mist.mesh, this.veil, this.words, this.note, this.waits.mesh]);
     const hidden = [scene, body, camera].flatMap((o) => o.children).filter((o) => o.visible && !shown.has(o));
     for (const o of hidden) o.visible = false;
     try { this.renderer.render(scene, camera); } finally { for (const o of hidden) o.visible = true; }

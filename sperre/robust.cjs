@@ -1,7 +1,9 @@
 // Tåler spillet det som går galt hos andre? Lagring som er sperret, full eller ødelagt, en feil i hvert bilde, tomme kontrollere, Meta-menyen og nett som ryker.
 // node sperre/robust.cjs 0 1 kjører alt. node sperre/robust.cjs <del> <deler> kjører en del.
+const fs = require('fs');
 const http = require('http');
-const { open } = require('./lib.cjs');
+const path = require('path');
+const { open, ROOT } = require('./lib.cjs');
 const [part, parts] = [+(process.argv[2] ?? 0), +(process.argv[3] ?? 1)];
 
 let red = 0;
@@ -149,7 +151,39 @@ const late = async () => {
   } finally { await s.close(); }
 };
 
-const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late];
+// På vei til en ny bane i mørket: ildfluene skal synes også mens stedet gjøres klart, og lista over filer som hentes på forhånd, skal stemme.
+const journey = async () => {
+  const lists = JSON.parse(fs.readFileSync(path.join(ROOT, 'verden/rom/filer.json'), 'utf8'));
+  for (const file of new Set(Object.values(lists).flat())) must(fs.existsSync(path.join(ROOT, file)), `rom/filer.json har en fil som er borte: ${file}. Kjør verden/verktoy/filer.cjs`);
+  const s = await open({ quiet: true, map: 'kopiene' });
+  try {
+    await s.run(5);
+    await s.ev(() => {
+      const { game } = T;
+      const { render } = game.renderer;
+      window.seen = { all: 0, lit: 0 };
+      game.renderer.render = (...how) => {
+        if (game.readying?.round && how[1] === game.camera && !game.renderer.getRenderTarget()) {
+          const { mesh, uniforms } = game.waits;
+          const at = game.camera.matrixWorld.elements;
+          window.seen.all++;
+          if (mesh?.visible && uniforms.uMuch.value > 0.1 && Math.hypot(mesh.position.x - at[12], mesh.position.y - at[13], mesh.position.z - at[14]) < 1.5) window.seen.lit++;
+        }
+        return render.apply(game.renderer, how);
+      };
+      game.quest.finale?.dispose();
+      game.quest.finale = null;
+      game.waits.dark = 5; // som om det alt har vært mørkt lenge
+      game.whisk({ to: 'romskip', dark: true });
+    });
+    await s.run(60, { until: `!game.travelling && !game.readying && game.bane.key === 'romskip'` });
+    const { all: frames, lit } = await s.ev(() => window.seen);
+    must(frames > 3 && lit > frames * 0.6, `det er helt svart mens banen gjøres klar (${lit} av ${frames} bilder har ildfluer)`);
+    must(!s.errors.length, `reisen: ${s.errors[0]?.slice(0, 200)}`);
+  } finally { await s.close(); }
+};
+
+const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late, journey];
 (async () => {
   for (const [i, test] of all.entries()) {
     if (i % parts !== part) continue;
