@@ -30,12 +30,12 @@ const house = ({ x0, x1, z0, z1, high }) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 
 
 // Portalen hjem, og den videre i Sandbox, der banen ikke har noen fra før.
 function portal(bane, group) {
-  const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
+  const set = { portal: opening({ to: bane.things.filter((o) => o.type === 'portal').map((o) => o.to) }), rays: rays(), specks: specks(), pool: pool() };
   for (const t of bane.things.filter((o) => o.type === 'portal')) {
     const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
     const at = [x, bane.groundAt(x, z) + 1.3, z];
     const { rgb } = LAMP_COLOURS[t.colour];
-    const door = look.billboards([{ place: [...at, 0.4], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
+    const door = look.billboards([{ place: [...at, set.portal.seed(t.to)], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
     const halo = shineAround(at, at[1] - 1.24, rgb, set);
     for (const m of [door, ...halo.children]) m.renderOrder = 3;
     group.add(door, halo);
