@@ -84,7 +84,7 @@ export const blade = (kind, big) => {
 };
 // Buen og skjoldet lar de ligge til deg.
 const TOLD = ['shoot', 'lob', 'smack', 'dodge']; // det venner over nett også skal se
-const LEAVES = ['bow', 'shield'];
+const LEAVES = ['bow', 'shield', 'gatling'];
 
 class Duellist extends Bot {
   constructor(...how) {

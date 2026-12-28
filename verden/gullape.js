@@ -22,11 +22,11 @@ import { passes } from '../monstre/blaster.js';
 const V = (...a) => new THREE.Vector3(...a);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const level = (a, y) => Math.abs((a.y ?? y) - y) < 1.1; // er dette på det samme nivået?
-const COLOUR = { pistol: '#fff3dc', stor: '#7fd8ff', nøtt: '#ffb35c', rakett: '#ff7a4a', dask: '#ff8fc4', sverd: '#7fe4ff', hammer: '#ff5a48', spyd: '#8ff0c8', granat: '#ffd23c', pil: '#ff9a3c', skjold: '#c8d8ff' };
+const COLOUR = { pistol: '#fff3dc', stor: '#7fd8ff', nøtt: '#ffb35c', rakett: '#ff7a4a', dask: '#ff8fc4', sverd: '#7fe4ff', hammer: '#ff5a48', spyd: '#8ff0c8', granat: '#ffd23c', pil: '#ff9a3c', skjold: '#c8d8ff', gatling: '#ffc24a' };
 // Det du ser når du finner noe, og når du dunker noen med det.
-const FOUND = { nuts: 'COCONUTS', pines: 'PINEAPPLES', spears: 'SPEARS', bow: 'BOW!', bazooka: 'BAZOOKA!', sword: 'SWORD!', hammer: 'BAN HAMMER!', shield: 'SHIELD!' };
-const GLOWS = { ammo: '#7fd8ff', nuts: '#ffb35c', bazooka: '#ff7a4a', bananas: '#ffe14a', pines: '#ffd23c', spears: '#8ff0c8', bow: '#ff9a3c', sword: '#7fe4ff', hammer: '#ff5a48', shield: '#c8d8ff' };
-const SAYS = { pistol: 'BONK!', dask: 'SLAP!', sverd: 'SWISH!', hammer: 'WHAM!', spyd: 'POKE!', skjold: 'CLONK!', granat: 'FRUIT SALAD!' };
+const FOUND = { nuts: 'COCONUTS', pines: 'PINEAPPLES', spears: 'SPEARS', bow: 'BOW!', bazooka: 'BAZOOKA!', sword: 'SWORD!', hammer: 'BAN HAMMER!', shield: 'SHIELD!', gatling: 'NUT GATLING!' };
+const GLOWS = { ammo: '#7fd8ff', nuts: '#ffb35c', bazooka: '#ff7a4a', bananas: '#ffe14a', pines: '#ffd23c', spears: '#8ff0c8', bow: '#ff9a3c', sword: '#7fe4ff', hammer: '#ff5a48', shield: '#c8d8ff', gatling: '#ffc24a' };
+const SAYS = { pistol: 'BONK!', gatling: 'NUTS!', dask: 'SLAP!', sverd: 'SWISH!', hammer: 'WHAM!', spyd: 'POKE!', skjold: 'CLONK!', granat: 'FRUIT SALAD!' };
 
 // portal er den du kom gjennom. Den kan si hvilken bane du har valgt på tavla.
 export async function map(portal = null) {
@@ -199,6 +199,7 @@ export class Duel {
     if (match.state !== 'runde') return Boolean(game.trip);
     if (!this.playing) return true;
     if (this.arms?.shown === 'arrows') return false; // buen har den samme knappen
+    if (this.arms?.shown === 'gatling') return true; // den ser selv at knappen er nede
     if (this.me.rounds > 0) return game.blaster.busy > 0 && game.blaster.empty; // midt i en lading skjer det ingenting
     // Helt tomt. Ammoen på banen lyser sterkere til du har funnet noe, og du kan alltids daske.
     game.flat('klikk', 0.5);
@@ -231,7 +232,10 @@ export class Duel {
   }
 
   // Er høyre hånd opptatt av noe du ikke kan daske med?
-  get full() { return ['sword', 'hammer', 'arrows', 'rockets'].includes(this.arms?.shown); }
+  get full() { return ['sword', 'hammer', 'arrows', 'rockets', 'gatling'].includes(this.arms?.shown); }
+
+  // Så fort du går, der 1 er det vanlige. Det tyngste våpenet gjør deg langsom.
+  get burden() { return this.arms?.gat.burden ?? 1; }
 
   // Står det noen så nær at et klikk er et dask?
   close() { const { head, forward } = this.game; return !this.game.inVR && !this.full && this.fighters.some((f) => f.id !== 'you' && !f.down && gap(f.at, { x: head.x + 0.7 * forward.x, z: head.z + 0.7 * forward.z }) < 0.7); }
@@ -361,7 +365,7 @@ export class Duel {
       if (wall && this.bane.wallsBetween(from.x, from.z, f.at.x, f.at.z)) continue; // den står på den andre siden
       if (f.safe) { this.game.spark(to, 8); return true; }
       if (bolt.heavy) { this.blow(to.clone(), 'stor', by, f); return true; }
-      this.land(f, by, 'pistol', from);
+      this.land(f, by, bolt.kind === 'gatling' ? 'gatling' : 'pistol', from);
       return true;
     }
     if (!wall && !this.boxed(to)) return false;
@@ -377,7 +381,7 @@ export class Duel {
     const far = shooter ? gap(shooter.at, f.at) : 0;
     this.hitFrom = shooter && shooter !== f ? shooter.at : from;
     const inn = this.net.hurts(f, by, how, { far, ...(much !== undefined && { much }) });
-    if (inn) this.game.spark(f.chest, how === 'pistol' ? 12 : 24);
+    if (inn) this.game.spark(f.chest, how === 'pistol' ? 12 : how === 'gatling' ? 6 : 24);
     if (inn && by === 'you' && f.id !== 'you' && !this.game.inVR) { const p = this.match.get(f.id); if (p) this.game.struck?.(p.health + p.bubble, this.law.health + (this.law.bubble?.holds ?? 0)); }
     return inn;
   }
@@ -540,7 +544,7 @@ export class Duel {
     // Har du nettopp fått noe å velge mellom, er det viktigst å vite hvordan du bytter.
     if (this.arms.list.length > 2 && !this.told) { this.told = true; this.later = { left: 3.2, words: inVR ? 'A: switch weapon' : 'F: switch weapon' }; }
     const toss = inVR ? 'Hold right trigger.\nAim. Let go!' : 'E to throw!';
-    const words = { nuts: toss, pines: inVR ? 'Pineapple bomb!\nHold right trigger.\nAim. Let go!' : 'Pineapple bomb!\nE to throw!', spears: toss, bazooka: inVR ? 'Right trigger!' : 'E to fire!', sword: inVR ? 'Swing it hard!' : 'E to hit!', hammer: inVR ? 'Swing it hard!' : 'E to hit!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold click.\nLet go to shoot!' }[kind];
+    const words = { nuts: toss, pines: inVR ? 'Pineapple bomb!\nHold right trigger.\nAim. Let go!' : 'Pineapple bomb!\nE to throw!', spears: toss, bazooka: inVR ? 'Right trigger!' : 'E to fire!', gatling: inVR ? 'Left hand: turn the crank!\nRight hand: aim!' : 'Hold click!', sword: inVR ? 'Swing it hard!' : 'E to hit!', hammer: inVR ? 'Swing it hard!' : 'E to hit!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold click.\nLet go to shoot!' }[kind];
     if (!words || this.taught.has(kind)) return;
     this.taught.add(kind);
     this.game.say(words, 3);

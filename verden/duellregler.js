@@ -5,7 +5,7 @@ import { DUEL as D } from './lett.js';
 
 const NOBODY = { score: 0, bonks: 0, bonked: 0, best: 0, gold: 0, fired: 0, landed: 0, blasts: 0, close: 0, longest: 0, revenge: 0 };
 // Hva du får av det som ligger på banen. Ammo og bananer er for seg.
-export const GIVES = { nuts: 'nuts', pines: 'pines', spears: 'spears', bow: 'arrows', bazooka: 'rockets', sword: 'sword', hammer: 'hammer', shield: 'shield' };
+export const GIVES = { nuts: 'nuts', pines: 'pines', spears: 'spears', bow: 'arrows', bazooka: 'rockets', sword: 'sword', hammer: 'hammer', shield: 'shield', gatling: 'gatling' };
 const LOUD = ['nøtt', 'granat', 'rakett', 'stor', 'pil'];
 export const NEAR = ['dask', 'sverd', 'hammer', 'skjold'];
 
@@ -52,7 +52,7 @@ export class Match {
   start() {
     Object.assign(this, { state: 'teller', wait: 3.2, said: 4, time: this.law.time, clock: 0, gold: null, first: false, won: false, next: this.law.gold?.first });
     for (const p of this.players.values()) { Object.assign(p, NOBODY, { nemesis: null, by: {} }); this.ready(p); }
-    for (const s of this.spots) s.away = s.big ? this.law.big.first : 0;
+    for (const s of this.spots) s.away = s.big ? this.law.big.first : this.law.late[s.kind] ?? 0;
   }
 
   update(delta) {

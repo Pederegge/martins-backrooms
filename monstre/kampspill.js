@@ -470,7 +470,7 @@ export class FightGame extends ScareGame {
   spearIn(side) { return Boolean(this.inVR && this.loose.held && this.loose.side === side); }
 
   // Og er venstre hånd opptatt, så blasteren og skjoldet er borte?
-  get fullHands() { return this.bow.owned || Boolean(this.launcher?.owned) || this.banner?.side === 'L'; }
+  get fullHands() { return this.bow.owned || Boolean(this.launcher?.owned) || this.banner?.side === 'L' || Boolean(this.quest?.chapter?.arms?.gat?.owned); }
 
   // Legger en bazooka på bakken, så du kan ta den. Har du en fra før, blir den fylt.
   offerBazooka(at) {
@@ -570,7 +570,7 @@ export class FightGame extends ScareGame {
     const { chapter } = this.quest ?? {};
     if (chapter?.building || chapter?.box?.open || (chapter?.match?.state && chapter.match.state !== 'runde')) return false;
     if (chapter?.archery?.drawn) return true; // buen av bambus
-    return this.bow.owned || Boolean(this.blaster.owned && this.blaster.root.visible);
+    return this.bow.owned || Boolean(chapter?.arms?.gat?.owned) || Boolean(this.blaster.owned && this.blaster.root.visible);
   }
 
   // Avtrekkeren på venstre hånd, eller venstre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
