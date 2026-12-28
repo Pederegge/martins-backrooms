@@ -49,7 +49,7 @@ const DISSOLVE = 1.5; // så lenge er et hode som løsner, på vei bort i lys
 const v = new THREE.Vector3();
 const toward = new THREE.Vector3();
 // Slag i løse lufta: så nær må fienden stå for at det teller, i meter, så mange på rad før du får et råd, og sekunder til det kan komme igjen.
-const MISSES = { near: 5, many: 3, again: 15 };
+const MISSES = { near: 5, touch: 1.8, many: 3, again: 15 }; // touch: er noen så nær, er det ikke avstanden det er noe galt med
 
 export class FightGame extends ScareGame {
   // --- Evnene ---
@@ -576,7 +576,7 @@ export class FightGame extends ScareGame {
     if (this.dazed > 0) { if (this.blaster.owned) this.flat('klikk', 0.5); return; }
     if (this.blaster.owned && this.blaster.empty) {
       this.flat('klikk', 0.5);
-      if (!this.blaster.reload()) this.say?.('No ammo!', 2); // tom: et trykk til lader
+      if (!this.blaster.reload() && !this.blaster.spare && !(this.blaster.busy > 0)) this.say?.('No ammo!', 2); // tom: et trykk til lader
       return;
     }
     this.fired(this.blaster.fire(this.aim));
@@ -1010,6 +1010,7 @@ export class FightGame extends ScareGame {
     const { mates } = this;
     if (m.twin && !mates?.hushed) { m.twin.kill(); return; } // det er etter en venn, og faller der
     if (yours && m.away <= 0) this.onFell?.(m.kind, { x: m.root.position.x, y: m.root.position.y + 1.4 * m.kind.size, z: m.root.position.z });
+    if (m.kind.shield) this.shieldAt = m.root.position.clone(); // der ligger skjoldet du kan ta, se kamp.js og gladiator.js
     if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
     // Spydet faller ut av hånden, og nå er det ditt. Noen ganger holder han på det. Det første du møter, får du alltid.
     if (m.armed && weaponOf(m)?.mesh === 'Spyd' && (!this.speared || Math.random() < this.share * this.odds.spear)) {
@@ -1180,7 +1181,7 @@ export class FightGame extends ScareGame {
     if (connected) { this.misses = 0; return; }
     if (!this.arena) return;
     const gaps = this.monsters.filter((m) => m.root.visible && m.away <= 0 && m.sunk < 0.5).map((m) => Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z));
-    if (!gaps.length || Math.min(...gaps) > MISSES.near) return;
+    if (!gaps.length || Math.min(...gaps) > MISSES.near || Math.min(...gaps) < MISSES.touch) return;
     this.flat('esving', 0.35, 1.5);
     this.misses = (this.misses ?? 0) + 1;
     if (this.misses < MISSES.many || this.toldFar > 0) return;
@@ -1372,7 +1373,7 @@ export class FightGame extends ScareGame {
     const { pace } = this.crowd;
     const again = pace.angry; // har du mistet et liv underveis, blir den ikke enda raskere
     if (!again) Object.assign(pace, { angry: true, pause: 0.7 * pace.pause, windup: 0.92 * pace.windup });
-    const calls = again ? [] : m.kind.calls ?? [];
+    const calls = again ? [] : this.quest?.fight?.calls ?? m.kind.calls ?? [];
     const free = calls.filter((k) => m.figures[KINDS[k]?.figure ?? k]);
     if (free.length) { if (this.mates) this.mates.calling(free); else this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
     if (m.kind.regrows && !again) m.regrow();
