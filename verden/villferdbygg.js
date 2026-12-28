@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { trunk } from './dagslys.js';
 import { leaf } from './tretopp.js';
 import { Mushrooms, bush, planks, pole } from './villbygg.js';
-import { PIECES, TREES, ground, roll, towerRoots } from './villmark.js';
+import { GIANTS, PIECES, TREES, ground, roll, towerRoots } from './villmark.js';
 import { Terrain } from './terreng.js';
 import { CAPS, PLANK, STANDS, TOWER, VINES } from './villferd.js';
 
@@ -13,7 +13,7 @@ const DARK = [0.45, 0.36, 0.28];
 const V = (...a) => new THREE.Vector3(...a);
 
 // Treet som er nærmest, av dem man kan feste noe i.
-const nearest = (x, z) => [...TREES.filter((t) => !t.ring), TOWER].reduce((a, t) => (Math.hypot(t.x - x, t.z - z) - t.r < Math.hypot(a.x - x, a.z - z) - a.r ? t : a));
+export const nearest = (x, z) => [...TREES.filter((t) => !t.ring), ...GIANTS.map(([gx, gz, , r]) => ({ x: gx, z: gz, r })), TOWER].reduce((a, t) => (Math.hypot(t.x - x, t.z - z) - t.r < Math.hypot(a.x - x, a.z - z) - a.r ? t : a));
 
 function tower(of) {
   const { x, z, r, low, high, top } = TOWER;

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Pile } from './ruinlys.js';
 import { bush, planks, pole } from './villbygg.js';
+import { nearest } from './villferdbygg.js';
 import { ground } from './villmark.js';
 import { BRANCH, LIFTS, PERCH, SIGNS, SLIDES, STANDS, SWING, WHEEL } from './lekekart.js';
 
@@ -42,6 +43,13 @@ function lifts(bark, green) {
     const [x, y, z] = s.rail;
     // En krokete stamme ved siden av, med en grein ut over der du henger.
     const [dx, dz] = [-Math.sign(s.toss[0]), -Math.sign(s.toss[1])];
+    if (s.hung) {
+      const t = nearest(x, z);
+      const out = V(x - t.x, 0, z - t.z).normalize();
+      bark.rod([t.x, y - 1.6, t.z], [x + out.x * 0.5, y + 0.3, z + out.z * 0.5], 0.17, BARK, 5);
+      bush(green, [x, y + 0.7, z], 1.2, 5, 7150 + x, 1);
+      continue;
+    }
     const foot = [x + dx * 1.7, ground.at(x + dx * 1.7, z + dz * 1.7) - 0.4, z + dz * 1.7];
     pole(bark, foot, [foot[0], y - 1.2, foot[2]], 0.3, BARK, 8, { toy: true });
     bark.rod([foot[0], y - 1.4, foot[2]], [x - dx * 0.3, y + 0.3, z - dz * 0.3], 0.19, BARK, 6);

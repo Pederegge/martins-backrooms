@@ -4,7 +4,7 @@ const { cos, sin, PI, tan } = Math;
 const EIGHTH = PI / 4;
 
 // Trehusene: nummeret på treet, høyden på gulvet, hvilken av de åtte sidene døra er på, og de som har bru, lar rekkverket være åpent der.
-const HOUSES = [[3, 5.6, 2], [2470, 5.7, 6], [1244, 5, 2], [575, 5.9, 6], [17, 6.7, 4], [1257, 7.5, 4], [704, 5.8, 2]];
+const HOUSES = [[3, 14, 2], [2470, 14.2, 6], [1244, 13.4, 2], [575, 14.3, 6], [17, 15.2, 4], [1257, 15.8, 4], [704, 14.2, 2]];
 export const DECK = 3.05;      // fra stammen og ut til kanten av gulvet
 export const WALL = 2.3;       // og til veggen
 export const HIGH = 1.75;      // så høy er veggen
