@@ -15,6 +15,7 @@ import { ToyBox } from './lekeboks.js';
 import { Beasts, MOODS, MOST as MONSTERS } from './lekedyr.js';
 import { Playground, sizeOf } from './lekeplass.js';
 import { DUEL as D } from './lett.js';
+import { SURFACE } from './vann.js';
 import { pick } from './valg.js';
 
 const MOON = 0.22;     // så hardt månen drar i deg, der 1 er som ellers
@@ -25,6 +26,10 @@ const SPLATS = 2;      // så mange klyser fra spytteren tåler du når monstren
 const WASHES = 12;     // og så mange sekunder før den forrige er glemt
 const FOLLOWS = 3;     // sekunder fra en venn går videre til du kommer etter
 const STAYS = 20;      // så lenge går du ikke tilbake til en venn som ikke er kommet etter ennå
+// Uten grense på granatene: så tett kan de kastes, og så mange får være i lufta. Den eldste smeller når det blir flere.
+const SPAM = Object.assign(Object.create(D), { pace: { nuts: 0.12, pines: 0.12, spears: 0.12, all: 0.12 } });
+const FLYING = 16;
+const WADES = 0.28;    // sekunder mellom hver skvett rundt noen som går i vannet
 const ARRIVES = 3;     // sekunder til monstrene som ble med videre, dukker opp
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -122,10 +127,12 @@ export class Sandbox extends Duel {
     super(quest);
     const { game } = this;
     this.onward = this.bane.things.find((t) => t.onward);
-    const { bonks, moon, apes, opened, from, monsters = [] } = kept ?? {};
+    const { bonks, moon, apes, spam, opened, from, monsters = [] } = kept ?? {};
     this.bonks = bonks ?? pick('sandbox', 'rules') === 'bonks';
     this.moon = moon ?? pick('sandbox', 'gravity') === 'moon';
     this.apesWanted = apes ?? pick('sandbox', 'apes');
+    this.spam = !game.together.room.open && (spam ?? pick('sandbox', 'throws') === 'all');
+    this.wet = new Map();
     Object.assign(this, { opened, from, brings: monsters });
     this.fell = game.onFell; // monstrene du setter ut selv, gir ingen poeng
     game.onFell = () => {};
@@ -167,8 +174,10 @@ export class Sandbox extends Duel {
   // Høyre hånd holder en leke, og da er våpenet borte så lenge.
   get handful() { return Boolean(this.toys?.held.R); }
 
-  // Det som smeller når du kaster det, tar slutt og kommer tilbake litt etter litt.
-  get grows() { return D.grows; }
+  get law() { return this.spam ? SPAM : D; }
+
+  // Det som smeller når du kaster det, tar slutt og kommer tilbake litt etter litt, om dere ikke har valgt å kaste uten grense.
+  get grows() { return this.spam ? null : D.grows; }
 
   // Alt annet er alltid fullt. Uten delta fylles alt.
   fill(delta = Infinity) {
@@ -176,7 +185,7 @@ export class Sandbox extends Duel {
     this.grown ??= {};
     for (const [what, { most }] of Object.entries(D.carry)) {
       if (what === 'shield' || what === 'gatling') continue;
-      const wait = delta < Infinity && D.grows[what];
+      const wait = delta < Infinity && this.grows?.[what];
       if (!wait) { me[what] = most; continue; }
       this.grown[what] = me[what] < most ? (this.grown[what] ?? 0) + delta : 0;
       if (this.grown[what] >= wait) { me[what]++; this.grown[what] = 0; }
@@ -256,18 +265,19 @@ export class Sandbox extends Duel {
 
   // Noen byttet noe i lekeboksen. Det gjelder for alle.
   set(more) {
-    this.takes({ r: more.bonks, g: more.moon, h: more.mood, n: more.apes });
+    this.takes({ r: more.bonks, g: more.moon, h: more.mood, n: more.apes, s: more.spam });
     this.announce();
   }
 
-  announce() { this.net.tell('valg', { r: this.bonks, g: this.moon, h: this.beasts.mood, n: this.many }); }
+  announce() { this.net.tell('valg', { r: this.bonks, g: this.moon, h: this.beasts.mood, n: this.many, s: this.spam }); }
 
-  takes({ r, g, h, n }) {
+  takes({ r, g, h, n, s }) {
     const { game } = this;
-    if (game.together.room.open) { r = false; if (h === 'deadly') h = 'hungry'; } // blant fremmede er det bare lek
+    if (game.together.room.open) { r = s = false; if (h === 'deadly') h = 'hungry'; } // blant fremmede er det bare lek
     const words = [];
     if (typeof r === 'boolean' && r !== this.bonks) { this.bonks = r; for (const p of this.match.players.values()) p.safe = 0; words.push(r ? 'Bonks on!' : 'Just play!'); }
     if (typeof g === 'boolean' && g !== this.moon) { this.moon = g; words.push(g ? 'Moon jumps!' : 'Back on Earth!'); }
+    if (typeof s === 'boolean' && s !== this.spam) { this.spam = s; words.push(s ? 'Throw all you want!' : 'A few grenades!'); }
     if (MOODS.includes(h) && h !== this.beasts.mood) { this.beasts.mood = h; words.push({ friendly: 'Monsters are friendly!', hungry: 'Monsters are hungry!', deadly: 'Monsters can kill you!' }[h]); }
     if (Number.isInteger(n) && n >= 0 && n <= APES) this.apesWanted = n;
     if (this.box?.open) this.box.draw(); // der står det alt, så Mango slipper å stille seg foran
@@ -392,7 +402,41 @@ export class Sandbox extends Duel {
     return super.impact(bolt, from, wall) || (this.beasts?.list.length && (bolt.mine || bolt.back) ? undefined : false);
   }
 
+  // --- Vannet ---
+
+  // Noe treffer flaten her. hard går fra 0 til 1.
+  splash(at, hard, push = null) {
+    this.game.water.spray.burst(at.x, SURFACE, at.z, hard, push);
+    if (this.clock - (this.splashed ?? -9) < 0.08) return;
+    this.splashed = this.clock;
+    this.game.sound?.from('plaskstor', [at.x, SURFACE, at.z], { level: 0.2 + 0.7 * hard, rate: 1.7 - 0.7 * hard, reach: 4 });
+  }
+
+  // Det som kastes ut i vannet, og de som går i det. Deg selv tar spillet seg av, se vann.js.
+  splashes(delta) {
+    if (!this.ground.wet) return;
+    const { throws, toys, beasts, fighters } = this;
+    const before = this.wet;
+    this.wet = new Map();
+    const meets = (key, at, speed, size) => {
+      const under = at.y - size < SURFACE && this.sunk(at.x, at.z) > 0;
+      this.wet.set(key, under);
+      if (under && before.get(key) === false) this.splash(at, THREE.MathUtils.clamp(size + 0.07 * speed.length(), 0.12, 1), { x: speed.x * 0.3, z: speed.z * 0.3 });
+    };
+    for (const f of throws?.flying ?? []) meets(f, f.mesh.position, f.speed, 0.08);
+    for (const t of toys.toys) meets(t, t.at, t.speed, t.r);
+    if ((this.waded = (this.waded ?? 0) - delta) > 0) return;
+    this.waded = WADES;
+    const walking = [...fighters.filter((f) => f.id !== 'you' && !f.down).map((f) => [f.id, f.at, 0.12]), ...beasts.list.filter((b) => b.ready).map((b) => [b, b.monster.hunter, 0.2])];
+    this.walked = new Map(walking.map(([key, at, hard]) => {
+      const was = this.walked?.get(key);
+      if (was && this.sunk(at.x, at.z) && gap(at, was) > 0.12) this.splash(at, hard, { x: 2 * (at.x - was.x), z: 2 * (at.z - was.z) });
+      return [key, { x: at.x, z: at.z }];
+    }));
+  }
+
   blow(p, how, by, direct) {
+    if (this.sunk(p.x, p.z) && p.y < 0.6) this.splash(p, 1);
     super.blow(p, how, by, direct);
     this.toys.blast(p, D.blast[how]);
     for (const { monster: m, ready } of [...this.beasts.list]) {
@@ -422,9 +466,12 @@ export class Sandbox extends Duel {
     this.fill(delta);
     for (const id of game.skills.owned.keys()) if (!game.skills.active(id) && !game.skills.ready(id)) { game.skills.clear(); break; } // brukt opp. Den ligger i lekeboksen
     super.update(delta);
+    const flying = this.throws?.flying ?? [];
+    for (const f of flying.slice(0, Math.max(0, flying.length - FLYING))) f.left = 0;
     this.box.update(delta);
     this.toys.update(delta);
     this.beasts.update(delta);
+    this.splashes(delta);
     this.bring();
     this.hints(delta);
   }
@@ -469,7 +516,7 @@ export class Sandbox extends Duel {
   leave() {
     const { game, quest } = this;
     const { target } = game.travelling ?? {};
-    kept = target?.onward ? { bonks: this.bonks, moon: this.moon, apes: this.apesWanted, mood: this.beasts.mood, opened: this.opened, from: this.ground.id, monsters: target.follows ? [] : this.beasts.list.map((b) => b.kind) } : null;
+    kept = target?.onward ? { bonks: this.bonks, moon: this.moon, apes: this.apesWanted, spam: this.spam, mood: this.beasts.mood, opened: this.opened, from: this.ground.id, monsters: target.follows ? [] : this.beasts.list.map((b) => b.kind) } : null;
     this.toys.dispose();
     this.beasts.dispose();
     this.box.dispose();

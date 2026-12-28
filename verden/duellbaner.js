@@ -153,13 +153,45 @@ const GROUNDS = {
     boxes: Array.from({ length: 9 }, (_, i) => [(33 + (i - 4) * 1.55) / CELL, 41.6 / CELL, 0, LOW]),
     pickups: {}, doors: [[16, 24]], places: [[16, 23]], golden: [[16, 25]], lamps: [],
   },
+  // Bassengene i de hvite flisgangene. Bare i Sandbox, for i Gun Ape PvP skal ingen svømme.
+  basseng: { name: 'POOLS', make: () => ({ ...maze(2), air: { fogColour: 'bla', darkness: 0.04, fog: 0.05 } }), wet: true },
   // Gangene fra Endless halls. De er nye hver gang du kommer dit.
-  uendelig: { name: 'ENDLESS HALLS', make: maze },
+  uendelig: { name: 'ENDLESS HALLS', make: maze, down: true },
 };
 const LOOKS = [[1, 'varm'], [3, 'hvit'], [4, 'rod'], [1, 'gronn']];
 // I Sandbox går det an å gå videre ned, og der ser etasjene ut slik etter tur: stil, farge, tåke og mørke.
 const DEEP = [[2, 'hvit', 'gra', 0.18], [3, 'bla', 'bla', 0.16], [4, 'rod', 'rod', 0.18], [5, 'bla', 'bla', 0.12], [1, 'varm', 'gul', 0.14]];
 const WIDEST = 21; // så store blir etasjene
+const TILES = 2;   // de hvite flisene. Der er det alltid bassenger
+// Bassengene: bredde og dybde, og hvor mye av det i midten som er så dypt at man svømmer. Får ikke det ene plass, prøves det neste.
+const POOLS = [[[7, 5, 1], [6, 5, 1], [5, 5, 1], [5, 4, 1], [4, 4, 1]], [[4, 3], [3, 3], [3, 2]], [[4, 3], [3, 3], [3, 2]], [[3, 3], [3, 2]]];
+
+// Graver bassengene og tar bort veggene over dem. Svarer med rutene de har tatt.
+function dig(all, inner, used, start) {
+  const cell = new Map(inner.map((c) => [cellIndex(c.x, c.y), c]));
+  const taken = [];
+  for (const sizes of POOLS) {
+    for (const [a, b, rim] of sizes) {
+      const spots = [];
+      for (const { x, y } of inner) for (const [w, h] of a === b ? [[a, b]] : [[a, b], [b, a]]) {
+        const cells = Array.from({ length: w * h }, (_, i) => cell.get(cellIndex(x + i % w, y + Math.floor(i / w))));
+        if (y + h > start.y - 3 || cells.some((c) => !c || used.includes(c)) || taken.some((c) => c.x >= x - 1 && c.x <= x + w && c.y >= y - 1 && c.y <= y + h)) continue;
+        spots.push({ x, y, w, h, cells });
+      }
+      if (!spots.length) continue;
+      const { x, y, w, h, cells } = pick(spots);
+      for (const c of cells) {
+        const deep = rim && c.x >= x + rim && c.x < x + w - rim && c.y >= y + rim && c.y < y + h - rim;
+        all.water[cellIndex(c.x, c.y)] = deep ? 2 : 1;
+        if (c.x > x) all.wallV[edgeIndex(c.x, c.y)] = 0;
+        if (c.y > y) all.wallH[edgeIndex(c.x, c.y)] = 0;
+      }
+      taken.push(...cells);
+      break;
+    }
+  }
+  return taken;
+}
 
 // Nye ganger, åpnet så det er ringveier overalt og ingen blindveier, og med alt lagt ut så langt fra hverandre som det går.
 function maze(floor = 1) {
@@ -197,18 +229,20 @@ function maze(floor = 1) {
     used.push(...inner.filter((c) => c.y === y && c.x >= x && c.x < x + n));
     break;
   }
+  // Ingenting legges i vannet, og ingen kommer inn der.
+  if (style === TILES) used.push(...dig(all, inner, used, start));
   const [bazooka, hammer, sword, bow, shield] = lay(5);
   if (top) bow.splice(0, 3, top.x + Math.floor(top.n / 2), top.y, 1);
   const pickups = { bazooka: [bazooka], hammer: [hammer], sword: [sword], bow: [bow], shield: [shield], ammo: lay(8), nuts: lay(4), bananas: lay(4), pines: lay(3), spears: lay(1) };
   const boxes = [];
   for (let tries = 0; tries < 300 && boxes.length < 16; tries++) {
     const { x, y } = pick(inner);
-    if (![[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]].every((c) => all.floorAt(...c)) || y > start.y - 3 || boxes.some((b) => Math.hypot(b[0] - x, b[1] - y) < 2)) continue;
+    if (![[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]].every((c) => all.floorAt(...c)) || [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]].some((c) => all.waterAt(...c)) || y > start.y - 3 || boxes.some((b) => Math.hypot(b[0] - x, b[1] - y) < 2)) continue;
     if ([[true, x, y], [true, x, y - 1], [false, x, y], [false, x - 1, y]].some((e) => all.edge(...e))) continue;
     boxes.push([x, y, between(-0.2, 0.2), boxes.length % 2 ? TALL : LOW]);
   }
   return {
-    all, keep: () => true, boxes, pickups, decks: [], air: fogColour && { fogColour, darkness, fog: 0.12 },
+    all, wet: style === TILES, keep: () => true, boxes, pickups, decks: [], air: fogColour && { fogColour, darkness, fog: 0.12 },
     lofts: top ? [{ rects: [[top.x + 2, top.y, top.n - 4, 1]], ramps: [[top.x, top.y, 'ø'], [top.x + top.n - 1, top.y, 'v']] }] : [],
     start: [start.x, start.y, 0], home: [home.x, home.y, home.turn], sign: [start.x, start.y - 2],
     doors: lay(10), places: lay(9), golden: lay(4), lamps: [],
@@ -220,9 +254,10 @@ GROUNDS.bunker = {
   ...GROUNDS.betong, name: 'NEW BUNKER', bubble: true, like: 'betong',
   pickups: { ammo: [[18, 4], [28, 9], [21, 13], [26, 21], [16, 15]], nuts: [[17, 10], [29, 6], [20, 19]], bananas: [[17, 3], [30, 9], [25, 16]], bazooka: [[24, 8]], bow: [[20, 16, 1]], spears: [[27, 4], [16, 17]], pines: [[20, 7], [29, 18, 1]], gatling: [[24, 19]] },
 };
-export const KEYS = ['bunker', ...Object.keys(GROUNDS).filter((key) => !GROUNDS[key].own && key !== 'bunker')];
+export const ALL = ['bunker', ...Object.keys(GROUNDS).filter((key) => !GROUNDS[key].own && key !== 'bunker')];
+export const KEYS = ALL.filter((key) => !GROUNDS[key].wet);
 // Banene i en modus. I Sandbox er reglene andre, så der er den vanlige nok.
-export const keysOf = (mode) => (mode === 'duell' ? KEYS : KEYS.filter((key) => !GROUNDS[key].like));
+export const keysOf = (mode) => (mode === 'duell' ? KEYS : ALL.filter((key) => !GROUNDS[key].like));
 export const nameOf = (key) => GROUNDS[key].name;
 export const goalOf = (key) => (GROUNDS[key].bubble ? DUEL_BUBBLE.goal : null); // så mange poeng er det til man har vunnet
 
@@ -230,8 +265,9 @@ export const goalOf = (key) => (GROUNDS[key].bubble ? DUEL_BUBBLE.goal : null); 
 export function chosen(mode = 'duell') {
   let key = null;
   try { key = localStorage.getItem(CHOSEN); } catch { /* da er det den første */ }
-  const now = KEYS.includes(key) ? key : KEYS[0];
-  return mode === 'duell' ? now : GROUNDS[now].like ?? now;
+  if (mode === 'duell') return KEYS.includes(key) ? key : KEYS[0];
+  const now = ALL.includes(key) ? key : ALL[0];
+  return GROUNDS[now].like ?? now;
 }
 export function choose(key) { try { localStorage.setItem(CHOSEN, key); } catch { /* da huskes den ikke */ } }
 
@@ -283,7 +319,7 @@ export const floorOf = (id) => Number(id.split(':')[2] ?? 1);
 // Dit den grønne portalen i Sandbox fører: den neste banen på lista, og fra gangene til etasjen under.
 export function after(id) {
   const [key, seed] = id.split(':');
-  return GROUNDS[key].make ? `${key}:${seed}:${Math.min(999, floorOf(id) + 1)}` : fresh(KEYS[(KEYS.indexOf(key) + 1) % KEYS.length]);
+  return GROUNDS[key].down ? `${key}:${seed}:${Math.min(999, floorOf(id) + 1)}` : fresh(ALL[(ALL.indexOf(key) + 1) % ALL.length]);
 }
 
 // Ruta til den grønne portalen: så langt fra start som mulig, uten loft over og med plass rundt.
@@ -306,7 +342,7 @@ export async function build(which, { onward = false } = {}) {
   const bane = new Bane();
   Object.assign(bane, { name: DUEL_NAME, key: 'duell', looks: g.ship ? 'kopiene' : null });
   const inside = (x, y) => x >= 0 && y >= 0 && x < SIZE && y < SIZE && all.floorAt(x, y) > 0 && (!g.style || all.floorAt(x, y) === g.style) && (land || g.keep(x, y, all.floorAt(x, y)));
-  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (inside(x, y)) { bane.floor[cellIndex(x, y)] = all.floorAt(x, y); bane.corner[cellIndex(x, y)] = all.corner[cellIndex(x, y)]; }
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (inside(x, y)) { bane.floor[cellIndex(x, y)] = all.floorAt(x, y); bane.corner[cellIndex(x, y)] = all.corner[cellIndex(x, y)]; if (g.wet) bane.water[cellIndex(x, y)] = all.waterAt(x, y); }
   for (let y = 0; y <= SIZE; y++) for (let x = 0; x <= SIZE; x++) {
     const here = inside(x, y);
     // Der resten av banen begynte, er det vegg nå.
@@ -382,7 +418,7 @@ export async function build(which, { onward = false } = {}) {
   bane.furniture.add(legsOf(ropes));
   // Alt som ligger eller kommer inn et sted, må ha plass. Står det noe der, flyttes det til den nærmeste ledige ruta.
   const guide = new Paths(bane);
-  const spare = guide.reached(...Object.values(at(g.start)));
+  const spare = guide.reached(...Object.values(at(g.start))).filter((p) => !bane.waterAt(Math.floor(p.x / CELL), Math.floor(p.z / CELL)));
   const taken = new Set();
   const settle = (p, alone) => {
     if (p.up && !spare.some((s) => s.up)) p.up = false;
@@ -395,7 +431,7 @@ export async function build(which, { onward = false } = {}) {
   for (const p of Object.values(lists).flat()) settle(p, false);
   const spots = [...lists.places, ...lists.doors];
   bane.duel = {
-    key, id, name: g.name, bubble: g.bubble === true, guide, crates, fences, decks, lofts: up, ropes,
+    key, id, name: g.name, wet: Boolean(g.wet), bubble: g.bubble === true, guide, crates, fences, decks, lofts: up, ropes,
     lookouts: up.list.flatMap((l) => [...l.cells].map((i) => settle({ x: (i % SIZE + 0.5) * CELL, z: (Math.floor(i / SIZE) + 0.5) * CELL, up: true }, false))), slopes: land?.slopes ?? [], walls: land?.walls ?? [], mood: land?.mood ?? 'by', pickups, ...lists, places: spots, sign: at(g.sign), start: at(g.start),
     middle: { x: spots.reduce((s, p) => s + p.x, 0) / spots.length, z: spots.reduce((s, p) => s + p.z, 0) / spots.length },
   };
