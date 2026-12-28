@@ -646,7 +646,7 @@ export class HuntGame extends FightGame {
     this.me.pressing = this.inVR ? Object.fromEntries(['L', 'R'].filter((s) => this.arms.hands[s].touch).map((s) => [s, this.arms.hands[s].trunk || this.arms.hands[s].over ? 0.5 : 0.03])) : null;
     this.poke = Math.max(0, (this.poke ?? 0) - (this.light ? 0 : delta));
     const signs = this.signs?.update(this.light ? 0 : delta) ?? null; // gester på skjerm
-    this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands: this.quest?.fight?.headsman?.paws(hands) ?? signs ?? (this.inVR || scare || trip ? hands : { ...hands, ...screenHands(this) }), big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
+    this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands: this.quest?.fight?.headsman?.paws(hands) ?? signs ?? (this.inVR || scare || trip ? hands : { ...hands, ...screenHands(this, hands) }), big: this.big, swimming: this.swims && !trip && !scare, under: this.under, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
     if (this.inVR) this.kite.strap(this.me.forearm('L'), hands.L, this.camera, Math.sqrt(this.big));
     this.disguise?.update(this.light ? 0 : delta, { me: this.me, head: this.head, forward: this.forward, hands: this.quest?.chapter?.paws?.(hands) ?? hands, signs, on: !trip && !scare && (this.disguised || this.cast?.on) });
     if (this.disguise && !this.light) this.disguise.rev(this.sound);
@@ -799,9 +799,9 @@ export class HuntGame extends FightGame {
   showPanel() {
     const { panel } = this.skills;
     if (this.inVR || this.light || this.scare || this.trip || this.bane.bare || !this.skills.owned.size) { panel.visible = false; return; }
-    panel.scale.setScalar(4);
+    panel.scale.setScalar(2.8);
     const high = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    panel.position.set(high * this.camera.aspect - 0.36, 0.17 - high, -1).applyMatrix4(this.camera.matrixWorld);
+    panel.position.set(high * this.camera.aspect - 0.25, 0.14 - high, -1).applyMatrix4(this.camera.matrixWorld);
     panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
   }
 }

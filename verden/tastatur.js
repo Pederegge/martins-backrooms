@@ -95,7 +95,7 @@ export class KeyBar {
     const flight = cockpitOf(game);
     if (flight) return flight.wanted() ? [['MOUSE', 'Look at it'], ['CLICK', 'Press or hold']] : [['W A S D', 'Steer'], ['CLICK', 'Shoot'], ['MOUSE', 'Look']];
     if (chapter?.box?.open) return [['MOUSE', 'Point'], ...(named('E') === 'E' ? [['CLICK', 'Pick'], ['G', 'Close']] : [['ENTER', 'Pick'], ['C', 'Close']])];
-    if (chapter?.building) return [['SCROLL', 'Pick part'], ['CLICK', 'Place'], ['R', 'Remove'], ['G', 'Turn part'], ['F', 'Done']];
+    if (chapter?.building) return [['SCROLL', 'Pick part'], ...(named('E') === 'E' ? [] : [['E', 'Next tab']]), ['CLICK', 'Place'], ['R', 'Remove'], ['G', 'Turn part'], ['F', 'Done']];
     if (game.signs?.choosing > 0) return SIGNS.map((s, i) => [String(i + 1), s.name]);
     const shoots = game.clickShoots;
     const social = game.together?.room.alone === false ? [['V', 'Wave']] : [];
@@ -119,7 +119,7 @@ export class KeyBar {
     const on = game.running && !game.inVR && !game.light && !game.seated && !game.starts?.open && !game.quest?.finale?.titled && !(game.trip && !game.trip.free && !cockpitOf(game));
     root.hidden = !on;
     if (!on) return;
-    const list = this.hidden ? [['H', 'Keys']] : [...this.keys(), ['H', 'Hide']];
+    const list = this.hidden ? [['H', 'Keys']] : [...this.keys(), ['H', 'Hide keys']];
     const now = String(list) + named('E');
     if (now === this.drawn) return;
     this.drawn = now;

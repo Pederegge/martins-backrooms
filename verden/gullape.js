@@ -729,7 +729,11 @@ export class Duel {
   // Akkurat på stedet, for midten av ruta kan være inne i en skrå vegg. Du ser mot midten av banen: 0 er mot mindre z, 1 mot større x, 2 mot større z og 3 mot mindre x.
   entry(place) {
     const [dx, dz] = [this.ground.middle.x - place.x, this.ground.middle.z - place.z];
-    return { x: place.x / CELL - 0.5, y: place.z / CELL - 0.5, turn: Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0 };
+    let turn = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 2 : 0;
+    // På skjerm er det tungt å snu seg, så der ser du aldri rett i en vegg.
+    const open = (t) => [6, 4, 2.5].find((far) => this.apes.clear(place, { x: place.x + [0, far, 0, -far][t], y: place.y, z: place.z + [-far, 0, far, 0][t] })) ?? 0;
+    if (!this.game.inVR && open(turn) < 4) turn = [0, 1, 2, 3].reduce((a, b) => (open(b) > open(a) ? b : a), turn);
+    return { x: place.x / CELL - 0.5, y: place.z / CELL - 0.5, turn };
   }
 
   // Armene dine er av gull så lenge du er gullapen.

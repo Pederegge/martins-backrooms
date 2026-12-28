@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { PARTS, TABS } from './byggedeler.js';
 
-const COLS = 5;
+export const COLS = 5;
 const [W, CELL_, TOP] = [640, 128, 74];
 const under = (key) => PARTS.flatMap((p, n) => (p.tab === key ? [n] : []));
 const ROWS = Math.max(...TABS.map(({ key }) => Math.ceil(under(key).length / COLS)));

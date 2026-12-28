@@ -501,6 +501,7 @@ export class Dive {
     const { game } = this;
     if (game.under) this.since += delta;
     const near = this.next;
+    if (!this.within && !game.inVR && game.mate?.saying?.includes('to grab the pearl')) game.noteLeft = Math.min(game.noteLeft, 0.2); // tatt, så hjelpen er brukt opp
     if (this.within && !game.inVR) game.advise?.('perle', 'Press E to grab the pearl!', 4);
     // På skjerm har du ingen hånd å strekke ut, så da holder det å svømme nær, eller å trykke litt lenger unna.
     const grabs = !game.inVR && (game.mouseDown || game.bladeDown || game.keys.has('KeyE'));

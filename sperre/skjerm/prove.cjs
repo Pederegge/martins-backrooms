@@ -68,9 +68,10 @@ const checks = {
     const a = await at();
     tell(a.on && before.bar.includes('F,Build'), 'byggingen: Y åpner tavla, og det står på linja');
     await press(15); const b = await at();
-    await press(5); const c = await at();
-    await press(14); const d = await at();
-    tell(a.part !== b.part && b.part !== c.part && d.part === b.part && c.many === a.many, 'byggingen: styrekrysset og RB blar, og bygger ikke', [a, b, c, d].map((o) => o.part).join(', '));
+    await press(13); const c = await at();
+    await press(12); const d = await at();
+    await press(5); const e = await at();
+    tell(b.part === a.part + 1 && c.part > b.part + 1 && d.part === b.part && e.part > c.part && e.many === a.many, 'byggingen: styrekrysset følger rutene, RB bytter fane, og ingenting bygges', [a, b, c, d, e].map((o) => o.part).join(', '));
     await s.snap('bygging');
     await press(3);
     tell(!(await at()).on, 'byggingen: Y er ferdig');

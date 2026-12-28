@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { BANG } from './bue.js';
 import { ApeVoice } from '../verden/apelyd.js';
 import { HEIGHT } from '../verden/bane.js';
+import { POKE } from './skjermhender.js';
 import { looseHead } from './figur.js';
 import { KINDS } from './monster.js';
 import { SKILLS } from './evner.js';
@@ -29,7 +30,6 @@ const HUM = [0.09, 0.7]; // hvor høyt sverdet freser i ro og midt i et slag
 const CLONK = 1.5; // sekunder mellom hver gang sverdet lager lyd mot en vegg
 const STRIDE = 0.7; // så lenge etter at sverdhånden var i bakken, regnes den som et skritt og ikke et slag
 
-const POKE = 0.32; // sekunder et slag med neven synes på skjerm
 const AIM = 0.010; // så mye ved siden av kan siktet ligge og likevel hjelpe deg, i radianer
 const BOW_AIM = 0.03; // og så mye med buen, som er tyngre å sikte med
 const DROPS = 0.4; // så ofte slipper en vanlig fiende plasma. De som tåler mer, slipper alltid
@@ -588,7 +588,8 @@ export class FightGame extends ScareGame {
 
   // R på skjerm lader når du holder noe som lades, slik folk er vant til. Ellers er det et trykk som før.
   reloads() {
-    if (this.inVR || this.quest?.chapter?.building || !this.clickShoots || this.bow.owned || !this.blaster.root.visible) return false;
+    const waits = this.quest?.chapter?.match?.state && this.quest.chapter.match.state !== 'runde'; // før runden begynner, skal R heller ikke skyte
+    if (this.inVR || this.quest?.chapter?.building || !(this.clickShoots || waits) || this.bow.owned || !this.blaster.root.visible) return false;
     if (!this.light && !this.scare && !this.trip) this.blaster.reload();
     return true;
   }
@@ -1193,7 +1194,7 @@ export class FightGame extends ScareGame {
     this.swung = this.connected = false;
     if (connected) { this.misses = 0; return; }
     if (!this.arena) return;
-    const gaps = this.monsters.filter((m) => m.root.visible && m.away <= 0 && m.sunk < 0.5).map((m) => Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z));
+    const gaps = this.monsters.filter((m) => m.root.visible && m.away <= 0 && m.sunk < 0.5).map((m) => Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) - (this.inVR ? 0 : 0.8 * Math.max(0, (m.kind?.size ?? 1) - 1))); // en stor en er nærmere enn midten av den
     if (!gaps.length || Math.min(...gaps) > MISSES.near || Math.min(...gaps) < MISSES.touch) return;
     this.flat('esving', 0.35, 1.5);
     this.misses = (this.misses ?? 0) + 1;
@@ -1209,6 +1210,8 @@ export class FightGame extends ScareGame {
   wound(m, power, force, dizzy, near) {
     const { x, z } = this.head;
     const soaked = m.armour > 0 || m.blocks(x, z);
+    if (!this.inVR && soaked) { this.glanced?.(); this.advise('panser', m.armour > 0 ? 'Armour!\nKeep hitting it!' : 'It blocks.\nWait, then hit!', 3); }
+    else if (!this.inVR && m.roar > 0) this.glanced?.();
     const weak = !soaked && m.opened > 0 && near(m.weak, WIDE * m.kind.size);
     const dead = m.strike(x, z, power, force * (weak ? WEAK : 1) * (this.cast?.body.hit ?? 1), dizzy, weak);
     if (weak) {

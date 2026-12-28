@@ -825,11 +825,23 @@ export class Game {
   // Viser en beskjed foran spilleren. \n gir ny linje.
   // who er vennen som sier det mens Mango sitter i buret: 'pip', 'bo' eller 'kiki'.
   say(text, seconds = 3, who = null) {
-    if (!this.inVR) text = worded(text)?.replace?.('Pull out the sword.', 'Stand by the sword\nto pull it out.'); // på skjerm holder det å stå inntil
+    if (!this.inVR) {
+      this.lastSaid = { text: text?.replace?.('Pull out the sword.', 'Stand by the sword\nto pull it out.'), who }; // på skjerm holder det å stå inntil
+      text = worded(this.lastSaid.text);
+    }
     if (!text || this.mate.holds(text, seconds, who)) return;
     this.mate.saying = text;
     if (this.mate.tell(this.notePen, voiceOf(text, this, who))) this.showNote(seconds);
     else this.sayPlain(text, seconds);
+  }
+
+  // Begynte du å bruke håndkontrollen, eller gikk du tilbake til tastene? Da skal beskjeden som står der, vise de rette knappene.
+  reword() {
+    if (this.inVR || !this.note.visible || !this.lastSaid?.text) return;
+    const text = worded(this.lastSaid.text);
+    if (text === this.mate.saying) return;
+    this.mate.saying = text;
+    if (this.mate.tell(this.notePen, voiceOf(text, this, this.lastSaid.who))) this.showNote(this.noteLeft); else this.sayPlain(text, this.noteLeft);
   }
 
   // Teksten uten noen som sier den: beskjeder fra selve spillet, og replikker fra andre.

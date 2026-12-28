@@ -30,7 +30,7 @@ const KEYS = {
 };
 const FIRE = 7;             // RT
 const MENU = { 0: 'Enter', 1: 'Escape', 9: 'KeyP', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
-const BUILDS = { 5: 1, 12: -1, 13: 1, 14: -1, 15: 1 }; // mens du bygger i jungelen, blar RB og styrekrysset i delene
+const BUILDS = { 5: (hut) => hut.nextTab(), 12: (hut) => hut.row(-1), 13: (hut) => hut.row(1), 14: (hut) => hut.step(-1), 15: (hut) => hut.step(1) }; // mens du bygger i jungelen
 const PICKS = { 0: 'Enter', 1: 'KeyC', 4: 'KeyG', 9: 'KeyP', 12: 'PadUp', 13: 'PadDown', 14: 'PadLeft', 15: 'PadRight' };
 
 // Det tastene heter på kontrolleren, til linja nederst, arket i pausen og det Mango sier.
@@ -70,6 +70,7 @@ export class Pad {
     this.active = on;
     if (!on) this.rest();
     document.body.classList.toggle('pad', on);
+    this.game.reword?.();
   }
 
   get pad() { return [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected && p.mapping === 'standard') ?? null; }
@@ -107,7 +108,7 @@ export class Pad {
     const { chapter } = this.game.quest ?? {};
     const builds = chapter?.building && chapter.hut;
     for (const [i, codes] of Object.entries(KEYS)) {
-      if (builds && BUILDS[i]) { if (now[i] && !this.was[i]) builds.step(BUILDS[i]); continue; }
+      if (builds && BUILDS[i]) { if (now[i] && !this.was[i]) BUILDS[i](builds); continue; }
       if (now[i] && !this.was[i]) { this.down[i] = codes; for (const c of codes) this.key('keydown', c); }
       if (!now[i] && this.down[i]) { delete this.down[i]; for (const c of codes) this.key('keyup', c); }
     }

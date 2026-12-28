@@ -4,7 +4,7 @@
 import { notches } from './tastatur.js';
 import * as THREE from 'three';
 import { PART, PARTS, SHAPES } from './byggedeler.js';
-import { Board } from './byggetavle.js';
+import { Board, COLS } from './byggetavle.js';
 import { rich } from './dagslys.js';
 import { owns } from './oppgaver.js';
 import { Pile, gritMany } from './ruinlys.js';
@@ -655,6 +655,18 @@ export class Hut {
     let n = this.chosen;
     do n = (n + by + PARTS.length) % PARTS.length; while (!this.has(n));
     this.choose(n);
+  }
+
+  // Opp og ned på styrekrysset: samme plass i raden over eller under, slik delene ligger på tavla.
+  row(by) {
+    const list = this.board.shown ?? [], at = list.indexOf(this.chosen), next = list[at + by * COLS];
+    if (next !== undefined) this.choose(next); else if (at >= 0 && by > 0 && at < list.length - 1 && Math.floor(at / COLS) < Math.floor((list.length - 1) / COLS)) this.choose(list.at(-1));
+  }
+
+  // Neste fane på tavla.
+  nextTab() {
+    const tabs = this.board.tabs.map((t) => t.key);
+    this.turnTo(tabs[(tabs.indexOf(PARTS[this.chosen].tab) + 1) % tabs.length]);
   }
 
   spin() {
