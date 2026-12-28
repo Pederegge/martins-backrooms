@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { KeySheet } from './kontrollbilde.js';
 import { PLACES } from './lagret.js';
-import { DOTS, HIGH, MenuBoard, MOST, ROW, TALL, TOP, WIDE } from './menytavle.js';
+import { DOTS, HIGH, MenuBoard, MOST, TALL, WIDE } from './menytavle.js';
 import { isMode } from './moduser.js';
 import { PeoplePages } from './folkmeny.js';
 import { nextGood, points } from './oppgaver.js';
