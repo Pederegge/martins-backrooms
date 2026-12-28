@@ -118,7 +118,7 @@ export class FightGame extends ScareGame {
     const second = cast?.on && bane.key !== 'duell' ? [['Z', mine(1)]] : [];
     const loads = blaster.root.visible && Object.values(blaster.extra).some((n) => n > 0) ? [['B', 'Next ammo']] : [];
     if (chapter?.box) return cast?.on ? [['F', mine()], ...second, ['B', 'Next weapon'], ['G', 'Toy box']] : [['F', 'Next weapon'], ['G', 'Toy box'], ...loads];
-    if (chapter?.arms) return [['F', 'Next weapon'], ['G', 'Weapon before'], ...loads];
+    if (chapter?.arms && !chapter.siege) return [['F', 'Next weapon'], ['G', 'Weapon before'], ...loads];
     if (chapter?.cards?.open) return [];
     if (chapter?.archery) return [['G', chapter.archery.drawn ? 'Put bow away' : 'Bow'], ...(cast?.on ? [['B', mine()]] : []), ...second];
     if (chapter?.hut && !chapter.busy && !chapter.tag?.near && !chapter.night?.near && !chapter.use?.near) return [['F', 'Build'], ...second];
@@ -474,8 +474,10 @@ export class FightGame extends ScareGame {
   get fullHands() { return this.bow.owned || Boolean(this.launcher?.owned) || this.banner?.side === 'L' || Boolean(this.quest?.chapter?.arms?.gat?.owned); }
 
   // Legger en bazooka på bakken, så du kan ta den. Har du en fra før, blir den fylt.
+  readyBazooka() { this.launcher ??= new ArenaBazooka(this, this.scene); }
+
   offerBazooka(at) {
-    this.launcher ??= new ArenaBazooka(this, this.scene);
+    this.readyBazooka();
     if (this.launcher.owned) this.launcher.fill(Infinity); else this.launcher.offer(at);
   }
 

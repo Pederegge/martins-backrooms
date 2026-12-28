@@ -173,7 +173,7 @@ export class CampMirror {
     if (!near) { buttons.far(); this.saving = false; }
     if (i >= 0) this.press(this.places[i]);
     const now = JSON.stringify([this.wore, chosen(), worn(), styled(), chosenHat(), this.saving, looks()]);
-    if (far < SEEN && now !== this.drawn) { this.drawn = now; this.draw(); }
+    if ((far < SEEN || !this.drawn) && now !== this.drawn) { this.drawn = now; this.draw(); }
   }
 
   press({ row, step, word }) {

@@ -19,8 +19,9 @@ import { rollB as roll, smooth } from './smaatt.js';
 
 const [WIDE, LONG] = [64, 72];
 export const START = { x: 16, y: 26, turn: 0 };
-export const GATEWAY = { x: 19, y: 24 }; // ruta med portalen. Den står på stranden, så du må ut av leiren igjen med vennen din
-export const CONSOLE = [37, 50.4]; // og pulten der den stilles inn
+export const GATEWAY = { x: 19, y: 25 }; // ruta med portalen. Den står langt nede på stranden, så det er plass til kampen foran den, og du må ut av leiren igjen med vennen din
+export const CONSOLE = [36.8, 52.2]; // og pulten der den stilles inn
+const OLD_BOAT = [43.2, 53.6];       // båten som ligger på stranden fra før
 // Rundene vaktene går, i meter. De begynner forfra på det første stedet, så hver vakt går rundt sitt hus.
 export const ROUTES = [
   [[21.4, 39.9], [21.4, 31.9], [32.7, 31.9], [32.7, 39.9]],
@@ -79,7 +80,7 @@ export async function map() {
     ...CRATES.map(([x, z]) => ({ x, z, r: 0.72, top: ground.at(x, z) + 1.12, stand: true })),
     ...LAMPS.map(({ at: [x, z] }) => ({ x, z, r: 0.45, top: ground.at(x, z) + 6 })),
     ...[-1, 1].map((s) => ({ x: (GATEWAY.x + 0.5) * CELL + s * 1.75, z: (GATEWAY.y + 0.5) * CELL - 0.2, r: 0.42, top: 9 })), // stolpene i porten
-    ...[-1.9, -1, 0, 1, 1.9].map((t) => ({ x: 37.5 + Math.sin(0.35) * t, z: 55 + Math.cos(0.35) * t, r: Math.abs(t) > 1.5 ? 0.75 : 0.9, top: ground.at(37.5, 55) + 0.95, stand: true })), // båten på stranden
+    ...[-1.9, -1, 0, 1, 1.9].map((t) => ({ x: OLD_BOAT[0] + Math.sin(0.35) * t, z: OLD_BOAT[1] + Math.cos(0.35) * t, r: Math.abs(t) > 1.5 ? 0.75 : 0.9, top: ground.at(...OLD_BOAT) + 0.95, stand: true })), // båten på stranden
     ...FIRES.map(([x, z, kind]) => ({ x, z, r: kind === 'baal' ? 0.6 : 0.34, top: ground.at(x, z) + (kind === 'baal' ? 0.5 : 0.95) })),
     ...LANTERNS.map(([x, z]) => ({ x, z, r: 0.12, top: ground.at(x, z) + 1.9 })),
     { x: CONSOLE[0], z: CONSOLE[1], r: 0.3, top: ground.at(...CONSOLE) + 0.95 },
@@ -160,7 +161,7 @@ async function build(bane, renderer) {
   group.add(plants.mesh(mats.cards));
   // Båten ligger på land der du kom inn.
   const wreck = boatModel(mats);
-  wreck.root.position.set(37.5, ground.at(37.5, 55) + 0.28, 55);
+  wreck.root.position.set(OLD_BOAT[0], ground.at(...OLD_BOAT) + 0.28, OLD_BOAT[1]);
   wreck.root.rotation.set(-0.06, 0.35, 0.16);
   wreck.cord();
   const old = new Pile();
@@ -182,8 +183,8 @@ async function build(bane, renderer) {
   const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
   const at = [x, ground.at(x, z) + 1.3, z];
   const { rgb } = LAMP_COLOURS[t.colour];
-  const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
-  const door = look.billboards([{ place: [...at, 0.4], size: [2.3, 3.1], tint: [...rgb, 1] }], set.portal);
+  const set = { portal: opening({ to: [t.to] }), rays: rays(), specks: specks(), pool: pool() };
+  const door = look.billboards([{ place: [...at, set.portal.seed(t.to)], size: [2.3, 3.1], tint: [...rgb, 1] }], set.portal);
   door.renderOrder = 3; // etter sjøen, ellers tegnes den over
   group.add(door);
   let halo = null;
@@ -281,10 +282,10 @@ function furnish(props) {
   for (let i = 0; i < 12; i++) { const [x, z] = [23 + 21 * roll(i * 7.1), 47.5 + 6 * roll(i * 3.7)]; put('skjell', x, z, { turn: i * 1.9, size: 1 + 0.6 * roll(i), floor: null, up: 0.02 }); }
   for (const [name, x, z, turn] of DRIFT) put(name, x, z, { turn, up: name === 'rot' ? -0.22 : -0.1, floor: ground.at, tint: 0.95 });
   // Livbøyen ligger flatt i skråningen, med toppen oppover bakken.
-  const [bx, bz] = [35.4, 53.2];
+  const [bx, bz] = [34.6, 55];
   const [sx, sz] = [ground.at(bx + 0.4, bz) - ground.at(bx - 0.4, bz), ground.at(bx, bz + 0.4) - ground.at(bx, bz - 0.4)].map((d) => d / 0.8);
   put('livboye', bx, bz, { turn: Math.atan2(-sx, -sz), tilt: Math.atan(Math.hypot(sx, sz)) - Math.PI / 2, up: 0.075, floor: null }); // skyggen ville ligget ved kanten og ikke under midten, og da ser den ut til å sveve
-  put('botte', 39.6, 52.6, { turn: 2, tilt: 1.5, up: 0.16, floor: ground.at });
+  put('botte', 41.2, 51.8, { turn: 2, tilt: 1.5, up: 0.16, floor: ground.at });
   // Bålene. Ovnene er gamle fat det brenner i.
   for (const [n, [x, z, kind]] of FIRES.entries()) {
     put(kind, x, z, { turn: n * 1.4, up: kind === 'ovn' ? 0 : -0.07, floor: ground.at, size: kind === 'ovn' ? 1.08 : 0.86, tint: kind === 'ovn' ? 1.3 : 1 });
@@ -313,13 +314,16 @@ function furnish(props) {
 
 // Gress, bregner og kratt. Det høye gresset er tett nok til å gjemme seg i.
 function green(pile, bane) {
+  // I Gun Ape er det ryddet rundt der man starter, så det ikke gror foran tavlene.
+  const { start, sign } = bane.duel ?? {};
+  const bare = (x, z) => start && Math.min(Math.hypot(x - start.x, z - start.z), Math.hypot(x - sign.x, z - sign.z)) < 4.2;
   const dim = (c, k) => c.map((v) => v * k);
   for (let i = 0, n = 0; i < 1500 && n < 300; i++) {
     const [x, z] = [6 + 52 * roll(i * 1.9), 3 + 46 * roll(i * 3.1 + 2)];
     const edge = away(x, z);
-    if (edge > 0.9 || Math.hypot(x - 33, z - 13) < 4 || Math.hypot(x - 38, z - 49.5) < 3) continue;
+    if (edge > 0.9 || Math.hypot(x - 33, z - 13) < 4 || Math.hypot(x - 38, z - 50.5) < 4) continue;
     if (edge < 0.7 && Math.sin(x * 0.4) + Math.sin(z * 0.33 + 1) < 0.35) continue;
-    if (!bane.clearAt(x, z, 0.45) || bane.shades.some((t) => t.r > 0.3 && Math.hypot(t.x - x, t.z - z) < t.r + 0.2) || onPath(x, z)) continue;
+    if (!bane.clearAt(x, z, 0.45) || bane.shades.some((t) => t.r > 0.3 && Math.hypot(t.x - x, t.z - z) < t.r + 0.2) || onPath(x, z) || bare(x, z)) continue;
     const kind = edge > 0.76 ? ['kratt', 'busk', 'bregne'][n % 3] : ['gress', 'gress', 'bregne', 'gress'][n % 4];
     const wide = { kratt: 1.7, busk: 1.6, bregne: 1.15, gress: 0.95 }[kind] * (0.75 + 0.5 * roll(i));
     plant(pile, kind, [x, ground.at(x, z) - 0.04, z], wide, i, dim([0.8, 0.95, 0.7], 0.65 + 0.4 * roll(i + 3)));
@@ -332,13 +336,13 @@ function green(pile, bane) {
     const s = roll(n + k * 7) > 0.5 ? 1 : -1;
     const across = Math.abs(bx - ax) > Math.abs(bz - az);
     const [x, z] = [ax + (bx - ax) * t + (across ? 0 : s * 0.36), az + (bz - az) * t + (across ? s * 0.36 : 0)];
-    if (away(x, z) < 0.88) plant(pile, roll(n + k) > 0.75 ? 'bregne' : 'gress', [x, ground.at(x, z) - 0.04, z], 0.55 + 0.35 * roll(k + n), n * 9 + k, dim([0.9, 0.9, 0.68], 0.6 + 0.35 * roll(k)));
+    if (away(x, z) < 0.88 && !bare(x, z)) plant(pile, roll(n + k) > 0.75 ? 'bregne' : 'gress', [x, ground.at(x, z) - 0.04, z], 0.55 + 0.35 * roll(k + n), n * 9 + k, dim([0.9, 0.9, 0.68], 0.6 + 0.35 * roll(k)));
   }
   for (const [n, [cx, cz, wide]] of GRASS.entries()) for (let i = 0; i < 24; i++) {
     const [a, r] = [roll(n * 31 + i) * 6.28, wide * Math.sqrt(roll(n * 17 + i * 1.7))];
     const [x, z] = [cx + Math.sin(a) * r, cz + Math.cos(a) * r];
     const kind = i % 6 === 0 ? 'busk' : 'gress';
-    plant(pile, kind, [x, ground.at(x, z) - 0.05, z], kind === 'busk' ? 1.7 : 2.6 + 0.6 * roll(i + n), i + n * 40, dim([0.72, 0.95, 0.6], 0.7 + 0.45 * roll(i + n * 3)));
+    if (!bare(x, z)) plant(pile, kind, [x, ground.at(x, z) - 0.05, z], kind === 'busk' ? 1.7 : 2.6 + 0.6 * roll(i + n), i + n * 40, dim([0.72, 0.95, 0.6], 0.7 + 0.45 * roll(i + n * 3)));
   }
 }
 

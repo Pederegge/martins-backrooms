@@ -1,7 +1,9 @@
 // Kampen i arenaen: ta sverdet fra bøddelen, se boddel.js, slå bølge etter bølge, og ta delen som ligger igjen etter hver av dem.
-// Mellom bølge 2 og 3 kommer en boss med en blaster. I bølge 3 skal Kiki ned, og vaktene prøver å stoppe deg.
-// Når alle er slått, hacker Pip seg inn mens dere andre holder fiendene unna, se hacking.js, og så brytes illusjonen, se illusjonsfilm.js.
+// Vaktene som holdt Bo, reiser seg igjen og er med fra den første bølgen.
+// Mellom bølge 2 og 3 kommer en boss med en blaster. I bølge 3 skal Kiki ned, og da går alarmen og vaktene strømmer til.
+// Etter bølge 4 kommer den siste, store kampen: Pip hacker seg inn mens dere andre holder fiendene unna, se hacking.js, og så brytes illusjonen, se illusjonsfilm.js.
 // Bak den er romskipet du har vært i hele tiden. Vennene dine er med hele veien, og monstrene går etter dem også, se venner.js.
+import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
@@ -12,17 +14,19 @@ import { Headsman } from './boddel.js';
 import { Hack } from './hacking.js';
 import { IllusionFilm } from './illusjonsfilm.js';
 import { fetchReel } from './kino.js';
+import { loaded, piece } from './teknikk.js';
+import { readySwordParts } from '../monstre/sverd.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
 // prize er det som ligger igjen etterpå. Etter bølge 2 er det ingenting, for der kommer bossen med blasteren rett etter.
 // Du har ikke skjold her, bare i Gladiator og Boss rush. Det ble for mye å holde styr på sammen med blasteren.
 // pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
 const WAVES = [
-  { kinds: ['boddel', 'liten', 'kryper'], most: 2, prize: 'sverddel', pace: { pause: 0.9, windup: 1.1 } },
-  { kinds: ['kryper', 'sag', 'liten', 'stor', 'skjold'], most: 3, pace: { pause: 0.7, windup: 1.05, steady: 1 } },
+  { kinds: ['boddel', 'vakt', 'vakt', 'liten', 'vakt', 'kryper'], most: 3, prize: 'sverddel', pace: { pause: 0.9, windup: 1.1 } },
+  { kinds: ['kryper', 'vakt', 'sag', 'liten', 'vakt', 'stor', 'skjold'], most: 3, pace: { pause: 0.7, windup: 1.05, steady: 1 } },
   { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true, pace: { pause: 1.1, windup: 1.15 } },
-  { kinds: ['spytter', 'kryper', 'stor', 'liten'], most: 3, prize: 'sverddel', pace: { pause: 0.55, windup: 1, steady: 1, together: 2, tricks: 0.4 } },
-  { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.7, windup: 1.1, steady: 1, tricks: 0.6 } },
+  { kinds: ['spytter', 'vakt', 'stor', 'liten'], most: 3, prize: 'sverddel', pace: { pause: 0.55, windup: 1, steady: 1, together: 2, tricks: 0.4 } },
+  { kinds: ['hornet', 'vakt', 'sag', 'skjold', 'vakt', 'kjempe'], most: 3, pace: { pause: 0.7, windup: 1.1, steady: 1, tricks: 0.6 } },
 ];
 // Alle slagene som trengs, så figurene er hentet før kampen begynner.
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => !['miniboss', 'boddel'].includes(k));
@@ -30,9 +34,13 @@ const MANY = WAVES.filter((w) => !w.boss).length;
 const THROWN = [0, 2]; // de som kastes ned sammen med deg, se FRIENDS i apeliv.js. Kiki henger i kjettinger, se ofring.js
 const AT_CHAIN = 2.6; // så nær et feste holder du på med det
 const RESCUE = 4;     // i denne av bølgene, som heter runde tre, kommer festene opp og Kiki kan reddes
-// Vaktene vil ikke at du skal ta Kiki. Den første kommer når du slår på et feste, så én for hvert nytt feste, og ellers én om gangen så lenge hun henger der og det er tomt.
-const GUARDS = ['kriger', 'kriger', 'skjold', 'kriger', 'kriger'];
-const LULL = 7;       // sekunder fra det er tomt til den neste kommer
+// Vaktene vil ikke at du skal ta Kiki. Når du slår på det første festet, går alarmen, og så kommer de én etter én så lenge hun henger der.
+const GUARDS = ['vakt', 'vakt', 'kriger', 'vakt', 'skjold', 'vakt', 'vakt', 'kriger'];
+const RUSH = [2.5, 6]; // sekunder mellom de to første, og mellom dem som kommer etter
+const CROWD = 3;      // så mange fiender er oppe på en gang da
+const LULL = 7;       // sekunder fra det er tomt til en kommer selv om du ikke har rørt festene
+const ALARM = 0.6;    // så sterkt lyser alarmen da
+const RISEN = 4.5;    // så lenge har du bøddelen for deg selv, før vaktene som holdt Bo, kommer seg på beina
 const LANDS = [[-1.7, -1.1], [1.7, -0.9], [-0.7, -2.6], [1, -2.9]]; // der vennene havner når dere kastes ned, målt fra deg
 const REST = 7;       // sekunder mellom delen er tatt og neste bølge
 const NUDGE = 14;    // sekunder før du får et hint til
@@ -43,6 +51,18 @@ const LAST = 3;       // er det så få igjen, og høyst halve bølgen, går de 
 const HASTE = { pause: 0.6, together: 2, rush: 0.7 }; // og så hissige er de da. rush er hvor mye fortere de løper når de er langt unna
 const SPARES = 2;
 const MERCY = { windup: 0.2, pause: 0.5, most: 3 }; // og ikke roligere enn etter så mange liv
+
+// Det som dukker opp midt i kampen. Det ligger her usynlig fra starten, så det er bygget og kjent for skjermkortet når det trengs. Ellers rykker bildet.
+function readyStock({ group, game }) {
+  const stock = new THREE.Group();
+  stock.visible = false;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 4, height: 4 })), fog: false }));
+  stock.add(...readySwordParts(), screen);
+  // Et liv, og maskinen til Pip, se hacking.js. De kan ikke gjøres klare før formene er lastet ned.
+  for (const [file, name] of [['teknikk', 'ampulle'], ['kontroll', 'datamaskin']]) loaded(file, game.renderer).then(() => stock.add(piece(file, name))).catch(() => {});
+  group.add(stock);
+  return stock;
+}
 
 export class Fight {
   // cut er hvor mange av kjettingene til Kiki som er av.
@@ -72,6 +92,7 @@ export class Fight {
     if (hasMax() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
     this.offering = free ? null : new Offering(this, { cut, out: wave >= RESCUE || cut > 0 });
     this.headsman = quest.game.world.arena && !quest.single && !wave ? new Headsman(this) : null;
+    this.stock = readyStock(quest);
     this.kept = null;          // det som lagres, så du kan gå ut og fortsette etter den siste bølgen du slo
     if (wave) this.keep(owed);
     const prize = owed && WAVES[wave - 1]?.prize;
@@ -79,6 +100,8 @@ export class Fight {
     const { arena } = quest.game.world;
     arena?.illusion.mend();
     quest.game.world.setAlarm(false);
+    // Bøddelen er med i den siste kampen også, så kroppen hans må være hentet når du fortsetter midt i.
+    if (arena && !this.headsman) quest.game.recruit?.('boddel').then((learn) => { if (!this.gone) learn(); }).catch((error) => { console.error(error); });
   }
 
   async whistle({ x, z }) {
@@ -181,10 +204,12 @@ export class Fight {
       if (game.crowd) game.crowd.pace = { ...CALM, ...pace };
       if (game.gunner) game.gunner.goal = WAVES[this.wave - 1].prize === 'blaster' ? this.spot.clone() : null; // der blasteren hans lander
       const alone = kinds.includes('boddel');
-      game.wave(kinds.length, kinds, alone ? 1 : most); // bøddelen møter du alene
+      game.wave(kinds.length, kinds, alone ? 1 : most); // bøddelen møter du alene først
       this.after = alone ? most : 0;
+      this.duel = 0;
+      this.joined = false;
       if (this.headsman?.ready && kinds[0] === 'boddel') { game.queue.shift(); this.headsman.become(game.monsters.find((m) => m.boss)); }
-      const name = this.wave === WAVES.length ? 'Last wave!' : `Wave ${this.number}`;
+      const name = `Wave ${this.number}`;
       game.say(kinds.includes('miniboss') ? 'He has a blaster!\nHit his shots back\nwith the sword!' : falls ? `${name}\n${kinds.length} left` : name, boss ? 5 : 3);
     }
     if (this.hack && this.state === 'slag') {
@@ -194,8 +219,9 @@ export class Fight {
     }
     if (this.hack) this.hack.flicker(delta);
     if (state === 'slag') this.wearDown();
-    if (this.after && !game.queue.includes('boddel') && !game.monsters.some((m) => m.name === 'boddel' && m.away <= 0)) { game.most = this.after; this.after = 0; }
-    if (this.chained) this.guard(delta);
+    if (this.after && !this.joined && (this.duel += delta) > RISEN) this.join();
+    if (this.after && this.joined && !this.headsman?.wakes) { game.most = this.after; this.after = 0; }
+    if (this.chained) this.guard(delta); else if (this.ringing) this.alarm(false);
     this.hasten();
     if (state === 'slag' && this.wait <= 0 && game.foes === 0 && !this.chained && this.offering?.phase !== 'faller') {
       if (WAVES[this.wave - 1].boss && !this.falls) earn('bossjakt');
@@ -248,6 +274,33 @@ export class Fight {
   // Festene er oppe, eller Kiki er løs. Bølgen kommer med en gang.
   release() { Object.assign(this, { state: 'pause', wait: 0 }); }
 
+  // Vaktene blander seg inn mens du slåss mot bøddelen. De to som holdt Bo, går rett på ham og Pip, så du må hjelpe.
+  join() {
+    const { game } = this.quest;
+    const { friends, headsman } = this;
+    const mates = [0, 2];
+    const woke = headsman?.wakes && headsman.wake(() => {
+      const at = game.queue.indexOf('vakt');
+      const m = at < 0 ? null : game.monsters.find((o) => o.away === Infinity && o.sunk === 1 && !o.boss);
+      if (!m) return null;
+      game.queue.splice(at, 1);
+      friends.next(m, mates.shift());
+      return m;
+    });
+    if (headsman && !woke) headsman.wakes = false; // de er ikke der, så vaktene kommer opp av sanden i stedet
+    this.joined = true;
+    game.sound.once('horn');
+    game.say('Guards!\nHelp your friends!', 3.5);
+  }
+
+  // Alarmen går mens du slår Kiki løs, og mens Pip hacker det siste.
+  alarm(on) {
+    if (Boolean(this.ringing) === Boolean(on)) return;
+    this.ringing = Boolean(on);
+    this.quest.game.world.setAlarm(on && ALARM);
+    if (on) this.quest.game.sound.once('alarm');
+  }
+
   // Sender vakter etter deg mens du slår løs på festene.
   guard(delta) {
     const { game } = this.quest;
@@ -255,17 +308,19 @@ export class Fight {
     this.lull = game.foes ? 0 : (this.lull ?? 0) + delta;
     if (this.lull > 0 && this.lull % NUDGE < delta) game.say('Break the chains!', 4);
     this.hold = (this.hold ?? 0) - delta;
-    if (this.sent >= GUARDS.length || this.hold > 0 || (struck <= this.sent && this.lull < LULL)) return;
+    if (struck && !this.ringing) { this.alarm(true); game.say('ALARM! Guards!\nBreak the chains!', 3.5); }
+    if (this.sent >= GUARDS.length || this.hold > 0 || (!struck && this.lull < LULL)) return;
+    const up = game.monsters.filter((m) => m.away <= 0).length;
+    if (up >= CROWD) return;
     game.queue.unshift(GUARDS[this.sent]);
-    game.most = Math.max(game.most, 1 + game.monsters.filter((m) => m.away <= 0 && m.root.visible).length);
-    if (!this.sent) game.say('Guards!\nBreak the chains!', 3);
+    game.most = Math.max(game.most, up + 1);
     game.sound.once('horn');
+    this.hold = RUSH[this.sent ? 1 : 0];
     this.sent++;
-    this.hold = LULL;
     this.lull = 0;
   }
 
-  // Alle er slått, og Pip vil inn i datamaskinen.
+  // Alle bølgene er slått, og Pip vil inn i datamaskinen. Det er den siste, store kampen.
   breach() {
     if (!this.quest.game.world.arena) { this.win(); return; }
     this.state = 'slag';
@@ -309,6 +364,7 @@ export class Fight {
     if (this.state !== 'slag') return;
     if (this.hack) { this.hack.again(); return; }
     if (this.chained && !left?.length) left = [GUARDS[0]];
+    if (this.headsman) this.headsman.wakes = false; // de er med blant dem som er igjen
     this.wave--;
     this.falls++;
     this.left = left?.length ? left : null;
@@ -322,6 +378,7 @@ export class Fight {
     this.gone = true;
     this.quest.game.finding = false;
     if (this.quest.game.onBlock === this.block) this.quest.game.onBlock = null;
+    this.stock.removeFromParent();
     this.max?.dispose();
     this.offering?.dispose();
     this.headsman?.dispose();

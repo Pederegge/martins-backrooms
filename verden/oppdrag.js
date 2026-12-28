@@ -44,6 +44,7 @@ import { Hidden } from './gjemt.js';
 import { newSpots } from './steder.js';
 import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
+import { ShipGuards } from './skipsvakter.js';
 import { SmallTalk } from './smaaprat.js';
 import { hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
@@ -186,7 +187,8 @@ export class Quest {
     if (this.fight) this.fight.dispose(); else this.friends?.dispose();
     this.friends = null;
     this.dusk?.dispose();
-    this.dusk = null;
+    this.patrol?.dispose();
+    this.dusk = this.patrol = null;
     this.unease?.dispose();
     this.unease = null;
     this.way?.dispose();
@@ -289,6 +291,7 @@ export class Quest {
     this.unease = this.lobby && this.table ? new Unease(this) : null;
     this.way = this.lobby && this.table && !this.key && !this.carried.size && !this.placed.size ? new StartWay(this) : null;
     this.smash = this.table && bane.key === 'martins-kart' ? new LampSmash(this) : null; // kokosnøtter og lamper
+    this.patrol = bane.key === 'romskip' ? new ShipGuards(this) : null; // vaktene som er etter dere
     this.group.add(this.panel);
     if (this.visit?.key === bane.key) this.stage ??= this.visit.stage; // så langt var du før bonusverdenen
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
@@ -508,7 +511,7 @@ export class Quest {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage && !this.way.home ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: this.fight?.wave ? 'Get ready!' : this.fight?.headsman ? '' : 'Pull out the sword.', // bøddelen snakker for seg
-      havet: 'That gate goes after Kiki!\nHow do we open it?',
+      havet: 'Find 3 pearls to\nopen the gate!',
       bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
     this.game.say(this.single && !this.greeted ? hello(goal) : goal, 6);
@@ -948,6 +951,7 @@ export class Quest {
     this.card?.update();
     this.wonders?.update(delta);
     this.smash?.update(delta);
+    this.patrol?.update(delta);
     if (this.needs) game.world.showWay(!this.missing); // Mango viser veien langs gulvet, og romjageren har en søyle av lys
     if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
@@ -1183,6 +1187,7 @@ export class Quest {
   // Podden tar av, og flukten hjem begynner.
   launch() {
     this.tempo.finish();
+    this.patrol?.clear();
     this.game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     this.finale = new BoardFilm(this.game, this.pod, () => {
       this.game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
@@ -1286,7 +1291,7 @@ export class Quest {
       if (m.state === 'jager') hunted = true;
       tension = Math.max(tension, 1 - Math.hypot(m.x - game.head.x, m.z - game.head.z) / 16);
     }
-    if (this.seized?.flees) return { tension: 0.9, hunted: true };
+    if (this.seized?.flees || (this.patrol?.close && !game.light)) return { tension: 0.9, hunted: true };
     if (game.light) return { tension: 0, hunted: false };
     if (this.fight?.headsman?.mood) return this.fight.headsman.mood;
     if (this.bane.sea) { // i havet er det bare låta fra havlaat.js, og den tier når en ål er ute etter deg

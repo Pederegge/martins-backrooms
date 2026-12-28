@@ -7,21 +7,22 @@ import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import * as look from './flater.js';
 import { Corners, BLOCKS as SHOP, PROPS } from './kroker.js';
+import { STAGE as BAND, gapTo, sizeOf } from './scene.js';
 import { ToyNet } from './lekenett.js';
 import { bonus, did } from './oppgaver.js';
 import { BLOCKS } from './sofakrok.js';
 import { DIM, ON, blank, write } from './teknikk.js';
 import { STAGE } from './butikk.js';
-import { SHOP as STORE, HALL, OPENING, WARDROBE } from './plantegning.js';
+import { CABINET, SHOP as STORE, HALL, OPENING, WARDROBE, beside } from './plantegning.js';
 
 // Hele lobbyen med portalhallen og garderoben. Veggene inne i dette er i SOLID.
 const ROOM = { min: new THREE.Vector3(-2.96, 0, WARDROBE.z[0] + 0.1), max: new THREE.Vector3(HALL.x[1] - 0.04, 2.25, HALL.z[1] - 0.05) };
 const wall = (x0, x1, z0, z1) => new THREE.Box3(new THREE.Vector3(x0, -1, z0), new THREE.Vector3(x1, 3, z1));
 const SOLID = [wall(-3, 5.04, WARDROBE.z[0], 0.12), wall(-3, 5, 11.95, 20), wall(4.96, 5.04, 0, OPENING.z[0]), wall(4.96, 5.04, OPENING.z[1], 12), wall(5, WARDROBE.door.x[0], HALL.z[0] - 0.04, HALL.z[0] + 0.04), wall(WARDROBE.door.x[1], 13, HALL.z[0] - 0.04, HALL.z[0] + 0.04)];
-export const CRATE = new THREE.Vector3(3.1, 0, 8.9);   // midten av kassa
+export const CRATE = new THREE.Vector3(4.4, 0, 0.55);   // midten av kassa
 export const [CW, CD, CH] = [0.46, 0.34, 0.3];  // halve bredden, halve dybden og høyden
 export const FLOOR = 0.13;            // bunnen i kassa er hevet, så du når dem
-export const HOOP = new THREE.Vector3(4.46, 1.42, 9.3); // midten av ringen
+export const HOOP = new THREE.Vector3(4.46, 1.42, 1.3); // midten av ringen
 const RING = 0.25;
 export const FALL = 8;
 const POWER = 1.2;             // kastet går litt lenger enn hånden din skulle tilsi
@@ -74,6 +75,7 @@ export const TOYS = [
   { make: banana, r: 0.055, spring: 0.3, voice: 'banan' },
   { make: duck, r: 0.075, spring: 0.5, voice: 'and' },
 ];
+const PLANKS = { x: BAND.x, z: BAND.z, wide: BAND.wide, deep: BAND.long, high: BAND.high }; // gulvet på scenen
 const HOMES = [[-0.28, 0.12], [0.22, 0.1], [-0.05, -0.18], [-0.32, -0.14], [0.02, 0.16], [0.3, -0.2]];
 
 // Det som står i veien: midten og halve størrelsen.
@@ -96,11 +98,12 @@ export class Toys {
       return { ...kind, i, mesh, at: mesh.position, speed: new THREE.Vector3(), spin: new THREE.Vector3(), rest: 0, quiet: 0, last: 0 };
     });
     for (const t of this.toys) this.home(t);
+    const stage = beside(STORE, STAGE.x, 0.45);
     this.boxes = [
       block(0, 0.42, table, 0.75, 0.05, 1.5), block(-0.78, 0.13, table, 0.2, 0.13, 1), block(0.78, 0.13, table, 0.2, 0.13, 1),
-      block(4.7, 1.05, 11.1, 0.28, 1.05, 0.38),
-      block(STORE.x + 0.45, 0.6, STORE.z - STAGE.x, 0.45, 0.6, STAGE.wide / 2), ...BLOCKS.map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)), block(-2.7, 1.05, 8.75, 0.28, 1.05, 0.38),
-      block(2, 1.07, 11.95, 0.95, 1.07, 0.05), ...SHOP.map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)), block(4.93, HOOP.y + 0.3, HOOP.z, 0.05, 0.36, 0.5),
+      block(-2.7, 1.05, 1.7, 0.28, 1.05, 0.38),
+      block(stage.x, 0.6, stage.z, 0.45, 0.6, STAGE.wide / 2), ...BLOCKS.map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)),
+      block(CABINET.x, 1.07, 11.95, 0.95, 1.07, 0.05), ...[...SHOP, PLANKS].map((b) => block(b.x, b.high / 2, b.z, b.wide / 2, b.high / 2, b.deep / 2)), block(4.93, HOOP.y + 0.3, HOOP.z, 0.05, 0.36, 0.5),
       ...[-1, 1].map((s) => block(CRATE.x + s * CW, CH / 2, CRATE.z, 0.02, CH / 2, CD)), ...[-1, 1].map((s) => block(CRATE.x, CH / 2, CRATE.z + s * CD, CW, CH / 2, 0.02)), block(CRATE.x, FLOOR / 2, CRATE.z, CW, FLOOR / 2, CD),
     ];
     this.build();
@@ -123,9 +126,9 @@ export class Toys {
     else { const [x, z] = HOMES[t.i]; t.at.set(CRATE.x + x, FLOOR + t.r + 0.01, CRATE.z + z); }
     t.speed.set(0, 0, 0);
     t.spin.set(0, 0, 0);
-    t.mesh.quaternion.setFromEuler(new THREE.Euler(0, t.turn ?? t.i * 1.7, 0));
-    t.mesh.scale.setScalar(1);
+    t.mesh.quaternion.setFromEuler(new THREE.Euler(0, t.turn ?? t.i * 1.7, t.lean ?? 0));
     t.eaten = t.quiet = 0;
+    t.mesh.scale.set(...sizeOf(t));
     t.rest = t.hangs ? 1 : 0; // det som henger i et stativ, faller ikke
   }
 
@@ -155,7 +158,8 @@ export class Toys {
   // Det linja nederst på skjermen skal vise når du holder noe eller ser på noe, se tastatur.js.
   get keys() {
     const t = this.held.R;
-    if (t) return [...(t.food ? [['CLICK', 'Eat']] : t.voice === 'mik' ? [['CLICK', 'Sing']] : t.stick ? [['CLICK', 'Drum']] : []), [t.food || t.home && t.voice !== 'panne' ? 'E' : 'CLICK', 'Throw']];
+    if (t && this.aim) return [['CLICK', this.aim]];
+    if (t) return [...(t.food ? [['CLICK', 'Eat']] : t.verb ? [['CLICK', t.verb]] : t.stick ? [['CLICK', 'Drum']] : []), [t.food || t.home && t.voice !== 'panne' ? 'E' : 'CLICK', 'Throw']];
     return this.aim ? [['CLICK', this.aim]] : null;
   }
 
@@ -246,7 +250,7 @@ export class Toys {
           this.point(t, w.copy(hand.direction).applyQuaternion(this.group.quaternion.clone().invert()));
           if (!down[side]) this.release(side, true, head);
         } else if (this.shut[side] < EARLY) {
-          const near = this.toys.filter((o) => o !== this.held.L && o !== this.held.R && o.at.distanceTo(palm) < GRAB + o.r).sort((a, b) => a.at.distanceTo(palm) - b.at.distanceTo(palm))[0];
+          const near = this.toys.map((o) => [o, gapTo(o, (p) => p.distanceTo(palm))]).filter(([o, off]) => o !== this.held.L && o !== this.held.R && off < GRAB + o.r).sort((a, b) => a[1] - b[1])[0]?.[0];
           if (near) this.take(side, near);
         } else if (trail.length > 2) hitters.push({ at: palm, r: 0.075, side, speed: this.pace(trail, 2) });
         this.was[side] = down[side];
@@ -269,9 +273,10 @@ export class Toys {
       else if (here) {
         const back = this.group.quaternion.clone().invert();
         const ray = new THREE.Ray(head, w.copy(game.forward).applyQuaternion(back).clone());
-        const near = t ? null : this.toys.filter((o) => o.at.distanceTo(head) < NEAR && ray.distanceToPoint(o.at) < o.r + 0.1).sort((a, b) => ray.distanceToPoint(a.at) - ray.distanceToPoint(b.at))[0];
         const drum = this.corners.aimed(head, ray, t);
-        this.aim = near ? 'Take' : drum ? 'Drum' : null;
+        const past = drum ? ray.distanceToPoint(v.set(drum.x, drum.y, drum.z)) : Infinity; // det du ser rettest på, gjelder
+        const near = t ? null : this.toys.map((o) => [o, gapTo(o, (p) => ray.distanceToPoint(p))]).filter(([o, off]) => o.at.distanceTo(head) < NEAR && off < Math.min(past, o.r + 0.1)).sort((a, b) => a[1] - b[1])[0]?.[0];
+        this.aim = near ? 'Take' : drum ? drum.verb ?? 'Drum' : null;
         if (this.clicked && drum && !near) this.corners.hit(drum.i, 0.8, true);
         else if (this.clicked && t && this.corners.use(t)) { /* maten er spist, eller du sang */ } else if (t && (this.threw || (this.clicked && !t.stick))) {
           this.held.R = null;
@@ -321,18 +326,27 @@ export class Toys {
 
   // Ting med flat bunn legger seg flatt når de stopper.
   settle(t, dt) {
-    if (t.speed.length() > 0.8) return;
+    if (t.speed.length() > 0.8 || (t.lean && this.racked(t))) return; // gitaren henger på skrå i stativet
     w.set(0, 0, 1).applyQuaternion(t.mesh.quaternion);
-    t.mesh.quaternion.slerp(turn.setFromEuler(euler.set(0, Math.atan2(w.x, w.z), 0, 'YXZ')), Math.min(1, dt * 12));
+    t.mesh.quaternion.slerp(turn.setFromEuler(euler.set(t.lean ? -Math.PI / 2 : 0, t.lean ? this.yawOf(t) : Math.atan2(w.x, w.z), 0, 'YXZ')), Math.min(1, dt * 12));
+  }
+
+  // Gitaren legger seg på ryggen, og halsen peker dit den pekte.
+  yawOf(t) {
+    n.set(1, 0, 0).applyQuaternion(t.mesh.quaternion);
+    return Math.atan2(-n.z, n.x);
   }
 
   // Ligger den i kassa? Der skal hånden ta den, ikke slå den ut.
   crated(t) { return Math.abs(t.at.x - CRATE.x) < CW && Math.abs(t.at.z - CRATE.z) < CD && t.at.y < 0.6; }
 
+  // Henger den i stativet sitt? Da velter den ikke når du går forbi eller vifter.
+  racked(t) { return Boolean(t.hangs && t.rest) && t.at.distanceTo(v.set(...t.home)) < 0.02; }
+
   // Høyden på det skyggen faller på.
   under(t) {
     const onTable = Math.abs(t.at.x) < 0.75 && t.at.y > 0.46 && Math.abs(t.at.z - (this.boxes[0].min.z + this.boxes[0].max.z) / 2) < 1.5;
-    const desk = SHOP.find((b) => t.at.y > b.high && Math.abs(t.at.x - b.x) < b.wide / 2 && Math.abs(t.at.z - b.z) < b.deep / 2);
+    const desk = [...SHOP, PLANKS].find((b) => t.at.y > b.high && Math.abs(t.at.x - b.x) < b.wide / 2 && Math.abs(t.at.z - b.z) < b.deep / 2);
     return desk ? desk.high + 0.006 : onTable ? 0.475 : this.crated(t) ? FLOOR + 0.006 : 0.014;
   }
 
@@ -393,7 +407,7 @@ export class Toys {
   // En hånd dytter til en leke.
   bump(t, h) {
     const gap = n.copy(t.at).sub(h.at).length();
-    if (h.speed.length() < SLAP || this.crated(t) || this.lobby.time < (t.free ?? 0) || gap > t.r + h.r || gap < 1e-4) return;
+    if (h.speed.length() < SLAP || this.crated(t) || this.racked(t) || this.lobby.time < (t.free ?? 0) || gap > t.r + h.r || gap < 1e-4) return;
     n.divideScalar(gap);
     const into = h.speed.dot(n) - t.speed.dot(n);
     t.at.addScaledVector(n, t.r + h.r - gap);
@@ -413,7 +427,7 @@ export class Toys {
     const far = Math.hypot(dx, dz);
     const fast = this.pushed;
     if (far > 0.26 + t.r || far < 1e-3 || fast < 0.3) return;
-    if (this.crated(t)) return;
+    if (this.crated(t) || this.racked(t)) return;
     const push = Math.min(5, fast * 1.25);
     if ((t.speed.x * dx + t.speed.z * dz) / far > push) return;
     t.speed.set((dx / far) * push, Math.max(t.speed.y, 0.25 * push), (dz / far) * push);

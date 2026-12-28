@@ -2,20 +2,19 @@
 // De du ikke har ennå, er bare en skygge, og sikter du på dem, står det hva som skal til. Hvem som er med og hva de krever, bestemmes i figurer.js.
 // Figuren er bare utseende: alle er like store, like raske og tåler det samme.
 import * as THREE from 'three';
-import { GOLD, Sign } from './duellting.js';
+import { Sign } from './duellting.js';
 import { choicesFor, choose, chosen, onChange, paint } from './figurer.js';
-import { ON, blank, write } from './teknikk.js';
+import * as style from './tavlestil.js';
 
 const DOTS = 620;                       // punkter for hver meter
 const [WIDE, HIGH] = [1.44, 1.5];
 const [W, H] = [WIDE, HIGH].map((m) => Math.round(m * DOTS));
 const [TOP, EDGE] = [196, 20];          // plass til navnet øverst, og til kanten
-const LOCKED = '#ffb070';
 
 export class Gallery extends Sign {
   // friends() er vennene på banen: { figure, name, tone }.
   constructor(game, group, friends) {
-    super(group, { size: [WIDE, HIGH], dots: [W, H] });
+    super(group, { size: [WIDE, HIGH], dots: [W, H], tone: style.ICE });
     Object.assign(this, { game, friends, at: null, picked: null, wide: WIDE, list: [], drawn: '' });
     this.off = onChange(() => { this.list = []; });
   }
@@ -91,12 +90,14 @@ export class Gallery extends Sign {
     const friends = this.friends();
     const seen = [at, mine?.id, this.no > 0, this.yes > 0, this.game.inVR, ...friends.flatMap((f) => [f.figure, f.name]), ...this.list.map((f) => f.open)].join();
     if (seen === this.drawn) return;
-    blank(pen, W, H, '255, 201, 77');
+    style.backdrop(pen, W, H, this.tone);
     const on = this.list[at] ?? null;
     const locked = on && !on.open;
-    write(pen, locked ? 'LOCKED' : on && on !== mine ? 'BE THIS ONE?' : 'YOU ARE', W / 2, 40, 40, locked ? LOCKED : ON, { align: 'center', weight: 800 });
-    write(pen, (on ?? mine)?.name.toUpperCase() ?? '', W / 2, 98, 74, locked ? LOCKED : on && on !== mine ? '#ffffff' : GOLD, { align: 'center', weight: 900, room: W - 60 });
-    write(pen, locked ? on.hint.toUpperCase() : 'SHOOT ONE TO CHANGE', W / 2, 158, 42, locked ? '#ffffff' : '#7fd8ff', { align: 'center', weight: 800, room: W - 60 });
+    const other = on && on !== mine;
+    const top = locked ? style.RED : other ? style.ICE : style.SUN;
+    style.write(pen, locked ? 'LOCKED' : other ? 'BE THIS ONE?' : 'YOU ARE', W / 2, 36, 34, locked ? style.RED : style.SOFT, { align: 'center' });
+    style.headline(pen, (on ?? mine)?.name.toUpperCase() ?? '', W / 2, 92, 74, top, { room: W - 60 });
+    style.chip(pen, locked ? on.hint.toUpperCase() : 'SHOOT ONE TO CHANGE', W / 2, 160, 34, locked ? style.PALE : style.ICE, { room: W - 40 });
     let all = true;
     this.list.forEach((f, i) => {
       const [x, y] = this.corner(i, grid);
@@ -104,20 +105,21 @@ export class Gallery extends Sign {
       const gap = size * 0.035;
       const [a, b, w] = [x + gap, y + gap, size - 2 * gap];
       const lit = i === at;
-      const who = friends.filter((o) => o.figure === f.id);
-      pen.fillStyle = f === mine ? '#4a3a10' : lit ? '#2c4a44' : f.open ? '#15302a' : '#0d1a18';
-      pen.beginPath(); pen.roundRect(a, b, w, w, size * 0.08); pen.fill();
-      const inner = size * 0.74;
-      all = paint(pen, f.id, x + (size - inner) / 2, b + size * 0.01, inner, { open: f.open }) && all;
-      write(pen, f.open ? f.name.toUpperCase() : '?', x + size / 2, b + w - size * 0.08, f.open ? size * 0.12 : size * 0.16, f === mine ? GOLD : f.open ? ON : '#6f8c84', { align: 'center', weight: 900, room: w - size * 0.08 });
-      pen.lineWidth = size * (lit || f === mine ? 0.035 : 0.012);
-      pen.strokeStyle = lit && this.no > 0 ? '#ff5a48' : lit ? '#ffffff' : f === mine ? GOLD : '#33564c';
-      pen.beginPath(); pen.roundRect(a, b, w, w, size * 0.08); pen.stroke();
+      const tone = lit && this.no > 0 ? style.RED : lit ? style.PALE : f === mine ? style.SUN : style.ICE;
+      style.panel(pen, a, b, w, w, { tone, lit: lit || f === mine, round: size * 0.09, edge: size * (lit || f === mine ? 0.035 : 0.012) });
+      const inner = size * 0.72;
+      const left = x + (size - inner) / 2;
+      pen.save();
+      pen.beginPath(); pen.roundRect(left, b + size * 0.03, inner, inner, size * 0.06); pen.clip();
+      all = paint(pen, f.id, left, b + size * 0.03, inner, { open: f.open }) && all;
+      pen.restore();
+      if (f.open) style.write(pen, f.name.toUpperCase(), x + size / 2, b + w - size * 0.085, size * 0.12, f === mine ? style.SUN : style.PALE, { align: 'center', weight: 900, room: w - size * 0.08 });
+      else style.lock(pen, x + size / 2, b + w - size * 0.12, size * 0.16, lit ? style.RED : style.SOFT);
       // Vennene som er denne, står øverst med fargen sin.
-      who.forEach((o, k) => {
+      friends.filter((o) => o.figure === f.id).forEach((o, k) => {
         pen.fillStyle = o.tone;
         pen.beginPath(); pen.roundRect(a + size * 0.04, b + size * (0.04 + 0.15 * k), w - size * 0.08, size * 0.13, size * 0.04); pen.fill();
-        write(pen, o.name.toUpperCase(), x + size / 2, b + size * (0.11 + 0.15 * k), size * 0.1, '#0b1512', { align: 'center', weight: 900, room: w - size * 0.14 });
+        style.write(pen, o.name.toUpperCase(), x + size / 2, b + size * (0.11 + 0.15 * k), size * 0.1, '#0b1512', { align: 'center', weight: 900, room: w - size * 0.14 });
       });
     });
     this.map.needsUpdate = true;

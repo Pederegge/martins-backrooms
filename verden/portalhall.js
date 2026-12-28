@@ -17,6 +17,7 @@ import { opening, pool } from './portaler.js';
 import { roomsOpen } from './rom.js';
 import { roll } from './smaatt.js';
 import { LISTS, latestRound, topOf } from './toppliste.js';
+import { pick } from './valg.js';
 
 const LIGHT = [0.42, 0.44, 0.42];
 const [HOLE, TALL] = [0.83, 1.96];      // halve bredden av åpningen, og høyden
@@ -91,7 +92,9 @@ export class Gates {
     this.gates = GATES.map((g) => {
       const thing = bane.things.find((t) => t.gate && t.to === g.to);
       const [bx, bz] = [[0, 1], [-1, 0], [0, -1], [1, 0]][g.turn]; // inn i veggen
-      const wall = new THREE.Vector3((g.x + 0.5 + bx * 0.49) * CELL, 0, (g.y + 0.5 + bz * 0.49) * CELL);
+      // Der det er et rom på den andre siden, er veggen tykkere. Portalen må stå utenpå den, ellers er den gjemt inne i veggen.
+      const deep = bane.floorAt(g.x + bx, g.y + bz) ? 0.44 : 0.49;
+      const wall = new THREE.Vector3((g.x + 0.5 + bx * deep) * CELL, 0, (g.y + 0.5 + bz * deep) * CELL);
       const [right, out] = [new THREE.Vector3(-bz, 0, bx), new THREE.Vector3(-bx, 0, -bz)];
       const place = new THREE.Matrix4().makeBasis(right, new THREE.Vector3(0, 1, 0), out).setPosition(wall);
       return { key: g.to, thing, side: g.side, mode: MODES.find((m) => m.key === g.to), rgb: g.rgb, css: `rgb(${g.rgb.map((v) => Math.round(255 * Math.min(1, 0.32 + 0.75 * v))).join()})`, wall, right, out, place, shut: isOpen(g.to) ? 0 : 1 };
@@ -143,8 +146,10 @@ export class Gates {
     // Virvlene. Fargen og hvor stengt hver av dem er, ligger i tint.
     const swirl = look.join(gates.map((g) => new THREE.PlaneGeometry(HOLE * 2 + 0.02, TALL + 0.02).translate(0, TALL / 2, 0.07).applyMatrix4(g.place)));
     swirl.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(gates.length * 16), 4));
-    swirl.setAttribute('seed', new THREE.Float32BufferAttribute(gates.flatMap((_, i) => Array(4).fill(roll(i * 3.7))), 1));
-    this.swirl = add(new THREE.Mesh(swirl, opening({ flat: true })));
+    const inside = opening({ flat: true, to: gates.map((g) => g.key) });
+    swirl.setAttribute('seed', new THREE.Float32BufferAttribute(gates.flatMap((g, i) => Array(4).fill(inside.seed(g.key, roll(i * 3.7)))), 1));
+    swirl.setAttribute('foot', new THREE.Float32BufferAttribute(gates.flatMap((g) => Array(4).fill(g.wall.toArray()).flat()), 3));
+    this.swirl = add(new THREE.Mesh(swirl, inside));
     this.floor = add(look.billboards(gates.map((g) => ({ place: [...g.wall.clone().addScaledVector(g.out, 0.95).toArray(), 0], size: [3, 3], tint: [0, 0, 0, 0] })), pool()));
     this.floor.renderOrder = -1;
 
@@ -189,7 +194,7 @@ export class Gates {
     if (this.wait < 0) {
       this.wait = 0.5;
       const seen = this.stamp();
-      if (this.seen !== seen || this.stale) this.draw();
+      if (this.seen !== seen || this.stale || this.play !== pick('kokos', 'play')) this.draw();
     }
     let turned = false;
     for (const g of gates) {
@@ -269,6 +274,7 @@ export class Gates {
 
   draw() {
     this.stale = false;
+    this.play = pick('kokos', 'play');
     this.seen = this.stamp();
     this.gates.forEach((g, i) => this.drawGate(g, ...this.tile(i)));
     if (this.panel?.gate) this.panel.draw();
@@ -314,9 +320,10 @@ export class Gates {
   drawScores({ key, css }, w, h) {
     const { pen } = this;
     if (key === 'sandbox') { this.drawIdeas(css, w, h); return; }
-    const list = LISTS[key];
-    const rows = topOf(key);
-    const latest = latestRound(key);
+    const name = key === 'kokos' && this.play === 'cup' ? 'mester' : key; // mesterskapet har sin egen liste
+    const list = LISTS[name];
+    const rows = topOf(name);
+    const latest = latestRound(name);
     words(pen, 'HIGH SCORE', w / 2, 38, 46, css, { align: 'center' });
     let top = 72;
     for (let i = 0; i < 3; i++) {
@@ -360,5 +367,6 @@ export class Gates {
     this.off();
     this.panel.dispose();
     this.map.dispose();
+    this.swirl.material.pictures.dispose();
   }
 }

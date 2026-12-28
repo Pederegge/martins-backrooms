@@ -27,7 +27,7 @@ const DARK = { at: () => [0.05, 0.06, 0.07, 0, 0, 0, 0, 0, 0, 0] }; // ute i han
 // Kalles på forhånd, så det ikke hakker når scenen begynner.
 export const loadWindowAttack = () => Promise.all(['./figurer/romvesen-2.glb', './figurer/romvesen-arm.glb'].map(loadFigure));
 
-function crackedGlass(width, height) {
+export function crackedGlass(width, height) {
   const at = Array.from({ length: CRACKS }, () => new THREE.Vector3(0, 0, 0)); // x, y og hvor stor sprekken er
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.ShaderMaterial({
     uniforms: { uCracks: { value: at }, uSize: { value: new THREE.Vector2(width, height) } },

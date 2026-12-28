@@ -15,13 +15,13 @@ import { Quest } from './oppdrag.js';
 import { Together } from './sammen.js';
 import { Signs } from './gester.js';
 import { NameTag } from './eier.js';
-import { Passage } from './portaler.js';
+import { Passage, standAt } from './portaler.js';
 import { Mist } from './taake.js';
 import { WaitingLights } from './ventelys.js';
 import { Ahead } from './forut.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
-import { SleepFilm } from './sover.js';
+import { RiseFilm, SleepFilm } from './sover.js';
 import { Waking } from './vaakne.js';
 import { leapsIn } from './gaainn.js';
 import { Sharpness } from './skarphet.js';
@@ -392,7 +392,7 @@ export class Game {
     if (!this.asleep || !travelling) this.context.resume();
     hold(bane.key === 'martins-kart' && this.quest.starts(travelling?.target)); // musikken og monstrene her er langt unna ennå
     this.sound = new Soundscape(this.context, bane, carried);
-    if (carried && !travelling.target.marched) this.sound.shine('stor', LINGER); // marsjen inn i arenaen går bare videre
+    if (carried && !travelling.target.marched) this.sound.shine('stor', LINGER); // marsjen inn i arenaen og musikken når ufoen tar deg, går bare videre
     if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
     this.humming = new Map(); // lyden fra portalene som er åpnet her
     // Fortsetter du en tur forbi rommene, er nøkkelen alt laget, og da står porten der åpen.
@@ -574,7 +574,7 @@ export class Game {
   armed(side) {
     const { chapter } = this.quest ?? {};
     if (chapter?.building || chapter?.match || this.loose?.held) return true;
-    return side === 'R' ? Boolean(this.bow?.owned || chapter?.gun?.owned || chapter?.archery || this.launcher?.owned || this.fencing) : Boolean(this.blaster?.owned);
+    return side === 'R' ? Boolean(this.bow?.owned || chapter?.gun?.owned || chapter?.arms?.gat?.owned || chapter?.archery || this.launcher?.owned || this.fencing) : Boolean(this.blaster?.owned);
   }
 
   // Er sverdet i hånden? Da lader avtrekkeren det, og du griper med sideknappen.
@@ -596,7 +596,7 @@ export class Game {
   cling(side, pressed) {
     const { quest, bow } = this;
     const { chapter } = quest ?? {};
-    const taken = chapter?.building || (side === 'R' && (bow?.owned || chapter?.gun?.owned || this.launcher?.owned || this.fencing));
+    const taken = chapter?.building || (side === 'R' && (bow?.owned || chapter?.gun?.owned || chapter?.arms?.gat?.owned || this.launcher?.owned || this.fencing));
     if (!pressed) this.clinging[side] = false;
     else if (!this.pulled[side] && this.arms.hands[side].near && !taken) this.clinging[side] = true;
     this.pulled[side] = pressed;
@@ -804,7 +804,7 @@ export class Game {
     if (!this.light) this.mist.update(delta, this.head);
     if (this.bane.sight) {
       this.walls ??= new BehindWalls(this.bane.sight, this.world.group, this.quest.group, this.quest.lobby?.group);
-      if (this.trip || this.cold) this.walls.release();
+      if ((this.trip && !this.quest.finale?.indoors) || this.cold) this.walls.release(); // i en film inne i rommene skjules det bak veggene som ellers
       else this.walls.update(delta, this.head);
     }
     const early = this.quest.opening === 'lek'; // det er helt mørkt til startmenyen er laget
@@ -822,7 +822,7 @@ export class Game {
       return;
     }
     if (this.cold) this.warm();
-    this.screening.update(delta, this.head, this.trip?.kind === 'slutt');
+    this.screening.update(delta, this.head, this.trip?.kind === 'slutt' && !this.quest.finale?.indoors);
     if (!this.behind || this.behind.near) this.arrivals.update(now);
     this.sound?.update(delta, this.head, this.forward, { ...(this.feeling = this.quest.mood()), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
@@ -1045,10 +1045,14 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.veil.visible = false;
-    const wakes = () => { this.veil.visible = false; this.quest.finale = new Waking(this); };
+    const wakes = (then) => { this.veil.visible = false; this.quest.finale = new Waking(this, then); };
     if (!this.quest.lobby) this.up();
     else if (this.slept) wakes();
-    else { this.slept = true; this.quest.finale = new SleepFilm(this, wakes); } // bare den første gangen
+    else { // bare den første gangen: rommet, du våkner, og du hopper ned fra bordet
+      this.slept = true;
+      const rises = () => { this.quest.finale?.dispose(); this.quest.finale = new RiseFilm(this, () => this.up()); };
+      this.quest.finale = new SleepFilm(this, () => wakes(rises));
+    }
   }
 
   // Du er våken, står på gulvet foran speilet og kan styre selv.
@@ -1440,6 +1444,7 @@ export class Game {
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
     this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
+    standAt(this.head, delta);
     const still = this.light || (this.trip && !free) || this.stuck;
     // Er du en ting i Be a thing, flytter kapittelet både den og kameraet bak den, se styring.js.
     if (!this.light && this.quest?.chapter?.steer?.(delta, move, fast)) {

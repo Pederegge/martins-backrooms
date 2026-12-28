@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { HANDS, SUITS } from '../monstre/drakt.js';
 import { litMaterial } from '../monstre/figur.js';
+import { covered } from '../monstre/kjennetegn.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
 import { paint } from './formfarge.js';
 import { paintOf } from './stil.js';
@@ -346,6 +347,7 @@ export function wear(me, what = {}, { head = false, hatted = false, crowned = fa
   figure.uniforms.uMark.value.set(...mark);
   me.headed = size; // hvor stort hodet er, se kropp.js
   takeOff(me);
+  covered(figure, Boolean(what.suit)); // teipen, armbåndene og beltet til vennene
   const list = [];
   if (what.face && !(what.suit === 'skjelett' && what.face === 'nese')) list.push([what.face, 'Hode']);
   if (what.buddy) list.push([what.buddy, 'Bryst']);

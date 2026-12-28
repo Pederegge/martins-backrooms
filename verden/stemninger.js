@@ -187,7 +187,7 @@ const RECIPES = {
   },
 
   // Gun Ape PvP: skitten og hard der det er hall, og samme luft som stedet ellers når det er ute.
-  duell: (bane) => (bane.pieces ? { ...OUTSIDE } : { ...HALLS[bane.looks === 'kopiene' ? SHIP : CONCRETE], drifts: [{ many: 60, tint: [0.5, 0.42, 0.3], size: 0.009, way: [0.1, -0.03, 0.05], sway: 0.2, wide: 10, tall: 2.6 }] }),
+  duell: (bane) => (bane.pieces || bane.air ? { ...OUTSIDE } : { ...HALLS[bane.looks === 'kopiene' ? SHIP : CONCRETE], drifts: [{ many: 60, tint: [0.5, 0.42, 0.3], size: 0.009, way: [0.1, -0.03, 0.05], sway: 0.2, wide: 10, tall: 2.6 }] }),
 
   // De hemmelige verdenene. Hver er en liten belønning, så her er det klare farger og ingen skitt.
   tretopp: { shade: [0.84, 0.98, 1.16], bright: [1.12, 1.02, 0.86], vivid: 0.24, far: { tint: [0.62, 0.6, 0.42], much: 0.3, between: [16, 60] }, hangs: VINES, drifts: LEAVES },

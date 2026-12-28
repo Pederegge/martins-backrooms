@@ -6,7 +6,7 @@
 import { staff } from './familie.js';
 import { onFresh } from './friskt.js';
 import { note, noted } from './funn.js';
-import { anyLocked } from './laaser.js';
+import { anyLocked, earn, earned, isOpen } from './laaser.js';
 import { isNew, wasHome } from './lagret.js';
 import { hasPlace, tell } from './oppgaver.js';
 import { CELL, COLUMNS, SHOWN } from './samlebok-bilder.js';
@@ -51,7 +51,7 @@ export const FIGURES = [
   ...[...APES, ...PALS].map((id) => ({ id, name: NAMES[id], side: 'good', pal: PALS.includes(id) })),
   ...MONSTERS.map(([id, name]) => ({ id, name, side: 'bad' })),
 ];
-const figureOf = (id) => FIGURES.find((f) => f.id === id);
+export const figureOf = (id) => FIGURES.find((f) => f.id === id);
 
 // Stedene der du kan være noen andre enn apen din. bad er monstrene som er med, og uten den er alle med.
 // I Gun Ape PvP er det et lite knippe, så det er lett å se hvem som er hvem. Be the monster har sin egen tavle, og i garderoben kan du prøve dem.
@@ -83,6 +83,10 @@ export function met(id) {
 }
 export const isFree = (id) => staff() || met(id); // med bryteren bak speilet på er alle åpne
 export const hintOf = (id) => FOUND[id] ?? `Meet it: ${THERE[id] ?? 'Boss rush'}`;
+
+// Garderoben åpnes når du har møtt så mange som ikke var der fra begynnelsen. Se laaser.js og garderobeport.js.
+export const MEETS = 3;
+export const metList = () => FIGURES.filter((f) => (f.side === 'bad' ? !STARTERS.includes(f.id) : f.pal) && met(f.id)).map((f) => f.id);
 
 const news = []; // de du har møtt siden sist det ble sagt
 
@@ -116,6 +120,9 @@ onFresh(() => { mine = null; changed(); });
 export const chosen = () => (read().bad ? mine.beast : chosenPal() ?? homeApe());
 // Monsteret du valgte sist, også når du er en ape nå. Be the monster begynner med det.
 export const chosenBeast = () => read().beast;
+
+// Monstrene du kan begynne Be the monster med.
+export const beasts = () => FIGURES.filter((f) => f.side === 'bad' && met(f.id));
 
 // Monsteret du vil begynne med neste gang, uten at du blir det nå.
 export function wishFor(id) {
@@ -161,7 +168,7 @@ export function paint(pen, id, x, y, size, { open = isFree(id) } = {}) {
   const f = figureOf(id);
   if (!f) return false;
   const i = f.side === 'bad' ? SHOWN.indexOf(`monster-${id}`) : (f.pal ? PALS : APES).indexOf(id);
-  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-13.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper.webp'), 256, 3] : [picture('../monstre/figurer/aper.webp'), 256, 4];
+  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-13.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper-2.webp'), 256, 3] : [picture('../monstre/figurer/aper-2.webp'), 256, 4];
   if (i < 0 || !image.complete || !image.naturalWidth) return false;
   const from = [(i % across) * cell, Math.floor(i / across) * cell, cell, cell];
   if (open) { pen.drawImage(image, ...from, x, y, size, size); return true; }
@@ -254,8 +261,13 @@ export class Cast {
       if (chapter?.titan?.state === 'jager' || (chapter?.huge?.alive && chapter.huge === chapter.giants?.titan)) meet('titan');
       if (chapter?.guards?.some((g) => Math.hypot(g.x - head.x, g.z - head.z) < 7)) meet('vakt');
     }
-    if (!news.length || game.feeling?.hunted) return;
-    tell(news.length > 1 ? `${news.length} new monsters\nin the wardrobe!` : `New in the wardrobe!\n${figureOf(news[0]).name}`);
+    if (game.feeling?.hunted) return;
+    const shut = !isOpen('garderobe');
+    const count = earned('garderobe') ? MEETS : metList().length;
+    if (count >= MEETS) { if (earn('garderobe')) news.length = 0; }
+    if (!news.length) return;
+    if (shut) tell(`You met ${figureOf(news[0]).name}!\nWardrobe: ${count} of ${MEETS}`);
+    else tell(news.length > 1 ? `${news.length} new monsters\nin the wardrobe!` : `New in the wardrobe!\n${figureOf(news[0]).name}`);
     news.length = 0;
   }
 

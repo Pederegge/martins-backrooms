@@ -3,7 +3,7 @@
 // Målene er lobbyens egne, i meter: x er mot høyre når du ser i speilet, z er utover i rommet, og speilet henger der z er null.
 // På kartet er det (10 + z, 13 - x). turn er som i wall() i lobby.js: 0 vender mot z, Math.PI / 2 mot x, -Math.PI / 2 mot minus x.
 //
-//   Stua:       x fra -3 til 5,  z fra 0 til 12.   Speilet, døra til historien, sofaen, butikken og lekene
+//   Stua:       x fra -3 til 5,  z fra 0 til 12.   Speilet, porten til historien, sofaen, butikken og lekene
 //   Åpningen:   x er 5,          z fra 2 til 8.    Seks meter bred, uten dør
 //   Hallen:     x fra 5 til 13,  z fra -4 til 20.  En portal for hver modus
 //   Garderoben: x fra 5 til 13,  z fra -10 til -4. Så stor fordi man styrer monstrene der. Åpningen mot hallen går fra x 7 til 11
@@ -19,14 +19,20 @@ export const WARDROBE = { x: [5, 13], z: [-10, -4], door: { x: [7, 11], z: -4 },
 // Lyspærene rundt speilet og tavlene i garderoben. at er stedet i verden: varmt ved speilet og de snille, og rødt ved de onde.
 export const BULBS = [[9, 2.1, [1, 0.74, 0.44], 5], [6.45, 1.9, [1, 0.74, 0.44], 3.2], [11.55, 1.9, [1, 0.2, 0.12], 4.6]].map(([x, y, rgb, power]) => ({ at: [10 + WARDROBE.z[0] + 0.6, y, 13 - x], rgb, power }));
 
-// De to stasjonene på langveggen, rett imot åpningen: poengene over bordet, og butikken ved siden av, der gulvet er fritt. z er midten.
-// you og board er din egen tavle og topplista, målt fra midten.
-export const SHOP = { x: LOUNGE.x[0], z: 7.3 };
-export const SCORES = { x: LOUNGE.x[0], z: 3.62, you: -1.1, board: 0.5 };
-// Gullsporene til historien, fra gulvet der du kommer inn, forbi bordet og bort til døra. Punktene er [x, z].
-export const TO_STORY = [[1.75, 7.6], [1.75, 4.2], [1.1, 2.4], [-0.2, 1.35], [-2.5, 1.0]];
-// Kurven til Max, på den korte veggen mellom speilet og åpningen.
-export const KENNEL = { x: LOUNGE.x[1], z: 1.05, turn: -quarter };
+// Porten til historien har langveggen for seg selv, rett imot åpningen. Den er en ekte åpning på kartet, så den kan ikke flyttes bare her, se verktoy/flyttdor.cjs.
+export const STORY = { x: LOUNGE.x[0], z: 5 };
+// Butikken og poengene står sammen i hjørnet innerst, vendt bort fra porten, så de ikke konkurrerer med historien (Peder 28.12.2026).
+// you og board er din egen tavle og topplista, målt langs veggen fra midten.
+export const SHOP = { x: LOUNGE.x[1], z: 9.97, turn: -quarter };
+export const SCORES = { x: 3.2, z: LOUNGE.z[1], turn: Math.PI, you: 1.05, board: -0.52 };
+// Stedet som er along bortover veggen fra midten av en stasjon og out ut fra den.
+export const beside = ({ x, z, turn }, along, out = 0) => ({ x: x + along * Math.cos(turn) + out * Math.sin(turn), z: z - along * Math.sin(turn) + out * Math.cos(turn), turn });
+// Gullsporene til historien, fra gulvet der du kommer inn og rett bort til porten. Punktene er [x, z].
+export const TO_STORY = [[2.9, 6.3], [1.5, 5.4], [0.1, 5.05], [-1.3, 5], [-2.6, 5]];
+// Kurven til Max, på langveggen mellom porten og sofaen.
+export const KENNEL = { x: LOUNGE.x[0], z: 8.35, turn: quarter };
+// Skapet med veien til den store jungelen, på endeveggen. Portalen inni står på kartet, se SECRETS i skjult.js, så de må flyttes sammen.
+export const CABINET = { x: 0, z: LOUNGE.z[1], turn: Math.PI };
 
 // Buret til Mango står midt i veien fra der du våkner til åpningen, og vender mot deg. WAKE er der du våkner så lenge Mango er i buret.
 // Derfra ser du vennetavla rett til venstre for buret og skiltet til garderoben rett til høyre.
@@ -38,7 +44,7 @@ CAGE.turn = Math.atan2(WAKE.x - CAGE.x, WAKE.z - CAGE.z);
 export const TOUR = [
   { name: 'garderobe', x: 9, z: -1.2, se: [9, 1.4, -5] },
   { name: 'portaler', x: 9, z: 5, se: [12.6, 1.6, 6] },
-  { name: 'stue', x: 2, z: 7.6, se: [-1.2, 0.9, 11.6] },
+  { name: 'stue', x: 1, z: 7.6, se: [-1.85, 0.9, 11.6] },
 ];
 
 // Portalene i hallen, i den rekkefølgen man ser dem fra åpningen og bortover. x og y er ruta på kartet, og turn er veien ut av portalen, som for de andre portalene.
@@ -52,12 +58,12 @@ export const GATES = [
   { to: 'ting', x: 11, y: 0, turn: 2, colour: 'lilla', rgb: [0.6, 0.16, 1], side: 1 },
   { to: 'uendelig', x: 13, y: 0, turn: 2, colour: 'bla', rgb: [0.05, 0.6, 1], side: 1 },
   { to: 'overlev', x: 14, y: 2, turn: 3, colour: 'gronn', rgb: [0.5, 0.85, 0.05], side: 1 },
-  { to: 'bossjakt', x: 12, y: 3, turn: 0, colour: 'rod', rgb: [1, 0.08, 0.42], side: 1 },
+  { to: 'bossjakt', x: 13, y: 3, turn: 0, colour: 'rod', rgb: [1, 0.08, 0.42], side: -1 },
   { to: 'sandbox', x: 4, y: 3, turn: 0, colour: 'hvit', rgb: [0.62, 0.78, 1], side: 1 },
 ];
 
-// Benkene med en plante i midten, ute på gulvet i hallen. Midt foran åpningen er det fritt.
-export const BENCHES = [{ x: 8.2, z: -0.4 }, { x: 8.2, z: 11 }];
+// Benkene med en plante i midten, ute på gulvet i hallen. Midt foran åpningen er det fritt. Den andre er for publikum og står foran scenen, se scene.js.
+export const BENCHES = [{ x: 8.2, z: -0.4 }, { x: 9.5, z: 13.7 }];
 
 // Setter portalene inn på kartet. Den første tar plassen til den gamle portalen ved tavla, for lagrede turer husker tingene etter nummer.
 export function addGates(bane) {

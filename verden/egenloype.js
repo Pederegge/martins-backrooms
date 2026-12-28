@@ -20,7 +20,7 @@ export class Course {
     mesh.frustumCulled = false;
     mesh.count = 0;
     chapter.group.add(mesh);
-    this.glow = mesh;
+    this.glow = Object.assign(mesh, { visible: false });
   }
 
   get lines() { return this.on ? [this.rings.length ? `Ring ${this.passed.size} of ${this.rings.length}` : 'Your course', clock(this.time)] : this.told; }
@@ -46,6 +46,7 @@ export class Course {
       this.glow.setColorAt(i, tint.set(this.passed.has(p) ? '#2a6a34' : '#ffd23c'));
     });
     this.glow.count = rings.length;
+    this.glow.visible = rings.length > 0;
     this.glow.instanceMatrix.needsUpdate = true;
     if (this.glow.instanceColor) this.glow.instanceColor.needsUpdate = true;
   }

@@ -76,7 +76,7 @@ export function loadMaterials(renderer) {
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
-    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), portal: opening(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), holo: holo() };
+    const set = { lamp: look.lampPanel(await load('../room/lamp.webp')), water: look.water(), flame: look.flame(), embers: look.embers(), halo: look.halo(), beam: look.beam(), mist: look.mist(), rays: rays(), specks: specks(), pool: pool(), tufts: look.tufts(), holo: holo() };
     await Promise.all(LOOKS.map(async (style, i) => {
       if (!style) return;
       const outdoors = i === GRASS;
@@ -210,7 +210,9 @@ function buildFloor(parts, bane, x, y) {
   };
 
   function waterSheet() {
-    parts.sheet(parts.get('water', x, y), [0, 1, 2], [0, 1, 2], true, (u, v) => [x0 + u, -0.07, z0 + v], () => [wet - 1, 0], sample(0), [0, 0, 0], () => 1, cut);
+    // Du begynner midt i en rute. På havet ligger hjørnene derfor litt ved siden av midten: havner de akkurat i øyets plan, tegnes ikke vannet rett foran deg.
+    const steps = low === -SEA && !cut ? [0, 0.93, 2] : [0, 1, 2];
+    parts.sheet(parts.get('water', x, y), steps, steps, true, (u, v) => [x0 + u, -0.07, z0 + v], () => [wet - 1, 0], sample(0), [0, 0, 0], () => 1, cut);
   }
 
   // I ferdige rom er det bare vannet som mangler.
@@ -554,6 +556,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   const sparks = [];
   const clouds = [];
   const portals = [];
+  const doors = opening({ to: bane.things.filter((t) => t.type === 'portal' && !t.gate).map((t) => t.to) }); // med bilde av stedet de leder til
   const locked = new Map(); // stengte portaler, og hvor stengt hver av dem er
   for (const t of bane.things) {
     if (!bane.floorAt(t.x, t.y)) continue;
@@ -564,9 +567,9 @@ export async function buildWorld(bane, renderer, behind = false) {
       // Første gang du er i lobbyen, skal ikke modusene rope høyere enn nøkkelbitene. Når du har vært videre, lyser porten deres for fullt.
       const asleep = Boolean(t.to) && !t.locked && bane.floorAt(t.x, t.y) === LOBBY && isNew();
       const rgb = LAMP_COLOURS[t.colour].rgb.map((v) => v * (asleep ? ASLEEP : 1));
-      const item = { place: [x, low + middleOf(bane), z, Math.random()], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : asleep ? SHUT : 0] };
+      const item = { place: [x, low + middleOf(bane), z, doors.seed(t.to, Math.random())], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : asleep ? SHUT : 0] };
       if (t.locked || sealed(t)) {
-        const mesh = look.billboards([item], set.portal);
+        const mesh = look.billboards([item], doors);
         locked.set(t, { mesh, shut: 1, opening: false });
         group.add(mesh);
       } else {
@@ -624,7 +627,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   if (made) group.add(...made.flatMap((r) => r.meshes), look.billboards(bane.glows.map((g) => ({ place: [g.x, g.y, g.z, 0], size: g.under ? [1.5, 1.1] : [2.2, 1.8], tint: [...g.rgb, STEADY] })), set.halo));
   group.add(...surfaces, ...buildLamps(bane, set));
   if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
-  if (portals.length) group.add(look.billboards(portals, set.portal));
+  if (portals.length) group.add(look.billboards(portals, doors));
   if (feet.length) group.add(look.contacts(feet));
   if (clouds.length) group.add(look.billboards(clouds, set.mist));
 
@@ -676,8 +679,8 @@ export async function buildWorld(bane, renderer, behind = false) {
     // 0 når det er dag ute, og 1 når det er natt. Inne er det alltid natt.
     get night() { return sun.night; },
     get low() { return sun.low; }, // hvor langt sola har gått ned, fra 0 til 1
-    // Alarmen, med alt lyset på. I arenaen begynner den når illusjonen faller.
-    setAlarm(on) { alarm.goal = on ? 1 : 0; if (!on) alarm.level = 0; },
+    // Alarmen, med alt lyset på. I arenaen går den svakere mens Kiki frigjøres og Pip hacker, og for fullt når illusjonen faller. on er ja, nei eller hvor sterk den er.
+    setAlarm(on) { alarm.goal = Number(on); if (!on) alarm.level = 0; },
     get alarm() { return alarm.level; },
     // Den korteste veien til utgangen, som punkter { x, z }. Bare på kartene med veiviser.
     path: way?.path ?? [],
@@ -801,6 +804,7 @@ export async function buildWorld(bane, renderer, behind = false) {
       lamps?.dispose();
       glow.dispose();
       pools.dispose();
+      doors.pictures.dispose();
     },
   };
 }

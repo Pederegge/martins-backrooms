@@ -24,7 +24,7 @@ const smooth = THREE.MathUtils.smoothstep;
 const STORIES = {
   // Bo er stor og passer på alle. Du fryser, og han rekker deg enden av skjerfet sitt.
   scarf: {
-    who: 0, long: 8.8, gone: 6.1, // det første minnet, og da er du på vei ut. Det skal være over før du rekker å bli utålmodig
+    who: 0, long: 8.8, gone: 6.1,
     sit: { 0: [0.06, -1.3], 2: [-1.0, -1.7], 1: [1.25, -1.75] }, // målt fra deg
     talk: [[0.5, 'Bo.\nMy big friend.', 2.2], [2.9, 'I was cold.\nHe shared his scarf.', 2.7], [6.4, 'Who takes care\nof Bo now?', 2.1]],
     gives: [2.4, 5.4],      // Bo rekker deg enden av skjerfet

@@ -7,7 +7,7 @@ import { Strokes, needs } from './finesse.js';
 import { fistAt } from './kropp.js';
 import { LOOKS, swordLook } from './sverdpynt.js';
 
-export { swordMesh, swordPartMesh } from './klinge.js';
+export { readySwordParts, swordMesh, swordPartMesh } from './klinge.js';
 
 export const MOST_POWER = 6;
 const REACH = 0.3;        // så nær skaftet må hånden være, i meter

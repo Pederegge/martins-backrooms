@@ -1,13 +1,17 @@
-// Lobbyen sett ovenfra før du våkner den første gangen: et stort, mørkt rom, og langt nede på bordet ligger du og sover. Så er du i dine egne øyne, se vaakne.js.
+// Den første gangen du kommer til lobbyen. SleepFilm viser rommet: hallen med portalene, stua der Mango sitter i buret, og så deg som sover på bordet.
+// Så våkner du i dine egne øyne, se vaakne.js. RiseFilm viser deg utenfra mens du hopper ned fra bordet, og slutter med deg der du står når du kan styre selv.
 import * as THREE from 'three';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 import { TOP } from './lobby.js';
+import { glide } from './filmspraak.js';
+import { CAGE, WAKE } from './plantegning.js';
 
 const LAMP = evenLight([0.26, 0.3, 0.28], [0.5, 0.54, 0.46], [0.08, 0.06, 0.02]);
 const EYES = [[1.3, 2.1, 2.9], [-1.3, 2.1, 2.9], [1.2, 1.9, 2.2], [1, 1.5, 1.7]]; // til siden, opp fra gulvet og bakover fra bordet. Den første det er plass til
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
+const mix = THREE.MathUtils.lerp;
 
 const lying = (f, room, middle) => {
   const at = room.localToWorld(V(0, 0, middle - 0.25));
@@ -23,7 +27,19 @@ const sleeps = (f, t, delta) => {
   me.chimp.closed = true;
 };
 
+// Setter øynene et sted i lobbyen og ser mot et annet. Stedene er lobbyens egne mål, se plantegning.js.
+const view = (f, room, [x, high, z], [tx, tz], tilt) => {
+  f.floor = room.getWorldPosition(V()).y;
+  const [at, to] = [room.localToWorld(V(x, 0, z)), room.localToWorld(V(tx, 0, tz))];
+  f.stand(at.x, at.z, to, tilt);
+  f.raise(f.floor + high);
+};
+// Turen gjennom rommet går rett fram i jevn fart, og begynner og slutter i mørket.
+const travels = (speed) => (f, t, delta) => glide(f, f.way, delta, speed);
+
 const shots = (room, middle) => [
+  { long: 4.4, still: true, go(f) { view(f, room, [10.4, 1.5, 17.5], [10.7, -4], -0.03); }, play: travels(0.9) },
+  { long: 4, still: true, go(f) { view(f, room, [3, 1.7, 10.4], [0.4, 1.5], -0.14); lying(f, room, middle); }, play(f, t, delta) { sleeps(f, t, delta); travels(0.5)(f, t, delta); } },
   { long: 4.4, go(f) {
     const { bane } = f.game;
     f.floor = room.getWorldPosition(V()).y;
@@ -39,15 +55,48 @@ const shots = (room, middle) => [
   }, play(f, t, delta) { sleeps(f, t, delta); if (f.at(1.4)) f.hear('pust', f.me?.chimp ?? f.start, 0.5, 6); f.dip = smooth(t, 3.9, 4.4); } },
 ];
 
-export class SleepFilm extends Cuts {
-  constructor(game, done) {
+// Sekunder: du ser på stubbene, ser opp mot buret, tar sats, og lander på gulvet.
+const [LOOKS, PUSH, LANDS] = [1.3, 2.1, 2.7];
+const rise = (room, middle) => [
+  { long: 4.6, go(f) {
+    view(f, room, [2.2, 1.05, 1.3], [0.9, middle], -0.1);
+    const at = room.localToWorld(V(0, 0, middle));
+    const [bed, floor, cage] = [at.clone(), room.localToWorld(V(WAKE.x, 0, WAKE.z)), room.localToWorld(V(CAGE.x, 0.6, CAGE.z))];
+    Object.assign(f, { bed, spot: floor, cage, turns: [Math.atan2(floor.x - bed.x, floor.z - bed.z), Math.atan2(cage.x - floor.x, cage.z - floor.z)] });
+    f.me = f.hero({ x: bed.x, z: bed.z, y: f.floor, heading: f.turns[0], light: LAMP });
+  }, play(f, t, delta) {
+    const { me, bed, spot } = f;
+    if (!me) return;
+    const air = THREE.MathUtils.clamp((t - PUSH) / (LANDS - PUSH), 0, 1);
+    const ready = smooth(t, PUSH - 0.5, PUSH) * (1 - smooth(air, 0, 0.3));
+    const squash = Math.exp(-(((t - LANDS - 0.08) / 0.13) ** 2));
+    const looks = smooth(t, LOOKS, LOOKS + 0.4);
+    Object.assign(me.chimp, { x: mix(bed.x, spot.x, air), z: mix(bed.z, spot.z, air), heading: f.turns[0] + Math.atan2(Math.sin(f.turns[1] - f.turns[0]), Math.cos(f.turns[1] - f.turns[0])) * smooth(t, LANDS + 0.2, LANDS + 0.9) });
+    me.to = f.cage;
+    const hand = (s) => (air > 0 && air < 1 ? me.at(s * 0.55, 0.85, 0.15) : me.at(s * (0.3 + 0.1 * squash), 0.04, 0.24 + 0.08 * ready));
+    me.pose(delta, {
+      high: TOP * (1 - air) + 0.55 * 4 * air * (1 - air) * 0.5 - 0.08 * ready - 0.12 * squash, spin: 0.2 * ready + 0.25 * squash,
+      nod: looks < 1 ? V(0.55 * (1 - looks), 0.25 * looks, 0) : null, hands: { L: hand(1), R: hand(-1) }, mood: t < LOOKS ? 'sad' : t < LANDS ? 'scared' : 'brave',
+    });
+    if (f.at(PUSH)) f.hear('sjimp-klynk', me.chimp, 0.5, 6);
+    if (f.at(LANDS)) f.hear('kroppsfall-2', me.chimp, 0.35, 7);
+  } },
+];
+
+class LobbyFilm extends Cuts {
+  constructor(game, shots, done) {
     const { group, position } = game.quest.lobby;
     super(game, shots(group, group.worldToLocal(position.clone()).z), done);
     if (game.quest.lobby.shop) game.quest.lobby.shop.people.visible = false; // apen i butikken ligner deg, og nå skal det bare være én av dem. Den kommer igjen når du er våken, se update i butikk.js
     if (game.quest.table) { this.station = game.quest.table; this.station.visible = false; } // nøkkelstasjonen står der du ligger
   }
 
+  get indoors() { return true; } // det bak veggene tegnes ikke, se bakvegg.js og skjerming.js
+
   get mood() { return { tension: 0.3, hunted: false }; }
 
   dispose() { if (this.over) return; super.dispose(); if (this.station) this.station.visible = true; }
 }
+
+export class SleepFilm extends LobbyFilm { constructor(game, done) { super(game, shots, done); } }
+export class RiseFilm extends LobbyFilm { constructor(game, done) { super(game, rise, done); } }

@@ -8,6 +8,7 @@ const WORLD = SIZE * CELL;
 // Felles tall som alle flatene leser. Endres ett sted, og gjelder overalt.
 export const shared = {
   uTime: { value: 0 },
+  uStand: { value: new THREE.Vector3() }, // der du har stått det siste sekundet, se portalene i portaler.js
   uLevels: { value: new THREE.Vector4(1, 1, 1, 1) }, // styrken på fast lys, flimmer A, flimmer B og ild
   uAmbient: { value: new THREE.Color() },
   uGain: { value: 1 },
@@ -163,8 +164,8 @@ export const SETTLE = /* glsl */`
     // Disen er tettest nederst. Dette er summen av den hele veien fra øyet og bort til flaten.
     float eye = max(cameraPosition.y - uDriftAt.x, 0.0) / uDriftAt.y, end = max(p.y - uDriftAt.x, 0.0) / uDriftAt.y, rise = end - eye;
     float sum = abs(rise) < 0.02 ? exp(-eye) : (exp(-eye) - exp(-end)) / rise;
-    vec2 q = p.xz * 0.55 - uDriftAt.zw * uTime;
-    float drift = 1.0 + 0.45 * sin(q.x + 1.7 * sin(q.y * 0.6)) * sin(q.y * 1.3 + 1.1 * sin(q.x * 0.7));
+    vec2 q = p.xz * 0.55 - uDriftAt.zw * uTime; // nede i en grøft er den jevn, ellers blir det striper på veggene
+    float drift = 1.0 + 0.45 * smoothstep(-1.2, -0.3, p.y - uDriftAt.x) * sin(q.x + 1.7 * sin(q.y * 0.6)) * sin(q.y * 1.3 + 1.1 * sin(q.x * 0.7));
     return mix(c, uDrift.rgb * (light + 0.035), (1.0 - exp(-uDrift.w * d * sum * drift)) * smoothstep(240.0, 70.0, d));
   }
   vec3 vivid(vec3 c) { return max(mix(vec3(dot(c, vec3(0.3, 0.56, 0.14))), c, 1.0 + uVivid), 0.0); }`;
@@ -695,7 +696,8 @@ export function water() {
         vec3 n = normalize(vec3(wave.x * 0.06, 1.0, wave.y * 0.06));
         vec3 toPoint = vWorld - cameraPosition;
         float d = length(toPoint);
-        if (!gl_FrontFacing) {
+        // Høyden på øyet avgjør, ikke gl_FrontFacing: den svarer feil når et hjørne ligger akkurat i øyets plan, og da ble en trekant foran deg tegnet nedenfra.
+        if (toPoint.y > 0.0) {
           // Nedenfra er flaten blank og urolig. Rett over deg ser du gjennom den, og lenger bort speiler den dypet.
           float up = toPoint.y / d;
           float shine = pow(clamp(0.5 + wave.x * 1.6 + wave.y, 0.0, 1.0), 3.0);

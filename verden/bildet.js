@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 const [WIDE, HIGH] = [1.36, 0.86];     // med rammen, i meter
 const [W, H, EDGE] = [1024, 648, 46];  // og i punkter
-const SHEET = new URL('./bilder/gjengen-1.webp', import.meta.url).href; // laget av verktoy/gjengen.cjs
+const SHEET = new URL('./bilder/gjengen-2.webp', import.meta.url).href; // laget av verktoy/gjengen.cjs
 // Hvem som står hvor, bakerst først: ruta i arket, midten, bunnen og størrelsen. Den siste i arket er deg.
 const CREW = [[0, 400, 596, 620], [1, 680, 610, 500], [3, 215, 622, 470], [2, 515, 634, 370]];
 
