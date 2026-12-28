@@ -34,7 +34,7 @@ const [W, H, FPS, LOUD] = [1080, 1920, 30, -14];
 const [file, out, layers] = process.argv.slice(2);
 if (!file || !out) throw new Error('Bruk: node klipp.mjs oppskrift.json ut.mp4');
 const recipe = JSON.parse(fs.readFileSync(file, 'utf8'));
-const { deler, tekst = [], lyd = 'spill', logo = 1.6 } = recipe;
+const { deler, tekst = [], lyd = 'spill', logo = 1.6, logoLys = -0.22 } = recipe;
 const near = (f) => path.resolve(path.dirname(file), f);
 if (recipe.stemme && !Array.isArray(recipe.stemme)) throw new Error('"stemme" er nå en liste med lyder fra stemme.py.');
 const tracks = lyd === 'spor' ? { musikk: recipe.musikk ?? [], effekter: recipe.effekter ?? [], apelyder: recipe.apelyder ?? [], stemme: recipe.stemme ?? [] } : null;
@@ -89,7 +89,7 @@ for (const [i, d] of deler.entries()) {
 }
 let n = deler.length;
 graph.push(`${deler.map((_, i) => `[v${i}]`).join('')}concat=n=${n}:v=1:a=0[pv]`, `${deler.map((_, i) => `[a${i}]`).join('')}concat=n=${n}:v=0:a=1[pa]`);
-// Logoen kommer over det siste bildet, som stanser og blir mørkt og uskarpt.
+// Logoen kommer over det siste bildet, som stanser og blir mørkt og uskarpt. "logoLys" er hvor mye mørkere, fra -1 til 0.
 const all = total + logo;
 graph.push(`[pv]tpad=stop_mode=clone:stop_duration=${logo}[long]`);
 let last = 'long';
@@ -101,7 +101,7 @@ const bubble = (r, i) => over(picture(`r${i}`, `<p style="top:${(r.hvor ?? 0.65)
 const late = (r) => logo && (r.til ?? r.ved + r.lengde + 0.35) > total;
 replikker.forEach((r, i) => { if (!late(r)) bubble(r, i); });
 if (logo) {
-  graph.push(`[${last}]split[b0][b1]`, `[b1]scale=${W / 8}:-2,gblur=sigma=5,scale=${W}:${H},eq=brightness=-0.22[b2]`, `[b0][b2]overlay=enable='gte(t,${total})'[dim]`); last = 'dim';
+  graph.push(`[${last}]split[b0][b1]`, `[b1]scale=${W / 8}:-2,gblur=sigma=5,scale=${W}:${H},eq=brightness=${logoLys}[b2]`, `[b0][b2]overlay=enable='gte(t,${total - 0.05})'[dim]`); last = 'dim';
   const art = `data:image/webp;base64,${fs.readFileSync(path.join(HERE, 'logo.webp')).toString('base64')}`;
   over(picture('logo', `<img src="${art}">`), total, all + 1, 0.15);
   replikker.forEach((r, i) => { if (late(r)) bubble(r, i); });
