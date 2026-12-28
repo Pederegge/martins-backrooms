@@ -1715,7 +1715,7 @@ export class FightGame extends ScareGame {
     const armed = this.sword.owned || this.blaster.owned;
     // De som tåler mer enn ett slag, dekker seg, og viser hvor de er åpne.
     const fencing = this.sword.owned && this.sword.root.visible && !this.sword.dead && !this.scare && !this.trip;
-    this.finesse.update(delta, this.monsters, this.head, (m) => fencing && ('open' in m ? m.open : m.kind.health > 1 && !m.twin && !m.prey && m.root.visible && m.sunk === 0 && m.away <= 0 && m.tip === null && !(m.opened > 0) && !(m.roar > 0) && !(m.armour > 0) && !m.blocks(this.head.x, this.head.z)));
+    this.finesse.update(delta, this.monsters, this.head, (m) => fencing && ('open' in m ? m.open : m.kind.health > 1 && (m.kind.title || (!m.twin && !m.prey)) && m.root.visible && m.sunk === 0 && m.away <= 0 && m.tip === null && !(m.opened > 0) && !(m.roar > 0) && !(m.armour > 0) && !m.blocks(this.head.x, this.head.z)));
     const lit = (stab) => this.finesse.shown.some(({ rift }) => rift.open && rift.much > 0.7 && Boolean(rift.stab) === stab);
     if (lit(true)) this.advise('stikk', this.inVR ? 'Stab\nthe ring!' : 'Aim at the ring\nand hit!', 3);
     if (lit(false)) this.advise('strek', this.inVR ? 'Cut along\nthe light!' : 'Aim at the light\nand hit!', 3);

@@ -6,7 +6,7 @@ import { HUGE, MIDDLE, arenaMap, openGate, shutGate, standBoard } from './gladia
 import { number } from './fellesskap.js';
 import { FightNet } from './kampnett.js';
 import { BOSSES } from './lett.js';
-import { livesOf, rules } from './nivaa.js';
+import { level, livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
 import { Race } from './rekordjakt.js';
 import { enter, openList, unlisted } from './toppliste.js';
@@ -18,11 +18,16 @@ import { PACKED } from '../monstre/kampspill.js';
 import { Meal } from '../monstre/sluk.js';
 import { KINDS } from '../monstre/monster.js';
 import { Brood } from '../monstre/yngel.js';
-import { livesIn } from './valg.js';
+import { counts, livesIn, pick } from './valg.js';
 
 const LATER = ['golem', 'sag', 'bamse', 'edderkopp', 'krabbe', 'kryper', 'bukk', 'kriger', 'sagmann', 'orm', 'flaggermus', 'mutant', 'romvesen', 'kjempe', 'liten']; // hentes mens du spiller, i den rekkefølgen de trengs
 const ALL = BOSSES.order.length;
 const RECORD = 'bossjakt15'; // en ny rekord begynner når det blir flere bosser
+const LONG = 'bossjaktlang'; // flest bosser på rad når dere spiller flere runder. Den ligger bare på enheten
+const LAPS = { one: 1, two: 2, three: 3, endless: Infinity };
+// Hvor sterkt sverdet er når en boss kommer i den første runden, og etter den siste sverddelen. I runde to har du alle, og da må de tåle mer.
+const powerAt = (i) => BOSSES.power + BOSSES.order.slice(0, i).filter((b) => b.prize === 'sverddel').length;
+const bite = (i) => 1 + 0.5 * powerAt(i);
 const SHIELDS = [2, 6, 10]; // etter disse bossene ligger det en del til skjoldet i sanden, aldri samtidig med en sverddel
 const PATIENCE = 14;     // så lenge venter dere på en venn som ikke tar sverdet eller premien, i sekunder
 const LIES = 12;         // så lenge ligger blasteren før du får den uansett, så ingen blir stående
@@ -67,7 +72,7 @@ export class BossRush {
 
   begin() {
     const { game, quest } = this;
-    Object.assign(this, { state: 'sverd', beaten: 0, geared: false, time: 0, wait: HINT, waited: 0, health: 1, short: false, best: recordOf(RECORD).time ?? 0 });
+    Object.assign(this, { state: 'sverd', beaten: 0, geared: false, time: 0, wait: HINT, waited: 0, health: 1, short: false, listed: false, paid: undefined, goal: ALL * LAPS[pick('bossjakt', 'rounds')], long: recordOf(LONG).beaten ?? 0, best: recordOf(RECORD).time ?? 0 });
     this.dropPrize();
     this.drop(this.pistol);
     this.pistol = quest.addItem('blaster', this.spot.clone().add(new THREE.Vector3(-1.1, 0.1, -2.6))); // den ligger ved steinen fra starten
@@ -85,17 +90,45 @@ export class BossRush {
     game.unlock();
   }
 
-  get boss() { return BOSSES.order[Math.min(this.beaten, ALL - 1)]; }
+  // Hvilken runde dere er i, fra 0, og hvilken boss i den.
+  get lap() { return Math.floor(Math.min(this.beaten, this.goal - 1) / ALL); }
+  get at() { return Math.min(this.beaten, this.goal - 1) % ALL; }
+  get boss() { return BOSSES.order[this.at]; }
+
+  get friends() { return this.net.company ? this.net.pals.length : 0; }
+
+  // Sekunder før en boss kan snu seg mot en annen av dere, se kampnett.js.
+  get keeps() { return BOSSES.keeps; }
+
+  // Hvor mye mer bossen tåler enn det som står i bosser.js: graden, hvor mange dere er, om det er folk eller boter, og runden.
+  get bulk() {
+    const bots = this.friends ? 0 : Math.max(0, this.team.bots.length - 2);
+    const again = this.lap ? (bite(ALL) / bite(this.at)) * (1 + BOSSES.laps.tough * this.lap) : 1;
+    return BOSSES.grades[level()].tough * (1 + BOSSES.friend * this.friends + BOSSES.bot * bots) * again;
+  }
+
+  // Og hvor hardt den presser på.
+  get pace() {
+    const { laps, haste, grades } = BOSSES;
+    const { stand, heave } = grades[level()];
+    const pace = { ...CALM, ...this.boss.pace, stand, heave };
+    if (this.lap) Object.assign(pace, { pause: Math.min(laps.pause, pace.pause) * laps.haste ** this.lap, windup: Math.max(0.55, Math.min(laps.windup, pace.windup) * laps.warning ** this.lap), steady: 1, firm: Math.max(1.8, pace.firm), tricks: true });
+    pace.pause *= haste ** this.friends;
+    return pace;
+  }
+
+  // Alle rundene er like lange. Er det flere, står det hvilken dere er i.
+  get step() { return `${this.lap ? `Round ${this.lap + 1}: ` : ''}Boss ${this.at + 1} of ${ALL}`; }
 
   get lines() {
     if (this.state === 'sverd') return ['Pull out', 'the sword'];
     if (this.state === 'ferdig') return ['All beaten', clock(this.time)];
-    return [this.state === 'slag' ? this.boss.name : `Boss ${this.beaten + 1} of ${ALL}`, clock(this.time)];
+    return [this.state === 'slag' ? this.boss.name : this.step, clock(this.time)];
   }
 
   get mood() {
     const fighting = this.state === 'slag';
-    return { tension: fighting ? 0.7 + 0.05 * this.beaten : 0.2, hunted: fighting, heat: Math.min(1, this.beaten / (ALL - 1)) };
+    return { tension: fighting ? 0.7 + 0.05 * (this.lap ? ALL - 1 : this.at) : 0.2, hunted: fighting, heat: Math.min(1, this.beaten / (ALL - 1)) };
   }
 
   update(delta) {
@@ -167,20 +200,25 @@ export class BossRush {
     if (this.state !== 'slag') return;
     this.time += delta;
     const m = game.monsters.find((o) => o.name === this.boss.kind && o.away <= 0);
-    if (m) this.health = Math.max(0, m.health / m.kind.health);
+    if (m) this.health = Math.max(0, Math.min(1, m.health / (m.whole ?? m.kind.health)));
   }
 
   get standing() { return { s: this.state, n: this.beaten, t: Math.round(this.time * 10) / 10, v: Math.round(this.wait * 10) / 10, p: this.game.sword.power, k: this.short }; }
 
   // Det lederen sier.
   stands(d, fresh) {
-    const beaten = number(d.n, 0, ALL);
+    const beaten = number(d.n, 0, 9999);
     this.strong = number(d.p, 0, 9);
     this.time = number(d.t, 0, 1e5);
     this.short = d.k === true;
     if (d.s === 'sverd') { if (this.state !== 'sverd') this.begin(); return; }
     if (this.state === 'sverd' && !fresh && !this.game.sword.owned && d.s === 'pause') return;
-    if (beaten > this.beaten && !fresh && this.state === 'slag') { this.beaten = beaten - 1; this.down(); } else this.beaten = beaten;
+    if (beaten > this.beaten && !fresh && this.state === 'slag') { this.beaten = beaten - 1; this.down(); } else {
+      const { lap } = this;
+      this.beaten = beaten;
+      if (this.lap > lap && !fresh && d.s !== 'ferdig') this.turn();
+      if (fresh && this.lap) this.listed = true; // kom du etter at den første runden var over, var du ikke med på hele
+    }
     if (d.s === 'slag' && this.state !== 'slag') this.open();
     else if (d.s === 'pause' && this.state !== 'pause') { this.state = 'pause'; this.wait = number(d.v, 0, 20); }
     else if (d.s === 'ferdig' && this.state !== 'ferdig') this.win();
@@ -195,8 +233,8 @@ export class BossRush {
 
   next() {
     const { figure = this.boss.kind } = KINDS[this.boss.kind] ?? {};
-    if (this.net.company && this.boss.kind in HUGE) { this.short = true; this.beaten++; if (this.beaten >= ALL) this.win(); return; }
-    if (this.kinds.has(`uten ${figure}`)) { this.beaten++; if (this.beaten >= ALL) this.win(); return; }
+    if (this.net.company && this.boss.kind in HUGE) { this.short = true; this.skip(); return; }
+    if (this.kinds.has(`uten ${figure}`)) { this.skip(); return; }
     if (!this.kinds.has(figure)) return; // ikke hentet ennå. Klokka står
     const { game, boss } = this;
     this.open();
@@ -205,8 +243,24 @@ export class BossRush {
     const { huge } = this;
     const kinds = huge ? [] : [boss.kind];
     game.wave(kinds.length, kinds, PACKED);
-    this.brood.begin(boss.brood && this.kinds.has(KINDS[boss.brood.kind].figure ?? boss.brood.kind) ? boss.brood : null);
-    if (huge) huge.rouse(boss.blows * rules().tough, MIDDLE);
+    const small = boss.brood && { ...boss.brood, most: boss.brood.most + BOSSES.more * Math.min(1, this.friends) };
+    this.brood.begin(boss.brood && this.kinds.has(KINDS[boss.brood.kind].figure ?? boss.brood.kind) ? small : null);
+    if (huge) huge.rouse(boss.blows * rules().tough * this.bulk, MIDDLE);
+  }
+
+  // Denne bossen er ikke med.
+  skip() {
+    this.beaten++;
+    if (this.beaten >= this.goal) this.win(); else if (this.at === 0) this.turn();
+  }
+
+  // En hel runde er over, og så kommer de igjen, sterkere.
+  turn() {
+    this.score();
+    this.shield = null;
+    this.wait = BOSSES.rest;
+    this.game.say(`Round ${this.lap + 1}!\nNow they are stronger.`, 5);
+    this.game.sound.shine('stor', 16);
   }
 
   open() {
@@ -216,7 +270,9 @@ export class BossRush {
     this.health = 1;
     this.bane.settings.danger = boss.danger;
     shutGate(game);
-    game.crowd.pace = { ...CALM, ...boss.pace };
+    const { bulk } = this;
+    for (const m of game.monsters) m.bulk = bulk; // tas i bruk når bossen kommer opp
+    game.crowd.pace = this.pace;
     game.sound.once('horn');
     game.sound.shine('stor', 24);
     this.cheer(5);
@@ -257,29 +313,50 @@ export class BossRush {
     this.health = 0;
     this.cheer(7);
     game.sound.once('jubel');
-    if (this.beaten >= ALL) { this.win(); return; }
-    if (boss.prize) {
+    if (this.beaten >= this.goal) { this.win(); return; }
+    const again = this.beaten > ALL;
+    const wins = this.at === 0 || (again && boss.prize === 'sverddel') ? 'liv' : boss.prize; // sverdet er helt etter den første runden
+    if (wins) {
       const free = Object.keys(SKILLS).filter((id) => !game.skills.owned.has(id) && !game.bracelet.waiting.includes(id));
-      const prize = boss.prize === 'evne' && !free.length ? 'liv' : boss.prize; // har du alle evnene, får du et liv
+      const prize = wins === 'evne' && !free.length ? 'liv' : wins; // har du alle evnene, får du et liv
       this.prize = this.quest.addItem(prize, this.spot, prize === 'evne' ? free[Math.floor(Math.random() * free.length)] : undefined);
     }
     // Ligger det en fra før, får den ligge. Den du ikke har tatt, er ikke borte.
     if (game.gainShield && SHIELDS.includes(this.beaten) && (!this.shield || this.shield.taken)) this.shield = this.quest.addItem('skjold', this.spot.clone().add(new THREE.Vector3(1.6, 0.35, 0)));
-    game.say(`${this.beaten} of ${ALL} beaten!`, 3);
+    if (this.at === 0) this.turn(); else game.say(`${again ? `${this.beaten}` : `${this.beaten} of ${ALL}`} beaten!`, 3);
     game.refill?.(); // fullt magasin til neste boss
     this.state = 'pause';
     this.wait = BOSSES.rest;
   }
 
+  // Setter runden inn på lista. Bare den første runden teller der, så alle kan sammenlignes. Resten gir poeng, og blir den lange rekka di.
+  score() {
+    const { beaten, time } = this;
+    if (counts('bossjakt')) beat(LONG, { beaten });
+    this.long = recordOf(LONG).beaten ?? 0;
+    if (this.listed) return { place: 0, better: false };
+    this.listed = true;
+    this.paid = Math.min(beaten, ALL);
+    if (beaten < ALL) { beat(RECORD, { beaten }); return { place: enter('bossjakt', { beaten, time }), better: false }; }
+    if (this.short) { unlisted('bossjakt', { beaten: ALL, time }); return { place: 0, better: false }; } // uten de to største teller tiden ikke
+    const had = recordOf(RECORD).time;
+    const better = beat(RECORD, { time, beaten: ALL }, ['time']) && (!had || time < had);
+    this.best = recordOf(RECORD).time;
+    return { place: enter('bossjakt', { beaten: ALL, time }), better };
+  }
+
+  // Poengene for bossene etter den første runden.
+  extra() {
+    const more = this.beaten - (this.paid ?? this.beaten);
+    if (more > 0) { unlisted('bossjakt', { beaten: more, time: this.time }); this.paid = this.beaten; }
+  }
+
   win() {
     const { game } = this;
-    const had = recordOf(RECORD).time;
-    const better = !this.short && beat(RECORD, { time: this.time, beaten: ALL }, ['time']) && (!had || this.time < had);
-    if (this.short) unlisted('bossjakt', { beaten: ALL, time: this.time });
-    const place = this.short ? 0 : enter('bossjakt', { beaten: ALL, time: this.time }); // uten de to største teller tiden ikke
+    const { place, better } = this.score();
+    this.extra();
     this.state = 'ferdig';
     this.last = { better };
-    this.best = recordOf(RECORD).time;
     this.shut = true;
     game.sound.shine('stor', 16);
     game.sound.once('nokkel');
@@ -302,13 +379,13 @@ export class BossRush {
     this.list();
     const { beaten } = this;
     this.begin();
-    game.say(`${beaten} of ${ALL} beaten.\nTry again!`, 7);
+    game.say(`${beaten >= ALL ? beaten : `${beaten} of ${ALL}`} beaten.\nTry again!`, 7);
   }
 
   // Runden stoppet før alle var slått.
   list() {
-    beat(RECORD, { beaten: this.beaten });
-    enter('bossjakt', { beaten: this.beaten, time: this.time });
+    this.score();
+    this.extra();
   }
 
   reset() {}
@@ -331,9 +408,8 @@ export class BossRush {
 
   // Tavla på tribunen: hvem du slåss mot, hvor mye den har igjen, og tiden.
   draw() {
-    const { state, time, beaten, health, last } = this;
-    const { best } = this;
-    const seen = [state, Math.floor(time), beaten, Math.round(health * 40), best].join();
+    const { state, time, beaten, health, last, best, long, lap, at } = this;
+    const seen = [state, Math.floor(time), beaten, Math.round(health * 40), best, long].join();
     if (seen === this.seen) return;
     this.seen = seen;
     const { pen, map } = this.board;
@@ -351,16 +427,17 @@ export class BossRush {
       }
       style.write(pen, clock(time), 512, fights ? 256 : 212, fights ? 110 : 140, style.PALE, { align: 'center', weight: 900 });
     }
-    style.write(pen, `${beaten} OF ${ALL} BEATEN`, 512, 330, 36, style.SOFT, { align: 'center' });
+    style.write(pen, this.goal > ALL && state !== 'ferdig' ? `ROUND ${lap + 1}${this.goal < Infinity ? ` OF ${this.goal / ALL}` : ''}, ${beaten} BEATEN` : `${beaten} OF ${beaten > ALL ? beaten : ALL} BEATEN`, 512, 330, 36, style.SOFT, { align: 'center' });
     // En rute for hver boss. De du har slått, lyser.
     const step = 904 / ALL;
     for (let i = 0; i < ALL; i++) {
       const [x, wide] = [60 + i * step + 5, step - 10];
-      if (i < beaten) full(x, 358, wide, 34, style.LEAF);
-      else if (fights && i === beaten) full(x, 358, wide, 34, style.RED);
+      if (i < at || state === 'ferdig') full(x, 358, wide, 34, style.LEAF);
+      else if (fights && i === at) full(x, 358, wide, 34, style.RED);
       else style.panel(pen, x, 358, wide, 34, { round: 10 });
     }
-    style.chip(pen, best ? `BEST: ${clock(best)}` : 'NO RECORD YET', 512, 450, 44, best ? style.SUN : style.ICE, { room: 950 });
+    const record = this.goal > ALL ? long && `MOST: ${long} BOSSES` : best && `BEST: ${clock(best)}`;
+    style.chip(pen, record || 'NO RECORD YET', 512, 450, 44, record ? style.SUN : style.ICE, { room: 950 });
     map.needsUpdate = true;
   }
 
