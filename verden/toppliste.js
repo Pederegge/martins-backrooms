@@ -34,6 +34,7 @@ export const LISTS = {
   duell: { name: DUEL_NAME, order: (a, b) => most('score')(a, b) || (a.bonked ?? 99) - (b.bonked ?? 99), text: (r) => [`${r.score} ${r.score === 1 ? 'point' : 'points'}`, ''], good: (r) => r.score > 0 },
   overlev: { name: 'Build to survive', order: most('night', 'felled'), text: (r) => [`${r.night} ${r.night === 1 ? 'wave' : 'waves'}`, `${r.felled} beaten`], good: (r) => r.night > 0 || r.felled > 0 },
   kokos: { name: 'Coconut throw', order: most('score'), text: (r) => [`${r.score}`, r.hits ? `${r.hits} hits` : ''], good: (r) => r.score > 0 },
+  mester: { name: 'Championship', order: most('score'), text: (r) => [`${r.score}`, r.hits ? `${r.hits} hits` : ''], good: (r) => r.score > 0 },
   tennis: { name: 'Treetop Tennis', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
   brawl: { name: 'Alley Apes', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
   ting: { name: 'Be a thing', order: most('score'), text: (r) => [`${r.score}`, ''], good: (r) => r.score > 0 },
