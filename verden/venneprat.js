@@ -22,6 +22,7 @@ export const COLOUR = { pip: '#d9a066', bo: '#e2603c', kiki: '#ff86ad', mango: '
 const LEVEL = { pip: 1, bo: 1.15, kiki: 1, deg: 0.6, mango: 0.8 };
 const [SAME, ANY] = [1.8, 0.7]; // så mange sekunder mellom hver gang den samme sier noe, og mellom to forskjellige. Rop om hjelp kommer alltid
 const LAUGHS = 0.45;            // så ofte ler en glad venn med sin egen latter i stedet for å rope som en ape
+const MIRTH = 1.3;              // så lenge rister kroppen av latter
 const STAYS = 1.3;              // så lenge står ordene etter at den er ferdig
 const SCREAM = 'sjimp-skrik';
 const said = new Map();
@@ -30,8 +31,8 @@ let last = -99;
 export const nameOf = (id) => NAMES[id];
 
 // Henter lydene, så de kommer med en gang.
-// Lydfila med latteren til en venn, nummer 1 eller 2. Bo ler «ho ho ho» med sine egne stavelser, for den første latteren hans var ekkel (Peder 28.12).
-export const laughFile = (who, n = 1) => `venn-${who}-latter${who === 'bo' ? n + 2 : n}`;
+// Lydfila med latteren til en venn, nummer 1 eller 2. Bo har ingen latter, bare ropet sitt, for alt vi har prøvd, er ekkelt eller høres laget ut (Peder 28.12).
+export const laughFile = (who, n = 1) => (who === 'bo' ? 'apeop-bo' : `venn-${who}-latter${n}`);
 export function readyVoices(game) { game.sound?.prepare(FILE, SCREAM, ...['pip', 'bo', 'kiki', 'deg', 'mango'].flatMap((w) => [laughFile(w), laughFile(w, 2)])); }
 
 // Er det plass til at den sier noe nå?
@@ -47,6 +48,8 @@ function turn(sound, who, always) {
 
 function laugh(sound, who, at) {
   if (!turn(sound, who)) return false;
+  // Bo grynter én gang, og resten ser du på kroppen hans.
+  if (who === 'bo') { const { place, end } = VOICES.bo; speak(sound, who, { calls: [{ at: 0, from: place * (CUTS * CUT + CALL) + CUTS * CUT, long: end, rate: 0.97 + 0.06 * Math.random(), bend: 1, level: 1 }], long: end + 0.1 }, at); return true; }
   sound.from(laughFile(who, 1 + Math.floor(Math.random() * 2)), at, { level: LEVEL[who], rate: 0.97 + 0.06 * Math.random(), reach: who === 'deg' || who === 'mango' ? 2 : 5 });
   return true;
 }
@@ -200,7 +203,10 @@ export function chatter(game, who, what, at = null) {
   if (name === 'mango') { game.mate?.group.getWorldPosition(mouth); return what === 'latter' && laugh(sound, name, mouth.toArray()); }
   if (!VOICES[name]) return false;
   const place = mate ? [mate.x, mate.chimp.ground + 0.8 * mate.size, mate.z] : name === 'deg' ? [head.x, head.y - 0.12, head.z] : at?.toArray?.() ?? at ?? [head.x, head.y, head.z - 2];
-  if (what === 'latter') { if (!laugh(sound, name, place)) return false; }
+  if (what === 'latter') {
+    if (!laugh(sound, name, place)) return false;
+    if (mate) mate.mirth = MIRTH;
+  }
   else {
     const lines = LINES[name][what];
     if (!lines || !turn(sound, name, what === 'hjelp')) return false;
@@ -215,4 +221,8 @@ export function chatter(game, who, what, at = null) {
 }
 
 // Når en venn er glad, ler den av og til. Brukes av cry() i apeliv.js.
-export const chuckle = (mate, name) => name === 'sjimp-glad' && NAMES[mate.who?.id] && Math.random() < LAUGHS && laugh(mate.sound, NAMES[mate.who.id], [mate.x, mate.chimp.ground + 0.7, mate.z]);
+export const chuckle = (mate, name) => {
+  if (name !== 'sjimp-glad' || !NAMES[mate.who?.id] || Math.random() >= LAUGHS || !laugh(mate.sound, NAMES[mate.who.id], [mate.x, mate.chimp.ground + 0.7, mate.z])) return false;
+  mate.mirth = MIRTH;
+  return true;
+};

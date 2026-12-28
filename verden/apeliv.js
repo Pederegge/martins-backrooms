@@ -241,18 +241,21 @@ export class Mate {
     const { place, act, who } = this;
     if (!act?.said && (place.threat?.(this.x, this.z) ?? 99) < NEAR && !['beat', 'reach', 'cower'].includes(act?.name)) return who?.id === 0 ? 'brave' : 'scared';
     if (place.sad?.() && !['pat', 'seek', 'reach'].includes(act?.name)) return 'sad';
+    if (this.mirth > 0) return 'laugh';
     return FACES[act?.name] ?? 'calm';
   }
 
   stretch(delta) {
     const { chimp, bounce, size } = this;
     if (delta <= 0) return;
+    this.mirth = Math.max(0, (this.mirth ?? 0) - delta);
     const fast = Math.max(-4, Math.min(4, (chimp.ground - this.was) / delta));
     this.was = chimp.ground;
     const k = Math.max(-0.13, Math.min(0.13, bounce.step(delta, chimp.spin ? 0 : 0.045 * Math.abs(fast) - (fast < 0 && this.down ? 0.02 : 0))));
     if (this.down && Math.abs(fast) < 0.6) bounce.speed -= 1.3; // den lander
     this.down = fast < -1.1;
-    chimp.root.scale.set(size * (1 - 0.5 * k), size * (1 + k), size * (1 - 0.5 * k));
+    const giggle = 0.045 * Math.min(1, this.mirth * 2) * Math.abs(Math.sin(this.time * 13)); // den rister når den ler
+    chimp.root.scale.set(size * (1 - 0.5 * k + 0.4 * giggle), size * (1 + k - giggle), size * (1 - 0.5 * k + 0.4 * giggle));
   }
 
   travelling(wish) { return gap(wish, this) > (this.coming ? wish.close ?? 0.4 : (wish.close ?? 0.4) + (wish.slack ?? 0.9)); }
