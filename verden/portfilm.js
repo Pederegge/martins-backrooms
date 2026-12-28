@@ -136,14 +136,14 @@ export class GateFilm {
   dispose() { this.over = true; }
 }
 
-// Når du løper ut av porten. Først ser du det samme som du løper mot: båten, og Kiki i buret under UFO-en, på vei ut i stormen.
-// Så ser du deg selv forfra: den blå apen løper mot båten, og titanen kommer ut porten rett bak den. Du løper altså hele tiden fra den.
+// Når du løper ut av porten, ser du det samme som du løper mot: båten, og Kiki i buret under UFO-en, på vei ut i stormen.
+// Titanen er ennå inne i byen. Den kommer først når du har sett at båten er tom for bensin.
 const EYES = { x: 33.4, z: 21 };           // der du ser UFO-en fra
 const [HANGING, AWAY] = [2.6, 6.4];        // sekunder: den drar fra brygga, og er borte i skyene
 const ABOVE = -11;                         // så mye lavere enn ellers flyr den, se fangeskip.js
 const SETTLED = 4;                         // og da er den alt kommet ned fra skyene
 const OUT = [[32, 74], [32, 50], [32, 25.5]].map(([x, z]) => ({ x, z }));
-const [STARTS, SPEED, ROAR] = [28, 2.6, 3.5]; // der apen begynner, meter i sekundet, og sekundet titanen brøler
+const [ROAR, STANDS] = [3.5, { x: 33.2, z: 13.4 }]; // sekundet titanen brøler, og der apen står og ser den komme
 const AHEAD = 9; // meter du er kommet lenger fram når filmen er slutt, så den ikke står over deg
 const NIGHTFALL = evenLight([0.26, 0.28, 0.3], [0.34, 0.36, 0.38], [0.05, 0.05, 0.06]);
 const sight = new THREE.Vector3();
@@ -167,12 +167,16 @@ const RUN = [
     if (f.at(HANGING)) { game.sound.once('avgang'); game.shudder?.(0.4, 400); }
     if (f.at(3)) f.think('Into the storm!\nTake the boat!', 2.8);
   }, end(f) { f.ship.dispose(); } },
+];
+
+// Båten er tom for bensin. Du ser deg tilbake, og titanen bryter ut gjennom porten.
+const FREE = [
   { long: 6, go(f) {
     const { city, game } = f;
     const { titan, bane } = city;
-    f.stand(36.6, 10.4, { x: 31.8, z: 28 }, 0.22);
-    f.raise(bane.groundAt(36.6, 10.4) + 0.9);
-    f.me = f.hero({ x: 32.6, z: STARTS, heading: Math.PI, light: NIGHTFALL });
+    f.stand(34.6, 9.6, { x: 31.8, z: 28 }, 0.2);
+    f.raise(bane.groundAt(34.6, 9.6) + 1.1);
+    f.me = f.hero({ ...STANDS, y: bane.groundAt(STANDS.x, STANDS.z), heading: 0, light: NIGHTFALL });
     f.run = new Run({ way: OUT, stops: true, roads: null, topAt: (x, z) => bane.topAt(x, z), onLand: (at) => city.step(at, false, false) });
     f.still = 0;
     titan.figure.root.visible = true;
@@ -185,13 +189,15 @@ const RUN = [
     if (run.done) f.still += delta;
     if (f.at(ROAR)) { game.sound?.from('titanbrol', city.titan.figure.head.toArray(), { level: 2.6, reach: 26 }); game.shudder?.(0.8, 700); }
     f.chase(delta, smooth(t, ROAR, ROAR + 0.35) * (1 - smooth(t, ROAR + 1.7, ROAR + 2.2)));
-    if (f.at(0.7)) f.think('RUN!', 1.6);
+    if (f.at(0.7)) f.think('The tank is empty!', 2);
+    if (f.at(ROAR + 0.4)) f.think('It got out!\nFind the fuel!', 2);
     if (!me) return;
-    const z = STARTS - SPEED * t;
-    me.y = city.bane.groundAt(me.x, z);
-    me.chimp.z = z;
-    me.to = t > 1.4 && t < 2.5 ? city.titan.figure.head : null; // et blikk bakover
-    me.pose(delta, { moving: true, high: 0.08 * Math.abs(Math.sin(t * 9)), mood: 'horror' });
+    // Du ser opp på den, skvetter, og rygger mot kameraet.
+    const back = 1.5 * smooth(t, ROAR, 6);
+    me.chimp.z = STANDS.z - back;
+    me.y = city.bane.groundAt(me.x, me.chimp.z);
+    me.to = city.titan.figure.head;
+    me.pose(delta, { moving: t > ROAR, high: 0.2 * Math.max(0, Math.sin((t - ROAR) * 9)) * (t > ROAR && t < ROAR + 0.35 ? 1 : 0), mood: 'horror' });
   } },
 ];
 
@@ -205,6 +211,19 @@ export class RunFilm extends Cuts {
     const { x, z } = game.head;
     this.was.at.z -= AHEAD;
     this.was.at.y = this.was.low += bane.groundAt(x, z - AHEAD) - bane.groundAt(x, z);
+  }
+
+  get mood() { return { tension: 0.8, hunted: false }; }
+
+  finish() { this.city.titan.hide(); super.finish(); }
+}
+
+export class FreeFilm extends Cuts {
+  constructor(game, city, done) {
+    super(game, FREE, done, { clear: true });
+    this.city = city;
+    city.sheathe();
+    game.sound.prepare('titanbrol');
   }
 
   get mood() { return { tension: 1, hunted: true }; }

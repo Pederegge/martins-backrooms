@@ -21,7 +21,8 @@ import { LampRow } from './lykterad.js';
 import { firstTime } from './forklart.js';
 import { tell } from './fortell.js';
 import { PrisonShip } from './fangeskip.js';
-import { GateFilm, RunFilm } from './portfilm.js';
+import { PrisonFilm } from './fengselsfilm.js';
+import { FreeFilm, RunFilm } from './portfilm.js';
 import { NoticeFilm, StompFilm, lookout } from './kjempefilm.js';
 
 const AWAKE = 4;      // så langt må du gå fra der du begynner før titanen leter etter deg
@@ -40,7 +41,8 @@ const ELSEWHERE = 6; // så langt unna er et annet tak
 const SHUT = 0.65;    // så langt inn i fallet er det helt mørkt, se playTrip i spill.js
 const MEET = 3.5;     // sekunder titanen står og brøler første gang den ser deg
 const SETTLE = 12;    // sekunder du får i fred etter at du går fra stedet der du begynte på nytt
-const HEAD_START = { film: 5, again: [16, 40, 75] }; // sekunder på stranden før titanen begynner å lete etter deg: rett etter filmen, og når den har tatt deg der én, to og flere ganger
+const HEAD_START = { film: 3, again: [16, 40, 75] }; // sekunder på stranden før titanen begynner å lete etter deg: rett etter filmen, og når den har tatt deg der én, to og flere ganger
+const INSIDE = { x: 32, z: 72 }; // så langt inne i byen er den til du har sett at båten er tom for bensin
 
 export class City {
   constructor(quest) {
@@ -126,7 +128,7 @@ export class City {
     this.begins = this.bane.arrival = BEACH;
     this.stage = 'strand';
     this.film = false;
-    this.hello = 'Get the fuel can!';
+    this.hello = 'Get to the boat!';
     this.titan.hide();
     this.fresh = true;
     this.showCan();
@@ -136,7 +138,7 @@ export class City {
   premiere(dark = false) {
     this.film = false;
     this.world.gate.group.visible = this.boat.root.visible = true;
-    this.quest.finale = new GateFilm(this.game, this, { dark });
+    this.quest.finale = new PrisonFilm(this.game, this, { dark });
   }
 
   // Filmen er slutt, og du er tilbake der du var.
@@ -332,7 +334,7 @@ export class City {
   }
 
   showCan() {
-    this.canGlow.visible = this.flare.visible = this.can === 'ligger' && this.stage === 'strand';
+    this.canGlow.visible = this.flare.visible = this.can === 'ligger' && this.stage === 'strand' && Boolean(this.empty);
     this.boatGlow.visible = this.can === 'med';
     if (this.can === 'ligger') { this.canMesh.position.copy(this.canAt); this.canMesh.rotation.set(0.2, 1, 0.12); }
   }
@@ -353,7 +355,7 @@ export class City {
   get wanted() {
     const { power } = this;
     const lever = ({ x, z }) => new THREE.Vector3(x, base.at(x, z) + 1, z);
-    if (this.stage === 'strand') return [this.can === 'med' ? new THREE.Vector3(JETTY.x1 - 0.7, JETTY.h + 0.75, MOORED.z) : this.canAt] /* ytterst på brygga, for båten ligger utenfor kanten */;
+    if (this.stage === 'strand') return [this.can === 'med' || !this.empty ? new THREE.Vector3(JETTY.x1 - 0.7, JETTY.h + 0.75, MOORED.z) : this.canAt] /* ytterst på brygga, for båten ligger utenfor kanten */;
     if (this.stage !== 'by') return [];
     if (this.open) return [new THREE.Vector3(32, base.at(32, WALL.z0) + 1, WALL.z0 - 2)];
     if (power.next) return [power.next.mesh.position];
@@ -368,7 +370,7 @@ export class City {
       return power.next ? ['Find the', 'light beam'] : power.placed ? ['Machine', `${power.placed} of ${NEEDED}`] : ['Fix the', 'machine'];
     }
     if (this.stage === 'båt') return ['Cross', 'the sea'];
-    return this.can === 'med' ? ['Get to', 'the boat'] : ['Find the', 'fuel can'];
+    return this.can === 'med' || !this.empty ? ['Get to', 'the boat'] : ['Find the', 'fuel can'];
   }
 
 
@@ -470,7 +472,8 @@ export class City {
     world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
     if (this.film && this.time > 0.8) { this.premiere(); return; }
-    if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else this.follow(HEAD_START.again[Math.min(this.falls++, 2)]); }
+    if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else if (this.empty) this.follow(HEAD_START.again[Math.min(this.falls++, 2)]); else this.lurk(); }
+    if (this.time > 1 && !this.quest.finale) this.quest.traces?.settle({ x: head.x, z: head.z, forward: game.forward }); // skjerfet til Bo ligger foran deg også uten film
     this.rest(head);
     if (this.taken) {
       if (this.taken.update(delta)) { this.taken.close(); this.taken = null; game.startTrip('hull', this.bane.start(), 'The giant got you!'); }
@@ -489,7 +492,7 @@ export class City {
       this.watched(delta);
     } else {
       this.wait -= delta;
-      titan.update(delta, { blind, calm: this.wait > 0 });
+      titan.update(delta, { blind, calm: this.wait > 0 || !this.empty });
       this.watched(delta);
     }
     // Vaktene.
@@ -562,10 +565,32 @@ export class City {
     }
   }
 
-  // Titanen er kommet ut på stranden. Du får et forsprang før den begynner å lete.
+  // Du er ute av porten. Titanen er fortsatt langt inne i byen, så du rekker fram til båten.
   outside() {
-    this.game.say('The boat has no fuel!\nFind the fuel can.', 5);
-    this.follow(HEAD_START.film, 32);
+    this.game.say('Get to the boat!', 3.5);
+    this.lurk();
+  }
+
+  // Den leter videre inne i byen. Du hører den, og ser den gjennom porten.
+  lurk() {
+    const { titan, world } = this;
+    titan.roads = world.roads;
+    titan.area = { x0: 5, x1: WIDE - 5, z0: WALL.z1 + 24, z1: LONG - 40 };
+    titan.trust = true;
+    titan.appear(INSIDE.x, INSIDE.z, 0);
+  }
+
+  // Båten er tom for bensin. Da bryter titanen ut, og nå er den etter deg.
+  drained() {
+    const { game } = this;
+    this.empty = true;
+    this.showCan();
+    const go = () => {
+      this.follow(HEAD_START.film, 32);
+      game.say('Find the fuel can!\nRed smoke!', 4.5);
+    };
+    if (game.trip || this.quest.finale) { go(); return; }
+    this.quest.finale = new FreeFilm(game, this, () => { game.arrive(true); go(); });
   }
 
   // Titanen på stranden. Den går mellom porten og vannet, og leter med lyset. Begynner du på nytt her, er den på motsatt side av kannen.
@@ -652,7 +677,9 @@ export class City {
       const near = Math.hypot(this.canAt.x - head.x, this.canAt.z - head.z) < 1.4 && Math.abs(this.canAt.y - head.y) < 2; // også når du står oppå kisten ved siden av
       if (!near && !hands.some((h) => h.position.distanceTo(this.canAt) < 0.6)) {
         this.dry = Math.max(0, (this.dry ?? 0) - delta);
-        if (!this.dry && Math.hypot(head.x - MOORED.x, (head.z - MOORED.z) * 0.6) < 3.4) { this.dry = 20; game.say('The tank is empty!\nFind the fuel can.', 4); }
+        const aboard = Math.hypot(head.x - MOORED.x, (head.z - MOORED.z) * 0.6) < 3.4;
+        if (aboard && !this.empty) this.drained();
+        else if (aboard && !this.dry) { this.dry = 20; game.say('The tank is empty!\nFind the fuel can.', 4); }
         return;
       }
       this.can = 'med';
@@ -660,6 +687,7 @@ export class City {
       game.sound.once('metall');
       game.shudder(0.6, 90);
       game.say('Fuel! Now the boat!', 4);
+      if (!this.empty) { this.empty = true; this.follow(HEAD_START.film, 32); } // du fant kannen først
     } else if (Math.hypot(head.x - MOORED.x, (head.z - MOORED.z) * 0.6) < 2.6) this.board();
   }
 

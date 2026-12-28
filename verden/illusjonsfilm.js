@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { FRIENDS } from './apeliv.js';
 import { Giants } from './arrest.js';
 import { FilmSound, glide } from './filmspraak.js';
+import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { GROUND, SKY, WALLS } from './illusjon.js';
 import { Cuts } from './klipp.js';
@@ -26,6 +27,7 @@ function huddle(f, light, heading = Math.PI) {
   for (const [name, [x, z, who]] of Object.entries(HUDDLE)) all[name] = f.hero({ ...at(x, z), heading, who: who || null, light });
   return all;
 }
+const out = (side, on) => ({ x: HERE.x - 6 + on, z: HERE.z + side }); // veien dere flykter: bort langs sanden, foran dammen
 const each = (f, see) => Object.entries(f.all).forEach(([name, h], i) => { if (h) see(h, name, i); });
 const breathe = (t, i) => 0.012 * Math.sin(1.6 * t + 1.9 * i);
 
@@ -43,11 +45,11 @@ const SHOTS = [
   }, play(f, t, delta) {
     const { pip } = f;
     f.noise.set({ level: t < 2.2 ? 0.25 + 0.2 * t : 0 });
-    if (f.at(2.2)) f.tone.still(3.4);
+    if (f.at(2.2)) { f.broken = true; f.tone.still(3.4, 'room'); } // musikken går over i den til UFO-en
     if (!pip) return;
     pip.to = t < 1.7 ? f.radio.position : V(pip.x - 1.4, f.floor + 5, pip.z + 4);
     pip.pose(delta, { high: breathe(t, 2), mood: t < 1.7 ? 'calm' : 'scared', hands: { L: pip.at(0.2, 0.3, 0.32), R: t < 1.9 ? pip.at(-0.2, 0.28, 0.22) : pip.at(-0.17, 0.62, 0.2) } });
-    if (f.at(2.7)) f.think('“None of this\nis real.”', 2.1);
+    if (f.at(2.7)) f.think('“I broke their machine.\nNone of this is real!”', 2.2);
   }, end(f) { f.noise?.stop(); f.radio?.removeFromParent(); } },
   // Himmelen går i stykker over dere.
   { long: 5.6, go(f) {
@@ -71,7 +73,7 @@ const SHOTS = [
     if (f.at(0.5)) { f.illusion.drop(WALLS); f.sets.show(); f.game.sound.once('ras'); f.game.shudder?.(0.5, 900); }
     f.tones = { drone: 1, rise: 0.4 };
     each(f, (h, _, i) => { h.to = V(HERE.x + 12 * Math.sin(t * 0.7 + 0.3 * i), f.floor + 4, HERE.z - 20); h.pose(delta, { high: breathe(t, i), mood: 'scared' }); });
-    if (f.at(3.9)) f.think('It was all a stage.', 2.4);
+    if (f.at(3.9)) f.think('The arena was fake.', 2.4);
   } },
   // Gulvet under dere, og de som har sett på.
   { long: 6.4, go(f) {
@@ -109,33 +111,103 @@ const SHOTS = [
     f.lean(delta, 1, 0.3 + 0.7 * smooth(t, 0, 2.6) ** 1.5);
     if (f.at(0.3)) f.game.shudder?.(1, 2300);
     f.dip = smooth(t, 2.35, 2.5);
-    if (f.at(2.5)) f.tone.cut();
+    if (f.at(2.5)) f.tone.still(0.8);
+  } },
+  // Hånda griper bare sand. Dere løper for livet rett mot kameraet, og den slår ned bak dere.
+  { long: 4.4, still: true, go(f) {
+    broken(f);
+    f.behind = -Math.PI / 2;
+    f.runs = runners(f, 0.5, FLEES);
+    const eye = out(0.2, 4.4);
+    f.stand(eye.x, eye.z, out(0.2, 0), 0.03);
+    f.raise(f.floor + 0.8);
+    f.moves(0, 0, -FLEES);
+  }, play(f, t, delta) {
+    f.tones = { drone: 1, rise: 0.6 + 0.3 * smooth(t, 2, 4), pulse: 3 };
+    f.lean(delta, 1, 0.55 + 0.45 * smooth(t, 1, 1.7) - 0.3 * smooth(t, 2.6, 4));
+    run(f, t, delta);
+    if (f.at(0.5)) f.hear('sjimp-skrik', f.runs[0]?.chimp ?? HERE, 1.2, 9);
+    if (f.at(1.7)) { f.game.sound.once('ras'); f.game.shudder?.(1, 700); }
+  } },
+  // Sett bakfra: fire små aper, og en åpning med lys. Så er dere ute.
+  { long: 3.8, still: true, go(f) {
+    broken(f);
+    f.behind = -Math.PI / 2;
+    f.runs = runners(f, 11.5, FLEES);
+    f.gap.visible = true;
+    const eye = out(0.1, 9);
+    f.stand(eye.x, eye.z, out(0.1, 20), 0.04);
+    f.raise(f.floor + 1.1);
+    f.moves(0, 0, 1.4);
+  }, play(f, t, delta) {
+    f.tones = { drone: 0.9 * (1 - smooth(t, 2.6, 3.6)), pulse: 3 };
+    f.lean(delta, 1, 0.2);
+    run(f, t, delta);
+    if (f.at(0.6)) f.think('“We are out! GO!”', 1.8);
+    if (f.at(3.7)) f.tone.cut();
   } },
 ];
+
+const FLEES = 2.7; // meter i sekundet
+
+// Alt er i stykker, og de store står over dere.
+function broken(f) {
+  for (const part of [SKY, WALLS, GROUND]) f.illusion.drop(part);
+  f.sets.show();
+  f.giants.show();
+}
+
+// De fire på vei ut, mot den kanten kameraet kommer fra. Kiki er først, og Bo er bakerst og passer på.
+function runners(f, ahead, pace) {
+  return [[0, 0.5, null], [-0.75, 1, KIKI], [0.8, -0.35, BO], [-1.5, -0.1, PIP]].map(([x, z, who], i) => {
+    const h = f.hero({ ...out(x, z + ahead), heading: Math.PI / 2, who, light: COLD });
+    return h && Object.assign(h, { pace: pace * [1, 1.03, 0.98, 1.01][i], step: [11, 12.5, 9, 15][i] });
+  });
+}
+
+function run(f, t, delta) {
+  for (const [i, h] of f.runs.entries()) {
+    if (!h) continue;
+    const bounce = Math.abs(Math.sin(t * h.step * 0.5 + i));
+    Object.assign(h.chimp, { x: h.x + h.pace * t, z: h.z + 0.06 * Math.sin(t * h.step * 0.5 + i) });
+    const back = t > 0.9 + 0.5 * i && t < 1.5 + 0.5 * i; // de ser seg tilbake etter tur
+    h.to = back ? h.at(i % 2 ? 1.5 : -1.5, 1.2, 0.4) : h.at(0, 0.7, 5);
+    h.pose(delta * 1.7, { moving: true, high: 0.09 * bounce, roll: 0.09 * Math.sin(t * h.step * 0.5 + i), mood: i === 2 ? 'brave' : back ? 'horror' : 'scared' });
+  }
+}
+
+const TAPED = 27; // så mange sekunder er tatt opp. Flukten etterpå vises levende
 
 export class IllusionFilm extends Cuts {
   // group er det som hører til banen, og done kalles i mørket.
   constructor(game, group, done) {
-    super(game, SHOTS, done, { reel: 'illusjon' });
+    super(game, SHOTS, done, { reel: 'illusjon', until: TAPED });
     this.illusion = game.world.arena.illusion;
     this.floor = game.bane.groundAt(HERE.x, HERE.z);
     this.tone = new FilmSound(game.sound);
+    Object.assign(this, { broken: false, turned: 0 }); // broken er sann fra Pip ser at ingenting er ekte
+    for (const theme of ['ufo', 'flukt']) game.sound.score?.heart?.(theme); // flukten er neste film, og den skal begynne med en gang
     this.stage = new THREE.Group();
     group.add(this.stage);
     this.sets = new Backdrops(this.stage);
     this.giants = new Giants(this.stage, game, 3);
+    // Åpningen dere løper mot: hvitt lys på den andre siden av hangaren.
+    this.gap = look.billboards([{ place: [HERE.x + 19, this.floor + 2.2, HERE.z, 0], size: [5, 6], tint: [1.5, 1.7, 1.7, 1] }, { place: [HERE.x + 18.5, this.floor + 2.2, HERE.z, 0], size: [18, 14], tint: [0.4, 0.8, 0.85, 1] }], look.halo());
+    this.gap.visible = false;
+    this.stage.add(this.gap);
     this.hid = [...game.quest.friends.mates.map((m) => m.chimp.root), game.quest.fight?.max?.root].filter((o) => o?.visible);
     for (const o of this.hid) o.visible = false; // de er med i bildene i stedet
     game.sound.prepare('skurr', 'feltav', 'ras', 'spak', 'sjimp-rop');
   }
 
-  get mood() { return { tension: 0.2, hunted: false }; }
+  // Seieren spiller til Pip ser det. Så er det musikken til dem som sto bak hele tiden, og den stiger til hånden er over dere.
+  get mood() { return !this.broken ? { tension: 0.2, hunted: false } : { tension: 0.6 * smooth(this.turned, 6, 18), hunted: false, theme: 'ufo', turns: true }; }
 
   // Kjempene reiser seg bak kulissene og bøyer seg inn over dere. near er hvor nær den midterste er, fra 0 til 1.
   lean(delta, up, near) {
     const { floor } = this;
     this.giants.update(delta, (i) => {
-      const a = Math.PI + [0, 0.62, -0.66][i];
+      const a = (this.behind ?? Math.PI) + [0, 0.62, -0.66][i];
       const far = i ? 25 : 25 - 11 * near;
       return { x: HERE.x + far * Math.sin(a), z: HERE.z + far * Math.cos(a), y: floor - 22 * (1 - up) - (i ? 0 : 3 * near), size: 10, lean: 0.35 + (i ? 0.15 : 0.55) * near, to: HERE, reach: i ? 0.4 : near };
     });
@@ -145,6 +217,7 @@ export class IllusionFilm extends Cuts {
     super.play(delta);
     this.sets.update(delta, this.game);
     this.tone.update(delta, this.tones);
+    if (this.broken) this.turned += delta;
   }
 
   dispose() {

@@ -8,7 +8,6 @@ import * as THREE from 'three';
 import { tell, hush, telling } from './fortell.js';
 import { seenTaken } from './hentet.js';
 import { embrace, waves } from './leder.js';
-import { fetchReel } from './kino.js';
 import { ArriveFilm } from './kommer.js';
 import { FACING, MIDDLE as PLACE, seatOf } from './sitteplass.js';
 import { gap } from './smaatt.js';
@@ -83,13 +82,14 @@ export class Summit extends Raid {
     chapter.gong.onHit = () => this.rung();
     top.jump(...EVENING);
     top.hold(true);
-    game.sound?.score?.heart?.('tretopp');
+    for (const theme of ['tretopp', 'ufo']) game.sound?.score?.heart?.(theme);
   }
 
   get up() { return DECK - HANGS; }
 
   get mood() {
     if (this.on) return this.stolen ? { tension: 1, hunted: false, theme: 'tatt' } : { tension: 0.6 * smooth(this.taken, 0, 6), hunted: false, theme: 'ufo' };
+    if (['svar', 'mat'].includes(this.part)) return { tension: 0, hunted: false, theme: 'ufo' }; // fra slaget på gongen, så det aldri er helt stille før den kommer
     if (!this.chapter.top.out) return { tension: 0.56, heat: 0.8, hunted: false, theme: 'jungel' };
     return { tension: 0, heat: this.part === 'sammen' ? 0 : 1, hunted: false, theme: 'tretopp' };
   }
@@ -277,7 +277,7 @@ export class Summit extends Raid {
 
   // De løper over brua og ned til bålet. Når de er nesten nede, kommer den.
   mat(delta) {
-    const down = this.mates.every((m) => m.id === KIKI || m.z > MAIN.z1 - 3);
+    const down = this.mates.every((m) => m.z > MAIN.z1 - 3);
     this.look(delta, { x: CALLS.x, y: HIGH + 1, z: CALLS.z });
     this.greet(CALLS);
     const kiki = this.who(KIKI);
@@ -301,8 +301,7 @@ export class Summit extends Raid {
     }
     if (part === 'mat') {
       if (since < 0.35 * m.id) return { x: m.x, z: m.z, act: 'cower' };
-      if (m.id === KIKI && Math.abs(m.z - CALLS.z) < 0.8 && Math.abs(m.x - CALLS.x) < 1) return { x: m.x, z: m.z, act: 'beckon' };
-      return this.down(m, m.id === KIKI ? [CALLS.x, CALLS.z] : CAMPFIRE[m.id], 5.2);
+      return this.down(m, CAMPFIRE[m.id], 5.2);
     }
     const speed = RUN[0] + (RUN[1] - RUN[0]) * smooth(story.pace, 0.4, 3);
     if (part === 'sammen' && since > SETTLES) { const at = seatOf(m); return { ...at, close: 0.5, speed: 3.4, act: 'lounge', more: { at: { ...at, h: HIGH } } }; } // i saccosekkene, og din er ledig
@@ -353,7 +352,6 @@ export class Summit extends Raid {
   }
 
   begin() {
-    fetchReel('hentet');
     const { game, chapter: { top } } = this;
     this.edge = Math.max(EDGE, game.head.z + 0.6);
     this.start();

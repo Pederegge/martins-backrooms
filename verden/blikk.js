@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const [FADE, HOLD] = [0.5, 0.4];     // overgangen til mørkt, og så lenge du må holde knappen for å hoppe over
-const LOW = -0.6;                    // teksten står lavere i film, så den ikke dekker ansiktene
+export const LOW = -0.6;                    // teksten står lavere i film, så den ikke dekker ansiktene
 const smooth = THREE.MathUtils.smoothstep;
 
 export class Glimpse {

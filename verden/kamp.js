@@ -13,6 +13,7 @@ import { Offering } from './ofring.js';
 import { Headsman } from './boddel.js';
 import { Hack } from './hacking.js';
 import { IllusionFilm } from './illusjonsfilm.js';
+import { FindFilm } from './oppdagelse.js';
 import { fetchReel } from './kino.js';
 import { loaded, piece } from './teknikk.js';
 import { readySwordParts } from '../monstre/sverd.js';
@@ -322,11 +323,22 @@ export class Fight {
     this.lull = 0;
   }
 
-  // Alle bølgene er slått, og Pip vil inn i datamaskinen. Det er den siste, store kampen.
+  // Alle bølgene er slått. Pip finner datamaskinen, se oppdagelse.js, og så er det den siste, store kampen.
   breach() {
-    if (!this.quest.game.world.arena) { this.win(); return; }
+    const { quest } = this;
+    if (!quest.game.world.arena) { this.win(); return; }
     this.state = 'slag';
-    this.hack = new Hack(this);
+    const on = () => { this.hack = new Hack(this); };
+    if (this.found || quest.finale) { on(); return; }
+    this.found = true;
+    quest.finale = new FindFilm(quest.game, quest.group, () => {
+      const { game } = quest;
+      const { travelled } = game;
+      game.travelled = false; // du står der du sto, midt i arenaen
+      game.arrive(true);
+      game.travelled = travelled;
+      on();
+    });
   }
 
   // Alt er over. Vennene kommer bort til deg, og så begynner filmen.

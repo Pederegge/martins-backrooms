@@ -74,3 +74,50 @@ export function ledges(list, y, out, colour, much = 0.17, fall = 1.7) {
   root.add(new THREE.Mesh(mergeGeometries(wash), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
   return root;
 }
+
+// Tegner med skjær rundt, som et lysrør. draw er det som skal lyse.
+export function glowing(pen, colour, reach, draw) {
+  pen.save();
+  Object.assign(pen, { shadowColor: colour, shadowBlur: reach });
+  draw();
+  pen.restore();
+}
+
+// Et felt på en tavle, med en lyslist i venstre kant.
+export function slot(pen, x, y, w, h, colour, much = 0.1) {
+  pen.save();
+  const across = pen.createLinearGradient(x, 0, x + w, 0);
+  across.addColorStop(0, colour);
+  across.addColorStop(1, 'rgba(84, 228, 255, 0.25)');
+  pen.globalAlpha = much;
+  pen.fillStyle = across;
+  pen.beginPath(); pen.roundRect(x, y, w, h, 10); pen.fill();
+  pen.globalAlpha = 1;
+  Object.assign(pen, { shadowColor: colour, shadowBlur: 14, fillStyle: colour });
+  pen.fillRect(x, y + 6, 6, h - 12);
+  pen.restore();
+}
+
+// En hel tavle av mørkt glass med runde hjørner og lyslist rundt. Utenfor er den gjennomsiktig.
+export function pane(pen, w, h, colour = ICE, round = 44) {
+  const edge = (by) => { pen.beginPath(); pen.roundRect(by, by, w - 2 * by, h - 2 * by, round - by / 2); };
+  pen.clearRect(0, 0, w, h);
+  pen.save();
+  edge(20);
+  pen.clip();
+  glass(pen, w, h);
+  pen.restore();
+  glowing(pen, colour, 18, () => { Object.assign(pen, { strokeStyle: colour, lineWidth: 5 }); edge(20); pen.stroke(); pen.stroke(); });
+  // Sterkere hjørner.
+  pen.save();
+  Object.assign(pen, { strokeStyle: '#e9fbff', lineWidth: 11, lineCap: 'round', shadowColor: colour, shadowBlur: 16 });
+  const [far, long] = [20, 78];
+  for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    pen.save();
+    pen.translate(a ? w : 0, b ? h : 0);
+    pen.scale(a ? -1 : 1, b ? -1 : 1);
+    pen.beginPath(); pen.moveTo(far, far + long); pen.lineTo(far, far + 28); pen.arcTo(far, far, far + 28, far, 28); pen.lineTo(far + long, far); pen.stroke();
+    pen.restore();
+  }
+  pen.restore();
+}

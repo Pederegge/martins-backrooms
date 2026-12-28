@@ -3,7 +3,7 @@
 import { GRASS } from './bane.js';
 import { load, play } from './lyd.js';
 import { Pulse, loadPulse } from './puls.js';
-import { SeaSong } from './havlaat.js';
+import { SeaSong, SONGS } from './havlaat.js';
 import { RaceSong } from './loypelaat.js';
 import { later } from './senere.js';
 import { THEMES } from './tema.js';
@@ -40,7 +40,8 @@ export class Score {
     this.pulsing = Boolean(bane.key);
     this.key = bane.key;
     this.silent = Boolean(bane.sea); // under vann slår ikke hjertet før det siste minuttet. Der er det havlaat.js som spiller
-    this.sea = this.silent && this.pulsing ? new SeaSong(context, output) : null;
+    const song = this.silent ? SONGS.havet : SONGS[bane.key]; // øya har også en hel låt
+    this.sea = song && this.pulsing ? new SeaSong(context, output, song) : null;
     this.themes = !this.pulsing && music ? [music] : [];
     this.hearts = new Map();
     this.shining = 0;     // hvor mye resten av lyden skal vike, fra 0 til 1
@@ -149,9 +150,9 @@ export class Score {
     v.gain.gain.setTargetAtTime(level, this.context.currentTime, seconds / 3);
   }
 
-  // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. watched er sann når noe er ute etter deg uten at du merker det ennå. race er løpet du er i, se loypelaat.js, og near når du står på plassen der det begynner. Svarer ja i det øyeblikket jakten begynner.
-  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1, watched = false, race = null } = {}) {
-    this.sea?.update(delta, !watched && !hunted && tension < 0.05 && !only && !act && !this.moment && this.hunting <= 0 && (left === null || left > RUSH + 5));
+  // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. watched er sann når noe er ute etter deg uten at du merker det ennå. race er løpet du er i, se loypelaat.js, og near når du står på plassen der det begynner. turns er sann når scenen snur, så høydepunktet som er i gang, må vike for temaet dens. Svarer ja i det øyeblikket jakten begynner.
+  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1, watched = false, race = null, turns = false } = {}) {
+    this.sea?.update(delta, !watched && !hunted && tension < this.sea.song.calm && !only && !act && !this.moment && this.hunting <= 0 && (left === null || left > RUSH + 5));
     if (race && !this.race) this.race = new RaceSong(this.context, this.output); // hentes når du nærmer deg gongene
     this.race?.update(race?.near ? null : race);
     if (this.race?.playing) {
@@ -161,6 +162,7 @@ export class Score {
       this.beat(delta, null);
       return false;
     }
+    if (turns) this.moment = null;
     const wanted = theme ?? this.home; // en scene kan be om et annet tema en stund
     if (this.pulsing && wanted !== this.main) { this.main = wanted; this.heart(wanted); this.span = 0; this.resting = true; }
     const { main } = this;
@@ -224,7 +226,7 @@ export class Score {
       if (chasing && this.since > CHASE[1]) this.shine('jakt', CHASE[0]);
       const theme = THEMES[main];
       const floor = NEVER[this.key] ?? 0;
-      const low = chasing ? UNDER.jakt : theme ? this.under(delta, theme) * (theme.swells ? 0.4 + 0.06 * Math.round(10 * Math.min(1, heat)) : 1) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
+      const low = chasing ? UNDER.jakt : this.sea?.playing ? 0 : theme ? this.under(delta, theme) * (theme.swells ? 0.4 + 0.06 * Math.round(10 * Math.min(1, heat)) : 1) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
       if (!theme && !this.sea && !this.moment && !low && dark && (this.visit -= delta) <= 0) this.shine('rolig', VISIT[0]);
       const kind = this.moment?.kind;
       if (kind === 'jakt') this.since = 0;

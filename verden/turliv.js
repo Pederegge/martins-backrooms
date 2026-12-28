@@ -4,6 +4,7 @@
 // Når dere er oppe på utkikken, er de borte, så det bare er de fire vennene der når UFO-en kommer.
 import * as THREE from 'three';
 import { loadApes } from './ape.js';
+import { ApeTown } from './apeby.js';
 import { FIRE, GLADE, ground } from './villmark.js';
 import { CAPS, SLIDES, along } from './lekekart.js';
 import { PLAYERS } from './medspillere.js';
@@ -147,6 +148,7 @@ export class Commons {
     this.nuts.count = 0;
     this.nuts.frustumCulled = false;
     group.add(this.house, this.nuts);
+    this.city = new ApeTown(chapter);
     this.fetch();
   }
 
@@ -213,6 +215,7 @@ export class Commons {
   update(delta, stop) {
     if (this.waiting?.length) this.admit();
     const up = stop >= UP;
+    this.city.update(delta, stop <= UP + 1); // de blir med til dere er inne i løvet
     this.house.visible = stop > 1 && stop <= STRAW + 1;
     for (const m of [this.tag.life.raft, this.tag.life.heap]) m.visible = stop <= 2; // flåten på stranda
     this.nuts.visible = !up && this.flying.length > 0;
@@ -240,6 +243,7 @@ export class Commons {
 
   dispose() {
     this.gone = true;
+    this.city.dispose();
     for (const m of [this.house, this.nuts]) { m.removeFromParent(); m.geometry.dispose(); }
     this.nuts.material.dispose();
   }

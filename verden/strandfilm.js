@@ -2,9 +2,12 @@
 // deg selv under bladene, og lastebilen som kjører forbi rett foran deg med Pip i bur. Så ser du hva som må gjøres. Den første delen av scenen er havstormens, se storm.js.
 // Kameraet står alltid stille, det er mørkt mellom bildene, og det sies nesten ingenting.
 import * as THREE from 'three';
+import { FRIENDS } from './apeliv.js';
 import { Cuts } from './klipp.js';
+import { portrait } from './naerbilde.js';
 import { FilmSound } from './filmspraak.js';
 import { Arrival } from './lastebil.js';
+import { outside } from './vakter.js';
 
 const PATIENCE = 6;                  // så lenge ventes det på at apen er hentet
 const SHORE = { x: 33, z: 53 };      // der du ligger
@@ -125,7 +128,7 @@ const SHOTS = {
     if (!f.named && t > f.stalled + SILENT + 1.4) { f.named = true; f.think('PIP!', 1.6); }
   } },
   // Porten slår igjen bak dem: først sakte, så fortere og fortere, og så smeller det i jern så støvet står.
-  gate: { long: 5.8, go(f) {
+  gate: { long: 6.6, go(f) {
     const { bane } = f.game;
     f.leaves = false;
     f.stand(46.6, 48.2, { x: 44, z: 40 }, 0.02);
@@ -139,11 +142,11 @@ const SHOTS = {
     if (f.at(1) && pip) f.hear('sjimp-skrik', pip, 1, 8);
     if (f.arrival.along > 0.97) f.arrival.along = 0.97;
     f.tones = t < SLAM ? { drone: 0.7, rise: 0.8, pulse: 2 } : {};
-    const [gate] = f.island.gates;
+    const gate = f.island.gates[0].doors[1];
     if (t < SLAM + 0.7) {
       // Den spretter litt tilbake når den treffer.
       const open = t < SLAM ? 1 - Math.max(0, t - SLAM + 1) ** 2.6 : 0.07 * Math.abs(Math.sin((t - SLAM) * 13)) * Math.exp(-(t - SLAM) * 7);
-      if (t > SLAM - 1) for (const { hinge, s } of gate.leaves.slice(2, 4)) hinge.rotation.y = -s * 1.65 * open;
+      if (t > SLAM - 1) for (const { hinge, s } of gate.leaves) hinge.rotation.y = -s * 1.65 * open;
     }
     if (f.at(SLAM - 1)) f.hear('knirk', GATE, 1.2, 8);
     if (f.at(SLAM)) {
@@ -157,6 +160,7 @@ const SHOTS = {
       const y = f.game.bane.groundAt(GATE.x, GATE.z);
       for (let i = -2; i <= 2; i++) f.game.world.puffs.puff(GATE.x + i * 0.75, y + 0.15, GATE.z + 0.3, 1, 1.5, 0.2 * i, 0.5, 0.6);
     }
+    if (f.at(SLAM + 0.4)) f.think('Three gates in the way.', 2.2);
     if (f.at(SLAM + 0.75)) { f.arrival.dispose(); f.hear('kjetting', GATE, 1.3, 8); }
   } },
   // Bare ansiktet hans. Først redd, og så ikke.
@@ -175,20 +179,30 @@ const SHOTS = {
     f.me.pose(delta, { mood: t < 2 ? 'sad' : 'brave', roll: 0.06 * (1 - smooth(t, 1.6, 2.4)) });
     if (f.at(2.2)) f.think('We are getting\nhim out.', 2.1);
   } },
-  cage: { long: 4.8, go(f) {
+  // Pip, tett på, rett foran åpningen mellom to stenger. Brillene har du. Han hører noe, og bestemmer seg.
+  cage: portrait({ long: 4.8, far: [1.08, 0.92], turn: 0, high: 0.1, who(f) {
     const { cage, friends } = f.island;
-    const [s, c] = [Math.sin(cage.heading), Math.cos(cage.heading)];
-    f.stand(cage.x + 1.75 * s + 0.35 * c, cage.z + 1.75 * c - 0.35 * Math.abs(s), cage, -0.22);
     friends.caged = true;
+    if (f.mate) f.island.shivers(f.mate);
     cage.lock.group.visible = false; // først når du står der selv
-  }, play(f, t, delta) {
+    const [s, c] = [Math.sin(cage.heading), Math.cos(cage.heading)];
+    const y = f.mate?.chimp.ground;
+    return f.hero({ x: cage.x + 0.18 * s, z: cage.z + 0.18 * c, y, heading: cage.heading, who: { ...FRIENDS[2], wears: null, also: null }, light: outside });
+  }, beats: [
+    [0, { mood: 'scared', to: (f) => f.star.at(-2.5, 0.2, 2) }],
+    [1, { mood: 'sad', to: (f) => f.star.at(0.2, 0.1, 1.5) }],
+    [2.4, { roll: 0.16, to: (f) => f.star.at(1.4, 1.1, 3) }],
+    [3.9, { roll: 0.04, mood: 'brave' }],
+  ], more: (f, t) => {
+    const cold = 0.012 * Math.sin(t * 38) * (0.6 + 0.4 * Math.sin(t * 3)); // han skjelver
+    return { high: Math.abs(cold), hands: { L: f.star.at(0.22 + cold, 0.44, 0.26), R: f.star.at(-0.22 + cold, 0.4, 0.26) } };
+  }, play(f) {
     f.tones = {};
+    f.mate.chimp.root.visible = false; // den ekte Pip sitter bak ham
     if (f.at(0.1)) f.hear('kjetting', f.mate, 1.2, 4);
-    if (f.at(1.0)) { f.mate.cry('sjimp-klynk2', 1.6); f.mate.begin('grope', { length: 9 }); }
-    f.island.friends.update(delta);
-    if (f.at(1.4)) f.think('Three gates in the way.', 2.6);
-  } },
-  // En vakt sett bakfra. Nøkkelen henger i beltet, og så går han videre.
+    if (f.at(1)) f.mate.cry('sjimp-klynk2', 1.6);
+  }, end(f) { f.mate.chimp.root.visible = true; } }),
+  // En vakt sett bakfra. Kortet henger i beltet, og så går han videre.
   key: { long: 5, go(f) {
     const { key: { on: guard, home }, game: { bane } } = f;
     if (guard) { guard.reset(); guard.wait = 1.9; f.island.belts(0.01, home, true); }
@@ -200,7 +214,7 @@ const SHOTS = {
     const { key: { on: guard, home } } = f;
     guard?.update(delta, { x: 0, y: 0, z: 999 });
     f.island.belts(delta, home, true);
-    if (f.at(0.5)) f.think('The guards have the keys.', 2.8);
+    if (f.at(0.5)) f.think('The guards have the cards.', 2.8);
   } },
 };
 

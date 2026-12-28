@@ -8,7 +8,9 @@ import { Cuts } from './klipp.js';
 
 const BLUE = evenLight([0.26, 0.4, 0.48], [0.4, 0.6, 0.68], [0.1, 0.2, 0.22]);
 const SNOUT = 1.9;                    // fra halsen til munnen i forhold til størrelsen
-const SWIMS = 2.1;                    // meter i sekundet mot kameraet
+const SWIMS = 1.7;                    // meter i sekundet når du flykter
+const FRONT = [2.3, 1.5];             // så langt foran deg er kameraet i begynnelsen og på slutten
+const BITES = [2.3, 4.2];             // sekunder: den glefser
 const FLIGHT = [30, 46];              // så langt fra porten begynner du flukten, i meter
 const V = (...a) => new THREE.Vector3(...a);
 const { smoothstep: smooth, lerp: mix } = THREE.MathUtils;
@@ -152,29 +154,33 @@ const HUNT = [
     if (f.at(0.5)) roar(f, 1.6);
     if (f.at(0.7)) f.think('It wants the pearl back!', 2);
   }, end: emerge },
-  // Du svømmer rett mot kameraet alt du kan, og bak deg fyller den hele bildet.
-  { long: 5, still: true, go(f) {
+  // Du kråler for livet rett mot kameraet, og det rygger foran deg. Bak deg glefser den, to ganger, og bommer så vidt.
+  { long: 5.4, still: true, lens: 58, go(f) {
     submerge(f, 'maneter', 'sverm');
-    f.me = f.hero({ ...f.at0(-6), y: f.deep, heading: f.heading, light: BLUE });
-    const eye = f.at0(6.4, 0.9);
-    f.stand(eye.x, eye.z, f.at0(-6), 0);
-    f.raise(f.deep + 0.35);
+    f.me = f.hero({ ...f.at0(-7), y: f.deep, heading: f.heading, light: BLUE });
+    const eye = f.at0(-7 + FRONT[0], 0.12);
+    f.stand(eye.x, eye.z, f.at0(-7, 0.12), 0);
+    f.raise(f.deep + 0.42);
+    f.moves(0, 0, -(SWIMS + (FRONT[1] - FRONT[0]) / 5.4));
   }, play(f, t, delta) {
     const { me } = f;
-    const along = -6.5 + SWIMS * t;
+    const along = -7 + SWIMS * t;
+    const bite = Math.max(...BITES.map((b) => Math.exp(-(((t - b) / 0.2) ** 2)))); // kjevene slår sammen rett bak føttene dine
     if (me) {
-      Object.assign(me.chimp, f.at0(along));
-      const stroke = t * 7;
-      const hand = (s) => me.at(s * (0.5 - 0.15 * Math.cos(stroke)), 0.62 + 0.42 * Math.sin(stroke), 0.45 + 0.3 * Math.cos(stroke)); // begge armene samtidig, som i brystsvømming
-      const { x, z } = f.at0(along + 9, 1);
-      me.to = V(x, f.deep + 0.6, z);
-      me.pose(delta, { high: 0.08 * Math.sin(stroke), spin: 1.25, nod: V(-0.75, 0, 0), hands: { L: hand(1), R: hand(-1) }, mood: 'horror' });
+      const jolt = Math.max(...BITES.map((b) => smooth(t, b - 0.05, b + 0.1) * (1 - smooth(t, b + 0.1, b + 0.6))));
+      Object.assign(me.chimp, f.at0(along + 0.18 * jolt, 0.07 * Math.sin(t * 5)));
+      const stroke = t * 11;
+      const hand = (s) => { const a = stroke + (s > 0 ? 0 : Math.PI); return me.at(s * (0.34 + 0.08 * Math.cos(a)), 0.75 + 0.42 * Math.sin(a), 0.35 + 0.42 * Math.cos(a)); }; // annenhver arm, så fort den kan
+      const back = BITES.some((b) => t > b + 0.15 && t < b + 0.75);
+      me.to = back ? me.at(2.4, 0.8, 0.6) : V(f.game.head.x, f.game.head.y + 0.2, f.game.head.z);
+      me.pose(delta, { high: 0.07 * Math.sin(stroke), roll: 0.16 * Math.sin(stroke), spin: 0.75, hands: { L: hand(1), R: hand(-1) }, mood: 'horror' });
     }
-    const near = mix(5.2, 2, smooth(t, 0, 4.4));
-    beast(f, delta, f.at0(along - near, -0.4), { y: f.deep + 0.5, gape: 0.45 + 0.5 * smooth(Math.sin(t * 3.4), -0.2, 0.9), woken: 1, mad: 1, wave: 6 });
-    if (f.at(0.4)) { f.game.sound.once('bobler'); f.think('SWIM!', 2); }
-    if (f.at(2.2)) roar(f, 1.3, 0.6);
-    if (f.at(3.4)) f.game.eel?.voice?.once?.('glefs', 1, undefined, 0.8);
+    const gap = mix(4.6, 2.6, smooth(t, 0, 2)) - 1.35 * Math.max(...BITES.map((b) => smooth(t, b - 0.5, b) * (1 - smooth(t, b, b + 0.7))));
+    beast(f, delta, f.at0(along - gap, -0.15), { y: f.deep + 0.35, gape: (0.7 + 0.3 * smooth(t, 0.4, 1.6)) * (1 - 0.85 * bite), tilt: 0.05 * Math.sin(t * 4), woken: 1, mad: 1, wave: 7 });
+    if (f.at(0.4)) { f.game.sound.once('bobler'); f.think('SWIM!', 1.6); }
+    if (f.at(0.9)) roar(f, 1.5, 0.6);
+    for (const b of BITES) if (f.at(b)) { f.game.eel?.voice?.once?.('glefs', 1.5, undefined, 0.7); f.game.shudder?.(1, 260); }
+    if (f.at(3)) f.game.sound.once('bobler');
   }, end(f) { emerge(f); giveBack(f); } },
 ];
 

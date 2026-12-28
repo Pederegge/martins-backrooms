@@ -5,6 +5,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, SEA } from './bane.js';
 import * as look from './flater.js';
 import { Massive } from './massiv.js';
+import { SeaDoor } from './sjodor.js';
 import { rollC as roll } from './smaatt.js';
 
 export const DROP = 25;       // så høyt over vannet du slippes, i meter
@@ -273,6 +274,10 @@ export function buildDeep(bane, { shapes, stone, rust, bone }) {
   // Alt som ligger på bunnen, er fast. Hendene stopper også mot det.
   bane.massive = new Massive(out);
   bane.solidAt = (x, y, z) => bane.massive.touches(x, y, z, 0.05);
+  if (all.gate) {
+    bane.seaDoor = new SeaDoor(all.gate.at, relic(GATE, all.gate.at.clone().add(new THREE.Vector3(0, 2.6, 2.4)), { map: rust, size: 1.6, metal: true, colour: [1.5, 1.35, 1.1], grown: 0.5 }), bane.things.filter((t) => t.type === 'perle').map((_, i) => glowOf(i)));
+    out.push(bane.seaDoor.group);
+  }
   out.push(...swarms(bane, all), moon());
   return out;
 }
