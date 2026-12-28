@@ -1,5 +1,5 @@
 // Den siste, store kampen: Pip ser at noe ikke stemmer, og løper bort til datamaskinen som styrer rommet.
-// Du, Bo og Kiki holder vaktene unna mens Pip hacker, i tre omganger som blir lengre og verre. For hver omgang ryker mer av illusjonen, og til slutt går alarmen og bøddelen er tilbake.
+// Du, Bo og Kiki holder vaktene unna mens Pip hacker, i tre omganger som blir lengre og verre. For hver omgang ryker mer av illusjonen, og romvesenet som styrer stedet, kommer selv ut av den store døra. Det kommer én gang til i den siste omgangen.
 // Når Pip er inne, blir alle borte, for de var aldri ekte.
 // Blir Pip slått over ende, stopper hackingen og går litt tilbake, men den kan aldri mislykkes.
 import * as THREE from 'three';
@@ -17,7 +17,9 @@ const BEGINS = 4.2;                            // sekunder før de første komme
 const LATE = 12;                               // kommer Pip ikke fram, går det likevel etter så lenge
 const HUNTS = [2, 4];                          // sekunder mellom hver gang en av dem går etter Pip
 // Hvem som kommer i hver omgang, og hva som ryker når den er ferdig. Blir det tomt før Pip er ferdig, kommer det en vakt til.
-const ROUNDS = [['vakt', 'vakt', 'liten', 'vakt'], ['vakt', 'kriger', 'vakt', 'kryper', 'skjold'], ['boddel', 'vakt', 'vakt', 'kriger', 'vakt', 'liten']];
+const BOSS = 'romsjef';
+const ROUNDS = [[BOSS, 'vakt', 'vakt'], ['vakt', 'kriger', 'vakt', 'kryper', 'skjold'], [BOSS, 'vakt', 'vakt', 'kriger', 'vakt', 'liten']];
+const BIG = [BOSS, 'kjempe'];
 const PARTS = ['SKY', 'WALLS', 'SAND'];
 const TORN = [0, 0.16, 0.34, 0.5];             // så mye av himmelen er borte etter hver omgang, fra 0 til 1
 const [MOST, KEPT] = [3, 2];                   // så mange er oppe samtidig, og så mange i køen blir med til neste omgang
@@ -55,7 +57,7 @@ export class Hack {
     game.world.arena?.crater(PLACE.x, PLACE.z + 0.5, 1);
     friends.post = (mate) => this.post(mate);
     this.pip?.cry('sjimp-rop', 1.6);
-    game.say('“This place is fake.\nI can break it!”', 3.8, 'pip');
+    game.say('“Cover me!\nI can break this!”', 3.8, 'pip');
     const [x, z] = [PLACE.x - 2.6, PLACE.z + 3.4];
     game.offerBazooka?.(V(x, game.bane.groundAt(x, z), z));
     game.sound.shine('stor', 60);
@@ -67,6 +69,12 @@ export class Hack {
   // Figuren kan være borte et øyeblikk, for den lastes inn etter at man fortsetter fra lagringen.
   get pip() { return this.friends.left.find((m) => m.id === 2); }
 
+  // Romvesenet, eller kjempen hvis figuren ikke kom fram. Den er sann også når den står i køen.
+  get boss() {
+    const { monsters, queue } = this.game;
+    return monsters.find((m) => BIG.includes(m.name) && m.away <= 0) ?? (queue.some((k) => BIG.includes(k)) ? {} : null);
+  }
+
   // Bare Pip har en fast plass. De andre slåss.
   post(mate) {
     if (mate.id !== 2) return null;
@@ -77,13 +85,14 @@ export class Hack {
   send() {
     const { game } = this;
     const { falls, round } = this;
-    const can = game.monsters.some((m) => m.boss && m.figures.boddel);
-    const all = ROUNDS[round].map((k) => (k === 'boddel' && !can ? 'kjempe' : k));
+    const can = game.monsters.some((m) => m.boss && m.figures.romvesen);
+    const busy = Boolean(this.sent && this.boss); // det første er her fortsatt, eller på vei
+    const all = ROUNDS[round].filter((k) => k !== BOSS || !busy).map((k) => (k === BOSS && !can ? 'kjempe' : k));
     const kinds = all.slice(0, Math.max(MERCY, all.length - falls));
     const most = falls > 1 ? MOST - 1 : MOST;
     if (!this.sent) game.wave(kinds.length, kinds, most); else game.queue.splice(0, Infinity, ...kinds, ...game.queue.slice(0, KEPT));
     this.sent = true;
-    this.big = round === ROUNDS.length - 1;    // den store er på vei, og han skal rett mot Pip
+    this.big = round === ROUNDS.length - 1;    // den store er på vei, og den skal rett mot Pip
     if (game.crowd) game.crowd.pace = { ...CALM, ...PACE, pause: PACE.pause + 0.3 * Math.min(3, falls), windup: PACE.windup + 0.1 * Math.min(3, falls) };
     this.fight.alarm(round > 0);
     game.sound.once('horn');
@@ -104,7 +113,7 @@ export class Hack {
     // Det skal aldri bli stille så lenge Pip holder på.
     this.calm = this.sent && !game.foes ? this.calm + delta : 0;
     if (this.calm > EMPTY) { this.calm = 0; game.queue.push('vakt'); }
-    const boss = this.big && game.monsters.find((m) => ['boddel', 'kjempe'].includes(m.name) && m.away <= 0);
+    const boss = this.big && this.boss?.away <= 0 && !this.boss.entry && this.boss;
     if (boss) { this.big = false; friends.next(boss, 2, 8); boss.voice.once('uhyre', 1.3, undefined, 0.9); }
     // En av dem går etter Pip. Det er den du må stoppe.
     this.wait -= delta;
@@ -138,7 +147,7 @@ export class Hack {
     game.sound.once('feltav');
     game.shudder?.(0.6, 500);
     if (this.round < ROUNDS.length) {
-      game.say(this.round === 1 ? 'The sky is breaking!\nKeep them away!' : 'He is back!\nProtect Pip!', 3.5);
+      game.say(this.round === 1 ? 'The sky is breaking!\nKeep them away!' : this.boss ? 'More guards!\nProtect Pip!' : 'The alien is back!\nProtect Pip!', 3.5);
       this.send();
       return;
     }

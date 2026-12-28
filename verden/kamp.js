@@ -101,8 +101,9 @@ export class Fight {
     const { arena } = quest.game.world;
     arena?.illusion.mend();
     quest.game.world.setAlarm(false);
-    // Bøddelen er med i den siste kampen også, så kroppen hans må være hentet når du fortsetter midt i.
-    if (arena && !this.headsman) quest.game.recruit?.('boddel').then((learn) => { if (!this.gone) learn(); }).catch((error) => { console.error(error); });
+    if (arena && !this.headsman && !wave) quest.game.recruit?.('boddel').then((learn) => { if (!this.gone) learn(); }).catch((error) => { console.error(error); });
+    // Romvesenet er med i den siste kampen. Kroppen hentes nå, og bygges i den første pausen, så det ikke rykker mens du slåss.
+    if (arena) quest.game.recruit?.('romvesen').then((learn) => { this.learn = learn; }).catch((error) => { console.error(error); });
   }
 
   async whistle({ x, z }) {
@@ -169,6 +170,7 @@ export class Fight {
     const { quest, state } = this;
     const { game } = quest;
     this.wait -= delta;
+    if (this.learn && this.wave && state !== 'slag') { this.learn(); this.learn = null; }
     this.friends.update(delta);
     this.offering?.update(delta);
     if (this.max) {

@@ -49,6 +49,14 @@ import { LITTLE } from './yngel.js';
 
 const RED = 0.6;          // hvor rødt et monster i arenaen lyser rett før det slår
 const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', vakt: './figurer/vakt-2.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
+// Hvilken dør i arenaen kommer den ut av? Skjelettene og krypet kommer opp av sanden, og det gjør også bossene som ikke får plass i den store døra.
+const BURIED = new Set(['vanlig', 'liten', 'kryper', 'hornet']);
+const THROUGH = (kind) => {
+  const { title, tall = 1, size = 1, girth = 0, health = 0 } = KINDS[kind] ?? {};
+  if (BURIED.has(kind) || (title && (tall * size > 2.55 || girth > 1.45)) || !health) return null;
+  return title || size > 1.35 ? 'stor' : 'liten';
+};
+const KEEN = 0.8;         // så mye fortere løper den som kom fra en dør, når den er langt unna deg
 const COSTUMES = { ...FIGURES, titan: './figurer/titan-lett.glb', bamsejeger: './figurer/bamse-2.glb' }; // de du kan være
 const GIANT = './figurer/romvesen-2.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
@@ -565,6 +573,19 @@ export class HuntGame extends FightGame {
       gates.splice(Math.max(1, ahead.length));
     }
     const gate = gates[Math.floor(Math.random() * gates.length)];
+    // De levende kommer ut av dørene i muren. Med venner over nett kommer alle opp av sanden, for der flytter en annen på dem.
+    const { doors } = this.world.arena ?? {};
+    const by = this.arena && doors && !this.mates && this.nest?.kind !== this.queue[0] && THROUGH(this.queue[0]);
+    const door = by ? doors.pick(this.head, this.forward, by === 'stor') : null;
+    if (door) {
+      free.grit = this.grit;
+      free.rise(this.queue.shift(), door, true);
+      doors.lift(door, free.enter(door) + 0.6, this.sound);
+      free.hunter.choices.rush = Math.max(free.hunter.choices.rush ?? 0, KEEN); // det er langt bort til deg
+      free.greeted = false;
+      free.voice.once('knurr', 1);
+      return;
+    }
     const spot = this.beside(free.hunter) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
     if (!spot) return;
     free.grit = this.grit;
@@ -797,7 +818,7 @@ export class HuntGame extends FightGame {
     this.spray = (this.spray ?? 0) - delta;
     if (this.spray > 0) return;
     for (const m of this.monsters) {
-      if (!m.root.visible || m.away > 0 || m.tip !== null || m.sunk <= 0.03 || m.sunk >= 1) continue;
+      if (!m.root.visible || m.entry || m.away > 0 || m.tip !== null || m.sunk <= 0.03 || m.sunk >= 1) continue;
       this.spray = 0.09;
       const { size } = m.kind;
       const turn = Math.random() * 2 * Math.PI;
