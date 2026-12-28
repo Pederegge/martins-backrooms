@@ -1175,8 +1175,8 @@ export class FightGame extends ScareGame {
   }
 
   fight(delta, hands) {
-    const { sofa } = this.quest?.lobby ?? {};
-    sofa?.carry(delta, hands, !this.scare && !this.trip && this.quest.lobby.where() === 'lobby');
+    const { sofa, arcade } = this.quest?.lobby ?? {};
+    for (const one of [sofa, arcade]) one?.carry(delta, hands, !this.scare && !this.trip && this.quest.lobby.where() === 'lobby');
     if (this.seated) return;
     const { sword } = this;
     const dazed = this.dazed ?? 0;

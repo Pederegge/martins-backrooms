@@ -28,6 +28,7 @@ import { MaxCorner } from './makskrok.js';
 import { Book } from './samlebok.js';
 import { crown } from './samling.js';
 import { BLOCKS, SofaCorner } from './sofakrok.js';
+import { ArcadeMachine } from './spillemaskin.js';
 import { CLOCK, PILLARS, StoryPort } from './storport.js';
 import { GuestSign, guestsWelcome } from './moduser.js';
 import { ICE, ledges } from './lysramme.js';
@@ -199,6 +200,7 @@ export class Lobby {
     this.pals = new Pals(this);
     if (wasHome()) this.followers = new Followers(this);
     this.sofa = new SofaCorner(this);
+    if (!closed) this.arcade = new ArcadeMachine(this);
     if (!closed) this.shop = new Shop(this.game, this.wall(this.group, SHOP.x, SHOP.z, SHOP.turn));
     const station = (along) => { const { x, z, turn } = beside(SCORES, along); return this.wall(this.group, x, z, turn); };
     if (!closed) this.yours = new YourBoard(this.game, station(SCORES.you));
@@ -690,6 +692,7 @@ export class Lobby {
     if (!this.group.visible) return;
     if (!this.figures && ADMIN) this.makeFigures(); // bare admin kommer hit
     this.sofa.update(delta);
+    this.arcade?.update(delta);
     this.shop?.update(delta);
     this.max?.update(delta);
     this.yours?.update(delta);
@@ -762,6 +765,7 @@ export class Lobby {
     this.hats?.dispose();
     letDown();
     this.sofa.dispose();
+    this.arcade?.dispose();
     this.shop?.dispose();
     this.max?.dispose();
     this.portrait?.dispose();

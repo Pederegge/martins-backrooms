@@ -4,7 +4,8 @@
 export const MOST = 40;          // det meste én runde i en modus gir på letteste grad, uten fiendene
 // Så mye mer gir hver vanskelighetsgrad, se nivaa.js. De som ikke har fiender som blir vanskeligere, står i PLAIN og gir det samme uansett.
 export const EFFORT = { easy: 1, medium: 1.25, hard: 1.5, legend: 2 };
-const PLAIN = ['tennis', 'brawl', 'loype', 'loype2'];
+const PLAIN = ['tennis', 'brawl', 'frukt', 'klatre', 'loype', 'loype2'];
+export const MACHINE = { keys: ['frukt', 'klatre'], most: 60 }; // spillemaskinen i lobbyen gir ikke mer enn dette på en dag
 const OTHER = 8;                 // for en runde i en modus som ikke har fått sin egen linje i ROUNDS
 
 // Småting. Den som henter en ting, får dette hver gang.
@@ -71,6 +72,8 @@ export const ROUNDS = {
   mester: (r) => ({ counts: { treff: r.hits }, points: 5 + Math.round((r.hits ?? 0) / 2) }),
   tennis: (r) => ({ counts: { tv: 1 }, points: 3 + 4 * (r.wins ?? 0) }),
   brawl: (r) => ({ counts: { tv: 1 }, points: 3 + 4 * (r.wins ?? 0) }),
+  frukt: (r) => ({ counts: { tv: 1 }, points: r.best ? 15 : 5 }),
+  klatre: (r) => ({ counts: { tv: 1 }, points: r.best ? 15 : 5 }),
   ting: () => ({ counts: { ting: 1 }, points: 8 }),
   monsteret: (r) => ({ counts: { tatt: r.caught, natt: r.safe }, points: 2 + (r.score ?? 0) / 8 }),
   uendelig: (r) => ({ counts: { etasje: r.floor }, points: 4 * (r.floor - 1) + (r.score ?? 0) / 25 }),

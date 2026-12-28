@@ -12,7 +12,9 @@ import { hintOf, isOpen } from './laaser.js';
 import { TELLY } from './plantegning.js';
 import { Console } from './retro/konsoll.js';
 import { Pipes } from './retro/pipelyd.js';
-import { COLOURS, H, W } from './retro/piksler.js';
+import { H, W } from './retro/piksler.js';
+import { screenMaterial, sendColours } from './retro/skjerm.js';
+import { BLOCKS as MACHINE, cabinet } from './spillemaskin.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { within as between } from './smaatt.js';
 
@@ -40,6 +42,7 @@ export const BLOCKS = [
   { x: MID, z: TV, wide: 1.5, deep: 0.56, high: 1.45 },
   ...[-1, 1].map((s) => ({ x: MID + s * (BIG.wide / 2 + 0.06), z: BIG.z, wide: 0.14, deep: 0.3, high: 3.3 })),
   ...POUFS.map(([x, z]) => ({ x, z, wide: 0.5, deep: 0.5, high: 0.3 })),
+  ...MACHINE, // spillemaskinen på langveggen
 ];
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -66,39 +69,6 @@ function soft(w, h, d, r, [x, y, z], turn = [0, 0, 0]) {
 }
 
 const tube = (points, r, n = 10) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => V(...p))), n, r, 6);
-
-// Skjermen. Punktene er tall i paletten, så hele bildet er 48 kB.
-function screenMaterial(pixels) {
-  const map = new THREE.DataTexture(pixels.data, W, H, THREE.RedFormat, THREE.UnsignedByteType);
-  const colours = new THREE.DataTexture(new Uint8Array(COLOURS * 4).fill(255), COLOURS, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
-  for (const t of [map, colours]) { t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; }
-  const material = new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: map }, uColours: { value: colours }, uLight: { value: new THREE.Vector3(1, 1, 1) } },
-    vertexShader: 'varying vec2 vUv; varying vec3 vEye; void main() { vUv = uv; vec4 at = modelViewMatrix * vec4(position, 1.0); vEye = normalize(normalMatrix * normal) * dot(normalize(-at.xyz), normalize(normalMatrix * normal)); gl_Position = projectionMatrix * at; }',
-    fragmentShader: `uniform sampler2D uMap, uColours; uniform vec3 uLight; varying vec2 vUv; varying vec3 vEye;
-      const vec2 SIZE = vec2(${W}.0, ${H}.0);
-      vec3 dotAt(vec2 at) {
-        float n = texture2D(uMap, (clamp(at, vec2(0.0), SIZE - 1.0) + 0.5) / SIZE).r * 255.0;
-        return pow(texture2D(uColours, vec2((n + 0.5) / ${COLOURS}.0, 0.5)).rgb, vec3(2.2));
-      }
-      void main() {
-        vec2 p = vUv * 2.0 - 1.0;
-        vec2 at = vec2(vUv.x, 1.0 - vUv.y) * SIZE - 0.5;
-        vec2 wide = clamp(fwidth(at), 0.0, 1.0);
-        vec2 f = fract(at);
-        f = smoothstep(0.5 - 0.5 * wide - 0.08, 0.5 + 0.5 * wide + 0.08, f); // skarpe punkter uten taggete kanter
-        vec2 i = floor(at);
-        vec3 c = mix(mix(dotAt(i), dotAt(i + vec2(1.0, 0.0)), f.x), mix(dotAt(i + vec2(0.0, 1.0)), dotAt(i + vec2(1.0)), f.x), f.y);
-        float lines = 0.5 + 0.5 * cos((at.y + 0.5) * 6.2832);
-        c *= mix(1.0, 1.08 - 0.2 * lines, 1.0 - smoothstep(0.25, 0.6, wide.y));  // linjene i bildet, bare når du er nær
-        c *= 1.0 - 0.35 * pow(max(abs(p.x), abs(p.y)), 6.0);
-        c += 0.02 + 0.03 * smoothstep(0.35, 0.0, length(p - vec2(-0.55, 0.62)));  // glasset
-        gl_FragColor = vec4(c * uLight, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  return { material, map, colours };
-}
 
 export class SofaCorner {
   constructor(lobby) {
@@ -171,11 +141,12 @@ export class SofaCorner {
     for (const [dx, c] of [[-0.15, '#c93a32'], [-0.1, '#4a4a55']]) box([0.03, 0.014, 0.012], [cx + dx, cy + 0.075, cz - 0.134], c, 0);
     if (isOpen('retro')) [['#2f7dc4', 0], ['#45a457', 0.05], ['#8a4fc0', -0.06]].forEach(([c, a], i) => put(new THREE.BoxGeometry(0.15, 0.022, 0.12).rotateY(a).translate(MID - 0.42, 0.092 + i * 0.024, TV - 0.1), c, 0.03));
     put(tube([[cx - 0.1, cy + 0.03, cz + 0.13], [cx - 0.3, 0.09, TV + 0.2], [MID - 0.1, 0.3, TV + 0.26]], 0.007), '#1c1a1a', 0);
+    parts.push(cabinet()); // spillemaskinen er med her, så den ikke koster et eget tegnekall
     this.set = new THREE.Mesh(mergeGeometries(parts), roomPaint());
     this.group.add(this.set);
     for (const g of parts) g.dispose();
 
-    this.picture = screenMaterial(this.console.screen);
+    this.picture = screenMaterial(this.console.screen.data, W, H);
     const glass = new THREE.PlaneGeometry(...GLASS, 14, 10);
     const at = glass.attributes.position;
     for (let i = 0; i < at.count; i++) at.setZ(i, 0.028 * (1 - (at.getX(i) / bw) ** 2) * (1 - (at.getY(i) / bh) ** 2)); // litt buet
@@ -210,15 +181,7 @@ export class SofaCorner {
   }
 
   // Sender bildet til skjermkortet.
-  send() {
-    const { map, colours } = this.picture;
-    const { screen } = this.console;
-    map.needsUpdate = true;
-    if (!screen.changed) return;
-    screen.changed = false;
-    for (let i = 0; i < COLOURS; i++) for (let k = 0; k < 3; k++) colours.image.data[i * 4 + k] = screen.palette[i * 3 + k];
-    colours.needsUpdate = true;
-  }
+  send() { sendColours(this.picture, this.console.screen); }
 
   // --- Lyd og stemning ---
 
