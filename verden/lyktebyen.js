@@ -8,6 +8,7 @@ import { DECK, GATES, HATCH, HIGH, PAVILION, WALL, built, corner } from './lykte
 import { Pile, falling } from './ruinlys.js';
 import { LEAF, leaf } from './tretopp.js';
 import { bent, boulder, bush } from './villbygg.js';
+import { leaves } from './svingkart.js';
 import { CAMP, FORT, GLADE, LONG, PIECES, RUIN, TOWN, TREES, WIDE, ground, lagoonAt, roll, taken, toPath } from './villmark.js';
 import { growths } from './villsanking.js';
 import { sprouts } from './villstoff.js';
@@ -79,7 +80,8 @@ function house(chunks, lamps, n) {
     bark.rod(post, [post[0], h + 0.62, post[2]], 0.055, WOOD, 5);
     if (i === door) continue;
     const next = at(DECK - 0.08, i + 1, 0.6);
-    line(bark, curve([at(DECK - 0.08, i, 0.6), [(post[0] + next[0]) / 2, h + 0.5, (post[2] + next[2]) / 2], next], 3), 0.04, WOOD, 5);
+    const middle = [(post[0] + next[0]) / 2, h + 0.5, (post[2] + next[2]) / 2];
+    if (!leaves(middle[0], middle[2])) line(bark, curve([at(DECK - 0.08, i, 0.6), middle, next], 3), 0.04, WOOD, 5);
     // Veggen, med et rundt vindu i annenhver.
     const [p, q] = [at(WALL, i, 0), at(WALL, i + 1, 0)];
     const lift = ([a1, , c1]) => [a1, h + HIGH, c1];
