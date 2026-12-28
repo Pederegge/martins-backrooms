@@ -13,12 +13,13 @@ import { Bounce } from './sprett.js';
 import { Tag } from './sisten.js';
 import { Slings } from './slenge.js';
 import { Bananas } from './villfunn.js';
-import { BANANAS, GLADE, LAGOON, MUSHROOMS, ROPES } from './villmark.js';
+import { BANANAS, GLADE, LAGOON, MUSHROOMS, ROPES, lagoonAt } from './villmark.js';
 import { Nightfall } from './villnatt.js';
 import { BigGong } from './storgong.js';
 import { Critters } from './villdyr.js';
 import { Oasis } from './oase.js';
 import { Race } from './villlop.js';
+import { thin } from './grovt.js';
 import { CAPS, LANDS, VINES } from './villloype.js';
 import { ROPES as HIGH } from './toppkart.js';
 import * as FERD from './villferd.js';
@@ -37,6 +38,8 @@ import { TopLife } from './toppliv.js';
 import { FirstSteps } from './nykommer.js';
 import { TopGate } from './toppport.js';
 import { night } from './villstoff.js';
+
+const [HURRY, EASY] = [11, 0.3]; // fra denne farten nedover, i meter i sekundet, er tyngden bare så stor del av det vanlige
 
 export class Wilderness extends Secret {
   constructor(quest) {
@@ -231,6 +234,7 @@ export class Wilderness extends Secret {
   update(delta) {
     const { game, bane } = this;
     bane.gather(game.head.x, game.head.z, game.inVR ? undefined : game.head.y);
+    this.soften();
     super.update(delta);
     this.top.update(delta);
     this.play.update(delta);
@@ -256,6 +260,7 @@ export class Wilderness extends Secret {
     this.bananas.update(delta);
     this.gathering.update(delta);
     this.tag.update(delta);
+    thin(this.tag.bots.map((b) => b.chimp), game.head);
     this.critters.update(delta);
     this.race.update(delta);
     this.style?.update(delta);
@@ -264,8 +269,18 @@ export class Wilderness extends Secret {
     this.fort?.update(delta);
   }
 
+  // Det er langt ned fra trærne. Når farten er blitt stor, øker den saktere, så et langt fall er snillere for magen.
+  // Er du på vei til en sopp eller et dekk, faller du som vanlig, ellers bommer du. Det gjør du også i et stup mot lagunen.
+  soften() {
+    const { game } = this;
+    if (!game.arms) return;
+    const fast = game.inVR ? -game.arms.velocity.y : game.fallSpeed || 0;
+    game.arms.pull = fast > HURRY && !game.homing && !this.story && lagoonAt(game.head.x, game.head.z) > 1 ? EASY : 1;
+  }
+
   leave() {
     this.bane.tick = null;
+    if (this.game.arms) this.game.arms.pull = 1;
     if (!isMode(this.bane.key)) giveBack(this.quest);
     this.story?.leave();
     this.gong.dispose();

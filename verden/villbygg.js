@@ -11,7 +11,7 @@ import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
 import { Reflection, cascade, jungly, leafier, spray, survey } from './villglans.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
-import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, FORT, GIANTS, GLADE, GROVE, HOMES, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, toPath } from './villmark.js';
+import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, toPath } from './villmark.js';
 import { LEAF, leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildToys } from './lekebygg.js';
@@ -286,7 +286,7 @@ function canopyTown(chunks) {
   for (const [n, d] of DECKS.entries()) planks(chunks.of('wood', d.x0, d.z0), d, n * 3 + 5);
   for (const [n, [x, z, h, r]] of GIANTS.entries()) {
     const [bark, green, wood] = [chunks.of('bark', x, z), chunks.of('leaf', x, z), chunks.of('wood', x, z)];
-    trunk(bark, x, z, r, ground.at(x, z) - 0.5, 27, n * 11 + 3, { sides: 14 });
+    trunk(bark, x, z, r, ground.at(x, z) - 0.5, GIANT, n * 11 + 3, { sides: 14 });
     // Røttene, så høye at de ser ut som vegger nær stammen.
     for (const [a, b, thick] of giantRoots(GIANTS[n], n)) bark.rod(a, b, thick, [0.92, 0.88, 0.8], 7);
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bark.rod([x + a * r * 0.6, h - 1.4 - r, z + b * r * 0.6], [x + a * 3.5, h - 0.2, z + b * 3.5], 0.16, [0.9, 0.85, 0.76], 7);
@@ -294,7 +294,7 @@ function canopyTown(chunks) {
     // Greiner og løv over dekket, og et tykt tak øverst.
     for (let k = 0; k < 7; k++) {
       const a = (k / 7) * 6.28 + n;
-      const y = Math.max(h + 6.5, 15) + 9 * roll(n * 5 + k);
+      const y = Math.max(h + 6.5, 22) + 7 * roll(n * 5 + k);
       const far = 3 + 2.6 * roll(k + n * 3);
       bark.rod([x, y - 2, z], [x + Math.cos(a) * far, y, z + Math.sin(a) * far], 0.2, [0.9, 0.86, 0.78], 6);
       bush(green, [x + Math.cos(a) * far, y, z + Math.sin(a) * far], 3.8, 15, n * 60 + k * 11, 0.95);
@@ -316,6 +316,10 @@ function canopyTown(chunks) {
       }
     }
   }
+  // Hylla der stokken ender, med to stag inn til stammen.
+  const { x0, z0, z1, h0 } = LEDGE;
+  planks(chunks.of('wood', 104, 72), LEDGE, 77);
+  for (const z of [z0 + 0.3, z1 - 0.3]) chunks.of('bark', 104, 72).rod([103.4, h0 - 2, 72], [x0 + 0.3, h0 - 0.2, z], 0.13, [0.9, 0.85, 0.76], 6);
   for (const [n, b] of BRIDGES.entries()) {
     const [cx, cz] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
     const wood = chunks.of('wood', cx, cz);
@@ -356,7 +360,8 @@ function forest(chunks, palmBark, fronds) {
     const tint = crown(t.seed, [0.78 + 0.35 * hue, 1.05, 0.5 + 0.15 * (1 - hue)]);
     for (let k = 0; k < crowns; k++) {
       const a = (k / crowns) * 6.28 + t.seed;
-      const h = y + t.tall * (t.ring ? 0.35 + 0.6 * (k / crowns) : 0.62 + 0.36 * roll(t.seed + k * 3));
+      const old = t.tall - (t.up ?? 0);
+      const h = y + (t.ring ? t.tall * (0.35 + 0.6 * (k / crowns)) : (t.up ?? 0) + old * (0.62 + 0.36 * roll(t.seed + k * 3)));
       const far = t.r + 0.8 + 2.2 * roll(t.seed * 3 + k);
       if (!t.ring) bark.rod([t.x, h - 1.8, t.z], [t.x + Math.cos(a) * far, h, t.z + Math.sin(a) * far], 0.05 + t.r * 0.16, [0.9, 0.86, 0.78], 5);
       bush(green, [t.x + Math.cos(a) * far, h, t.z + Math.sin(a) * far], t.ring ? 4.2 : 3.3, t.ring ? 10 : 13, t.seed * 40 + k * 11, tone, tint);
@@ -366,7 +371,7 @@ function forest(chunks, palmBark, fronds) {
     else if (roll(t.seed + 8) > 0.55) for (let i = 0; i < 3; i++) { const a = roll(t.seed + i) * 6.28; leaf(green, 'vine', [t.x + Math.cos(a) * (t.r + 0.1), y + 5 + 3 * roll(i + t.seed), t.z + Math.sin(a) * (t.r + 0.1)], [0.03, -1, 0.02], 3.4, [0.8, 0.95, 0.5], a); }
   }
   // Planter som har slått rot oppe på stammene, og lianer som henger ned fra kronene.
-  for (const [n, t] of [...TREES.filter((q) => !q.ring), ...GIANTS.map(([x, z, h, r], i) => ({ x, z, r: r * 1.05, tall: 24, seed: i * 17 + 900, over: h }))].entries()) {
+  for (const [n, t] of [...TREES.filter((q) => !q.ring), ...GIANTS.map(([x, z, h, r], i) => ({ x, z, r: r * 1.05, tall: 31, seed: i * 17 + 900, over: h }))].entries()) {
     const y = ground.at(t.x, t.z);
     const green = chunks.of('leaf', t.x, t.z);
     if (roll(t.seed * 1.9) < 0.6) for (let c = 0; c < (t.over ? 3 : 1); c++) {
@@ -383,7 +388,7 @@ function forest(chunks, palmBark, fronds) {
       const far = t.r + 1 + 2.2 * roll(t.seed + i * 4.1);
       const [x, z] = [t.x + Math.cos(a) * far, t.z + Math.sin(a) * far];
       if (toPath(x, z) < 1.6) continue;
-      const [top, long] = [y + (t.over ? 15 : t.tall * 0.62), 1.3 + 0.6 * roll(t.seed + i * 8.3)];
+      const [top, long] = [y + (t.over ? 22 : (t.up ?? 0) + (t.tall - (t.up ?? 0)) * 0.62), 1.3 + 0.6 * roll(t.seed + i * 8.3)];
       for (let k = 0; k < 2 + 4 * roll(t.seed * 2 + i * 6.1); k++) leaf(green, 'vine', [x, top - k * long * 0.95, z], [0.02, -1, 0.02], long, [0.8, 0.95, 0.5], a + k * 0.7);
     }
   }

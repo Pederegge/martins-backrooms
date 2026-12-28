@@ -11,6 +11,7 @@ import { Terrain, bumps } from './terreng.js';
 import * as course from './villloype.js';
 import * as ferd from './villferd.js';
 import { TREES as SWINGERS } from './svingkart.js';
+import * as leker from './lekekart.js';
 import * as topp from './toppkart.js';
 
 export const [WIDE, LONG] = [152, 152];
@@ -96,7 +97,8 @@ export const TEMPLE = STEPS_.flatMap((r, i) => {
 TEMPLE.push(ramp(RUIN.x - 1.7, RUIN.z - 15.6, RUIN.x + 1.7, RUIN.z - 3, RUIN.base, RUIN.base + STORY * 5, 'z', { solid: true, kind: 'trapp' }));
 
 // Kjempetrærne: x, z, høyden på dekket og hvor bred stammen er. Broene går i ring, med lianer tvers over.
-export const GIANTS = [[104, 72, 5, 1.2], [104, 92, 5, 1.1], [120, 72, 8, 1.4], [120, 92, 8, 1.3], [136, 72, 11, 1.4], [136, 92, 11, 1.3], [120, 56, 13, 1.5]];
+export const GIANTS = [[104, 72, 13, 1.2], [104, 92, 13, 1.1], [120, 72, 16, 1.4], [120, 92, 16, 1.3], [136, 72, 19, 1.4], [136, 92, 19, 1.3], [120, 56, 21, 1.5]];
+export const GIANT = 34; // toppen av stammene
 const HALF = 4;
 export const DECKS = GIANTS.flatMap(([x, z, h], n) => {
   // En luke i det ene hjørnet, så man kan klatre rett opp langs stammen.
@@ -107,9 +109,11 @@ export const DECKS = GIANTS.flatMap(([x, z, h], n) => {
   return [deck(a, z - HALF, b, z + HALF, h, { giant: n }), deck(c, e, d, f, h, { giant: n }), deck(c, sz > 0 ? z + 2.3 : z - HALF, d, sz > 0 ? z + HALF : z - 2.3, h, { giant: n })];
 });
 export const BRIDGES = [
-  ramp(107.8, 70, 116.2, 71.6, 5, 8, 'x'), ramp(123.8, 72.6, 132.2, 74.2, 8, 11, 'x'), ramp(135, 75.8, 136.6, 88.2, 11, 11, 'z'),
-  ramp(123.8, 90, 132.2, 91.6, 8, 11, 'x'), ramp(107.8, 92.6, 116.2, 94.2, 5, 8, 'x'), ramp(102, 75.8, 103.6, 88.2, 5, 5, 'z'),
+  ramp(107.8, 70, 116.2, 71.6, 13, 16, 'x'), ramp(123.8, 72.6, 132.2, 74.2, 16, 19, 'x'), ramp(135, 75.8, 136.6, 88.2, 19, 19, 'z'),
+  ramp(123.8, 90, 132.2, 91.6, 16, 19, 'x'), ramp(107.8, 92.6, 116.2, 94.2, 13, 16, 'x'), ramp(102, 75.8, 103.6, 88.2, 13, 13, 'z'),
 ];
+// Hylla rundt stammen der den veltede stokken ender. Derfra klatrer man videre opp til dekket.
+export const LEDGE = deck(100.2, 71.2, 103, 74.8, 5, { ledge: true });
 // Den veltede stammen fra bakken og opp i det første treet, og en til over stien ved ruinene.
 export const LOGS = [
   ramp(87.6, 72.2, 100.4, 73.8, ground.at(87.6, 73) + 0.1, 5, 'x', { kind: 'stokk' }),
@@ -119,7 +123,7 @@ export const LOGS = [
 // De følger rutene, for det er rutene som sier hvor det er vann.
 export const PIER = [deck(80, 44, 82, 58, 0.5, { kind: 'brygge' }), deck(78, 40, 84, 44, 0.5, { kind: 'brygge' }), deck(60, 30, 64, 34, 0.18, { kind: 'brygge', raft: true })];
 
-export const PIECES = [...CLIFFS, ...TEMPLE, ...DECKS, ...BRIDGES, ...LOGS, ...PIER, ...course.STANDS, ...ferd.STANDS];
+export const PIECES = [...CLIFFS, ...TEMPLE, ...DECKS, LEDGE, ...BRIDGES, ...LOGS, ...PIER, ...course.STANDS, ...ferd.STANDS];
 
 // Soppen man spretter på: x, z, bredden på hatten og hvor høyt den står.
 export const MUSHROOMS = [
@@ -130,9 +134,9 @@ export const MUSHROOMS = [
 
 // Tauene, som i slenge.js. Lengst øst går de tvers over gapet mellom de to midterste kjempene.
 export const ROPES = [
-  { x: 120, y: 14.6, z: 79.2, long: 6.45, wide: 2.8, way: [0, 1] },
-  { x: 120, y: 14.6, z: 84.8, long: 6.45, wide: 2.8, way: [0, 1], phase: Math.PI },
-  { x: 120, y: 18.4, z: 64.2, long: 9.6, wide: 3, way: [0, 1], phase: 1 },
+  { x: 120, y: 22.6, z: 79.2, long: 6.45, wide: 2.8, way: [0, 1] },
+  { x: 120, y: 22.6, z: 84.8, long: 6.45, wide: 2.8, way: [0, 1], phase: Math.PI },
+  { x: 120, y: 26.4, z: 64.2, long: 9.6, wide: 3, way: [0, 1], phase: 1 },
   { x: 88.6, y: ground.at(88.6, 66) + 7.6, z: 66, long: 6.3, wide: 2.4, way: [1, 0], phase: 0.5 },
   { x: 94.4, y: ground.at(94.4, 66) + 8.2, z: 66, long: 6.4, wide: 2.6, way: [1, 0], phase: 2.5 },
   { x: 64, y: 7.8, z: 52.4, long: 5.9, wide: 2.2, way: [0, 1], phase: 1.5 },     // ut over lagunen
@@ -140,8 +144,8 @@ export const ROPES = [
   { x: 49, y: 14.8, z: 37, long: 6.2, wide: 2.2, way: [1, 0], phase: 0.8 },      // fra toppen av klippen
   { x: 60, y: 9.6, z: 92, long: 7.2, wide: 2.6, way: [1, 0], phase: 2 },
   // Taubanene: fra toppen til stranden, fra kjempene til soppskogen, og fra klippen til byggeplassen.
-  { x: 116.3, y: 16.4, z: 55, long: 2.5, rail: [101, 4.7, 50.4] },
-  { x: 136, y: 14.4, z: 95.7, long: 2.5, rail: [129.6, 5, 113] },
+  { x: 116.3, y: 24.4, z: 55, long: 2.5, rail: [101, 4.7, 50.4] },
+  { x: 136, y: 22.4, z: 95.7, long: 2.5, rail: [129.6, 5, 113] },
   { x: 37.4, y: 14.4, z: 34.7, long: 2.5, rail: [33.4, 5, 57.4] },
 ];
 
@@ -152,7 +156,7 @@ export const BANANAS = [
   { x: 62, z: 32 },                     // på flåten
   { x: 64, z: 48.6, y: 2.8 },           // ute over lagunen, der lianen fra stranden når
   { x: 121.6, z: 54.4 },                // øverst i det høyeste treet
-  { x: 120, z: 82, y: 9.4 },            // midt mellom lianene
+  { x: 120, z: 82, y: 17.4 },            // midt mellom lianene
   { x: 134.2, z: 94.6 },                // i det ytterste treet
   { x: 119.4, z: 124, up: 2.6 },        // over den største soppen
   { x: 113.6, z: 130, up: 1.4 },
@@ -195,7 +199,18 @@ for (let i = 0; i < 700 && PALMS.length < 26; i++) {
 
 // Trærne som står i veien for dekkene og lianene i villferd.js, tas bort igjen, så resten av skogen står der den sto.
 for (const list of [TREES, PALMS]) list.splice(0, list.length, ...list.filter((t) => t.ring || !(ferd.inWay(t.x, t.z) || ferd.inNest(t.x, t.z))));
+ferd.HOLDS.forEach(([x, z, r], i) => TREES.push({ x, z, r, tall: 15 + 2.5 * roll(i + 71), seed: 3100 + i * 7, ring: false }));
 planted = true;
+
+// Så strekker skogen seg. Stammene blir lengre, og kronene er like store som før, så det er langt ned fra dekkene og husene.
+// Under rutsjebanene får trærne stå som de er.
+export const GROWN = 8;
+for (const t of TREES) {
+  if (leker.SLIDES.some((s) => s.path.some((p) => Math.hypot(p.x - t.x, p.z - t.z) < 5 && p.y < t.tall + GROWN + 5))) continue;
+  t.up = GROWN;
+  t.tall += GROWN;
+  if (!t.ring) t.r = Math.min(0.95, t.r * 1.2);
+}
 
 // Trehusene, portene og bruene i lyktebyen. De er bare med i den store jungelen.
 export const TOWN = town(TREES, ground);
@@ -466,12 +481,12 @@ export function trunksOf(race = true) {
   return [
     ...TREES.filter((t) => !t.ring).map((t) => ({ x: t.x, z: t.z, r: t.r, top: land(t.x, t.z) + t.tall, tree: true })),
     ...PALMS.map((t) => ({ x: t.x, z: t.z, r: 0.24, top: land(t.x, t.z) + t.tall, stand: true, wide: 0.45 })),
-    ...GIANTS.map(([x, z, , r]) => ({ x, z, r, top: 27, tree: true })),
+    ...GIANTS.map(([x, z, , r]) => ({ x, z, r, top: GIANT, tree: true })),
     ...HOMES.map(([i, j, r]) => ({ x: GLADE.x + i * GLADE.tile, z: GLADE.z + j * GLADE.tile, r, top: 20, tree: true })),
     ...MUSHROOMS.flatMap(([x, z, r, h]) => shroom(x, z, r, land(x, z) + h)),
     ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true })), ...SWINGERS.map(([x, z, r, top]) => ({ x, z, r, top, tree: true, toy: true })), ...ferd.CAPS.flatMap((c) => shroom(...c)), { x: tower.x, z: tower.z, r: tower.r, top: tower.top, tree: true }, ...stakes(land), ...TOWN.stems] : []),
     ...TREES.filter((t) => !t.ring).flatMap((t) => skirt(t.x, t.z, t.r, land(t.x, t.z) - 0.4, land(t.x, t.z) + t.tall)),
-    ...GIANTS.flatMap(([x, z, , r]) => skirt(x, z, r, land(x, z) - 0.5, 27)), ...GIANTS.flatMap((g, n) => giantRoots(g, n).flatMap(stubs)),
+    ...GIANTS.flatMap(([x, z, , r]) => skirt(x, z, r, land(x, z) - 0.5, GIANT)), ...GIANTS.flatMap((g, n) => giantRoots(g, n).flatMap(stubs)),
     // Foten av trærne utenfor kanten, der den stikker inn til deg.
     ...TREES.filter((t) => t.ring && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => open(t.x + a * t.r * 1.8, t.z + b * t.r * 1.8))).flatMap((t) => skirt(t.x, t.z, t.r, land(t.x, t.z) - 0.4, land(t.x, t.z) + t.tall)),
     ...LOGS.flatMap((p) => under(p, 1.6)), ...KING,
