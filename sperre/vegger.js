@@ -179,12 +179,16 @@
       if (quiet()) { last = null; T.keys(); return; }
       left -= d; hold -= d;
       if (left < 0) { way += (rnd() - 0.5) * 2.6; left = 0.6 + rnd() * 2.5; if (rnd() < jump) hold = 0.35; }
-      T.face(g.head.x + Math.sin(way), g.head.z + Math.cos(way)); T.keys('KeyW', 'ShiftLeft', ...(hold > 0 ? ['KeyV'] : []));
+      if (T.vr) { // i brillene går du med stikka, og lener deg fram og tilbake i stua samtidig
+        const lean = 0.3 * Math.sin(T.t * 2.1), side = 0.2 * Math.sin(T.t * 1.3), turn = way + Math.PI - g.body.rotation.y;
+        T.vr.look(turn); T.vr.move({ head: [side, 1.6 + 0.25 * Math.min(0, Math.sin(T.t * 0.7)), -lean], L: [side - 0.25, 1.1, -0.35 - lean], R: [side + 0.25, 1.1, -0.35 - lean] });
+        T.vr.stick('L', 0, -1); T.vr.press('R', 'b-button', hold > 0 ? 1 : 0);
+      } else { T.face(g.head.x + Math.sin(way), g.head.z + Math.cos(way)); T.keys('KeyW', 'ShiftLeft', ...(hold > 0 ? ['KeyV'] : [])); }
       const now = [g.head.x, g.head.y, g.head.z];
       if (last) {
         const [dx, dy, dz] = now.map((v, k) => v - last[k]), far = Math.hypot(dx, dz);
         out.far += far;
-        if (far > 3.6 * 1.6 * d + 0.12) out.thrown.push([...last, ...now, +far.toFixed(2)]);
+        if (far > (T.vr ? 7 : 3.6 * 1.6) * d + 0.12) out.thrown.push([...last, ...now, +far.toFixed(2)]);
         if (far > 0.005) { const hit = cast(...last, dx / far, 0, dz / far, far, 2); if (hit && hit[2] < 0.8) out.through.push([...last, dx / far, dz / far, nameOf(hit)]); }
         if (dy < -0.02) { const hit = cast(...last, 0, -1, 0, -dy, 2); if (hit) out.under.push([...now, 'falt gjennom ' + nameOf(hit)]); }
         still = far < 0.004 ? still + d : 0;

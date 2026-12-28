@@ -1,6 +1,6 @@
 // Stemmer det du ser med det du går i? Leser alt som er tegnet på et sted, går over alt man kan stå på, og sammenligner.
 // node sperre/vegger.cjs <sted> [frø]. Et sted er et kart (havet, bum …), en modus (gladiator …), lobby, eller duell:<bane>.
-// BILDE=<mappe> lager bilde av hvert funn. LANG=<sekunder> lar en spiller løpe på måfå i tillegg, og HAKK=1 gjør det med ti bilder i sekundet.
+// BILDE=<mappe> lager bilde av hvert funn. LANG=<sekunder> lar en spiller løpe på måfå i tillegg, og HAKK=1 gjør det med ti bilder i sekundet. BRILLER=1 løper med stikka i simulerte briller i stedet, og leser ikke kartet.
 const fs = require('fs'), path = require('path');
 const { open } = require('./lib.cjs');
 const { skipFilm } = require('./blind/hopp.cjs');
@@ -31,7 +31,9 @@ const f1 = (p) => `(${p[0].toFixed(1)}, ${p[1].toFixed(1)}, ${p[2].toFixed(1)})`
 
 if (require.main === module) (async () => {
   const [place, seed = 1] = process.argv.slice(2);
-  const s = await exports.enter(place, +seed);
+  const s = await exports.enter(place, +seed, process.env.BRILLER ? { vr: true } : {});
+  if (process.env.BRILLER && !await s.ev(() => T.game.inVR)) throw new Error('kom ikke inn i brillene');
+  if (process.env.BRILLER) await s.ev(() => V.gather()); else {
   const got = await s.ev(() => V.gather());
   console.log(`${place}: ${got.tris} trekanter`, got.odd.length ? `ikke lest: ${got.odd.map((o) => o.join(' x')).join(', ')}` : '');
   const r = await s.ev((o) => V.map(o), { step: +(process.env.STEG || 0.2) });
@@ -56,6 +58,7 @@ if (require.main === module) (async () => {
       const url = await s.ev(([p, d, t]) => { const low = t === 'GJENNOM' ? p[9] : p[1], g = T.game; if (g.note) g.note.visible = false; if (g.mate?.group) g.mate.group.visible = false; return T.look(p[0] - d[0] * 1.4, low + 1.05, p[2] - d[1] * 1.4, p[0], low + 0.5, p[2]); }, [p, d, t]);
       const file = `${process.env.BILDE}/${place.replace(':', '-')}-${String(i).padStart(2, '0')}-${t}.png`; fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64')); console.log(`  bilde ${file} ${f1(p)} ${g.name}`);
     }
+  }
   }
   if (process.env.LANG) {
     const o = await s.ev(([n, dt, seed]) => V.roam(n, { dt, seed }), [+process.env.LANG, process.env.HAKK ? 0.1 : 1 / 30, +seed]);
