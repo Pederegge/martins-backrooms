@@ -120,7 +120,7 @@ export class Nightfall {
     g.instanceCount = LAMPS.length;
     const mesh = new THREE.Mesh(g, rich(gritMany(this.bane.scenery.plank, { pale: 0.5, bright: 2.3 }), { relief: 0.02, moss: 0.2, worn: 0.3 }));
     mesh.frustumCulled = false;
-    this.closest = new Closest(g, ['place', 'turn'], this.spots.map(([x, , z]) => ({ x, z })), 44);
+    this.closest = new Closest(g, ['place', 'turn'], this.spots.map(([x, , z]) => ({ x, z })), 26);
     return mesh;
   }
 

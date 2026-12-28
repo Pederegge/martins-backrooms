@@ -436,8 +436,8 @@ export class Life {
   tick() {
     if (this.shown !== this.laid) { this.shown = this.laid; this.raft.geometry.setDrawRange(0, this.ends[this.laid - 1]); }
     const { head } = this.game;
-    this.raft.visible = gap(RAFT, head) < 55;
-    this.heap.visible = gap(STACK, head) < 45 && this.laid < DONE;
+    this.raft.visible = gap(RAFT, head) < 26;
+    this.heap.visible = gap(STACK, head) < 26 && this.laid < DONE;
     const b = this.carrier;
     if (!b) return;
     this.load.position.copy(b.at(0, 1.04, 0.05));
