@@ -113,6 +113,7 @@ export async function map() {
   // Foran cellene, i dørene og ved porten står det ingenting.
   const front = ROOMS.flatMap(({ cells, face }) => cells.flatMap(([x, y]) => (face === 's' ? [[x, y], [x - 1, y], [x + 1, y], [x, y + 1], [x - 1, y + 1], [x + 1, y + 1]] : [[x, y], [x, y - 1], [x, y + 1], [x - 1, y], [x - 1, y - 1], [x - 1, y + 1]])));
   dressShip(bane, { keep: [...front, ...inside(3, 3, 6, 7), ...inside(9, 5, 4, 3), ...NOOKS, [16, 13], [16, 14], [16, 15], [16, 16], [16, 17], [16, 9], [25, 14], [26, 14], [3, 23], [3, 24], [3, 25], [GATE.x, GATE.y], [15, 27], [17, 27]], watched: 0.85 });
+  bane.furniture.add([-1.18, 1.18].map((s) => ({ x: (GATE.x + 0.5) * CELL + s, z: (GATE.y + 0.5) * CELL, turn: 0, wide: 0.13, deep: 0.13, high: 3, slim: true }))); // stolpene rundt porten, se bar()
   bane.chapter = (quest) => new Copies(quest);
   return bane;
 }
@@ -203,7 +204,7 @@ export class Copies {
       const { x, z } = b.middle;
       const who = BO;
       b.ape = new Chimp(bodyOf(file, who), game.figureLight, room.group, { x, z, heading: b.heading, extra: b.extra, whole: true });
-      for (const kind of [who.wears, who.also]) if (kind) wear(b.ape, kind); // kopiene har kopiert det også
+      if (!this.quest.keeps?.has(who.wears)) wear(b.ape, who.wears); // kopiene har kopiert det også. Har du skjerfet hans, mangler det på dem alle
       b.ape.root.scale.setScalar(who.size); // så den er like stor når den blir med deg
       b.ape.home = { x, z, heading: b.heading };
       b.offset = Math.random() * 9;
@@ -583,7 +584,7 @@ export class Copies {
     ape.root.visible = false;
     this.friends.cuddle.known.add(BO.id);
     game.sound.once('bit');
-    talk(game, this.friends.mates.find((m) => m.id === BO.id), 'Get behind me!', 'redd');
+    talk(game, this.friends.mates.find((m) => m.id === BO.id), this.quest.keeps?.has(BO.wears) ? 'My scarf! You kept it!' : 'Get behind me!', this.quest.keeps?.has(BO.wears) ? 'jubel' : 'redd');
   }
 
   // Et rom til er løst.

@@ -24,6 +24,10 @@ function cut(style, inside) {
 const post = ({ x, z, r, top }) => ({ x, z, turn: 0, wide: r * 1.8, deep: r * 1.8, high: top });
 const slab = ([ax, az, bx, bz, top]) => ({ x: (ax + bx) / 2, z: (az + bz) / 2, turn: Math.atan2(az - bz, bx - ax), wide: Math.hypot(bx - ax, bz - az) + WALL * 0.5, deep: WALL, high: top });
 
+// Et helt hus. Veggene på kartet går langs rutene, og huset stikker litt utenfor dem. Muren er FACE tykk utenfor målene.
+const FACE = 0.22;
+const house = ({ x0, x1, z0, z1, high }) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, turn: 0, wide: x1 - x0 + 2 * FACE, deep: z1 - z0 + 2 * FACE, high });
+
 // Portalen hjem, og den videre i Sandbox, der banen ikke har noen fra før.
 function portal(bane, group) {
   const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
@@ -74,12 +78,16 @@ async function city() {
   const rail = (x, z, high) => fences.push({ x, z, turn: 0, wide: 0.16, deep: 2, low: high - 0.7, high: high + STREET, rail: true });
   for (let z = CANAL.z0 + 1; z < CANAL.z1; z += 2) { rail(CANAL.x0, z, 0.05); if (z < UP.z0) rail(CANAL.x1, z, 0.05); }
   for (let z = ramp.z0 + 3; z < SIZE * CELL; z += 2) for (const x of [ramp.x0, ramp.x1]) rail(x, z, Terrain.heightOf(ramp, x, z + 0.6));
+  // Siden av rampene stopper deg nede på bakken. Ellers ble du løftet rett opp på dem.
+  const sides = [];
+  for (let x = UP.x0 + 0.25; x < UP.x1; x += 0.5) sides.push({ x, z: UP.z0 + 0.06, turn: 0, wide: 0.5, deep: 0.1, high: Terrain.heightOf(UP, x, UP.z0 + 1) - 0.05 });
+  for (let z = ramp.z0 + 0.75; z < ramp.z0 + 2; z += 0.5) for (const [x, s] of [[ramp.x0, 1], [ramp.x1, -1]]) sides.push({ x: x + s * 0.06, z, turn: 0, wide: 0.1, deep: 0.5, high: Terrain.heightOf(ramp, x, z) - 0.05 });
   // Asfalten slutter litt over kanten av kanalen. En planke dekker sprekken.
   const lip = Math.max(...[42.2, 44, 45.8].map((x) => land.earth(x, CANAL.z0))) + 0.03;
   const shelter = new THREE.Vector3();
   return {
     all, earth, air: 'by', mood: 'by', fences, slopes: [UP, { x0: CANAL.x0, x1: CANAL.x1, z0: CANAL.z0 - 0.35, z1: CANAL.z0 + 0.45, h0: lip, h1: lip }], walls: [],
-    posts: land.trunks.filter((t) => t.z > 34 && t.z < 65 && !BLOCKS.some((b) => within({ x0: b.x0 - 0.4, x1: b.x1 + 0.4, z0: b.z0 - 0.4, z1: b.z1 + 0.4 }, t.x, t.z))).map(post),
+    posts: [...land.trunks.filter((t) => t.z > 34 && t.z < 65 && !BLOCKS.some((b) => within({ x0: b.x0 - 0.4, x1: b.x1 + 0.4, z0: b.z0 - 0.4, z1: b.z1 + 0.4 }, t.x, t.z))).map(post), ...sides, ...BLOCKS.filter((b) => b.z1 > 34 && b.z0 < SIZE * CELL).map(house)],
     roof(x, z) { land.eyes = () => shelter.y; shelter.y = earth(x, z) + 1; return land.ceilingAt(x, z); },
     async build(renderer, bane) {
       const world = await land.build(renderer);
@@ -91,7 +99,7 @@ async function city() {
 }
 
 async function jungle() {
-  const { Jungle, jungleMap, loadJungle, restJungle } = await import('./jungel.js');
+  const { Jungle, jungleMap, loadJungle, restJungle, rootsIn } = await import('./jungel.js');
   const all = jungleMap();
   const { earthAt } = all;
   const { place } = await import('./ruinby.js');
@@ -99,7 +107,7 @@ async function jungle() {
   return {
     all: cut(GRASS, (x, z) => all.floorAt(Math.floor(x / CELL), Math.floor(z / CELL)) > 0), earth: (x, z) => Math.max(0, earthAt(x, z)), air: 'dag', mood: 'by', walls: [],
     // Stokken over stien er lav, og resten er stammer.
-    posts: all.trunks.map((t) => post({ ...t, top: t.top + (t.log ? earthAt(t.x, t.z) : 0) })),
+    posts: [...all.trunks.map((t) => post({ ...t, top: t.top + (t.log ? earthAt(t.x, t.z) : 0) })), ...rootsIn(all)],
     async build(renderer, bane) {
       await Promise.all([loadJungle(renderer), picture('sand', { renderer })]);
       const jungle = new Jungle(all);

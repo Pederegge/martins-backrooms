@@ -231,7 +231,7 @@ export class Quest {
       const z = (t.y + 0.5) * CELL;
       return new THREE.Vector3(x, bane.groundAt(x, z) + h - (bane.waterAt(t.x, t.y) === 4 ? SEA : 0), z);
     };
-    if (bane.key === 'martins-kart' && this.fresh && !game.journey?.target?.film) cageMango(); // historien begynner helt forfra
+    if (bane.key === 'martins-kart' && this.fresh && !game.journey?.target?.film) { cageMango(); this.keeps = null; } // historien begynner helt forfra
     // På kartene i spillet ligger tingene på nye steder hver gang. De flytter seg ikke om du bare er en tur i en hemmelig verden, eller mens du leter etter nøkkelen.
     const kept = this.visit?.key === bane.key || (bane.key === 'martins-kart' && this.started && !this.key);
     if (bane.key && !(kept && this.places.has(bane.key))) this.places.set(bane.key, [...newSpots(bane)].map(([t, at]) => [bane.things.indexOf(t), at]));
@@ -367,7 +367,7 @@ export class Quest {
     const { sword } = game;
     place(key, key === ORDER[1]);
     saveTrip({
-      map: key, lives, core, stage, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run,
+      map: key, lives, core, stage, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run, keeps: [...this.keeps ?? []],
       sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned), shield: game.kite?.level ?? 0 },
     }, this.single);
     if (!this.single) gift(); // den første banen er klart
@@ -497,7 +497,7 @@ export class Quest {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage && !this.way.home ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: this.fight?.wave ? 'Get ready!' : this.fight?.headsman ? '' : 'Pull out the sword.', // bøddelen snakker for seg
-      havet: 'Is Kiki down here?\nLet us look around!',
+      havet: 'That gate goes after Kiki!\nHow do we open it?',
       bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
     this.game.say(this.single && !this.greeted ? hello(goal) : goal, 6);
@@ -824,7 +824,10 @@ export class Quest {
       panel.position.y += 0.09;
       panel.lookAt(game.head);
     } else {
-      panel.position.set(-0.29 * Math.min(1.3, game.camera.aspect / 1.6), -0.2, -0.5).applyMatrix4(game.camera.matrixWorld);
+      // Øverst til venstre, så den ikke ligger over våpenet du holder.
+      const high = Math.tan(THREE.MathUtils.degToRad(game.camera.fov / 2)) * 0.5;
+      panel.visible = !game.light;
+      panel.position.set(0.095 - high * game.camera.aspect, high - 0.07, -0.5).applyMatrix4(game.camera.matrixWorld);
       panel.quaternion.setFromRotationMatrix(game.camera.matrixWorld);
     }
   }
@@ -847,6 +850,7 @@ export class Quest {
     if (game.trip?.kind === 'slutt') {
       // Stormen og flukten hjem er en del av banen, og teller med i tiden i regnskapet. Filmene og regnskapet selv gjør det ikke.
       if (this.finale && !this.finale.wantsOut && !(this.finale instanceof Tally) && !game.light) onTheWay(delta);
+      if (game.light && !game.inVR) return; // på skjerm er pausen pause her også
       this.finale?.update(delta);
       if (!this.finale?.timed) return;
       if (!game.light) this.spend(delta * this.tempo.rate(delta, this.left, this.finale.done ?? null)); // i stormen
@@ -995,9 +999,10 @@ export class Quest {
     const before = this.spin;
     this.spin += delta;
     if (this.spin <= 0) return;
+    if (before <= 0) game.say(this.core && this.bane.key === 'bum' ? 'You took the core!\nThey are coming. Hurry!' : 'They heard us!\nLess time now. Hurry!', 4); // først hvorfor, og så ser du klokka gå ned
     if (Math.floor(before / 0.11) !== Math.floor(this.spin / 0.11)) { game.flat?.('klikk', 0.35); game.shudder(0.25, 25, 'L'); }
     this.slack = this.over * Math.max(0, 1 - this.spin / SPIN) ** 2;
-    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; game.say('They heard us!\nLess time now. Hurry!', 4); }
+    if (this.spin >= SPIN) { this.slack = 0; this.hurried = this.time; }
   }
 
   // Gikk du nettopp gjennom en vegg som ikke er en vegg? Speilet i lobbyen teller ikke.
@@ -1017,7 +1022,7 @@ export class Quest {
     for (const t of bane.things) {
       if (t.type !== 'portal' || !t.to || t.gate || !game.isShut(t)) continue;
       const far = Math.hypot((t.x + 0.5) * CELL - game.head.x, (t.y + 0.5) * CELL - game.head.z);
-      if (far < near) [near, shut] = [far, sealed(t)];
+      if (far < near && far < KNOCK * 2 && !bane.wallsBetween(game.head.x, game.head.z, (t.x + 0.5) * CELL, (t.y + 0.5) * CELL)) [near, shut] = [far, sealed(t)]; // porten i rommet ved siden av gjelder ikke deg
     }
     if (near > KNOCK * 2) this.knocked = false;
     if (near > KNOCK || this.knocked || game.note.visible) return;
@@ -1074,7 +1079,7 @@ export class Quest {
     // Til du har sverdet, er det sverdet som skal lyse i arenaen.
     if (this.fight) for (const item of this.items) if (item.kind === 'liv' && !item.taken && Boolean(item.stowed) !== (this.fight.state === 'sverd')) item.stowed = !(item.mesh.visible = item.halo.visible = this.fight.state !== 'sverd');
     for (const item of this.items) {
-      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position, item.body, item.hand)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
+      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position, item.body, item.hand, item.tall)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       if (item.kind === 'nugget') { game.say(takeNugget(this, item.id, item.home), 4); continue; }
       if (item.kind === 'kassett' || item.kind === 'gullnott') { this.keepsake(item.kind); continue; }
@@ -1144,7 +1149,7 @@ export class Quest {
       this.game.sound.once('nokkel');
       this.game.unlock();
       this.game.sound.shine('rolig', 25);
-      this.game.say('The gate is open!', 2.5);
+      this.game.say(this.quiet > this.time ? 'They got you!\nBut now the gate is open!' : 'The gate is open!', 3); // ble du tatt på veien hit, skal du vite det
     } else {
       this.game.sound.once('bit');
       this.game.say(`${this.count - this.placed.size} left`, 3);

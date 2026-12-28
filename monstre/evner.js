@@ -1,4 +1,5 @@
 // Evnene spilleren kan finne. Noen må slås på, andre virker av seg selv.
+import { named } from '../verden/handkontroll.js';
 import * as THREE from 'three';
 
 // colour er fargen på minnekortet, time er hvor lenge evnen virker, og rest er hvor lenge den må hvile etterpå, i sekunder.
@@ -91,10 +92,10 @@ export class Skills {
     const state = (id) => {
       const s = this.owned.get(id);
       if (s.left > 0) return `active, ${Math.ceil(s.left)} s`;
-      return s.rest > 0 ? `resting, ${Math.ceil(s.rest)} s` : this.how && id !== 'sjokk' ? `press ${this.how}` : 'ready';
+      return s.rest > 0 ? `resting, ${Math.ceil(s.rest)} s` : this.how && id !== 'sjokk' ? `press ${this.how === 'F' ? named('F') : this.how}` : 'ready';
     };
     const lines = [];
-    const more = this.how === 'F' && [...this.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1 ? '   G: next' : ''; // på skjerm. I brillene står det på armbåndet
+    const more = this.how === 'F' && [...this.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1 ? `   ${named('G')}: next` : ''; // på skjerm. I brillene står det på armbåndet
     if (this.chosen) lines.push([SKILLS[this.chosen].name, state(this.chosen) + more, this.ready(this.chosen) || this.active(this.chosen)]);
     if (this.owned.has('sjokk')) lines.push([SKILLS.sjokk.name, state('sjokk'), this.ready('sjokk')]);
     const text = JSON.stringify(lines);

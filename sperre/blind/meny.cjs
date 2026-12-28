@@ -120,7 +120,7 @@ const need = (ok, what) => { if (!ok) { bad.push(what); console.log('FEIL', what
     need(await s.ev(() => { const m = T.game.starts.mesh, p = m.getWorldPosition(T.game.head.clone()).sub(T.game.head).normalize(); return p.dot(T.game.forward) > 0.8; }), 'menyen kom ikke etter da du snudde deg');
     await s.ev(() => T.vr.look(0)); await s.run(2);
     same(await point('SETTINGS'), 'SETTINGS', 'peker på'); await picture(s, 'vr'); await pull();
-    same(await s.names(), ['MUSIC', 'SOUNDS', 'TURNING', 'DARK EDGES', 'RUMBLE', 'BACK'], 'innstillinger i brillene');
+    same(await s.names(), ['MUSIC', 'SOUNDS', 'TURNING', 'COMFORT', 'RUMBLE', 'BACK'], 'innstillinger i brillene');
     same(await point('TURNING'), 'TURNING', 'peker på'); await pull(); await picture(s, 'vr-innstillinger');
     need(await s.ev(() => JSON.parse(localStorage.getItem('chimps.innstillinger'))?.turn === 1), 'TURNING endret ikke noe');
     await point('BACK'); await pull(); await point('START NEW GAME'); await pull(); same(await point('HARD'), 'HARD', 'peker på'); await pull();

@@ -207,6 +207,22 @@ export class House {
   }
 }
 
+// Hvor et spøkelseshus står i høyde med øynene, som en boks til moebler.js. I historien går man rett gjennom det, men i Gun Ape PvP er det fast.
+export function standing(bane, t) {
+  const [w, d] = [t.w * CELL / 2, t.h * CELL / 2];
+  const [x, z] = [t.x * CELL + w, t.y * CELL + d];
+  const low = bane.groundAt(x, z);
+  const lean = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(t.lean * 0.35, t.lean * 0.5, t.lean * 0.45));
+  // Hjørnene heller, så de treffes der de er like høye.
+  const [nw, ne, sw, se] = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => {
+    const [from, to] = [-2, 4].map((y) => new THREE.Vector3(a * w, y, b * d).applyMatrix4(lean));
+    return from.lerp(to, (0.6 - from.y) / (to.y - from.y));
+  });
+  const wide = ne.clone().sub(nw).add(se).sub(sw).multiplyScalar(0.5);
+  const deep = sw.clone().sub(nw).add(se).sub(ne).multiplyScalar(0.5);
+  return { x: x + (nw.x + ne.x + sw.x + se.x) / 4, z: z + (nw.z + ne.z + sw.z + se.z) / 4, turn: Math.atan2(-wide.z, wide.x), wide: Math.hypot(wide.x, wide.z), deep: Math.hypot(deep.x, deep.z), high: low + t.floors * HEIGHT };
+}
+
 // Et flatt tak over én rute.
 export function lid(parts, bane, x, y) {
   const part = parts.get(`trim${GRASS}`, x, y);

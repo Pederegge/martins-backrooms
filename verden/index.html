@@ -77,7 +77,21 @@
   #purse span { font-size: 15px; opacity: .85; }
   #purse.more b { animation: more .5s ease-out; }
   @keyframes more { 30% { transform: scale(1.35); } }
-  #out { position: fixed; top: 16px; left: 16px; font-size: 18px; }
+  #out { position: fixed; bottom: 60px; left: 16px; font-size: 18px; }
+  #aim { position: fixed; inset: 0; pointer-events: none; }
+  #aim > * { position: absolute; left: 50%; top: 50%; }
+  #aim .dot { width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fffd; box-shadow: 0 0 0 1.5px #0009; transition: transform .1s, background .1s; }
+  #aim .dot.near { transform: scale(2); background: #ffd257; }
+  #aim .cross { width: 26px; height: 26px; margin: -13px; background: linear-gradient(45deg, #0000 47%, #fff 47% 53%, #0000 53%), linear-gradient(-45deg, #0000 47%, #fff 47% 53%, #0000 53%); mask: radial-gradient(circle, #0000 5px, #000 6px); filter: drop-shadow(0 0 1px #000); }
+  #aim .cross.kill { width: 36px; height: 36px; margin: -18px; background: linear-gradient(45deg, #0000 46%, #ff5a4a 46% 54%, #0000 54%), linear-gradient(-45deg, #0000 46%, #ff5a4a 46% 54%, #0000 54%); }
+  #aim .arc { width: 300px; height: 300px; margin: -150px; border-radius: 50%; background: radial-gradient(circle, #0000 132px, #ff3b2ae0 136px 146px, #0000 150px); mask: conic-gradient(from -28deg, #000 0 56deg, #0000 56deg); }
+  #aim .arc.calm { background: none; mask: none; }
+  #aim .arc.calm::after { content: ''; position: absolute; left: 50%; top: 4px; margin-left: -13px; border: 13px solid #0000; border-top: 0; border-bottom: 15px solid #ffd257; filter: drop-shadow(0 0 2px #000); }
+  #aim em { transform: translate(-50%, -50%); padding: 3px 10px; border-radius: 9px; background: #000a; color: #ffd257; font: 800 14px ui-rounded, system-ui, sans-serif; white-space: nowrap; }
+  #aim .life { width: 72px; height: 6px; margin: 26px 0 0 -36px; border-radius: 4px; background: #000a; box-shadow: 0 0 0 1.5px #000a; overflow: hidden; }
+  #aim .life b { display: block; height: 100%; background: #ff5a4a; transition: width .12s; }
+  #aim p { transform: translate(-50%, 40px); margin: 0; padding: 8px 18px; border-radius: 12px; background: #000a; font-size: 20px; font-weight: 700; white-space: nowrap; }
+  #aim p:empty { display: none; }
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
 <script src="gamlenavn.js"></script>
@@ -118,9 +132,10 @@
     <p id="message" role="status"></p>
   </section>
 </main>
+<div id="aim" hidden></div>
 <div id="keybar" hidden></div>
 <div id="purse" hidden><b></b><span></span></div>
-<button id="out" hidden>Back</button>
+<button id="out" hidden>Quit</button>
 <script src="feil.js"></script>
 <script src="vrstart.js"></script>
 <script type="module" src="oppstart.js"></script>

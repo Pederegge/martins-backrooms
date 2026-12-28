@@ -26,7 +26,7 @@ const STORIES = {
   scarf: {
     who: 0, long: 8.8, gone: 6.1, // det første minnet, og da er du på vei ut. Det skal være over før du rekker å bli utålmodig
     sit: { 0: [0.06, -1.3], 2: [-1.0, -1.7], 1: [1.25, -1.75] }, // målt fra deg
-    talk: [[0.5, 'Remember Bo?\nYour big friend.', 2.2], [2.9, 'You were cold.\nHe shared his scarf.', 2.7], [6.4, 'Who takes care\nof Bo now?', 2.1]],
+    talk: [[0.5, 'Bo.\nMy big friend.', 2.2], [2.9, 'I was cold.\nHe shared his scarf.', 2.7], [6.4, 'Who takes care\nof Bo now?', 2.1]],
     gives: [2.4, 5.4],      // Bo rekker deg enden av skjerfet
     play(r) {
       if (r.at(0.4)) r.owner.begin('beat', { length: 1.6 });
@@ -37,7 +37,7 @@ const STORIES = {
   flower: {
     who: 1, long: 15.6, gone: 13,
     sit: { 1: [0.06, -1.3], 0: [-1.15, -1.9], 2: [0.95, -1.75] },
-    talk: [[1.0, 'Remember Kiki?\nShe gave you a flower.', 3], [8.0, 'You wanted to tell her\nsomething nice.', 2.6], [10.9, 'Then Pip fell\nout of a tree!', 2], [13.3, 'You never told her.', 2]],
+    talk: [[1.0, 'Kiki.\nShe gave me a flower.', 3], [8.0, 'I wanted to tell her\nsomething nice.', 2.6], [10.9, 'Then Pip fell\nout of a tree!', 2], [13.3, 'I never told her.', 2]],
     play(r, t, delta) {
       const [kiki, pip] = [r.owner, r.friend(2)];
       if (t < 10.3) { pip.up = true; pip.chimp.root.visible = false; }
@@ -70,7 +70,7 @@ const STORIES = {
   acorn: {
     who: 2, long: 13.6, gone: 11,
     sit: { 2: [0.02, -1.3], 0: [-1.2, -1.85], 1: [1.15, -1.75] },
-    talk: [[1.0, 'Remember Pip?\nHe was scared of thunder.', 2.9], [4.3, 'You made him a helmet.', 2.4], [7.2, 'Then he was not\nscared of anything.', 2.8], [11.3, 'He never takes it off.\nPip is in trouble!', 2.2]],
+    talk: [[1.0, 'Pip was scared\nof thunder.', 2.9], [4.3, 'So I made him a helmet.', 2.4], [7.2, 'Then he was not\nscared of anything.', 2.8], [11.3, 'He never takes it off.\nHe is in trouble!', 2.2]],
     play(r) {
       const pip = r.owner;
       const hat = pip.chimp.worn;
@@ -104,7 +104,7 @@ const STORIES = {
     who: 2, long: 14.4, gone: 11.5,
     sit: { 2: [-0.12, -1.3], 1: [1.1, -1.7], 0: [-1.2, -1.8] },
     radio: [0.52, -1.62],
-    talk: [[1.0, 'Remember Pip?\nYour best friend.', 2.8], [3.4, 'He can fix anything.', 2.2], [6.8, 'But he sees nothing\nwithout his glasses.', 3], [11.8, 'Hold on, Pip.\nWe have them.', 2.4]],
+    talk: [[1.0, 'Pip.\nMy best friend.', 2.8], [3.4, 'He can fix anything.', 2.2], [6.8, 'But he sees nothing\nwithout his glasses.', 3], [11.8, 'Hold on, Pip.\nI have them.', 2.4]],
     play(r) {
       const pip = r.owner;
       if (r.at(0.6)) pip.begin('hop', { length: 1.8, low: true });
@@ -126,7 +126,7 @@ const STORIES = {
     sit: { 2: [0.3, 9.6], 1: [-0.35, 12.4], 0: [0.2, 15.6] },
     reaches: { 2: 1.35, 1: 4.2, 0: 7 },  // så nær deg hver av dem kommer
     lost: { 0: 2.6, 1: 4.5, 2: 6.5 },   // sekundet strålen har dem
-    talk: [[0.9, 'They could have hidden.', 2.1], [4.7, 'They ran to you.', 2], [8.3, 'Not this time.', 2]],
+    talk: [[0.9, 'They could have hidden.', 2.1], [4.7, 'They ran to me.', 2], [8.3, 'Not this time.', 2]],
     play(r, t, delta) {
       const { game: { head, sound }, story: { lost, reaches }, mates, spotted: you } = r;
       const floor = (z) => r.game.bane.earthAt(56, z);
@@ -218,6 +218,7 @@ export class Recall extends Glimpse {
   }
 
   get alone() { return true; } // Mango var ikke der den gangen
+  get recalls() { return true; } // og ordene er dine egne
   get mood() { return { tension: 0, hunted: false, theme: 'savn' }; }
   get hands() { return true; }
 

@@ -26,6 +26,9 @@ export function wood(bane, home) {
 }
 
 const TALL = 30;
+const STUMPED = { roots: 0.75, seed: 0.37 }; // røttene på stubben
+const KNEE = 0.45;         // og er de høyere enn dette, er de i veien
+const ROOTS = 2.6;         // så langt ut røttene når, ganger tykkelsen på stammen
 const WIDE = 84;           // så mye av terrenget lages, i meter
 const FALLS = 5;           // z der fossen faller
 export const roarAt = [MIDDLE, 3, FALLS]; // og stedet lyden av den kommer fra
@@ -59,6 +62,9 @@ export function jungleMap({ tree = false } = {}) {
   bane.freeze();
   return bane;
 }
+
+// Alle røttene det er mulig å gå på, på trærne og stubben. Trærne vokser fra jorda, og stubben fra null.
+export const rootsIn = (bane) => bane.trunks.filter((t) => t.tree || t === STUMP).flatMap((t) => rootBoxes(t.tree ? { ...t, roots: t.r * ROOTS, seed: roll(t.x) } : { ...t, ...STUMPED }, t.tree ? bane.earthAt : () => 0));
 
 // Bladene, barken og skogbunnen er laget i Blender med verktoy/jungel.py. De er tomme til de er lastet.
 const maps = { leaves: { value: null }, bark: { value: null }, ground: { value: null } };
@@ -161,14 +167,30 @@ function instanced(base, places, material, more = null) {
   return new THREE.Mesh(g, material);
 }
 
+// Brettrøttene på en stamme: hvilken vei de går, og hvor langt ut de når ved bakken.
+export const finsOf = ({ roots, seed }) => {
+  const count = roots ? 4 + Math.floor(roll(seed) * 3) : 0;
+  return Array.from({ length: count }, (_, k) => ({ a: ((k + 0.7 * (roll(seed + k) - 0.5)) / count) * Math.PI * 2, long: roots * (0.6 + 0.8 * roll(seed + k + 0.4)) }));
+};
+
+// Røttene som er høye nok til at man ikke bare skritter over dem, som bokser til moebler.js. ground er høyden på bakken.
+export function rootBoxes({ x, z, r, roots, seed }, ground) {
+  const y = ground(x, z);
+  return finsOf({ roots, seed }).map(({ a, long }) => {
+    const turn = a + 0.25 * Math.sin(KNEE * 1.5 + long); // røttene vrir seg litt oppover
+    const far = r + 0.9 * long * Math.exp(-KNEE * 1.35);
+    return { x: x + Math.cos(turn) * far / 2, z: z + Math.sin(turn) * far / 2, turn: -turn, wide: far, deep: 0.62, high: y + 1.4 };
+  });
+}
+
 // En stamme med brettrøtter som brer seg ut over bakken. Røttene er skarpe nederst og går i ett med stammen lenger oppe.
 export function trunkShape({ x, y, z, r, tall, sides, rows, roots, seed, broken = 0 }) {
   const at = [];
   const uv = [];
   const ao = [];
   const index = [];
-  const count = roots ? 4 + Math.floor(roll(seed) * 3) : 0;
-  const fins = Array.from({ length: count }, (_, k) => ({ a: ((k + 0.7 * (roll(seed + k) - 0.5)) / count) * Math.PI * 2, long: roots * (0.6 + 0.8 * roll(seed + k + 0.4)) }));
+  const fins = finsOf({ roots, seed });
+  const count = fins.length;
   const wraps = Math.max(2, Math.round(r * 4));
   for (let j = 0; j <= rows; j++) {
     const h = -0.35 + (tall + 0.35) * (j / rows) ** 2.3;
@@ -264,7 +286,7 @@ export class Jungle {
     for (const t of this.bane.trunks) if (t.tree) {
       const seed = roll(t.x);
       const y = this.bane.earthAt(t.x, t.z);
-      near.push(trunkShape({ x: t.x, y, z: t.z, r: t.r, tall: TALL, sides: 34, rows: 13, roots: t.r * 2.6, seed }));
+      near.push(trunkShape({ x: t.x, y, z: t.z, r: t.r, tall: TALL, sides: 34, rows: 13, roots: t.r * ROOTS, seed }));
       this.roots.push({ x: t.x, z: t.z, r: t.r * 3.4, trunk: t.r });
       this.crowns.push([t.x, t.z]);
       for (let k = 0; k < 4; k++) {
@@ -287,7 +309,7 @@ export class Jungle {
       this.roots.push({ x, z, r: wide * 2.5, trunk: wide });
     }
     const cut = this.bane.trunks.includes(STUMP);
-    const stump = cut && trunkShape({ x: STUMP.x, y: 0, z: STUMP.z, r: STUMP.r, tall: STUMP.top, sides: 30, rows: 10, roots: 0.75, seed: 0.37, broken: 1 });
+    const stump = cut && trunkShape({ x: STUMP.x, y: 0, z: STUMP.z, r: STUMP.r, tall: STUMP.top, sides: 30, rows: 10, ...STUMPED, broken: 1 });
     if (cut) this.roots.push({ x: STUMP.x, z: STUMP.z, r: 1.7, trunk: STUMP.r });
     const g = mergeGeometries([...near, ...far, ...limbs, ...(cut ? [stump] : [])]);
     this.barkCode = `

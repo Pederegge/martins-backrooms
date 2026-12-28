@@ -2,7 +2,7 @@
 // Et hopp varer i flere sekunder, steinene svever, og kratrene som ryker, blåser deg høyt opp. Jorda henger over fjellene.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { Height, Secret, finish, fling, sign } from './hemmelig.js';
+import { Height, Secret, finish, fling, plate, sign, slant } from './hemmelig.js';
 import { MOODS, Pile, grit, picture } from './ruinlys.js';
 import { Shade, rich } from './dagslys.js';
 import { Bits } from './dyr.js';
@@ -48,6 +48,48 @@ const NUGGETS = [
   { at: [17, 27.8, 26] },            // på øya som svever
 ];
 
+// De løse steinene på bakken: midten og størrelsen.
+const LOOSE = Array.from({ length: 150 }, (_, i) => ({ i, x: 5 + (WIDE - 10) * roll(i * 1.3), z: 5 + (LONG - 10) * roll(i * 2.9), s: 0.12 + 0.75 * roll(i * 5.1) ** 4 }))
+  .filter(({ x, z }) => Math.hypot(x - 41, z - 76) >= 6 && VENTS.every(([a, b]) => Math.hypot(a - x, b - z) >= 2));
+const ROVER = { x: 49, z: 68 };
+const FLAG = { x: 36, z: 66 };
+
+// Søylene er bredere nederst enn der du står, så veggen følger steinen utover et stykke om gangen.
+const feet = STACKS.flatMap(([x, z, w, h]) => {
+  const deep = h - ground(x, z) + 1.5;
+  return Array.from({ length: 12 }, (_, i) => (i + 0.5) / 12).flatMap((t) => {
+    const r = (w / 2) * (1 + 0.35 * t ** 1.3) * 1.1 - 0.2;
+    const y = h - 0.01 - t * deep;
+    const [low, high] = [y - deep / 24 + 0.1, y + deep / 24 - 0.35];
+    return r < w / 2 ? [] : [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]].map(([a, b, c, d]) => plate([x + a * r, z + b * r], [x + c * r, z + d * r], low, high));
+  });
+});
+
+// Det som er til å gå på eller støte mot: steinene, beina og motoren på landeren, flaggstanga og parabolen på bilen.
+function solids() {
+  const { x: lx, z: lz } = LANDER;
+  const legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => {
+    const [x, z] = [lx + a * 3.7, lz + b * 3.7];
+    const y = ground(x, z);
+    return [...slant([x, y + 0.2, z], [lx + a * 2.4, 3, lz + b * 2.4], 0.12), ...slant([x, y + 0.9, z], [lx + a * 1.4, 2.1, lz + b * 2.4], 0.07)];
+  });
+  const cy = ground(ROVER.x, ROVER.z);
+  return [
+    ...LOOSE.filter(({ s }) => s > 0.3).map(({ x, z, s }) => ({ x, z, r: s * 1.1, top: ground(x, z) + s * 0.9 - 0.01, stand: true })),
+    ...legs, { x: lx, z: lz, r: 0.95, top: 2.1 },
+    { x: FLAG.x, z: FLAG.z, r: 0.05, top: ground(FLAG.x, FLAG.z) + 3.2 },
+    { x: ROVER.x, z: ROVER.z - 1.2, r: 0.05, low: cy, top: cy + 2.2 }, { x: ROVER.x, z: ROVER.z - 1.2, r: 0.7, low: cy + 1.9, top: cy + 2.3 },
+  ];
+}
+
+// Månebilen: lasteplanet med hjulene, setene og ryggene.
+function rover() {
+  const { x, z } = ROVER;
+  const y = ground(x, z);
+  const box = (x0, x1, z0, z1, h, thick) => ({ x0: x + x0, x1: x + x1, z0: z + z0, z1: z + z1, h0: y + h, h1: y + h, along: 'x', solid: true, thick });
+  return [box(-1.15, 1.15, -1.65, 1.65, 0.83, 1.6), box(-0.73, 0.73, -0.1, 0.57, 1.11, 0.3), box(-0.73, 0.73, 0.45, 0.6, 1.75, 1)];
+}
+
 const flat = (x, z, w, h, thick, more = {}) => ({ x0: x - w / 2, x1: x + w / 2, z0: z - w / 2, z1: z + w / 2, h0: h, h1: h, along: 'x', solid: true, thick, ...more });
 
 export function map() {
@@ -58,10 +100,12 @@ export function map() {
     pieces: [
       ...STACKS.map(([x, z, w, h]) => flat(x, z, w, h, 30)), ...floats,
       { x0: ix0, x1: ix1, z0: iz0, z1: iz1, h0: ih, h1: ih, along: 'x', solid: true, thick: 3 },
-      ...LAND.map(([x0, x1, z0, z1, h, thick]) => ({ x0: LANDER.x + x0, x1: LANDER.x + x1, z0: LANDER.z + z0, z1: LANDER.z + z1, h0: h, h1: h, along: 'x', solid: true, thick })),
+      ...LAND.map(([x0, x1, z0, z1, h, thick]) => ({ x0: LANDER.x + x0, x1: LANDER.x + x1, z0: LANDER.z + z0, z1: LANDER.z + z1, h0: h, h1: h, along: 'x', solid: true, thick })), ...rover(),
     ],
+    trunks: solids(),
     things: [{ type: 'portal', x: 20, y: 39, turn: 0, colour: 'varm', to: 'kopiene' }, { type: 'portal', x: 11, y: 14, turn: 2, colour: 'varm', to: 'kopiene' }],
   });
+  bane.plates.push(...feet);
   Object.assign(bane, { floats, air: 'maane' });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Moon(quest);
@@ -204,12 +248,7 @@ async function build(bane, renderer) {
   const grey = (seed) => { const k = 0.72 + 0.25 * roll(seed); return [k, k * 0.98, k * 0.95]; };
   for (const [i, [x, z, w, h]] of STACKS.entries()) rock(rocks, x, z, w, h, h - ground(x, z) + 1.5, i * 13 + 2, grey(i), 1.35);
   for (const [x0, x1, z0, z1, h] of [ISLAND]) { rock(rocks, (x0 + x1) / 2, (z0 + z1) / 2, 9.6, h, 7, 77, grey(3), 0.12, 15); }
-  for (let i = 0; i < 150; i++) {
-    const [x, z] = [5 + (WIDE - 10) * roll(i * 1.3), 5 + (LONG - 10) * roll(i * 2.9)];
-    const s = 0.12 + 0.75 * roll(i * 5.1) ** 4;
-    if (Math.hypot(x - 41, z - 76) < 6 || VENTS.some(([a, b]) => Math.hypot(a - x, b - z) < 2)) continue;
-    rock(rocks, x, z, s * 2, ground(x, z) + s * 0.9, s * 1.6, i, grey(i), 1.1, 7);
-  }
+  for (const { i, x, z, s } of LOOSE) rock(rocks, x, z, s * 2, ground(x, z) + s * 0.9, s * 1.6, i, grey(i), 1.1, 7);
   // Månelanderen: gullfolie, fire bein og en stige. Den er bygd av aper.
   const kit = new Pile();
   const { x: lx, z: lz } = LANDER;
@@ -231,11 +270,11 @@ async function build(bane, renderer) {
   kit.rod([lx + 1.2, 6, lz + 0.9], [lx + 1.9, 8.6, lz + 1.4], 0.04, white, 6);
   kit.add(new THREE.SphereGeometry(0.16, 12, 8), at(lx + 1.9, 8.6, lz + 1.4), orange);
   // Flagget med bananen, stivet av med en stang, og månebilen.
-  const [fx, fz] = [36, 66];
+  const { x: fx, z: fz } = FLAG;
   const fy = ground(fx, fz);
   kit.rod([fx, fy, fz], [fx, fy + 3.2, fz], 0.05, white, 8);
   kit.rod([fx, fy + 3.15, fz], [fx + 1.9, fy + 3.15, fz], 0.03, white, 6);
-  const [cx, cz] = [49, 68];
+  const { x: cx, z: cz } = ROVER;
   const cy = ground(cx, cz);
   kit.box([cx, cy + 0.75, cz], [1.7, 0.16, 3], { tint: white });
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, 0], [1, 0]]) { kit.add(new THREE.TorusGeometry(0.36, 0.13, 8, 20).rotateY(Math.PI / 2), at(cx + a * 1.05, cy + 0.5, cz + b * 1.2), dark); kit.add(new THREE.CylinderGeometry(0.26, 0.26, 0.1, 16).rotateZ(Math.PI / 2), at(cx + a * 1.05, cy + 0.5, cz + b * 1.2), gold); }

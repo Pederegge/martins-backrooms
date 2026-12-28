@@ -156,6 +156,10 @@ async function reachable(root) {
 
 // Tar knappene trykket helt ut i hjørnene? Dekker din egen kropp bildet, og blir du i runden selv om du går et skritt inn i portalen hjem?
 async function clear(root, dir) {
+  const [starts] = await run(root, [['starter', 'starter.cjs', [], 240]]);
+  const odd = starts.text.match(/^RØDT.*/gm) ?? (/^GRØNT/m.test(starts.text) ? [] : [starts.text.trim().slice(-200)]);
+  for (const line of odd) stop('Starter', line.replace(/^RØDT,? /, '').slice(0, 300));
+  console.log(`Starter: ${odd.length ? 'noen er på feil sted når du kommer en annen vei inn' : 'Mango, Kiki og tingene dine er riktige på alle fem veiene inn'}`);
   const parts = [0, 1, 2, 3];
   const [keys] = await run(root, [['knapper', 'knapper.cjs', [], 240]]);
   const wrong = /^GRØNT/m.test(keys.text) ? [] : keys.text.match(/^RØDT.*/gm) ?? [keys.text.trim().slice(-200)];
@@ -184,6 +188,26 @@ async function through(root) {
   console.log(`Portaler: ${bad ? 'noe er ikke klart når du kommer fram' : 'tunnelen dekker hele veien, og stedet er klart når det blir lyst'}`);
 }
 
+// Kan spillet spilles på datamaskin med mus, styreflate, taster og håndkontroll? Ekte trykk i nettleseren.
+async function desk(root) {
+  const [{ text }] = await run(root, [['skjerm', 'skjerm/prove.cjs', [], 180]]);
+  const wrong = /^Alt i orden/m.test(text) ? [] : text.match(/^FEIL.*/gm) ?? [text.trim().slice(-200)];
+  for (const line of wrong) stop('Datamaskin', line.replace(/^FEIL /, '').slice(0, 300));
+  console.log(`Datamaskin: ${wrong.length ? 'noe virker ikke med mus, taster eller håndkontroll' : 'mus, taster og håndkontroll virker'}`);
+}
+
+// Holder veggene når bildet hakker? Noen løper på måfå på hvert sted, og går de gjennom det man ser, sitter fast eller kastes av gårde, er det rødt.
+async function solid(root) {
+  const parts = [0, 1, 2, 3], said = await run(root, parts.map((part) => ['vegger', 'vegger.cjs', ['vakt', part, parts.length], 420]));
+  let bad = 0;
+  for (const s of said) {
+    if (/^GRØNT/m.test(s.text)) continue;
+    bad++;
+    for (const line of s.text.match(/^RØDT.*/gm) ?? [s.text.trim().slice(-200)]) stop('Vegger', line.replace(/^RØDT,? /, ''));
+  }
+  console.log(`Vegger: ${bad ? 'man kommer gjennom noe, eller sitter fast' : 'ingen går gjennom noe eller sitter fast, selv om bildet hakker'}`);
+}
+
 (async () => {
   const start = Date.now();
   git('fetch', '-q', 'origin', 'main');
@@ -196,11 +220,13 @@ async function through(root) {
     fs.mkdirSync(out, { recursive: true });
     weigh(dir, old);
     pictures(dir, old, path.join(out, 'ark.jpg'));
+    await desk(tree(now));
     await play(tree(now), out);
     await guided(tree(now));
     await reachable(tree(now));
     await clear(tree(now), out);
     await through(tree(now));
+    await solid(tree(now));
     if (look.length) console.log(`SE PÅ ${out}/ark.jpg: ${look.join(', ')}`);
     fs.rmSync(path.join(STORE, 'tre'), { recursive: true, force: true });
     fs.writeFileSync(path.join(out, 'svar.json'), JSON.stringify({ now, before, tree: git('rev-parse', `${now}^{tree}`), red, look }, null, 1));

@@ -8,6 +8,7 @@ import { SKILLS } from '../monstre/evner.js';
 import { build, chosen, floorOf, isGround } from './duellbaner.js';
 import { DuelNet } from './duellnett.js';
 import { Match } from './duellregler.js';
+import { named } from './handkontroll.js';
 import { Duel } from './gullape.js';
 import { ToyBox } from './lekeboks.js';
 import { Beasts, MOODS, MOST as MONSTERS } from './lekedyr.js';
@@ -448,7 +449,7 @@ export class Sandbox extends Duel {
 
   reads() {}
 
-  get lines() { return [this.game.inVR ? 'Press X' : 'Press G', 'Toy box']; }
+  get lines() { return [this.game.inVR ? 'Press X' : `Press ${named('G')}`, 'Toy box']; }
 
   // Navnet på stedet når du kommer dit gjennom den grønne portalen.
   get hello() {

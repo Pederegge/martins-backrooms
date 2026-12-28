@@ -1,5 +1,6 @@
 // Teksten nederst om at du kan hoppe over introen: hold A inne, eller Enter på skjermen, til ringen er full.
 // Man lærer å bruke hendene her, og da er det lett å komme borti A. Derfor holder det ikke med et trykk.
+import { named } from './handkontroll.js';
 import * as THREE from 'three';
 import { padsDown } from './film.js';
 import { canvasTexture } from './kosmos.js';
@@ -17,6 +18,7 @@ export class SkipHint {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.072), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
     this.mesh.position.set(0, -0.68, -1.5);
     this.mesh.rotation.x = -0.4;
+    if (!game.inVR) { this.mesh.position.set(0, 0.96, -1.5); this.mesh.rotation.x = 0; } // på skjerm står snakkeboblene nederst
     if (game.inVR) this.mesh.scale.setScalar(1.35); // i brillene er synsfeltet større, og da blir den ellers for liten
     this.mesh.renderOrder = 979;
     this.mesh.frustumCulled = false;
@@ -27,7 +29,7 @@ export class SkipHint {
   // full er hvor mye av ringen som er fylt, fra 0 til 1.
   write(full = 0) {
     const { pen, game } = this;
-    const text = `Hold ${game.inVR ? 'A' : 'Enter'} to skip intro`;
+    const text = `Hold ${game.inVR ? 'A' : named('ENTER')} to skip intro`;
     pen.clearRect(0, 0, 640, 64);
     pen.font = '600 36px ui-rounded, system-ui, sans-serif';
     pen.textAlign = 'center';

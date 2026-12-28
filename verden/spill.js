@@ -32,7 +32,8 @@ import { Breath, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Companion, voiceOf } from './folge.js';
 import { Room } from './plass.js';
 import { card } from './metall.js';
-import { onSetting, setting } from './innstillinger.js';
+import { onSetting, setting, turning } from './innstillinger.js';
+import { Pad, worded } from './handkontroll.js';
 import { Typing } from './tastatur.js';
 import { PictureStore } from './bildelager.js';
 
@@ -66,7 +67,11 @@ const JUMPS = 0.16;   // så lenge husker spillet at du trykket på hoppeknappen
 const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
 const STEER = 0.15;           // så mye av styrespaken virker i lufta når du alt er på vei mot en sopp
 const LINGER_HERE = 1.3;      // så lenge må du stå i portalen hjem fra en modus, i sekunder
+const STRIDE = 0.2;           // lengre enn dette flyttes du aldri uten at det sjekkes om noe er i veien, i meter
 const LOWLY = 0.36;           // lavere ting enn dette på gulvet stopper deg ikke, i meter
+const HIGH_WORDS = 0.42;      // og der hjertene står nede, står den over siktet
+const LOW_WORDS = -0.64;       // så langt ned står teksten på skjerm, målt en og en halv meter fram
+const RELOCK = 1400;           // ms fra nettleseren sa nei til å låse musa, til vi spør igjen
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 
 // Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.
@@ -174,7 +179,8 @@ export class Game {
     this.onEnd = () => {};
     this.onTrouble = () => {}; // et kart lastet ikke
     this.listen();
-    onSetting(() => this.sound?.tune());
+    this.pad = new Pad(this); // håndkontroll på skjerm
+    onSetting((id) => { this.sound?.tune(); if (id === 'view') this.resize(); });
     loadMaterials(this.renderer).catch(() => {});
   }
 
@@ -185,6 +191,7 @@ export class Game {
     const { clientWidth: w, clientHeight: h } = this.container;
     if (!w || !h) return;
     this.camera.aspect = w / h;
+    this.camera.fov = setting('view');
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   };
@@ -194,6 +201,7 @@ export class Game {
     new ResizeObserver(this.resize).observe(this.container);
     addEventListener('keydown', (e) => {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
+      if (e.code === 'Tab') { e.preventDefault(); return; } // ellers havner man på en knapp på siden, og neste Enter trykker på den
       if ((this.starts ?? this.menu).key(e.code)) { e.preventDefault(); return; }
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       // Tallene er også våpen og kort, så en gest skal ta tasten alene.
@@ -202,9 +210,10 @@ export class Game {
       if (this.seated) { e.preventDefault(); return; }
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat) this.pressUse?.();
+      if (e.code === 'KeyX' && !e.repeat) this.turnRound();
       if (e.code === 'KeyE' && !e.repeat) this.pressSwing?.();
       if (e.code === 'Space' && !e.repeat && !this.light) this.quest?.chapter?.pressJump?.();
-      if (e.code === 'KeyR' && !e.repeat) this.pressFire?.();
+      if (e.code === 'KeyR' && !e.repeat && !this.reloads?.()) this.pressFire?.();
       if (e.code === 'KeyG' && !e.repeat) this.pressNext?.();
       if (!e.repeat) this.press?.(e.code);
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -219,9 +228,9 @@ export class Game {
       if (!this.running || this.inVR) return;
       if (this.starts) { this.starts.click(e); return; }
       const free = document.pointerLockElement !== canvas;
+      if (this.light) { this.menu.click(free ? e : null); return; } // musa låses igjen når menyen går bort
       if (free) this.lock();
-      if (this.light) this.menu.click(free ? e : null);
-      else if (this.quest?.gates?.panel.click(free ? e : null)) return;
+      if (this.quest?.gates?.panel.click(free ? e : null)) return;
       else if (free || this.shot) return; // klikket var et skudd
       else this.pressSwing?.();
     });
@@ -246,22 +255,48 @@ export class Game {
       this.onLock(locked);
     });
     addEventListener('mousemove', (e) => {
-      if (this.running && !this.inVR) this.starts?.hover(e);
+      if (this.running && !this.inVR) (this.starts ?? (this.light && document.pointerLockElement !== canvas ? this.menu : null))?.hover(e);
       if (document.pointerLockElement !== canvas) return;
       // Nettlesere melder av og til et kjempehopp. Det hopper vi over.
       if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
       const pace = 0.0022 * setting('look');
+      const over = setting('invert');
       this.camera.rotation.y -= e.movementX * pace;
-      this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x - e.movementY * pace, -1.45, 1.45);
+      this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x - e.movementY * pace * over, -1.45, 1.45);
     });
+  }
+
+  // X på skjerm: snu deg helt rundt, for det tar mange drag på en styreflate.
+  turnRound() { if (!this.spins && !this.light && !this.seated && !this.scare && !this.stuck && !(this.trip && !this.trip.free)) this.spins = Math.PI; }
+  spinRound(delta) {
+    if (!this.spins) return;
+    const step = Math.min(this.spins, delta * Math.PI / 0.22);
+    this.spins -= step;
+    if (this.spins < 1e-4) this.spins = 0;
+    this.camera.rotation.y -= step;
   }
 
   // Startmenyen, mens den styrer tastene og musa.
   get starts() { return this.quest?.finale?.choices ?? null; }
 
   lock() {
-    if (this.starts && !this.starts.chosen) return; // der er musa fri
-    try { this.renderer.domElement.requestPointerLock()?.catch?.(() => {}); } catch { /* prøv igjen ved neste klikk */ }
+    if (this.inVR || !this.running || this.light || (this.starts && !this.starts.chosen) || this.quest?.opening === 'lek') return; // i startmenyen er musa fri, også like før den kommer
+    const { domElement: canvas } = this.renderer;
+    if (document.pointerLockElement === canvas) return;
+    clearTimeout(this.lockSoon);
+    // Rett etter Esc sier nettleseren nei i litt over ett sekund. Da prøver vi én gang til mens klikket ennå gjelder.
+    const ask = (last) => {
+      const no = () => { if (!last) this.lockSoon = setTimeout(() => { if (this.running && !this.light && !this.starts) ask(true); }, RELOCK); };
+      try { canvas.requestPointerLock()?.catch?.(no); } catch { no(); }
+    };
+    ask(false);
+  }
+
+  // Slipper musa, så den kan brukes i en meny.
+  freeMouse() {
+    if (this.pad?.active) return; // da velger du med kontrolleren
+    clearTimeout(this.lockSoon);
+    if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock();
   }
 
   pressLight() {
@@ -276,6 +311,7 @@ export class Game {
     this.arms.letGo();
     this.world?.setSafe(on);
     this.menu.show(on);
+    if (!this.inVR) if (on) this.freeMouse(); else this.lock();
     this.onLight(on);
   }
 
@@ -323,7 +359,7 @@ export class Game {
       if (over) this.resume = null; // turen du fortsatte på, er også ferdig
       this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
-      if (resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
+      if (resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, keeps: new Set(resume.keeps), ...(resume.lives && { lives: resume.lives }) });
       if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;
@@ -482,7 +518,7 @@ export class Game {
       if (source.handedness === 'left') {
         if (Math.hypot(x, y) > DEAD) move.set(x, y);
       } else if (source.handedness === 'right') {
-        const step = THREE.MathUtils.degToRad(setting('turn')); // hvor mye man snur seg per dytt, eller 0 når det skal gå jevnt
+        const step = THREE.MathUtils.degToRad(turning()); // hvor mye man snur seg per dytt, eller 0 når det skal gå jevnt
         const still = this.light || this.quest?.finale?.flight?.flying;
         this.spun = !step && !still && Math.abs(x) > DEAD ? x : 0;
         if (this.spun) this.turnBody(-this.spun * SPIN * delta);
@@ -684,7 +720,7 @@ export class Game {
     this.touches();
     this.traces.update(delta);
     this.pushGrass();
-    this.comfort.update(delta, this.inVR && !this.light && setting('comfort') ? Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0, 0.6 * Math.abs(this.spun ?? 0))) : 0);
+    this.comfort.update(delta, this, Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0)), this.inVR && !this.light ? setting('comfort') : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
     this.world.arena?.follow(this, delta);
@@ -789,6 +825,7 @@ export class Game {
   // Viser en beskjed foran spilleren. \n gir ny linje.
   // who er vennen som sier det mens Mango sitter i buret: 'pip', 'bo' eller 'kiki'.
   say(text, seconds = 3, who = null) {
+    if (!this.inVR) text = worded(text)?.replace?.('Pull out the sword.', 'Stand by the sword\nto pull it out.'); // på skjerm holder det å stå inntil
     if (!text || this.mate.holds(text, seconds, who)) return;
     this.mate.saying = text;
     if (this.mate.tell(this.notePen, voiceOf(text, this, who))) this.showNote(seconds);
@@ -844,17 +881,18 @@ export class Game {
     this.note.quaternion.copy(now).invert().multiply(this.gaze);
     // Midt i en kamp holder Mango seg til venstre, så monsteret foran deg ikke blir skjult.
     const fights = this.quest?.fight?.state === 'slag';
+    const caption = this.inVR ? this.mate.caption : null;
     const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
     const spot = this.spot ??= new THREE.Vector2(0, -0.28);
-    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
+    const usual = this.inVR ? -0.28 : this.quest?.chapter?.gauge || this.quest?.chapter?.plank ? HIGH_WORDS : LOW_WORDS; // på skjerm sikter du midt i bildet, så der står teksten lenger ned
+    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? (this.inVR ? -0.22 : usual) : aside?.[1] ?? usual)];
     let [x, y] = [side, this.inVR && low < 0 ? low * RAISED : low];
-    const free = this.seated || !(fights || aside || this.wordsAt !== undefined || this.mate.caption || this.light);
+    const free = this.seated || !(fights || aside || this.wordsAt !== undefined || caption || this.light);
     if (free) [x, y] = (this.room ??= new Room(this)).choose(delta, [x, y]);
     if (this.note.material.opacity < 0.2 && free) spot.set(x, y);
     else if (free || aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
     if (fights || (Math.abs(spot.x - x) < 0.01 && (!free || Math.abs(spot.y - y) < 0.01))) spot.set(x, y);
     // Flyr Mango foran deg mens den snakker, står teksten under den, like langt unna og like stor å lese.
-    const caption = this.mate.caption;
     const deep = this.deep = caption ? THREE.MathUtils.damp(this.deep ?? 1.5, caption[2], 9, delta) : 1.5;
     if (caption) spot.set(THREE.MathUtils.damp(spot.x, caption[0], 14, delta), THREE.MathUtils.damp(spot.y, caption[1], 14, delta));
     this.note.scale.setScalar(deep / 1.5);
@@ -1024,6 +1062,7 @@ export class Game {
     const back = !portal.again && !portal.dark && !next.single && this.bane.key && portal.to !== this.bane.key && next.things.find((t) => t.type === 'portal' && leadsBack(t, this.bane.key) && next.floorAt(t.x, t.y));
     if (back) next.arrival = this.front(back, next);
     if (this.trip !== trip) throw new Error('The game was closed on the way.');
+    this.together.convoy.beside(next);
     await this.open(next);
   }
 
@@ -1214,7 +1253,7 @@ export class Game {
   // Portalen hjem fra en modus står ofte rett bak deg når du kommer. Du må bli stående i den litt, så ingen mister runden sin fordi de gikk feil.
   lingers(portal) {
     const { quest } = this;
-    if (quest.chapter?.doorway > 1.5) return true; // i Gun Ape PvP og Sandbox har du alt stått der, se gate() i gullape.js
+    if (quest.chapter?.doorway > (this.inVR ? 1.5 : 4)) return true; // i Gun Ape PvP og Sandbox har du alt stått der, se gate() i gullape.js
     const now = quest.time;
     if (this.doorstep?.portal !== portal || now - this.doorstep.seen > 0.5) {
       this.doorstep = { portal, since: now };
@@ -1249,13 +1288,21 @@ export class Game {
       this.readControllers(move, delta);
       this.byStick = move.lengthSq() > 0;
     } else {
+      this.pad.update();
       const down = (...codes) => codes.some((c) => this.keys.has(c));
       move.set(down('KeyD') - down('KeyA'), down('KeyS') - down('KeyW'));
+      if (this.pad.active && (this.pad.x || this.pad.y)) move.set(this.pad.x, this.pad.y);
       if (move.lengthSq() > 1) move.normalize();
       const turn = this.seated ? 0 : down('ArrowLeft') - down('ArrowRight');
+      if (this.pad.active && !this.seated) {
+        this.camera.rotation.y += this.pad.turn * delta;
+        this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x + this.pad.nod * delta, -1.45, 1.45);
+      }
+      this.spinRound(delta);
       const tilt = this.seated || (this.trip && !this.trip.free) ? 0 : down('ArrowUp') - down('ArrowDown'); // i filmene og cockpiten styrer pilene noe annet
       this.camera.rotation.y += turn * delta * 2 * setting('look');
-      if (tilt) this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x + tilt * delta * 1.3 * setting('look'), -1.45, 1.45);
+      const over = setting('invert');
+      if (tilt) this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x + tilt * over * delta * 1.3 * setting('look'), -1.45, 1.45);
       fast = this.typing.running(move.lengthSq() > 0);
     }
 
@@ -1360,7 +1407,7 @@ export class Game {
 
     this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
     const [fromX, fromZ] = [this.head.x, this.head.z];
-    const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.collide(this.head.x + dx, this.head.z + dz);
+    const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.glide(dx, dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
     // Traff du en vegg, mister du farten inn i den.
     if (Math.abs(fixed.x - this.head.x - dx) > 0.001) this.arms.velocity.x *= 0.2;
@@ -1571,6 +1618,14 @@ export class Game {
       this.low = bed;
       velocity.y = Math.max(0, velocity.y);
     }
+  }
+
+  // Flytter deg så langt. Henger bildet, eller har du stor fart, deles veien opp, ellers kunne ett langt steg havne på den andre siden av en vegg.
+  glide(dx, dz) {
+    const parts = Math.min(12, Math.ceil(Math.hypot(dx, dz) / STRIDE)) || 1;
+    let at = this.head;
+    for (let i = 0; i < parts; i++) at = this.collide(at.x + dx / parts, at.z + dz / parts);
+    return at;
   }
 
   // Dytter deg ut av vegger. Hemmelige vegger slipper deg gjennom.

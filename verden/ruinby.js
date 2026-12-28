@@ -17,7 +17,7 @@ import { LAMP, WARN } from './ruinlys.js';
 import { Roads, tallest } from './titanvei.js';
 import { car, column, drift, lump, roll, ruin, slab, smooth } from './ruinhus.js';
 import { Fires } from './bakkelys.js';
-import { Things, loadThings } from './uteting.js';
+import { Things, footing, loadThings } from './uteting.js';
 import { Parrots, loadBeasts } from './dyr.js';
 import { FIRES, LANTERNS, SHORELINE, litter } from './gaterot.js';
 import { Pile, Puffs, air, cards, falling, grit, many, picture, setMood, skyDome } from './ruinlys.js';
@@ -87,6 +87,10 @@ const PIECES = [
   { x0: JETTY.x0, x1: JETTY.x1, z0: JETTY.z0, z1: JETTY.z1, h0: JETTY.h, h1: JETTY.h, along: 'z', solid: true, kind: 'brygge' },
 ];
 
+// Stolpene brygga står på: x, z og toppen.
+const moorings = () => [0, 2.5, 5, 7.5, 10].flatMap((z) => [JETTY.x0 + 0.1, JETTY.x1 - 0.1].map((x) => [x, z, 1.1 + 0.3 * roll(z + x)]));
+const KIST = [[JETTY.x0 + 0.6, JETTY.h + 0.02, 3.4], { turn: 0.2 }]; // kassen på brygga
+
 // Alt innenfor murene er åpent. Det som er i veien, er veggene, søylene og kantene du ser.
 const OPEN = [[0, 32, WIDE, LONG], [GATE.x0, WALL.z0, GATE.x1, WALL.z1], [0, 2, WIDE, 28], [JETTY.x0, 0, JETTY.x1, 10]]; // stranden går helt ut i sjøen, for der kan du svømme
 
@@ -154,19 +158,24 @@ export async function map() {
   const trunks = [
     ...solid.posts,
     ...rot().trunks,
-    ...HULLS.flatMap(([x, z, a, long]) => [-0.36, -0.12, 0.12, 0.36].map((t) => ({ x: x + Math.sin(a) * t * long, z: z + Math.cos(a) * t * long, r: Math.abs(t) > 0.2 ? 0.4 : 0.6, top: 1.2 }))),
-    ...CLIFFS.map(([x, z, r]) => ({ x, z, r: r * 1.02, top: 9 })),
+    ...HULLS.flatMap(hullPosts),
+    ...cliffs().flatMap((set) => footing(...set, base.at, { top: 9 })).map((t) => ({ ...t, r: t.r + 0.2 })), // dem kommer du ikke opp på
+    ...rocks().filter(([, [, , z]]) => z < WALL.z0).flatMap((set) => footing(...set, base.at)),
+    ...shoreline().flatMap((set) => footing(...set, base.at)),
+    ...footing('kasse', ...KIST, base.at),
+    ...moorings().map(([x, z, top]) => ({ x, z, r: 0.12, top })),
     ...POSTS.map(([x, z]) => ({ x, z, r: 0.17, top: 9 })),
     ...PILLARS.map(([x, z, top, r = 0.36]) => ({ x, z, r, top })),
     ...[-0.8, 0, 0.8].map((s) => ({ x: STATION.x + s, z: STATION.z + 0.5, r: 0.62, top: 2.2 })),
     { x: STATION.x + 2.6, z: STATION.z - 0.2, r: 0.3, top: 1 },
   ];
-  // Bilvrakene og steinene er ikke i veien. Du går rett over dem.
+  // Bilvrakene og steinene i gatene er ikke i veien. Du går rett over dem.
   const mounds = [
     ...CARS.flatMap(([x, z, a]) => [-1.4, 0, 1.4].map((s) => ({ x: x + Math.cos(a) * s, z: z - Math.sin(a) * s, r: 0.7, high: s ? 0.8 : 1.28 }))),
-    ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, high: h })),
+    ...ROCKS.filter(([, z]) => z > WALL.z1).map(([x, z, r, h]) => ({ x, z, r, high: h })), // på stranden er de i veien, for der er det god plass
   ];
   const bane = new Terrain({ name: 'The ruined city', key: 'ruinbyen', wide: WIDE / CELL, long: LONG / CELL, ground: base.at, open: OPEN, pieces: PIECES, start: START, trunks, mounds, walls: solid.walls.filter((w) => w[4] < 1 && w[5] > 0.6), rooms, streets: STREETS, houses: solid, climb: true });
+  backs(bane);
   addSecrets(bane);
   bane.marks = 2; // bare et par håndavtrykk der du står, ellers ble hele gata full
   bane.build = (renderer) => build(bane, renderer);
@@ -175,6 +184,24 @@ export async function map() {
   bane.air = 'by';
   swimmable(bane);
   return bane;
+}
+
+// Veggene du møter når du kommer gående under et dekk. De fire første tallene i hver er streken, så hvor den begynner og slutter i høyden, tykkelsen, og hvor høyt du stiger over den.
+function backs(bane) {
+  const put = (w) => { for (let j = Math.floor((Math.min(w[1], w[3]) - 0.8) / CELL); j <= Math.floor((Math.max(w[1], w[3]) + 0.8) / CELL); j++) for (let i = Math.floor((Math.min(w[0], w[2]) - 0.8) / CELL); i <= Math.floor((Math.max(w[0], w[2]) + 0.8) / CELL); i++) bane.grid[j * bane.wide + i]?.walls.push(w); };
+  for (const p of PIECES) {
+    const [low, high] = [Math.min(p.h0, p.h1), Math.max(p.h0, p.h1)];
+    const { x0, x1, z0, z1 } = p;
+    if (p.dug || high < 2 || high - low < 2) continue;
+    // Baksiden av en rampe som møter et dekk i samme høyde, for eksempel under motorveien. Oppe er det ingen kant der.
+    const [x, z] = p.h0 > p.h1 ? [x0, z0] : [x1, z1];
+    if (p.solid) { put(p.along === 'x' ? [x, z0, x, z1, -1, high, 0.04, 0.65] : [x0, z, x1, z, -1, high, 0.04, 0.65]); continue; }
+    // En skrå plate med luft under: sidene av den til det er plass til hodet, og en strek på tvers der.
+    const at = (h) => z0 + ((h - p.h0) / (p.h1 - p.h0)) * (z1 - z0);
+    const end = low + 1.3;
+    for (let h = low + 0.4; h < end; h += 0.1) for (const side of [x0, x1]) put([side, at(h), side, at(h + 0.1), h - 0.4, h + 0.1, 0.04, 0.42]);
+    put([x0, at(end), x1, at(end), low + 0.5, end, 0.04, 0.42]);
+  }
 }
 
 // Ytterst på stranden er det så dypt at du flyter og kan dykke. Bakken er så dyp ved SWIM at øynene dine er i flaten når du går ut dit.
@@ -222,6 +249,39 @@ const FAR = [[-34, 118, 16, 15], [-22, 60, 14, 22], [-48, 84, 20, 12], [84, 110,
 const rot = () => litter(HOUSES, base.at, (x, z) => x > 1.2 && x < WIDE - 1.2 && z > WALL.z1 + 1.5 && z < LONG - 1.5 && Math.hypot(x - 33, z - 147) > 4
   && !PIECES.some((p) => x > p.x0 - 0.6 && x < p.x1 + 0.6 && z > p.z0 - 0.6 && z < p.z1 + 0.6) && !HOUSES.some(([x0, z0, x1, z1, f]) => f && x > x0 - 0.2 && x < x1 + 0.2 && z > z0 - 0.2 && z < z1 + 0.2)
   && ![...PARTS.flat(), STATION].some((p) => Math.hypot(p.x - x, p.z - z) < 2.4) && !CABLES.flat().some(([a, b]) => Math.hypot(a - x, b - z) < 0.9) && !STONES.some(([a, b]) => Math.hypot(a - x, b - z) < 0.8));
+
+// Spantene i et skrog som ligger på siden: rib(i, k) er et sted i skroget, i av HULL[0] langs det og k av HULL[1] rundt det.
+const HULL = [9, 7];
+function ribs(x, z, a, long) {
+  const [parts, boards] = HULL;
+  const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.1, a, 0.7, 'YXZ')).setPosition(x, base.at(x, z) + 0.62, z);
+  return (i, k, grow = 1) => {
+    const t = i / parts - 0.5;
+    const w = 1.15 * Math.sqrt(Math.max(0.004, 1 - Math.max(0, (t + 0.12) / 0.62) ** 2.3)) * grow; // spiss i den ene enden
+    const b = ((k / boards) * 2 - 1) * 1.45;
+    return new THREE.Vector3(Math.sin(b) * w, 0.35 - Math.cos(b) * 1.05 * grow * (0.45 + 0.55 * w / 1.15 / grow) + 0.3 * Math.max(0, t) ** 1.5, t * long).applyMatrix4(turn).toArray();
+  };
+}
+// Det av skroget som er i veien, ett spant om gangen: fra den ene siden til den andre av det som er høyere enn du skritter.
+const hullPosts = ([x, z, a, long]) => {
+  const rib = ribs(x, z, a, long);
+  const ground = base.at(x, z);
+  return Array.from({ length: HULL[0] * 2 + 1 }, (_, i) => {
+    const all = Array.from({ length: 22 }, (_, k) => rib(i / 2, k / 3)).filter(([, y]) => y > ground + 0.42 && y < ground + 1.6);
+    if (!all.length) return null;
+    const side = all.map(([px, , pz]) => (px - x) * Math.cos(a) - (pz - z) * Math.sin(a));
+    const [low, high] = [Math.min(...side), Math.max(...side)];
+    const along = all.reduce((sum, [px, , pz]) => sum + (px - x) * Math.sin(a) + (pz - z) * Math.cos(a), 0) / all.length;
+    const [u, r] = [(low + high) / 2, Math.max(0.1, (high - low) / 2 - 0.05)];
+    return { x: x + u * Math.cos(a) + along * Math.sin(a), z: z - u * Math.sin(a) + along * Math.cos(a), r, top: Math.max(...all.map(([, y]) => y)) };
+  }).filter(Boolean);
+};
+
+// Steinene, klippene og drivveden på stranden: navn, sted og hvordan de står. Det som tegnes og det du støter mot, er det samme.
+const ROCK = [['mose', 2.7, 1.48], ['blokk', 2.5, 1.88], ['stein', 2.3, 1.22], ['mose2', 2.05, 1.76]];
+const cliffs = () => CLIFFS.map(([x, z, r, h], n) => { const [name, wide, tall] = ROCK[n % 2 ? 1 : 3]; return [name, [x, -0.7, z], { turn: n * 1.7, size: Math.max((r * 2.2) / wide, (h * 0.95 + 0.7) / tall), tint: 0.9 }]; });
+const rocks = () => ROCKS.map(([x, z, r, h], n) => { const [name, wide, tall] = ROCK[n % 4]; return [name, [x, base.at(x, z) - 0.14, z], { turn: n * 2.3, size: Math.max((r * 2.1) / wide, (h + 0.14) / tall), floor: base.at }]; });
+const shoreline = () => SHORELINE.map(([name, x, z, turn, size]) => [name, [x, base.at(x, z) - ({ smaastein: 0.24, strandstein: 0.3, rot: 0.22 }[name] ?? 0.1), z], { turn, size, floor: name === 'smaastein' ? null : base.at }]);
 
 const chunk = (z) => Math.min(4, Math.max(0, Math.floor(z / 31)));
 
@@ -331,7 +391,7 @@ export async function build(bane, renderer) {
   for (const t of bane.things) if (t.type === 'portal') group.add(standing([(t.x + 0.5) * CELL, bane.topAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL), (t.y + 0.5) * CELL], LAMP_COLOURS[t.colour].rgb.map((c) => c * 0.4)));
   await foam;
   const sky = skyDome(shared.uNoise);
-  const sea = new Sea(shared.uNoise, { depth: '(11.4 - vP.z) * 0.17', shore: 1 });
+  const sea = new Sea(shared.uNoise, { depth: '(11.4 - vP.z) * 0.17', shore: 1, ends: 30 });
   group.add(sea.mesh);
   const ash = falling(260);
   const puffs = new Puffs(shared.uNoise);
@@ -539,14 +599,8 @@ function sheds(pile, iron) {
   for (const at of SHEDS) shed(...at);
   // Skrog som ligger på siden i sanden: bord langs spantene, og noen av bordene er slått ut.
   for (const [n, [x, z, a, long]] of HULLS.entries()) {
-    const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.1, a, 0.7, 'YXZ')).setPosition(x, base.at(x, z) + 0.62, z);
-    const [parts, boards] = [9, 7];
-    const rib = (i, k, grow = 1) => {
-      const t = i / parts - 0.5;
-      const w = 1.15 * Math.sqrt(Math.max(0.004, 1 - Math.max(0, (t + 0.12) / 0.62) ** 2.3)) * grow; // spiss i den ene enden
-      const b = ((k / boards) * 2 - 1) * 1.45;
-      return new THREE.Vector3(Math.sin(b) * w, 0.35 - Math.cos(b) * 1.05 * grow * (0.45 + 0.55 * w / 1.15 / grow) + 0.3 * Math.max(0, t) ** 1.5, t * long).applyMatrix4(turn).toArray();
-    };
+    const [parts, boards] = HULL;
+    const rib = ribs(x, z, a, long);
     for (let i = 0; i < parts; i++) for (let k = 0; k < boards; k++) {
       if (roll(n * 97 + i * 3.1 + k * 7.7) < (k > 4 ? 0.42 : 0.12)) continue;
       const tone = 0.75 + 0.45 * roll(n + i * 5 + k * 3);
@@ -559,7 +613,7 @@ function sheds(pile, iron) {
   }
   // Stolpene brygga står på, og plankene.
   for (let i = 0; i < 25; i++) pile.box([(JETTY.x0 + JETTY.x1) / 2 + 0.1 * (roll(i) - 0.5), JETTY.h - 0.02, 0.2 + i * 0.4], [4.1, 0.09, 0.36], { tint: wood.map((c) => c * (0.6 + 0.6 * roll(i * 3))), skew: 0.03, seed: i, scale: 0.6, turn: new THREE.Matrix4().makeRotationY(0.03 * (roll(i + 2) - 0.5)) });
-  for (let z = 0; z <= 10; z += 2.5) for (const x of [JETTY.x0 + 0.1, JETTY.x1 - 0.1]) iron.rod([x, -3, z], [x, 1.1 + 0.3 * roll(z + x), z], 0.12, [0.65, 0.5, 0.4], 6);
+  for (const [x, z, top] of moorings()) iron.rod([x, -3, z], [x, top, z], 0.12, [0.65, 0.5, 0.4], 6);
 }
 
 function wrecks(bane, piles) {
@@ -572,19 +626,10 @@ function wrecks(bane, piles) {
 
 // Steinene i gatene, klippene som stenger stranden, og det sjøen har skylt i land.
 function beach(things) {
-  const ROCK = [['mose', 2.7, 1.48], ['blokk', 2.5, 1.88], ['stein', 2.3, 1.22], ['mose2', 2.05, 1.76]];
-  for (const [n, [x, z, r, h]] of CLIFFS.entries()) {
-    const [name, wide, tall] = ROCK[n % 2 ? 1 : 3];
-    things.add(name, [x, -0.7, z], { turn: n * 1.7, size: Math.max((r * 2.2) / wide, (h * 0.95 + 0.7) / tall), tint: 0.9 });
-  }
-  for (const [n, [x, z, r, h]] of ROCKS.entries()) {
-    const [name, wide, tall] = ROCK[n % 4];
-    things.add(name, [x, base.at(x, z) - 0.14, z], { turn: n * 2.3, size: Math.max((r * 2.1) / wide, (h + 0.14) / tall), floor: base.at });
-  }
-  for (const [name, x, z, turn, size] of SHORELINE) things.add(name, [x, base.at(x, z) - { smaastein: 0.24, strandstein: 0.3, rot: 0.22 }[name] || base.at(x, z) - 0.1, z], { turn, size, floor: name === 'smaastein' ? null : base.at });
+  for (const set of [...cliffs(), ...rocks(), ...shoreline()]) things.add(...set);
   for (let i = 0; i < 14; i++) { const [x, z] = [6 + 52 * roll(i * 7.1), 10.5 + 6 * roll(i * 3.7)]; things.add('skjell', [x, base.at(x, z) - 0.01, z], { turn: i * 1.9, size: 1 + 0.6 * roll(i) }); }
   things.add('livboye', [JETTY.x1 + 0.28, 0.62, 6.2], { turn: Math.PI / 2, size: 0.9 });
-  things.add('kasse', [JETTY.x0 + 0.6, JETTY.h + 0.02, 3.4], { turn: 0.2 }).add('botte', [JETTY.x0 + 0.5, JETTY.h + 0.02, 4.6], { turn: 1 });
+  things.add('kasse', ...KIST).add('botte', [JETTY.x0 + 0.5, JETTY.h + 0.02, 4.6], { turn: 1 });
 }
 
 function wires(piles) {

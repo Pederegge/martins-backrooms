@@ -4,7 +4,7 @@ import * as look from './flater.js';
 import { trunk } from './dagslys.js';
 import { Pile } from './ruinlys.js';
 import { leaf } from './tretopp.js';
-import { Chunks, Mushrooms, bush, planks } from './villbygg.js';
+import { Chunks, Mushrooms, bush, planks, pole } from './villbygg.js';
 import { ground, roll } from './villmark.js';
 import { CAPS, PAD, RUNS, STANDS, TREES, VINES } from './villloype.js';
 
@@ -49,7 +49,7 @@ export function buildCourse(mats, leaves) {
     const h = p.h0;
     for (const z of [p.z0 + 0.1, p.z1 - 0.1]) wood.box([cx, h - 0.22, z], [p.x1 - p.x0, 0.24, 0.2], { tint: [0.45, 0.36, 0.28] });
     for (const x of [p.x0 + 0.1, p.x1 - 0.1]) wood.box([x, h - 0.22, cz], [0.2, 0.24, p.z1 - p.z0], { tint: [0.45, 0.36, 0.28] });
-    if (p.pad) for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) bark.rod([x, ground.at(x, z) - 0.3, z], [x, h - 0.1, z], 0.13, BARK, 7);
+    if (p.pad) for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) pole(bark, [x, ground.at(x, z) - 0.3, z], [x, h - 0.1, z], 0.13, BARK, 7);
     else {
       // Skråstag inn til treet dekket henger på.
       const near = TREES.map((t) => [Math.hypot(t[0] - cx, t[1] - cz), t]).sort((a, b) => a[0] - b[0])[0][1];
@@ -65,8 +65,8 @@ export function buildCourse(mats, leaves) {
       const [a, b] = [V(s.x, s.y + 0.25, s.z).addScaledVector(way, -1.6), V(...s.rail).addScaledVector(way, s.over).add(V(0, 0.2, 0))];
       bark.rod(a.toArray(), b.toArray(), 0.03, [1.3, 1.1, 0.75], 6);
       const stand = STANDS.find((p) => a.x > p.x0 && a.x < p.x1 && a.z > p.z0 && a.z < p.z1);
-      bark.rod([a.x, (stand?.h0 ?? ground.at(a.x, a.z)) - 0.3, a.z], [a.x, a.y + 0.25, a.z], 0.13, BARK, 8);
-      bark.rod([b.x, ground.at(b.x, b.z) - 0.3, b.z], [b.x, b.y + 0.25, b.z], 0.13, BARK, 8);
+      pole(bark, [a.x, (stand?.h0 ?? ground.at(a.x, a.z)) - 0.3, a.z], [a.x, a.y + 0.25, a.z], 0.13, BARK, 8);
+      pole(bark, [b.x, ground.at(b.x, b.z) - 0.3, b.z], [b.x, b.y + 0.25, b.z], 0.13, BARK, 8);
       continue;
     }
     // Greina den henger i, fra treet ved siden av og litt forbi.

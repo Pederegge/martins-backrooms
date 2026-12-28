@@ -1,5 +1,6 @@
 // Det folk etterlot i ruinbyen: biler under presenning, sperringer, fat, søppel, senger og bord. Bål og lykter brenner der du er trygg for titanen, så du ser hvor du kan løpe.
 import { roll } from './ruinhus.js';
+import { footing } from './uteting.js';
 
 // Fat det brenner i: x, z. De fleste står under tak.
 export const FIRES = [[30.3, 128.4], [36.7, 118.1], [8, 105.4], [29.7, 96.4], [30.3, 83.4], [29.7, 66.4], [36.9, 58.9], [30.3, 46.9], [15.6, 57.4], [22.4, 74.4], [26.4, 34.8], [41.4, 35.2], [48.6, 135], [55, 47.6]];
@@ -16,7 +17,6 @@ const ROOMS = [
   ['skap', 45.1, 91.9, 3.14], ['kasse', 8.9, 21.9, 0.3], ['tretonne', 11.2, 21.9, 0], ['krakk', 10.2, 23.4, 1], ['kasse', 51, 22.9, 1.2], ['rusttonne', 53.3, 22.6, 0], ['botte', 51.6, 24, 1],
 ];
 const FLAT = new Set(['dekk', 'felg']);
-const TALL = { tonne: 0.32, rusttonne: 0.36, tretonne: 0.42, skap: 0.48, benk: 0.9, bord: 0.5, vaapenkasse: 0.45, aggregat: 0.45, seng: 0.6 };
 
 // Løst rot langs husveggene, likt hver gang. free svarer på om det er plass.
 function along(houses, free) {
@@ -49,19 +49,21 @@ export function litter(houses, ground, free) {
   if (made) return made;
   const list = [];
   const trunks = [];
-  const put = (name, x, z, turn = 0, up = 0, more = {}) => list.push({ name, x, z, turn, y: ground(x, z) + up, ...more });
+  const put = (name, x, z, turn = 0, up = 0, more = {}) => {
+    const y = ground(x, z) + up;
+    list.push({ name, x, z, turn, y, ...more });
+    // Det du støter mot, er like stort som det du ser. Er tingen stilt opp på et dekk, går du fritt under det.
+    if (!more.tilt) trunks.push(...footing(name, [x, y, z], { turn, ...more }, (a, b) => (up > 2 ? y : ground(a, b)), { stand: true, ...(up > 2 ? { low: y } : {}) }));
+  };
   const block = (x, z, r, high, more = {}) => trunks.push({ x, z, r, top: ground(x, z) + high, ...more });
   for (const [x, z, turn] of COVERED) {
     put('bil', x, z, turn, -0.05, { size: 1.04, tint: [2.7, 2.5, 2.2] });
-    for (const t of [-1.35, 0, 1.35]) block(x + Math.sin(turn) * t, z + Math.cos(turn) * t, 0.82, t ? 0.95 : 1.36, { stand: true });
   }
   for (const [n, [x, z, turn, up = 0]] of BLOCKED.entries()) {
     put(n % 3 === 1 ? 'sperre2' : 'sperre', x, z, turn, up - 0.03, { floor: !up });
-    if (!up) for (const t of [-0.45, 0.45]) block(x + Math.cos(turn) * t, z - Math.sin(turn) * t, 0.32, n % 3 === 1 ? 1.08 : 0.82, { stand: true });
   }
   for (const [name, x, z, turn, up = 0] of [...ROOMS, ...along(houses, free)]) {
     put(name, x, z, turn, up - 0.02 + (FLAT.has(name) ? 0.1 : 0), { floor: !up, ...(name === 'sement' ? { tint: [0.62, 0.85, 0.85] } : {}), ...(FLAT.has(name) ? { tilt: Math.PI / 2 } : {}) });
-    if (TALL[name] && !up) block(x, z, TALL[name], name === 'skap' ? 1.12 : 0.9, { stand: true });
   }
   for (const [x, z] of FIRES) { put('ovn', x, z, x, 0, { size: 1.05, tint: 1.25 }); block(x, z, 0.33, 0.95); }
   for (const [x, z, up] of LANTERNS) put('lykt', x, z, x, up, { floor: false });

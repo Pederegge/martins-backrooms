@@ -378,6 +378,7 @@ export class Duel {
     this.hitFrom = shooter && shooter !== f ? shooter.at : from;
     const inn = this.net.hurts(f, by, how, { far, ...(much !== undefined && { much }) });
     if (inn) this.game.spark(f.chest, how === 'pistol' ? 12 : 24);
+    if (inn && by === 'you' && f.id !== 'you' && !this.game.inVR) { const p = this.match.get(f.id); if (p) this.game.struck?.(p.health + p.bubble, this.law.health + (this.law.bubble?.holds ?? 0)); }
     return inn;
   }
 
@@ -552,6 +553,14 @@ export class Duel {
     this.game.say(`${FOUND[spot.kind].replace('!', '')}\nin the middle soon!`, 2.4);
   }
 
+  // Veien til det store våpenet, på skjerm. Se skjermsikte.js.
+  get beacon() {
+    const { match, game } = this;
+    if (game.inVR || match.state !== 'runde') return null;
+    const s = match.spots.find((o) => o.big && (o.away <= 0 || this.due > 0));
+    return s && gap(s, game.head) > 2 ? { x: s.x, y: s.y + 1, z: s.z, name: FOUND[s.kind].replace('!', '') } : null;
+  }
+
   lies({ spot }) {
     if (!spot.big) { this.rings(spot); return; }
     this.due = 0;
@@ -684,7 +693,9 @@ export class Duel {
     const { game, bane, home } = this;
     const near = gap({ x: (home.x + 0.5) * CELL, z: (home.y + 0.5) * CELL }, game.head) < 1.1;
     this.doorway = near ? (this.doorway ?? 0) + delta : 0;
-    const open = this.match.state !== 'runde' || this.doorway > 1.5;
+    const stays = game.inVR ? 1.5 : 4; // på skjerm løper folk lett inn i den
+    if (!game.inVR && this.match.state === 'runde' && this.doorway > 0.4 && this.doorway - delta <= 0.4) game.say('Leaving the game!\nStep out to stay.', 3);
+    const open = this.match.state !== 'runde' || this.doorway > stays;
     if (open !== bane.things.includes(home)) bane.things = open ? [...bane.things, home] : bane.things.filter((t) => t !== home);
   }
 
