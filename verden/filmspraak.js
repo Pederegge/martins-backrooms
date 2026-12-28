@@ -45,13 +45,13 @@ export class FilmSound {
   }
 
   // Alt annet blir borte så lenge den er på: musikken, rommet og havet. Bare filmens egne lyder og Mango er igjen.
-  // Med 'music' er det bare musikken som er borte, så vinden høres.
+  // Med 'music' er det bare musikken som er borte, så vinden høres. Med 'room' er det omvendt: vinden er borte, og musikken går videre.
   mute(on, quick = 0.015) {
     if (!this.context || (!on && !this.muted)) return;
     const was = this.muted;
     this.muted = on;
     const now = this.context.currentTime;
-    for (const [{ gain }, off] of [[this.sound.aside, on], [this.sound.beside, on && on !== 'music']]) {
+    for (const [{ gain }, off] of [[this.sound.aside, on && on !== 'room'], [this.sound.beside, on && on !== 'music']]) {
       gain.cancelScheduledValues(now);
       gain.setTargetAtTime(off ? 0 : 1, now, off ? quick : was ? 0.4 : 0.05);
     }
@@ -59,7 +59,7 @@ export class FilmSound {
   }
 
   // Helt stille i noen sekunder, rett før noe stort.
-  still(seconds) { this.mute(true); this.until = this.context ? this.context.currentTime + seconds : 0; }
+  still(seconds, what = true) { this.mute(what); this.until = this.context ? this.context.currentTime + seconds : 0; }
 
   // Kalles i hvert bilde. drone er bunnen, rise er tonen som alltid stiger, og pulse er slag i sekundet. De to første går fra 0 til 1.
   update(delta, { drone = 0, rise = 0, pulse = 0 } = {}) {

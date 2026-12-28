@@ -1,4 +1,4 @@
-// Det som skjer når noen slår på den store gongen på toppen: slaget ruller ut over skogen som en ring av lys, så blir alt helt stille,
+// Det som skjer når noen slår på den store gongen på toppen: slaget ruller ut over skogen som en ring av lys, så blir alt helt stille (i historien er det bare musikken til UFO-en igjen),
 // og så svarer noe langt borte bak fjellet med den samme tonen. Etterpå er det bare å la UFO-en komme.
 import * as THREE from 'three';
 import { FilmSound } from './filmspraak.js';
@@ -42,13 +42,14 @@ export class GongCall {
   // Sant når svaret har klunget ut.
   get answered() { return this.time !== null && this.time >= ANSWERED; }
 
-  // Slaget. much går fra 0 til 1.
-  strike(much = 1) {
+  // Slaget. much går fra 0 til 1. Er scored sann, har scenen sin egen musikk hele veien, og da er det bare skogen som blir stille.
+  strike(much = 1, scored = false) {
     const { game, audio } = this;
     this.ringing?.stop();
     this.time = 0;
+    this.scored = scored;
     this.ringing = audio.gong(0.7 + 0.3 * much);
-    audio.mute('music', 0.05);
+    if (!scored) audio.mute('music', 0.05);
     for (const side of ['L', 'R']) game.shudder?.(1, 420, side);
   }
 
@@ -65,7 +66,7 @@ export class GongCall {
     ring.scale.set(wide, 0.8 + 7 * far, wide);
     ring.position.y = (this.canopy - spot.y) * smooth(far, 0, 0.08);
     uniforms.uMuch.value = 0.9 * (1 - far) ** 0.9;
-    if (now(HUSHED)) { this.ringing.stop(); audio.mute(true, 0.03); }
+    if (now(HUSHED)) { this.ringing.stop(); audio.mute(this.scored ? 'room' : true, 0.03); }
     if (now(REPLY)) { audio.gong(0.8, { far: true }); game.shudder?.(0.25, 900); }
     if (now(ANSWERED)) audio.mute(false);
     const s = t - REPLY;

@@ -99,5 +99,5 @@ export class BoardFilm extends Cuts {
     game.sound.prepare('steg', 'metall');
   }
 
-  get mood() { return { tension: 0.8, hunted: false }; }
+  get mood() { return { act: 'inn' }; } // fanfaren går hele veien fra hallen til dere sitter i jageren
 }

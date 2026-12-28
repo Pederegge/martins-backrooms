@@ -93,7 +93,7 @@ export class BigGong {
     const at = this.place.toArray();
     Object.assign(this, { rest: REST, ringing: RINGS, force, side: Math.sign(this.local(game.head).z) || 1 });
     if (force > HEARD) {
-      (this.answer ??= new GongCall(game, this.chapter.top.both, this.place)).strike(force);
+      (this.answer ??= new GongCall(game, this.chapter.top.both, this.place)).strike(force, Boolean(this.easy));
       this.chapter.top.look.bits.burst({ x: GONG.x, y: GONG.h + 2.6, z: GONG.z }, 20, 1.4, 1.6);
     } else {
       game.sound?.from('metall', at, { level: 0.7, rate: 0.36, reach: 12 });
