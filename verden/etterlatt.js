@@ -14,7 +14,7 @@ import { earn } from './laaser.js';
 const LEFT = {
   'martins-kart': [
     // Her er det bare Kiki. Skjerfet til Bo ligger i ruinbyen, så du leter etter én venn om gangen.
-    { kind: 'flower', at: 0.3, text: "Another flower!\nKiki was here.", memory: true },
+    { kind: 'flower', at: 0.2, text: "Another flower!\nKiki was here.", memory: true },
   ],
   // Lua til Pip ligger i gresset i sola, rett foran der du kommer ut. Brillene ligger på gulvet i et av husene. Etterpå lurer Mango på hvem du snakker med.
   bum: [{ kind: 'acorn', ahead: 2.2, text: "Pip's hat!\nPick it up.", memory: true, big: 1.7, near: 3, glow: 1.6 }, { kind: 'glasses', house: true, text: "Pip's glasses!", memory: true, after: 'Who are you talking to?' }],
