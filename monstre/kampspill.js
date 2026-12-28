@@ -241,7 +241,7 @@ export class FightGame extends ScareGame {
     if (this.fizz && (!on || this.fizz.sound !== sound)) { this.fizz.loop.stop(); this.fizz = null; }
     if (sword.struck) {
       sword.struck = false;
-      if (on) this.hitVoice(sword.end)?.once('etreff', Math.min(1, 0.6 + 0.08 * sword.power + 0.2 * (sword.force - 1)), undefined, 1.08 - 0.05 * sword.power);
+      if (on) this.hitVoice(sword.end)?.once('sverdhugg', Math.min(1, 0.6 + 0.08 * sword.power + 0.2 * (sword.force - 1)), undefined, 1.08 - 0.05 * sword.power);
     }
     if (!on) return;
     this.fizz ??= { sound, loop: sound.hold('energi', sword.end.toArray(), { reach: 0.8 }), heat: 0 };
@@ -302,7 +302,7 @@ export class FightGame extends ScareGame {
       this.shudder(1, gold ? 160 : 110, 'R');
       const taught = this.taught ??= { ladd: 0, gyllent: 0 };
       if (strong && !this.thundered) this.say?.(this.inVR ? 'Point it at the sky!' : 'Keep holding!', 1.8);
-      else if (taught[what]++ < 3) this.say?.(gold ? (this.inVR ? 'Swing to throw!' : 'Let go to throw!') : (this.inVR ? 'Swing!' : 'Let go!'), 1.4);
+      else if (taught[what]++ < 3) this.say?.(gold ? (this.inVR ? 'Big swing!' : 'Let go!') : (this.inVR ? 'Swing!' : 'Let go!'), 1.4);
     }
     else if (what === 'ring') { this.swings = (this.swings ?? 0) + 1; this.spin(); }
     else if (what === 'lyn') { this.thundered = true; this.storm(); }
@@ -310,7 +310,7 @@ export class FightGame extends ScareGame {
       const way = v.copy(this.forward).setY(0).normalize().clone();
       if (this.inVR) way.lerp(this.eyeing(), 0.5).normalize(); else sword.slash();
       might.shoot(sword.end.clone().lerp(sword.from, 0.4), way, sword.end.clone().sub(sword.from));
-      this.flat('esving', 1, 0.8);
+      this.flat('sverdsus', 1, 0.8);
       this.flat('elyn', 0.25, 1.6);
       this.shudder(1, 180, 'R');
     }
@@ -1200,7 +1200,7 @@ export class FightGame extends ScareGame {
     sword.carry(delta, hand, (this.inVR && !hand) || this.laidDown ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);
     this.hum(delta, sword);
-    this.marks.trail.update(delta, sword.root.visible && sword.swinging && !this.striding && !sword.dead, sword.root.visible ? sword.from : null, sword.end, sword.force);
+    this.marks.trail.update(delta, sword.root.visible && sword.swinging && !(sword.swing > 0 && sword.swing < 0.15) && !this.striding && !sword.dead, sword.root.visible ? sword.from : null, sword.end, sword.force);
     this.unleash(delta);
     if (!sword.owned || this.laidDown || this.dazed > 0) return;
     // Går du med armene, går sverdet fram og tilbake for hvert skritt. Det skal ikke høres som et slag.
@@ -1209,7 +1209,7 @@ export class FightGame extends ScareGame {
     const met = this.monsters.some((m) => m.root.visible && m.away <= 0 && m.sunk < 0.6 && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < 1.4 + 1.2 * m.kind.size);
     this.striding = this.planted > 0 && !(met && !this.arms.hands.R.touch);
     // Jo hardere du svinger, jo mer suser det.
-    if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('esving', 0.95 + 0.45 * (sword.force - 1), undefined, 1.12 - 0.12 * (sword.force - 1) - 0.04 * sword.power + 0.1 * Math.random());
+    if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('sverdsus', 0.95 + 0.45 * (sword.force - 1), undefined, 1.12 - 0.12 * (sword.force - 1) - 0.04 * sword.power + 0.1 * Math.random());
     if (sword.swinging && !this.whoosh && !this.striding) this.sidestep();
     this.scrape(delta);
     this.guard.update(delta, sword, this.forward);
@@ -1345,7 +1345,7 @@ export class FightGame extends ScareGame {
     if (!this.arena || (!this.inVR && this.monsters.some((m) => m.attack && !m.attack.done && m.away <= 0))) return; // den som er i ferd med å slå, skal du vekk fra
     const gaps = this.monsters.filter((m) => m.root.visible && m.away <= 0 && m.sunk < 0.5).map((m) => Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) - (this.inVR ? 0 : 0.8 * Math.max(0, (m.kind?.size ?? 1) - 1))); // en stor en er nærmere enn midten av den
     if (!gaps.length || Math.min(...gaps) > MISSES.near || Math.min(...gaps) < MISSES.touch) return;
-    this.flat('esving', 0.35, 1.5);
+    this.flat('sverdsus', 0.35, 1.5);
     this.misses = (this.misses ?? 0) + 1;
     if (this.misses < MISSES.many || this.toldFar > 0) return;
     this.misses = 0;

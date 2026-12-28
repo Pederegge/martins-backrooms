@@ -457,7 +457,7 @@ export class Pile {
       const [ax, ay, az] = ['getX', 'getY', 'getZ'].map((axis) => Math.abs(way(i, axis)));
       this.uv.push((ax > ay && ax > az ? p.getZ(i) : p.getX(i)) * scale, (ay > ax && ay > az ? p.getZ(i) : p.getY(i)) * scale);
     } else this.uv.push(...(g.attributes.uv?.array ?? new Float32Array((g.attributes.position.count) * 2)));
-    for (let i = 0; i < g.attributes.position.count; i++) this.tint.push(...tint);
+    if (tint.length > 3) this.tint.push(...tint); else for (let i = 0; i < g.attributes.position.count; i++) this.tint.push(...tint); // én farge, eller én til hvert hjørne
     const index = g.index ? [...g.index.array] : [...Array(g.attributes.position.count).keys()];
     for (const i of index) this.index.push(i + k);
     g.dispose();

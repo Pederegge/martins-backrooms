@@ -1,6 +1,8 @@
 // Tingene i modusen der alle er mot alle: kassene, det man plukker opp, skiltet, tallene som flyr opp, og viseren for liv og skudd.
 // Reglene står i duellregler.js, og banen og runden i gullape.js.
 import * as THREE from 'three';
+import { bowShape } from '../monstre/alvebue.js';
+import { hammerCraft, pile, spearCraft, swordCraft } from '../monstre/vaapenformer.js';
 import * as look from './flater.js';
 import { named } from './handkontroll.js';
 import { DUEL, DUEL_NAME } from './lett.js';
@@ -222,38 +224,15 @@ export const SHAPES = {
   mine, stinker,
   mines: (p) => { for (const [x, y, z, a] of [[-0.13, -0.08, 0.03, 0.2], [0.13, -0.08, 0, -0.2], [0, 0.1, 0, 0.1]]) mine(p, M().makeTranslation(x, y, z).multiply(M().makeRotationX(0.5)).multiply(M().makeRotationZ(a))); },
   gas: (p) => stinker(p, M().makeRotationZ(0.2).multiply(M().makeScale(1.9, 1.9, 1.9))),
-  // Spydet: treskaft, bånd og en flat steinspiss. Det peker mot minus z.
-  spear: (p, at) => {
-    long(p, at, 0.62, -0.5, 0.014, [0.8, 0.5, 0.26]);
-    long(p, at, -0.4, -0.5, 0.021, [0.95, 0.25, 0.15]);
-    p.add(new THREE.ConeGeometry(0.05, 0.24, 4).scale(1, 1, 0.35).rotateX(-Math.PI / 2), at.clone().multiply(M().makeTranslation(0, 0, -0.61)), [0.62, 0.95, 1.25]);
-    for (const s of [-1, 1]) p.add(new THREE.ConeGeometry(0.016, 0.14, 4).rotateX(Math.PI / 2), at.clone().multiply(M().makeTranslation(s * 0.02, -0.02, -0.38)), [0.9, 0.8, 0.3]);
-  },
+  // Spydet peker mot minus z.
+  spear: (p, at) => pile(p, spearCraft, at),
   spears: (p) => { for (const a of [-0.35, 0.35]) SHAPES.spear(p, M().makeRotationZ(a).multiply(M().makeTranslation(0, 0.12, 0)).multiply(M().makeRotationX(Math.PI / 2)).multiply(M().makeScale(0.85, 0.85, 0.85))); },
   // Sverdet, stående med spissen opp.
-  sword: (p) => {
-    const at = M().makeTranslation(0, -0.05, 0).multiply(M().makeRotationX(Math.PI / 2));
-    p.box([0, 0.27, 0], [0.055, 0.6, 0.014], { tint: [0.75, 1.15, 1.45] });
-    p.box([0, 0.27, 0], [0.014, 0.58, 0.02], { tint: [0.6, 2, 3] });
-    p.add(new THREE.ConeGeometry(0.039, 0.1, 4).rotateY(Math.PI / 4).scale(1, 1, 0.26), M().makeTranslation(0, 0.62, 0), [0.75, 1.15, 1.45]);
-    p.box([0, -0.05, 0], [0.24, 0.04, 0.045], { tint: [0.5, 0.52, 0.6] });
-    long(p, at, 0.2, 0, 0.018, [0.35, 0.22, 0.14]);
-    p.add(new THREE.SphereGeometry(0.03, 10, 8), M().makeTranslation(0, -0.27, 0), [0.5, 0.52, 0.6]);
-  },
+  sword: (p) => pile(p, swordCraft, M().makeTranslation(0, -0.05, 0).multiply(M().makeScale(1.05, 0.92, 1.05))),
   // Hammeren, med neven i origo og hodet oppover y, slik hammer.js vil ha den.
-  hammer: (p) => {
-    p.box([0, 0.79, 0], [0.62, 0.28, 0.28], { tint: [0.62, 0.66, 0.74], scale: 0.4 });
-    for (const s of [-1, 1]) p.box([s * 0.3, 0.79, 0], [0.09, 0.32, 0.32], { tint: [1.3, 0.2, 0.12], scale: 0.4 });
-    p.tube([0, -0.13, 0], [0, 0.66, 0], 0.044, [0.75, 0.48, 0.26], 12, 0.036);
-    p.tube([0, -0.13, 0], [0, 0.13, 0], 0.052, [1.1, 0.2, 0.12], 12);
-  },
-  bow: (p) => {
-    const curve = new THREE.CatmullRomCurve3([V(-0.12, 0.42, 0), V(-0.02, 0.32, 0), V(0.07, 0.12, 0), V(0.06, 0, 0), V(0.07, -0.12, 0), V(-0.02, -0.32, 0), V(-0.12, -0.42, 0)]);
-    p.add(new THREE.TubeGeometry(curve, 24, 0.018, 8), M(), [0.42, 0.44, 0.5]);
-    p.box([0.062, 0, 0], [0.045, 0.16, 0.04], { tint: [0.9, 0.3, 0.12] });
-    p.rod([-0.12, 0.42, 0], [-0.12, -0.42, 0], 0.004, [1.6, 1.5, 1.3]);
-    for (const y of [-0.05, 0.05]) { p.rod([-0.12, y, 0.03], [0.26, y, 0.03], 0.008, [0.6, 0.6, 0.6]); p.add(new THREE.SphereGeometry(0.03, 8, 6), M().makeTranslation(0.28, y, 0.03), [3.2, 0.9, 0.15]); }
-  },
+  hammer: (p) => pile(p, hammerCraft, M()),
+  // Buen står på høykant og ses fra siden, med strengen bort fra pilene.
+  bow: (p) => bowShape((g, tint) => p.add(g, M().makeRotationY(-Math.PI / 2), tint.map((c) => c * 1.6))),
   // Skjoldet: spisst nede, av planker, med jernkant og en knott i midten.
   shield: (p) => {
     const edge = [[-0.2, 0.2], [0, 0.25], [0.2, 0.2], [0.19, -0.02], [0.11, -0.19], [0, -0.3], [-0.11, -0.19], [-0.19, -0.02]];

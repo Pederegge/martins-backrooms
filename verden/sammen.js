@@ -1,4 +1,5 @@
 // Du og vennene dine: sender hvor hodet og hendene dine er, og viser de andre der de er. Rommet følger med fra kart til kart til du går ut av spillet.
+import { SeenShots } from './skuddsyn.js';
 import { chosenApe } from '../monstre/valgt.js';
 import { Builds } from './byggnett.js';
 import { signOf } from './gester.js';
@@ -36,6 +37,7 @@ export class Together {
     this.met = new Set();
     this.leaving = new Map(); // de som har sagt at de går ut av rommet, og om det skal sies her
     const { room } = this;
+    this.shots = new SeenShots(this);
     this.voice = new Voice(this);
     this.builds = new Builds(this);
     this.convoy = new Convoy(this);
@@ -114,6 +116,7 @@ export class Together {
   update(delta) {
     const { room, game } = this;
     if (!this.tried) { this.tried = true; room.back(); }
+    this.shots.update(delta);
     this.voice.update(delta);
     this.builds.update(delta);
     this.convoy.update(delta);
