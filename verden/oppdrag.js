@@ -284,7 +284,7 @@ export class Quest {
     this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));
     this.shuffle();
     if (this.table && this.left > 0) this.raiseField();
-    this.traces = (bane.key === 'martins-kart' ? this.table && !wasHome() : ['havet', 'bum', 'ruinbyen'].includes(bane.key)) ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
+    this.traces = (bane.key === 'martins-kart' ? this.table : ['havet', 'bum', 'ruinbyen'].includes(bane.key)) ? new LeftBehind(this, bane) : null; // også når du har vært hjemme, for da blir Kiki tatt på nytt
     this.traces?.addTo(this.group);
     this.calls = ['martins-kart', 'bum', 'oya'].includes(bane.key) && !wasHome() ? new FarCalls(this) : null;
     this.dusk = this.lobby && isNew() ? new Dusk(this) : null; // første gang er lobbyen mørk
