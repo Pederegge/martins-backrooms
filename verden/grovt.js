@@ -1,38 +1,63 @@
-// Hodet på en ape er mer enn halvparten av det som tegnes av den. Litt unna ser man ikke forskjell på det og et med færre flater,
-// så da byttes det. Punktene er de samme, det er bare trekantene mellom dem som er færre, så det koster nesten ikke minne.
+// Apene er noe av det tyngste i jungelen. Litt unna ser man ikke forskjell på dem og de samme med færre flater, så da byttes det.
+// Streken rundt dem trenger aldri alle flatene. Punktene er de samme, og det er bare trekantene mellom dem som er færre.
 import * as THREE from 'three';
 
-const FINE = 34;         // punkter som ligger tettere enn så mange deler av høyden, slås sammen
-const PATCH = 14;        // men ikke over sømmene i bildet på huden, som er delt i så mange ruter hver vei
-const [AWAY, BACK] = [4.6, 4]; // så langt unna byttes det, og så nær byttes det tilbake
-const made = new WeakMap();
+const FINE = [34, 20];   // punkter som ligger tettere enn så mange deler av høyden, slås sammen: litt unna, og langt unna
+const PATCH = 14;        // men bildet på huden og lyset beholdes der det er sømmer. Det er delt i så mange ruter hver vei
+const AWAY = [4.4, 11];  // så langt unna byttes det, i meter
+const SLACK = 0.6;       // og så mye nærmere må de komme før det byttes tilbake
+const made = [new WeakMap(), new WeakMap()];
 
-export function coarse(geometry) {
-  if (made.has(geometry)) return made.get(geometry);
+export function coarse(geometry, level = 0) {
+  if (made[level].has(geometry)) return made[level].get(geometry);
   if (!geometry.boundingBox) geometry.computeBoundingBox();
   const size = geometry.boundingBox.getSize(new THREE.Vector3());
-  const cell = Math.max(size.x, size.y, size.z) / FINE;
-  const { position, uv, normal } = geometry.attributes;
-  const { index } = geometry;
-  const first = new Map();
-  const same = new Uint32Array(position.count);
+  const cell = Math.max(size.x, size.y, size.z) / FINE[level];
+  const { index, attributes } = geometry;
+  const { position, uv, normal } = attributes;
+  // spot er punktet alle i samme rute flyttes til, og kept det som tegnes. Det er flere av dem i en rute der det er en søm, men de står samme sted, så det blir ingen sprekker.
+  const [spots, firsts] = [new Map(), new Map()];
+  const [spot, kept] = [new Uint32Array(position.count), new Uint32Array(position.count)];
+  const first = (map, key, i) => { if (!map.has(key)) map.set(key, i); return map.get(key); };
   for (let i = 0; i < position.count; i++) {
-    const key = [position.getX(i) / cell, position.getY(i) / cell, position.getZ(i) / cell, uv ? uv.getX(i) * PATCH : 0, uv ? uv.getY(i) * PATCH : 0, normal ? normal.getZ(i) * 0.9 : 0].map(Math.round).join();
-    if (!first.has(key)) first.set(key, i);
-    same[i] = first.get(key);
+    const at = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => Math.round(v / cell)).join();
+    spot[i] = first(spots, at, i);
+    const skin = [uv ? uv.getX(i) * PATCH : 0, uv ? uv.getY(i) * PATCH : 0, normal ? normal.getZ(i) * 0.9 : 0].map(Math.round).join();
+    kept[i] = first(firsts, `${at} ${skin}`, i);
   }
   const list = [];
   for (let i = 0; i < index.count; i += 3) {
-    const [a, b, c] = [same[index.getX(i)], same[index.getX(i + 1)], same[index.getX(i + 2)]];
-    if (a !== b && b !== c && c !== a) list.push(a, b, c);
+    const three = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    const [a, b, c] = three.map((n) => spot[n]);
+    if (a !== b && b !== c && c !== a) list.push(...three.map((n) => kept[n]));
   }
   const g = new THREE.BufferGeometry();
-  for (const [name, a] of Object.entries(geometry.attributes)) g.setAttribute(name, a);
+  for (const [name, a] of Object.entries(attributes)) {
+    if (!['position', 'skinIndex', 'skinWeight', '_strek'].includes(name)) { g.setAttribute(name, a); continue; }
+    const moved = a.clone();
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) moved.setComponent(i, k, a.getComponent(spot[i], k));
+    g.setAttribute(name, moved);
+  }
   g.setIndex(list);
   g.boundingSphere = geometry.boundingSphere;
   g.boundingBox = geometry.boundingBox;
-  made.set(geometry, g);
+  made[level].set(geometry, g);
   return g;
+}
+
+const lined = (m) => / strek$/.test(m.name);
+function put(m, level) {
+  if (!m.isMesh || !m.geometry.index) return;
+  m.userData.fine ??= m.geometry;
+  m.geometry = level ? coarse(m.userData.fine, level - 1) : m.userData.fine;
+}
+
+// Streken rundt din egen kropp. Kalles hvert bilde, men gjør bare noe når figuren er ny.
+const drawn = new WeakSet();
+export function outline(figure) {
+  if (!figure || drawn.has(figure)) return;
+  drawn.add(figure);
+  for (const m of figure.meshes) if (lined(m)) put(m, 1);
 }
 
 // Kalles hvert bilde. chimps er apene, og eye er der du ser fra.
@@ -40,13 +65,10 @@ export function thin(chimps, eye) {
   for (const chimp of chimps) {
     if (!chimp?.root?.visible) continue;
     const far = Math.hypot(chimp.x - eye.x, chimp.z - eye.z, (chimp.ground ?? eye.y) + 0.7 - eye.y);
-    const want = chimp.coarse ? far > BACK : far > AWAY;
-    if (want === Boolean(chimp.coarse)) continue;
+    const now = chimp.coarse ?? 0; // 0 er alle flatene
+    const want = AWAY.filter((d, i) => far > d - (now > i ? SLACK : 0)).length;
+    if (want === chimp.coarse) continue;
     chimp.coarse = want;
-    for (const m of chimp.figure.meshes) {
-      if (!/^(Hodet|Kropp)/.test(m.name) || !m.geometry.index) continue;
-      if (want) { m.userData.fine = m.geometry; m.geometry = coarse(m.geometry); }
-      else if (m.userData.fine) { m.geometry = m.userData.fine; m.userData.fine = null; }
-    }
+    for (const m of chimp.figure.meshes) if (/^(Hodet|Kropp)(?!_)/.test(m.name)) put(m, lined(m) ? Math.max(1, want) : want);
   }
 }
