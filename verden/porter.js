@@ -7,7 +7,7 @@ import { Pile } from './ruinlys.js';
 const NEAR = 1.9;               // så nær porten må du være før kortet virker
 const [SLIDES, TURNS, SWINGS] = [0.55, 0.85, 1.1]; // sekunder kortet bruker ned gjennom leseren, til den har svart, og så lenge porten går opp
 const WIDE_OPEN = 1.75;         // radianer
-const [SEEN, CLOSE] = [34, 15]; // lenger unna tegnes de ikke, og leserne bare når du er nær
+const [SEEN, CLOSE] = [34, 12]; // lenger unna tegnes de ikke, og leserne og pærene bare når du er nær
 const [LOCKED, DARK, ALARM] = [[0.5, 0.13, 0.06], [0, 0, 0], [1.3, 0.1, 0.05]]; // lampa på stolpen. Den slukner når porten er åpen, og er mørk når det ikke er strøm
 const READER = { up: 0.95, out: 0.15, wide: 0.26, high: 0.36 }; // leseren på porten, i meter
 const SLOT = { side: 0.2, out: 0.07 };              // sporet på høyre side av den, der kortet skal ned
@@ -163,7 +163,8 @@ class Gate {
     const { game } = this;
     const far = Math.abs(game.head.z - this.z);
     this.group.visible = far < SEEN;
-    this.reader.visible = far < CLOSE && !(this.open && this.time >= TURNS);
+    const close = this.bulb.visible = Math.hypot(game.head.x - this.goal.x, far) < CLOSE;
+    this.reader.visible = close && !(this.open && this.time >= TURNS);
     // Litt over ett blink i sekundet.
     this.pulse = alarm ? this.pulse + delta : 0;
     const read = this.open && this.time >= SLIDES;

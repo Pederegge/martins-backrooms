@@ -56,7 +56,7 @@ const FIRES = [[27.6, 36.2, 'baal'], [40.4, 35.7, 'ovn'], [22.6, 24.6, 'ovn'], [
 // Lykter på stolper ved åpningene i piggtråden og murene, så du ser hvor det går an å komme gjennom.
 const LANTERNS = [[22.5, 41.6], [41.5, 41.6], [31.5, 29.4], [46.1, 29.4], [23.9, 19.4], [42.5, 19.4]];
 // Tømmer og drivved på stranden, og steinene i vannkanten.
-const DRIFT = [['stokk', 25.6, 52.4, 0.5], ['rot', 47.6, 54, 2.2], ['gren', 34.6, 48.6, 1.2], ['stokk', 48.6, 44.4, 1.9], ['gren', 21.6, 48.2, 2.6], ['rot', 18.2, 45.4, 0.7]];
+const DRIFT = [['stokk', 25.6, 52.4, 0.5], ['rot', 22.6, 51.6, 2.2], ['gren', 34.6, 48.6, 1.2], ['stokk', 48.6, 44.4, 1.9], ['gren', 21.6, 48.2, 2.6], ['rot', 18.2, 45.4, 0.7]];
 
 // Øya er rund, med en slak bakke opp mot buret.
 const away = (x, z) => Math.hypot((x - 32) / 27, (z - 29) / 30);
