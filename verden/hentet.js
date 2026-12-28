@@ -31,9 +31,8 @@ function hoist(f, raid, base, s, delta) {
   return y;
 }
 
-// again er sant når romvesenene alt har tatt beina dine, se toppen.js.
-function appear(f, { spot, again = false }, base, size) {
-  f.me = f.hero({ x: spot.x, z: spot.y, y: base, heading: 2.4, legs: !again, light: evenLight([0.3, 0.62, 0.5], [0.3, 0.6, 0.5], [0.1, 0.12, 0.12]) });
+function appear(f, { spot }, base, size) {
+  f.me = f.hero({ x: spot.x, z: spot.y, y: base, heading: 2.4, legs: true, light: evenLight([0.3, 0.62, 0.5], [0.3, 0.6, 0.5], [0.1, 0.12, 0.12]) });
   if (f.me) inBeam(f.me.chimp);
   f.me?.chimp.root.scale.setScalar(size);
 }

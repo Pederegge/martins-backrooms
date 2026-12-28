@@ -6,8 +6,8 @@ import { FRIENDS } from './apeliv.js';
 import { hush } from './fortell.js';
 import { askAll } from './flokk.js';
 import { FullCircle } from './fullsirkel.js';
+import { Pickup } from './hentetigjen.js';
 import { HomeFilm } from './hjemtur.js';
-import { SkipHint } from './hopp.js';
 import { SEEN } from './intro.js';
 import { answer } from './klapp.js';
 import { Cuddle } from './kos.js';
@@ -17,8 +17,6 @@ import { FACING, MIDDLE, SUN, seatOf, spot } from './sitteplass.js';
 import { gap } from './smaatt.js';
 import { GONG } from './storgong.js';
 import { PAVILION } from './toppbygg.js';
-import { Summit } from './toppen.js';
-import { TOP } from './turvei.js';
 import { outside } from './vakter.js';
 import { Day } from './vennedag.js';
 import { Buddy } from './vennevaner.js';
@@ -118,42 +116,31 @@ export class TopLife {
   leave() { this.gone = true; this.day?.leave(); this.day = null; for (const m of this.mates.splice(0)) m.dispose(); }
 }
 
-const DARKENS = 0.6; // sekunder fra du hopper over til turen går videre
-
-// Gongen er slått på, og UFO-en kommer tilbake. Den ser ut som veien opp i oase.js for toppen.js, som gjør resten.
+// Gongen er slått på, og UFO-en kommer tilbake og tar dere med en gang, se hentetigjen.js.
 export class Encore {
   constructor(chapter, life) {
     const { game } = chapter;
-    Object.assign(this, { chapter, game, mates: life.mates, cuddle: life.cuddle, stop: TOP, flight: null, moving: null, pace: 0 });
+    Object.assign(this, { chapter, game, again: true });
     hush(game);
-    for (const [i, m] of this.mates.entries()) { m.id ??= i; m.leg = TOP; m.chimp.root.visible = true; }
-    this.summit = new Summit(chapter, this, { again: true });
-    this.hint = new SkipHint(game, { later: 7, shown: 12, what: '' }); // du har sett dette før. Teksten kommer når det har svart, og knappen virker hele tiden
+    for (const m of life.mates) m.chimp.root.visible = true;
+    this.pickup = new Pickup(chapter, life.mates);
   }
 
-  get mood() { return this.summit.mood; }
-
-  lead(m) { return { x: m.x, z: m.z, act: 'beckon' }; }
-
-  leads() {}
+  get mood() { return this.pickup.mood; }
 
   update(delta) {
     if (this.over) return;
-    const { game } = this;
-    this.cuddle?.update(delta, this.mates);
-    this.summit.update(delta);
-    if (this.over) return;
-    if (this.leaving === undefined && this.hint.update(delta)) this.leaving = 0;
-    if (this.leaving !== undefined && (this.leaving += delta) > DARKENS) { this.go({ bed: true }); return; }
-    const dark = Math.max(this.summit.dark, Math.min(1, (this.leaving ?? 0) / (DARKENS - 0.1)));
-    if (dark > 0 || this.veiled) { game.veil.visible = dark > 0; game.veil.material.opacity = dark; this.veiled = dark > 0; }
+    const { game, pickup } = this;
+    pickup.update(delta);
+    if (pickup.done) { this.go({ bed: true }); return; }
+    game.veil.visible = pickup.dark > 0;
+    game.veil.material.opacity = pickup.dark;
   }
 
   // Historien begynner forfra, så du har ingenting med deg.
   go(more) {
     const { game } = this;
     this.over = true;
-    if (this.hint) this.hint.mesh.visible = false;
     this.chapter.empty();
     askAll([]); // vennene blir tatt
     cageMango(); // og Mango sitter i buret igjen, og du ser Kiki bli tatt
@@ -161,5 +148,5 @@ export class Encore {
     game.whisk({ to: 'martins-kart', dark: true, finds: true, ...more });
   }
 
-  leave() { this.hint.dispose(); this.summit.quiet(); this.game.wordsAt = undefined; this.game.beckon = null; }
+  leave() { this.pickup.quiet(); this.game.beckon = null; }
 }
