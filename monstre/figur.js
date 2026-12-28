@@ -333,6 +333,7 @@ export class Figure {
       o.frustumCulled = false; // boksen rundt figuren følger ikke med når den bøyer seg
       o.userData.original = first[this.meshes.length - 1];
       o.material = litMaterial(o.userData.original, this.uniforms, o.userData.sewn ?? (rots && rotOf(o.name)) ?? (o.geometry.attributes._strek ? toon : null));
+      if (o.geometry.attributes._strek) o.material.side = THREE.DoubleSide; // se toon i strek.js
     });
     if (own) ink(this); // figurer som er tegnet med strek
     this.rot = Rot.of(this);
