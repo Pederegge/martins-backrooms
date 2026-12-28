@@ -329,7 +329,14 @@ export class Fight {
     const on = () => { this.hack = new Hack(this); };
     if (this.found || quest.finale) { on(); return; }
     this.found = true;
-    quest.finale = new FindFilm(quest.game, quest.group, () => { quest.finale = null; on(); });
+    quest.finale = new FindFilm(quest.game, quest.group, () => {
+      const { game } = quest;
+      const { travelled } = game;
+      game.travelled = false; // du står der du sto, midt i arenaen
+      game.arrive(true);
+      game.travelled = travelled;
+      on();
+    });
   }
 
   // Alt er over. Vennene kommer bort til deg, og så begynner filmen.
