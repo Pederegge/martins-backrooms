@@ -1,6 +1,7 @@
 // Byggingen i den store jungelen. Man kan bygge overalt, også oppe i trærne: delene klikker på plass i et rutenett av fliser på to meter,
 // og hver del må bæres av bakken, et tre eller andre deler. Fargen viser hvor godt den står, og mister den støtten, raser den.
 // A (F på skjerm) tar fram byggetavla. Høyre avtrekker setter ned, venstre tar bort og gir tilbake alt den kostet, og X (G) snur.
+import { inFront } from './forrest.js';
 import { notches } from './tastatur.js';
 import * as THREE from 'three';
 import { PART, PARTS, SHAPES } from './byggedeler.js';
@@ -698,6 +699,8 @@ export class Hut {
     if (on === this.on) return;
     this.on = on;
     this.board.mesh.visible = on;
+    if (!this.game.inVR) inFront(this.board.mesh, this.game); // ellers skjuler bladene du står i, boka
+    this.ghost.material.depthTest = this.game.inVR; // og skissen
     this.ghost.visible = this.beam.visible = false;
     if (on) {
       this.drawBoard();
