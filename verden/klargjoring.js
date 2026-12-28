@@ -10,6 +10,7 @@ const PIXELS = 1.2e6;   // så mange bildepunkter sendes om gangen, eller ett bi
 const POINTS = 40000;   // så mange punkter tegnes om gangen
 const MANY = 24;        // og så mange ting
 const NEW = 2;          // og så mange programmer som aldri har vært brukt, for første gang tar lengst tid
+const HASTE = 4;        // er det helt svart, er det ingen tunnel som kan hakke, og da gjøres så mange ganger mer om gangen
 const APART = 30;       // laget i three.js det tegnes i, så bare de som står for tur, blir med
 
 const materialsOf = (o) => [o.material].flat().filter(Boolean);
@@ -65,10 +66,12 @@ export class Readying {
   // Kalles for hvert bilde. Svarer med sant når alt er klart.
   update(now) {
     const from = performance.now();
+    const { veil, passage } = this.game;
+    this.haste = veil.visible && veil.material.opacity > 0.97 && !passage.mesh.visible ? HASTE : 1;
     this.began ??= now;
     let over = now - this.began > this.holds;
     if (!over && this.busy()) return false;
-    while (!over && performance.now() - from < PIECE) {
+    while (!over && performance.now() - from < PIECE * this.haste) {
       const { value, done } = this.work.next();
       over = done;
       if (value === 'next') { this.mark(); break; } // resten av dette bildet er brukt opp på skjermkortet
@@ -79,6 +82,7 @@ export class Readying {
 
   // Skjermkortet får ikke mer før det er ferdig med det forrige. Ellers hoper det seg opp, og så stopper bildet likevel.
   mark() {
+    this.turns = (this.turns ?? 0) + 1;
     const gl = this.renderer.getContext();
     this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
@@ -126,7 +130,7 @@ export class Readying {
     yield;
     let sent = 0;
     for (const map of maps) {
-      if (sent && sent + sizeOf(map) > PIXELS) { yield 'next'; sent = 0; }
+      if (sent && sent + sizeOf(map) > PIXELS * this.haste) { yield 'next'; sent = 0; }
       renderer.initTexture(map);
       sent += sizeOf(map);
     }
@@ -138,7 +142,7 @@ export class Readying {
     try {
       for (let i = 0; i < all.length;) {
         const some = [];
-        for (let points = 0, first = 0; i < all.length && some.length < MANY && points < POINTS && first < NEW; i++) {
+        for (let points = 0, first = 0; i < all.length && some.length < MANY * this.haste && points < POINTS * this.haste && first < NEW * this.haste; i++) {
           for (const m of materialsOf(all[i])) {
             const { currentProgram } = renderer.properties.get(m);
             if (!used.has(currentProgram)) { used.add(currentProgram); first++; }

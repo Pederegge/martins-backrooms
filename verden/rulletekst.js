@@ -1,6 +1,7 @@
 // Rulleteksten på vei hjem. Navnene henger ute i verdensrommet mellom steinene, og du flyr forbi dem.
 import * as THREE from 'three';
 import { canvasTexture } from './kosmos.js';
+import { HELPER, MAKER, TESTERS } from './kallenavn.js';
 import { LOGO, logoImage } from './logo.js';
 
 const LOGO_WIDE = 460;    // i bildepunkter
@@ -8,10 +9,10 @@ const HIGH = 3072;        // høyden på bildet alle skiltene tegnes i
 // Hvert skilt, som linjer med tekst og størrelse. Lisensene (CC BY) krever at de som tok opp apene og fiolinistene, er nevnt.
 const SIGNS = [
   null, // logoen
-  [['Ideas, maps and monsters', 56], ['Martin', 124]],
-  [['Made together with', 56], ['Dad', 124]],
+  [['Ideas, maps and monsters', 56], [MAKER, 124]],
+  [['Made together with', 56], [HELPER, 124]],
   [['Code, pictures and sound', 56], ['Claude', 124]],
-  [['Playtesters', 56], ['Jonas and', 92], ['Lukas', 92]],
+  [['Playtesters', 56], ...TESTERS.map((line) => [line, 92])],
   [['Wild ape recordings (changed)', 56], ['Schel et al. 2013', 72], ['PLoS ONE, CC BY 4.0', 58]],
   [['Violin', 56], ['John Garner, MinJi Kim', 66], ['Ko Donghwi (Team DR)', 66], ['Bach Violin Dataset', 56], ['CC BY 3.0, edited', 56]],
 ];
