@@ -361,7 +361,7 @@ export class Monster {
     this.show();
   }
 
-  // Kommer gående ut av en dør i muren i stedet, se verden/porter.js. Til den er ute på sanden, er den som en som ennå ligger nede: ingen når den, og den når ingen.
+  // Kommer gående ut av en dør i muren i stedet, se verden/arenaporter.js. Til den er ute på sanden, er den som en som ennå ligger nede: ingen når den, og den når ingen.
   enter(door) {
     const out = this.girth + 0.3;
     Object.assign(this.hunter, { x: door.x - door.out.x * out, z: door.z - door.out.z * out, turn: Math.atan2(-door.out.x, -door.out.z) });

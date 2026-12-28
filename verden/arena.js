@@ -10,7 +10,7 @@ import { Spotlights } from './lyskaster.js';
 import { Illusion, clearing, crumbling } from './illusjon.js';
 import { roll } from './smaatt.js';
 import { Furniture } from './moebler.js';
-import { Doors } from './porter.js';
+import { Doors } from './arenaporter.js';
 
 const MIDDLE = 16.5 * CELL;
 const FLAT = 15;                 // fra midten til de rette sidene, i meter
@@ -305,7 +305,7 @@ export class Arena {
   // walls er flatene av stein. De byttes med noen som kan løse seg opp.
   // floors er sanden, og tiles er bildet av gulvet som egentlig er der.
   prepare(walls, material, floors, sand, tiles) {
-    for (const m of walls) m.renderOrder = -2; // før hullene til dørene, se porter.js
+    for (const m of walls) m.renderOrder = -2; // før hullene til dørene, se arenaporter.js
     const falling = crumbling(material, this.illusion.uBreak);
     const clean = clearing(sand, tiles, this.illusion.uSand, this.illusion.spot);
     this.illusion.swap = (torn, bare) => {
