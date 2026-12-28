@@ -65,7 +65,7 @@ const PERCHES = [
 
 const DOWN = -64; // så langt ned går stammene. Er de kortere, ser du at de ender i løse lufta
 
-const LEAF = { branch: [0, 0.5, 0.5, 0.5], fern: [0.5, 0.5, 0.25, 0.5], broad: [0.75, 0.5, 0.25, 0.5], vine: [0, 0, 0.25, 0.5], flower: [0.25, 0, 0.25, 0.5] };
+export const LEAF = { branch: [0, 0.5, 0.5, 0.5], fern: [0.5, 0.5, 0.25, 0.5], broad: [0.75, 0.5, 0.25, 0.5], vine: [0, 0, 0.25, 0.5], flower: [0.25, 0, 0.25, 0.5], banana: [0.5, 0, 0.25, 0.5], monstera: [0.75, 0, 0.25, 0.5] }; // de to siste finnes bare i jungel-blader-2
 
 export function map() {
   const bane = new Height({
