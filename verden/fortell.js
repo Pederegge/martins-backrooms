@@ -38,15 +38,15 @@ const STORIES = {
 // Så lenge Mango sitter i buret i lobbyen, er det vennene som sier dette. Først hvem som snakker, og så det samme som over.
 const FRIENDS = {
   hvem: [['kiki', 'Look, Ace!\nThat is you!', 2.4, null, null, 'rolig']],
-  folg: [['kiki', 'Follow us!', 2.2]],
+  folg: [['kiki', 'Catch us, slowpoke!', 2.2]],
   sprett: [['kiki', 'Bounce!', 1.8, PIP, 'jubel']],
   sving: [['pip', 'Grab the vine\nand swing!', 2.4, KIKI, 'jubel']],
-  kiki: [['pip', 'Kiki always hugs first!', 2.4, KIKI, 'latter']],
+  kiki: [['pip', 'Kiki hugs first.\nThen she cheats!', 2.4, KIKI, 'latter']],
   bo: [['kiki', 'Careful, Bo!\nYou are too strong!', 2.6, BO, 'latter']],
-  pip: [['bo', 'Pip can fix anything.\nEven my radio!', 2.8, PIP, 'latter']],
+  pip: [['bo', 'Pip can fix anything.\nHe broke it first.', 2.8, PIP, 'latter']],
   oasen: [['kiki', 'The lagoon!\nLast one in smells like Bo!', 2.8, BO, 'latter']],
   topp: [['pip', 'Wow. Look at that!', 2.4, 'deg', 'undring'], ['kiki', 'All of this is home.', 2.6]],
-  klem: [['pip', 'We four always\nstick together.', 2.8, BO, 'latter']],
+  klem: [['pip', 'We four stick together.\nEven when Bo smells.', 2.8, BO, 'latter']],
   ufo: [['pip', 'What is THAT?', 1.6, KIKI, 'redd', 'redd'], ['bo', 'That is not the moon!', 1.6, null, null, 'redd']],
 };
 

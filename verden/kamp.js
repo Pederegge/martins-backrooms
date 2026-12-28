@@ -14,12 +14,12 @@ import { IllusionFilm } from './illusjonsfilm.js';
 import { fetchReel } from './kino.js';
 
 // kinds er rekkefølgen de kommer i, og most er hvor mange som kan være oppe samtidig.
-// prize er det som ligger igjen etterpå. Sverdet og skjoldet bygges ut annenhver gang, aldri samtidig.
-// Den siste i bølge 2 bærer skjoldet du får, og det blir liggende der han faller.
+// prize er det som ligger igjen etterpå. Etter bølge 2 er det ingenting, for der kommer bossen med blasteren rett etter.
+// Du har ikke skjold her, bare i Gladiator og Boss rush. Det ble for mye å holde styr på sammen med blasteren.
 // pace er hvor hissige de er til å angripe, se monstre/flokk.js. Gladiator er hissigere enn dette, se gladiator.js.
 const WAVES = [
   { kinds: ['boddel', 'liten', 'kryper'], most: 2, prize: 'sverddel', pace: { pause: 0.9, windup: 1.1 } },
-  { kinds: ['kryper', 'sag', 'liten', 'stor', 'skjold'], most: 3, prize: 'skjold', pace: { pause: 0.7, windup: 1.05, steady: 1 } },
+  { kinds: ['kryper', 'sag', 'liten', 'stor', 'skjold'], most: 3, pace: { pause: 0.7, windup: 1.05, steady: 1 } },
   { kinds: ['miniboss'], most: 1, prize: 'blaster', boss: true, pace: { pause: 1.1, windup: 1.15 } },
   { kinds: ['spytter', 'kryper', 'stor', 'liten'], most: 3, prize: 'sverddel', pace: { pause: 0.55, windup: 1, steady: 1, together: 2, tricks: 0.4 } },
   { kinds: ['hornet', 'sag', 'kryper', 'skjold', 'kriger', 'kjempe'], most: 3, pace: { pause: 0.7, windup: 1.1, steady: 1, tricks: 0.6 } },
@@ -28,12 +28,12 @@ const WAVES = [
 export const CASTING = [...new Set(WAVES.flatMap((w) => w.kinds))].filter((k) => !['miniboss', 'boddel'].includes(k));
 const MANY = WAVES.filter((w) => !w.boss).length;
 const THROWN = [0, 2]; // de som kastes ned sammen med deg, se FRIENDS i apeliv.js. Kiki henger i kjettinger, se ofring.js
+const AT_CHAIN = 2.6; // så nær et feste holder du på med det
 const RESCUE = 4;     // i denne av bølgene, som heter runde tre, kommer festene opp og Kiki kan reddes
 // Vaktene vil ikke at du skal ta Kiki. Den første kommer når du slår på et feste, så én for hvert nytt feste, og ellers én om gangen så lenge hun henger der og det er tomt.
 const GUARDS = ['kriger', 'kriger', 'skjold', 'kriger', 'kriger'];
 const LULL = 7;       // sekunder fra det er tomt til den neste kommer
 const LANDS = [[-1.7, -1.1], [1.7, -0.9], [-0.7, -2.6], [1, -2.9]]; // der vennene havner når dere kastes ned, målt fra deg
-const SOLID = 3;      // så sterkt blir skjoldet når du tar delen etter bossen
 const REST = 7;       // sekunder mellom delen er tatt og neste bølge
 const NUDGE = 14;    // sekunder før du får et hint til
 const [LINGERS, DRIFTS] = [20, 1.4]; // så lenge ligger delen og venter. Så kommer den til deg, i meter i sekundet, for kampen går ikke videre uten
@@ -53,7 +53,6 @@ export class Fight {
     this.spot = spot;          // der delene til sverdet dukker opp
     this.whirl = 1;            // det er bare to deler til sverdet her: snurreangrepet kommer med den første
     this.storm = 2;            // og lynet med den siste
-    this.solid = SOLID;
     this.wave = wave;          // hvor mange bølger som har begynt, med bossen
     this.state = 'sverd';      // sverd, pause, valg, slag, del, hack, konsoll og ferdig
     this.wait = 0;
@@ -77,7 +76,6 @@ export class Fight {
     if (wave) this.keep(owed);
     const prize = owed && WAVES[wave - 1]?.prize;
     if (prize) Object.assign(this, { state: 'del', part: quest.addItem(prize, spot), wait: 6 });
-    if (wave) this.offerShield();
     const { arena } = quest.game.world;
     arena?.illusion.mend();
     quest.game.world.setAlarm(false);
@@ -93,19 +91,6 @@ export class Fight {
     max.cheer();
   }
 
-  // Skjoldet er premien etter bølge 2. Etter bossen ligger det en stor del til det ved siden av blasteren, til du tar den.
-  offerShield() {
-    const { quest, spot } = this;
-    if (this.wave < 3 || quest.game.kite?.level >= SOLID || quest.items.some((i) => i.kind === 'skjold' && !i.taken)) return;
-    quest.addItem('skjold', this.dropped ?? spot.clone().setX(spot.x + 1.5).setY(spot.y + 0.35));
-  }
-
-  // Der den siste med skjold falt, eller ingenting.
-  get dropped() { const at = this.quest.game.shieldAt; return at ? at.clone().setY(this.spot.y + 0.1) : null; }
-
-  // Bossen roper på en vakt med skjold når han blir rasende, og det er skjoldet hans som gjør ditt sterkere.
-  get calls() { return WAVES[this.wave - 1]?.boss && this.state === 'slag' && (this.quest.game.kite?.level ?? 0) < SOLID ? ['skjold'] : undefined; }
-
   keep(owed) { this.kept = { wave: this.wave, owed, friends: [...this.friends.ids], cut: this.chains }; }
 
   // Det du skal bort til nå, når det ikke er kamp. Mango flyr dit.
@@ -120,6 +105,13 @@ export class Fight {
 
   // Henger Kiki der fortsatt, i bølgen der hun skal ned?
   get chained() { return this.state === 'slag' && this.wave === RESCUE && this.offering?.phase === 'fester'; }
+
+  // Står du ved et feste og hogger, eller er Kiki på vei ned? Da skal ingen råd om noe annet komme.
+  get atChain() {
+    const { offering: o } = this;
+    const { head } = this.quest.game;
+    return this.state === 'slag' && (o?.phase === 'faller' || (this.chained && o.left.some((a) => Math.hypot(a.x - head.x, a.z - head.z) < AT_CHAIN)));
+  }
 
   // Bølgene som er slått.
   get beaten() { return this.hack ? this.wave : Math.max(0, this.wave - 1); }
@@ -145,7 +137,7 @@ export class Fight {
     const boss = WAVES[this.wave - 1]?.boss;
     return {
       sverd: this.headsman ? ['Save', 'Pip'] : ['Pull out', 'the sword'], pause: ['Get', 'ready'], valg: ['Break', 'the chains'], slag: this.hack ? ['Protect', 'Pip'] : [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.offering?.phase === 'fester' ? `${3 - this.chains} chain${this.chains < 2 ? 's' : ''}` : `${this.quest.game.foes} left`],
-      del: boss ? ['Take', 'the blaster'] : ['Take', WAVES[this.wave - 1]?.prize === 'skjold' ? 'the shield' : 'the part'], ferdig: ['All of', 'you!'],
+      del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], ferdig: ['All of', 'you!'],
     }[this.state];
   }
 
@@ -182,7 +174,6 @@ export class Fight {
       this.wave++;
       if (this.wave >= RESCUE - 1 && game.world.arena) fetchReel('illusjon'); // klar til siste vakt faller
       this.state = 'slag';
-      game.shieldAt = null;
       this.wait = 2;
       this.cheer(5);
       game.sound.once('horn');
@@ -215,10 +206,10 @@ export class Fight {
       const { prize } = WAVES[this.wave - 1];
       if (prize) {
         this.state = 'del';
-        this.part = quest.addItem(prize, prize === 'skjold' ? this.dropped ?? this.spot : this.spot);
+        this.part = quest.addItem(prize, this.spot);
         this.wait = 0;
-      } else this.over = true;
-      this.offerShield();
+      } else if (this.wave < WAVES.length) this.rest(REST);
+      else this.over = true;
       if (this.wave === WAVES.length - 1) game.offerBazooka?.(this.spot.clone().setX(this.spot.x - 1.9)); // til den siste bølgen
       this.keep(Boolean(prize));
       quest.save();
@@ -231,7 +222,7 @@ export class Fight {
     }
     else if (this.state === 'del' && this.wait <= 0) {
       this.wait = NUDGE;
-      game.say(this.part.kind === 'blaster' ? 'He dropped his\nblaster. Take it!' : this.part.kind === 'skjold' ? 'He dropped his\nshield. Take it!' : 'Take the sword part.', 4);
+      game.say(this.part.kind === 'blaster' ? 'He dropped his\nblaster. Take it!' : 'Take the sword part.', 4);
     }
     this.lain = this.state === 'del' && !this.part.taken ? (this.lain ?? 0) + delta : 0;
     if (this.lain > LINGERS) this.bring(delta);

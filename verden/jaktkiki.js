@@ -9,8 +9,9 @@ import { leapsIn } from './gaainn.js';
 import { gap } from './smaatt.js';
 import { stepsFrom } from './steder.js';
 
+const PERCH = [2, 1.1, 0.2];    // meter foran deg, til siden og over øynene dine Mango flyr
 const DOOR = 3.4;             // så nær døra, i meter, er du når det begynner
-const [AHEAD, WAITS] = [4.2, 9]; // så langt foran deg løper han, og så langt foran stopper han og venter
+const [AHEAD, WAITS] = [6.5, 11]; // så langt foran deg løper han, og så langt foran stopper han og venter
 const [FAST, TOP, SLOW] = [4.6, 9, 2.4]; // meter i sekundet: når du løper rett bak, det meste han klarer, og når han er godt foran og du skal få ta ham igjen
 const CROWDS = 0.4;           // kommer du opp på siden av ham eller forbi, stopper han. Han løper aldri etter deg
 const [SKIPS, FURTHER] = [3.2, 14]; // og når han er ute av syne, står han så langt foran deg igjen, bak et hjørne om det finnes
@@ -260,6 +261,20 @@ export class Chase extends Taken {
     this.place(delta);
     this.sounds(delta);
     this.pose(delta, head);
+  }
+
+  // Der Mango flyr under jakten: litt foran deg og godt til siden for vakten, så du ser ham og Kiki.
+  perch(out) {
+    const { game: { head }, quest: { bane }, guard } = this;
+    const to = guard.root.position;
+    const [dx, dz] = [to.x - head.x, to.z - head.z];
+    const far = Math.hypot(dx, dz) || 1;
+    const ahead = Math.min(PERCH[0], far * 0.6);
+    const put = (side, much = 1) => out.set(head.x + (ahead * dx - side * much * PERCH[1] * dz) / far, head.y + PERCH[2], head.z + (ahead * dz + side * much * PERCH[1] * dx) / far);
+    const free = (side) => { put(side, 1.25); return !bane.wallsBetween(head.x, head.z, out.x, out.z); };
+    this.side ??= 1;
+    if (!free(this.side) && free(-this.side)) this.side = -this.side; // den bytter bare side når det står en vegg der
+    return put(this.side, free(this.side) ? 1 : 0.6);
   }
 
   // Falt du i et hull på veien, står du på den andre siden av det når det blir lyst, med ansiktet mot ham. Det koster ikke noe liv.

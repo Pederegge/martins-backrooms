@@ -16,7 +16,7 @@ const ASIDE = 0.6;     // og så langt til siden, i radianer
 const BACK = 0.8;      // like langt ut fra ryggen din holder de seg også, så du kan rygge
 const ARMS = 1.12;       // men så nær går de når de rekker deg noe
 const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem. place.room kan gi deg mer plass
-const WITH = ['seek', 'pat', 'five', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'clap', 'grope', 'unpick', 'warn', 'peek', 'hold', 'shield', 'offer']; // mens de gjør dette, blir de stående selv om du kommer
+const WITH = ['seek', 'pat', 'five', 'kiss', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'clap', 'grope', 'unpick', 'warn', 'peek', 'hold', 'shield', 'offer']; // mens de gjør dette, blir de stående selv om du kommer
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
 const AWAY = 2.3;        // og de slår seg ikke ned nærmere enn dette
 const LEANS = 0.22;      // så mye kan du flytte hodet i en klem før den slipper og går unna
@@ -46,7 +46,7 @@ const ACTS = {
 };
 
 // Ansiktet de har når de holder på med noe.
-const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror', clap: 'happy', grope: 'scared', unpick: 'busy', warn: 'horror', peek: 'scared', hold: 'scared', shield: 'brave' };
+const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', kiss: 'cosy', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror', clap: 'happy', grope: 'scared', unpick: 'busy', warn: 'horror', peek: 'scared', hold: 'scared', shield: 'brave' };
 const NEAR = 4.5;        // så nær må et monster være før det synes på dem
 
 export class Mate {
@@ -241,18 +241,21 @@ export class Mate {
     const { place, act, who } = this;
     if (!act?.said && (place.threat?.(this.x, this.z) ?? 99) < NEAR && !['beat', 'reach', 'cower'].includes(act?.name)) return who?.id === 0 ? 'brave' : 'scared';
     if (place.sad?.() && !['pat', 'seek', 'reach'].includes(act?.name)) return 'sad';
+    if (this.mirth > 0) return 'laugh';
     return FACES[act?.name] ?? 'calm';
   }
 
   stretch(delta) {
     const { chimp, bounce, size } = this;
     if (delta <= 0) return;
+    this.mirth = Math.max(0, (this.mirth ?? 0) - delta);
     const fast = Math.max(-4, Math.min(4, (chimp.ground - this.was) / delta));
     this.was = chimp.ground;
     const k = Math.max(-0.13, Math.min(0.13, bounce.step(delta, chimp.spin ? 0 : 0.045 * Math.abs(fast) - (fast < 0 && this.down ? 0.02 : 0))));
     if (this.down && Math.abs(fast) < 0.6) bounce.speed -= 1.3; // den lander
     this.down = fast < -1.1;
-    chimp.root.scale.set(size * (1 - 0.5 * k), size * (1 + k), size * (1 - 0.5 * k));
+    const giggle = 0.045 * Math.min(1, this.mirth * 2) * Math.abs(Math.sin(this.time * 13)); // den rister når den ler
+    chimp.root.scale.set(size * (1 - 0.5 * k + 0.4 * giggle), size * (1 + k - giggle), size * (1 - 0.5 * k + 0.4 * giggle));
   }
 
   travelling(wish) { return gap(wish, this) > (this.coming ? wish.close ?? 0.4 : (wish.close ?? 0.4) + (wish.slack ?? 0.9)); }
@@ -321,6 +324,49 @@ export class Mate {
     return { look: eye, hands: { L: hand(1), R: hand(-1) } };
   }
 
+  // Slenger et kyss i forbifarten: hånda til munnen, og så ut mot deg. Uskyldig og ertende. act.onBlow(hånda) er når det slippes.
+  kiss(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 7);
+    const t = act.time;
+    const [up, out] = [smooth(t, 0.05, 0.4), smooth(t, 0.7, 0.95)];
+    if (out > 0.5 && !act.blown) { act.blown = true; this.cry('sjimp-glad', 0.7); }
+    const hand = this.at(-0.16, 0.3, 0.16).lerp(this.at(-0.03, 0.56, 0.27), up).lerp(this.at(-0.42, 0.44, 0.5), out);
+    if (out === 1 && !act.sent) { act.sent = true; act.onBlow?.(hand); }
+    return { look: eye, roll: 0.24 * up - 0.1 * out, mood: out > 0.5 ? 'laugh' : 'cosy', hands: { R: hand, L: this.at(0.2, 0.26, 0.1) } };
+  }
+
+  // Går det siste stykket bort til deg, så hendene deres når hverandre. Står du lenger unna enn most, blir den stående.
+  closeIn(delta, eye, speed, most) {
+    const { chimp } = this;
+    const far = gap(eye, chimp);
+    if (far <= ARMS || far >= most) return;
+    const go = Math.min(far - ARMS, speed * delta) / far;
+    chimp.x += (eye.x - chimp.x) * go;
+    chimp.z += (eye.z - chimp.z) * go;
+  }
+
+  // Håndhilsenen: hånda i været, og et slag til for hver gang dere er blitt bedre kjent. act.touch(hånda) sier om du slo, act.hit er når det skjedde.
+  // act.tease er sant når Bo tuller og trekker hånda unna den første gangen.
+  five(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 8);
+    this.closeIn(delta, eye, 1.4, 3);
+    act.n ??= 0;
+    const since = act.hit ? act.time - act.hit : 9;
+    const s = act.n % 2 ? 1 : -1;
+    const up = smooth(act.time, 0.1, 0.4);
+    const high = Math.max(this.chimp.ground + 0.45, Math.min(eye.y - 0.02, this.chimp.ground + 1.05 * this.size)); // i høyde med øynene dine, om den når
+    const hand = this.at(s * 0.14, 0.5, 0.32);
+    hand.y += (high - hand.y) * up;
+    if (act.tease && act.fooled) hand.y += 0.45 * smooth(act.time - act.fooled, 0, 0.12) * (1 - smooth(act.time - act.fooled, 1.2, 1.5));
+    if (up === 1 && since > 0.45 && act.n < act.times) {
+      if (act.tease && !act.fooled) { if (act.touch(hand, 0.42)) { act.fooled = act.time; act.onFool?.(); } }
+      else if ((!act.fooled || act.time - act.fooled > 1.5) && act.touch(hand, 0.25)) { act.hit = act.time; act.n++; act.onHit?.(hand, act.n); if (act.n >= act.times) { act.length = act.time + 0.55; act.onDone?.(); } }
+    }
+    if (since < 0.45) hand.y -= 0.12 * Math.sin(Math.PI * since / 0.45);
+    const other = this.at(-s * 0.18, 0.32, 0.22);
+    return { look: eye, mood: act.fooled && act.time - act.fooled < 1.4 ? 'laugh' : 'happy', hands: s < 0 ? { R: hand, L: other } : { L: hand, R: other } };
+  }
+
   // Ser nesten ingenting, og famler foran seg med hendene.
   grope(delta, act, eye) {
     this.turn(delta, eye.x, eye.z, 3);
@@ -355,9 +401,7 @@ export class Mate {
   // Rekker deg noe. act.palm er der hånda er. Er act.given sant, har du fått det, og den legger hodet på skakke og venter.
   offer(delta, act, eye) {
     this.turn(delta, eye.x, eye.z, 6);
-    const { chimp } = this;
-    const far = gap(eye, chimp);
-    if (far > ARMS && far < 2) { const go = Math.min(far - ARMS, 0.6 * delta) / far; chimp.x += (eye.x - chimp.x) * go; chimp.z += (eye.z - chimp.z) * go; } // det siste skrittet
+    this.closeIn(delta, eye, 0.6, 2); // det siste skrittet
     act.gave = Math.min(1, Math.max(0, (act.gave ?? 0) + (act.given ? 2 : -2) * delta));
     const rest = this.at(-0.12, 0.42, 0.2);
     act.palm = rest.clone().lerp(this.at(-0.17, 0.5, 0.44), smooth(act.time, 0, 0.6)).lerp(rest, act.gave);

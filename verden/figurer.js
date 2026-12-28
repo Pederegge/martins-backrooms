@@ -12,6 +12,7 @@ import { hasPlace, tell } from './oppgaver.js';
 import { CELL, COLUMNS, SHOWN } from './samlebok-bilder.js';
 import { MONSTERS } from './slagene.js';
 import { TESTING } from './tester.js';
+import { laughFile } from './venneprat.js';
 import { KINDS } from '../monstre/monster.js';
 import { BeastPowers, powerOf } from '../monstre/monsterevner.js';
 import { APES, PALS, allowPal, apeFile, chooseApe, choosePal, chosenApe, chosenPal, homeApe } from '../monstre/valgt.js';
@@ -290,7 +291,7 @@ export class Cast {
     if (this.hush > 0 || !game.sound) return;
     this.hush = ROARS;
     const id = chosenApe();
-    game.sound.once(PALS.includes(id) ? `venn-${id}-latter1` : 'sjimp-glad');
+    game.sound.once(PALS.includes(id) ? laughFile(id) : 'sjimp-glad');
     game.shudder?.(0.35, 120);
   }
 }

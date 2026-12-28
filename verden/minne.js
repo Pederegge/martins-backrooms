@@ -126,7 +126,7 @@ const STORIES = {
     sit: { 2: [0.3, 9.6], 1: [-0.35, 12.4], 0: [0.2, 15.6] },
     reaches: { 2: 1.35, 1: 4.2, 0: 7 },  // så nær deg hver av dem kommer
     lost: { 0: 2.6, 1: 4.5, 2: 6.5 },   // sekundet strålen har dem
-    talk: [[0.9, 'They could have hidden.', 2.1], [4.7, 'They ran to me.', 2], [8.3, 'Not this time.', 2]],
+    talk: [[0.9, 'They could have hidden.', 2.1], [4.7, 'They ran to me.', 2], [8.3, 'Now I run to them.', 2.2]],
     play(r, t, delta) {
       const { game: { head, sound }, story: { lost, reaches }, mates, spotted: you } = r;
       const floor = (z) => r.game.bane.earthAt(56, z);
