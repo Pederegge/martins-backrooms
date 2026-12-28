@@ -625,7 +625,7 @@ export class Colossus {
     if (hand.lies && sword.strikes(parts.hånd, palm.x, palm.z, 0, 1.4, 1.2)) this.hurt('hånd');
   }
 
-  hurt(what, at = null, force = this.game.sword.force) {
+  hurt(what, at = null, force = this.game.sword.force * this.game.sword.bite) {
     const { game, boss } = this;
     const big = what === 'nakke';
     const where = at ?? game.sword.end.clone();

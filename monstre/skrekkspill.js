@@ -169,6 +169,7 @@ export class ScareGame extends Game {
     if (monster === this.visitor) monster.group.visible = true;
     this.lastScare = name;
     for (const c of this.cores) c.mesh.visible = false;
+    this.finesse?.reset();
     this.marks.clear(); // ellers blir merket fra et slag hengende foran ansiktet
     if (this.loose.held) this.loose.drop(this.loose.held);
     const from = (by.snout ?? by.root.position).clone();
