@@ -1,12 +1,12 @@
 // Veien fra lobbyen og inn i historien. Første gang sitter Mango i bur, og du må slippe den ut, se mangobur.js. Den viser deg til døra.
-// Når kraftfeltet der går av, ser du Kiki bli båret bort, se utdratt.js, og skal etter. Døra skinner, og Kiki roper der ute.
+// Når kraftfeltet der går av, skinner døra, og Kiki roper langt der ute. Du ser henne ikke før du nesten er ved porten, se jaktkiki.js.
 // Blir du stående, sier Mango ifra og flyr bort til døra. Rett utenfor ligger blomsten hun hadde i håret, og der forteller Mango hva dere må gjøre.
 // Har du sluppet ut Mango før, er den fri og venter ved porten når du kommer, og sier at den har sett spor. Der venter den ellers også, til du går ut.
 // Lyset er borte når du er ute, og kommer ikke igjen når du har funnet noe.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { CELL } from './bane.js';
-import { hush, tell, telling } from './fortell.js';
+import { tell, telling } from './fortell.js';
 import { GoldTrail } from './gullspor.js';
 import { MangoCage, POST } from './mangobur.js';
 import { HomeTour, showsHome } from './hjemvisning.js';
@@ -16,15 +16,13 @@ import { STORY, WAKE } from './plantegning.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
 import { lying } from './pynt.js';
 import { gap } from './smaatt.js';
-import { DraggedOut } from './utdratt.js';
 
 const EVERY = [5, 8];     // sekunder mellom ropene
 const OUT = 4.5;          // så langt utenfor døra roper hun, i meter
 const REMINDS = [14, 34]; // er du fortsatt her etter så lenge, sier Mango det igjen og flyr dit
 const [LIES, ASIDE] = [3.6, 1.15];        // så langt utenfor døra og så langt til siden ligger blomsten, i meter
 const [NEAR, LATER, BIG] = [3.2, 5, 2.3]; // så nær må du være før Mango ser den, så lenge venter han ellers, og så stor er den
-const [SEES, GOES] = [3.6, 1.7]; // så nær døra er du når du ser henne, og når du har spilt historien før og er på vei ut igjen
-const [CORNER, ACROSS] = [[-0.5, -0.6], [0.5, -0.6]]; // der står teksten imens, til siden og ned. På skjerm er klokka til venstre, så der står den til høyre
+const GOES = 1.7;         // så nær døra er du når du har spilt historien før og er på vei ut igjen
 const [GREETS, CLUES, HASTY] = [0.9, 4, 2.2]; // sekunder før Mango sier noe om sporene, hvor mange utgaver det er, og så nær døra er du når den ikke rekker det
 const CLUE = 'chimps.spor-nr';
 const THIN = 0.06;
@@ -40,7 +38,6 @@ export class StartWay {
   constructor(quest) {
     const { lobby } = quest;
     Object.assign(this, { quest, game: quest.game, lobby, time: 0, wait: 2.5, told: 0, done: false });
-    this.kiki = null;
     const at = lobby.gate.localToWorld(new THREE.Vector3(0, 1.15, 0.25));
     this.out = lobby.gate.localToWorld(new THREE.Vector3(0, 1.4, -OUT)).toArray();
     this.door = lobby.gate.localToWorld(new THREE.Vector3(0, 1.35, 0.35));
@@ -72,14 +69,13 @@ export class StartWay {
     Object.assign(this, { flower: null, gleam: null, first: false, home: showsHome() ? new HomeTour(this.quest) : null });
   }
 
-  // Alle er hjemme, men nå går du inn i historien en gang til. Da må du se at Kiki blir tatt, ellers henter du en som ikke er borte.
+  // Alle er hjemme, men nå går du inn i historien en gang til. Da er vennene borte igjen, og blomsten til Kiki ligger der ute.
   again() {
     askAll([]); // vennene blir tatt, og er ikke med deg lenger
     this.home?.dispose();
     this.home = null;
     this.first = true;
     this.leave();
-    this.flower.visible = this.gleam.visible = this.shine.visible = false;
     this.thin(true);
   }
 
@@ -100,7 +96,7 @@ export class StartWay {
   explain(delta) {
     const { game, quest } = this;
     if (quest.key) this.part = 2; // nøkkelen er laget, så du vet det alt
-    if (this.part === 2 || this.kiki || game.trip || quest.finale || (!this.part && telling(game))) return;
+    if (this.part === 2 || game.trip || quest.finale || (!this.part && telling(game))) return;
     this.outside = (this.outside ?? 0) + delta;
     if (!this.part) {
       if (gap(game.head, this.flower.position) > NEAR && this.outside < LATER) return;
@@ -113,27 +109,23 @@ export class StartWay {
 
   update(delta) {
     const { game, lobby, quest } = this;
-    this.trail.update(delta, !this.done && !this.kiki && !quest.finale && !(this.cage && !this.cage.opened) && !(this.home && !this.home.over));
+    this.trail.update(delta, !this.done && !quest.finale && !(this.cage && !this.cage.opened) && !(this.home && !this.home.over));
     this.cage?.update(delta);
     this.home?.update(delta);
-    // Løper du ut etter dem, går det videre til de er ute av syne.
-    this.kiki?.update(delta);
-    if (this.kiki?.over) { this.kiki.dispose(); this.kiki = null; if ([CORNER, ACROSS].includes(game.wordsAside)) game.wordsAside = undefined; if (this.done && this.first) this.thin(false); tell(game, 'etter'); this.followed = true; }
     if (this.done) { if (this.flower) this.explain(delta); return; }
     if (lobby.where() === 'ute' || quest.carried.size) { this.finish(); return; }
     if (this.begins && !this.cage && !quest.finale && !game.trip) this.clues(delta);
     if (this.cage && !this.cage.opened) return; // Mango har ikke vist deg døra ennå
     if (this.home && !this.home.over) return; // og nå viser den deg det du har åpnet
     if (!this.first && !this.cage && wasHome() && !quest.finale && !game.trip && gap(game.head, this.door) < GOES) this.again();
-    if (this.first && !this.kiki && !this.followed && !game.trip && !quest.finale && gap(game.head, this.door) < SEES && !this.speaks()) { this.kiki = new DraggedOut(quest); this.waits(false); game.wordsAside = game.inVR ? CORNER : ACROSS; }
     if (this.flower) this.flower.visible = this.gleam.visible = true;
-    this.shine.visible = !this.first || Boolean(this.followed); // lyset ville ha dekket Kiki
+    this.shine.visible = true;
     this.time += delta;
-    this.waits(!this.kiki && !telling(game)?.startsWith('etter'));
+    this.waits(true);
     if (game.seated) return;
-    if (this.time > REMINDS[this.told] && !game.note.visible && !this.kiki && !telling(game)) { this.told++; game.say(wasHome() && !this.first ? 'Play the story again?\nOut that door!' : this.followed ? 'They took Kiki!\nOut that door!' : 'Over here!\nI found tracks.', 5); }
+    if (this.time > REMINDS[this.told] && !game.note.visible && !telling(game)) { this.told++; game.say(wasHome() && !this.first ? 'Play the story again?\nOut that door!' : 'Over here!\nI found tracks.', 5); }
     this.wait -= delta;
-    if (this.wait > 0 || this.kiki) return;
+    if (this.wait > 0) return;
     this.wait = EVERY[0] + (EVERY[1] - EVERY[0]) * Math.random();
     quest.calls?.beckon(this.out);
   }
@@ -149,16 +141,9 @@ export class StartWay {
     const { game } = this;
     if (this.greet === undefined) { this.greet = 0; game.mate?.waitAt(this.post); this.waits(true); }
     this.greet += delta;
-    if (this.hinted || this.greet < GREETS || this.kiki) return;
+    if (this.hinted || this.greet < GREETS) return;
     this.hinted = true;
     if (gap(game.head, this.door) > HASTY) tell(game, clue());
-  }
-
-  // Er Mango midt i det om sporene? Det du skal se i døra, venter til den er ferdig, men ikke om du løper rett dit.
-  speaks() {
-    if (!this.begins || this.cage) return false;
-    if (gap(this.game.head, this.door) < HASTY) { if (telling(this.game)?.startsWith('spor')) hush(this.game); return false; }
-    return !this.hinted || Boolean(telling(this.game)?.startsWith('spor'));
   }
 
   // Nå er du på vei, og da får du vite hva du leter etter.
@@ -204,9 +189,6 @@ export class StartWay {
     this.home?.dispose();
     if (!this.done) this.dim();
     this.done = true;
-    this.kiki?.dispose();
-    this.kiki = null;
-    if ([CORNER, ACROSS].includes(this.game.wordsAside)) this.game.wordsAside = undefined;
     this.cage?.dispose();
     this.cage = null;
     if (this.flower) this.clear(this.flower, this.gleam);

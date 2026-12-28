@@ -24,7 +24,7 @@ const [CALLS, CLOSE] = [[3.2, 4.6], 2.2];       // sekunder mellom ropene, og n�
 const FAR = ['Hey! Over here!', 'Psst! Down here!', 'Let me out! Please!'];
 const PLATE = [0.56, 0.62, 0.2];                // platen står til høyre for buret, i brysthøyde for en ape
 const [ARRIVES, WAITS] = [3.4, 13];             // så nær et stopp må du være, og så lenge venter Mango der
-const CRIES = 4.7;                              // sekunder etter at Mango begynner å snakke ved døra, og så skriker Kiki
+const CRIES = 3.4;                              // sekunder etter at Mango begynner å snakke ved døra, og så hører du Kiki langt borte
 const [AT_DOOR, LAZY] = [3.2, 16];              // og det samme ved døra
 const BEFORE = 2.3;                             // så langt inne i rommet er stedet foran døra du skal til
 export const POST = [1.02, 1.5, 0.95];          // og der venter Mango, ved siden av åpningen, så den ikke står foran det du skal se
@@ -333,11 +333,11 @@ export class MangoCage {
     const { game, before, door } = this;
     this.guide(before, this.post);
     this.light(null);
-    // Hun roper der ute før feltet går av, så du vet hvem det er du får se.
+    // Et rop langt der ute før feltet går av.
     if (this.told && !this.heard && this.time > CRIES) {
       this.heard = true;
       const { x, y, z } = this.field.position;
-      game.sound?.from('sjimp-skrik', [x, y, z], { level: 1.3, rate: 1.12, reach: 9 });
+      game.sound?.from('sjimp-skrik', [x, y, z], { level: 0.6, rate: 1.05, reach: 9 });
       game.shudder?.(0.3, 160);
     }
     if (this.told) { if (!telling(game) || this.time > 9) this.unlock(); return; }

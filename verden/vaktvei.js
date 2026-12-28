@@ -1,5 +1,5 @@
 // Veien en vakt løper i gangene på første bane. Den går midt i gangene, utenom møblene, og i en bue rundt hjørnene.
-// Brukes av vakten med Kiki, både når hun blir tatt ved døra og i jakten til porten, se utdratt.js og jaktkiki.js.
+// Brukes av vakten med Kiki i jakten til porten, se jaktkiki.js.
 import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import { gap } from './smaatt.js';
