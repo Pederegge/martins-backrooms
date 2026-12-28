@@ -29,7 +29,7 @@ const WASHES = 12;     // og så mange sekunder før den forrige er glemt
 const FOLLOWS = 3;     // sekunder fra en venn går videre til du kommer etter
 const STAYS = 20;      // så lenge går du ikke tilbake til en venn som ikke er kommet etter ennå
 // Med ubegrenset ammo: så tett kan de kastes, og så mange får være i lufta. Den eldste smeller når det blir flere.
-const SPAM = Object.assign(Object.create(D), { pace: { nuts: 0.12, pines: 0.12, spears: 0.12, all: 0.12 } });
+const SPAM = Object.assign(Object.create(D), { pace: { nuts: 0.12, pines: 0.12, spears: 0.12, mines: 0.3, gas: 0.3, all: 0.12 } });
 const FLYING = 16;
 const WADES = 0.28;    // sekunder mellom hver skvett rundt noen som går i vannet
 const ARRIVES = 3;     // sekunder til monstrene som ble med videre, dukker opp

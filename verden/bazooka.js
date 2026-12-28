@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { shared } from './flater.js';
 import { Pile } from './ruinlys.js';
+import { Booms } from './brak.js';
 import { Blasts } from './smell.js';
 
 const FAST = 34;       // meter i sekundet
@@ -94,7 +95,8 @@ export class Bazooka {
   // targets() er en liste med { position, radius, hit(sted) }. load er rakettene du begynner med, og most er så mange du kan bære.
   // self er hvor mange sekunder den venter før den lader seg selv i brillene.
   // onEmpty() kalles når du skyter uten å ha noen igjen, og onMiss() når raketten bommer.
-  constructor(game, group, mats, { targets, puffs, ground, load = 6, most = load, self = SELF, onEmpty = () => {}, onMiss = () => {} }) {
+  // land er sant der det er gulv og ikke vann under det som smeller.
+  constructor(game, group, mats, { targets, puffs, ground, load = 6, most = load, self = SELF, land = false, onEmpty = () => {}, onMiss = () => {} }) {
     Object.assign(this, { game, group, targets, puffs, ground, most, self, onEmpty, onMiss, owned: false, wait: 0, flying: [], down: false, ready: true, empty: 0, opened: 0 });
     this.root = model(mats);
     group.add(this.root);
@@ -133,7 +135,8 @@ export class Bazooka {
     group.add(this.shell);
     Object.assign(this, guide(this.rocket));
     this.root.add(this.lure, this.arrows);
-    this.blasts = new Blasts(group, shared.uNoise);
+    this.land = land;
+    this.blasts = new (land ? Booms : Blasts)(group, shared.uNoise);
     this.fill(load);
   }
 
@@ -359,7 +362,7 @@ export class Bazooka {
   // hit er sant når raketten traff blekkspruten.
   burst(at, size, hit) {
     const wet = this.sea !== false && !hit && at.y < 3; // i arenaen er det sand og ikke vann
-    this.blasts.burst(at, size, hit);
+    this.blasts.burst(at, size, hit, this.land ? this.ground(at.x, at.z) : undefined);
     const { puffs } = this;
     for (let i = 0; i < 9; i++) { const a = i * 0.7; puffs.puff(at.x, at.y, at.z, size * 0.8, 2, Math.cos(a) * size * 1.2, 1 + 2 * Math.random(), Math.sin(a) * size * 1.2); }
     // I vannet slår den opp en søyle som faller ned igjen.
