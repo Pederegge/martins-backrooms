@@ -10,6 +10,7 @@ import { Height } from './hemmelig.js';
 import { Terrain, bumps } from './terreng.js';
 import * as course from './villloype.js';
 import * as ferd from './villferd.js';
+import { TREES as SWINGERS } from './svingkart.js';
 import * as topp from './toppkart.js';
 
 export const [WIDE, LONG] = [152, 152];
@@ -468,7 +469,7 @@ export function trunksOf(race = true) {
     ...GIANTS.map(([x, z, , r]) => ({ x, z, r, top: 27, tree: true })),
     ...HOMES.map(([i, j, r]) => ({ x: GLADE.x + i * GLADE.tile, z: GLADE.z + j * GLADE.tile, r, top: 20, tree: true })),
     ...MUSHROOMS.flatMap(([x, z, r, h]) => shroom(x, z, r, land(x, z) + h)),
-    ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true })), ...ferd.CAPS.flatMap((c) => shroom(...c)), { x: tower.x, z: tower.z, r: tower.r, top: tower.top, tree: true }, ...stakes(land), ...TOWN.stems] : []),
+    ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true })), ...SWINGERS.map(([x, z, r, top]) => ({ x, z, r, top, tree: true, toy: true })), ...ferd.CAPS.flatMap((c) => shroom(...c)), { x: tower.x, z: tower.z, r: tower.r, top: tower.top, tree: true }, ...stakes(land), ...TOWN.stems] : []),
     ...TREES.filter((t) => !t.ring).flatMap((t) => skirt(t.x, t.z, t.r, land(t.x, t.z) - 0.4, land(t.x, t.z) + t.tall)),
     ...GIANTS.flatMap(([x, z, , r]) => skirt(x, z, r, land(x, z) - 0.5, 27)), ...GIANTS.flatMap((g, n) => giantRoots(g, n).flatMap(stubs)),
     // Foten av trærne utenfor kanten, der den stikker inn til deg.

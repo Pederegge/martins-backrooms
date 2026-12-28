@@ -8,6 +8,7 @@ import { did } from './oppgaver.js';
 import { Pile, grit, gritMany } from './ruinlys.js';
 import { gap, rollB as roll } from './smaatt.js';
 import { TESTING } from './tester.js';
+import { inWay as inSwing } from './svingkart.js';
 import { CAMP, GLADE, HOMES, PALMS, TREES, WIDE, LONG, ground, taken, toPath } from './villmark.js';
 
 const STORE = `chimps.stoff${TESTING ? '.test' : ''}`;
@@ -105,11 +106,16 @@ export function growths() {
     && Math.hypot(x - CAMP.x, z - CAMP.z) > 8 && !TREES.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + wide(kind)) && !list.some((n) => Math.hypot(n.x - x, n.z - z) < far);
   for (const kind of [GIANT, 0, 2]) {
     let many = 0;
+    const lost = [];
     for (let i = 0; i < 4000 && many < KINDS[kind].many; i++) {
       const close = many < KINDS[kind].many * 0.3;
       const [a, b] = [roll(i * 1.7 + kind * 40 + 3), roll(i * 2.9 + kind * 70 + 11)];
       const [x, z] = close ? [12 + 40 * a, 52 + 42 * b] : [11 + (WIDE - 22) * a, 9 + (LONG - 18) * b];
-      if (!good(x, z, kind === GIANT ? 8 : close ? 3 : 6, kind)) continue;
+      if (!good(x, z, kind === GIANT ? 8 : close ? 3 : 6, kind)) {
+        // Det svingløypa tar plassen til, flyttes ikke til et sted der det er tett fra før.
+        if (inSwing(x, z) && toPath(x, z) > 1.7 && !lost.some((n) => Math.hypot(n.x - x, n.z - z) < (kind === GIANT ? 8 : close ? 3 : 6))) { lost.push({ x, z }); many++; }
+        continue;
+      }
       list.push({ kind, x, z, y: ground.at(x, z), turn: roll(i) * 6.28, size: 0.85 + 0.35 * roll(i + 9) });
       many++;
     }
