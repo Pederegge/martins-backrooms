@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { chosenApe } from '../monstre/valgt.js';
 import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
-import { mangoFree } from './lagret.js';
+import { mangoFree, storyBegins } from './lagret.js';
 import { firstVisit } from './laaser.js';
 import { HATS, chosenHat, fitHat, fluff, hang, open } from './hatter.js';
 import { Cuddle } from './kos.js';
@@ -360,7 +360,7 @@ export class Pals {
 
   // De ser ikke ut som deg.
   async load() {
-    if (firstVisit() || !mangoFree()) return; // første gang er det ingen her, se stengt.js, og ikke når Mango sitter i buret
+    if (firstVisit() || !mangoFree() || storyBegins()) return; // første gang er det ingen her, se stengt.js, og ikke når historien begynner
     const looks = PALS.map((p) => Object.keys(p.looks).find((k) => k !== chosenApe()));
     const files = await Promise.all(looks.map((k) => loadApes(k)));
     if (this.gone) return;

@@ -5,7 +5,7 @@ import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 import { TOP } from './lobby.js';
 import { glide } from './filmspraak.js';
-import { CAGE, WAKE } from './plantegning.js';
+import { CAGE, STORY, WAKE } from './plantegning.js';
 
 const LAMP = evenLight([0.26, 0.3, 0.28], [0.5, 0.54, 0.46], [0.08, 0.06, 0.02]);
 const EYES = [[1.3, 2.1, 2.9], [-1.3, 2.1, 2.9], [1.2, 1.9, 2.2], [1, 1.5, 1.7]]; // til siden, opp fra gulvet og bakover fra bordet. Den første det er plass til
@@ -55,13 +55,14 @@ const shots = (room, middle) => [
   }, play(f, t, delta) { sleeps(f, t, delta); if (f.at(1.4)) f.hear('pust', f.me?.chimp ?? f.start, 0.5, 6); f.dip = smooth(t, 3.9, 4.4); } },
 ];
 
-// Sekunder: du ser på stubbene, ser opp mot buret, tar sats, og lander på gulvet.
+// Sekunder: du ser på stubbene, ser opp mot buret eller porten, tar sats, og lander på gulvet.
 const [LOOKS, PUSH, LANDS] = [1.3, 2.1, 2.7];
 const rise = (room, middle) => [
   { long: 4.6, go(f) {
+    const seen = f.game.quest.way?.cage === null ? STORY : CAGE; // er Mango fri fra før, venter den ved porten
     view(f, room, [2.2, 1.05, 1.3], [0.9, middle], -0.1);
     const at = room.localToWorld(V(0, 0, middle));
-    const [bed, floor, cage] = [at.clone(), room.localToWorld(V(WAKE.x, 0, WAKE.z)), room.localToWorld(V(CAGE.x, 0.6, CAGE.z))];
+    const [bed, floor, cage] = [at.clone(), room.localToWorld(V(WAKE.x, 0, WAKE.z)), room.localToWorld(V(seen.x, 0.6, seen.z))];
     Object.assign(f, { bed, spot: floor, cage, turns: [Math.atan2(floor.x - bed.x, floor.z - bed.z), Math.atan2(cage.x - floor.x, cage.z - floor.z)] });
     f.me = f.hero({ x: bed.x, z: bed.z, y: f.floor, heading: f.turns[0], light: LAMP });
   }, play(f, t, delta) {
