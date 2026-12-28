@@ -12,7 +12,7 @@ import { number } from './kokos.js';
 import { Pile } from './ruinlys.js';
 import { Endless, SandNet } from './sandkasse.js';
 import * as style from './tavlestil.js';
-import { DIM, ON, write } from './teknikk.js';
+import { write } from './teknikk.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;

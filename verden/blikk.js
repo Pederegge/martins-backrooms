@@ -9,11 +9,17 @@ export class Glimpse {
   // done kalles når du er tilbake der du var, og det fortsatt er mørkt. clear er sant når det er lyst når det begynner.
   constructor(game, long, done, { clear = false } = {}) {
     Object.assign(this, { game, long, done, time: clear ? -FADE : 0, pressed: 0, leaving: 0, over: false, timed: false });
-    this.was = { at: game.body.position.clone(), turn: game.body.rotation.y, camera: game.camera.rotation.clone(), low: game.low };
+    this.mark();
     game.wordsAt = LOW;
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     game.veil.visible = true;
     game.veil.material.opacity = clear ? 0 : 1;
+  }
+
+  // Husker hvor du står, så du kommer tilbake dit.
+  mark() {
+    const { body, camera, low } = this.game;
+    this.was = { at: body.position.clone(), turn: body.rotation.y, camera: camera.rotation.clone(), low };
   }
 
   // Setter øynene dine i x, z, en ape høyt over bakken, og snur deg mot to.
@@ -54,7 +60,7 @@ export class Glimpse {
       return;
     }
     if (!this.ready(delta) || this.over) return;
-    if (!this.placed) { this.placed = true; this.arrive(); }
+    if (!this.placed) { this.placed = true; this.mark(); this.arrive(); } // brillene kan ha satt deg på plass etter at filmen ble laget, se move i spill.js
     this.time += delta;
     this.play(delta);
     if (this.over) return;

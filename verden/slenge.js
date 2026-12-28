@@ -12,6 +12,11 @@ const HIGHEST = 0.5;       // så høyt opp svinger du av deg selv, som en del a
 const DRAG = 0.1;          // så mye av farten du mister i lufta
 const FLING = 1.12;        // farten du har med deg når du slipper
 const HOP = 1.3;           // og det lille ekstra oppover
+const TRAILS = 0.05;      // så langt slenger kroppen etter, i meter for hver meter i sekundet
+const SPRING = [60, 5.5]; // hvor stiv den er, og hvor fort den faller til ro
+const BENDS = 0.22;       // så mye lengre er armen enn den må der svingen snur, så albuen bøyer seg
+const WRIST = 0.16;       // så mye vipper håndleddet da, i radianer
+const LOOSENS = 0.2;      // og så mye løsner fingrene
 const LATE = 0.2;          // slipper du så mye for sent, i sekunder, får du likevel den beste farten du hadde
 const PULL = 0.55;         // så mye av rykket i armen som blir med når du slipper
 const SWIFT = 8;           // fortere enn dette slenger du deg aldri
@@ -221,6 +226,7 @@ export class Slings {
     this.rush = new Rush();
     this.time = 0;
     this.up = new THREE.Vector3();
+    this.soft = { at: new THREE.Vector3(), speed: new THREE.Vector3(), loose: 0 };
     this.held = null;     // det du henger i nå: { sling, side, long, speed }
     this.hands = { L: {}, R: {} };
     this.list = list.map((s) => ({
@@ -260,7 +266,24 @@ export class Slings {
   get hanging() { return Boolean(this.held); }
 
   // Veien opp langs tauet du henger i.
-  get pull() { return this.held && this.knee ? this.up.copy(this.held.sling.top).sub(this.knee).normalize() : null; }
+  // up er veien tauet går oppover, sway er hvor langt kroppen henger etter, og loose er 1 der svingen snur og 0 der den er raskest.
+  get pull() { return this.held && this.knee ? { up: this.up.copy(this.held.sling.top).sub(this.knee).normalize(), sway: this.soft.at, loose: this.soft.loose, side: this.held.side } : null; }
+
+  // Det myke i kroppen: en fjær som slenger etter farten, og litt forbi når den snur.
+  give() {
+    const { soft: sway, held } = this;
+    const passed = clamp(this.time - (sway.time ?? this.time), 0, 0.1);
+    sway.time = this.time;
+    if (sway.held !== held) { sway.held = held; sway.at.set(0, 0, 0); sway.speed.set(0, 0, 0); sway.loose = 0; }
+    const steps = Math.ceil(passed / 0.014);
+    for (let k = 0; k < steps; k++) {
+      const d = passed / steps;
+      sway.speed.addScaledVector(spot.copy(held.speed).multiplyScalar(-TRAILS).sub(sway.at), SPRING[0] * d).multiplyScalar(Math.exp(-SPRING[1] * d));
+      sway.at.addScaledVector(sway.speed, d);
+    }
+    sway.at.clampLength(0, 0.45);
+    sway.loose += (1 - smooth(held.speed.length(), 0.6, 4) - sway.loose) * (1 - Math.exp(-6 * passed));
+  }
 
   // Der enden på tauet er når ingen holder i det.
   rest(s, into) {
@@ -583,6 +606,8 @@ export class Slings {
   grasped(hands) {
     const { held, game } = this;
     if (!held || !this.knee) return hands;
+    this.give();
+    const { at: sway, loose } = this.soft;
     const shown = { ...hands };
     for (const side of ['L', 'R']) {
       const [hand_, sling] = [hands[side], this.hands[side].sling];
@@ -597,7 +622,11 @@ export class Slings {
       const inward = side === 'R' ? 1 : -1;
       const fingers = new THREE.Vector3(game.forward.x + game.forward.z * inward * 0.9, 0, game.forward.z - game.forward.x * inward * 0.9);
       fingers.addScaledVector(along, -fingers.dot(along)).normalize();
-      const now = { ...hand_, direction: fingers, fingers, thumb: along, up: along, hold: 1, elbow: new THREE.Vector3(-game.forward.z * inward, -0.55, game.forward.x * inward) };
+      // Håndleddet gir etter: neven vipper litt på tauet, og grepet løsner litt der svingen snur.
+      const roll = sway.x * -game.forward.z + sway.z * game.forward.x;
+      fingers.applyAxisAngle(along, 0.9 * roll - 0.15 * loose * inward);
+      along.applyAxisAngle(fingers, 1.1 * roll + WRIST * inward * (0.4 + loose));
+      const now = { ...hand_, direction: fingers, fingers, thumb: along, up: along, hold: 1 - LOOSENS * loose, slack: 1.07 + BENDS * loose, elbow: new THREE.Vector3(-game.forward.z * inward * 0.8, -0.9, game.forward.x * inward * 0.8).addScaledVector(sway, 2.2) };
       now.position = hand_.position.clone().add(out.copy(at).sub(fistAt(side, hand_, fingers, along, game.big ?? 1, new THREE.Vector3())));
       shown[side] = now;
     }

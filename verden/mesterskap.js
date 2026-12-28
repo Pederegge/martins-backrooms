@@ -4,14 +4,13 @@ import * as THREE from 'three';
 import { litMaterial } from '../monstre/figur.js';
 import { CELL } from './bane.js';
 import { launcher, pistol } from './duellanter.js';
-import { GOLD } from './duellting.js';
 import { number as whole, short } from './fellesskap.js';
 import { reach } from './kokos.js';
 import { CUP as C, DUEL as D } from './lett.js';
 import { Bot, Squad, between, gap } from './medspillere.js';
 import { beat, recordOf } from './moduser.js';
 import { Range, RangeNet, ROW, WEAPONS } from './skytebane.js';
-import { DIM, ON, write } from './teknikk.js';
+import * as style from './tavlestil.js';
 import { enter, openList } from './toppliste.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -341,21 +340,28 @@ export class Cup extends Range {
     const seen = [state, round, game.inVR, again, you.score, best, state === 'skyt' && Math.ceil(this.left)].join();
     if (seen === sign.seen) return;
     sign.seen = seen;
-    const pen = sign.frame();
-    const line = (words, y, size, colour) => write(pen, words, 512, y, size, colour, { align: 'center', weight: 900, room: 960 });
-    if (state === 'slutt') {
-      line(result?.won ? 'YOU WIN THE CUP!' : 'YOUR SCORE', 90, 76, GOLD);
-      line(String(you.score), 240, 190, ON);
-      line(result?.record ? 'NEW RECORD!' : `BEST ${best}`, 376, 58, result?.record ? '#ff9a4a' : DIM);
-      if (again) line('HIT A TARGET TO PLAY AGAIN', 490, 54, '#7fd8ff');
-    } else {
-      line(`ROUND ${round + 1} OF ${ROUNDS.length}`, 66, 48, DIM);
-      line(weapon.name, 160, 116, GOLD);
-      line(game.inVR ? weapon.how.vr : weapon.hold === 'arrows' ? weapon.how.screen : 'CLICK', 258, 50, ON);
-      if (state === 'skyt') { write(pen, 'TIME', 256, 356, 40, DIM, { align: 'center', weight: 800 }); write(pen, 'SCORE', 768, 356, 40, DIM, { align: 'center', weight: 800 }); write(pen, String(Math.ceil(this.left)), 256, 460, 120, ON, { align: 'center', weight: 900 }); write(pen, String(you.score), 768, 460, 120, GOLD, { align: 'center', weight: 900 }); }
-      else [['RED', 10, '#ff6a4d'], ['BLUE', 20, '#6fc3ff'], ['GOLD', 30, '#ffc94d']].forEach(([name, worth, colour], i) => { write(pen, name, 200 + i * 312, 366, 48, colour, { align: 'center', weight: 900 }); write(pen, String(worth), 200 + i * 312, 462, 100, ON, { align: 'center', weight: 900 }); });
-    }
-    sign.map.needsUpdate = true;
+    const mid = { align: 'center', weight: 900, room: 960 };
+    // En rute med et navn over et stort tall.
+    const card = (pen, x, wide, name, value, tone, big = style.PALE) => {
+      style.panel(pen, x - wide / 2, 314, wide, 226, { tone });
+      style.write(pen, name, x, 362, 42, tone, { align: 'center' });
+      style.write(pen, String(value), x, 458, 116, big, mid);
+    };
+    sign.paint((pen) => {
+      if (state === 'slutt') {
+        style.headline(pen, result?.won ? 'YOU WIN THE CUP!' : 'YOUR SCORE', 512, 82, 84, style.SUN, { room: 960 });
+        style.headline(pen, String(you.score), 512, 236, 180, style.LEAF);
+        style.chip(pen, result?.record ? 'NEW RECORD!' : `BEST ${best}`, 512, 382, 44, result?.record ? style.SUN : style.ICE);
+        if (again) style.button(pen, 'HIT A TARGET TO PLAY AGAIN', 132, 454, 760, 82);
+        return true;
+      }
+      style.chip(pen, `ROUND ${round + 1} OF ${ROUNDS.length}`, 512, 52, 36);
+      style.headline(pen, weapon.name, 512, 146, 112, style.SUN, { room: 960 });
+      style.write(pen, game.inVR ? weapon.how.vr : weapon.hold === 'arrows' ? weapon.how.screen : 'CLICK', 512, 254, 50, style.PALE, mid);
+      if (state === 'skyt') { card(pen, 270, 440, 'TIME', Math.ceil(this.left), style.ICE); card(pen, 754, 440, 'SCORE', you.score, style.SUN, style.SUN); }
+      else [['RED', 10, '#ff6a4d'], ['BLUE', 20, '#6fc3ff'], ['GOLD', 30, '#ffc94d']].forEach(([name, worth, colour], i) => card(pen, 192 + i * 320, 300, name, worth, colour));
+      return true;
+    });
   }
 
   get lines() { return this.state === 'slutt' ? ['Points', String(this.you.score)] : [`Score ${this.you.score}`, this.state === 'skyt' ? `0:${String(Math.ceil(this.left)).padStart(2, '0')}` : `Round ${this.round + 1}`]; }

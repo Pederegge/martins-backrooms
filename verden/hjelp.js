@@ -31,6 +31,7 @@ const [KNOWN, KNOWN_HARD, GLANCE] = [120, 60, 10]; // har du klart banen før, m
 const [LOST, LOOKED, RESTED] = [7, 2.5, 25]; // står du stille så lenge og ser deg rundt så mye, i radianer, leter du. Så lenge til den ser etter det igjen
 const THINKS = ['oya', 'kopiene']; // her står du stille fordi du gjemmer deg eller tenker
 const [AWAY, CALLS] = [4, 14];     // så lenge har du sett en annen vei før Mango roper på deg, og så ofte
+const NEWEACH = ['ruinbyen']; // her ligger delene nye steder hver gang, så Mango viser vei også når du har klart banen før
 const SOON = 6;             // etter at du har mistet et liv
 const [SHOWN, CLEAR, MOST] = [22, 0.6, 150]; // så lenge viser den vei når du ikke følger etter, så tydelig, og så lenge når du gjør det
 const [FRONT, OVER] = [4.2, 0.5]; // så langt foran deg flyr Mango, og så høyt over tingen når du er framme
@@ -66,7 +67,7 @@ export const sparks = () => new THREE.ShaderMaterial({
 
 export class Help {
   constructor(quest) {
-    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, known: cleared(quest.bane.key), left: 0, led: 0, flow: 0, hinted: false, lead: null });
+    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, known: cleared(quest.bane.key) && !NEWEACH.includes(quest.bane.key), left: 0, led: 0, flow: 0, hinted: false, lead: null });
   }
 
   // Hvor tydelig hjelpen er nå, fra 0 til 1.
@@ -90,6 +91,7 @@ export class Help {
     const { chapter, dive, clues } = quest;
     if (this.gasping) return dive.springs.map(([x, z]) => new THREE.Vector3(x, WELL, z));
     const gates = () => bane.things.filter((t) => t.type === 'portal' && !isBonus(t.to) && (t.locked || (quest.core && !quest.table))).map((t) => new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.9, (t.y + 0.5) * CELL));
+    if (chapter?.siege) return []; // da skal du passe på Pip
     if (chapter?.refuge) return [chapter.refuge]; // titanen jager deg, og da er det bare taket som gjelder
     if (chapter) return chapter.found ? gates() : chapter.wanted ?? [];
     const stone = quest.fight?.state === 'sverd' && this.game.sword?.stone;
@@ -100,7 +102,7 @@ export class Help {
       return cells.length ? cells.map((i) => i.home) : quest.pod ? [quest.beside(quest.pod.position).setY(1)] : [];
     }
     if (dive) {
-      if (quest.unlocked || dive.waking > 0) return [new THREE.Vector3(dive.gate.at[0], WELL, dive.gate.at[1])];
+      if (quest.unlocked) return [new THREE.Vector3(dive.gate.at[0], WELL, dive.gate.at[1])];
       return dive.next ? [dive.next.home] : [];
     }
     if (quest.table) {
@@ -155,10 +157,10 @@ export class Help {
     const scared = hunted && !fled && !flees && (!guides || this.barred());
     if (hunted && guides && !this.known && !this.left && goals.length && !quest.seized?.leads) this.still = Infinity;
     if (gasping && !this.left) this.still = Infinity;
-    if (quest.dive?.waking > 0 && !this.woke) { this.woke = true; this.still = Infinity; } // porten våkner, og du skal dit
+    if (quest.dive?.ready && !this.woke) { this.woke = true; this.still = Infinity; } // porten er åpen, og du skal dit
     const lost = this.lost(delta) && !this.left && goals.length > 0;
     if (lost) this.still = Infinity;
-    const urgent = Boolean(quest.dive && (quest.dive.waking > 0 || quest.unlocked));
+    const urgent = Boolean(quest.dive && quest.unlocked);
     const always = urgent || (quest.needs && !this.known) ? ABOARD : 0; // her er Mango nesten aldri borte
     const waits = always || (this.known ? (game.mate?.struggling ? KNOWN_HARD : KNOWN) : (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? Math.max(HARD, (LOOKS[quest.bane.key] ?? 0) * (game.mate?.struggling ? 0.4 : 1)) : LOOKS[quest.bane.key] ?? STUCK));
     if (quest.lives < this.lives && !this.known) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
@@ -313,17 +315,16 @@ export class Help {
   shine(goals) {
     const { quest, bane, beams, much } = this;
     if (quest.bane.key !== 'oya' && !quest.clues) return;
-    for (const [key, beam] of beams) if (!goals.some((g) => key === g.toArray().join())) { beam.removeFromParent(); beams.delete(key); }
-    for (const g of goals) {
-      const key = g.toArray().join();
-      if (!beams.has(key)) {
+    for (const [n, beam] of beams) if (n >= goals.length) { beam.removeFromParent(); beams.delete(n); }
+    for (const [n, g] of goals.entries()) {
+      if (!beams.has(n)) {
         const beam = pillar(new THREE.Color(...GREEN));
-        beam.position.set(g.x, bane.groundAt(g.x, g.z) - 0.9, g.z);
         beam.frustumCulled = false;
-        beams.set(key, beam);
+        beams.set(n, beam);
         quest.group.add(beam);
       }
-      beams.get(key).material.uniforms.uMuch.value = 1.3 * much;
+      beams.get(n).position.set(g.x, bane.groundAt(g.x, g.z) - 0.9, g.z); // nøklene på øya flytter seg med vaktene
+      beams.get(n).material.uniforms.uMuch.value = 1.3 * much;
     }
   }
 

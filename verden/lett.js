@@ -9,7 +9,7 @@ const climb = (first, last) => (key) => first + (last - first) * step(key);
 
 export const TIME = 480;       // sekunder kraftfeltet rundt lobbyen holder
 // Sekunder på klokka på de andre kartene, før tempo.js retter dem etter spilleren. I arenaen går den bare mens dere slåss, og gladiatorkampene har ingen.
-export const TIMES = { havet: 540, ruinbyen: 540, storm: 390, oya: 480, bum: 480, arena: 600, kopiene: 420, romskip: 420 };
+export const TIMES = { havet: 540, ruinbyen: 540, storm: 390, oya: 480, bum: 480, arena: 600, kopiene: 330, romskip: 420 };
 export const LEAST = climb(210, 120); // mister du et liv, har du minst så mange sekunder igjen
 export const HURRY = 60;       // da begynner det å haste, med alarm, rød klokke og full musikk
 export const SPARE = climb(50, 22);   // sekunder som er igjen når du kommer deg ut, hvis klokka treffer. Se tempo.js

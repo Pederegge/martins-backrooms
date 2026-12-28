@@ -33,6 +33,8 @@ export const ATTACKS = {
   stor: { clip: 'Klor', arms: ['R', 'L'], way: 'klo', hits: [31, 43], end: 64, wind: 1.35, from: 1.3, reach: 1.45, arc: 0.85, step: 0.35, heavy: true, tell: 'sug' },
   sag: { clip: 'Sveip', arms: ['L'], way: 'klo', hits: [36], end: 64, wind: 1.45, from: 1.45, reach: 1.7, arc: 1.3, heavy: true, tell: 'sag' },
   kriger: { clip: 'Stikk', arms: ['R'], way: 'spyd', hits: [30], end: 56, wind: 1.3, from: 1.4, reach: 2.0, wide: 0.38, heavy: true, tell: 'sug' },
+  vakt: { clip: 'Angrep', hits: [16], end: 24, wind: 1.3, from: 1.4, reach: 1.9, wide: 0.38, heavy: true, tell: 'sug' },
+  vaktstorm: { clip: 'Løp', hits: [36], end: 40, wind: 1.35, near: 1.2, from: 3.2, charge: { far: 4.2, speed: 4.2 }, wide: 0.4, heavy: true, tell: 'negler' }, // stormer med spydet foran seg
   hornet: { clip: 'Stang', hits: [36], end: 40, wind: 1.6, from: 3.6, charge: { far: 5.5, speed: 5 }, wide: 0.55, heavy: true, tell: 'negler' },
   boddel: { clip: 'Angrep', hits: [22], end: 40, wind: 1.7, from: 1.1, reach: 1.25, arc: 0.8, heavy: true, tell: 'uhyre' },
   kjempe: { clip: 'Smell', arms: ['LR'], way: 'ned', hits: [40], end: 72, wind: 1.75, from: 1.0, ring: { ahead: 0.92, far: 1.2, speed: 4.2 }, heavy: true, tell: 'uhyre' },
