@@ -1,5 +1,5 @@
-// Sandbox: velg en bane og lek. Ingen klokke og ingen poeng. Monstrene kan drepe deg når dere har valgt det, og da er du tilbake med en gang. Alle våpnene er med og går aldri tomme, og i lekeboksen (X, eller G på skjerm)
-// ligger leker, monstre, månehopp og reglene. Banene, apene og våpnene er de samme som i Gun Ape PvP, så kapittelet bygger på Duel i gullape.js.
+// Sandbox: velg en bane og lek. Ingen klokke og ingen poeng. Monstrene kan drepe deg når dere har valgt det, og da er du tilbake med en gang. Alle våpnene er med. I lekeboksen (X, eller G på skjerm)
+// ligger leker, monstre, månehopp, ubegrenset ammo og reglene. Banene, apene og våpnene er de samme som i Gun Ape PvP, så kapittelet bygger på Duel i gullape.js.
 // Den grønne portalen fører til den neste banen, og i Endless halls til etasjen under. Valgene, monstrene og vennene blir med.
 // Lekene er i lekeplass.js, monstrene i lekedyr.js og panelet i lekeboks.js. Opptil fire venner i det samme rommet leker sammen, og valgene gjelder for alle.
 import { along } from './flokk.js';
@@ -28,7 +28,7 @@ const SPLATS = 2;      // så mange klyser fra spytteren tåler du når monstren
 const WASHES = 12;     // og så mange sekunder før den forrige er glemt
 const FOLLOWS = 3;     // sekunder fra en venn går videre til du kommer etter
 const STAYS = 20;      // så lenge går du ikke tilbake til en venn som ikke er kommet etter ennå
-// Uten grense på granatene: så tett kan de kastes, og så mange får være i lufta. Den eldste smeller når det blir flere.
+// Med ubegrenset ammo: så tett kan de kastes, og så mange får være i lufta. Den eldste smeller når det blir flere.
 const SPAM = Object.assign(Object.create(D), { pace: { nuts: 0.12, pines: 0.12, spears: 0.12, all: 0.12 } });
 const FLYING = 16;
 const WADES = 0.28;    // sekunder mellom hver skvett rundt noen som går i vannet
@@ -133,7 +133,7 @@ export class Sandbox extends Duel {
     this.bonks = bonks ?? pick('sandbox', 'rules') === 'bonks';
     this.moon = moon ?? pick('sandbox', 'gravity') === 'moon';
     this.apesWanted = apes ?? pick('sandbox', 'apes');
-    this.spam = !game.together.room.open && (spam ?? pick('sandbox', 'throws') === 'all');
+    this.spam = !game.together.room.open && Boolean(spam);
     this.wet = new Map();
     Object.assign(this, { opened, from, brings: monsters });
     this.fell = game.onFell; // monstrene du setter ut selv, gir ingen poeng
@@ -178,20 +178,20 @@ export class Sandbox extends Duel {
 
   get law() { return this.spam ? SPAM : D; }
 
-  // Det som smeller når du kaster det, tar slutt og kommer tilbake litt etter litt, om dere ikke har valgt å kaste uten grense.
-  get grows() { return this.spam ? null : D.grows; }
+  // Pistolen legges bort mens lekeboksen er åpen. Den har like mange skudd når den er tilbake.
+  arm() {
+    const { blaster } = this.game;
+    const rounds = this.me?.rounds;
+    super.arm();
+    if (rounds === undefined || !('spare' in blaster)) return;
+    blaster.rounds = Math.min(blaster.rounds, rounds);
+    blaster.spare = rounds - blaster.rounds;
+  }
 
-  // Alt annet er alltid fullt. Uten delta fylles alt.
-  fill(delta = Infinity) {
+  // Full sekk. Det får du når du kommer, og hele tiden når ammoen er ubegrenset. Ellers tar den slutt, og da finner du mer på banen.
+  fill() {
     const { me, game: { blaster } } = this;
-    this.grown ??= {};
-    for (const [what, { most }] of Object.entries(D.carry)) {
-      if (what === 'shield' || what === 'gatling') continue;
-      const wait = delta < Infinity && this.grows?.[what];
-      if (!wait) { me[what] = most; continue; }
-      this.grown[what] = me[what] < most ? (this.grown[what] ?? 0) + delta : 0;
-      if (this.grown[what] >= wait) { me[what]++; this.grown[what] = 0; }
-    }
+    for (const [what, { most }] of Object.entries(D.carry)) if (what !== 'shield' && what !== 'gatling') me[what] = most;
     if ('spare' in blaster) blaster.spare = Math.max(blaster.spare, D.rounds.most - blaster.rounds);
     me.rounds = D.rounds.most;
   }
@@ -279,7 +279,7 @@ export class Sandbox extends Duel {
     const words = [];
     if (typeof r === 'boolean' && r !== this.bonks) { this.bonks = r; for (const p of this.match.players.values()) p.safe = 0; words.push(r ? 'Bonks on!' : 'Just play!'); }
     if (typeof g === 'boolean' && g !== this.moon) { this.moon = g; words.push(g ? 'Moon jumps!' : 'Back on Earth!'); }
-    if (typeof s === 'boolean' && s !== this.spam) { this.spam = s; words.push(s ? 'Throw all you want!' : 'A few grenades!'); }
+    if (typeof s === 'boolean' && s !== this.spam) { this.spam = s; words.push(s ? 'Unlimited ammo!' : 'Ammo runs out!'); }
     if (MOODS.includes(h) && h !== this.beasts.mood) { this.beasts.mood = h; words.push({ friendly: 'Monsters are friendly!', hungry: 'Monsters are hungry!', deadly: 'Monsters can kill you!' }[h]); }
     if (Number.isInteger(n) && n >= 0 && n <= APES) this.apesWanted = n;
     if (this.box?.open) this.box.draw(); // der står det alt, så Mango slipper å stille seg foran
@@ -330,6 +330,7 @@ export class Sandbox extends Duel {
   // Du ble drept, og kommer inn igjen et sted langt fra monstrene.
   revives() {
     this.woke = this.clock;
+    this.fill();
     const others = this.fighters.filter((f) => f.id !== 'you' && !f.down).map((f) => f.at);
     return this.entry(this.match.spawn(this.places, [...others, ...this.beasts.list.map((b) => b.at)], (a, e) => this.apes?.clear(a, e) ?? true));
   }
@@ -466,7 +467,9 @@ export class Sandbox extends Duel {
     this.unarmed = this.box.open;
     if (this.unarmed) game.blaster.owned = false;
     if (this.playing && (this.played = (this.played ?? 0) + delta) > FUN) play('sandkasse', game.head);
-    this.fill(delta);
+    // Tilbake etter et bonk har du alt igjen.
+    if (this.spam || (this.fallen && this.me.down <= 0)) this.fill();
+    this.fallen = this.me.down > 0;
     for (const id of game.skills.owned.keys()) if (!game.skills.active(id) && !game.skills.ready(id)) { game.skills.clear(); break; } // brukt opp. Den ligger i lekeboksen
     super.update(delta);
     const flying = this.throws?.flying ?? [];
