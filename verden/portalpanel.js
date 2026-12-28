@@ -115,8 +115,8 @@ export class GatePanel {
       const now = () => own(key, o.key) ?? usual();
       const off = () => this.practice && !o.aside; // på skytebanen er det ingen klokke og ingen andre
       rows.push({
-        name: o.name, value: () => (off() ? 'NOT HERE' : o.say ? o.say(now()) : String(now())), about: () => (now() === usual() && !off() ? 'THE USUAL' : ''),
-        step: (by) => { if (off()) return; const next = cycle(list(), now(), by); put(key, o.key, next === usual() ? undefined : next); },
+        name: o.name, value: () => (o.say ? o.say(now()) : String(now())), about: () => (off() ? 'ONLY FOR COCONUTS' : now() === usual() ? 'THE USUAL' : ''),
+        step: (by) => { const next = cycle(list(), now(), by); put(key, o.key, next === usual() ? undefined : next); },
       });
     }
     return rows;
