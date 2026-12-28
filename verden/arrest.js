@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { mist, shade } from '../monstre/skygger.js';
-import { fetchReel } from './kino.js';
 import { loadGuards } from './vakter.js';
 
 // Når det skjer, i sekunder etter at du prøvde å slippe henne ut.
@@ -94,7 +93,6 @@ export class Arrest {
   constructor(quest, { doors, free = () => true }) {
     this.quest = quest;
     this.time = 0;
-    fetchReel('arena-2'); // filmen når dere føres inn
     this.group = new THREE.Group();
     quest.group.add(this.group);
     this.giants = new Giants(this.group, quest.game, AROUND.length);

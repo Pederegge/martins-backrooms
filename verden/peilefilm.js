@@ -5,12 +5,15 @@ import * as look from './flater.js';
 import { FRIENDS } from './apeliv.js';
 import { FilmSound, glide } from './filmspraak.js';
 import { Cuts } from './klipp.js';
+import { facing, keyed, near, portrait } from './naerbilde.js';
 import { keepsake } from './pynt.js';
 import { outside } from './vakter.js';
 
 const [BO, KIKI, PIP] = FRIENDS;
 const CELLS = [[-0.42, BO, [0.1, 0.1, 0.34]], [0.5, KIKI, [0.42, 0.1, 0.24]]]; // hvor i bildet hver av dem står, hvem det er, og fargen på lyset, så du kjenner dem igjen
 const SMALL = 0.78;
+const BOX = 0.35;
+const SCREEN = keyed(Math.PI / 2 - 0.3, [0.26, 0.5, 0.34], [0.17, 0.2, 0.26], [0.12, 0.13, 0.15]); // skjermen lyser på ham, og resten er natt
 const BLUE = new THREE.Color(0.35, 0.95, 1);
 const OPEN = new THREE.Color(0.3, 1.5, 0.6);
 const RINGS = [[0.17, 1.9, 2.2], [0.25, -1.4, 0.9], [0.33, 1.1, 2]]; // radius, farten rundt, og når den låses i sitt bilde
@@ -117,16 +120,22 @@ class Lock {
   dispose() { this.group.removeFromParent(); for (const m of this.rings) { m.geometry.dispose(); m.material.dispose(); } }
 }
 
-// Pip ved pulten, med radioen koblet til.
-function hacks(f) {
+// Pip ved pulten, med radioen koblet til. lift er høyden på kassen han står på. Uten den er han for lav til at du ser ansiktet over tastene.
+function hacks(f, lift = 0) {
   const { at } = f.desk;
-  f.pip = f.hero({ x: at.x - 0.6, z: at.z, heading: Math.PI / 2, who: PIP });
+  if (lift) {
+    f.box = new THREE.Mesh(new THREE.BoxGeometry(0.6, lift, 0.62), look.prop('#6d5436', { light: [0.6, 0.64, 0.66] }));
+    f.box.position.set(at.x - 0.66, at.y + lift / 2, at.z);
+    f.stage.add(f.box);
+  }
+  f.pip = f.hero({ x: at.x - 0.6, z: at.z, y: at.y + lift, heading: Math.PI / 2, who: PIP, ...(lift && { light: SCREEN }) });
+  const back = lift ? -1 : 1; // radioen står på den siden du ikke ser fra
   f.radio = keepsake('radio', 0.7);
-  f.radio.position.set(at.x - 0.12, at.y + 0.02, at.z + 0.42);
+  f.radio.position.set(at.x - 0.12, at.y + 0.02, at.z + 0.42 * back);
   f.radio.rotation.y = 0.5;
-  const from = V(at.x - 0.05, at.y + 0.2, at.z + 0.42);
-  const to = V(at.x + 0.05, at.y + 0.7, at.z + 0.24);
-  f.cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, V(at.x + 0.2, at.y + 0.3, at.z + 0.6), to), 14, 0.012, 6), new THREE.MeshBasicMaterial({ color: '#7a2f1c' }));
+  const from = V(at.x - 0.05, at.y + 0.2, at.z + 0.42 * back);
+  const to = V(at.x + 0.05, at.y + 0.7, at.z + 0.24 * back);
+  f.cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, V(at.x + 0.2, at.y + 0.3, at.z + 0.6 * back), to), 14, 0.012, 6), new THREE.MeshBasicMaterial({ color: '#7a2f1c' }));
   f.stage.add(f.radio, f.cord);
 }
 
@@ -139,7 +148,7 @@ function types(f, t, delta, more = {}) {
   if (f.tick < 0) { f.tick = 0.1 + 0.1 * Math.random(); f.hear('knapp', f.desk.at, 0.45, 4); }
 }
 
-function unplug(f) { f.radio?.removeFromParent(); f.cord?.removeFromParent(); f.cord?.geometry.dispose(); f.cord?.material.dispose(); f.lock?.dispose(); f.radio = f.cord = f.lock = null; }
+function unplug(f) { f.box?.removeFromParent(); f.box?.geometry.dispose(); f.box = null; f.radio?.removeFromParent(); f.cord?.removeFromParent(); f.cord?.geometry.dispose(); f.cord?.material.dispose(); f.lock?.dispose(); f.radio = f.cord = f.lock = null; }
 
 // En ring går i lås.
 function locks(f, i, more = 1) {
@@ -167,13 +176,13 @@ const SHOTS = [
     if (f.at(2.3)) f.think('“I’m in.”', 1.2);
   }, end: unplug },
   // Bildet i portalen: to celler et sted dere aldri har vært.
-  { long: 4.8, still: true, go(f) {
+  { long: 4.8, go(f) {
     const { portal } = f;
     f.shows();
     f.stand(portal.x - 0.1, portal.z + 2.7, portal, 0);
     f.raise(f.floor + 0.72);
+    f.moves(0, 0, 0.23);
   }, play(f, t, delta) {
-    glide(f, V(0, 0, -1), delta, 0.08);
     const much = smooth(t, 0.3, 0.9);
     f.tones = { drone: 0.4 };
     if (f.at(0.3)) f.hear('holo', f.portal, 1, 5);
@@ -182,13 +191,17 @@ const SHOTS = [
     f.game.world.tunePortal(1 - 0.3 * much);
     for (const [i, a] of f.apes.entries()) {
       const sway = 0.03 * Math.sin(t * 2.1 + i * 2);
-      a?.pose(delta, { mood: 'sad', roll: sway, hands: { L: a.at(0.13, 0.5 + sway, 0.3), R: a.at(-0.13, 0.46 - sway, 0.3) } });
+      if (!a) continue;
+      // Bo ser bort på henne først, og så ser hun på ham.
+      const other = f.apes[1 - i];
+      if (other && t > (i ? 3 : 2.2)) a.to = other.at(0, 0.7, 0);
+      a.pose(delta, { mood: i ? (t > 3.3 ? 'happy' : 'sad') : t > 2.5 ? 'brave' : 'sad', roll: sway, hands: { L: a.at(0.2, 0.2 + sway, 0.3), R: a.at(-0.2, 0.18 - sway, 0.3) } });
     }
     if (f.at(1.4)) f.hear('sjimp-klynk2', f.portal, 1, 4);
     if (f.at(1.8)) f.think('“Kiki! Bo!\nThey are locked up.”', 2.7);
   }, end(f) { f.bars?.removeFromParent(); f.bars?.geometry.dispose(); f.bars?.material.dispose(); f.bars = null; f.apes = []; } },
   // Over skulderen hans. På skjermen er det fire av Bo. Nå vet du hvorfor det er kopier der dere skal.
-  { long: 7.6, go(f) {
+  { long: 3.7, go(f) {
     const { at } = f.desk;
     hacks(f);
     f.stand(at.x - 0.95, at.z + 0.66, { x: at.x, z: at.z + 0.02 }, -0.12);
@@ -198,35 +211,43 @@ const SHOTS = [
     f.tones = { drone: 0.5, pulse: 1 };
     types(f, t, delta, { mood: 'scared', hands: { L: f.pip?.at(0.2, 0.5, 0.2), R: f.pip?.at(-0.2, 0.5, 0.2) } });
     if (f.at(0.7)) f.think('“They make copies\nof Bo! Look!”', 2.7);
-    if (f.at(4)) f.think('“They want an army.\nHe is the strongest.”', 3);
   }, end: unplug },
+  // Og så ansiktet hans. Først er det ille, og så ser han på deg.
+  portrait({ long: 3.9, far: [1, 0.8], turn: -46, who(f) { hacks(f, BOX); return f.pip; }, beats: [
+    [0, { mood: 'scared', to: (f) => f.desk.at.clone().setY(f.desk.at.y + 1) }],
+    [1.2, { mood: 'sad' }],
+    [2.2, { to: (f) => f.star.at(2, 1.5, 1.6) }],
+    [2.5, { mood: 'brave' }],
+  ], play(f) {
+    f.tones = { drone: 0.5, pulse: 1 };
+  }, end: unplug }),
   // To små aper foran en dør av lys.
-  { long: 4.6, go(f) {
+  { long: 5.4, go(f) {
     const { portal } = f;
     f.pip = f.hero({ x: portal.x - 0.55, z: portal.z + 1.7, heading: Math.PI, who: PIP });
     f.me = f.hero({ x: portal.x + 0.15, z: portal.z + 1.8, heading: Math.PI });
     f.stand(portal.x + 0.5, portal.z + 5.2, portal, 0.03);
     f.raise(f.ground(portal.x, portal.z + 5) + 0.75);
   }, play(f, t, delta) {
-    if (f.at(0.8)) { f.aim(); f.tone.brass(0.9); f.game.sound.once('gjennom'); }
-    f.tones = { drone: 0.6 * smooth(t, 0.8, 2) };
+    if (f.at(0.6)) f.think('“They want an army.\nHe is the strongest.”', 2.2);
+    if (f.at(2.6)) { f.aim(); f.tone.brass(0.9); f.game.sound.once('gjennom'); }
+    f.tones = { drone: 0.6 * smooth(t, 2.6, 3.6) };
     for (const h of [f.pip, f.me]) if (h) { h.to = V(f.portal.x, f.floor + 0.9, f.portal.z); h.pose(delta, { high: 0.012 * Math.sin(t * 2 + h.x), mood: 'brave' }); }
-    if (f.at(2)) f.think('“Come on!\nWe break in!”', 2.2);
+    if (f.at(3.1)) f.think('“Come on!\nWe break in!”', 2.2);
   } },
 ];
 
 // Pip begynner på hackingen, og så går alarmen.
 const START = [
   // Tett på ham ved pulten. Skjermen er det eneste som lyser. Midt i det blir den rød.
-  { long: 4.4, go(f) {
-    const { at } = f.desk;
-    hacks(f);
-    f.stand(at.x - 0.1, at.z + 1.5, { x: at.x - 0.44, z: at.z }, 0);
-    f.raise(at.y + 1);
+  { long: 4.4, lens: 50, go(f) {
+    hacks(f, BOX);
+    if (f.pip) near(f, f.pip, 4.4, { far: [1, 0.84], turn: -46, high: 0.06 });
   }, play(f, t, delta) {
     const caught = t > CAUGHT;
     f.tones = caught ? {} : { drone: 0.7, rise: 0.5 * smooth(t, 1, CAUGHT), pulse: 1.5 };
-    if (caught && f.pip) { f.pip.to = f.gate.clone().setY(f.gate.y + 1.5); f.pip.pose(delta, { mood: 'horror', hands: { L: f.pip.at(0.3, 0.85, 0.2), R: f.pip.at(-0.3, 0.85, 0.2) } }); } else types(f, t, delta);
+    if (caught && f.pip) { f.pip.to = t > CAUGHT + 0.5 ? facing(f, f.pip, f.gate.clone().setY(f.gate.y + 1.5)) : f.desk.at.clone().setY(f.desk.at.y + 1.1); f.pip.pose(delta, { mood: 'horror', hands: { L: f.pip.at(0.34, 0.45, 0.2), R: f.pip.at(-0.34, 0.45, 0.2) } }); } else types(f, t, delta, { mood: t > 1.5 ? 'happy' : 'brave' });
+    f.pip?.chimp.figure.uniforms.uAura.value.set(...(caught ? [0.07, 0.008, 0.004] : [0, 0, 0]));
     f.desk.show(caught ? { title: 'ALARM!', cut: true } : { title: 'HACKING', done: 0.03 * smooth(t, 0.6, CAUGHT) });
     if (f.at(0.6)) f.think('“I can hack this!”', 1.7);
     if (f.at(CAUGHT)) { f.hear('alarm', f.desk.at, 1.1, 6); f.game.shudder?.(0.6, 200); f.tone.still(1.6); f.game.world.door.visible = false; } // portalen slukner, og Pip må få den på igjen
@@ -304,6 +325,7 @@ export class HackFilm extends DeskFilm {
   constructor(game, island, siege, done) {
     super(game, island, START, done);
     Object.assign(this, { siege, gate: V(siege.gate.x, game.bane.groundAt(siege.gate.x, siege.gate.z), siege.gate.z) });
+    if (siege.radio?.visible) this.hid.push(siege.radio); // filmen har sin egen, på den andre siden av pulten
   }
 
   get crew() { return this.siege.crew; }

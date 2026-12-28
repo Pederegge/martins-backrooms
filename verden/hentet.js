@@ -11,7 +11,7 @@ import { chatter } from './venneprat.js';
 const [INSIDE, CUT] = [4.4, 2.7];       // sekunder: den er inne i skipet, og bildet byttes fra nært til vidt
 const [SHUT, LEAVES, LONG] = [2.5, 4.1, 6.2]; // i det vide bildet: strålen slukkes, skipet drar, og filmen er slutt. Musikken går hele veien
 const HEARD = 0.35;                     // lyden av at det drar, kommer litt etter, for det er langt unna
-const [ASIDE, ABOVE] = [12, 5.5];       // så langt unna og så høyt over dekket du ser det fra
+const [ASIDE, ABOVE] = [8, 4];       // så langt unna og så høyt over dekket du ser det fra
 const VAST = { x: 13, z: 19, high: 2.6, up: 0.24 }; // og i det vide bildet, der apen er bitte liten under skipet
 const BIG = 1.7;                        // litt større enn ekte, så man ser hva som skjer
 const smooth = THREE.MathUtils.smoothstep;
@@ -24,10 +24,12 @@ function hoist(f, raid, base, s, delta) {
   if (!me) return y;
   const { spot } = raid;
   me.chimp.root.visible = up < 1;
-  Object.assign(me.chimp, { x: spot.x + 0.25 * Math.sin(s * 1.3), z: spot.y + 0.25 * Math.cos(s * 1.7), heading: 2.4 + 0.9 * s });
-  const w = s * 7;
-  const hand = (side) => me.at(side * (0.42 + 0.1 * Math.sin(w * 0.7 + side)), 0.95 + 0.3 * Math.sin(w + 1.6 * side), 0.25);
-  me.pose(delta, { high: y, roll: 0.35 * Math.sin(s * 2.1), spin: 0.3 * Math.sin(s * 1.4), hands: { L: hand(1), R: hand(-1) }, mood: 'horror' });
+  Object.assign(me.chimp, { x: spot.x + 0.25 * Math.sin(s * 1.3), z: spot.y + 0.25 * Math.cos(s * 1.7), heading: 2.1 + 0.8 * Math.sin(s * 2.6) + 0.35 * s });
+  // Du kaver alt du kan: armene hver sin vei, kroppen kaster på seg, og rykk for å komme løs.
+  const w = s * 13;
+  const jerk = Math.sin(s * 5.2) ** 3;
+  const hand = (side) => me.at(side * (0.36 + 0.2 * Math.cos(w * 0.8 + side)), 0.78 + 0.46 * Math.sin(w + 1.9 * side), 0.18 + 0.3 * Math.cos(w + 1.9 * side));
+  me.pose(delta, { high: y + 0.16 * jerk, roll: 0.55 * Math.sin(s * 4.3) + 0.15 * jerk, spin: 0.55 * Math.sin(s * 3.1), hands: { L: hand(1), R: hand(-1) }, mood: 'horror' });
   return y;
 }
 
@@ -73,7 +75,7 @@ const vanish = (raid, base) => ({ long: LONG, go(f) {
 
 class TakenFilm extends Cuts {
   constructor(raid, base, done) {
-    super(raid.game, [lifted(raid, base), vanish(raid, base)], done, { reel: 'hentet' });
+    super(raid.game, [lifted(raid, base), vanish(raid, base)], done); // vises levende. Opptaket i opptak/hentet.webm er fra før du kavet slik
     this.raid = raid;
   }
 
