@@ -97,6 +97,7 @@ export class Island {
     this.known = { x: 0, z: 0 };
     this.lost = 0;
     this.lamps = LAMPS.map((l) => new Lamp(this.group, ground.at, l));
+    for (const l of this.lamps) l.update(0, { x: 0, y: 0, z: 999 }, { bane, hidden: this.hidden }); // strålene skal peke riktig vei i filmen også
     this.shards = new Shards(this.group, { floor: ground.at, size: 1.8, lasts: 1.8 });
     game.sound.prepare('lampeknus', 'kokos', 'kast');
     this.radar = new Radar(bane.walls, SIGHT);
