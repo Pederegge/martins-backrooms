@@ -100,9 +100,11 @@ export class Race {
 
   // Gongen du står ved, eller ingen.
   get near() {
-    const { head } = this.game;
+    const { head, forward, inVR } = this.game;
     if (head.y < PAD.h0 + 0.2) return null;
-    return RUNS.find(({ gong }) => Math.hypot(head.x - gong.x, head.z - gong.z) < NEAR) ?? null;
+    // På skjerm må du se på den, og kan stå litt lenger unna.
+    const seen = (dx, dz) => (dx * forward.x + dz * forward.z) / (Math.hypot(dx, dz) * Math.hypot(forward.x, forward.z) || 1) > 0.7;
+    return RUNS.find(({ gong }) => Math.hypot(head.x - gong.x, head.z - gong.z) < (inVR ? NEAR : 2.8) && (inVR || seen(gong.x - head.x, gong.z - head.z))) ?? null;
   }
 
   get done() { return Boolean(this.on) && this.passed === this.on.gates.length; }
@@ -226,6 +228,14 @@ export class Race {
     this.show();
   }
 
+  // Veien til den neste ringen, på skjerm. Se skjermsikte.js.
+  get beacon() {
+    const gate = this.on?.gates[this.passed];
+    if (!gate || this.game.inVR || this.game.trip) return null;
+    const at = middle(gate);
+    return { x: at.x, y: at.y + 1.2, z: at.z, name: 'Ring' };
+  }
+
   // Tilbake til den siste ringen, vendt mot den neste.
   back() {
     const { game, chapter, gate } = this;
@@ -235,6 +245,7 @@ export class Race {
     const next = line.find((d) => d.leg === this.passed && !inside(gate, d.at, 0.4))?.at ?? middle(PAD);
     chapter.safe = { x: at.x, z: at.z, h: gate.h0 };
     chapter.fall();
+    if (!game.inVR) game.say('Missed it!\nBack to the last ring.', 2.5);
     if (game.trip) game.trip.target.turn = -Math.atan2(at.x - next.x, at.z - next.z) / (Math.PI / 2);
   }
 

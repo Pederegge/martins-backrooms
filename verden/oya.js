@@ -10,10 +10,10 @@ import { place } from './ruinby.js';
 import { boatModel } from './baat.js';
 import { loadFoam } from './bolger.js';
 import { Sea, boat, wet, wild } from './sjo.js';
-import { ACROSS, buildWalls, spikes, wallsOf } from './leir.js';
+import { ACROSS, buildWalls, spikes, THICK, wallsOf } from './leir.js';
 import { CAGE } from './bur.js';
 import { Fires } from './bakkelys.js';
-import { Things, loadThings, plant } from './uteting.js';
+import { Things, footing, loadThings, plant } from './uteting.js';
 import { Pile, Puffs, cards, falling, grit, gritMany, picture, skyDome, tuftsOfPalm } from './ruinlys.js';
 import { rollB as roll, smooth } from './smaatt.js';
 
@@ -78,15 +78,18 @@ export async function map() {
     ...EDGE.map(([x, z]) => ({ x, z, r: 0.24, top: ground.at(x, z) + 4 })),
     ...CRATES.map(([x, z]) => ({ x, z, r: 0.72, top: ground.at(x, z) + 1.12, stand: true })),
     ...LAMPS.map(({ at: [x, z] }) => ({ x, z, r: 0.45, top: ground.at(x, z) + 6 })),
-    ...ROCKS.map(([x, z, r, h]) => ({ x, z, r, top: ground.at(x, z) + h, stand: true })),
     ...[-1, 1].map((s) => ({ x: (GATEWAY.x + 0.5) * CELL + s * 1.75, z: (GATEWAY.y + 0.5) * CELL - 0.2, r: 0.42, top: 9 })), // stolpene i porten
-    ...[-1.7, -0.6, 0.6, 1.7].map((t) => ({ x: 37.5 + Math.sin(0.35) * t, z: 55 + Math.cos(0.35) * t, r: 0.6, top: ground.at(37.5, 55) + 0.95, stand: true })), // båten på stranden
+    ...[-1.9, -1, 0, 1, 1.9].map((t) => ({ x: 37.5 + Math.sin(0.35) * t, z: 55 + Math.cos(0.35) * t, r: Math.abs(t) > 1.5 ? 0.75 : 0.9, top: ground.at(37.5, 55) + 0.95, stand: true })), // båten på stranden
     ...FIRES.map(([x, z, kind]) => ({ x, z, r: kind === 'baal' ? 0.6 : 0.34, top: ground.at(x, z) + (kind === 'baal' ? 0.5 : 0.95) })),
     ...LANTERNS.map(([x, z]) => ({ x, z, r: 0.12, top: ground.at(x, z) + 1.9 })),
-    ...DRIFT.filter(([kind]) => kind !== 'gren').flatMap(([kind, x, z, turn]) => [-0.9, 0, 0.9].map((t) => ({ x: x + Math.cos(turn) * t, z: z - Math.sin(turn) * t, r: 0.5, top: ground.at(x, z) + 0.7, stand: true }))),
     { x: CONSOLE[0], z: CONSOLE[1], r: 0.3, top: ground.at(...CONSOLE) + 0.95 },
     { x: cx, z: cz, r: CAGE, top: ground.at(cx, cz) + 1.45, stand: true },
   ];
+  // Steinene, drivveden og det som står i husene. Kassene og bålene over tar plassen til det som er stablet der.
+  const set = [];
+  furnish({ add: (name, at, how) => { if (!how.tilt && !how.roll) set.push(...footing(name, at, how, ground.at)); } });
+  const shades = [...trunks, ...ROCKS.map(([x, z, r]) => ({ x, z, r })), ...DRIFT.filter(([kind]) => kind !== 'gren').flatMap(([, x, z, turn]) => [-0.9, 0, 0.9].map((t) => ({ x: x + Math.cos(turn) * t, z: z - Math.sin(turn) * t, r: 0.5 })))]; // det som er mørkt rundt, og der det ikke gror
+  trunks.push(...set.filter((t) => !trunks.some((k) => Math.hypot(k.x - t.x, k.z - t.z) < k.r && k.top > t.top - 0.5)));
   const bane = new Terrain({
     name: 'The island', key: 'oya', wide: WIDE / CELL, long: LONG / CELL, ground: ground.at, open, start: START, trunks,
     walls: wallsOf(ground.at, away, WIDE),
@@ -95,7 +98,9 @@ export async function map() {
   // Piggtråden er vegg mellom rutene, unntatt i åpningene.
   for (const f of FENCES) for (let x = 0; x < WIDE / CELL; x++) if (!f.gaps.some(([a, b]) => x * CELL >= a && x * CELL < b)) bane.shut.add(`h ${x} ${f.z / CELL}`);
   bane.air = 'oy';
+  bane.shades = shades;
   bane.cage = { x: cx, z: cz, heading };
+  bane.wallThick = THICK; // flekkene på murene legges etter dette
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Island(quest);
   return bane;
@@ -162,7 +167,7 @@ async function build(bane, renderer) {
   old.swallow(wreck.root);
   group.add(old.mesh(mats.iron));
   const props = new Things((await things).shapes, { piece: 12 }); // små biter, så det som er langt unna, tegnes grovt
-  const fires = new Fires(group, furnish(props), { wide: WIDE, long: LONG, walls: bane.walls, blocks: bane.trunks, paths: ROUTES });
+  const fires = new Fires(group, furnish(props), { wide: WIDE, long: LONG, walls: bane.walls, blocks: bane.shades, paths: ROUTES });
   group.add(props.meshes(mats.things));
 
   const sea = new Sea(shared.uNoise, { depth: '(length((vP.xz - vec2(32.0, 29.0)) / vec2(27.0, 30.0)) - 0.915) * 7.0', shore: 14 });
@@ -297,7 +302,7 @@ function furnish(props) {
     [['bord', 38.4, 36.9, 0], ['radio', 38.4, 36.9, 0.3, 0.82], ['krakk', 38.5, 36, 0.4], ['seng', 42.8, 34.7, 0], ['kanne', 41.2, 34, 0.6], ['tonne', 43, 37.2, 0]],
     [['seng', 20.2, 26, 0], ['bord', 24.9, 23.6, 0.1], ['botte', 24.9, 23.6, 1, 0.8], ['krakk', 23.8, 23.9, 1], ['duk', 20.2, 23.6, 1.5], ['dekk', 25.6, 26.8, 0.3]],
     [['aggregat', 35.8, 26.6, 0.2], ['kanne', 36.7, 26.8, 0.8], ['kanne', 37.05, 26.7, 1.3], ['seng', 41.8, 23.8, 0], ['krakk', 39.7, 24.6, 0.5], ['krakk', 37.7, 24.5, 2], ['kasse', 41.7, 26.7, 1.5]],
-    [['benk', 20.6, 39.9, 0.3], ['tralle', 31.4, 38.7, 0.2], ['stige', 31.35, 34.4, 1.57], ['tretonne', 33.9, 34.9, 0], ['tretonne', 33.8, 35.7, 1], ['rusttonne', 47.2, 35.2, 0], ['dekk', 47.3, 36.6, 1], ['dekk', 47.35, 36.6, 1.4, 0.17],
+    [['benk', 16.4, 40.3, 1.45], ['tralle', 31.4, 38.7, 0.2], ['stige', 31.35, 34.4, 1.57], ['tretonne', 33.9, 34.9, 0], ['tretonne', 33.8, 35.7, 1], ['rusttonne', 47.2, 35.2, 0], ['dekk', 47.3, 36.6, 1], ['dekk', 47.35, 36.6, 1.4, 0.17],
       ['tretonne', 30.2, 23.8, 0.6], ['kasse', 14.8, 24.6, 0], ['kasse', 14.85, 24.7, 0.1, 0.44], ['duk', 46.6, 23.4, 1.6], ['tonne', 46.5, 24.4, 0], ['vaapenkasse', 26, 14.9, 0], ['tretonne', 38.6, 14.9, 0], ['tretonne', 39.5, 15, 2]],
   ];
   for (const [name, x, z, turn, up] of rooms.flat()) put(name, x, z, { turn, up: up ?? 0, ...(name === 'dekk' ? { tilt: Math.PI / 2, up: (up ?? 0) + 0.12, floor: up ? null : ground.at } : {}), ...(name === 'stige' ? { tilt: 0.16 } : {}) });
@@ -314,7 +319,7 @@ function green(pile, bane) {
     const edge = away(x, z);
     if (edge > 0.9 || Math.hypot(x - 33, z - 13) < 4 || Math.hypot(x - 38, z - 49.5) < 3) continue;
     if (edge < 0.7 && Math.sin(x * 0.4) + Math.sin(z * 0.33 + 1) < 0.35) continue;
-    if (!bane.clearAt(x, z, 0.45) || bane.trunks.some((t) => t.r > 0.3 && Math.hypot(t.x - x, t.z - z) < t.r + 0.2) || onPath(x, z)) continue;
+    if (!bane.clearAt(x, z, 0.45) || bane.shades.some((t) => t.r > 0.3 && Math.hypot(t.x - x, t.z - z) < t.r + 0.2) || onPath(x, z)) continue;
     const kind = edge > 0.76 ? ['kratt', 'busk', 'bregne'][n % 3] : ['gress', 'gress', 'bregne', 'gress'][n % 4];
     const wide = { kratt: 1.7, busk: 1.6, bregne: 1.15, gress: 0.95 }[kind] * (0.75 + 0.5 * roll(i));
     plant(pile, kind, [x, ground.at(x, z) - 0.04, z], wide, i, dim([0.8, 0.95, 0.7], 0.65 + 0.4 * roll(i + 3)));

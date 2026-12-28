@@ -12,6 +12,8 @@ const TAKEN = 1.2;      // sekunder det står igjen etter at det tok en ape
 
 const V = (...a) => new THREE.Vector3(...a);
 
+const HEARS = 12; // sekunder
+
 export class Seeker {
   // id er spilleren som er dette monsteret.
   constructor(chapter, monster, id) {
@@ -100,7 +102,7 @@ export class Seeker {
     const { hunter, chapter } = this;
     const { plan } = chapter;
     // Du har vært her for lenge. Helt på slutten får du være i fred.
-    const stale = !this.smelled && !this.search && chapter.hunt.clock > 8 && hunter.state !== 'jager' ? chapter.hideouts.find((c) => (c !== chapter.nook || chapter.unseen) && c.stay > plan.patience && gap(hunter, c.middle) > FAR) : null;
+    const stale = !this.smelled && !this.search && chapter.hunt.clock > 8 && hunter.state !== 'jager' ? chapter.hideouts.find((c) => (c !== chapter.nook || chapter.unseen) && c.stay > plan.patience * (this.game.inVR ? 1 : 0.5) && gap(hunter, c.middle) > FAR) : null;
     if (stale) {
       this.smelled = this.target = stale;
       stale.stay = 0; // blir det distrahert, får du ny tid
@@ -112,6 +114,7 @@ export class Seeker {
     if (this.search) { this.sniff(delta); return; }
     // Det snuser i lufta før det kommer. Da rekker du å bytte sted.
     if (this.grace > 0) { this.grace -= delta; hunter.goal = null; hunter.stun = 0.12; return; }
+    this.heard(delta);
     if (!this.target && !this.stray) this.choose();
     const goal = this.stray ?? this.target?.front;
     if (!goal) return;
@@ -123,6 +126,16 @@ export class Seeker {
     if (this.stray) { this.choose(); return; }
     this.search = { nook: this.target, time: 0, own: false, breath: 0 };
     this.noise = 0;
+  }
+
+  // På skjerm: løper du rundt i det åpne lenge nok, hører det deg og kommer dit.
+  heard(delta) {
+    const { chapter, game } = this;
+    if (game.inVR || chapter.beast || chapter.unseen || this.smelled) { this.quiet = 0; return; }
+    this.quiet = (this.quiet ?? 0) + delta;
+    if (this.quiet < HEARS) return;
+    this.quiet = 0;
+    this.stray = { x: game.head.x, z: game.head.z };
   }
 
   sniff(delta) {

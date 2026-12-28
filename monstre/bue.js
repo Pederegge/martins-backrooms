@@ -15,6 +15,7 @@ const FAST = [13, 30];   // farten på pila ved lite og fullt trekk, i meter i s
 export const DROP = 3.2;        // hvor fort den faller. Mye mindre enn i virkeligheten, så det er lett å treffe
 const HELP = 0.1;        // så skjevt kan du sikte og fortsatt treffe, i radianer
 const AGAIN = 0.55;      // sekunder før neste pil er lagt på
+const SNAP = 0.4;        // et kort klikk på skjermen trekker så mye før pila går
 const QUICK = 0.7;       // så lenge må du holde knappen inne på skjermen for fullt trekk
 export const BANG = 2.8; // så langt ut sprengningen når
 
@@ -221,7 +222,11 @@ export class Bow {
         if (!pulls) shot = this.loose(targets);
       }
     } else {
-      this.draw = this.holding && !this.wait ? Math.min(1, this.draw + delta / QUICK) : this.holding ? 0 : this.draw;
+      // Et kort klikk er også et skudd: buen trekkes litt av seg selv før den slipper.
+      if (this.holding) this.asked = true;
+      const pulls = this.holding || this.asked;
+      this.draw = pulls && !this.wait ? Math.min(1, this.draw + delta / QUICK) : pulls ? 0 : this.draw;
+      if (this.draw >= SNAP) this.asked = false;
       camera.getWorldQuaternion(q);
       way.set(0, 0, -1).applyQuaternion(q);
       root.position.set(0.17 - 0.08 * this.draw, -0.20 + 0.04 * this.draw, -0.70 - 0.16 * this.draw).applyMatrix4(camera.matrixWorld);
@@ -230,7 +235,7 @@ export class Bow {
       root.updateMatrixWorld(true);
       this.way = way.clone();
       this.speed.copy(way).multiplyScalar(1.5);
-      if (!this.holding && this.draw > 0) { this.eyes = camera.getWorldPosition(new THREE.Vector3()); shot = this.loose(targets); }
+      if (!this.holding && !this.asked && this.draw > 0) { this.eyes = camera.getWorldPosition(new THREE.Vector3()); shot = this.loose(targets); }
     }
     model.pose(this.draw, this.left > 0 && !this.wait, this.left, this.shiver * 0.02 * Math.sin(this.shiver * 60));
     model.glow.color.setRGB(1, 0.28 + 0.3 * this.draw, 0.06 + 0.12 * this.draw);

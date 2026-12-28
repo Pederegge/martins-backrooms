@@ -72,7 +72,7 @@ function materials() {
         float on = 0.55 + 0.45 * smoothstep(-0.2, 0.2, sin(uTime * (0.6 + 2.0 * own) + own * 90.0));
         c += paint * data.r * 2.1 * on * (0.25 + 0.75 * uLevels.x);
         c = mix(c, uFogColour * (0.25 + vLight) * 0.6, fogAmount(far));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vWorld, vLight), 1.0);
         #include <colorspace_fragment>
       }`,
   });

@@ -75,7 +75,7 @@ function material(map) {
         float gloss = pow(max(dot(reflect(-view, n), normalize(vec3(0.15, 1.0, 0.1))), 0.0), 18.0);
         vec3 c = base * vTint * up * side * low + vTint * (0.05 * rim + 0.10 * gloss) * low;
         c = mix(c, uFogColour * vTint * 0.4, fogAmount(distance(vW, cameraPosition)));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vW, vTint * 0.5), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -127,7 +127,7 @@ export class Things {
   // light gir lyset i rommet, som i lys.js. Det kommer først etter at kapittelet er laget.
   constructor(group, bane, light) {
     Object.assign(this, { group, bane, light, list: [], meshes: {}, boxes: {}, fakes: [], dirty: new Set() });
-    bane.furniture = new Furniture([]);
+    bane.furniture = new Furniture(bane.fixed ?? []); // det som hører til huset, er fast også før runden er i gang
     // Du stopper mot de falske også. Ellers var det bare å gå rett gjennom dem og se.
     const { furniture } = bane;
     const push = furniture.push.bind(furniture);

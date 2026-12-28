@@ -3,6 +3,7 @@
 import { GRASS } from './bane.js';
 import { load, play } from './lyd.js';
 import { Pulse, loadPulse } from './puls.js';
+import { later } from './senere.js';
 import { THEMES } from './tema.js';
 import { between } from './smaatt.js';
 
@@ -59,9 +60,9 @@ export class Score {
       carried.heart.out.connect(output);
       this.hearts.set(carried.song, carried.heart);
     }
-    if (this.pulsing) this.heart(this.main);
+    if (this.pulsing) later(() => { if (!this.stopped) this.heart(this.main); });
     if (bane.key === 'romskip') this.heart('flukt'); // klar til du har funnet romjageren
-    else if (bane.things.some((t) => t.type === 'monster')) for (const name of ['puls', ...HUNTS]) load(context, `musikk-${name}`).catch(() => {});
+    else if (bane.things.some((t) => t.type === 'monster')) for (const name of ['puls', ...HUNTS]) later(() => { load(context, `musikk-${name}`).catch(() => {}); });
   }
 
   // Et stykke som spilles i sløyfe. Det startes første gang det trengs.
@@ -212,7 +213,7 @@ export class Score {
       if (!theme && !this.moment && !low && dark && (this.visit -= delta) <= 0) this.shine('rolig', VISIT[0]);
       const kind = this.moment?.kind;
       if (kind === 'jakt') this.since = 0;
-      const { pulse } = this.hearts.get(main);
+      const pulse = this.hearts.get(main)?.pulse;
       this.shining = kind ? 1 : 0;
       const danger = kind === 'jakt' || chasing ? 1 : kind ? 0 : theme?.leaps ? UNSEEN * heat : Math.min(tension, UNSEEN);
       this.beat(delta, kind || low ? main : null, danger, { heat, level: kind ? SHINING[pulse?.step ?? 0] : low });

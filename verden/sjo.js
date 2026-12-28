@@ -18,11 +18,19 @@ export const BEND = 'float bendAt(float x) { float a = (x - uWall.w) / 150.0; re
 
 const smooth = THREE.MathUtils.smoothstep;
 
+// Rett rundt båten er bølgene lave. Da ser du fjellene av vann, men magen din slipper dem.
+// Den lengste bølgen løfter deg opp og ned hvert sjuende sekund, og det er nettopp den takten man blir sjøsyk av. Den dempes derfor mest, og over et større stykke.
+// Tallene er hvor mye som er igjen ved båten, og hvor langt unna i meter den begynner og er oppe i full høyde: den lengste, og så de andre.
+const HEAVE = [0.1, 8, 64];
+const CHOP = [0.2, 5, 24];
+const eased = ([left, from, to]) => `${left.toFixed(2)} + ${(1 - left).toFixed(2)} * smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, off)`;
+export const SOOTHE = `vec2 calmAt(vec2 p, vec4 boat) { if (boat.z <= 0.0) return vec2(1.0); float off = length((p - boat.xy) * vec2(1.0, 0.75)); return vec2(${eased(HEAVE)}, ${eased(CHOP)}); }`;
+
 // some er hvor mange av bølgene som skal være med, regnet fra den lengste.
 export function heightAt(x, z, some, time = air.uTime.value) {
   const b = boat.value;
-  // Rett rundt båten er bølgene lave. Da ser du fjellene av vann, men magen din slipper dem.
-  const calm = b.z ? 0.2 + 0.8 * smooth(Math.hypot(x - b.x, (z - b.y) * 0.75), 5, 24) : 1;
+  const off = Math.hypot(x - b.x, (z - b.y) * 0.75);
+  const calm = [HEAVE, CHOP].map(([left, from, to]) => (b.z ? left + (1 - left) * smooth(off, from, to) : 1));
   return LEVEL + swellHeight(x, z, time, calm, wild.value, some);
 }
 
@@ -54,7 +62,8 @@ const RINGS = `
 export class Sea {
   // depth er hvor dypt det er ved p, i meter, skrevet i GLSL. Der det er grunt, ser du bunnen, og bølgene legger skum langs kanten.
   // shore er hvor dypt det er der bølgene begynner å bli lave inn mot land, så sjøen ikke skyller over hele stranden. 0 er ingen strand.
-  constructor(noise, { depth = '50.0', shore = 0 } = {}) {
+  // ends er z der det ikke er mer sjø. I ruinbyen er det muren, ellers ligger vannet som et tak over den tørre kanalen bak den. 0 er ingen grense.
+  constructor(noise, { depth = '50.0', shore = 0, ends = 0 } = {}) {
     const [rings, sides] = [104, 132];
     const position = [];
     const index = [];
@@ -73,10 +82,10 @@ export class Sea {
       vertexShader: /* glsl */`
         uniform float uTime, uWild; uniform vec4 uBoat; uniform vec2 uAt; varying vec3 vP; varying vec2 vSlope, vFlat; varying vec3 vFoam;
         ${SWELL}
+        ${SOOTHE}
         void main() {
           vec2 p = position.xz + uAt;
-          float calm = uBoat.z > 0.0 ? 0.2 + 0.8 * smoothstep(5.0, 24.0, length((p - uBoat.xy) * vec2(1.0, 0.75))) : 1.0;
-          Swell s = swellAt(p, uTime, calm, length(position.xz), uWild);
+          Swell s = swellAt(p, uTime, calmAt(p, uBoat), length(position.xz), uWild);
           vFlat = p; vSlope = s.slope / max(1.0 - s.fold, 0.3); vFoam = vec3(s.fold, s.trail, s.crest);
           vP = vec3(p.x, ${LEVEL.toFixed(2)}, p.y);
           ${shore ? `float near = 1.0 - smoothstep(0.0, ${shore.toFixed(1)}, ${depth}); s.move *= 1.0 - 0.88 * near; vSlope *= 1.0 - 0.7 * near; vFoam *= 1.0 - near;` : ''}
@@ -91,6 +100,7 @@ export class Sea {
         ${BEND}
         ${RINGS}
         void main() {
+          ${ends ? `if (vP.z > ${ends.toFixed(1)}) discard;` : ''}
           if (uBoat.z > 0.0 && inBoat(vP)) discard;
           float before = 100.0;
           if (uWall.y > 0.0) { before = vP.z - uWall.x - uWall.z - bendAt(vP.x); if (before < -5.0) discard; } // der tar den store bølgen over

@@ -1,6 +1,7 @@
 // Laget reiser sammen: når en av vennene i rommet går inn i en portal i lobbyen, blir de andre i lobbyen med etter en kort nedtelling.
 // Valgene til den som gikk først, gjelder for alle så lenge runden varer. De lagres ikke hos de andre. Den som kommer etterpå, får de samme.
 import { KEYS, chosen } from './duellbaner.js';
+import { crew, crewOf, travel } from './flokk.js';
 import { newSeed } from './froe.js';
 import { ASIDE } from './monsternett.js';
 import { firstVisit, joinIn } from './laaser.js';
@@ -31,7 +32,7 @@ export class Convoy {
   start(mode, portal) {
     const friend = [...this.rounds.values()].find((r) => r.mode === mode);
     this.call = null;
-    this.begin(friend ?? { mode, picks: picksOf(mode), level: level(), ground: ['duell', 'sandbox'].includes(mode) ? chosen(mode) : null, seed: newSeed(), floor: 1 });
+    this.begin(friend ?? { mode, picks: picksOf(mode), level: level(), ground: ['duell', 'sandbox'].includes(mode) ? chosen(mode) : null, seed: newSeed(), floor: 1, crew: crew() });
     if (!friend) this.tell('drar');
     return this.way(portal);
   }
@@ -43,6 +44,7 @@ export class Convoy {
     this.round = round;
     share(round.mode, round.picks);
     shareLevel(round.level);
+    travel(round.crew ?? []);
   }
 
   way(portal) {
@@ -54,8 +56,8 @@ export class Convoy {
   deeper(floor, seed) { if (this.round) this.round = { ...this.round, floor, seed }; }
 
   tell(a) {
-    const { mode, picks, level: l, ground, seed, floor } = this.round;
-    this.room.tell('lag', { a, m: mode, p: picks, l, g: ground, n: seed, e: floor });
+    const { mode, picks, level: l, ground, seed, floor, crew: f = [] } = this.round;
+    this.room.tell('lag', { a, m: mode, p: picks, l, g: ground, n: seed, e: floor, f });
     this.said = JSON.stringify(this.round);
   }
 
@@ -91,7 +93,7 @@ export class Convoy {
     if (d?.a === STREET) { this.together.leaving.set(seat, false); if (!this.home) this.tellOf(seat, 'went to\nthe open lobby.'); if (!room.open && this.home && !firstVisit() && lobbyOpen() && /^[a-z0-9]{12}$/.test(d.t)) this.call = { seat, name: room.nameOf(seat), round: { mode: STREET, place: Object.hasOwn(OPEN_PLACES, d.o) ? d.o : 'lobby', team: d.t, size: whole(d.s, 2, SEATS) ? d.s : 2 }, left: COUNT, said: 0 }; return; }
     if (d?.a === 'jungel') { joinIn(JUNGLE); if (!this.home) this.tellOf(seat, 'went to\nthe jungle.'); else if (!firstVisit()) this.call = { seat, name: room.nameOf(seat), round: { mode: JUNGLE }, left: COUNT, said: 0 }; return; }
     if (!['drar', 'er'].includes(d?.a) || !isMode(d.m) || !isLevel(d.l) || !whole(d.n, 1, 999999) || !whole(d.e, 1, LEVELS_DOWN) || (d.g != null && !KEYS.includes(d.g))) return;
-    const round = { mode: d.m, picks: d.p && typeof d.p === 'object' ? d.p : {}, level: d.l, ground: d.g ?? null, seed: d.n, floor: d.e };
+    const round = { mode: d.m, picks: d.p && typeof d.p === 'object' ? d.p : {}, level: d.l, ground: d.g ?? null, seed: d.n, floor: d.e, crew: crewOf(d.f) };
     this.rounds.set(seat, round);
     if (d.a !== 'drar') return;
     joinIn(round.mode);
@@ -146,6 +148,7 @@ export class Convoy {
       this.round = this.said = null; // går du inn igjen, får de andre vite det på nytt
       share(null);
       shareLevel(null);
+      travel(null);
       room.tell('lag', { a: 'hjem' });
     }
     this.follow();

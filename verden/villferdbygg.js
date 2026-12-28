@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { trunk } from './dagslys.js';
 import { leaf } from './tretopp.js';
-import { Mushrooms, bush, planks } from './villbygg.js';
-import { PIECES, TREES, ground, roll } from './villmark.js';
+import { Mushrooms, bush, planks, pole } from './villbygg.js';
+import { PIECES, TREES, ground, roll, towerRoots } from './villmark.js';
 import { Terrain } from './terreng.js';
 import { CAPS, PLANK, STANDS, TOWER, VINES } from './villferd.js';
 
@@ -19,12 +19,7 @@ function tower(of) {
   const [bark, green, wood] = [of('bark', x, z), of('leaf', x, z), of('wood', x, z)];
   const base = ground.at(x, z);
   trunk(bark, x, z, r, base - 0.5, top, 77, { sides: 14 });
-  for (let i = 0; i < 6; i++) {
-    const a = i * 1.047 + 0.3;
-    const far = r * (1.9 + 0.8 * roll(i + 5));
-    const [ex, ez] = [x + Math.cos(a) * far, z + Math.sin(a) * far];
-    bark.rod([x + Math.cos(a) * r * 0.7, base + r * 1.1, z + Math.sin(a) * r * 0.7], [ex, ground.at(ex, ez) - 0.1, ez], r * 0.32, BARK, 5);
-  }
+  for (const [a, b, thick] of towerRoots()) bark.rod(a, b, thick, BARK, 5);
   // Greiner på vei oppover, og kronen over utkikken. Mot vannet er det åpent.
   for (let k = 0; k < 11; k++) {
     const a = 0.25 + (k * 2.4) % 2.65;           // bare på landsiden
@@ -66,7 +61,7 @@ export function buildFerd(chunks) {
     const h = p.h0;
     for (const z of [p.z0 + 0.1, p.z1 - 0.1]) wood.box([cx, h - 0.22, z], [p.x1 - p.x0, 0.24, 0.2], { tint: DARK });
     for (const x of [p.x0 + 0.1, p.x1 - 0.1]) wood.box([x, h - 0.22, cz], [0.2, 0.24, p.z1 - p.z0], { tint: DARK });
-    if (p.poles) for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) bark.rod([x, ground.at(x, z) - 0.3, z], [x, h - 0.2, z], 0.16, BARK, 7);
+    if (p.poles) for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) pole(bark, [x, ground.at(x, z) - 0.3, z], [x, h - 0.2, z], 0.16, BARK, 7);
     else if (p.nest) {
       const near = nearest(cx, cz);
       for (const x of [p.x0 + 0.3, p.x1 - 0.3]) for (const z of [p.z0 + 0.3, p.z1 - 0.3]) bark.rod([near.x, Math.max(h - 2.4, ground.at(near.x, near.z) + 0.2), near.z], [x, h - 0.25, z], 0.1, BARK, 5);
@@ -89,7 +84,7 @@ export function buildFerd(chunks) {
       bark.rod(a.toArray(), b.toArray(), 0.03, [1.3, 1.1, 0.75], 6);
       for (const p of [a, b]) {
         const low = Math.max(ground.at(p.x, p.z), ...PIECES.filter((q) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1).map((q) => Terrain.heightOf(q, p.x, p.z)));
-        bark.rod([p.x, low - 0.3, p.z], [p.x, p.y + 0.25, p.z], 0.13, BARK, 6);
+        pole(bark, [p.x, low - 0.3, p.z], [p.x, p.y + 0.25, p.z], 0.13, BARK, 6);
       }
       continue;
     }

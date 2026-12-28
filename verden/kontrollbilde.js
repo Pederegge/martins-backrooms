@@ -1,6 +1,7 @@
 // Arket ved siden av pausemenyen: begge kontrollerne og hva hver knapp gjør. På skjerm er det tastene.
 // Bildet er kontrolleren til Quest 3 i ekte form, uten tekst. Teksten skrives her, så den alltid stemmer med knappene i spill.js.
 import * as THREE from 'three';
+import { named } from './handkontroll.js';
 import { canvasTexture } from './kosmos.js';
 
 const [DOTS, TALL] = [1720, 860];
@@ -19,24 +20,38 @@ const KEYS = [
   ['POINTER FINGER', 'Hold on and climb', 'or use what you hold', 750, 370, 'center', [[540, 290], [960, 290]]],
   ['SIDE BUTTON', 'Always holds on', '', 750, 580, 'center', [[466, 412], [1034, 412]]],
 ];
-const TYPED = [['W A S D', 'Walk. Tap W twice to run'], ['ARROWS', 'Look, or use the trackpad'], ['SPACE', 'Jump. Hold at a tree to climb'], ['CLICK', 'Shoot. Hold for a big shot'], ['E', 'Hit, hold and eat'], ['Q', 'Shield'], ['F', 'Use power. G: next power'], ['V', 'Wave, then 1 to 5'], ['C', 'Duck'], ['B', 'Swap ammo. Z: reload'], ['P', 'Pause']];
+const TYPED = [['W A S D', 'Walk. Tap W twice to run'], ['ARROWS', 'Look, or use the trackpad'], ['SPACE', 'Jump. Hold at a tree to climb'], ['CLICK', 'Shoot. Hold for a big shot'], ['E', 'Hit, hold and eat'], ['Q', 'Shield'], ['F', 'Use power'], ['G', 'Next power'], ['R', 'Reload'], ['B', 'Swap ammo'], ['C', 'Duck'], ['X', 'Turn around'], ['V', 'Wave, then 1 to 5'], ['P', 'Pause']];
+
+const PADDED = { 'W A S D': 'Walk. Push it in to run', ARROWS: 'Look', V: 'Wave', 'W W': 'Run' }; // og på håndkontrollen
+
+const MORE = ['ARROWS', 'C', 'X', 'V', 'P']; // disse gjelder overalt, også når linja nederst ikke har plass til dem
+
+// Det som gjelder akkurat her, først, slik det står på linja nederst. rows er den linja.
+function rowsFor(rows) {
+  if (!rows?.length) return TYPED;
+  const list = rows.map(([k, does]) => (k === 'W W' ? [k, 'Run. Or hold SHIFT'] : [k, does]));
+  for (const row of TYPED) if (MORE.includes(row[0]) && !list.some(([k]) => k === row[0] || named(k) === named(row[0]))) list.push(row);
+  return list.slice(0, 14);
+}
 
 let picture = null;
 export const fetchPicture = () => (picture ??= new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = new URL('./bilder/kontrollere.webp', import.meta.url).href; }));
 
 export class KeySheet {
   constructor() {
-    Object.assign(this, canvasTexture(DOTS, TALL));
+    Object.assign(this, canvasTexture(DOTS, TALL), { wide: WIDE });
     this.map.anisotropy = 4;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, (WIDE * TALL) / DOTS), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
     this.mesh.renderOrder = 990;
     this.mesh.frustumCulled = false;
   }
 
-  // Kalles når pausen begynner.
-  show(inVR) {
-    if (this.drawn === inVR) return;
-    this.drawn = inVR;
+  // Kalles når pausen begynner. rows er tastene som gjelder der du er.
+  show(inVR, rows = null) {
+    this.rows = inVR ? null : rowsFor(rows);
+    const now = inVR || `${named('E')} ${this.rows}`; // på skjerm: tastene, eller knappene på håndkontrollen
+    if (this.drawn === now) return;
+    this.drawn = now;
     this.draw(null);
     if (inVR) fetchPicture().then((i) => this.draw(i)).catch(() => { picture = null; this.drawn = null; });
   }
@@ -61,8 +76,10 @@ export class KeySheet {
     pen.stroke();
     pen.textBaseline = 'middle';
     this.write('CONTROLS', DOTS / 2, 72, 64, GOLD, 'center');
-    if (!this.drawn) {
-      TYPED.forEach(([key, does], i) => { const y = 155 + i * 65; this.write(key, 640, y, 46, GOLD, 'right'); this.write(does, 700, y, 46, '#ffffff', 'left'); });
+    const now = this.drawn;
+    if (now !== true) {
+      const step = Math.min(66, 728 / this.rows.length);
+      this.rows.forEach(([key, does], i) => { const y = 142 + i * step; this.write(named(key), 640, y, 40, GOLD, 'right'); this.write((named('E') !== 'E' && PADDED[key]) || does, 700, y, 40, '#ffffff', 'left'); });
       this.map.needsUpdate = true;
       return;
     }

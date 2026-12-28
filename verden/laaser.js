@@ -14,13 +14,13 @@ const GUEST = 'chimps.gjest'; // et skilt i lobbyen lar gjester åpne alt. Det g
 
 const STUCK = 15 * 60;        // sekunder samlet spilletid
 const WRITES = 15;            // og så ofte huskes den
-const FIRST = 'Escape the yellow halls';
+const FIRST = 'Play Story: escape the halls';
 
 // name er det som står i beskjeden, og hint det som står på tavla.
 export const LOCKS = {
   gladiator: { name: 'Gladiator', hint: FIRST, first: true },
   duell: { name: DUEL_NAME, hint: FIRST, first: true },
-  overlev: { name: 'Build to survive', hint: 'Tree house: walls and a roof' },
+  overlev: { name: 'Build to survive', hint: FIRST, first: true },
   kokos: { name: 'Coconut throw', hint: FIRST, first: true },
   ting: { name: 'Be a thing', hint: 'Find the hat in the tall grass' },
   uendelig: { name: 'Endless halls', hint: 'Some yellow walls are fake' },

@@ -46,7 +46,7 @@ export class Standing {
       this.lit.set(id, score > (this.had.get(id) ?? score) ? 1.2 : left);
       this.had.set(id, score);
     }
-    const list = rows.slice(0, MOST);
+    const list = rows.slice(0, this.game.inVR ? MOST : MOST + 1);
     const you = rows.find((r) => r.you);
     if (you && !list.includes(you)) list[MOST - 1] = you; // du er alltid med
     const seen = [time === null ? '' : Math.floor(time), goal, ...list.map((r) => [r.id, r.name, r.score, this.lit.get(r.id) > 0])].join();
@@ -88,6 +88,7 @@ export class Standing {
     }
     const top = rows[0].score;
     const alone = top > 0 && rows.filter((r) => r.score === top).length === 1;
+    const tight = each < 200 && list.some((r) => r.score > 9); // to siffer ved siden av navnet får ikke plass
     for (const r of list) {
       const leads = alone && r.score === top;
       const lit = this.lit.get(r.id) > 0;
@@ -96,9 +97,9 @@ export class Standing {
       pen.beginPath();
       pen.roundRect(x + 12, 20, 7, HIGH - 40, 3);
       pen.fill();
-      if (leads) crown(pen, x + 42, 28, 13, GOLD);
-      write(pen, r.you ? 'YOU' : r.name.toUpperCase(), x + 30, leads ? 70 : 55, 30, r.you ? YOU : PLAIN, { weight: 800, room: each - 100 });
-      write(pen, String(r.score), x + each - 18, 56, 60, leads ? GOLD : PLAIN, { align: 'right', weight: 900 });
+      if (leads) crown(pen, tight ? x + 44 : x + 42, tight ? 74 : 28, 13, GOLD);
+      write(pen, r.you ? 'YOU' : r.name.toUpperCase(), x + 30, tight ? 31 : leads ? 70 : 55, 30, r.you ? YOU : PLAIN, { weight: 800, room: tight ? each - 46 : each - 100 });
+      write(pen, String(r.score), x + each - 18, tight ? 74 : 56, tight ? 48 : 60, leads ? GOLD : PLAIN, { align: 'right', weight: 900 });
       x += each;
     }
     this.map.needsUpdate = true;

@@ -33,6 +33,7 @@ const GROUNDS = {
     shut: [[0, 21, 6, 2], [0, 24, 6, 2], [0, 21, 9, 1], [0, 23, 9, 3], [1, 21, 6, 1], [1, 21, 8, 1], [1, 26, 6, 2]],
     open: [[1, 24, 13], [1, 26, 3], [0, 16, 5], [1, 28, 3], [1, 27, 12]],
     decks: [{ x: 15, y: 8, w: 2, h: 1, high: 1, ramps: [[17, 8, 'v'], [15, 9, 'n']] }, { x: 28, y: 12, w: 1, h: 2, high: 0.8, ramps: [[28, 11, 's'], [29, 13, 'v']] }],
+    square: [[15, 9], [15, 10]], // her går rampen opp, og de skrå veggene sperret den
     rooms: [[20, 15, 11, 7, 3], [16, 11, 1, 8, 3], [17, 18, 3, 1, 3], [18, 13, 2, 1, 3], [18, 14, 1, 4, 3]],
     lofts: [{ rects: [[20, 15, 2, 7], [22, 18, 6, 1], [28, 17, 3, 3]], ramps: [[23, 21, 'v'], [28, 21, 'n']] }],
     start: [24, 2, 2], home: [24, 0, 0], sign: [24, 4],
@@ -87,6 +88,8 @@ const GROUNDS = {
     // Det store huset på bakken har dør på to sider, og de andre også.
     open: [[0, 12, 10], [1, 14, 12], [1, 26, 13], [0, 20, 6]],
     lofts: [{ rects: [[17, 13, 8, 1]], ramps: [], level: 2.66 }, { rects: [[13, 20, 3, 2]], ramps: [[11, 20, 'ø'], [17, 21, 'v']] }],
+    // Stolpene til postkassene og klessnorene står der yard() i eng.js setter dem, og den siste er i den brede døra i det lilla huset. x, z og bredde i meter, og høyden over bakken.
+    posts: [[24.25, 31.1, 0.3, 1.3], [40.25, 19.1, 0.3, 1.3], [50.25, 21.1, 0.3, 1.3], [48.9, 28.25, 0.3, 1.3], [38.9, 48.25, 0.3, 1.3], [55.75, 16.57, 0.12, 2.2], [53.4, 12.27, 0.12, 2.2], [41.01, 38.96, 0.12, 2.2], [45.83, 38.1, 0.12, 2.2], [50.29, 52.95, 0.12, 2.2], [54.71, 50.84, 0.12, 2.2], [52, 28, 0.26, 2.5]],
     start: [15, 15, 1], home: [14, 16, 2], sign: [17, 15],
     boxes: [[9, 7, 0.06, TALL], [12, 6, 0.18, LOW], [16, 5, -0.12, TALL], [18, 9, 0.06, LOW], [18, 12, 0.12, TALL], [22, 10, 0.24, LOW], [24, 12, 0.06, TALL], [22, 14, -0.18, LOW], [25, 5, 0.12, LOW], [27, 10, 0.06, TALL], [20, 16, 0.18, TALL], [12, 16, 0.06, LOW], [9, 12, -0.12, TALL], [24, 16, 0.12, LOW], [20, 4, 0.06, LOW], [16, 13, 0.18, LOW], [8, 19, 0.12, TALL], [7, 23, -0.1, LOW], [17, 20, 0.2, LOW], [18, 19, 0.06, TALL], [24, 19, -0.12, TALL], [27, 22, 0.1, LOW], [10, 24, 0.12, TALL], [16, 25, 0.2, LOW], [25, 25, 0.06, TALL], [21, 25, 0.12, LOW], [13, 24, 0.1, LOW], [12, 19, -0.1, LOW]],
     pickups: { ammo: [[9, 5], [18, 4], [27, 6], [21, 12], [10, 15], [27, 16], [16, 8], [20, 8], [17, 14], [7, 19], [22, 23], [25, 21], [12, 24], [17, 23]], nuts: [[14, 8], [24, 14], [8, 10], [22, 4], [18, 25]], bananas: [[12, 12], [20, 7], [17, 16], [6, 24], [27, 24]], bazooka: [[27, 13]], sword: [[23, 8]], hammer: [[11, 12]], bow: [[21, 13, 1]], spears: [[15, 11]], pines: [[19, 9], [12, 4], [14, 20, 1]], shield: [[25, 10]] },
@@ -211,7 +214,7 @@ function maze(floor = 1) {
 // Det er færre ting her, og det store våpenet kommer i rommet i midten.
 GROUNDS.bunker = {
   ...GROUNDS.betong, name: 'NEW BUNKER', bubble: true, like: 'betong',
-  pickups: { ammo: [[18, 4], [28, 9], [21, 13], [26, 21], [16, 15]], nuts: [[17, 10], [29, 6], [20, 19]], bananas: [[17, 3], [30, 9], [25, 16]], bazooka: [[24, 8]], bow: [[20, 16, 1]], spears: [[27, 4], [16, 17]], pines: [[20, 7], [29, 18, 1]] },
+  pickups: { ammo: [[18, 4], [28, 9], [21, 13], [26, 21], [16, 15]], nuts: [[17, 10], [29, 6], [20, 19]], bananas: [[17, 3], [30, 9], [25, 16]], bazooka: [[24, 8]], bow: [[20, 16, 1]], spears: [[27, 4], [16, 17]], pines: [[20, 7], [29, 18, 1]], gatling: [[24, 19]] },
 };
 export const KEYS = ['bunker', ...Object.keys(GROUNDS).filter((key) => !GROUNDS[key].own && key !== 'bunker')];
 // Banene i en modus. I Sandbox er reglene andre, så der er den vanlige nok.
@@ -355,12 +358,17 @@ export async function build(which, { onward = false } = {}) {
     for (const w of bane.fittings.windows) w.view = 0; // ingen som banker på ruta mens du spiller
   }
   if (key === 'bum') (await import('./stueting.js')).moveIn(bane);
+  if (g.from === 'arena') (await import('./arena.js')).furnishArena(bane);
   const clear = ([x, y]) => ![[0, 0], [-1, 0], [0, -1], [-1, -1]].some(([a, b]) => up.ramped.has(cellIndex(Math.floor(x + 0.01) + a, Math.floor(y + 0.01) + b))) && !up.posts.some((p) => Math.hypot(p.x - x * CELL, p.z - y * CELL) < 0.85);
   const crates = [...g.boxes.filter(clear), ...(g.plugs ?? []).map(([x, y]) => [x + 0.5, y + 0.5, 0, HUGE])].map(([x, y, side, size]) => { const p = { x: x * CELL, z: y * CELL }; const low = stage(p.x, p.z); return { ...p, turn: side, deep: size.wide, wide: size.wide, tall: size.high, low, high: low + size.high }; });
   const fences = [...decks.flatMap(rails), ...(land?.fences ?? []), ...up.fences];
   // Det som sto der fra før, er målt fra gulvet. Her trengs høyden slik den er på banen.
   const old = (bane.furniture?.boxes ?? []).map((b) => ({ ...b, high: b.high + stage(b.x, b.z) }));
-  bane.furniture = new Levels([...old, ...crates, ...fences, ...up.posts, ...(land ? [...land.walls, ...land.posts] : [])], bane);
+  const posts = (g.posts ?? []).map(([x, z, wide, tall]) => ({ x, z, turn: 0, wide, deep: wide, high: stage(x, z) + tall }));
+  // Husene som heller, er bare vegger og ikke noe inni.
+  const leaning = bane.things.filter((t) => t.type === 'hus' && bane.outdoorsAt(t.x, t.y));
+  if (leaning.length) { const { standing } = await import('./hus.js'); posts.push(...leaning.map((t) => standing(bane, t))); }
+  bane.furniture = new Levels([...old, ...crates, ...posts, ...fences, ...up.posts, ...(land ? [...land.walls, ...land.posts] : [])], bane);
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
   // Alt som ligger eller kommer inn et sted, må ha plass. Står det noe der, flyttes det til den nærmeste ledige ruta.
   const guide = new Paths(bane);

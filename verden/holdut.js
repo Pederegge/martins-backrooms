@@ -17,7 +17,7 @@ const CUT = 3.2;           // så lenge er han satt ut når de når ham
 const RESTS = 6;           // og så lenge etterpå får han være i fred
 const NUTS = [[1.9, -1.7], [2.4, -2.5], [-1.6, -2.1], [-2.3, -1.5], [0.4, -2.9]]; // kokosnøtter rundt pulten
 const PATIENCE = 7;        // så lenge ventes det på at han kommer fram til pulten
-const SAYS = [[0.02, 'Cover me!', 'redd'], [0.34, 'Almost... no. Wait.', 'undring'], [0.6, 'I found something!', 'jubel'], [0.86, 'Nearly in!', 'kom']];
+const SAYS = [[0.02, 'I fixed their old radio!', 'jubel'], [0.34, 'Almost... no. Wait.', 'undring'], [0.6, 'I found something!', 'jubel'], [0.86, 'Nearly in!', 'kom']];
 
 export class Siege {
   // island er kapittelet, line er strekningen med porten de kommer gjennom, og done kalles når han er inne.

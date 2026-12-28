@@ -11,12 +11,17 @@ const STEP = 0.3;            // er føttene så lite under loftet, står du på 
 const OVER = 0.36;           // lavere ting enn dette går man rett over
 const BODY = 1.0;            // så høy er en ape
 const EDGE = 0.16;
+const THIN = 0.2;
+const CRAWL = 1.2;           // er det lavere enn dette fra bakken til loftet, er det tett under. Ellers gikk hodet opp gjennom gulvet
 const ROOF = 0.45;           // så langt over veggene kommer hodet når du hopper på et loft
 const WAYS = { n: [0, -1], ø: [1, 0], s: [0, 1], v: [-1, 0] };
 
 // Møblene, kassene og rekkverket, med hensyn til hvilket nivå du er på. lift er undersiden av det som henger i lufta.
 export class Levels extends Furniture {
   constructor(boxes, bane) { super(boxes); this.bane = bane; }
+
+  // Det som er tynnere enn THIN, løp man tvers gjennom når spillet hakker: et skritt er opptil 0,36 meter.
+  add(boxes) { super.add(boxes.map((b) => ({ ...b, wide: Math.max(THIN, b.wide), deep: Math.max(THIN, b.deep) }))); }
 
   // Er dette i veien for en som står i høyden y?
   static bars(b, y) { return b.high > y + (b.rail ? 0.15 : OVER) && (b.lift ?? -Infinity) < y + BODY; }
@@ -125,6 +130,12 @@ function sides(made, base, walled) {
         if (!meets && !gap(i2, j2)) fences.push({ x: mx, z: mz, turn: 0, wide: dx ? EDGE : CELL + EDGE, deep: dy ? EDGE : CELL + EDGE, low: l.high - THICK - 0.04, lift: l.high - THICK - 0.04, high: l.high + RAIL, rail: true });
         for (const s of [-0.5, 0.5]) corners.add(`${x + 0.5 + dx / 2 + dy * s},${y + 0.5 + dy / 2 + dx * s}`);
       }
+    }
+    // Der bakken stiger opp mot loftet, er det kledd igjen under.
+    for (const i of l.cells) for (let n = 0; n < 16; n++) {
+      const [x, z] = [(i % 32 + (n % 4 + 0.5) / 4) * CELL, (Math.floor(i / 32) + (Math.floor(n / 4) + 0.5) / 4) * CELL];
+      const low = base(x, z);
+      if (low > l.high - CRAWL && low < l.high - 0.35) fences.push({ x, z, turn: 0, wide: CELL / 4, deep: CELL / 4, low: low - 0.4, high: l.high - 0.24, back: true });
     }
     // En stolpe i annethvert hjørne holder, og aldri der noen skal gå opp eller inn.
     for (const c of corners) {

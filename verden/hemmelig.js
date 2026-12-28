@@ -62,7 +62,7 @@ export class Height extends Terrain {
   // kill er høyden der fallet er over. roof er så høyt du kan komme.
   constructor({ kill, roof, ...more }) {
     super({ ground: () => kill - 12, climb: true, ...more });
-    Object.assign(this, { kill, roof, leaps: true });
+    Object.assign(this, { kill, roof, leaps: true, plates: [] });
   }
 
   headroomAt(x, z) { return Math.min(this.ceilingAt(x, z), this.roof); }
@@ -76,6 +76,7 @@ export class Height extends Terrain {
       if (h - (eyes - EYE) < 0.45 || eyes < h - (p.thick ?? 50)) continue;
       out.push([p.x0, p.z0, p.x1, p.z0], [p.x1, p.z0, p.x1, p.z1], [p.x1, p.z1, p.x0, p.z1], [p.x0, p.z1, p.x0, p.z0]);
     }
+    for (const w of this.plates) if (eyes > w.low - 0.1 && eyes < w.high + 0.35 && x > Math.min(w[0], w[2]) - 1 && x < Math.max(w[0], w[2]) + 1 && z > Math.min(w[1], w[3]) - 1 && z < Math.max(w[1], w[3]) + 1) out.push(w);
     return out.length ? out.concat(super.wallsAt(x, z, eyes)) : super.wallsAt(x, z, eyes);
   }
 
@@ -128,9 +129,35 @@ export class Height extends Terrain {
   under(x, z, feet) { return this.pieces.find((p) => !p.gone && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && Math.abs(Terrain.heightOf(p, x, z) - feet) < 0.2) ?? null; }
 }
 
+// Tynne ting som stopper hodet uten at man kan stå på dem eller klatre i dem: et brett, eller en stolpe når a og b er nesten samme sted.
+export const plate = ([ax, az], [bx, bz], low, high) => Object.assign([ax, az, bx, bz], { low, high });
+export const pin = (x, z, low, high) => plate([x - 0.03, z], [x + 0.03, z], low, high);
+
+// Et skrått rør, som korte loddrette stykker oppå hverandre.
+export function slant([ax, ay, az], [bx, by, bz], r, parts = 5) {
+  return Array.from({ length: parts }, (_, i) => {
+    const [t, u] = [i / parts, (i + 1) / parts];
+    return { x: ax + (bx - ax) * (t + u) / 2, z: az + (bz - az) * (t + u) / 2, r, low: ay + (by - ay) * t - 0.1, top: ay + (by - ay) * u - 0.4 };
+  });
+}
+
+// Skiltene er like faste som det de henger på.
+function boards(bane, group) {
+  const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
+  group.updateMatrixWorld(true);
+  group.traverse((m) => {
+    if (!m.board) return;
+    const { wide, high } = m.board;
+    m.localToWorld(a.set(-wide / 2, 0, 0));
+    m.localToWorld(b.set(wide / 2, 0, 0));
+    bane.plates?.push(plate([a.x, a.z], [b.x, b.z], (a.y + b.y - high) / 2, (a.y + b.y + high) / 2));
+  });
+}
+
 // Deler alle stedene har: portalene hjem, skyene av støv og lyset. fog er fargen på lufta rundt figurene.
 export async function finish(bane, renderer, group, { mood, fog, sky = true, update = () => {}, ...more }) {
   await loadMaterials(renderer);
+  boards(bane, group);
   for (const t of bane.things.filter((o) => o.type === 'portal')) {
     const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
     group.add(standing([x, bane.topAt(x, z), z], LAMP_COLOURS[t.colour].rgb.map((c, i) => c * [0.42, 0.34, 0.2][i]))); // mot en lys himmel blir den ellers bare hvit
@@ -170,6 +197,7 @@ export function sign(lines, { wide = 1.3, high = 0.7, board = '#7a5230', ink = '
   for (let i = 0; i < 24; i++) if (i < 16 || i > 19) box.attributes.uv.setXY(i, 0.5, 0.01);
   const mesh = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ map, color: new THREE.Color(bright, bright, bright) }));
   mesh.rotation.z = tilt;
+  mesh.board = { wide, high };
   return mesh;
 }
 

@@ -233,7 +233,7 @@ export class City {
     if (pipe.find(hands)) {
       game.sound.once('metall');
       game.shudder(0.7, 110);
-      game.say(game.inVR ? 'Swing it hard!' : 'Press E to swing', 4);
+      game.say(game.inVR ? 'Swing it hard!' : game.clickShoots ? 'Press E to swing' : 'Click to swing', 4);
     }
     this.throwing.busy = pipe.owned && game.inVR ? 'R' : null;
     pipe.carry(delta, hands.R ?? null, game.inVR && !hands.R ? null : camera, Math.sqrt(game.big ?? 1));
@@ -284,6 +284,8 @@ export class City {
     this.boat = boatModel(this.world.mats, this.world.props);
     this.boat.root.position.set(MOORED.x, 0, MOORED.z);
     this.group.add(this.boat.root);
+    this.hull = [-1.7, -1, -0.3, 0.4, 1.1, 1.75].map((t) => ({ x: MOORED.x, z: MOORED.z + t, r: 1.05, top: 1.1 })).concat({ x: MOORED.x, z: MOORED.z + 2.6, r: 0.5, top: 1.5 }); // du svømmer ikke gjennom den
+    this.bane.trunks.push(...this.hull);
     const [x, z] = CANS[Math.floor(Math.random() * CANS.length)];
     this.canAt = new THREE.Vector3(x, base.at(x, z), z);
     this.canMesh = canModel();
@@ -631,6 +633,7 @@ export class City {
     const { game, quest } = this;
     if (game.trip) return;
     this.stage = 'båt';
+    this.bane.trunks = this.bane.trunks.filter((t) => !this.hull.includes(t));
     if (this.dived) { this.dived = false; setMood('by'); }
     this.titan.hide();
     this.throwing.drop();

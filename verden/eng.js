@@ -386,7 +386,7 @@ export function lanterns(bane, light) {
 }
 
 function yard(parts, bane, set, lamps, ground) {
-  const glow = [], halos = [];
+  const glow = [], halos = [], posts = [];
   const worn = (x, z) => THREE.DataUtils.fromHalfFloat(ground.image.data[(Math.floor(z / WIDE * FINE) * FINE + Math.floor(x / WIDE * FINE)) * 4 + 1]);
   const free = (x, z) => bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) && x > 1.5 && z > 1.5 && x < WIDE - 1.5 && z < WIDE - 1.5 && !bane.things.some((t) => !['hus', 'lyd', 'take'].includes(t.type) && Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) < 2);
   for (const [i, l] of lamps.entries()) {
@@ -407,6 +407,7 @@ function yard(parts, bane, set, lamps, ground) {
     box.board(-0.13, 0.92, -0.22, 0.13, 1.15, 0.2, i % 2 ? WHITE : DARK);
     box.board(-0.15, 1.15, -0.24, 0.15, 1.18, 0.23, DARK);
     box.board(0.13, 0.98, 0.06, 0.15, 1.3, 0.09, WHITE);
+    posts.push({ x, z, high: 1.18 });
   }
   // Klesvasken: to stolper, et snor som siger, og tøy som blåser.
   const cloth = [];
@@ -430,6 +431,7 @@ function yard(parts, bane, set, lamps, ground) {
       const post = carpentry(parts, bane, x, z, c.turn, c.top);
       post.board(-0.05, low - 0.3, -0.05, 0.05, 0.1, 0.05, WOOD, { skip: 'b' });
       post.board(-0.04, -0.03, -0.42, 0.04, 0.05, 0.42, WOOD);
+      posts.push({ x, z, high: -low });
     }
     const sag = (a) => -0.16 * (1 - (a / 2.45) ** 2);
     const rope = carpentry(parts, bane, c.x, c.z, c.turn, c.top);
@@ -446,6 +448,11 @@ function yard(parts, bane, set, lamps, ground) {
       sheets.push(g);
       along += wide + 0.12 + 0.3 * roll(k + i + 0.8);
     }
+  }
+  // Stolpene er faste for deg. På banene i duellen er veiene regnet ut fra før, så der står de som før.
+  if (bane.furniture && !bane.duel && !bane.furniture.yard) {
+    bane.furniture.yard = true; // kartet brukes igjen neste gang du er her
+    bane.furniture.add(posts.map((p) => ({ ...p, turn: 0, wide: 0.1, deep: 0.1, slim: true })));
   }
   const out = [];
   if (glow.length) out.push(new THREE.Mesh(mergeGeometries(glow), look.prop(0xffa040, { glow: 1.6 })), look.billboards(halos, set.halo));
@@ -487,7 +494,7 @@ function laundry() {
         vec3 light = uDaylight * vec3(0.1, 0.115, 0.105) * (0.75 + 0.35 * n.y) * mix(vec3(1.0), vec3(0.8, 0.85, 1.0) + vec3(1.5, 1.15, 0.8) * vSun * (front + 0.75 * through), uDay);
         float d = distance(cameraPosition, vWorld);
         c = mix(c * light * 1.3, uFogColour * light * 0.6, fogAmount(d));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vWorld, uDaylight * 0.12), 1.0);
         #include <colorspace_fragment>
       }`,
   });

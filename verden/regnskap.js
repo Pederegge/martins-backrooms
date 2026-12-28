@@ -1,6 +1,7 @@
 // Regnskapet mellom banene: det du fant, tiden, vennene og poengene, linje for linje. Så renner poengene over i summen din, og apen din tar et steg på kartet.
 // Det kommer i mørket når du er på vei mellom to baner, før noe av det nye stedet eller en film vises. A, Enter eller mellomrom gjør tellingen ferdig, og én gang til går videre.
 // Tavla henger stille i rommet foran deg. Den følger ikke hodet, men svinger rolig etter hvis du snur deg bort.
+import { named } from './handkontroll.js';
 import * as THREE from 'three';
 import { APES, homeApe } from '../monstre/valgt.js';
 import { canvasTexture } from './kosmos.js';
@@ -55,7 +56,7 @@ export function linesOf({ from, points, nuggets, done = 0, time }) {
   const lines = [];
   if (places.length) lines.push({ name: 'GOLD NUGGETS', count: places.reduce((n, key) => n + foundIn(key), 0), of: places.reduce((n, key) => n + NUGGETS[key], 0), gives: gold });
   lines.push({ name: 'TIME', count: Math.floor(time), clock: true });
-  lines.push({ name: FOUND[from] ? `YOU FOUND ${FOUND[from].toUpperCase()}!` : 'FRIENDS FOUND', count: friends.length, of: Object.keys(FOUND).length, glad: Boolean(FOUND[from]) });
+  lines.push({ name: FOUND[from] ? `${FOUND[from].toUpperCase()} FOUND! FRIENDS` : 'FRIENDS FOUND', count: friends.length, of: Object.keys(FOUND).length, glad: Boolean(FOUND[from]) });
   if (done > 0) lines.push({ name: 'LEVEL DONE', count: done, plus: true }); // like mye på hver bane, og mer på de høyere gradene
   const rest = points - done - (places.length ? gold : 0);
   if (rest > 0) lines.push({ name: 'BATTLES AND MORE', count: rest, plus: true });
@@ -202,7 +203,7 @@ export class Tally {
     if (time > this.steps + STEP) {
       const pulse = 0.65 + 0.35 * Math.cos((time - this.steps - STEP) * 3);
       pen.globalAlpha = pulse;
-      this.words(this.game.inVR ? 'PRESS A' : 'PRESS ENTER', 70, 962, 38, CREAM);
+      this.words(`PRESS ${this.game.inVR ? 'A' : named('ENTER')}`, 70, 962, 38, CREAM);
       pen.globalAlpha = 1;
     }
     this.map.needsUpdate = true;

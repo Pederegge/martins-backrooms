@@ -7,7 +7,7 @@ import { canvasTexture } from './kosmos.js';
 import { LEVELS, level, rules, setLevel } from './nivaa.js';
 import { EFFORT } from './satser.js';
 
-const MOST = 8;                            // så mange knapper er det plass til
+export const MOST = 8;                            // så mange knapper er det plass til
 export const [TOP, ROW, GAP] = [140, 100, 10]; // punkter
 export const DOTS = 768;
 export const TALL = TOP + MOST * ROW + 30;
@@ -59,7 +59,7 @@ export class MenuBoard {
   }
 
   // De to knappene som er like i begge menyene.
-  extras() { return [{ name: 'DIFFICULTY', about: rules().name, page: 'levels' }, { name: 'SETTINGS', about: 'Music, sounds and more', page: 'settings' }]; }
+  extras() { return [{ name: 'DIFFICULTY', about: rules().name, page: 'levels' }, { name: 'SETTINGS', about: this.game.inVR ? 'Comfort, sounds and more' : 'Music, sounds and more', page: 'settings' }]; }
 
   // Kalles når du har stilt på noe.
   tried() {}
@@ -84,6 +84,7 @@ export class MenuBoard {
 
   lower() {
     this.open = this.mesh.visible = false;
+    this.game.renderer.domElement.style.cursor = '';
     this.mesh.removeFromParent();
     for (const ray of Object.values(this.rays)) { ray.visible = false; ray.removeFromParent(); }
   }
@@ -162,6 +163,7 @@ export class MenuBoard {
     if (i === this.seen) return;
     this.seen = i;
     this.held.pointing = false;
+    if (!this.game.inVR) this.game.renderer.domElement.style.cursor = i >= 0 ? 'pointer' : '';
     this.look(i);
   }
 

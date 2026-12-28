@@ -3,6 +3,7 @@ import { BehindWalls } from './bakvegg.js';
 import * as THREE from 'three';
 import { shared } from './flater.js';
 import { CELL, LAMP_COLOURS, LOBBY, POOL, loadMap } from './bane.js';
+import { Atmosphere } from './stemning.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 import { AFLOAT, Arms, FALLS, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
@@ -25,14 +26,17 @@ import { leapsIn } from './gaainn.js';
 import { Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
+import { hold } from './senere.js';
 import { Comfort } from './komfort.js';
 import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
 import { Breath, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Companion, voiceOf } from './folge.js';
+import { carried } from './ihaanden.js';
 import { Room } from './plass.js';
 import { card } from './metall.js';
-import { onSetting, setting } from './innstillinger.js';
+import { onSetting, setting, turning } from './innstillinger.js';
+import { Pad, worded } from './handkontroll.js';
 import { Typing } from './tastatur.js';
 import { PictureStore } from './bildelager.js';
 
@@ -66,8 +70,14 @@ const JUMPS = 0.16;   // så lenge husker spillet at du trykket på hoppeknappen
 const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
 const STEER = 0.15;           // så mye av styrespaken virker i lufta når du alt er på vei mot en sopp
 const LINGER_HERE = 1.3;      // så lenge må du stå i portalen hjem fra en modus, i sekunder
+const STRIDE = 0.2;           // lengre enn dette flyttes du aldri uten at det sjekkes om noe er i veien, i meter
 const LOWLY = 0.36;           // lavere ting enn dette på gulvet stopper deg ikke, i meter
+const HIGH_WORDS = 0.42;      // og der hjertene står nede, står den over siktet
+const LOW_WORDS = -0.64;       // så langt ned står teksten på skjerm, målt en og en halv meter fram
+const RELOCK = 1400;           // ms fra nettleseren sa nei til å låse musa, til vi spør igjen
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
+const GIVE_UP = 4;            // så mange sekunder kan hvert bilde feile før du sendes til forsiden
+const EMPTY = 3;              // så mange sekunder uten en eneste kontroller før spillet venter på deg
 
 // Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.
 function makeVeil() {
@@ -173,8 +183,10 @@ export class Game {
     this.onLock = () => {};
     this.onEnd = () => {};
     this.onTrouble = () => {}; // et kart lastet ikke
+    this.onBroken = () => {};  // hvert bilde feilet, og spillet måtte stoppe
     this.listen();
-    onSetting(() => this.sound?.tune());
+    this.pad = new Pad(this); // håndkontroll på skjerm
+    onSetting((id) => { this.sound?.tune(); if (id === 'view') this.resize(); });
     loadMaterials(this.renderer).catch(() => {});
   }
 
@@ -185,6 +197,7 @@ export class Game {
     const { clientWidth: w, clientHeight: h } = this.container;
     if (!w || !h) return;
     this.camera.aspect = w / h;
+    this.camera.fov = setting('view');
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   };
@@ -194,6 +207,7 @@ export class Game {
     new ResizeObserver(this.resize).observe(this.container);
     addEventListener('keydown', (e) => {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
+      if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && !this.light && !this.inVR && this.quest?.chapter?.building) this.quest.chapter.hut.nextTab(); return; } // ellers havner man på en knapp på siden, og neste Enter trykker på den
       if ((this.starts ?? this.menu).key(e.code)) { e.preventDefault(); return; }
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       // Tallene er også våpen og kort, så en gest skal ta tasten alene.
@@ -202,9 +216,10 @@ export class Game {
       if (this.seated) { e.preventDefault(); return; }
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat) this.pressUse?.();
+      if (e.code === 'KeyX' && !e.repeat) this.turnRound();
       if (e.code === 'KeyE' && !e.repeat) this.pressSwing?.();
       if (e.code === 'Space' && !e.repeat && !this.light) this.quest?.chapter?.pressJump?.();
-      if (e.code === 'KeyR' && !e.repeat) this.pressFire?.();
+      if (e.code === 'KeyR' && !e.repeat && !this.reloads?.()) this.pressFire?.();
       if (e.code === 'KeyG' && !e.repeat) this.pressNext?.();
       if (!e.repeat) this.press?.(e.code);
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -219,9 +234,9 @@ export class Game {
       if (!this.running || this.inVR) return;
       if (this.starts) { this.starts.click(e); return; }
       const free = document.pointerLockElement !== canvas;
+      if (this.light) { this.menu.click(free ? e : null); return; } // musa låses igjen når menyen går bort
       if (free) this.lock();
-      if (this.light) this.menu.click(free ? e : null);
-      else if (this.quest?.gates?.panel.click(free ? e : null)) return;
+      if (this.quest?.gates?.panel.click(free ? e : null)) return;
       else if (free || this.shot) return; // klikket var et skudd
       else this.pressSwing?.();
     });
@@ -246,22 +261,48 @@ export class Game {
       this.onLock(locked);
     });
     addEventListener('mousemove', (e) => {
-      if (this.running && !this.inVR) this.starts?.hover(e);
+      if (this.running && !this.inVR) (this.starts ?? (this.light && document.pointerLockElement !== canvas ? this.menu : null))?.hover(e);
       if (document.pointerLockElement !== canvas) return;
       // Nettlesere melder av og til et kjempehopp. Det hopper vi over.
       if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
       const pace = 0.0022 * setting('look');
+      const over = setting('invert');
       this.camera.rotation.y -= e.movementX * pace;
-      this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x - e.movementY * pace, -1.45, 1.45);
+      this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x - e.movementY * pace * over, -1.45, 1.45);
     });
+  }
+
+  // X på skjerm: snu deg helt rundt, for det tar mange drag på en styreflate.
+  turnRound() { if (!this.spins && !this.light && !this.seated && !this.scare && !this.stuck && !(this.trip && !this.trip.free)) this.spins = Math.PI; }
+  spinRound(delta) {
+    if (!this.spins) return;
+    const step = Math.min(this.spins, delta * Math.PI / 0.22);
+    this.spins -= step;
+    if (this.spins < 1e-4) this.spins = 0;
+    this.camera.rotation.y -= step;
   }
 
   // Startmenyen, mens den styrer tastene og musa.
   get starts() { return this.quest?.finale?.choices ?? null; }
 
   lock() {
-    if (this.starts && !this.starts.chosen) return; // der er musa fri
-    try { this.renderer.domElement.requestPointerLock()?.catch?.(() => {}); } catch { /* prøv igjen ved neste klikk */ }
+    if (this.inVR || !this.running || this.light || (this.starts && !this.starts.chosen) || this.quest?.opening === 'lek') return; // i startmenyen er musa fri, også like før den kommer
+    const { domElement: canvas } = this.renderer;
+    if (document.pointerLockElement === canvas) return;
+    clearTimeout(this.lockSoon);
+    // Rett etter Esc sier nettleseren nei i litt over ett sekund. Da prøver vi én gang til mens klikket ennå gjelder.
+    const ask = (last) => {
+      const no = () => { if (!last) this.lockSoon = setTimeout(() => { if (this.running && !this.light && !this.starts) ask(true); }, RELOCK); };
+      try { canvas.requestPointerLock()?.catch?.(no); } catch { no(); }
+    };
+    ask(false);
+  }
+
+  // Slipper musa, så den kan brukes i en meny.
+  freeMouse() {
+    if (this.pad?.active) return; // da velger du med kontrolleren
+    clearTimeout(this.lockSoon);
+    if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock();
   }
 
   pressLight() {
@@ -276,6 +317,7 @@ export class Game {
     this.arms.letGo();
     this.world?.setSafe(on);
     this.menu.show(on);
+    if (!this.inVR) if (on) this.freeMouse(); else this.lock();
     this.onLight(on);
   }
 
@@ -287,7 +329,7 @@ export class Game {
       this.meter?.save();
       this.typing.clear();
       this.context?.suspend();
-    } else if (this.running) this.context?.resume();
+    } else if (this.running && !this.handless) this.context?.resume();
     this.arms.letGo();
   }
 
@@ -323,7 +365,7 @@ export class Game {
       if (over) this.resume = null; // turen du fortsatte på, er også ferdig
       this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
-      if (resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
+      if (resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, keeps: new Set(resume.keeps), ...(resume.lives && { lives: resume.lives }) });
       if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;
@@ -333,12 +375,15 @@ export class Game {
     this.screening = new Screening(bane, world, this); // det som står bak vegger, tegnes ikke
     for (const tint of [shared.uShade, shared.uGrade]) tint.value.set(1, 1, 1); // banen setter sin egen fargetone
     world.use();
+    this.atmosphere = new Atmosphere(bane, world, this); // farge, dis og alt det lille som gir stedet stemning
+    this.atmosphere.use();
     this.scene.add(world.group);
     this.walls = null;
     await this.breathe(travelling);
     // Lydsystemet må startes av et klikk, og det er nettopp det som har skjedd når vi kommer hit.
     this.context ??= new AudioContext();
     if (!this.asleep || !travelling) this.context.resume();
+    hold(bane.key === 'martins-kart' && this.quest.starts(travelling?.target)); // musikken og monstrene her er langt unna ennå
     this.sound = new Soundscape(this.context, bane, carried);
     if (carried && !travelling.target.marched) this.sound.shine('stor', LINGER); // marsjen inn i arenaen går bare videre
     if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
@@ -362,7 +407,7 @@ export class Game {
     this.cold = true;
     this.resize();
     this.last = performance.now();
-    if (!travelling) this.renderer.setAnimationLoop(() => this.frame());
+    if (!travelling) this.renderer.setAnimationLoop(() => this.turn());
   }
 
   // Hvor høyt skal gulvet i stua ligge her, så øynene kommer rett over bakken? I dypt vann flyter du med hodet over vannet.
@@ -412,7 +457,9 @@ export class Game {
   close() {
     // På vei til et nytt kart går løkka videre. Startes den på nytt i brillene, går spillet dobbelt og mister hendene.
     if (!this.travelling) this.renderer.setAnimationLoop(null);
-    this.running = false;
+    this.running = this.handless = false;
+    this.empty = 0;
+    this.wellAt = null;
     this.readying?.stop();
     this.readying = null;
     this.slings = null;
@@ -450,8 +497,7 @@ export class Game {
     if (early) early.session = null;
     session.addEventListener('visibilitychange', () => this.setAsleep(session.visibilityState !== 'visible'));
     session.addEventListener('end', () => {
-      this.close();
-      this.resize();
+      try { this.close(); this.resize(); } catch (error) { console.error(error); } // forsiden må komme uansett
       this.onEnd();
     });
     this.entering = true; // bildene før økten er i gang, ses ikke i brillene
@@ -482,7 +528,7 @@ export class Game {
       if (source.handedness === 'left') {
         if (Math.hypot(x, y) > DEAD) move.set(x, y);
       } else if (source.handedness === 'right') {
-        const step = THREE.MathUtils.degToRad(setting('turn')); // hvor mye man snur seg per dytt, eller 0 når det skal gå jevnt
+        const step = THREE.MathUtils.degToRad(turning()); // hvor mye man snur seg per dytt, eller 0 når det skal gå jevnt
         const still = this.light || this.quest?.finale?.flight?.flying;
         this.spun = !step && !still && Math.abs(x) > DEAD ? x : 0;
         if (this.spun) this.turnBody(-this.spun * SPIN * delta);
@@ -657,11 +703,67 @@ export class Game {
 
   // --- Hvert bilde ---
 
+  // En feil i koden skal ikke fryse bildet foran øynene. Rommet tegnes likevel, og går det ikke over, kommer du til forsiden.
+  turn() {
+    const { renderer } = this;
+    const [target, enabled] = [renderer.getRenderTarget(), renderer.xr.enabled];
+    const now = performance.now();
+    try {
+      this.frame();
+      this.wellAt = now;
+    } catch (error) {
+      this.wellAt ??= now;
+      const what = String(error?.stack ?? error);
+      if (!(this.slips ??= new Set()).has(what)) { this.slips.add(what); console.error(error); }
+      if (!this.running) return;
+      if (now - this.wellAt > GIVE_UP * 1000) { this.fall(error); return; }
+      // Feilen kan ha kommet midt i et speil eller et annet lite bilde.
+      renderer.xr.enabled = enabled;
+      renderer.setRenderTarget(target);
+      try { renderer.render(this.scene, this.camera); } catch { /* da står det forrige bildet */ }
+    }
+  }
+
+  // Ut av spillet når det ikke går videre. Turen er lagret, så du fortsetter på den samme banen.
+  fall(error) {
+    this.running = false; // så ingen flere bilder prøver
+    this.wellAt = null;
+    const session = this.inVR ? this.renderer.xr.getSession() : null;
+    if (session) session.end().catch(() => {}).then(() => this.onBroken(error));
+    else {
+      try { this.close(); } catch (more) { console.error(more); }
+      this.onEnd();
+      this.onBroken(error);
+    }
+  }
+
+  // Bak Meta-menyen skal ikke hendene og det de holder ses, for menyen har sine egne.
+  drawEmptyHanded() {
+    const mine = this.inVR ? [this.me?.root, this.disguise?.root, this.bracelet?.root, ...Object.values(this.menu.rays), ...[...carried(this)].map(([, model]) => model)].filter((o) => o?.visible) : [];
+    for (const o of mine) o.visible = false;
+    try { this.renderer.render(this.scene, this.camera); } finally { for (const o of mine) o.visible = true; }
+  }
+
+  // Er begge kontrollerne borte, for eksempel tomme for strøm, venter spillet til en av dem er på igjen. Film og reiser går videre.
+  missHands(delta) {
+    if (!this.inVR) return false;
+    const there = [...this.renderer.xr.getSession()?.inputSources ?? []].some((s) => s.handedness !== 'none');
+    this.empty = there || this.trip || this.quest?.finale ? 0 : (this.empty ?? 0) + delta;
+    if (this.empty > EMPTY && !this.handless) { this.handless = true; this.arms.letGo(); this.context?.suspend(); this.sayPlain('Pick up your controllers.', 1); this.note.material.opacity = 1; }
+    if (there && this.handless) { this.handless = false; if (!this.asleep) this.context?.resume(); }
+    return Boolean(this.handless);
+  }
+
   frame() {
     const now = performance.now();
     const delta = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (this.asleep) {
+      this.meter?.rest();
+      this.drawEmptyHanded();
+      return;
+    }
+    if (!this.readying && this.missHands(delta)) {
       this.meter?.rest();
       this.renderer.render(this.scene, this.camera);
       return;
@@ -684,8 +786,9 @@ export class Game {
     this.touches();
     this.traces.update(delta);
     this.pushGrass();
-    this.comfort.update(delta, this.inVR && !this.light && setting('comfort') ? Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0, 0.6 * Math.abs(this.spun ?? 0))) : 0);
+    this.comfort.update(delta, this, Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0)), this.inVR && !this.light ? setting('comfort') : 0);
     this.world.update(now / 1000, delta, this.head);
+    this.atmosphere.update(delta, this.head);
     this.water.tint(this);
     this.world.arena?.follow(this, delta);
     if (!this.light) this.mist.update(delta, this.head);
@@ -789,10 +892,24 @@ export class Game {
   // Viser en beskjed foran spilleren. \n gir ny linje.
   // who er vennen som sier det mens Mango sitter i buret: 'pip', 'bo' eller 'kiki'.
   say(text, seconds = 3, who = null) {
+    if (!this.inVR) {
+      this.lastSaid = { text: text?.replace?.('Pull out the sword.', 'Stand by the sword\nto pull it out.'), who }; // på skjerm holder det å stå inntil
+      text = worded(this.lastSaid.text);
+    }
     if (!text || this.mate.holds(text, seconds, who)) return;
     this.mate.saying = text;
     if (this.mate.tell(this.notePen, voiceOf(text, this, who))) this.showNote(seconds);
     else this.sayPlain(text, seconds);
+  }
+
+  // Begynte du å bruke håndkontrollen, eller gikk du tilbake til tastene? Da skal beskjeden som står der, vise de rette knappene.
+  reword() {
+    if (!this.inVR) this.quest?.chapter?.relabel?.();
+    if (this.inVR || !this.note.visible || !this.lastSaid?.text) return;
+    const text = worded(this.lastSaid.text);
+    if (text === this.mate.saying) return;
+    this.mate.saying = text;
+    if (this.mate.tell(this.notePen, voiceOf(text, this, this.lastSaid.who))) this.showNote(this.noteLeft); else this.sayPlain(text, this.noteLeft);
   }
 
   // Teksten uten noen som sier den: beskjeder fra selve spillet, og replikker fra andre.
@@ -844,17 +961,18 @@ export class Game {
     this.note.quaternion.copy(now).invert().multiply(this.gaze);
     // Midt i en kamp holder Mango seg til venstre, så monsteret foran deg ikke blir skjult.
     const fights = this.quest?.fight?.state === 'slag';
+    const caption = this.inVR ? this.mate.caption : null;
     const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
     const spot = this.spot ??= new THREE.Vector2(0, -0.28);
-    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? -0.22 : aside?.[1] ?? -0.28)];
+    const usual = this.inVR ? -0.28 : this.quest?.chapter?.gauge || this.quest?.chapter?.plank ? HIGH_WORDS : LOW_WORDS; // på skjerm sikter du midt i bildet, så der står teksten lenger ned
+    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? (this.inVR ? -0.22 : usual) : aside?.[1] ?? usual)];
     let [x, y] = [side, this.inVR && low < 0 ? low * RAISED : low];
-    const free = this.seated || !(fights || aside || this.wordsAt !== undefined || this.mate.caption || this.light);
+    const free = this.seated || !(fights || aside || this.wordsAt !== undefined || caption || this.light);
     if (free) [x, y] = (this.room ??= new Room(this)).choose(delta, [x, y]);
     if (this.note.material.opacity < 0.2 && free) spot.set(x, y);
     else if (free || aside || spot.x) spot.set(THREE.MathUtils.damp(spot.x, x, 9, delta), THREE.MathUtils.damp(spot.y, y, 9, delta)); else spot.set(x, y);
     if (fights || (Math.abs(spot.x - x) < 0.01 && (!free || Math.abs(spot.y - y) < 0.01))) spot.set(x, y);
     // Flyr Mango foran deg mens den snakker, står teksten under den, like langt unna og like stor å lese.
-    const caption = this.mate.caption;
     const deep = this.deep = caption ? THREE.MathUtils.damp(this.deep ?? 1.5, caption[2], 9, delta) : 1.5;
     if (caption) spot.set(THREE.MathUtils.damp(spot.x, caption[0], 14, delta), THREE.MathUtils.damp(spot.y, caption[1], 14, delta));
     this.note.scale.setScalar(deep / 1.5);
@@ -1215,7 +1333,7 @@ export class Game {
   // Portalen hjem fra en modus står ofte rett bak deg når du kommer. Du må bli stående i den litt, så ingen mister runden sin fordi de gikk feil.
   lingers(portal) {
     const { quest } = this;
-    if (quest.chapter?.doorway > 1.5) return true; // i Gun Ape PvP og Sandbox har du alt stått der, se gate() i gullape.js
+    if (quest.chapter?.doorway > (this.inVR ? 1.5 : 4)) return true; // i Gun Ape PvP og Sandbox har du alt stått der, se gate() i gullape.js
     const now = quest.time;
     if (this.doorstep?.portal !== portal || now - this.doorstep.seen > 0.5) {
       this.doorstep = { portal, since: now };
@@ -1250,13 +1368,21 @@ export class Game {
       this.readControllers(move, delta);
       this.byStick = move.lengthSq() > 0;
     } else {
+      this.pad.update();
       const down = (...codes) => codes.some((c) => this.keys.has(c));
       move.set(down('KeyD') - down('KeyA'), down('KeyS') - down('KeyW'));
+      if (this.pad.active && (this.pad.x || this.pad.y)) move.set(this.pad.x, this.pad.y);
       if (move.lengthSq() > 1) move.normalize();
       const turn = this.seated ? 0 : down('ArrowLeft') - down('ArrowRight');
+      if (this.pad.active && !this.seated) {
+        this.camera.rotation.y += this.pad.turn * delta;
+        this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x + this.pad.nod * delta, -1.45, 1.45);
+      }
+      this.spinRound(delta);
       const tilt = this.seated || (this.trip && !this.trip.free) ? 0 : down('ArrowUp') - down('ArrowDown'); // i filmene og cockpiten styrer pilene noe annet
       this.camera.rotation.y += turn * delta * 2 * setting('look');
-      if (tilt) this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x + tilt * delta * 1.3 * setting('look'), -1.45, 1.45);
+      const over = setting('invert');
+      if (tilt) this.camera.rotation.x = THREE.MathUtils.clamp(this.camera.rotation.x + tilt * over * delta * 1.3 * setting('look'), -1.45, 1.45);
       fast = this.typing.running(move.lengthSq() > 0);
     }
 
@@ -1294,7 +1420,7 @@ export class Game {
     const swimming = this.swims = wading > 1;
     const flying = this.flying && !swimming && !this.trip;
     const surface = this.bane.groundAt?.(this.head.x, this.head.z) ?? 0;
-    const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.7 * (this.inVR ? 1.35 : this.me?.strokes?.surge ?? 1) : wading ? 0.6 : 1) * (this.webbed > 0 ? 0.45 : 1) * this.arms.boost * delta;
+    const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.7 * (this.inVR ? 1.35 : this.me?.strokes?.surge ?? 1) : wading ? 0.6 : 1) * (this.webbed > 0 ? 0.45 : 1) * this.arms.boost * (this.quest?.chapter?.burden ?? 1) * delta;
     let dx = still ? 0 : (move.x * Math.cos(heading) + move.y * Math.sin(heading)) * speed;
     let dz = still ? 0 : (move.y * Math.cos(heading) - move.x * Math.sin(heading)) * speed;
 
@@ -1360,8 +1486,9 @@ export class Game {
     }
 
     this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
+    if (!this.inVR && !still && !swung && !swimming && move.y < 0 && this.keys.has('KeyV') && this.climbs()) dx = dz = 0;
     const [fromX, fromZ] = [this.head.x, this.head.z];
-    const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.collide(this.head.x + dx, this.head.z + dz);
+    const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.glide(dx, dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
     // Traff du en vegg, mister du farten inn i den.
     if (Math.abs(fixed.x - this.head.x - dx) > 0.001) this.arms.velocity.x *= 0.2;
@@ -1494,6 +1621,16 @@ export class Game {
   // Det du kan klatre i der du står, på skjerm.
   get climbable() { return trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5) ?? this.holdNear(); }
 
+  // Er du på vei opp en stamme på skjermen? Da holder W deg inntil den, til det er noe å gå ut på foran deg.
+  climbs() {
+    const trunk = this.climbable;
+    if (!trunk || trunk.log) return false;
+    const { x, z } = this.head;
+    const long = Math.hypot(this.forward.x, this.forward.z) || 1;
+    const here = this.baseAt(x, z);
+    return ![0.4, 0.8, 1.2].some((d) => { const base = this.baseAt(x + this.forward.x / long * d, z + this.forward.z / long * d); return base > here + 0.8 && Math.abs(base - this.low) < 0.4; });
+  }
+
   // Holder kroppen over bakken og under taket.
   settle(delta, at, swimming) {
     const bottom = this.baseAt(at.x, at.z);
@@ -1574,6 +1711,14 @@ export class Game {
     }
   }
 
+  // Flytter deg så langt. Henger bildet, eller har du stor fart, deles veien opp, ellers kunne ett langt steg havne på den andre siden av en vegg.
+  glide(dx, dz) {
+    const parts = Math.min(12, Math.ceil(Math.hypot(dx, dz) / STRIDE)) || 1;
+    let at = this.head;
+    for (let i = 0; i < parts; i++) at = this.collide(at.x + dx / parts, at.z + dz / parts);
+    return at;
+  }
+
   // Dytter deg ut av vegger. Hemmelige vegger slipper deg gjennom.
   collide(x, z) {
     const cx = Math.floor(x / CELL);
@@ -1619,6 +1764,7 @@ export class Game {
       for (const [ax, az, bx, bz] of walls) push(ax, az, bx, bz, 0.15 + BODY);
       // Stammer stopper deg til du er oppe over kanten.
       for (const t of this.bane.trunks ?? []) if (!this.bane.above?.(t)) push(t.x, t.z, t.x, t.z, t.r + BODY);
+      for (const { x: mx, z: mz, r } of this.bulky ?? []) push(mx, mz, mx, mz, r); // bossene, på skjerm
       if (this.bane.furniture) ({ x, z } = this.bane.furniture.push(x, z, BODY, LOWLY)); // det lave skritter du over
       for (const t of this.bane.things) {
         // Bordet i lobbyen er to meter langt, med en krakk på hver side.

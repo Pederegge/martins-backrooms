@@ -14,12 +14,12 @@ import { earn } from './laaser.js';
 const LEFT = {
   'martins-kart': [
     { kind: 'scarf', at: 0.1, text: "Bo's scarf!", memory: true },
-    { kind: 'flower', at: 0.48, text: "Another flower!\nKiki came this way." },
+    { kind: 'flower', at: 0.48, text: "Another flower!\nShe leaves us a trail!" },
   ],
   // Lua til Pip ligger i gresset i sola, rett foran der du kommer ut. Brillene ligger på gulvet i et av husene. Etterpå lurer Mango på hvem du snakker med.
   bum: [{ kind: 'acorn', ahead: 2.2, text: "Pip's hat!\nPick it up.", memory: true, big: 1.7, near: 3, glow: 1.6 }, { kind: 'glasses', house: true, text: "Pip's glasses!", memory: true, after: 'Who are you talking to?' }],
   // Blomsten til Kiki ligger i støvet der du kommer ut, se filmen for ruinbyen i mellomfilm.js.
-  ruinbyen: [{ kind: 'flower', ahead: 1.05, text: "Kiki's flower.\nTake it with you!", memory: true, big: 1.5, near: 3, glow: 1.3 }],
+  ruinbyen: [{ kind: 'flower', ahead: 1.05, text: "She leaves flowers for us!\nTake it with you.", memory: true, big: 1.5, near: 3, glow: 1.3 }],
 };
 const BIG = 1.35;   // litt større enn i virkeligheten, så de synes i mørket
 const FOUND = 2.6;  // så nær må du være, i meter
@@ -170,6 +170,7 @@ export class LeftBehind {
     if (far > 2.5 || head.y - p.y > UP || game.trip || game.scare || (game.hunters ?? []).some((h) => h.state === 'jager' && Math.hypot(h.x - head.x, h.z - head.z) < 14)) { trace.stood = 0; return false; }
     if (game.inVR) return Object.values(game.hands()).some((h) => Math.hypot(h.position.x - p.x, h.position.z - p.z) < (trace.touch ?? TOUCH) && h.position.y < p.y + 0.35);
     const seen = (p.x - head.x) * game.forward.x + (p.z - head.z) * game.forward.z > 0.3 * far; // ikke mens du ser en annen vei
+    if (seen && game.keys.has('KeyE')) return true; // E tar den også, uten at du går helt bort
     trace.stood = far < BESIDE && (seen || far < 0.35) ? (trace.stood ?? 0) + delta : 0;
     return trace.stood > PAUSE;
   }

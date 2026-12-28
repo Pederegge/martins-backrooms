@@ -21,6 +21,7 @@ import { Pile, air, grit } from './ruinlys.js';
 import { Slings } from './slenge.js';
 import { gap, shuffled } from './smaatt.js';
 import { Bounce } from './sprett.js';
+import { Race } from './rekordjakt.js';
 import { enter, openList } from './toppliste.js';
 import { MUSHROOMS, wildMap } from './villmark.js';
 import { Nightfall } from './villnatt.js';
@@ -96,6 +97,7 @@ export class Survival extends Secret {
     this.archery = new Archery(this, { horde: this.horde, onHit: (foe, way, full, at) => this.shot(foe, way, full, at) });
     this.cards = new Cards(this.game, this.group);
     this.marks = new Marks(this.group);
+    this.race = new Race(this.game, this.group, KEY, { value: (r) => r.felled ?? 0 });
     this.critters = new Critters(this, { herd: false });
     this.plank = new Plank(this.game, this.group);
     this.bounce = new Bounce(this.game, bane, {
@@ -315,6 +317,7 @@ export class Survival extends Secret {
     this.safe = this.starting;
     this.fall('Knocked out!');
     this.hit = AWAKE;
+    if (!game.inVR) this.horde.peace = AWAKE + 2; // på skjerm rekker du å se deg om før noen går mot deg igjen
     this.bitten(DOWN);
   }
 
@@ -347,6 +350,7 @@ export class Survival extends Secret {
     const push = new THREE.Vector3(way.x, 0, way.z).normalize();
     foe.hurt((1.2 + this.boost.club) * (force > 1.1 ? 1.5 : 1), push, 1.2);
     this.struck(at);
+    this.game.struck?.(foe.life, foe.full);
     this.game.shudder?.(0.9, 90, 'R');
     return true;
   }
@@ -355,6 +359,7 @@ export class Survival extends Secret {
     if (this.boost.fire) foe.burning = this.boost.fire;
     foe.hurt((full ? 2 : 1.2) + this.boost.bow, way, 0.9);
     this.struck(at);
+    this.game.struck?.(foe.life, foe.full);
   }
 
   struck(at) {
@@ -426,7 +431,8 @@ export class Survival extends Secret {
     return this.archery.pull() || this.gathering.click();
   }
 
-  pressFire() { return this.archery.pull(); }
+  // På skjerm er det klikket som også velger kort og drar i spaken.
+  pressFire() { return this.game.inVR ? this.archery.pull() : this.pressSwing(); }
 
   // Et kort ble valgt.
   take(i) {
@@ -476,6 +482,7 @@ export class Survival extends Secret {
     this.night.update(delta);
     this.gathering.update(delta);
     this.marks.update(delta);
+    this.race.race(delta, this.waves > 0 && !game.scare, this.horde.felled, { team: this.net.company });
     this.horde.update(delta);
     this.defence.update(delta);
     this.sway(delta);
@@ -515,6 +522,7 @@ export class Survival extends Secret {
     this.hut.dispose();
     this.gathering.dispose();
     this.marks.dispose();
+    this.race.dispose();
     this.critters.dispose();
     this.plank.dispose();
     giveBack(this.quest);

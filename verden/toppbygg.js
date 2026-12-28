@@ -297,13 +297,14 @@ function stairs() {
 function undersides() {
   const [wood, green] = [new Pile(), new Pile()];
   for (const [n, [x0, x1, z0, z1, h]] of DECKS.entries()) {
-    wood.box([(x0 + x1) / 2, h - 0.2, (z0 + z1) / 2], [x1 - x0, 0.35, z1 - z0], { tint: [0.62, 0.5, 0.36] });
+    wood.box([(x0 + x1) / 2, h - 0.2, (z0 + z1) / 2], [x1 - x0, 0.35, z1 - z0], { tint: [6, 4.6, 3] }); // lyst, for det er undersiden man ser, langt oppe
     if (n === 1) continue;
-    for (let i = 0; i < 9; i++) { const a = i * 0.7; bush(green, [(x0 + x1) / 2 + Math.cos(a) * (x1 - x0) * 0.46, h - 1.4, (z0 + z1) / 2 + Math.sin(a) * (z1 - z0) * 0.46], 3.2, 4, n * 70 + i * 9, 0.85); }
+    for (let i = 0; i < 9; i++) { const a = i * 0.7; bush(green, [(x0 + x1) / 2 + Math.cos(a) * (x1 - x0) * 0.46, h - 1.2, (z0 + z1) / 2 + Math.sin(a) * (z1 - z0) * 0.46], 3.2, 5, n * 70 + i * 9, 0.85); }
+    for (let i = 0; i < 4; i++) bush(green, [x0 + (x1 - x0) * (0.3 + 0.4 * (i % 2)), h - 1, z0 + (z1 - z0) * (0.3 + 0.4 * (i >> 1))], 3, 5, n * 70 + i * 13 + 5, 0.8);
   }
   for (const b of [...BRIDGES, PLANK]) {
     const [p, q] = b.along === 'x' ? [[b.x0, b.h0, (b.z0 + b.z1) / 2], [b.x1, b.h1, (b.z0 + b.z1) / 2]] : [[(b.x0 + b.x1) / 2, b.h0, b.z0], [(b.x0 + b.x1) / 2, b.h1, b.z1]];
-    wood.rod(p, q, 0.5, [0.7, 0.56, 0.4], 4);
+    wood.rod(p, q, 0.5, [1.6, 1.25, 0.85], 4);
   }
   return { wood, green };
 }

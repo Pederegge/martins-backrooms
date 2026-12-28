@@ -1,5 +1,5 @@
 // Veien fra lobbyen og inn i historien. Første gang sitter Mango i bur, og du må slippe den ut, se mangobur.js. Den viser deg til døra.
-// Når kraftfeltet der går av, ser du Kiki bli båret bort, se utdratt.js, og skal etter. Døra skinner, og vennene roper der ute.
+// Når kraftfeltet der går av, ser du Kiki bli båret bort, se utdratt.js, og skal etter. Døra skinner, og Kiki roper der ute.
 // Blir du stående, sier Mango ifra og flyr bort til døra. Rett utenfor ligger blomsten hun hadde i håret, og der forteller Mango hva dere må gjøre.
 // Lyset er borte når du er ute, og kommer ikke igjen når du har funnet noe.
 import * as THREE from 'three';
@@ -7,6 +7,7 @@ import * as look from './flater.js';
 import { tell, telling } from './fortell.js';
 import { MangoCage } from './mangobur.js';
 import { HomeTour, showsHome } from './hjemvisning.js';
+import { askAll } from './flokk.js';
 import { freeMango, wasHome } from './lagret.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
 import { lying } from './pynt.js';
@@ -14,11 +15,11 @@ import { gap } from './smaatt.js';
 import { DraggedOut } from './utdratt.js';
 
 const EVERY = [5, 8];     // sekunder mellom ropene
-const OUT = 4.5;          // så langt utenfor døra roper de, i meter
+const OUT = 4.5;          // så langt utenfor døra roper hun, i meter
 const REMINDS = [14, 34]; // er du fortsatt her etter så lenge, sier Mango det igjen og flyr dit
 const [LIES, ASIDE] = [3.6, 1.15];        // så langt utenfor døra og så langt til siden ligger blomsten, i meter
 const [NEAR, LATER, BIG] = [3.2, 5, 2.3]; // så nær må du være før Mango ser den, så lenge venter han ellers, og så stor er den
-const SEES = 3.6;         // så nær døra er du når du ser henne
+const [SEES, GOES] = [3.6, 1.7]; // så nær døra er du når du ser henne, og når du har spilt historien før og er på vei ut igjen
 const [CORNER, ACROSS] = [[-0.5, -0.6], [0.5, -0.6]]; // der står teksten imens, til siden og ned. På skjerm er klokka til venstre, så der står den til høyre
 const THIN = 0.06;
 const POINTS = 9;         // så lenge venter den der
@@ -52,6 +53,17 @@ export class StartWay {
     this.lobby.pals?.load().catch((error) => { console.error(error); }); // og vennene er her igjen
     for (const o of [this.flower, this.gleam]) o?.removeFromParent();
     Object.assign(this, { flower: null, gleam: null, first: false, home: showsHome() ? new HomeTour(this.quest) : null });
+  }
+
+  // Alle er hjemme, men nå går du inn i historien en gang til. Da må du se at Kiki blir tatt, ellers henter du en som ikke er borte.
+  again() {
+    askAll([]); // vennene blir tatt, og er ikke med deg lenger
+    this.home?.dispose();
+    this.home = null;
+    this.first = true;
+    this.leave();
+    this.flower.visible = this.gleam.visible = this.shine.visible = false;
+    this.thin(true);
   }
 
   // Blomsten hennes, i et svakt, varmt skjær på gulvet.
@@ -91,13 +103,14 @@ export class StartWay {
     if (lobby.where() === 'ute' || quest.carried.size) { this.finish(); return; }
     if (this.cage && !this.cage.opened) return; // Mango har ikke vist deg døra ennå
     if (this.home && !this.home.over) return; // og nå viser den deg det du har åpnet
+    if (!this.first && !this.cage && wasHome() && !quest.finale && !game.trip && gap(game.head, this.door) < GOES) this.again();
     if (this.first && !this.kiki && !this.followed && !game.trip && !quest.finale && gap(game.head, this.door) < SEES) { this.kiki = new DraggedOut(quest); game.beckon = null; game.wordsAside = game.inVR ? CORNER : ACROSS; }
     if (this.flower) this.flower.visible = this.gleam.visible = true;
     this.shine.visible = !this.first || Boolean(this.followed); // lyset ville ha dekket Kiki
     this.time += delta;
     if (this.points > 0 && (this.points -= delta) <= 0) game.beckon = null;
     if (game.seated) return;
-    if (this.time > REMINDS[this.told] && !game.note.visible) { this.told++; this.points = POINTS; game.beckon = this.door; game.say(wasHome() && !this.first ? 'Play the story again?\nOut that door!' : this.followed ? 'They took Kiki!\nOut that door!' : 'Our friends are out there!\nOut that door!', 5); }
+    if (this.time > REMINDS[this.told] && !game.note.visible) { this.told++; this.points = POINTS; game.beckon = this.door; game.say(wasHome() && !this.first ? 'Play the story again?\nOut that door!' : this.followed ? 'They took Kiki!\nOut that door!' : 'Kiki is out there!\nOut that door!', 5); }
     this.wait -= delta;
     if (this.wait > 0 || this.kiki) return;
     this.wait = EVERY[0] + (EVERY[1] - EVERY[0]) * Math.random();

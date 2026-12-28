@@ -499,6 +499,7 @@ export class Headsman {
   paws(hands) {
     const { game, hilt, part } = this;
     if (!['drar', 'stille'].includes(part) || !this.pressed) return null;
+    if (!game.inVR) return null; // på skjerm dekker armen det du skal se
     const { way } = this.aim;
     const thumb = up.clone().applyQuaternion(hilt.quaternion);
     const out = { ...hands };

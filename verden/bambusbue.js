@@ -114,11 +114,21 @@ export class Archery {
       for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') down = Boolean(s.gamepad?.buttons[0]?.pressed || s.gamepad?.buttons[1]?.pressed);
       const targets = this.horde.aims();
       const shot = bow.carry(delta, game.inVR ? { hands, pulls: down, targets } : { camera, targets });
+      if (shot?.at && !game.inVR) this.streak(shot);
       if (shot?.at) game.shudder?.(0.9, 70);
       else if (bow.gripped && before < 0.97 && bow.draw >= 0.97) game.shudder?.(0.9, 45);
-    } else { bow.gripped = bow.holding = false; bow.draw = 0; }
+    } else { bow.gripped = bow.holding = bow.asked = false; bow.draw = 0; }
     this.beat = delta;
     bow.fly(delta, (from, to) => this.meets(from, to));
+  }
+
+  // På skjerm er pila liten og rask, så den får en lys stripe etter seg.
+  streak({ mesh }) {
+    this.tail ??= new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.004, 1.7, 6).rotateX(-Math.PI / 2).translate(0, 0, 0.7), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.55, depthWrite: false }));
+    mesh.scale.setScalar(1.25);
+    const tail = this.tail.clone();
+    tail.frustumCulled = false;
+    mesh.add(tail);
   }
 
   // Det pila treffer på veien fra from til to.

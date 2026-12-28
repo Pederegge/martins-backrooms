@@ -256,6 +256,7 @@ export class Corners {
     if (!d || !(force >= 0 && force <= 1)) return;
     drum(this.game.sound, this.group.localToWorld(mouth.set(d.x, d.y, d.z)).toArray(), d.kind, force);
     if (mine) this.toys.net.struck(i, force);
+    if (!this.game.inVR) this.game.marks?.mark('treff', this.group.localToWorld(mouth.set(d.x, d.y + 0.03, d.z)).clone(), { big: 0.7 }); // slaget synes også
   }
 
   // Maten du holder foran munnen, blir spist, og mikrofonen gjør at du synger. På skjerm er det et klikk.

@@ -34,4 +34,7 @@ CREATE INDEX IF NOT EXISTS dag_poeng ON dag (dag, poeng DESC);
 CREATE TABLE IF NOT EXISTS melding (tid INTEGER NOT NULL, rom TEXT NOT NULL, fra TEXT, mot TEXT NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, n INTEGER NOT NULL, grunn INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS melding_tid ON melding (tid);
 
+-- Feil i spillet, meldt av spillere. Ingenting om hvem. Like meldinger samme dag er én rad. Slettes etter 90 dager.
+CREATE TABLE IF NOT EXISTS feil (dag INTEGER NOT NULL, utgave TEXT NOT NULL, sted TEXT NOT NULL, maskin TEXT NOT NULL, vr INTEGER NOT NULL, hva TEXT NOT NULL, tekst TEXT NOT NULL, antall INTEGER NOT NULL, PRIMARY KEY (dag, utgave, sted, maskin, vr, hva, tekst)) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS gruppe (kode TEXT PRIMARY KEY, laget INTEGER NOT NULL) WITHOUT ROWID;

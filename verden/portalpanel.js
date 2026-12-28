@@ -4,10 +4,12 @@
 import * as THREE from 'three';
 import { keysOf, choose as chooseGround, chosen as chosenGround, goalOf, nameOf as groundName } from './duellbaner.js';
 import { choicesFor, choose, chosen, onChange, paint } from './figurer.js';
+import { NAMES, askAll, crew } from './flokk.js';
 import { canvasTexture } from './kosmos.js';
+import { wasHome } from './lagret.js';
 import { LEVELS, level, livesOf, onLevel, setLevel } from './nivaa.js';
 import { words } from './portalhall.js';
-import { OPTIONS, counts, own, put } from './valg.js';
+import { OPTIONS, counts, own, pick, put } from './valg.js';
 
 const DOTS = 1024;
 const WIDE = 1.36;                      // meter
@@ -20,7 +22,7 @@ const SHOWS = 0.16;                     // sekunder det bruker på å komme
 
 // Det viktigste om hver modus, i noen få ord.
 const ABOUT = {
-  gladiator: 'Beat every wave of monsters', duell: 'Bonk the other apes', overlev: 'Build walls and hold them', kokos: 'Hit as many targets as you can', ting: 'Hide as a thing. Then find them',
+  gladiator: 'How many waves can you beat?', duell: 'Bonk the other apes', overlev: 'Build walls and hold them', kokos: 'Hit as many targets as you can', ting: 'Hide as a thing. Then find them',
   monsteret: 'Catch the apes. Then hide', uendelig: 'Find the stairs in time', bossjakt: 'All the bosses, one by one', sandbox: 'Toys, monsters and no rules',
 };
 
@@ -93,6 +95,9 @@ export class GatePanel {
     return `YOU AND ${names.join(', ')}. ${names.length + 1} OF ${this.gate.mode.seats ?? 4} PLAYERS`;
   }
 
+  // Har du valgt skytebanen?
+  get practice() { return this.gate?.key === 'kokos' && pick('kokos', 'play') === 'range'; }
+
   // Linjene for en modus. step går til den neste eller den forrige.
   lines(key) {
     const { mode } = this.gate;
@@ -103,6 +108,12 @@ export class GatePanel {
       const now = () => figures.find((f) => f.id === (this.who ?? chosen())) ?? figures[0];
       rows.push({ name: 'PLAY AS', face: () => now().id, value: () => now().name, about: () => now().gift, step: (by) => { this.who = cycle(figures, now(), by).id; } });
     }
+    // Vennene dine fra historien. Uten dem er det de tilfeldige apene som er med.
+    if (wasHome() && key !== 'overlev') { // der er det ingen andre aper å bytte ut
+      const teams = [[], [0], [1], [2], [0, 1], [0, 2], [1, 2], [0, 1, 2]];
+      const now = () => teams.find((t) => String(t) === String(crew())) ?? teams[0];
+      rows.push({ name: 'TEAM UP', value: () => now().map((id) => NAMES[id]).join(' + ').toUpperCase() || 'ANYONE', about: () => '', step: (by) => askAll(cycle(teams, now(), by)) });
+    }
     const grade = () => LEVELS.find((l) => l.id === level());
     if (mode?.level !== false) rows.push({ name: 'LEVEL', value: () => grade().name, about: () => grade().about.toUpperCase(), step: (by) => setLevel(cycle(LEVELS, grade(), by).id) });
     if (['duell', 'sandbox'].includes(key)) rows.push({ name: 'MAP', value: () => groundName(chosenGround(key)), about: () => { const goal = key === 'duell' && goalOf(chosenGround(key)); return goal ? `FIRST TO ${goal} WINS` : ''; }, step: (by) => chooseGround(cycle(keysOf(key), chosenGround(key), by)) });
@@ -110,8 +121,9 @@ export class GatePanel {
       const usual = () => (o.level ? livesOf(o.usual) : o.usual);
       const list = () => (typeof o.usual === 'number' ? [...new Set([...o.of, usual()])].sort((a, b) => a - b) : o.of); // ord står i den rekkefølgen de er skrevet
       const now = () => own(key, o.key) ?? usual();
+      const off = () => this.practice && !o.aside; // på skytebanen er det ingen klokke og ingen andre
       rows.push({
-        name: o.name, value: () => (o.say ? o.say(now()) : String(now())), about: () => (now() === usual() ? 'THE USUAL' : ''),
+        name: o.name, value: () => (o.say ? o.say(now()) : String(now())), about: () => (off() ? 'ONLY FOR COCONUTS' : now() === usual() ? 'THE USUAL' : ''),
         step: (by) => { const next = cycle(list(), now(), by); put(key, o.key, next === usual() ? undefined : next); },
       });
     }
@@ -255,8 +267,8 @@ export class GatePanel {
       words(pen, row.value(), middle, about ? mid - 16 : mid, 52, '#ffffff', { align: 'center', weight: 900, room: face ? 330 : 440 });
       if (about) words(pen, about, middle, mid + 29, 27, '#ffc46a', { align: 'center', weight: 700, room: face ? 330 : 440 });
     });
-    const note = this.team() || (key === 'sandbox' ? 'PRESS X INSIDE FOR THE TOY BOX' : counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO HIGH SCORE');
-    words(pen, note, DOTS / 2, TOP + rows.length * this.row + 16, 29, counts(key) ? '#8fa19e' : '#ffc46a', { align: 'center', weight: 700, room: DOTS - 90 });
+    const note = this.team() || (key === 'sandbox' ? 'PRESS X INSIDE FOR THE TOY BOX' : this.practice ? 'JUST PRACTICE. NO SCORE' : counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO POINTS OR HIGH SCORE');
+    words(pen, note, DOTS / 2, TOP + rows.length * this.row + 16, 29, counts(key) && !this.practice ? '#8fa19e' : '#ffc46a', { align: 'center', weight: 700, room: DOTS - 90 });
     const low = high - PLAY + 6;
     plate(40, low, 250, PLAY - 26, 34, at === 'back' ? '#ffd257' : '#33464a');
     words(pen, 'BACK', 165, low + (PLAY - 26) / 2, 50, at === 'back' ? '#11181a' : '#ffffff', { align: 'center' });

@@ -19,6 +19,7 @@ import { BLOCKS as CORNERS, raised } from './kroker.js';
 import { CD, CRATE, CW, FLOOR, Toys } from './leker.js';
 import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
+import { Followers } from './folger.js';
 import { Pals } from './lobbyaper.js';
 import { Portrait } from './bildet.js';
 import { isNew, wasHome } from './lagret.js';
@@ -184,6 +185,7 @@ export class Lobby {
     this.hats = closed ? null : new HatWall(this.game, this.wardrobe.hatPlace);
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
+    if (wasHome()) this.followers = new Followers(this);
     this.sofa = new SofaCorner(this);
     if (!closed) this.shop = new Shop(this.game, this.wall(this.group, WIDE[0], 5.35, Math.PI / 2));
     this.rank = new RankBoard(this.game, this.wall(this.group, WIDE[0], 7.8, Math.PI / 2));
@@ -250,6 +252,8 @@ export class Lobby {
       furniture.lobby = true;
       furniture.add(FITTINGS.map(([, x, z, turn, wide, deep]) => ({ ...at(x + Math.sin(turn) * deep / 2, z), turn: turn + turned, wide, deep, high: 1.4 })));
       furniture.add([{ ...at(CRATE.x, CRATE.z), turn: turned, wide: CW * 2, deep: CD * 2, high: FLOOR }, ...[...BLOCKS, ...CORNERS].map((b) => ({ ...b, ...at(b.x, b.z), turn: turned }))]);
+      // Skapet innerst, se makeFarWall: sidene på det, og dørene som er slått opp.
+      for (const s of [-1, 1]) furniture.add([{ ...at(2 - s * 0.95, DEEP - 0.32), turn: turned, wide: 0.06, deep: 0.6, high: 2.15 }, { ...at(2 - s * 1.115, DEEP - 1.046), turn: turned + Math.PI + s * 1.9, wide: 0.9, deep: 0.06, high: 2.1 }]);
     }
     game.cold = true;
   }
@@ -301,6 +305,14 @@ export class Lobby {
   makePipes(kit) {
     const from = 2.2; // forbi døra
     for (const [x, r, start] of [[WIDE[1] - 0.18, 0.09, 0], [WIDE[1] - 0.4, 0.05, 0], [WIDE[0] + 0.14, 0.07, from]]) kit.add(this.metal, new THREE.CylinderGeometry(r, r, DEEP - start, 10), [x, HEIGHT - 0.16, (DEEP + start) / 2], [Math.PI / 2, 0, 0]);
+  }
+
+  // Den første gangen viser et merke på skjermen hvor historien begynner. Se skjermsikte.js.
+  get beacon() {
+    const { game } = this;
+    if (game.inVR || !firstVisit() || !this.gate || game.mate?.caged || this.gate.worldToLocal(game.head.clone()).z < 0.3) return null; // Mango skal ut av buret først, og ute i gangen trengs det ikke
+    const at = this.gate.getWorldPosition(new THREE.Vector3());
+    return Math.hypot(at.x - game.head.x, at.z - game.head.z) > 1.5 ? { x: at.x, y: at.y + 1.5, z: at.z, name: 'START STORY' } : null;
   }
 
   // Døra til usafe sone er rett til venstre for speilet. Kraftfeltet står i åpningen, og klokka over viser hvor lenge det holder.
@@ -513,7 +525,7 @@ export class Lobby {
       pen.lineWidth = 3;
       pen.strokeRect(50, y - 58, w - 100, 116);
       write(pen, `0${i + 1}`, 80, y + 3, 40, DIM);
-      write(pen, !here ? 'EMPTY' : i ? room.nameOf(seats[i]).toUpperCase() : 'YOU', 170, y + 3, 56, here ? ON : DIM, { weight: 700 });
+      write(pen, !here ? 'EMPTY' : i ? room.nameOf(seats[i]).toUpperCase() : 'YOU', 170, y + 3, 56, here ? ON : DIM, { weight: 700, room: w - 380 });
       if (here) write(pen, 'ALIVE', w - 80, y + 3, 34, ON, { align: 'right' });
     }
     if (seats.length < 4) write(pen, 'WAITING FOR OTHERS', 50, 890, 34, DIM);
@@ -647,6 +659,7 @@ export class Lobby {
     this.tick();
     this.group.visible = game.head.distanceTo(this.position) < FAR;
     this.pals.update(delta);
+    this.followers?.update(delta);
     if (!this.group.visible) return;
     if (!this.figures && ADMIN) this.makeFigures(); // bare admin kommer hit
     this.sofa.update(delta);
@@ -719,6 +732,7 @@ export class Lobby {
     this.portrait?.dispose();
     this.rank.dispose();
     this.pals.dispose();
+    this.followers?.dispose();
     this.toys.dispose();
     this.book?.dispose();
     this.computer.dispose();

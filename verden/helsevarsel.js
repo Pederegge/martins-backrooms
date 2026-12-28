@@ -20,6 +20,7 @@ export class HealthNote extends MenuBoard {
   constructor(game, group) {
     super(game);
     this.up = 0;
+    game.freeMouse();
     this.mesh.scale.setScalar(SIZE);
     this.raise();
     this.mesh.position.set(0, -(0.5 - this.end / 2 / TALL) * HIGH * SIZE, -AWAY); // det som er fylt, skal stå midt i synet

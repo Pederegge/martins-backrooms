@@ -2,5 +2,9 @@
   "name": "sperre",
   "private": true,
   "description": "Prøver hele spillet før noe legges ut",
-  "dependencies": { "iwer": "2.10.0" }
+  "dependencies": {
+    "eslint": "9.39.5",
+    "globals": "16.5.0",
+    "iwer": "2.10.0"
+  }
 }

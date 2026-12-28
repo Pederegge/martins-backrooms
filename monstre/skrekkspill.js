@@ -131,6 +131,7 @@ export class ScareGame extends Game {
     this.shook = now;
     strong *= setting('rumble');
     if (!strong) return;
+    if (!this.inVR) { this.pad?.shake(Math.min(1, strong), milliseconds); return; }
     this.felt ??= {};
     for (const { gamepad, handedness } of this.renderer.xr.getSession?.()?.inputSources ?? []) {
       const hand = handedness === 'left' ? 'L' : 'R';
@@ -169,6 +170,7 @@ export class ScareGame extends Game {
     if (monster === this.visitor) monster.group.visible = true;
     this.lastScare = name;
     for (const c of this.cores) c.mesh.visible = false;
+    this.finesse?.reset();
     this.marks.clear(); // ellers blir merket fra et slag hengende foran ansiktet
     if (this.loose.held) this.loose.drop(this.loose.held);
     const from = (by.snout ?? by.root.position).clone();
@@ -229,7 +231,7 @@ export class ScareGame extends Game {
     if (s.harmless && u > s.harmless) { this.endGlimpse(); return; }
     if (u < BACK) {
       const p = s.path(t, u, s.room);
-      const { gap, up = 0, around = 0, roll = 0, size = 1, rush = 1, dim = 0, floor = null, lift = 0, move = 'Stå', speed = 1, lit = 1 } = p;
+      const { gap: near, up = 0, around = 0, roll = 0, size = 1, rush = 1, dim = 0, floor = null, lift = 0, move = 'Stå', speed = 1, lit = 1 } = p;
       figure.uniforms.uTorch.value = u < 0 ? lit * 1.2 : lit * 3.2;
       figure.uniforms.uUnder.value = 1;
       this.blackness.visible = u >= 0 || Boolean(p.black);
@@ -238,7 +240,9 @@ export class ScareGame extends Game {
       figure.uniforms.uFront.value = u >= 0 || ((floor === null || lift > 0.5) && p.front !== false) ? 1 : 0;
       this.world.setDim(dim);
       root.visible = !p.hidden;
-      root.scale.setScalar((monster.kind.loom ?? monster.kind.size) * size);
+      const big = (monster.kind.loom ?? monster.kind.size) * size;
+      root.scale.setScalar(big);
+      const gap = near + (this.inVR || s.black ? 0 : 0.45 * Math.max(0, big - 1.6)); // på skjerm holdes de største litt unna, så du ser hvem som tar deg
       const angle = Math.atan2(s.dir.x, s.dir.z) + around * Math.PI;
       const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
       root.rotation.set(0, angle + Math.PI, roll * Math.PI);

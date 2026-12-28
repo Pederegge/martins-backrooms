@@ -293,14 +293,15 @@ export class Bazooka {
     this.reload(delta, hands.L);
     const muzzle = root.localToWorld(new THREE.Vector3(0, 0.13, -0.75));
     let goal = null;
+    const eye = game.inVR ? muzzle : game.head; // på skjerm sikter du midt i bildet
     let best = this.help ?? HELP;
     for (const t of this.targets()) {
       if (t.closed) continue; // den holder armene foran
-      const to = t.position.clone().sub(muzzle);
+      const to = t.position.clone().sub(eye);
       const off = Math.max(0, to.angleTo(way) - Math.atan(t.radius / to.length()));
       if (off < best) { best = off; goal = t; }
     }
-    const spot = goal ? goal.position.clone() : muzzle.clone().addScaledVector(way, 30);
+    const spot = goal ? goal.position.clone() : eye.clone().addScaledVector(way, 30);
     this.ring.position.lerp(spot, Math.min(1, delta * 16));
     this.ring.lookAt(game.head);
     this.ring.scale.setScalar(this.ring.position.distanceTo(game.head) * 0.055 * (1 + 0.8 * (this.wait / AGAIN)));

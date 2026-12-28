@@ -4,6 +4,7 @@ import { Builds } from './byggnett.js';
 import { signOf } from './gester.js';
 import { chosenHat } from './hatter.js';
 import { Guest, placeOf } from './gjest.js';
+import { connect } from './flokk.js';
 import { Convoy } from './lagferd.js';
 import { FAMILY } from './familie.js';
 import { handful } from './ihaanden.js';
@@ -38,6 +39,7 @@ export class Together {
     this.voice = new Voice(this);
     this.builds = new Builds(this);
     this.convoy = new Convoy(this);
+    connect(room);
     // Evnen til monsteret du er, synes og høres hos vennene også.
     game.onPower = (kind) => { if (!room.alone) room.tell('evne', kind); };
     room.hear('evne', (kind, seat) => { const sign = signOf(kind); if (sign) this.guests.get(seat)?.gesture(sign); else this.guests.get(seat)?.uses(game, kind); });
