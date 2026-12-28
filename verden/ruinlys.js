@@ -24,7 +24,7 @@ export const air = {
   uSunny: { value: colour(0, 0, 0) }, uSoft: { value: colour(0, 0, 0) }, uWay: { value: colour(0, 1, 0) },
   uThick: { value: 0.01 },
   uBolt: { value: 0 },  // lynet, fra 0 til 1
-  uFront: { value: new THREE.Vector4(0, 0, 0, 0.3) }, // uværet i horisonten: hvor mye, glimtet inni det, retningen til glimtet og hvor høyt det går. Se Front i uvaer.js
+  uSquall: { value: new THREE.Vector4(0, 0, 0, 0.3) }, // uværet i horisonten: hvor mye, glimtet inni det, retningen til glimtet og hvor høyt det går. Se Front i uvaer.js
   uDim: { value: 1 },   // slukker alt, til overganger
   // Lyset fra øynene til titanen: hvor det kommer fra, veien det går, hvor smalt det er (cosinus), og fargen. Svart når det er av.
   uGazeFrom: { value: colour(0, 0, 0) }, uGazeWay: { value: colour(0, -1, 0) }, uGazeTight: { value: 0.9 }, uGaze: { value: colour(0, 0, 0) },
@@ -45,16 +45,16 @@ export function setMood(a, b = a, part = 0) {
 setMood('by');
 
 export const DUSTY = /* glsl */`
-  uniform float uTime, uThick, uBolt, uDim; uniform vec3 uLow, uGlowing, uHigh, uSunny, uSoft, uWay, uGazeFrom, uGazeWay, uGaze; uniform float uGazeTight; uniform vec4 uFront;
+  uniform float uTime, uThick, uBolt, uDim; uniform vec3 uLow, uGlowing, uHigh, uSunny, uSoft, uWay, uGazeFrom, uGazeWay, uGaze; uniform float uGazeTight; uniform vec4 uSquall;
   uniform vec4 uFires[4]; uniform vec3 uFireTint[4], uPlanned; uniform sampler2D uPlan;
   // Veggen av uvær ute over sjøen. y er høyden der skyen måles, og puff er hvor lys den er akkurat her.
   vec3 stormy(vec3 c, vec3 way, float y, float puff) {
-    if (uFront.x <= 0.0) return c;
+    if (uSquall.x <= 0.0) return c;
     float across = dot(way.xz / max(length(way.xz), 0.001), vec2(0.287, -0.958));
-    float wall = uFront.x * smoothstep(0.05, 0.6, across) * smoothstep(uFront.w, uFront.w * 0.55, y);
+    float wall = uSquall.x * smoothstep(0.05, 0.6, across) * smoothstep(uSquall.w, uSquall.w * 0.55, y);
     vec3 dark = mix(vec3(0.03, 0.036, 0.05), vec3(0.15, 0.125, 0.135), puff);
-    float off = atan(way.x, -way.z) - uFront.z;
-    dark += uFront.y * vec3(0.62, 0.74, 1.0) * exp(-off * off * 14.0 - (y - 0.12) * (y - 0.12) * 60.0) * (0.25 + 1.3 * puff);
+    float off = atan(way.x, -way.z) - uSquall.z;
+    dark += uSquall.y * vec3(0.62, 0.74, 1.0) * exp(-off * off * 14.0 - (y - 0.12) * (y - 0.12) * 60.0) * (0.25 + 1.3 * puff);
     return mix(c, dark, wall * 0.96);
   }
   vec3 clearAir(vec3 way) {
@@ -250,7 +250,7 @@ export function skyDome(noise) {
         float turn = atan(d.x, -d.y), far = length(d);
         float ray = texture2D(uNoise, vec2(turn * 0.42 + 0.31, uTime * 0.0016)).r * 0.62 + texture2D(uNoise, vec2(turn * 1.1, 0.4 - uTime * 0.0023)).g * 0.38;
         c += uGlowing * smoothstep(0.38, 0.8, ray) * smoothstep(0.08, 0.42, far) * exp(-far * 2.0) * smoothstep(-0.2, 0.5, dot(w, uWay)) * smoothstep(2.0, 0.6, abs(turn)) * 0.4;
-        if (uFront.x > 0.0 && w.z < 0.3) {
+        if (uSquall.x > 0.0 && w.z < 0.3) {
           // Tårnende skyer med ujevn topp, og regn som henger ned i striper under dem.
           float round_ = atan(w.x, -w.z);
           float big = texture2D(uNoise, vec2(round_ * 0.21 + uTime * 0.0006, 0.3)).r, lump = texture2D(uNoise, vec2(round_ * 0.62 + uTime * 0.0012, w.y * 1.5 - uTime * 0.0016)).g, fine = texture2D(uNoise, vec2(round_ * 1.9, w.y * 4.2 - uTime * 0.003)).r;

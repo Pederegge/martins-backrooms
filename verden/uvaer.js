@@ -129,12 +129,12 @@ export class Front {
       return false;
     });
     bolts.fade(delta, 0.25);
-    air.uFront.value.set(this.much, this.flash ** 1.6, this.way, 0.27 + 0.13 * this.near);
+    air.uSquall.value.set(this.much, this.flash ** 1.6, this.way, 0.27 + 0.13 * this.near);
   }
 
   dispose() {
     this.gone = true;
     this.bolts.dispose();
-    air.uFront.value.set(0, 0, 0, 0.3);
+    air.uSquall.value.set(0, 0, 0, 0.3);
   }
 }
