@@ -8,6 +8,7 @@ const ASLEEP = 0.1;          // og så mye av tavlene
 const [NEAR, FAR] = [0.9, 2.3]; // så nær en ting må du være for at den skal lyse helt, og så langt unna sover den
 const WIDE = 2;              // det som er større enn dette, er selve rommet, og våkner ikke
 const QUIET = 0.22;
+const SCREEN = { power: 0.42, asleep: 0.4 }; // en skjerm er mindre og mørkere enn brillene, så der må det være lysere
 
 export class Dusk {
   constructor(quest) {
@@ -44,14 +45,15 @@ export class Dusk {
     const { game, lobby } = this;
     const { head } = game;
     const inside = lobby.where() === 'lobby';
+    const { power, asleep } = game.inVR ? { power: POWER, asleep: ASLEEP } : SCREEN;
     this.dark += ((inside ? 1 : 0) - this.dark) * Math.min(1, delta * 2.5);
-    if (inside) game.world.setPower?.(1 - (1 - POWER) * this.dark); // ute i gangene styrer uhygge.js lyset
+    if (inside) game.world.setPower?.(1 - (1 - power) * this.dark); // ute i gangene styrer uhygge.js lyset
     this.look -= delta;
     if (this.look < 0) { this.look = 1; this.collect(); }
     for (const item of this.items) {
       const near = ({ x, z }) => Math.max(0, Math.hypot(item.at.x - x, item.at.z - z) - item.wide * 0.6);
       const far = Math.min(near(head), this.shows ? near(this.shows) : Infinity); // det Mango viser deg, våkner også
-      const goal = item.wide > WIDE ? ASLEEP * 2 : ASLEEP + (1 - ASLEEP) * (1 - THREE.MathUtils.smoothstep(far, NEAR, FAR));
+      const goal = item.wide > WIDE ? asleep * 2 : asleep + (1 - asleep) * (1 - THREE.MathUtils.smoothstep(far, NEAR, FAR));
       item.level += (goal - item.level) * Math.min(1, delta * 4);
       item.light.copy(item.was).multiplyScalar(item.level);
     }

@@ -542,6 +542,7 @@ export class BeTheMonster {
     this.time += delta;
     this.fresh = Math.max(0, this.fresh - delta);
     this.roared = Math.max(0, this.roared - delta);
+    if (this.eager && !this.roared) { this.eager = false; this.pressUse(); } // trykket som kom litt for tidlig
     this.lunge = Math.max(0, (this.lunge ?? 0) - delta);
     if (!game.inVR) this.whisper(delta);
     if (this.after && (this.after.left -= delta) <= 0) { game.say(this.after.words, 2.6); this.after = null; if (this.gift) this.gift.left = 2.6; }
@@ -667,7 +668,7 @@ export class BeTheMonster {
     const { game } = this;
     if (this.state !== 'jakt' || !this.beast) return;
     const used = this.spend(0);
-    if (this.roared > 0) { if (!used) game.flat('klikk', 0.5); return; }
+    if (this.roared > 0) { if (!used) { game.flat('klikk', 0.5); this.eager = !game.inVR && this.roared < 1.5; } return; }
     const body = bodyOf(this.mine.kind);
     this.roared = ROAR;
     game.flat('hyl2', 0.75, body.pitch);
@@ -776,6 +777,7 @@ export class BeTheMonster {
       if (game.cast?.powers.hug?.key === b) continue; // den slipper ikke unna, men klemmen skal bli ferdig
       const far = Math.hypot(b.x - head.x, b.z - head.z);
       if (far < 2.4 && b.seen) this.close = true;
+      if (!game.inVR && far < GRASP && ahead(b, far) && b.seen) game.overButton = performance.now(); // prikken blir gul når et klikk når fram
       const touched = hands.some((h) => Math.hypot(h.position.x - b.x, h.position.z - b.z) < HAND && h.position.y < 1.9);
       if ((far < reach || touched || (this.lunge > 0 && far < GRASP && ahead(b, far))) && !this.bane.wallsBetween(head.x, head.z, b.x, b.z)) this.grip(b);
     }

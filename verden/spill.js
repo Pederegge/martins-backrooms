@@ -207,7 +207,7 @@ export class Game {
     new ResizeObserver(this.resize).observe(this.container);
     addEventListener('keydown', (e) => {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
-      if (e.code === 'Tab') { e.preventDefault(); return; } // ellers havner man på en knapp på siden, og neste Enter trykker på den
+      if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && !this.light && !this.inVR && this.quest?.chapter?.building) this.quest.chapter.hut.nextTab(); return; } // ellers havner man på en knapp på siden, og neste Enter trykker på den
       if ((this.starts ?? this.menu).key(e.code)) { e.preventDefault(); return; }
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       // Tallene er også våpen og kort, så en gest skal ta tasten alene.
@@ -1486,6 +1486,7 @@ export class Game {
     }
 
     this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
+    if (!this.inVR && !still && !swung && !swimming && move.y < 0 && this.keys.has('KeyV') && this.climbs()) dx = dz = 0;
     const [fromX, fromZ] = [this.head.x, this.head.z];
     const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.glide(dx, dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
@@ -1620,6 +1621,16 @@ export class Game {
   // Det du kan klatre i der du står, på skjerm.
   get climbable() { return trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5) ?? this.holdNear(); }
 
+  // Er du på vei opp en stamme på skjermen? Da holder W deg inntil den, til det er noe å gå ut på foran deg.
+  climbs() {
+    const trunk = this.climbable;
+    if (!trunk || trunk.log) return false;
+    const { x, z } = this.head;
+    const long = Math.hypot(this.forward.x, this.forward.z) || 1;
+    const here = this.baseAt(x, z);
+    return ![0.4, 0.8, 1.2].some((d) => { const base = this.baseAt(x + this.forward.x / long * d, z + this.forward.z / long * d); return base > here + 0.8 && Math.abs(base - this.low) < 0.4; });
+  }
+
   // Holder kroppen over bakken og under taket.
   settle(delta, at, swimming) {
     const bottom = this.baseAt(at.x, at.z);
@@ -1753,6 +1764,7 @@ export class Game {
       for (const [ax, az, bx, bz] of walls) push(ax, az, bx, bz, 0.15 + BODY);
       // Stammer stopper deg til du er oppe over kanten.
       for (const t of this.bane.trunks ?? []) if (!this.bane.above?.(t)) push(t.x, t.z, t.x, t.z, t.r + BODY);
+      for (const { x: mx, z: mz, r } of this.bulky ?? []) push(mx, mz, mx, mz, r); // bossene, på skjerm
       if (this.bane.furniture) ({ x, z } = this.bane.furniture.push(x, z, BODY, LOWLY)); // det lave skritter du over
       for (const t of this.bane.things) {
         // Bordet i lobbyen er to meter langt, med en krakk på hver side.

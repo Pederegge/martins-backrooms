@@ -46,7 +46,7 @@ export class Standing {
       this.lit.set(id, score > (this.had.get(id) ?? score) ? 1.2 : left);
       this.had.set(id, score);
     }
-    const list = rows.slice(0, MOST);
+    const list = rows.slice(0, this.game.inVR ? MOST : MOST + 1);
     const you = rows.find((r) => r.you);
     if (you && !list.includes(you)) list[MOST - 1] = you; // du er alltid med
     const seen = [time === null ? '' : Math.floor(time), goal, ...list.map((r) => [r.id, r.name, r.score, this.lit.get(r.id) > 0])].join();

@@ -25,7 +25,7 @@ const ROARS = 5;                   // sekunder mellom hvert rop
 const NAMES = { blaa: 'ACE', r3: 'SUNNY', r4: 'MOSS', anime: 'ZIP', baby: 'BEAN', loeve: 'DUKE', natt: 'PIXEL', stjerne: 'NOVA', kiki: 'KIKI', bo: 'BO', pip: 'PIP' };
 
 // Hvor du finner dem som er låst.
-const FOUND = { kiki: 'Finish the story', bo: 'Reach the arena', pip: 'Get off the island' };
+const FOUND = { kiki: 'Story: finish it', bo: 'Story: reach the arena', pip: 'Story: get off the island' };
 const THERE = {
   vanlig: 'The yellow halls', liten: 'Gladiator', stor: 'The yellow halls', sag: 'The yellow halls', kriger: 'The arena', skjold: 'The arena', kryper: 'The spaceship', hornet: 'The spaceship',
   spytter: 'Gladiator', kjempe: 'Gladiator', mutant: 'Gladiator', sagmann: 'Gladiator, wave 6', vakt: 'The island', titan: 'The ruined city', bamsejeger: 'The crooked houses',
@@ -69,7 +69,7 @@ export function met(id) {
   return wasHome() || noted(`venn-${NAMES[id][0]}${NAMES[id].slice(1).toLowerCase()}`) || (id === 'pip' && hasPlace('kopiene')) || (id === 'bo' && hasPlace('arena'));
 }
 export const isFree = (id) => ADMIN || met(id); // admin kan være alle
-export const hintOf = (id) => FOUND[id] ?? THERE[id] ?? 'Boss rush';
+export const hintOf = (id) => FOUND[id] ?? `Meet it: ${THERE[id] ?? 'Boss rush'}`;
 
 const news = []; // de du har møtt siden sist det ble sagt
 

@@ -14,7 +14,7 @@ const GUEST = 'chimps.gjest'; // et skilt i lobbyen lar gjester åpne alt. Det g
 
 const STUCK = 15 * 60;        // sekunder samlet spilletid
 const WRITES = 15;            // og så ofte huskes den
-const FIRST = 'Escape the yellow halls';
+const FIRST = 'Play Story: escape the halls';
 
 // name er det som står i beskjeden, og hint det som står på tavla.
 export const LOCKS = {

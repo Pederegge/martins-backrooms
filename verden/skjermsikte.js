@@ -84,7 +84,7 @@ export class ScreenAim {
   // Merket som viser veien til noe viktig på banen, som bazookaen: { x, y, z, name }. Er det utenfor bildet, står det i kanten.
   point() {
     const { game, mark } = this;
-    const goal = game.quest?.chapter?.beacon;
+    const goal = game.quest?.chapter?.beacon ?? game.quest?.lobby?.beacon;
     if (mark.hidden === Boolean(goal)) mark.hidden = !goal;
     if (!goal) return;
     const p = game.head.clone().set(goal.x, goal.y, goal.z);
@@ -131,7 +131,7 @@ export class ScreenAim {
       look(Math.hypot(x, z), off);
       if (Math.abs(off) > 0.8 && f.act?.player && !f.act.done) behind = { far: Math.hypot(x, z), off };
     }
-    this.dot.classList.toggle('near', (close && Boolean(game.sword?.owned)) || Boolean(game.quest?.dive?.within)); // gult betyr at du når det
+    this.dot.classList.toggle('near', (close && Boolean(game.sword?.owned)) || Boolean(game.quest?.dive?.within) || performance.now() - (game.overButton ?? -1e9) < 150); // gult betyr at du når det
     if (!behind && !seen && next) behind = { ...next, calm: true }; // bare når ingen er i bildet, og aldri der du skal skremmes
     this.arc.hidden = own || !behind;
     this.arc.classList.toggle('calm', Boolean(behind?.calm));

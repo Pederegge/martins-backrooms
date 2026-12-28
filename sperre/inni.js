@@ -14,7 +14,7 @@
       T.game = game; const r = game.renderer;
       T.render = r.render.bind(r);
       T.dry = true;
-      r.render = (...a) => { if (!T.dry) T.render(...a); else if (r.xr.enabled && r.xr.isPresenting && a[1] === game.camera) r.xr.updateCamera(a[1]); };
+      r.render = (...a) => { if (!T.dry || r.getRenderTarget()?.width === 112) T.render(...a); /* bildene i byggeboka, ellers er rutene tomme */ else if (r.xr.enabled && r.xr.isPresenting && a[1] === game.camera) r.xr.updateCamera(a[1]); };
       const lock = game.lock; game.lock = () => {};
       const loop = r.setAnimationLoop.bind(r);
       r.setAnimationLoop = (f) => { if (T.vr) { T.loop = f && (() => T.vr.frame(now)); if (f && !own) { now = real(); own = true; } loop(f); return; } T.loop = f; if (f && !own) { now = real(); own = true; game.last = now; } if (!f) loop(null); };
