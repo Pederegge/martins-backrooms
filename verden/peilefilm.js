@@ -1,4 +1,4 @@
-// Datamaskinen ved portalen på øya, og filmen når Pip er inne i den. Først må du holde vaktene unna mens han hacker, se holdut.js.
+// Datamaskinen ved portalen på øya, filmen når Pip begynner å hacke den, og filmen når han er inne. Først må du holde vaktene unna mens han hacker, se holdut.js.
 // Han låser opp de siste ringene av lys, finner cellene der Bo og Kiki sitter, ser at romvesenene kopierer Bo, og vrir portalen inn dit.
 import * as THREE from 'three';
 import * as look from './flater.js';
@@ -14,6 +14,9 @@ const SMALL = 0.78;
 const BLUE = new THREE.Color(0.35, 0.95, 1);
 const OPEN = new THREE.Color(0.3, 1.5, 0.6);
 const RINGS = [[0.17, 1.9, 2.2], [0.25, -1.4, 0.9], [0.33, 1.1, 2]]; // radius, farten rundt, og når den låses i sitt bilde
+const [CAUGHT, COMING] = [2.7, 1]; // sekunder ut i bildet: da blir skjermen rød, og da kommer vaktene ut av porten
+const RUNS = 2.9;     // meter i sekundet i filmen
+const FAR = { x: 0, y: 0, z: 999 };
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);
 
@@ -86,7 +89,7 @@ function face(pen, x, y) {
   pen.fillStyle = '#7dffa0';
 }
 
-// Tre ringer av lys over pulten, hver med en åpning. Når åpningene står rett over hverandre, er det åpent.
+// Tre ringer av lys foran skjermen, hver med en åpning. Når åpningene står rett over hverandre, er det åpent.
 class Lock {
   constructor(parent, at, eye) {
     this.group = new THREE.Group();
@@ -174,6 +177,7 @@ const SHOTS = [
     const much = smooth(t, 0.3, 0.9);
     f.tones = { drone: 0.4 };
     if (f.at(0.3)) f.hear('holo', f.portal, 1, 5);
+    if (t > 0.3) f.game.world.door.visible = true;
     f.picture(much * (1 - 0.25 * Number(Math.sin(t * 31) > 0.93)));
     f.game.world.tunePortal(1 - 0.3 * much);
     for (const [i, a] of f.apes.entries()) {
@@ -201,7 +205,7 @@ const SHOTS = [
     const { portal } = f;
     f.pip = f.hero({ x: portal.x - 0.55, z: portal.z + 1.7, heading: Math.PI, who: PIP });
     f.me = f.hero({ x: portal.x + 0.15, z: portal.z + 1.8, heading: Math.PI });
-    f.stand(portal.x + 0.5, portal.z + 5.6, portal, 0.03);
+    f.stand(portal.x + 0.5, portal.z + 5.2, portal, 0.03);
     f.raise(f.ground(portal.x, portal.z + 5) + 0.75);
   }, play(f, t, delta) {
     if (f.at(0.8)) { f.aim(); f.tone.brass(0.9); f.game.sound.once('gjennom'); }
@@ -211,26 +215,114 @@ const SHOTS = [
   } },
 ];
 
-export class AimFilm extends Cuts {
-  // portal er midten av portalen på bakken.
-  constructor(game, island, portal, done) {
-    super(game, SHOTS, done, { clear: true });
-    Object.assign(this, { island, portal, desk: island.console, floor: portal.y + 0.42, apes: [] });
+// Pip begynner på hackingen, og så går alarmen.
+const START = [
+  // Tett på ham ved pulten. Skjermen er det eneste som lyser. Midt i det blir den rød.
+  { long: 4.4, go(f) {
+    const { at } = f.desk;
+    hacks(f);
+    f.stand(at.x - 0.1, at.z + 1.5, { x: at.x - 0.44, z: at.z }, 0);
+    f.raise(at.y + 1);
+  }, play(f, t, delta) {
+    const caught = t > CAUGHT;
+    f.tones = caught ? {} : { drone: 0.7, rise: 0.5 * smooth(t, 1, CAUGHT), pulse: 1.5 };
+    if (caught && f.pip) { f.pip.to = f.gate.clone().setY(f.gate.y + 1.5); f.pip.pose(delta, { mood: 'horror', hands: { L: f.pip.at(0.3, 0.85, 0.2), R: f.pip.at(-0.3, 0.85, 0.2) } }); } else types(f, t, delta);
+    f.desk.show(caught ? { title: 'ALARM!', cut: true } : { title: 'HACKING', done: 0.03 * smooth(t, 0.6, CAUGHT) });
+    if (f.at(0.6)) f.think('“I can hack this!”', 1.7);
+    if (f.at(CAUGHT)) { f.hear('alarm', f.desk.at, 1.1, 6); f.game.shudder?.(0.6, 200); f.tone.still(1.6); f.game.world.door.visible = false; } // portalen slukner, og Pip må få den på igjen
+  }, end: unplug },
+  // Porten langt der borte. Først er det helt stille. Så kommer de ut, én etter én, rett mot deg.
+  { long: 4.6, still: true, go(f) {
+    const { gate, game: { bane } } = f;
+    f.stand(gate.x + 0.2, gate.z + 6.2, gate, 0.05);
+    f.raise(bane.groundAt(gate.x + 0.2, gate.z + 6.2) + 0.7);
+    for (const [i, g] of f.crew.entries()) {
+      g.reset();
+      Object.assign(g, { x: gate.x + [0.3, -0.8, 1, -0.2, 0.6][i % 5], z: gate.z - 2 - 1.1 * i, heading: 0 });
+      g.y = bane.groundAt(g.x, g.z);
+      g.figure.play('Jakt', { speed: 0.85 });
+      g.place(0);
+    }
+  }, play(f, t, delta) {
+    const { crew, gate } = f;
+    glide(f, V(0, 0, -1), delta, 0.06);
+    f.tones = t > COMING ? { drone: 1, pulse: 3 } : {};
+    if (f.at(COMING)) { f.tone.brass(1); f.hear('horn', gate, 2, 14); f.game.shudder?.(0.8, 300); }
+    if (t < COMING - 0.4) return;
+    for (const [i, g] of crew.entries()) {
+      // Rett gjennom porten, og så forbi deg på hver sin side.
+      const to = g.z < gate.z ? { x: g.x, z: gate.z + 1 } : { x: gate.x + [1.7, -1.7, 2.8, -2.6, 2.2][i % 5], z: gate.z + 8 };
+      const far = Math.max(0.1, Math.hypot(to.x - g.x, to.z - g.z));
+      const long = Math.min(far, RUNS * delta);
+      g.time += delta;
+      g.heading = Math.atan2(to.x - g.x, to.z - g.z);
+      g.x += (to.x - g.x) * (long / far);
+      g.z += (to.z - g.z) * (long / far);
+      g.place(delta);
+    }
+    if (f.at(COMING + 0.7) && crew[0]) crew[0].voice.once('knurr', 1, undefined, 1.25);
+  }, end(f) { for (const g of f.crew) { g.reset(); g.state = 'borte'; g.root.visible = false; } } },
+];
+
+// Det de to filmene ved pulten har felles. De ekte figurene er ute av bildet så lenge.
+class DeskFilm extends Cuts {
+  constructor(game, island, shots, done) {
+    super(game, shots, done, { clear: true });
+    Object.assign(this, { island, desk: island.console });
     this.tone = new FilmSound(game.sound);
     this.stage = new THREE.Group();
     game.world.group.add(this.stage);
-    game.sound.prepare?.('spak', 'holo', 'sjimp-klynk2', 'knapp', 'horn', 'gjennom');
-    // De ekte er ute av bildet så lenge.
+    game.sound.prepare?.('spak', 'holo', 'sjimp-klynk2', 'knapp', 'horn', 'gjennom', 'alarm');
     this.hid = [...island.friends.mates.map((m) => m.chimp.root), ...island.guards.flatMap((g) => [g.root, g.fan.mesh])].filter((o) => o.visible);
   }
 
   get mood() { return { tension: 0.25, hunted: false }; }
 
-  ground(x, z) { return this.game.bane.groundAt(x, z); }
+  ground(x, z) { return Math.max(0, this.game.bane.groundAt(x, z)); } // ute i vannkanten står kameraet over vannet
 
   arrive() {
     if (!this.shot) { this.island.sheathe(); for (const o of this.hid) o.visible = false; this.desk.group.visible = true; }
     super.arrive();
+  }
+
+  play(delta) {
+    super.play(delta);
+    this.tone.update(delta, this.tones);
+  }
+
+  dispose() {
+    if (this.over) return;
+    super.dispose();
+    this.tone.dispose();
+    this.stage.removeFromParent();
+    for (const o of this.hid) o.visible = true;
+  }
+}
+
+export class HackFilm extends DeskFilm {
+  // siege er kampen som begynner etterpå. De som løper i filmen, er de du møter der.
+  constructor(game, island, siege, done) {
+    super(game, island, START, done);
+    Object.assign(this, { siege, gate: V(siege.gate.x, game.bane.groundAt(siege.gate.x, siege.gate.z), siege.gate.z) });
+  }
+
+  get crew() { return this.siege.crew; }
+
+  get mood() { return { tension: 0.8, hunted: false }; }
+
+  play(delta) {
+    this.island.doors(delta, FAR); // lampene over portene blinker videre
+    super.play(delta);
+  }
+
+  finish() { this.game.world.door.visible = false; super.finish(); }
+}
+
+export class AimFilm extends DeskFilm {
+  // portal er midten av portalen på bakken.
+  constructor(game, island, portal, done) {
+    super(game, island, SHOTS, done);
+    Object.assign(this, { portal, floor: portal.y + 0.42, apes: [] });
   }
 
   // Bo og Kiki bak gitteret.
@@ -264,25 +356,13 @@ export class AimFilm extends Cuts {
   aim() {
     if (this.aimed) return;
     this.aimed = true;
+    this.game.world.door.visible = true;
     this.game.unlock();
     this.game.shudder(0.7, 260);
-  }
-
-  play(delta) {
-    super.play(delta);
-    this.tone.update(delta, this.tones);
   }
 
   finish() {
     if (!this.over) this.aim();
     super.finish();
-  }
-
-  dispose() {
-    if (this.over) return;
-    super.dispose();
-    this.tone.dispose();
-    this.stage.removeFromParent();
-    for (const o of this.hid) o.visible = true;
   }
 }
