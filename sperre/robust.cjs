@@ -183,7 +183,28 @@ const journey = async () => {
   } finally { await s.close(); }
 };
 
-const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late, journey];
+// Kommer startmenyen før lobbyen er tegnet, og er lobbyen klar når du går dit?
+const start = async () => {
+  const s = await open({ vr: true, quiet: true });
+  try {
+    await s.ev(() => {
+      const { game } = T;
+      const { render } = game.renderer;
+      window.early = 0;
+      game.renderer.render = (...how) => { if (!game.starts?.open && !window.menu && game.world?.group.visible) window.early++; return render.apply(game.renderer, how); };
+    });
+    await s.ev(() => T.side.enter(T.side.map));
+    await s.run(15, { until: 'game.starts?.open' });
+    must(await s.ev(() => { window.menu = true; return T.game.starts?.open; }), 'startmenyen kommer ikke');
+    must(!(await s.ev(() => window.early)), 'lobbyen tegnes før startmenyen er framme, og da står brillene tomme imens');
+    await s.ev(() => T.game.quest.finale.pick('lobby'));
+    await s.run(60, { until: '!game.readying && !game.quest.finale && !game.trip' });
+    must(await s.ev(() => T.game.behind?.done && T.game.world.group.visible && T.game.running), 'lobbyen ble ikke klar etter startmenyen');
+    must(!s.errors.length, `starten: ${s.errors[0]?.slice(0, 200)}`);
+  } finally { await s.close(); }
+};
+
+const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late, journey, start];
 (async () => {
   for (const [i, test] of all.entries()) {
     if (i % parts !== part) continue;

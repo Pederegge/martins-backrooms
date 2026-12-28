@@ -34,27 +34,38 @@ export const GOODS = [
   { id: 'galaksehender', slot: 'hands', name: 'Galaxy hands', book: 85 },
   { id: 'galakse', slot: 'suit', name: 'Galaxy ape', book: 115 },
 
+  // Gaven på det øverste nivået, se nivaaer.js.
+  { id: 'junglekrone', slot: 'hat', name: 'Jungle crown', level: 8 },
+
   { id: 'max', slot: 'dog', name: 'Max', price: 150 },
 
-  // Pakkene. Du kjøper hele pakken, og får alt som har pack med navnet på den, både her og blant byggedelene i pakkedeler.js.
+  // Pakkene. Alt som har pack med navnet på pakken, kan kjøpes for seg. Kjøper du hele pakken, betaler du bare for det du mangler, se priceOf() i oppgaver.js.
+  // Det med slot build er de fire byggedelene i pakkedeler.js, samlet.
   // Alt vises før du kjøper, og ingenting er tilfeldig. sku er navnet pakken får i butikken til Meta den dagen den kan kjøpes for penger.
   // Da skal den ha en pris i kroner i stedet for price, og aldri begge. Betalingen må sjekkes av en tjener, og så gir give() i oppgaver.js pakken. Ingenting er koblet på.
   { id: 'godteri', slot: 'pack', name: 'Candy pack', price: 900, sku: 'pack_candy', tint: '#ff8fb8' },
-  { id: 'godteridrakt', slot: 'suit', name: 'Cupcake suit', pack: 'godteri' },
-  { id: 'sukkerstav', slot: 'blade', name: 'Candy sword', pack: 'godteri' },
-  { id: 'strossel', slot: 'trail', name: 'Sprinkle trail', pack: 'godteri' },
+  { id: 'godteridrakt', slot: 'suit', name: 'Cupcake suit', price: 350, pack: 'godteri' },
+  { id: 'sukkerstav', slot: 'blade', name: 'Candy sword', price: 200, pack: 'godteri' },
+  { id: 'strossel', slot: 'trail', name: 'Sprinkle trail', price: 200, pack: 'godteri' },
+  { id: 'kremtopp', slot: 'hat', name: 'Cream top', price: 100, pack: 'godteri' },
+  { id: 'godterideler', slot: 'build', name: 'Candy building', price: 200, pack: 'godteri' },
 
   { id: 'pirat', slot: 'pack', name: 'Pirate pack', price: 1300, sku: 'pack_pirate', tint: '#ffb84a' },
-  { id: 'piratdrakt', slot: 'suit', name: 'Pirate suit', pack: 'pirat' },
-  { id: 'sabel', slot: 'blade', name: 'Ruby cutlass', pack: 'pirat' },
-  { id: 'mynter', slot: 'trail', name: 'Coin trail', pack: 'pirat' },
+  { id: 'piratdrakt', slot: 'suit', name: 'Pirate suit', price: 500, pack: 'pirat' },
+  { id: 'sabel', slot: 'blade', name: 'Ruby cutlass', price: 300, pack: 'pirat' },
+  { id: 'mynter', slot: 'trail', name: 'Coin trail', price: 250, pack: 'pirat' },
+  { id: 'pirathatt', slot: 'hat', name: 'Pirate hat', price: 150, pack: 'pirat' },
+  { id: 'piratdeler', slot: 'build', name: 'Pirate building', price: 300, pack: 'pirat' },
 
   { id: 'robot', slot: 'pack', name: 'Robot pack', price: 2000, sku: 'pack_robot', tint: '#58e6dc' },
-  { id: 'robotdrakt', slot: 'suit', name: 'Robot suit', pack: 'robot' },
-  { id: 'kretsblad', slot: 'blade', name: 'Circuit sword', pack: 'robot' },
-  { id: 'piksler', slot: 'trail', name: 'Pixel trail', pack: 'robot' },
+  { id: 'robotdrakt', slot: 'suit', name: 'Robot suit', price: 750, pack: 'robot' },
+  { id: 'kretsblad', slot: 'blade', name: 'Circuit sword', price: 500, pack: 'robot' },
+  { id: 'piksler', slot: 'trail', name: 'Pixel trail', price: 350, pack: 'robot' },
+  { id: 'robothode', slot: 'hat', name: 'Robot head', price: 250, pack: 'robot' },
+  { id: 'robotdeler', slot: 'build', name: 'Robot building', price: 450, pack: 'robot' },
 ];
-export const SHELF = GOODS.filter((g) => g.price && !['dog', 'pack'].includes(g.slot)); // det som ligger på hylla
+export const SHELF = GOODS.filter((g) => g.price && !g.pack && !['dog', 'pack'].includes(g.slot)); // det som ikke hører til en pakke
 export const PACKS = GOODS.filter((g) => g.slot === 'pack');
-export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'blade', 'dog'];
+export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'dog'];
 export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;
+export const partsIn = (pack) => GOODS.filter((g) => g.pack === pack); // det en pakke er delt i, når man kjøper det for seg

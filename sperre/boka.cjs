@@ -6,6 +6,8 @@ const { open, ROOT } = require('./lib.cjs');
 
 const SKIP = {
   'pokal:sandbox': 'Sandbox har verken poeng eller toppliste, så det er ingen pokal å ta',
+  // Hattene og byggedelene er deler av pakkene i butikken, og dragten i hver pakke står i boka. Kronen er premien for det øverste nivået.
+  ...Object.fromEntries(['kremtopp', 'pirathatt', 'robothode', 'godterideler', 'piratdeler', 'robotdeler', 'junglekrone'].map((id) => [`ting:${id}`, 'vises på hyllene i butikken'])),
   'ting:liv': 'et ekstra liv brukes opp med en gang',
   'monster:smaa': 'de små rundt bossene er en del av bosskampen, og bossen står i boka', // gjelder alle som begynner slik, se monstre/yngel.js
 };

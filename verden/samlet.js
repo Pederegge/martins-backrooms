@@ -20,7 +20,7 @@ let version = 0;
 let told = null;         // den du passerte sist
 export const stamp = () => version;
 
-const fresh = () => ({ name: randomName(), ape: homeApe(), total: 0, weeks: {}, day: null, world: null });
+const fresh = () => ({ name: randomName(), ape: homeApe(), total: 0, level: 1, weeks: {}, day: null, world: null });
 
 function read() {
   if (book) return book;
@@ -29,7 +29,7 @@ function read() {
   const players = {};
   for (const [who, p] of Object.entries(object(s?.players))) {
     players[who] = {
-      name: isName(p?.name) ? p.name : randomName(), ape: typeof p?.ape === 'string' ? p.ape : null, total: number(p?.total),
+      name: isName(p?.name) ? p.name : randomName(), ape: typeof p?.ape === 'string' ? p.ape : null, total: number(p?.total), level: number(p?.level) || 1,
       weeks: Object.fromEntries(Object.entries(object(p?.weeks)).map(([w, n]) => [w, number(n)])),
       day: Number.isInteger(p?.day?.day) ? { day: p.day.day, score: number(p.day.score) } : null,
       world: typeof p?.world?.id === 'string' ? { ...p.world, out: lootOf(p.world.out) } : null,
@@ -143,13 +143,25 @@ export function ranking(kind) {
   const rows = Object.entries(players).map(([who, p]) => {
     let n = points[kind](p);
     if (who === now && pot) n = kind === 'day' ? Math.max(n, pot.day?.day === dayOf() ? pot.day.score : 0) : n + (kind === 'all' || pot.week === weekOf() ? pot.points : 0);
-    return { who, name: spell(p.name), ape: who === now ? homeApe() : p.ape, points: n, you: who === now };
+    return { who, name: spell(p.name), ape: who === now ? homeApe() : p.ape, points: n, total: who === now ? total() : p.total, you: who === now };
   });
   if (kind === 'week') {
     const best = Math.max(0, ...Object.entries(players[now]?.weeks ?? {}).filter(([w]) => +w !== weekOf()).map(([, n]) => n));
     if (best) rows.push({ who: null, name: 'Your best week', ape: homeApe(), points: best, ghost: true });
   }
   return rows.filter((r) => r.points > 0 || r.you).sort((a, b) => b.points - a.points);
+}
+
+// Alt spilleren har tjent, også det som ligger i potten.
+export const total = () => (read().players[me()]?.total ?? 0) + (read().pot?.points ?? 0);
+// Nivåene spilleren har nådd siden sist, hvert av dem bare én gang. of regner ut nivået, se nivaaer.js.
+export function risen(of) {
+  const now = of(total());
+  const from = read().players[me()]?.level ?? 1;
+  if (now <= from) return [];
+  profile(true).level = now;
+  save();
+  return Array.from({ length: now - from }, (_, i) => from + 1 + i);
 }
 
 export const score = () => ranking('week').find((r) => r.you)?.points ?? 0;
