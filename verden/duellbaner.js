@@ -146,11 +146,18 @@ const GROUNDS = {
     places: [[12, 18], [20, 18], [17, 16], [11, 13], [19, 13], [15, 11], [13, 7], [20, 7]], golden: [[16, 13], [16, 6], [9, 12], [23, 16]],
     lamps: [],
   },
-  // Skytebanen i kokosnøttmodusen, se skytebane.js. Den er ikke med blant banene man velger. Kassene er bordene våpnene ligger på.
+  // Skytebanen i kokosnøttmodusen, se skytebane.js. Den er ikke med blant banene man velger. Våpnene ligger på stubbene.
   skyting: {
     name: 'GUN RANGE', land: 'jungelen', own: true,
     start: [16, 23, 0], home: [19, 25, 2], sign: [16, 21],
-    boxes: Array.from({ length: 9 }, (_, i) => [(33 + (i - 4) * 1.55) / CELL, 41.6 / CELL, 0, LOW]),
+    range: { tables: Array.from({ length: 9 }, (_, i) => ({ x: 33 + (i - 4) * 1.55, z: 41.6 })), high: 0.5 }, boxes: [],
+    pickups: {}, doors: [[16, 24]], places: [[16, 23]], golden: [[16, 25]], lamps: [],
+  },
+  // Den samme plassen i mesterskapet. Der får du våpenet i hånden, så det ligger bare en lav stokk der man skal stå bak.
+  mesterskap: {
+    name: 'CHAMPIONSHIP', land: 'jungelen', own: true,
+    start: [16, 23, 0], home: [19, 25, 2], sign: [16, 21],
+    range: { log: { x: 33, y: 0.1, z: 42.2, thick: 0.8, lean: 0 } }, boxes: [],
     pickups: {}, doors: [[16, 24]], places: [[16, 23]], golden: [[16, 25]], lamps: [],
   },
   // Bassengene i de hvite flisgangene. Bare i Sandbox, for i Gun Ape PvP skal ingen svømme.
@@ -337,7 +344,7 @@ export async function build(which, { onward = false } = {}) {
   const [key, seed] = id.split(':');
   const it = GROUNDS[key];
   const g = it.make ? { name: it.name, ...same(Number(seed) + 7919 * (floorOf(id) - 1), () => it.make(floorOf(id))) } : it;
-  const land = g.land && await (await import('./duellute.js')).LANDS[g.land]();
+  const land = g.land && await (await import('./duellute.js')).LANDS[g.land](g);
   const all = land?.all ?? g.all ?? (g.from === 'kopiene' ? new Bane() : Bane.from(await sameJson(new URL(`./rom/${g.from}.json`, import.meta.url))));
   const bane = new Bane();
   Object.assign(bane, { name: DUEL_NAME, key: 'duell', looks: g.ship ? 'kopiene' : null });

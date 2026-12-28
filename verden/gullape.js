@@ -111,7 +111,7 @@ export class Duel {
     if (this.gone) return;
     const light = this.light = this.game.figureLight;
     const { game, ground } = this;
-    this.group.add(crates(ground.crates, light, planks));
+    if (ground.crates.length) this.group.add(crates(ground.crates, light, planks));
     if (ground.fences.length) this.group.add(decking(ground.decks, ground.fences, light, planks, ground.slopes, ground.lofts, { steel: this.bane.looks === 'kopiene', flat: !this.bane.air && !this.bane.hills.length }));
     this.slings = game.slings = hangUp(game, this.group, ground.ropes, { light, planks, bark });
     this.pickups = new Pickups(this.group, this.match.spots, light, planks);

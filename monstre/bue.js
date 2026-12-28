@@ -268,12 +268,12 @@ export class Bow {
     // Sikter du nesten rett, hjelper buen det siste stykket.
     let best = HELP;
     let goal = null;
-    for (const { position, radius } of targets) {
-      const to = a.copy(position).sub(at);
+    for (const { position, radius, lead } of targets) {
+      const to = a.copy(lead ?? position).sub(at);
       const far = to.length();
       if (far > 40) continue;
       const off = Math.max(0, to.angleTo(course) - Math.atan(0.6 * radius / far));
-      if (off < best) { best = off; goal = position.clone(); }
+      if (off < best) { best = off; goal = (lead ?? position).clone(); }
     }
     if (goal) course.copy(goal).sub(at).normalize();
     const lift = goal ? 0.5 * DROP * (goal.distanceTo(at) / speed) : 0.5; // litt opp, så den ikke faller for kort
