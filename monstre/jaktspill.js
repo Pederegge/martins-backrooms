@@ -483,10 +483,13 @@ export class HuntGame extends FightGame {
   shoved(at, r, delta) {
     this.push ??= at.clone().set(0, 0, 0);
     let [hit, eel] = [null, null];
-    if (!this.scare && !this.light) for (const e of this.eels) { const h = e.touch(at, r); if (h && !(hit?.deep > h.deep)) [hit, eel] = [h, e]; }
+    if (!this.scare && !this.light) for (const e of this.eels) {
+      const h = e.touch(at, this.inVR ? r : r + 0.9); // på skjerm holdes øynene utenfor piggene også
+      if (h && !(hit?.deep > h.deep)) [hit, eel] = [h, e];
+    }
     if (hit) {
-      at.addScaledVector(hit.away, Math.min(hit.deep, SHOVED * delta));
-      if (!this.sore && !eel.mild) this.sting(hit, eel);
+      at.addScaledVector(hit.away, Math.min(hit.deep, (this.inVR ? 1 : 2) * SHOVED * delta));
+      if (!this.sore && !eel.mild && (this.inVR || hit.deep > 0.9)) this.sting(hit, eel);
     }
     if (!hit) at.addScaledVector(this.push, delta);
     this.push.multiplyScalar(Math.exp(-2.6 * delta));
