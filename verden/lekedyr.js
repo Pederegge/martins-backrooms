@@ -59,8 +59,9 @@ export class Beasts {
     const beast = { slot, kind, monster, at, goal: null, ready: false };
     this.list.push(beast);
     try {
-      if (!this.known.has(kind)) (await this.game.recruit(kind))();
-      this.known.add(kind);
+      const body = kind === 'skjold' ? 'kriger' : kind; // den samme kroppen, med skjold
+      if (!this.known.has(body)) (await this.game.recruit(body))();
+      this.known.add(body);
     } catch (error) { console.warn(kind, error); this.list.splice(this.list.indexOf(beast), 1); return; }
     if (this.range.gone || !this.list.includes(beast)) return;
     this.wake(monster);
@@ -271,6 +272,7 @@ export class Beasts {
       if (monster.away > 0) {
         monster.away = Infinity;
         this.drop(b, false);
+        if (net.leads) this.range.games?.felled();
         if (!net.leads) { net.tell('felt', { i: b.slot }, net.boss); this.fallen = { slot: b.slot, until: this.range.clock + 1.5 }; }
         continue;
       }

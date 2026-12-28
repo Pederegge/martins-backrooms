@@ -11,7 +11,7 @@ import { Terrain } from './terreng.js';
 import { Critters } from './villdyr.js';
 import { air } from './ruinlys.js';
 import { outside } from './vakter.js';
-import { LAGOON, LONG, MUSHROOMS, ROOF, ROPES, WIDE, Wild, wildMap } from './villmark.js';
+import { CAMP, LAGOON, LONG, MUSHROOMS, ROOF, ROPES, WIDE, Wild, wildMap } from './villmark.js';
 
 const [START, GATE, ONWARD] = [{ x: 38, y: 42, turn: 0 }, { x: 38, y: 46, turn: 0 }, { x: 44, y: 40 }]; // ruter
 const FAR = 260;       // så langt ser du
@@ -195,6 +195,8 @@ export class Trails {
 export async function build(id, name, to = null) {
   const bane = await wildMap({ name, key: 'sandbox', start: START, gate: GATE, chapter: null });
   bane.wilds = (range) => new Wilds(range);
+  bane.messy = { x: CAMP.x, z: CAMP.z, r: 9 }; // bålet og stokkene
+  bane.field = { x: 32, z: 72 }; // lysningen. Der er det flatt og åpent nok til fotball
   if (to) bane.things.push({ type: 'portal', ...ONWARD, turn: 2, colour: 'gronn', to: 'sandbox', ground: to, onward: true });
 
   // Alle de andre banene svarer ut fra hvor føttene er. Jungelen svarer ut fra øynene.
