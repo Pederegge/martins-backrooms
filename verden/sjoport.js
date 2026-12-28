@@ -2,7 +2,7 @@
 // porten åpner seg, dyret våkner, og du svømmer rett mot kameraet med det like bak deg.
 // Etter den siste filmen er du vendt mot porten, med dyret bak deg, så du vet hvor du skal.
 import * as THREE from 'three';
-import { CELL, SEA } from './bane.js';
+import { CELL } from './bane.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 
@@ -20,7 +20,7 @@ const { smoothstep: smooth, lerp: mix } = THREE.MathUtils;
 function lane(f) {
   const { bane, head } = f.game;
   const { x, z } = f.start;
-  const low = f.deep = Math.max(-SEA + 3.2, Math.min(-5, head.y));
+  const low = f.deep = Math.max(3.2 - bane.deepAt(x, z), Math.min(-5, head.y));
   const inside = (px, pz) => bane.isInside(px, pz);
   const hits = (px, pz, r) => Boolean(bane.massive?.touches(px, low + 0.5, pz, r));
   const best = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).map((way) => {
@@ -135,10 +135,10 @@ const HUNT = [
     const want = Math.atan2(f.start.x - at.x, f.start.z - at.z);
     const spot = [0, 0.4, -0.4, 0.9, -0.9, 1.5, -1.5, 2.2, -2.2].flatMap((turn) => [10, 8, 5.5].map((far) => [far - Math.abs(turn), at.x + Math.sin(want + turn) * far, at.z + Math.cos(want + turn) * far])).filter(([, x, z]) => bane.isInside(x, z) && !bane.wallsBetween(x, z, at.x, at.z)).sort((p, q) => q[0] - p[0])[0];
     f.stand(spot?.[1] ?? at.x, spot?.[2] ?? at.z + 6, at, 0.04);
-    f.raise(bane.groundAt(at.x, at.z) - SEA + 2.4);
+    f.raise(2.4 - bane.deepAt(at.x, at.z));
   }, play(f, t) {
-    if (f.at(0.3)) { f.hear('porttung', { ...f.gate, y: -SEA + 3 }, 1.5, 20); f.game.shudder?.(0.4, 600); }
-    if (f.at(1.3)) { f.dive.openGate(); f.hear('port', { ...f.gate, y: -SEA + 1.5 }, 1.6, 20); f.game.shudder?.(0.6, 700); }
+    if (f.at(0.3)) { f.hear('porttung', { ...f.gate, y: f.low + 3 }, 1.5, 20); f.game.shudder?.(0.4, 600); }
+    if (f.at(1.3)) { f.dive.openGate(); f.hear('port', { ...f.gate, y: f.low + 1.5 }, 1.6, 20); f.game.shudder?.(0.6, 700); }
     if (f.at(1.7)) f.think('The gate is open!', 2.1);
   }, end: emerge },
   // Lyset er borte, og den er rasende.
@@ -190,6 +190,7 @@ export class SeaGateFilm extends Cuts {
     super(game, HUNT, done, { clear: true });
     const door = game.bane.things.find((t) => t.type === 'portal');
     Object.assign(this, { dive, gate: { x: (door.x + 0.5) * CELL, z: (door.y + 0.5) * CELL } });
+    this.low = -game.bane.deepAt(this.gate.x, this.gate.z);
   }
 
   get mood() { return { tension: 1, hunted: true }; }
@@ -199,18 +200,19 @@ export class SeaGateFilm extends Cuts {
   // Der flukten begynner: så langt unna at den blir spennende, og med fri vei og fri sikt til porten.
   begins() {
     const { gate, start, game: { eel, bane, head } } = this;
-    const y = Math.max(-SEA + 3, Math.min(-3, head.y));
-    const [from, to] = [V(), V(gate.x, y, gate.z)];
+    const high = (x, z) => Math.max(3 - bane.deepAt(x, z), Math.min(-3, head.y));
+    const [from, to] = [V(), V(gate.x, this.low + 3, gate.z)];
     const fits = (x, z) => {
       const far = Math.hypot(x - gate.x, z - gate.z);
+      const y = high(x, z);
       return far > FLIGHT[0] && far < FLIGHT[1] && !bane.massive?.touches(x, y, z, 1.5) && eel.clear(from.set(x, y, z), gate.x, gate.z) && (!bane.massive || bane.massive.sees(from, to));
     };
     if (!eel?.big) return null;
-    if (fits(start.x, start.z)) return { ...start, y };
+    if (fits(start.x, start.z)) return { ...start, y: high(start.x, start.z) };
     let best = null;
     for (let x = 1; x < 64; x += CELL) for (let z = 1; z < 64; z += CELL) {
       const off = Math.hypot(x - start.x, z - start.z);
-      if (eel.inWater(x, z) && !(best && best.off <= off) && fits(x, z)) best = { x, y, z, off };
+      if (eel.inWater(x, z) && !(best && best.off <= off) && fits(x, z)) best = { x, y: high(x, z), z, off };
     }
     return best;
   }

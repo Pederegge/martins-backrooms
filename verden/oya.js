@@ -169,7 +169,7 @@ async function build(bane, renderer) {
   const old = new Pile();
   old.swallow(wreck.root);
   group.add(old.mesh(mats.iron));
-  const props = new Things((await things).shapes, { piece: 12 }); // små biter, så det som er langt unna, tegnes grovt
+  const props = new Things((await things).shapes, { piece: 12, gone: 35 }); // små biter, så det som er langt unna, tegnes grovt, og det bak alle murene ikke i det hele tatt
   const fires = new Fires(group, furnish(props), { wide: WIDE, long: LONG, walls: bane.walls, blocks: bane.shades, paths: ROUTES });
   group.add(props.meshes(mats.things));
 

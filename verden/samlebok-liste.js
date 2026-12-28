@@ -69,7 +69,7 @@ export const CHAPTERS = [
     ...Object.keys(ROOMS).map((key) => ({ id: `gull-${key}`, name: ROOMS[key], hint: key in SPOTS ? 'Fill the treasure chest there. Finish the story first.' : 'Look high up and in dark corners.', icon: 'nugget', of: NUGGETS[key] ?? 0, have: () => foundIn(key) })),
     { id: 'gull-jungel', name: 'The big jungle', hint: 'Hidden all over the jungle.', icon: 'jungelgull', of: GOLD, have: goldFound },
     ...part('TREASURES', [
-      several('skatt-bit', 4, 'The broken key', 'Four pieces in the yellow rooms.', 'havet'), several('skatt-perle', 3, 'The pearls', 'The deep eels sleep on them.', 'bum'),
+      several('skatt-bit', 4, 'The broken key', 'Four pieces in the yellow rooms.', 'havet'), several('skatt-perle', 5, 'The pearls', 'The deep eels sleep on them.', 'bum'),
       once('skatt-kjerne', 'The power core', 'Look in the crooked houses.', { have: () => Number(noted('skatt-kjerne') || hasPlace('ruinbyen')) }), several('skatt-nokkel', 3, 'The gate keys', 'One for each gate on the island.', 'kopiene'),
       several('skatt-celle', 2, 'Power cells', 'The pod on the spaceship needs them.'), once('skatt-kassett', 'The game tape', 'In a safe crooked house.'), once('skatt-gullnott', 'The golden coconut', 'Far out in the ruined city.'), once('skatt-etasje', 'The deep coconut', 'Endless halls hide one on every floor.', { icon: 'skatt-gullnott' }),
     ]),

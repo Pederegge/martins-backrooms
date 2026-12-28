@@ -28,7 +28,7 @@ const RISE = 2.6;      // sekunder fra du tar perlen til den er på vei
 const LOST = [4, 11];  // så lenge må du være ute av syne før den mister deg, og så lenge leter den
 const CHASE = { room: 3.6, gain: 0.6, most: 5, first: 4.5, far: [19, 29] }; // avstanden bak deg i forhold til størrelsen, hvor fort den tar igjen forspranget, toppfart, ro før første stup, og hvor langt unna den er når jakten begynner
 // Har du alle perlene, ligger den rett bak deg hele veien til porten, og snapper etter føttene dine.
-const LAST = { room: 2.7, gain: 0.9, most: 6.5, first: 6, far: [12, 20], chew: [0.9, 0.8], dives: 2.9 };
+const LAST = { room: 3.1, gain: 0.9, most: 6.5, first: 6, far: [12, 20], chew: [0.9, 0.8], dives: 2.9, lose: 19 };
 const REST = 3.5;      // sekunder ro etter et stup
 // Før den jager, følger den etter deg. Først svømmer den fram og tilbake der du ser, nærmere og nærmere, og blir mørk. Så slukner lysene, og det blir helt stille (hush).
 // first er etter den første perlen, again etter den neste, og between når den har stupt ferdig.
@@ -416,7 +416,7 @@ export class Eel {
     const { size } = this.kind;
     const ground = this.bane.groundAt?.(at.x, at.z) ?? 0;
     const [x, z] = [Math.floor(at.x / CELL), Math.floor(at.z / CELL)];
-    const bottom = Math.max(ground - (this.bane.depthAt?.(x, z) || 1.9), this.big ? this.bane.massive?.topAt(at.x, at.z, wide) ?? -Infinity : -Infinity);
+    const bottom = Math.max(ground - (this.bane.abyss ? this.bane.deepAt(at.x, at.z) : this.bane.depthAt?.(x, z) || 1.9), this.big ? this.bane.massive?.topAt(at.x, at.z, wide) ?? -Infinity : -Infinity);
     return Math.min(Math.max(ground + y, bottom + THICK * size + 0.05), ground - this.top - THICK * size * 0.2);
   }
 
@@ -600,7 +600,9 @@ export class Eel {
       const how = this.last ? LAST : CHASE;
       const room = how.room * size + 1 + (this.held > 0 ? (this.last ? 2.5 : 7) : 0); // må du ha ro, blir den litt lenger bak
       [x, y, z] = [head.x, head.y - surface - 0.3 * size, head.z];
-      fast = clamp(this.pace + (away - room) * how.gain, 0.7, how.most * this.fierce);
+      const gone = this.bane.abyss ? Math.hypot(away, head.y - at.y - 0.3 * size) : away; // ned stupene er det langt også rett ned
+      fast = clamp(this.pace + (gone - room) * how.gain, this.last ? 0 : 0.7, how.most * this.fierce);
+      if (this.last && gone < room - 0.8) fast = 0; // den dytter deg ikke foran seg
       bend *= 1.3;
       gape = 0.3 + 0.25 * Math.sin(this.time * 2.2);
       const off = Math.abs(wrap(Math.atan2(head.x - at.x, head.z - at.z) - this.turn));
@@ -610,7 +612,7 @@ export class Eel {
         this.voice.once('dyp', 1);
       }
       // Svømmer du rett mot den, glir den forbi og snur, i stedet for å bli liggende oppå deg.
-      if (away < 2.4 * size && this.state === 'jager') { this.tries = 0; this.go('snur'); }
+      if (away < (this.last ? 1.95 : 2.4) * size && this.state === 'jager') { this.tries = 0; this.go('snur'); }
       this.chew = (this.chew ?? 2) - delta;
       if (this.chew <= 0) { this.chew = this.last ? LAST.chew[0] + LAST.chew[1] * Math.random() : 1.8 + 1.5 * Math.random(); this.shut = 0.25; this.voice.once('glefs', this.last ? 1 : 0.8, undefined, 0.8); }
     } else if (this.state === 'sikter') {
@@ -700,6 +702,11 @@ export class Eel {
   seek(delta, head) {
     this.held = Math.max(0, (this.held ?? 0) - delta);
     if (!this.angry) return;
+    // På slutten slipper den deg aldri. Er den blitt hengende igjen, kommer den fram av mørket rett bak deg.
+    if (this.last) {
+      this.behind = this.at.distanceTo(head) > LAST.lose && this.state !== 'stuper' ? (this.behind ?? 0) + delta : 0;
+      if (this.behind > 1.5 && this.look && !this.shown(head, this.look)) { this.behind = 0; const { wait } = this; this.chase(head, this.look); this.wait = Math.max(1.5, wait); }
+    }
     this.lost = Math.max(0, this.lost - delta);
     // Hvor fort du svømmer.
     this.trail ??= head.clone();
@@ -769,6 +776,9 @@ export class Eel {
     return found;
   }
 
+  // Så bratt kan den svømme, i radianer. I det store dypet må den kunne følge etter deg ned stupene.
+  get steep() { return this.bane.abyss ? 1 : 0.6; }
+
   swim(delta, x, y, z, fast, bend) {
     const { at } = this;
     const flat = Math.hypot(x - at.x, z - at.z);
@@ -780,7 +790,7 @@ export class Eel {
       // Må den svinge mye, går den saktere.
       if (this.state !== 'stuper') fast *= 1 - 0.55 * Math.min(1, Math.abs(off) / 1.5);
     }
-    const tilt = clamp(Math.atan2(y - at.y, Math.max(flat, 1)), -0.6, 0.6);
+    const tilt = clamp(Math.atan2(y - at.y, Math.max(flat, 1)), -this.steep, this.steep);
     this.tilt += clamp(tilt - this.tilt, -bend * 0.8 * delta, bend * 0.8 * delta);
     this.speed += (fast - this.speed) * Math.min(1, delta * (this.state === 'stuper' ? (this.big ? 2.2 : 7) : this.big ? (this.state === 'jager' ? 2 : 0.9) : 2.5));
     this.way(a);

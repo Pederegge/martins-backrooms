@@ -11,6 +11,7 @@ const SKIP = {
   ...Object.fromEntries(['kremtopp', 'pirathatt', 'robothode', 'godterideler', 'piratdeler', 'robotdeler', 'junglekrone'].map((id) => [`ting:${id}`, 'vises på hyllene i butikken'])),
   ...Object.fromEntries(['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt', 'tv', 'loype'].map((key) => [`ting:medalje-${key}`, 'pokalen den hører til, står i boka'])),
   'ting:liv': 'et ekstra liv brukes opp med en gang',
+  'monster:romsjef': 'er The alien i en mindre utgave, og skrives ned på siden til monster-romboss, se note i oppgaver.js',
   'monster:smaa': 'de små rundt bossene er en del av bosskampen, og bossen står i boka', // gjelder alle som begynner slik, se monstre/yngel.js
 };
 // Det som ligger på banene, og hva det heter i boka. evne og nugget står i egne lister og telles der.
