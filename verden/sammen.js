@@ -1,5 +1,6 @@
 // Du og vennene dine: sender hvor hodet og hendene dine er, og viser de andre der de er. Rommet følger med fra kart til kart til du går ut av spillet.
 import { chosenApe } from '../monstre/valgt.js';
+import { friendsOpen } from './alder.js';
 import { Builds } from './byggnett.js';
 import { signOf } from './gester.js';
 import { chosenHat } from './hatter.js';
@@ -45,7 +46,7 @@ export class Together {
     room.hear('evne', (kind, seat) => { const sign = signOf(kind); if (sign) this.guests.get(seat)?.gesture(sign); else this.guests.get(seat)?.uses(game, kind); });
     room.on('navn', ({ seat }) => this.guests.get(seat)?.called(room.nameOf(seat)));
     room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
-    room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : 'You are in!'); });
+    room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : `You are in!${this.missing([...room.people.values()])}`); });
     room.on('kom', ({ seat }) => { this.meet(seat); this.sent = -Infinity; this.guests.get(seat).hello = HELLO; });
     // Har dere hver deres utgave av spillet, er det den med den eldste som må hente den nye.
     room.hear('utgave', (n, seat) => {
@@ -71,6 +72,14 @@ export class Together {
     this.guests.set(seat, guest);
     guest.asked = ANSWERS;
     this.room.tell('utgave', TALKS, seat);
+  }
+
+  // Kan dere ikke snakke sammen, får du vite hvem som må slå på talen.
+  missing(friends) {
+    const { room } = this;
+    if (room.open) return '';
+    if (room.talk) return friends.some((p) => p?.talk) ? '' : '\nTheir voice chat is off.';
+    return !friendsOpen() && friends.some((p) => p?.talk) ? '\nVoice chat is in the pause menu.' : '';
   }
 
   cheer(words) {
@@ -141,7 +150,7 @@ export class Together {
       joinIn(guest.map?.split(':')[0]);
       this.follow(seat, guest);
       if (guest.asked > 0 && (guest.asked -= delta) <= 0 && !guest.shy && (guest.talks ?? 1) < TALKS) this.note(`${guest.name} has an old version.\nAsk them to restart the game.`);
-      if (guest.hello > 0 && (guest.hello -= delta) <= 0) this.cheer(`${guest.name} is here!`);
+      if (guest.hello > 0 && (guest.hello -= delta) <= 0) this.cheer(`${guest.name} is here!${this.missing([room.people.get(seat)])}`);
       this.explain(guest);
     }
     if (game.inVR) this.clap();

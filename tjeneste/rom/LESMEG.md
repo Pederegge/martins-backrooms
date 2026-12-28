@@ -52,7 +52,7 @@ Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sag
 
 Koden er i `forelder.js` her og i `verden/forelder.js`. **Av så lenge en av de fire hemmelighetene mangler.** Prøvd mot en etterligning i `prov.mjs`, ikke mot Kids Web Services selv.
 
-1. Barnet skriver e-posten til en forelder på forsiden, under Talk to new people. Tjenesten sender den videre til Kids Web Services (Epic) sammen med et tilfeldig merke, og lagrer den ikke.
+1. Barnet skriver e-posten til en forelder på forsiden, under Voice chat. Tjenesten sender den videre til Kids Web Services (Epic) sammen med et tilfeldig merke, og lagrer den ikke.
 2. Forelderen bekrefter hos dem at hen er voksen, og kommer til `/forelder/ja`. Der står det hva det gjelder, og svaret er ja eller nei. Å åpne siden lagrer ingenting, og hvert spørsmål kan bare besvares én gang.
 3. Tjenesten lagrer merket til brillene, ja, og når. Siden viser en lenke som tar det tilbake, og det kan også gjøres i spillet. Prater barnet da, stopper praten innen et minutt.
 
@@ -61,7 +61,7 @@ Koden er i `forelder.js` her og i `verden/forelder.js`. **Av så lenge en av de 
 - Spørsmål uten svar slettes etter sju dager. Tre e-poster i døgnet fra samme brille.
 - Hemmelighetene, `npx wrangler@latest secret put <navn>`: `KWS_ID` og `KWS_NOKKEL` (client id og secret), `KWS_SVAR` (webhook secret) og `KWS_RETUR` (verification secret). De er ulike i testdelen og den ekte. Står det en annen adresse i portalen, settes den i `KWS_API` og `KWS_AUTH`.
 - Prøve som familien: legg til `&foreldre` i adressen. Da kommer e-posten i stedet for gangestykket.
-- Slå av for alle: `npx wrangler@latest secret delete KWS_ID`. De som alt har ja, beholder det. `TALE_APEN` slår av all tale med fremmede.
+- Slå av for alle: `npx wrangler@latest secret delete KWS_ID`. De som alt har ja, beholder det. `TALE_APEN` slår av all tale med fremmede, og `TALE_VENNER` i wrangler.toml talen i rom med kode.
 
 ### Taket på kostnaden
 
@@ -90,12 +90,13 @@ Gjenstår: prøving av e-posten, og prøving på den ekte tjenesten og i ekte br
 
 Lyden går gjennom det samme rommet som alt annet, i pakker på 60 millisekunder (Opus, 24 kbit i sekundet). Ingen kobler seg til hverandre, så IP-adressene er skjult også her. Pakkene sendes rett videre og lagres aldri, verken her eller i brillene.
 
-Laget hører hverandre hele tiden: alle i et rom med kode, uansett avstand og modus, og de du kom sammen med på de åpne stedene. Det følger de samme bryterne (`AAPEN` og `TALE_APEN`) og de samme reglene for alder og foreldre som talen med fremmede, og krever ingen konto. Da følger nummeret til brillene med inn i rommet, så de andre kan dempe, blokkere og melde fra. I rom med kode tas det aldri vare på noe av lyden, heller ikke når noen melder fra. Rommene med kode telles ikke med i taket på kostnaden. Det må de før spillet åpnes for alle.
+Laget hører hverandre hele tiden: alle i et rom med kode, uansett avstand og modus, og de du kom sammen med på de åpne stedene. Talen er på i alle rom med kode, uten testord og konto, så lenge `TALE_VENNER` i wrangler.toml er `alle`. Er den tom, er det bare de med ordet til de åpne stedene som kan snakke med vennene sine. På de åpne stedene gjelder fortsatt `AAPEN` og `TALE_APEN`. Nummeret til brillene følger med inn i rommet, så de andre kan dempe, blokkere og melde fra. I rom med kode tas det aldri vare på noe av lyden, heller ikke når noen melder fra. Rommene med kode telles ikke med i taket på kostnaden. Det må de før spillet åpnes for alle.
 
-Den eldre veien, med ja lagret på kontoen, virker fortsatt. Da må tre ting stemme:
-1. `TALE` i wrangler.toml åpner for spilleren. Tom er av for alle, en liste med spillere (feltet `who` i beviset) er bare for dem, og `alle` er alle med konto. **Den skal ikke settes til mer enn familien før Peder har sagt ja til reglene.**
-2. Kontoen har ja til tale fra en voksen. Det står i beviset, som er signert, se tjeneste/bevis.js. `BEVIS` er den samme hemmeligheten som i tjenesten til topplista.
-3. En voksen har slått den på i brillene, på forsiden. Knappen er bare der på lenken med `?tale` til den slippes for flere, se `VOICE` i verden/tale.js. Da ber også nettleseren om lov til å bruke mikrofonen.
+- Talen slås på på forsiden, i startmenyen under PLAY WITH FRIENDS, eller i pausemenyen under PLAYERS. Den kan slås av og på mens man er i rommet (meldingen `tale`).
+- Spillet spør om fødselsåret første gang og lagrer bare om du er over 13. Er du yngre, må en voksen si ja. Familien svarer på et gangestykke. Hos alle andre går det gjennom Foreldresjekken, og til den virker, er talen av for dem.
+- Jaet gjelder bare venner når de åpne stedene er stengt for spilleren. Åpnes de, spør vi på nytt.
+- Mangler den ene tale, står det i beskjeden når dere møtes, på tavla og under PLAYERS.
+- `TALE` og jaet på kontoen er den eldre veien. Spillet bruker den ikke lenger.
 
 - Mikrofonen er bare i bruk når noen i rommet kan høre den, og slippes helt når den slås av. Et merke foran øynene viser om den er på, i bruk eller av. Venstre stikke inn, M på tastaturet eller knappen på tavla slår den av og på.
 - Alle kan dempe hverandre på tavla. Da stopper lyden i tjenesten. Dempingen følger spilleren ut og inn igjen, så lenge du selv er i rommet. Verten kan fortsatt ta ut noen.

@@ -13,7 +13,7 @@ import { ScreenAim } from './skjermsikte.js';
 import { listen, reportButton } from './varsel.js';
 import { KeyBar } from './tastatur.js';
 import { PurseCorner } from './pung.js';
-import { meetSwitch, voiceSwitch } from './tale-side.js';
+import { voiceSwitch } from './tale-side.js';
 
 isNew(); // spørres før spillet lagrer noe annet
 
@@ -363,7 +363,6 @@ async function fetchModes() {
 }
 
 voiceSwitch($('voice'), $('voicepanel'));
-meetSwitch($('meet'), $('voicepanel'));
 reportButton($('wrong'), $('wrongpanel'));
 
 $('guest').addEventListener('click', () => { letGuestIn(); fetchModes(); });

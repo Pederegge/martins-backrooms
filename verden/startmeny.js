@@ -5,6 +5,7 @@ import { PLACES, isFresh, otherTrip, playFirst, playsFirst, readTrip, wasHome } 
 import { HIGH, MenuBoard, TALL } from './menytavle.js';
 import { setLevel } from './nivaa.js';
 import { roomsOpen } from './rom.js';
+import { VoicePage } from './talevalg.js';
 import { FriendsPage } from './vennemeny.js';
 
 const [RIGHT, AWAY, SIZE] = [0.98, 2.3, 1.65]; // meter til høyre for midten, meter fram, og hvor stor tavla er
@@ -18,6 +19,7 @@ export class StartMenu extends MenuBoard {
     this.saved = readTrip();
     this.other = otherTrip();
     if (roomsOpen()) this.party = new FriendsPage(this, game.together.room, () => this.together());
+    this.voice = new VoicePage(this, 'friends');
     this.played = played || Boolean(this.saved) || wasHome() || playsFirst();
   }
 
@@ -34,7 +36,7 @@ export class StartMenu extends MenuBoard {
     this.pick('jungle');
   }
 
-  titles() { return { root: this.played ? 'WELCOME BACK' : 'WELCOME', fresh: 'HOW HARD?', friends: 'FRIENDS', ...super.titles() }; }
+  titles() { return { root: this.played ? 'WELCOME BACK' : 'WELCOME', fresh: 'HOW HARD?', friends: 'FRIENDS', tale: 'VOICE CHAT', ...super.titles() }; }
 
   root() {
     const { saved, other, played } = this;
@@ -59,8 +61,12 @@ export class StartMenu extends MenuBoard {
   }
 
   friends() { return this.party.rows(); }
+  tale() { return this.voice.rows(); }
 
-  paint(text) { if (this.page === 'friends') this.party.paint(text); }
+  // Siden som tegner mer enn knapper, og tar imot tall fra tastaturet.
+  get sheet() { return { friends: this.party, tale: this.voice }[this.page]; }
+
+  paint(text) { this.sheet?.paint(text); }
 
   show() {
     const { mesh, group } = this;
@@ -96,7 +102,7 @@ export class StartMenu extends MenuBoard {
   // Er menyen ikke framme ennå, haster det. Alt annet venter til du har valgt.
   key(code) {
     if (!this.open) this.hurry();
-    else if (this.page !== 'friends' || !this.party.key(code)) super.key(code);
+    else if (!this.sheet?.key(code)) super.key(code);
     return true;
   }
 }

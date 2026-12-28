@@ -1,7 +1,7 @@
 // Forbindelsen til vennene dine: et rom med en kode på seks sifre. Alt går gjennom tjenesten i tjeneste/rom, så ingen ser hvor de andre er på nettet.
 // Rommet er bare på hos familien, se familie.js. Hos alle andre er heller ikke tavla i lobbyen der.
 // Her er ingen tekst fra andre. Det som kommer inn, er tall og valg fra faste lister, og resten kastes. Lyden er for seg, se tale.js.
-import { byPost, parentSays, talksOpen } from './alder.js';
+import { byPost, friendsOpen, parentSays, talksOpen } from './alder.js';
 import { familyOnly } from './familie.js';
 import { isName, spell } from './satser.js';
 import { blocked } from './sperret.js';
@@ -106,8 +106,19 @@ export class Room {
     this.connectOpen();
   }
 
-  // Talen med venner følger de samme reglene for alder som talen med fremmede. Uten den går du inn som før.
-  voicing() { return lobbyOpen() && talksOpen() ? new URLSearchParams({ ord: word, tale: byPost() ? 'f' : '1', nr: stored(NUMBER) }) : ''; }
+  // Talen med venner, i alle rom med kode. Uten den går du inn som før. '1' er at du er gammel nok, eller at familien har sagt ja. 'f' er at tjenesten må sjekke jaet.
+  get speech() { return friendsOpen() ? byPost() ? 'f' : '1' : '0'; }
+  voicing() {
+    this.asked = this.speech;
+    return this.asked === '0' ? '' : new URLSearchParams({ ord: word, tale: this.asked, nr: stored(NUMBER) });
+  }
+
+  // Slår du talen på eller av mens du er i rommet, får tjenesten vite det med en gang.
+  sayVoice() {
+    if (!this.inside || this.open || this.asked === this.speech) return;
+    this.asked = this.speech;
+    this.post({ t: 'tale', tale: this.asked, ord: word, nr: stored(NUMBER) });
+  }
 
   // Er dette en av dine egne? I et rom med kode er alle det. På de åpne stedene er det laget du kom med.
   mate(seat) { return !this.open || this.people.get(seat)?.lag === true; }
@@ -201,7 +212,7 @@ export class Room {
     if (WHY[code] || !(this.code || this.open) || this.tries >= TRIES.length) { this.fail(WHY[code] ?? LOST); return; }
     this.empty();
     this.state = 'leter';
-    this.retry = setTimeout(() => (this.open ? this.connectOpen() : this.connect(this.code, true)), TRIES[this.tries++] * 1000);
+    this.retry = setTimeout(() => (this.open ? this.connectOpen() : this.connect(this.code, true, this.voicing())), TRIES[this.tries++] * 1000);
   }
 
   take(data) {
@@ -236,6 +247,12 @@ export class Room {
       case 'meldt': this.shout('meldt', m); break;
       case 'flytt': this.shout('flytt', m); break;
       case 'snakk': if (known) this.shout('snakk', { seat: m.f, on: m.on === true }); return;
+      case 'tale':
+        this.talk = m.on === true;
+        if (isName(m.name)) this.name = spell(m.name);
+        if (typeof m.nr === 'string') stored(NUMBER, m.nr);
+        if (m.nei) parentSays(false);
+        break;
       case 'taus': this.talk = false; parentSays(false); break;
       case 'jeg': if (known) { this.people.get(m.f).me = m.me; this.shout('jeg', { seat: m.f }); } break;
       case 'p': if (known) this.shout('p', m); return;

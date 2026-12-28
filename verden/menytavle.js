@@ -10,6 +10,9 @@ import { EFFORT } from './satser.js';
 export const MOST = 8;                            // så mange knapper er det plass til
 export const [TOP, ROW, GAP] = [140, 100, 10]; // punkter
 export const DOTS = 768;
+export const PAD = 394;                    // her begynner tastene til en kode, i punkter
+const [LEFT, FULL, SPACE] = [40, 688, 11]; // venstre kant, bredden på en knapp, og luft mellom tastene
+const THIRD = (FULL - 2 * SPACE) / 3;
 export const TALL = TOP + MOST * ROW + 30;
 export const WIDE = 1.05;                  // meter
 export const HIGH = (WIDE * TALL) / DOTS;
@@ -18,6 +21,16 @@ const FONT = 'ui-rounded, system-ui, sans-serif';
 
 const [spot, side, point, away] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()];
 const FORWARD = new THREE.Vector3(0, 0, -1);
+
+// En knapp i full bredde, y punkter ned.
+export const FULL_ROW = (y) => [LEFT, y, FULL, ROW - GAP];
+
+// Taster med tall. back er knappen ut, og type og erase kalles når noe tastes og viskes.
+export const numberPad = (back, type, erase) => ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'BACK', '0', '<'].map((name, i) => {
+  const box = [LEFT + (i % 3) * (THIRD + SPACE), PAD + Math.floor(i / 3) * ROW, THIRD, ROW - GAP];
+  if (name === 'BACK') return { ...back, box, big: true };
+  return { name, box, big: true, stay: true, run: () => (name === '<' ? erase() : type(name)) };
+});
 
 export class MenuBoard {
   constructor(game) {

@@ -1,16 +1,13 @@
-// Prating med vennene i rommet. Av til en voksen har sagt ja på forsiden, se tale-side.js, og tjenesten har åpnet for spilleren.
+// Prating med vennene i rommet. Den er på for dem over 13, og for yngre når en voksen har sagt ja, se alder.js. Den slås på på forsiden (tale-side.js) eller i menyene (talevalg.js).
 // Lyden går gjennom rommet, så ingen ser hvor de andre er på nettet. Mellom venner spilles den av og blir borte, og ingenting tas opp eller lagres noe sted.
-// På de åpne stedene er det alder.js som sier om du får snakke. Der har tjenesten det siste minuttet i minnet, og lagrer det bare når noen melder fra.
+// På de åpne stedene har tjenesten det siste minuttet i minnet, og lagrer det bare når noen melder fra.
 // Mikrofonen er bare i bruk når det er noen i rommet som kan høre den. De uten tale hører apelyder når de andre prater, og lager sine egne med hånden foran munnen.
 import * as THREE from 'three';
-import { talksOpen } from './alder.js';
-import { playing } from './navn.js';
+import { friendsOpen, talksOpen } from './alder.js';
 import * as nett from './nett.js';
 import { block, blocked } from './sperret.js';
 import { between, pick } from './smaatt.js';
 
-const VOICE = globalThis.APE_TALE ?? new URLSearchParams(location.search).has('tale'); // vises på forsiden bare for dem som har lenken med ?tale, til reglene er godkjent
-const SAID = 'chimps.tale';   // hvem en voksen har sagt ja for
 const RATE = 48000;
 const CODE = { codec: 'opus', sampleRate: RATE, numberOfChannels: 1 };
 const BITS = 24000;           // bit i sekundet
@@ -27,25 +24,15 @@ const [WAIT, LATE] = [0.12, 0.45]; // så lenge venter vi med å spille av, og s
 const MOUTH = 0.14;           // så nær munnen er hånden for et rop
 const HUNG = [-0.17, -0.15, -0.5]; // hvor merket er foran øynene
 
-const read = () => { try { return JSON.parse(localStorage.getItem(SAID)) ?? {}; } catch { return {}; } };
-
-export const voiceOpen = () => Boolean(VOICE);
 export const voiceWorks = () => Boolean(globalThis.AudioEncoder && globalThis.AudioDecoder && globalThis.AudioWorkletNode && navigator.mediaDevices?.getUserMedia);
-// Jaet står på kontoen, og hver brille må i tillegg ha fått lov til å bruke mikrofonen.
-export const mayTalk = () => VOICE && voiceWorks() && nett.voiceAllowed() && read()[playing() ?? ''] === true;
-// Svarer ja når det er lagret på kontoen, nei uten konto, og null når nettet svikter. Et nei gjelder her med en gang, uansett svar.
-export async function letTalk(on) {
-  const mark = () => {
-    const all = read();
-    if (on) all[playing() ?? ''] = true; else delete all[playing() ?? ''];
-    try { localStorage.setItem(SAID, JSON.stringify(all)); } catch { /* da gjelder det ikke neste gang */ }
-  };
-  if (!on) mark();
-  const saved = await nett.allowVoice(on);
-  if (on && saved) mark();
-  return saved;
-}
 export const microphone = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+// Ber om å få bruke mikrofonen, så den er klar. Svarer med det som er galt, eller ingenting. Inne i brillene kan ikke alltid spørsmålet vises, og da venter vi ikke for alltid.
+const ASKS = 12000;
+export async function askMicrophone() {
+  const got = microphone().then((stream) => { stream.getTracks().forEach((t) => t.stop()); return ''; }, () => 'The browser did not allow the microphone.');
+  const waited = new Promise((ok) => { setTimeout(ok, ASKS, 'Allow the microphone on the start page first.'); });
+  return Promise.race([got, waited]);
+}
 
 // Merket for mikrofonen: på, i bruk, eller av med en strek over.
 function drawMic(pen, state) {
@@ -326,13 +313,14 @@ export class Voice {
 
   // --- Hvert bilde ---
 
-  get wanted() { return this.able && this.on && this.heard && ((voiceWorks() && talksOpen()) || (!this.room.open && mayTalk())) && Boolean(this.together.game.running || this.together.game.travelling); }
+  get wanted() { return this.able && this.on && this.heard && voiceWorks() && (this.room.open ? talksOpen() : friendsOpen()) && Boolean(this.together.game.running || this.together.game.travelling); }
 
   update(delta) {
     const { together, room } = this;
     const { game } = together;
     this.clock = (this.clock ?? 0) + delta;
     this.rest -= delta;
+    room.sayVoice();
     if (this.wanted && !this.mic) this.start(); else if (!this.wanted && this.mic) this.close();
     if (this.mic && this.on) { const was = this.silent; this.sought += delta; if (this.silent !== was) this.stamp++; }
     if (this.able && game.inVR) this.stick();
