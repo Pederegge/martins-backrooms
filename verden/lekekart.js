@@ -31,10 +31,17 @@ export function along(slide, far, into) {
 }
 
 // Løftelianene: tar du tak nede, drar de deg rett opp og setter deg av på dekket. at er bakken de henger over.
-const lift = (x, z, ground, high, toss, tree) => ({ x, y: ground + 5.75, z, long: 5, rail: [x, high + 7.6, z], toss, lift: true, carry: 7.5, land: high, tree, course: true, toy: true });
+// Med hung henger den fra det nærmeste treet, og ikke fra en egen stamme.
+const lift = (x, z, ground, high, toss, more = {}) => ({ x, y: ground + 5.75, z, long: 5, rail: [x, high + 7.6, z], toss, lift: true, carry: 7.5, land: high, course: true, toy: true, ...more });
+const hung = (...a) => lift(...a, { hung: true });
 export const LIFTS = [
   lift(61.3, 54.8, 0.45, LOOKOUT, [-3.8, 0]),   // fra stranda ved lagunen og opp til utkikken med stupebrettet
   lift(56, 90.5, 1.9, 32, [0, -3.2]),           // fra skogen ved leiren og helt opp til dekkene over trærne
+  // Opp til ringen av små dekk, til kjempetrærne og til trehusene, så det er lett å komme opp igjen når man faller.
+  hung(70.9, 69.3, 1.2, 12, [-1.2, -2.8]), hung(58.1, 84.2, 1.2, 12, [3, 0]), hung(51.4, 94.7, 1.6, 12, [0, 3]),
+  hung(99, 71, 1.4, 13, [3.2, 0]), hung(99, 92, 2, 13, [3.2, 0]),
+  hung(50.4, 76.7, 1, 14.1, [-2.5, 0]), hung(92.6, 86.6, 1.6, 13.9, [-2.5, 0]),
+  hung(104, 105.1, 1.1, 15.2, [3, 0]), hung(93.1, 55.4, 0.7, 15.8, [3.2, 0]), hung(36, 56.6, 1, 14.2, [3, 0]),
 ];
 
 // Husken: et dekk på stranda, og et langt tau som henger klart ved kanten. Den går ut over lagunen.
