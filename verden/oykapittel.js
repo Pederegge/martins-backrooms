@@ -379,7 +379,7 @@ export class Island {
     const { keeps } = this.quest;
     const mine = keeps?.has('glasses');
     this.fitting = { mesh, time: 0, hugged: 0, lay: mine ? null : new THREE.Vector3(x + 0.5, this.bane.groundAt(x + 0.5, z) + 0.06, z + 0.3) }; // fant du dem aldri, ligger de på bakken utenfor buret
-    talk(game, mate, 'You came for me!', 'jubel');
+    talk(game, mate, 'I had a plan, you know!', 'jubel');
     if (mine) game.say(keeps.has('acorn') ? 'Give Pip his glasses\nand his hat!' : 'Give Pip\nhis glasses!', 4);
     else game.say(keeps?.has('acorn') ? 'His glasses are here!\nGive him those and his hat.' : 'His glasses are here,\non the ground!', 4);
   }
@@ -391,7 +391,7 @@ export class Island {
     if (f.on) {
       // Klemmen, og så det han vet. Så går alarmen.
       if (f.hugged && !f.told && f.time - f.hugged > 1.2) { f.told = true; talk(game, mate, 'They took Bo and Kiki!', 'redd'); }
-      if (f.told && !f.plan && f.time - f.hugged > 4) { f.plan = true; talk(game, mate, 'I can open the portal!', 'kom'); }
+      if (f.told && !f.plan && f.time - f.hugged > 4) { f.plan = true; talk(game, mate, 'I can hack the portal!', 'kom'); }
       if (this.alarm || (f.hugged && f.time - f.hugged > HUG[0]) || f.time - f.on > HUG[1]) { this.fitting = null; this.flee(); }
       return;
     }
