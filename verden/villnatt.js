@@ -9,6 +9,7 @@ import { Pile, air, gritMany, setMood } from './ruinlys.js';
 import { rich } from './dagslys.js';
 import { DECKS, FIRE, MUSHROOMS, PIER, RUIN, ground } from './villmark.js';
 import { night } from './villstoff.js';
+import { Closest } from './naert.js';
 
 // [sekunder, fra, til, hvor mye natt fra og til, hva som skygger etterpå]. Lyset bytter mellom sol og måne mens det er mørkest.
 const DAY = [
@@ -119,6 +120,7 @@ export class Nightfall {
     g.instanceCount = LAMPS.length;
     const mesh = new THREE.Mesh(g, rich(gritMany(this.bane.scenery.plank, { pale: 0.5, bright: 2.3 }), { relief: 0.02, moss: 0.2, worn: 0.3 }));
     mesh.frustumCulled = false;
+    this.closest = new Closest(g, ['place', 'turn'], this.spots.map(([x, , z]) => ({ x, z })), 26);
     return mesh;
   }
 
@@ -200,6 +202,7 @@ export class Nightfall {
   }
 
   update(delta) {
+    this.closest.update(this.game?.head ?? this.chapter.game.head);
     const { game } = this;
     if (this.hurried && where.step === this.haste) { this.hurried = false; this.haste = 0; }
     const before = where.step;

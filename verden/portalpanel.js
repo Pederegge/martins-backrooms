@@ -96,8 +96,10 @@ export class GatePanel {
     return `YOU AND ${names.join(', ')}. ${names.length + 1} OF ${this.gate.mode.seats ?? 4} PLAYERS`;
   }
 
-  // Har du valgt skytebanen?
-  get practice() { return this.gate?.key === 'kokos' && pick('kokos', 'play') === 'range'; }
+  // Det du har valgt å gjøre i kokosnøttmodusen: kastingen, mesterskapet eller skytebanen.
+  get play() { return this.gate?.key === 'kokos' ? pick('kokos', 'play') : null; }
+
+  get practice() { return this.play === 'range'; }
 
   // Linjene for en modus. step går til den neste eller den forrige.
   lines(key) {
@@ -127,7 +129,7 @@ export class GatePanel {
       const usual = () => (o.level ? livesOf(o.usual) : o.usual);
       const list = () => (typeof o.usual === 'number' ? [...new Set([...o.of, usual()])].sort((a, b) => a - b) : o.of); // ord står i den rekkefølgen de er skrevet
       const now = () => own(key, o.key) ?? usual();
-      const off = () => this.practice && !o.aside; // på skytebanen er det ingen klokke og ingen andre
+      const off = () => this.play && this.play !== 'throw' && !o.aside; // skytebanen har ingen klokke, og mesterskapet har sin egen
       rows.push({
         name: o.name, value: () => (o.say ? o.say(now()) : String(now())), about: () => (off() ? 'ONLY FOR COCONUTS' : now() === usual() ? 'THE USUAL' : ''),
         step: (by) => { const next = cycle(list(), now(), by); put(key, o.key, next === usual() ? undefined : next); },
@@ -273,8 +275,8 @@ export class GatePanel {
       words(pen, row.value(), middle, about ? mid - 16 : mid, 52, '#ffffff', { align: 'center', weight: 900, room: face ? 330 : 440 });
       if (about) words(pen, about, middle, mid + 29, 27, '#ffc46a', { align: 'center', weight: 700, room: face ? 330 : 440 });
     });
-    const note = this.team() || (key === 'sandbox' ? 'PRESS X INSIDE FOR THE TOY BOX' : this.practice ? 'JUST PRACTICE. NO SCORE' : counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO POINTS OR HIGH SCORE');
-    words(pen, note, DOTS / 2, TOP + rows.length * this.row + 16, 29, counts(key) && !this.practice ? '#8fa19e' : '#ffc46a', { align: 'center', weight: 700, room: DOTS - 90 });
+    const note = this.team() || (key === 'sandbox' ? 'PRESS X INSIDE FOR THE TOY BOX' : this.practice ? 'JUST PRACTICE. NO SCORE' : this.play === 'cup' || counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO POINTS OR HIGH SCORE');
+    words(pen, note, DOTS / 2, TOP + rows.length * this.row + 16, 29, (this.play === 'cup' || counts(key)) && !this.practice ? '#8fa19e' : '#ffc46a', { align: 'center', weight: 700, room: DOTS - 90 });
     const low = high - PLAY + 6;
     plate(40, low, 250, PLAY - 26, 34, at === 'back' ? '#ffd257' : '#33464a');
     words(pen, 'BACK', 165, low + (PLAY - 26) / 2, 50, at === 'back' ? '#11181a' : '#ffffff', { align: 'center' });

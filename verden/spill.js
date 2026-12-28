@@ -15,7 +15,7 @@ import { Quest } from './oppdrag.js';
 import { Together } from './sammen.js';
 import { Signs } from './gester.js';
 import { NameTag } from './eier.js';
-import { Passage } from './portaler.js';
+import { Passage, standAt } from './portaler.js';
 import { Mist } from './taake.js';
 import { WaitingLights } from './ventelys.js';
 import { Ahead } from './forut.js';
@@ -1444,6 +1444,7 @@ export class Game {
     this.body.updateMatrixWorld(true);
     this.head.setFromMatrixPosition(this.camera.matrixWorld);
     this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
+    standAt(this.head, delta);
     const still = this.light || (this.trip && !free) || this.stuck;
     // Er du en ting i Be a thing, flytter kapittelet både den og kameraet bak den, se styring.js.
     if (!this.light && this.quest?.chapter?.steer?.(delta, move, fast)) {

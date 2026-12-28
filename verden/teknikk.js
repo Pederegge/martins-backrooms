@@ -23,6 +23,9 @@ function store(file, renderer) {
   return stores.get(file);
 }
 
+// Ferdig når tingene i fila er lastet ned.
+export const loaded = (file, renderer = null) => store(file, renderer).ready;
+
 // To lamper som følger med rommet, og litt gjenskinn. uLight er fargen på lyset der tingen står.
 const ROOM = /* glsl */`
   uniform vec3 uLight;

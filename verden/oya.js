@@ -183,8 +183,8 @@ async function build(bane, renderer) {
   const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
   const at = [x, ground.at(x, z) + 1.3, z];
   const { rgb } = LAMP_COLOURS[t.colour];
-  const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
-  const door = look.billboards([{ place: [...at, 0.4], size: [2.3, 3.1], tint: [...rgb, 1] }], set.portal);
+  const set = { portal: opening({ to: [t.to] }), rays: rays(), specks: specks(), pool: pool() };
+  const door = look.billboards([{ place: [...at, set.portal.seed(t.to)], size: [2.3, 3.1], tint: [...rgb, 1] }], set.portal);
   door.renderOrder = 3; // etter sjøen, ellers tegnes den over
   group.add(door);
   let halo = null;
@@ -314,13 +314,16 @@ function furnish(props) {
 
 // Gress, bregner og kratt. Det høye gresset er tett nok til å gjemme seg i.
 function green(pile, bane) {
+  // I Gun Ape er det ryddet rundt der man starter, så det ikke gror foran tavlene.
+  const { start, sign } = bane.duel ?? {};
+  const bare = (x, z) => start && Math.min(Math.hypot(x - start.x, z - start.z), Math.hypot(x - sign.x, z - sign.z)) < 4.2;
   const dim = (c, k) => c.map((v) => v * k);
   for (let i = 0, n = 0; i < 1500 && n < 300; i++) {
     const [x, z] = [6 + 52 * roll(i * 1.9), 3 + 46 * roll(i * 3.1 + 2)];
     const edge = away(x, z);
     if (edge > 0.9 || Math.hypot(x - 33, z - 13) < 4 || Math.hypot(x - 38, z - 50.5) < 4) continue;
     if (edge < 0.7 && Math.sin(x * 0.4) + Math.sin(z * 0.33 + 1) < 0.35) continue;
-    if (!bane.clearAt(x, z, 0.45) || bane.shades.some((t) => t.r > 0.3 && Math.hypot(t.x - x, t.z - z) < t.r + 0.2) || onPath(x, z)) continue;
+    if (!bane.clearAt(x, z, 0.45) || bane.shades.some((t) => t.r > 0.3 && Math.hypot(t.x - x, t.z - z) < t.r + 0.2) || onPath(x, z) || bare(x, z)) continue;
     const kind = edge > 0.76 ? ['kratt', 'busk', 'bregne'][n % 3] : ['gress', 'gress', 'bregne', 'gress'][n % 4];
     const wide = { kratt: 1.7, busk: 1.6, bregne: 1.15, gress: 0.95 }[kind] * (0.75 + 0.5 * roll(i));
     plant(pile, kind, [x, ground.at(x, z) - 0.04, z], wide, i, dim([0.8, 0.95, 0.7], 0.65 + 0.4 * roll(i + 3)));
@@ -333,13 +336,13 @@ function green(pile, bane) {
     const s = roll(n + k * 7) > 0.5 ? 1 : -1;
     const across = Math.abs(bx - ax) > Math.abs(bz - az);
     const [x, z] = [ax + (bx - ax) * t + (across ? 0 : s * 0.36), az + (bz - az) * t + (across ? s * 0.36 : 0)];
-    if (away(x, z) < 0.88) plant(pile, roll(n + k) > 0.75 ? 'bregne' : 'gress', [x, ground.at(x, z) - 0.04, z], 0.55 + 0.35 * roll(k + n), n * 9 + k, dim([0.9, 0.9, 0.68], 0.6 + 0.35 * roll(k)));
+    if (away(x, z) < 0.88 && !bare(x, z)) plant(pile, roll(n + k) > 0.75 ? 'bregne' : 'gress', [x, ground.at(x, z) - 0.04, z], 0.55 + 0.35 * roll(k + n), n * 9 + k, dim([0.9, 0.9, 0.68], 0.6 + 0.35 * roll(k)));
   }
   for (const [n, [cx, cz, wide]] of GRASS.entries()) for (let i = 0; i < 24; i++) {
     const [a, r] = [roll(n * 31 + i) * 6.28, wide * Math.sqrt(roll(n * 17 + i * 1.7))];
     const [x, z] = [cx + Math.sin(a) * r, cz + Math.cos(a) * r];
     const kind = i % 6 === 0 ? 'busk' : 'gress';
-    plant(pile, kind, [x, ground.at(x, z) - 0.05, z], kind === 'busk' ? 1.7 : 2.6 + 0.6 * roll(i + n), i + n * 40, dim([0.72, 0.95, 0.6], 0.7 + 0.45 * roll(i + n * 3)));
+    if (!bare(x, z)) plant(pile, kind, [x, ground.at(x, z) - 0.05, z], kind === 'busk' ? 1.7 : 2.6 + 0.6 * roll(i + n), i + n * 40, dim([0.72, 0.95, 0.6], 0.7 + 0.45 * roll(i + n * 3)));
   }
 }
 

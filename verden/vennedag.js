@@ -34,7 +34,8 @@ const RADIO = { pav: [51.6, 27.2], fire: [61.6, 53.4], cafe: [58.2, 82.4] };
 const SCOPE = { pav: [53.4, 20.8], fire: [49.2, 59.8], cafe: [52.4, 81] };
 const LOG = { x: 53.8, y: FLOOR.fire + 0.09, z: 50.1 };
 const ITEMS = ['pinne', 'kopp', 'lykt', 'stokk', 'radio', 'kikkert', 'hatt'];
-const ACTS = new Set(['sit', 'drumming', 'roast', 'raise', 'bears', 'snooze', 'settle', 'lounge', 'brew', 'tinker', 'scope', 'upon', 'sulk', 'handstand', 'dance', 'lamp', 'munch', 'sip', 'startle', 'wave', 'nods', 'shrug', 'point', 'five', 'offer', 'clap', 'beat', 'hop', 'tumble', 'groom', 'touch', 'seek', 'beckon', 'scratch', 'peek', 'shield', 'cower', 'chill', 'lean', 'taunt', 'scheme', 'clash']);
+const ACTS = new Set(['sit', 'drumming', 'roast', 'raise', 'bears', 'snooze', 'settle', 'lounge', 'brew', 'tinker', 'scope', 'upon', 'sulk', 'handstand', 'dance', 'lamp', 'munch', 'sip', 'startle', 'wave', 'nods', 'shrug', 'point', 'five', 'offer', 'clap', 'beat', 'hop', 'tumble', 'groom', 'touch', 'seek', 'beckon', 'scratch', 'peek', 'shield', 'cower', 'chill', 'lean', 'taunt', 'scheme', 'clash', 'kiss']);
+const BLOWS = 0.3; // så ofte Kiki slenger et kyss før hun stikker av
 const TALKS = ['hei', 'jubel', 'kom', 'undring', 'redd'];
 const LOCAL = new Set(['pat', 'clap']); // det du får dem til selv, og som bare du ser
 const V = (...a) => new THREE.Vector3(...a);
@@ -131,6 +132,7 @@ export class Day {
       case 'drumming': return { at: DRUMS[g.i] ?? DRUMS[0], beat: () => this.beat(), hit: (hard, i) => play.drum(i ?? g.i ?? 0, hard, false, 0.6) };
       case 'dance': case 'chill': return { beat: () => this.beat() };
       case 'clash': return { pal: this.mates[g.i], misses: g.times ?? 0, onHit: (at) => { game.sound?.from('klapp-2', at.toArray(), { level: 1, rate: 1, reach: 6 }); game.spark?.(at, 8); } };
+      case 'kiss': return { onBlow: (at) => game.spark?.(at, 5) };
       case 'roast': return { at: { ...FIRE, y: FLOOR.fire + 0.1 } };
       case 'snooze': case 'settle': return { seat: seated };
       case 'lounge': return { at: { ...seatOf(m), h: FLOOR.pav } };
@@ -714,9 +716,10 @@ export class Day {
     this.set(kiki, 'lean', { who: seat });
     this.say(kiki, pick(['Did you miss me?', 'Boop!', 'You again? Good.', 'Do not blink.']), 'hei');
     yield* this.wait(2.4);
-    this.set(kiki, 'taunt', { who: seat });
+    const blows = Math.random() < BLOWS; // et slengkyss for å distrahere, og så løper hun
+    if (blows) { this.set(kiki, 'kiss', { who: seat, long: 1.7 }); yield* this.wait(1.2); } else this.set(kiki, 'taunt', { who: seat });
     this.say(kiki, 'Catch me, slowpoke!', 'kom');
-    yield* this.wait(1.4);
+    yield* this.wait(blows ? 0.5 : 1.4);
     const zone = zoneOf(kiki) ?? 'fire';
     const ring = [...PLACES[zone]].sort((a, b) => gap(kiki, { x: b[0], z: b[1] }) - gap(kiki, { x: a[0], z: a[1] }));
     let got = false;

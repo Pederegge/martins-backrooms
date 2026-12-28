@@ -6,7 +6,13 @@ import * as look from './flater.js';
 
 const GRAVITY = 9.8;
 const REACH = 0.34;        // så nær tauet må hånden være for å få tak, i meter
+const EAGER = 1.05;        // lianene i en rekke får du tak i så langt unna, for der svinger den neste mot deg
+const COMES = 2.4;         // og så fort gjør den det
+const PASSED = 1.2;        // så lenge kan du ikke ta tak bakover i rekka, i sekunder
+const GRIP = 5.2;          // så langt nede henger du best i dem, og hånden glir rolig dit
+const CARRY = [3.4, 4.8];  // farten du har med deg over i den neste, minst og mest
 const PUMP = 2.8;          // så mye fart du får dit du ser, i meter i sekundet for hvert sekund
+const HOIST = 1.4;         // farten når et tau med hoist drar deg opp, i meter i sekundet
 const HIGHEST = 0.5;       // så høyt opp svinger du av deg selv, som en del av lengden på tauet
 const DRAG = 0.1;          // så mye av farten du mister i lufta
 const FLING = 1.12;        // farten du har med deg når du slipper
@@ -36,6 +42,8 @@ const LAG = 4.5;           // og så mye bremser lufta dem
 const TAUT = 210;          // stykket mellom festet og hånden din er strammere
 const SLENDER = 0.52;      // så tynne er lianene i forhold til tauene, så neven når rundt
 const DETAIL = 20;         // nærmere enn dette tegnes de med blader og tvinnet bark, i meter
+const GONE = 40;           // og lianene i svingløypa tegnes ikke lenger unna enn dette
+const TIPS = 28;           // tuppene er så små at de ikke synes lenger unna enn dette
 const CLOSE = 9;           // men aldri flere enn så mange
 
 const WIND = 'susing';      // sløyfa som brukes til lufta forbi ørene
@@ -215,7 +223,9 @@ export class Slings {
   // wide er hvor langt til hver side det svinger av seg selv, way er veien som [x, z], og phase når på runden det begynner.
   // rail er stedet festet går til når noen henger i det, som [x, y, z], og toss er farten du får med deg når du slipper der.
   // lift og land er en liane som drar deg opp til et dekk og setter deg av, og carry er farten. lean er hvor langt ut til siden tauet henger klart.
+  // line er nummeret i en rekke lianer man svinger seg langs, med ett tall hoppet over der det er noe å lande på imellom. meet er hvor langt den neste svinger ut for å møte deg, og land er stedet du kommer til når du slipper: { x, z, top }.
   // wheel er en mast tauene snurrer rundt: { arm, many }, og turn er hvor på runden. Med arm er det selve armen, og den holder man ikke i.
+  // hoist er hvor langt tauet drar deg opp når du griper det fra bakken, i meter, og pump er farten du får dit du ser, i stedet for den vanlige.
   // rope er materialet på tauene, links gjør dem til kjettinger, og leafy er hvor grønne og bladrike de er, fra 0 til 1. grip er det man holder i nederst: { geometry, material }.
   constructor(game, group, list, { rope, grip = null, links = false, leafy = 0, grabbed = null }) {
     this.game = game;
@@ -287,7 +297,7 @@ export class Slings {
   rest(s, into) {
     if (s.wheel) { const { tilt } = this.wheels.get(s.wheel); return this.spoke(s, s.arm ? 0 : Math.sin(tilt) * s.long, s.arm ? 0.3 : Math.cos(tilt) * s.long, into); }
     if (s.lean) return into.set(s.top.x + s.lean[0], s.top.y - Math.sqrt(s.long * s.long - s.lean[0] ** 2 - s.lean[1] ** 2), s.top.z + s.lean[1]);
-    const off = s.wide * Math.sin(this.time * Math.sqrt(GRAVITY / s.long) + s.phase);
+    const off = THREE.MathUtils.lerp(s.wide * Math.sin(this.time * Math.sqrt(GRAVITY / s.long) + s.phase), -(s.out ?? 0), s.near ?? 0);
     return into.set(s.top.x + s.way[0] * off, s.top.y - Math.sqrt(Math.max(0, s.long * s.long - off * off)), s.top.z + s.way[1] * off);
   }
 
@@ -307,6 +317,8 @@ export class Slings {
       if (this.held?.sling === s) continue;
       if (s.rail) s.top.lerp(s.home, s.gone > 1.5 ? 1 - Math.exp(-1.6 * delta) : 0);
       s.gone += delta;
+      if (s.meet) s.near = (s.near ?? 0) + (Number(this.awaits(s)) - (s.near ?? 0)) * (1 - Math.exp(-COMES * delta));
+      if (s.near > 0.02) s.out = clamp((s.meet * s.long) / clamp(s.y - this.game.head.y - 0.3, 2, s.long), 0, 0.8 * s.long); // der hånden din er, er den alltid like nær
       this.rest(s, spot);
       if (s.free >= SETTLE || s.arm) { s.end.copy(spot); continue; }
       s.free += delta;
@@ -323,6 +335,31 @@ export class Slings {
     }
   }
 
+  // Er denne den neste for deg? Da svinger den hit, enten du henger i den før eller står på kanten foran den.
+  awaits(s) {
+    const { held, game: { head } } = this;
+    if (held) return held.sling.line !== undefined && held.sling.line === s.line - 1;
+    const [x, z] = [s.x - head.x, s.z - head.z];
+    const ahead = x * s.way[0] + z * s.way[1];
+    return ahead > 1.5 && ahead < 7.5 && Math.abs(x * s.way[1] - z * s.way[0]) < 1.8 && head.y > s.y - 7;
+  }
+
+  // På vei fram mot den neste i rekka. Da er den ledige hånden ute etter den, og ikke lianen du alt henger i.
+  onward() {
+    const { held } = this;
+    if (held?.sling.line === undefined) return false;
+    const { speed, sling: { line, way } } = held;
+    return speed.x * way[0] + speed.z * way[1] > 0.5 && this.list.some((s) => s.line === line + 1);
+  }
+
+  // Så langt unna får hånden tak i denne. Er du midt i rekka, er det bare den neste som kommer deg i møte.
+  reach(s) {
+    const { held, game } = this;
+    if (s.line !== undefined && !held && this.let?.sling.line >= s.line && this.time - this.let.done < PASSED) return 0; // den du nettopp slapp
+    if (s.line === undefined || (held ? held.sling.line !== s.line - 1 : game.head.y < s.y - 6.6)) return REACH;
+    return game.forward.x * s.way[0] + game.forward.z * s.way[1] > 0.2 ? EAGER : REACH;
+  }
+
   // Tauet hånden er inntil, og hvor langt nede på det.
   find(at, but = null) {
     let best = null;
@@ -332,7 +369,7 @@ export class Slings {
       const long = out.length();
       const down = clamp(spot.copy(at).sub(s.top).dot(out) / (long * long), 0.12, 1);
       const far = spot.copy(s.top).addScaledVector(out, down).distanceTo(at);
-      if (far < (best?.far ?? REACH)) best = { sling: s, far, long: down * long };
+      if (far < this.reach(s) && far < (best?.far ?? Infinity)) best = { sling: s, far, long: down * long };
     }
     return best;
   }
@@ -371,7 +408,7 @@ export class Slings {
         continue;
       }
       if (!h.sling) {
-        const found = this.find(at, h.wait > 0 ? h.last : null);
+        const found = this.find(at, h.wait > 0 ? h.last : this.onward() ? this.held.sling : null);
         if (found) this.grab(side, found, at);
       }
       if (this.held?.side === side) active = at.clone();
@@ -388,11 +425,41 @@ export class Slings {
     if (!this.held && !game.inVR && game.gliding) { speed.x += game.gliding.x; speed.z += game.gliding.z; }
     if (this.held && this.held.sling !== sling) this.leave(this.held.sling);
     this.held = { sling, side, long: Math.max(0.2, Math.min(long, sling.long)), speed: speed.clampLength(0, SWIFT), arm: new THREE.Vector3(), from: at.clone().sub(game.head), gone: 0 };
+    if (sling.line !== undefined) this.carry(at);
     known = true;
     const hard = smooth(speed.length(), 1, SWIFT); // jo fortere du kommer, jo hardere rykker det
     game.sound?.from(this.links ? 'kjetting' : 'knirk', at.toArray(), { level: 0.45 + 0.4 * hard, rate: this.links ? 1.15 : 1.5, reach: 2 });
     this.grabbed?.(at, sling, hard);
     game.shudder?.(0.45 + 0.4 * hard, 45 + 60 * hard, side);
+  }
+
+  // I en rekke går farten videre inn i den nye lianen, i stedet for å bli borte i rykket.
+  carry(at) {
+    const { game, held, held: { sling, speed } } = this;
+    const [x, z] = sling.way;
+    if (speed.x * x + speed.z * z < -0.5 || game.forward.x * x + game.forward.z * z < 0.2) return;
+    out.copy(at).sub(sling.top);
+    held.long = clamp(out.length(), 0.2, sling.long);
+    out.normalize();
+    const along = x * out.x + z * out.z;
+    const fast = clamp(speed.length(), ...CARRY);
+    speed.set(x, 0, z).addScaledVector(out, -along).normalize().multiplyScalar(fast);
+  }
+
+  // Slipper du den siste før en grein, bærer farten akkurat fram til den.
+  toward({ x, z, top }) {
+    const { game, game: { head, forward } } = this;
+    const { speed, sling: { way } } = this.let;
+    const [dx, dz] = [x - head.x, z - head.z];
+    const far = Math.hypot(dx, dz);
+    if (far > 7.5 || far < 0.5 || dx * way[0] + dz * way[1] < 0 || speed.x * way[0] + speed.z * way[1] < 0.5 || forward.x * way[0] + forward.z * way[1] < 0.2) return false;
+    const rise = top + game.baseAt(head.x, head.z) - game.bane.groundAt(head.x, head.z) - game.low; // øynene er ikke alltid like høyt over beina
+    const up = clamp(speed.y, Math.sqrt(2 * GRAVITY * Math.max(0.25, rise + 0.35)), 5.2);
+    const time = (up + Math.sqrt(Math.max(0, up * up - 2 * GRAVITY * rise))) / GRAVITY;
+    const fast = Math.min(6.5, far / time);
+    speed.set((dx / far) * fast, up, (dz / far) * fast);
+    game.homing = true;
+    return true;
   }
 
   // Tauet du slapp, svinger videre av seg selv.
@@ -406,6 +473,7 @@ export class Slings {
     if (h.sling && this.game.inVR && this.game.holding(rest)) {
       const at = this.game.hands()[rest]?.position;
       if (at) {
+        if (h.sling !== this.held.sling && this.find(at)?.sling !== h.sling) { this.drop(); return; } // den er for langt unna nå
         if (h.sling !== this.held.sling) this.leave(this.held.sling);
         Object.assign(this.held, { sling: h.sling, side: rest, long: h.long, from: at.clone().sub(this.game.head) });
         return;
@@ -430,9 +498,11 @@ export class Slings {
       for (const { v } of held.past ?? []) if (worth(v) > worth(speed)) speed.copy(v);
     }
     if (held.sling.rail) speed.clampLength(0, held.sling.lift ? 0.8 : 3); // en taubane slipper deg av rolig
-    speed.multiplyScalar(FLING).addScaledVector(arm.clampLength(0, 3), -PULL);
+    this.let = Object.assign(held, { done: this.time });
+    const aimed = held.sling.land?.top !== undefined && this.toward(held.sling.land);
+    if (!aimed) speed.multiplyScalar(FLING).addScaledVector(arm.clampLength(0, 3), -PULL);
     if (held.sling.toss) { speed.x += held.sling.toss[0]; speed.z += held.sling.toss[1]; } // og inn over dekket øverst
-    speed.y += HOP;
+    if (!aimed) speed.y += HOP;
     speed.clampLength(0, held.sling.wheel ? HURLED : SWIFT);
     game.arms.velocity.copy(speed);
     game.arms.flung = Math.hypot(speed.x, speed.z);
@@ -450,6 +520,13 @@ export class Slings {
     held.arm.lerp(spot.copy(out).sub(held.from).divideScalar(Math.max(delta, 0.001)).clampLength(0, 6), 0.3);
     held.from.copy(out);
     if (!game.inVR) held.long = clamp(held.long + (game.keys.has('KeyC') - (game.keys.has('ShiftLeft') || game.keys.has('ShiftRight'))) * 1.2 * delta, 0.3, sling.long);
+    if (sling.line !== undefined && held.long < GRIP) held.long = Math.min(GRIP, held.long + 1.2 * delta);
+    // Noen tau drar deg litt opp når du griper, så beina slipper bakken.
+    if (sling.hoist && (held.hoisted ?? 0) < sling.hoist) {
+      const up = Math.min(sling.hoist - (held.hoisted ?? 0), HOIST * delta);
+      held.hoisted = (held.hoisted ?? 0) + up;
+      held.long = Math.max(0.3, held.long - up);
+    }
     if (sling.wheel) return this.whirl(delta, at);
     if (sling.rail) {
       out.copy(sling.rail).sub(sling.top);
@@ -461,7 +538,7 @@ export class Slings {
     // Du får fart dit du ser, så lenge du er på vei den veien. Bakover går det av seg selv.
     flat.set(game.forward.x, 0, game.forward.z).normalize();
     const lift = (held.long - (sling.top.y - at.y)) / held.long;
-    if (!sling.rail && speed.dot(flat) > -0.25 && lift < HIGHEST) speed.addScaledVector(flat, PUMP * delta);
+    if (!sling.rail && speed.dot(flat) > -0.25 && lift < HIGHEST) speed.addScaledVector(flat, (sling.pump ?? PUMP) * delta);
     speed.y -= GRAVITY * delta;
     speed.multiplyScalar(Math.exp(-(sling.rail ? 1.4 : DRAG) * delta));
     // Hånden kan ikke komme lenger fra festet enn tauet rekker.
@@ -514,7 +591,7 @@ export class Slings {
     if (!this.list.some((s) => Math.hypot(s.end.x - game.head.x, s.end.z - game.head.z) < TIP && Math.abs(s.end.y - game.head.y) < 2.5)) return;
     this.told = this.time + 14;
     this.tips = (this.tips ?? 0) + 1;
-    game.say(game.inVR ? 'Squeeze your pointer finger\nto grab. Let go to fly!' : 'Hold SPACE to grab.\nLet go to fly!', 5);
+    game.say(game.inVR ? `${game.armed('R') ? 'Hold the side button' : 'Squeeze your pointer finger'}\nto grab. Let go to fly!` : 'Hold SPACE to grab.\nLet go to fly!', 5);
   }
 
   // Leddene i ett tau, ett lite steg fram i tid.
@@ -568,7 +645,9 @@ export class Slings {
     const steps = Math.ceil(passed / 0.014);
     const close = new Set(this.far ? this.list.filter((s) => { s.off = this.held?.sling === s ? 0 : Math.hypot(s.end.x - head.x, s.end.z - head.z); return s.off < DETAIL; }).sort((a, b) => a.off - b.off).slice(0, CLOSE) : this.list);
     const many = new Map([[this.near, 0], [this.far, 0]]);
-    this.list.forEach((s, i) => {
+    let held = 0;
+    for (const s of this.list) {
+      if (s.line !== undefined && s.off > GONE) continue; // svingløypa synes ikke fra andre siden av jungelen
       if (!close.has(s)) { s.lively = false; this.straight(s); }
       else if (!s.lively) { s.lively = true; this.straight(s); }
       else for (let k = 0; k < steps; k++) this.bend(s, passed / steps);
@@ -578,19 +657,21 @@ export class Slings {
       const { attributes } = mesh.geometry;
       s.joints.forEach(({ at, down }, k) => attributes[`j${k}`].setXYZW(n, at.x, at.y, at.z, down));
       attributes.kind.setXYZW(n, s.thick, s.seed, s.leafy, s.long);
-      if (!this.grips) return;
+      if (!this.grips || s.off > TIPS) continue;
+      const i = held++;
       const { place, turn } = this.grips.geometry.attributes;
       const [last, over] = [s.joints[JOINTS - 1].at, s.joints[JOINTS - 2].at];
       const q = new THREE.Quaternion().setFromUnitVectors(THREE.Object3D.DEFAULT_UP, out.copy(over).sub(last).lengthSq() > 1e-4 ? out.normalize() : out.set(0, 1, 0));
       place.setXYZW(i, last.x, last.y, last.z, 1);
       turn.setXYZW(i, q.x, q.y, q.z, q.w);
-    });
+    }
     for (const [mesh, n] of many) {
       if (!mesh) continue;
       mesh.geometry.instanceCount = n;
       mesh.visible = n > 0;
       for (const [name, a] of Object.entries(mesh.geometry.attributes)) if (name === 'kind' || /^j\d$/.test(name)) a.needsUpdate = true;
     }
+    if (this.grips) this.grips.geometry.instanceCount = held;
     if (this.grips) for (const name of ['place', 'turn']) this.grips.geometry.attributes[name].needsUpdate = true;
   }
 
@@ -603,7 +684,7 @@ export class Slings {
     const shown = { ...hands };
     for (const side of ['L', 'R']) {
       const [hand_, sling] = [hands[side], this.hands[side].sling];
-      if (!hand_ || !sling) continue;
+      if (!hand_ || sling !== held.sling) continue; // den andre hånden har sluppet lianen du kom fra
       const part = clamp(this.hands[side].long / sling.long, 0.05, 1) * sling.long;
       const k = sling.joints.findIndex((o, i) => i > 0 && o.down >= part - 0.01);
       if (k < 1) continue;
