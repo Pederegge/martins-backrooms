@@ -804,7 +804,7 @@ export class Game {
     if (!this.light) this.mist.update(delta, this.head);
     if (this.bane.sight) {
       this.walls ??= new BehindWalls(this.bane.sight, this.world.group, this.quest.group, this.quest.lobby?.group);
-      if (this.trip || this.cold) this.walls.release();
+      if ((this.trip && !this.quest.finale?.indoors) || this.cold) this.walls.release(); // i en film inne i rommene skjules det bak veggene som ellers
       else this.walls.update(delta, this.head);
     }
     const early = this.quest.opening === 'lek'; // det er helt mørkt til startmenyen er laget
@@ -822,7 +822,7 @@ export class Game {
       return;
     }
     if (this.cold) this.warm();
-    this.screening.update(delta, this.head, this.trip?.kind === 'slutt');
+    this.screening.update(delta, this.head, this.trip?.kind === 'slutt' && !this.quest.finale?.indoors);
     if (!this.behind || this.behind.near) this.arrivals.update(now);
     this.sound?.update(delta, this.head, this.forward, { ...(this.feeling = this.quest.mood()), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);

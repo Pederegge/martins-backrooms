@@ -91,6 +91,8 @@ class LobbyFilm extends Cuts {
     if (game.quest.table) { this.station = game.quest.table; this.station.visible = false; } // nøkkelstasjonen står der du ligger
   }
 
+  get indoors() { return true; } // det bak veggene tegnes ikke, se bakvegg.js og skjerming.js
+
   get mood() { return { tension: 0.3, hunted: false }; }
 
   dispose() { if (this.over) return; super.dispose(); if (this.station) this.station.visible = true; }
