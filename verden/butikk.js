@@ -9,6 +9,7 @@ import { paint } from './formfarge.js';
 import { HandTrail } from './haandspor.js';
 import { roomPaint } from './hatter.js';
 import { Buttons } from './knapper.js';
+import { LEVELS } from './nivaaer.js';
 import { buy, owns, points, priceOf, putOn, stamp, worn } from './oppgaver.js';
 import { live, wear } from './pynt-paa.js';
 import { SIX } from '../monstre/figur.js';
@@ -585,7 +586,7 @@ export class Shop {
     const left = 128;
     write(pen, pick.name.toUpperCase(), left, 54, 54, GOLD, { weight: 800, room: 440 });
     if (mine) write(pen, on ? 'YOU HAVE IT ON' : 'IT IS YOURS', left, 118, 40, ON, { weight: 800, room: 410 });
-    else if (!pick.price) write(pen, pick.cups ? `WIN IT: ${pick.win.toUpperCase()}` : pick.chest ? `TREASURE: ${placeOf(pick).toUpperCase()}` : pick.level ? `TROPHY: LEVEL ${pick.level}` : `TROPHY: FIND ${pick.book}`, left, 118, 40, '#e8e2cf', { weight: 800, room: 410 });
+    else if (!pick.price) write(pen, pick.cups ? `WIN IT: ${pick.win.toUpperCase()}` : pick.chest ? `TREASURE: ${placeOf(pick).toUpperCase()}` : pick.level ? `TROPHY: ${LEVELS[pick.level - 1].name.toUpperCase()}` : `TROPHY: FIND ${pick.book}`, left, 118, 40, '#e8e2cf', { weight: 800, room: 410 });
     else write(pen, `${price} POINTS`, left, 118, 52, points() >= price ? ON : '#ff9a7a', { weight: 800, room: 410 });
     if (!mine && pick.price && points() < price) write(pen, `${price - points()} TO GO`, left, 160, 26, '#e8e2cf', { weight: 700 });
     const label = mine ? (!this.canWear ? '' : on ? 'OFF' : 'WEAR') : pick.price ? 'BUY' : '';

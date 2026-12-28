@@ -77,7 +77,7 @@ export class YourBoard {
     pen.beginPath(); pen.roundRect(18, 294, W - 36, 176, 20); pen.fill();
     badge(pen, 82, 358, 50, level);
     write(pen, mine.name.toUpperCase(), 150, 336, 48, mine.tint, { weight: 800, room: W - 190 });
-    write(pen, next ? `${(next.from - total).toLocaleString('en')} MORE FOR LEVEL ${level + 1}` : 'THE TOP LEVEL!', 150, 380, 28, ON, { weight: 700, room: W - 190 });
+    write(pen, next ? `${(next.from - total).toLocaleString('en')} MORE FOR ${next.name.toUpperCase()}` : 'TOP OF THE TREE!', 150, 380, 28, ON, { weight: 700, room: W - 190 });
     const [bx, by, bw] = [36, 418, W - 72];
     pen.fillStyle = '#050a08';
     pen.beginPath(); pen.roundRect(bx, by, bw, 34, 17); pen.fill();
