@@ -24,7 +24,7 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 - Navn og Play: koden bruker et navn som ikke finnes, eller spillet starter ikke når man trykker Play uten lagret tur. De andre prøvene legger `game` i vinduet, så de merker det ikke. Prøves alene med `node sperre/navn.cjs` og `node sperre/trykk.cjs`. Trenger `npm install` i `sperre/` én gang.
 - Starter: Mango, Kiki eller tingene du har med deg er feil når du kommer inn med Continue, fra lobbyen eller med gongen. Prøves alene med `node sperre/starter.cjs <mappe>`.
 - Portaler: rommet synes mens du er i tunnelen, eller stedet er ikke klart når det blir lyst, så bildet stopper. Prøves alene med `node sperre/portaler.cjs 0 6` (del 0 av 6), og med `vr` bak i simulerte briller.
-- Vegger: en spiller som løper på måfå i 40 sekunder med ti bilder i sekundet på hvert sted, går gjennom noe som er tegnet, faller gjennom gulvet, kastes av gårde eller sitter fast. Prøves alene med `node sperre/vegger.cjs vakt 0 1`.
+- Vegger: en spiller som løper på måfå i 40 sekunder med ti bilder i sekundet på hvert sted, går gjennom noe som er tegnet, faller gjennom gulvet, får øynene under gulvet, kastes av gårde eller sitter fast. Prøves alene med `node sperre/vegger.cjs vakt 0 1`.
 - Robust: spillet starter ikke når nettleseren ikke får lagre, bildet fryser ved en feil, det går videre uten kontrollere, hendene ses bak Meta-menyen, en reise uten nett låser seg, eller feilmeldingen sender noe den ikke skal. Prøves alene med `node sperre/robust.cjs 0 6` (del 0 av 6).
 
 ## Hva den ikke ser

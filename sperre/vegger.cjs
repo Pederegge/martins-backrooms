@@ -32,18 +32,19 @@ const f1 = (p) => `(${p[0].toFixed(1)}, ${p[1].toFixed(1)}, ${p[2].toFixed(1)})`
 
 // Den faste prøven i sperren: løper på måfå på hvert sted med ti bilder i sekundet, for da er det lettest å gli gjennom noe.
 // Et enkelt treff kan være et blad eller en figur som flytter seg. Flere enn det er spillet. I «ting» følger kameraet deg bakfra, så der måles det ikke.
-const PLACES = ['lobby', 'havet', 'bum', 'ruinbyen', 'ruinbyen:strand', 'oya', 'kopiene', 'romskip', 'gladiator', 'duell', 'duell:bum', 'duell:arena', 'overlev', 'kokos', 'monsteret', 'uendelig', 'bossjakt', 'sandbox', 'jungel', 'krone', 'tretopp', 'klosser', 'lava', 'kjokken', 'takene', 'maane'];
-const MOST = { through: 5, under: 3, thrown: 1, stuck: 0 };
+const PLACES = ['lobby', 'havet', 'bum', 'ruinbyen', 'ruinbyen:strand', 'oya', 'kopiene', 'romskip', 'gladiator', 'duell', 'duell:bum', 'duell:bum i briller', 'duell:arena', 'overlev', 'kokos', 'monsteret', 'uendelig', 'bossjakt', 'sandbox', 'jungel', 'krone', 'tretopp', 'klosser', 'lava', 'kjokken', 'takene', 'maane'];
+const MOST = { through: 5, under: 3, buried: 2, thrown: 1, stuck: 0 };
 const LOOSE = { krone: 15 }; // her faller man ned mellom løv og grener
-const SAID = { through: 'du går gjennom', under: 'du faller gjennom', thrown: 'du kastes av gårde', stuck: 'du sitter fast' };
+const SAID = { through: 'du går gjennom', under: 'du faller gjennom', buried: 'øynene er under', thrown: 'du kastes av gårde', stuck: 'du sitter fast' };
 const guard = async (part, of) => {
   let red = 0;
   for (const place of PLACES.filter((_, i) => i % of === part)) {
-    const s = await exports.enter(place, 5, { quiet: true });
+    const [where, vr] = place.split(' i '); // i briller løper man inn i husene på bakkene, der øynene en gang havnet under gulvet
+    const s = await exports.enter(where, 5, { quiet: true, vr: Boolean(vr) });
     await s.ev(() => V.gather());
     const o = await s.ev(() => V.roam(40, { dt: 0.1, seed: 5 }));
     console.log(`${place}: ${o.far.toFixed(0)} m, ${Object.keys(MOST).map((k) => `${k} ${o[k].length}`).join(', ')}`);
-    for (const k in MOST) if (o[k].length > (k === 'through' && LOOSE[place] || MOST[k])) { red++; const p = o[k][0]; console.log(`RØDT ${place}: ${SAID[k]} ${k === 'stuck' ? '' : `${o[k].length} ganger, `}ved ${f1(p)} ${typeof p.at(-1) === 'string' ? p.at(-1) : ''}. Se nærmere med BILDE=/tmp/v LANG=40 HAKK=1 node sperre/vegger.cjs ${place} 5`); }
+    for (const k in MOST) if (o[k].length > (k === 'through' && LOOSE[place] || MOST[k])) { red++; const p = o[k][0]; console.log(`RØDT ${place}: ${SAID[k]} ${k === 'stuck' ? '' : `${o[k].length} ganger, `}ved ${f1(p)} ${typeof p.at(-1) === 'string' ? p.at(-1) : ''}. Se nærmere med BILDE=/tmp/v LANG=40 HAKK=1 node sperre/vegger.cjs ${where} 5`); }
     await s.close();
   }
   if (!red) console.log('GRØNT');
@@ -84,7 +85,7 @@ else if (require.main === module) (async () => {
   if (process.env.LANG) {
     const o = await s.ev(([n, dt, seed]) => V.roam(n, { dt, seed }), [+process.env.LANG, process.env.HAKK ? 0.1 : 1 / 30, +seed]);
     console.log(`  LØP ${o.far.toFixed(0)} m på ${o.t.toFixed(0)} s, endte på ${o.map}`);
-    for (const k of ['through', 'thrown', 'under', 'stuck']) { console.log(`    ${k}: ${o[k].length}`); for (const p of o[k].slice(0, 8)) console.log('      ', p.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' ')); }
+    for (const k of ['through', 'thrown', 'under', 'buried', 'stuck']) { console.log(`    ${k}: ${o[k].length}`); for (const p of o[k].slice(0, 8)) console.log('      ', p.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' ')); }
   }
   await s.close();
 })().catch((e) => { console.error(e); process.exit(1); });

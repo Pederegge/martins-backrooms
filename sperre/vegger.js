@@ -170,7 +170,7 @@
   };
   // Spiller på ekte med tastene langs kantene, og melder fra når du går gjennom noe tegnet, kastes, eller synker under gulvet du ser.
   V.roam = async (seconds, { dt = 1 / 30, jump = 0.15, seed = 1, each } = {}) => {
-    const T = window.T, g = T.game, out = { through: [], thrown: [], under: [], stuck: [], out: [], far: 0, t: 0 }; let r = seed * 7919;
+    const T = window.T, g = T.game, out = { through: [], thrown: [], under: [], buried: [], stuck: [], out: [], far: 0, t: 0 }; let r = seed * 7919;
     const rnd = () => { r = (r * 16807 + 11) % 2147483647; return r / 2147483647; };
     let last = null, way = rnd() * 6.28, left = 0, still = 0, hold = 0, tried = 0; const map = g.bane, from = T.t, before = T.each;
     const quiet = () => g.trip || g.scare || g.stuck || g.light || g.homing || g.slings?.hanging || g.seated || g.travelling || g.readying;
@@ -194,6 +194,8 @@
         still = far < 0.004 ? still + d : 0;
         if (still > 0.4) { way += 1.3 + rnd(); still = 0; tried++; if (tried > 9) { out.stuck.push(now); tried = 0; } } else if (far > 0.05) tried = 0;
       }
+      // Øynene skal være over gulvet, også i døra til et hus på en bakke. I vann er det annerledes.
+      if (!g.bane.waterAt(Math.floor(now[0] / 2), Math.floor(now[2] / 2)) && now[1] - (g.bane.groundAt?.(now[0], now[2]) ?? 0) < 0.1) out.buried.push([...now, 'gulvet']);
       last = now;
     };
     while (T.t - from < seconds && g.bane === map && g.running) await T.run(Math.min(5, seconds), { dt });
