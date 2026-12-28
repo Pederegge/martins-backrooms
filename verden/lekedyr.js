@@ -94,6 +94,9 @@ export class Beasts {
 
   // --- I gripestrålen ---
 
+  // Er det oppe av bakken og på beina?
+  stands({ ready, monster }) { return ready && monster.away <= 0 && monster.sunk <= 0.02 && monster.tip === null; }
+
   middle({ monster: { hunter, kind } }) { return new THREE.Vector3(hunter.x, hunter.y + 0.8 * kind.size, hunter.z); }
 
   grab(b) {
@@ -124,6 +127,24 @@ export class Beasts {
     fly.spin = Math.min(9, fly.speed.length());
     if (fly.speed.length() > 3) this.game.sound.once('kast');
     this.tells(b, 9);
+  }
+
+  // Kastes opp av trampolinen eller kanonen. Bare lederen gjør dette.
+  fling(b, way) {
+    const { hunter } = b.monster;
+    b.fly = { at: new THREE.Vector3(hunter.x, hunter.y + 0.12, hunter.z), speed: way.clampLength(0, 14), wait: 0, spin: 5, held: false };
+    b.monster.voice.once('hyl2', 0.5);
+  }
+
+  // Nok ballonger løfter det. Det henger der og spreller til noen skyter dem.
+  floats(b) {
+    const { size } = b.monster.kind;
+    const enough = this.range.toys.tied(`b${b.slot}`).length >= Math.max(2, Math.round(1 + size));
+    if (enough && !b.fly && this.stands(b)) {
+      const { hunter } = b.monster;
+      b.fly = { at: new THREE.Vector3(hunter.x, hunter.y, hunter.z), speed: new THREE.Vector3(), wait: 0, spin: 0.7 };
+    }
+    if (b.fly) b.fly.floats = enough && !b.fly.held;
   }
 
   // Lederen må vite hvor det er når en av de andre holder det.
@@ -178,6 +199,12 @@ export class Beasts {
       fly.goal.addScaledVector(fly.speed, dt);
       fly.at.lerp(fly.goal, 1 - Math.exp(-14 * dt));
       if (this.range.clock - fly.heard > LOST) fly.held = false;
+    } else if (fly.floats) {
+      const { clock, bane } = this.range;
+      const high = fly.at.y - bane.groundAt(fly.at.x, fly.at.z);
+      fly.speed.lerp(new THREE.Vector3(0.35 * Math.sin(clock * 0.4 + b.slot * 2), high < 2.2 ? 0.75 : 0.15 * Math.sin(clock), 0.35 * Math.cos(clock * 0.33 + b.slot)), 1 - Math.exp(-2 * dt));
+      fly.spin = 0.7;
+      this.shift(b, dt);
     } else if (!fly.held) {
       fly.speed.y -= 9 * (this.game.arms?.pull ?? 1) * dt;
       const fast = fly.speed.length();
@@ -248,6 +275,7 @@ export class Beasts {
       monster.root.visible = true;
       if (monster.kind.shoots && (!this.hungry || this.game.skills.active('usynlig'))) Object.assign(monster, { reload: Math.max(monster.reload, 2), full: 0 }); // snille monstre spytter ikke
       b.at = { x: monster.hunter.x, z: monster.hunter.z };
+      if (net.leads) this.floats(b);
       monster.prey = net.leads && !b.fly ? this.aim(monster) : CALM;
     }
     if (!net.leads || !net.company || (this.wait -= delta) >= 0) return;
