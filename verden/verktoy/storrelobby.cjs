@@ -27,7 +27,7 @@ for (let x = NEW.x[0]; x <= NEW.x[1]; x++) {
 const at = (type, x, y) => plan.things.find((t) => t.type === type && t.x === x && t.y === y);
 Object.assign(at('evne', 13, 4), { x: 12, y: 8 });
 Object.assign(at('lampe', 12, 4), { colour: 'varm', mode: 'lyser' });
-Object.assign(at('oyne', 11, 5), { type: 'lampe', x: 11, y: 7, colour: 'hvit', mode: 'lyser' });
+Object.assign(at('oyne', 11, 5), { type: 'lampe', x: 13, y: 6, colour: 'hvit', mode: 'lyser' });
 Object.assign(plan, { floor: floor.join(''), wallV: wallV.join(''), wallH: wallH.join('') });
 fs.writeFileSync(map, JSON.stringify(plan));
 

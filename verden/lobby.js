@@ -306,6 +306,24 @@ export class Lobby {
     this.group.add(glass);
   }
 
+  // Fra enden med TV-en ser man hele stua på en gang. Bordet, kassa og alt det andre smått ved speilet er da for langt unna til å ses,
+  // og bakvegg.js styrer visible, så dette går på laget. Tavlene blir stående.
+  hideSmall(on) {
+    if (on === Boolean(this.small)) return;
+    if (!on) { for (const [m, mask] of this.small) m.layers.mask = mask; this.small = null; return; }
+    this.small = [];
+    const at = new THREE.Vector3();
+    this.group.traverse((m) => {
+      if (!m.isMesh || m.userData.loose || m.geometry.type === 'PlaneGeometry') return;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      const { center, radius } = m.geometry.boundingSphere;
+      this.group.worldToLocal(at.copy(center).applyMatrix4(m.matrixWorld));
+      if (!(radius < 1.15) || at.z < -1 || at.z > 4.2 || at.x > OPENING.x) return;
+      this.small.push([m, m.layers.mask]);
+      m.layers.mask = 0;
+    });
+  }
+
   // Bordet står på langs, med en krakk på hver side.
   makeTable() {
     const { z } = this.group.worldToLocal(this.position.clone());
@@ -690,6 +708,7 @@ export class Lobby {
     for (const g of this.far ?? []) g.visible = !deep; // max.update har akkurat satt sin
     if (this.hats) this.hats.root.visible = x > OPENING.x - 0.3; // de henger rundt hjørnet, og ses ikke fra stua
     if (this.far && z > 13) this.far[0].visible = false; // boka, fra enden med TV-en
+    this.hideSmall(z > 13);
     for (const { figure, root } of [...this.pals.mates.map((m) => m.chimp), this.max?.max].filter(Boolean)) outline(figure, root.getWorldPosition(this.spot ??= new THREE.Vector3()).distanceTo(game.head) < 5);
     if (this.fan) this.fan.visible = !deep;
     this.hidden.visible = z < 0.1 && x < HALL.x[0];

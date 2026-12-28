@@ -191,7 +191,7 @@ export class Corners {
     const { toys } = this;
     // Fra stua er maten på disken for liten til å ses. bakvegg.js styrer visible, så dette går på laget.
     const near = head.x > WALL - 0.1;
-    for (const t of toys.toys) if (t.home) t.mesh.layers.mask = near || t.at.x < WALL + 0.1 ? 1 : 0;
+    for (const t of toys.toys) if (t.home) t.mesh.layers.mask = near || t.at.x < WALL + 0.1 ? 1 : 0; else t.mesh.layers.mask = t.at.distanceTo(head) < 10 ? 1 : 0;
     this.menu.layers.mask = near ? 1 : 0;
     this.lights.update(delta, this.beat.on ? this.beat.step : null, near);
     for (const [side, palm] of Object.entries(palms)) {
