@@ -116,10 +116,12 @@ export class KeyBar {
 
   draw() {
     const { game, root } = this;
-    const on = game.running && !game.inVR && !game.light && !game.seated && !game.starts?.open && !game.quest?.finale?.titled && !(game.trip && !game.trip.free && !cockpitOf(game));
+    const film = game.quest?.finale;
+    const skips = Boolean(film?.wantsOut) && film.skippable !== false; // en film du kan hoppe over
+    const on = game.running && !game.inVR && !game.light && !game.seated && !game.starts?.open && !film?.titled && (skips || !(game.trip && !game.trip.free && !cockpitOf(game)));
     root.hidden = !on;
     if (!on) return;
-    const list = this.hidden ? [['H', 'Keys']] : [...this.keys(), ['H', 'Hide keys']];
+    const list = skips ? [['ENTER', 'Hold to skip']] : this.hidden ? [['H', 'Keys']] : [...this.keys(), ['H', 'Hide keys']];
     const now = String(list) + named('E');
     if (now === this.drawn) return;
     this.drawn = now;

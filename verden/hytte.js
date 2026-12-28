@@ -368,7 +368,7 @@ export class Hut {
   }
 
   // Trampolinene man har bygget. Soppene er stammer på kartet og kommer med derfra.
-  get springs() { return [...this.parts.values()].filter((p) => p[0] === 'sprett').map((p) => p.held[0][1]); }
+  get springs() { return [...this.parts.values()].filter((p) => p[0] === 'sprett' || p[0] === 'sopp').map((p) => p.held[0][1]); }
 
   // Alt rives, og basen er slik den var da du begynte.
   rebuild(first) {

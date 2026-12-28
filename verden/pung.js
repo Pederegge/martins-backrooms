@@ -24,7 +24,7 @@ export class PurseCorner {
     if (now === this.drawn) return;
     this.drawn = now;
     root.firstElementChild.textContent = `\u2605 ${has}`;
-    root.lastElementChild.textContent = next ? `${next.name} in ${next.left}` : '';
+    root.lastElementChild.textContent = next ? `${next.left} more: ${next.name}` : '';
     if (this.had !== null && has > this.had) root.classList.add('more');
     this.had = has;
   }
