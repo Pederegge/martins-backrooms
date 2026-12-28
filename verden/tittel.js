@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { DROP, FRAME, HINGE, LAYERS, NECK, SHEET } from './tittel-lag.js';
 
-const FILE = new URL('./bilder/tittel-2.webp', import.meta.url).href;
+const FILE = new URL('./bilder/tittel.webp', import.meta.url).href;
 const PATIENCE = 2.5;   // er ikke bildet hentet etter så mange sekunder, kommer menyen uten logoen
 const AWAY = 2.6;       // meter fram til logoen
 const TALL = 2.3;       // så høy er den

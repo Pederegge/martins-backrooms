@@ -1,26 +1,26 @@
 /* Den levende logoen på forsiden. Bare flytting og gjennomsiktighet, så den går jevnt mens spillet lastes.
-   Lagene ligger på ett ark, bilder/tittel-2.webp. Målene er laget av lag.py sammen med logoen. */
-.title { position: relative; display: block; width: 100%; max-width: 300px; aspect-ratio: 975 / 1110; container-type: inline-size; }
-.title i { position: absolute; background: url(bilder/tittel-2.webp) no-repeat; opacity: 0; will-change: transform; }
+   Lagene ligger på ett ark, bilder/tittel.webp. Målene er laget av lag.py sammen med logoen. */
+.title { position: relative; display: block; width: 100%; max-width: 300px; aspect-ratio: 975 / 1095; container-type: inline-size; }
+.title i { position: absolute; background: url(bilder/tittel.webp) no-repeat; opacity: 0; will-change: transform; }
 .title.on i { opacity: 1; }
 .title .kropp { background-image: none; }
-.title .kropp b { position: absolute; inset: 0; background: url(bilder/tittel-2.webp) no-repeat; background-size: inherit; background-position: inherit; }
-.title .lys { left: 27.69%; top: 10.54%; width: 49.74%; height: 88.47%; background-size: 250.72% 201.22%; background-position: 0.000% 0.000%; }
-.title .bladV { left: 0.00%; top: 53.24%; width: 21.85%; height: 43.06%; background-size: 570.89% 413.39%; background-position: 35.095% 65.955%; }
-.title .bladH { left: 78.26%; top: 51.98%; width: 21.74%; height: 43.69%; background-size: 573.58% 407.42%; background-position: 92.530% 0.000%; }
-.title .ufo { left: 34.97%; top: 0.00%; width: 35.49%; height: 13.78%; background-size: 351.45% 1291.50%; background-position: 75.747% 81.075%; }
-.title .kropp { left: 40.62%; top: 15.50%; width: 35.49%; height: 43.60%; background-size: 351.45% 408.26%; background-position: 0.000% 66.220%; }
-.title .hode { left: 42.56%; top: 34.23%; width: 27.08%; height: 20.90%; background-size: 460.61% 851.72%; background-position: 90.651% 56.651%; }
-.title .ape { left: 16.62%; top: 59.73%; width: 66.97%; height: 27.12%; background-size: 186.22% 656.48%; background-position: 0.000% 88.239%; }
-.title .p { left: 39.18%; top: 49.91%; width: 29.33%; height: 32.79%; background-size: 425.17% 542.86%; background-position: 61.398% 61.290%; }
-.title .duction { left: 15.08%; top: 82.79%; width: 68.31%; height: 17.21%; background-size: 182.58% 1034.55%; background-position: 0.000% 100.000%; }
-.title .fart { left: 31.59%; top: 33.69%; width: 44.31%; height: 51.08%; background-size: 281.48% 348.50%; background-position: 62.628% 0.000%; }
-.title .blunk { left: 51.59%; top: 42.07%; width: 9.33%; height: 5.95%; background-size: 1336.26% 2993.94%; background-position: 89.867% 77.382%; }
+.title .kropp b { position: absolute; inset: 0; background: url(bilder/tittel.webp) no-repeat; background-size: inherit; background-position: inherit; }
+.title .lys { left: 27.69%; top: 10.68%; width: 49.74%; height: 88.31%; background-size: 250.72% 201.24%; background-position: 0.000% 0.000%; }
+.title .bladV { left: 0.00%; top: 53.97%; width: 21.85%; height: 43.65%; background-size: 570.89% 407.11%; background-position: 35.095% 66.281%; }
+.title .bladH { left: 78.26%; top: 52.69%; width: 21.74%; height: 44.29%; background-size: 573.58% 401.24%; background-position: 92.530% 0.000%; }
+.title .ufo { left: 34.97%; top: 0.00%; width: 35.49%; height: 13.97%; background-size: 351.45% 1271.90%; background-position: 75.747% 81.595%; }
+.title .kropp { left: 40.62%; top: 15.71%; width: 35.49%; height: 44.20%; background-size: 351.45% 402.07%; background-position: 0.000% 66.553%; }
+.title .hode { left: 42.56%; top: 34.70%; width: 27.08%; height: 21.19%; background-size: 460.61% 838.79%; background-position: 90.651% 56.768%; }
+.title .ape { left: 16.62%; top: 60.55%; width: 66.97%; height: 27.49%; background-size: 186.22% 646.51%; background-position: 0.000% 88.936%; }
+.title .p { left: 39.18%; top: 50.59%; width: 29.33%; height: 33.24%; background-size: 425.17% 534.62%; background-position: 61.398% 61.504%; }
+.title .duction { left: 15.08%; top: 83.93%; width: 68.72%; height: 16.07%; background-size: 181.49% 1105.68%; background-position: 0.000% 100.000%; }
+.title .fart { left: 31.59%; top: 34.16%; width: 44.31%; height: 51.78%; background-size: 281.48% 343.21%; background-position: 62.628% 0.000%; }
+.title .blunk { left: 51.59%; top: 42.65%; width: 9.33%; height: 6.03%; background-size: 1336.26% 2948.48%; background-position: 89.867% 77.819%; }
 .title .kropp { transform-origin: 33.7% 131.3%; }
 .title .hode { transform-origin: 36.9% 184.2%; }
 .title .blunk { transform-origin: 10.4% 515.8%; }
 .title .p { transform-origin: 45.6% 69.6%; }
-.title .lys { transform-origin: 48.8% -26.6%; }
+.title .lys { transform-origin: 48.8% -27.0%; }
 .title .ufo { transform-origin: 49.6% -6.5%; }
 .title .bladV { transform-origin: 117.4% 54.2%; }
 .title .bladH { transform-origin: -13.2% 56.3%; }
@@ -49,6 +49,6 @@
 @keyframes glow { to { opacity: .88; } }
 @keyframes loose { from { translate: 0 7.57cqw; rotate: -9deg; } }
 @keyframes hang { from { transform: rotate(0); } to { transform: translateY(-1cqw) rotate(2.4deg); } }
-@keyframes pull { from { scale: .8 0; } }
+@keyframes pull { from { scale: .8 .12; } }
 @keyframes rush { from { translate: 0 14cqw; opacity: 0; } }
 @keyframes blink { 0%, 94% { opacity: 0; } 95%, 98% { opacity: 1; } 99%, 100% { opacity: 0; } }
