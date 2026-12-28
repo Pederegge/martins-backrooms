@@ -30,6 +30,7 @@ import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
 import { Breath, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Companion, voiceOf } from './folge.js';
+import { carried } from './ihaanden.js';
 import { Room } from './plass.js';
 import { card } from './metall.js';
 import { onSetting, setting } from './innstillinger.js';
@@ -68,6 +69,8 @@ const STEER = 0.15;           // så mye av styrespaken virker i lufta når du a
 const LINGER_HERE = 1.3;      // så lenge må du stå i portalen hjem fra en modus, i sekunder
 const LOWLY = 0.36;           // lavere ting enn dette på gulvet stopper deg ikke, i meter
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
+const GIVE_UP = 4;            // så mange sekunder kan hvert bilde feile før du sendes til forsiden
+const EMPTY = 3;              // så mange sekunder uten en eneste kontroller før spillet venter på deg
 
 // Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.
 function makeVeil() {
@@ -173,6 +176,7 @@ export class Game {
     this.onLock = () => {};
     this.onEnd = () => {};
     this.onTrouble = () => {}; // et kart lastet ikke
+    this.onBroken = () => {};  // hvert bilde feilet, og spillet måtte stoppe
     this.listen();
     onSetting(() => this.sound?.tune());
     loadMaterials(this.renderer).catch(() => {});
@@ -287,7 +291,7 @@ export class Game {
       this.meter?.save();
       this.typing.clear();
       this.context?.suspend();
-    } else if (this.running) this.context?.resume();
+    } else if (this.running && !this.handless) this.context?.resume();
     this.arms.letGo();
   }
 
@@ -362,7 +366,7 @@ export class Game {
     this.cold = true;
     this.resize();
     this.last = performance.now();
-    if (!travelling) this.renderer.setAnimationLoop(() => this.frame());
+    if (!travelling) this.renderer.setAnimationLoop(() => this.turn());
   }
 
   // Hvor høyt skal gulvet i stua ligge her, så øynene kommer rett over bakken? I dypt vann flyter du med hodet over vannet.
@@ -412,7 +416,9 @@ export class Game {
   close() {
     // På vei til et nytt kart går løkka videre. Startes den på nytt i brillene, går spillet dobbelt og mister hendene.
     if (!this.travelling) this.renderer.setAnimationLoop(null);
-    this.running = false;
+    this.running = this.handless = false;
+    this.empty = 0;
+    this.wellAt = null;
     this.readying?.stop();
     this.readying = null;
     this.slings = null;
@@ -450,8 +456,7 @@ export class Game {
     if (early) early.session = null;
     session.addEventListener('visibilitychange', () => this.setAsleep(session.visibilityState !== 'visible'));
     session.addEventListener('end', () => {
-      this.close();
-      this.resize();
+      try { this.close(); this.resize(); } catch (error) { console.error(error); } // forsiden må komme uansett
       this.onEnd();
     });
     this.entering = true; // bildene før økten er i gang, ses ikke i brillene
@@ -657,11 +662,67 @@ export class Game {
 
   // --- Hvert bilde ---
 
+  // En feil i koden skal ikke fryse bildet foran øynene. Rommet tegnes likevel, og går det ikke over, kommer du til forsiden.
+  turn() {
+    const { renderer } = this;
+    const [target, enabled] = [renderer.getRenderTarget(), renderer.xr.enabled];
+    const now = performance.now();
+    try {
+      this.frame();
+      this.wellAt = now;
+    } catch (error) {
+      this.wellAt ??= now;
+      const what = String(error?.stack ?? error);
+      if (!(this.slips ??= new Set()).has(what)) { this.slips.add(what); console.error(error); }
+      if (!this.running) return;
+      if (now - this.wellAt > GIVE_UP * 1000) { this.fall(error); return; }
+      // Feilen kan ha kommet midt i et speil eller et annet lite bilde.
+      renderer.xr.enabled = enabled;
+      renderer.setRenderTarget(target);
+      try { renderer.render(this.scene, this.camera); } catch { /* da står det forrige bildet */ }
+    }
+  }
+
+  // Ut av spillet når det ikke går videre. Turen er lagret, så du fortsetter på den samme banen.
+  fall(error) {
+    this.running = false; // så ingen flere bilder prøver
+    this.wellAt = null;
+    const session = this.inVR ? this.renderer.xr.getSession() : null;
+    if (session) session.end().catch(() => {}).then(() => this.onBroken(error));
+    else {
+      try { this.close(); } catch (more) { console.error(more); }
+      this.onEnd();
+      this.onBroken(error);
+    }
+  }
+
+  // Bak Meta-menyen skal ikke hendene og det de holder ses, for menyen har sine egne.
+  drawEmptyHanded() {
+    const mine = this.inVR ? [this.me?.root, this.disguise?.root, this.bracelet?.root, ...Object.values(this.menu.rays), ...[...carried(this)].map(([, model]) => model)].filter((o) => o?.visible) : [];
+    for (const o of mine) o.visible = false;
+    try { this.renderer.render(this.scene, this.camera); } finally { for (const o of mine) o.visible = true; }
+  }
+
+  // Er begge kontrollerne borte, for eksempel tomme for strøm, venter spillet til en av dem er på igjen. Film og reiser går videre.
+  missHands(delta) {
+    if (!this.inVR) return false;
+    const there = [...this.renderer.xr.getSession()?.inputSources ?? []].some((s) => s.handedness !== 'none');
+    this.empty = there || this.trip || this.quest?.finale ? 0 : (this.empty ?? 0) + delta;
+    if (this.empty > EMPTY && !this.handless) { this.handless = true; this.arms.letGo(); this.context?.suspend(); this.sayPlain('Pick up your controllers.', 1); this.note.material.opacity = 1; }
+    if (there && this.handless) { this.handless = false; if (!this.asleep) this.context?.resume(); }
+    return Boolean(this.handless);
+  }
+
   frame() {
     const now = performance.now();
     const delta = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (this.asleep) {
+      this.meter?.rest();
+      this.drawEmptyHanded();
+      return;
+    }
+    if (!this.readying && this.missHands(delta)) {
       this.meter?.rest();
       this.renderer.render(this.scene, this.camera);
       return;

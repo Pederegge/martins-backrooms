@@ -7,7 +7,7 @@ import { canvasTexture } from './kosmos.js';
 import { LEVELS, level, rules, setLevel } from './nivaa.js';
 import { EFFORT } from './satser.js';
 
-const MOST = 8;                            // så mange knapper er det plass til
+export const MOST = 8;                            // så mange knapper er det plass til
 export const [TOP, ROW, GAP] = [140, 100, 10]; // punkter
 export const DOTS = 768;
 export const TALL = TOP + MOST * ROW + 30;

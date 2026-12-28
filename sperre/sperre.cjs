@@ -184,6 +184,18 @@ async function through(root) {
   console.log(`Portaler: ${bad ? 'noe er ikke klart når du kommer fram' : 'tunnelen dekker hele veien, og stedet er klart når det blir lyst'}`);
 }
 
+// Tåler spillet sperret lagring, en feil i hvert bilde, tomme kontrollere og nett som ryker?
+async function sturdy(root) {
+  const parts = [0, 1, 2, 3, 4, 5];
+  let bad = 0;
+  for (const s of await run(root, parts.map((part) => ['robust', 'robust.cjs', [part, parts.length], 240]))) {
+    if (/^GRØNT/m.test(s.text)) continue;
+    bad++;
+    for (const line of s.text.match(/^RØDT.*/gm) ?? [s.text.trim().slice(-200)]) stop('Robust', line.replace(/^RØDT,? /, ''));
+  }
+  console.log(`Robust: ${bad ? 'noe tåler ikke at det går galt' : 'spillet tåler sperret lagring, feil, tomme kontrollere og nett som ryker'}`);
+}
+
 (async () => {
   const start = Date.now();
   git('fetch', '-q', 'origin', 'main');
@@ -201,6 +213,7 @@ async function through(root) {
     await reachable(tree(now));
     await clear(tree(now), out);
     await through(tree(now));
+    await sturdy(tree(now));
     if (look.length) console.log(`SE PÅ ${out}/ark.jpg: ${look.join(', ')}`);
     fs.rmSync(path.join(STORE, 'tre'), { recursive: true, force: true });
     fs.writeFileSync(path.join(out, 'svar.json'), JSON.stringify({ now, before, tree: git('rev-parse', `${now}^{tree}`), red, look }, null, 1));

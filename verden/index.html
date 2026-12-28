@@ -58,7 +58,7 @@
   #voicepanel p { margin: 0 0 12px; }
   #voicepanel input { font: inherit; width: 120px; padding: 14px; margin-right: 12px; border: 0; border-radius: 14px; }
   #voicepanel input[type=email] { display: block; box-sizing: border-box; width: 100%; margin: 0 0 12px; }
-  #voicepanel button { margin: 0 12px 12px 0; }
+  #voicepanel button, #wrongpanel button { margin: 0 12px 12px 0; }
   #meter { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
   #meter[aria-pressed=true] { border-color: #7dff9a; color: #7dff9a; }
   #measured { margin-top: 24px; font-size: 20px; }
@@ -80,6 +80,7 @@
   #out { position: fixed; top: 16px; left: 16px; font-size: 18px; }
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script src="lager.js"></script>
 <script src="gamlenavn.js"></script>
 </head>
 <body>
@@ -108,6 +109,8 @@
     <button id="voice" aria-pressed="false" hidden>Voice chat: off</button>
     <button id="meet" aria-pressed="false" hidden>Voice chat: off</button>
     <section id="voicepanel" hidden></section>
+    <button id="wrong" aria-expanded="false" aria-controls="wrongpanel" hidden>Something went wrong</button>
+    <section id="wrongpanel" hidden></section>
     <button id="meter" aria-pressed="false">Meter: off</button>
     <div id="measured" hidden></div>
   </section>
