@@ -763,7 +763,7 @@ export class Lobby {
     this.port.dispose();
     this.wardrobe?.dispose();
     this.hats?.dispose();
-    letDown();
+    letDown(this.game.me);
     this.sofa.dispose();
     this.arcade?.dispose();
     this.shop?.dispose();
