@@ -157,8 +157,9 @@ export class Handful {
       const turn = old.turn.clone().slerp(t.turn, s).premultiply(q.setFromRotationMatrix(frame));
       const position = old.position.clone().lerp(t.position, s).applyMatrix4(frame);
       const { grip, arm } = THINGS[t.code];
-      this.list.push({ ...t, position, turn, slack: arm && !hand && t.position.x < SLACK });
       const side = SIDE[t.at] ?? (t.position.x < 0 ? 'L' : 'R');
+      if (!hand && !arm && guest.hands[side]) continue; // hånden vinker, og da er tingen lagt bort så lenge
+      this.list.push({ ...t, position, turn, slack: arm && !hand && t.position.x < SLACK });
       if (arm || (!hand && (hands[side] || t.position.length() > LONG))) continue;
       const fingers = new THREE.Vector3(...(grip ?? AHEAD).fingers).applyQuaternion(turn);
       const thumb = new THREE.Vector3(...(grip ?? AHEAD).thumb).applyQuaternion(turn);

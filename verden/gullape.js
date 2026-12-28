@@ -767,7 +767,7 @@ export class Duel {
     return [`${['1st', '2nd', '3rd', '4th', '5th'][place - 1]}  ${me.score}`, `${Math.floor(match.time / 60)}:${String(Math.floor(match.time % 60)).padStart(2, '0')}`];
   }
 
-  get below() { return this.match.isGold('you') ? 'Coconut king!' : this.best ? `Best ${this.best}` : 'Bonks'; }
+  get below() { return this.match.isGold('you') ? 'Coconut king!' : this.best ? `Best ${this.best}` : 'Points'; }
 
   get mood() {
     const { match } = this;
