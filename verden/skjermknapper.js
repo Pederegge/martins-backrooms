@@ -70,7 +70,7 @@ export class ScreenKeys {
   }
 
   draw() {
-    const { game, root } = this;
+    const { game } = this;
     const { voice, room } = game.together;
     document.body.classList.toggle('still', !game.running || Boolean(game.light || game.starts));
     this.show('full', document.fullscreenElement ? 'small' : 'full', document.fullscreenElement ? 'Exit full screen' : 'Full screen');
