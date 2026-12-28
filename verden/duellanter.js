@@ -545,7 +545,7 @@ export class Duellists extends Squad {
           return null;
         }
         if (p.rockets && far > 3) { b.stop('shoot', 4, { foe: foe.id, shots: 1, how: 'rakett' }); return null; }
-        const kind = pick(['nuts', 'pines', 'spears'].filter((k) => p[k] > 0));
+        const kind = pick(['nuts', 'pines', 'spears', 'mines', 'gas'].filter((k) => p[k] > 0));
         if (kind && far > 3.4 && far < 9.5 && Math.random() < (b.habit.nuts ?? 0.55)) { b.stop('lob', 0.95, { foe: foe.id, kind }); return null; }
         if (p.rounds) { b.stop('shoot', 4, { foe: foe.id, shots: Math.round(between(...this.law.shots)), how: 'pistol' }); return null; }
       }
@@ -680,7 +680,7 @@ export class Duellists extends Squad {
     if (!b.goal) {
       const steps = this.ranges(b);
       const far = (s) => { const n = steps(s); return n >= 0 ? n : 40; };
-      const need = { ammo: p.rounds < 6 ? 16 : p.rounds < 20 ? 5 : -9, bananas: (this.law.health - p.health) * 6 - 4, nuts: b.habit.nuts ? 14 : 5, pines: b.habit.nuts ? 12 : 5, spears: 5, sword: 7, hammer: 8, bazooka: p.rockets ? -9 : this.law.big ? 16 : 9 };
+      const need = { ammo: p.rounds < 6 ? 16 : p.rounds < 20 ? 5 : -9, bananas: (this.law.health - p.health) * 6 - 4, nuts: b.habit.nuts ? 14 : 5, pines: b.habit.nuts ? 12 : 5, gas: b.habit.nuts ? 12 : 5, mines: 4, spears: 5, sword: 7, hammer: 8, bazooka: p.rockets ? -9 : this.law.big ? 16 : 9 };
       const list = this.match.spots.filter((s) => s.away <= 0 && this.uses(s) && this.match.wants(b.name, s.kind)).map((s) => [need[s.kind] + (s.up ? 6 : 0) - far(s) * 0.8 + between(-3, 3), { x: s.x, y: s.y, z: s.z, spot: s }]);
       for (const [, at] of b.seenAt) if (this.clock - at.time < 7) list.push([4 + 5 * b.who.nerve - far(at) * 0.6 + between(-2, 2), { x: at.x, y: at.y, z: at.z }]);
       // Er den hel og har skudd, går den dit den hører at det slåss. Den vet omtrent hvor, ikke nøyaktig.

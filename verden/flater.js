@@ -12,6 +12,7 @@ export const shared = {
   uLevels: { value: new THREE.Vector4(1, 1, 1, 1) }, // styrken på fast lys, flimmer A, flimmer B og ild
   uAmbient: { value: new THREE.Color() },
   uGain: { value: 1 },
+  uBlast: { value: new THREE.Vector4() }, // lyset fra en eksplosjon: sted og styrke, se brak.js
   uFog: { value: 0 },
   uFogColour: { value: new THREE.Color() },
   uNoise: { value: null },
@@ -197,7 +198,11 @@ export const FINISH = /* glsl */`
     return max(c + (grain - 0.5) * c * 0.02 + (grain - 0.5) / 2000.0, 0.0);
   }
   // For flater som står i rommet: p er stedet, og light er lyset som faller på den.
-  vec3 finish(vec3 c, vec3 p, vec3 light) { return finish(settle(c, p, 0.02 + min(light, 1.6))); }`;
+  uniform vec4 uBlast;
+  vec3 finish(vec3 c, vec3 p, vec3 light) {
+    if (uBlast.w > 0.0) { vec3 to = p - uBlast.xyz; c = (c * (1.0 + 2.5 * uBlast.w / (1.0 + 0.5 * dot(to, to))) + dot(c, vec3(0.5)) / (light + 0.35) * vec3(1.0, 0.45, 0.14) * uBlast.w / (1.0 + 0.16 * dot(to, to))); }
+    return finish(settle(c, p, 0.02 + min(light, 1.6)));
+  }`;
 
 // Skyggene fra skyene, som driver over gresset om dagen.
 export const CLOUDS = /* glsl */`

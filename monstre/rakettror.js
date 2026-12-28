@@ -37,7 +37,7 @@ export class ArenaBazooka extends Bazooka {
     // Røyken helt inntil øynene ble en grå vegg, så den slippes ikke ut der.
     const smoke = { puff: (x, y, z, ...how) => { if (Math.hypot(x - game.head.x, y - game.head.y, z - game.head.z) > 1.6) puffs.puff(x, y, z, ...how); } };
     super(game, group, { iron: metal() }, {
-      puffs: smoke, load: ROCKETS, most: ROCKETS, self: 4,
+      puffs: smoke, land: true, load: ROCKETS, most: ROCKETS, self: 4,
       targets: () => this.foes(),
       ground: (x, z) => (game.bane.isInside(x, z) ? game.bane.groundAt?.(x, z) ?? 0 : 99), // veggen stopper den også, men ikke når du skal treffe maskinen oppe på tribunen
       onEmpty: () => this.hurl(),
@@ -197,7 +197,6 @@ export class ArenaBazooka extends Bazooka {
 
   dispose() {
     this.reset();
-    const { balls, sparks, rings } = this.blasts;
-    for (const o of [this.root, this.ring, this.shell, this.cloud, balls, sparks, rings]) o.removeFromParent();
+    for (const o of [this.root, this.ring, this.shell, this.cloud, ...this.blasts.all]) o.removeFromParent();
   }
 }

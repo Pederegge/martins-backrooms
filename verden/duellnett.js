@@ -107,6 +107,7 @@ export class DuelNet extends Fellowship {
     const { match } = range;
     if (d.a === 'skudd') { this.incoming(d, seat); return; }
     if (d.a === 'slag') { this.struck(d, pal); return; }
+    if (d.a === 'klikk') { const p = spot(d.p); if (p) range.throws?.heardClick(p); return; }
     if (this.claim) {
       if (d.a === 'au') this.claimed(d, seat);
       if (d.a === 'ta') this.fetches(match.spots[d.i], pal);
@@ -179,7 +180,7 @@ export class DuelNet extends Fellowship {
       rockets.send(from, way.normalize(), id);
       const goal = spot(d.g);
       Object.assign(rockets.flying.at(-1), { told: true, goal: goal && { position: goal } });
-    } else if (['nuts', 'pines', 'spears', 'arrows'].includes(d.k)) {
+    } else if (['nuts', 'pines', 'spears', 'arrows', 'mines', 'gas'].includes(d.k)) {
       if (/^p\d$/.test(id) && d.k !== 'arrows' && !range.throws.fair(id, d.k)) return;
       range.throws.send(from, way, id, d.k);
       range.throws.flying.at(-1).told = true;
@@ -323,6 +324,9 @@ export class DuelNet extends Fellowship {
   }
 
   // En bot bak ryggen til en venn sier fra før den skyter.
+  // En mine gikk av her. Da går den av hos alle, også der den som gikk på den, så ut til å stå et annet sted.
+  clicks(p) { if (this.company) this.tell('klikk', { p: list(p) }); }
+
   warn(pal, b) { this.tell('rop', { b: b.name }, pal.seat); }
 
   // Hvem avgjør om dette traff? Svarer ja når det skal se ut som et treff her.
