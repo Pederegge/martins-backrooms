@@ -5,7 +5,7 @@ import { Between, hasFilm } from './mellomfilm.js';
 import { Tally } from './regnskap.js';
 import * as THREE from 'three';
 import { inFront } from './forrest.js';
-import { CELL, HEIGHT, LOBBY, SEA, cellIndex } from './bane.js';
+import { CELL, HEIGHT, LOBBY, cellIndex } from './bane.js';
 import { panes } from './ute.js';
 import * as look from './flater.js';
 import { Finale } from './flukt.js';
@@ -234,7 +234,7 @@ export class Quest {
     const at = (t, h = 0) => {
       const x = (t.x + 0.5) * CELL;
       const z = (t.y + 0.5) * CELL;
-      return new THREE.Vector3(x, bane.groundAt(x, z) + h - (bane.waterAt(t.x, t.y) === 4 ? SEA : 0), z);
+      return new THREE.Vector3(x, bane.groundAt(x, z) + h - (bane.waterAt(t.x, t.y) === 4 ? bane.deepAt(x, z) : 0), z);
     };
     if (bane.key === 'martins-kart' && this.fresh && !game.journey?.target?.film) { beginStory(); this.keeps = null; } // historien begynner helt forfra
     // På kartene i spillet ligger tingene på nye steder hver gang. De flytter seg ikke om du bare er en tur i en hemmelig verden, eller mens du leter etter nøkkelen.
@@ -275,7 +275,7 @@ export class Quest {
     this.count = n;
     this.boxes = new Hidden(this);
     for (const [i, [x, z, up]] of (HIDDEN[bane.key] ?? []).entries()) {
-      const wet = bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) === 4 ? SEA : 0;
+      const wet = bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) === 4 ? bane.deepAt(x, z) : 0;
       this.addItem('nugget', new THREE.Vector3(x, (bane.topAt?.(x, z) ?? bane.groundAt(x, z)) - wet + up, z), `${bane.key}-${i}`);
     }
     if (bane.key === 'ruinbyen' && !noted('skatt-gullnott')) this.addItem('gullnott', new THREE.Vector3(GOLDEN.x, bane.topAt(GOLDEN.x, GOLDEN.z) + 0.75, GOLDEN.z));
@@ -346,7 +346,7 @@ export class Quest {
       if (!at) continue;
       Object.assign(item.thing, at);
       const [x, z] = [(at.x + 0.5) * CELL, (at.y + 0.5) * CELL];
-      this.move(item, x, bane.groundAt(x, z) + 0.55 - (bane.waterAt(at.x, at.y) === 4 ? SEA : 0), z);
+      this.move(item, x, bane.groundAt(x, z) + 0.55 - (bane.waterAt(at.x, at.y) === 4 ? bane.deepAt(x, z) : 0), z);
     }
     this.boxes = new Hidden(this);
   }
@@ -513,7 +513,7 @@ export class Quest {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage && !this.way.home && !this.way.begins ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: this.fight?.wave ? 'Get ready!' : this.fight?.headsman ? '' : 'Pull out the sword.', // bøddelen snakker for seg
-      havet: 'Find 3 pearls to\nopen the gate!',
+      havet: 'Find 5 pearls to\nopen the gate!',
       bum: 'Look inside the houses.\nOne hides the core.',
     }[this.bane.key] ?? '';
     this.game.say(this.single && !this.greeted ? hello(goal) : goal, 6);

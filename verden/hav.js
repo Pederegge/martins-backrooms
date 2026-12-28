@@ -10,7 +10,7 @@ import { beacon, glowOf, hush } from './dypet.js';
 import { showAngry, showGate } from './sjoport.js';
 import { rollC as roll } from './smaatt.js';
 
-export const PEARLS = 3;
+export const PEARLS = 5;
 const LAST = PEARLS - 1; // den siste perlen henger på stilken foran munnen på ålen
 const LOOKS = 28;         // sekunder du får svømme rundt før Mango sier noe om perlene
 const PLUCK = { rest: 2.2, body: 1.1, hand: 0.8, click: 3.2 }; // så nær må du eller hånden din være for å ta den, i meter. rest er når ålen hviler, og click er når du trykker på skjermen
@@ -124,7 +124,7 @@ export function jelly() {
 }
 
 // Små sølvfisker som svømmer i ring i flokk. Kommer du nær, åpner flokken seg rundt deg og lukker seg igjen bak deg.
-const [SHOALS, SHOAL] = [5, 34]; // hvor mange flokker, og hvor mange i hver
+const [SHOALS, SHOAL] = [8, 26]; // hvor mange flokker, og hvor mange i hver
 function fishShape() {
   // Kroppen er en flat dråpe med nesa mot +z, og halen er en trekant bak.
   const body = new THREE.SphereGeometry(1, 6, 7).rotateX(Math.PI / 2).scale(0.24, 0.42, 1);
@@ -175,7 +175,8 @@ function shoals(bane, light) {
   const out = [];
   const spots = bane.things.filter((t) => t.type === 'bobler').slice(0, SHOALS); // der er det åpent vann, og de viser deg hvor lufta er
   spots.forEach((t, k) => {
-    const [x, z, y] = [(t.x + 0.5) * CELL + 2.6 * Math.cos(k * 2.4), (t.y + 0.5) * CELL + 2.6 * Math.sin(k * 2.4), -SEA + 3 + 2.4 * roll(k + 60.5)];
+    const [x, z] = [(t.x + 0.5) * CELL + 2.6 * Math.cos(k * 2.4), (t.y + 0.5) * CELL + 2.6 * Math.sin(k * 2.4)];
+    const y = 3 + 2.4 * roll(k + 60.5) - bane.deepAt(x, z);
     const l = light.at(x, y, z, 0, 0, 0);
     const tint = [0, 1, 2].map((c) => Math.min(1.1, 0.12 + 2.4 * (l[c] + l[3 + c] + l[6 + c])));
     for (let i = 0; i < SHOAL; i++) out.push({ place: [x, y, z, 10 * roll(k * 50 + i + 0.37)], tint });
@@ -363,6 +364,7 @@ export function shores(bane) {
 // Alt som bor i vannet. Kalles mens kartet bygges.
 export function buildSea(bane, light) {
   const out = [];
+  const bed = (x, z) => SEA + (bane.abyss?.extra(x, z) ?? 0); // også utenfor kartet
   const weed = [];
   const jellies = [];
   const shafts = [];
@@ -377,10 +379,10 @@ export function buildSea(bane, light) {
       const middle = [0.4 + 1.2 * roll(n++), 0.4 + 1.2 * roll(n++)];
       for (let i = 0; i < many; i++) {
         const at = [x0 + middle[0] + (roll(n++) - 0.5) * 0.7, z0 + middle[1] + (roll(n++) - 0.5) * 0.7];
-        const l = light.at(at[0], -SEA + 1.5, at[1], 0, 0, 0);
-        weed.push({ place: [at[0], -SEA, at[1], roll(n++) * 9], tint: [0, 1, 2].map((c) => l[c] + l[3 + c] + l[6 + c]) });
+        const l = light.at(at[0], 1.5 - bed(...at), at[1], 0, 0, 0);
+        weed.push({ place: [at[0], -bed(...at), at[1], roll(n++) * 9], tint: [0, 1, 2].map((c) => l[c] + l[3 + c] + l[6 + c]) });
       }
-      if (roll(n++) < 0.045 && !walls) jellies.push({ place: [x0 + 1, -2.5 - (SEA - 6) * roll(n++), z0 + 1, roll(n++)], tint: [[0.25, 0.75, 1], [0.95, 0.35, 0.8], [0.4, 1, 0.75]][Math.floor(roll(n++) * 3)] });
+      if (roll(n++) < 0.045 && !walls) jellies.push({ place: [x0 + 1, -2.5 - (bed(x0 + 1, z0 + 1) - 6) * roll(n++), z0 + 1, roll(n++)], tint: [[0.25, 0.75, 1], [0.95, 0.35, 0.8], [0.4, 1, 0.75]][Math.floor(roll(n++) * 3)] });
     }
   }
   // Tangen fortsetter utenfor kartet, så havet ikke ser ut til å ta slutt.
@@ -388,13 +390,16 @@ export function buildSea(bane, light) {
   for (let i = 0; i < 70; i++) {
     const [x, z] = [west - 18 + (east - west + 36) * roll(n++), north - 18 + (south - north + 36) * roll(n++)];
     if (x > west && x < east && z > north && z < south) continue;
-    const l = light.at(THREE.MathUtils.clamp(x, west + 0.1, east - 0.1), -SEA + 1.5, THREE.MathUtils.clamp(z, north + 0.1, south - 0.1), 0, 0, 0);
-    for (let k = 0; k < 3 + 4 * roll(n++); k++) weed.push({ place: [x + (roll(n++) - 0.5) * 0.9, -SEA, z + (roll(n++) - 0.5) * 0.9, roll(n++) * 9], tint: [0, 1, 2].map((c) => l[c] + l[3 + c] + l[6 + c]) });
+    const l = light.at(THREE.MathUtils.clamp(x, west + 0.1, east - 0.1), 1.5 - bed(x, z), THREE.MathUtils.clamp(z, north + 0.1, south - 0.1), 0, 0, 0);
+    for (let k = 0; k < 3 + 4 * roll(n++); k++) weed.push({ place: [x + (roll(n++) - 0.5) * 0.9, -bed(x, z), z + (roll(n++) - 0.5) * 0.9, roll(n++) * 9], tint: [0, 1, 2].map((c) => l[c] + l[3 + c] + l[6 + c]) });
   }
   for (const t of bane.things) {
     const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
     if (t.type === 'lampe' && bane.waterAt(t.x, t.y) === 4 && bane.airAt(t.x, t.y)) shafts.push({ place: [x, 0, z, 1], tint: [0.5, 0.95, 0.9] });
-    if (t.type === 'bobler') for (let i = 0; i < 90; i++) air.push({ place: [x, -SEA, z, roll(n++)], size: Array(2).fill(0.05 + 0.2 * roll(n++) ** 2), tint: [0.55, 0.17, SEA - 0.1, 0] });
+    if (t.type === 'bobler') {
+      const deep = bed(x, z);
+      for (let i = 0; i < 90 * (deep / SEA) ** 0.6; i++) air.push({ place: [x, -deep, z, roll(n++)], size: Array(2).fill(0.05 + 0.2 * roll(n++) ** 2), tint: [0.55, 0.17 * SEA / deep, deep - 0.1, 0] });
+    }
   }
   const blade = new THREE.PlaneGeometry(1, 1, 1, 14);
   // Bladet er flatt i x, og uv.x er veien oppover.
@@ -438,14 +443,16 @@ export class Dive {
     this.edge.renderOrder = 910;
     this.edge.frustumCulled = false;
     quest.group.add(this.edge);
-    this.beacons = quest.bane.things.filter((t) => t.type === 'perle').map((t, i) => beacon((t.x + 0.5) * CELL, (t.y + 0.5) * CELL, glowOf(i)));
+    const middle = (t) => [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
+    const deep = (x, z) => quest.bane.deepAt(x, z);
+    this.beacons = quest.bane.things.filter((t) => t.type === 'perle').map((t, i) => beacon(...middle(t), glowOf(i), deep(...middle(t))));
     // Porten får sin egen søyle av lys når den er åpen.
     const gate = quest.bane.things.find((t) => t.type === 'portal');
-    this.gate = gate && { at: [(gate.x + 0.5) * CELL, (gate.y + 0.5) * CELL], portal: gate, light: beacon((gate.x + 0.5) * CELL, (gate.y + 0.5) * CELL, GREEN) };
+    this.gate = gate && { at: middle(gate), portal: gate, light: beacon(...middle(gate), GREEN, deep(...middle(gate))) };
     if (this.gate) quest.group.add(this.gate.light);
     quest.group.add(...this.beacons);
     // Et blekt skjær i boblene. Det blir sterkere når du trenger luft, så du ser hvor du skal.
-    this.wells = this.springs.map(([x, z]) => beacon(x, z, WELL));
+    this.wells = this.springs.map(([x, z]) => beacon(x, z, WELL, deep(x, z)));
     quest.group.add(...this.wells);
     this.reset();
   }
@@ -755,7 +762,7 @@ export class Dive {
     write(pen, 'PEARLS', 28, 206, 34, DIM, { weight: 700 });
     for (let i = 0; i < PEARLS; i++) {
       pen.beginPath();
-      pen.arc(226 + i * 92, 206, 27, 0, Math.PI * 2);
+      pen.arc(214 + i * 62, 206, 21, 0, Math.PI * 2);
       pen.lineWidth = 4;
       pen.strokeStyle = pen.fillStyle = '#e8f4ff';
       if (i < this.found.size) pen.fill();

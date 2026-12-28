@@ -125,6 +125,12 @@ export class Bane {
     return this.holeAt(x, y) ? HOLE : [0, POOL, DEEP, 0, SEA][this.waterAt(x, y)];
   }
 
+  // Det samme på et sted i meter. I det store havet er noen steder mye dypere enn andre, se grop.js.
+  deepAt(x, z) {
+    const deep = this.depthAt(Math.floor(x / CELL), Math.floor(z / CELL));
+    return this.abyss && deep === SEA ? deep + this.abyss.extra(x, z) : deep;
+  }
+
   // Høyden taklampa henger i, målt fra gulvet. Der det er lokk over vannet, henger den under lokket.
   lampAt(x, y) { return this.airAt(x, y) ? HEIGHT : LID; }
 

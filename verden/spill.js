@@ -1778,7 +1778,7 @@ export class Game {
     // Og oppe i et lufthull er det vegg der lokket begynner.
     const above = this.bane.waterAt(cx, cz) > 1 ? BODY * THREE.MathUtils.clamp((this.head.y + 0.38) / 0.3, 0, 1) : 0;
     const lid = (i, j) => this.bane.airAt(i, j);
-    const step = (i, j) => groundOf(this.bane, (i + 0.5) * CELL, (j + 0.5) * CELL) > this.head.y - 0.3;
+    const step = (i, j) => !this.bane.abyss && groundOf(this.bane, (i + 0.5) * CELL, (j + 0.5) * CELL) > this.head.y - 0.3;
     const push = (ax, az, bx, bz, reach) => {
       const lx = bx - ax;
       const lz = bz - az;

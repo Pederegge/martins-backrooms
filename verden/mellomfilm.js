@@ -1,7 +1,7 @@
 // De korte filmene når du kommer til en ny bane. Apen spør om det du selv lurer på: hvor er vi, hvem har vennene mine, og hva må jeg gjøre nå?
 // Hver film har én ting som forandrer seg mellom vennene, og ender med det du skal lete etter. Hver av dem vises én gang, og alle kan hoppes over.
 import * as THREE from 'three';
-import { CELL, SEA } from './bane.js';
+import { CELL } from './bane.js';
 import { FRIENDS } from './apeliv.js';
 import { PrisonShip } from './fangeskip.js';
 import * as look from './flater.js';
@@ -243,7 +243,7 @@ const FILMS = {
       const at = gateOf(bane);
       submerge(f, 'tang');
       f.stand(...near(bane, at, 7.5), at, 0.06);
-      f.raise(bane.groundAt(at.x, at.z) - SEA + 2.4);
+      f.raise(2.4 - bane.deepAt(at.x, at.z));
       bane.seaDoor?.update(0, at);
     }, play(f) { if (f.at(0.7)) f.think('Open this gate\nto save Kiki!', 3); }, end(f) { emerge(f); f.game.water.under = false; } },
   ],
