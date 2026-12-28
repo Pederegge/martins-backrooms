@@ -619,6 +619,17 @@ export class Sign {
     this.map.needsUpdate = true;
   }
 
+  // Dere er flere, og en av dere er klar. me er om du er det, names de som er klare når du ikke er det, og ellers dem vi venter på.
+  gather({ left, me, names }, vr) {
+    const pen = this.frame();
+    const who = names.join(' AND ').toUpperCase();
+    write(pen, me ? 'YOU ARE READY' : `${who || 'YOUR FRIEND'} ${names.length > 1 ? 'ARE' : 'IS'} READY`, 512, 100, 66, me ? ON : GOLD, { align: 'center', weight: 900, room: 960 });
+    write(pen, String(left), 512, 272, 210, GOLD, { align: 'center', weight: 900 });
+    write(pen, me ? (who ? `WAITING FOR ${who}` : 'HERE WE GO') : vr ? 'SHOOT ME: READY' : `${named('CLICK')}: READY`, 512, 440, me ? 58 : 82, me ? '#7fd8ff' : ON, { align: 'center', weight: 900, room: 960 });
+    write(pen, 'PICK WHO YOU ARE', 512, 526, 40, DIM, { align: 'center', weight: 700 });
+    this.map.needsUpdate = true;
+  }
+
   // Du har valgt en annen bane på tavla.
   travel(name, vr) {
     const pen = this.frame();

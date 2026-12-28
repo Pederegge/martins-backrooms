@@ -111,11 +111,12 @@ export class DuelNet extends Fellowship {
       if (d.a === 'au') this.claimed(d, seat);
       if (d.a === 'ta') this.fetches(match.spots[d.i], pal);
       if (d.a === 'gull') match.takeGold(pal.name);
-      if (d.a === 'start' && KEYS.includes(d.g) && !['teller', 'runde'].includes(match.state)) { if (d.g !== range.picked) range.pick(d.g); range.ring(); }
+      if (d.a === 'start' && KEYS.includes(d.g) && !['teller', 'runde'].includes(match.state)) { if (d.g !== range.picked) range.pick(d.g); if (d.g === range.ground.key) range.ready(pal.name); else range.ring(); }
       return;
     }
     if (seat !== this.boss) return;
     if (d.a === 'reis') this.go(d.g);
+    if (d.a === 'klar' && Array.isArray(d.l) && !['teller', 'runde'].includes(match.state)) range.muster = { left: number(d.t, 0, 20), ids: new Set(d.l.map((w) => this.local(String(w)))) };
     if (d.a === 'stand') this.stands(d);
     if (d.a === 'hendte') this.happened(d);
     if (d.a === 'aper' && Array.isArray(d.l)) for (const [name, x, z, h, charges, pose, y] of d.l) if (spot([x, 0, z]) && Number.isFinite(h)) this.spots.set(name, { x, y: number(y, -20, 40, 0), z, heading: h, charges: Boolean(charges), pose: POSES.includes(pose) ? pose : null });
@@ -232,7 +233,11 @@ export class DuelNet extends Fellowship {
   happened(d) {
     const { range } = this;
     const { match, me } = range;
-    if (d.w === 'start') { range.opens(); return; }
+    if (d.w === 'start') {
+      const starts = (Array.isArray(d.z) ? d.z : []).filter((z) => Array.isArray(z)).map(([w, ...at]) => [this.local(String(w)), spot(at)]).filter(([, at]) => at);
+      range.opens(starts.length ? new Map(starts) : null);
+      return;
+    }
     if (d.r) this.rows(d.r);
     if ('g' in d) this.golden(d.g);
     const who = match.get(this.local(d.i)) ?? null;
@@ -281,6 +286,7 @@ export class DuelNet extends Fellowship {
     if (d.golden) more.k = true;
     if (d.n ?? d.seconds) more.n = d.n ?? d.seconds;
     if (d.spot) more.o = d.spot.id;
+    if (d.starts) more.z = [...d.starts].map(([id, p]) => [this.wire(id), short(p.x), short(p.y ?? 0), short(p.z)]);
     if (/^gull/.test(what)) more.g = this.gold;
     if (['treff', 'dunk', 'tilbake', 'tok', 'gullape', 'slutt', 'kjør'].includes(what)) more.r = this.table;
     const b = what === 'tilbake' && this.bot(d.who.id);

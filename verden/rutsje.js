@@ -16,7 +16,7 @@ const { smoothstep: smooth } = THREE.MathUtils;
 
 const TIPS = [
   { key: 'stup', words: () => 'Run off the end\nand dive in!', at: ({ x, y, z }) => x > PLANK.x0 - 1 && x < PLANK.x1 + 1 && z < PLANK.z1 + 0.6 && z > PLANK.z0 && Math.abs(y - PLANK.h0 - EYES) < 1 },
-  { key: 'loft', words: () => 'Grab the vine.\nIt lifts you up!', at: ({ x, y, z }) => LIFTS.some((s) => Math.hypot(s.x - x, s.z - z) < 2.6 && Math.abs(s.y - 4.2 - y) < 1.6) },
+  { key: 'loft', words: () => 'Grab the vine.\nIt lifts you up!', at: ({ x, y, z }) => LIFTS.some((s) => !s.shut && Math.hypot(s.x - x, s.z - z) < 2.6 && Math.abs(s.y - 4.2 - y) < 1.6) },
   { key: 'huske', words: () => 'Grab the rope\nand jump off!', at: ({ x, y, z }) => Math.hypot(SWING.x - x, SWING.z + SWING.lean[1] - z) < 2.2 && y > 3.4 },
   { key: 'snurr', words: () => 'Grab a rope and hold on.\nLet go to fly!', at: ({ x, y, z }) => Math.hypot(WHEEL.x - WHEEL.arm - x, WHEEL.z - z) < 2 && y < 2.4 },
 ];
