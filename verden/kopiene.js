@@ -584,7 +584,7 @@ export class Copies {
     ape.root.visible = false;
     this.friends.cuddle.known.add(BO.id);
     game.sound.once('bit');
-    talk(game, this.friends.mates.find((m) => m.id === BO.id), this.quest.keeps?.has(BO.wears) ? 'My scarf! You kept it!' : 'Get behind me!', this.quest.keeps?.has(BO.wears) ? 'jubel' : 'redd');
+    talk(game, this.friends.mates.find((m) => m.id === BO.id), this.quest.keeps?.has(BO.wears) ? 'My scarf! Nice one.' : 'Get behind me!', this.quest.keeps?.has(BO.wears) ? 'jubel' : 'redd');
   }
 
   // Et rom til er løst.

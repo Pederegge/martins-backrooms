@@ -7,7 +7,6 @@ import { bendArm } from '../monstre/kropp.js';
 import { FRIENDS } from './apeliv.js';
 import { Chimp, bodyOf, loadApes } from './ape.js';
 import { CELL } from './bane.js';
-import { wear } from './pynt.js';
 import { SIDES } from './ting.js';
 import { loadGuards } from './vakter.js';
 
@@ -17,10 +16,10 @@ const STARTS = 5.4;             // meter foran porten vakten er da
 const WALKS = 1.35;             // meter i sekundet. Kommer du nærmere enn RUSH, løper han
 const [RUSH, RUNS] = [3.2, 3];
 // Hun ligger over den venstre skulderen hans: magen hennes er på skulderen, overkroppen henger ned mot deg, og armen hans ligger rundt livet på henne.
-const HANGS = 0.8;              // så mye er hun bøyd framover, i radianer
+const HANGS = 1.9;              // så mye er hun bøyd framover, i radianer. Mindre enn dette, og det ser ut som om hun sitter på skulderen
 const BELLY = V(0, 0.2, 0.05);  // stedet på henne som ligger på skulderen, målt fra bunnen av kroppen
-const ON = [0.02, 0.1, 0.1];    // og så langt ut, opp og bakover fra leddet i skulderen det ligger
-const WAIST = [-0.2, 0.2, 0.17]; // der hånden hans tar tak, målt på henne: til siden, oppover og framover. Den ligger rundt magen, så du ser at han holder
+const ON = [0.02, 0.12, 0.12];  // og så langt ut, opp og bakover fra leddet i skulderen det ligger
+const WAIST = [-0.04, 0.4, 0.24]; // der hånden hans tar tak, målt på henne: til siden, oppover og framover. Armen går utenpå henne og inn under brystet, så du ser at han holder
 const [HOLDS, PULLED] = [1.15, 0.45]; // hun får tak i kanten og holder så lenge, og så lang tid tar rykket
 const AFTER = 0.9;              // før du kan gå etter
 const smooth = THREE.MathUtils.smoothstep;
@@ -39,7 +38,7 @@ export class Taken {
     Promise.all([loadApes(), loadGuards()]).then(([apes, { f }]) => {
       if (this.gone) return;
       this.kiki = new Chimp(bodyOf(apes, FRIENDS[1]), game.figureLight, this.group, { x: this.gate.x, z: this.gate.z, heading: 0, whole: true });
-      wear(this.kiki, FRIENDS[1].wears);
+      // Blomsten har hun mistet på veien, så håret er tomt til hun er fri.
       this.guard = new Figure(f, game.figureLight, { own: true });
       this.guard.uniforms.uSkin.value = 0.6;
       this.guard.uniforms.uAura.value.set(0.012, 0.014, 0.013);
@@ -158,17 +157,17 @@ export class Taken {
     const way = V(head.x - place.x, 0, head.z - place.z).setLength(0.62);
     const upright = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), heading);
     const back = lies.clone().invert();
-    const reach = (s) => V(place.x + way.x + s * 0.3 * way.z, place.y + 0.02 + 0.08 * Math.sin(t * 11 + s), place.z + way.z - s * 0.3 * way.x)
+    const reach = (s) => V(place.x + way.x + s * 0.3 * way.z, place.y - 0.3 + 0.08 * Math.sin(t * 11 + s), place.z + way.z - s * 0.3 * way.x)
       .sub(foot).applyQuaternion(back).applyQuaternion(upright).add(foot);
-    kiki.update(delta, head, { nod: { x: -0.75, y: 0.12 * Math.sin(t * 3), z: 0.1 * Math.sin(t * 2.3) }, mood: 'horror', hands: { L: reach(1), R: reach(-1) } });
+    kiki.update(delta, head, { nod: { x: -1.5, y: 0.12 * Math.sin(t * 3), z: 0.22 + 0.1 * Math.sin(t * 2.3) }, mood: 'horror', hands: { L: reach(1), R: reach(-1) } });
     root.scale.setScalar(size);
     root.quaternion.copy(lies);
     root.position.copy(foot);
     // Armen hans ligger over henne, og hånden holder rundt livet.
     const hand = V(...WAIST).multiplyScalar(size).applyQuaternion(lies).add(foot);
-    const across = V(1, 0.1, 0.12).applyQuaternion(lies);
+    const across = V(1, 0.1, 0).applyQuaternion(lies);
     on.scale.setScalar(1);
-    bendArm(guard.bones, 'L', { position: hand, direction: across, elbow: V(-out.z - 0.3 * out.x, -0.3, out.x - 0.3 * out.z) }, guard.root.rotation.y);
+    bendArm(guard.bones, 'L', { position: hand, direction: across, elbow: V(-out.z + 1.2 * out.x, -0.1, out.x + 1.2 * out.z) }, guard.root.rotation.y);
     this.light(0.3);
   }
 
