@@ -72,8 +72,9 @@ export class ToyBox extends GatePanel {
     list.push({ id: 'beast', x: 134, y: 412, w: 236, h: 128, face: this.beast.id });
     list.push({ id: 'mood', x: 484, y: 412, w: 254, h: 128, text: range.beasts.mood.toUpperCase(), small: 'MONSTERS ARE', on: range.beasts.hungry });
     list.push({ id: 'clear', x: 750, y: 412, w: 242, h: 128, text: 'CLEAN UP' });
-    const row = [['rules', range.bonks ? 'BONKS' : 'JUST PLAY', 'RULES', range.bonks], ['moon', range.moon ? 'MOON' : 'EARTH', 'JUMP LIKE ON', range.moon], ['apes', String(range.many), 'OTHER APES', range.many > 0], ['spam', range.spam ? 'NO LIMIT' : 'A FEW', 'GRENADES', range.spam], ['party', 'PARTY!', '', false]];
-    row.forEach(([id, text, small, on], i) => list.push({ id, x: 32 + i * 192.6, y: 556, w: 182, h: 128, text, small, on }));
+    const row = [['rules', range.bonks ? 'BONKS' : 'JUST PLAY', 'RULES', range.bonks], ['moon', range.moon ? 'MOON' : 'EARTH', 'JUMP LIKE ON', range.moon], ['apes', String(range.many), 'OTHER APES', range.many > 0], ['spam', range.spam ? 'ON' : 'OFF', 'UNLIMITED AMMO', range.spam], ['party', 'PARTY!', '', false]];
+    const wide = [182, 182, 170, 232, 162];
+    row.forEach(([id, text, small, on], i) => list.push({ id, x: 32 + wide.slice(0, i).reduce((sum, w) => sum + w + 8, 0), y: 556, w: wide[i], h: 128, text, small, on }));
     const gift = POWERS[this.gift];
     list.push({ id: 'before', x: 32, y: 700, w: 92, h: 128, arrow: -1 }, { id: 'power', x: 134, y: 700, w: 756, h: 128, text: SKILLS[gift].name.toUpperCase(), small: 'USE A POWER', ring: SKILLS[gift].colour }, { id: 'after', x: 900, y: 700, w: 92, h: 128, arrow: 1 });
     list.push({ id: 'back', x: 32, y: 844, w: 960, h: 84, text: 'CLOSE' });
