@@ -6,6 +6,7 @@ import { named } from './handkontroll.js';
 import { DUEL, DUEL_NAME } from './lett.js';
 import { whole } from './maskingevaer.js';
 import { Pile } from './ruinlys.js';
+import { view } from './banebilde.js';
 import * as style from './tavlestil.js';
 import { blank, write } from './teknikk.js';
 import { goldNut, nut } from './kokos.js';
@@ -617,7 +618,7 @@ export class Sign {
   }
 
   // Før den første runden. crew er alle som er med: { figure, tone, name, you }.
-  welcome(best, leader, vr, goal, crew = []) {
+  welcome(best, leader, vr, goal, crew = [], lives = 0) {
     this.paint((pen) => {
       style.headline(pen, DUEL_NAME.toUpperCase(), 512, 84, 118, style.SUN, { room: 940 });
       const wide = style.write(pen, 'EVERY APE FOR ITSELF', 512, 166, 34, style.SOFT, { align: 'center' });
@@ -631,7 +632,7 @@ export class Sign {
         return style.portrait(pen, c.figure, x - size / 2, 204, size, c.tone, { lit: c.you });
       });
       style.button(pen, vr ? 'SHOOT ME TO START' : `${named('CLICK')} TO START`, 152, 370, 720, 98);
-      const right = goal ? `FIRST TO ${goal} WINS` : leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST POINTS WINS';
+      const right = lives ? `${lives} ${lives === 1 ? 'LIFE' : 'LIVES'}. LAST APE WINS` : goal ? `FIRST TO ${goal} WINS` : leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST POINTS WINS';
       style.chip(pen, vr ? 'HOLD THE TRIGGER: BIG SHOT' : `HOLD ${named('CLICK')}: BIG SHOT`, 36, 526, 30, style.ICE, { align: 'left', room: 520 });
       style.chip(pen, right, 988, 526, 30, style.SUN, { align: 'right', room: 420 });
       return all.every(Boolean);
@@ -702,28 +703,35 @@ export class Sign {
 export class Board extends Sign {
   constructor(group) { super(group, { size: [1.3, 1.3], dots: [640, 640], tone: style.ICE }); }
 
-  // at er hvilken bane det er av many.
-  show({ name, cells, lines, decks }, here, vr, at = 0, many = 1) {
+  // Bildet av banen, med kartet oppå i hjørnet. key er banen, og at er hvilken det er av many.
+  show({ name, cells, lines, decks }, key, here, vr, at = 0, many = 1) {
     this.paint((pen) => {
-      style.headline(pen, name, 320, 58, 62, here ? style.SUN : style.ICE, { room: 580 });
-      style.panel(pen, 30, 104, 580, 396);
+      const [x, y, w, h] = [30, 100, 580, 402];
+      style.headline(pen, name, 320, 54, 62, here ? style.SUN : style.ICE, { room: 580 });
+      const seen = view(pen, key, x, y, w, h);
+      Object.assign(pen, { strokeStyle: here ? style.SUN : style.ICE, lineWidth: 4 });
+      pen.beginPath(); pen.roundRect(x, y, w, h, 22); pen.stroke();
+      const [size, edge] = [176, 14];
+      const [px, py] = [x + w - size - 14, y + h - size - 14];
+      pen.fillStyle = 'rgba(4, 14, 20, .82)';
+      pen.beginPath(); pen.roundRect(px, py, size, size, 16); pen.fill();
       const [xs, ys] = [cells.map((c) => c[0]), cells.map((c) => c[1])];
       const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1];
-      const k = Math.min(530 / (x1 - x0), 356 / (y1 - y0));
+      const k = (size - 2 * edge) / Math.max(x1 - x0, y1 - y0);
       pen.save();
-      pen.translate(320 - k * (x0 + x1) / 2, 302 - k * (y0 + y1) / 2);
-      const COLOURS = { 1: '#8d7a34', 3: '#3f6478', 5: '#2f7f8c', 6: '#4c8a3a', 7: '#9a6a48', 8: '#b08f52' };
-      for (const [x, y, floor] of cells) { pen.fillStyle = COLOURS[floor] ?? '#3f6478'; pen.fillRect(x * k - 0.5, y * k - 0.5, k + 1, k + 1); }
+      pen.translate(px + size / 2 - k * (x0 + x1) / 2, py + size / 2 - k * (y0 + y1) / 2);
+      pen.fillStyle = '#2f6f86';
+      for (const [cx, cy] of cells) pen.fillRect(cx * k - 0.5, cy * k - 0.5, k + 1, k + 1);
       pen.fillStyle = '#ffc94d';
       for (const d of decks) pen.fillRect(d.x * k, d.y * k, d.w * k, d.h * k);
-      Object.assign(pen, { strokeStyle: '#dff8ff', lineWidth: 4, lineCap: 'round', shadowColor: style.ICE, shadowBlur: 12 });
+      Object.assign(pen, { strokeStyle: '#dff8ff', lineWidth: 2, lineCap: 'round' });
       pen.beginPath();
       for (const [ax, ay, bx, by] of lines) { pen.moveTo(ax * k, ay * k); pen.lineTo(bx * k, by * k); }
       pen.stroke();
       pen.restore();
       style.button(pen, vr ? 'SHOOT: NEXT MAP' : `${named('CLICK')}: NEXT MAP`, 80, 520, 480, 66, { tone: style.ICE });
       style.pages(pen, at, many, 320, 617);
-      return true;
+      return seen;
     });
   }
 }

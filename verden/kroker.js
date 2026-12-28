@@ -10,7 +10,7 @@ import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { HALL } from './plantegning.js';
 import { BAND, DRUMKIT, GEAR, MIC, SPEAKER, STAGE, STAGE_BLOCKS, STRINGS, StageLights, buildStage } from './scene.js';
-import { LAMP, WARN, blank, write } from './teknikk.js';
+import { PALE as LAMP, SUN as WARN, backdrop, headline, write } from './tavlestil.js';
 
 const WALL = HALL.x[0] + 0.04;
 const TOP = 0.5;                                  // høyden på disken. Øynene er 75 cm over gulvet
@@ -143,8 +143,8 @@ function kitchen(put) {
 function menu() {
   const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 300 });
   const pen = canvas.getContext('2d');
-  blank(pen, 512, 300);
-  write(pen, 'MENU', 256, 44, 50, WARN, { align: 'center', weight: 800 });
+  backdrop(pen, 512, 300, WARN);
+  headline(pen, 'MENU', 256, 44, 56, WARN);
   [['APE BURGER', 3], ['MONKEY SHAKE', 2], ['CAKE', 2], ['MYSTERY EGG', 1]].forEach(([food, price], i) => {
     write(pen, food, 28, 104 + i * 50, 36, LAMP, { weight: 700 });
     for (let k = 0; k < price; k++) {

@@ -7,7 +7,7 @@ import { paint } from './formfarge.js';
 import { Buttons } from './knapper.js';
 import { foundAll } from './nuggets.js';
 import * as look from './flater.js';
-import { DIM, ON, blank, write } from './teknikk.js';
+import { ICE, LEAF as ON, SOFT as DIM, backdrop, headline, write } from './tavlestil.js';
 
 const STORE = 'chimps.hatt';
 
@@ -400,14 +400,14 @@ export class HatWall {
     this.many = foundAll();
     const { pen, map } = this;
     const { width: w, height: h } = map.image;
-    blank(pen, w, h);
-    write(pen, 'HATS', w / 2, 38, 36, ON, { align: 'center', weight: 800 });
+    backdrop(pen, w, h, ICE);
+    headline(pen, 'HATS', w / 2, 38, 44, ICE);
     const parts = [];
     HATS.forEach((hat, i) => {
       const [x, y] = this.placeOf(i);
       const [px, py] = [w / 2 + x * DOTS, h / 2 - (y - MIDDLE) * DOTS];
       const worn = hat.kind === chosenHat();
-      pen.fillStyle = worn ? ON : '#1d3f2e';
+      pen.fillStyle = worn ? ON : '#24445a';
       pen.fillRect(px - 62, py + 44, 124, 5);
       if (worn) write(pen, 'ON', px, py, 40, DIM, { align: 'center', weight: 700 });
       if (!open(hat)) write(pen, `${hat.needs} NUGGETS`, px, py + 78, 20, '#ffc53d', { align: 'center', weight: 700 });
