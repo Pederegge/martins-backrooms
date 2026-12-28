@@ -29,7 +29,8 @@ function outline({ half, high }, more = 0) {
 }
 const shapeOf = (points) => new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
 const indexed = (g) => { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); return g; };
-// uv sier hvilken dør det hører til, og hvor langt inne det er.
+// uv sier hvilken dør det hører til, og hvor langt inne det er. Gitteret har tallet til døra pluss BARS, så det kan tegnes i ett med gangen.
+const BARS = 10;
 const tag = (g, door) => { const { position: p, uv } = g.attributes; for (let i = 0; i < p.count; i++) uv.setXY(i, door, Math.max(0, -p.getZ(i))); return g; };
 
 // Karmen av stein, med sokler, kapiteler og en sluttstein. Den ser mot midten av arenaen, langs z.
@@ -79,35 +80,35 @@ const hole = () => new THREE.ShaderMaterial({
 });
 
 // Gangen og gitteret. Når døra går opp, tennes det en fakkel der inne, så du ser hvor den neste kommer fra.
-const inside = (uOpen, iron) => new THREE.ShaderMaterial({
-  uniforms: { ...look.shared, uOpen }, side: iron ? THREE.FrontSide : THREE.DoubleSide, defines: { DOORS: PLACES.length, ...(iron && { IRON: '' }) },
+const inside = (uOpen) => new THREE.ShaderMaterial({
+  uniforms: { ...look.shared, uOpen }, side: THREE.DoubleSide, defines: { DOORS: PLACES.length },
   vertexShader: /* glsl */`
     uniform float uOpen[DOORS];
-    varying vec3 vWorld, vN; varying float vDeep, vOpen;
+    varying vec3 vWorld, vN; varying float vDeep, vOpen, vIron;
     void main() {
-      vOpen = uOpen[int(uv.x + 0.5)]; vDeep = uv.y; vWorld = position; vN = normal;
+      vIron = step(${BARS.toFixed(1)} - 0.5, uv.x);
+      vOpen = uOpen[int(uv.x - vIron * ${BARS.toFixed(1)} + 0.5)]; vDeep = uv.y; vWorld = position; vN = normal;
       vec3 p = position;
-      #ifdef IRON
-        p.y += vOpen * 2.6;
-      #endif
+      p.y += vIron * vOpen * 2.6;
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`,
   fragmentShader: /* glsl */`
     uniform sampler2D uNoise;
-    varying vec3 vWorld, vN; varying float vDeep, vOpen;
+    varying vec3 vWorld, vN; varying float vDeep, vOpen, vIron;
     ${look.FINISH}
     void main() {
       float grit = texture2D(uNoise, vec2(vWorld.x + vWorld.z, vWorld.y) * 0.5).r * 0.6 + texture2D(uNoise, vec2(vWorld.x - vWorld.z, vWorld.y) * 1.7).g * 0.4;
       float flame = 0.9 + 0.1 * sin(uTime * 9.0) * sin(uTime * 5.3 + 1.0);
-      #ifdef IRON
+      vec3 c;
+      if (vIron > 0.5) {
         vec3 view = normalize(cameraPosition - vWorld);
         float rim = pow(1.0 - abs(dot(normalize(vN), view)), 2.0);
-        vec3 c = vec3(0.075, 0.06, 0.05) * (0.5 + 1.2 * grit) + vec3(0.16, 0.09, 0.045) * rim * grit;
-      #else
+        c = vec3(0.075, 0.06, 0.05) * (0.5 + 1.2 * grit) + vec3(0.16, 0.09, 0.045) * rim * grit;
+      } else {
         float torch = exp(-pow((vDeep - 2.0) / 1.5, 2.0)) * (0.12 + 0.88 * vOpen) * flame;
-        vec3 c = vec3(0.34, 0.26, 0.18) * (0.35 + 1.1 * grit) * (0.34 * exp(-vDeep * 1.3) + vec3(1.15, 0.52, 0.2) * torch * smoothstep(2.9, 0.6, abs(vWorld.y - 1.5) + 0.6));
+        c = vec3(0.34, 0.26, 0.18) * (0.35 + 1.1 * grit) * (0.34 * exp(-vDeep * 1.3) + vec3(1.15, 0.52, 0.2) * torch * smoothstep(2.9, 0.6, abs(vWorld.y - 1.5) + 0.6));
         c *= smoothstep(${DEEP.toFixed(1)}, 3.2, vDeep);
-      #endif
+      }
       c = mix(c, uFogColour * 0.05, fogAmount(distance(vWorld, cameraPosition)));
       gl_FragColor = vec4(finish(c), 1.0);
       #include <colorspace_fragment>
@@ -124,21 +125,20 @@ export class Doors {
       const far = eighth % 2 ? slant : flat;
       return { i, size, big: size === BIG, x: middle + far * s, z: middle + far * c, out: { x: s, z: c }, wait: 0, open: 0 };
     });
-    const [stone, dark, iron, gaps] = [[], [], [], []];
+    const [stone, dark, gaps] = [[], [], []];
     for (const { i, size, x, z, out } of this.list) {
-      const put = (list, all) => { for (const g of all) list.push(tag(g, i).applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(-out.x, -out.z)).setPosition(x, 0, z))); };
+      const put = (list, all, more = 0) => { for (const g of all) list.push(tag(g, i + more).applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(-out.x, -out.z)).setPosition(x, 0, z))); };
       put(stone, frame(size));
       put(dark, tunnel(size));
-      put(iron, bars(size));
+      put(dark, bars(size), BARS);
       put(gaps, [new THREE.ShapeGeometry(shapeOf(outline(size, 0.04)))]);
     }
     this.frames = new THREE.Mesh(look.join(stone), look.prop('#8d7a5c', { light: [0.42, 0.3, 0.2], shine: 0.1 }));
     this.gap = new THREE.Mesh(look.join(gaps), hole());
     this.gap.renderOrder = -1;                  // rett etter muren, og før alt annet
-    this.halls = new THREE.Mesh(look.join(dark), inside(this.uOpen, false));
-    this.gates = new THREE.Mesh(look.join(iron), inside(this.uOpen, true));
-    this.gates.frustumCulled = false;
-    this.meshes = [this.frames, this.gap, this.halls, this.gates];
+    this.halls = new THREE.Mesh(look.join(dark), inside(this.uOpen));
+    this.halls.frustumCulled = false;           // gitrene flytter seg
+    this.meshes = [this.frames, this.gap, this.halls];
   }
 
   // Døra den neste kommer ut av. Den er foran deg når det går, og aldri like ved deg. big er til dem som ikke får plass i de små.
