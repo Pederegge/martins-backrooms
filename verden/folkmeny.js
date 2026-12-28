@@ -3,7 +3,14 @@
 import { WHY } from './romtavle.js';
 
 export class PeoplePages {
-  constructor(menu) { Object.assign(this, { menu, room: menu.game.together.room, voice: menu.game.together.voice, about: null, told: '', sure: false, seen: '' }); }
+  constructor(menu) {
+    Object.assign(this, { menu, room: menu.game.together.room, voice: menu.game.together.voice, about: null, told: '', moves: '', sure: false, seen: '' });
+    this.room.on('flytt', ({ seat, ok, done }) => {
+      if (seat !== this.about) return;
+      this.moves = done ? 'Moved to another room' : ok ? 'Sent. One more must agree' : 'Not yet. Try again in a while';
+      this.seen = '';
+    });
+  }
 
   titles() { return { folk: 'PLAYERS', person: this.room.nameOf(this.about).toUpperCase(), grunn: 'WHAT HAPPENED?' }; }
 
@@ -29,13 +36,13 @@ export class PeoplePages {
     const mic = voice.able ? [{ name: voice.on ? 'TURN MY MIC OFF' : 'TURN MY MIC ON', about: voice.problem ? 'No microphone' : voice.silent ? `No sound from ${voice.micName}` : voice.on ? 'They can hear you' : 'Nobody can hear you', stay: true, run: () => voice.toggle() }] : [];
     return [...mic, ...seats.map((seat) => ({
       name: room.nameOf(seat).toUpperCase(), about: voice.muted.has(seat) ? 'Muted' : voice.isLoud(seat) ? 'Talking' : room.people.get(seat).lag ? 'On your team' : '', stay: true,
-      run: () => { Object.assign(this, { about: seat, told: '', sure: false }); menu.turn('person'); },
+      run: () => { Object.assign(this, { about: seat, told: '', moves: '', sure: false }); menu.turn('person'); },
     })), this.back('root', 'folk')];
   }
 
   person() {
     const { room, voice, about } = this;
-    if (!room.people.has(about)) return [{ name: 'GONE', about: this.told || 'They are not here now', stay: true, run: () => this.menu.turn('folk') }, this.back('folk')];
+    if (!room.people.has(about)) return [{ name: 'GONE', about: this.moves || this.told || 'They are not here now', stay: true, run: () => this.menu.turn('folk') }, this.back('folk')];
     const muted = voice.muted.has(about);
     const list = [{ name: muted ? 'UNMUTE' : 'MUTE', about: muted ? 'Hear them again' : 'Only you stop hearing them', stay: true, run: () => voice.mute(about) }];
     // Uten navn fra kontoen er det ingen å blokkere til neste gang.
@@ -43,6 +50,8 @@ export class PeoplePages {
       list.push({ name: this.sure ? 'PRESS AGAIN' : 'BLOCK', about: 'You never see each other again', stay: true, run: () => { if (this.sure) { this.told = 'Blocked'; room.block(about); } this.sure = !this.sure; } });
       list.push({ name: 'REPORT', about: this.told || (room.open ? 'We get the last minute of their voice' : 'Tell us what happened'), page: 'grunn' });
     }
+    // Bare mot en du ikke kjenner. Den det gjelder, får ikke vite hvem som spurte.
+    if (room.open && !room.people.get(about).lag) list.push({ name: 'MOVE THEM OUT', about: this.moves || 'If one more player agrees', stay: true, run: () => { if (!voice.muted.has(about)) voice.mute(about); room.moveOut(about); } });
     return [...list, this.back('folk')];
   }
 

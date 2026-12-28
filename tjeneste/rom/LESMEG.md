@@ -30,13 +30,17 @@ Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sag
 - I Sandbox deler alle i rommet lekene, monstrene og apene. Bonks er alltid av. Banen er tilfeldig og lik for alle i rommet.
 - I jungelen er alle på besøk i basen til den som kom først. Bare den og laget kan bygge og ta ned, og det stoppes både i tjenesten og i spillet. Går den, er det basen til den neste. Ingens egen base endres av et besøk.
 - Både leker og det laget bygger, kan i prinsippet brukes til å lage tegn og ord, som i andre byggespill. Da er det blokkering og melding som gjelder.
-- Ingen kan låse rommet eller ta ut andre. Blokkerer du noen, blir dere borte for hverandre med en gang, og neste gang også. De andre merker ingenting.
+- Ingen kan låse rommet, og ingen kan alene ta ut andre. Blokkerer du noen, blir dere borte for hverandre med en gang, og neste gang også. De andre merker ingenting.
 - Kommer en fremmed tett på, blir den gjennomsiktig.
+- Er noen til bry, kan rommet flytte den: pausemenyen, PLAYERS, navnet, MOVE THEM OUT. Da dempes den med en gang for den som trykket, og er to enige, flyttes den til et annet rom og kommer ikke tilbake til det samme på ti minutter. Ingen trenger å følge med på dette.
+  - Så det ikke kan brukes til å fryse noen ut: et lag har én stemme til sammen, laget til den som flyttes blir med, ingen får vite hvem som stemte eller at det stemmes, og det er ingen straff. En stemme gjelder i tre minutter, nummeret må være ti minutter gammelt, dere må ha vært sammen i 20 sekunder, og man kan stemme mot høyst tre på ti minutter.
+  - To venner som lar være å gå inn som lag, regnes som to. Da kan de få en tredje flyttet, men ikke mer enn det. Er det bare to i rommet, er det blokkering som gjelder.
+  - Reglene står i `vote` i `aapent.js`. Stemmene er borte når den som stemte går, og regnes ikke som meldinger.
 
 ### Tale med fremmede
 
 - Egen bryter: hemmeligheten `TALE_APEN`. Bare `alle` slår den på. Finnes den ikke, er de åpne stedene uten tale. `npx wrangler@latest secret put TALE_APEN` slår på, og `secret delete TALE_APEN` slår av for alle som kommer inn etterpå.
-- For dem over 13. Spillet spør om fødselsåret første gang og lagrer bare om du er over 13, på brillene (`verden/alder.js`). Den som fyller 13 i år, regnes som yngre, for vi spør ikke om datoen. I Meta-utgaven kommer svaret fra aldersgruppen hos Meta.
+- For dem over 13. Spillet spør om fødselsåret første gang og lagrer bare om du er over 13, på brillene (`verden/alder.js`). Den som fyller 13 i år, regnes som yngre, for vi spør ikke om datoen. I Meta-utgaven kommer svaret fra aldersgruppen hos Meta. De over 13 snakker da uten å vente på foreldresjekken. Er aldersgruppen ukjent, er talen med fremmede av, og de spiller ellers med som vanlig.
 - Under 13 trengs ja fra en voksen. Familien svarer på et gangestykke på forsiden med `?family`. Alle andre går gjennom foreldresjekken under, og da er det svaret i tjenesten som gjelder, ikke det brillene sier.
 - Alderen er det spilleren selv som oppgir. Tjenesten kan ikke kontrollere den.
 - Lyden går til laget ditt overalt. Ellers går den bare til dem som er nærmere enn 14 meter, på samme sted, har tale, og ikke har dempet eller blokkert deg.
@@ -68,7 +72,8 @@ Rommene koster mest, også når det er få i dem. Fordeleren teller timene de er
 - Brillene får et tilfeldig nummer, signert av oss. Det ligger bare på brillene. Vi ser det når du kobler til, men lagrer det ikke. Sletter du nettleserdataene, får du et nytt.
 - Melder noen fra, lagres et merke regnet ut av nummeret, merket til den som meldte fra, rommet, tiden og grunnen, i 90 dager som før. Var det tale, lagres også det siste minuttet den meldte sa, i 30 dager. Den som meldte fra, er ikke med i opptaket. I tillegg husker fordeleren de to merkene i ett døgn for å telle.
 - Har tre ulike spillere meldt fra om den samme på ett døgn, er den ute av de åpne stedene i et døgn. Neste gang er det en uke, og den tredje gangen for godt. Etter hver gang må det tre nye meldinger til. Nummer som er yngre enn ti minutter, teller ikke. Merket og tallet på ganger huskes i et år, og for godt når den er ute for godt. Sletter noen nettleserdataene, får de et nytt nummer og slipper inn igjen. Det kan vi ikke hindre uten konto.
-- Fordeleren vet hvor mange det er i hvert rom, og ikke hvem.
+- Ble noen flyttet, husker fordeleren merket og rommet, så den ikke havner der igjen med en gang. Det gjelder i ti minutter og slettes innen et døgn.
+- Fordeleren vet hvor mange det er i hvert rom, og ikke hvem. Unntaket er den som nettopp ble flyttet.
 - Steng ute noen for godt ved å legge merket (`mot` i meldingen) inn i `STENGT`.
 
 E-post når noen melder fra: ta bort # foran `[[send_email]]` i wrangler.toml når domenet er hos Cloudflare, og sett adressen med `npx wrangler@latest secret put TIL`. Uten det lagres meldingen, men ingen får beskjed. Ikke prøvd med ekte e-post.

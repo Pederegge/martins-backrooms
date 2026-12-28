@@ -8,6 +8,7 @@ import { DOTS, HIGH, MenuBoard, MOST, TALL, WIDE } from './menytavle.js';
 import { isMode } from './moduser.js';
 import { PeoplePages } from './folkmeny.js';
 import { nextGood, points } from './oppgaver.js';
+import { update } from './utgave.js';
 import { reasonRows, reportingOpen } from './varsel.js';
 
 const AWAY = 1.35;                  // så langt foran deg, i meter
@@ -54,7 +55,7 @@ export class PauseMenu extends MenuBoard {
   root() {
     const { game } = this;
     const { bane, quest } = game;
-    const list = [{ name: 'CONTINUE', about: 'Keep playing', run: () => {} }, ...this.people.button()];
+    const list = [{ name: 'CONTINUE', about: 'Keep playing', run: () => {} }, ...(game.together.room.old ? [{ name: 'UPDATE GAME', about: 'Restart with the new version', stay: true, run: update }] : []), ...this.people.button()];
     if (this.busy) return this.rest(list);
     const { key } = bane;
     // Midt i en øvelse er det den du vil ut av først.
@@ -69,7 +70,8 @@ export class PauseMenu extends MenuBoard {
 
   // Knappen for å si fra om feil er med når det er på, og det er plass til den.
   rest(list) {
-    const all = [...list, ...this.extras()];
+    let all = [...list, ...this.extras()];
+    if (all.length > MOST) all = all.filter((b) => b.name !== 'RESTART'); // midt i en øvelse, med venner og en ny utgave
     if (reportingOpen() && all.length < MOST) { this.answer = ''; all.push({ name: 'SOMETHING WENT WRONG', about: 'Tell us. No name is sent', page: 'galt' }); }
     return all;
   }

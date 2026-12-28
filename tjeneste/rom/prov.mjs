@@ -153,6 +153,17 @@ else try {
   w2.send({ t: 'p', n: 2, h: [1, 2, 3, 0, 0, 0, 1] }); await three.next('p'); await quiet(); assert.ok(!w1.all.some((m) => m.t === 'p')); assert.equal(w2.closed, null);
   w1.ws.close(); await w1.end; await quiet(); const again = await walk(`?nr=${w1.hei.nr}&sperret=${cut.key}`); assert.equal(again.hei.nr, w1.hei.nr); assert.deepEqual(again.hei.name, w1.hei.name); assert.ok(!again.hei.who.some((o) => o.seat === w2.hei.seat), 'ser den ikke'); await quiet(); assert.ok(!w2.all.some((m) => m.t === 'inn'));
   for (const p of [again, w2, three, four, five, ...team]) p.ws.close(); await quiet(); await quiet();
+  // Et rom flytter en bråkmaker når to som ikke er på samme lag, er enige. Et lag har én stemme, helt nye nummer har ingen, og ingen kan stemme mot sitt eget lag
+  { const pack = `&lag=abcdefghijkm&n=2`; const [f1, f2] = [await walk(`?nr=${await old()}${pack}`), await walk(`?nr=${await old()}${pack}`)]; const [target, fresh] = [await walk(`?nr=${await old()}`), await walk()]; await quiet();
+    const say = async (p, who) => { p.send({ t: 'flytt', seat: who.hei.seat }); return p.next('flytt'); };
+    assert.equal((await say(f1, f2)).ok, false, 'ikke mot sitt eget lag'); assert.equal((await say(fresh, target)).ok, false, 'helt nye nummer har ingen stemme');
+    assert.deepEqual(await say(f1, target), { t: 'flytt', seat: target.hei.seat, ok: true, done: false }); assert.equal((await say(f1, target)).done, false, 'samme en gang til'); assert.equal((await say(f2, target)).done, false, 'et lag har én stemme'); await quiet(); assert.equal(target.closed, null); assert.ok(!target.all.some((m) => m.t === 'flytt'), 'den det gjelder, merker ingenting');
+    fresh.ws.close(); await fresh.end; await quiet(); const other = await walk(`?nr=${await old()}`); await quiet(); assert.equal((await say(other, target)).done, true); assert.equal(await target.end, 4012);
+    await quiet(); const moved = await walk(`?nr=${target.hei.nr}`); assert.notEqual(moved.hei.tall, f1.hei.tall, 'kommer i et annet rom'); assert.equal(f1.closed, null);
+    // To fremmede mot en på laget: hele laget flyttes, og finner hverandre igjen
+    const last = await walk(`?nr=${await old()}`); await quiet(); assert.equal(last.hei.tall, f1.hei.tall); assert.equal((await say(other, f1)).done, false); assert.equal((await say(last, f1)).done, true); assert.equal(await f1.end, 4012); assert.equal(await f2.end, 4012);
+    const [g1, g2] = [await walk(`?nr=${f1.hei.nr}${pack}`), await walk(`?nr=${f2.hei.nr}${pack}`)]; assert.equal(g1.hei.tall, g2.hei.tall); assert.notEqual(g1.hei.tall, other.hei.tall); assert.equal(g2.hei.who.find((o) => o.seat === g1.hei.seat).lag, true);
+    for (const p of [other, last, moved, g1, g2]) p.ws.close(); await quiet(); await quiet(); }
   // Tre ulike spillere melder fra: ute i et døgn. Helt nye nummer teller ikke
   const bad = await walk(`?nr=${await old()}`); const sent = reports.length;
   const tell = async (nr) => { const p = await walk(nr ? `?nr=${nr}` : ''); p.send({ t: 'meld', seat: bad.hei.seat, why: 1 }); assert.equal((await p.next('meldt')).ok, true); p.ws.close(); await p.end; await quiet(); };
