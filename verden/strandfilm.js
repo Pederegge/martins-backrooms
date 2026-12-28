@@ -248,6 +248,7 @@ export class ShoreFilm extends Cuts {
 
   play(delta) {
     super.play(delta);
+    this.island.screens(this.game.head); // vaktene bak murene tegnes ikke her heller
     this.tone.update(delta, this.tones); // bunnen, tonen som stiger, og pulsen i bildet vi er i
   }
 
