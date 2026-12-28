@@ -7,6 +7,7 @@ export const MONSTERS = [
   ['spytter', 'THE SPITTER'], ['kjempe', 'THE GIANT'], ['vakt', 'THE GUARD'], ['golemboss', 'THE ROCK'], ['bamseboss', 'THE TEDDY'],
   ['edderkoppboss', 'THE SPIDER'], ['krabbeboss', 'THE CRAB'], ['bukkboss', 'THE RAM'], ['ormboss', 'THE WORM'], ['flaggermusboss', 'THE BAT'], ['romboss', 'THE ALIEN'], ['titan', 'THE TITAN'],
   ['sagboss', 'SAW BOSS'], ['skjoldboss', 'WARRIOR BOSS'], ['mutantboss', 'MUTANT BOSS'], ['kjempeboss', 'GIANT BOSS'],
+  ['bamsejeger', 'ROTTEN TEDDY'],
 ];
 
 export const nameOf = (kind) => MONSTERS.find(([k]) => k === kind)?.[1] ?? '';

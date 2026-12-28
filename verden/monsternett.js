@@ -12,6 +12,7 @@ const V = (...a) => new THREE.Vector3(...a);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const [MOVES, STATE] = [0.1, 0.5];   // sekunder mellom hver gang vi sier hvor alle er, og hvordan det står
 const FAR = 500;                     // meter. Alt utenfor er tull
+const THROWS = 16;                   // og så langt unna kan evnen til en venn treffe
 const GRABS = 3;                     // så langt unna kan den som ble tatt, se ut til å være hos lederen
 const LATE = 1.2;                    // sekunder fra et monster traff en venn, til lederen avgjør det hvis vennen ikke svarer
 const CLOSED = 0.35;                 // er forhenget mer åpent enn dette, synes man
@@ -24,8 +25,8 @@ const PART = ['monster', 'first', 'ready']; // og det som bare gjelder den runde
 const ACTS = { sit: 0, cower: 0, cover: 0, search: 0, hush: 0, freeze: 0, scratch: 0, wave: 1.4, beat: 1.4, hop: 1.3, shrug: 0.9, pant: 1.6, point: 1, stumble: 0.8, turned: 1.7 };
 
 export const isKind = (kind) => MONSTERS.some(([k]) => k === kind);
-// De to som bare finnes som drakter, har ingen egne bevegelser. Sett fra de andre er de den som ligner mest.
-const ALIKE = { titan: 'kjempe', vakt: 'kriger' };
+// De som bare finnes som drakter, har ingen egne bevegelser. Sett fra de andre er de den som ligner mest.
+const ALIKE = { titan: 'kjempe', vakt: 'kriger', bamsejeger: 'bamseboss' };
 export const seenAs = (kind) => ALIKE[kind] ?? kind;
 export const figureOf = (kind) => KINDS[seenAs(kind)]?.figure ?? seenAs(kind);
 // Hvor i startrommet hver plass står, i ruter til siden, så dere ikke står inne i hverandre.
@@ -229,6 +230,7 @@ export class MonsterNet extends Fellowship {
       if (d.a === 'velg' && isKind(d.k)) hunt.choose(pal.id, d.k);
       if (d.a === 'klar') { if (hunt.state === 'slutt') hunt.wait = 0; else hunt.ready(pal.id); }
       if (d.a === 'ta') this.takes(pal, chapter.find(this.local(d.i)));
+      if (d.a === 'evne' && pal.rules?.monster) this.strikes(pal, chapter.find(this.local(d.i)), d.w);
       if (d.a === 'au') { const s = chapter.seekers.find((o) => o.id === d.b); if (s && !pal.beast) s.took(pal); }
       return;
     }
@@ -246,6 +248,12 @@ export class MonsterNet extends Fellowship {
     if (!pal.rules?.monster || !who || who === pal) return;
     const at = who.id === me ? game.head : who;
     if (gap(at, pal) < GRABS) hunt.take(who.id, pal.id);
+  }
+
+  // Evnen til en venn traff en av apene. De styres her, så det er her den blir ør.
+  strikes(pal, b, what) {
+    const { pack } = this.chapter;
+    if (pack.bots.includes(b) && gap(b, pal) < THROWS) pack.daze(b, what);
   }
 
   rows(rows) {

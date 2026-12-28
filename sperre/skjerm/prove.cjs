@@ -133,7 +133,7 @@ const checks = {
     await page.mouse.move(...at); await s.run(0.1);
     tell(await s.ev(() => T.game.starts.list[T.game.starts.at].name === 'DIFFICULTY'), 'startmenyen: knappen under musa lyser');
     await s.snap('startmeny');
-    await s.press('START NEW GAME');
+    await s.press(await s.ev(() => ['START THE STORY', 'START NEW GAME'].find((name) => T.game.starts.list.some((l) => l.name === name))));
     tell(await s.ev(() => T.game.starts?.page === 'fresh'), 'startmenyen: et klikk virker');
     await s.press('MEDIUM');
     await s.run(4, { until: '!game.quest.finale?.titled' });

@@ -104,7 +104,7 @@ export class GatePanel {
     const rows = [];
     const cycle = (list, now, by) => list[(Math.max(0, list.indexOf(now)) + by + list.length) % list.length];
     const figures = choicesFor(key).filter((f) => f.open);
-    if (figures.length) {
+    if (figures.length > 1) {
       const now = () => figures.find((f) => f.id === (this.who ?? chosen())) ?? figures[0];
       rows.push({ name: 'PLAY AS', face: () => now().id, value: () => now().name, about: () => now().gift, step: (by) => { this.who = cycle(figures, now(), by).id; } });
     }

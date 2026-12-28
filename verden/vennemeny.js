@@ -1,4 +1,4 @@
-// Siden PLAY WITH FRIENDS i startmenyen: tast koden til en venn og kom rett inn i lobbyen, eller åpne ditt eget rom og se koden.
+// Siden PLAY WITH FRIENDS i startmenyen: tast koden til en venn og kom rett inn i lobbyen, eller åpne ditt eget rom og se koden. Den som er ny, kommer til jungelen i stedet.
 // Rommet er det samme som på tavla i lobbyen (romtavle.js), og selve forbindelsen står i rom.js. Rommet følger med når menyen lukkes.
 import { GAP, ROW, TOP } from './menytavle.js';
 import { NAMES } from './rom.js';
@@ -29,11 +29,15 @@ export class FriendsPage {
         if (name === 'BACK') return { ...back, box, big: true };
         return { name, box, big: true, stay: true, run: () => (name === '<' ? this.erase() : this.type(name)) };
       });
-      return [{ name: 'OPEN A ROOM', about: 'Get a code for your friends', box: row(TOP), stay: true, run: () => this.open() }, ...keys];
+      const half = (FULL - SPACE) / 2;
+      return [
+        { name: 'OPEN A ROOM', about: 'Get a code', box: [LEFT, TOP, half, ROW - GAP], stay: true, run: () => this.open() },
+        { name: 'NO CODE', about: 'Play in the jungle', box: [LEFT + half + SPACE, TOP, half, ROW - GAP], run: () => menu.jungle() }, ...keys,
+      ];
     }
     if (!room.inside || this.joining) return [{ name: 'STOP', stay: true, box: row(BELOW - 100), run: () => this.stop() }];
     return [
-      { name: 'GO TO LOBBY', about: 'Meet your friends there', box: row(BELOW), run: this.enter },
+      { name: menu.meets, about: 'Meet your friends there', box: row(BELOW), run: this.enter },
       { name: 'LEAVE ROOM', about: 'Play on your own', box: row(BELOW + ROW), stay: true, run: () => this.stop() },
       { ...back, box: row(BELOW + 2 * ROW) },
     ];
