@@ -49,6 +49,7 @@ const DRAWN = 46;
 const FPS = 30;
 const between = (a, b) => a + (b - a) * Math.random();
 const [v, w] = [new THREE.Vector3(), new THREE.Vector3()];
+const UP = new THREE.Vector3(0, 1, 0);
 
 // Hvem som kommer i denne bølgen, i den rekkefølgen de graver seg opp, og hvor mange stier de bruker.
 export function waveOf(wave, random = Math.random) {
@@ -95,7 +96,7 @@ class Foe {
     const { m } = this;
     const { hunter } = m;
     m.rise(kind, { x, z });
-    Object.assign(this, { kind, mark: null, lost: 0, up: true, breed: BREEDS[kind], life: BREEDS[kind].tough * tough, trail: [], think: 0, act: null, climb: null, still: 0, rest: between(0, 1), stun: 0, lean: 0, leap: null, burning: 0, by: '', lane, side: between(-0.8, 0.8), out: LANES[lane].long, hurl: between(1, HURL), called: false, loot: 0, dozy: 0, angry: false });
+    Object.assign(this, { kind, mark: null, lost: 0, up: true, breed: BREEDS[kind], life: BREEDS[kind].tough * tough, trail: [], think: 0, act: null, climb: null, still: 0, rest: between(0, 1), stun: 0, lean: 0, leap: null, burning: 0, by: '', lane, side: between(-0.8, 0.8), out: LANES[lane].long, hurl: between(1, HURL), called: false, loot: 0, dozy: 0, angry: false, eyed: false });
     this.full = this.life;
     m.friendly = m.shield = 0;
     m.armour = 0;
@@ -106,6 +107,12 @@ class Foe {
 
   // Midt på kroppen.
   middle() { return this.m.root.position.clone().setY(this.m.root.position.y + 0.75 * this.size); }
+
+  // Midt i hodet, der det er akkurat nå.
+  brow() {
+    const { Hode } = this.m.figure.bones;
+    return Hode ? Hode.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, 0.1 * this.size) : this.middle().addScaledVector(UP, 0.75 * this.size);
+  }
 
   // way er veien den dyttes, og by er hvem som gjorde det: du, stokk, felle, tårn eller ild. Svarer ja når den falt.
   hurt(much, way = null, hard = 1, by = 'du') {
@@ -669,18 +676,20 @@ export class Horde {
     return best?.f ?? null;
   }
 
-  // Alt det går an å sikte på.
-  aims() { return this.foes.filter((f) => f.there).map((f) => ({ foe: f, position: f.middle(), radius: 0.45 * f.size })); }
+  // Alt det går an å sikte på: kroppen og hodet til hver av dem.
+  aims() { return this.foes.filter((f) => f.there).flatMap((f) => [{ foe: f, position: f.middle(), radius: 0.45 * f.size }, { foe: f, position: f.brow(), radius: 0.24 * f.size, head: true }]); }
 
   // Den første en pil går gjennom på veien fra a til b.
   pierced(a, b) {
     const way = w.copy(b).sub(a);
     const long = way.length() || 1;
     let best = null;
-    for (const { foe, position, radius } of this.aims()) {
+    for (const { foe, position, radius, head } of this.aims()) {
       const t = THREE.MathUtils.clamp(v.copy(position).sub(a).dot(way) / (long * long), 0, 1);
       const off = v.copy(a).addScaledVector(way, t).distanceTo(position);
-      if (off < radius + 0.14 && (!best || t < best.t)) best = { foe, t, at: v.clone() };
+      if (off > radius + (head ? 0.05 : 0.14)) continue;
+      // Hodet teller foran kroppen på den samme.
+      if (!best || (best.foe === foe ? head : t < best.t)) best = { foe, t, at: v.clone(), head };
     }
     return best;
   }

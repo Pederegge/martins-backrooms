@@ -107,7 +107,7 @@ export class CastleNet extends Fellowship {
       chapter.waves = waves;
     }
     if (d.s === 'bølge' && (chapter.state !== 'bølge' || chapter.waves !== waves)) { chapter.waves = waves; chapter.open(waves + 1, typeof d.f === 'string' ? d.f : null); }
-    if (d.s === 'pause' && chapter.state === 'pause') chapter.heed(['se', 'tyv', 'bygg'].includes(d.e) ? d.e : null);
+    if (d.s === 'pause' && chapter.state === 'pause') chapter.heed(['se', 'tyv', 'bygg', 'bue'].includes(d.e) ? d.e : null);
     if (d.s === 'pause' && chapter.state === 'bølge') { chapter.waves = waves - 1; chapter.survived(); }
     Object.assign(chapter, { waves, health: number(d.h, 0, 100), bananas: number(d.b, 0, 1e5), left: number(d.v, 0, 999), played: number(d.t, 0, 1e5) });
     if (chapter.health < (this.health ?? 0)) chapter.nibbled();
