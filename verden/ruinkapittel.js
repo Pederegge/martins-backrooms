@@ -21,7 +21,8 @@ import { LampRow } from './lykterad.js';
 import { firstTime } from './forklart.js';
 import { tell } from './fortell.js';
 import { PrisonShip } from './fangeskip.js';
-import { FreeFilm, GateFilm, RunFilm } from './portfilm.js';
+import { PrisonFilm } from './fengselsfilm.js';
+import { FreeFilm, RunFilm } from './portfilm.js';
 import { NoticeFilm, StompFilm, lookout } from './kjempefilm.js';
 
 const AWAKE = 4;      // så langt må du gå fra der du begynner før titanen leter etter deg
@@ -137,7 +138,7 @@ export class City {
   premiere(dark = false) {
     this.film = false;
     this.world.gate.group.visible = this.boat.root.visible = true;
-    this.quest.finale = new GateFilm(this.game, this, { dark });
+    this.quest.finale = new PrisonFilm(this.game, this, { dark });
   }
 
   // Filmen er slutt, og du er tilbake der du var.

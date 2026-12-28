@@ -18,12 +18,12 @@ const V = (...a) => new THREE.Vector3(...a);
 const LIT = evenLight([-0.12, -0.13, -0.12], BEAM.map((c) => c * 0.62 + 0.08));    // mørk under, og lys bare der strålen treffer
 
 // Slapp i vannet: ryggen ned, og armene flyter opp foran ham.
-function drifts(f, delta, t, { y = 0, spin = -1.0, awake = 0 } = {}) {
+function drifts(f, delta, t, { y = 0, spin = -1.0, awake = 0, mood = awake > 0.5 ? 'brave' : 'calm' } = {}) {
   const { me } = f;
   if (!me) return;
   const hand = (s) => me.at(s * (0.4 + 0.04 * Math.sin(t * 0.7 + s)), 0.62 + 0.05 * Math.sin(t * 0.9 + 1.4 * s), 0.36 + 0.04 * Math.sin(t * 0.6));
   me.y = f.c.y + y;
-  me.pose(delta, { spin: spin + 0.07 * Math.sin(t * 0.55), roll: 0.12 * Math.sin(t * 0.4), nod: V(-0.28 + 0.2 * awake, 0.08 * Math.sin(t * 0.5), 0.1), hands: { L: hand(1), R: hand(-1) }, mood: awake > 0.5 ? 'brave' : 'calm' });
+  me.pose(delta, { spin: spin + 0.07 * Math.sin(t * 0.55), roll: 0.12 * Math.sin(t * 0.4), nod: V(-0.28 + 0.2 * awake, 0.08 * Math.sin(t * 0.5), 0.1), hands: { L: hand(1), R: hand(-1) }, mood });
   me.chimp.closed = awake < 0.5;
   if (awake) me.chimp.figure.uniforms.uBlink.value = 1 - awake;
 }
@@ -64,8 +64,8 @@ const SHOTS = [
   thing('glasses', 'pip', 'Pip...', 2.2, 1.15, [0.5, -0.35, 0.1]),
   thing('scarf', 'bo', 'Bo...', 1.8, 0.95, [1.0, -0.2, 0.2]),
   // Helt stille, og så åpner han øynene.
-  { long: 3, go(f) { f.eyes(0, 0.72, 1.5, 0, 0.7); f.ape(0.55); f.beam = 0.4; }, play(f, t, delta) {
-    drifts(f, delta, t + 12, { y: 0.02 - 0.03 * t, spin: mix(-0.55, -0.3, smooth(t, 1.8, 2.9)), awake: smooth(t, 1.9, 2.2) });
+  { long: 3, go(f) { f.eyes(0, 0.72, 1.35, 0, 0.7); f.moves(0, 0, 0.1); f.ape(0.55); f.beam = 0.4; }, play(f, t, delta) {
+    drifts(f, delta, t + 12, { y: 0.02 - 0.03 * t, spin: mix(-0.55, -0.3, smooth(t, 1.8, 2.9)), awake: smooth(t, 1.9, 2.2), mood: t < 2.2 ? 'sad' : 'brave' });
     if (f.at(0.4)) f.words('I miss you.', 1.6);
   } },
   // Mot det eneste lyset som er igjen.

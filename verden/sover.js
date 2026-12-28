@@ -8,7 +8,6 @@ import { glide } from './filmspraak.js';
 import { CAGE, STORY, WAKE } from './plantegning.js';
 
 const LAMP = evenLight([0.26, 0.3, 0.28], [0.5, 0.54, 0.46], [0.08, 0.06, 0.02]);
-const EYES = [[1.3, 2.1, 2.9], [-1.3, 2.1, 2.9], [1.2, 1.9, 2.2], [1, 1.5, 1.7]]; // til siden, opp fra gulvet og bakover fra bordet. Den første det er plass til
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -38,21 +37,31 @@ const view = (f, room, [x, high, z], [tx, tz], tilt) => {
 const travels = (speed) => (f, t, delta) => glide(f, f.way, delta, speed);
 
 const shots = (room, middle) => [
-  { long: 4.4, still: true, go(f) { view(f, room, [10.4, 1.5, 17.5], [10.7, -4], -0.03); }, play: travels(0.9) },
-  { long: 4, still: true, go(f) { view(f, room, [3, 1.7, 10.4], [0.4, 1.5], -0.14); lying(f, room, middle); }, play(f, t, delta) { sleeps(f, t, delta); travels(0.5)(f, t, delta); } },
-  { long: 4.4, go(f) {
-    const { bane } = f.game;
+  { long: 4, still: true, go(f) { view(f, room, [10.4, 1.5, 17.5], [10.7, -4], -0.03); }, play: travels(0.9) },
+  // Rett til ansiktet ditt. Du er besvimt.
+  { long: 5, lens: 50, go(f) {
     f.floor = room.getWorldPosition(V()).y;
     lying(f, room, middle);
+    const { me } = f;
     const bed = room.localToWorld(V(0, TOP, middle));
-    for (const [side, high, back] of EYES) {
-      const at = room.localToWorld(V(side, 0, middle + back));
-      if (!bane.isInside(at.x, at.z) || bane.wallsBetween(at.x, at.z, bed.x, bed.z)) continue;
-      f.stand(at.x, at.z, bed, -0.5);
-      f.raise(f.floor + high);
-      break;
+    let at = room.localToWorld(V(1, 0, middle + 1));
+    if (me) {
+      sleeps(f, 0, 0.1);
+      me.chimp.root.updateMatrixWorld(true);
+      me.chimp.figure.bones.Hode.getWorldPosition(bed);
+      const side = room.localToWorld(V(1, 0, middle)).sub(room.localToWorld(V(0, 0, middle))).normalize();
+      const past = V(bed.x - me.chimp.x, 0, bed.z - me.chimp.z).normalize();
+      at = bed.clone().addScaledVector(side, 0.66).addScaledVector(past, -0.36);
     }
-  }, play(f, t, delta) { sleeps(f, t, delta); if (f.at(1.4)) f.hear('pust', f.me?.chimp ?? f.start, 0.5, 6); f.dip = smooth(t, 3.9, 4.4); } },
+    f.stand(at.x, at.z, bed, -0.4);
+    f.raise(bed.y + 0.66);
+    f.moves(0, -0.02, 0.04);
+    f.watch = () => bed;
+  }, play(f, t, delta) {
+    sleeps(f, t, delta);
+    if (f.at(1.4)) f.hear('pust', f.me?.chimp ?? f.start, 0.5, 6);
+    f.dip = smooth(t, 4.5, 5);
+  } },
 ];
 
 // Sekunder: du ser på stubbene, ser opp mot buret eller porten, tar sats, og lander på gulvet.
