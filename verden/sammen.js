@@ -162,18 +162,26 @@ export class Together {
         if (h?.up) pose[name] = [...h.position.toArray(), ...h.direction.toArray(), ...h.up.toArray()].map(short);
       }
       pose.v = 1;
+      pose.o = this.firm();
       pose.g = short(game.baseAt(head.x, head.z) + game.standing - 0.75);
     }
     pose.k = placeOf(game.bane);
     if (game.trip || game.travelling || game.quest?.finale) pose.s = 2; // på vei et sted, og ikke til å se
     const { last } = this;
-    const still = last && last.k === pose.k && last.s === pose.s && ['h', 'l', 'r', 'b'].every((k) => pose[k]?.length === last[k]?.length && !pose[k]?.some((v, i) => Math.abs(v - last[k][i]) > MOVED));
+    const still = last && last.k === pose.k && last.s === pose.s && last.o === pose.o && ['h', 'l', 'r', 'b'].every((k) => pose[k]?.length === last[k]?.length && !pose[k]?.some((v, i) => Math.abs(v - last[k][i]) > MOVED));
     if (still && now - this.sent < STILL) return;
     // Begynner du å røre deg igjen, sies det først fra om at du stod stille helt til nå. Ellers ville det sett ut som du begynte for lenge siden.
     if (!still && last && now - this.sent > 2 * EVERY) room.pose({ ...last, n: Math.round(now - EVERY) });
     room.pose({ ...pose, n: Math.round(now) });
     this.last = pose;
     this.sent = now;
+  }
+
+  // Hendene som holder fast i noe eller står på noe, 1 for venstre og 2 for høyre. De andre ser dem nå helt fram dit.
+  firm() {
+    const { arms, slings } = this.game;
+    const on = (side) => Boolean(arms?.hands[side].touch || slings?.held?.side === side);
+    return (on('L') ? 1 : 0) + (on('R') ? 2 : 0);
   }
 
   // Slår dere hendene sammen, smeller det. Begge merker det hver for seg.

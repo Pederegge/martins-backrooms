@@ -28,6 +28,8 @@ const TOO_CLOSE = 0.3;     // meter mellom hodene
 const CLOSE = [0.9, 1.15];  // kommer en du ikke kjenner nærmere enn dette, er den gjennomsiktig til den er litt lenger unna igjen
 const ABOVE = 0.42;        // så høyt over øynene er navnet
 const FAR = 500;           // meter fra midten av kartet. Alt utenfor er tull
+const FIRM = 12;           // så fort går armen mellom sin egen lengde og helt fram, per sekund
+const GREETS = 0.4;        // meter fra hånden din. Da når armen helt fram, så dere treffer hverandre
 const SHUT = 0.35;         // er forhenget mer åpent enn dette, er det ikke noe å gjemme seg bak
 const WEARS = ['face', 'hands', 'buddy', 'suit', 'hat', 'trail', 'blade', 'medal'];
 
@@ -47,7 +49,7 @@ export function lookOf(me) {
 
 export class Guest {
   constructor(seat, name = NAMES[seat].name) {
-    Object.assign(this, { seat, name, speaks: 0, snaps: [], off: null, body: null, map: null, shown: false, snug: new Snug(), look: null, role: null, hands: {}, facing: new THREE.Quaternion(), head: new THREE.Vector3(), forward: new THREE.Vector3(0, 0, -1), upward: new THREE.Vector3(0, 1, 0) });
+    Object.assign(this, { seat, name, speaks: 0, snaps: [], off: null, body: null, map: null, shown: false, snug: new Snug(), look: null, role: null, hands: {}, firm: { L: 1, R: 1 }, holds: 3, facing: new THREE.Quaternion(), head: new THREE.Vector3(), forward: new THREE.Vector3(0, 0, -1), upward: new THREE.Vector3(0, 1, 0) });
     this.plate = nameTag(this.name, NAMES[seat].colour);
   }
 
@@ -79,7 +81,7 @@ export class Guest {
     this.hidden = m.s === 2;
     this.inVR = m.v === 1;
     if (last && Math.hypot(m.h[0] - last.h[0], m.h[1] - last.h[1], m.h[2] - last.h[2]) > JUMP) { this.snaps.length = 0; this.body?.reset(); this.snug.reset(); }
-    this.snaps.push({ n: m.n, h: m.h, L: fine(m.l, 9) ? m.l : null, R: fine(m.r, 9) ? m.r : null, g: Number.isFinite(m.g) && Math.abs(m.g) < FAR ? m.g : null, b: unpack(m.b) });
+    this.snaps.push({ n: m.n, h: m.h, L: fine(m.l, 9) ? m.l : null, R: fine(m.r, 9) ? m.r : null, g: Number.isFinite(m.g) && Math.abs(m.g) < FAR ? m.g : null, b: unpack(m.b), f: Number.isInteger(m.o) ? m.o : 3 }); // en gammel utgave sier ikke hva den holder i
     if (this.snaps.length > KEEP) this.snaps.shift();
   }
 
@@ -99,6 +101,7 @@ export class Guest {
     this.upward.set(0, 1, 0).applyQuaternion(turn);
     this.floor = to.g;
     this.between = [from.b, to.b, s];
+    this.holds = to.f;
     this.hands = {};
     for (const side of ['L', 'R']) {
       const [p, q] = [from[side] ?? to[side], to[side]];
@@ -125,8 +128,10 @@ export class Guest {
     const open = this.walls(game);
     Snug.hands(this.hands, this.head, open);
     const head = this.snug.place(delta, this.head, open);
+    if (this.inVR) this.steady(delta, game);
     const hands = this.handful.place(...this.between);
     this.body.update(delta, { head, forward: this.forward, upward: this.upward, inVR: this.inVR, hands, floor: this.inVR ? this.floor : null, eye: game.head });
+    if (this.inVR) this.handful.shift(this.body.mirrored().moved); // armene er like lange som på figuren
     this.snug.settle(delta, this.body, this.head, open, { hide: Boolean(this.nookAt(game, this.head.x, this.head.z)), hat: Boolean(this.hats?.length ?? this.hats) });
     if (this.beast) {
       this.prowl(delta, game, !inside);
@@ -151,6 +156,18 @@ export class Guest {
     this.handful.update(!inside && !this.near && !this.nookAt(game, this.head.x, this.head.z));
     // Sporet etter hendene, fra butikken. Det skal ikke røpe den som gjemmer seg.
     this.trail?.update(delta, this.wears.trail, this.body.figure.bones, inside || !this.body.root.visible || this.near || Boolean(this.nookAt(game, this.head.x, this.head.z)));
+  }
+
+  // Holder hånden i noe, eller er den ved din, når armen helt fram. Ellers er den ikke lenger enn på figuren.
+  steady(delta, game) {
+    const mine = game.inVR ? Object.values(game.hands()) : [];
+    for (const [i, side] of ['L', 'R'].entries()) {
+      const hand = this.hands[side];
+      if (!hand) continue;
+      const goal = this.holds & (1 << i) || mine.some((h) => h.position.distanceTo(hand.position) < GREETS) ? 1 : 0;
+      this.firm[side] += (goal - this.firm[side]) * (1 - Math.exp(-FIRM * delta));
+      hand.firm = this.firm[side];
+    }
   }
 
   // Vennen spiller på skjerm og gjør en gest. Alt annet enn navnene vi kjenner, stopper den som er i gang.
