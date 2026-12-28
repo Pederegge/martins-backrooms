@@ -252,6 +252,7 @@ export class Deep extends Colossus {
       if (!arm.strike?.lies || arm.gone) continue;
       // Hele den delen som ligger i sanden, teller.
       const hit = [0.42, SORE, 0.6, 0.72, 0.84, 0.95].some((t) => { this.outward(this.figure.spot(arm.i, t, spot)); return spot.y < 1.7 && sword.distance(spot) < 0.55 + (sword.swing > 0 ? 0.45 : 0); });
+      if (hit) sword.strokes.touch();
       if (!hit || sword.hits.has(arm.key)) continue;
       sword.hit(arm.key);
       this.hurt('arm', null, undefined, arm);
@@ -259,7 +260,7 @@ export class Deep extends Colossus {
     }
   }
 
-  hurt(what, where = null, force = this.game.sword.force, arm = null) {
+  hurt(what, where = null, force = this.game.sword.force * this.game.sword.bite, arm = null) {
     const { game, boss } = this;
     const big = what === 'hode';
     this.hurts = Math.min(1, this.hurts + (big ? 0.8 : 0.3));
