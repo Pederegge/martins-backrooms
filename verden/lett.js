@@ -78,13 +78,16 @@ export const DEEPER = {
   bonus: (floor) => Math.max(28, 72 - 5 * floor),                // og så mange du får når du kommer ned hit
   points: { floor: 25, banana: 5, gold: 50 },                     // og ett for hvert sekund du holder ut
   bunches: (floor) => Math.min(11, 5 + floor),                    // klaser med bananer
-  floors: [['vanlig'], ['liten', 'vanlig'], ['sag', 'liten'], ['vanlig', 'liten', 'kryper'], ['stor', 'kryper', 'sag'], ['sag', 'hornet', 'liten'], ['vanlig', 'kryper', 'stor', 'liten'], ['sag', 'liten', 'hornet', 'kryper'], ['kjempe', 'kryper', 'sag', 'hornet']],
-  calm: (floor) => Math.max(3, 9 - floor),                        // sekunder du får i fred når du kommer
-  later: (floor) => Math.max(1, 5 - floor / 2),                   // og så mye lenger for hvert monster til
+  floors: [['vanlig', 'liten'], ['liten', 'vanlig', 'sag'], ['sag', 'liten', 'vanlig'], ['vanlig', 'liten', 'kryper'], ['stor', 'kryper', 'sag'], ['sag', 'hornet', 'liten'], ['vanlig', 'kryper', 'stor', 'liten'], ['sag', 'liten', 'hornet', 'kryper'], ['kjempe', 'kryper', 'sag', 'hornet']],
+  calm: (floor) => Math.max(5, 10 - 0.6 * floor),                 // sekunder du får i fred når du kommer, og etter at noe har tatt deg
+  later: (floor) => Math.max(0, 2.5 - 0.5 * floor),                       // og så mye lenger for hvert monster til
   fierce: (floor) => Math.min(1.45, 0.86 + 0.07 * (floor - 1)),  // hvor raske og våkne de er, der 1 er vanlig
-  restless: (floor) => Math.max(9, 20 - 1.5 * floor),           // sekunder uten å ha sett deg før et monster går dit du er
-  nose: (floor) => Math.max(3.5, 11 - floor),                     // sekunder mellom hver gang ett av dem får teften av deg
-  rest: (floor) => Math.max(1.5, 7 - 0.7 * floor),                // lenger enn dette hviler de ikke etter en jakt
+  haste: (floor) => Math.min(1.62, 1.5 + 0.02 * floor),          // hvor mye fortere de går og løper her enn ellers. Du løper 3,6 meter i sekundet
+  top: (floor) => Math.min(3.2, 2.15 + 0.11 * floor),             // men aldri fortere enn dette når de er nær, så du rekker å svinge unna
+  stamina: (floor) => 6 + 0.5 * floor,                            // sekunder de orker å jage før de må puste
+  restless: (floor) => Math.max(5, 11 - floor),                 // sekunder uten å ha sett deg før et monster går dit du er
+  nose: (floor) => Math.max(3, 8 - 0.8 * floor),                     // sekunder mellom hver gang ett av dem får teften av deg
+  rest: (floor) => Math.max(1, 4.5 - 0.5 * floor),                // lenger enn dette hviler de ikke etter en jakt
   arrows: (floor) => Math.max(1, 7 - floor),                      // piler på veggene som viser veien
   last: 4.2,                                                      // så fort kan de løpe når tiden er ute, i meter i sekundet
   size: (floor) => Math.min(23, 11 + floor),                    // hvor bredt gulvet er, i ruter
