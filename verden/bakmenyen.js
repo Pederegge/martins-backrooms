@@ -5,6 +5,7 @@ import { shared } from './flater.js';
 import { Readying } from './klargjoring.js';
 
 const PACE = 2;       // menyen er lett å tegne, så det er plass til litt mer i hvert bilde
+const SOON = 1500;    // så mange millisekunder til får jungelen når du har valgt en ny tur
 const LONGEST = 8000; // så mange millisekunder venter vi i mørket, og så går det videre uansett
 
 export class BehindMenu {
@@ -37,11 +38,19 @@ export class BehindMenu {
     return true;
   }
 
-  // Nå venter spilleren.
+  // Du har valgt en ny tur, og den begynner i jungelen. Svarer med sant når den kan vises.
+  soon() {
+    if (!this.near && this.work && !this.asked) { this.asked = true; this.limit(SOON); }
+    return this.near;
+  }
+
+  // Du skal til lobbyen, og venter i mørket. Da gjøres alt i én runde.
   hurry() {
     this.hurried = true;
-    if (this.work) Object.assign(this.work, { holds: LONGEST, began: undefined });
+    if (this.work) this.limit(this.near ? LONGEST : 0);
   }
+
+  limit(holds) { Object.assign(this.work, { holds, began: undefined }); }
 
   round(skip) { return Object.assign(new Readying(this.game, null, { pace: PACE, skip }), { drawn: this.drawn }); }
 

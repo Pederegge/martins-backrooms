@@ -233,13 +233,13 @@ export class Intro extends Film {
   opens(delta) {
     if (this.choices instanceof HealthNote) { this.warns(delta); return; }
     const { game, titled, choices } = this;
-    if (this.begins && (game.behind?.near ?? true)) { this.begins = false; titled.go(); }
+    if (this.begins && (game.behind?.soon() ?? true)) { this.begins = false; titled.go(); }
     this.world.visible = !this.covered;
     const down = padsDown(game); // knappen som startet spillet, kan være nede ennå
     if (down && this.loose) titled.skip();
     if (!down) this.loose = true;
     titled.update(delta);
-    if (titled.asks && !choices.open && !this.onward) choices.show();
+    if (titled.asks && !choices.open && !this.onward && !this.begins) choices.show();
     this.follow(delta);
     choices.update();
     if (this.onward) this.leaving += delta;
