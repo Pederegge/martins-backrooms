@@ -19,9 +19,10 @@ import { rollB as roll, smooth } from './smaatt.js';
 
 const [WIDE, LONG] = [64, 72];
 export const START = { x: 16, y: 26, turn: 0 };
-export const GATEWAY = { x: 19, y: 25 }; // ruta med portalen. Den står langt nede på stranden, så det er plass til kampen foran den, og du må ut av leiren igjen med vennen din
+export const GATEWAY = { x: 20, y: 25 }; // ruta med portalen. Den står på en høyde langt nede på stranden, så du ser utover når vaktene kommer, og du må ut av leiren igjen med vennen din
+const KNOLL = { x: 39, z: 51.2, top: 3.9, foot: 7.1, high: 2 }; // høyden: midten, hvor stort det er flatt oppå, hvor langt ut den går, og hvor høyt det er, i meter
 export const CONSOLE = [36.8, 52.2]; // og pulten der den stilles inn
-const OLD_BOAT = [43.2, 53.6];       // båten som ligger på stranden fra før
+const OLD_BOAT = [48.2, 51];       // båten som ligger på stranden fra før
 // Rundene vaktene går, i meter. De begynner forfra på det første stedet, så hver vakt går rundt sitt hus.
 export const ROUTES = [
   [[21.4, 39.9], [21.4, 31.9], [32.7, 31.9], [32.7, 39.9]],
@@ -44,7 +45,7 @@ const WIRES = [0.35, 0.75, 1.15, 1.55, 1.95, 2.3]; // trådene i gjerdet, i mete
 export const LINES = [{ ...FENCES[0], high: 2.7 }, ...ACROSS.map((a) => ({ ...a, high: 3.2 }))];
 // Høyt gress du kan gjemme deg i: x, z og radius. Og kasser det går an å stå bak.
 export const GRASS = [[27, 47, 2.1], [48.4, 45.4, 1.6], [17.4, 36.4, 1.7], [49.6, 39, 1.8], [49.4, 32.8, 1.7], [18, 32.2, 1.5], [15.2, 22.2, 1.5], [49.6, 27.8, 1.7], [12.6, 28, 1.6], [20, 14.4, 1.8], [45.6, 14, 1.8]];
-const CRATES = [[25.4, 41.1], [41.4, 41], [32.6, 26.7], [30.4, 18.6], [36.2, 18.6], [33, 18.3], [41.6, 34.8], [24.4, 24.2], [25, 50.6], [42, 48]]; // de to siste står på stranden, så du kan vente bak dem til vakten har gått forbi
+const CRATES = [[25.4, 41.1], [41.4, 41], [32.6, 26.7], [30.4, 18.6], [36.2, 18.6], [33, 18.3], [41.6, 34.8], [24.4, 24.2], [25, 50.6], [46.8, 47]]; // de to siste står på stranden, så du kan vente bak dem til vakten har gått forbi
 // Palmene man kan klatre i: x, z, høyde.
 export const PALMS = [[24, 45, 3.6], [38, 44, 3.9], [19.2, 34.6, 4.2], [51, 36, 4.0], [11.8, 25.6, 4.1], [50.4, 24.6, 4.3], [32.2, 23.6, 4.0], [19.4, 16.4, 3.8]];
 // Buret med vennen din står ett av disse stedene, innerst i leiren: x, z og veien døra vender.
@@ -55,14 +56,15 @@ const FIRES = [[27.6, 36.2, 'baal'], [40.4, 35.7, 'ovn'], [22.6, 24.6, 'ovn'], [
 // Lykter på stolper ved åpningene i piggtråden og murene, så du ser hvor det går an å komme gjennom.
 const LANTERNS = [[22.5, 41.6], [41.5, 41.6], [31.5, 29.4], [46.1, 29.4], [23.9, 19.4], [42.5, 19.4]];
 // Tømmer og drivved på stranden, og steinene i vannkanten.
-const DRIFT = [['stokk', 25.6, 52.4, 0.5], ['rot', 44.6, 50.6, 2.2], ['gren', 34.6, 48.6, 1.2], ['stokk', 48.6, 44.4, 1.9], ['gren', 21.6, 48.2, 2.6], ['rot', 18.2, 45.4, 0.7]];
+const DRIFT = [['stokk', 25.6, 52.4, 0.5], ['rot', 47.6, 54, 2.2], ['gren', 34.6, 48.6, 1.2], ['stokk', 48.6, 44.4, 1.9], ['gren', 21.6, 48.2, 2.6], ['rot', 18.2, 45.4, 0.7]];
 
 // Øya er rund, med en slak bakke opp mot buret.
 const away = (x, z) => Math.hypot((x - 32) / 27, (z - 29) / 30);
 const ground = bumps(WIDE, LONG, 2, (x, z) => {
   const r = away(x, z);
   const wave = 0.14 * Math.sin(x * 0.5 + 1) + 0.12 * Math.sin(z * 0.43 + x * 0.21);
-  return (1.5 * smooth(46, 12, z) + 0.35 + wave) * smooth(1.02, 0.7, r) - 1.6 * smooth(0.86, 1.12, r) - 0.35 * smooth(50, 58, z);
+  const beach = (1.5 * smooth(46, 12, z) + 0.35 + wave) * smooth(1.02, 0.7, r) - 1.6 * smooth(0.86, 1.12, r) - 0.35 * smooth(50, 58, z);
+  return THREE.MathUtils.lerp(beach, KNOLL.high, smooth(KNOLL.foot, KNOLL.top, Math.hypot(x - KNOLL.x, z - KNOLL.z)));
 });
 
 // Palmene langs kanten: x, z og et frø.
@@ -285,7 +287,7 @@ function furnish(props) {
   const [bx, bz] = [34.6, 55];
   const [sx, sz] = [ground.at(bx + 0.4, bz) - ground.at(bx - 0.4, bz), ground.at(bx, bz + 0.4) - ground.at(bx, bz - 0.4)].map((d) => d / 0.8);
   put('livboye', bx, bz, { turn: Math.atan2(-sx, -sz), tilt: Math.atan(Math.hypot(sx, sz)) - Math.PI / 2, up: 0.075, floor: null }); // skyggen ville ligget ved kanten og ikke under midten, og da ser den ut til å sveve
-  put('botte', 41.2, 51.8, { turn: 2, tilt: 1.5, up: 0.16, floor: ground.at });
+  put('botte', 37.4, 54.2, { turn: 2, tilt: 1.5, up: 0.16, floor: ground.at });
   // Bålene. Ovnene er gamle fat det brenner i.
   for (const [n, [x, z, kind]] of FIRES.entries()) {
     put(kind, x, z, { turn: n * 1.4, up: kind === 'ovn' ? 0 : -0.07, floor: ground.at, size: kind === 'ovn' ? 1.08 : 0.86, tint: kind === 'ovn' ? 1.3 : 1 });
@@ -321,7 +323,7 @@ function green(pile, bane) {
   for (let i = 0, n = 0; i < 1500 && n < 300; i++) {
     const [x, z] = [6 + 52 * roll(i * 1.9), 3 + 46 * roll(i * 3.1 + 2)];
     const edge = away(x, z);
-    if (edge > 0.9 || Math.hypot(x - 33, z - 13) < 4 || Math.hypot(x - 38, z - 50.5) < 4) continue;
+    if (edge > 0.9 || Math.hypot(x - 33, z - 13) < 4 || Math.hypot(x - KNOLL.x, z - KNOLL.z) < KNOLL.top + 0.4) continue;
     if (edge < 0.7 && Math.sin(x * 0.4) + Math.sin(z * 0.33 + 1) < 0.35) continue;
     if (!bane.clearAt(x, z, 0.45) || bane.shades.some((t) => t.r > 0.3 && Math.hypot(t.x - x, t.z - z) < t.r + 0.2) || onPath(x, z) || bare(x, z)) continue;
     const kind = edge > 0.76 ? ['kratt', 'busk', 'bregne'][n % 3] : ['gress', 'gress', 'bregne', 'gress'][n % 4];
@@ -365,6 +367,15 @@ function gateway(pile) {
     pile.box([x + s * 1.75, y + 4.3, z - 0.2], [0.5, 0.9, 0.5], { tint: [0.4, 0.3, 0.52], skew: 0.5, seed: 4, scale: 0.4 });
   }
   pile.box([x, y + 3.95, z - 0.2], [4.6, 0.55, 1.0], { tint: [0.5, 0.48, 0.55], skew: 0.06, scale: 0.4 });
+  // Den står på et gammelt gulv av stein, og rundt kanten av høyden stikker det opp noen blokker.
+  for (let i = -2; i <= 2; i++) for (let j = -1; j <= 2; j++) {
+    const [a, b] = [x + i * 0.98 + 0.12 * Math.sin(j * 5), z + j * 0.98 - 0.2];
+    pile.box([a, ground.at(a, b) + 0.03 + 0.02 * Math.sin(i * 7 + j * 3), b], [0.94, 0.14, 0.94], { tint: [0.46, 0.44, 0.5].map((c) => c * (0.8 + 0.2 * roll(i * 3 + j * 7 + 20))), skew: 0.03, seed: i * 5 + j + 20, scale: 0.4 });
+  }
+  for (const [w, big] of [[0.35, 0.8], [0.62, 0.5], [2.5, 0.7], [2.75, 0.45], [3.9, 0.9], [4.2, 0.55], [5.9, 0.6]]) {
+    const [a, b] = [KNOLL.x + (KNOLL.top + 0.5) * Math.cos(w), KNOLL.z + (KNOLL.top + 0.5) * Math.sin(w)];
+    pile.box([a, ground.at(a, b) + 0.1 * big, b], [big, 0.6 * big, 0.8 * big], { turn: new THREE.Matrix4().makeRotationY(w * 2.3), tint: [0.5, 0.48, 0.53], skew: 0.16, seed: Math.round(w * 9), scale: 0.4 });
+  }
 }
 
 export { ground };
