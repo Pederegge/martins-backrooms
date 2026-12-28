@@ -97,7 +97,7 @@ export class Survival extends Secret {
     this.archery = new Archery(this, { horde: this.horde, onHit: (foe, way, full, at) => this.shot(foe, way, full, at) });
     this.cards = new Cards(this.game, this.group);
     this.marks = new Marks(this.group);
-    this.race = new Race(game, this.group, KEY, { value: (r) => r.felled ?? 0 });
+    this.race = new Race(this.game, this.group, KEY, { value: (r) => r.felled ?? 0 });
     this.critters = new Critters(this, { herd: false });
     this.plank = new Plank(this.game, this.group);
     this.bounce = new Bounce(this.game, bane, {
