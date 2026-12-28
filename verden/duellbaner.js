@@ -85,6 +85,8 @@ const GROUNDS = {
   },
   bum: {
     name: 'MEADOW', from: 'bum', keep: (x, y) => x >= 4 && x <= 28 && y >= 3 && y <= 26,
+    // Bakkene slik de var da loftene og veiene her ble regnet ut: x, z, høyde, og hvor bred toppen og foten er. I historien er de slakere.
+    hills: [[8, 13, 0.9, 4, 7.5], [24, 25, 4.2, 7, 15], [43, 15, 1.8, 8, 12], [54, 27, 2.6, 5, 9], [45, 47, 1.6, 5, 9], [9, 55, 0.7, 3, 6], [30, 53, 1.8, 3, 7.5], [18, 48, 1, 1, 5]],
     // Det store huset på bakken har dør på to sider, og de andre også.
     open: [[0, 12, 10], [1, 14, 12], [1, 26, 13], [0, 20, 6]],
     lofts: [{ rects: [[17, 13, 8, 1]], ramps: [], level: 2.66 }, { rects: [[13, 20, 3, 2]], ramps: [[11, 20, 'ø'], [17, 21, 'v']] }],
@@ -329,7 +331,7 @@ export async function build(which, { onward = false } = {}) {
   bane.friendly = true; // ingen monstre og ingen skremmer her
 
   // Høydene: bakkene som var der, og de nye stedene med ramper.
-  bane.hills = all.hills.filter((b) => !b.ghost);
+  bane.hills = g.hills?.map(([x, z, h, top, foot]) => ({ x, z, h, top, foot })) ?? all.hills.filter((b) => !b.ghost);
   if (land) outdoors(bane, land);
   const decks = (g.decks ?? []).map((d) => {
     if (!land) return d;
