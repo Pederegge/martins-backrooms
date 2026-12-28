@@ -8,7 +8,7 @@ import { fromGame, fromKws, offPage, parentPage, parentsReady } from './forelder
 
 export { Fordeler } from './aapent.js';
 
-const ORIGINS = ['https://pederegge.github.io', 'https://apeduction.com', 'https://www.apeduction.com', 'https://apeduction-prove.apeduction.workers.dev'];
+const ORIGINS = ['https://pederegge.github.io', 'https://apeduction.com', 'https://www.apeduction.com', 'https://apeducted.com', 'https://www.apeducted.com', 'https://apeduction-prove.apeduction.workers.dev'];
 const fromOurs = (env, origin) => ORIGINS.includes(origin) || Boolean(env.PROVE && origin?.startsWith('http://localhost:'));
 const SEATS = 4;               // så mange i hvert rom
 const PROTO = 1;               // økes når meldingene endres, så gamle og nye utgaver ikke havner i samme rom
@@ -274,7 +274,7 @@ export class Rom extends DurableObject {
   async mail(why, about, room) {
     const { POST, TIL } = this.env;
     if (!POST || !TIL) return;
-    try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nSe tjeneste/rom/LESMEG.md for hvordan spilleren stenges ute.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
+    try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: 'Noen har meldt fra om en spiller i Apeducted', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nSe tjeneste/rom/LESMEG.md for hvordan spilleren stenges ute.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
   }
 
   // Kontoen til spilleren, signert av tjenesten til topplista. Da vises navnet på kontoen, og talen kan åpnes.

@@ -8,7 +8,7 @@
 
 ## [Rombyggeren (på Macen)](https://pederegge.github.io/martins-backrooms/bygger/)
 
-# APEduction
+# Apeducted
 
 Et skrekkspill for Meta Quest 3 som kjører i nettleseren på brillene.
 

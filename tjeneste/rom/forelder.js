@@ -69,7 +69,7 @@ async function passOf(env, now = Date.now()) {
   if (pass?.id === env.KWS_ID && pass.until > now) return pass.text;
   const answer = await fetch(`${env.KWS_AUTH ?? AUTH}/auth/realms/kws/protocol/openid-connect/token`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'APEduction', Authorization: `basic ${btoa(`${env.KWS_ID}:${env.KWS_NOKKEL}`)}` },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Apeducted', Authorization: `basic ${btoa(`${env.KWS_ID}:${env.KWS_NOKKEL}`)}` },
     body: 'grant_type=client_credentials&scope=verification',
   });
   if (!answer.ok) return null;
@@ -85,7 +85,7 @@ async function mail(env, { email, land, id }) {
     if (!text) return false;
     const answer = await fetch(`${env.KWS_API ?? API}/v1/verifications/send-email`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'APEduction', Authorization: `Bearer ${text}` },
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'Apeducted', Authorization: `Bearer ${text}` },
       body: JSON.stringify({ email, location: land, language: land === 'NO' ? 'no' : 'en', userContext: 'parent', externalPayload: JSON.stringify({ id }) }),
     });
     if (answer.status !== 401) return answer.ok;
@@ -126,7 +126,7 @@ export async function fromKws(request, env, ask) {
 const WORDS = {
   en: {
     title: 'Voice chat with other players',
-    ask: 'Your child wants to talk with other players in APEduction. The choice is yours.',
+    ask: 'Your child wants to talk with other players in Apeducted. The choice is yours.',
     rules: ['Players your child does not know can hear them when they are close to each other in the open places in the game.', 'The last minute of each voice is held in memory. It is saved only if someone reports the player, and deleted after 30 days.', 'Your child can turn off the microphone, and mute, block or report others, at any time.', 'We save your answer and the time, linked to a random number on the headset. We do not save your email address or your name. Your answer is deleted after 12 months, and then we ask again.'],
     yes: 'Yes, allow voice chat', no: 'No',
     said: ['Voice chat is allowed', 'Go back to the game and turn it on there. You can take your answer back in the game, or with this link. Save it now, because we cannot send it to you later.'],
@@ -137,7 +137,7 @@ const WORDS = {
   },
   no: {
     title: 'Tale med andre spillere',
-    ask: 'Barnet ditt vil snakke med andre spillere i APEduction. Du bestemmer.',
+    ask: 'Barnet ditt vil snakke med andre spillere i Apeducted. Du bestemmer.',
     rules: ['Spillere barnet ikke kjenner, kan høre det når de er nær hverandre på de åpne stedene i spillet.', 'Det siste minuttet av hver stemme ligger i minnet. Det lagres bare hvis noen melder fra om spilleren, og slettes etter 30 dager.', 'Barnet kan når som helst slå av mikrofonen, og dempe, blokkere eller melde fra om andre.', 'Vi lagrer svaret ditt og tidspunktet sammen med et tilfeldig nummer på brillene. Vi lagrer ikke e-postadressen eller navnet ditt. Svaret slettes etter 12 måneder, og da spør vi på nytt.'],
     yes: 'Ja, tillat tale', no: 'Nei',
     said: ['Tale er tillatt', 'Gå tilbake til spillet og slå den på der. Du kan ta svaret tilbake i spillet, eller med denne lenken. Lagre den nå, for vi kan ikke sende den til deg senere.'],

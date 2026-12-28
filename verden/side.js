@@ -170,7 +170,7 @@ function drawSwitch() {
   const other = bane === map ? readSaved() : map;
   $('map').hidden = !other;
   if (!other) return;
-  $('map').textContent = other === map ? 'Play APEduction' : `Switch to “${other.name}”`;
+  $('map').textContent = other === map ? 'Play Apeducted' : `Switch to “${other.name}”`;
   $('map').onclick = other === map ? openMap : openSaved;
 }
 

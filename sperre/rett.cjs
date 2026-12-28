@@ -18,6 +18,7 @@ const OLD = ['verden/gamlenavn.js', 'verden/flytting.js']; // leser lagringen fr
 
 // Hvem spillet og sidene får snakke med eller lenke til, og hvorfor. En ny må også stå på personvernsiden hvis den får vite noe om spilleren.
 const HOSTS = {
+  'apeducted.com': 'sidene våre', 'www.apeducted.com': 'sidene våre',
   'apeduction.com': 'sidene våre', 'www.apeduction.com': 'sidene våre', 'pederegge.github.io': 'spillet i dag',
   'ape-rom.apeduction.workers.dev': 'rommene, tjeneste/rom', 'ape-toppliste.apeduction.workers.dev': 'topplista, tjeneste/',
   'quest.meta.com': 'butikken til Meta', 'docs.github.com': 'lenke', 'github.com': 'lenke', 'freesound.org': 'lenke', 'polyhaven.com': 'lenke', 'creativecommons.org': 'lenke', 'doi.org': 'lenke',

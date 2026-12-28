@@ -4,7 +4,7 @@ import { makePass, same, sign } from './bevis.js';
 import { fault } from './feil.js';
 import { dailyOf, dayOf, isName, sum, weekOf } from '../verden/satser.js';
 
-const ORIGINS = ['https://pederegge.github.io', 'https://apeduction.com', 'https://www.apeduction.com', 'https://apeduction-prove.apeduction.workers.dev'];
+const ORIGINS = ['https://pederegge.github.io', 'https://apeduction.com', 'https://www.apeduction.com', 'https://apeducted.com', 'https://www.apeducted.com', 'https://apeduction-prove.apeduction.workers.dev'];
 const APES = ['blaa', 'r3', 'r4', 'anime', 'baby', 'loeve', 'natt', 'stjerne'];
 const LEAGUE = 30;                    // så mange i hver liga
 const STEPS = [500, 3000, 12000];     // poeng til sammen før man kommer i en liga med mer øvede

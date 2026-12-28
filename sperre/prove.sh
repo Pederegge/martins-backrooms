@@ -19,7 +19,7 @@ def swap(old, new):
     global page
     assert page.count(old) == 1, f"fant ikke «{old}» i verden/index.html"
     page = page.replace(old, new)
-swap("<title>APEduction</title>", "<title>APEduction test " + os.environ["VERSION"] + "</title>")
+swap("<title>Apeducted</title>", "<title>Apeducted test " + os.environ["VERSION"] + "</title>")
 swap("href=\"../trygg/", "href=\"../../trygg/")
 swap("<script type=\"importmap\">", """<script>
 for (const how of ["getItem", "setItem", "removeItem"]) {
