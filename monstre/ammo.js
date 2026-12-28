@@ -78,8 +78,8 @@ export class Ammo {
     for (const old of lying.slice(0, Math.max(0, lying.length - MOST))) old.left = GONE;
   }
 
-  // take() kalles for hver du tar, og svarer nei når du ikke har plass til mer. room er om du har plass.
-  update(delta, { head, hands = [], take, room = true, solid = () => false }) {
+  // take() kalles for hver du tar. room(slag) er om du har plass til den. Har du ikke det, blir den liggende, og full() sier fra.
+  update(delta, { head, hands = [], take, room = () => true, full = () => {}, solid = () => false }) {
     let any = false;
     this.uniforms.uTime.value += delta;
     this.list.forEach((o, i) => {
@@ -93,8 +93,13 @@ export class Ammo {
         o.at.addScaledVector(o.speed, delta);
         if (solid(x, z, o.at.x, o.at.z)) { o.at.x = x; o.at.z = z; o.speed.x = o.speed.z = 0; }
         if (o.at.y < rest && o.speed.y < 0) { o.at.y = rest; o.speed.set(0, 0, 0); }
-      } else if ((Math.hypot(o.at.x - head.x, o.at.z - head.z) < TAKE || hands.some((h) => h.position.distanceTo(o.at) < HAND)) && take(o.at, o.load, o.worth)) o.left = 0;
-      else if (room || o.load) {
+      }
+      // På vei ned kan du også ta den, så du ikke må vente på at den lander.
+      const fits = room(o.load);
+      if (o.speed.y <= 0 && (Math.hypot(o.at.x - head.x, o.at.z - head.z) < TAKE || hands.some((h) => h.position.distanceTo(o.at) < HAND))) {
+        if (!fits) full(o.load);
+        else if (take(o.at, o.load, o.worth)) o.left = 0;
+      } else if (fits && o.at.y <= rest) {
         // Er du like ved, triller den bort til deg.
         const [dx, dz] = [head.x - o.at.x, head.z - o.at.z];
         const far = Math.hypot(dx, dz);

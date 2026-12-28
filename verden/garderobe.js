@@ -353,6 +353,7 @@ export class Wardrobe {
     const { back, door: { x: [, far], z: front } } = WARDROBE;
     const [ex, ez] = [x + back.x, z + back.z];
     if (ex >= OPENING.x) return true;
+    if (ez > 12) return false; // fra den andre enden av stua er den bare en mørk stripe
     return ez + (front - ez) * (OPENING.x - ex) / (far - ex) > OPENING.z[0];
   }
 

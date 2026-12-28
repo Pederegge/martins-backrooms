@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { fistAt } from '../monstre/kropp.js';
 import { rich } from './dagslys.js';
 import { Marks } from './kokos.js';
-import { did } from './oppgaver.js';
+import { did, play } from './oppgaver.js';
 import { Pile, grit, gritMany } from './ruinlys.js';
 import { gap, rollB as roll } from './smaatt.js';
 import { TESTING } from './tester.js';
@@ -15,6 +15,7 @@ const STORE = `chimps.stoff${TESTING ? '.test' : ''}`;
 const NAMES = ['bamboo', 'vine', 'stone'];
 const START = [30, 14, 6];
 const MOST = 400;
+const PILE = 10;         // så mye må du sanke før det gir poeng i dag
 const BACK = 80;         // sekunder før det har vokst ut igjen
 const FAST = 1.7;        // meter i sekundet før det blir et slag
 const REST = 0.28;       // sekunder mellom to slag
@@ -335,6 +336,7 @@ export class Gathering {
     what[of] = k.gives;
     this.stuff.give(what);
     did('sanket', k.gives);
+    if ((this.gathered = (this.gathered ?? 0) + k.gives) >= PILE) play('sanke', at);
     if (n.kind === GIANT) n.way = Math.atan2(n.x - game.head.x, n.z - game.head.z); // den velter bort fra deg
     this.onTaken?.([...this.nodes, ...this.timber].indexOf(n), n.way ?? 0);
     this.marks.show(at, `+${k.gives} ${NAMES[of]}`, ['#e9e27a', '#9df07c', '#e4e6de'][of], game.head);

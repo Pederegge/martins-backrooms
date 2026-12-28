@@ -79,7 +79,7 @@ function dig(floor, seed, look, shape) {
   const bunches = shuffled(free.filter((c) => c !== gold)).slice(0, DEEPER.bunches(floor));
   const stash = bane.secrets.flatMap(({ cells }) => ring(centre(cells[1]), 5));
   bane.fruit = [...stash, ...bunches.flatMap((c) => bunch(centre(c))), { ...flat(centre(gold)), gold: true }];
-  Object.assign(bane, { name: 'Endless halls', key: 'uendelig', shared: `uendelig:${seed}:${floor}`, seed, level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { haste: DEEPER.haste(floor), top: DEEPER.top(floor), notice: 0.6 / rules().fierce ** 3, stamina: DEEPER.stamina(floor), memory: 5, calm: DEEPER.calm(floor), rush: 0.4, scent: 2.5, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
+  Object.assign(bane, { block: 99, name: 'Endless halls', key: 'uendelig', shared: `uendelig:${seed}:${floor}`, seed, level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { haste: DEEPER.haste(floor), top: DEEPER.top(floor), notice: 0.6 / rules().fierce ** 3, stamina: DEEPER.stamina(floor), memory: 5, calm: DEEPER.calm(floor), rush: 0.4, scent: 2.5, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
   // Et område har mange like ting på rekke, og et annet er så høyt at taket blir borte i mørket.
   const [here, high] = [pick(free[Math.floor(Math.random() * free.length)] ?? exit), pick(free[Math.floor(Math.random() * free.length)] ?? exit)];
   const tall = new Set(bane.inside.concat(bane.cut).filter((c) => Math.max(Math.abs(c.x - high.x), Math.abs(c.y - high.y)) <= 2).map((c) => cellIndex(c.x, c.y)));

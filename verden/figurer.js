@@ -65,12 +65,12 @@ const canBe = (id, key) => {
   return Boolean(place && f) && (f.side === 'good' ? f.pal || id === homeApe() : !place.bad || place.bad.includes(id));
 };
 
-// Med bryteren bak speilet på følger figuren med i disse modusene, i hele lobbyen og i jungelen.
-// I Be a thing er du en ting. I Gun Ape PvP er figuren bare utseende: alle er like store, like raske og tåler det samme, og ingen har evner. I historien er du alltid apen din, men valget står til du er tilbake.
-const GAMES = { good: ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt', 'sandbox'], bad: ['monsteret', 'duell', 'gladiator', 'overlev', 'kokos', 'uendelig', 'bossjakt', 'sandbox'] };
+// Admin er figuren sin overalt: i lobbyen, jungelen, historien og modusene, til bryteren bak speilet slås av. Her står det hvilke moduser som viser alle figurene i portalen.
+// I Be a thing er du en ting. I Gun Ape PvP er figuren bare utseende: alle er like store, like raske og tåler det samme, og ingen har evner.
+const GAMES = ['monsteret', 'duell', 'gladiator', 'overlev', 'kokos', 'uendelig', 'bossjakt', 'sandbox'];
+const FOREIGN = ['monsteret', 'ting']; // her bestemmer modusen selv hva du er når du ikke er en ape
 const BUSY = ['jungel', 'krone', 'overlev']; // her er A opptatt med noe annet, så evnen er på trykk på venstre stikke, eller B på skjerm
 const TELLS = 14;                  // så lenge har du vært der før du får vite det
-const OPEN_AIR = ['jungel', 'krone']; // jungelen når historien er ferdig
 
 // --- Hvem du har møtt ---
 
@@ -150,7 +150,7 @@ export function choose(game, id) {
 
 // Figurene som kan spilles i en modus, slik portalene viser dem.
 export function choicesFor(key) {
-  const list = staff() && GAMES.bad.includes(key) && key !== 'monsteret' ? FIGURES : FIGURES.filter((f) => canBe(f.id, key));
+  const list = staff() && GAMES.includes(key) && key !== 'monsteret' ? FIGURES : FIGURES.filter((f) => canBe(f.id, key));
   return list.map((f) => ({ id: f.id, name: f.name, side: f.side, open: isFree(f.id), hint: hintOf(f.id), gift: key === 'duell' ? '' : giftOf(f.id) }));
 }
 
@@ -168,7 +168,7 @@ export function paint(pen, id, x, y, size, { open = isFree(id) } = {}) {
   const f = figureOf(id);
   if (!f) return false;
   const i = f.side === 'bad' ? SHOWN.indexOf(`monster-${id}`) : (f.pal ? PALS : APES).indexOf(id);
-  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-13.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper-2.webp'), 256, 3] : [picture('../monstre/figurer/aper-2.webp'), 256, 4];
+  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-14.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper-2.webp'), 256, 3] : [picture('../monstre/figurer/aper-2.webp'), 256, 4];
   if (i < 0 || !image.complete || !image.naturalWidth) return false;
   const from = [(i % across) * cell, Math.floor(i / across) * cell, cell, cell];
   if (open) { pen.drawImage(image, ...from, x, y, size, size); return true; }
@@ -191,19 +191,18 @@ export class Cast {
 
   // Hva du kan være her: { good, bad }.
   get here() {
-    const { game: { bane, quest, journey } } = this;
+    const { game: { bane, quest } } = this;
     const none = { good: false, bad: false };
-    const free = staff();
     if (!bane || !quest || quest.single || quest.opening || quest.finale) return none;
     const { key } = bane;
-    if (quest.lobby) { const at = free ? quest.lobby.where() !== 'ute' : Boolean(quest.lobby.wardrobe?.inside); return { good: at, bad: at }; }
-    if (!free) return { good: Boolean(PLACES[key]), bad: canBe(read().beast, key) };
-    if (OPEN_AIR.includes(key)) { const home = wasHome() && !quest.chapter?.story && !journey?.target.home; return { good: home, bad: home }; }
-    return { good: GAMES.good.includes(key), bad: key !== 'monsteret' && GAMES.bad.includes(key) }; // i Be the monster bestemmer modusen selv når du er monster
+    if (staff()) return { good: true, bad: !FOREIGN.includes(key) };
+    // Rommet bak speilet har de samme tavlene, så der kan man også prøve dem når bryteren er av.
+    if (quest.lobby) { const at = Boolean(quest.lobby.wardrobe?.inside) || quest.lobby.where() === 'bak'; return { good: at, bad: at }; }
+    return { good: Boolean(PLACES[key]), bad: canBe(read().beast, key) };
   }
 
   // Før kroppen din hentes på et nytt kart, så den riktige hentes med en gang. target er stedet du er på vei til.
-  before(key, target) { allowPal(staff() ? GAMES.good.includes(key) || (key === 'martins-kart' && !target?.film && !isNew()) : Boolean(PLACES[key])); }
+  before(key, target) { allowPal(staff() ? key !== 'martins-kart' || (!target?.film && !isNew()) : Boolean(PLACES[key])); }
 
   // Hva kroppen din kan akkurat nå.
   get body() {

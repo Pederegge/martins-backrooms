@@ -1,6 +1,6 @@
 // Alt som kan samles, side for side, og premiene. Vil man ha noe mer i boka, er det bare å legge til en linje her. Sperren (sperre/boka.cjs) sier fra når noe i spillet mangler.
 // name står under bildet, og hint er hjelpen du får når du mangler det. have svarer med hvor mange du har, og of er hvor mange det finnes.
-// Bildene ligger i bilder/bokbilder-13.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
+// Bildene ligger i bilder/bokbilder-14.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
 import { FRIENDS } from './apeliv.js';
 import { PARTS } from './byggedeler.js';
 import { ADMIN } from './familie.js';
@@ -12,7 +12,7 @@ import { BOSSES, DUEL_NAME, ORDER } from './lett.js';
 import { MEMORIES } from './minne.js';
 import { foundIn } from './nuggets.js';
 import { hasPlace, owns } from './oppgaver.js';
-import { NUGGETS } from './skjult.js';
+import { NUGGETS, WORLDS } from './skjult.js';
 import { topOf } from './toppliste.js';
 import { GOODS, PACKS, SHELF } from './varer.js';
 import { GOLD, goldFound } from './villfunn.js';
@@ -39,9 +39,10 @@ const TROPHIES = {
   kokos: ['Hit 20 targets in one round', (r) => r.hits >= 20], mester: ['Choose Championship at Coconut throw. Get 500 points', (r) => r.score >= 500], ting: ['Get 60 points', (r) => r.score >= 60], monsteret: ['Catch 5 apes in one game', (r) => r.caught >= 5 || r.night >= 3],
   uendelig: ['Reach floor 4', (r) => r.floor >= 4], bossjakt: ['Beat 5 bosses in one run', (r) => r.beaten >= 5],
   ettliv: ['Get home with one life', (r) => r.time > 0], tennis: ['Win a match on the TV', (r) => r.wins > 0], brawl: ['Win a fight on the TV', (r) => r.wins > 0],
+  frukt: ['Arcade machine: reach level 6', (r) => r.stage >= 6], klatre: ['Get 500 points on the arcade machine', (r) => r.score >= 500],
   loype: ['Swing through the trees in under 0:45', (r) => r.time < 45], loype2: ['Take the high path in under 1:30', (r) => r.time < 90],
 };
-const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', mester: 'Championship', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', loype: 'Vine Dash', loype2: 'Sky Dash' };
+const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', mester: 'Championship', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', frukt: 'Hungry Bo', klatre: 'Kiki Up', loype: 'Vine Dash', loype2: 'Sky Dash' };
 // One life er byttet ut med Sandbox. Den som kom hjem med ett liv, har pokalen sin fortsatt, og ingen andre blir bedt om å ta den.
 const oneLife = () => noted('pokal-ettliv') || topOf('ettliv').some(TROPHIES.ettliv[1]);
 const KEPT = { scarf: ["Bo's scarf", 'Look on the ground in the ruined city.'], flower: ["Kiki's flower", 'She lost it in the yellow rooms.'], acorn: ["Pip's hat", 'Look in the grass by the crooked houses.'], glasses: ["Pip's glasses", 'Look inside the crooked houses.'], radio: ['The radio', 'Pip uses it on the island.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
@@ -65,7 +66,7 @@ export const CHAPTERS = [
     ...Object.entries(SPOTS).map(([key, [name, hint]]) => once(`sted-${key}`, name, hint)),
   ] },
   { key: 'gull', name: 'GOLD', colour: '#c98a12', items: [
-    ...Object.keys(ROOMS).map((key) => ({ id: `gull-${key}`, name: ROOMS[key], hint: key in SPOTS ? 'A bonus world. Finish the story first.' : 'Look high up and in dark corners.', icon: 'nugget', of: NUGGETS[key] ?? 0, have: () => foundIn(key) })),
+    ...Object.keys(ROOMS).map((key) => ({ id: `gull-${key}`, name: ROOMS[key], hint: key in SPOTS ? 'Fill the treasure chest there. Finish the story first.' : 'Look high up and in dark corners.', icon: 'nugget', of: NUGGETS[key] ?? 0, have: () => foundIn(key) })),
     { id: 'gull-jungel', name: 'The big jungle', hint: 'Hidden all over the jungle.', icon: 'jungelgull', of: GOLD, have: goldFound },
     ...part('TREASURES', [
       several('skatt-bit', 4, 'The broken key', 'Four pieces in the yellow rooms.', 'havet'), several('skatt-perle', 3, 'The pearls', 'The deep eels sleep on them.', 'bum'),
@@ -101,6 +102,7 @@ export const CHAPTERS = [
   { key: 'klar', name: 'CLOTHES', colour: '#8456c4', pale: true, items: [
     ...HATS.map((h) => ({ id: `hatt-${h.kind}`, name: `${h.kind[0].toUpperCase()}${h.kind.slice(1)} hat`, hint: `Find ${h.needs} gold nuggets.`, of: 1, have: () => Number(open(h)) })),
     ...SHELF.map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),
+    ...part('TREASURE CHESTS', GOODS.filter((g) => g.chest).map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `Open the chest in ${WORLDS[g.chest]}.`, of: 1, have: () => Number(owns(g.id)) }))),
     // Alt i pakkene fra butikken, med byggedelene.
     ...PACKS.flatMap((pack) => part(pack.name.toUpperCase(), [
       ...GOODS.filter((g) => g.pack === pack.id && !['hat', 'build'].includes(g.slot)).map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),

@@ -3,7 +3,7 @@
 // Det samme går til topplista i samlet.js. Der blir det stående, og her blir det brukt opp. Tre oppgaver er framme samtidig, én fra hver liste under.
 // Ingenting haster: oppgavene står til de er gjort, og kan byttes. Alt ligger bare i nettleseren, og alle som deler brillene, deler poengene.
 import { KINDS as BEASTS } from '../monstre/monster.js';
-import { note } from './funn.js';
+import { note, noted, onNoted } from './funn.js';
 import { onFresh } from './friskt.js';
 import { isOpen } from './laaser.js';
 import { PLACES as NAMES } from './lagret.js';
@@ -13,15 +13,16 @@ import { LEVELS, levelOf } from './nivaaer.js';
 import { foundAll, leftNow } from './nuggets.js';
 import * as sums from './samlet.js';
 import { earnedLevel } from './nivaa.js';
-import { EFFORT, EXTRAS, LISTS, scoreOf, worth } from './satser.js';
+import { EFFORT, EXTRAS, LISTS, MACHINE, dayOf, scoreOf, worth } from './satser.js';
 import { isSecret } from './skjult.js';
-import { GOODS, SLOTS, goodOf, partsIn } from './varer.js';
+import { GOODS, MEDALS, SLOTS, goodOf, partsIn } from './varer.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.poeng${TESTING ? '.test' : ''}`;
 const GIFT = 20;          // det du har når du begynner. Det holder til den billigste tingen
 const PLACES = 8;         // steder i historien man kan komme til, se PLACES i lagret.js
-const SAVES = 6;          // sekunder mellom hver gang det du går og klatrer, skrives ned
+const SAVES = 6;          // sekunder mellom hver gang det du klatrer, skrives ned
+const BOOKED = /^(monster|dyr|del|skatt|minne|venn|utstyr|evne|merke|sted)-(.+)/; // det i samleboka som gir poeng når det er nytt
 const CREEP = 0.4;        // saktere enn dette er bare at hodet rører på seg, i meter i sekundet
 
 export const KINDS = Object.keys(LISTS);
@@ -55,7 +56,10 @@ function read() {
     trip: words(s?.trip),         // steder i historien siden sist du kom hjem
     leg: legOf(s?.leg),           // det du har tjent på banen du er på i historien
     bananas: Number.isInteger(s?.bananas) ? s.bananas : null, // gullbananer som er igjen å finne
+    played: { day: number(s?.played?.day), done: words(s?.played?.done), machine: number(s?.played?.machine) }, // det du har lekt med i dag, se play()
   };
+  // Medaljene for pokalene du hadde før de kunne tas på.
+  for (const { id, cups } of MEDALS) if (!owned.includes(id) && cups.some((key) => noted(`pokal-${key}`))) { owned.push(id); mine.how[id] = 'pokal'; if (s?.worn?.medal === id) mine.worn.medal = id; dirty = true; }
   const extra = foundAll() - mine.nuggets;
   if (extra > 0) { mine.points += extra * EXTRAS.nugget; mine.nuggets = foundAll(); dirty = true; }
   sums.seed(s ? mine.points + owned.reduce((n, id) => n + (goodOf(id).price ?? 0), 0) - GIFT : 0);
@@ -74,7 +78,7 @@ onFresh(() => { mine = null; version++; });
 
 const left = { nugget: leftNow, banan: () => mine.bananas ?? Infinity, sted: () => PLACES - mine.places.length };
 // Det du blir bedt om, må være åpent. Her står det som hører til noe som kan være låst.
-const NEEDS = { treff: 'kokos', bolge: 'gladiator', tv: 'retro', ting: 'ting', boss: 'bossjakt', etasje: 'uendelig', overlevd: 'overlev', sanket: 'jungel', bygd: 'jungel', banan: 'jungel', lop: 'jungel' };
+const NEEDS = { treff: 'kokos', bolge: 'gladiator', tv: 'retro', ting: 'ting', boss: 'bossjakt', etasje: 'uendelig', overlevd: 'overlev', sanket: 'jungel', bygd: 'jungel', banan: 'jungel', lop: 'jungel', stup: 'jungel', lek: 'jungel' };
 const possible = (t) => (left[t.on]?.() ?? Infinity) >= t.goal && (!NEEDS[t.on] || isOpen(NEEDS[t.on]));
 
 // Finner neste oppgave i lista. but er den som nettopp var framme.
@@ -212,6 +216,40 @@ export function foe(kind, at = null) {
 // Noe annet i satser.js som gir poeng der og da: kurv, og det nye baner måtte finne på.
 export function bonus(what, at = null) { extra(what); pops.push({ text: `+${EXTRAS[what]}`, at: at && { x: at.x, y: at.y, z: at.z } }); }
 
+// Noe man leker med. what er hva det er, og det gir poeng én gang om dagen, så det lønner seg å prøve alt i stedet for å gjøre det samme om igjen.
+export function play(what, at = null) {
+  const { played } = read();
+  const day = dayOf();
+  if (played.day !== day) mine.played = { day, done: [], machine: 0 };
+  if (mine.played.done.includes(what)) return;
+  mine.played.done.push(what);
+  bonus('lek', at);
+  did('lek');
+}
+
+// Noe nytt står i samleboka. Kommer det flere på en gang, står summen på ett sted. Banene i historien har sine egne poeng, se place().
+onNoted((ids) => {
+  let all = 0;
+  for (const id of ids) {
+    const [, cup] = /^pokal-(.+)/.exec(id) ?? [];
+    const [, kind, name] = BOOKED.exec(id) ?? [];
+    const what = cup ? 'pokal' : kind && !(kind === 'sted' && ORDER.includes(name)) ? 'bok' : null;
+    if (!what) continue;
+    extra(what);
+    all += EXTRAS[what];
+    if (cup) medal(cup);
+  }
+  if (all) pops.push({ text: `+${all}`, at: null });
+});
+
+// En ny pokal gir en medalje du kan gå med. Du får den på med en gang.
+function medal(cup) {
+  const good = MEDALS.find((m) => m.cups.includes(cup));
+  if (!good || owns(good.id)) return;
+  give(good, 'pokal');
+  tell(`You won a trophy!\nWear the ${good.name}`, true);
+}
+
 // Noe er gjort. on er det samme som i oppgavene.
 export function did(on, much = 1) {
   read();
@@ -235,14 +273,26 @@ export function did(on, much = 1) {
   if (told) changed();
 }
 
-// En runde i en modus er slutt. Kalles fra toppliste.js. leads er om den tok ledelsen fra noen.
-export function round(key, row, leads = false) {
-  const { counts, points: n } = scoreOf(key, row);
+// Så mye av poengene fra spillemaskinen du får. En runde går fort, så det er en grense for hver dag.
+function allowed(points) {
+  read();
+  const day = dayOf();
+  if (mine.played.day !== day) mine.played = { day, done: [], machine: 0 };
+  const n = Math.min(points, Math.max(0, MACHINE.most - mine.played.machine));
+  mine.played.machine += n;
+  dirty = true;
+  return n;
+}
+
+// En runde i en modus er slutt. Kalles fra toppliste.js. leads er om den tok ledelsen fra noen. own er når du har stilt om på tid eller liv, og da gjelder ikke dagens utfordring.
+export function round(key, row, leads = false, own = false) {
+  const { counts, points } = scoreOf(key, row);
+  const n = MACHINE.keys.includes(key) ? allowed(points) : points;
   lap ??= begin(key);
   for (const [on, much] of Object.entries(counts)) did(on, much);
   if (leads) did('leder');
-  gain(n, (loot) => loot.rounds.push([key, row]), 'round');
-  if (sums.daily(key, row)) { extra('dagens'); news.push({ big: true, text: `Today's challenge!\n+${EXTRAS.dagens} points` }); }
+  if (n) gain(n, (loot) => loot.rounds.push([key, row]), 'round');
+  if (!own && sums.daily(key, row)) { extra('dagens'); news.push({ big: true, text: `Today's challenge!\n+${EXTRAS.dagens} points` }); }
   Object.assign(lap, { key, row, rounds: 1 });
   if (visit) { visit.rounds++; visit.row = row; }
   // Spiller du flere runder før kortet kan vises, som foran TV-en, legges de sammen.
@@ -332,7 +382,7 @@ export function buy(id) {
   return give(good, 'poeng');
 }
 
-// how er hvordan du fikk den: poeng, bok eller gave. Kan noe en dag kjøpes for penger, skal det ikke telle mot premiene i boka, og da må det være skrevet ned.
+// how er hvordan du fikk den: poeng, bok, pokal eller gave. Kan noe en dag kjøpes for penger, skal det ikke telle mot premiene i boka, og da må det være skrevet ned.
 function got(id, how) {
   mine.owned.push(id);
   mine.how[id] = how;
@@ -350,6 +400,12 @@ function give(good, how) {
 export function grant(id) {
   const good = goodOf(id);
   return Boolean(good?.book) && !owns(id) && give(good, 'bok');
+}
+
+// Hatten i en skattekiste, se kiste.js. Den kan ikke fås på noen annen måte.
+export function fromChest(id) {
+  const good = goodOf(id);
+  return Boolean(good?.chest) && !owns(id) && give(good, 'kiste');
 }
 
 // Tar på eller av noe du eier.
@@ -374,9 +430,9 @@ function climb() {
   changed();
 }
 
-const last = { x: 0, y: 0, z: 0, jumps: 0, fresh: false, saved: 0, calm: 0 };
+const last = { y: 0, fresh: false, saved: 0, calm: 0 };
 
-// Kalles i hvert bilde mens man spiller. Teller det du går, hopper og klatrer, og sier fra når noe er gjort.
+// Kalles i hvert bilde mens man spiller. Teller det du klatrer, og sier fra når noe er gjort.
 export function update(game, delta, busy = false) {
   const { head, bane, quest } = game;
   // I lobbyen begynner ikke turen før du går ut, og er du der på besøk, hører ingenting til banen du kom fra.
@@ -386,17 +442,13 @@ export function update(game, delta, busy = false) {
   if (onLeg && !busy && !game.trip) read().leg.time += delta;
   due = null; // det gjelder bare på veien mellom to baner
   if (!game.trip && !game.travelling && !quest?.finale) enters(bane?.key);
-  const jumps = (game.arms?.jumps ?? 0) + (game.jumps ?? 0);
   if (game.trip || game.travelling || busy) last.fresh = false;
   else if (last.fresh && delta > 0) {
-    const along = Math.hypot(head.x - last.x, head.z - last.z);
     const up = head.y - last.y;
-    if (along / delta > CREEP && along < 0.5) did('meter', along);
     if (up / delta > CREEP && up < 0.5) did('opp', up);
-    if (jumps > last.jumps) did('hopp', jumps - last.jumps);
     last.fresh = true;
   } else last.fresh = true;
-  Object.assign(last, { x: head.x, y: head.y, z: head.z, jumps });
+  last.y = head.y;
   last.saved += delta;
   if (dirty && last.saved > SAVES) { last.saved = 0; save(); sums.keep(); }
 

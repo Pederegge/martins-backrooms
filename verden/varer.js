@@ -37,6 +37,26 @@ export const GOODS = [
   // Gaven på det øverste nivået, se nivaaer.js.
   { id: 'junglekrone', slot: 'hat', name: 'Jungle crown', level: 8 },
 
+  // Hattene fra skattekistene. chest er bonusverdenen de ligger i, se kiste.js.
+  { id: 'redehatt', slot: 'hat', name: 'Parrot nest', chest: 'tretopp' },
+  { id: 'klosshatt', slot: 'hat', name: 'Block stack', chest: 'klosser' },
+  { id: 'smeltehjelm', slot: 'hat', name: 'Lava helmet', chest: 'lava' },
+  { id: 'kokkehatt', slot: 'hat', name: 'Chef hat', chest: 'kjokken' },
+  { id: 'pipehatt', slot: 'hat', name: 'Chimney hat', chest: 'takene' },
+  { id: 'astronauthjelm', slot: 'hat', name: 'Astronaut helmet', chest: 'maane' },
+
+  // Medaljene. Du får den når du tar en av pokalene i cups, se pokalene i samlebok-liste.js. win er stedet du vinner den, og tint er båndet.
+  { id: 'medalje-gladiator', slot: 'medal', name: 'Gladiator medal', cups: ['gladiator'], win: 'Gladiator', tint: '#d3202c' },
+  { id: 'medalje-duell', slot: 'medal', name: 'PvP medal', cups: ['duell'], win: 'Gun Ape PvP', tint: '#f2701c' },
+  { id: 'medalje-overlev', slot: 'medal', name: 'Builder medal', cups: ['overlev'], win: 'Build to survive', tint: '#3f9a45' },
+  { id: 'medalje-kokos', slot: 'medal', name: 'Coconut medal', cups: ['kokos', 'mester'], win: 'Coconut throw', tint: '#8a5a30' },
+  { id: 'medalje-ting', slot: 'medal', name: 'Hiding medal', cups: ['ting'], win: 'Be a thing', tint: '#35b6c4' },
+  { id: 'medalje-monsteret', slot: 'medal', name: 'Monster medal', cups: ['monsteret', 'gjemsel'], win: 'Be the monster', tint: '#7a3fc0' },
+  { id: 'medalje-uendelig', slot: 'medal', name: 'Halls medal', cups: ['uendelig'], win: 'Endless halls', tint: '#e8c21f' },
+  { id: 'medalje-bossjakt', slot: 'medal', name: 'Boss medal', cups: ['bossjakt'], win: 'Boss rush', tint: '#2a2f3c' },
+  { id: 'medalje-tv', slot: 'medal', name: 'Arcade medal', cups: ['tennis', 'brawl', 'frukt', 'klatre'], win: 'the TV', tint: '#ff3f9a' },
+  { id: 'medalje-loype', slot: 'medal', name: 'Race medal', cups: ['loype', 'loype2'], win: 'a jungle race', tint: '#2f6bff' },
+
   { id: 'max', slot: 'dog', name: 'Max', price: 150 },
 
   // Pakkene. Alt som har pack med navnet på pakken, kan kjøpes for seg. Kjøper du hele pakken, betaler du bare for det du mangler, se priceOf() i oppgaver.js.
@@ -66,6 +86,7 @@ export const GOODS = [
 ];
 export const SHELF = GOODS.filter((g) => g.price && !g.pack && !['dog', 'pack'].includes(g.slot)); // det som ikke hører til en pakke
 export const PACKS = GOODS.filter((g) => g.slot === 'pack');
-export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'dog'];
+export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'medal', 'dog'];
+export const MEDALS = GOODS.filter((g) => g.slot === 'medal');
 export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;
 export const partsIn = (pack) => GOODS.filter((g) => g.pack === pack); // det en pakke er delt i, når man kjøper det for seg

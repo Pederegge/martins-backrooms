@@ -3,6 +3,7 @@
 // after er så mange minutter du har spilt til sammen når den åpnes uansett. De med first åpnes også når den første banen i historien er klart.
 // Vil man være rausere eller strengere, er det tallene som endres. Det som står i hint, åpner den med en gang, og da kalles earn('nøkkel') der det skjer i spillet.
 // Den som hadde spilt før låsene kom, beholder alt åpent. Når historien er fullført, er alt åpent for alle.
+import { staff } from './familie.js';
 import { onFresh } from './friskt.js';
 import { note, noted } from './funn.js';
 import { isFresh, isNew, wasHome } from './lagret.js';
@@ -70,7 +71,7 @@ function save() {
 
 // Har spilleren åpnet den selv? Det gjester åpner, teller ikke.
 export const earned = (key) => !Object.hasOwn(LOCKS, key) || LOCKS[key].free || mine.all || mine.open.has(key) || home;
-export const isOpen = (key) => guest || joined.has(key) || earned(lockOf(key));
+export const isOpen = (key) => guest || joined.has(key) || (key === 'garderobe' && staff()) || earned(lockOf(key));
 export const anyLocked = () => Object.keys(LOCKS).some((key) => !isOpen(key));
 
 // Har du ennå ikke vært lenger enn de gule gangene? Da er butikken, boka og lekene i lobbyen også stengt, se stengt.js.

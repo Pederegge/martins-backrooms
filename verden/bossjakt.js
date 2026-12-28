@@ -9,7 +9,7 @@ import { BOSSES } from './lett.js';
 import { livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
 import { Race } from './rekordjakt.js';
-import { enter, openList } from './toppliste.js';
+import { enter, openList, unlisted } from './toppliste.js';
 import * as style from './tavlestil.js';
 import { Team } from './lagkamerater.js';
 import { SKILLS } from '../monstre/evner.js';
@@ -275,6 +275,7 @@ export class BossRush {
     const { game } = this;
     const had = recordOf(RECORD).time;
     const better = !this.short && beat(RECORD, { time: this.time, beaten: ALL }, ['time']) && (!had || this.time < had);
+    if (this.short) unlisted('bossjakt', { beaten: ALL, time: this.time });
     const place = this.short ? 0 : enter('bossjakt', { beaten: ALL, time: this.time }); // uten de to største teller tiden ikke
     this.state = 'ferdig';
     this.last = { better };
