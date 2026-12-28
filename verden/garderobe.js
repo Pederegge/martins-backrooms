@@ -207,8 +207,8 @@ export class FigureWall {
 // De største monstrene er over to meter høye og brede, så her er det rom til å gå rundt og slå med armene.
 const [SIDE, DOOR] = [(WARDROBE.x[1] - WARDROBE.x[0]) / 2, (WARDROBE.door.x[1] - WARDROBE.door.x[0]) / 2]; // fra midten til veggen og til kanten av åpningen
 const DEEP = WARDROBE.z[1] - WARDROBE.z[0]; // fra bakveggen til åpningen
-const GLASS = { wide: 2.4, high: 2.3, low: 0.12 }; // speilet
-const SMALL = { wide: 1.4, high: 1.86, low: 0.14 }; // og det i det trange rommet bak speilet i lobbyen
+const GLASS = { wide: 2.4, high: 2.4, low: 0.08 }; // speilet. De høyeste ser ut av øyne som er 2,2 meter oppe, så det går nesten til taket
+const SMALL = { wide: 1.4, high: 2.4, low: 0.08 }; // og det i det trange rommet bak speilet i lobbyen
 const ASIDE = 2.55;            // så langt fra midten av bakveggen henger tavlene, på hver sin side av speilet
 const ALONG = 2.7;             // og så langt fra den er hattene og kostymene, på hver sin sidevegg
 const DOLLS = [[-3, 5.1], [3, 5.1], [3.1, 1.5]]; // dukkene du kan prøve evnene på
