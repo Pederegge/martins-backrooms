@@ -110,7 +110,7 @@
 <div id="view" hidden></div>
 <!-- Bare på den gamle adressen: tar med framgangen til apeduction.com, se flytt/. Bort når den gamle adressen legges ned. -->
 <a id="move" href="../flytt/" hidden>MOVE MY GAME TO APEDUCTION.COM</a>
-<script>document.getElementById('move').hidden = location.hostname !== 'pederegge.github.io' || new URLSearchParams(location.search).has('apen');</script>
+<script>document.getElementById('move').hidden = location.hostname !== 'pederegge.github.io' || location.pathname.includes('ny-spiller') || new URLSearchParams(location.search).has('apen');</script>
 <main id="menu">
   <section>
     <h1 id="name"><span class="title" role="img" aria-label="APEduction"><img src="bilder/tittel.webp" alt="" hidden onload="this.parentNode.classList.add('on')"><i class="lys"></i><i class="bladV"></i><i class="bladH"></i><i class="ufo"></i><i class="kropp"><b></b></i><i class="hode"></i><i class="blunk"></i><i class="fart"></i><i class="ape"></i><i class="p"></i><i class="duction"></i></span></h1>
