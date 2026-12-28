@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { litMaterial } from './figur.js';
 
-const NAME = 'Kjennetegn';
+export const MARKS = 'Kjennetegn'; // navnet på formen
 const [SKIN, PLASTIC, BRASS, LEATHER, DARK, GREEN] = ['#ffd45e', '#e0452f', '#e0b957', '#a56a35', '#5a3519', '#5f8a4a'];
 const V = (...a) => new THREE.Vector3(...a);
 const cylinder = (...a) => new THREE.CylinderGeometry(...a);
@@ -19,7 +19,7 @@ const paint = (g, colour) => {
 const matrix = (at, turn) => new THREE.Matrix4().compose(V(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), V(1, 1, 1));
 
 // Delene, som [knokkel, former]. wrist er hvor lang underarmen er, og langs armen er y.
-const MARKS = {
+const PARTS = {
   // Stripene ligger litt skjevt over hverandre.
   bo(wrist) {
     const strip = (y, rx, rz, i) => paint(cylinder(1, 1, 0.030, 18, 1, true).scale(rx, 1, rz).rotateX(0.09 * (i % 2 ? 1 : -1)).rotateZ(0.07 * (i % 3 - 1)).translate(0, y, 0), ['#efe3c8', '#dccba7', '#e6d8b8'][i % 3]);
@@ -71,7 +71,7 @@ function shape(ape, legs, { bones, boneInverses }) {
   const indexOf = (bone) => bones.findIndex((b) => b.name === bone);
   const home = (bone) => boneInverses[indexOf(bone)].clone().invert();
   const wrist = V().setFromMatrixPosition(home('UnderarmL')).distanceTo(V().setFromMatrixPosition(home('HåndL')));
-  const g = mergeGeometries(MARKS[ape](wrist, legs).flatMap(([bone, parts, seat]) => parts.map((part) => {
+  const g = mergeGeometries(PARTS[ape](wrist, legs).flatMap(([bone, parts, seat]) => parts.map((part) => {
     if (seat) part.applyMatrix4(seat);
     part.applyMatrix4(home(bone));
     const { count } = part.attributes.position;
@@ -85,14 +85,14 @@ function shape(ape, legs, { bones, boneInverses }) {
 
 // Setter det på en figur. Har ape ingenting eget, skjer det ingenting. Uten bein er det heller ikke noe plaster.
 export function mark(figure, ape, legs) {
-  const body = MARKS[ape] && figure.meshes.find((m) => m.isSkinnedMesh && m.skeleton.bones.some((b) => b.name === 'Hofte'));
+  const body = PARTS[ape] && figure.meshes.find((m) => m.isSkinnedMesh && m.skeleton.bones.some((b) => b.name === 'Hofte'));
   if (!body) return;
   const form = shape(ape, legs, body.skeleton);
-  if (figure.meshes.some((m) => m.name === NAME && m.userData.form === form)) return;
+  if (figure.meshes.some((m) => m.name === MARKS && m.userData.form === form)) return;
   unmark(figure);
   const from = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const mesh = new THREE.SkinnedMesh(form, litMaterial(from, figure.uniforms));
-  mesh.name = NAME;
+  mesh.name = MARKS;
   Object.assign(mesh.userData, { original: from, form });
   mesh.frustumCulled = false;
   body.parent.add(mesh);
@@ -104,7 +104,7 @@ export function mark(figure, ape, legs) {
 }
 
 function unmark({ meshes }) {
-  const i = meshes.findIndex((m) => m.name === NAME);
+  const i = meshes.findIndex((m) => m.name === MARKS);
   if (i < 0) return;
   meshes[i].removeFromParent();
   meshes[i].material.dispose();
@@ -112,4 +112,4 @@ function unmark({ meshes }) {
 }
 
 // Under en hel drakt fra butikken er det ikke plass til det.
-export function covered(figure, on) { for (const m of figure.meshes) if (m.name === NAME) m.visible = !on; }
+export function covered(figure, on) { for (const m of figure.meshes) if (m.name === MARKS) m.visible = !on; }

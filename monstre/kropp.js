@@ -1,7 +1,7 @@
 // Spillerens egen kropp. Den følger hodet, og armene følger kontrollerne i VR.
 import * as THREE from 'three';
 import { Figure } from './figur.js';
-import { mark } from './kjennetegn.js';
+import { MARKS, mark } from './kjennetegn.js';
 import { Alive, faceOf } from './liv.js';
 import { grow } from './pels.js';
 import { Strokes } from './svommetak.js';
@@ -15,6 +15,8 @@ const STRIDE = { Gå: 2.0, Løp: 3.6 }; // farten bevegelsene er laget for
 
 const HANGS = 0.75;           // så mye av hellingen på tauet kroppen følger når du svinger
 const SLIM = 0.068;           // tykkere enn dette får ikke armene være når du ser dem selv, i meter fra midten. Ellers dekker de synet
+
+const OVER = 0.009;           // teip og armbånd ligger så mye utenpå armene
 
 const homes = new WeakMap(); // hvordan beina står i ro. Filen deles, så dette leses bare én gang
 
@@ -193,7 +195,7 @@ export class PlayerBody {
     for (const mesh of this.figure.meshes) {
       const { geometry, skeleton } = mesh;
       if (!skeleton || !geometry.attributes.skinIndex) continue;
-      if (!done.has(geometry)) done.set(geometry, this.thinner(geometry, skeleton));
+      if (!done.has(geometry)) done.set(geometry, this.thinner(geometry, skeleton, SLIM + (mesh.name === MARKS ? OVER : 0)));
       const thin = done.get(geometry);
       if (thin) mesh.geometry = thin;
     }
@@ -201,8 +203,8 @@ export class PlayerBody {
   }
 
   // En kopi av nettet der armene er trukket inn mot midten, eller null når de er tynne nok.
-  thinner(geometry, skeleton) {
-    const made = thinned(geometry, skeleton, { arm: SLIM });
+  thinner(geometry, skeleton, arm) {
+    const made = thinned(geometry, skeleton, { arm });
     if (made) this.arms.push(made);
     return made?.geometry ?? null;
   }
