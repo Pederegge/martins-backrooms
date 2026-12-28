@@ -233,7 +233,7 @@ export class City {
     if (pipe.find(hands)) {
       game.sound.once('metall');
       game.shudder(0.7, 110);
-      game.say(game.inVR ? 'Swing it hard!' : 'Press E to swing', 4);
+      game.say(game.inVR ? 'Swing it hard!' : game.clickShoots ? 'Press E to swing' : 'Click to swing', 4);
     }
     this.throwing.busy = pipe.owned && game.inVR ? 'R' : null;
     pipe.carry(delta, hands.R ?? null, game.inVR && !hands.R ? null : camera, Math.sqrt(game.big ?? 1));

@@ -3,6 +3,8 @@
 // Tallene står som DEEPER i lett.js, og gangene lages i ganger.js.
 import * as THREE from 'three';
 import { SKILLS } from '../monstre/evner.js';
+import { CELL, cellIndex } from './bane.js';
+import { footing, stepsFrom } from './steder.js';
 import { dress } from './gangrom.js';
 import { Curtains, centre, halls, shuffled } from './ganger.js';
 import { number } from './fellesskap.js';
@@ -165,10 +167,21 @@ export class Endless {
     return this.floor > 1 ? `Floor ${this.floor}${this.bonus ? `\n+${this.bonus} seconds` : ''}` : 'Find the green portal\nbefore time runs out!';
   }
 
+  // På skjerm er det så langt du må gå, for der sto folk to meter fra portalen med en vegg imellom.
+  get away() {
+    const { head } = this.game;
+    const straight = Math.hypot(this.exit.x - head.x, this.exit.z - head.z);
+    if (this.game.inVR) return Math.round(straight);
+    const { bane } = this;
+    this.steps ??= stepsFrom(bane, bane.exit);
+    const at = footing(bane, this.steps, head);
+    const walk = at ? this.steps[cellIndex(at.x, at.y)] : 0;
+    return Math.round(walk > 1 ? Math.max(straight, walk * CELL) : straight);
+  }
+
   // Klokka er størst. Ved siden av står poengene, og hvor langt det er til portalen i luftlinje. Da vet du om du går riktig vei.
   get lines() {
-    const { head } = this.game;
-    return [`Floor ${this.floor}`, clock(Math.ceil(this.run.left)), `${Math.round(Math.hypot(this.exit.x - head.x, this.exit.z - head.z))} m`, `${this.score}`];
+    return [`Floor ${this.floor}`, clock(Math.ceil(this.run.left)), `${this.away} m`, `${this.score}`];
   }
 
   get hurry() { return this.run.left <= SHORT; }

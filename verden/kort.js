@@ -122,6 +122,7 @@ export class Cards {
     this.eyed = -1;
     let taken = -1;
     if (list && !game.inVR) {
+      if (this.tag === 'valg' && this.way.dot(v.set(game.forward.x, 0, game.forward.z).normalize()) < 0.55) this.place(game.forward); // snur du deg bort, kommer valget etter
       let most = AIMED;
       for (let i = 0; i < list.length; i++) { const seen = v.copy(faces[i].mesh.position).sub(game.head).normalize().dot(game.forward); if (seen > most) { most = seen; this.eyed = i; } }
       const under = this.under();

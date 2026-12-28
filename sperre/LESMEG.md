@@ -18,6 +18,7 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 - Historien: roboten kommer ikke fra introen og hjem igjen på tre forsøk.
 - Moduser: en modus på tavla starter ikke, eller har ingen vei hjem.
 - Samleboka: noe som kan samles, slås, bygges eller låses opp, er ikke med i boka i lobbyen, eller mangler bilde. Prøves alene med `node sperre/boka.cjs` på noen sekunder.
+- Datamaskin: mus, taster eller håndkontroll virker ikke på skjerm: startmenyen, pausen, lading, buen, cockpiten, lekekassen eller byggingen. Prøves alene med `node sperre/skjerm/prove.cjs`, og ett sted med `node sperre/skjerm/prove.cjs /tmp/bilder bue`. Rundt ett minutt.
 - Syn: din egen kropp eller det du har på deg, dekker for mye av bildet, eller ett skritt inn i portalen hjem avslutter runden i en modus. Prøves alene med `node sperre/syn.cjs 0 1`, og med `vr` bak i simulerte briller.
 - Knapper: en knapp på en tavle tar ikke trykket ute i hjørnene. En bred knapp trenger `half` i `Buttons`, og `mid` når merket sitter ved siden av teksten. Prøves alene med `node sperre/knapper.cjs <mappe>`, som også tegner inn hvor hver knapp virker.
 - Starter: Mango, Kiki eller tingene du har med deg er feil når du kommer inn med Continue, fra lobbyen eller med gongen. Prøves alene med `node sperre/starter.cjs <mappe>`.

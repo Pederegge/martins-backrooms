@@ -4,13 +4,13 @@ import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { KeySheet } from './kontrollbilde.js';
 import { PLACES } from './lagret.js';
-import { DOTS, HIGH, MenuBoard, ROW, TALL, TOP } from './menytavle.js';
+import { DOTS, HIGH, MenuBoard, TALL, WIDE } from './menytavle.js';
 import { isMode } from './moduser.js';
 import { PeoplePages } from './folkmeny.js';
 import { nextGood, points } from './oppgaver.js';
 
 const AWAY = 1.35;                  // så langt foran deg, i meter
-const LEAN = 0.5;                   // så skrått opp eller ned kan den stå på skjerm
+const [SHEET, BESIDE] = [1.3, 0.06]; // på skjerm: hvor bredt arket med tastene er, og lufta mellom det og menyen
 const APART = 1.2;                  // så langt går du mellom hvert trygge sted som huskes
 const BACK = 3.5;                   // så langt unna må det trygge stedet være
 const KEPT = 24;
@@ -25,8 +25,7 @@ export class PauseMenu extends MenuBoard {
     this.crumbs = [];
     this.people = new PeoplePages(this);
     this.sheet = new KeySheet();
-    this.sheet.mesh.position.set(1.14, 0.02, 0.5); // på skrå mot deg, til høyre for menyen
-    this.sheet.mesh.rotation.y = -0.8;
+    this.sheet.mesh.renderOrder = 991; // foran sløret, også midt i en film
     this.mesh.add(this.sheet.mesh);
   }
 
@@ -72,18 +71,50 @@ export class PauseMenu extends MenuBoard {
     const { game, mesh } = this;
     if (!on) { this.lower(); return; }
     game.scene.add(mesh);
-    this.sheet.show(Boolean(game.inVR));
+    this.sheet.show(Boolean(game.inVR), game.keyRows?.());
+    if (!game.inVR) { this.raise(); this.flat(); return; }
+    this.sheet.mesh.position.set(1.14, 0.02, 0.5); // på skrå mot deg, til høyre for menyen
+    this.sheet.mesh.rotation.y = -0.8;
+    this.sheet.mesh.scale.setScalar(1);
+    mesh.scale.setScalar(1);
     aim.set(game.forward.x, 0, game.forward.z);
     if (aim.lengthSq() < 0.01) aim.set(0, 0, -1);
     aim.normalize();
     mesh.position.copy(game.head).addScaledVector(aim, AWAY);
-    // På skjerm er blikket pekeren. Da åpner menyen med den første knappen midt i bildet, så den som lyser, er den du ser på.
-    const { x, y, z } = game.forward;
-    mesh.position.y += game.inVR ? -0.06 : AWAY * THREE.MathUtils.clamp(y / (Math.hypot(x, z) || 1), -LEAN, LEAN) - (0.5 - (TOP + ROW / 2) / TALL) * HIGH;
+    mesh.position.y -= 0.06;
     mesh.rotation.set(0, Math.atan2(-aim.x, -aim.z), 0);
     mesh.updateMatrixWorld(true);
     this.raise();
-    if (!game.inVR) this.seen = this.hit(game.head, game.forward);
+  }
+
+  // På skjerm står menyen og arket rett foran kameraet, like store uansett vindu, og musa er fri til å peke med.
+  flat() {
+    const { mesh, sheet, game: { camera } } = this;
+    camera.updateMatrixWorld();
+    const tall = 2 * AWAY * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const wide = tall * camera.aspect;
+    const both = wide > 1.25 * tall; // i et smalt vindu er det ikke plass til arket
+    const whole = WIDE + (both ? BESIDE + SHEET : 0);
+    const size = Math.min((0.94 * wide) / whole, (0.86 * tall) / HIGH);
+    mesh.scale.setScalar(size);
+    mesh.position.set(((WIDE - whole) / 2) * size, -(0.5 - this.end / 2 / TALL) * HIGH * size, -AWAY).applyMatrix4(camera.matrixWorld);
+    mesh.quaternion.setFromRotationMatrix(camera.matrixWorld);
+    sheet.mesh.visible = both;
+    sheet.mesh.rotation.y = 0;
+    sheet.mesh.scale.setScalar(SHEET / sheet.wide);
+    sheet.mesh.position.set((WIDE + SHEET) / 2 + BESIDE, 0.5 * (HIGH - SHEET / 2) - 0.012, 0);
+    mesh.updateMatrixWorld(true);
+  }
+
+  hover(e) { if (this.open) this.sees(this.under(e)); }
+
+  // Esc går ett steg tilbake, og ut av pausen fra den første siden.
+  key(code) {
+    if (code !== 'Escape' || !this.open) return super.key(code);
+    if (performance.now() - this.game.shifted < 300) return true; // samme trykk som åpnet den
+    const back = this.list.findIndex((l) => l.name === 'BACK');
+    this.choose(back >= 0 ? back : 0);
+    return true;
   }
 
   leave() { this.game.setLight(false); }
@@ -99,10 +130,7 @@ export class PauseMenu extends MenuBoard {
     const { game } = this;
     if (!this.open) return;
     this.people.update();
-    if (!game.inVR) {
-      this.sees(this.hit(game.head, game.forward));
-      return;
-    }
+    if (!game.inVR) { this.flat(); return; }
     this.point();
   }
 

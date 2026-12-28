@@ -35,6 +35,7 @@ export const FIRST = WAVES.length;
 const BOSS = 5;           // hver femte bølge kommer en kjempe
 const MOST = 6;           // så mange kan være oppe samtidig
 const [WIND, END] = [0.75, 1.45]; // sekunder fra varselet til slaget, og til den er klar igjen
+const ROOM = 0.45;        // på skjerm stopper de så mye lenger unna, ellers fyller de hele bildet
 const CROWD = 3;          // så mange går etter deg samtidig, resten går etter kokosnøtten
 const SMELL = 3.6;        // er du så nær, går de etter deg
 const ROOFED = 5;         // og så høyt over seg kjenner klatrerne deg
@@ -80,6 +81,9 @@ class Foe {
 
   // Lever den, og er den over bakken så du kan treffe den?
   get there() { return this.up && this.life > 0 && this.m.sunk < 0.6; }
+
+  // Lufta mellom den og en som spiller på skjerm.
+  get room() { return this.horde.game.inVR || this.prey.seat !== undefined ? 0 : ROOM; }
 
   // Den av dere den er etter.
   get prey() { return this.quarry ?? this.horde.player; }
@@ -310,7 +314,7 @@ class Foe {
     const above = player.h - this.h;
     // Bare noen få går mot deg samtidig, så du ikke blir klemt inne.
     const others = this.horde.foes.filter((f) => f !== this && f.there && f.angry).length;
-    this.angry = !player.away && !this.breed.boss && others < CROWD && far < (this.angry ? SMELL + 2 : SMELL) && (Math.abs(above) < 1.5 || (Boolean(this.breed.climbs) && above > 0 && above < ROOFED));
+    this.angry = !player.away && !(this.horde.peace > 0 && player.seat === undefined) && !this.breed.boss && others < CROWD && far < (this.angry ? SMELL + 2 : SMELL) && (Math.abs(above) < 1.5 || (Boolean(this.breed.climbs) && above > 0 && above < ROOFED));
     return this.angry ? player : core;
   }
 
@@ -320,10 +324,10 @@ class Foe {
     const player = this.prey;
     const near = gap(this, goal);
     const level = Math.abs(goal.h - this.h) < 1.3;
-    const arm = 0.75 + 0.5 * this.size + (goal === horde.core ? 0.45 : 0);
+    const arm = 0.75 + 0.5 * this.size + (goal === horde.core ? 0.45 : 0) + (goal === player ? this.room : 0);
     if (near < arm && level) {
       // Kommer den helt inntil deg, går den et skritt tilbake.
-      if (goal === player && near < 0.7 * arm) this.back(delta, goal);
+      if (goal === player && near < (this.room ? 0.85 : 0.7) * arm) this.back(delta, goal);
       this.turn(delta, goal.x, goal.z);
       if (!this.rest) this.begin(goal === horde.core ? { core: true } : { player: true });
       return 0;
@@ -478,7 +482,7 @@ class Foe {
     if (act.time < WIND) this.turn(delta, at.x, at.z, 6);
     if (act.time >= WIND && !act.done) {
       act.done = true;
-      if (act.player) { if (gap(this, at) < 1.15 + 0.6 * this.size && Math.abs(at.h - this.h) < 1.6) { if (at.seat === undefined) horde.onPlayer(this); else horde.net.strikes(this, at); } } else if (act.core) horde.onCore(this.breed.bite, this);
+      if (act.player) { if (gap(this, at) < 1.15 + 0.6 * this.size + this.room && Math.abs(at.h - this.h) < 1.6) { if (at.seat === undefined) horde.onPlayer(this); else horde.net.strikes(this, at); } } else if (act.core) horde.onCore(this.breed.bite, this);
       else if (act.stone) horde.throw(this);
       else horde.onWall?.(act.wall, this.breed.bite);
     }
@@ -590,6 +594,7 @@ export class Horde {
     const { head } = game;
     Object.assign(this.player, { x: head.x, z: head.z, h: this.ways.floor(head.x, head.z, head.y - 0.6), away: Boolean(game.trip || game.slings?.hanging) });
     this.wait -= delta;
+    this.peace = Math.max(0, (this.peace ?? 0) - delta);
     if (this.queue.length && this.ready && !this.net?.follows && this.wait < 0 && this.foes.filter((f) => f.up).length < this.most) {
       const boss = this.queue[0] === 'kjempe';
       const free = this.foes.find((f, i) => !f.up && (i === MOST - 1) === boss);

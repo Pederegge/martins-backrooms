@@ -9,6 +9,8 @@ import { words } from './portalhall.js';
 import { GatePanel } from './portalpanel.js';
 
 const DOTS = 1024;
+const SIZE = 1.36;           // meter
+const STEPS = { PadUp: [0, -1], PadDown: [0, 1], PadLeft: [-1, 0], PadRight: [1, 0] }; // styrekrysset, se handkontroll.js
 const OUT = 0.36;            // det samme som i portalpanel.js
 const [WIDE, HIGH] = [240, 150];
 const COLOUR = '#ff8fd0';
@@ -100,10 +102,30 @@ export class ToyBox extends GatePanel {
 
   key(code) {
     if (!this.gate) return false;
-    if (['KeyG', 'Backspace', 'Enter'].includes(code)) { this.close(); return true; }
+    if (['KeyG', 'Backspace', 'KeyC'].includes(code)) { this.close(); return true; }
+    if (code === 'Enter') { this.press(this.at === 'play' ? null : this.at); return true; }
+    if (code === 'Space') return true;
+    if (STEPS[code]) { this.step(...STEPS[code]); return true; }
     const n = /^Digit([1-8])$/.exec(code)?.[1];
     if (n) { this.press(`toy-${TOYS[n - 1]}`); return true; }
     return false;
+  }
+
+  // Styrekrysset: blikket går til det neste i den retningen.
+  step(dx, dy) {
+    const { camera, head, body } = this.game;
+    const mid = (k) => [k.x + k.w / 2, k.y + k.h / 2];
+    const now = this.keys.find((k) => k.id === this.at) ?? this.keys[0];
+    const [x, y] = mid(now);
+    let best = null;
+    for (const k of this.keys) {
+      const [kx, ky] = mid(k);
+      const [along, aside] = [(kx - x) * dx + (ky - y) * dy, Math.abs((kx - x) * dy) + Math.abs((ky - y) * dx)];
+      if (k !== now && along > 20 && (!best || along + 2 * aside < best.off)) best = { k, off: along + 2 * aside };
+    }
+    const [bx, by] = mid(best?.k ?? now);
+    const to = this.mesh.localToWorld(new THREE.Vector3((bx / DOTS - 0.5) * SIZE, (0.5 - by / DOTS) * SIZE, 0)).sub(head).normalize();
+    camera.rotation.set(Math.asin(to.y), Math.atan2(-to.x, -to.z) - body.rotation.y, 0, 'YXZ');
   }
 
   press(it) {

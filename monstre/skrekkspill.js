@@ -131,6 +131,7 @@ export class ScareGame extends Game {
     this.shook = now;
     strong *= setting('rumble');
     if (!strong) return;
+    if (!this.inVR) { this.pad?.shake(Math.min(1, strong), milliseconds); return; }
     this.felt ??= {};
     for (const { gamepad, handedness } of this.renderer.xr.getSession?.()?.inputSources ?? []) {
       const hand = handedness === 'left' ? 'L' : 'R';

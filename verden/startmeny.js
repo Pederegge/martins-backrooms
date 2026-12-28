@@ -54,6 +54,7 @@ export class StartMenu extends MenuBoard {
     mesh.position.set(RIGHT, 0, -AWAY);
     mesh.rotation.y = -Math.atan2(RIGHT, AWAY) * 0.7; // litt mot deg
     group.add(mesh);
+    this.game.freeMouse();
     this.raise();
   }
 

@@ -99,7 +99,9 @@ export class Throwing {
       }
     } else {
       const mesh = this.held.mus;
-      if (mesh) mesh.position.set(0.24, -0.2, -0.55).applyMatrix4(game.camera.matrixWorld);
+      if (mesh) mesh.position.set(0.32, -0.3, -0.8).applyMatrix4(game.camera.matrixWorld);
+      if (mesh || game.carried === this.carried) game.carried = mesh; // så hånden synes, se skjermhender.js
+      this.carried = mesh;
       if (this.clicked) {
         if (mesh) {
           this.held.mus = null;

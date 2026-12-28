@@ -2,9 +2,11 @@
 // Alt kan gjøres uten høyreklikk, og du kan se deg rundt med piltastene.
 
 import { SIGNS } from './gester.js';
+import { named } from './handkontroll.js';
+import { cockpitOf } from './skjermsikte.js';
 
 // En tast kan gjelde flere ting i spillet. Mellomrom er hopp og klatring (KeyV i spillet, for selve V-tasten er gester), E er hendene: slå, holde inne og spise. Q er skjoldet.
-const ALSO = { Space: ['Space', 'KeyV'], KeyE: ['KeyE', 'Space'], KeyQ: ['KeyQ', 'KeyX'] };
+const ALSO = { Space: ['Space', 'KeyV'], KeyE: ['KeyE', 'Space'], KeyQ: ['KeyQ', 'KeyX'], KeyX: ['Turn'] }; // X snur deg rundt, og skal ikke løfte skjoldet
 const TAP = 250;    // ms. Et kort trykk på Shift lar deg løpe til du stopper
 const TWICE = 320;  // ms. To trykk på W så tett gjør det samme
 const SWIPE = 50;   // så langt må to fingre dras for å bla ett hakk
@@ -75,6 +77,7 @@ const HIDDEN = 'chimps.taster.skjult';
 export class KeyBar {
   constructor(game, root) {
     Object.assign(this, { game, root, drawn: '' });
+    game.keyRows = () => this.keys(); // til arket i pausen
     try { this.hidden = Boolean(localStorage.getItem(HIDDEN)); } catch { this.hidden = false; }
     addEventListener('keydown', (e) => {
       if (e.code !== 'KeyH' || e.repeat || e.metaKey || e.ctrlKey || !game.running || game.inVR || e.target.closest?.('input, textarea, select')) return;
@@ -89,15 +92,22 @@ export class KeyBar {
   keys() {
     const { game } = this;
     const { chapter } = game.quest ?? {};
-    if (chapter?.building) return [['SWIPE', 'Pick part'], ['CLICK', 'Place'], ['R', 'Remove'], ['G', 'Turn part'], ['F', 'Done']];
+    const flight = cockpitOf(game);
+    if (flight) return flight.wanted() ? [['MOUSE', 'Look at it'], ['CLICK', 'Press or hold']] : [['W A S D', 'Steer'], ['CLICK', 'Shoot'], ['MOUSE', 'Look']];
+    if (chapter?.box?.open) return [['MOUSE', 'Point'], ...(named('E') === 'E' ? [['CLICK', 'Pick'], ['G', 'Close']] : [['ENTER', 'Pick'], ['C', 'Close']])];
+    if (chapter?.building) return [['SCROLL', 'Pick part'], ['CLICK', 'Place'], ['R', 'Remove'], ['G', 'Turn part'], ['F', 'Done']];
     if (game.signs?.choosing > 0) return SIGNS.map((s, i) => [String(i + 1), s.name]);
     const shoots = game.clickShoots;
     const social = game.together?.room.alone === false ? [['V', 'Wave']] : [];
     const toys = game.quest?.lobby?.toys?.keys; // i lobbyen: det du holder eller ser på
-    if (toys) return [['W A S D', 'Walk'], ['ARROWS', 'Look'], ...toys, ...social, ['P', 'Pause']];
+    if (toys) return [['W A S D', 'Walk'], ['MOUSE', 'Look'], ...toys, ...social, ['P', 'Pause']];
+    if (chapter?.thing) return [['W A S D', 'Move'], ['MOUSE', 'Look'], ['SPACE', 'Hop'], ['C', 'Lock'], ['F', 'Tease'], ...social, ['P', 'Pause']];
+    if (game.under || game.swims) return [['W A S D', 'Swim'], ['MOUSE', 'Look'], ['SPACE', 'Up'], ['C', 'Down'], ['E', game.quest?.dive?.within ? 'Grab the pearl' : 'Grab'], ...(shoots ? [['CLICK', 'Shoot']] : []), ...(game.powerKeys ?? []), ...social, ['P', 'Pause']];
+    const bow = Boolean(game.bow?.owned || chapter?.archery?.drawn);
+    const loads = Boolean(shoots && !bow && game.blaster?.spare && game.blaster.root.visible);
     return [
-      ['W A S D', 'Walk'], ['ARROWS', 'Look'], ...(game.typing.runs ? [] : [['W W', 'Run']]), game.climbable ? ['SPACE', 'Hold to climb'] : ['SPACE', 'Jump'],
-      ...(game.loose?.held ? [['CLICK', 'Throw spear']] : shoots ? [['CLICK', 'Shoot'], ['E', chapter?.throws ? 'Hit, throw' : 'Hit']] : [['CLICK', 'Hit, throw'], ['E', 'Hit, hold']]),
+      ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...(game.typing.runs ? [] : [['W W', 'Run']]), game.climbable ? ['SPACE', 'Hold to climb'] : ['SPACE', 'Jump'], ['X', 'Turn'],
+      ...(game.loose?.held ? [['CLICK', 'Throw spear']] : shoots || bow ? [['CLICK', bow ? 'Shoot, hold for more' : 'Shoot'], ...(loads ? [['R', 'Reload']] : []), ...(chapter?.archery?.drawn ? [] : [['E', chapter?.throws ? 'Hit, throw' : 'Hit']])] : [['CLICK', 'Hit, throw'], ['E', 'Hit, hold']]),
       ...(game.kite?.owned || chapter?.me?.shield ? [['Q', 'Shield']] : []),
       ...(game.powerKeys ?? []), ...social,
       ['P', 'Pause'],
@@ -106,17 +116,17 @@ export class KeyBar {
 
   draw() {
     const { game, root } = this;
-    const on = game.running && !game.inVR && !game.light && !game.seated && !game.starts?.open && !game.quest?.finale?.titled && !(game.trip && !game.trip.free);
+    const on = game.running && !game.inVR && !game.light && !game.seated && !game.starts?.open && !game.quest?.finale?.titled && !(game.trip && !game.trip.free && !cockpitOf(game));
     root.hidden = !on;
     if (!on) return;
     const list = this.hidden ? [['H', 'Keys']] : [...this.keys(), ['H', 'Hide']];
-    const now = String(list);
+    const now = String(list) + named('E');
     if (now === this.drawn) return;
     this.drawn = now;
     root.replaceChildren(...list.map(([key, does]) => {
       const item = document.createElement('span');
       const name = document.createElement('b');
-      name.textContent = key;
+      name.textContent = named(key);
       item.append(name, does);
       return item;
     }));

@@ -188,6 +188,14 @@ async function through(root) {
   console.log(`Portaler: ${bad ? 'noe er ikke klart når du kommer fram' : 'tunnelen dekker hele veien, og stedet er klart når det blir lyst'}`);
 }
 
+// Kan spillet spilles på datamaskin med mus, styreflate, taster og håndkontroll? Ekte trykk i nettleseren.
+async function desk(root) {
+  const [{ text }] = await run(root, [['skjerm', 'skjerm/prove.cjs', [], 180]]);
+  const wrong = /^Alt i orden/m.test(text) ? [] : text.match(/^FEIL.*/gm) ?? [text.trim().slice(-200)];
+  for (const line of wrong) stop('Datamaskin', line.replace(/^FEIL /, '').slice(0, 300));
+  console.log(`Datamaskin: ${wrong.length ? 'noe virker ikke med mus, taster eller håndkontroll' : 'mus, taster og håndkontroll virker'}`);
+}
+
 // Holder veggene når bildet hakker? Noen løper på måfå på hvert sted, og går de gjennom det man ser, sitter fast eller kastes av gårde, er det rødt.
 async function solid(root) {
   const parts = [0, 1, 2, 3], said = await run(root, parts.map((part) => ['vegger', 'vegger.cjs', ['vakt', part, parts.length], 420]));
@@ -212,6 +220,7 @@ async function solid(root) {
     fs.mkdirSync(out, { recursive: true });
     weigh(dir, old);
     pictures(dir, old, path.join(out, 'ark.jpg'));
+    await desk(tree(now));
     await play(tree(now), out);
     await guided(tree(now));
     await reachable(tree(now));

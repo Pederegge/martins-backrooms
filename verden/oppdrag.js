@@ -824,7 +824,10 @@ export class Quest {
       panel.position.y += 0.09;
       panel.lookAt(game.head);
     } else {
-      panel.position.set(-0.29 * Math.min(1.3, game.camera.aspect / 1.6), -0.2, -0.5).applyMatrix4(game.camera.matrixWorld);
+      // Øverst til venstre, så den ikke ligger over våpenet du holder.
+      const high = Math.tan(THREE.MathUtils.degToRad(game.camera.fov / 2)) * 0.5;
+      panel.visible = !game.light;
+      panel.position.set(0.095 - high * game.camera.aspect, high - 0.07, -0.5).applyMatrix4(game.camera.matrixWorld);
       panel.quaternion.setFromRotationMatrix(game.camera.matrixWorld);
     }
   }
@@ -847,6 +850,7 @@ export class Quest {
     if (game.trip?.kind === 'slutt') {
       // Stormen og flukten hjem er en del av banen, og teller med i tiden i regnskapet. Filmene og regnskapet selv gjør det ikke.
       if (this.finale && !this.finale.wantsOut && !(this.finale instanceof Tally) && !game.light) onTheWay(delta);
+      if (game.light && !game.inVR) return; // på skjerm er pausen pause her også
       this.finale?.update(delta);
       if (!this.finale?.timed) return;
       if (!game.light) this.spend(delta * this.tempo.rate(delta, this.left, this.finale.done ?? null)); // i stormen
@@ -1075,7 +1079,7 @@ export class Quest {
     // Til du har sverdet, er det sverdet som skal lyse i arenaen.
     if (this.fight) for (const item of this.items) if (item.kind === 'liv' && !item.taken && Boolean(item.stowed) !== (this.fight.state === 'sverd')) item.stowed = !(item.mesh.visible = item.halo.visible = this.fight.state !== 'sverd');
     for (const item of this.items) {
-      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position, item.body, item.hand)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
+      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, 0.7, 0.36, 0.8) : near(item.mesh.position, item.body, item.hand, item.tall)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       if (item.kind === 'nugget') { game.say(takeNugget(this, item.id, item.home), 4); continue; }
       if (item.kind === 'kassett' || item.kind === 'gullnott') { this.keepsake(item.kind); continue; }

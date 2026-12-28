@@ -7,7 +7,9 @@ const LOUD = [['Off', 0], ['Low', 0.4], ['Normal', 1], ['Loud', 1.5]];
 export const SETTINGS = [
   { id: 'music', name: 'MUSIC', steps: LOUD, usual: 2 },
   { id: 'sound', name: 'SOUNDS', steps: LOUD, usual: 2 },
-  { id: 'look', name: 'LOOK SPEED', steps: [['Slow', 0.6], ['Normal', 1], ['Fast', 1.6], ['Very fast', 2.4]], usual: 1, screen: true },
+  { id: 'look', name: 'LOOK SPEED', steps: [['Slow', 0.6], ['Normal', 1], ['Fast', 1.6], ['Very fast', 2.4], ['Very slow', 0.35]], usual: 1, screen: true },
+  { id: 'view', name: 'VIEW', steps: [['Narrow', 62], ['Normal', 72], ['Wide', 84]], usual: 1, screen: true },
+  { id: 'invert', name: 'UP AND DOWN', steps: [['Normal', 1], ['Swapped', -1]], usual: 0, screen: true },
   { id: 'turn', name: 'TURNING', steps: [['Small steps', 30], ['Big steps', 45], ['Smooth', 0]], usual: 0, vr: true },
   { id: 'comfort', name: 'COMFORT', steps: [['Off', 0], ['On', 1], ['Extra, if you get dizzy', 2]], usual: 1, vr: true },
   { id: 'rumble', name: 'RUMBLE', steps: [['Off', 0], ['Soft', 0.5], ['Normal', 1]], usual: 2, vr: true },

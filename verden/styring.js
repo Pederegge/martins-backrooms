@@ -144,6 +144,7 @@ export class Steering {
     const { game, chapter } = this;
     const push = Math.min(1, Math.hypot(move.x, move.y));
     let [wx, wz] = [0, 0];
+    if (this.locked && !game.inVR && Math.abs(move.y) > 0.5) this.locked = false; // går du, slipper låsen
     if (this.locked) t.turn -= move.x * 2.4 * delta;
     else if (push > 0.05) {
       // Små ting er kjappe, og store er tunge.
