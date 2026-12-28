@@ -139,11 +139,11 @@ const SHOTS = {
     if (f.at(1) && pip) f.hear('sjimp-skrik', pip, 1, 8);
     if (f.arrival.along > 0.97) f.arrival.along = 0.97;
     f.tones = t < SLAM ? { drone: 0.7, rise: 0.8, pulse: 2 } : {};
-    const [gate] = f.island.gates;
+    const gate = f.island.gates[0].doors[1];
     if (t < SLAM + 0.7) {
       // Den spretter litt tilbake når den treffer.
       const open = t < SLAM ? 1 - Math.max(0, t - SLAM + 1) ** 2.6 : 0.07 * Math.abs(Math.sin((t - SLAM) * 13)) * Math.exp(-(t - SLAM) * 7);
-      if (t > SLAM - 1) for (const { hinge, s } of gate.leaves.slice(2, 4)) hinge.rotation.y = -s * 1.65 * open;
+      if (t > SLAM - 1) for (const { hinge, s } of gate.leaves) hinge.rotation.y = -s * 1.65 * open;
     }
     if (f.at(SLAM - 1)) f.hear('knirk', GATE, 1.2, 8);
     if (f.at(SLAM)) {
@@ -180,15 +180,16 @@ const SHOTS = {
     const [s, c] = [Math.sin(cage.heading), Math.cos(cage.heading)];
     f.stand(cage.x + 1.75 * s + 0.35 * c, cage.z + 1.75 * c - 0.35 * Math.abs(s), cage, -0.22);
     friends.caged = true;
+    if (f.mate) f.island.shivers(f.mate);
     cage.lock.group.visible = false; // først når du står der selv
   }, play(f, t, delta) {
     f.tones = {};
     if (f.at(0.1)) f.hear('kjetting', f.mate, 1.2, 4);
-    if (f.at(1.0)) { f.mate.cry('sjimp-klynk2', 1.6); f.mate.begin('grope', { length: 9 }); }
+    if (f.at(1.0)) { f.mate.cry('sjimp-klynk2', 1.6); }
     f.island.friends.update(delta);
     if (f.at(1.4)) f.think('Three gates in the way.', 2.6);
   } },
-  // En vakt sett bakfra. Nøkkelen henger i beltet, og så går han videre.
+  // En vakt sett bakfra. Kortet henger i beltet, og så går han videre.
   key: { long: 5, go(f) {
     const { key: { on: guard, home }, game: { bane } } = f;
     if (guard) { guard.reset(); guard.wait = 1.9; f.island.belts(0.01, home, true); }
@@ -200,7 +201,7 @@ const SHOTS = {
     const { key: { on: guard, home } } = f;
     guard?.update(delta, { x: 0, y: 0, z: 999 });
     f.island.belts(delta, home, true);
-    if (f.at(0.5)) f.think('The guards have the keys.', 2.8);
+    if (f.at(0.5)) f.think('The guards have the cards.', 2.8);
   } },
 };
 

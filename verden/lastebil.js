@@ -142,13 +142,13 @@ export class Arrival {
     this.motor.set({ level: 1, rate: 0.75 + 0.12 * this.speed, at: [at.x, 1, at.z] });
     if (this.once('host', Math.hypot(dx, dz) < 7)) game.sound.from('motorhost', [at.x, 1, at.z], { level: 0.7, reach: 5 });
     // Porten går opp for bilen, og igjen etter den.
-    const [gate] = island.gates;
+    const gate = island.gates[0].doors[GATE];
     const near = smooth(this.along, 0.6, 0.72);
     if (near > 0) {
       if (this.once('port', true)) game.sound.from('porttung', [44, 1.2, gate.z], { level: 0.8, reach: 7 });
       gate.still[0].visible = false;
       gate.moving.visible = true;
-      for (const { hinge, s } of gate.leaves.slice(GATE * 2, GATE * 2 + 2)) hinge.rotation.y = -s * 1.65 * near;
+      for (const { hinge, s } of gate.leaves) hinge.rotation.y = -s * 1.65 * near;
     }
   }
 
@@ -181,7 +181,7 @@ export class Arrival {
     this.motor.stop();
     this.truck.dispose();
     const { island, pip } = this;
-    const [gate] = island.gates;
+    const gate = island.gates[0].doors[GATE];
     gate.swing(0);
     gate.show(gate.open ? 1 : 0);
     for (const g of island.guards) g.root.visible = g.fan.mesh.visible = true;

@@ -1,70 +1,95 @@
-// De låste portene i leiren på øya, og nøklene til dem. Hver nøkkel åpner begge portene i den samme muren, så du kan velge vei gjennom.
+// De låste portene i leiren på øya, og nøkkelkortene til dem. Bare én av de to portene i hver mur har strøm. Leseren på den tar kortet, og den andre er død til alarmen går.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { spike } from './leir.js';
 import { Pile } from './ruinlys.js';
 
-const NEAR = 1.9;               // så nær porten må du være før nøkkelen går i låsen
-const [IN, TURNS, SWINGS] = [0.3, 0.85, 1.1]; // sekunder til nøkkelen er inne i låsen, til den er vridd om, og så lenge porten går opp
+const NEAR = 1.9;               // så nær porten må du være før kortet virker
+const [SLIDES, TURNS, SWINGS] = [0.55, 0.85, 1.1]; // sekunder kortet bruker ned gjennom leseren, til den har svart, og så lenge porten går opp
 const WIDE_OPEN = 1.75;         // radianer
-const OUTER = 0.26;             // så langt fra låsen begynner nøkkelen, i meter
-const [SEEN, CLOSE] = [34, 15]; // lenger unna tegnes de ikke, og låsene bare når du er nær
-const [LOCKED, DARK, ALARM] = [[0.5, 0.13, 0.06], [0, 0, 0], [1.3, 0.1, 0.05]]; // lampa på stolpen. Den slukner når porten er åpen
+const [SEEN, CLOSE] = [34, 15]; // lenger unna tegnes de ikke, og leserne bare når du er nær
+const [LOCKED, DARK, ALARM] = [[0.5, 0.13, 0.06], [0, 0, 0], [1.3, 0.1, 0.05]]; // lampa på stolpen. Den slukner når porten er åpen, og er mørk når det ikke er strøm
+const READER = { up: 0.95, out: 0.15, wide: 0.26, high: 0.36 }; // leseren på porten, i meter
+const SLOT = { side: 0.2, out: 0.07 };              // sporet på høyre side av den, der kortet skal ned
+const SWIPE = { near: 0.17, long: 0.2, waits: 8 };  // så nær sporet må kortet være, så langt må du dra det, og så mange sekunder prøver du før den tar det likevel
+export const COLOURS = ['#35d6ff', '#ffb02e', '#ff4fa0']; // fargen på kortet til hver mur, fra stranden og innover
+const [CARD, TALL] = [0.15, 0.23];                  // kortet, i meter
 
-// En stor nøkkel i slitt messing. material er det den er laget av.
-export function bigKey(material) {
-  const parts = [
-    new THREE.TorusGeometry(0.075, 0.021, 10, 26).translate(0, 0.17, 0),
-    new THREE.CylinderGeometry(0.019, 0.019, 0.3, 12).translate(0, -0.05, 0),
-    new THREE.CylinderGeometry(0.031, 0.031, 0.03, 14).translate(0, 0.08, 0),
-    new THREE.BoxGeometry(0.085, 0.034, 0.022).translate(0.05, -0.18, 0),
-    new THREE.BoxGeometry(0.06, 0.03, 0.022).translate(0.038, -0.125, 0),
-  ];
-  return new THREE.Mesh(look.join(parts), material);
+// Forsiden av kortet: en ramme, et øye, streker som bare vaktene kan lese, og en brikke.
+function print(colour) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 192, height: 296 });
+  const pen = canvas.getContext('2d');
+  pen.fillStyle = '#0c1416';
+  pen.fillRect(0, 0, 192, 296);
+  pen.fillStyle = pen.strokeStyle = colour;
+  pen.fillRect(0, 0, 192, 44);
+  pen.lineWidth = 7;
+  pen.strokeRect(9, 9, 174, 278);
+  pen.beginPath(); pen.moveTo(36, 118); pen.quadraticCurveTo(96, 58, 156, 118); pen.quadraticCurveTo(96, 178, 36, 118); pen.stroke();
+  pen.beginPath(); pen.ellipse(96, 118, 9, 25, 0, 0, 7); pen.fill();
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 6; i++) if ((row * 7 + i * 5) % 4) pen.fillRect(30 + i * 14, 184 + row * 19, 8, i % 2 ? 13 : 7);
+  pen.fillStyle = '#e8c56a';
+  pen.fillRect(122, 188, 42, 42);
+  pen.fillStyle = '#6b5216';
+  for (const n of [0, 1]) { pen.fillRect(122, 200 + n * 15, 42, 3); pen.fillRect(134 + n * 15, 188, 3, 42); }
+  pen.fillStyle = '#04080a';
+  for (const s of [66, 126]) pen.fillRect(s - 15, 16, 30, 9); // hullet til kjedet
+  const picture = new THREE.CanvasTexture(canvas);
+  picture.colorSpace = THREE.SRGBColorSpace;
+  picture.anisotropy = 4;
+  return picture;
 }
 
-// Én mur med to porter. line er { z, gaps, high }.
-export class Gates {
-  constructor(game, group, iron, ground, line) {
-    Object.assign(this, { game, z: line.z, open: false, time: 0, free: false, pulse: 0, leaves: [], keys: [], moving: new THREE.Group() });
+// Et nøkkelkort. Begge sidene er like, så du ser hva det er uansett hvilken vei det henger.
+export function keyCard(colour) {
+  const face = new THREE.MeshBasicMaterial({ map: print(colour), fog: false });
+  const edge = new THREE.MeshBasicMaterial({ color: new THREE.Color(colour).multiplyScalar(0.45), fog: false });
+  return new THREE.Mesh(new THREE.BoxGeometry(CARD, TALL, 0.009), [edge, edge, edge, edge, face, face]);
+}
+
+// Én port. live er sant når leseren har strøm.
+class Gate {
+  constructor(game, group, iron, ground, { z, high }, [a, b], { live, colour }) {
+    Object.assign(this, { game, z, live, colour, open: false, time: 0, free: false, pulse: 0, leaves: [], moving: new THREE.Group() });
     this.group = new THREE.Group();
     group.add(this.group);
-    const brass = look.prop('#b58a3a', { light: [0.8, 0.74, 0.6], shine: 0.7 });
-    const [lamps, bulbs, locks, holes] = [[], [], [], []];
-    this.walls = line.gaps.map(([a, b]) => {
-      const y = Math.min(ground(a, line.z), ground(b, line.z), ground((a + b) / 2, line.z));
-      for (const s of [1, -1]) this.leaves.push(this.leaf(iron, s, s > 0 ? a : b, y, (b - a) / 2, line.high));
-      const middle = (a + b) / 2;
-      // Låsen henger midt på, på den siden du kommer fra.
-      const lock = [middle, y + 0.95, line.z + 0.12];
-      locks.push(new THREE.BoxGeometry(0.22, 0.24, 0.09).translate(...lock), new THREE.TorusGeometry(0.075, 0.018, 8, 18, Math.PI).translate(lock[0], lock[1] + 0.12, lock[2]));
-      holes.push(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 14).rotateX(Math.PI / 2).translate(lock[0], lock[1] + 0.02, lock[2] + 0.046), new THREE.BoxGeometry(0.026, 0.075, 0.01).translate(lock[0], lock[1] - 0.03, lock[2] + 0.046));
-      const key = bigKey(brass);
-      key.rotation.x = Math.PI / 2; // ringen er mot deg, og skjegget går inn i låsen
-      key.position.set(lock[0], lock[1], lock[2]);
-      key.visible = false;
-      this.keys.push(key);
-      this.group.add(key);
-      const bulb = [a - 0.1, y + line.high + 0.32, line.z];
-      bulbs.push(new THREE.SphereGeometry(0.075, 12, 8).translate(...bulb));
-      lamps.push({ place: [...bulb, 0], size: [1.9, 1.9], tint: [...LOCKED, 0] });
-      return Object.assign([a, line.z, b, line.z, y + line.high], { gate: this, sealed: true });
-    });
-    this.bulbs = new THREE.Mesh(look.join(bulbs), new THREE.MeshBasicMaterial({ fog: false }));
-    this.locks = new THREE.Mesh(look.join(locks), brass);
-    this.holes = new THREE.Mesh(look.join(holes), new THREE.MeshBasicMaterial({ color: '#070504' }));
-    this.locks.add(this.holes);
-    this.group.add(this.bulbs, this.locks);
-    // Portene er i ett når de står stille, stengt eller åpne. Hver del for seg tegnes bare mens de går opp.
+    const middle = (a + b) / 2;
+    const y = Math.min(ground(a, z), ground(b, z), ground(middle, z));
+    for (const s of [1, -1]) this.leaves.push(this.leaf(iron, s, s > 0 ? a : b, y, (b - a) / 2, high));
+    this.wall = Object.assign([a, z, b, z, y + high], { gate: this, sealed: true });
+    // Leseren sitter midt på, på den siden du kommer fra.
+    this.reader = new THREE.Group();
+    this.reader.position.set(middle, y + READER.up, z + READER.out);
+    const { wide, high: tall } = READER;
+    const box = (w, h, d, x, up, out) => new THREE.BoxGeometry(w, h, d).translate(x, up, out);
+    const steel = look.prop('#59646a', { light: [0.62, 0.66, 0.7], shine: 0.7 });
+    this.reader.add(new THREE.Mesh(look.join([
+      box(wide, tall, 0.09, -0.02, 0, 0), box(0.045, tall + 0.04, 0.12, SLOT.side - 0.075, 0, 0.02), box(0.045, tall + 0.04, 0.12, SLOT.side + 0.03, 0, 0.02), box(0.15, tall + 0.04, 0.03, SLOT.side - 0.02, 0, -0.03),
+      new THREE.CylinderGeometry(0.014, 0.014, 0.5, 8).translate(-0.1, -0.4, -0.02),
+    ]), steel));
+    this.lines = new THREE.MeshBasicMaterial({ fog: false });
+    this.reader.add(new THREE.Mesh(look.join([
+      box(0.15, 0.11, 0.004, -0.045, 0.08, 0.047), ...[0, 1, 2].map((i) => box(0.03, 0.03, 0.004, -0.095 + i * 0.05, -0.06, 0.047)), box(0.12, 0.012, 0.004, -0.045, -0.12, 0.047),
+      box(0.012, tall, 0.004, SLOT.side - 0.075, 0, 0.082), box(0.012, tall, 0.004, SLOT.side + 0.03, 0, 0.082),
+    ]), this.lines));
+    this.group.add(this.reader);
+    this.card = keyCard(colour);
+    this.card.visible = false;
+    this.group.add(this.card);
+    this.slot = this.reader.position.clone().add(new THREE.Vector3(SLOT.side - 0.02, 0, SLOT.out));
+    const bulb = [a - 0.1, y + high + 0.32, z];
+    this.bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8).translate(...bulb), new THREE.MeshBasicMaterial({ fog: false }));
+    this.group.add(this.bulb);
+    // Porten er i ett når den står stille, stengt eller åpen. Hver del for seg tegnes bare mens den går opp.
     this.still = [0, 1].map((t) => { this.swing(t); const all = new Pile(); all.swallow(this.moving); const mesh = all.mesh(iron); this.group.add(mesh); return mesh; });
     this.group.add(this.moving);
     this.swing(0);
     this.show(0);
-    this.glow = look.billboards(lamps, look.halo());
+    this.glow = look.billboards([{ place: [...bulb, 0], size: [1.9, 1.9], tint: [...LOCKED, 0] }], look.halo());
     this.glow.renderOrder = 5;
     this.group.add(this.glow);
-    this.goals = line.gaps.map(([a, b]) => new THREE.Vector3((a + b) / 2, ground((a + b) / 2, line.z) + 0.95, line.z + 1));
-    this.paint(LOCKED);
+    this.goal = new THREE.Vector3(middle, ground(middle, z) + 0.95, z + 1);
+    this.paint(live ? LOCKED : DARK);
   }
 
   // En halv port av bølgeblikk på en ramme av rør. s er veien den strekker seg fra hengslene.
@@ -84,51 +109,74 @@ export class Gates {
     return { hinge, s };
   }
 
-  // t er 0 når portene er stengt og 1 når de er åpne.
+  // t er 0 når porten er stengt og 1 når den er åpen.
   swing(t) { for (const { hinge, s } of this.leaves) hinge.rotation.y = s * WIDE_OPEN * t; this.moving.updateMatrixWorld(true); }
 
   show(t) { this.still[0].visible = t <= 0; this.still[1].visible = t >= 1; this.moving.visible = t > 0 && t < 1; }
 
   paint(rgb) {
     const { tint } = this.glow.geometry.attributes;
-    for (let i = 0; i < tint.count; i++) tint.setXYZW(i, ...rgb, 0);
-    this.bulbs.material.color.setRGB(...rgb.map((c) => Math.min(1, c * 1.6 + 0.05)));
+    tint.setXYZW(0, ...rgb, 0);
     tint.needsUpdate = true;
+    this.glow.visible = rgb !== DARK;
+    this.bulb.material.color.setRGB(...rgb.map((c) => Math.min(1, c * 1.6 + 0.05)));
   }
 
-  // Står du foran en av portene?
-  near(head) { return this.goals.some((g) => Math.abs(head.x - g.x) < NEAR && Math.abs(head.z - this.z) < NEAR); }
+  near(head) { return Math.abs(head.x - this.goal.x) < NEAR && Math.abs(head.z - this.z) < NEAR; }
 
-  // key er sant når det er du som låser opp. Når alarmen går, slår alle opp av seg selv.
-  unlock(key = true) {
+  // I brillene holder du kortet selv og drar det gjennom sporet. Svarer ja når leseren har lest det. Uten hånd går det av seg selv, se unlock.
+  swipe(delta, hand) {
+    const { card, slot, game } = this;
+    card.visible = true;
+    card.position.copy(hand.position).addScaledVector(hand.direction, 0.1);
+    card.up.set(0, 1, 0);
+    card.lookAt(game.head);
+    this.tries = (this.tries ?? 0) + delta;
+    const { x, y } = card.position;
+    const inside = Math.hypot(x - slot.x, card.position.z - slot.z) < SWIPE.near && Math.abs(y - slot.y) < READER.high * 0.8;
+    if (!inside) this.from = null;
+    else {
+      card.rotation.set(0, Math.PI / 2, 0); // det legger seg inn i sporet
+      card.position.x = slot.x;
+      card.position.z = slot.z;
+      this.from ??= y;
+      const far = Math.abs(y - this.from);
+      if (Math.floor(far / 0.03) !== this.felt) { this.felt = Math.floor(far / 0.03); game.shudder(0.25, 20); }
+      if (far > SWIPE.long) return true;
+    }
+    return this.tries > SWIPE.waits;
+  }
+
+  hides() { if (!this.open) { this.card.visible = false; this.tries = 0; } }
+
+  // card er sant når det er du som låser opp, og swiped når du alt har dratt kortet. Når alarmen går, slår alle opp av seg selv.
+  unlock(card = true, swiped = false) {
     if (this.open) return;
     this.open = true;
-    this.time = key ? 0 : TURNS;
-    const { head, sound } = this.game;
-    const [at] = [...this.goals].sort((a, b) => Math.abs(a.x - head.x) - Math.abs(b.x - head.x));
-    if (!key) return;
-    for (const k of this.keys) k.visible = true;
-    sound.from('kjetting', [at.x, at.y, this.z], { level: 1, rate: 1.3, reach: 4 });
+    this.time = card ? (swiped ? SLIDES : 0) : TURNS;
+    this.card.visible = card && !swiped;
+    if (card) this.card.rotation.set(0, Math.PI / 2, 0);
   }
 
   // Svarer ja akkurat når det går an å gå gjennom. alarm er sant når alle lampene skal blinke rødt.
   update(delta, alarm) {
-    const far = Math.abs(this.game.head.z - this.z);
+    const { game } = this;
+    const far = Math.abs(game.head.z - this.z);
     this.group.visible = far < SEEN;
-    this.locks.visible = far < CLOSE && !(this.open && this.time >= TURNS);
+    this.reader.visible = far < CLOSE && !(this.open && this.time >= TURNS);
     // Litt over ett blink i sekundet.
     this.pulse = alarm ? this.pulse + delta : 0;
-    const state = alarm ? 1 + Math.floor(this.pulse * 2.4) % 2 : this.open ? 3 : 0;
+    const read = this.open && this.time >= SLIDES;
+    const state = alarm ? 1 + Math.floor(this.pulse * 2.4) % 2 : this.open || !this.live ? 3 : 0;
     if (state !== this.shown) { this.shown = state; this.paint([LOCKED, ALARM, ALARM.map((c) => c * 0.12), DARK][state]); }
+    this.lines.color.set(read ? '#5cff8a' : this.live ? this.colour : '#14191b');
     if (!this.open || this.time > TURNS + SWINGS) return false;
     const before = this.time;
     this.time += delta;
-    for (const key of this.keys) {
-      key.position.z = this.z + 0.12 + 0.2 + OUTER * (1 - THREE.MathUtils.smoothstep(this.time, 0, IN));
-      key.rotation.y = THREE.MathUtils.smoothstep(this.time, IN, TURNS - 0.1) * Math.PI / 2;
-      key.visible = key.visible && this.time < TURNS;
-    }
-    if (before <= TURNS && this.time > TURNS) for (const g of this.goals) this.game.sound.from('porttung', [g.x, g.y, this.z], { level: 0.9, rate: 1.5, reach: 5 });
+    if (this.time < TURNS) this.card.position.copy(this.slot).setY(this.slot.y + 0.17 - 0.34 * THREE.MathUtils.smoothstep(this.time, 0.08, SLIDES));
+    else this.card.visible = false;
+    if (before < SLIDES && this.time >= SLIDES || before === SLIDES) { game.sound.from('ping', this.slot.toArray(), { level: 0.9, rate: 1.5, reach: 5 }); game.shudder(0.7, 120); }
+    if (before <= TURNS && this.time > TURNS) game.sound.from('porttung', [this.goal.x, this.goal.y, this.z], { level: 0.9, rate: 1.5, reach: 5 });
     const t = THREE.MathUtils.smoothstep(this.time, TURNS, TURNS + SWINGS);
     this.swing(t);
     this.show(t);
@@ -136,4 +184,27 @@ export class Gates {
     this.free = true;
     return true;
   }
+}
+
+// Én mur med to porter. line er { z, gaps, high }, live er hvilken av dem som har strøm, og n er nummeret på muren.
+export class Gates {
+  constructor(game, group, iron, ground, line, { live, n }) {
+    this.z = line.z;
+    this.doors = line.gaps.map((gap, i) => new Gate(game, group, iron, ground, line, gap, { live: i === live, colour: COLOURS[n] }));
+    this.live = this.doors[live];
+    this.goals = [this.live.goal];
+  }
+
+  get walls() { return this.doors.map((d) => d.wall); }
+
+  get open() { return this.live.open; }
+
+  // Den døde porten, hvis det er den du står ved.
+  dead(head) { return this.doors.find((d) => !d.live && !d.open && d.near(head)); }
+
+  // Med kort går bare porten med strøm opp. Uten går begge.
+  unlock(card = true, swiped = false) { if (card) this.live.unlock(true, swiped); else for (const d of this.doors) d.unlock(false); }
+
+  // Svarer med murene som nettopp ble åpne.
+  update(delta, alarm) { return this.doors.filter((d) => d.update(delta, alarm)).map((d) => d.wall); }
 }

@@ -64,7 +64,7 @@ import { bowMesh } from '../monstre/bue.js';
 import { memoryCard } from '../monstre/armband.js';
 import { SKILLS } from '../monstre/evner.js';
 import { BAD, DIM, ON, blank, cells, ghost, heart, piece, plasma, write } from './teknikk.js';
-import { bigKey } from './porter.js';
+import { COLOURS, keyCard } from './porter.js';
 import { clock } from './smaatt.js';
 
 const PIECES = 4;
@@ -521,8 +521,8 @@ export class Quest {
   }
 
   addItem(kind, position, id) {
-    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#38b8ff', liv: '#ff2438', perle: '#e6f2ff', celle: '#ffa436', nokkel: '#ffc04a' }[kind] ?? GREEN;
-    const material = kind === 'nokkel' ? look.prop(colour, { glow: 0.22, light: [1, 0.9, 0.7], shine: 0.9 }) : look.prop(colour, { glow: 0.55 });
+    const colour = { evne: '#58b8ff', sverddel: '#7fd8ff', blaster: '#38b8ff', liv: '#ff2438', perle: '#e6f2ff', celle: '#ffa436', nokkel: COLOURS[id] }[kind] ?? GREEN;
+    const material = look.prop(colour, { glow: 0.55 });
     const mesh = new THREE.Group();
     const old = kind === 'nugget' && hasNugget(id); // den fant du en annen gang
     if (kind === 'kassett') mesh.add(cartridge());
@@ -553,8 +553,8 @@ export class Quest {
       mesh.add(pearlShell());
       mesh.scale.setScalar(2.2); // stor nok til at du ser den før du tar den
     } else if (kind === 'nokkel') {
-      mesh.add(bigKey(material));
-      mesh.scale.setScalar(1.3);
+      mesh.add(keyCard(colour)); // nøkkelkortet på øya
+      mesh.scale.setScalar(1.7);
     } else if (kind === 'liv') {
       mesh.add(piece('teknikk', 'ampulle', { light: [0.5, 0.52, 0.52] }), new THREE.Mesh(heartShape(0.024), material));
       mesh.scale.setScalar(2);
@@ -563,8 +563,8 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], nokkel: [1, 0.6, 0.14], nugget: [0.4, 0.27, 0.06], kassett: [0.9, 0.55, 0.12], gullnott: [1, 0.68, 0.14] }[kind] ?? [0.2, 1, 0.4];
-    // Nøklene lyser sterkest, for de ligger ute i mørket.
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], nokkel: new THREE.Color(colour).toArray(), nugget: [0.4, 0.27, 0.06], kassett: [0.9, 0.55, 0.12], gullnott: [1, 0.68, 0.14] }[kind] ?? [0.2, 1, 0.4];
+    // Nøkkelkortene lyser sterkest, for de ligger ute i mørket.
     const glows = kind === 'nokkel' ? [[4.6, 1.6], [1.3, 1.1]] : [[2.6, 2]];
     const halo = look.billboards(glows.map(([wide, much]) => ({ place: [position.x, position.y, position.z, 0], size: [wide, wide], tint: [...rgb.map((c) => c * much), 0] })), look.halo());
     this.group.add(mesh, halo);
