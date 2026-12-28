@@ -251,6 +251,7 @@ export class HuntGame extends FightGame {
     this.queue.length = 0;
     this.arena = bane.things.some((t) => t.type === 'sverd');
     this.sword.open(bane);
+    if (this.arena) this.readyBazooka(); // den kastes ned midt i kampen, og da skal den ikke bygges først
     const light = this.world.light ?? new Light(bane); // det samme lyset som i rommet, også ildfatene i arenaen
     const make = (more) => new Monster(files, light, bane, this.sound.master, this.context, { ...more, moves: this.moves, gentle: bane.gentle ?? GENTLE[bane.key], fierce: this.fierce });
     this.crowd.reset();
