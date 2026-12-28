@@ -11,7 +11,9 @@ const BENT = 1.25;            // så langt fram kan kroppen bøye seg når du hu
 const SMALLEST = 0.6;        // og så mye kryper den sammen først
 const STRIDE = { Gå: 2.0, Løp: 3.6 }; // farten bevegelsene er laget for
 
-const HANGS = 0.75;           // så mye av hellingen på tauet kroppen følger når du svinger
+const SWAYS = 0.5;            // og så mye den slenger etter i tillegg
+const SHRUG = [0.22, 0.16];   // så mye vris og heises skulderen som bærer, i radianer
+const HANGS = 0.45;           // så mye av hellingen på tauet kroppen følger når du svinger
 const SLIM = 0.068;           // tykkere enn dette får ikke armene være når du ser dem selv, i meter fra midten. Ellers dekker de synet
 
 const homes = new WeakMap(); // hvordan beina står i ro. Filen deles, så dette leses bare én gang
@@ -48,7 +50,7 @@ export function bendArm(bones, side, hand, facing, big = 1, lean = false) {
   let l2 = b.distanceTo(palm.getWorldPosition(c));
   const dir = c.copy(hand.position).sub(shoulder);
   // Når ikke armen fram, blir den lengre. Da er hånden alltid der kontrolleren er.
-  const more = THREE.MathUtils.clamp(dir.length() / (l1 + l2 - 0.01), 1, LONGEST);
+  const more = THREE.MathUtils.clamp((dir.length() * (hand.slack ?? 1)) / (l1 + l2 - 0.01), 1, LONGEST);
   if (more > 1) {
     if (lean) { lower.position.multiplyScalar(more); palm.position.multiplyScalar(more); upper.updateWorldMatrix(false, true); }
     else upper.scale.setScalar(big * more);
@@ -248,7 +250,7 @@ export class PlayerBody {
     this.turn = null;
     this.last = null;
     this.speed = 0;
-    this.bent = 0;
+    this.bent = this.bears = this.kick = this.tuck = 0;
     this.small = 1;
   }
 
@@ -292,8 +294,15 @@ export class PlayerBody {
     this.root.rotation.set(this.bent, this.turn, 0, 'YXZ');
     // Kroppen henger under hodet.
     this.trail ??= new THREE.Vector3();
-    this.trail.lerp(hang ? e.set(hang.x, 0, hang.z).multiplyScalar(HANGS) : e.set(0, 0, 0), 1 - Math.exp(-5 * delta));
+    this.trail.lerp(hang ? e.set(hang.up.x, 0, hang.up.z).multiplyScalar(HANGS).addScaledVector(hang.sway, -SWAYS) : e.set(0, 0, 0), 1 - Math.exp(-(hang ? 9 : 5) * delta));
     if (this.trail.lengthSq() > 1e-5) this.root.quaternion.premultiply(q.setFromUnitVectors(up, e.copy(this.trail).setY(1).normalize()));
+    // Skulderen som bærer, trekkes opp og fram, og beina slenger etter.
+    const ease = 1 - Math.exp(-7 * delta);
+    const bears = hang ? (hang.side === 'R' ? 1 : -1) : 0;
+    this.bears += (bears - this.bears) * ease;
+    this.kick += ((hang ? hang.sway.x * Math.sin(this.turn) + hang.sway.z * Math.cos(this.turn) : 0) - this.kick) * (1 - Math.exp(-14 * delta));
+    this.tuck += ((hang ? 0.25 + 0.5 * hang.loose : 0) - this.tuck) * ease;
+    if (Math.abs(this.bears) > 1e-3) this.root.quaternion.multiply(q.setFromAxisAngle(e.set(0, 1, 0), SHRUG[0] * this.bears)).multiply(q.setFromAxisAngle(e.set(0, 0, 1), SHRUG[1] * this.bears));
     this.root.position.set(0, -this.height * this.small, -back).applyQuaternion(this.root.quaternion).add(head);
 
     if (inVR || swimming || this.speed < 0.25) this.figure.play('Stå');
@@ -335,11 +344,11 @@ export class PlayerBody {
     for (const [side, half] of [['L', 0], ['R', Math.PI]]) {
       const w = this.step + half;
       const { [`Lår${side}`]: thigh, [`Legg${side}`]: shin, [`Fot${side}`]: foot } = this.figure.bones;
-      for (const [bone, angle] of [[thigh, 0.42 * Math.sin(w)], [shin, 0.5 * Math.max(0, Math.cos(w))], [foot, -0.3 * Math.max(0, Math.cos(w))]]) {
+      for (const [bone, angle, more] of [[thigh, 0.42 * Math.sin(w), 2.2 * this.kick + this.tuck * (half ? 0.9 : 0.3)], [shin, 0.5 * Math.max(0, Math.cos(w)), this.tuck * (half ? -1.2 : -0.7)], [foot, -0.3 * Math.max(0, Math.cos(w)), 0]]) {
         if (!bone) continue;
         if (!homes.has(bone)) homes.set(bone, bone.quaternion.clone());
         const home = homes.get(bone);
-        bone.quaternion.copy(home).multiply(q.setFromAxisAngle(e.set(1, 0, 0), angle * much));
+        bone.quaternion.copy(home).multiply(q.setFromAxisAngle(e.set(1, 0, 0), angle * much + more));
       }
     }
   }

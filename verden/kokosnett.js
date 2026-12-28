@@ -38,7 +38,7 @@ export class CoconutNet extends Fellowship {
     if (d.a === 'traff') { const t = range.targets.find((o) => o.id === d.n); this.gone.add(d.n); if (t?.state === 'inn') range.struck(t); }
     if (d.a === 'gong' && this.leads) range.strike();
     if (seat !== this.boss) return;
-    if (d.a === 'begynn' && range.state !== 'teller') range.start();
+    if (d.a === 'begynn' && range.state !== 'teller') range.start(number(d.w, 0, 9));
     if (d.a === 'ferdig' && ['runde', 'teller'].includes(range.state)) range.finish();
     if (d.a === 'stand') this.stands(d);
   }
@@ -48,7 +48,7 @@ export class CoconutNet extends Fellowship {
     if (!STATES.includes(d.s)) return;
     if (d.s === 'runde' || d.s === 'teller') {
       // Du kom midt i runden.
-      if (!['runde', 'teller'].includes(range.state)) { range.start(); range.state = d.s; }
+      if (!['runde', 'teller'].includes(range.state)) { range.start(number(d.w, 0, 9)); range.state = d.s; }
       if (d.s === 'runde' && range.state === 'teller') range.state = 'runde';
       const time = number(d.t, 0, 999);
       if (Math.abs(range.time - time) > 0.4) range.time = time;
@@ -66,7 +66,7 @@ export class CoconutNet extends Fellowship {
   // Dette skjedde her.
   threw(from, speed) { if (this.company) this.tell('kast', { f: from.toArray().map(short), v: speed.toArray().map(short) }); }
   hit(t) { this.gone.add(t.id); if (this.company) { this.tell('traff', { n: t.id }); this.beat = 0; } }
-  begins() { this.gone.clear(); if (this.leads && this.company) { this.tell('begynn'); this.stated = 0; } }
+  begins() { this.gone.clear(); if (this.leads && this.company) { this.tell('begynn', { w: short(this.range.wait) }); this.stated = 0; } }
   ends() { if (this.leads && this.company) this.tell('ferdig'); }
 
   // Blinken har et nummer som er likt hos alle.
@@ -75,7 +75,7 @@ export class CoconutNet extends Fellowship {
   lead(delta) {
     if ((this.stated -= delta) > 0) return;
     this.stated = STATE;
-    const { state, time, targets } = this.range;
-    this.tell('stand', { s: state, t: short(time), l: targets.filter((t) => t.state === 'inn').map((t) => t.row) });
+    const { state, wait, time, targets } = this.range;
+    this.tell('stand', { s: state, w: short(wait ?? 0), t: short(time), l: targets.filter((t) => t.state === 'inn').map((t) => t.row) });
   }
 }

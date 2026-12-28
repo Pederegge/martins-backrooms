@@ -44,6 +44,8 @@ export const KINDS = {
   // Sword-Saw, etter tegningen til Martin: høy og tynn, med ei motorsag på hver arm. Det spurter mot deg med sagene i vilden sky. chains er motorsagene.
   // wet er hvor blank huden er, og dried hvor tørt og mørkt blodet på den er, der 1 er som de andre.
   sagmann: { hold: [0.36, 0.36, 0.45], health: 2, size: 1.04, pitch: 0.95, upright: true, chains: true, wet: 0.2, dried: 0.3, tricks: ['sagmann', 'sagmann', 'saghugg'], choices: { walk: 1.3, chase: 2.6, sight: 20, hearing: 8, reach: 1.1 } },
+  // Vakten med spyd, den samme som går på øya og holder Bo i arenaen. Den går på to bein og har egne bevegelser.
+  vakt: { health: 2, moves: ['vakt', 'vaktstorm'], size: 1, pitch: 0.85, upright: true, wet: 0.12, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.4, chase: 1.8, sight: 20, reach: 1.0 } },
   kjempe: { health: 4, moves: ['kjempe', 'kjempesveip'], size: 1.75, head: 0.8, skull: [1.1, 0.8, 1], jaw: [1.2, 1.08, 1.2], pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
 };
 const PLAIN = [1, 1, 1];

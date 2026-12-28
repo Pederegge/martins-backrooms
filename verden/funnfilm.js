@@ -26,7 +26,7 @@ function walks(f, delta, t, from, to) {
 
 const SHOTS = [
   // En vanlig gang. Du går rett gjennom veggen i enden.
-  { long: 5, still: true, go(f) {
+  { long: 5.6, still: true, go(f) {
     f.stand(WALL + 5.6, LANE + 0.4, { x: WALL, z: LANE }, 0.02);
     f.raise(0.8);
     f.me = f.hero({ x: WALL + 2.8, z: LANE, heading: -Math.PI / 2 });
@@ -35,7 +35,8 @@ const SHOTS = [
     glide(f, V(-1, 0, 0), delta, 0.06);
     walks(f, delta, (t - 1.3) / 2.6, [WALL + 2.8, LANE], [WALL - 1.2, LANE]);
     if (f.at(2.6)) f.hear('loft', { x: WALL, z: LANE }, 1, 6);
-    if (f.at(0.5)) f.think('Some walls\nare not real.', 2.6);
+    if (f.at(0.7)) f.think('The story\nis updated!', 2);
+    if (f.at(2.9)) f.think('Some walls\nare not real.', 2.5);
   } },
   // Bak den: den hvite portalen.
   { long: 5, still: true, go(f) {
@@ -84,14 +85,14 @@ const SHOTS = [
     glide(f, V(-1, 0, 0), delta, 0.05);
     if (f.at(0.8)) f.think('The book counts\nall you find.', 2.8);
   } },
-  // Hele rommet, og deg midt i det. Uten et ord.
-  { long: 4.2, go(f) {
+  // Hele rommet, og deg midt i det. Alt er åpent når historien er fullført, se laaser.js.
+  { long: 4.8, go(f) {
     f.stand(17.2, 14.6, { x: 17, z: 5 }, 0.03);
     f.raise(0.95);
     f.me = f.hero({ x: 17.1, z: 11.4, heading: Math.PI });
   }, play(f, t, delta) {
     f.tones = {};
-    if (f.at(0.6)) f.tone.brass(0.8);
+    if (f.at(0.6)) { f.tone.brass(0.8); f.think('All games and the\njungle top are open.', 3.8); }
     if (f.me) { f.me.to = V(17 + 3 * Math.sin(t * 0.9), 1.9, 5); f.me.pose(delta, { high: 0.012 * Math.sin(2 * t), mood: 'brave' }); }
   } },
 ];

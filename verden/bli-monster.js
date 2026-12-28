@@ -16,7 +16,7 @@ import { CATCH } from './lett.js';
 import { ASIDE, MonsterNet, Puppet, figureOf, seenAs } from './monsternett.js';
 import { Badge, COLOURS, MonsterBoard } from './monstertavle.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
-import { chosenBeast, hintOf, met, wishFor } from './figurer.js';
+import { beasts, chosenBeast, hintOf, met, wishFor } from './figurer.js';
 import { staff } from './familie.js';
 import * as ladder from './monsterrekke.js';
 import { nameOf } from './slagene.js';
@@ -128,7 +128,11 @@ export class BeTheMonster {
     this.tint = look.shared.uGrade.value;
   }
 
-  get hello() { return 'Pick your monster.\nThe others do too!'; }
+  get hello() { return 'Catch the apes.\nThen hide from them!'; }
+
+  // I den første runden er monsteret valgt ved portalen, og ingen skal velge en gang til.
+  get quick() { return this.hunt.round === 1 && this.hunt.match === 1; }
+  get wish() { return mayBe(chosenBeast()) ? chosenBeast() : beasts()[0].id; }
 
   // Det som skjer i reglene, vises her. Leder en venn, kommer det derfra.
   happens(what, data) { this[`on_${what.replace('-', '_')}`]?.(data); }
@@ -164,7 +168,7 @@ export class BeTheMonster {
     if (hunt.state === 'slutt') return ['Points', String(mine.score)];
     if (hunt.state === 'ferdig') return [`Round ${hunt.round}`, `${mine.score}`];
     const left = `${hunt.apes.length} left`;
-    if (hunt.state === 'velger') return ['Choose', String(Math.max(0, Math.ceil(hunt.wait)))];
+    if (hunt.state === 'velger') return [this.quick ? 'Get ready' : 'Choose', String(Math.max(0, Math.ceil(hunt.wait)))];
     if (hunt.state === 'gjemmer') return [this.beast ? 'They hide' : 'Hide!', String(Math.max(0, Math.ceil(hunt.wait)))];
     const what = this.beast ? 'Hunt' : this.seekers.some((s) => s.smelled && s.smelled === this.nook) ? 'Move!' : this.seekers.some((s) => s.search?.own) ? 'Freeze!' : this.unseen ? 'Hidden' : 'Hide!';
     return [what, clock(Math.ceil(hunt.clock)), left, String(mine.score)];
@@ -240,12 +244,12 @@ export class BeTheMonster {
   }
 
   on_velger({ round }) {
-    const { game, hunt, pack, board, mine } = this;
-    board.show(true);
+    const { game, pack, board, mine } = this;
+    board.show(!this.quick);
     if (Math.hypot(game.head.x - board.at.x, game.head.z - board.at.z) > 2) game.place(this.start); // var du løpt ut, ville porten stengt deg ute fra tavla
     this.gate.set(true);
     game.relock(new Set());
-    if (mayBe(chosenBeast()) && !mine.kind) this.press('velg', chosenBeast()); // det du valgte i garderoben
+    if (!mine.kind) this.press('velg', this.wish);
     if (this.net.leads) pack.gather();
     game.cold = true;
     if (round > 1) game.sound.once('ping');
@@ -265,6 +269,7 @@ export class BeTheMonster {
   on_gjemmer() {
     const { game, hunt, mine, pack, board } = this;
     board.show(false);
+    if (this.quick && !this.net.leads && mine.kind !== this.wish) this.net.tell('velg', { k: this.wish }, this.net.boss); // kom du etter at valget var over
     ladder.begin();
     this.how.clear();
     // Figurene hentes mens de andre gjemmer seg.

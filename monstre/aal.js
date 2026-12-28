@@ -274,8 +274,11 @@ export class Eel {
     this.lay();
   }
 
-  // Du har alle perlene. Nå slipper den deg ikke før du er gjennom porten.
-  hound() { this.last = true; this.hurt(3); }
+  // Du har alle perlene. Den er rett bak deg, og slipper deg ikke før du er gjennom porten.
+  chase(head, look) {
+    this.last = true;
+    this.loose(head, { x: -look.x, z: -look.z });
+  }
 
   // Du tok en perle til. Den vet hvor du er, og kommer.
   recall() {

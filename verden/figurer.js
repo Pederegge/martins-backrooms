@@ -121,6 +121,9 @@ export const chosen = () => (read().bad ? mine.beast : chosenPal() ?? homeApe())
 // Monsteret du valgte sist, også når du er en ape nå. Be the monster begynner med det.
 export const chosenBeast = () => read().beast;
 
+// Monstrene du kan begynne Be the monster med.
+export const beasts = () => FIGURES.filter((f) => f.side === 'bad' && met(f.id));
+
 // Monsteret du vil begynne med neste gang, uten at du blir det nå.
 export function wishFor(id) {
   if (figureOf(id)?.side !== 'bad' || read().beast === id) return;
