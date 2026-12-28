@@ -295,7 +295,7 @@ export class Tally {
     const swell = 1 + 0.2 * Math.max(0, 1 - Math.abs(time - this.pours - POUR) * 4);
     this.words((sum.total - sum.points + over).toLocaleString('en'), 936, 658, 96 * swell, GOLD, 'right', 420);
     const place = sum.mode ? { x: 60, y: 826, wide: W - 120, size: 58 } : { x: 60, y: 772, wide: W - 120, size: 36 };
-    if (climb(pen, sum, t, place) && sum.mode) this.words('LEVEL UP!', W / 2, 914, 44, LEAF, 'center');
+    if (climb(pen, sum, t, place) && sum.mode) this.words('NEW RANK!', W / 2, 914, 44, LEAF, 'center');
   }
 
   // Hele historien som en sti. Apen din står på den banen du er kommet til.
