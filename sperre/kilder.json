@@ -200,6 +200,15 @@
     }
   },
   {
+    "navn": "Nattlydene på gressbanen",
+    "kilde": "Freesound 864872 (ugle), 500646 (ulv) og 634005 (rev), klippet",
+    "lisens": "CC0",
+    "bevis": "Sidene hos Freesound sett 28.12.2026",
+    "filer": {
+      "verden/lyd": "natt-ugle.mp3 natt-ulv.mp3 natt-rev.mp3"
+    }
+  },
+  {
     "navn": "Bildene våre",
     "kilde": "Tegnet eller regnet ut med skript, eller tatt av vårt eget spill",
     "lisens": "vår egen",

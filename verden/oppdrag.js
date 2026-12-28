@@ -28,6 +28,7 @@ import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
 import { FarCalls } from './aperop.js';
 import { Chase } from './jaktkiki.js';
+import { NightBeasts } from './nattdyr.js';
 import { Help } from './hjelp.js';
 import { FirstCard } from './forstekort.js';
 import { firstTime } from './forklart.js';
@@ -189,7 +190,8 @@ export class Quest {
     this.friends = null;
     this.dusk?.dispose();
     this.patrol?.dispose();
-    this.dusk = this.patrol = null;
+    this.beasts?.dispose();
+    this.dusk = this.patrol = this.beasts = null;
     this.unease?.dispose();
     this.unease = null;
     this.way?.dispose();
@@ -293,6 +295,7 @@ export class Quest {
     this.way = this.lobby && this.table && !this.key && !this.carried.size && !this.placed.size ? new StartWay(this) : null;
     this.smash = this.table && bane.key === 'martins-kart' ? new LampSmash(this) : null; // kokosnøtter og lamper
     this.patrol = bane.key === 'romskip' ? new ShipGuards(this) : null; // vaktene som er etter dere
+    this.beasts = bane.key === 'bum' ? new NightBeasts(this) : null; // ulver når det er mørkt
     this.group.add(this.panel);
     if (this.visit?.key === bane.key) this.stage ??= this.visit.stage; // så langt var du før bonusverdenen
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
@@ -955,6 +958,7 @@ export class Quest {
     this.wonders?.update(delta);
     this.smash?.update(delta);
     this.patrol?.update(delta);
+    this.beasts?.update(delta);
     if (this.needs) game.world.showWay(!this.missing); // Mango viser veien langs gulvet, og romjageren har en søyle av lys
     if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();
