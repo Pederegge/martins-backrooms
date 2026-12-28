@@ -2,12 +2,11 @@
 // Øverst står alle som er med, og under dem monstrene. Mellom omgangene viser den hvem som vant.
 // Det du trykker på, går ut som onPress('velg', slag) eller onPress('klar'). Skjermen bestemmer ingenting selv.
 import * as THREE from 'three';
-import * as look from './flater.js';
-import { joined } from './laasting.js';
+import { METAL, bar, lights } from './lysramme.js';
 import { met, onChange, paint } from './figurer.js';
 import { ORDER, goal, unlocked } from './monsterrekke.js';
 import { nameOf } from './slagene.js';
-import { BAD, DIM, ON, blank, write } from './teknikk.js';
+import { ICE, LEAF, PALE, RED, SOFT, SUN, backdrop, button, chip, headline, mounted, panel, write } from './tavlestil.js';
 
 const [W, H] = [1200, 880];           // punkter
 const [WIDE, HIGH] = [1.23, 0.9];      // meter
@@ -17,15 +16,9 @@ const GOAL = { y: 702, h: 62 };        // stripen med det neste monsteret
 const READY = { x: 340, y: 772, w: 520, h: 84 };
 const [TOUCH, BACK] = [0.045, 0.1];   // så nær må fingeren være for å trykke, og så langt vekk før den kan trykke igjen
 const RISES = 0.5;                    // sekunder den bruker på å komme opp og forsvinne
-const GOLD = '#ffd84a';
+const EMBER = '#ff9a4a';                // fargen på lyset i tavla
+const CLOCK = 104;                     // bredden på klokka i hjørnet, i punkter
 export const COLOURS = ['#ffd84a', '#5fd0ff', '#ff8a5c', '#8dff7a', '#ff7fd0', '#c9a2ff'];
-
-function round(pen, x, y, w, h, r, fill, stroke = null, line = 4) {
-  pen.beginPath();
-  pen.roundRect(x, y, w, h, r);
-  if (fill) { pen.fillStyle = fill; pen.fill(); }
-  if (stroke) { pen.strokeStyle = stroke; pen.lineWidth = line; pen.stroke(); }
-}
 
 const canvasOf = (w, h) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -38,22 +31,21 @@ const canvasOf = (w, h) => {
 export class MonsterBoard {
   constructor(game, group, { x, z }, onPress) {
     Object.assign(this, { game, onPress, fresh: null, up: 0, want: 0, ready: {}, stamp: '', at: { x, z }, time: 0 });
+    const { root, map, pen } = mounted([WIDE, HIGH], [W, H], EMBER);
+    root.position.z = 0.03;
+    root.children[0].material.uniforms.uTint.value.multiplyScalar(0.3); // rommet er lyst, og fullt skjær ble hvitt
     this.root = new THREE.Group();
     this.root.position.set(x, 1.3, z);
-    [this.map, this.pen] = canvasOf(W, H);
+    Object.assign(this, { map, pen });
     [this.clockMap, this.clockPen] = canvasOf(128, 128);
-    const glass = new THREE.MeshBasicMaterial({ map: this.map });
-    this.face = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, HIGH), glass);
-    this.face.position.z = 0.03;
-    this.count = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.085), new THREE.MeshBasicMaterial({ map: this.clockMap }));
-    this.count.position.set(WIDE / 2 - 0.075, HIGH / 2 - 0.045, 0.034);
+    const clock = (CLOCK / W) * WIDE;
+    this.count = new THREE.Mesh(new THREE.PlaneGeometry(clock, clock), new THREE.MeshBasicMaterial({ map: this.clockMap, transparent: true }));
+    this.count.position.set(WIDE / 2 - clock / 2 - 0.016, HIGH / 2 - clock / 2 + 0.008, 0.034);
     // Ringen rundt det du er i ferd med å trykke på.
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.47, 0.5, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
     this.ring.position.z = 0.036;
-    const steel = this.steel = look.prop('#3a3f42', { light: [0.4, 0.36, 0.28], shine: 1.1 });
-    const bar = (w, h, d, px, py, pz = 0) => new THREE.BoxGeometry(w, h, d).translate(px, py, pz);
-    const legs = [-1, 1].flatMap((m) => [bar(0.05, 1.5, 0.05, m * (WIDE / 2 - 0.18), -0.9, -0.03), bar(0.09, 0.03, 0.5, m * (WIDE / 2 - 0.18), -1.285)]);
-    this.root.add(this.face, this.count, this.ring, new THREE.Mesh(joined([bar(WIDE + 0.08, HIGH + 0.08, 0.05, 0, 0), ...legs]), steel));
+    const legs = [-1, 1].flatMap((m) => [bar(0.05, 1.5, 0.05, m * (WIDE / 2 - 0.18), -0.9, -0.03, METAL), bar(0.09, 0.03, 0.5, m * (WIDE / 2 - 0.18), -1.285, 0, METAL), bar(0.012, 0.6, 0.01, m * (WIDE / 2 - 0.18), -0.85, 0, EMBER)]);
+    this.root.add(root, this.count, this.ring, lights(legs));
     this.root.visible = false;
     group.add(this.root);
     this.click = (e) => { if (e.button !== 0) return; this.clicked = true; this.from = !game.inVR && e.isTrusted && !document.pointerLockElement ? e : null; }; // er musa fri, gjelder stedet den er
@@ -156,9 +148,13 @@ export class MonsterBoard {
 
   tick(n) {
     const { clockPen: pen } = this;
-    pen.fillStyle = '#030605';
-    pen.fillRect(0, 0, 128, 128);
-    write(pen, String(n), 64, 68, 84, n < 5 ? BAD : ON, { align: 'center', weight: 800 });
+    pen.clearRect(0, 0, 128, 128);
+    pen.beginPath();
+    pen.arc(64, 64, 56, 0, 7);
+    Object.assign(pen, { fillStyle: 'rgba(4, 10, 16, .85)', strokeStyle: n < 5 ? RED : ICE, lineWidth: 7 });
+    pen.fill();
+    pen.stroke();
+    write(pen, String(n), 64, 68, 66, n < 5 ? RED : PALE, { align: 'center', weight: 900 });
     this.clockMap.needsUpdate = true;
   }
 
@@ -169,7 +165,7 @@ export class MonsterBoard {
     if (stamp === this.stamp) return;
     this.stamp = stamp;
     const { pen } = this;
-    blank(pen, W, H, '255, 150, 110');
+    backdrop(pen, W, H, EMBER);
     if (this.mode === 'slutt') this.winners(hunt.table, me, all); else this.choices(hunt, me, all);
     this.map.needsUpdate = true;
   }
@@ -178,17 +174,17 @@ export class MonsterBoard {
     const { pen } = this;
     const mine = hunt.get(me);
     const [who] = hunt.monsters.filter((p) => p !== mine);
-    const [title, colour] = mine?.monster ? [who ? `YOU AND ${who.name.toUpperCase()} ARE MONSTERS` : 'YOU ARE THE MONSTER', BAD] : [hunt.monsters.length > 1 ? `HIDE FROM ${hunt.monsters.map((p) => p.name.toUpperCase()).join(' AND ')}` : `HIDE FROM ${who?.name.toUpperCase()}`, ON];
-    write(pen, title, EDGE, 46, 48, colour, { weight: 800, room: W - 2 * EDGE });
+    const [title, colour] = mine?.monster ? [who ? `YOU AND ${who.name.toUpperCase()} ARE MONSTERS` : 'YOU ARE THE MONSTER', EMBER] : [hunt.monsters.length > 1 ? `HIDE FROM ${hunt.monsters.map((p) => p.name.toUpperCase()).join(' AND ')}` : `HIDE FROM ${who?.name.toUpperCase()}`, LEAF];
+    headline(pen, title, EDGE, 48, 58, colour, { align: 'left', room: W - 2 * EDGE - CLOCK });
     const wide = (W - 2 * EDGE) / Math.max(6, all.length);
     all.forEach((p, i) => {
       const [x, y, w, h] = [EDGE + i * wide + 5, 88, wide - 10, 232];
       const colour = COLOURS[i % COLOURS.length];
-      round(pen, x, y, w, h, 14, p.monster ? '#33100a' : '#0a1c14', p.id === me ? '#ffffff' : p.ready ? colour : '#26312c', p.id === me ? 6 : 4);
+      panel(pen, x, y, w, h, { tone: p.id === me ? PALE : p.monster ? EMBER : p.ready ? colour : ICE, lit: p.id === me || p.monster || p.ready, edge: p.id === me ? 6 : p.monster || p.ready ? 4 : 2 });
       write(pen, p.name.toUpperCase(), x + w / 2, y + 24, 28, colour, { align: 'center', weight: 800, room: w - 14 });
       if (p.kind) paint(pen, p.kind, x + w / 2 - 66, y + 42, 132, { open: true });
-      else write(pen, '?', x + w / 2, y + 108, 90, '#3d4a44', { align: 'center', weight: 800 });
-      write(pen, p.monster ? 'MONSTER' : 'HIDES', x + w / 2, y + 206, 27, p.monster ? BAD : ON, { align: 'center', weight: 800 });
+      else write(pen, '?', x + w / 2, y + 108, 90, SOFT, { align: 'center', weight: 800 });
+      chip(pen, p.monster ? 'MONSTER' : 'HIDES', x + w / 2, y + 204, 23, p.monster ? EMBER : LEAF, { room: w - 16 });
       if (p.ready) this.check(x + w - 30, y + 58, colour);
     });
     const next = goal();
@@ -197,20 +193,26 @@ export class MonsterBoard {
       const who = all.filter((p) => p.kind === kind);
       const own = mine?.kind === kind;
       const wanted = next?.kind === kind || next?.as === kind; // det neste, og det du må være for å få det
-      round(pen, x, y, s, s, 12, own ? '#3a3414' : next?.kind === kind ? '#8a7434' : '#101614', own ? '#ffffff' : who.length ? COLOURS[all.indexOf(who[0]) % COLOURS.length] : wanted ? GOLD : '#26302c', own ? 6 : who.length || wanted ? 5 : 3);
+      const lit = own || who.length > 0 || wanted;
+      panel(pen, x, y, s, s, { tone: own ? PALE : who.length ? COLOURS[all.indexOf(who[0]) % COLOURS.length] : wanted ? SUN : ICE, lit, round: 14, edge: own ? 6 : lit ? 5 : 2 });
       paint(pen, kind, x + 5, y + 5, s - 10, { open: met(kind) });
       if (next?.kind === kind || this.fresh === kind) this.tag(this.fresh === kind ? 'NEW' : 'NEXT', x + s / 2, y + 14);
       who.forEach((p, n) => { pen.beginPath(); pen.fillStyle = COLOURS[all.indexOf(p) % COLOURS.length]; pen.arc(x + 16 + n * 24, y + s - 16, 10, 0, 7); pen.fill(); });
     });
     this.next(next);
-    const can = mine?.kind && !mine.ready;
-    round(pen, READY.x, READY.y, READY.w, READY.h, 18, can ? '#1d6b41' : '#141a18', can ? ON : DIM, 5);
-    write(pen, mine?.ready ? 'WAITING FOR THE OTHERS' : mine?.kind ? 'READY!' : 'PICK ONE', W / 2, READY.y + READY.h / 2 + 2, mine?.ready ? 34 : 46, can ? '#ffffff' : '#7d8a84', { align: 'center', weight: 800 });
+    const { x, y, w, h } = READY;
+    if (mine?.kind && !mine.ready) { button(pen, 'READY!', x, y, w, h, { mark: false }); return; }
+    panel(pen, x, y, w, h, { round: h * 0.28 });
+    write(pen, mine?.ready ? 'WAITING FOR THE OTHERS' : 'PICK ONE', W / 2, y + h / 2 + 2, mine?.ready ? 36 : 44, SOFT, { align: 'center', room: w - 40 });
   }
 
   tag(words, x, y) {
-    round(this.pen, x - 38, y - 13, 76, 26, 8, GOLD);
-    write(this.pen, words, x, y + 1, 20, '#1a1406', { align: 'center', weight: 800 });
+    const { pen } = this;
+    pen.beginPath();
+    pen.roundRect(x - 38, y - 13, 76, 26, 13);
+    pen.fillStyle = SUN;
+    pen.fill();
+    write(pen, words, x, y + 1, 20, '#1a1406', { align: 'center', weight: 800 });
   }
 
   // Stripen under monstrene: hvem som er den neste, hva som skal til, og hvor langt du er kommet.
@@ -218,30 +220,28 @@ export class MonsterBoard {
     const { pen } = this;
     const { y, h } = GOAL;
     const middle = y + h / 2 + 1;
-    round(pen, EDGE, y, W - 2 * EDGE, h, 14, '#17140a', GOLD, 3);
-    if (!goal) { write(pen, `ALL ${unlocked()} MONSTERS UNLOCKED!`, W / 2, middle, 34, GOLD, { align: 'center', weight: 800 }); return; }
-    round(pen, EDGE + 8, y + 5, h - 10, h - 10, 10, '#8a7434');
+    panel(pen, EDGE, y, W - 2 * EDGE, h, { tone: SUN, lit: true, edge: 3 });
+    if (!goal) { write(pen, `ALL ${unlocked()} MONSTERS UNLOCKED!`, W / 2, middle, 34, SUN, { align: 'center', weight: 800 }); return; }
     paint(pen, goal.kind, EDGE + 8, y + 5, h - 10, { open: false });
-    write(pen, goal.name, EDGE + 76, middle, 32, GOLD, { weight: 800, room: 240 });
-    write(pen, `${goal.words}${goal.as ? ` as ${nameOf(goal.as)}` : ''}`.toUpperCase(), EDGE + 332, middle, 28, '#ffffff', { weight: 700, room: 610 });
-    write(pen, `${goal.done}/${goal.need}`, W - EDGE - 20, middle, 40, GOLD, { align: 'right', weight: 800 });
+    write(pen, goal.name, EDGE + 76, middle, 32, SUN, { weight: 800, room: 240 });
+    write(pen, `${goal.words}${goal.as ? ` as ${nameOf(goal.as)}` : ''}`.toUpperCase(), EDGE + 332, middle, 28, PALE, { weight: 700, room: 610 });
+    write(pen, `${goal.done}/${goal.need}`, W - EDGE - 20, middle, 40, SUN, { align: 'right', weight: 800 });
   }
 
   winners(table, me, all) {
     const { pen } = this;
     const [first] = table;
-    write(pen, first.id === me ? 'YOU WIN!' : `${first.name.toUpperCase()} WINS!`, EDGE, 60, 64, '#ffd84a', { weight: 800, room: W - 2 * EDGE });
+    headline(pen, first.id === me ? 'YOU WIN!' : `${first.name.toUpperCase()} WINS!`, EDGE, 60, 80, first.id === me ? LEAF : SUN, { align: 'left', room: W - 2 * EDGE - CLOCK });
     table.forEach((p, i) => {
       const y = 116 + i * 106;
-      round(pen, EDGE, y, W - 2 * EDGE, 96, 14, p.id === me ? '#1b2f24' : '#0c1311', i ? '#26312c' : '#ffd84a', i ? 3 : 5);
-      write(pen, String(i + 1), EDGE + 44, y + 50, 48, i ? '#7d8a84' : '#ffd84a', { align: 'center', weight: 800 });
+      panel(pen, EDGE, y, W - 2 * EDGE, 96, { tone: p.id === me ? LEAF : i ? ICE : SUN, lit: p.id === me || !i, edge: i && p.id !== me ? 2 : 5 });
+      write(pen, String(i + 1), EDGE + 44, y + 50, 48, i ? SOFT : SUN, { align: 'center', weight: 800 });
       if (p.kind) paint(pen, p.kind, EDGE + 86, y + 3, 90, { open: true });
       write(pen, p.name.toUpperCase(), EDGE + 200, y + 50, 44, COLOURS[all.indexOf(p) % COLOURS.length], { weight: 800, room: 360 - EDGE });
-      write(pen, `${p.got} CAUGHT`, 760, y + 50, 32, '#a8b5ae', { align: 'right' });
-      write(pen, String(p.score), W - EDGE - 34, y + 50, 58, '#ffffff', { align: 'right', weight: 800 });
+      write(pen, `${p.got} CAUGHT`, 760, y + 50, 32, SOFT, { align: 'right' });
+      write(pen, String(p.score), W - EDGE - 34, y + 50, 58, PALE, { align: 'right', weight: 800 });
     });
-    round(pen, READY.x, READY.y, READY.w, READY.h, 18, '#1d6b41', ON, 5);
-    write(pen, 'PLAY AGAIN', W / 2, READY.y + READY.h / 2 + 2, 46, '#ffffff', { align: 'center', weight: 800 });
+    button(pen, 'PLAY AGAIN', READY.x, READY.y, READY.w, READY.h, { mark: false });
   }
 
   check(x, y, colour) {

@@ -329,7 +329,9 @@ export class Intro extends Film {
     if (this.over || this.game.waitsBehind()) return;
     this.over = true;
     localStorage.setItem(SEEN, '1');
-    if (!this.game.quest.discover(() => this.game.wake())) this.game.wake();
+    // Valgte du lobbyen i startmenyen, står du på gulvet med en gang. Ellers våkner du på bordet.
+    const then = () => (this.indoors ? this.game.up() : this.game.wake());
+    if (!this.game.quest.discover(then)) then();
   }
 
   // Ut i den store jungelen.
