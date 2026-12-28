@@ -7,20 +7,24 @@ import { APES, homeApe } from '../monstre/valgt.js';
 import { canvasTexture } from './kosmos.js';
 import { PLACES } from './lagret.js';
 import { ORDER as ALL } from './lett.js';
-import { clock } from './moduser.js';
+import { MODES, clock } from './moduser.js';
 import { NUGGETS, SECRETS } from './skjult.js';
 import { foundIn } from './nuggets.js';
 import { EXTRAS } from './satser.js';
+import { LISTS } from './toppliste.js';
+import { GOODS } from './varer.js';
 
 const [W, H] = [1024, 1024];
 const WIDE = 1.5;                       // meter
 const [AWAY, CLOSE] = [1.9, 1.3];       // så langt foran deg den henger i brillene, og på skjermen
 const [TURNED, SWING] = [0.7, 2.5];     // snur du deg mer enn dette, i radianer, kommer den etter
+const [LEVEL, DOWN] = [0.12, 0.8];      // ser du mer ned enn dette, kommer den etter, men aldri lenger ned enn hit
 const [IN, OUT] = [0.35, 0.3];          // sekunder den bruker på å komme og gå
 const [FIRST, APART, COUNTS] = [0.45, 0.62, 0.42]; // når den første linja kommer, hvor lenge det er til den neste, og hvor lenge den teller
 const [POUR, STEP, STAYS] = [1.3, 0.8, 5];         // sekunder poengene renner over i summen, steget på kartet tar, og tavla står til slutt
 const TICK = 0.07;                      // sekunder mellom hvert klakk
-const [GOLD, CREAM, LEAF, SHADE] = ['#ffd35c', '#fff4d6', '#8be07a', '#0c1a10'];
+export const [GOLD, CREAM, LEAF, SHADE] = ['#ffd35c', '#fff4d6', '#8be07a', '#0c1a10'];
+const BRIEF = 3;                        // og så lenge etter en modus, der det er mindre å lese
 const ORDER = ALL.filter((key) => key !== 'storm'); // stormen er andre halvdel av ruinbyen, og har ikke noe eget regnskap
 // Vennen du finner på hver av disse banene. Du kommer ikke videre uten.
 const FOUND = { oya: 'Pip', kopiene: 'Bo', arena: 'Kiki' };
@@ -30,7 +34,7 @@ const clamp = THREE.MathUtils.clamp;
 const smooth = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
 
 // Et slag på et trestykke, eller en tone som klinger litt. Lydene lages her og trenger ingen fil.
-function knock(sound, step, level = 0.12, long = 0.12, wait = 0) {
+export function knock(sound, step, level = 0.12, long = 0.12, wait = 0) {
   const { context, master } = sound ?? {};
   if (!context || context.state !== 'running') return;
   const at = context.currentTime + wait;
@@ -45,6 +49,67 @@ function knock(sound, step, level = 0.12, long = 0.12, wait = 0) {
     tone.start(at);
     tone.stop(at + last + 0.02);
   }
+}
+
+// --- Det kortet i rundetavle.js og tavla her har felles ---
+
+export const ladder = (t) => SCALE[Math.min(SCALE.length - 1, Math.floor(t * SCALE.length))];
+export const count = (n, t) => Math.round(n * smooth(clamp(t, 0, 1)));
+
+export function words(pen, text, x, y, size, colour, align = 'left', room = 900) {
+  pen.font = `900 ${size}px "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif`;
+  Object.assign(pen, { textAlign: align, textBaseline: 'middle', lineJoin: 'round', lineWidth: size * 0.18, strokeStyle: SHADE });
+  pen.strokeText(text, x, y, room);
+  pen.fillStyle = colour;
+  pen.fillText(text, x, y, room);
+}
+
+// En tavle av blader og tre, med gull rundt.
+export function board(pen, w, h) {
+  pen.clearRect(0, 0, w, h);
+  Object.assign(pen, { fillStyle: '#14301c', strokeStyle: '#8a6426', lineWidth: 14 });
+  pen.beginPath();
+  pen.roundRect(14, 14, w - 28, h - 28, 54);
+  pen.fill();
+  pen.stroke();
+}
+
+// Bildene av varene, de samme som på hylla i butikken.
+export const icons = () => Object.assign(new Image(), { src: new URL('bilder/butikk-2.webp', import.meta.url).href });
+const [ACROSS, TILE] = [5, 192];
+
+// Navnet på modusen, og hvordan det gikk.
+export function titleOf({ key, row, rounds }) {
+  const name = (MODES.find((m) => m.key === key)?.name ?? LISTS[key]?.name ?? '').toUpperCase();
+  const text = rounds > 1 ? `${rounds} ROUNDS` : row && LISTS[key] ? LISTS[key].text(row).filter(Boolean).join('  \u00b7  ').toUpperCase() : '';
+  return { name, text };
+}
+
+// Det du sparer til: bildet, og en strek som fylles mens poengene renner over. Har du nettopp fått råd til noe, er det den tingen.
+export function goal(pen, sum, t, { x, y, wide, icons: shop }) {
+  const good = sum.now ?? sum.next;
+  if (!good) return;
+  const at = GOODS.findIndex((g) => g.id === good.id);
+  const have = Math.min(good.price, sum.total - sum.points + Math.round(sum.points * t));
+  const enough = have >= good.price;
+  pen.fillStyle = '#0c1a10';
+  pen.beginPath(); pen.roundRect(x, y, 170, 170, 26); pen.fill();
+  if (shop.complete && shop.naturalWidth && Math.floor(at / ACROSS) * TILE < shop.naturalHeight) pen.drawImage(shop, (at % ACROSS) * TILE, Math.floor(at / ACROSS) * TILE, TILE, TILE, x + 6, y + 6, 158, 158);
+  const left = x + 200;
+  const long = wide - 200;
+  words(pen, good.name.toUpperCase(), left, y + 28, 44, enough ? LEAF : CREAM, 'left', long - 210);
+  words(pen, `${have} / ${good.price}`, x + wide, y + 28, 36, GOLD, 'right', 200);
+  pen.fillStyle = '#0c1a10';
+  pen.beginPath(); pen.roundRect(left, y + 62, long, 44, 22); pen.fill();
+  pen.fillStyle = enough ? LEAF : GOLD;
+  pen.beginPath(); pen.roundRect(left + 5, y + 67, Math.max(34, (long - 10) * (have / good.price)), 34, 17); pen.fill();
+  words(pen, enough ? 'YOU CAN GET IT IN THE SHOP!' : `${good.price - have} MORE POINTS`, left, y + 142, 36, enough ? LEAF : CREAM, 'left', long);
+}
+
+// Linjene etter en modus.
+export function partsOf({ key, rounds, parts }) {
+  const lines = [[rounds > 1 ? `${rounds} ROUNDS` : 'ROUND', parts.round], ['ENEMIES BEATEN', parts.foes], ['TASKS DONE', parts.tasks], [key === 'sandbox' ? 'FUN AND GAMES' : 'EXTRAS', parts.more]];
+  return lines.filter(([, n]) => n > 0).map(([name, n]) => ({ name, count: n, plus: true }));
 }
 
 // Linjene for en bane. leg er det du gjorde der, se oppgaver.js.
@@ -66,7 +131,7 @@ export function linesOf({ from, points, nuggets, done = 0, time }) {
 export class Tally {
   // done kalles i mørket når den er ferdig.
   constructor(game, sum, done) {
-    Object.assign(this, { game, sum, done, lines: linesOf(sum), time: 0, ticked: 0, heard: 0, over: false, down: true });
+    Object.assign(this, { game, sum, done, lines: sum.mode ? partsOf(sum) : linesOf(sum), time: 0, ticked: 0, heard: 0, over: false, down: true });
     const { pen, map } = canvasTexture(W, H);
     Object.assign(this, { pen, map });
     map.anisotropy = 4;
@@ -76,7 +141,8 @@ export class Tally {
     game.scene.add(this.mesh);
     this.pours = FIRST + this.lines.length * APART + 0.25;
     this.steps = this.pours + POUR + 0.2;
-    this.ends = this.steps + STEP + STAYS;
+    this.ends = this.steps + STEP + (sum.mode ? BRIEF : STAYS);
+    if (sum.mode) this.shop = icons();
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     game.passage?.hide();
     this.dark();
@@ -107,8 +173,12 @@ export class Tally {
     this.at ??= game.head.clone();
     if (this.at.distanceTo(game.head) > 0.6) this.at.copy(game.head);
     const away = game.inVR ? AWAY : CLOSE;
-    mesh.position.set(this.at.x + Math.sin(this.way) * away, this.at.y - 0.03, this.at.z + Math.cos(this.way) * away);
-    mesh.rotation.set(0, this.way + Math.PI, 0);
+    // Ser du ned på hendene, kommer den rolig etter ned, så toppen ikke havner utenfor bildet.
+    const nod = game.inVR ? clamp(Math.asin(clamp(game.forward.y / game.forward.length(), -1, 1)) + LEVEL, -DOWN, 0) : 0;
+    this.nod = this.nod === undefined ? nod : THREE.MathUtils.damp(this.nod, nod, SWING, delta);
+    const out = away * Math.cos(this.nod);
+    mesh.position.set(this.at.x + Math.sin(this.way) * out, this.at.y - 0.03 + away * Math.sin(this.nod), this.at.z + Math.cos(this.way) * out);
+    mesh.rotation.set(this.nod, this.way + Math.PI, 0, 'YXZ');
   }
 
   // A eller X i brillene, Enter eller mellomrom på skjermen. Den må slippes mellom hver gang.
@@ -164,28 +234,14 @@ export class Tally {
     this.game.shudder?.(0.4, 120);
   }
 
-  words(text, x, y, size, colour, align = 'left', room = 900) {
-    const { pen } = this;
-    pen.font = `900 ${size}px "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif`;
-    Object.assign(pen, { textAlign: align, textBaseline: 'middle', lineJoin: 'round', lineWidth: size * 0.18, strokeStyle: SHADE });
-    pen.strokeText(text, x, y, room);
-    pen.fillStyle = colour;
-    pen.fillText(text, x, y, room);
-  }
+  words(...what) { words(this.pen, ...what); }
 
   draw() {
     const { pen, sum, lines, time } = this;
-    pen.clearRect(0, 0, W, H);
-    // En tavle av blader og tre, med gull rundt.
-    pen.fillStyle = '#14301c';
-    pen.strokeStyle = '#8a6426';
-    pen.lineWidth = 14;
-    pen.beginPath();
-    pen.roundRect(14, 14, W - 28, H - 28, 54);
-    pen.fill();
-    pen.stroke();
-    this.words(sum.key ? `${(PLACES[sum.from] ?? 'The maze').toUpperCase()}` : 'YOU MADE IT HOME!', W / 2, 84, 66, GOLD, 'center');
-    if (sum.key) this.words('DONE!', W / 2, 150, 50, LEAF, 'center');
+    board(pen, W, H);
+    const mode = sum.mode ? titleOf(sum) : null;
+    this.words(mode ? mode.name : sum.key ? `${(PLACES[sum.from] ?? 'The maze').toUpperCase()}` : 'YOU MADE IT HOME!', W / 2, 84, 66, GOLD, 'center');
+    if (mode ? mode.text : sum.key) this.words(mode ? mode.text : 'DONE!', W / 2, 150, 50, LEAF, 'center');
     lines.forEach((line, i) => {
       const t = (time - FIRST - i * APART) / COUNTS;
       if (t <= 0) return;
@@ -199,7 +255,7 @@ export class Tally {
       if (gives && t >= 1) this.words(`+${line.gives}`, 954, y, 54, GOLD, 'right', 180);
     });
     this.total();
-    this.trail();
+    if (!mode) this.trail(); else if (time > this.pours - 0.25) goal(pen, sum, clamp((time - this.pours) / POUR, 0, 1), { x: 70, y: 736, wide: W - 140, icons: this.shop });
     if (time > this.steps + STEP) {
       const pulse = 0.65 + 0.35 * Math.cos((time - this.steps - STEP) * 3);
       pen.globalAlpha = pulse;
@@ -209,7 +265,7 @@ export class Tally {
     this.map.needsUpdate = true;
   }
 
-  // Poengene for banen blir færre mens summen din vokser.
+  // Poengene for banen blir færre mens summen din vokser. Etter en modus blir de stående, for der er det nettopp dem du vil se.
   total() {
     const { pen, sum, time } = this;
     const t = clamp((time - this.pours) / POUR, 0, 1);
@@ -217,8 +273,8 @@ export class Tally {
     const over = Math.round(sum.points * t);
     pen.fillStyle = '#8a6426';
     pen.fillRect(70, 546, W - 140, 6);
-    this.words('LEVEL POINTS', 70, 594, 46, CREAM, 'left', 510);
-    this.words(`+${sum.points - over}`, 954, 594, 54, GOLD, 'right');
+    this.words(sum.mode ? 'THIS GAME' : 'LEVEL POINTS', 70, 594, 46, CREAM, 'left', 510);
+    this.words(`+${sum.mode ? sum.points : sum.points - over}`, 954, 594, 54, GOLD, 'right');
     this.words('YOUR POINTS', 70, 672, 54, GOLD, 'left', 510);
     const swell = 1 + 0.2 * Math.max(0, 1 - Math.abs(time - this.pours - POUR) * 4);
     this.words(`\u2605 ${sum.total - sum.points + over}`, 954, 672, 74 * swell, GOLD, 'right');

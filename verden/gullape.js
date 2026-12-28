@@ -758,13 +758,20 @@ export class Duel {
     return gold.spot ? V(gold.spot.x, gold.spot.y + 0.62, gold.spot.z) : null;
   }
 
+  // Runden settes inn i topplista. Svarer ja når det er en rekord.
+  enlisted() {
+    const { me } = this;
+    const record = beat('duell', { score: me.score });
+    enter('duell', { score: me.score, bonked: me.bonked, bonks: me.bonks });
+    return record;
+  }
+
   ends({ table, awards }) {
     const { game, me } = this;
     this.later = null; // skiltet sier hvem som vant, så ingenting skal stå foran det
     this.cheers = 5;
     this.out = 0;
-    const record = beat('duell', { score: me.score });
-    enter('duell', { score: me.score, bonked: me.bonked, bonks: me.bonks });
+    const record = this.enlisted();
     this.best = Math.max(this.best, me.score);
     this.last = { table, awards, record };
     game.sound.once('horn');
@@ -950,6 +957,8 @@ export class Duel {
 
   leave() {
     const { game } = this;
+    // Går du midt i runden, teller det du rakk. Skytebanen har ingen runder.
+    if (this.mode === 'duell' && this.match.state === 'runde' && this.me.score > 0) this.enlisted();
     this.gone = true;
     this.net.dispose();
     this.throws?.dispose();
