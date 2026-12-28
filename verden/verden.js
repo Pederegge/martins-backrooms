@@ -29,6 +29,7 @@ const BLOCK = 8;        // så mange ruter i hver bit. Biter bak deg tegnes ikke
 const WORLD = SIZE * CELL;
 const ACROSS = [0, 0.18, 0.55, 1, 1.45, 1.82, 2];
 const COARSE = [0, 0.5, 1.5, 2]; // i havet er det flater både over og under
+const FINE = [0, 0.33, 0.67, 1, 1.33, 1.67, 2]; // i stupene, så de blir runde
 const UP = [0, 0.12, 0.6, 1.2, 1.9, HEIGHT];
 const CROWN = [3.2, 3.9]; // uten tak går veggene videre opp og forsvinner i mørket
 const SLICE = 7;        // så mange millisekunder bygges det før bildet får slippe til
@@ -218,9 +219,12 @@ function buildFloor(parts, bane, x, y) {
   // I ferdige rom er det bare vannet som mangler.
   if (done) { waterSheet(); return; }
   const sea = low === -SEA;
-  if (!bane.holeAt(x, y)) parts.sheet(parts.get(sea ? 'havgulv' : `floor${style}`, x, y), sea ? COARSE : ACROSS, sea ? COARSE : ACROSS, true,
-    (u, v) => [x0 + u, low, z0 + v], (u, v) => [(x0 + u) / size, (z0 + v) / size],
-    sample(low), [0, 1, 0], shade, cut);
+  const bed = (px, pz) => (sea ? low - (bane.abyss?.extra(px, pz) ?? 0) : low);
+  const steep = sea && bane.abyss && COARSE.some((u) => COARSE.some((v) => bed(x0 + u, z0 + v) !== bed(x0, z0)));
+  const grid = steep ? FINE : sea ? COARSE : ACROSS;
+  if (!bane.holeAt(x, y)) parts.sheet(parts.get(sea ? 'havgulv' : `floor${style}`, x, y), grid, grid, true,
+    (u, v) => [x0 + u, bed(x0 + u, z0 + v), z0 + v], (u, v) => [(x0 + u) / size, (z0 + v) / size],
+    (u, v) => sample(bed(x0 + u, z0 + v) + (bane.abyss && sea ? 0.1 : 0))(u, v), [0, 1, 0], shade, cut);
   if (LOOKS[style].roof) parts.sheet(parts.get(`roof${style}`, x, y), ACROSS, ACROSS, false,
     (u, v) => [x0 + u, bane.tallAt(x, y), z0 + v], (u, v) => [(x0 + u) / 2, (z0 + v) / 2],
     sample(bane.tallAt(x, y)), [0, -1, 0], shade, cut);
@@ -305,7 +309,9 @@ function openSea(parts, bane) {
   const cells = [...Array(SIZE * SIZE).keys()].filter((i) => bane.depthAt(i % SIZE, Math.floor(i / SIZE)) === SEA);
   const [x0, x1, z0, z1] = [Math.min(...cells.map((i) => i % SIZE)), Math.max(...cells.map((i) => i % SIZE)) + 1, Math.min(...cells.map((i) => Math.floor(i / SIZE))), Math.max(...cells.map((i) => Math.floor(i / SIZE))) + 1].map((n) => n * CELL);
   const size = LOOKS[bane.floorAt(cells[0] % SIZE, Math.floor(cells[0] / SIZE))].floorSize;
-  const along = (from, to) => Array.from({ length: (to - from) / 4 + 1 }, (_, i) => from + i * 4);
+  const bed = (x, z) => -SEA - (bane.abyss?.extra(x, z) ?? 0);
+  const step = bane.abyss ? 1 : 4; // langs stupene må den være like fin som bunnen på selve kartet
+  const along = (from, to) => Array.from({ length: (to - from) / step + 1 }, (_, i) => from + i * step);
   const [before, after] = [[...FAR_STEPS].reverse().map((s) => -s), FAR_STEPS];
   const [xs, zs] = [[before.map((s) => x0 + s), along(x0, x1), after.map((s) => x1 + s)], [before.map((s) => z0 + s), along(z0, z1), after.map((s) => z1 + s)]];
   parts.base = 0;
@@ -314,7 +320,7 @@ function openSea(parts, bane) {
     const [cx, cy] = [[x0, (x0 + x1) / 2, x1 - 1][i], [z0, (z0 + z1) / 2, z1 - 1][j]].map((n) => Math.floor(n / CELL));
     const inside = (h) => (u, v) => [clamp(u, x0 + 0.02, x1 - 0.02), h, clamp(v, z0 + 0.02, z1 - 0.02)];
     const out = (u, v) => Math.hypot(Math.max(x0 - u, u - x1, 0), Math.max(z0 - v, v - z1, 0));
-    parts.sheet(parts.get('havgulv', cx, cy), us, vs, true, (u, v) => [u, -SEA, v], (u, v) => [u / size, v / size], inside(-SEA), [0, 1, 0], (u, v) => 1 - 0.75 * smooth(0, 26, out(u, v)));
+    parts.sheet(parts.get('havgulv', cx, cy), us, vs, true, (u, v) => [u, bed(u, v), v], (u, v) => [u / size, v / size], (u, v) => inside(bed(u, v) + 0.1)(u, v), [0, 1, 0], (u, v) => 1 - 0.75 * smooth(0, 26, out(u, v)));
     parts.sheet(parts.get('water', cx, cy), us, vs, true, (u, v) => [u, -0.07, v], () => [3, 0], inside(0), [0, 0, 0], () => 1);
   }));
 }
@@ -428,7 +434,7 @@ function buildLamps(bane, set) {
       if (t.mode !== 'odelagt' && !bane.sea) beams.push({ place: [x, h - 0.01, z - 0.25, bane.lampAt(t.x, t.y) - 0.1], tint: [...rgb, lampGroup(t)] });
     }
     if (t.type === 'ild') {
-      const h = ground - bane.depthAt(t.x, t.y) + 0.8;
+      const h = ground - bane.deepAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL) + 0.8;
       const r = 0.2;
       quad([[x - r, h, z + r], [x + r, h, z + r], [x + r, h, z - r], [x - r, h, z - r]], [1, 0.3, 0.05], FIRE);
       halos.push({ place: [x, h + 0.45, z, 0], size: [3.2, 3.2], tint: [1, 0.42, 0.1, FIRE] });
@@ -452,7 +458,7 @@ function buildLamps(bane, set) {
   return out;
 }
 
-const portalPlace = (bane, t) => { const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]; return [x, bane.groundAt(x, z) - bane.depthAt(t.x, t.y) + middleOf(bane), z]; };
+const portalPlace = (bane, t) => { const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]; return [x, bane.groundAt(x, z) - bane.deepAt(x, z) + middleOf(bane), z]; };
 // Midten av portalen over gulvet. Under vann er den større, så den fyller porten.
 function middleOf(bane) { return bane.sea ? 2.5 : 1.22; }
 
@@ -563,7 +569,7 @@ export async function buildWorld(bane, renderer, behind = false) {
     if (!bane.floorAt(t.x, t.y)) continue;
     const x = (t.x + 0.5) * CELL;
     const z = (t.y + 0.5) * CELL;
-    const low = bane.groundAt(x, z) - bane.depthAt(t.x, t.y);
+    const low = bane.groundAt(x, z) - bane.deepAt(x, z);
     if (t.type === 'portal' && !t.gate) { // de i hallen tegnes av portalhall.js
       // Første gang du er i lobbyen, skal ikke modusene rope høyere enn nøkkelbitene. Når du har vært videre, lyser porten deres for fullt.
       const asleep = Boolean(t.to) && !t.locked && bane.floorAt(t.x, t.y) === LOBBY && isNew();

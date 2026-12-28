@@ -85,7 +85,7 @@ const smooth = THREE.MathUtils.smoothstep;
 
 // Hvor høyt er gulvet, bunnen av bassenget eller bakken her?
 export function groundOf(bane, x, z) {
-  return (bane.groundAt?.(x, z) ?? 0) - bane.depthAt(Math.floor(x / CELL), Math.floor(z / CELL));
+  return (bane.groundAt?.(x, z) ?? 0) - (bane.abyss ? bane.deepAt(x, z) : bane.depthAt(Math.floor(x / CELL), Math.floor(z / CELL)));
 }
 
 const ceilingOf = (bane, x, z) => bane.ceilingAt?.(x, z) ?? HEIGHT;

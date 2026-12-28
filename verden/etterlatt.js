@@ -1,7 +1,7 @@
 // Det vennene mistet da de ble tatt. I gangene ligger tingene i rekkefølge mot porten, så du vet at du er på rett vei. Noen av dem har et minne i seg.
 // Tingene er de samme som vennene har på seg når du finner dem igjen, se pynt.js og FRIENDS i apeliv.js.
 import * as THREE from 'three';
-import { CELL, SEA, cellIndex } from './bane.js';
+import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
 import { STEADY } from './lys.js';
 import { lying } from './pynt.js';
@@ -69,8 +69,8 @@ export class LeftBehind {
       if (!cell) continue;
       const mesh = lying(trace.kind, trace.big ?? BIG);
       const [x, z] = [(cell[0] + 0.5) * CELL, (cell[1] + 0.5) * CELL];
-      mesh.position.set(x, bane.key === 'martins-kart' ? 0 : bane.groundAt(x, z) - (bane.waterAt(...cell) === 4 ? SEA : 0), z);
-      mesh.rotation.y = trace.at * 40;
+      mesh.position.set(x, bane.key === 'martins-kart' ? 0 : bane.groundAt(x, z) - (bane.waterAt(...cell) === 4 ? bane.deepAt(x, z) : 0), z);
+      mesh.rotation.y = (trace.at ?? 0.1) * 40;
       this.traces.push({ ...trace, mesh, found: false });
     }
     // Et varmt skjær over hver av dem, så de fanger blikket på avstand.

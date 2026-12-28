@@ -1,5 +1,6 @@
 // Finner nye steder til tingene man samler på, så ingen runde er lik den forrige.
 import { CELL, SIZE, cellIndex } from './bane.js';
+import { Abyss } from './grop.js';
 import { REACH } from './lett.js';
 import { takenBy } from './skjult.js';
 
@@ -90,49 +91,46 @@ export function newSpots(bane, random = Math.random) {
 // Perlene i havet ligger på nye steder hver gang, og det gjør hvalen, hodet og vraket også. Den første perlen er den nærmeste, og ligger alene på sanden. De andre kan ligge ved hodet eller vraket.
 // Inne i hvalen ligger det aldri noen, for det er ikke lett å se hvor man kommer inn.
 // En kilde med luft er alltid like ved. Det er åpent rundt hver perle, for ålen trenger plass.
-const RELICS = 3;
 // De er store og ligger ikke midt på stedet sitt, se dypet.js. Dette er rutene der hver av dem er tykkest.
 function bulk([whale, head, wreck], start) {
   const back = 3.3 / Math.hypot(start.x - head.x, start.y - head.y);
   const off = (at, ...spots) => spots.map(([x, y]) => ({ x: at.x + x, y: at.y + y }));
   return [off(whale, [-3.2, -4.8], [-1.7, -2.2], [1.6, 0]), off(head, [(head.x - start.x) * back, (head.y - start.y) * back]), off(wreck, [0, -3.8], [-1, -0.8])];
 }
-const ALONE = 9;  // så mange ruter er det til den første perlen, så du rekker å se ålen gli forbi
-const APART = 12; // så mange ruter er det mellom de to perlene på bunnen, så ålen rekker å følge etter deg
+// Rutene på hvert nivå, se grop.js. Vraket og den første perlen ligger på den grunne sletta der du begynner,
+// hodet og to perler på hylla, og hvalen, den nederste perlen og porten på bunnen av gropa. side er 0 for vest og 1 for øst.
+const EAST = (side, from, to) => (side ? [from, to] : [31 - to, 31 - from]);
+const ALONE = 8.5; // så mange ruter er det til den første perlen, så du rekker å se ålen gli forbi
 export function sinkPearls(bane, random = Math.random) {
   const all = (type) => bane.things.filter((t) => t.type === type);
   const [start, gate] = [bane.start(), all('portal')[0]];
-  const cell = (from, to) => from + Math.floor(random() * (to - from + 1));
+  const cell = ([from, to]) => from + Math.floor(random() * (to - from + 1));
   const clear = (at, list, far) => list.every((o) => Math.hypot(o.x - at.x, o.y - at.y) >= far);
   const [pearls, springs] = [all('perle'), all('bobler')];
   pearls.at(-1).borne = true; // den siste henger foran munnen på ålen, se Dive i hav.js, så her skal det ikke lyse
-  const spread = (many, taken, fits) => {
-    const spots = [];
-    for (let i = 0; i < 300 && spots.length < many; i++) {
-      const at = { x: cell(6, 25), y: cell(6, 24) };
-      if (clear(at, [gate], 7) && clear(at, [start], 6) && fits(at, spots) && clear(at, taken, 6)) spots.push(at);
-    }
-    return spots;
-  };
+  bane.abyss = new Abyss();
+  const flat = ({ x, y }, r = 1.6) => bane.abyss.flat((x + 0.5) * CELL, (y + 0.5) * CELL, r);
   // Prøver til alt får plass. Går det ikke, ligger de der de lå.
-  for (let turn = 0; turn < 400; turn++) {
-    const relics = spread(RELICS, [], (at, list) => clear(at, list, 8));
-    const beside = relics.filter((_, i) => i && random() < 0.45); // her ligger det en perle
-    const alone = spread(pearls.length - beside.length, relics, (at, list) => clear(at, [...list, ...beside], 8));
-    const spots = [...beside, ...alone].sort((a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y));
-    if (relics.length < RELICS || spots.length < pearls.length || beside.includes(spots[0])) continue;
-    if (Math.hypot(spots[0].x - spots[1].x, spots[0].y - spots[1].y) < APART || Math.hypot(spots[0].x - start.x, spots[0].y - start.y) < ALONE) continue;
+  for (let turn = 0; turn < 600; turn++) {
+    const [low, shelf, shallow] = [0, 1, 2].map(() => Number(random() < 0.5));
+    const spot = (side, xs, ys) => ({ x: cell(EAST(side, ...xs)), y: cell(ys) });
+    const relics = [spot(low, [24, 25], [6, 6]), spot(shelf, [22, 24], [17, 17]), spot(shallow, [24, 26], [28, 28])];
+    const spots = [spot(1 - shallow, [24, 27], [24, 28]), relics[1], spot(1 - shelf, [22, 26], [14, 17]), spot(1 - low, [23, 26], [3, 5])];
     const bodies = bulk(relics, start);
     const solid = bodies.flat();
-    if (alone.some((p) => !clear(p, solid, 4.2)) || bodies.some((b) => b.some((p) => !clear(p, [gate, start], 4.5) || bodies.some((o) => o !== b && !clear(p, o, 4))))) continue;
+    const free = spots.filter((p) => p !== relics[1]);
+    if (free.some((p) => !flat(p) || !clear(p, solid, 4.2)) || !clear(spots[0], [start], ALONE) || !clear(spots[3], [gate], 6.5)) continue;
+    if (bodies.some((b) => b.some((p) => !clear(p, [gate, start], 4.5)))) continue;
+    // En kilde ved hver perle og ved porten, og resten der det er plass.
     const wells = [];
-    for (let i = 0; i < 900 && wells.length < springs.length; i++) {
-      const by = spots[wells.length];
-      const at = by ? { x: by.x + cell(-3, 3), y: by.y + cell(-3, 3) } : { x: cell(5, 26), y: cell(5, 24) };
-      if (clear(at, spots, 2.6) && clear(at, solid, 2.8) && clear(at, wells, 6) && clear(at, [gate, start], 3)) wells.push(at);
+    const by = [...spots, gate];
+    for (let i = 0; i < 1500 && wells.length < springs.length; i++) {
+      const near = by[wells.length];
+      const at = near ? { x: near.x + cell([-4, 4]), y: near.y + cell([-4, 4]) } : { x: cell([4, 27]), y: cell([3, 27]) };
+      if (at.x > 1 && at.x < 30 && at.y > 1 && at.y < 30 && flat(at) && clear(at, spots, 2.6) && clear(at, solid, 2.8) && clear(at, wells, 5) && clear(at, [gate, start], 3)) wells.push(at);
     }
     if (wells.length < springs.length) continue;
-    pearls.forEach((t, i) => Object.assign(t, { x: spots[i].x, y: spots[i].y }));
+    spots.forEach(({ x, y }, i) => Object.assign(pearls[i], { x, y }));
     springs.forEach((t, i) => Object.assign(t, wells[i]));
     bane.relics = relics;
     return;

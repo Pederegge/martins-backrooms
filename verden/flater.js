@@ -539,7 +539,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           spots_ *= c;
         #endif
         #ifdef SEA // månelyset som slipper ned gjennom flaten, i et nett som beveger seg
-          c *= vLight + vec3(0.05, 0.135, 0.165) * uDeep * (0.22 + max(normalize(cross(dFdx(vWorld), dFdy(vWorld))).y, 0.0)) * (0.7 + 2.6 * pow(max(1.0 - abs(net) * 5.0, 0.0), 2.0)) * smoothstep(-24.0, 0.0, vWorld.y);
+          c *= vLight + vec3(0.05, 0.135, 0.165) * uDeep * (0.22 + max(normalize(cross(dFdx(vWorld), dFdy(vWorld))).y, 0.0)) * (0.7 + 2.6 * pow(max(1.0 - abs(net) * 5.0, 0.0), 2.0)) * max(smoothstep(-24.0, 0.0, vWorld.y), 0.3);
         #else
         c *= vLight;
         #endif

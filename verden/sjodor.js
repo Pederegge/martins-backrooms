@@ -2,7 +2,6 @@
 // Tar du en perle, begynner plassen dens å lyse. Er alle funnet, svinger dørene opp, og da ser du portalen.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
-import { SEA } from './bane.js';
 
 const [WIDE, HIGH] = [2.2, 3.75]; // hver dør, i meter
 const SWING = 1.75;              // så langt de svinger opp, i radianer
@@ -33,9 +32,9 @@ function leaf(side) {
 export class SeaDoor {
   // at er midten av porten på bunnen, material er det dørene er laget av, og colours er fargen på hver perle.
   constructor(at, material, colours) {
-    this.at = at;
+    this.at = at; // y er bunnen
     this.group = new THREE.Group();
-    this.group.position.set(at.x, -SEA, at.z - 0.6);
+    this.group.position.set(at.x, at.y, at.z - 0.6);
     this.leaves = [1, -1].map((side) => {
       const mesh = new THREE.Mesh(leaf(side), material);
       mesh.position.x = -side * WIDE;
@@ -86,7 +85,7 @@ export class SeaDoor {
   // Hvor mye du må flyttes ut av en stengt dør, i z. 0 når du ikke er borti den.
   block({ x, y, z }) {
     const [dx, dz] = [x - this.at.x, z - this.group.position.z];
-    if (!this.shut || Math.abs(dx) > WIDE || Math.abs(dz) >= STOP || y > -SEA + HIGH + 0.9) return 0;
+    if (!this.shut || Math.abs(dx) > WIDE || Math.abs(dz) >= STOP || y > this.at.y + HIGH + 0.9) return 0;
     return (dz < 0 ? -STOP : STOP) - dz;
   }
 }

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import * as look from './flater.js';
-import { CELL, SEA } from './bane.js';
+import { CELL } from './bane.js';
 import { between, clamp, pick, roll, smooth } from './smaatt.js';
 import { freeCells } from './steder.js';
 
@@ -210,7 +210,7 @@ function nook(bane, x, z) {
   for (let k = 0; bane.massive && k < 24; k++) {
     const [a, far] = [turn + k * 2.4, 0.22 * k];
     const at = { x: x + Math.sin(a) * far, z: z + Math.cos(a) * far, turn };
-    if (bane.isInside(at.x, at.z) && ![0.2, 0.6, 1.1].some((up) => bane.massive.touches(at.x, up - SEA, at.z, 0.6))) return at;
+    if (bane.isInside(at.x, at.z) && ![0.2, 0.6, 1.1].some((up) => bane.massive.touches(at.x, up - bane.deepAt(at.x, at.z), at.z, 0.6))) return at;
   }
   return { x, z, turn };
 }
@@ -238,7 +238,7 @@ export class Hidden {
   put(kind, spot, item = null) {
     const { bane, group } = this.quest;
     const at = nook(bane, spot.x, spot.z);
-    const floor = bane.groundAt(at.x, at.z) - (bane.sea ? SEA : 0);
+    const floor = bane.groundAt(at.x, at.z) - (bane.sea ? bane.deepAt(at.x, at.z) : 0);
     const mesh = new THREE.Mesh(shapeOf(kind), material([0.3, 0.32, 0.32], GLOW[item?.kind] ?? [1, 1, 1], bane.sea));
     mesh.position.set(at.x, floor, at.z);
     mesh.rotation.y = at.turn;
