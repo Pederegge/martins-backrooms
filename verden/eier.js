@@ -1,5 +1,6 @@
-// Datamaskinen i rommet bak speilet. Den har to knapper: navneskiltet over Martin, og å fly.
+// Datamaskinen i rommet bak speilet. Den har to knapper: navneskiltet over den som eier spillet, og å fly.
 import * as THREE from 'three';
+import { MAKER } from './kallenavn.js';
 import { Buttons } from './knapper.js';
 import { DIM, LAMP, ON, blank, piece, write } from './teknikk.js';
 
@@ -24,7 +25,7 @@ export class NameTag {
       pen.fillText(text, 256, y);
     };
     line('OWNER', 70, 104, '#ffbe3c');
-    line('Martin', 172, 68, '#f3eee2');
+    line(MAKER, 172, 68, '#f3eee2');
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.27), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, side: THREE.DoubleSide, depthWrite: false }));

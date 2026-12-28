@@ -9,7 +9,6 @@ import { FRIENDS } from './apeliv.js';
 import { FreedFilm } from './kikifri.js';
 import { Cuts } from './klipp.js';
 import * as look from './flater.js';
-import { wear } from './pynt.js';
 import { gap } from './smaatt.js';
 
 const [X, Z] = [16.5 * CELL, 16.5 * CELL];   // sverdet står midt i dammen, se rom/arena.json
@@ -285,7 +284,7 @@ export class Offering {
     loadApes().then((file) => {
       if (this.gone) return;
       this.kiki = new Chimp(bodyOf(file, FRIENDS[1]), spot, this.group, { x: X, z: Z, heading: 0, whole: true });
-      wear(this.kiki, FRIENDS[1].wears);
+      // Blomsten har hun mistet på veien, så håret er tomt til hun er fri.
       this.kiki.root.scale.setScalar(FRIENDS[1].size);
       this.kiki.figure.uniforms.uAura.value.set(0.05, 0.045, 0.04); // så du ser henne der oppe i mørket
       game.cold = true;

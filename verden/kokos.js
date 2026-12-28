@@ -944,7 +944,9 @@ export class Coconuts {
   reset() {}
 
   leave() {
-    const { game } = this;
+    const { game, you } = this;
+    // Går du midt i runden, teller det du rakk.
+    if (this.state === 'runde' && you.score > 0) { beat('kokos', { score: you.score }); enter('kokos', { score: you.score, hits: you.hits }); }
     this.net.dispose();
     this.gone = true;
     this.range?.dispose();

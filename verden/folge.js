@@ -66,7 +66,6 @@ const SHOULDER = new THREE.Vector3(-0.25, -0.235, 0.0);
 const [LEADING, SPEED] = [0.95, 6];    // når den flyr foran deg og viser vei: hvor stor den er, og hvor fort den flyr, i meter i sekundet
 const CAGED = 0.85;                    // og når den sitter i buret
 const [CALLING, LOW] = [14, 0.45];     // sekunder mellom hver gang den plystrer derfra, og hvor svakt
-const CHASES = 3;                      // så mange meter foran deg flyr den når dere jager vakten
 const FLIGHT = 0.32;                   // sekunder fra skulderen til bobla
 const LETTERS = 34;                    // bokstaver i sekundet når den snakker rolig
 const VOICE = 'papegoye-ekte2';         // ekte papegøyer, laget av papegoye_ekte.py
@@ -693,9 +692,8 @@ export class Companion {
   target(note) {
     const { beckon, quest } = this.game;
     const { help, seized } = quest ?? {};
-    // Vakten løper med Kiki, og Mango er rett etter dem.
-    const chase = !help?.lead && seized?.leads ? (this.after ??= new THREE.Vector3()).copy(seized.on(seized.you + CHASES)) : null;
-    if (chase) chase.y = this.game.head.y + 0.1;
+    // Vakten løper med Kiki. Mango følger med ved siden av, så du ser dem.
+    const chase = !help?.lead && seized?.leads ? seized.perch(this.after ??= new THREE.Vector3()) : null;
     const way = help?.lead ?? chase;
     this.guides = Boolean(way) && !beckon;
     if (this.guides && this.who === 'fugl') this.aloft = true; else if (!note.visible) this.aloft = false;

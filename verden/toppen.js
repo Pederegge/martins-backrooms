@@ -64,13 +64,11 @@ const floorAt = (z) => HIGH + (DECK - HIGH) * THREE.MathUtils.clamp((z - MAIN.z0
 
 export class Summit extends Raid {
   // story er veien opp hit, se oase.js. mates er de samme vennene.
-  // again er sant når du er ferdig med spillet og slår på gongen en gang til. Da er dere her alt, og den er slått på.
-  constructor(chapter, story, { again = false } = {}) {
+  constructor(chapter, story) {
     const { game, bane, top } = chapter;
     super(game, top.both, { low: HIGH, floor: (x, z) => Math.max(bane.floorFor(x, z, 60), DECK - 3) });
-    Object.assign(this, { again, chapter, bane, story, mates: story.mates, part: 'trapp', time: 0, since: 0, at: -1 });
+    Object.assign(this, { chapter, bane, story, mates: story.mates, part: 'trapp', time: 0, since: 0, at: -1 });
     for (const m of this.mates) m.up = 0;
-    if (again) { this.seen = true; this.part = 'gong'; this.ship(); this.rung(); return; }
     bane.raise({ ax: 53.9, az: 54, bx: 53.9, bz: 60.4, lo: FOOT - 0.5, hi: FOOT + 1.6 }); // så du går opp trappa og ikke inn under den
     chapter.gong.easy = true;
     chapter.gong.onHit = () => this.rung();
@@ -125,7 +123,6 @@ export class Summit extends Raid {
     if (part === 'trapp' || story.moving || story.flight) { this.low = 0; return; }
     this.low = game.head.y < LOST ? (this.low ?? 0) + delta : 0;
     if (this.low < DROPPED) return;
-    if (this.again) { this.low = 0; this.chapter.top.put(WAY[HALL].x, WAY[HALL].z, 0); return; }
     const i = part === 'bru' ? Math.max(TOP, at) : HALL;
     story.moving = { time: 0, to: WAY[i], see: WAY[i + 1] ?? GONG };
     Object.assign(this, { low: 0, stood: this.time });
@@ -236,10 +233,10 @@ export class Summit extends Raid {
   svar() {
     const { game, since, chapter: { top } } = this;
     if (since > LIGHT && !this.answered) { this.answered = true; top.hold(false); top.rush(DARK, FAST / 3); }
-    if (since > ASK && !this.wonders) { this.wonders = true; game.say(this.again ? 'Here we go again!' : 'What was that?', this.again ? 3 : 2); const pip = this.who(PIP); if (pip) chatter(game, pip, 'hjelp'); }
+    if (since > ASK && !this.wonders) { this.wonders = true; game.say('What was that?', 2); const pip = this.who(PIP); if (pip) chatter(game, pip, 'hjelp'); }
     if (since < RUNS) return;
     this.next('mat');
-    if (!this.again) game.say('Run!', 2);
+    game.say('Run!', 2);
   }
 
   // De løper over brua og ned til bålet. Når de er nesten nede, kommer den.
@@ -320,7 +317,7 @@ export class Summit extends Raid {
   }
 
   begin() {
-    if (!this.again) fetchReel('hentet');
+    fetchReel('hentet');
     const { game, chapter: { top } } = this;
     this.edge = Math.max(EDGE, game.head.z + 0.6);
     this.nearest = NEAREST;
@@ -330,10 +327,10 @@ export class Summit extends Raid {
     top.hold(false);
     if (!this.answered) top.rush(DARK, FAST); // etter gongen er det alt på vei til å bli mørkt
     hush(game);
-    if (!this.again) tell(game, 'ufo', { mates: this.mates }); // andre gangen vet alle hva det er
+    tell(game, 'ufo', { mates: this.mates });
     game.sound?.once('torden');
     game.sound?.from('vinger', [game.head.x + 5, game.head.y + 4, game.head.z - 5], { reach: 8 });
-    if (!this.again) this.arrives();
+    this.arrives();
   }
 
   // Du ser den komme utenfra, og så er du tilbake der du sto, med vennene på vei mot deg.

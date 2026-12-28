@@ -26,6 +26,8 @@ export const MOST = 3; // så mange monstre kan være i rommet samtidig, ellers 
 export const PACKED = 4; // i arenaen kan det være én til
 const CROWDED = 3.5; // så nær må en fiende være for at rådet om spydet venter, i meter
 const RUNNING = 1.2;  // går du fortere enn dette, tar du ikke opp spyd, i meter i sekundet
+const NAGS = 12; // sekunder før den sier «No ammo!» igjen
+const UNREAD = 0.8; // står rådet så lenge igjen, har du ikke fått lest det
 const HINTED = 4;     // så lenge lyser knappen hver gang, i sekunder
 const HUM = [0.09, 0.7]; // hvor høyt sverdet freser i ro og midt i et slag
 const CLONK = 1.5; // sekunder mellom hver gang sverdet lager lyd mot en vegg
@@ -93,7 +95,8 @@ export class FightGame extends ScareGame {
     skills.earn(id);
     this.powers?.did('kort');
     this.flat('evne', 0.9);
-    this.say?.(`${SKILLS[id].name}!\n${SKILLS[id].about}`, 5);
+    const { name, about, passive } = SKILLS[id];
+    this.say?.(passive ? `${name}!\n${about}` : `${name}!\nPress ${this.inVR ? 'A' : 'F'} to use it.`, 5);
   }
 
   pressNext() {
@@ -413,9 +416,6 @@ export class FightGame extends ScareGame {
   // Skjoldet lå på bakken, og nå spennes det fast på armen din. Har du det alt, blir det sterkere.
   gainShield() {
     this.kite.grow();
-    // I historien er det få deler, så den andre gir skjoldet av stål med en gang.
-    const solid = this.quest?.chapter?.solid ?? this.quest?.fight?.solid ?? 0;
-    while (this.kite.level > 1 && this.kite.level < solid) this.kite.grow();
     this.flat('evne', 0.8);
     this.shudder(0.8, 180, 'L'); // det sitter på armen med en gang
     if (this.kite.level === HOLY) this.say?.('Holy shield!\nHits drain its light.', 5);
@@ -582,7 +582,11 @@ export class FightGame extends ScareGame {
     if (this.dazed > 0) { if (this.blaster.owned) this.flat('klikk', 0.5); return; }
     if (this.blaster.owned && this.blaster.empty) {
       this.flat('klikk', 0.5);
-      if (!this.blaster.reload() && !this.blaster.spare && !(this.blaster.busy > 0)) this.say?.(!this.inVR && this.sword.owned && !this.laidDown ? 'No ammo!\nUse the sword: Press E' : 'No ammo!', 2.4); // tom: et trykk til lader
+      if (!this.blaster.reload() && !this.blaster.spare && !(this.blaster.busy > 0) && !(this.nagged > 0)) { // tom: et trykk til lader
+        const sword = this.sword.owned && !this.laidDown;
+        this.say?.(!sword ? 'No ammo!' : this.inVR ? 'No ammo!\nUse the sword!' : 'No ammo!\nUse the sword: Press E', 2.4);
+        this.nagged = NAGS;
+      }
       return;
     }
     if (!this.inVR && this.blaster.wait > 0) { this.eager = 'nede'; return; } // et litt for tidlig trykk går av når våpenet er klart
@@ -704,6 +708,7 @@ export class FightGame extends ScareGame {
   // Kulene som er i lufta, dine og minibossens.
   shoot(delta, hands) {
     const { blaster } = this;
+    this.nagged = Math.max(0, (this.nagged ?? 0) - delta);
     const hand = this.inVR && !this.fullHands && !this.spearIn('L') ? hands.L : null;
     this.archery(delta, hands);
     blaster.carry(delta, hand, this.inVR || this.fullHands || this.loose.held ? null : this.camera, Math.sqrt(this.big));
@@ -772,7 +777,7 @@ export class FightGame extends ScareGame {
   shieldUp(delta, hands) {
     const { kite, inVR } = this;
     // På romskipet løper du, og der er det nok med blaster og sverd (Peder, 27.12).
-    kite.owned = kite.earned && !this.fullHands && !this.disguised && this.bane.key !== 'romskip';
+    kite.owned = kite.earned && !this.fullHands && !this.disguised && this.bane.key !== 'romskip' && !this.quest?.fight; // i historien er du uten, også om du har det lagret fra før
     kite.easy = rules().tough < 1;
     kite.aimed = this.blaster.owned && this.blaster.root.visible;
     kite.worn = inVR; // på armen, og ikke styrt med en knapp
@@ -1039,7 +1044,7 @@ export class FightGame extends ScareGame {
     const { mates } = this;
     if (m.twin && !mates?.hushed) { m.twin.kill(); return; } // det er etter en venn, og faller der
     if (yours && m.away <= 0) this.onFell?.(m.kind, { x: m.root.position.x, y: m.root.position.y + 1.4 * m.kind.size, z: m.root.position.z });
-    if (m.kind.shield) this.shieldAt = m.root.position.clone(); // der ligger skjoldet du kan ta, se kamp.js og gladiator.js
+    if (m.kind.shield) this.shieldAt = m.root.position.clone(); // der ligger skjoldet du kan ta, se gladiator.js
     if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
     // Spydet faller ut av hånden, og nå er det ditt. Noen ganger holder han på det. Det første du møter, får du alltid.
     if (m.armed && weaponOf(m)?.mesh === 'Spyd' && (!this.speared || Math.random() < this.share * this.odds.spear)) {
@@ -1497,7 +1502,7 @@ export class FightGame extends ScareGame {
     const { pace } = this.crowd;
     const again = pace.angry; // har du mistet et liv underveis, blir den ikke enda raskere
     if (!again) Object.assign(pace, { angry: true, pause: 0.7 * pace.pause, windup: 0.92 * pace.windup });
-    const calls = again ? [] : this.quest?.fight?.calls ?? m.kind.calls ?? [];
+    const calls = again ? [] : m.kind.calls ?? [];
     const free = calls.filter((k) => m.figures[KINDS[k]?.figure ?? k]);
     if (free.length) { if (this.mates) this.mates.calling(free); else this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
     if (m.kind.regrows && !again) m.regrow();
@@ -1562,6 +1567,7 @@ export class FightGame extends ScareGame {
     let spear = this.arena && !loose.held ? loose.things.filter((t) => t.long && t.down && !t.thrown && off(t) < (this.inVR ? 1.2 : 1.8)).sort((p, q) => off(p) - off(q))[0] : null;
     // Rådet kommer når du har ro til å følge det, ikke mens noen står og slår på deg.
     if (spear && this.monsters.some((m) => m.root.visible && m.away <= 0 && m.sunk <= 0 && m.health > 0 && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < CROWDED)) spear = null;
+    if (this.quest?.finale || this.quest?.fight?.atChain) spear = null; // og ikke mens du hogger Kiki løs
     if (spear) {
       if (!this.advised.has('spyd')) this.spearHint = { times: 3, left: HINTED, away: 0, told: HINTED };
       this.advise('spyd', this.inVR ? 'Reach down. Squeeze\nSIDE to grab the spear!' : 'T: take the spear', 4);
@@ -1639,7 +1645,16 @@ export class FightGame extends ScareGame {
   advise(id, text, seconds) {
     if (this.advised.has(id)) return;
     this.advised.add(id);
+    this.advice = { id, text: this.inVR ? text : null }; // på skjerm får teksten andre ord på veien, og der er knappene på bildet uansett
     this.say?.(text, seconds);
+  }
+
+  // Kom det en film før du rakk å lese rådet? Da får du det igjen neste gang det passer.
+  readvise() {
+    const film = Boolean(this.quest?.finale);
+    const { advice, mate } = this;
+    if (film && !this.filmed && advice?.text && ((mate?.saying === advice.text && this.noteLeft > UNREAD) || mate?.queue?.some((m) => m.text === advice.text))) this.advised.delete(advice.id);
+    this.filmed = film;
   }
 
   // Lyset i brystet på dem som er åpne, når du har noe å treffe det med.

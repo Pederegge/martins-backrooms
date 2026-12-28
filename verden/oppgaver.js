@@ -8,6 +8,7 @@ import { onFresh } from './friskt.js';
 import { isOpen } from './laaser.js';
 import { PLACES as NAMES } from './lagret.js';
 import { ORDER } from './lett.js';
+import { isMode } from './moduser.js';
 import { foundAll, leftNow } from './nuggets.js';
 import * as sums from './samlet.js';
 import { earnedLevel } from './nivaa.js';
@@ -118,14 +119,52 @@ export function swap(kind) {
 }
 
 // Alt som tjenes, går gjennom her. put legger det i regnskapet i samlet.js.
-function gain(n, put) {
+function gain(n, put, part = 'more') {
   const { leg, points: had } = read();
+  count(Math.round(n), part);
   mine.points += Math.round(n);
   if (onLeg) { leg.had ??= had; leg.points += Math.round(n); }
   sums.gain(n, put);
   dirty = true;
   version++;
 }
+
+// --- Det du har tjent i modusen du er i ---
+
+// visit er alt siden du kom inn, lap er siden forrige runde var slutt, og card er runden som venter på å bli vist, se rundetavle.js.
+let [visit, lap, card] = [null, null, null];
+const begin = (key) => ({ key, had: read().points, points: 0, rounds: 0, row: null, parts: { round: 0, foes: 0, tasks: 0, more: 0 } });
+function count(n, part) { for (const v of [visit, lap]) if (v) { v.points += n; v.parts[part] += n; } }
+
+// Det som skal stå på tavla: summen din nå, og det du kan kjøpe eller er på vei til.
+function close(v) {
+  const [now] = GOODS.filter((g) => g.price > v.had && g.price <= mine.points && !owns(g.id)).sort((a, b) => b.price - a.price);
+  return { ...v, mode: true, total: mine.points, now: now ?? null, next: nextGood() };
+}
+
+// Er du i en modus? Kalles når du styrer deg selv.
+function enters(key) {
+  const now = isMode(key) ? key : null;
+  if (now === (visit?.key ?? null)) return;
+  if (visit && lap?.points) card = close(lap); // du kom ut uten at det store regnskapet kunne vises
+  visit = now && begin(now);
+  lap = now && begin(now);
+}
+
+export const roundDue = () => card;
+export function roundSeen(sum) { if (card === sum) card = null; }
+
+// Regnskapet for modusen, når du er på vei ut av den eller begynner på nytt. to er dit du er kommet. Fikk du ingen poeng, svarer den med ingenting.
+export function visited(to) {
+  if (!visit) return null;
+  const leaves = visit.key !== to;
+  const sum = leaves ? (visit.points > 0 ? close(visit) : null) : card;
+  if (leaves) visit = lap = null;
+  else if (sum) { visit = begin(to); lap = begin(to); } // det samme telles ikke opp i mørket to ganger
+  if (sum || leaves) card = null;
+  return sum;
+}
+
 const extra = (what) => gain(EXTRAS[what], (loot) => { loot.extras[what] = (loot.extras[what] ?? 0) + 1; });
 
 // Det du får på graden du spiller på. Det som ikke går opp, blir med til neste gang, så også de minste fiendene gir mer på de høyere gradene.
@@ -156,8 +195,8 @@ const nameOf = (kind) => Object.keys(BEASTS).find((k) => BEASTS[k] === kind) ?? 
 export function foe(kind, at = null) {
   note(`monster-${kind.name ?? nameOf(kind)}`);
   const n = harder(worth(kind));
-  gain(n, (loot) => { loot.foes[n] = (loot.foes[n] ?? 0) + 1; });
-  pops.push({ text: `+${n}`, big: n >= 10, at: at && { x: at.x, y: at.y, z: at.z } });
+  gain(n, (loot) => { loot.foes[n] = (loot.foes[n] ?? 0) + 1; }, 'foes');
+  pops.push({ text: `+${n}`, big: n >= 10, ...(n >= 10 && { sum: mine.points }), at: at && { x: at.x, y: at.y, z: at.z } });
 }
 
 // Noe annet i satser.js som gir poeng der og da: kurv, og det nye baner måtte finne på.
@@ -174,7 +213,7 @@ export function did(on, much = 1) {
     const before = Math.floor(now.count);
     now.count = t.best ? Math.max(now.count, much) : now.count + much;
     if (now.count >= t.goal) {
-      gain(t.points, (loot) => loot.tasks.push(t.id));
+      gain(t.points, (loot) => loot.tasks.push(t.id), 'tasks');
       if (!mine.done.includes(t.id)) mine.done.push(t.id);
       mine.later = mine.later.filter((id) => id !== t.id);
       next(kind, t.id);
@@ -189,11 +228,17 @@ export function did(on, much = 1) {
 // En runde i en modus er slutt. Kalles fra toppliste.js. leads er om den tok ledelsen fra noen.
 export function round(key, row, leads = false) {
   const { counts, points: n } = scoreOf(key, row);
+  lap ??= begin(key);
   for (const [on, much] of Object.entries(counts)) did(on, much);
   if (leads) did('leder');
-  gain(n, (loot) => loot.rounds.push([key, row]));
-  news.push({ text: `+${n} points` });
+  gain(n, (loot) => loot.rounds.push([key, row]), 'round');
   if (sums.daily(key, row)) { extra('dagens'); news.push({ big: true, text: `Today's challenge!\n+${EXTRAS.dagens} points` }); }
+  Object.assign(lap, { key, row, rounds: 1 });
+  if (visit) { visit.rounds++; visit.row = row; }
+  // Spiller du flere runder før kortet kan vises, som foran TV-en, legges de sammen.
+  if (card) { for (const k of Object.keys(lap.parts)) lap.parts[k] += card.parts[k]; Object.assign(lap, { had: card.had, points: lap.points + card.points, rounds: card.rounds + 1 }); }
+  card = close(lap);
+  lap = visit && begin(visit.key);
   changed();
   sums.keep();
 }
@@ -224,7 +269,7 @@ export function banana(remaining, at = null) {
 export function nextGood() {
   const has = points();
   const good = GOODS.filter((g) => g.price > has && !owns(g.id)).sort((a, b) => a.price - b.price)[0];
-  return good ? { name: good.name, left: good.price - has } : null;
+  return good ? { id: good.id, name: good.name, price: good.price, left: good.price - has } : null;
 }
 
 // En bane i historien er ferdig. Regnskapet vises i mørket før den neste, se regnskap.js. key er dit du er kommet, eller ingenting når du er hjemme.
@@ -309,6 +354,7 @@ export function update(game, delta, busy = false) {
   if (start && !quest?.started && !quest?.parked && (read().leg.map !== ORDER[0] || mine.leg.time || mine.leg.points)) mine.leg = legOf({ map: ORDER[0] });
   if (onLeg && !busy && !game.trip) read().leg.time += delta;
   due = null; // det gjelder bare på veien mellom to baner
+  if (!game.trip && !game.travelling && !quest?.finale) enters(bane?.key);
   const jumps = (game.arms?.jumps ?? 0) + (game.jumps ?? 0);
   if (game.trip || game.travelling || busy) last.fresh = false;
   else if (last.fresh && delta > 0) {

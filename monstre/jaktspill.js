@@ -615,6 +615,7 @@ export class HuntGame extends FightGame {
     super.step(delta);
     if (!this.me) return;
     const { trip, scare } = this;
+    this.readvise();
     if (trip?.kind === 'slutt') for (const m of [...this.monsters, ...(this.eels ?? [])]) m.root.visible = false;
     const hands = this.hands();
     if (scare) this.playScare(delta);
