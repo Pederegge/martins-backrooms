@@ -32,7 +32,7 @@ function disc() {
   }
   const bronze = look.prop('#d08c48', { light: [1.25, 0.95, 0.68], shine: 0.9 });
   bronze.vertexShader = bronze.vertexShader.replace('void main() {', 'attribute vec3 tint; varying vec3 vTint; void main() { vTint = tint;');
-  bronze.fragmentShader = bronze.fragmentShader.replace('void main() {', 'varying vec3 vTint; void main() {').replace('gl_FragColor = vec4(finish(c), 1.0)', 'gl_FragColor = vec4(finish(c * vTint), 1.0)');
+  bronze.fragmentShader = bronze.fragmentShader.replace('void main() {', 'varying vec3 vTint; void main() {').replace('gl_FragColor = vec4(finish(c, vWorld, uLight), 1.0)', 'gl_FragColor = vec4(finish(c * vTint, vWorld, uLight), 1.0)');
   return pile.mesh(bronze);
 }
 

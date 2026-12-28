@@ -32,7 +32,7 @@ export function lit(map, { pale = 0.2, bright = 1.6, shine = 0.1, glow = 0 } = {
         vec3 c = mix(t, vec3(dot(t, vec3(0.35, 0.5, 0.15))), uPale) * vTint * uBright;
         c = c * uLit * (0.68 + 0.32 * n.y + 0.1 * n.x) + uLit * uShiny * pow(max(dot(reflect(-view, n), normalize(vec3(0.2, 1.0, 0.15))), 0.0), 14.0) + vTint * uOwn;
         c = mix(c, uFogColour * vTint * uLit * 0.4, fogAmount(distance(vW, cameraPosition)));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vW, vTint * uLit * 0.5), 1.0);
         #include <colorspace_fragment>
       }`,
   });

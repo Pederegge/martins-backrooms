@@ -132,7 +132,7 @@ const behind = () => new THREE.ShaderMaterial({
         c = vN.y < 0.0 ? mix(vTint, vec3(1.0), 0.25) * (0.12 + 0.75 * bars * smoothstep(0.62, 0.1, r)) : vTint * 0.12 * smoothstep(0.6, 0.2, abs(r - 0.3));
       }
       c = mix(c, uFogColour * vTint * 0.3, 0.7 * fogAmount(far));
-      gl_FragColor = vec4(finish(c), 1.0);
+      gl_FragColor = vec4(finish(c, vWorld, vTint * 0.4), 1.0);
       #include <colorspace_fragment>
     }`,
 });
@@ -183,7 +183,7 @@ const body = (map) => new THREE.ShaderMaterial({
       float open = smoothstep(4.5, 2.6, length(cameraPosition.xz - vMid.xz)) * smoothstep(0.0, 0.03, abs(fract(t * 0.17) - 0.5));
       c = mix(c, mix(vec3(0.01), vec3(1.5, 0.85, 0.25), open), max(vEye, 0.0));
       c = mix(c, uFogColour * vTint * 0.3, 0.7 * fogAmount(far));
-      gl_FragColor = vec4(finish(c), 1.0);
+      gl_FragColor = vec4(finish(c, vWorld, vTint * 0.4), 1.0);
       #include <colorspace_fragment>
     }`,
 });

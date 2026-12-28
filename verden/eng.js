@@ -494,7 +494,7 @@ function laundry() {
         vec3 light = uDaylight * vec3(0.1, 0.115, 0.105) * (0.75 + 0.35 * n.y) * mix(vec3(1.0), vec3(0.8, 0.85, 1.0) + vec3(1.5, 1.15, 0.8) * vSun * (front + 0.75 * through), uDay);
         float d = distance(cameraPosition, vWorld);
         c = mix(c * light * 1.3, uFogColour * light * 0.6, fogAmount(d));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vWorld, uDaylight * 0.12), 1.0);
         #include <colorspace_fragment>
       }`,
   });
