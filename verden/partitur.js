@@ -13,6 +13,7 @@ const SLOW = 0.62;      // så sakte går den glade sangen når sola er nede
 const SHINING = [1.95, 1.85, 1.75, 1.4, 1.3]; // hvor høyt hjertet spiller på hvert trinn når det skinner
 const UNDER = { jakt: 0.85, fare: 0.8, uro: 0.55 }; // resten av tiden ligger det under, eller er helt stille
 const LOBBY = 1.9;
+const TALLY = 0.6;      // under tellingen mellom to baner i historien, se regnskap.js
 const FLIGHT = 1.35;    // og på flukten hjem
 const ACTS = { laast: 'laast', inn: 'start', knapper: 'start', tunnel: 'ut', fly: 'fly', sikte: 'fly', hyper: 'hyper', hjem: 'jorda' }; // delene i flukt.js og scenene i puls.js
 const PRESENCE = 5;     // så mange desibel løftes alt over bassen, for høyttalerne i brillene har lite bunn
@@ -190,9 +191,10 @@ export class Score {
       const lobby = only === 'lobby' && this.pulsing;
       this.moment = null;
       this.shining = lobby ? 0.85 : only === 'hjem' ? 0.7 : 0;
-      this.beat(delta, lobby ? 'lobby' : null, 0, { level: LOBBY * quiet });
+      const tally = only === 'regnskap' && this.pulsing;
+      this.beat(delta, lobby ? 'lobby' : tally ? main : null, 0, { level: tally ? TALLY : LOBBY * quiet });
       for (const name of this.voices.keys()) if (name !== only) this.fade(name, 0, 2);
-      if (!lobby && only !== 'stille') this.fade(only, only === 'hjem' ? 0.9 : 0.6, only === 'hjem' ? 1.5 : 4);
+      if (!lobby && !tally && only !== 'stille') this.fade(only, only === 'hjem' ? 0.9 : 0.6, only === 'hjem' ? 1.5 : 4);
       return false;
     }
     for (const name of this.voices.keys()) if (![...this.themes, ...HUNTS, 'sol', 'puls'].includes(name)) this.fade(name, 0, 3);

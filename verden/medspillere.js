@@ -6,7 +6,9 @@ import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
+import { FAKTER } from './fakter.js';
 import { along, fill } from './flokk.js';
+import { Jokes } from './ablegoyer.js';
 import { FRIENDS } from './apeliv.js';
 import { talk } from './venneprat.js';
 import { mouthOf } from '../monstre/liv.js';
@@ -294,6 +296,8 @@ export class Bot extends Mate {
   }
 }
 
+Object.assign(Bot.prototype, FAKTER);
+
 export class Squad {
   // count er hvor mange som er med, og door stedet de kommer inn, som { x, z }.
   // all tar også med den apen du har valgt selv, for når du er noe annet.
@@ -426,6 +430,9 @@ export class Squad {
       this.flashes.splice(this.flashes.indexOf(f), 1);
     }
   }
+
+  // Vennene dine tuller når det er rolig, se ablegoyer.js.
+  jokes(delta, calm = true) { if (this.bots.some((b) => b.who.pal !== undefined)) (this.fun ??= new Jokes(this.game)).update(delta, this.bots, calm); }
 
   // Et lysglimt der noen kommer eller går.
   flash({ x, z }, size = 2) {

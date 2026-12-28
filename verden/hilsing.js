@@ -2,24 +2,25 @@
 // Her merkes det, og så sies det til den som bestemmer hva vennene gjør, se vennedag.js. Hva de husker om deg, står i vennskap.js.
 import * as THREE from 'three';
 import { ask, follows } from './flokk.js';
-import { gap } from './smaatt.js';
+import { between, gap } from './smaatt.js';
 import { bond, lately, memory, shared, slaps } from './vennskap.js';
 
 const [BO, KIKI, PIP] = [0, 1, 2];
-const YES = [['I am in.', 'hei'], ['Yes! Where to?', 'jubel'], ['With you? OK!', 'jubel']]; // når du ber dem bli med
-const BYE = [['I guard the fire.', 'hei'], ['See you up here!', 'kom'], ['I wait here. Safe!', 'hei']];
+const YES = [['Snacks first?', 'hei'], ['Try to keep up!', 'jubel'], ['You need a brain.', 'jubel']]; // når du ber dem bli med
+const BYE = [['More food for me.', 'hei'], ['Bye, slowpoke!', 'kom'], ['Good luck. Ha.', 'hei']];
 const FIVE = 1.45;           // så nær må du stå for å slå i hånda, i meter
 const SEES = 13;             // og så langt unna ser de at du vinker
 const LOOKS = 1.1;           // sekunder du ser på en før den ser tilbake
-const HUGS = 200;            // sekunder mellom hver gang en av dem vil ha en klem
+const VISITS = [55, 95];     // sekunder mellom hver gang en av dem finner på noe med deg
+const HUGS = 0.12;           // og så ofte er det en klem
 const GREETS = 45;           // så lenge må du ha vært borte før de hilser igjen
-const TEASES = 0.14;         // så ofte tuller Bo med hånda
+const TEASES = [0.1, 0.4, 0]; // så ofte trekker hver av dem hånda unna. Det er mest Kiki
 const SITS = 7;              // sekunder dere sitter sammen før den sier noe
 const V = (...a) => new THREE.Vector3(...a);
 
 export class Hello {
   constructor(day) {
-    Object.assign(this, { day, game: day.game, time: 0, stare: null, hands: { L: {}, R: {} }, sign: null, gone: 99, hug: HUGS * 0.5, still: 0, rest: 0, sat: null, forced: [0, 0, 0], beats: [] });
+    Object.assign(this, { day, game: day.game, time: 0, stare: null, hands: { L: {}, R: {} }, sign: null, gone: 99, hug: between(...VISITS) * 0.6, still: 0, rest: 0, sat: null, forced: [0, 0, 0], beats: [] });
   }
 
   // Ber vennen om noe. Den som bestemmer, gjør det, og er det en annen, får den en melding.
@@ -35,7 +36,8 @@ export class Hello {
     const m = day.mates[i];
     if (!m || !day.leads) return;
     const who = seat;
-    if (w === 'vink') day.respond(m, 'wave', { long: 2.3, who });
+    if (w === 'vink') day.respond(m, i === BO ? 'chill' : 'wave', { long: 2.3, who });
+    else if (w === 'tull') { if (!m.wanted && !m.item) day.visits(m, seat); }
     else if (w === 'bryst') day.respond(m, i === BO ? 'beat' : i === KIKI ? 'hop' : 'nods', { long: 2, who });
     else if (w === 'tommel') day.respond(m, 'nods', { long: 1.5, who });
     else if (w === 'klapp') day.respond(m, 'clap', { long: 2.6, args: { times: 3 }, who });
@@ -76,13 +78,15 @@ Also through portals.`, 3.5); }
   // --- High five ---
 
   // Hånda til vennen er oppe. Slår du i den, smeller det.
-  fives(m, seat) {
+  // asks er sant når det var vennen som rakte opp hånda. Da må du svare, også på skjerm.
+  fives(m, seat, asks = 0) {
     const { day, game } = this;
     const mine = seat === day.mine;
     return {
       touch: (at, far) => {
         if (!mine) { if (!this.forced[m.id]) return false; this.forced[m.id]--; return true; }
-        if (!game.inVR) return true;
+        if (asks && this.time - (this.yes ?? -9) < 1) return true; // med knappen
+        if (!game.inVR) return !asks;
         const side = ['L', 'R'].find((s) => game.hands()[s]?.position.distanceTo(at) < far + 0.05);
         if (side) this.side = side;
         return Boolean(side);
@@ -120,9 +124,10 @@ Also through portals.`, 3.5); }
   }
 
   five(m) {
+    if (m.act?.name === 'five') this.yes = this.time;
     if (this.rest > 0 || m.act?.name === 'five') return;
     this.rest = 3;
-    this.want(m.id, 'fem', { times: slaps(m.id), tease: m.id === BO && bond(BO).fives > 1 && Math.random() < TEASES });
+    this.want(m.id, 'fem', { times: slaps(m.id), tease: bond(m.id).fives > 1 && Math.random() < TEASES[m.id] });
   }
 
   wave() {
@@ -248,14 +253,14 @@ Also through portals.`, 3.5); }
     if (seen !== this.stare?.m) this.stare = seen ? { m: seen, for: 0 } : null;
     if (this.stare && (this.stare.for += delta) > LOOKS) { this.stare.for = -5; seen.glance = 1.6; }
     this.together(delta);
-    // En klem av og til, når det er rolig.
+    // Står du stille, finner den du ser på, på noe med deg.
     const moved = this.was ? gap(head, this.was) / Math.max(delta, 0.001) : 0;
     this.was = { x: head.x, z: head.z };
     this.still = moved > 0.5 ? 0 : this.still + delta;
     this.hug -= delta;
     if (this.hug < 0 && this.still > 3 && !day.play.resting && !day.play.held.L && !day.play.held.R) {
       const m = this.facing(4.5, 0.6);
-      if (m && !m.react && !m.wanted && !m.item && day.scripts.every((s) => !s.cast.includes(m) || s.cast.length === 1)) { this.hug = HUGS; this.want(m.id, 'klem'); }
+      if (m && !m.react && !m.wanted && !m.item && day.scripts.every((s) => !s.cast.includes(m) || s.cast.length === 1)) { this.hug = between(...VISITS); this.want(m.id, Math.random() < HUGS ? 'klem' : 'tull'); }
     }
   }
 

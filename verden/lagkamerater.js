@@ -80,7 +80,7 @@ class Fighter extends Bot {
   // Pip taster på armbåndet.
   type(delta, act) {
     const { gift, squad } = this;
-    if (!act.said) { act.said = true; this.says('Hacking...', 'undring'); }
+    if (!act.said) { act.said = true; this.says(pick(['Hacking... easy.', 'Watch the genius.', 'Zap time!']), 'undring'); }
     if (act.time > gift.types && !act.done) { act.done = true; squad.zap(this); }
     const tap = (s) => this.at(s * 0.1, 0.5 + 0.03 * Math.sin(act.time * 24 + s * 1.6), 0.28);
     return { look: this.at(0, 0.35, 0.4), hands: { L: tap(1), R: tap(-1) } };
@@ -249,7 +249,7 @@ export class Team extends Squad {
     for (const b of this.bots) {
       if (b.floored) { this.heal(b); b.stop('pant', between(1.5, 2.5)); }
       b.health = b.gift.health;
-      Object.assign(b, { foe: null, joy: between(3, 5), late: between(0.2, 1.2), fived: Math.random() < 0.35, feeling: null });
+      Object.assign(b, { foe: null, joy: between(3, 5), late: between(0.2, 1.2), fived: Math.random() < (b.who.pal === 0 ? 0 : 0.35), feeling: null });
     }
   }
 
@@ -262,6 +262,7 @@ export class Team extends Squad {
     this.place.sight = foes.length && Math.hypot(forward.x, forward.z) > 0.2 ? { way: Math.atan2(forward.x, forward.z) } : null;
     this.place.room = this.fighting ? ROOM : undefined;
     if (this.fighting) this.hunt(delta, foes); else this.calm();
+    this.jokes(delta, !this.fighting && this.bots.every((b) => !(b.joy > 0)));
     Object.assign(this.place.home, { x: head.x, z: head.z, r: 4 });
     for (const b of this.bots) {
       b.armed = this.chapter.state !== 'sverd';
@@ -294,6 +295,7 @@ export class Team extends Squad {
         if (gap(b, head) > 1.25) return { x: head.x, z: head.z, close: 1.15, speed: b.who.speed };
         b.fived = true;
         b.stop('five', 3);
+        b.says(['Up top!', 'Did you see me?', 'All my plan!'][b.who.pal], 'jubel');
         return null;
       }
       return { ...here, act: b.who.nerve > 0.75 ? 'beat' : 'hop' };
