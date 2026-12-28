@@ -12,13 +12,14 @@ import { HATS, chosenHat, fitHat, fluff, hang, open } from './hatter.js';
 import { Cuddle } from './kos.js';
 import { nameTag } from './medspillere.js';
 import { CD, CRATE, CW, FALL, HOOP } from './leker.js';
+import { PINGPONG } from './plantegning.js';
 import { between, gap, pick } from './smaatt.js';
 
 const PALS = [
   { id: 'en', size: 1.02, fond: 1, likes: { beat: 2, tumble: 1.5, wander: 0.6 }, looks: { mandrill: 'Rumba' }, at: [3.3, 6.6], arm: 0.72 },
   { id: 'to', size: 0.84, fond: 1.6, likes: { hop: 2.5, tumble: 2, sit: 0.5, wander: 0.6 }, looks: { saki: 'Saki' }, at: [0.9, 8.6], arm: 0.55 },
 ]; // looks er slaget og navnet, de samme som i medspillere.js, så du kjenner dem igjen i modusene. arm er hvor ofte de treffer kurven
-const EDGE = { x: [-2.15, 4.45], z: [0.55, 11.4] };
+const EDGE = { x: [-2.15, 4.45], z: [0.55, 19.4] };
 const WALK = 1.6;
 const PLAYS = [3, 8];         // sekunder mellom hver gang de finner på noe med en leke eller en hatt
 const CATCH = 0.5;            // så nær brystet må en leke fly før de kan ta den
@@ -26,7 +27,7 @@ const HANDS = 0.6;            // og så ofte klarer de det
 const COMPANY = 5;            // er du nærmere enn dette, vil de helst kaste til deg
 const HARD = 2.4;             // meter i sekundet før et dytt velter dem
 const ENOUGH = 14;            // sekunder de prøver før de gir opp
-const BUSY = ['couch', 'fetch', 'show', 'dress', 'preen', 'copy', 'greet'];
+const BUSY = ['couch', 'fetch', 'show', 'dress', 'preen', 'copy', 'greet', 'pong'];
 const FACES = { show: 'happy', dress: 'busy', preen: 'brave', copy: 'laugh', greet: 'happy', bonk: 'laugh', fetch: 'happy' };
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -42,6 +43,7 @@ class Pal extends Mate {
   get toy() { return this.pals.toys.held[this.who.id] ?? null; }
 
   face() {
+    if (this.act?.name === 'pong') return this.act.mood > 0 ? 'laugh' : this.act.mood < 0 ? 'sad' : 'busy';
     if (this.act?.name !== 'couch') return FACES[this.act?.name] ?? super.face();
     const good = this.pals.lobby.sofa.feels(this);
     return good > 0.1 ? 'laugh' : good < -0.1 ? 'sad' : 'busy';
@@ -90,6 +92,7 @@ class Pal extends Mate {
     this.lazy -= delta;
     this.eye = eye;
     this.notice(delta, eye);
+    if (this.act?.name !== 'pong' && this.pals.inside(V(this.x, 0, this.z)).x > EDGE.x[1] + 0.2) this.begin('pong', { length: Infinity }); // hjem fra hallen
     super.update(delta, eye);
     this.land(delta);
     const { toy } = this;
@@ -102,7 +105,7 @@ class Pal extends Mate {
     const { pals, act } = this;
     const chest = this.at(0, 0.6, 0.1);
     if (pals.panic) { if (act?.name !== 'cower') this.begin('cower', { length: 3 }); return; }
-    if (act?.name === 'couch') return; // den spiller eller ser på
+    if (['couch', 'pong'].includes(act?.name)) return; // den spiller eller ser på
     if (this.lazy < 0) {
       for (const t of pals.toys.toys) {
         if (t === act?.toy || pals.toys.holder(t) || t.speed.length() < 1.4 || (t.by === this.who.id && t.speed.y > -1)) continue;
@@ -193,6 +196,56 @@ class Pal extends Mate {
     act.lean = (act.lean ?? 0) + ((pad.x ?? 0) * 0.16 - (act.lean ?? 0)) * Math.min(1, delta * 7);
     const press = pad.a || pad.b || pad.c ? 0.03 : 0;
     return { look: good < -0.4 ? this.at(0, 0.1, 0.5) : glass, roll: -act.lean, hands: { L: this.at(0.09, 0.36 + 0.3 * Math.abs(act.lean), 0.3), R: this.at(-0.09, 0.36 + press, 0.3) } };
+  }
+
+  // Går ut i hallen til bordtennisbordet og spiller, og går hjem igjen etterpå. game er PingPong i bordtennis.js. Utenfor stua finner den veien selv.
+  pong(delta, act, eye) {
+    const { chimp, pals } = this;
+    const { game } = act;
+    const here = pals.inside(V(this.x, 0, this.z));
+    const spot = game?.stand;
+    const over = act.over || !spot || game.bot.mate !== this;
+    act.held = true;
+    chimp.ground += (0 - chimp.ground) * Math.min(1, delta * 12);
+    const step = (goal, speed, slack = 0.12) => {
+      const far = gap(goal, here);
+      if (far > slack) { here.x += ((goal.x - here.x) / far) * Math.min(far, speed * delta); here.z += ((goal.z - here.z) / far) * Math.min(far, speed * delta); }
+      const at = pals.outside(here);
+      if (far > slack) this.turn(delta, at.x + (at.x - this.x) * 50, at.z + (at.z - this.z) * 50, 9);
+      Object.assign(chimp, { x: at.x, z: at.z });
+      return far <= slack;
+    };
+    if (!over && !act.there) {
+      const door = V(4.3, 0, 5.6);
+      if (!act.through) {
+        act.through = here.x > 4.7 || this.walk(delta, pals.outside(door), WALK * 1.7, 0.35);
+        return { moving: true };
+      }
+      if (act.time > 14) { act.there = true; Object.assign(here, spot); }
+      const side = V(7.6, 0, spot.z);
+      act.round ||= here.x > side.x || step(side, WALK * 2, 0.2);
+      if (act.round) act.there ||= step(spot, WALK * 2);
+      return { moving: true };
+    }
+    if (over) {
+      // Rundt bordet og inn i stua igjen.
+      const inner = V(4.1, 0, 5.6);
+      if (here.x < 4.3) { act.length = 0; return {}; }
+      act.back ||= here.x < 7.7 || step(V(7.6, 0, here.z), WALK * 1.4, 0.2);
+      if (act.back && step(inner, WALK * 1.4, 0.25)) act.length = 0;
+      return { moving: true };
+    }
+    game.arrive();
+    const shy = Math.abs(spot.x - here.x) > 0.06;
+    Object.assign(here, { x: here.x + (spot.x - here.x) * Math.min(1, delta * 9), z: spot.z });
+    const at = pals.outside(here);
+    Object.assign(chimp, { x: at.x, z: at.z });
+    const ahead = pals.outside(V(here.x, 0.6, spot.z < PINGPONG.z ? 9 : 1));
+    this.turn(delta, ahead.x, ahead.z, 9);
+    act.since = (act.since ?? 0) + delta;
+    if (act.since > 1.3) act.mood = 0;
+    if (act.mood > 0) return { look: eye, hands: { L: this.at(0.3, 0.95 + 0.08 * Math.sin(this.time * 12), 0.12), R: pals.outside(game.bot.racket.at) } };
+    return { moving: shy, look: pals.outside(game.at), hands: { R: pals.outside(game.bot.racket.at) } };
   }
 
   // Vinker når den ser deg første gang.

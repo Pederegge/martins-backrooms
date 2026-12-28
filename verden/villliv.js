@@ -21,7 +21,7 @@ const WATER = -0.45;
 
 const at = (x, z, h = ground.at(x, z)) => ({ x, z, h });
 const POOL = [at(65, 50.8), at(70.5, 51.3), at(77, 51.2), at(83.6, 50.3)];
-const LOOKOUTS = [at(50, 80), at(40, 50, 2.6), at(44, 43, 5.2), at(104.6, 69.4, 5), at(103, 95, 5), at(121.6, 69.6, 8), at(36, 120, 8.2), at(88, 45.5), at(94, 62), at(66, 90), at(60, 73)];
+const LOOKOUTS = [at(50, 80), at(40, 50, 2.6), at(44, 43, 5.2), at(104.6, 69.4, 13), at(103, 95, 13), at(121.6, 69.6, 16), at(36, 120, 8.2), at(88, 45.5), at(94, 62), at(66, 90), at(60, 73)];
 const CAPS = [0, 1, 17];                        // soppene de kommer opp på
 const SEATS = [0.9, 2.1, 3.3, 4.5, 5.6].map((a) => at(FIRE.x + Math.sin(a) * 1.85, FIRE.z + Math.cos(a) * 1.85));
 const RUNS = [at(84, 94), at(66, 76), at(88, 86), at(64, 82), at(70, 62), at(80, 64), at(76, 90), at(66, 97), at(92, 82), at(58, 82)];
