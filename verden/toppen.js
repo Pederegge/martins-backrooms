@@ -58,7 +58,6 @@ const AHEADS = [8.6, 6, 3.8];            // så langt foran deg løper Bo, Kiki 
 const GUSTS = 3.6;                       // nærmere lyset enn dette kommer du ikke mens det holder en av dem
 const [SPRINT, CHASE] = [8, 6.2];        // så fort løper de, og så fort kommer strålen etter, i meter i sekundet
 const BACK = 7;                          // og så langt bak deg er den til den slår til
-const RESCUED = [[55.7, 33.2], [56.3, 34.8], [56, 36.4]]; // der de er på brua når du ser dem igjen etter filmen
 const PATIENT = 8.6;                     // står du og ser feil vei så lenge, snus du dit vennene er
 const [CLIMBS, WAITS, SPENDS] = [4, 11, 2.7]; // så langt må du ha løpt før den slår til, så lenge venter den likevel, og så lenge har dere til å se på hverandre
 const [REACHING, LIFTS] = [1.9, 0.55];    // sekundene en venn strekker seg mot deg, og farten opp imens
@@ -374,7 +373,7 @@ export class Summit extends Raid {
     this.ufo.ufo.visible = true;
     game.quest.finale = new ArriveFilm(this, { fires: CAMPFIRE, floor: floorAt, deck: DECK, near: { x: 57.6, z: 56.4 } }, () => {
       this.taken = SEEN;
-      for (const m of this.mates) { const [x, z] = RESCUED[m.id]; Object.assign(m.chimp, { x, z, ground: floorAt(z) }); m.ran = this.along(m); }
+      for (const m of this.mates) { const [x, z] = CAMPFIRE[m.id]; Object.assign(m.chimp, { x, z, ground: floorAt(z) }); } // der filmen slapp dem
       game.trip = null;
       game.arrive(true);
     });
@@ -422,6 +421,7 @@ export class Summit extends Raid {
     const held = this.phase === 'snatches' && this.holding > 0;
     for (const [n, m] of row.entries()) {
       this.light(m, Math.max(m.id === KIKI ? 1.2 : 0.3, 0.55 * smooth(taken, 7.2, 8.4)));
+      if (m.z > MAIN.z1 - 0.3) { m.flight = this.down(m, [56, 38], SPRINT); continue; } // fra bålet og opp på brua
       const at = this.along(m);
       const goal = held && n === 0 ? at : Math.min(end - 1.4 * m.id, this.ran + AHEADS[m.id]);
       const prey = this.phase === 'snatches' && !n;
