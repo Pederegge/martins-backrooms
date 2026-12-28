@@ -29,7 +29,7 @@ const CLOSE = [0.9, 1.15];  // kommer en du ikke kjenner nærmere enn dette, er 
 const ABOVE = 0.42;        // så høyt over øynene er navnet
 const FAR = 500;           // meter fra midten av kartet. Alt utenfor er tull
 const SHUT = 0.35;         // er forhenget mer åpent enn dette, er det ikke noe å gjemme seg bak
-const WEARS = ['face', 'hands', 'buddy', 'suit', 'hat', 'trail', 'blade'];
+const WEARS = ['face', 'hands', 'buddy', 'suit', 'hat', 'trail', 'blade', 'medal'];
 
 const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
 const [turn, goal] = [new THREE.Quaternion(), new THREE.Quaternion()];

@@ -2,6 +2,7 @@
 // Du faller som ellers. Her er det du kjenner på veien: vinden som stiger, en rolig kant i synsfeltet, og det store plasket.
 // Er det land under deg, åpner det seg et stort blad over hodet ditt, og du daler rolig ned dit du ser. Slik kan man hoppe fra hvor som helst.
 import * as THREE from 'three';
+import { did, play } from './oppgaver.js';
 import { Pile } from './ruinlys.js';
 import { SURFACE } from './vann.js';
 
@@ -135,6 +136,8 @@ export class Plunge {
     game.sound?.from('bobler', [x, -0.6, z], { level: 1, rate: 0.9, reach: 4 });
     game.shudder?.(1, 260 + 200 * big);
     chapter.tag?.life.cheer({ x, z }, 45);
+    play('stup', game.head);
+    did('stup');
     this.under = BUBBLES;
     if (game.arms.velocity.y < -DEEP) game.arms.velocity.y = -DEEP;
     this.note = `${how ?? 'Splash!'}\n${Math.round(fallen)} m`;

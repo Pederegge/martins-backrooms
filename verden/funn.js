@@ -24,6 +24,10 @@ function save() {
 
 onFresh(() => { mine = null; version++; });
 export const stamp = () => version;
+
+// Hører på alt nytt som skrives ned. Poengene i oppgaver.js bruker den.
+let hears = null;
+export const onNoted = (f) => { hears = f; };
 export const noted = (id) => read().noted.has(id);
 export const seen = (id) => read().seen.has(id);
 
@@ -41,6 +45,7 @@ export function note(...ids) {
   if (!fresh.length) return false;
   for (const id of fresh) mine.noted.add(id);
   save();
+  hears?.(fresh);
   return true;
 }
 

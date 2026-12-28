@@ -29,7 +29,7 @@ const SPOTS = [{ side: 0, out: 0.62, size: 1.05 }, { side: 0.92, out: 0.42, size
 const APES = 4;                         // tre på scenen, og en på vei ut
 const DISC = { r: 0.33, high: 0.07 };   // platen den i midten står på
 const LAMP = 1.62;                      // høyden på lampene
-const ROWS = [['suit', 'COSTUMES'], ['hat', 'HATS'], ['face', 'FACES'], ['hands', 'HANDS'], ['buddy', 'BUDDIES'], ['trail', 'TRAILS'], ['blade', 'SWORDS']];
+const ROWS = [['suit', 'COSTUMES'], ['hat', 'HATS'], ['face', 'FACES'], ['hands', 'HANDS'], ['buddy', 'BUDDIES'], ['trail', 'TRAILS'], ['blade', 'SWORDS'], ['medal', 'MEDALS']];
 const ONE = { suit: 'COSTUME', hat: 'HAT', trail: 'TRAIL', blade: 'SWORD', build: 'BUILDING' };
 const SETS = ['suit', 'hat', 'trail', 'blade', 'build'];
 const NEAR = 1.9;                       // så nær må du stå for å trykke
@@ -47,6 +47,22 @@ function chest(pen, x, y, r, open) {
   if (open) part('#ffd65c', x - r * 0.85, y - r * 0.42, 1.7 * r, r * 0.42, 6);
   for (const s of [-0.72, 0.52]) { part(GOLD, x + s * r, y, r * 0.2, r * 0.9, 2); part(GOLD, x + s * r, y - r * 0.75 - lift, r * 0.2, r * 0.7, 2); }
   part(GOLD, x - r * 0.17, y - r * 0.2 - lift, r * 0.34, r * 0.42, 4);
+}
+// Medaljen på hylla. Den du ikke har, er grå.
+function medal(pen, tint, x, y, size, mine) {
+  const r = size * 0.24;
+  pen.save();
+  if (!mine) pen.globalAlpha = 0.45;
+  pen.strokeStyle = mine ? tint : '#6b7f8a';
+  pen.lineWidth = size * 0.12;
+  pen.beginPath(); pen.moveTo(x - size * 0.26, y - size * 0.42); pen.lineTo(x, y + size * 0.08); pen.lineTo(x + size * 0.26, y - size * 0.42); pen.stroke();
+  pen.fillStyle = mine ? GOLD : '#8fa1ab';
+  pen.beginPath(); pen.arc(x, y + size * 0.18, r, 0, 7); pen.fill();
+  pen.fillStyle = mine ? '#fff0b8' : '#c3cdd3';
+  pen.beginPath();
+  for (let i = 0; i < 10; i++) { const [a, k] = [(i * Math.PI) / 5, (i % 2 ? 0.34 : 0.72) * r]; pen.lineTo(x + k * Math.sin(a), y + size * 0.18 - k * Math.cos(a)); }
+  pen.fill();
+  pen.restore();
 }
 const canvasOf = (wide, high) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(wide * DOTS), height: Math.round(high * DOTS) });
@@ -514,7 +530,7 @@ export class Shop {
     const { game, pick } = this;
     this.act.down = 1;
     if (owns(pick.id)) { if (this.canWear) putOn(pick.id, worn()[pick.slot] !== pick.id); game.sound.once('knapp'); return; }
-    if (!pick.price) { game.sound.once('knapp'); game.say(pick.chest ? `Open the treasure chest\nin ${placeOf(pick)}.` : pick.level ? `Reach level ${pick.level} to get it.` : `Find ${pick.book} things for the book.`, 4); return; }
+    if (!pick.price) { game.sound.once('knapp'); game.say(pick.cups ? `Win a trophy in ${pick.win}.` : pick.chest ? `Open the treasure chest\nin ${placeOf(pick)}.` : pick.level ? `Reach level ${pick.level} to get it.` : `Find ${pick.book} things for the book.`, 4); return; }
     const short = priceOf(pick.id) - points();
     if (!buy(pick.id)) {
       game.sound.once('knapp');
@@ -569,8 +585,7 @@ export class Shop {
     const left = 128;
     write(pen, pick.name.toUpperCase(), left, 54, 54, GOLD, { weight: 800, room: 440 });
     if (mine) write(pen, on ? 'YOU HAVE IT ON' : 'IT IS YOURS', left, 118, 40, ON, { weight: 800, room: 410 });
-    else if (pick.chest) write(pen, `TREASURE: ${placeOf(pick).toUpperCase()}`, left, 118, 40, '#e8e2cf', { weight: 800, room: 410 });
-    else if (!pick.price) write(pen, pick.level ? `TROPHY: LEVEL ${pick.level}` : `TROPHY: FIND ${pick.book}`, left, 118, 40, '#e8e2cf', { weight: 800, room: 410 });
+    else if (!pick.price) write(pen, pick.cups ? `WIN IT: ${pick.win.toUpperCase()}` : pick.chest ? `TREASURE: ${placeOf(pick).toUpperCase()}` : pick.level ? `TROPHY: LEVEL ${pick.level}` : `TROPHY: FIND ${pick.book}`, left, 118, 40, '#e8e2cf', { weight: 800, room: 410 });
     else write(pen, `${price} POINTS`, left, 118, 52, points() >= price ? ON : '#ff9a7a', { weight: 800, room: 410 });
     if (!mine && pick.price && points() < price) write(pen, `${price - points()} TO GO`, left, 160, 26, '#e8e2cf', { weight: 700 });
     const label = mine ? (!this.canWear ? '' : on ? 'OFF' : 'WEAR') : pick.price ? 'BUY' : '';
@@ -612,6 +627,7 @@ export class Shop {
       const size = Math.min(2 * a - 12, 2 * b - (name ? 88 : 50));
       const image = tileOf(this.pictures, good);
       if (image) pen.drawImage(...image, x - size / 2, y - b + 8, size, size);
+      else if (good.cups) medal(pen, good.tint, x, y - b + 8 + size / 2, size, owns(good.id));
       else if (good.level) write(pen, `LV ${good.level}`, x, y - b + 8 + size / 2, 34, GOLD, { align: 'center', weight: 800 });
       else if (good.chest) chest(pen, x, y - b + 10 + size / 2, size * 0.36, owns(good.id));
       if (name) write(pen, name, x, y + b - 56, 26, '#e8e2cf', { align: 'center', weight: 800, room: 2 * a - 14 });

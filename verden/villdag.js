@@ -7,7 +7,7 @@ import { Course } from './egenloype.js';
 import { Hut } from './hytte.js';
 import { CampMirror } from './leirspeil.js';
 import { earn } from './laaser.js';
-import { did } from './oppgaver.js';
+import { did, play } from './oppgaver.js';
 import { air } from './ruinlys.js';
 import { Bounce } from './sprett.js';
 import { Tag } from './sisten.js';
@@ -38,6 +38,8 @@ import { FirstSteps } from './nykommer.js';
 import { TopGate } from './toppport.js';
 import { night } from './villstoff.js';
 
+const BUILT = 5; // så mange deler må du sette opp før det gir poeng for å bygge i dag
+
 export class Wilderness extends Secret {
   constructor(quest) {
     const { bane } = quest;
@@ -66,7 +68,7 @@ export class Wilderness extends Secret {
         for (const [list, seen] of [[MUSHROOMS, mushrooms], [CAPS, course?.caps], [FERD.CAPS, ferd]]) { const i = list.findIndex(([a, b]) => a === x && b === z); if (i >= 0) seen?.hit(i, air.uTime.value); }
       },
       reach: true,
-      after: (spring) => this.race.after(spring, this.bounce.targets),
+      after: (spring) => { play('sprett', this.game.head); return this.race.after(spring, this.bounce.targets); },
     });
     this.gong = new BigGong(this);
     this.first = first;
@@ -188,6 +190,7 @@ export class Wilderness extends Secret {
   built(part, fine) {
     const [x, , z] = part.pose.at;
     did('bygd');
+    if ((this.raised = (this.raised ?? 0) + 1) === BUILT) play('bygge', { x, y: part.pose.at[1], z });
     if (this.hut.treehouse) earn('overlev');
     if (fine || Math.random() < 0.35) this.tag.life.cheer({ x, z });
   }
