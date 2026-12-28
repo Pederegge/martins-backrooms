@@ -31,6 +31,7 @@ const [KNOWN, KNOWN_HARD, GLANCE] = [120, 60, 10]; // har du klart banen før, m
 const [LOST, LOOKED, RESTED] = [7, 2.5, 25]; // står du stille så lenge og ser deg rundt så mye, i radianer, leter du. Så lenge til den ser etter det igjen
 const THINKS = ['oya', 'kopiene']; // her står du stille fordi du gjemmer deg eller tenker
 const [AWAY, CALLS] = [4, 14];     // så lenge har du sett en annen vei før Mango roper på deg, og så ofte
+const NEWEACH = ['ruinbyen']; // her ligger delene nye steder hver gang, så Mango viser vei også når du har klart banen før
 const SOON = 6;             // etter at du har mistet et liv
 const [SHOWN, CLEAR, MOST] = [22, 0.6, 150]; // så lenge viser den vei når du ikke følger etter, så tydelig, og så lenge når du gjør det
 const [FRONT, OVER] = [4.2, 0.5]; // så langt foran deg flyr Mango, og så høyt over tingen når du er framme
@@ -66,7 +67,7 @@ export const sparks = () => new THREE.ShaderMaterial({
 
 export class Help {
   constructor(quest) {
-    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, known: cleared(quest.bane.key), left: 0, led: 0, flow: 0, hinted: false, lead: null });
+    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, known: cleared(quest.bane.key) && !NEWEACH.includes(quest.bane.key), left: 0, led: 0, flow: 0, hinted: false, lead: null });
   }
 
   // Hvor tydelig hjelpen er nå, fra 0 til 1.
