@@ -1,5 +1,7 @@
-// Hungry Bo: bytt plass på to frukter så tre like blir liggende på rad. Bo peker på det han vil ha, og får han det, får du mer tid.
+// Hungry Bo: bytt plass på to frukter så tre like blir liggende på rad. Bo sier hva han vil ha, og du har et visst antall bytter på deg.
+// Får han det, kommer neste brett, som er litt vanskeligere. Det er ingen klokke: du kan tenke så lenge du vil.
 // Fire på rad gir en stein som faller rett ned gjennom alt under seg. Fem gir en tukan som henter ti av den frukten det er mest av.
+// Fra brett fire er noen frukter surret fast i lianer. De kan ikke flyttes, men ligger de på rad, går lianen.
 // Spillet er regnet i faste skritt og bruker bare knappene, fingeren og sitt eget frø, som de andre spillene i denne mappen.
 import { C, Pixels, dice, drawApe } from './piksler.js';
 import { STAND, cheer, idle } from './aper.js';
@@ -11,9 +13,9 @@ const [COLS, ROWS, CELL] = [7, 8, 24];
 const [LEFT, TOP] = [12, 58];
 const KINDS = 6;
 const [SWAP, POP, FALL] = [0.15, 0.3, 380]; // sekunder et bytte og en smell varer, og farten når frukten faller
-const START = 60;               // sekunder du begynner med
-const MOST = 75;                // og aldri mer enn dette på klokka
-const TREAT = [13, 5];          // sekunder du får når Bo er fornøyd: først, og når det er blitt vanskelig
+const MOVES = 18;              // bytter på hvert brett
+const NEXT = 1.7;               // sekunder navnet på neste brett står
+const SPARE = 50;               // poeng for hvert bytte du har igjen
 const HINT = 6;                 // så lenge står du stille før spillet viser deg et bytte
 const EACH = 10;                // poeng for en frukt
 
@@ -28,7 +30,7 @@ const DRAW = [
     for (let i = 3; i <= 22; i++) { const a = 0.35 + (i / 26) * 2.2; p.dot(11 + Math.cos(a) * 9.4, 5.5 + Math.sin(a) * 11, C.amber); p.dot(11 + Math.cos(a) * 6.6, 5.5 + Math.sin(a) * 7.6, C.cream); }
     p.rect(17, 5, 3, 3, C.brown); p.rect(3, 9, 2, 2, C.brown);
   },
-  (p) => { p.disc(11, 11, 8.8, C.bark); p.disc(11, 11, 7.6, C.brown); p.disc(11.5, 11.5, 6.2, C.white); p.disc(12.5, 12.5, 3.6, C.sky); p.rect(9, 8, 3, 1, C.cream); for (const [x, y] of [[4, 7], [7, 3], [15, 3], [3, 14], [8, 19]]) p.rect(x, y, 2, 1, C.clay); }, // halv kokosnøtt
+  (p) => { p.disc(11, 11, 8.8, C.bark); p.disc(11, 11, 7.6, C.brown); p.disc(11.5, 11.5, 6.2, C.white); p.disc(11.5, 12, 3.6, C.cream); for (const [x, y] of [[4, 7], [7, 3], [15, 3], [3, 14], [8, 19]]) p.rect(x, y, 2, 1, C.clay); }, // halv kokosnøtt
   (p) => { // dragefrukt
     for (const [x, y, u, v] of [[4, 7, 1, 3], [3, 13, 1, 10], [18, 7, 21, 3], [19, 13, 21, 10], [11, 4, 8, 0], [12, 4, 15, 0]]) { p.line(x, y, u, v, C.leaf); p.line(x + 1, y, u + 1, v + 1, C.lime); }
     p.disc(11, 12, 7.6, C.rose); p.disc(9.5, 10.5, 4.4, C.coral); for (const [x, y] of [[7, 13], [13, 9], [13, 15], [9, 17]]) { p.rect(x, y, 3, 1, C.lime); p.dot(x + 1, y + 1, C.leaf); } p.rect(7, 8, 2, 2, C.white);
@@ -71,15 +73,19 @@ function put(s, bits, x, y, size = 1, flash = 0) {
   }
 }
 
-let scenery = null;
+const sceneries = [];
+// Fargene i jungelen skifter for hvert tredje brett: dag, kveld og natt.
+const HOURS = [[C.deep, C.teal, C.moss, C.leaf], [C.wine, C.coral, C.plum, C.rose], [C.night, C.navy, C.dusk, C.plum]];
+const hourOf = (stage) => Math.floor((stage - 1) / 3) % HOURS.length;
 
 // Greinene, bladene og brettet, tegnet én gang.
-function paint() {
+function paint(hour) {
+  const [base, sky, leaf, light] = HOURS[hour];
   const s = new Pixels(WIDE, HIGH);
-  s.rect(0, 0, WIDE, HIGH, C.deep);
-  s.dither(0, 0, WIDE, 60, C.teal, (u, v) => 0.55 - v * 0.6);
+  s.rect(0, 0, WIDE, HIGH, base);
+  s.dither(0, 0, WIDE, 60, sky, (u, v) => 0.55 - v * 0.6);
   const random = dice(7);
-  for (let i = 0; i < 90; i++) { const [x, y, r] = [random() * WIDE, random() < 0.6 ? random() * 16 : 40 + random() * HIGH, 5 + random() * 8]; if (x > 18 && x < 172 && y > 16) continue; s.disc(x, y, r, C.moss); s.disc(x - 1, y - 2, r * 0.7, i % 3 ? C.leaf : C.moss); s.line(x - r * 0.5, y, x + r * 0.4, y - 2, C.deep); }
+  for (let i = 0; i < 90; i++) { const [x, y, r] = [random() * WIDE, random() < 0.6 ? random() * 16 : 40 + random() * HIGH, 5 + random() * 8]; if (x > 18 && x < 172 && y > 16) continue; s.disc(x, y, r, leaf); s.disc(x - 1, y - 2, r * 0.7, i % 3 ? light : leaf); s.line(x - r * 0.5, y, x + r * 0.4, y - 2, base); }
   s.rect(LEFT - 6, TOP - 6, COLS * CELL + 12, ROWS * CELL + 10, C.black);
   s.rect(LEFT - 5, TOP - 5, COLS * CELL + 10, ROWS * CELL + 8, C.bark);
   s.rect(LEFT - 4, TOP - 4, COLS * CELL + 8, 2, C.clay);
@@ -91,12 +97,13 @@ function paint() {
 export class Fruit {
   static title = 'HUNGRY BO';
   static key = 'frukt';
-  static help = ['SWAP TWO FRUITS', 'GET 3 IN A ROW'];
+  static help = ['LINE UP 3 FRUITS', 'FEED BO TO GO ON'];
 
   constructor({ seed = 1, say = () => {} } = {}) {
-    Object.assign(this, { say, random: dice(seed), score: 0, time: 0, left: START, over: false, wait: 0, fed: 0, chain: 0, still: 0, phase: 'rest', clock: 0, at: { x: 3, y: 4 }, was: {}, held: null, bits: [], shouts: [], birds: [], shake: 0, happy: 0, cursor: false });
+    Object.assign(this, { say, random: dice(seed), score: 0, time: 0, moves: 0, stage: 0, over: false, wait: 0, chain: 0, still: 0, phase: 'rest', clock: 0, at: { x: 3, y: 4 }, was: {}, held: null, bits: [], shouts: [], birds: [], shake: 0, happy: 0, cursor: false, wants: [] });
     do this.fill(); while (this.lines().length || !this.move());
     this.order();
+    this.go('rest');
   }
 
   dress(screen) { screen.dress(0, BO.colours); }
@@ -106,16 +113,26 @@ export class Fruit {
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) while (this.starts(x, y)) this.board[y][x] = this.fresh();
   }
 
-  fresh() { return { kind: Math.floor(this.random() * KINDS), type: '', drop: 0, pop: false }; }
+  fresh() { return { kind: Math.floor(this.random() * KINDS), type: '', vine: false, drop: 0, pop: false }; }
 
   starts(x, y) { const k = (u, v) => this.board[v]?.[u]?.kind; const me = k(x, y); return (k(x - 1, y) === me && k(x - 2, y) === me) || (k(x, y - 1) === me && k(x, y - 2) === me); }
 
-  // Det Bo vil ha. Han ber om litt mer for hver gang, og ikke om det samme to ganger på rad.
+  // Neste brett: hva Bo vil ha, og hvor mange lianer det er. På hvert fjerde brett er det noen av lianene han vil ha bort.
   order() {
-    let kind;
-    do kind = Math.floor(this.random() * KINDS); while (kind === this.want?.kind);
-    this.want = { kind, left: Math.min(14, 5 + Math.floor(this.fed * 0.8)), since: this.time };
+    const n = ++this.stage;
+    this.moves = MOVES;
+    this.since = this.time;
+    const kinds = Array.from({ length: KINDS }, (_, k) => k).sort(() => this.random() - 0.5).slice(0, n < 3 ? 1 : n < 8 ? 2 : 3);
+    const all = 6 + Math.min(34, n * 1.6) + (kinds.length - 1) * 3;
+    this.wants = kinds.map((kind) => ({ kind, left: Math.round(all / kinds.length) }));
+    const free = this.board.flat().filter((c) => !c.type && !c.vine);
+    for (let i = (n < 4 ? 0 : Math.min(14, n % 4 ? n - 3 : n + 3)) - this.vines; i > 0 && free.length; i--) free.splice(Math.floor(this.random() * free.length), 1)[0].vine = true;
+    if (n % 4 === 0) { this.wants.pop(); this.wants.push({ kind: 'vine', left: Math.round(2 + n / 4) }); }
   }
+
+  get vines() { return this.board.flat().filter((c) => c.vine).length; }
+  wish(kind) { return this.wants.find((w) => w.kind === kind && w.left > 0); }
+  get fed() { return this.wants.every((w) => w.left <= 0); }
 
   // --- Regnestykkene på brettet ---
 
@@ -143,9 +160,9 @@ export class Fruit {
     let found = null;
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
       const [a, b] = [{ x, y }, { x: x + dx, y: y + dy }];
-      if (b.x >= COLS || b.y >= ROWS) continue;
+      if (b.x >= COLS || b.y >= ROWS || this.board[a.y][a.x].vine || this.board[b.y][b.x].vine) continue;
       this.trade(a, b);
-      const worth = this.lines().reduce((n, l) => n + l.cells.length + (l.kind === this.want?.kind ? 4 : 0), 0);
+      const worth = this.lines().reduce((n, l) => n + l.cells.length + (this.wish(l.kind) ? 4 : 0) + (this.wish('vine') ? 5 * l.cells.filter(([u, v]) => this.board[v][u].vine).length : 0), 0);
       this.trade(a, b);
       if (worth > (found?.worth ?? 0)) { found = { a, b, worth }; if (!best) return found; }
     }
@@ -165,10 +182,6 @@ export class Fruit {
     if (this.over) { this.wait += STEP; return; }
     this.clock += STEP;
     if (this.phase === 'rest') {
-      const before = this.left;
-      this.left -= STEP;
-      if (this.left < 10 && Math.ceil(before) !== Math.ceil(this.left)) this.say('tick');
-      if (this.left <= 0) { this.left = 0; this.over = true; this.say('ko'); return; }
       this.still += STEP;
       this.steer(pad);
     } else if (this.phase === 'swap') {
@@ -176,7 +189,7 @@ export class Fruit {
       const { a, b, back } = this.swap;
       if (back) { this.go('rest'); return; }
       this.trade(a, b);
-      if (this.lines().length) { this.chain = 0; this.burst([a, b]); } else { this.trade(a, b); this.swap = { a: b, b: a, back: true }; this.go('swap'); this.say('net'); }
+      if (this.lines().length) { this.chain = 0; this.moves--; if (this.moves === 3) this.say('tick'); this.burst([a, b]); } else { this.trade(a, b); this.swap = { a: b, b: a, back: true }; this.go('swap'); this.say('net'); }
     } else if (this.phase === 'pop') {
       if (this.clock < POP) return;
       this.settle();
@@ -186,10 +199,22 @@ export class Fruit {
       for (const row of this.board) for (const c of row) if (c.drop > 0) { c.drop = Math.max(0, c.drop - FALL * STEP * (0.5 + Math.min(1.4, this.clock * 5))); falls ||= c.drop > 0; }
       if (falls) return;
       if (this.lines().length) { this.burst(); return; }
-      if (this.want.left <= 0) this.feed();
-      if (!this.move()) { do this.fill(); while (!this.move()); for (const row of this.board) row.forEach((c, x) => { c.drop = 200 + x * 6; }); this.shout('SHAKE THE TREE!', WIDE / 2, 150, C.white, 1.4); this.say('skjelv'); this.shake = 0.4; this.go('fall'); return; }
-      this.go('rest');
-    }
+      if (this.fed) { this.feed(); return; }
+      if (this.moves <= 0) { this.over = true; this.say('ko'); return; }
+      this.go(this.shuffle() ? 'fall' : 'rest');
+    } else if (this.phase === 'next' && this.clock > NEXT) { this.order(); this.go(this.shuffle() ? 'fall' : 'rest'); }
+  }
+
+  // Finnes det ikke noe bytte igjen, ristes treet.
+  shuffle() {
+    if (this.move()) return false;
+    const { vines } = this;
+    do { this.fill(); for (let i = vines; i > 0;) { const c = this.board[Math.floor(this.random() * ROWS)][Math.floor(this.random() * COLS)]; if (!c.vine) { c.vine = true; i--; } } } while (!this.move());
+    for (const row of this.board) row.forEach((c, x) => { c.drop = 200 + x * 6; });
+    this.shout('SHAKE THE TREE!', WIDE / 2, 150, C.white, 1.4);
+    this.say('skjelv');
+    this.shake = 0.4;
+    return true;
   }
 
   go(phase) { this.phase = phase; this.clock = 0; if (phase === 'rest') { this.still = 0; this.held = null; } }
@@ -225,6 +250,7 @@ export class Fruit {
     const b = { x: x + dx, y: y + dy };
     this.held = null;
     if ((!dx && !dy) || b.x < 0 || b.y < 0 || b.x >= COLS || b.y >= ROWS) return;
+    if (this.board[y][x].vine || this.board[b.y][b.x].vine) { this.say('net'); this.shake = 0.1; return; }
     this.swap = { a: { x, y }, b, back: false };
     this.at = { ...b };
     this.say('swing');
@@ -239,17 +265,20 @@ export class Fruit {
     const { board, chain } = this;
     const gone = new Map();
     const gifts = [];
+    const loose = new Set();
     const take = (x, y) => {
       const c = board[y]?.[x];
       const id = y * COLS + x;
-      if (!c || gone.has(id)) return;
+      if (!c || gone.has(id) || loose.has(id)) return;
+      // Lianen går først, og frukten blir liggende.
+      if (c.vine) { c.vine = false; loose.add(id); const w = this.wish('vine'); if (w) w.left--; this.puff(x, y, C.leaf, 8); this.score += EACH * chain; return; }
       gone.set(id, c);
       if (c.type === 'stone') { this.say('heavy'); this.shake = 0.25; for (let v = y + 1; v < ROWS; v++) take(x, v); take(x - 1, ROWS - 1); take(x + 1, ROWS - 1); }
       if (c.type === 'bird') this.fetch(x, y, gone, take);
     };
     for (const { cells } of this.lines()) {
       const fresh = cells.some(([x, y]) => gone.has(y * COLS + x)); // to rekker som krysser hverandre, teller som fem
-      const old = cells.some(([x, y]) => board[y][x].type);
+      const old = cells.some(([x, y]) => board[y][x].type || board[y][x].vine || loose.has(y * COLS + x));
       const spot = cells.find(([x, y]) => moved.some((m) => m.x === x && m.y === y)) ?? cells[Math.floor(cells.length / 2)];
       if (!old && (cells.length >= 4 || fresh)) gifts.push({ x: spot[0], y: spot[1], kind: board[spot[1]][spot[0]].kind, type: cells.length >= 5 || fresh ? 'bird' : 'stone' });
       cells.forEach(([x, y]) => take(x, y));
@@ -257,20 +286,22 @@ export class Fruit {
     let won = 0;
     for (const [id, c] of gone) {
       const [x, y] = [id % COLS, Math.floor(id / COLS)];
-      const wanted = c.kind === this.want.kind;
-      if (wanted) this.want.left = Math.max(0, this.want.left - 1);
+      const wanted = this.wish(c.kind);
+      if (wanted) wanted.left--;
       won += EACH * (wanted ? 2 : 1) * chain;
       c.pop = true;
-      for (let i = 0; i < 4; i++) this.bits.push({ x: LEFT + x * CELL + 12, y: TOP + y * CELL + 12, vx: (this.random() - 0.5) * 150, vy: -this.random() * 110, left: 0.35 + this.random() * 0.25, c: COLOUR[c.kind] });
+      this.puff(x, y, COLOUR[c.kind], 4);
     }
     this.score += won;
     const first = [...gone.keys()][Math.floor(gone.size / 2)];
-    this.shout(`+${won}`, clamp(LEFT + (first % COLS) * CELL + 12, 30, WIDE - 30), TOP + Math.floor(first / COLS) * CELL + 6, C.white);
-    if (chain > 1) this.shout(`${chain} IN A ROW`, WIDE / 2, TOP + 80, C.gold, 1);
+    if (won) this.shout(`+${won}`, clamp(LEFT + (first % COLS) * CELL + 12, 30, WIDE - 30), TOP + Math.floor(first / COLS) * CELL + 6, C.white);
+    if (chain > 1) this.shout(`CHAIN X${chain}`, WIDE / 2, TOP + 80, C.gold, 1);
     this.gifts = gifts;
     this.say(`frukt${Math.min(5, chain)}`);
     this.go('pop');
   }
+
+  puff(x, y, c, n) { for (let i = 0; i < n; i++) this.bits.push({ x: LEFT + x * CELL + 12, y: TOP + y * CELL + 12, vx: (this.random() - 0.5) * 150, vy: -this.random() * 110, left: 0.35 + this.random() * 0.25, c }); }
 
   // Tukanen flyr av gårde og henter ti av den frukten det er mest av.
   fetch(x, y, gone, take) {
@@ -302,16 +333,13 @@ export class Fruit {
     }
   }
 
+  // Bo er mett, og det du har igjen av bytter, blir til poeng.
   feed() {
-    this.fed++;
-    const more = Math.round(TREAT[1] + (TREAT[0] - TREAT[1]) * 0.86 ** (this.fed - 1));
-    const won = 50 + 25 * this.fed;
-    this.left = Math.min(MOST, this.left + more);
+    const won = 100 * this.stage + SPARE * this.moves;
     this.score += won;
-    this.happy = 1.6;
-    this.shout(`+${more} SECONDS`, WIDE / 2, TOP + 60, C.lime, 1.4);
+    this.happy = NEXT;
     this.say('win');
-    this.order();
+    this.go('next');
   }
 
   // En bot, til bildet på maskinen når ingen spiller. wits er hvor flink den er.
@@ -332,7 +360,9 @@ export class Fruit {
   draw(s) {
     const { fruit, stone, bird } = make();
     s.dx = s.dy = 0;
-    s.stamp((scenery ??= paint()));
+    const hour = hourOf(this.stage);
+    const back = (sceneries[hour] ??= paint(hour));
+    s.stamp(back);
     if (this.shake > 0) { s.dx = Math.round(Math.sin(this.time * 70) * this.shake * 6); s.dy = Math.round(Math.cos(this.time * 60) * this.shake * 5); }
     const art = (c) => (c.type === 'stone' ? stone : c.type === 'bird' ? bird : fruit)[c.kind];
     const hint = this.phase === 'rest' && this.still > HINT && !this.over ? (this.tip ??= this.move()) : (this.tip = null);
@@ -349,16 +379,24 @@ export class Fruit {
       if (hint && ((hint.a.x === x && hint.a.y === y) || (hint.b.x === x && hint.b.y === y))) py += Math.round(2 * Math.sin(this.time * 9));
       if (this.held?.x === x && this.held?.y === y) py -= 2;
       put(s, art(c), Math.round(px), Math.round(py), c.pop ? Math.max(0.1, 1.15 - this.clock / POP) : 1, c.pop && this.clock < 0.07 ? C.white : 0);
+      if (c.vine) this.bind(s, Math.round(px), Math.round(py));
     }
     // Det som er på vei ned, skal ikke synes over brettet.
-    if (this.phase === 'fall') { const back = scenery; for (let y = Math.max(0, TOP - CELL); y < TOP; y++) for (let x = LEFT; x < LEFT + COLS * CELL; x++) s.data[y * WIDE + x] = back[y * WIDE + x]; }
+    if (this.phase === 'fall') { for (let y = Math.max(0, TOP - CELL); y < TOP; y++) for (let x = LEFT; x < LEFT + COLS * CELL; x++) s.data[y * WIDE + x] = back[y * WIDE + x]; }
     if (this.phase === 'rest' && (this.cursor || this.held)) this.box(s, this.at.x, this.at.y);
     for (const b of this.birds) for (const g of b.goals) { const t = smooth(0, 1, b.time / 0.45); const [bx, by] = [b.from[0] + (g[0] - b.from[0]) * t, b.from[1] + (g[1] - b.from[1]) * t - 26 * Math.sin(Math.PI * t)]; if (b.time < 0.5) put(s, bird[0], Math.round(bx), Math.round(by), 0.75); }
     for (const b of this.bits) s.rect(b.x, b.y, 2, 2, b.c);
     this.top(s, fruit);
     for (const b of this.shouts) s.text(b.words, b.x, b.y - (b.long - b.left) * 16, b.c, { size: b.long > 0.95 ? 2 : 1, align: 'center', shadow: C.black });
-    if (this.over) { s.rect(0, 128, WIDE, 34, C.ink); s.text('TIME!', WIDE / 2, 134, C.gold, { size: 3, align: 'center', shadow: C.wine }); }
+    if (this.phase === 'next') { s.rect(0, 104, WIDE, 62, C.ink); s.rect(0, 104, WIDE, 2, C.gold); s.rect(0, 164, WIDE, 2, C.gold); s.text(`LEVEL ${this.stage + 1}`, WIDE / 2, 113, C.gold, { size: 3, align: 'center', shadow: C.wine }); s.text(`+${100 * this.stage + SPARE * this.moves}`, WIDE / 2, 143, C.white, { size: 2, align: 'center' }); }
+    if (this.over) { s.rect(0, 128, WIDE, 34, C.ink); s.text('NO MOVES LEFT', WIDE / 2, 138, C.gold, { size: 2, align: 'center', shadow: C.wine }); }
     s.dx = s.dy = 0;
+  }
+
+  // Lianen rundt en frukt som sitter fast.
+  bind(s, x, y) {
+    for (const [a, b] of [[C.black, 1], [C.leaf, 0]]) for (const [u, v, p, q] of [[1, 5, 22, 17], [1, 17, 22, 5]]) for (const k of b ? [-1, 1] : [0]) s.line(x + u, y + v + k, x + p, y + q + k, a);
+    for (const [u, v] of [[4, 6], [18, 16], [18, 6], [5, 16]]) { s.disc(x + u, y + v, 2.6, C.black); s.disc(x + u, y + v, 1.7, C.lime); }
   }
 
   box(s, x, y) {
@@ -367,22 +405,29 @@ export class Fruit {
     for (const [u, v, w, h] of [[0, 0, 8, 2], [0, 0, 2, 8], [16, 0, 8, 2], [22, 0, 2, 8], [0, 22, 8, 2], [0, 16, 2, 8], [16, 22, 8, 2], [22, 16, 2, 8]]) s.rect(px + u, py + v, w, h, c);
   }
 
-  // Øverst: Bo med ønsket sitt, poengene og klokka.
+  // Øverst: Bo med ønskene sine, poengene og hvor mange bytter du har igjen.
   top(s, fruit) {
-    const { want, happy } = this;
+    const { wants, happy, moves } = this;
     const pose = happy ? { ...cheer(this.time), handF: [9, 40], handB: [-6, 40] } : { ...idle(this.time, STAND), handF: [15, 27] };
-    drawApe(s, 0, 24, 50, 1, pose, BO, { size: 0.82 });
-    s.rect(46, 13, 58, 32, C.black);
-    s.rect(47, 14, 56, 30, C.cream);
-    for (let i = 0; i < 5; i++) s.rect(43 + i, 28 - i * 0.5, 1, i + 1, C.cream);
-    if (happy > 0.2) s.text('YUM!', 75, 22, C.wine, { size: 2, align: 'center' });
-    else { put(s, fruit[want.kind], 49, 17 + Math.round(Math.max(0, Math.sin((this.time - want.since) * 9)) * (this.time - want.since < 1 ? -3 : 0))); s.text(want.left, 77, 22, C.ink, { size: 2 }); }
-    s.text(this.score, WIDE - 8, 16, C.white, { size: 2, align: 'right', shadow: C.black });
-    const low = this.left < 10;
-    s.rect(110, 35, 76, 10, C.black);
-    s.rect(111, 36, 74, 8, C.ink);
-    s.rect(111, 36, (74 * Math.min(START, this.left)) / START, 8, low ? (this.time % 0.7 < 0.45 ? C.red : C.wine) : C.lime);
-    s.text(Math.ceil(this.left), 148, 36, C.white, { align: 'center', shadow: C.black });
+    drawApe(s, 0, 21, 50, 1, pose, BO, { size: 0.82 });
+    s.rect(42, 5, 86, 42, C.black);
+    s.rect(43, 6, 84, 40, C.cream);
+    for (let i = 0; i < 5; i++) s.rect(38 + i, 28 - i * 0.5, 1, i + 1, C.cream);
+    if (happy > 0) s.text('YUM!', 85, 19, C.wine, { size: 2, align: 'center' });
+    else wants.forEach((w, i) => {
+      const x = 85 + (i - (wants.length - 1) / 2) * 27;
+      const hop = this.time - this.since < 1 ? Math.max(0, Math.sin((this.time - this.since) * 9)) * -3 : 0;
+      if (w.kind === 'vine') this.bind(s, x - 12, 8 + hop); else put(s, fruit[w.kind], Math.round(x - 12), Math.round(7 + hop));
+      if (w.left > 0) s.text(w.left, x, 32, C.ink, { size: 2, align: 'center' });
+      else { s.line(x - 5, 37, x - 1, 42, C.moss); s.line(x - 5, 38, x - 1, 43, C.moss); s.line(x - 1, 42, x + 6, 33, C.moss); s.line(x - 1, 43, x + 6, 34, C.moss); }
+    });
+    s.text(this.score, WIDE - 5, 6, C.white, { size: this.score > 99999 ? 1 : 2, align: 'right', shadow: C.black });
+    s.text(`LEVEL ${this.stage}`, WIDE - 5, 22, C.gold, { align: 'right', shadow: C.black });
+    const few = moves <= 3;
+    s.rect(130, 32, 60, 15, C.black);
+    s.rect(131, 33, 58, 13, few ? C.wine : C.moss);
+    s.text(moves, 133, 33, C.white, { size: 2, shadow: C.black });
+    s.text(moves === 1 ? 'MOVE' : 'MOVES', WIDE - 4, 36, C.cream, { align: 'right' });
   }
 }
 

@@ -13,7 +13,7 @@ import { LEVELS, levelOf } from './nivaaer.js';
 import { foundAll, leftNow } from './nuggets.js';
 import * as sums from './samlet.js';
 import { earnedLevel } from './nivaa.js';
-import { EFFORT, EXTRAS, LISTS, dayOf, scoreOf, worth } from './satser.js';
+import { EFFORT, EXTRAS, LISTS, MACHINE, dayOf, scoreOf, worth } from './satser.js';
 import { isSecret } from './skjult.js';
 import { GOODS, MEDALS, SLOTS, goodOf, partsIn } from './varer.js';
 import { TESTING } from './tester.js';
@@ -56,7 +56,7 @@ function read() {
     trip: words(s?.trip),         // steder i historien siden sist du kom hjem
     leg: legOf(s?.leg),           // det du har tjent på banen du er på i historien
     bananas: Number.isInteger(s?.bananas) ? s.bananas : null, // gullbananer som er igjen å finne
-    played: { day: number(s?.played?.day), done: words(s?.played?.done) }, // det du har lekt med i dag, se play()
+    played: { day: number(s?.played?.day), done: words(s?.played?.done), machine: number(s?.played?.machine) }, // det du har lekt med i dag, se play()
   };
   // Medaljene for pokalene du hadde før de kunne tas på.
   for (const { id, cups } of MEDALS) if (!owned.includes(id) && cups.some((key) => noted(`pokal-${key}`))) { owned.push(id); mine.how[id] = 'pokal'; if (s?.worn?.medal === id) mine.worn.medal = id; dirty = true; }
@@ -220,7 +220,7 @@ export function bonus(what, at = null) { extra(what); pops.push({ text: `+${EXTR
 export function play(what, at = null) {
   const { played } = read();
   const day = dayOf();
-  if (played.day !== day) mine.played = { day, done: [] };
+  if (played.day !== day) mine.played = { day, done: [], machine: 0 };
   if (mine.played.done.includes(what)) return;
   mine.played.done.push(what);
   bonus('lek', at);
@@ -273,13 +273,25 @@ export function did(on, much = 1) {
   if (told) changed();
 }
 
+// Så mye av poengene fra spillemaskinen du får. En runde går fort, så det er en grense for hver dag.
+function allowed(points) {
+  read();
+  const day = dayOf();
+  if (mine.played.day !== day) mine.played = { day, done: [], machine: 0 };
+  const n = Math.min(points, Math.max(0, MACHINE.most - mine.played.machine));
+  mine.played.machine += n;
+  dirty = true;
+  return n;
+}
+
 // En runde i en modus er slutt. Kalles fra toppliste.js. leads er om den tok ledelsen fra noen. own er når du har stilt om på tid eller liv, og da gjelder ikke dagens utfordring.
 export function round(key, row, leads = false, own = false) {
-  const { counts, points: n } = scoreOf(key, row);
+  const { counts, points } = scoreOf(key, row);
+  const n = MACHINE.keys.includes(key) ? allowed(points) : points;
   lap ??= begin(key);
   for (const [on, much] of Object.entries(counts)) did(on, much);
   if (leads) did('leder');
-  gain(n, (loot) => loot.rounds.push([key, row]), 'round');
+  if (n) gain(n, (loot) => loot.rounds.push([key, row]), 'round');
   if (!own && sums.daily(key, row)) { extra('dagens'); news.push({ big: true, text: `Today's challenge!\n+${EXTRAS.dagens} points` }); }
   Object.assign(lap, { key, row, rounds: 1 });
   if (visit) { visit.rounds++; visit.row = row; }

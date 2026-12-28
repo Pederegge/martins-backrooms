@@ -60,7 +60,7 @@ export class Climb {
     } else if (roll < 0.72) {
       // Et vepsebol på den ene siden, og en veps som flyr fram og tilbake foran det.
       things.push({ kind: 'nest', side, x: side ? RIGHT + 4 : LEFT - 4, y: next });
-      if (hard > 0.12) things.push({ kind: 'wasp', x: WIDE / 2, y: next + 62, t: random() * 6, wide: 26 + hard * 26 });
+      if (hard > 0.12) things.push({ kind: 'wasp', x: WIDE / 2, y: next + 62, t: random() * 6, wide: 24 + hard * 14 });
       bug(free, next - 8); bug(free, next + 8);
       this.next += 128 + (1 - hard) * 34;
     } else {

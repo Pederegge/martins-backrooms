@@ -23,7 +23,7 @@ export class Arcade {
   come() { this.state = 'menu'; this.wait = 0; this.game = null; this.was = { a: true, touch: true }; this.fresh = true; this.say('join'); }
 
   leave() {
-    if (this.state === 'play' && this.game.score > 0) this.count();
+    if (this.state === 'play' && this.game.score > this.best(this.key)) this.count(); // gikk du midt i, teller det bare når det er rekord
     this.start(GAMES[this.pick], true);
   }
 
@@ -88,10 +88,11 @@ export class Arcade {
   }
 
   count() {
-    const { key, score } = this.game.constructor === GAMES[this.pick] ? { key: this.key, score: this.game.score } : {};
-    this.won = { score, old: this.best(key) };
+    const { key, game: { score } } = this;
+    const { stage } = this.game;
+    this.won = { score, stage, old: this.best(key) };
     this.won.best = score > this.won.old;
-    if (score > 0) this.onRun(key, { score, best: this.won.best });
+    if (score > 0) this.onRun(key, { score, best: this.won.best, ...(stage && { stage }) });
     if (this.won.best) this.say('win');
   }
 
@@ -99,14 +100,23 @@ export class Arcade {
 
   draw() {
     const { screen: s } = this;
-    if (this.state === 'menu') { this.menu(s); return; }
-    if (this.state === 'result') { this.result(s); return; }
+    if (this.state === 'menu') { this.menu(s); this.hand(s); return; }
+    if (this.state === 'result') { this.result(s); this.hand(s); return; }
     this.game.draw(s);
-    if (this.state !== 'show') return;
+    if (this.state !== 'show') { this.hand(s); return; }
     s.rect(0, HIGH - 30, WIDE, 30, C.ink);
     s.rect(0, HIGH - 31, WIDE, 1, C.gold);
     s.text(GAMES[this.pick].title, WIDE / 2, HIGH - 26, C.gold, { size: 2, align: 'center', shadow: C.wine });
     if (this.time % 1.2 < 0.85) s.text('TOUCH TO PLAY', WIDE / 2, HIGH - 9, C.white, { align: 'center' });
+  }
+
+  // Den lille pila som følger musa. I brillene er fingeren din der i stedet.
+  hand(s) {
+    const { pointer: p } = this;
+    if (!p || (this.key === 'klatre' && this.playing)) return;
+    const [x, y] = [Math.round(p.x), Math.round(p.y)];
+    for (let i = 0; i < 12; i++) { const w = i < 9 ? i + 1 : 4; s.rect(x - 1, y - 1 + i, w + 2, 2, C.black); }
+    for (let i = 0; i < 10; i++) s.rect(x, y + i, i < 7 ? i + 1 : 3, 1, C.white);
   }
 
   back(s, a, b) {
@@ -127,11 +137,11 @@ export class Arcade {
       s.frame(x, y, w, h, on ? C.gold : C.steel);
       s.frame(x + 1, y + 1, w - 2, h - 2, on ? C.gold : C.slate);
       s.text(Game.title, x + w / 2, y + 7, C.white, { size: 2, align: 'center', shadow: C.black });
-      (i ? climber : taste)(s, x + 46, y + 48, on ? this.time : 0);
-      Game.help.forEach((words, k) => s.text(words, x + w / 2 + (i ? 30 : 0), i ? y + 36 + k * 11 : y + 62 + k * 10 + (k ? 0 : 0), C.sky, { align: i ? 'center' : 'center' }));
+      (i ? climber : taste)(s, x + (i ? 46 : 60), y + (i ? 48 : 42), on ? this.time : 0);
+      Game.help.forEach((words, k) => s.text(words, x + w / 2 + (i ? 30 : 0), i ? y + 36 + k * 11 : y + 64 + k * 10, C.sky, { align: 'center' }));
       const best = this.best(Game.key);
       if (i) s.text(best ? `BEST ${best}` : 'NO SCORE', x + w / 2 + 30, y + 64, C.gold, { align: 'center' });
-      else s.text(best ? `BEST ${best}` : 'NO SCORE', x + w - 8, y + 26, C.gold, { align: 'right' });
+      else s.text(best ? `BEST ${best}` : 'NO SCORE', x + w - 8, y + 30, C.gold, { align: 'right' });
     });
   }
 
@@ -140,6 +150,7 @@ export class Arcade {
     this.back(s, best ? C.plum : C.night, best ? C.dusk : C.navy);
     s.text(best ? 'NEW BEST!' : 'WELL PLAYED', WIDE / 2, 34, best ? C.gold : C.sky, { size: 2, align: 'center', shadow: C.black });
     s.text(Math.round(score * Math.min(1, this.wait / 0.7)), WIDE / 2, 68, C.white, { size: 5, align: 'center', shadow: C.black });
+    if (this.won.stage) s.text(`LEVEL ${this.won.stage}`, WIDE / 2, 56, C.cream, { align: 'center' });
     if (old) s.text(`${best ? 'BEFORE' : 'YOUR BEST'} ${old}`, WIDE / 2, 118, C.cream, { align: 'center' });
     [['PLAY AGAIN', 152, C.leaf, C.moss], ['GAMES', 202, C.steel, C.slate]].forEach(([words, y, c, dark]) => { s.rect(24, y, 144, 38, C.black); s.rect(26, y + 2, 140, 34, dark); s.rect(26, y + 2, 140, 28, c); s.text(words, WIDE / 2, y + 11, C.white, { size: 2, align: 'center', shadow: C.black }); });
   }
