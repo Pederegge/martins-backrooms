@@ -2,7 +2,7 @@
 //     node verden/verktoy/portalbilder.cjs                 alle stedene, rundt fem minutter
 //     node verden/verktoy/portalbilder.cjs jungel arena    bare disse
 //     node verden/verktoy/portalbilder.cjs jungel --prov /tmp/bilder     legger dem i en egen mappe og endrer ingenting
-// Uten --prov får bildet et nytt nummer i navnet, og portalbilde.js og sperre/kilder.json rettes. Trenger playwright og python3 med PIL.
+// Uten --prov får bildet et nytt nummer i navnet, og portalbilde.js, sperre/kilder.json og rom/filer.json rettes. Trenger playwright og python3 med PIL.
 //
 // Kameraet står i at (x og z i meter), så høyt som high i portalbilde.js, og ser mot to. cast er figurer som settes inn: hvem, hvordan, og hvor (x og z).
 const fs = require('fs'), path = require('path');
@@ -130,7 +130,7 @@ async function take(key, { WIDE, HIGH, VIEW, PLACES }, file) {
       console.log(name);
       if (trial || next === old) continue;
       fs.unlinkSync(path.join(folder, `portal-${key}-${old}.webp`));
-      for (const [file, a, b] of [[code, new RegExp(`(\\n  '?${key}'?: \\{ file: )\\d+`), `$1${next}`], [path.join(ROOT, 'sperre/kilder.json'), `portal-${key}-${old}.webp`, `${name}.webp`]]) fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(a, b));
+      for (const [file, a, b] of [[code, new RegExp(`(\\n  '?${key}'?: \\{ file: )\\d+`), `$1${next}`], ...['sperre/kilder.json', 'verden/rom/filer.json'].map((f) => [path.join(ROOT, f), `portal-${key}-${old}.webp`, `${name}.webp`])]) fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(a, b));
     }
   };
   await Promise.all([work(), work(), work()]);
