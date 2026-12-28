@@ -134,8 +134,7 @@ export class Wilderness extends Secret {
     if (!this.hut) return;
     const { slings } = this;
     slings.drop(false);
-    slings.dispose();
-    for (const m of [slings.mesh, slings.grips]) { m?.removeFromParent(); m?.geometry.dispose(); }
+    slings.clear();
     this.game.slings = this.slings = new Slings(this.game, this.group, [...this.tied, ...swings], this.bane.vines);
     this.top.share(this.slings.mesh, this.slings.grips);
   }
