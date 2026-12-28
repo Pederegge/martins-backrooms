@@ -6,10 +6,10 @@ const ON = true;                         // false slår av alle opptakene, og da
 const DARK = 5;                          // det eneste laget du ser mens lerretet er oppe
 const [AWAY, WIDE, SHAPE] = [5, 2.2, 1920 / 804]; // meter til lerretet, hvor stor vinkel det dekker, og formatet
 const EDGE = [0.07, 0.09];               // kanten går over i mørket, så stor del av bredden og høyden
-// I brillene henger lerretet der du ser. Ser du et annet sted, kommer det rolig etter.
-const FREE = [0.3, 0.2];                 // så langt kan du se til siden og opp eller ned før det kommer etter, i radianer
-const HOME = 0.05;                       // så nær midten før det stopper igjen
-const FOLLOWS = 1.8;                     // så fort det kommer etter
+// I brillene står lerretet stille i rommet, så hodet styrer blikket som ellers. Det følger aldri etter mens du ser på, for det gir kvalme.
+// Ser du et annet sted når det klippes, henges det opp på nytt der du ser, mens det er helt svart.
+const FREE = [0.3, 0.2];                 // så langt til siden og opp eller ned må du se før det flyttes i klippet, i radianer
+const LIGHTS = 0.15;                     // sekunder bildet bruker på å komme etter at det er flyttet
 const STEEP = 0.7;                       // så langt opp eller ned det kan henge
 const LINE = [-0.31, 0.9];               // teksten: så langt nede på lerretet, i høyder, og litt nærmere deg enn bildet
 const [LAGS, LOST] = [0.06, 0.6];        // sekunder: så mye kan bildet være etter før det tar igjen, og når det hopper
@@ -70,8 +70,7 @@ export class Reel {
     }
     if (inVR) {
       this.root.rotation.order = 'YXZ';
-      this.root.position.copy(camera.position);
-      [this.root.rotation.y, this.root.rotation.x] = this.gaze();
+      this.hang();
       body.add(this.root);
     } else {
       const tall = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
@@ -96,26 +95,28 @@ export class Reel {
     return [Math.atan2(-way.x, -way.z), THREE.MathUtils.clamp(Math.asin(way.y), -STEEP, STEEP)];
   }
 
-  // Lerretet kommer rolig etter når du ser bort fra det.
-  hang(delta) {
+  // Henger lerretet rett foran deg, der du ser akkurat nå.
+  hang() {
+    this.root.position.copy(this.game.camera.position);
+    [this.root.rotation.y, this.root.rotation.x] = this.gaze();
+  }
+
+  // Kalles når det klippes. Bildet holdes mørkt til opptaket også er forbi klippet.
+  cut(time) {
     if (!this.line) return;
-    const { rotation, position } = this.root;
+    const { rotation } = this.root;
     const [turn, tilt] = this.gaze();
-    const [side, up] = [Math.atan2(Math.sin(turn - rotation.y), Math.cos(turn - rotation.y)), tilt - rotation.x];
-    if (Math.abs(side) > FREE[0] || Math.abs(up) > FREE[1]) this.after = true;
-    if (Math.hypot(side, up) < HOME) this.after = false;
-    this.pull = THREE.MathUtils.damp(this.pull ?? 0, this.after ? 1 : 0, 5, delta); // begynner og slutter mykt
-    const much = this.pull * (1 - Math.exp(-FOLLOWS * delta));
-    rotation.y += side * much;
-    rotation.x += up * much;
-    position.lerp(this.game.camera.position, 1 - Math.exp(-FOLLOWS * delta));
+    const side = Math.atan2(Math.sin(turn - rotation.y), Math.cos(turn - rotation.y));
+    if (Math.abs(side) < FREE[0] && Math.abs(tilt - rotation.x) < FREE[1]) return;
+    this.hang();
+    this.moved = time;
   }
 
   // Bildet følger klokka til filmen. Svarer false når opptaket har stoppet opp.
   update(time, delta) {
     const { video } = this;
     this.seen = performance.now();
-    this.hang(delta);
+    if (this.moved !== undefined) this.material.color.setScalar(THREE.MathUtils.clamp((video.currentTime - this.moved) / LIGHTS, 0, 1));
     if (video.paused && !video.ended) video.play().catch(() => {});
     const late = time - video.currentTime;
     if (Math.abs(late) > LOST && !video.seeking && time < video.duration) video.currentTime = time;
