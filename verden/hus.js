@@ -289,7 +289,7 @@ export function windows(panes, rooms) {
         sky = mix(vec3(0.16, 0.26, 0.1), sky, smoothstep(-0.03, 0.04, r.y)); // eller gresset
         c += sky * edge * (0.03 + 0.8 * uDay) + vec3(3.0, 2.2, 1.1) * uDay * uSunOn * pow(max(dot(r, uSunWay), 0.0), 350.0);
         c = mix(c, uFogColour * mix(0.06, 0.5, uDay), fogAmount(distance(vWorld, cameraPosition)) * (1.0 - 0.6 * dark * on));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vWorld, vec3(mix(0.06, 0.5, uDay))), 1.0);
         #include <colorspace_fragment>
       }`,
   }));

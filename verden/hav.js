@@ -73,7 +73,7 @@ export function kelp() {
         c = c * thick * (0.55 + 0.45 * abs(face.y + 0.4)) * (vTint * 1.7 + 0.012) + c * c * 5.0 * through * vTint;
         c *= mix(0.45, 1.0, smoothstep(0.0, 0.25, vUv.x)) * mix(0.35, 1.0, smoothstep(0.4, 2.2, d));
         c = inSea(mix(c, uFogColour * (0.02 + vTint), fogAmount(d)), vWorld);
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vWorld, vTint), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -273,7 +273,14 @@ function depths() {
       }
       void main() {
         vec3 way = normalize(vWay);
-        gl_FragColor = vec4(finish(uDeep > 0.0 ? waterAt(way) : night(way)), 1.0);
+        vec3 c = uDeep > 0.0 ? waterAt(way) : night(way);
+        if (uDeep > 0.0) { // månelyset faller i brede stråler gjennom vannet
+          vec3 moon = normalize(vec3(${look.MOON.join(', ')})), side = normalize(cross(moon, vec3(0.0, 1.0, 0.0))), over = cross(side, moon);
+          float turn = atan(dot(way, side), dot(way, over)), near = dot(way, moon) * 0.5 + 0.5;
+          float ray = texture2D(uNoise, vec2(turn * 0.32, uTime * 0.006)).r * 0.6 + texture2D(uNoise, vec2(turn * 0.95 + 0.3, 0.4 - uTime * 0.01)).g * 0.4;
+          c += uDeep * vec3(0.05, 0.21, 0.22) * smoothstep(0.46, 0.7, ray) * near * near * near * smoothstep(-0.12, 0.5, way.y) * smoothstep(0.06, 0.3, length(vec2(dot(way, side), dot(way, over)))) * exp(cameraPosition.y * 0.04);
+        }
+        gl_FragColor = vec4(finish(c), 1.0);
         #include <colorspace_fragment>
       }`,
   }));

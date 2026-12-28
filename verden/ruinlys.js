@@ -1,7 +1,7 @@
 // Lyset og tåka i ruinbyen, i stormen og på øya. Alt der ute bruker det samme regnestykket, så figurer og hus hører sammen.
 // Sett DUSTY inn i en fragment shader, legg uniforms fra air til, og kall dusty(farge, normal, sted).
 import * as THREE from 'three';
-import { FILM, PUSH, shared } from './flater.js';
+import { FILM, PUSH, SETTLE, shared } from './flater.js';
 
 // Lampene på alt man tar i: varmhvitt når noe er klart, og mørkerødt når noe mangler eller er farlig.
 export const [LAMP, WARN] = ['#e8c890', '#b8402a'];
@@ -18,6 +18,7 @@ export const MOODS = {
 };
 
 export const air = {
+  ...Object.fromEntries(['uDrift', 'uDriftAt', 'uBeyond', 'uBeyondAt', 'uVivid', 'uToneLow', 'uToneHigh'].map((name) => [name, shared[name]])), // stemningen på banen, se stemning.js
   uTime: { value: 0 },
   uLow: { value: colour(0, 0, 0) }, uGlowing: { value: colour(0, 0, 0) }, uHigh: { value: colour(0, 0, 0) },
   uSunny: { value: colour(0, 0, 0) }, uSoft: { value: colour(0, 0, 0) }, uWay: { value: colour(0, 1, 0) },
@@ -51,10 +52,14 @@ export const DUSTY = /* glsl */`
     return mix(c, uHigh, smoothstep(0.05, 0.75, way.y)) + uBolt * vec3(0.12, 0.15, 0.18);
   }
   ${FILM}
+  ${SETTLE}
+  uniform vec3 uToneLow, uToneHigh;
   vec3 tone(vec3 c) {
     c *= uDim;
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    return max(film(c) + (grain - 0.5) / 900.0, 0.0);
+    c = film(c);
+    c = vivid(c * (1.0 + mix(uToneLow, uToneHigh, smoothstep(0.0, 0.3, dot(c, vec3(0.33))))));
+    return max(c + (grain - 0.5) / 900.0, 0.0);
   }
   vec3 lightOn(vec3 n) {
     return uSoft * (0.72 + 0.4 * n.y) + uSunny * max(dot(n, uWay), 0.0) + uBolt * vec3(0.5, 0.6, 0.7) * (0.6 + 0.4 * n.y);
@@ -84,7 +89,7 @@ export const DUSTY = /* glsl */`
   vec3 throughAir(vec3 c, vec3 p) {
     vec3 to = p - cameraPosition; float d = length(to);
     float thick = d * uThick * (0.72 + 0.6 * exp(-max(p.y, 0.0) * 0.09));
-    return mix(airAt(to / max(d, 0.01)), c, exp(-pow(thick, 1.35)));
+    return settle(mix(airAt(to / max(d, 0.01)), c, exp(-pow(thick, 1.35))), p, vec3(1.0));
   }
   vec3 dusty(vec3 c, vec3 n, vec3 p) { return tone(throughAir(c * (lightOn(n) + firesOn(p, n)), p)); }`;
 

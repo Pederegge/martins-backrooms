@@ -56,7 +56,7 @@ function make(name, colour, light, defines, extra) {
           c += around(reflect(-view, n), 0.35 + 0.45 * rust) * mix(uColour, vec3(1.0), rim) * 0.7 * (1.0 - 0.85 * rust) * (0.3 + grey);
         #endif
         c = mix(c, uFogColour * uLight * 0.6, fogAmount(distance(vWorld, cameraPosition)));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vWorld, uLight), 1.0);
         #include <colorspace_fragment>
       }`,
   });

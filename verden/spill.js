@@ -3,6 +3,7 @@ import { BehindWalls } from './bakvegg.js';
 import * as THREE from 'three';
 import { shared } from './flater.js';
 import { CELL, LAMP_COLOURS, LOBBY, POOL, loadMap } from './bane.js';
+import { Atmosphere } from './stemning.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 import { AFLOAT, Arms, FALLS, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
@@ -333,6 +334,8 @@ export class Game {
     this.screening = new Screening(bane, world, this); // det som står bak vegger, tegnes ikke
     for (const tint of [shared.uShade, shared.uGrade]) tint.value.set(1, 1, 1); // banen setter sin egen fargetone
     world.use();
+    this.atmosphere = new Atmosphere(bane, world, this); // farge, dis og alt det lille som gir stedet stemning
+    this.atmosphere.use();
     this.scene.add(world.group);
     this.walls = null;
     await this.breathe(travelling);
@@ -686,6 +689,7 @@ export class Game {
     this.pushGrass();
     this.comfort.update(delta, this.inVR && !this.light && setting('comfort') ? Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0, 0.6 * Math.abs(this.spun ?? 0))) : 0);
     this.world.update(now / 1000, delta, this.head);
+    this.atmosphere.update(delta, this.head);
     this.water.tint(this);
     this.world.arena?.follow(this, delta);
     if (!this.light) this.mist.update(delta, this.head);
