@@ -29,6 +29,7 @@ export const LOCKS = {
   uendelig: { name: 'Endless halls', hint: 'Some yellow walls are fake', after: 120 },
   bossjakt: { name: 'Boss rush', hint: 'Beat a boss. Not a scratch', after: 120 },
   retro: { name: 'The TV games', hint: 'Look in the crooked houses', after: 120 },
+  garderobe: { name: 'The wardrobe', hint: 'Meet 3 new faces', after: 45 }, // se MEETS i figurer.js og garderobeport.js
   krone: { name: 'The top of the jungle', hint: 'Finish the story' }, // bålene, trommene og alt det andre der oppe er premien for historien
 };
 
