@@ -1,5 +1,6 @@
 // Stemmer det du ser med det du går i? Leser alt som er tegnet på et sted, går over alt man kan stå på, og sammenligner.
 // node sperre/vegger.cjs <sted> [frø]. Et sted er et kart (havet, bum …), en modus (gladiator …), lobby, eller duell:<bane>.
+// node sperre/vegger.cjs vakt <del> <av> er den faste prøven i sperren.
 // BILDE=<mappe> lager bilde av hvert funn. LANG=<sekunder> lar en spiller løpe på måfå i tillegg, og HAKK=1 gjør det med ti bilder i sekundet. BRILLER=1 løper med stikka i simulerte briller i stedet, og leser ikke kartet.
 const fs = require('fs'), path = require('path');
 const { open } = require('./lib.cjs');
@@ -29,7 +30,27 @@ const groups = exports.groups = (list, name, near = 0.7) => {
 };
 const f1 = (p) => `(${p[0].toFixed(1)}, ${p[1].toFixed(1)}, ${p[2].toFixed(1)})`;
 
-if (require.main === module) (async () => {
+// Den faste prøven i sperren: løper på måfå på hvert sted med ti bilder i sekundet, for da er det lettest å gli gjennom noe.
+// Et enkelt treff kan være et blad eller en figur som flytter seg. Flere enn det er spillet. I «ting» følger kameraet deg bakfra, så der måles det ikke.
+const PLACES = ['lobby', 'havet', 'bum', 'ruinbyen', 'ruinbyen:strand', 'oya', 'kopiene', 'romskip', 'gladiator', 'duell', 'duell:bum', 'duell:arena', 'overlev', 'kokos', 'monsteret', 'uendelig', 'bossjakt', 'sandbox', 'jungel', 'krone', 'tretopp', 'klosser', 'lava', 'kjokken', 'takene', 'maane'];
+const MOST = { through: 5, under: 3, thrown: 1, stuck: 0 };
+const LOOSE = { krone: 15 }; // her faller man ned mellom løv og grener
+const SAID = { through: 'du går gjennom', under: 'du faller gjennom', thrown: 'du kastes av gårde', stuck: 'du sitter fast' };
+const guard = async (part, of) => {
+  let red = 0;
+  for (const place of PLACES.filter((_, i) => i % of === part)) {
+    const s = await exports.enter(place, 5, { quiet: true });
+    await s.ev(() => V.gather());
+    const o = await s.ev(() => V.roam(40, { dt: 0.1, seed: 5 }));
+    console.log(`${place}: ${o.far.toFixed(0)} m, ${Object.keys(MOST).map((k) => `${k} ${o[k].length}`).join(', ')}`);
+    for (const k in MOST) if (o[k].length > (k === 'through' && LOOSE[place] || MOST[k])) { red++; const p = o[k][0]; console.log(`RØDT ${place}: ${SAID[k]} ${k === 'stuck' ? '' : `${o[k].length} ganger, `}ved ${f1(p)} ${typeof p.at(-1) === 'string' ? p.at(-1) : ''}. Se nærmere med BILDE=/tmp/v LANG=40 HAKK=1 node sperre/vegger.cjs ${place} 5`); }
+    await s.close();
+  }
+  if (!red) console.log('GRØNT');
+};
+
+if (require.main === module && process.argv[2] === 'vakt') guard(+process.argv[3], +process.argv[4]).then(() => process.exit(0), (e) => { console.log('RØDT, prøven stoppet:', e.message.slice(0, 300)); process.exit(1); });
+else if (require.main === module) (async () => {
   const [place, seed = 1] = process.argv.slice(2);
   const s = await exports.enter(place, +seed, process.env.BRILLER ? { vr: true } : {});
   if (process.env.BRILLER && !await s.ev(() => T.game.inVR)) throw new Error('kom ikke inn i brillene');
