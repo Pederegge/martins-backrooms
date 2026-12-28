@@ -3,6 +3,7 @@
 // Velger du riktig, blir Bo dratt videre til neste rom rett foran deg. I det siste rommet slår Pip av strålen, og da er Bo fri.
 // De andre kopiene i rommet bryter seg ut, og Bo brøler dem i stykker. Så viser han vei til Kiki, se kikirom.js.
 // Klapper du to ganger, klapper kopiene to ganger tilbake. Bo har sluttet å svare, for han har fått besøk av så mange kopier av deg. Klapp en gang til, så løfter han hånda.
+// På veien mellom rommene skanner kameraer gulvet, og går alarmen, kommer vaktene, se kopikameraer.js.
 // Rommene åpner seg etter hverandre, og det blir vanskeligere å se forskjell. Porten står midt i hallen hele tiden.
 import * as THREE from 'three';
 import * as look from './flater.js';
@@ -26,6 +27,7 @@ import { Voice } from '../monstre/stemme.js';
 import { shuffled } from './smaatt.js';
 import { Blackout } from './kopimorke.js';
 import { CopyClock } from './kopiklokke.js';
+import { Cameras } from './kopikameraer.js';
 import { HandMarks, along, trail } from './haandmerker.js';
 import { route } from './etterlatt.js';
 
@@ -131,6 +133,14 @@ function pane(vertical, x, y, n, material) {
   return m;
 }
 
+// Hvor Bo sitter i hvert rom. Aldri på samme plass i to rom, og ikke der han satt sist du var her.
+let sat = [];
+function seats() {
+  let next;
+  do next = shuffled([0, 1, 2, 3]).slice(0, ROOMS.length); while (next.some((n, i) => n === sat[i]));
+  return (sat = next);
+}
+
 const SURE = 0.8; // så tydelig må hjelpen være før den viser hvem som er ekte
 const ACROSS = new THREE.Vector3(1, 0, 0);
 const tipped = new THREE.Quaternion();
@@ -143,7 +153,8 @@ export class Copies {
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.unmouse = mouse(game);
-    this.rooms = ROOMS.map((r, i) => this.build(r, i));
+    const places = seats();
+    this.rooms = ROOMS.map((r, i) => this.build(r, i, places[i]));
     // Med «Continue» er de du alt har reddet, med deg.
     this.saved = ROOMS.map((_, i) => i).filter((i) => quest.stage?.startsWith(SAVED) && quest.stage.includes(i)).slice(0, ROOMS.length - 1);
     this.hello = 'Find Bo.\nDo not trust the copies!';
@@ -165,6 +176,7 @@ export class Copies {
     this.kiki = new KikiRoom(this);
     this.dusk = new Blackout(this);
     this.clock = new CopyClock(this);
+    this.cameras = new Cameras(this);
     prepare().catch(() => {}); // sier fra selv hvis den mangler
     bane.freeze();
     loadApes().then((file) => { if (!this.gone) this.fill(file); }).catch((error) => { console.error(error); game.onTrouble(error); });
@@ -176,8 +188,7 @@ export class Copies {
   }
 
   // Et rom med fire celler. Hvem som er ekte, trekkes hver gang.
-  build(r, i) {
-    const real = Math.floor(Math.random() * 4);
+  build(r, i, real) {
     const tells = shuffled([PLAIN, SUBTLE, [null, null, null]][i]);
     const room = { ...r, i, centre: V((r.middle[0] + 0.5) * CELL, 0.8, (r.middle[1] + 0.5) * CELL), group: new THREE.Group(), done: false };
     this.group.add(room.group);
@@ -274,7 +285,8 @@ export class Copies {
       if (c.hunter.state === 'jager') hunted = true;
       tension = Math.max(tension, 1 - Math.hypot(c.hunter.x - head.x, c.hunter.z - head.z) / 16);
     }
-    return { tension: Math.min(1, tension), hunted };
+    const guards = this.cameras.guards.up.length > 0;
+    return { tension: guards ? 1 : Math.min(1, tension), hunted: hunted || guards, alarm: this.cameras.alarm ? 0.6 : 0 };
   }
 
   update(delta) {
@@ -298,6 +310,7 @@ export class Copies {
     }
     this.dusk.update(delta);
     this.clock.update(delta);
+    this.cameras.update(delta);
     if (this.taken) { this.kiki.update(delta); this.taken.update(delta); return; }
     if (this.bold !== undefined) this.stand(delta);
     this.kiki.update(delta);
@@ -823,6 +836,7 @@ export class Copies {
     this.kiki.dispose();
     this.dusk.dispose();
     this.clock.dispose();
+    this.cameras.dispose();
     this.beam.dispose();
     const { game } = this;
     this.quest.stage = undefined;
