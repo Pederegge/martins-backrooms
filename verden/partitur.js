@@ -3,6 +3,7 @@
 import { GRASS } from './bane.js';
 import { load, play } from './lyd.js';
 import { Pulse, loadPulse } from './puls.js';
+import { SeaSong } from './havlaat.js';
 import { later } from './senere.js';
 import { THEMES } from './tema.js';
 import { between } from './smaatt.js';
@@ -36,7 +37,8 @@ export class Score {
     const { music } = bane.settings;
     this.pulsing = Boolean(bane.key);
     this.key = bane.key;
-    this.silent = Boolean(bane.sea); // under vann er det stille til det siste minuttet
+    this.silent = Boolean(bane.sea); // under vann slår ikke hjertet før det siste minuttet. Der er det havlaat.js som spiller
+    this.sea = this.silent && this.pulsing ? new SeaSong(context, output) : null;
     this.themes = !this.pulsing && music ? [music] : [];
     this.hearts = new Map();
     this.shining = 0;     // hvor mye resten av lyden skal vike, fra 0 til 1
@@ -145,8 +147,9 @@ export class Score {
     v.gain.gain.setTargetAtTime(level, this.context.currentTime, seconds / 3);
   }
 
-  // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. Svarer ja i det øyeblikket jakten begynner.
-  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1 } = {}) {
+  // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. watched er sann når noe er ute etter deg uten at du merker det ennå. Svarer ja i det øyeblikket jakten begynner.
+  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1, watched = false } = {}) {
+    this.sea?.update(delta, !watched && !hunted && tension < 0.05 && !only && !act && !this.moment && this.hunting <= 0 && (left === null || left > RUSH + 5));
     const wanted = theme ?? this.home; // en scene kan be om et annet tema en stund
     if (this.pulsing && wanted !== this.main) { this.main = wanted; this.heart(wanted); this.span = 0; this.resting = true; }
     const { main } = this;
@@ -210,11 +213,11 @@ export class Score {
       const theme = THEMES[main];
       const floor = NEVER[this.key] ?? 0;
       const low = chasing ? UNDER.jakt : theme ? this.under(delta, theme) * (theme.swells ? 0.4 + 0.06 * Math.round(10 * Math.min(1, heat)) : 1) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
-      if (!theme && !this.moment && !low && dark && (this.visit -= delta) <= 0) this.shine('rolig', VISIT[0]);
+      if (!theme && !this.sea && !this.moment && !low && dark && (this.visit -= delta) <= 0) this.shine('rolig', VISIT[0]);
       const kind = this.moment?.kind;
       if (kind === 'jakt') this.since = 0;
       const pulse = this.hearts.get(main)?.pulse;
-      this.shining = kind ? 1 : 0;
+      this.shining = kind ? 1 : this.sea?.playing ? 0.45 : 0;
       const danger = kind === 'jakt' || chasing ? 1 : kind ? 0 : theme?.leaps ? UNSEEN * heat : Math.min(tension, UNSEEN);
       this.beat(delta, kind || low ? main : null, danger, { heat, level: kind ? SHINING[pulse?.step ?? 0] : low });
       return began && !pulse; // hjertet har sitt eget slag når jakten begynner
@@ -246,6 +249,7 @@ export class Score {
 
   stop() {
     this.stopped = true;
+    this.sea?.stop();
     for (const h of this.hearts.values()) silence(h);
     for (const v of this.voices.values()) {
       v.source?.stop();
