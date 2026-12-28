@@ -44,6 +44,8 @@ export class Room {
       eye.y -= 0.3;
       list.push(this.seen(mirror.room.localToWorld(eye), 0.28, 0.5));
     }
+    const card = quest?.outfit?.round?.sight; // poengene for runden, se rundetavle.js
+    if (card) list.push(this.seen(...card));
     for (const at of game.keyshow?.places() ?? []) list.push(this.seen(at, 0.09, 0.14));
     return list.filter(Boolean);
   }
