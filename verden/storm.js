@@ -13,8 +13,9 @@ import { earn } from './laaser.js';
 import { ARMS, SORE, glide } from '../monstre/blekksprut.js';
 import { HEAD, HULL, ROCKETS } from './lett.js';
 import { bunch } from './uteting.js';
-import { LAMP, Pile, Puffs, air, falling, setMood } from './ruinlys.js';
+import { LAMP, Pile, Puffs, air, setMood } from './ruinlys.js';
 import { Lightning } from './uvaer.js';
+import { Gale } from './blaast.js';
 import { pillar } from './strom.js';
 import { HOLE, LEVEL, SOOTHE, boat, heightAt, hull, wet, wild } from './sjo.js';
 import { Breaker } from './brott.js';
@@ -196,13 +197,9 @@ export class Ride {
     this.lantern = { at: [0, 0, 0], tint: [0.85, 0.56, 0.3], reach: 10, flame: 0, seed: 1, level: 1 };
     world.fires.fires.push(this.lantern);
     world.fires.open = true;
-    this.spray = new Puffs(shared.uNoise, 190, [0.75, 0.86, 0.9], FOAM.uFoam);
-    this.rain = falling(520, { speed: 11, wide: 18, size: 0.014, long: 28, tint: [0.7, 0.8, 0.86], alpha: 0.65, wind: [0.25, 0.35] });
-    this.rain.material.uniforms.uMuch.value = 0;
-    // Et tettere lag regn som kommer til når du nærmer deg øya.
-    this.heavy = falling(680, { speed: 14, wide: 15, size: 0.022, long: 34, tint: [0.95, 1.05, 1.1], alpha: 0.75, wind: [0.42, 0.5] });
-    this.heavy.material.uniforms.uMuch.value = 0;
-    this.group.add(this.spray.mesh, this.rain, this.heavy);
+    this.spray = new Puffs(shared.uNoise, 280, [0.75, 0.86, 0.9], FOAM.uFoam);
+    this.group.add(this.spray.mesh);
+    this.gale = new Gale(this.group, this.sound, this.spray);
     this.bolts = new Lightning(this.group, this.sound);
     this.breaker = new Breaker(shared.uNoise);
     this.group.add(this.breaker.group);
@@ -704,7 +701,7 @@ export class Ride {
     else this.steer(delta);
     const { gas } = this.boat.parts;
     gas.root.rotation.x += (-0.65 - gas.root.rotation.x) * Math.min(1, delta * 4);
-    this.speed += ((this.wave ? 5 : SPEED * (1 - 0.72 * this.warship.slow)) * (this.safe > SAFE - 0.5 ? 0.6 : 1) - this.speed) * Math.min(1, delta * 0.8);
+    this.speed += ((this.wave ? 5 : SPEED * (1 - 0.45 * this.warship.slow)) * (this.safe > SAFE - 0.5 ? 0.6 : 1) - this.speed) * Math.min(1, delta * 0.8);
     this.z -= this.speed * delta;
     const push = (this.knock ?? 0) * (1 - Math.exp(-delta * 7));
     this.knock = (this.knock ?? 0) - push;
@@ -1062,8 +1059,7 @@ export class Ride {
     if (this.chase?.dark) for (const c of [air.uSunny, air.uSoft]) c.value.multiplyScalar(1 - this.chase.dark);
     wild.value = mix(0.07, 0.5 + 1.1 * p, this.rough) * (1 - 0.75 * still);
     wet.value = part * mix(0.6, 1, p);
-    this.rain.material.uniforms.uMuch.value = part * mix(0.45, 1, p) * (1 - 0.6 * still);
-    this.heavy.material.uniforms.uMuch.value = part * smooth(p, 0.35, 0.95) * (1 - still);
+    this.gale.update(delta, { much: part, p, still, boat: this, out: this.stage === 'fart' && !this.wave });
     // Tåka tetner, men du skal fortsatt rekke å se det du må styre unna.
     air.uThick.value = (air.uThick.value + 0.013 * p * part) * (1 - 0.8 * still);
     for (const c of [air.uLow, air.uGlowing, air.uHigh]) c.value.multiplyScalar(1 - 0.4 * p * part * (1 - still)); // og himmelen mørkner
@@ -1178,6 +1174,7 @@ export class Ride {
     this.chase?.dispose();
     this.chase = null;
     this.bolts.dispose();
+    this.gale.dispose();
     const { fires } = this.world;
     fires.fires = fires.fires.filter((f) => f !== this.lantern);
     fires.open = false;

@@ -352,7 +352,7 @@ export class Puffs {
         void main() {
           float r = length(vAt);
           float n = texture2D(uNoise, vAt * 0.22 + vSeed + vAge * 0.12).r;
-          float a = smoothstep(1.0, 0.25, r + 0.9 * (0.5 - n)) * (1.0 - vAge) * smoothstep(0.0, 0.06, vAge) * smoothstep(0.4, 2.0, distance(vP, cameraPosition));
+          float a = smoothstep(1.0, 0.25, r + 0.9 * (0.5 - n)) * smoothstep(1.0, 0.7, r) * (1.0 - vAge) * smoothstep(0.0, 0.06, vAge) * smoothstep(0.4, 2.0, distance(vP, cameraPosition));
           ${drops ? `float wet = texture2D(uDrops, vAt * 0.21 + vSeed * 1.7 + vec2(0.0, vAge * 0.16)).r, small = texture2D(uDrops, vAt * 0.6 + vSeed).r;
           a *= smoothstep(0.15 + 0.35 * vAge, 0.75, wet * 0.7 + small * 0.5) * 1.15 + 0.12 * (1.0 - r);` : ''}
           vec3 c = uTint * (uSoft * 1.5 + uSunny * (0.35 + 0.3 * n) + uBolt * 0.6);

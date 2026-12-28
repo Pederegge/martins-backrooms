@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { air } from './ruinlys.js';
 
-const [BALLS, SPARKS, KEEP] = [13, 34, 3]; // KEEP er hvor mange som kan vare samtidig
+const [BALLS, SPARKS, KEEP] = [13, 34, 9]; // KEEP er hvor mange som kan vare samtidig
 const LONG = 2.6;                          // sekunder til den siste røyken er borte
 
 const pool = (geometry, each) => {
@@ -50,7 +50,7 @@ export class Blasts {
         vec3 way = anyWay(n); way.y = abs(way.y) * 0.9 + 0.1;
         float out_ = 1.0 - exp(-t * 5.0);
         vec3 c = born.xyz + way * kind.x * (0.95 * out_) * (1.0 - vFlash) + vec3(0.0, kind.x * 0.42 * t * (1.0 - vFlash), 0.0);
-        float s = kind.x * (vFlash > 0.5 ? 2.6 : (0.34 + 0.4 * roll(n + 9.0)) * (0.45 + 1.1 * sqrt(clamp(vAge, 0.0, 1.0))));
+        float s = vFlash > 0.5 ? min(kind.x * 2.6, 13.0) : kind.x * ((0.34 + 0.4 * roll(n + 9.0)) * (0.45 + 1.1 * sqrt(clamp(vAge, 0.0, 1.0))));
         vec3 view = normalize(c - cameraPosition), right = normalize(cross(view, vec3(0.0, 1.0, 0.0)) + 1e-5), up = cross(right, view);
         float a = vSeed + t * (roll(n + 11.0) - 0.5) * 1.6; vec2 q = mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy;
         vAt = position.xy;
@@ -135,7 +135,7 @@ export class Blasts {
     const age = air.uTime.value - this.last;
     const on = age >= 0 && age < LONG;
     this.balls.visible = this.sparks.visible = this.rings.visible = on;
-    const much = on ? Math.min(1, age * 30) * Math.exp(-age * 5) * (this.size / 4.5) * Math.min(1, this.at.distanceTo(eye) / 16) : 0;
+    const much = on ? Math.min(1, age * 30) * Math.exp(-age * 5) * Math.min(1.3, this.size / 4.5) * Math.min(1, this.at.distanceTo(eye) / 16) : 0;
     if (much < 0.004 && !this.light) return;
     this.light = much < 0.004 ? 0 : much;
     air.uGaze.value.set(1.5, 0.72, 0.26).multiplyScalar(this.light * 1.6);

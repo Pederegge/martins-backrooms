@@ -307,6 +307,7 @@ export async function build(bane, renderer) {
     posts: surface({ map: rust, relief: rustR, bright: 1.7, dust: 0.3, copies: true }),
     cards: cards(cardMap, { sway: 0.5, bright: 0.42 }),
     iron: surface({ map: rust, relief: rustR, bright: 1.7, dust: 0.25, wet: 0.25, side: THREE.DoubleSide }),
+    paint: surface({ map: betong, bright: 1.75, streaks: 0.4, dust: 0, wet: 0.45, side: THREE.DoubleSide }), // malt stål, til krigsskipene
     gear: surface({ map: rust, relief: rustR, bright: 2.1, dust: 0.2, wet: 0.4, lift: 0.55, side: THREE.DoubleSide }),
     wood: grit(boardMap, { pale: 0.45, bright: 1.8 }),
     far: grit(woodMap, { pale: 0.35, bright: 2.1 }),
