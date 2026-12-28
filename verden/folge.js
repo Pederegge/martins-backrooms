@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { load } from './lyd.js';
 import { wrap } from './smaatt.js';
-import { mangoFree } from './lagret.js';
+import { mangoFree, storyBegins } from './lagret.js';
 import { COLOUR, updateTalk, voice } from './venneprat.js';
 
 export const COMPANION = !new URLSearchParams(location.search).has('plain');
@@ -63,6 +63,7 @@ export function voiceOf(text, game, who = null) {
 const [SMALL, SIZE] = [0.38, 0.62];    // på skulderen, og når den snakker. Modellen er en halv meter høy
 const FEET = 0.2 * SIZE;               // så langt under midten er føttene
 const SHOULDER = new THREE.Vector3(-0.25, -0.235, 0.0);
+const EARSHOT = 9;                       // så langt unna kan den snakke til deg når den venter et sted, i meter
 const [LEADING, SPEED] = [0.95, 6];    // når den flyr foran deg og viser vei: hvor stor den er, og hvor fort den flyr, i meter i sekundet
 const CAGED = 0.85;                    // og når den sitter i buret
 const [CALLING, LOW] = [14, 0.45];     // sekunder mellom hver gang den plystrer derfra, og hvor svakt
@@ -253,10 +254,10 @@ export class Companion {
   // Snakker den foran øynene dine nå? Da skal den ikke være med i speil.
   get front() { return this.group.visible && this.out > 0 ? this.group : null; }
 
-  // Sitter den i buret i lobbyen? Det gjelder bare fra begynnelsen av historien og til du slipper den ut.
+  // Sitter den i buret i lobbyen, eller er den der og du ikke kommet dit ennå? Den er ikke med i jungelen når historien begynner.
   get caged() {
     const { quest } = this.game; // introen er en egen liten jungel, men oppdraget er det samme
-    return COMPANION && !mangoFree() && (quest?.bane.key === 'martins-kart' || Boolean(quest?.chapter?.story));
+    return COMPANION && (quest?.bane.key === 'martins-kart' || Boolean(quest?.chapter?.story)) && (!mangoFree() || (storyBegins() && Boolean(quest.finale || quest.chapter?.story)));
   }
 
   // I buret: den ser på deg, og hopper og flakser når den roper. cell er { at, heading, calls }, og settes av mangobur.js.
@@ -695,7 +696,9 @@ export class Companion {
     // Vakten løper med Kiki. Mango følger med ved siden av, så du ser dem.
     const chase = !help?.lead && seized?.leads ? seized.perch(this.after ??= new THREE.Vector3()) : null;
     const way = help?.lead ?? chase;
-    this.guides = Boolean(way) && !beckon;
+    // Venter den på deg ved porten i lobbyen, snakker den derfra så lenge du ser den. Ellers kommer den bort til deg.
+    const near = Boolean(beckon?.stays) && beckon.distanceTo(this.game.head) < EARSHOT && !this.game.bane.wallsBetween(this.game.head.x, this.game.head.z, beckon.x, beckon.z);
+    this.guides = beckon ? near : Boolean(way);
     if (this.guides && this.who === 'fugl') this.aloft = true; else if (!note.visible) this.aloft = false;
     return beckon ?? way;
   }
@@ -709,6 +712,14 @@ export class Companion {
     return [clamp((p.x / -p.z) * 1.5, -0.5, 0.5), clamp((p.y / -p.z) * 1.5 - 0.15 - 0.4 / far, -0.42, 0.25), far];
   }
 
+  // Den er der alt når du kommer, og venter.
+  waitAt(at) {
+    this.away = true;
+    this.big = 1;
+    (this.at ??= new THREE.Vector3()).copy(at);
+    (this.going ??= new THREE.Vector3()).set(0, 0, 0);
+  }
+
   // Flyr den foran deg nå? at er der den er, og big hvor langt den er kommet fra skulderen.
   scout(delta, lead, shoulder) {
     if (!lead && !this.away) return false;
@@ -716,12 +727,12 @@ export class Companion {
     const to = lead ?? shoulder;
     const far = this.at.distanceTo(to);
     this.big = clamp(this.big + (lead ? delta : -delta) * 3, 0, 1);
-    if ((!lead && far < 0.25) || far > 14) { this.away = false; return false; }
+    if ((!lead && far < 0.25) || (far > 14 && !lead?.stays)) { this.away = false; return false; }
     const step = Math.min(far, SPEED * delta * clamp(far / 0.8, 0.15, 1.6));
     c.copy(to).sub(this.at).multiplyScalar(far > 0.001 ? step / far : 0);
     this.at.add(c);
     this.going.lerp(c.divideScalar(Math.max(delta, 0.001)), Math.min(1, delta * 6));
-    this.shout -= delta;
+    if (!lead?.stays) this.shout -= delta; // den som venter, maser ikke
     if (lead && this.shout < 0) {
       this.shout = CALLING;
       if (this.time - this.quiet > 3) { this.quiet = this.time; this.sing(this.game, this.phrase('hint'), LOW); }

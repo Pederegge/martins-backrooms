@@ -23,7 +23,12 @@ const STORIES = {
   garderobe: [['The wardrobe! Try on\nanyone you have met.', 2.8]],
   portaler: [['Every portal is a game.', 2.2], ['Play the story,\nand more doors open!', 2.8]],
   stue: [['And a sofa with TV games!\nMy favourite.', 2.6]],
-  dora: [['That is the way out.', 1.6], ['Wait. Did you hear that?', 1.7, null, null, 'urolig']],
+  dora: [['Over here!\nSee these tracks?', 2.2], ['Maybe your friends\nwere taken this way.', 2.6, null, null, 'urolig'], ['Wait. Did you hear that?', 1.7, null, null, 'urolig']],
+  // Mango venter ved porten når historien begynner på nytt. En ny av disse hver gang, se startvei.js.
+  'spor-0': [['I found tracks!', 1.7], ['Maybe your friends\nwere taken this way?', 2.6, null, null, 'urolig']],
+  'spor-1': [['Look! Clues!', 1.6], ['The tracks go\nright out this door.', 2.4, null, null, 'urolig']],
+  'spor-2': [['Hand prints! Ape hands!', 2], ['Did somebody take\nyour friends out here?', 2.6, null, null, 'urolig']],
+  'spor-3': [['Hurry! The tracks\nare still fresh.', 2.2], ['I think they took\nyour friends this way.', 2.6, null, null, 'urolig']],
   etter: [['Is Kiki your friend?\nThey are taking her away!', 2.6, null, null, 'redd'], ['We must save her.\nCome on!', 2.4]],
   nokkel: [['I have never been\nout here before.', 2.6, null, null, 'urolig'], ['Watch out for monsters.\nHurry, so we can save Kiki!', 3, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
   'hjem-portaler': [['You did it! All the games\nare open now.', 2.8, null, 'jubel']],
