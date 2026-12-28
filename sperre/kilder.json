@@ -1,5 +1,14 @@
 [
   {
+    "navn": "Sverdet, suset og hugget",
+    "kilde": "Opptak fra freesound.org: 263595 (PorkMuncher), 784302 (SecureSubset), 411122 (vdovitsky), 782966 (GrayEpic), 448009 (Kneeling) og 523514 (Eelke), klippet og satt sammen",
+    "lisens": "CC0",
+    "bevis": "Lisensen er sett på siden til hvert opptak 28.12.2026. sverdlyd.py og opptakene i prosjektmappen musikk/lydeffekter",
+    "filer": {
+      "monstre/lyd": "sverdhugg-2.mp3 sverdhugg-3.mp3 sverdhugg-4.mp3 sverdhugg.mp3 sverdsus-2.mp3 sverdsus-3.mp3 sverdsus-4.mp3 sverdsus.mp3"
+    }
+  },
+  {
     "navn": "Fiolinen",
     "kilde": "Bach Violin Dataset: John Garner, MinJi Kim og Ko Donghwi (Team DR)",
     "lisens": "CC BY 3.0",
@@ -96,7 +105,7 @@
     "bevis": "treff.py, kamp.py og energisverd.py i prosjektmappen musikk/lydeffekter",
     "credits": ["VSCO 2 CE"],
     "filer": {
-      "monstre/lyd": "avvaepnet.mp3 bossfall.mp3 dunk-2.mp3 dunk-3.mp3 dunk.mp3 elyn.mp3 eparade-2.mp3 eparade.mp3 espinn.mp3 esving-2.mp3 esving-3.mp3 esving-4.mp3 esving.mp3 etenn.mp3 etreff-2.mp3 etreff-3.mp3 etreff-4.mp3 etreff.mp3 hjerte.mp3 klask.mp3 knas.mp3 lystreff.mp3 naadestoet.mp3 nedslag.mp3 parade.mp3 sjokk-2.mp3 sjokk-3.mp3 sjokk.mp3 slag-2.mp3 slag-3.mp3 slag-4.mp3 slag.mp3 tramp.mp3",
+      "monstre/lyd": "avvaepnet.mp3 bossfall.mp3 dunk-2.mp3 dunk-3.mp3 dunk.mp3 elyn.mp3 eparade-2.mp3 eparade.mp3 espinn.mp3 etenn.mp3 hjerte.mp3 klask.mp3 knas.mp3 lystreff.mp3 naadestoet.mp3 nedslag.mp3 parade.mp3 sjokk-2.mp3 sjokk-3.mp3 sjokk.mp3 slag-2.mp3 slag-3.mp3 slag-4.mp3 slag.mp3 tramp.mp3",
       "verden/lyd": "energi.mp3 hjerte.mp3"
     }
   },
