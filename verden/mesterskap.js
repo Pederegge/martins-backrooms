@@ -2,6 +2,7 @@
 // Jo lenger unna blinken står, jo mer er den verdt. Tallene står som CUP i lett.js.
 import * as THREE from 'three';
 import { litMaterial } from '../monstre/figur.js';
+import { CELL } from './bane.js';
 import { launcher, pistol } from './duellanter.js';
 import { GOLD } from './duellting.js';
 import { number as whole, short } from './fellesskap.js';
@@ -25,8 +26,6 @@ const LINE = ROW.z - 0.7;                                                     //
 export async function map() {
   const bane = await (await import('./skytebane.js')).map();
   bane.name = 'Championship';
-  const { start } = bane;
-  bane.start = () => { const at = start.call(bane); return { ...at, y: at.y - 0.8 }; }; // nærmere bordene, siden ingen skal velge våpen
   bane.chapter = (quest) => new Cup(quest);
   return bane;
 }
@@ -180,6 +179,9 @@ export class Cup extends Range {
 
   get numbered() { return true; }
 
+  // Rett bak bordene, siden ingen skal velge våpen. Er dere flere, står dere ved siden av hverandre.
+  get begins() { return { x: ROW.x / CELL - 0.5 + ([0, 0.7, -0.7, 1.4][this.net.room?.seat] ?? 0), y: 22, turn: 0 }; }
+
   // Hvor langt ut i mesterskapet dere er, fra 0 til 1.
   get part() { return (this.round + (this.state === 'skyt' ? 1 - this.left / C.time : 0)) / ROUNDS.length; }
 
@@ -314,7 +316,7 @@ export class Cup extends Range {
     this.rivals.end(table);
     game.sound.once('horn');
     if (won || record) game.sound.once('jubel');
-    game.say(`${won ? 'You win the cup!' : `${first.name} wins the cup!`}\n${record ? 'New record: ' : 'You got '}${you.score} points`, 4);
+    game.say(`${!first.score ? 'Nobody scored!' : won ? 'You win the cup!' : `${first.name} wins the cup!`}\n${record ? 'New record: ' : 'You got '}${you.score} points`, 4);
   }
 
   // --- Hvert bilde ---

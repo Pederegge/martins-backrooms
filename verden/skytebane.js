@@ -118,6 +118,8 @@ export class Range extends Duel {
 
   get many() { return 0; }
 
+  get onward() { return {}; } // det er bare i Sandbox man går videre herfra
+
   get harmless() { return true; }
 
   get numbered() { return false; } // om det står på blinkene hva de er verdt
