@@ -17,6 +17,7 @@ export const LAGOON = { x: 72, z: 36, rx: 32, rz: 17 };
 export const FALLS = { x: 73, z: 14.4, top: 8.7 };
 export const GLADE = { x: 20, z: 60, n: 12, tile: 2, base: 1 };   // byggeplassen: hjørnet, og hvor mange fliser den er hver vei
 export const RUIN = { x: 36, z: 122, base: 1.2 };
+export const FORT = { x: 55.4, z: 74.9, turn: 0.95, room: 4.6 };         // skiltet til Build to survive ved stien til byggeplassen, og hvor mye plass det har for planter
 export const GROVE = { x: 118, z: 122 };                            // soppskogen
 export const FIRE = { x: 76, z: 79.4 };
 export const ROOF = 34;
@@ -445,6 +446,13 @@ function curbs() {
   }));
 }
 
+// Stokkene og halmfiguren ved skiltet til Build to survive, så man ikke går gjennom dem.
+const stakes = (land) => [[-1.5, -0.1, 0.28], [-1.95, -0.35, 0.28], [-2.4, -0.6, 0.28], [1.5, -0.1, 0.28], [1.95, -0.35, 0.28], [2.4, -0.6, 0.28], [-3.3, 0.9, 0.24]].map(([u, w, r]) => {
+  const [c, s] = [Math.cos(FORT.turn), Math.sin(FORT.turn)];
+  const [x, z] = [FORT.x + u * c + w * s, FORT.z - u * s + w * c];
+  return { x, z, r, top: land(x, z) + 1.5, tree: true };
+});
+
 // race er sant når hinderløypa er med.
 export function trunksOf(race = true) {
   const land = (x, z) => ground.at(x, z);
@@ -455,7 +463,7 @@ export function trunksOf(race = true) {
     ...GIANTS.map(([x, z, , r]) => ({ x, z, r, top: 27, tree: true })),
     ...HOMES.map(([i, j, r]) => ({ x: GLADE.x + i * GLADE.tile, z: GLADE.z + j * GLADE.tile, r, top: 20, tree: true })),
     ...MUSHROOMS.flatMap(([x, z, r, h]) => shroom(x, z, r, land(x, z) + h)),
-    ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true })), ...ferd.CAPS.flatMap((c) => shroom(...c)), { x: tower.x, z: tower.z, r: tower.r, top: tower.top, tree: true }] : []),
+    ...(race ? [...course.CAPS.flatMap((c) => shroom(...c)), ...course.TREES.map(([x, z, r, top]) => ({ x, z, r, top, tree: true })), ...ferd.CAPS.flatMap((c) => shroom(...c)), { x: tower.x, z: tower.z, r: tower.r, top: tower.top, tree: true }, ...stakes(land)] : []),
     ...TREES.filter((t) => !t.ring).flatMap((t) => skirt(t.x, t.z, t.r, land(t.x, t.z) - 0.4, land(t.x, t.z) + t.tall)),
     ...GIANTS.flatMap(([x, z, , r]) => skirt(x, z, r, land(x, z) - 0.5, 27)), ...GIANTS.flatMap((g, n) => giantRoots(g, n).flatMap(stubs)),
     // Foten av trærne utenfor kanten, der den stikker inn til deg.

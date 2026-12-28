@@ -7,15 +7,18 @@ import { APES, homeApe } from '../monstre/valgt.js';
 import { canvasTexture } from './kosmos.js';
 import { PLACES } from './lagret.js';
 import { ORDER as ALL } from './lett.js';
+import { LeafRoom } from './loevrom.js';
 import { MODES, clock } from './moduser.js';
 import { NUGGETS, SECRETS } from './skjult.js';
 import { foundIn } from './nuggets.js';
 import { EXTRAS } from './satser.js';
 import { LISTS } from './toppliste.js';
+import { THEMES } from './tema.js';
 import { PACKS, SHELF, goodOf } from './varer.js';
 
 const [W, H] = [1024, 1024];
-const WIDE = 1.5;                       // meter
+const WIDE = 1.3;                       // meter
+const BELOW = [0.03, 0.2];              // så langt under øynene midten av den henger, på skjermen og i brillene
 const [AWAY, CLOSE] = [1.9, 1.3];       // så langt foran deg den henger i brillene, og på skjermen
 const [TURNED, SWING] = [0.7, 2.5];     // snur du deg mer enn dette, i radianer, kommer den etter
 const [LEVEL, DOWN] = [0.12, 0.8];      // ser du mer ned enn dette, kommer den etter, men aldri lenger ned enn hit
@@ -27,6 +30,10 @@ export const [GOLD, CREAM, LEAF, SHADE] = ['#ffd35c', '#fff4d6', '#8be07a', '#0c
 const BRIEF = 3;                        // og så lenge etter en modus, der det er mindre å lese
 const ORDER = ALL.filter((key) => key !== 'storm'); // stormen er andre halvdel av ruinbyen, og har ikke noe eget regnskap
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19]; // trinnene i melodien, i halvtoner
+// Klangen i tellingen: trinnene, hvor mye lavere enn G den ligger, hvor sterk den er, og tonene til slutt.
+// Hjemme og etter en modus er den lys og glad. Midt i historien er den dyp, svak og i a moll, som musikken under.
+const GLAD = { scale: SCALE, down: 0, level: 1, long: 1, ends: [5, 9, 12, 17] };
+const GRIM = { scale: [0, 3, 5, 7, 10, 12, 15, 17, 19], down: 10, level: 0.6, long: 1.6, ends: [-10, -3] };
 
 const clamp = THREE.MathUtils.clamp;
 const smooth = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
@@ -120,24 +127,21 @@ export function partsOf({ key, rounds, parts }) {
   return lines.filter(([, n]) => n > 0).map(([name, n]) => ({ name, count: n, plus: true }));
 }
 
-// Linjene for en bane. leg er det du gjorde der, se oppgaver.js.
-export function linesOf({ from, points, nuggets, done = 0, time }) {
+// Linjene for en bane: gullet og tiden. Alt annet du fikk poeng for, står samlet i LEVEL POINTS under, så det er lite å lese.
+export function linesOf({ from, nuggets, time }) {
   const from2 = Object.keys(SECRETS).filter((key) => SECRETS[key].from === from && NUGGETS[key] && foundIn(key));
   const places = [from, ...from2].filter((key) => NUGGETS[key]);
   const gold = nuggets * EXTRAS.nugget;
   const lines = [];
   if (places.length) lines.push({ name: 'GOLD NUGGETS', count: places.reduce((n, key) => n + foundIn(key), 0), of: places.reduce((n, key) => n + NUGGETS[key], 0), gives: gold });
   lines.push({ name: 'TIME', count: Math.floor(time), clock: true });
-  if (done > 0) lines.push({ name: 'LEVEL DONE', count: done, plus: true }); // like mye på hver bane, og mer på de høyere gradene
-  const rest = points - done - (places.length ? gold : 0);
-  if (rest > 0) lines.push({ name: 'BATTLES AND MORE', count: rest, plus: true });
   return lines;
 }
 
 export class Tally {
   // done kalles i mørket når den er ferdig.
   constructor(game, sum, done) {
-    Object.assign(this, { game, sum, done, lines: sum.mode ? partsOf(sum) : linesOf(sum), time: 0, ticked: 0, heard: 0, over: false, down: true });
+    Object.assign(this, { game, sum, done, tune: sum.mode || !sum.key ? GLAD : GRIM, lines: sum.mode ? partsOf(sum) : linesOf(sum), time: 0, ticked: 0, heard: 0, over: false, down: true });
     const { pen, map } = canvasTexture(W, H);
     Object.assign(this, { pen, map });
     map.anisotropy = 4;
@@ -145,6 +149,7 @@ export class Tally {
     this.mesh.renderOrder = 992; // over mørket
     this.mesh.frustumCulled = false;
     game.scene.add(this.mesh);
+    this.leaves = new LeafRoom(game.scene);
     this.pours = FIRST + this.lines.length * APART + 0.25;
     this.steps = this.pours + POUR + 0.2;
     this.ends = this.steps + STEP + (sum.mode ? BRIEF : STAYS);
@@ -159,7 +164,12 @@ export class Tally {
 
   get alone() { return true; } // Mango er ikke med i bildet
   get board() { return true; } // tavla henger i mørket, se ventelys.js
-  get mood() { return { tension: 0, hunted: false }; }
+  // Midt i historien ligger hjertet lavt under tellingen. Marsjen inn i arenaen går videre.
+  get mood() {
+    const calm = { tension: 0, hunted: false };
+    if (this.tune === GLAD) return calm;
+    return this.sum.key === 'arena' && THEMES.innmarsj ? { ...calm, theme: 'innmarsj' } : { ...calm, only: 'regnskap' };
+  }
 
   dark() {
     const { veil, words } = this.game;
@@ -183,7 +193,7 @@ export class Tally {
     const nod = game.inVR ? clamp(Math.asin(clamp(game.forward.y / game.forward.length(), -1, 1)) + LEVEL, -DOWN, 0) : 0;
     this.nod = this.nod === undefined ? nod : THREE.MathUtils.damp(this.nod, nod, SWING, delta);
     const out = away * Math.cos(this.nod);
-    mesh.position.set(this.at.x + Math.sin(this.way) * out, this.at.y - 0.03 + away * Math.sin(this.nod), this.at.z + Math.cos(this.way) * out);
+    mesh.position.set(this.at.x + Math.sin(this.way) * out, this.at.y - BELOW[Number(game.inVR)] + away * Math.sin(this.nod), this.at.z + Math.cos(this.way) * out);
     mesh.rotation.set(this.nod, this.way + Math.PI, 0, 'YXZ');
   }
 
@@ -208,25 +218,30 @@ export class Tally {
     }
     const left = this.ends - this.time;
     mesh.material.opacity = Math.min(1, this.time / IN, Math.max(0, left / OUT));
+    this.leaves.update(delta, game.head, this.way, mesh.material.opacity);
     this.listen(delta);
     this.draw();
     if (left <= 0) this.finish();
   }
 
-  // Klakkene mens det telles, en tone for hver linje, og en liten melodi når summen er i mål.
+  // Et slag i klangen til tellingen. step er halvtoner over G.
+  knock(step, level, long, wait) { knock(this.game.sound, step, level * this.tune.level, long * this.tune.long, wait); }
+
+  // Klakkene mens det telles, en tone for hver linje, og noen toner når summen er i mål.
   listen(delta) {
-    const { game: { sound }, time, lines } = this;
+    const { time, lines, tune: { scale, down } } = this;
     const at = (time - FIRST) / APART;
     this.ticked -= delta;
     const i = Math.floor(at);
-    if (i >= 0 && i < lines.length && at - i < COUNTS / APART && lines[i].count > 1 && this.ticked <= 0) { this.ticked = TICK; knock(sound, SCALE[i] + 12, 0.05, 0.05); }
+    if (i >= 0 && i < lines.length && at - i < COUNTS / APART && lines[i].count > 1 && this.ticked <= 0) { this.ticked = TICK; this.knock(down ? -down : scale[i] + 12, 0.05, 0.05); }
     if (this.heard < lines.length && at > this.heard + COUNTS / APART) {
-      knock(sound, SCALE[this.heard], 0.16, 0.4);
+      this.knock(scale[this.heard] - down, 0.16, 0.4);
       this.heard++;
     }
     if (time > this.pours && time < this.pours + POUR && this.sum.points > 0 && this.ticked <= 0) {
       this.ticked = TICK;
-      knock(sound, SCALE[Math.min(SCALE.length - 1, Math.floor(((time - this.pours) / POUR) * SCALE.length))] + 5, 0.08, 0.07);
+      // Når det er mørkt, blir den på samme tone, som en klokke som tikker, i stedet for å løpe oppover.
+      this.knock(down ? -down : scale[Math.min(scale.length - 1, Math.floor(((time - this.pours) / POUR) * scale.length))] + 5, 0.08, 0.07);
     }
     if (time > this.pours + POUR) this.finale();
   }
@@ -234,7 +249,8 @@ export class Tally {
   finale() {
     if (this.rung) return;
     this.rung = true;
-    [0, 4, 7, 12].forEach((step, i) => knock(this.game.sound, step + 5, 0.15, 0.35 + 0.15 * i, i * 0.11));
+    const { ends } = this.tune;
+    ends.forEach((step, i) => this.knock(step, 0.15, 0.35 + 0.15 * i, i * (ends.length > 2 ? 0.11 : 0.3)));
     this.game.shudder?.(0.4, 120);
   }
 
@@ -249,7 +265,7 @@ export class Tally {
     lines.forEach((line, i) => {
       const t = (time - FIRST - i * APART) / COUNTS;
       if (t <= 0) return;
-      const y = 236 + i * (lines.length > 4 ? 62 : 74);
+      const y = lines.length < 3 ? 290 + i * 120 : 236 + i * (lines.length > 4 ? 62 : 74);
       const n = Math.round(line.count * smooth(clamp(t, 0, 1)));
       this.words(line.name, 70, y, 46, CREAM, 'left', 510);
       const gives = line.gives > 0;
@@ -322,6 +338,7 @@ export class Tally {
   // Du går ut av spillet midt i.
   dispose() {
     this.over = true;
+    this.leaves.dispose();
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();

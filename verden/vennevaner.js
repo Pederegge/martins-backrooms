@@ -2,13 +2,14 @@
 // Hva de velger å gjøre, og når, bestemmes i vennedag.js. Det andre de kan, kommer fra Mate i apeliv.js og Friend i leder.js.
 import * as THREE from 'three';
 import { Friend } from './leder.js';
+import { FAKTER } from './fakter.js';
 import { gap } from './smaatt.js';
 import { FACING } from './sitteplass.js';
 import { SITS } from './toppkrok.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
-const STAYS = new Set(['drumming', 'roast', 'brew', 'tinker', 'scope', 'handstand', 'dance', 'raise', 'lamp', 'munch', 'sip', 'startle', 'shrug', 'point', 'sulk', 'soften', 'nods']); // dem går den ikke fra selv om du kommer nær
+const STAYS = new Set(['drumming', 'roast', 'brew', 'tinker', 'scope', 'handstand', 'dance', 'raise', 'lamp', 'munch', 'sip', 'startle', 'shrug', 'point', 'sulk', 'soften', 'nods', 'chill', 'lean', 'taunt', 'scheme', 'clash']); // dem går den ikke fra selv om du kommer nær
 const HELD = new Set(['settle', 'snooze', 'upon']);
 // Trommeslagene i en takt på fire: når, hvilken hånd, og hvor hardt.
 const GROOVE = [[0, 1, 0.75], [1.5, -1, 0.3], [2, 1, 0.5], [3, -1, 0.4], [3.5, 1, 0.3]];
@@ -379,5 +380,7 @@ export class Buddy extends Friend {
     return { look: eye, mood: act.fooled && act.time - act.fooled < 1.4 ? 'laugh' : 'happy', hands: s < 0 ? { R: hand, L: other } : { L: hand, R: other } };
   }
 }
+
+Object.assign(Buddy.prototype, FAKTER);
 
 export const seatAt = (n) => { const s = SITS[n]; return { x: s.x, z: s.z, h: s.y, to: s.to }; };

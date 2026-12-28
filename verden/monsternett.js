@@ -227,7 +227,7 @@ export class MonsterNet extends Fellowship {
     const { hunt } = chapter;
     if (d.a === 'brol') { chapter.roarOf(pal, isKind(d.k) ? d.k : 'vanlig'); return; }
     if (this.claim) {
-      if (d.a === 'velg' && isKind(d.k)) hunt.choose(pal.id, d.k);
+      if (d.a === 'velg' && isKind(d.k)) { if (hunt.state === 'velger') hunt.choose(pal.id, d.k); else hunt.late(pal.id, d.k); }
       if (d.a === 'klar') { if (hunt.state === 'slutt') hunt.wait = 0; else hunt.ready(pal.id); }
       if (d.a === 'ta') this.takes(pal, chapter.find(this.local(d.i)));
       if (d.a === 'evne' && pal.rules?.monster) this.strikes(pal, chapter.find(this.local(d.i)), d.w);

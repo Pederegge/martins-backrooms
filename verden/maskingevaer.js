@@ -220,7 +220,7 @@ export class Gatling {
       c.crossVectors(b, line);
       line.addScaledVector(b, off * Math.cos(round)).addScaledVector(c, off * Math.sin(round)).normalize();
       if (range.wall(game.head, from)) from.copy(game.head).addScaledVector(way, 0.1).setY(from.y); // munningen er inne i en vegg
-      sendPea(game.blaster, from, line, ME);
+      if (range.fire) range.fire(from, line); else sendPea(game.blaster, from, line, ME); // på øya flyr nøttene for seg selv, se holdut.js
       this.heat += HEAT.shot;
       this.kick = 1;
       game.spark(from, 3);
