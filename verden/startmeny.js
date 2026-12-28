@@ -1,8 +1,7 @@
 // Startmenyen. Den kommer ved siden av logoen når spillet starter, se opens() i intro.js, og blir stående til du velger.
-// Alle kan begynne en ny tur. Å fortsette, lobbyen og jungelen er der bare når du har noe å fortsette på, og når du har låst dem opp.
+// En ny spiller får to store valg: lek med venner i jungelen, eller begynn på historien. De andre får også fortsette, lobbyen og jungelen.
 // Hvordan man velger, står i menytavle.js.
-import { isOpen } from './laaser.js';
-import { PLACES, otherTrip, readTrip, wasHome } from './lagret.js';
+import { PLACES, isFresh, otherTrip, playFirst, playsFirst, readTrip, wasHome } from './lagret.js';
 import { HIGH, MenuBoard, TALL } from './menytavle.js';
 import { setLevel } from './nivaa.js';
 import { roomsOpen } from './rom.js';
@@ -18,8 +17,21 @@ export class StartMenu extends MenuBoard {
     Object.assign(this, { group, hurry, pick });
     this.saved = readTrip();
     this.other = otherTrip();
-    if (roomsOpen()) this.party = new FriendsPage(this, game.together.room, () => this.pick('lobby'));
-    this.played = played || Boolean(this.saved) || wasHome();
+    if (roomsOpen()) this.party = new FriendsPage(this, game.together.room, () => this.together());
+    this.played = played || Boolean(this.saved) || wasHome() || playsFirst();
+  }
+
+  // Til jungelen for den som er ny. De andre møtes i lobbyen.
+  together() {
+    if (this.played && !playsFirst()) { this.pick('lobby'); return; }
+    this.jungle();
+  }
+
+  get meets() { return this.played && !playsFirst() ? 'GO TO LOBBY' : 'GO TO JUNGLE'; }
+
+  jungle() {
+    playFirst();
+    this.pick('jungle');
   }
 
   titles() { return { root: this.played ? 'WELCOME BACK' : 'WELCOME', fresh: 'HOW HARD?', friends: 'FRIENDS', ...super.titles() }; }
@@ -29,10 +41,12 @@ export class StartMenu extends MenuBoard {
     const list = [];
     if (saved && Object.hasOwn(PLACES, saved.map)) list.push({ name: 'CONTINUE', about: PLACES[saved.map], run: () => this.pick('continue', saved) });
     if (other && Object.hasOwn(PLACES, other.map)) list.push({ name: 'CONTINUE OLD GAME', about: PLACES[other.map], run: () => this.pick('other', other) });
-    list.push({ name: 'START NEW GAME', about: saved ? 'Your old game is kept' : 'From the very beginning', page: 'fresh' });
-    if (this.party) list.push({ name: 'PLAY WITH FRIENDS', about: this.party.about, page: 'friends' });
-    if (played) list.push({ name: 'GO TO LOBBY', about: 'Games, hats and friends', run: () => this.pick('lobby') });
-    if (isOpen('jungel')) list.push({ name: 'GO TO JUNGLE', about: 'Climb, build and play', run: () => this.pick('jungle') });
+    const friends = this.party ? { name: 'PLAY WITH FRIENDS', about: this.party.about, page: 'friends' } : null;
+    if (!played) return [friends ?? { name: 'PLAY IN THE JUNGLE', about: 'Climb, build and play', run: () => this.jungle() }, { name: 'START THE STORY', about: 'Your friends need you', page: 'fresh' }, ...this.extras()];
+    list.push({ name: isFresh() ? 'START THE STORY' : 'START NEW GAME', about: saved ? 'Your old game is kept' : 'From the very beginning', page: 'fresh' });
+    if (friends) list.push(friends);
+    list.push({ name: 'GO TO LOBBY', about: 'Games, hats and friends', run: () => this.pick('lobby') });
+    list.push({ name: 'GO TO JUNGLE', about: 'Climb, build and play', run: () => this.jungle() });
     return [...list, ...this.extras()];
   }
 

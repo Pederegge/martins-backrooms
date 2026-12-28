@@ -4,7 +4,7 @@ import { KEYS, chosen } from './duellbaner.js';
 import { crew, crewOf, travel } from './flokk.js';
 import { newSeed } from './froe.js';
 import { ASIDE } from './monsternett.js';
-import { firstVisit, joinIn } from './laaser.js';
+import { earned, firstVisit, joinIn } from './laaser.js';
 import { MODES, isMode } from './moduser.js';
 import { level, isLevel, shareLevel } from './nivaa.js';
 import { OPEN_PLACES, SEATS, lobbyOpen } from './rom.js';
@@ -12,6 +12,7 @@ import { picksOf, share } from './valg.js';
 
 const COUNT = 4;       // sekunder du har på å si nei
 const HOME = 'martins-kart';
+const TOP = 'krone'; // toppen av jungelen. Har en i rommet den åpen, kan alle være med opp
 const JUNGLE = 'jungel'; // ikke en modus, men dit følger de andre også med
 const STREET = 'apen';   // og den åpne lobbyen
 const LEVELS_DOWN = 999; // så dypt kan en etasje være
@@ -89,6 +90,7 @@ export class Convoy {
 
   take(d, seat) {
     const { room } = this;
+    if (d?.a === TOP) { if (!room.open) joinIn(TOP); return; }
     if (d?.a === 'hjem') { this.rounds.delete(seat); if (this.call?.seat === seat) this.call = null; return; }
     if (d?.a === STREET) { this.together.leaving.set(seat, false); if (!this.home) this.tellOf(seat, 'went to\nthe open lobby.'); if (!room.open && this.home && !firstVisit() && lobbyOpen() && /^[a-z0-9]{12}$/.test(d.t)) this.call = { seat, name: room.nameOf(seat), round: { mode: STREET, place: Object.hasOwn(OPEN_PLACES, d.o) ? d.o : 'lobby', team: d.t, size: whole(d.s, 2, SEATS) ? d.s : 2 }, left: COUNT, said: 0 }; return; }
     if (d?.a === 'jungel') { joinIn(JUNGLE); if (!this.home) this.tellOf(seat, 'went to\nthe jungle.'); else if (!firstVisit()) this.call = { seat, name: room.nameOf(seat), round: { mode: JUNGLE }, left: COUNT, said: 0 }; return; }
@@ -152,6 +154,8 @@ export class Convoy {
       room.tell('lag', { a: 'hjem' });
     }
     this.follow();
+    this.lifts = Math.max(0, (this.lifts ?? 0) - delta);
+    if (!this.lifts && game.bane?.key === JUNGLE && !room.alone && !room.open && earned(TOP)) { this.lifts = 4; room.tell('lag', { a: TOP }); } // sies igjen, for noen kan ha kommet til
     if (this.round && !room.alone && !room.open && this.said !== JSON.stringify(this.round)) this.tell('er');
     // Gikk du til jungelen herfra? Den som blir hentet dit, sier det ikke videre.
     const away = game.travelling?.target?.to === JUNGLE && game.bane?.key === HOME;
