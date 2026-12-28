@@ -53,6 +53,7 @@ export class Showing {
       shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         vec2 away = abs(vMapUv - 0.5) * vec2(${WIDE.toFixed(3)}, ${TALL.toFixed(3)}) - vec2(${(WIDE / 2 - 0.12).toFixed(3)}, ${(TALL / 2 - 0.12).toFixed(3)});
         float rim = length(max(away, 0.0)) + min(max(away.x, away.y), 0.0) - 0.12;
+        diffuseColor.a = opacity; // svart, ikke et hull, til det første bildet i klippet er framme
         diffuseColor.rgb = mix(diffuseColor.rgb, ${EDGE}, smoothstep(-0.04, -0.03, rim));
         diffuseColor.a *= 1.0 - smoothstep(-0.008, 0.0, rim);`);
     };
