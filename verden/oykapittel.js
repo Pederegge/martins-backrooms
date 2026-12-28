@@ -58,6 +58,7 @@ const LANTERN = [1, 0.66, 0.3];      // lyset over buret, så du ser fra strande
 const CLAPS = 22;                      // så langt unna hører Pip at du klapper
 const CLOSE = 7;                       // og så nær må du være før du får vite at du kan
 const [ON, ALONE, LEFT] = [0.27, 10, 6]; // så nær ansiktet hans må brillene være, sekunder før han tar dem selv, og så langt bort kan du gå
+const LIFTS = [0.3, 1.1];               // sekundene du bruker på å ta dem opp fra bakken
 const [PEEKS, STEPS] = [0.8, 1.7];     // sekunder før han tør, og så lang tid tar det ut av buret
 const JUMPS = 0.75;                    // sekunder i lufta inn i portalen
 const HUG = [6.4, 9];                  // sekunder etter klemmen, og uten den, før alarmen går
@@ -375,9 +376,12 @@ export class Island {
     friends.post = () => ({ x, z, act: 'grope' });
     const mesh = keepsake('glasses', 0.9);
     this.group.add(mesh);
-    this.fitting = { mesh, time: 0, hugged: 0 };
+    const { keeps } = this.quest;
+    const mine = keeps?.has('glasses');
+    this.fitting = { mesh, time: 0, hugged: 0, lay: mine ? null : new THREE.Vector3(x + 0.5, this.bane.groundAt(x + 0.5, z) + 0.06, z + 0.3) }; // fant du dem aldri, ligger de på bakken utenfor buret
     talk(game, mate, 'You came for me!', 'jubel');
-    game.say(this.quest.keeps?.has('acorn') ? 'Give Pip his glasses\nand his hat!' : 'Give Pip\nhis glasses!', 4);
+    if (mine) game.say(keeps.has('acorn') ? 'Give Pip his glasses\nand his hat!' : 'Give Pip\nhis glasses!', 4);
+    else game.say(keeps?.has('acorn') ? 'His glasses are here!\nGive him those and his hat.' : 'His glasses are here,\non the ground!', 4);
   }
 
   give(delta, mate) {
@@ -400,8 +404,9 @@ export class Island {
     const go = hand ? 1 : THREE.MathUtils.smoothstep(f.near ?? 0, 0.5, 1.2); // på skjermen går de dit selv
     if (!hand) f.mesh.position.set(0.1, -0.2, -0.6).applyMatrix4(game.camera.matrixWorld).lerp(face, go);
     f.mesh.scale.setScalar(mate.size * (0.45 + 0.55 * go));
+    if (f.lay && f.time < LIFTS[1]) f.mesh.position.lerpVectors(f.lay, f.mesh.position.clone(), THREE.MathUtils.smoothstep(f.time, ...LIFTS)); // du tar dem opp
     f.mesh.rotation.y = turn;
-    f.near = far < 2.2 ? (f.near ?? 0) + delta : 0;
+    f.near = far < 2.2 && !(f.lay && f.time < LIFTS[1]) ? (f.near ?? 0) + delta : 0;
     const there = hand ? hand.position.distanceTo(face) < ON + 0.09 : f.near > 1.2;
     if (!there && f.time < ALONE && far < LEFT && !this.alarm) return;
     this.see(mate);
@@ -524,7 +529,7 @@ export class Island {
     this.noise({ x: top.x, z: top.z + 1.2 }, CRASH);
     this.dark = true;
     const left = this.lamps.filter((l) => !l.broken).length;
-    game.say(left ? 'Lights out!' : 'All the lights\nare out!', 2.5);
+    game.say(left ? 'Lights out!' : 'All the towers\nare dark!', 2.5);
   }
 
   // Traff du en av dem som kom mot Pip?

@@ -20,6 +20,7 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 - Samleboka: noe som kan samles, slås, bygges eller låses opp, er ikke med i boka i lobbyen, eller mangler bilde. Prøves alene med `node sperre/boka.cjs` på noen sekunder.
 - Syn: din egen kropp eller det du har på deg, dekker for mye av bildet, eller ett skritt inn i portalen hjem avslutter runden i en modus. Prøves alene med `node sperre/syn.cjs 0 1`, og med `vr` bak i simulerte briller.
 - Knapper: en knapp på en tavle tar ikke trykket ute i hjørnene. En bred knapp trenger `half` i `Buttons`, og `mid` når merket sitter ved siden av teksten. Prøves alene med `node sperre/knapper.cjs <mappe>`, som også tegner inn hvor hver knapp virker.
+- Starter: Mango, Kiki eller tingene du har med deg er feil når du kommer inn med Continue, fra lobbyen eller med gongen. Prøves alene med `node sperre/starter.cjs <mappe>`.
 - Portaler: rommet synes mens du er i tunnelen, eller stedet er ikke klart når det blir lyst, så bildet stopper. Prøves alene med `node sperre/portaler.cjs 0 6` (del 0 av 6), og med `vr` bak i simulerte briller.
 - Robust: spillet starter ikke når nettleseren ikke får lagre, bildet fryser ved en feil, det går videre uten kontrollere, hendene ses bak Meta-menyen, en reise uten nett låser seg, eller feilmeldingen sender noe den ikke skal. Prøves alene med `node sperre/robust.cjs 0 6` (del 0 av 6).
 
@@ -38,6 +39,10 @@ En ny nettadresse skrives inn i `HOSTS` i `rett.cjs`. Får den vite noe om spill
 Sidene og butikkteksten prøves før de legges ut med `node sperre/rett.cjs --sider <mappe>`. Da sjekkes også at dagene på personvernsiden er de samme som i tjenestene.
 
 Nytt som kan samles, trenger en linje i `verden/samlebok-liste.js` og et bilde fra `node verden/verktoy/bokbilder.cjs`. Skal det ikke være med, skrives det i `SKIP` i `boka.cjs` med en grunn.
+
+## Henger det sammen?
+
+En robot ser ikke at noe er rart. Gå gjennom `LOGIKK.md` før hver utgave, og ta bare med punktene endringen kan ha berørt.
 
 ## Skjønner en ny spiller banen?
 `blind/` har testspillere som ikke kjenner fasiten. Roboten som bare følger Mango, er med i sperren. Agentene som spiller blindt, startes for hånd når en bane er ny eller oppgaven er endret. Se `blind/LESMEG.md`.
