@@ -9,7 +9,7 @@ export const SETTINGS = [
   { id: 'sound', name: 'SOUNDS', steps: LOUD, usual: 2 },
   { id: 'look', name: 'LOOK SPEED', steps: [['Slow', 0.6], ['Normal', 1], ['Fast', 1.6], ['Very fast', 2.4]], usual: 1, screen: true },
   { id: 'turn', name: 'TURNING', steps: [['Small steps', 30], ['Big steps', 45], ['Smooth', 0]], usual: 0, vr: true },
-  { id: 'comfort', name: 'DARK EDGES', steps: [['Off', 0], ['On, less dizzy', 1]], usual: 1, vr: true },
+  { id: 'comfort', name: 'COMFORT', steps: [['Off', 0], ['On', 1], ['Extra, if you get dizzy', 2]], usual: 1, vr: true },
   { id: 'rumble', name: 'RUMBLE', steps: [['Off', 0], ['Soft', 0.5], ['Normal', 1]], usual: 2, vr: true },
 ];
 
@@ -28,6 +28,9 @@ const of = (id) => SETTINGS.find((s) => s.id === id);
 
 // Tallet som gjelder.
 export const setting = (id) => of(id).steps[read()[id]][1];
+
+// Hvor mye du snur deg per dytt med stikka, i grader, eller 0 når det går jevnt. Med mest komfort går det alltid i steg.
+export const turning = () => setting('turn') || (setting('comfort') > 1 ? 30 : 0);
 
 // Navnet på trinnet, til menyen.
 export const settingName = (id) => of(id).steps[read()[id]][0];
