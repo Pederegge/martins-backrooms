@@ -289,10 +289,17 @@ export class Throws extends Throwing {
   }
 
   // Klikk.
-  sets(f, wait = LAID.click) {
+  sets(f, wait = LAID.click, tell = true) {
     if (f.set > 0) return;
+    if (tell) this.range.net?.clicks?.(f.mesh.position);
     f.set = wait;
     this.game.sound.from('knapp', f.mesh.position.toArray(), { level: 1.6, rate: 0.8, reach: 7 });
+  }
+
+  // Den gikk av hos en annen.
+  heardClick(p) {
+    const near = this.flying.filter((f) => f.lamp && f.mesh.position.distanceTo(p) < 0.9).sort((a, b) => a.mesh.position.distanceTo(p) - b.mesh.position.distanceTo(p))[0];
+    if (near) this.sets(near, 0.1, false);
   }
 
   // Et skudd som treffer en mine, får den til å gå av. Et smell i nærheten gjør det også.
