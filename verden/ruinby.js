@@ -333,7 +333,10 @@ export async function build(bane, renderer) {
     ruin({ ...pile, inside }, x0, z0, x1, z1, floors, n * 31 + 3, more);
     // Grus langs veggene, der man ikke går.
     if (!more.open) for (const [ax, az, bx, bz] of [[x1, z0 - 0.3, x0, z0 - 0.3], [x0, z1 + 0.3, x1, z1 + 0.3], [x0 - 0.3, z0, x0 - 0.3, z1], [x1 + 0.3, z1, x1 + 0.3, z0]]) {
-      if (ax > 1 && ax < WIDE - 1) drift(pile.edge, ax, az, bx, bz, (x, z) => base.at(Math.min(WIDE, Math.max(0, x)), z), n * 7 + ax, 1.3, 0.55);
+      // Ved kanalen er det smalt mellom huset og kanten, så der holder grusen seg på land.
+      const room = ax === bx ? PIECES.filter((p) => p.dug && p.z0 < Math.max(az, bz) && p.z1 > Math.min(az, bz)).map((p) => (ax < p.x0 ? p.x0 - ax : ax - p.x1)).filter((v) => v > 0) : [];
+      const wide = Math.min(1.3, (Math.min(...room) - 0.2) / 1.15);
+      if (ax > 1 && ax < WIDE - 1 && wide > 0.15) drift(pile.edge, ax, az, bx, bz, (x, z) => base.at(Math.min(WIDE, Math.max(0, x)), z), n * 7 + ax, wide, 0.55 * Math.min(1, 0.4 + wide / 2));
     }
     if (n % 3 === 2) await rest();
   }
@@ -452,18 +455,24 @@ function parkedAndPaved(piles) {
       const small = kind === 'skjul';
       slab({ top, edge: pile.concrete, iron: pile.iron }, [x0, x1, z0, z1], at, small ? 0.2 : 0.42, n * 19 + 5, { broken, tint, bars: small ? 1.1 : 0.4, joints: small ? 2 : 1, step: small ? 0.7 : 1.1, rough: small ? 0.5 : 0.4 });
     } else {
+      // Der kanalen kommer opp i gata, følger den asfalten, ellers ble det en glipe man så gjennom.
+      const up = (x, z) => (p.dug && at(x, z) > -0.01 ? base.at(x, z) : at(x, z) + 0.01);
       for (let x = x0; x < x1; x += 2) for (let z = z0; z < z1; z += 2) {
-        top.quad([x, at(x, z + 2) + 0.01, z + 2], [x + 2, at(x + 2, z + 2) + 0.01, z + 2], [x + 2, at(x + 2, z) + 0.01, z], [x, at(x, z) + 0.01, z], tint, null, 1 / 3.4);
+        top.quad([x, up(x, z + 2), z + 2], [x + 2, up(x + 2, z + 2), z + 2], [x + 2, up(x + 2, z), z], [x, up(x, z), z], tint, null, 1 / 3.4);
       }
       const under = (x, z) => (p.dug ? 0.02 + base.at(x, z) : Math.min(at(x, z), base.at(x, z)) - 0.4);
       const wall = kind === 'brygge' ? pile.wood : kind === 'ras' ? pile.edge : pile.concrete;
       const side = (ax, az, bx, bz) => {
-        const cut = (x, z) => (p.dug ? at(x, z) : at(x, z) + 0.01);
+        const cut = (x, z) => (p.dug ? up(x, z) : at(x, z) + 0.01);
         wall.quad([ax, under(ax, az), az], [bx, under(bx, bz), bz], [bx, cut(bx, bz), bz], [ax, cut(ax, az), az], kind === 'ras' ? [0.9, 0.9, 0.9] : tint, null, 0.3);
       };
       if (!p.dug) { side(x0, z1, x1, z1); side(x1, z0, x0, z0); }
-      side(x1, z1, x1, z0);
-      side(x0, z0, x0, z1);
+      // Asfalten har et knekkpunkt for hver andre meter, og kanten av kanalen må ha de samme.
+      const step = p.dug ? 2 : z1 - z0;
+      for (let z = z0; z < z1; z += step) {
+        side(x1, z + step, x1, z);
+        side(x0, z, x0, z + step);
+      }
     }
     if (kind === 'vei') {
       // Autovernet, med hull der det er revet av.
