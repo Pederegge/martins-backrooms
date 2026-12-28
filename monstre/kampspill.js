@@ -40,9 +40,13 @@ const RARE = 0.22; // og så ofte slipper de ild, strøm eller syre i tillegg. B
 const ACID = 0.5; // de som spytter syre, slipper oftere, og det er alltid syre
 // I arenaen kommer fiendene tett, så der er det mindre av alt, for sverdet og skjoldet skal trengs mellom skuddene. På easy er det mer.
 // weak er de som tåler ett slag, firm de andre, og spear er spydet til krigeren. Bossene slipper like mye som ellers.
-const SCARCE = { weak: 0.3, firm: 0.65, rare: 0.15, acid: 0.4, spear: 0.5 };
-const EASED = { weak: 0.4, firm: 0.9, rare: 0.2, acid: 0.5, spear: 0.75 };
+const SCARCE = { weak: 0.3, firm: 0.65, rare: 0.15, acid: 0.4, spear: 0.65 };
+const EASED = { weak: 0.4, firm: 0.9, rare: 0.2, acid: 0.5, spear: 0.9 };
 const PLENTY = { weak: DROPS, firm: 1, rare: RARE, acid: ACID, spear: 1 }; // utenfor arenaen
+const ENOUGH = 14; // har du så mange skudd, slipper de ikke mer
+const DRY = 4;     // og er du nede i så få, slipper den neste alltid, om ikke noe alt ligger der
+const PIERCE = 6;  // så hardt treffer et spyd. Bare de aller største står etter det
+const GORE = [4, 0.18]; // en boss mister minst så mye, eller så stor del av alt den tåler
 const sour = (kind) => Boolean(kind.spits || kind.set?.includes('ormspytt'));
 const BASHED = 1.4; // sekunder en fiende er satt ut når du slår den med skjoldet
 const WAVE = 3.4; // så langt når bølgen fra et fullt skjold, i meter
@@ -442,13 +446,13 @@ export class FightGame extends ScareGame {
   gather(delta, hands) {
     this.ammo.update(delta, {
       head: this.head, hands: this.inVR ? Object.values(hands) : [], room: this.blaster.spare < CARRY, solid: (...way) => this.bane.wallsBetween(...way) > 0,
-      take: (at, load) => {
+      take: (at, load, worth) => {
         if (load) {
           if (!this.blaster.take(load, GIVES)) return false;
           this.flat('evne', 0.4, 1.4);
           this.say?.(this.advised.has('bytte') ? `${LOADS[load].name} AMMO!` : `${LOADS[load].name} AMMO!\n${this.inVR ? 'Click left stick to swap.' : 'B to swap.'}`, this.advised.has('bytte') ? 1.6 : 4);
           this.advised.add('bytte');
-        } else if (!this.blaster.gain(EACH)) return false;
+        } else if (!this.blaster.gain(EACH * worth)) return false;
         this.hitVoice(at)?.once('klikk', 0.6, undefined, 1.6);
         this.shudder(0.4, 50, 'L');
         this.glint(at, 8);
@@ -1030,15 +1034,22 @@ export class FightGame extends ScareGame {
   // Det ligger noe til hver av dere etter alle som faller, også de vennen tok. Derfor er det sjeldnere når dere er flere.
   get share() { return this.arena && this.mates?.company ? 1 / Math.sqrt(1 + this.mates.pals.length) : 1; }
 
-  // Fienden slipper plasma, og noen ganger ild, strøm eller syre.
+  // Fienden slipper plasma, og noen ganger ild, strøm eller syre. Bare det du trenger, ellers blir det rot på gulvet.
   leave(m) {
+    const { blaster, ammo } = this;
+    if (!blaster.owned) return;
+    const { lying } = ammo;
+    const waits = lying.reduce((sum, o) => sum + (o.load ? 0 : EACH * o.worth), 0);
+    const has = blaster.rounds + blaster.spare;
+    const loads = lying.some((o) => o.load) || Object.values(blaster.extra).some((n) => n > 0);
     const { kind: { health, size }, root: { position } } = m;
     const at = v.copy(position).setY(position.y + 0.7 * size);
     const acid = sour(m.kind);
     const boss = health >= 10;
     const { odds, share } = this;
-    if (boss || Math.random() < share * (health >= 2 ? odds.firm : odds.weak)) this.dropAmmo(at, boss ? 3 : health >= 4 ? 2 : 1);
-    if (boss || Math.random() < share * (acid ? odds.acid : odds.rare)) this.dropAmmo(at, 1, acid ? 'syre' : Object.keys(LOADS)[Math.floor(3 * Math.random())]);
+    const plain = has + waits < ENOUGH && (boss || (has <= DRY && !waits) || Math.random() < share * (health >= 2 ? odds.firm : odds.weak));
+    if (plain) this.dropAmmo(at, boss ? 3 : health >= 4 ? 2 : 1);
+    if (boss || (!loads && Math.random() < share * (acid ? odds.acid : odds.rare))) this.dropAmmo(at, 1, acid ? 'syre' : Object.keys(LOADS)[Math.floor(3 * Math.random())]);
   }
 
   // yours er om det var du, eller Max, som gjorde det. Bare da gir det poeng.
@@ -1049,7 +1060,7 @@ export class FightGame extends ScareGame {
     if (m.kind.shield) this.shieldAt = m.root.position.clone(); // der ligger skjoldet du kan ta, se gladiator.js
     if (m.shield > 0) { m.shield = 0; this.clang(m, true); }
     // Spydet faller ut av hånden, og nå er det ditt. Noen ganger holder han på det. Det første du møter, får du alltid.
-    if (m.armed && weaponOf(m)?.mesh === 'Spyd' && (!this.speared || Math.random() < this.share * this.odds.spear)) {
+    if (m.armed && weaponOf(m)?.mesh === 'Spyd' && !this.loose.spare && (!this.speared || Math.random() < this.share * this.odds.spear)) {
       this.loose.take(m, v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).clone(), this.bane, (at) => this.sound?.from('metall', at.toArray(), { level: 0.3, rate: 1.3, reach: 2 }));
       m.arm(false);
     }
@@ -1566,7 +1577,7 @@ export class FightGame extends ScareGame {
     this.stood = { x: this.head.x, z: this.head.z, pace: THREE.MathUtils.damp(this.stood?.pace ?? 0, Math.min(pace, 6), 8, delta) };
     const free = this.inVR && this.stood.pace < RUNNING ? { L: this.clinging?.L ? null : hands.L, R: busy || this.clinging?.R ? null : hands.R } : null;
     const off = (t) => Math.hypot(t.hold.position.x - this.head.x, t.hold.position.z - this.head.z);
-    let spear = this.arena && !loose.held ? loose.things.filter((t) => t.long && t.down && !t.thrown && off(t) < (this.inVR ? 1.2 : 1.8)).sort((p, q) => off(p) - off(q))[0] : null;
+    let spear = this.arena && !loose.held ? loose.things.filter((t) => t.long && t.down && !t.thrown && !t.used && off(t) < (this.inVR ? 1.2 : 1.8)).sort((p, q) => off(p) - off(q))[0] : null;
     // Rådet kommer når du har ro til å følge det, ikke mens noen står og slår på deg.
     if (spear && this.monsters.some((m) => m.root.visible && m.away <= 0 && m.sunk <= 0 && m.health > 0 && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < CROWDED)) spear = null;
     if (this.quest?.finale || this.quest?.fight?.atChain) spear = null; // og ikke mens du hogger Kiki løs
@@ -1587,18 +1598,25 @@ export class FightGame extends ScareGame {
     this.pressed = false;
     if (what === 'tatt') { this.shudder(0.7, 90, loose.side); this.flat('klikk', 0.5, 0.8); this.advise('kast', this.inVR ? 'Swing your arm\nand let go!' : 'T: throw it!', 3.5); }
     if (what === 'kastet') { this.speared = (this.speared ?? 0) + 1; this.flat('sving', 0.8, 0.8); this.shudder(0.8, 120, loose.side); }
-    loose.fly(delta, (from, to) => {
+    loose.fly(delta, (from, to, spear) => {
       if (this.huge?.shot(from, to, { mine: true, kind: 'spyd', size: 0.25, heavy: 1.2, at: to, way: v.copy(to).sub(from).normalize().clone() }, passes)) { this.spark(to, 40); this.shudder(1, 200); return true; }
       for (const m of alive) {
         const y = THREE.MathUtils.clamp(to.y, m.root.position.y + 0.1, m.root.position.y + 1.7 * m.kind.size);
         if (passes(from, to, v.set(m.hunter.x, y, m.hunter.z).clone()) > 0.45 * m.kind.size) continue;
         this.spark(to, 30);
         this.marks.mark('hardt', to, { way: v.copy(to).sub(from).normalize(), big: 1.3 * Math.sqrt(m.kind.size) });
-        this.slow(0.14, 0.25);
+        this.slow(spear.long ? 0.24 : 0.14, 0.2);
         m.voice.once('slag', 1);
         this.shudder(1, 200);
+        const bare = !(m.armour > 0) && !(m.roar > 0) && !m.blocks(this.head.x, this.head.z);
+        const way = to.clone().sub(from).normalize();
+        // Står en boss åpen, gjør det litt mer, men ikke så mye mer som et slag med sverdet.
+        const hard = !spear.long ? 3.4 : m.kind.health < 10 ? PIERCE : Math.max(GORE[0], GORE[1] * m.full) * (bare && m.opened > 0 ? 1.4 / WEAK : 1);
+        const dead = this.wound(m, this.boltPower(m), hard, spear.long ? 2 : 1.2, () => true);
+        if (spear.long && bare && loose.stick(spear, m, to, way)) this.hitVoice(to)?.once('dunk', 1, undefined, 0.8);
+        if (spear.long && m.roar > 0) spear.used = false; // mens en boss brøler, biter ingenting, så det kan du ta igjen
         // Et kast slår ut av balanse det det ikke feller, også et skjold.
-        if (this.wound(m, this.boltPower(m), 3.4, 1.2, () => true)) this.fell(m, null);
+        if (dead) this.fell(m, null);
         else if (!(m.opened > 0) && !(m.roar > 0)) this.throwOff(m);
         return true;
       }
@@ -1633,7 +1651,7 @@ export class FightGame extends ScareGame {
       });
     }
     this.pulse = ((this.pulse ?? 0) + delta) % 1.6;
-    for (const t of this.loose.things) if (t.down && t !== this.loose.held && !t.thrown) this.marks.gleam(t.hold.position, 0.5 + 0.5 * Math.sin(this.pulse / 1.6 * 2 * Math.PI));
+    for (const t of this.loose.things) if (t.down && !t.used && t !== this.loose.held && !t.thrown) this.marks.gleam(t.hold.position, 0.5 + 0.5 * Math.sin(this.pulse / 1.6 * 2 * Math.PI));
   }
 
   shine(at, count) {
