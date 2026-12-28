@@ -589,7 +589,7 @@ export class Slings {
       const inward = side === 'R' ? 1 : -1;
       const fingers = new THREE.Vector3(game.forward.x + game.forward.z * inward * 0.9, 0, game.forward.z - game.forward.x * inward * 0.9);
       fingers.addScaledVector(along, -fingers.dot(along)).normalize();
-      const now = { ...hand_, direction: fingers, fingers, thumb: along, up: along, hold: 1, lean: true, elbow: new THREE.Vector3(-game.forward.z * inward, -0.55, game.forward.x * inward) };
+      const now = { ...hand_, direction: fingers, fingers, thumb: along, up: along, hold: 1, elbow: new THREE.Vector3(-game.forward.z * inward, -0.55, game.forward.x * inward) };
       now.position = hand_.position.clone().add(out.copy(at).sub(fistAt(side, hand_, fingers, along, game.big ?? 1, new THREE.Vector3())));
       shown[side] = now;
     }

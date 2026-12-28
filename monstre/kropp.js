@@ -32,13 +32,16 @@ export function aim(bone, dir) {
 }
 
 // Bøyer armen så hånden havner der kontrolleren er.
-export function bendArm(bones, side, hand, facing, big = 1) {
+export function bendArm(bones, side, hand, facing, big = 1, lean = false) {
   const upper = bones[`Overarm${side}`];
   const lower = bones[`Underarm${side}`];
   const palm = bones[`Hånd${side}`];
   if (!upper || !lower || !palm) return;
-  // Holder du i en liane, strekker armen seg uten å bli tykkere. Da flyttes leddene i stedet for at hele armen vokser.
-  for (const bone of [lower, palm]) if (hand.lean || spots.has(bone)) { if (!spots.has(bone)) spots.set(bone, bone.position.clone()); bone.position.copy(spots.get(bone)); }
+  // Med lean strekker armen seg uten å bli tykkere. Da flyttes leddene i stedet for at hele armen vokser.
+  if (lean) for (const bone of [lower, palm]) {
+    if (!spots.has(bone)) spots.set(bone, bone.position.clone());
+    bone.position.copy(spots.get(bone));
+  }
   upper.updateWorldMatrix(false, true);
   const shoulder = upper.getWorldPosition(a);
   let l1 = shoulder.distanceTo(lower.getWorldPosition(b));
@@ -47,7 +50,7 @@ export function bendArm(bones, side, hand, facing, big = 1) {
   // Når ikke armen fram, blir den lengre. Da er hånden alltid der kontrolleren er.
   const more = THREE.MathUtils.clamp(dir.length() / (l1 + l2 - 0.01), 1, LONGEST);
   if (more > 1) {
-    if (hand.lean) { lower.position.multiplyScalar(more); palm.position.multiplyScalar(more); upper.updateWorldMatrix(false, true); }
+    if (lean) { lower.position.multiplyScalar(more); palm.position.multiplyScalar(more); upper.updateWorldMatrix(false, true); }
     else upper.scale.setScalar(big * more);
     l1 *= more;
     l2 *= more;
@@ -400,7 +403,7 @@ export class PlayerBody {
     const { bones } = this.figure;
     const palm = bones[`Hånd${side}`];
     if (palm) palm.scale.setScalar(1);
-    bendArm(bones, side, hand, this.turn, big);
+    bendArm(bones, side, hand, this.turn, big, true);
     if (!palm) return;
     const lower = bones[`Underarm${side}`];
     palm.scale.setScalar(big / lower.getWorldScale(e).x); // en strukket arm skal ikke gi større hender
