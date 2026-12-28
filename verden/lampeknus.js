@@ -70,7 +70,7 @@ export class LampSmash {
       ...this.lamps.filter((l) => !l.age && near(l) && !this.bane.sheltered(l.cell.x, l.cell.y)),
       ...(game.monsters ?? []).filter((m) => m.root.visible && m.away <= 0 && m.sunk <= 0 && near(m.hunter)).map((m) => ({
         position: new THREE.Vector3(m.hunter.x, 1, m.hunter.z), radius: 0.75,
-        hit: (speed) => { m.shove(m.hunter.x - speed.x, m.hunter.z - speed.z, 0.8); m.hunter.stun = Math.max(m.hunter.stun, 1.6); m.shaking = true; game.say('Bonk!', 1.5); },
+        hit: (speed) => { m.shove(m.hunter.x - speed.x, m.hunter.z - speed.z, 0.8); m.hunter.stun = Math.max(m.hunter.stun, 1.6); m.shaking = true; },
       })),
     ];
   }
