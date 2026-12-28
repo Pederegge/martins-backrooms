@@ -50,7 +50,11 @@ const PADDLE = 0.3;        // så mye av farten du likevel får av små plask
 const PRESS = [0.03, 0.12]; // det samme når du skyver hendene ned for å stige
 const SCOOP = 0.35;       // så mye av bevegelsen nedover som også driver deg fram
 const SWEEP = 0.7;        // så mye av bevegelsen ut til siden som teller i et brysttak
-const GLIDE = 0.4;        // så fort mister du farten mellom to tak
+const GLIDE = [0.4, 4.5];  // så fort mister du farten i vannet: mellom to tak, og når du har sluttet å svømme
+const DONE = [0.1, 0.45]; // så lenge etter et tak begynner vannet å bremse, og så lenge til det bremser helt, i sekunder. En hånd på vei fram til neste tak teller som svømming
+const TURNS = 9;          // så fort svinger farten i vannet dit du ser
+const REACHING = 0.4;     // så fort går hånden da, i meter i sekundet
+const DRIFT = [0.9, 0.3];  // så fort flyter du opp når du ikke gjør noe: i et basseng, og i havet
 export const AFLOAT = 0.22; // så høyt over kanten er øynene når du flyter
 const SINK = 0.1;         // så langt kan hånden presses ned før den løfter kroppen
 const RISE = 2.4;         // så fort kan armene løfte deg, og
@@ -207,6 +211,7 @@ export class Arms {
     this.lead = null;      // hånden som bestemmer når du holder deg fast
     this.groping = 0;      // så lenge du har prøvd å klatre uten å klemme, i sekunder
     this.idle = 9;        // sekunder siden sist svømmetak
+    this.rested = 9;      // og siden armene sluttet å svømme
     this.paddling = 0;    // så lenge du har hundesvømt, i sekunder
     this.rhythm = 0;      // 0 til 1. Bygges opp av tak på rad, og gjør at du går fortere og fortere
     this.coast = 0;       // over 0 når en hånd er på vei fram til neste tak
@@ -531,8 +536,11 @@ export class Arms {
     }
     const top = SWIM * this.boost;
     let along = glide.dot(course);
-    glide.addScaledVector(course, -along).multiplyScalar(Math.exp(-2.5 * delta));
-    along *= Math.exp(-GLIDE * delta);
+    const before = glide.length();
+    glide.addScaledVector(course, -along).multiplyScalar(Math.exp(-TURNS * delta));
+    // Snur du deg mens du svømmer, blir farten med rundt.
+    if (this.rested < DONE[0] && along > 0) along += (before - along) * (1 - Math.exp(-TURNS * delta));
+    along *= Math.exp(-THREE.MathUtils.lerp(...GLIDE, smooth(this.rested, ...DONE)) * delta);
     const pulls = stroke > Math.max(along, 3 * LEAST);
     if (pulls) along = Math.min(top, along + (stroke - along) * Math.min(1, delta * 14));
     glide.addScaledVector(course, along);
@@ -540,7 +548,9 @@ export class Arms {
     const up = course.y > -0.2 && lift > 0.6;
     if (up) glide.y = Math.max(glide.y, Math.min(2, lift * 0.9));
     this.idle = pulls || up || busy ? 0 : this.idle + delta;
-    if (this.idle > 0.5) glide.y += (0.9 - glide.y) * (1 - Math.exp(-1.5 * delta));
+    const reaching = this.idle < 1 && Object.values(this.hands).some((h) => h.wet && h.speed.dot(course) > REACHING);
+    this.rested = pulls || reaching ? 0 : this.rested + delta;
+    if (this.idle > 0.5) glide.y += (DRIFT[Number(this.deep)] - glide.y) * (1 - Math.exp(-1.5 * delta));
   }
 
   // Hoppeknappen i vannet.
