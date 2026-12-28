@@ -801,7 +801,7 @@ export class Blaster {
   send(from, way, mine, speed = mine ? FAST : SLOW, size = mine ? 0.12 : 0.26, heavy = 0, { who = null, spit = false, kind = 'plasma', load = null } = {}) {
     const bolt = this.bolts.find((o) => o.mine === mine && !o.live);
     if (!bolt) return;
-    Object.assign(bolt, { live: true, gone: 0, speed, size, back: false, heavy, who, spit, kind, load });
+    Object.assign(bolt, { live: true, gone: 0, speed, size, back: false, weak: false, heavy, who, spit, kind, load });
     bolt.at.copy(from);
     bolt.way.copy(way).normalize();
     const { uTail, uSize, uColour } = bolt.mesh.material.uniforms;

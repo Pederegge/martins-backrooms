@@ -185,9 +185,11 @@ export class Attack {
     }
     const what = this.run(delta, player, crowd);
     if (what !== 'treff') return what;
-    // Bølgen i bakken og hornene i full fart går ikke an å ta imot. Dem må du unna.
+    // Bølgen i bakken går ikke an å ta imot. Den må du unna. Hornene i full fart stopper bare skjoldet.
     const { ring, charge, leap, burrow } = this.how;
     if (!ring && !charge && !leap && !burrow && !this.rocky && player.guard?.(this.m)) return this.goes && !(this.m.hunter.stun > 0) ? null : 'parert';
+    // Den som stormer eller hopper på deg, kan stoppes med skjoldet, og blir ør av det.
+    if ((charge || leap) && !ring && !burrow && !this.rocky && player.brace?.(this.m)) return 'parert';
     this.landed = AFTER;
     return null;
   }
