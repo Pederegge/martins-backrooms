@@ -1289,9 +1289,10 @@ export class Quest {
     if (this.seized?.flees) return { tension: 0.9, hunted: true };
     if (game.light) return { tension: 0, hunted: false };
     if (this.fight?.headsman?.mood) return this.fight.headsman.mood;
-    if (this.bane.sea) { // i havet er det stille til en ål jager deg
-      const dread = Math.max(0, ...(game.eels ?? []).filter((e) => e.hunting).map((e) => e.dread));
-      return { tension: dread, hunted: dread > 0.3 };
+    if (this.bane.sea) { // i havet er det bare låta fra havlaat.js, og den tier når en ål er ute etter deg
+      const after = (game.eels ?? []).filter((e) => e.hunting);
+      const dread = Math.max(0, ...after.map((e) => e.dread));
+      return { tension: dread, hunted: dread > 0.3, watched: after.length > 0 };
     }
     // Lobbyen har sin egen musikk så lenge kraftfeltet holder. Bak speilet er den uhyggelig.
     const where = this.left > 0 ? this.lobby?.where() : null;
