@@ -83,7 +83,7 @@ export class Duel {
     this.puffs = new Puffs(shared.uNoise, 60, [0.7, 0.66, 0.6]);
     this.group.add(this.puffs.mesh);
     game.sound.prepare?.('eksplosjon', 'bazooka', 'kokos', 'kast', 'horn', 'jubel', 'ping', 'nokkel', 'metall', 'stot', 'bit', 'knapp', 'liv', 'alarm', 'gjennom', 'publikum-bra', 'publikum-gisp', 'lampeknus', 'energi');
-    this.dress().catch((error) => { console.error(error); });
+    this.dressed = this.dress().then(() => this.apes?.settle()).catch((error) => { console.error(error); }); // turen hit venter på dette, se travel i spill.js
     // Kulene spør her først om de har truffet noe, se impact i kampspill.js.
     this.impact = this.impact.bind(this);
   }

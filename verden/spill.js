@@ -33,7 +33,7 @@ import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
 import { loadJungle } from './jungel.js';
 import { BehindMenu } from './bakmenyen.js';
-import { Breath, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
+import { Breath, Patience, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Companion, voiceOf } from './folge.js';
 import { carried } from './ihaanden.js';
 import { Room } from './plass.js';
@@ -65,6 +65,7 @@ const CALM = 400;              // millisekunder mellom hvert lysskifte, så knap
 const DARKNESS = [0.3, 0.4, 0.8];
 const TUNNEL = [0.45, 1.6, 2.3];
 const LINGER = 14;              // sekunder musikken fra kampen spiller videre etter at tåken har lagt seg
+const DRESSES = 4000;          // så mange millisekunder venter vi i mørket på det banen selv henter
 const BESIDE = 2;               // så mye av den neste banen gjøres klart i hvert bilde bak tavla, der det er lite å tegne
 const IN_FILM = 0.5;            // og så mye av lobbyen mens du ser en film
 const TOO_LONG = 30;            // sekunder i tunnelen før du sendes tilbake dit du kom fra
@@ -811,6 +812,7 @@ export class Game {
       else this.walls.update(delta, this.head);
     }
     const early = Boolean(this.quest.opening); // det er helt mørkt til startmenyen eller filmen er laget
+    const board = Boolean(this.quest.finale?.board); // tavla og bladene dekker alt, så det bak tegnes ikke
     const { aside } = this; // den neste banen gjøres klar bak tavla, se regnskap.js
     if (early || this.quest.finale?.covered) {
       this.behind ??= new BehindMenu(this, this.late?.drawn);
@@ -827,7 +829,7 @@ export class Game {
     }
     if (aside?.update(now)) {
       this.late = aside;
-      this.aside = aside.more() ? Object.assign(new Readying(this, aside), { calm: aside.calm }) : null;
+      this.aside = aside.more() ? Object.assign(new Readying(this, aside), aside.calm && { calm: true, holds: Infinity }) : null;
     }
     if (this.cold && this.warmed === this.world && !(this.veil.visible && this.veil.material.opacity > 0.95)) { this.cold = false; this.arrivals.search(now); } // midt i spillet: litt om gangen
     if (this.cold && !aside && this.late?.more() && (this.passage.mesh.visible || (this.veil.visible && this.veil.material.opacity > 0.95))) {
@@ -846,14 +848,17 @@ export class Game {
       // Du ser aldri inn i to på én gang, for de henger i hvert sitt rom.
       for (const mirror of this.quest.lobby?.mirrors ?? []) mirror.reflect(this);
     }
-    if (!this.light && !early && !aside) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
+    if (!this.light && !early && !board) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
     this.ahead.update(delta);
     this.waits.update(delta);
     this.meter?.draw();
-    if (early || aside) this.drawLittle(); else this.renderer.render(this.scene, this.camera);
+    if (early || board) this.drawLittle(); else this.renderer.render(this.scene, this.camera);
     this.meter?.end();
   }
+
+  // Er alt gjort klart bak tavla, trenger det ikke å tegnes en gang til. Det er et tungt bilde, og tavla ville stoppet.
+  get prepared() { return Boolean(this.quest?.finale?.board && this.late && !this.late.short && !this.late.more()); }
 
   // Du er i tunnelen, og stedet den fører til, gjøres klart. Spillet der begynner først når det er ferdig.
   prepare(now, delta) {
@@ -928,8 +933,10 @@ export class Game {
       o.frustumCulled = false;
     });
     const target = hiddenPicture(renderer);
-    this.rehearse?.();
-    drawHidden(renderer, scene, this.camera, target);
+    if (!this.prepared) {
+      this.rehearse?.();
+      drawHidden(renderer, scene, this.camera, target);
+    }
     for (const [o, visible, culled] of changed) {
       o.visible = visible;
       o.frustumCulled = culled;
@@ -1150,6 +1157,8 @@ export class Game {
     }
     if (this.running) {
       const { trip: open } = this;
+      const { dressed } = this.quest?.chapter ?? {}; // våpen, kasser og aper som lages etter at banen er åpnet
+      if (dressed && !(await this.inTunnel(trip, new Patience(dressed, DRESSES)))) return;
       const readying = new Readying(this);
       // På vei til den neste banen telles det opp i mørket, se regnskap.js. Tavla vises med en gang, og banen gjøres klar bak den. Etterpå er tunnelen borte.
       if (this.bane !== from && !portal.wakes && !portal.mist && this.quest?.reckon(() => { this.trip = open; this.settleIn(portal, true, from); })) {
