@@ -2,6 +2,7 @@
 // ligger leker, monstre, månehopp og reglene. Banene, apene og våpnene er de samme som i Gun Ape PvP, så kapittelet bygger på Duel i gullape.js.
 // Den grønne portalen fører til den neste banen, og i Endless halls til etasjen under. Valgene, monstrene og vennene blir med.
 // Lekene er i lekeplass.js, monstrene i lekedyr.js og panelet i lekeboks.js. Opptil fire venner i det samme rommet leker sammen, og valgene gjelder for alle.
+import { along } from './flokk.js';
 import * as THREE from 'three';
 import { passes } from '../monstre/blaster.js';
 import { SKILLS } from '../monstre/evner.js';
@@ -144,7 +145,7 @@ export class Sandbox extends Duel {
 
   get most() { return APES; }
 
-  get many() { return this.apesWanted ?? pick('sandbox', 'apes'); }
+  get many() { return Math.max(this.apesWanted ?? pick('sandbox', 'apes'), along().length); }
 
   rules(how) { return new Endless(this, how); }
 
@@ -174,7 +175,7 @@ export class Sandbox extends Duel {
     const { me, game: { blaster } } = this;
     this.grown ??= {};
     for (const [what, { most }] of Object.entries(D.carry)) {
-      if (what === 'shield') continue;
+      if (what === 'shield' || what === 'gatling') continue;
       const wait = delta < Infinity && D.grows[what];
       if (!wait) { me[what] = most; continue; }
       this.grown[what] = me[what] < most ? (this.grown[what] ?? 0) + delta : 0;

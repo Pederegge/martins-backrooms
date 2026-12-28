@@ -9,6 +9,7 @@ import { BanHammer } from './hammer.js';
 import { Throwing } from './kast.js';
 import { nut, reach } from './kokos.js';
 import { DUEL as D } from './lett.js';
+import { Gatling } from './maskingevaer.js';
 import { Pile } from './ruinlys.js';
 import { passes } from '../monstre/blaster.js';
 import { DROP } from '../monstre/bue.js';
@@ -19,7 +20,7 @@ const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const AHEAD = V(0, 0, -1);
 
 // Rekkefølgen når du blar. Tallene på tastaturet går rett til dem.
-export const ITEMS = ['nuts', 'pines', 'spears', 'sword', 'hammer', 'arrows', 'rockets'];
+export const ITEMS = ['nuts', 'pines', 'spears', 'sword', 'hammer', 'arrows', 'rockets', 'gatling'];
 
 // Det som kan kastes. how er navnet reglene bruker, quick er hvor mye fortere enn hånden det går, og fuse er lunta fra den slippes.
 const THROWN = {
@@ -379,12 +380,13 @@ export class Arsenal {
     Object.assign(this, { held: 'nuts', shown: null });
     this.banner = new Banner(range, this.mats.thing);
     this.rockets = new Rockets(range, this.mats.thing);
+    this.gat = new Gatling(range, this.mats.thing);
     // Pilene i resten av spillet tar monstrene. Her tar de apene.
     const { bow } = range.game;
     this.bang = bow.onBang;
     bow.onBang = (at) => range.blow(at.clone(), 'pil', 'you');
     this.wheel = notches((d) => { if (document.pointerLockElement) this.step(d); });
-    this.key = (e) => { const n = /^Digit([1-7])$/.exec(e.code)?.[1]; if (n && !e.repeat) this.pick(ITEMS[n - 1]); };
+    this.key = (e) => { const n = /^Digit([1-8])$/.exec(e.code)?.[1]; if (n && !e.repeat) this.pick(ITEMS[n - 1]); };
     addEventListener('wheel', this.wheel, { passive: true });
     addEventListener('keydown', this.key);
   }
@@ -425,9 +427,11 @@ export class Arsenal {
     if (was === 'sword') { sword.reset(); sword.owned = false; sword.root.visible = false; }
     if (was === 'arrows') { Object.assign(bow, { owned: false, holding: false, gripped: false, draw: 0 }); if (!(bow.tossed > 0)) bow.root.visible = false; }
     if (was === 'hammer') this.banner.put(false);
+    if (was === 'gatling') this.gat.put(false);
     if (kind === 'sword') { sword.reset(); Object.assign(sword, { owned: true, power: 1, stone: null, flash: 1 }); this.range.game.flat('etenn', 0.6, 1.1); }
     if (kind === 'arrows') { if (!bow.model) bow.gain(); Object.assign(bow, { owned: true, left: this.range.me.arrows, wait: 0.25, draw: 0, tossed: 0, holding: false, gripped: false }); }
     if (kind === 'hammer') this.banner.put(true);
+    if (kind === 'gatling') this.gat.put(true);
   }
 
   // Kalles i hvert bilde når hendene er på plass.
@@ -443,6 +447,7 @@ export class Arsenal {
     const from = game.inVR && hands.R ? hands.R.position : game.head;
     this.mats.thing.uniforms.uLit.value.set(...lightAt(range.light, from.x, 0.7, from.z)).addScalar(0.25);
     this.fire(delta, hands, camera, clicked);
+    this.gat.carry(delta, hands, camera);
     this.banner.clicked = clicked;
     this.banner.carry(delta, hands, camera, this.shown === 'hammer' && !game.racking);
     if (!range.playing) return;
@@ -507,7 +512,7 @@ export class Arsenal {
     return true;
   }
 
-  sheathe() { this.banner.hide(); this.rockets.sheathe(); }
+  sheathe() { this.banner.hide(); this.rockets.sheathe(); this.gat.sheathe(); }
 
   dispose() {
     const { bow } = this.range.game;
@@ -515,6 +520,7 @@ export class Arsenal {
     bow.onBang = this.bang;
     this.banner.dispose();
     this.rockets.clear();
+    this.gat.dispose();
     removeEventListener('wheel', this.wheel);
     removeEventListener('keydown', this.key);
   }

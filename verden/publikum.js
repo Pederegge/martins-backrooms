@@ -157,7 +157,7 @@ function material() {
           c = mix(c, vec3(0.1, 0.9, 0.7) * (dot(c, vec3(1.6)) + 0.12 * edge), min(1.0, uBreak * 4.0));
         }
         c = mix(c, uFogColour * (0.05 + 0.12 * vFire.w), 0.6 * fogAmount(d));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vWorld, vec3(0.05 + 0.12 * vFire.w)), 1.0);
         #include <colorspace_fragment>
       }`,
   });

@@ -40,6 +40,7 @@ import { SwordPower } from './sverdkraft.js';
 import { Effects } from './virkning.js';
 import { Lurkers } from './husgjest.js';
 import { Bears } from './bamser.js';
+import { Finesse } from './finesse.js';
 import { Guard, Lesson, Loose } from './duell.js';
 import { Marks } from './treff.js';
 import { DARKEN, GLIMPSE } from './skrekkspill.js';
@@ -186,6 +187,7 @@ export class HuntGame extends FightGame {
     this.splinters = new Drops(this.scene, 70, [0.42, 0.33, 0.22], { lit: { value: 0.8 }, size: 0.045 });
     this.gold = new Drops(this.scene, 120, [1, 0.72, 0.25], { lit: { value: 1.3 }, size: 0.02 }); // lyset som spruter fra det svake punktet
     this.guard = new Guard();
+    this.finesse = new Finesse(this.scene);
     this.loose = new Loose(this.scene);
     this.lesson = new Lesson(this.scene);
     this.marks = new Marks(this.scene);
@@ -345,6 +347,7 @@ export class HuntGame extends FightGame {
     this.loose.clear();
     this.gunner.reset();
     this.guard.reset();
+    this.finesse.reset();
     this.kite.reset();
     this.ammo.clear();
     this.charges.clear();
@@ -706,7 +709,7 @@ export class HuntGame extends FightGame {
     this.crowd.room(delta, this.monsters, player, this.forward);
     // På den første banen er det bare ett som jager om gangen.
     const turns = (this.bane.gentle ?? GENTLE[this.bane.key])?.turns;
-    const first = turns && this.monsters.find((m) => m.hunter.state === 'jager');
+    const first = turns && this.monsters.find((m) => m.hunter.state === 'jager' && !m.twin); // det som er etter en venn, holder ikke igjen de andre
     if (first) for (const m of this.monsters) if (m !== first) m.hunter.wait = Math.max(m.hunter.wait, turns);
     for (const m of this.monsters) {
       const before = m.hunter.state;

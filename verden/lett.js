@@ -78,13 +78,16 @@ export const DEEPER = {
   bonus: (floor) => Math.max(28, 72 - 5 * floor),                // og så mange du får når du kommer ned hit
   points: { floor: 25, banana: 5, gold: 50 },                     // og ett for hvert sekund du holder ut
   bunches: (floor) => Math.min(11, 5 + floor),                    // klaser med bananer
-  floors: [['vanlig'], ['liten', 'vanlig'], ['sag', 'liten'], ['vanlig', 'liten', 'kryper'], ['stor', 'kryper', 'sag'], ['sag', 'hornet', 'liten'], ['vanlig', 'kryper', 'stor', 'liten'], ['sag', 'liten', 'hornet', 'kryper'], ['kjempe', 'kryper', 'sag', 'hornet']],
-  calm: (floor) => Math.max(3, 9 - floor),                        // sekunder du får i fred når du kommer
-  later: (floor) => Math.max(1, 5 - floor / 2),                   // og så mye lenger for hvert monster til
+  floors: [['vanlig', 'liten'], ['liten', 'vanlig', 'sag'], ['sag', 'liten', 'vanlig'], ['vanlig', 'liten', 'kryper'], ['stor', 'kryper', 'sag'], ['sag', 'hornet', 'liten'], ['vanlig', 'kryper', 'stor', 'liten'], ['sag', 'liten', 'hornet', 'kryper'], ['kjempe', 'kryper', 'sag', 'hornet']],
+  calm: (floor) => Math.max(5, 10 - 0.6 * floor),                 // sekunder du får i fred når du kommer, og etter at noe har tatt deg
+  later: (floor) => Math.max(0, 2.5 - 0.5 * floor),                       // og så mye lenger for hvert monster til
   fierce: (floor) => Math.min(1.45, 0.86 + 0.07 * (floor - 1)),  // hvor raske og våkne de er, der 1 er vanlig
-  restless: (floor) => Math.max(9, 20 - 1.5 * floor),           // sekunder uten å ha sett deg før et monster går dit du er
-  nose: (floor) => Math.max(3.5, 11 - floor),                     // sekunder mellom hver gang ett av dem får teften av deg
-  rest: (floor) => Math.max(1.5, 7 - 0.7 * floor),                // lenger enn dette hviler de ikke etter en jakt
+  haste: (floor) => Math.min(1.62, 1.5 + 0.02 * floor),          // hvor mye fortere de går og løper her enn ellers. Du løper 3,6 meter i sekundet
+  top: (floor) => Math.min(3.2, 2.15 + 0.11 * floor),             // men aldri fortere enn dette når de er nær, så du rekker å svinge unna
+  stamina: (floor) => 6 + 0.5 * floor,                            // sekunder de orker å jage før de må puste
+  restless: (floor) => Math.max(5, 11 - floor),                 // sekunder uten å ha sett deg før et monster går dit du er
+  nose: (floor) => Math.max(3, 8 - 0.8 * floor),                     // sekunder mellom hver gang ett av dem får teften av deg
+  rest: (floor) => Math.max(1, 4.5 - 0.5 * floor),                // lenger enn dette hviler de ikke etter en jakt
   arrows: (floor) => Math.max(1, 7 - floor),                      // piler på veggene som viser veien
   last: 4.2,                                                      // så fort kan de løpe når tiden er ute, i meter i sekundet
   size: (floor) => Math.min(23, 11 + floor),                    // hvor bredt gulvet er, i ruter
@@ -148,18 +151,19 @@ export const DUEL = {
   get bots() { return pick('duell', 'apes'); }, get time() { return pick('duell', 'time'); }, health: 4,
   heal: { after: 6, speed: 0.6 }, bananas: 3,   // så lenge etter et treff du begynner å bli bedre, og hva bananene gir
   safe: 2.6, away: 4.5, quick: 4,                 // urørlig når du kommer inn, borte når du er dunket, og så tett må to dunk være for å telle som to på rad
-  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 3, pil: 3, granat: 4, skjold: 1 }, self: 0.5,
+  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 3, pil: 3, granat: 4, skjold: 1, gatling: 0.45 }, self: 0.5,
   rounds: { start: 24, box: 20, most: 40, heavy: 3 },
   // Det du bærer i tillegg til pistolen: hva du begynner med, hva du får når du finner det, og det meste du kan ha.
   carry: {
-    nuts: { start: 1, pile: 2, most: 3 }, pines: { start: 1, pile: 1, most: 2 }, spears: { start: 0, pile: 2, most: 3 }, arrows: { start: 0, pile: 4, most: 4 }, rockets: { start: 0, pile: 2, most: 2 },
+    nuts: { start: 1, pile: 2, most: 3 }, pines: { start: 1, pile: 1, most: 2 }, spears: { start: 0, pile: 2, most: 3 }, arrows: { start: 0, pile: 4, most: 4 }, rockets: { start: 0, pile: 2, most: 2 }, gatling: { start: 0, pile: 60, most: 60 },
     sword: { start: 0, pile: 1, most: 1 }, hammer: { start: 0, pile: 1, most: 1 }, shield: { start: 0, pile: 1, most: 3 },
   },
   // Så mange sekunder må det gå mellom to kast av det samme, og all mellom to kast av hva som helst. Kastene til en venn som kommer dobbelt så tett, blir ikke tatt imot.
   pace: { nuts: 0.8, pines: 1.8, spears: 0.7, all: 0.6 },
   // I Sandbox kommer de tilbake av seg selv, én om gangen, etter så mange sekunder.
   grows: { nuts: 2.5, pines: 6, rockets: 5 },
-  again: { ammo: 14, nuts: 24, bananas: 22, pines: 30, spears: 20, bow: 32, bazooka: 38, sword: 26, hammer: 34, shield: 30 },
+  again: { ammo: 14, nuts: 24, bananas: 22, pines: 30, spears: 20, bow: 32, bazooka: 38, sword: 26, hammer: 34, shield: 30, gatling: 70 },
+  late: { gatling: 45 },                          // det som ikke ligger der fra start, og sekunder til det kommer
   blast: { nøtt: 2.3, granat: 3, rakett: 3, stor: 1.5, pil: 1.8 }, fuse: 1.1, pine: 2,   // pine er lunta på ananasen, fra den slippes
   melee: { reach: 1.35, ready: 0.5 },             // så langt når et slag fra en av apene, og så lenge ser du at det kommer
   gold: { first: 55, again: 40, last: 20, lies: 22, lasts: 22, tough: 0.5, prize: 3 },
@@ -192,7 +196,7 @@ export const DUEL_BUBBLE = Object.assign(Object.create(DUEL), {
     legend: { quick: 1.8, dodge: 1.45, hide: 1, cover: 0.7, rocket: 20, crowd: 2, press: 8, lead: 7, hunt: 2, brawl: 0.5, mercy: 0.45, strafe: 2.2, fair: { warn: 1, few: 5, calm: 0, miss: 1, together: true } },
   },
   // I høyre hånd har du ett av våpnene i slot om gangen, og to kokosnøtter.
-  slot: ['arrows', 'spears', 'pines', 'rockets'],
+  slot: ['arrows', 'spears', 'pines', 'rockets', 'gatling'],
   carry: { ...DUEL.carry, nuts: { start: 2, pile: 2, most: 2 }, pines: { start: 0, pile: 1, most: 1 }, spears: { start: 0, pile: 2, most: 2 } },
   again: { ...DUEL.again, ammo: 18, nuts: 20, bananas: 30, pines: 35, spears: 25, bow: 30 },
   big: { kind: 'bazooka', first: 30, every: 60, horn: 10 }, // det store våpenet: når det kommer, og hvor lenge før hornet går

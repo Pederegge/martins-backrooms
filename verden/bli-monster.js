@@ -20,6 +20,7 @@ import { chosenBeast, hintOf, isFree, wishFor } from './figurer.js';
 import { nameOf } from './slagene.js';
 import { heldOut } from '../monstre/forkledning.js';
 import { KINDS } from '../monstre/monster.js';
+import { Standing } from './stilling.js';
 import { enter, openList } from './toppliste.js';
 
 // Slik er du som monster. speed er farten din, reach hvor langt unna du kan ta en ape, og roar hvor langt brølet når. De andre er omtrent som den store.
@@ -93,6 +94,7 @@ export class BeTheMonster {
     this.gate = new Gate(bane, this.group);
     this.gate.set(false); // åpen til veiene er regnet ut. Den stenges når valget begynner
     this.marks = new Marks(this.group);
+    this.standing = new Standing(game, this.group);
     this.start = { ...bane.den, y: bane.den.y + 1, turn: 0 };
     this.board = new MonsterBoard(game, this.group, { x: (this.start.x + 0.5) * 2, z: (this.start.y + 0.5) * 2 - 1.1 }, (what, kind) => this.press(what, kind));
     this.hunt = new Hunt({ on: (what, data) => {
@@ -491,6 +493,7 @@ export class BeTheMonster {
     this.reach();
     this.curtains.update(delta, this.passers, game.sound);
     this.marks.update(delta, game.head);
+    this.standing.update(delta, ['gjemmer', 'jakt'].includes(this.hunt.state) && !game.scare, { rows: this.hunt.table.map((p) => ({ id: p.id, name: p.name, score: p.score, you: p === this.mine, colour: p.monster ? '#ff6a4d' : '#6fc3ff' })), time: Math.max(0, this.hunt.state === 'jakt' ? this.hunt.clock : this.hunt.wait) });
     this.wearBadges(delta);
   }
 
@@ -649,6 +652,7 @@ export class BeTheMonster {
     for (const s of this.seekers) s.leave();
     for (const badge of this.badges.values()) badge.dispose();
     this.board.dispose();
+    this.standing.dispose();
     this.pack.dispose();
     this.curtains.dispose();
     giveBack(this.quest);

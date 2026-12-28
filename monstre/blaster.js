@@ -815,6 +815,7 @@ export class Blaster {
 
   // Kulen har truffet. flat er retningen ut fra flaten.
   burst(bolt, at, flat = null, floor = 0) {
+    if (bolt.kind === 'gatling') return; // de kommer så tett at det ville blinket
     this.splash.hit(at, bolt.mesh.material.uniforms.uColour.value, bolt.heavy ? BLAST * 0.8 : bolt.mine ? 0.65 : 0.8, flat, bolt.mine && !bolt.load);
     if (!bolt.mine) return;
     // Klattene spretter ut fra flaten, eller til alle kanter når den traff noe levende.
@@ -849,7 +850,7 @@ export class Blaster {
         bolt.mesh.position.copy(bolt.at);
         bolt.mesh.visible = true;
         const high = bolt.at.y - floor;
-        bolt.light.visible = high < 3;
+        bolt.light.visible = high < 3 && bolt.kind !== 'gatling';
         bolt.light.position.set(bolt.at.x, floor + 0.03, bolt.at.z);
         bolt.light.rotation.x = -Math.PI / 2;
         bolt.light.scale.setScalar(0.7 + 0.5 * high + 2 * bolt.size);

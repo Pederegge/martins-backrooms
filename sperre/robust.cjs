@@ -1,0 +1,160 @@
+// Tåler spillet det som går galt hos andre? Lagring som er sperret, full eller ødelagt, en feil i hvert bilde, tomme kontrollere, Meta-menyen og nett som ryker.
+// node sperre/robust.cjs 0 1 kjører alt. node sperre/robust.cjs <del> <deler> kjører en del.
+const http = require('http');
+const { open } = require('./lib.cjs');
+const [part, parts] = [+(process.argv[2] ?? 0), +(process.argv[3] ?? 1)];
+
+let red = 0;
+const must = (ok, what) => { if (!ok) { red++; console.log(`RØDT ${what}`); } };
+const problem = (s) => s.ev(() => document.querySelector('#problem').textContent);
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+// Starter spillet, går det, og får spilleren vite at det ikke lagres?
+const stored = (name, prepare) => async () => {
+  const s = await open({ quiet: true, prepare });
+  try {
+    must(/not saving/.test(await problem(s)), `${name}: forsiden sier ikke fra om at det ikke lagres`);
+    await s.ev(() => T.side.enter(T.side.map));
+    await s.run(10);
+    must(await s.ev(() => T.game.running), `${name}: spillet går ikke`);
+    must(!s.errors.length, `${name}: ${s.errors[0]?.slice(0, 200)}`);
+  } finally { await s.close(); }
+};
+const locked = `for (const n of ['localStorage', 'sessionStorage']) Object.defineProperty(window, n, { configurable: true, get() { throw new DOMException('Access is denied', 'SecurityError'); } });`;
+const full = `Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };`;
+
+// Søppel i alt som er lagret
+const rotten = async () => {
+  const s = await open({ quiet: true, map: 'kopiene' });
+  try {
+    await s.run(5);
+    await s.ev(() => { for (const key of Object.keys(localStorage)) if (key !== 'chimps.helse') localStorage.setItem(key, '{"a":['); });
+    const { errors, page } = s;
+    await page.addInitScript(() => { for (const key of Object.keys(localStorage)) if (key !== 'chimps.helse') localStorage.setItem(key, '{"a":['); });
+    await page.reload();
+    await page.waitForFunction(() => window.T?.side, null, { timeout: 60000 });
+    await s.ev(() => T.side.enter(T.side.map));
+    await s.run(10);
+    must(await s.ev(() => T.game.running), 'ødelagt lagring: spillet går ikke');
+    must(!errors.length, `ødelagt lagring: ${errors[0]?.slice(0, 200)}`);
+  } finally { await s.close(); }
+};
+
+const headset = async () => {
+  const s = await open({ vr: true, quiet: true, map: 'kopiene', w: 480, h: 300 });
+  try {
+    await s.run(40, { until: '!game.trip && !game.readying && !game.quest.finale && game.me.root.visible' });
+    // Hendene er med i bildet når du spiller, og borte bak Meta-menyen.
+    await s.ev(() => { const { game } = T; const { render } = game.renderer; game.renderer.render = (...how) => { window.drawn = (window.drawn ?? 0) + 1; window.handed = game.me.root.visible; return render.apply(game.renderer, how); }; });
+    const look = () => s.ev(() => ({ handed: window.handed, asleep: T.game.asleep, sound: T.game.context.state, handless: Boolean(T.game.handless), note: T.game.note.visible }));
+    const see = (state) => s.ev((v) => T.vr.device.updateVisibilityState(v), state);
+    await s.run(1); must((await look()).handed, 'hendene er ikke med i bildet');
+    await see('visible-blurred'); await s.run(2);
+    let now = await look();
+    must(now.asleep && now.sound === 'suspended', 'spillet stopper ikke bak Meta-menyen');
+    must(!now.handed, 'hendene ses bak Meta-menyen');
+    await see('visible'); await s.run(2);
+    now = await look(); must(!now.asleep && now.handed && now.sound === 'running', 'spillet går ikke videre etter Meta-menyen');
+    const hold = (on) => s.ev((v) => { for (const c of Object.values(T.vr.device.controllers)) c.connected = v; }, on);
+    await hold(false); await s.run(6);
+    now = await look(); must(now.handless && now.note && now.sound === 'suspended', 'spillet venter ikke når begge kontrollerne er borte');
+    await hold(true); await s.run(3);
+    now = await look(); must(!now.handless && !now.note && now.sound === 'running', 'spillet går ikke videre når kontrollerne er tilbake');
+    must(!s.errors.length, `i briller: ${s.errors[0]?.slice(0, 200)}`);
+    // En feil i hvert bilde. Først skal det tegnes likevel, og så skal du ut med beskjed.
+    await s.ev(() => { window.drawn = 0; T.game.quest.update = () => { throw new Error('prøvefeil'); }; });
+    await s.run(1).catch(() => {});
+    must(await s.ev(() => window.drawn) > 10, 'bildet fryser når noe feiler');
+    for (let i = 0; i < 20 && await s.ev(() => T.game.running); i++) { await s.run(1).catch(() => {}); await wait(300); }
+    await wait(800);
+    must(!await s.ev(() => T.game.running || T.game.inVR), 'en feil i hvert bilde tar deg ikke ut av spillet');
+    must(/broke/.test(await problem(s)), 'forsiden sier ikke at noe gikk galt');
+    must(s.errors.filter((e) => /prøvefeil/.test(e)).length === 1, 'den samme feilen meldes flere ganger');
+    // Og så inn igjen
+    await s.ev(() => { T.game.quest.update = null; return T.side.enter(T.side.saved?.bane ?? T.side.map, T.side.saved?.trip); });
+    await s.run(3);
+    must(await s.ev(() => T.game.running && T.game.inVR), 'man kommer ikke inn igjen etter en feil');
+  } finally { await s.close(); }
+};
+
+const offline = async () => {
+  const s = await open({ quiet: true, map: 'kopiene' });
+  try {
+    await s.run(5);
+    const go = (until) => s.ev(() => T.game.startTrip('kart', { to: 'arena' })).then(() => s.run(60, { until }));
+    await s.page.context().setOffline(true);
+    await go('!game.travelling && !game.trip && !game.readying');
+    must(await s.ev(() => T.game.running && T.game.bane.key === 'kopiene'), 'uten nett: du kommer ikke tilbake der du var');
+    must(await s.ev(() => T.says.some((t) => /did not load/.test(t.text ?? t))), 'uten nett: ingen beskjed');
+    await s.page.context().setOffline(false);
+    await go('!game.travelling && !game.trip && !game.readying && game.bane.key === "arena"');
+    must(await s.ev(() => T.game.bane.key === 'arena'), 'nettet er tilbake, men reisen går ikke');
+  } finally { await s.close(); }
+};
+
+// Feilmeldingen: borte når den er slått av, og ingenting sendes før noen trykker.
+const report = async () => {
+  let s = await open({ quiet: true, prepare: 'globalThis.APE_REPORT = false;' });
+  must(await s.ev(() => document.querySelector('#wrong').hidden), 'knappen for feil vises selv om den er av');
+  await s.close();
+  const sent = [];
+  const service = http.createServer((q, r) => {
+    let text = '';
+    q.on('data', (d) => { text += d; }).on('end', () => {
+      if (q.method === 'POST' && q.url === '/feil') sent.push(JSON.parse(text));
+      r.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }).end('{"ok":true}');
+    });
+  });
+  await new Promise((go) => { service.listen(0, go); });
+  s = await open({ quiet: true, prepare: `globalThis.APE_REPORT = true; globalThis.APE_SERVER = 'http://localhost:${service.address().port}';` });
+  try {
+    await s.ev(() => console.error(new Error('Cannot read "Ola Nordmann" 47123456 at https://x.no/hemmelig?navn=ola')));
+    await wait(300);
+    must(!sent.length, 'en feil sendes uten at en voksen har sagt ja');
+    await s.page.click('#wrong');
+    await s.page.click('#wrongpanel button >> text=I am stuck');
+    await wait(500);
+    must(sent.length === 1 && sent[0].what === 'fast', 'knappen på forsiden sender ikke');
+    must(Object.keys(sent[0] ?? {}).sort().join() === 'machine,place,text,version,vr,what', 'meldingen har noe annet i seg enn den skal');
+    must(!/ola|4712|hemmelig/i.test(JSON.stringify(sent)), 'meldingen har noe personlig i seg');
+    must(/Thank you/.test(await s.page.textContent('#wrongpanel')), 'ingen kvittering');
+    await s.ev(() => T.side.enter(T.side.map)); await s.run(10);
+    await s.ev(() => { T.game.menu.show(true); });
+    must(await s.ev(() => T.game.menu.list.some((l) => l.name === 'SOMETHING WENT WRONG') && T.game.menu.list.length <= 8), 'knappen mangler i pausemenyen');
+    await s.ev(() => T.game.menu.press('SOMETHING WENT WRONG'));
+    await s.ev(() => T.game.menu.press('THE SOUND IS WRONG'));
+    await wait(500);
+    must(sent.length === 2 && sent[1].what === 'lyd' && sent[1].place !== 'front-page', 'knappen i pausemenyen sender ikke');
+    must(await s.ev(() => T.game.menu.titles().galt) === 'Sent. Thank you!', 'ingen kvittering i pausemenyen');
+  } finally { await s.close(); service.close(); }
+};
+
+// Musikken og monsterlydene i labyrinten venter mens du er i jungelen i starten, og er der når du kommer til lobbyen.
+const late = async () => {
+  const s = await open({ quiet: true, prepare: "localStorage.setItem('chimps.intro-3', '1')" });
+  try {
+    const got = [];
+    s.page.on('request', (q) => got.push(q.url()));
+    await s.ev(() => T.side.enter(T.side.map));
+    await s.run(15, { until: 'game.starts?.open' });
+    const early = got.filter((url) => /lyd\/puls\/|musikk-jakt|monstre\/lyd\/skrik/.test(url));
+    must(!early.length, `hentes for tidlig: ${early[0]}`);
+    await s.pick('GO TO LOBBY');
+    await s.run(25, { until: "game.bane.key==='martins-kart'&&!game.trip" });
+    for (let i = 0; i < 20 && !(await s.ev(() => T.game.sound.score.hearts.get(T.game.sound.score.main)?.pulse && T.game.sound.score.hearts.get('lobby')?.pulse)); i++) { await s.run(1); await wait(500); }
+    must(await s.ev(() => Boolean(T.game.sound.score.hearts.get(T.game.sound.score.main)?.pulse)), 'musikken i labyrinten kom aldri');
+    must(await s.ev(() => Boolean(T.game.sound.score.hearts.get('lobby')?.pulse)), 'musikken i lobbyen kom aldri');
+    must(got.some((url) => /monstre\/lyd\/skrik/.test(url)), 'lydene til monstrene kom aldri');
+    must(!s.errors.length, `musikk som venter: ${s.errors[0]?.slice(0, 200)}`);
+  } finally { await s.close(); }
+};
+
+const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late];
+(async () => {
+  for (const [i, test] of all.entries()) {
+    if (i % parts !== part) continue;
+    try { await test(); } catch (e) { red++; console.log(`RØDT, prøve ${i} stoppet: ${e.message.slice(0, 300)}`); }
+  }
+  if (!red) console.log('GRØNT');
+  process.exit(red ? 1 : 0);
+})();

@@ -1,6 +1,7 @@
 // Kontoene og topplista for hele verden, som en Cloudflare Worker med databasen D1. Se LESMEG.md for hvordan den legges ut.
 // Spillet sender hva spilleren har gjort, aldri hvor mange poeng det er. Tjenesten regner det ut selv med de samme satsene som spillet.
 import { makePass, same, sign } from './bevis.js';
+import { fault } from './feil.js';
 import { dailyOf, dayOf, isName, sum, weekOf } from '../verden/satser.js';
 
 const ORIGINS = ['https://pederegge.github.io', 'https://apeduction.com', 'https://www.apeduction.com', 'https://apeduction-prove.apeduction.workers.dev'];
@@ -14,6 +15,7 @@ const COUNTED = 1000;                 // lenger ned enn dette sies det bare 999+
 const BIG = 60000;                    // det meste en pakke kan være, i tegn
 const FORGET = 365 * 864e5;           // en spiller som ikke har vært innom på et år, slettes
 const REPORTS = 90 * 864e5;           // så lenge ligger en melding om en spiller
+const FAULTS = 90;                    // dager en melding om feil i spillet ligger
 const DEVICES = 8;                    // briller på én konto. Den som ikke er brukt på lengst, må ut når det blir flere
 const SAVE = 300000;                  // det meste en spiller kan ha lagret, i tegn
 const [BEFORE, BEFORE_WEEK] = [20000, 2500]; // det meste som kan være med fra før kontoen fantes, til sammen og i uka som er
@@ -297,6 +299,7 @@ export default {
         case '/tale': return answer(await voice(env, body));
         case '/bevis': return answer(await pass(env, body, now));
         case '/melding': return answer(await report(env, body, now));
+        case '/feil': { const status = await fault(env, body, now); return answer({ ok: status === 200 }, status); }
         case '/spill': return answer(await play(env, body, now));
         case '/gruppe': return answer(await friends(env, body, now));
         case '/ut': await who(env, body); await env.DB.prepare('DELETE FROM enhet WHERE id = ?').bind(body.id).run(); return answer({ ok: true });
@@ -317,6 +320,7 @@ export default {
       env.DB.prepare('DELETE FROM uke WHERE uke < ?').bind(weekOf(now) - 4), env.DB.prepare('DELETE FROM liga WHERE uke < ?').bind(weekOf(now) - 4),
       env.DB.prepare('DELETE FROM dag WHERE dag < ?').bind(dayOf(now) - 7),
       env.DB.prepare('DELETE FROM melding WHERE tid < ?').bind(now - REPORTS),
+      env.DB.prepare('DELETE FROM feil WHERE dag < ?').bind(dayOf(now) - FAULTS),
       ...['DELETE FROM enhet WHERE spiller IN', 'DELETE FROM lagring WHERE id IN'].map((q) => env.DB.prepare(`${q} (SELECT id FROM spiller WHERE sist < ?)`).bind(now - FORGET)),
       env.DB.prepare('DELETE FROM spiller WHERE sist < ?').bind(now - FORGET),
       env.DB.prepare('DELETE FROM gruppe WHERE laget < ? AND kode NOT IN (SELECT gruppe FROM spiller WHERE gruppe IS NOT NULL)').bind(now - 7 * 864e5),

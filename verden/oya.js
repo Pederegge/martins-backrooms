@@ -10,7 +10,7 @@ import { place } from './ruinby.js';
 import { boatModel } from './baat.js';
 import { loadFoam } from './bolger.js';
 import { Sea, boat, wet, wild } from './sjo.js';
-import { ACROSS, buildWalls, spikes, wallsOf } from './leir.js';
+import { ACROSS, buildWalls, spikes, THICK, wallsOf } from './leir.js';
 import { CAGE } from './bur.js';
 import { Fires } from './bakkelys.js';
 import { Things, footing, loadThings, plant } from './uteting.js';
@@ -100,6 +100,7 @@ export async function map() {
   bane.air = 'oy';
   bane.shades = shades;
   bane.cage = { x: cx, z: cz, heading };
+  bane.wallThick = THICK; // flekkene på murene legges etter dette
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Island(quest);
   return bane;

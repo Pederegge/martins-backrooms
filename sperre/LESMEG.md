@@ -6,7 +6,7 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 2. Står det `SE PÅ …/ark.jpg`, åpner du arket. Venstre er før, høyre er nå. Endringer du ikke har laget selv, er en feil til det motsatte er vist. Venner og monstre som har flyttet seg, er i orden.
 3. `bash sperre/prove.sh` skriver ut en commit som legger utgaven på testlenken. Push den til din egen gren og slå den sammen med en vanlig pull request. Den endrer bare `prove/`.
 4. Prøv i ekte briller på https://pederegge.github.io/martins-backrooms/prove/verden/ (med `?test` bak får du en knapp per sted).
-5. Slå sammen selve endringen, og kjør `bash sperre/vakt.sh`. Er den rød, reverseres sammenslåingen.
+5. Slå sammen selve endringen (kravene før åpning for alle, og hvordan man går tilbake, står i `SLIPP.md`), og kjør `bash sperre/vakt.sh`. Er den rød, reverseres sammenslåingen.
 
 ## Hva den stopper
 
@@ -24,6 +24,7 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 - Starter: Mango, Kiki eller tingene du har med deg er feil når du kommer inn med Continue, fra lobbyen eller med gongen. Prøves alene med `node sperre/starter.cjs <mappe>`.
 - Portaler: rommet synes mens du er i tunnelen, eller stedet er ikke klart når det blir lyst, så bildet stopper. Prøves alene med `node sperre/portaler.cjs 0 6` (del 0 av 6), og med `vr` bak i simulerte briller.
 - Vegger: en spiller som løper på måfå i 40 sekunder med ti bilder i sekundet på hvert sted, går gjennom noe som er tegnet, faller gjennom gulvet, kastes av gårde eller sitter fast. Prøves alene med `node sperre/vegger.cjs vakt 0 1`.
+- Robust: spillet starter ikke når nettleseren ikke får lagre, bildet fryser ved en feil, det går videre uten kontrollere, hendene ses bak Meta-menyen, en reise uten nett låser seg, eller feilmeldingen sender noe den ikke skal. Prøves alene med `node sperre/robust.cjs 0 6` (del 0 av 6).
 
 ## Hva den ikke ser
 

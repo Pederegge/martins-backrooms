@@ -7,6 +7,7 @@ import * as look from './flater.js';
 import { tell, telling } from './fortell.js';
 import { MangoCage } from './mangobur.js';
 import { HomeTour, showsHome } from './hjemvisning.js';
+import { askAll } from './flokk.js';
 import { freeMango, wasHome } from './lagret.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
 import { lying } from './pynt.js';
@@ -56,6 +57,7 @@ export class StartWay {
 
   // Alle er hjemme, men nå går du inn i historien en gang til. Da må du se at Kiki blir tatt, ellers henter du en som ikke er borte.
   again() {
+    askAll([]); // vennene blir tatt, og er ikke med deg lenger
     this.home?.dispose();
     this.home = null;
     this.first = true;

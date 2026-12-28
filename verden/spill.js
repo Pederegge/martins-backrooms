@@ -3,6 +3,7 @@ import { BehindWalls } from './bakvegg.js';
 import * as THREE from 'three';
 import { shared } from './flater.js';
 import { CELL, LAMP_COLOURS, LOBBY, POOL, loadMap } from './bane.js';
+import { Atmosphere } from './stemning.js';
 import { buildWorld, loadMaterials } from './verden.js';
 import { Soundscape } from './lyd.js';
 import { AFLOAT, Arms, FALLS, groundOf, nose, stopAt, stopAtTrunk, stretch, trunkAt } from './armer.js';
@@ -25,11 +26,13 @@ import { leapsIn } from './gaainn.js';
 import { Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
+import { hold } from './senere.js';
 import { Comfort } from './komfort.js';
 import { Screening } from './skjerming.js';
 import { Arrivals } from './ankomst.js';
 import { Breath, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Companion, voiceOf } from './folge.js';
+import { carried } from './ihaanden.js';
 import { Room } from './plass.js';
 import { card } from './metall.js';
 import { onSetting, setting, turning } from './innstillinger.js';
@@ -73,6 +76,8 @@ const HIGH_WORDS = 0.42;      // og der hjertene står nede, står den over sikt
 const LOW_WORDS = -0.64;       // så langt ned står teksten på skjerm, målt en og en halv meter fram
 const RELOCK = 1400;           // ms fra nettleseren sa nei til å låse musa, til vi spør igjen
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
+const GIVE_UP = 4;            // så mange sekunder kan hvert bilde feile før du sendes til forsiden
+const EMPTY = 3;              // så mange sekunder uten en eneste kontroller før spillet venter på deg
 
 // Et svart slør foran øynene, til portaler og hull. Teksten vises bare når det er helt mørkt.
 function makeVeil() {
@@ -178,6 +183,7 @@ export class Game {
     this.onLock = () => {};
     this.onEnd = () => {};
     this.onTrouble = () => {}; // et kart lastet ikke
+    this.onBroken = () => {};  // hvert bilde feilet, og spillet måtte stoppe
     this.listen();
     this.pad = new Pad(this); // håndkontroll på skjerm
     onSetting((id) => { this.sound?.tune(); if (id === 'view') this.resize(); });
@@ -323,7 +329,7 @@ export class Game {
       this.meter?.save();
       this.typing.clear();
       this.context?.suspend();
-    } else if (this.running) this.context?.resume();
+    } else if (this.running && !this.handless) this.context?.resume();
     this.arms.letGo();
   }
 
@@ -369,12 +375,15 @@ export class Game {
     this.screening = new Screening(bane, world, this); // det som står bak vegger, tegnes ikke
     for (const tint of [shared.uShade, shared.uGrade]) tint.value.set(1, 1, 1); // banen setter sin egen fargetone
     world.use();
+    this.atmosphere = new Atmosphere(bane, world, this); // farge, dis og alt det lille som gir stedet stemning
+    this.atmosphere.use();
     this.scene.add(world.group);
     this.walls = null;
     await this.breathe(travelling);
     // Lydsystemet må startes av et klikk, og det er nettopp det som har skjedd når vi kommer hit.
     this.context ??= new AudioContext();
     if (!this.asleep || !travelling) this.context.resume();
+    hold(bane.key === 'martins-kart' && this.quest.starts(travelling?.target)); // musikken og monstrene her er langt unna ennå
     this.sound = new Soundscape(this.context, bane, carried);
     if (carried && !travelling.target.marched) this.sound.shine('stor', LINGER); // marsjen inn i arenaen går bare videre
     if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
@@ -398,7 +407,7 @@ export class Game {
     this.cold = true;
     this.resize();
     this.last = performance.now();
-    if (!travelling) this.renderer.setAnimationLoop(() => this.frame());
+    if (!travelling) this.renderer.setAnimationLoop(() => this.turn());
   }
 
   // Hvor høyt skal gulvet i stua ligge her, så øynene kommer rett over bakken? I dypt vann flyter du med hodet over vannet.
@@ -448,7 +457,9 @@ export class Game {
   close() {
     // På vei til et nytt kart går løkka videre. Startes den på nytt i brillene, går spillet dobbelt og mister hendene.
     if (!this.travelling) this.renderer.setAnimationLoop(null);
-    this.running = false;
+    this.running = this.handless = false;
+    this.empty = 0;
+    this.wellAt = null;
     this.readying?.stop();
     this.readying = null;
     this.slings = null;
@@ -486,8 +497,7 @@ export class Game {
     if (early) early.session = null;
     session.addEventListener('visibilitychange', () => this.setAsleep(session.visibilityState !== 'visible'));
     session.addEventListener('end', () => {
-      this.close();
-      this.resize();
+      try { this.close(); this.resize(); } catch (error) { console.error(error); } // forsiden må komme uansett
       this.onEnd();
     });
     this.entering = true; // bildene før økten er i gang, ses ikke i brillene
@@ -693,11 +703,67 @@ export class Game {
 
   // --- Hvert bilde ---
 
+  // En feil i koden skal ikke fryse bildet foran øynene. Rommet tegnes likevel, og går det ikke over, kommer du til forsiden.
+  turn() {
+    const { renderer } = this;
+    const [target, enabled] = [renderer.getRenderTarget(), renderer.xr.enabled];
+    const now = performance.now();
+    try {
+      this.frame();
+      this.wellAt = now;
+    } catch (error) {
+      this.wellAt ??= now;
+      const what = String(error?.stack ?? error);
+      if (!(this.slips ??= new Set()).has(what)) { this.slips.add(what); console.error(error); }
+      if (!this.running) return;
+      if (now - this.wellAt > GIVE_UP * 1000) { this.fall(error); return; }
+      // Feilen kan ha kommet midt i et speil eller et annet lite bilde.
+      renderer.xr.enabled = enabled;
+      renderer.setRenderTarget(target);
+      try { renderer.render(this.scene, this.camera); } catch { /* da står det forrige bildet */ }
+    }
+  }
+
+  // Ut av spillet når det ikke går videre. Turen er lagret, så du fortsetter på den samme banen.
+  fall(error) {
+    this.running = false; // så ingen flere bilder prøver
+    this.wellAt = null;
+    const session = this.inVR ? this.renderer.xr.getSession() : null;
+    if (session) session.end().catch(() => {}).then(() => this.onBroken(error));
+    else {
+      try { this.close(); } catch (more) { console.error(more); }
+      this.onEnd();
+      this.onBroken(error);
+    }
+  }
+
+  // Bak Meta-menyen skal ikke hendene og det de holder ses, for menyen har sine egne.
+  drawEmptyHanded() {
+    const mine = this.inVR ? [this.me?.root, this.disguise?.root, this.bracelet?.root, ...Object.values(this.menu.rays), ...[...carried(this)].map(([, model]) => model)].filter((o) => o?.visible) : [];
+    for (const o of mine) o.visible = false;
+    try { this.renderer.render(this.scene, this.camera); } finally { for (const o of mine) o.visible = true; }
+  }
+
+  // Er begge kontrollerne borte, for eksempel tomme for strøm, venter spillet til en av dem er på igjen. Film og reiser går videre.
+  missHands(delta) {
+    if (!this.inVR) return false;
+    const there = [...this.renderer.xr.getSession()?.inputSources ?? []].some((s) => s.handedness !== 'none');
+    this.empty = there || this.trip || this.quest?.finale ? 0 : (this.empty ?? 0) + delta;
+    if (this.empty > EMPTY && !this.handless) { this.handless = true; this.arms.letGo(); this.context?.suspend(); this.sayPlain('Pick up your controllers.', 1); this.note.material.opacity = 1; }
+    if (there && this.handless) { this.handless = false; if (!this.asleep) this.context?.resume(); }
+    return Boolean(this.handless);
+  }
+
   frame() {
     const now = performance.now();
     const delta = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (this.asleep) {
+      this.meter?.rest();
+      this.drawEmptyHanded();
+      return;
+    }
+    if (!this.readying && this.missHands(delta)) {
       this.meter?.rest();
       this.renderer.render(this.scene, this.camera);
       return;
@@ -722,6 +788,7 @@ export class Game {
     this.pushGrass();
     this.comfort.update(delta, this, Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0)), this.inVR && !this.light ? setting('comfort') : 0);
     this.world.update(now / 1000, delta, this.head);
+    this.atmosphere.update(delta, this.head);
     this.water.tint(this);
     this.world.arena?.follow(this, delta);
     if (!this.light) this.mist.update(delta, this.head);
@@ -1353,7 +1420,7 @@ export class Game {
     const swimming = this.swims = wading > 1;
     const flying = this.flying && !swimming && !this.trip;
     const surface = this.bane.groundAt?.(this.head.x, this.head.z) ?? 0;
-    const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.7 * (this.inVR ? 1.35 : this.me?.strokes?.surge ?? 1) : wading ? 0.6 : 1) * (this.webbed > 0 ? 0.45 : 1) * this.arms.boost * delta;
+    const speed = (this.inVR ? CREEP : fast ? RUN : WALK) * (swimming ? 0.7 * (this.inVR ? 1.35 : this.me?.strokes?.surge ?? 1) : wading ? 0.6 : 1) * (this.webbed > 0 ? 0.45 : 1) * this.arms.boost * (this.quest?.chapter?.burden ?? 1) * delta;
     let dx = still ? 0 : (move.x * Math.cos(heading) + move.y * Math.sin(heading)) * speed;
     let dz = still ? 0 : (move.y * Math.cos(heading) - move.x * Math.sin(heading)) * speed;
 
