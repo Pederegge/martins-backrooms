@@ -20,17 +20,18 @@ const HANGS = 1.9;              // så mye er hun bøyd framover, i radianer. Mi
 const BELLY = V(0, 0.2, 0.05);  // stedet på henne som ligger på skulderen, målt fra bunnen av kroppen
 const ON = [0.02, 0.12, 0.12];  // og så langt ut, opp og bakover fra leddet i skulderen det ligger
 const WAIST = [-0.04, 0.4, 0.24]; // der hånden hans tar tak, målt på henne: til siden, oppover og framover. Armen går utenpå henne og inn under brystet, så du ser at han holder
+const GRABS = 6.5;              // så fort griper hun etter deg, i radianer i sekundet
 const [HOLDS, PULLED] = [1.15, 0.45]; // hun får tak i kanten og holder så lenge, og så lang tid tar rykket
+const GLIMPSE = 0.35;            // er du helt framme hos henne, rekker du så vidt å strekke ut hånda
 const AFTER = 0.9;              // før du kan gå etter
 const smooth = THREE.MathUtils.smoothstep;
 
 export class Taken {
-  // place er et annet sted enn en portal: { at, out }, se utdratt.js.
-  constructor(quest, portal, place = null) {
+  constructor(quest, portal) {
     const { game, bane } = quest;
-    const [dx, dy] = place ? [place.out.x, place.out.z] : SIDES[game.wayOut(portal, bane)];
+    const [dx, dy] = SIDES[game.wayOut(portal, bane)];
     Object.assign(this, { quest, game, time: 0, state: 'venter', out: { x: dx, z: dy }, far: STARTS, held: 0 });
-    this.gate = place?.at ?? V((portal.x + 0.5) * CELL, bane.groundAt((portal.x + 0.5) * CELL, (portal.y + 0.5) * CELL), (portal.y + 0.5) * CELL);
+    this.gate = V((portal.x + 0.5) * CELL, bane.groundAt((portal.x + 0.5) * CELL, (portal.y + 0.5) * CELL), (portal.y + 0.5) * CELL);
     this.group = new THREE.Group();
     this.group.visible = false;
     quest.group.add(this.group);
@@ -86,7 +87,7 @@ export class Taken {
         this.noise('metall', { ...this.at(0), y: 1.4 }, { level: 1.2, rate: 1.4, reach: 7 });
         this.noise('apeop-kiki', { ...this.at(0.4), y: 1.4 }, { level: 2, reach: 12 });
       }
-    } else if (this.state === 'holder' && (this.time > HOLDS || near < 1.6)) {
+    } else if (this.state === 'holder' && (this.time > HOLDS || (near < 1.6 && this.time > GLIMPSE))) {
       this.next('dras');
       this.noise('sjimp-skrik', { ...this.at(0), y: 1.4 }, { level: 2.4, rate: 1.2, reach: 14 });
       this.noise('loft', { ...this.at(0), y: 1.4 }, { level: 1.6, reach: 9 });
@@ -150,14 +151,17 @@ export class Taken {
     guard.root.updateWorldMatrix(true, true);
     const on = guard.bones.OverarmL;
     const place = on.getWorldPosition(V()).add(V(-ON[0] * out.z + ON[2] * out.x, ON[1], ON[0] * out.x + ON[2] * out.z));
-    const lies = new THREE.Quaternion().setFromEuler(new THREE.Euler(HANGS + 0.05 * Math.sin(t * 12), heading, 0, 'YXZ'));
+    const near = 1 - smooth(Math.hypot(head.x - place.x, head.z - place.z), 1.6, 6); // jo nærmere du er, jo mer strekker hun seg
+    const lies = new THREE.Quaternion().setFromEuler(new THREE.Euler(HANGS - 0.14 * near + 0.05 * Math.sin(t * 12), heading, 0, 'YXZ'));
     const foot = place.clone().sub(BELLY.clone().multiplyScalar(size).applyQuaternion(lies));
     Object.assign(kiki, { x: foot.x, z: foot.z, ground: foot.y, heading });
     // Hendene strekker seg mot deg. Kroppen bøyes etterpå, så målene regnes tilbake til slik hun er før det.
-    const way = V(head.x - place.x, 0, head.z - place.z).setLength(0.62);
+    const way = V(head.x - place.x, 0, head.z - place.z).setLength(1);
     const upright = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), heading);
     const back = lies.clone().invert();
-    const reach = (s) => V(place.x + way.x + s * 0.3 * way.z, place.y - 0.3 + 0.08 * Math.sin(t * 11 + s), place.z + way.z - s * 0.3 * way.x)
+    // Den ene hånden griper etter deg mens den andre trekkes til seg, om og om igjen.
+    const grabs = (s) => 0.72 + (0.25 + 0.25 * near) * (0.5 + 0.5 * Math.sin(t * GRABS + (s > 0 ? 0 : Math.PI)));
+    const reach = (s) => V(place.x + grabs(s) * way.x + s * 0.27 * way.z, place.y - 0.38 + 0.12 * near + 0.05 * Math.sin(t * 11 + s), place.z + grabs(s) * way.z - s * 0.27 * way.x)
       .sub(foot).applyQuaternion(back).applyQuaternion(upright).add(foot);
     kiki.update(delta, head, { nod: { x: -1.5, y: 0.12 * Math.sin(t * 3), z: 0.22 + 0.1 * Math.sin(t * 2.3) }, mood: 'horror', hands: { L: reach(1), R: reach(-1) } });
     root.scale.setScalar(size);

@@ -7,6 +7,8 @@ import { STEADY } from './lys.js';
 import { lying } from './pynt.js';
 import { stepsFrom } from './steder.js';
 import { Recall } from './minne.js';
+import { trails } from './eng.js';
+import { gap } from './smaatt.js';
 import { HandMarks, along } from './haandmerker.js';
 import { earn } from './laaser.js';
 
@@ -16,20 +18,21 @@ const LEFT = {
     // Her er det bare Kiki. Skjerfet til Bo ligger i ruinbyen, så du leter etter én venn om gangen.
     { kind: 'flower', at: 0.2, text: "Another flower!\nKiki was here.", memory: true },
   ],
-  // Lua til Pip ligger i gresset i sola, rett foran der du kommer ut. Brillene ligger på gulvet i et av husene. Etterpå lurer Mango på hvem du snakker med.
-  bum: [{ kind: 'acorn', ahead: 2.2, text: "Pip's hat!\nPick it up.", memory: true, big: 1.7, near: 3, glow: 1.6 }, { kind: 'glasses', house: true, text: "Pip's glasses!", memory: true, after: 'Who are you talking to?' }],
+  // Brillene til Pip ligger på stien et stykke fra der du kommer ut, så du får se deg om først. Etterpå lurer Mango på hvem du snakker med.
+  bum: [{ kind: 'glasses', path: [8, 17], text: "Pip's glasses!\nPick them up.", memory: true, big: 2.1, near: 3.2, glow: 2, after: 'Who are you talking to?' }],
   // Skjerfet til Bo ligger i støvet der du kommer ut, se filmen for ruinbyen i mellomfilm.js.
   ruinbyen: [{ kind: 'scarf', ahead: 1.8, text: "Bo's scarf!\nTake it with you.", memory: true, big: 1.5, near: 3, glow: 1.3 }],
 };
 const BIG = 1.35;   // litt større enn i virkeligheten, så de synes i mørket
 const FOUND = 2.6;  // så nær må du være, i meter
 const LOOKS = 0.88; // og så rett på må du se den, som cosinus av vinkelen, så ordene ikke kommer før du ser hva de handler om
-const OWNS = { scarf: "Bo's scarf", acorn: "Pip's hat", flower: "Kiki's flower", glasses: "Pip's glasses" };
+const OWNS = { scarf: "Bo's scarf", flower: "Kiki's flower", glasses: "Pip's glasses" };
 const FLIES = 0.7;    // sekunder fra bakken og inn til deg
 const TOUCH = 0.42;  // og så nær må hånda være for at du tar den opp
 const BESIDE = 0.95; // på skjermen holder det å stå ved den så lenge, i meter og sekunder
 const UP = 3.4;     // og så langt over den. I havet svømmer du ofte høyt over bunnen
 const PAUSE = 0.6;
+const STUMP = 0.42; // så høy er stubben brillene til Pip ligger på
 const ECHO = [1.6, 11]; // etter minnet: sekunder før noen klapper, og hvor langt borte
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
@@ -54,20 +57,20 @@ export class LeftBehind {
     const goal = bane.things.find((t) => t.type === 'portal' && t.locked);
     const base = bane.things.find((t) => t.type === (bane.key === 'martins-kart' ? 'base' : 'start')) ?? bane.start();
     const list = LEFT[bane.key];
-    if (!list || (!goal && !list.some((t) => t.house || t.ahead))) return;
-    const [inside, along] = [list.some((t) => t.house) ? this.indoors() : [], goal ? route(bane, base, goal) : []];
+    if (!list || (!goal && !list.some((t) => t.path || t.ahead))) return;
+    const along = goal && list.some((t) => t.at) ? route(bane, base, goal) : [];
     if (goal && bane.key === 'martins-kart') this.gate = goal;
     const free = ([x, y]) => (!bane.waterAt(x, y) || bane.sea) && !bane.holeAt(x, y) && !bane.cornerAt(x, y) && !bane.furniture?.crowded(0.5).has(cellIndex(x, y)) && !bane.things.some((t) => t.x === x && t.y === y);
     this.near = quest.visit || bane.arrival ? [] : list.filter((t) => t.ahead); // de legges ned når vi vet hvor du kommer ut, se settle
     for (const trace of list) {
       if (trace.ahead) continue;
-      const way = trace.house ? inside : along;
-      const cell = way.slice(Math.floor(way.length * (trace.at ?? 0))).find(free);
+      if (trace.path) { this.onPath(trace, base); continue; }
+      const cell = along.slice(Math.floor(along.length * trace.at)).find(free);
       if (!cell) continue;
       const mesh = lying(trace.kind, trace.big ?? BIG);
       const [x, z] = [(cell[0] + 0.5) * CELL, (cell[1] + 0.5) * CELL];
       mesh.position.set(x, bane.key === 'martins-kart' ? 0 : bane.groundAt(x, z) - (bane.waterAt(...cell) === 4 ? SEA : 0), z);
-      mesh.rotation.y = (trace.at ?? 0.1) * 40;
+      mesh.rotation.y = trace.at * 40;
       this.traces.push({ ...trace, mesh, found: false });
     }
     // Et varmt skjær over hver av dem, så de fanger blikket på avstand.
@@ -98,19 +101,37 @@ export class LeftBehind {
     }
   }
 
-  // Rutene i et av husene, ikke i det med portalen.
-  indoors() {
-    const { houses, bane } = this.quest;
-    const house = houses[Math.floor(Math.random() * houses.length)];
-    if (!house) return [];
-    const cells = [];
-    for (let y = house.y; y < house.y + house.h; y++) for (let x = house.x; x < house.x + house.w; x++) if (bane.floorAt(x, y)) cells.push([x, y]);
-    return cells.sort(() => Math.random() - 0.5);
+  // På en stubbe ved stien, så langt borte som du kan se fra der du kommer ut. trace.path er det nærmeste og det lengste, i meter langs stien.
+  onPath(trace, base) {
+    const { bane } = this.quest;
+    const from = { x: (base.x + 0.5) * CELL, z: (base.y + 0.5) * CELL };
+    const [line] = trails(bane).map((points) => points.map(([x, z]) => ({ x, z }))).map((l) => (gap(l[0], from) < gap(l.at(-1), from) ? l : l.reverse())).sort((p, q) => gap(p[0], from) - gap(q[0], from));
+    if (!line) return;
+    const eye = bane.groundAt(from.x, from.z) + 1.2;
+    let [far, spot] = [0, null];
+    for (let i = 1; i < line.length; i++) {
+      const p = line[i];
+      far += gap(p, line[i - 1]);
+      if (far < trace.path[0]) continue;
+      if (far > trace.path[1]) break;
+      const top = bane.groundAt(p.x, p.z) + STUMP;
+      const clear = !bane.wallsBetween(from.x, from.z, p.x, p.z) && [0.25, 0.5, 0.75].every((t) => bane.groundAt(from.x + (p.x - from.x) * t, from.z + (p.z - from.z) * t) + 0.3 < eye + (top - eye) * t);
+      if (!spot || clear) spot = p;
+    }
+    if (!spot) return;
+    const mesh = lying(trace.kind, trace.big ?? BIG);
+    const ground = bane.groundAt(spot.x, spot.z);
+    mesh.position.set(spot.x, ground + STUMP, spot.z);
+    mesh.rotation.y = Math.atan2(from.x - spot.x, from.z - spot.z);
+    this.stump = new THREE.Mesh(look.soften(new THREE.CylinderGeometry(0.24, 0.31, STUMP + 0.2, 14, 3)), look.prop('#7a5433', { light: [0.8, 0.78, 0.7], shine: 0.1 }));
+    this.stump.position.set(spot.x, ground + STUMP / 2 - 0.1, spot.z);
+    this.traces.push({ ...trace, mesh, found: false });
   }
 
   // Tingene legges rett i gruppa til oppdraget, så det som er bak vegger, ikke tegnes.
   addTo(group) {
     for (const { mesh, halo } of this.traces) group.add(mesh, halo);
+    if (this.stump) group.add(this.stump);
     if (this.gate) this.hands = new HandMarks(this.quest.game, group);
   }
 
@@ -183,7 +204,7 @@ export class LeftBehind {
     trace.halo.visible = false;
     (quest.keeps ??= new Set()).add(trace.kind);
     this.flying = { trace, time: 0, from: trace.mesh.position.clone(), size: trace.mesh.scale.x };
-    if (trace.kind === 'acorn') earn('ting'); // se LOCKS i laaser.js
+    if (trace.kind === 'glasses') earn('ting'); // se LOCKS i laaser.js
     game.sound.once('bit');
     game.shudder?.(0.35, 90);
     game.say(`You keep\n${OWNS[trace.kind]}.`, 2.6);

@@ -506,7 +506,6 @@ export class Island {
   blind(mate) {
     if (this.seeing || !mate) return;
     if (mate.also) mate.also.visible = false;
-    if (this.quest.keeps?.has('acorn') && mate.chimp.worn) mate.chimp.worn.visible = false; // lua hans har du også
   }
 
   // Han er ute og ser ingenting. Du holder brillene, og setter dem på ham. Er vaktene alt på vei, tar han dem selv i farten.
@@ -521,8 +520,8 @@ export class Island {
     const mine = keeps?.has('glasses');
     this.fitting = { mesh, time: 0, hugged: 0, lay: mine ? null : new THREE.Vector3(x + 0.5, this.bane.groundAt(x + 0.5, z) + 0.06, z + 0.3) }; // fant du dem aldri, ligger de på bakken utenfor buret
     talk(game, mate, 'I had a plan, you know!', 'jubel');
-    if (mine) game.say(keeps.has('acorn') ? 'Give Pip his glasses\nand his hat!' : 'Give Pip\nhis glasses!', 4);
-    else game.say(keeps?.has('acorn') ? 'His glasses are here!\nGive him those and his hat.' : 'His glasses are here,\non the ground!', 4);
+    if (mine) game.say('Give Pip\nhis glasses!', 4);
+    else game.say('His glasses are here,\non the ground!', 4);
   }
 
   give(delta, mate) {
@@ -565,7 +564,7 @@ export class Island {
     mate.begin('seek', { length: 6 });
   }
 
-  see(mate) { this.seeing = true; for (const o of [mate.also, mate.chimp.worn]) if (o) o.visible = true; }
+  see(mate) { this.seeing = true; if (mate.also) mate.also.visible = true; }
 
   // Så mange meter er det å løpe fra buret til portalen, med omveier. Klokka kortes etter det.
   get run() { return 80; }
