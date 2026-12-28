@@ -16,7 +16,7 @@ import { bunch } from './uteting.js';
 import { LAMP, Pile, Puffs, air, falling, setMood } from './ruinlys.js';
 import { Lightning } from './uvaer.js';
 import { pillar } from './strom.js';
-import { HOLE, LEVEL, boat, heightAt, hull, wet, wild } from './sjo.js';
+import { HOLE, LEVEL, SOOTHE, boat, heightAt, hull, wet, wild } from './sjo.js';
 import { Breaker } from './brott.js';
 import { FOAM, SWELL, swellHeight } from './bolger.js';
 import { Drowning } from './under.js';
@@ -103,11 +103,11 @@ function marker(colour) {
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
     vertexShader: `uniform float uTime, uWild; uniform vec4 uBoat; varying vec2 vAt; varying vec3 vP;
       ${SWELL}
+      ${SOOTHE}
       void main() {
         vAt = uv * 2.0 - 1.0;
         vec2 p = (modelMatrix * vec4(position, 1.0)).xz;
-        float calm = uBoat.z > 0.0 ? 0.2 + 0.8 * smoothstep(5.0, 24.0, length((p - uBoat.xy) * vec2(1.0, 0.75))) : 1.0;
-        vP = vec3(p.x, ${(LEVEL + 0.07).toFixed(2)}, p.y) + swellAt(p, uTime, calm, distance(p, uBoat.xy), uWild).move;
+        vP = vec3(p.x, ${(LEVEL + 0.07).toFixed(2)}, p.y) + swellAt(p, uTime, calmAt(p, uBoat), distance(p, uBoat.xy), uWild).move;
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
       }`,
     fragmentShader: `uniform float uMuch, uTime, uDim; uniform vec3 uTint; uniform sampler2D uFoam; varying vec2 vAt; varying vec3 vP;
@@ -771,7 +771,7 @@ export class Ride {
       const out = 7 * w.fall ** 2;
       breaker.place(this.x, this.z, on.z + out);
       // Nede ved foten går dønningen fortsatt, slik brott.js tegner den. Følger ikke båten med, havner du under vannet og ser rett gjennom sjøen.
-      const swell = Math.max(...[-2.6, 0, 2.2].map((d) => swellHeight(this.x, this.z + d, air.uTime.value, 0.5, wild.value))) * (1 - smooth(on.y / high, 0.02, 0.2));
+      const swell = Math.max(...[-2.6, 0, 2.2].map((d) => swellHeight(this.x, this.z + d, air.uTime.value, [0.65, 0.5], wild.value))) * (1 - smooth(on.y / high, 0.02, 0.2));
       w.lift = w.lift === undefined ? swell : mix(w.lift, swell, Math.min(1, delta * 8));
       on.high = LEVEL + on.y + 0.25 + w.lift - 9 * w.fall ** 2.2;
       on.pitch = mix(0.04, on.steep, smooth(w.climb, 0, 0.12)) + 1.15 * smooth(w.fall, 0.1, 0.95);
