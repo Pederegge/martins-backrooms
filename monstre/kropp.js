@@ -11,9 +11,12 @@ const BENT = 1.25;            // så langt fram kan kroppen bøye seg når du hu
 const SMALLEST = 0.6;        // og så mye kryper den sammen først
 const STRIDE = { Gå: 2.0, Løp: 3.6 }; // farten bevegelsene er laget for
 
+const HANGS = 0.75;           // så mye av hellingen på tauet kroppen følger når du svinger
 const SLIM = 0.068;           // tykkere enn dette får ikke armene være når du ser dem selv, i meter fra midten. Ellers dekker de synet
 
 const homes = new WeakMap(); // hvordan beina står i ro. Filen deles, så dette leses bare én gang
+
+const spots = new WeakMap(); // der leddene i armen sitter når den ikke er strukket
 
 const up = new THREE.Vector3(0, 1, 0);
 const [a, b, c, d, e] = Array.from({ length: 5 }, () => new THREE.Vector3());
@@ -29,11 +32,17 @@ export function aim(bone, dir) {
 }
 
 // Bøyer armen så hånden havner der kontrolleren er.
-export function bendArm(bones, side, hand, facing, big = 1) {
+export function bendArm(bones, side, hand, facing, big = 1, lean = false) {
   const upper = bones[`Overarm${side}`];
   const lower = bones[`Underarm${side}`];
   const palm = bones[`Hånd${side}`];
   if (!upper || !lower || !palm) return;
+  // Med lean strekker armen seg uten å bli tykkere. Da flyttes leddene i stedet for at hele armen vokser.
+  if (lean) for (const bone of [lower, palm]) {
+    if (!spots.has(bone)) spots.set(bone, bone.position.clone());
+    bone.position.copy(spots.get(bone));
+  }
+  upper.updateWorldMatrix(false, true);
   const shoulder = upper.getWorldPosition(a);
   let l1 = shoulder.distanceTo(lower.getWorldPosition(b));
   let l2 = b.distanceTo(palm.getWorldPosition(c));
@@ -41,7 +50,8 @@ export function bendArm(bones, side, hand, facing, big = 1) {
   // Når ikke armen fram, blir den lengre. Da er hånden alltid der kontrolleren er.
   const more = THREE.MathUtils.clamp(dir.length() / (l1 + l2 - 0.01), 1, LONGEST);
   if (more > 1) {
-    upper.scale.setScalar(big * more);
+    if (lean) { lower.position.multiplyScalar(more); palm.position.multiplyScalar(more); upper.updateWorldMatrix(false, true); }
+    else upper.scale.setScalar(big * more);
     l1 *= more;
     l2 *= more;
   }
@@ -245,9 +255,10 @@ export class PlayerBody {
   // big er hvor store armene er. 1 er vanlig.
   // swimming og under sier om du er i dypt vann, og om øynene er under flaten.
   // floor er bakken under deg, når du er på den eller over den.
+  // hang er veien tauet du henger i går oppover, eller null. Da henger kroppen etter i svingen.
   // eye er den som ser på. Det er deg selv, om det ikke er en venn.
   // upward er veien issen peker. Ser du rett ned på deg selv, er det den som sier hvor du er vendt.
-  update(delta, { head, forward, upward = up, inVR, hands, big = 1, swimming = false, under = false, floor = null, eye = head }) {
+  update(delta, { head, forward, upward = up, inVR, hands, big = 1, swimming = false, under = false, floor = null, eye = head, hang = null }) {
     this.tick = delta;
     this.clock = (this.clock ?? 0) + delta;
     const heading = Math.atan2(forward.x - upward.x * forward.y, forward.z - upward.z * forward.y);
@@ -280,7 +291,10 @@ export class PlayerBody {
     this.root.scale.setScalar(this.small);
     this.root.rotation.set(this.bent, this.turn, 0, 'YXZ');
     // Kroppen henger under hodet.
-    this.root.position.set(0, -this.height * this.small, -back).applyEuler(this.root.rotation).add(head);
+    this.trail ??= new THREE.Vector3();
+    this.trail.lerp(hang ? e.set(hang.x, 0, hang.z).multiplyScalar(HANGS) : e.set(0, 0, 0), 1 - Math.exp(-5 * delta));
+    if (this.trail.lengthSq() > 1e-5) this.root.quaternion.premultiply(q.setFromUnitVectors(up, e.copy(this.trail).setY(1).normalize()));
+    this.root.position.set(0, -this.height * this.small, -back).applyQuaternion(this.root.quaternion).add(head);
 
     if (inVR || swimming || this.speed < 0.25) this.figure.play('Stå');
     else {
@@ -389,7 +403,7 @@ export class PlayerBody {
     const { bones } = this.figure;
     const palm = bones[`Hånd${side}`];
     if (palm) palm.scale.setScalar(1);
-    bendArm(bones, side, hand, this.turn, big);
+    bendArm(bones, side, hand, this.turn, big, true);
     if (!palm) return;
     const lower = bones[`Underarm${side}`];
     palm.scale.setScalar(big / lower.getWorldScale(e).x); // en strukket arm skal ikke gi større hender
