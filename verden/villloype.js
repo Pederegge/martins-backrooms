@@ -36,8 +36,8 @@ export const VINES = [
   vine(61.8, 117.45, 4.6, 3, { wide: 2.4 }),
   vine(95, 117.8, 7.4, 5), vine(95, 123.2, 7.4, 5, { phase: Math.PI }),
   vine(53, 123.7, 9.6, 8), vine(53, 118.25, 9.6, 8, { phase: Math.PI }), vine(53, 112.8, 9.6, 8),
-  { x: 79, y: 9, z: 118.7, long: 2.5, rail: [77.4, 6.5, 101.2], over: 4.2, course: true },
-  { x: 55.8, y: 13, z: 107.4, long: 2.5, rail: [74.4, 6.5, 101.6], over: 5.2, course: true },
+  { x: 79, y: 9, z: 118.7, long: 2.5, rail: [77.3, 6.4, 99.8], over: 2.8, course: true },
+  { x: 55.8, y: 13, z: 107.4, long: 2.5, rail: [75.4, 6.3, 101.2], over: 4.2, course: true },
 ];
 
 // De to rundene. gates er dekkene man må innom, i rekkefølge, og line er veien prikkene viser. Et punkt med over går i bue dit, og med rope henger det i et tau.
