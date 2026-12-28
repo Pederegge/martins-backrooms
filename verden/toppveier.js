@@ -62,9 +62,13 @@ export function route(m, goal) {
 // Bak disken på kafeen. Hjørnet mellom disken og kassen er en krok man ikke kommer rett ut av.
 const behind = ({ x, z }) => x > CAFE.x + 0.1 && x < CAFE.x + 1.5 && z > CAFE.z - 1.5 && z < CAFE.z + 1.9;
 const OUT = { x: CAFE.x + 1.55, z: CAFE.z - 1.95 };
+// Skal den til forsiden, rundes enden av disken først. Går den rett mot deg, havner den bak disken igjen og snur i ring.
+const ROUND = { x: CAFE.x - 0.7, z: CAFE.z - 1.85 };
+const beside = ({ x, z }) => x > CAFE.x - 0.5 && x < CAFE.x + 2.2 && z > CAFE.z - 2.6 && z <= CAFE.z - 1.5;
 
 function next(m, goal) {
   if (behind(m) && !behind(goal)) return OUT;
+  if (beside(m) && goal.x < CAFE.x && goal.z > CAFE.z - 1.6) return ROUND;
   const zone = zoneOf(m);
   if (zone && zone === zoneOf(goal) && (zone !== 'fire' || clear(m, goal))) return goal;
   const [from, to] = [along(m), along(goal)];
