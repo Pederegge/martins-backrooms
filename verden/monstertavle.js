@@ -175,13 +175,13 @@ export class MonsterBoard {
     const mine = hunt.get(me);
     const [who] = hunt.monsters.filter((p) => p !== mine);
     const [title, colour] = mine?.monster ? [who ? `YOU AND ${who.name.toUpperCase()} ARE MONSTERS` : 'YOU ARE THE MONSTER', BAD] : [hunt.monsters.length > 1 ? `HIDE FROM ${hunt.monsters.map((p) => p.name.toUpperCase()).join(' AND ')}` : `HIDE FROM ${who?.name.toUpperCase()}`, ON];
-    write(pen, title, EDGE, 46, 48, colour, { weight: 800 });
+    write(pen, title, EDGE, 46, 48, colour, { weight: 800, room: W - 2 * EDGE });
     const wide = (W - 2 * EDGE) / Math.max(6, all.length);
     all.forEach((p, i) => {
       const [x, y, w, h] = [EDGE + i * wide + 5, 88, wide - 10, 232];
       const colour = COLOURS[i % COLOURS.length];
       round(pen, x, y, w, h, 14, p.monster ? '#33100a' : '#0a1c14', p.id === me ? '#ffffff' : p.ready ? colour : '#26312c', p.id === me ? 6 : 4);
-      write(pen, p.name.toUpperCase(), x + w / 2, y + 24, 28, colour, { align: 'center', weight: 800 });
+      write(pen, p.name.toUpperCase(), x + w / 2, y + 24, 28, colour, { align: 'center', weight: 800, room: w - 14 });
       if (p.kind) paint(pen, p.kind, x + w / 2 - 66, y + 42, 132, { open: true });
       else write(pen, '?', x + w / 2, y + 108, 90, '#3d4a44', { align: 'center', weight: 800 });
       write(pen, p.monster ? 'MONSTER' : 'HIDES', x + w / 2, y + 206, 27, p.monster ? BAD : ON, { align: 'center', weight: 800 });
@@ -203,13 +203,13 @@ export class MonsterBoard {
   winners(table, me, all) {
     const { pen } = this;
     const [first] = table;
-    write(pen, first.id === me ? 'YOU WIN!' : `${first.name.toUpperCase()} WINS!`, EDGE, 60, 64, '#ffd84a', { weight: 800 });
+    write(pen, first.id === me ? 'YOU WIN!' : `${first.name.toUpperCase()} WINS!`, EDGE, 60, 64, '#ffd84a', { weight: 800, room: W - 2 * EDGE });
     table.forEach((p, i) => {
       const y = 116 + i * 106;
       round(pen, EDGE, y, W - 2 * EDGE, 96, 14, p.id === me ? '#1b2f24' : '#0c1311', i ? '#26312c' : '#ffd84a', i ? 3 : 5);
       write(pen, String(i + 1), EDGE + 44, y + 50, 48, i ? '#7d8a84' : '#ffd84a', { align: 'center', weight: 800 });
       if (p.kind) paint(pen, p.kind, EDGE + 86, y + 3, 90, { open: true });
-      write(pen, p.name.toUpperCase(), EDGE + 200, y + 50, 44, COLOURS[all.indexOf(p) % COLOURS.length], { weight: 800 });
+      write(pen, p.name.toUpperCase(), EDGE + 200, y + 50, 44, COLOURS[all.indexOf(p) % COLOURS.length], { weight: 800, room: 360 - EDGE });
       write(pen, `${p.got} CAUGHT`, 760, y + 50, 32, '#a8b5ae', { align: 'right' });
       write(pen, String(p.score), W - EDGE - 34, y + 50, 58, '#ffffff', { align: 'right', weight: 800 });
     });

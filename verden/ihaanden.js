@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { litMaterial } from '../monstre/figur.js';
 import { throwable } from '../monstre/kastevaapen.js';
 import { fistAt } from '../monstre/kropp.js';
-import { kiteMesh, kiteUniforms } from '../monstre/ridderskjold.js';
+import { growth, kiteMesh, kiteUniforms } from '../monstre/ridderskjold.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
 import { launcher, pistol, tinted } from './duellanter.js';
 import { SHAPES } from './duellting.js';
@@ -19,6 +19,7 @@ const MOST = 4;       // så mange ting på en gang
 const FAR = 3;        // lenger unna hånden enn dette er tull, i meter
 const LONG = 1;       // lenger enn dette rekker ikke armen på skjerm
 const SLACK = -0.4;   // er skjoldet lenger til venstre enn dette på skjerm, er det ikke løftet, og da sitter det på armen
+const OUT = 0.4;      // skjoldet er så mye over et helt tall når det er slått helt ut
 const LEAN = 0.32;    // pistolgrepet heller litt bakover
 const [HEAD, LEFT, RIGHT] = [0, 1, 2]; // det tingen sitter fast i. På skjerm er alt festet til hodet
 const PLACE = { L: LEFT, R: RIGHT };
@@ -41,7 +42,7 @@ const THINGS = [
   { name: 'hammer', grip: SHAFT, ...plain(() => shape(SHAPES.hammer)) },
   { name: 'sverd', grip: SHAFT, build: blade },
   { name: 'blaster', grip: PISTOL, build: ({ lit, seat }) => lit(pistol(NAMES[seat].colour)) },
-  { name: 'skjold', arm: true, build: ({ extra, six }) => { const level = THREE.MathUtils.clamp(Math.round(extra), 1, 4); return kiteMesh(level, { ...kiteUniforms(level), uSix: six }); } },
+  { name: 'skjold', arm: true, build: ({ extra, six }) => { const level = THREE.MathUtils.clamp(Math.round(extra), 1, 4); const uniforms = { ...kiteUniforms(level), uSix: six }; return Object.assign(kiteMesh(level, uniforms), { grow: (grown) => { uniforms.uGrow.value = growth(level, grown); } }); } },
   { name: 'spyd', ...plain(() => shape(SHAPES.spear).rotateY(Math.PI)) },
   { name: 'bue', grip: AHEAD, ...plain(() => shape(SHAPES.bow).rotateY(Math.PI / 2)) },
   { name: 'bazooka', ...plain(() => launcher().translate(0, 0.05, 0)) },
@@ -78,7 +79,7 @@ export function* carried(game) {
   const { sword, blaster, kite, loose, bow, launcher: tube } = game;
   if (sword?.owned && !sword.stone && !sword.taken && !sword.filmed) yield ['sverd', sword.root, 'R'];
   if (blaster?.owned) yield ['blaster', blaster.root, 'L'];
-  if (kite?.owned) yield ['skjold', kite.group, 'L', kite.level];
+  if (kite?.owned) yield ['skjold', kite.group, 'L', kite.level + OUT * Math.min(1, kite.grown)]; // desimalene sier hvor stort det er nå
   if (loose?.held) yield ['spyd', loose.held.hold, loose.side];
   for (const b of [bow, chapter?.archery?.bow]) if (b?.owned) yield ['bue', b.root, 'L'];
   for (const b of [tube, arms?.rockets]) if (b?.owned) yield ['bazooka', b.root, 'R'];
@@ -156,7 +157,12 @@ export class Handful {
       const { grip, arm } = THINGS[t.code];
       const side = SIDE[t.at] ?? (t.position.x < 0 ? 'L' : 'R');
       if (!hand && !arm && guest.hands[side]) continue; // hånden vinker, og da er tingen lagt bort så lenge
-      this.list.push({ ...t, position, turn, slack: arm && !hand && t.position.x < SLACK });
+      this.list.push({ ...t, extra: THREE.MathUtils.lerp(old.extra, t.extra, s), position, turn, slack: arm && !hand && t.position.x < SLACK });
+      if (arm && !hand && !hands.L && !this.list.at(-1).slack) {
+        // Løftet på skjerm: armen ligger på tvers bak skjoldet.
+        const right = x.crossVectors(guest.forward, guest.upward).normalize();
+        hands.L = { position: position.clone().addScaledVector(z.set(0, 0, 1).applyQuaternion(turn), -0.07).addScaledVector(right, 0.03), direction: right.clone(), up: guest.upward.clone(), hold: 1 };
+      }
       if (arm || (!hand && (hands[side] || t.position.length() > LONG))) continue;
       const fingers = new THREE.Vector3(...(grip ?? AHEAD).fingers).applyQuaternion(turn);
       const thumb = new THREE.Vector3(...(grip ?? AHEAD).thumb).applyQuaternion(turn);
@@ -184,6 +190,7 @@ export class Handful {
       root.position.copy(position);
       root.quaternion.copy(turn);
       root.scale.setScalar(size);
+      root.children[0].grow?.(THREE.MathUtils.clamp((extra - Math.round(extra)) / OUT, 0, 1));
     }
   }
 

@@ -11,6 +11,7 @@ import { DUEL as D } from './lett.js';
 import { Pile } from './ruinlys.js';
 import { Endless, SandNet } from './sandkasse.js';
 import { DIM, ON, write } from './teknikk.js';
+import { put } from './valg.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
@@ -275,6 +276,7 @@ export class Range extends Duel {
   goBack() {
     const { game, board } = this;
     if (game.trip) return;
+    put('kokos', 'play', undefined); // ellers ville RESTART på kastedekket sendt deg hit igjen
     board.hit = 1;
     game.sound.from('metall', board.position.toArray(), { level: 0.9, rate: 1.1, reach: 9 });
     game.startTrip('kart', { ...this.home, to: 'kokos', ground: 'kast', turn: 0 });
