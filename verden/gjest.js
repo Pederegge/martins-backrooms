@@ -23,6 +23,7 @@ import { fitting, roleOf } from './stil.js';
 const DELAY = 160;         // millisekunder etter vennen vi viser den, så det alltid er noe å gå mot
 const KEEP = 12;           // plasseringer vi husker
 const JUMP = 2.5;          // flytter den seg lenger enn dette på en gang, er det en portal
+const GONE = 20000;        // og så lenge før kroppen ikke lenger står der
 const AWAY = 4000;         // millisekunder uten noe før vennen regnes som borte fra brillene
 const TOO_CLOSE = 0.3;     // meter mellom hodene
 const CLOSE = [0.9, 1.15];  // kommer en du ikke kjenner nærmere enn dette, er den gjennomsiktig til den er litt lenger unna igjen
@@ -109,7 +110,7 @@ export class Guest {
   }
 
   update(delta, now, game, me) {
-    const here = this.snaps.length > 0 && this.map === placeOf(game.bane) && !this.hidden && !this.ghost;
+    const here = this.snaps.length > 0 && this.map === placeOf(game.bane) && !this.hidden && !this.ghost && now - (this.heard ?? now) < GONE;
     if (this.body && (this.light !== game.figureLight || this.dressed !== JSON.stringify(me))) this.undress();
     if (here && me && !this.body && !this.loading) this.build(game, me);
     this.shown = Boolean(here && this.body);
