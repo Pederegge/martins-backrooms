@@ -22,7 +22,7 @@ import { begins, livesOf, rules } from './nivaa.js';
 import { hello, lost } from './ett-liv.js';
 import { earn, gift, isOpen, played, sealed } from './laaser.js';
 import { cartridge, goldenNut } from './laasting.js';
-import { PLACES, cageMango, isNew, saveTrip, wasHome } from './lagret.js';
+import { PLACES, beginStory, isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
 import { LeftBehind } from './etterlatt.js';
 import { Claps } from './klapp.js';
@@ -235,7 +235,7 @@ export class Quest {
       const z = (t.y + 0.5) * CELL;
       return new THREE.Vector3(x, bane.groundAt(x, z) + h - (bane.waterAt(t.x, t.y) === 4 ? SEA : 0), z);
     };
-    if (bane.key === 'martins-kart' && this.fresh && !game.journey?.target?.film) { cageMango(); this.keeps = null; } // historien begynner helt forfra
+    if (bane.key === 'martins-kart' && this.fresh && !game.journey?.target?.film) { beginStory(); this.keeps = null; } // historien begynner helt forfra
     // På kartene i spillet ligger tingene på nye steder hver gang. De flytter seg ikke om du bare er en tur i en hemmelig verden, eller mens du leter etter nøkkelen.
     const kept = this.visit?.key === bane.key || (bane.key === 'martins-kart' && this.started && !this.key);
     if (bane.key && !(kept && this.places.has(bane.key))) this.places.set(bane.key, [...newSpots(bane)].map(([t, at]) => [bane.things.indexOf(t), at]));
@@ -284,7 +284,7 @@ export class Quest {
     this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));
     this.shuffle();
     if (this.table && this.left > 0) this.raiseField();
-    this.traces = (bane.key === 'martins-kart' ? this.table && !wasHome() : ['havet', 'bum', 'ruinbyen'].includes(bane.key)) ? new LeftBehind(this, bane) : null; // hjemme igjen er det ingen å lete etter
+    this.traces = (bane.key === 'martins-kart' ? this.table : ['havet', 'bum', 'ruinbyen'].includes(bane.key)) ? new LeftBehind(this, bane) : null; // også når du har vært hjemme, for da blir Kiki tatt på nytt
     this.traces?.addTo(this.group);
     this.calls = ['martins-kart', 'bum', 'oya'].includes(bane.key) && !wasHome() ? new FarCalls(this) : null;
     this.dusk = this.lobby && isNew() ? new Dusk(this) : null; // første gang er lobbyen mørk
@@ -508,7 +508,7 @@ export class Quest {
   greet() {
     if (this.begun && !this.chapter && !this.fight) return;
     const goal = this.chapter?.hello ?? {
-      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage && !this.way.home ? 'The story starts here!\nOut that door.' : '',
+      'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage && !this.way.home && !this.way.begins ? 'The story starts here!\nOut that door.' : '',
       romskip: 'Find 2 fuel cells.',
       arena: this.fight?.wave ? 'Get ready!' : this.fight?.headsman ? '' : 'Pull out the sword.', // bøddelen snakker for seg
       havet: 'Find 3 pearls to\nopen the gate!',

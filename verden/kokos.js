@@ -12,7 +12,7 @@ import { rules } from './nivaa.js';
 import { NutSight, landing } from './nottesikte.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
 import { MOODS, Pile, falling, grit, picture } from './ruinlys.js';
-import { BAD, DIM, ON, blank, write } from './teknikk.js';
+import * as style from './tavlestil.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { pick as choice } from './valg.js';
 import { bush, leaf, planks } from './tretopp.js';
@@ -30,6 +30,7 @@ const MIDDLE = 33;
 const COUNTS = 3.2;
 const [SETTLES, LATE, FIRST] = [0.8, 6, 6.5]; // sekunder før nedtellingen når du kommer, det samme når apene ikke er hentet, og så lang er den første, så du rekker å kaste litt
 const BOARD = [MIDDLE, 15.5, 36.4];
+const DOTS = [1152, 453]; // punkter på tavla
 const GONG = [MIDDLE, 11.7, 34.5];
 const KING = { at: [MIDDLE, 14.3, 12], size: 8.4, turn: 0 };
 
@@ -96,8 +97,6 @@ async function build(bane, renderer) {
   // Stolpene og tauene tavla henger i.
   const [bx, by, bz] = BOARD;
   for (const s of [-1, 1]) trunks.rod([bx + s * 2.7, by + 1, bz], [bx + s * 2.6, 20.6, bz - 1.4], 0.03, [1.4, 1.15, 0.8], 5);
-  for (const [y, w, h] of [[by + 1.2, 6.1, 0.18], [by - 1.2, 6.1, 0.18]]) wood.box([bx, y, bz], [w, h, 0.16], { tint: [0.8, 0.62, 0.45], scale: 0.6 });
-  for (const s of [-1, 1]) wood.box([bx + s * 2.97, by, bz], [0.18, 2.56, 0.16], { tint: [0.8, 0.62, 0.45], scale: 0.6 });
   // Skogen rundt, med åpent rom foran deg.
   const around = [];
   for (let i = 0; i < 230 && around.length < 54; i++) {
@@ -674,14 +673,11 @@ export class Coconuts {
   }
 
   sign() {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 896, height: 352 });
-    const map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 2.28), new THREE.MeshBasicMaterial({ map }));
-    mesh.position.set(BOARD[0], BOARD[1], BOARD[2] + 0.09);
-    this.group.add(mesh);
-    return { map, pen: canvas.getContext('2d'), wait: 0 };
+    const board = style.mounted([2.9, 1.14], DOTS);
+    board.root.scale.setScalar(2); // den er stor, og da skal rammen også være det
+    board.root.position.set(BOARD[0], BOARD[1], BOARD[2] + 0.09);
+    this.group.add(board.root);
+    return Object.assign(board, { wait: 0 });
   }
 
   // Det kastene dine hjelpes mot, og alt som kan treffes. Apene kan også få en i hodet, men ikke med hjelp.
@@ -905,37 +901,55 @@ export class Coconuts {
     board.wait -= delta;
     const table = this.table;
     this.first = leaderOf('kokos');
-    const seen = [state, this.first?.who, this.first?.text, Math.ceil(this.time), you.streak, ...table.map((p) => p.name + p.score)].join();
+    const seen = [state, this.gong.open, this.first?.who, this.first?.text, Math.ceil(this.time), you.streak, ...table.map((p) => p.name + p.score)].join();
     if (seen === board.seen || board.wait > 0) return;
     board.seen = seen;
     board.wait = 0.2;
     const { pen, map } = board;
-    blank(pen, 896, 352, '255, 201, 77');
-    const over = state === 'slutt' || (state === 'klar' && this.last);
-    const running = state === 'runde' || state === 'teller';
-    write(pen, state === 'teller' ? 'POINTS' : running ? 'TIME' : over ? (this.last.record ? 'NEW RECORD' : 'YOUR SCORE') : 'COCONUT THROW', 34, 46, running || over ? 40 : 42, over && this.last.record ? '#ffc94d' : DIM, { weight: 800 });
-    if (state !== 'teller') write(pen, running ? String(Math.ceil(this.time)) : over ? String(you.score) : C.time < 60 ? `${C.time}` : `${C.time / 60} MIN`, 34, 146, 130, running && this.time <= 10 ? BAD : ON, { weight: 800 });
-    const times = this.times(you);
+    style.backdrop(pen, ...DOTS);
     if (state === 'teller') this.prices(pen);
-    else write(pen, running ? (times > 1 ? `COMBO x${times}` : 'HIT 3 IN A ROW') : 'HIT THE GONG', 34, 252, times > 1 && running ? 58 : 40, running && times > 1 ? '#ff9a4a' : '#ffc94d', { weight: 800 });
-    if (state !== 'teller') write(pen, this.first ? `LEADER ${this.first.who.toUpperCase()} ${this.first.text}` : 'NO LEADER YET', 34, 314, 34, this.first ? '#ffc94d' : DIM, { weight: 700, room: pen.canvas.width / 2 - 50 });
-    pen.fillStyle = DIM;
-    pen.fillRect(452, 26, 3, 300);
+    else this.yours(pen);
+    // Alle som er med, med den beste øverst.
+    const step = Math.min(102, 418 / table.length);
     table.forEach((p, i) => {
-      const y = 62 + i * 76;
-      if (p === you) { pen.fillStyle = '#123524'; pen.fillRect(470, y - 34, 410, 68); }
-      write(pen, `${i + 1} ${p.name.toUpperCase()}`, 488, y, 48, p === you ? ON : '#58b486', { weight: 800, room: 362 - 27 * String(p.score).length });
-      write(pen, String(p.score), 866, y, 44, p === you ? '#ffc94d' : '#58b486', { align: 'right', weight: 800 });
+      const [y, high, mine] = [18 + i * step, step - 12, p === you];
+      const middle = y + high / 2 + 2;
+      style.panel(pen, 584, y, 548, high, { tone: mine ? style.LEAF : style.ICE, lit: mine, edge: mine ? 4 : 2 });
+      style.write(pen, String(i + 1), 622, middle, 44, i ? style.SOFT : style.SUN, { align: 'center', weight: 900 });
+      const wide = style.write(pen, String(p.score), 1108, middle, 56, i ? style.PALE : style.SUN, { align: 'right', weight: 900 });
+      style.write(pen, p.name.toUpperCase(), 660, middle, 46, mine ? style.LEAF : style.PALE, { room: 430 - wide });
     });
     map.needsUpdate = true;
+  }
+
+  // Venstre side av tavla: klokka og komboen i runden, og poengene dine etterpå.
+  yours(pen) {
+    const { state, you, last, first, gong } = this;
+    const x = 290;
+    const mid = { align: 'center', room: 520 };
+    if (state === 'runde') {
+      const times = this.times(you);
+      style.write(pen, 'TIME', x, 50, 44, style.ICE, mid);
+      style.headline(pen, String(Math.ceil(this.time)), x, 168, 190, this.time <= 10 ? style.RED : style.SUN, mid);
+      if (times > 1) style.headline(pen, `COMBO x${times}`, x, 308, 74, '#ff9a4a', mid);
+      else style.write(pen, 'HIT 3 IN A ROW', x, 308, 50, style.PALE, mid);
+    } else {
+      style.headline(pen, last ? (last.record ? 'NEW RECORD!' : 'YOUR SCORE') : 'COCONUT THROW', x, 56, 62, style.SUN, mid);
+      style.headline(pen, String(last ? you.score : C.time), x, 180, 160, last ? style.LEAF : style.ICE, mid);
+      if (gong.open) style.button(pen, 'HIT THE GONG', 60, 272, 460, 80);
+      else if (!last) style.write(pen, 'SECONDS', x, 304, 50, style.PALE, mid);
+    }
+    style.chip(pen, first ? `LEADER ${first.who.toUpperCase()} ${first.text}` : 'NO LEADER YET', x, 402, 34, first ? style.SUN : style.ICE, { room: 540 });
   }
 
   // Hva alt er verdt, mens det telles ned.
   prices(pen) {
     const { red, blue, gold, barrel, middle } = C.points;
-    [['RED', red, '#ff6a4d'], ['BLUE', blue, '#6fc3ff'], ['GOLD NUT', gold, '#ffc94d'], ['BARREL', `${barrel} BOOM`, '#ff9a4a'], ['MIDDLE', `+${middle}`, ON]].forEach(([name, value, colour], i) => {
-      write(pen, name, 34, 102 + i * 53, 42, colour, { weight: 800 });
-      write(pen, String(value), 270, 102 + i * 53, 42, ON, { weight: 800, room: 170 });
+    [['RED', red, '#ff6a4d'], ['BLUE', blue, '#6fc3ff'], ['GOLD NUT', gold, '#ffc94d'], ['BARREL', `${barrel} BOOM`, '#ff9a4a'], ['MIDDLE', `+${middle}`, style.LEAF]].forEach(([name, value, colour], i) => {
+      const y = 18 + i * 84;
+      style.panel(pen, 20, y, 540, 72, { tone: colour });
+      style.write(pen, name, 46, y + 38, 46, colour, { room: 260 });
+      style.write(pen, String(value), 536, y + 38, 52, style.PALE, { align: 'right', weight: 900, room: 230 });
     });
   }
 

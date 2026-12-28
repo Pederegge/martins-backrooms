@@ -11,7 +11,7 @@ import { HomeFilm } from './hjemtur.js';
 import { SEEN } from './intro.js';
 import { answer } from './klapp.js';
 import { Cuddle } from './kos.js';
-import { cageMango, wasHome } from './lagret.js';
+import { beginStory, wasHome } from './lagret.js';
 import { Tour } from './rundtur.js';
 import { FACING, MIDDLE, SUN, seatOf, spot } from './sitteplass.js';
 import { gap } from './smaatt.js';
@@ -143,7 +143,7 @@ export class Encore {
     this.over = true;
     this.chapter.empty();
     askAll([]); // vennene blir tatt
-    cageMango(); // og Mango sitter i buret igjen, og du ser Kiki bli tatt
+    beginStory(); // og du ser Kiki bli tatt
     game.quest.keeps = null;
     game.whisk({ to: 'martins-kart', dark: true, finds: true, ...more });
   }

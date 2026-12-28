@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { DUEL_NAME } from './lett.js';
 import { Buttons } from './knapper.js';
 import { anyLocked, firstVisit, isGift, letGuestIn } from './laaser.js';
-import { LAMP, ON, blank, piece, write } from './teknikk.js';
+import * as style from './tavlestil.js';
+import { LAMP, piece } from './teknikk.js';
 import { counts } from './valg.js';
 
 const STORE = 'chimps.rekorder';
@@ -97,7 +98,7 @@ export const leadsBack = (portal, key) => portal.to === key;
 // --- Skiltet for gjester i lobbyen ---
 
 const [WIDE, HIGH] = [1.3, 0.42]; // meter
-const DOTS = 512;            // punkter i bredden
+const DOTS = [768, 248];     // punkter
 const NEAR = 2.2;            // så nær må du stå for å trykke
 const SURE = 5;              // sekunder du har på deg til å trykke en gang til
 
@@ -107,21 +108,15 @@ export const guestsWelcome = () => anyLocked() && !firstVisit();
 export class GuestSign {
   // parent er et sted ved veggen: x er bortover den, og z er ut i rommet.
   constructor(quest, parent) {
-    Object.assign(this, { quest, game: quest.game, root: parent, spot: new THREE.Vector3() });
-    const canvas = Object.assign(document.createElement('canvas'), { width: DOTS, height: Math.round((DOTS * HIGH) / WIDE) });
-    this.pen = canvas.getContext('2d');
-    this.map = new THREE.CanvasTexture(canvas);
-    this.map.colorSpace = THREE.SRGBColorSpace;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(WIDE + 0.08, HIGH + 0.08, 0.05), new THREE.MeshBasicMaterial({ color: 0x0b0d0e }));
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, HIGH), new THREE.MeshBasicMaterial({ map: this.map }));
-    back.position.set(0, 0.95, 0.11);
-    face.position.set(0, 0.95, 0.137);
+    Object.assign(this, { quest, game: quest.game, spot: new THREE.Vector3() });
+    Object.assign(this, style.mounted([WIDE, HIGH], DOTS));
+    this.root.position.set(0, 0.95, 0.137);
     const mesh = piece('kontroll', 'knapp', { colour: LAMP, glow: 0.5, lit: 0, light: [0.4, 0.42, 0.4] });
     const place = new THREE.Vector3(WIDE / 2 - 0.15, 0.95, 0.155);
     mesh.position.copy(place);
     mesh.rotation.x = Math.PI / 2;
     mesh.scale.setScalar(1.6);
-    parent.add(back, face, mesh);
+    parent.add(this.root, mesh);
     this.button = { mesh, material: mesh.material, place, down: 0, wall: true };
     this.buttons = new Buttons(this.game, [this.button]);
     this.draw();
@@ -154,10 +149,10 @@ export class GuestSign {
 
   draw() {
     const { pen, map } = this;
-    blank(pen, DOTS, map.image.height);
+    style.backdrop(pen, ...DOTS);
     const [big, small] = !anyLocked() ? ['WELCOME!', 'EVERYTHING IS OPEN'] : this.sure > 0 ? ['SURE?', 'PRESS ONE MORE TIME'] : ['JUST VISITING?', 'OPEN EVERYTHING FOR NOW'];
-    write(pen, big, 26, 62, 42, ON, { weight: 800 });
-    write(pen, small, 26, 114, 25, '#c79a55', { weight: 700 });
+    style.headline(pen, big, 34, 88, 72, style.SUN, { align: 'left', room: 540 });
+    style.write(pen, small, 34, 178, 42, style.PALE, { room: 540 });
     map.needsUpdate = true;
   }
 
