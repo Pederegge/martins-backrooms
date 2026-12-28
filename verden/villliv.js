@@ -177,7 +177,7 @@ export class Life {
   // --- Hva de vil ---
 
   // Hvor mange andre som er på vei til det samme.
-  taken(b, kind, spot = null) { return this.tag.bots.filter((o) => o !== b && o.plan?.kind === kind && (!spot || o.plan.at === spot)).length; }
+  taken(b, kind, spot = null) { return this.tag.bots.filter((o) => o !== b && o.who.pal === undefined && o.plan?.kind === kind && (!spot || o.plan.at === spot)).length; }
 
   choose(b) {
     const { head } = this.game;
@@ -212,11 +212,31 @@ export class Life {
     return plan;
   }
 
+  // Et sted like ved deg, for en venn som er med. Henger du i et tre, venter den til du er nede.
+  beside() {
+    const { head, forward } = this.game;
+    const h = this.tag.feet;
+    if (head.y - h > 2) return null;
+    const way = Math.atan2(forward.x, forward.z);
+    for (const a of [2.4, -2.4, 3.1, 1.2, -1.2]) { const p = { x: head.x + 1.8 * Math.sin(way + a), z: head.z + 1.8 * Math.cos(way + a) }; if (this.tag.ways.open(p.x, p.z, h) && Math.abs(this.tag.ways.floor(p.x, p.z, h) - h) < 0.6) return p; }
+    return null;
+  }
+
+  // En av vennene dine går etter deg hele tiden. Kommer den ikke fram, dukker den opp hos deg.
+  tags(b, delta) {
+    if (b.plan?.kind !== 'along') { this.drop(b); b.plan = { kind: 'along', time: 0, long: Infinity, there: false, tries: 0 }; b.trail = null; }
+    const far = gap(b, this.game.head) + Math.abs(b.chimp.ground - this.tag.feet);
+    b.lost = far > 9 ? (b.lost ?? 0) + delta : 0;
+    if (far > 40 || b.lost > 9) { const at = this.beside(); if (at) { b.lost = 0; b.leave(); b.trail = null; Object.assign(b.chimp, { ...at, ground: this.tag.feet }); b.was = b.chimp.ground; b.join(); } }
+    return this.along(b, b.plan, delta) ?? this.stay(b);
+  }
+
   // Svarer som et ønske til Bot: et sted den skal, eller noe den skal gjøre der den er.
   update(b, delta) {
     this.quiet -= delta / Math.max(1, this.tag.bots.length);
     if (b.tied || b.pause > 0) return null;
     if (this.meet(b, delta)) return null;
+    if (b.who.pal !== undefined) return this.tags(b, delta);
     if (!b.plan || (b.plan.time > b.plan.long && !b.plan.busy)) { this.drop(b); b.plan = { time: 0, there: false, tries: 0, ...this.choose(b) }; b.did = b.plan.kind; b.trail = null; }
     const { plan } = b;
     if (!plan.at || plan.there) plan.time += delta; else if ((plan.tries += delta) > 75) { this.drop(b); return null; } // kom ikke fram
@@ -390,7 +410,7 @@ export class Life {
     const spot = { x: head.x + Math.sin(way) * 2.3, z: head.z + Math.cos(way) * 2.3 };
     spot.h = this.tag.ways.floor(spot.x, spot.z, h);
     const far = gap(b, head);
-    if (far > 45) { plan.time = Infinity; return null; }
+    if (far > 45 && b.who.pal === undefined) { plan.time = Infinity; return null; }
     if (far < 1.7 && plan.near) return this.stay(b);
     plan.near = far < (plan.near ? 4.2 : 2.9) && Math.abs(b.chimp.ground - h) < 1.5;
     if (plan.near || !this.tag.ways.open(spot.x, spot.z, spot.h) || Math.abs(spot.h - h) > 1) return far < 5 ? this.stay(b) : this.tag.go(b, delta, { x: head.x, z: head.z, h }, JOG) ?? null;

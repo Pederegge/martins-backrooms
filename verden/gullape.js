@@ -1,6 +1,7 @@
 // Alle mot alle i fire minutter, og den med flest dunk vinner. Banene er klipt ut av dem i historien, og du velger på tavla ved siden av skiltet.
 // Midt i runden dukker gullkokosnøtten opp. Den som tar den, blir gullapen: et treff er nok, men alle ser hvor den er.
 // Banene er i duellbaner.js, reglene i duellregler.js, apene i duellanter.js, våpnene i duellvaapen.js, tingene i duellting.js, og tallene er DUEL i lett.js.
+import { along } from './flokk.js';
 import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { build, choose, chosen, fresh, keysOf, nameOf, plan } from './duellbaner.js';
@@ -81,7 +82,7 @@ export class Duel {
   // Mango holder seg unna mens du slåss, så den ikke er i veien for siktet.
   get alone() { return this.mode === 'duell' && ['teller', 'runde'].includes(this.match?.state); }
 
-  get many() { return this.law.bots; } // så mange aper styres av spillet
+  get many() { return Math.max(this.law.bots, along().length); } // så mange aper styres av spillet
 
   rules(how) { return new Match(how); }
 
