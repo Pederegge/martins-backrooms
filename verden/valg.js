@@ -23,6 +23,7 @@ export const OPTIONS = {
     { key: 'rules', name: 'RULES', of: ['play', 'bonks'], usual: 'play', say: (v) => ({ play: 'JUST PLAY', bonks: 'BONKS' })[v] }, count('apes', 'OTHER APES', 2, 0, 1, 2, 3),
     { key: 'monsters', name: 'MONSTERS', of: ['friendly', 'hungry', 'deadly'], usual: 'friendly', say: (v) => v.toUpperCase() },
     { key: 'gravity', name: 'GRAVITY', of: ['earth', 'moon'], usual: 'earth', say: (v) => ({ earth: 'EARTH', moon: 'MOON' })[v] },
+    { key: 'throws', name: 'GRENADES', of: ['some', 'all'], usual: 'some', say: (v) => ({ some: 'A FEW', all: 'NO LIMIT' })[v] },
   ],
 };
 
