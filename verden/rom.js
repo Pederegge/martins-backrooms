@@ -95,8 +95,9 @@ export class Room {
   openLobby(team = null, size = 1, place = 'lobby') {
     if (!lobbyOpen() || this.open) return;
     const squad = this.inside ? this.code : '';
+    const called = this.inside && !this.name ? this.seat : null; // navnet laget kjenner deg under
     this.leave(true);
-    Object.assign(this, { open: true, place, there: false, squad, team: { mark: team, size }, state: 'kobler', problem: '', tries: 0 });
+    Object.assign(this, { open: true, place, there: false, squad, team: { mark: team, size, called }, state: 'kobler', problem: '', tries: 0 });
     this.connectOpen();
   }
 
@@ -105,6 +106,13 @@ export class Room {
 
   // Er dette en av dine egne? I et rom med kode er alle det. På de åpne stedene er det laget du kom med.
   mate(seat) { return !this.open || this.people.get(seat)?.lag === true; }
+
+  // På et åpent sted får du en ny plass. Laget ditt får vite hvilken du hadde, så du heter det samme for dem.
+  recall(seat) {
+    const { called } = this.team ?? {};
+    if (!this.open || !Number.isInteger(called)) return;
+    for (const s of seat === undefined ? this.people.keys() : [seat]) if (this.people.get(s)?.lag) this.tell('kalt', called, s);
+  }
 
   connectOpen() {
     const { mark, size } = this.team;
@@ -154,6 +162,7 @@ export class Room {
   // Går du selv, glemmes rommet. keep er når spillet bare lukkes.
   leave(keep = false) {
     if (this.open && !keep) { this.leaveOpen(); return; }
+    if (!keep && !this.alone) this.tell('hade', 0); // så de andre vet at du gikk selv
     if (!keep) remember(null);
     clearTimeout(this.retry);
     this.drop();
@@ -203,11 +212,12 @@ export class Room {
         if (m.nei) parentSays(false); // forelderen har tatt jaet tilbake
         for (const p of m.who ?? []) this.people.set(p.seat, { seat: p.seat, me: p.me, ...this.known(p), lag: p.lag === true });
         if (this.me) this.post({ t: 'jeg', me: this.me });
+        this.recall();
         if (!this.open) remember(this.code);
         this.shout('inne', { back });
         break;
       }
-      case 'inn': this.people.set(m.seat, { seat: m.seat, me: null, ...this.known(m), lag: m.lag === true }); this.shout('kom', { seat: m.seat }); break;
+      case 'inn': this.people.set(m.seat, { seat: m.seat, me: null, ...this.known(m), lag: m.lag === true }); this.recall(m.seat); this.shout('kom', { seat: m.seat }); break;
       case 'borte': this.boss = m.boss; this.people.delete(m.seat); this.shout('borte', { seat: m.seat }); break;
       case 'las': this.locked = Boolean(m.on); break;
       case 'navn':
@@ -221,7 +231,9 @@ export class Room {
       case 'taus': this.talk = false; parentSays(false); break;
       case 'jeg': if (known) { this.people.get(m.f).me = m.me; this.shout('jeg', { seat: m.f }); } break;
       case 'p': if (known) this.shout('p', m); return;
-      case 'm': if (known && typeof m.k === 'string') this.shout(`m:${m.k}`, m.d, m.f); return;
+      case 'm':
+        if (m.k === 'kalt' && known && this.open && this.people.get(m.f).lag && NAMES[m.d]) { this.people.get(m.f).name = NAMES[m.d].name; this.shout('navn', { seat: m.f }); return; }
+        if (known && typeof m.k === 'string') this.shout(`m:${m.k}`, m.d, m.f); return;
       default: return;
     }
     this.stamp++;

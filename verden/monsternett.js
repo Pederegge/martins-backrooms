@@ -19,6 +19,7 @@ const STATES = ['hjem', 'velger', 'gjemmer', 'jakt', 'ferdig', 'slutt'];
 const MINDS = ['velger', 'leter', 'gjemt', 'flykter', 'jakter', 'teller'];
 const ROW = ['kind', 'ready', 'monster', 'first', 'score', 'got', 'hid', 'safe'];
 const KEEP = ['kind', 'score', 'got', 'hid', 'safe', 'turns', 'last'];
+const PART = ['monster', 'first', 'ready']; // og det som bare gjelder den runden du falt ut av
 // Det apene gjør når de står stille, og hvor lenge det de bare gjør én gang, varer.
 const ACTS = { sit: 0, cower: 0, cover: 0, search: 0, hush: 0, freeze: 0, scratch: 0, wave: 1.4, beat: 1.4, hop: 1.3, shrug: 0.9, pant: 1.6, point: 1, stumble: 0.8, turned: 1.7 };
 
@@ -195,10 +196,16 @@ export class MonsterNet extends Fellowship {
   // Vennene er med i reglene. Kommer noen tilbake, har de poengene sine.
   enlist() {
     const { hunt } = this.chapter;
-    for (const p of this.pals) if (!hunt.get(p.id)) Object.assign(hunt.join({ id: p.id, name: p.name, real: true }), this.kept.get(p.id));
+    const now = `${hunt.match} ${hunt.round}`;
+    for (const p of this.pals) {
+      if (hunt.get(p.id)) continue;
+      const { round, part, ...kept } = this.kept.get(p.id) ?? {};
+      Object.assign(hunt.join({ id: p.id, name: p.name, real: true }), kept, round === now ? part : null);
+    }
     for (const { id } of hunt.all) {
       if (!/^p\d$/.test(id) || this.pals.some((p) => p.id === id)) continue;
-      this.kept.set(id, Object.fromEntries(KEEP.map((k) => [k, hunt.get(id)[k]])));
+      const pick = (list) => Object.fromEntries(list.map((k) => [k, hunt.get(id)[k]]));
+      this.kept.set(id, { ...pick(KEEP), round: now, part: pick(PART) });
       hunt.drop(id);
     }
   }
@@ -226,6 +233,7 @@ export class MonsterNet extends Fellowship {
       return;
     }
     if (seat !== this.boss) return;
+    if (this.resting) { this.fresh = true; this.queue.length = 0; return; } // etter pausen settes alt slik det er da
     if (d.a === 'stand') this.stands(d);
     if (d.a === 'hendte' && !this.fresh) this.queue.push(d);
     if (d.a === 'er') this.are(d);

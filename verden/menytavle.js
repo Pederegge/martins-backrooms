@@ -59,7 +59,7 @@ export class MenuBoard {
   }
 
   // De to knappene som er like i begge menyene.
-  extras() { return [{ name: 'DIFFICULTY', about: rules().name, page: 'levels' }, { name: 'SETTINGS', about: 'Music, sounds and more', page: 'settings' }]; }
+  extras() { return [{ name: 'DIFFICULTY', about: rules().name, page: 'levels' }, { name: 'SETTINGS', about: this.game.inVR ? 'Comfort, sounds and more' : 'Music, sounds and more', page: 'settings' }]; }
 
   // Kalles når du har stilt på noe.
   tried() {}

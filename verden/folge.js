@@ -55,7 +55,7 @@ export function voiceOf(text, game, who = null) {
     if (BUTTONS.test(text) || (!mates.length && !game.quest?.finale)) return { who: null, text };
     return { who: mates.length ? FRIENDS[text] ?? 'kiki' : 'deg', text, mates };
   }
-  if (!COMPANION || NOT_MINE.test(text) || game.quest?.chapter?.disguised || game.quest?.chapter?.alone) return { who: null, text };
+  if (!COMPANION || NOT_MINE.test(text) || game.quest?.chapter?.disguised || game.quest?.chapter?.alone || game.quest?.finale?.recalls) return { who: null, text };
   if (SCORE.test(text)) return { who: null, text }; // poeng er en tavle, ikke noe noen sier
   return { who: 'fugl', loud: game.mate?.wants(text) ?? true, text: WORDS[text] ?? text.replace('\nYou are alone.', '\nIt is just us now.') };
 }

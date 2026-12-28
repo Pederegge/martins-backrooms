@@ -176,7 +176,7 @@ export class PauseMenu extends MenuBoard {
   // Banen begynner på nytt. I historien er det som når du mister et liv, men det koster ingenting.
   again() {
     const { game: { bane, quest }, game } = this;
-    if (isMode(bane.key)) { this.forget(); game.startTrip('kart', { ...bane.start(), to: bane.key, dark: true }); return; }
+    if (isMode(bane.key)) { this.forget(); game.startTrip('kart', { ...bane.start(), ...game.together.convoy.same(bane.key), to: bane.key, dark: true }); return; }
     quest.retry();
     this.home();
   }

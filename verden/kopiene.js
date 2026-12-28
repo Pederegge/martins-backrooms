@@ -203,7 +203,7 @@ export class Copies {
       const { x, z } = b.middle;
       const who = BO;
       b.ape = new Chimp(bodyOf(file, who), game.figureLight, room.group, { x, z, heading: b.heading, extra: b.extra, whole: true });
-      for (const kind of [who.wears, who.also]) if (kind) wear(b.ape, kind); // kopiene har kopiert det også
+      if (!this.quest.keeps?.has(who.wears)) wear(b.ape, who.wears); // kopiene har kopiert det også. Har du skjerfet hans, mangler det på dem alle
       b.ape.root.scale.setScalar(who.size); // så den er like stor når den blir med deg
       b.ape.home = { x, z, heading: b.heading };
       b.offset = Math.random() * 9;
@@ -583,7 +583,7 @@ export class Copies {
     ape.root.visible = false;
     this.friends.cuddle.known.add(BO.id);
     game.sound.once('bit');
-    talk(game, this.friends.mates.find((m) => m.id === BO.id), 'Get behind me!', 'redd');
+    talk(game, this.friends.mates.find((m) => m.id === BO.id), this.quest.keeps?.has(BO.wears) ? 'My scarf! You kept it!' : 'Get behind me!', this.quest.keeps?.has(BO.wears) ? 'jubel' : 'redd');
   }
 
   // Et rom til er løst.

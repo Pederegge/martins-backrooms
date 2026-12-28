@@ -20,7 +20,7 @@ const FIRST = 'Escape the yellow halls';
 export const LOCKS = {
   gladiator: { name: 'Gladiator', hint: FIRST, first: true },
   duell: { name: DUEL_NAME, hint: FIRST, first: true },
-  overlev: { name: 'Build to survive', hint: 'Tree house: walls and a roof' },
+  overlev: { name: 'Build to survive', hint: FIRST, first: true },
   kokos: { name: 'Coconut throw', hint: FIRST, first: true },
   ting: { name: 'Be a thing', hint: 'Find the hat in the tall grass' },
   uendelig: { name: 'Endless halls', hint: 'Some yellow walls are fake' },

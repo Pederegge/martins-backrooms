@@ -32,7 +32,7 @@ import { Breath, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Companion, voiceOf } from './folge.js';
 import { Room } from './plass.js';
 import { card } from './metall.js';
-import { onSetting, setting } from './innstillinger.js';
+import { onSetting, setting, turning } from './innstillinger.js';
 import { Pad, worded } from './handkontroll.js';
 import { Typing } from './tastatur.js';
 import { PictureStore } from './bildelager.js';
@@ -358,7 +358,7 @@ export class Game {
       if (over) this.resume = null; // turen du fortsatte på, er også ferdig
       this.quest = new Quest(this, Boolean(travelling || single));
       const { resume } = this;
-      if (resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, ...(resume.lives && { lives: resume.lives }) });
+      if (resume) Object.assign(this.quest, { core: resume.core, midway: resume.fight ?? null, key: true, stage: resume.stage ?? undefined, keeps: new Set(resume.keeps), ...(resume.lives && { lives: resume.lives }) });
       if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;
@@ -517,7 +517,7 @@ export class Game {
       if (source.handedness === 'left') {
         if (Math.hypot(x, y) > DEAD) move.set(x, y);
       } else if (source.handedness === 'right') {
-        const step = THREE.MathUtils.degToRad(setting('turn')); // hvor mye man snur seg per dytt, eller 0 når det skal gå jevnt
+        const step = THREE.MathUtils.degToRad(turning()); // hvor mye man snur seg per dytt, eller 0 når det skal gå jevnt
         const still = this.light || this.quest?.finale?.flight?.flying;
         this.spun = !step && !still && Math.abs(x) > DEAD ? x : 0;
         if (this.spun) this.turnBody(-this.spun * SPIN * delta);
@@ -719,7 +719,7 @@ export class Game {
     this.touches();
     this.traces.update(delta);
     this.pushGrass();
-    this.comfort.update(delta, this.inVR && !this.light && setting('comfort') ? Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0, 0.6 * Math.abs(this.spun ?? 0))) : 0);
+    this.comfort.update(delta, this, Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0)), this.inVR && !this.light ? setting('comfort') : 0);
     this.world.update(now / 1000, delta, this.head);
     this.water.tint(this);
     this.world.arena?.follow(this, delta);
@@ -1061,6 +1061,7 @@ export class Game {
     const back = !portal.again && !portal.dark && !next.single && this.bane.key && portal.to !== this.bane.key && next.things.find((t) => t.type === 'portal' && leadsBack(t, this.bane.key) && next.floorAt(t.x, t.y));
     if (back) next.arrival = this.front(back, next);
     if (this.trip !== trip) throw new Error('The game was closed on the way.');
+    this.together.convoy.beside(next);
     await this.open(next);
   }
 

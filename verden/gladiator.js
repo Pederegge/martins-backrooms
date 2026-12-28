@@ -48,7 +48,7 @@ const FOES = {
 const ALONE = { mutant: 5, sagmann: 8 }; // bare én av hver om gangen fram til denne bølgen
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
-const LATER = ['sagmann', 'mutant', 'sag', 'stor', 'spytter', 'kriger', 'hornet', 'kjempe'];
+const LATER = ['kriger', 'sagmann', 'mutant', 'sag', 'stor', 'spytter', 'hornet', 'kjempe'];
 // Bossene på bølge 5, 10, 15 og så videre, og figuren hver av dem trenger. Etterpå er det tilfeldig hvem av de vanskeligste som kommer.
 // blows er hvor mange slag de tåler. titan og kraken er for store til å være vanlige monstre, og har egne filer, se HUGE.
 // På bølge 10 og 15 kommer de to største. Den du ikke møtte sist, kommer først, se chiefOf.
@@ -63,7 +63,7 @@ const BODIES = ['golem', 'edderkopp', 'bukk', 'bamse', 'orm', 'krabbe', 'flagger
 // Premiene etter de første bølgene. Blasteren kommer fra skytteren på bølge 5, se disarm. Etterpå er det liv og evner annenhver gang.
 const PRIZES = ['sverddel', 'evne', 'sverddel', 'liv', 'evne', 'sverddel', 'evne', 'liv', 'evne', 'sverddel', 'liv', 'evne', 'sverddel', 'evne', 'liv', 'sverddel'];
 const BOW = [6, 0.1]; // fra denne bølgen kan buen være premien, og så ofte. Høyst én gang i hver kamp
-const SHIELDS = [2, 4, 7, 9]; // etter disse bølgene ligger skjoldet, og så en ny del til det, ved siden av premien. Aldri samtidig med en sverddel. De ligger der til du tar dem
+const SHIELDS = [2, 4, 7, 9]; // den siste i disse bølgene bærer et skjold. Det blir liggende der han faller, og gir deg skjoldet, og så en ny del til det. Aldri samtidig med en sverddel. De ligger der til du tar dem
 const ROCKET = 6; // og en bazooka med fire raketter så ofte
 const HINTS = {
   sverddel: 'Take the sword part.', evne: 'Take the power card.', liv: 'An extra life!',
@@ -92,7 +92,7 @@ export function chiefOf(wave, bodies, random = Math.random, met = 'titan') {
 
 // Fiendene i en bølge, i den rekkefølgen de kommer. To like kommer sjelden etter hverandre, og bossen kommer sist.
 // ready er slagene som er hentet.
-export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES)), chief = GUNMAN, more = MORE) {
+export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES)), chief = GUNMAN, more = MORE, bearer = false) {
   const boss = wave % BOSS === 0 && (chief !== GUNMAN || ready.has('sag')); // miniboss er bygget av den med saga
   let left = (3 + 1.8 * (wave - 1)) * more;
   const kinds = [];
@@ -124,6 +124,11 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
     mixed.push(...kinds.splice(from[Math.floor(random() * from.length)], 1));
   }
   if (boss && !(chief in HUGE)) mixed.push(chief);
+  // Han tar plassen til så mange andre at bølgen ikke blir hardere.
+  if (bearer && !boss && !mixed.includes('skjold')) {
+    for (let room = 0; room < FOES.skjold.cost - 0.5 && mixed.length > 1;) room += FOES[mixed.pop()].cost;
+    mixed.push('skjold');
+  }
   return mixed;
 }
 
@@ -267,8 +272,12 @@ export class Gladiator {
   // Så mange som er igjen, med kjempen.
   get foes() { return this.game.foes + (this.huge?.alive ? 1 : 0); }
 
+  // Vennen som ikke er klar ennå, når du er det.
+  get waitsFor() { return ['sverd', 'premie'].includes(this.state) && this.net.company && this.ready ? this.net.pals.find((p) => !p.ready)?.name : null; }
+
   // To korte linjer til klokka på håndleddet.
   get lines() {
+    if (this.waitsFor) return ['Wait for', this.waitsFor];
     return {
       sverd: ['Pull out', 'the sword'], pause: ['Get ready for', `Wave ${this.wave + 1}`], premie: ['Take', 'the prize'],
       slag: [`Wave ${this.wave} / ${this.foes} left`, clock(this.time)],
@@ -294,7 +303,7 @@ export class Gladiator {
     // Nye slag settes inn når ingen angriper, ett for hvert bilde.
     if (state !== 'slag' && this.waiting.length) this.learnNow(this.waiting[0][0]);
     if (this.net.follows) { this.draw(); return; }
-    if (state === 'sverd' && game.sword.owned && this.all(delta)) this.rest(FIRST);
+    if (state === 'sverd' && this.all(delta)) this.rest(FIRST);
     else if (state === 'pause' && this.wait <= 0) this.send();
     else if (state === 'slag') {
       this.time += delta;
@@ -304,8 +313,8 @@ export class Gladiator {
       this.before = foes;
       if (!foes) this.beaten();
     } else if (state === 'premie') {
-      if (this.prize.taken && this.all(delta)) this.rest(REST);
-      else if (this.wait <= 0) {
+      if (this.all(delta)) this.rest(REST);
+      else if (this.wait <= 0 && !this.prize.taken) {
         this.wait = NUDGE;
         game.say('Take the prize\nto start the next wave.', 4);
       }
@@ -327,12 +336,14 @@ export class Gladiator {
   // --- Med venner over nett, se kampnett.js. Lederen slipper løs bølgene, og her skjer det samme. ---
 
   // Har du det du trenger før neste bølge?
-  get ready() { return this.state === 'premie' ? Boolean(this.prize?.taken) : this.game.sword.owned; }
+  get ready() { return this.state === 'premie' ? Boolean(this.prize?.taken) : this.state !== 'slag' && this.game.sword.owned; }
 
-  // Er alle klare? Du slipper å vente lenge på en som ikke er det.
+  // Er alle klare? Når den første er det, får de andre litt tid. Det gjelder også den som leder.
   all(delta) {
-    this.waited = (this.waited ?? 0) + delta;
-    return !this.net.company || this.net.allReady || this.waited > PATIENCE;
+    const { net, ready } = this;
+    if (!net.company) return ready;
+    if (ready || net.pals.some((p) => p.ready)) this.waited = (this.waited ?? 0) + delta;
+    return (ready && net.allReady) || this.waited > PATIENCE;
   }
 
   together(delta) {
@@ -355,7 +366,7 @@ export class Gladiator {
       this.wave = wave;
       this.open(Object.hasOwn(KINDS, d.k ?? '') ? { kind: d.k, blows: number(d.b, 1, 200) } : null);
     } else if (d.s === 'premie' && this.state !== 'premie') { this.wave = wave; this.beaten(); }
-    else if (d.s === 'pause' && this.state !== 'pause') { this.wave = wave; this.rest(number(d.v, 0, 20)); }
+    else if (d.s === 'pause' && this.state !== 'pause') { this.wave = wave; if (this.state === 'slag') this.beaten(); this.rest(number(d.v, 0, 20)); }
     else if (d.s === 'sverd' && this.state !== 'sverd') this.begin();
   }
 
@@ -380,7 +391,7 @@ export class Gladiator {
     this.chief = boss ? chiefOf(this.wave, company ? new Set([...this.bodies].filter((k) => !(k in HUGE))) : this.bodies, Math.random, this.met) : null;
     if (boss) this.chief = { ...this.chief, blows: this.chief.blows * rules().tough };
     if (this.wave === 2 * BOSS && this.chief.kind in HUGE) try { localStorage.setItem(MET, this.chief.kind); } catch { /* da kommer den samme først neste gang */ }
-    const kinds = foesOf(this.wave, Math.random, this.kinds, this.chief?.kind, company ? FRIEND * (pals.length + 1) : MORE);
+    const kinds = foesOf(this.wave, Math.random, this.kinds, this.chief?.kind, company ? FRIEND * (pals.length + 1) : MORE, this.shieldless && this.kinds.has('skjold'));
     this.open(this.chief);
     this.huge?.clear();
     this.huge = this.giants[this.chief?.kind] ?? null;
@@ -407,6 +418,7 @@ export class Gladiator {
     const boss = this.wave % BOSS === 0 && Boolean(chief);
     Object.assign(this, { chief, state: 'slag', boss: chief?.blows ?? 0 });
     this.dropPrize();
+    game.shieldAt = null;
     this.bane.settings.danger = dangerOf(this.wave);
     shutGate(game);
     game.sound.once('horn');
@@ -429,10 +441,15 @@ export class Gladiator {
     const what = this.prize || this.gunman ? 'blaster' : prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
     this.bowed ||= what === 'bue';
     this.prize ??= quest.addItem(what, this.spot, what === 'evne' ? this.newSkill() : undefined);
-    if (game.kite.level < SHIELDS.filter((n) => n <= this.wave).length && (!this.shield || this.shield.taken)) this.shield = quest.addItem('skjold', this.spot.clone().add(new THREE.Vector3(1.5, 0.35, 0.4)));
+    // Kommer figuren hans sent, venter skjoldet til en bølge der han er med.
+    if (this.shieldless && (game.shieldAt || this.net.company) && (!this.shield || this.shield.taken)) this.shield = quest.addItem('skjold', game.shieldAt?.clone().setY(this.spot.y + 0.1) ?? this.spot.clone().add(new THREE.Vector3(1.5, 0.35, 0.4)));
     if (this.wave % ROCKET === 0) game.offerBazooka(this.spot.clone().add(new THREE.Vector3(-1.9, 0.1, 0.4)));
-    if (!this.prize.taken) game.say(this.wave === ROCKET ? 'A bazooka!' : HINTS[what], 4);
+    if (this.shield && !this.shield.taken && what !== 'blaster') game.say('He dropped his\nshield. Take it!', 4);
+    else if (!this.prize.taken && this.wave % ROCKET) game.say(HINTS[what], 4);
   }
+
+  // Har bølgene gitt deg mindre av skjoldet enn de skal?
+  get shieldless() { return this.game.kite.level < SHIELDS.filter((n) => n <= this.wave).length; }
 
   // En evne du ikke har ennå. Har du alle, blir de klare igjen med en gang.
   newSkill() {

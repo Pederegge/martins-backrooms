@@ -46,5 +46,5 @@ export function placed(game, delta) {
   if (!news || (game.note?.visible && (news.late += delta) < LATEST)) return;
   const { place, name } = news;
   news = null;
-  game.say(place === 1 ? `${name}\ntakes the lead!` : `${name}\nis number ${place}.`, 4);
+  game.say(place === 1 ? `High score list:\n${name}\ntakes the lead!` : `High score list:\n${name}\nis number ${place}.`, 4);
 }

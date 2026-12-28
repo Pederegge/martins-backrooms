@@ -4,7 +4,8 @@
 import { NAMES } from './rom.js';
 
 const ASK = 1.5;   // sekunder en som nettopp kom, venter på å få høre hvem som leder
-const GONE = 4;    // så lenge uten et ord før en venn regnes som borte
+const GONE = 4;    // så lenge uten et ord før en venn ikke lenger kan lede
+export const DROPPED = 20; // og så lenge før den er ute av runden. Den som går ut selv, sier fra med en gang
 const BEAT = 1;    // sekunder mellom hver gang vi sier at vi er her
 
 export const short = (x) => Math.round(x * 100) / 100;
@@ -38,6 +39,9 @@ export class Fellowship {
 
   get company() { return this.pals.length > 0; }
 
+  // Har du pause?
+  get resting() { return Boolean(this.game.light); }
+
   // Er det for tidlig å si om noen andre leder?
   get asking() { return this.room.inside && !this.room.alone && !this.company && this.quiet > 0; }
 
@@ -51,16 +55,20 @@ export class Fellowship {
     const { room, peers } = this;
     this.age += delta;
     this.quiet -= delta;
-    for (const [seat, p] of [...peers]) if ((p.heard += delta) > GONE || !room.people.has(seat)) this.lose(seat);
+    for (const [seat, p] of [...peers]) {
+      p.heard += delta;
+      if (p.heard > DROPPED || !room.people.has(seat)) this.lose(seat);
+      else if (p.heard > GONE) Object.assign(p, { resting: true, claim: false });
+    }
     this.sort();
     for (const pal of this.pals) pal.update(delta);
     if (!room.inside || room.alone) { this.claim = room.inside; return; }
     const { gist } = this;
-    const now = `${JSON.stringify(gist)}${this.claim}`;
+    const now = `${JSON.stringify(gist)}${this.claim}${this.resting}`;
     if ((this.beat -= delta) < 0 || now !== this.said) {
       this.beat = BEAT;
       this.said = now;
-      this.tell('her', { g: this.ground, c: this.claim, n: this.term, o: short(this.age), ...gist, ...this.more });
+      this.tell('her', { g: this.ground, c: this.claim, z: this.resting ? 1 : 0, n: this.term, o: short(this.age), ...gist, ...this.more });
     }
     if (this.leads && this.company) this.lead(delta);
   }
@@ -72,8 +80,12 @@ export class Fellowship {
     const best = same.filter((p) => p.claim).reduce((a, b) => (!a || better(b, a) ? b : a), null);
     const me = { seat: room.seat, term: this.term };
     if (best && this.claim && better(best, me)) this.claim = false;
+    // Den som har pause, overlater ledelsen til en som spiller, så runden ikke står stille for de andre.
+    const awake = same.filter((p) => !p.resting);
+    if (this.resting && awake.length) this.claim = false;
     // Ingen leder. Da er det den med den laveste plassen som gjør det.
-    if (!best && !this.claim && room.inside && (this.quiet < 0 || room.alone) && same.every((p) => p.seat > room.seat)) { this.claim = true; this.term++; }
+    const others = this.resting ? same : awake;
+    if (!best && !this.claim && !(this.resting && awake.length) && room.inside && (this.quiet < 0 || room.alone) && others.every((p) => p.seat > room.seat)) { this.claim = true; this.term++; }
     this.boss = this.claim ? null : best?.seat ?? null;
     this.pals = same;
     const was = this.leads;
@@ -109,7 +121,7 @@ export class Fellowship {
       this.peers.set(seat, p = new this.Pal(this, seat));
       this.beat = 0; // si fra med en gang at vi er her
     }
-    Object.assign(p, { heard: 0, ground: d.g, claim: d.c === true, term: number(d.n, 0, 1e6) });
+    Object.assign(p, { heard: 0, ground: d.g, claim: d.c === true, resting: d.z === 1, term: number(d.n, 0, 1e6) });
     this.met(p, d, seat);
     if (d.g === this.ground) return;
     // Dere er på hver deres bane. Den som kom sist, går til den andre.
