@@ -87,8 +87,8 @@ const RECIPES = {
   // Husene på gresset: for søtt til å være sant. Alt er litt for grønt og litt for rosa, og disen ligger i dumpene.
   bum: {
     shade: [0.86, 0.9, 1.22], bright: [1.12, 1.02, 0.96], vivid: 0.3,
-    mist: { tint: [1.4, 1.1, 1.4], thick: 0.045, high: 0.5, way: [0.2, 0.1] },
-    far: { tint: [1.5, 1.2, 1.55], much: 0.34, between: [12, 60] },
+    mist: { tint: [1.0, 1.15, 1.2], thick: 0.01, high: 0.4, way: [0.2, 0.1] }, // tynn, for rosa eller tett dis gjør gresset grått
+    far: { tint: [0.75, 1.2, 1.6], much: 0.24, between: [26, 95] },
     stains: [
       { kind: 'hender', share: 0.28, wide: [0.32, 0.5], y: [0.5, 1.2], tint: [0.26, 0.12, 0.1], much: 0.9, turn: 0.5, style: [HOUSE] },
       { kind: 'drypp', share: 0.5, wide: [1.2, 1.8], high: [0.8, 1.7], y: [2.6, 2.6], tint: [0.16, 0.13, 0.1], much: 0.9, style: [HOUSE] },
