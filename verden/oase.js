@@ -6,6 +6,7 @@
 // Stedene og de lyseblå prikkene står i turvei.js, og det som skjer på toppen, i toppen.js.
 import * as THREE from 'three';
 import { loadApes } from './ape.js';
+import { TownFilm } from './byfilm.js';
 import { has, tell, telling } from './fortell.js';
 import { SkipHint } from './hopp.js';
 import { Cuddle } from './kos.js';
@@ -39,6 +40,7 @@ const [ROOM, HEIGHT] = [1.7, 2.2]; // så langt fra hodet ditt holder vennene se
 const HIGHEST = 7;            // høyere enn dette løftes du ikke i ett sprang
 const [ASTRAY, TURNS] = [0.7, 1.05]; // så langt bort må du se, og så mye snus du da, i radianer
 const SEES = 0.8;             // så mye drar det som skjer ved siden av veien, i blikket ditt på skjerm
+const CITY = 6;               // på den siste soppen ved lagunen ser du byen, se byfilm.js
 const STREAK = 0.05;          // så mye lysere blir lyden for hver sopp på rad
 const MAIN_END = { x: 56, z: 49 }; // brua til paviljongen begynner her
 const smooth = THREE.MathUtils.smoothstep;
@@ -162,6 +164,7 @@ export class Oasis {
       if (time > 0.45 && !this.moving.done) { this.moving.done = true; this.put(to); this.since = 0; this.face(this.moving.see); this.game.say('Here we are!', 2.2); }
       if (time > 1) this.moving = null;
     }
+    if (this.clearing > 0) { this.clearing = Math.max(0, this.clearing - delta / 0.5); dark = Math.max(dark, this.clearing); } // det blir lyst etter filmen
     if (dark > 0 || this.veiled) { game.veil.visible = dark > 0; game.veil.material.opacity = dark; this.veiled = dark > 0; }
   }
 
@@ -245,11 +248,26 @@ export class Oasis {
       game.world.puffs?.ring(to.x, to.h + 0.05, to.z, 0.6, { many: 5, size: 0.35, seconds: 0.8, up: 0.4 });
       game.shudder?.(0.6, 90);
       this.cheer(stop);
+      if (stop === CITY && !this.toured && this.commons.city.throng) { this.toured = true; this.visit(to); return; }
       this.launch(stop + 1);
       return;
     }
     game.sound?.from('kroppsfall', at, { level: 0.6, rate: 1.2, reach: 3 });
     game.shudder?.(0.4, 90);
+  }
+
+  // Et blikk på byen, og så spretter du videre fra den samme soppen.
+  visit(to) {
+    const { game } = this;
+    game.stuck = true;
+    game.quest.finale = new TownFilm(game, this.commons, this.stop, [...this.mates.map((m) => m.chimp.root), this.way.dots, this.way.rings], () => {
+      game.trip = null;
+      game.stuck = false;
+      this.put(to);
+      this.face(STATIONS[this.stop + 1]);
+      this.clearing = 1;
+      this.launch(this.stop + 1);
+    });
   }
 
   // I brillene snur du deg selv. Men veien går i ring, så ser du langt bort fra den idet du lander, vrir det ene rykket deg inn mot den.
