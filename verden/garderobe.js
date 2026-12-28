@@ -1,12 +1,13 @@
 // Garderoben: en liten krok i lobbyen der du velger hvem du er. De snille henger på veggen til venstre, de onde til høyre, og innerst er et speil.
 // En figur er låst til du har møtt den, se figurer.js. De låste er bare en skygge, og trykker du på en, får du vite hvor den er.
-// Figuren følger med deg ut, også når den er et monster. Hvor den kan være, står i figurer.js.
-// De samme veggene henger bak speilet i lobbyen. Der er alle åpne.
+// Apene og klærne følger med deg ut. Vennene og monstrene prøver du her inne, og hvor de ellers kan spilles, står i figurer.js.
+// De samme veggene henger bak speilet i lobbyen. Der er det også en bryter som åpner alle og lar dem følge med overalt.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { Spring } from '../monstre/fjaer.js';
 import { powerOf } from '../monstre/monsterevner.js';
-import { FIGURES, choose, chosen, giftOf, hintOf, isFree, onChange, paint } from './figurer.js';
+import { setStaff, staff } from './familie.js';
+import { FIGURES, changed, choose, chosen, giftOf, hintOf, isFree, onChange, paint } from './figurer.js';
 import * as look from './flater.js';
 import { paint as colour } from './formfarge.js';
 import { roomPaint } from './hatter.js';
@@ -25,6 +26,8 @@ const SIDES = {
   good: { title: 'GOOD GUYS', columns: 4, size: 0.32, low: 0.3, on: ON, dim: '#4f9c78', back: '#12291f', tint: '125, 255, 184', wood: '#d9975a', lamp: '#ffd9a0' },
   bad: { title: 'BAD GUYS', columns: 7, size: 0.265, low: 0.24, on: BAD, dim: '#b05a45', back: '#2a110c', tint: '255, 122, 90', wood: '#8f4a40', lamp: '#ff6a4a' },
 };
+
+const SWITCH = { id: 'bryter', name: 'ALL OPEN', side: 'switch' }; // bryteren bak speilet, på den ledige plassen på tavla
 
 const box = (w, h, d, x, y, z, c) => colour(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
 
@@ -73,11 +76,11 @@ function still(parent, parts) {
 // --- En vegg med figurer ---
 
 export class FigureWall {
-  // parent er et sted ved veggen: x er bortover den, og z er ut i rommet. free er rommet bak speilet, der ingen er låst.
+  // parent er et sted ved veggen: x er bortover den, og z er ut i rommet. free er rommet bak speilet, der bryteren er.
   // framed er om rammen skal lages her. Garderoben lager alle rammene sine i ett.
   constructor(game, parent, side, { free = false, framed = true } = {}) {
     const style = SIDES[side];
-    Object.assign(this, { game, side, free, style, root: parent, list: FIGURES.filter((f) => f.side === side), at: new THREE.Vector3(), stale: true });
+    Object.assign(this, { game, side, free, style, root: parent, list: [...FIGURES.filter((f) => f.side === side), ...(free && side === 'good' ? [SWITCH] : [])], at: new THREE.Vector3(), stale: true });
     const { columns, size, low, wood, lamp } = style;
     this.rows = Math.ceil(this.list.length / columns);
     this.wide = columns * size + 2 * EDGE;
@@ -109,7 +112,7 @@ export class FigureWall {
     return [EDGE + (i % columns + 0.5) * size, HEAD + (Math.floor(i / columns) + 0.5) * size];
   }
 
-  open(id) { return this.free || isFree(id); }
+  open(id) { return isFree(id); }
 
   update() {
     const { game, buttons } = this;
@@ -123,15 +126,23 @@ export class FigureWall {
 
   press({ id, name, side }) {
     const { game } = this;
+    if (side === 'switch') {
+      setStaff(!staff());
+      game.sound.once('knapp');
+      game.say(staff() ? 'Everything is open.\nBe anyone, anywhere!' : 'You play like\neveryone else now.', 4);
+      game.cast?.refresh(true);
+      changed();
+      return;
+    }
     if (!this.open(id)) {
       game.flat?.('klikk', 0.5);
-      game.say(`LOCKED\n${hintOf(id)}`, 3);
+      game.say(`LOCKED\n${hintOf(id)}${side === 'bad' ? '\nor Be the monster' : ''}`, 3);
       return;
     }
     game.sound.once('knapp');
     // Trykker du på monsteret du er, blir du deg selv igjen.
     const off = side === 'bad' && chosen() === id;
-    choose(game, off ? homeApe() : id, { free: this.free });
+    choose(game, off ? homeApe() : id);
     if (off || side === 'good') game.sound.once('sjimp-glad');
     const power = side === 'bad' && !off && giftOf(id);
     game.say(off ? 'Just you again.' : `You are ${name}!${power ? `\n${game.inVR ? 'A' : 'F'}: ${power}\n${game.inVR ? 'Right stick' : 'Z'}: ${powerOf(id, 1)?.name}` : ''}`, 5);
@@ -144,10 +155,20 @@ export class FigureWall {
     const me = chosen();
     blank(pen, w, h, tint);
     write(pen, title, EDGE * DOTS, HEAD * DOTS * 0.52, 40, on, { weight: 800 });
-    write(pen, `${this.list.filter((f) => this.open(f.id)).length}/${this.list.length}`, w - EDGE * DOTS, HEAD * DOTS * 0.52, 32, dim, { align: 'right', weight: 800 });
+    write(pen, `${this.list.filter((f) => f !== SWITCH && this.open(f.id)).length}/${this.list.filter((f) => f !== SWITCH).length}`, w - EDGE * DOTS, HEAD * DOTS * 0.52, 32, dim, { align: 'right', weight: 800 });
     const tile = (size - 0.02) * DOTS;
-    this.list.forEach(({ id, name }, i) => {
+    this.list.forEach(({ id, name, side }, i) => {
       const [x, y] = this.placeOf(i).map((v) => v * DOTS);
+      if (side === 'switch') {
+        pen.fillStyle = staff() ? on : back;
+        pen.beginPath();
+        pen.roundRect(x - tile / 2, y - tile / 2, tile, tile, 10);
+        pen.fill();
+        const ink = staff() ? '#07130d' : '#e8efe9';
+        write(pen, name, x, y - 24, 24, ink, { align: 'center', weight: 800 });
+        write(pen, staff() ? 'ON' : 'OFF', x, y + 18, 46, ink, { align: 'center', weight: 800 });
+        return;
+      }
       const open = this.open(id);
       const mine = id === me;
       const [left, top] = [x - tile / 2, y - tile / 2];
@@ -273,7 +294,7 @@ class Doll {
 export class Wardrobe {
   // group er bakveggen: x er bortover den, og z er ut mot åpningen. Gulv, vegger, tak og lampe er laget fra før.
   // side er hvor langt det er fra midten til veggene. I det trange rommet henger tavlene på sideveggene, along fra bakveggen.
-  // free er rommet bak speilet. Der er ingen låst, og det er bare tavlene og speilet.
+  // free er rommet bak speilet. Der er det bare tavlene med bryteren, og speilet.
   constructor(game, group, { side = SIDE, along = 2, free = false } = {}) {
     Object.assign(this, { game, group, free, eye: new THREE.Vector3() });
     const glass = free ? SMALL : GLASS;
@@ -335,7 +356,7 @@ export class Wardrobe {
     return ez + (front - ez) * (OPENING.x - ex) / (far - ex) > OPENING.z[0];
   }
 
-  // Er du inne i garderoben? Bare der kan du være et monster, se figurer.js.
+  // Er du inne i garderoben? Der kan du prøve alle du har møtt, se figurer.js.
   get inside() {
     const { x, z } = this.group.worldToLocal(this.eye.copy(this.game.head));
     return Math.abs(x) < SIDE && z > 0 && z < DEEP;

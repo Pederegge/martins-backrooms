@@ -16,10 +16,14 @@ import { CATCH } from './lett.js';
 import { ASIDE, MonsterNet, Puppet, figureOf, seenAs } from './monsternett.js';
 import { Badge, COLOURS, MonsterBoard } from './monstertavle.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
-import { chosenBeast, hintOf, isFree, wishFor } from './figurer.js';
+import { chosenBeast, hintOf, met, wishFor } from './figurer.js';
+import { staff } from './familie.js';
+import * as ladder from './monsterrekke.js';
 import { nameOf } from './slagene.js';
+import { passes } from '../monstre/blaster.js';
 import { heldOut } from '../monstre/forkledning.js';
 import { KINDS } from '../monstre/monster.js';
+import { powerOf } from '../monstre/monsterevner.js';
 import { Standing } from './stilling.js';
 import { enter, openList } from './toppliste.js';
 
@@ -42,8 +46,12 @@ const PLACES = [
 
 const ME = 'du';         // navnet ditt i reglene
 const [LUNGE, GRASP] = [0.35, 2.3]; // på skjerm: sekunder et grep varer, og hvor langt det når
+const CLOSE = 1.6;       // så nær må en ape være for at du tar den når du stormer eller hopper
 const HAND = 0.5;        // så nær en ape må hånda di være
 const ROAR = 11;         // sekunder før du kan brøle igjen
+const POWER = 2.5;       // sekunder mellom hver gang du kan bruke evnene her
+const EARLY = 20;        // så lenge etter at jakten begynte er det tidlig
+const HID = 4;           // sekunder etter at en ape forlot forhenget sitt, der det fortsatt var der du fant den
 const SHOWS = 3;         // og så lenge skinner apene gjennom veggene etterpå
 const WAITS = 15;        // sekunder før det begynner med de apene som er kommet
 const QUIET = 20;        // sekunder uten å se noen før en av dem røper seg
@@ -54,6 +62,9 @@ const SLIT = 0.09;       // sprekken midt i forhenget, som du kan kikke ut gjenn
 const [BRIGHT, DARK] = [1.45, 0.52]; // hvor lyst det er mens alle velger, og i mørket når du gjemmer deg, der 1 er vanlig
 
 const V = (...a) => new THREE.Vector3(...a);
+// Hvilke monstre du kan velge her. Med bryteren bak speilet på kan du også være det du har på deg.
+const mayBe = (kind) => met(kind) || (staff() && kind === chosenBeast());
+const AFTER = { webbed: ['STUCK!', '#f4f1e6'], slow: ['SLOW!', '#a8e04a'], dizzy: ['DIZZY!', '#ffb84a'] };
 const { clamp, lerp } = THREE.MathUtils;
 
 // Stedet er nytt hver gang, men likt for alle som har det samme tallet.
@@ -81,7 +92,7 @@ export class BeTheMonster {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, me: ME, time: 0, dark: 0, light: BRIGHT, power: 1, roared: 0, quiet: 0, fresh: 0, taught: 0, pace: 0, wave: 0, held: {}, eye: null, nook: null, seekers: [], badges: new Map(), told: new Set() });
+    Object.assign(this, { game, bane, me: ME, time: 0, dark: 0, light: BRIGHT, power: 1, roared: 0, quiet: 0, fresh: 0, taught: 0, pace: 0, wave: 0, held: {}, eye: null, nook: null, seekers: [], badges: new Map(), told: new Set(), how: new Map(), using: null });
     setAside(quest);
     quest.lives = undefined; // her er det ingen liv
     openList('monsteret');
@@ -101,7 +112,7 @@ export class BeTheMonster {
     this.hunt = new Hunt({ on: (what, data) => {
       // Den som ikke rakk å velge, må ha et monster før vennene får vite det.
       if (what === 'gjemmer' && this.net.leads) {
-        const free = BEASTS.filter(isFree);
+        const free = BEASTS.filter(met);
         this.mine.kind ??= free[Math.floor(Math.random() * free.length)]; // du får aldri et du ikke har møtt
         this.hunt.settle(BEASTS);
       }
@@ -159,7 +170,14 @@ export class BeTheMonster {
     return [what, clock(Math.ceil(hunt.clock)), left, String(mine.score)];
   }
 
-  get below() { return `Round ${Math.max(1, this.round)} of ${CATCH.rounds}`; }
+  // Det som står nede på skjermen om knappene.
+  get keys() { return this.beast && this.state === 'jakt' ? [['F', powerOf(this.mine.kind)?.name ?? 'ROAR'], ['Z', powerOf(this.mine.kind, 1)?.name ?? 'Power']] : []; }
+
+  get below() {
+    const goal = this.playing && ladder.goal();
+    if (goal) return `${goal.name.replace('THE ', '')} ${goal.done}/${goal.need}`;
+    return `Round ${Math.max(1, this.round)} of ${CATCH.rounds}`;
+  }
   get hurry() { return this.state === 'jakt' && this.hunt.clock <= 10; }
 
   // Som monster er det spenst i musikken. Når du gjemmer deg, er det nesten bare hjertet ditt.
@@ -180,10 +198,45 @@ export class BeTheMonster {
   // Det du trykket på skjermen.
   press(what, kind) {
     const { hunt, game } = this;
-    if (what === 'velg' && !isFree(kind)) { game.say(`${nameOf(kind)} is locked.\n${hintOf(kind)}.`, 3); game.shudder?.(0.2, 30); return; }
+    if (what === 'velg' && !mayBe(kind)) { this.locked(kind); game.shudder?.(0.2, 30); return; }
     if (!this.net.leads) { this.net.tell(what, { k: kind }, this.net.boss); game.shudder?.(0.4, 40); return; }
     if (hunt.state === 'slutt') { if (what === 'klar') hunt.wait = 0; return; }
     if (what === 'velg' ? hunt.choose(ME, kind) : hunt.ready(ME)) game.shudder?.(0.4, 40);
+  }
+
+  // Du trykket på et som er låst. Da får du vite hva som skal til.
+  locked(kind) {
+    const goal = ladder.goal();
+    this.game.say(goal?.kind === kind ? `${goal.name}\n${this.task(goal)}.` : `${nameOf(kind)} is locked.\n${goal ? `Get ${goal.name} first` : hintOf(kind)}.`, 3.5);
+  }
+
+  task({ words, as }) { return as ? `${words} as ${nameOf(as)}` : words; }
+
+  // Noe som kan telle på veien mot det neste monsteret. at er stedet tallet vises.
+  climb(on, facts, much, at = null) {
+    const { game } = this;
+    const now = ladder.did(on, { as: this.mine.kind, ...facts }, much);
+    if (!now?.moved && !now?.open) return;
+    if (!now.open) {
+      if (on === 'gjemt' && now.done % 10) return;
+      this.marks.show(at ? V(at.x, 1.5, at.z) : game.head.clone().addScaledVector(game.forward, 2), `${now.done}/${now.need}`, '#7dffb0', game.head, { big: 1.2, long: 1.6 });
+      return;
+    }
+    game.sound.once('liv');
+    game.shudder(0.8, 300);
+    this.board.fresh = now.kind;
+    this.board.stamp = '';
+    const next = ladder.goal();
+    this.gift = { left: 1.2, words: `NEW MONSTER!\n${now.name}`, then: next ? `Next: ${next.name}\n${this.task(next)}` : 'You have them all!' };
+  }
+
+  // Beskjeden om et nytt monster venter til den som står der, er lest.
+  present(delta) {
+    const { gift, game } = this;
+    if (!gift || (gift.left -= delta) > 0 || game.scare || (this.after && !gift.told)) return;
+    if (!gift.told) { gift.told = true; gift.left = 3.6; game.say(gift.words, 3.4); return; }
+    this.gift = null;
+    game.say(gift.then, 3.6);
   }
 
   on_velger({ round }) {
@@ -192,7 +245,7 @@ export class BeTheMonster {
     if (Math.hypot(game.head.x - board.at.x, game.head.z - board.at.z) > 2) game.place(this.start); // var du løpt ut, ville porten stengt deg ute fra tavla
     this.gate.set(true);
     game.relock(new Set());
-    if (isFree(chosenBeast()) && !mine.kind) this.press('velg', chosenBeast()); // det du valgte i garderoben
+    if (mayBe(chosenBeast()) && !mine.kind) this.press('velg', chosenBeast()); // det du valgte i garderoben
     if (this.net.leads) pack.gather();
     game.cold = true;
     if (round > 1) game.sound.once('ping');
@@ -202,7 +255,7 @@ export class BeTheMonster {
     const { game, board } = this;
     const own = who.id === ME;
     game.sound.from('knapp', board.root.position.toArray(), { level: own ? 0.9 : 0.5, rate: own ? 1 : 1.15, reach: 4 });
-    if (own && isFree(kind)) wishFor(kind);
+    if (own && met(kind)) wishFor(kind);
   }
 
   on_klar({ who }) { this.game.sound.from('ping', this.board.root.position.toArray(), { level: who.id === ME ? 0.8 : 0.45, rate: who.id === ME ? 1 : 1.2, reach: 4 }); }
@@ -212,6 +265,8 @@ export class BeTheMonster {
   on_gjemmer() {
     const { game, hunt, mine, pack, board } = this;
     board.show(false);
+    ladder.begin();
+    this.how.clear();
     // Figurene hentes mens de andre gjemmer seg.
     for (const p of hunt.monsters) if (p.id !== ME) this.fetch(figureOf(p.kind));
     if (mine.monster) {
@@ -248,7 +303,7 @@ export class BeTheMonster {
   }
 
   on_jakt() {
-    const { game, hunt, pack } = this;
+    const { game, pack, mine } = this;
     this.gate.set(false);
     this.quiet = this.roared = 0;
     for (const c of this.curtains.list) c.stay = 0;
@@ -257,14 +312,23 @@ export class BeTheMonster {
     game.sound.from('port', this.gate.mesh.position.toArray(), { level: 0.75, reach: 6 });
     if (this.beast) {
       game.shudder(0.6, 200);
-      game.say(this.told.has('jakt') ? 'Hunt!' : game.inVR ? 'Touch them!\nA to roar.' : 'Click to grab them!\nF: roar shows where they hide.', 4);
-      this.told.add('jakt');
+      game.say(this.teaches(), 5);
+      this.told.add('jakt').add(mine.kind);
     } else {
       game.sound.once('feltav');
       game.shudder(0.5, 300);
       game.say(this.told.has('skjul') ? 'Here it comes!' : 'Here it comes!\nCurtains hide you.', 3.5);
       this.told.add('skjul');
     }
+  }
+
+  // Første gang du er et nytt monster, får du vite hva det kan.
+  teaches() {
+    const { game, mine: { kind }, told } = this;
+    if (told.has(kind)) return 'Hunt!';
+    const keys = game.inVR ? ['A', 'Right stick'] : ['F', 'Z'];
+    const powers = [0, 1].map((slot) => `${keys[slot]}: ${powerOf(kind, slot)?.name ?? 'ROAR'}`).join('\n');
+    return told.has('jakt') ? powers : `${game.inVR ? 'Touch' : 'Click to grab'} them!\n${powers}`;
   }
 
   // Alle som er monster fra start, unntatt du, får en monsterkropp. Apene i spillet styres her hos den som leder, og vennene styrer sin egen.
@@ -317,7 +381,7 @@ export class BeTheMonster {
       this.marks.show(V(b.x, 1.1, b.z), `+${CATCH.points.take}`, '#ffd84a', game.head, { big: 1.1 });
     }
     if (left) game.say(`${by?.id === ME ? 'Got' : `${by?.name ?? 'It'} got`} ${b.name}!${!game.inVR && by?.id === ME && !this.toldTeam ? ' Now they hunt too.' : ''}\n${left > 1 || this.beast ? `${left} left` : hunt.apes[0]?.id === ME ? 'Only you left!' : '1 left'}`, 2.4);
-    if (by?.id === ME) this.toldTeam = true;
+    if (by?.id === ME) { this.toldTeam = true; this.climb('tatt', this.how.get(who.id), 1, b); }
   }
 
   on_ferdig({ all, safe }) {
@@ -327,6 +391,8 @@ export class BeTheMonster {
     if (!won) game.sound.once('horn'); else game.sound.once('liv');
     if (!this.beast) this.marks.show(game.head.clone().addScaledVector(game.forward, 2), `+${CATCH.points.safe}`, '#ffd84a', game.head, { big: 1.3 });
     game.say(all ? (mine.first ? 'You got them all!' : 'Everyone is caught!') : this.beast ? `Time is up!\n${safe.length} got away.` : 'You made it!', 3.2);
+    if (all && this.beast && mine.first) this.climb('alle');
+    if (!all && !this.beast) this.climb('trygg');
     if (!game.inVR) this.after = { left: 3.2, words: `You: ${mine.score} points\nNumber ${this.hunt.table.indexOf(mine) + 1} of ${this.hunt.table.length}` };
   }
 
@@ -334,6 +400,7 @@ export class BeTheMonster {
 
   on_slutt({ table }) {
     this.save();
+    if (table[0].id === ME && table[0].score > 0) this.climb('vant');
     this.goHome(() => { if (this.net.leads) this.pack.gather(); this.board.show(true); this.game.sound.once(table[0].id === ME ? 'liv' : 'ping'); });
   }
 
@@ -478,7 +545,8 @@ export class BeTheMonster {
     if (this.eager && !this.roared) { this.eager = false; this.pressUse(); } // trykket som kom litt for tidlig
     this.lunge = Math.max(0, (this.lunge ?? 0) - delta);
     if (!game.inVR) this.whisper(delta);
-    if (this.after && (this.after.left -= delta) <= 0) { game.say(this.after.words, 2.6); this.after = null; }
+    if (this.after && (this.after.left -= delta) <= 0) { game.say(this.after.words, 2.6); this.after = null; if (this.gift) this.gift.left = 2.6; }
+    this.present(delta);
     game.glimt = 60; // ingen falske skremsler her
     this.net.update(delta);
     if (!this.net.leads) { this.net.play(); this.match(); if (this.then) return; }
@@ -495,6 +563,7 @@ export class BeTheMonster {
     if (hunt.state === 'jakt') {
       for (const s of this.seekers) s.update(delta);
       if (this.beast) this.search(delta);
+      else if (this.nook && this.unseen && !game.scare) this.climb('gjemt', {}, delta);
     }
     pack.update(delta);
     this.reach();
@@ -598,12 +667,12 @@ export class BeTheMonster {
   pressUse() {
     const { game } = this;
     if (this.state !== 'jakt' || !this.beast) return;
-    if (this.roared > 0) { game.flat('klikk', 0.5); if (!game.inVR) { this.eager = this.roared < 1.5; game.say(`Roar in ${Math.ceil(this.roared)}`, 1); } return; }
+    const used = this.spend(0);
+    if (this.roared > 0) { if (!used) { game.flat('klikk', 0.5); this.eager = !game.inVR && this.roared < 1.5; } return; }
     const body = bodyOf(this.mine.kind);
     this.roared = ROAR;
     game.flat('hyl2', 0.75, body.pitch);
     game.shudder(0.9, 500);
-    game.cast?.powers.use(this.mine.kind);
     this.pack.roar(body.roar, SHOWS);
     if (!game.inVR && !this.pack.left.some((b) => b.shown > 0)) game.say('Nobody near.\nTry somewhere else.', 2);
     if (this.net.company) this.net.tell('brol', { k: this.mine.kind });
@@ -612,8 +681,71 @@ export class BeTheMonster {
   // Den andre evnen til monsteret.
   second() {
     if (this.state !== 'jakt' || !this.beast) return false;
-    this.game.cast?.powers.use(this.mine.kind, 1);
+    this.spend(1);
     return true;
+  }
+
+  // Bruker en av evnene. Det du kaster, lander litt etterpå, så vi husker hva det var.
+  spend(slot) {
+    const { game, mine: { kind } } = this;
+    const powers = game.cast?.powers;
+    const held = powers?.throws.held;
+    const before = this.using;
+    if (!held) this.using = powerOf(kind, slot); // et smell treffer med en gang
+    if (!powers?.use(kind, slot)) { this.using = before; return false; }
+    if (held) return true;
+    if (this.using.what !== 'kast' && !this.using.wings) powers.rest = Math.max(powers.rest, POWER);
+    return true;
+  }
+
+  // Hvilken evne du er midt i når du tar noen.
+  get via() {
+    const { powers } = this.game.cast ?? {};
+    return powers?.hug ? 'klem' : powers?.saw > 0 ? 'sag' : powers?.rush > 0 ? this.using?.what : undefined;
+  }
+
+  // Det evnene dine kan treffe: apene det ikke er en vegg foran. De du ikke ser, hjelper vi deg ikke å sikte på.
+  get preys() {
+    if (this.state !== 'jakt' || !this.beast || this.fresh > 0) return [];
+    const { head } = this.game;
+    return this.pack.left.filter((b) => !this.bane.wallsBetween(head.x, head.z, b.x, b.z)).map((b) => ({
+      key: b, hidden: !b.seen, at: V(b.x, 0.7 * b.size, b.z),
+      hit: () => this.strike(b),
+      hold: (x, z) => {
+        if (b.pal || !this.net.leads || this.bane.wallsBetween(b.x, b.z, x, z)) return;
+        Object.assign(b.chimp, { x, z });
+        if (!(b.pause > 0.1)) b.stop('freeze', 0.3, { fear: 1 });
+      },
+    }));
+  }
+
+  // Evnen din traff b. Er du helt inntil, har du den. Ellers blir den ør, treg eller sittende fast. Venner blir bare synlige.
+  strike(b) {
+    const { using, game, net, pack } = this;
+    const { what, thing } = using ?? {};
+    const far = Math.hypot(b.x - game.head.x, b.z - game.head.z);
+    if (['klem', 'sag'].includes(what) || (['storm', 'hopp'].includes(what) && far < CLOSE)) { this.grip(b, what); return; }
+    if (b.pal) { b.shown = SHOWS; return; }
+    const how = thing === 'nett' ? 'nett' : what;
+    if (!pack.daze(b, how)) return;
+    if (!net.leads) net.tell('evne', { i: net.wire(b.id), w: how }, net.boss);
+    const [words, colour] = AFTER[how === 'nett' ? 'webbed' : how === 'skudd' ? 'slow' : 'dizzy'];
+    this.marks.show(V(b.x, 1, b.z), words, colour, game.head, { big: 0.9 });
+    this.climb('traff', { via: what }, 1, b);
+  }
+
+  // Syren, boblene og lynet ditt. Svarer ja når de traff en ape.
+  impact(bolt, from) {
+    if (!bolt.mine) return undefined;
+    const prey = this.preys.find((o) => passes(from, bolt.at, o.at) < 0.45 + bolt.size);
+    prey?.hit();
+    return Boolean(prey);
+  }
+
+  // Du har tak i b. Vi husker hvordan, for det neste monsteret kan kreve det.
+  grip(b, via = this.via) {
+    this.how.set(b.id, { via, stuck: b.webbed > 0, cloth: Boolean(b.nook) || this.time - (b.cloth ?? -99) < HID, early: this.plan.time - this.hunt.clock < EARLY });
+    this.take(b.id, ME);
   }
 
   // På skjermen har du ingen hender. Da holder monsteret armene fram foran seg, og strekker dem når en ape er nær.
@@ -641,11 +773,13 @@ export class BeTheMonster {
     const { reach } = bodyOf(this.mine.kind);
     const ahead = (b, far) => ((b.x - head.x) * game.forward.x + (b.z - head.z) * game.forward.z) / (far * Math.hypot(game.forward.x, game.forward.z) || 1) > 0.8;
     for (const b of this.pack.left) {
+      if (b.nook) b.cloth = this.time;
+      if (game.cast?.powers.hug?.key === b) continue; // den slipper ikke unna, men klemmen skal bli ferdig
       const far = Math.hypot(b.x - head.x, b.z - head.z);
       if (far < 2.4 && b.seen) this.close = true;
       if (!game.inVR && far < GRASP && ahead(b, far) && b.seen) game.overButton = performance.now(); // prikken blir gul når et klikk når fram
       const touched = hands.some((h) => Math.hypot(h.position.x - b.x, h.position.z - b.z) < HAND && h.position.y < 1.9);
-      if ((far < reach || touched || (this.lunge > 0 && far < GRASP && ahead(b, far))) && !this.bane.wallsBetween(head.x, head.z, b.x, b.z)) this.take(b.id, ME);
+      if ((far < reach || touched || (this.lunge > 0 && far < GRASP && ahead(b, far))) && !this.bane.wallsBetween(head.x, head.z, b.x, b.z)) this.grip(b);
     }
   }
 

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { chosenApe } from '../monstre/valgt.js';
 import { Chimp, loadApes } from './ape.js';
-import { FIGURES, choose, chosen, isFree } from './figurer.js';
+import { FIGURES, choose, chosen } from './figurer.js';
 import { paint } from './formfarge.js';
 import { HATS, chooseHat, chosenHat, hatOff, open, putHat, roomPaint, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
@@ -35,7 +35,7 @@ const HAT_NAMES = { party: 'Party', propeller: 'Propeller', cowboy: 'Cowboy', co
 
 // Radene på tavla, seks i hver spalte. Bare det du har låst opp eller kjøpt, er med.
 const ROWS = [
-  { title: 'APE', key: 'ape', list: () => FIGURES.filter((f) => f.side === 'good' && isFree(f.id)), now: () => chosenApe(), set: (id, game) => choose(game, id) },
+  { title: 'APE', key: 'ape', list: () => FIGURES.filter((f) => f.side === 'good' && !f.pal), now: () => chosenApe(), set: (id, game) => choose(game, id) },
   style('fur', 'COLOR'), style('mark', 'PATTERN'), style('paint', 'FACE PAINT'), style('head', 'HEAD'), style('role', 'ROLE'),
   { title: 'HAT', key: 'hat', list: () => [{ id: null, name: 'None' }, ...HATS.filter(open).map((h) => ({ id: h.kind, name: HAT_NAMES[h.kind] ?? h.kind }))], now: chosenHat, set: chooseHat },
   good('suit', 'SUIT'), good('face', 'FACE'), good('hands', 'HANDS'), good('buddy', 'BUDDY'), good('trail', 'TRAIL'),
