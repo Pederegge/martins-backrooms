@@ -7,7 +7,7 @@ export const EYE = 'Øye'; // materialet på øynene. Bildet på det er bare iri
 const DEPTH = 0.13;         // hvor dypt inne i øyet irisen ligger
 const [SMALL, OPENS] = [0.5, 1.25]; // hvor mye irisen krymper av redsel, og hvor høy munnen er når den er helt åpen, i halve munnbredder
 // Fargen på øyelokkene. De som er mørke i ansiktet, har mørke lokk.
-const LIDS = { gibbon: [0.105, 0.070, 0.085], orang: [0.50, 0.23, 0.16], brole: [0.20, 0.10, 0.10], tamarin: [0.11, 0.075, 0.105], mandrill: [0.15, 0.10, 0.09] };
+const LIDS = { bo: [0.40, 0.275, 0.29], gibbon: [0.105, 0.070, 0.085], orang: [0.50, 0.23, 0.16], brole: [0.20, 0.10, 0.10], tamarin: [0.11, 0.075, 0.105], mandrill: [0.15, 0.10, 0.09] };
 export const lidOf = (name) => new THREE.Vector3(...(LIDS[name] ?? [0.86, 0.60, 0.46]));
 
 // Øyet er en blank kuppel med irisen innenfor. Glansen er festet i forhold til den som ser, så øynene alltid har liv.
@@ -55,32 +55,54 @@ export function livingEye(shader) {
 }
 
 // Munnen til apene: [høyde midt på, halve bredden, hvor mye hjørnene er løftet, om den kan åpnes], målt på figuren i meter.
-const MOUTHS = { blaa: [0.653, 0.032, 0.010, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, 0], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.653, 0.032, 0.010, 1], pip: [0.6347, 0.036, 0.009, 1], bo: [0.6417, 0.062, 0.018, 0],
+const MOUTHS = { blaa: [0.653, 0.051, 0.026, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, 0], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.653, 0.046, 0.021, 1], pip: [0.6347, 0.054, 0.020, 1], bo: [0.6417, 0.062, 0.018, 0],
   gibbon: [0.656, 0.040, 0.014, 0], orang: [0.6443, 0.060, 0.018, 1], brole: [0.6787, 0.056, 0.015, 0], tamarin: [0.6409, 0.026, 0.007, 1], mandrill: [0.6266, 0.047, 0.017, 1], saki: [0.6473, 0.041, 0.014, 1] };
 export const FACE = 'Pels Hodet'; // materialet på hodet til apene
 export const mouthOf = (name) => new THREE.Vector4(...(MOUTHS[name] ?? MOUTHS.blaa));
 
+// Holdningen som er malt i ansiktet: hvor mye høyere smilet går på den ene siden [jevnt, ytterst], og hvor mye det ene brynet er løftet og begge heller innover.
+// Når den er redd eller trist, trekkes alt dette tilbake, så den ikke flirer i de alvorlige scenene.
+const LEANS = { blaa: [0.009, 0.027, 0.014, 0.012], bo: [0.022, 0.033, 0.020, 0.024], kiki: [0.009, 0.025, 0.028, 0.014], pip: [0.0115, 0.030, 0.022, 0.014] };
+export const leanOf = (name) => new THREE.Vector4(...(LEANS[name] ?? [0, 0, 0, 0]));
+// Slik ser den ut når ingenting spesielt skjer: hvor langt lokkene er nede, et lite smil, og et modig drag over øynene.
+const RESTS = { blaa: [0.08, 0.16, -0.08], bo: [0.66, 0, 0], kiki: [0.16, 0.26, -0.08], pip: [0.16, 0.12, -0.12] };
+
+// Gir en figur ansiktet til apen den er.
+export function faceOf(figure, name) {
+  const { uMouth, uLid, uLean } = figure.uniforms;
+  uMouth.value = mouthOf(name);
+  uLid.value = lidOf(name);
+  uLean.value = leanOf(name);
+  figure.rests = RESTS[name] ?? null;
+}
+
 // Munnen åpner seg under streken som er malt der, og hjørnene kan henge.
 export function livingMouth(shader) {
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nuniform vec4 uMood;\nuniform vec4 uMouth;')
+    .replace('#include <common>', '#include <common>\nuniform vec4 uMood;\nuniform vec4 uMouth;\nuniform vec4 uLean;')
     .replace('if (vCut > 0.5)', `if (position.z > 0.08 && head > 0.5) {
         float side = position.x / uMouth.y, off = position.y - uMouth.x;
         float droop = max(uMood.z, 0.0) * uMouth.z * (0.9 - 2.3 * min(side * side, 1.0)) + 0.35 * uMood.x * uMouth.z * min(side * side, 1.0);
         transformed.y += droop * exp(-off * off * 900.0) * (1.0 - smoothstep(1.0, 1.9, abs(side)));
+        // Det skjeve smilet og det løftede brynet hører til når den har det bra.
+        float grave = min(1.0, uMood.y + max(uMood.z, 0.0)), near_ = clamp(side, -1.0, 1.0), smirk = uLean.x * near_ + uLean.y * max(near_, 0.0) * near_;
+        float from = position.y - uMouth.x - uMouth.z * near_ * near_ - smirk;
+        transformed.y -= grave * smirk * exp(-from * from * (from < 0.0 ? 1100.0 : 420.0)) * (1.0 - smoothstep(1.0, 2.2, abs(side))) * (1.0 - smoothstep(0.045, 0.085, position.y - uMouth.x));
         // Brynene: innerst opp når den er trist, innerst ned når den er modig, og begge opp når den er redd.
         float far = (abs(position.x) - 0.095) / 0.045, up = position.y - 0.862;
         transformed.y += (0.011 * uMood.y - 0.013 * uMood.z * clamp(far, -1.2, 1.2)) * exp(-up * up * 1100.0) * exp(-far * far * far * far * 0.35);
+        float cocked = uLean.z * step(position.x, 0.0), over = up - cocked;
+        transformed.y -= grave * (cocked + uLean.w * clamp(far, -1.2, 1.2)) * exp(-over * over * 300.0) * exp(-far * far * far * far * 0.35);
       }
       if (vCut > 0.5)`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform vec4 uMood;\nuniform vec4 uMouth;\nuniform float uWrong;')
+    .replace('#include <common>', '#include <common>\nuniform vec4 uMood;\nuniform vec4 uMouth;\nuniform vec4 uLean;\nuniform float uWrong;')
     .replace('#include <map_fragment>', `#include <map_fragment>
       if (uMood.w * uMouth.w * (1.0 - uWrong) > 0.02 && vSpot.z > 0.08) {
         float side = vSpot.x / uMouth.y;
         float wide = mix(0.92, 0.62, uMood.y); // redd: en liten, rund munn
         float round = sqrt(max(0.0, 1.0 - (side * side) / (wide * wide)));
-        float line = uMouth.x + uMouth.z * side * side;
+        float line = uMouth.x + uMouth.z * side * side + (1.0 - min(1.0, uMood.y + max(uMood.z, 0.0))) * (uLean.x * side + uLean.y * max(side, 0.0) * side);
         float deep = uMood.w * uMouth.y * ${OPENS.toFixed(2)} * round;
         float down = line + 0.10 * uMouth.y * round - vSpot.y;
         float edge = fwidth(vSpot.y) + 0.0002;
@@ -122,6 +144,17 @@ export const MOODS = {
   scared: [0, 0.9, 0.35, 0.4], horror: [0, 1, 0.7, 0.95], sad: [0, 0, 1, 0], brave: [0, 0, -0.8, 0.45], grin: [0.3, 1, -1, 1], // en kopi som har sluttet å late som
 };
 
+// Når den er i en av disse, har den sitt eget, faste uttrykk oppå.
+const EASY = new Set(['calm', 'happy', 'laugh', 'busy']);
+const leaned = [0, 0, 0, 0];
+function leaning(mood, [, smile, bold]) {
+  leaned[0] = Math.min(1, mood[0] + smile);
+  leaned[1] = mood[1];
+  leaned[2] = mood[2] + bold;
+  leaned[3] = mood[3];
+  return leaned;
+}
+
 const [v, w] = [new THREE.Vector3(), new THREE.Vector3()];
 const q = new THREE.Quaternion();
 const Z = new THREE.Vector3(0, 0, 1);
@@ -131,6 +164,7 @@ export class Alive {
     this.figure = figure;
     this.wait = between(1.5, 3.5);
     this.shut = 0;
+    this.heavy = 0;
     this.glance = new THREE.Vector2();
     this.gaze = new THREE.Vector2();
     this.hold = 0;
@@ -149,7 +183,9 @@ export class Alive {
   update(delta, { eye = null } = {}) {
     const { figure, gaze } = this;
     // Ansiktet glir fra det ene til det andre. Redsel kommer fort, og resten litt roligere.
-    const aim = MOODS[this.mood] ?? MOODS.calm;
+    const { rests } = figure;
+    const relaxed = rests && EASY.has(this.mood);
+    const aim = relaxed ? leaning(MOODS[this.mood], rests) : MOODS[this.mood] ?? MOODS.calm;
     const now = figure.uniforms.uMood.value;
     this.talk -= delta;
     const open = this.talk > 0 ? Math.max(aim[3], 0.55 + 0.35 * Math.sin(this.talk * 23)) : aim[3];
@@ -165,6 +201,9 @@ export class Alive {
     const t = this.shut;
     figure.uniforms.uBlink.value = t < 0.07 ? t / 0.07 : t < 0.11 ? 1 : Math.max(0, 1 - (t - 0.11) / 0.13);
     if (t > 0.24) this.shut = 0;
+    // Halvt lukkede øyne til vanlig. De åpner seg med en gang den blir redd, og smiler den, er det smilet som lukker dem.
+    this.heavy += ((relaxed ? rests[0] * (1 - 0.6 * now.x) : 0) - this.heavy) * quick;
+    figure.uniforms.uBlink.value = Math.max(figure.uniforms.uBlink.value, this.heavy);
     // Blikket holder seg på deg, med små, raske hopp.
     this.hold -= delta;
     if (this.hold < 0) {

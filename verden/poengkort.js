@@ -39,7 +39,7 @@ export class YourBoard {
     }), 0.09, false);
     const faces = new Image();
     faces.onload = () => { this.faces = faces; this.drawn = ''; };
-    faces.src = new URL('../monstre/figurer/aper.webp', import.meta.url).href;
+    faces.src = new URL('../monstre/figurer/aper-2.webp', import.meta.url).href;
   }
 
   update(delta) {

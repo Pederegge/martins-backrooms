@@ -1,9 +1,11 @@
 // Spillerens egen kropp. Den følger hodet, og armene følger kontrollerne i VR.
 import * as THREE from 'three';
 import { Figure } from './figur.js';
-import { Alive } from './liv.js';
+import { mark } from './kjennetegn.js';
+import { Alive, faceOf } from './liv.js';
 import { grow } from './pels.js';
 import { Strokes } from './svommetak.js';
+import { chosenApe } from './valgt.js';
 
 const HIDDEN = 'Hodet';       // delen man ellers ville sett innsiden av
 const LONGEST = 2.3;          // så mye kan armene strekke seg for å nå fram til kontrolleren
@@ -151,10 +153,14 @@ export function thinned(geometry, { bones, boneInverses }, { arm, hand = Infinit
 
 export class PlayerBody {
   // guest er en venn som er med over nett. Da synes hodet, og delene er sydd sammen så den er lett å tegne.
-  constructor(file, light, { guest = false, legs = false } = {}) {
+  // ape er hvem kroppen er. Uten er det den du har valgt.
+  constructor(file, light, { guest = false, legs = false, ape = chosenApe() } = {}) {
     const without = legs ? 'Stubb' : 'Bein';
     this.figure = new Figure(file, light, { own: true, whole: guest && ((name) => !name.startsWith(without)) });
     this.figure.uniforms.uFur.value = 1;
+    this.ape = ape;
+    faceOf(this.figure, ape);
+    mark(this.figure, ape, legs);
     grow(this.figure);
     this.alive = new Alive(this.figure); // ansiktet ser du bare i speil
     this.root = this.figure.root;
@@ -238,6 +244,7 @@ export class PlayerBody {
   get legs() { return this.whole; }
   set legs(on) {
     this.whole = on;
+    mark(this.figure, this.ape, on);
     for (const m of this.figure.meshes) {
       if (m.name.startsWith('Bein')) m.visible = on;
       if (m.name.startsWith('Stubber')) m.visible = !on;

@@ -1,4 +1,4 @@
-// Lager bilder/gjengen-1.webp: de fire apene hver for seg, til bildet i lobbyen (se bildet.js). Rekkefølgen er Bo, Kiki, Pip og deg.
+// Lager bilder/gjengen-2.webp: de fire apene hver for seg, til bildet i lobbyen (se bildet.js). Rekkefølgen er Bo, Kiki, Pip og deg.
 // node verden/verktoy/gjengen.cjs   (trenger playwright)
 const fs = require('fs'), path = require('path');
 const { open, ROOT } = require('../../sperre/lib.cjs');
@@ -51,7 +51,7 @@ const { open, ROOT } = require('../../sperre/lib.cjs');
     shared.uFog.value = fog;
     return sheet.toDataURL('image/webp', 0.88);
   });
-  const out = path.join(ROOT, 'verden/bilder/gjengen-1.webp');
+  const out = path.join(ROOT, 'verden/bilder/gjengen-2.webp');
   fs.writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
   console.log(Math.round(fs.statSync(out).size / 1024), 'kB', s.errors.slice(0, 2));
   await s.close();
