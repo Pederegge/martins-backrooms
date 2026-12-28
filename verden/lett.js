@@ -58,7 +58,7 @@ export const REACH = { 'martins-kart': { apart: 9, zones: [[8, 15], [28, 52], [5
 // walk, chase, sight, stamina og sniff er for apene som er monstre. patience er sekunder før de lukter deg bak et forheng, nose hvor ofte de velger stedet ditt, og every hvor mange andre steder de tar først.
 export const CATCH = {
   get rounds() { return pick('monsteret', 'rounds'); }, apes: 5, most_bodies: 2,
-  pick: { first: 30, next: 18, all: 1.5 }, head: 12, after: 4, show: 25, // sekunder til å velge, til å gjemme seg, før neste runde, og med vinneren på skjermen
+  pick: { first: 3, next: 18, all: 1.5 }, head: 12, after: 4, show: 25, // sekunder til å velge (den første runden er valget gjort ved portalen), til å gjemme seg, før neste runde, og med vinneren på skjermen
   points: { take: 15, all: 20, safe: 15, second: 0.5 },                  // for hver du tar, for å ta alle, for å klare hele runden, og for hvert sekund du ikke er tatt
   plans: [
     { monsters: 1, time: 110, run: 1.75, walk: 1, chase: 1.45, sight: 5.5, stamina: 5, sniff: 3, patience: 36, nose: 1, every: 3, grace: 7, open: 0.4 },

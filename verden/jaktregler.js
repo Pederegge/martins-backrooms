@@ -95,6 +95,9 @@ export class Hunt {
     return true;
   }
 
+  // En venn som kom etter at valget var over, får det som ble valgt ved portalen.
+  late(id, kind) { const p = this.players.get(id); if (this.state === 'gjemmer' && this.round === 1 && p && !p.monster) p.kind = kind; }
+
   // Den som ikke rakk å velge, får det den hadde sist, eller et tilfeldig av dem i kinds.
   settle(kinds) {
     for (const p of this.all) p.kind ??= kinds[Math.floor(this.random() * kinds.length)];

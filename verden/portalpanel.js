@@ -3,7 +3,8 @@
 // På skjerm ser du på det og klikker. Enter er PLAY, og tallene 1 til 5 bytter i hver sin linje.
 import * as THREE from 'three';
 import { keysOf, choose as chooseGround, chosen as chosenGround, goalOf, nameOf as groundName } from './duellbaner.js';
-import { choicesFor, choose, chosen, onChange, paint } from './figurer.js';
+import { beasts, choicesFor, chosenBeast, choose, chosen, giftOf, onChange, paint, wishFor } from './figurer.js';
+import { nameOf } from './slagene.js';
 import { NAMES, askAll, crew } from './flokk.js';
 import { canvasTexture } from './kosmos.js';
 import { wasHome } from './lagret.js';
@@ -107,6 +108,11 @@ export class GatePanel {
     if (figures.length > 1) {
       const now = () => figures.find((f) => f.id === (this.who ?? chosen())) ?? figures[0];
       rows.push({ name: 'PLAY AS', face: () => now().id, value: () => now().name, about: () => now().gift, step: (by) => { this.who = cycle(figures, now(), by).id; } });
+    }
+    if (key === 'monsteret') {
+      const list = beasts().map((f) => f.id);
+      const now = () => (list.includes(chosenBeast()) ? chosenBeast() : list[0]);
+      rows.push({ name: 'MONSTER', face: now, value: () => nameOf(now()).toUpperCase(), about: () => giftOf(now()), step: (by) => wishFor(cycle(list, now(), by)) });
     }
     // Vennene dine fra historien. Uten dem er det de tilfeldige apene som er med.
     if (wasHome() && key !== 'overlev') { // der er det ingen andre aper å bytte ut

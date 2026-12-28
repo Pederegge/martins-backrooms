@@ -153,9 +153,10 @@ export class Throwers extends Squad {
   update(delta) {
     super.update(delta);
     const { range, game } = this;
-    if ((this.next -= delta) <= 0 && ['klar', 'slutt'].includes(range.state) && this.waiting?.length) {
+    if ((this.next -= delta) <= 0 && ['klar', 'teller', 'slutt'].includes(range.state) && this.waiting?.length) {
       this.next = between(0.5, 1.1);
       this.admit();
+      if (range.state === 'teller') this.begin(); // den er med fra start
     }
     for (const b of [...this.bots]) {
       if ((b.cheerful = (b.cheerful ?? 0) - delta) < 0) b.feeling = null;
