@@ -24,10 +24,10 @@
     "navn": "Apestemmen",
     "kilde": "Schel, Townsend, Machanda, Zuberbühler og Slocombe (2013), PLoS ONE, Audio S2 og S3",
     "lisens": "CC BY 4.0",
-    "bevis": "doi.org/10.1371/journal.pone.0076674, verden/verktoy/sjimpanse.py",
+    "bevis": "doi.org/10.1371/journal.pone.0076674, verden/verktoy/sjimpanse.py. loype-laat.mp3 er en egen låt med de samme ropene, instrumentene er CC0 (VCSL, VSCO 2 CE, Karoryfer, Virtuosity Drums)",
     "credits": ["Slocombe", "PLoS ONE", "CC BY 4.0"],
     "filer": {
-      "verden/lyd": "apeop-bo.mp3 apeop-kiki.mp3 apeop-pip.mp3 sjimp-glad.mp3 sjimp-klynk.mp3 sjimp-klynk2.mp3 sjimp-rop.mp3 sjimp-skrik.mp3 sjimp-skrik2.mp3 sjimp-vaakne.mp3"
+      "verden/lyd": "loype-laat.mp3 apeop-bo.mp3 apeop-kiki.mp3 apeop-pip.mp3 sjimp-glad.mp3 sjimp-klynk.mp3 sjimp-klynk2.mp3 sjimp-rop.mp3 sjimp-skrik.mp3 sjimp-skrik2.mp3 sjimp-vaakne.mp3"
     }
   },
   {
