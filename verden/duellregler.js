@@ -14,6 +14,7 @@ export class Match {
   constructor({ spots, on, law = D, random = Math.random }) {
     Object.assign(this, { on, law, random, players: new Map(), state: 'klar', time: law.time, wait: 0, clock: 0, gold: null });
     this.spots = spots.map((s, id) => ({ ...s, id, away: 0, big: s.kind === law.big?.kind }));
+    this.lay();
   }
 
   // --- Spillerne ---
@@ -52,7 +53,29 @@ export class Match {
   start() {
     Object.assign(this, { state: 'teller', wait: 3.2, said: 4, time: this.law.time, clock: 0, gold: null, first: false, won: false, next: this.law.gold?.first });
     for (const p of this.players.values()) { Object.assign(p, NOBODY, { nemesis: null, by: {} }); this.ready(p); }
-    for (const s of this.spots) s.away = s.big ? this.law.big.first : this.law.late[s.kind] ?? 0;
+    this.lay();
+  }
+
+  // Det som ligger på banen når runden begynner. Resten av plassene er tomme.
+  lay() {
+    for (const s of this.spots) s.away = s.big ? this.law.big.first : this.law.late[s.kind] ?? (this.law.lies.some(([kinds]) => kinds.includes(s.kind)) ? Infinity : 0);
+    this.refill(true);
+  }
+
+  // Er det for få ute av et slag, er en ny på vei til en av de tomme plassene, helst langt fra de andre. Er for mange på vei, blir de borte igjen.
+  refill(now = false) {
+    for (const [kinds, most] of this.law.lies) {
+      const mine = this.spots.filter((s) => kinds.includes(s.kind) && !s.big);
+      const [out, empty] = [mine.filter((s) => s.away < Infinity).sort((a, b) => a.away - b.away), mine.filter((s) => s.away === Infinity)];
+      while (out.length > most && out.at(-1).away > 0) out.pop().away = Infinity;
+      while (out.length < most && empty.length) {
+        const worth = (s) => Math.min(12, ...out.map((o) => Math.hypot(o.x - s.x, o.z - s.z))) + 6 * this.random() - (s === this.taken ? 20 : 0);
+        const next = empty.map((s) => [worth(s), s]).sort((a, b) => b[0] - a[0])[0][1];
+        empty.splice(empty.indexOf(next), 1);
+        next.away = now ? 0 : this.law.again[next.kind];
+        out.push(next);
+      }
+    }
   }
 
   update(delta) {
@@ -84,6 +107,7 @@ export class Match {
       if (s.big && left > this.law.big.horn && s.away <= this.law.big.horn) this.on('snart', { spot: s });
       if (s.away <= 0) this.on('ligger', { spot: s });
     }
+    this.refill();
     if (this.law.gold) this.golden(delta);
     if (this.time <= 0 || this.won) this.finish();
   }
@@ -175,7 +199,8 @@ export class Match {
   take(id, spot) {
     const p = this.get(id);
     if (this.state !== 'runde' || !this.up(id) || spot.away > 0 || !this.wants(id, spot.kind)) return false;
-    spot.away = spot.big ? this.due() : this.law.again[spot.kind];
+    this.taken = spot;
+    spot.away = spot.big ? this.due() : this.law.lies.some(([kinds]) => kinds.includes(spot.kind)) ? Infinity : this.law.again[spot.kind];
     this.on('tok', { who: p, spot, ...this.gain(p, spot) });
     return true;
   }

@@ -16,6 +16,7 @@ export const BEAM = [0.42, 0.86, 0.88];     // fargen på strålen
 // Tidene i filmen, i sekunder etter at bildet ble svart.
 const [SEEN, NEAR, HOLDS, SWIMS, ENDS] = [2.5, 9, 18, 21, 27];
 const smooth = THREE.MathUtils.smoothstep;
+const memory = (who) => (who === 'bo' ? 'apeop-bo' : laughFile(who)); // den dype latteren til Bo blir skummel langt borte i mørket, så der roper han
 // Vennemelodien, to klapp og et svar, med ett svar for hver av dem. Til slutt kommer hele.
 const answer = (clap, reply, last) => [[clap, 0, 0.75], [clap, 0.42, 0.8], [reply, 1], [last, 1.9, 0.6]];
 const TUNES = { kiki: answer(-5, 3, 2), pip: answer(-5, 2, -2), bo: answer(-4, 5, 3) };
@@ -36,7 +37,7 @@ export class DeepSea {
     this.group = new THREE.Group();
     group.add(this.group);
     this.audio = new FilmSound(game.sound);
-    for (const name of ['kiki', 'pip', 'bo']) game.sound?.prepare?.(laughFile(name));
+    for (const name of ['kiki', 'pip', 'bo']) game.sound?.prepare?.(memory(name));
     this.at = 0;
     const down = LIGHT.clone().negate().normalize();
     const uniforms = this.uniforms = { uBeam: { value: 0 }, uGlow: { value: 0 }, uRise: { value: 0 }, uLight: { value: LIGHT.clone() }, uDown: { value: down } };
@@ -170,9 +171,9 @@ export class DeepSea {
     audio.update(delta, { drone, rise: up, pulse: t > SWIMS ? 1.1 + 2.2 * up : 0 });
   }
 
-  // Når en av tingene til vennene kommer fram: en latter langt borte, og tre toner. who er 'kiki', 'pip' eller 'bo'.
+  // Når en av tingene til vennene kommer fram: en latter eller et rop langt borte, og tre toner. who er 'kiki', 'pip' eller 'bo'.
   recall(who) {
-    this.audio.far(laughFile(who), 0.55);
+    this.audio.far(memory(who), 0.55);
     this.audio.bells(TUNES[who], 0.8);
   }
 

@@ -22,7 +22,7 @@ export class Paths {
     const doors = bane.things.filter((t) => t.type === 'portal');
     for (let i = 0; i < FLAT; i++) {
       const [x, z] = [i % WIDE + 0.5, Math.floor(i / WIDE) + 0.5];
-      if (!bane.isInside(x, z) || this.fires.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL))) || doors.some((t) => Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) < 1)) continue;
+      if (!bane.isInside(x, z) || bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) > 1 || this.fires.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL))) || doors.some((t) => Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) < 1)) continue;
       const low = bane.lofts.solid(x, z);
       const high = bane.lofts.at(x, z)?.high;
       const levels = high === undefined ? [low] : high - low < HIGH ? [Math.max(high, low)] : [low, high];

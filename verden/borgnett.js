@@ -63,6 +63,8 @@ export class CastleNet extends Fellowship {
     const { chapter } = this;
     const { horde, defence } = chapter;
     if (d.a === 'tau' && defence.logs[d.n]) { defence.pull(defence.logs[d.n], false); return; }
+    if (d.a === 'banket' && defence.slots[d.n]) { defence.helped(d.n); return; }
+    if (d.a === 'tent' && defence.slots[d.n]?.kind === 'honey') { defence.ignite(defence.slots[d.n]); return; }
     if (d.a === 'kort' && SHARED.includes(d.k)) { chapter.shares(d.k, pal.name); this.stated = 0; return; }
     if (this.leads) {
       const foe = horde.foes[d.i];
@@ -70,8 +72,8 @@ export class CastleNet extends Fellowship {
         if (d.f) foe.burning = Math.max(foe.burning, number(d.f, 0, 15));
         foe.hurt(number(d.m, 0, HARDEST), new THREE.Vector3(d.x, 0, d.z), number(d.h, 0, 3));
       }
-      if (d.a === 'kjop' && defence.slots[d.n]) { const s = defence.slots[d.n]; const card = defence.cards(s).find((c) => (s.kind ? c.art === 'up' : c.key === d.k)); if (card?.can) defence.buy(s, card); this.stated = 0; }
-      if (d.a === 'nede') chapter.bitten(number(d.m, 0, 20));
+      if (d.a === 'kjop' && defence.slots[d.n]) { const s = defence.slots[d.n]; const card = defence.cards(s).find((c) => c.key === d.k); if (card?.can) defence.buy(s, card); this.stated = 0; }
+      if (d.a === 'verk') { chapter.bananas = Math.max(0, chapter.bananas - number(d.p, 0, 200)); this.stated = 0; }
       if (d.a === 'na') chapter.rush();
       return;
     }
@@ -79,6 +81,7 @@ export class CastleNet extends Fellowship {
     if (d.a === 'stand') this.stands(d);
     if (d.a === 'er' && Array.isArray(d.l) && !chapter.over) horde.mirror(d.l.slice(0, 8));
     if (d.a === 'falt') this.fell(d);
+    if (d.a === 'vekk') chapter.fled(number(d.n, 0, 3));
     if (d.a === 'slatt') chapter.wounded(horde.foes[d.i] ?? null);
     if (d.a === 'stein' && fine(...d.p, ...d.s)) horde.pebble(new THREE.Vector3(...d.p), new THREE.Vector3(...d.s));
     if (d.a === 'tapt' && !chapter.over) { chapter.waves = number(d.w, 0, 999); chapter.lost(); }
@@ -104,6 +107,7 @@ export class CastleNet extends Fellowship {
       chapter.waves = waves;
     }
     if (d.s === 'bølge' && (chapter.state !== 'bølge' || chapter.waves !== waves)) { chapter.waves = waves; chapter.open(waves + 1, typeof d.f === 'string' ? d.f : null); }
+    if (d.s === 'pause' && chapter.state === 'pause') chapter.heed(['se', 'tyv', 'bygg', 'bue'].includes(d.e) ? d.e : null);
     if (d.s === 'pause' && chapter.state === 'bølge') { chapter.waves = waves - 1; chapter.survived(); }
     Object.assign(chapter, { waves, health: number(d.h, 0, 100), bananas: number(d.b, 0, 1e5), left: number(d.v, 0, 999), played: number(d.t, 0, 1e5) });
     if (chapter.health < (this.health ?? 0)) chapter.nibbled();
@@ -148,8 +152,8 @@ export class CastleNet extends Fellowship {
     const { horde, defence } = chapter;
     if (chapter.over || chapter.after) return;
     this.tell('stand', {
-      g: this.run, s: chapter.state, w: chapter.waves, h: short(chapter.health), b: chapter.bananas, v: short(chapter.left), t: short(chapter.played), n: horde.felled, r: horde.left, f: chapter.fresh ?? null,
-      q: horde.queue, l: horde.lanes, p: defence.slots.map((s) => [s.kind, s.level, short(s.health)]),
+      g: this.run, s: chapter.state, w: chapter.waves, h: short(chapter.health), b: chapter.bananas, v: short(chapter.left), t: short(chapter.played), n: horde.felled, r: horde.left, f: chapter.fresh ?? null, e: chapter.lesson,
+      q: horde.queue, l: horde.lanes, p: defence.slots.filter((s) => !s.bench).map((s) => [s.kind, s.level, short(s.health), s.end]),
     });
   }
 }

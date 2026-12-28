@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { LIFTS, SLIDES, SWING, WHEEL, along } from './lekekart.js';
 import { PLANK } from './villferd.js';
+import { play } from './oppgaver.js';
 
 const EYES = 0.75;      // øynene over bakken når du står, og 0,62 over renna når du sitter i den
 const SEAT = 0.62;
@@ -107,6 +108,7 @@ export class Rides {
   leave(done = false) {
     const { game, on } = this;
     if (!on) return;
+    if (done) play('sklie', game.head);
     along(on.slide, on.at - 0.6, this.spot);
     along(on.slide, on.at, this.next).sub(this.spot).setY(0).normalize().multiplyScalar(on.speed * OUT[0]);
     const up = done ? OUT[1] : 4.4;

@@ -180,6 +180,9 @@ export class Handful {
     return hands;
   }
 
+  // Hendene ble flyttet, og det de holder, følger med.
+  shift(moved) { for (const t of this.list) { const by = moved[SIDE[t.at]]; if (by) t.position.add(by); } }
+
   update(on) {
     for (const root of this.made.values()) root.visible = false;
     if (!on) return;

@@ -66,6 +66,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const FALLS = 0.42;  // og så lenge bruker det på å velte
 const LIES = 1.2;    // før det begynner å synke ned i bakken
 const FAR = 30; // lenger unna enn dette ser du det ikke
+const SMALL = { Pupiller: 14, Tenner: 22 }; // og så langt ser du det minste på det
 const turn = new THREE.Quaternion();
 const axis = new THREE.Vector3();
 const face = new THREE.Quaternion();
@@ -538,7 +539,7 @@ export class Monster {
     const away = Math.hypot(x - eye.x, z - eye.z);
     const ahead = ((x - eye.x) * look.x + (y + 1 - eye.y) * look.y + (z - eye.z) * look.z) / (away || 1);
     const seen = away < 4 || (ahead > 0.2 && away < FAR);
-    for (const m of this.figure.meshes) m.visible = seen;
+    for (const m of this.figure.meshes) m.visible = seen && away < (SMALL[m.name] ?? FAR) * Math.max(1, this.kind.size);
   }
 
   // Skjoldet følger med.

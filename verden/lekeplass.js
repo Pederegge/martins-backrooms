@@ -6,6 +6,7 @@ import { passes } from '../monstre/blaster.js';
 import { roomPaint } from './hatter.js';
 import { TOYS, boing, squeak } from './leker.js';
 import { contacts } from './flater.js';
+import { SURFACE } from './vann.js';
 
 const MOST = 14;               // leker på banen. Den eldste som ingen holder, blir borte når det kommer en til
 const FALL = 8;
@@ -329,7 +330,7 @@ export class Playground {
 
   // Går det gjennom noe herfra og dit? Kanten på et høyt sted teller også.
   // Gulvet under en leke: loftet når den er oppe på det, ellers bakken.
-  under(at, r, x = at.x, z = at.z) { return this.bane.floorFor(x, z, at.y - r + 0.15); }
+  under(at, r, x = at.x, z = at.z) { return this.bane.floorFor(x, z, at.y - r + 0.15) - this.range.sunk(x, z); }
 
   stops(at, x, z, r) {
     const { bane } = this;
@@ -341,6 +342,7 @@ export class Playground {
     const { bane, game } = this;
     speed.y -= FALL * (game.arms?.pull ?? 1) * dt;
     if (t.air) speed.multiplyScalar(Math.exp(-t.air * 0.5 * dt));
+    if (this.range.sunk(at.x, at.z)) this.floats(t, dt);
     for (const axis of ['x', 'z']) {
       const go = speed[axis] * dt;
       if (!go) continue;
@@ -358,6 +360,17 @@ export class Playground {
     if (at.y < floor + r) { at.y = floor + r; this.bounce(t, n.set(0, 1, 0)); }
     const spin = t.spin.length();
     if (spin > 0.05) t.mesh.quaternion.premultiply(turn.setFromAxisAngle(n.copy(t.spin).divideScalar(spin), spin * dt));
+  }
+
+  // I vannet flyter alt. En tredjedel ligger under flaten, og vannet bremser.
+  floats(t, dt) {
+    const { at, speed, r } = t;
+    const below = (SURFACE - at.y + r) / (2 * r);
+    if (below <= 0) return;
+    speed.y += FALL * (this.game.arms?.pull ?? 1) * Math.min(2.4, below / 0.35) * dt;
+    speed.multiplyScalar(Math.exp(-2.2 * Math.min(1, below) * dt));
+    speed.y *= Math.exp(-2 * dt);
+    if (speed.length() < 0.05 && Math.abs(below - 0.35) < 0.04) { speed.set(0, 0, 0); t.spin.set(0, 0, 0); t.rest = true; this.say(t); }
   }
 
   bounce(t, normal) {

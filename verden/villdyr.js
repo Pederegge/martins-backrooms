@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { SHADE, shading } from './dagslys.js';
 import { shared } from './flater.js';
+import { play } from './oppgaver.js';
 import { DUSTY, air } from './ruinlys.js';
 import { LAGOON, PIER, ground, lagoonAt, roll, taken } from './villmark.js';
 
@@ -395,6 +396,7 @@ export class Critters {
     who.joy = 1.6;
     if (this.time - who.loved < HEART) return;
     who.loved = this.time;
+    play('klappe', at);
     this.chapter.gathering?.marks.show(at.clone().add(V(0, 0.3, 0)), '♥\uFE0E', '#ff7fa0', this.game.head);
     this.game.sound?.from('ping', at.toArray(), { level: 0.4, rate: 1.5 + 0.3 * Math.random(), reach: 2 });
     this.game.shudder?.(0.25, 90);

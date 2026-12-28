@@ -524,7 +524,8 @@ export async function buildWorld(bane, renderer, behind = false) {
   const set = await loadMaterials(renderer);
   const group = new THREE.Group();
   const light = new Light(bane);
-  const parts = new Parts(light, bane.floor.includes(SAND) || bane.floor.includes(GRASS) ? 99 : BLOCK);
+  // block: 99 slår alt sammen i store biter. Det passer der skjerming.js deler dem opp igjen, som i de trange gangene i Endless halls.
+  const parts = new Parts(light, bane.block ?? (bane.floor.includes(SAND) || bane.floor.includes(GRASS) ? 99 : BLOCK));
   // Det meste av Martins kart hentes ferdig, med møbler og lys, se gulerom.js.
   const pictures = LOOKS.map((style, i) => style && { wall: set[`wall${i}`].uniforms.uMap.value, floor: set[`floor${i}`].uniforms.uMap.value });
   const lampsHere = bane.things.filter((t) => t.type === 'lampe' && t.mode !== 'odelagt').map((t) => ({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL, rgb: LAMP_COLOURS[t.colour].rgb, group: lampGroup(t) }));

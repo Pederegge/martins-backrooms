@@ -122,7 +122,7 @@ function unpacked(packed) {
   return new THREE.BufferAttribute(out, 3);
 }
 
-const MODELS = { gulerom: 'gulerom-2', kjeller: 'kjeller' }; // døra til lobbyen er flyttet i den første, se verktoy/flyttdor.cjs
+const MODELS = { gulerom: 'gulerom-3', kjeller: 'kjeller' }; // døra til lobbyen er flyttet i den første, og stua er gjort lengre, se verktoy/flyttdor.cjs og verktoy/storrelobby.cjs
 const files = {};
 const users = {}; // så mange baner bruker bildene nå
 

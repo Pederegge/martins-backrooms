@@ -81,13 +81,16 @@ const FLIES = { ...THROWN, arrows: { how: 'pil' } };
 
 // --- Det du kaster ---
 
-// Kokosnøtten smeller når den treffer noen. Ananasen spretter og smeller når lunta er brukt opp, så alle rekker å løpe. Spydet går rett fram og blir stående.
+const DEEP = 0.58; // så langt fra brystet midten av spydet står når spissen er inne
+const RIDING = 8;  // så mange spyd kan stå i folk samtidig
+
+// Kokosnøtten smeller når den treffer noen. Ananasen spretter og smeller når lunta er brukt opp, så alle rekker å løpe. Spydet går rett fram og blir stående i den det treffer.
 export class Throws extends Throwing {
   constructor(range, mats) {
     super(range.game, range.group, { make: () => this.build(this.kind), spots: [], floor: (x, z) => range.floor(x, z), spin: 8, sound: 'kokos' });
     Object.assign(this, { range, busy: 'L', kind: 'nuts', next: {}, heard: new Map(), clock: 0, arc: new Arc(range.group) }); // pistolen er i venstre hånd
     const one = (paint) => { const pile = new Pile(); paint(pile); return pile.geometry(); };
-    this.shapes = { nuts: [nut(), mats.nut], pines: [one((p) => SHAPES.pine(p, new THREE.Matrix4())), mats.thing], spears: [one((p) => SHAPES.spear(p, new THREE.Matrix4())), mats.thing] };
+    this.shapes = { nuts: [nut(), mats.nut], pines: [one((p) => SHAPES.pine(p, new THREE.Matrix4())), mats.thing], spears: [one((p) => SHAPES.spear(p, new THREE.Matrix4())), mats.spear] };
     this.shapes.arrows = this.shapes.spears;
     // Det som ligger klart i neven i brillene, så du ser hva du har.
     this.palm = Object.fromEntries(Object.keys(THROWN).map((kind) => { const m = this.build(kind); m.visible = false; m.scale.setScalar(kind === 'spears' ? 1 : 0.8); range.group.add(m); return [kind, m]; }));
@@ -212,7 +215,8 @@ export class Throws extends Throwing {
     for (const f of [...this.flying]) {
       const { mesh, speed } = f;
       f.left -= delta;
-      if (f.stuck) { if (f.left <= 0) this.gone(f); continue; }
+      if (f.host) { this.rides(f); continue; }
+      if (f.stuck) { mesh.scale.setScalar(Math.min(1, Math.max(0.01, f.left / 0.25))); if (f.left <= 0) this.gone(f); continue; }
       if (f.fuse !== null) f.fuse -= delta;
       f.before.copy(mesh.position);
       speed.y -= 9 * delta;
@@ -227,8 +231,7 @@ export class Throws extends Throwing {
       const met = f.left < 3.85 || f.who !== 'you' ? range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, f.before, p, 0.1)) : null;
       if (f.kind === 'spears') {
         if (!met && f.left > 0) continue;
-        this.gone(f);
-        if (met && !range.blocks(met, f.before, p, 2)) range.land(met, f.who, 'spyd', f.before);
+        if (!met || range.blocks(met, f.before, p, 2) || !range.land(met, f.who, 'spyd', f.before) || !this.sticks(f, met)) this.gone(f);
         continue;
       }
       if (met && f.kind === 'pines' && !person(f.who)) { p.copy(f.before); speed.multiplyScalar(-0.25); continue; } // den til en bot spretter av folk, men din smeller
@@ -240,14 +243,45 @@ export class Throws extends Throwing {
 
   gone(f) { f.mesh.removeFromParent(); this.flying.splice(this.flying.indexOf(f), 1); }
 
-  // Spydet peker dit det flyr, og blir stående i det det treffer.
+  // Spydet blir sittende i den det traff, og følger kroppen. Ditt eget bryst får ikke noe, for det ville stått midt i synet ditt.
+  sticks(f, met) {
+    const body = met.bot?.chimp ?? met.pal?.guest?.beast ?? met.pal?.guest?.body;
+    const bone = body?.figure?.bones?.Bryst;
+    if (!bone) return false;
+    const { mesh } = f;
+    const way = V().copy(f.speed).normalize();
+    const at = bone.getWorldPosition(V());
+    const off = V().copy(f.before).sub(at).addScaledVector(way, -V().copy(f.before).sub(at).dot(way)).clampLength(0, 0.08); // litt til siden, så to spyd ikke står oppå hverandre
+    mesh.position.copy(at).add(off).addScaledVector(way, -DEEP);
+    mesh.updateMatrixWorld();
+    Object.assign(f, { stuck: true, host: { bot: met.bot, body, bone, at: bone.matrixWorld.clone().invert().multiply(mesh.matrixWorld) } });
+    const riding = this.flying.filter((o) => o.host);
+    if (riding.length > RIDING) this.gone(riding[0]);
+    return true;
+  }
+
+  // Det er borte når kroppen er det.
+  rides(f) {
+    const { bot, body, bone, at } = f.host;
+    const { mesh } = f;
+    if (bot ? bot.away && bot.shape < 0.05 : !body.root.visible || !body.root.parent) { this.gone(f); return; }
+    bone.updateWorldMatrix(true, false);
+    mesh.matrix.multiplyMatrices(bone.matrixWorld, at).decompose(mesh.position, mesh.quaternion, mesh.scale);
+    mesh.scale.setScalar(bot?.shape ?? 1);
+    mesh.visible = body.root.visible;
+  }
+
+  // Ingen har spyd i seg når en ny runde begynner.
+  pluck() { for (const f of this.flying.filter((o) => o.host)) this.gone(f); }
+
+  // Spydet peker dit det flyr. Bommer det, står det i veggen et øyeblikk og er borte.
   pierce(f) {
     const { mesh, speed, before } = f;
     mesh.quaternion.setFromUnitVectors(AHEAD, V().copy(speed).normalize());
     const p = mesh.position;
     if (!this.range.wall(before, p) && p.y > this.range.floor(p.x, p.z, before.y) + 0.04 && p.y < this.range.roof(p.x, p.z, before.y)) return;
     p.copy(before);
-    Object.assign(f, { stuck: true, left: 3 });
+    Object.assign(f, { stuck: true, left: 0.9 });
     this.game.sound.from('metall', p.toArray(), { level: 0.6, rate: 1.6, reach: 6 });
     this.game.spark(p, 8);
   }
@@ -375,8 +409,8 @@ export class Banner extends BanHammer {
 export class Arsenal {
   constructor(range, map) {
     this.range = range;
-    this.mats = { thing: lit(map, { pale: 0.9, bright: 1.7, shine: 0.35 }), nut: lit(map, { pale: 0.3, bright: 2.2 }) };
-    this.mats.nut.uniforms.uLit.value.setScalar(1.1);
+    this.mats = { thing: lit(map, { pale: 0.9, bright: 1.7, shine: 0.35 }), nut: lit(map, { pale: 0.3, bright: 2.2 }), spear: lit(map, { pale: 0.9, bright: 1.7, shine: 0.35, glow: 0.18 }) }; // spydet lyser litt selv, så du ser hvem som har et i seg
+    for (const m of ['nut', 'spear']) this.mats[m].uniforms.uLit.value.setScalar(1.1);
     Object.assign(this, { held: 'nuts', shown: null });
     this.banner = new Banner(range, this.mats.thing);
     this.rockets = new Rockets(range, this.mats.thing);

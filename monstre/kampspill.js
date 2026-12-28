@@ -14,7 +14,7 @@ import { ArenaBazooka } from './rakettror.js';
 import { BLAST, CARRY, passes } from './blaster.js';
 import { EACH } from './ammo.js';
 import { rules } from '../verden/nivaa.js';
-import { GIVES, LOADS } from './ladninger.js';
+import { GIVES, HOLDS, LOADS } from './ladninger.js';
 import { FULL, HOLY, REACH } from './ridderskjold.js';
 import { Fright } from './stemme.js';
 import { needs } from './finesse.js';
@@ -130,7 +130,7 @@ export class FightGame extends ScareGame {
     if (chapter?.pressUse) return [...(chapter.roared === undefined ? [] : [['F', 'Roar']]), ...second];
     const many = [...skills.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1;
     const power = skills.chosen ? SKILLS[skills.chosen].name : mine();
-    return [...(power ? [['F', power]] : []), ...(many ? [['G', 'Next power']] : []), ...second, ...loads];
+    return [...(power ? [['F', power]] : []), ...(skills.chosen && cast?.on && !blaster.root.visible ? [['B', mine()]] : []), ...(many ? [['G', 'Next power']] : []), ...second, ...loads];
   }
 
   pressUse() {
@@ -431,12 +431,20 @@ export class FightGame extends ScareGame {
   refill(count) { if (count === undefined) this.blaster.refill(); else this.blaster.gain(count, 40); }
 
   // Legger plasma til blasteren på bakken. count er hvor mange patroner, og load er ild, strom eller syre når det ikke er vanlig plasma.
-  dropAmmo(at, count = 1, load = null) { if (this.blaster.owned) this.ammo.drop(at, this.bane.groundAt?.(at.x, at.z) ?? 0, count, load); }
+  // Har du ikke plass til den, blir det et annet slag, eller ingenting. Ellers ligger den der uten at du kan ta den.
+  dropAmmo(at, count = 1, load = null) {
+    const { blaster } = this;
+    if (!blaster.owned) return;
+    if (load && blaster.extra[load] >= HOLDS) load = Object.keys(LOADS).find((k) => blaster.extra[k] < HOLDS) ?? null;
+    if (!load && blaster.spare >= CARRY) return;
+    this.ammo.drop(at, this.bane.groundAt?.(at.x, at.z) ?? 0, count, load);
+  }
 
   // Bytter mellom plasma, ild, strøm og syre.
   pressSwap() {
     if (this.quest?.chapter?.pressSwap?.()) return;
-    if (!this.blaster.root.visible || this.light || this.scare || this.trip) return;
+    if (this.light || this.scare || this.trip) return;
+    if (!this.blaster.root.visible) { this.cast?.roar(); return; } // er du et monster, er evnen her når A er opptatt med et kort
     if (!this.blaster.swap()) { this.flat('klikk', 0.3, 0.8); return; }
     const { loaded } = this.blaster;
     this.say?.(loaded ? LOADS[loaded].name : 'PLASMA', 1);
@@ -444,8 +452,15 @@ export class FightGame extends ScareGame {
 
   // Tar opp plasmaet du går bort til.
   gather(delta, hands) {
+    this.stuffed = Math.max(0, (this.stuffed ?? 0) - delta);
     this.ammo.update(delta, {
-      head: this.head, hands: this.inVR ? Object.values(hands) : [], room: this.blaster.spare < CARRY, solid: (...way) => this.bane.wallsBetween(...way) > 0,
+      head: this.head, hands: this.inVR ? Object.values(hands) : [], room: (load) => (load ? this.blaster.extra[load] < HOLDS : this.blaster.spare < CARRY), solid: (...way) => this.bane.wallsBetween(...way) > 0,
+      full: (load) => {
+        if (this.stuffed > 0) return;
+        this.stuffed = NAGS;
+        this.say?.(`${load ? LOADS[load].name : 'AMMO'} FULL!\nShoot some first.`, 2);
+        this.flat('klikk', 0.3, 0.7);
+      },
       take: (at, load, worth) => {
         if (load) {
           if (!this.blaster.take(load, GIVES)) return false;
@@ -1160,8 +1175,8 @@ export class FightGame extends ScareGame {
   }
 
   fight(delta, hands) {
-    const { sofa } = this.quest?.lobby ?? {};
-    sofa?.carry(delta, hands, !this.scare && !this.trip && this.quest.lobby.where() === 'lobby');
+    const { sofa, arcade } = this.quest?.lobby ?? {};
+    for (const one of [sofa, arcade]) one?.carry(delta, hands, !this.scare && !this.trip && this.quest.lobby.where() === 'lobby');
     if (this.seated) return;
     const { sword } = this;
     const dazed = this.dazed ?? 0;
