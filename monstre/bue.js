@@ -1,9 +1,8 @@
 // Jaktbuen med sprengpiler. Du holder den i venstre hånd, tar tak i strengen med høyre, drar bakover, sikter og slipper.
 // Du har noen få piler. Når den siste er skutt, kaster du buen fra deg og får sverdet og blasteren tilbake.
 import * as THREE from 'three';
-import { loadFigure } from './figur.js';
+import { elvenBow } from './alvebue.js';
 import { fistAt } from './kropp.js';
-import { MIRROR, MIRROR_UNIFORMS } from './klinge.js';
 
 export const ARROWS = 4;
 const LONGEST = 0.50;    // så langt kan strengen dras, i meter
@@ -19,95 +18,13 @@ const SNAP = 0.4;        // et kort klikk på skjermen trekker så mye før pila
 const QUICK = 0.7;       // så lenge må du holde knappen inne på skjermen for fullt trekk
 export const BANG = 2.8; // så langt ut sprengningen når
 
-const PIVOT = [0.205, -0.052]; // der lemmene er festet: opp og bak. Bakover er pluss z
-const TIP = [0.520, 0.085];    // og hjulene
-const WHEEL = 0.034;
-
 const [a, b, c, way] = Array.from({ length: 4 }, () => new THREE.Vector3());
 const [q, turned] = [new THREE.Quaternion(), new THREE.Matrix4()];
 const up = new THREE.Vector3(0, 1, 0);
 const { clamp, lerp } = THREE.MathUtils;
 
-const steel = (map) => new THREE.ShaderMaterial({
-  uniforms: { ...MIRROR_UNIFORMS, uMap: { value: map } },
-  vertexShader: 'varying vec2 vUv; varying vec3 vN, vWorld; void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-  fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying vec3 vN, vWorld; ${MIRROR}
-    void main() {
-      vec3 n = normalize(vN), view = normalize(cameraPosition - vWorld), tint = texture2D(uMap, vUv).rgb;
-      vec3 c = tint * room(reflect(-view, n)) * 1.7 + tint * (0.42 + 0.26 * n.y);
-      gl_FragColor = vec4(c, 1.0);
-      #include <colorspace_fragment>
-    }`,
-});
-
-// Buen, bygget i Blender (verktoy/lag_bue.py). Den skyter mot minus z, og hånden er i origo.
-export function bowMesh() {
-  const root = new THREE.Group();
-  const glow = new THREE.MeshBasicMaterial({ color: 0xff5a14 });
-  const thread = new THREE.MeshBasicMaterial({ color: 0x16150f });
-  const line = () => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 5), thread); root.add(m); return m; };
-  const strings = [line(), line(), line()];
-  const limbs = [1, -1].map((m) => { const g = new THREE.Group(); g.position.set(0, m * PIVOT[0], PIVOT[1]); root.add(g); return { g, m, wheel: new THREE.Group(), tip: new THREE.Vector3() }; });
-  const model = { root, glow, arrow: null, quiver: [], drawn: 0 };
-  model.ready = loadFigure('./figurer/bue.glb').then((file) => {
-    let look = null;
-    const parts = {};
-    file.scene.updateMatrixWorld(true);
-    file.scene.traverse((o) => {
-      if (!o.isMesh) return;
-      if (o.name !== 'Plasma') look ??= steel(o.material.map);
-      parts[o.name] = o.geometry.clone().applyMatrix4(o.matrixWorld);
-    });
-    root.add(new THREE.Mesh(parts.Bue, look));
-    for (const { g, m, wheel } of limbs) {
-      const side = m > 0 ? 'O' : 'U';
-      g.add(new THREE.Mesh(parts[`Lem${side}`].translate(0, -m * PIVOT[0], -PIVOT[1]), look), wheel);
-      wheel.position.set(0, m * (TIP[0] - PIVOT[0]), TIP[1] - PIVOT[1]);
-      wheel.add(new THREE.Mesh(parts[`Hjul${side}`].translate(0, -m * TIP[0], -TIP[1]), look));
-    }
-    parts.Pil.translate(-0.5, 0, 0);
-    parts.Plasma.translate(-0.5, 0, 0);
-    model.arrow = () => { const g = new THREE.Group(); g.add(new THREE.Mesh(parts.Pil, look), new THREE.Mesh(parts.Plasma, glow)); for (const o of g.children) o.frustumCulled = false; return g; };
-    model.nocked = model.arrow();
-    root.add(model.nocked);
-    // Resten av pilene står på siden av buen, så du ser hvor mange du har igjen.
-    for (let i = 0; i < ARROWS - 1; i++) {
-      const spare = model.arrow();
-      spare.position.set(0.088, -0.30, -0.008 - 0.030 * i);
-      spare.rotation.x = Math.PI / 2;
-      root.add(spare);
-      model.quiver.push(spare);
-    }
-    for (const o of root.children) o.frustumCulled = false;
-    model.pose(0, true, ARROWS);
-  }).catch(console.error);
-
-  const string = (mesh, from, to) => {
-    mesh.position.copy(from).add(to).multiplyScalar(0.5);
-    a.subVectors(to, from);
-    mesh.scale.y = a.length();
-    mesh.quaternion.setFromUnitVectors(up, a.normalize());
-  };
-  // drawn er hvor langt strengen er dratt, fra 0 til 1. on sier om det ligger en pil på den, og left hvor mange du har i alt.
-  model.pose = (drawn, on, left, shiver = 0) => {
-    model.drawn = drawn;
-    const bent = 0.34 * drawn;
-    for (const { g, m, wheel, tip } of limbs) {
-      g.rotation.x = m * bent;
-      wheel.rotation.x = m * 2.4 * drawn;
-      const [y, z] = [TIP[0] - PIVOT[0], TIP[1] - PIVOT[1]];
-      tip.set(0, m * (PIVOT[0] + y * Math.cos(bent) - z * Math.sin(bent)), PIVOT[1] + y * Math.sin(bent) + z * Math.cos(bent));
-    }
-    const nock = b.set(shiver, HIGH, NOCK + 0.035 + LONGEST * drawn);
-    limbs.forEach(({ tip, m }, i) => string(strings[i], c.copy(tip).add(way.set(0, m * 0.3 * WHEEL, WHEEL)), nock));
-    string(strings[2], c.copy(limbs[0].tip).add(way.set(0.008, 0, 0)), way.copy(limbs[1].tip).setX(0.008));
-    if (!model.nocked) return;
-    model.nocked.visible = on;
-    model.nocked.position.copy(nock).setX(0);
-    model.quiver.forEach((s, i) => { s.visible = i < left - (on ? 1 : 0); });
-  };
-  return model;
-}
+// Buen med sprengpiler. Den skyter mot minus z, og hånden er i origo.
+export const bowMesh = () => elvenBow({ spare: ARROWS - 1, fire: true });
 
 // Ildkulen når en pil sprenger. Den vokser og slukner én gang, så det blir ingen blinking.
 function fireball() {
@@ -238,7 +155,6 @@ export class Bow {
       if (!this.holding && !this.asked && this.draw > 0) { this.eyes = camera.getWorldPosition(new THREE.Vector3()); shot = this.loose(targets); }
     }
     model.pose(this.draw, this.left > 0 && !this.wait, this.left, this.shiver * 0.02 * Math.sin(this.shiver * 60));
-    model.glow.color.setRGB(1, 0.28 + 0.3 * this.draw, 0.06 + 0.12 * this.draw);
     if (this.left === 0 && !this.wait) {
       // Tom. Du hiver den fra deg.
       this.owned = false;

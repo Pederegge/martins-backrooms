@@ -1,9 +1,8 @@
 // Mesterskapet på skytebanen: fem runder med hvert sitt våpen, mot tre aper eller mot vennene dine. Alle skyter samtidig, og den med flest poeng til slutt vinner.
 // Jo lenger unna blinken står, jo mer er den verdt. Tallene står som CUP i lett.js.
 import * as THREE from 'three';
-import { litMaterial } from '../monstre/figur.js';
 import { CELL } from './bane.js';
-import { launcher, pistol } from './duellanter.js';
+import { held, launcher, pistol } from './duellanter.js';
 import { number as whole, short } from './fellesskap.js';
 import { reach } from './kokos.js';
 import { CUP as C, DUEL as D } from './lett.js';
@@ -39,8 +38,7 @@ class Rival extends Bot {
     this.home = squad.homes.shift();
     this.level = squad.levels.shift();
     this.rest = between(0.5, 1.5);
-    const held = (geometry) => new THREE.Mesh(geometry, litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true }), this.chimp.figure.uniforms));
-    this.kit = { ammo: held(pistol(this.tone)), bazooka: held(launcher()), nuts: cup.throws.build('nuts'), spears: cup.throws.build('spears'), bow: cup.throws.build('arrows') };
+    this.kit = { ammo: held(pistol(this.tone), this.chimp.figure.uniforms), bazooka: held(launcher(), this.chimp.figure.uniforms), nuts: cup.throws.build('nuts'), spears: cup.throws.build('spears'), bow: cup.throws.build('arrows') };
     for (const mesh of Object.values(this.kit)) { mesh.visible = false; mesh.frustumCulled = false; squad.group.add(mesh); }
   }
 
