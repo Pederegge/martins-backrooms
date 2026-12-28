@@ -5,6 +5,7 @@ import { Height, Secret, finish, sign, pin } from './hemmelig.js';
 import { MOODS, Pile, falling, grit, gritMany, picture } from './ruinlys.js';
 import { Shade, leafy, mist, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, Steady, butterflies, idol, loadBeasts, pour } from './dyr.js';
+import { curl } from './slenge.js';
 import { rollB as roll } from './smaatt.js';
 
 const [WIDE, LONG] = [68, 72];
@@ -253,8 +254,6 @@ async function build(bane, renderer) {
   const pollen = falling(220, { speed: 0.12, wide: 15, size: 0.022, tint: [1, 0.85, 0.5], alpha: 0.8, wind: [0.9, 0.3] });
   group.add(pollen);
 
-  const knot = new THREE.IcosahedronGeometry(0.085, 1);
-  knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
   // Blader drysser når du griper en liane, og når du lander.
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
   group.add(bits.mesh);
@@ -265,7 +264,7 @@ async function build(bane, renderer) {
     bits.burst({ x: game.head.x, y: Math.min(sling.top.y, game.head.y + 2.2), z: game.head.z }, 9 + Math.round(6 * hard), 0.7, 1);
     game.sound?.from('blader', at.toArray(), { level: 0.7, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
   };
-  bane.vines = { grabbed, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
+  bane.vines = { grabbed, leafy: 1, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: curl(), material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   const world = await finish(bane, renderer, group, { mood: 'tretopp', fog: [0.42, 0.36, 0.22], dispose: () => { shade.dispose(); falls.dispose(); }, update: (delta) => {
     const { game, wake = 0 } = bane;
     if (!game) return;

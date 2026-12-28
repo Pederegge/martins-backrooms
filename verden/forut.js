@@ -6,6 +6,7 @@ const NEXT = { jungel: 'martins-kart', 'martins-kart': 'havet', havet: 'bum', bu
 const WAIT = 25;   // sekunder på banen før vi begynner, så det du er midt i, går foran
 const FIRST = 50;  // det samme i jungelen i starten, der den første nedlastingen skal være liten
 const AT_ONCE = 2; // så mange filer om gangen
+const AT_FRONT = 4; // og så mange mens forsiden er åpen
 
 const fetched = new Set();
 
@@ -15,6 +16,18 @@ function nextFrom(game) {
   if (quest?.finale?.part === 'lek') return quest.finale.titled ? null : 'jungel';
   if (quest?.single || (game.bane?.key === 'martins-kart' && !quest?.started)) return null;
   return NEXT[game.bane?.key] ?? null;
+}
+
+// Det som trengs før startmenyen, hentes mens forsiden er åpen. stop svarer sant når spillet har begynt, for da henter det resten selv.
+export async function fetchStart(stop) {
+  if (navigator.connection?.saveData) return;
+  const { start } = await sameJson(new URL('./rom/filer.json', import.meta.url));
+  const next = async () => {
+    while (start.length && !stop() && navigator.onLine !== false) {
+      try { await (await fetch(new URL(`../${start.shift()}`, import.meta.url), { priority: 'low' })).blob(); } catch { /* da hentes den når spillet starter */ }
+    }
+  };
+  await Promise.all(Array.from({ length: AT_FRONT }, next));
 }
 
 export class Ahead {
