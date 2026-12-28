@@ -8,7 +8,8 @@ const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip:
   const first = map === 'martins-kart';
   const s = await open(first ? { fresh: true, seed: +seed } : { map, seed: +seed });
   await s.run(3);
-  if (first) { // hopper over filmen, og går ut av lobbyen
+  if (first) { // velger historien i menyen, hopper over filmen og går ut av lobbyen
+    await s.begin();
     for (let i = 0; i < 20 && !await s.ev(() => !T.game.quest.finale && !T.game.trip && T.game.quest.way); i++) {
       await s.ev(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', bubbles: true }))); await s.run(1.7);
       await s.ev(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'Enter', key: 'Enter', bubbles: true }))); await s.run(0.4);
