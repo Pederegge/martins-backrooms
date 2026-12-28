@@ -196,6 +196,18 @@ async function desk(root) {
   console.log(`Datamaskin: ${wrong.length ? 'noe virker ikke med mus, taster eller håndkontroll' : 'mus, taster og håndkontroll virker'}`);
 }
 
+// Holder veggene når bildet hakker? Noen løper på måfå på hvert sted, og går de gjennom det man ser, sitter fast eller kastes av gårde, er det rødt.
+async function solid(root) {
+  const parts = [0, 1, 2, 3], said = await run(root, parts.map((part) => ['vegger', 'vegger.cjs', ['vakt', part, parts.length], 420]));
+  let bad = 0;
+  for (const s of said) {
+    if (/^GRØNT/m.test(s.text)) continue;
+    bad++;
+    for (const line of s.text.match(/^RØDT.*/gm) ?? [s.text.trim().slice(-200)]) stop('Vegger', line.replace(/^RØDT,? /, ''));
+  }
+  console.log(`Vegger: ${bad ? 'man kommer gjennom noe, eller sitter fast' : 'ingen går gjennom noe eller sitter fast, selv om bildet hakker'}`);
+}
+
 (async () => {
   const start = Date.now();
   git('fetch', '-q', 'origin', 'main');
@@ -214,6 +226,7 @@ async function desk(root) {
     await reachable(tree(now));
     await clear(tree(now), out);
     await through(tree(now));
+    await solid(tree(now));
     if (look.length) console.log(`SE PÅ ${out}/ark.jpg: ${look.join(', ')}`);
     fs.rmSync(path.join(STORE, 'tre'), { recursive: true, force: true });
     fs.writeFileSync(path.join(out, 'svar.json'), JSON.stringify({ now, before, tree: git('rev-parse', `${now}^{tree}`), red, look }, null, 1));

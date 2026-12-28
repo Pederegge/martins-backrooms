@@ -113,6 +113,7 @@ export async function map() {
   // Foran cellene, i dørene og ved porten står det ingenting.
   const front = ROOMS.flatMap(({ cells, face }) => cells.flatMap(([x, y]) => (face === 's' ? [[x, y], [x - 1, y], [x + 1, y], [x, y + 1], [x - 1, y + 1], [x + 1, y + 1]] : [[x, y], [x, y - 1], [x, y + 1], [x - 1, y], [x - 1, y - 1], [x - 1, y + 1]])));
   dressShip(bane, { keep: [...front, ...inside(3, 3, 6, 7), ...inside(9, 5, 4, 3), ...NOOKS, [16, 13], [16, 14], [16, 15], [16, 16], [16, 17], [16, 9], [25, 14], [26, 14], [3, 23], [3, 24], [3, 25], [GATE.x, GATE.y], [15, 27], [17, 27]], watched: 0.85 });
+  bane.furniture.add([-1.18, 1.18].map((s) => ({ x: (GATE.x + 0.5) * CELL + s, z: (GATE.y + 0.5) * CELL, turn: 0, wide: 0.13, deep: 0.13, high: 3, slim: true }))); // stolpene rundt porten, se bar()
   bane.chapter = (quest) => new Copies(quest);
   return bane;
 }

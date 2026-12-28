@@ -127,7 +127,7 @@ export class Things {
   // light gir lyset i rommet, som i lys.js. Det kommer først etter at kapittelet er laget.
   constructor(group, bane, light) {
     Object.assign(this, { group, bane, light, list: [], meshes: {}, boxes: {}, fakes: [], dirty: new Set() });
-    bane.furniture = new Furniture([]);
+    bane.furniture = new Furniture(bane.fixed ?? []); // det som hører til huset, er fast også før runden er i gang
     // Du stopper mot de falske også. Ellers var det bare å gå rett gjennom dem og se.
     const { furniture } = bane;
     const push = furniture.push.bind(furniture);

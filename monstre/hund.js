@@ -65,6 +65,7 @@ export class Dog {
       const extra = m.name.includes('øyne') ? darkLids : coat(m.userData.sewn ?? toon);
       m.material.dispose();
       m.material = litMaterial(m.userData.original, uniforms, extra);
+      if (m.geometry.attributes._strek && extra !== darkLids) m.material.side = THREE.DoubleSide; // se toon i strek.js
     }
     this.root = figure.root;
     group.add(this.root);

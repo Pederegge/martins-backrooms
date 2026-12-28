@@ -8,7 +8,7 @@ import { Shade, leafy, rich, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies, loadBeasts } from './dyr.js';
 import * as look from './flater.js';
 import { shared } from './flater.js';
-import { Height, Secret, finish } from './hemmelig.js';
+import { Height, Secret, finish, slant } from './hemmelig.js';
 import { MIDDLE, country, crowns, farFalls, flock, heaven, lake, sky } from './kronehimmel.js';
 import { Pile, air, falling, grit, gritMany, picture, setMood } from './ruinlys.js';
 import { rollB as roll } from './smaatt.js';
@@ -137,14 +137,14 @@ function bridges(wood) {
 }
 
 // Det lianene og taubanene henger i: et tre ved siden av med en grein ut over, og stolper med en kabel.
-function hangers(bark, green) {
+function hangers(bark, green, bane) {
   for (const [n, s] of ROPES.entries()) {
     if (s.rail) {
       const [ex, ey, ez] = s.rail;
       const way = new THREE.Vector3(ex - s.x, 0, ez - s.z).normalize();
       const ends = [[s.x - way.x * 2.2, s.y + 0.45, s.z - way.z * 2.2], [ex + way.x * 1.6, ey - 0.15, ez + way.z * 1.6]];
       bark.rod(...ends, 0.034, [0.8, 0.75, 0.6], 5);
-      for (const [x, y, z] of ends) for (const k of [-1, 1]) bark.rod([x + way.z * 0.9 * k, y - 3.9, z - way.x * 0.9 * k], [x - way.z * 0.1 * k, y + 0.35, z + way.x * 0.1 * k], 0.085, [1, 0.88, 0.7], 7);
+      for (const [x, y, z] of ends) for (const k of [-1, 1]) bark.rod([x + way.z * 0.9 * k, y - 3.9, z - way.x * 0.9 * k], [x - way.z * 0.1 * k, y + 0.35, z + way.x * 0.1 * k], 0.085, [1, 0.88, 0.7], 7), bane.trunks.push(...slant([x + way.z * 0.9 * k, y - 3.9, z - way.x * 0.9 * k], [x - way.z * 0.1 * k, y + 0.35, z + way.x * 0.1 * k], 0.085, 6));
       continue;
     }
     const z = s.z + 4.6;
@@ -185,7 +185,7 @@ async function build(bane, renderer) {
   const [bark, wood, green] = [new Pile(), new Pile(), new Pile()];
   for (const [n, d] of DECKS.entries()) deckOf(n, d, wood, bark, green);
   bridges(wood);
-  hangers(bark, green);
+  hangers(bark, green, bane);
   const { near, far } = forest();
   // De nærmeste kronene har ekte løv ytterst, så kanten ikke er glatt.
   for (const [i, c] of near.entries()) {
@@ -196,7 +196,7 @@ async function build(bane, renderer) {
       bush(green, [c.x + Math.cos(a) * out, c.y + c.r * 0.74 * up, c.z + Math.sin(a) * out], 1.9, 4, i * 31 + k * 7, 0.95, c0);
     }
   }
-  camp(wood, bark, green);
+  camp(wood, bark, green, bane);
   // Lykter på dekkene. De lyser når det mørkner.
   const lamps = DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 0 || n === 7 ? [[x0 + 0.5, h, z0 + 0.6, 0]] : [[x0 + 0.5, h, z1 - 0.6, 0], [x1 - 0.5, h, z0 + 0.6, 2]]));
   const lit = lamps.map(([x, y, z, d]) => {
@@ -204,6 +204,7 @@ async function build(bane, renderer) {
     SHAPES.lykt(p);
     const a = (d * Math.PI) / 2;
     wood.add(p.geometry(), new THREE.Matrix4().makeRotationY(a).scale(new THREE.Vector3(1.25, 1.25, 1.25)).setPosition(x, y, z), [1, 1, 1]);
+    bane.trunks.push({ x, z, r: 0.07, low: y - 0.1, top: y + 1.4 });
     return [x + Math.cos(a) * 0.375, y + 1.225, z - Math.sin(a) * 0.375];
   });
   const meshes = [bark.mesh(mats.bark), wood.mesh(mats.wood), green.mesh(mats.leaf)];
@@ -235,7 +236,7 @@ async function build(bane, renderer) {
 }
 
 // Det som gjør det til et sted å være: bålet med stokker rundt, hengekøyer, flagg, og en kikkert øverst.
-function camp(wood, bark, green) {
+function camp(wood, bark, green, bane) {
   const h = DECKS[1][4];
   for (let i = 0; i < 13; i++) { const a = (i / 13) * 6.28; bark.add(new THREE.DodecahedronGeometry(0.17 + 0.05 * roll(i), 0), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(i, i * 2, i)).setPosition(FIRE.x + Math.cos(a) * 0.72, h + 0.08, FIRE.z + Math.sin(a) * 0.72), [0.7, 0.7, 0.72], 0.5); }
   for (let i = 0; i < 5; i++) { const a = i * 1.26; bark.rod([FIRE.x + Math.cos(a) * 0.46, h + 0.04, FIRE.z + Math.sin(a) * 0.46], [FIRE.x - Math.cos(a) * 0.06, h + 0.36, FIRE.z - Math.sin(a) * 0.06], 0.055, [0.45, 0.36, 0.28], 7); }
@@ -248,7 +249,7 @@ function camp(wood, bark, green) {
   for (const [x, z, y, turn] of [[54, 69.6, h, 0], [27.4, 38, 17.5, 1], [92.8, 38, 17.5, 1], [65.4, 30, 20, 1]]) {
     const [ux, uz] = turn ? [0, 1] : [1, 0];
     const long = 1.6;
-    for (const s of [-1, 1]) bark.rod([x + ux * long * s * 1.1, y - 0.1, z + uz * long * s * 1.1], [x + ux * long * s * 1.2, y + 1.7, z + uz * long * s * 1.2], 0.075, [1, 0.88, 0.7], 8);
+    for (const s of [-1, 1]) bark.rod([x + ux * long * s * 1.1, y - 0.1, z + uz * long * s * 1.1], [x + ux * long * s * 1.2, y + 1.7, z + uz * long * s * 1.2], 0.075, [1, 0.88, 0.7], 8), bane.trunks.push({ x: x + ux * long * s * 1.15, z: z + uz * long * s * 1.15, r: 0.11, low: y - 0.1, top: y + 1.6 });
     const at = (t, s) => [x + ux * long * (t * 2 - 1) * 1.1 + uz * s * 0.42 * Math.sin(Math.PI * t), y + 1.4 - 0.95 * Math.sin(Math.PI * t) ** 0.8 + 0.17 * s * s, z + uz * long * (t * 2 - 1) * 1.1 + ux * s * 0.42 * Math.sin(Math.PI * t)];
     for (let i = 0; i < 12; i++) for (let k = -2; k < 2; k++) {
       const c = i % 4 < 2 ? [2.1, 0.75, 0.35] : [2.3, 1.75, 0.95];
@@ -268,7 +269,7 @@ function camp(wood, bark, green) {
       wood.quad(q, p, low, low, c, null, 0.02);
     }
   };
-  for (const [x, z, y] of [[52.3, 57.3, h], [67.7, 57.3, h], [52.3, 72.7, h], [67.7, 72.7, h], [52.3, 27.3, 20], [67.7, 27.3, 20], [52.3, 39.7, 20], [67.7, 39.7, 20]]) bark.rod([x, y - 0.3, z], [x, y + 3.7, z], 0.07, [1, 0.88, 0.7], 8);
+  for (const [x, z, y] of [[52.3, 57.3, h], [67.7, 57.3, h], [52.3, 72.7, h], [67.7, 72.7, h], [52.3, 27.3, 20], [67.7, 27.3, 20], [52.3, 39.7, 20], [67.7, 39.7, 20]]) bark.rod([x, y - 0.3, z], [x, y + 3.7, z], 0.07, [1, 0.88, 0.7], 8), bane.trunks.push({ x, z, r: 0.07, low: y - 0.3, top: y + 3.7 });
   flags([52.3, h + 3.6, 57.3], [67.7, h + 3.6, 57.3], 0.9, 1);
   flags([52.3, h + 3.6, 72.7], [67.7, h + 3.6, 72.7], 0.9, 30);
   flags([52.3, 23.6, 39.7], [67.7, 23.6, 39.7], 0.9, 60);

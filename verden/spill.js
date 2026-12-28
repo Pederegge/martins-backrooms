@@ -67,6 +67,7 @@ const JUMPS = 0.16;   // så lenge husker spillet at du trykket på hoppeknappen
 const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
 const STEER = 0.15;           // så mye av styrespaken virker i lufta når du alt er på vei mot en sopp
 const LINGER_HERE = 1.3;      // så lenge må du stå i portalen hjem fra en modus, i sekunder
+const STRIDE = 0.2;           // lengre enn dette flyttes du aldri uten at det sjekkes om noe er i veien, i meter
 const LOWLY = 0.36;           // lavere ting enn dette på gulvet stopper deg ikke, i meter
 const HIGH_WORDS = 0.42;      // og der hjertene står nede, står den over siktet
 const LOW_WORDS = -0.64;       // så langt ned står teksten på skjerm, målt en og en halv meter fram
@@ -1406,7 +1407,7 @@ export class Game {
 
     this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
     const [fromX, fromZ] = [this.head.x, this.head.z];
-    const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.collide(this.head.x + dx, this.head.z + dz);
+    const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.glide(dx, dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
     // Traff du en vegg, mister du farten inn i den.
     if (Math.abs(fixed.x - this.head.x - dx) > 0.001) this.arms.velocity.x *= 0.2;
@@ -1617,6 +1618,14 @@ export class Game {
       this.low = bed;
       velocity.y = Math.max(0, velocity.y);
     }
+  }
+
+  // Flytter deg så langt. Henger bildet, eller har du stor fart, deles veien opp, ellers kunne ett langt steg havne på den andre siden av en vegg.
+  glide(dx, dz) {
+    const parts = Math.min(12, Math.ceil(Math.hypot(dx, dz) / STRIDE)) || 1;
+    let at = this.head;
+    for (let i = 0; i < parts; i++) at = this.collide(at.x + dx / parts, at.z + dz / parts);
+    return at;
   }
 
   // Dytter deg ut av vegger. Hemmelige vegger slipper deg gjennom.
