@@ -1,4 +1,4 @@
-// Bo, Kiki og Pip i lobbyen når de er med deg. De går etter den som spurte dem, og finner på sitt når du står stille: Bo slår seg på brystet, Kiki slår hjul, og Pip ser seg rundt.
+// Bo, Kiki og Pip i lobbyen når de er med deg. De går etter den som spurte dem, og finner på sitt når du står stille: Bo legger armene i kors, Kiki erter, og Pip legger planer.
 // Går du inn i en portal, er de med på den andre siden, se flokk.js og medspillere.js.
 import { Bot, Squad, between, gap } from './medspillere.js';
 import { NAMES, along, owner } from './flokk.js';
@@ -6,9 +6,9 @@ import { pick } from './smaatt.js';
 import { talk } from './venneprat.js';
 
 const [NEAR, FAR, LOST] = [1.9, 3, 14];  // så nær stopper de, så langt unna går de etter, og så langt unna dukker de opp ved siden av deg, i meter
-const DOES = [['beat', 'beat', 'scratch'], ['tumble', 'hop', 'tumble', 'wave'], ['search', 'scratch', 'hop']];
+const DOES = [['chill', 'chill', 'beat', 'scratch'], ['tumble', 'taunt', 'lean', 'hop'], ['scheme', 'search', 'scratch']];
 const RESTS = [6, 13];                   // sekunder mellom hver ting de finner på
-const HELLO = [['I am in.', 'hei'], ['Where to?', 'kom'], ['With you!', 'hei']];
+const HELLO = [['Snacks first?', 'hei'], ['Try to keep up!', 'kom'], ['The brain is here.', 'jubel']];
 
 export class Followers extends Squad {
   // inside(x, z) sier om noe i lobbyen står der.
@@ -47,7 +47,8 @@ export class Followers extends Squad {
     const here = this.lobby.where() !== 'ute';
     const names = here ? along().map((id) => NAMES[id]).filter((n) => this.leader({ who: { pal: NAMES.indexOf(n) } })) : [];
     const b = this.follow(names);
-    if (b) { b.rest = between(...RESTS); if (gap(b, head) < 6) { b.stop('wave', 1.4); talk(game, b, ...HELLO[b.who.pal]); } }
+    if (b) { b.rest = between(...RESTS); if (gap(b, head) < 6) { b.stop(['chill', 'taunt', 'scheme'][b.who.pal], 1.8); talk(game, b, ...HELLO[b.who.pal]); } }
+    this.jokes(delta, here);
     for (const m of this.bots) {
       m.rest -= delta;
       const lead = this.leader(m) || head;

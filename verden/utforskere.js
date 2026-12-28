@@ -5,6 +5,7 @@ import { cellIndex } from './bane.js';
 import { along, fill } from './flokk.js';
 import { centre, shuffled } from './ganger.js';
 import { Bot, Squad, between, gap } from './medspillere.js';
+import { pick } from './smaatt.js';
 
 const COUNT = 2;
 const STRAY = [8, 15];   // så langt fra deg tør de å gå, i meter, fra den reddeste til den modigste
@@ -61,6 +62,7 @@ export class Explorers extends Squad {
       this.look = 0.4;
       for (const c of this.cells) if (!this.seen.has(c.i) && [head, ...this.left].some((w) => gap(w, c.at) < 2.6)) this.seen.add(c.i);
     }
+    this.jokes(delta, this.bots.every((b) => ['leter', 'ute'].includes(b.state)) && this.dangers.every((m) => gap(m.hunter, head) > 11));
     for (const b of this.bots) {
       if (b.state === 'ute') { b.chimp.root.visible = b.plate.visible = false; continue; }
       const nook = this.chapter.curtains.at(b.x, b.z) ?? null;
@@ -153,7 +155,7 @@ export class Explorers extends Squad {
       const steps = this.steps(exit);
       const first = this.cells.filter(({ i, at }) => steps[i] >= 0 && gap(at, head) < 5 && !this.bane.wallsBetween(head.x, head.z, at.x, at.z)).sort((p, q) => steps[p.i] - steps[q.i])[0]?.at;
       if (!first) return null;
-      b.says('This way! I think.', 'kom');
+      b.says(pick(['This way. I am a genius.', 'I hacked the walls.', 'Trust me. This way.']), 'kom');
       b.stop('point', 2.2, { to: V(first.x, 1, first.z), said: true });
       b.goal = first;
       return null;
@@ -162,7 +164,7 @@ export class Explorers extends Squad {
     if (!m || gap(b, m.hunter) > how.far + 3 || this.bane.wallsBetween(b.x, b.z, m.hunter.x, m.hunter.z)) return null;
     b.ready = between(...how.again);
     if (b.who.pal === 0) { b.says('Get behind me!', 'redd'); b.saves = { m, time: 0 }; b.feeling = 'brave'; Object.assign(b, { state: 'leter', plan: null }); return null; }
-    b.says('Catch me!', 'kom');
+    b.says(pick(['Catch me, slowpoke!', 'Too slow!']), 'kom');
     this.lure(m, b);
     return null;
   }

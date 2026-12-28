@@ -39,9 +39,9 @@ export const slaps = (id) => Math.min(LONGEST, 1 + Math.floor(bond(id).fives / E
 
 // Minnene: ordene er korte, og hvert av dem sies bare én gang til alle er brukt opp.
 const LINES = {
-  0: [['Thanks for finding me.'], ['The copies? Ugly.'], ['You drum good.', (b) => b.jams > 1], ['We won. I remember.', (b) => b.wins > 0], ['Best marshmallows.', (b) => b.gifts > 1], ['I miss nothing. All here.', (b) => b.sits > 3], ['You are strong too.', (b) => b.fives > 5]],
-  1: [['You came for me.'], ['No more chains!'], ['You almost beat me!', (b) => b.races > 0], ['Again tomorrow?', (b) => b.jams + b.races > 3], ['We won! So good!', (b) => b.wins > 0], ['Look. Our tree.', (b) => b.sits > 2], ['Best hugs. You.', (b) => b.hugs > 3]],
-  2: [['I am not scared now.'], ['Remember the island?'], ['I hacked it. Twice!'], ['You liked my mix?', (b) => b.gifts > 0], ['We won! Us!', (b) => b.wins > 0], ['It is nice up here.', (b) => b.sits > 2], ['My best friend. You.', (b) => b.hugs + b.fives > 8]],
+  0: [['Copies of me? As if.'], ['Was that the hard part?'], ['I could eat a guard.'], ['You drum OK.', (b) => b.jams > 1], ['We won. Then I ate.', (b) => b.wins > 0], ['You burn. I eat.', (b) => b.gifts > 1], ['Good spot. No talking.', (b) => b.sits > 3], ['My hand still hurts.', (b) => b.fives > 5]],
+  1: [['Took you long enough!'], ['I had a plan, you know.'], ['Sitting? Boring!'], ['You run like Bo.', (b) => b.races > 0], ['Rematch? Scared?', (b) => b.jams + b.races > 3], ['We won! Mostly me.', (b) => b.wins > 0], ['OK. This is nice.', (b) => b.sits > 2], ['Do not tell Bo. Hug?', (b) => b.hugs > 3]],
+  2: [['I was NOT scared.'], ['I hacked it. Twice!'], ['Watch Bo. Watch this.'], ['Secret mix. Do not ask.', (b) => b.gifts > 0], ['We won! My plan.', (b) => b.wins > 0], ['I think better up here.', (b) => b.sits > 2], ['You are my best plan.', (b) => b.hugs + b.fives > 8]],
 };
 export function memory(id) {
   const b = bond(id);
