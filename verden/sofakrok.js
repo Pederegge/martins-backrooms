@@ -15,7 +15,7 @@ import { COLOURS, H, W } from './retro/piksler.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { within as between } from './smaatt.js';
 
-const MID = -0.1;                 // midten av TV-en og sofaen
+const MID = -1.85;                // midten av TV-en og sofaen
 const [SOFA, TV] = [10, 11.62];    // hvor langt ut i rommet de står
 const [WIDE, DEEP] = [2.1, 0.74];  // sofaen
 export const SEAT = 0.26;          // høyden på puta

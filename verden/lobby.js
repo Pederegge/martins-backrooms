@@ -31,7 +31,7 @@ import { BLOCKS, SofaCorner } from './sofakrok.js';
 import { CLOCK, PILLARS, StoryPort } from './storport.js';
 import { GuestSign, guestsWelcome } from './moduser.js';
 import { ICE, ledges } from './lysramme.js';
-import { HALL, KENNEL, SCORES, SHOP, STORY, WARDROBE } from './plantegning.js';
+import { CABINET, HALL, KENNEL, SCORES, SHOP, STORY, WARDROBE, beside } from './plantegning.js';
 import { TopBoard, leads } from './toppliste.js';
 import { YourBoard } from './poengkort.js';
 import { Mirror } from './speil.js';
@@ -60,7 +60,7 @@ const UNITS = [0.16, 0.1, 0.23, 0.1, 0.16, 0.3]; // høyden på skuffene i skape
 
 // Det som er satt inn langs veggene: navn, x, z, retning og størrelsen på gulvet.
 const FITTINGS = [
-  ['skap', WIDE[1] - 0.02, 11.1, -Math.PI / 2, 0.75, 0.55],
+  ['skap', WIDE[0] + 0.02, 1.7, Math.PI / 2, 0.75, 0.55],
 ];
 const HUNG = 2.27 + LOFT - HEIGHT;              // så høyt henger bjelkene under taket
 
@@ -192,10 +192,10 @@ export class Lobby {
     this.pals = new Pals(this);
     if (wasHome()) this.followers = new Followers(this);
     this.sofa = new SofaCorner(this);
-    if (!closed) this.shop = new Shop(this.game, this.wall(this.group, SHOP.x, SHOP.z, Math.PI / 2));
-    // x bortover veggen er mot mindre z her.
-    if (!closed) this.yours = new YourBoard(this.game, this.wall(this.group, SCORES.x, SCORES.z - SCORES.you, Math.PI / 2));
-    this.rank = new RankBoard(this.game, this.wall(this.group, SCORES.x, SCORES.z - SCORES.board, Math.PI / 2));
+    if (!closed) this.shop = new Shop(this.game, this.wall(this.group, SHOP.x, SHOP.z, SHOP.turn));
+    const station = (along) => { const { x, z, turn } = beside(SCORES, along); return this.wall(this.group, x, z, turn); };
+    if (!closed) this.yours = new YourBoard(this.game, station(SCORES.you));
+    this.rank = new RankBoard(this.game, station(SCORES.board));
     // Vennetavla henger ved siden av speilet, så du ser den der du våkner.
     if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, FRIENDS.x, FRIENDS.z, 0));
     this.signs = new LobbySigns(this.group);
@@ -204,7 +204,7 @@ export class Lobby {
     this.best = new TopBoard(this.wall(this.group, HALL.x[1] - 1.75, HALL.z[1], Math.PI));
     if (closed) {
       const shut = new Shutters();
-      shut.add(this.wall(this.group, SHOP.x, SHOP.z, Math.PI / 2), { wide: WIDTH });
+      shut.add(this.wall(this.group, SHOP.x, SHOP.z, SHOP.turn), { wide: WIDTH });
       shut.add(this.wall(this.group, -2, 0, 0), { wide: 1.5 });
       this.toys.close();
       shut.lid(this.group);
@@ -247,8 +247,8 @@ export class Lobby {
       const lit = bane.things.some((t) => t.type === 'lampe' && [-0.9, 0.9].some((d) => { const q = at(x, z + d); return t.x === Math.floor(q.x / CELL) && t.y === Math.floor(q.z / CELL); }));
       if (!lit && !(x < -1 && Math.abs(z - STORY.z) < 2)) places.push({ name: x > 0 && x < 2 ? 'tak-a' : 'tak-b', ...p, y: HUNG, turn: turned, out: 0 });
     }
-    places.push({ name: 'vifte', ...at(-1.95, DEEP - 0.1), turn: Math.PI + turned });
-    this.fan = fan(parts, light, { ...at(-1.95, DEEP - 0.1), turn: Math.PI + turned });
+    places.push({ name: 'vifte', ...at(-2.3, DEEP - 0.1), turn: Math.PI + turned });
+    this.fan = fan(parts, light, { ...at(-2.3, DEEP - 0.1), turn: Math.PI + turned });
     this.loose = new THREE.Group();
     this.loose.add(...fit(parts, light, places), this.fan);
     const side = (turn) => Math.abs(Math.sin(turn + turned)) > 0.5;
@@ -259,10 +259,11 @@ export class Lobby {
       furniture.lobby = true;
       furniture.add(FITTINGS.map(([, x, z, turn, wide, deep]) => ({ ...at(x + Math.sin(turn) * deep / 2, z), turn: turn + turned, wide, deep, high: 1.4 })));
       furniture.add(PILLARS.map((p) => ({ ...at(STORY.x + p.deep / 2, STORY.z + p.along), turn: turned, wide: p.deep, deep: p.wide, high: p.high })));
-      if (this.shop) furniture.add([{ ...at(SHOP.x + 0.5, SHOP.z - STAGE.x), turn: turned, wide: 1, deep: STAGE.wide, high: 1.4 }]); // scenen i butikken
+      const stage = beside(SHOP, STAGE.x, 0.5);
+      if (this.shop) furniture.add([{ ...at(stage.x, stage.z), turn: turned, wide: 1, deep: STAGE.wide, high: 1.4 }]); // scenen i butikken
       furniture.add([{ ...at(CRATE.x, CRATE.z), turn: turned, wide: CW * 2, deep: CD * 2, high: FLOOR }, ...[...BLOCKS, ...CORNERS].map((b) => ({ ...b, ...at(b.x, b.z), turn: turned }))]);
       // Skapet innerst, se makeFarWall: sidene på det, og dørene som er slått opp.
-      for (const s of [-1, 1]) furniture.add([{ ...at(2 - s * 0.95, DEEP - 0.32), turn: turned, wide: 0.06, deep: 0.6, high: 2.15 }, { ...at(2 - s * 1.115, DEEP - 1.046), turn: turned + Math.PI + s * 1.9, wide: 0.9, deep: 0.06, high: 2.1 }]);
+      for (const s of [-1, 1]) furniture.add([{ ...at(CABINET.x - s * 0.95, DEEP - 0.32), turn: turned, wide: 0.06, deep: 0.6, high: 2.15 }, { ...at(CABINET.x - s * 1.115, DEEP - 1.046), turn: turned + Math.PI + s * 1.9, wide: 0.9, deep: 0.06, high: 2.1 }]);
     }
     game.cold = true;
   }
@@ -303,7 +304,7 @@ export class Lobby {
     const { z } = this.group.worldToLocal(this.position.clone());
     this.group.add(piece('lobby', 'bord', { light: ROOM }).translateZ(z));
     const turned = Math.abs(Math.sin(this.group.rotation.y)) > 0.5;
-    this.group.add(look.contacts([[0, z, 0.75, 1.5], [-0.78, z, 0.32, 1.1], [0.78, z, 0.32, 1.1], [2, DEEP - 0.3, 1.1, 0.45]].map(([x, along, a, b]) => ({ at: this.group.localToWorld(new THREE.Vector3(x, 0.012, along)).toArray(), wide: turned ? [b, a] : [a, b] }))));
+    this.group.add(look.contacts([[0, z, 0.75, 1.5], [-0.78, z, 0.32, 1.1], [0.78, z, 0.32, 1.1], [CABINET.x, DEEP - 0.3, 1.1, 0.45]].map(([x, along, a, b]) => ({ at: this.group.localToWorld(new THREE.Vector3(x, 0.012, along)).toArray(), wide: turned ? [b, a] : [a, b] }))));
     for (const s of [-1, 1]) {
       const stool = piece('lobby', 'krakk', { light: ROOM });
       stool.position.set(s * 0.78, 0, z);
@@ -337,7 +338,7 @@ export class Lobby {
   // Porten til usafe sone, midt på langveggen. Kraftfeltet står i åpningen, og klokka over viser hvor lenge det holder.
   makeDoor() {
     const g = this.gate = this.wall(this.group, STORY.x, STORY.z, Math.PI / 2);
-    this.port = new StoryPort(g, firstVisit()); // den første gangen lyser den svakt og uten navn, se startvei.js
+    this.story = new StoryPort(g, firstVisit()); // den første gangen lyser den svakt og uten navn, se startvei.js
     this.clock = this.board(g, CLOCK.size, [512, 128], CLOCK.at, () => {});
     this.tick();
   }
@@ -345,10 +346,7 @@ export class Lobby {
   // Benken og skapet står i den andre enden. Skapet står åpent, og inni er veien til den store jungelen, se skjult.js.
   makeFarWall() {
     const { dark } = this;
-    const g = this.wall(this.group, 0, DEEP, Math.PI); // her er x motsatt vei
-    const cabinet = new THREE.Group();
-    cabinet.position.set(-2, 0, 0);
-    g.add(cabinet);
+    const cabinet = this.wall(this.group, CABINET.x, CABINET.z, CABINET.turn); // her er x motsatt vei
     const frame = worn.metal('#3c4444', LIGHT, { rust: 0.6 });
     const steel = worn.metal('#5f685e', LIGHT, { rust: 0.6, size: 1.7, shift: [0.55, 0.42] });
     const vine = look.prop('#3f7a2c', { light: [0.5, 0.75, 0.4], glow: 0.05 });
@@ -670,7 +668,7 @@ export class Lobby {
     this.shop?.update(delta);
     this.max?.update(delta);
     this.yours?.update(delta);
-    this.port.update(delta);
+    this.story.update(delta);
     this.rank.update(delta);
     this.rooms?.update(delta);
     this.guests?.update(delta);
