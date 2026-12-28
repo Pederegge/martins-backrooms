@@ -13,11 +13,11 @@ import { aim } from '../monstre/kropp.js';
 import { Fright } from '../monstre/stemme.js';
 
 // Når ting skjer. Tallene er fra den lange utgaven, og denne begynner ved FROM.
-const [FROM, SCAN, SCANNED, SHOW, PLAN, ARM, TEST, BURN, END, TURN] = [10.8, 11.0, 14.2, 14.6, 16.4, 19.2, 20.6, 21.4, 22.6, 24.6];
-export const WORK = END - FROM; // sekunder til det blir svart. Laseren tennes, og mer enn det trenger du ikke å se
+const [FROM, SCAN, SCANNED, SHOW, PLAN, ARM, TEST, BURN, TURN, END] = [10.8, 11.0, 14.2, 14.6, 16.4, 19.2, 20.6, 21.4, 22.7, 24.7];
+export const WORK = END - FROM; // sekunder til det blir svart. Laseren går langs benken, svinger inn mot leggen, og så blir det svart rett før den er framme
 const TOP = -0.612;      // så høyt ligger benken
 // Veien laseren brenner: langs kanten av benken, og så rett inn mot leggen.
-const PATH = [[0.39, -1.68], [0.37, -1.02], [0.285, -0.99]];
+const PATH = [[0.4, -1.7], [0.39, -1.3], [0.275, -1.26]];
 const HOLOGRAM = [-0.76, 0.0, -1.3];
 const MOUNT = [0.62, 1.7, -1.25]; // der laseren henger i taket
 
@@ -319,7 +319,7 @@ export class Experiment {
     const { gantry } = this;
     // Armen kommer ned fra taket og stiller seg inn, med små rykk som en maskin.
     const down = smooth(t, ARM, ARM + 1.6);
-    const going = this.lengths[0] * smooth(t, BURN, TURN);
+    const going = this.lengths[0] * smooth(t, BURN, TURN) + this.lengths[1] * THREE.MathUtils.clamp((t - TURN) / (END - TURN), 0, 1);
     const target = this.along(going, V());
     if (t < TEST) target.x += 0.05 * Math.sin(Math.floor(t * 3) * 2.1) * (1 - smooth(t, TEST - 0.6, TEST - 0.1));
     const pulse = t > TEST && t < TEST + 0.25 ? 1 : 0;

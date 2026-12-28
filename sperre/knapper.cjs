@@ -114,7 +114,7 @@ async function owner(name) {
   s.tell = tell; s.picture = picture;
   try {
     await s.stop(1, 4);
-    if (await s.ev(() => T.game.bane.key !== 'martins-kart' || Boolean(T.game.quest.finale))) { await s.run(15, { until: 'game.starts?.open' }); await s.pick('GO TO LOBBY'); await s.run(25, { until: "game.bane.key==='martins-kart'&&!game.trip" }); await s.run(3); }
+    if (await s.ev(() => T.game.bane.key !== 'martins-kart' || Boolean(T.game.quest.finale))) { await s.run(15, { until: 'game.starts?.open' }); await s.pick('GO TO LOBBY'); await s.run(45, { until: "game.bane.key==='martins-kart'&&!game.trip" }); await s.run(3); }
     await tell('Lobbyen');
     for (const name of await s.ev(async () => (await window.find()).map(([, n]) => n))) await picture(`lobby-${name}`, name);
     // Sidene som ikke er framme med en gang.
