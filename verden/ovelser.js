@@ -26,7 +26,7 @@ const LESSONS = [
   { show: 'walk', x: 31, z: CURTAIN, up: 0.75, vr: 'Through the leaves!', screen: 'Through the leaves!' },
 ];
 
-function bananaShape() {
+export function bananaShape() {
   const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.13, 0.06, 0), new THREE.Vector3(0, -0.11, 0), new THREE.Vector3(0.13, 0.06, 0));
   const g = new THREE.TubeGeometry(curve, 14, 0.036, 6);
   const at = g.attributes.position;

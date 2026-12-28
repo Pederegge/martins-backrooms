@@ -30,6 +30,7 @@ import { giveBack, isMode, setAside } from './moduser.js';
 import { Treetop } from './topp.js';
 import { TopPlay } from './toppleker.js';
 import { TopLife } from './toppliv.js';
+import { FirstSteps } from './nykommer.js';
 import { TopGate } from './toppport.js';
 import { night } from './villstoff.js';
 
@@ -69,6 +70,7 @@ export class Wilderness extends Secret {
     if (!isMode(bane.key)) setAside(quest);
     if (this.game.journey?.target.home) { this.empty(); this.hello = ''; }
     this.topgate = new TopGate(this);
+    if (bane.race && !first && FirstSteps.due) this.steps = new FirstSteps(this);
     if (!this.first) this.life = new TopLife(this);
     this.play = new TopPlay(this);
     this.tag = new Tag(this);
@@ -237,6 +239,7 @@ export class Wilderness extends Secret {
     this.critters.update(delta);
     this.race.update(delta);
     this.style?.update(delta);
+    this.steps?.update(delta);
   }
 
   leave() {
@@ -246,6 +249,7 @@ export class Wilderness extends Secret {
     this.gong.dispose();
     this.play.leave();
     this.topgate.leave();
+    this.steps?.leave();
     this.top.leave();
     this.bounce.leave();
     this.life?.leave();
