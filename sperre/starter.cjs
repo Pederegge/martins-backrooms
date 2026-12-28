@@ -17,11 +17,12 @@ const TESTS = {
     await s.ev(() => T.game.menu.lobby()); await s.run(20); const r = await info(s);
     return [r.map === 'martins-kart' && !r.caged && !r.cage, r];
   },
-  'gongen etter slutten: Mango i bur, og ingen ting med deg': async (s) => {
+  'gongen etter slutten: Mango er fri og venter ved porten, og ingen ting med deg': async (s) => {
     await s.run(15, { until: 'game.starts?.open' }); await s.pick('GO TO JUNGLE'); await s.run(40, { until: "game.bane.key === 'jungel' && !game.trip && game.quest.chapter?.gong" });
     const rang = await s.ev(async () => { const g = T.game; g.quest.keeps = new Set(['scarf']); const { Encore } = await import(new URL('toppliv.js', location.href).href); Encore.prototype.go.call({ game: g, chapter: { empty() {} } }, {}); return true; });
-    await s.run(25); const r = await info(s);
-    return [rang && r.map === 'martins-kart' && r.caged && r.cage && !r.keeps, { rang, ...r }];
+    await s.run(90, { until: "game.bane.key === 'martins-kart' && !game.trip && !game.quest.finale && game.quest.way" }); await s.run(0.5); const r = await info(s);
+    r.waits = await s.ev(() => { const { mate, quest: { way } } = T.game; return Boolean(mate.away && way.post) && mate.at.distanceTo(way.post) < 0.6; });
+    return [rang && r.map === 'martins-kart' && !r.caged && !r.cage && r.waits && !r.keeps, { rang, ...r }];
   },
   'ut av døra en gang til: du ser Kiki bli tatt': async (s) => {
     await s.run(15, { until: 'game.starts?.open' }); await s.pick('GO TO LOBBY'); await s.run(60, { until: '!game.trip && !game.quest.finale && game.quest.way' }); await s.ev(() => { const { way } = T.game.quest; if (way.home) way.home.over = true; });

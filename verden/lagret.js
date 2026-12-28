@@ -84,12 +84,22 @@ export function madeIt() {
 const through = (map) => { const done = names(read(DONE)); if (!done.includes(map)) write(DONE, [...done, map]); };
 export const cleared = (map) => wasHome() || names(read(DONE)).includes(map);
 
-// Mango sitter i bur i lobbyen til du slipper den ut, se mangobur.js. Begynner du historien helt forfra, sitter den der igjen.
+// Mango sitter i bur i lobbyen den aller første gangen, til du slipper den ut, se mangobur.js. Begynner du historien på nytt etter det,
+// er den fri og venter ved porten, se startvei.js (Peder 28.12.2026).
 const FREE = own('chimps.mango-fri');
 let free = null;
 export const mangoFree = () => (free ??= read(FREE) ?? !isNew());
 export function freeMango() { write(FREE, free = true); }
-export function cageMango() { write(FREE, free = false); }
+
+// Har du sluppet den ut en gang, eller spilt før dette kom? Å ha lekt med venner først teller ikke.
+const MET = own('chimps.mango-kjent');
+export function meetMango() { write(MET, true); freeMango(); }
+
+// Historien begynner forfra, og gjør det til du er ute av lobbyen eller velger noe annet i startmenyen.
+let begins = false;
+export const storyBegins = () => begins;
+export function beginStory() { begins = true; write(FREE, free = read(MET) === true || !isFresh()); }
+export function storyBegun() { begins = false; }
 
 export const wasHome = () => read(HOME) === true;
 
