@@ -130,7 +130,7 @@ export class FightGame extends ScareGame {
     if (chapter?.pressUse) return [...(chapter.roared === undefined ? [] : [['F', 'Roar']]), ...second];
     const many = [...skills.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1;
     const power = skills.chosen ? SKILLS[skills.chosen].name : mine();
-    return [...(power ? [['F', power]] : []), ...(many ? [['G', 'Next power']] : []), ...second, ...loads];
+    return [...(power ? [['F', power]] : []), ...(skills.chosen && cast?.on && !blaster.root.visible ? [['B', mine()]] : []), ...(many ? [['G', 'Next power']] : []), ...second, ...loads];
   }
 
   pressUse() {
@@ -443,7 +443,8 @@ export class FightGame extends ScareGame {
   // Bytter mellom plasma, ild, strøm og syre.
   pressSwap() {
     if (this.quest?.chapter?.pressSwap?.()) return;
-    if (!this.blaster.root.visible || this.light || this.scare || this.trip) return;
+    if (this.light || this.scare || this.trip) return;
+    if (!this.blaster.root.visible) { this.cast?.roar(); return; } // er du et monster, er evnen her når A er opptatt med et kort
     if (!this.blaster.swap()) { this.flat('klikk', 0.3, 0.8); return; }
     const { loaded } = this.blaster;
     this.say?.(loaded ? LOADS[loaded].name : 'PLASMA', 1);
