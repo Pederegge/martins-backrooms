@@ -35,6 +35,7 @@ const OVER = 0.009;           // teip og armbånd ligger så mye utenpå armene
 
 const homes = new WeakMap(); // hvordan beina står i ro. Filen deles, så dette leses bare én gang
 
+const FARTHEST = 1.12;        // så mye lenger enn i ro kan armene på figuren bli i speilet
 const spots = new WeakMap(); // der leddene i armen sitter når den ikke er strukket
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -48,6 +49,14 @@ export function aim(bone, dir) {
   bone.parent.getWorldQuaternion(q);
   bone.quaternion.copy(q.invert().multiply(r));
   bone.updateWorldMatrix(false, true);
+}
+
+// Hendene i spillet når mye lenger enn armene på figuren. Her er stedet hånden kan være uten at armen ser ut som strikk.
+// Nær kroppen er den der den er, og den stopper mykt når du strekker deg ut. long er lengden på armen.
+export function natural(from, to, long) {
+  const way = to.clone().sub(from);
+  const [far, most] = [way.length(), FARTHEST * long];
+  return far > 1e-4 ? way.multiplyScalar((most * Math.tanh(far / most)) / far).add(from) : to.clone();
 }
 
 // Bøyer armen så hånden havner der kontrolleren er.
@@ -273,6 +282,7 @@ export class PlayerBody {
     this.last = null;
     this.speed = 0;
     this.bent = this.bears = 0;
+    this.raised = {}; // hendene som følger kontrollerne nå, se mirrored
     this.loose = Object.fromEntries(['L', 'R', 'kneeL', 'kneeR', 'twist'].map((k) => [k, { at: 0, speed: 0 }]));
     this.small = 1;
   }
@@ -338,7 +348,8 @@ export class PlayerBody {
     this.alive.update(delta);
     this.figure.bones.Hode?.rotateX(-this.bent).scale.setScalar((this.headed ?? 1) / this.small); // i speilet er hodet like stort og ser fortsatt fram
     this.root.updateWorldMatrix(true, true);
-    for (const side of ['L', 'R']) if (hands[side]) this.raise(side, hands[side], big);
+    this.raised = {};
+    for (const side of ['L', 'R']) if (hands[side]) { this.raise(side, hands[side], big); if (!(hands[side].on < 1)) this.raised[side] = { hand: hands[side], big }; }
     if (!inVR) this.swim(delta, head, forward, swimming, under, big);
   }
 
@@ -478,6 +489,34 @@ export class PlayerBody {
     this.closed[side] += ((hand.hold ?? loose) - this.closed[side]) * (1 - Math.exp(-(this.pressing?.[side] !== undefined ? 30 : 17) * this.tick));
     for (const { bone, angle, axis, lift, home } of this.curls[side]) (hand.thumbs && lift ? bone.quaternion.setFromAxisAngle(lift, -THUMB) : bone.quaternion.setFromAxisAngle(axis, angle * this.closed[side])).multiply(home);
     palm.updateWorldMatrix(false, true);
+  }
+
+  // Slik armene ser ut i speilet og for de andre: like lange som på figuren. Selv ser du dem strekke seg, så hånden fortsatt er der du holder den.
+  // hand.firm er hvor mye hånden holder fast i noe, fra 0 til 1. Da når den helt fram likevel.
+  // Svarer med hvor langt hver hånd ble flyttet, og det som setter armene tilbake.
+  mirrored() {
+    const moved = {};
+    const kept = [];
+    const { pressing } = this;
+    this.pressing = this.closed; // fingrene holder like hardt som før
+    for (const [side, { hand, big }] of Object.entries(this.raised)) {
+      const arm = ['Overarm', 'Underarm', 'Hånd'].map((n) => this.figure.bones[n + side]);
+      if (!arm.every(Boolean)) continue;
+      const [upper, lower, palm] = arm;
+      for (const bone of arm) kept.push([bone, bone.position.clone(), bone.quaternion.clone(), bone.scale.clone()]);
+      const was = palm.getWorldPosition(new THREE.Vector3());
+      for (const bone of [lower, palm]) if (spots.has(bone)) bone.position.copy(spots.get(bone));
+      upper.updateWorldMatrix(false, true);
+      const [from, elbow] = [upper, lower].map((bone) => bone.getWorldPosition(new THREE.Vector3()));
+      const long = from.distanceTo(elbow) + elbow.distanceTo(palm.getWorldPosition(new THREE.Vector3()));
+      this.reach(side, { ...hand, hold: undefined, slack: 1, position: natural(from, was, long).lerp(was, hand.firm ?? 0) }, big);
+      moved[side] = palm.getWorldPosition(new THREE.Vector3()).sub(was);
+    }
+    this.pressing = pressing;
+    return { moved, back: () => {
+      for (const [bone, position, quaternion, scale] of kept) { bone.position.copy(position); bone.quaternion.copy(quaternion); bone.scale.copy(scale); }
+      this.root.updateWorldMatrix(true, true);
+    } };
   }
 
   dispose() { this.figure.dispose(); }

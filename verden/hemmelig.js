@@ -5,11 +5,12 @@ import * as THREE from 'three';
 import { shared } from './flater.js';
 import { CELL, LAMP_COLOURS } from './bane.js';
 import { nugget as earned } from './oppgaver.js';
-import { EVERY, TOTAL, foundAll, foundIn, keepNugget } from './nuggets.js';
+import { EVERY, TOTAL, foundAll, foundIn, hasNugget, keepNugget } from './nuggets.js';
 import { standing } from './portaler.js';
 import { place } from './ruinby.js';
 import { Puffs, skyDome } from './ruinlys.js';
 import { firstTime } from './forklart.js';
+import { Chest } from './kiste.js';
 import { NUGGETS, isBonus, isSecret } from './skjult.js';
 import { Slings } from './slenge.js';
 import { Terrain } from './terreng.js';
@@ -205,13 +206,14 @@ export function sign(lines, { wide = 1.3, high = 0.7, board = '#7a5230', ink = '
 
 export class Secret {
   // slings er tauene og hvordan de ser ut, nuggets er stedene de ligger, og tick kalles hvert bilde med { game, bane, secret, delta }.
-  // En nugget med shut kommer ikke fram før reveal(nummeret).
-  constructor(quest, { hello, nuggets, slings = null, tick = null, setup = null }) {
+  // En nugget med shut kommer ikke fram før reveal(nummeret). hint er det Mango sier når den viser vei dit, og via er stedet du må innom først, som [x, y, z] eller en funksjon.
+  // chest er hvor skattekisten står, se kiste.js.
+  constructor(quest, { hello, nuggets, chest = null, slings = null, tick = null, setup = null }) {
     this.quest = quest;
     const { game, bane } = quest;
     Object.assign(this, { game, bane, tick, time: 0, spots: nuggets, falls: 0 });
     this.key = bane.key;
-    this.hello = isBonus(this.key) ? `Secret bonus world!\n${hello}` : `${hello}\n${NUGGETS[this.key]} hidden nuggets.`;
+    this.then = hello;
     this.far = game.camera.far;
     game.camera.far = FAR;
     game.camera.updateProjectionMatrix();
@@ -225,6 +227,9 @@ export class Secret {
     if (slings) game.slings = this.slings = new Slings(game, this.group, slings.list, slings);
     nuggets.forEach((n, i) => { if (!n.shut) this.reveal(i); });
     setup?.(this);
+    if (chest) this.chest = new Chest(this, { ...chest, at: [chest.at[0], bane.topAt(...chest.at), chest.at[1]] });
+    this.hello = this.greeting();
+    this.points = nuggets.map((n) => new THREE.Vector3(...n.at));
     const start = bane.start();
     this.lift = Infinity; // du skal stå øverst når du kommer
     this.safe = { x: (start.x + 0.5) * CELL, z: (start.y + 0.5) * CELL, h: bane.topAt((start.x + 0.5) * CELL, (start.y + 0.5) * CELL) };
@@ -242,6 +247,54 @@ export class Secret {
 
   get done() { return null; }
 
+  // Det første som blir sagt.
+  greeting() {
+    const [n, of] = [foundIn(this.key), NUGGETS[this.key]];
+    if (!this.chest) return `${this.then}\n${of} hidden nuggets.`;
+    if (this.chest.done) return 'We opened this chest!\nNow we can just play.';
+    return n === of ? 'The chest is full.\nOpen it!' : n ? `${n} of ${of} in the chest.\nFind the last ${of - n === 1 ? 'one' : of - n}!` : `Open the big chest!\nFind ${of} gold nuggets.`;
+  }
+
+  // Dit Mango viser vei: nuggetene du mangler, så kisten, og så portalen hjem.
+  get wanted() {
+    const { chest, key, bane } = this;
+    if (!chest) return [];
+    if (chest.done) return chest.stand ? [] : [this.exit ??= this.wayOut()];
+    if (chest.ready) return chest.flying.length ? [] : [chest.mid];
+    return this.spots.map((s, i) => {
+      if (hasNugget(`${key}-${i}`)) return null;
+      const via = typeof s.via === 'function' ? s.via(bane, this.game) : s.via;
+      const item = this.quest.items.find((o) => o.kind === 'nugget' && o.id === `${key}-${i}`);
+      const p = this.points[i];
+      if (via) p.set(...via); else if (item) p.copy(item.home); else p.set(...s.at); // en av dem flytter på seg
+      return p;
+    }).filter(Boolean);
+  }
+
+  wayOut() {
+    const { x, y } = this.bane.things.find((t) => t.type === 'portal');
+    const [a, b] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
+    return new THREE.Vector3(a, this.bane.topAt(a, b) + 1, b);
+  }
+
+  adviceFor(goal) {
+    if (!this.chest) return '';
+    if (goal === this.exit) return 'The portal takes us\nback to the story.';
+    if (goal === this.chest.mid) return 'Open the chest!';
+    return this.spots[this.points.indexOf(goal)]?.hint ?? '';
+  }
+
+  // Alle hullene er fulle.
+  filled() {
+    const { game, chest, bane } = this;
+    const near = game.head.distanceTo(chest.mid) < 6;
+    game.say(near ? 'The chest is full.\nOpen it!' : bane.kill < 0 ? 'The chest is full!\nGo back and open it.' : 'The chest is full! Jump\ndown and we land by it.', 5);
+    this.quest.help?.show();
+  }
+
+  // Hatten er ute av kisten.
+  won(prize) { this.game.say(`${prize.name}! It is yours.\nNo shop has this hat.`, 5); }
+
   reveal(i) {
     const { at } = this.spots[i];
     this.out ??= new Set();
@@ -252,8 +305,10 @@ export class Secret {
 
   // Bakken forsvant. Du kommer tilbake til det siste stedet du sto støtt.
   fall(words = '') {
-    const { game, safe } = this;
+    const { game } = this;
     if (game.trip) return;
+    if (this.chest?.ready) this.safe = this.chest.front; // skatten venter
+    const { safe } = this;
     this.falls++;
     this.lift = safe.h + EYE + 0.4;
     game.slings?.drop(false);
@@ -278,6 +333,8 @@ export class Secret {
     this.stood = under ? base : null;
     this.touchdown(delta, under, base);
     this.tick?.({ game, bane, secret: this, delta, under });
+    this.chest?.update(delta);
+    if (this.chest && !this.chest.done && !this.spoke && this.time > 8 && !game.note.visible && !game.trip) { this.spoke = true; if (!foundIn(this.key)) game.say(this.then, 3.5); } // så det som er spesielt her
     if (head.y < bane.kill) this.fall();
   }
 
@@ -305,6 +362,7 @@ export class Secret {
   leave() {
     const { game } = this;
     this.slings?.dispose();
+    this.chest?.dispose();
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
     game.camera.far = this.far;
     game.camera.updateProjectionMatrix();
@@ -326,11 +384,12 @@ export function takeNugget(quest, id, at = null) {
   earned(at);
   const many = foundAll();
   if (quest.bane?.game) quest.bane.wake = 2.4; // apekongen merker det
-  game.sound?.once(foundIn(place) === NUGGETS[place] ? 'jubel' : 'nokkel');
+  game.sound?.once(foundIn(place) === NUGGETS[place] && !isBonus(place) ? 'jubel' : 'nokkel'); // i bonusverdenene jubler det når kisten åpner seg
   game.shudder?.(0.8, 160);
   const extra = many % EVERY ? '' : '\nExtra life!';
   if (extra) quest.lives++;
   if (many === TOTAL) return `Every nugget!\nA crown for you!${extra}`;
+  if (isBonus(place)) return `${foundIn(place)} of ${NUGGETS[place]}!${extra}`;
   if (foundIn(place) === NUGGETS[place]) return `All ${NUGGETS[place]} here!${extra}`;
   if (firstTime('nugget')) return `A gold nugget! ${EVERY} of them\ngive us an extra life.${extra}`;
   return extra ? `${many} nuggets!${extra}` : `Bonus!\nNugget ${foundIn(place)} of ${NUGGETS[place]}`;

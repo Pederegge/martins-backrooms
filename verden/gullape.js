@@ -136,7 +136,10 @@ export class Duel {
 
   // Høyden på gulvet, og så høyt noe kan fly før det treffer taket.
   // from er høyden det kom fra, for det som flyr. Uten den gjelder det der du er.
-  floor(x, z, from) { return from === undefined ? this.bane.groundAt(x, z) : this.bane.floorUnder(x, z, from); }
+  floor(x, z, from) { return (from === undefined ? this.bane.groundAt(x, z) : this.bane.floorUnder(x, z, from)) - this.sunk(x, z); }
+
+  // Så dypt vannet er her. Bare i bassengene i Sandbox.
+  sunk(x, z) { return this.ground.wet ? this.bane.depthAt(Math.floor(x / CELL), Math.floor(z / CELL)) : 0; }
 
   roof(x, z, from) { return this.bane.roofOver(x, z, from ?? this.game.head.y); }
 
@@ -597,6 +600,7 @@ export class Duel {
     this.arm();
     if (this.apes) this.apes.ease = 1;
     match.start();
+    this.throws?.pluck();
     this.last = null;
     if (this.mode !== 'duell') return;
     const mine = starts?.get('you');

@@ -47,11 +47,11 @@ const YOLK = { x: 47.6, z: 10.4, r: 1.35, h: 14.1, way: [0, 12, -1.5] };
 const HOT = 0.35;        // så langt over kakaoen er øynene dine for nære
 
 const NUGGETS = [
-  { at: [21.6, 14.1, 52.9] },  // på en marshmallow i koppen
-  { at: [26.2, 13.2, 43.6] },  // øverst på kjeksen
-  { at: [33.6, 22.2, 5.6] },   // bak eska på hylla
-  { at: [48, 20.1, 6.4] },     // oppå kjøkkenvifta
-  { at: [28.5, 12.6, 9.8], duck: true }, // på ryggen til badeanda
+  { at: [21.6, 14.1, 52.9], hint: 'Climb into the mug.\nHop on a marshmallow!' },  // på en marshmallow i koppen
+  { at: [26.2, 13.2, 43.6], hint: 'Climb the cookies!' },  // øverst på kjeksen
+  { at: [33.6, 22.2, 5.6], hint: 'Use the toaster!\nIt pops us up.', via: (bane, { head }) => (head.y < SHELF ? [TOAST.x, TOAST.h + 0.9, TOAST.z] : null) },   // bak eska på hylla
+  { at: [48, 20.1, 6.4], hint: 'Hop on the egg yolk!\nGet up on the hood.', via: (bane, { head }) => (head.y < 19.4 ? [YOLK.x, YOLK.h + 0.9, YOLK.z] : null) },     // oppå kjøkkenvifta
+  { at: [28.5, 12.6, 9.8], duck: true, hint: 'Get on the rubber duck!' }, // på ryggen til badeanda
 ];
 const BAGS = [
   { x: 29, y: 17.2, z: 33, long: 7.2, wide: 2.8, way: [0, 1], phase: 0, thick: 0.03 },
@@ -77,7 +77,7 @@ export function map() {
   bane.trunks.push(...SHAKERS.map(([a, b]) => ({ x: a, z: b, r: 0.76, top: TABLE + 3.2, stand: true })));
   Object.assign(bane, { mallows, duck, air: 'kjokken' });
   bane.build = (renderer) => build(bane, renderer);
-  bane.chapter = (quest) => new Secret(quest, { hello: 'You are tiny!\nFind 5 nuggets.', nuggets: NUGGETS, slings: { list: BAGS, ...bane.bags }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
+  bane.chapter = (quest) => new Secret(quest, { hello: 'We are tiny!', nuggets: NUGGETS, chest: { at: [33.3, 44.4], turn: -0.45 }, slings: { list: BAGS, ...bane.bags }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
   return bane;
 }
 

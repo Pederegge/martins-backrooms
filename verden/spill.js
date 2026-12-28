@@ -529,7 +529,7 @@ export class Game {
   }
 
   readControllers(move, delta) {
-    if (this.seated) { this.seated.feel(this.renderer.xr.getSession().inputSources); return; } // du spiller på TV-en, se sofakrok.js
+    if (this.seated) { this.seated.feel(this.renderer.xr.getSession().inputSources, delta); return; } // du spiller i lobbyen, se sofakrok.js og spillemaskin.js
     for (const source of this.renderer.xr.getSession().inputSources) {
       const pad = source.gamepad;
       if (!pad) continue;
@@ -1507,7 +1507,8 @@ export class Game {
       const palms = {};
       for (const [side, h] of Object.entries(this.held)) {
         const palm = h.position.clone().addScaledVector(h.direction, PALM);
-        if (!this.quest?.lobby?.sofa.near(palm)) palms[side] = palm;
+        const { sofa, arcade } = this.quest?.lobby ?? {};
+        if (!sofa?.near(palm) && !arcade?.near(palm)) palms[side] = palm;
       }
       const pull = this.arms.update(delta, this.bane, {
         palms, eyes: this.camera.position, matrix: this.body.matrixWorld, turn: this.body.rotation.y, head: this.head,

@@ -9,24 +9,28 @@ import * as look from './flater.js';
 import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { hintOf, isOpen } from './laaser.js';
+import { TELLY } from './plantegning.js';
 import { Console } from './retro/konsoll.js';
 import { Pipes } from './retro/pipelyd.js';
-import { COLOURS, H, W } from './retro/piksler.js';
+import { H, W } from './retro/piksler.js';
+import { screenMaterial, sendColours } from './retro/skjerm.js';
+import { BLOCKS as MACHINE, cabinet } from './spillemaskin.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { within as between } from './smaatt.js';
 
-const MID = -1.85;                // midten av TV-en og sofaen
-const [SOFA, TV] = [10, 11.62];    // hvor langt ut i rommet de står
+const { x: MID, sofa: SOFA, tv: TV } = TELLY;
 const [WIDE, DEEP] = [2.1, 0.74];  // sofaen
 export const SEAT = 0.26;          // høyden på puta
 const SPOTS = [MID + 0.62, MID, MID - 0.62]; // plassene, fra venstre når du ser på TV-en
 const [GLASS, LOW] = [[1.12, 0.84], 0.5];    // skjermen, og hvor høyt den begynner
+const BIG = { wide: 2.24, high: 1.68, y: 2.4, z: TV + 0.34 }; // storskjermen over TV-en, med det samme bildet på begge sidene
+const POUFS = [[MID + 1.62, SOFA + 1.02, '#2f8f84'], [MID - 1.62, SOFA + 1.02, '#d99a2b']]; // til dem som ser på
 const EYES = 0.98;                 // øynene dine når du sitter
 const RESTS = [MID + WIDE / 2 - 0.1, MID - WIDE / 2 + 0.1]; // kontrollerne ligger på armlenene
 const GRAB = 0.26;                 // så nær må hånden være
 const NEAR = 2.6;                  // og så nær må du være på skjermen
 const IDLE = [18, 50];             // sekunder mellom hver gang apene spiller for seg selv
-const WATCHED = 6.5;              // så nær må du være for at bildet på TV-en skal tegnes
+const WATCHED = 13;                // så nær må du være for at bildet på TV-en skal tegnes
 const LATE = 6;                    // så lenge venter vi på at en ape setter seg
 const DEAD = 0.45;                 // så langt må stikka skyves
 
@@ -36,7 +40,9 @@ export const BLOCKS = [
   { x: MID, z: SOFA - 0.29, wide: WIDE, deep: 0.22, high: 0.56, over: true },
   ...RESTS.map((x) => ({ x, z: SOFA - 0.01, wide: 0.18, deep: DEEP - 0.02, high: 0.4, over: true })),
   { x: MID, z: TV, wide: 1.5, deep: 0.56, high: 1.45 },
-  { x: -2.76, z: 10.35, wide: 0.42, deep: 2.1, high: 0.4 },
+  ...[-1, 1].map((s) => ({ x: MID + s * (BIG.wide / 2 + 0.06), z: BIG.z, wide: 0.14, deep: 0.3, high: 3.3 })),
+  ...POUFS.map(([x, z]) => ({ x, z, wide: 0.5, deep: 0.5, high: 0.3 })),
+  ...MACHINE, // spillemaskinen på langveggen
 ];
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -64,39 +70,6 @@ function soft(w, h, d, r, [x, y, z], turn = [0, 0, 0]) {
 
 const tube = (points, r, n = 10) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => V(...p))), n, r, 6);
 
-// Skjermen. Punktene er tall i paletten, så hele bildet er 48 kB.
-function screenMaterial(pixels) {
-  const map = new THREE.DataTexture(pixels.data, W, H, THREE.RedFormat, THREE.UnsignedByteType);
-  const colours = new THREE.DataTexture(new Uint8Array(COLOURS * 4).fill(255), COLOURS, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
-  for (const t of [map, colours]) { t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; }
-  const material = new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: map }, uColours: { value: colours }, uLight: { value: new THREE.Vector3(1, 1, 1) } },
-    vertexShader: 'varying vec2 vUv; varying vec3 vEye; void main() { vUv = uv; vec4 at = modelViewMatrix * vec4(position, 1.0); vEye = normalize(normalMatrix * normal) * dot(normalize(-at.xyz), normalize(normalMatrix * normal)); gl_Position = projectionMatrix * at; }',
-    fragmentShader: `uniform sampler2D uMap, uColours; uniform vec3 uLight; varying vec2 vUv; varying vec3 vEye;
-      const vec2 SIZE = vec2(${W}.0, ${H}.0);
-      vec3 dotAt(vec2 at) {
-        float n = texture2D(uMap, (clamp(at, vec2(0.0), SIZE - 1.0) + 0.5) / SIZE).r * 255.0;
-        return pow(texture2D(uColours, vec2((n + 0.5) / ${COLOURS}.0, 0.5)).rgb, vec3(2.2));
-      }
-      void main() {
-        vec2 p = vUv * 2.0 - 1.0;
-        vec2 at = vec2(vUv.x, 1.0 - vUv.y) * SIZE - 0.5;
-        vec2 wide = clamp(fwidth(at), 0.0, 1.0);
-        vec2 f = fract(at);
-        f = smoothstep(0.5 - 0.5 * wide - 0.08, 0.5 + 0.5 * wide + 0.08, f); // skarpe punkter uten taggete kanter
-        vec2 i = floor(at);
-        vec3 c = mix(mix(dotAt(i), dotAt(i + vec2(1.0, 0.0)), f.x), mix(dotAt(i + vec2(0.0, 1.0)), dotAt(i + vec2(1.0)), f.x), f.y);
-        float lines = 0.5 + 0.5 * cos((at.y + 0.5) * 6.2832);
-        c *= mix(1.0, 1.08 - 0.2 * lines, 1.0 - smoothstep(0.25, 0.6, wide.y));  // linjene i bildet, bare når du er nær
-        c *= 1.0 - 0.35 * pow(max(abs(p.x), abs(p.y)), 6.0);
-        c += 0.02 + 0.03 * smoothstep(0.35, 0.0, length(p - vec2(-0.55, 0.62)));  // glasset
-        gl_FragColor = vec4(c * uLight, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  return { material, map, colours };
-}
-
 export class SofaCorner {
   constructor(lobby) {
     const { game, group } = lobby;
@@ -122,7 +95,7 @@ export class SofaCorner {
     const put = (g, colour, uneven = 0.06) => parts.push(paint(g, colour, uneven));
     const box = (size, at, colour, uneven) => put(new THREE.BoxGeometry(...size).translate(...at), colour, uneven);
     // Teppet er ringer som ligger oppå hverandre.
-    [['#5a2f22', 1.36], ['#c8642c', 1.27], ['#e6a23c', 1.0], ['#7a3b2a', 0.72], ['#e9d6a8', 0.42]].forEach(([c, r], i) => put(new THREE.CylinderGeometry(r, r, 0.006, 40).scale(1, 1, 0.62).translate(MID, 0.01 + i * 0.0035, SOFA + 0.62), c, 0.14));
+    [['#5a2f22', 1.36], ['#c8642c', 1.27], ['#e6a23c', 1.0], ['#7a3b2a', 0.72], ['#e9d6a8', 0.42]].forEach(([c, r], i) => put(new THREE.CylinderGeometry(r, r, 0.006, 40).scale(1.6, 1, 1.05).translate(MID, 0.01 + i * 0.0035, SOFA + 0.55), c, 0.14));
     // Sofaen: ramme, tre puter, tre ryggputer og to armlener.
     const [cloth, light, dark] = ['#b4552a', '#c96a35', '#8d3f20'];
     put(soft(WIDE, 0.16, DEEP - 0.04, 0.04, [MID, 0.13, SOFA - 0.02]), dark);
@@ -147,10 +120,18 @@ export class SofaCorner {
     for (const s of [-1, 1]) {
       put(soft(0.08, GLASS[1] + 0.14, 0.1, 0.03, [MID + s * (bw + 0.035), middle, front + 0.1]), '#211d1c', 0.02);
       put(soft(GLASS[0] + 0.14, 0.08, 0.1, 0.03, [MID, middle + s * (bh + 0.035), front + 0.1]), '#211d1c', 0.02);
-      put(tube([[MID + s * 0.03, middle + bh + 0.1, TV + 0.08], [MID + s * 0.34, middle + bh + 0.5, TV + 0.12]], 0.006, 2), '#b9bec4', 0);
-      put(new THREE.SphereGeometry(0.014, 8, 6).translate(MID + s * 0.34, middle + bh + 0.5, TV + 0.12), '#d9dde2', 0);
+      put(tube([[MID + s * 0.03, middle + bh + 0.1, TV + 0.08], [MID + s * 0.2, middle + bh + 0.26, TV + 0.12]], 0.006, 2), '#b9bec4', 0);
+      put(new THREE.SphereGeometry(0.014, 8, 6).translate(MID + s * 0.2, middle + bh + 0.26, TV + 0.12), '#d9dde2', 0);
     }
     put(new THREE.CylinderGeometry(0.05, 0.07, 0.04, 14).translate(MID, middle + bh + 0.12, TV + 0.08), '#2b2626', 0);
+    // Storskjermen: en ramme på to stolper bak TV-en.
+    for (const s of [-1, 1]) {
+      box([0.1, BIG.y + BIG.high / 2 + 0.06, 0.1], [MID + s * (BIG.wide / 2 + 0.06), (BIG.y + BIG.high / 2 + 0.06) / 2, BIG.z], '#23272a', 0.02);
+      box([0.16, 0.05, 0.5], [MID + s * (BIG.wide / 2 + 0.06), 0.025, BIG.z], '#23272a', 0.02);
+      box([BIG.wide + 0.2, 0.09, 0.12], [MID, BIG.y + s * (BIG.high / 2 + 0.045), BIG.z], '#23272a', 0.02);
+      box([BIG.wide + 0.04, 0.025, 0.14], [MID, BIG.y + s * (BIG.high / 2 + 0.045), BIG.z], '#e0672a', 0);
+    }
+    for (const [x, z, colour] of POUFS) put(soft(0.52, 0.3, 0.52, 0.13, [x, 0.15, z]), colour, 0.1);
     // Konsollen står på hylla under, med en kassett i, og noen kassetter ved siden av.
     const [cx, cy, cz] = [MID + 0.2, 0.08, TV - 0.1];
     put(soft(0.42, 0.1, 0.27, 0.018, [cx, cy + 0.05, cz]), '#e4dcc8', 0.03);
@@ -160,11 +141,12 @@ export class SofaCorner {
     for (const [dx, c] of [[-0.15, '#c93a32'], [-0.1, '#4a4a55']]) box([0.03, 0.014, 0.012], [cx + dx, cy + 0.075, cz - 0.134], c, 0);
     if (isOpen('retro')) [['#2f7dc4', 0], ['#45a457', 0.05], ['#8a4fc0', -0.06]].forEach(([c, a], i) => put(new THREE.BoxGeometry(0.15, 0.022, 0.12).rotateY(a).translate(MID - 0.42, 0.092 + i * 0.024, TV - 0.1), c, 0.03));
     put(tube([[cx - 0.1, cy + 0.03, cz + 0.13], [cx - 0.3, 0.09, TV + 0.2], [MID - 0.1, 0.3, TV + 0.26]], 0.007), '#1c1a1a', 0);
+    parts.push(cabinet()); // spillemaskinen er med her, så den ikke koster et eget tegnekall
     this.set = new THREE.Mesh(mergeGeometries(parts), roomPaint());
     this.group.add(this.set);
     for (const g of parts) g.dispose();
 
-    this.picture = screenMaterial(this.console.screen);
+    this.picture = screenMaterial(this.console.screen.data, W, H);
     const glass = new THREE.PlaneGeometry(...GLASS, 14, 10);
     const at = glass.attributes.position;
     for (let i = 0; i < at.count; i++) at.setZ(i, 0.028 * (1 - (at.getX(i) / bw) ** 2) * (1 - (at.getY(i) / bh) ** 2)); // litt buet
@@ -173,6 +155,10 @@ export class SofaCorner {
     this.glass.rotation.y = Math.PI;
     this.glass.position.set(MID, middle, front + 0.105);
     this.group.add(this.glass);
+    const sides = [Math.PI, 0].map((turn) => new THREE.PlaneGeometry(BIG.wide, BIG.high).translate(0, 0, 0.05).rotateY(turn));
+    this.big = new THREE.Mesh(mergeGeometries(sides), this.picture.material);
+    this.big.position.set(MID, BIG.y, BIG.z);
+    this.group.add(this.big);
     this.send();
 
     this.pads = [0, 1].map((side) => {
@@ -195,15 +181,7 @@ export class SofaCorner {
   }
 
   // Sender bildet til skjermkortet.
-  send() {
-    const { map, colours } = this.picture;
-    const { screen } = this.console;
-    map.needsUpdate = true;
-    if (!screen.changed) return;
-    screen.changed = false;
-    for (let i = 0; i < COLOURS; i++) for (let k = 0; k < 3; k++) colours.image.data[i * 4 + k] = screen.palette[i * 3 + k];
-    colours.needsUpdate = true;
-  }
+  send() { sendColours(this.picture, this.console.screen); }
 
   // --- Lyd og stemning ---
 
@@ -262,7 +240,7 @@ export class SofaCorner {
     this.console.leave(side);
     this.free();
     if (this.sword) this.sword.visible = true;
-    this.move(0.42, SOFA + 0.05);
+    this.move(MID + 1.6, SOFA + 0.05);
     this.rest = between(IDLE);
     this.lock = this.time + 0.6; // hånden er fortsatt lukket
   }
@@ -456,6 +434,7 @@ export class SofaCorner {
     this.pipes.dispose();
     this.set.geometry.dispose();
     this.glass.geometry.dispose();
+    this.big.geometry.dispose();
     this.picture.material.dispose();
     this.picture.map.dispose();
     this.picture.colours.dispose();

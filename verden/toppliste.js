@@ -37,6 +37,8 @@ export const LISTS = {
   mester: { name: 'Championship', order: most('score'), text: (r) => [`${r.score}`, r.hits ? `${r.hits} hits` : ''], good: (r) => r.score > 0 },
   tennis: { name: 'Treetop Tennis', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
   brawl: { name: 'Alley Apes', order: most('score', 'wins'), text: (r) => [`${r.score}`, inRow(r)], good: (r) => r.score > 0 },
+  frukt: { name: 'Hungry Bo', order: most('score'), text: (r) => [`${r.score}`, r.stage ? `level ${r.stage}` : ''], good: (r) => r.score > 0 },
+  klatre: { name: 'Kiki Up', order: most('score'), text: (r) => [`${r.score}`, ''], good: (r) => r.score > 0 },
   ting: { name: 'Be a thing', order: most('score'), text: (r) => [`${r.score}`, ''], good: (r) => r.score > 0 },
   monsteret: { name: 'Be the monster', joins: 'gjemsel', order: (a, b) => caught(b) - caught(a) || (b.caught ?? 0) - (a.caught ?? 0), text: (r) => [`${caught(r)}`, r.night ? `night ${r.night}` : `${r.caught ?? 0} caught`], good: (r) => caught(r) > 0 },
   uendelig: { name: 'Endless halls', order: (a, b) => lasted(b) - lasted(a) || b.floor - a.floor, text: (r) => [`${lasted(r)}`, `floor ${r.floor}`], good: (r) => r.floor > 1 || r.score > 0 },
@@ -96,12 +98,16 @@ export function crowns() {
 // Leder den som spilte sist, i minst ett spill? Da har apen krone på.
 export const leads = () => crowns().has(playing());
 
+// Poengene for en runde som ikke kan stå på lista.
+export const unlisted = (key, round) => reward(key, { ...round, level: earnedLevel() }, false, true);
+
 // Setter en runde inn i lista. Svarer med plassen, der 1 er best, eller 0 når den ikke kom med.
 // Kom den med, føres den på den som spiller.
 export function enter(key, round) {
   const { order, good } = LISTS[key];
-  if (!good(round) || !counts(key)) return 0; // har du stilt om på tid eller liv ved portalen, kan ikke rundene sammenlignes
+  if (!good(round)) return 0;
   round = { ...round, level: earnedLevel() };
+  if (!counts(key)) { reward(key, round, false, true); return 0; } // har du stilt om på tid eller liv ved portalen, får du poengene, men rundene kan ikke sammenlignes på lista
   begins();
   const [first] = topOf(key);
   reward(key, round, Boolean(first) && order(round, first) < 0);

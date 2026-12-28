@@ -180,7 +180,10 @@ async function clear(root, dir) {
 async function through(root) {
   const parts = [0, 1, 2, 3, 4, 5];
   let bad = 0;
-  for (const s of await run(root, parts.map((part) => ['portaler', 'portaler.cjs', [part, parts.length, 'vr'], 420]))) {
+  // Tre om gangen. Hver av dem bruker over 2 GB, og med alle seks på en gang går maskinen tom for minne.
+  const some = (list) => run(root, list.map((part) => ['portaler', 'portaler.cjs', [part, parts.length, 'vr'], 420]));
+  const done = [...await some(parts.slice(0, 3)), ...await some(parts.slice(3))];
+  for (const s of done) {
     if (/^GRØNT/m.test(s.text)) continue;
     bad++;
     for (const line of s.text.match(/^RØDT.*/gm) ?? [s.text.trim().slice(-200)]) stop('Portaler', line.replace(/^RØDT,? /, ''));

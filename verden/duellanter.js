@@ -308,12 +308,13 @@ export class Duellists extends Squad {
   get skill() { return this.law.skill?.[level()] ?? SAME; }
 
   // Gulvet under en som er her, på det nivået den er.
-  ground(x, z, who) { return this.bane.floorFor(x, z, who?.chimp?.ground ?? who?.y ?? 0); }
+  // I et grunt basseng står de på bunnen.
+  ground(x, z, who) { return this.bane.floorFor(x, z, who?.chimp?.ground ?? who?.y ?? 0) - this.range.sunk(x, z); }
 
   // Kan den stå her? who er apen, eller et sted med y. Uten den gjelder det der du er.
   free(x, z, who) {
     const { bane } = this;
-    if (!bane.isInside(x, z) || this.guide.fires.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL)))) return false;
+    if (!bane.isInside(x, z) || bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) > 1 || this.guide.fires.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL)))) return false;
     const y = who?.chimp?.ground ?? who?.y;
     const floor = y === undefined ? bane.groundAt(x, z) : bane.floorFor(x, z, y);
     if (y !== undefined && Math.abs(floor - y) > 0.65) return false; // ingen av dem går ut over en kant

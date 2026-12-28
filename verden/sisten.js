@@ -12,6 +12,7 @@ import { outside } from './vakter.js';
 import { Life, Resident } from './villliv.js';
 import { Ways } from './villvei.js';
 import { clock as mmss } from './smaatt.js';
+import { play } from './oppgaver.js';
 
 const STORE = `chimps.sisten${TESTING ? '.test' : ''}`;
 const PALS = 5;
@@ -291,6 +292,7 @@ export class Tag extends Squad {
   // who er vinneren som tekst, eller null når du slo på tromma for å slutte.
   finish(words) {
     const { game } = this;
+    if (words) play('sisten', game.head);
     const you = this.you;
     for (const b of this.bots) { if (!b.tied) b.leave(); Object.assign(b, { red: false, trail: null, target: null, plan: null }); }
     this.gate.locked = false;

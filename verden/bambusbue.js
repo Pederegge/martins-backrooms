@@ -1,12 +1,17 @@
 // Buen av bambus i Build to survive. Du har den fra du begynner, og pilene tar aldri slutt. X (G på skjerm) bytter mellom buen og klubba.
 import * as THREE from 'three';
-import { Bow } from '../monstre/bue.js';
+import { Bow, DROP } from '../monstre/bue.js';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { rich } from './dagslys.js';
 import { Pile, grit } from './ruinlys.js';
 import { gap } from './smaatt.js';
 
 const SPARE = 5;          // piler man ser på buen
 const [HIGH, NOCK, LONGEST] = [0.072, 0.135, 0.5]; // der pila ligger, og strengen i ro og helt trukket, som i bue.js
+const SWIFT = 1.25;       // pilene er så mye raskere enn i den store buen, for her er det langt til fiendene
+const HELP = 0.11;        // så skjevt kan du sikte og fortsatt treffe, i radianer
+const REACH = 45;         // og så langt unna
+const FULL = 22;          // går pila fortere enn dette, var buen trukket mer enn halvveis
 const up = new THREE.Vector3(0, 1, 0);
 const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
 
@@ -40,14 +45,15 @@ export function bambooBow(material) {
   arrow.add(new THREE.ConeGeometry(0.02, 0.075, 4).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(0, 0, -0.45), FLINT, 0.4);
   for (const t of [0, 2.09, 4.19]) arrow.add(new THREE.BoxGeometry(0.003, 0.034, 0.11), new THREE.Matrix4().makeRotationZ(t).multiply(new THREE.Matrix4().makeTranslation(0, 0.018, 0.22)), t ? [2.3, 2.1, 1.7] : [2.2, 0.5, 0.25], 0.05);
   const first = arrow.mesh(material);
-  const model = { root, glow: { color: new THREE.Color() }, quiver: [], drawn: 0, ready: Promise.resolve() };
+  const model = { root, glow: { color: new THREE.Color() }, drawn: 0, ready: Promise.resolve() };
   // Bue.js legger pila 0,6 m bak spissen, og der er det ingenting her. Derfor flyttes den fram.
   model.arrow = () => { const g = new THREE.Group(); const m = first.clone(); m.position.z = -0.2; g.add(m); return g; };
   model.nocked = first.clone();
   root.add(model.nocked);
-  for (let i = 0; i < SPARE; i++) { const s = first.clone(); s.position.set(0.05, -0.1, 0.03 + 0.022 * i); s.rotation.x = Math.PI / 2; root.add(s); model.quiver.push(s); }
+  // Pilene på siden av buen tar aldri slutt, så de er én form.
+  root.add(new THREE.Mesh(mergeGeometries(Array.from({ length: SPARE }, (_, i) => first.geometry.clone().rotateX(Math.PI / 2).translate(0.05, -0.1, 0.03 + 0.022 * i))), first.material));
   root.traverse((o) => { o.frustumCulled = false; });
-  model.pose = (drawn, on, left, shiver = 0) => {
+  model.pose = (drawn, on, _, shiver = 0) => {
     model.drawn = drawn;
     for (const { mesh, m, tip } of limbs) {
       const bent = 0.42 * drawn;
@@ -66,17 +72,16 @@ export function bambooBow(material) {
     });
     model.nocked.visible = on;
     model.nocked.position.copy(nock).setX(0).z -= 0.3;
-    model.quiver.forEach((s, i) => { s.visible = i < left - (on ? 1 : 0); });
   };
   model.pose(0, true, SPARE);
   return model;
 }
 
 export class Archery {
-  // onHit(monsteret, veien, om buen var helt trukket, stedet) tar modusen seg av.
-  constructor(chapter, { horde, onHit }) {
+  // onHit(monsteret, veien, om buen var helt trukket, stedet, om det var i hodet) og onLand(stedet) tar modusen seg av.
+  constructor(chapter, { horde, onHit, onLand = null }) {
     const { game } = chapter;
-    Object.assign(this, { chapter, game, horde, onHit, drawn: false });
+    Object.assign(this, { chapter, game, horde, onHit, onLand, drawn: false });
     const material = rich(grit(chapter.bane.scenery.plank, { pale: 0.88, bright: 2.7 }), { relief: 0.012, moss: 0, worn: 0.25 });
     this.bow = new Bow(chapter.group, { onSound: (name, level, rate) => { const { x, y, z } = game.head; game.sound?.from(name, [x, y - 0.2, z], { level, rate, reach: 3 }); }, onBang: () => {} });
     this.bow.model = bambooBow(material);
@@ -95,6 +100,9 @@ export class Archery {
     this.game.shudder?.(0.4, 40);
   }
 
+  // Buen kommer fram av seg selv.
+  ready() { if (!this.drawn) this.swap(); }
+
   pull() {
     if (this.game.inVR || !this.drawn) return false;
     this.bow.holding = true;
@@ -112,14 +120,37 @@ export class Archery {
       const before = bow.draw;
       let down = false;
       for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') down = Boolean(s.gamepad?.buttons[0]?.pressed || s.gamepad?.buttons[1]?.pressed);
-      const targets = this.horde.aims();
-      const shot = bow.carry(delta, game.inVR ? { hands, pulls: down, targets } : { camera, targets });
+      const shot = bow.carry(delta, game.inVR ? { hands, pulls: down } : { camera });
+      if (shot?.at) this.guide(shot);
       if (shot?.at && !game.inVR) this.streak(shot);
       if (shot?.at) game.shudder?.(0.9, 70);
       else if (bow.gripped && before < 0.97 && bow.draw >= 0.97) game.shudder?.(0.9, 45);
     } else { bow.gripped = bow.holding = bow.asked = false; bow.draw = 0; }
     this.beat = delta;
     bow.fly(delta, (from, to) => this.meets(from, to));
+  }
+
+  // Hjelper pila det siste stykket. Den sikter dit monsteret er når pila kommer fram, ikke der det var da du slapp.
+  guide(shot) {
+    const speed = shot.speed.length() * SWIFT;
+    const course = shot.speed.clone().addScaledVector(up, -0.5).normalize();
+    let best = Infinity;
+    let goal = null;
+    let aimed = null;
+    for (const target of this.horde.aims()) {
+      const { foe, position, radius } = target;
+      const way = a.copy(position).sub(shot.at);
+      const far = way.length();
+      if (far > REACH) continue;
+      const off = way.angleTo(course);
+      if (off >= best || off - Math.atan(0.6 * radius / far) > HELP) continue;
+      best = off;
+      aimed = target;
+      goal = position.clone().addScaledVector(foe.pace, far / speed);
+    }
+    if (aimed) aimed.foe.eyed = Boolean(aimed.head); // siktet du på hodet, teller det som et treff der
+    if (goal) course.copy(goal).sub(shot.at).normalize();
+    shot.speed.copy(course).multiplyScalar(speed).y += goal ? 0.5 * DROP * goal.distanceTo(shot.at) / speed : 0.5;
   }
 
   // På skjerm er pila liten og rask, så den får en lys stripe etter seg.
@@ -134,7 +165,7 @@ export class Archery {
   // Det pila treffer på veien fra from til to.
   meets(from, to) {
     const hit = this.horde.pierced(from, to);
-    if (hit) { this.onHit(hit.foe, to.clone().sub(from).normalize(), to.distanceTo(from) > 20 * this.beat, hit.at); return hit.at; }
+    if (hit) { this.onHit(hit.foe, to.clone().sub(from).normalize(), to.distanceTo(from) > FULL * SWIFT * this.beat, hit.at, hit.head || hit.foe.eyed); return hit.at; }
     const { bane } = this.chapter;
     if (to.y < bane.earth(to.x, to.z) + 0.03 || bane.solidAt(to.x, to.y, to.z)) return to.clone();
     if ((bane.close(to.x, to.z)?.trunks ?? []).some((t) => t.tree && to.y < t.top && gap(t, to) < t.r)) return from.clone();
@@ -142,6 +173,7 @@ export class Archery {
   }
 
   landed(at) {
+    this.onLand?.(at);
     this.game.sound?.from('kokos', at.toArray(), { level: 0.6, rate: 1.7, reach: 5 });
     this.game.world.puffs?.ring(at.x, at.y, at.z, 0.15, { many: 3, size: 0.2, seconds: 0.5, up: 0.1 });
   }

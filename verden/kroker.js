@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { Beat, banana, drum, key, strum, tone } from './bandlyd.js';
+import { RACKETS, TABLE, buildTable } from './bordtennis.js';
 import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { HALL } from './plantegning.js';
@@ -75,6 +76,7 @@ export const PROPS = [
   { make: stick, r: 0.02, spring: 0.4, voice: 'pinne', flat: true, stick: true, home: [DRUMKIT[0].x - 0.1, 0.51, DRUMKIT[0].z - 0.06], hangs: true, turn: -Math.PI / 2 },
   { make: stick, r: 0.02, spring: 0.4, voice: 'pinne', flat: true, stick: true, home: [DRUMKIT[0].x - 0.1, 0.51, DRUMKIT[0].z + 0.06], hangs: true, turn: -Math.PI / 2 },
   ...GEAR, // nye ting settes bakerst, for vennene kjenner dem på nummeret
+  ...RACKETS,
 ];
 
 // --- Det man slår på, i den rekkefølgen vennene kjenner dem. Nye settes bakerst ---
@@ -90,6 +92,7 @@ export const BLOCKS = [
   { x: DESK.x, z: DESK.z, wide: DESK.wide, deep: DESK.long, high: TOP, open: true },
   { x: STOVE.x, z: STOVE.z, wide: STOVE.wide, deep: STOVE.long, high: TOP, open: true },
   ...STAGE_BLOCKS,
+  TABLE,
 ];
 
 // Krakkene er 32 cm høye, og scenen 14. Du løftes mykt opp når du går inn på dem. x og z er i lobbyens mål.
@@ -173,6 +176,7 @@ export class Corners {
     const put = (g, colour, uneven = 0.08) => parts.push(paint(g, colour, uneven));
     kitchen(put);
     buildStage(put);
+    buildTable(put);
     this.set = new THREE.Mesh(mergeGeometries(parts), roomPaint());
     this.menu = menu();
     group.add(this.set, this.menu);
@@ -187,7 +191,7 @@ export class Corners {
     const { toys } = this;
     // Fra stua er maten på disken for liten til å ses. bakvegg.js styrer visible, så dette går på laget.
     const near = head.x > WALL - 0.1;
-    for (const t of toys.toys) if (t.home) t.mesh.layers.mask = near || t.at.x < WALL + 0.1 ? 1 : 0;
+    for (const t of toys.toys) if (t.home) t.mesh.layers.mask = near || t.at.x < WALL + 0.1 ? 1 : 0; else t.mesh.layers.mask = t.at.distanceTo(head) < 10 ? 1 : 0;
     this.menu.layers.mask = near ? 1 : 0;
     this.lights.update(delta, this.beat.on ? this.beat.step : null, near);
     for (const [side, palm] of Object.entries(palms)) {
@@ -306,6 +310,7 @@ export class Corners {
   // Svarer om dette er noe man kan bruke. Etter tre biter ligger det en ny på disken.
   use(t, side = 'R') {
     const { game, toys } = this;
+    if (t.racket) return toys.pong.click();
     if (t.plays) { this.play(t, 0.8); return true; }
     if (!t.food && t.voice !== 'mik') return false;
     if (this.wait > 0) return true;
