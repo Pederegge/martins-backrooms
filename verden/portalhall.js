@@ -233,7 +233,7 @@ export class Gates {
       const facing = -(forward.x * g.out.x + forward.z * g.out.z);
       if (this.shy === g || out > 1.95 || Math.abs(along) > 0.85 || facing < 0.6) continue;
       this.shy = g; // panelet kommer ikke igjen før du har gått litt bort
-      if (firstVisit()) game.say(game.inVR ? 'Find Kiki first!' : 'Find Kiki first!\nWalk into the green light.', 3);
+      if (firstVisit()) game.say(game.inVR ? 'Find Kiki first!' : 'Find Kiki first!\nFollow START STORY.', 3);
       else if (!isOpen(g.key)) { game.flat?.('klikk', 0.5); game.say(`${g.mode.name} is locked.\n${hintOf(g.key)}.`, 5); } else panel.show(g);
     }
     if (!here) this.shy = null;

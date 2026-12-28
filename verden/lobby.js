@@ -307,6 +307,14 @@ export class Lobby {
     for (const [x, r, start] of [[WIDE[1] - 0.18, 0.09, 0], [WIDE[1] - 0.4, 0.05, 0], [WIDE[0] + 0.14, 0.07, from]]) kit.add(this.metal, new THREE.CylinderGeometry(r, r, DEEP - start, 10), [x, HEIGHT - 0.16, (DEEP + start) / 2], [Math.PI / 2, 0, 0]);
   }
 
+  // Den første gangen viser et merke på skjermen hvor historien begynner. Se skjermsikte.js.
+  get beacon() {
+    const { game } = this;
+    if (game.inVR || !firstVisit() || !this.gate || game.mate?.caged || this.gate.worldToLocal(game.head.clone()).z < 0.3) return null; // Mango skal ut av buret først, og ute i gangen trengs det ikke
+    const at = this.gate.getWorldPosition(new THREE.Vector3());
+    return Math.hypot(at.x - game.head.x, at.z - game.head.z) > 1.5 ? { x: at.x, y: at.y + 1.5, z: at.z, name: 'START STORY' } : null;
+  }
+
   // Døra til usafe sone er rett til venstre for speilet. Kraftfeltet står i åpningen, og klokka over viser hvor lenge det holder.
   makeDoor() {
     const g = this.gate = this.wall(this.group, WIDE[0], 1, Math.PI / 2);

@@ -1486,6 +1486,7 @@ export class Game {
     }
 
     this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
+    if (!this.inVR && !still && !swung && !swimming && move.y < 0 && this.keys.has('KeyV') && this.climbs()) dx = dz = 0;
     const [fromX, fromZ] = [this.head.x, this.head.z];
     const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.glide(dx, dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
@@ -1619,6 +1620,16 @@ export class Game {
 
   // Det du kan klatre i der du står, på skjerm.
   get climbable() { return trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5) ?? this.holdNear(); }
+
+  // Er du på vei opp en stamme på skjermen? Da holder W deg inntil den, til det er noe å gå ut på foran deg.
+  climbs() {
+    const trunk = this.climbable;
+    if (!trunk || trunk.log) return false;
+    const { x, z } = this.head;
+    const long = Math.hypot(this.forward.x, this.forward.z) || 1;
+    const here = this.baseAt(x, z);
+    return ![0.4, 0.8, 1.2].some((d) => { const base = this.baseAt(x + this.forward.x / long * d, z + this.forward.z / long * d); return base > here + 0.8 && Math.abs(base - this.low) < 0.4; });
+  }
 
   // Holder kroppen over bakken og under taket.
   settle(delta, at, swimming) {

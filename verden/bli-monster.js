@@ -643,6 +643,7 @@ export class BeTheMonster {
     for (const b of this.pack.left) {
       const far = Math.hypot(b.x - head.x, b.z - head.z);
       if (far < 2.4 && b.seen) this.close = true;
+      if (!game.inVR && far < GRASP && ahead(b, far) && b.seen) game.overButton = performance.now(); // prikken blir gul når et klikk når fram
       const touched = hands.some((h) => Math.hypot(h.position.x - b.x, h.position.z - b.z) < HAND && h.position.y < 1.9);
       if ((far < reach || touched || (this.lunge > 0 && far < GRASP && ahead(b, far))) && !this.bane.wallsBetween(head.x, head.z, b.x, b.z)) this.take(b.id, ME);
     }

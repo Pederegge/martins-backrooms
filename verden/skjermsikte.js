@@ -84,7 +84,7 @@ export class ScreenAim {
   // Merket som viser veien til noe viktig på banen, som bazookaen: { x, y, z, name }. Er det utenfor bildet, står det i kanten.
   point() {
     const { game, mark } = this;
-    const goal = game.quest?.chapter?.beacon;
+    const goal = game.quest?.chapter?.beacon ?? game.quest?.lobby?.beacon;
     if (mark.hidden === Boolean(goal)) mark.hidden = !goal;
     if (!goal) return;
     const p = game.head.clone().set(goal.x, goal.y, goal.z);
