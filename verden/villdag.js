@@ -19,7 +19,7 @@ import { BigGong } from './storgong.js';
 import { Critters } from './villdyr.js';
 import { Oasis } from './oase.js';
 import { Race } from './villlop.js';
-import { thin } from './grovt.js';
+import { outline, thin } from './grovt.js';
 import { CAPS, LANDS, VINES } from './villloype.js';
 import { ROPES as HIGH } from './toppkart.js';
 import * as FERD from './villferd.js';
@@ -260,6 +260,7 @@ export class Wilderness extends Secret {
     this.bananas.update(delta);
     this.gathering.update(delta);
     this.tag.update(delta);
+    outline(game.me?.figure);
     thin(this.tag.bots.map((b) => b.chimp), game.head);
     this.critters.update(delta);
     this.race.update(delta);

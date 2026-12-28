@@ -34,7 +34,7 @@ MOODS.jungelmorke = { ...MOODS.jungelskumring, way: MOON };
 MOODS.jungelnatt = { low: [0.03, 0.055, 0.085], glow: [0.075, 0.125, 0.18], high: [0.008, 0.016, 0.045], sun: [0.32, 0.46, 0.68], soft: [0.07, 0.1, 0.155], way: MOON, thick: 0.0145 };
 
 const CHUNK = 38;
-const SMALL = 1700; // hjørner
+const SMALL = 2600; // hjørner
 
 // En klynge med løv, mørk innerst og nederst. many er antall greiner.
 export function bush(pile, [x, y, z], wide, many, seed, tone = 1, tint = [0.9, 1.05, 0.55]) {
@@ -752,7 +752,7 @@ export async function build(bane, renderer) {
   const [falls, haze] = [cascade(), spray()];
   const sea = water(lagoon(FOAM.uFoam.value));
   const king = idol(beasts, { at: [RUIN.x, RUIN.base + STORY * 5 + 1.5, RUIN.z + 1.7], size: 1.9, kind: 'stein', turn: Math.PI });
-  const reach = 25;
+  const reach = 23;
   const meadow = new Meadow([sprouts(leaves, { reach }), sprouts(leaves, { reach, bright: 1.5 }), sprouts(leaves, { reach, bright: 1.7 }), sprouts(leaves, { reach })], reach);
   const rests = new Rests(); // det som ikke tegnes når du er langt unna
   rests.add(king, RUIN.x, RUIN.z, 48);
