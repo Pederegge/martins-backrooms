@@ -247,6 +247,7 @@ export class Tag extends Squad {
     board.position.set(-0.75, 1.55, -0.12);
     this.drum.add(board);
     this.group.add(this.drum);
+    this.bane.plant({ x: DRUM.x, z: DRUM.z, r: 0.4, top: this.drum.position.y + 0.85, stand: true, wide: 0, shroom: this.drum.position.y + 0.85, toy: true });
   }
 
   // Er du nær nok tromma til å slå på den?

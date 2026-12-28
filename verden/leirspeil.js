@@ -47,7 +47,7 @@ const pole = (x, h, r, z = 0) => paint(new THREE.CylinderGeometry(r * 0.9, r, h,
 const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, 0.06);
 
 export class CampMirror {
-  constructor(game, parent) {
+  constructor(game, parent, bane) {
     Object.assign(this, { game, spin: 0, turn: 0, drawn: '', wore: null, saving: false, party: 0 });
     this.root = new THREE.Group();
     this.root.position.set(PLACE.x, ground.at(PLACE.x, PLACE.z), PLACE.z);
@@ -55,6 +55,9 @@ export class CampMirror {
     parent.add(this.root);
     this.root.updateWorldMatrix(true, false);
     this.build();
+    // Kroppen stopper mot tavla. leaf: hendene skal nå fram til knappene.
+    const [dx, dz, y] = [Math.cos(PLACE.turn) * WIDE / 2, -Math.sin(PLACE.turn) * WIDE / 2, this.root.position.y];
+    bane.raise({ ax: PLACE.x - dx, az: PLACE.z - dz, bx: PLACE.x + dx, bz: PLACE.z + dz, lo: y - 1, hi: y + LOW + HIGH, leaf: true });
     const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(WIDE * DOTS), height: Math.round(HIGH * DOTS) });
     this.pen = canvas.getContext('2d');
     this.map = new THREE.CanvasTexture(canvas);
