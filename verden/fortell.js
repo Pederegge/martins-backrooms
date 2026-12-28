@@ -39,6 +39,11 @@ const STORIES = {
   etter: [['Is Kiki your friend?\nThey are taking her away!', 2.6, null, null, 'redd'], ['We must save her.\nCome on!', 2.4]],
   nokkel: [['I have never been\nout here before.', 2.6, null, null, 'urolig'], ['Watch out for monsters.\nHurry, so we can save Kiki!', 3, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
   'hjem-portaler': [['You did it! All the games\nare open now.', 2.8, null, 'jubel']],
+  // Til de korte klippene fra modusene, se visning.js. Så lange som klippene.
+  'klipp-duell': [['Gun Ape PvP!\nBlast each other.', 2.5, 'mango', 'latter']],
+  'klipp-monsteret': [['Be the monster!\nCatch all the apes.', 2.5]],
+  'klipp-ting': [['Be a thing!\nHide as a chair.', 2.5, 'mango', 'latter']],
+  'klipp-bossjakt': [['Boss rush!\nOnly the big ones.', 2.5, null, null, 'redd']],
   'hjem-garderobe': [['Try on anyone\nyou met out there!', 2.4]],
   'hjem-jungel': [['The green portal goes\nto our jungle.', 2.6], ['Go there any time\nyou like!', 2.2]],
   jaget: [['Why do they chase us?\nI do not know!', 2.8, null, null, 'urolig'], ['But they are dangerous.\nStay away from them!', 2.8, null, null, 'urolig']],
