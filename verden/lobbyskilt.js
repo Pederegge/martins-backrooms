@@ -2,7 +2,7 @@
 // Alle er tegnet på ett bilde og er én form, så de koster ett tegnekall. Skiltene over dørene og portalene er andre steder.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
-import { firstVisit } from './laaser.js';
+import { firstVisit, isOpen } from './laaser.js';
 import { OPENING, SCORES, SHOP } from './plantegning.js';
 import { roomsOpen } from './rom.js';
 
@@ -21,11 +21,11 @@ const SIGNS = [
   { text: 'YOU', css: '#ffd42e', w: 1.05, at: [SCORES.x + 0.2, 2.2, SCORES.z - SCORES.you], turn: quarter, on: () => !firstVisit() },
   { text: 'SCORES', css: '#56e4ff', w: 1.85, at: [SCORES.x + 0.2, 2.2, SCORES.z - SCORES.board], turn: quarter },
   { text: 'GAMES', css: '#ffb43c', w: 2.3, at: [OPENING.x - 0.12, 2.28, 5.9], turn: -quarter },
-  { text: 'WARDROBE', arrow: -1, css: '#ff7ab8', w: 2.3, at: [OPENING.x - 0.12, 2.28, 3.4], turn: -quarter },
+  { text: 'WARDROBE', arrow: -1, css: '#ff7ab8', w: 2.3, at: [OPENING.x - 0.12, 2.28, 3.4], turn: -quarter, on: () => isOpen('garderobe') },
   { text: 'STORY', css: '#ffd42e', w: 2.3, at: [OPENING.x + 0.12, 2.28, 3.4], turn: quarter },
   { text: 'FRIENDS', css: '#56c8ff', w: 2.3, at: [OPENING.x + 0.12, 2.28, 5.9], turn: quarter, on: roomsOpen },
   { text: 'APE DINER', css: '#ff5a4a', w: 1.7, at: [OPENING.x + 0.2, 1.72, 10], turn: quarter },
-  { text: 'STAGE', css: '#b98cff', w: 1.3, at: [OPENING.x + 0.2, 2.02, 12.75], turn: quarter },
+  { text: 'STAGE', css: '#b98cff', w: 2.4, at: [OPENING.x + 0.2, 2.86, 13.7], turn: quarter },
 ];
 
 function paint(pen, { text, css, arrow }) {

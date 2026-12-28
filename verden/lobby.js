@@ -12,6 +12,7 @@ import { roomsOpen } from './rom.js';
 import { FRIENDS, LobbySigns } from './lobbyskilt.js';
 import { RoomBoard } from './romtavle.js';
 import { Wardrobe } from './garderobe.js';
+import { WardrobeDoor } from './garderobeport.js';
 import { HatWall, letDown, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { firstVisit, hintOf, isOpen } from './laaser.js';
@@ -148,7 +149,7 @@ function monitor(w, h, kind) {
 }
 
 // Krokene i portalhallen, i verdens mål. Utenfor er gulvet flatt, og da regnes det ikke mer.
-const SEATS = { x: [18, 24.5], z: [5, 8.1] };
+const SEATS = { x: [18, 26], z: [5, 8.1] };
 const seat = new THREE.Vector3();
 
 export class Lobby {
@@ -186,8 +187,7 @@ export class Lobby {
     this.makeDoor();
     this.makeFarWall();
     const closed = firstVisit();
-    this.wardrobe = new Wardrobe(this.game, this.wall(this.group, WARDROBE.back.x, WARDROBE.back.z, WARDROBE.back.turn));
-    this.hats = closed ? null : new HatWall(this.game, this.wardrobe.hatPlace);
+    this.port = new WardrobeDoor(this, this.wall(this.group, WARDROBE.back.x, WARDROBE.z[1], 0), (now) => this.openWardrobe(now));
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
     if (wasHome()) this.followers = new Followers(this);
@@ -313,6 +313,17 @@ export class Lobby {
 
   makePipes(kit) {
     for (const [x, r] of [[WIDE[1] - 0.18, 0.09], [WIDE[1] - 0.4, 0.05], [WIDE[0] + 0.12, 0.07]]) kit.add(this.metal, new THREE.CylinderGeometry(r, r, DEEP, 10), [x, LOFT - 0.1, DEEP / 2], [Math.PI / 2, 0, 0]);
+  }
+
+  // Garderoben lages ikke før den er åpen. now er når den var det fra før.
+  openWardrobe(now) {
+    this.wardrobe = new Wardrobe(this.game, this.wall(this.group, WARDROBE.back.x, WARDROBE.back.z, WARDROBE.back.turn));
+    this.hats = firstVisit() ? null : new HatWall(this.game, this.wardrobe.hatPlace);
+    if (now) return;
+    this.signs.dispose();
+    this.signs.mesh.removeFromParent();
+    this.signs = new LobbySigns(this.group); // nå er skiltet til garderoben med
+    this.game.cold = true;
   }
 
   // Den første gangen viser et merke på skjermen hvor historien begynner. Se skjermsikte.js.
@@ -676,8 +687,9 @@ export class Lobby {
     this.hidden.visible = z < 0.1 && x < HALL.x[0];
     this.panic = Math.max(0, this.panic - delta);
     this.screens.uniforms.uPanic.value = Math.min(1, this.panic, (5 - this.panic) * 2);
-    this.wardrobe.update(delta);
-    if (this.wardrobe.group.visible) this.hats?.update(delta);
+    this.port.update(delta, this.group.worldToLocal(game.head.clone()));
+    this.wardrobe?.update(delta);
+    if (this.wardrobe?.group.visible) this.hats?.update(delta);
     if (z > 0) this.book?.update(delta);
     if (z > 0 || this.where() !== 'bak') return;
     const wing = Math.abs(x) < 0.7 ? '' : `${z > -5 ? 'nær' : 'langt'} ${x > 0 ? 'høyre' : 'venstre'}`;
@@ -718,7 +730,8 @@ export class Lobby {
       this.hammer.travel();
     } else this.hammer.dispose();
     this.buttons.dispose();
-    this.wardrobe.dispose();
+    this.port.dispose();
+    this.wardrobe?.dispose();
     this.hats?.dispose();
     letDown();
     this.sofa.dispose();

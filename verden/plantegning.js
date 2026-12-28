@@ -54,12 +54,12 @@ export const GATES = [
   { to: 'ting', x: 11, y: 0, turn: 2, colour: 'lilla', rgb: [0.6, 0.16, 1], side: 1 },
   { to: 'uendelig', x: 13, y: 0, turn: 2, colour: 'bla', rgb: [0.05, 0.6, 1], side: 1 },
   { to: 'overlev', x: 14, y: 2, turn: 3, colour: 'gronn', rgb: [0.5, 0.85, 0.05], side: 1 },
-  { to: 'bossjakt', x: 12, y: 3, turn: 0, colour: 'rod', rgb: [1, 0.08, 0.42], side: 1 },
+  { to: 'bossjakt', x: 13, y: 3, turn: 0, colour: 'rod', rgb: [1, 0.08, 0.42], side: -1 },
   { to: 'sandbox', x: 4, y: 3, turn: 0, colour: 'hvit', rgb: [0.62, 0.78, 1], side: 1 },
 ];
 
-// Benkene med en plante i midten, ute på gulvet i hallen. Midt foran åpningen er det fritt.
-export const BENCHES = [{ x: 8.2, z: -0.4 }, { x: 8.2, z: 11 }];
+// Benkene med en plante i midten, ute på gulvet i hallen. Midt foran åpningen er det fritt. Den andre er for publikum og står foran scenen, se scene.js.
+export const BENCHES = [{ x: 8.2, z: -0.4 }, { x: 9.5, z: 13.7 }];
 
 // Setter portalene inn på kartet. Den første tar plassen til den gamle portalen ved tavla, for lagrede turer husker tingene etter nummer.
 export function addGates(bane) {
