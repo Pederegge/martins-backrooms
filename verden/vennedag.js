@@ -31,7 +31,7 @@ const RADIO = { pav: [51.6, 27.2], fire: [61.6, 53.4], cafe: [58.2, 82.4] };
 const SCOPE = { pav: [53.4, 20.8], fire: [49.2, 59.8], cafe: [52.4, 81] };
 const LOG = { x: 53.8, y: FLOOR.fire + 0.09, z: 50.1 };
 const ITEMS = ['pinne', 'kopp', 'lykt', 'stokk', 'radio', 'kikkert', 'hatt'];
-const ACTS = new Set(['sit', 'drumming', 'roast', 'raise', 'bears', 'snooze', 'settle', 'lounge', 'brew', 'tinker', 'scope', 'upon', 'sulk', 'handstand', 'dance', 'lamp', 'munch', 'sip', 'startle', 'wave', 'nods', 'shrug', 'point', 'five', 'offer', 'clap', 'beat', 'hop', 'tumble', 'groom', 'touch', 'seek', 'beckon', 'scratch', 'peek']);
+const ACTS = new Set(['sit', 'drumming', 'roast', 'raise', 'bears', 'snooze', 'settle', 'lounge', 'brew', 'tinker', 'scope', 'upon', 'sulk', 'handstand', 'dance', 'lamp', 'munch', 'sip', 'startle', 'wave', 'nods', 'shrug', 'point', 'five', 'offer', 'clap', 'beat', 'hop', 'tumble', 'groom', 'touch', 'seek', 'beckon', 'scratch', 'peek', 'shield', 'cower']);
 const TALKS = ['hei', 'jubel', 'kom', 'undring', 'redd'];
 const LOCAL = new Set(['pat', 'clap']); // det du får dem til selv, og som bare du ser
 const V = (...a) => new THREE.Vector3(...a);
@@ -132,6 +132,7 @@ export class Day {
       case 'lounge': return { at: { ...seatOf(m), h: FLOOR.pav } };
       case 'brew': return { at: { x: CAFE.x, z: g.z ?? CAFE.z } };
       case 'tinker': return { at: V(g.x, g.y, g.z), zap: () => { game.spark?.(V(g.x, g.y + 0.2, g.z), 14); play.sound('energi', { x: g.x, y: g.y, z: g.z }, { level: 0.3, rate: 2.4, reach: 3 }); } };
+      case 'shield': return { from: V(g.x, g.y, g.z) };
       case 'scope': case 'point': return { to: V(g.x, g.y, g.z) };
       case 'startle': case 'sulk': case 'peek': case 'touch': return sure(g.x) ? { at: V(g.x, g.y, g.z) } : {};
       case 'upon': return { on: this.mates[BO] };
@@ -215,7 +216,7 @@ export class Day {
   *does(m, a, seconds, more) { if (!(yield* this.go(m, a, more))) return false; const { spec } = m; for (let t = seconds; t > 0 && m.ended !== spec.k; t -= this.delta) yield; return true; }
 
   zoneFor(m) { return this.focus ?? zoneOf(m) ?? 'fire'; }
-  spotIn(zone, m) { const free = PLACES[zone].filter(([x, z]) => this.all.every((p) => gap(p.head, { x, z }) > 1.4) && this.mates.every((o) => o === m || gap(o, { x, z }) > 1.2)); const [x, z] = pick(free.length ? free : PLACES[zone]); return { x, z }; }
+  spotIn(zone, m) { const free = PLACES[zone].filter(([x, z]) => this.all.every((p) => gap(p.head, { x, z }) > 1.4) && this.mates.every((o) => o === m || gap(o, { x, z }) > 1.2)); const near = this.all[0] && ((o) => gap(this.all[0].head, { x: o[0], z: o[1] })); const [x, z] = (free.length ? free : PLACES[zone]).sort((a, b) => near(a) - near(b))[Math.random() < 0.7 ? 0 : (free.length || 3) - 1]; return { x, z }; } // helst nær deg, så du ser det
   log() { const free = [18, 19, 20, 21].filter((n) => !this.play.taken(SITS[n]) && this.mates.every((m) => gap(m, SITS[n]) > 0.8)); return free.length ? pick(free) : null; }
   close(m, more = 0) { return m.chimp.build.room + 1.35 + more; }
 
@@ -401,6 +402,7 @@ export class Day {
     yield* this.wait(3);
     for (const [x, z] of PLACES[zone]) { if (gap(bo, { x, z }) < 1) continue; yield* this.go(bo, 'bears', { at: { x, z }, speed: 1.7 }); yield* this.wait(3.5); }
     this.set(pip, 'hop', { at: { x: bo.x + 0.8, z: bo.z + 0.4 }, close: 1.2 });
+    this.set(bo, 'nods', { long: 1.6 });
     yield* this.wait(1.8);
   }
 
@@ -419,6 +421,54 @@ export class Day {
     yield* this.wait(1.6);
     this.laugh(bo);
     yield* this.wait(1.4);
+  }
+
+  // Noe knaker i løvet. Pip gjemmer seg bak Bo, og Bo stiller seg foran. Så var det bare en grein.
+  *scare(pip, bo) {
+    const zone = this.zoneFor(bo);
+    const at = this.spotIn(zone, bo);
+    this.set(bo, 'sit', { at, speed: HURRY });
+    this.set(pip, 'sit', { at: { x: at.x + 1.1, z: at.z + 0.5 }, speed: HURRY });
+    for (let t = 0; gap(bo, at) > 1 || gap(pip, bo) > 2.4; t += this.delta) { if (t > 25) return; yield; }
+    yield* this.wait(1.5);
+    const noise = { x: at.x + (at.x < 56 ? -9 : 9), y: FLOOR[zone] + 0.5, z: at.z + 2 };
+    this.play.tell('knak', { p: [noise.x, noise.y, noise.z].map(short) });
+    this.creak([noise.x, noise.y, noise.z]);
+    yield* this.wait(0.25);
+    this.set(pip, 'startle', { long: 1.1, args: noise });
+    yield* this.wait(1);
+    const far = gap(noise, bo);
+    const behind = { x: bo.x - ((noise.x - bo.x) / far) * 0.95, z: bo.z - ((noise.z - bo.z) / far) * 0.95 };
+    this.say(pip, 'What was that?', 'redd');
+    this.set(bo, 'shield', { args: noise });
+    this.set(pip, 'cower', { at: behind, speed: CHASE, close: 0.3 });
+    yield* this.wait(3.6);
+    this.set(bo, 'shrug', { long: 1.5 });
+    this.say(bo, 'Just a branch.', 'hei');
+    yield* this.wait(1.6);
+    this.set(bo, 'touch', { args: { x: pip.x, y: pip.chimp.ground + 0.75 * pip.size, z: pip.z } }); // og en hånd på hodet
+    this.set(pip, 'nods', { long: 2 });
+    yield* this.wait(2.2);
+  }
+
+  creak(at) { this.game.sound?.from('knirk', at, { level: 1, rate: 0.8, reach: 9 }); this.game.sound?.from('blader', at, { level: 0.9, rate: 0.7, reach: 9 }); }
+
+  // Kiki løper om kapp med Bo når du ikke vil. Bo rekker det aldri.
+  *rivals(kiki, bo) {
+    const ends = { pav: [{ x: 53.6, z: 27.6 }, { x: 59, z: 27.8 }], cafe: [{ x: 54, z: 81.4 }, { x: 57, z: 87.6 }], fire: [{ x: 58.6, z: 51.2 }, { x: 62.8, z: 63 }] }[this.zoneFor(kiki)];
+    const beside = (p, k) => ({ x: p.x + k, z: p.z });
+    this.set(bo, 'beat', { at: beside(ends[0], -0.7), speed: HURRY });
+    if (!(yield* this.go(kiki, 'hop', { at: beside(ends[0], 0.6), speed: HURRY }))) return;
+    for (let t = 0; bo.act?.name !== 'beat'; t += this.delta) { if (t > 20) return; yield; }
+    yield* this.wait(1.6);
+    for (const to of [ends[1], ends[0]]) {
+      this.set(bo, 'sit', { at: beside(to, -0.7), speed: 3.1 });
+      if (!(yield* this.go(kiki, 'hop', { at: beside(to, 0.6), speed: CHASE }))) return;
+    }
+    this.laugh(kiki);
+    for (let t = 0; t < 6 && bo.act?.name !== 'sit'; t += this.delta) yield;
+    this.set(bo, 'shrug', { long: 1.6 });
+    yield* this.wait(1.6);
   }
 
   // Pelsen til Bo trenger alltid litt stell.
@@ -524,7 +574,7 @@ export class Day {
   // To av dem finner på noe sammen, helst der du er.
   pair() {
     const [bo, kiki, pip] = this.mates;
-    const list = [[[kiki, pip], 'hat', 3], [[bo, pip], 'shoulders', 2.5], [[kiki, bo], 'poke', this.focus === 'pav' || bo.act?.name === 'snooze' ? 3 : 0], [[pick([kiki, pip]), bo], 'grooms', 1], [[bo, kiki, pip], 'band', this.focus === 'fire' ? 2 : 0.3]].filter(([cast, name]) => name !== this.lately && cast.every((m) => !m.react && !m.wanted));
+    const list = [[[kiki, pip], 'hat', 3], [[bo, pip], 'shoulders', 2.5], [[kiki, bo], 'poke', this.focus === 'pav' || bo.act?.name === 'snooze' ? 3 : 0], [[pick([kiki, pip]), bo], 'grooms', 1], [[pip, bo], 'scare', this.time > 40 ? 2.5 : 0], [[kiki, bo], 'rivals', 1.6], [[bo, kiki, pip], 'band', this.focus === 'fire' ? 2 : 0.3]].filter(([cast, name]) => name !== this.lately && cast.every((m) => !m.react && !m.wanted));
     if (!list.length) return;
     let left = Math.random() * list.reduce((sum, [, , w]) => sum + w, 0);
     const [cast, name] = list.find(([, , w]) => (left -= w) <= 0) ?? list[0];
@@ -549,10 +599,10 @@ export class Day {
     if (this.away > ALONE) { this.away = 0; const m = pick(mates.filter((o) => !o.wanted)); if (m) { m.lately = null; this.start([m], m.id === KIKI ? this.flips(m) : m.id === PIP ? this.tinkers(m) : this.focus === 'fire' ? this.drums(m) : this.sits(m)); } }
     this.duet -= delta;
     if (this.duet < 0) { this.duet = between(...DUETS); this.pair(); }
-    // Kiki spør om du vil løpe, og sjeldnere hvis du ikke svarer.
-    this.ask -= delta;
+    // Kiki spør om du vil løpe. Svarer du ikke, spør hun ikke igjen før du har vært borte.
+    if (!this.ignored) this.ask -= delta;
     if (this.ask < 0) {
-      this.ask = INVITES * 2 ** Math.min(3, this.ignored);
+      this.ask = INVITES * 1.5;
       const p = all.find((q) => zoneOf(q.head) && !q.sits && !q.holds.L && !q.holds.R);
       if (p && !kiki.wanted && !kiki.react) { kiki.wanted = true; this.start([kiki], this.race(kiki, p.seat)); }
     }
@@ -648,6 +698,7 @@ export class Day {
         return true;
       case 'slag': if (m) this.hello.forced[m.id] = Math.min(4, this.hello.forced[m.id] + 1); return true;
       case 'sier': if (m && typeof d.t === 'string' && /^[A-Za-z .,!?']{1,28}$/.test(d.t) && TALKS.includes(d.w)) talk(this.game, m, d.t, d.w); return true;
+      case 'knak': if (Array.isArray(d.p) && d.p.length === 3 && d.p.every((n) => sure(n))) this.creak(d.p); return true;
       case 'mistet': if (d.til === this.mine) this.hello.lose(this.mine, d.s === 'L' ? 'L' : 'R'); return true;
       case 'sammen': if (m && d.s === this.mine && d.w === 'races') this.hello.did(m, 'races'); return true;
       case 'ekko': if (Array.isArray(d.n)) this.echo(d.n.slice(0, 12).filter((n) => Array.isArray(n) && n.every((x) => sure(x, 30)) && DRUMS[n[1]]).map(([at, i, hard]) => ({ at, i, hard })), false); return true;

@@ -56,7 +56,7 @@ export function route(m, goal) {
   const far = Math.hypot(dx, dz) || 1;
   if ((eye.x - m.x) * dx + (eye.z - m.z) * dz < 0) return to;
   const side = (m.x - eye.x) * -dz + (m.z - eye.z) * dx >= 0 ? 1 : -1;
-  return { x: eye.x + (0.75 * side * -dz + 0.5 * dx) / far, z: eye.z + (0.75 * side * dx + 0.5 * dz) / far };
+  return { x: eye.x + (0.85 * side * -dz + 0.5 * dx) / far, z: eye.z + (0.85 * side * dx + 0.5 * dz) / far };
 }
 
 function next(m, goal) {

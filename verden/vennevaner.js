@@ -58,8 +58,9 @@ export class Buddy extends Friend {
     const { item } = this;
     if (!item) return;
     const moving = this.chimp.pace > 0.3;
+    if (item.kind === 'hatt' && moving) this.grip = { at: this.at(0, this.chimp.build.crown + 0.12, 0), way: V(Math.sin(this.chimp.heading), 0, Math.cos(this.chimp.heading)) }; // hatten på hodet når hun løper
     if (this.act?.name === 'hop' && !moving) this.grip = { at: this.at(0, 1.08 + 0.1 * Math.sin(this.time * 13), 0.1), way: V(Math.sin(this.chimp.heading), 0, Math.cos(this.chimp.heading)) }; // viser den fram
-    if (this.act?.name === 'offer' && this.act.palm) this.grip = { at: this.item.kind === 'kopp' ? this.act.palm.clone().add(V(0.11 * Math.sin(this.chimp.heading), 0, 0.11 * Math.cos(this.chimp.heading))) : this.act.palm, way: this.at(0.35, 1.2, 0.5).sub(this.at(0, 0.3, 0.2)).normalize() }; // pinnen peker opp, og ikke i ansiktet ditt
+    if (this.act?.name === 'offer' && this.act.palm) this.grip = { at: this.item.kind === 'kopp' ? this.act.palm.clone().add(V(0.11 * Math.sin(this.chimp.heading), 0, 0.11 * Math.cos(this.chimp.heading))) : this.act.palm, way: this.at(-0.45, 1.2, 0.35).sub(this.at(0, 0.3, 0.2)).normalize() }; // pinnen peker opp, og ikke i ansiktet ditt
     const grip = this.grip ?? (moving ? { at: this.at(-0.1, 0.55, 0.32), way: V(Math.cos(this.chimp.heading), 0, -Math.sin(this.chimp.heading)) } : { at: this.at(-0.16, 0.36, 0.26), way: this.at(-0.1, 0.9, 0.9).sub(this.at(-0.16, 0.36, 0.26)).normalize() });
     item.at = grip.at;
     if (item.mesh) { item.mesh.visible = this.chimp.root.visible; this.lay?.(item.mesh, item.kind, item.form, { up: V(0, 1, 0), ...grip }); }
@@ -139,7 +140,7 @@ export class Buddy extends Friend {
   bears(delta, act, eye) {
     if (gap(eye, this) < 6) this.turn(delta, eye.x, eye.z, 1.5);
     act.high = 0.04 * Math.abs(Math.sin(act.time * 4));
-    return { look: eye, mood: 'happy', hands: { L: this.at(0.2, 0.78, 0.14), R: this.at(-0.2, 0.78, 0.14) } };
+    return { look: eye, mood: 'happy', hands: { L: this.at(0.21, 0.6, 0.18), R: this.at(-0.21, 0.6, 0.18) } };
   }
 
   // Sover. Av og til snufser han.
@@ -238,7 +239,7 @@ export class Buddy extends Friend {
     chimp.spin = Math.PI * up + 0.16 * Math.sin(act.time * 2.3) * up;
     const HIGH = 0.56;
     act.high = HIGH * this.size * up;
-    if (up === 1) { const [x, z] = [this.x + Math.sin(chimp.heading) * 0.2 * delta, this.z + Math.cos(chimp.heading) * 0.2 * delta]; if (place.free(x, z, this)) Object.assign(chimp, { x, z }); else chimp.heading += delta; }
+    if (up === 1) { const [x, z] = [this.x + Math.sin(chimp.heading) * 0.2 * delta, this.z + Math.cos(chimp.heading) * 0.2 * delta]; if (place.free(x, z, this) && gap(this.eye, { x, z }) > 2) Object.assign(chimp, { x, z }); else chimp.heading += delta; }
     const step = (s) => 0.07 * Math.max(0, Math.sin(act.time * 5 + (s > 0 ? 0 : Math.PI))) * up;
     const hand = (s) => { const p = this.at(s * 0.24, 0, 0.05 * Math.sin(act.time * 5 + (s > 0 ? 0 : Math.PI)) + 0.04); p.y = chimp.ground - act.high + 0.03 + step(s); return Object.assign(p, { way: V(Math.sin(chimp.heading), 0, Math.cos(chimp.heading)) }); };
     return { mood: 'laugh', nod: V(-0.5 * up, 0, 0), hands: { L: hand(1), R: hand(-1) } };

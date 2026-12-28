@@ -2,6 +2,7 @@
 // Valgene til den som gikk først, gjelder for alle så lenge runden varer. De lagres ikke hos de andre. Den som kommer etterpå, får de samme.
 import { KEYS, chosen } from './duellbaner.js';
 import { newSeed } from './froe.js';
+import { ASIDE } from './monsternett.js';
 import { firstVisit, joinIn } from './laaser.js';
 import { MODES, isMode } from './moduser.js';
 import { level, isLevel, shareLevel } from './nivaa.js';
@@ -18,7 +19,7 @@ const whole = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
 
 export class Convoy {
   constructor(together) {
-    Object.assign(this, { game: together.game, room: together.room, round: null, rounds: new Map(), call: null });
+    Object.assign(this, { together, game: together.game, room: together.room, round: null, rounds: new Map(), call: null });
     const { room } = this;
     room.hear('lag', (d, seat) => this.take(d, seat));
     room.on('kom', () => { this.said = null; });
@@ -75,7 +76,7 @@ export class Convoy {
     if (!room.open || !room.inside || place === 'lobby' || game.trip || game.travelling || game.light) return;
     const to = OPEN_PLACES[place];
     if (game.bane?.key === to && (place === JUNGLE || this.number === number)) return;
-    if (game.bane?.key !== to && !this.home) return;
+    if (game.bane?.key !== to && !this.back) return;
     this.number = number;
     joinIn(to);
     const gate = game.bane.things.find((t) => t.gate && (t.to === to || place === JUNGLE)) ?? {};
@@ -87,17 +88,49 @@ export class Convoy {
   take(d, seat) {
     const { room } = this;
     if (d?.a === 'hjem') { this.rounds.delete(seat); if (this.call?.seat === seat) this.call = null; return; }
-    if (d?.a === STREET) { if (!room.open && this.home && !firstVisit() && lobbyOpen() && /^[a-z0-9]{12}$/.test(d.t)) this.call = { seat, name: room.nameOf(seat), round: { mode: STREET, place: Object.hasOwn(OPEN_PLACES, d.o) ? d.o : 'lobby', team: d.t, size: whole(d.s, 2, SEATS) ? d.s : 2 }, left: COUNT, said: 0 }; return; }
-    if (d?.a === 'jungel') { joinIn(JUNGLE); if (this.home && !firstVisit()) this.call = { seat, name: room.nameOf(seat), round: { mode: JUNGLE }, left: COUNT, said: 0 }; return; }
+    if (d?.a === STREET) { this.together.leaving.set(seat, false); if (!this.home) this.tellOf(seat, 'went to\nthe open lobby.'); if (!room.open && this.home && !firstVisit() && lobbyOpen() && /^[a-z0-9]{12}$/.test(d.t)) this.call = { seat, name: room.nameOf(seat), round: { mode: STREET, place: Object.hasOwn(OPEN_PLACES, d.o) ? d.o : 'lobby', team: d.t, size: whole(d.s, 2, SEATS) ? d.s : 2 }, left: COUNT, said: 0 }; return; }
+    if (d?.a === 'jungel') { joinIn(JUNGLE); if (!this.home) this.tellOf(seat, 'went to\nthe jungle.'); else if (!firstVisit()) this.call = { seat, name: room.nameOf(seat), round: { mode: JUNGLE }, left: COUNT, said: 0 }; return; }
     if (!['drar', 'er'].includes(d?.a) || !isMode(d.m) || !isLevel(d.l) || !whole(d.n, 1, 999999) || !whole(d.e, 1, LEVELS_DOWN) || (d.g != null && !KEYS.includes(d.g))) return;
     const round = { mode: d.m, picks: d.p && typeof d.p === 'object' ? d.p : {}, level: d.l, ground: d.g ?? null, seed: d.n, floor: d.e };
     this.rounds.set(seat, round);
     if (d.a !== 'drar') return;
     joinIn(round.mode);
-    if (this.home && !firstVisit()) this.call = { seat, name: room.nameOf(seat), round, left: COUNT, said: 0 };
+    if (!this.home) { if (this.round?.mode !== round.mode) this.tellOf(seat, `plays\n${MODES.find((m) => m.key === round.mode).name}.${firstVisit() ? '' : ' Join from the lobby.'}`); } else if (!firstVisit()) this.call = { seat, name: room.nameOf(seat), round, left: COUNT, said: 0 };
   }
 
-  get home() { const { game } = this; return game.bane?.key === HOME && !game.trip && !game.travelling && !game.quest?.finale; }
+  // Kartet med lobbyen er også den første banen i historien.
+  get back() { const { game } = this; return game.bane?.key === HOME && !game.trip && !game.travelling && !game.quest?.finale; }
+
+  // Er du i lobbyen? Den som er ute i historien, blir aldri hentet.
+  get home() { const { quest } = this.game; return this.back && Boolean(quest?.lobby) && quest.lobby.where() !== 'ute' && !quest.seized; }
+
+  // En venn gikk et sted du ikke blir med.
+  tellOf(seat, words) {
+    const { room, together } = this;
+    if (!room.open) together.note(`${room.nameOf(seat)} ${words}`);
+  }
+
+  // Der du kommer inn i en modus eller tilbake i lobbyen. Hver plass i rommet har sin egen rute, så dere ikke står inne i hverandre.
+  beside(bane) {
+    const { room } = this;
+    if (room.alone || !room.inside || bane.key === 'monsteret' || !(isMode(bane.key) || (bane.key === HOME && bane.arrival) || bane.key === JUNGLE)) return; // Be the monster gjør det selv
+    const at = bane.start();
+    const ground = (x, y) => bane.floorAt(Math.floor(x + 0.5), Math.floor(y + 0.5));
+    for (const off of [ASIDE[room.seat], -ASIDE[room.seat], ASIDE[room.seat] / 2]) {
+      const [x, y] = at.turn % 2 ? [at.x, at.y + off] : [at.x + off, at.y];
+      if (!off || !ground(x, y) || ground(x, y) !== ground(at.x, at.y)) continue;
+      bane.arrival = { ...at, x, y };
+      return;
+    }
+  }
+
+  // Begynner du på nytt mens vennene dine er i den samme modusen, er det fortsatt den samme runden.
+  same(mode) {
+    const { round } = this;
+    if (round?.mode !== mode || !this.inside(mode).length) return {};
+    const { seed, floor, ground } = round;
+    return { seed, ...(mode === 'uendelig' ? { floor } : {}), ...(ground ? { ground } : {}) };
+  }
 
   // Du vil ikke være med: B i brillene, eller tilbaketasten.
   get refuses() {
@@ -108,7 +141,7 @@ export class Convoy {
 
   update(delta) {
     const { game, room, call } = this;
-    if (this.round && this.home && game.quest?.lobby) {
+    if (this.round && this.back && game.quest?.lobby) {
       // Hjemme igjen. Nå gjelder dine egne valg.
       this.round = this.said = null; // går du inn igjen, får de andre vite det på nytt
       share(null);

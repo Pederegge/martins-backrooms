@@ -248,6 +248,7 @@ export class Hello {
   greet() {
     const { day, game: { head } } = this;
     this.gone = 0;
+    day.ignored = 0;
     const list = day.mates.filter((m) => gap(m, head) < SEES).sort((a, b) => gap(a, head) - gap(b, head));
     for (const m of list.slice(0, 2)) this.want(m.id, 'vink');
     const words = list.map((m) => [m, lately(m.id)]).find(([, w]) => w);

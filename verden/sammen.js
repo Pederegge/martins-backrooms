@@ -8,6 +8,8 @@ import { Convoy } from './lagferd.js';
 import { FAMILY } from './familie.js';
 import { handful } from './ihaanden.js';
 import { allIn, joinIn } from './laaser.js';
+import { PLACES } from './lagret.js';
+import { isMode } from './moduser.js';
 import { worn } from './oppgaver.js';
 import { OPEN_PLACES, Room } from './rom.js';
 import { styled } from './stil.js';
@@ -16,6 +18,7 @@ import { Voice } from './tale.js';
 const EVERY = 100;         // millisekunder mellom hver plassering når du rører deg
 const STILL = 600;         // og når du står helt stille
 const MOVED = 0.006;       // så mye må noe ha flyttet seg, i meter
+const HELLO = 0.5;         // sekunder før vi hilser en som kom, så navnet laget kjenner den under, rekker fram
 const CLAP = 0.17;         // så nær må to hender være for å slå i hverandre
 const APART = 0.34;        // og så langt fra hverandre før de kan det igjen
 
@@ -28,6 +31,7 @@ export class Together {
     this.guests = new Map();
     this.sent = -Infinity;
     this.met = new Set();
+    this.leaving = new Map(); // de som har sagt at de går ut av rommet, og om det skal sies her
     const { room } = this;
     this.voice = new Voice(this);
     this.builds = new Builds(this);
@@ -38,7 +42,13 @@ export class Together {
     room.on('navn', ({ seat }) => this.guests.get(seat)?.called(room.nameOf(seat)));
     room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
     room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : 'You are in!'); });
-    room.on('kom', ({ seat }) => { this.meet(seat); this.sent = -Infinity; this.cheer(`${room.nameOf(seat)} is here!`); });
+    room.on('kom', ({ seat }) => { this.meet(seat); this.sent = -Infinity; this.guests.get(seat).hello = HELLO; });
+    room.hear('hade', (d, seat) => this.leaving.set(seat, true));
+    room.on('borte', ({ seat }) => {
+      const guest = this.guests.get(seat);
+      if (guest && !guest.shy && room.state !== 'ute' && this.leaving.get(seat) !== false) this.note(this.leaving.has(seat) ? `${guest.name} left.` : `Lost contact with\n${guest.name}.`);
+      this.leaving.delete(seat);
+    });
     room.on('borte', ({ seat }) => { this.guests.get(seat)?.dispose(); this.guests.delete(seat); });
   }
 
@@ -56,6 +66,34 @@ export class Together {
     game.say(words, 3);
   }
 
+  // En kort beskjed om en venn, uten jubel.
+  note(words) {
+    const { game } = this;
+    if (game.running && !game.trip && !game.travelling && !game.scare && !game.quest?.finale) game.say(words, 4);
+  }
+
+  // Gikk en venn videre uten deg? Er det til en modus eller til jungelen, sier lagferd.js det.
+  follow(seat, guest) {
+    const { game, room } = this;
+    const map = guest.map?.split(':')[0] ?? null;
+    const was = guest.at;
+    guest.at = map;
+    const mine = game.bane?.key;
+    if (!was || !map || was === map || was !== mine || guest.shy || !room.people.has(seat)) return;
+    const where = map === 'martins-kart' ? 'the lobby' : map === 'jungel' && isMode(mine) ? 'the jungle' : Object.hasOwn(PLACES, map) ? PLACES[map].replace(/^The/, 'the') : null;
+    if (where) this.note(`${guest.name} went to\n${where}.`);
+  }
+
+  // I historien har hver sine monstre. Det sies én gang.
+  explain(guest) {
+    const { game } = this;
+    const { quest } = game;
+    if (this.explained || !guest.shown || game.trip || game.scare || game.light || quest?.finale || quest?.lobby?.where() === 'lobby' || quest?.lobby?.where() === 'bak') return;
+    if (game.bane?.key !== 'martins-kart' && !Object.hasOwn(PLACES, game.bane?.key)) return;
+    this.explained = true;
+    game.say('You each play your own story.\nYou can see each other.', 5);
+  }
+
   // Spillet lukkes. Neste gang det går, prøver du å komme tilbake til det samme rommet.
   leave() { this.room.leave(true); this.tried = false; }
 
@@ -67,7 +105,7 @@ export class Together {
     this.convoy.update(delta);
     // Også mens noe har tak i deg, eller du har pause. De andre slåss videre.
     const { net } = game.quest?.chapter ?? {};
-    if (net?.fights || net?.always) net.update(delta);
+    if (net?.fights || net?.always || (net && game.light)) net.update(delta);
     // Et åpent rom er bare på sitt eget sted. Går du et annet sted, er du med laget ditt igjen, eller alene.
     if (room.open) {
       const map = OPEN_PLACES[room.place];
@@ -84,6 +122,9 @@ export class Together {
     for (const [seat, guest] of this.guests) {
       guest.update(delta, now, game, room.people.get(seat)?.me);
       joinIn(guest.map?.split(':')[0]);
+      this.follow(seat, guest);
+      if (guest.hello > 0 && (guest.hello -= delta) <= 0) this.cheer(`${guest.name} is here!`);
+      this.explain(guest);
     }
     if (game.inVR) this.clap();
   }
