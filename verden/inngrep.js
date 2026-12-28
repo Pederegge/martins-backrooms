@@ -272,6 +272,7 @@ export class Operation {
     this.once('port', ENTER - 0.4);
     this.once('sjimp-klynk', ENTER + 1.6);   // lyset går over deg
     this.once('sjimp-rop', ENTER + 7.6);     // beina er borte på hologrammet, og du skjønner planen
+    this.once('sjimp-klynk', CUT - 1.9);      // laseren svinger inn mot beinet
     // Mens du ligger flatt, er det rommet som er vippet. Byttet skjer mens øynene er lukket.
     this.root.rotation.x = this.time < RAISED ? FLAT : 0;
     this.root.updateWorldMatrix(true, false);
@@ -305,7 +306,7 @@ export class Operation {
     this.straps.visible = !after;
     this.open.visible = after;
     // Tærne spreller når du skjønner hva som skjer.
-    const fear = 0.05 + 0.2 * smooth(t, LAMP, ENTER + 2);
+    const fear = 0.05 + 0.2 * smooth(t, LAMP, ENTER + 2) + 0.35 * smooth(t, CUT - 2.4, CUT - 1.4);
     if (this.ape) this.pose(delta, t, after ? 0.25 * smooth(t, BACK + 1, BACK + 2) : fear);
   }
 

@@ -21,7 +21,7 @@ import { WaitingLights } from './ventelys.js';
 import { Ahead } from './forut.js';
 import { Shake } from './rist.js';
 import { DROP, Plunge } from './dypet.js';
-import { SleepFilm } from './sover.js';
+import { RiseFilm, SleepFilm } from './sover.js';
 import { Waking } from './vaakne.js';
 import { leapsIn } from './gaainn.js';
 import { Sharpness } from './skarphet.js';
@@ -389,7 +389,7 @@ export class Game {
     if (!this.asleep || !travelling) this.context.resume();
     hold(bane.key === 'martins-kart' && this.quest.starts(travelling?.target)); // musikken og monstrene her er langt unna ennå
     this.sound = new Soundscape(this.context, bane, carried);
-    if (carried && !travelling.target.marched) this.sound.shine('stor', LINGER); // marsjen inn i arenaen går bare videre
+    if (carried && !travelling.target.marched) this.sound.shine('stor', LINGER); // marsjen inn i arenaen og musikken når ufoen tar deg, går bare videre
     if (world.fittings) world.fittings.onKnock = (at) => this.sound.from('banking', at, { level: 0.9, reach: 3 });
     this.humming = new Map(); // lyden fra portalene som er åpnet her
     // Fortsetter du en tur forbi rommene, er nøkkelen alt laget, og da står porten der åpen.
@@ -1018,10 +1018,14 @@ export class Game {
     this.quest.finale?.dispose();
     this.quest.finale = null;
     this.veil.visible = false;
-    const wakes = () => { this.veil.visible = false; this.quest.finale = new Waking(this); };
+    const wakes = (then) => { this.veil.visible = false; this.quest.finale = new Waking(this, then); };
     if (!this.quest.lobby) this.up();
     else if (this.slept) wakes();
-    else { this.slept = true; this.quest.finale = new SleepFilm(this, wakes); } // bare den første gangen
+    else { // bare den første gangen: rommet, du våkner, og du hopper ned fra bordet
+      this.slept = true;
+      const rises = () => { this.quest.finale?.dispose(); this.quest.finale = new RiseFilm(this, () => this.up()); };
+      this.quest.finale = new SleepFilm(this, () => wakes(rises));
+    }
   }
 
   // Du er våken, står på gulvet foran speilet og kan styre selv.

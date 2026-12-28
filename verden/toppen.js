@@ -98,7 +98,7 @@ export class Summit extends Raid {
   update(delta) {
     const { game } = this;
     this.time += delta;
-    if (this.on) { this.take(delta); if (this.carried && !this.over) { this.over = true; this.spot.copy(CATCHES); seenTaken(this, floorAt(CATCHES.y), () => this.story.go({ film: 'vindu' })); } return; }
+    if (this.on) { this.take(delta); if (this.carried && !this.over) { this.over = true; this.spot.copy(CATCHES); seenTaken(this, floorAt(CATCHES.y), () => this.story.go({ film: 'vindu', marched: true })); } return; }
     if (game.trip) return;
     this.since += delta;
     this.fallen(delta);
