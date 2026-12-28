@@ -27,9 +27,10 @@ const FALL = 9;            // slik kokosnøttene faller, det samme som i kast.js
 const START = { x: 16, y: 23, turn: 0 };
 const DECK = [28, 38, 42, 57, 10]; // dekket du står på: x0, x1, z0, z1 og høyden
 const MIDDLE = 33;
+const COUNTS = 3.2;
+const [SETTLES, LATE, FIRST] = [0.8, 6, 6.5]; // sekunder før nedtellingen når du kommer, det samme når apene ikke er hentet, og så lang er den første, så du rekker å kaste litt
 const BOARD = [MIDDLE, 15.5, 36.4];
 const GONG = [MIDDLE, 11.7, 34.5];
-const RANGE = [38.9, 11.9, 40.4]; // skiltet til skytebanen, til høyre for disken
 const KING = { at: [MIDDLE, 14.3, 12], size: 8.4, turn: 0 };
 
 MOODS.kokos = { low: [0.26, 0.2, 0.15], glow: [1.15, 0.62, 0.3], high: [0.16, 0.24, 0.36], sun: [2.7, 1.6, 0.8], soft: [0.26, 0.27, 0.27], way: [0.55, 0.42, -0.6], thick: 0.0085 };
@@ -46,10 +47,9 @@ const ABOVE = 7;           // så høyt over blinken går tauet
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
 
-// Skytebanen er et valg ved siden av kastingen, se skytebane.js. Skiltene på de to banene sier hvor du skal.
-export async function map(portal = null) {
-  const range = portal?.ground ? portal.ground === 'skyting' : choice('kokos', 'play') === 'range';
-  return range ? (await import('./skytebane.js')).map() : deck();
+// Skytebanen er et valg ved siden av kastingen, se skytebane.js.
+export async function map() {
+  return choice('kokos', 'play') === 'range' ? (await import('./skytebane.js')).map() : deck();
 }
 
 function deck() {
@@ -254,11 +254,27 @@ const RED = [2.4, 0.3, 0.16];
 const CREAM = [2.1, 1.85, 1.45];
 const BLUE = [0.3, 0.8, 1.9];
 const GOLD = [2.6, 1.7, 0.3];
-function disc(rings, stand) {
+// Tallet på skiva er det den er verdt. Hver rad i et siffer er tre ruter, og 4, 2 og 1 er rutene fra venstre.
+const DIGITS = { 0: '75557', 1: '26227', 2: '71747', 5: '74717' };
+function number(pile, value, cell, z) {
+  const text = String(value);
+  const left = -(text.length * 4 - 1) / 2;
+  for (const [grow, tint, out] of [[0.4, [0.05, 0.03, 0.02], 0], [0, [3, 2.9, 2.6], 0.006]]) {
+    [...text].forEach((n, i) => [...DIGITS[n]].forEach((row, j) => [4, 2, 1].forEach((bit, k) => {
+      if (!(row & bit)) return;
+      const [x0, x1] = [left + i * 4 + k - grow, left + i * 4 + k + 1 + grow].map((x) => x * cell);
+      const [y0, y1] = [1.5 - j - grow, 2.5 - j + grow].map((y) => y * cell);
+      pile.quad([x0, y0, z + out], [x1, y0, z + out], [x1, y1, z + out], [x0, y1, z + out], tint);
+    })));
+  }
+}
+
+function disc(colour, value, stand) {
   const pile = new Pile();
   const back = new THREE.Matrix4();
   pile.add(new THREE.CylinderGeometry(R + 0.05, R + 0.05, 0.07, 26).rotateX(Math.PI / 2), back.makeTranslation(0, 0, -0.02), [0.7, 0.5, 0.34], 0.5);
-  rings.forEach((tint, i) => pile.add(new THREE.CircleGeometry(R * (1 - i / rings.length), 26), back.makeTranslation(0, 0, 0.02 + i * 0.006), tint, 0.5));
+  [[1, colour], [0.92, CREAM], [0.8, colour], [C.middle, GOLD]].forEach(([part, tint], i) => pile.add(new THREE.CircleGeometry(R * part, 26), back.makeTranslation(0, 0, 0.02 + i * 0.006), tint, 0.5));
+  number(pile, value, 0.115, 0.045);
   if (stand) pile.rod([0, -POST, -0.06], [0, -0.3, -0.06], 0.05, [0.8, 0.66, 0.5], 6);
   else for (const s of [-1, 1]) pile.rod([s * 0.3, R * 0.85, -0.02], [s * 0.3, ABOVE, -0.02], 0.017, [1.4, 1.15, 0.8], 4);
   return pile.geometry();
@@ -286,8 +302,8 @@ function barrel(stand) {
 
 // Hvor mange poeng de gir, og hvor stor den er å treffe. Tønna tar med seg alt i nærheten.
 const KINDS = {
-  red: { points: C.points.red, radius: R, shape: (stand) => disc([RED, CREAM, RED, GOLD], stand) },
-  blue: { points: C.points.blue, radius: R, shape: (stand) => disc([BLUE, CREAM, BLUE, GOLD], stand) },
+  red: { points: C.points.red, radius: R, shape: (stand) => disc(RED, C.points.red, stand) },
+  blue: { points: C.points.blue, radius: R, shape: (stand) => disc(BLUE, C.points.blue, stand) },
   gold: { points: C.points.gold, radius: 0.52, shape: goldTarget },
   barrel: { points: C.points.barrel, radius: 0.55, shape: barrel },
 };
@@ -600,10 +616,6 @@ export class Coconuts {
     game.world.group.add(this.group);
     this.board = this.sign();
     this.gong = this.drum();
-    import('./skytebane.js').then(({ RangeSign }) => {
-      if (this.gone) return;
-      this.range = new RangeSign(this.group, V(...RANGE), V(MIDDLE, 0, 46));
-    }, console.error);
     this.marks = new Marks(this.group);
     this.splats = new Splats(this.group);
     this.throwing = new Coconut(this);
@@ -621,7 +633,18 @@ export class Coconuts {
     const { game } = this;
     if (game.entering || this.told === game.inVR) return;
     this.told = game.inVR;
-    if (this.state === 'klar') game.say(game.inVR ? 'Squeeze to grab a coconut.\nThrow it at the gong!' : 'Click to throw.\nHit the gong!', 6);
+    game.say(game.inVR ? 'Squeeze to grab a coconut.\nThrow it at the targets!' : 'Click to throw.\nHit the targets!', 5);
+  }
+
+  // Den første runden begynner av seg selv. Alt du kan velge, valgte du ved portalen.
+  arrive(delta) {
+    const { game, net } = this;
+    if (this.arrived || game.entering || game.trip || net.asking) return;
+    if (this.state !== 'klar') { this.arrived = true; return; } // en venn var alt i gang
+    this.here = (this.here ?? 0) + delta;
+    if (this.here < (this.apes.fetched ? SETTLES : LATE) || net.follows) return; // så lenge venter vi på apene
+    this.arrived = true;
+    this.start(FIRST);
   }
 
   fresh(name) { return { name, score: 0, streak: 0, hits: 0, thrown: 0 }; }
@@ -632,7 +655,7 @@ export class Coconuts {
     return this.shapes.get(key);
   }
 
-  // Gongen midt foran deg. Den setter i gang runden, så du har alltid kastet én gang før det gjelder.
+  // Gongen midt foran deg. Med den spiller du en runde til.
   drum() {
     const pile = new Pile();
     const m = new THREE.Matrix4();
@@ -645,7 +668,7 @@ export class Coconuts {
     this.group.add(mesh);
     const halo = look.billboards([{ place: [...GONG, 0], size: [4.2, 4.2], tint: [0.7, 0.42, 0.12, 0] }], look.halo());
     this.group.add(halo);
-    return { mesh, halo, out: 1, ring: 0, position: V(...GONG), radius: 0.95, gong: true, get open() { return this.out > 0.8; }, hit: () => this.strike() };
+    return { mesh, halo, out: 0, ring: 0, position: V(...GONG), radius: 0.95, gong: true, get open() { return this.out > 0.8; }, hit: () => this.strike() };
   }
 
   sign() {
@@ -660,23 +683,12 @@ export class Coconuts {
   }
 
   // Det kastene dine hjelpes mot, og alt som kan treffes. Apene kan også få en i hodet, men ikke med hjelp.
-  get aims() { return [...this.targets, this.gong, ...(this.range ? [this.way] : [])].filter((t) => t.open); }
+  get aims() { return [...this.targets, this.gong].filter((t) => t.open); }
 
   hits() { return { [Symbol.iterator]: () => [...this.aims, ...(this.apes?.heads ?? [])][Symbol.iterator]() }; }
 
   // Du åpnet hånden uten å kaste.
   quiet(mesh) { this.throwing.flying.push({ mesh, speed: V(0, 0, 0), left: 1.2, before: mesh.position.clone(), who: null }); }
-
-  // Skiltet, slik kastene ser det.
-  get way() { const { range } = this; return { position: range.position, radius: range.radius, open: range.open, hit: () => this.leaveFor() }; }
-
-  leaveFor() {
-    const { game, range, bane } = this;
-    if (game.trip || this.state !== 'klar') return;
-    range.hit = 1;
-    game.sound.from('metall', RANGE, { level: 1.2, rate: 0.9, reach: 9 });
-    game.startTrip('kart', { ...bane.things.find((t) => t.type === 'portal'), to: 'kokos', ground: 'skyting', turn: 0 });
-  }
 
   strike() {
     const { game, gong } = this;
@@ -689,9 +701,9 @@ export class Coconuts {
     this.start();
   }
 
-  start() {
+  start(wait = COUNTS) {
     for (const t of this.targets) if (t.state === 'inn') t.state = 'ut';
-    Object.assign(this, { state: 'teller', wait: 3.2, said: 4, time: C.time, clock: 0, next: 0, treat: between(7, 11), boom: between(12, 18), last: null });
+    Object.assign(this, { state: 'teller', wait, said: 4, time: C.time, clock: 0, next: 0, treat: between(7, 11), boom: between(12, 18), last: null });
     this.you = this.fresh('You');
     this.apes.begin();
     this.net.begins();
@@ -811,8 +823,8 @@ export class Coconuts {
     this.marks.update(delta);
     this.splats.update(delta);
     this.swingGong(delta);
-    if (this.range) { this.range.want = this.state === 'klar' ? 1 : 0; this.range.update(delta); }
     this.teach();
+    this.arrive(delta);
     if (this.state === 'teller') this.count(delta);
     else if (this.state === 'runde') this.play(delta);
     else if (this.state === 'slutt' && (this.wait -= delta) <= 0) this.state = 'klar';
@@ -822,7 +834,7 @@ export class Coconuts {
 
   swingGong(delta) {
     const { gong } = this;
-    const want = this.state === 'klar' || (this.state === 'teller' && this.wait > 2.4) ? 1 : 0;
+    const want = (this.state === 'klar' && this.last) || (this.state === 'teller' && this.wait > 2.4 && this.gong.ring > 0) ? 1 : 0;
     gong.out += THREE.MathUtils.clamp(want - gong.out, -delta * 1.6, delta * 1.6);
     gong.ring = Math.max(0, gong.ring - delta * 0.7);
     gong.mesh.visible = gong.out > 0.02;
@@ -899,11 +911,12 @@ export class Coconuts {
     blank(pen, 896, 352, '255, 201, 77');
     const over = state === 'slutt' || (state === 'klar' && this.last);
     const running = state === 'runde' || state === 'teller';
-    write(pen, running ? 'TIME' : over ? (this.last.record ? 'NEW RECORD' : 'YOUR SCORE') : 'COCONUT THROW', 34, 46, running || over ? 40 : 42, over && this.last.record ? '#ffc94d' : DIM, { weight: 800 });
-    write(pen, running ? String(Math.ceil(this.time)) : over ? String(you.score) : C.time < 60 ? `${C.time}` : `${C.time / 60} MIN`, 34, 146, 130, running && this.time <= 10 ? BAD : ON, { weight: 800 });
+    write(pen, state === 'teller' ? 'POINTS' : running ? 'TIME' : over ? (this.last.record ? 'NEW RECORD' : 'YOUR SCORE') : 'COCONUT THROW', 34, 46, running || over ? 40 : 42, over && this.last.record ? '#ffc94d' : DIM, { weight: 800 });
+    if (state !== 'teller') write(pen, running ? String(Math.ceil(this.time)) : over ? String(you.score) : C.time < 60 ? `${C.time}` : `${C.time / 60} MIN`, 34, 146, 130, running && this.time <= 10 ? BAD : ON, { weight: 800 });
     const times = this.times(you);
-    write(pen, running ? (times > 1 ? `COMBO x${times}` : 'HIT 3 IN A ROW') : 'HIT THE GONG', 34, 252, times > 1 && running ? 58 : 40, running && times > 1 ? '#ff9a4a' : '#ffc94d', { weight: 800 });
-    write(pen, this.first ? `LEADER ${this.first.who.toUpperCase()} ${this.first.text}` : 'NO LEADER YET', 34, 314, 34, this.first ? '#ffc94d' : DIM, { weight: 700, room: pen.canvas.width / 2 - 50 });
+    if (state === 'teller') this.prices(pen);
+    else write(pen, running ? (times > 1 ? `COMBO x${times}` : 'HIT 3 IN A ROW') : 'HIT THE GONG', 34, 252, times > 1 && running ? 58 : 40, running && times > 1 ? '#ff9a4a' : '#ffc94d', { weight: 800 });
+    if (state !== 'teller') write(pen, this.first ? `LEADER ${this.first.who.toUpperCase()} ${this.first.text}` : 'NO LEADER YET', 34, 314, 34, this.first ? '#ffc94d' : DIM, { weight: 700, room: pen.canvas.width / 2 - 50 });
     pen.fillStyle = DIM;
     pen.fillRect(452, 26, 3, 300);
     table.forEach((p, i) => {
@@ -913,6 +926,15 @@ export class Coconuts {
       write(pen, String(p.score), 866, y, 44, p === you ? '#ffc94d' : '#58b486', { align: 'right', weight: 800 });
     });
     map.needsUpdate = true;
+  }
+
+  // Hva alt er verdt, mens det telles ned.
+  prices(pen) {
+    const { red, blue, gold, barrel, middle } = C.points;
+    [['RED', red, '#ff6a4d'], ['BLUE', blue, '#6fc3ff'], ['GOLD NUT', gold, '#ffc94d'], ['BARREL', `${barrel} BOOM`, '#ff9a4a'], ['MIDDLE', `+${middle}`, ON]].forEach(([name, value, colour], i) => {
+      write(pen, name, 34, 102 + i * 53, 42, colour, { weight: 800 });
+      write(pen, String(value), 270, 102 + i * 53, 42, ON, { weight: 800, room: 170 });
+    });
   }
 
   // Du klatret over rekkverket. Du kommer rett tilbake til plassen din.

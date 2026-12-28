@@ -677,8 +677,8 @@ export async function buildWorld(bane, renderer, behind = false) {
     // 0 når det er dag ute, og 1 når det er natt. Inne er det alltid natt.
     get night() { return sun.night; },
     get low() { return sun.low; }, // hvor langt sola har gått ned, fra 0 til 1
-    // Alarmen, med alt lyset på. I arenaen begynner den når illusjonen faller.
-    setAlarm(on) { alarm.goal = on ? 1 : 0; if (!on) alarm.level = 0; },
+    // Alarmen, med alt lyset på. I arenaen går den svakere mens Kiki frigjøres og Pip hacker, og for fullt når illusjonen faller. on er ja, nei eller hvor sterk den er.
+    setAlarm(on) { alarm.goal = Number(on); if (!on) alarm.level = 0; },
     get alarm() { return alarm.level; },
     // Den korteste veien til utgangen, som punkter { x, z }. Bare på kartene med veiviser.
     path: way?.path ?? [],

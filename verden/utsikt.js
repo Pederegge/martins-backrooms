@@ -1,5 +1,5 @@
-// Første gang dere er framme på toppen: hele jungelen i solnedgang, og fire små aper helt ute på kanten. Så ansiktene deres, med sola på.
-// Etterpå står du der du sto, og vennene sitter klare i saccosekkene, se toppen.js.
+// Første gang dere er framme på toppen: du flyr over hele jungelen i solnedgang og fram til fire små aper helt ute på kanten.
+// Etterpå sitter du i saccosekken din, med vennene ved siden av deg, slik de satt i det siste bildet, se toppen.js.
 import * as THREE from 'three';
 import { FRIENDS } from './apeliv.js';
 import { glide } from './filmspraak.js';
@@ -15,25 +15,35 @@ const DARK = evenLight([0.2, 0.15, 0.16], [0.24, 0.17, 0.14]);
 const GOLD = evenLight([0.62, 0.42, 0.28], [0.5, 0.34, 0.2], [-0.12, -0.06, -0.02]);
 const EDGE = 1.75;           // så langt foran sekkene er kanten, i meter
 const LOOKS = [2.4, 0.9];    // sekunder: Kiki peker, og så snur de seg mot hverandre
+const TURNS = 1.3;            // da ser de på hverandre i det siste bildet
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);
 const breathe = (t, i) => 0.012 * Math.sin(1.5 * t + 1.7 * i);
 const eyes = (f, at, to, y, tilt) => { f.stand(at.x, at.z, to, tilt); f.raise(FLOOR + y); };
 const row = (f, light) => { f.all = NAMES.map((n) => f.hero({ ...seat(n), y: FLOOR + SOFT, heading: FACING, who: WHO[n] ?? null, light, legs: true })); };
 
+// Flyr rett fram i jevn fart. Høyt over trærne tåler man mer fart enn ellers i filmene, for alt er langt unna. Farten er der alt når det blir lyst.
+const fly = (f, from, to, tilt) => {
+  f.stand(from.x, from.z, to, tilt);
+  f.raise(from.y);
+  f.course = V(to.x - from.x, 0, to.z - from.z).normalize();
+};
+
 const SHOTS = [
-  // Bare landet: jungelen, sjøen og fjellene, med sola midt imot.
-  { long: 3.2, still: true, go(f) {
-    eyes(f, spot(0, EDGE + 1.6), spot(0, 40), 2.2, 0.02);
-    f.hear('blader', spot(0, 4), 0.6, 12);
-  }, play(f, t, delta) { glide(f, V(SUN.x, 0, SUN.z), delta, 0.09); } },
-  // Skrått bak dere. Dere er små, og alt det andre er jungel og himmel.
-  { long: 3.6, still: true, go(f) {
-    row(f, DARK);
-    eyes(f, spot(-2.6, -2.9), spot(7, 26), 1.7, -0.07);
+  // Inn over skogen, mot fjellene og sola. Paviljongen er bare en prikk der framme.
+  { long: 5.2, still: true, go(f) {
+    fly(f, { x: 58, y: FLOOR + 20, z: 132 }, { x: 55, z: 21 }, -0.13);
+    f.hear('blader', { x: 58, y: FLOOR + 12, z: 120 }, 0.7, 30);
+  }, play(f, t, delta) { glide(f, f.course, delta, 5); } },
+  // Fra siden: fossen, sjøen og broene mellom trærne.
+  { long: 4.8, still: true, go(f) { fly(f, { x: -2, y: FLOOR + 11, z: 59 }, { x: 56, z: 23 }, -0.09); }, play(f, t, delta) { glide(f, f.course, delta, 3.6); } },
+  // Rett mot dere, over løvet. Fire små aper helt ute på kanten.
+  { long: 5, still: true, go(f) {
+    row(f, GOLD);
+    fly(f, { ...spot(0.55, 17.5), y: FLOOR + 2.7 }, spot(0.55, 0), -0.07);
   }, play(f, t, delta) {
-    glide(f, V(SUN.x, 0, SUN.z), delta, 0.09);
-    for (const [i, h] of f.all.entries()) h?.pose(delta, { high: breathe(t, i), mood: 'cosy' });
+    glide(f, f.course, delta, 2.6);
+    for (const [i, h] of f.all.entries()) if (h) { h.to = V(f.game.head.x, f.game.head.y + 2, f.game.head.z); h.pose(delta, { high: breathe(t, i), mood: 'happy' }); }
   } },
   // Fra lufta utenfor kanten: fire ansikter i det gule lyset.
   { long: 3.6, go(f) {
@@ -50,6 +60,20 @@ const SHOTS = [
     }
     if (f.at(0.5)) f.hear('sjimp-glad', seat('kiki'), 0.8, 5);
     if (f.at(0.6)) f.think('“You can see\neverything!”', 2.2);
+  } },
+  // Bak dere, tett sammen. Alt det andre er jungel og himmel. Etterpå sitter du der selv.
+  { long: 5, still: true, go(f) {
+    row(f, DARK);
+    eyes(f, spot(0.6, -2.9), spot(0.6, 26), 1.35, -0.05);
+  }, play(f, t, delta) {
+    glide(f, V(SUN.x, 0, SUN.z), delta, 0.09);
+    for (const [i, h] of f.all.entries()) {
+      if (!h) continue;
+      const near = f.all[i < 2 ? 1 - i : 5 - i]; // to og to
+      h.to = t > TURNS && t < TURNS + 2 ? near?.at(0, 0.7, 0) : null;
+      h.pose(delta, { high: breathe(t, i), mood: 'cosy' });
+    }
+    if (f.at(0.9)) f.think('“We always\nstick together.”', 2.8);
   } },
 ];
 

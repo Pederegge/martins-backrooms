@@ -164,13 +164,19 @@ export class Bane {
     for (let y = 0; y < EDGES; y++) for (let x = 0; x < EDGES; x++) for (const v of [0, 1]) fast.edges[v][edgeIndex(x, y)] = this.edge(Boolean(v), x, y);
     for (const t of this.things) if (t.type === 'portal') fast.portals[cellIndex(t.x, t.y)] = 1;
     this.fast = fast;
-    if (this.sealed) this.seal(...this.sealed);
+    for (const [vertical, x, y] of this.sealed?.values() ?? []) this.seal(vertical, x, y);
   }
 
-  // Gjør en strek til vegg mens du spiller, uten å endre kartet.
-  seal(vertical, x, y) {
-    this.sealed = [vertical, x, y];
-    if (this.fast) this.fast.edges[vertical ? 1 : 0][edgeIndex(x, y)] = 1;
+  // Gjør en strek til vegg mens du spiller, uten å endre kartet. Uten on er den slik kartet sier igjen.
+  seal(vertical, x, y, on = true) {
+    const key = `${vertical} ${x} ${y}`;
+    if (on) (this.sealed ??= new Map()).set(key, [vertical, x, y]);
+    else if (!this.sealed?.delete(key)) return;
+    const { fast } = this;
+    if (!fast) return;
+    this.fast = null; // ellers svarer edge() med det som står der nå
+    fast.edges[vertical ? 1 : 0][edgeIndex(x, y)] = on ? 1 : this.edge(vertical, x, y);
+    this.fast = fast;
   }
 
   thaw() { this.fast = null; }

@@ -9,7 +9,7 @@ import { seenTaken } from './hentet.js';
 import { embrace, waves } from './leder.js';
 import { fetchReel } from './kino.js';
 import { ArriveFilm } from './kommer.js';
-import { seatOf } from './sitteplass.js';
+import { FACING, MIDDLE as PLACE, seatOf } from './sitteplass.js';
 import { gap } from './smaatt.js';
 import { GONG } from './storgong.js';
 import { MAIN } from './toppkart.js';
@@ -180,7 +180,9 @@ export class Summit extends Raid {
     const { game, chapter: { top }, mates } = this;
     for (const m of mates) m.leave();
     game.quest.finale = new ViewFilm(game, top, mates, () => {
-      for (const m of mates) Object.assign(m.chimp, { ...seatOf(m), ground: HIGH });
+      for (const m of mates) Object.assign(m.chimp, { ...seatOf(m), ground: HIGH, heading: FACING });
+      top.put(PLACE.x, PLACE.z, 2 - (FACING * 2) / Math.PI); // alle sitter der de satt i det siste bildet, også du
+      this.since = SETTLES + 0.01;
       game.trip = null;
       game.arrive(true);
     });
@@ -337,7 +339,7 @@ export class Summit extends Raid {
   arrives() {
     const { game } = this;
     this.ufo.ufo.visible = true;
-    game.quest.finale = new ArriveFilm(this, { fires: CAMPFIRE, floor: floorAt, deck: DECK, near: { x: 48, z: 58.5 } }, () => {
+    game.quest.finale = new ArriveFilm(this, { fires: CAMPFIRE, floor: floorAt, deck: DECK, near: { x: 57.6, z: 56.4 } }, () => {
       this.taken = SEEN;
       for (const m of this.mates) { const [x, z] = CAMPFIRE[m.id]; Object.assign(m.chimp, { x, z, ground: DECK }); }
       game.trip = null;

@@ -1,17 +1,16 @@
 // Skytebanen i kokosnøttmodusen: en lysning i jungelen med blinker på alle avstander, og alle skyte- og kastevåpnene i spillet på rekke. Ingenting går tomt, og det er ingen klokke.
 // Våpnene er de samme som i Gun Ape PvP, så kapittelet bygger på Duel i gullape.js. Banen heter skyting i duellbaner.js.
-// Man kommer hit fra valget ved portalen, eller ved å treffe skiltet på dekket i kokos.js.
+// Man kommer hit fra valget ved portalen.
 import * as THREE from 'three';
 import { LOADS } from '../monstre/ladninger.js';
 import { passes } from '../monstre/blaster.js';
 import { build } from './duellbaner.js';
 import { Duel } from './gullape.js';
-import { GOLD, Pickups, Sign, lightAt, lit } from './duellting.js';
+import { GOLD, Pickups, lightAt, lit } from './duellting.js';
 import { DUEL as D } from './lett.js';
 import { Pile } from './ruinlys.js';
 import { Endless, SandNet } from './sandkasse.js';
 import { DIM, ON, write } from './teknikk.js';
-import { put } from './valg.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
@@ -105,8 +104,7 @@ export class Range extends Duel {
     const eye = V(ROW.x, 0, 46);
     const place = (x, z, up) => V(x, this.floor(x, z) + up, z);
     this.sign.put(place(24.5, 41.4, 2.2), eye);
-    this.board.put(place(41.4, 41.6, 1.7), eye);
-    this.turns();
+    Object.assign(this.board, { want: 0, shown: 0 }); // her er det ingen baner å velge mellom
     this.fill();
   }
 
@@ -166,15 +164,6 @@ export class Range extends Duel {
     geometry.setIndex(index);
     this.labels = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map }));
     this.group.add(this.labels);
-  }
-
-  // Skiltet tilbake til kastingen.
-  turns() {
-    const { pen, map } = this.board;
-    pen.fillStyle = '#0b0d0e';
-    pen.fillRect(0, 0, 576, 576);
-    for (const [words, y, size, colour] of [['COCONUT', 150, 100, GOLD], ['THROW', 256, 100, GOLD], ['SHOOT ME', 400, 70, ON], ['TO GO THERE', 480, 52, DIM]]) write(pen, words, 288, y, size, colour, { align: 'center', weight: 900 });
-    map.needsUpdate = true;
   }
 
   // Alt er alltid fullt.
@@ -254,9 +243,7 @@ export class Range extends Duel {
   }
 
   impact(bolt, from, wall) {
-    const { board, game } = this;
-    const s = board.root.position;
-    if (bolt.mine && Math.abs(bolt.at.y - s.y) < 0.75 && passes(from, bolt.at, V(s.x, bolt.at.y, s.z)) < 0.7) { this.goBack(); return true; }
+    const { game } = this;
     const was = this.hits;
     const stops = super.impact(bolt, from, wall);
     if (!stops || !bolt.mine) return stops;
@@ -271,15 +258,6 @@ export class Range extends Duel {
       if (next) { game.charges.leap(bolt.at, next.chest); this.land(next, 'you', 'pistol', bolt.at); }
     }
     return stops;
-  }
-
-  goBack() {
-    const { game, board } = this;
-    if (game.trip) return;
-    put('kokos', 'play', undefined); // ellers ville RESTART på kastedekket sendt deg hit igjen
-    board.hit = 1;
-    game.sound.from('metall', board.position.toArray(), { level: 0.9, rate: 1.1, reach: 9 });
-    game.startTrip('kart', { ...this.home, to: 'kokos', ground: 'kast', turn: 0 });
   }
 
   // --- Hvert bilde ---
@@ -324,18 +302,3 @@ export class Range extends Duel {
     super.leave();
   }
 }
-
-// Skiltet på kastedekket. Treffer du det med en kokosnøtt, kommer du hit.
-export class RangeSign extends Sign {
-  constructor(group, at, eye) {
-    super(group, { size: [1.9, 1.07], dots: [1024, 576] });
-    const pen = this.frame();
-    write(pen, 'GUN RANGE', 512, 170, 160, GOLD, { align: 'center', weight: 900 });
-    write(pen, 'TRY ALL THE WEAPONS', 512, 310, 66, ON, { align: 'center', weight: 800 });
-    write(pen, 'HIT ME TO GO', 512, 440, 66, '#7fd8ff', { align: 'center', weight: 800 });
-    this.map.needsUpdate = true;
-    this.put(at, eye);
-    this.radius = 0.8;
-  }
-}
-

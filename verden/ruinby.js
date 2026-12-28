@@ -117,8 +117,8 @@ const PILLARS = [
   ...[63, 70, 77].flatMap((z) => [[12.6, z, 6], [21, z, 6]]),
   ...[100, 108, 116].map((z) => [19, z, 2.9]),
   ...[96.6, 104.5, 112, 117, 123.4].flatMap((z) => [[14.5, z, 2.9], [23.5, z, 2.9]]),
-  ...SHELTERS.flatMap(([x, z, h = 2.25]) => [[-1.8, -1.6], [1.8, -1.6], [-1.8, 1.6], [1.8, 1.6]].filter((_, i) => roll(x + z + i) > 0.22).map(([a, b]) => [x + a, z + b, h, 0.17])),
-  ...[[39.8, 87.8], [45.7, 87.8]].map(([x, z]) => [x, z, STATION.high, 0.17]),
+  ...SHELTERS.flatMap(([x, z, h = 2.25]) => [[-1.8, -1.6], [1.8, -1.6], [-1.8, 1.6], [1.8, 1.6]].map(([a, b]) => [x + a, z + b, h, 0.17])),
+  ...[[39.8, 87.8], [45.7, 87.8], [45.7, 92.7]].map(([x, z]) => [x, z, STATION.high, 0.17]),
 ];
 
 const base = bumps(WIDE, LONG, 2, (x, z) => {
@@ -304,8 +304,10 @@ export async function build(bane, renderer) {
     concrete: surface({ map: betong, relief: betongR, bright: 1.9, streaks: 0.45, dust: 0.35, side: THREE.DoubleSide }),
     edge: surface({ map: grus, relief: grusR, bright: 1.5, deep: 1.3, dust: 0.15, side: THREE.DoubleSide }),
     chips: surface({ map: betong, relief: betongR, bright: 1.8, dust: 0.4, copies: true }),
+    posts: surface({ map: rust, relief: rustR, bright: 1.7, dust: 0.3, copies: true }),
     cards: cards(cardMap, { sway: 0.5, bright: 0.42 }),
     iron: surface({ map: rust, relief: rustR, bright: 1.7, dust: 0.25, wet: 0.25, side: THREE.DoubleSide }),
+    paint: surface({ map: betong, bright: 1.75, streaks: 0.4, dust: 0, wet: 0.45, side: THREE.DoubleSide }), // malt stål, til krigsskipene
     gear: surface({ map: rust, relief: rustR, bright: 2.1, dust: 0.2, wet: 0.4, lift: 0.55, side: THREE.DoubleSide }),
     wood: grit(boardMap, { pale: 0.45, bright: 1.8 }),
     far: grit(woodMap, { pale: 0.35, bright: 2.1 }),

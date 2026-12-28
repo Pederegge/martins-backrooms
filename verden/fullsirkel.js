@@ -34,6 +34,8 @@ function sits(f, name, light = GOLD, more = {}) {
   return h;
 }
 
+const DOWN = spot(-0.02, 1.42); // her legger Kiki blomsten, der du ser den fra plassen din
+
 // Alle på rekke. gifts er sant når du har fått skjerfet, og blomst når du har fått blomsten.
 function row(f, light, names, { scarf = false, flower = false } = {}) {
   const all = Object.fromEntries(names.map((n) => [n, sits(f, n, light)]));
@@ -134,37 +136,39 @@ const SHOTS = [
     if (f.at(3.4)) f.hear('sjimp-glad', seat('pip'), 0.7, 5);
   } },
   // Dine egne øyne. Kiki har spart noe til deg.
-  { long: 13, go(f) {
+  { long: 14.5, go(f) {
     const at = spot(-0.62, 0.72);
     f.kiki = f.hero({ ...at, y: FLOOR, heading: Math.atan2(MIDDLE.x - at.x, MIDDLE.z - at.z), who: KIKI, light: RIM });
     f.flower = f.kiki?.chimp.worn;
-    eyes(f, MIDDLE, spot(-0.34, 1), 0.86 + SOFT / 2, -0.1);
+    eyes(f, MIDDLE, spot(-0.24, 1), 0.86 + SOFT / 2, -0.24);
   }, play(f, t, delta) {
     const { kiki, flower, game } = f;
     if (!kiki) return;
-    const [take, gives, leans] = [smooth(t, 1, 1.8), smooth(t, 2, 3.2), smooth(t, 6.6, 8.6)];
+    const [take, gives, leans] = [smooth(t, 1, 1.8), smooth(t, 2, 3.2), smooth(t, 7.9, 9.9)];
     // Først rekker hun deg blomsten fra håret. Så setter hun seg inntil deg.
-    const side = spot(-0.62 + 0.04 * leans, 0.72 - 0.12 * leans);
+    const [lays, lets] = [smooth(t, 4.5, 6.7), smooth(t, 7, 8)];
+    const bends = lays * (1 - lets); // hun lener seg fram mens hun legger den ned
+    const side = spot(-0.62 + 0.04 * leans + 0.22 * bends, 0.72 - 0.12 * leans + 0.26 * bends);
     Object.assign(kiki.chimp, { x: side.x, z: side.z });
     const you = Math.atan2(MIDDLE.x - side.x, MIDDLE.z - side.z);
     kiki.chimp.heading = you + 0.45 * leans * Math.atan2(Math.sin(FACING - you), Math.cos(FACING - you)); // så du ser ansiktet hennes fra siden
-    kiki.to = leans > 0.4 ? high(spot(1.4, 1.5), 0.55) : game.head;
+    kiki.to = leans > 0.4 ? high(spot(1.4, 1.5), 0.55) : bends > 0.25 ? high(DOWN, 0) : game.head; // hun ser på den mens hun legger den fra seg
     const ear = kiki.at(0.22, 0.86, 0.12);
     const out = kiki.at(0.06, 0.5, 0.5);
-    const palm = kiki.at(0.2, 0.3, 0.2).lerp(ear, take).lerp(out, gives);
-    kiki.pose(delta, { high: breathe(t, 1), roll: (LEANS + 0.1) * leans, mood: t < 2 ? 'happy' : 'cosy', hands: { L: palm.clone().lerp(kiki.at(0.2, 0.2, 0.3), smooth(t, 5, 6)), R: kiki.at(-0.16, 0.25, 0.25) } });
-    kiki.chimp.closed = t > 9.2;
+    // Så legger hun den ned på plankene. Hånda følger den helt ned, og slipper ikke før den ligger.
+    const down = high(DOWN, 0.05);
+    const palm = kiki.at(0.2, 0.3, 0.2).lerp(ear, take).lerp(out, gives).lerp(down, lays);
+    kiki.pose(delta, { high: breathe(t, 1) - 0.12 * bends, roll: (LEANS + 0.1) * leans, mood: t < 2 ? 'happy' : 'cosy', hands: { L: palm.clone().lerp(kiki.at(0.2, 0.2, 0.3), lets), R: kiki.at(-0.16, 0.25, 0.25) } });
+    kiki.chimp.closed = t > 10.6;
     if (flower && t > 1.8) {
       if (flower.parent !== game.world.group) game.world.group.attach(flower);
-      // Og så ligger den på plankene foran deg.
-      const mine = high(spot(0.3, 1.5), 0.06);
-      flower.position.copy(palm.clone().add(V(0, 0.07, 0)).lerp(mine, smooth(t, 4.4, 5.6)));
-      flower.rotation.set(-0.35 - 0.75 * smooth(t, 4.4, 5.6), FACING + Math.PI + 0.35 - 0.2 * smooth(t, 4.4, 5.6), 0.2); // så du ser rett inn i den
-      if (f.at(5)) game.shudder?.(0.35, 120);
+      if (lets === 0) flower.position.copy(palm).add(V(0, 0.07 - 0.05 * lays, 0)); // siden ligger den der hun la den
+      flower.rotation.set(-0.35 - 0.75 * lays, FACING + Math.PI + 0.35 - 0.2 * lays, 0.2); // så du ser rett inn i den
+      if (f.at(6.7)) game.shudder?.(0.35, 120);
     }
     if (f.at(1)) f.hear('sjimp-klynk2', kiki.chimp, 0.6, 3);
     if (f.at(3.2)) f.think('“You came for me.”', 2.6);
-    if (f.at(8.4)) game.shudder?.(0.2, 500);
+    if (f.at(9.7)) game.shudder?.(0.2, 500);
   }, end(f) { f.flower?.removeFromParent(); f.flower?.material.dispose(); } },
   // Det første bildet igjen. Nå er plassen din ikke tom lenger.
   { long: 10, still: true, go(f) {
