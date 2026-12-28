@@ -10,9 +10,9 @@ const LOOKS = 2.5;              // så lenge står teksten tydelig etter at du s
 const [FAINT, CLEAR] = [0.65, 1];
 
 export class SkipHint {
-  // later er sekunder før teksten kommer, og shown så lenge den står. Knappen virker hele tiden.
-  constructor(game, { later = 4, shown = 40 } = {}) {
-    Object.assign(this, { game, later, shown, time: 0, held: 0, left: 0, down: true, drawn: -1 }); // down: knappen som startet spillet, kan være nede ennå
+  // later er sekunder før teksten kommer, og shown så lenge den står. what er det du hopper over. Knappen virker hele tiden.
+  constructor(game, { later = 4, shown = 40, what = ' intro' } = {}) {
+    Object.assign(this, { game, later, shown, what, time: 0, held: 0, left: 0, down: true, drawn: -1 }); // down: knappen som startet spillet, kan være nede ennå
     const { pen, map } = canvasTexture(640, 64);
     Object.assign(this, { pen, map });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.072), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
@@ -29,7 +29,7 @@ export class SkipHint {
   // full er hvor mye av ringen som er fylt, fra 0 til 1.
   write(full = 0) {
     const { pen, game } = this;
-    const text = `Hold ${game.inVR ? 'A' : named('ENTER')} to skip intro`;
+    const text = `Hold ${game.inVR ? 'A' : named('ENTER')} to skip${this.what}`;
     pen.clearRect(0, 0, 640, 64);
     pen.font = '600 36px ui-rounded, system-ui, sans-serif';
     pen.textAlign = 'center';
