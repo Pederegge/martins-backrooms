@@ -417,6 +417,7 @@ export class Duellists extends Squad {
     if (net.leads) this.crew(delta); else this.follow(net.names);
     const around = this.range.around;
     Object.assign(this.place.home, { x: around.x, z: around.z, r: 2.4 });
+    this.jokes(delta, !['teller', 'runde', 'slutt'].includes(match.state));
     for (const b of this.bots) {
       if (!net.leads) { this.puppet(b, delta); continue; }
       b.load -= delta;

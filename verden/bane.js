@@ -8,6 +8,7 @@ import { movePortal, sinkPearls } from './steder.js';
 export const SIZE = 32;      // antall ruter i hver retning
 export const CELL = 2;       // meter per rute
 export const HEIGHT = 2.7;   // meter fra gulv til tak
+export const LOFT = 3.7;     // og i lobbyen, der det er høyere
 export const POOL = 0.38;    // hvor dypt vannet er, i meter
 export const DEEP = 1.9;     // dypt vann, der man må svømme
 export const SEA = 16;       // havet: her dykker man
@@ -145,13 +146,16 @@ export class Bane {
   // Bare husene og lobbyen har tak. Ellers er det mørkt oppover, og romvesenene ser ned.
   roofAt(x, y) { return [HOUSE, LOBBY].includes(this.floorAt(x, y)); }
 
+  // Høyden på rommet i en rute. Lampene henger like lavt overalt.
+  tallAt(x, y) { return this.floorAt(x, y) === LOBBY ? LOFT : HEIGHT; }
+
   // Hvor høyt er det til taket her?
   ceilingAt(x, z) {
-    return this.roofAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? this.groundAt(x, z) + HEIGHT : Infinity;
+    return this.roofAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? this.groundAt(x, z) + this.tallAt(Math.floor(x / CELL), Math.floor(z / CELL)) : Infinity;
   }
 
   // Så høyt kan hodet komme. Ellers kunne man klatret opp langs veggene og ut av rommet.
-  headroomAt(x, z) { return this.groundAt(x, z) + (this.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? 6 : HEIGHT); }
+  headroomAt(x, z) { return this.groundAt(x, z) + (this.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? 6 : this.tallAt(Math.floor(x / CELL), Math.floor(z / CELL))); }
 
   // Regner ut kantene og portalene én gang. Kalles når man går inn i rommet, og må slippes før kartet tegnes på igjen.
   freeze() {

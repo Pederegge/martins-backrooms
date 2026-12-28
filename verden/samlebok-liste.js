@@ -103,8 +103,8 @@ export const CHAPTERS = [
     ...SHELF.map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),
     // Alt i pakkene fra butikken, med byggedelene.
     ...PACKS.flatMap((pack) => part(pack.name.toUpperCase(), [
-      ...GOODS.filter((g) => g.pack === pack.id).map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: 'Look at the packs in the shop.', of: 1, have: () => Number(owns(g.id)) })),
-      ...PARTS.filter((p) => p.pack === pack.id).map((p) => once(`del-${p.kind}`, p.name, 'Look at the packs in the shop. Then build it in the jungle.')),
+      ...GOODS.filter((g) => g.pack === pack.id && !['hat', 'build'].includes(g.slot)).map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),
+      ...PARTS.filter((p) => p.pack === pack.id).map((p) => once(`del-${p.kind}`, p.name, 'Get the building parts in the shop. Then build it in the jungle.')),
     ])),
   ] },
   { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: [...Object.entries(TROPHIES).filter(([key]) => key !== 'ettliv' || oneLife()).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {

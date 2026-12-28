@@ -1,7 +1,8 @@
+// Logoen og tre prikker i brillene til spillet er klart, se enterVR i spill.js.
 // Appen fra Metas butikk åpner siden med ?app. Da går vi rett inn i VR uten at noen trykker på noe.
 // Spillet er ikke lastet ennå, så her tegner vi logoen og tre prikker selv til det er klart. Meta vil se noe i brillene innen fire sekunder.
 (() => {
-  if (!new URLSearchParams(location.search).has('app') || !navigator.xr) return;
+  if (!navigator.xr) return;
   const VERT = 'attribute vec2 p; uniform mat4 view, proj; uniform vec4 box; varying vec2 uv; void main() { uv = p * .5 + .5; gl_Position = proj * view * vec4(box.xy + p * box.zw, -2.5, 1.); }';
   const FRAG = 'precision mediump float; varying vec2 uv; uniform sampler2D pic; uniform float dot; void main() { gl_FragColor = dot < 0. ? texture2D(pic, uv) : vec4(.91, .8, .32, 1.) * dot * smoothstep(.5, .44, length(uv - .5)); }';
 
@@ -66,6 +67,9 @@
     next = session.requestAnimationFrame(draw);
     return () => { done = true; session.cancelAnimationFrame(next); };
   }
+
+  window.waitInVR = wait;
+  if (!new URLSearchParams(location.search).has('app')) return;
 
   // Spillet henter økten her i stedet for å be om en ny. stop() kalles rett før spillet tegner selv.
   const start = { session: null, stop: () => {} };

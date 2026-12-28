@@ -3,6 +3,7 @@ import { Bane, holdAll, example, fromCode, loadMap, martinsKart } from './bane.j
 import { anyLocked, hintOf, isOpen, letGuestIn } from './laaser.js';
 import { MODES, noteOf } from './moduser.js';
 import { careFirst } from './helsevarsel.js';
+import { fetchStart } from './forut.js';
 import { HuntGame } from '../monstre/jaktspill.js';
 import { PLACES, isNew, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
@@ -396,6 +397,7 @@ try { if (TESTING || localStorage.getItem(METER)) startMeter().catch(() => {}); 
 holdAll();
 await findSaved();
 await first();
+if (!phone) fetchStart(() => game.running || $('play').disabled).catch(() => {});
 if (await window.appStart?.ready && window.appStart.session) $('play').click(); // appen går rett inn
 await fetchModes();
 HuntGame.prepare('gladiator').catch(() => {}); // så det er klart når man trykker
