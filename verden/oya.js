@@ -20,7 +20,7 @@ import { rollB as roll, smooth } from './smaatt.js';
 const [WIDE, LONG] = [64, 72];
 export const START = { x: 16, y: 26, turn: 0 };
 export const GATEWAY = { x: 20, y: 25 }; // ruta med portalen. Den står på en høyde langt nede på stranden, så du ser utover når vaktene kommer, og du må ut av leiren igjen med vennen din
-const KNOLL = { x: 39, z: 51.2, top: 3.9, foot: 7.1, high: 2 }; // høyden: midten, hvor stort det er flatt oppå, hvor langt ut den går, og hvor høyt det er, i meter
+const KNOLL = { x: 39, z: 52, top: 3.8, foot: 6.7, high: 1.9, blunt: 1.25 }; // høyden: midten, hvor stort det er flatt oppå, hvor langt ut den går, hvor høyt det er, i meter, og hvor mye brattere den er mot nord, der lastebilen skal forbi
 export const CONSOLE = [36.8, 52.2]; // og pulten der den stilles inn
 const OLD_BOAT = [48.2, 51];       // båten som ligger på stranden fra før
 // Rundene vaktene går, i meter. De begynner forfra på det første stedet, så hver vakt går rundt sitt hus.
@@ -64,7 +64,7 @@ const ground = bumps(WIDE, LONG, 2, (x, z) => {
   const r = away(x, z);
   const wave = 0.14 * Math.sin(x * 0.5 + 1) + 0.12 * Math.sin(z * 0.43 + x * 0.21);
   const beach = (1.5 * smooth(46, 12, z) + 0.35 + wave) * smooth(1.02, 0.7, r) - 1.6 * smooth(0.86, 1.12, r) - 0.35 * smooth(50, 58, z);
-  return THREE.MathUtils.lerp(beach, KNOLL.high, smooth(KNOLL.foot, KNOLL.top, Math.hypot(x - KNOLL.x, z - KNOLL.z)));
+  return THREE.MathUtils.lerp(beach, KNOLL.high, smooth(KNOLL.foot, KNOLL.top, Math.hypot(x - KNOLL.x, (z - KNOLL.z) * (z < KNOLL.z ? KNOLL.blunt : 1))));
 });
 
 // Palmene langs kanten: x, z og et frø.

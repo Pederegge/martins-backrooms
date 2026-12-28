@@ -4,7 +4,7 @@ import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Pile } from './ruinlys.js';
 
-const ROAD = [[14.6, 45.6], [20, 47], [27, 47.6], [33, 47.3], [39, 45.8], [43, 43.6], [44, 40.5], [44, 34.5]]; // fra venstre, forbi busken og gjennom den høyre porten
+const ROAD = [[14.6, 45.6], [20, 47], [27, 47.6], [33, 46.8], [38, 45.6], [42.6, 43.7], [44, 40.5], [44, 34.5]]; // fra venstre, forbi busken og gjennom den høyre porten
 const GATE = 1;                      // hvilken av de to portene i piggtråden den kjører gjennom
 const [SLOW, FAST] = [2.3, 3.4];     // meter i sekundet når den er rett ved deg, og ellers
 const BLOCKS = 2.9;                  // står noen i veien, stopper den så langt foran dem
