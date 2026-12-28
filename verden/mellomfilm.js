@@ -7,6 +7,7 @@ import { PrisonShip } from './fangeskip.js';
 import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
+import { emerge, submerge } from './sjoport.js';
 import { THEMES } from './tema.js';
 import { loadGuards } from './vakter.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
@@ -148,6 +149,8 @@ function fallOut(f) { f.crew = null; for (const g of f.guards ?? []) g.dispose()
 
 const MOON = evenLight([0.1, 0.15, 0.22], [0.3, 0.4, 0.52], [0.12, 0.16, 0.2]);
 
+const LEAVES = 3.7; // sekunder før ufoen med Kiki skyter fart, i det første bildet av den
+
 const FILMS = {
   // Du mister sporet av Kiki, men hun lever.
   havet: [
@@ -164,7 +167,7 @@ const FILMS = {
       f.me.float(delta, t);
     } },
     // Porten førte deg feil, og det var meningen. Skipet tar Kiki med seg bort fra deg, helt til det er borte i tåka.
-    { long: 7.4, go(f) {
+    { long: 6.4, go(f) {
       const { game } = f;
       const { x, z } = f.start;
       f.stand(x, z, { x, z: z - 10 }, 0.2);
@@ -175,7 +178,10 @@ const FILMS = {
       f.ship.to.set(x + 9, z - 62);
       f.ship.time = 3.5; // den henger alt der når det blir lyst
     }, play(f, t, delta) {
-      f.ship.update(delta * (1 + smooth(t, 2, 6)));
+      const { game } = f;
+      f.ship.rush = 150 * smooth(t, LEAVES, LEAVES + 2.4) ** 2.5; // og så er den borte på et blunk
+      f.ship.update(delta);
+      if (f.at(LEAVES)) { game.sound.once('avgang'); game.shudder?.(0.7, 700); }
       if (f.at(0.7)) f.think('“Help me!”', 1.6);
       if (f.at(2.9)) f.think('Kiki! Come back!', 1.8);
     }, end(f) { f.ship.dispose(); } },
@@ -193,9 +199,10 @@ const FILMS = {
     { long: 4.8, go(f) {
       const { bane } = f.game;
       const at = gateOf(bane);
-      f.stand(...near(bane, at, 6), at, 0.04);
-      f.raise(bane.groundAt(at.x, at.z) - SEA + 1.4);
-    }, play(f) { if (f.at(0.7)) f.think('The way to Kiki?\nIt is locked!', 3); } },
+      submerge(f, 'tang');
+      f.stand(...near(bane, at, 9), at, 0.04);
+      f.raise(bane.groundAt(at.x, at.z) - SEA + 2);
+    }, play(f) { if (f.at(0.7)) f.think('Open this gate\nto save Kiki!', 3); }, end(f) { emerge(f); f.game.water.under = false; } },
   ],
   // Du tror du er hjemme. Det er du ikke, men Pip har vært her.
   bum: [
