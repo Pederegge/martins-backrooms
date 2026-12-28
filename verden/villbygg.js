@@ -6,6 +6,7 @@ import { Shade, leafy, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies, idol, loadBeasts } from './dyr.js';
 import { finish, sign } from './hemmelig.js';
 import { MOODS, Pile, falling, grit, gritMany, picture, skyDome, tuftsOfPalm, cards } from './ruinlys.js';
+import { curl } from './slenge.js';
 import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
 import { Reflection, cascade, jungly, leafier, spray, survey } from './villglans.js';
@@ -741,8 +742,6 @@ export async function build(bane, renderer) {
   const shades = { sun: new Shade(renderer, casters, middle, SUN, 92), moon: null };
   shades.sun.scene.add(mushrooms.shade);
   if (course) shades.sun.scene.add(course.caps.shade, ferd.shade);
-  const knot = new THREE.IcosahedronGeometry(0.085, 1);
-  knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
   all.add(group, bits.mesh);
   const reflection = new Reflection(renderer, group, [sea, haze, meadow.group, flutter, flies, eyes, rays, pollen, parrots.group]);
@@ -755,7 +754,7 @@ export async function build(bane, renderer) {
     bits.burst({ x: game.head.x, y: Math.min(sling.top.y, game.head.y + 2.2), z: game.head.z }, 9 + Math.round(6 * hard), 0.7, 1);
     game.sound?.from('blader', at.toArray(), { level: 0.7, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
   };
-  bane.vines = { grabbed, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
+  bane.vines = { grabbed, leafy: 1, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: curl(), material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
   Object.assign(bane, { scenery: { top, reflection, below: group, course, ferd, toys, mats, leaves, plank, bark, meadow, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
   let shade = shades.sun;

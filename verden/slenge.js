@@ -1,15 +1,17 @@
 // Tau, lianer og ringer man kan slenge seg i. Hold inne knappen på siden av kontrolleren for å gripe, og slipp for å fly videre.
 // På skjerm holder man V inne og slipper den. Kroppen henger i hånden som en pendel, og du får fart dit du ser.
 import * as THREE from 'three';
+import { fistAt } from '../monstre/kropp.js';
 import * as look from './flater.js';
 
 const GRAVITY = 9.8;
 const REACH = 0.34;        // så nær tauet må hånden være for å få tak, i meter
-const PUMP = 2.3;          // så mye fart du får dit du ser, i meter i sekundet for hvert sekund
-const HIGHEST = 0.42;      // så høyt opp svinger du av deg selv, som en del av lengden på tauet
+const PUMP = 2.8;          // så mye fart du får dit du ser, i meter i sekundet for hvert sekund
+const HIGHEST = 0.5;       // så høyt opp svinger du av deg selv, som en del av lengden på tauet
 const DRAG = 0.1;          // så mye av farten du mister i lufta
 const FLING = 1.12;        // farten du har med deg når du slipper
 const HOP = 1.3;           // og det lille ekstra oppover
+const LATE = 0.2;          // slipper du så mye for sent, i sekunder, får du likevel den beste farten du hadde
 const PULL = 0.55;         // så mye av rykket i armen som blir med når du slipper
 const SWIFT = 8;           // fortere enn dette slenger du deg aldri
 const AGAIN = 0.35;        // sekunder før den samme hånden kan ta det samme tauet igjen
@@ -21,6 +23,15 @@ const TILT = 1.0;          // så langt ut står tauene da, i radianer
 const HURLED = 11;         // farten du kan ha når du slipper et av dem
 const TIP = 2.4;           // så nær må du være før du får vite hvordan man griper
 const HAND = [0.42, 0.34]; // på skjerm: så langt foran og over øynene er hånden
+
+// Slik henger lianene. Hver er delt i ledd som henger litt etter, så den bøyer seg når den svinger og smeller etter når du slipper.
+const JOINTS = 8;
+const STIFF = [170, 75];   // så hardt dras leddene tilbake dit de skal, øverst og ytterst
+const LAG = 4.5;           // og så mye bremser lufta dem
+const TAUT = 210;          // stykket mellom festet og hånden din er strammere
+const SLENDER = 0.52;      // så tynne er lianene i forhold til tauene, så neven når rundt
+const DETAIL = 20;         // nærmere enn dette tegnes de med blader og tvinnet bark, i meter
+const CLOSE = 9;           // men aldri flere enn så mange
 
 const WIND = 'susing';      // sløyfa som brukes til lufta forbi ørene
 
@@ -67,34 +78,93 @@ class Rush {
   stop() { this.held?.stop(); this.held = null; }
 }
 
-// Tauet tegnes fra festet, gjennom hånden din og ned til enden. Alle tauene tegnes i én omgang.
-function ropes(material, count, links = false) {
-  const rows = 14;
-  const sides = 6;
-  const base = links ? chain() : new THREE.CylinderGeometry(1, 1, 1, sides, rows, true).translate(0, 0.5, 0);
+// Barken er to strenger tvunnet om hverandre. Bladene er små ruter med spissen ned, og leaf er [ut fra barken, til siden, nedover, 1].
+function vine(sides, rows, leaves) {
+  const [position, leaf, index] = [[], [], []];
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= sides; i++) {
+    const a = (i / sides) * Math.PI * 2;
+    position.push(Math.cos(a), 1 - j / rows, Math.sin(a));
+    leaf.push(0, 0, 0, 0);
+    if (i < sides && j < rows) { const k = j * (sides + 1) + i; index.push(k, k + sides + 1, k + 1, k + 1, k + sides + 1, k + sides + 2); }
+  }
+  for (let n = 0; n < leaves; n++) {
+    const a = n * 2.4;
+    const size = 0.7 + 0.5 * ((n * 0.618) % 1);
+    const first = position.length / 3;
+    for (const [far, side, down] of [[0, 0, 0], [0.45, -0.24, 0.06], [0.5, 0, 0.16], [0.45, 0.24, 0.06], [1.15, 0, 0.6]]) {
+      position.push(Math.cos(a), 1 - (n + 0.6) / (leaves + 0.6), Math.sin(a));
+      leaf.push(far * size, side * size, down * size, 1);
+    }
+    index.push(first, first + 1, first + 2, first, first + 2, first + 3, first + 1, first + 4, first + 2, first + 2, first + 4, first + 3); // brettet langs midten
+  }
+  const g = new THREE.BufferGeometry().setIndex(index);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('leaf', new THREE.Float32BufferAttribute(leaf, 4));
+  return g;
+}
+
+// Tuppen på en liane: en liten krøll med tre blader, i stedet for en knute.
+export function curl() {
+  const path = new THREE.CatmullRomCurve3([[0, 0.05, 0], [0, -0.05, 0], [0.035, -0.11, 0.01], [0.085, -0.1, 0.02], [0.085, -0.055, 0.025], [0.05, -0.05, 0.03]].map((p) => new THREE.Vector3(...p)));
+  const stem = new THREE.TubeGeometry(path, 12, 0.014, 5).toNonIndexed();
+  const [at, normal, uv, tint] = [[...stem.attributes.position.array], [...stem.attributes.normal.array], [...stem.attributes.uv.array].map((v) => v * 0.3), []];
+  for (let i = 0; i < at.length; i += 3) tint.push(0.5, 0.72, 0.34);
+  for (let n = 0; n < 3; n++) {
+    const [c, s] = [Math.cos(n * 2.1 + 0.4), Math.sin(n * 2.1 + 0.4)];
+    const [a, b, d, e] = [[0, 0, 0], [0.07, -0.02, -0.04], [0.07, -0.02, 0.04], [0.15, -0.09, 0]].map(([x, y, z]) => [x * c - z * s, y, x * s + z * c]);
+    for (const p of [a, b, d, d, b, e]) { at.push(...p); normal.push(0, 1, 0); uv.push(p[0], p[2]); tint.push(...LEAF); }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', at, 3], ['normal', normal, 3], ['uv', uv, 2], ['tint', tint, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  return g.setIndex([...Array(at.length / 3).keys()]);
+}
+
+const LEAF = [0.62, 1.5, 0.3];
+
+// Tauene tegnes i én omgang, som myke buer gjennom leddene sine.
+function ropes(material, count, base, { links = false } = {}) {
   const g = new THREE.InstancedBufferGeometry();
   g.index = base.index;
-  g.setAttribute('position', base.attributes.position);
-  if (links) g.setAttribute('normal', base.attributes.normal);
-  else g.setAttribute('uv', base.attributes.uv);
-  for (const name of ['top', 'knee', 'end']) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4));
-  g.instanceCount = count;
+  for (const [name, a] of Object.entries(base.attributes)) if (name !== 'uv') g.setAttribute(name, a);
+  for (const name of [...Array.from({ length: JOINTS }, (_, i) => `j${i}`), 'kind']) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(THREE.DynamicDrawUsage));
+  g.instanceCount = 0;
   // Materialene inne og ute heter det samme på hver sin måte.
-  const [names, give] = material.uniforms.uColour
-    ? ['varying vec3 vNormal2, vWorld, vAt, vOwn;', 'vNormal2 = vOwn = vN; vWorld = vP; vAt = vec3(position.x * 0.1, t * end.w, position.z * 0.1);']
-    : ['varying vec3 vN, vP, vTint; varying vec2 vUv;', 'vTint = vec3(1.0); vUv = vec2(uv.x * 0.5, t * end.w * 0.8);'];
+  const inside = Boolean(material.uniforms.uColour);
+  const [names, give] = inside
+    ? ['varying vec3 vNormal2, vWorld, vAt, vOwn;', 'vNormal2 = vOwn = vN; vWorld = vP; vAt = vec3(position.x * 0.1, far, position.z * 0.1);']
+    : ['varying vec3 vN, vP, vTint; varying vec2 vUv;', 'vTint = colour; vUv = vec2(ang * 0.08, far * 0.8);'];
   material.vertexShader = /* glsl */`
-    attribute vec4 top, knee, end; ${names}
+    attribute vec4 ${Array.from({ length: JOINTS }, (_, i) => `j${i}`).join(', ')}, kind; ${links ? '' : 'attribute vec4 leaf;'} ${names}
     void main() {
-      ${material.uniforms.uColour ? 'vec3 vN, vP;' : ''}
-      float t = 1.0 - position.y, k = knee.w;                 // 0 ved festet og 1 i enden
-      float up = t < k ? t / max(k, 0.001) : (t - k) / max(1.0 - k, 0.001);
-      vec3 a = t < k ? top.xyz : knee.xyz, b = t < k ? knee.xyz : end.xyz;
-      vec3 way = normalize(b - a + vec3(0.0, -0.0001, 0.0));
+      ${inside ? 'vec3 vN, vP;' : ''}
+      vec4 J[${JOINTS}] = vec4[${JOINTS}](${Array.from({ length: JOINTS }, (_, i) => `j${i}`).join(', ')});
+      float s = (1.0 - position.y) * ${(JOINTS - 1).toFixed(1)}; // 0 ved festet
+      int i = int(min(s, ${(JOINTS - 2).toFixed(1)}));
+      float f = s - float(i), far = mix(J[i].w, J[i + 1].w, f), ang = atan(position.z, position.x);
+      vec3 b = J[i].xyz, c = J[i + 1].xyz;
+      vec3 a = i > 0 ? J[i - 1].xyz : 2.0 * b - c, d = i < ${JOINTS - 2} ? J[i + 2].xyz : 2.0 * c - b;
+      // Leddene står ikke like tett, så buen måles etter lengden mellom dem.
+      float ab = max(length(b - a), 0.001), bc = max(length(c - b), 0.001), cd = max(length(d - c), 0.001);
+      vec3 mb = mix((b - a) / ab, (c - b) / bc, ab / (ab + bc)) * bc, mc = mix((c - b) / bc, (d - c) / cd, bc / (bc + cd)) * bc;
+      float f2 = f * f, f3 = f2 * f;
+      vec3 mid = (2.0 * f3 - 3.0 * f2 + 1.0) * b + (f3 - 2.0 * f2 + f) * mb + (3.0 * f2 - 2.0 * f3) * c + (f3 - f2) * mc;
+      vec3 way = normalize((6.0 * f2 - 6.0 * f) * (b - c) + (3.0 * f2 - 4.0 * f + 1.0) * mb + (3.0 * f2 - 2.0 * f) * mc + vec3(0.0, -0.0001, 0.0));
       vec3 u = normalize(cross(way, vec3(0.31, 0.02, 0.95))), w = cross(way, u);
+      vec3 colour = vec3(1.0);
       vN = u * position.x + w * position.z;
-      vP = mix(a, b, up) + vN * top.w * ${links ? '1.0' : '(1.0 + 0.16 * sin(t * end.w * 9.0))'};
-      ${links ? 'vN = u * normal.x + w * normal.z - way * normal.y;' : ''}
+      ${links ? 'vP = mid + vN * kind.x; vN = u * normal.x + w * normal.z - way * normal.y;' : /* glsl */`
+      float twist = cos(ang * 2.0 - far * 17.0 - kind.y), green = kind.z * (0.55 + 0.45 * sin(far * 1.9 + kind.y * 3.0));
+      vP = mid + vN * kind.x * (1.0 + 0.24 * twist + 0.1 * sin(far * 9.0 + kind.y));
+      vN = normalize(vN + 0.5 * sin(ang * 2.0 - far * 17.0 - kind.y) * cross(way, vN));
+      colour = mix(vec3(1.0), vec3(0.72, 1.12, 0.46), green) * (1.12 + 0.34 * twist);
+      if (leaf.w > 0.5) {
+        // Bladene helt inntil øynene trekker seg sammen, så du ser ut.
+        float size = 0.13 * kind.z * smoothstep(0.35, 1.1, distance(mid, cameraPosition));
+        vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), vN) + vec3(0.001, 0.0, 0.0));
+        vP = mid + vN * (kind.x + leaf.x * size) + side * leaf.y * size - vec3(0.0, leaf.z * size, 0.0);
+        vN = normalize(vN * 0.5 + vec3(0.0, 0.9, 0.0));
+        colour = vec3(${LEAF.join(', ')}) * (1.0 + 0.5 * leaf.x + 1.2 * abs(leaf.y));
+      }`}
       ${give}
       gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
     }`;
@@ -141,13 +211,14 @@ export class Slings {
   // rail er stedet festet går til når noen henger i det, som [x, y, z], og toss er farten du får med deg når du slipper der.
   // lift og land er en liane som drar deg opp til et dekk og setter deg av, og carry er farten. lean er hvor langt ut til siden tauet henger klart.
   // wheel er en mast tauene snurrer rundt: { arm, many }, og turn er hvor på runden. Med arm er det selve armen, og den holder man ikke i.
-  // rope er materialet på tauene, og links gjør dem til kjettinger. grip er det man holder i nederst: { geometry, material }.
-  constructor(game, group, list, { rope, grip = null, links = false, grabbed = null }) {
+  // rope er materialet på tauene, links gjør dem til kjettinger, og leafy er hvor grønne og bladrike de er, fra 0 til 1. grip er det man holder i nederst: { geometry, material }.
+  constructor(game, group, list, { rope, grip = null, links = false, leafy = 0, grabbed = null }) {
     this.game = game;
     this.links = links;
     this.grabbed = grabbed; // det som drysser når du griper, kalles med stedet og tauet
     this.rush = new Rush();
     this.time = 0;
+    this.up = new THREE.Vector3();
     this.held = null;     // det du henger i nå: { sling, side, long, speed }
     this.hands = { L: {}, R: {} };
     this.list = list.map((s) => ({
@@ -157,7 +228,17 @@ export class Slings {
     }));
     this.wheels = new Map();
     for (const s of this.list) if (s.wheel && !this.wheels.has(s.wheel)) this.wheels.set(s.wheel, new Wheel(s.wheel));
-    this.mesh = ropes(rope, this.list.length, links);
+    this.list.forEach((s, i) => {
+      s.joints = Array.from({ length: JOINTS }, () => ({ at: new THREE.Vector3(), speed: new THREE.Vector3(), down: 0 }));
+      s.seed = i * 2.17;
+      if (leafy && !s.arm) s.thick *= SLENDER;
+      s.leafy = s.arm || s.rail || s.wheel || s.lean ? 0.35 * leafy * Number(!s.arm) : leafy;
+    });
+    const count = this.list.length;
+    this.near = ropes(rope, count, links ? chain() : vine(8, 26, leafy ? 40 : 0), { links });
+    this.far = links ? null : ropes(rope, count, vine(4, 10, 0)); // langt unna holder det med en enkel strek
+    this.mesh = new THREE.Group().add(this.near);
+    if (this.far) this.mesh.add(this.far);
     group.add(this.mesh);
     if (grip) {
       const g = new THREE.InstancedBufferGeometry();
@@ -175,6 +256,9 @@ export class Slings {
   }
 
   get hanging() { return Boolean(this.held); }
+
+  // Veien opp langs tauet du henger i.
+  get pull() { return this.held && this.knee ? this.up.copy(this.held.sling.top).sub(this.knee).normalize() : null; }
 
   // Der enden på tauet er når ingen holder i det.
   rest(s, into) {
@@ -317,6 +401,11 @@ export class Slings {
     this.held = null;
     if (!flying) return;
     const { speed, arm } = held;
+    this.grabbed?.(this.knee ?? game.head, held.sling, 0.3 * smooth(speed.length(), 1, SWIFT));
+    if (!held.sling.rail && !held.sling.wheel) {
+      const worth = (v) => v.x * game.forward.x + v.z * game.forward.z + 0.5 * v.y;
+      for (const { v } of held.past ?? []) if (worth(v) > worth(speed)) speed.copy(v);
+    }
     if (held.sling.rail) speed.clampLength(0, held.sling.lift ? 0.8 : 3); // en taubane slipper deg av rolig
     speed.multiplyScalar(FLING).addScaledVector(arm.clampLength(0, 3), -PULL);
     if (held.sling.toss) { speed.x += held.sling.toss[0]; speed.z += held.sling.toss[1]; } // og inn over dekket øverst
@@ -362,9 +451,7 @@ export class Slings {
     }
     move.copy(spot).sub(at).clampLength(0, (SWIFT + 4) * delta);
     this.knee = spot.clone();
-    // Resten av tauet henger rett ned under hånden, med et lite etterslep.
-    out.copy(spot).addScaledVector(speed, -0.05).setY(spot.y - Math.max(0, sling.long - held.long));
-    sling.end.lerp(out, Math.min(1, delta * 14));
+    held.past = [...(held.past ?? []).filter((o) => this.time - o.at < LATE), { at: this.time, v: speed.clone() }];
     return move;
   }
 
@@ -407,24 +494,113 @@ export class Slings {
     game.say(game.inVR ? 'Squeeze your pointer finger\nto grab. Let go to fly!' : 'Hold SPACE to grab.\nLet go to fly!', 5);
   }
 
+  // Leddene i ett tau, ett lite steg fram i tid.
+  bend(s, delta) {
+    const { joints, long } = s;
+    const mine = this.held?.sling === s && this.knee;
+    const part = mine ? clamp(this.held.long / long, 0.05, 1) : 1;
+    const grip = mine ? clamp(Math.round(part * (JOINTS - 1)), 1, JOINTS - 1) : JOINTS - 1; // leddet hånden din holder i
+    const free = JOINTS - 1 - grip;
+    joints[0].at.copy(s.top);
+    joints[0].down = 0;
+    const foot = mine ? this.knee : s.end;
+    out.copy(foot).sub(s.top).normalize();
+    for (let i = 1; i < JOINTS; i++) {
+      const { at, speed } = joints[i];
+      const tail = i > grip;
+      joints[i].down = tail ? long * (part + ((1 - part) * (i - grip)) / free) : (long * part * i) / grip;
+      if (mine && i === grip) { speed.copy(foot).sub(at).divideScalar(Math.max(delta, 0.001)).clampLength(0, 12); at.copy(foot); continue; }
+      if (tail) {
+        // Under hånden henger det fritt, og fortsetter først i samme retning som over.
+        const gap = joints[i].down - joints[i - 1].down;
+        speed.y -= GRAVITY * delta;
+        if (i === grip + 1) speed.addScaledVector(flat.copy(foot).addScaledVector(out, gap).sub(at), 45 * delta);
+        speed.multiplyScalar(Math.exp(-1.3 * delta));
+        at.addScaledVector(speed, delta);
+        flat.copy(at).sub(joints[i - 1].at);
+        const off = flat.length() || 1;
+        flat.divideScalar(off);
+        at.addScaledVector(flat, gap - off);
+        speed.addScaledVector(flat, -speed.dot(flat)).addScaledVector(flat, joints[i - 1].speed.dot(flat));
+        continue;
+      }
+      flat.copy(s.top).lerp(foot, i / grip).sub(at);
+      if (s.arm) { at.add(flat); continue; }
+      const pull = mine ? TAUT : STIFF[0] + (STIFF[1] - STIFF[0]) * (i / grip);
+      speed.addScaledVector(flat, pull * delta).multiplyScalar(Math.exp(-LAG * delta));
+      if (!mine) speed.x += Math.sin(this.time * 1.9 + s.seed + i * 0.7) * 0.5 * s.leafy * delta; // et lite drag i lufta
+      at.addScaledVector(speed, delta);
+      if (at.distanceToSquared(s.top) > 1.1 * long * long || !(at.x < Infinity)) { at.add(flat); speed.set(0, 0, 0); }
+    }
+    if (mine) s.end.copy(joints[JOINTS - 1].at);
+  }
+
+  // Rett ned fra festet til enden, for tau som er langt unna.
+  straight(s) { s.joints.forEach((o, i) => { const t = i / (JOINTS - 1); o.at.copy(s.top).lerp(s.end, t); o.speed.set(0, 0, 0); o.down = s.long * t; }); }
+
   draw() {
-    const { top, knee, end } = this.mesh.geometry.attributes;
+    const { head } = this.game;
+    const passed = clamp(this.time - (this.drawn ?? this.time), 0, 0.1);
+    this.drawn = this.time;
+    const steps = Math.ceil(passed / 0.014);
+    const close = new Set(this.far ? this.list.filter((s) => { s.off = this.held?.sling === s ? 0 : Math.hypot(s.end.x - head.x, s.end.z - head.z); return s.off < DETAIL; }).sort((a, b) => a.off - b.off).slice(0, CLOSE) : this.list);
+    const many = new Map([[this.near, 0], [this.far, 0]]);
     this.list.forEach((s, i) => {
-      const mine = this.held?.sling === s;
-      top.setXYZW(i, s.top.x, s.top.y, s.top.z, s.thick);
-      const part = mine ? clamp(this.held.long / s.long, 0.05, 0.98) : 0.5;
-      if (mine && this.knee) spot.copy(this.knee);
-      else spot.copy(s.top).lerp(s.end, 0.5);
-      knee.setXYZW(i, spot.x, spot.y, spot.z, part);
-      end.setXYZW(i, s.end.x, s.end.y, s.end.z, s.long);
+      if (!close.has(s)) { s.lively = false; this.straight(s); }
+      else if (!s.lively) { s.lively = true; this.straight(s); }
+      else for (let k = 0; k < steps; k++) this.bend(s, passed / steps);
+      const mesh = close.has(s) ? this.near : this.far;
+      const n = many.get(mesh);
+      many.set(mesh, n + 1);
+      const { attributes } = mesh.geometry;
+      s.joints.forEach(({ at, down }, k) => attributes[`j${k}`].setXYZW(n, at.x, at.y, at.z, down));
+      attributes.kind.setXYZW(n, s.thick, s.seed, s.leafy, s.long);
       if (!this.grips) return;
       const { place, turn } = this.grips.geometry.attributes;
-      const q = new THREE.Quaternion().setFromUnitVectors(THREE.Object3D.DEFAULT_UP, out.copy(spot).sub(s.end).lengthSq() > 1e-4 ? out.normalize() : out.set(0, 1, 0));
-      place.setXYZW(i, s.end.x, s.end.y, s.end.z, 1);
+      const [last, over] = [s.joints[JOINTS - 1].at, s.joints[JOINTS - 2].at];
+      const q = new THREE.Quaternion().setFromUnitVectors(THREE.Object3D.DEFAULT_UP, out.copy(over).sub(last).lengthSq() > 1e-4 ? out.normalize() : out.set(0, 1, 0));
+      place.setXYZW(i, last.x, last.y, last.z, 1);
       turn.setXYZW(i, q.x, q.y, q.z, q.w);
     });
-    for (const a of [top, knee, end]) a.needsUpdate = true;
+    for (const [mesh, n] of many) {
+      if (!mesh) continue;
+      mesh.geometry.instanceCount = n;
+      mesh.visible = n > 0;
+      for (const [name, a] of Object.entries(mesh.geometry.attributes)) if (name === 'kind' || /^j\d$/.test(name)) a.needsUpdate = true;
+    }
     if (this.grips) for (const name of ['place', 'turn']) this.grips.geometry.attributes[name].needsUpdate = true;
+  }
+
+  // Hendene som holder i et tau, slik kroppen din skal ha dem: neven rundt tauet, og albuen ut til siden så armen ikke dekker synet.
+  grasped(hands) {
+    const { held, game } = this;
+    if (!held || !this.knee) return hands;
+    const shown = { ...hands };
+    for (const side of ['L', 'R']) {
+      const [hand_, sling] = [hands[side], this.hands[side].sling];
+      if (!hand_ || !sling) continue;
+      const part = clamp(this.hands[side].long / sling.long, 0.05, 1) * sling.long;
+      const k = sling.joints.findIndex((o, i) => i > 0 && o.down >= part - 0.01);
+      if (k < 1) continue;
+      const [over, under] = [sling.joints[k - 1], sling.joints[k]];
+      const along = new THREE.Vector3().copy(over.at).sub(under.at).normalize();
+      const at = side === held.side ? this.knee : spot.copy(over.at).lerp(under.at, clamp((part - over.down) / Math.max(under.down - over.down, 0.01), 0, 1)).clone();
+      // Fingrene går rundt på tvers, innover foran deg.
+      const inward = side === 'R' ? 1 : -1;
+      const fingers = new THREE.Vector3(game.forward.x + game.forward.z * inward * 0.9, 0, game.forward.z - game.forward.x * inward * 0.9);
+      fingers.addScaledVector(along, -fingers.dot(along)).normalize();
+      const now = { ...hand_, direction: fingers, fingers, thumb: along, up: along, hold: 1, lean: true, elbow: new THREE.Vector3(-game.forward.z * inward, -0.55, game.forward.x * inward) };
+      now.position = hand_.position.clone().add(out.copy(at).sub(fistAt(side, hand_, fingers, along, game.big ?? 1, new THREE.Vector3())));
+      shown[side] = now;
+    }
+    return shown;
+  }
+
+  // Tar tauene ut av banen.
+  clear() {
+    this.dispose();
+    for (const m of [this.near, this.far, this.grips]) m?.geometry.dispose();
+    for (const m of [this.mesh, this.grips]) m?.removeFromParent();
   }
 
   dispose() { this.rush.stop(); if (this.game.slings === this) this.game.slings = null; }
