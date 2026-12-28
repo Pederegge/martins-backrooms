@@ -157,7 +157,7 @@ export class Guard {
     if (this.real) {
       const push = new THREE.Vector3(speed.x, 0, speed.z);
       if (push.lengthSq() < 0.01) push.set(Math.sin(this.heading), 0, Math.cos(this.heading)).negate();
-      this.drops = { push: push.setLength(THREE.MathUtils.clamp(push.length() * 0.3, 2.1, 3.4)), running, at };
+      this.drops = { push: push.setLength(THREE.MathUtils.clamp(push.length() * 0.3, 2.1, 3.4) * (this.flung ?? 1)), running, at };
       this.figure.play('Svimmel', { once: true, fade: 0.06 });
     } else this.figure.play('Fall', { once: true, fade: 0.08 });
     this.voice.once('hyl2', 0.7, undefined, 1.3);
@@ -176,10 +176,11 @@ export class Guard {
       limp.update(delta);
       this.figure.bones.Bryst.scale.setScalar(1 + (limp.done ? 0.025 * Math.sin(time * 2.6) : 0));
     } else if (drops) {
+      const dazed = this.flung ? 0.06 : GUARD.dazed; // slås den bort, letter den med en gang
       const long = (STAGGER / GUARD.dazed) * delta * (1 - smooth(time, 0.1, GUARD.dazed));
       const [x, z] = [this.x + drops.push.x * long, this.z + drops.push.z * long];
       if (bane.clearAt(x, z, 0.35)) Object.assign(this, { x, z });
-      if (time > GUARD.dazed) this.drop();
+      if (time > dazed) this.drop();
     }
     if (!stars.visible) return;
     this.figure.bones.Hode.getWorldPosition(v);
@@ -192,7 +193,7 @@ export class Guard {
     const { drops: { push, running, at }, bane } = this;
     this.drops = null;
     this.figure.root.updateWorldMatrix(true, true);
-    this.limp = new Limp(this.figure, push.clone().multiplyScalar(0.62).setY(0), new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(running * 0.3), {
+    this.limp = new Limp(this.figure, push.clone().multiplyScalar(0.62).setY(this.flung ? 1.6 : 0), new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(running * 0.3), {
       at, floor: (x, z, y) => bane.floorFor(x, z, y), inside: (x, z) => bane.clearAt(x, z, 0.15), trunks: bane.trunks,
       onLand: (p) => { this.game.sound?.from('kroppsfall', p.toArray(), { level: 1.5, reach: 4 }); this.game.world.puffs?.puff(p.x, p.y - 0.1, p.z, 0.9, 1.2, 0, 0.35, 0); },
     });
