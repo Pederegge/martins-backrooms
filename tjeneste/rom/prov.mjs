@@ -103,9 +103,12 @@ else try {
   m1.ws.close(); await m1.end; const back = join(m1.code); await back.next('hei'); back.send({ t: 'bevis', b: await writePass('prove', { who: 'mor', name, voice: true }) }); await back.next('navn');
   back.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(m2), 0);
   m2.send({ t: 'demp', seat: 0, on: false }); await quiet(); back.ws.send(new Uint8Array([1])); await m2.next('lyd');
+  // Henger spillet, kommer mye lyd på én gang. Det skal ikke kaste noen ut, men det gjør den som aldri gir seg
+  for (let i = 0; i < 200; i++) back.ws.send(new Uint8Array([1])); back.send({ t: 'snakk', on: false }); await m2.next('snakk'); const came = heard(m2); assert.ok(came > 20 && came < 100, `hørte ${came}`); m2.all.length = 0;
+  for (let i = 0; i < 700; i++) m3.ws.send(new Uint8Array([1])); assert.equal(await m3.end, 4007);
   back.send({ t: 'stille' }); await m2.next('navn', (x) => x.f === 0 && !x.talk); back.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(m2), 0);
   m2.ws.send(new Uint8Array(2000)); assert.equal(await m2.end, 4007);
-  for (const p of [m3, m4, back]) p.ws.close();
+  for (const p of [m4, back]) p.ws.close();
   // Blokkere: verten setter den andre ut. Den som kommer sist av to som ikke vil møtes, må gå, også i et nytt rom
   const enter = async (code, who, list) => { const p = join(code); p.code = (await p.next('hei')).code; if (list) p.send({ t: 'sperret', list }); p.send({ t: 'bevis', b: await writePass('prove', { who, name, voice: true }) }); return p; };
   const named = (p, seat) => p.next('navn', (x) => x.f === seat);
