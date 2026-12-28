@@ -51,10 +51,10 @@ export class HomeTour {
 
   // Neste klipp fra modusene, så lenge du står der og ser. Svarer nei når det ikke er flere.
   shows() {
-    const { at, see } = this.tour[this.stop];
-    if (gap(this.game.head, at) > ARRIVES + 1) this.showing.left.length = 0;
-    this.screen ??= at.clone().add(see.clone().sub(at).setY(0).setLength(SCREEN)).setY(this.game.head.y + UP);
-    const name = this.showing.next(this.screen, this.game.head);
+    const { at, see } = this.tour[this.stop], { head } = this.game;
+    if (gap(head, at) > ARRIVES + 1) this.showing.left.length = 0;
+    this.screen ??= head.clone().add(see.clone().sub(head).setY(0).setLength(SCREEN)).setY(head.y + UP);
+    const name = this.showing.next(this.screen, head);
     if (name) tell(this.game, `klipp-${name}`);
     return Boolean(name);
   }
