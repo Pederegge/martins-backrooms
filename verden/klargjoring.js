@@ -53,9 +53,10 @@ export class Breath {
 
 export class Readying {
   // earlier er den første runden, og det den gjorde, gjøres ikke om igjen.
-  constructor(game, earlier = null) {
+  // skip er det som ikke skal med, og pace er hvor mye som gjøres om gangen når det ikke er mørkt.
+  constructor(game, earlier = null, { skip = [], pace = 1 } = {}) {
     const { renderer, scene, camera } = game;
-    Object.assign(this, { game, renderer, scene, camera });
+    Object.assign(this, { game, renderer, scene, camera, pace, skip: new Set(skip) });
     this.round = (earlier?.round ?? 0) + 1;
     this.holds = HOLDS[earlier ? 1 : 0];
     this.drawn = earlier?.drawn ?? new WeakSet();
@@ -67,7 +68,7 @@ export class Readying {
   update(now) {
     const from = performance.now();
     const { veil, passage } = this.game;
-    this.haste = veil.visible && veil.material.opacity > 0.97 && !passage.mesh.visible ? HASTE : 1;
+    this.haste = veil.visible && veil.material.opacity > 0.97 && !passage.mesh.visible ? HASTE : this.pace;
     this.began ??= now;
     let over = now - this.began > this.holds;
     if (!over && this.busy()) return false;
@@ -102,17 +103,23 @@ export class Readying {
     this.ready();
   }
 
+  each(tell, o = this.scene) {
+    if (this.skip.has(o)) return;
+    tell(o);
+    for (const child of o.children) this.each(tell, child);
+  }
+
   // Har det kommet noe nytt siden sist?
   more() {
     let fresh = false;
-    if (this.round < ROUNDS) this.scene.traverse((o) => { fresh ||= isDrawn(o) && !this.drawn.has(o); });
+    if (this.round < ROUNDS) this.each((o) => { fresh ||= isDrawn(o) && !this.drawn.has(o); });
     return fresh;
   }
 
   * steps() {
     const { renderer, scene } = this;
     const all = [];
-    scene.traverse((o) => { if (isDrawn(o) && !this.drawn.has(o)) all.push(o); });
+    this.each((o) => { if (isDrawn(o) && !this.drawn.has(o)) all.push(o); });
     yield;
     // Programmene lages ved siden av i skjermkortet, så det går an å tegne imens.
     const known = new Set(renderer.info.programs);
