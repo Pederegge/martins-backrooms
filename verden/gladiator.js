@@ -267,8 +267,12 @@ export class Gladiator {
   // Så mange som er igjen, med kjempen.
   get foes() { return this.game.foes + (this.huge?.alive ? 1 : 0); }
 
+  // Vennen som ikke er klar ennå, når du er det.
+  get waitsFor() { return ['sverd', 'premie'].includes(this.state) && this.net.company && this.ready ? this.net.pals.find((p) => !p.ready)?.name : null; }
+
   // To korte linjer til klokka på håndleddet.
   get lines() {
+    if (this.waitsFor) return ['Wait for', this.waitsFor];
     return {
       sverd: ['Pull out', 'the sword'], pause: ['Get ready for', `Wave ${this.wave + 1}`], premie: ['Take', 'the prize'],
       slag: [`Wave ${this.wave} / ${this.foes} left`, clock(this.time)],
@@ -294,7 +298,7 @@ export class Gladiator {
     // Nye slag settes inn når ingen angriper, ett for hvert bilde.
     if (state !== 'slag' && this.waiting.length) this.learnNow(this.waiting[0][0]);
     if (this.net.follows) { this.draw(); return; }
-    if (state === 'sverd' && game.sword.owned && this.all(delta)) this.rest(FIRST);
+    if (state === 'sverd' && this.all(delta)) this.rest(FIRST);
     else if (state === 'pause' && this.wait <= 0) this.send();
     else if (state === 'slag') {
       this.time += delta;
@@ -304,8 +308,8 @@ export class Gladiator {
       this.before = foes;
       if (!foes) this.beaten();
     } else if (state === 'premie') {
-      if (this.prize.taken && this.all(delta)) this.rest(REST);
-      else if (this.wait <= 0) {
+      if (this.all(delta)) this.rest(REST);
+      else if (this.wait <= 0 && !this.prize.taken) {
         this.wait = NUDGE;
         game.say('Take the prize\nto start the next wave.', 4);
       }
@@ -327,12 +331,14 @@ export class Gladiator {
   // --- Med venner over nett, se kampnett.js. Lederen slipper løs bølgene, og her skjer det samme. ---
 
   // Har du det du trenger før neste bølge?
-  get ready() { return this.state === 'premie' ? Boolean(this.prize?.taken) : this.game.sword.owned; }
+  get ready() { return this.state === 'premie' ? Boolean(this.prize?.taken) : this.state !== 'slag' && this.game.sword.owned; }
 
-  // Er alle klare? Du slipper å vente lenge på en som ikke er det.
+  // Er alle klare? Når den første er det, får de andre litt tid. Det gjelder også den som leder.
   all(delta) {
-    this.waited = (this.waited ?? 0) + delta;
-    return !this.net.company || this.net.allReady || this.waited > PATIENCE;
+    const { net, ready } = this;
+    if (!net.company) return ready;
+    if (ready || net.pals.some((p) => p.ready)) this.waited = (this.waited ?? 0) + delta;
+    return (ready && net.allReady) || this.waited > PATIENCE;
   }
 
   together(delta) {
@@ -355,7 +361,7 @@ export class Gladiator {
       this.wave = wave;
       this.open(Object.hasOwn(KINDS, d.k ?? '') ? { kind: d.k, blows: number(d.b, 1, 200) } : null);
     } else if (d.s === 'premie' && this.state !== 'premie') { this.wave = wave; this.beaten(); }
-    else if (d.s === 'pause' && this.state !== 'pause') { this.wave = wave; this.rest(number(d.v, 0, 20)); }
+    else if (d.s === 'pause' && this.state !== 'pause') { this.wave = wave; if (this.state === 'slag') this.beaten(); this.rest(number(d.v, 0, 20)); }
     else if (d.s === 'sverd' && this.state !== 'sverd') this.begin();
   }
 
