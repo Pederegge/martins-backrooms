@@ -49,6 +49,7 @@ export class ToyNet {
       const off = t.at.distanceTo(t.goal);
       if (off > JUMP) t.at.copy(t.goal); else t.at.lerp(t.goal, Math.min(1, delta * 14));
       t.mesh.quaternion.slerp(t.way, Math.min(1, delta * 14));
+      this.grasp(t);
     }
     if (!this.company) { this.asked = false; return; }
     if (!this.asked) { this.asked = true; this.room.tell('leker?', 0); }
@@ -63,6 +64,16 @@ export class ToyNet {
       const { x, y, z, w } = t.mesh.quaternion;
       return [t.i, t.mark ?? 0, t === L || t === R ? 1 : 0, ...[...t.at, ...t.speed, x, y, z, w].map(short), t.eaten ?? 0];
     }));
+  }
+
+  // Spiller vennen på skjerm, er det ingen hånd å sende. Da strekker figuren ut armen og holder i leken.
+  grasp(t) {
+    const guest = this.toys.game.together.guests.get(t.seat);
+    if (!guest?.shown || guest.inVR) return;
+    const { group } = this.toys;
+    const turn = group.getWorldQuaternion(new THREE.Quaternion()).multiply(t.mesh.quaternion);
+    const way = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(turn);
+    guest.grasp = { position: group.localToWorld(t.at.clone()), direction: way(0, 0, 1), up: way(0, 1, 0), hold: 1 };
   }
 
   heard(d, seat) {

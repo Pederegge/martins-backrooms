@@ -1,11 +1,14 @@
 // Tingene i modusen der alle er mot alle: kassene, det man plukker opp, skiltet, tallene som flyr opp, og viseren for liv og skudd.
 // Reglene står i duellregler.js, og banen og runden i gullape.js.
 import * as THREE from 'three';
+import { bowShape } from '../monstre/alvebue.js';
+import { hammerCraft, pile, spearCraft, swordCraft } from '../monstre/vaapenformer.js';
 import * as look from './flater.js';
 import { named } from './handkontroll.js';
 import { DUEL, DUEL_NAME } from './lett.js';
 import { whole } from './maskingevaer.js';
 import { Pile } from './ruinlys.js';
+import { view } from './banebilde.js';
 import * as style from './tavlestil.js';
 import { blank, write } from './teknikk.js';
 import { goldNut, nut } from './kokos.js';
@@ -221,38 +224,15 @@ export const SHAPES = {
   mine, stinker,
   mines: (p) => { for (const [x, y, z, a] of [[-0.13, -0.08, 0.03, 0.2], [0.13, -0.08, 0, -0.2], [0, 0.1, 0, 0.1]]) mine(p, M().makeTranslation(x, y, z).multiply(M().makeRotationX(0.5)).multiply(M().makeRotationZ(a))); },
   gas: (p) => stinker(p, M().makeRotationZ(0.2).multiply(M().makeScale(1.9, 1.9, 1.9))),
-  // Spydet: treskaft, bånd og en flat steinspiss. Det peker mot minus z.
-  spear: (p, at) => {
-    long(p, at, 0.62, -0.5, 0.014, [0.8, 0.5, 0.26]);
-    long(p, at, -0.4, -0.5, 0.021, [0.95, 0.25, 0.15]);
-    p.add(new THREE.ConeGeometry(0.05, 0.24, 4).scale(1, 1, 0.35).rotateX(-Math.PI / 2), at.clone().multiply(M().makeTranslation(0, 0, -0.61)), [0.62, 0.95, 1.25]);
-    for (const s of [-1, 1]) p.add(new THREE.ConeGeometry(0.016, 0.14, 4).rotateX(Math.PI / 2), at.clone().multiply(M().makeTranslation(s * 0.02, -0.02, -0.38)), [0.9, 0.8, 0.3]);
-  },
+  // Spydet peker mot minus z.
+  spear: (p, at) => pile(p, spearCraft, at),
   spears: (p) => { for (const a of [-0.35, 0.35]) SHAPES.spear(p, M().makeRotationZ(a).multiply(M().makeTranslation(0, 0.12, 0)).multiply(M().makeRotationX(Math.PI / 2)).multiply(M().makeScale(0.85, 0.85, 0.85))); },
   // Sverdet, stående med spissen opp.
-  sword: (p) => {
-    const at = M().makeTranslation(0, -0.05, 0).multiply(M().makeRotationX(Math.PI / 2));
-    p.box([0, 0.27, 0], [0.055, 0.6, 0.014], { tint: [0.75, 1.15, 1.45] });
-    p.box([0, 0.27, 0], [0.014, 0.58, 0.02], { tint: [0.6, 2, 3] });
-    p.add(new THREE.ConeGeometry(0.039, 0.1, 4).rotateY(Math.PI / 4).scale(1, 1, 0.26), M().makeTranslation(0, 0.62, 0), [0.75, 1.15, 1.45]);
-    p.box([0, -0.05, 0], [0.24, 0.04, 0.045], { tint: [0.5, 0.52, 0.6] });
-    long(p, at, 0.2, 0, 0.018, [0.35, 0.22, 0.14]);
-    p.add(new THREE.SphereGeometry(0.03, 10, 8), M().makeTranslation(0, -0.27, 0), [0.5, 0.52, 0.6]);
-  },
+  sword: (p) => pile(p, swordCraft, M().makeTranslation(0, -0.05, 0).multiply(M().makeScale(1.05, 0.92, 1.05))),
   // Hammeren, med neven i origo og hodet oppover y, slik hammer.js vil ha den.
-  hammer: (p) => {
-    p.box([0, 0.79, 0], [0.62, 0.28, 0.28], { tint: [0.62, 0.66, 0.74], scale: 0.4 });
-    for (const s of [-1, 1]) p.box([s * 0.3, 0.79, 0], [0.09, 0.32, 0.32], { tint: [1.3, 0.2, 0.12], scale: 0.4 });
-    p.tube([0, -0.13, 0], [0, 0.66, 0], 0.044, [0.75, 0.48, 0.26], 12, 0.036);
-    p.tube([0, -0.13, 0], [0, 0.13, 0], 0.052, [1.1, 0.2, 0.12], 12);
-  },
-  bow: (p) => {
-    const curve = new THREE.CatmullRomCurve3([V(-0.12, 0.42, 0), V(-0.02, 0.32, 0), V(0.07, 0.12, 0), V(0.06, 0, 0), V(0.07, -0.12, 0), V(-0.02, -0.32, 0), V(-0.12, -0.42, 0)]);
-    p.add(new THREE.TubeGeometry(curve, 24, 0.018, 8), M(), [0.42, 0.44, 0.5]);
-    p.box([0.062, 0, 0], [0.045, 0.16, 0.04], { tint: [0.9, 0.3, 0.12] });
-    p.rod([-0.12, 0.42, 0], [-0.12, -0.42, 0], 0.004, [1.6, 1.5, 1.3]);
-    for (const y of [-0.05, 0.05]) { p.rod([-0.12, y, 0.03], [0.26, y, 0.03], 0.008, [0.6, 0.6, 0.6]); p.add(new THREE.SphereGeometry(0.03, 8, 6), M().makeTranslation(0.28, y, 0.03), [3.2, 0.9, 0.15]); }
-  },
+  hammer: (p) => pile(p, hammerCraft, M()),
+  // Buen står på høykant og ses fra siden, med strengen bort fra pilene.
+  bow: (p) => bowShape((g, tint) => p.add(g, M().makeRotationY(-Math.PI / 2), tint.map((c) => c * 1.6))),
   // Skjoldet: spisst nede, av planker, med jernkant og en knott i midten.
   shield: (p) => {
     const edge = [[-0.2, 0.2], [0, 0.25], [0.2, 0.2], [0.19, -0.02], [0.11, -0.19], [0, -0.3], [-0.11, -0.19], [-0.19, -0.02]];
@@ -617,7 +597,7 @@ export class Sign {
   }
 
   // Før den første runden. crew er alle som er med: { figure, tone, name, you }.
-  welcome(best, leader, vr, goal, crew = []) {
+  welcome(best, leader, vr, goal, crew = [], lives = 0) {
     this.paint((pen) => {
       style.headline(pen, DUEL_NAME.toUpperCase(), 512, 84, 118, style.SUN, { room: 940 });
       const wide = style.write(pen, 'EVERY APE FOR ITSELF', 512, 166, 34, style.SOFT, { align: 'center' });
@@ -631,7 +611,7 @@ export class Sign {
         return style.portrait(pen, c.figure, x - size / 2, 204, size, c.tone, { lit: c.you });
       });
       style.button(pen, vr ? 'SHOOT ME TO START' : `${named('CLICK')} TO START`, 152, 370, 720, 98);
-      const right = goal ? `FIRST TO ${goal} WINS` : leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST POINTS WINS';
+      const right = lives ? `${lives} ${lives === 1 ? 'LIFE' : 'LIVES'}. LAST APE WINS` : goal ? `FIRST TO ${goal} WINS` : leader ? `LEADER ${leader.who.toUpperCase()} ${leader.text}` : best ? `BEST ${best}` : 'MOST POINTS WINS';
       style.chip(pen, vr ? 'HOLD THE TRIGGER: BIG SHOT' : `HOLD ${named('CLICK')}: BIG SHOT`, 36, 526, 30, style.ICE, { align: 'left', room: 520 });
       style.chip(pen, right, 988, 526, 30, style.SUN, { align: 'right', room: 420 });
       return all.every(Boolean);
@@ -702,28 +682,35 @@ export class Sign {
 export class Board extends Sign {
   constructor(group) { super(group, { size: [1.3, 1.3], dots: [640, 640], tone: style.ICE }); }
 
-  // at er hvilken bane det er av many.
-  show({ name, cells, lines, decks }, here, vr, at = 0, many = 1) {
+  // Bildet av banen, med kartet oppå i hjørnet. key er banen, og at er hvilken det er av many.
+  show({ name, cells, lines, decks }, key, here, vr, at = 0, many = 1) {
     this.paint((pen) => {
-      style.headline(pen, name, 320, 58, 62, here ? style.SUN : style.ICE, { room: 580 });
-      style.panel(pen, 30, 104, 580, 396);
+      const [x, y, w, h] = [30, 100, 580, 402];
+      style.headline(pen, name, 320, 54, 62, here ? style.SUN : style.ICE, { room: 580 });
+      const seen = view(pen, key, x, y, w, h);
+      Object.assign(pen, { strokeStyle: here ? style.SUN : style.ICE, lineWidth: 4 });
+      pen.beginPath(); pen.roundRect(x, y, w, h, 22); pen.stroke();
+      const [size, edge] = [176, 14];
+      const [px, py] = [x + w - size - 14, y + h - size - 14];
+      pen.fillStyle = 'rgba(4, 14, 20, .82)';
+      pen.beginPath(); pen.roundRect(px, py, size, size, 16); pen.fill();
       const [xs, ys] = [cells.map((c) => c[0]), cells.map((c) => c[1])];
       const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1];
-      const k = Math.min(530 / (x1 - x0), 356 / (y1 - y0));
+      const k = (size - 2 * edge) / Math.max(x1 - x0, y1 - y0);
       pen.save();
-      pen.translate(320 - k * (x0 + x1) / 2, 302 - k * (y0 + y1) / 2);
-      const COLOURS = { 1: '#8d7a34', 3: '#3f6478', 5: '#2f7f8c', 6: '#4c8a3a', 7: '#9a6a48', 8: '#b08f52' };
-      for (const [x, y, floor] of cells) { pen.fillStyle = COLOURS[floor] ?? '#3f6478'; pen.fillRect(x * k - 0.5, y * k - 0.5, k + 1, k + 1); }
+      pen.translate(px + size / 2 - k * (x0 + x1) / 2, py + size / 2 - k * (y0 + y1) / 2);
+      pen.fillStyle = '#2f6f86';
+      for (const [cx, cy] of cells) pen.fillRect(cx * k - 0.5, cy * k - 0.5, k + 1, k + 1);
       pen.fillStyle = '#ffc94d';
       for (const d of decks) pen.fillRect(d.x * k, d.y * k, d.w * k, d.h * k);
-      Object.assign(pen, { strokeStyle: '#dff8ff', lineWidth: 4, lineCap: 'round', shadowColor: style.ICE, shadowBlur: 12 });
+      Object.assign(pen, { strokeStyle: '#dff8ff', lineWidth: 2, lineCap: 'round' });
       pen.beginPath();
       for (const [ax, ay, bx, by] of lines) { pen.moveTo(ax * k, ay * k); pen.lineTo(bx * k, by * k); }
       pen.stroke();
       pen.restore();
       style.button(pen, vr ? 'SHOOT: NEXT MAP' : `${named('CLICK')}: NEXT MAP`, 80, 520, 480, 66, { tone: style.ICE });
       style.pages(pen, at, many, 320, 617);
-      return true;
+      return seen;
     });
   }
 }

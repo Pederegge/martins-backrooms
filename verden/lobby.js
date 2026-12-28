@@ -2,6 +2,8 @@
 //
 // Alt måles fra speilet: x er mot høyre når du ser i det, z er utover i lobbyen, og bak speilet er z under null.
 import * as THREE from 'three';
+import { paint } from '../monstre/smie.js';
+import { crafted, hammerCraft } from '../monstre/vaapenformer.js';
 import { CELL, HEIGHT, LOBBY, LOFT, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
 import { ADMIN } from './familie.js';
@@ -491,8 +493,6 @@ export class Lobby {
   makeHammer() {
     const g = this.wall(this.hidden, 0, HALLWAY, 0);
     const kit = new Kit();
-    const steel = worn.metal('#a8b0b4', [0.6, 0.3, 0.27], { rust: 0.5, size: 0.9 });
-    const red = worn.metal('#7c2a20', [0.7, 0.4, 0.36], { rust: 0.5, size: 0.7 });
     const wood = worn.wood('#d8b89a', [0.6, 0.4, 0.34], { board: 0.3, low: -0.15, upright: true });
     kit.box(worn.metal('#1f2224', [0.6, 0.3, 0.27], { rust: 0.3 }), [1.3, 1.75, 0.06], [0, 1.2, 0.03]);
     for (const s of [-1, 1]) kit.box(this.redMetal, [0.05, 0.05, 0.3], [s * 0.1, 1.47, 0.18]);
@@ -503,10 +503,7 @@ export class Lobby {
     g.add(home);
     const model = new THREE.Group();
     const loose = new Kit();
-    loose.box(steel, [0.62, 0.28, 0.28], [0, 0.79, 0]);
-    for (const s of [-1, 1]) loose.box(red, [0.09, 0.32, 0.32], [s * 0.3, 0.79, 0]);
-    loose.add(wood, new THREE.CylinderGeometry(0.036, 0.044, 0.8, 10), [0, 0.27, 0]);
-    loose.add(red, new THREE.CylinderGeometry(0.052, 0.052, 0.26, 10), [0, 0, 0]);
+    model.add(crafted(hammerCraft).mesh(paint()));
     const cord = new THREE.CatmullRomCurve3([[0, -0.12, 0], [0.07, -0.18, 0.01], [-0.03, -0.26, 0.01], [0.08, -0.34, 0.01]].map((p) => new THREE.Vector3(...p)));
     loose.add(wood, new THREE.TubeGeometry(cord, 16, 0.007, 5), [0, 0, 0]);
     model.add(...loose.meshes());
