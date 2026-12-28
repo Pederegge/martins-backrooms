@@ -127,6 +127,10 @@ export const COCONUTS = {
   first: 420, par: 180,        // poengene de andre sikter mot før de vet hvor god du er, og det minste
 };
 
+// Mesterskapet på skytebanen: våpnene i rundene, sekunder per runde, før den første, mellom dem og før du kan spille igjen, og hvor lenge vi venter på apene.
+// moves er runden da alle blinkene begynner å gli, slide hvor langt, rest pausen mellom skuddene til apene, og par det minste de sikter mot til sammen.
+export const CUP = { apes: 3, rounds: ['nuts', 'ammo', 'spears', 'bow', 'bazooka'], time: 25, arrives: 6, pause: 5, shows: 6, late: 7, moves: 2, slide: 0.8, rest: [1, 2], par: 700 };
+
 // Be a thing. I hver runde er du enten en ting som gjemmer seg, eller den som leter. Resten av apene gjør det motsatte, eller er med deg.
 // seekers er hvor mange aper som leter mens du gjemmer deg, hiders hvor mange som gjemmer seg mens du leter, head sekunder til å gjemme seg,
 // sharp hvor fort de legger merke til noe, og run farten når de har sett deg.

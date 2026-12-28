@@ -8,6 +8,7 @@ import { build } from './duellbaner.js';
 import { Duel } from './gullape.js';
 import { GOLD, Pickups, lightAt, lit } from './duellting.js';
 import { DUEL as D } from './lett.js';
+import { number } from './kokos.js';
 import { Pile } from './ruinlys.js';
 import { Endless, SandNet } from './sandkasse.js';
 import { DIM, ON, write } from './teknikk.js';
@@ -22,7 +23,7 @@ const [DOWN, UP] = [1.5, 0.45];    // sekunder en truffet blink ligger, og så l
 const LEFT = { vr: 'LEFT TRIGGER', screen: 'CLICK' };
 const RIGHT = { vr: 'RIGHT TRIGGER', screen: 'E' };
 const THROW = { vr: 'HOLD RIGHT TRIGGER. LET GO', screen: 'E' };
-const WEAPONS = [
+export const WEAPONS = [
   { kind: 'syre', load: 'syre', name: 'ACID', how: LEFT, tip: 'LEAVES A PUDDLE' },
   { kind: 'strom', load: 'strom', name: 'SHOCK', how: LEFT, tip: 'JUMPS TO THE NEXT ONE' },
   { kind: 'ild', load: 'ild', name: 'FIRE', how: LEFT, tip: 'KEEPS BURNING' },
@@ -33,7 +34,7 @@ const WEAPONS = [
   { kind: 'bow', hold: 'arrows', name: 'BOW', how: { vr: 'GRAB THE STRING. PULL. LET GO', screen: 'HOLD CLICK. LET GO' }, tip: 'PULL FAR, SHOOT FAR' },
   { kind: 'bazooka', hold: 'rockets', name: 'BAZOOKA', how: RIGHT, tip: 'STAND BACK!' },
 ];
-const ROW = { x: 33, z: 41.6, apart: 1.55, high: 0.5 };
+export const ROW = { x: 33, z: 41.6, apart: 1.55, high: 0.5 };
 const tableAt = (i) => ({ x: ROW.x + (i - (WEAPONS.length - 1) / 2) * ROW.apart, z: ROW.z });
 
 // Blinkene: stedet, og hvor langt til siden de glir. De bak stokken står på høyere stolper.
@@ -47,12 +48,15 @@ export async function map() {
 }
 
 // Skiven er malt i ringer og står på en stolpe. Origo er midt i skiven, og foten er så langt ned.
-function disc(foot, moving) {
+// I mesterskapet står det på den hva den er verdt, og fargen sier det samme.
+const PAINT = { 10: [2.2, 0.26, 0.14], 20: [0.25, 0.75, 1.9], 30: [2.6, 1.5, 0.2] };
+function disc(foot, moving, worth) {
   const pile = new Pile();
   const put = (z) => new THREE.Matrix4().makeTranslation(0, 0, z);
   pile.add(new THREE.CylinderGeometry(R + 0.04, R + 0.04, 0.07, 28).rotateX(Math.PI / 2), put(-0.04), [0.55, 0.36, 0.2], 0.5);
-  const paint = moving ? [0.25, 0.75, 1.9] : [2.2, 0.26, 0.14];
+  const paint = PAINT[worth || (moving ? 20 : 10)];
   [paint, [2, 1.8, 1.45], paint, [2.5, 1.6, 0.25]].forEach((tint, i) => pile.add(new THREE.CircleGeometry(R * (1 - i / 4), 28), put(i * 0.006), tint, 0.5));
+  if (worth) number(pile, worth, 0.085, 0.03);
   pile.rod([0, -foot, -0.1], [0, -0.1, -0.1], 0.05, [0.75, 0.55, 0.36], 7);
   return pile.geometry();
 }
@@ -61,10 +65,10 @@ function disc(foot, moving) {
 class Dummy {
   constructor(range, [x, z, slide = 0], i) {
     const foot = z < 29 ? 1.75 : 1.2;
-    Object.assign(this, { range, id: `blink${i}`, dummy: true, home: x, slide, foot, floor: range.floor(x, z), fell: 0, clock: i * 1.7, safe: false, gold: false, speed: V(0, 0, 0) });
+    Object.assign(this, { range, id: `blink${i}`, dummy: true, home: x, slide, still: slide, worth: z > 30 ? 10 : z > 21 ? 20 : 30, foot, floor: range.floor(x, z), fell: 0, clock: i * 1.7, safe: false, gold: false, speed: V(0, 0, 0) });
     this.at = { x, y: this.floor, z };
     this.chest = V(x, this.floor + foot, z);
-    this.mesh = new THREE.Mesh(disc(foot, slide > 0), range.paint);
+    this.mesh = new THREE.Mesh(disc(foot, slide > 0, range.numbered && this.worth), range.paint);
     this.mesh.rotation.order = 'YXZ';
     range.group.add(this.mesh);
   }
@@ -91,7 +95,7 @@ class Dummy {
   }
 }
 
-class RangeNet extends SandNet {
+export class RangeNet extends SandNet {
   // Lekeboksen finnes ikke her, så det bare den bruker, hopper vi over.
   heard(d, seat, pal) { if (!['leke', 'vekk', 'rydd', 'fest', 'valg', 'dyr', 'felt', 'dyrene', 'tatt'].includes(d.a)) super.heard(d, seat, pal); }
 }
@@ -113,6 +117,10 @@ export class Range extends Duel {
   get theme() { return 'kokos'; }
 
   get many() { return 0; }
+
+  get harmless() { return true; }
+
+  get numbered() { return false; } // om det står på blinkene hva de er verdt
 
   rules(how) { return new Endless(this, how); }
 

@@ -857,8 +857,8 @@ export class Duel {
     this.marks.update(delta);
     this.sting.update(delta);
     if (this.later && (this.later.left -= delta) < 0) { game.say(this.later.words, 3); this.later = null; }
-    this.gauge.update(match.state === 'runde' && me.down <= 0 && !this.unarmed, me, match.isGold('you'), this.arms?.list ?? [], this.arms?.held, this.throws?.ready(this.arms?.held) ?? true);
-    this.standing.update(delta, match.state === 'runde' && this.mode === 'duell', this.tally());
+    this.gauge.update(match.state === 'runde' && me.down <= 0 && !this.unarmed && !this.harmless, me, match.isGold('you'), this.arms?.list ?? [], this.arms?.held, this.throws?.ready(this.arms?.held) ?? true);
+    this.standing.update(delta, this.ranked, this.tally());
     this.cheers = Math.max(0, this.cheers - delta);
     this.reads();
     this.sign.update(delta);
@@ -929,6 +929,11 @@ export class Duel {
     const tone = (p) => this.apes?.bots.find((b) => b.name === p.id)?.tone ?? this.net.pals.find((o) => o.name === p.id)?.tone;
     return { rows: match.table.map((p) => ({ id: p.id, name: p.name, score: p.score, you: p === me, colour: tone(p) })), time: match.time, goal: this.law.goal };
   }
+
+  get harmless() { return false; } // der ingen kan bli truffet, trengs det ingen hjerter
+
+  // Om stillingen står øverst nå.
+  get ranked() { return this.match.state === 'runde' && this.mode === 'duell'; }
 
   reads() {
     const { sign, last, match, game } = this;
