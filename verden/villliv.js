@@ -116,7 +116,7 @@ export class Resident extends Bot {
       act.up = between(0.7, 1.7);
       act.long = 0.9 * Math.sqrt(act.up);
       act.roll = act.up > 1.1 && Math.random() < 0.6;
-      this.squad.bane.scenery.mushrooms.hit(cap.i, air.uTime.value);
+      if (cap.hit) cap.hit(); else this.squad.bane.scenery.mushrooms.hit(cap.i, air.uTime.value);
       if (gap(this.squad.game.head, this) < 16) this.sound?.from('kroppsfall', [cap.x, cap.h, cap.z], { level: 0.4, rate: 1.9, reach: 3 });
       if (act.roll) this.cry('sjimp-glad', 0.9);
     }
@@ -436,8 +436,8 @@ export class Life {
   tick() {
     if (this.shown !== this.laid) { this.shown = this.laid; this.raft.geometry.setDrawRange(0, this.ends[this.laid - 1]); }
     const { head } = this.game;
-    this.raft.visible = gap(RAFT, head) < 55;
-    this.heap.visible = gap(STACK, head) < 45 && this.laid < DONE;
+    this.raft.visible = gap(RAFT, head) < 26;
+    this.heap.visible = gap(STACK, head) < 26 && this.laid < DONE;
     const b = this.carrier;
     if (!b) return;
     this.load.position.copy(b.at(0, 1.04, 0.05));

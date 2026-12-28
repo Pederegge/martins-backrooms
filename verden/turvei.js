@@ -1,4 +1,5 @@
-// Veien på turen i starten av historien: fra stranda over lagunen, i lianen inn til klippen, og på sopp etter sopp rundt kjempetreet, helt opp gjennom løvet.
+// Veien på turen i starten av historien: fra stranda over lagunen, i lianen inn til klippen, forbi byggeplassen, borgen, bålet og lekene,
+// og på sopp etter sopp rundt kjempetreet, helt opp gjennom løvet. Apene som bor langs veien, står i turliv.js.
 // Her står stedene, sprangene mellom dem, soppene som bare er her på turen, og de lyseblå prikkene som viser hvor du skal. Se oase.js.
 import * as THREE from 'three';
 import { air } from './ruinlys.js';
@@ -6,7 +7,7 @@ import { gap } from './smaatt.js';
 import { DECKS } from './toppkart.js';
 import { Mushrooms } from './villbygg.js';
 import { ARRIVE, CAPS, NESTS } from './villferd.js';
-import { ground } from './villmark.js';
+import { FIRE, ground } from './villmark.js';
 
 const GRAVITY = 9.8;
 const SWIFT = 6.6;       // fortere bortover enn dette går ingen sprang
@@ -20,6 +21,17 @@ const V = (...a) => new THREE.Vector3(...a);
 const cap = (x, z) => { const [, , r, h] = CAPS.find(([a, b]) => a === x && b === z); return { x, z, r, h, cap: true }; };
 // Disse står på utkikken og på avsatsene i trappa, og er borte når turen er over.
 const GUESTS = [[59.2, 56.2, 1.05, 22.4], [53, 54, 0.8, 25.4], [60.6, 54, 0.8, 28.4], [60.6, 61.5, 0.8, 30.8]];
+// Og disse på bakken, i en runde gjennom det man kan gjøre i jungelen: x, z, bredden på hatten, hvor høy den er, og hvor høyt spranget dit går.
+// De står klar av trær, dekk, bruer og sklia, og spranget nummer fire går under brua mellom trehusene.
+const ROUND = [
+  [44, 57.5, 1.2, 2.2], [43.2, 65.3, 1.2, 1.7, 1.6], [44.8, 73.3, 1.2, 1.4, 1.4], [49.8, 78.4, 1.2, 1.4], // langs byggeplassen
+  [58.2, 80.3, 1.2, 1.5, 2.3], [64.9, 82.7, 1.2, 1.6, 2.4],                                          // forbi borgen og gjennom porten
+  [71, 85, 1.2, 1.6, 1.4], [67.7, 79.4, 1.2, 1.5, 2.2],                                              // ved bålet
+  [66.6, 70.5, 1.2, 2.2, 1.4], [58.5, 71.3, 1.2, 3.6, 1.2], [53, 69.4, 1.1, 6.6, 1.2],               // mellom lekene og bort til kjempetreet
+];
+// På skjerm ser du litt mot dette på vei til dem: huset de bygger, og bålet.
+const [YARDS, FIRES] = [{ x: 39.5, z: 73 }, FIRE];
+const LOOK = [null, YARDS, YARDS, null, null, null, FIRES, FIRES];
 const { lagune: L } = NESTS;
 
 // Stedene i rekkefølge. cap er en sopp som sender deg rett videre. På de andre stedene står du til du vil videre. swing er lianen.
@@ -27,15 +39,18 @@ export const STATIONS = [
   { x: ARRIVE.x, z: ARRIVE.z, h: ground.at(ARRIVE.x, ARRIVE.z) },
   cap(67.4, 51.6), cap(69.4, 45.2), cap(64.4, 39.6),
   { x: (L.x0 + L.x1) / 2, z: (L.z0 + L.z1) / 2, h: L.h0, swing: true },
-  cap(42.6, 44.6), cap(46, 50.4), cap(51, 54.4),
-  cap(49, 58.3), cap(49.2, 64.4), cap(55.2, 67), cap(62, 65.2), cap(65.2, 60.4),
+  cap(42.6, 44.6), cap(46, 50.4),
+  ...ROUND.map(([x, z, r, h, over], i) => ({ x, z, r, h: ground.at(x, z) + h, cap: true, over, see: LOOK[i] })),
+  cap(49.2, 64.4), cap(55.2, 67), cap(62, 65.2), cap(65.2, 60.4),
   ...GUESTS.map(([x, z, r, h]) => ({ x, z, r, h, cap: true })),
   { x: 52.6, z: 61, h: DECKS[1][4] },
 ];
-export const [SHORE, RAFT, UP, TOP] = [0, 4, 13, STATIONS.length - 1]; // stranda, plattformen i vannet, utkikken og toppen
+export const [SHORE, RAFT, TOP] = [0, 4, STATIONS.length - 1]; // stranda, plattformen i vannet og toppen
+export const UP = TOP - GUESTS.length; // utkikken
+export const [YARD, STRAW, HEARTH, TOYS] = [8, 10, 13, 15]; // byggeplassen, borgen med halmfiguren, bålet og lekene
 
 // Et sprang fra ett sted til et annet: farten opp, og sekundene det tar. over er hvor høyt over det høyeste av dem det går.
-export function hop(from, to, over = OVER) {
+export function hop(from, to, over = to.over ?? OVER) {
   const rise = to.h - from.h;
   let up = Math.sqrt(2 * GRAVITY * (Math.max(0, rise) + over));
   let time = (up + Math.sqrt(up * up - 2 * GRAVITY * rise)) / GRAVITY;
@@ -48,8 +63,8 @@ export const arch = (time) => (GRAVITY * time * time) / 8;
 
 export class Way {
   constructor(group) {
-    const list = GUESTS.map(([x, z, r]) => [x, z, r, STEM]);
-    this.guests = new Mushrooms(list, 0, new THREE.Sphere(V(57, 27, 57), 9), 18);
+    const list = [...GUESTS.map(([x, z, r]) => [x, z, r, STEM]), ...ROUND];
+    this.guests = new Mushrooms(list, 0, new THREE.Sphere(V(57, 16, 68), 27), 18);
     const { place } = this.guests.mesh.geometry.attributes;
     GUESTS.forEach(([, , , h], i) => place.setY(i, h - STEM));
     const glow = (geometry, many, opacity) => {
@@ -129,7 +144,7 @@ export class Way {
 
   // Soppen gir etter når noen lander på den. bounce er de som står i jungelen fra før.
   hit(station, bounce) {
-    const i = GUESTS.findIndex(([x, z]) => x === station.x && z === station.z);
+    const i = [...GUESTS, ...ROUND].findIndex(([x, z]) => x === station.x && z === station.z);
     if (i >= 0) this.guests.hit(i, air.uTime.value);
     else bounce.hit(station);
   }

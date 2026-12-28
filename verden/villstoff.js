@@ -129,7 +129,7 @@ export function lagoon(foam) {
 }
 
 // Planter rundt deg. place er stedet og størrelsen, turn retningen, tone og et tilfeldig tall. De vokser opp i kanten av det du ser, så ingenting hopper fram.
-export function sprouts(map, { bright = 1.6, reach = 34, sway = 1 } = {}) {
+export function sprouts(map, { bright = 1.6, reach = 34, sway = 1, gold = null } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...air, ...shading, ...land, uPush: shared.uPush, uNoise: shared.uNoise, uNight: night, uMap: { value: map } }, side: THREE.DoubleSide, alphaToCoverage: true,
     vertexShader: /* glsl */`
@@ -151,7 +151,7 @@ export function sprouts(map, { bright = 1.6, reach = 34, sway = 1 } = {}) {
         float gust = 0.6 + 0.6 * sin(uTime * 0.31 + w.x * 0.05 + w.z * 0.07);
         w.xz += ${sway.toFixed(2)} * gust * h * h * 0.1 * vec2(sin(uTime * 1.7 + w.x * 0.8 + w.z * 0.5), cos(uTime * 1.3 + w.z * 0.7));
         vP = w; vTint = tint * other.y * (0.3 + 0.7 * smoothstep(0.0, 0.5, h)) * mix(0.62, 1.0, land.g) * mix(vec3(1.0), vec3(0.72, 0.92, 0.8), land.b); vUv = uv;
-        // Om natten våkner plantene når du kommer, og lyset løper utover fra deg. other.w er fargen.
+${gold ? `        if (other.w > 0.9) vTint *= vec3(${gold.map((c) => c.toFixed(2)).join(', ')});\n` : ''}        // Om natten våkner plantene når du kommer, og lyset løper utover fra deg. other.w er fargen.
         float away = distance(place.xz, cameraPosition.xz), beat = 0.5 + 0.5 * sin(away * 1.7 - uTime * 2.1 + other.x);
         vGlow = uNight * (smoothstep(12.0, 1.5, away) * (0.4 + 0.6 * beat) + 0.14 * beat) * (0.25 + 0.75 * h * h) * (other.w < 0.4 ? vec3(0.05, 0.85, 0.7) : other.w < 0.75 ? vec3(0.12, 0.42, 1.0) : vec3(0.75, 0.22, 0.95));
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);

@@ -14,7 +14,7 @@ const V = (...a) => new THREE.Vector3(...a);
 
 export function buildCourse(mats, leaves) {
   const chunks = new Chunks();
-  const of = (kind, x, z) => chunks.of(kind, x, z);
+  const of = (kind) => chunks.of(kind, 0, 0); // alt er i ett hjørne av jungelen, så det tegnes samlet
 
   for (const [n, [x, z, r, top]] of TREES.entries()) {
     const [bark, green] = [of('bark', x, z), of('leaf', x, z)];

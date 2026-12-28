@@ -201,6 +201,7 @@ export class Race {
     this.dots.instanceMatrix.needsUpdate = true;
     if (this.dots.instanceColor) this.dots.instanceColor.needsUpdate = true;
     this.rings.count = this.on?.gates.length ?? 0;
+    this.rings.visible = this.rings.count > 0;
     this.on?.gates.forEach((p, i) => {
       const at = middle(p);
       const from = i ? middle(this.on.gates[i - 1]) : middle(PAD);
