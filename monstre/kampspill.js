@@ -117,6 +117,7 @@ export class FightGame extends ScareGame {
     if (chapter?.arms) return [['F', 'Next weapon'], ['G', 'Weapon before'], ...loads];
     if (chapter?.cards?.open) return [];
     if (chapter?.archery) return [['G', chapter.archery.drawn ? 'Put bow away' : 'Bow'], ...(cast?.on ? [['B', mine()]] : []), ...second];
+    if (chapter?.hut && !chapter.busy && !chapter.tag?.near && !chapter.night?.near && !chapter.use?.near) return [['F', 'Build'], ...second];
     if (chapter?.pressUse) return [...(chapter.roared === undefined ? [] : [['F', 'Roar']]), ...second];
     const many = [...skills.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1;
     const power = skills.chosen ? SKILLS[skills.chosen].name : mine();
@@ -675,6 +676,7 @@ export class FightGame extends ScareGame {
 
   // Blasteren lader opp et stort skudd, går tom, eller sluttstykket blir trukket.
   async blasterSound(what) {
+    if (what === 'trekk' && !this.inVR && this.mate?.saying?.startsWith('Empty!')) this.noteLeft = Math.min(this.noteLeft, 0.2); // ladet, så beskjeden er brukt opp
     if (what !== 'lad') {
       const [name, volume, pitch, feel] = { ved: ['klikk', 0.12, 1.5, 0.35], grep: ['klikk', 0.5, 0.8, 0.6], trekk: ['klikk', 1, 0.62, 1], ladet: ['klikk', 1, 1.15, 1], tom: ['klikk', 0.5, 0.8, 0.3], tomt: ['damp', 0.45, 1.3, 0.6], bytte: ['klikk', 0.7, 1.35, 0.6] }[what];
       this.flat(name, volume, pitch);

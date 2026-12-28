@@ -55,6 +55,27 @@ const checks = {
     tell(!(await at()).open, 'lekekassen: B lukker');
     await s.done('lekekasse');
   },
+  // Byggingen i jungelen med håndkontroll: styrekrysset blar i delene, og navnene på linja er knappene du har.
+  async bygging() {
+    const s = await begin({ mode: 'jungel', prepare: fakePad });
+    const press = async (b, sec = 0.12) => { await s.ev((b) => { PAD.down = { [b]: true }; }, b); await s.run(sec); await s.ev(() => { PAD.down = {}; }); await s.run(0.4); };
+    const at = () => s.ev(() => { const { hut } = T.game.quest.chapter; return { on: hut.on, part: hut.chosen, many: hut.parts.size, bar: String(T.game.keyRows()) }; });
+    await s.run(3);
+    await s.page.mouse.click(W / 2, H / 2); await s.settle();
+    await s.ev(() => { PAD.on = true; });
+    const before = await at();
+    await press(3);
+    const a = await at();
+    tell(a.on && before.bar.includes('F,Build'), 'byggingen: Y åpner tavla, og det står på linja');
+    await press(15); const b = await at();
+    await press(5); const c = await at();
+    await press(14); const d = await at();
+    tell(a.part !== b.part && b.part !== c.part && d.part === b.part && c.many === a.many, 'byggingen: styrekrysset og RB blar, og bygger ikke', [a, b, c, d].map((o) => o.part).join(', '));
+    await s.snap('bygging');
+    await press(3);
+    tell(!(await at()).on, 'byggingen: Y er ferdig');
+    await s.done('bygging');
+  },
   // Buen i Build to survive: et kort klikk er et skudd, og du ser at du traff.
   async bue() {
     const s = await begin({ mode: 'overlev' });

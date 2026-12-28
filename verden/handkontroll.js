@@ -30,13 +30,14 @@ const KEYS = {
 };
 const FIRE = 7;             // RT
 const MENU = { 0: 'Enter', 1: 'Escape', 9: 'KeyP', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
+const BUILDS = { 5: 1, 12: -1, 13: 1, 14: -1, 15: 1 }; // mens du bygger i jungelen, blar RB og styrekrysset i delene
 const PICKS = { 0: 'Enter', 1: 'KeyC', 4: 'KeyG', 9: 'KeyP', 12: 'PadUp', 13: 'PadDown', 14: 'PadLeft', 15: 'PadRight' };
 
 // Det tastene heter på kontrolleren, til linja nederst, arket i pausen og det Mango sier.
 const NAMES = {
-  'W A S D': 'LEFT STICK', ARROWS: 'RIGHT STICK', MOUSE: 'RIGHT STICK', SCROLL: 'RB', 'W W': 'PUSH LEFT STICK', SPACE: 'A', ENTER: 'A', CLICK: 'RT', E: 'RB', Q: 'LT', F: 'Y', G: 'LB', R: 'X', C: 'B', B: 'D-PAD LEFT', X: 'PUSH RIGHT STICK', V: 'D-PAD UP', Z: 'D-PAD DOWN', T: 'D-PAD RIGHT', P: 'MENU', H: 'VIEW',
+  'W A S D': 'LEFT STICK', ARROWS: 'RIGHT STICK', MOUSE: 'RIGHT STICK', SCROLL: 'D-PAD', 'W W': 'PUSH LEFT STICK', SPACE: 'A', ENTER: 'A', CLICK: 'RT', E: 'RB', Q: 'LT', F: 'Y', G: 'LB', R: 'X', C: 'B', B: 'D-PAD LEFT', X: 'PUSH RIGHT STICK', V: 'D-PAD UP', Z: 'D-PAD DOWN', T: 'D-PAD RIGHT', P: 'MENU', H: 'VIEW',
 };
-const SAID = [[/\bWASD\b|W A S D/g, 'Left stick'], [/\b(hold|press) click\b/gi, 'Hold RT'], [/\bclick\b(?= (?:to|bamboo|a))/gi, 'RT'], [/\bSPACE\b|\bSpace\b/g, 'A'], [/\bENTER\b|\bEnter\b/g, 'A']];
+const SAID = [[/\bWASD\b|W A S D/g, 'Left stick'], [/\b(hold|press) click\b/gi, 'Hold RT'], [/\bclick\b(?= (?:to|bamboo|a))/gi, 'RT'], [/\bSPACE\b|\bSpace\b/g, 'A'], [/\bENTER\b|\bEnter\b/g, 'A'], [/\bScroll\b/g, 'D-pad'], [/\bClick(?=:)/g, 'RT'], [/(?<=\. )R(?=:)/g, 'X']];
 const LETTERS = /(^|\n|\b(?:Press|Hold|PRESS|press|hold) )([EQFGRCBTPXVZ])(?=$|\n|:|!|\.| (?:to|for|and|by|until|jumps|at)\b)/g;
 
 let latest = null; // kontrolleren som er i bruk, om det er en
@@ -103,7 +104,10 @@ export class Pad {
   play(now, lx, ly, rx, ry) {
     this.down ??= {};
     if (this.game.quest?.chapter?.box?.open) { this.picks(now); return; }
+    const { chapter } = this.game.quest ?? {};
+    const builds = chapter?.building && chapter.hut;
     for (const [i, codes] of Object.entries(KEYS)) {
+      if (builds && BUILDS[i]) { if (now[i] && !this.was[i]) builds.step(BUILDS[i]); continue; }
       if (now[i] && !this.was[i]) { this.down[i] = codes; for (const c of codes) this.key('keydown', c); }
       if (!now[i] && this.down[i]) { delete this.down[i]; for (const c of codes) this.key('keyup', c); }
     }
