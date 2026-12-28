@@ -7,12 +7,13 @@ import * as THREE from 'three';
 import { rules } from '../verden/nivaa.js';
 
 // Per grad. rest er sekunder mellom to treff for at det neste skal være rent, og click det samme på skjermen. long er hvor langt hånden må ha gått, i meter.
+// early er hvor mange trykk for tidlig som tilgis på skjermen.
 // dull er det som er igjen av et slag som preller av, og turned hvor skjevt for streken du kan slå, i radianer.
 const NEEDS = {
-  easy: { rest: 0.32, click: 0.5, long: 0.34, dull: 0.3, turned: 0.85 },
-  medium: { rest: 0.4, click: 0.6, long: 0.42, dull: 0.12, turned: 0.65 },
-  hard: { rest: 0.44, click: 0.64, long: 0.46, dull: 0.05, turned: 0.55 },
-  legend: { rest: 0.48, click: 0.68, long: 0.5, dull: 0, turned: 0.48 },
+  easy: { rest: 0.32, click: 0.5, long: 0.34, dull: 0.3, turned: 0.85, early: Infinity },
+  medium: { rest: 0.4, click: 0.6, long: 0.42, dull: 0.12, turned: 0.65, early: 1 },
+  hard: { rest: 0.44, click: 0.64, long: 0.46, dull: 0.05, turned: 0.55, early: 1 },
+  legend: { rest: 0.48, click: 0.68, long: 0.5, dull: 0, turned: 0.48, early: 1 },
 };
 export const needs = () => NEEDS[rules().id] ?? NEEDS.medium;
 

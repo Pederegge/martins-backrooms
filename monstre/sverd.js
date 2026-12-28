@@ -135,12 +135,21 @@ export class Sword {
     return 'opp';
   }
 
-  // Trykker du for tidlig, venter slaget til bladet er klart. Da er hvert slag du ser, et rent slag.
-  slash() { if (this.owned) this.next = true; if (this.loosed) this.strike(); }
+  // Trykker du én gang for tidlig, venter slaget til bladet er klart, og er rent. Hamrer du løs, venter det ikke, og da preller det av.
+  // På easy venter det alltid.
+  slash() {
+    if (!this.owned) return;
+    if (this.loosed) this.early = 0;
+    else this.early = (this.early ?? 0) + 1;
+    this.next = true;
+    if (this.loosed) this.strike();
+  }
 
-  get loosed() { return this.swing <= 0 && this.strokes.clock - this.strokes.last >= needs().click; }
+  get hasty() { return this.early > needs().early; }
 
-  strike() { if (this.next && this.owned) Object.assign(this, { next: false, swing: STROKE, began: true }); }
+  get loosed() { return this.swing <= 0 && (this.hasty || this.strokes.clock - this.strokes.last >= needs().click); }
+
+  strike() { if (this.next && this.owned) Object.assign(this, { next: false, early: 0, swing: STROKE, began: true }); }
 
   // Holder sverdet i høyre hånd. camera brukes på skjermen, der sverdet svinges med museknappen.
   carry(delta, hand, camera, big = 1) {
@@ -174,10 +183,10 @@ export class Sword {
     const tip = new THREE.Vector3(0, 0.05 + this.model.length, 0).applyMatrix4(root.matrixWorld);
     // Farten måles i forhold til kroppen, så det ikke slår bare fordi du går.
     const own = tip.clone().sub(camera.getWorldPosition(b));
-    const now = this.tip ? own.distanceTo(this.tip) / delta : 0;
+    const now = this.tip && delta > 0 ? own.distanceTo(this.tip) / delta : 0;
     this.speed = now > 40 ? 0 : THREE.MathUtils.lerp(this.speed, now, 0.6);
     this.tip = own;
-    if (hand) this.follow(delta, a.copy(hand.position).sub(b));
+    if (hand && delta > 0) this.follow(delta, a.copy(hand.position).sub(b));
     this.end = tip;
     this.strokes.update(delta, this.swinging, this.began);
     this.began = false;
