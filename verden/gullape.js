@@ -23,6 +23,7 @@ import { chosen as current } from './figurer.js';
 import { LEAF } from './tavlestil.js';
 import { Standing } from './stilling.js';
 import { enter, leaderOf, openList } from './toppliste.js';
+import { pick as chosenOf } from './valg.js';
 import { passes } from '../monstre/blaster.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -96,6 +97,12 @@ export class Duel {
 
   // Mango holder seg unna mens du slåss, så den ikke er i veien for siktet.
   get alone() { return this.mode === 'duell' && ['teller', 'runde'].includes(this.match?.state); }
+
+  // Så mange liv alle har. 0 er uten grense. Det velges ved portalen, se valg.js.
+  get lives() { return this.mode === 'duell' ? chosenOf('duell', 'lives') : 0; }
+
+  // Så mange poeng det er til man har vunnet. Med liv vinner den som er igjen til slutt.
+  get goal() { return this.lives ? null : this.law.goal; }
 
   get many() { return Math.max(this.law.bots, along().length); } // så mange aper styres av spillet
 
@@ -191,7 +198,7 @@ export class Duel {
   // Velger banen du skal spille på neste gang.
   pick(key) {
     this.picked = key;
-    plan(key).then((map) => { if (!this.gone && this.picked === key) this.board.show(map, key === this.ground.key, this.game.inVR, keysOf(this.mode).indexOf(key), keysOf(this.mode).length); }, console.error);
+    plan(key).then((map) => { if (!this.gone && this.picked === key) this.board.show(map, key, key === this.ground.key, this.game.inVR, keysOf(this.mode).indexOf(key), keysOf(this.mode).length); }, console.error);
   }
 
   // Du byttet mellom håndkontroll og taster, så skiltene må tegnes på nytt.
@@ -601,6 +608,7 @@ export class Duel {
     this.board.want = 0;
     this.arm();
     if (this.apes) this.apes.ease = 1;
+    match.lives = this.lives;
     match.start();
     this.throws?.pluck();
     this.last = null;
@@ -646,25 +654,27 @@ export class Duel {
   }
 
   bonk({ who, by, how, said, golden }) {
-    const { game, me } = this;
+    const { game, me, match } = this;
     const f = this.find(who.id);
     if (f?.bot) this.apes.knock(f.bot, this.hitFrom, how); else if (f?.pal) { this.apes?.flash(f.at, 1.6); game.sound.from('sjimp-skrik', f.chest.toArray(), { level: 1, reach: 8 }); }
     if (by && by !== me && by.id !== who.id) { const b = this.find(by.id)?.bot; if (b) b.load = Math.max(b.load, 0.8); }
     if (who === me) {
       this.sting.hit(this.hitFrom);
-      this.out = 1.3;
+      this.out = who.out ? 0 : 1.3;
       game.shudder(1, 420);
       game.sound.once('sjimp-skrik');
       game.sound.once('stot');
       game.spark(game.head.clone().addScaledVector(game.forward, 0.7), 30);
-      game.say(by ? `${by.name} bonked you!` : 'You bonked yourself!', 2.4);
+      const left = match.left(who);
+      const words = by ? `${by.name} bonked you!` : 'You bonked yourself!';
+      game.say(who.out ? `${words}\nYou are out.` : left < Infinity ? `${words}\n${left} ${left === 1 ? 'life' : 'lives'} left` : words, 2.4);
       return;
     }
-    const left = this.law.goal - (by?.score ?? 0);
+    const left = (this.goal ?? Infinity) - (by?.score ?? 0);
     if (left === 1) this.later = { left: 1, words: by === me ? 'One more to win!' : `${by.name} needs\none more!` };
     if (by !== me || !f) return;
-    const words = said.includes('gull') ? `GOLDEN BONK +${this.law.gold.prize}` : said.includes('tre') ? 'TRIPLE BONK!' : said.includes('to') ? 'DOUBLE BONK!' : said.includes('hevn') ? 'REVENGE!' : said.includes('fem') ? 'ON FIRE!' : said.includes('første') ? 'FIRST BONK!' : SAYS[how] ?? 'KABONK!';
-    const loud = said.length > 0;
+    const words = who.out ? 'OUT!' : said.includes('gull') ? `GOLDEN BONK +${this.law.gold.prize}` : said.includes('tre') ? 'TRIPLE BONK!' : said.includes('to') ? 'DOUBLE BONK!' : said.includes('hevn') ? 'REVENGE!' : said.includes('fem') ? 'ON FIRE!' : said.includes('første') ? 'FIRST BONK!' : SAYS[how] ?? 'KABONK!';
+    const loud = said.length > 0 || who.out > 0;
     this.marks.show(f.chest, words, golden ? GOLD : loud ? '#ff9a4a' : COLOUR[how], game.head, { big: loud ? 1.35 : 1, long: loud ? 1.6 : 1.1 });
     game.sound.once('ping');
     game.sound.from('stot', f.chest.toArray(), { level: 1, reach: 8 });
@@ -938,7 +948,7 @@ export class Duel {
   tally() {
     const { match, me } = this;
     const tone = (p) => this.apes?.bots.find((b) => b.name === p.id)?.tone ?? this.net.pals.find((o) => o.name === p.id)?.tone;
-    return { rows: match.table.map((p) => ({ id: p.id, name: p.name, score: p.score, you: p === me, colour: tone(p) })), time: match.time, goal: this.law.goal };
+    return { rows: match.table.map((p) => ({ id: p.id, name: p.name, score: p.score, you: p === me, colour: tone(p), ...(match.lives && { lives: match.left(p) }) })), time: match.time, goal: this.goal, most: match.lives };
   }
 
   // Alle som er med, slik skiltet viser dem: deg først, så vennene og apene.
@@ -964,7 +974,7 @@ export class Duel {
     const seen = wait ? `k${JSON.stringify(wait)}` : go ? `g${go}` : last ? `r${again}` : `w${game.inVR}${leader?.who}${leader?.text}${this.best}${this.crew.map((c) => c.figure + c.name)}`;
     if (seen === sign.seen) return;
     sign.seen = seen;
-    if (wait) sign.gather(wait, game.inVR); else if (go) sign.travel(go, game.inVR); else if (last) sign.result(last.table, last.awards, this.me, last.record, again, game.inVR, this.crew); else sign.welcome(this.best, leader, game.inVR, this.law.goal, this.crew);
+    if (wait) sign.gather(wait, game.inVR); else if (go) sign.travel(go, game.inVR); else if (last) sign.result(last.table, last.awards, this.me, last.record, again, game.inVR, this.crew); else sign.welcome(this.best, leader, game.inVR, this.goal, this.crew, this.lives);
   }
 
   // --- Det resten av spillet spør om ---

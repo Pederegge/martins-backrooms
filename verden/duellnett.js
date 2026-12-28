@@ -12,8 +12,8 @@ import { NAMES } from './rom.js';
 const V = (...a) => new THREE.Vector3(...a);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const [BOTS, STATE] = [0.1, 0.5]; // sekunder mellom hver gang vi sier hvor botene er, og hvordan det står
-const ROW = ['score', 'bonks', 'bonked', 'health', 'down', 'safe', 'streak', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed', 'bubble'];
-const KEEP = ['score', 'bonks', 'bonked', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed'];
+const ROW = ['score', 'bonks', 'bonked', 'health', 'down', 'safe', 'streak', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed', 'bubble', 'out'];
+const KEEP = ['score', 'bonks', 'bonked', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed', 'out'];
 const POSES = ['beat', 'hop', 'sit'];
 
 const list = (v) => [short(v.x), short(v.y), short(v.z)];
@@ -86,7 +86,10 @@ export class DuelNet extends Fellowship {
   // De som er her, er med i reglene. Kommer noen tilbake, har de poengene sine.
   enlist() {
     const { match } = this.range;
-    for (const p of this.pals) if (!match.get(p.name)) Object.assign(match.join(p.name, p.title), this.kept.get(p.name));
+    for (const p of this.pals) if (!match.get(p.name)) {
+      const it = Object.assign(match.join(p.name, p.title), this.kept.get(p.name));
+      if (it.out) it.down = 9999; // den som var ute, er det fortsatt
+    }
     for (const id of [...match.players.keys()]) {
       if (!/^p\d$/.test(id) || this.pals.some((p) => p.name === id)) continue;
       this.kept.set(id, Object.fromEntries(KEEP.map((k) => [k, match.get(id)[k]])));

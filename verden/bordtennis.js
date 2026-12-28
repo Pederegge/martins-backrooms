@@ -9,7 +9,7 @@ import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { PINGPONG } from './plantegning.js';
 import { between, clamp } from './smaatt.js';
-import { DIM, LAMP, ON, blank, write } from './teknikk.js';
+import { LEAF as ON, SOFT as DIM, SUN as LAMP, backdrop, write } from './tavlestil.js';
 
 const [WIDE, LONG, HIGH, NET] = [1.1, 2.1, 0.46, 0.09]; // bordet og nettet. Øynene er 75 cm over gulvet
 const COLOURS = ['#ff7a2e', '#3aa7ff'];
@@ -319,7 +319,7 @@ export class PingPong {
     const now = `${words}${score}`;
     if (now === this.shown) return;
     this.shown = now;
-    blank(pen, 320, 176);
+    backdrop(pen, 320, 176, LAMP);
     write(pen, 'PING PONG', 160, 22, 22, DIM, { align: 'center', weight: 700 });
     write(pen, String(score[0]), 92, 82, 86, COLOURS[0], { align: 'center', weight: 800 });
     write(pen, ':', 160, 76, 60, DIM, { align: 'center', weight: 800 });
