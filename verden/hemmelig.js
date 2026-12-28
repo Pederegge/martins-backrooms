@@ -277,7 +277,7 @@ export class Secret {
     return new THREE.Vector3(a, this.bane.topAt(a, b) + 1, b);
   }
 
-  tip(goal) {
+  adviceFor(goal) {
     if (!this.chest) return '';
     if (goal === this.exit) return 'The portal takes us\nback to the story.';
     if (goal === this.chest.mid) return 'Open the chest!';

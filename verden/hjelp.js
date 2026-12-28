@@ -174,7 +174,7 @@ export class Help {
       this.still = this.known || always ? 0 : waits - Math.min(AGAIN, waits + SHOWN);
       if (!this.goal || this.goal.distanceTo(game.head) < (flees ? 0.5 : FOUND + 1)) return; // du står ved det allerede
       Object.assign(this, { left: this.known && !lost && !urgent ? GLANCE : SHOWN, led: 0, off: 0, near: Infinity, hinted: true });
-      const tip = quest.chapter?.tip?.(this.goal); // i bonusverdenene sier den hva du skal gjøre der
+      const tip = quest.chapter?.adviceFor?.(this.goal); // i bonusverdenene sier den hva du skal gjøre der
       if (tip) game.say(tip, 4); else if (flees) game.mate?.chirp(); else if (this.asks++ && !lost) game.mate?.chirp(); else game.say('Follow me!', 2.5);
     }
     this.left = Math.max(0, this.left - delta);
