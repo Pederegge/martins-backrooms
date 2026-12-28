@@ -89,13 +89,15 @@ const checks = {
     tell(await s.ev(() => T.arrows === 1), 'buen: et kort klikk skyter en pil');
     await s.snap('pil');
     await s.run(40, { until: 'game.quest.chapter.horde.foes.some((f) => f.there)' });
-    const life = await s.ev(() => {
-      const { game } = T, { chapter } = game.quest, f = chapter.horde.foes.find((o) => o.there), was = f.life;
+    // Krysset tegnes i neste bilde nettleseren viser, og det kan ta tid når maskinen har mye å gjøre. Derfor teller den bilder, ikke millisekunder.
+    const [life, crossed] = await s.ev(async () => {
+      const { game } = T, { chapter } = game.quest, f = chapter.horde.foes.find((o) => o.there), was = f.life, cross = document.querySelector('#aim .cross');
       chapter.shot(f, game.forward.clone(), false, f.middle());
-      return [was, f.life];
+      const life = [was, f.life];
+      for (let i = 0; i < 3 && cross.hidden; i++) await new Promise((next) => { requestAnimationFrame(next); });
+      return [life, !cross.hidden];
     });
-    await s.page.waitForTimeout(60);
-    tell(life[1] < life[0] && await s.ev(() => !document.querySelector('#aim .cross').hidden), 'buen: krysset kommer når du treffer', life.join(' til '));
+    tell(life[1] < life[0] && crossed, 'buen: krysset kommer når du treffer', life.join(' til '));
     await s.done('bue');
   },
   // Cockpiten: prikken og tastene er der, og et klikk på det som blinker, virker.
