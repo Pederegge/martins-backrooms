@@ -31,7 +31,7 @@ import { BLOCKS, SofaCorner } from './sofakrok.js';
 import { CLOCK, PILLARS, StoryPort } from './storport.js';
 import { GuestSign, guestsWelcome } from './moduser.js';
 import { ICE, ledges } from './lysramme.js';
-import { CABINET, HALL, KENNEL, SCORES, SHOP, STORY, WARDROBE, beside } from './plantegning.js';
+import { CABINET, HALL, KENNEL, LOUNGE, OPENING, SCORES, SHOP, STORY, WARDROBE, beside } from './plantegning.js';
 import { TopBoard, leads } from './toppliste.js';
 import { YourBoard } from './poengkort.js';
 import { Mirror } from './speil.js';
@@ -44,7 +44,7 @@ import { Shutters } from './stengt.js';
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
 const FAR = 22;                // lenger unna er det alltid vegger imellom
 const WIDE = [-3, 5];           // lobbyens to langvegger
-const DEEP = 12;               // og veggen i den andre enden
+const DEEP = LOUNGE.z[1];     // og veggen i den andre enden
 const HALLWAY = -10;           // så langt går gangen bak speilet
 const WING = 5;                // og så langt ut går fløyene
 const LIGHT = [0.42, 0.44, 0.42];
@@ -63,6 +63,13 @@ const FITTINGS = [
   ['skap', WIDE[0] + 0.02, 1.7, Math.PI / 2, 0.75, 0.55],
 ];
 const HUNG = 2.27 + LOFT - HEIGHT;              // så høyt henger bjelkene under taket
+
+// Streken rundt en figur ses bare på nært hold, og den er like tung å tegne som figuren.
+function outline(figure, on) {
+  if (figure.lined === on) return;
+  figure.lined = on;
+  for (const m of figure.meshes) if (m.name.endsWith(' strek')) m.visible = on && figure.root.getObjectByName(m.name.slice(0, -6))?.visible !== false;
+}
 
 // Samler former etter farge, så hver farge tegnes i én omgang.
 class Kit {
@@ -175,14 +182,14 @@ export class Lobby {
     this.redMetal = look.prop('#5a5f62', { light: RED, shine: 0.7 });
     this.redDark = look.prop('#23272a', { light: RED, shine: 0.6 });
     this.screens = monitors();
-    this.mirror = new Mirror(this.group, { haunted: true });
+    this.mirror = new Mirror(this.group, { haunted: true, within: [WIDE[0] - 0.3, OPENING.x + 0.3, -0.3, DEEP + 0.3] });
     this.group.add(this.mirror.mesh);
     const kit = new Kit();
     this.frame();
     this.makeTable();
     this.makePipes(kit);
     // Lyslister under taket i stua. Den første gangen er lobbyen mørk.
-    if (!firstVisit()) this.group.add(ledges([[WIDE[0], DEEP / 2, DEEP - 0.3, Math.PI / 2], [(WIDE[0] + WIDE[1]) / 2, 0, WIDE[1] - WIDE[0] - 0.3, 0], [(WIDE[0] + WIDE[1]) / 2, DEEP, WIDE[1] - WIDE[0] - 0.3, Math.PI], [WIDE[1], 10, 3.7, -Math.PI / 2]], 3.2, 0.1, ICE));
+    if (!firstVisit()) this.group.add(ledges([[WIDE[0], DEEP / 2, DEEP - 0.3, Math.PI / 2], [(WIDE[0] + WIDE[1]) / 2, 0, WIDE[1] - WIDE[0] - 0.3, 0], [(WIDE[0] + WIDE[1]) / 2, DEEP, WIDE[1] - WIDE[0] - 0.3, Math.PI], [WIDE[1], 13, 9.7, -Math.PI / 2]], 3.2, 0.1, ICE));
     this.group.add(...kit.meshes());
     this.makeDoor();
     this.makeFarWall();
@@ -297,6 +304,24 @@ export class Lobby {
     glass.rotation.y = Math.PI;
     glass.position.set(0, HEIGHT / 2, 0.05);
     this.group.add(glass);
+  }
+
+  // Fra enden med TV-en ser man hele stua på en gang. Bordet, kassa og alt det andre smått ved speilet er da for langt unna til å ses,
+  // og bakvegg.js styrer visible, så dette går på laget. Tavlene blir stående.
+  hideSmall(on) {
+    if (on === Boolean(this.small)) return;
+    if (!on) { for (const [m, mask] of this.small) m.layers.mask = mask; this.small = null; return; }
+    this.small = [];
+    const at = new THREE.Vector3();
+    this.group.traverse((m) => {
+      if (!m.isMesh || m.userData.loose || m.geometry.type === 'PlaneGeometry') return;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      const { center, radius } = m.geometry.boundingSphere;
+      this.group.worldToLocal(at.copy(center).applyMatrix4(m.matrixWorld));
+      if (!(radius < 1.15) || at.z < -1 || at.z > 4.2 || at.x > OPENING.x) return;
+      this.small.push([m, m.layers.mask]);
+      m.layers.mask = 0;
+    });
   }
 
   // Bordet står på langs, med en krakk på hver side.
@@ -681,6 +706,10 @@ export class Lobby {
     // Boka, Max og vifta er for små til å ses langt inne i hallen, og de er tunge å tegne.
     const deep = x > HALL.x[0] + 2;
     for (const g of this.far ?? []) g.visible = !deep; // max.update har akkurat satt sin
+    if (this.hats) this.hats.root.visible = x > OPENING.x - 0.3; // de henger rundt hjørnet, og ses ikke fra stua
+    if (this.far && z > 13) this.far[0].visible = false; // boka, fra enden med TV-en
+    this.hideSmall(z > 13);
+    for (const { figure, root } of [...this.pals.mates.map((m) => m.chimp), this.max?.max].filter(Boolean)) outline(figure, root.getWorldPosition(this.spot ??= new THREE.Vector3()).distanceTo(game.head) < 5);
     if (this.fan) this.fan.visible = !deep;
     this.hidden.visible = z < 0.1 && x < HALL.x[0];
     this.panic = Math.max(0, this.panic - delta);
