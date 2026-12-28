@@ -11,13 +11,13 @@ const [LOADS, THROWN] = [0.45, 0.85];          // og i et kast
 const FLIES = 0.45;                           // så lenge er nøtta i lufta
 // Hva hver av dem slåss med. rest er pausen mellom slagene, og force hvor hardt det er, der 1 er et slag med sverdet ditt.
 const KITS = {
-  0: { arm: 'klubbe', rest: [1, 2], force: 0.2, speed: 4.4 },
-  1: { arm: 'pinne', rest: [0.7, 1.6], force: 0.14, speed: 5 },
-  2: { arm: 'kokos', rest: [1.6, 3], force: 0.1, stun: 0.7, speed: 4.2 },
+  0: { arm: 'klubbe', rest: [1.4, 2.6], force: 0.12, speed: 4.4 },
+  1: { arm: 'pinne', rest: [1.1, 2.2], force: 0.08, speed: 5 },
+  2: { arm: 'kokos', rest: [2.2, 3.8], force: 0.06, stun: 0.3, speed: 4.2 },
 };
 const [NEAR, FAR, SPOT] = [2.4, 7, 4.2];       // Pip løper når noe er nærmere enn det første, kaster ikke lenger enn det andre, og vil helst stå så langt unna
 const BIG = 10;                               // livet til dem som regnes som bosser
-const DODGES = 0.65;                          // så ofte hopper de unna et slag
+const DODGES = 0.35;                          // så ofte hopper de unna et slag
 const FIGHTS = ['swat', 'toss', 'dodge'];
 const FINISH = [...FIGHTS, 'reach'];           // dette gjør de ferdig før de velger noe nytt
 
