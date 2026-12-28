@@ -29,6 +29,9 @@ import { Plank } from './villskilt.js';
 import { giveBack, isMode, setAside } from './moduser.js';
 import { Treetop } from './topp.js';
 import { TopPlay } from './toppleker.js';
+import { CampPlay } from './leirkos.js';
+import { Fort } from './villborg.js';
+import { RAFT, UP } from './turvei.js';
 import { TopLife } from './toppliv.js';
 import { FirstSteps } from './nykommer.js';
 import { TopGate } from './toppport.js';
@@ -79,6 +82,7 @@ export class Wilderness extends Secret {
     this.plunge = new Plunge(this);
     if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group, bane); // bare i jungelen selv, ikke i modusene som spilles her
     if (bane.race && !first) this.rides = new Rides(this);
+    if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this) });
     this.plank = new Plank(this.game, this.top.both);
     if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
   }
@@ -87,11 +91,18 @@ export class Wilderness extends Secret {
   empty() { const { aside } = this.quest; if (aside) Object.assign(aside, { sword: { owned: false, power: 0, blaster: false, shield: 0 }, skills: [], waiting: [] }); }
 
   // Mens historien begynner, er det ingenting å samle, bygge eller leke med. Da er det borte, så brillene får tid til turen.
+  // Rutsjebanen og husken ved lagunen vises der de synes, se toys().
   spare() {
     const { bananas, gathering, hut, race, tag, bane, night: { gong } } = this;
-    for (const m of [bananas.mesh, bananas.shine, ...gathering.kinds.map((k) => k.mesh ?? k), hut.group, race.group, tag.drum, gong, bane.scenery.toys?.group]) if (m?.isObject3D) m.visible = false;
+    for (const m of [bananas.mesh, bananas.shine, ...gathering.kinds.map((k) => k.mesh ?? k), hut.group, race.group, tag.drum, gong]) if (m?.isObject3D) m.visible = false;
     for (const p of FERD.STANDS) if (p.toy) bane.lay(p, true);
     for (const t of [...bane.all]) if (t.toy) bane.plant(t, true); // og ingenting å gå på eller holde i der de står
+  }
+
+  // Fra den første soppen etter lianen og til utkikken er det mest å tegne, og lekene står bak trærne. Der hviler de.
+  toys() {
+    const { bane: { scenery: { toys } }, story: { stop } } = this;
+    if (toys) toys.group.visible = stop <= RAFT + 1 || stop >= UP - 1;
   }
 
   // Glad om dagen, fortere når dere leker, og en vuggevise om natten. Kommer UFO-en, er det faren fra historien som tar over.
@@ -120,8 +131,7 @@ export class Wilderness extends Secret {
     if (!this.hut) return;
     const { slings } = this;
     slings.drop(false);
-    slings.dispose();
-    for (const m of [slings.mesh, slings.grips]) { m?.removeFromParent(); m?.geometry.dispose(); }
+    slings.clear();
     this.game.slings = this.slings = new Slings(this.game, this.group, [...this.tied, ...swings], this.bane.vines);
     this.top.share(this.slings.mesh, this.slings.grips);
   }
@@ -152,12 +162,13 @@ export class Wilderness extends Secret {
     if (this.story) return;
     if (this.top.open) { if (!this.play.press()) this.top.press(); return; }
     if (this.use.resting) { this.use.press(); return; }
+    if (this.camp?.resting) { this.camp.press(); return; }
     if (this.race.on && !this.race.done) this.race.stop('Race stopped.');
     else if (this.race.near) this.race.strike(this.race.near);
     else if (this.hut.on) this.hut.toggle();
     else if (this.night.near) this.night.strike();
     else if (this.tag.near) this.tag.beat();
-    else if (!this.use.press()) this.hut.toggle();
+    else if (!this.use.press() && !this.camp?.press() && !this.fort?.press()) this.hut.toggle();
   }
 
   relit() { this.tag?.relit(); }
@@ -193,7 +204,7 @@ export class Wilderness extends Secret {
     return false;
   }
 
-  pressSwing() { if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); return this.busy ? false : this.hut.place() || this.gathering.click(); }
+  pressSwing() { if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); if (this.camp?.click()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 
@@ -227,6 +238,7 @@ export class Wilderness extends Secret {
     if (this.story) { // bygging og leker venter til historien har begynt
       if (!this.top.open) { this.bounce.update(delta); this.night.update(delta); this.critters.update(delta); }
       this.story.update(delta);
+      if (this.first) this.toys();
       return;
     }
     this.plank.update(delta, this.top.open ? { lines: this.lines, news: 'top' } : { lines: this.lines, keep: Boolean(this.race.lines), news: this.tag.lines || (this.course.lines && !this.race.lines) ? `${this.lines[0]}${this.tag.lines ? ` ${parseInt(this.lines[1], 10)}` : ''}` : `${this.bananas.size}` });
@@ -243,6 +255,8 @@ export class Wilderness extends Secret {
     this.race.update(delta);
     this.style?.update(delta);
     this.steps?.update(delta);
+    this.camp?.update(delta);
+    this.fort?.update(delta);
   }
 
   leave() {
@@ -251,6 +265,8 @@ export class Wilderness extends Secret {
     this.story?.leave();
     this.gong.dispose();
     this.play.leave();
+    this.camp?.leave();
+    this.fort?.dispose();
     this.topgate.leave();
     this.steps?.leave();
     this.top.leave();

@@ -647,7 +647,7 @@ export class Hut {
   drawBoard() { this.board.draw(this.chosen, (n) => this.open(n), this.stuff.stock, (n) => this.has(n)); }
 
   // Deler fra en pakke er bare på tavla når du eier pakken. Det andre har bygget, tegnes uansett.
-  has(n) { return !PARTS[n].pack || owns(PARTS[n].pack); }
+  has(n) { return !PARTS[n].pack || owns(`${PARTS[n].pack}deler`); }
 
   open(n) { return (PARTS[n].need ?? 0) <= this.bananas.size; }
 

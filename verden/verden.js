@@ -1,7 +1,7 @@
 // Gjør et kart om til en verden i 3D.
 import * as THREE from 'three';
 import { inWardrobe } from './plantegning.js';
-import { SIZE, CELL, HEIGHT, HOLE, SEA, LID, GRASS, HOUSE, SAND, SHIP, LOBBY, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
+import { SIZE, CELL, HEIGHT, LOFT, HOLE, SEA, LID, GRASS, HOUSE, SAND, SHIP, LOBBY, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
 import { Light, lampGroup, FIRE, STEADY } from './lys.js';
 import { Motes } from './stov.js';
 import * as look from './flater.js';
@@ -220,8 +220,8 @@ function buildFloor(parts, bane, x, y) {
     (u, v) => [x0 + u, low, z0 + v], (u, v) => [(x0 + u) / size, (z0 + v) / size],
     sample(low), [0, 1, 0], shade, cut);
   if (LOOKS[style].roof) parts.sheet(parts.get(`roof${style}`, x, y), ACROSS, ACROSS, false,
-    (u, v) => [x0 + u, HEIGHT, z0 + v], (u, v) => [(x0 + u) / 2, (z0 + v) / 2],
-    sample(HEIGHT), [0, -1, 0], shade, cut);
+    (u, v) => [x0 + u, bane.tallAt(x, y), z0 + v], (u, v) => [(x0 + u) / 2, (z0 + v) / 2],
+    sample(bane.tallAt(x, y)), [0, -1, 0], shade, cut);
 
   // Lokket over vannet, sett nedenfra.
   if (!bane.airAt(x, y)) parts.sheet(parts.get('havgulv', x, y), COARSE, COARSE, false,
@@ -263,9 +263,9 @@ function slantedWall(parts, bane, x, y, cut) {
 // Høydene der en vegg deles opp. Den går helt ned til bunnen av vann og hull.
 const STEPS = [-SEA, -12, -HOLE, -6, -4, -2.6, -1.9, -1.3, -0.8, -0.38];
 // Over havet er det ingen vegger, bare mørke.
-const wallRows = (bane, x, y) => (bane.depthAt(x, y) === SEA ? [...STEPS, -0.07] : [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...(bane.airAt(x, y) ? UP : [LID]), ...(!bane.airAt(x, y) || [GRASS, HOUSE, SAND, LOBBY].includes(bane.floorAt(x, y)) ? [] : CROWN)]);
+const wallRows = (bane, x, y) => (bane.depthAt(x, y) === SEA ? [...STEPS, -0.07] : [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...(bane.airAt(x, y) ? UP : [LID]), ...(!bane.airAt(x, y) || bane.floorAt(x, y) === LOBBY ? [3.2, LOFT] : [GRASS, HOUSE, SAND].includes(bane.floorAt(x, y)) ? [] : CROWN)]);
 // Mørkere øverst: litt under et tak, og helt svart der det ikke er noe tak.
-const upwards = (v, rows) => (rows.at(-1) > HEIGHT ? 1 - smooth(1.7, CROWN[1], v) : 0.68 + 0.32 * smooth(0, 0.5, HEIGHT - v));
+const upwards = (v, rows) => (rows.at(-1) === CROWN[1] ? 1 - smooth(1.7, CROWN[1], v) : 0.68 + 0.32 * smooth(0, 0.5, rows.at(-1) - v));
 // Nede i et hull blir det helt svart.
 const downwards = (v, rows) => (rows[0] === -SEA ? 1 : smooth(-1.7, 0.1, v));
 
@@ -320,13 +320,17 @@ function openSea(parts, bane) {
 function buildWall(parts, bane, vertical, x, y) {
   const type = bane.edge(vertical, x, y);
   if (type && bane.sea && (vertical ? [[x, y], [x - 1, y]] : [[x, y], [x, y - 1]]).some(([a, b]) => !bane.floorAt(a, b))) return;
-  if (!type || bane.things.some((t) => t.type === 'speil' && t.x === x && t.y === y && vertical === (t.turn === 3))) return; // speilet lages i lobby.js
+  // Åpningen ut av lobbyen er lavere enn taket der inne, så over den er det vegg.
+  const [a, b] = vertical ? [bane.floorAt(x, y), bane.floorAt(x - 1, y)] : [bane.floorAt(x, y), bane.floorAt(x, y - 1)];
+  const above = !type && a && b && (a === LOBBY) !== (b === LOBBY);
+  if (!type && !above) return;
+  const mirror = above || bane.things.some((t) => t.type === 'speil' && t.x === x && t.y === y && vertical === (t.turn === 3)); // speilet lages i lobby.js, og over det er det vegg
   const sides = vertical ? [[x, y, 1], [x - 1, y, -1]] : [[x, y, 1], [x, y - 1, -1]];
   // Husveggene følger bakken inne i huset. Ytterst på gresset er det et kraftfelt i stedet for vegg, se ute.js.
   const home = sides.find(([cx, cy]) => bane.floorAt(cx, cy) && !bane.outdoorsAt(cx, cy));
   if (!home) return;
   parts.base = bane.groundAt((home[0] + 0.5) * CELL, (home[1] + 0.5) * CELL);
-  const rows = (cx, cy) => wallRows(bane, cx, cy);
+  const rows = (cx, cy) => (mirror ? [HEIGHT, 3.2, LOFT] : wallRows(bane, cx, cy));
   if (type === 3) {
     for (const [cx, cy, into] of sides) {
       const style = bane.floorAt(cx, cy);
@@ -416,7 +420,8 @@ function buildLamps(bane, set) {
       const h = ground + bane.lampAt(t.x, t.y) - 0.012;
       quad([[x - 0.5, h, z - 0.5], [x + 0.5, h, z - 0.5], [x + 0.5, h, z], [x - 0.5, h, z]], softened(rgb), groupLevel(t));
       // Lampa henger i to vaiere som blir borte i mørket.
-      if (!bane.roofAt(t.x, t.y) && bane.airAt(t.x, t.y)) for (const s of [-0.42, 0.42]) for (const w of [0.009, -0.009]) quad([[x + s - w, h, z - 0.25], [x + s + w, h, z - 0.25], [x + s + w, h + 2.2, z - 0.25], [x + s - w, h + 2.2, z - 0.25]], [0.07, 0.07, 0.07], groupLevel(t));
+      const wire = bane.tallAt(t.x, t.y) > HEIGHT ? bane.tallAt(t.x, t.y) - HEIGHT : 2.2;
+      if ((wire < 2 || !bane.roofAt(t.x, t.y)) && bane.airAt(t.x, t.y)) for (const s of [-0.42, 0.42]) for (const w of [0.009, -0.009]) quad([[x + s - w, h, z - 0.25], [x + s + w, h, z - 0.25], [x + s + w, h + wire, z - 0.25], [x + s - w, h + wire, z - 0.25]], [0.07, 0.07, 0.07], groupLevel(t));
       if (t.mode !== 'odelagt') halos.push({ place: [x, h - 0.24, z - 0.25, 0], size: [3.4, 2.6], tint: [...rgb, lampGroup(t)] });
       if (t.mode !== 'odelagt' && !bane.sea) beams.push({ place: [x, h - 0.01, z - 0.25, bane.lampAt(t.x, t.y) - 0.1], tint: [...rgb, lampGroup(t)] });
     }
@@ -511,7 +516,8 @@ function poolMap(bane) {
   return texture;
 }
 
-export async function buildWorld(bane, renderer) {
+// behind er når startmenyen vises først. Da sendes bildene til skjermkortet bak den, se bakmenyen.js.
+export async function buildWorld(bane, renderer, behind = false) {
   if (bane.build) return bane.build(renderer);
   const set = await loadMaterials(renderer);
   const group = new THREE.Group();
@@ -520,7 +526,7 @@ export async function buildWorld(bane, renderer) {
   // Det meste av Martins kart hentes ferdig, med møbler og lys, se gulerom.js.
   const pictures = LOOKS.map((style, i) => style && { wall: set[`wall${i}`].uniforms.uMap.value, floor: set[`floor${i}`].uniforms.uMap.value });
   const lampsHere = bane.things.filter((t) => t.type === 'lampe' && t.mode !== 'odelagt').map((t) => ({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL, rgb: LAMP_COLOURS[t.colour].rgb, group: lampGroup(t) }));
-  const rooms = bane.glows ? await Promise.all(['gulerom', 'kjeller'].map((name) => madeRooms(name, renderer, pictures, lampsHere))) : [];
+  const rooms = bane.glows ? await Promise.all(['gulerom', 'kjeller'].map((name) => madeRooms(name, renderer, pictures, lampsHere, behind))) : [];
   const made = rooms.length && rooms.every(Boolean) ? rooms : null;
   if (made) {
     parts.done = (x, y) => isMade(bane.floorAt(x, y));
