@@ -8,6 +8,7 @@ import * as look from './flater.js';
 import { CELL } from './bane.js';
 import { hush, tell, telling } from './fortell.js';
 import { GoldTrail } from './gullspor.js';
+import { firstTime, knows } from './forklart.js';
 import { MangoCage, POST } from './mangobur.js';
 import { HomeTour, showsHome } from './hjemvisning.js';
 import { askAll } from './flokk.js';
@@ -27,6 +28,7 @@ const [SEES, GOES] = [3.6, 1.7]; // så nær døra er du når du ser henne, og n
 const [CORNER, ACROSS] = [[-0.5, -0.6], [0.5, -0.6]]; // der står teksten imens, til siden og ned. På skjerm er klokka til venstre, så der står den til høyre
 const [GREETS, CLUES, HASTY] = [0.9, 4, 2.2]; // sekunder før Mango sier noe om sporene, hvor mange utgaver det er, og så nær døra er du når den ikke rekker det
 const CLUE = 'chimps.spor-nr';
+const AGAIN = 'runde-2';  // det Mango forklarer den første gangen du spiller historien igjen
 const THIN = 0.06;
 
 // Et nytt nummer hver gang, så Mango ikke sier det samme to ganger på rad.
@@ -150,16 +152,22 @@ export class StartWay {
     if (this.greet === undefined) { this.greet = 0; game.mate?.waitAt(this.post); this.waits(true); }
     this.greet += delta;
     if (this.hinted || this.greet < GREETS || this.kiki) return;
+    const hasty = gap(game.head, this.door) <= HASTY;
+    if (!hasty && this.news === undefined && wasHome() && !knows(AGAIN)) { this.news = tell(game, AGAIN) > 0; return; }
+    if (this.news && telling(game) === AGAIN) return;
+    if (this.news && !hasty) firstTime(AGAIN); // løp du ut før den var ferdig, kommer det igjen neste gang
     this.hinted = true;
-    if (gap(game.head, this.door) > HASTY) tell(game, clue());
+    if (!hasty) tell(game, clue());
   }
 
   // Er Mango midt i det om sporene? Det du skal se i døra, venter til den er ferdig, men ikke om du løper rett dit.
   speaks() {
     if (!this.begins || this.cage) return false;
-    if (gap(this.game.head, this.door) < HASTY) { if (telling(this.game)?.startsWith('spor')) hush(this.game); return false; }
-    return !this.hinted || Boolean(telling(this.game)?.startsWith('spor'));
+    if (gap(this.game.head, this.door) < HASTY) { if (this.greets) hush(this.game); return false; }
+    return !this.hinted || this.greets;
   }
+
+  get greets() { return /^(spor|runde)/.test(telling(this.game) ?? ''); }
 
   // Nå er du på vei, og da får du vite hva du leter etter.
   finish() {
