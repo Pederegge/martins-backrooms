@@ -642,6 +642,8 @@ export class Duel {
       if (!best && [-1, 0, 1].every((s) => this.apes.free(p.x + s * side[0], p.z + s * side[1]) && !this.bane.wallsBetween(head.x, head.z, p.x + s * side[0], p.z + s * side[1]))) best = p;
     }
     best ??= this.ground.sign;
+    const aside = Math.atan2(best.x - head.x, best.z - head.z) - way;
+    if (!game.inVR && Math.cos(aside) < 0.85) game.say(table[0] === me ? `YOU WIN!\n${me.score} points` : `${table[0].name} wins!\nYou: number ${table.indexOf(me) + 1} of ${table.length}`, 5); // skiltet står utenfor bildet
     this.stand(best, head);
     this.sign.want = 1;
     for (const b of this.apes.bots) if (b.act?.name === 'bonked' || b.away) this.apes.enter(b, this.apes.free(this.around.x, this.around.z) ? { ...this.apes.near(this.around) } : this.places[0]);
@@ -716,7 +718,7 @@ export class Duel {
     const { game, match } = this;
     const hands = game.inVR ? Object.values(game.hands()).map((h) => h.position) : [];
     const floor = this.floor(game.head.x, game.head.z);
-    const near = (s) => (gap(s, game.head) < 0.8 && level(s, floor)) || hands.some((h) => gap(s, h) < 0.4 && h.y > s.y - 0.1 && h.y < s.y + 1.4);
+    const near = (s) => (gap(s, game.head) < (game.inVR ? 0.8 : 1.2) && level(s, floor)) || hands.some((h) => gap(s, h) < 0.4 && h.y > s.y - 0.1 && h.y < s.y + 1.4);
     let offer = null;
     for (const s of match.spots) {
       if (s.away > 0 || !near(s)) continue;

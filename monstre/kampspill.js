@@ -584,6 +584,7 @@ export class FightGame extends ScareGame {
       if (!this.blaster.reload() && !this.blaster.spare && !(this.blaster.busy > 0)) this.say?.(!this.inVR && this.sword.owned && !this.laidDown ? 'No ammo!\nUse the sword: Press E' : 'No ammo!', 2.4); // tom: et trykk til lader
       return;
     }
+    if (!this.inVR && this.blaster.wait > 0) { this.eager = 'nede'; return; } // et litt for tidlig trykk går av når våpenet er klart
     this.fired(this.blaster.fire(this.aim));
   }
 
@@ -611,6 +612,7 @@ export class FightGame extends ScareGame {
     if (this.bow.owned) { this.bow.holding = false; return; }
     this.chargeSound?.stop();
     this.chargeSound = null;
+    if (this.eager) { this.eager = 'sluppet'; return; }
     if (this.light || this.scare || this.trip || this.dazed > 0) { this.blaster.holding = false; return; }
     this.fired(this.blaster.release(this.aim));
   }
@@ -702,6 +704,12 @@ export class FightGame extends ScareGame {
     const hand = this.inVR && !this.fullHands && !this.spearIn('L') ? hands.L : null;
     this.archery(delta, hands);
     blaster.carry(delta, hand, this.inVR || this.fullHands || this.loose.held ? null : this.camera, Math.sqrt(this.big));
+    if (this.eager && (blaster.ready || !(blaster.wait > 0))) {
+      const up = this.eager === 'sluppet';
+      this.eager = null;
+      if (!this.light && !this.scare && !this.trip && !(this.dazed > 0)) this.fired(blaster.fire(this.aim));
+      if (up) blaster.holding = false;
+    }
     // Høyre hånd kan ta tak i sluttstykket. Da er sverdet borte så lenge.
     const free = this.inVR && blaster.root.visible && !this.fullHands && !this.arms.hands.R.hung;
     this.racking = blaster.rack(free ? hands.R : null, free && this.pinching, delta);
@@ -1191,6 +1199,7 @@ export class FightGame extends ScareGame {
       const dead = this.wound(m, sword.power, sword.force * neat.much * (high && !lit ? 1.4 : 1), undefined, (p, r) => sword.distance(p) < r + (sword.swing > 0 ? (this.inVR ? 0.35 : 0.5) : 0));
       if (neat.covered && !dead && !dull) {
         // Den tok av for slaget og står støtt, og nå er det dens tur.
+        if (!this.inVR && !(sword.strokes.clock - this.toldLight < 4)) { this.toldLight = sword.strokes.clock; this.say?.('Blocked!\nAim at the light.', 2); }
         this.hitVoice(at)?.once('dunk', 0.7, undefined, 0.9);
         m.hunter.stun = Math.min(m.hunter.stun, 0.12);
         this.crowd.provoke(m, true);

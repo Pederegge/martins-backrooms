@@ -41,6 +41,7 @@ const PLACES = [
 ];
 
 const ME = 'du';         // navnet ditt i reglene
+const [LUNGE, GRASP] = [0.35, 2.3]; // på skjerm: sekunder et grep varer, og hvor langt det når
 const HAND = 0.5;        // så nær en ape må hånda di være
 const ROAR = 11;         // sekunder før du kan brøle igjen
 const SHOWS = 3;         // og så lenge skinner apene gjennom veggene etterpå
@@ -472,6 +473,8 @@ export class BeTheMonster {
     this.time += delta;
     this.fresh = Math.max(0, this.fresh - delta);
     this.roared = Math.max(0, this.roared - delta);
+    this.lunge = Math.max(0, (this.lunge ?? 0) - delta);
+    if (!game.inVR) this.whisper(delta);
     game.glimt = 60; // ingen falske skremsler her
     this.net.update(delta);
     if (!this.net.leads) { this.net.play(); this.match(); if (this.then) return; }
@@ -551,6 +554,16 @@ export class BeTheMonster {
     this.wave = lerp(this.wave, Math.min(waved, 6), Math.min(1, delta * 8));
   }
 
+  // På skjerm er det vanskeligere å høre hvor det er. Da sier vi fra når det er like ved, og når du er skjult.
+  whisper(delta) {
+    this.warned = Math.max(0, (this.warned ?? 0) - delta);
+    if (this.beast || this.state !== 'jakt' || this.warned > 0 || this.hunted) return;
+    const { head } = this.game;
+    const near = this.seekers.some((s) => s.awake && Math.hypot(s.hunter.x - head.x, s.hunter.z - head.z) < 7);
+    if (near) { this.warned = 12; this.game.say(this.unseen ? 'It is close!\nHold still.' : 'It is close!\nHide!', 2.2); }
+    else if (this.unseen && !this.told.has('trygg')) { this.told.add('trygg'); this.warned = 4; this.game.say('You are hidden.\nHold still!', 2.4); }
+  }
+
   // Er det lenge siden du så noen, røper en av dem seg.
   search(delta) {
     this.quiet = this.pack.left.some((b) => b.seen) ? 0 : this.quiet + delta;
@@ -581,13 +594,14 @@ export class BeTheMonster {
   pressUse() {
     const { game } = this;
     if (this.state !== 'jakt' || !this.beast) return;
-    if (this.roared > 0) { game.flat('klikk', 0.5); return; }
+    if (this.roared > 0) { game.flat('klikk', 0.5); if (!game.inVR) game.say(`Roar in ${Math.ceil(this.roared)}`, 1); return; }
     const body = bodyOf(this.mine.kind);
     this.roared = ROAR;
     game.flat('hyl2', 0.75, body.pitch);
     game.shudder(0.9, 500);
     game.cast?.powers.use(this.mine.kind);
     this.pack.roar(body.roar, SHOWS);
+    if (!game.inVR && !this.pack.left.some((b) => b.shown > 0)) game.say('Nobody near.\nTry somewhere else.', 2);
     if (this.net.company) this.net.tell('brol', { k: this.mine.kind });
   }
 
@@ -602,8 +616,15 @@ export class BeTheMonster {
   paws(hands) {
     const { game } = this;
     if (game.inVR) return hands;
-    this.grab = (this.grab ?? 0) + ((this.close ? 1 : 0) - (this.grab ?? 0)) * 0.12;
+    this.grab = (this.grab ?? 0) + ((this.close || this.lunge > 0 ? 1 : 0) - (this.grab ?? 0)) * (this.lunge > 0 ? 0.3 : 0.12);
     return heldOut(game.head, game.forward, this.time, KINDS[game.dressing], this.grab);
+  }
+
+  // På skjerm griper du etter det du ser på med et klikk eller E, og når litt lenger enn når du bare går.
+  pressSwing() {
+    if (this.game.inVR || !this.beast || this.state !== 'jakt') return false;
+    if (!(this.lunge > 0)) { this.lunge = LUNGE; this.game.flat('sveip', 0.4, 0.8); }
+    return true;
   }
 
   // Har du tak i noen? En hånd på dem eller et langt skritt er nok.
@@ -614,11 +635,12 @@ export class BeTheMonster {
     if (this.state !== 'jakt' || !this.beast || this.fresh > 0) return;
     const hands = game.inVR ? Object.values(game.hands()) : [];
     const { reach } = bodyOf(this.mine.kind);
+    const ahead = (b, far) => ((b.x - head.x) * game.forward.x + (b.z - head.z) * game.forward.z) / (far * Math.hypot(game.forward.x, game.forward.z) || 1) > 0.8;
     for (const b of this.pack.left) {
       const far = Math.hypot(b.x - head.x, b.z - head.z);
       if (far < 2.4 && b.seen) this.close = true;
       const touched = hands.some((h) => Math.hypot(h.position.x - b.x, h.position.z - b.z) < HAND && h.position.y < 1.9);
-      if ((far < reach || touched) && !this.bane.wallsBetween(head.x, head.z, b.x, b.z)) this.take(b.id, ME);
+      if ((far < reach || touched || (this.lunge > 0 && far < GRASP && ahead(b, far))) && !this.bane.wallsBetween(head.x, head.z, b.x, b.z)) this.take(b.id, ME);
     }
   }
 

@@ -101,6 +101,7 @@ export class KeyBar {
     const social = game.together?.room.alone === false ? [['V', 'Wave']] : [];
     const toys = game.quest?.lobby?.toys?.keys; // i lobbyen: det du holder eller ser på
     if (toys) return [['W A S D', 'Walk'], ['MOUSE', 'Look'], ...toys, ...social, ['P', 'Pause']];
+    if (chapter?.beast && chapter.state === 'jakt') return [['W A S D', 'Walk'], ['MOUSE', 'Look'], ['W W', 'Run'], ['X', 'Turn'], ['CLICK', 'Grab'], ['F', 'Roar'], ...social, ['P', 'Pause']];
     if (chapter?.thing) return [['W A S D', 'Move'], ['MOUSE', 'Look'], ['SPACE', 'Hop'], ['C', 'Lock'], ['F', 'Tease'], ...social, ['P', 'Pause']];
     if (game.under || game.swims) return [['W A S D', 'Swim'], ['MOUSE', 'Look'], ['SPACE', 'Up'], ['C', 'Down'], ['E', game.quest?.dive?.within ? 'Grab the pearl' : 'Grab'], ...(shoots ? [['CLICK', 'Shoot']] : []), ...(game.powerKeys ?? []), ...social, ['P', 'Pause']];
     const bow = Boolean(game.bow?.owned || chapter?.archery?.drawn);
