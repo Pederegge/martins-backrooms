@@ -26,7 +26,7 @@ const STORIES = {
   // Mango slipper ut av buret og viser deg lobbyen, se mangobur.js.
   fri: [['Free! Thank you!', 1.8, 'mango', 'latter'], ['I am Mango!', 1.6], ['I do not know\nwhy we are here.', 2.6, null, null, 'urolig'], ['I think the aliens\nare testing us!', 2.8, null, null, 'urolig'], ['You have a bracelet too!\nIt can give you powers.', 2.8], ['We just need to find\nmemory cards for it.', 2.6], ['Come on!\nI will show you around.', 2.4]],
   garderobe: [['The wardrobe! Try on\nanyone you have met.', 2.8]],
-  portaler: [['Every portal is a game.', 2.2], ['Play the story,\nand more doors open!', 2.8]],
+  portaler: [['Every door is a game.\nThey open one by one!', 2.8], ['Giant bosses! Ape battles!\nEven hide and seek!', 2.8, 'mango', 'latter'], ['Play the story\nto open them all.', 2.4]],
   stue: [['And a sofa with TV games!\nMy favourite.', 2.6]],
   dora: [['Over here!\nSee these tracks?', 2.2], ['Maybe your friends\nwere taken this way.', 2.6, null, null, 'urolig'], ['Wait. Did you hear that?', 1.7, null, null, 'urolig']],
   // Mango venter ved porten når historien begynner på nytt. En ny av disse hver gang, se startvei.js.
@@ -37,7 +37,7 @@ const STORIES = {
   // Første gang historien spilles igjen etter at du kom deg hjem: hva som er nytt.
   'runde-2': [['You did it once!\nNow secret worlds are open.', 2.8, null, 'jubel'], ['Yellow wallpaper in a\nstrange place? Walk in!', 2.8], ['There is a treasure\nin each one.', 2.2]],
   etter: [['Is Kiki your friend?\nThey are taking her away!', 2.6, null, null, 'redd'], ['We must save her.\nCome on!', 2.4]],
-  nokkel: [['I have never been\nout here before.', 2.6, null, null, 'urolig'], ['Watch out for monsters.\nHurry, so we can save Kiki!', 3, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
+  nokkel: [['This is a maze. I think\nthe aliens built it.', 2.8, null, null, 'urolig'], ['Your friends were\ntaken through here!', 2.6, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
   'hjem-portaler': [['You did it! All the games\nare open now.', 2.8, null, 'jubel']],
   // Til de korte klippene fra modusene, se visning.js. Så lange som klippene.
   'klipp-duell': [['Gun Ape PvP!\nBlast each other.', 2.5, 'mango', 'latter']],

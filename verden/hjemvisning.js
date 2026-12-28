@@ -5,7 +5,7 @@ import { CELL } from './bane.js';
 import { firstTime, knows } from './forklart.js';
 import { hush, tell, telling } from './fortell.js';
 import { wasHome } from './lagret.js';
-import { leadTo } from './mangobur.js';
+import { flutter, leadTo } from './mangobur.js';
 import { TOUR } from './plantegning.js';
 import { gap } from './smaatt.js';
 import { Showing } from './visning.js';
@@ -13,7 +13,7 @@ import { Showing } from './visning.js';
 const SEEN = 'hjemvist';
 const STOPS = { portaler: 'hjem-portaler', garderobe: 'hjem-garderobe' }; // stedene i omvisningen, i denne rekkefølgen
 const [STARTS, ARRIVES, WAITS, HEIGHT] = [2, 3.4, 16, 1.35]; // sekunder før den begynner, så nær må du være, så lenge venter den, og så høyt flyr den
-const [SCREEN, UP] = [2.7, 0.45]; // så langt foran deg åpner skjermen med klippene seg, og så mye høyere enn øynene dine er midten
+const [SCREEN, UP, ASIDE] = [2.7, 0.45, 1.75]; // så langt foran deg åpner skjermen med klippene seg, så mye høyere enn øynene dine er midten, og så langt til siden flyr Mango
 const SHORT = 2.2;           // så langt foran portalen til jungelen stopper dere
 
 export const showsHome = () => wasHome() && !knows(SEEN);
@@ -42,10 +42,16 @@ export class HomeTour {
     if (this.time < 0) return;
     firstTime(SEEN);
     const { story, at, see } = this.tour[this.stop];
-    if (this.told) { if (!telling(game) && !(this.stop === 0 && this.shows())) this.next(); return; }
+    if (this.told) {
+      game.beckon = flutter(this.mid, this.show, this.time);
+      if (!telling(game) && !(this.stop === 0 && this.shows())) this.next();
+      return;
+    }
+    if (this.show) this.show.stays = false;
     leadTo(this, at, (this.show ??= new THREE.Vector3()).set(at.x + 0.45 * (see.x - at.x), HEIGHT, at.z + 0.45 * (see.z - at.z)));
     if (gap(game.head, at) > ARRIVES) { if (this.time > WAITS) this.dispose(); return; }
     this.told = true;
+    this.mid = this.show.clone();
     tell(game, story);
   }
 
@@ -55,6 +61,8 @@ export class HomeTour {
     if (gap(head, at) > ARRIVES + 1) this.showing.left.length = 0;
     this.screen ??= head.clone().add(see.clone().sub(head).setY(0).setLength(SCREEN)).setY(head.y + UP);
     const name = this.showing.next(this.screen, head);
+    const turn = Math.atan2(see.x - head.x, see.z - head.z);
+    this.mid.set(this.screen.x - ASIDE * Math.cos(turn), this.screen.y - 0.1, this.screen.z + ASIDE * Math.sin(turn)); // ved siden av skjermen
     if (name) tell(this.game, `klipp-${name}`);
     return Boolean(name);
   }
