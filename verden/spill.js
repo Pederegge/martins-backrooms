@@ -41,7 +41,7 @@ const WALK = 2.0;             // meter i sekundet
 const RUN = 3.6;
 const RAISED = 0.55;                  // i brillene står teksten så mye nærmere midten av blikket enn på skjerm (Peder 27.12.2026: den var for langt nede)
 export const EYES = 0.75;            // så høyt over bakken er øynene. Du har ikke bein, så kroppen ligger på gulvet
-const CREEP = 1.8;            // farten med styrespaken i VR. Det er fortere å bruke armene
+const CREEP = 2.3;            // farten med styrespaken i VR. Det er fortere å bruke armene
 // Slik kjennes det å ta i forskjellige ting: hvor hardt støtet er, og hvor lenge det varer. Hardt er kort, mykt er langt.
 const FEEL = { metall: [1.25, 0.7], flis: [1.15, 0.75], betong: [1.15, 0.85], grus: [1, 1.3], tre: [1, 1.1], teppe: [0.75, 1.4], gress: [0.65, 1.6], sand: [0.6, 1.8], vann: [0.4, 2.2] };
 const PALM = 0.07;            // håndflaten er litt foran kontrolleren
@@ -1409,9 +1409,11 @@ export class Game {
     const [fromX, fromZ] = [this.head.x, this.head.z];
     const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.glide(dx, dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
-    // Traff du en vegg, mister du farten inn i den.
-    if (Math.abs(fixed.x - this.head.x - dx) > 0.001) this.arms.velocity.x *= 0.2;
-    if (Math.abs(fixed.z - this.head.z - dz) > 0.001) this.arms.velocity.z *= 0.2;
+    // Traff du en vegg, mister du farten inn i den. På vei mot en sopp eller et dekk glir du heller rundt stammen, ellers falt du rett ned midt i hoppet.
+    if (!this.homing) {
+      if (Math.abs(fixed.x - this.head.x - dx) > 0.001) this.arms.velocity.x *= 0.2;
+      if (Math.abs(fixed.z - this.head.z - dz) > 0.001) this.arms.velocity.z *= 0.2;
+    }
     this.body.position.x += fixed.x - this.head.x;
     this.body.position.z += fixed.z - this.head.z;
     const aimed = this.low;
