@@ -195,10 +195,10 @@ function place({ name, near, far, at, look, cells }) {
 }
 
 // Svarer med formene, eller null når de ikke kan hentes. release() gir minnet tilbake når man går videre til neste bane.
-export async function madeRooms(name, renderer, walls, lamps) {
+export async function madeRooms(name, renderer, walls, lamps, behind = false) {
   try {
     const { meshes, maps } = await load(name, renderer, walls, lamps);
-    for (const map of maps) { renderer.initTexture(map); await new Promise((next) => setTimeout(next)); } // ett om gangen, så det ikke hakker
+    if (!behind) for (const map of maps) { renderer.initTexture(map); await new Promise((next) => setTimeout(next)); } // ett om gangen, så det ikke hakker
     users[name] = (users[name] ?? 0) + 1;
     return { meshes: meshes.map(place), release() { if (!--users[name]) for (const map of maps) map.dispose(); } };
   } catch (error) {

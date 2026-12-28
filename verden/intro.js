@@ -212,10 +212,14 @@ export class Intro extends Film {
     this.room.visible = false;
   }
 
+  // Dekker logoen og menyen alt? Da tegnes ikke jungelen, og den og lobbyen gjøres klare imens, se bakmenyen.js.
+  get covered() { return Boolean(this.titled) && this.titled.parts === Infinity; }
+
   menu() { return new StartMenu(this.game, this.group, { played: this.skippable, hurry: () => this.titled.skip(), pick: (what, trip) => this.pick(what, trip) }); }
 
   // Helsevarselet, bare aller første gang. Logoen begynner når det er lukket.
   warns(delta) {
+    this.world.visible = false;
     this.follow(delta);
     this.choices.update(delta);
     if (this.choices.open) return;
@@ -229,6 +233,8 @@ export class Intro extends Film {
   opens(delta) {
     if (this.choices instanceof HealthNote) { this.warns(delta); return; }
     const { game, titled, choices } = this;
+    if (this.begins && (game.behind?.near ?? true)) { this.begins = false; titled.go(); }
+    this.world.visible = !this.covered;
     const down = padsDown(game); // knappen som startet spillet, kan være nede ennå
     if (down && this.loose) titled.skip();
     if (!down) this.loose = true;
@@ -240,6 +246,7 @@ export class Intro extends Film {
     game.veil.visible = this.leaving > 0;
     game.veil.material.opacity = Math.min(1, this.leaving / 0.4);
     if (this.leaving <= 0.5 && !titled.over) return;
+    if (this.indoors && game.waitsBehind()) return;
     choices.dispose();
     this.choices = null;
     if (this.onward) { this.onward(); return; }
@@ -268,12 +275,13 @@ export class Intro extends Film {
   pick(what, trip) {
     const { game } = this;
     if (!game.inVR) game.lock(); // musa var fri i menyen
-    if (what === 'new') { this.titled.go(); return; }
+    if (what === 'new') { this.begins = true; return; } // bladene glir til side når jungelen er klar
     if (trip) freeMango(); // er du forbi den første banen, slapp du den ut den gangen
     if (trip || wasHome() || playsFirst()) game.quest.way?.release(); // Mango er med deg fra før. Buret er bare for den som begynner historien forfra
     if (what === 'other') swapTrips();
     const go = trip ? () => this.leave({ to: trip.map, dark: true, again: true, resume: trip }) : what === 'jungle' ? () => this.roam() : () => this.finish();
     this.onward = go;
+    this.indoors = !trip && what !== 'jungle'; // til lobbyen, som ligger her
     game.sound.once('blader');
   }
 
@@ -318,7 +326,7 @@ export class Intro extends Film {
   }
 
   finish() {
-    if (this.over) return;
+    if (this.over || this.game.waitsBehind()) return;
     this.over = true;
     localStorage.setItem(SEEN, '1');
     if (!this.game.quest.discover(() => this.game.wake())) this.game.wake();
