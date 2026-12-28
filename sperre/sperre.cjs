@@ -188,6 +188,14 @@ async function through(root) {
   console.log(`Portaler: ${bad ? 'noe er ikke klart når du kommer fram' : 'tunnelen dekker hele veien, og stedet er klart når det blir lyst'}`);
 }
 
+// Kan spillet spilles på datamaskin med mus, styreflate, taster og håndkontroll? Ekte trykk i nettleseren.
+async function desk(root) {
+  const [{ text }] = await run(root, [['skjerm', 'skjerm/prove.cjs', [], 180]]);
+  const wrong = /^Alt i orden/m.test(text) ? [] : text.match(/^FEIL.*/gm) ?? [text.trim().slice(-200)];
+  for (const line of wrong) stop('Datamaskin', line.replace(/^FEIL /, '').slice(0, 300));
+  console.log(`Datamaskin: ${wrong.length ? 'noe virker ikke med mus, taster eller håndkontroll' : 'mus, taster og håndkontroll virker'}`);
+}
+
 (async () => {
   const start = Date.now();
   git('fetch', '-q', 'origin', 'main');
@@ -200,6 +208,7 @@ async function through(root) {
     fs.mkdirSync(out, { recursive: true });
     weigh(dir, old);
     pictures(dir, old, path.join(out, 'ark.jpg'));
+    await desk(tree(now));
     await play(tree(now), out);
     await guided(tree(now));
     await reachable(tree(now));
