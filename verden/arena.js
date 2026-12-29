@@ -83,15 +83,79 @@ export function furnishArena(bane) {
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
 }
 
+// Fire brukne søyler på sanden i Gladiator og Boss rush. Midten er åpen, og det er fire meter å gå på mellom dem og muren.
+// De stopper skudd, spyd og slag, og en boss som stormer rett i en, blir stående svimmel (crash i angrep.js). Hver har sin form, så du vet hvor du er.
+// De står der fire ruter møtes, så midten av rutene er fri for dem som jager. drums er høyden på hver stein, og lean hvor skjev den øverste er.
+const RUINS = [
+  { x: -9, z: -7, drums: [0.85, 0.8, 0.75], lean: 0.05 }, { x: 9, z: -7, drums: [0.85, 0.6], lean: 0.2, fallen: 1 },
+  { x: -9, z: 7, drums: [0.8, 0.7], lean: -0.16, fallen: -1 }, { x: 9, z: 7, drums: [0.8, 0.75, 0.55], lean: 0.12 },
+].map((r) => ({ ...r, x: MIDDLE + r.x, z: MIDDLE + r.z }));
+const [THICK, PLINTH] = [0.52, 0.22];
+
+export function ruin(bane) {
+  bane.ruins = RUINS;
+  const boxes = RUINS.map(({ x, z, drums }) => ({ x, z, turn: x + z, wide: 2 * THICK, deep: 2 * THICK, high: PLINTH + drums.reduce((a, b) => a + b, 0) }));
+  bane.furniture.add(boxes);
+  const { wallsBetween } = bane;
+  bane.wallsBetween = function (ax, az, bx, bz, ...more) {
+    return wallsBetween.call(this, ax, az, bx, bz, ...more) + boxes.reduce((n, b) => n + (Furniture.crosses(b, ax, az, bx, bz) ? 1 : 0), 0);
+  };
+}
+
+// En stein i en søyle: riller hele veien rundt, avrundede kanter, og ujevn øverst der den er brukket.
+function drum(high, seed, broken) {
+  const [ROUND, TALL] = [48, 7];
+  const g = new THREE.CylinderGeometry(1, 1, high, ROUND, TALL).toNonIndexed(); // hakkene i rillene skal være skarpe
+  const { position: p, uv } = g.attributes;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const a = Math.atan2(z, x), far = Math.hypot(x, z), up = y / high + 0.5;
+    const edge = Math.min(up, 1 - up) * high;
+    const chip = Math.max(0, roll(Math.round(a * 5) * 3.7 + Math.round(up * 3) * 11 + seed) - 0.8) * 0.3;
+    const r = far * THICK * (1 - 0.055 * Math.abs(Math.sin(a * 8)) - chip) - (far > 0.5 ? 0.05 * Math.max(0, 1 - edge / 0.07) : 0);
+    const rough = broken && up > 0.5 ? (up - 0.5) * 2 * (0.17 * Math.sin(a + seed) + 0.05 * Math.sin(a * 3 + seed * 3) + 0.03 * Math.sin(a * 7 + seed)) * far : 0;
+    p.setXYZ(i, Math.cos(a) * r, y + rough, Math.sin(a) * r);
+    uv.setXY(i, far > 0.98 && edge > 0.001 ? a * THICK / 2 : x / 3, far > 0.98 ? y / 2 : z / 3);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+function ruins(parts, material, glow) {
+  const put = (g) => {
+    const { position: p, normal: n, uv } = g.attributes;
+    const part = parts.get(material, Math.floor(p.getX(0) / CELL), Math.floor(p.getZ(0) / CELL));
+    const first = part.position.length / 3;
+    for (let i = 0; i < p.count; i++) {
+      const [at, way] = [[p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)]];
+      parts.point(part, at, [uv.getX(i), uv.getY(i)], glow(...at.map((c, k) => c + way[k] * 0.15), ...way), 0.55 + 0.45 * Math.min(1, Math.max(0, at[1]) / 0.6));
+      part.index.push(first + i);
+    }
+  };
+  for (const [k, { x, z, drums, lean, fallen }] of RUINS.entries()) {
+    put(new THREE.BoxGeometry(1.24, PLINTH, 1.24, 4, 1, 4).toNonIndexed().rotateY(x + z).translate(x, PLINTH / 2, z));
+    let y = PLINTH;
+    drums.forEach((high, i) => {
+      const last = i === drums.length - 1;
+      put(drum(high, k * 9 + i, last).rotateZ(last ? lean : 0).rotateY(k * 2 + i * 0.35).translate(x + (last ? lean * 0.3 : 0), y + high / 2 - 0.01, z));
+      y += high;
+    });
+    // Toppen som falt av, ligger halvt nede i sanden ved foten.
+    if (fallen) put(drum(0.7, k + 40, true).rotateX(Math.PI / 2 + 0.12).rotateY(0.5 * fallen).translate(x + 0.15, 0.2, z - Math.sign(z - MIDDLE) * -1.02));
+  }
+}
+
 export class Arena {
   constructor(bane, light) {
     Object.assign(bane, { fence, toWall }); // fiendene holder seg på sanden, se keepOut i monster.js
     // Et ildfat på hver søyle. De lyser opp både sanden og benkene.
     this.bowls = COLUMNS;
+    this.ruined = Boolean(bane.ruins);
     for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, key: 3.4, down: null, corners: [[0, 0]] }); // key: figurene får mer av det enn sanden, så de synes mot mørket
     this.bowls.forEach((b, i) => look.shared.uBowls.value[i].set(b.x, b.y + 0.4, b.z));
     this.doors = bane.key === 'bossjakt' ? null : new Doors(MIDDLE, FLAT, SLANT); // i Boss rush er bildet tungt nok fra før, og der kommer alle opp av sanden
     this.tracks = new Tracks(MIDDLE, 2 * FLAT + 4);
+    for (const { x, z } of bane.ruins ?? []) this.tracks.stamp(CRATER, x, z, x + z, 1.25); // sanden har lagt seg opp rundt søylene
     // Lyskasterne henger på muren bak benkene, på hver sin side.
     this.spotlights = new Spotlights(light, MIDDLE, [[-1, 0.42], [1, -0.42]].map(([a, b]) => [MIDDLE + a * (FLAT + BACK - 0.9), WALL - 0.7, MIDDLE + b * FLAT]));
     // Kaldt skjær fra vannet i midten.
@@ -238,6 +302,11 @@ export class Arena {
     this.fires = fires; // de tegnes sammen med ilden i skålene, se kindle
     this.glows = glows(marks);
     meshes.push(this.glows, new THREE.Mesh(cloths, banner()));
+
+    if (this.ruined) ruins(parts, stone, (...at) => {
+      const lit = this.glow(...at); // de står midt på sanden, langt fra ilden, og får mer lys så de synes mot de mørke portene
+      return lit.map((c, i) => c * (i === 9 ? 1.9 : 2.6));
+    });
 
     // Søylene med ildfat.
     const pillars = [];
