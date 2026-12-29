@@ -100,6 +100,7 @@ function bulk([whale, head, wreck], start) {
 // Rutene på hvert nivå, se grop.js. Vraket og den første perlen ligger på den grunne sletta der du begynner,
 // hodet og to perler på hylla, og hvalen, den nederste perlen og porten på bunnen av gropa. side er 0 for vest og 1 for øst.
 const EAST = (side, from, to) => (side ? [from, to] : [31 - to, 31 - from]);
+const LAIR = [[7, 0], [4, 2]]; // rutene foran blekkspruten der perlene ligger. x er inn mot midten av kartet
 const ALONE = 8.5; // så mange ruter er det til den første perlen, så du rekker å se ålen gli forbi
 export function sinkPearls(bane, random = Math.random) {
   const all = (type) => bane.things.filter((t) => t.type === type);
@@ -115,24 +116,27 @@ export function sinkPearls(bane, random = Math.random) {
     const [low, shelf, shallow] = [0, 1, 2].map(() => Number(random() < 0.5));
     const spot = (side, xs, ys) => ({ x: cell(EAST(side, ...xs)), y: cell(ys) });
     const relics = [spot(low, [24, 25], [6, 6]), spot(shelf, [22, 24], [17, 17]), spot(shallow, [24, 26], [28, 28])];
-    const spots = [spot(1 - shallow, [24, 27], [24, 28]), relics[1], spot(1 - shelf, [22, 26], [14, 17]), spot(1 - low, [23, 26], [3, 5])];
+    // Blekkspruten sover på den andre siden av porten, lengst unna skjelettet. De to siste perlene på bunnen ligger foran den, mellom armene.
+    const sleeper = { x: low ? 3 : 28, y: 3, side: low ? 1 : -1 };
+    const spots = [spot(1 - shallow, [24, 27], [24, 28]), relics[1], ...LAIR.map(([x, y]) => ({ x: sleeper.x + sleeper.side * x, y: sleeper.y + y }))];
     const bodies = bulk(relics, start);
     const solid = bodies.flat();
     const free = spots.filter((p) => p !== relics[1]);
     if (free.some((p) => !flat(p) || !clear(p, solid, 4.2)) || !clear(spots[0], [start], ALONE) || !clear(spots[3], [gate], 6.5)) continue;
     if (bodies.some((b) => b.some((p) => !clear(p, [gate, start], 4.5)))) continue;
-    // En kilde ved hver perle og ved porten. Fem til på bunnen av gropa, for derfra er det for langt opp etter luft, og resten der det er plass.
+    // En kilde ved hver perle og ved porten. To til på bunnen av gropa, for derfra er det for langt opp etter luft, og resten der det er plass.
     const wells = [];
     const by = [...spots, gate];
-    for (let i = 0; i < 2500 && wells.length < springs.length; i++) {
+    for (let i = 0; i < 1200 && wells.length < springs.length && i < 200 * (wells.length + 1); i++) {
       const near = by[wells.length];
-      const at = near ? { x: near.x + cell([-4, 4]), y: near.y + cell([-4, 4]) } : { x: cell([4, 27]), y: cell(wells.length < by.length + 5 ? [3, 11] : [3, 27]) };
-      if (at.x > 1 && at.x < 30 && at.y > 1 && at.y < 30 && flat(at) && clear(at, spots, 2.6) && clear(at, solid, 2.8) && clear(at, wells, 4.2) && clear(at, [gate, start], 3)) wells.push(at);
+      const at = near ? { x: near.x + cell([-5, 5]), y: near.y + cell([-5, 5]) } : { x: cell([4, 27]), y: cell(wells.length < by.length + 2 ? [3, 11] : [3, 27]) };
+      if (at.x > 1 && at.x < 30 && at.y > 1 && at.y < 30 && flat(at) && clear(at, spots, 2.6) && clear(at, solid, 2.8) && clear(at, wells, near ? 2.5 : 3.6) && clear(at, [sleeper], 4.8) && clear(at, [gate, start], 3)) wells.push(at);
     }
     if (wells.length < springs.length) continue;
     spots.forEach(({ x, y }, i) => Object.assign(pearls[i], { x, y }));
     springs.forEach((t, i) => Object.assign(t, wells[i]));
     bane.relics = relics;
+    bane.sleeper = sleeper;
     return;
   }
 }
