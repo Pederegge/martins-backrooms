@@ -1,6 +1,7 @@
 // Du og vennene dine: sender hvor hodet og hendene dine er, og viser de andre der de er. Rommet følger med fra kart til kart til du går ut av spillet.
 import { SeenShots } from './skuddsyn.js';
 import { chosenApe } from '../monstre/valgt.js';
+import { friendsOpen } from './alder.js';
 import { Builds } from './byggnett.js';
 import { signOf } from './gester.js';
 import { chosenHat } from './hatter.js';
@@ -47,7 +48,7 @@ export class Together {
     room.hear('evne', (kind, seat) => { const sign = signOf(kind); if (sign) this.guests.get(seat)?.gesture(sign); else this.guests.get(seat)?.uses(game, kind); });
     room.on('navn', ({ seat }) => this.guests.get(seat)?.called(room.nameOf(seat)));
     room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
-    room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : 'You are in!'); });
+    room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : `You are in!${this.missing([...room.people.values()])}`); });
     room.on('kom', ({ seat }) => { this.meet(seat); this.sent = -Infinity; this.guests.get(seat).hello = HELLO; });
     // Har dere hver deres utgave av spillet, er det den med den eldste som må hente den nye.
     room.hear('utgave', (n, seat) => {
@@ -57,10 +58,11 @@ export class Together {
       if (n > TALKS && !room.old) { room.old = true; room.stamp++; this.warn = WARN; }
     });
     room.on('flyttet', () => this.note('You were moved\nto another room.'));
-    room.hear('hade', (d, seat) => this.leaving.set(seat, true));
+    room.hear('hade', (d, seat) => this.leaving.set(seat, d === 1 ? 'closed the game.' : 'left.'));
+    if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.bye()); // også når siden lastes på nytt
     room.on('borte', ({ seat }) => {
       const guest = this.guests.get(seat);
-      if (guest && !guest.shy && room.state !== 'ute' && this.leaving.get(seat) !== false) this.note(this.leaving.has(seat) ? `${guest.name} left.` : `Lost contact with\n${guest.name}.`);
+      if (guest && !guest.shy && room.state !== 'ute' && this.leaving.get(seat) !== false) this.note(this.leaving.has(seat) ? `${guest.name}${guest.name.length > 7 ? '\n' : ' '}${this.leaving.get(seat)}` : `Lost contact with\n${guest.name}.`);
       this.leaving.delete(seat);
     });
     room.on('borte', ({ seat }) => { this.guests.get(seat)?.dispose(); this.guests.delete(seat); });
@@ -73,6 +75,14 @@ export class Together {
     this.guests.set(seat, guest);
     guest.asked = ANSWERS;
     this.room.tell('utgave', TALKS, seat);
+  }
+
+  // Kan dere ikke snakke sammen, får du vite hvem som må slå på talen.
+  missing(friends) {
+    const { room } = this;
+    if (room.open) return '';
+    if (room.talk) return friends.some((p) => p?.talk) ? '' : '\nTheir voice chat is off.';
+    return !friendsOpen() && friends.some((p) => p?.talk) ? '\nVoice chat is in the pause menu.' : '';
   }
 
   cheer(words) {
@@ -111,7 +121,10 @@ export class Together {
   }
 
   // Spillet lukkes. Neste gang det går, prøver du å komme tilbake til det samme rommet.
-  leave() { this.room.leave(true); this.tried = false; }
+  leave() { this.bye(); this.room.leave(true); this.tried = false; }
+
+  // Så de andre ser at du lukket spillet, og ikke tror at nettet røk.
+  bye() { const { room } = this; if (room.inside && !room.open && !room.alone) room.tell('hade', 1); }
 
   update(delta) {
     const { room, game } = this;
@@ -137,14 +150,15 @@ export class Together {
     if (FAMILY && !room.open) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit, hat, trail, blade, medal } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null, owner: Boolean(game.tag?.on && !room.open) }); // eierskiltet er bare for dem du kjenner
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null, owner: Boolean(game.tag?.on && !room.open) }); // de du ikke kjenner, får vite om skiltet fra tjenesten
+    room.sayOwner(Boolean(game.tag?.on));
     this.send(now);
     for (const [seat, guest] of this.guests) {
       guest.update(delta, now, game, room.people.get(seat)?.me);
       joinIn(guest.map?.split(':')[0]);
       this.follow(seat, guest);
       if (guest.asked > 0 && (guest.asked -= delta) <= 0 && !guest.shy && (guest.talks ?? 1) < TALKS) this.note(`${guest.name} has an old version.\nAsk them to restart the game.`);
-      if (guest.hello > 0 && (guest.hello -= delta) <= 0) this.cheer(`${guest.name} is here!`);
+      if (guest.hello > 0 && (guest.hello -= delta) <= 0) this.cheer(`${guest.name} is here!${this.missing([room.people.get(seat)])}`);
       this.explain(guest);
     }
     if (game.inVR) this.clap();

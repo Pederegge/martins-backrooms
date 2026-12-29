@@ -5,6 +5,7 @@ import * as look from './flater.js';
 import { Hunter } from '../monstre/jeger.js';
 import { rules } from './nivaa.js';
 import { ShipGuards } from './skipsvakter.js';
+import { GuardGun } from './vaktpistol.js';
 
 const HIGH = 2.32;            // så høyt henger de, i meter
 const WIDE = 1.05;            // radien på lyset på gulvet
@@ -27,9 +28,37 @@ const PLACES = [
 
 const down = new THREE.Vector3(0, -1, 0), way = new THREE.Vector3(), place = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Quaternion(), flat = new THREE.Quaternion(), matrix = new THREE.Matrix4();
 
-// De samme vaktene som på romskipet, men de kommer bare når alarmen har gått.
+// De samme vaktene som på romskipet, men de kommer bare når alarmen har gått. Annenhver har plasmapistol, og resten har spyd.
 class CopyGuards extends ShipGuards {
-  constructor(quest) { super(quest); this.wait = Infinity; }
+  constructor(quest) { super(quest); this.wait = Infinity; this.turn = 0; }
+
+  send() {
+    const g = this.crew.find((o) => o.state === 'borte');
+    if (!super.send()) return false;
+    (g.gun ??= new GuardGun(g, this.group)).arm(this.turn++ % 2 === 1);
+    return true;
+  }
+
+  move(g, delta) {
+    if (!g.gun?.on) { super.move(g, delta); return; }
+    if (!(g.up && g.gun.shoots(delta * rules().fierce))) super.move(g, delta);
+    if (g.state === 'borte') g.gun.hide(); else g.gun.hold(delta);
+  }
+
+  clear() { super.clear(); for (const g of this.crew) g.gun?.hide(); }
+
+  // Kulene deres. Et treff teller som et stikk.
+  impact(bolt, from) {
+    const g = bolt.who?.guard;
+    if (!g || bolt.back || !g.gun.touches(bolt, from)) return undefined;
+    this.game.spark(bolt.at, 40);
+    const { state } = g;
+    this.stab(g, 'Ouch!\nKeep moving!');
+    if (g.up) g.state = state;
+    return true;
+  }
+
+  dispose() { for (const g of this.crew) g.gun?.dispose(); super.dispose(); }
 
   get rest() { return Infinity; }
 

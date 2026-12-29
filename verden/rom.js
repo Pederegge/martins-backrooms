@@ -1,8 +1,9 @@
 // Forbindelsen til vennene dine: et rom med en kode på seks sifre. Alt går gjennom tjenesten i tjeneste/rom, så ingen ser hvor de andre er på nettet.
 // Rommet er bare på hos familien, se familie.js. Hos alle andre er heller ikke tavla i lobbyen der.
 // Her er ingen tekst fra andre. Det som kommer inn, er tall og valg fra faste lister, og resten kastes. Lyden er for seg, se tale.js.
-import { byPost, parentSays, talksOpen } from './alder.js';
+import { byPost, friendsOpen, parentSays, talksOpen } from './alder.js';
 import { familyOnly } from './familie.js';
+import { pass } from './nett.js';
 import { isName, spell } from './satser.js';
 import { blocked } from './sperret.js';
 
@@ -18,6 +19,8 @@ export const NAMES = [{ name: 'Rocket', colour: '#ff8a5c' }, { name: 'Biscuit', 
 
 const WHY = { 4001: 'The room is full.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Wait a minute.', 4006: 'Press UPDATE GAME.', 4007: 'Something went wrong.', 4008: 'You blocked someone there.', 4009: 'The open lobby is closed.', 4010: 'You need a break from open places.' };
 const OLD = 4006;                           // tjenesten vil ha en nyere utgave
+const RUDE = 4007;                          // det kom noe tjenesten ikke godtar, for eksempel altfor mye på én gang etter at nettet sto stille
+const AGAINS = 3;                           // så mange ganger går vi inn igjen etter det
 const MOVED = 4012;                         // de andre i det åpne rommet ville at du skulle flyttes
 const WAIT = 4011;                          // det er ikke plass til flere rom akkurat nå
 const AGAIN = 12;                           // sekunder før vi spør igjen
@@ -25,6 +28,7 @@ const LOST = 'No contact. Try again.';
 const TRIES = [0.5, 1, 2, 4, 8, 8];         // sekunder mellom forsøkene når nettet ryker
 const PATIENCE = 12;                        // sekunder før et forsøk gis opp
 const PING = 20;
+const OWNS = 5;                             // sekunder mellom hver gang vi prøver å vise at du er eieren
 const SILENT = 45;                          // så lenge kan det være helt stille før forbindelsen regnes som død
 
 // Rommet du var i. Tar du av brillene, eller laster siden seg på nytt, kommer du tilbake dit uten å taste koden.
@@ -66,7 +70,7 @@ export class Room {
   // open er sant på de åpne stedene, place er hvilket, there om du er kommet dit, og number er likt for alle i rommet.
   // squad er koden til rommet laget ditt går tilbake til etterpå.
   constructor() {
-    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, ears: new Map() });
+    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, rude: 0, ears: new Map() });
   }
 
   get inside() { return this.state === 'inne'; }
@@ -91,7 +95,7 @@ export class Room {
     this.squad = '';
     this.leave();
     this.problem = '';
-    this.tries = 0;
+    this.tries = this.rude = 0;
     this.state = 'kobler';
     this.connect(path, false, this.voicing());
   }
@@ -106,8 +110,19 @@ export class Room {
     this.connectOpen();
   }
 
-  // Talen med venner følger de samme reglene for alder som talen med fremmede. Uten den går du inn som før.
-  voicing() { return lobbyOpen() && talksOpen() ? new URLSearchParams({ ord: word, tale: byPost() ? 'f' : '1', nr: stored(NUMBER) }) : ''; }
+  // Talen med venner, i alle rom med kode. Uten den går du inn som før. '1' er at du er gammel nok, eller at familien har sagt ja. 'f' er at tjenesten må sjekke jaet.
+  get speech() { return friendsOpen() ? byPost() ? 'f' : '1' : '0'; }
+  voicing() {
+    this.asked = this.speech;
+    return this.asked === '0' ? '' : new URLSearchParams({ ord: word, tale: this.asked, nr: stored(NUMBER) });
+  }
+
+  // Slår du talen på eller av mens du er i rommet, får tjenesten vite det med en gang.
+  sayVoice() {
+    if (!this.inside || this.open || this.asked === this.speech) return;
+    this.asked = this.speech;
+    this.post({ t: 'tale', tale: this.asked, ord: word, nr: stored(NUMBER) });
+  }
 
   // Er dette en av dine egne? I et rom med kode er alle det. På de åpne stedene er det laget du kom med.
   mate(seat) { return !this.open || this.people.get(seat)?.lag === true; }
@@ -198,10 +213,11 @@ export class Room {
     if (this.waiting) { this.retry = setTimeout(() => this.connectOpen(), AGAIN * 1000); this.stamp++; return; }
     if (code === OLD) this.old = true;
     if (code === MOVED && this.open) { this.empty(); this.state = 'leter'; this.shout('flyttet'); this.connectOpen(); return; }
-    if (WHY[code] || !(this.code || this.open) || this.tries >= TRIES.length) { this.fail(WHY[code] ?? LOST); return; }
+    const again = code === RUDE && this.inside && !this.open && this.rude++ < AGAINS;
+    if ((WHY[code] && !again) || !(this.code || this.open) || this.tries >= TRIES.length) { this.fail(WHY[code] ?? LOST); return; }
     this.empty();
     this.state = 'leter';
-    this.retry = setTimeout(() => (this.open ? this.connectOpen() : this.connect(this.code, true)), TRIES[this.tries++] * 1000);
+    this.retry = setTimeout(() => (this.open ? this.connectOpen() : this.connect(this.code, true, this.voicing())), TRIES[this.tries++] * 1000);
   }
 
   take(data) {
@@ -214,10 +230,10 @@ export class Room {
     switch (m.t) {
       case 'hei': {
         const back = this.state === 'leter';
-        Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', ...this.known(m), talk: m.tale === true, number: Number.isInteger(m.tall) ? m.tall : 0, waiting: false });
+        Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', ...this.known(m), talk: m.tale === true, sure: m.sikker === true, owned: false, askedOwner: 0, number: Number.isInteger(m.tall) ? m.tall : 0, waiting: false });
         if (typeof m.nr === 'string') stored(NUMBER, m.nr);
         if (m.nei) parentSays(false); // forelderen har tatt jaet tilbake
-        for (const p of m.who ?? []) this.people.set(p.seat, { seat: p.seat, me: p.me, ...this.known(p), lag: p.lag === true });
+        for (const p of m.who ?? []) { const owner = p.eier === true; this.people.set(p.seat, { seat: p.seat, me: this.signed(p.me, owner), ...this.known(p), lag: p.lag === true, owner }); }
         if (this.me) this.post({ t: 'jeg', me: this.me });
         this.recall();
         if (!this.open) remember(this.code);
@@ -236,8 +252,15 @@ export class Room {
       case 'meldt': this.shout('meldt', m); break;
       case 'flytt': this.shout('flytt', m); break;
       case 'snakk': if (known) this.shout('snakk', { seat: m.f, on: m.on === true }); return;
+      case 'tale':
+        this.talk = m.on === true;
+        if (isName(m.name)) this.name = spell(m.name);
+        if (typeof m.nr === 'string') stored(NUMBER, m.nr);
+        if (m.nei) parentSays(false);
+        break;
       case 'taus': this.talk = false; parentSays(false); break;
-      case 'jeg': if (known) { this.people.get(m.f).me = m.me; this.shout('jeg', { seat: m.f }); } break;
+      case 'eier': if (known) { const p = this.people.get(m.f); p.owner = m.on === true; p.me = this.signed(p.me, p.owner); } break;
+      case 'jeg': if (known) { const p = this.people.get(m.f); p.me = this.signed(m.me, p.owner); this.shout('jeg', { seat: m.f }); } break;
       case 'p': if (known) this.shout('p', m); return;
       case 'm':
         if (m.k === 'kalt' && known && this.open && this.people.get(m.f).lag && NAMES[m.d]) { this.people.get(m.f).name = NAMES[m.d].name; this.shout('navn', { seat: m.f }); return; }
@@ -249,6 +272,20 @@ export class Room {
 
   // Bare navn fra ordlistene slipper gjennom.
   known({ name, talk }) { return { name: isName(name) ? spell(name) : null, talk: talk === true }; }
+
+  // Skiltet «OWNER» kommer fra tjenesten, som bare gir det til kontoen til eieren. Er ikke det satt opp der ennå, tror vi på vennene i rom med kode.
+  signed(me, owner) { return me && typeof me === 'object' ? { ...me, owner: this.open || this.sure ? owner === true : me.owner === true } : me; }
+
+  // Slår du skiltet på eller av, viser vi tjenesten kontoen din.
+  async sayOwner(on) {
+    if (!this.inside || on === this.owned || Date.now() < this.askedOwner) return;
+    this.askedOwner = Date.now() + OWNS * 1000;
+    const { line } = this;
+    const proof = on ? await pass() : null;
+    if (this.line !== line || !this.inside || (on && !proof)) return;
+    this.owned = on;
+    this.post({ t: 'eier', b: proof });
+  }
 
   // Lyd fra mikrofonen. Se tale.js.
   voice(data) { if (this.line?.readyState === 1 && this.line.bufferedAmount < 20000) this.line.send(data); }

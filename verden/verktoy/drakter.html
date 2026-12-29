@@ -26,7 +26,7 @@ let pynt = null;
 try { pynt = await import('../pynt-paa.js'); } catch (error) { console.log(String(error)); }
 
 // wear er { face, hands, buddy, suit }, turn er hvor mye apen er snudd, og view er [midten i høyden, avstanden, høyden på kameraet].
-window.show = async ({ ape = '', wear = {}, turn = 0.4, view = [0.52, 2.7, 0.75], size = 512, rest = false, back = null, side = 0, thing = null }) => {
+window.show = async ({ ape = '', wear = {}, turn = 0.4, view = [0.52, 2.7, 0.75], size = 512, rest = false, back = null, side = 0, thing = null, hat = null }) => {
   renderer.setSize(size, size);
   renderer.setClearColor(back ?? 0, back === null ? 0 : 1);
   scene.clear();
@@ -45,7 +45,10 @@ window.show = async ({ ape = '', wear = {}, turn = 0.4, view = [0.52, 2.7, 0.75]
     figure.update(0.01, figure.root.position);
     for (let i = 0; i < 60; i++) alive.update(0.02);
     figure.root.updateWorldMatrix(true, true);
-    pynt?.wear({ figure, root: figure.root }, wear, { head: true });
+    if (hat) (await import('../hatter.js')).putHat(figure, figure.root, hat); // en hatt fra veggen
+    const me = { figure, root: figure.root };
+    pynt?.wear(me, wear, { head: true, hatted: Boolean(hat) });
+    if (me.headed) figure.bones.Hode?.scale.setScalar(me.headed);
     figure.update(0.01, figure.root.position);
   }
   camera.position.set(side, view[2], view[1]);
