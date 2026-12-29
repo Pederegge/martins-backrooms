@@ -14,7 +14,7 @@ import { Bounce } from './sprett.js';
 import { Tag } from './sisten.js';
 import { Slings } from './slenge.js';
 import { Bananas } from './villfunn.js';
-import { BANANAS, CAMP, FORT, GLADE, LAGOON, MUSHROOMS, ROPES, lagoonAt } from './villmark.js';
+import { BANANAS, CAMP, FORT, GLADE, LAGOON, MUSHROOMS, ROPES, lagoonAt, STORE } from './villmark.js';
 import { Nightfall } from './villnatt.js';
 import { BigGong } from './storgong.js';
 import { Critters } from './villdyr.js';
@@ -28,6 +28,7 @@ import { Plunge } from './villstup.js';
 import { Rides } from './rutsje.js';
 import { Swingway } from './svingtur.js';
 import { Gathering, Stuff } from './villsanking.js';
+import { ShopGate } from './villbutikk.js';
 import { Plank } from './villskilt.js';
 import { giveBack, isMode, setAside } from './moduser.js';
 import { Treetop } from './topp.js';
@@ -95,12 +96,13 @@ export class Wilderness extends Secret {
     this.race = new Race(this);
     this.plunge = new Plunge(this);
     if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group, bane); // bare i jungelen selv, ikke i modusene som spilles her
+    if (bane.race && !first && ShopGate.open) this.gate = new ShopGate(this.game, this.group, bane);
     if (bane.race && !first) { this.rides = new Rides(this); this.swingway = new Swingway(this); }
     if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this), village: new Village(this), folk: new ForestFolk(this), join: new JoinIn(this) });
     if (bane.race) { buildNooks(this); buildTemple(this); }
     if (first) for (const r of bane.rests.list) if (r.low < Infinity) r.low = -Infinity; // på turen er kameraet andre steder enn hodet ditt, så da hviler ikke skogen
     // Det lille i leiren synes ikke fra landsbyen og tempelet.
-    for (const [m, at = m?.position] of [[this.night.gong, CAMP], [this.night.disc, CAMP], [this.tag.drum, CAMP], [this.style?.root, CAMP], ...(this.fort?.boards ?? []).map((b) => [b, FORT])]) if (m) bane.rests.add(m, at.x, at.z, 32);
+    for (const [m, at = m?.position] of [[this.night.gong, CAMP], [this.night.disc, CAMP], [this.tag.drum, CAMP], [this.style?.root, CAMP], [this.gate?.root, STORE], ...(this.fort?.boards ?? []).map((b) => [b, FORT])]) if (m) bane.rests.add(m, at.x, at.z, 32);
     this.plank = new Plank(this.game, this.top.both);
     if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
   }
@@ -132,7 +134,7 @@ export class Wilderness extends Secret {
     // Ved lagunen er det en egen låt, og den gir seg ikke før du er et godt stykke unna.
     const { x, z } = this.game.head;
     this.ashore = lagoonAt(x, z) < (this.ashore ? 1.9 : 1.45);
-    const song = play || this.race?.on || this.asleep ? null : this.ashore ? 'lagunen' : 'skogen';
+    const song = play || this.race?.on ? null : this.asleep ? 'krone' : this.ashore ? 'lagunen' : 'skogen';
     return { song, tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, race: this.race?.song ?? null, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
   }
 
@@ -284,6 +286,7 @@ export class Wilderness extends Secret {
     this.critters.update(delta);
     this.race.update(delta);
     this.style?.update(delta);
+    this.gate?.update();
     this.steps?.update(delta);
     this.camp?.update(delta);
     this.village?.update(delta);
@@ -321,6 +324,7 @@ export class Wilderness extends Secret {
     this.critters.dispose();
     this.race.dispose();
     this.style?.dispose();
+    this.gate?.dispose();
     this.plunge.leave();
     this.rides?.stop();
     this.plank.dispose();
