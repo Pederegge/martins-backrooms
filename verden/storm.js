@@ -43,6 +43,7 @@ const WHOLE = ARMS + HEAD;         // så mange treff tåler den i alt
 const OPEN = 0.9;                  // så lenge har den varslet før den kan skades
 const DIVE = 4.6;                  // så lenge er den under når den dykker for å komme opp på den andre siden. Det første sekundet krøller den seg
 const BIG = 5.4;                   // så mange ganger større er den ute på havet enn i arenaen. Den er godt over hundre meter høy
+const CLEAR = [0.5, 1];          // så mye av tåka gjelder den, og så mye lyser den selv. Ellers går den i ett med skyene
 const ROCKET = { fast: 60, left: 4 }; // rakettene flyr fortere og lenger her enn ellers, så de når fram
 const AWAY = 128;                   // så langt foran båten er den
 const FACE = 2.6 * BIG;                  // så stort mål er hodet, i meter
@@ -81,6 +82,7 @@ const LINE = [0.14, 0.08];          // så langt må snora ut før det teller so
 function giant(kraken, big) {
   const { root } = kraken;
   root.scale.setScalar(big);
+  kraken.stand(...CLEAR);
   const [at, look, fling] = [0, 0, 0].map(() => new THREE.Vector3());
   const arms = Array.from({ length: ARMS }, () => ({ tip: new THREE.Vector3() }));
   return {
