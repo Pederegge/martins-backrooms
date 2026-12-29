@@ -22,7 +22,10 @@ function cut(style, inside) {
 
 // Stolper, trær og steiner er firkanter her, akkurat store nok til at du ikke går gjennom dem.
 const post = ({ x, z, r, top }) => ({ x, z, turn: 0, wide: r * 1.8, deep: r * 1.8, high: top });
-const slab = ([ax, az, bx, bz, top]) => ({ x: (ax + bx) / 2, z: (az + bz) / 2, turn: Math.atan2(az - bz, bx - ax), wide: Math.hypot(bx - ax, bz - az) + WALL * 0.5, deep: WALL, high: top });
+const slab = ([ax, az, bx, bz, top]) => {
+  const turn = Math.atan2(az - bz, bx - ax); // cos og sin må med, ellers ser botene tvers gjennom muren
+  return { x: (ax + bx) / 2, z: (az + bz) / 2, turn, cos: Math.cos(turn), sin: Math.sin(turn), wide: Math.hypot(bx - ax, bz - az) + WALL * 0.5, deep: WALL, high: top };
+};
 
 // Et helt hus. Veggene på kartet går langs rutene, og huset stikker litt utenfor dem. Muren er FACE tykk utenfor målene.
 const FACE = 0.22;

@@ -93,6 +93,8 @@ export function groundMap(bane, light, lines) {
     const i = j * FINE + k;
     const out = [[0, 0], [0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24]].every(([a, b]) => bane.outdoorsAt(Math.floor((x + a) / CELL), Math.floor((z + b) / CELL)));
     const h = bane.groundAt(x, z);
+    // Under et lavt dekk og på en rampe gror det ikke, ellers stikker stråene opp gjennom plankene.
+    if (bane.lofts?.at(x, z)?.high < h + 0.6 || bane.lofts?.ramped.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL)))) worn[i] = 1;
     n.set(bane.groundAt(x - 0.2, z) - bane.groundAt(x + 0.2, z), 0.4, bane.groundAt(x, z - 0.2) - bane.groundAt(x, z + 0.2)).normalize();
     data.set([h, worn[i], out ? 1 : 0, out ? dusk(n.x, n.y, n.z, light.open(x, h + 0.15, z))[1] : 0], i * 4);
   }
