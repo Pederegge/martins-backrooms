@@ -14,6 +14,7 @@ export const CUPS = {
   mester: [['Championship: get 500 points', (r) => r.score >= 500], ['Championship: get 1000 points', (r) => r.score >= 1000], ['Championship: get 1800 points', (r) => r.score >= 1800]],
   ting: [['Get 60 points', (r) => r.score >= 60], ['Get 100 points', (r) => r.score >= 100], ['Get 150 points', (r) => r.score >= 150]],
   monsteret: [['Catch 5 apes in one game', (r) => r.caught >= 5 || r.night >= 3], ['Catch 8 apes in one game', (r) => r.caught >= 8], ['Catch 8 apes on hard', (r) => r.caught >= 8 && tough(r)]],
+  romning: [['Escape: get to the boat twice in one game', (r) => r.out >= 2], ['Escape: get out twice and free a friend', (r) => r.out >= 2 && r.freed >= 1], ['Escape: get 150 points', (r) => r.score >= 150]],
   uendelig: [['Reach floor 4', (r) => r.floor >= 4], ['Reach floor 7', (r) => r.floor >= 7], ['Reach floor 10', (r) => r.floor >= 10]],
   bossjakt: [['Beat 5 bosses in one run', (r) => r.beaten >= 5], ['Beat 10 bosses in one run', (r) => r.beaten >= 10], ['Beat all 15 bosses', (r) => r.beaten >= 15]],
   ettliv: [['Get home with one life', (r) => r.time > 0]],

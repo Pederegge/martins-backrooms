@@ -30,7 +30,7 @@ const wet = { low: 0.5 };
 export const CHAINS = {
   'martins-kart': [chain(10, 50, [1, 0], 0, { wide: 2.6 }), chain(49, 34, [1, 0], 1, wet), chain(38, 15.4, [1, 0]), chain(43.6, 15.4, [1, 0], 2), chain(49.2, 15.4, [1, 0], 4)],
   // De to siste på romskipet og begge hos kopiene henger over laserne på gulvet, se gulvlaser.js.
-  romskip: [chain(33, 27.4, [0, 1], 0, wet), chain(33, 34.6, [0, 1], 3, wet), chain(34, 46, [0, 1], 1), chain(16, 54, [1, 0], 2)],
+  romskip: [chain(33, 27.4, [0, 1], 0, wet), chain(33, 34.6, [0, 1], 3, wet), chain(34, 46, [0, 1], 1), chain(16, 54, [1, 0], 2), chain(8, 40, [0, 1], 3)],
   kopiene: [chain(52, 31, [0, 1], 0), chain(33, 31, [0, 1], 2)],
 };
 

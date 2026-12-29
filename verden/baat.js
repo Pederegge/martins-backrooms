@@ -73,8 +73,9 @@ function washed(iron) {
   const m = iron.clone();
   m.uniforms = { ...iron.uniforms, ...FOAM, uWash: wash, uHull: hullAt };
   m.fragmentShader = iron.fragmentShader
-    .replace('void main() {', 'uniform sampler2D uFoam; uniform vec2 uWash; uniform mat4 uHull;\nvoid main() {')
+    .replace('void main() {', 'uniform sampler2D uFoam; uniform vec2 uWash; uniform float uRainy; uniform mat4 uHull;\nvoid main() {')
     .replace(/gl_FragColor = vec4\(tone\(throughAir\(c, vP\)\), 1\.0\);/, `
+      c += uSunny * uRainy * (0.5 * pow(max(dot(reflect(-uWay, normalize(vN)), normalize(cameraPosition - vP)), 0.0), 22.0) + 0.03) * smoothstep(0.6, 0.95, normalize(vN).y); // vått jern som blinker mot lyset
       if (uWash.y > 0.0 && normalize(vN).y > 0.2) {
         vec3 l = (uHull * vec4(vP, 1.0)).xyz;
         // Vannet kommer fra baugen (z er -3), siger bakover og ut mot sidene, og stopper ved dashbordet.

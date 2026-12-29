@@ -44,7 +44,7 @@ function cupsOf(key) {
   if (best > tierOf(key)) note(...idsOf(key).slice(0, best));
   return tierOf(key);
 }
-const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', mester: 'Championship', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', frukt: 'Hungry Bo', klatre: 'Kiki Up', loype: 'Vine Dash', loype2: 'Sky Dash' };
+const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', mester: 'Championship', ting: 'Be a thing', monsteret: 'Be the monster', romning: 'Escape', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', frukt: 'Hungry Bo', klatre: 'Kiki Up', loype: 'Vine Dash', loype2: 'Sky Dash' };
 // One life er byttet ut med Sandbox. Den som kom hjem med ett liv, har pokalen sin fortsatt, og ingen andre blir bedt om å ta den.
 const oneLife = () => noted('pokal-ettliv') || topOf('ettliv').some(STEPS.ettliv[0][1]);
 const KEPT = { scarf: ["Bo's scarf", 'Look on the ground in the ruined city.'], flower: ["Kiki's flower", 'She lost it in the yellow rooms.'], glasses: ["Pip's glasses", 'Follow the path by the crooked houses.'], radio: ['The radio', 'Pip uses it on the island.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
