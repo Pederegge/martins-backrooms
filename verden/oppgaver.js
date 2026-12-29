@@ -12,12 +12,13 @@ import { ORDER } from './lett.js';
 import { isMode } from './moduser.js';
 import { LEVELS, levelOf } from './nivaaer.js';
 import { foundAll, leftNow } from './nuggets.js';
+import { METALS, judge, tierOf } from './pokaler.js';
 import * as sums from './samlet.js';
 import { earnedLevel } from './nivaa.js';
 import { EFFORT, EXTRAS, LISTS, MACHINE, dayOf, scoreOf, worth } from './satser.js';
 import { isSecret } from './skjult.js';
 import { uses } from './stil.js';
-import { GOODS, MEDALS, SLOTS, STORY, goodOf, partsIn } from './varer.js';
+import { GOODS, MEDALS, PETSTUFF, SLOTS, STORY, goodOf, partsIn } from './varer.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.poeng${TESTING ? '.test' : ''}`;
@@ -25,6 +26,7 @@ const GIFT = 20;          // det du har når du begynner. Det holder til den bil
 const PLACES = 8;         // steder i historien man kan komme til, se PLACES i lagret.js
 const SAVES = 6;          // sekunder mellom hver gang det du klatrer, skrives ned
 const BOOKED = /^(monster|dyr|del|skatt|minne|venn|utstyr|evne|merke|sted)-(.+)/; // det i samleboka som gir poeng når det er nytt
+const LATELY = 2;         // en runde i en annen modus enn de så mange siste gir litt ekstra
 const CREEP = 0.4;        // saktere enn dette er bare at hodet rører på seg, i meter i sekundet
 
 export const KINDS = Object.keys(LISTS);
@@ -59,6 +61,8 @@ function read() {
     trip: words(s?.trip),         // steder i historien siden sist du kom hjem
     leg: legOf(s?.leg),           // det du har tjent på banen du er på i historien
     bananas: Number.isInteger(s?.bananas) ? s.bananas : null, // gullbananer som er igjen å finne
+    lately: words(s?.lately),     // modusene du spilte sist, den siste først
+    goal: goodOf(s?.goal)?.price && !has(owned, s.goal) ? s.goal : null, // det du har valgt å spare til i butikken
     played: { day: number(s?.played?.day), done: words(s?.played?.done), machine: number(s?.played?.machine) }, // det du har lekt med i dag, se play()
   };
   // Medaljene for pokalene du hadde før de kunne tas på.
@@ -93,7 +97,7 @@ onFresh(() => { mine = null; version++; });
 
 const left = { nugget: leftNow, banan: () => mine.bananas ?? Infinity, sted: () => PLACES - mine.places.length };
 // Det du blir bedt om, må være åpent. Her står det som hører til noe som kan være låst.
-const NEEDS = { treff: 'kokos', bolge: 'gladiator', tv: 'retro', ting: 'ting', boss: 'bossjakt', etasje: 'uendelig', overlevd: 'overlev', sanket: 'jungel', bygd: 'jungel', banan: 'jungel', lop: 'jungel', stup: 'jungel', lek: 'jungel' };
+const NEEDS = { treff: 'kokos', bolge: 'gladiator', tv: 'retro', ting: 'ting', boss: 'bossjakt', etasje: 'uendelig', overlevd: 'overlev', dunk: 'duell', sanket: 'jungel', bygd: 'jungel', banan: 'jungel', lop: 'jungel', stup: 'jungel', lek: 'jungel' };
 const possible = (t) => (BUILDING || !['sanket', 'bygd'].includes(t.on)) && (left[t.on]?.() ?? Infinity) >= t.goal && (!NEEDS[t.on] || isOpen(NEEDS[t.on]));
 
 // Finner neste oppgave i lista. but er den som nettopp var framme.
@@ -128,8 +132,8 @@ export function priceOf(id) {
   const good = goodOf(id);
   return good?.slot === 'pack' ? Math.max(0, good.price - partsIn(id).reduce((n, g) => n + (owns(g.id) ? g.price : 0), 0)) : good?.price;
 }
-// Det du kan spare til, med prisen slik den er nå.
-const wanted = () => GOODS.filter((g) => g.price && g.slot !== 'mark' && !owns(g.id)).map((g) => ({ ...g, price: priceOf(g.id) }));
+// Det du kan spare til, med prisen slik den er nå. Pynten til dyret er bare med når du har et.
+const wanted = () => GOODS.filter((g) => g.price && g.slot !== 'mark' && !owns(g.id) && (!PETSTUFF.includes(g) || GOODS.some((p) => p.pet && owns(p.id)))).map((g) => ({ ...g, price: priceOf(g.id) }));
 export const worn = () => read().worn;
 
 // Oppgaven som er framme i en liste, og hvor langt du er kommet.
@@ -147,13 +151,20 @@ export function swap(kind) {
   changed();
 }
 
+// Hører på alt som tjenes. Kurven du fyller sammen med vennene bruker den, se felleskurv.js.
+let hears = null;
+export const onGain = (f) => { hears = f; };
+
 // Alt som tjenes, går gjennom her. put legger det i regnskapet i samlet.js.
 function gain(n, put, part = 'more') {
   const { leg, points: had } = read();
   count(Math.round(n), part);
+  const short = mine.goal ? priceOf(mine.goal) - mine.points : 0;
   mine.points += Math.round(n);
+  if (short > 0 && short <= Math.round(n)) tell(`You can get the\n${goodOf(mine.goal).name}!`, true);
   if (onLeg) { leg.had ??= had; leg.points += Math.round(n); }
   sums.gain(n, put);
+  hears?.(Math.round(n));
   dirty = true;
   version++;
 }
@@ -223,6 +234,7 @@ export function foe(kind, at = null) {
   note(`monster-${kind.name ?? nameOf(kind)}`);
   const n = harder(worth(kind));
   gain(n, (loot) => { loot.foes[n] = (loot.foes[n] ?? 0) + 1; }, 'foes');
+  did('fiende');
   pops.push({ text: `+${n}`, big: n >= 10, ...(n >= 10 && { sum: mine.points }), at: at && { x: at.x, y: at.y, z: at.z } });
 }
 
@@ -243,24 +255,29 @@ export function play(what, at = null) {
 // Noe nytt står i samleboka. Kommer det flere på en gang, står summen på ett sted. Banene i historien har sine egne poeng, se place().
 onNoted((ids) => {
   let all = 0;
+  const cups = new Set();
   for (const id of ids) {
-    const [, cup] = /^pokal-(.+)/.exec(id) ?? [];
+    const [, cup, step] = /^pokal-([a-z0-9]+)(?:-([23]))?$/.exec(id) ?? [];
     const [, kind, name] = BOOKED.exec(id) ?? [];
-    const what = cup ? 'pokal' : kind && !(kind === 'sted' && ORDER.includes(name)) ? 'bok' : null;
+    const what = cup ? (step === '3' ? 'gull' : 'pokal') : kind && !(kind === 'sted' && ORDER.includes(name)) ? 'bok' : null;
     if (!what) continue;
     extra(what);
     all += EXTRAS[what];
-    if (cup) medal(cup);
+    did('bok');
+    if (cup) cups.add(cup);
   }
+  for (const cup of cups) medal(cup);
   if (all) pops.push({ text: `+${all}`, at: null });
 });
 
-// En ny pokal gir en medalje du kan gå med. Du får den på med en gang.
+// En ny pokal gir en medalje du kan gå med. Du får den på med en gang, og den blir av sølv og gull når pokalen blir det.
 function medal(cup) {
   const good = MEDALS.find((m) => m.cups.includes(cup));
-  if (!good || owns(good.id)) return;
-  give(good, 'pokal');
-  tell(`You won a trophy!\nWear the ${good.name}`, true);
+  const metal = METALS[tierOf(cup) - 1]?.name;
+  if (!good || !metal) return;
+  const fresh = !owns(good.id);
+  if (fresh) give(good, 'pokal'); else changed();
+  tell(fresh ? `${metal} trophy!\nWear the ${good.name}` : `${metal} trophy!\nYour medal is ${metal.toLowerCase()} now`, true);
 }
 
 // Noe er gjort. on er det samme som i oppgavene.
@@ -297,6 +314,15 @@ function allowed(points) {
   return n;
 }
 
+// Er dette en annen modus enn de siste?
+function switched(key) {
+  const { lately } = read();
+  mine.lately = [key, ...lately.filter((k) => k !== key)].slice(0, LATELY);
+  if (!lately.length || lately.includes(key)) return;
+  bonus('skift');
+  did('skift');
+}
+
 // En runde i en modus er slutt. Kalles fra toppliste.js. leads er om den tok ledelsen fra noen. own er når du har stilt om på tid eller liv, og da gjelder ikke dagens utfordring.
 export function round(key, row, leads = false, own = false) {
   const { counts, points } = scoreOf(key, row);
@@ -305,11 +331,13 @@ export function round(key, row, leads = false, own = false) {
   for (const [on, much] of Object.entries(counts)) did(on, much);
   if (leads) did('leder');
   if (n) gain(n, (loot) => loot.rounds.push([key, row]), 'round');
+  if (isMode(key)) switched(key);
+  const cup = own ? 0 : judge(key, row); // har du stilt om på tid eller liv, gjelder ikke pokalene
   if (!own && sums.daily(key, row)) { extra('dagens'); news.push({ big: true, text: `Today's challenge!\n+${EXTRAS.dagens} points` }); }
-  Object.assign(lap, { key, row, rounds: 1 });
+  Object.assign(lap, { key, row, rounds: 1, cup });
   if (visit) { visit.rounds++; visit.row = row; }
   // Spiller du flere runder før kortet kan vises, som foran TV-en, legges de sammen.
-  if (card) { for (const k of Object.keys(lap.parts)) lap.parts[k] += card.parts[k]; Object.assign(lap, { had: card.had, points: lap.points + card.points, rounds: card.rounds + 1 }); }
+  if (card) { for (const k of Object.keys(lap.parts)) lap.parts[k] += card.parts[k]; Object.assign(lap, { had: card.had, points: lap.points + card.points, rounds: card.rounds + 1, cup: Math.max(cup, card.cup ?? 0) }); }
   card = close(lap);
   lap = visit && begin(visit.key);
   changed();
@@ -338,9 +366,19 @@ export function banana(remaining, at = null) {
   changed();
 }
 
-// Det neste du kan spare til: det billigste du ikke har råd til ennå. left er poengene som mangler.
+// Velger hva du sparer til, eller slutter å spare til det.
+export const goal = () => read().goal;
+export function saveFor(id) {
+  read();
+  mine.goal = mine.goal === id || !goodOf(id)?.price || owns(id) ? null : id;
+  changed();
+}
+
+// Det neste du kan spare til: det du har valgt selv, ellers det billigste du ikke har råd til ennå. left er poengene som mangler, og 0 når du har nok.
 export function nextGood() {
   const purse = points();
+  const chosen = goodOf(read().goal);
+  if (chosen) return { id: chosen.id, name: chosen.name, price: priceOf(chosen.id), left: Math.max(0, priceOf(chosen.id) - purse) };
   const good = wanted().filter((g) => g.price > purse).sort((a, b) => a.price - b.price)[0];
   return good ? { id: good.id, name: good.name, price: good.price, left: good.price - purse } : null;
 }
@@ -399,6 +437,7 @@ export function buy(id) {
 // how er hvordan du fikk den: poeng, bok, pokal eller gave. Kan noe en dag kjøpes for penger, skal det ikke telle mot premiene i boka, og da må det være skrevet ned.
 function got(id, how) {
   mine.owned.push(id);
+  if (mine.goal && has(mine.owned, mine.goal)) mine.goal = null;
   mine.how[id] = how;
 }
 
@@ -426,6 +465,12 @@ export function fromChest(id) {
 export function befriend(id) {
   const good = goodOf(id);
   return Boolean(good?.pet) && !owns(id) && give(good, 'venn');
+}
+
+// Noe til dyret som ikke er til salgs, fra et oppdrag. Dyret får det på med en gang. Svarer nei når du har det fra før, eller når det har en pris.
+export function gift(id) {
+  const good = goodOf(id);
+  return PETSTUFF.includes(good) && !good.price && !owns(id) && give(good, 'gave');
 }
 
 // Tar på eller av noe du eier.

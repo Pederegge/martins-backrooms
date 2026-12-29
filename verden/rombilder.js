@@ -1,5 +1,6 @@
-// Bildene i den store butikken, se butikkrom.js. De ligger på ett ark, bilder/butikkrom-3.webp, i denne rekkefølgen. Arket lages av verktoy/rombilder.cjs.
+// Bildene i den store butikken, se butikkrom.js. De ligger på ett ark, bilder/butikkrom-4.webp, i denne rekkefølgen. Arket lages av verktoy/rombilder.cjs.
 import { APES, PALS } from '../monstre/valgt.js';
+import { METALS } from './pokaler.js';
 import { GOODS } from './varer.js';
 
 const GOLD = '#ffc94d';
@@ -17,7 +18,7 @@ export const TILES = [
 let sheet = null;
 // Arket hentes første gang noen spør. ready kalles når det er kommet.
 export function sheetOf(ready) {
-  if (!sheet) { sheet = new Image(); sheet.src = new URL('bilder/butikkrom-3.webp', import.meta.url).href; }
+  if (!sheet) { sheet = new Image(); sheet.src = new URL('bilder/butikkrom-4.webp', import.meta.url).href; }
   if (!sheet.complete) sheet.addEventListener('load', ready, { once: true });
   return sheet;
 }
@@ -41,16 +42,16 @@ export function chest(pen, x, y, r, open) {
   part(GOLD, x - r * 0.17, y - r * 0.2 - lift, r * 0.34, r * 0.42, 4);
 }
 // Medaljen på hylla. Den du ikke har, er grå.
-export function medal(pen, tint, x, y, size, mine) {
+export function medal(pen, tint, x, y, size, mine, metal = METALS[2]) {
   const r = size * 0.24;
   pen.save();
   if (!mine) pen.globalAlpha = 0.45;
   pen.strokeStyle = mine ? tint : '#6b7f8a';
   pen.lineWidth = size * 0.12;
   pen.beginPath(); pen.moveTo(x - size * 0.26, y - size * 0.42); pen.lineTo(x, y + size * 0.08); pen.lineTo(x + size * 0.26, y - size * 0.42); pen.stroke();
-  pen.fillStyle = mine ? GOLD : '#8fa1ab';
+  pen.fillStyle = mine ? metal.tint : '#8fa1ab';
   pen.beginPath(); pen.arc(x, y + size * 0.18, r, 0, 7); pen.fill();
-  pen.fillStyle = mine ? '#fff0b8' : '#c3cdd3';
+  pen.fillStyle = mine ? metal.light : '#c3cdd3';
   pen.beginPath();
   for (let i = 0; i < 10; i++) { const [a, k] = [(i * Math.PI) / 5, (i % 2 ? 0.34 : 0.72) * r]; pen.lineTo(x + k * Math.sin(a), y + size * 0.18 - k * Math.cos(a)); }
   pen.fill();
