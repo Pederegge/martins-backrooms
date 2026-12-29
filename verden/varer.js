@@ -85,6 +85,7 @@ export const GOODS = [
   { id: 'robotdeler', slot: 'build', name: 'Robot building', price: 450, pack: 'robot' },
 ];
 export const SHELF = GOODS.filter((g) => g.price && !g.pack && !['dog', 'pack'].includes(g.slot)); // det som ikke hører til en pakke
+export const TROPHIES = GOODS.filter((g) => g.book || g.level); // bildene deres ligger i bilder/trofeer-1.webp i samme rekkefølge. Kister og medaljer tegnes i butikk.js
 export const PACKS = GOODS.filter((g) => g.slot === 'pack');
 export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'medal', 'dog'];
 export const MEDALS = GOODS.filter((g) => g.slot === 'medal');
