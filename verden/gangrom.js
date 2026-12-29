@@ -41,8 +41,8 @@ const edge = (bane, x, y, side) => bane.edge(side % 2 === 1, x + (side === 1), y
 // Noen rom har mange av den samme tingen på rekke og rad. De står der fire ruter møtes, så midten av rutene er fri.
 const ROWS = { 1: ['nattbord', 'krakk'], 2: ['botte', 'krakk', 'tonne'], 3: ['tonne', 'sement', 'soppel'], 4: ['rusttonne', 'dekk', 'tonne'] };
 
-// share er hvor mange av plassene langs veggene som blir brukt, og arrows hvor mange piler det er mot goal. rows er { x, y, r }, midten av et område med ting på rekke, tall er rutene uten tak, og outer er share for veggene ytterst.
-export function dress(bane, { tall = null, share = 0.3, arrows = 0, goal = null, rows = null, outer = 0, seed = Math.random() * 1000 } = {}) {
+// share er hvor mange av plassene langs veggene som blir brukt, og arrows hvor mange piler det er mot goal. rows er { x, y, r }, midten av et område med ting på rekke, tall er rutene uten tak, og outer er share for veggene ytterst. tower er midten av en åpen hall, som får et tårn av møbler og noe lavt å huke seg bak.
+export function dress(bane, { tall = null, share = 0.3, arrows = 0, goal = null, rows = null, tower = null, outer = 0, seed = Math.random() * 1000 } = {}) {
   const { inside, spots, den } = bane;
   const style = bane.floorAt(den.x, den.y);
   const used = new Set([...bane.things.filter((t) => ['portal', 'start', 'take'].includes(t.type)), ...spots, goal ?? {}, den].map((c) => cellIndex(c.x ?? 0, c.y ?? 0)));
@@ -82,9 +82,21 @@ export function dress(bane, { tall = null, share = 0.3, arrows = 0, goal = null,
       list.push({ name, from, x: x * CELL, y: 0, z: y * CELL, turn: roll(seed + 6) * 6, wide: w * size, deep: d * size, high: h * size, size, top: tops?.[name] ? 'tv' : null, cell: -1, up: 0 });
     }
   }
+  if (tower) list.push(...towers(tower));
   bane.dressed.belongings = list;
   bane.furniture = new Furniture(list.filter((o) => !o.up));
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
+}
+
+// Tårnet står der fire ruter møtes, så midten av rutene er fri for dem som jager. Det nederste er fast, resten er bare til å se på.
+// Rundt det står fire lave koffertstabler og nattbord, høye nok til å skjule en ape som huker seg.
+function towers({ x, y }) {
+  const [cx, cz] = [x * CELL, y * CELL];
+  const put = (name, dx, up, dz, turn, more = {}) => { const [w, d, h, size] = ROOMS[1].pick[name] ?? [0.5, 0.5, 0.5, 0.85]; const s = more.size ?? size; return { name, from: 'stueting', x: cx + dx, y: up, z: cz + dz, turn, wide: w * s, deep: d * s, high: h * s, size: s, top: more.top ?? null, cell: -1, up: up || (more.loose ? 0.001 : 0) }; };
+  const base = put('skap', 0, 0, 0.3, 0.06), back = put('skap', 0.04, 0, -0.3, Math.PI + 0.1);
+  return [base, back,
+    put('kommode', -0.05, base.high, 0.06, 0.5), put('tv', -0.1, base.high + 0.9, 0.05, 0.3), put('sofa', 0.1, base.high + 0.0, -0.35, 2.7, { size: 0.5 }),
+    put('kommode', -2.05, 0, 0.1, 1.3, { size: 0.5, top: 'tv' }), put('kommode', 1.95, 0, -0.1, -1.7, { size: 0.5, top: 'lampe' }), put('sofa', 0.1, 0, 2.0, 0.15, { size: 0.68 }), put('sofa', -0.1, 0, -2.0, Math.PI - 0.12, { size: 0.68 })];
 }
 
 // --- Formene ---

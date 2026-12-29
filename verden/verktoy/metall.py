@@ -2,6 +2,7 @@
 Brukes av skip.py. Alt bygges i samme retninger som i spillet: x til høyre, y opp og z mot deg."""
 import math
 import os
+import random
 
 import bmesh
 import bpy
@@ -26,8 +27,51 @@ PAINT = {
     'red': ('#7c2417', 0, .5, 1), 'orange': ('#a8551c', 0, .5, 1), 'yellow': ('#b98a1e', 0, .5, 1), 'blue': ('#28465e', 0, .5, .8), 'green': ('#3c5a3f', 0, .5, .8),
     'banana': ('#d9a21f', 0, .42, .8), 'leaf': ('#2c5f3a', 0, .45, .8),
     'glass': ('#07090a', 0, .06, 0), 'hole': ('#050505', 0, 1, 0), 'foil': ('#8a6a35', 1, .3, .1),
+    'stealth': ('#2a3038', .3, .46, .55), 'stealth2': ('#373f49', .3, .42, .55), 'stealth3': ('#1b2026', .25, .5, .45), 'seam': ('#08090b', .2, .6, .1), 'gold': ('#d9a21f', 0, .42, .7), 'visor': ('#6a3f0c', 1, .1, 0),
+    'alien': ('#333a40', .7, .4, .6), 'alien2': ('#475058', .7, .36, .6), 'alien3': ('#23292d', .65, .46, .5), 'bone': ('#6b6654', .1, .5, .5),
     'dark': ('#3c4145', 1, .5, .55), 'mid': ('#575d61', 1, .45, .6), 'tile': ('#c3c6c1', 0, .4, .6), 'tile2': ('#a9adaa', 0, .45, .7), 'lamp': ('#dff6ee', 0, .5, 0),
 }
+
+
+def plates(kit, look, shapes, cuts=(), gap=.022, deep=.018, mirror=True, seam='seam', out=(0, 1, 0), looks=None, seed=1, dice=None):
+    """Flate plater med mørke fuger rundt. shapes er lister med hjørner, cuts er plan (punkt, retning) som deler dem opp, og out er omtrent den veien platene vender.
+    Med mirror lages de også på venstre side."""
+    dice = dice or random.Random(seed)
+    for side in (1, -1) if mirror else (1,):
+        flip = lambda p: (p[0] * side, p[1], p[2])
+        part = bmesh.new()
+        for shape in shapes:
+            part.faces.new([part.verts.new(flip(p)) for p in shape])
+        for at, way in cuts:
+            bmesh.ops.bisect_plane(part, geom=part.verts[:] + part.edges[:] + part.faces[:], plane_co=flip(at), plane_no=flip(way), dist=1e-4)
+        part.normal_update()
+        bent = [f for f in part.faces if len(f.verts) > 3 and max(abs((v.co - f.verts[0].co).dot(f.normal)) for v in f.verts) > .06 * f.calc_area() ** .5]
+        bmesh.ops.triangulate(part, faces=bent)
+        part.normal_update()
+        turn = kit.stack[-1]
+        for f in part.faces:
+            if f.calc_area() < 1e-4:
+                continue
+            ring = [turn @ v.co for v in f.verts]
+            n = (turn.to_3x3() @ f.normal).normalized()
+            if n.dot(turn.to_3x3() @ Vector(flip(out))) < 0:
+                ring.reverse()
+                n = -n
+            middle = sum(ring, Vector()) / len(ring)
+
+            def inset(far, lift=0.0):
+                points = []
+                for i, p in enumerate(ring):
+                    a, b = (p - ring[i - 1]).normalized(), (ring[(i + 1) % len(ring)] - p).normalized()
+                    na, nb = n.cross(a), n.cross(b)
+                    points.append(p + (na + nb) * (far / max((na + nb).dot(na), .35)) + n * lift)
+                return [kit.bm.verts.new(p) for p in points]
+            g = min(gap, min((p - middle).length for p in ring) * .18)
+            rows = [inset(0), inset(g * .5), inset(g, deep)]
+            band = lambda low, high: [kit.bm.faces.new([low[i], low[(i + 1) % len(low)], high[(i + 1) % len(low)], high[i]]) for i in range(len(low))]
+            kit._finish(band(rows[0], rows[1]), seam)
+            kit._finish([*band(rows[1], rows[2]), kit.bm.faces.new(rows[2])], dice.choice(looks) if looks else look)
+        part.free()
 
 
 def matrix(at=(0, 0, 0), turn=(0, 0, 0)):

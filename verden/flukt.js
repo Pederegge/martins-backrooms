@@ -163,7 +163,7 @@ export class Finale extends Film {
     const { cockpit } = this;
     if (this.part === 'knapper') cockpit.draw(c.words, { icon: c.name ?? c.kind, done: this.done, of: this.steps.length, colour: '#ff7a5a' });
     else if (this.wait) cockpit.draw(['HIT', 'LAUNCH'], { icon: 'start' });
-    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: this.calm ? ['ALL CLEAR'] : this.chasers?.over || !this.chasers?.sent ? (this.flight.leaving && !this.chasers?.over ? ['ALL', 'QUIET'] : ['SHOOT', 'ROCKS']) : this.chasers.downed ? (this.chasers.luck ? ['COMET', 'HIT IT!'] : ['DIRECT', 'HIT!']) : ['SHOOT', 'IT DOWN!'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
+    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: this.calm ? ['ALL CLEAR'] : this.chasers?.over || !this.chasers?.sent ? (this.flight.leaving && !this.chasers?.over ? ['ALL', 'QUIET'] : ['SHOOT', 'ROCKS']) : this.chasers.downed ? (this.chasers.luck ? ['COMET', 'HIT IT!'] : ['DIRECT', 'HIT!']) : this.chasers.left ? ['CANNONS', `${this.chasers.left} LEFT`] : ['SHOOT', 'THE GLASS!'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
   }
 
   // Et trinn er gjort.
