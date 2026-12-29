@@ -18,14 +18,14 @@ const SIZE = [0.92, 0.72]; // halve bredden og halve lengden
 // Et ekte speil på bakken viser deg bare når du ser rett ned. Dette heller litt mot deg, så du ser deg selv når du ser ned på skrå.
 const LEAN = 0.68;
 const BIGGER = 1.35;       // og det er litt større enn i virkeligheten, så ansiktet synes godt
-const BITES = 3;
+const BITES = 2;
 const PATIENCE = 40;       // sekunder før det går videre uansett
 const [DOWN, CORNER] = [-0.35, [-0.5, -0.72]]; // ser du så langt ned, flytter Mango seg dit: til venstre og ned, i meter
 const STAYS = 5;             // så nær må du være for å se speilbildet etterpå
 const AWAY = 2.7;          // går du din vei, går det også videre
 const [NEAR, OFF] = [0.24, 0.34]; // så nær munnen må hånden for å ta en bit, i meter, og så langt bort før den neste
 const CHEW = 0.9;
-const LEFT = [14, 11, 8, 6]; // hvor mye som er igjen av bananen etter hver bit
+const LEFT = [14, 10, 6]; // hvor mye som er igjen av bananen etter hver bit
 
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);

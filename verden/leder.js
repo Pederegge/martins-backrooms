@@ -215,7 +215,7 @@ export class Leaders {
   meet(delta) {
     const { game, game: { head }, mates, cuddle, puddle } = this;
     const kiki = this.who(KIKI);
-    if (this.sent === undefined && (puddle.bites >= 3 || puddle.done || this.time > MEETS)) {
+    if (this.sent === undefined && (puddle.over || puddle.done || this.time > MEETS)) {
       this.sent = this.time;
       embrace(cuddle, kiki, () => { this.hugged = this.time; });
       kiki.cry('sjimp-glad', 1.2);

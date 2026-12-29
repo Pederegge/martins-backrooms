@@ -213,14 +213,15 @@ export class Soundscape {
   }
 
   // En vei ut til hodetelefonene fra et sted i rommet. reach er hvor nær den må være for å være på sitt høyeste.
-  way(at, reach) {
+  // to er stemmen til en venn: den går utenom, så lydene i rommet kan vike for den.
+  way(at, reach, to = this.master) {
     const panner = this.context.createPanner();
     panner.panningModel = 'HRTF';
     panner.distanceModel = 'inverse';
     panner.refDistance = reach;
     panner.rolloffFactor = 1.1;
     ['X', 'Y', 'Z'].forEach((axis, i) => { panner[`position${axis}`].value = at[i]; });
-    panner.connect(this.master);
+    panner.connect(to);
     panner.connect(this.klang.in);
     return panner;
   }
