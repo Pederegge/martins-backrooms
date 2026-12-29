@@ -1507,6 +1507,7 @@ export class Game {
   }
 
   step(delta) {
+    this.beat = delta; // så lenge siden forrige bilde
     if (!this.trip) this.rise();
     const move = new THREE.Vector2();
     let fast = false;
