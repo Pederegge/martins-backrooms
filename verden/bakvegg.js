@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CELL, LOBBY, SIZE } from './bane.js';
 import { fingerprint } from './gulerom.js';
+import { InView } from './innsyn.js';
 import { sameJson } from './samme.js';
 
 const TALL = 2;      // veggene i kjelleren stikker opp over de gule, så dem ser man fra så mange ruter lenger unna
@@ -17,13 +18,22 @@ const home = new THREE.Vector3();
 
 export async function loadSight(bane) {
   try {
-    const { map, cells, seen } = await sameJson(new URL('./rom/sikt.json', import.meta.url));
+    const [{ map, cells, seen }, near] = await Promise.all(['sikt', 'lobbysikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))));
     if (map !== fingerprint(bane)) return null;
-    const bits = Uint8Array.from(atob(seen), (c) => c.charCodeAt(0));
+    const unpack = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    const bits = unpack(seen);
     const order = new Int16Array(SIZE * SIZE).fill(-1);
     cells.forEach((c, i) => { order[c] = i; });
     const sees = (from, to) => { const i = order[from] * cells.length + order[to]; return !(order[from] >= 0 && order[to] >= 0) || Boolean(bits[i >> 3] & (1 << (i & 7))); };
-    return { sees, inside: (c) => order[c] >= 0, lobby: (c) => bane.floorAt(c % SIZE, Math.floor(c / SIZE)) === LOBBY };
+    // Det samme fra hver halve meter i lobbyen. Det som ikke står der, kan ses.
+    const [fine, places, far] = [near.map === map && unpack(near.seen), ...[near.places, near.cells].map((list) => new Map(list.map((c, i) => [c, i])))];
+    const clear = (x, z, to) => {
+      const [p, o] = [places.get(Math.floor((z / CELL) * near.fine) * SIZE * near.fine + Math.floor((x / CELL) * near.fine)), far.get(to)];
+      if (!fine || p === undefined || o === undefined) return true;
+      const i = p * far.size + o;
+      return Boolean(fine[i >> 3] & (1 << (i & 7)));
+    };
+    return { sees, clear, inside: (c) => order[c] >= 0, lobby: (c) => bane.floorAt(c % SIZE, Math.floor(c / SIZE)) === LOBBY };
   } catch (error) { console.error(error); return null; }
 }
 
@@ -85,6 +95,21 @@ export class BehindWalls {
     return out.size ? [...out] : cells;
   }
 
+  // Kalles rett før bildet tegnes. Bare i lobbyen, for der er det mest å tegne.
+  face(game) {
+    if (this.at < 0 || !this.sight.lobby(this.at)) { this.view?.release(game); return; }
+    this.lens(game).head(game);
+  }
+
+  lens({ scene }) {
+    if (!this.view) {
+      const others = [];
+      scene.traverse((o) => { if (o.isMesh) others.push(o); });
+      this.view = new InView(this.sight, this.fixed, others);
+    }
+    return this.view;
+  }
+
   // layers i stedet for visible, for tingene slår selv visible av og på.
   // waits er det ankomst.js holder på å gjøre klart.
   static show(o, on) { if (!o.userData.waits) o.layers.mask = on ? 1 : 0; }
@@ -131,7 +156,8 @@ export class BehindWalls {
   }
 
   // Alt synes igjen.
-  release() {
+  release(game) {
+    this.view?.release(game);
     if (this.at < 0) return;
     this.at = -1;
     for (const { o } of [...this.fixed, ...this.loose]) BehindWalls.show(o, true);
