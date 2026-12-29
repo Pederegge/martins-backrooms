@@ -660,7 +660,7 @@ export class Village {
     bane.rests.add(this.group, MIDDLE.x, MIDDLE.z, SEEN);
     loadThrong().then((data) => {
       if (this.gone) return;
-      this.throng = new Throng(data, FOLK, this.game.figureLight, { near: 4.5, most: 2, reach: 24, joined: { speck: 9, trifles: 20 } });
+      this.throng = new Throng(data, FOLK, this.game.figureLight, { near: 4.5, most: 2, reach: 24, joined: { speck: 8, trifles: 20 } });
       this.group.add(this.throng.group);
       bane.rests.at = null; // de nye skal hvile når resten gjør det
       for (const s of bane.rests.list) if (s.object === this.group) s.near = !s.near;

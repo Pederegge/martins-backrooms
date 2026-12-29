@@ -59,7 +59,7 @@ function gather(what, body) {
 
 // Husker den første i hver rute, der ruta er to heltall. En vanlig Map tok flere ganger så lang tid.
 const mix = (h, k) => { const a = Math.imul(h ^ k, 0x5bd1e995); return a ^ (a >>> 15); };
-class Cells {
+export class Cells {
   constructor(many) {
     this.wide = 1024;
     while (this.wide < 2 * many) this.wide *= 2;
