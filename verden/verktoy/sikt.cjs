@@ -20,7 +20,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
     await page.goto(`http://localhost:${server.address().port}/`);
     const before = fs.existsSync(`${ROOMS}/sikt.json`) ? JSON.parse(fs.readFileSync(`${ROOMS}/sikt.json`)) : null;
     const out = await page.evaluate(async (before) => {
-      const { loadMap, SIZE, CELL } = await import('/verden/bane.js');
+      const { loadMap, LOBBY, SIZE, CELL } = await import('/verden/bane.js');
       const { fingerprint } = await import('/verden/gulerom.js');
       const bane = await loadMap('martins-kart');
       bane.freeze();
@@ -39,11 +39,34 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
         const near = Math.max(Math.abs(ax - bx), Math.abs(ay - by)) <= CELL;
         if (near || known(cells[i], cells[j]) || spots.some(([a, b]) => spots.some(([c, d]) => !bane.wallsBetween(ax + a, ay + b, bx + c, by + d)))) { set(i, j); set(j, i); pairs++; }
       }
-      let text = '';
-      for (const b of bits) text += String.fromCharCode(b);
-      return { map: fingerprint(bane), cells, seen: btoa(text), share: pairs / (n * (n + 1) / 2) };
+      const packed = (bytes) => { let text = ''; for (const b of bytes) text += String.fromCharCode(b); return btoa(text); };
+      // Lobbyen regnes ut finere: fra hver halve meter der inne til rutene ute i gangene. innsyn.js bruker det.
+      const FINE = 4;
+      const wide = CELL / FINE, inLobby = (c) => bane.floorAt(c % SIZE, Math.floor(c / SIZE)) === LOBBY;
+      const meets = (i, j) => { const k = i * n + j; return Boolean(bits[k >> 3] & (1 << (k & 7))); };
+      const homes = cells.flatMap((c, i) => (inLobby(c) ? [i] : []));
+      const outside = cells.flatMap((c, j) => (!inLobby(c) && homes.some((i) => meets(i, j)) ? [j] : []));
+      const dots = [0.01, 0.2, 0.4, 0.6, 0.8, 0.99].flatMap((a) => [0.01, 0.2, 0.4, 0.6, 0.8, 0.99].map((b) => [a * CELL, b * CELL]));
+      const eyes = [-0.12, 0.06, wide / 2, wide - 0.06, wide + 0.12]; // øynene står litt fra hverandre, så det regnes litt utenfor biten også
+      const free = (x, z, by, bz) => eyes.some((a) => eyes.some((b) => dots.some(([c, d]) => !bane.wallsBetween(x + a, z + b, by + c, bz + d))));
+      const places = homes.flatMap((i) => Array.from({ length: FINE * FINE }, (_, k) => [i, (cells[i] % SIZE) * FINE + k % FINE, Math.floor(cells[i] / SIZE) * FINE + Math.floor(k / FINE)]));
+      const fine = new Uint8Array(Math.ceil(places.length * outside.length / 8));
+      outside.forEach((j, o) => {
+        const [bx, bz] = [(cells[j] % SIZE) * CELL, Math.floor(cells[j] / SIZE) * CELL];
+        for (const i of homes) {
+          if (!meets(i, j)) continue;
+          const mine = places.flatMap(([home, x, z], p) => (home === i ? [[p, free(x * wide, z * wide, bx, bz)]] : []));
+          const byHand = !mine.some(([, on]) => on); // paret er lagt inn for hånd, så det gjelder hele ruta
+          for (const [p, on] of mine) if (on || byHand) { const k = p * outside.length + o; fine[k >> 3] |= 1 << (k & 7); }
+        }
+      });
+      const lobby = { map: fingerprint(bane), fine: FINE, places: places.map(([, x, z]) => z * SIZE * FINE + x), cells: outside.map((j) => cells[j]), seen: packed(fine) };
+      return { map: fingerprint(bane), cells, seen: packed(bits), share: pairs / (n * (n + 1) / 2), lobby };
     }, before);
     console.log(out.cells.length, 'ruter,', Math.round(out.share * 100), 'prosent av parene ser hverandre');
+    console.log(out.lobby.places.length, 'steder i lobbyen ser', out.lobby.cells.length, 'ruter i gangene');
+    fs.writeFileSync(`${ROOMS}/lobbysikt.json`, JSON.stringify(out.lobby));
+    delete out.lobby;
     delete out.share;
     fs.writeFileSync(`${ROOMS}/sikt.json`, JSON.stringify(out));
     if (process.argv.includes('--lyset-gjelder')) for (const name of ['gulerom', 'kjeller']) {
