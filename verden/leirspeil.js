@@ -6,6 +6,7 @@ import { chosenApe } from '../monstre/valgt.js';
 import { Chimp, loadApes } from './ape.js';
 import { FIGURES, choose, chosen } from './figurer.js';
 import { paint } from './formfarge.js';
+import { putWhole, whole } from './helstil.js';
 import { HATS, chooseHat, chosenHat, hatOff, open, putHat, roomPaint, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { owns, putOn, worn } from './oppgaver.js';
@@ -101,7 +102,7 @@ export class CampMirror {
 
   // --- Apen på stubben ---
 
-  get look() { const { face, hands, buddy, suit, medal } = worn(); return { face, hands, buddy, suit, medal, style: styled() }; }
+  get look() { const { face, hands, buddy, suit, medal, hat } = worn(); return { face, hands, buddy, suit, medal, hat, style: styled() }; }
 
   async fetch() {
     const ape = this.ape = chosenApe();
@@ -191,11 +192,11 @@ export class CampMirror {
     if (word === 'SAVE') { this.saving = !this.saving; return; }
     const i = Number(word) - 1;
     if (this.saving) {
-      keepLook(i, Object.fromEntries(ROWS.map((r) => [r.key ?? r.slot, r.now()])));
+      keepLook(i, whole());
       Object.assign(this, { saving: false, party: 1.2 });
       game.say(`Saved as ${word}!`, 2);
     } else if (looks()[i]) {
-      for (const r of ROWS) { const id = looks()[i][r.key ?? r.slot] ?? null; if (r.list().some((one) => one.id === id)) r.set(id, game); }
+      putWhole(game, looks()[i]);
       this.party = 1.2;
     } else game.say('Empty.\nPress SAVE first.', 2.5);
   }

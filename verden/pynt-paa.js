@@ -8,6 +8,7 @@ import { covered } from '../monstre/kjennetegn.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
 import { paint } from './formfarge.js';
 import { eyesOf, fits, seat, skullOf, tuck, untuck } from './hattemaal.js';
+import { roomPaint } from './hatter.js';
 import { CHEST_SHAPES } from './kistehatter.js';
 import { paintOf } from './stil.js';
 import { MEDALS } from './varer.js';
@@ -427,6 +428,17 @@ export function wear(me, what = {}, { head = false, hatted = false, crowned = fa
   }
 }
 
+// Viser bare drakta og det som hører til, uten apen inni. Streken, øynene og kjennetegnene er på apen, så de blir borte.
+export function bareClothes(me, on) {
+  for (const m of me.figure.meshes) {
+    if (m.userData.pynt) continue;
+    const body = m.isSkinnedMesh && m.geometry.attributes._strek && m.material.side !== THREE.BackSide;
+    if (!body) { if (on || m.userData.bare) m.visible = !on; m.userData.bare = on; continue; }
+    if (on) m.material.defines = { ...m.material.defines, BARE_TOYET: '' }; else delete m.material.defines?.BARE_TOYET;
+    m.material.needsUpdate = true;
+  }
+}
+
 export function takeOff(me) {
   for (const { holder, parts } of me.pynt ?? []) {
     holder.removeFromParent();
@@ -463,6 +475,13 @@ export function live(me, delta, steady = false) {
   }
   const breath = 0.02 * Math.sin(b.time * 3.1);
   seat.scale.set(BUDDY * (1 - breath * 0.5), BUDDY * (1 + breath), BUDDY);
+}
+
+// En løs ting med lys og strek, til den store butikken. Formen deles med den på apen, så bare materialet til streken skal ryddes bort.
+export function loose(name) {
+  const mesh = new THREE.Mesh(shape(name, { x: 0.075, y: 0.745, z: 0.2 }), roomPaint());
+  mesh.add(outline(mesh));
+  return mesh;
 }
 
 // En løs modell, til bildene i butikken.

@@ -805,6 +805,9 @@ export class Copies {
     this.edge(b.line, true);
   }
 
+  // Kulene til vaktene, se kampspill.js.
+  impact(bolt, from) { return this.cameras.guards.impact(bolt, from); }
+
   leave() {
     this.gone = true;
     this.taken?.dispose();
