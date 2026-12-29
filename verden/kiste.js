@@ -9,6 +9,7 @@ import { hasNugget, nuggetMesh } from './nuggets.js';
 import { fromChest, owns } from './oppgaver.js';
 import { model } from './pynt-paa.js';
 import { NUGGETS, isBonus, isSecret } from './skjult.js';
+import { block } from './stoffer.js';
 import { pillar } from './strom.js';
 import { grounded } from './underskygge.js';
 import { GOODS } from './varer.js';
@@ -28,15 +29,53 @@ export const prizeOf = (key) => GOODS.find((g) => g.chest === key) ?? null;
 export const emptied = (key) => { const prize = prizeOf(key); return Boolean(prize && owns(prize.id)); };
 const idsOf = (key) => Array.from({ length: NUGGETS[key] }, (_, i) => `${key}-${i}`);
 
-// Som look.prop, men hvert punkt har sin egen farge, så kroppen og lokket tegnes i ett hver.
+// Som look.prop, men hvert punkt har sin egen farge, så kroppen og lokket tegnes i ett hver. Fargen sier også hva det er laget av:
+// det røde er malte planker med årer, sprekker og slitasje, det gule er hamret gull, og steinen i låsen er slipt. aPlank er hvilken planke punktet er på.
 function painted(light) {
   const m = look.prop('#ffffff', { glow: 0.1, light, shine: 0.9, side: THREE.DoubleSide });
-  m.vertexShader = m.vertexShader.replace('varying vec3 vNormal2', 'attribute vec3 color; varying vec3 vTone; varying vec3 vNormal2').replace('vAt = position;', 'vAt = position; vTone = color;');
-  m.fragmentShader = m.fragmentShader.replace('uniform vec3 uColour, uLight;', 'uniform vec3 uLight; varying vec3 vTone;').replaceAll('uColour', 'vTone');
+  m.vertexShader = m.vertexShader.replace('varying vec3 vNormal2', 'attribute vec3 color; attribute float aPlank; varying vec3 vTone; varying float vPlank; varying vec3 vNormal2').replace('vAt = position;', 'vAt = position; vTone = color; vPlank = aPlank;');
+  m.fragmentShader = m.fragmentShader.replace('uniform vec3 uColour, uLight;', 'uniform vec3 uLight; varying vec3 vTone; varying float vPlank;').replace('void main() {', 'void main() {\n vec3 tone_ = vTone;').replaceAll('uColour', 'tone_')
+    .replace('vec3 c = tone_ * worn', `float gold = smoothstep(0.26, 0.34, vTone.g), gem = step(0.45, vTone.r) * step(vTone.g, 0.05), shiny = 0.0;
+        vec3 seen = vec3(0.0);
+        if (gold + gem > 0.5) {
+          // Små bulker etter hammeren, mørkt i gropene, og et rom som speiler seg: lyst over, varmt og mørkt under.
+          vec4 dent = texture2D(uNoise, flat_ * 1.9), tiny = texture2D(uNoise, flat_ * 7.0 + 0.4);
+          vec3 m_ = normalize(n + (dent.gbr - 0.48) * 0.34 * gold + (tiny.gbr - 0.5) * 0.12 * gold);
+          vec3 r = reflect(-view, m_);
+          float up = r.y + 0.22 * r.x;
+          float bright = smoothstep(-0.1, 0.75, up) * (0.72 + 0.28 * sin(up * 9.0)) + 0.55 * smoothstep(-0.35, -0.8, up);
+          seen = mix(vec3(0.16, 0.075, 0.025), vec3(1.45, 1.16, 0.72), bright);
+          tone_ *= gold > 0.5 ? 0.84 + 0.24 * smoothstep(0.3, 0.62, dent.r * 0.7 + tiny.g * 0.3) : 0.5;
+          shiny = gold > 0.5 ? 0.85 : 0.5;
+          spark = pow(max(dot(r, normalize(vec3(0.2, 1.0, 0.1))), 0.0), 40.0) * 0.8;
+        } else if (vTone.r > 0.09) {
+          float board = floor(vPlank), edge = min(fract(vPlank), 1.0 - fract(vPlank));
+          vec2 g = vec2(vAt.x * 0.42 + board * 0.37, vPlank * 0.85 + vAt.z * 0.5 * side.x);
+          if (side.x > 0.6) g = vec2(vAt.z * 0.42 + board * 0.21, vPlank * 0.85);
+          vec4 big = texture2D(uNoise, g), veins = texture2D(uNoise, g * vec2(1.6, 6.5));
+          float vein = 0.6 * veins.r + 0.4 * texture2D(uNoise, g * vec2(3.0, 15.0) + 0.2).g;
+          tone_ *= 0.35 + 1.35 * vein;
+          // Malingen er slitt av ved kantene av plankene og i flekker, og der er treet bart.
+          float chip = smoothstep(0.56, 0.64, big.g * 0.55 + vein * 0.45 + 0.13 * smoothstep(0.16, 0.0, edge));
+          tone_ = mix(tone_, vec3(0.34, 0.17, 0.07) * (0.45 + 1.1 * vein), chip * 0.85);
+          tone_ *= 0.16 + 0.84 * smoothstep(0.015, 0.075, edge); // sprekken mellom to planker
+          n = normalize(n + (vein - 0.5) * 0.25 * vec3(0.0, 1.0, 0.0));
+          spark *= 0.35; rim *= 0.5;
+        } else { spark *= 0.2; rim *= 0.4; }
+        vec3 c = tone_ * worn`)
+    .replace('float pulse =', 'c = mix(c, vTone * seen * uLight * 1.5 * (0.55 + 0.45 * top) + uLight * spark, shiny);\n        float pulse =');
   return m;
 }
 
-const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+// Hvilken planke hvert punkt er på.
+function planked(g, where) {
+  const p = g.attributes.position;
+  g.setAttribute('aPlank', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => where(p.getY(i), p.getZ(i))), 1));
+  return g;
+}
+
+const box = (w, h, d, x, y, z) => block(w, h, d, 0.014).translate(x, y, z); // med skrå kanter som fanger lyset
+const nail = (x, y, z, way) => { const g = new THREE.SphereGeometry(0.021, 8, 4, 0, 2 * Math.PI, 0, Math.PI / 2); if (way === 'z') g.rotateX(Math.PI / 2); else if (way) g.rotateZ(-way * Math.PI / 2); return paint(g.translate(x, y, z), '#ffd873', 0); };
 const ball = (r, x, y, z, n = 14) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7)).translate(x, y, z);
 const [WOOD, RIM, DARK] = [['#8a2f1c', '#a03a22', '#7a2717'], '#ffb524', '#1a0d08'];
 const boards = (x, y, z) => WOOD[Math.abs(Math.floor(y / 0.145) + (z > 0.3 ? 0 : 1)) % 3];
@@ -48,6 +87,9 @@ function body() {
   for (const s of [-1, 1]) for (const k of [-1, 1]) parts.push(paint(box(0.13, TALL - 0.02, 0.13, s * (w - 0.03), TALL / 2 + 0.03, k * (d - 0.03)), RIM, 0), paint(ball(0.095, s * (w - 0.04), 0.06, k * (d - 0.04)), RIM, 0));
   for (const y of [0.12, TALL - 0.03]) for (const k of [-1, 1]) parts.push(paint(box(WIDE + 0.03, 0.085, 0.05, 0, y, k * (d + 0.005)), RIM, 0), paint(box(0.05, 0.085, DEEP + 0.03, k * (w + 0.005), y, 0), RIM, 0));
   for (const s of [-1, 1]) parts.push(paint(new THREE.TorusGeometry(0.13, 0.026, 8, 20, Math.PI).rotateZ(Math.PI).rotateY(Math.PI / 2).translate(s * (w + 0.05), 0.5, 0), RIM, 0));
+  // Naglene i beslagene.
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) parts.push(nail(s * (w - 0.03), 0.2 + i * 0.145, d + 0.035, 'z'), nail(s * (w + 0.035), 0.2 + i * 0.145, d - 0.03, s), nail(s * (w + 0.035), 0.2 + i * 0.145, -d + 0.03, s));
+  for (const y of [0.12, TALL - 0.03]) for (let i = 0; i < 6; i++) { parts.push(nail((i - 2.5) * 0.25, y, d + 0.03, 'z')); if (i < 3) for (const s of [-1, 1]) parts.push(nail(s * (w + 0.03), y, (i - 1) * 0.25, s)); }
   // Platen foran med de fem hullene.
   parts.push(paint(box(5 * HOLE + 0.06, 0.36, 0.05, 0, 0.42, d + 0.012), '#3d150c', 0));
   for (let i = 0; i < 5; i++) {
@@ -60,7 +102,7 @@ function body() {
     const [a, r] = [i * 2.4, 0.9 * Math.sqrt((i + 0.5) / 26)];
     parts.push(paint(new THREE.CylinderGeometry(0.062, 0.062, 0.016, 12).rotateX(0.5 * Math.sin(i * 3)).rotateZ(0.5 * Math.cos(i * 5)).translate(Math.cos(a) * r * (w - 0.2), TALL + 0.14 * Math.sqrt(1 - r * r), Math.sin(a) * r * (d - 0.18)), i % 3 ? '#ffd65c' : '#ff9d1c', 0));
   }
-  return mergeGeometries(parts);
+  return planked(mergeGeometries(parts), (y) => (y + 0.001) / ((TALL - 0.08) / 5)); // fem planker i høyden
 }
 
 // Lokket er en halv tønne. Hengslene er bak, og der er null.
@@ -70,8 +112,12 @@ function lid() {
   const parts = [paint(half(r, WIDE - 0.02, 0), (x, y, z) => WOOD[Math.floor((Math.atan2(y, z - r) / Math.PI) * 7 + 7) % 3], 0.1)];
   for (const x of [-WIDE / 2 + 0.06, -0.36, 0.36, WIDE / 2 - 0.06]) parts.push(paint(half(r + 0.028, 0.11, x), RIM, 0));
   parts.push(paint(box(WIDE + 0.03, 0.08, 0.05, 0, 0.03, 2 * r + 0.012), RIM, 0));
-  parts.push(paint(box(0.26, 0.24, 0.06, 0, 0.05, 2 * r + 0.03), '#ffd873', 0), paint(ball(0.05, 0, 0.05, 2 * r + 0.055), '#c8162c', 0)); // låsen, med en rød stein
-  return mergeGeometries(parts);
+  parts.push(paint(box(0.26, 0.24, 0.06, 0, 0.05, 2 * r + 0.03), '#ffd873', 0), paint(ball(0.05, 0, 0.05, 2 * r + 0.055, 12), '#c8162c', 0), paint(new THREE.TorusGeometry(0.056, 0.013, 6, 20).translate(0, 0.05, 2 * r + 0.062), RIM, 0)); // låsen, med en rød stein
+  for (const x of [-WIDE / 2 + 0.06, -0.36, 0.36, WIDE / 2 - 0.06]) for (let i = 1; i < 7; i++) { // nagler over hvert bånd
+    const a = (i / 7) * Math.PI;
+    parts.push(paint(new THREE.SphereGeometry(0.021, 8, 4, 0, 2 * Math.PI, 0, Math.PI / 2).rotateX(a - Math.PI / 2).translate(x, Math.sin(a) * (r + 0.026) * 0.86, r - Math.cos(a) * (r + 0.026) * -1), '#ffd873', 0));
+  }
+  return planked(mergeGeometries(parts), (y, z) => (Math.atan2(y, z - r) / Math.PI) * 7 + 7);
 }
 
 let shapes = null;
