@@ -22,14 +22,17 @@ function cut(style, inside) {
 
 // Stolper, trær og steiner er firkanter her, akkurat store nok til at du ikke går gjennom dem.
 const post = ({ x, z, r, top }) => ({ x, z, turn: 0, wide: r * 1.8, deep: r * 1.8, high: top });
-const slab = ([ax, az, bx, bz, top]) => ({ x: (ax + bx) / 2, z: (az + bz) / 2, turn: Math.atan2(az - bz, bx - ax), wide: Math.hypot(bx - ax, bz - az) + WALL * 0.5, deep: WALL, high: top });
+const slab = ([ax, az, bx, bz, top]) => {
+  const turn = Math.atan2(az - bz, bx - ax); // cos og sin må med, ellers ser botene tvers gjennom muren
+  return { x: (ax + bx) / 2, z: (az + bz) / 2, turn, cos: Math.cos(turn), sin: Math.sin(turn), wide: Math.hypot(bx - ax, bz - az) + WALL * 0.5, deep: WALL, high: top };
+};
 
 // Et helt hus. Veggene på kartet går langs rutene, og huset stikker litt utenfor dem. Muren er FACE tykk utenfor målene.
 const FACE = 0.22;
 const house = ({ x0, x1, z0, z1, high }) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, turn: 0, wide: x1 - x0 + 2 * FACE, deep: z1 - z0 + 2 * FACE, high });
 
 // Portalen hjem, og den videre i Sandbox, der banen ikke har noen fra før.
-function portal(bane, group) {
+export function portal(bane, group) {
   const set = { portal: opening({ to: bane.things.filter((o) => o.type === 'portal').map((o) => o.to) }), rays: rays(), specks: specks(), pool: pool() };
   for (const t of bane.things.filter((o) => o.type === 'portal')) {
     const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
@@ -99,16 +102,20 @@ async function city() {
   };
 }
 
+// Avsagde stammer i den åpne delen av jungelen: x, z, tykkelse og høyde i meter. Høye nok til at en ape er helt skjult.
+const STUBS = [[24.9, 40.9, 0.85, 1.45], [32.8, 40.4, 0.75, 1.6], [28.9, 44.6, 0.95, 1.4], [33.2, 47.4, 0.8, 1.5], [36.9, 39, 0.8, 1.35], [28.6, 51.2, 0.85, 1.55], [35, 53, 0.75, 1.4], [24.8, 34.9, 0.7, 1.6], [31.4, 24.9, 0.8, 1.45]].map(([x, z, r, high]) => ({ x, z, r, high }));
+
 async function jungle({ range }) {
   const { Jungle, jungleMap, loadJungle, restJungle, rootsIn } = await import('./jungel.js');
   const all = jungleMap({ range });
   const { earthAt } = all;
+  all.stubs = range ? [] : STUBS;
   const { place } = await import('./ruinby.js');
   const day = { at: (x, y, z, nx, ny) => new Float32Array(10).map((_, i) => (i < 3 ? [0.05, 0.08, 0.1][i] + [0.5, 0.42, 0.26][i] * (0.55 + 0.45 * ny) : 0)) };
   return {
     all: cut(GRASS, (x, z) => all.floorAt(Math.floor(x / CELL), Math.floor(z / CELL)) > 0), earth: (x, z) => Math.max(0, earthAt(x, z)), air: 'dag', mood: 'by', walls: [],
     // Stokken over stien er lav, og resten er stammer.
-    posts: [...all.trunks.map((t) => post({ ...t, top: t.top + (t.log ? earthAt(t.x, t.z) : 0) })), ...rootsIn(all)],
+    posts: [...all.trunks.map((t) => post({ ...t, top: t.top + (t.log ? earthAt(t.x, t.z) : 0) })), ...rootsIn(all), ...all.stubs.map((t) => post({ ...t, top: earthAt(t.x, t.z) + t.high }))],
     async build(renderer, bane) {
       await Promise.all([loadJungle(renderer), picture('sand', { renderer })]);
       const jungle = new Jungle(all);
@@ -124,4 +131,4 @@ async function jungle({ range }) {
   };
 }
 
-export const LANDS = { oya: island, ruinbyen: city, jungelen: jungle };
+export const LANDS = { oya: island, ruinbyen: city, jungelen: jungle, romning: async () => (await import('./romningsoy.js')).island() };

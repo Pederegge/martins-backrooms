@@ -35,7 +35,7 @@ export function moveIn(bane) {
     if (h.type !== 'hus' || bane.outdoorsAt(h.x, h.y)) continue;
     const [x0, z0, w, d] = [h.x, h.y, h.w, h.h].map((v) => v * CELL);
     const low = bane.groundAt(x0 + w / 2, z0 + d / 2);
-    for (const line of HOMES[`${h.x},${h.y}`]?.split(', ') ?? []) {
+    for (const line of (bane.homes ?? HOMES)[`${h.x},${h.y}`]?.split(', ') ?? []) {
       const [spot, what] = line.split(' ');
       const [name, top] = what.split('+');
       const [wide, deep, high, size] = SIZES[name].map((v, i, all) => (i < 3 ? v * all[3] : v));
