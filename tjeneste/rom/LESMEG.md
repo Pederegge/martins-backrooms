@@ -51,6 +51,19 @@ Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sag
 - Demp, blokker og meld fra i pausemenyen, under PLAYERS. Den nærmeste står øverst. Tavla i lobbyen virker også.
 - Hør lyden fra dem som er meldt: sett hemmeligheten `KONTROLL` til et langt, tilfeldig ord, og bruk `hor.mjs`. Uten `KONTROLL` kommer ingen til lyden.
 
+### Åpent uten tale mellom fremmede
+
+Dette er den raskeste veien til åpne steder. De som kom fra det samme rommet med kode, hører hverandre overalt, og ingen andre hører noe. Da trengs verken foreldresjekken eller opptakene. Aldersspørsmålet kommer bare når noen slår på tale med vennene sine.
+
+- Spillet: `FOR_ALL = true` og `STRANGERS_TALK = false` i `verden/rom.js`. Tjenesten: `TALE_APEN` slettes FØR `AAPEN` settes til `alle`. Står `TALE_APEN` igjen, er talen med fremmede på for alle over 13.
+- Vennene kjennes igjen på koden de kom fra (`flokk`). Den går bare til tjenesten. Blir man på lag med en fremmed, gir det ikke tale.
+- Det bare venner hører, tas det aldri vare på, heller ikke når noen melder fra.
+- Prøvd lokalt i `prov.mjs` og med tre spillere (`venner/aapning.cjs`).
+
+### Full lobby uten 24 spillere
+
+`ORD=<ordet> node fyll.mjs lobby 23` fyller rommet med aper som går i ring rundt den første ekte spilleren, også mot den ekte tjenesten. Slik prøves en full lobby i brillene uten å åpne for noen. Den slutter av seg selv etter ti minutter.
+
 ### Foreldresjekken
 
 Koden er i `forelder.js` her og i `verden/forelder.js`. **Av så lenge en av de fire hemmelighetene mangler.** Prøvd mot en etterligning i `prov.mjs`, ikke mot Kids Web Services selv.
@@ -68,7 +81,9 @@ Koden er i `forelder.js` her og i `verden/forelder.js`. **Av så lenge en av de 
 
 ### Taket på kostnaden
 
-Rommene koster mest, også når det er få i dem. Fordeleren teller timene de er åpne. 4600 timer i måneden er rundt 500 kroner med åtte som rører seg og snakker. Et rom med 24 teller som 1,73 timer, og et med én som 0,68 (`tak.js`), så taket er det samme uansett hvor fulle rommene er (regnet ut 29.12.2026 fra prisene under, ikke målt). Når 80 prosent er brukt, er det høyst 12 åpne rom på likt, og over taket høyst 3. Da står det WAITING FOR A PLACE på tavla, og spillet prøver igjen hvert tolvte sekund. Praten slås ikke av. Taket er altså mykt: tre rom med 24 i, døgnet rundt, teller som rundt 3800 timer i måneden, så det kan i verste fall bli opp mot det dobbelte. Rommene med kode er ikke med i tellingen.
+Rommene koster mest, også når det er få i dem. Fordeleren teller timene de er åpne. 4600 timer i måneden er rundt 500 kroner med åtte som rører seg og snakker. Et rom med 24 teller som 1,73 timer, og et med én som 0,68 (`tak.js`), så taket er det samme uansett hvor fulle rommene er (regnet ut 29.12.2026 fra prisene under, ikke målt). Når 80 prosent er brukt, er det høyst 12 åpne rom på likt, og over taket høyst 3. Da står det WAITING FOR A PLACE på tavla, og spillet prøver igjen hvert tolvte sekund. Praten slås ikke av. Taket er altså mykt: tre rom med 24 i, døgnet rundt, teller som rundt 3800 timer i måneden, så det kan i verste fall bli opp mot det dobbelte. Rommene med kode telles med, men stoppes aldri: er de mange, blir det færre åpne rom. Fordeleren får et merke for rommet og hvor mange som er der, ikke koden eller hvem.
+
+Så lenge kontoen er på gratisutgaven, koster ingenting, men døgnet er lite: 28 timer med åpne rom, eller 55 timer der noen rører seg hele tiden. En full lobby bruker det opp på litt over to timer, og da stopper også rommene med kode til kl. 01 norsk vintertid. Derfor står `PLAN = "gratis"` i wrangler.toml. Da slipper ingen nye inn på de åpne stedene når 60 prosent er brukt (`dayShare` i `tak.js`). De som er inne, blir der. På Workers Paid tas linja bort. Cloudflare har også en egen bremse for Durable Objects som settes i oversikten deres. Den stopper nye rom, men er ikke et helt tak på regningen, for åpne forbindelser går videre: https://developers.cloudflare.com/durable-objects/platform/spend-management/
 
 ### Hva som lagres
 - Har en forelder sagt ja: merket til brillene, tidspunktet, og nøkkelen i lenken som tar det tilbake. Ikke e-post eller navn. Det slettes når det tas tilbake, og ellers etter 12 måneder. Da må forelderen svare på nytt. Personvernsiden lover det.
@@ -93,7 +108,7 @@ Gjenstår: prøving av e-posten, og prøving på den ekte tjenesten og i ekte br
 
 Lyden går gjennom det samme rommet som alt annet, i pakker på 60 millisekunder (Opus, 24 kbit i sekundet). Ingen kobler seg til hverandre, så IP-adressene er skjult også her. Pakkene sendes rett videre og lagres aldri, verken her eller i brillene.
 
-Laget hører hverandre hele tiden: alle i et rom med kode, uansett avstand og modus, og de du kom sammen med på de åpne stedene. Talen er på i alle rom med kode, uten testord og konto, så lenge `TALE_VENNER` i wrangler.toml er `alle`. Er den tom, er det bare de med ordet til de åpne stedene som kan snakke med vennene sine. På de åpne stedene gjelder fortsatt `AAPEN` og `TALE_APEN`. Nummeret til brillene følger med inn i rommet, så de andre kan dempe, blokkere og melde fra. I rom med kode tas det aldri vare på noe av lyden, heller ikke når noen melder fra. Rommene med kode telles ikke med i taket på kostnaden. Det må de før spillet åpnes for alle.
+Laget hører hverandre hele tiden: alle i et rom med kode, uansett avstand og modus, og de du kom sammen med på de åpne stedene. Talen er på i alle rom med kode, uten testord og konto, så lenge `TALE_VENNER` i wrangler.toml er `alle`. Er den tom, er det bare de med ordet til de åpne stedene som kan snakke med vennene sine. På de åpne stedene gjelder fortsatt `AAPEN` og `TALE_APEN`. Nummeret til brillene følger med inn i rommet, så de andre kan dempe, blokkere og melde fra. I rom med kode tas det aldri vare på noe av lyden, heller ikke når noen melder fra.
 
 - Talen slås på på forsiden, i startmenyen under PLAY WITH FRIENDS, eller i pausemenyen under PLAYERS. Den kan slås av og på mens man er i rommet (meldingen `tale`).
 - Spillet spør om fødselsåret første gang og lagrer bare om du er over 13. Er du yngre, må en voksen si ja. Familien svarer på et gangestykke. Hos alle andre går det gjennom Foreldresjekken, og til den virker, er talen av for dem.

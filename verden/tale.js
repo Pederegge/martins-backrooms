@@ -3,7 +3,7 @@
 // På de åpne stedene har tjenesten det siste minuttet i minnet, og lagrer det bare når noen melder fra.
 // Mikrofonen er bare i bruk når det er noen i rommet som kan høre den. De uten tale hører apelyder når de andre prater, og lager sine egne med hånden foran munnen.
 import * as THREE from 'three';
-import { friendsOpen, talksOpen } from './alder.js';
+import { friendsOpen } from './alder.js';
 import * as nett from './nett.js';
 import { block, blocked } from './sperret.js';
 import { between, pick } from './smaatt.js';
@@ -324,7 +324,7 @@ export class Voice {
 
   // --- Hvert bilde ---
 
-  get wanted() { return this.able && this.on && this.heard && voiceWorks() && (this.room.open ? talksOpen() : friendsOpen()) && Boolean(this.together.game.running || this.together.game.travelling); }
+  get wanted() { return this.able && this.on && this.heard && voiceWorks() && friendsOpen() && Boolean(this.together.game.running || this.together.game.travelling); }
 
   update(delta) {
     const { together, room } = this;
