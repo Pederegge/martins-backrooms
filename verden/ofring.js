@@ -424,7 +424,7 @@ export class Offering {
     else if (scared) pose = { look: head, mood: 'horror', hands: { L: kiki.spot(0.42, 0.95, 0.1), R: kiki.spot(-0.42, 0.95, 0.1) } };
     else if (watching) pose = { look: head, mood: 'happy', hands: { L: kiki.spot(0.42, 0.85, 0.1), R: kiki.spot(-0.38, 1.1 + 0.12 * Math.sin(t * 11), 0.42) } };
     else pose = { look: kiki.spot(0.05, 0, 0.5), mood: 'busy', nod: null, hands: { L: kiki.spot(0.12, 0.1, 0.34 + 0.12 * Math.sin(t * 13)), R: kiki.spot(-0.1, 0.1, 0.34 + 0.12 * Math.sin(t * 13)) } };
-    kiki.update(delta, head, pose);
+    kiki.update(delta, head, this.acting?.(kiki) ?? pose); // i en film bestemmer den hva hun gjør
     if (this.phase === 'redd') return;
     if (this.act === 'fil') { this.scrape = (this.scrape ?? 1) - delta; if (this.scrape < 0) { this.scrape = 0.5 + 0.9 * Math.random(); this.noise('knirk', p, { level: 0.5, rate: 2.2, reach: 7 }); } }
     if (!this.mark && this.acted > (this.act === 'fil' ? 6 : 2.6)) {

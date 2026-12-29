@@ -28,6 +28,9 @@ const CALLED = 9;           // i arenaen vet du hva du skal ta, men ikke hvor de
 const ABOARD = 3;           // på romskipet haster det, og der flyr den foran nesten hele tiden
 const LOOKS = { havet: 50, oya: 50, kopiene: 50, ruinbyen: 60 }; // her skal du få lete selv først, så lenge
 const [KNOWN, KNOWN_HARD, GLANCE] = [120, 60, 10]; // har du klart banen før, må du stå fast så lenge, eller så lenge når du har mistet flere liv, og da viser den vei så kort
+const LABYRINTH = 60;       // i gangene ser alt likt ut, så der hjelper den før det også når du har klart banen før
+const [SETS, STROLLS, FETCHES] = [0.12, 110, 3]; // ved husene får du lete til sola har begynt å gå ned, eller så lenge der den aldri går ned. Først leder den deg til brillene, etter så mange sekunder
+const AFTER_ONE = 40;       // har du funnet én del i ruinbyen, har du sett deg om, og da får du hjelp til den neste litt før
 const [LOST, LOOKED, RESTED] = [7, 2.5, 25]; // står du stille så lenge og ser deg rundt så mye, i radianer, leter du. Så lenge til den ser etter det igjen
 const THINKS = ['oya', 'kopiene']; // her står du stille fordi du gjemmer deg eller tenker
 const [AWAY, CALLS] = [4, 14];     // så lenge har du sett en annen vei før Mango roper på deg, og så ofte
@@ -67,7 +70,7 @@ export const sparks = () => new THREE.ShaderMaterial({
 
 export class Help {
   constructor(quest) {
-    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, known: cleared(quest.bane.key) && !NEWEACH.includes(quest.bane.key) && !isBonus(quest.bane.key), left: 0, led: 0, flow: 0, hinted: false, lead: null });
+    Object.assign(this, { quest, game: quest.game, bane: quest.bane, on: false, time: 0, goal: null, path: [], clock: 0, beams: new Map(), still: 0, asks: 0, strolled: 0, known: cleared(quest.bane.key) && !NEWEACH.includes(quest.bane.key) && !isBonus(quest.bane.key), left: 0, led: 0, flow: 0, hinted: false, lead: null });
   }
 
   // Hvor tydelig hjelpen er nå, fra 0 til 1.
@@ -78,6 +81,19 @@ export class Help {
 
   // Dit du skal gå nå, mens lysene er framme. Mango ser den veien.
   get ahead() { return this.goal && this.much > 0.1 ? this.path[0] ?? this.goal : null; }
+
+  // Brillene til Pip ligger på stien, og er det første du skal ha ved husene. Går du inn i et hus i stedet, slipper du å bli ledet tilbake.
+  get fetch() {
+    const { quest } = this;
+    if (!quest.clues || quest.core || quest.visit || quest.visited?.size) return null;
+    return quest.traces?.traces.find((t) => t.kind === 'glasses' && !t.kept) ?? null;
+  }
+
+  // Ved husene er det du som skal finne ut hvilket hus det er. Mango viser det ikke før sola går ned.
+  get early() {
+    const { quest, game } = this;
+    return Boolean(quest.clues) && !quest.core && !this.fetch && (game.world?.low ?? 0) < SETS && this.strolled < STROLLS;
+  }
 
   // Du skal videre nå, og veien er ny. Mango flyr foran med en gang.
   show() { if (!this.known) this.still = Infinity; }
@@ -111,6 +127,7 @@ export class Help {
       return left.length ? left.map((i) => i.home) : [quest.table.position.clone().setY(0.9)];
     }
     if (clues) {
+      if (this.fetch) return [this.fetch.mesh.position];
       if (quest.core) return gates();
       const core = quest.items.find((i) => i.kind === 'kjerne' && !i.taken);
       return [core ? core.home : quest.middle(clues.house, 0.7)];
@@ -143,9 +160,11 @@ export class Help {
   nudge(delta) {
     const { quest, game } = this;
     const { goals } = this;
-    const found = `${goals.length},${quest.visited?.size}`;
+    const { fetch } = this;
+    if (quest.clues && !game.trip && !quest.finale) this.strolled += delta;
+    const found = `${goals.length},${quest.visited?.size},${Boolean(fetch)}`;
     if (found !== this.found) Object.assign(this, { found, still: this.still === Infinity ? Infinity : 0, left: Math.min(this.left, 1) });
-    const { gasping } = this;
+    const { gasping, early } = this;
     const flees = Boolean(quest.chapter?.refuge);
     if (this.flees && !flees) Object.assign(this, { left: 0, still: this.rested }); // du er under taket
     if (flees && !this.flees) this.rested = this.still;
@@ -158,22 +177,25 @@ export class Help {
     if (hunted && guides && !this.known && !this.left && goals.length && !quest.seized?.leads) this.still = Infinity;
     if (gasping && !this.left) this.still = Infinity;
     if (quest.dive?.ready && !this.woke) { this.woke = true; this.still = Infinity; } // porten er åpen, og du skal dit
-    const lost = this.lost(delta) && !this.left && goals.length > 0 && (this.known || this.still >= (LOOKS[quest.bane.key] ?? 0)); // der du skal lete selv først, hjelper det ikke å stå stille
+    const lost = this.lost(delta) && !this.left && goals.length > 0 && !early && (this.known || this.still >= (LOOKS[quest.bane.key] ?? 0)); // der du skal lete selv først, hjelper det ikke å stå stille
     if (lost) this.still = Infinity;
     const urgent = Boolean(quest.dive && quest.unlocked);
     const always = urgent || (quest.needs && !this.known) ? ABOARD : 0; // her er Mango nesten aldri borte
-    const waits = always || (this.known ? (game.mate?.struggling ? KNOWN_HARD : KNOWN) : (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? Math.max(HARD, (LOOKS[quest.bane.key] ?? 0) * (game.mate?.struggling ? 0.4 : 1)) : LOOKS[quest.bane.key] ?? STUCK));
+    const sooner = fetch ? FETCHES : quest.clues ? STUCK : quest.table && wasHome() ? (game.mate?.struggling ? HARD : LABYRINTH) : quest.chapter?.power?.found ? AFTER_ONE : 0;
+    const waits = always || sooner || (this.known ? (game.mate?.struggling ? KNOWN_HARD : KNOWN) : (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? Math.max(HARD, (LOOKS[quest.bane.key] ?? 0) * (game.mate?.struggling ? 0.4 : 1)) : LOOKS[quest.bane.key] ?? STUCK));
     if (quest.lives < this.lives && !this.known) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
     this.lives = quest.lives;
     if ((quest.way && !quest.way.done) || quest.chapter?.arrival || quest.seized?.leads || quest.gates?.open) Object.assign(this, { still: 0, left: Math.min(this.left, 0.5) }); // du er ikke kommet ut av lobbyen ennå, ser på lastebilen, eller velger ved en portal
-    else if (goals.length && !scared && !game.asleep) this.still += delta;
+    else if (goals.length && (!scared || NEWEACH.includes(quest.bane.key)) && !game.asleep) this.still += delta;
+    if (early) { Object.assign(this, { still: 0, left: Math.min(this.left, 0.5), waited: true }); if (!this.left) { this.lead = null; return; } }
+    else if (this.waited) Object.assign(this, { still: quest.core ? STUCK - 10 : Infinity, waited: false }); // sola går ned, eller du har funnet kjernen
     if (!this.left) {
       this.lead = null;
-      if (this.still < waits || scared || (game.note.visible && !gasping && !fled && !flees && !always)) return; // haster det, viser den vei også mens den forteller
+      if (this.still < waits || scared || (game.note.visible && !gasping && !fled && !flees && !always && !fetch)) return; // haster det, viser den vei også mens den forteller
       this.choose(goals);
       this.still = this.known || always ? 0 : waits - Math.min(AGAIN, waits + SHOWN);
       if (!this.goal || this.goal.distanceTo(game.head) < (flees ? 0.5 : FOUND + 1)) return; // du står ved det allerede
-      Object.assign(this, { left: this.known && !lost && !urgent ? GLANCE : SHOWN, led: 0, off: 0, near: Infinity, hinted: true });
+      Object.assign(this, { left: this.known && !lost && !urgent && !sooner ? GLANCE : SHOWN, led: 0, off: 0, near: Infinity, hinted: this.hinted || !fetch });
       const tip = quest.chapter?.adviceFor?.(this.goal); // i bonusverdenene sier den hva du skal gjøre der
       if (tip) game.say(tip, 4); else if (flees) game.mate?.chirp(); else if ((this.asks++ && !lost) || game.note.visible) game.mate?.chirp(); else game.say('Follow me!', 2.5);
     }
