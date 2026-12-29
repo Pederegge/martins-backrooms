@@ -12,6 +12,7 @@ import { HandTrail } from './haandspor.js';
 import { roomPaint } from './hatter.js';
 import { LACQUER } from './stoffer.js';
 import { Buttons } from './knapper.js';
+import { waitsFor } from './laaser.js';
 import { LEVELS } from './nivaaer.js';
 import { buy, owns, points, priceOf, putOn, stamp, worn } from './oppgaver.js';
 import { live, wear } from './pynt-paa.js';
@@ -42,7 +43,7 @@ const NEAR = 1.9;                       // så nær må du stå for å trykke
 const SEEN = 6;                         // og så nær for at noe tegnes på nytt eller rører seg
 
 const V = (...a) => new THREE.Vector3(...a);
-const list = (slot) => GOODS.filter((g) => g.slot === slot).sort((a, b) => (a.chest ? 1 : a.level ? 2 : 0) - (b.chest ? 1 : b.level ? 2 : 0)); // det som ikke kan kjøpes, står sist
+const list = (slot) => GOODS.filter((g) => g.slot === slot && !g.story).sort((a, b) => (a.chest ? 1 : a.level ? 2 : 0) - (b.chest ? 1 : b.level ? 2 : 0)); // det som ikke kan kjøpes, står sist
 const placeOf = (good) => WORLDS[good.chest];
 const canvasOf = (wide, high) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(wide * DOTS), height: Math.round(high * DOTS) });
@@ -515,7 +516,7 @@ export class Shop {
     const { game, pick } = this;
     this.act.down = 1;
     if (owns(pick.id)) { if (this.canWear) putOn(pick.id, worn()[pick.slot] !== pick.id); game.sound.once('knapp'); return; }
-    if (!pick.price) { game.sound.once('knapp'); game.say(pick.cups ? `Win a trophy in ${pick.win}.` : pick.chest ? `Open the treasure chest\nin ${placeOf(pick)}.` : pick.level ? `Reach level ${pick.level} to get it.` : `Find ${pick.book} things for the book.`, 4); return; }
+    if (!pick.price) { game.sound.once('knapp'); game.say(pick.cups ? `${waitsFor(pick.win) || `Win a trophy in ${pick.win}`}.` : pick.chest ? `Open the treasure chest\nin ${placeOf(pick)}.` : pick.level ? `Reach level ${pick.level} to get it.` : `Find ${pick.book} things for the book.`, 4); return; }
     const short = priceOf(pick.id) - points();
     if (!buy(pick.id)) {
       game.sound.once('knapp');
@@ -570,7 +571,7 @@ export class Shop {
     const left = 128;
     write(pen, pick.name.toUpperCase(), left, 54, 54, GOLD, { weight: 800, room: 440 });
     if (mine) write(pen, on ? 'YOU HAVE IT ON' : 'IT IS YOURS', left, 118, 40, ON, { weight: 800, room: 410 });
-    else if (!pick.price) write(pen, pick.cups ? `WIN IT: ${pick.win.toUpperCase()}` : pick.chest ? `TREASURE: ${placeOf(pick).toUpperCase()}` : pick.level ? `TROPHY: ${LEVELS[pick.level - 1].name.toUpperCase()}` : `TROPHY: FIND ${pick.book}`, left, 118, 40, '#e8e2cf', { weight: 800, room: 410 });
+    else if (!pick.price) write(pen, pick.cups ? waitsFor(pick.win).toUpperCase() || `WIN IT: ${pick.win.toUpperCase()}` : pick.chest ? `TREASURE: ${placeOf(pick).toUpperCase()}` : pick.level ? `TROPHY: ${LEVELS[pick.level - 1].name.toUpperCase()}` : `TROPHY: FIND ${pick.book}`, left, 118, 40, '#e8e2cf', { weight: 800, room: 410 });
     else write(pen, `${price} POINTS`, left, 118, 52, points() >= price ? ON : '#ff9a7a', { weight: 800, room: 410 });
     if (!mine && pick.price && points() < price) write(pen, `${price - points()} TO GO`, left, 160, 26, '#e8e2cf', { weight: 700 });
     const label = mine ? (!this.canWear ? '' : on ? 'OFF' : 'WEAR') : pick.price ? 'BUY' : '';

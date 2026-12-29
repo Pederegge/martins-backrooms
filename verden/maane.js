@@ -5,6 +5,7 @@ import * as look from './flater.js';
 import { Height, Secret, finish, fling, plate, slant } from './hemmelig.js';
 import { grounded } from './underskygge.js';
 import * as built from './maanepynt.js';
+import { crystals, saucer } from './landemerker.js';
 import { sign } from './skilt.js';
 import { MOODS, Pile, grit, picture } from './ruinlys.js';
 import { Shade, rich } from './dagslys.js';
@@ -164,6 +165,10 @@ function tick({ game, bane, secret, delta, under }) {
   }
 }
 
+// Krystallene: sted, størrelse og farge. Alle står utenfor der du kan gå.
+const [BLUE, PINK] = [[0.05, 0.42, 1.15], [0.85, 0.09, 0.95]];
+const CRYSTALS = [[2.5, 58, 5.5, BLUE], [3.5, 46, 3.6, PINK], [1.5, 30, 6.5, PINK], [14, 2, 5, BLUE], [30, 1.5, 4.2, PINK], [58, 1.5, 6, BLUE], [81.5, 26, 5, PINK], [82, 46, 6.5, BLUE], [80.8, 54, 3.4, PINK], [82, 68, 5, PINK], [70, 85.5, 5.5, BLUE], [28, 85, 6, PINK], [10, 84, 4.6, BLUE]];
+
 const at = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 
 // En kantete stein som fyller flaten den har på toppen, og smalner av nedover.
@@ -268,6 +273,9 @@ async function build(bane, renderer) {
   const [kit, gold, glows, green] = Array.from({ length: 4 }, () => new Pile());
   const piles = { kit, gold, glow: glows, green };
   const [signs, white] = [[], [0.95, 0.95, 0.95]];
+  // Romskipet som styrtet i fjellet mot nord, og krystallene som vokser i kanten rundt.
+  saucer({ hull: kit, glow: glows, rocks, ground }, [75, 10, -5], 15, { turn: -0.35, tilt: 0.62, roll: 0.16 });
+  for (const [i, [x, z, size, tint]] of CRYSTALS.entries()) crystals(glows, ground, [x, z], size, tint, i * 17 + 3);
   const { x: lx, z: lz } = LANDER;
   built.lander(piles, LANDER, ground, signs);
   // Flagget med bananen, stivet av med en stang, og månebilen.

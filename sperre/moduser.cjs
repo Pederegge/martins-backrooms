@@ -5,7 +5,7 @@ const fs = require('fs'); const D = process.argv[4] || '/tmp/moduser'; fs.mkdirS
 go({ vr: true, seed: 9 }, async (s, L) => {
   const lobby = async () => { await s.stop(11, 3); await s.ev(() => { const g = T.game; g.startTrip('kart', g.bane.things.find((t) => t.type === 'portal')); }); await s.run(9); };
   const names = await s.ev(() => [...document.querySelectorAll('#modes button')].map((b) => b.firstChild.textContent)); // samme rekkefølge som MODES
-  // Peker på et sted på panelet med høyre hånd og trykker av. it er 'play', 'back' eller [linje, -1 eller 1].
+  // Peker på et sted på panelet med høyre hånd og trykker av. it er 'play', 'back', en av modusene som deler portalen, eller [linje, -1 eller 1].
   const press = async (it) => {
     for (let k = 0; k < 3; k++) {
       await s.ev((it) => {
@@ -29,21 +29,24 @@ go({ vr: true, seed: 9 }, async (s, L) => {
     if (await s.ev(() => T.game.bane.key) !== 'martins-kart') await lobby();
     // Fikk roboten poeng i modusen før, telles de opp i mørket før lobbyen vises, se regnskap.js. Portalen svarer først når det er ferdig.
     for (let k = 0; k < 20 && await s.ev(() => !!T.game.trip || !!T.game.quest.finale); k++) await s.run(1);
-    const near = (far) => s.ev(([i, far]) => {
-      const g = T.game, gate = g.quest.gates.gates.find((q) => q.mode.name === document.querySelectorAll('#modes button')[i].firstChild.textContent);
+    const key = await s.ev(async (navn) => (await import(new URL('moduser.js', location.href).href)).MODES.find((m) => m.name === navn).key, navn);
+    const near = (far) => s.ev(([key, far]) => {
+      const g = T.game, gate = g.quest.gates.gates.find((q) => q.games.includes(key));
       const p = gate.wall.clone().addScaledVector(gate.out, far);
       g.place({ x: p.x / 2 - 0.5, y: p.z / 2 - 0.5, turn: (gate.thing.turn + 2) % 4 }); T.vr.look(0, 0);
-      return { to: gate.key, shut: g.isShut(gate.thing), at: [gate.wall.x, gate.wall.z] };
-    }, [i, far]);
+      return { to: key, shut: g.isShut(gate.thing), at: [gate.wall.x, gate.wall.z] };
+    }, [key, far]);
     const gate = await near(3); await s.run(0.5); await near(1.5); await s.run(0.8);
     const open = await s.ev(() => T.game.quest.gates.open);
+    // Deler den portalen med en annen, velges den øverst på panelet.
+    const picked = !open || await s.ev(() => T.game.quest.gates.panel.gate.games.length < 2) || (await press(key) && await s.ev((key) => T.game.quest.gates.panel.gate.key === key, key));
     // Alle linjene et hakk fram, og så tilbake igjen.
     const before = await values(); let hits = true, turned = true;
     for (let r = 0; open && r < before.length; r++) { const was = (await values())[r]; hits = await press([r, 1]) && hits; turned = (await values())[r] !== was && turned; }
     await s.shot(`${D}/panel-${i}.png`);
     for (let r = before.length - 1; open && r >= 0; r--) hits = await press([r, -1]) && hits; // bakfra, for graden endrer det vanlige antallet liv
     const after = await values();
-    const panel = open && hits && turned && after.join() === before.join();
+    const panel = open && picked && hits && turned && after.join() === before.join();
     if (open) await press('play');
     await s.run(10); const a = JSON.parse(await s.st());
     await s.ev(() => { T.vr.crawl(); T.each = (dt) => T.vr.crawling?.(dt); }); await s.run(20); await s.ev(() => { T.each = null; });
@@ -54,7 +57,7 @@ go({ vr: true, seed: 9 }, async (s, L) => {
     // Roboten krabber blindt og kan være på vei ned fra en kant når den flyttes. Da settes den først tilbake på banen, og prøver igjen.
     // Du skal komme ut av den samme portalen som du gikk inn i.
     const back = !c || Math.hypot(c.h[0] - gate.at[0], c.h[2] - gate.at[1]) < 4.5;
-    if (!panel || !back) L(`KRASJ ${navn}: ${panel ? 'kom ut et annet sted enn portalen' : `panelet virker ikke, ${JSON.stringify({ open, hits, turned, before, after })}`}`);
+    if (!panel || !back) L(`KRASJ ${navn}: ${panel ? 'kom ut et annet sted enn portalen' : `panelet virker ikke, ${JSON.stringify({ open, picked, hits, turned, before, after })}`}`);
     L(`MODUS ${navn} | inn ${a.map} | hjem ${c ? c.map : 'ingen'} | port`, gate.at.join(), gate.to, gate.shut, '| etter 20 s:', b.map, 'liv', b.liv, 'flyttet', Math.hypot(b.h[0] - a.h[0], b.h[2] - a.h[2]).toFixed(1));
   }
 });

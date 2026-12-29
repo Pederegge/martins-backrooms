@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import { Archery } from './bambusbue.js';
 import { CELL } from './bane.js';
-import { BASE, CORE, FIRST_SLOT, LANES, TORCHES, VINES, castle } from './borg.js';
+import { BASE, CORE, FIRST_SLOT, LANES, TORCHES, VINES, castle, mow } from './borg.js';
 import { CastleNet } from './borgnett.js';
 import { WarMap } from './borgkart.js';
-import { Warnings } from './borgskilt.js';
+import { Tokens, Warnings } from './borgskilt.js';
 import { rich } from './dagslys.js';
 import { Defence } from './forsvar.js';
 import { note } from './funn.js';
@@ -37,8 +37,8 @@ import { livesIn, pick } from './valg.js';
 
 const KEY = 'overlev';
 const UP = new THREE.Vector3(0, 1, 0);
-const GATE = { x: 21, y: 31, turn: 2 };
-const START = { x: 13.1, y: 35.1, turn: 2 }; // på bakken, med reiret foran deg til venstre og den første stien rett fram
+const GATE = { x: 25.2, y: 60.5, turn: 1 };
+const START = { x: 27.9, y: 57.9, turn: 1 }; // på bakken, med reiret foran deg til venstre og den første stien rett fram
 const PURSE = 60;         // bananene du begynner med
 const BONUS = [12, 3];    // det du får for en bølge, og så mye mer for hver
 const MINE = 1;           // ekstra når det var du som slo den
@@ -54,15 +54,14 @@ const [READY, PAUSE] = [30, 24]; // sekunder før den første bølgen, og mellom
 const ARROW = [1.5, 2.6]; // skaden fra en pil, ved et kort klikk og når buen er helt trukket
 const HEAD = 1.5;         // og så mye mer i hodet
 const STICKY = 1.5;       // så mye hardere du treffer dem som står fast i honning
-const [SCOUT, OUT] = [3.2, 12.5]; // sekunder før den første tyven kommer, og hvor langt ute på stien
-const [AIM, AFAR] = [1.6, 16];    // det samme for den du skal skyte
-const SEEN = 8;           // er de lenger unna enn dette mens du har buen, lyser det rødt over dem
+const [SCOUT, OUT] = [3.2, 16]; // sekunder før den første tyven kommer, og hvor langt ute på stien
+const [AIM, AFAR] = [1.6, 24];    // det samme for den du skal skyte
 const SHOOTS = 30;        // sekunder du har på deg til å treffe den
 const EARLY = ['se', 'tyv', 'bue']; // de stegene i begynnelsen der du ikke kan bygge
-const [GOLD, RED] = [[1, 0.68, 0.16], [3, 0.45, 0.15]]; // fargen på lyset over dem
+const GOLD = [1, 0.68, 0.16]; // fargen på lyset over reiret og tyvene
 const CHEER = 8;          // sekunder du feirer når alle bølgene er slått
 const LEARN = 40;         // sekunder Mango venter på at du skal bygge noe
-const [SMALL, FAR] = [12, 38]; // det som er mindre enn dette og lenger unna enn dette, tegnes ikke
+const [SMALL, LAGOON_END] = [6, 68]; // meter: små ting hviler nærmere enn store, og alt ved lagunen står bak skogen
 const [SHADE, NIGHT, DAWN] = [2, 5, 6]; // stegene i DAY i villnatt.js
 
 // Det du kan gjøre bedre på arbeidsbenken. most er hvor mange ganger, og prisen går opp for hver.
@@ -84,7 +83,7 @@ const PERKS = [
 ];
 
 // Det du får vite første gang et nytt slag kommer.
-const NEWS = { kryper: 'Climbers!\nThey jump over walls.', stor: 'Big ones!\nWatch out for rocks.', hornet: 'Horned ones!\nHit them yourself.', kjempe: 'THE GIANT!\nDrop the logs on it!' };
+const NEWS = { kryper: 'Climbers!\nThey jump over walls.', stor: 'Big ones!\nWatch out for rocks.', hornet: 'Horned ones!\nHit them yourself.' };
 
 export const map = () => wildMap({ name: 'Build to survive', key: KEY, start: START, gate: GATE, chapter: (quest) => new Survival(quest) });
 
@@ -116,6 +115,7 @@ export class Survival extends Secret {
     this.defence = new Defence(this, { horde: this.horde, purse: this, boost: this.boost, net: this.net });
     this.archery = new Archery(this, { horde: this.horde, onHit: (...hit) => this.shot(...hit), onLand: (at) => { if (this.boost.fire) this.defence.light(at); } });
     this.warnings = new Warnings(this.group);
+    this.tokens = new Tokens(this.group, 6);
     this.cards = new Cards(this.game, this.group);
     this.table = new WarMap(this);
     this.marks = new Marks(this.group);
@@ -131,20 +131,24 @@ export class Survival extends Secret {
     this.begin();
   }
 
-  // Det som står så langt borte at trærne skjuler det, tegnes ikke. Da er det plass til flere monstre.
+  // Det som står så langt borte at trærne skjuler det, hviler til du kommer nærmere. Da er det plass til flere monstre.
   clear() {
-    this.game.world.group.traverse((o) => {
-      const [kind, i] = o.name.split(' ');
-      if ({ rock: 2, wood: 1, bark: 3, leaf: 3 }[kind] <= Number(i) || ['leaf 2 0', 'bark 2 0'].includes(o.name)) o.visible = false;
-    });
-    // Små ting langt borte står bak trærne, og du kommer aldri dit. Himmelen og dyrene ligger i origo og flyttes av skyggeleggeren, så de skal være med.
-    const [box, size, there] = [new THREE.Box3(), new THREE.Vector3(), new THREE.Vector3()];
-    for (const o of this.bane.scenery.reflection.group.children) {
+    const { bane } = this;
+    mow(bane.scenery);
+    const box = new THREE.Box3();
+    const ball = new THREE.Sphere();
+    // Himmelen og dyrene ligger i origo og flyttes av skyggeleggeren, så de skal være med hele tiden.
+    for (const o of bane.scenery.reflection.group.children) {
       if (!o.isMesh || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry) continue;
-      box.setFromObject(o);
-      if (box.getSize(size).length() < SMALL && box.getCenter(there).length() > SMALL && gap(there, CORE) > FAR) o.visible = false;
+      box.setFromObject(o).getBoundingSphere(ball);
+      const { center: { x, z }, radius } = ball;
+      if (Math.hypot(x, z) < 20 || radius > 60) continue;
+      const far = radius + (radius < SMALL ? 26 : box.max.z < LAGOON_END && !o.name.startsWith('leaf') ? 14 : 40);
+      const rest = bane.rests.list.find((r) => r.object === o);
+      if (rest) Object.assign(rest, { far: Math.min(rest.far, far), low: Infinity }); else bane.rests.add(o, x, z, far);
     }
-    for (const n of [1, 2]) this.gathering.kinds[n].mesh.visible = false;
+    for (const n of [0, 1, 2]) this.gathering.kinds[n].mesh.visible = false;
+    for (const n of this.gathering.nodes) if (n.trunk) bane.plant(n.trunk, true);
     this.night.gong.visible = false;
     const { king, parrots, pollen } = this.bane.scenery;
     for (const o of [king, parrots.group, pollen]) o.traverse((q) => q.layers.disableAll());
@@ -167,7 +171,7 @@ export class Survival extends Secret {
     this.statue.add(this.bar);
     this.statue.position.set(this.core.x, this.core.h + 0.5, this.core.z);
     this.group.add(this.statue);
-    // Lyset over en tyv, så du ser den mellom trærne. Har du buen framme, lyser det rødt over dem du kan skyte.
+    // Lyset over en tyv, så du ser den mellom trærne. Merkene over dem som er langt unna, er i borgskilt.js.
     this.flares = [0, 1, 2].map(() => { const m = shaft(0.8, 5); m.visible = false; this.group.add(m); return m; });
     // Kjempen har også en strek.
     this.rage = bar(1.5);
@@ -208,12 +212,13 @@ export class Survival extends Secret {
     const turn = (m, { x, z }) => { m.rotation.y = Math.atan2(game.head.x - x, game.head.z - z); };
     turn(this.shaft, this.core);
     const lit = horde.foes.filter((f) => f.there && f.loot);
-    if (this.archery.drawn) lit.push(...horde.foes.filter((f) => f.there && !f.loot && gap(f, game.head) > SEEN).sort((a, b) => gap(a, game.head) - gap(b, game.head)).slice(0, 2));
-    this.flares.forEach((m, i) => { const f = lit[i]; m.visible = Boolean(f); if (f) { m.material.uniforms.uTint.value.set(...(f.loot ? GOLD : RED)); m.position.set(f.x, f.h + 1.2 * f.size, f.z); turn(m, f); } });
+    this.tokens.update(horde.foes, game.head, this.time);
+    this.flares.forEach((m, i) => { const f = lit[i]; m.visible = Boolean(f); if (f) { m.position.set(f.x, f.h + 1.2 * f.size, f.z); turn(m, f); } });
     fill(this.bar, this.health / WHOLE, delta, this.shiver, game.head);
     const boss = horde.foes.find((f) => f.there && f.breed.boss);
     rage.visible = Boolean(boss);
-    if (!boss) return;
+    if (!boss) { this.greeted = null; return; }
+    if (this.greeted !== boss) this.greet(boss);
     rage.position.copy(boss.middle()).y += 1.15 * boss.size;
     fill(rage, boss.life / boss.full, delta, boss.m.hurt, game.head);
     // Når den er halvveis, roper den på hjelp.
@@ -222,6 +227,15 @@ export class Survival extends Secret {
     boss.m.voice.once('uhyre', 1.6);
     if (!this.net.follows) this.horde.queue.push('liten', 'liten', 'liten', 'liten');
     game.say('It calls for help!', 2.5);
+  }
+
+  // Kjempen kommer til slutt, når de andre er på vei, og alle får vite det.
+  greet(boss) {
+    const { game } = this;
+    this.greeted = boss;
+    game.sound?.once('horn');
+    game.shudder?.(0.7, 400);
+    game.say('THE GIANT!\nDrop the logs on it!', 4);
   }
 
   // Mango flyr til det som er viktigst: tyven som er nærmest skogen, eller den første plassen du kan bygge på.
@@ -480,7 +494,7 @@ export class Survival extends Secret {
     this.after = () => { this.begin(); game.say(words, 6); };
   }
 
-  list() { return enter(KEY, { night: this.waves, felled: this.horde.felled, time: this.played }); }
+  list() { return enter(KEY, { night: this.waves, felled: this.horde.felled, nuts: this.nuts, time: this.played }); }
 
   // Noen slo deg, eller en stein traff.
   wounded(foe) {
@@ -703,6 +717,7 @@ export class Survival extends Secret {
     this.cards.dispose();
     this.table.dispose();
     this.warnings.dispose();
+    this.tokens.dispose();
     this.hut.dispose();
     this.gathering.dispose();
     this.marks.dispose();

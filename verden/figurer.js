@@ -6,7 +6,7 @@
 import { staff } from './familie.js';
 import { onFresh } from './friskt.js';
 import { note, noted } from './funn.js';
-import { anyLocked, earn, earned, isOpen } from './laaser.js';
+import { anyLocked, earn, earned, isOpen, waitsFor } from './laaser.js';
 import { isNew, wasHome } from './lagret.js';
 import { hasPlace, tell } from './oppgaver.js';
 import { CELL, COLUMNS, SHOWN } from './samlebok-bilder.js';
@@ -82,7 +82,7 @@ export function met(id) {
   return wasHome() || noted(`venn-${NAMES[id][0]}${NAMES[id].slice(1).toLowerCase()}`) || (id === 'pip' && hasPlace('kopiene')) || (id === 'bo' && hasPlace('arena'));
 }
 export const isFree = (id) => staff() || met(id); // med bryteren bak speilet på er alle åpne
-export const hintOf = (id) => FOUND[id] ?? `Meet it: ${THERE[id] ?? 'Boss rush'}`;
+export const hintOf = (id) => FOUND[id] ?? (waitsFor(THERE[id] ?? 'Boss rush') || `Meet it: ${THERE[id] ?? 'Boss rush'}`);
 
 // Garderoben åpnes når du har møtt så mange som ikke var der fra begynnelsen. Se laaser.js og garderobeport.js.
 export const MEETS = 3;
@@ -168,7 +168,7 @@ export function paint(pen, id, x, y, size, { open = isFree(id) } = {}) {
   const f = figureOf(id);
   if (!f) return false;
   const i = f.side === 'bad' ? SHOWN.indexOf(`monster-${id}`) : (f.pal ? PALS : APES).indexOf(id);
-  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-16.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper-2.webp'), 256, 3] : [picture('../monstre/figurer/aper-2.webp'), 256, 4];
+  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-17.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper-2.webp'), 256, 3] : [picture('../monstre/figurer/aper-2.webp'), 256, 4];
   if (i < 0 || !image.complete || !image.naturalWidth) return false;
   const from = [(i % across) * cell, Math.floor(i / across) * cell, cell, cell];
   if (open) { pen.drawImage(image, ...from, x, y, size, size); return true; }

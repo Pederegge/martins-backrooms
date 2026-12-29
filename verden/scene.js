@@ -104,6 +104,69 @@ export const STAGE_BLOCKS = [
   ...[LEFT + 0.25, RIGHT - 0.25].map((z) => ({ x: FRONT - 0.26, z, wide: 0.34, deep: 0.36, high: UP + 0.86 })),
 ];
 
+// Ved siden av scenen, der portalen til Boss rush sto før: kassene bandet frakter utstyret i, og en stor stjerne med lyspærer på veggen over.
+export const CASES = [
+  { x: WALL + 0.36, z: 16.95, wide: 0.5, deep: 1.06, low: 0.07, high: 0.5, turn: 0.05, colour: '#1f5f8c' },
+  { x: WALL + 0.36, z: 17.16, wide: 0.42, deep: 0.56, low: 0.51, high: 0.26, turn: -0.14, colour: '#b8322c' },
+];
+STAGE_BLOCKS.push({ x: CASES[0].x, z: CASES[0].z, wide: 0.54, deep: 1.1, high: 0.52 });
+const STAR = { y: 1.72, z: 16.8, r: 0.56, inner: 0.27 };
+
+function buildBackstage(put) {
+  const steel = '#c9ced2', dark = '#22292c';
+  for (const { x, z, wide, deep, low, high, turn, colour } of CASES) {
+    const add = (g, ...paints) => put(g.rotateY(turn).translate(x, 0, z), ...paints);
+    const [w, d, seam] = [wide / 2, deep / 2, low + high * 0.7];
+    add(block(wide - 0.016, high, deep - 0.016, 0.012).translate(0, low + high / 2, 0), colour, 0.12, VINYL);
+    // Aluminium langs alle kantene, og sprekken der lokket løftes av.
+    for (const s of [-1, 1]) for (const t of [-1, 1]) {
+      add(block(0.032, high + 0.008, 0.032, 0.007).translate(s * (w - 0.014), low + high / 2, t * (d - 0.014)), steel, 0.06);
+      add(block(0.032, 0.032, deep, 0.007).translate(s * (w - 0.014), low + high / 2 + t * (high / 2 - 0.012), 0), steel, 0.06);
+      add(block(wide, 0.032, 0.032, 0.007).translate(0, low + high / 2 + t * (high / 2 - 0.012), s * (d - 0.014)), steel, 0.06);
+      for (const y of [low + 0.012, low + high - 0.012]) add(new THREE.SphereGeometry(0.032, 10, 7).translate(s * (w - 0.018), y, t * (d - 0.018)), steel, 0.03, CHROME);
+    }
+    for (const t of [-1, 1]) add(box(wide + 0.004, 0.012, deep + 0.004).translate(0, seam + t * 0.009, 0), steel, 0.04);
+    add(box(wide + 0.006, 0.005, deep + 0.006).translate(0, seam, 0), '#0c0f11', 0);
+    // Vrilåsene og håndtaket foran.
+    for (const t of deep > 0.8 ? [-0.36, 0.36] : [-0.19, 0.19]) {
+      add(block(0.012, 0.1, 0.09, 0.004).translate(w + 0.001, seam, t), dark, 0);
+      add(block(0.014, 0.074, 0.05, 0.005).translate(w + 0.006, seam, t), steel, 0.03, CHROME);
+      add(box(0.02, 0.012, 0.042).rotateX(0.5).translate(w + 0.015, seam, t), steel, 0);
+    }
+    const grip = low + high * 0.36;
+    add(block(0.012, 0.11, 0.19, 0.004).translate(w + 0.001, grip, 0), dark, 0);
+    for (const t of [-1, 1]) add(cyl(0.009, 0.009, 0.03, 8).rotateZ(Math.PI / 2).translate(w + 0.014, grip + 0.012, t * 0.06), steel, 0);
+    add(cyl(0.012, 0.012, 0.13, 10).rotateX(Math.PI / 2).translate(w + 0.028, grip + 0.012, 0), dark, 0.05, VINYL);
+    // Et klistremerke med en banan på den ene siden av håndtaket.
+    if (deep > 0.8) {
+      add(cyl(0.075, 0.075, 0.003, 26).rotateZ(Math.PI / 2).translate(w - 0.004, grip, 0.3), '#fff1d8', 0.05, PLASTIC);
+      add(new THREE.TorusGeometry(0.042, 0.011, 6, 12, 2.2).scale(1, 1, 0.3).rotateZ(-2.6).rotateY(Math.PI / 2).translate(w, grip + 0.022, 0.3), '#ffcf2a', 0.03, PLASTIC);
+      for (const s of [-1, 1]) for (const t of [-1, 1]) { // hjulene
+        add(block(0.07, 0.012, 0.07, 0.003).translate(s * (w - 0.07), low - 0.008, t * (d - 0.09)), steel, 0);
+        add(cyl(0.03, 0.03, 0.026, 14).rotateX(Math.PI / 2).translate(s * (w - 0.07), 0.031, t * (d - 0.09)), dark, 0.05, VINYL);
+      }
+    }
+  }
+  // En kveilet kabel på den store kassa.
+  const [low] = CASES;
+  for (let i = 0; i < 4; i++) put(new THREE.TorusGeometry(0.1 + 0.006 * (i % 2), 0.011, 6, 26).rotateX(Math.PI / 2 + 0.05 * (i - 1.5)).translate(low.x + 0.02, low.low + low.high + 0.018 + i * 0.017, low.z - 0.33), i === 2 ? '#e2813a' : dark, 0.05, VINYL);
+  // Stjerna: mørk bunn, en hevet gullkant og en pære i hver spiss og hver krok.
+  const point = (i, more = 0) => { const [a, r] = [i * Math.PI / 5, (i % 2 ? STAR.inner : STAR.r) + more]; return [Math.sin(a) * r, Math.cos(a) * r]; };
+  const star = (more, deep, bevel) => {
+    const shape = new THREE.Shape([...Array(10).keys()].map((i) => new THREE.Vector2(...point(i, more))));
+    return new THREE.ExtrudeGeometry(shape, { depth: deep, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 }).rotateY(Math.PI / 2).translate(WALL + 0.01, STAR.y, STAR.z);
+  };
+  put(star(0.05, 0.03, 0.014), '#e2b43a', 0.06);
+  put(star(-0.03, 0.046, 0.008), '#7d1420', 0.12, LACQUER);
+  put(star(-0.2, 0.062, 0.01), '#e2b43a', 0.06);
+  for (let i = 0; i < 10; i++) for (const k of [0, 0.5]) {
+    const [a, b] = [point(i, -0.065), point(i + 1, -0.065)];
+    const [px, py] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+    put(cyl(0.024, 0.026, 0.012, 12).rotateZ(-Math.PI / 2).translate(WALL + 0.07, STAR.y + py, STAR.z - px), '#e2b43a', 0);
+    put(new THREE.SphereGeometry(0.02, 10, 7).translate(WALL + 0.086, STAR.y + py, STAR.z - px), '#ffe2a0', 0, EMBER);
+  }
+}
+
 // Ordene på pulten er bygd av små ruter, så de er med i den samme formen. out er 1 mot hallen og -1 mot scenen.
 const LETTERS = { B: '110101110101110', E: '111100110100111', A: '010101111101101', T: '111010010010010', C: '111100100100111', H: '101101111101101', R: '110101110101101' };
 function spell(put, text, x, y, z, size, colour, out) {
@@ -215,6 +278,7 @@ export function buildStage(put) {
   for (let i = 0; i < 20; i++) put(cyl(0.008, 0.008, 0.24, 6).rotateX(i % 2 ? 0.85 : -0.85).translate(FRONT - 0.02, TRUSS - 0.08, LEFT + (i + 0.5) * long / 20), '#8d979c', 0);
   for (const l of LAMPS) put(cyl(0.05, 0.085, 0.16, 14).rotateZ(-0.5).translate(FRONT - 0.06, TRUSS - 0.24, l.z), black, 0);
   put(cyl(0.004, 0.004, 0.5, 5).translate(BALL.x, BALL.y + BALL.r + 0.25, BALL.z), chrome, 0);
+  buildBackstage(put);
 }
 
 const LAMPS = [['#ff3d6e', -1.35, -1], ['#38a8ff', -0.45, 0.2], ['#ffc02e', 0.45, -0.2], ['#7dff8a', 1.35, 1]].map(([colour, off, aim]) => ({ colour, z: MID + off, aim: MID + aim }));

@@ -12,6 +12,7 @@ const RATE = 48000;
 const CODE = { codec: 'opus', sampleRate: RATE, numberOfChannels: 1 };
 const BITS = 24000;           // bit i sekundet
 const PIECE = 0.06;           // sekunder i hver pakke
+const PAIR = 0xff;            // to pakker i én melding begynner slik, og så lengden av den første (2 byte). En lydpakke fra oss begynner aldri slik. Antall meldinger bruker av gratisdøgnet
 const [QUIET, OVER] = [0.003, 3]; // svakeste lyd som er en stemme, og hvor mye sterkere enn støyen i rommet den må være
 const [AIM, LIFT] = [0.08, 8];   // så sterk skal en stemme være, og så mye løfter vi høyst en svak mikrofon
 const LOUD = 2;               // så mye høyere stemmene spilles av
@@ -47,6 +48,14 @@ function drawMic(pen, state) {
   pen.beginPath(); pen.arc(64, 58, 25, 0.2, Math.PI - 0.2); pen.stroke();
   pen.beginPath(); pen.moveTo(64, 84); pen.lineTo(64, 98); pen.moveTo(50, 100); pen.lineTo(78, 100); pen.stroke();
   if (state === 'off') { pen.beginPath(); pen.moveTo(30, 98); pen.lineTo(98, 28); pen.stroke(); }
+}
+
+// Pakkene i en melding, én eller to.
+function parted(data) {
+  const all = new Uint8Array(data);
+  if (all[0] !== PAIR || all.length < 5) return [data];
+  const cut = 3 + (all[1] << 8) + all[2];
+  return cut < all.length ? [data.slice(3, cut), data.slice(cut)] : [];
 }
 
 // Løfter stemmen, og runder av toppene så ingenting blir skarpt.
@@ -203,7 +212,7 @@ export class Voice {
     let s = this.speakers.get(seat);
     if (s?.broken) { s.stop(); s = null; }
     if (!s) this.speakers.set(seat, s = new Speaker(context));
-    s.hear(data);
+    for (const part of parted(data)) s.hear(part);
   }
 
   // --- Mikrofonen ---
@@ -252,6 +261,7 @@ export class Voice {
   quiet() {
     if (this.open > 0) this.room.post({ t: 'snakk', on: false });
     this.open = 0;
+    this.first = null;
     this.kept.length = 0;
   }
 
@@ -274,8 +284,21 @@ export class Voice {
     const data = new Uint8Array(chunk.byteLength);
     chunk.copyTo(data);
     this.kept.push(data);
-    if (this.open > 0) { for (const d of this.kept) if (this.paced()) this.room.voice(d); this.kept.length = 0; }
+    if (this.open > 0) { for (const d of this.kept) if (this.paced()) this.pass(d); this.kept.length = 0; } else this.pass(null);
     while (this.kept.length > BEFORE) this.kept.shift();
+  }
+
+  // På de åpne stedene går to og to pakker sammen. En venn kan ha en eldre utgave som ikke kjenner dem, så der går de hver for seg. Uten data sendes den som er igjen.
+  pass(data) {
+    const { first, room } = this;
+    this.first = null;
+    if (!first) { if (data && room.open) this.first = data; else if (data) room.voice(data); return; }
+    if (!data) { room.voice(first); return; }
+    const both = new Uint8Array(3 + first.length + data.length);
+    both.set([PAIR, first.length >> 8, first.length & 255]);
+    both.set(first, 3);
+    both.set(data, 3 + first.length);
+    room.voice(both);
   }
 
   // Er det plass til en pakke til? Tjenesten kaster ut den som sender for fort.
