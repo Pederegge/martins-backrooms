@@ -138,6 +138,8 @@ export class Wilderness extends Secret {
 
   get beacon() { return this.race?.beacon ?? null; }
 
+  get builds() { return BUILDING; } // tastelinja viser ikke Build når byggingen er skjult
+
   get lines() { return this.top?.open ? this.top.lines : this.tag?.lines ?? this.race?.lines ?? this.course?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
 
   // Huskene i basen er tau som alle andre, så tauene lages på nytt når det kommer en til.

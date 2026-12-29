@@ -126,7 +126,7 @@ export class FightGame extends ScareGame {
     if (chapter?.arms && !chapter.siege) return [['F', 'Next weapon'], ['G', 'Weapon before'], ...loads];
     if (chapter?.cards?.open) return [];
     if (chapter?.archery) return [...(chapter.keys ?? []), ['G', chapter.archery.drawn ? 'Put bow away' : 'Bow'], ...(cast?.on ? [['B', mine()]] : []), ...second];
-    if (chapter?.hut && !chapter.busy && !chapter.tag?.near && !chapter.night?.near && !chapter.use?.near) return [['F', 'Build'], ...second];
+    if (chapter?.hut && chapter.builds !== false && !chapter.busy && !chapter.tag?.near && !chapter.night?.near && !chapter.use?.near) return [['F', 'Build'], ...second];
     if (chapter?.keys) return chapter.keys;
     if (chapter?.pressUse) return [...(chapter.roared === undefined ? [] : [['F', 'Roar']]), ...second];
     const many = [...skills.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1;
