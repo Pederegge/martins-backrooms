@@ -271,11 +271,12 @@ export const nameOf = (key) => GROUNDS[key].name;
 export const goalOf = (key) => (GROUNDS[key].bubble ? DUEL_BUBBLE.goal : null); // så mange poeng er det til man har vunnet
 
 // Den du valgte sist.
+const OPENS = 'jungelen'; // banen man får første gang i Sandbox. I bunkeren er det første man ser, en grå vegg
 export function chosen(mode = 'duell') {
   let key = null;
   try { key = localStorage.getItem(CHOSEN); } catch { /* da er det den første */ }
   if (mode === 'duell') return KEYS.includes(key) ? key : KEYS[0];
-  const now = ALL.includes(key) ? key : ALL[0];
+  const now = ALL.includes(key) ? key : OPENS;
   return GROUNDS[now].like ?? now;
 }
 export function choose(key) { try { localStorage.setItem(CHOSEN, key); } catch { /* da huskes den ikke */ } }
