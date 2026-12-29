@@ -1,40 +1,40 @@
 // Hva som er låst til du har spilt litt eller gjort noe i historien, og hva som skal til.
-// Fra start er den store jungelen, Be the monster og Gun Ape PvP åpne, så man kan leke med venner med en gang. Resten kommer litt etter litt.
-// after er så mange minutter du har spilt til sammen når den åpnes uansett. De med first åpnes også når den første banen i historien er klart.
+// Den store jungelen og alle modusene som er sluppet, er åpne fra start. Historien åpner ingen moduser. De som ikke er sluppet, står i slipp.js,
+// og dem åpner verken spilletid, historien, gjesteknappen eller en venn i rommet. Bare familien, testdager og den som hadde spilt før låsene kom, har dem.
+// after er så mange minutter du har spilt til sammen når den åpnes uansett.
 // Vil man være rausere eller strengere, er det tallene som endres. Det som står i hint, åpner den med en gang, og da kalles earn('nøkkel') der det skjer i spillet.
-// Den som hadde spilt før låsene kom, beholder alt åpent. Når historien er fullført, er alt åpent for alle.
-import { staff } from './familie.js';
+// Den som hadde spilt før låsene kom, beholder alt åpent. Når historien er fullført, er alt som er sluppet, åpent.
+import { FAMILY, staff } from './familie.js';
 import { onFresh } from './friskt.js';
 import { note, noted } from './funn.js';
-import { isFresh, isNew, wasHome } from './lagret.js';
+import { isNew, wasHome } from './lagret.js';
 import { DUEL_NAME } from './lett.js';
 import { tell } from './oppgaver.js';
+import { turnOf } from './slipp.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.laaser${TESTING ? '.test' : ''}`;
 const GUEST = 'chimps.gjest'; // et skilt i lobbyen lar gjester åpne alt. Det gjelder bare til siden lukkes
 
 const WRITES = 15;            // så mange sekunder er det mellom hver gang spilletiden huskes
-const SOON = 'Play for 15 minutes';
-const FIRST = 'Story: escape the halls';
+const ALL = 'Open for everyone';
 
 // name er det som står i beskjeden, og hint det som står på tavla. free er åpen for alle fra start.
 export const LOCKS = {
-  jungel: { name: 'The jungle', hint: 'Open for everyone', free: true },
-  duell: { name: DUEL_NAME, hint: 'Open for everyone', free: true },
-  overlev: { name: 'Build to survive', hint: SOON, first: true, after: 15 },
-  kokos: { name: 'Coconut throw', hint: SOON, first: true, after: 15 },
-  gladiator: { name: 'Gladiator', hint: FIRST, first: true, after: 30 },
-  sandbox: { name: 'Sandbox', hint: FIRST, first: true, after: 30 },
-  ting: { name: 'Be a thing', hint: "Find Pip's glasses by the crooked houses", after: 120 },
-  uendelig: { name: 'Endless halls', hint: 'Some yellow walls are fake', after: 120 },
-  bossjakt: { name: 'Boss rush', hint: 'Beat a boss. Not a scratch', after: 120 },
+  jungel: { name: 'The jungle', hint: ALL, free: true },
+  duell: { name: DUEL_NAME, hint: ALL, free: true },
+  overlev: { name: 'Build to survive', hint: ALL, free: true },
+  kokos: { name: 'Coconut throw', hint: ALL, free: true },
+  gladiator: { name: 'Gladiator', hint: ALL, free: true },
+  sandbox: { name: 'Sandbox', hint: ALL, free: true },
+  ting: { name: 'Be a thing', hint: ALL, free: true },
+  uendelig: { name: 'Endless halls', hint: ALL, free: true },
+  bossjakt: { name: 'Boss rush', hint: ALL, free: true },
   retro: { name: 'The TV games', hint: 'Look in the crooked houses', after: 120 },
   garderobe: { name: 'The wardrobe', hint: 'Meet 3 new faces', after: 45 }, // se MEETS i figurer.js og garderobeport.js
   krone: { name: 'The top of the jungle', hint: 'Finish the story' }, // bålene, trommene og alt det andre der oppe er premien for historien
 };
 
-const GIFT = Object.keys(LOCKS).filter((key) => LOCKS[key].first);
 const TIMED = Object.keys(LOCKS).filter((key) => LOCKS[key].after);
 
 // Vanskelige ting i historien som gir et merke i samleboka. many er hvor mange ganger det må gjøres, og icon er bildet.
@@ -52,6 +52,7 @@ const get = (key) => { try { return localStorage.getItem(key); } catch { return 
 const words = (list) => (Array.isArray(list) ? list.filter((k) => Object.hasOwn(LOCKS, k)) : []);
 
 let guest = false;
+let crew = false; // du er i et rom med familien
 try { guest = sessionStorage.getItem(GUEST) === '1'; } catch { /* da spørres det på nytt */ }
 
 let home = false;
@@ -64,47 +65,47 @@ function load() {
   if (s) Object.assign(mine, { open: new Set(words(s.open)), all: s.all === true, time: s.time > 0 ? s.time : 0, counts: Object.fromEntries(Object.entries(s.counts ?? {}).filter(([k, n]) => Object.hasOwn(FEATS, k) && Number.isInteger(n) && n > 0)) });
   else if (TESTING) mine.all = true; // på testdager skal alt kunne prøves
   else { mine.all = TRACES.some((key) => get(key) !== null); save(); }
-  if (!isFresh()) gift(true); // var forbi den første banen før gaven fantes
 }
 function save() {
   try { localStorage.setItem(STORE, JSON.stringify({ open: [...mine.open], all: mine.all, counts: mine.counts, time: Math.round(mine.time) })); } catch { /* da huskes det bare til siden lukkes */ }
 }
 
+// Er den laget, men ikke sluppet ennå?
+export const unreleased = (key) => turnOf(lockOf(key)) > 0 && !(TESTING || FAMILY || crew || mine.all || staff());
+// Det som står i en tekst om noe som ikke er sluppet. Er alt i den sluppet, eller finnes det en annen vei, blir det ingenting.
+export const waitsFor = (text) => { const key = !text.includes(' or ') && Object.keys(LOCKS).find((k) => text.includes(LOCKS[k].name) && unreleased(k)); return key ? `${LOCKS[key].name} is coming ${turnOf(key) > 1 ? 'later' : 'next'}` : ''; };
+
 // Har spilleren åpnet den selv? Det gjester åpner, teller ikke.
-export const earned = (key) => !Object.hasOwn(LOCKS, key) || LOCKS[key].free || mine.all || mine.open.has(key) || home;
-export const isOpen = (key) => guest || joined.has(key) || (key === 'garderobe' && staff()) || earned(lockOf(key));
-export const anyLocked = () => Object.keys(LOCKS).some((key) => !isOpen(key));
+export const earned = (key) => !Object.hasOwn(LOCKS, key) || (!unreleased(key) && (LOCKS[key].free || mine.all || mine.open.has(key) || home));
+export const isOpen = (key) => !unreleased(key) && (crew || guest || joined.has(key) || (key === 'garderobe' && staff()) || earned(lockOf(key)));
+export const anyLocked = () => Object.keys(LOCKS).some((key) => !unreleased(key) && !isOpen(key));
 
 // Har du ennå ikke vært lenger enn de gule gangene? Da er butikken, boka og lekene i lobbyen også stengt, se stengt.js.
 // Gjelder ikke gjester, testdager eller den som hadde spilt før låsene kom.
-export const firstVisit = () => isNew() && !guest && !mine.all;
+export const firstVisit = () => isNew() && !guest && !crew && !mine.all;
 
-// Portalene i hallen har samme lås som modusen de fører til.
-export const sealed = (portal) => (portal.to === 'jungel' || Boolean(portal.gate)) && !isOpen(portal.to);
+// Portalene i hallen har samme lås som modusen de fører til. Fører den til flere, er den åpen når en av dem er det.
+export const sealed = (portal) => (portal.to === 'jungel' || Boolean(portal.gate)) && ![portal.to, ...(portal.also ?? [])].some(isOpen);
 
-export const hintOf = (key) => LOCKS[lockOf(key)].hint;
+export const hintOf = (key) => (unreleased(key) ? (turnOf(key) > 1 ? 'Coming later' : 'Coming next') : LOCKS[lockOf(key)].hint);
 
 // Kom det i gave? Da står det NEW på tavla til du har prøvd det.
 export const isGift = (key) => Boolean(LOCKS[key]?.after) && !mine.all && mine.open.has(key);
 
 // Kalles når du har gjort det som skal til. Svarer ja når noe ble åpnet.
 export function earn(key) {
-  if (earned(key)) return false;
+  if (earned(key) || unreleased(key)) return false;
   mine.open.add(key);
   tell(`Unlocked!\n${LOCKS[key].name}`, true);
   save();
   return true;
 }
 
-// Premien for den første banen. Kalles når du er kommet videre i historien, og gjør ingenting neste gang.
-// quiet er uten beskjed, for når siden åpnes, er ikke beskjedene klare.
-export function gift(quiet = false) { give(GIFT, quiet); }
-
-function give(keys, quiet = false) {
+function give(keys) {
   const news = keys.filter((key) => !earned(key));
   if (!news.length) return;
   for (const key of news) mine.open.add(key);
-  if (!quiet) tell(news.length > 1 ? `${news.length} new games\nin the lobby!` : `Unlocked!\n${LOCKS[news[0]].name}`, true);
+  tell(`Unlocked!\n${news.map((key) => LOCKS[key].name).join('\n')}`, true);
   save();
 }
 
@@ -133,13 +134,13 @@ export function joinIn(key) {
 }
 
 // Familien er i et rom sammen. Da er alt åpent for alle der, også om noen kom inn med den vanlige lenken. Det gjelder til siden lukkes.
-export function allIn() { guest = true; }
+export function allIn() { crew = true; }
 
 // Du kom deg hjem. Da er det ingen låser igjen.
 export function finished() {
-  const news = Object.keys(LOCKS).some((key) => !earned(key));
+  const news = Object.keys(LOCKS).some((key) => !unreleased(key) && !earned(key));
   home = true;
-  if (news) tell('Everything is open!\nEven the top of the jungle.', true);
+  if (news) tell('The top of the jungle\nis open!', true);
 }
 
 export function letGuestIn() {

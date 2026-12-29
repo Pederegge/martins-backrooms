@@ -8,6 +8,7 @@ export const LEVEL = -0.32;   // vannflaten, i meter
 
 export const wild = { value: 0.07 };                     // 0.07 er rolig sjø, og 1 er full storm
 export const wet = { value: 0 };                         // hvor mye det regner på vannet, fra 0 til 1
+export const blow = { value: 0 };                        // hvor hardt vinden river i sjøen, fra 0 til 1. Bare i stormen
 export const boat = { value: new THREE.Vector4(0, 0, 0, 0) }; // x, z, og hvor mye sjøen er dempet rundt båten, og hvor mye skum den drar med seg
 export const hull = { value: new THREE.Matrix4() };      // fra verden til båten, så det ikke er vann inne i den
 
@@ -20,17 +21,17 @@ const smooth = THREE.MathUtils.smoothstep;
 
 // Rett rundt båten er bølgene lave. Da ser du fjellene av vann, men magen din slipper dem.
 // Den lengste bølgen løfter deg opp og ned hvert sjuende sekund, og det er nettopp den takten man blir sjøsyk av. Den dempes derfor mest, og over et større stykke.
-// Tallene er hvor mye som er igjen ved båten, og hvor langt unna i meter den begynner og er oppe i full høyde: den lengste, og så de andre.
-const HEAVE = [0.1, 8, 64];
-const CHOP = [0.2, 5, 24];
-const eased = ([left, from, to]) => `${left.toFixed(2)} + ${(1 - left).toFixed(2)} * smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, off)`;
+// Tallene er hvor mye som er igjen ved båten, hvor langt unna i meter den begynner og er oppe i full høyde, og hvor høy den er der ute: den lengste, og så de andre.
+const HEAVE = [0.1, 8, 64, 1.4];
+const CHOP = [0.2, 5, 24, 1];
+const eased = ([left, from, to, top]) => `${left.toFixed(2)} + ${(top - left).toFixed(2)} * smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, off)`;
 export const SOOTHE = `vec2 calmAt(vec2 p, vec4 boat) { if (boat.z <= 0.0) return vec2(1.0); float off = length((p - boat.xy) * vec2(1.0, 0.75)); return vec2(${eased(HEAVE)}, ${eased(CHOP)}); }`;
 
 // some er hvor mange av bølgene som skal være med, regnet fra den lengste.
 export function heightAt(x, z, some, time = air.uTime.value) {
   const b = boat.value;
   const off = Math.hypot(x - b.x, (z - b.y) * 0.75);
-  const calm = [HEAVE, CHOP].map(([left, from, to]) => (b.z ? left + (1 - left) * smooth(off, from, to) : 1));
+  const calm = [HEAVE, CHOP].map(([left, from, to, top]) => (b.z ? left + (top - left) * smooth(off, from, to) : 1));
   return LEVEL + swellHeight(x, z, time, calm, wild.value, some);
 }
 
@@ -76,7 +77,7 @@ export class Sea {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     g.setIndex(index);
-    this.uniforms = { ...air, ...FOAM, uNoise: noise, uWild: wild, uRain: wet, uFine: shared.uFine, uBoat: boat, uHull: hull, uWall: wall, uAt: { value: new THREE.Vector2() } };
+    this.uniforms = { ...air, ...FOAM, uNoise: noise, uWild: wild, uRain: wet, uBlow: blow, uFine: shared.uFine, uBoat: boat, uHull: hull, uWall: wall, uAt: { value: new THREE.Vector2() } };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, side: THREE.DoubleSide,
       vertexShader: /* glsl */`
@@ -93,7 +94,7 @@ export class Sea {
           gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
         }`,
       fragmentShader: /* glsl */`
-        uniform sampler2D uNoise; uniform float uWild; uniform vec4 uBoat, uWall; varying vec3 vP; varying vec2 vSlope, vFlat; varying vec3 vFoam;
+        uniform sampler2D uNoise; uniform float uWild, uBlow; uniform vec4 uBoat, uWall; varying vec3 vP; varying vec2 vSlope, vFlat; varying vec3 vFoam;
         ${DUSTY}
         ${WATER}
         ${HOLE}
@@ -120,7 +121,18 @@ export class Sea {
           float spread = abs(abs(wake.x) - 0.7 - wake.y * 0.2) / (0.5 + wake.y * 0.05);
           cover += uBoat.z * uBoat.w * step(0.0, wake.y) * exp(-max(wake.y, 0.0) * 0.045) * (0.6 * smoothstep(1.0, 0.0, spread) + 0.75 * smoothstep(0.9 + wake.y * 0.05, 0.0, abs(wake.x)));
           cover += smoothstep(26.0, 0.0, before) * 0.55; // vannet koker foran foten av den store
-          vec2 q = vFlat;
+          // I storm er sjøen hvit: hver topp brekker, og vinden drar skummet ut i lange striper.
+          vec2 q = vFlat, blown = vec2(dot(vP.xz, vec2(0.55, 0.835)), dot(vP.xz, vec2(-0.835, 0.55)));
+          float streaks = 0.0;
+          if (uBlow > 0.0) {
+            cover += uBlow * (0.62 * smoothstep(0.1, 0.5, vFoam.x) + 0.38 * smoothstep(0.05, 0.4, vFoam.y));
+            float bend = 0.9 * patches;
+            float wide = texture2D(uFoam, vec2(blown.x * 0.012 - uTime * 0.02, (blown.y + bend * 5.0) * 0.105)).r, thin = texture2D(uFoam, vec2(blown.x * 0.03 - uTime * 0.05, (blown.y + bend * 3.0) * 0.37)).r;
+            streaks = uBlow * smoothstep(0.39, 0.7, wide * 0.62 + thin * 0.5 + 0.22 * (patches - 0.5)) * (0.4 + 0.6 * smoothstep(-0.1, 0.35, vFoam.x));
+            // Tett på er stripene hull og bobler, ikke strøk.
+            float holes = texture2D(uFoam, q * 0.31 + 0.13).r * 0.6 + texture2D(uFoam, q * 0.83).r * 0.4;
+            streaks *= mix(smoothstep(0.26, 0.5, holes), 1.0, smoothstep(6.0, 40.0, d));
+          }
           float deep = max(${depth}, 0.0), clear = 1.0;
           if (deep < 6.0) {
             // Bølgene legger seg innover i tynne render, og under dem ser du sanden.
@@ -129,10 +141,16 @@ export class Sea {
             cover += smoothstep(1.5, 0.1, deep) * smoothstep(0.55, 1.0, line) * smoothstep(1.0, 0.97, line) * 0.75 + smoothstep(0.07, 0.0, deep) * 0.3;
             clear = 1.0 - exp(-deep * 2.3);
           }
-          float foam = lace(q, min(cover, 1.0)) * 0.94;
+          float foam = max(lace(q, min(cover, 1.0)) * 0.94, streaks * 0.92 * clear);
           vec3 c = seaColour(n, v, foam, smoothstep(0.1, 2.6, vFoam.z) * 0.9 + (1.0 - clear) * 0.7);
+          c *= (1.0 - 0.25 * uBlow) + 1.15 * uBlow * foam; // skummet er det lyseste i bildet når alt annet er mørkt
           c += (uSoft * 0.2 + uSunny * 0.05) * splash * (1.0 - foam);
           float f = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+          // Havrøyk: vannstøv som jager over flaten i kast og gjør den melkehvit lenger ute.
+          if (uBlow > 0.0) {
+            float gusts = texture2D(uNoise, vec2(blown.x * 0.007 - uTime * 0.11, blown.y * 0.028)).r * 0.6 + texture2D(uNoise, vec2(blown.x * 0.022 - uTime * 0.3, blown.y * 0.09)).g * 0.4;
+            c = mix(c, uSoft * 1.15 + uSunny * 0.24 + uBolt * 0.3, uBlow * smoothstep(0.4, 0.68, gusts) * smoothstep(7.0, 45.0, d) * 0.62);
+          }
           gl_FragColor = vec4(tone(throughAir(c, vP)), max(mix(0.16, 0.99, clear), max(foam, f)));
           #include <colorspace_fragment>
         }`,

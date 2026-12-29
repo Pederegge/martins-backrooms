@@ -7,6 +7,7 @@ import { writeFileSync } from 'node:fs';
 const { KONTROLL: word, ROM: home = 'https://ape-rom.apeduction.workers.dev' } = process.env;
 const REASONS = ['stygge ord', 'mobbing', 'spurte om private ting', 'voksenprat', 'noe annet']; // WHY i verden/romtavle.js
 const FRAME = 2880; // punkter i hver pakke, 60 ms
+const PAIR = 0xff;  // to pakker i én melding, se tale.js
 
 const TABLE = Array.from({ length: 256 }, (_, i) => { let r = i << 24; for (let k = 0; k < 8; k++) r = r & 0x80000000 ? (r << 1) ^ 0x04c11db7 : r << 1; return r >>> 0; });
 const sum = (bytes) => bytes.reduce((r, b) => ((r << 8) ^ TABLE[(r >>> 24) ^ b]) >>> 0, 0);
@@ -30,7 +31,7 @@ function page(data, n, at, kind = 0) {
 // Pakkene slik Minute i aapent.js la dem etter hverandre, som en Ogg Opus-fil. Pausene mellom ordene er tatt bort.
 function ogg(bytes) {
   const packets = [];
-  for (let i = 0; i < bytes.length;) { const long = bytes.readUInt16BE(i + 4); packets.push(bytes.subarray(i + 6, i + 6 + long)); i += 6 + long; }
+  for (let i = 0; i < bytes.length;) { const long = bytes.readUInt16BE(i + 4); const p = bytes.subarray(i + 6, i + 6 + long); const cut = p[0] === PAIR ? 3 + p.readUInt16BE(1) : 0; packets.push(...(cut ? [p.subarray(3, cut), p.subarray(cut)] : [p])); i += 6 + long; }
   const head = Buffer.from([...Buffer.from('OpusHead'), 1, 1, 0, 0, 0x80, 0xbb, 0, 0, 0, 0, 0]);
   const tags = Buffer.concat([Buffer.from('OpusTags'), Buffer.alloc(8)]);
   return Buffer.concat([page(head, 0, 0, 2), page(tags, 1, 0), ...packets.map((p, i) => page(p, i + 2, (i + 1) * FRAME, i === packets.length - 1 ? 4 : 0))]);

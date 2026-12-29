@@ -2,6 +2,7 @@
 // Spillet sender hva spilleren har gjort, aldri hvor mange poeng det er. Tjenesten regner det ut selv med de samme satsene som spillet.
 import { makePass, same, sign } from './bevis.js';
 import { fault } from './feil.js';
+import { answers } from './svarside.js';
 import { dailyOf, dayOf, isName, sum, weekOf } from '../verden/satser.js';
 
 const ORIGINS = ['https://pederegge.github.io', 'https://apeduction.com', 'https://www.apeduction.com', 'https://apeduction-prove.apeduction.workers.dev'];
@@ -280,6 +281,13 @@ export default {
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Vary: 'Origin', ...(allowed ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } : {}) };
     const answer = (what, status = 200) => new Response(JSON.stringify(what), { status, headers });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+    if (request.method === 'GET' && new URL(request.url).pathname === '/svar') {
+      try { return await answers(env, request, Date.now(), calm); } catch (error) {
+        if (error instanceof Refused) return new Response('Vent et minutt og prøv igjen.', { status: error.status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+        console.error(error);
+        return new Response('Noe gikk galt.', { status: 500 });
+      }
+    }
     const inner = new URL(request.url).pathname === '/melding'; // fra rommene, som ikke er en nettside
     if (request.method !== 'POST' || !(allowed || inner)) return answer({ why: 'nei' }, 403);
     try {

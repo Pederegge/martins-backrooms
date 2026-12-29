@@ -8,7 +8,7 @@ import { DRAW, banana, emblem } from './kort.js';
 import { ICE, LEAF, PALE, RED, SOFT, SUN, backdrop, button, chip, headline, mounted, panel, write } from './tavlestil.js';
 
 const [WIDE, HIGH, LAND] = [1024, 928, 670]; // punkter: hele tavla, og høyden på kartet øverst
-const [WEST, NORTH, DOT] = [56, 48, 1024 / 52]; // hjørnet av kartet i meter, og punkter per meter
+const [WEST, NORTH, DOT] = [106, 62, 1024 / 84]; // hjørnet av kartet i meter, og punkter per meter
 const SIZE = [1, HIGH / WIDE];
 const FRAME = 3.2;                    // rammen er laget for tavler på en vegg, så den lages så mye større og krympes
 const [IN_VR, CLOSE, MINI] = [0.84, 0.36, 1.55]; // bredden i meter i brillene og på skjerm, der det er foran hendene, og så mye større enn på bildet figurene er
@@ -30,7 +30,7 @@ export class WarMap {
   constructor(chapter) {
     const { game, group, defence } = chapter;
     Object.assign(this, { chapter, game, defence, open: false, spot: null, sure: false, eyed: null, age: 0, wait: 0, ready: {}, targets: [] });
-    if (!photo.src) photo.src = new URL('./bilder/borgkart-1.webp', import.meta.url).href;
+    if (!photo.src) photo.src = new URL('./bilder/borgkart-2.webp', import.meta.url).href;
     const { root: board, map, pen } = mounted(SIZE.map((n) => n * FRAME), [WIDE, HIGH], SUN);
     board.scale.setScalar(1 / FRAME);
     Object.assign(this, { root: new THREE.Group().add(board), map, pen });

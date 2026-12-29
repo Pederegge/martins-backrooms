@@ -209,7 +209,7 @@ export class Ride {
     this.lantern = { at: [0, 0, 0], tint: [0.85, 0.56, 0.3], reach: 10, flame: 0, seed: 1, level: 1 };
     world.fires.fires.push(this.lantern);
     world.fires.open = true;
-    this.spray = new Puffs(shared.uNoise, 280, [0.75, 0.86, 0.9], FOAM.uFoam);
+    this.spray = new Puffs(shared.uNoise, 340, [1.0, 1.13, 1.18], FOAM.uFoam);
     this.group.add(this.spray.mesh);
     this.gale = new Gale(this.group, this.sound, this.spray);
     this.bolts = new Lightning(this.group, this.sound);

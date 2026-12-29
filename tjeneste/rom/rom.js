@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { readPass, same, sign } from '../bevis.js';
 import { Minute, PLACES, ROUNDS, SHUT, cleanNews, cleanPose, friendsOpen, isOpen, numberOf, seatsOf, talkOpen, vote } from './aapent.js';
+import { TOLD } from './tak.js';
 import { fromGame, fromKws, offPage, parentPage, parentsReady } from './forelder.js';
 
 export { Fordeler } from './aapent.js';
@@ -22,6 +23,7 @@ const FLOOD = 500;                    // så mange for mye før vi regner med at
 const [BLOCKS, KEY] = [30, 12];       // så mange kan én ha blokkert, og så mye av who er merket til den som er blokkert
 const GROUNDS = ['stygge ord', 'mobbing', 'spurte om private ting', 'voksenprat', 'noe annet'];
 const REASONS = GROUNDS.length;       // så mange grunner å velge mellom når man melder fra, se verden/romtavle.js
+const QUIET = 600e3;                  // så lenge mellom hver e-post fra samme rom
 const MAKES = 8;                      // koder vi prøver før vi gir opp å finne en ledig
 // Hvorfor forbindelsen ble lukket. Spillet leser tallene, se WHY i verden/rom.js.
 const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007, enemy: 4008, shut: 4009, pause: 4010, wait: 4011, moved: 4012 };
@@ -30,7 +32,7 @@ const [REACH, CLOSER, CROWD] = [14, 9, 8]; // meter. Lenger unna enn dette går 
 // Et tall fra 1 til 999999 som er likt for alle i rommet, så de får den samme banen.
 const seedOf = (code) => 1 + (parseInt(code.replaceAll('-', '').slice(0, 8), 16) % 999999);
 // Det fremmede kan si til hverandre: at den bruker evnen sin, og apelyder. I Sandbox deler dere lekene, og i jungelen ser dere basen til den som kom først.
-const HEARS = { lobby: ['evne', 'rop'], sandbox: ['evne', 'rop', 'sandbox'], jungel: ['evne', 'rop', 'eier', 'eier?', 'bygg', 'bygg?', 'endre', 'merke', 'gong', 'hogd'] };
+const HEARS = { lobby: ['evne', 'rop'], sandbox: ['evne', 'rop', 'sandbox'], jungel: ['evne', 'rop', 'eier', 'eier?', 'bygg', 'bygg?', 'endre', 'merke', 'gong', 'hogd', 'sisten'] };
 // I en modus går bare meldingene til den modusen, og skuddene.
 const TALKS = { gladiator: 'kamp', uendelig: 'kamp', bossjakt: 'kamp', overlev: 'borg', monsteret: 'monster' };
 for (const mode of ROUNDS) HEARS[mode] = ['evne', 'rop', 'syn', TALKS[mode] ?? mode];
@@ -126,6 +128,7 @@ async function voiceOf(env, { tale: how, ord, nr }) {
 // Lyden fra dem som er meldt, til den voksne som følger med.
 async function listen(request, env, key) {
   if (!env.KONTROLL || !same(request.headers.get('x-kontroll'), env.KONTROLL)) return new Response('nei', { status: 403 });
+  if (key === 'bruk') return Response.json(await hall(env).use());
   if (!key) return Response.json(await hall(env).kept());
   const found = await hall(env).kept(key);
   return found ? new Response(found.sound) : new Response('finnes ikke', { status: 404 });
@@ -172,7 +175,12 @@ export class Rom extends DurableObject {
   }
 
   // Fordeleren teller timene til taket på kostnaden. Den får et merke for rommet, og ikke koden. Svarer den ikke, går rommet som før.
-  async count() { try { await hall(this.env).friendly(this.ctx.id.toString(), this.people().length); } catch { /* da telles ikke dette */ } }
+  async count() { try { await hall(this.env).friendly(this.ctx.id.toString(), this.people().length, this.read()); } catch { /* da telles ikke dette */ } }
+
+  // Meldingene siden sist. De telles, for de bruker av gratisdøgnet.
+  got = 0;
+  read() { const n = this.got; this.got = 0; return n; }
+  heard() { if (++this.got >= TOLD) this.ctx.waitUntil(this.count()); }
 
   // De som er her, den som har vært her lengst først. Hver har { seat, order, me, locked }.
   people(but = null) {
@@ -307,8 +315,9 @@ export class Rom extends DurableObject {
   // Sier fra til den voksne som følger med. Uten TIL og POST i oppsettet skjer det ingenting. Meldingen er lagret uansett.
   async mail(why, about, room) {
     const { POST, TIL } = this.env;
-    if (!POST || !TIL) return;
-    try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nSe tjeneste/rom/LESMEG.md for hvordan spilleren stenges ute.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
+    if (!POST || !TIL || Date.now() - (this.mailed ?? 0) < QUIET) return;
+    this.mailed = Date.now();
+    try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nEr det mange meldinger på én gang fra samme rom, får du bare den første. Skriv «hør på meldingene» i prosjektchatten, så hentes opptakene. De slettes etter 30 dager.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
   }
 
   // Skiltet «OWNER». Bare kontoene i EIER får det, også på åpne steder, og de andre får bare vite at skiltet er på.
@@ -337,6 +346,7 @@ export class Rom extends DurableObject {
   }
 
   async webSocketMessage(ws, text) {
+    this.heard();
     const mine = ws.deserializeAttachment();
     if (mine.gone) return;
     if (text instanceof ArrayBuffer) { this.sound(ws, mine, text); return; }
@@ -452,7 +462,7 @@ export class Aapen extends Rom {
 
   gone(ws, seat) { this.send(ws, JSON.stringify({ t: 'borte', seat, boss: this.bossOf(ws, ws.deserializeAttachment()) })); }
 
-  count() { return hall(this.env).count(this.code, this.people().length); }
+  count(gone = null) { this.code ??= this.people()[0]?.room; return hall(this.env).count(this.code, this.people().length, this.read(), gone); }
 
   async fetch(request) {
     const [, code] = new URL(request.url).pathname.split('/');
@@ -476,6 +486,7 @@ export class Aapen extends Rom {
   }
 
   async webSocketMessage(ws, text) {
+    this.heard();
     const mine = ws.deserializeAttachment();
     if (mine.gone) return;
     if (text instanceof ArrayBuffer) { this.sound(ws, mine, text); return; }
@@ -484,7 +495,10 @@ export class Aapen extends Rom {
     try { m = JSON.parse(text); } catch { m = null; }
     if (!m || typeof m !== 'object' || Array.isArray(m)) { this.out(ws, NO.rude); return; }
     switch (m.t) {
-      case 'p': { const p = cleanPose(m); if (p) { this.spots.set(ws, { x: p.h[0], z: p.h[2], k: p.k }); this.minutes.get(ws)?.trim(Date.now()); this.say(ws, mine, { ...p, f: mine.seat }); } break; }
+      case 'p': { const p = cleanPose(m); if (p) {
+        const before = Array.isArray(m.q) ? m.q.slice(0, 3).map((q) => q && typeof q === 'object' && cleanPose(q)).filter(Boolean) : [];
+        if (before.length) p.q = before;
+        this.spots.set(ws, { x: p.h[0], z: p.h[2], k: p.k }); this.minutes.get(ws)?.trim(Date.now()); this.say(ws, mine, { ...p, f: mine.seat }); } break; }
       case 'm': {
         const known = HEARS[mine.place].includes(m.k);
         const whole = known && ['sandbox', 'jungel'].includes(mine.place); // basen og lekene er for store til å vaskes her. Spillet sjekker dem selv
@@ -625,6 +639,6 @@ export class Aapen extends Rom {
     this.code ??= mine.room;
     ws.serializeAttachment({ ...mine, gone: true });
     for (const p of this.seenBy(ws, mine)) this.gone(p.ws, mine.seat);
-    this.ctx.waitUntil(this.count());
+    this.ctx.waitUntil(this.count(mine.who));
   }
 }

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { look, stamp } from './funn.js';
 import { roomPaint } from './hatter.js';
 import { Buttons } from './knapper.js';
-import { hintOf, isOpen } from './laaser.js';
+import { hintOf, isOpen, unreleased, waitsFor } from './laaser.js';
 import { grant, owns, putOn, stamp as bought, worn } from './oppgaver.js';
 import { CELL, COLUMNS, SHOWN } from './samlebok-bilder.js';
 import { HIGH, LEAN, OUT, UP, WIDE, bark, halo, pages, tabSpot } from './samlebok-form.js';
@@ -89,7 +89,7 @@ export class Book {
   async load() {
     const picture = async (name) => { const image = new Image(); image.src = new URL(`./bilder/${name}.webp`, import.meta.url).href; await image.decode(); return image; };
     const font = async () => { document.fonts.add(await new FontFace(FONT, `url(${new URL('./skrift/caesar-dressing.woff2', import.meta.url).href})`, { unicodeRange: 'U+20-2E, U+3A-FF' }).load()); };
-    const [icons, leaves] = await Promise.all([picture('bokbilder-16'), picture('bok-blader'), font()].map((p) => p.catch((error) => { console.warn('Boka mangler noe', error); return null; })));
+    const [icons, leaves] = await Promise.all([picture('bokbilder-17'), picture('bok-blader'), font()].map((p) => p.catch((error) => { console.warn('Boka mangler noe', error); return null; })));
     if (this.gone) return;
     Object.assign(this, { icons, leaves, ready: Boolean(icons), drawn: '' });
     if (leaves) this.back = paper(leaves);
@@ -422,7 +422,7 @@ export class Book {
     const [hidden, full] = [!have && SECRET.has(chapter.key), have >= item.of];
     this.thing(item, x, y, size, size, item.id.length + 20, false);
     this.ink(hidden ? '???' : item.name, mid, 634, 76, have ? AMBER : INK, { most: 620 });
-    const words = full ? 'You have it!' : item.lock && !isOpen(item.lock) ? `Locked. ${hintOf(item.lock)}.` : item.hint;
+    const words = full ? 'You have it!' : item.lock && !isOpen(item.lock) ? `${unreleased(item.lock) ? '' : 'Locked. '}${hintOf(item.lock)}.` : waitsFor(item.hint) ? `${waitsFor(item.hint)}.` : item.hint;
     this.lines(words, mid, 728, 38, full ? GREEN : '#efe3bd', 560);
     if (item.of > 1) this.ink(`${have}/${item.of}`, mid, 806, 48, full ? AMBER : INK);
   }

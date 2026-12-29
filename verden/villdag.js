@@ -183,7 +183,7 @@ export class Wilderness extends Secret {
   }
 
   // Porten hjem er stengt mens dere leker.
-  get shut() { return 'Hit the drum to stop the game.'; }
+  get shut() { return this.tag.net.on ? 'Stop the game\nin the menu first.' : 'Hit the drum to stop the game.'; }
 
   // --- Knappene ---
 
@@ -279,7 +279,7 @@ export class Wilderness extends Secret {
       return;
     }
     this.plank.update(delta, this.top.open ? { lines: this.lines, news: 'top' } : { lines: this.lines, keep: Boolean(this.race.lines), news: this.tag.lines || (this.course.lines && !this.race.lines) ? `${this.lines[0]}${this.tag.lines ? ` ${parseInt(this.lines[1], 10)}` : ''}` : this.favours?.news ?? `${this.bananas.size}` });
-    if (this.top.open) { if (this.hut.on) this.hut.toggle(); return; } // det som skjer på bakken, venter til du er nede igjen
+    if (this.top.open) { if (this.hut.on) this.hut.toggle(); this.tag.net.away(); return; } // det som skjer på bakken, venter til du er nede igjen
     if (this.bounce.stale) Object.assign(this.bounce, { stale: false, targets: this.springs });
     this.bounce.update(delta);
     this.use.update(delta);
