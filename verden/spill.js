@@ -1605,8 +1605,8 @@ export class Game {
       const palms = {};
       for (const [side, h] of Object.entries(this.held)) {
         const palm = h.position.clone().addScaledVector(h.direction, PALM);
-        const { sofa, arcade } = this.quest?.lobby ?? {};
-        if (!sofa?.near(palm) && !arcade?.near(palm)) palms[side] = palm;
+        const { sofa, arcade, toys } = this.quest?.lobby ?? {};
+        if (!sofa?.near(palm) && !arcade?.near(palm) && !toys?.pong.plays(side)) palms[side] = palm; // racketen skal ikke dra deg bortover når du slår lavt
       }
       // Et høyt monster drar seg fram som apen, med gulvet like langt under skuldrene. Ellers nådde ikke hendene ned.
       const up = this.upAt(this.head.x, this.head.z);
