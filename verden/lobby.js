@@ -36,6 +36,7 @@ import { CLOCK, PILLARS, StoryPort } from './storport.js';
 import { GuestSign, guestsWelcome } from './moduser.js';
 import { ICE, ledges } from './lysramme.js';
 import { CABINET, HALL, KENNEL, LOUNGE, OPENING, SCORES, SHOP, STORY, WARDROBE, beside } from './plantegning.js';
+import { DeckDoor } from './dekkdor.js';
 import { LobbyFolk, folkComes } from './lobbyfolk.js';
 import { TopBoard, leads } from './toppliste.js';
 import { YourBoard } from './poengkort.js';
@@ -215,7 +216,8 @@ export class Lobby {
     this.signs = new LobbySigns(this.group);
     // Inne i portalhallen, på veggen mellom den og stua, og innerst.
     if (guestsWelcome()) this.guests = new GuestSign(this.quest, this.wall(this.group, HALL.x[0], 1, Math.PI / 2));
-    this.best = new TopBoard(this.wall(this.group, HALL.x[1] - 1.95, HALL.z[1], Math.PI));
+    this.hatch = new DeckDoor(this); // soldekket
+    this.best = new TopBoard(this.wall(this.group, HALL.x[1] - 1.3, HALL.z[1], Math.PI));
     if (closed) {
       const shut = new Shutters();
       shut.add(this.wall(this.group, SHOP.x, SHOP.z, SHOP.turn), { wide: WIDTH });
@@ -686,12 +688,13 @@ export class Lobby {
     const { game } = this;
     this.time += delta;
     this.tick();
-    this.group.visible = game.head.distanceTo(this.position) < FAR;
+    this.group.visible = game.head.distanceTo(this.position) < FAR || this.hatch.inside;
     this.pals.update(delta);
     this.followers?.update(delta);
     this.folk?.update(delta);
     if (!this.group.visible) return;
     if (!this.figures && ADMIN) this.makeFigures(); // bare admin kommer hit
+    this.hatch.update(delta);
     this.sofa.update(delta);
     this.arcade?.update(delta);
     this.shop?.update(delta);
@@ -775,6 +778,7 @@ export class Lobby {
     this.pals.dispose();
     this.followers?.dispose();
     this.folk?.dispose();
+    this.hatch.dispose();
     this.toys.dispose();
     this.book?.dispose();
     this.computer.dispose();

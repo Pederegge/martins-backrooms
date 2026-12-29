@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, SIZE } from './bane.js';
-import { BACKDOOR, HALL, OPENING, WARDROBE } from './plantegning.js';
+import { BACKDOOR, DECK, HALL, LOUNGE, OPENING, WARDROBE, onDeck } from './plantegning.js';
 
 const EXTRA = 0.08;       // så mye bredere enn synsfeltet regnes det med, i radianer
 const TALL = [-1, 7];     // fra under gulvet til over taket
@@ -18,9 +18,15 @@ const BUDGET = 2;         // millisekunder per bilde til å gjøre klar lista n�
 const BITE = 1500;        // så mange punkter eller trekanter regnes det på før klokka sjekkes
 const GAP = 0.25;         // så mye bredere enn de er, regnes åpningene, for øynene står litt fra hverandre
 // Veggene mellom rommene: hvor de står, fra hvor til hvor, og åpningene i dem.
+// Døra til soldekket er en åpning bare når den ikke er lukket, se dekkdor.js.
+export const DECK_DOOR = [];
+const ROOMS = /^(vegg|gulv|feil)/; // gangene, se gulerom.js
+const MARKS = /^(flekker|henger)/; // flekkene og ledningene på veggene der
+const HUGE = 20; // meter. Det som er større enn dette, hører til gangene
 const WALLS = [
   { along: 'z', at: OPENING.x, span: HALL.z, open: [OPENING.z, BACKDOOR.z] },
   { along: 'x', at: WARDROBE.door.z, span: WARDROBE.x, open: [WARDROBE.door.x] },
+  { along: 'x', at: HALL.z[1], span: [LOUNGE.x[0] - 30, HALL.x[1] + 30], open: DECK_DOOR },
 ];
 
 const frustum = new THREE.Frustum();
@@ -286,14 +292,18 @@ export class InView {
       whole.visible = true;
       for (const o of list) this.show(o, false);
     }
-    this.big.forEach(({ o, cells, boxes }, i) => this.show(o, near[i].some((k) => this.holds(cells[k]) && this.fits(boxes, 6 * k))));
-    for (const o of this.loose) this.show(o, this.any(o, can));
+    // Gjennom glasset på soldekket skal du se verdensrommet, og ikke baksiden av gangene. Da gjelder bare det som står i selve lobbyen.
+    const deck = onDeck(at.x, at.z);
+    const space = deck || (DECK_DOOR.length && at.x > DECK.x[0] - 8);
+    this.big.forEach(({ o, cells, boxes }, i) => this.show(o, near[i].some((k) => (!space || (this.sight.lobby(cells[k]) && !ROOMS.test(o.name) && !(deck && MARKS.test(o.name)))) && this.holds(cells[k]) && this.fits(boxes, 6 * k))));
+    for (const o of this.loose) this.show(o, !(deck && MARKS.test(o.name)) && this.any(o, can));
     for (const o of this.small) {
       if (!o.geometry.attributes.position) continue; // formen er ikke kommet ennå, eller den lages i skyggeleggeren
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       ball.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
       const { min, max } = o.geometry.boundingBox;
+      if (space && ball.radius > HUGE) { this.show(o, false); continue; }
       this.show(o, (/uTime|uRise/.test(o.material.vertexShader ?? '') ? !this.hidden(ball) : this.fits(this.span(min, max, o.matrixWorld))) && !this.behind(o, eye) && this.near(ball, can));
     }
     for (const [root, r, inside] of this.folk(game)) {
