@@ -41,7 +41,7 @@ export class Crew {
     const { wild } = this;
     const wide = this.jammed ? wild : 0.4 * wild; // på plassen sin holder han hendene unna deg
     const hand = (s) => mate.at(s * (0.2 + 0.16 * wide), 0.5 - 0.14 * wide + 0.09 * wide * Math.sin(t + s * 1.6), 0.2 + 0.08 * wide);
-    return { look: eye, mood: wild > 0.3 ? 'scared' : 'laugh', roll: -0.3 + 0.16 * wild * Math.sin(t * 0.8), hands: { L: hand(1), R: hand(-1) } };
+    return { look: eye, mood: wild > 0.3 ? 'scared' : 'laugh', roll: -0.3 + 0.16 * wild * Math.sin(t * 0.8), hands: { L: this.jammed ? hand(1) : mate.at(-0.04, 0.4 + 0.03 * wild * Math.sin(t), 0.34), R: hand(-1) } }; // den innerste hånda ligger på magen, ellers stikker den gjennom seteryggen din
   }
 
   // Hvor Bo er på vei inn, i sekunder siden jageren kom.
