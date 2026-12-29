@@ -6,6 +6,7 @@
 //   Stua:       x fra -3 til 5,  z fra 0 til 20.   Speilet, porten til historien, TV-kroken midt på gulvet, butikken, poengene og lekene
 //   Åpningen:   x er 5,          z fra 2 til 8.    Seks meter bred, uten dør. Innerst er det en til, z fra 18 til 20
 //   Hallen:     x fra 5 til 13,  z fra -4 til 20.  En portal for hver modus
+//   Soldekket:  x fra 7 til 13,  z fra 20 til 34. Bak endeveggen i hallen, med glass mot verdensrommet. Døra er z 20, x fra 5 til 7. Se soldekk.js
 //   Garderoben: x fra 5 til 13,  z fra -10 til -4. Så stor fordi man styrer monstrene der. Åpningen mot hallen går fra x 7 til 11
 const quarter = Math.PI / 2;
 
@@ -15,6 +16,11 @@ export const BACKDOOR = { x: 5, z: [18, 20] };
 export const HALL = { x: [5, 13], z: [-4, 20] };
 // Ligger ruta på kartet i garderoben?
 export const inWardrobe = (x, y) => x * 2 - 10 < WARDROBE.z[1] && 13 - y * 2 > WARDROBE.x[0];
+// Soldekket er målt i verden, for det har glass mot minus z og baugen mot x. bay er plassen innenfor døra, og door er midten av den.
+export const DECK = { x: [30, 44], z: [0, 6], bay: { x: [30, 34], z: [6, 8] }, door: { x: 30, z: 7 } };
+export const onDeck = (x, z) => x > DECK.x[0] && x < DECK.x[1] + 0.5 && z < (x < DECK.bay.x[1] ? DECK.bay.z[1] : DECK.z[1]);
+// Ligger ruta på kartet på soldekket? Der er det glass i stedet for vegger og tak.
+export const deckCell = (x, y) => onDeck(x * 2 + 1, y * 2 + 1);
 export const WARDROBE = { x: [5, 13], z: [-10, -4], door: { x: [7, 11], z: -4 }, back: { x: 9, z: -10, turn: 0 } };
 
 // Lyspærene rundt speilet og tavlene i garderoben. at er stedet i verden: varmt ved speilet og de snille, og rødt ved de onde.
@@ -63,7 +69,7 @@ export const GATES = [
   { to: 'kokos', x: 9, y: 0, turn: 2, colour: 'varm', rgb: [1, 0.72, 0.08], side: 1 },
   { to: 'ting', x: 11, y: 0, turn: 2, colour: 'lilla', rgb: [0.6, 0.16, 1], side: 1 },
   { to: 'uendelig', x: 13, y: 0, turn: 2, colour: 'bla', rgb: [0.05, 0.6, 1], side: 1 },
-  { to: 'overlev', x: 14, y: 2, turn: 3, colour: 'gronn', rgb: [0.5, 0.85, 0.05], side: 1 },
+  { to: 'overlev', x: 14, y: 2, turn: 3, colour: 'gronn', rgb: [0.5, 0.85, 0.05], side: -1 },
   { to: 'bossjakt', x: 13, y: 3, turn: 0, colour: 'rod', rgb: [1, 0.08, 0.42], side: -1 },
   { to: 'sandbox', x: 4, y: 3, turn: 0, colour: 'hvit', rgb: [0.62, 0.78, 1], side: 1 },
 ];

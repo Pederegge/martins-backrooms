@@ -127,7 +127,8 @@ export const latestRound = (key) => (latest?.key === key ? latest.at : null);
 
 // --- Tavla i lobbyen ---
 
-const [WIDE, HIGH, LOW] = [3.5, 2.2, 0.55]; // meter. Den fyller endeveggen innerst i portalhallen, fra portalen og bort til hjørnet
+const [WIDE, HIGH, LOW] = [3.5, 2.2, 0.55]; // meter, før den blir gjort mindre
+const SCALE = 0.62; // den deler endeveggen innerst i portalhallen med tavla til Build to survive, etter at soldekket fikk døra si der
 const OUT = 0.17;        // så langt ut fra veggen den henger
 const DOTS = 440;        // punkter per meter
 const [W, H] = [Math.round(WIDE * DOTS), Math.round(HIGH * DOTS)];
@@ -170,7 +171,8 @@ export class TopBoard {
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, 0.015 - LOW - HIGH / 2, 0.35);
     this.mesh.add(framed(WIDE, HIGH, OUT, ICE), face, this.sweep, floor);
-    this.mesh.position.y = LOW + HIGH / 2;
+    this.mesh.scale.setScalar(SCALE);
+    this.mesh.position.y = (LOW + HIGH / 2) * SCALE;
     parent.add(this.mesh);
     // Kommer du rett fra en runde, vises lista den står på først.
     Object.assign(this, { page: latest?.key ?? null, wait: latest ? 14 : TURNS[0], from: 0, clock: 0 });

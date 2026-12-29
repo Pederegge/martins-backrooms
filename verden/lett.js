@@ -135,6 +135,20 @@ export const BOSSES = {
   ],
 };
 
+// Når flere mennesker spiller sammen. Alt her gjelder for hver venn over nett, så alene er spillet nøyaktig som ellers. Bossjakt har sitt i BOSSES.
+export const TEAM = {
+  // foes er hvor mange fiender det er for hver av dere, der 1,5 er en runde alene med to boter. room er hvor mange flere som er oppe samtidig, og extra det meste maskinen tåler av dem.
+  // boss er hvor mye mer sjefen tåler, pause ganger tiden mellom angrepene, og soon tiden til den neste kommer opp.
+  gladiator: { foes: 1.3, room: 1, boss: 1, pause: 0.65, soon: 0.5 },
+  extra: 2,
+  // I gangene er det et monster til for hver venn. nose og rest er som i DEEPER, og bonus er sekundene for en ny etasje, for flere finner veien fortere.
+  uendelig: { nose: 0.8, rest: 0.8, bonus: 0.88 },
+  // foes er hvor mange flere tyver det er i bølgen, og tough hvor mye mer de tåler.
+  overlev: { foes: 0.35, tough: 0.35, soon: 0.7 },
+  // Går det lett, stiger det ett trinn for hver bølge, og sliter dere, synker det. For hvert trinn er det så mange flere fiender og så mye kortere pauser. Se medgang.js.
+  tide: { low: -2, high: 3, foes: 0.1, pause: 0.94 },
+};
+
 // Kokosnøttkastingen. Runden er lik hver gang, så poengene kan sammenlignes. Tallene i par går fra starten av runden til slutten.
 export const COCONUTS = {
   get time() { return pick('kokos', 'time'); }, get apes() { return pick('kokos', 'apes'); },

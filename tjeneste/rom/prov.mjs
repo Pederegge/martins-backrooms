@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { makePass, readPass, sign } from '../bevis.js';
 import { LASTS, memory } from './forelder.js';
 import { isName } from '../../verden/satser.js';
-import { weightOf } from './tak.js';
+import { LEFT, dayShare, weightOf } from './tak.js';
 
 const writePass = (secret, { who, name, voice }) => makePass(secret, { id: who, name, ape: 'natt', voice });
 const need = createRequire(`${process.env.MODULER ?? process.cwd()}/x.js`);
@@ -31,7 +31,8 @@ async function kws(r) {
 const reports = []; // det rommene sender til tjenesten med kontoene
 const port = Number(process.argv[2]) || 0;
 let seats = '4'; // resten av prøven er skrevet for fire på et åpent sted, og åtte prøves for seg
-const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle', friends = process.env.TALE_VENNER ?? '') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, PLASSER: process.env.PLASSER ?? (port ? '' : seats), ...((process.env.EIER ?? (friends && boss)) && { EIER: process.env.EIER ?? boss }), ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), TALE_VENNER: friends, KONTROLL: 'hemmelig', ...(open === 'alle' || friends || port) && { KWS_ID: 'id', KWS_NOKKEL: 'nokkel', KWS_SVAR: 'svar', KWS_RETUR: 'retur' } }, outboundService: kws, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle', friends = process.env.TALE_VENNER ?? '') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, PLASSER: process.env.PLASSER ?? (port ? '' : seats), ...((process.env.EIER ?? (friends && boss)) && { EIER: process.env.EIER ?? boss }), ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), TALE_VENNER: friends, ...(plan && { PLAN: 'gratis', BRUKT: plan }), KONTROLL: 'hemmelig', ...(open === 'alle' || friends || port) && { KWS_ID: 'id', KWS_NOKKEL: 'nokkel', KWS_SVAR: 'svar', KWS_RETUR: 'retur' } }, outboundService: kws, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+let plan = '';
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
 
@@ -279,6 +280,33 @@ else try {
     lone.send({ t: 'm', k: 'prat', d: 1 }); await quiet(); assert.ok(!three[0].p.all.some((x) => x.k === 'prat'));
     // Er runden full, åpnes en ny
     for (let i = 0; i < 4; i++) await join('apen?sted=gladiator').next('hei'); assert.equal((await join('apen?sted=gladiator').next('hei')).who.length, 0);
+  }
+  // Åpent uten tale mellom fremmede: vennene fra det samme rommet med kode hører hverandre overalt, og ingen andre hører noe, heller ikke en man er på lag med
+  {
+    await mf.dispose(); mf = make(10000, 'alle', '', 'alle'); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
+    const go = async (more) => { const p = join(`apen?${more}`); p.hei = await p.next('hei'); p.send({ t: 'p', n: 1, h: [p.hei.seat * 30, 1, 0, 0, 0, 0, 1], k: 'martins-kart' }); return p; };
+    const [a, b, c, d, e] = [await go('flokk=123456&vennetale=1'), await go('flokk=123456&vennetale=1'), await go('flokk=654321&vennetale=1&tale=1'), await go('tale=1'), await go('flokk=123456&vennetale=f')];
+    assert.equal(a.hei.tale, true); assert.equal(d.hei.tale, false); assert.equal(e.hei.tale, false, 'under 13 uten ja'); assert.equal(e.hei.nei, true);
+    assert.equal(b.hei.who[0].talk, true); assert.equal(c.hei.who[0].talk, false, 'ser ikke tale hos en den ikke kan høre'); assert.ok(!JSON.stringify([a, b, c].map((p) => [p.hei, p.all])).includes('123456'), 'koden går ikke til noen');
+    a.send({ t: 'lag', seat: c.hei.seat }); await c.next('lag'); c.send({ t: 'lag', seat: a.hei.seat }); await c.next('lag', (x) => x.how === 'nå');
+    a.ws.send(new Uint8Array([4])); assert.deepEqual((await b.next('lyd')).bytes, [a.hei.seat, 4]); await quiet(); for (const p of [c, d, e]) assert.equal(heard(p), 0);
+    // Det bare venner hører, tas ikke vare på når noen melder fra
+    b.send({ t: 'meld', seat: a.hei.seat, why: 1 }); await b.next('meldt'); await quiet(); assert.deepEqual(await (await fetch(`${url.replace(/^ws/, 'http')}/opptak`, { headers: { 'x-kontroll': 'hemmelig' } })).json(), []);
+    // Er talen med fremmede på, kan en som bare har ja til venner, fortsatt bare høres av dem
+    await mf.dispose(); mf = make(10000, 'alle', 'alle', 'alle'); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
+    const [x, y, z] = [await go('flokk=123456&vennetale=1'), await go('flokk=123456&vennetale=1&tale=1'), await go('tale=1')]; for (const p of [x, y, z]) p.send({ t: 'p', n: 1, h: [p.hei.seat, 1, 0, 0, 0, 0, 1], k: 'martins-kart' }); await quiet();
+    x.ws.send(new Uint8Array([5])); await y.next('lyd'); await quiet(); assert.equal(heard(z), 0); z.ws.send(new Uint8Array([6])); await y.next('lyd'); await quiet(); assert.equal(heard(x), 0); y.ws.send(new Uint8Array([7])); await x.next('lyd'); await z.next('lyd');
+  }
+  // Gratisutgaven: rommene med kode telles med, og er det meste av døgnet brukt, slipper ingen nye inn på de åpne stedene. Vennene kommer inn som før
+  {
+    assert.ok(Math.abs(dayShare({ rooms: 28.2, players: 0 }) - 1) < 0.01 && Math.abs(dayShare({ rooms: 1, players: 55.6 }) - 1) < 0.01);
+    await mf.dispose(); plan = '0.1'; mf = make(10000); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
+    const hall = async () => { const ns = await mf.getDurableObjectNamespace('FORDELER'); return ns.get(ns.idFromName('alle')); };
+    const f = join('ny'); const code = (await f.next('hei')).code; await join(code).next('hei'); await quiet();
+    assert.deepEqual(await (await hall()).tally(), [2]); await join('apen').next('hei');
+    f.ws.close(); await quiet(); await quiet(); assert.deepEqual(await (await hall()).tally(), [1]);
+    await mf.dispose(); plan = String(LEFT); mf = make(10000); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen').end, 4011, 'fullt for i dag');
+    const late = join('ny'); await join((await late.next('hei')).code).next('hei'); plan = '';
   }
   // Fri gjetting stoppes
   await mf.dispose(); mf = make(5); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
