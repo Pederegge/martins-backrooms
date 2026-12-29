@@ -218,6 +218,7 @@ export function putHat(figure, root, hat) {
     mesh.name = 'Hodet hatt';
     mesh.frustumCulled = false;
     mesh.userData.pynt = true;
+    mesh.userData.spins = name === 'blades';
     const { holder, inside } = seat(figure, name);
     inside.add(mesh);
     mesh.userData.holder = holder;

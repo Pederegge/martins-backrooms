@@ -1,4 +1,4 @@
-// Bevegelsene til apene i byen i jungelen, se mylder.js. Brukes bare av mylder.cjs, som regner dem ut én gang og skriver dem til modeller/mylder.bin.
+// Bevegelsene til apene i byen i jungelen, se mylder.js. Brukes bare av mylder.cjs, som regner dem ut én gang og skriver dem til modeller/mylder-2.bin.
 // Hver bevegelse går i ring: long er hvor mange sekunder den varer, og do svarer med hva apen gjør når k går fra 0 til 1.
 // L og R er stedene hendene er: til siden, opp og fram fra bakken under apen. up løfter den, x og z flytter den, spin er kollbøtter framover, roll legger den på siden og turn snur den.
 // ting er opptil fire ting den holder på med: [form, x, y, z, rundt x, rundt y, rundt z]. Formene står i mylderting.js.
