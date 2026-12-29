@@ -6,6 +6,7 @@
 import { befriend, owns, putOn, worn } from './oppgaver.js';
 import { onFresh } from './friskt.js';
 import { TESTING } from './tester.js';
+import { PETWEAR } from './dyrevarer.js';
 import { GOODS, goodOf } from './varer.js';
 
 const STORE = `chimps.dyr${TESTING ? '.test' : ''}`;
@@ -77,12 +78,22 @@ export function feedPet() {
   return stageOf(kind) > before;
 }
 
+// Det dyret ditt har på seg, se dyrepynt.js.
+export const petWear = () => ({ neck: worn().petneck ?? null, hat: worn().pethat ?? null });
+
 // --- De andre i rommet ---
 
-// Kort, for alt om hvordan du ser ut må få plass i én liten melding. s er størrelsen i trinn.
-export function petCard() { const k = petKind(); return k ? { k, s: stageOf(k) } : null; }
+// Kort, for alt om hvordan du ser ut må få plass i én liten melding. s er størrelsen i trinn, og n og h er numrene på det dyret har på hals og hode, fra 1.
+const number = (id) => PETWEAR.findIndex((g) => g.id === id) + 1;
+const thing = (n, slot) => { const g = Number.isInteger(n) ? PETWEAR[n - 1] : null; return g?.slot === slot ? g.id : null; };
+export function petCard() {
+  const k = petKind();
+  if (!k) return null;
+  const [n, h] = Object.values(petWear()).map(number);
+  return { k, s: stageOf(k), ...(n ? { n } : {}), ...(h ? { h } : {}) };
+}
 export function petOf(card) {
   if (!PETS.some((p) => p.pet === card?.k)) return null;
   const s = Number.isInteger(card.s) ? Math.min(STAGES, Math.max(0, card.s)) : 0;
-  return { kind: card.k, size: SMALL + (GROWN - SMALL) * (s / STAGES) };
+  return { kind: card.k, size: SMALL + (GROWN - SMALL) * (s / STAGES), wear: { neck: thing(card.n, 'petneck'), hat: thing(card.h, 'pethat') } };
 }
