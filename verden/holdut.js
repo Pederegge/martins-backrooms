@@ -15,22 +15,25 @@ import { GUARD, Guard, loadGuards } from './vakter.js';
 
 const LONG = 32;           // sekunder han trenger når ingen forstyrrer
 const COMES = [0.2, 1, 1.9, 7, 7.7, 8.6, 14, 14.6, 15.4, 20, 20.7, 21.5, 24]; // når hver av dem kommer, i sekunder han har jobbet
-const FROM = [0, 0, 1, 2, 2, 1, 3, 0, 3, 2, 1, 3, 0]; // og hvor den kommer fra, se places
+const FROM = [0, 0, 0, 2, 2, 1, 3, 0, 3, 2, 1, 3, 0]; // og hvor den kommer fra, se places. Den første flokken kommer bare der du ser, se faces
+const EXTRA = [[2.8, 0], [9.4, 3], [16.2, 2], [18, 1], [22.3, 2], [25, 3], [26.5, 0]]; // de som kommer i tillegg på LEGEND: når, og hvorfra
 const SEAS = [{ from: [7.6, 46.6], to: [12.6, 47.2] }, { from: [56.8, 44.2], to: [51.8, 44.6] }]; // der de går i land, til venstre og høyre for høyden
 const DEEP = 1.1;          // så langt under bunnen begynner de, så hodet er under vann, i meter
-const CREW = 5;            // så mange er det av dem
+const [CREW, MORE] = [5, 1]; // så mange av dem kan være der på en gang, og så mange til på LEGEND. Med to til blir det for tungt
 const HURRY = 1.25;        // de løper litt fortere enn vaktene ellers, for veien er lang
 const GUN = { x: 0.7, z: -2.1, near: 1.05, hand: 0.42 }; // hvor nøttesprøyta ligger, målt fra pulten, og så nær må du være for å ta den
-const PEAS = { many: 40, speed: 26, far: 21, hits: 4, wide: 0.72, stops: 0.22 }; // nøttene i lufta, farten, hvor langt de går, hvor mange en vakt tåler, og så lenge stopper hver av dem den
+const [BEHIND, ASIDE] = [[1.4, 1.2, 1.8, 2.2], 0.5]; // så langt bak nøttesprøyta du står når kampen begynner, den første plassen som er ledig, og så langt til venstre for den
+const PEAS = { many: 40, speed: 26, far: 21, hits: 4, wide: 0.72, stops: 0.22 }; // nøttene i lufta, farten, hvor langt de går, hvor mange en vakt tåler på medium, og så lenge stopper hver av dem den
 const CHIPS = { many: 70, each: 6, last: 18, lasts: 0.8 }; // bitene når en nøtt knekker: på det meste, per treff, når vakten går i bakken, og sekunder de varer
 const [BACK, PAST] = [4.6, 1.3]; // så langt bak porten begynner de, og så langt på denne siden er de gjennom, i meter
 const YOURS = 3.4;         // står du så nær en vakt, går den på deg i stedet
+const AGAIN = 7;           // sekunder uten et skudd før du får høre hvordan den virker en gang til
 const CUT = 3.2;           // så lenge er han satt ut når de når ham
 const RESTS = 6;           // og så lenge etterpå får han være i fred
 const NUTS = [[1.9, -1.9], [2.6, -2.6], [-0.5, -2], [-0.9, -1.3], [1.5, -3]]; // kokosnøtter rundt pulten
 const NEARS = 3;           // så nær deg eller Pip går den rett på. Lenger unna er den for langt nede i bakken til å se dere
 const PATIENCE = 7;        // så lenge ventes det på at han kommer fram til pulten
-const SAYS = [[0.02, 'I fixed their old radio!', 'jubel'], [0.34, 'Password... 1234?', 'undring'], [0.6, 'It WAS 1234!', 'jubel'], [0.86, 'In! I am a genius.', 'kom']];
+const SAYS = [[0.02, 'I fixed their old PC!', 'jubel'], [0.34, 'Password... 1234?', 'undring'], [0.6, 'It WAS 1234!', 'jubel'], [0.86, 'In! I am a genius.', 'kom']];
 
 const spot = new THREE.Matrix4();
 const [turned, size, AHEAD] = [new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(0, 0, 1)];
@@ -41,6 +44,9 @@ export class Siege {
     const { game, bane, console: desk, friends, throwing } = island;
     Object.assign(this, { island, game, bane, desk, friends, done, work: 0, cut: 0, waited: 0, sent: 0, said: 0, hurt: 0, crew: [] });
     [this.pip] = friends.mates;
+    const { more, tough } = rules();
+    this.hits = Math.round(PEAS.hits * tough);
+    this.comes = [...COMES.map((when, i) => [when, FROM[i]]), ...(more ? EXTRA : [])].sort((p, q) => p[0] - q[0]);
     const [a, b] = [...line.gaps].sort((p, q) => Math.abs((q[0] + q[1]) / 2 - desk.at.x) - Math.abs((p[0] + p[1]) / 2 - desk.at.x))[0]; // den lengst borte, så du har tid og plass
     this.gate = { x: (a + b) / 2, z: line.z + PAST };
     const [c, d] = line.gaps.find((g) => g[0] !== a);
@@ -64,7 +70,7 @@ export class Siege {
     game.sound.prepare?.('holo', 'horn', 'knapp', 'kroppsfall', 'plaskstor', 'nottreff', 'nottreff-2', 'nottreff-3');
     loadGuards().then((file) => {
       if (this.gone) return;
-      for (let i = 0; i < CREW; i++) {
+      for (let i = 0; i < CREW + (more ? MORE : 0); i++) {
         const x = this.gate.x + ((i % 3) - 1) * 0.9;
         const z = line.z - BACK;
         const g = new Guard(file, game, bane, this.group, { x, y: bane.groundAt(x, z), z }, { round: 0 });
@@ -107,14 +113,17 @@ export class Siege {
     // Den går aldri tom her. Det er varmen som sier når du må vente.
     this.gat = new Gatling({
       game, group, me: { gatling: 1 }, law: { carry: { gatling: { most: 1 } } }, match: { spend: () => true }, puffs: world.puffs,
-      wall: () => false, fire: (from, way) => { if (this.peas.length < PEAS.many) this.peas.push({ at: from.clone(), way: way.clone(), gone: 0 }); },
+      wall: () => false, fire: (from, way) => { if (this.peas.length < PEAS.many) this.peas.push({ at: from.clone(), way: way.clone(), gone: 0 }); this.shot = true; },
     }, this.look);
   }
 
   // Tar du den, sitter den i høyre hånd til Pip er ferdig.
-  grabs() {
+  grabs(delta) {
     const { game, lying, gat } = this;
-    if (gat.owned) return;
+    if (gat.owned) {
+      if (!this.shot && (this.puzzled += delta) > AGAIN) this.teach();
+      return;
+    }
     const at = lying.position;
     const near = Math.hypot(at.x - game.head.x, at.z - game.head.z) < GUN.near || Object.values(game.hands()).some((h) => h.position.distanceTo(at) < GUN.hand);
     if (!near || this.island.throwing.held.R) return;
@@ -122,7 +131,13 @@ export class Siege {
     gat.put(true);
     this.island.throwing.busy = 'R';
     game.shudder(0.8, 160, 'R');
-    game.say(game.inVR ? 'Turn the crank\nwith your left hand!' : 'Hold click to shoot!', 4);
+    this.teach();
+  }
+
+  // Hvordan den virker. Du hører det igjen til du har skutt.
+  teach() {
+    this.puzzled = 0;
+    this.game.say(this.game.inVR ? 'Turn the crank\nwith your left hand!' : 'Hold click to shoot!', 4);
   }
 
   // Nøttene i lufta. En vakt som blir truffet, stopper et øyeblikk, og etter noen treff går den i bakken.
@@ -173,7 +188,7 @@ export class Siege {
     const { game } = this;
     g.dents = (g.dents ?? 0) + 1;
     g.stops = PEAS.stops;
-    const last = g.dents >= PEAS.hits;
+    const last = g.dents >= this.hits;
     for (let i = 0; i < (last ? CHIPS.last : CHIPS.each) && this.bits.length < CHIPS.many; i++) { // nøtta går i biter
       const any = () => Math.random() - 0.5;
       const go = new THREE.Vector3(any() * 4, 1 + 2.5 * Math.random(), any() * 4).addScaledVector(p.way, -1.5);
@@ -181,7 +196,7 @@ export class Siege {
     }
     this.island.world.puffs.puff(p.at.x, p.at.y, p.at.z, last ? 0.5 : 0.22, 0.5, 0, 0.6, 0);
     game.sound.from('nottreff', p.at.toArray(), { level: last ? 1.5 : 1, rate: (last ? 0.8 : 0.95) + 0.12 * Math.random(), reach: 9 });
-    game.struck?.(PEAS.hits - g.dents, PEAS.hits);
+    game.struck?.(this.hits - g.dents, this.hits);
     if (last) g.hit({ x: p.way.x * 9, z: p.way.z * 9 });
   }
 
@@ -205,10 +220,10 @@ export class Siege {
       const next = SAYS[this.said];
       if (next && this.work / LONG > next[0]) { this.said++; talk(game, pip, next[1], next[2]); }
       if (!this.told && this.work > 1.2) { this.told = true; if (!this.gat.owned) game.say('Take the nut gun!\nProtect Pip!', 4); }
-      if (this.work > (COMES[this.sent] ?? Infinity)) this.send();
+      if (this.work > (this.comes[this.sent]?.[0] ?? Infinity)) this.send();
     }
     desk.show(this.working ? { title: this.cut ? 'STOPPED' : 'HACKING', done: Math.min(1, this.work / LONG), cut: this.cut > 0 } : {});
-    this.grabs();
+    this.grabs(delta);
     this.fly(delta);
     for (const g of this.crew) this.move(delta, g);
     if (this.work < LONG) return;
@@ -216,15 +231,32 @@ export class Siege {
     this.done();
   }
 
+  // Setter deg ved nøttesprøyta med ansiktet mot porten de første kommer ut av. Kalles i mørket etter filmen, for ellers kan du stå bak portalen eller med ryggen til dem.
+  faces() {
+    const { places: [first], lying: { position: gun }, bane, game: { body, head, forward, camera, inVR } } = this;
+    const [x, z] = [first.to[0] - gun.x, first.to[1] - gun.z];
+    const far = Math.hypot(x, z);
+    for (const back of BEHIND) {
+      const at = { x: gun.x - (x / far) * back + (z / far) * ASIDE, z: gun.z - (z / far) * back - (x / far) * ASIDE };
+      if (!bane.clearAt(at.x, at.z, 0.3)) continue;
+      body.position.x += at.x - head.x;
+      body.position.z += at.z - head.z;
+      break;
+    }
+    const turn = Math.atan2(-x, -z) - Math.atan2(-forward.x, -forward.z);
+    if (inVR) this.game.turnBody(turn); else camera.rotation.y += turn;
+  }
+
   // En til er på vei. Er alle opptatt, venter den. Du hører hvor den kommer fra: et horn bak porten, eller et plask i sjøen.
   send() {
     const { game } = this;
     const g = this.crew.find((o) => o.state === 'borte');
     if (!g) return;
-    const place = this.places[FROM[this.sent]];
+    const from = this.comes[this.sent][1];
+    const place = this.places[from];
     const { from: [x, z], to: [a, b], wide = 0, wet } = place;
     const aside = wide * ((this.sent % 3) - 1);
-    const fresh = FROM[this.sent] !== FROM[this.sent - 1];
+    const fresh = from !== this.comes[this.sent - 1]?.[1];
     this.sent++;
     g.home = { x: x + aside, y: this.bane.groundAt(x + aside, z), z };
     g.reset();
