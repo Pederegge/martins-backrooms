@@ -27,6 +27,7 @@ import { shuffled } from './smaatt.js';
 import { Blackout } from './kopimorke.js';
 import { CopyClock } from './kopiklokke.js';
 import { Cameras } from './kopikameraer.js';
+import { CloneGlass } from './kloneglass.js';
 import { HandMarks, along, trail } from './haandmerker.js';
 import { route } from './etterlatt.js';
 import { BoFilm } from './gjensyn.js';
@@ -176,6 +177,7 @@ export class Copies {
     this.dusk = new Blackout(this);
     this.clock = new CopyClock(this);
     this.cameras = new Cameras(this);
+    this.tiny = new CloneGlass(this); // den lille klonen av deg, helt frivillig
     prepare().catch(() => {}); // sier fra selv hvis den mangler
     bane.freeze();
     loadApes().then((file) => { if (!this.gone) this.fill(file); }).catch((error) => { console.error(error); game.onTrouble(error); });
@@ -310,6 +312,7 @@ export class Copies {
     this.dusk.update(delta);
     this.clock.update(delta);
     this.cameras.update(delta);
+    this.tiny.update(delta);
     if (this.taken) { this.kiki.update(delta); this.taken.update(delta); return; }
     if (this.bold !== undefined) this.stand(delta);
     this.kiki.update(delta);
@@ -815,6 +818,7 @@ export class Copies {
     this.dusk.dispose();
     this.clock.dispose();
     this.cameras.dispose();
+    this.tiny.dispose();
     this.beam.dispose();
     const { game } = this;
     this.quest.stage = undefined;

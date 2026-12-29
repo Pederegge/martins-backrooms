@@ -6,6 +6,7 @@ import { Builds } from './byggnett.js';
 import { signOf } from './gester.js';
 import { chosenHat } from './hatter.js';
 import { Guest, placeOf } from './gjest.js';
+import { petCard } from './dyret.js';
 import { Many } from './flertall.js';
 import { connect } from './flokk.js';
 import { Convoy } from './lagferd.js';
@@ -163,7 +164,7 @@ export class Together {
     if (FAMILY && !room.open) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit, hat, trail, blade, medal } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null, owner: Boolean(game.tag?.on && !room.open), helper: game.tag?.which === 2 }); // de du ikke kjenner, får vite om skiltet fra tjenesten
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null, owner: Boolean(game.tag?.on && !room.open), helper: game.tag?.which === 2, pet: petCard() }); // de du ikke kjenner, får vite om skiltet fra tjenesten
     room.sayOwner(Boolean(game.tag?.on));
     this.send(now);
     this.many.sort(this.guests);
