@@ -126,8 +126,9 @@ const SHOTS = [
     f.tones = { drone: 1, rise: 0.6 + 0.3 * smooth(t, 2, 4), pulse: 3 };
     f.lean(delta, 1, 0.55 + 0.45 * smooth(t, 1, 1.7) - 0.3 * smooth(t, 2.6, 4));
     run(f, t, delta);
+    f.claws(t, [[1.1, 1, -0.7], [2.3, 2, 1.1], [3.5, 1, -0.4]]);
+    for (const s of [1.1, 2.3, 3.5]) if (f.at(s)) { f.game.sound.once('ras'); f.game.shudder?.(1, 500); }
     if (f.at(0.5)) f.hear('sjimp-skrik', f.runs[0]?.chimp ?? HERE, 1.2, 9);
-    if (f.at(1.7)) { f.game.sound.once('ras'); f.game.shudder?.(1, 700); }
   } },
   // Sett bakfra: fire små aper, og en åpning med lys. Så er dere ute.
   { long: 3.8, still: true, go(f) {
@@ -143,6 +144,8 @@ const SHOTS = [
     f.tones = { drone: 0.9 * (1 - smooth(t, 2.6, 3.6)), pulse: 3 };
     f.lean(delta, 1, 0.2);
     run(f, t, delta);
+    f.claws(t, [[1.2, 1, 0.5], [2.5, 2, -0.9]]);
+    for (const s of [1.2, 2.5]) if (f.at(s)) { f.game.sound.once('ras'); f.game.shudder?.(1, 500); }
     if (f.at(0.6)) f.think('“We are out! GO!”', 1.8);
     if (f.at(3.7)) f.tone.cut();
   } },
@@ -211,6 +214,22 @@ export class IllusionFilm extends Cuts {
       const far = i ? 25 : 25 - 11 * near;
       return { x: HERE.x + far * Math.sin(a), z: HERE.z + far * Math.cos(a), y: floor - 22 * (1 - up) - (i ? 0 : 3 * near), size: 10, lean: 0.35 + (i ? 0.15 : 0.55) * near, to: HERE, reach: i ? 0.4 : near };
     });
+  }
+
+  // De store hendene slår ned rett bak dere mens dere løper. slams er når, hvem av de store det er, og hvor langt til siden.
+  claws(t, slams) {
+    const { runs, floor } = this;
+    const last = Math.min(...runs.filter(Boolean).map((h) => h.chimp.x));
+    for (const who of new Set(slams.map((s) => s[1]))) {
+      const own = slams.filter((s) => s[1] === who);
+      const [when, , side] = own.find((s) => t < s[0] + 0.7) ?? own.at(-1);
+      const { root, bones } = this.giants.all[who]?.figure ?? {};
+      if (!bones?.HåndR) continue;
+      root.updateWorldMatrix(true, true);
+      const palm = bones.HåndR.getWorldPosition(V());
+      const down = smooth(t, when - 0.45, when) * (1 - 0.8 * smooth(t, when + 0.35, when + 1));
+      root.position.add(V(last - 1.5 - 1.6 * (1 - down), floor + 0.5 + 4.5 * (1 - down), HERE.z + side).sub(palm));
+    }
   }
 
   play(delta) {

@@ -2,6 +2,7 @@
 // Du flyttes i mørket mellom hvert bilde, og kan hoppe over ved å holde inne knappen, se klipp.js. Etterpå er du tilbake hos vennene dine på toppen.
 import { Cuts } from './klipp.js';
 import { PLACE } from './leirspeil.js';
+import { Showing } from './visning.js';
 
 const [DAY, NOON] = [0, 60];         // tida på døgnet nede i jungelen mens dere ser, se villnatt.js
 const GATE = { x: 77, z: 93 };       // portalen, se wildMap i villmark.js
@@ -12,12 +13,30 @@ const view = (long, at, to, high, tilt, lines) => ({ long,
   play(f) { for (const [when, text, seconds] of lines) if (f.at(when)) f.think(text, seconds); },
 });
 
+// Klippene på skjermen, i sekunder ut i bildet, og det Mango sier til hvert av dem, se visning.js.
+const GAMES = [[3.2, 'Every game in the lobby\nis open now!', 3.2], [7, 'Battle your friends!', 2.2], [9.6, 'Beat the giants!', 2.2]];
+const ENDS = 12.3;
+
 const { sin, cos } = Math;
 const SHOTS = [
-  view(5.5, { x: 85, z: 91 }, { x: 75, z: 77 }, 4.2, -0.24, [[0.7, 'You did it! The whole\njungle is ours now.', 3.8]]),
-  view(5, { x: 71, z: 60 }, { x: 57, z: 40 }, 5, -0.1, [[0.6, 'Climb, slide, dive\nand build a base.', 3.6]]),
-  view(5, { x: PLACE.x + 4.3 * sin(PLACE.turn), z: PLACE.z + 4.3 * cos(PLACE.turn) }, PLACE, 2.9, 0.06, [[0.6, 'Change your look here,\nby the fire.', 3.4]]),
-  view(9.5, { x: GATE.x - 1.2, z: GATE.z - 5.5 }, GATE, 1.3, 0, [[0.6, 'This portal goes to the lobby.\nAll the games are open!', 4], [5, 'The green portal there\nbrings you back here.', 3.6]]),
+  view(5, { x: 85, z: 91 }, { x: 75, z: 77 }, 4.2, -0.24, [[0.7, 'You did it! The whole\njungle is ours now.', 3.8]]),
+  view(4.4, { x: 71, z: 60 }, { x: 57, z: 40 }, 5, -0.1, [[0.6, 'Climb, slide, dive\nand build a base.', 3.6]]),
+  view(4.4, { x: PLACE.x + 4.3 * sin(PLACE.turn), z: PLACE.z + 4.3 * cos(PLACE.turn) }, PLACE, 2.9, 0.06, [[0.6, 'Change your look here,\nby the fire.', 3.4]]),
+  // Portalen til lobbyen, og på en skjerm foran den det som venter der: hallen, og et par av spillene. Så er det bare å begynne.
+  { long: 16.4,
+    go(f) {
+      f.stand(GATE.x - 1.2, GATE.z - 5.5, GATE, 0);
+      f.raise(f.game.bane.earth(GATE.x - 1.2, GATE.z - 5.5) + 1.3);
+      const { head } = f.game;
+      f.screen = head.clone().add(head.clone().set(GATE.x - head.x, 0, GATE.z - head.z).setLength(2.7));
+      f.screen.y += 0.3;
+    },
+    play(f, t, delta) {
+      if (f.at(0.6)) f.think('This portal goes\nto the lobby.', 2.4);
+      for (const [when, text, seconds] of GAMES) if (f.at(when)) { f.showing.next(f.screen, f.game.head); f.think(text, seconds); }
+      if (f.at(ENDS)) { f.showing.left.length = 0; f.showing.next(); f.think('Now the real fun begins!\nPick a game!', 3.6); }
+      f.showing.update(delta);
+    } },
 ];
 
 export class Tour extends Cuts {
@@ -25,6 +44,7 @@ export class Tour extends Cuts {
   constructor(game, chapter, done) {
     super(game, SHOTS, done);
     this.chapter = chapter;
+    this.showing = new Showing(game, ['lobby', 'duell', 'bossjakt']);
   }
 
   get alone() { return false; } // Mango er med og forteller
@@ -32,6 +52,8 @@ export class Tour extends Cuts {
   get mood() { return { tension: 0, heat: 0.8, hunted: false, theme: 'jungel' }; }
 
   play(delta) { super.play(delta); if (!this.over) this.chapter.style?.update(delta); } // tavla ved bålet er tom til den har sett deg
+
+  dispose() { if (this.over) return; super.dispose(); this.showing.dispose(); }
 
   arrive() {
     const { top, night } = this.chapter;

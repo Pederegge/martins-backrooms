@@ -83,6 +83,16 @@ const CLIPS = {
       return { from: l(3.5 - 0.12 * t, 0.25, 0.95), to: l(0.8, 0.2, 0.55), fov: 50, alone: true };
     },
   },
+  // Lobbyen når alt er åpent: hallen med portalene, og så tett forbi noen av dem.
+  lobby: {
+    mode: 'martins-kart',
+    long: 3.7,
+    ready: async () => { const q = T.game.quest; q.finale?.dispose(); q.finale = null; T.game.trip = null; await T.run(1); return Boolean(q.lobby?.gates || q.gates); },
+    film: (t) => {
+      const { group } = T.game.quest.lobby, V = T.game.head.constructor, at = (x, y, z) => group.localToWorld(new V(x, y, z)).toArray();
+      return t < 1.9 ? { from: at(9.2, 1.5, 17.5 - 1.1 * t), to: at(11.4, 1.2, 4), fov: 66 } : { from: at(8.4, 1.2, -1.4 + 1.3 * (t - 1.9)), to: at(13, 1.2, 2.6 + 1.3 * (t - 1.9)), fov: 66 };
+    },
+  },
   // Apebyen, tre steder. Den er med på turen i åpningen, se apeby.js.
   jungel: {
     long: 3.9,
@@ -132,7 +142,7 @@ const HELP = () => {
     T.apes = list.map(([name, x, z]) => new Hero(T.game, file, { x, z, who: who(name), legs: true }));
   };
   // Apene som ellers er i modusen, og skiltene, er ikke med når scenen er satt opp.
-  T.names = () => (T.game.quest.chapter.apes?.bots ?? []).map((b) => b.plate);
+  T.names = () => (T.game.quest.chapter?.apes?.bots ?? []).map((b) => b.plate);
   T.extras = () => { const c = T.game.quest.chapter; return [...[c, ...Object.values(c)].map((o) => o?.bots).filter(Array.isArray).flat().flatMap((b) => [b.plate, b.chimp.root]), c.board?.mesh, c.board?.root]; };
   // Flytter en av dem. fast er hvor fort armene går.
   T.runs = (hero, dt, x, z, fast, { heading = 0, mood = 'horror', moving = true } = {}) => {
