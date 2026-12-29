@@ -113,7 +113,7 @@ class Pal extends Mate {
         const at = pals.outside(t.at);
         if (at.distanceTo(chest) > CATCH + t.r) continue;
         this.lazy = 0.8;
-        if (!this.toy && Math.random() < HANDS) {
+        if (!this.toy && !t.giant && Math.random() < HANDS) {
           pals.toys.lend(this.who.id, t);
           this.cry('sjimp-glad', 0.7);
           this.then('show', { plan: pals.plan(this) });
@@ -485,7 +485,7 @@ export class Pals {
   looseToy(mate) {
     const { toys } = this;
     const taken = this.mates.map((m) => m.act?.toy);
-    const can = toys.toys.filter((t) => t.at.y < 0.42 && !toys.holder(t) && !taken.includes(t) && t.speed.length() < 1 && (toys.crated(t) || this.clear(t.at.x, t.at.z, 0.02)));
+    const can = toys.toys.filter((t) => !t.giant && t.at.y < 0.42 && !toys.holder(t) && !taken.includes(t) && t.speed.length() < 1 && (toys.crated(t) || this.clear(t.at.x, t.at.z, 0.02)));
     const near = this.inside(V(mate.x, 0, mate.z));
     const loose = can.filter((t) => !toys.crated(t)).sort((a, b) => gap(a.at, near) - gap(b.at, near));
     return loose[0] ?? pick(can.filter((t) => t.voice === 'ball')) ?? null;
