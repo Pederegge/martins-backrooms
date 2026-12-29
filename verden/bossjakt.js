@@ -5,7 +5,8 @@ import { CELL } from './bane.js';
 import { HUGE, MIDDLE, arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
 import { number } from './fellesskap.js';
 import { FightNet } from './kampnett.js';
-import { BOSSES } from './lett.js';
+import { BOSSES, TEAM } from './lett.js';
+import { Tide } from './medgang.js';
 import { level, livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
 import { Race } from './rekordjakt.js';
@@ -85,6 +86,7 @@ export class BossRush {
     this.net.empty();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
+    this.tide.set(0);
     this.net.start(livesIn('bossjakt', livesOf));
     this.team.begin();
     game.unlock();
@@ -104,7 +106,7 @@ export class BossRush {
   get bulk() {
     const bots = this.friends ? 0 : Math.max(0, this.team.bots.length - 2);
     const again = this.lap ? (bite(ALL) / bite(this.at)) * (1 + BOSSES.laps.tough * this.lap) : 1;
-    return BOSSES.grades[level()].tough * (1 + BOSSES.friend * this.friends + BOSSES.bot * bots) * again;
+    return BOSSES.grades[level()].tough * (1 + BOSSES.friend * this.friends + BOSSES.bot * bots) * again * (this.friends ? this.tide.foes : 1);
   }
 
   // Og hvor hardt den presser på.
@@ -113,7 +115,7 @@ export class BossRush {
     const { stand, heave } = grades[level()];
     const pace = { ...CALM, ...this.boss.pace, stand, heave };
     if (this.lap) Object.assign(pace, { pause: Math.min(laps.pause, pace.pause) * laps.haste ** this.lap, windup: Math.max(0.55, Math.min(laps.windup, pace.windup) * laps.warning ** this.lap), steady: 1, firm: Math.max(1.8, pace.firm), tricks: true });
-    pace.pause *= haste ** this.friends;
+    pace.pause *= haste ** this.friends * (this.friends ? this.tide.pause : 1);
     return pace;
   }
 
@@ -203,7 +205,7 @@ export class BossRush {
     if (m) this.health = Math.max(0, Math.min(1, m.health / (m.whole ?? m.kind.health)));
   }
 
-  get standing() { return { s: this.state, n: this.beaten, t: Math.round(this.time * 10) / 10, v: Math.round(this.wait * 10) / 10, p: this.game.sword.power, k: this.short }; }
+  get standing() { return { s: this.state, n: this.beaten, t: Math.round(this.time * 10) / 10, v: Math.round(this.wait * 10) / 10, p: this.game.sword.power, k: this.short, h: this.tide.level }; }
 
   // Det lederen sier.
   stands(d, fresh) {
@@ -211,6 +213,7 @@ export class BossRush {
     this.strong = number(d.p, 0, 9);
     this.time = number(d.t, 0, 1e5);
     this.short = d.k === true;
+    this.tide.set(d.h);
     if (d.s === 'sverd') { if (this.state !== 'sverd') this.begin(); return; }
     if (this.state === 'sverd' && !fresh && !this.game.sword.owned && d.s === 'pause') return;
     if (beaten > this.beaten && !fresh && this.state === 'slag') { this.beaten = beaten - 1; this.down(); } else {
@@ -242,7 +245,8 @@ export class BossRush {
     this.huge = this.giants[boss.kind] ?? null;
     const { huge } = this;
     const kinds = huge ? [] : [boss.kind];
-    game.wave(kinds.length, kinds, PACKED);
+    game.wave(kinds.length, kinds, PACKED + Math.min(TEAM.extra, this.friends));
+    this.had = this.quest.lives;
     const small = boss.brood && { ...boss.brood, most: boss.brood.most + BOSSES.more * Math.min(1, this.friends) };
     this.brood.begin(boss.brood && this.kinds.has(KINDS[boss.brood.kind].figure ?? boss.brood.kind) ? small : null);
     if (huge) huge.rouse(boss.blows * rules().tough * this.bulk, MIDDLE);
@@ -307,6 +311,7 @@ export class BossRush {
   down() {
     const { game, boss } = this;
     this.dropPrize();
+    if (!this.net.follows) this.tide.judge(this.had - this.quest.lives, this.friends + 1);
     this.beaten++;
     this.waited = 0;
     this.team.won();

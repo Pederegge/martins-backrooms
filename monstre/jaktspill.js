@@ -28,7 +28,7 @@ import { Blaster } from './blaster.js';
 import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
 import { CASTING } from '../verden/kamp.js';
-import { FIERCE, GENTLE, MONSTERS } from '../verden/lett.js';
+import { FIERCE, GENTLE, MONSTERS, TEAM } from '../verden/lett.js';
 import { onLevel, rules } from '../verden/nivaa.js';
 import { Crowd } from './flokk.js';
 import { BOSS_FIGURES } from './bosser.js';
@@ -225,6 +225,10 @@ export class HuntGame extends FightGame {
     const own = apeFile();
     const danger = bane.settings.danger ?? 0;
     const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y) && t.kind !== 'aal').slice(0, MONSTERS[bane.key] ?? MOST);
+    // Med venner i rommet er det plass til flere. De sover til vennene er her, se TEAM i verden/lett.js.
+    const crew = Math.min(TEAM.extra, this.together?.room?.people.size ?? 0);
+    const spare = (bane.spare ?? []).slice(0, crew);
+    homes.push(...spare);
     const sea = bane.sea; // i havet er det bare ålen
     const cast = CAST[bane.key] ?? CAST.andre;
     const kindOf = (t, i) => t.kind ?? cast[i % cast.length];
@@ -271,8 +275,9 @@ export class HuntGame extends FightGame {
     this.monsters = homes.map((t, i) => make({ danger, home: t, kind: kindOf(t, i), place: i }));
     // Denne brukes når ingen har satt ut noe monster, og til prank-husene der.
     if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
-    while (this.arena && this.monsters.length < PACKED) this.monsters.push(make({ danger }));
+    while (this.arena && this.monsters.length < PACKED + crew) this.monsters.push(make({ danger }));
     for (const m of this.monsters) { m.onArmour = (...how) => this.crack(...how); m.onFall = (o) => this.thud(o); m.onShield = (...how) => this.clang(...how); }
+    spare.forEach((_, i) => { const m = this.monsters.at(i - spare.length); m.spare = i + 1; m.banish(); m.sunk = 1; m.root.visible = false; });
     if (this.arena || bane.friendly) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);
     this.apePath = own;
@@ -552,13 +557,13 @@ export class HuntGame extends FightGame {
     const { danger } = this;
     this.pause = (this.pause ?? 0) - delta;
     if (this.pause > 0) return;
-    this.pause = 0.8; // én om gangen, så det ikke hakker
+    this.pause = 0.8 * (this.quest?.chapter?.soon ?? 1); // én om gangen, så det ikke hakker
     for (const m of this.monsters) if (Math.abs(m.danger - danger) > 0.1) m.harden(danger);
     if (!this.queue.length || this.mates?.follows) return;
     if (this.arena && this.monsters.filter((m) => m.away <= 0).length >= (this.most ?? MOST)) return;
     // En boss trenger det monsteret som har kroppen dens, og de andre lar det helst stå.
     const figure = KINDS[this.queue[0]]?.figure ?? this.queue[0];
-    const able = this.monsters.filter((m) => m.away === Infinity && m.sunk === 1);
+    const able = (this.mates?.company ? this.monsters.slice(0, this.mates.pool) : this.monsters).filter((m) => m.away === Infinity && m.sunk === 1);
     const free = KINDS[this.queue[0]]?.title && figure in BOSS_FIGURES ? able.find((m) => m.boss && m.figures[figure]) : able.find((m) => !m.boss) ?? able[0];
     if (!free) return;
     // Bare plasser det går an å komme til deg fra.
