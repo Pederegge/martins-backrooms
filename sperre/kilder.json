@@ -218,7 +218,16 @@
       "verden/lyd": "natt-ugle.mp3 natt-ulv.mp3 natt-rev.mp3"
     }
   },
+
   {
+    "navn": "Ståldøra som slås ned",
+    "kilde": "Freesound 879268, 843340, 262538, 589621, 703247 og 885107, klippet og blandet",
+    "lisens": "CC0 1.0",
+    "bevis": "Hver lyd er merket Creative Commons 0 på freesound.org, sett 29.12.2026",
+    "filer": {
+      "verden/lyd": "stalslag.mp3 stalbrak.mp3"
+    }
+  },  {
     "navn": "Bildene våre",
     "kilde": "Tegnet eller regnet ut med skript, eller tatt av vårt eget spill",
     "lisens": "vår egen",
