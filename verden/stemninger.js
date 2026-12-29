@@ -179,11 +179,11 @@ const RECIPES = {
   // Endeløse ganger og Be the monster går gjennom de samme stilene. Hver får sin egen luft.
   uendelig: (bane) => HALLS[styleOf(bane)], monsteret: (bane) => HALLS[styleOf(bane)], sandbox: (bane) => (bane.wilds ? RECIPES.overlev : bane.pieces ? null : HALLS[styleOf(bane)]),
 
-  // Be a thing: et dukkehus om ettermiddagen. Hyggelig, men litt for stille.
+  // Be a statue: en statuehall om natten. Varmt lampelys, kaldt måneskinn og helt stille.
   ting: {
     shade: [0.94, 0.9, 1.1], bright: [1.12, 1.02, 0.88], vivid: 0.2,
-    mist: { tint: [0.9, 0.7, 0.44], thick: 0.02, high: 0.8 },
-    drifts: [{ many: 70, tint: [0.9, 0.7, 0.4], size: 0.008, way: [0.02, -0.02, 0.02], sway: 0.25, blink: 0.5, wide: 9, tall: 2.6 }],
+    mist: { tint: [0.6, 0.62, 0.7], thick: 0.014, high: 0.7 },
+    drifts: [{ many: 70, tint: [0.86, 0.78, 0.62], size: 0.008, way: [0.02, -0.02, 0.02], sway: 0.25, blink: 0.5, wide: 9, tall: 2.6 }],
   },
 
   // Gun Ape PvP: skitten og hard der det er hall, og samme luft som stedet ellers når det er ute.

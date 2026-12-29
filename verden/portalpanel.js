@@ -29,7 +29,7 @@ const SHOWS = 0.16;                     // sekunder det bruker på å komme
 
 // Det viktigste om hver modus, i noen få ord.
 const ABOUT = {
-  gladiator: 'How many waves can you beat?', duell: 'Bonk the other apes', overlev: 'Build walls and hold them', kokos: 'Hit as many targets as you can', ting: 'Hide as a thing. Then find them',
+  gladiator: 'How many waves can you beat?', duell: 'Bonk the other apes', overlev: 'Build walls and hold them', kokos: 'Hit as many targets as you can', ting: 'Stand still. Then find who is alive',
   monsteret: 'Catch the apes. Then hide', uendelig: 'Find the stairs in time', bossjakt: 'All the bosses, one by one', sandbox: 'Toys, monsters and no rules',
 };
 

@@ -78,7 +78,7 @@ const SHOTS = {
   duell: { mode: true, at: [57, 22], to: [57, 5], cast: [['ape', 'Ooka', 57.15, 20.62, 'agent']] },
   monsteret: { mode: true, at: [33, 45], to: [33, 30], cast: [['mutant', 'mutant', 33.3, 42.1]] },
   kokos: { mode: true, at: [33, 47], to: [33, 30] },
-  ting: { mode: true, at: [20, 20], to: [40, 22] },
+  ting: { mode: true, at: [33, 41.4], to: [33, 30] },
   uendelig: { mode: true, at: [33, 43], to: [33, 20], cast: [['vanlig', 'vanlig', 33.5, 37]] },
   overlev: { mode: true, at: [29, 79], to: [29, 60] },
   sandbox: { mode: true, at: [57, 22], to: [57, 40], cast: [['leke', 'hugeduck', 56.2, 26.6], ['leke', 'huge', 58.4, 29], ['leke', 'hugebanana', 57.6, 25]] },

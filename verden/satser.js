@@ -31,7 +31,7 @@ export const LISTS = {
     { id: 'bolge2', text: 'Gladiator: reach wave 2', on: 'bolge', goal: 2, best: true, points: 20 },
     { id: 'tatt1', text: 'Be the monster: catch 3', on: 'tatt', goal: 3, points: 25 },
     { id: 'tv1', text: 'Score in a TV game', on: 'tv', goal: 1, points: 20 },
-    { id: 'ting1', text: 'Play Be a thing', on: 'ting', goal: 1, points: 20 },
+    { id: 'ting1', text: 'Play Be a statue', on: 'ting', goal: 1, points: 20 },
     { id: 'lop1', text: 'Jungle: finish a tree race', on: 'lop', goal: 1, points: 25 },
     { id: 'boss1', text: 'Boss rush: beat 1 boss', on: 'boss', goal: 1, points: 30 },
     { id: 'etasje3', text: 'Endless halls: floor 3', on: 'etasje', goal: 3, best: true, points: 30 },

@@ -1544,7 +1544,7 @@ export class Game {
     this.forward.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
     standAt(this.head, delta);
     const still = this.light || (this.trip && !free) || this.stuck;
-    // Er du en ting i Be a thing, flytter kapittelet både den og kameraet bak den, se styring.js.
+    // Kapittelet kan holde deg fast, som når du er vakt i mørket i Be a statue.
     if (!this.light && this.quest?.chapter?.steer?.(delta, move, fast)) {
       this.arms.letGo();
       this.body.updateMatrixWorld(true);

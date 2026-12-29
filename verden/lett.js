@@ -164,21 +164,23 @@ export const COCONUTS = {
 // moves er runden da alle blinkene begynner å gli, slide hvor langt, rest pausen mellom skuddene til apene, og par det minste de sikter mot til sammen.
 export const CUP = { apes: 3, rounds: ['nuts', 'ammo', 'spears', 'bow', 'bazooka'], time: 25, arrives: 6, pause: 5, shows: 6, late: 7, moves: 2, slide: 0.8, rest: [1, 2], par: 700 };
 
-// Be a thing. I hver runde er du enten en ting som gjemmer seg, eller den som leter. Resten av apene gjør det motsatte, eller er med deg.
-// seekers er hvor mange aper som leter mens du gjemmer deg, hiders hvor mange som gjemmer seg mens du leter, head sekunder til å gjemme seg,
-// sharp hvor fort de legger merke til noe, og run farten når de har sett deg.
-export const DISGUISES = {
+// Be a statue. I hver runde er du enten en statue eller vakten. Resten av apene gjør det motsatte, eller er med deg.
+// guards er hvor mange aper som er vakter mens du er statue, hiders hvor mange som er statuer mens du er vakt, og statues hvor mange som bare er stein.
+// head er sekunder før den første gangen lyset kommer, lit hvor lenge lyset er på hver gang, og dark hvor lenge det er av imellom.
+// sharp er hvor fort vaktene legger merke til at noe rører seg, run farten når de har sett deg, og sly hvor flinke apene er til å stå stille.
+export const STATUES = {
   apes: 5,               // hjertene står i valg.js
   rounds: [
-    { you: 'hide', seekers: 2, head: 22, time: 50, sharp: 1.1, run: 1.6 },
-    { you: 'seek', hiders: 4, head: 9, time: 100, sly: 0.3 },
-    { you: 'hide', seekers: 3, head: 18, time: 65, sharp: 1.6, run: 1.9 },
-    { you: 'seek', hiders: 5, head: 9, time: 95, sly: 0.7 },
+    { you: 'hide', guards: 1, statues: 20, head: 13, lit: [16, 18, 20], dark: 7, sharp: 0.9, run: 1.7 },
+    { you: 'seek', hiders: 4, statues: 16, head: 5, lit: [40, 34, 30], dark: 3.5, sly: 0.3 },
+    { you: 'hide', guards: 2, statues: 22, head: 11, lit: [18, 20, 22], dark: 6, sharp: 1.3, run: 2 },
+    { you: 'seek', hiders: 5, statues: 22, head: 5, lit: [38, 32, 28], dark: 3.5, sly: 0.75 },
   ],
-  hiccup: [8, 13],                       // sekunder mellom hver gang du hikker så de hører det. Når du er låst, holder du pusten dobbelt så lenge
-  still: 1, near: [6, 1], close: [3, 3], // poeng i sekundet for å stå stille, og hvor mye mer når noen som leter er så nær
-  dare: 10, daring: 9, lasted: 50,       // poeng for å lage lyd når noen er nærmere enn daring, og for å holde ut runden
-  find: 40, wrong: 4,                    // poeng for hver du finner, og sekunder du mister når det bare var en ting
+  grace: 0.8,                              // sekunder etter at lyset kommer før du må stå stille
+  still: [0.09, 0.11, 0.24], look: 0.5,    // så langt kan hodet og hendene flytte seg i meter, og hodet snu seg i radianer, før det synes. look er på skjermen
+  stand: 1, bold: 2, near: [4, 1], close: [1.7, 2], // poeng i sekundet for å stå stille, hvor mye mer for en modig positur, og når en vakt er så nær
+  banana: 15, bananas: 3, lasted: 50,      // gullbananene som kommer i mørket, og poeng for å holde ut runden
+  find: 40, wrong: 4,                      // poeng for hver du finner, og sekunder du mister når det bare var stein
 };
 
 // Navnet på modusen der alle er mot alle. Det står bare her. Nøkkelen er duell, og den endres ikke, for den er i lagringen til folk.
