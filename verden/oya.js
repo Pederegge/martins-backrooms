@@ -9,7 +9,7 @@ import { loadMaterials } from './verden.js';
 import { place } from './ruinby.js';
 import { boatModel } from './baat.js';
 import { loadFoam } from './bolger.js';
-import { Sea, boat, wet, wild } from './sjo.js';
+import { LEVEL, Sea, boat, wet, wild } from './sjo.js';
 import { ACROSS, buildWalls, spikes, THICK, wallsOf } from './leir.js';
 import { CAGE } from './bur.js';
 import { Fires } from './bakkelys.js';
@@ -118,7 +118,7 @@ async function build(bane, renderer) {
   boat.value.set(0, 0, 0, 0);
   const group = new THREE.Group();
   const mats = {
-    sand: grit(sandMap, { pale: 0.42, bright: 1.25, side: THREE.FrontSide, relief: 0.05, ground: true }),
+    sand: grit(sandMap, { ponds: 0.49, shore: LEVEL + 0.02, pale: 0.42, bright: 1.25, side: THREE.FrontSide, relief: 0.05, ground: true }),
     wall: grit(wallMap, { pale: 0.5, bright: 1.9 }),
     concrete: grit(concreteMap, { pale: 0.35, bright: 1.7, side: THREE.FrontSide, relief: 0.03 }),
     wood: grit(barkMap, { pale: 0.3, bright: 5 }),
@@ -175,7 +175,7 @@ async function build(bane, renderer) {
 
   const sea = new Sea(shared.uNoise, { depth: '(length((vP.xz - vec2(32.0, 29.0)) / vec2(27.0, 30.0)) - 0.915) * 7.0', shore: 14 });
   await foam;
-  const sky = skyDome(shared.uNoise);
+  const sky = skyDome(shared.uNoise, { moon: [-0.5, 0.42, -0.7] });
   const puffs = new Puffs(shared.uNoise, 40, [0.75, 0.66, 0.55]);
   const rain = falling(420, { speed: 11, wide: 17, size: 0.013, long: 26, tint: [0.7, 0.8, 0.86], alpha: 0.55, wind: [0.2, 0.25] });
   group.add(sky, sea.mesh, puffs.mesh, rain);
