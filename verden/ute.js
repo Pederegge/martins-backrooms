@@ -39,6 +39,7 @@ export function buildOutdoors(parts, bane, set) {
   sky.frustumCulled = false;
   sky.renderOrder = 10; // etter alt som er tett, så brillene slipper å regne ut skyer bak hus og bakker
   meshes.push(sky, look.billboards(grassTufts(bane, parts.light), set.tufts), ...life.meshes, look.billboards(scatter(bane, BANKS, 3), look.banks()), look.billboards(scatter(bane, WAITING, 11), look.standing()));
+  if (bane.extra) meshes.push(bane.extra()); // det Gun Ape PvP har satt ut for å gjemme seg bak
   const fence = panes(bane, (x, y) => bane.outdoorsAt(x, y), (x, y) => !bane.floorAt(x, y), FENCE);
   if (fence) meshes.push(new THREE.Mesh(fence, look.field([0.12, 0.7, 0.35], 0.16, { open: true })));
   return meshes;

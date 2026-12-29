@@ -34,7 +34,7 @@ export function country(parts, bane, material) {
     parts.point(part, [x, heightAt(bane, x, z) - (outside(x, z) ? 0 : 0.02), z], [x / 2.6, z / 2.6], light, 1);
   }
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
-    if (outside((steps[i] + steps[i + 1]) / 2, (steps[j] + steps[j + 1]) / 2) === 0) continue;
+    if (outside((steps[i] + steps[i + 1]) / 2, (steps[j] + steps[j + 1]) / 2) === 0 && !(bane.filled && !bane.floorAt(Math.floor(steps[i] / CELL + 0.5), Math.floor(steps[j] / CELL + 0.5)))) continue;
     const k = j * n + i;
     part.index.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
   }
