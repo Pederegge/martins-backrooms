@@ -662,8 +662,7 @@ export class Village {
       if (this.gone) return;
       this.throng = new Throng(data, FOLK, this.game.figureLight, { near: 4.5, most: 2, reach: 24, joined: { speck: 8, trifles: 20 } });
       this.group.add(this.throng.group);
-      bane.rests.at = null; // de nye skal hvile når resten gjør det
-      for (const s of bane.rests.list) if (s.object === this.group) s.near = !s.near;
+      bane.rests.again(this.group); // de nye skal hvile når resten gjør det
       this.game.cold = true;
     }).catch((error) => console.warn('landsbyen', error)); // da står stedet der uten dem
   }
