@@ -8,7 +8,10 @@ import { pass } from './nett.js';
 import { isName, spell } from './satser.js';
 import { blocked } from './sperret.js';
 
-const ROOMS = globalThis.APE_ROOMS ?? familyOnly('wss://ape-rom.apeduction.workers.dev'); // adressen til tjenesten, bare for familien til videre. globalThis er bare for prøvene
+// Er de åpne stedene åpne for alle? Da er rommene med kode det også. Se lobbyOpen under.
+export const FOR_ALL = false;
+const HOME = 'wss://ape-rom.apeduction.workers.dev'; // adressen til tjenesten
+const ROOMS = globalThis.APE_ROOMS ?? (FOR_ALL ? HOME : familyOnly(HOME)); // bare for familien til videre. globalThis er bare for prøvene
 const PROTO = 1;                            // den samme som i tjeneste/rom/rom.js
 // Det spillet sier til vennene, uten at tjenesten bryr seg. Økes når de meldingene endres. Den som har det laveste tallet, får beskjed om å hente den nye utgaven.
 // Er tallet borte, er utgaven fra før 28. desember 2026.
@@ -51,7 +54,6 @@ export const roomsOpen = () => Boolean(ROOMS);
 
 // Den åpne lobbyen, der du møter noen du ikke kjenner. Stengt for alle til FOR_ALL er sant. Den som prøver den, åpner siden med ?apen=<ordet> én gang.
 // Tjenesten har sin egen bryter, så ordet hjelper ikke hvis den er av der. Se tjeneste/rom/LESMEG.md.
-export const FOR_ALL = false;
 // Er det tale mellom fremmede for alle? Av er lobbyen åpen, men bare vennene dine hører deg. De med ordet prøver talen uansett. Tjenesten har sin egen bryter, TALE_APEN.
 export const STRANGERS_TALK = false;
 const [WORD, NUMBER] = ['chimps.apen', 'chimps.nummer'];

@@ -55,6 +55,7 @@ Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sag
 
 Dette er den raskeste veien til åpne steder. De som kom fra det samme rommet med kode, hører hverandre overalt, og ingen andre hører noe. Da trengs verken foreldresjekken eller opptakene. Aldersspørsmålet kommer bare når noen slår på tale med vennene sine.
 
+- `FOR_ALL` åpner også rommene med kode for alle. I dag er de bare for dem som har åpnet siden med `?family`.
 - Spillet: `FOR_ALL = true` og `STRANGERS_TALK = false` i `verden/rom.js`. Tjenesten: `TALE_APEN` slettes FØR `AAPEN` settes til `alle`. Står `TALE_APEN` igjen, er talen med fremmede på for alle over 13.
 - Vennene kjennes igjen på koden de kom fra (`flokk`). Den går bare til tjenesten. Blir man på lag med en fremmed, gir det ikke tale.
 - Det bare venner hører, tas det aldri vare på, heller ikke når noen melder fra.
