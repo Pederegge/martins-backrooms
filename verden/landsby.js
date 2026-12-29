@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Pile } from './ruinlys.js';
 import { Lamps, both, curve, line } from './lyktebyen.js';
 import { Throng, loadThrong } from './mylder.js';
+import { Antics, ring } from './skogfolk.js';
 import { sign } from './skilt.js';
 import { gap } from './smaatt.js';
 import { leaf } from './tretopp.js';
@@ -397,6 +398,15 @@ const FOLK = [
   lives('fiske', 'loeve', POND.x - 2.7, POND.z + 0.6, POND.x, POND.z, 0, { greets: 4 }),
   lives('feie', 'saki', HOME.x - 1.9, HOME.z + 3.4, HOME.x, HOME.z + 4, 0, { size: 0.96, greets: 4 }),
   lives('hamre', 'saki', 41.2, 76.4, 42.4, 76.4, 0, { size: 0.96, greets: 4 }),
+  // De som bare har det gøy.
+  lives('vink', 'saki', 41.6, 71.2, 50, 72, 0, { size: 0.9, copies: true }),           // møter deg ved porten og aper etter deg
+  lives('sjonglere', 'orang', 29.2, 76.4, 34, 79, 0, { size: 1.12, greets: 4.5, tricks: ['hjul', 'klapp', 'snurr'] }),
+  lives('klapp', 'loeve', 26.6, 70.9, STAGE.x0, 70.9, 0, { greets: 2.5, tricks: ['dans', 'rop'] }),   // publikum
+  lives('haandstaa', 'saki', 29.6, 66.4, 33, 70, 0, { size: 0.9, greets: 4, tricks: ['hopp', 'hjul', 'klapp'] }),
+  lives('bryte', 'orang', 35.4, 71.1, 35.4, 72.3, 0, { size: 1.05 }), lives('bryte', 'loeve', 35.4, 72.3, 35.4, 71.1, 0, { phase: 0.5 }),
+  lives('sove', 'loeve', 24.4, 77.2, 28, 77, 0, { greets: 2.6, tricks: ['rop', 'hopp'] }),
+  lives('sitte', 'saki', 38.6, 77.6, 35, 76, 0, { size: 0.9, copies: true }),
+  ...[0, 1, 2].map((i) => ({ kind: ['saki', 'saki', 'orang'][i], clip: 'lope', path: ring(MIDDLE.x, MIDDLE.z, 2.75), speed: 1.5, loop: true, start: i * 0.12, chases: 1.7, size: [0.7, 0.75, 0.9][i] })), // leker sisten rundt treet
 ];
 
 // --- Det man gjør ---
@@ -576,7 +586,7 @@ export class Village {
     this.uTime = { value: 0 };
     this.group.add(water(this.uTime));
     for (const w of walls) bane.raise(w);
-    for (const { at: [x, h, z] } of FOLK) trunks.push({ x, z, r: 0.27, top: h + 1, low: h, post: true });
+    for (const { at: [x, h, z] } of FOLK.filter((p) => p.at)) trunks.push({ x, z, r: 0.27, top: h + 1, low: h, post: true });
     for (const t of trunks) bane.plant(t);
     for (const p of floors) bane.lay(p);
     this.solid = { walls, trunks, floors };
@@ -586,7 +596,7 @@ export class Village {
     bane.rests.add(this.group, MIDDLE.x, MIDDLE.z, SEEN);
     loadThrong().then((data) => {
       if (this.gone) return;
-      this.throng = new Throng(data, FOLK, this.game.figureLight);
+      this.throng = new Throng(data, FOLK, this.game.figureLight, { near: 4.5, most: 2, reach: 24 });
       this.group.add(this.throng.group);
       bane.rests.at = null; // de nye skal hvile når resten gjør det
       for (const s of bane.rests.list) if (s.object === this.group) s.near = !s.near;
@@ -603,8 +613,9 @@ export class Village {
     for (const s of signs) s.visible = gap(s.position, game.head) < READ;
     if (!throng) return;
     const party = play.party > play.time;
-    for (const [i, p] of throng.people.entries()) p.clip = party && i !== 3 ? ['dans', 'klapp', 'hopp'][i % 3] : FOLK[i].clip;
+    for (const [i, p] of throng.people.entries()) if (!p.legs) p.clip = party && i !== 3 ? ['dans', 'klapp', 'hopp'][i % 3] : FOLK[i].clip;
     throng.update(delta, game.head, game.forward);
+    (this.antics ??= new Antics(game, throng)).update(delta);
   }
 
   leave() {

@@ -165,11 +165,11 @@ export class Throng {
   stock() {
     const [position, normal, colour, whose] = [[], [], [], []];
     const made = {};
-    for (const p of this.people) this.data.clips[p.clip].ting.forEach((name, k) => {
+    for (const p of this.people) { const from = position.length / 3; this.data.clips[p.clip].ting.forEach((name, k) => {
       const s = (made[name] ??= shape(name));
       for (const [to, from] of [[position, s.position], [normal, s.normal], [colour, s.colour]]) for (const v of from) to.push(v);
       for (let i = 0; i < s.position.length; i += 3) whose.push(p.i, this.data.bones + k);
-    });
+    }); p.goods = [from, position.length / 3]; }
     const g = new THREE.BufferGeometry();
     for (const [name, list, size] of [['position', position, 3], ['normal', normal, 3], ['colour', colour, 3], ['whose', whose, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
     this.things = new THREE.Mesh(g, this.goods);
@@ -249,16 +249,20 @@ export class Throng {
       mesh.visible = many > 0;
       who.needsUpdate = many > 0;
     }));
-    this.things.visible = seen.length > 0;
+    // Bare tingene fra den første til den siste som synes.
+    let [first, last] = [Infinity, 0];
+    for (const { goods: [a, b] } of seen) if (b > a) { first = min(first, a); last = max(last, b); }
+    this.things.visible = last > 0;
+    if (last) this.things.geometry.setDrawRange(first, last - first);
   }
 
-  // Ser den deg komme, snur den seg og vinker, og så går den tilbake til sitt.
+  // Ser den deg komme, snur den seg og vinker, og så går den tilbake til sitt. Har den tricks, viser den deg dem etter tur.
   greet(p, head, delta) {
     const near = hypot(p.x - head.x, p.z - head.z) < p.greets;
     p.met = near ? (p.met ?? 0) + delta : 0;
-    const waves = near && p.met < 5;
+    const waves = near && p.met < (p.tricks ? 14 : 5);
     p.turn += wrap((waves ? atan2(head.x - p.x, head.z - p.z) : p.face) - p.turn) * min(1, delta * 6);
-    this.play(p, waves ? (p.i % 2 ? 'vink' : 'rop') : p.clip);
+    this.play(p, !waves ? p.clip : p.tricks ? p.tricks[floor(p.met / 2.4) % p.tricks.length] : p.i % 2 ? 'vink' : 'rop');
   }
 
   dispose() {

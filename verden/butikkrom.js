@@ -256,7 +256,7 @@ export class ShopRoom {
     const file = await loadApes(ape);
     if (this.gone || this.ape !== ape) return;
     this.clear();
-    this.twin = new Chimp(file, this.game.world.light, this.people, { x: this.spot.x, z: this.spot.z, heading: 0, legs: true, whole: true });
+    this.twin = new Chimp(file, this.game.figureLight ?? this.game.world.light, this.people, { x: this.spot.x, z: this.spot.z, heading: 0, legs: true, whole: true });
     this.wore = null;
   }
 
@@ -361,7 +361,7 @@ export class ShopRoom {
     if (glad) hands = { L: hand(0.3, 0.95, 0.12), R: hand(-0.3, 0.95, 0.12) };
     else if (step) hands = { L: hand(0.36, 0.55 + 0.3 * Math.sin(step), 0.22), R: hand(-0.36, 0.55 - 0.3 * Math.sin(step), 0.22) };
     else if (this.row === 'trail' && this.now('trail')) { const w = this.beat * 4.2; hands = { L: hand(0.36 + 0.13 * Math.cos(w), 0.62 + 0.2 * Math.sin(w), 0.2), R: hand(-0.36 - 0.13 * Math.cos(w), 0.62 - 0.2 * Math.sin(w), 0.2) }; }
-    else if (this.row === 'hands') hands = { L: hand(0.3, 0.55, 0.24), R: hand(-0.3, 0.55, 0.24) };
+    else if (this.row === 'hands') hands = this.lone ? { L: hand(0.2, 0.62, 0.42), R: hand(-0.2, 0.62, 0.42) } : { L: hand(0.3, 0.55, 0.24), R: hand(-0.3, 0.55, 0.24) };
     else if (this.now('blade')) hands = { R: Object.assign(hand(-0.42, 0.42, 0.3), { way: twin.spot(-0.6, -1, 0.4).sub(twin.spot(0, 0, 0)).normalize() }) };
     const away = Math.abs(Math.atan2(Math.sin(this.turn), Math.cos(this.turn))) > 1.4;
     twin.update(delta, game.head, { look: this.spin || step || away ? null : game.head, hands, mood: glad || step ? 'laugh' : 'happy' });
