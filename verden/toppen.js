@@ -34,6 +34,8 @@ const [LOOKS, HUG, LONGEST] = [6, 4.5, 22]; // sekunder i paviljongen før klemm
 const SETTLES = 1.5;                     // sekunder før de setter seg
 const ROUND = [[56.9, 23.4], [60.6, 26], [57, 21.6]]; // der de står rundt gongen: Bo og Pip til venstre, og Kiki til høyre
 const [ASKS, BOHITS, SWINGS] = [6.5, 24, 1.1]; // så ofte de lokker deg til gongen, når Bo gjør det selv, og sekundene han bruker på slaget
+const LOST_IT = 2.4;                     // sekunder du har på å få øye på den selv
+const BEFORE = { x: GONG.x + 2.5 * Math.sin(GONG.turn), z: GONG.z + 2.5 * Math.cos(GONG.turn), h: GONG.h }; // foran den, med plass til å slå
 const [STILL, LIGHT, ASK, RUNS] = [3.4, 5.6, 6.9, 8.6]; // sekunder etter slaget: alt blir stille, det svarer langt borte, vennene spør hva det var, og så løper de. Se gongkall.js
 const ASIDE = [[49.6, 60.4], [55.6, 60.2], [50, 58.4]]; // der de venter mens du ser utsikten for første gang
 const LOOKING = 3.6;                     // sekunder
@@ -245,6 +247,13 @@ export class Summit extends Raid {
       const m = this.who([KIKI, BO, PIP][(n - 1) % 3]);
       if (m) { chatter(game, m, n % 2 ? 'latter' : 'kom'); m.leave(); }
       game.say(['The big gong!\nHit it!', 'Hit the gong!', 'Come on! Hit it!', 'Bo wants to do it!'][Math.min(n - 1, 3)], 3.2);
+    }
+    // Ser du en annen vei, blir det mørkt et øyeblikk, og så står du foran den. Ellers leter du over hele skogen etter den.
+    if (this.since > LOST_IT && !this.shown) {
+      this.shown = true;
+      const { head, forward } = game;
+      const off = Math.atan2(GONG.x - head.x, GONG.z - head.z) - Math.atan2(forward.x, forward.z);
+      if (Math.cos(off) < 0.8 && !gong.near && !story.moving) { story.moving = { time: 0, to: BEFORE, see: GONG, say: 'The big gong!\nHit it!' }; this.asked = ASKS; }
     }
     if (this.since > 3) { story.leads({ x: GONG.x - 0.8, z: GONG.z + 1.2, h: GONG.h + 1.2 }); this.greet(GONG); }
     if (this.since < BOHITS) return;
