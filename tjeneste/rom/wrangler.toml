@@ -32,9 +32,12 @@ simple = { limit = 20, period = 60 }
 
 # Tale. Tom er av for alle, 'alle' er på for alle med konto og ja fra en voksen, og ellers en liste med spillere (feltet who i beviset).
 # Skal ikke åpnes for andre enn familien før Peder har sagt ja til reglene, se LESMEG.md. BEVIS er en hemmelighet: npx wrangler secret put BEVIS
+# EIER er kontoene som får skiltet «OWNER», skrevet på samme måte. Den legges inn som en hemmelighet, se LESMEG.md. Mangler den, får ingen skiltet på åpne steder.
 # STENGT er spillere som ikke får være i noe rom, skrevet på samme måte. De kommer fra meldingene, se LESMEG.md.
+# TALE_VENNER er talen i rom med kode, uten konto. 'alle' er på. Under 13 må en voksen ha sagt ja. Tom er av.
 [vars]
 TALE = ""
+TALE_VENNER = "alle"
 STENGT = ""
 
 # Den åpne lobbyen er stengt så lenge hemmeligheten AAPEN ikke finnes. Den settes og fjernes uten ny utgave av spillet, se LESMEG.md.

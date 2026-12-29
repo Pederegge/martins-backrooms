@@ -121,16 +121,6 @@ export async function pass() {
   } catch { return null; }
 }
 
-// En voksen har sagt ja eller nei til tale. Det følger kontoen, og står i beviset.
-export const voiceAllowed = () => profile()?.world?.voice === true;
-export const allowVoice = (on) => alone(async () => {
-  if (!joined()) return false;
-  const { voice } = await post('/tale', { on });
-  profile().world.voice = voice;
-  ticket = null;
-  return true;
-});
-
 // Det som er samlet, begge veier. rev er nummeret på utgaven som ligger på nettet.
 async function carry(who, world, rev) {
   const here = () => world.home && playing() === who; // bytter de spiller imens, venter resten
@@ -167,7 +157,6 @@ export async function sync() {
     delete world.sent;
     if (!world.rename) p.name = got.me.name;
     p.total = Math.max(p.total, got.me.total);
-    world.voice = got.me.voice;
     world.group = got.group?.code ?? null;
     boards = { who, week: shape(got.week), day: shape(got.day), all: shape(got.all), group: shape(got.group) };
     setWorld(boards.week.rows);

@@ -55,8 +55,8 @@
   #help li { padding: 3px 0; }
   #help b { display: inline-block; min-width: 190px; padding-right: 12px; color: #f6eecb; }
   #mac { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
-  #voice, #meet { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
-  #voice[aria-pressed=true], #meet[aria-pressed=true] { border-color: #7dff9a; color: #7dff9a; }
+  #voice { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
+  #voice[aria-pressed=true] { border-color: #7dff9a; color: #7dff9a; }
   #voicepanel { margin: 16px 0; padding: 20px 24px; border: 1px solid #4b4530; border-radius: 14px; }
   #voicepanel ul { margin: 0 0 20px; padding-left: 24px; }
   #voicepanel p { margin: 0 0 12px; }
@@ -159,7 +159,6 @@
     <p id="version"></p>
     <button id="mac" aria-expanded="false" aria-controls="fetch">Get a room from the Mac</button>
     <button id="voice" aria-pressed="false" hidden>Voice chat: off</button>
-    <button id="meet" aria-pressed="false" hidden>Voice chat: off</button>
     <section id="voicepanel" hidden></section>
     <button id="wrong" aria-expanded="false" aria-controls="wrongpanel" hidden>Something went wrong</button>
     <section id="wrongpanel" hidden></section>
