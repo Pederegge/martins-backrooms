@@ -52,6 +52,8 @@ export const roomsOpen = () => Boolean(ROOMS);
 // Den åpne lobbyen, der du møter noen du ikke kjenner. Stengt for alle til FOR_ALL er sant. Den som prøver den, åpner siden med ?apen=<ordet> én gang.
 // Tjenesten har sin egen bryter, så ordet hjelper ikke hvis den er av der. Se tjeneste/rom/LESMEG.md.
 export const FOR_ALL = false;
+// Er det tale mellom fremmede for alle? Av er lobbyen åpen, men bare vennene dine hører deg. De med ordet prøver talen uansett. Tjenesten har sin egen bryter, TALE_APEN.
+export const STRANGERS_TALK = false;
 const [WORD, NUMBER] = ['chimps.apen', 'chimps.nummer'];
 const stored = (key, value) => { try { if (value) localStorage.setItem(key, value); return localStorage.getItem(key) ?? ''; } catch { return value ?? ''; } };
 const word = globalThis.APE_OPEN ?? stored(WORD, new URLSearchParams(location.search).get('apen'));
@@ -61,6 +63,7 @@ export const OPEN_PLACES = { lobby: 'martins-kart', sandbox: 'sandbox', jungel: 
 // Så mange er det plass til med folk du ikke kjenner, som FEWER i tjeneste/rom/aapent.js.
 export const placesIn = (place) => ({ lobby: 24, jungel: 24, monsteret: 6, kokos: 4, gladiator: 4, overlev: 4, uendelig: 4, bossjakt: 4 })[place] ?? 8;
 export const lobbyOpen = () => roomsOpen() && (FOR_ALL || Boolean(word));
+export const strangersTalk = () => lobbyOpen() && (STRANGERS_TALK || Boolean(word));
 
 // Et spørsmål til tjenesten utenom rommene. Svarer med null uten kontakt.
 export async function askRooms(path, more = {}) {
@@ -108,10 +111,10 @@ export class Room {
 
   // Inn på et åpent sted. team er et merke laget deler, så dere havner i samme rom, og size er hvor mange dere er.
   // own er at runden bare er for laget. Går du fra et åpent sted til en runde, kommer du tilbake dit etterpå.
-  openLobby(team = null, size = 1, place = 'lobby', own = false) {
+  openLobby(team = null, size = 1, place = 'lobby', own = false, crew = null) {
     if (!lobbyOpen() || (this.open && this.place === place)) return;
     const from = !this.open || place === 'lobby' ? '' : ROUNDS.includes(this.place) ? this.from : this.place;
-    const squad = this.open ? this.squad : this.inside ? this.code : '';
+    const squad = crew ?? (this.open ? this.squad : this.inside ? this.code : '');
     const called = !this.open && this.inside && !this.name ? this.seat : null; // navnet laget kjenner deg under
     this.leave(true);
     Object.assign(this, { from, own, open: true, place, there: false, squad, team: { mark: team, size, called }, state: 'kobler', problem: '', tries: 0 });
@@ -150,16 +153,16 @@ export class Room {
 
   connectOpen() {
     const { mark, size } = this.team;
-    this.connect('apen', false, new URLSearchParams({ ord: word, sted: this.place, ...(this.own ? { bare: '1' } : {}), ...(talksOpen() ? { tale: byPost() ? 'f' : '1' } : {}), nr: stored(NUMBER), sperret: blocked().map((b) => b.key).join('.'), ...(mark ? { lag: mark, n: size } : {}) }));
+    this.connect('apen', false, new URLSearchParams({ ord: word, sted: this.place, ...(this.own ? { bare: '1' } : {}), ...(talksOpen() ? { tale: byPost() ? 'f' : '1' } : {}), ...(this.squad && this.speech !== '0' ? { flokk: this.squad, vennetale: this.speech } : {}), nr: stored(NUMBER), sperret: blocked().map((b) => b.key).join('.'), ...(mark ? { lag: mark, n: size } : {}) }));
   }
 
   // Ut av den åpne lobbyen, og tilbake til rommet til laget hvis du kom derfra.
   leaveOpen(problem = '') {
     if (!this.open) return;
     const { squad, from, team } = this;
-    const size = this.team?.mark ? this.mates.length + 1 : 1;
+    const size = team?.mark ? this.mates.length + 1 : 1; // merket er med også når de andre på laget gikk først, ellers mister dere hverandre
     this.leave(true);
-    if (from && !problem) { this.openLobby(size > 1 ? team.mark : null, size, from); this.squad = squad; return; }
+    if (from && !problem) { this.openLobby(team?.mark ?? null, size, from, false, squad); return; }
     if (squad) { remember(squad); this.back(); }
     this.problem = problem;
   }
