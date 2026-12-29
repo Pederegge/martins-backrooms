@@ -59,7 +59,7 @@ export class Missiles {
   boom(m, o) {
     const { guns, game, flight } = this;
     if (!o.ship) { guns.burst(o); guns.flash(m.at, 6); return; }
-    for (let i = 0; i < 3; i++) guns.flash(w.randomDirection().multiplyScalar(2.4).add(m.at), (o.dome ? 0.55 : 1) * (4 + 3 * Math.random()));
+    for (let i = 0; i < 3; i++) guns.flash(w.randomDirection().multiplyScalar(2.4).add(m.at), (o.dome ? 0.4 : 1) * (4 + 3 * Math.random()));
     guns.chip(m.at, 1.6, 12, [0.3, 0.3, 0.34]);
     game.sound.from('eksplosjon', flight.field.localToWorld(m.at.clone()).setLength(9).toArray(), { level: 1.8, rate: 0.9, reach: 11 });
     game.shudder?.(0.6, 160);

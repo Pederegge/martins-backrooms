@@ -157,7 +157,7 @@ export class Pursuers {
     ship.tried = 0;
     dome.health--;
     const gone = 1 - dome.health / dome.whole;
-    guns.flash(at ?? dome.at, 1.3);
+    guns.flash(at ?? dome.at, 0.9);
     guns.chip(at ?? dome.at, 0.6, 3, [0.5, 0.9, 0.75]);
     model.uniforms.uHurt.value = 1;
     if (Math.floor(gone * 7) > Math.floor((gone - 1 / dome.whole) * 7)) { model.crack(at ?? dome.at, gone); this.game.flat?.('knas', 0.7, 0.8); }

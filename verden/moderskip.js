@@ -59,7 +59,7 @@ const GREEN = `${EMBER}
   c = c * (1.0 - 0.9 * data.r) + (1.0 - uBurn) * data.r * mix(vec3(0.08, 1.0, 0.45), vec3(1.0, 0.3, 0.04), uInside) * 1.2;`;
 // Kanonene: vGun er hvor klar den er til å skyte, glimtet når den er truffet, og om den er i stykker.
 const GUN = `c = c * (1.0 - 0.9 * data.r) + data.r * vec3(1.0, 0.1, 0.035) * (1.2 + 5.0 * vGun.x) * (1.0 - vGun.z) + (paint * 1.6 + vec3(0.1, 0.06, 0.03)) * vGun.y;
-  c = mix(c, c * 0.35 + vec3(1.0, 0.2, 0.02) * smoothstep(0.66, 0.9, texture2D(uNoise, vO.xz * 0.21 + vO.y * 0.17).r) * (1.1 + 0.4 * sin(uTime * 5.0 + vO.x)), vGun.z);`;
+  c = mix(c, c * 0.35 + vec3(1.0, 0.2, 0.02) * smoothstep(0.6, 0.85, texture2D(uNoise, vO.xz * 0.09 + vO.y * 0.07).r * 0.5 + texture2D(uNoise, vO.xz * 0.47 - vO.y * 0.39).r * 0.5) * (1.0 + 0.4 * sin(uTime * 5.0 + vO.x)), vGun.z);`;
 
 export const loadMothership = (renderer) => Promise.all([loadBaked('moderskip', renderer), loadWindowAttack()]);
 
@@ -111,7 +111,7 @@ function glass(uniforms) {
           line += smoothstep(wide * 1.2, 0.0, abs(fract(ring) - 0.5) * k.w / 3.5) * step(0.5, rand(floor(ring) * 7.0 + cell + seed)) * smoothstep(k.w * 0.8, k.w * 0.3, far) * 0.7;
           line += smoothstep(0.05, 0.0, far) * 0.7;
         }
-        c += vec3(0.8, 1.0, 0.94) * min(1.0, line) * 0.8 + vec3(1.0, 0.85, 0.6) * uHurt * (0.12 + 0.5 * edge);
+        c += vec3(0.8, 1.0, 0.94) * min(1.0, line) * 0.8 + vec3(1.0, 0.85, 0.6) * uHurt * (0.02 + 0.24 * edge);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
