@@ -22,8 +22,8 @@ import { SLOTS, STYLE, keepLook, looks, restyle, styled } from './stil.js';
 import { MONO } from './teknikk.js';
 import { GOODS, goodOf, partsIn } from './varer.js';
 
-// Er den åpen for alle? Til Peder har valgt, vises knappen bare med ?closet i adressen.
-const READY = false;
+// Er den åpen for alle? false viser knappen bare med ?closet i adressen.
+const READY = true;
 export const roomy = () => READY || new URLSearchParams(location.search).has('closet');
 
 const PICTURES = 'chimps.stilbilder';
