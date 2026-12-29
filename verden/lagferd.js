@@ -7,7 +7,7 @@ import { ASIDE } from './monsternett.js';
 import { earned, firstVisit, joinIn } from './laaser.js';
 import { MODES, isMode } from './moduser.js';
 import { level, isLevel, shareLevel } from './nivaa.js';
-import { OPEN_PLACES, SEATS, lobbyOpen } from './rom.js';
+import { OPEN_PLACES, ROUNDS, SEATS, lobbyOpen } from './rom.js';
 import { picksOf, share } from './valg.js';
 
 const COUNT = 4;       // sekunder du har på å si nei
@@ -15,6 +15,7 @@ const HOME = 'martins-kart';
 const TOP = 'krone'; // toppen av jungelen. Har en i rommet den åpen, kan alle være med opp
 const JUNGLE = 'jungel'; // ikke en modus, men dit følger de andre også med
 const STREET = 'apen';   // og den åpne lobbyen
+const FINDS = 8;         // sekunder vi leter etter en runde før du spiller med botene i stedet
 const LEVELS_DOWN = 999; // så dypt kan en etasje være
 
 const whole = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
@@ -30,7 +31,19 @@ export class Convoy {
   }
 
   // Er noen av vennene i denne modusen alt, blir du med dem. Ellers er det du som bestemmer. Svarer med det portalen skal føre til.
-  start(mode, portal) {
+  // everyone er at du vil spille med noen du ikke kjenner. Da må vi finne en runde først, og det kommer ikke noe svar: turen begynner når den er funnet, se follow.
+  start(mode, portal, everyone = false) {
+    const { room } = this;
+    if (lobbyOpen() && !this.inside(mode).length && (everyone || (room.open && room.mates.length))) {
+      const round = { mode, picks: everyone ? {} : picksOf(mode), level: everyone ? 'medium' : level(), ground: null, seed: 0, floor: 1, crew: everyone ? [] : crew() };
+      if (!everyone && ['duell', 'sandbox'].includes(mode)) round.ground = chosen(mode);
+      this.call = null;
+      this.hunt = { mode, portal, left: FINDS, round };
+      this.openLobby(mode, everyone ? null : round);
+      this.game.say(everyone ? 'Finding other apes...' : 'Getting your team...', 3);
+      return null;
+    }
+    this.street = room.open ? room.place : ''; // tilbake til de andre etterpå
     const friend = [...this.rounds.values()].find((r) => r.mode === mode);
     this.call = null;
     this.begin(friend ?? { mode, picks: picksOf(mode), level: level(), ground: ['duell', 'sandbox'].includes(mode) ? chosen(mode) : null, seed: newSeed(), floor: 1, crew: crew() });
@@ -63,13 +76,16 @@ export class Convoy {
   }
 
   // Du går inn på et åpent sted. Er dere flere i rommet, blir de andre med, og dere havner på samme sted.
-  openLobby(place = 'lobby') {
+  // round er valgene når runden bare er for laget.
+  openLobby(place = 'lobby', round = null) {
     const { room } = this;
-    if (room.alone || !room.inside) { room.openLobby(null, 1, place); return; }
+    const mates = room.open ? room.mates.length : room.people.size;
+    if (!mates || !room.inside) { room.openLobby(null, 1, place); return; }
     const team = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => (b % 36).toString(36)).join('');
-    const size = room.people.size + 1;
-    room.tell('lag', { a: STREET, t: team, s: size, o: place });
-    room.openLobby(team, size, place);
+    const size = Math.min(SEATS, mates + 1);
+    room.tell('lag', { a: STREET, t: team, s: size, o: place, ...(round && { b: 1, p: round.picks, l: round.level, g: round.ground, f: round.crew }) });
+    // Beskjeden må rekke ut før forbindelsen byttes.
+    room.openLobby(team, size, place, Boolean(round));
   }
 
   // Åpen Sandbox og åpen jungel: først får dere et rom, og så reiser du dit. Kommer du i et annet rom fordi nettet røk, er banen en annen, og du flytter med.
@@ -84,7 +100,9 @@ export class Convoy {
     joinIn(to);
     const gate = game.bane.things.find((t) => t.gate && (t.to === to || place === JUNGLE)) ?? {};
     if (place === JUNGLE) { this.fetched = true; game.startTrip('kart', { ...gate, to, turn: 0 }); return; }
-    this.begin({ mode: to, picks: {}, level: 'medium', ground: KEYS[number % KEYS.length], seed: number, floor: 1 });
+    const mine = room.own && this.hunt?.mode === to ? this.hunt.round : {};
+    this.hunt = null;
+    this.begin({ mode: to, picks: {}, level: 'medium', floor: 1, ...mine, ground: ['duell', 'sandbox'].includes(to) ? mine.ground ?? KEYS[number % KEYS.length] : null, seed: number });
     game.startTrip('kart', this.way(gate));
   }
 
@@ -92,7 +110,12 @@ export class Convoy {
     const { room } = this;
     if (d?.a === TOP) { if (!room.open) joinIn(TOP); return; }
     if (d?.a === 'hjem') { this.rounds.delete(seat); if (this.call?.seat === seat) this.call = null; return; }
-    if (d?.a === STREET) { this.together.leaving.set(seat, false); if (!this.home) this.tellOf(seat, 'went to\nthe open lobby.'); if (!room.open && this.home && !firstVisit() && lobbyOpen() && /^[a-z0-9]{12}$/.test(d.t)) this.call = { seat, name: room.nameOf(seat), round: { mode: STREET, place: Object.hasOwn(OPEN_PLACES, d.o) ? d.o : 'lobby', team: d.t, size: whole(d.s, 2, SEATS) ? d.s : 2 }, left: COUNT, said: 0 }; return; }
+    if (d?.a === STREET) { this.together.leaving.set(seat, false); if (!this.home) this.tellOf(seat, 'went to\nthe open lobby.'); if ((!room.open || room.mate(seat)) && this.home && !firstVisit() && lobbyOpen() && /^[a-z0-9]{12}$/.test(d.t)) {
+      const place = Object.hasOwn(OPEN_PLACES, d.o) ? d.o : 'lobby';
+      if (isMode(place)) joinIn(place);
+      const own = d.b === 1 && ROUNDS.includes(place) ? { mode: place, picks: d.p && typeof d.p === 'object' ? d.p : {}, level: isLevel(d.l) ? d.l : 'medium', ground: ALL.includes(d.g) ? d.g : null, floor: 1, crew: crewOf(d.f) } : null;
+      this.call = { seat, name: room.nameOf(seat), round: { mode: STREET, place, team: d.t, size: whole(d.s, 2, SEATS) ? d.s : 2, own }, left: COUNT, said: 0 };
+    } return; }
     if (d?.a === 'jungel') { joinIn(JUNGLE); if (!this.home) this.tellOf(seat, 'went to\nthe jungle.'); else if (!firstVisit()) this.call = { seat, name: room.nameOf(seat), round: { mode: JUNGLE }, left: COUNT, said: 0 }; return; }
     if (!['drar', 'er'].includes(d?.a) || !isMode(d.m) || !isLevel(d.l) || !whole(d.n, 1, 999999) || !whole(d.e, 1, LEVELS_DOWN) || (d.g != null && !ALL.includes(d.g))) return;
     const round = { mode: d.m, picks: d.p && typeof d.p === 'object' ? d.p : {}, level: d.l, ground: d.g ?? null, seed: d.n, floor: d.e, crew: crewOf(d.f) };
@@ -131,7 +154,7 @@ export class Convoy {
   // Begynner du på nytt mens vennene dine er i den samme modusen, er det fortsatt den samme runden.
   same(mode) {
     const { round } = this;
-    if (round?.mode !== mode || !this.inside(mode).length) return {};
+    if (round?.mode !== mode || !(this.inside(mode).length || (this.room.open && this.room.place === mode))) return {};
     const { seed, floor, ground } = round;
     return { seed, ...(mode === 'uendelig' ? { floor } : {}), ...(ground ? { ground } : {}) };
   }
@@ -143,6 +166,17 @@ export class Convoy {
     return [...(game.renderer.xr.getSession()?.inputSources ?? [])].some((s) => s.handedness === 'right' && s.gamepad?.buttons[5]?.pressed);
   }
 
+  // Fant vi ingen runde, spiller du med botene.
+  seek(delta) {
+    const { hunt, room, game } = this;
+    if (!hunt || (hunt.left -= delta) > 0 || (room.open && room.inside && room.place === hunt.mode)) return;
+    this.hunt = null;
+    if (!this.home) return;
+    if (room.open && room.place === hunt.mode) room.leaveOpen();
+    this.begin({ ...hunt.round, picks: picksOf(hunt.mode), level: level(), ground: ['duell', 'sandbox'].includes(hunt.mode) ? chosen(hunt.mode) : null, seed: newSeed(), crew: crew() });
+    game.startTrip('kart', this.way(hunt.portal));
+  }
+
   update(delta) {
     const { game, room, call } = this;
     if (this.round && this.back && game.quest?.lobby) {
@@ -152,7 +186,10 @@ export class Convoy {
       shareLevel(null);
       travel(null);
       room.tell('lag', { a: 'hjem' });
+      if (this.street && !room.open) room.openLobby(null, 1, this.street === JUNGLE ? 'lobby' : this.street);
+      this.street = '';
     }
+    this.seek(delta);
     this.follow();
     this.lifts = Math.max(0, (this.lifts ?? 0) - delta);
     if (!this.lifts && game.bane?.key === JUNGLE && !room.alone && !room.open && earned(TOP)) { this.lifts = 4; room.tell('lag', { a: TOP }); } // sies igjen, for noen kan ha kommet til
@@ -170,12 +207,17 @@ export class Convoy {
     if (left !== call.said && left > 0) {
       call.said = left;
       game.sound?.once('knapp');
-      const where = call.round.mode === STREET ? `goes to\nthe open ${{ lobby: 'lobby', sandbox: 'Sandbox', jungel: 'jungle' }[call.round.place]}` : call.round.mode === JUNGLE ? 'goes to\nthe jungle' : `plays\n${MODES.find((m) => m.key === call.round.mode).name}`;
+      const where = call.round.mode === STREET && ROUNDS.includes(call.round.place) ? `plays\n${MODES.find((m) => m.key === call.round.place).name}` : call.round.mode === STREET ? `goes to\nthe open ${{ lobby: 'lobby', sandbox: 'Sandbox', jungel: 'jungle' }[call.round.place]}` : call.round.mode === JUNGLE ? 'goes to\nthe jungle' : `plays\n${MODES.find((m) => m.key === call.round.mode).name}`;
       game.say(`${call.name} ${where}. You join in ${left}.\n${game.inVR ? 'B' : 'Backspace'}: stay here`, 1.4);
     }
     if (call.left > 0) return;
     this.call = null;
-    if (call.round.mode === STREET) { room.openLobby(call.round.team, call.round.size, call.round.place); return; }
+    if (call.round.mode === STREET) {
+      const { team, size, place, own } = call.round;
+      if (ROUNDS.includes(place)) this.hunt = { mode: place, portal: game.bane.things.find((t) => t.gate && t.to === place), left: FINDS, round: own ?? { mode: place, picks: {}, level: 'medium', floor: 1, crew: [] } };
+      room.openLobby(team, size, place, Boolean(own));
+      return;
+    }
     if (call.round.mode === JUNGLE) { this.fetched = true; game.startTrip('kart', { ...game.bane.things.find((t) => t.gate), to: JUNGLE, turn: 0 }); return; }
     const portal = game.bane.things.find((t) => t.gate && t.to === call.round.mode);
     if (!portal) return;

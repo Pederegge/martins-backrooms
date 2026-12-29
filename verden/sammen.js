@@ -25,6 +25,7 @@ const ANSWERS = 6;         // sekunder en venn har på å si hvilken utgave den 
 const WARN = 4;            // sekunder før du får vite at din er gammel, så det ikke drukner i hilsenen
 const HELLO = 0.5;         // sekunder før vi hilser en som kom, så navnet laget kjenner den under, rekker fram
 const CLAP = 0.17;         // så nær må to hender være for å slå i hverandre
+const [SLAPS, ROOM] = [0.8, 0.5]; // så fort må hånden din gå, i meter i sekundet, og så langt må dere stå fra hverandre, før det er en high five og ikke bare trangt
 const APART = 0.34;        // og så langt fra hverandre før de kan det igjen
 
 const short = (v) => Math.round(v * 1000) / 1000;
@@ -56,6 +57,12 @@ export class Together {
       if (!guest || !Number.isInteger(n)) return;
       guest.talks = n;
       if (n > TALKS && !room.old) { room.old = true; room.stamp++; this.warn = WARN; }
+    });
+    room.on('lag', ({ how, seat, fresh }) => {
+      if (how === 'nå') {
+        for (const [s, g] of this.guests) g.shy = !room.people.get(s)?.lag;
+        if (fresh.length) this.cheer(`You are a team with\n${fresh.map((s) => room.nameOf(s)).join(' and ')}!`);
+      } else if (how === 'spør') { game.sound?.once('ping'); this.note(`${room.nameOf(seat)} wants to team up.\n${game.inVR ? 'High five them, or' : 'Press P and pick PLAYERS to'} say yes${game.inVR ? ' in the menu' : ''}.`); } else this.note(how === 'fullt' ? 'A team can be 4.' : `You asked ${room.nameOf(seat)}.`);
     });
     room.on('flyttet', () => this.note('You were moved\nto another room.'));
     room.hear('hade', (d, seat) => this.leaving.set(seat, d === 1 ? 'closed the game.' : 'left.'));
@@ -162,7 +169,7 @@ export class Together {
       if (guest.hello > 0 && (guest.hello -= delta) <= 0) this.cheer(`${guest.name} is here!${this.missing([room.people.get(seat)])}`);
       this.explain(guest);
     }
-    if (game.inVR) this.clap();
+    if (game.inVR) this.clap(delta);
   }
 
   send(now) {
@@ -203,9 +210,12 @@ export class Together {
   }
 
   // Slår dere hendene sammen, smeller det. Begge merker det hver for seg.
-  clap() {
+  clap(delta) {
     const { game, met } = this;
     const mine = Object.entries(game.hands());
+    const were = this.palms ?? {};
+    this.palms = Object.fromEntries(mine.map(([side, h]) => [side, h.position.clone().sub(game.head)]));
+    const fast = (side) => delta > 0 && Boolean(were[side]) && were[side].distanceTo(this.palms[side]) / delta > SLAPS;
     for (const guest of this.guests.values()) {
       if (!guest.shown) continue;
       for (const [side, h] of mine) for (const [other, g] of Object.entries(guest.hands)) {
@@ -217,6 +227,7 @@ export class Together {
         game.sound?.from('kokos', g.position.toArray(), { level: 0.9, rate: 1.6, reach: 3 });
         game.shudder?.(0.7, 70, side);
         game.spark?.(g.position, 10);
+        if (this.room.open && !this.room.mate(guest.seat) && fast(side) && guest.head.distanceTo(game.head) > ROOM) this.room.teamUp(guest.seat); // slår dere hendene sammen, blir dere et lag
       }
     }
   }
