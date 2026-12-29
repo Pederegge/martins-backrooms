@@ -105,7 +105,7 @@ async function city() {
 }
 
 // Avsagde stammer i den åpne delen av jungelen: x, z, tykkelse og høyde i meter. Høye nok til at en ape er helt skjult.
-const STUBS = [[24.9, 40.9, 0.85, 1.45], [32.8, 40.4, 0.75, 1.6], [28.9, 44.6, 0.95, 1.4], [33.2, 47.4, 0.8, 1.5], [36.9, 39, 0.8, 1.35], [28.6, 51.2, 0.85, 1.55], [35, 53, 0.75, 1.4], [24.8, 34.9, 0.7, 1.6], [31.4, 24.9, 0.8, 1.45]].map(([x, z, r, high]) => ({ x, z, r, high }));
+const STUBS = [[24.9, 40.9, 0.85, 1.45], [32.8, 40.4, 0.75, 1.6], [28.9, 44.6, 0.95, 1.4], [36.8, 47.6, 0.8, 1.5], [36.9, 39, 0.8, 1.35], [28.6, 51.2, 0.85, 1.55], [35, 53, 0.75, 1.4], [24.8, 34.9, 0.7, 1.6], [31.4, 24.9, 0.8, 1.45]].map(([x, z, r, high]) => ({ x, z, r, high }));
 
 async function jungle({ range }) {
   const { Jungle, jungleMap, loadJungle, restJungle, rootsIn } = await import('./jungel.js');
