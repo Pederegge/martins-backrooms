@@ -127,11 +127,16 @@ export class Siege {
     const at = lying.position;
     const near = Math.hypot(at.x - game.head.x, at.z - game.head.z) < GUN.near || Object.values(game.hands()).some((h) => h.position.distanceTo(at) < GUN.hand);
     if (!near || this.island.throwing.held.R) return;
+    this.take();
+    this.teach();
+  }
+
+  take() {
+    const { game, lying, gat } = this;
     lying.visible = this.halo.visible = false;
     gat.put(true);
     this.island.throwing.busy = 'R';
     game.shudder(0.8, 160, 'R');
-    this.teach();
   }
 
   // Hvordan den virker. Du hører det igjen til du har skutt.
@@ -231,7 +236,7 @@ export class Siege {
     this.done();
   }
 
-  // Setter deg ved nøttesprøyta med ansiktet mot porten de første kommer ut av. Kalles i mørket etter filmen, for ellers kan du stå bak portalen eller med ryggen til dem.
+  // Setter deg ved kassen, med nøttesprøyta i hånden og ansiktet mot porten de første kommer ut av. Kalles i mørket etter filmen, for ellers kan du stå bak portalen eller med ryggen til dem.
   faces() {
     const { places: [first], lying: { position: gun }, bane, game: { body, head, forward, camera, inVR } } = this;
     const [x, z] = [first.to[0] - gun.x, first.to[1] - gun.z];
@@ -245,6 +250,11 @@ export class Siege {
     }
     const turn = Math.atan2(-x, -z) - Math.atan2(-forward.x, -forward.z);
     if (inVR) this.game.turnBody(turn); else camera.rotation.y += turn;
+    const { held } = this.island.throwing; // hadde du en kokosnøtt i den hånden, er den borte nå
+    held.R?.removeFromParent();
+    held.R = null;
+    this.take();
+    this.puzzled = AGAIN - 1; // like etter at det er lyst
   }
 
   // En til er på vei. Er alle opptatt, venter den. Du hører hvor den kommer fra: et horn bak porten, eller et plask i sjøen.
