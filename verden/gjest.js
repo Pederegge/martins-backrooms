@@ -50,7 +50,7 @@ export const placeOf = (bane) => bane.shared ?? (bane.duel ? `${bane.key}:${bane
 export function lookOf(me) {
   const wears = {};
   for (const slot of WEARS) if (GOODS.some((g) => g.id === me?.wears?.[slot] && g.slot === slot)) wears[slot] = me.wears[slot];
-  return { ape: [...APES, ...PALS].includes(me?.ape) ? me.ape : APES[0], hat: HATS.some((h) => h.kind === me?.hat) ? me.hat : null, legs: me?.legs === true, wears, style: fitting(me?.style), owner: me?.owner === true, beast: FIGURES.find((f) => f.side === 'bad' && f.id === me?.beast)?.id ?? null, pet: petOf(me?.pet) };
+  return { ape: [...APES, ...PALS].includes(me?.ape) ? me.ape : APES[0], hat: HATS.some((h) => h.kind === me?.hat) ? me.hat : null, legs: me?.legs === true, wears, style: fitting(me?.style), shine: [1, 2, 3].includes(me?.shine) ? me.shine : 1, owner: me?.owner === true, beast: FIGURES.find((f) => f.side === 'bad' && f.id === me?.beast)?.id ?? null, pet: petOf(me?.pet) };
 }
 
 export class Guest {
@@ -270,7 +270,7 @@ export class Guest {
       const { figure } = body;
       Object.assign(this, putHat(figure, body.root, look.hat));
       this.called(this.name, look.owner ? 'OWNER' : roleOf(look.style));
-      wear(body, { ...look.wears, style: look.style }, { head: true, hatted: Boolean(look.hat) });
+      wear(body, { ...look.wears, style: look.style, shine: look.shine }, { head: true, hatted: Boolean(look.hat) });
       Object.assign(this, { body, light, look, dressed: JSON.stringify(me), wears: look.wears, trail: look.wears.trail ? new HandTrail(game.scene) : null, handful: new Handful(this, game.scene) });
       if (beast) {
         Object.assign(this, { beast: new Disguise(beast, KINDS[look.beast] ?? {}, light), kind: look.beast, path, tall: undefined });

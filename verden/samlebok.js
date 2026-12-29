@@ -294,6 +294,7 @@ export class Book {
       if (known) this.icon(item.id, x + (w - size) / 2, y + (h - size) / 2, size, true); else this.unknown(x + w / 2, y + h / 2 + h * 0.03, h * 0.6);
     } else {
       const size = Math.min(w, h) * 0.92;
+      if (known && item.tier < 3) pen.filter = item.tier === 1 ? 'sepia(.7) hue-rotate(-18deg) saturate(1.5) brightness(.72)' : 'grayscale(1) brightness(1.2)'; // bronse og sølv
       this.icon(item.icon ?? item.id, x + (w - size) / 2, y + (h - size) / 2, size, known, chapter.pale);
     }
     pen.restore();

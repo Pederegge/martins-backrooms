@@ -6,6 +6,7 @@ import { HANDS, SUITS } from '../monstre/drakt.js';
 import { litMaterial } from '../monstre/figur.js';
 import { covered } from '../monstre/kjennetegn.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
+import { METALS } from './pokaler.js';
 import { petThing } from './dyrepynt.js';
 import { paint } from './formfarge.js';
 import { FIXED, STORY_SHAPES } from './historieting.js';
@@ -13,7 +14,7 @@ import { eyesOf, fits, seat, skullOf, tuck, untuck } from './hattemaal.js';
 import { roomPaint } from './hatter.js';
 import { CHEST_SHAPES } from './kistehatter.js';
 import { paintOf } from './stil.js';
-import { MEDALS, PETSTUFF } from './varer.js';
+import { MEDALS, PETSTUFF, metalOf } from './varer.js';
 
 const PAINTED = { gullhender: 'gull', galaksehender: 'galakse', piratdrakt: 'pirat', godteridrakt: 'godteri', robotdrakt: 'robot' }; // det som heter noe annet i drakt.js
 const INK = '#0b1030';
@@ -294,20 +295,20 @@ const SHAPES = {
     return parts.map((p) => p.rotateX(-0.08).translate(0, e.y + 0.2, e.z - 0.19));
   },
 };
-// Medaljen i bånd rundt halsen: en gullskive med stjerne, og båndet i modusens farge.
-const medal = (tint) => () => {
+// Medaljen i bånd rundt halsen: en skive av bronse, sølv eller gull med stjerne, og båndet i modusens farge.
+const medal = (tint, metal) => () => {
   const parts = [];
   for (const s of [-1, 1]) {
     const line = new THREE.CatmullRomCurve3([V(s * 0.115, 0.555, 0.02), V(s * 0.1, 0.52, 0.105), V(s * 0.055, 0.455, 0.158), V(0, 0.385, 0.176)]);
     parts.push(paint(new THREE.TubeGeometry(line, 22, 0.0125, 8), tint, 0));
   }
   const face = (g) => g.rotateX(-0.12).translate(0, 0.335, 0.186);
-  parts.push(paint(face(new THREE.CylinderGeometry(0.056, 0.056, 0.014, 40).rotateX(Math.PI / 2)), '#ffb91f', 0));
-  parts.push(paint(face(new THREE.TorusGeometry(0.054, 0.0085, 10, 40)), '#e89a0c', 0));
-  parts.push(paint(face(star(0.036).translate(0, 0, 0.006)), '#fff0b8', 0));
+  parts.push(paint(face(new THREE.CylinderGeometry(0.056, 0.056, 0.014, 40).rotateX(Math.PI / 2)), metal.tint, 0));
+  parts.push(paint(face(new THREE.TorusGeometry(0.054, 0.0085, 10, 40)), metal.dark, 0));
+  parts.push(paint(face(star(0.036).translate(0, 0, 0.006)), metal.light, 0));
   return parts;
 };
-for (const { id, tint } of MEDALS) SHAPES[id] = medal(tint);
+for (const { id, tint } of MEDALS) METALS.forEach((metal, i) => { SHAPES[`${id}-${i + 1}`] = medal(tint, metal); });
 
 // Hva som hører til hver drakt, og hvilken knokkel det sitter på.
 const EXTRA = { frosk: [['froskehode', 'Hode']], ninja: [['ninjahode', 'Hode']], romfarer: [['romsekk', 'Bryst'], ['romring', 'Bryst'], ['hjelm', 'Hode']], gull: [['gullkrone', 'Hode']], piratdrakt: [['pirathatt', 'Hode']], godteridrakt: [['kremtopp', 'Hode']], robotdrakt: [['robothode', 'Hode']] };
@@ -366,7 +367,7 @@ export function wear(me, what = {}, { head = false, hatted = false, crowned = fa
   const list = [];
   if (what.face && !(what.suit === 'skjelett' && what.face === 'nese')) list.push([what.face, 'Hode']);
   if (what.buddy) list.push([what.buddy, 'Bryst']);
-  if (what.medal) list.push([what.medal, 'Bryst']);
+  if (what.medal) list.push([`${what.medal}-${what.shine ?? metalOf(what.medal)}`, 'Bryst']); // shine er metallet på en venn
   // Har du hatt på, er det ikke plass til det som hører til drakta på hodet.
   // En hatt fra butikken tar den samme plassen, men en hatt fra veggen går foran.
   const own = !hatted && what.hat;

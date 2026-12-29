@@ -14,6 +14,7 @@ import { MEMORIES } from './minne.js';
 import { foundIn } from './nuggets.js';
 import { hasPlace, owns } from './oppgaver.js';
 import { NUGGETS, WORLDS } from './skjult.js';
+import { CUPS as STEPS, METALS, idsOf, shineOf, tierOf } from './pokaler.js';
 import { topOf } from './toppliste.js';
 import { GOODS, PACKS, PETSTUFF, SHELF, STORY } from './varer.js';
 import { GOLD, goldFound } from './villfunn.js';
@@ -35,17 +36,17 @@ const FOES = [
   ['kjempe', 'The giant', 'It comes late in Gladiator.'], ['mutant', 'The mutant', 'It waves like a friend.'], ['sagmann', 'Sword-Saw', 'Gladiator, after wave 6.'],
   ['bamsejeger', 'The rotten teddy', 'It waves when the sun goes down.'], ['kopi', 'The mimic', 'It looks like your friend.'], ['vakt', 'The guard', 'Bonk one on the island.'], ['miniboss', 'The gunner', 'He shoots in the arena.'], ['aal', 'The deep eel', 'Take all the pearls. Then swim!', { wide: true }],
 ];
-const TROPHIES = {
-  gladiator: ['Reach wave 5', (r) => r.wave >= 5], duell: ['Get 5 points in one round', (r) => r.score >= 5], overlev: ['Beat the giant', (r) => r.night >= 5],
-  kokos: ['Hit 20 targets in one round', (r) => r.hits >= 20], mester: ['Choose Championship at Coconut throw. Get 500 points', (r) => r.score >= 500], ting: ['Get 60 points', (r) => r.score >= 60], monsteret: ['Catch 5 apes in one game', (r) => r.caught >= 5 || r.night >= 3],
-  uendelig: ['Reach floor 4', (r) => r.floor >= 4], bossjakt: ['Beat 5 bosses in one run', (r) => r.beaten >= 5],
-  ettliv: ['Get home with one life', (r) => r.time > 0], tennis: ['Win a match on the TV', (r) => r.wins > 0], brawl: ['Win a fight on the TV', (r) => r.wins > 0],
-  frukt: ['Arcade machine: reach level 6', (r) => r.stage >= 6], klatre: ['Get 500 points on the arcade machine', (r) => r.score >= 500],
-  loype: ['Swing through the trees in under 0:45', (r) => r.time < 45], loype2: ['Take the high path in under 1:30', (r) => r.time < 90],
-};
+// Pokalen er din for alltid, også når runden faller ut av lista over de fem beste. De beste rundene fra før pokalene kom i tre trinn, teller også.
+function cupsOf(key) {
+  const steps = STEPS[key];
+  const rows = topOf(key);
+  const best = Math.max(0, ...steps.map(([, good], n) => (rows.some(good) || (!n && key === 'monsteret' && noted('pokal-gjemsel')) ? n + 1 : 0)));
+  if (best > tierOf(key)) note(...idsOf(key).slice(0, best));
+  return tierOf(key);
+}
 const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', mester: 'Championship', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', frukt: 'Hungry Bo', klatre: 'Kiki Up', loype: 'Vine Dash', loype2: 'Sky Dash' };
 // One life er byttet ut med Sandbox. Den som kom hjem med ett liv, har pokalen sin fortsatt, og ingen andre blir bedt om å ta den.
-const oneLife = () => noted('pokal-ettliv') || topOf('ettliv').some(TROPHIES.ettliv[1]);
+const oneLife = () => noted('pokal-ettliv') || topOf('ettliv').some(STEPS.ettliv[0][1]);
 const KEPT = { scarf: ["Bo's scarf", 'Look on the ground in the ruined city.'], flower: ["Kiki's flower", 'She lost it in the yellow rooms.'], glasses: ["Pip's glasses", 'Follow the path by the crooked houses.'], radio: ['The radio', 'Pip uses it on the island.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };
 const SPOTS = { krone: ['Above the trees', 'Finish the story. Then climb the giant tree in the big jungle.'], tretopp: ['The treetops', 'Finish the story. Then look behind a wrong picture.'], klosser: ['The blocks', 'Finish the story. Then look behind a wrong picture.'], lava: ['The smelter', 'Finish the story. Then look on the spaceship.'], kjokken: ['The giant kitchen', 'Finish the story. Then look in the smallest crooked house.'], takene: ['The rooftops', 'Finish the story. Then climb to the top of the car park in the ruined city.'], maane: ['The moon', 'Finish the story. Then find the hidden room by the copies.'], jungel: ['The big jungle', 'The green light in the lobby.'] };
 const ROOMS = { 'martins-kart': 'Yellow rooms', havet: 'The sea', bum: 'Crooked houses', ruinbyen: 'Ruined city', oya: 'The island', romskip: 'The spaceship', tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter', kjokken: 'The giant kitchen', takene: 'The rooftops', maane: 'The moon' };
@@ -112,9 +113,10 @@ export const CHAPTERS = [
       ...PARTS.filter((p) => p.pack === pack.id && (BUILDING || noted(`del-${p.kind}`))).map((p) => once(`del-${p.kind}`, p.name, 'Get the building parts in the shop. Then build it in the jungle.')),
     ])),
   ] },
-  { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: [...Object.entries(TROPHIES).filter(([key]) => key !== 'ettliv' || oneLife()).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {
-    // Pokalen er din for alltid, også når runden faller ut av lista over de fem beste.
-    icon: 'pokal', lock: key, have: () => Number(noted(`pokal-${key}`) || (key === 'monsteret' && noted('pokal-gjemsel')) || (topOf(key).some(good) && (note(`pokal-${key}`), true))),
+  { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: [...Object.keys(STEPS).filter((key) => key !== 'ettliv' || oneLife()).map((key) => ({
+    id: `pokal-${key}`, name: CUPS[key], icon: 'pokal', lock: key, of: STEPS[key].length, each: idsOf(key), have: () => cupsOf(key),
+    get tier() { return shineOf(key); },
+    get hint() { const n = Math.min(tierOf(key), STEPS[key].length - 1); return STEPS[key].length > 1 ? `${METALS[n].name}: ${STEPS[key][n][0]}.` : `${STEPS[key][n][0]}.`; },
   })), ...part('BADGES', Object.entries(FEATS).map(([key, { name, hint, icon }]) => once(`merke-${key}`, name, `${hint}.`, { icon })))] },
 ];
 

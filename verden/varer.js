@@ -4,6 +4,7 @@
 // Han står ikke på hylla, men har sin egen plass ved siden av, se makskrok.js.
 import { BUILDING } from './bygging.js';
 import { PETWEAR } from './dyrevarer.js';
+import { tierOf } from './pokaler.js';
 export const GOODS = [
   { id: 'nese', slot: 'face', name: 'Clown nose', price: 20 },
   { id: 'briller', slot: 'face', name: 'Big glasses', price: 40 },
@@ -124,5 +125,7 @@ export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade',
 export const MEDALS = GOODS.filter((g) => g.slot === 'medal');
 export const PETSTUFF = GOODS.filter((g) => ['petneck', 'pethat'].includes(g.slot));
 export const furOf = (mark) => GOODS.find((g) => g.slot === 'mark' && g.mark === mark) ?? null; // varen til et mønster, eller null når det er gratis
+// Metallet i en medalje: 1 er bronse, 2 sølv og 3 gull. Den følger den beste pokalen som hører til.
+export const metalOf = (id) => Math.max(1, ...(MEDALS.find((m) => m.id === id)?.cups ?? []).map(tierOf));
 export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;
 export const partsIn = (pack) => GOODS.filter((g) => g.pack === pack && (BUILDING || g.slot !== 'build')); // det en pakke er delt i, når man kjøper det for seg

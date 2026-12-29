@@ -25,12 +25,13 @@ import { LEVELS } from './nivaaer.js';
 import { buy, goal, owns, points, priceOf, putOn, saveFor, worn } from './oppgaver.js';
 import { bareClothes, live, loose, takeOff, wear } from './pynt-paa.js';
 import { roleSign } from './rolletegn.js';
+import { METALS } from './pokaler.js';
 import { chest, medal, picture, sheetOf } from './rombilder.js';
 import { WORLDS } from './skjult.js';
 import { SLOTS, STYLE, keepLook, looks, restyle, roleOf, styled } from './stil.js';
 import { myLook } from './miniklone.js';
 import { MONO } from './teknikk.js';
-import { GOODS, PETSTUFF, furOf, goodOf, partsIn } from './varer.js';
+import { GOODS, PETSTUFF, furOf, goodOf, metalOf, partsIn } from './varer.js';
 
 // Er den åpen for alle? false viser knappen bare med ?closet i adressen.
 const READY = true;
@@ -326,7 +327,7 @@ export class ShopRoom {
           const { blade, hilt } = swordLook(own.id, { uTime: { value: 1 }, uPower: { value: 6 }, uFlash: { value: 0 }, uColour: { value: new THREE.Color(0) } });
           inside.add(blade, hilt);
           inside.rotation.z = -0.5;
-        } else inside.add(loose(own.id));
+        } else inside.add(loose(this.row === 'medal' ? `${own.id}-${metalOf(own.id)}` : own.id));
         inside.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(inside, true);
         const wide = box.getSize(V());
@@ -665,7 +666,7 @@ export class ShopRoom {
     pen.save();
     if (dark) pen.filter = 'brightness(.5) saturate(.6)';
     if (t.rgb) { pen.fillStyle = rgb(t.rgb); pen.beginPath(); pen.arc(x + size / 2, y + size / 2, size * 0.36, 0, 7); pen.fill(); pen.lineWidth = 4; pen.strokeStyle = 'rgba(232, 247, 255, .5)'; pen.stroke(); }
-    else if (t.good?.cups) medal(pen, t.good.tint, x + size / 2, y + size / 2, size * 0.9, has(t));
+    else if (t.good?.cups) medal(pen, t.good.tint, x + size / 2, y + size / 2, size * 0.9, has(t), METALS[metalOf(t.id) - 1]);
     else if (t.good?.chest && !has(t)) chest(pen, x + size / 2, y + size / 2, size * 0.32, false);
     else if (t.role) roleSign(pen, t.role, x, y, size);
     else if (t.role === null) { pen.lineWidth = 8; pen.strokeStyle = '#3f6470'; pen.beginPath(); pen.arc(x + size / 2, y + size / 2, size * 0.26, 0, 7); pen.moveTo(x + size * 0.32, y + size * 0.68); pen.lineTo(x + size * 0.68, y + size * 0.32); pen.stroke(); }

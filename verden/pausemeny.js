@@ -7,6 +7,7 @@ import { PLACES } from './lagret.js';
 import { DOTS, HIGH, MenuBoard, MOST, TALL, WIDE } from './menytavle.js';
 import { isMode } from './moduser.js';
 import { PeoplePages } from './folkmeny.js';
+import { basket } from './felleskurv.js';
 import { nextGood, points } from './oppgaver.js';
 import { update } from './utgave.js';
 import { opinionRows, reasonRows, reportingOpen, wishRows } from './varsel.js';
@@ -44,8 +45,8 @@ export class PauseMenu extends MenuBoard {
   paint(write) {
     if (this.page === 'tale') this.people.voicePage.paint(write);
     if (this.page !== 'root') return;
-    const next = nextGood();
-    write(`\u2605 ${points()} points${next ? `  \u00b7  ${next.left ? `${next.name} in ${next.left}` : `Get the ${next.name}!`}` : ''}`, DOTS / 2, 114, 30, '#ffffff');
+    const [next, crew] = [nextGood(), basket()];
+    write(`\u2605 ${points()} points${crew ? `  \u00b7  Friends' basket ${crew.have}/${crew.full}` : next ? `  \u00b7  ${next.left ? `${next.name} in ${next.left}` : `Get the ${next.name}!`}` : ''}`, DOTS / 2, 114, 30, '#ffffff');
   }
 
   // De du er sammen med: demp, blokker eller meld fra der du står.
