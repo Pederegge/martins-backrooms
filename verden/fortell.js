@@ -41,7 +41,7 @@ const STORIES = {
   // Til de korte klippene fra modusene, se visning.js. Så lange som klippene.
   'klipp-duell': [['Gun Ape PvP!\nBlast each other.', 2.5, 'mango', 'latter']],
   'klipp-monsteret': [['Be the monster!\nCatch all the apes.', 2.5]],
-  'klipp-ting': [['Be a thing!\nHide as a chair.', 2.5, 'mango', 'latter']],
+  'klipp-ting': [['Be a statue!\nDo not move.', 2.5, 'mango', 'latter']],
   'klipp-bossjakt': [['Boss rush!\nOnly the big ones.', 2.5, null, null, 'redd']],
   'klipp-jungel': [['And our jungle!\nSo many apes!', 3.8, 'mango', 'latter']],
   'hjem-garderobe': [['Try on anyone\nyou met out there!', 2.4]],

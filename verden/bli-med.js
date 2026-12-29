@@ -135,7 +135,8 @@ export class JoinIn {
     if (!next || next.busy || this.time < next.offered + AGAIN || next.clip === 'sove' && gap(next, head) > 1.4) return;
     Object.assign(next, { busy: 'five', offered: this.time });
     this.offers = next;
-    if (this.time > this.talks) this.say(next, known[next.name] ? SAYS.friend : this.game.inVR || Object.keys(known).length ? SAYS.stranger : 'High five! Press V!');
+    if (next.asks) this.say(next, next.asks, 3.4); // den trenger hjelp, se oppdragjungel.js
+    else if (this.time > this.talks) this.say(next, known[next.name] ? SAYS.friend : this.game.inVR || Object.keys(known).length ? SAYS.stranger : 'High five! Press V!');
   }
 
   free(p) {
@@ -188,6 +189,7 @@ export class JoinIn {
     game.sound?.from('klapp', at ? [at.x, at.y, at.z] : [p.x, p.h + p.size, p.z], { level: 0.9, rate: between(0.95, 1.1), reach: 4 });
     if (side) game.shudder?.(0.6, 70, side);
     remember(p.name);
+    if (this.chapter.favours?.slap(p, side)) return;
     if (p.fall) { if (p.fall.lies) { p.fall.lies = 0; p.fall.helped = true; } return; } // du hjelper den opp
     if (this.train.includes(p)) { p.joy = 1; this.cry(p); return; }
     if (this.walkers.includes(p)) return;
@@ -281,8 +283,8 @@ export class JoinIn {
       p.flock.play(p, clip);
     }
     if (this.time > this.chats && this.time > this.talks) { this.chats = this.time + between(11, 20); this.say(pick(train), this.lost > 2 ? SAYS.lost : SAYS.along); }
-    const tired = train.find((p) => !p.fall && gap(p, p.home) > FAR);
-    if (this.lost > LOST || this.busy) for (const p of [...train]) this.goHome(p); else if (tired) { this.say(tired, SAYS.bye); this.goHome(tired); }
+    const tired = train.find((p) => !p.fall && !p.kept && gap(p, p.home) > FAR); // de du er på vei hjem med, blir med hele veien
+    if (this.lost > LOST || this.busy) for (const p of train.filter((o) => !o.kept)) this.goHome(p); else if (tired) { this.say(tired, SAYS.bye); this.goHome(tired); }
   }
 
   // Er du kommet opp et sted de ikke kan gå til, klatrer de opp bak deg så snart du står stille der.
@@ -325,6 +327,7 @@ export class JoinIn {
 
   shove(p, dx, dz, hard = 1, side = null) {
     if (p.fall || this.walkers.includes(p) || this.host?.p === p) return;
+    if (p.task) { p.task(side); return; }
     if (this.offers === p) this.offers = null;
     this.unpost(p);
     p.busy = this.train.includes(p) ? 'tog' : 'fall';

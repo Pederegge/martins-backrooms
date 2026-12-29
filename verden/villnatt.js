@@ -7,6 +7,7 @@ import { shared } from './flater.js';
 import { SHAPES } from './byggedeler.js';
 import { Pile, air, gritMany, setMood } from './ruinlys.js';
 import { rich } from './dagslys.js';
+import { Smoke } from './villroyk.js';
 import { DECKS, FIRE, MUSHROOMS, PIER, RUIN, ground } from './villmark.js';
 import { night } from './villstoff.js';
 import { Closest } from './naert.js';
@@ -55,6 +56,7 @@ export class Nightfall {
     this.gong = this.makeGong();
     const { group } = chapter;
     group.add(this.lamps, this.gong);
+    if (!pace) group.add((this.smoke = new Smoke()).mesh);
     // Tar nettleseren en pause, settes lyset tilbake etterpå.
     bane.relight = () => { if (bane.aloft) { chapter.top.relight(); return; } this.shadow = null; this.light(); };
     this.light();
@@ -204,6 +206,7 @@ export class Nightfall {
   update(delta) {
     this.closest.update(this.game?.head ?? this.chapter.game.head);
     const { game } = this;
+    this.smoke?.update(game.head, night.value);
     if (this.hurried && where.step === this.haste) { this.hurried = false; this.haste = 0; }
     const before = where.step;
     where.time += delta * (this.hurried ? HASTE : this.pace?.(where.step) ?? 1);

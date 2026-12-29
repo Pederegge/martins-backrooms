@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { PLACES } from './lagret.js';
 import { MODES } from './moduser.js';
+import { RATE } from './skarphet.js';
 
 const STORE = 'chimps.maaler';
 const PART = 0.5;           // millisekunder i hver søyle når vi teller hvor lang tid bildene tok
@@ -184,7 +185,7 @@ export class Meter {
       p.load = Math.max(p.load, Math.round(this.loading));
       this.loading = 0;
     }
-    const rate = (game.inVR && game.renderer.xr.getSession()?.frameRate) || (game.inVR ? 72 : 60);
+    const rate = (game.inVR && game.renderer.xr.getSession()?.frameRate) || (game.inVR ? RATE : 60);
     const usual = 1000 / rate;
     this.all.rate = rate;
     const lost = Math.max(0, Math.round(gap / usual) - 1);

@@ -5,7 +5,7 @@ import * as look from './flater.js';
 import { Height, Secret, finish, fling, plate, slant } from './hemmelig.js';
 import { grounded } from './underskygge.js';
 import * as built from './maanepynt.js';
-import { crystals, saucer } from './landemerker.js';
+import { crystals, nebula, saucer } from './landemerker.js';
 import { sign } from './skilt.js';
 import { MOODS, Pile, grit, picture } from './ruinlys.js';
 import { Shade, rich } from './dagslys.js';
@@ -18,7 +18,7 @@ const START = { x: 20, y: 36, turn: 0 };
 const PULL = 0.145;      // så hardt drar månen i deg, mot 1 hjemme
 
 // Hard, hvit sol lavt på himmelen, helt svart himmel, og bare litt lys tilbake fra bakken.
-MOODS.maane = { low: [0.012, 0.014, 0.02], glow: [0.02, 0.022, 0.03], high: [0.002, 0.003, 0.008], sun: [2.3, 2.2, 2.05], soft: [0.13, 0.15, 0.2], way: [0.72, 0.42, 0.34], thick: 0.0006 };
+MOODS.maane = { low: [0.012, 0.014, 0.02], glow: [0.02, 0.022, 0.03], high: [0.002, 0.003, 0.008], sun: [2.3, 2.2, 2.05], soft: [0.12, 0.135, 0.18], way: [0.72, 0.42, 0.34], thick: 0.0006 };
 
 // Kratrene: midten, hvor brede og hvor dype.
 const CRATERS = [[24, 40, 9, 3.2], [58, 62, 8, 2.8], [46, 26, 11, 4.6], [16, 66, 5, 1.6], [64, 38, 5.5, 2], [30, 18, 5, 1.7], [38, 56, 3.4, 1], [70, 74, 4, 1.4], [50, 78, 3.6, 1.1], [12, 24, 4, 1.4], [70, 16, 5, 1.8]];
@@ -166,8 +166,8 @@ function tick({ game, bane, secret, delta, under }) {
 }
 
 // Krystallene: sted, størrelse og farge. Alle står utenfor der du kan gå.
-const [BLUE, PINK] = [[0.05, 0.42, 1.15], [0.85, 0.09, 0.95]];
-const CRYSTALS = [[2.5, 58, 5.5, BLUE], [3.5, 46, 3.6, PINK], [1.5, 30, 6.5, PINK], [14, 2, 5, BLUE], [30, 1.5, 4.2, PINK], [58, 1.5, 6, BLUE], [81.5, 26, 5, PINK], [82, 46, 6.5, BLUE], [80.8, 54, 3.4, PINK], [82, 68, 5, PINK], [70, 85.5, 5.5, BLUE], [28, 85, 6, PINK], [10, 84, 4.6, BLUE]];
+const [BLUE, PALE] = [[0.05, 0.2, 0.42], [0.16, 0.24, 0.36]];
+const CRYSTALS = [[2.5, 58, 5.5, BLUE], [3.5, 46, 3.6, PALE], [1.5, 30, 6.5, PALE], [14, 2, 5, BLUE], [30, 1.5, 4.2, PALE], [58, 1.5, 6, BLUE], [81.5, 26, 5, PALE], [82, 46, 6.5, BLUE], [80.8, 54, 3.4, PALE], [82, 68, 5, PALE], [70, 85.5, 5.5, BLUE], [28, 85, 6, PALE], [10, 84, 4.6, BLUE]];
 
 const at = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 
@@ -206,7 +206,7 @@ function stars() {
     const [a, y] = [roll(i * 1.7) * 6.2832, -0.1 + 1.1 * roll(i * 3.3)];
     const r = Math.sqrt(Math.max(0, 1 - y * y));
     place.push(Math.sin(a) * r * 230 + WIDE / 2, y * 230, Math.cos(a) * r * 230 + LONG / 2);
-    const k = 0.25 + 0.75 * roll(i * 5.9) ** 4;
+    const k = Math.sin(a) * r * 0.866 + y * 0.383 - Math.cos(a) * r * 0.319 > 0.978 ? 0 : 0.25 + 0.75 * roll(i * 5.9) ** 4; // ingen stjerner foran planeten
     tint.push(k, k * (0.9 + 0.1 * roll(i)), k * (0.85 + 0.3 * roll(i * 2)));
   }
   const g = new THREE.BufferGeometry();
@@ -260,7 +260,11 @@ async function build(bane, renderer) {
     let k = 0.9 + 0.12 * Math.sin(x * 0.09) * Math.sin(z * 0.12 + 1);
     for (const [cx, cz, r] of CRATERS) { const d = Math.hypot(x - cx, z - cz) / r; if (d < 1.9) k += 0.16 * Math.exp(-((d - 1.05) ** 2) * 14) - 0.14 * (1 - smooth(0.2, 0.9, d)); }
     for (const [vx, vz] of VENTS) k *= 1 - 0.55 * Math.exp(-((x - vx) ** 2 + (z - vz) ** 2) * 0.5);
-    tint.push(k, k * 0.985, k * 0.96);
+    // Støvet er grått, litt varmere i noen felter, og bunnen av kratrene er mørkere og kaldere.
+    const warm = smooth(-0.35, 0.55, Math.sin(x * 0.085 + 0.6) * Math.cos(z * 0.07 - 0.4) + 0.35 * Math.sin(x * 0.19 - z * 0.15)); let blue = 0;
+    for (const [cx, cz, r] of CRATERS) blue = Math.max(blue, 1 - smooth(0.25, 0.85, Math.hypot(x - cx, z - cz) / r));
+    const base = [0.86 + 0.1 * warm, 0.88 + 0.05 * warm, 0.95 - 0.05 * warm], pool = [0.5, 0.6, 0.78];
+    tint.push(...base.map((c, n) => k * (c + (pool[n] - c) * blue * 0.8)));
   }
   land.setAttribute('tint', new THREE.Float32BufferAttribute(tint, 3));
   land.computeVertexNormals();
@@ -306,7 +310,7 @@ async function build(bane, renderer) {
   for (const s of [-1.05, 1.05]) for (let k = 0; k < 44; k++) { const [x, z] = [cx + s + 1.6 * (k / 44) ** 2 * 3, cz + 1.9 + k * 0.26]; if (z < LONG - 7) prints.push({ at: [x, ground(x, z) + 0.012, z], wide: [0.14, 0.05], soft: 0.05, much: 0.5 }); }
   const meshes = { land: new THREE.Mesh(land, mats.dust), rocks: rocks.mesh(mats.stone), kit: kit.mesh(mats.gloss), gold: gold.mesh(built.foil()) };
   const helper = new built.Helper(HELPER, ground, mats.gloss);
-  group.add(...Object.values(meshes), glows.mesh(built.lit()), green.mesh(built.grown(leaves)), grounded(prints), helper.group, stars(), earth(globe));
+  group.add(...Object.values(meshes), glows.mesh(built.lit()), green.mesh(built.grown(leaves)), grounded(prints), helper.group, nebula([0.95, 0.42, -0.35], MOODS.maane.way), stars(), earth(globe));
   for (const [lines, more, [x, y, z], turn] of signs) { const s = sign(lines, more); s.position.set(x, y, z); s.rotation.y = turn; group.add(s); }
   const flag = sign(['APES', 'WERE HERE'], { kind: 'duk', wide: 1.8, high: 1.1, board: '#e9b52f', ink: '#4a2f16', bright: 1 });
   flag.position.set(fx + 0.95, fy + 2.58, fz);

@@ -16,10 +16,10 @@ const SHOTS = {
   gule: { x: 38.5, z: 38.5, y: 3.05, turn: 2.75, ape: [4.4, -0.4] },
   romskip: { x: 50.5, z: 28.5, y: 1.9, turn: 1.18, ape: [3.6, -0.6] },
   kopiene: { x: 8.5, z: 26.5, y: 3.05, turn: 1.18, ape: [4.8, -1.4] },
-  bum: { x: 13, z: 19.5, y: 2.9, turn: 1.08, ape: [3.4, -0.7] },
+  bum: { x: 13, z: 19.5, y: 2.9, turn: 1.0, up: -0.02, ape: [3.6, -0.6] },
   arena: { x: 36.5, z: 20.5, y: 1.9, turn: 5.89, ape: [4, -0.6] },
   jungelen: { x: 24.5, z: 32.5, y: 4.41, turn: 1.18, ape: [3.6, -0.9] },
-  ruinbyen: { x: 50.5, z: 44.5, y: 3.21, turn: 0, ape: [8, 0.3] },
+  ruinbyen: { x: 41, z: 41.6, y: 1.7, turn: 1.62, ape: [2.8, -0.1] },
   oya: { x: 22.5, z: 12.5, y: 4.89, turn: 1.57, ape: [3.6, 0] },
   basseng: { x: 18.5, z: 24.5, y: 1.9, turn: 0, ape: [4, -1.5], mode: 'sandbox' },
   villmark: { x: 62, z: 82, y: 3.4, turn: 4.0, ape: [4, 0.8], mode: 'sandbox' },
@@ -45,12 +45,12 @@ async function take(key, file) {
       T.pose = () => { b.away = false; Object.assign(b.chimp, { ...at, ground: bane.floorFor(at.x, at.z, y - 1.3), heading: Math.atan2(x - at.x, z - at.z) - 0.35 * Math.sign(aside || 1) }); };
     }, shot);
     for (let i = 0; i < 10; i++) { await s.ev(() => { T.pose(); T.draw(); }); await s.run(0.2); }
-    const url = await s.ev(({ x, z, y, turn }) => {
+    const url = await s.ev(({ x, z, y, turn, up = -0.2 }) => {
       const g = T.game, ch = g.quest.chapter, c = g.camera.clone().clear(), V = g.head.constructor;
       T.pose();
       ch.apes.bots[0].chimp.root.updateMatrixWorld(true);
       c.position.set(x, y, z);
-      c.lookAt(new V(x + Math.sin(turn), y - 0.2, z + Math.cos(turn)));
+      c.lookAt(new V(x + Math.sin(turn), y + up, z + Math.cos(turn)));
       c.projectionMatrix.makePerspective(-0.14, 0.14, 0.14, -0.14, 0.2, g.camera.far);
       c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
       c.updateMatrixWorld(true);

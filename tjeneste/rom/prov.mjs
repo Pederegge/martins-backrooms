@@ -31,8 +31,9 @@ async function kws(r) {
 const reports = []; // det rommene sender til tjenesten med kontoene
 const port = Number(process.argv[2]) || 0;
 let seats = '4'; // resten av prøven er skrevet for fire på et åpent sted, og åtte prøves for seg
-const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle', friends = process.env.TALE_VENNER ?? '') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, PLASSER: process.env.PLASSER ?? (port ? '' : seats), ...((process.env.EIER ?? (friends && boss)) && { EIER: process.env.EIER ?? boss }), ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), TALE_VENNER: friends, ...(plan && { PLAN: 'gratis', BRUKT: plan }), ...(most && { MANGE: most }), KONTROLL: 'hemmelig', ...(open === 'alle' || friends || port) && { KWS_ID: 'id', KWS_NOKKEL: 'nokkel', KWS_SVAR: 'svar', KWS_RETUR: 'retur' } }, outboundService: kws, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle', friends = process.env.TALE_VENNER ?? '') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, PLASSER: process.env.PLASSER ?? (port ? '' : seats), ...((process.env.EIER ?? (friends && boss)) && { EIER: process.env.EIER ?? boss }), ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), TALE_VENNER: friends, ...(plan && { PLAN: 'gratis', BRUKT: plan }), ...(most && { MANGE: most }), ...(slow && { TREG: slow }), ...(check && { SJEKK: check }), KONTROLL: 'hemmelig', ...(open === 'alle' || friends || port) && { KWS_ID: 'id', KWS_NOKKEL: 'nokkel', KWS_SVAR: 'svar', KWS_RETUR: 'retur' } }, outboundService: kws, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
 let plan = process.env.BRUKT ?? '';
+let slow = '', check = '';
 let most = process.env.MANGE ?? ''; // så mange på de åpne stedene til sammen
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
@@ -332,6 +333,24 @@ else try {
     // Meldingene telles
     const asks = async () => (await (await mf.dispatchFetch('http://x/opptak/bruk', { headers: { 'x-kontroll': 'hemmelig' } })).json()).asks;
     const before = await asks(); for (let i = 0; i < 60; i++) d.send({ t: 'p', n: 10 + i, h: h(1), k: 'martins-kart' }); d.ws.close(); await quiet(); const after = await asks(); assert.ok(after - before > 3.9 && after - before < 6, `${after - before}`);
+  }
+  // Går alle samtidig, skal tallet ende på null, også når beskjedene til fordeleren kommer fram i feil rekkefølge (TREG gjør at de største tallene kommer sist)
+  {
+    await mf.dispose(); slow = '40'; mf = make(10000); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
+    const use = async () => (await mf.dispatchFetch('http://x/opptak/bruk', { headers: { 'x-kontroll': 'hemmelig' } })).json();
+    const list = []; for (let i = 0; i < 4; i++) { const p = join('apen?sted=lobby'); await p.next('hei'); list.push(p); }
+    const first = join('ny'); const { code } = await first.next('hei'); const pals = [first]; for (let i = 0; i < 2; i++) { const p = join(code); await p.next('hei'); pals.push(p); }
+    await new Promise((ok) => setTimeout(ok, 500)); let now = await use(); assert.deepEqual([now.inne, now.venner], [4, 3]);
+    for (const p of [...list, ...pals]) p.ws.close();
+    await new Promise((ok) => setTimeout(ok, 900)); now = await use(); assert.deepEqual([now.inne, now.venner], [0, 0], 'ingen igjen');
+    slow = '';
+    // Et rom som henger igjen fra før, tar ingen plass: fordeleren spør det selv. Et rom med folk i blir stående
+    await mf.dispose(); most = '3'; check = '50'; mf = make(10000); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
+    const real = join('apen?sted=lobby'); await real.next('hei');
+    const ns = await mf.getDurableObjectNamespace('FORDELER'); await ns.get(ns.idFromName('alle')).count('borte-12345678', 3);
+    assert.equal((await use()).inne, 4); await new Promise((ok) => setTimeout(ok, 120));
+    const next = join('apen?sted=lobby'); assert.equal((await next.next('hei')).who.length, 1); await quiet(); assert.equal((await use()).inne, 2);
+    most = check = '';
   }
   // Fri gjetting stoppes
   await mf.dispose(); mf = make(5); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');

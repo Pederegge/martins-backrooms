@@ -16,7 +16,7 @@ const [WIDE, LONG] = [60, 72];
 const START = { x: 13, y: 31, turn: 0 };
 
 // Lyset kommer nedenfra, fra lavaen.
-MOODS.lava = { low: [0.13, 0.05, 0.035], glow: [0.42, 0.15, 0.06], high: [0.035, 0.026, 0.034], sun: [2.6, 0.85, 0.22], soft: [0.36, 0.3, 0.31], way: [0.12, -0.96, -0.2], thick: 0.0065 };
+MOODS.lava = { low: [0.1, 0.034, 0.024], glow: [0.32, 0.1, 0.04], high: [0.022, 0.016, 0.02], sun: [2.5, 0.78, 0.2], soft: [0.29, 0.24, 0.25], way: [0.12, -0.96, -0.2], thick: 0.0065 };
 
 // Platene: x0, x1, z0, z1 og høyden over lavaen.
 const DECKS = [
@@ -235,6 +235,19 @@ function heated(material) {
   return material;
 }
 
+// Glødende sprekker i fjellet. De er bare nederst mot lavaen, få og mørkerøde, så hulen er mørk oppover.
+function veined(material) {
+  material.fragmentShader = material.fragmentShader.replace('gl_FragColor =', `vec2 rock_ = abs(n.y) > 0.7 ? vP.xz : vec2(abs(n.x) > abs(n.z) ? vP.z : vP.x, vP.y);
+        vec2 bent_ = rock_ + 3.2 * (texture2D(uNoise, rock_ * 0.045).rg - 0.5);
+        float crack_ = abs(texture2D(uNoise, bent_ * 0.034 + 0.3).r - 0.5), fine_ = abs(texture2D(uNoise, bent_ * 0.083 + 0.7).g - 0.5);
+        float reach_ = smoothstep(11.0, -1.0, vP.y) * smoothstep(0.5, 0.64, texture2D(uNoise, rock_ * 0.021 + 0.5).b + 0.06);
+        float vein_ = (smoothstep(0.02, 0.004, crack_) + 0.6 * smoothstep(0.014, 0.002, fine_)) * reach_, halo_ = exp(-crack_ * 26.0) * reach_;
+        float pulse_ = 0.55 + 0.75 * texture2D(uNoise, rock_ * 0.05 - uTime * 0.012).r;
+        c += (vec3(1.1, 0.17, 0.015) * vein_ + vec3(0.2, 0.02, 0.002) * halo_) * pulse_;
+        gl_FragColor =`);
+  return material;
+}
+
 async function build(bane, renderer) {
   const [floor, rust, stone, concrete, beasts] = await Promise.all([picture('romskip-gulv', { renderer, along: 4 }), picture('metall-vegg', { renderer }), picture('by-grus', { renderer }), picture('by-betong', { renderer }), loadBeasts()]);
   const group = new THREE.Group();
@@ -243,7 +256,8 @@ async function build(bane, renderer) {
   const deep = (map, more, how) => heated(lamplit(rich(grit(map, more), { shade: false, ...how }), lamps));
   const mats = {
     floor: deep(floor, { pale: 0.2, bright: 2.5, wet: 0.5 }, { relief: 0.02, worn: 0.55 }), rust: deep(rust, { pale: 0.3, bright: 1.5, wet: 0.3 }, { relief: 0.015, worn: 0.4 }), concrete: deep(concrete, { pale: 0.5, bright: 1.7 }, { relief: 0.02, worn: 0.5 }),
-    stone: heated(rich(grit(stone, { pale: 0.6, bright: 1.7, wet: 0.2 }), { shade: false, relief: 0.05, worn: 0.45 })),
+    stone: veined(heated(rich(grit(stone, { pale: 0.6, bright: 1.7, wet: 0.2 }), { shade: false, relief: 0.05, worn: 0.45 }))),
+    step: heated(rich(grit(stone, { pale: 0.6, bright: 1.7, wet: 0.2 }), { shade: false, relief: 0.05, worn: 0.45 })), // steinene du hopper på har ingen sprekker, ellers ser trygg grunn ut som lava
   };
   const steel = [0.75, 0.74, 0.76];
   for (const [n, [x0, x1, z0, z1, h, kind]] of DECKS.entries()) {
@@ -377,7 +391,7 @@ async function build(bane, renderer) {
   for (const at of lamps) bulbs.add(new THREE.SphereGeometry(0.11, 10, 8), new THREE.Matrix4().makeTranslation(...at));
   group.add(bulbs.mesh(new THREE.MeshBasicMaterial({ color: '#ffd9a0' })));
 
-  const stones = bane.sinks.map((p, i) => { const m = new THREE.Mesh(basalt(p.x1 - p.x0, 8, i * 9), mats.stone); m.position.set((p.x0 + p.x1) / 2, p.h0, (p.z0 + p.z1) / 2); group.add(m); return [p, m]; });
+  const stones = bane.sinks.map((p, i) => { const m = new THREE.Mesh(basalt(p.x1 - p.x0, 8, i * 9), mats.step); m.position.set((p.x0 + p.x1) / 2, p.h0, (p.z0 + p.z1) / 2); group.add(m); return [p, m]; });
   const trays = bane.slides.map((p) => {
     const pile = new Pile();
     const s = p.wide * 2;

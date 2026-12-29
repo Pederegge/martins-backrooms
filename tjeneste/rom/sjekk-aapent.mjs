@@ -62,5 +62,11 @@ if (process.env.STENGT) {
   const heard = await fetch(`${home.replace(/^ws/, 'http')}/opptak`, { headers: { 'x-kontroll': process.env.KONTROLL ?? 'feil' } });
   ok(heard.status === (process.env.KONTROLL ? 200 : 403), process.env.KONTROLL ? 'opptakene kan hentes med KONTROLL' : 'uten KONTROLL kommer ingen til opptakene');
 }
+if (process.env.KONTROLL) {
+  await wait(3000);
+  const use = await fetch(`${home.replace(/^ws/, 'http')}/opptak/bruk`, { headers: { 'x-kontroll': process.env.KONTROLL } }).then((r) => (r.ok ? r.json() : null));
+  console.log('bruk', JSON.stringify(use));
+  if (use?.inne || use?.venner) console.log('SE   noen står som inne. Er det ingen ekte der, skal begge være 0');
+}
 console.log(bad ? `${bad} FEIL` : 'ALT OK');
 process.exit(bad ? 1 : 0);

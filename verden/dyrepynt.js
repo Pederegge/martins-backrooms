@@ -39,8 +39,8 @@ function measure(meshes, [up, ahead, lean, most]) {
   const [n, f, c] = [V(0, cos(lean), sin(lean)), V(0, -sin(lean), cos(lean)), V(0, up, ahead)];
   const reach = new Float32Array(AROUND);
   const [p, cut] = [[V(), V(), V()], [V(), V(), V()]];
-  for (const { geometry: { index, attributes: { position: at } } } of meshes) {
-    for (let i = 0; i < (index ?? at).count; i += 3) {
+  for (const { geometry: { index, userData, attributes: { position: at } } } of meshes) {
+    for (let i = 0; i < (userData.base ?? (index ?? at).count); i += 3) { // uten pelsdottene
       for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(at, index ? index.getX(i + k) : i + k).sub(c);
       const d = p.map((v) => v.dot(n));
       let hits = 0;
@@ -92,25 +92,33 @@ const NECKS = {
     return parts;
   },
   'pet-bandana': (neck) => {
-    const dots = (x, y) => { // hvite prikker, annenhver rad forskjøvet
-      const row = Math.floor(y * 62);
-      const [a, b] = [(x * 62 + 90 + (row % 2) * 0.5) % 1 - 0.5, y * 62 - row - 0.5];
-      return a * a + b * b < 0.075 ? '#fff3d8' : '#1f6fd6';
-    };
     const parts = [strap(neck, ROPE.map(([o, h]) => [o * 1.15, h * 1.35]), '#2a7de6', 0.14)];
     // Snippen ligger ned over brystet.
-    const [w, n] = [0.95, 34];
+    const [w, n] = [0.95, 18];
     const [at, ix] = [[], []];
     const drop = 0.068;
-    for (let r = 0; r <= n; r++) for (let i = 0; i <= n; i++) {
-      const k = r / n;
-      const p = neck((i / n * 2 - 1) * w * (1 - 0.96 * k), 0.009 + 0.006 * sin(k * PI) + 0.003 * sin(i * 0.7) * (1 - k), 0);
-      at.push(p.x, p.y - drop * k, p.z + 0.006 * k);
-    }
+    const cloth = (i, k, out = 0) => { // i går fra -1 til 1 bortover, og k fra 0 øverst til 1 i spissen
+      const p = neck(i * w * (1 - 0.96 * k), 0.009 + out + 0.006 * sin(k * PI) + 0.003 * sin((i + 1) * 12) * (1 - k), 0);
+      return p.set(p.x, p.y - drop * k, p.z + 0.006 * k);
+    };
+    for (let r = 0; r <= n; r++) for (let i = 0; i <= n; i++) at.push(...cloth(i / n * 2 - 1, r / n));
     for (let r = 0; r < n; r++) for (let i = 0; i < n; i++) { const a = r * (n + 1) + i; ix.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); }
     const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setIndex(ix);
     g.computeVertexNormals();
-    parts.push(paint(g, dots, 0.05));
+    parts.push(paint(g, '#1f6fd6', 0.05));
+    // Hvite, runde prikker i rader, annenhver rad forskjøvet. De ligger rett utenpå stoffet.
+    for (let row = 0; row < 5; row++) {
+      const k = 0.13 + row * 0.165;
+      const many = 6 - row;
+      for (let m = 0; m < many; m++) {
+        const i = ((m + 0.5) / many * 2 - 1) * 0.93;
+        const c = cloth(i, k, 0.0011);
+        const right = cloth(i + 0.05, k, 0.0011).sub(cloth(i - 0.05, k, 0.0011)).normalize();
+        const down = cloth(i, k + 0.03, 0.0011).sub(cloth(i, k - 0.03, 0.0011)).normalize();
+        const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, down.clone().negate(), right.clone().cross(down.negate()).normalize()));
+        parts.push(paint(new THREE.CircleGeometry(0.0042, 12).applyQuaternion(q).translate(c.x, c.y, c.z), '#fff3d8', 0));
+      }
+    }
     const back = neck(PI, 0.010, 0);
     parts.push(paint(ball(0.010, back.toArray()), '#2a7de6', 0.1));
     for (const s of [-1, 1]) parts.push(paint(ball(0.016, [back.x + s * 0.016, back.y - 0.008, back.z - 0.006], [1, 0.45, 0.35], 10), '#1f6fd6', 0.1));

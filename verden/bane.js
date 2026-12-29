@@ -43,6 +43,11 @@ export const LAMP_COLOURS = {
   gronn: { name: 'Grønn', rgb: [0.2, 1, 0.3], css: '#5dff7a' },
   bla: { name: 'Blå', rgb: [0.15, 0.35, 1], css: '#5a8cff' },
   lilla: { name: 'Lilla', rgb: [0.62, 0.2, 1], css: '#b56cff' },
+  // Matte og svake, til steder som skal være skumle: gamle rør, skitne glass og pærer som holder på å dø.
+  syk: { name: 'Matt grønn', rgb: [0.46, 0.6, 0.45], css: '#8fae8c' },
+  kald: { name: 'Matt blå', rgb: [0.36, 0.46, 0.58], css: '#7e93ad' },
+  rust: { name: 'Matt rust', rgb: [0.64, 0.28, 0.13], css: '#b8744c' },
+  sot: { name: 'Matt gul', rgb: [0.5, 0.41, 0.27], css: '#a98a57' },
 };
 export const LAMP_MODES = { lyser: 'Lyser', flimrer: 'Flimrer', odelagt: 'Ødelagt' };
 
@@ -80,7 +85,7 @@ export const THINGS = [
 ];
 
 // Kart en portal kan føre til, og hvor de ligger.
-export const MAPS = { kjokken: './kjokken.js', takene: './takene.js', maane: './maane.js', duell: './gullape.js', 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', ettliv: './ett-liv.js', sandbox: './sandkasse.js', kokos: './kokos.js', tretopp: './tretopp.js', klosser: './klosser.js', lava: './lava.js', jungel: './villmark.js', krone: './krone.js', overlev: './overlev.js', ting: './tinglek.js' };
+export const MAPS = { kjokken: './kjokken.js', takene: './takene.js', maane: './maane.js', duell: './gullape.js', 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', ettliv: './ett-liv.js', sandbox: './sandkasse.js', kokos: './kokos.js', tretopp: './tretopp.js', klosser: './klosser.js', lava: './lava.js', jungel: './villmark.js', krone: './krone.js', overlev: './overlev.js', ting: './statuelek.js' };
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;

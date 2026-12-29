@@ -100,12 +100,13 @@ export function litMaterial(from, common, extra = null) {
   if (from.name === EYE || Math.max(...uniforms.uGlow.value) > 0) uniforms.uSkin = { value: 0 }; // øyne er blanke
   const m = new THREE.MeshBasicMaterial({ color: from.color, map: from.map, vertexColors: from.vertexColors, side: from.side, alphaTest: from.alphaTest });
   m.userData.glow = uniforms.uGlow.value;
+  // spot og along er stedet og retningen på selve tingen. Samles flere i ett kall, følger de med ved siden av, se sammekall.js.
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform float uMine;\nuniform vec3 uNeck;\nattribute float head;\nattribute float arm;\nvarying float vHead;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
+      .replace('#include <common>', '#include <common>\n#ifdef USE_BATCHING\nattribute vec3 spot, along;\n#else\n#define spot position\n#define along normal\n#endif\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform float uMine;\nuniform vec3 uNeck;\nattribute float head;\nattribute float arm;\nvarying float vHead;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
       // Er hodet borte, samles alt i det i halsen, og den lukker seg.
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;\nvHead = head;\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;\nif (uMine > 0.0) vCut = arm - 1.0;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = spot;\nvHead = head;\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;\nif (uMine > 0.0) vCut = arm - 1.0;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         #ifndef USE_SKINNING
           vec3 transformedNormal = normalMatrix * normal; // det figuren holder i, har ikke egne knokler

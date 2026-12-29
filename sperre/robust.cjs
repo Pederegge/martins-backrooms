@@ -297,7 +297,7 @@ const beforehand = async () => {
 };
 
 // Når historien er fullført, er lobbyen full av aper. Da tegnes bare det som kan ses, se verden/innsyn.js. Er det lett nok, og er bildet det samme som når alt tegnes?
-const HEAVY = 325; // tegnekall for begge øynene med speilet. Grensen er 310, og apene går litt rundt
+const HEAVY = 300; // tegnekall for begge øynene med speilet. Målet er 200, og hit er vi kommet, for lobbyen er full av aper
 const crowd = async () => {
   const s = await open({ vr: true, seed: 5, quiet: true, query: '?test', prepare: "localStorage.setItem('chimps.intro-3','1');for(const k of ['','.test']){localStorage.setItem('chimps.ny'+k,'false');localStorage.setItem('chimps.hjemme'+k,'true');}" });
   try {

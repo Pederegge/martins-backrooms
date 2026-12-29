@@ -8,6 +8,9 @@ import { CELL } from './bane.js';
 import { BASE, CORE, FIRST_SLOT, LANES, TORCHES, VINES, castle, mow } from './borg.js';
 import { CastleNet } from './borgnett.js';
 import { WarMap } from './borgkart.js';
+import { SHAPES } from './byggedeler.js';
+import { POLES, RAILS, fort } from './festning.js';
+import { BARK, DARK, GREY, ROUGH, hoop, rough, sack } from './raavirke.js';
 import { Tokens, Warnings } from './borgskilt.js';
 import { rich } from './dagslys.js';
 import { Defence } from './forsvar.js';
@@ -100,10 +103,12 @@ export class Survival extends Secret {
     this.night = new Nightfall(this, (step) => (step === NIGHT ? 0 : step >= DAWN || step === 0 ? 3 : 0.42));
     this.night.told = true;
     this.stuff = new Stuff({ kept: false });
-    this.hut = new Hut(this, { size: 0 }, this.stuff, { kept: false, first: BASE });
+    this.hut = new Hut(this, { size: 0 }, this.stuff, { kept: false, first: BASE, shapes: { ...SHAPES, ...ROUGH }, material: rough(bane.scenery.plank) });
     this.gathering = new Gathering(this, this.stuff, { idle: true });
     this.core = { ...CORE, h: bane.earth(CORE.x, CORE.z) };
-    this.group.add(castle(bane.scenery));
+    this.group.add(castle(bane.scenery, fort));
+    for (const t of POLES) bane.plant(t);
+    for (const w of RAILS) bane.raise(w);
     this.clear();
     this.net = new CastleNet(this);
     this.horde = new Horde(this, {
@@ -134,7 +139,7 @@ export class Survival extends Secret {
   // Det som står så langt borte at trærne skjuler det, hviler til du kommer nærmere. Da er det plass til flere monstre.
   clear() {
     const { bane } = this;
-    mow(bane.scenery);
+    mow(bane.scenery, POLES);
     const box = new THREE.Box3();
     const ball = new THREE.Sphere();
     // Himmelen og dyrene ligger i origo og flyttes av skyggeleggeren, så de skal være med hele tiden.
@@ -160,12 +165,14 @@ export class Survival extends Secret {
     const { plank } = this.bane.scenery;
     const p = new Pile();
     // En stubbe med et rede av bambus og blader på, og nøttene oppi.
-    p.tube([0, -0.55, 0], [0, 0.06, 0], 0.78, [1.1, 0.7, 0.36], 16, 0.7);
-    p.tube([0, 0.05, 0], [0, 0.07, 0], 0.66, [2.1, 1.6, 1.0], 16);
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; const [r, y] = [0.68, 0.05 * (i % 2)]; p.tube([Math.cos(a) * r, 0.07 + y, Math.sin(a) * r], [Math.cos(a + 0.6) * r, 0.14 + y, Math.sin(a + 0.6) * r], 0.05, i % 3 ? [1.35, 1.1, 0.5] : [0.8, 1.2, 0.4], 7); }
+    p.tube([0, -0.55, 0], [0, 0.06, 0], 0.78, BARK, 16, 0.7);
+    p.tube([0, 0.05, 0], [0, 0.07, 0], 0.66, [1.5, 1.15, 0.76], 16);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; const [r, y] = [0.68, 0.05 * (i % 2)]; p.tube([Math.cos(a) * r, 0.07 + y, Math.sin(a) * r], [Math.cos(a + 0.6) * r, 0.14 + y, Math.sin(a + 0.6) * r], 0.05, i % 3 ? GREY : DARK, 7); }
+    for (const [y, r] of [[-0.42, 0.79], [-0.12, 0.745]]) hoop(p, [0, y, 0], [0, y + 0.07, 0], r, y * 9);
+    for (let i = 0; i < 11; i++) if (i !== 2 && i !== 7) { const a = i * 0.571; for (let k = 0; k < 2; k++) sack(p, [1.02 * Math.cos(a + k * 0.28), -0.53 + k * 0.18, 1.02 * Math.sin(a + k * 0.28)], -a - k * 0.28 + Math.PI / 2, i * 5 + k); }
     this.statue = new THREE.Group();
     this.shaft = shaft();
-    this.statue.add(p.mesh(rich(grit(plank, { pale: 0.86, bright: 2.7 }), { relief: 0.02, moss: 0.05, worn: 0.25 })), this.shaft);
+    this.statue.add(p.mesh(rich(grit(plank, { pale: 0.84, bright: 3 }), { relief: 0.024, moss: 0.05, worn: 0.4, kinds: true })), this.shaft);
     this.bar = bar(1.5, WHOLE / NUT);
     this.bar.position.y = 1.55;
     this.statue.add(this.bar);

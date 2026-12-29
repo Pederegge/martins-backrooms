@@ -27,7 +27,7 @@ export const LOCKS = {
   kokos: { name: 'Coconut throw', hint: ALL, free: true },
   gladiator: { name: 'Gladiator', hint: ALL, free: true },
   sandbox: { name: 'Sandbox', hint: ALL, free: true },
-  ting: { name: 'Be a thing', hint: ALL, free: true },
+  ting: { name: 'Be a statue', hint: ALL, free: true },
   uendelig: { name: 'Endless halls', hint: ALL, free: true },
   bossjakt: { name: 'Boss rush', hint: ALL, free: true },
   retro: { name: 'The TV games', hint: 'Look in the crooked houses', after: 120 },
@@ -41,6 +41,7 @@ const TIMED = Object.keys(LOCKS).filter((key) => LOCKS[key].after);
 export const FEATS = {
   blokk: { name: 'Iron arms', hint: 'Arena: block 10 hits with the sword', many: 10, icon: 'utstyr-sverd' },
   vakter: { name: 'Bonk master', hint: 'Bonk every guard on the island', icon: 'monster-vakt' },
+  fest: { name: 'Party ape', hint: 'Jungle: help twelve village apes and join the party', icon: 'hatt-party' },
 };
 
 // Det som bare finnes hos noen som har spilt før. Leses før siden rekker å skrive noe selv.

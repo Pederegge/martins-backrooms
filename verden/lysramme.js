@@ -20,7 +20,8 @@ export function tinted(g, colour) {
   return g.index ? g.toNonIndexed() : g;
 }
 export const bar = (w, h, d, x, y, z, colour) => tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), colour);
-export const lights = (parts) => new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }));
+const lit = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }); // den samme til alle, så sammekall.js kan tegne dem i ett
+export const lights = (parts) => new THREE.Mesh(mergeGeometries(parts), lit);
 
 // Skjæret på veggen rundt noe som lyser. wide og high er målene på det som lyser.
 export function halo(wide, high, colour, much = 0.6, reach = 0.6) {
