@@ -20,7 +20,7 @@ export const MODES = [
   { key: 'duell', name: DUEL_NAME, best: (r) => r.score && `${r.score} ${r.score === 1 ? 'point' : 'points'}` },
   { key: 'overlev', name: 'Build to survive', best: (r) => r.night && `${r.night} ${r.night === 1 ? 'wave' : 'waves'}` },
   { key: 'kokos', name: 'Coconut throw', best: (r) => r.score && `${r.score} points` },
-  { key: 'ting', name: 'Be a thing', best: (r) => r.score && `${r.score} points` },
+  { key: 'ting', name: 'Be a statue', best: (r) => r.score && `${r.score} points` },
   { key: 'monsteret', name: 'Be the monster', best: (r) => (r.score ? `${r.score} points` : r.caught && `${r.caught} apes`) },
   { key: 'uendelig', name: 'Endless halls', best: (r) => (r.score ? `${r.score} points` : r.floor && `floor ${r.floor}`) },
   { key: 'bossjakt', record: 'bossjakt15', name: 'Boss rush', best: (r) => (r.time ? clock(r.time) : r.beaten && `${r.beaten} bosses`) },

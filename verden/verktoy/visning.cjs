@@ -62,25 +62,34 @@ const CLIPS = {
       return { from: [33.9 - 0.12 * t, 0.55, 32.6 - 0.25 * t], to: [33, 1.75, z], fov: 58 };
     },
   },
-  // En ape leter. Stolen bak den er ingen stol.
+  // Vakten går forbi tre statuer. Når den har gått, åpner den i midten øynene og ser etter den.
   ting: {
     ready: async () => {
-      const { things } = T.game.quest.chapter;
-      if (!things.ready) return false;
-      things.clear();
-      for (const b of T.game.quest.chapter.apes.bots.splice(0)) for (const o of [b.chimp.root, b.plate]) o?.removeFromParent();
-      const l = T.lane = T.nook(4.4);
-      T.chair = things.add('lenestol', ...l(0.62, 0.95), l.turn, { fake: 'you' });
-      await T.cast([['bo', ...l(1.1, -0.55)]]);
+      const c = T.game.quest.chapter, { statues, bane } = c, m = bane.middle;
+      if (!statues.ready || c.state !== 'gjem') { await T.run(1); return false; }
+      c.update = () => {};
+      T.game.world.lights(true);
+      statues.clear();
+      const { POSES, strike } = await import(new URL('statuer.js', location.href).href);
+      for (const g of c.gold) g.mesh.visible = false;
+      const [star, thinker, hero] = [['orang', -1.15], ['stjerne', 0], ['gibbon', 1.15]].map(([ape, x], i) => { const kind = [...statues.moulds.keys()].includes(ape) ? ape : statues.apes[i]; return statues.add(kind, { pose: strike(POSES[[8, 4, 2][i]], statues.moulds.get(kind).tall), x: m.x + x, z: m.z + 3.5, turn: -0.12 * x, kind: ['sand', 'marmor', 'bronse'][i] }); });
+      Object.assign(T, { star, thinker, hero });
+      const b = c.apes.seekers[0];
+      T.guard = b;
+      c.apes.land(b, { x: m.x - 2.4, z: m.z + 4.25, turn: Math.PI / 2 });
+      for (const o of c.apes.bots) if (o !== b) { o.chimp.root.visible = false; o.plate.visible = false; if (o.thing) o.thing = null; }
       await T.run(1);
       return true;
     },
     film: (t, dt) => {
-      const l = T.lane, [a] = T.apes, s = T.chair, part = (from) => Math.min(1, Math.max(0, (t - from) / 0.34)), hop = (from) => Math.sin(Math.PI * part(from));
-      T.runs(a, dt, ...l(1.15, -0.55), 0, { heading: l.turn - 0.55 - 0.45 * Math.sin(t * 2.4), mood: 'busy', moving: false });
-      const [x, z] = l(0.62, 1 - 0.25 * part(0.9) - 0.25 * part(1.45));
-      Object.assign(s, { x, z, turn: l.turn + 0.15 * Math.sin(t * 2), hop: 0.2 * (hop(0.9) + hop(1.45)), lean: 0.12 * (hop(0.9) - hop(1.45)), open: t > 0.45 ? Math.min(1, (t - 0.45) * 6) * (t % 1.3 > 1.22 ? 0.1 : 1) : 0, grown: 1 });
-      return { from: l(3.5 - 0.12 * t, 0.25, 0.95), to: l(0.8, 0.2, 0.55), fov: 50, alone: true };
+      const c = T.game.quest.chapter, m = c.bane.middle, b = T.guard, x = m.x - 2.4 + 1.9 * t;
+      b.chimp.root.visible = true;
+      b.update(dt, { x: m.x, y: 1, z: m.z + 30 }, { x: x + 1.2, z: m.z + 4.25, close: 0.1, speed: 1.9 });
+      b.plate.visible = false;
+      c.apes.lamps[0].show(b);
+      T.thinker.open = t > 1.45 ? Math.min(1, (t - 1.45) * 7) * (t % 1.9 > 1.82 ? 0.1 : 1) : 0;
+      c.statues.update(dt, { x: m.x, y: 1, z: m.z + 6 }, []);
+      return { from: [m.x - 0.2 + 0.1 * t, 0.85, m.z + 6 - 0.15 * t], to: [m.x + 0.05, 0.66, m.z + 3], fov: 52, alone: true };
     },
   },
   // Lobbyen når alt er åpent: hallen med portalene, og så tett forbi noen av dem.

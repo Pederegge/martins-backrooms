@@ -66,7 +66,7 @@ const canBe = (id, key) => {
 };
 
 // Admin er figuren sin overalt: i lobbyen, jungelen, historien og modusene, til bryteren bak speilet slås av. Her står det hvilke moduser som viser alle figurene i portalen.
-// I Be a thing er du en ting. I Gun Ape PvP er figuren bare utseende: alle er like store, like raske og tåler det samme, og ingen har evner.
+// I Be a statue er du av stein. I Gun Ape PvP er figuren bare utseende: alle er like store, like raske og tåler det samme, og ingen har evner.
 const GAMES = ['monsteret', 'duell', 'gladiator', 'overlev', 'kokos', 'uendelig', 'bossjakt', 'sandbox'];
 const FOREIGN = ['monsteret', 'ting']; // her bestemmer modusen selv hva du er når du ikke er en ape
 const BUSY = ['jungel', 'krone', 'overlev']; // her er A opptatt med noe annet, så evnen er på trykk på venstre stikke, eller B på skjerm

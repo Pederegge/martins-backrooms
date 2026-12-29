@@ -19,7 +19,7 @@
   "the-big-jungle": { "calls": 200, "tris": 550000 },
   "the-big-jungle-village": { "calls": 200, "tris": 600000 },
   "the-big-jungle-temple": { "calls": 200, "tris": 600000 },
-  "modus-be-a-thing": { "calls": 150, "tris": 400000 },
+  "modus-be-a-statue": { "calls": 150, "tris": 400000 },
   "modus-be-the-monster": { "calls": 120, "tris": 300000 },
   "modus-boss-rush": { "calls": 130, "tris": 700000 },
   "modus-coconut-throw": { "calls": 120, "tris": 400000 },
