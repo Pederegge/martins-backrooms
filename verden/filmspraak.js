@@ -1,7 +1,7 @@
 // Lyden og kameraet i filmene. Reglene er de samme overalt:
 // - Kameraet står, eller glir rett fram. Det dreier og rister aldri, og bildet byttes bare i svart.
 // - Først vidt, med en liten ape mot noe stort, og så nært. Ett lys man kan se, og mørkt rundt.
-// - Det er helt stille rett før det store, og bilde og lyd slutter i samme øyeblikk.
+// - Rommet er helt stille rett før det store, mens musikken går videre, og bilde og lyd slutter i samme øyeblikk.
 // - Kryssklipp mellom vennene blir kortere for hver gang. Minst ett bilde har ingen tekst.
 // Alle tonene er i a moll, som musikken når UFO-en kommer. De ligger så høyt at de høres i høyttalerne på brillene.
 import { load } from './lyd.js';
@@ -58,8 +58,8 @@ export class FilmSound {
     this.checked = now;
   }
 
-  // Helt stille i noen sekunder, rett før noe stort.
-  still(seconds, what = true) { this.mute(what); this.until = this.context ? this.context.currentTime + seconds : 0; }
+  // Rommet og vinden er borte i noen sekunder, rett før noe stort. Musikken går videre, for ellers høres det ut som en feil.
+  still(seconds, what = 'room') { this.mute(what); this.until = this.context ? this.context.currentTime + seconds : 0; }
 
   // Kalles i hvert bilde. drone er bunnen, rise er tonen som alltid stiger, og pulse er slag i sekundet. De to første går fra 0 til 1.
   update(delta, { drone = 0, rise = 0, pulse = 0 } = {}) {
