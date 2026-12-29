@@ -10,6 +10,7 @@ export const wild = { value: 0.07 };                     // 0.07 er rolig sjø, 
 export const wet = { value: 0 };                         // hvor mye det regner på vannet, fra 0 til 1
 export const blow = { value: 0 };                        // hvor hardt vinden river i sjøen, fra 0 til 1. Bare i stormen
 export const boat = { value: new THREE.Vector4(0, 0, 0, 0) }; // x, z, og hvor mye sjøen er dempet rundt båten, og hvor mye skum den drar med seg
+export const beast = { value: new THREE.Vector4(0, 0, 0, 1) }; // blekkspruten: x, z, hvor mye av den som er oppe, og hvor bred den er i vannet
 export const hull = { value: new THREE.Matrix4() };      // fra verden til båten, så det ikke er vann inne i den
 
 // Tsunamien: z der den er høyest, høyden, hvor langt foran toppen foten er, og x midt på den. Høyde 0 er ingen.
@@ -77,7 +78,7 @@ export class Sea {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     g.setIndex(index);
-    this.uniforms = { ...air, ...FOAM, uNoise: noise, uWild: wild, uRain: wet, uBlow: blow, uFine: shared.uFine, uBoat: boat, uHull: hull, uWall: wall, uAt: { value: new THREE.Vector2() } };
+    this.uniforms = { ...air, ...FOAM, uNoise: noise, uWild: wild, uRain: wet, uBlow: blow, uFine: shared.uFine, uBoat: boat, uHull: hull, uWall: wall, uBeast: beast, uAt: { value: new THREE.Vector2() } };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, side: THREE.DoubleSide,
       vertexShader: /* glsl */`
@@ -94,7 +95,7 @@ export class Sea {
           gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
         }`,
       fragmentShader: /* glsl */`
-        uniform sampler2D uNoise; uniform float uWild, uBlow; uniform vec4 uBoat, uWall; varying vec3 vP; varying vec2 vSlope, vFlat; varying vec3 vFoam;
+        uniform sampler2D uNoise; uniform float uWild, uBlow; uniform vec4 uBoat, uWall, uBeast; varying vec3 vP; varying vec2 vSlope, vFlat; varying vec3 vFoam;
         ${DUSTY}
         ${WATER}
         ${HOLE}
@@ -150,8 +151,17 @@ export class Sea {
             streaks = max(streaks, uBlow * veins * smoothstep(0.12, 0.42, patches + 0.35 * vFoam.x) * smoothstep(60.0, 30.0, d) * 0.9);
           }
           float foam = max(lace(q, min(cover, 1.0)) * 0.94, streaks * 0.92 * clear);
+          // Der blekkspruten står, koker sjøen hvit, og noe lyser grønt nede i vannet rundt den.
+          float lair = 0.0;
+          if (uBeast.z > 0.0) {
+            vec2 to = vP.xz - uBeast.xy; float off = length(to) / uBeast.w, spin = atan(to.y, to.x);
+            float boil = texture2D(uFoam, vec2(spin * 1.9 + 0.35 * off, off * 1.3 - uTime * 0.09)).r * 0.55 + texture2D(uFoam, vP.xz * 0.035 + uTime * 0.03).r * 0.5;
+            foam = max(foam, uBeast.z * smoothstep(0.1 + 0.42 * smoothstep(0.6, 2.4, off), 0.75, boil) * smoothstep(2.6, 0.9, off) * 0.96);
+            lair = uBeast.z * exp(-off * off * 0.32);
+          }
           vec3 c = seaColour(n, v, foam, smoothstep(0.1, 2.6, vFoam.z) * 0.9 + (1.0 - clear) * 0.7);
           c *= mix(1.0, 0.62 + 1.75 * foam, uBlow); // skummet er det lyseste i bildet når alt annet er mørkt
+          c += vec3(0.03, 0.34, 0.27) * lair * (0.35 + 0.9 * smoothstep(-0.1, 0.4, vFoam.x) + 0.5 * patches) * (1.0 - 0.45 * foam) * (0.85 + 0.15 * sin(uTime * 0.8));
           c += (uSoft * 0.2 + uSunny * 0.05) * splash * (1.0 - foam);
           float f = pow(1.0 - max(dot(n, v), 0.0), 4.0);
           // Havrøyk: vannstøv som jager over flaten i kast og gjør den melkehvit lenger ute.

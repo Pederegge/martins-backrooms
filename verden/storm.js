@@ -17,6 +17,7 @@ import { HEAD, HULL, ROCKETS } from './lett.js';
 import { rules } from './nivaa.js';
 import { bunch } from './uteting.js';
 import { LAMP, Pile, Puffs, air, setMood } from './ruinlys.js';
+import { Drench } from './blekkvann.js';
 import { Lightning } from './uvaer.js';
 import { Gale } from './blaast.js';
 import { pillar } from './strom.js';
@@ -94,6 +95,7 @@ function giant(kraken, big) {
   return {
     root,
     head: new THREE.Vector3(),
+    eyes: kraken.eyes, // i målene til root
     spot: (i, t, to) => kraken.spot(i, t, to).multiplyScalar(big),
     sore: (much, which) => kraken.sore(much, which),
     cut: (i, way) => kraken.cut(i, way && fling.copy(way).multiplyScalar(1.4 / big)),
@@ -223,6 +225,7 @@ export class Ride {
     this.kraken = giant(world.kraken, BIG); // hører til kartet, så den er klar hver gang du går om bord
     this.kraken.root.visible = false;
     this.group.add(this.kraken.root);
+    this.drench = new Drench(this.group, this.kraken, BIG);
     this.arms = Array.from({ length: ARMS }, () => ({ tip: new THREE.Vector3(), power: 0, spit: 0, curl: 0, whip: 0, want: new THREE.Vector3(), speed: new THREE.Vector3() }));
     this.acid = new Acid(this.group);
     this.canMesh = city.canMesh;
@@ -948,6 +951,7 @@ export class Ride {
     if (a.kind) this.strike(delta, a);
     this.acid.update(delta, game.head);
     kraken.update(delta, { at: body, heading: Math.atan2(this.x - body.x, this.z - body.z), look: held ? depth2.copy(game.head).lerp(depth.set(warship.at.x, 3, warship.at.z), held) : game.head, mouth: end ? 1 - 0.6 * smooth(this.dead.time, 1.6, 3) : Math.max(Math.min(1, this.roar), this.left ? 0 : 0.55, a.gape ?? 0), hurt: Math.min(1, this.hurt * 1.6), dying: end ? smooth(this.dead.time, 0.7, 3) : 0, fall: end ? 1.45 * clamp((this.dead.time - FALL[0]) / (FALL[1] - FALL[0]), 0, 1) ** 2.4 : 0, arms: this.arms });
+    this.drench.update(delta, { body, up: a.up * (1 - (end ? smooth(this.dead.time, 1.2, 3) : 0)), arms: this.arms, limbs: this.limbs, spray: this.spray, time: this.time });
     this.target.position.copy(kraken.head);
     this.target.position.y += 2.4 * BIG; // midt i munnen
     this.target.closed = !this.gaping && !end;
@@ -1343,6 +1347,7 @@ export class Ride {
     this.rest(this.attack);
     this.warship.reset();
     this.kraken.root.visible = false;
+    this.drench.hide();
     this.monsterAt = null;
     this.missed = false;
     this.dead = this.raftAt = this.crateAt = null;
@@ -1388,6 +1393,7 @@ export class Ride {
     this.engine?.stop();
     this.kraken.root.visible = false;
     this.kraken.root.removeFromParent();
+    this.drench.dispose();
     this.group.traverse((o) => { if (o !== this.group) o.geometry?.dispose(); });
     this.group.removeFromParent();
     for (const c of [...this.town, ...this.cityThings]) c.visible = true;
