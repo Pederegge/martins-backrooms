@@ -159,8 +159,8 @@ export class Guest {
     }
     if (this.blades) this.blades.rotation.y += delta * 9;
     live(this.body, delta);
-    const lined = this.inked && this.less < 2 && this.head.distanceTo(game.head) < LINED[this.lined ? 1 : 0]; // på lang avstand ser du ikke streken, og den er halve tyngden
-    if (lined !== this.lined) { this.lined = lined; this.pens ??= { chimp: this.body }; outlined(this.pens, lined); }
+    const lined = this.inked && this.less < 3 && this.head.distanceTo(game.head) < LINED[this.lined ? 1 : 0]; // på lang avstand ser du ikke streken, og den er halve tyngden
+    if (lined !== this.lined) { this.lined = lined; if (this.body.joined) this.body.joined.ink(lined); else { this.pens ??= { chimp: this.body }; outlined(this.pens, lined); } }
     // Munnen og skiltet viser hvem som snakker.
     this.body.figure.uniforms.uMood.value.w = this.speaks;
     this.plate.material.color.setScalar(this.speaks ? 1 : 0.72);
@@ -265,6 +265,7 @@ export class Guest {
         game.scene.add(this.beast.root);
         this.scene = game.scene;
       }
+      if ((game.together?.guests?.size ?? 0) > 3) lighten(body, 0); // skal den tegnes lettere siden, lages formen nå
       body.root.visible = false;
       game.scene.add(body.root, this.plate);
       game.cold = true; // gjøres klart litt om gangen, se ankomst.js
@@ -290,6 +291,7 @@ export class Guest {
     this.trail = null;
     this.handful?.dispose();
     this.handful = null;
+    if (this.body?.joined) this.body.joined.dispose();
     this.body?.root.removeFromParent();
     this.plate.removeFromParent();
     this.body?.dispose();

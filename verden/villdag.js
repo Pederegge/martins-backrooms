@@ -40,6 +40,7 @@ import { TopLife } from './toppliv.js';
 import { FirstSteps } from './nykommer.js';
 import { FIRES, Village } from './landsby.js';
 import { ForestFolk } from './skogfolk.js';
+import { Trifles } from './smaadeler.js';
 import { JoinIn } from './bli-med.js';
 import { buildNooks } from './skogrom.js';
 import { buildTemple } from './tempelplass.js';
@@ -100,6 +101,7 @@ export class Wilderness extends Secret {
     if (bane.race && !first) { this.rides = new Rides(this); this.swingway = new Swingway(this); }
     if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this), village: new Village(this), folk: new ForestFolk(this), join: new JoinIn(this) });
     if (bane.race) { buildNooks(this); buildTemple(this); }
+    if (this.village) this.trifles = new Trifles([...bane.rests.list.map((r) => r.object).filter((m) => /^(bark|wood) \d \d$/.test(m.name)), ...this.village.group.children.filter((m) => m.isMesh && m.position.lengthSq() === 0)]);
     if (first) for (const r of bane.rests.list) if (r.low < Infinity) r.low = -Infinity; // på turen er kameraet andre steder enn hodet ditt, så da hviler ikke skogen
     // Det lille i leiren synes ikke fra landsbyen og tempelet.
     for (const [m, at = m?.position] of [[this.night.gong, CAMP], [this.night.disc, CAMP], [this.tag.drum, CAMP], [this.style?.root, CAMP], [this.gate?.root, STORE], ...(this.fort?.boards ?? []).map((b) => [b, FORT])]) if (m) bane.rests.add(m, at.x, at.z, 32);
@@ -290,6 +292,7 @@ export class Wilderness extends Secret {
     this.steps?.update(delta);
     this.camp?.update(delta);
     this.village?.update(delta);
+    this.trifles?.update(this.game.head);
     this.folk?.update(delta, !this.top?.open);
     this.join?.update(delta);
     this.fort?.update(delta);
