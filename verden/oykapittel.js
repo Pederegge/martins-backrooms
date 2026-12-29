@@ -604,7 +604,7 @@ export class Island {
     for (const g of this.guards) g.root.visible = false;
     this.eye.update(1, 0, false);
     this.siege = new Siege(this, LINES[0], () => { this.siege.dispose(); this.siege = null; this.arrive(); });
-    this.quest.finale = new HackFilm(this.game, this, this.siege, () => { this.game.arrive(true); this.aims(); });
+    this.quest.finale = new HackFilm(this.game, this, this.siege, () => { this.siege.faces(); this.game.arrive(true); this.aims(); });
     this.aims();
   }
 
