@@ -365,6 +365,9 @@ export class Duellists extends Squad {
     const top = Math.min(low, high);
     const [dx, dz] = [b.x - a.x, b.z - a.z];
     const long = dx * dx + dz * dz || 1;
+    // En bakke eller en rampe mellom dem skjuler også.
+    const steps = Math.min(12, Math.floor(Math.sqrt(long) / 1.5));
+    for (let i = 1; i < steps; i++) if (this.bane.lofts.solid(a.x + dx * i / steps, a.z + dz * i / steps) > low + (high - low) * i / steps) return true;
     return this.bane.furniture.boxes.some((o) => {
       if (o.high <= top || (o.lift ?? -Infinity) >= Math.max(low, high) || !Furniture.crosses(o, a.x, a.z, b.x, b.z)) return false;
       const t = THREE.MathUtils.clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / long, 0, 1);
