@@ -90,7 +90,7 @@ export class RoomBoard {
   // Knappen prikken er på.
   aimed(list) {
     const { x, y } = this.dot.position;
-    return this.dot.visible ? list.findIndex((b) => Math.abs(x - b.x) <= b.w / 2 + 0.01 && Math.abs(y - MIDDLE - b.y) <= b.h / 2 + 0.01) : -1;
+    return this.dot.visible ? list.findIndex((b) => !b.off && Math.abs(x - b.x) <= b.w / 2 + 0.01 && Math.abs(y - MIDDLE - b.y) <= b.h / 2 + 0.01) : -1;
   }
 
   // På skjermen kan koden skrives på tastaturet når du står ved tavla.
@@ -127,6 +127,8 @@ export class RoomBoard {
     this.near = near;
     this.point();
     if (this.page === 'apne' || this.page === 'alder') { if (room.open || !(this.outside || room.inside)) this.turn(); } else if (this.page === 'liste' ? !this.outside : this.page && !this.canMute(this.about)) this.turn();
+    // Lås og neste side deler plass, og bare den som vises, tar trykket.
+    for (const b of sets.inne.list) if (b.key === 'las' || b.key === 'side') b.off = b.key === (room.open ? 'las' : 'side');
     const now = sets[this.now];
     for (const s of Object.values(sets)) if (s !== now || !near) s.clicked = false;
     if (!near) { this.sure = null; if (this.page) this.turn(); }
