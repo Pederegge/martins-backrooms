@@ -1,5 +1,6 @@
 // Hva alt er verdt i poeng, dagens utfordring, og navnene på topplista. Brukes både av spillet og av tjenesten i tjeneste/, så de alltid regner likt.
-// Fila må derfor klare seg uten resten av spillet: ingen skjerm, ingen lagring og ingen andre filer.
+// Fila må derfor klare seg uten resten av spillet: ingen skjerm og ingen lagring, og ingen andre filer enn slipp.js.
+import { turnOf } from './slipp.js';
 
 export const MOST = 40;          // det meste én runde i en modus gir på letteste grad, uten fiendene
 // Så mye mer gir hver vanskelighetsgrad, se nivaa.js. De som ikke har fiender som blir vanskeligere, står i PLAIN og gir det samme uansett.
@@ -114,7 +115,9 @@ export const DAILY = [
   { key: 'brawl', name: 'Alley Apes', score: (r) => r.score, unit: 'points', top: 100000 },
   { key: 'uendelig', name: 'Endless halls', score: (r) => r.score, unit: 'points', top: 20000 },
 ];
-export const dailyOf = (day = dayOf()) => DAILY[((day % DAILY.length) + DAILY.length) % DAILY.length];
+// Det som ikke er sluppet, blir ikke dagens utfordring for noen.
+const OUT = DAILY.filter((d) => !turnOf(d.key));
+export const dailyOf = (day = dayOf()) => OUT[((day % OUT.length) + OUT.length) % OUT.length];
 
 // --- Navnene. Ingen skriver sitt eget, så ingen kan røpe hvem de er eller skrive noe stygt. ---
 
