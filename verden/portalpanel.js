@@ -180,7 +180,7 @@ export class GatePanel {
       const now = () => own(key, o.key) ?? usual();
       const off = () => this.play && this.play !== 'throw' && !o.aside; // skytebanen har ingen klokke, og mesterskapet har sin egen
       rows.push({
-        name: o.name, hearts: o.key === 'lives' ? now : null, value: () => (o.say ? o.say(now()) : String(now())), about: () => (off() ? 'ONLY FOR COCONUTS' : now() === usual() ? 'THE USUAL' : ''),
+        name: o.name, hearts: o.key === 'lives' ? now : null, value: () => (o.say ? o.say(now()) : String(now())), about: () => (off() ? 'ONLY FOR COCONUTS' : o.idle?.() || now() === usual() ? 'THE USUAL' : ''),
         step: (by) => { const next = cycle(list(), now(), by); put(key, o.key, next === usual() ? undefined : next); },
       });
     }
