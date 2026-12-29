@@ -103,6 +103,24 @@ export const DUSTY = /* glsl */`
     float thick = d * uThick * (0.72 + 0.6 * exp(-max(p.y, 0.0) * 0.09));
     return settle(mix(airAt(to / max(d, 0.01)), c, exp(-pow(thick, 1.35))), p, vec3(1.0));
   }
+  // Hvor dypt vannet er i en dam på bakken, fra 0 til 1. much er hvor vått det er på stedet.
+  float pondAt(sampler2D noise, vec2 p, float much) {
+    float low = texture2D(noise, p * 0.043 + 0.21).b * 0.64 + texture2D(noise, p * 0.17).r * 0.36;
+    return clamp((low - 1.0 + much) * 12.0, 0.0, 1.0);
+  }
+  // Himmelen og bålene slik de speiler seg i vann. free er hvor fritt det er bortover.
+  vec3 mirrored(sampler2D noise, vec3 p, vec3 way, float free) {
+    vec2 q = way.xz / (way.y + 0.28);
+    float cloud = smoothstep(0.36, 0.75, texture2D(noise, q * 0.085 + uTime * vec2(0.0018, 0.0009)).r * 0.64 + texture2D(noise, q * 0.24).g * 0.36);
+    vec3 c = clearAir(way) * mix(1.25, 0.6, cloud) * free + uSunny * 0.5 * free * pow(max(dot(way, uWay), 0.0), 120.0);
+    for (int i = 0; i < 4; i++) {
+      if (uFireTint[i].r <= 0.001) continue;
+      vec3 to = uFires[i].xyz + vec3(0.0, 0.35, 0.0) - p; float d = length(to); to /= d;
+      vec2 off = vec2(length(way.xz / max(length(way.xz), 1e-3) - to.xz / max(length(to.xz), 1e-3)) * d, (way.y - to.y) * d);
+      c += uFireTint[i] * 0.5 * exp(-off.x * off.x * 5.0 - off.y * off.y * 1.1); // dratt ut mot deg
+    }
+    return c;
+  }
   vec3 dusty(vec3 c, vec3 n, vec3 p) { return tone(throughAir(c * (lightOn(n) + firesOn(p, n)), p)); }`;
 
 // Ujevnheter lest rett ut av bildet, så lyset treffer hvert korn fra riktig side. Bare nær deg, og aldri når brillene sliter.
@@ -122,10 +140,10 @@ export const RELIEF = /* glsl */`
 
 // Et materiale med farge i hvert hjørne (tint) og et bilde lagt oppå. pale demper fargene i bildet.
 // relief er hvor dype ujevnhetene er, i meter. ground: bakken, som er mørk inntil murer og nedtråkket der noen har gått.
-export function grit(map, { pale = 0.45, bright = 1.5, side = THREE.DoubleSide, wet = 0, relief = 0, ground = false, ...rest } = {}) {
+export function grit(map, { ponds = 0, shore = null, pale = 0.45, bright = 1.5, side = THREE.DoubleSide, wet = 0, relief = 0, ground = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
-    defines: { ...(relief ? { ROUGH: relief.toFixed(4) } : {}), ...(ground ? { GROUND: 1 } : {}) },
-    uniforms: { ...air, uFine: shared.uFine, uMap: { value: map }, uPale: { value: pale }, uBright: { value: bright }, uWet: { value: wet } },
+    defines: { ...(relief ? { ROUGH: relief.toFixed(4) } : {}), ...(ground ? { GROUND: 1 } : {}), ...(ponds && { PONDS: ponds.toFixed(2) }), ...(shore !== null && { SHORE: shore.toFixed(2) }) },
+    uniforms: { ...air, uNoise: shared.uNoise, uFine: shared.uFine, uMap: { value: map }, uPale: { value: pale }, uBright: { value: bright }, uWet: { value: wet } },
     side,
     vertexShader: /* glsl */`
       attribute vec3 tint; varying vec3 vN, vP, vTint; varying vec2 vUv;
@@ -135,7 +153,7 @@ export function grit(map, { pale = 0.45, bright = 1.5, side = THREE.DoubleSide, 
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uMap; uniform float uPale, uBright, uWet; varying vec3 vN, vP, vTint; varying vec2 vUv;
+      uniform sampler2D uMap, uNoise; uniform float uPale, uBright, uWet; varying vec3 vN, vP, vTint; varying vec2 vUv;
       ${DUSTY}
       ${RELIEF}
       void main() {
@@ -153,8 +171,28 @@ export function grit(map, { pale = 0.45, bright = 1.5, side = THREE.DoubleSide, 
           n = rough(uMap, vUv, grey, vP, n, ROUGH);
         #endif
         c = mix(c, vec3(greyOf(c)), uPale) * vTint * uBright;
+        #if defined(PONDS) || defined(SHORE)
+          float pond = 0.0, moist = 0.0;
+          #ifdef PONDS
+            pond = pondAt(uNoise, vP.xz, PONDS) * smoothstep(0.9, 0.97, normalize(vN).y) * smoothstep(0.25, 0.7, open); moist = pondAt(uNoise, vP.xz, PONDS + 0.06);
+          #endif
+          #ifdef SHORE // der bølgene når opp, er sanden våt, mørk og blank
+            float reach_ = SHORE - 0.1 + 0.16 * texture2D(uNoise, vec2(vP.x * 0.05, uTime * 0.01)).r + 0.05 * sin(uTime * 0.5 + vP.x * 0.2);
+            float tide = smoothstep(reach_ + 0.12, reach_ - 0.06, vP.y); moist = max(moist, tide); pond = max(pond, 0.55 * tide);
+          #endif
+          c *= 1.0 - 0.45 * moist;
+          n = normalize(mix(n, vec3(0.0, 1.0, 0.0), pond));
+        #endif
         vec3 light = lightOn(n) * open + gazeOn(vP, n);
         c *= light;
+        #if defined(PONDS) || defined(SHORE)
+          if (pond > 0.0 && uFine > 0.0) {
+            vec2 wrinkle = texture2D(uNoise, vP.xz * 0.5 + uTime * vec2(0.03, 0.021)).rg - 0.5;
+            vec3 r = reflect(-v, normalize(vec3(wrinkle.x * 0.09, 1.0, wrinkle.y * 0.09))); r.y = max(r.y, 0.02);
+            float edge = 0.06 + 0.94 * pow(1.0 - max(v.y, 0.0), 4.0);
+            c = mix(c, mirrored(uNoise, vP, normalize(r), 1.0) * 1.2, pond * edge * 0.92) + gazeOn(vP, n) * pond * 0.05;
+          }
+        #endif
         c += uWet * light * pow(max(dot(reflect(-uWay, n), v), 0.0), 18.0) * 0.6;
         gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
         #include <colorspace_fragment>
@@ -211,8 +249,9 @@ export function cards(map, { sway = 0, pale = 0.35, bright = 1.4 } = {}) {
 }
 
 // Himmelen: skyer som driver, og et sted der lyset så vidt kommer gjennom.
-export function skyDome(noise) {
+export function skyDome(noise, { moon = null } = {}) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({
+    defines: moon ? { MOON: `normalize(vec3(${moon.map((k) => k.toFixed(3))}))` } : {},
     uniforms: { ...air, uNoise: noise }, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: /* glsl */`
@@ -240,6 +279,21 @@ export function skyDome(noise) {
           // Tynne kanter mot sola lyser opp.
           cloud += uGlowing * pow(near, 5.0) * body * (1.0 - body) * 2.2;
           vec3 gap = c * 1.1;
+          #ifdef MOON
+            // Månen med flekker og et skjær rundt, og stjerner der det er hull i skyene.
+            float at_ = dot(w, MOON);
+            if (at_ > 0.98) {
+              vec3 a_ = normalize(cross(MOON, vec3(0.0, 1.0, 0.0))); vec2 m_ = vec2(dot(w, a_), dot(w, cross(a_, MOON))) / 0.042;
+              float r_ = length(m_);
+              vec3 face_ = vec3(1.0, 1.08, 1.18) * (0.5 + 0.75 * texture2D(uNoise, m_ * 0.2 + 0.13).r * smoothstep(0.35, 0.65, texture2D(uNoise, m_ * 0.33 + 0.4).g)) * (0.75 + 0.25 * sqrt(max(1.0 - r_ * r_, 0.0)));
+              gap = mix(gap, face_, smoothstep(1.0, 0.94, r_));
+            }
+            vec2 cell_ = floor(q * 30.0); vec3 luck_ = fract(sin(vec3(dot(cell_, vec2(127.1, 311.7)), dot(cell_, vec2(269.5, 183.3)), dot(cell_, vec2(419.2, 371.9)))) * 43758.5453);
+            gap += vec3(0.5, 0.6, 0.75) * step(0.88, luck_.z) * smoothstep(0.1, 0.03, length(fract(q * 30.0) - 0.5 - (luck_.xy - 0.5) * 0.6)) * luck_.x * step(at_, 0.98);
+            float glow_ = pow(max(at_, 0.0), 40.0);
+            thick *= 1.0 - 0.75 * smoothstep(0.985, 0.998, at_); body = smoothstep(0.03, 0.55, thick);
+            cloud += vec3(0.5, 0.62, 0.75) * glow_ * (0.25 + 1.6 * body * (1.0 - body)); gap += vec3(0.12, 0.16, 0.2) * glow_;
+          #endif
           c = mix(c, mix(gap, cloud, body), up);
           c += uBolt * vec3(0.4, 0.5, 0.62) * thick * up * (0.35 + 0.9 * lit);
         }
