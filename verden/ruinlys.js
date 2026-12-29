@@ -316,15 +316,25 @@ export function skyDome(noise, { moon = null } = {}) {
           c = stormy(c, w, max(y, 0.0), puff);
         }
         if (uRainy > 0.0) {
+          // Uværshimmelen: nesten svarte skyer som tårner seg opp, og ett sted der lyset brenner seg gjennom og gjør kantene hvite.
+          vec2 high_ = w.xz / (abs(w.y) + 0.24), sun_ = normalize(uWay.xz / (uWay.y + 0.24) - high_ + 1e-4);
+          float a_ = texture2D(uNoise, high_ * 0.1 + uTime * vec2(0.0035, 0.0016)).r, b_ = texture2D(uNoise, high_ * 0.27 + a_ * 0.3 + uTime * 0.0045).g, e_ = texture2D(uNoise, high_ * 0.8 + b_ * 0.35 + uTime * 0.007).r;
+          float a2_ = texture2D(uNoise, (high_ + sun_ * 0.3) * 0.1 + uTime * vec2(0.0035, 0.0016)).r, b2_ = texture2D(uNoise, (high_ + sun_ * 0.14) * 0.27 + a_ * 0.3 + uTime * 0.0045).g;
+          float dense = a_ * 0.5 + b_ * 0.34 + e_ * 0.16, relief_ = (a_ - a2_) * 0.6 + (b_ - b2_) * 0.6;
+          float hole = smoothstep(0.94, 1.06, near + (0.5 - dense) * 0.5);
+          vec3 burn = vec3(1.0, 0.93, 0.93);
+          vec3 gloom = mix(vec3(0.004, 0.006, 0.009), vec3(0.04, 0.052, 0.064), smoothstep(-0.07, 0.13, relief_ + (0.5 - dense) * 0.25));
+          gloom += burn * vec3(0.8, 0.78, 0.86) * pow(near, 13.0) * smoothstep(-0.01, 0.13, relief_ + (e_ - 0.5) * 0.12) * 0.62;
+          gloom = mix(gloom, burn * (0.1 + 0.3 * smoothstep(0.9, 1.0, near) + 0.75 * smoothstep(0.6, 0.38, b_ * 0.45 + e_ * 0.55 - relief_ * 0.5)), hole);
+          gloom += uBolt * vec3(0.4, 0.5, 0.62) * smoothstep(0.35, 0.7, dense);
+          c = mix(c, gloom, uRainy * smoothstep(-0.01, 0.13, w.y));
           // Bygene: brede, skrå forheng av regn som driver forbi, og lave filler av sky over dem.
           float round_ = atan(w.x, -w.z), slant = round_ + w.y * 0.55;
           float veil = texture2D(uNoise, vec2(slant * 0.36 - uTime * 0.011, 0.62)).r * 0.62 + texture2D(uNoise, vec2(slant * 1.3 - uTime * 0.03, 0.15 + w.y * 0.04)).g * 0.38;
           float strand = texture2D(uNoise, vec2(slant * 6.5 - uTime * 0.05, w.y * 0.35 + uTime * 0.5)).r;
           float low_ = smoothstep(0.62, 0.0, w.y);
           float curtain = smoothstep(0.4, 0.66, veil) * low_;
-          c = mix(c, uGlowing * (0.5 + 0.65 * strand) + uSoft * 0.22 + uBolt * 0.25, uRainy * curtain * 0.6);
-          float rag = texture2D(uNoise, vec2(round_ * 0.8 - uTime * 0.02, w.y * 1.6)).g * 0.6 + texture2D(uNoise, vec2(round_ * 2.6 - uTime * 0.045, w.y * 4.0 + 0.3)).r * 0.4;
-          c *= 1.0 - uRainy * 0.62 * smoothstep(0.42, 0.66, rag) * smoothstep(0.05, 0.2, w.y) * smoothstep(0.75, 0.3, w.y);
+          c = mix(c, uGlowing * (0.5 + 0.65 * strand) + uSoft * 0.22 + uBolt * 0.25, uRainy * curtain * 0.42);
         }
         gl_FragColor = vec4(tone(c), 1.0);
         #include <colorspace_fragment>

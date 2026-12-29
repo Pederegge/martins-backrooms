@@ -97,6 +97,35 @@ const SHAPES = {
     }
   },
 
+  // En åpen hall i midten med rett vei inn fra startrommet, og fire hjørner rundt den som henger sammen i ring. Hvert hjørne har to dører inn til hallen.
+  // Hjørnene står i bane.wings, så de kan få hver sin farge, se wings i halls().
+  quarters({ x0, y0, wide, high, middle, put, divide, bane }) {
+    const [left, right, top, bottom] = [middle - 2, middle + 2, y0 + 4, y0 + high - 5]; // hallen er rutene fra og med left til right, og veien inn til den er tre ruter bred
+    const [end, floor] = [x0 + wide, y0 + high];
+    const hall = (x, y) => x >= left && x <= right && y >= top && y <= bottom;
+    const lane = (x, y) => Math.abs(x - middle) < 2 && y > bottom;
+    const wing = (x, y) => (hall(x, y) || lane(x, y) ? -1 : (y > top + 1 ? 2 : 0) + (x >= middle ? 1 : 0));
+    // Veggene mellom hallen, hjørnene og hverandre, samlet etter hvem de skiller.
+    const between = new Map();
+    for (let y = y0; y < floor; y++) for (let x = x0; x < end; x++) for (const [side, a, b] of [[0, x, y - 1], [3, x - 1, y]]) {
+      if (a < x0 || b < y0) continue;
+      const pair = [wing(x, y), wing(a, b)].sort((m, n) => m - n);
+      if (pair[0] === pair[1]) continue;
+      const key = `${pair} ${lane(x, y) || lane(a, b) ? 'inn' : ''}`;
+      between.set(key, [...(between.get(key) ?? []), [x, y, side]]);
+    }
+    for (const [key, list] of between) {
+      // To dører langt fra hverandre, og veien inn fra start har én til hver side.
+      const doors = new Set(); const first = roll(Math.max(1, Math.floor(list.length / 3)));
+      doors.add(first); if (!key.endsWith('inn')) for (const i of [first + 1, list.length - 1 - roll(2)]) doors.add(i);
+      list.forEach((c, i) => { if (!doors.has(i)) put(...c, true); });
+    }
+    divide(x0, y0, left - x0, top + 2 - y0); divide(right + 1, y0, end - right - 1, top + 2 - y0);
+    divide(x0, top + 2, left - x0, floor - top - 2); divide(right + 1, top + 2, end - right - 1, floor - top - 2);
+    bane.hall = { x: middle, y: Math.round((top + bottom) / 2), left, right, top, bottom };
+    bane.wingAt = wing;
+  },
+
   // Krokete rom uten rette linjer. Hjørnene er skrå.
   caves({ x0, y0, wide, high, gone, bane }) {
     let solid = new Set();
@@ -108,7 +137,7 @@ const SHAPES = {
     bane.slanted = 0.85;
   },
 };
-export const shapes = Object.keys(SHAPES);
+export const shapes = Object.keys(SHAPES).filter((s) => s !== 'quarters'); // de som trekkes i Endless halls
 
 // Der to sider på rad er utenfor gulvet, kan hjørnet skjæres av. share er hvor ofte.
 const CUTS = [[3, 0], [0, 1], [1, 2], [2, 3]];
@@ -125,9 +154,9 @@ function slant(bane, share, keep) {
 // wide og high er størrelsen på gulvet i ruter. nooks er antall gjemmesteder, solid hvor mange steder gulvet er borte,
 // open hvor stor del av veggene som tas bort igjen, lamps hvor stor del av lampene som virker,
 // apart hvor mange ruter det er mellom dem, og pools hvor mange dammer det er på gulvet.
-// shape er en av SHAPES, og slanted hvor mange av hjørnene som er skrå. other er { style, colour } i den ene delen av gulvet.
+// shape er en av SHAPES, og slanted hvor mange av hjørnene som er skrå. other er { style, colour } i den ene delen av gulvet, og wings det samme for hvert av de fire hjørnene i quarters.
 // flood setter en del av gulvet under vann, og secrets er hvor mange lukkede rom det er bak en falsk vegg. De står i bane.secrets, og bare du kan gå inn.
-export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, open = 0.12, lamps = 0.75, flicker = 0.18, apart = 3, pools = 0, colour = 'varm', to = 'martins-kart', shape = 'maze', slanted = 0, other = null, flood = false, secrets = 0 } = {}) {
+export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, open = 0.12, lamps = 0.75, flicker = 0.18, apart = 3, pools = 0, colour = 'varm', to = 'martins-kart', shape = 'maze', slanted = 0, other = null, wings = null, flood = false, secrets = 0 } = {}) {
   const bane = new Bane();
   const [x0, y0] = [Math.floor((SIZE - wide) / 2), Math.floor((SIZE - high - 3) / 2)];
   const middle = x0 + Math.floor(wide / 2);
@@ -155,7 +184,7 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
     if (across) { divide(x, y, w, at); divide(x, y + at, w, h - at); } else { divide(x, y, at, h); divide(x + at, y, w - at, h); }
   };
   const plan = { bane, x0, y0, wide, high, middle, divide };
-  plan.put = (x, y, side) => { if (bane.floorAt(x, y) && y < low && bane.floorAt(x + SIDES[side][0], y + SIDES[side][1])) { setWall(bane, x, y, side, 1); walls.push([x, y, side]); } };
+  plan.put = (x, y, side, stays) => { if (bane.floorAt(x, y) && y < low && bane.floorAt(x + SIDES[side][0], y + SIDES[side][1])) { setWall(bane, x, y, side, 1); if (!stays) walls.push([x, y, side]); } };
   plan.gone = (x, y) => { if (Math.abs(x - middle) > 1 || y < low - 2) bane.floor[cellIndex(x, y)] = 0; };
   SHAPES[shape](plan);
   for (const w of shuffled(walls).slice(0, Math.floor(walls.length * open))) setWall(bane, ...w, 0);
@@ -165,7 +194,7 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
   for (let n = 0, tries = 0; n < solid && tries < 40; tries++) {
     const [x, y] = [x0 + 1 + roll(wide - 2), y0 + 1 + roll(high - 3)];
     const i = cellIndex(x, y);
-    if (!bane.floor[i]) continue;
+    if (!bane.floor[i] || bane.wingAt?.(x, y) === -1) continue; // hallen er åpen
     bane.floor[i] = 0;
     if (whole(bane, start)) n++;
     else bane.floor[i] = style;
@@ -176,6 +205,7 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
     const line = across ? y0 + Math.floor(high * (0.35 + 0.3 * Math.random())) : x0 + Math.floor(wide * (0.35 + 0.3 * Math.random()));
     for (let y = y0; y < low; y++) for (let x = x0; x < x0 + wide; x++) if (bane.floorAt(x, y) && ((across ? y : x) < line) === (across || first)) bane.floor[cellIndex(x, y)] = other.style;
   }
+  if (wings) for (let y = y0; y < low; y++) for (let x = x0; x < x0 + wide; x++) { const i = bane.wingAt(x, y); if (i >= 0 && bane.floorAt(x, y)) bane.floor[cellIndex(x, y)] = wings[i].style; }
   slant(bane, bane.slanted ?? slanted, (x, y) => y >= low || (Math.abs(x - middle) < 2 && y > low - 3));
 
   if (flood) {
@@ -217,7 +247,7 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
   const joined = () => { const steps = stepsFrom(bane, start); return bane.floor.every((f, i) => !f || steps[i] >= 0 || hid.has(i)); };
   for (const [x, y] of shuffled(inside)) {
     if (spots.length >= nooks) break;
-    if (Math.hypot(x - middle, y - low) < 4 || spots.some((s) => Math.hypot(s.x - x, s.y - y) < 3)) continue;
+    if (Math.hypot(x - middle, y - low) < 4 || bane.wingAt?.(x, y) === -1 || spots.some((s) => Math.hypot(s.x - x, s.y - y) < 3)) continue;
     const ways = [0, 1, 2, 3].filter((side) => bane.floorAt(x + SIDES[side][0], y + SIDES[side][1]) && !wall(bane, x, y, side));
     if (!ways.length) continue;
     const side = ways[roll(ways.length)];
@@ -232,7 +262,7 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
   for (const [x, y] of inside) {
     if ((x - x0) % apart !== 1 || (y - y0) % apart !== 1 || taken(x, y)) continue;
     const works = Math.random() < lamps;
-    bane.things.push({ type: 'lampe', x, y, colour: other && bane.floorAt(x, y) === other.style ? other.colour : colour, mode: !works ? 'odelagt' : Math.random() < flicker ? 'flimrer' : 'lyser' });
+    bane.things.push({ type: 'lampe', x, y, colour: wings?.[bane.wingAt(x, y)]?.colour ?? (other && bane.floorAt(x, y) === other.style ? other.colour : colour), mode: !works ? 'odelagt' : Math.random() < flicker ? 'flimrer' : 'lyser' });
   }
   bane.things.push({ type: 'lampe', x: middle, y: low, colour, mode: 'lyser' }, { type: 'start', ...start }, { type: 'portal', x: middle + 1, y: low + 1, colour: 'bla', turn: 3, to });
   const steps = stepsFrom(bane, start);

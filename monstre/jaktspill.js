@@ -547,7 +547,7 @@ export class HuntGame extends FightGame {
   get eels() { return this.eel ? [this.eel] : []; }
 
   // Hvor mye mer de tåler enn vanlig. Bossjakt og de andre modusene kan ha sitt eget tall.
-  get grit() { return this.sword.owned ? this.quest?.chapter?.grit ?? GRIT[0] + GRIT[1] * this.sword.power : 1; }
+  get grit() { return this.sword.owned ? this.quest?.chapter?.grit ?? (GRIT[0] + GRIT[1] * this.sword.power) * (this.quest?.chapter?.hardy ?? 1) : 1; }
 
   // Hvor farlig det er her, fra 0 til 1.
   get danger() { return Math.max(this.bane.settings.danger ?? 0, this.quest?.nearExit ?? 0); }
@@ -608,10 +608,10 @@ export class HuntGame extends FightGame {
     }
   }
 
-  // De små kommer opp rundt bossen sin, se yngel.js.
+  // De små og livvaktene kommer opp rundt bossen sin, se yngel.js og bossjakt.js.
   beside(hunter) {
     const { nest, head } = this;
-    if (!nest || this.queue[0] !== nest.kind) return null;
+    if (!nest || ![nest.kind, nest.guard].includes(this.queue[0])) return null;
     for (let i = 0; i < 20; i++) {
       const [a, r] = [Math.random() * 2 * Math.PI, nest.ring[0] + Math.random() * (nest.ring[1] - nest.ring[0])];
       const at = { x: nest.x + Math.sin(a) * r, z: nest.z + Math.cos(a) * r };

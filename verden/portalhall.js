@@ -72,6 +72,9 @@ function frame() {
 }
 const mount = ({ along, lift }) => box(BOARD.wide + 0.08, BOARD.high + 0.08, BOARD.out - 0.01, along, BOARD.y, (BOARD.out - 0.01) / 2 + lift);
 
+// Det som er valgt der én portal har flere spill. Hvert av dem har sin egen liste.
+const choicesNow = () => `${pick('kokos', 'play')} ${pick('monsteret', 'play')}`;
+
 export class Gates {
   constructor(quest, bane) {
     Object.assign(this, { quest, game: quest.game, wait: 0, todo: [], level: firstVisit() ? 0.2 : 1, group: new THREE.Group() });
@@ -223,7 +226,7 @@ export class Gates {
     if (this.wait < 0) {
       this.wait = 0.5;
       const seen = this.stamp();
-      if (this.seen !== seen || this.stale || this.play !== pick('kokos', 'play')) this.draw();
+      if (this.seen !== seen || this.stale || this.play !== choicesNow()) this.draw();
     }
     if (this.todo.length) this.drawNext();
     let turned = false;
@@ -327,7 +330,7 @@ export class Gates {
   // Er bildet i skjermkortet, tas ett skilt om gangen, se drawNext. Alle på én gang stopper bildet, og det skjer hver gang du bytter figur.
   draw() {
     this.stale = false;
-    this.play = pick('kokos', 'play');
+    this.play = choicesNow();
     this.seen = this.stamp();
     this.todo = this.tiles.map((t, i) => i);
     if (this.panel?.gate) this.panel.draw();
@@ -398,7 +401,7 @@ export class Gates {
     const { pen } = this;
     const css = glassOf(rgbs[key]);
     if (key === 'sandbox') { this.drawIdeas(css, w, h); return; }
-    const name = key === 'kokos' && this.play === 'cup' ? 'mester' : key; // mesterskapet har sin egen liste
+    const name = (key === 'kokos' && pick('kokos', 'play') === 'cup' && 'mester') || (key === 'monsteret' && pick('monsteret', 'play') === 'escape' && 'romning') || key; // mesterskapet og rømningen har hver sin liste
     const list = LISTS[name];
     const rows = topOf(name);
     const latest = latestRound(name);
