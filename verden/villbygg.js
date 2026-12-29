@@ -102,12 +102,13 @@ export function pole(pile, from, to, r, tint, sides, more = {}) {
 }
 
 // En kampestein som fyller en firkant. Sidene er ujevne, men toppen er flat, for der skal du gå.
-export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8, 0.8, 0.74], step = 0.9, rough = 0.5, flat = true } = {}) {
+export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8, 0.8, 0.74], step = 0.9, rough = 0.5, flat = true, round_ = false } = {}) {
   const [w, h, d] = [x1 - x0, top - low, z1 - z0];
   const [nx, ny, nz] = [w, h, d].map((k) => Math.max(2, Math.round(k / step)));
   const g = new THREE.BoxGeometry(w, h, d, nx, ny, nz);
   const p = g.attributes.position;
   const wave = (a, b, c) => Math.sin(a * 1.3 + seed) * Math.cos(b * 1.1 + seed * 2) + 0.6 * Math.sin(c * 1.9 + a * 0.7 + seed * 3) + 0.5 * Math.sin(b * 2.7 + c * 2.1);
+  const shade = [], bend = Math.min(1.7, w * 0.3, d * 0.3);
   for (let i = 0; i < p.count; i++) {
     const [x, y, z] = [p.getX(i) + (x0 + x1) / 2, p.getY(i) + (top + low) / 2, p.getZ(i) + (z0 + z1) / 2];
     const high = (y - low) / h;
@@ -115,11 +116,21 @@ export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8,
     const layer = Math.sin(y * 2.4 + 0.5 * wave(x, 0, z)) * 0.12;
     // Store blokker som er skjøvet ut og inn, med bratte kanter mellom seg.
     const chunk = roll(Math.floor((x + z) / 1.9 + 0.3 * Math.sin(y)) * 3.3 + Math.floor(y / 2.3 + seed) * 7.7 + seed) - 0.4;
-    const out = (rough * (0.3 + 0.3 * wave(x, y, z) + 1.0 * chunk) + layer + 0.26 * (1 - high)) * smooth(1.02, 0.86, high) + 0.04;
+    const out = (rough * (0.3 + 0.3 * wave(x, y, z) + (round_ ? 1.35 : 1.0) * chunk) + layer * (round_ ? 1.8 : 1) + 0.26 * (1 - high)) * smooth(1.02, 0.86, high) + 0.04;
     const [dx, dz] = [p.getX(i) / (w / 2), p.getZ(i) / (d / 2)];
     const m = Math.max(Math.abs(dx), Math.abs(dz));
     const corner = Math.abs(dx) > 0.99 && Math.abs(dz) > 0.99 ? -0.3 * smooth(1, 0.9, high) : 1; // hjørnene er brukket av
-    if (m > 0.99) p.setXYZ(i, x + (Math.abs(dx) > 0.99 ? Math.sign(dx) * out * corner : 0), flat && high > 0.99 ? y - 0.02 : y, z + (Math.abs(dz) > 0.99 ? Math.sign(dz) * out * corner : 0));
+    // mørkt i sprekkene og nederst, lyst på hyllene
+    shade.push(m > 0.99 && round_ ? Math.max(0.3, Math.min(1.75, 0.92 + 1.5 * chunk + 2 * layer)) * (0.55 + 0.45 * smooth(0, 0.4, high)) + 0.25 * smooth(0.8, 1, high) : 1);
+    if (round_ && m > 0.99) {
+      // Hjørnene er runde under den øverste hylla, så fjellet ikke står som en kasse.
+      const [px, pz] = [p.getX(i), p.getZ(i)], under = smooth(1, 0.84, high);
+      const [ex, ez] = [Math.abs(px) - (w / 2 - bend), Math.abs(pz) - (d / 2 - bend)];
+      const [sx, sz] = [Math.sign(px), Math.sign(pz)];
+      let [qx, qz, nx_, nz_] = [Math.abs(px), Math.abs(pz), Math.abs(dx) > 0.99 ? 1 : 0, Math.abs(dz) > 0.99 ? 1 : 0];
+      if (ex > 0 && ez > 0) { const l = Math.hypot(ex, ez); [nx_, nz_] = [ex / l, ez / l]; qx += (w / 2 - bend + nx_ * bend - qx) * under; qz += (d / 2 - bend + nz_ * bend - qz) * under; }
+      p.setXYZ(i, (x0 + x1) / 2 + sx * (qx + nx_ * out), flat && high > 0.99 ? y - 0.02 : y, (z0 + z1) / 2 + sz * (qz + nz_ * out));
+    } else if (m > 0.99) p.setXYZ(i, x + (Math.abs(dx) > 0.99 ? Math.sign(dx) * out * corner : 0), flat && high > 0.99 ? y - 0.02 : y, z + (Math.abs(dz) > 0.99 ? Math.sign(dz) * out * corner : 0));
     else p.setXYZ(i, x, high > 0.99 ? y + 0.03 * wave(x * 2, 1, z * 2) : y, z);
   }
   const loose = g.toNonIndexed();
@@ -129,7 +140,9 @@ export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8,
   const [n, s] = [loose.attributes.normal, g.attributes.normal];
   for (let i = 0; i < n.count; i++) { const k = g.index.getX(i); n.setXYZ(i, n.getX(i) + s.getX(k), n.getY(i) + s.getY(k), n.getZ(i) + s.getZ(k)); }
   loose.normalizeNormals();
+  const from = pile.tint.length;
   pile.add(loose, new THREE.Matrix4(), tint, 0.22);
+  if (round_) for (let i = 0; i < n.count; i++) for (let k = 0; k < 3; k++) pile.tint[from + i * 3 + k] *= shade[g.index.getX(i)];
 }
 
 export function stone(pile, [x, y, z], size, seed, tint = [0.6, 0.58, 0.52]) {
@@ -182,8 +195,15 @@ function cliffs(chunks) {
   for (const [n, p] of CLIFFS.entries()) {
     const [cx, cz] = [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2];
     const low = p.thick ? p.h0 - p.thick : Math.min(ground.at(p.x0, p.z0), ground.at(p.x1, p.z0), ground.at(p.x1, p.z1), ground.at(p.x0, p.z1), ground.at(cx, cz)) - 0.6;
-    boulder(chunks.of('stone', cx, cz), p, p.h0, low, n * 3.1 + 1, p.h0 < 1 ? { rough: 0.12 } : {});
+    boulder(chunks.of('stone', cx, cz), p, p.h0, low, n * 3.1 + 1, p.h0 < 1 ? { rough: 0.12 } : p.thick ? {} : { rough: 0.62, step: 1, round_: true });
     const green = chunks.of('leaf', cx, cz);
+    // Løse steiner langs kanten av de høye klippene, så toppen ikke er en rett strek. De er lave nok til å gå over.
+    if (p.h0 > 4 && !p.thick) for (const [s, [ax, az, bx, bz]] of [[p.x0, p.z0, p.x1, p.z0], [p.x1, p.z0, p.x1, p.z1], [p.x1, p.z1, p.x0, p.z1], [p.x0, p.z1, p.x0, p.z0]].entries()) for (let i = 0; i < Math.hypot(bx - ax, bz - az) / 1.7; i++) {
+      const k = n * 17 + s * 5 + i * 1.3, t = roll(k), [ox, oz] = [[0, 1], [-1, 0], [0, -1], [1, 0]][s], big = 0.35 + 0.6 * roll(k + 2);
+      const [x, z] = [ax + (bx - ax) * t + ox * 0.18, az + (bz - az) * t + oz * 0.18];
+      if (CLIFFS.some((q) => q !== p && q.h0 > p.h0 - 0.5 && x > q.x0 - 0.4 && x < q.x1 + 0.4 && z > q.z0 - 0.4 && z < q.z1 + 0.4)) continue;
+      chunks.of('stone', cx, cz).add(new THREE.IcosahedronGeometry(1, 0), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(roll(k + 4), k, roll(k + 5))).premultiply(new THREE.Matrix4().makeScale(big * 1.2, 0.34 * big + 0.1, big)).setPosition(x, p.h0 - 0.02, z), [0.8, 0.8, 0.74].map((c) => c * (0.75 + 0.5 * roll(k + 6))), 0.3);
+    }
     // Løv og ranker langs kanten. De henger ned, og er lave nok til å gå gjennom.
     const round = [[p.x0, p.z0, p.x1, p.z0], [p.x1, p.z0, p.x1, p.z1], [p.x1, p.z1, p.x0, p.z1], [p.x0, p.z1, p.x0, p.z0]];
     if (p.h0 > 1.5) for (const [s, [ax, az, bx, bz]] of round.entries()) for (let i = 0; i < Math.hypot(bx - ax, bz - az) / 1.7; i++) {
