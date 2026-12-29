@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { LANES } from './borg.js';
 import { air } from './ruinlys.js';
-import { PALE, RED, backdrop, panel, write } from './tavlestil.js';
+import { PALE, RED, SUN, backdrop, panel, write } from './tavlestil.js';
 import { ground } from './villmark.js';
 
 const [WIDE, HIGH] = [512, 256];
@@ -89,6 +89,77 @@ export class Warnings {
     this.trail.geometry.dispose();
     this.trail.material.dispose();
   }
+}
+
+// Merkene over dem som er langt unna: et rundt skilt med ansiktet på, så du ser hvem som kommer og hvor. Tyven har gull rundt. De blir borte når du er nær.
+const [CELL, KINDS] = [128, Object.keys(FACES)];
+const [HIDES, SHOWS] = [7, 11];  // meter: nærmere enn det første er merket borte, og lenger unna enn det andre er det helt framme
+export class Tokens {
+  constructor(group, many) {
+    const canvas = Object.assign(document.createElement('canvas'), { width: CELL * KINDS.length, height: CELL * 2 });
+    const pen = canvas.getContext('2d');
+    KINDS.forEach((k, i) => [RED, SUN].forEach((tone, row) => {
+      pen.save();
+      pen.translate((i + 0.5) * CELL, (row + 0.5) * CELL - 8);
+      pen.beginPath();
+      pen.moveTo(-15, 40); pen.lineTo(0, 68); pen.lineTo(15, 40);
+      pen.fillStyle = tone;
+      pen.fill();
+      pen.beginPath();
+      pen.arc(0, 0, 50, 0, 6.3);
+      pen.fillStyle = '#0d1b26';
+      pen.fill();
+      pen.lineWidth = 9;
+      pen.strokeStyle = tone;
+      pen.stroke();
+      pen.translate(0, k === 'hornet' || k === 'kjempe' ? 8 : 0);
+      const big = { liten: 1.35, vanlig: 1, kryper: 0.92, stor: 0.95 }[k] ?? 0.74;
+      pen.scale(big, big);
+      FACES[k](pen);
+      pen.restore();
+    }));
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.place = new THREE.InstancedBufferAttribute(new Float32Array(many * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.look = new THREE.InstancedBufferAttribute(new Float32Array(many * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('place', this.place);
+    g.setAttribute('look', this.look);
+    g.instanceCount = 0;
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: map } }, transparent: true, depthWrite: false,
+      vertexShader: `attribute vec4 place; attribute vec3 look; varying vec2 vAt; varying float vSeen; void main() {
+        vAt = vec2((look.x + position.x + 0.5) / ${KINDS.length}.0, (1.0 - look.y + position.y) / 2.0); vSeen = look.z;
+        vec4 at = viewMatrix * vec4(place.xyz, 1.0); at.xy += position.xy * place.w; gl_Position = projectionMatrix * at; }`,
+      fragmentShader: `uniform sampler2D uMap; varying vec2 vAt; varying float vSeen; void main() {
+        vec4 c = texture2D(uMap, vAt); if (c.a * vSeen < 0.03) discard; gl_FragColor = vec4(c.rgb / max(c.a, 0.01), c.a * vSeen); 
+        #include <colorspace_fragment>
+      }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 11;
+    group.add(this.mesh);
+  }
+
+  update(foes, eye, time) {
+    let n = 0;
+    for (const f of foes) {
+      if (!f.there) continue;
+      const far = Math.hypot(f.x - eye.x, f.z - eye.z);
+      const seen = f.loot ? 1 : Math.min(1, (far - HIDES) / (SHOWS - HIDES));
+      if (seen <= 0) continue;
+      const big = Math.min(2.6, 0.35 + 0.042 * far) * (f.breed.boss ? 1.5 : 1);
+      this.place.setXYZW(n, f.x, f.m.root.position.y + 1.95 * f.size + 0.15 + (f.loot ? 0.55 : 0) + 0.06 * big * Math.sin(time * 4 + n), f.z, big);
+      this.look.setXYZ(n++, KINDS.indexOf(f.kind), f.loot ? 1 : 0, seen);
+    }
+    this.mesh.geometry.instanceCount = n;
+    this.mesh.visible = n > 0;
+    this.place.needsUpdate = this.look.needsUpdate = true;
+  }
+
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.uniforms.uMap.value.dispose(); this.mesh.material.dispose(); }
 }
 
 // Pilene på bakken, for alle stiene i ett.

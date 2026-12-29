@@ -1,4 +1,4 @@
-// Meldingene om feil fra spillet, se verden/varsel.js. Like meldinger samme dag blir én rad med et antall. Ingenting om hvem eller når på dagen.
+// Meldingene om feil fra spillet og hva spillerne synes, se verden/varsel.js. Like meldinger samme dag blir én rad med et antall. Ingenting om hvem eller når på dagen.
 import { checked } from '../verden/feilord.js';
 import { dayOf } from '../verden/satser.js';
 

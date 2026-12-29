@@ -10,6 +10,7 @@ import { whole } from './maskingevaer.js';
 import { Pile } from './ruinlys.js';
 import { view } from './banebilde.js';
 import * as style from './tavlestil.js';
+import { SIDES } from './lagfarger.js';
 import { blank, write } from './teknikk.js';
 import { goldNut, nut } from './kokos.js';
 import { mine, stinker } from './miner.js';
@@ -323,16 +324,16 @@ export class Pickups {
 
 // Lyset fra taket der det store våpenet kommer. Det blinker når det er på vei, og står når våpenet ligger der.
 export class Beam {
-  constructor(group, { x, y, z }, high) {
+  constructor(group, { x, y, z }, high, tone = new THREE.Color(1, 0.42, 0.14)) {
     this.mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, high, 24, 1, true).translate(0, high / 2, 0), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      uniforms: { uOn: { value: 0 }, uTime: { value: 0 } },
+      uniforms: { uOn: { value: 0 }, uTime: { value: 0 }, uTone: { value: tone } },
       vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
-      fragmentShader: `uniform float uOn, uTime; varying vec2 vUv; varying vec3 vN, vV;
+      fragmentShader: `uniform float uOn, uTime; uniform vec3 uTone; varying vec2 vUv; varying vec3 vN, vV;
         void main() {
           float soft = pow(abs(dot(normalize(vN), normalize(vV))), 1.4);
           float bands = 0.75 + 0.25 * sin(vUv.y * 26.0 + uTime * 5.0);
-          gl_FragColor = vec4(vec3(1.0, 0.42, 0.14) * uOn * soft * bands * (0.75 - 0.4 * vUv.y), 1.0);
+          gl_FragColor = vec4(uTone * uOn * soft * bands * (0.75 - 0.4 * vUv.y), 1.0);
         }`,
     }));
     this.mesh.position.set(x, y, z);
@@ -631,6 +632,49 @@ export class Sign {
     });
   }
 
+  // Før en runde med lag: laget til venstre er blått, og det til høyre oransje. Under det andre laget er knappen for å bytte. crew har side i tillegg.
+  sides(crew, vr, { goal, lives, bombs }) {
+    const mine = crew.find((c) => c.you)?.side;
+    this.other = 3 - mine;
+    this.paint((pen) => {
+      style.headline(pen, 'VS', 512, 66, 62, style.SOFT);
+      const all = [1, 2].flatMap((s) => {
+        const [x, wide] = [s === 1 ? 24 : 532, 468];
+        const { name, tone } = SIDES[s];
+        style.headline(pen, name, x + wide / 2, 62, 88, tone, { room: wide - 60 });
+        style.panel(pen, x, 112, wide, 244, { tone, lit: s === mine, edge: s === mine ? 5 : 2, round: 20 });
+        const team = crew.filter((c) => c.side === s);
+        const step = Math.min(112, (wide - 24) / Math.max(1, team.length));
+        const size = step - 14;
+        const seen = team.map((c, i) => {
+          const at = x + wide / 2 + (i - (team.length - 1) / 2) * step;
+          style.write(pen, c.you ? 'YOU' : c.name.toUpperCase(), at, 126 + size + 20, 23, c.you ? style.LEAF : style.PALE, { align: 'center', room: step - 8 });
+          return style.portrait(pen, c.figure, at - size / 2, 126, size, tone, { lit: c.you });
+        });
+        if (s === mine) style.write(pen, 'YOUR TEAM', x + wide / 2, 322, 36, tone, { align: 'center', weight: 900 });
+        else style.button(pen, 'SWITCH TEAM', x + 60, 292, wide - 120, 56, { tone });
+        return seen;
+      });
+      style.button(pen, vr ? 'SHOOT ME TO START' : `${named('CLICK')} TO START`, 152, 378, 720, 98);
+      const right = lives ? `${lives} ${lives === 1 ? 'LIFE' : 'LIVES'} EACH. LAST TEAM WINS` : bombs ? `FIRST TO ${goal} BOOMS` : goal ? `FIRST TO ${goal} WINS` : 'MOST BONKS WINS';
+      style.chip(pen, bombs ? 'CARRY THE BOMB TO THEIR CAMP' : 'BONK THE OTHER TEAM', 24, 530, 29, style.ICE, { align: 'left', room: 550 });
+      style.chip(pen, right, 1000, 530, 29, style.SUN, { align: 'right', room: 410 });
+      return all.every(Boolean);
+    });
+  }
+
+  // Hvilket lag du bytter til når du sikter dit, eller null når det ikke er på knappen.
+  sideAt(from, way) {
+    const { root } = this;
+    root.updateMatrixWorld();
+    const [a, b] = [root.worldToLocal(from.clone()), root.worldToLocal(from.clone().add(way))];
+    const k = a.z / (a.z - b.z);
+    if (!(k > 0)) return null;
+    const [x, y] = [(0.5 + (a.x + k * (b.x - a.x)) / 2.3) * 1024, (0.5 - (a.y + k * (b.y - a.y)) / 1.29) * 576];
+    const left = this.other === 1 ? 24 : 532;
+    return x > left + 40 && x < left + 428 && y > 284 && y < 356 ? this.other : null;
+  }
+
   // Dere er flere, og en av dere er klar. me er om du er det, names de som er klare når du ikke er det, og ellers dem vi venter på.
   gather({ left, me, names }, vr) {
     this.paint((pen) => {
@@ -664,7 +708,9 @@ export class Sign {
   }
 
   // Etter runden: alle, hva de fikk, og prisen deres. crew er som i welcome, med id.
-  result(table, awards, you, record, again, vr, crew = []) {
+  // match er for lag: { ahead, tally, teams }, der teams er alle med laget sitt og den beste først.
+  result(table, awards, you, record, again, vr, crew = [], match = null) {
+    if (match) { this.teamed(match, awards, you, again, vr, crew); return; }
     this.paint((pen) => {
       const won = table[0] === you;
       style.headline(pen, won ? 'YOU WIN!' : `${table[0].name.toUpperCase()} WINS!`, 36, 64, 84, won ? style.LEAF : style.SUN, { align: 'left', room: 660 });
@@ -684,6 +730,38 @@ export class Sign {
         return here;
       });
       if (again) style.button(pen, vr ? 'SHOOT ME TO PLAY AGAIN' : `${named('CLICK')} TO PLAY AGAIN`, 202, 484, 620, 72);
+      return all.every(Boolean);
+    });
+  }
+
+  // Etter en runde med lag: hvem som vant, poengene, og alle på hvert lag med det de gjorde.
+  teamed({ ahead, tally, teams }, awards, you, again, vr, crew) {
+    this.paint((pen) => {
+      const mine = teams.find((p) => p.id === you.id)?.side;
+      const words = !ahead ? 'A DRAW!' : ahead === mine ? 'YOUR TEAM WINS!' : `${SIDES[ahead].name} WINS!`;
+      style.headline(pen, words, 512, 58, 84, ahead ? SIDES[ahead].tone : style.SUN, { room: 940 });
+      const all = [1, 2].flatMap((s) => {
+        const [x, wide] = [s === 1 ? 24 : 532, 468];
+        const { name, tone } = SIDES[s];
+        style.panel(pen, x, 112, wide, 362, { tone, lit: s === ahead, edge: s === ahead ? 5 : 2, round: 20 });
+        style.write(pen, name, x + 22, 150, 46, tone, { weight: 900, room: wide - 150 });
+        style.write(pen, String(tally[s]), x + wide - 24, 150, 66, style.PALE, { align: 'right', weight: 900 });
+        const team = teams.filter((p) => p.side === s).slice(0, 5);
+        const step = Math.min(70, 282 / Math.max(1, team.length));
+        return team.map((p, i) => {
+          const y = 188 + i * step;
+          const h = step - 8;
+          const c = crew.find((o) => o.id === p.id);
+          const me = p.id === you.id;
+          const here = style.portrait(pen, c?.figure, x + 18, y, h, tone, { lit: me });
+          const award = awards.get(p.id);
+          style.write(pen, me ? 'YOU' : p.name.toUpperCase(), x + h + 34, y + (award ? h * 0.3 : h / 2), 32, me ? style.LEAF : style.PALE, { weight: 900, room: wide - h - 120 });
+          if (award) style.write(pen, award.toUpperCase(), x + h + 34, y + h * 0.78, 21, style.SUN, { room: wide - h - 120 });
+          style.write(pen, String(p.score), x + wide - 24, y + h / 2, 42, style.PALE, { align: 'right', weight: 900 });
+          return here;
+        });
+      });
+      if (again) style.button(pen, vr ? 'SHOOT ME TO PLAY AGAIN' : `${named('CLICK')} TO PLAY AGAIN`, 202, 492, 620, 70);
       return all.every(Boolean);
     });
   }
