@@ -71,6 +71,7 @@ async function island() {
 // Byen rett innenfor den store porten: plassen foran muren, bunnen av parkeringshuset, kanalen og begynnelsen på motorveien.
 async function city() {
   const { BLOCKS, map } = await import('./ruinby.js');
+  const { buildWalls, wallBoxes } = await import('./duellby.js');
   const land = await map();
   const [CANAL, UP] = [{ x0: 42, x1: 46, z0: 44, z1: 58 }, { x0: 42, x1: 46, z0: 56, z1: 58, h0: -2.2, h1: 0, along: 'x' }];
   const ramp = land.pieces.find((p) => p.kind === 'vei' && p.z1 === 70);
@@ -91,11 +92,12 @@ async function city() {
   const shelter = new THREE.Vector3();
   return {
     all, earth, air: 'by', mood: 'by', fences, slopes: [UP, { x0: CANAL.x0, x1: CANAL.x1, z0: CANAL.z0 - 0.35, z1: CANAL.z0 + 0.45, h0: lip, h1: lip }], walls: [],
-    posts: [...land.trunks.filter((t) => t.z > 34 && t.z < 65 && !BLOCKS.some((b) => within({ x0: b.x0 - 0.4, x1: b.x1 + 0.4, z0: b.z0 - 0.4, z1: b.z1 + 0.4 }, t.x, t.z))).map(post), ...sides, ...BLOCKS.filter((b) => b.z1 > 34 && b.z0 < SIZE * CELL).map(house)],
+    posts: [...land.trunks.filter((t) => t.z > 34 && t.z < 65 && !BLOCKS.some((b) => within({ x0: b.x0 - 0.4, x1: b.x1 + 0.4, z0: b.z0 - 0.4, z1: b.z1 + 0.4 }, t.x, t.z))).map(post), ...sides, ...BLOCKS.filter((b) => b.z1 > 34 && b.z0 < SIZE * CELL).map(house), ...wallBoxes(earth)],
     roof(x, z) { land.eyes = () => shelter.y; shelter.y = earth(x, z) + 1; return land.ceilingAt(x, z); },
     async build(renderer, bane) {
       const world = await land.build(renderer);
       world.sea.mesh.removeFromParent(); // stranden er bak muren, og sjøen ville ellers ligget som et lokk over kanalen
+      world.group.add(...buildWalls(world.mats, earth));
       portal(bane, world.group);
       return world;
     },
