@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { basket, bench, water } from './landsby.js';
 import { Lamps, both, curve, line } from './lyktebyen.js';
-import { Pile, air } from './ruinlys.js';
+import { CLAY, CLOTH, FRUIT, Pile, ROCK, air } from './ruinlys.js';
+import { block } from './stoffer.js';
 import { leaf } from './tretopp.js';
 import { bent, bush, stone } from './villbygg.js';
 import { NOOKS, TREES, ground, opening, roll, toPath } from './villmark.js';
@@ -13,12 +14,14 @@ const V = (...a) => new THREE.Vector3(...a);
 const SEEN = 22;             // lenger unna enn dette tegnes de ikke
 const [WOOD, PALE, MOSSY] = [[1.3, 0.95, 0.6], [2.1, 1.5, 0.88], [1, 0.95, 0.85]];
 const [CREAM, RED, GOLD, TEAL, PINK, LILAC] = [[3.1, 2.6, 1.9], [3, 0.75, 0.42], [3.1, 1.75, 0.35], [0.4, 1.7, 1.75], [3.1, 1, 1.6], [1.7, 1.1, 3]];
+const SLATE = [1.5, 1.48, 1.38];
 const PETALS = [[1.15, 1.05, 1], [1.2, 0.75, 1.1], [1.25, 1.1, 0.5], [0.95, 0.85, 1.35]];
 const GREEN = [0.82, 1.02, 0.55];
 const at = (x, z, up = 0) => [x, ground.at(x, z) + up, z];
 
 // En sopp med prikker på hatten.
-function toadstool(wood, x, z, size, tint, up = 0) {
+function toadstool(pile, x, z, size, tint, up = 0) {
+  const wood = pile.as(FRUIT);
   const [, y] = at(x, z, up);
   const lean = 0.12 * size * sin(x * 7);
   wood.tube([x, y - 0.05, z], [x + lean, y + size, z], 0.13 * size, CREAM, 8, 0.1 * size);
@@ -58,11 +61,11 @@ const PLACES = {
   dam({ wood, bark, green }, { x, z, turn, seed, lamps, solid, extra }) {
     const [, y] = at(x, z);
     const r = 1.75;
-    for (let i = 0; i < 22; i++) { const a = (i / 22) * 2 * PI; stone(bark, [x + cos(a) * r, y + 0.04, z + sin(a) * r], 0.42 + 0.14 * roll(seed + i), seed + i, MOSSY); }
-    for (let i = 0; i < 15; i++) { const [a, f] = [((i + 0.5) / 15) * 2 * PI, r - 0.36 + 0.14 * roll(seed + i * 5)]; stone(bark, [x + cos(a) * f, y + 0.02, z + sin(a) * f], 0.2 + 0.1 * roll(seed + i * 2), seed + i + 40, MOSSY); } // småstein i vannkanten
+    for (let i = 0; i < 22; i++) { const a = (i / 22) * 2 * PI; stone(wood.as(ROCK), [x + cos(a) * r, y + 0.04, z + sin(a) * r], 0.42 + 0.14 * roll(seed + i), seed + i, SLATE); }
+    for (let i = 0; i < 15; i++) { const [a, f] = [((i + 0.5) / 15) * 2 * PI, r - 0.36 + 0.14 * roll(seed + i * 5)]; stone(wood.as(ROCK), [x + cos(a) * f, y + 0.02, z + sin(a) * f], 0.2 + 0.1 * roll(seed + i * 2), seed + i + 40, SLATE); } // småstein i vannkanten
     solid.trunks.push(...Array.from({ length: 10 }, (_, i) => ({ x: x + cos(i * 0.628) * r, z: z + sin(i * 0.628) * r, r: 0.42, top: y + 0.3, low: y - 0.3, post: true })));
     extra.push(water(air.uTime, { x, y: y + 0.14, z, r: r - 0.22 }));
-    for (let i = 0; i < 6; i++) { const [a, f] = [i * 1.13 + seed, 0.35 + 0.95 * roll(seed + i * 3)]; const c = [x + cos(a) * f, y + 0.155, z + sin(a) * f]; wood.tube([c[0], c[1] - 0.012, c[2]], c, 0.21, [0.5, 1.5, 0.45], 11); if (i % 2) for (let k = 0; k < 6; k++) leaf(green, 'flower', [c[0], c[1] - 0.12, c[2]], [cos(k), 1.1, sin(k)], 0.36, PETALS[1], k); }
+    for (let i = 0; i < 6; i++) { const [a, f] = [i * 1.13 + seed, 0.35 + 0.95 * roll(seed + i * 3)]; const c = [x + cos(a) * f, y + 0.155, z + sin(a) * f]; wood.as(FRUIT).tube([c[0], c[1] - 0.012, c[2]], c, 0.21, [0.5, 1.5, 0.45], 14); if (i % 2) for (let k = 0; k < 6; k++) leaf(green, 'flower', [c[0], c[1] - 0.12, c[2]], [cos(k), 1.1, sin(k)], 0.36, PETALS[1], k); }
     for (let i = 0; i < 9; i++) { const a = turn + 1 + i * 0.48; if (i % 3 === 2) flowers(green, x + cos(a) * (r + 0.65), z + sin(a) * (r + 0.65), seed + i); else (i % 3 ? ferns : broad)(green, x + cos(a) * (r + 0.7), z + sin(a) * (r + 0.7), seed + i, i % 3 ? 0.95 : 1.15); }
     bench({ bark }, [x + cos(turn) * (r + 1), z + sin(turn) * (r + 1), PI / 2 - turn]);
     lantern({ bark, wood }, lamps, x + cos(turn + 0.75) * (r + 0.7), z + sin(turn + 0.75) * (r + 0.7), turn + PI + 0.75);
@@ -113,16 +116,16 @@ const PLACES = {
         q.setXYZ(k, q.getX(k) * (0.55 + 0.1 * sin(h * 7 + i)) * (0.4 + 0.6 * top), q.getY(k) + (h > 0.8 ? q.getZ(k) * 0.35 * (i % 2 ? 1 : -1) : 0), q.getZ(k) * (1.1 + 0.12 * sin(h * 6 + i * 2)) * top);
       }
       g.computeVertexNormals();
-      bark.add(g, m.setPosition(px, y + tall / 2 - 0.12, pz), [0.95, 0.98, 0.95], 0.5);
+      wood.as(ROCK).add(g, m.setPosition(px, y + tall / 2 - 0.12, pz), [1.4, 1.44, 1.38], 0.5);
       solid.trunks.push({ x: px, z: pz, r: 0.34, top: y + tall - 0.1, low: y - 0.2, post: true });
       for (let k = 0; k < 3; k++) leaf(green, 'vine', [px - cos(a) * 0.12, y + tall - 0.1, pz - sin(a) * 0.12 + 0.12 * (k - 1)], [-0.15 * cos(a), -1, -0.15 * sin(a)], 0.6 + 0.6 * roll(seed + i + k), GREEN, k + i);
       if (i % 2) flowers(green, px + cos(a) * 0.55, pz + sin(a) * 0.55, seed + i); else ferns(green, px + cos(a) * 0.6, pz + sin(a) * 0.6, seed + i, 0.9);
     }
     const [, y] = at(x, z);
-    stone(bark, [x, y + 0.12, z], 0.85, seed, MOSSY); bark.tube([x, y + 0.42, z], [x, y + 0.56, z], 0.66, [1, 1, 0.95], 11, 0.6);
+    stone(wood.as(ROCK), [x, y + 0.12, z], 0.85, seed, SLATE); wood.as(ROCK).tube([x, y + 0.42, z], [x, y + 0.56, z], 0.66, [1.5, 1.5, 1.42], 14, 0.6);
     solid.trunks.push({ x, z, r: 0.7, top: y + 0.56, low: y - 0.2, post: true });
     basket({ wood, bark }, x + 0.1, y + 0.56, z, GOLD, seed, 0.2);
-    for (let i = 0; i < 4; i++) { const a = i * 1.57 + turn; const c = [x + 0.46 * cos(a), y + 0.56, z + 0.46 * sin(a)]; const tall = 0.1 + 0.08 * roll(i + seed); wood.tube(c, [c[0], c[1] + tall, c[2]], 0.035, CREAM, 8); lamps.add([c[0], c[1] + tall + 0.045, c[2]], 0.026); }
+    for (let i = 0; i < 4; i++) { const a = i * 1.57 + turn; const c = [x + 0.46 * cos(a), y + 0.56, z + 0.46 * sin(a)]; const tall = 0.1 + 0.08 * roll(i + seed); wood.as(CLAY).tube(c, [c[0], c[1] + tall, c[2]], 0.035, CREAM, 10); lamps.add([c[0], c[1] + tall + 0.045, c[2]], 0.026); }
   },
   // En liten leir: en duk over en grein, en madrass og en lykt.
   leir({ wood, bark, green }, { x, z, turn: open, seed, lamps, solid }) {
@@ -131,11 +134,12 @@ const PLACES = {
     const tint = [RED, TEAL, GOLD, LILAC][seed % 4];
     for (const a of [-1.2, 1.2]) for (const s of [-1, 1]) bark.rod(p(a, s * 1.25, -0.1), p(a, -s * 0.1, 1.95), 0.045, WOOD, 6);
     bark.rod(p(-1.4, 0, 1.85), p(1.4, 0, 1.85), 0.05, WOOD, 7);
-    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) { const [a, b] = [-1.2 + i * 0.3, -0.9 + i * 0.3]; const c = i % 2 ? CREAM : tint; both(wood, p(a, s * 0.03, 1.9), p(b, s * 0.03, 1.9), p(b, s * 0.62, 1.02), p(a, s * 0.62, 1.02), c); both(wood, p(a, s * 0.62, 1.02), p(b, s * 0.62, 1.02), p(b, s * 1.3, 0.05), p(a, s * 1.3, 0.05), c); }
+    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) { const [a, b] = [-1.2 + i * 0.3, -0.9 + i * 0.3]; const c = i % 2 ? CREAM : tint; both(wood.as(CLOTH), p(a, s * 0.03, 1.9), p(b, s * 0.03, 1.9), p(b, s * 0.62, 1.02), p(a, s * 0.62, 1.02), c); both(wood.as(CLOTH), p(a, s * 0.62, 1.02), p(b, s * 0.62, 1.02), p(b, s * 1.3, 0.05), p(a, s * 1.3, 0.05), c); }
     solid.walls.push(...[-1, 1].map((s) => { const [a, b] = [p(-1.2, s * 1.1, 0), p(1.2, s * 1.1, 0)]; return { ax: a[0], az: a[2], bx: b[0], bz: b[2], lo: a[1] - 0.4, hi: a[1] + 0.8 }; }));
     const m = new THREE.Matrix4().makeRotationY(-turn);
-    wood.box(p(-0.1, 0, 0.09), [1.9, 0.13, 0.95], { turn: m, tint: CREAM }); wood.box(p(-0.3, 0, 0.12), [1.3, 0.14, 0.99], { turn: m, tint });
-    wood.add(new THREE.SphereGeometry(0.2, 12, 8), m.clone().multiply(new THREE.Matrix4().makeScale(0.75, 0.5, 1.6)).setPosition(...p(0.66, 0, 0.22)), CREAM, 0.3);
+    const soft = (at_, size, c) => wood.as(CLOTH).add(block(...size, 0.055), m.clone().setPosition(...at_), c, 0.3);
+    soft(p(-0.1, 0, 0.09), [1.9, 0.14, 0.95], CREAM); soft(p(-0.3, 0, 0.12), [1.3, 0.15, 1.0], tint);
+    wood.as(CLOTH).add(new THREE.SphereGeometry(0.2, 12, 8), m.clone().multiply(new THREE.Matrix4().makeScale(0.75, 0.5, 1.6)).setPosition(...p(0.66, 0, 0.22)), CREAM, 0.3);
     lantern({ bark, wood }, lamps, ...(([a, , c]) => [a, c])(p(1.9, 1.1, 0)), turn + PI, 1.7);
     const s = p(2.3, -0.9, 0); bench({ bark }, [s[0], s[2], -turn + 0.6]);
     const [bx, by, bz] = p(1.7, -1.35, 0); basket({ wood, bark }, bx, ground.at(bx, bz), bz, RED, seed, 0.24);
@@ -148,7 +152,7 @@ const PLACES = {
     const [, y] = at(x, z);
     bark.tube([x, y - 0.1, z], [x, y + 0.48, z], 0.42, MOSSY, 12, 0.36); wood.tube([x, y + 0.48, z], [x, y + 0.5, z], 0.35, PALE, 14);
     solid.trunks.push({ x, z, r: 0.4, top: y + 0.5, low: y - 0.2, post: true });
-    for (let i = 0; i < 3; i++) wood.tube([x + 0.18 * cos(i * 2.1), y + 0.5, z + 0.18 * sin(i * 2.1)], [x + 0.18 * cos(i * 2.1), y + 0.6, z + 0.18 * sin(i * 2.1)], 0.045, [TEAL, PINK, GOLD][i], 9, 0.055);
+    for (let i = 0; i < 3; i++) wood.as(CLAY).tube([x + 0.18 * cos(i * 2.1), y + 0.5, z + 0.18 * sin(i * 2.1)], [x + 0.18 * cos(i * 2.1), y + 0.6, z + 0.18 * sin(i * 2.1)], 0.045, [TEAL, PINK, GOLD][i], 9, 0.055);
   },
 };
 

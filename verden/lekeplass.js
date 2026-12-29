@@ -6,8 +6,9 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { passes } from '../monstre/blaster.js';
 import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
-import { TOYS, boing, squeak } from './leker.js';
+import { LARGE, TOYS, boing, squeak } from './leker.js';
 import { contacts } from './flater.js';
+import { PLASTIC } from './stoffer.js';
 import { SURFACE } from './vann.js';
 import { Ray } from './gripestraale.js';
 import { notches } from './tastatur.js';
@@ -40,7 +41,7 @@ const BIND = 0.22;             // så nær må den være
 const balloon = {
   r: 0.15, spring: 0.35, voice: 'ballong',
   make: () => [
-    paint(new THREE.SphereGeometry(0.15, 30, 22).scale(1, 1.16, 1), (x, y) => (y < -0.16 ? '#a81f4c' : '#ff3f7f'), 0.03),
+    paint(new THREE.SphereGeometry(0.15, 30, 22).scale(1, 1.16, 1), (x, y) => (y < -0.16 ? '#a81f4c' : '#ff3f7f'), 0.03, PLASTIC),
     paint(new THREE.ConeGeometry(0.028, 0.04, 12).translate(0, -0.185, 0), '#a81f4c', 0),
     paint(new THREE.CylinderGeometry(0.0035, 0.0035, STRING - 0.2, 5).translate(0, -0.2 - (STRING - 0.2) / 2, 0), '#f4ead2', 0),
   ],
@@ -52,9 +53,9 @@ export const KINDS = {
   huge: { name: 'GIANT BALL', of: beach, big: 4.2, air: 0.5 },
   bouncy: { name: 'BOUNCY BALL', of: green, big: 1.5, spring: 0.97 },
   duck: { name: 'DUCK', of: duck, big: 1.4 },
-  hugeduck: { name: 'GIANT DUCK', of: duck, big: 7, spring: 0.55 },
+  hugeduck: { name: 'GIANT DUCK', of: { ...duck, make: LARGE.duck }, big: 7, spring: 0.55 },
   banana: { name: 'BANANA', of: banana, big: 1.5 },
-  hugebanana: { name: 'GIANT BANANA', of: banana, big: 7 },
+  hugebanana: { name: 'GIANT BANANA', of: { ...banana, make: LARGE.banana }, big: 7 },
   balloon: { name: 'BALLOON', of: balloon, big: 1, lifts: true },
 };
 

@@ -381,9 +381,27 @@ export class Puffs {
   }
 }
 
+// Hva noe i en haug er laget av når det ikke er rå planker. PLAIN er tre som står under tak og ikke har mose. Bare materialer med kinds i rich() kan vise det.
+export const [CLOTH, STRAW, METAL, CLAY, FRUIT, ROCK, PLAIN] = [1, 2, 3, 4, 5, 6, 7];
+export const KIND = 16; // så mye legges til den røde fargen for hvert nummer. Fargene selv går aldri så høyt
+
+// En rund frukt eller kule der mønsteret har riktig størrelse.
+export function round(r, wide = 10, high = 7) {
+  const g = new THREE.SphereGeometry(r, wide, high);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 1.6, uv.getY(i) * r * 0.8);
+  return g;
+}
+
 // Samler mange former i noen få, så brillene slipper å tegne hver for seg. Alt får farge i hjørnene.
 export class Pile {
-  constructor() { this.position = []; this.normal = []; this.uv = []; this.tint = []; this.index = []; }
+  constructor() { this.position = []; this.normal = []; this.uv = []; this.tint = []; this.index = []; this.stuff = 0; }
+
+  // Samme haug, men det som legges i den herfra, er laget av kind.
+  as(kind) { const same = Object.create(this); same.stuff = kind * KIND; return same; }
+
+  // Farger rett inn i haugen, med det de er laget av.
+  colour(list) { for (let i = 0; i < list.length; i += 3) this.tint.push(list[i] + this.stuff, list[i + 1], list[i + 2]); }
 
   // Fire hjørner, mot klokka sett forfra.
   quad(a, b, c, d, tint = [1, 1, 1], uvs = null, scale = 0.25) {
@@ -397,7 +415,7 @@ export class Pile {
       this.position.push(...p);
       this.normal.push(n[0] / l, n[1] / l, n[2] / l);
       this.uv.push(...(uvs ? uvs[i] : ay > ax && ay > az ? [p[0] * scale, p[2] * scale] : ax > az ? [p[2] * scale, p[1] * scale] : [p[0] * scale, p[1] * scale]));
-      this.tint.push(...(Array.isArray(tint[0]) ? tint[i] : tint));
+      this.colour(Array.isArray(tint[0]) ? tint[i] : tint);
     }
     this.index.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
@@ -434,11 +452,11 @@ export class Pile {
   }
 
   // Et glatt rør. Det rod() tegner, har kanter, og de synes når du holder det i hånden.
-  tube(a, b, r, tint = [1, 1, 1], sides = 20, end = r) {
+  tube(a, b, r, tint = [1, 1, 1], sides = 20, end = r, open = false) {
     const [from, to] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
     const way = to.clone().sub(from);
     const long = way.length();
-    const g = new THREE.CylinderGeometry(end, r, long, sides);
+    const g = new THREE.CylinderGeometry(end, r, long, sides, 1, open);
     const uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 6.3 * 0.45, uv.getY(i) * long * 0.45);
     this.add(g, new THREE.Matrix4().compose(from.lerp(to, 0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize()), new THREE.Vector3(1, 1, 1)), tint);
@@ -457,7 +475,7 @@ export class Pile {
       const [ax, ay, az] = ['getX', 'getY', 'getZ'].map((axis) => Math.abs(way(i, axis)));
       this.uv.push((ax > ay && ax > az ? p.getZ(i) : p.getX(i)) * scale, (ay > ax && ay > az ? p.getZ(i) : p.getY(i)) * scale);
     } else this.uv.push(...(g.attributes.uv?.array ?? new Float32Array((g.attributes.position.count) * 2)));
-    if (tint.length > 3) this.tint.push(...tint); else for (let i = 0; i < g.attributes.position.count; i++) this.tint.push(...tint); // én farge, eller én til hvert hjørne
+    if (tint.length > 3) this.colour(tint); else for (let i = 0; i < g.attributes.position.count; i++) this.colour(tint); // én farge, eller én til hvert hjørne
     const index = g.index ? [...g.index.array] : [...Array(g.attributes.position.count).keys()];
     for (const i of index) this.index.push(i + k);
     g.dispose();

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL } from './bane.js';
 import { paint } from './formfarge.js';
+import { CHROME, LACQUER, PLASTIC } from './stoffer.js';
 import { playing } from './navn.js';
 import { ARCADE } from './plantegning.js';
 import { Arcade } from './retro/automat.js';
@@ -43,9 +44,9 @@ const [tip, eye] = [V(), V()];
 // Delene, alt på plass i lobbyen. x er bortover veggen og z er ut i rommet til de snus til slutt.
 export function cabinet() {
   const parts = [];
-  const put = (g, colour, uneven = 0.05) => {
+  const put = (g, colour, uneven = 0.05, stuff = colour === '#ffc13d' ? CHROME : /^#(1f7a4d|14493a|17191d|2a2e35)$/.test(colour) ? LACQUER : PLASTIC) => {
     if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
-    parts.push(paint(g, colour, uneven));
+    parts.push(paint(g, colour, uneven, stuff));
   };
   const box = (w, h, d, at, colour, uneven, tilt = 0) => put(new THREE.BoxGeometry(w, h, d).rotateX(tilt).translate(...at), colour, uneven);
   const [side, dark, trim, black] = ['#1f7a4d', '#14493a', '#ffc13d', '#17191d'];
@@ -88,7 +89,7 @@ export function cabinet() {
   box(TITLE.wide, TITLE.high, 0.01, [0, TITLE.y, TITLE.z - 0.012], '#7d2f2b', 0);
   ['#f4c542', '#e0567a', '#6fc24a', '#4a7fd6', '#e8e2d2'].forEach((c, i) => { for (let k = 0; k < 6; k++) box(0.05, 0.05, 0.004, [((i * 2 + k * 3) % 7 - 3) * 0.072, GLASS.y - 0.27 + ((i + k * 5) % 8) * 0.066, GLASS.z - 0.009], c, 0); });
   // Spaken har en banan på toppen, og knappene er frukter.
-  put(new THREE.CylinderGeometry(0.008, 0.01, 0.07, 10).translate(-0.17, 0.462, 0.625), '#c9ced4', 0);
+  put(new THREE.CylinderGeometry(0.008, 0.01, 0.07, 10).translate(-0.17, 0.462, 0.625), '#c9ced4', 0, CHROME);
   put(new THREE.SphereGeometry(0.024, 18, 14).translate(-0.17, 0.505, 0.625), trim, 0.03);
   for (const [x, z, c] of [[0.08, 0.64, '#e0567a'], [0.16, 0.61, '#58c46a'], [0.24, 0.64, '#4a7fd6']]) { put(new THREE.CylinderGeometry(0.028, 0.03, 0.012, 24).translate(x, 0.436, z), black, 0); put(new THREE.CylinderGeometry(0.021, 0.022, 0.018, 24).translate(x, 0.443, z), c, 0.02); }
   box(0.5, 0.025, 0.02, [0, 0.03, 0.545], trim, 0.02);

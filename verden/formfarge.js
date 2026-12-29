@@ -1,8 +1,9 @@
 // Farger en form punkt for punkt, så mange deler kan tegnes i én omgang. Brukes av hattene, lekene og det du kan kjøpe i butikken.
 import * as THREE from 'three';
+import { pack } from './stoffer.js';
 
-// Farger formen. Litt ujevnt, så det ser ut som stoff og ikke plast.
-export function paint(g, colour, uneven = 0.12) {
+// Farger formen. Litt ujevnt, så det ser ut som stoff og ikke plast. stuff er hva den er laget av, se stoffer.js. Bruk det bare på det som tegnes med roomPaint().
+export function paint(g, colour, uneven = 0.12, stuff) {
   const flat = g.index ? g.toNonIndexed() : g;
   flat.deleteAttribute('uv');
   const at = flat.attributes.position;
@@ -22,6 +23,7 @@ export function paint(g, colour, uneven = 0.12) {
     const shade = 1 + uneven * Math.sin(x * 13 + z * 7) * Math.sin(y * 11 + x * 5 + 2);
     for (let axis = 0; axis < 3; axis++) out[i * 3 + axis] = rgb[axis] * shade;
   }
+  if (stuff !== undefined) pack(flat, out, stuff);
   flat.setAttribute('color', new THREE.BufferAttribute(out, 3));
   return flat;
 }

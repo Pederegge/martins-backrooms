@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { paint } from './formfarge.js';
 import { BENCHES } from './plantegning.js';
+import { PLASTIC } from './stoffer.js';
 
 const { x: X, z: Z } = BENCHES[1];
 export const LIGHT = 0.4; // så hardt gulvet drar i deg når du holder ballongene, der 1 er som ellers
@@ -13,8 +14,8 @@ function bunch() {
   const parts = [];
   const knot = new THREE.Vector3(0, -0.42, 0);
   for (const [x, y, z, colour, dark] of [[-0.15, 0.02, 0.04, '#ff3f7f', '#a81f4c'], [0.15, 0, 0.07, '#ffcf2a', '#a87a10'], [0.01, 0.17, -0.08, '#3fb4ff', '#1a5f9c']]) {
-    parts.push(paint(new THREE.SphereGeometry(0.15, 30, 22).scale(1, 1.16, 1).translate(x, y, z), (px, py) => (py < y - 0.16 ? dark : colour), 0.03));
-    parts.push(paint(new THREE.ConeGeometry(0.028, 0.04, 12).translate(x, y - 0.185, z), dark, 0));
+    parts.push(paint(new THREE.SphereGeometry(0.15, 30, 22).scale(1, 1.16, 1).translate(x, y, z), (px, py) => (py < y - 0.16 ? dark : colour), 0.03, PLASTIC));
+    parts.push(paint(new THREE.ConeGeometry(0.028, 0.04, 12).translate(x, y - 0.185, z), dark, 0, PLASTIC));
     const string = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x, y - 0.2, z), new THREE.Vector3(x * 0.8, -0.3, z * 0.8), knot);
     parts.push(paint(new THREE.TubeGeometry(string, 10, 0.0035, 5), '#f4ead2', 0));
   }
