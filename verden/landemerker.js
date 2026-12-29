@@ -290,6 +290,13 @@ export function farmland(heightAt) {
       blade(new THREE.BoxGeometry(0.1, 7.2, 0.16), arm.clone().multiply(move(1.85, 5.5, 0)), WOOD);
     }
   }
+  // Luftballonger med striper i to farger.
+  for (const [n, [x, y, z, r, one, two]] of [[-30, 34, 36, 5.5, [0.85, 0.1, 0.07], [0.95, 0.85, 0.6]], [30, 42, 118, 6, [0.08, 0.32, 0.8], [0.98, 0.72, 0.1]], [104, 38, 58, 5.5, [0.55, 0.12, 0.6], [0.95, 0.5, 0.1]], [70, 50, -44, 6, [0.05, 0.5, 0.35], [0.96, 0.9, 0.75]], [-6, 58, -38, 5, [0.95, 0.4, 0.06], [0.7, 0.07, 0.12]]].entries()) {
+    const skin = new THREE.LatheGeometry([[0.14, -1.42], [0.34, -1.15], [0.68, -0.72], [0.93, -0.2], [1, 0.2], [0.9, 0.62], [0.58, 0.92], [0, 1.04]].map(([a, b]) => new THREE.Vector2(a * r, b * r)), 1, 0, FULL / 16);
+    for (let k = 0; k < 16; k++) heap.add(skin.clone(), move(x, y, z).multiply(new THREE.Matrix4().makeRotationY((k / 16) * FULL)), (k + n) % 2 ? one : two);
+    heap.add(new THREE.BoxGeometry(r * 0.32, r * 0.26, r * 0.32), move(x, y - r * 1.85, z), WOOD);
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) heap.add(new THREE.BoxGeometry(0.06, r * 0.45, 0.06), move(x + a * r * 0.14, y - r * 1.55, z + b * r * 0.14), DARK);
+  }
   // Runde høyballer, og sauer som står og gresser.
   const spread = (i, seed) => { const a = roll(i * 1.7 + seed) * FULL, r = 40 + 13 * roll(i * 3.1 + seed); return [31 + Math.sin(a) * r, 31 + Math.cos(a) * r]; };
   for (let i = 0; i < 14; i++) { const [x, z] = spread(i, 4); heap.add(new THREE.CylinderGeometry(1.05, 1.05, 1.6, 14).rotateZ(Math.PI / 2), new THREE.Matrix4().makeRotationY(roll(i) * 3).setPosition(x, heightAt(x, z) + 0.95, z), [0.55, 0.38, 0.12]); }
@@ -325,4 +332,80 @@ export function farmland(heightAt) {
   }));
   mesh.frustumCulled = false;
   return mesh;
+}
+
+// --- Himmelen: nordlys og en stor måne over øya, og stjernetåke med en planet over månen ---
+// Lagt oppå himmelen som er der fra før, så den bare legger til lys.
+function dome(uniforms, code, order) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({
+    uniforms: { ...air, uNoise: shared.uNoise, ...uniforms }, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
+    fragmentShader: `uniform sampler2D uNoise; uniform float uTime; varying vec3 vWay;
+      void main() { vec3 w = normalize(vWay), c = vec3(0.0); float cover = 0.0; ${code}
+        gl_FragColor = vec4(c, cover);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = order;
+  return mesh;
+}
+const way = (...v) => `normalize(vec3(${v.map((k) => k.toFixed(3)).join(', ')}))`;
+
+export const aurora = (moon) => dome({}, /* glsl */`
+  if (w.y < 0.0) discard;
+  // Gardiner av lys: brettet av støyen, skarpe nederst og lange oppover.
+  for (int i = 0; i < 3; i++) {
+    float k = float(i); vec2 q = w.xz / (w.y + 0.2 + 0.05 * k);
+    float bend = q.y * (0.8 + 0.2 * k) + 1.7 * (texture2D(uNoise, vec2(q.x * 0.055 + k * 0.37 + uTime * 0.0022, k * 0.21 + uTime * 0.0013)).r - 0.5) * 2.0 + 1.35 - k * 0.75;
+    float fold = exp(-max(bend, 0.0) * 9.0) * exp(-max(-bend, 0.0) * 1.7);
+    float rays_ = 0.35 + 1.1 * texture2D(uNoise, vec2(q.x * 0.6 + 0.4 * bend + k * 0.3 + uTime * 0.006, 0.3 + k * 0.2)).g;
+    c += mix(vec3(0.03, 0.42, 0.24), vec3(0.26, 0.07, 0.42), smoothstep(0.0, -1.3, bend)) * fold * rays_ * rays_ * smoothstep(0.02, 0.2, w.y) * (0.3 - 0.06 * k);
+  }
+  vec3 m = ${way(...moon)}; float ahead = dot(w, m);
+  if (ahead > 0.9) {
+    vec3 a = normalize(cross(m, vec3(0.0, 1.0, 0.0))); vec2 p = vec2(dot(w, a), dot(w, cross(a, m))) / 0.13; float r = length(p);
+    float seas = smoothstep(0.3, 0.6, texture2D(uNoise, p * 0.11 + 0.62).r) * 0.75 + 0.25 * smoothstep(0.3, 0.65, texture2D(uNoise, p * 0.34).g);
+    for (int i = 0; i < 5; i++) { float j = float(i); vec2 q = p - 0.72 * vec2(sin(j * 2.4 + 0.5), cos(j * 3.7)) * (0.35 + 0.15 * j); float e = length(q) / (0.07 + 0.03 * mod(j * 2.0, 3.0)); seas += 0.13 * exp(-(e - 1.0) * (e - 1.0) * 6.0) - 0.1 * smoothstep(1.1, 0.3, e); }
+    cover = smoothstep(1.0, 0.97, r);
+    c = mix(c, vec3(1.25, 1.2, 1.0) * (0.3 + 0.75 * seas) * (0.6 + 0.4 * sqrt(max(1.0 - r * r, 0.0))), smoothstep(1.0, 0.97, r));
+    c += vec3(0.05, 0.075, 0.08) * exp(-max(r - 1.0, 0.0) * 2.0) * step(1.0, r);
+  }`, 11);
+
+export const nebula = (planet, sun) => dome({}, /* glsl */`
+  // Støyen ligger på tre sider av en terning, så det ikke blir en skjøt noe sted.
+  vec3 b = pow(abs(w), vec3(4.0)); b /= b.x + b.y + b.z;
+  #define SPREAD(s, o) (texture2D(uNoise, w.yz * s + o) * b.x + texture2D(uNoise, w.xz * s + o) * b.y + texture2D(uNoise, w.xy * s + o) * b.z)
+  vec4 big = SPREAD(0.23, 0.1), mid = SPREAD(0.6, 0.4), fine = SPREAD(1.7, 0.7);
+  float band = exp(-pow(dot(w, ${way(0.35, 0.72, -0.6)}) + 0.35 * (big.r - 0.5), 2.0) * 7.0);
+  float gas = band * smoothstep(0.32, 0.75, big.g * 0.45 + mid.r * 0.35 + fine.g * 0.2);
+  float dark = smoothstep(0.62, 0.4, mid.g * 0.6 + fine.r * 0.4);
+  vec3 hue = mix(vec3(0.44, 0.06, 0.4), vec3(0.04, 0.26, 0.5), smoothstep(0.38, 0.62, big.b + 0.25 * (mid.r - 0.5)));
+  c = hue * gas * (0.35 + 1.0 * dark) + vec3(0.65, 0.4, 0.28) * pow(gas, 3.0) * dark * 0.9 + vec3(0.012, 0.008, 0.03);
+  // Planeten med ringer. Ringen går foran nederst og bak øverst, og planeten kaster skygge på den.
+  vec3 m = ${way(...planet)}, s = ${way(...sun)}; float ahead = dot(w, m);
+  if (ahead > 0.72) {
+    vec3 a = normalize(cross(m, vec3(0.0, 1.0, 0.0))), o = cross(a, m); vec2 p = vec2(dot(w, a), dot(w, o)) / ahead / 0.2;
+    p = mat2(0.92, 0.39, -0.39, 0.92) * p; float r = length(p), ball = smoothstep(1.0, 0.985, r);
+    vec3 n = vec3(p, sqrt(max(1.0 - r * r, 0.0))), l = normalize(vec3(-0.75, 0.42, 0.5));
+    float lit = smoothstep(-0.12, 0.8, dot(n, l)), stripe = 0.5 + 0.28 * sin((p.y + 0.14 * n.z) * 13.0 + 1.6 * big.r) + 0.18 * sin((p.y + 0.14 * n.z) * 31.0 + 5.0 * (texture2D(uNoise, p * vec2(0.12, 0.4)).r - 0.5));
+    vec3 skin = mix(vec3(0.92, 0.5, 0.24), vec3(0.5, 0.18, 0.3), smoothstep(0.2, 0.85, stripe)) * lit + vec3(0.2, 0.3, 0.7) * pow(1.0 - n.z, 3.0) * lit;
+    c = mix(c, skin, ball);
+    vec2 e = vec2(p.x, p.y * 3.6); float d = length(e);
+    float ring = smoothstep(1.35, 1.42, d) * smoothstep(2.35, 2.25, d) * (0.35 + 0.65 * texture2D(uNoise, vec2(d * 0.9, 0.2)).r) * (1.0 - 0.8 * smoothstep(0.05, 0.02, abs(d - 1.92)));
+    ring *= (p.y > 0.0 ? 1.0 - ball : 1.0) * (1.0 - 0.85 * smoothstep(0.75, 0.55, abs(p.y * 3.6 - p.x * 0.5)) * step(0.0, p.x) * step(0.0, p.y));
+    c = mix(c, vec3(0.85, 0.66, 0.5), ring * 0.85);
+  }`, -2);
+
+// Planter som lyser i mørket: små klynger med hatter på tynne stilker.
+export function glowcaps(glow, spots, at) {
+  for (const [n, [x, z]] of spots.entries()) for (let i = 0; i < 5; i++) {
+    const [a, far, tall] = [roll(n * 7 + i) * FULL, 0.06 + 0.26 * roll(n * 3 + i * 5), 0.12 + 0.26 * roll(n * 5 + i * 3)];
+    const [px, pz] = [x + Math.sin(a) * far, z + Math.cos(a) * far], y = at(px, pz), r = tall * 0.42;
+    const tint = [[0.05, 0.75, 0.85], [0.1, 0.95, 0.5], [0.6, 0.2, 1.0]][(n + (i > 3 ? 1 : 0)) % 3];
+    glow.add(new THREE.CylinderGeometry(0.008, 0.014, tall, 4, 1, true), move(px, y + tall / 2, pz), tint.map((c) => c * 0.22));
+    const cap = new THREE.SphereGeometry(r, 8, 4, 0, FULL, 0, Math.PI * 0.55), p = cap.attributes.position, colours = [];
+    for (let v = 0; v < p.count; v++) for (const c of tint) colours.push(c * (0.35 + 0.75 * (1 - Math.max(0, p.getY(v)) / r)));
+    glow.add(cap, move(px, y + tall - r * 0.3, pz), colours);
+  }
 }

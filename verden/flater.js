@@ -404,6 +404,15 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             float sown = step(0.36, luck_.y) * edge_ * smoothstep(5.0, 7.0, beyond_) * smoothstep(0.1, 0.2, line_) * smoothstep(0.98, 0.9, line_);
             c = mix(c, bloom * thick_ * 0.62, sown * 0.9 * uDay);
           }
+          // Blomsterengene du går i: store flekker med én farge i hver. Samme regnestykke står i eng.js, der blomstene settes.
+          float eng_ = smoothstep(-0.1, 0.2, sin(vWorld.x * 0.31 + 1.3) * sin(vWorld.z * 0.27 + 0.4) + 0.45 * sin(vWorld.x * 0.63 - vWorld.z * 0.52)) * (1.0 - trail) * step(beyond_, 0.0);
+          if (eng_ > 0.0 && uDay > 0.0) {
+            float far_ = smoothstep(4.0, 16.0, distance(vWorld, cameraPosition)), kind_ = fract(floor((vWorld.x + 0.5 * vWorld.z + 40.0) / 9.0) * 0.4);
+            vec3 petal_ = kind_ < 0.1 ? vec3(0.75, 0.03, 0.05) : kind_ < 0.3 ? vec3(0.62, 0.09, 0.5) : kind_ < 0.5 ? vec3(0.8, 0.5, 0.02) : kind_ < 0.7 ? vec3(0.32, 0.14, 0.8) : vec3(0.8, 0.74, 0.8);
+            vec2 cell_ = floor(vWorld.xz * 6.5), at_ = fract(vWorld.xz * 6.5) - 0.5; vec2 toss_ = fract(sin(vec2(dot(cell_, vec2(12.9, 78.2)), dot(cell_, vec2(39.3, 11.1)))) * 43758.5) - 0.5;
+            float dot_ = smoothstep(0.24, 0.16, length(at_ - toss_ * 0.5)) * step(toss_.x + 0.5, 0.62);
+            c = mix(c, petal_ * vec3(1.15, 0.85, 1.5) * (0.75 + 0.5 * toss_.y), eng_ * uDay * mix(dot_, 0.5 + 0.45 * smoothstep(0.35, 0.65, texture2D(uNoise, vWorld.xz * 0.45).r), far_));
+          }
         #endif
         #if (defined(OUTDOORS) && PAINT == 0) || defined(FINER) // nær deg legges bakken på en gang til, i mindre målestokk og vridd, så den ikke er uskarp
           float close = smoothstep(9.0, 1.0, distance(vWorld, cameraPosition));
