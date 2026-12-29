@@ -10,7 +10,7 @@ const HIGH = 3072;        // høyden på bildet alle skiltene tegnes i
 const SIGNS = [
   null, // logoen
   [['Ideas, maps and monsters', 56], [MAKER, 124]],
-  [['Made one slow Christmas', 56], ['together with his dad', 56], [HELPER, 124]],
+  [['Made one slow Christmas', 56], ['together with', 56], [HELPER, 124]],
   [['Code, pictures and sound', 56], ['Claude', 124]],
   [['Playtesters', 56], ...TESTERS.map((line) => [line, 92])],
   [['Wild ape recordings (changed)', 56], ['Schel et al. 2013', 72], ['PLoS ONE, CC BY 4.0', 58]],
