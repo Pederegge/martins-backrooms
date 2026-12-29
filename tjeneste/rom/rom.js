@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { readPass, same, sign } from '../bevis.js';
 import { Minute, PLACES, ROUNDS, SHUT, cleanNews, cleanPose, friendsOpen, isOpen, numberOf, seatsOf, talkOpen, vote } from './aapent.js';
+import { TOLD } from './tak.js';
 import { fromGame, fromKws, offPage, parentPage, parentsReady } from './forelder.js';
 
 export { Fordeler } from './aapent.js';
@@ -127,6 +128,7 @@ async function voiceOf(env, { tale: how, ord, nr }) {
 // Lyden fra dem som er meldt, til den voksne som følger med.
 async function listen(request, env, key) {
   if (!env.KONTROLL || !same(request.headers.get('x-kontroll'), env.KONTROLL)) return new Response('nei', { status: 403 });
+  if (key === 'bruk') return Response.json(await hall(env).use());
   if (!key) return Response.json(await hall(env).kept());
   const found = await hall(env).kept(key);
   return found ? new Response(found.sound) : new Response('finnes ikke', { status: 404 });
@@ -173,7 +175,12 @@ export class Rom extends DurableObject {
   }
 
   // Fordeleren teller timene til taket på kostnaden. Den får et merke for rommet, og ikke koden. Svarer den ikke, går rommet som før.
-  async count() { try { await hall(this.env).friendly(this.ctx.id.toString(), this.people().length); } catch { /* da telles ikke dette */ } }
+  async count() { try { await hall(this.env).friendly(this.ctx.id.toString(), this.people().length, this.read()); } catch { /* da telles ikke dette */ } }
+
+  // Meldingene siden sist. De telles, for de bruker av gratisdøgnet.
+  got = 0;
+  read() { const n = this.got; this.got = 0; return n; }
+  heard() { if (++this.got >= TOLD) this.ctx.waitUntil(this.count()); }
 
   // De som er her, den som har vært her lengst først. Hver har { seat, order, me, locked }.
   people(but = null) {
@@ -339,6 +346,7 @@ export class Rom extends DurableObject {
   }
 
   async webSocketMessage(ws, text) {
+    this.heard();
     const mine = ws.deserializeAttachment();
     if (mine.gone) return;
     if (text instanceof ArrayBuffer) { this.sound(ws, mine, text); return; }
@@ -454,7 +462,7 @@ export class Aapen extends Rom {
 
   gone(ws, seat) { this.send(ws, JSON.stringify({ t: 'borte', seat, boss: this.bossOf(ws, ws.deserializeAttachment()) })); }
 
-  count() { return hall(this.env).count(this.code, this.people().length); }
+  count(gone = null) { this.code ??= this.people()[0]?.room; return hall(this.env).count(this.code, this.people().length, this.read(), gone); }
 
   async fetch(request) {
     const [, code] = new URL(request.url).pathname.split('/');
@@ -478,6 +486,7 @@ export class Aapen extends Rom {
   }
 
   async webSocketMessage(ws, text) {
+    this.heard();
     const mine = ws.deserializeAttachment();
     if (mine.gone) return;
     if (text instanceof ArrayBuffer) { this.sound(ws, mine, text); return; }
@@ -486,7 +495,10 @@ export class Aapen extends Rom {
     try { m = JSON.parse(text); } catch { m = null; }
     if (!m || typeof m !== 'object' || Array.isArray(m)) { this.out(ws, NO.rude); return; }
     switch (m.t) {
-      case 'p': { const p = cleanPose(m); if (p) { this.spots.set(ws, { x: p.h[0], z: p.h[2], k: p.k }); this.minutes.get(ws)?.trim(Date.now()); this.say(ws, mine, { ...p, f: mine.seat }); } break; }
+      case 'p': { const p = cleanPose(m); if (p) {
+        const before = Array.isArray(m.q) ? m.q.slice(0, 3).map((q) => q && typeof q === 'object' && cleanPose(q)).filter(Boolean) : [];
+        if (before.length) p.q = before;
+        this.spots.set(ws, { x: p.h[0], z: p.h[2], k: p.k }); this.minutes.get(ws)?.trim(Date.now()); this.say(ws, mine, { ...p, f: mine.seat }); } break; }
       case 'm': {
         const known = HEARS[mine.place].includes(m.k);
         const whole = known && ['sandbox', 'jungel'].includes(mine.place); // basen og lekene er for store til å vaskes her. Spillet sjekker dem selv
@@ -627,6 +639,6 @@ export class Aapen extends Rom {
     this.code ??= mine.room;
     ws.serializeAttachment({ ...mine, gone: true });
     for (const p of this.seenBy(ws, mine)) this.gone(p.ws, mine.seat);
-    this.ctx.waitUntil(this.count());
+    this.ctx.waitUntil(this.count(mine.who));
   }
 }

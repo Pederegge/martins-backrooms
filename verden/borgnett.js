@@ -45,6 +45,7 @@ export class CastleNet extends Fellowship {
   get follows() { return this.company && !this.leads; }
   get players() { return this.pals.map((p) => p.player); }
   get tough() { return 1 + TEAM.overlev.tough * this.pals.length; }
+  get haste() { return this.company ? TEAM.overlev.haste * this.tide.haste : 1; }
   // Hvor mange flere tyver det er fordi dere er flere, og hvor fort de kommer etter hverandre.
   get more() { return this.company ? TEAM.overlev.foes * this.pals.length + this.tide.foes - 1 : 0; }
   get soon() { return TEAM.overlev.soon ** this.pals.length; }

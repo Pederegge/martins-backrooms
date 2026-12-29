@@ -23,8 +23,9 @@ export const onDeck = (x, z) => x > DECK.x[0] && x < DECK.x[1] + 0.5 && z < (x <
 export const deckCell = (x, y) => onDeck(x * 2 + 1, y * 2 + 1);
 export const WARDROBE = { x: [5, 13], z: [-10, -4], door: { x: [7, 11], z: -4 }, back: { x: 9, z: -10, turn: 0 } };
 
-// Lyspærene rundt speilet og tavlene i garderoben. at er stedet i verden: varmt ved speilet og de snille, og rødt ved de onde.
+// Lyspærene rundt speilet og tavlene i garderoben, og på stjerna ved scenen. at er stedet i verden: varmt ved speilet og de snille, og rødt ved de onde.
 export const BULBS = [[9, 2.1, [1, 0.74, 0.44], 5], [6.45, 1.9, [1, 0.74, 0.44], 3.2], [11.55, 1.9, [1, 0.2, 0.12], 4.6]].map(([x, y, rgb, power]) => ({ at: [10 + WARDROBE.z[0] + 0.6, y, 13 - x], rgb, power }));
+BULBS.push({ at: [26.8, 1.72, 7.4], rgb: [1, 0.72, 0.4], power: 2.6 });
 
 // Porten til historien har langveggen for seg selv, rett imot åpningen. Den er en ekte åpning på kartet, så den kan ikke flyttes bare her, se verktoy/flyttdor.cjs.
 export const STORY = { x: LOUNGE.x[0], z: 5 };
@@ -62,15 +63,16 @@ export const TOUR = [
 // Portalene i hallen, i den rekkefølgen man ser dem fra åpningen og bortover. x og y er ruta på kartet, og turn er veien ut av portalen, som for de andre portalene.
 // rgb er fargen på virvelen og lyset fra den, og colour er den nærmeste av lampefargene, til tunnelen du reiser gjennom.
 // side er hvilken vei tavla med rekordene henger: 1 er til høyre når du ser mot portalen, og -1 til venstre.
+// also er flere moduser bak den samme portalen. Da heter den name, du velger mellom dem på panelet, og den andre rekordtavla henger på veggen rundt hjørnet til venstre.
+// Boss rush og Gladiator deler, for det er nesten samme spill (Peder 29.12.2026). Hver har sine egne regler, poeng og lister.
 export const GATES = [
-  { to: 'gladiator', x: 3, y: 0, turn: 2, colour: 'rod', rgb: [1, 0.14, 0.06], side: 1 },
+  { to: 'gladiator', also: ['bossjakt'], name: 'Battle arena', x: 3, y: 0, turn: 2, colour: 'rod', rgb: [1, 0.14, 0.06], side: 1 },
   { to: 'duell', x: 5, y: 0, turn: 2, colour: 'varm', rgb: [1, 0.4, 0.04], side: 1 },
   { to: 'monsteret', x: 7, y: 0, turn: 2, colour: 'gronn', rgb: [0.12, 0.9, 0.22], side: 1 },
   { to: 'kokos', x: 9, y: 0, turn: 2, colour: 'varm', rgb: [1, 0.72, 0.08], side: 1 },
   { to: 'ting', x: 11, y: 0, turn: 2, colour: 'lilla', rgb: [0.6, 0.16, 1], side: 1 },
   { to: 'uendelig', x: 13, y: 0, turn: 2, colour: 'bla', rgb: [0.05, 0.6, 1], side: 1 },
   { to: 'overlev', x: 14, y: 2, turn: 3, colour: 'gronn', rgb: [0.5, 0.85, 0.05], side: -1 },
-  { to: 'bossjakt', x: 13, y: 3, turn: 0, colour: 'rod', rgb: [1, 0.08, 0.42], side: -1 },
   { to: 'sandbox', x: 4, y: 3, turn: 0, colour: 'hvit', rgb: [0.62, 0.78, 1], side: 1 },
 ];
 
@@ -80,10 +82,13 @@ export const PINGPONG = { x: 9.3, z: 5 };
 // Benkene med en plante i midten, ute på gulvet i hallen. Midt foran åpningen er det fritt. Den andre er for publikum og står foran scenen, se scene.js.
 export const BENCHES = [{ x: 8.2, z: -0.4 }, { x: 9.5, z: 13.7 }];
 
+// Fører portalen til denne modusen?
+export const leadsTo = (portal, key) => portal.to === key || Boolean(portal.also?.includes(key));
+
 // Setter portalene inn på kartet. Den første tar plassen til den gamle portalen ved tavla, for lagrede turer husker tingene etter nummer.
 export function addGates(bane) {
   const old = bane.things.find((t) => t.type === 'portal' && t.to === 'gladiator');
-  for (const { side, ...gate } of GATES) {
+  for (const { side, name, ...gate } of GATES) {
     const thing = { type: 'portal', ...gate, gate: true };
     if (old && gate.to === old.to) Object.assign(old, thing);
     else bane.things.push(thing);

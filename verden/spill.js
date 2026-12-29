@@ -225,7 +225,7 @@ export class Game {
     new ResizeObserver(this.resize).observe(this.container);
     addEventListener('keydown', (e) => {
       if (!this.running || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select')) return;
-      if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && !this.light && !this.inVR && this.quest?.chapter?.building) this.quest.chapter.hut.nextTab(); return; } // ellers havner man på en knapp på siden, og neste Enter trykker på den
+      if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && this.quest?.gates?.panel.key(e.code)) return; if (!e.repeat && !this.light && !this.inVR && this.quest?.chapter?.building) this.quest.chapter.hut.nextTab(); return; } // ellers havner man på en knapp på siden, og neste Enter trykker på den
       if ((this.starts ?? this.menu).key(e.code)) { e.preventDefault(); return; }
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       // Tallene er også våpen og kort, så en gest skal ta tasten alene.
