@@ -83,7 +83,7 @@ class Together extends THREE.Mesh {
     whole.setIndex(new THREE.BufferAttribute(index, 1));
     whole.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
     super(whole, material);
-    const [where, which] = material.isShaderMaterial ? [null, null] : lookup(parts.length);
+    const [where, which] = lookup(parts.length); // også til egne flater, for noen bytter materiale på alt mens de tegner
     // three.js tegner flere deler i ett kall for sine egne BatchedMesh. Det er bare den delen av dem som brukes her.
     Object.assign(this, {
       line: renderOrder, isBatchedMesh: true, _multiDrawStarts: new Int32Array(parts.length), _multiDrawCounts: new Int32Array(parts.length), _multiDrawCount: 0, _matricesTexture: where, _indirectTexture: which, _colorsTexture: null,
@@ -93,7 +93,7 @@ class Together extends THREE.Mesh {
     this.frustumCulled = false; // hver del sjekkes for seg
     const { layers } = this;
     layers.test = (other) => Boolean(layers.mask & other.mask) && this.any(other, xr);
-    whole.addEventListener('dispose', () => { where?.dispose(); which?.dispose(); });
+    whole.addEventListener('dispose', () => { where.dispose(); which.dispose(); });
     for (const { o } of parts) { o.userData.within = this; o.boundingSphere = AWAY; }
   }
 
