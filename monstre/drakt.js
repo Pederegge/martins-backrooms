@@ -292,13 +292,33 @@ const FUR = /* glsl */`
       to = mix(to, vec3(0.8, 0.8, 0.76), sock);
     } else if (uMark.x > 3.5 && uMark.x < 4.5) {                 // regnbue
       to = mix(vec3(0.02), hue_(p.y * 1.15 + 0.12 * p.z), 0.8) * clamp(0.5 + light * 2.0, 0.5, 1.1);
-    } else if (uMark.x > 4.5) {                                  // prikker som lyser
+    } else if (uMark.x > 4.5 && uMark.x < 5.5) {                 // prikker som lyser
       vec2 g = vec2(x * 11.0 + 3.0 * p.z, p.y * 11.0), id = floor(g);
       vec2 r = fract(sin(vec2(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)))) * 4375.8);
       float dot_ = edge_((length(fract(g) - 0.3 - 0.4 * r) - 0.07 - 0.09 * r.y) * 0.09) * on;
       vec3 tone = mix(vec3(0.05, 0.9, 0.75), vec3(0.75, 0.2, 1.0), r.x);
       to = mix(to, tone, dot_);
       dressGlow += tone * dot_ * (0.38 + 0.14 * sin(uTime * 1.6 + r.y * 30.0));
+    } else if (uMark.x > 5.5 && uMark.x < 6.5) {                 // sebra: hvit pels med brede, svarte striper
+      float wave = p.y * 52.0 + 11.0 * abs(p.x) + 1.6 * sin(p.z * 13.0) + 0.9 * sin(p.x * 19.0 + p.y * 7.0);
+      vec3 pale = (uDye.w > 0.5 ? mix(uDye.rgb, vec3(1.0), 0.35) : vec3(0.82, 0.82, 0.78)) * clamp(0.6 + light * 1.4, 0.65, 1.1);
+      to = mix(pale, vec3(0.018, 0.018, 0.024), smoothstep(-0.05, 0.25, sin(wave)));
+    } else if (uMark.x > 6.5 && uMark.x < 7.5) {                 // frost: isblå, hvit øverst, med krystaller som glitrer
+      vec2 g = vec2(x * 17.0 + 4.0 * p.z, p.y * 17.0), id = floor(g);
+      vec2 r = fract(sin(vec2(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)))) * 4375.8);
+      vec2 d = abs(fract(g) - 0.3 - 0.4 * r);
+      float gem = edge_((d.x + d.y + 6.0 * d.x * d.y - 0.1 - 0.12 * r.y) * 0.08) * on;
+      float snow = smoothstep(0.3, 1.0, p.y + 0.05 * sin(p.x * 31.0) + 0.04 * sin(p.z * 27.0));
+      to = mix(vec3(0.03, 0.24, 0.62), vec3(0.62, 0.86, 1.0), 0.04 + 0.66 * snow) * clamp(0.6 + light * 1.5, 0.65, 1.15);
+      to = mix(to, vec3(0.93, 0.98, 1.0), gem);
+      dressGlow += vec3(0.35, 0.7, 1.0) * gem * (0.12 + 0.3 * pow(0.5 + 0.5 * sin(uTime * 2.1 + r.x * 40.0), 6.0));
+    } else if (uMark.x > 7.5) {                                  // lava: svart stein med glødende sprekker
+      vec3 q = p * 7.5 + 0.35 * sin(p.yzx * 17.0);
+      vec3 w = abs(sin(q + 1.7 * sin(q.zxy * 0.9)));
+      float crack = min(w.x, min(w.y, w.z));
+      float hot = smoothstep(0.26, 0.05, crack) * on;
+      to = mix(vec3(0.035, 0.022, 0.02) * clamp(0.6 + light * 2.0, 0.7, 1.4), mix(vec3(0.75, 0.05, 0.0), vec3(1.0, 0.55, 0.08), smoothstep(0.12, 0.03, crack)), hot);
+      dressGlow += mix(vec3(0.7, 0.06, 0.0), vec3(1.0, 0.45, 0.06), smoothstep(0.12, 0.03, crack)) * hot * (0.5 + 0.16 * sin(uTime * 1.3 + p.y * 9.0));
     }
     return mix(c, to, on);
   }

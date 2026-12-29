@@ -10,6 +10,7 @@ const SKIP = {
   // Hattene og byggedelene er deler av pakkene i butikken, og dragten i hver pakke står i boka. Kronen er premien for det øverste nivået.
   ...Object.fromEntries(['kremtopp', 'pirathatt', 'robothode', 'godterideler', 'piratdeler', 'robotdeler', 'junglekrone'].map((id) => [`ting:${id}`, 'vises på hyllene i butikken'])),
   ...Object.fromEntries(['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt', 'tv', 'loype'].map((key) => [`ting:medalje-${key}`, 'pokalen den hører til, står i boka'])),
+  ...Object.fromEntries(['zebra', 'rainbow', 'frost', 'glow', 'lava'].map((mark) => [`ting:pels-${mark}`, 'vises på hylla i den store butikken'])),
   'ting:liv': 'et ekstra liv brukes opp med en gang',
   'monster:smaa': 'de små rundt bossene er en del av bosskampen, og bossen står i boka', // gjelder alle som begynner slik, se monstre/yngel.js
 };

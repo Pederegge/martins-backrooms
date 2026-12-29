@@ -60,6 +60,13 @@ export const GOODS = [
 
   { id: 'max', slot: 'dog', name: 'Max', price: 150 },
 
+  // Spesialpelsene. mark er mønsteret i stil.js, og det er der det står hvilket du har på. De finnes bare i den store butikken.
+  { id: 'pels-zebra', slot: 'mark', mark: 'zebra', name: 'Zebra fur', price: 200 },
+  { id: 'pels-rainbow', slot: 'mark', mark: 'rainbow', name: 'Rainbow fur', price: 400 },
+  { id: 'pels-frost', slot: 'mark', mark: 'frost', name: 'Frost fur', price: 600 },
+  { id: 'pels-glow', slot: 'mark', mark: 'glow', name: 'Glow dots', price: 800 },
+  { id: 'pels-lava', slot: 'mark', mark: 'lava', name: 'Lava fur', price: 1500 },
+
   // Pakkene. Alt som har pack med navnet på pakken, kan kjøpes for seg. Kjøper du hele pakken, betaler du bare for det du mangler, se priceOf() i oppgaver.js.
   // Det med slot build er de fire byggedelene i pakkedeler.js, samlet.
   // Alt vises før du kjøper, og ingenting er tilfeldig. sku er navnet pakken får i butikken til Meta den dagen den kan kjøpes for penger.
@@ -85,10 +92,11 @@ export const GOODS = [
   { id: 'robothode', slot: 'hat', name: 'Robot head', price: 250, pack: 'robot' },
   { id: 'robotdeler', slot: 'build', name: 'Robot building', price: 450, pack: 'robot' },
 ];
-export const SHELF = GOODS.filter((g) => g.price && !g.pack && !['dog', 'pack'].includes(g.slot)); // det som ikke hører til en pakke
+export const SHELF = GOODS.filter((g) => g.price && !g.pack && !['dog', 'pack', 'mark'].includes(g.slot)); // det som ikke hører til en pakke
 export const TROPHIES = GOODS.filter((g) => g.book || g.level); // bildene deres ligger i bilder/trofeer-1.webp i samme rekkefølge. Kister og medaljer tegnes i butikk.js
 export const PACKS = GOODS.filter((g) => g.slot === 'pack');
 export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'medal', 'dog'];
 export const MEDALS = GOODS.filter((g) => g.slot === 'medal');
+export const furOf = (mark) => GOODS.find((g) => g.slot === 'mark' && g.mark === mark) ?? null; // varen til et mønster, eller null når det er gratis
 export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;
 export const partsIn = (pack) => GOODS.filter((g) => g.pack === pack && (BUILDING || g.slot !== 'build')); // det en pakke er delt i, når man kjøper det for seg

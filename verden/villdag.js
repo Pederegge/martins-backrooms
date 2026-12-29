@@ -40,6 +40,7 @@ import { TopLife } from './toppliv.js';
 import { FirstSteps } from './nykommer.js';
 import { FIRES, Village } from './landsby.js';
 import { ForestFolk } from './skogfolk.js';
+import { JoinIn } from './bli-med.js';
 import { buildNooks } from './skogrom.js';
 import { buildTemple } from './tempelplass.js';
 import { TopGate } from './toppport.js';
@@ -97,7 +98,7 @@ export class Wilderness extends Secret {
     if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group, bane); // bare i jungelen selv, ikke i modusene som spilles her
     if (bane.race && !first && ShopGate.open) this.gate = new ShopGate(this.game, this.group, bane);
     if (bane.race && !first) { this.rides = new Rides(this); this.swingway = new Swingway(this); }
-    if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this), village: new Village(this), folk: new ForestFolk(this) });
+    if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this), village: new Village(this), folk: new ForestFolk(this), join: new JoinIn(this) });
     if (bane.race) { buildNooks(this); buildTemple(this); }
     if (first) for (const r of bane.rests.list) if (r.low < Infinity) r.low = -Infinity; // på turen er kameraet andre steder enn hodet ditt, så da hviler ikke skogen
     // Det lille i leiren synes ikke fra landsbyen og tempelet.
@@ -231,7 +232,7 @@ export class Wilderness extends Secret {
     return false;
   }
 
-  pressSwing() { if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); if (this.village?.play.click()) return true; if (this.camp?.click()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
+  pressSwing() { if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); if (this.village?.play.click()) return true; if (this.camp?.click()) return true; if (!this.busy && this.join?.push()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 
@@ -290,6 +291,7 @@ export class Wilderness extends Secret {
     this.camp?.update(delta);
     this.village?.update(delta);
     this.folk?.update(delta, !this.top?.open);
+    this.join?.update(delta);
     this.fort?.update(delta);
   }
 
@@ -311,6 +313,7 @@ export class Wilderness extends Secret {
     this.play.leave();
     this.camp?.leave();
     this.village?.leave();
+    this.join?.leave();
     this.folk?.leave();
     this.fort?.dispose();
     this.topgate.leave();
