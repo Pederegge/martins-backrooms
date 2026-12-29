@@ -29,7 +29,8 @@ async function kws(r) {
 }
 const reports = []; // det rommene sender til tjenesten med kontoene
 const port = Number(process.argv[2]) || 0;
-const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle', friends = process.env.TALE_VENNER ?? '') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, ...((process.env.EIER ?? (friends && boss)) && { EIER: process.env.EIER ?? boss }), ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), TALE_VENNER: friends, KONTROLL: 'hemmelig', ...(open === 'alle' || friends || port) && { KWS_ID: 'id', KWS_NOKKEL: 'nokkel', KWS_SVAR: 'svar', KWS_RETUR: 'retur' } }, outboundService: kws, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+let seats = '4'; // resten av prøven er skrevet for fire på et åpent sted, og åtte prøves for seg
+const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle', friends = process.env.TALE_VENNER ?? '') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, PLASSER: process.env.PLASSER ?? (port ? '' : seats), ...((process.env.EIER ?? (friends && boss)) && { EIER: process.env.EIER ?? boss }), ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), TALE_VENNER: friends, KONTROLL: 'hemmelig', ...(open === 'alle' || friends || port) && { KWS_ID: 'id', KWS_NOKKEL: 'nokkel', KWS_SVAR: 'svar', KWS_RETUR: 'retur' } }, outboundService: kws, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
 
@@ -247,6 +248,12 @@ else try {
     const c = join(path === 'ny' ? ha.code : path); const who = (await c.next('hei')).who; assert.deepEqual(who.filter((p) => p.eier).map((p) => p.seat), [ha.seat]);
     a.send({ t: 'eier', b: null }); assert.equal((await b.next('eier')).on, false); for (const p of [a, b, c]) p.ws.close(); await quiet();
   }
+  // Åtte får plass på et åpent sted, og den niende får et nytt. Et rom med kode har fortsatt fire
+  await mf.dispose(); seats = ''; mf = make(10000); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
+  const crowd = []; for (let i = 0; i < 9; i++) { const p = join('apen'); crowd.push(await p.next('hei')); }
+  assert.deepEqual(crowd.map((x) => x.seat), [0, 1, 2, 3, 4, 5, 6, 7, 0]); assert.equal(crowd[7].who.length, 7); assert.equal(crowd[8].who.length, 0);
+  const wild = []; for (let i = 0; i < 7; i++) wild.push((await join('apen?sted=jungel').next('hei')).seat); assert.deepEqual(wild, [0, 1, 2, 3, 4, 5, 0], 'seks i jungelen');
+  const own = join('ny'); const entry = (await own.next('hei')).code; for (let i = 0; i < 3; i++) await join(entry).next('hei'); assert.ok(await join(entry).end, 'den femte kommer ikke inn'); seats = '4';
   // Fri gjetting stoppes
   await mf.dispose(); mf = make(5); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
   const ends = []; for (let i = 0; i < 9; i++) ends.push(await join(String(200000 + i)).end);

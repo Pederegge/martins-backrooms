@@ -16,6 +16,7 @@ import * as sums from './samlet.js';
 import { earnedLevel } from './nivaa.js';
 import { EFFORT, EXTRAS, LISTS, MACHINE, dayOf, scoreOf, worth } from './satser.js';
 import { isSecret } from './skjult.js';
+import { uses } from './stil.js';
 import { GOODS, MEDALS, SLOTS, goodOf, partsIn } from './varer.js';
 import { TESTING } from './tester.js';
 
@@ -44,6 +45,7 @@ function read() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(STORE)); } catch { /* da begynner man på nytt */ }
   const owned = words(s?.owned).filter(goodOf);
+  for (const g of GOODS) if (g.slot === 'mark' && !owned.includes(g.id) && uses(g.mark)) { owned.push(g.id); dirty = true; }
   mine = {
     points: s ? Math.floor(number(s.points)) : GIFT,
     owned,
@@ -115,7 +117,7 @@ export function priceOf(id) {
   return good?.slot === 'pack' ? Math.max(0, good.price - partsIn(id).reduce((n, g) => n + (owns(g.id) ? g.price : 0), 0)) : good?.price;
 }
 // Det du kan spare til, med prisen slik den er nå.
-const wanted = () => GOODS.filter((g) => g.price && !owns(g.id)).map((g) => ({ ...g, price: priceOf(g.id) }));
+const wanted = () => GOODS.filter((g) => g.price && g.slot !== 'mark' && !owns(g.id)).map((g) => ({ ...g, price: priceOf(g.id) }));
 export const worn = () => read().worn;
 
 // Oppgaven som er framme i en liste, og hvor langt du er kommet.

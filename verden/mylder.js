@@ -232,7 +232,7 @@ export class Throng {
       const at = 4 * p.i * COLS;
       this.about[at + 7] = shows ? p.size : 0;
       if (!shows) continue;
-      if (p.greets) this.greet(p, head, delta);
+      if (p.greets && !p.busy) this.greet(p, head, delta);
       if (this.time - p.light > RELIT && relit < 4 || p.light < 0) { p.light = this.time + p.i * 0.01; relit++; this.lit(p); }
       this.about.set([p.x, p.h, p.z, p.turn, clips[p.doing].from + p.set * frames, clips[p.doing].many, p.t, p.size], at);
       if (p.mix > 0) this.about.set([clips[p.before.clip].from + p.set * frames, clips[p.before.clip].many, p.before.t, p.mix * p.mix * (3 - 2 * p.mix)], at + 8);

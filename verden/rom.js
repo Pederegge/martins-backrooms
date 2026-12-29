@@ -1,6 +1,7 @@
 // Forbindelsen til vennene dine: et rom med en kode på seks sifre. Alt går gjennom tjenesten i tjeneste/rom, så ingen ser hvor de andre er på nettet.
 // Rommet er bare på hos familien, se familie.js. Hos alle andre er heller ikke tavla i lobbyen der.
 // Her er ingen tekst fra andre. Det som kommer inn, er tall og valg fra faste lister, og resten kastes. Lyden er for seg, se tale.js.
+import { HELPER } from './kallenavn.js';
 import { byPost, friendsOpen, parentSays, talksOpen } from './alder.js';
 import { familyOnly } from './familie.js';
 import { pass } from './nett.js';
@@ -12,10 +13,11 @@ const PROTO = 1;                            // den samme som i tjeneste/rom/rom.
 // Det spillet sier til vennene, uten at tjenesten bryr seg. Økes når de meldingene endres. Den som har det laveste tallet, får beskjed om å hente den nye utgaven.
 // Er tallet borte, er utgaven fra før 28. desember 2026.
 export const TALKS = globalThis.APE_TALKS ?? 2;
-export const SEATS = 4;
+export const SEATS = 4;                     // i et rom med kode, og på et lag
+export const ROOMY = 8;                     // på et åpent sted
 
 // Navnene følger plassen i rommet. Ingen kan skrive sitt eget, så ingen kan røpe hvem de er.
-export const NAMES = [{ name: 'Rocket', colour: '#ff8a5c' }, { name: 'Biscuit', colour: '#ffd257' }, { name: 'Turbo', colour: '#7fd0ff' }, { name: 'Noodle', colour: '#c79bff' }];
+export const NAMES = [{ name: 'Rocket', colour: '#ff8a5c' }, { name: 'Biscuit', colour: '#ffd257' }, { name: 'Turbo', colour: '#7fd0ff' }, { name: 'Noodle', colour: '#c79bff' }, { name: 'Pickle', colour: '#8fe08a' }, { name: 'Waffle', colour: '#ff9ccf' }, { name: 'Pepper', colour: '#ff7474' }, { name: 'Bubble', colour: '#6fe3d2' }];
 
 const WHY = { 4001: 'The room is full.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Wait a minute.', 4006: 'Press UPDATE GAME.', 4007: 'Something went wrong.', 4008: 'You blocked someone there.', 4009: 'The open lobby is closed.', 4010: 'You need a break from open places.' };
 const OLD = 4006;                           // tjenesten vil ha en nyere utgave
@@ -77,7 +79,7 @@ export class Room {
   get leads() { return this.inside && this.seat === this.boss; }  // kjøres botene og reglene her?
   get alone() { return this.people.size === 0; }
   // Navnet på kontoen, eller på plassen hvis spilleren ikke har noen.
-  nameOf(seat) { const name = seat === this.seat ? this.name : this.people.get(seat)?.name; return name ?? NAMES[seat]?.name ?? ''; }
+  nameOf(seat) { const p = this.people.get(seat); const name = seat === this.seat ? this.name : p?.me?.owner && p.me.helper === true ? HELPER : p?.name; return name ?? NAMES[seat]?.name ?? ''; }
 
   make() { this.enter('ny'); }
   join(code) { if (/^\d{6}$/.test(code)) this.enter(code); }

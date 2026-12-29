@@ -463,6 +463,7 @@ export class Dive {
     this.found ??= new Set();
     this.since = 0;
     for (const item of this.quest.items) if (item.kind === 'perle' && this.found.has(item.id)) this.quest.hide(item);
+    this.quest.bane.asleep?.reset();
     this.hang();
     this.openGate();
     this.breathe();
@@ -532,7 +533,9 @@ export class Dive {
       if (!b || item.id === LAST) continue;
       const close = 1 - THREE.MathUtils.smoothstep(Math.hypot(item.home.x - game.head.x, item.home.z - game.head.z), ...SHY);
       const help = item === near ? 0.7 * THREE.MathUtils.smoothstep(this.since, ...(game.inVR ? HELP : SOON)) : 0;
-      const on = this.found.has(item.id) ? 0 : Math.max(close, help);
+      // Hos den som sover, er det mørkt. Der holder det med et svakt skinn.
+      const dark = this.quest.bane.asleep && item.home.distanceTo(this.quest.bane.asleep.at) < 18 ? 0.14 : 1;
+      const on = this.found.has(item.id) ? 0 : dark * Math.max(close, help);
       b.visible = on > 0.01;
       if (b.visible) b.material.uniforms.uTint.value.set(...glowOf(item.id)).multiplyScalar(7 * on);
     }
@@ -620,6 +623,7 @@ export class Dive {
   take(id) {
     this.found.add(id);
     this.shine(id);
+    this.quest.bane.asleep?.robbed();
     this.since = 0;
     const left = PEARLS - this.found.size;
     const { game } = this;
@@ -631,12 +635,16 @@ export class Dive {
     this.alarm(eel);
     if (eel.angry) {
       eel.recall();
-      if (!eel.bare || !showAngry(this, () => {})) game.say(eel.bare ? 'One light is moving...\nout in the dark.' : `${left} left`, 4);
+      if (!eel.bare) game.say(`${left} left`, 4);
+      else if (this.quest.bane.asleep?.far < 15) { this.later = true; game.say('Now sneak away...', 3); } else this.lastOne();
       return;
     }
     eel.follow();
     game.say('Something woke up...', 3);
   }
+
+  // Bare den på ålen er igjen.
+  lastOne() { if (!showAngry(this, () => {})) this.game.say('One light is moving...\nout in the dark.', 4); }
 
   // Du har den siste perlen. Porten åpner seg, og dyret er etter deg helt dit.
   flee() {
@@ -723,6 +731,10 @@ export class Dive {
     this.hang();
     this.glimmer(delta);
     this.spy();
+    const { asleep } = this.quest.bane;
+    if (!game.trip && !this.quest.finale) asleep?.update(delta, this);
+    // Filmen om den siste perlen venter til du er borte fra den som sover.
+    if (this.later && !(asleep?.far < 15) && !game.trip && !this.quest.finale) { this.later = false; this.lastOne(); }
     this.current(delta);
     this.bar(delta);
     this.warn();

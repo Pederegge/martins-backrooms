@@ -113,7 +113,7 @@ const ANGRY = [
   // Et lys i mørket. Så ser du hva det henger på.
   { long: 4.6, go(f) {
     lane(f);
-    submerge(f, 'maneter', 'sverm');
+    submerge(f, 'maneter', 'sverm', 'sover');
     borrow(f);
     const eye = f.at0(6.5, 3.4);
     f.stand(eye.x, eye.z, f.at0(-2), 0);
@@ -124,7 +124,7 @@ const ANGRY = [
   }, end: emerge },
   // Den ser deg.
   { long: 4.4, go(f) {
-    submerge(f, 'maneter', 'sverm');
+    submerge(f, 'maneter', 'sverm', 'sover');
     const eye = f.at0(5.6, 0.7);
     f.stand(eye.x, eye.z, f.at0(-3), 0);
     f.raise(f.deep - 0.1);
@@ -159,7 +159,7 @@ const HUNT = [
   }, end: emerge },
   // Lyset er borte, og den er rasende.
   { long: 3, go(f) {
-    submerge(f, 'maneter', 'sverm');
+    submerge(f, 'maneter', 'sverm', 'sover');
     borrow(f);
     const eye = f.at0(5.6, -0.6);
     f.stand(eye.x, eye.z, f.at0(-3), 0);
@@ -172,7 +172,7 @@ const HUNT = [
   }, end: emerge },
   // Du kråler for livet rett mot kameraet, og det rygger foran deg. Bak deg glefser den, to ganger, og bommer så vidt.
   { long: 5.4, still: true, lens: 58, go(f) {
-    submerge(f, 'maneter', 'sverm');
+    submerge(f, 'maneter', 'sverm', 'sover');
     f.me = f.hero({ ...f.at0(-7), y: f.deep, heading: f.heading, light: BLUE });
     const eye = f.at0(-7 + FRONT[0], 0.12);
     f.stand(eye.x, eye.z, f.at0(-7, 0.12), 0);

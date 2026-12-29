@@ -92,11 +92,24 @@ export class Antics {
     if (game.inVR) {
       const { L, R } = game.hands();
       const [a, b] = [L?.position, R?.position];
+      if (this.drums(delta, a, b)) return 'bryst';
       if (a?.y > head.y + 0.1 && b?.y > head.y + 0.1) return 'rop';
       if (a?.y > head.y + 0.05 || b?.y > head.y + 0.05) return 'vink';
       if (a && b && hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.16) return 'klapp';
     }
-    return this.pace > 0.8 ? 'dans' : null;
+    return { wave: 'vink', clap: 'klapp', chest: 'bryst' }[game.signs?.now?.id] ?? (this.pace > 0.8 ? 'dans' : null);
+  }
+
+  // Slår du deg på brystet med begge hender? Hånda må ut igjen mellom hvert slag.
+  drums(delta, a, b) {
+    const { head, forward } = this.game;
+    this.beats = (this.beats ?? []).map((t) => ({ ...t, age: t.age + delta })).filter((t) => t.age < 1.4);
+    for (const [k, h] of [a, b].entries()) {
+      const far = h ? hypot(h.x - head.x - 0.1 * forward.x, h.y - head.y + 0.46, h.z - head.z - 0.1 * forward.z) : 9;
+      if (far > 0.54) (this.out ??= [])[k] = true;
+      else if (far < 0.42 && this.out?.[k]) { this.out[k] = false; this.beats.push({ k, age: 0 }); }
+    }
+    return this.pace < 1.2 && this.beats.length > 2 && this.beats.some((t) => t.k) && this.beats.some((t) => !t.k);
   }
 
   update(delta, party = false) {
@@ -111,7 +124,7 @@ export class Antics {
         [p.speed, p.rate] = p.usual.map((v) => v * hurry);
         continue;
       }
-      if (p.gap > REACH) continue;
+      if (p.gap > REACH || p.busy) continue; // busy: den er med på noe med deg, se bli-med.js
       if (p.copies && p.gap < 5.5) {
         p.turn += atan2(sin(atan2(head.x - p.x, head.z - p.z) - p.turn), cos(atan2(head.x - p.x, head.z - p.z) - p.turn)) * min(1, delta * 6);
         if (does) { p.last = does; p.keeps = 0.8; } else p.keeps = (p.keeps ?? 0) - delta;

@@ -6,7 +6,9 @@ import { same, sign } from '../bevis.js';
 import { LASTS, WAITING, memory } from './forelder.js';
 
 export const SHUT = ['GB'];         // land den åpne lobbyen er stengt i
-const SEATS = 4;                    // den samme som i rom.js
+const [ROOMY, TEAM] = [8, 4];       // så mange på et åpent sted, og på det meste i et lag
+const FEWER = { jungel: 6 };         // jungelen er tyngre å tegne enn lobbyen
+export const seatsOf = (env, place) => (env.PROVE && Number(env.PLASSER)) || (FEWER[place] ?? ROOMY);
 const DAY = 864e5;
 const REPORTERS = 3;                // så mange ulike spillere må melde fra på ett døgn før en er stengt ute i et døgn
 const GROWN = 10 * 60e3;            // et nummer må være så gammelt før meldinger fra det teller, så ingen lager tre nye for å stenge ut en annen
@@ -28,9 +30,9 @@ export function vote(mine, them, all, now, settled = SETTLED) {
 const LADDER = [DAY, 7 * DAY, Infinity]; // så lenge er man ute den første, andre og tredje gangen
 const FORGIVEN = 365 * DAY;         // så lenge huskes det at noen har vært ute
 const KEPT = 30 * DAY;              // og så lenge ligger lyden fra den som ble meldt
-// Rom koster mest, også når få er i dem. 6500 timer med rom i måneden er rundt 500 kroner (regnet 27.12.2026, se LESMEG.md).
+// Rom koster mest, også når få er i dem. 4600 timer med fulle rom i måneden er rundt 500 kroner (regnet 29.12.2026, se LESMEG.md).
 // Nærmer vi oss, blir det færre rom, og de siste må vente litt. Praten går som før.
-const HOURS = 6500;
+const HOURS = 4600;
 const ROOMS = [[0.8, 400], [1, 12], [Infinity, 4]]; // hvor mye av timene som er brukt, og så mange rom kan det da være på likt
 export const PLACES = ['lobby', 'sandbox', 'jungel']; // de åpne stedene. Et rom er på ett av dem hele tiden
 const STALE = 6 * 36e5;             // et rom ingen har kommet til eller gått fra på så lenge, regnes som borte
@@ -124,10 +126,10 @@ export class Fordeler extends DurableObject {
     for (const [name, m] of Object.entries(this.moved)) if (now - m.at > TICKET) delete this.moved[name];
     const shun = (code) => code === not || code === this.moved[who]?.code;
     const held = (code) => Object.entries(this.teams).reduce((sum, [name, t]) => sum + (name !== team && t.code === code && now - t.at < HOLD ? t.left : 0), 0);
-    const room = (code) => SEATS - (this.rooms[code]?.n ?? 0) - held(code);
+    const room = (code) => seatsOf(this.env, place) - (this.rooms[code]?.n ?? 0) - held(code);
     const mine = this.teams[team]?.place === place ? this.teams[team] : null;
     let code = mine && !shun(mine.code) && room(mine.code) > 0 ? mine.code : null;
-    const need = Math.min(SEATS, Math.max(1, mine ? mine.left : size));
+    const need = Math.min(TEAM, Math.max(1, mine ? mine.left : size));
     code ??= Object.keys(this.rooms).filter((c) => !shun(c) && (this.rooms[c].place ?? PLACES[0]) === place && room(c) >= need).sort((a, b) => this.rooms[b].n - this.rooms[a].n)[0];
     if (!code && Object.keys(this.rooms).length >= this.most) return { wait: true };
     code ??= crypto.randomUUID().slice(0, 13);

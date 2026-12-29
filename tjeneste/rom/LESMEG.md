@@ -24,7 +24,7 @@ Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sag
   - Stenge med en gang: `npx wrangler@latest secret delete AAPEN`. Alle som er inne, kobles fra, og ingen kommer inn igjen. Det trengs ingen ny utgave av spillet.
 - Spillet: `FOR_ALL` i `verden/rom.js` må være sant før knappen vises for alle.
 - Stengt i landene i `SHUT` i `aapent.js`, nå Storbritannia. Landet kommer fra Cloudflare og lagres ikke.
-- Hvert rom er på ett sted. Fordeleren setter deg i rommet på det stedet med flest folk, så lenge hele laget får plass. Det er fire i hvert rom, og et nytt åpnes når det trengs.
+- Hvert rom er på ett sted. Fordeleren setter deg i rommet på det stedet med flest folk, så lenge hele laget får plass. Det er plass til åtte i hvert rom i lobbyen og Sandbox og seks i jungelen (`seatsOf` i `aapent.js`), og et nytt åpnes når det trengs. Et lag er høyst fire. Spillet må være ute med åtte farger (`NAMES` i `verden/rom.js`) før tjenesten legges ut med så mange plasser.
 - Drar du et annet sted, er du ute av det åpne rommet og tilbake i rommet til laget ditt. Fremmede blir ikke med inn i de andre modusene.
 - I lobbyen går bare plasseringen, utseendet, evnen til et monster, tre apelyder og praten mellom fremmede. Leker, hatter og møbler flyttes bare hos deg selv.
 - I Sandbox deler alle i rommet lekene, monstrene og apene. Bonks er alltid av. Banen er tilfeldig og lik for alle i rommet.
@@ -65,7 +65,7 @@ Koden er i `forelder.js` her og i `verden/forelder.js`. **Av så lenge en av de 
 
 ### Taket på kostnaden
 
-Rommene koster mest, også når det er få i dem. Fordeleren teller timene de er åpne. 6500 timer i måneden er rundt 500 kroner med fire som rører seg og snakker (regnet ut 27.12.2026 fra prisene under, ikke målt). Når 80 prosent er brukt, er det høyst 12 åpne rom på likt, og over taket høyst 4. Da står det WAITING FOR A PLACE på tavla, og spillet prøver igjen hvert tolvte sekund. Praten slås ikke av. Taket er altså mykt: fire rom døgnet rundt er rundt 2900 timer i måneden, så det kan i verste fall gå over. Rommene med kode er ikke med i tellingen.
+Rommene koster mest, også når det er få i dem. Fordeleren teller timene de er åpne. 4600 timer i måneden er rundt 500 kroner med åtte som rører seg og snakker (regnet ut 29.12.2026 fra prisene under, ikke målt). Når 80 prosent er brukt, er det høyst 12 åpne rom på likt, og over taket høyst 4. Da står det WAITING FOR A PLACE på tavla, og spillet prøver igjen hvert tolvte sekund. Praten slås ikke av. Taket er altså mykt: fire rom døgnet rundt er rundt 2900 timer i måneden, så det kan i verste fall gå over. Rommene med kode er ikke med i tellingen.
 
 ### Hva som lagres
 - Har en forelder sagt ja: merket til brillene, tidspunktet, og nøkkelen i lenken som tar det tilbake. Ikke e-post eller navn. Det slettes når det tas tilbake, og ellers etter 12 måneder. Da må forelderen svare på nytt. Personvernsiden lover det.

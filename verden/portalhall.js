@@ -255,7 +255,7 @@ export class Gates {
   drawTeam({ key, css }, w, h, fresh) {
     const { pen } = this;
     const names = this.friends(key);
-    const said = names.length ? `${names.join(' AND ').toUpperCase()} ${names.length > 1 ? 'ARE' : 'IS'} IN HERE` : fresh ? 'NEW! TRY IT' : roomsOpen() ? 'WITH FRIENDS, UP TO 4' : null;
+    const said = names.length ? `${names.join(' AND ').toUpperCase()} ${names.length > 1 ? 'ARE' : 'IS'} IN HERE` : fresh ? 'NEW! TRY IT' : roomsOpen() ? 'PLAY WITH FRIENDS' : null;
     if (names.length) style.button(pen, said, 14, h - 66, w - 28, 52, { tone: css, mark: false });
     else if (said) style.chip(pen, said, w / 2, h - 36, 27, fresh ? style.SUN : style.ICE, { room: w - 40 });
   }

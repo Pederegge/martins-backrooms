@@ -236,7 +236,7 @@ function rocks(bane, shapes) {
   const out = [];
   for (let i = 0; i < 90; i++) {
     const [x, y] = [2 + 28 * roll(i + 0.1), 2 + 28 * roll(i + 0.7)];
-    if (!bane.floorAt(Math.floor(x), Math.floor(y)) || cells.some((t) => Math.hypot(t.x + 0.5 - x, t.y + 0.5 - y) < 2.4)) continue;
+    if (!bane.floorAt(Math.floor(x), Math.floor(y)) || cells.some((t) => Math.hypot(t.x + 0.5 - x, t.y + 0.5 - y) < 2.4) || (bane.sleeper && Math.hypot(bane.sleeper.x + 0.5 - x, bane.sleeper.y + 0.5 - y) < 6)) continue;
     const size = 0.35 + 2.1 * roll(i + 0.4) ** 3;
     out.push(shapes[`stein${i % 4}`].clone().scale(size * 1.15, size * 0.85, size).rotateY(roll(i) * 6).translate(x * CELL, size * 0.15 - bed(x * CELL, y * CELL), y * CELL));
   }

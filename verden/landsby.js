@@ -392,7 +392,7 @@ export function water(uTime, { x, y, z, r } = { ...POND, y: y0(POND.x, POND.z) +
 const face = (x, z, tx, tz) => atan2(tx - x, tz - z);
 const lives = (clip, kind, x, z, tx, tz, up = 0, more = {}) => ({ clip, kind, at: [x, y0(x, z) + up, z], face: face(x, z, tx, tz), ...more });
 const FOLK = [
-  lives('vink', 'orang', SHOP.x + 0.85, SHOP.z0 + 1.6, SHOP.x - 3, SHOP.z0 + 1.6, 0, { size: 1.12, greets: 7 }),
+  lives('vink', 'orang', SHOP.x + 0.85, SHOP.z0 + 1.6, SHOP.x - 3, SHOP.z0 + 1.6, 0, { size: 1.12, greets: 7, stays: true }),
   lives('rore', 'orang', POT.x + 0.35, POT.z + 0.95, POT.x, POT.z, 0, { size: 1.12, greets: 4 }),
   lives('dans', 'loeve', 23.4, 72.9, 29, 71, STAGE.high, { greets: 3 }),
   lives('fiske', 'loeve', POND.x - 2.7, POND.z + 0.6, POND.x, POND.z, 0, { greets: 4 }),
@@ -615,6 +615,7 @@ export class Village {
     const party = play.party > play.time;
     for (const [i, p] of throng.people.entries()) if (!p.legs) p.clip = party && i !== 3 ? ['dans', 'klapp', 'hopp'][i % 3] : FOLK[i].clip;
     throng.update(delta, game.head, game.forward);
+    throng.ran = true;
     (this.antics ??= new Antics(game, throng)).update(delta);
   }
 

@@ -24,6 +24,8 @@ const NEAR = 2;                // så nær må du stå for å velge
 // size er avstanden mellom bildene, og low er underkanten av tavla. Øynene dine er 75 cm over gulvet.
 const SIDES = {
   good: { title: 'GOOD GUYS', columns: 4, size: 0.32, low: 0.3, on: board.LEAF, dim: '#4f9c78', wood: '#d9975a', lamp: '#ffd9a0' },
+  // I garderoben er det bare vennene. Din egen ape bytter du i butikken, se butikkrom.js.
+  pals: { title: 'FRIENDS', columns: 3, size: 0.42, low: 0.42, on: board.LEAF, dim: '#4f9c78', wood: '#d9975a', lamp: '#ffd9a0', foot: 'YOUR OWN APE IS IN THE SHOP' },
   bad: { title: 'BAD GUYS', columns: 7, size: 0.265, low: 0.24, on: board.RED, dim: '#b05a45', wood: '#8f4a40', lamp: '#ff6a4a' },
 };
 
@@ -80,7 +82,7 @@ export class FigureWall {
   // framed er om rammen skal lages her. Garderoben lager alle rammene sine i ett.
   constructor(game, parent, side, { free = false, framed = true } = {}) {
     const style = SIDES[side];
-    Object.assign(this, { game, side, free, style, root: parent, list: [...FIGURES.filter((f) => f.side === side), ...(free && side === 'good' ? [SWITCH] : [])], at: new THREE.Vector3(), stale: true });
+    Object.assign(this, { game, side, free, style, root: parent, list: [...FIGURES.filter((f) => (side === 'pals' ? f.pal : f.side === side)), ...(free && side === 'good' ? [SWITCH] : [])], at: new THREE.Vector3(), stale: true });
     const { columns, size, low, wood, lamp } = style;
     this.rows = Math.ceil(this.list.length / columns);
     this.wide = columns * size + 2 * EDGE;
@@ -124,7 +126,7 @@ export class FigureWall {
     if (this.stale) this.draw();
   }
 
-  press({ id, name, side }) {
+  press({ id, name, side, pal }) {
     const { game } = this;
     if (side === 'switch') {
       setStaff(!staff());
@@ -140,8 +142,8 @@ export class FigureWall {
       return;
     }
     game.sound.once('knapp');
-    // Trykker du på monsteret du er, blir du deg selv igjen.
-    const off = side === 'bad' && chosen() === id;
+    // Trykker du på monsteret eller vennen du er, blir du deg selv igjen.
+    const off = (side === 'bad' || pal) && chosen() === id;
     choose(game, off ? homeApe() : id);
     if (off || side === 'good') game.sound.once('sjimp-glad');
     const power = side === 'bad' && !off && giftOf(id);
@@ -150,13 +152,14 @@ export class FigureWall {
 
   draw() {
     this.stale = false;
-    const { pen, map, style: { title, size, on, dim } } = this;
+    const { pen, map, style: { title, size, on, dim, foot } } = this;
     const { width: w, height: h } = map.image;
     const me = chosen();
     board.backdrop(pen, w, h, on);
     board.headline(pen, title, EDGE * DOTS, HEAD * DOTS * 0.52, 48, on, { align: 'left' });
     board.write(pen, `${this.list.filter((f) => f !== SWITCH && this.open(f.id)).length}/${this.list.filter((f) => f !== SWITCH).length}`, w - EDGE * DOTS, HEAD * DOTS * 0.52, 36, board.PALE, { align: 'right' });
     const tile = (size - 0.02) * DOTS;
+    const strip = Math.max(30, 94 * size); // navnet under bildet
     this.list.forEach(({ id, name, side }, i) => {
       const [x, y] = this.placeOf(i).map((v) => v * DOTS);
       const [left, top] = [x - tile / 2, y - tile / 2];
@@ -170,12 +173,13 @@ export class FigureWall {
       const open = this.open(id);
       const mine = id === me;
       board.panel(pen, left, top, tile, tile, { tone: on, lit: mine, edge: mine ? 5 : 2, round: 14 });
-      const face = tile - 30;
+      const face = tile - strip;
       board.portrait(pen, id, x - face / 2, top + 6, face, open ? on : dim, { lit: mine });
-      board.write(pen, open ? name : '???', x, top + tile - 12, 18, open ? board.PALE : board.SOFT, { align: 'center', room: tile - 12 });
+      board.write(pen, open ? name : '???', x, top + tile - strip * 0.4, strip * 0.6, open ? board.PALE : board.SOFT, { align: 'center', room: tile - 12 });
     });
     const here = this.list.find((f) => f.id === me);
     if (here) board.write(pen, [here.name, giftOf(me)].filter(Boolean).join('  '), w / 2, h - FOOT * DOTS * 0.48, 30, on, { align: 'center', weight: 900 });
+    else if (foot) board.write(pen, foot, w / 2, h - FOOT * DOTS * 0.48, 26, board.PALE, { align: 'center' });
     map.needsUpdate = true;
   }
 
@@ -294,7 +298,7 @@ export class Wardrobe {
       return g;
     };
     const [left, right] = free ? [spot(-side, along, Math.PI / 2), spot(side, along, -Math.PI / 2)] : [spot(-ASIDE, 0, 0), spot(ASIDE, 0, 0)];
-    this.walls = [new FigureWall(game, left, 'good', { free, framed: false }), new FigureWall(game, right, 'bad', { free, framed: false })];
+    this.walls = [new FigureWall(game, left, free ? 'good' : 'pals', { free, framed: false }), new FigureWall(game, right, 'bad', { free, framed: false })];
     const parts = this.walls.map(({ border, root }) => {
       root.updateMatrix();
       for (const g of [...border.frame, ...border.lamps]) g.applyMatrix4(root.matrix);
