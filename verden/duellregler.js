@@ -12,10 +12,12 @@ const LOUD = ['nøtt', 'granat', 'rakett', 'stor', 'pil', 'mine'];
 export const strike = (law, how, headset, flat) => ((headset && law.headset[how]) || law.harm[how]) * (headset && flat ? law.headset.flat : 1);
 export const NEAR = ['dask', 'sverd', 'hammer', 'skjold', 'rør'];
 
+const HUMAN = /^(you|p\d+)$/; // et menneske, og ikke en av apene som styres av spillet
+
 export class Match {
   // spots er tingene man kan plukke opp: { kind, x, z }. law er tallene som gjelder.
   constructor({ spots, on, law = D, random = Math.random }) {
-    Object.assign(this, { on, law, random, players: new Map(), state: 'klar', time: law.time, wait: 0, clock: 0, gold: null, lives: 0, fell: 0 });
+    Object.assign(this, { on, law, random, players: new Map(), state: 'klar', time: law.time, wait: 0, clock: 0, gold: null, lives: 0, fell: 0, teams: 0, bombs: false, bomb: null, tally: [0, 0, 0], keen: [] });
     this.spots = spots.map((s, id) => ({ ...s, id, away: 0, big: s.kind === law.big?.kind }));
     this.lay();
   }
@@ -25,13 +27,81 @@ export class Match {
   join(id, name = id) {
     const p = { id, name, ...NOBODY, nemesis: null, by: {} };
     this.players.set(id, p);
+    p.side = this.teams ? this.seat(p) : 0;
     this.ready(p);
+    this.even();
     return p;
   }
 
+  // --- Lagene ---
+
+  // teams er hvor mange det skal være på hvert lag, og 0 er alle mot alle. side er 1 eller 2.
+  members(side, only = () => true) { return [...this.players.values()].filter((p) => p.side === side && only(p)); }
+
+  mates(a, b) { return Boolean(this.teams) && a !== b && this.get(a)?.side > 0 && this.get(a)?.side === this.get(b)?.side; }
+
+  // Så mange mennesker er det plass til på et lag.
+  get room() { return Math.max(this.teams, Math.ceil([...this.players.keys()].filter((id) => HUMAN.test(id)).length / 2)); }
+
+  // Mennesker havner på samme lag så lenge det er plass. Apene fyller opp det laget som mangler noen.
+  seat(p) {
+    const count = (side, only) => this.members(side, (o) => o !== p && (!only || HUMAN.test(o.id))).length;
+    if (!HUMAN.test(p.id)) return count(1) > count(2) ? 2 : 1;
+    const first = count(2, true) > count(1, true) ? 2 : 1;
+    return count(first, true) < this.room ? first : 3 - first;
+  }
+
+  // Gjør lagene like store ved å flytte aper. Midt i en runde flyttes ingen. keen er vennene dine fra historien, og de er helst på laget ditt.
+  even() {
+    if (!this.teams || ['teller', 'runde'].includes(this.state)) return;
+    const apes = (side) => this.members(side, (p) => !HUMAN.test(p.id));
+    for (let i = 0; i < 24; i++) {
+      const big = this.members(1).length > this.members(2).length ? 1 : 2;
+      if (this.members(big).length - this.members(3 - big).length < 2) break;
+      const [p] = apes(big).sort((a, b) => this.keen.includes(a.id) - this.keen.includes(b.id));
+      if (!p) break;
+      p.side = 3 - big;
+    }
+    const mine = this.get('you')?.side;
+    if (!mine) return;
+    for (const p of apes(3 - mine)) {
+      const other = this.keen.includes(p.id) && apes(mine).find((o) => !this.keen.includes(o.id));
+      if (other) [p.side, other.side] = [other.side, p.side];
+    }
+  }
+
+  // Bytter lag før runden. Svarer nei når det andre laget er fullt av mennesker.
+  swap(id, side) {
+    const p = this.get(id);
+    if (!this.teams || !p || p.side === side || ![1, 2].includes(side) || ['teller', 'runde'].includes(this.state) || this.members(side, (o) => HUMAN.test(o.id)).length >= this.room) return false;
+    p.side = side;
+    this.even();
+    return true;
+  }
+
+  // Så mange liv laget har igjen til sammen.
+  lasts(side) { return this.members(side).reduce((n, p) => n + this.left(p), 0); }
+
+  // Laget som ligger foran, eller 0 når det er likt.
+  get ahead() {
+    const [a, b] = this.lives && this.lasts(1) !== this.lasts(2) ? [this.lasts(1), this.lasts(2)] : [this.tally[1], this.tally[2]];
+    return a === b ? 0 : a > b ? 1 : 2;
+  }
+
+  // Det det er om å gjøre å komme til. Lag samler poeng fortere, så da er det flere som skal til.
+  get goal() {
+    if (this.lives) return null;
+    if (this.teams && this.bombs) return this.law.bomb.goal;
+    return this.law.goal ? this.law.goal + 3 * this.teams : null;
+  }
+
+  get points() { return this.teams ? Math.max(this.tally[1], this.tally[2]) : 0; }
+
   drop(id) {
     if (this.gold?.owner === id) this.loseGold(null);
+    if (this.bomb?.owner === id) this.loseBomb();
     this.players.delete(id);
+    this.even();
   }
 
   // Slik alle begynner, hver gang de kommer inn på banen.
@@ -60,7 +130,8 @@ export class Match {
   // --- Runden ---
 
   start() {
-    Object.assign(this, { state: 'teller', wait: 3.2, said: 4, time: this.law.time, clock: 0, gold: null, first: false, won: false, fell: 0, next: this.law.gold?.first });
+    this.even();
+    Object.assign(this, { state: 'teller', wait: 3.2, said: 4, time: this.law.time, clock: 0, gold: null, first: false, won: false, fell: 0, next: this.law.gold?.first, tally: [0, 0, 0], bomb: null, fuse: this.law.bomb.first });
     for (const p of this.players.values()) { Object.assign(p, NOBODY, { nemesis: null, by: {} }); this.ready(p); }
     this.lay();
   }
@@ -118,7 +189,7 @@ export class Match {
       if (s.away <= 0) this.on('ligger', { spot: s });
     }
     this.refill();
-    if (this.law.gold) this.golden(delta);
+    if (this.bombs) this.bombing(delta); else if (this.law.gold) this.golden(delta); // to ting å løpe etter blir for mye
     if (this.fell) this.settle();
     if (this.time <= 0 || this.won) this.finish();
   }
@@ -126,13 +197,14 @@ export class Match {
   // Med liv er det slutt når bare én er igjen, eller når alle menneskene er ute. Da slipper du å se på at apene gjør seg ferdige.
   settle() {
     const all = [...this.players.values()];
-    const people = all.filter((p) => /^(you|p\d)$/.test(p.id));
+    const people = all.filter((p) => HUMAN.test(p.id));
+    if (this.teams && [1, 2].some((side) => this.members(side).every((p) => p.out))) this.won = true;
     if (all.filter((p) => !p.out).length < 2 || (people.length && people.every((p) => p.out))) this.won = true;
   }
 
   finish() {
     this.state = 'slutt';
-    this.gold = null;
+    this.gold = this.bomb = null;
     this.on('slutt', { table: this.table, awards: this.awards() });
   }
 
@@ -141,7 +213,7 @@ export class Match {
   // by er den som gjorde det, og how hva det var, med navnene i this.law.harm. far er hvor langt unna den sto. Svarer ja når det gikk inn.
   hurt(id, by, how, { far = 0, much = this.law.harm[how] } = {}) {
     const p = this.get(id);
-    if (this.state !== 'runde' || !p || p.down > 0 || p.safe > 0) return false;
+    if (this.state !== 'runde' || !p || p.down > 0 || p.safe > 0 || this.mates(id, by)) return false; // laget ditt kan du ikke skade
     const from = this.get(by);
     const self = id === by;
     if (self) much *= this.law.self;
@@ -181,6 +253,7 @@ export class Match {
       from.quick = this.clock - from.last < this.law.quick ? from.quick + 1 : 1;
       from.last = this.clock;
       from.score += golden ? this.law.gold.prize : 1;
+      if (this.teams && !this.bombs) this.tally[from.side] += golden ? this.law.gold.prize : 1;
       if (this.isGold(from.id)) from.gold++;
       p.by[from.id] = (p.by[from.id] ?? 0) + 1;
       if (golden) said.push('gull');
@@ -191,8 +264,9 @@ export class Match {
       p.nemesis = from.id;
     }
     if (golden) this.loseGold(from);
+    if (this.bomb?.owner === p.id) this.loseBomb();
     this.on('dunk', { who: p, by: self ? null : from, how, far, said, golden });
-    if (!self && !this.lives && from.score >= this.law.goal) this.won = true; // runden slutter i neste bilde, så ingen kule er midt i noe
+    if (!self && !this.lives && (this.teams ? !this.bombs && this.goal && this.tally[from.side] >= this.goal : from.score >= this.law.goal)) this.won = true; // runden slutter i neste bilde, så ingen kule er midt i noe
   }
 
   // --- Det man plukker opp ---
@@ -282,6 +356,45 @@ export class Match {
   loseGold() {
     this.gold = { owner: null, at: this.gold.owner, left: this.law.gold.lies };
     this.on('gulltapt', { gold: this.gold });
+  }
+
+  // --- Bomben ---
+
+  // Én bombe kommer midt på banen. Bær den til leiren til de andre, så smeller den og laget ditt får et poeng.
+  bombing(delta) {
+    const { bomb } = this;
+    if (!bomb) {
+      this.fuse -= delta;
+      if (this.fuse <= 0) { this.bomb = { owner: null, at: null, spot: null, left: Infinity }; this.on('bombe', { bomb: this.bomb }); }
+      return;
+    }
+    if (bomb.owner || (bomb.left -= delta) > 0) return;
+    this.bomb = { owner: null, at: null, spot: null, left: Infinity }; // ingen tok den der den falt, så den er tilbake på midten
+    this.on('bombe', { bomb: this.bomb });
+  }
+
+  takeBomb(id) {
+    if (!this.bomb || this.bomb.owner || !this.up(id) || this.state !== 'runde') return false;
+    Object.assign(this.bomb, { owner: id, left: Infinity });
+    this.on('bombetatt', { who: this.get(id), bomb: this.bomb });
+    return true;
+  }
+
+  loseBomb() {
+    this.bomb = { owner: null, at: this.bomb.owner, spot: null, left: this.law.bomb.lies };
+    this.on('bombemist', { bomb: this.bomb });
+  }
+
+  // Den som bærer bomben, er framme i leiren til de andre.
+  plant() {
+    const who = this.get(this.bomb?.owner);
+    if (!who || this.state !== 'runde') return;
+    this.bomb = null;
+    this.fuse = this.law.bomb.again;
+    who.score += this.law.bomb.prize;
+    this.tally[who.side]++;
+    this.on('bombesmell', { who });
+    if (this.goal && this.tally[who.side] >= this.goal) this.won = true;
   }
 
   // --- Prisene til slutt ---

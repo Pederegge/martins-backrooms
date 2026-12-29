@@ -6,13 +6,17 @@ const STORE = 'chimps.valg';
 
 const minutes = (s) => (s < 60 ? `${s} SEC` : s % 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s / 60} MIN`);
 const time = (usual, ...of) => ({ key: 'time', name: 'TIME', of, usual, say: minutes });
+// idle svarer med hvorfor valget ikke betyr noe akkurat nå, eller ingenting.
 // level er sant når vanskelighetsgraden også bestemmer hvor mange liv du begynner med.
 const lives = (usual, ...of) => ({ key: 'lives', name: 'LIVES', of, usual, level: true });
 const count = (key, name, usual, ...of) => ({ key, name, of, usual });
 
 export const OPTIONS = {
   gladiator: [lives(3, 1, 3, 5, 9)],
-  duell: [time(240, 120, 240, 480), { key: 'lives', name: 'LIVES', of: [0, 1, 3, 5, 9], usual: 0, say: (v) => (v ? String(v) : 'NO LIMIT') }, count('apes', 'OTHER APES', 3, 1, 2, 3)],
+  duell: [time(240, 120, 240, 480), { key: 'lives', name: 'LIVES', of: [0, 1, 3, 5, 9], usual: 0, say: (v) => (v ? String(v) : 'NO LIMIT') },
+    { key: 'teams', name: 'TEAMS', of: [0, 2, 3, 4], usual: 0, say: (v) => (v ? `${v} VS ${v}` : 'OFF') },
+    { key: 'play', name: 'TEAM GAME', of: ['bonks', 'bomb'], usual: 'bonks', say: (v) => ({ bonks: 'BONKS', bomb: 'BOMB' })[v], idle: () => (pick('duell', 'teams') ? '' : 'ONLY FOR TEAMS') },
+    { ...count('apes', 'OTHER APES', 3, 1, 2, 3), idle: () => (pick('duell', 'teams') ? 'APES FILL THE TEAMS' : '') }],
   // Lista går etter hvor mange bølger du klarer, så flere bølger er bare en lengre vei. Derfor er de aside.
   overlev: [lives(5, 3, 5, 8), { key: 'waves', aside: true, name: 'WAVES', of: [5, 10, 15, 0], usual: 5, say: (v) => (v ? String(v) : 'NO END') }],
   kokos: [{ key: 'play', aside: true, name: 'PLAY', of: ['cup', 'throw', 'range'], usual: 'cup', say: (v) => ({ throw: 'COCONUTS', cup: 'CHAMPIONSHIP', range: 'GUN RANGE' })[v] }, time(60, 30, 60, 120), count('apes', 'OTHER APES', 3, 1, 2, 3)],
@@ -21,6 +25,8 @@ export const OPTIONS = {
   uendelig: [time(100, 60, 100, 180), lives(3, 1, 3, 5, 9)],
   // Den første runden er lik uansett, og det er den som teller på topplista. Derfor er dette aside.
   bossjakt: [lives(5, 1, 3, 5, 9), { key: 'rounds', aside: true, name: 'ROUNDS', of: ['one', 'two', 'three', 'endless'], usual: 'one', say: (v) => ({ one: '1', two: '2', three: '3', endless: 'TILL WE DIE' })[v] }],
+  // Portalen til Boss rush og Gladiator: hvilken av dem du valgte sist, se plantegning.js. Den sier ingenting om reglene.
+  arena: [{ key: 'game', aside: true, name: 'GAME', of: ['gladiator', 'bossjakt'], usual: 'gladiator' }],
   sandbox: [
     { key: 'rules', name: 'RULES', of: ['play', 'bonks'], usual: 'play', say: (v) => ({ play: 'JUST PLAY', bonks: 'BONKS' })[v] }, count('apes', 'OTHER APES', 2, 0, 1, 2, 3),
     { key: 'monsters', name: 'MONSTERS', of: ['friendly', 'hungry', 'deadly'], usual: 'friendly', say: (v) => v.toUpperCase() },

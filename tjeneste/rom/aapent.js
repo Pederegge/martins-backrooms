@@ -4,7 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { nameOf } from '../../verden/satser.js';
 import { same, sign } from '../bevis.js';
 import { LASTS, WAITING, memory } from './forelder.js';
-import { LEFT, dayShare, weightOf } from './tak.js';
+import { LEFT, PER, dayShare, weightOf } from './tak.js';
 
 export const SHUT = ['GB'];         // land den åpne lobbyen er stengt i
 const TEAM = 4;                     // på det meste i et lag
@@ -38,6 +38,7 @@ const HOURS = 4600;
 const ROOMS = [[0.8, 400], [1, 12], [Infinity, 3]]; // hvor mye av timene som er brukt, og så mange rom kan det da være på likt
 export const ROUNDS = ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt']; // modusene man kan spille med noen man ikke kjenner
 export const PLACES = ['lobby', 'sandbox', 'jungel', ...ROUNDS]; // de åpne stedene. Et rom er på ett av dem hele tiden
+const AWAY_FOR = 90e3;              // går du fra lobbyen til en modus, eller ryker nettet, har du plassen din så lenge
 const STALE = 6 * 36e5;             // et rom ingen har kommet til eller gått fra på så lenge, regnes som borte
 
 // Er lobbyen åpen for denne? AAPEN er en hemmelighet på tjenesten: borte er stengt for alle, 'alle' er åpent, og ellers er det ordet de som prøver den, må ha.
@@ -116,26 +117,28 @@ export function cleanNews(d, deep = 0) {
   return Object.fromEntries(Object.entries(d).filter(([k]) => /^[\w-]{1,12}$/.test(k) && k !== '__proto__').slice(0, 60).map(([k, v]) => [k, cleanNews(v, deep + 1)]));
 }
 
-// Fordeleren er én for alle. Den vet hvor mange det er i hvert rom, og ikke hvem.
+// Fordeleren er én for alle. Den vet hvor mange det er i hvert rom, og merkene til brillene som er inne nå, men ikke hvem noen er.
 export class Fordeler extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.rooms = {};  // koden til rommet: { n, at, place }
     this.friends = {}; // rommene med kode: { n, at }. De telles, men stoppes aldri herfra. Vi har et merke for rommet, og ikke koden
-    this.day = null;  // { day, rooms, players }: timer i dag, til gratisutgaven
+    this.inside = {}; // merket til de som er inne på et åpent sted: { code, at, gone }. MANGE er hvor mange det kan være til sammen
+    this.day = null;  // { day, rooms, players, asks }: timer og forespørsler i dag, til gratisutgaven
     this.teams = {};  // laget: { code, left, at }
     this.moved = {};  // den som ble flyttet: { code, at }. Den kommer ikke tilbake til det samme rommet med en gang
     this.used = null; // { month, hours, at }
     ctx.blockConcurrencyWhile(async () => Object.assign(this, await ctx.storage.get('stand')));
   }
 
-  save() { return this.ctx.storage.put('stand', { rooms: this.rooms, friends: this.friends, teams: this.teams, moved: this.moved, used: this.used, day: this.day }); }
+  save() { return this.ctx.storage.put('stand', { rooms: this.rooms, friends: this.friends, teams: this.teams, moved: this.moved, inside: this.inside, used: this.used, day: this.day }); }
 
   // Rommet med flest folk der det er plass til hele laget. Med own er rommet bare for laget, og ingen andre settes inn der.
   // Svarer { code }, { out } når spilleren er stengt ute, eller { wait } når det ikke er flere rom.
   async place({ who, team = null, size = 1, not = null, place = PLACES[0], own = false }, now = Date.now()) {
     if ((await this.ctx.storage.get(`dom:${who}`))?.until > now) return { out: true };
-    this.tick(now);
+    this.tick(now, 2); // hit, og inn i rommet
+    for (const [name, p] of Object.entries(this.inside)) if (now - (p.gone ?? p.at) > (p.gone ? AWAY_FOR : STALE)) delete this.inside[name];
     for (const list of [this.rooms, this.friends]) for (const [code, r] of Object.entries(list)) if (now - r.at > STALE) delete list[code];
     if (this.env.PLAN === 'gratis' && dayShare(this.day) + (this.env.PROVE ? Number(this.env.BRUKT ?? 0) : 0) >= LEFT) return { wait: true };
     for (const [name, t] of Object.entries(this.teams)) if (now - t.at > TICKET) delete this.teams[name];
@@ -145,22 +148,33 @@ export class Fordeler extends DurableObject {
     const room = (code) => seatsOf(this.env, place) - (this.rooms[code]?.n ?? 0) - held(code);
     const mine = this.teams[team]?.place === place && Boolean(this.teams[team].own) === own ? this.teams[team] : null;
     let code = mine && !shun(mine.code) && room(mine.code) > 0 ? mine.code : null;
+    // Er det fullt til sammen, må nye vente. Den som var inne nettopp, og resten av et lag, slipper alltid inn, så ingen blir skilt fra laget sitt.
+    if (!mine && !this.inside[who] && this.crowd(now) >= (Number(this.env.MANGE) || Infinity)) { await this.save(); return { wait: true }; }
     const need = Math.min(TEAM, Math.max(1, mine ? mine.left : size));
     if (!own) code ??= Object.keys(this.rooms).filter((c) => !shun(c) && !this.rooms[c].own && (this.rooms[c].place ?? PLACES[0]) === place && room(c) >= need).sort((a, b) => this.rooms[b].n - this.rooms[a].n)[0];
     if (!code && Object.keys(this.rooms).length >= this.most) return { wait: true };
     code ??= crypto.randomUUID().slice(0, 13);
     this.rooms[code] = { n: (this.rooms[code]?.n ?? 0) + 1, at: now, place, ...(own && { own }) };
+    this.inside[who] = { code, at: now };
     if (team) this.teams[team] = { code, place, ...(own && { own }), left: Math.max(0, (mine?.code === code ? mine.left : need) - 1), at: mine?.at ?? now };
     await this.save();
+    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + DAY); // merkene til dem som var inne, ryddes bort da
     return { code };
   }
 
+  // Hvor mange som er på de åpne stedene, med dem som er på vei inn med laget sitt.
+  crowd(now) { return Object.values(this.rooms).reduce((sum, r) => sum + r.n, 0) + Object.values(this.teams).reduce((sum, t) => sum + (now - t.at < HOLD ? t.left : 0), 0); }
+
+  // Hva som er brukt i dag, til den voksne som følger med.
+  use() { this.tick(Date.now()); const [rooms, friends] = [this.rooms, this.friends].map((list) => Object.values(list).reduce((sum, r) => sum + r.n, 0)); return { ...this.day, brukt: dayShare(this.day), inne: rooms, venner: friends, plass: Number(this.env.MANGE) || null }; }
+
   // Teller timene alle rommene har stått åpne denne måneden og i dag, etter hvor mange som er i dem.
-  tick(now) {
+  tick(now, asks = 1) {
     const month = new Date(now).toISOString().slice(0, 7);
     if (this.used?.month !== month) this.used = { month, hours: 0, at: now };
     const day = new Date(now).toISOString().slice(0, 10);
-    if (this.day?.day !== day) this.day = { day, rooms: 0, players: 0 };
+    if (this.day?.day !== day) this.day = { day, rooms: 0, players: 0, asks: 0 };
+    this.day.asks = (this.day.asks ?? 0) + asks;
     const all = [...Object.values(this.rooms), ...Object.values(this.friends)];
     const hours = Math.max(0, now - this.used.at) / 36e5;
     this.used.hours += all.reduce((sum, r) => sum + weightOf(r.n ?? 1), 0) * hours;
@@ -173,8 +187,8 @@ export class Fordeler extends DurableObject {
   tally() { return Object.values(this.friends).map((r) => r.n); }
 
   // Et rom med kode sier hvor mange det er der nå.
-  async friendly(id, n) {
-    this.tick(Date.now());
+  async friendly(id, n, got = 0) {
+    this.tick(Date.now(), 2 + got / PER);
     if (n > 0) this.friends[id] = { n, at: Date.now() }; else delete this.friends[id];
     await this.save();
   }
@@ -189,8 +203,10 @@ export class Fordeler extends DurableObject {
   }
 
   // Rommet sier hvor mange det er der nå.
-  async count(code, n) {
-    this.tick(Date.now());
+  async count(code, n, got = 0, gone = null) {
+    const now = Date.now();
+    this.tick(now, 1 + got / PER);
+    if (this.inside[gone]?.code === code) this.inside[gone].gone = now;
     if (n > 0) this.rooms[code] = { place: PLACES[0], ...this.rooms[code], n, at: Date.now() }; else delete this.rooms[code];
     await this.save();
   }
@@ -234,6 +250,7 @@ export class Fordeler extends DurableObject {
     const now = Date.now();
     let more = false;
     for (const [who, m] of Object.entries(this.moved)) if (now - m.at > TICKET) delete this.moved[who]; else more = true;
+    for (const [who, p] of Object.entries(this.inside)) if (now - (p.gone ?? p.at) > (p.gone ? AWAY_FOR : STALE)) delete this.inside[who]; else more = true;
     await this.save();
     for (const [prefix, over] of [['meldt:', (at) => now - at >= DAY], ['dom:', ({ at, until }) => until !== Infinity && now - at > FORGIVEN], ['lyd:', ({ at }) => now - at >= KEPT], ['spurt:', ({ at }) => now - at >= WAITING], ['ja:', ({ at }) => now - at >= LASTS], ['av:', ({ at }) => now - at >= LASTS]]) {
       for (const [key, value] of await storage.list({ prefix })) if (over(value)) await storage.delete(key); else more = true;

@@ -1,6 +1,6 @@
 // Siden man åpner i brillene. Henter rom fra Macen og starter spillet.
 import { Bane, holdAll, example, fromCode, loadMap, martinsKart } from './bane.js';
-import { anyLocked, hintOf, isOpen, letGuestIn } from './laaser.js';
+import { anyLocked, hintOf, isOpen, letGuestIn, unreleased } from './laaser.js';
 import { MODES, noteOf } from './moduser.js';
 import { careFirst } from './helsevarsel.js';
 import { fetchStart } from './forut.js';
@@ -350,7 +350,7 @@ async function fetchModes() {
   $('modes').replaceChildren(...MODES.filter(({ key }) => modes[key]).map((mode) => {
     const button = document.createElement('button');
     const open = isOpen(mode.key);
-    const note = open ? noteOf(mode) : `Locked. ${hintOf(mode.key)}.`;
+    const note = open ? noteOf(mode) : unreleased(mode.key) ? hintOf(mode.key) : `Locked. ${hintOf(mode.key)}.`;
     button.textContent = mode.name;
     button.classList.toggle('locked', !open);
     if (note) {

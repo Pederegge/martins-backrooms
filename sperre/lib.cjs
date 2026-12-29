@@ -30,6 +30,8 @@ async function open({ map, over, save, fresh, health, mode, seed = 1, vr, w = 96
   const errors = [];
   page.on('pageerror', (e) => { errors.push(e.message + ' ' + (e.stack || '').split('\n').slice(1, 4).join(' ')); if (!quiet) console.log('FEIL', errors.at(-1)); });
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/Service Worker|GPU stall|GL Driver|swiftshader|willReadFrequently/i.test(m.text())) { errors.push(m.text().slice(0, 600)); if (!quiet) console.log('KONSOLL', errors.at(-1)); } });
+  // Prøvene skal aldri inn i de ekte rommene, der det kan være folk. De får samme svar som når tjenesten er stengt.
+  await page.routeWebSocket(/^wss:\/\/ape-rom\./, (ws) => { ws.close({ code: 4009, reason: 'stengt' }); });
   await page.addInitScript(fs.readFileSync(path.join(__dirname, 'inni.js'), 'utf8'));
   if (vr) await page.addInitScript(fs.readFileSync(path.join(__dirname, 'node_modules/iwer/build/iwer.min.js'), 'utf8') + ';\n' + fs.readFileSync(path.join(__dirname, 'briller.js'), 'utf8'));
   const stored = save ?? (map ? trip(map, over) : null);
