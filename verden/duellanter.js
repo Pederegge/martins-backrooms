@@ -8,7 +8,7 @@ import { Bot, PLAYERS, Squad, between, gap, nameTag } from './medspillere.js';
 import { Furniture } from './moebler.js';
 import { litMaterial } from '../monstre/figur.js';
 import { paint } from '../monstre/smie.js';
-import { crafted, hammerCraft, launcherCraft, pistolCraft, swordCraft } from '../monstre/vaapenformer.js';
+import { crafted, hammerCraft, launcherCraft, pipeCraft, pistolCraft, swordCraft } from '../monstre/vaapenformer.js';
 import { chosenApe } from '../monstre/valgt.js';
 import { stars } from './duellting.js';
 import { pick } from './smaatt.js';
@@ -63,7 +63,7 @@ export const tinted = (g) => {
 };
 
 // Sverdet og hammeren ser ut som dem du finner, men er litt mindre i de små hendene. Skaftet er i origo, og de peker langs minus z.
-export const blade = (kind, big) => (kind === 'sword' ? crafted(swordCraft, { far: true }).geometry().translate(0, 0.08, 0) : crafted(hammerCraft, { far: true }).geometry()).scale(big, big, big).rotateX(-Math.PI / 2);
+export const blade = (kind, big) => (kind === 'sword' ? crafted(swordCraft, { far: true }).geometry().translate(0, 0.08, 0) : crafted(kind === 'pipe' ? pipeCraft : hammerCraft, { far: true }).geometry()).scale(big, big, big).rotateX(-Math.PI / 2);
 // Buen og skjoldet lar de ligge til deg.
 const TOLD = ['shoot', 'lob', 'smack', 'dodge']; // det venner over nett også skal se
 const LEAVES = ['bow', 'shield', 'gatling'];
@@ -74,7 +74,8 @@ class Duellist extends Bot {
     this.tone = COLOURS[this.name] ?? '#ff4a30';
     this.gun = this.hold(pistol(this.tone));
     this.tubes = this.hold(launcher());
-    this.blades = { sword: this.hold(blade('sword', 0.9)), hammer: this.hold(blade('hammer', 0.72)) };
+    this.blades = { sword: this.hold(blade('sword', 0.9)), hammer: this.hold(blade('hammer', 0.72)), pipe: this.hold(blade('pipe', 0.85)) };
+    this.shoved = V(0, 0, 0); // farten den fikk av jernrøret
     this.dizzy = stars();
     this.dizzy.visible = false;
     this.squad.group.add(this.dizzy);
@@ -116,6 +117,7 @@ class Duellist extends Bot {
   get chest() { return V(this.x, this.chimp.ground + 0.5 * this.size, this.z); }
 
   update(delta, eye, wish) {
+    this.slides(delta);
     super.update(delta, eye, wish);
     const { chimp, squad } = this;
     const golden = squad.match.isGold(this.name);
@@ -223,7 +225,7 @@ class Duellist extends Bot {
   }
 
   // Det beste den har til å slå med, eller null når det bare er hånden.
-  get weapon() { const p = this.squad.match.get(this.name); return p?.hammer ? 'hammer' : p?.sword ? 'sword' : null; }
+  get weapon() { const p = this.squad.match.get(this.name); return p?.hammer ? 'hammer' : p?.sword ? 'sword' : p?.pipe ? 'pipe' : null; }
 
   // Hopper til siden.
   dodge(delta, act) {
@@ -246,6 +248,14 @@ class Duellist extends Bot {
     if (t === 1 && !act.landed) { act.landed = true; this.sound?.from('stot', [this.x, this.chimp.ground + 0.2, this.z], { level: 0.8, rate: 1.3, reach: 5 }); }
     if (act.time > FALLS && !this.away) { this.away = true; this.squad.flash(this, 0.9); }
     return { hands: { L: this.at(0.42, 0.1, -0.2), R: this.at(-0.42, 0.1, -0.2) } };
+  }
+
+  // Et slag med jernrøret sender den bakover, til den stopper selv eller mot en vegg eller en kant.
+  slides(delta) {
+    const { shoved, squad, chimp } = this;
+    if (shoved.lengthSq() < 0.05) return;
+    for (const [dx, dz] of [[shoved.x * delta, 0], [0, shoved.z * delta]]) if (squad.free(this.x + dx, this.z + dz, this)) Object.assign(chimp, { x: this.x + dx, z: this.z + dz }); else if (dx) shoved.x = 0; else shoved.z = 0;
+    shoved.multiplyScalar(Math.exp(-delta * 4.5));
   }
 
   // Den fikk en og må samle seg et øyeblikk.
@@ -385,6 +395,13 @@ export class Duellists extends Squad {
     b.cry('sjimp-klynk2', 0.9);
     if (by && by !== b.name) b.shotBy = { id: by, at: this.clock };
     if (b.act?.name !== 'dodge' && Math.random() < 0.45) b.stop('flinch', 0.28, { from: V(from.x, b.chimp.ground + 0.6, from.z) });
+  }
+
+  // Den ble slått bakover med jernrøret.
+  shove(b, from) {
+    const { speed, lasts } = this.law.shove;
+    b.shoved.set(b.x - from.x, 0, b.z - from.z).normalize().multiplyScalar(speed);
+    b.stop('flinch', lasts, { from: V(from.x, b.chimp.ground + 0.6, from.z) });
   }
 
   update(delta) {
@@ -600,7 +617,7 @@ export class Duellists extends Squad {
   swing(b, foe, act) {
     this.game.sound.from('kast', b.chest.toArray(), { level: 0.8, rate: act.with === 'hammer' ? 0.7 : 1.3, reach: 5 });
     if (!this.range.net.leads || foe.down || foe.safe || gap(b, foe.at) > this.law.melee.reach + 0.15 || !this.clear(b, foe.at)) return;
-    this.range.whack(b, foe, act.with === 'hammer' ? 'hammer' : act.with === 'sword' ? 'sverd' : 'dask');
+    this.range.whack(b, foe, act.with === 'hammer' ? 'hammer' : act.with === 'sword' ? 'sverd' : act.with === 'pipe' ? 'rør' : 'dask');
   }
 
   // Hvem den går etter. Ingen får alle mot seg, og helst ikke du.
@@ -667,7 +684,7 @@ export class Duellists extends Squad {
     if (!b.goal) {
       const steps = this.ranges(b);
       const far = (s) => { const n = steps(s); return n >= 0 ? n : 40; };
-      const need = { ammo: p.rounds < 6 ? 16 : p.rounds < 20 ? 5 : -9, bananas: (this.law.health - p.health) * 6 - 4, nuts: b.habit.nuts ? 14 : 5, pines: b.habit.nuts ? 12 : 5, gas: b.habit.nuts ? 12 : 5, mines: 4, spears: 5, sword: 7, hammer: 8, bazooka: p.rockets ? -9 : this.law.big ? 16 : 9 };
+      const need = { ammo: p.rounds < 6 ? 16 : p.rounds < 20 ? 5 : -9, bananas: (this.law.health - p.health) * 6 - 4, nuts: b.habit.nuts ? 14 : 5, pines: b.habit.nuts ? 12 : 5, gas: b.habit.nuts ? 12 : 5, mines: 4, spears: 5, sword: 7, pipe: 6, hammer: 8, bazooka: p.rockets ? -9 : this.law.big ? 16 : 9 };
       const list = this.match.spots.filter((s) => s.away <= 0 && this.uses(s) && this.match.wants(b.name, s.kind)).map((s) => [need[s.kind] + (s.up ? 6 : 0) - far(s) * 0.8 + between(-3, 3), { x: s.x, y: s.y, z: s.z, spot: s }]);
       for (const [, at] of b.seenAt) if (this.clock - at.time < 7) list.push([4 + 5 * b.who.nerve - far(at) * 0.6 + between(-2, 2), { x: at.x, y: at.y, z: at.z }]);
       // Er den hel og har skudd, går den dit den hører at det slåss. Den vet omtrent hvor, ikke nøyaktig.

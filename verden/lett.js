@@ -97,6 +97,7 @@ export const DEEPER = {
   nose: (floor) => Math.max(3, 8 - 0.8 * floor),                     // sekunder mellom hver gang ett av dem får teften av deg
   rest: (floor) => Math.max(1, 4.5 - 0.5 * floor),                // lenger enn dette hviler de ikke etter en jakt
   arrows: (floor) => Math.max(1, 7 - floor),                      // piler på veggene som viser veien
+  pipe: { hits: 3, stun: 3.5, far: 1.8 },                         // jernrøret på hver etasje: slag før det ryker, og sekunder og meter de slås bort
   last: 4.2,                                                      // så fort kan de løpe når tiden er ute, i meter i sekundet
   size: (floor) => Math.min(23, 11 + floor),                    // hvor bredt gulvet er, i ruter
 };
@@ -173,23 +174,25 @@ export const DUEL = {
   get bots() { return pick('duell', 'apes'); }, get time() { return pick('duell', 'time'); }, health: 4,
   heal: { after: 6, speed: 0.6 }, bananas: 3,   // så lenge etter et treff du begynner å bli bedre, og hva bananene gir
   safe: 2.6, away: 4.5, quick: 4,                 // urørlig når du kommer inn, borte når du er dunket, og så tett må to dunk være for å telle som to på rad
-  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 4, pil: 3, granat: 4, skjold: 1, gatling: 0.45, mine: 4, gass: 0.45 }, self: 0.5,
+  harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 4, pil: 3, granat: 4, skjold: 1, gatling: 0.45, mine: 4, gass: 0.45, rør: 1.5 }, self: 0.5,
   // Et sverd i brillene svinges mye fortere enn ett på skjerm, så der trengs det tre slag og ikke to. flat er hvor mye av et slag fra noen med briller en på skjerm kjenner.
   // slash er sekunder mellom to sverdhugg på den samme, og guard er hvor ofte sverdet tar imot et slag av seg selv på skjerm.
-  headset: { sverd: 1.35, flat: 0.75 }, slash: 0.55, guard: 1.5,
+  headset: { sverd: 1.35, rør: 1, flat: 0.75 }, slash: 0.55, guard: 1.5,
+  // Jernrøret gjør lite skade, men sender den som blir truffet bakover: farten i meter i sekundet, og hvor lenge en ape må samle seg.
+  shove: { you: 4.6, speed: 6.5, lasts: 0.75 },
   stink: 0.7,                                     // sekunder mellom hver gang stanken svir
   rounds: { start: 24, box: 20, most: 40, heavy: 3 },
   // Det du bærer i tillegg til pistolen: hva du begynner med, hva du får når du finner det, og det meste du kan ha.
   carry: {
     nuts: { start: 1, pile: 2, most: 3 }, pines: { start: 1, pile: 1, most: 2 }, spears: { start: 0, pile: 2, most: 3 }, arrows: { start: 0, pile: 4, most: 4 }, rockets: { start: 0, pile: 2, most: 2 }, gatling: { start: 0, pile: 60, most: 60 },
     mines: { start: 0, pile: 2, most: 3 }, gas: { start: 0, pile: 1, most: 2 },
-    sword: { start: 0, pile: 1, most: 1 }, hammer: { start: 0, pile: 1, most: 1 }, shield: { start: 0, pile: 1, most: 3 },
+    pipe: { start: 0, pile: 1, most: 1 }, sword: { start: 0, pile: 1, most: 1 }, hammer: { start: 0, pile: 1, most: 1 }, shield: { start: 0, pile: 1, most: 3 },
   },
   // Så mange sekunder må det gå mellom to kast av det samme, og all mellom to kast av hva som helst. Kastene til en venn som kommer dobbelt så tett, blir ikke tatt imot.
   pace: { nuts: 0.8, pines: 1.8, spears: 0.7, mines: 1, gas: 1.8, all: 0.6 },
-  again: { ammo: 14, nuts: 24, bananas: 22, pines: 30, spears: 20, bow: 32, bazooka: 38, sword: 26, hammer: 34, shield: 30, gatling: 70, mines: 28, gas: 28 },
+  again: { ammo: 14, nuts: 24, bananas: 22, pines: 30, spears: 20, bow: 32, bazooka: 38, sword: 26, hammer: 34, shield: 30, gatling: 70, mines: 28, gas: 28, pipe: 18 },
   // Banen har flere plasser enn det som ligger der samtidig, så gulvet ikke blir fullt: så mange er ute av hvert slag. Når noen tar en, kommer den neste på en annen plass.
-  lies: [[['ammo'], 4], [['nuts'], 2], [['bananas'], 2], [['pines'], 1], [['sword', 'hammer', 'bow', 'spears', 'shield'], 3], [['mines', 'gas'], 1]],
+  lies: [[['ammo'], 4], [['nuts'], 2], [['bananas'], 2], [['pines'], 1], [['sword', 'hammer', 'bow', 'spears', 'shield'], 3], [['mines', 'gas'], 1], [['pipe'], 1]],
   late: { gatling: 45 },                          // det som ikke ligger der fra start, og sekunder til det kommer
   blast: { nøtt: 2.3, granat: 3, rakett: 3, stor: 1.5, pil: 1.8, mine: 3, gass: 2.5 }, fuse: 1.1, pine: 2,   // pine er lunta på ananasen, fra den slippes
   melee: { reach: 1.35, ready: 0.5 },             // så langt når et slag fra en av apene, og så lenge ser du at det kommer

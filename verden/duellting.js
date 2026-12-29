@@ -2,7 +2,7 @@
 // Reglene står i duellregler.js, og banen og runden i gullape.js.
 import * as THREE from 'three';
 import { bowShape } from '../monstre/alvebue.js';
-import { hammerCraft, pile, spearCraft, swordCraft } from '../monstre/vaapenformer.js';
+import { hammerCraft, pile, pipeCraft, spearCraft, swordCraft } from '../monstre/vaapenformer.js';
 import * as look from './flater.js';
 import { named } from './handkontroll.js';
 import { DUEL, DUEL_NAME } from './lett.js';
@@ -232,6 +232,8 @@ export const SHAPES = {
   sword: (p) => pile(p, swordCraft, M().makeTranslation(0, -0.05, 0).multiply(M().makeScale(1.05, 0.92, 1.05))),
   // Hammeren, med neven i origo og hodet oppover y, slik hammer.js vil ha den.
   hammer: (p) => pile(p, hammerCraft, M()),
+  // Rusten er mørk, så på bakken er røret lysere enn i hånden.
+  pipe: (p) => { const n = p.tint.length; pile(p, pipeCraft, M().makeTranslation(0, -0.28, 0)); for (let i = n; i < p.tint.length; i++) p.tint[i] = Math.min(1.5, 2.6 * p.tint[i]); },
   // Buen står på høykant og ses fra siden, med strengen bort fra pilene.
   bow: (p) => bowShape((g, tint) => p.add(g, M().makeRotationY(-Math.PI / 2), tint.map((c) => c * 1.6))),
   // Skjoldet: spisst nede, av planker, med jernkant og en knott i midten.
@@ -246,9 +248,9 @@ export const SHAPES = {
   gatling: (p) => { const g = new Pile(); whole(g); p.add(g.geometry().translate(0, -0.1, 0.35).rotateY(Math.PI / 2), M(), [1, 1, 1]); p.tint.splice(-g.tint.length, g.tint.length, ...g.tint); },
   gull: (p) => goldNut(p, M().makeScale(1.35, 1.35, 1.35), [1.35, 0.72, 0.07]),
 };
-const HALO = { mines: [0.8, 0.12, 0.05], gas: [0.35, 0.7, 0.06], gatling: [0.8, 0.5, 0.1], ild: [0.8, 0.25, 0.05], strom: [0.4, 0.2, 0.9], syre: [0.2, 0.7, 0.1], ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
+const HALO = { pipe: [0.7, 0.26, 0.1], mines: [0.8, 0.12, 0.05], gas: [0.35, 0.7, 0.06], gatling: [0.8, 0.5, 0.1], ild: [0.8, 0.25, 0.05], strom: [0.4, 0.2, 0.9], syre: [0.2, 0.7, 0.1], ammo: [0.1, 0.5, 0.8], nuts: [0.7, 0.32, 0.08], bananas: [0.6, 0.5, 0.1], bazooka: [0.75, 0.16, 0.08], pines: [0.65, 0.42, 0.05], spears: [0.15, 0.55, 0.6], sword: [0.15, 0.5, 0.85], hammer: [0.8, 0.1, 0.08], bow: [0.75, 0.28, 0.05], shield: [0.3, 0.42, 0.65] };
 // Høye ting må stå litt annerledes over gulvet enn de små.
-const STANDS = { hammer: [0.2, 0.62], sword: [0.36, 1.05], bow: [0.55, 0.9], spears: [0.62, 0.8], shield: [0.55, 1.05] };
+const STANDS = { pipe: [0.45, 1.05], hammer: [0.2, 0.62], sword: [0.36, 1.05], bow: [0.55, 0.9], spears: [0.62, 0.8], shield: [0.55, 1.05] };
 
 export class Pickups {
   constructor(group, spots, light, map) {
@@ -484,6 +486,7 @@ function icon(pen, kind, x, y, colour) {
   if (kind === 'spears') { line([-13, 15], [8, -9]); pen.beginPath(); pen.moveTo(16, -18); pen.lineTo(12, -3); pen.lineTo(2, -12); pen.fill(); }
   if (kind === 'sword') { line([-5, 5], [15, -16]); line([-12, -3], [2, 12]); line([-8, 8], [-15, 16]); }
   if (kind === 'hammer') { pen.fillRect(-16, -17, 32, 15); line([0, 0], [0, 17]); }
+  if (kind === 'pipe') { pen.lineWidth = 7; line([-6, 17], [-6, -11], [12, -11]); pen.lineWidth = 4; line([-13, 3], [1, 3]); line([12, -17], [12, -5]); }
   if (kind === 'arrows') { pen.beginPath(); pen.arc(-8, 0, 19, -1.15, 1.15); pen.stroke(); line([0, -17], [-6, 0], [0, 17]); line([-12, 0], [16, 0]); }
   if (kind === 'rockets') { pen.fillRect(-18, -6, 28, 12); pen.beginPath(); pen.moveTo(10, -10); pen.lineTo(19, 0); pen.lineTo(10, 10); pen.fill(); line([-4, 6], [-4, 15]); }
   if (kind === 'gatling') { for (const b of [-9, -2, 5]) line([-8, b], [18, b]); ball(-10, -2, 7, 11); line([-10, -2], [-16, 14]); }

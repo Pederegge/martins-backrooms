@@ -1,56 +1,63 @@
-// Jernrøret du finner i byen og slår vaktene med. Det holdes og svinges som sverdet, så bare skikkelige slag teller.
+// Jernrøret du finner i byen, i Gun Ape og i Endless halls. Det holdes og svinges som sverdet, så bare skikkelige slag teller.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { Sword } from '../monstre/sverd.js';
-import { Pile } from './ruinlys.js';
+import { paint } from '../monstre/smie.js';
+import { crafted, pipeCraft } from '../monstre/vaapenformer.js';
 
 const LONG = 0.78;     // fra hånden til enden, i meter
 const REACH = 0.55;    // så nær må hånden være for å ta det
 const NEAR = 1.4;      // og så nær du må gå på skjermen
-const RUST = [1.05, 0.62, 0.42];
 
-// Et rustent vannrør med en kobling og en brukket bit i enden. Hånden holder rett under origo.
-export function pipeModel(mats) {
-  const pile = new Pile();
-  pile.rod([0, -0.2, 0], [0, LONG - 0.12, 0], 0.021, RUST, 9);
-  pile.rod([0, -0.215, 0], [0, -0.17, 0], 0.026, [0.8, 0.55, 0.42], 9);
-  pile.rod([0, LONG - 0.18, 0], [0, LONG - 0.07, 0], 0.036, [0.85, 0.6, 0.48], 9);
-  pile.add(new THREE.SphereGeometry(0.037, 9, 6), new THREE.Matrix4().makeTranslation(0, LONG - 0.06, 0), [0.8, 0.52, 0.4]);
-  pile.rod([0, LONG - 0.06, 0], [0.085, LONG - 0.02, 0], 0.034, [0.9, 0.6, 0.45], 9);
-  pile.rod([0.08, LONG - 0.022, 0], [0.13, LONG + 0.004, 0.006], 0.022, RUST, 7);
+// Hånden holder rett under origo.
+export function pipeModel(skin = paint()) {
   const root = new THREE.Group();
-  root.add(pile.mesh(mats.gear));
+  root.add(crafted(pipeCraft).mesh(skin));
   return { root, length: LONG, update() {} };
 }
 
-export class Pipe extends Sword {
-  constructor(game, group, mats, spots) {
+// Røret når det er i hånden.
+export class HeldPipe extends Sword {
+  constructor(game, group) {
     super();
     this.model.dispose?.();
     this.game = game;
-    this.model = pipeModel(mats);
+    this.skin = paint();
+    this.model = pipeModel(this.skin);
     this.root = this.model.root;
-    this.root.visible = false;
+    this.root.visible = this.whoosh = false;
     group.add(this.root);
+  }
+
+  // Suset når det svinges. Kalles i hvert bilde etter carry.
+  sings() {
+    if (this.owned && this.swinging && !this.whoosh) this.game.flat('sving', 0.4);
+    this.whoosh = this.swinging;
+  }
+}
+
+export class Pipe extends HeldPipe {
+  // flat er om det ligger på gulvet. Ellers står det på skrå i bakken.
+  constructor(game, group, spots, flat = false) {
+    super(game, group);
     // Det står på skrå i bakken flere steder. Tar du ett, har du det.
     this.lying = spots.map((at, i) => {
-      const { root } = pipeModel(mats);
-      root.position.copy(at).setY(at.y + 0.5);
-      root.rotation.set(0.28, i * 2.1, 0.22);
+      const { root } = pipeModel(this.skin);
+      root.position.copy(at).setY(at.y + (flat ? 0.05 : 0.17));
+      if (flat) root.rotation.set(Math.PI / 2, 0, 2.1 * i + 0.6); else root.rotation.set(0.28, i * 2.1, 0.22);
       group.add(root);
       return root;
     });
-    this.glow = look.billboards(spots.map((s) => ({ place: [s.x, s.y + 0.75, s.z, 0], size: [1.7, 1.7], tint: [0.75, 0.42, 0.2, 0] })), look.halo());
+    this.glow = look.billboards(spots.map((s) => ({ place: [s.x, s.y + (flat ? 0.3 : 0.6), s.z, 0], size: [1.7, 1.7], tint: [0.75, 0.42, 0.2, 0] })), look.halo());
     group.add(this.glow);
-    this.whoosh = false;
   }
 
   // Svarer sant når du tar det.
   find(hands) {
     if (this.owned) return false;
     const { game } = this;
-    const near = this.lying.some((r) => (game.inVR
-      ? Object.values(hands).some((h) => Math.hypot(h.position.x - r.position.x, h.position.z - r.position.z) < REACH && Math.abs(h.position.y - r.position.y - 0.2) < 0.75)
+    const near = this.lying.some((r) => r.visible && (game.inVR
+      ? Object.values(hands).some((h) => Math.hypot(h.position.x - r.position.x, h.position.z - r.position.z) < REACH && Math.abs(h.position.y - r.position.y - 0.4) < 0.9)
       : r.position.distanceTo(game.head) < NEAR));
     if (!near) return false;
     this.take();

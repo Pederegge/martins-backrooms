@@ -1,6 +1,6 @@
 // Bazookaen du finner blant vrakene i stormen. Den ligger på skulderen og sikter dit høyre hånd peker. Rakettene søker litt mot målet.
 // Etter hvert skudd er røret tomt. Da lyser en rakett foran på siden, og et skinn av den glir bakover til luken og viser hva du skal gjøre.
-// Venstre hånd bort til den, og dra bakover. Ingen knapp må holdes. Gjør du ingenting, går den inn av seg selv etter en stund.
+// Venstre hånd bort til den, og dra den helt bak til luken. Så glir den inn i røret, og luken smeller igjen. Ingen knapp må holdes. Gjør du ingenting, går den inn av seg selv etter en stund.
 import * as THREE from 'three';
 import { shared } from './flater.js';
 import { BRIGHT, Craft, PAINT, STEEL, block, paint } from '../monstre/smie.js';
@@ -12,11 +12,12 @@ const FAST = 34;       // meter i sekundet
 const AGAIN = 0.9;     // sekunder før den kan skyte igjen, om den er ladd
 const RACK = new THREE.Vector3(-0.145, 0.17, -0.31); // der rakettene sitter, sett fra høyre hånd
 const HATCH = new THREE.Vector3(-0.1, 0.13, -0.02); // og luken de skal inn i
-const REACH = { take: 0.25, along: 0.18, pull: 0.09, load: 0.22, lose: 0.9 }; // så nær raketten må venstre hånd være, så langt fram og bak langs løpet det gjelder, så langt du må dra, så nær luken den går inn uansett, og så langt unna du mister den
-const SELF = 2.5;       // sekunder før den går inn av seg selv i brillene, når du ikke har gjort det
+const REACH = { take: 0.2, along: 0.12, pull: 0.24, least: 0.16, load: 0.14, lose: 0.9 }; // så nær raketten må venstre hånd være, så langt fram og bak langs løpet det gjelder, så langt du må dra, så nær luken den går inn uansett, og så langt unna du mister den
+const SLIDE = 0.55;    // sekunder raketten bruker inn i røret når den er i luken
+const SELF = 4.5;       // sekunder før den går inn av seg selv i brillene, når du ikke har gjort det
 const BIG = 0.8;       // størrelsen på rakettene i stativet
 const SHOW = 1.3;      // sekunder mellom hver gang den viser hvordan
-const ALONE = 1.3;     // sekunder det tar når det går av seg selv: på skjerm, eller når venstre hånd ikke er å se
+const ALONE = 2.2;     // sekunder det tar når det går av seg selv: på skjerm, eller når venstre hånd ikke er å se
 export const HELP = 0.12; // så skjevt kan du sikte og fortsatt treffe, i radianer
 
 function model(skin) {
@@ -154,18 +155,19 @@ export class Bazooka {
     hatch.rotation.z = 2.3 * this.opened;
     gap.visible = this.opened > 0.05;
     this.point(delta);
-    if (this.ready || !this.load) { this.empty = 0; if (this.holding) this.let(); return; }
+    if (this.ready || !this.load) { this.empty = this.sliding = 0; if (this.holding) this.let(); return; }
     this.empty += delta;
+    if (this.sliding > 0) { this.slides(delta); return; }
     if (!game.inVR || !hand) {
       // Går av seg selv: raketten glir bakover fra stativet.
       this.holding = true;
-      const t = Math.min(1, Math.max(0, this.empty - 0.35) / (ALONE - 0.35));
+      const t = Math.min(1, Math.max(0, this.empty - 0.35) / (ALONE - SLIDE - 0.35));
       this.show(root.localToWorld(shell.position.lerpVectors(RACK, HATCH, t * t * (3 - 2 * t))));
-      if (this.empty > ALONE) this.shut();
+      if (this.empty > ALONE - SLIDE) this.enters(true);
       return;
     }
     if (!this.knows && this.empty > 0.5 && (this.asked = (this.asked ?? 0) - delta) < 0) { this.asked = 6; game.say('Pull a rocket back!', 3); }
-    if (this.empty > this.self) { this.shut(false); return; }
+    if (this.empty > this.self - SLIDE) { this.enters(false); return; }
     const palm = hand.position.clone().addScaledVector(hand.direction, 0.06);
     const at = root.worldToLocal(palm.clone());
     if (!this.holding) {
@@ -180,15 +182,33 @@ export class Bazooka {
     hand.hold = 1;
     this.show(palm.clone().addScaledVector(shell.position.set(0, 0, -1).applyQuaternion(root.quaternion), 0.09)); // den stikker fram foran hånden
     this.from = Math.min(this.from, at.z); // først fram og så bak er også greit
-    if (at.z - this.from > REACH.pull || at.distanceTo(HATCH) < REACH.load) this.shut();
+    const pulled = at.z - this.from;
+    if (pulled > REACH.pull || (pulled > REACH.least && at.distanceTo(HATCH) < REACH.load)) this.enters(true); // en hånd som alt er ved luken, må fram og hente først
     else if (at.distanceTo(RACK) > REACH.lose) this.let();
+  }
+
+  // Raketten er i luken. yours er om du gjorde det selv.
+  enters(yours) {
+    const { game, root } = this;
+    Object.assign(this, { sliding: SLIDE, holding: true, yours });
+    this.lure.visible = this.arrows.visible = false;
+    game.sound?.from('metall', root.localToWorld(HATCH.clone()).toArray(), { level: 0.8, rate: 1.25, reach: 2 });
+    game.shudder(0.5, 60, 'L');
+  }
+
+  // Den glir inn i røret, og så går luken igjen.
+  slides(delta) {
+    this.sliding -= delta;
+    const t = 1 - Math.max(0, this.sliding) / SLIDE;
+    this.show(this.root.localToWorld(this.shell.position.set(THREE.MathUtils.lerp(HATCH.x, 0, Math.min(1, t * 2.2)), HATCH.y, HATCH.z - 0.24 * THREE.MathUtils.smoothstep(t, 0.4, 1))));
+    if (this.sliding <= 0) { this.sliding = 0; this.shut(this.yours); }
   }
 
   // Viser hvor rakettene sitter, og hvilken vei de skal.
   point(delta) {
     const { lure, arrows, game } = this;
     this.fresh = Math.max(0, (this.fresh ?? 0) - delta);
-    const load = !this.ready && this.load > 0 && game.inVR;
+    const load = !this.ready && this.load > 0 && game.inVR && !(this.sliding > 0);
     lure.visible = (load && !this.holding) || (this.fresh > 0 && this.load > 0);
     arrows.visible = load;
     const { uTime, uOn } = lure.material.uniforms;
