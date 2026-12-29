@@ -25,7 +25,7 @@ import { DROP, Plunge } from './dypet.js';
 import { RiseFilm, SleepFilm } from './sover.js';
 import { Waking } from './vaakne.js';
 import { leapsIn } from './gaainn.js';
-import { RATE, Sharpness } from './skarphet.js';
+import { RATE, ScreenSharpness, Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
 import { hold } from './senere.js';
@@ -139,11 +139,11 @@ function makeNote() {
 export class Game {
   constructor(container) {
     this.container = container;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
     this.around = new Reflections(this.renderer); // det metallet speiler
+    this.onScreen = new ScreenSharpness(this.renderer); // det samme på skjerm
     this.sharp = new Sharpness(this.renderer); // så skarpt som brillene rekker å tegne
     container.append(this.renderer.domElement);
     this.scene = new THREE.Scene();
@@ -394,6 +394,7 @@ export class Game {
     }
     this.bane = bane;
     this.sharp.reset();
+    this.onScreen.reset();
     this.around.reset();
     this.world = world;
     this.screening = new Screening(bane, world, this); // det som står bak vegger, tegnes ikke
@@ -432,7 +433,7 @@ export class Game {
     this.cold = true;
     this.resize();
     this.last = performance.now();
-    if (!travelling) this.renderer.setAnimationLoop(() => this.turn());
+    if (!travelling) this.renderer.setAnimationLoop((time) => this.turn(time));
   }
 
   // Hvor høyt skal gulvet i stua ligge her, så øynene kommer rett over bakken? I dypt vann flyter du med hodet over vannet.
@@ -765,12 +766,12 @@ export class Game {
   // --- Hvert bilde ---
 
   // En feil i koden skal ikke fryse bildet foran øynene. Rommet tegnes likevel, og går det ikke over, kommer du til forsiden.
-  turn() {
+  turn(time) {
     const { renderer } = this;
     const [target, enabled] = [renderer.getRenderTarget(), renderer.xr.enabled];
     const now = performance.now();
     try {
-      this.frame();
+      this.frame(time);
       this.wellAt = now;
     } catch (error) {
       this.wellAt ??= now;
@@ -815,9 +816,10 @@ export class Game {
     return Boolean(this.handless);
   }
 
-  frame() {
-    const now = performance.now();
-    const delta = Math.min(0.1, (now - this.last) / 1000);
+  // time er når bildet skal vises. Den går jevnt, mens klokka hopper litt etter hvor fort vi slipper til, og på skjerm ser man det når man går og snur seg.
+  frame(time) {
+    const now = this.inVR || !(Math.abs(time - performance.now()) < 100) ? performance.now() : time;
+    const delta = Math.min(0.1, Math.max(0, now - this.last) / 1000);
     this.last = now;
     if (this.asleep) {
       this.meter?.rest();
@@ -901,6 +903,7 @@ export class Game {
     this.walls?.face(this);
     if (!this.light && !early && !board) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
+    if (!this.inVR) this.onScreen.update(now, Boolean(this.trip || this.travelling));
     this.ahead.update(delta);
     this.waits.update(delta);
     this.meter?.draw();
