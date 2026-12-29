@@ -52,6 +52,7 @@ import { pause, resume, takeNugget } from './hemmelig.js';
 import { Plaques, emptied } from './kiste.js';
 import { CHAINS, HIDDEN, NUGGETS, isBonus, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
+import { FloorLasers, LASERS } from './gulvlaser.js';
 import { isMode } from './moduser.js';
 import { Gates } from './portalhall.js';
 import { placed } from './navn.js';
@@ -191,7 +192,8 @@ export class Quest {
     this.dusk?.dispose();
     this.patrol?.dispose();
     this.beasts?.dispose();
-    this.dusk = this.patrol = this.beasts = null;
+    this.lasers?.dispose();
+    this.dusk = this.patrol = this.beasts = this.lasers = null;
     this.unease?.dispose();
     this.unease = null;
     this.way?.dispose();
@@ -281,7 +283,8 @@ export class Quest {
       this.addItem('nugget', new THREE.Vector3(x, (bane.topAt?.(x, z) ?? bane.groundAt(x, z)) - wet + up, z), `${bane.key}-${i}`);
     }
     if (bane.key === 'ruinbyen' && !noted('skatt-gullnott')) this.addItem('gullnott', new THREE.Vector3(GOLDEN.x, bane.topAt(GOLDEN.x, GOLDEN.z) + 0.75, GOLDEN.z));
-    if (CHAINS[bane.key]) game.slings = new Slings(game, this.group, CHAINS[bane.key], indoors(bane.key === 'romskip' ? [0.5, 0.54, 0.58] : undefined));
+    if (CHAINS[bane.key]) game.slings = new Slings(game, this.group, CHAINS[bane.key], indoors(['romskip', 'kopiene'].includes(bane.key) ? [0.5, 0.54, 0.58] : undefined));
+    this.lasers = LASERS[bane.key] ? new FloorLasers(this, LASERS[bane.key]) : null; // på gulvet, der du må slenge deg over
     this.lightPod();
     // Huset med portalen er aldri et prankhus.
     this.houses = this.houses.filter((h) => !bane.things.some((t) => t.type === 'portal' && inHouse(h, t.x, t.y)));
@@ -959,6 +962,7 @@ export class Quest {
     this.smash?.update(delta);
     this.patrol?.update(delta);
     this.beasts?.update(delta);
+    this.lasers?.update(delta);
     if (this.needs) game.world.showWay(!this.missing); // Mango viser veien langs gulvet, og romjageren har en søyle av lys
     if (this.pod && !this.fight) this.nearExit = 0.5 * Math.max(0, 1 - this.pod.position.distanceTo(game.head) / FAR);
     this.reach();

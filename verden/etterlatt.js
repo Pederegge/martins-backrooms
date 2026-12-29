@@ -8,6 +8,7 @@ import { lying } from './pynt.js';
 import { stepsFrom } from './steder.js';
 import { Recall } from './minne.js';
 import { trails } from './eng.js';
+import { hush } from './fortell.js';
 import { gap } from './smaatt.js';
 import { HandMarks, along } from './haandmerker.js';
 import { earn } from './laaser.js';
@@ -229,6 +230,7 @@ export class LeftBehind {
     const { quest } = this;
     const { game } = quest;
     trace.memory = false;
+    hush(game); // det Mango holdt på å si, skal ikke stå over minnet
     game.note.visible = false;
     game.shudder?.(0.4, 160);
     quest.finale = new Recall(game, trace.kind, () => {
