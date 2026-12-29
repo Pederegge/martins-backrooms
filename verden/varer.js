@@ -60,6 +60,8 @@ export const GOODS = [
 
   { id: 'max', slot: 'dog', name: 'Max', price: 150 },
   // Dyrene du får velge blant når historien er ferdig, se dyret.js og velgdyr.js. pet er slaget i monstre/smaadyr.js. De kan ikke kjøpes.
+  { id: 'dyr-katt', slot: 'dog', pet: 'katt', name: 'Kitten' },
+  { id: 'dyr-klone', slot: 'dog', pet: 'klone', name: 'Mini you' },
   { id: 'dyr-panda', slot: 'dog', pet: 'panda', name: 'Red panda' },
   { id: 'dyr-jaguar', slot: 'dog', pet: 'jaguar', name: 'Jaguar cub' },
   { id: 'dyr-tapir', slot: 'dog', pet: 'tapir', name: 'Tapir calf' },

@@ -362,6 +362,103 @@ class Jaguar:
         return c * (0.45 + 0.55 * o)[:, None]
 
 
+# --- Kattunge ---
+
+class Katt(Jaguar):
+    """Grå, stripete huskatt med hvitt bryst og hvite sokker."""
+    name, lid = 'katt', (0.24, 0.24, 0.27)
+    low, high, step, triangles = (-0.18, -0.36, -0.01), (0.18, 0.40, 0.68), 0.0042, 6000
+    FRONT = [(0.046, -0.088, 0.200), (0.049, -0.086, 0.108), (0.049, -0.096, 0.022)]
+    BACK = [(0.044, 0.112, 0.195), (0.058, 0.078, 0.118), (0.056, 0.126, 0.056), (0.056, 0.112, 0.022)]
+    TAIL = curve([(0, 0.150, 0.235), (0, 0.215, 0.275), (0, 0.250, 0.365), (0, 0.255, 0.460), (0.010, 0.285, 0.545), (0.030, 0.335, 0.580)])
+    THICK = spread([0.022, 0.021, 0.021, 0.021, 0.021, 0.013])
+    CORE, FAT = [(0, -0.085, 0.215), (0, 0.105, 0.216)], (0.068, 0.070)
+    NECK, EARS = (0, -0.115, 0.272), ((0.066, -0.168, 0.420), (0.092, -0.166, 0.520))
+    LEGS, SHINS = (0.036, 0.029, 0.026), (0.050, 0.035, 0.024, 0.025)
+    picture = staticmethod(lambda: iris((0.30, 0.14, 0.01), (0.95, 0.66, 0.09), 0.44, 0.72))
+
+    def __init__(self):
+        self.eye = Eye(self.solid, (0.043, -0.19, 0.340), 0.38, 0.03, 0.0300, 0.0295, 0.0100)
+
+    def solid(self, p):
+        q = mirror(p)
+        d = ball(q, (0, -0.185, 0.346), (0.108, 0.092, 0.092))
+        d = join(d, ball(q, (0.056, -0.200, 0.312), (0.050, 0.056, 0.042)), 0.04)
+        d = join(d, tube(q, [(0.088, -0.180, 0.312), (0.126, -0.168, 0.290)], (0.020, 0.003)), 0.018)
+        d = join(d, tube(q, [(0.082, -0.182, 0.292), (0.112, -0.170, 0.266)], (0.018, 0.003)), 0.016)
+        d = join(d, ball(q, (0, -0.255, 0.322), (0.024, 0.026, 0.020)), 0.022)
+        d = join(d, ball(q, (0.0165, -0.264, 0.304), (0.022, 0.022, 0.0175)), 0.009)
+        return join(d, ball(q, (0, -0.254, 0.288), (0.018, 0.018, 0.013)), 0.010)
+
+    def ear(self, q):
+        d = join(turned(q, (0.066, -0.168, 0.425), (0.040, 0.019, 0.034), 0.28, 0.30), tube(q, [(0.068, -0.168, 0.436), (0.090, -0.166, 0.512)], (0.027, 0.003)), 0.020)
+        return cut(d, join(turned(q, (0.067, -0.190, 0.428), (0.024, 0.014, 0.022), 0.28, 0.30), tube(q, [(0.069, -0.187, 0.440), (0.084, -0.182, 0.486)], (0.017, 0.003)), 0.012), 0.005)
+
+    def nose(self, q):
+        return join(ball(q, (0, -0.2840, 0.3225), (0.0098, 0.0062, 0.0050)), ball(q, (0, -0.2840, 0.3180), (0.0046, 0.0060, 0.0050)), 0.004)
+
+    def shape(self, p):
+        q = mirror(p)
+        d = join(join(socket(self.solid(p), q, self.eye), self.ear(q), 0.010), self.nose(q), 0.003)
+        b = tube(q, [(0, -0.085, 0.215), (0, 0.02, 0.208), (0, 0.105, 0.216)], (0.068, 0.068, 0.070))
+        b = join(b, tube(q, [(0, -0.095, 0.235), (0, -0.155, 0.300)], (0.058, 0.056)), 0.05)
+        for x, y, z in ((0.0, -0.150, 0.196), (0.024, -0.140, 0.192)):                 # pelsen på brystet
+            b = join(b, tube(q, [(x, y + 0.026, z + 0.036), (x, y, z - 0.004)], (0.026, 0.004)), 0.018)
+        b = join(b, join(tube(q, self.FRONT, self.LEGS), paw(q, self.FRONT[-1], 0.90, 1.15), 0.014), 0.024)
+        b = join(b, join(tube(q, self.BACK, self.SHINS), paw(q, self.BACK[-1], 0.90, 1.20), 0.014), 0.026)
+        tail = tube(p, self.TAIL, self.THICK) - 0.004 * (noise(p, (30, 30, 30), 2) - 0.5)
+        return np.maximum(join(join(d, b, 0.022), tail, 0.016), 0.001 - p[:, 2])
+
+    def colour(self, p, n, o):
+        q = mirror(p)
+        x, y, z = q.T
+        rough = 0.012 * (noise(p, 50, 3) - 0.5)
+        grey, white, ink = vec(0.33, 0.33, 0.37), vec(0.95, 0.92, 0.88), vec(0.050, 0.048, 0.062)
+        head = smooth(0.012, -0.004, self.solid(p)) * (z > 0.255) * (y < -0.09)
+        body = 1 - head
+        c = mix(grey * 0.78, grey * 1.22, smooth(-0.4, 0.9, n[:, 2]))
+        c = mix(c, vec(0.44, 0.38, 0.35), 0.45 * smooth(0.45, 0.70, noise(p + 4, (40, 18, 30), 2)))
+        a = f.along(p, self.TAIL)
+        tail = smooth(0.012, 0.002, tube(p, self.TAIL, self.THICK)) * (y > 0.165)
+        # Stripene går ned fra ryggen, og de er tykkest øverst.
+        wave = np.sin((y + 0.12 * np.maximum(0, 0.23 - z) + 1.1 * rough) * 2 * pi / 0.046 + 1.2 * np.sin(z * 31))
+        band = smooth(0.30, 0.62, wave - 0.55 * smooth(0.235, 0.165, z))
+        c = mix(c, ink, 0.86 * body * (1 - tail) * band * smooth(0.120, 0.150, z) * smooth(-0.140, -0.120, y))
+        c = mix(c, ink, 0.86 * body * (1 - tail) * smooth(0.013, 0.007, x + 0.5 * np.abs(rough)) * (n[:, 2] > 0.5) * (z > 0.24))
+        legs = body * (1 - tail) * smooth(0.140, 0.125, z)
+        c = mix(c, ink, 0.80 * legs * smooth(0.25, 0.6, np.sin((z + rough) * 2 * pi / 0.031)) * smooth(0.055, 0.070, z))
+        c = mix(c, ink, 0.86 * tail * np.maximum(smooth(-0.05, 0.4, np.sin(a * 2 * pi / 4.4 + 30 * rough)), smooth(25.5, 27, a)))
+        # Hvitt bryst, hvit mage, hvite sokker og hvitt rundt munnen.
+        bib = np.linalg.norm((q - vec(0, -0.150, 0.215)) / vec(0.052, 0.060, 0.080), axis=1)
+        c = mix(c, white, body * smooth(1.08, 0.94, bib + 6 * rough) * (n[:, 1] < 0.2))
+        c = mix(c, white, body * (1 - tail) * smooth(-0.35, -0.75, n[:, 2] + 5 * rough) * (z > 0.11))
+        c = mix(c, white, body * (1 - tail) * smooth(0.064, 0.056, z + 1.5 * rough))
+        muz = np.linalg.norm((q - vec(0, -0.262, 0.298)) / vec(0.043, 0.042, 0.031), axis=1)
+        c = mix(c, white, smooth(1.10, 0.94, muz + 4 * rough))
+        blaze = np.hypot(x / (0.0125 - 0.05 * np.clip(z - 0.33, 0, 0.2)).clip(0.002), (z - 0.335) / 0.045)
+        c = mix(c, white, head * smooth(1.1, 0.85, blaze) * (n[:, 1] < -0.2))
+        v = np.column_stack([x, np.zeros_like(x), z])
+        lines = [((0.013, 0.386), (0.016, 0.428), 0.0046), ((0.032, 0.392), (0.040, 0.424), 0.0044), ((0.086, 0.330), (0.114, 0.320), 0.0040), ((0.082, 0.314), (0.106, 0.299), 0.0040)]
+        for a_, b_, w in lines:
+            c = mix(c, ink, 0.9 * head * smooth(0.0012, -0.0012, tube(v, [(a_[0], 0, a_[1]), (b_[0], 0, b_[1])], (w, 0.45 * w))) * (n[:, 1] < 0.3))
+        crown = head * smooth(0.415, 0.430, z) * (self.ear(q) > 0.004) * (n[:, 1] > -0.6)
+        c = mix(c, ink, 0.8 * crown * smooth(0.30, 0.6, np.cos(x * 2 * pi / 0.030)))
+        ear = smooth(0.006, 0.0, self.ear(q)) * (z > 0.410)
+        c = mix(c, grey * 0.75, ear)
+        inner = join(turned(q, (0.067, -0.190, 0.428), (0.030, 0.026, 0.028), 0.28, 0.30), tube(q, [(0.069, -0.187, 0.440), (0.084, -0.182, 0.486)], (0.021, 0.006)), 0.012)
+        c = mix(c, vec(0.86, 0.46, 0.43), ear * smooth(0.002, -0.003, inner) * (n[:, 1] < -0.05))
+        c = c * strokes(p, n, 0.14, (90, 34, 44))
+        c = rims(c, q, self.eye, ink=(0.016, 0.014, 0.018), light=(0.86, 0.84, 0.82))
+        c = mix(c, vec(0.16, 0.06, 0.07), smooth(0.0016, 0.0006, x) * (y < -0.262) * (z < 0.317) * (z > 0.297))
+        c = mouth(c, q, 0.2955, 0.029, 0.008, -0.245, (0.16, 0.06, 0.07))
+        for dx, dz in ((0.014, 0.309), (0.022, 0.306), (0.018, 0.301)):
+            c = mix(c, vec(0.36, 0.30, 0.31), 0.8 * smooth(0.0019, 0.0009, np.hypot(x - dx, z - dz)) * (y < -0.25))
+        c = mix(c, vec(0.80, 0.30, 0.31), smooth(0.0020, 0.0006, self.nose(q)))
+        for at, long in ((self.FRONT[-1], 1.15), (self.BACK[-1], 1.20)):
+            c = mix(c, vec(0.42, 0.34, 0.34), smooth(0.0020, 0.0006, toes(p, at, 0.90, long)))
+        return c * (0.45 + 0.55 * o)[:, None]
+
+
 # --- Tapirkalv ---
 
 class Tapir:
@@ -869,7 +966,7 @@ def even(mesh, w, rounds=5):
     return {k: table[:, i].astype(np.float32) for i, k in enumerate(names)}
 
 
-ALL = [Panda, Jaguar, Tapir, Oegle, Frosk, Blekk]
+ALL = [Panda, Katt, Jaguar, Tapir, Oegle, Frosk, Blekk]
 
 
 def build(kind, folder, size=1024):

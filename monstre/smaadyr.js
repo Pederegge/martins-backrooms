@@ -18,6 +18,7 @@ const LINED = 5;             // lenger unna enn dette tegnes ikke streken, i met
 // whole er sekunder for et helt skritt, sit hvor mye det synker og heller når det sitter, og look hvor langt det kan snu hodet.
 export const SPECIES = {
   panda: { lid: [0.30, 0.08, 0.025], fur: 0.9, wide: 0.2, crown: [0.424, 0.185], gait: 'walk', whole: 0.46, sit: [0.050, -0.50], look: 1 },
+  katt: { lid: [0.24, 0.24, 0.27], fur: 0.8, wide: 0.18, crown: [0.438, 0.175], gait: 'walk', whole: 0.42, sit: [0.052, -0.54], look: 1.15 },
   jaguar: { lid: [0.55, 0.24, 0.05], fur: 0.6, wide: 0.2, crown: [0.450, 0.185], gait: 'walk', whole: 0.42, sit: [0.058, -0.52], look: 1.1 },
   tapir: { lid: [0.13, 0.055, 0.028], fur: 0.5, wide: 0.21, crown: [0.452, 0.170], gait: 'walk', whole: 0.44, sit: [0.055, -0.46], look: 0.9 },
   oegle: { lid: [0.02, 0.24, 0.24], fur: 0, wide: 0.2, crown: [0.345, 0.190], gait: 'glide', whole: 0.36, sit: [0.040, -0.22], look: 1 },

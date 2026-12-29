@@ -2,9 +2,8 @@
 // Rør ved ett av dem, så blir det glad. Hold hånda der litt til, så er det ditt. På skjermen klikker du to ganger.
 // De andre bor her videre, så du kan komme tilbake og bytte. Dyret ditt vokser og husker hvor mye det har spist, også om du bytter.
 import * as THREE from 'three';
-import { SmallPet, loadPet } from '../monstre/smaadyr.js';
 import { PETS, choosePet, nameOfPet, petKind, petOwned, sizeOf } from './dyret.js';
-import { Hearts, aims } from './dyrevenn.js';
+import { Hearts, aims, loadKind, plainPet } from './dyrevenn.js';
 import { Pile } from './ruinlys.js';
 import { between, gap, pick, roll } from './smaatt.js';
 import { bubbleAt } from './venneprat.js';
@@ -74,13 +73,13 @@ export class PetChoice {
 
   load() {
     this.state = 'henter';
-    Promise.all(PETS.map((p) => loadPet(p.pet))).then((files) => {
+    Promise.all(PETS.map((p) => loadKind(p.pet))).then((files) => {
       if (this.gone) return;
       const { game } = this;
       this.pets = PETS.map(({ pet: kind }, i) => {
         const a = TO + (FROM - TO) * (i / (PETS.length - 1));
         const { x, z } = at(a);
-        const p = new SmallPet(files[i], kind, game.figureLight, this.group, { x, z, heading: a + Math.PI, ground: FLOOR + TALL, size: 0.02 });
+        const p = plainPet(files[i], kind, game.figureLight, this.group, { x, z, heading: a + Math.PI, ground: FLOOR + TALL, size: 0.02 });
         return Object.assign(p, { place: { x, z, a }, comes: i * NEXT, grown: 0, mood: 0.5, trick: between(3, 9), petted: 0 });
       });
       game.cold = true;

@@ -2,8 +2,10 @@
 // Står du stille, setter det seg foran deg der du ser det. Klapper du det, blir det glad. Holder du mat i hånda, kommer det og tar den, se dyremat.js.
 // De andre i rommet ser dyret ditt også. Hver maskin går med det selv, så ingenting om hvor det er blir sendt, bare hvilket det er.
 import * as THREE from 'three';
-import { SPECIES, SmallPet, loadPet } from '../monstre/smaadyr.js';
+import { SmallPet, loadPet } from '../monstre/smaadyr.js';
 import { petKind, sizeOf } from './dyret.js';
+import { PetBall } from './dyreball.js';
+import { TinyMe, loadTiny, myLook } from './miniklone.js';
 import { between, clamp, gap, pick, wrap } from './smaatt.js';
 
 const [CRUMB, KEEPS] = [0.35, 60]; // meter mellom hvert punkt på veien din, og så mange punkter huskes
@@ -12,25 +14,36 @@ const LOST = 13;             // lenger unna enn dette kommer det rett bort til d
 const PATIENCE = 2.2;        // og det gjør det også når det ikke har kommet nærmere på så mange sekunder
 const STEP = 0.42;           // høyere enn dette må det hoppe
 const FACE = 0.6;            // nærmere enn dette går det ut av veien
-const TOUCH = 0.25;          // så nær hodet må hånda være når du klapper det
+const TOUCH = 0.17;          // så nær øret, haka eller ryggen må hånda være når du klapper det
+const BLISS = 2.4;           // sekunder med kløing før det blir overlykkelig. På favorittstedet går det dobbelt så fort
+const PLAYS = [7, 16];       // sekunder du står stille før det kommer med ballen
 const SEEN = 30;             // lenger unna tegnes det ikke
 const GUESTS = 4;            // så mange av de andres dyr tegnes samtidig, og bare de nærmeste
 const EATS = 2.4;            // sekunder et måltid tar
 const TAKES = 1.5;           // så nær må maten være før det hopper opp og tar den
 
+// Hvert dyr har et sted det liker best å bli klødd, og sin egen måte å vise det på når det blir overlykkelig.
+// quick er hvor fort det løper etter ballen, og grabs hva det gjør når det får tak i den.
+const WAYS = {
+  katt: { likes: 'ear', joy: 'lie', quick: 4.6, grabs: 'pounce', purrs: true },
+  klone: { likes: 'chin', joy: 'cheer', quick: 4.2, grabs: 'throw' },
+  panda: { likes: 'chin', joy: 'spin', quick: 3.6, grabs: 'jump' },
+  jaguar: { likes: 'back', joy: 'bounce', quick: 5.2, grabs: 'pounce', purrs: true },
+  tapir: { likes: 'chin', joy: 'shiver', quick: 3.2, grabs: 'shiver' },
+  oegle: { likes: 'back', joy: 'bounce', quick: 5.4, grabs: 'jump' },
+  frosk: { likes: 'back', joy: 'bounce', quick: 3.8, grabs: 'jump' },
+  blekk: { likes: 'ear', joy: 'colour', quick: 3.4, grabs: 'spin' },
+};
+
 const V = (...a) => new THREE.Vector3(...a);
+const tone = new THREE.Color();
 const { sin, cos, atan2, abs, hypot, min, max } = Math;
 
-export class Companion extends SmallPet {
+const along = (Kind) => class Companion extends Kind {
   // place er stedet: floor(x, z, h) er høyden på gulvet sett fra h, open(x, z, h) om det går an å stå der, og clear(a, b) om det er fri vei.
-  static async make(game, kind, group, place, at) {
-    const file = await loadPet(kind);
-    return new Companion(file, kind, game, group, place, at, game.figureLight);
-  }
-
   constructor(file, kind, game, group, place, at, light) {
     super(file, kind, light, group, { ground: 0, ...at });
-    Object.assign(this, { game, place, trail: [], pace: 0, still: 0, slow: 0, petted: 0, mood: 0.5, idle: between(4, 8), trick: null, spotAt: null, meal: null, leapt: null, goalSize: this.size, pop: 0 });
+    Object.assign(this, { game, place, trail: [], pace: 0, still: 0, slow: 0, petted: 0, mood: 0.5, idle: between(4, 8), trick: null, spotAt: null, meal: null, leapt: null, goalSize: this.size, pop: 0, bliss: 0, bored: between(...PLAYS), ball: null, way: WAYS[kind] });
     game.cold = true;
   }
 
@@ -109,7 +122,17 @@ export class Companion extends SmallPet {
     if (!this.leapt) this.ground += (this.place.floor(this.x, this.z, this.ground) - this.ground) * min(1, delta * 14);
     this.pop = min(1, this.pop + delta * 3);
     this.size += (this.goalSize * (0.25 + 0.75 * THREE.MathUtils.smoothstep(this.pop, 0, 1)) - this.size) * min(1, delta * 9);
-    this.update(delta, this.game.head, { happy: this.mood, ...how });
+    this.update(delta, this.game.head, { happy: this.mood, hands: this.still > 0.5 && !this.leapt ? this.copy?.(this.game) : null, ...how });
+    this.colours(delta);
+  }
+
+  // Blekkspruten skifter farge når den er overlykkelig, slik ekte blekkspruter gjør.
+  colours(delta) {
+    if (this.blushes === undefined) return;
+    this.blushes = max(0, this.blushes - delta);
+    const k = min(1, this.blushes, 1.2);
+    const mats = this.figure.meshes.filter((m) => m.name === 'Kropp').map((m) => m.material);
+    for (const m of mats) if (m.color) { this.plain ??= m.color.clone(); m.color.copy(this.plain).lerp(tone.setHSL((this.time * 0.22) % 1, 0.75, 0.68), 0.85 * k); }
   }
 
   // lead er den det følger: { x, z, h }, med head og forward, og flies når den er i lufta. mine er sant for ditt eget.
@@ -127,15 +150,9 @@ export class Companion extends SmallPet {
     this.slow = apart && far > (this.was ?? 99) - 0.3 * delta ? this.slow + delta : max(0, this.slow - 2 * delta);
     this.was = far;
     if (!lead.flies && (far > LOST || tall > 6 || this.slow > PATIENCE) && this.appear(lead, forward)) { this.sparkle(); this.show(delta); return; }
-    if (mine && this.stroked(delta)) {
-      this.still += delta;
-      this.mood += (1 - this.mood) * min(1, delta * 6);
-      this.pace = 0;
-      this.trick = null;
-      this.face(delta, head, 2);
-      this.show(delta, { pose: this.still > 0.8 ? 'sit' : 'stand', closed: sin(this.time * 0.9) > -0.2, tilt: 0.24 * sin(this.time * 1.5) });
-      return;
-    }
+    if (mine && this.stroked(delta)) { this.enjoy(delta, head); return; }
+    if (this.dream > 0) { this.dream -= delta; this.show(delta, { pose: 'lie', closed: true, tilt: 0.2, happy: 1 }); return; }
+    if (mine && this.ball && this.fetches(delta, lead)) return;
     if (mine && lead.food && this.beg(delta, lead)) return;
     if (gap(head, this) < FACE && tall < 1.2 && !this.away) {
       const a = atan2(this.x - head.x, this.z - head.z);
@@ -169,6 +186,7 @@ export class Companion extends SmallPet {
     const { head, forward } = lead;
     this.still += delta;
     this.idle -= delta;
+    if (mine && this.ball?.state === 'borte' && this.still > 1 && (this.bored -= delta) < 0) { this.ball.at.copy(this.mouth); this.ball.bite(); this.trick = this.spotAt = null; return; }
     if (this.trick) { this.perform(delta, head); return; }
     const way = atan2(forward.x, forward.z);
     const seen = abs(wrap(atan2(this.x - head.x, this.z - head.z) - way)) < 0.75;
@@ -201,30 +219,157 @@ export class Companion extends SmallPet {
     const { trick } = this;
     const first = !trick.time;
     const t = (trick.time += delta);
-    const long = { jump: 0.7, tilt: 2, shiver: 1, sniff: 2.4, spin: 0.9 }[trick.name];
+    const long = { jump: 0.7, tilt: 2, shiver: 1, sniff: 2.4, spin: 0.9, bounce: 1.5 }[trick.name];
     if (t > long) { this.trick = null; this.still = 1.2; }
     if (first && (trick.name === 'jump' || trick.name === 'spin')) this.jump();
     if (first && trick.name === 'shiver') this.shiver();
+    if (trick.name === 'bounce' && Math.floor(t / 0.5) !== Math.floor((t - delta) / 0.5)) this.jump();
     if (trick.name === 'spin') this.heading += trick.way * delta * 2 * Math.PI / long;
     this.show(delta, trick.name === 'tilt' ? { pose: 'sit', look: head, tilt: trick.way * 0.36 * sin(Math.PI * min(1, t / long)) ** 0.4 } : trick.name === 'sniff' ? { pose: 'eat' } : { look: head, happy: 0.9 });
   }
 
-  // Klapper du det? I brillene med hånda, på skjermen ved å klikke på det.
+  // Stedene det kan klappes: bak hvert øre, under haka og på ryggen.
+  get places() {
+    const { size, own, heading, head, figure: { bones } } = this;
+    const [up, ahead] = own.crown;
+    const y = heading + (this.yaw ?? 0);
+    const ear = (name, s) => bones[name]?.getWorldPosition(V()) ?? this.spot(s * 0.09 * size, up * 0.86 * size + this.air, ahead * size);
+    return [
+      { name: 'ear', side: 1, at: ear('ØreL', 1) }, { name: 'ear', side: -1, at: ear('ØreR', -1) },
+      { name: 'chin', side: 0, at: head.add(V(0.15 * size * sin(y), 0.01 * size, 0.15 * size * cos(y))) },
+      { name: 'back', side: 0, at: this.spot(0, up * 0.62 * size + this.air, -0.06 * size) },
+    ];
+  }
+
+  // Klapper eller klør du det? I brillene med hånda, på skjermen ved å klikke på det.
   stroked(delta) {
     const { game } = this;
     const { clicked } = this;
     this.clicked = false;
-    if (gap(game.head, this) > 2.2) return false;
-    const { crown } = this;
+    if (gap(game.head, this) > 2.4) { this.petted = 0; return false; }
     if (game.inVR) {
-      const hand = Object.entries(game.hands()).find(([, h]) => h.position.distanceTo(crown) < TOUCH * max(1, this.size));
-      if (hand) {
-        if (this.petted <= 0) this.loved();
-        this.petted = 0.7;
-        if ((this.purr = (this.purr ?? 0) - delta) < 0) { this.purr = 0.28; game.shudder?.(0.14, 80, hand[0]); }
+      let best = null;
+      const { places } = this;
+      for (const [side, h] of Object.entries(game.hands())) {
+        const palm = h.position.clone().addScaledVector(h.direction, 0.06);
+        for (const p of places) { const far = min(palm.distanceTo(p.at), h.position.distanceTo(p.at)); if (far < TOUCH * max(1, this.size) && (!best || far < best.far)) best = { p, far, side, palm }; }
       }
-    } else if (clicked && aims(game, crown, 0.32)) { if (this.petted <= 0) this.loved(); this.petted = 1.5; }
+      if (best) {
+        // Kløing teller mer enn å holde hånda i ro.
+        const fast = this.palm ? this.palm.distanceTo(best.palm) / max(delta, 0.001) : 0;
+        this.palm = best.palm;
+        this.rub = (this.rub ?? 0) + (min(1, fast / 0.35) - (this.rub ?? 0)) * min(1, delta * 6);
+        if (this.petted <= 0) this.loved();
+        this.petted = 0.6;
+        this.zone = best.p;
+        if ((this.purr = (this.purr ?? 0) - delta) < 0) { this.purr = this.way.purrs ? 0.09 : 0.24; game.shudder?.((this.way.purrs ? 0.1 : 0.08) + 0.12 * this.rub, 60, best.side); }
+      } else this.palm = null;
+    } else if (clicked && aims(game, this.spot(0, this.own.crown[0] * 0.7 * this.size, 0), 0.32)) {
+      // Hvert klikk er et nytt sted: bak det ene øret, bak det andre, under haka og på ryggen.
+      this.turnOf = ((this.turnOf ?? -1) + 1) % 4;
+      this.zone = this.places[this.turnOf];
+      if (this.petted <= 0) this.loved();
+      this.petted = 1.7;
+      this.rub = 1;
+    }
     return this.petted > 0;
+  }
+
+  // Det lener seg mot hånda. Bak øret legger det hodet på skakke, under haka løfter det snuten, og på ryggen strekker det seg.
+  enjoy(delta, head) {
+    const { zone, way } = this;
+    this.still += delta;
+    this.mood += (1 - this.mood) * min(1, delta * 6);
+    this.pace = 0;
+    this.trick = null;
+    this.dream = 0;
+    this.bored = max(this.bored, 5);
+    if (zone.name !== 'back') this.face(delta, head, 2);
+    this.bliss += delta * (0.35 + this.rub) * (zone.name === way.likes ? 2 : 1) / BLISS;
+    if (this.bliss > 1) { this.bliss = 0; this.petted = 0; this.delight(); }
+    const soft = sin(this.time * 9) * 0.05 * this.rub;
+    this.show(delta, {
+      pose: zone.name === 'back' || this.still < 0.5 ? 'stand' : 'sit', happy: 1,
+      closed: sin(this.time * 0.9) > -0.5, tilt: zone.name === 'ear' ? -zone.side * 0.38 + soft : soft,
+      look: zone.name === 'chin' ? this.spot(0, 1.6, 1) : null,
+    });
+  }
+
+  // Overlykkelig, på sin egen måte.
+  delight() {
+    const { joy } = this.way;
+    this.loved();
+    if (joy === 'lie') this.dream = 3.2; else if (joy === 'shiver') { this.shiver(); this.trick = { name: 'jump', time: 0, way: 1 }; } else if (joy === 'colour') { this.blushes = 4; this.trick = { name: 'spin', time: 0, way: 1 }; } else if (joy === 'cheer') { this.wave(); this.cheer(); this.trick = { name: 'jump', time: 0, way: 1 }; } else this.trick = { name: joy === 'spin' ? 'spin' : 'bounce', time: 0, way: pick([-1, 1]) };
+  }
+
+  cheer() { this.game.sound?.from('sjimp-glad', [this.x, this.ground + 0.3, this.z], { level: 0.25, rate: 1.75, reach: 3 }); }
+
+  // --- Ballen ---
+
+  // Der den bærer ballen: i munnen, eller i hendene for den lille klonen.
+  get mouth() {
+    const { size, kind } = this;
+    if (kind === 'klone') return this.spot(0, 0.30 * size + this.air, 0.17 * size);
+    if (kind === 'blekk') return this.crown.add(V(0, 0.05 * size, 0));
+    const y = this.heading + (this.yaw ?? 0);
+    const far = (this.own.crown[1] * 0.35 + 0.115) * size;
+    return this.head.add(V(far * sin(y), 0.035 * size, far * cos(y)));
+  }
+
+  fetches(delta, lead) {
+    const { ball, way } = this;
+    const { head } = lead;
+    const far = gap(ball.at, this);
+    switch (ball.state) {
+      case 'hand': // du har den, og det venter på at du skal kaste
+        this.still = 0;
+        this.trick = this.spotAt = null;
+        this.mood = 1;
+        if (gap(this, head) > 2.6 || lead.flies) return false;
+        this.pace = 0;
+        this.face(delta, ball.at, 6);
+        if ((this.eager = (this.eager ?? 1) - delta) < 0) { this.eager = between(0.9, 1.8); this.jump(); }
+        this.show(delta, { look: ball.at, happy: 1 });
+        return true;
+      case 'kastet': {
+        if (ball.time > 14 || gap(ball.at, head) > 22 || abs(ball.at.y - this.ground) > 5) { ball.away(); return false; }
+        const there = this.go(delta, { x: ball.at.x, z: ball.at.z, h: ball.slow ? this.place.floor(ball.at.x, ball.at.z, ball.at.y) : this.ground }, way.quick, 0.24);
+        if (way.grabs === 'pounce' && far < 0.9 && !this.pounced) { this.pounced = true; this.jump(); }
+        if ((there || far < 0.3) && ball.slow && ball.at.y - this.ground < 0.5) {
+          this.pounced = false;
+          // En katt er en katt: noen ganger slår den heller til ballen en gang til.
+          if (this.kind === 'katt' && Math.random() < 0.3 && ball.time < 6) { ball.speed.set(between(-1.6, 1.6), 1.4, between(-1.6, 1.6)); this.jump(); } else {
+            ball.bite();
+            this.mood = 1;
+            if (way.grabs === 'jump') this.jump(); else if (way.grabs === 'shiver') this.shiver();
+          }
+        }
+        this.show(delta, { look: ball.at, happy: 1 });
+        return true;
+      }
+      case 'munn': {
+        ball.at.lerp(this.mouth, min(1, delta * 22));
+        const close = this.kind === 'klone' ? 1.7 : 1.1;
+        const there = this.go(delta, { x: head.x, z: head.z, h: lead.h }, 2.9, close);
+        this.show(delta, { look: there ? head : null, happy: 1 });
+        ball.at.copy(this.mouth);
+        if (there || ball.time > 12) {
+          const to = V(head.x - this.x, 0, head.z - this.z).normalize();
+          ball.drop(this.kind === 'klone' ? to.multiplyScalar(1.7).add(V(0, 2.4, 0)) : to.multiplyScalar(0.7)); // klonen kaster den til deg
+          if (this.kind === 'klone') this.wave();
+          Object.assign(this, { still: 0.6, coming: false, trail: [], bored: between(...PLAYS) });
+        }
+        return true;
+      }
+      case 'gulv': // den ligger foran deg, og det ser fra ballen til deg
+        if (gap(this, head) > OFF) return false;
+        this.pace = max(0, this.pace - 10 * delta);
+        this.face(delta, head, 4);
+        if (ball.time > 5 && (this.eager = (this.eager ?? 3) - delta) < 0) { this.eager = between(3, 6); this.jump(); }
+        this.show(delta, { pose: ball.time > 0.8 ? 'sit' : 'stand', look: sin(ball.time * 2.2) > 0.2 ? ball.at : head, happy: 1 });
+        return true;
+      default: return false;
+    }
   }
 
   loved() { this.onLove?.(this.crown); }
@@ -262,6 +407,16 @@ export class Companion extends SmallPet {
     if (k >= 1) { this.meal = null; this.mood = 1; this.jump(); meal.take.eaten(); this.goalSize = sizeOf(this.kind); this.loved(); }
     this.show(delta, k > 0 ? { pose: 'eat', happy: 1 } : { happy: 1 });
   }
+};
+const Animal = along(SmallPet);
+const Mini = along(TinyMe);
+
+// Henter figuren og lager dyret. look er hvordan eieren ser ut, og brukes bare av den lille klonen.
+export const loadKind = (kind, look) => (kind === 'klone' ? loadTiny(look) : loadPet(kind));
+export const plainPet = (file, kind, light, group, more) => new (kind === 'klone' ? TinyMe : SmallPet)(file, kind, light, group, more);
+async function makePet(game, kind, group, place, at, look) {
+  const file = await loadKind(kind, look);
+  return new (kind === 'klone' ? Mini : Animal)(file, kind, game, group, place, at, game.figureLight);
 }
 
 // Ser du på det, på skjermen?
@@ -321,8 +476,8 @@ export class Hearts {
 // Dyret ditt og dyrene til de andre, på ett sted. food svarer med maten du holder, eller null.
 export class PetsAlong {
   constructor(game, group, place, { food = null } = {}) {
-    Object.assign(this, { game, group, place, food, pet: null, kind: null, others: new Map(), hearts: new Hearts(group) });
-    this.click = (e) => { if (e.button === 0 && document.pointerLockElement && this.pet) this.pet.clicked = true; };
+    Object.assign(this, { game, group, place, food, pet: null, kind: null, others: new Map(), hearts: new Hearts(group), ball: new PetBall(game, group, place) });
+    this.click = (e) => { if (e.button === 0 && document.pointerLockElement && this.pet) this.clicked = true; };
     addEventListener('mousedown', this.click);
   }
 
@@ -337,13 +492,16 @@ export class PetsAlong {
     this.kind = kind;
     this.pet?.dispose();
     this.pet = null;
+    this.ball.dispose();
     if (!kind) return;
     const { game } = this;
     const lead = this.lead(game.head, game.forward);
-    Companion.make(game, kind, this.group, this.place, { x: lead.x, z: lead.z, ground: lead.h, size: sizeOf(kind), ...from }).then((pet) => {
+    makePet(game, kind, this.group, this.place, { x: lead.x, z: lead.z, ground: lead.h, size: sizeOf(kind), ...from }).then((pet) => {
       if (this.gone || this.kind !== kind) { pet.dispose(); return; }
       this.pet = pet;
       pet.goalSize = sizeOf(kind);
+      pet.ball = this.ball;
+      this.ball.dress(pet.figure);
       pet.onLove = (at) => this.hearts.burst(at);
       if (from) { pet.pop = 1; pet.mood = 1; pet.jump(); } else if (!pet.appear(lead, game.forward)) pet.slow = 99;
     }).catch((error) => console.error(error));
@@ -353,29 +511,43 @@ export class PetsAlong {
   update(delta, on = true) {
     const { game } = this;
     const kind = on ? petKind() : null;
+    // Den lille klonen skifter klær når du gjør det.
+    const looks = kind === 'klone' ? JSON.stringify(myLook()) : null;
+    if (looks !== this.looks && kind === this.kind && this.pet) { const { x, z, ground, heading } = this.pet; this.from = { x, z, ground, heading }; this.kind = null; }
+    this.looks = looks;
     if (kind !== this.kind && game.figureLight) this.fetch(kind, this.from ?? null);
     this.from = null;
     const { pet } = this;
     if (pet) {
       const lead = this.lead(game.head, game.forward);
       lead.food = this.food?.() ?? null;
+      const taken = this.ball.state === 'hand' || this.ball.aimed;
+      pet.clicked = this.clicked && !taken;
+      this.ball.update(delta, this.clicked && taken, !lead.food && !this.busy?.());
       pet.follow(delta, lead);
     }
+    this.clicked = false;
     this.hearts.update(delta);
     this.guests(delta, on);
+  }
+
+  // Gjelder et klikk på skjermen dyret eller ballen? Da skal det ikke også dytte noen eller slå på noe.
+  get aimed() {
+    const { pet, ball, game } = this;
+    return Boolean(pet) && !game.inVR && (ball.state === 'hand' || ball.aimed || (gap(game.head, pet) < 2.4 && aims(game, pet.spot(0, pet.own.crown[0] * 0.7 * pet.size, 0), 0.32)));
   }
 
   guests(delta, on) {
     const { game, others } = this;
     const all = on ? [...(game.together?.guests ?? [])].filter(([, g]) => g.shown && !g.beast && g.look?.pet && gap(g.head, game.head) < SEEN).sort((a, b) => gap(a[1].head, game.head) - gap(b[1].head, game.head)).slice(0, GUESTS) : [];
-    for (const [seat, o] of others) if (!all.some(([s, g]) => s === seat && g.look.pet.kind === o.kind)) { o.gone = true; o.pet?.dispose(); others.delete(seat); }
+    for (const [seat, o] of others) if (!all.some(([s, g]) => s === seat && g.look.pet.kind === o.kind && g.look === o.look)) { o.gone = true; o.pet?.dispose(); others.delete(seat); }
     for (const [seat, guest] of all) {
       const { kind, size } = guest.look.pet;
       if (!others.has(seat)) {
-        const mine = { kind, pet: null };
+        const mine = { kind, look: guest.look, pet: null };
         others.set(seat, mine);
         const lead = this.lead(guest.head, guest.forward);
-        Companion.make(game, kind, this.group, this.place, { x: lead.x, z: lead.z, ground: lead.h, size }).then((pet) => { if (mine.gone || this.gone) pet.dispose(); else { mine.pet = pet; pet.appear(lead, guest.forward); } }).catch((error) => console.error(error));
+        makePet(game, kind, this.group, this.place, { x: lead.x, z: lead.z, ground: lead.h, size }, guest.look).then((pet) => { if (mine.gone || this.gone) pet.dispose(); else { mine.pet = pet; pet.appear(lead, guest.forward); } }).catch((error) => console.error(error));
       }
       const { pet } = others.get(seat);
       if (!pet) continue;
@@ -391,6 +563,6 @@ export class PetsAlong {
     for (const o of this.others.values()) { o.gone = true; o.pet?.dispose(); }
     this.others.clear();
     this.hearts.dispose();
+    this.ball.dispose();
   }
 }
-export { SPECIES };
