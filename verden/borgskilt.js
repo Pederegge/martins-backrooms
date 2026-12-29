@@ -3,17 +3,17 @@
 import * as THREE from 'three';
 import { LANES } from './borg.js';
 import { air } from './ruinlys.js';
+import { PALE, RED, backdrop, panel, write } from './tavlestil.js';
 import { ground } from './villmark.js';
 
 const [WIDE, HIGH] = [512, 256];
 const UP = 4.25;                // så høyt henger skiltet, rett over porten
 const STEP = 0.5;               // meter mellom hvert punkt i pilene
-const INK = '#2a1508';
 
 // Et ansikt per slag, så du kjenner dem igjen når de kommer. Midten er null, og de er omtrent 40 til hver side.
 const eyes = (pen, x, y, r) => { pen.fillStyle = '#ff5b42'; for (const s of [-1, 1]) { pen.beginPath(); pen.arc(s * x, y, r, 0, 6.3); pen.fill(); } };
 const head = (pen, w, h, colour) => { pen.fillStyle = colour; pen.beginPath(); pen.ellipse(0, 0, w, h, 0, 0, 6.3); pen.fill(); };
-const FACES = {
+export const FACES = {
   liten(pen) { head(pen, 21, 24, '#c9d4da'); eyes(pen, 8, -3, 5); },
   vanlig(pen) { head(pen, 28, 36, '#aebcc6'); eyes(pen, 11, -6, 6); },
   kryper(pen) { pen.strokeStyle = '#9fd18a'; pen.lineWidth = 8; for (const s of [-1, 1]) for (const y of [-4, 14]) { pen.beginPath(); pen.moveTo(0, y); pen.lineTo(s * 36, y - 16); pen.lineTo(s * 44, y + 16); pen.stroke(); } head(pen, 25, 23, '#9fd18a'); eyes(pen, 10, -3, 5); },
@@ -30,7 +30,7 @@ export class Warnings {
       const canvas = Object.assign(document.createElement('canvas'), { width: WIDE, height: HIGH });
       const map = new THREE.CanvasTexture(canvas);
       map.colorSpace = THREE.SRGBColorSpace;
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.6, (2.6 * HIGH) / WIDE), new THREE.MeshBasicMaterial({ map, transparent: true, fog: false }));
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, (2 * HIGH) / WIDE), new THREE.MeshBasicMaterial({ map, transparent: true, fog: false }));
       const { x, z } = lane.at(lane.gate);
       mesh.position.set(x, ground.at(x, z) + UP, z);
       mesh.visible = false;
@@ -50,31 +50,23 @@ export class Warnings {
 
   draw({ pen, map }, list) {
     pen.clearRect(0, 0, WIDE, HIGH);
+    pen.save();
     pen.beginPath();
-    pen.roundRect(8, 8, WIDE - 16, HIGH - 16, 34);
-    pen.fillStyle = '#7a4a26';
-    pen.fill();
-    pen.lineWidth = 10;
-    pen.strokeStyle = '#ffcf5a';
-    pen.stroke();
+    pen.roundRect(10, 10, WIDE - 20, HIGH - 20, 30);
+    pen.clip();
+    backdrop(pen, WIDE, HIGH, RED);
+    pen.restore();
+    panel(pen, 10, 10, WIDE - 20, HIGH - 20, { tone: RED, round: 30, edge: 9 });
     const kinds = Object.keys(FACES).filter((k) => list[k]);
     const room = (WIDE - 40) / kinds.length;
     const big = Math.min(1.45, room / 100);
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
     kinds.forEach((k, i) => {
       pen.save();
       pen.translate(20 + room * (i + 0.5), 112);
       pen.scale(big, big);
       FACES[k](pen);
       pen.restore();
-      pen.font = '900 58px ui-rounded, system-ui, sans-serif';
-      pen.lineWidth = 12;
-      pen.lineJoin = 'round';
-      pen.strokeStyle = INK;
-      pen.strokeText(`x${list[k]}`, 20 + room * (i + 0.5), 206, room);
-      pen.fillStyle = '#fff1cf';
-      pen.fillText(`x${list[k]}`, 20 + room * (i + 0.5), 206, room);
+      write(pen, `x${list[k]}`, 20 + room * (i + 0.5), 208, 58, PALE, { align: 'center', weight: 900, room });
     });
     map.needsUpdate = true;
   }

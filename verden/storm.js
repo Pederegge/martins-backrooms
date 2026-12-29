@@ -328,7 +328,7 @@ export class Ride {
     this.rings = [0, 1, 2].map(() => marker([0.72, 0.80, 0.78], [0.6, 0.2, 0.11]));
     this.group.add(...this.rings);
     this.rubble = { position: new THREE.Vector3(), radius: 4.5, hit: (at) => this.shatter(at) };
-    this.gun = new Bazooka(game, this.group, this.world.mats, { targets: () => (this.dead || !this.kraken.root.visible || this.attack.up < 0.5 ? [] : [...this.sores.filter((_, i) => this.limbs[i]), this.target, ...(this.attack.thrown ? [this.rubble] : [])]), puffs: this.spray, ground: () => LEVEL, load: ROCKETS, most: ROCKETS, onEmpty: () => game.say('More rockets\nare coming!', 2), onMiss: () => { this.dry++; } });
+    this.gun = new Bazooka(game, this.group, { targets: () => (this.dead || !this.kraken.root.visible || this.attack.up < 0.5 ? [] : [...this.sores.filter((_, i) => this.limbs[i]), this.target, ...(this.attack.thrown ? [this.rubble] : [])]), puffs: this.spray, ground: () => LEVEL, load: ROCKETS, most: ROCKETS, onEmpty: () => game.say('More rockets\nare coming!', 2), onMiss: () => { this.dry++; } });
     this.gun.root.visible = false;
     this.supplies();
     this.warship = new Warship(this);

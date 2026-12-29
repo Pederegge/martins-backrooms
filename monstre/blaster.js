@@ -6,6 +6,7 @@
 // Minibossen skyter også. Kulene dens er store og trege, og du kan slå dem tilbake med sverdet.
 import * as THREE from 'three';
 import { HEIGHT } from '../verden/bane.js';
+import { join } from '../verden/flater.js';
 import { loadFigure } from './figur.js';
 import { fistAt } from './kropp.js';
 import { HOLDS, LOADS } from './ladninger.js';
@@ -131,8 +132,19 @@ function slideMesh() {
   return root;
 }
 
+const READ = 5; // så nær må du være for å lese tallet, i meter
+
+// Slår sammen delene av samme metall til én, så de tegnes i ett kall.
+function sew(root, list) {
+  const shapes = list.map((m) => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); });
+  const mesh = new THREE.Mesh(join(shapes), list[0].material);
+  root.remove(...list);
+  root.add(mesh);
+}
+
 // Våpenet er bygget i Blender (verktoy/lag_blaster.py). Løpet peker langs minus Z, og hånden er i origo.
-export function blasterMesh() {
+// still er for den som bare ligger der: da sys delene sammen, og tallet i det lille vinduet tegnes først når du er nær nok til å lese det.
+export function blasterMesh({ still = false } = {}) {
   const root = new THREE.Group();
   const uniforms = { uTime: { value: 0 }, uFlash: { value: 0 }, uCharge: { value: 0 }, uHot: { value: 0 }, uLeft: { value: 1 }, ...dyes() };
   const plasma = new THREE.ShaderMaterial({
@@ -178,6 +190,7 @@ export function blasterMesh() {
       mesh.quaternion.copy(o.quaternion);
       root.add(mesh);
     });
+    if (still) sew(root, Object.values(parts).filter((m) => m.material === steel));
   }).catch(console.error);
   // Kulen som vokser foran munningen, og glansen rundt.
   const [orb, blob] = [boltMesh(PLASMA), blobMesh()];
@@ -186,6 +199,7 @@ export function blasterMesh() {
   const slide = slideMesh();
   slide.userData.write(ROUNDS, SPARE);
   root.add(orb, blob, slide);
+  if (still) slide.add(new THREE.LOD().addLevel(slide.children[0], 0).addLevel(new THREE.Group(), READ));
   return {
     root, uniforms, slide,
     // Hvilken ladning den har i seg. Uten er det vanlig plasma.

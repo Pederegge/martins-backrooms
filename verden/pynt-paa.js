@@ -7,6 +7,7 @@ import { litMaterial } from '../monstre/figur.js';
 import { covered } from '../monstre/kjennetegn.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
 import { paint } from './formfarge.js';
+import { eyesOf, fits, seat, skullOf, tuck, untuck } from './hattemaal.js';
 import { CHEST_SHAPES } from './kistehatter.js';
 import { paintOf } from './stil.js';
 import { MEDALS } from './varer.js';
@@ -342,15 +343,6 @@ const glass = () => new THREE.ShaderMaterial({
   }`,
 });
 
-// Hvor øynene er på denne apen, målt i Blender-stillingen.
-function eyesOf(figure) {
-  const mesh = figure.meshes.find((m) => m.name.includes('øyne') || m.name.normalize('NFC').includes('øyne'));
-  if (!mesh) return { x: 0.075, y: 0.745, z: 0.2 };
-  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-  const { min, max } = mesh.geometry.boundingBox;
-  return { x: max.x - (max.y - min.y) * 0.46, y: (min.y + max.y) / 2, z: max.z };
-}
-
 const inverse = new THREE.Matrix4();
 
 // me er kroppen din (PlayerBody) eller en annen ape med samme skjelett. what er { face, hands, buddy, suit } med id-er fra varer.js, og style fra stil.js.
@@ -383,9 +375,10 @@ export function wear(me, what = {}, { head = false, hatted = false, crowned = fa
     const skeleton = figure.meshes.find((m) => m.skeleton?.bones.includes(bone))?.skeleton;
     if (!bone || !skeleton) continue;
     inverse.copy(skeleton.boneInverses[skeleton.bones.indexOf(bone)]);
-    const holder = new THREE.Group();
-    holder.applyMatrix4(inverse);
-    bone.add(holder);
+    const hat = fits(name) && skullOf(figure) && seat(figure, name);
+    if (hat) tuck(figure, 'butikk', name);
+    const holder = hat ? hat.holder : new THREE.Group();
+    if (!hat) { holder.applyMatrix4(inverse); bone.add(holder); }
     let parts;
     if (name === 'hjelm') {
       const dome = new THREE.Mesh(new THREE.SphereGeometry(0.33, 36, 24, 0, 2 * Math.PI, 0, 2.25), glass());
@@ -405,7 +398,7 @@ export function wear(me, what = {}, { head = false, hatted = false, crowned = fa
       seat.add(...parts);
       holder.add(seat);
       me.buddy = { seat, kind: name, time: 0, hop: 3, look: 0, want: 0 };
-    } else holder.add(...parts);
+    } else (hat ? hat.inside : holder).add(...parts);
     const onHead = boneName === 'Hode' || name === 'romring';
     for (const p of parts) {
       p.name = onHead ? 'Hodet pynt' : 'Pynt';
@@ -439,6 +432,7 @@ export function takeOff(me) {
     holder.removeFromParent();
     for (const p of parts) { figureWithout(me.figure, p); p.material.dispose(); }
   }
+  untuck(me.figure, 'butikk');
   me.pynt = null;
   me.buddy = null;
 }

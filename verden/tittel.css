@@ -20,7 +20,7 @@
 .title .hode { transform-origin: 36.9% 184.2%; }
 .title .blunk { transform-origin: 10.4% 515.8%; }
 .title .p { transform-origin: 45.6% 69.6%; }
-.title .lys { transform-origin: 48.8% -27.0%; }
+.title .lys { transform-origin: 48.8% 0.3%; }
 .title .ufo { transform-origin: 49.6% -6.5%; }
 .title .bladV { transform-origin: 117.4% 54.2%; }
 .title .bladH { transform-origin: -13.2% 56.3%; }
@@ -49,6 +49,6 @@
 @keyframes glow { to { opacity: .88; } }
 @keyframes loose { from { translate: 0 7.57cqw; rotate: -9deg; } }
 @keyframes hang { from { transform: rotate(0); } to { transform: translateY(-1cqw) rotate(2.4deg); } }
-@keyframes pull { from { scale: .8 .12; } }
+@keyframes pull { from { scale: .8 0; } }
 @keyframes rush { from { translate: 0 14cqw; opacity: 0; } }
 @keyframes blink { 0%, 94% { opacity: 0; } 95%, 98% { opacity: 1; } 99%, 100% { opacity: 0; } }

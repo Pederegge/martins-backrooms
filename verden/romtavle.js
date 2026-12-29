@@ -3,10 +3,9 @@ import * as THREE from 'three';
 import { bornIn, mayMeet, settled, talksOpen } from './alder.js';
 import { isOpen } from './laaser.js';
 import { Buttons } from './knapper.js';
-import * as look from './flater.js';
 import { NAMES, SEATS, lobbyOpen } from './rom.js';
 import { blocked, called, unblock } from './sperret.js';
-import { BAD, DIM, ON, blank, write } from './teknikk.js';
+import * as style from './tavlestil.js';
 import { update } from './utgave.js';
 
 const [WIDE, HIGH, MIDDLE] = [1.5, 1.2, 0.82];  // meter. Øynene er 75 cm over gulvet
@@ -15,8 +14,8 @@ const OUT = 0.162;            // så langt ut fra veggen er skjermen
 const EDGE = 0.07;            // så langt inn fra kanten på en knapp begynner den å telle for hånden, så den ikke tar naboen
 const NEAR = 1.7;             // så nær må du stå for å trykke
 const LONG = 6;               // sifre i koden
-const LIGHT = [0.42, 0.44, 0.42];
-const GOLD = '#ffc94d';
+const BLUE = '#56c8ff';        // som skiltet over
+const [GOLD, ON, DIM, BAD] = [style.SUN, style.ICE, style.SOFT, style.RED];
 
 // Knappene: hva de gjør, midten målt fra midten av tavla, og størrelsen. Alt i meter.
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'visk', '0'].map((key, i) => ({ key, x: 0.29 + (i % 3) * 0.175, y: 0.27 - Math.floor(i / 3) * 0.175, w: 0.155, h: 0.155 }));
@@ -50,19 +49,13 @@ export class RoomBoard {
   // parent er et sted ved veggen: x er bortover den, og z er ut i rommet.
   constructor(game, parent) {
     Object.assign(this, { game, root: parent, room: game.together.room, voice: game.together.voice, typed: '', sure: null, page: '', about: null, told: '', seen: '', at: new THREE.Vector3() });
-    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(WIDE * DOTS), height: Math.round(HIGH * DOTS) });
-    this.pen = canvas.getContext('2d');
-    this.map = new THREE.CanvasTexture(canvas);
-    this.map.colorSpace = THREE.SRGBColorSpace;
-    this.map.anisotropy = 4;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(WIDE + 0.08, HIGH + 0.08, 0.05), look.prop('#2b3134', { light: LIGHT, shine: 0.6 }));
-    frame.position.set(0, MIDDLE, 0.135);
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, HIGH), new THREE.MeshBasicMaterial({ map: this.map }));
+    const { root: screen, map, pen } = style.mounted([WIDE, HIGH], [Math.round(WIDE * DOTS), Math.round(HIGH * DOTS)], BLUE);
+    Object.assign(this, { map, pen });
     screen.position.set(0, MIDDLE, OUT);
     // På skjermen har du ingen hånd å peke med. Da viser en prikk hva du trykker på.
     this.dot = new THREE.Mesh(new THREE.CircleGeometry(0.012, 20), new THREE.MeshBasicMaterial({ color: GOLD }));
     this.dot.visible = false;
-    parent.add(frame, screen, this.dot);
+    parent.add(screen, this.dot);
     this.sets = { ute: this.make([...KEYS, OPEN, STREET, LIST]), inne: this.make([STREET_IN, LEAVE, LOCK, MIC, ...REMOVE, ...MUTE, ...MORE]), hvem: this.make([BLOCK, REPORT, BACK]), grunn: this.make([...REASON, BACK]), liste: this.make([...FREE, BACK]), apne: this.make([...PLACES, BACK]), alder: this.make([...YEAR, { ...BACK, x: -0.36 }]) };
     this.deaf = [this.room.on('meldt', ({ ok }) => { this.told = ok ? 'SENT. TELL A GROWN-UP TOO' : 'NO CONTACT. TRY AGAIN'; }), this.room.on('sperr', () => { this.told = 'BLOCKED. YOU CAN LEAVE NOW'; })];
     this.type = (e) => this.typeKey(e);
@@ -200,20 +193,17 @@ export class RoomBoard {
     const { pen, map, room, voice } = this;
     const { width: w, height: h } = map.image;
     const px = (x, y) => [w / 2 + x * DOTS, h / 2 - y * DOTS];
-    const text = (words, x, y, size, colour = ON, align = 'left') => write(pen, words, ...px(x, y), size, colour, { align, weight: 800 });
+    const text = (words, x, y, size, colour = ON, align = 'left') => style.write(pen, words, ...px(x, y), size, colour, { align, room: align === 'center' ? 2 * (WIDE / 2 - 0.05 - Math.abs(x)) * DOTS : Infinity });
     const plate = ({ x, y, w: a, h: b }, words, size, colour = ON, on = false) => {
       const [cx, cy] = px(x, y);
-      pen.fillStyle = on ? colour : '#10241a';
-      pen.strokeStyle = colour;
-      pen.lineWidth = 4;
-      pen.beginPath();
-      pen.roundRect(cx - (a * DOTS) / 2, cy - (b * DOTS) / 2, a * DOTS, b * DOTS, 14);
-      pen.fill();
-      pen.stroke();
-      write(pen, words, cx, cy + 3, size, on ? '#07100b' : colour, { align: 'center', weight: 800 });
+      const at = [cx - (a * DOTS) / 2, cy - (b * DOTS) / 2, a * DOTS, b * DOTS];
+      const main = colour === GOLD || words === 'OPEN A ROOM' || words === 'UPDATE GAME'; // det viktigste på siden er en lys knapp
+      if (on || (main && words.length > 1)) style.cap(pen, ...at, on ? style.PALE : colour);
+      else style.panel(pen, ...at, { tone: colour, lit: colour !== ON, edge: 3 });
+      style.write(pen, words, cx, cy + 3, size, on || (main && words.length > 1) ? style.INK : colour === ON ? style.PALE : colour, { align: 'center', weight: 900, room: a * DOTS - 24 });
     };
-    blank(pen, w, h);
-    text(room.open ? 'OPEN LOBBY' : ['apne', 'alder'].includes(this.page) ? 'MEET OTHER APES' : 'PLAY WITH FRIENDS', 0, 0.51, 60, GOLD, 'center');
+    style.backdrop(pen, w, h, BLUE);
+    style.headline(pen, room.open ? 'OPEN LOBBY' : ['apne', 'alder'].includes(this.page) ? 'MEET OTHER APES' : 'PLAY WITH FRIENDS', ...px(0, 0.51), 66, BLUE);
     const down = (key) => this.sets[this.now].list.some((b) => b.key === key && b.down > 0);
     if (this.page) this.drawPage({ text, plate, down });
     else if (this.outside) {
@@ -233,7 +223,7 @@ export class RoomBoard {
       if (!wait) for (let seat = 0; seat < SEATS; seat++) {
         const [mine, there] = [seat === room.seat, room.people.has(seat)];
         const y = rowAt(seat);
-        pen.fillStyle = mine || there ? NAMES[seat].colour : '#1d3f2e';
+        pen.fillStyle = mine || there ? NAMES[seat].colour : '#24445a';
         pen.beginPath();
         pen.arc(...px(-0.62, y), 20, 0, 7);
         pen.fill();

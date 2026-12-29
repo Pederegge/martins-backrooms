@@ -2,7 +2,8 @@
 // Noen klosser kommer og går, noen smuldrer når du står på dem, og noen har noe inni seg hvis du dunker hodet eller hånden i dem.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { Height, Secret, finish, fling, sign } from './hemmelig.js';
+import { Height, Secret, finish, fling } from './hemmelig.js';
+import { sign } from './skilt.js';
 import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
 import { Shade, blocky } from './dagslys.js';
 import { Bits, Steady, pour } from './dyr.js';
