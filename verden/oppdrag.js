@@ -49,6 +49,7 @@ import { ShipGuards } from './skipsvakter.js';
 import { SmallTalk } from './smaaprat.js';
 import { foundIn, hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
+import { FINDS, findMesh, findOf, inSight } from './utforsk.js';
 import { Plaques, emptied } from './kiste.js';
 import { CHAINS, HIDDEN, NUGGETS, isBonus, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
@@ -56,7 +57,7 @@ import { FloorLasers, LASERS } from './gulvlaser.js';
 import { isMode } from './moduser.js';
 import { Gates } from './portalhall.js';
 import { placed } from './navn.js';
-import { foe, onTheWay, place, roundDue, tallied, visited } from './oppgaver.js';
+import { findHere, foe, onTheWay, owns, place, roundDue, tallied, visited } from './oppgaver.js';
 import { settle } from './samlet.js';
 import { Outfit } from './antrekk.js';
 import { swordPartMesh } from '../monstre/sverd.js';
@@ -282,6 +283,12 @@ export class Quest {
       const wet = bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) === 4 ? bane.deepAt(x, z) : 0;
       this.addItem('nugget', new THREE.Vector3(x, (bane.topAt?.(x, z) ?? bane.groundAt(x, z)) - wet + up, z), `${bane.key}-${i}`);
     }
+    const find = findOf(bane.key);
+    if (find && !owns(find.id)) {
+      const [x, z, up, floor = bane.topAt?.(x, z) ?? bane.groundAt(x, z)] = FINDS[bane.key];
+      const wet = bane.waterAt(Math.floor(x / CELL), Math.floor(z / CELL)) === 4 ? bane.deepAt(x, z) : 0;
+      this.addItem('funn', new THREE.Vector3(x, floor - wet + up, z), find.id);
+    }
     if (bane.key === 'ruinbyen' && !noted('skatt-gullnott')) this.addItem('gullnott', new THREE.Vector3(GOLDEN.x, bane.topAt(GOLDEN.x, GOLDEN.z) + 0.75, GOLDEN.z));
     if (CHAINS[bane.key]) game.slings = new Slings(game, this.group, CHAINS[bane.key], indoors(['romskip', 'kopiene'].includes(bane.key) ? [0.5, 0.54, 0.58] : undefined));
     this.lasers = LASERS[bane.key] ? new FloorLasers(this, LASERS[bane.key]) : null; // på gulvet, der du må slenge deg over
@@ -429,7 +436,7 @@ export class Quest {
     const waves = this.fight?.beaten ?? 0; // i arenaen er bølgene du har slått, slått, og da er sverdet ditt også
     if (a.sword && !this.fight?.wave) game.resetSword?.(a.sword);
     // Ekstra liv kommer ikke tilbake, ellers kunne man hente det samme om og om igjen.
-    for (const item of this.items) if (item.kind !== 'liv' && item.kind !== 'nugget') this.show(item);
+    for (const item of this.items) if (!['liv', 'nugget', 'funn'].includes(item.kind)) this.show(item);
     for (const item of this.items) if (item.kind === 'bit' && (this.key || this.carried.has(item.id) || this.placed.has(item.id))) this.hide(item);
     this.fillSlots();
     this.lightPod();
@@ -532,6 +539,7 @@ export class Quest {
     const old = kind === 'nugget' && hasNugget(id); // den fant du en annen gang
     if (kind === 'kassett') mesh.add(cartridge());
     else if (kind === 'gullnott') mesh.add(goldenNut());
+    else if (kind === 'funn') mesh.add(findMesh(findOf(this.bane.key)));
     else if (kind === 'nugget') {
       mesh.add(nuggetMesh(old));
     } else if (kind === 'bit') {
@@ -568,7 +576,7 @@ export class Quest {
       mesh.scale.setScalar(1.25);
     }
     mesh.position.copy(position);
-    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], nokkel: new THREE.Color(colour).toArray(), nugget: [0.4, 0.27, 0.06], kassett: [0.9, 0.55, 0.12], gullnott: [1, 0.68, 0.14] }[kind] ?? [0.2, 1, 0.4];
+    const rgb = { evne: [0.25, 0.6, 1], sverddel: [0.3, 0.75, 1], blaster: [0.15, 0.65, 1], bue: [1, 0.42, 0.1], skjold: [1, 0.62, 0.2], liv: [1, 0.12, 0.15], perle: [0.32, 0.4, 0.46], celle: [1, 0.55, 0.15], nokkel: new THREE.Color(colour).toArray(), nugget: [0.4, 0.27, 0.06], kassett: [0.9, 0.55, 0.12], gullnott: [1, 0.68, 0.14], funn: [0.34, 0.25, 0.1] }[kind] ?? [0.2, 1, 0.4];
     // Nøkkelkortene lyser sterkest, for de ligger ute i mørket.
     const glows = kind === 'nokkel' ? [[4.6, 1.6], [1.3, 1.1]] : [[2.6, 2]];
     const halo = look.billboards(glows.map(([wide, much]) => ({ place: [position.x, position.y, position.z, 0], size: [wide, wide], tint: [...rgb.map((c) => c * much), 0] })), look.halo());
@@ -890,6 +898,7 @@ export class Quest {
     for (const item of this.items) {
       if (item.taken || item.stowed) continue;
       item.mesh.rotation.y += delta * 1.1;
+      if (item.kind === 'funn') item.mesh.visible = item.halo.visible = inSight(this, item);
       item.mesh.position.y = item.home.y + 0.05 * Math.sin(this.time * 1.7 + item.home.x);
     }
     this.pointOut(delta);
@@ -1109,6 +1118,7 @@ export class Quest {
       if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, game.inVR ? 0.7 : 1.3, 0.36, game.inVR ? 0.8 : 1.4) : near(item.mesh.position, item.body, item.hand, item.tall)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       if (item.kind === 'nugget') { game.say(takeNugget(this, item.id, item.home), 4); continue; }
+      if (item.kind === 'funn') { game.sound.once('jubel'); game.shudder?.(0.8, 160); game.say(`You found a secret!\n${findHere(this.bane.key)?.name ?? ''}`, 4); continue; }
       if (item.kind === 'kassett' || item.kind === 'gullnott') { this.keepsake(item.kind); continue; }
       game.sound.once(item.kind === 'liv' ? 'liv' : 'bit');
       if (item.kind === 'bit') {

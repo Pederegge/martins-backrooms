@@ -8,7 +8,7 @@ import { ADMIN } from './familie.js';
 import { note, noted } from './funn.js';
 import { HATS, open } from './hatter.js';
 import { FEATS, LOCKS, earned } from './laaser.js';
-import { PLACES, passed } from './lagret.js';
+import { PLACES, wayTo } from './lagret.js';
 import { BOSSES, DUEL_NAME, ORDER } from './lett.js';
 import { MEMORIES } from './minne.js';
 import { foundIn } from './nuggets.js';
@@ -104,7 +104,7 @@ export const CHAPTERS = [
   { key: 'klar', name: 'CLOTHES', colour: '#8456c4', pale: true, items: [
     ...HATS.map((h) => ({ id: `hatt-${h.kind}`, name: `${h.kind[0].toUpperCase()}${h.kind.slice(1)} hat`, hint: `Find ${h.needs} gold nuggets.`, of: 1, have: () => Number(open(h)) })),
     ...SHELF.map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),
-    ...part('STORY PRIZES', STORY.map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${passed(g.story)}.`, of: 1, have: () => Number(owns(g.id)) }))),
+    ...part('STORY PRIZES', STORY.map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${wayTo(g)}.`, of: 1, have: () => Number(owns(g.id)) }))),
     ...part('TREASURE CHESTS', GOODS.filter((g) => g.chest).map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `Open the chest in ${WORLDS[g.chest]}.`, of: 1, have: () => Number(owns(g.id)) }))),
     ...part('FOR YOUR PET', PETSTUFF.map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: g.price ? `${g.price} points in the shop, when you have a pet.` : 'Your pet can find it in the big jungle.', of: 1, have: () => Number(owns(g.id)) }))),
     // Alt i pakkene fra butikken, med byggedelene.

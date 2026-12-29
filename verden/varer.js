@@ -49,15 +49,15 @@ export const GOODS = [
   { id: 'astronauthjelm', slot: 'hat', name: 'Astronaut helmet', chest: 'maane' },
 
   // Tingene fra historien. story er banen de hører til: den første gangen du kommer deg videre derfra, er tingen din, se place() i oppgaver.js. Formene er i historieting.js.
-  { id: 'exithatt', slot: 'hat', name: 'Exit hat', story: 'martins-kart' },
-  { id: 'blekksprut', slot: 'buddy', name: 'Baby octopus', story: 'havet' },
-  { id: 'lappebamse', slot: 'buddy', name: 'Patched teddy', story: 'bum' },
-  { id: 'kjegle', slot: 'hat', name: 'Lost cone', story: 'ruinbyen' },
+  { id: 'exithatt', slot: 'hat', name: 'Exit hat', story: 'martins-kart', hidden: true },
+  { id: 'blekksprut', slot: 'buddy', name: 'Baby octopus', story: 'havet', hidden: true },
+  { id: 'lappebamse', slot: 'buddy', name: 'Patched teddy', story: 'bum', hidden: true },
+  { id: 'kjegle', slot: 'hat', name: 'Lost cone', story: 'ruinbyen', hidden: true },
   { id: 'tordensky', slot: 'buddy', name: 'Storm cloud', story: 'storm' },
-  { id: 'banankasse', slot: 'hat', name: 'Banana box', story: 'oya' },
-  { id: 'ekstraoyne', slot: 'face', name: 'Extra eyes', story: 'kopiene' },
+  { id: 'banankasse', slot: 'hat', name: 'Banana box', story: 'oya', hidden: true },
+  { id: 'ekstraoyne', slot: 'face', name: 'Extra eyes', story: 'kopiene', hidden: true },
   { id: 'gladiatorhjelm', slot: 'hat', name: 'Champion helmet', story: 'arena' },
-  { id: 'pels-alien', slot: 'mark', mark: 'alien', name: 'Alien fur', story: 'romskip' },
+  { id: 'pels-alien', slot: 'mark', mark: 'alien', name: 'Alien fur', story: 'romskip', hidden: true },
 
   // Medaljene. Du får den når du tar en av pokalene i cups, se pokalene i samlebok-liste.js. win er stedet du vinner den, og tint er båndet.
   { id: 'medalje-gladiator', slot: 'medal', name: 'Gladiator medal', cups: ['gladiator'], win: 'Gladiator', tint: '#d3202c' },
