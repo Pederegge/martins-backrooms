@@ -6,7 +6,9 @@ import { canvasTexture } from './kosmos.js';
 import { roundDue, roundSeen } from './oppgaver.js';
 import { ICE, pane, slot } from './lysramme.js';
 import { GOLD, LEAF, CREAM, climb, climbs, count, knock, ladder, titleOf, words } from './regnskap.js';
+import { basket } from './felleskurv.js';
 import { newPlace } from './navn.js';
+import { METALS, nextCup } from './pokaler.js';
 
 const [W, H] = [1024, 560];
 const WIDE = 1.08;                       // meter
@@ -109,8 +111,18 @@ export class RoundCard {
     words(pen, `+${count(sum.points, (time - FIRST) / COUNTS)}`, 86, 262, 116 * swell, CREAM, 'left', 360);
     words(pen, 'YOUR POINTS', 940, 206, 34, GOLD, 'right', 400);
     words(pen, (sum.total - sum.points + Math.round(sum.points * pour)).toLocaleString('en'), 940, 286, 92 * (1 + 0.15 * Math.max(0, 1 - Math.abs(pour - 1) * 6)), GOLD, 'right', 420);
-    if (climb(pen, sum, pour, { x: 56, y: 432, wide: W - 112, size: 48 })) words(pen, 'NEW RANK!', W / 2, 502, 38, LEAF, 'center');
+    if (climb(pen, sum, pour, { x: 56, y: 426, wide: W - 112, size: 48 })) words(pen, 'NEW RANK!', W / 2, 500, 38, LEAF, 'center'); else this.foot(sum);
     this.map.needsUpdate = true;
     this.done = pour >= 1;
+  }
+
+  // Nederst: pokalen du nettopp tok, eller den neste du kan ta. Er du med venner, står kurven dere fyller sammen til høyre.
+  foot(sum) {
+    const { pen } = this;
+    const [won, next, crew] = [METALS[(sum.cup ?? 0) - 1], nextCup(sum.key), basket()];
+    const room = crew ? 560 : W - 120;
+    if (won) words(pen, `${won.name.toUpperCase()} TROPHY!`, 60, 502, 38, won.tint, 'left', room);
+    else if (next) words(pen, `${next.name.toUpperCase()}: ${next.hint.replace(/^[A-Z][\w ]+: ./, (s) => s.slice(-1).toUpperCase())}`, 60, 502, 30, next.tint, 'left', room);
+    if (crew) words(pen, `BASKET ${crew.have}/${crew.full}`, W - 60, 502, 30, GOLD, 'right', 320);
   }
 }
