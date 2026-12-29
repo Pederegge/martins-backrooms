@@ -7,6 +7,7 @@ import { Pile, Puffs, many, setMood } from './ruinlys.js';
 import { Titan } from './titan.js';
 import { Taken } from '../monstre/grep.js';
 import { Throwing } from './kast.js';
+import { BoatFilm } from './baatfilm.js';
 import { Pipe, beat } from './ror.js';
 import { Guard, loadGuards, outside } from './vakter.js';
 import { boatModel, canModel } from './baat.js';
@@ -731,7 +732,7 @@ export class City {
     if (quest.tempo.key === quest.bane.key) quest.tempo.finish();
     quest.left = Math.max(quest.left, quest.tempo.begin('storm', TIMES.storm)); // klokka skal aldri hoppe nedover
     quest.wasOpen = true;
-    quest.finale = new Ride(game, this);
+    quest.finale = new BoatFilm(game, this, () => { quest.finale = new Ride(game, this); });
   }
 
   leave() {

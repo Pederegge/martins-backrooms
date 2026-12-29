@@ -29,6 +29,7 @@ import { CopyClock } from './kopiklokke.js';
 import { Cameras } from './kopikameraer.js';
 import { HandMarks, along, trail } from './haandmerker.js';
 import { route } from './etterlatt.js';
+import { BoFilm } from './gjensyn.js';
 
 const GATE = { x: 16, y: 21 };
 const START = { x: 16, y: 27, turn: 0 };
@@ -53,6 +54,7 @@ const [CLUE, PUZZLED] = [18, 80]; // sekunder foran burene før Pip sier hva du 
 const CLUES = ['Count arms and heads!', 'Count eyes and hands!', 'Wave! Who copies you?']; // ett til hvert rom
 const HELPS = ['Real Bo has\ntwo arms and one head.', 'Real Bo has\ntwo eyes and two hands.', 'Move your hands.\nReal Bo will not copy you.'];
 const STEPS = 4;         // ruter mellom hvert spor etter Bo
+const OUT = 2.4;         // så langt foran cella står dere i filmen når han er fri, i meter
 const JOY = 0.9;         // så lenge er han fri før strålen kommer
 const [HIGH, GONE] = [0.75, 2.8]; // så høyt henger han mens Pip jobber, og så lenge varer det når ingen stopper strålen
 const [WORKS, GIVES] = [1, 6]; // sekunder Pip bruker på platen, og så lenge venter vi på at han kommer dit
@@ -555,13 +557,20 @@ export class Copies {
     this.count();
     this.friends.gather(game.head, 9);
     this.friends.post = this.friends.stay = null;
-    this.friends.join(BO.id, ape).begin('beat', { length: 1.8 });
+    this.friends.join(BO.id, ape);
     this.bold = 0;
     this.brood = room;
     ape.root.visible = false;
     this.friends.cuddle.known.add(BO.id);
     game.sound.once('bit');
-    talk(game, this.friends.mates.find((m) => m.id === BO.id), this.quest.keeps?.has(BO.wears) ? 'My scarf! Nice one.' : 'Get behind me!', this.quest.keeps?.has(BO.wears) ? 'jubel' : 'redd');
+    // Du gir ham skjerfet, om du fant det, og så en high five, se gjensyn.js.
+    const { mates } = this.friends;
+    this.quest.finale = new BoFilm(game, { spot: { x: b.middle.x + OUT * Math.sin(b.heading), z: b.middle.z + OUT * Math.cos(b.heading) }, from: { x: game.head.x, z: game.head.z }, mates }, Boolean(this.quest.keeps?.has(BO.wears)), () => {
+      game.arrive(true);
+      const bo = mates.find((m) => m.id === BO.id);
+      bo.begin('beat', { length: 1.8 });
+      talk(game, bo, 'Get behind me!', 'redd');
+    });
   }
 
   // Et rom til er løst.
