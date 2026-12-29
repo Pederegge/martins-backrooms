@@ -235,7 +235,7 @@ async function build(bane, renderer) {
   const group = new THREE.Group();
   const coat = painted();
   const mats = {
-    dust: rich(grit(dust, { pale: 0.94, bright: 1.55 }), { relief: 0.016, worn: 0.25, warm: 0.02 }),
+    dust: rich(grit(dust, { pale: 0.94, bright: 1.55 }), { relief: 0.006, worn: 0.25, warm: 0.02 }),
     stone: rich(grit(dust, { pale: 0.9, bright: 1.35 }), { relief: 0.022, worn: 0.35, warm: 0.02 }),
     gloss: rich(grit(coat, { pale: 0, bright: 1.1, wet: 0.7 }), { relief: 0, worn: 0.1, warm: 0.03 }),
   };

@@ -154,6 +154,10 @@ export class Arena {
     for (const b of this.bowls) light.sources.push({ x: b.x, y: b.y + 0.3, z: b.z, rgb: [1, 1, 1], group: FIRE, power: 11, key: 3.4, down: null, corners: [[0, 0]] }); // key: figurene får mer av det enn sanden, så de synes mot mørket
     this.bowls.forEach((b, i) => look.shared.uBowls.value[i].set(b.x, b.y + 0.4, b.z));
     this.doors = bane.key === 'bossjakt' ? null : new Doors(MIDDLE, FLAT, SLANT); // i Boss rush er bildet tungt nok fra før, og der kommer alle opp av sanden
+    // Kanten av bassenget: midten av hver side, og veien inn mot vannet.
+    const wet = (x, y) => bane.waterAt(x, y) > 0, sides = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    this.shore = [];
+    for (let y = 1; y < 31; y++) for (let x = 1; x < 31; x++) if (wet(x, y)) for (const [a, b] of sides) if (!wet(x + a, y + b)) this.shore.push([(x + 0.5 + a / 2) * CELL, (y + 0.5 + b / 2) * CELL, -a, -b]);
     this.tracks = new Tracks(MIDDLE, 2 * FLAT + 4);
     for (const { x, z } of bane.ruins ?? []) this.tracks.stamp(CRATER, x, z, x + z, 1.25); // sanden har lagt seg opp rundt søylene
     // Lyskasterne henger på muren bak benkene, på hver sin side.
@@ -228,6 +232,31 @@ export class Arena {
     return [...way.normalize().toArray(), 0.22 + this.glow(x, y, z, 0, 0.3, 0)[9]];
   }
 
+  // Kantsteinen rundt vannet, og stein som har rast ned langs muren. Alt er lavt nok til å gå over, eller ligger helt inntil veggen.
+  masonry(list, push, at) {
+    const chunk_ = (seed, w, h, d) => {
+      const g = new THREE.BoxGeometry(w, h, d, 2, 1, 2), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)], k = roll(seed + Math.round(x * 40) * 3.1 + Math.round(y * 40) * 7.7 + Math.round(z * 40) * 1.3);
+        const in_ = (Math.abs(x) > w * 0.4 && Math.abs(z) > d * 0.4 ? 0.8 : 1) * (y > 0 ? 0.9 : 1) + 0.09 * (k - 0.5);
+        p.setXYZ(i, x * in_, y + (y > 0 ? 0.3 * h * (k - 0.5) : 0), z * in_);
+      }
+      g.computeVertexNormals();
+      return g;
+    };
+    for (const [n, [x, z, ix, iz]] of this.shore.entries()) for (let i = 0; i < 3; i++) {
+      const t = (i - 1) * 0.66 + 0.1 * (roll(n * 3 + i) - 0.5), s = roll(n * 7 + i * 2.3);
+      push(list, chunk_(n * 5 + i, 0.64 + 0.1 * s, 0.2, 0.4 + 0.12 * s), at(x + iz * t - ix * 0.1, 0.0 + 0.03 * s, z + ix * t - iz * 0.1, [ix + 0.16 * (s - 0.5), iz + 0.16 * (roll(n + i * 5) - 0.5)]));
+    }
+    const wall = along(-0.28);
+    for (let i = 0; i < wall.length; i++) for (let k = 0; k < 2; k++) {
+      const n = i * 2 + k + 0.7;
+      if (roll(n * 1.9) > 0.42 || i % (STEPS + 1) === STEPS || Math.abs(i % (STEPS + 1) - STEPS / 2) < 1.6) continue; // dørene står midt på sidene
+      const s = 0.14 + 0.26 * roll(n * 3.3) ** 2, { x, z, inward } = wall[i];
+      push(list, chunk_(n * 11, s * 1.5, s, s * 1.2), at(x + inward[0] * 0.16 * roll(n * 5) + inward[1] * k * 0.42, s * 0.36, z + inward[1] * 0.16 * roll(n * 5) - inward[0] * k * 0.42, [roll(n) - 0.5, roll(n + 3) - 0.5], 0.5 * (roll(n * 7) - 0.5)));
+    }
+  }
+
   build(parts, set, flames) {
     parts.base = 0;
     const sheet = (material, a, b, ya, yb, normal, v0, v1, shadeA = 1, shadeB = 1) => {
@@ -296,7 +325,7 @@ export class Arena {
       }
       // Lange faner ned langs veggen rundt sanden.
       const [f, g] = [ring(-0.12)[i], ring(-0.12)[(i + 1) % 8]];
-      for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2.3, 6, 14), at(f[0] + (g[0] - f[0]) * t, 1.95, f[1] + (g[1] - f[1]) * t, inward));
+      for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2.3, 4, 9), at(f[0] + (g[0] - f[0]) * t, 1.95, f[1] + (g[1] - f[1]) * t, inward));
     }
     const cloths = look.join(cloth);
     this.fires = fires; // de tegnes sammen med ilden i skålene, se kindle
@@ -311,10 +340,18 @@ export class Arena {
     // Søylene med ildfat.
     const pillars = [];
     const irons = [];
+    this.masonry(pillars, push, at);
     for (const b of this.bowls) {
       const inward = [MIDDLE - b.x, MIDDLE - b.z];
-      push(pillars, new THREE.CylinderGeometry(0.27, 0.33, b.y - 0.35, 10), at(b.x, (b.y - 0.35) / 2, b.z, inward));
-      push(pillars, new THREE.CylinderGeometry(0.42, 0.42, 0.2, 8), at(b.x, 0.1, b.z, inward));
+      // Trommer av stein oppå hverandre, litt skjevt, med fot og kapitél.
+      const tall = b.y - 0.35, drums = Math.max(2, Math.round((tall - 0.62) / 0.95)), each = (tall - 0.62) / drums;
+      for (let i = 0; i < drums; i++) {
+        const [r0, r1] = [0.325 - 0.055 * i / drums, 0.325 - 0.055 * (i + 1) / drums], n = b.x * 3 + b.z + i;
+        push(pillars, new THREE.LatheGeometry([[r0 - 0.025, 0], [r0, 0.03], [r1, each - 0.03], [r1 - 0.025, each]].map((q) => new THREE.Vector2(...q)), 8), at(b.x + 0.022 * (roll(n) - 0.5), 0.34 + i * each, b.z + 0.022 * (roll(n + 9) - 0.5), [roll(n + 4) - 0.5, roll(n + 6) - 0.5]));
+      }
+      push(pillars, new THREE.BoxGeometry(0.9, 0.16, 0.9), at(b.x, 0.08, b.z, inward));
+      push(pillars, new THREE.LatheGeometry([[0.44, 0.15], [0.45, 0.2], [0.42, 0.25], [0.36, 0.27], [0.38, 0.31], [0.32, 0.35]].map((q) => new THREE.Vector2(...q)), 9), at(b.x, 0, b.z, inward));
+      push(pillars, new THREE.LatheGeometry([[0.26, 0], [0.31, 0.04], [0.28, 0.08], [0.38, 0.19], [0.44, 0.2], [0.44, 0.29], [0.2, 0.3]].map((q) => new THREE.Vector2(...q)), 9), at(b.x, tall - 0.29, b.z, inward));
       push(irons, new THREE.CylinderGeometry(0.5, 0.2, 0.35, 10), at(b.x, b.y - 0.18, b.z, inward));
       flames.push({ place: [b.x, b.y + 0.55, b.z, roll(b.x)], size: [1.35, 1.7] });
     }
