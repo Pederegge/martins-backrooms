@@ -18,10 +18,11 @@ import { buy, owns, points, priceOf, putOn, stamp, worn } from './oppgaver.js';
 import { live, wear } from './pynt-paa.js';
 import { ICE, METAL, SUN, bar, beams, glass, halo, framed, lights, limelight, tinted } from './lysramme.js';
 import { icons, tileOf } from './regnskap.js';
+import { METALS } from './pokaler.js';
 import { chest, medal, sheetOf } from './rombilder.js';
 import { DIM, ON, write } from './teknikk.js';
 import { WORLDS } from './skjult.js';
-import { GOODS, PACKS, goodOf, partsIn } from './varer.js';
+import { GOODS, PACKS, goodOf, metalOf, partsIn } from './varer.js';
 
 const GOLD = '#ffc94d';
 const DOTS = 640;                       // punkter per meter
@@ -613,7 +614,7 @@ export class Shop {
       const size = Math.min(2 * a - 12, 2 * b - (name ? 88 : 50));
       const image = tileOf(this.pictures, good);
       if (image) pen.drawImage(...image, x - size / 2, y - b + 8, size, size);
-      else if (good.cups) medal(pen, good.tint, x, y - b + 8 + size / 2, size, owns(good.id));
+      else if (good.cups) medal(pen, good.tint, x, y - b + 8 + size / 2, size, owns(good.id), METALS[metalOf(good.id) - 1]);
       else if (good.level) write(pen, `LV ${good.level}`, x, y - b + 8 + size / 2, 34, GOLD, { align: 'center', weight: 800 });
       else if (good.chest) chest(pen, x, y - b + 10 + size / 2, size * 0.36, owns(good.id));
       if (name) write(pen, name, x, y + b - 56, 26, '#e8e2cf', { align: 'center', weight: 800, room: 2 * a - 14 });

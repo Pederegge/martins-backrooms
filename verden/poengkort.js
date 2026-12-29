@@ -4,6 +4,7 @@ import { SUN, framed, glass } from './lysramme.js';
 import { homeApe, APES } from '../monstre/valgt.js';
 import { Buttons } from './knapper.js';
 import { LEVELS, badge, levelOf } from './nivaaer.js';
+import { basket, basketStamp } from './felleskurv.js';
 import { KINDS, points, stamp, swap, task } from './oppgaver.js';
 import * as sums from './samlet.js';
 import { ON, write } from './teknikk.js';
@@ -57,7 +58,7 @@ export class YourBoard {
     const have = points();
     this.shown ??= have;
     if (this.shown !== have) this.shown = Math.abs(have - this.shown) < 2 ? have : this.shown + (have - this.shown) * Math.min(1, delta * 5);
-    const now = `${stamp()} ${sums.stamp()} ${Math.round(this.shown)} ${homeApe()}`;
+    const now = `${stamp()} ${basketStamp()} ${sums.stamp()} ${Math.round(this.shown)} ${homeApe()}`;
     if (now !== this.drawn) { this.drawn = now; this.draw(); }
   }
 
@@ -86,8 +87,22 @@ export class YourBoard {
     pen.fillStyle = mine.tint;
     pen.beginPath(); pen.roundRect(bx, by, Math.max(34, bw * part), 34, 17); pen.fill();
     if (next) write(pen, `GIFT: ${goodOf(next.gift)?.name.toUpperCase() ?? '?'}`, W / 2, by + 18, 25, '#ffffff', { align: 'center', weight: 800 });
-    write(pen, 'MORE POINTS', 24, 502, 34, GOLD, { weight: 800 });
-    write(pen, `SWITCH GAMES: +${EXTRAS.skift}`, W - 24, 503, 26, ON, { align: 'right', weight: 700 });
+    // Er du med venner, står kurven dere fyller sammen her.
+    const crew = basket();
+    if (crew) {
+      pen.fillStyle = '#050a08';
+      pen.beginPath(); pen.roundRect(18, 480, W - 36, 44, 22); pen.fill();
+      pen.save();
+      pen.beginPath(); pen.roundRect(18, 480, W - 36, 44, 22); pen.clip();
+      pen.fillStyle = '#b8641e';
+      pen.fillRect(18, 480, (W - 36) * (crew.have / crew.full), 44);
+      pen.restore();
+      write(pen, `FRIENDS' BASKET ${crew.have}/${crew.full}`, 40, 503, 28, '#ffffff', { weight: 800 });
+      write(pen, `+${crew.each} EACH`, W - 40, 503, 28, GOLD, { align: 'right', weight: 800 });
+    } else {
+      write(pen, 'MORE POINTS', 24, 502, 34, GOLD, { weight: 800 });
+      write(pen, `SWITCH GAMES: +${EXTRAS.skift}`, W - 24, 503, 26, ON, { align: 'right', weight: 700 });
+    }
     KINDS.forEach((kind, i) => this.challenge(task(kind), TINTS[kind], TOP + i * STEP));
     this.map.needsUpdate = true;
   }

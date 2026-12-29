@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import { chosenApe } from '../monstre/valgt.js';
 import { Chimp, loadApes } from './ape.js';
 import { swordLook } from '../monstre/sverdpynt.js';
+import { dressPet, undressPet } from './dyrepynt.js';
+import { petKind, petOwned, petWear, sizeOf } from './dyret.js';
+import { loadKind, plainPet } from './dyrevenn.js';
 import { FIGURES, choose } from './figurer.js';
 import { HandTrail } from './haandspor.js';
 import { crest } from './hattemaal.js';
@@ -22,11 +25,13 @@ import { LEVELS } from './nivaaer.js';
 import { buy, goal, owns, points, priceOf, putOn, saveFor, worn } from './oppgaver.js';
 import { bareClothes, live, loose, takeOff, wear } from './pynt-paa.js';
 import { roleSign } from './rolletegn.js';
+import { METALS } from './pokaler.js';
 import { chest, medal, picture, sheetOf } from './rombilder.js';
 import { WORLDS } from './skjult.js';
 import { SLOTS, STYLE, keepLook, looks, restyle, roleOf, styled } from './stil.js';
+import { myLook } from './miniklone.js';
 import { MONO } from './teknikk.js';
-import { GOODS, furOf, goodOf, partsIn } from './varer.js';
+import { GOODS, PETSTUFF, furOf, goodOf, metalOf, partsIn } from './varer.js';
 
 // Er den åpen for alle? false viser knappen bare med ?closet i adressen.
 const READY = true;
@@ -44,7 +49,9 @@ const SURE = 4;                         // så lenge du har på deg til å svare
 const [ACROSS, DOWN] = [4, 4];          // ruter på hylla
 const SHOT = 200;                       // bildet av et antrekk
 const WALL = { party: 'Party hat', propeller: 'Propeller hat', cowboy: 'Cowboy hat', coconut: 'Coconut hat', top: 'Top hat', pirate: 'Captain hat', wizard: 'Wizard hat', viking: 'Viking helmet' };
-const ROWS = [['set', 'SETS'], ['suit', 'COSTUME'], ['hat', 'HAT'], ['face', 'FACE'], ['hands', 'HANDS'], ['buddy', 'BUDDY'], ['trail', 'TRAIL'], ['blade', 'SWORD'], ['medal', 'MEDAL'], ['ape', 'APE'], ['fur', 'COLOR'], ['mark', 'PATTERN'], ['paint', 'FACE PAINT'], ['head', 'HEAD SIZE'], ['role', 'ROLE']];
+const ROWS = [['set', 'SETS'], ['suit', 'COSTUME'], ['hat', 'HAT'], ['face', 'FACE'], ['hands', 'HANDS'], ['buddy', 'BUDDY'], ['trail', 'TRAIL'], ['blade', 'SWORD'], ['medal', 'MEDAL'], ['ape', 'APE'], ['fur', 'COLOR'], ['mark', 'PATTERN'], ['paint', 'FACE PAINT'], ['head', 'HEAD SIZE'], ['role', 'ROLE'], ['pet', 'PET']];
+const PET = ['pethat', 'petneck'];      // raden til dyret har begge plassene. Den er bare med når du har et dyr
+const PET_HIGH = 0.78;                  // så høyt dyret er på scenen, for en ape på en meter
 const SEWN = ['suit', 'hands', 'set'];  // det som er malt på apen, og ikke har en form for seg selv
 const FREE = ['ape', ...Object.keys(STYLE)];
 const V = (...a) => new THREE.Vector3(...a);
@@ -54,18 +61,18 @@ const [FORWARD, UP] = [V(0, 0, -1), V(0, 1, 0)];
 const rgb = (c) => `#${new THREE.Color(...c).getHexString()}`;
 
 // Det som finnes i en rad. free er det som er gratis, wall en hatt fra veggen, og good en vare.
-const last = (g) => (g.chest || g.story ? 1 : g.level || g.book || g.cups ? 2 : 0);
+const last = (g) => (g.chest || g.story ? 1 : g.level || g.book || g.cups || !g.price ? 2 : 0);
 function thingsIn(row) {
   if (row === 'ape') return FIGURES.filter((f) => f.side === 'good' && !f.pal).map((f) => ({ id: f.id, name: f.name, free: true, tile: `ape-${f.id}` }));
   if (row === 'mark') return STYLE.mark.map((s) => { const good = furOf(s.id); return { id: good?.id ?? s.id, mark: s.id, name: good?.name ?? s.name, good, free: !good, tile: s.id ? `mark-${s.id}` : `ape-${chosenApe()}` }; });
   if (row === 'role') return STYLE.role.map((s) => ({ id: s.id, name: s.name, free: true, role: s.id }));
   if (FREE.includes(row)) return STYLE[row].map((s) => ({ id: s.id, name: s.name, free: true, tile: s.id ? `${row}-${s.id}` : `ape-${chosenApe()}`, rgb: s.rgb }));
-  const goods = GOODS.filter((g) => g.slot === (row === 'set' ? 'pack' : row)).sort((a, b) => last(a) - last(b)).map((g) => ({ id: g.id, name: g.name, good: g, tile: g.id }));
+  const goods = (row === 'pet' ? PETSTUFF : GOODS.filter((g) => g.slot === (row === 'set' ? 'pack' : row))).sort((a, b) => last(a) - last(b)).map((g) => ({ id: g.id, name: g.name, good: g, tile: g.id }));
   return row === 'hat' ? [...goods, ...HATS.map((h) => ({ id: `hat-${h.kind}`, name: WALL[h.kind], wall: h, tile: `hat-${h.kind}` }))] : goods;
 }
 const parts = (pack) => partsIn(pack).filter((g) => g.slot !== 'build');
 const has = (t) => t.free || (t.wall ? open(t.wall) : owns(t.id));
-const howTo = ({ good, wall }) => (wall ? `Find ${wall.needs} nuggets` : good.story ? passed(good.story) : good.cups ? waitsFor(good.win) || `Win a trophy in ${good.win}` : good.chest ? `Treasure in ${WORLDS[good.chest]}` : good.level ? `Become a ${LEVELS[good.level - 1].name}` : `Find ${good.book} things for the book`);
+const howTo = ({ good, wall }) => (wall ? `Find ${wall.needs} nuggets` : PETSTUFF.includes(good) ? 'Your pet finds it in the jungle' : good.story ? passed(good.story) : good.cups ? waitsFor(good.win) || `Win a trophy in ${good.win}` : good.chest ? `Treasure in ${WORLDS[good.chest]}` : good.level ? `Become a ${LEVELS[good.level - 1].name}` : `Find ${good.book} things for the book`);
 
 let shots = null;
 function pictures() {
@@ -243,6 +250,7 @@ export class ShopRoom {
   // Tingen du har på i en rad, eller det du prøver.
   now(row) {
     if (row === 'set') return null;
+    if (row === 'pet') return this.now(PET[0]) ?? this.now(PET[1]);
     if (this.tries[row]) return this.tries[row];
     return this.mine(row);
   }
@@ -285,7 +293,7 @@ export class ShopRoom {
   // Tingen som skal vises for seg selv, når ITEM ONLY er på.
   get lone() {
     const { pick } = this;
-    return this.only && pick && !FREE.includes(this.row) && (!pick.good?.chest || has(pick)) ? pick : null;
+    return (this.only || (this.row === 'pet' && this.kind === 'klone')) && pick && !FREE.includes(this.row) && (!pick.good?.chest || has(pick)) ? pick : null;
   }
 
   dress() {
@@ -319,7 +327,7 @@ export class ShopRoom {
           const { blade, hilt } = swordLook(own.id, { uTime: { value: 1 }, uPower: { value: 6 }, uFlash: { value: 0 }, uColour: { value: new THREE.Color(0) } });
           inside.add(blade, hilt);
           inside.rotation.z = -0.5;
-        } else inside.add(loose(own.id));
+        } else inside.add(loose(this.row === 'medal' ? `${own.id}-${metalOf(own.id)}` : own.id));
         inside.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(inside, true);
         const wide = box.getSize(V());
@@ -362,6 +370,53 @@ export class ShopRoom {
     this.item.removeFromParent();
     this.item.traverse((o) => { if (o.material && !o.material.userData.glow) o.material.dispose(); }); // formene og malingen deles med resten av spillet
     this.item = null;
+  }
+
+  // --- Dyret ---
+
+  // Dyret du har med deg. Er Max med i stedet, kommer det første du har.
+  get kind() { return petKind() ?? GOODS.find((g) => g.pet && owns(g.id))?.pet ?? null; }
+
+  // Henter dyret til scenen når raden er framme. Den lille klonen har klærne dine, og hentes på nytt når de er byttet.
+  async fetchPet() {
+    const { kind } = this;
+    const want = kind === 'klone' ? `${kind} ${JSON.stringify(myLook())}` : kind;
+    if (!kind || this.petWant === want) return;
+    this.petWant = want;
+    const file = await loadKind(kind);
+    if (this.gone || this.petWant !== want) return;
+    this.dropPet();
+    this.pet = plainPet(file, kind, this.game.figureLight ?? this.game.world.light, this.people, { x: this.spot.x, z: this.spot.z, ground: this.spot.y });
+    this.game.cold = true;
+  }
+
+  dropPet() {
+    if (!this.pet) return;
+    undressPet(this.pet);
+    this.pet.dispose();
+    this.pet = null;
+  }
+
+  // Dyret står på scenen i stedet for apen, med det du prøver på.
+  petting(delta, alone) {
+    const { pet, spot, size, game } = this;
+    if (this.row === 'pet') this.fetchPet().catch((error) => console.error(error));
+    if (!pet) return false;
+    const shown = this.row === 'pet' && !alone;
+    pet.root.visible = shown;
+    if (!shown) { pet.shadow.mesh.visible = false; return false; }
+    const key = JSON.stringify(PET.map((slot) => this.now(slot)?.id ?? null));
+    if (pet.wears !== key) { if (pet.wears) pet.jump(); pet.wears = key; const [hat, neck] = JSON.parse(key); dressPet(pet, { neck, hat }); game.cold = true; }
+    const glad = this.party > 0 || this.dance > 0;
+    if (glad && pet.hop > 0.7) pet.jump();
+    const s = 1 - this.spin;
+    const heading = this.facing + this.turn + 2 * Math.PI * (this.spin ? s * s * (3 - 2 * s) : 0);
+    Object.assign(pet, { x: spot.x, z: spot.z, ground: spot.y, heading, size: (PET_HIGH / pet.own.crown[0]) * (0.85 + 0.15 * sizeOf(pet.kind) / 1.18) * size });
+    Object.assign(pet.last, { x: spot.x, z: spot.z, heading }); // scenen snurrer, dyret går ikke
+    const away = Math.abs(Math.atan2(Math.sin(this.turn), Math.cos(this.turn))) > 1.4;
+    pet.update(delta, game.head, { pose: 'stand', look: this.spin || away ? null : game.head, happy: glad ? 1 : 0.6 });
+    limelight(pet.figure, spot, at.set(Math.sin(this.facing), 0, Math.cos(this.facing)), 1, this.power, spot.y + 1.7 * size);
+    return true;
   }
 
   act(delta) {
@@ -409,7 +464,7 @@ export class ShopRoom {
     if (this.hat?.blades) this.hat.blades.rotation.y += delta * 9;
     limelight(twin.figure, spot, at.set(Math.sin(this.facing), 0, Math.cos(this.facing)), 1, this.power, spot.y + 1.7 * size);
     live(twin, delta);
-    twin.root.visible = !alone;
+    twin.root.visible = !this.petting(delta, alone) && !alone && this.row !== 'pet';
     this.signed();
     // Sporet for seg selv tegnes av to hender som ikke synes.
     const free = alone && this.row === 'trail';
@@ -466,7 +521,7 @@ export class ShopRoom {
 
   // Husker hvordan du så ut, til UNDO.
   remember() {
-    this.past.push({ look: whole(), tries: { ...this.tries } });
+    this.past.push({ look: whole(), tries: { ...this.tries }, pet: petWear() });
     if (this.past.length > 30) this.past.shift();
   }
 
@@ -482,9 +537,12 @@ export class ShopRoom {
 
   get shelf() { return thingsIn(this.row).filter((t) => this.filter === 'all' || (this.filter === 'mine' ? has(t) : !has(t) && Boolean(t.good?.price))); }
 
+  // Hvor tingen sitter. Det er raden, men til dyret er det to plasser i den samme.
+  slotOf(t) { return this.row === 'pet' ? t.good.slot : this.row; }
+
   isOn(t) {
     if (this.row === 'set') return parts(t.id).every((g) => this.now(g.slot)?.id === g.id);
-    return this.now(this.row)?.id === t.id;
+    return this.now(this.slotOf(t))?.id === t.id;
   }
 
   // Trykk på en ting: den kommer på apen. Er den din, har du den på ordentlig, ellers prøver du den.
@@ -496,7 +554,7 @@ export class ShopRoom {
     if (t.good?.chest && !has(t)) return; // hva som er i kista, er en overraskelse
     this.remember();
     if (t.free) { delete this.tries[this.row]; if (this.row === 'ape') choose(this.game, t.id); else restyle({ [this.row]: t.id }); } else if (this.row === 'set') for (const g of parts(t.id)) this.on(g.slot, thingsIn(g.slot).find((one) => one.id === g.id));
-    else this.on(this.row, t);
+    else this.on(this.slotOf(t), t);
     if (!['fur', 'paint', 'head', 'role'].includes(this.row)) this.spin = 1;
   }
 
@@ -522,7 +580,7 @@ export class ShopRoom {
     const { pick, game } = this;
     if (!pick) return;
     if (has(pick)) {
-      if (this.isOn(pick)) { if (this.row === 'set') { for (const g of parts(pick.id)) this.off(g.slot); } else this.off(this.row); } else this.take(pick);
+      if (this.isOn(pick)) { if (this.row === 'set') { for (const g of parts(pick.id)) this.off(g.slot); } else this.off(this.slotOf(pick)); } else this.take(pick);
       return;
     }
     const price = pick.good && priceOf(pick.id);
@@ -545,6 +603,7 @@ export class ShopRoom {
     if (!was) return;
     this.tries = was.tries;
     putWhole(this.game, was.look);
+    for (const [slot, id] of [['petneck', was.pet.neck], ['pethat', was.pet.hat]]) if (id) putOn(id); else strip(slot);
     this.pick = this.now(this.row);
   }
 
@@ -554,14 +613,20 @@ export class ShopRoom {
     this.tries = {};
     this.only = false;
     const any = (list) => list[Math.floor(Math.random() * list.length)];
+    const pet = this.row === 'pet'; // da er det bare dyret som får noe nytt
+    if (pet) for (const slot of PET) { const own = thingsIn(slot).filter(has); if (own.length && Math.random() < 0.8) this.on(slot, any(own)); else strip(slot); }
+    else this.mixUp(any);
+    this.pick = this.now(this.row);
+    [this.spin, this.party] = [1, 1.2];
+    this.game.sound.once('sjimp-glad');
+  }
+
+  mixUp(any) {
     for (const row of ['fur', 'mark', 'paint', 'head']) restyle({ [row]: Math.random() < (row === 'head' ? 0.7 : 0.45) ? null : row === 'mark' ? any(thingsIn('mark').filter(has)).mark : any(STYLE[row]).id });
     for (const row of ['suit', 'hat', 'face', 'hands', 'buddy', 'trail', 'blade']) {
       const own = thingsIn(row).filter(has);
       if (own.length && Math.random() < 0.7) this.on(row, any(own)); else { if (row === 'hat') chooseHat(null); strip(row); }
     }
-    this.pick = this.now(this.row);
-    [this.spin, this.party] = [1, 1.2];
-    this.game.sound.once('sjimp-glad');
   }
 
   // Et antrekk: lagre det du har på, eller ta på det som er lagret.
@@ -601,7 +666,7 @@ export class ShopRoom {
     pen.save();
     if (dark) pen.filter = 'brightness(.5) saturate(.6)';
     if (t.rgb) { pen.fillStyle = rgb(t.rgb); pen.beginPath(); pen.arc(x + size / 2, y + size / 2, size * 0.36, 0, 7); pen.fill(); pen.lineWidth = 4; pen.strokeStyle = 'rgba(232, 247, 255, .5)'; pen.stroke(); }
-    else if (t.good?.cups) medal(pen, t.good.tint, x + size / 2, y + size / 2, size * 0.9, has(t));
+    else if (t.good?.cups) medal(pen, t.good.tint, x + size / 2, y + size / 2, size * 0.9, has(t), METALS[metalOf(t.id) - 1]);
     else if (t.good?.chest && !has(t)) chest(pen, x + size / 2, y + size / 2, size * 0.32, false);
     else if (t.role) roleSign(pen, t.role, x, y, size);
     else if (t.role === null) { pen.lineWidth = 8; pen.strokeStyle = '#3f6470'; pen.beginPath(); pen.arc(x + size / 2, y + size / 2, size * 0.26, 0, 7); pen.moveTo(x + size * 0.32, y + size * 0.68); pen.lineTo(x + size * 0.68, y + size * 0.32); pen.stroke(); }
@@ -614,13 +679,14 @@ export class ShopRoom {
     b.begin();
     b.text('YOU WEAR', 48, 76, 46, SUN);
     const [w, h, gap] = [222, 113, 10];
-    ROWS.forEach(([row, name], i) => {
+    ROWS.filter(([row]) => row !== 'pet' || petOwned()).forEach(([row, name], i) => {
       const [x, y] = [48 + (i % 2) * (w + 20), 116 + Math.floor(i / 2) * (h + gap)];
       const on = row === this.row;
       const t = this.now(row);
-      const trying = Boolean(this.tries[row]);
+      const trying = Boolean(this.tries[row]) || (row === 'pet' && PET.some((slot) => this.tries[slot]));
+      const both = row === 'pet' ? PET.map((slot) => this.now(slot)).filter(Boolean) : [];
       b.plate(x, y, w, h, on ? SUN : TILE);
-      if (row === 'set') { for (const [k, id] of ['godteri', 'robot', 'pirat'].entries()) picture(b.pen, id, x + 18 + k * 56, y + 2, 78); } else if (t) this.thing(b, t, x + w / 2 - 38, y + 3, 76); else b.text('+', x + w / 2, y + 42, 50, on ? INK : '#3f6470', { align: 'center' });
+      if (row === 'set') { for (const [k, id] of ['godteri', 'robot', 'pirat'].entries()) picture(b.pen, id, x + 18 + k * 56, y + 2, 78); } else if (both.length > 1) both.forEach((one, k) => this.thing(b, one, x + w / 2 - 76 + k * 76, y + 3, 76)); else if (t) this.thing(b, t, x + w / 2 - 38, y + 3, 76); else b.text('+', x + w / 2, y + 42, 50, on ? INK : '#3f6470', { align: 'center' });
       if (trying) { b.plate(x + w - 66, y + 8, 58, 30, LEAF, 8); b.text('TRY', x + w - 37, y + 24, 22, INK, { align: 'center' }); }
       b.text(name, x + w / 2, y + h - 18, 26, on ? INK : LEAF, { align: 'center', room: w - 16 });
       b.spots.push({ id: row, x, y, w, h, run: () => this.go(row) });
@@ -655,7 +721,7 @@ export class ShopRoom {
       b.plate(x, y, w, h, on ? SUN : t.id === this.pick?.id ? '#235367' : TILE);
       if (on) b.plate(x + 6, y + 6, w - 12, h - 46, '#2c2410', 11);
       this.thing(b, t, x + (w - 124) / 2, y + 4, 124, !own && !price && !t.good?.chest);
-      b.text(t.free ? t.name.toUpperCase() : own ? 'YOURS' : price ? String(price) : t.good?.chest ? 'TREASURE' : t.wall ? `${t.wall.needs} NUGGETS` : t.good?.story ? 'STORY' : 'TO WIN', x + w / 2, y + h - 20, price && !own ? 32 : 26, on ? INK : own ? LEAF : price ? SUN : SOFT, { align: 'center', room: w - 14 });
+      b.text(t.free ? t.name.toUpperCase() : own ? 'YOURS' : price ? String(price) : t.good?.chest ? 'TREASURE' : t.wall ? `${t.wall.needs} NUGGETS` : t.good?.story ? 'STORY' : this.row === 'pet' ? 'A GIFT' : 'TO WIN', x + w / 2, y + h - 20, price && !own ? 32 : 26, on ? INK : own ? LEAF : price ? SUN : SOFT, { align: 'center', room: w - 14 });
       b.spots.push({ id: `tile-${t.id}`, x, y, w, h, run: () => this.take(t) });
     });
     const low = top + DOWN * (h + gap) + 8;
@@ -670,13 +736,14 @@ export class ShopRoom {
   drawPick(b, y) {
     const { pick } = this;
     if (this.wordLeft > 0) { this.word.split('\n').forEach((line, i) => b.text(line, 48, y + 36 + i * 44, 36, LEAF, { room: 600 })); return; }
-    if (!pick) { b.text(this.row === 'set' ? 'Pick a set to try it on.' : 'Pick something to try it on.', 48, y + 40, 34, SOFT); return; }
+    if (this.row === 'pet' && this.kind === 'klone' && !pick) { ['Mini you wears', 'what you wear.'].forEach((line, i) => b.text(line, 48, y + 36 + i * 44, 34, SOFT)); return; }
+    if (!pick) { b.text(this.row === 'pet' ? 'Pick something for your pet.' : this.row === 'set' ? 'Pick a set to try it on.' : 'Pick something to try it on.', 48, y + 40, 34, SOFT); return; }
     b.text(pick.name, 48, y + 32, 42, PALE, { room: 540 });
     if (pick.free) return;
     const [own, on] = [has(pick), this.isOn(pick)];
     const price = pick.good?.price && priceOf(pick.id);
     const short = price - points();
-    const hint = own ? (on ? 'You have it on' : 'It is yours') : price ? (short > 0 ? `${short} more points to go` : on ? 'You are trying it on' : `${price} points`) : howTo(pick);
+    const hint = own ? (on ? (this.row === 'pet' ? 'Your pet has it on' : 'You have it on') : 'It is yours') : price ? (short > 0 ? `${short} more points to go` : on ? (this.row === 'pet' ? 'Your pet is trying it on' : 'You are trying it on') : `${price} points`) : howTo(pick);
     b.text(hint, 48, y + 84, 30, own ? LEAF : SOFT, { room: 500 });
     const box = [RIGHT[0] - 48 - 260, y + 70, 260, 84];
     if (own) b.key('act', on ? 'TAKE OFF' : 'WEAR IT', box, () => this.press(), { gold: !on, size: 38 });
@@ -880,6 +947,7 @@ export class ShopRoom {
     this.gone = true;
     this.open = false;
     this.clear();
+    this.dropPet();
     this.trail.dispose();
     this.leaves?.dispose();
     for (const b of Object.values(this.boards)) b.dispose();
