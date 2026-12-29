@@ -294,6 +294,7 @@ export const SHAPES = {
     c.box([0, 0.13, 0], [0.3, 0.25, 0.3], { tint: TEAL, skew: 0.012 });
     c.box([0, 0.13, 0], [0.066, 0.254, 0.31], { tint: GOLD, skew: 0.01 });
     c.box([0, 0.13, 0], [0.31, 0.254, 0.066], { tint: GOLD, skew: 0.01 });
+    c.box([0, 0.254, 0], [0.265, 0.012, 0.265], { tint: [0.22, 0.13, 0.08] }); // mørkt nedi, når lokket er av
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (const y of [0.07, 0.19]) for (const [dx, dz] of [[x * 0.09, z * 0.152], [x * 0.152, z * 0.09]]) ball(c, 0.017, [dx, y, dz], CREAM, dx === x * 0.152 ? [0.25, 1, 1] : [1, 1, 0.25], 1);
     return p;
   },
@@ -302,8 +303,9 @@ export const SHAPES = {
     c.box([0, 0.02, 0], [0.33, 0.055, 0.33], { tint: TEAL, skew: 0.012 });
     c.box([0, 0.022, 0], [0.068, 0.057, 0.336], { tint: GOLD, skew: 0.01 });
     c.box([0, 0.022, 0], [0.336, 0.057, 0.068], { tint: GOLD, skew: 0.01 });
-    for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.78, [x, z] = [cos(a), sin(a)]; c.tube([0, 0.055, 0], [x * 0.06, 0.12, z * 0.06], 0.02, GOLD); c.tube([x * 0.06, 0.12, z * 0.06], [x * 0.115, 0.075, z * 0.115], 0.024, GOLD); c.tube([x * 0.115, 0.075, z * 0.115], [0, 0.055, 0], 0.018, GOLD); }
-    ball(c, 0.03, [0, 0.07, 0], RED, [1, 0.8, 1]);
+    const b = p.as(FRUIT);
+    for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.78, [x, z] = [cos(a), sin(a)]; b.tube([0, 0.055, 0], [x * 0.06, 0.12, z * 0.06], 0.024, RED); b.tube([x * 0.06, 0.12, z * 0.06], [x * 0.115, 0.075, z * 0.115], 0.028, RED); b.tube([x * 0.115, 0.075, z * 0.115], [0, 0.055, 0], 0.022, RED); }
+    ball(b, 0.03, [0, 0.07, 0], GOLD, [1, 0.8, 1]);
     return p;
   },
   pearl() { const p = new Pile(); ball(p.as(METAL), 0.1, [0, 0, 0], [3.4, 3.1, 3.3], [1, 1, 1], 3); return p; },
