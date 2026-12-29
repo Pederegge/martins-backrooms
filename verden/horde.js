@@ -52,7 +52,15 @@ const [v, w] = [new THREE.Vector3(), new THREE.Vector3()];
 const UP = new THREE.Vector3(0, 1, 0);
 
 // Hvem som kommer i denne bølgen, i den rekkefølgen de graver seg opp, og hvor mange stier de bruker.
-export function waveOf(wave, random = Math.random) {
+// more er hvor mange flere det er fordi dere er flere, der 0 er ingen. De er av de samme slagene, og de kommer spredt.
+export function waveOf(wave, random = Math.random, more = 0) {
+  const { lanes, list } = plain(wave, random);
+  const kinds = list.filter((k) => !BREEDS[k].boss);
+  for (let i = Math.round(more * list.length); i > 0; i--) list.splice(1 + Math.floor(random() * (list.length - 1)), 0, kinds[Math.floor(random() * kinds.length)]);
+  return { lanes, list };
+}
+
+function plain(wave, random) {
   if (wave <= FIRST) { const { lanes, list } = WAVES[wave - 1]; return { lanes, list: list.split(' ') }; }
   let left = 24 + 3 * (wave - FIRST);
   const list = [];
@@ -579,7 +587,8 @@ export class Horde {
 
   // Hvilke stier den neste bølgen kommer på, så du kan se det på forhånd.
   plot(wave) {
-    this.next = waveOf(wave);
+    this.counted = this.net?.more ?? 0;
+    this.next = waveOf(wave, Math.random, this.counted);
     const first = this.lanes[0] ?? 0;
     this.lanes = LANES.map((_, i) => (first + (wave > 1 ? 1 : 0) + i) % LANES.length).slice(0, this.next.lanes);
   }
@@ -592,6 +601,7 @@ export class Horde {
   }
 
   send(wave) {
+    if ((this.net?.more ?? 0) !== this.counted) this.next = { ...waveOf(wave, Math.random, this.net.more), lanes: this.next.lanes }; // noen kom eller gikk mens dere bygde
     this.queue = [...this.next.list];
     this.pitch(wave);
     this.wait = 0.6;
@@ -652,7 +662,7 @@ export class Horde {
         const kind = this.queue.shift();
         free.rise(kind, at, this.tough);
         this.count++;
-        this.wait = between(0.5, 1.4);
+        this.wait = between(0.5, 1.4) * (this.net?.soon ?? 1);
         free.m.voice.once(boss ? 'uhyre' : 'knurr', boss ? 1.4 : 0.9);
         this.dust(at.x, at.h, at.z, 1.2);
       } else if (!free && this.queue.length > 1) { this.queue.push(this.queue.shift()); this.wait = 0.5; } else this.wait = 0.4;

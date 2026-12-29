@@ -4,11 +4,12 @@
 import * as THREE from 'three';
 import { Fellowship, number, short } from './fellesskap.js';
 import { BREEDS } from './horde.js';
+import { TEAM } from './lett.js';
+import { Tide } from './medgang.js';
 
 const [MOVES, STATE] = [0.1, 0.5]; // sekunder mellom hver gang vi sier hvor monstrene er, og hvordan det står
 const FAR = 500;                   // meter. Alt utenfor er tull
 const HARDEST = 30;                // et slag kan aldri være hardere enn dette
-const MORE = 0.35;                 // så mye mer tåler de for hver venn som er med
 const CHOOSES = 45;                // så lenge venter den neste bølgen på en som velger kort eller bygger på kartet
 const SHARED = ['rate', 'traps', 'logs', 'heal', 'bananas']; // kortene som gjelder borgen, og ikke bare deg
 const fine = (...a) => a.every((v) => Number.isFinite(v) && Math.abs(v) < FAR);
@@ -36,14 +37,17 @@ class Pal {
 export class CastleNet extends Fellowship {
   constructor(chapter) {
     super(chapter.game, { kind: 'borg', me: 'you', Pal, fits: (g) => g === 'overlev' });
-    Object.assign(this, { chapter, always: true, streamed: 0, stated: 0, waited: 0, run: 1 });
+    Object.assign(this, { chapter, always: true, streamed: 0, stated: 0, waited: 0, run: 1, tide: new Tide() });
   }
 
   get ground() { return 'overlev'; }
   get settled() { return true; }
   get follows() { return this.company && !this.leads; }
   get players() { return this.pals.map((p) => p.player); }
-  get tough() { return 1 + MORE * this.pals.length; }
+  get tough() { return 1 + TEAM.overlev.tough * this.pals.length; }
+  // Hvor mange flere tyver det er fordi dere er flere, og hvor fort de kommer etter hverandre.
+  get more() { return this.company ? TEAM.overlev.foes * this.pals.length + this.tide.foes - 1 : 0; }
+  get soon() { return TEAM.overlev.soon ** this.pals.length; }
   get gist() { const { chapter, game } = this; return { v: Boolean(chapter.offer || chapter.table?.open), d: Boolean(game.trip || game.slings?.hanging) }; }
 
   met(p, d) { p.chooses = d.v === true; p.down = d.d === true; }
@@ -78,7 +82,7 @@ export class CastleNet extends Fellowship {
       return;
     }
     if (seat !== this.boss) return;
-    if (d.a === 'stand') this.stands(d);
+    if (d.a === 'stand') { this.tide.set(d.m); this.stands(d); }
     if (d.a === 'er' && Array.isArray(d.l) && !chapter.over) horde.mirror(d.l.slice(0, 8));
     if (d.a === 'falt') this.fell(d);
     if (d.a === 'vekk') chapter.fled(number(d.n, 0, 3), Number.isFinite(d.l) ? number(d.l, 0, 10) : undefined);
@@ -154,7 +158,7 @@ export class CastleNet extends Fellowship {
     const { horde, defence } = chapter;
     if (chapter.over || chapter.after) return;
     this.tell('stand', {
-      g: this.run, s: chapter.state, w: chapter.waves, h: short(chapter.health), b: chapter.bananas, v: short(chapter.left), t: short(chapter.played), n: horde.felled, r: horde.left, f: chapter.fresh ?? null, e: chapter.lesson,
+      g: this.run, s: chapter.state, w: chapter.waves, h: short(chapter.health), b: chapter.bananas, v: short(chapter.left), t: short(chapter.played), n: horde.felled, r: horde.left, f: chapter.fresh ?? null, e: chapter.lesson, m: this.tide.level,
       q: horde.queue, l: horde.lanes, p: defence.slots.filter((s) => !s.bench).map((s) => [s.kind, s.level, short(s.health), s.end]),
     });
   }

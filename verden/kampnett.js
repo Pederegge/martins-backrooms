@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { ATTACKS, Attack } from '../monstre/angrep.js';
 import { reels } from '../monstre/flokk.js';
 import { poiseOf } from '../monstre/duell.js';
+import { PACKED } from '../monstre/kampspill.js';
 import { KINDS, Monster } from '../monstre/monster.js';
 import { Fellowship, number, short } from './fellesskap.js';
 
@@ -186,9 +187,12 @@ export class FightNet extends Fellowship {
   // Kan du slåss nå?
   get fit() { const { game } = this; return !game.scare && !game.trip && !game.travelling && !game.light && this.chapter.over !== true && (!this.arena || game.sword.owned); }
 
-  get gist() { return { b: this.fit, r: Boolean(this.chapter.ready) }; }
+  get gist() { return { b: this.fit, r: Boolean(this.chapter.ready), n: this.game.monsters.length }; }
 
-  met(p, d) { p.fit = d.b === true; p.ready = d.r === true; }
+  met(p, d) { p.fit = d.b === true; p.ready = d.r === true; p.pool = number(d.n, 0, 12, PACKED); }
+
+  // Så mange monstre har alle plass til. Den som kom hit alene, har færre, og da brukes ikke de siste.
+  get pool() { return Math.min(this.game.monsters.length, ...this.pals.map((p) => p.pool)); }
 
   // Er alle vennene klare?
   get allReady() { return this.pals.every((p) => p.ready); }

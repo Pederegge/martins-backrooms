@@ -11,7 +11,8 @@ import { number } from './fellesskap.js';
 import { newSeed, same } from './froe.js';
 import { note } from './funn.js';
 import { FightNet } from './kampnett.js';
-import { DEEPER } from './lett.js';
+import { DEEPER, TEAM } from './lett.js';
+import { Tide } from './medgang.js';
 import { livesOf, rules } from './nivaa.js';
 import { Marks } from './duellting.js';
 import { Bananas } from './frukt.js';
@@ -88,6 +89,9 @@ function dig(floor, seed, look, shape) {
   const [here, high] = [pick(free[Math.floor(Math.random() * free.length)] ?? exit), pick(free[Math.floor(Math.random() * free.length)] ?? exit)];
   const tall = new Set(bane.inside.concat(bane.cut).filter((c) => Math.max(Math.abs(c.x - high.x), Math.abs(c.y - high.y)) <= 2).map((c) => cellIndex(c.x, c.y)));
   dress(bane, { goal: exit, arrows: DEEPER.arrows(floor), outer: 0.2, rows: { ...here, r: 3 }, tall });
+  // Ett til for hver venn, av de samme slagene.
+  const lairs = shuffled(unseen.filter((c) => free.includes(c)));
+  bane.spare = lairs.slice(0, TEAM.extra).map((c, i) => ({ type: 'monster', kind: DEEPER.floors[Math.min(floor, DEEPER.floors.length) - 1][i], ...pick(c) }));
   bane.blackout = floor >= BLACKOUT.from && Math.random() < BLACKOUT.share ? BLACKOUT.wait[0] + Math.random() * (BLACKOUT.wait[1] - BLACKOUT.wait[0]) : Infinity;
   bane.settings = { ...bane.settings, ...settings, darkness: Math.min(0.42, settings.darkness + 0.02 * floor), surprises: floor > 3 ? 2 : 1, danger: 0 };
   bane.chapter = (quest) => new Endless(quest);
@@ -157,15 +161,18 @@ export class Endless {
       quest.lives = livesIn('uendelig', livesOf);
       this.before = quest.reached; // så langt kom du forrige gang
       quest.reached = null;
-      quest.run = { left: DEEPER.time, time: 0, cleared: this.floor - 1, fruit: 0 };
+      quest.run = { left: DEEPER.time, time: 0, cleared: this.floor - 1, fruit: 0, crew: 0, tide: new Tide() };
     } else {
-      this.bonus = DEEPER.bonus(this.floor);
+      const { run } = quest;
+      run.tide.judge(run.had - (run.lives ?? quest.lives), run.crew + 1);
+      this.bonus = Math.round(DEEPER.bonus(this.floor) * TEAM.uendelig.bonus ** run.crew);
       quest.run.left += this.bonus;
       quest.run.cleared++;
       quest.lives = quest.run.lives ?? quest.lives;
       quest.run.lives = null;
     }
     this.run = quest.run;
+    this.run.had = quest.lives;
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.curtains = new Curtains(bane, this.group, [0.3, 0.3, 0.28]);
@@ -262,6 +269,7 @@ export class Endless {
       else this.end(this.quest.lives);
       return;
     }
+    this.crowd();
     this.prowl(delta);
     this.outage(delta);
   }
@@ -368,13 +376,34 @@ export class Endless {
   // Når noe annet tar over bildet, er røret borte.
   sheathe() { this.pipe.root.visible = false; }
 
+  get others() { return this.net.company ? this.net.pals.length : 0; }
+
+  // Monstrene som bare er med når dere er flere. Den som styrer dem, vekker dem og legger dem til å sove igjen når en venn går.
+  crowd() {
+    const { game, net, others, run } = this;
+    if (!net.asking) run.crew = others;
+    game.monsters.forEach((m, i) => {
+      if (!m.spare || (net.company && !net.twins[i]?.mine)) return;
+      const wanted = others >= m.spare && i < net.pool;
+      if (wanted && m.away === Infinity) { m.restart(game.head.x, game.head.z); m.hunter.wait = DEEPER.calm(this.floor); }
+      if (wanted || m.away === Infinity || (net.company && m.hunter.state === 'jager')) return;
+      game.crowd.stop(m);
+      m.settle();
+      m.banish();
+      m.sunk = 1;
+      m.root.visible = false;
+    });
+  }
+
   // Med jevne mellomrom får ett av dem teften av deg og går dit du er. Jo dypere du er, jo oftere skjer det, og jo kortere hviler de.
   prowl(delta) {
     const { game } = this;
-    const rest = DEEPER.rest(this.floor);
+    const { others, run: { tide } } = this;
+    const ease = others ? tide.pause : 1;
+    const rest = DEEPER.rest(this.floor) * TEAM.uendelig.rest ** others * ease;
     for (const { hunter } of game.monsters) hunter.tired = Math.min(hunter.tired, rest);
     this.nose += delta;
-    if (this.nose < DEEPER.nose(this.floor)) return;
+    if (this.nose < DEEPER.nose(this.floor) * TEAM.uendelig.nose ** others * ease) return;
     this.nose = 0;
     const far = (h) => Math.hypot(h.x - game.head.x, h.z - game.head.z);
     const [near] = game.monsters.filter((m) => !m.prey && m.root.visible !== false && !m.sunk).map((m) => m.hunter)
