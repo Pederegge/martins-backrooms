@@ -6,7 +6,7 @@
 import { staff } from './familie.js';
 import { onFresh } from './friskt.js';
 import { note, noted } from './funn.js';
-import { anyLocked, earn, earned, isOpen } from './laaser.js';
+import { anyLocked, earn, earned, isOpen, waitsFor } from './laaser.js';
 import { isNew, wasHome } from './lagret.js';
 import { hasPlace, tell } from './oppgaver.js';
 import { CELL, COLUMNS, SHOWN } from './samlebok-bilder.js';
@@ -82,7 +82,7 @@ export function met(id) {
   return wasHome() || noted(`venn-${NAMES[id][0]}${NAMES[id].slice(1).toLowerCase()}`) || (id === 'pip' && hasPlace('kopiene')) || (id === 'bo' && hasPlace('arena'));
 }
 export const isFree = (id) => staff() || met(id); // med bryteren bak speilet på er alle åpne
-export const hintOf = (id) => FOUND[id] ?? `Meet it: ${THERE[id] ?? 'Boss rush'}`;
+export const hintOf = (id) => FOUND[id] ?? (waitsFor(THERE[id] ?? 'Boss rush') || `Meet it: ${THERE[id] ?? 'Boss rush'}`);
 
 // Garderoben åpnes når du har møtt så mange som ikke var der fra begynnelsen. Se laaser.js og garderobeport.js.
 export const MEETS = 3;

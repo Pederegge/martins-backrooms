@@ -11,7 +11,7 @@ export const CLIPS = { // nummeret i filnavnet, i den rekkefølgen de vises. Det
   jungel: 1,
   lobby: 1, // vises bare i filmen etter slutten, se rundtur.js
 };
-const TOURED = Object.keys(CLIPS).filter((name) => name !== 'lobby');
+export const TOURED = Object.keys(CLIPS).filter((name) => name !== 'lobby');
 const [WIDE, TALL] = [2.4, 1.35]; // meter
 const [OPENS, SWAPS] = [0.3, 0.12]; // sekunder skjermen bruker på å åpne seg, og på å blinke over til neste klipp
 const BELOW = 0.36; // i brillene står teksten så langt under skjermen, med Mango oppå, så ingen av dem dekker bildet
@@ -28,7 +28,7 @@ function film(name) {
 
 export class Showing {
   // Henter klippene med en gang, så de er klare når dere kommer fram.
-  constructor(game, names = TOURED) {
+  constructor(game, names) {
     Object.assign(this, { game, films: new Map(names.map((name) => [name, film(name)])), left: [...names], open: 0, fresh: 0 });
   }
 
