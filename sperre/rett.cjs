@@ -21,7 +21,7 @@ const HOSTS = {
   'apeduction.com': 'sidene våre', 'www.apeduction.com': 'sidene våre', 'pederegge.github.io': 'spillet i dag',
   'ape-rom.apeduction.workers.dev': 'rommene, tjeneste/rom', 'ape-toppliste.apeduction.workers.dev': 'topplista, tjeneste/',
   'quest.meta.com': 'butikken til Meta', 'docs.github.com': 'lenke', 'github.com': 'lenke', 'freesound.org': 'lenke', 'polyhaven.com': 'lenke', 'creativecommons.org': 'lenke', 'doi.org': 'lenke',
-  'www.apache.org': 'lenke', 'musopen.org': 'lenke', 'www.youtube.com': 'lenke', 'scripts.sil.org': 'lenke', 'openfontlicense.org': 'lenke', 'www.kidswebservices.com': 'lenke', 'www.meta.com': 'lenke', 'developers.meta.com': 'lenke', 'www.datatilsynet.no': 'lenke', 'www.w3.org': 'navnerom',
+  'www.cloudflare.com': 'lenke', 'www.apache.org': 'lenke', 'musopen.org': 'lenke', 'www.youtube.com': 'lenke', 'scripts.sil.org': 'lenke', 'openfontlicense.org': 'lenke', 'www.kidswebservices.com': 'lenke', 'www.meta.com': 'lenke', 'developers.meta.com': 'lenke', 'www.datatilsynet.no': 'lenke', 'www.w3.org': 'navnerom',
 };
 const SECRET = /-----BEGIN [A-Z ]*PRIVATE KEY|\bAKIA[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_\w{30,}|\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|\bxox[abp]-[\w-]{10,}|\bAIza[\w-]{35}|\bOC\|\d{6,}\|\w{10,}/;
 const MAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.(?:com|no|net|org|io|dev|eu)\b/gi, OUR_MAIL = 'hello@apeduction.com';
