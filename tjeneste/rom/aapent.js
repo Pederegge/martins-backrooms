@@ -39,6 +39,7 @@ const ROOMS = [[0.8, 400], [1, 12], [Infinity, 3]]; // hvor mye av timene som er
 export const ROUNDS = ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt']; // modusene man kan spille med noen man ikke kjenner
 export const PLACES = ['lobby', 'sandbox', 'jungel', ...ROUNDS]; // de åpne stedene. Et rom er på ett av dem hele tiden
 const AWAY_FOR = 90e3;              // går du fra lobbyen til en modus, eller ryker nettet, har du plassen din så lenge
+const CHECK = 5 * 60e3;             // har vi ikke hørt fra et rom på så lenge, spør vi det før noen nye slipper inn
 const STALE = 6 * 36e5;             // et rom ingen har kommet til eller gått fra på så lenge, regnes som borte
 
 // Er lobbyen åpen for denne? AAPEN er en hemmelighet på tjenesten: borte er stengt for alle, 'alle' er åpent, og ellers er det ordet de som prøver den, må ha.
@@ -138,6 +139,7 @@ export class Fordeler extends DurableObject {
   async place({ who, team = null, size = 1, not = null, place = PLACES[0], own = false }, now = Date.now()) {
     if ((await this.ctx.storage.get(`dom:${who}`))?.until > now) return { out: true };
     this.tick(now, 2); // hit, og inn i rommet
+    await this.look(now);
     for (const [name, p] of Object.entries(this.inside)) if (now - (p.gone ?? p.at) > (p.gone ? AWAY_FOR : STALE)) delete this.inside[name];
     for (const list of [this.rooms, this.friends]) for (const [code, r] of Object.entries(list)) if (now - r.at > STALE) delete list[code];
     if (this.env.PLAN === 'gratis' && dayShare(this.day) + (this.env.PROVE ? Number(this.env.BRUKT ?? 0) : 0) >= LEFT) return { wait: true };
@@ -160,6 +162,23 @@ export class Fordeler extends DurableObject {
     await this.save();
     if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(now + DAY); // merkene til dem som var inne, ryddes bort da
     return { code };
+  }
+
+  // Rom vi ikke har hørt fra på en stund, spørres hvor mange det er der. Kom en beskjed bort, blir det rettet her, så ingen står utenfor for noen som ikke finnes.
+  async look(now) {
+    const { env } = this;
+    const after = env.PROVE && env.SJEKK ? Number(env.SJEKK) : CHECK;
+    const from = (space) => (env.PROVE ? space : space.jurisdiction('eu'));
+    const old = [[this.rooms, from(env.AAPENROM), 'idFromName'], [this.friends, from(env.ROM), 'idFromString']].flatMap(([list, space, id]) => Object.entries(list).filter(([, r]) => now - r.at > after).map(([code, r]) => ({ list, code, r, at: r.at, ask: () => space.get(space[id](code)).here() })));
+    if (!old.length) return;
+    this.day.asks += old.length;
+    await Promise.all(old.map(async ({ list, code, r, at, ask }) => {
+      try {
+        const n = await ask();
+        if (list[code] !== r || r.at !== at) return; // den sa fra selv imens
+        if (n > 0) Object.assign(r, { n, at: now }); else delete list[code];
+      } catch { /* prøves igjen neste gang */ }
+    }));
   }
 
   // Hvor mange som er på de åpne stedene, med dem som er på vei inn med laget sitt.
@@ -203,10 +222,10 @@ export class Fordeler extends DurableObject {
   }
 
   // Rommet sier hvor mange det er der nå.
-  async count(code, n, got = 0, gone = null) {
+  async count(code, n, got = 0, gone = []) {
     const now = Date.now();
     this.tick(now, 1 + got / PER);
-    if (this.inside[gone]?.code === code) this.inside[gone].gone = now;
+    for (const who of gone) if (this.inside[who]?.code === code) this.inside[who].gone = now;
     if (n > 0) this.rooms[code] = { place: PLACES[0], ...this.rooms[code], n, at: Date.now() }; else delete this.rooms[code];
     await this.save();
   }
