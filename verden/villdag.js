@@ -232,7 +232,7 @@ export class Wilderness extends Secret {
     return false;
   }
 
-  pressSwing() { if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); if (this.village?.play.click()) return true; if (this.camp?.click()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
+  pressSwing() { if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); if (this.village?.play.click()) return true; if (this.camp?.click()) return true; if (!this.busy && this.join?.push()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 

@@ -615,6 +615,7 @@ export class Village {
     const party = play.party > play.time;
     for (const [i, p] of throng.people.entries()) if (!p.legs) p.clip = party && i !== 3 ? ['dans', 'klapp', 'hopp'][i % 3] : FOLK[i].clip;
     throng.update(delta, game.head, game.forward);
+    throng.ran = true;
     (this.antics ??= new Antics(game, throng)).update(delta);
   }
 

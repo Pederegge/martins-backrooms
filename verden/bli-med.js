@@ -1,23 +1,29 @@
 // Apene i den store jungelen vil være med deg. Alle tar imot en high five, og så følger de etter deg i et tog og gjør det du gjør.
 // Noen av dem ber deg med på «gjør som meg»: de viser en bevegelse, så to, så tre. De har navn, og de husker deg til neste gang.
+// Du kan også dytte dem overende. Da triller de, tar gjerne med seg den neste, plasker i vannet når det er en kant der, og ler. Og så erter de deg tilbake. Selv flyttes du aldri.
 // Hvem de er og hvor de står, er i skogfolk.js og landsby.js, og de tegnes av mylder.js. Alt her skjer bare hos deg, vennene i rommet ser dem hjemme.
 import * as THREE from 'three';
 import { Antics } from './skogfolk.js';
 import { between, clamp, gap, pick, wrap } from './smaatt.js';
 import { TESTING } from './tester.js';
+import { SURFACE } from './vann.js';
 import { bubbleAt } from './venneprat.js';
 
 const { atan2, hypot, sin, cos, abs, max, min } = Math;
 const MOST = 5;              // så mange er det plass til i toget. Hver av dem er litt å tegne
 const [AFTER, SPACE] = [1.5, 1.05]; // meter fra deg til den første, og mellom dem, langs veien du har gått
-const FAR = { skog: 42, landsby: 20 }; // så langt hjemmefra blir de med
+const FAR = 60;              // så langt hjemmefra blir de med
 const [CRUMB, KEEPS] = [0.3, 30]; // meter mellom hvert punkt på veien din, og så mange meter huskes
 const LOST = 14;             // sekunder de venter på deg når du er et sted de ikke kommer til
 const [MEETS, OFFERS, AGAIN] = [2.3, 4.5, 28]; // så nær må du være for at en holder opp hendene, så lenge, og så lenge til neste gang, i sekunder
-const [REACHES, LOW, HIGH] = [0.44, 0.55, 1.65]; // der hånda di treffer hendene dens, i meter
+const [REACHES, LOW, HIGH] = [0.44, 0.62, 1.65]; // der hånda di treffer hendene dens, i meter
 const STILL = 1.3;           // sekunder du står stille før en ber deg med på en lek
 const [HOSTS, QUIET] = [3.4, 45]; // så nær må den være, og sekunder mellom lekene
 const [SHOWS, WAITS, ROUNDS, MISSES] = [1.35, 9, 5, 3]; // sekunder per bevegelse, sekunder du har på hver, hvor mange til slutt, og så mange ganger viser den på nytt
+const [PUSH, BELLY] = [1.7, 0.62]; // så fort må hånda gå for at det er et dytt, og over denne høyden er det en high five (etter en high five går det litt før den kan dyttes)
+const [THROWS, UP, PULL] = [3.3, 2.7, 9]; // farten bortover og oppover når en blir dyttet, og tyngden
+const LIES = 1.5;            // sekunder den ligger og ler
+const TEASES = [35, 70];     // sekunder mellom hver gang en i toget sniker seg fram og dulter borti deg
 const STAYS = new Set(['bade', 'henge', 'oppned', 'line', 'rore', 'hamre', 'fiske', 'tromme', 'bryte']); // de som er opptatt, tar high five, men blir der de er
 
 const WORDS = { hopp: 'Jump!', klapp: 'Clap!', vink: 'Wave!', rop: 'Both hands up!', bryst: 'Beat your chest!' };
@@ -38,6 +44,12 @@ const SAYS = {
   good: ['Yes!', 'Ha! Good!', 'One more!', 'Ooh, you are good!'],
   miss: ['Hee hee! Like this:', 'Almost! Look:'],
   over: ['Fun! Again later!', 'You made me laugh!'],
+  hey: ['Hey! Ha ha!', 'Whoa!', 'Aaah! Hee hee!', 'Not again!'],
+  revenge: ['Oh, it is ON!', 'My turn now!', "I'll get you!"],
+  splash: ['SPLASH! Again!', 'The water is great!', 'Belly flop!'],
+  boop: ['Boop!', 'Got you!', 'Tag! Hee hee!', 'Behind you!'],
+  helped: ['Thanks! Ha ha!', 'Up again!'],
+  up: ['Made it!', 'Wait for us!', 'Phew! So high!'],
   won: ['You got them ALL!', 'You are a real ape!'],
 };
 
@@ -143,9 +155,18 @@ export class JoinIn {
       return;
     }
     const hands = game.hands();
+    const calm = this.eyes.pace < 1.3 && !game.arms?.climbing; // når du løper med armene, er det ikke et dytt
     for (const side of ['L', 'R']) {
       const h = hands[side]?.position;
       const s = this.hands[side];
+      const own = h ? { x: h.x - head.x, z: h.z - head.z } : null;
+      const [vx, vz] = own && s.own ? [(own.x - s.own.x) / max(delta, 0.004), (own.z - s.own.z) / max(delta, 0.004)] : [0, 0];
+      s.own = own;
+      const fast = hypot(vx, vz);
+      if (h && calm && fast > PUSH) {
+        const p = this.all.find((o) => o.gap < 2.4 && !o.fall && this.time > o.fived + 1.2 && hypot(h.x - o.x, h.z - o.z) < REACHES && h.y > o.h && h.y < o.h + (o.busy === 'five' || o === this.host?.p ? BELLY : 1.15) * o.size && ((o.x - head.x) * vx + (o.z - head.z) * vz) / (fast * (gap(o, head) || 1)) > 0.6);
+        if (p) { this.shove(p, vx / fast, vz / fast, 1, side); s.ready = false; continue; }
+      }
       if (!h || h.y < head.y - 0.55) { s.ready = true; continue; }
       let hit = null;
       for (const p of this.all) {
@@ -166,6 +187,7 @@ export class JoinIn {
     game.sound?.from('klapp', at ? [at.x, at.y, at.z] : [p.x, p.h + p.size, p.z], { level: 0.9, rate: between(0.95, 1.1), reach: 4 });
     if (side) game.shudder?.(0.6, 70, side);
     remember(p.name);
+    if (p.fall) { if (p.fall.lies) { p.fall.lies = 0; p.fall.helped = true; } return; } // du hjelper den opp
     if (this.train.includes(p)) { p.joy = 1; this.cry(p); return; }
     if (this.walkers.includes(p)) return;
     this.free(p);
@@ -181,12 +203,13 @@ export class JoinIn {
   join(p, named) {
     p.busy = 'tog';
     p.from = null;
-    if (p.post && !p.bare) { this.bane.plant(p.post, true); this.forget(p); }
-    p.bare = false;
-    if (!this.train.length) { this.path = []; this.lost = 0; this.chats = this.time + between(9, 14); }
+    this.unpost(p);
+    if (!this.train.length) { this.path = []; this.lost = 0; this.chats = this.time + between(9, 14); this.teases = this.time + between(20, 35); }
     this.train.push(p);
     if (!named) this.say(p, SAYS.joins);
   }
+
+  unpost(p) { if (p.post && !p.bare && !p.loose) { this.bane.plant(p.post, true); this.forget(p); } p.bare = false; p.loose = true; }
 
   forget({ home: { x, z } }) { const [i, j] = [Math.floor(x / 2), Math.floor(z / 2)]; this.ways.forget(i, j, i, j); }
 
@@ -227,12 +250,14 @@ export class JoinIn {
     if (!train.length) return;
     this.tread(delta);
     const end = path.at(-1).s;
+    if (this.lost > 2.5 && head.y - this.feet.h < 1.6) this.climbUp();
     for (const [i, p] of train.entries()) {
+      if (p.fall || this.sneak(p, delta)) continue;
       let goal = end - AFTER - SPACE * i;
       if (path.length > 1 && goal > path[0].s) { const at = this.spot(goal); if (at.leaps) goal = at.base; } // ingen stanser midt i et hopp
       const move = this.echo(i);
       let pace = 0;
-      if (!p.from && (path.length < 2 || goal <= path[0].s)) this.turnTo(p, head, delta); // venter til du begynner å gå
+      if (path.length < 2 || (!p.from && goal <= path[0].s)) this.turnTo(p, head, delta); // venter til du begynner å gå
       else {
         if (!p.from) Object.assign(p, { from: { x: p.x, z: p.z, h: p.h }, blend: 0, s: goal });
         const step = min(max(0, goal - p.s), delta * clamp((goal - p.s) * 3, 0, 8));
@@ -255,8 +280,152 @@ export class JoinIn {
       p.flock.play(p, clip);
     }
     if (this.time > this.chats && this.time > this.talks) { this.chats = this.time + between(11, 20); this.say(pick(train), this.lost > 2 ? SAYS.lost : SAYS.along); }
-    const tired = train.find((p) => gap(p, p.home) > FAR[p.place]);
+    const tired = train.find((p) => !p.fall && gap(p, p.home) > FAR);
     if (this.lost > LOST || this.busy) for (const p of [...train]) this.goHome(p); else if (tired) { this.say(tired, SAYS.bye); this.goHome(tired); }
+  }
+
+  // Er du kommet opp et sted de ikke kan gå til, klatrer de opp bak deg så snart du står stille der.
+  climbUp() {
+    const me = this.feet;
+    this.path.splice(0, Infinity, { ...me, s: 0 }); // samme liste, for ride() holder på den
+    this.lost = 0;
+    let came = false;
+    for (const p of this.train) p.from = null; // den gamle veien gjelder ikke lenger
+    for (const p of this.train) if (!p.fall) came = this.popUp(p, me) || came;
+    if (came) this.say(this.train[0], SAYS.up);
+  }
+
+  // Et ledig sted bak deg, og så kommer den opp over kanten der.
+  popUp(p, me = this.feet) {
+    const { forward } = this.game;
+    const back = atan2(-forward.x, -forward.z);
+    for (const far of [1.7, 1.2, 2.3]) for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+      const [x, z] = [me.x + far * sin(back + turn), me.z + far * cos(back + turn)];
+      const h = this.ways.floor(x, z, me.h);
+      if (abs(h - me.h) > 0.5 || !this.ways.open(x, z, h) || this.train.some((o) => o !== p && abs(o.h - h) < 1 && gap(o, { x, z }) < 0.6)) continue;
+      Object.assign(p, { x, z, h, from: null, prank: null, joy: 0.8 });
+      return true;
+    }
+    return false;
+  }
+
+  // --- Dytte og erte ---
+
+  // Et klikk på skjerm.
+  push() {
+    if (this.game.inVR || this.busy || this.host) return false;
+    const { head } = this.game;
+    const p = this.facing(1.9, 0.82);
+    if (!p || p.fall) return false;
+    const d = gap(p, head) || 1;
+    this.shove(p, (p.x - head.x) / d, (p.z - head.z) / d);
+    return true;
+  }
+
+  shove(p, dx, dz, hard = 1, side = null) {
+    if (p.fall || this.walkers.includes(p) || this.host?.p === p) return;
+    if (this.offers === p) this.offers = null;
+    this.unpost(p);
+    p.busy = this.train.includes(p) ? 'tog' : 'fall';
+    p.prank = null;
+    p.rate = 1.9;
+    p.fall = { x: dx * THROWS * hard, z: dz * THROWS * hard, up: UP * hard, turn: atan2(-dx, -dz), from: p.h, lies: LIES };
+    this.game.sound?.from('armslag', [p.x, p.h + 0.5, p.z], { level: 0.9, rate: between(0.8, 1), reach: 4 });
+    if (side) this.game.shudder?.(0.7, 90, side);
+    if (this.time > this.talks || hard === 1) this.say(p, SAYS.hey, 1.4); else this.cry(p);
+  }
+
+  tumble(delta) {
+    for (const p of this.all) {
+      const f = p.fall;
+      if (!f) continue;
+      if (!f.down) {
+        const [x, z] = [p.x + f.x * delta, p.z + f.z * delta];
+        const under = this.ways.floor(x, z, p.h);
+        if (this.ways.open(x, z, max(under, p.h)) && under < p.h + 0.4) { p.x = x; p.z = z; } else { f.x *= -0.3; f.z *= -0.3; } // spretter tilbake
+        f.up -= PULL * delta;
+        p.h += f.up * delta;
+        p.turn += wrap(f.turn - p.turn) * min(1, delta * 12);
+        p.flock.play(p, 'hjul');
+        for (const o of this.all) if (o !== p && !o.fall && abs(o.h - p.h) < 0.8 && gap(o, p) < 0.62 && hypot(f.x, f.z) > 1.4) { const v = hypot(f.x, f.z); this.shove(o, f.x / v, f.z / v, 0.8); f.x *= 0.6; f.z *= 0.6; }
+        const floor = this.ways.floor(p.x, p.z, p.h);
+        if (p.h > floor || f.up > 0) continue;
+        p.h = floor;
+        f.down = true;
+        p.rate = 1;
+        if (floor < -0.2) this.splash(p, f.from - floor);
+        else this.game.sound?.from('kroppsfall', [p.x, p.h, p.z], { level: 0.5, rate: 1.25, reach: 3 });
+        continue;
+      }
+      const wet = p.h < -0.2;
+      p.flock.play(p, wet ? 'rop' : 'sove');
+      if ((f.lies -= delta) > 0) continue;
+      p.fall = null;
+      this.rises(p, wet, f.helped);
+    }
+  }
+
+  splash(p, fallen) {
+    const { game } = this;
+    const big = clamp(fallen / 12, 0.25, 1);
+    const spray = game.water?.spray;
+    spray?.burst(p.x, SURFACE, p.z, 0.7 + 0.3 * big);
+    for (let i = 0; i < 2; i++) spray?.ring(p.x, SURFACE, p.z, 1.2 + 1.4 * i * big, { foam: 0.7, seconds: 2.2, late: 0.2 * i });
+    game.sound?.from('plaskstor', [p.x, 0, p.z], { level: 0.7 + big, rate: 1.25 - 0.35 * big, reach: 8 });
+  }
+
+  // Oppe igjen. De som kan, blir med i toget for å ta igjen.
+  rises(p, wet, helped) {
+    this.say(p, helped ? SAYS.helped : wet ? SAYS.splash : SAYS.revenge, 1.6);
+    if (this.train.includes(p)) {
+      const { feet: me } = this;
+      if (gap(p, me) < 7 && abs(p.h - me.h) < 2) Object.assign(p, p.from ? { from: { x: p.x, z: p.z, h: p.h }, blend: 0 } : {}); else if (!this.popUp(p, me)) { this.goHome(p); return; }
+    } else if (!STAYS.has(p.clip) && !p.stays && this.train.length < MOST && !wet) this.join(p, true);
+    else { this.goHome(p); p.waves = 0.8; return; }
+    if (!helped) p.vengeful = this.time + between(1.5, 4);
+  }
+
+  // Sniker seg fram bak deg, dulter borti deg og løper tilbake på plassen sin. Den kommer bare når veien er fri.
+  sneak(p, delta) {
+    const { game: { head, forward }, feet: me } = this;
+    if (!p.prank) {
+      const due = p.vengeful ? this.time > p.vengeful : this.time > this.teases && p === this.train.at(-1);
+      if (!due || !p.from || p.blend < 1 || this.time < this.talks || this.host || gap(p, me) > 8) return false;
+      if (!this.ways.clear(p, me)) { if (p.vengeful) p.vengeful = this.time + 2; else this.teases = this.time + 5; return false; } // noe er i veien, så den prøver igjen
+      p.vengeful = 0;
+      this.teases = this.time + between(...TEASES);
+      p.prank = { since: this.time };
+    }
+    const flat = hypot(forward.x, forward.z) || 1;
+    const goal = { x: head.x - (0.62 * forward.x) / flat, z: head.z - (0.62 * forward.z) / flat };
+    const d = gap(p, goal);
+    const near = gap(p, me);
+    if (d < 0.3 || near < 0.7) {
+      this.turnTo(p, head, 1, 1);
+      this.say(p, SAYS.boop, 1.4);
+      this.game.sound?.from('armslag', [p.x, p.h + 0.6, p.z], { level: 0.6, rate: 1.3, reach: 3 });
+      for (const side of ['L', 'R']) this.game.shudder?.(0.5, 90, side);
+      p.joy = 1.2;
+    } else if (this.time < p.prank.since + 5) {
+      const step = min(d, delta * 3.6);
+      const [x, z] = [p.x + ((goal.x - p.x) / d) * step, p.z + ((goal.z - p.z) / d) * step];
+      const h = this.ways.floor(x, z, p.h);
+      if (abs(h - p.h) < 0.55 && this.ways.open(x, z, h)) { Object.assign(p, { x, z, h }); this.turnTo(p, goal, delta, 9); p.flock.play(p, 'lope'); return true; }
+    }
+    Object.assign(p, { prank: null, from: { x: p.x, z: p.z, h: p.h }, blend: 0 });
+    return false;
+  }
+
+  // Landsbyen hviler når du er langt unna. Er noen derfra med deg, må de tegnes likevel.
+  carry(delta) {
+    const { village } = this.chapter;
+    const flock = village?.throng;
+    if (!flock) return;
+    if (flock.group.parent !== this.chapter.group) this.chapter.group.add(flock.group);
+    const out = this.all.some((p) => p.flock === flock && p.busy);
+    flock.group.visible = flock.ran || out;
+    if (!flock.ran && out) flock.update(delta, this.game.head, this.game.forward);
+    flock.ran = false;
   }
 
   // --- Hjem igjen ---
@@ -265,7 +434,7 @@ export class JoinIn {
     this.train = this.train.filter((o) => o !== p);
     p.busy = 'hjem';
     p.rate = 1;
-    p.trail = null;
+    p.trail = p.fall = p.prank = null;
     p.waves = 1.5;
     this.walkers.push(p);
   }
@@ -305,7 +474,7 @@ export class JoinIn {
 
   settle(p) {
     this.walkers = this.walkers.filter((o) => o !== p);
-    Object.assign(p, p.home, { turn: p.face, from: null, bare: Boolean(p.post), rate: 1, light: -9 });
+    Object.assign(p, p.home, { turn: p.face, from: null, bare: Boolean(p.post), loose: false, fall: null, prank: null, rate: 1, light: -9 });
     this.free(p);
   }
 
@@ -410,8 +579,10 @@ export class JoinIn {
       this.invite(delta);
       this.lead(delta, does);
     }
+    this.tumble(delta);
     this.ride(delta);
     this.walkHome(delta);
+    this.carry(delta);
     this.follow();
   }
 
