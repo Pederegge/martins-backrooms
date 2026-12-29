@@ -234,7 +234,7 @@ export class RoomBoard {
     } else {
       const wait = !room.inside;
       const both = lobbyOpen() && !room.open && !wait;
-      text(room.waiting ? 'WAITING FOR A PLACE' : wait ? 'CONNECTING' : room.open ? voice.able ? meets() ? 'TALK TO APES NEAR YOU' : 'ONLY YOUR FRIENDS HEAR YOU' : 'VOICE IS OFF' : room.code.split('').join(' '), both ? -0.24 : 0, 0.36, wait ? 60 : room.open ? 46 : both ? 76 : 96, '#ffffff', 'center');
+      text(room.waiting ? 'FULL RIGHT NOW' : wait ? 'CONNECTING' : room.open ? voice.able ? meets() ? 'TALK TO APES NEAR YOU' : 'ONLY YOUR FRIENDS HEAR YOU' : 'VOICE IS OFF' : room.code.split('').join(' '), both ? -0.24 : 0, 0.36, wait ? 60 : room.open ? 46 : both ? 76 : 96, '#ffffff', 'center');
       if (both) plate(STREET_IN, 'MEET OTHERS', 32, GOLD, down('apen'));
       text(wait ? '' : room.open ? `${room.people.size + 1} OF ${placesIn(room.place)} APES HERE. PRESS ! TO BLOCK OR REPORT` : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : !friendsOpen() ? 'VOICE CHAT IS OFF. TURN IT ON IN THE PAUSE MENU' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
       if (!wait) for (let row = 0; row < SEATS; row++) {

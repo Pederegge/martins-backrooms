@@ -29,7 +29,7 @@ const RUDE = 4007;                          // det kom noe tjenesten ikke godtar
 const AGAINS = 3;                           // så mange ganger går vi inn igjen etter det
 const MOVED = 4012;                         // de andre i det åpne rommet ville at du skulle flyttes
 const WAIT = 4011;                          // det er ikke plass til flere rom akkurat nå
-const AGAIN = 12;                           // sekunder før vi spør igjen
+const AGAIN = 45;                           // sekunder før vi spør igjen. Hvert spørsmål bruker av gratisdøgnet
 const LOST = 'No contact. Try again.';
 const TRIES = [0.5, 1, 2, 4, 8, 8];         // sekunder mellom forsøkene når nettet ryker
 const PATIENCE = 12;                        // sekunder før et forsøk gis opp
@@ -121,7 +121,7 @@ export class Room {
     const squad = crew ?? (this.open ? this.squad : this.inside ? this.code : '');
     const called = !this.open && this.inside && !this.name ? this.seat : null; // navnet laget kjenner deg under
     this.leave(true);
-    Object.assign(this, { from, own, open: true, place, there: false, squad, team: { mark: team, size, called }, state: 'kobler', problem: '', tries: 0 });
+    Object.assign(this, { from, own, open: true, place, there: false, toldFull: false, squad, team: { mark: team, size, called }, state: 'kobler', problem: '', tries: 0 });
     this.connectOpen();
   }
 
@@ -233,7 +233,7 @@ export class Room {
     clearInterval(this.beat);
     this.line = null;
     this.waiting = code === WAIT && this.open;
-    if (this.waiting) { this.retry = setTimeout(() => this.connectOpen(), AGAIN * 1000); this.stamp++; return; }
+    if (this.waiting) { this.retry = setTimeout(() => this.connectOpen(), AGAIN * 1000); this.stamp++; if (!this.toldFull) this.shout('fullt'); this.toldFull = true; return; }
     if (code === OLD) this.old = true;
     if (code === MOVED && this.open) { this.empty(); this.state = 'leter'; this.shout('flyttet'); this.connectOpen(); return; }
     const again = code === RUDE && this.inside && !this.open && this.rude++ < AGAINS;
