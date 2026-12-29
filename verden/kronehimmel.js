@@ -6,7 +6,7 @@ import { DUSTY, air } from './ruinlys.js';
 import { night } from './villstoff.js';
 
 export const MIDDLE = { x: 60, z: 60 };
-const WATER = -34;                                   // høyden på innsjøen
+export const WATER = -34;                                 // høyden på innsjøen
 export const LAKE = { x: 40, z: -430, rx: 260, rz: 170 };
 export const FALL = { x: 268, z: -418, top: 96 };    // fossen ut fra platået i nordøst
 const NEAR = 30;                                     // innenfor dette er det bare trekroner
@@ -25,7 +25,16 @@ export const HAZE = /* glsl */`
     float low = smoothstep(26.0, -34.0, p.y - uShift.y + 26.0 * (texture2D(uNoise, p.xz * 0.0024 + uTime * 0.0006).r - 0.5)) * smoothstep(70.0, 260.0, d);
     float drift = smoothstep(0.32, 0.62, texture2D(uNoise, p.xz * 0.0041 - uTime * vec2(0.0009, 0.0004)).g);
     c = mix(c, far * 0.72 + uSoft * 0.5 + uSunny * 0.1, low * uMist * (0.45 + 0.55 * drift) * 0.88);
-    return mix(c, far, 1.0 - exp(-d * 0.00046 - max(0.0, d - 1400.0) * 0.0005));
+    // Lufta tar det røde først og legger på blått, så det fjerne blir blåere og ikke bare blekere.
+    return mix(c, far, 1.0 - exp(-(d * 0.00036 + max(0.0, d - 1400.0) * 0.00042) * vec3(0.84, 1.0, 1.3)));
+  }`;
+
+// Skyggene av skyene, som glir over landet. De begynner et stykke unna, så dekkene du står på ikke skifter lys.
+export const CLOUDED = /* glsl */`
+  float clouded(vec2 p, float d) {
+    vec2 q = p * 0.00085 + uTime * vec2(0.0016, 0.0007);
+    float k = texture2D(uNoise, q).r * 0.72 + texture2D(uNoise, q * 3.1 + 0.4).g * 0.28;
+    return 1.0 - 0.72 * smoothstep(0.47, 0.6, k) * smoothstep(110.0, 300.0, d);
   }`;
 
 const { smoothstep, lerp } = THREE.MathUtils;
@@ -57,6 +66,7 @@ const SUMMITS = [
   ['dome', 1.5, 1300, 400, 300, FAIR], ['spires', 1.86, 1500, 520, 330, RED], ['horn', 2.36, 1750, 860, 640, GREY], ['table', 2.86, 1500, 330, 420, RED],
   ['cone', -2.72, 1950, 760, 820, DARK], ['dome', -2.2, 1300, 300, 260, FAIR], ['spires', -1.86, 1600, 600, 360, FAIR], ['horn', -1.32, 1700, 780, 620, GREY], ['dome', -0.98, 1350, 260, 300, FAIR],
 ].map(([form, a, far, high, wide, tint], i) => ({ form, high, wide, tint, turn: i * 1.3, x: MIDDLE.x + Math.sin(a) * far, z: MIDDLE.z - Math.cos(a) * far, far }));
+const CONE = SUMMITS.find((s) => s.form === 'cone');
 
 function summit({ form, high, wide, turn, x: cx, z: cz }, x, z) {
   const [dx, dz] = [(x - cx) / wide, (z - cz) / wide];
@@ -124,8 +134,9 @@ export function country(from = NEAR) {
       rock.push(...rockAt(x, z));
     }
   }
+  // Kakestykke for kakestykke, og to ganger rundt, så det du ser mot alltid ligger samlet og kan tegnes i ett. Resten hoppes over.
   const index = [];
-  for (let j = 0; j < out; j++) for (let i = 0; i < around; i++) { const k = j * (around + 1) + i; index.push(k, k + 1, k + around + 2, k, k + around + 2, k + around + 1); }
+  for (let i = 0; i < around * 2; i++) for (let j = 0; j < out; j++) { const k = j * (around + 1) + (i % around); index.push(k, k + 1, k + around + 2, k, k + around + 2, k + around + 1); }
   const normal = [];
   const n = new THREE.Vector3();
   for (let i = 0; i < position.length; i += 3) {
@@ -140,48 +151,112 @@ export function country(from = NEAR) {
   g.setAttribute('rock', new THREE.Float32BufferAttribute(rock, 3));
   g.setIndex(index);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { ...air, ...sky, uNoise: shared.uNoise }, side: THREE.DoubleSide,
+    uniforms: { ...air, ...sky, uNight: night, uNoise: shared.uNoise, uFine: shared.uFine }, side: THREE.DoubleSide,
     vertexShader: 'uniform vec3 uShift; attribute vec3 rock; varying vec3 vP, vN, vRock; void main() { vP = position + uShift; vN = normal; vRock = rock; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; varying vec3 vP, vN, vRock;
+      uniform sampler2D uNoise; uniform float uNight, uFine; varying vec3 vP, vN, vRock;
       ${DUSTY}
       ${HAZE}
+      ${CLOUDED}
+      vec3 dice(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+      // Det nærmeste treet: veien ut fra midten av krona (xy), hvor langt ut på den vi er (z), og et tilfeldig tall for treet (w).
+      vec4 tree(vec2 p) {
+        vec2 id = floor(p - 0.5); vec4 best = vec4(0.0, 0.0, 9.0, 0.0);
+        for (int i = 0; i < 4; i++) {
+          vec2 c = id + vec2(float(i - (i / 2) * 2), float(i / 2)); vec3 r = dice(c + 7.0);
+          vec2 off = p - c - 0.5 - (r.xy - 0.5) * 0.62; float d = length(off) / (0.62 + 0.3 * r.z);
+          if (d < best.z) best = vec4(off, d, fract(r.z * 7.3 + r.x));
+        }
+        return best;
+      }
+      // Bergveggen sett rett fra siden, i tre størrelser. De minste blir borte langt unna, så det ikke flimrer.
+      float cliff(vec2 q, float near) { return texture2D(uNoise, q * vec2(0.0047, 0.0029)).r * 0.5 + texture2D(uNoise, q * vec2(0.0136, 0.0098) + 0.37).g * 0.32 + mix(0.5, texture2D(uNoise, q * vec2(0.047, 0.036) + 0.71).b, near) * 0.18; }
       void main() {
         vec3 n = normalize(vN), to = vP - cameraPosition; float d = length(to); to /= d;
         vec2 p = vP.xz;
-        float big = texture2D(uNoise, p * 0.0011).r, mid = texture2D(uNoise, p * 0.0052).g;
-        // Trekronene: tette, runde topper. De minste blir borte langt unna, så det ikke flimrer.
-        float fine = smoothstep(520.0, 90.0, d), wide = smoothstep(2200.0, 400.0, d);
-        vec2 q = p * 0.034, e = vec2(0.004, 0.0);
-        float h0 = texture2D(uNoise, q).r, h1 = texture2D(uNoise, p * 0.011).r;
-        vec2 slope = vec2(texture2D(uNoise, q + e.xy).r - h0, texture2D(uNoise, q + e.yx).r - h0) * 3.4 * fine
-          + vec2(texture2D(uNoise, p * 0.011 + e.xy).r - h1, texture2D(uNoise, p * 0.011 + e.yx).r - h1) * 4.0 * wide;
-        float steep = 1.0 - min(n.y, abs(normalize(cross(dFdx(vP), dFdy(vP))).y) + 0.12); // også flaten selv, så stupene ikke får gress i kiler
-        float bare = smoothstep(0.22, 0.36, steep + (mid - 0.5) * 0.24) + smoothstep(190.0, 280.0, vP.y - uShift.y + 160.0 * (mid - 0.5));
+        float y = vP.y - uShift.y;
+        float big = texture2D(uNoise, p * 0.0011).r, mid = texture2D(uNoise, p * 0.0052).g, tint = texture2D(uNoise, p * 0.0023 + 0.6).b;
+        vec3 px = dFdx(vP), py = dFdy(vP);
+        float steep = 1.0 - min(n.y, abs(normalize(cross(px, py)).y) + 0.12); // også flaten selv, så stupene ikke får gress i kiler
+        float bare = smoothstep(0.22, 0.36, steep + (mid - 0.5) * 0.24) + smoothstep(190.0, 280.0, y + 160.0 * (mid - 0.5));
         bare = min(bare, 1.0);
-        vec3 leafy_n = normalize(n - vec3(slope.x, 0.0, slope.y) * (1.0 - bare));
-        vec3 wood = mix(vec3(0.055, 0.115, 0.03), vec3(0.15, 0.2, 0.045), smoothstep(0.32, 0.68, h0 * 0.5 + mid * 0.5));
-        wood = mix(wood, vec3(0.035, 0.1, 0.06), smoothstep(0.5, 0.7, big) * 0.7);
-        wood = mix(wood, vec3(0.42, 0.2, 0.1), smoothstep(0.66, 0.74, texture2D(uNoise, p * 0.017 + 0.4).b) * 0.5 * wide); // trær som blomstrer
-        wood *= 0.45 + 1.0 * smoothstep(0.3, 0.7, h0 * fine + 0.5 * (1.0 - fine));
-        // Berget sett rett fra siden, så mønsteret ikke strekkes nedover stupene: sprekker som går nedover, og noen få lag på tvers.
-        float y = vP.y - uShift.y, side = smoothstep(0.35, 0.65, abs(n.x) / (abs(n.x) + abs(n.z) + 0.001));
-        float crack = mix(texture2D(uNoise, vec2(p.x * 0.0083, y * 0.0031)).r, texture2D(uNoise, vec2(p.y * 0.0083, y * 0.0031) + 0.3).r, side);
-        float chip = mix(texture2D(uNoise, vec2(p.x, y) * 0.021).g, texture2D(uNoise, vec2(p.y, y) * 0.021 + 0.6).g, side);
-        float layer = smoothstep(0.4, 0.6, texture2D(uNoise, vec2(y * 0.009 + mid * 0.12, 0.3)).r);
-        vec3 rock = vRock * (0.42 + 0.85 * smoothstep(0.3, 0.68, crack * 0.6 + chip * 0.4)) * (0.82 + 0.36 * layer);
-        n = normalize(n + vec3(1.0 - side, 0.0, side) * (crack - 0.5) * 1.1 * steep);
-        leafy_n = mix(leafy_n, n, bare);
-        // Snøen ligger der det ikke er for bratt, langt nede i skyggen og høyere der sola tar.
-        float snow = smoothstep(300.0, 400.0, y + 190.0 * (mid - 0.5) + 90.0 * (chip - 0.5) - 90.0 * dot(n.xz, uWay.xz)) * smoothstep(0.66, 0.42, steep + 0.25 * (crack - 0.5));
-        vec3 c = mix(wood, mix(rock, vec3(0.8, 0.84, 0.9), snow), bare);
-        float up = max(dot(leafy_n, uWay), 0.0);
-        c *= uSoft * (0.75 + 0.45 * leafy_n.y) + uSunny * up + uSunny * vec3(0.7, 0.8, 0.2) * pow(max(dot(to, uWay), 0.0), 4.0) * 0.35 * (1.0 - bare);
-        gl_FragColor = vec4(tone(hazed(c, vP)), 1.0);
+
+        // Skogen: hver krone har sin egen form, farge og skygge. Når kronene blir mindre enn noen få prikker, tar større klynger over.
+        float foot = max(length(px.xz), length(py.xz));
+        float small = smoothstep(0.55, 0.16, foot / 12.0) * uFine, // bare klyngene når brillene sliter
+           clump = smoothstep(0.6, 0.16, foot / 41.0);
+        vec4 t1 = small > 0.0 ? tree(p / 12.0) : vec4(0.0, 0.0, 0.6, 0.5), t2 = tree(p / 41.0 + 3.7);
+        vec2 slope = t1.xy * 1.5 * small + t2.xy * 0.95 * clump * (1.0 - 0.45 * small);
+        float gap = mix(1.0, smoothstep(1.02, 0.5, t1.z), small * 0.72) * mix(1.0, smoothstep(1.15, 0.45, t2.z), clump * 0.42);
+        float pick = mix(t2.w, t1.w, small);
+        // Fargene går i de samme dragene som løvet rundt dekkene, og blir grønnere og blåere utover.
+        float fall = sin(p.x * 0.047 + 1.0) * cos(p.y * 0.041 - 1.3) + 0.6 * sin((p.x + p.y) * 0.083 + 2.1);
+        float warm = smoothstep(-0.15, 0.2, mix((tint - 0.5) * 5.0 - 0.18, fall, smoothstep(520.0, 210.0, d)) + (pick - 0.5) * 0.9) * smoothstep(1500.0, 500.0, d);
+        vec3 green = mix(vec3(0.05, 0.13, 0.035), vec3(0.17, 0.25, 0.045), pick);
+        green = mix(green, vec3(0.03, 0.11, 0.075), smoothstep(0.5, 0.66, big) * 0.75);
+        vec3 amber = mix(vec3(0.5, 0.17, 0.025), vec3(0.5, 0.33, 0.05), fract(pick * 5.7));
+        amber = mix(amber, vec3(0.5, 0.17, 0.2), step(0.86, fract(pick * 11.3)));
+        vec3 wood = mix(green, amber, warm * 0.85) * (0.34 + 0.86 * gap);
+        // Enger mellom skogene, lyse og jevne.
+        float meadow = smoothstep(0.6, 0.66, mid * 0.62 + big * 0.38 + 0.06 * (pick - 0.5)) * smoothstep(240.0, 380.0, d);
+        wood = mix(wood, mix(vec3(0.2, 0.27, 0.06), vec3(0.34, 0.31, 0.09), tint) * (0.9 + 0.3 * mid), meadow * 0.85);
+        slope *= 1.0 - meadow;
+        vec3 leafy_n = normalize(n + vec3(slope.x, 0.0, slope.y));
+
+        // Berget: hyller og sprekker som fanger lyset, med lag som bukter seg.
+        float side = smoothstep(0.3, 0.7, abs(n.x) / (abs(n.x) + abs(n.z) + 0.001)), close = smoothstep(1500.0, 420.0, d) * uFine;
+        float lean = 26.0 * (mid - 0.5);
+        float h = mix(cliff(vec2(p.x + lean, y), close), cliff(vec2(p.y - lean, y) + 90.0, close), side);
+        float ledge = texture2D(uNoise, vec2(y * 0.0135 + mid * 0.09 + h * 0.03, 0.3)).r;
+        vec3 rough_n = n;
+        if (bare > 0.01 && uFine > 0.5) { // hvor berget heller her: det måles litt til siden og litt opp
+          vec2 q = side < 0.5 ? vec2(p.x + lean, y) : vec2(p.y - lean, y) + 90.0, e = vec2(9.0, 0.0);
+          float across = cliff(q + e.xy, 0.0) - cliff(q - e.xy, 0.0), upward = cliff(q + e.yx, 0.0) - cliff(q - e.yx, 0.0);
+          rough_n = normalize(n - (vec3(1.0 - side, 0.0, side) * across * 3.4 + vec3(0.0, 1.0, 0.0) * upward * 3.0) * (0.3 + 0.7 * steep));
+        }
+        vec3 rock = vRock * (0.5 + 0.95 * smoothstep(0.34, 0.66, h)) * (0.8 + 0.36 * smoothstep(0.36, 0.62, ledge));
+        rock = mix(rock, vec3(0.1, 0.17, 0.05), smoothstep(0.5, 0.3, steep) * smoothstep(260.0, 120.0, y) * 0.8); // hyllene er grodd til
+        leafy_n = normalize(mix(leafy_n, rough_n, bare));
+        // Snøen ligger der det ikke er for bratt, og fyller renner og hyller.
+        float snow = smoothstep(-0.1, 0.12, (y - 335.0) / 330.0 + 0.55 * (mid - 0.5) + 0.22 * dot(n.xz, -uWay.xz) + 0.9 * (0.5 - h) + 0.35 * (rough_n.y - 0.62)) * smoothstep(0.86, 0.5, steep);
+        vec3 c = mix(wood, mix(rock, vec3(0.84, 0.88, 0.95), snow), bare);
+        leafy_n = normalize(mix(leafy_n, n, snow * bare * 0.45));
+        float up = max(dot(leafy_n, uWay), 0.0), open = clouded(p, d);
+        vec3 sun = uSunny * open;
+        vec3 lit = c * (uSoft * (0.72 + 0.45 * leafy_n.y) * mix(1.0, gap, 0.5 * (1.0 - bare)) + sun * up);
+        lit += c * sun * vec3(0.9, 0.85, 0.25) * pow(max(dot(to, uWay), 0.0), 4.0) * 0.5 * (1.0 - bare); // sola skinner gjennom løvet
+        lit += mix(c, vec3(0.5), 0.3) * sun * vec3(1.0, 0.9, 0.7) * pow(1.0 - max(dot(-to, leafy_n), 0.0), 3.0) * max(dot(to, uWay) * 0.5 + 0.5, 0.0) * 0.32; // en lys kant mot sola
+        vec3 out_ = hazed(lit, vP);
+        // Vulkanen gløder i krateret, og litt nedover sidene. Det synes mest når det er mørkt.
+        vec2 v = p - uShift.xz - vec2(${CONE.x.toFixed(1)}, ${CONE.z.toFixed(1)});
+        float r = length(v) / ${CONE.wide.toFixed(1)};
+        if (r < 0.75) {
+          float a = atan(v.x, v.y), vein = smoothstep(0.06, 0.0, abs(texture2D(uNoise, vec2(a * 0.6, 0.2 + r * 0.35)).r - 0.5 + 0.02 * sin(r * 40.0)));
+          float hot = smoothstep(0.2, 0.09, r) + vein * smoothstep(0.7, 0.16, r) * smoothstep(0.45, 0.6, texture2D(uNoise, vec2(a * 0.31, 0.7)).g + 0.12);
+          out_ += vec3(1.5, 0.34, 0.05) * hot * (0.16 + 0.84 * uNight) * (0.75 + 0.35 * texture2D(uNoise, v * 0.004 + uTime * 0.01).r);
+        }
+        // Om natten lyser det i skogen: små lykter der noen bor, og blått og grønt i blomster som bare åpner seg da.
+        if (uNight > 0.02 && bare < 0.9) {
+          float home = smoothstep(0.55, 0.62, texture2D(uNoise, p * 0.0031 + 0.13).g) * smoothstep(1250.0, 600.0, d) * smoothstep(150.0, 260.0, d);
+          vec2 g = p / 17.0; vec3 s = dice(floor(g) + 31.0); vec2 at = fract(g) - 0.5 - (s.xy - 0.5) * 0.6;
+          float wide = max(0.075, 0.9 * foot / 17.0), lamp = step(0.62, s.z) * home * smoothstep(wide, wide * 0.25, length(at)) * min(1.0, 0.35 + 0.11 / wide);
+          out_ += vec3(2.4, 1.2, 0.4) * lamp * uNight * (0.8 + 0.2 * sin(uTime * (0.7 + s.x) + s.y * 40.0));
+          float bloom = smoothstep(0.52, 0.64, texture2D(uNoise, p * 0.0043 + 0.77).r) * smoothstep(1100.0, 300.0, d) * (1.0 - meadow);
+          out_ += mix(vec3(0.02, 0.42, 0.4), vec3(0.32, 0.12, 0.6), step(0.68, pick)) * bloom * step(0.3, fract(pick * 3.1)) * smoothstep(0.8, 0.1, mix(0.45, t1.z, small)) * uNight * (1.15 + 0.2 * sin(uTime * 0.4 + pick * 30.0));
+        }
+        gl_FragColor = vec4(tone(out_), 1.0);
         #include <colorspace_fragment>
       }`,
   }));
   mesh.frustumCulled = false;
+  const way = new THREE.Vector3();
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    way.setFromMatrixColumn(camera.matrixWorld, 2).negate();
+    const tilt = Math.abs(way.y);
+    const wide = tilt > 0.6 ? around : Math.round(around * (tilt > 0.35 ? 0.72 : 0.54)); // ser du bratt opp eller ned, er alt med
+    const first = Math.round((Math.atan2(way.x, -way.z) / (Math.PI * 2)) * around - wide / 2);
+    g.setDrawRange((((first % around) + around) % around) * out * 6, wide * out * 6);
+  };
   return mesh;
 }
 
@@ -195,6 +270,7 @@ export function lake() {
       uniform sampler2D uNoise; uniform float uAurora; varying vec3 vP;
       ${DUSTY}
       ${HAZE}
+      ${CLOUDED}
       float wave(vec2 p, float s, float k) { return sin(p.x / s + k) * cos(p.y / (s * 1.13) + k * 1.7) + 0.5 * sin((p.x + p.y * 0.7) / (s * 0.47) + k * 2.3) + 0.28 * cos((p.y - p.x * 0.6) / (s * 0.23) + k * 3.1); }
       void main() {
         vec3 to = normalize(vP - cameraPosition); float far = distance(vP, cameraPosition);
@@ -208,15 +284,22 @@ export function lake() {
         float up = 1.0 - max(dot(-to, n), 0.0);
         // Dybden og brisen er store, myke flekker av bølger som aldri går opp i hverandre, ikke et bilde.
         float deep = 0.5 + 0.22 * wave(q, 97.0, 1.3), breeze = 0.5 + 0.2 * wave(vec2(q.x * 0.8 + q.y * 0.6, q.y * 0.8 - q.x * 0.6) + uTime * 0.9, 71.0, 5.1);
-        vec3 body = mix(mix(vec3(0.015, 0.13, 0.22), vec3(0.03, 0.27, 0.32), deep), vec3(0.16, 0.38, 0.3), shore * 0.8) * (uSoft * 1.5 + uSunny * 0.22);
+        vec3 body = mix(mix(vec3(0.008, 0.12, 0.2), vec3(0.015, 0.3, 0.33), deep), vec3(0.1, 0.46, 0.36), shore * 0.85) * (uSoft * 1.5 + uSunny * 0.22);
         vec3 sky_ = airAt(normalize(vec3(back.x, back.y + 0.12, back.z)));
         // Den andre bredden speiler seg som en myk, grønn skygge inn mot land.
         float hills = smoothstep(0.45, 1.0, shore) * smoothstep(-300.0, -520.0, q.y);
         vec3 c = mix(body, sky_ * mix(vec3(0.86, 0.95, 1.05), vec3(0.36, 0.5, 0.4), hills * 0.8), 0.08 + 0.6 * up * up * up);
+        // Fjellene på den andre siden står som mørke, lange speilbilder, brutt av brisen.
+        float peak = texture2D(uNoise, vec2(atan(back.x, -back.z) * 0.9 + 0.2, 0.61)).r;
+        c = mix(c, c * vec3(0.55, 0.66, 0.68), smoothstep(0.03, -0.03, back.y - 0.24 * peak + 0.03 * sin(q.y * 0.21 + 3.0 * breeze)) * 0.55 * smoothstep(150.0, 330.0, far));
+        c *= clouded(vP.xz, far) * 0.3 + 0.7;
         c *= 0.95 + 0.1 * breeze;
+        // Glitter der brisen krusser vannet.
+        float spark = texture2D(uNoise, t * vec2(0.021, 0.083) + uTime * vec2(0.004, 0.011)).r * texture2D(uNoise, t * vec2(0.034, 0.127) - uTime * vec2(0.006, 0.009)).g;
+        c += (uSunny * 0.55 + uSoft * 0.25) * smoothstep(0.33, 0.44, spark) * (0.25 + 0.75 * breeze) * 0.5;
         c = mix(c, vec3(0.62, 0.6, 0.48) * (uSoft * 1.5 + uSunny * 0.3), smoothstep(0.9, 1.0, shore) * 0.16);
         float glint = max(dot(back, uWay), 0.0);
-        c += uSunny * (pow(glint, 260.0) * 1.8 + pow(glint, 30.0) * 0.14) + vec3(0.03, 0.2, 0.12) * uAurora * 0.5;
+        c += uSunny * (pow(glint, 260.0) * 1.8 + pow(glint, 30.0) * 0.14) + mix(vec3(0.03, 0.42, 0.26), vec3(0.26, 0.1, 0.42), smoothstep(0.25, 0.75, peak)) * uAurora * (0.2 + 0.5 * breeze); // nordlyset ligger i vannet
         gl_FragColor = vec4(tone(hazed(c, vP)), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -237,17 +320,44 @@ export function farFalls() {
     index.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
   const g = new THREE.BufferGeometry();
+  // Regnbuen i dråpene foran fossen, og røyken fra vulkanen. De er flate, og vendt mot oss.
+  const card = (x, y, z, wide, high, n) => {
+    const k = position.length / 3;
+    const l = Math.hypot(x - MIDDLE.x, z - MIDDLE.z);
+    const [ux, uz] = [-(z - MIDDLE.z) / l, (x - MIDDLE.x) / l];
+    for (const [s, t] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { position.push(x + (ux * s * wide) / 2, y + high * t, z + (uz * s * wide) / 2); at.push(s, t, n); }
+    index.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  };
+  card(FALL.x - 78, WATER, FALL.z + 34, 250, 125, 3);
+  card(CONE.x, land(CONE.x, CONE.z) - 50, CONE.z, 760, 620, 4);
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('at', new THREE.Float32BufferAttribute(at, 3));
   g.setIndex(index);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { ...air, ...sky, uNoise: shared.uNoise }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    uniforms: { ...air, ...sky, uNight: night, uNoise: shared.uNoise }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
     vertexShader: 'uniform vec3 uShift; attribute vec3 at; varying vec3 vP, vAt; void main() { vP = position + uShift; vAt = at; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; varying vec3 vP, vAt;
+      uniform float uNight; uniform sampler2D uNoise; varying vec3 vP, vAt;
       ${DUSTY}
       ${HAZE}
       void main() {
+        if (vAt.z > 3.5) { // røyken: smal nederst, og så tar vinden den
+          vec2 q = vec2(vAt.x - 0.55 * vAt.y * vAt.y, vAt.y); float wide = 0.05 + 0.34 * q.y;
+          float puff = texture2D(uNoise, vec2(q.x * 0.55, q.y * 0.5 - uTime * 0.006)).r * 0.6 + texture2D(uNoise, vec2(q.x * 1.7, q.y * 1.4 - uTime * 0.013)).g * 0.4;
+          float much = smoothstep(1.0, 0.2, abs(q.x) / wide + (0.5 - puff) * 2.2) * smoothstep(0.0, 0.05, q.y) * smoothstep(1.0, 0.45, q.y);
+          vec3 c = vec3(0.6, 0.58, 0.58) * (uSoft + uSunny * (0.15 + 0.4 * puff)) + vec3(1.3, 0.3, 0.05) * uNight * exp(-q.y * 9.0);
+          gl_FragColor = vec4(tone(hazed(c, vP)), much * 0.7);
+          #include <colorspace_fragment>
+          return;
+        }
+        if (vAt.z > 2.5) { // regnbuen
+          float r = length(vAt.xy), k = (r - 0.8) / 0.14;
+          vec3 c = clamp(vec3(1.5 - abs(k - 1.0) * 2.6, 1.25 - abs(k - 0.55) * 3.2, 1.3 - abs(k - 0.1) * 2.8), 0.0, 1.0) + vec3(0.25, 0.0, 0.3) * smoothstep(0.2, 0.0, k);
+          float much = smoothstep(0.0, 0.2, k) * smoothstep(1.0, 0.8, k) * smoothstep(0.02, 0.3, vAt.y) * smoothstep(0.1, 0.7, vAt.x * 0.5 + 0.62) * min(uSunny.g * 0.5, 1.0) * (1.0 - uNight) * smoothstep(-0.5, 0.2, sin(uTime * 0.035 + 1.0)); // den kommer og går
+          gl_FragColor = vec4(c * 0.95, much * 0.42);
+          #include <colorspace_fragment>
+          return;
+        }
         float run = texture2D(uNoise, vec2(vAt.x * 0.13 + vAt.z * 0.3, vAt.y * 0.32 + uTime * 0.035)).r * 0.6 + texture2D(uNoise, vec2(vAt.x * 0.37, vAt.y * 0.7 + uTime * 0.06)).g * 0.4;
         // Den deler seg i strenger på vei ned, og blir bredere og tynnere nederst, der dråpene står som en sky.
         float falls = 1.0 - vAt.y, strand = texture2D(uNoise, vec2(vAt.x * 0.21 + vAt.z * 0.37 + 0.02 * sin(vAt.y * 9.0), 0.3 + vAt.y * 0.05 + uTime * 0.004)).g;
@@ -283,9 +393,9 @@ export function heaven() {
         float a = atan(w.x, -w.z), fold = texture2D(uNoise, vec2(a * 0.21 + k + uTime * 0.0021, k * 0.7 + uTime * 0.0013)).r - 0.5;
         float foot = 0.2 + 0.13 * k + 0.62 * fold, up = w.y - foot;
         float ray = texture2D(uNoise, vec2(a * 1.6 + fold * 1.5 + uTime * 0.004, 0.2 + k)).g;
-        float much = smoothstep(0.0, 0.035, up) * exp(-max(up, 0.0) * (5.5 - 3.5 * ray)) * smoothstep(0.28, 0.7, ray) * smoothstep(2.9, 1.1, abs(a + 0.1));
+        float much = smoothstep(0.0, 0.11, up) * exp(-max(up, 0.0) * (5.5 - 3.5 * ray)) * smoothstep(0.28, 0.7, ray) * smoothstep(2.9, 1.1, abs(a + 0.1));
         vec3 hue = mix(vec3(0.05, 0.66, 0.34), vec3(0.42, 0.12, 0.7), smoothstep(0.05, 0.42, up));
-        return (hue + vec3(0.75, 0.1, 0.35) * smoothstep(0.05, 0.0, up)) * much * (0.75 + 0.5 * k + 0.35 * sin(uTime * 0.21 + a * 3.0 + k * 9.0));
+        return (hue + vec3(0.42, 0.06, 0.26) * smoothstep(0.08, 0.0, up)) * much * (0.75 + 0.5 * k + 0.35 * sin(uTime * 0.21 + a * 3.0 + k * 9.0));
       }
       void main() {
         vec3 w = normalize(vWay);
@@ -316,9 +426,9 @@ export function heaven() {
           }
         }
         if (w.y > 0.02 && w.y < 0.62) {
-          vec2 q = vec2(atan(w.x, -w.z) * 0.47746 + uTime * 0.00035, w.y * 1.15), side = normalize(vec2(sign(dot(w, cross(vec3(0.0, 1.0, 0.0), uWay))) * -0.7, 0.8));
+          vec2 q = vec2(atan(w.x, -w.z) * 0.47746 + uTime * 0.00035, w.y * 1.15), side = normalize(vec2(clamp(dot(w, cross(vec3(0.0, 1.0, 0.0), uWay)) * 5.0, -1.0, 1.0) * -0.7, 0.8));
           float tall = texture2D(uNoise, vec2(q.x * 0.6667 + 0.1, 0.37)).g; // hvor høyt de tårner seg opp her
-          float edge = 0.43 + 0.3 * smoothstep(0.05, 0.14 + 0.6 * smoothstep(0.4, 0.75, tall), w.y) + 0.12 * smoothstep(0.08, 0.02, w.y);
+          float edge = 0.375 + 0.3 * smoothstep(0.06, 0.17 + 0.6 * smoothstep(0.34, 0.62, tall), w.y) + 0.1 * smoothstep(0.08, 0.02, w.y) + 0.35 * smoothstep(0.3, 0.55, w.y);
           float body = puff(q) - edge, much = smoothstep(0.0, 0.03, body);
           if (much > 0.0) {
             float lit = clamp(0.52 + (puff(q) - puff(q + side * 0.03)) * 7.0 - body * 1.1, 0.0, 1.0);
@@ -349,6 +459,13 @@ export function heaven() {
 // Trekronene rundt dekkene: runde topper i mange størrelser. spots er { x, y, z, r, tint, seed }.
 export function crowns(spots, detail) {
   const ball = new THREE.IcosahedronGeometry(1, detail);
+  if (detail < 2) { // undersiden av kronene langt unna ser ingen
+    const all = ball.attributes.position.array;
+    const kept = [];
+    for (let i = 0; i < all.length; i += 9) if (Math.max(all[i + 1], all[i + 4], all[i + 7]) > -0.42) kept.push(...all.slice(i, i + 9));
+    for (const name of ['normal', 'uv']) ball.deleteAttribute(name);
+    ball.setAttribute('position', new THREE.Float32BufferAttribute(kept, 3));
+  }
   const p = ball.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
@@ -382,7 +499,8 @@ export function crowns(spots, detail) {
       ${HAZE}
       void main() {
         vec3 n = normalize(vN), to = vP - cameraPosition; float d = length(to); to /= d;
-        vec2 q = vP.xz * 0.21 + vP.y * 0.16 + vTone.w * 3.0;
+        // Mønsteret legges fra den siden flaten vender mot, så det ikke dras ut til striper på sidene av krona.
+        vec3 face = abs(n); vec2 q = (face.y > 0.55 ? vP.xz : face.x > face.z ? vP.zy : vP.xy) * 0.21 + vTone.w * 3.0;
         const vec2 E = vec2(0.012, 0.0);
         float h = texture2D(uNoise, q).r, f = texture2D(uNoise, q * 4.3).g, fine = smoothstep(70.0, 12.0, d);
         vec2 s = vec2(texture2D(uNoise, q + E.xy).r - h, texture2D(uNoise, q + E.yx).r - h) * 7.0 + vec2(texture2D(uNoise, q * 4.3 + E.xy).g - f, texture2D(uNoise, q * 4.3 + E.yx).g - f) * 3.2 * fine;
