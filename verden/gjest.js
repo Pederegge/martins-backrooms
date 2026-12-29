@@ -21,6 +21,7 @@ import { GOODS } from './varer.js';
 import { NAMES } from './rom.js';
 import { fitting, roleOf } from './stil.js';
 
+const PACKED = 3;          // så mange tidligere plasseringer kan ligge i én melding
 const DELAY = 160;         // millisekunder etter vennen vi viser den, så det alltid er noe å gå mot
 const KEEP = 12;           // plasseringer vi husker
 const JUMP = 2.5;          // flytter den seg lenger enn dette på en gang, er det en portal
@@ -85,14 +86,24 @@ export class Guest {
     this.hidden = m.s === 2;
     this.inVR = m.v === 1;
     if (last && Math.hypot(m.h[0] - last.h[0], m.h[1] - last.h[1], m.h[2] - last.h[2]) > JUMP) { this.snaps.length = 0; this.body?.reset(); this.snug.reset(); }
-    this.snaps.push({ n: m.n, h: m.h, L: fine(m.l, 9) ? m.l : null, R: fine(m.r, 9) ? m.r : null, g: Number.isFinite(m.g) && Math.abs(m.g) < FAR ? m.g : null, b: unpack(m.b), f: Number.isInteger(m.o) ? m.o : 3 }); // en gammel utgave sier ikke hva den holder i
-    if (this.snaps.length > KEEP) this.snaps.shift();
+    const all = [...(Array.isArray(m.q) ? m.q.slice(0, PACKED) : []), m].filter((p) => p && fine(p.h, 7) && Number.isFinite(p.n) && p.n <= m.n && m.n - p.n < 2000);
+    for (const p of all) {
+      if (this.snaps.length && p.n <= this.snaps.at(-1).n) continue;
+      this.snaps.push({ n: p.n, h: p.h, L: fine(p.l, 9) ? p.l : null, R: fine(p.r, 9) ? p.r : null, g: Number.isFinite(p.g) && Math.abs(p.g) < FAR ? p.g : null, b: unpack(p.b), f: Number.isInteger(p.o) ? p.o : 3 }); // en gammel utgave sier ikke hva den holder i
+    }
+    this.span = m.n - all[0].n;
+    while (this.snaps.length > KEEP) this.snaps.shift();
   }
 
   // Regner ut hvor hodet og hendene er akkurat nå.
   follow(now) {
     const { snaps } = this;
-    const t = now - this.off - DELAY;
+    // Kommer flere plasseringer samlet, må vi vise den litt senere. Det endres gradvis, så bevegelsen ikke hopper.
+    const want = DELAY + (this.span ?? 0);
+    const room = 0.4 * Math.max(0, now - (this.then ?? now));
+    this.then = now;
+    this.lag = this.lag === undefined ? want : this.lag + THREE.MathUtils.clamp(want - this.lag, -room, room);
+    const t = now - this.off - this.lag;
     let i = snaps.length - 1;
     while (i > 0 && snaps[i - 1].n > t) i--;
     const to = snaps[i];

@@ -64,8 +64,9 @@ export function voiceSwitch(button, panel) {
   if (!roomsOpen() || !voiceWorks()) return;
   const page = fold(button, panel);
   const TITLE = 'Voice chat';
-  const rules = () => list(strangersTalk() ? OPEN_RULES : RULES);
-  const allowed = () => (strangersTalk() ? mayMeet() : mayTalk());
+  const both = () => strangersTalk() && (isTeen() || byMail); // gjelder det fremmede også?
+  const rules = () => list(both() ? OPEN_RULES : RULES);
+  const allowed = () => (both() ? mayMeet() : mayTalk());
   // Valget kan være med fra en annen adresse, og da har nettleseren ikke fått lov til å bruke mikrofonen her.
   let asks = false;
   const draw = () => {
@@ -94,7 +95,7 @@ export function voiceSwitch(button, panel) {
       const back = make('button', 'Take back permission', { type: 'button', onclick: async () => { if (await takeBack()) { draw(); page.close(); } else told.textContent = LOST; } });
       page.open(TITLE, rules(), make('button', 'Turn on', { type: 'button', onclick: async () => { told.textContent = await turnOn(); } }), ...(byPost() ? [back] : []), told);
     } else if (byMail) parent();
-    else page.open(TITLE, rules(), grownUp('Allow', () => { parentSays(strangersTalk() ? true : 'venner'); return turnOn(); }, page.close));
+    else page.open(TITLE, rules(), grownUp('Allow', () => { parentSays('venner'); return turnOn(); }, page.close));
   };
   // Forelderen får en e-post, bekrefter at den er voksen, og svarer på vår egen side.
   const parent = async (told = '') => {

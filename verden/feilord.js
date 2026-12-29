@@ -1,4 +1,4 @@
-// Det en melding om feil kan inneholde. Både spillet (varsel.js) og tjenesten (tjeneste/feil.js) bruker denne, så ingenting annet kan sendes eller lagres.
+// Det en melding til oss kan inneholde: noe som gikk galt, eller hva spilleren syntes. Både spillet (varsel.js) og tjenesten (tjeneste/feil.js) bruker denne, så ingenting annet kan sendes eller lagres.
 export const REASONS = {
   bilde: 'The picture stops',
   fast: 'I am stuck',
@@ -7,6 +7,10 @@ export const REASONS = {
   kvalm: 'I feel dizzy or sick',
   annet: 'Something else',
 };
+// Hva spilleren syntes om et sted, og hva som burde vært annerledes der. Det er bare valget som sendes, aldri en feil sammen med det.
+export const OPINIONS = { elsker: 'I love it', greit: 'It is OK', kjedelig: 'Not fun' };
+export const WISHES = { vanskelig: 'Too hard', lett: 'Too easy', uklart: 'I did not know what to do', rotete: 'Too much at once', skummelt: 'Too scary', kort: 'Too short' };
+const thought = (what) => Object.hasOwn(OPINIONS, what) || Object.hasOwn(WISHES, what);
 export const FAULT = 'feil'; // spillet meldte fra selv
 export const MACHINES = ['quest3', 'quest3s', 'quest2', 'questpro', 'quest', 'mac', 'windows', 'mobil', 'linux', 'annet'];
 export const LONGEST = 160; // tegn av selve feilen
@@ -38,8 +42,8 @@ export function clean(text) {
 export function checked(m) {
   if (!m || typeof m !== 'object') return null;
   const { version, place, machine, vr, what, text } = m;
-  if (!(what === FAULT || Object.hasOwn(REASONS, what)) || !MACHINES.includes(machine) || typeof vr !== 'boolean') return null;
+  if (!(what === FAULT || Object.hasOwn(REASONS, what) || thought(what)) || !MACHINES.includes(machine) || typeof vr !== 'boolean') return null;
   if (typeof place !== 'string' || !/^[a-z-]{1,24}$/.test(place)) return null;
   if (typeof version !== 'string' || !/^(?:\d{4}-\d\d-\d\dT\d\d:\d\d)?$/.test(version)) return null;
-  return { version, place, machine, vr, what, text: typeof text === 'string' ? clean(text) : '' };
+  return { version, place, machine, vr, what, text: typeof text === 'string' && !thought(what) ? clean(text) : '' };
 }

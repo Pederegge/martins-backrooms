@@ -20,6 +20,7 @@ import { car, column, drift, lump, roll, ruin, slab, smooth } from './ruinhus.js
 import { Fires } from './bakkelys.js';
 import { Things, footing, loadThings } from './uteting.js';
 import { Parrots, loadBeasts } from './dyr.js';
+import { legs, overgrown, wheel } from './landemerker.js';
 import { FIRES, LANTERNS, SHORELINE, litter } from './gaterot.js';
 import { Pile, Puffs, air, cards, falling, grit, many, picture, setMood, skyDome } from './ruinlys.js';
 
@@ -244,6 +245,7 @@ const HOUSES = [
 // Det titanen ikke kan se gjennom. De øverste etasjene er så ødelagte at de ikke teller.
 export const BLOCKS = HOUSES.filter((h) => h[4]).map(([x0, z0, x1, z1, floors, { high = 3.3, low = 0 } = {}]) => ({ x0, z0, x1, z1, high: low + floors * high * 0.7 }));
 // Skyskraperne utenfor muren. De er bare omriss i tåka.
+const WHEEL = { x: 9.5, y: 55, z: 30, r: 17 };
 const FAR = [[-34, 118, 16, 15], [-22, 60, 14, 22], [-48, 84, 20, 12], [84, 110, 18, 19], [78, 66, 13, 27], [104, 84, 22, 14], [92, 30, 14, 11], [-30, 22, 15, 13], [14, 178, 17, 24], [50, 186, 20, 16], [-16, 170, 14, 13], [78, 164, 16, 20], [-70, 40, 24, 18], [118, 130, 22, 20]];
 
 // Rotet i gatene. Det ligger aldri der du må fram, på en rampe eller oppå noe annet.
@@ -290,6 +292,7 @@ export async function build(bane, renderer) {
   const rest = () => new Promise((done) => setTimeout(done));
   const names = ['puss', 'betong', 'grus', 'asfalt', 'rust'].flatMap((n) => [`by-${n}`, `by-${n}-r`]);
   const foam = loadFoam(renderer);
+  const leaves = picture('jungel-blader', { repeat: false, renderer });
   const props = loadThings(renderer);
   const beasts = loadBeasts();
   const [, , woodMap, boardMap, cardMap, sandMap, ...maps] = await Promise.all([loadMaterials(renderer), loadRoom(renderer), picture('ruin-vegg', { renderer }), picture('hus-kledning', { renderer, along: 4 }), picture('ruin-kort', { repeat: false, renderer }), picture('sand', { renderer }),
@@ -377,7 +380,17 @@ export async function build(bane, renderer) {
   await rest();
   const skyline = new Pile();
   for (const [n, [x, z, w, f]] of FAR.entries()) far(skyline, x, z, w, f, n * 17 + 5);
-  group.add(skyline.mesh(mats.far));
+  // Pariserhjulet henger igjen på muren over stranden. Det svaier så vidt i vinden.
+  legs(skyline, [WHEEL.x, WHEEL.y, WHEEL.z], WHEEL.y - WALL.high + 3, 7);
+  const round = new Pile();
+  wheel(round, WHEEL.r);
+  const ferris = round.mesh(mats.far);
+  ferris.position.set(WHEEL.x, WHEEL.y, WHEEL.z);
+  // Slyngplantene har tatt husene.
+  const green = new Pile();
+  const up = (x, z) => (x < 0 || z < 0 || x >= WIDE || z >= LONG ? -9 : high[Math.floor(z) * WIDE + Math.floor(x)]);
+  overgrown(green, HOUSES.filter((h) => h[4]), up, base.at, (x, z) => x > 1 && x < WIDE - 1 && z > WALL.z1 + 1 && z < LONG - 1 && !bane.covered(x, z));
+  group.add(skyline.mesh(mats.far), ferris, green.mesh(cards(await leaves, { sway: 0.3, bright: 0.8, pale: 0.3 })));
   rubble(bane, mats.chips).forEach(([m, c]) => nearby(m, c, 34));
   await rest();
   const [titan, kraken] = await Promise.all([makeTitan(ruinlys), makeKraken(ruinlys)]);
@@ -408,6 +421,7 @@ export async function build(bane, renderer) {
   const puffs = new Puffs(shared.uNoise);
   group.add(gate.group, sky, ash, puffs.mesh);
   return place(group, { birds, props: (await props).shapes, gate, puffs, ash, sky, sea, mats, titan, roads, shore, kraken, mood: 'by', fires, dispose: () => { kraken.dispose(); fires.dispose(); }, update: (delta, head) => {
+    ferris.rotation.z = 0.05 * Math.sin(air.uTime.value * 0.23) - 0.09;
     gate.update(delta);
     fires.update(air.uTime.value, head);
     for (const { m, z0, z1, reach } of small) m.visible = Math.max(z0 - head.z, head.z - z1) < reach;
@@ -635,9 +649,10 @@ function sheds(pile, iron) {
 
 function wrecks(bane, piles) {
   for (const [n, [x, z, a]] of CARS.entries()) {
-    const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((roll(n) - 0.5) * 0.14, a, (roll(n + 5) - 0.5) * 0.18, 'YXZ')).setPosition(x, base.at(x, z) - 0.06, z);
+    const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((roll(n) - 0.5) * 0.14, a, (roll(n + 5) - 0.5) * 0.18, 'YXZ')).setPosition(x, base.at(x, z) - 0.2, z); // sunket ned i sanden, ellers ser de ut til å sveve på felgene
     const { iron } = piles[chunk(z)];
     car(iron, iron, turn, n * 5 + 2);
+    iron.box([0, 0.12, 0], [3.7, 0.5, 1.36], { tint: [0.05, 0.045, 0.04], turn, skew: 0, seed: n }); // mørkt under bilen, så den står på bakken
   }
 }
 
