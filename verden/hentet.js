@@ -11,7 +11,7 @@ import { chatter } from './venneprat.js';
 const [INSIDE, CUT] = [4.4, 2.7];       // sekunder: den er inne i skipet, og bildet byttes fra nært til vidt
 const [SHUT, LEAVES, LONG] = [2.5, 4.1, 6.2]; // i det vide bildet: strålen slukkes, skipet drar, og filmen er slutt. Musikken går hele veien
 const HEARD = 0.35;                     // lyden av at det drar, kommer litt etter, for det er langt unna
-const [ASIDE, ABOVE] = [8, 4];       // så langt unna og så høyt over dekket du ser det fra
+const [ASIDE, ABOVE] = [6.2, 3.4];       // så langt unna og så høyt over dekket du ser det fra
 const VAST = { x: 13, z: 19, high: 2.6, up: 0.24 }; // og i det vide bildet, der apen er bitte liten under skipet
 const BIG = 1.7;                        // litt større enn ekte, så man ser hva som skjer
 const smooth = THREE.MathUtils.smoothstep;
@@ -24,12 +24,20 @@ function hoist(f, raid, base, s, delta) {
   if (!me) return y;
   const { spot } = raid;
   me.chimp.root.visible = up < 1;
-  Object.assign(me.chimp, { x: spot.x + 0.25 * Math.sin(s * 1.3), z: spot.y + 0.25 * Math.cos(s * 1.7), heading: 2.1 + 0.8 * Math.sin(s * 2.6) + 0.35 * s });
+  Object.assign(me.chimp, { x: spot.x + 0.25 * Math.sin(s * 1.3), z: spot.y + 0.25 * Math.cos(s * 1.7), heading: f.faces + 0.55 * Math.sin(s * 2.1) });
   // Du kaver alt du kan: armene hver sin vei, kroppen kaster på seg, og rykk for å komme løs.
-  const w = s * 13;
+  // Magen er der den er, så du ser at det er en som kjemper, og ikke noe som ruller rundt.
+  const w = s * 11;
   const jerk = Math.sin(s * 5.2) ** 3;
-  const hand = (side) => me.at(side * (0.36 + 0.2 * Math.cos(w * 0.8 + side)), 0.78 + 0.46 * Math.sin(w + 1.9 * side), 0.18 + 0.3 * Math.cos(w + 1.9 * side));
-  me.pose(delta, { high: y + 0.16 * jerk, roll: 0.55 * Math.sin(s * 4.3) + 0.15 * jerk, spin: 0.55 * Math.sin(s * 3.1), hands: { L: hand(1), R: hand(-1) }, mood: 'horror' });
+  const hand = (side) => me.at(side * (0.58 + 0.12 * Math.cos(w * 0.7 + side)), 0.82 + 0.5 * Math.sin(w + 1.6 * side), 0.12 + 0.28 * Math.cos(w + 1.6 * side));
+  me.pose(delta, { high: y + 0.12 * jerk, roll: 0.22 * Math.sin(s * 7.3), spin: 0.2 * Math.sin(s * 2.3) + 0.12 * jerk, hands: { L: hand(1), R: hand(-1) }, mood: 'horror' });
+  // Beina sparker etter tur, langt ut.
+  const { bones } = me.chimp.figure;
+  for (const side of [1, -1]) {
+    const name = side > 0 ? 'L' : 'R';
+    bones[`Lår${name}`]?.rotateX(0.75 * Math.sin(w * 0.9 + (side > 0 ? 0 : Math.PI)));
+    bones[`Legg${name}`]?.rotateX(0.5 + 0.5 * Math.sin(w * 0.9 + (side > 0 ? 1 : 1 + Math.PI)));
+  }
   return y;
 }
 
@@ -44,6 +52,7 @@ const lifted = (raid, base) => ({ long: CUT, go(f) {
   const { spot } = raid;
   f.audio = new FilmSound(f.game.sound);
   appear(f, raid, base, BIG);
+  f.faces = Math.atan2(0.86, 0.5); // ansiktet er mot deg
   f.stand(spot.x + ASIDE * 0.86, spot.y + ASIDE * 0.5, { x: spot.x, z: spot.y }, 0.1);
   f.raise(base + ABOVE);
 }, play(f, t, delta) {
@@ -60,6 +69,7 @@ const lifted = (raid, base) => ({ long: CUT, go(f) {
 const vanish = (raid, base) => ({ long: LONG, go(f) {
   const { spot } = raid;
   appear(f, raid, base, BIG);
+  f.faces = Math.atan2(VAST.x, VAST.z);
   f.stand(spot.x + VAST.x, spot.y + VAST.z, { x: spot.x, z: spot.y }, VAST.up);
   f.raise(base + VAST.high);
 }, play(f, t, delta) {

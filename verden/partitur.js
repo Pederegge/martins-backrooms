@@ -23,7 +23,7 @@ const VISIT = [30, 40, 75]; // et besøk av fela og hjertet når alt er stille: 
 const RUSH = 60;        // så mange sekunder er igjen på klokka når musikken går for fullt
 const STANDS = { 'martins-kart': 'labyrint', krone: 'tretopp', kopiene: 'tenke', kjokken: 'tretopp', takene: 'tretopp', maane: 'tretopp' }; // kart med et tema som heter noe annet
 const UNSEEN = 0.6;     // så langt opp går faren før noe har sett deg. Selve jakten kommer først da.
-const NEVER = { romskip: 0.6 }; // her er det aldri helt stille. Du kommer rett fra arenaen, og stillhet høres ut som en feil
+const NEVER = { romskip: 0.6, ruinbyen: 0.5, storm: 0.5 }; // her er det aldri helt stille, for stillhet høres ut som en feil
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
 const SPENT = 25; // sekunder musikken holder full fart etter at tiden er ute
 
@@ -39,7 +39,7 @@ export class Score {
     const { music } = bane.settings;
     this.pulsing = Boolean(bane.key);
     this.key = bane.key;
-    this.silent = Boolean(bane.sea); // under vann slår ikke hjertet før det siste minuttet. Der er det havlaat.js som spiller
+    this.silent = Boolean(bane.sea); // under vann slår ikke hjertet før noe jager deg. Der er det havlaat.js som spiller
     const song = this.silent ? SONGS.havet : bane.key === 'jungel' ? SONGS.skogen : SONGS[bane.key]; // øya, romskipet og jungelen har også hele låter
     this.sea = song && this.pulsing ? new SeaSong(context, output, song) : null;
     this.themes = !this.pulsing && music ? [music] : [];
@@ -153,7 +153,7 @@ export class Score {
   // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. watched er sann når noe er ute etter deg uten at du merker det ennå. race er løpet du er i, se loypelaat.js, og near når du står på plassen der det begynner. turns er sann når scenen snur, så høydepunktet som er i gang, må vike for temaet dens. song er navnet på låta stedet ber om, se havlaat.js. Svarer ja i det øyeblikket jakten begynner.
   update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1, watched = false, race = null, turns = false, song = null } = {}) {
     if (song) this.sea?.pick(SONGS[song]);
-    this.sea?.update(delta, (song || !this.sea.song.asked) && !watched && !hunted && tension < this.sea.song.calm && !only && !act && !this.moment && this.hunting <= 0 && (left === null || left > RUSH + 5));
+    this.sea?.update(delta, (song || !this.sea.song.asked) && !watched && !hunted && tension < this.sea.song.calm && !only && !act && !this.moment && this.hunting <= 0 && (left === null || left > RUSH + 5 || this.silent));
     if (race && !this.race) this.race = new RaceSong(this.context, this.output); // hentes når du nærmer deg gongene
     this.race?.update(race?.near ? null : race);
     if (this.race?.playing) {
@@ -172,7 +172,7 @@ export class Score {
     // Da tikker klokka ikke lenger, og etter en stund er det bare uro igjen, til noe jager deg.
     this.spent = left === 0 ? (this.spent ?? 0) + delta : 0;
     if (this.spent > SPENT) tension = Math.max(tension, 0.6);
-    else if (this.pulsing && left !== null && left <= RUSH) {
+    else if (this.pulsing && left !== null && left <= RUSH && (!this.silent || hunted || this.hunting > 0)) { // i havet kommer spenningen først når noe jager deg
       for (const name of this.voices.keys()) this.fade(name, 0, 1);
       this.moment = null;
       this.shining = 1;
@@ -227,7 +227,7 @@ export class Score {
       if (chasing && this.since > CHASE[1]) this.shine('jakt', CHASE[0]);
       const theme = THEMES[main];
       const floor = NEVER[this.key] ?? 0;
-      const low = chasing ? UNDER.jakt : this.sea?.playing ? 0 : theme ? this.under(delta, theme) * (theme.swells ? 0.4 + 0.06 * Math.round(10 * Math.min(1, heat)) : 1) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
+      const low = chasing ? UNDER.jakt : this.sea?.playing || this.sea?.song.alone ? 0 : theme ? this.under(delta, theme) * (theme.swells ? 0.4 + 0.06 * Math.round(10 * Math.min(1, heat)) : 1) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
       if (!theme && !this.sea && !this.moment && !low && dark && (this.visit -= delta) <= 0) this.shine('rolig', VISIT[0]);
       const kind = this.moment?.kind;
       if (kind === 'jakt') this.since = 0;

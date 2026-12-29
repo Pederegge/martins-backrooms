@@ -11,18 +11,18 @@ const SKIP = {
   ...Object.fromEntries(['kremtopp', 'pirathatt', 'robothode', 'godterideler', 'piratdeler', 'robotdeler', 'junglekrone'].map((id) => [`ting:${id}`, 'vises på hyllene i butikken'])),
   ...Object.fromEntries(['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt', 'tv', 'loype'].map((key) => [`ting:medalje-${key}`, 'pokalen den hører til, står i boka'])),
   'ting:liv': 'et ekstra liv brukes opp med en gang',
-  'monster:romsjef': 'er The alien i en mindre utgave, og skrives ned på siden til monster-romboss, se note i oppgaver.js',
   'monster:smaa': 'de små rundt bossene er en del av bosskampen, og bossen står i boka', // gjelder alle som begynner slik, se monstre/yngel.js
 };
 // Det som ligger på banene, og hva det heter i boka. evne og nugget står i egne lister og telles der.
 const ITEMS = { sverddel: 'utstyr-sverd', blaster: 'utstyr-pistol', skjold: 'utstyr-skjold1', bue: 'utstyr-bue', evne: 'evne-fart', nugget: 'gull-havet' };
-const ARMS = { Pipe: 'utstyr-ror' };                                                    // våpen som er bygget på sverdet
+const ARMS = { HeldPipe: 'utstyr-ror' };                                                   // våpen som er bygget på sverdet
 
 (async () => {
   const s = await open({ query: '?test', quiet: true });
   const book = await s.ev(async () => {
     const load = (file) => import(new URL(file, location.href).href);
     const [list, bilder, monster, evner, moduser, topp, varer, hatter, deler, laaser, minne, lagret, liv, lett, skjult, horde] = await Promise.all(['samlebok-liste.js', 'samlebok-bilder.js', '../monstre/monster.js', '../monstre/evner.js', 'moduser.js', 'toppliste.js', 'varer.js', 'hatter.js', 'byggedeler.js', 'laaser.js', 'minne.js', 'lagret.js', 'apeliv.js', 'lett.js', 'skjult.js', 'horde.js'].map(load));
+    const building = await load('bygging.js');
     const ids = (what, keys) => keys.map((k) => [what, `${what}-${k}`]);
     return {
       known: [...list.KNOWN],
@@ -31,7 +31,7 @@ const ARMS = { Pipe: 'utstyr-ror' };                                            
         ...ids('monster', [...Object.keys(monster.KINDS).filter((k) => !k.startsWith('smaa')), ...lett.BOSSES.order.map((b) => b.kind), ...Object.keys(horde.BREEDS)]),
         ...ids('evne', Object.keys(evner.SKILLS)), ...ids('pokal', [...moduser.MODES.map((m) => m.key), ...Object.keys(topp.LISTS)]),
         ...ids('ting', varer.GOODS.filter((g) => !g.book && !['dog', 'pack'].includes(g.slot)).map((g) => g.id)), ...ids('hatt', hatter.HATS.map((h) => h.kind)),
-        ...ids('del', deler.PARTS.map((p) => p.kind)), ...ids('spill', Object.keys(laaser.LOCKS).filter((key) => !['krone', 'garderobe'].includes(key))), ...ids('minne', minne.MEMORIES),
+        ...(building.BUILDING ? ids('del', deler.PARTS.map((p) => p.kind)) : []), /* bygging er skjult i jungelen, se verden/bygging.js */ ...ids('spill', Object.keys(laaser.LOCKS).filter((key) => !['krone', 'garderobe'].includes(key))), ...ids('minne', minne.MEMORIES),
         ...ids('sted', Object.keys(lagret.PLACES)), ...ids('venn', liv.FRIENDS.map((f) => f.name).filter((n) => n !== 'Momo')), ...ids('gull', Object.keys(skjult.NUGGETS)),
       ],
     };

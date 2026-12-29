@@ -340,6 +340,9 @@ export class Eel {
   // Er den ute etter deg akkurat nå?
   get hunting() { return this.angry && ['følger', 'våkner', 'jager', 'lurer', 'sikter', 'stuper', 'snur', 'hviler'].includes(this.state); }
 
+  // Jager den deg for fullt? Følger den bare etter, eller hviler den, er det ennå ingen spenning i musikken.
+  get chasing() { return this.hunting && !['følger', 'våkner', 'hviler'].includes(this.state); }
+
   shape() { this.root.scale.setScalar(1); }
 
   get near() { return this.state === 'sover' ? Infinity : this.gap ?? Infinity; }
@@ -356,7 +359,7 @@ export class Eel {
   // Pulsen: to like dype strøk og ett lysere. Den blir fortere og sterkere, og stopper brått når den stuper.
   pulse(delta) {
     const { dread } = this;
-    if (!this.big || dread <= 0.02 || this.state === 'stuper') { this.beat = 0.4; this.worn = 0; return; }
+    if (!this.big || !this.chasing || dread <= 0.02 || this.state === 'stuper') { this.beat = 0.4; this.worn = 0; return; }
     this.worn = this.state === 'sikter' ? 0 : (this.worn ?? 0) + delta; // ligger den lenge på lur, blir pulsen lavere, og full igjen når den sikter
     this.beat -= delta;
     if (this.beat > 0) return;

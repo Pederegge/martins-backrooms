@@ -553,10 +553,10 @@ export class Intro extends Film {
     this.once('hyper', WARP - 0.6);
     this.once('knapp', NIGHT - 1.4);
     const away = 1 - Math.exp(-t * 0.2);
-    this.earth.visible = t < WARP + 1.2;
+    this.earth.visible = t < WARP + 0.75;
     const rip = t > WARP ? (t - WARP) ** 2 * 260 : 0;
-    this.earth.position.set(mix(2, -9, away), mix(-34, 3, away), mix(-58, -150, away) - rip);
-    this.earth.scale.setScalar(mix(38, 9, away));
+    this.earth.position.set(mix(2, -12, away), mix(-38, -20, away), mix(-62, -92, away) - rip); // den fyller vinduet helt til stjernene strekker seg
+    this.earth.scale.setScalar(mix(42, 40, away));
     this.earth.rotation.set(0.5, -1.75 + t * 0.02, 0.12);
     const warp = smooth(t, WARP - 0.4, WARP + 1.6) * (1 - smooth(t, OUT - 0.8, OUT));
     this.speed = t < LEAVE ? -4 : warp > 0 ? mix(this.speed, -300, Math.min(1, delta * 1.4)) : mix(this.speed, -5, Math.min(1, delta * 2));

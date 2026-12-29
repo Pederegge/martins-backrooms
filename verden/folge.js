@@ -453,7 +453,11 @@ export class Companion {
       said.push({ from: slot * SLOT, long, at, rate, bend, last: long / (rate * (1 + bend) / 2) });
       at += said.at(-1).last + pause;
     };
-    if (text === 'redd') { add('rop', 1.1); add('rop', 1.25, 1.15); return said; }
+    if (text === 'redd') { // to korte «ak» først, så du hører at det er Mango som roper, og ikke noe som jager deg
+      for (const rate of [1.75, 2.05]) { said.push({ from: CALLS_END + Math.floor(Math.random() * AKS) * AK, long: 0.2, at, rate, bend: 1.12, last: 0.16 / rate }); at += BEAT; }
+      add('rop', 1.3, 1.15);
+      return said;
+    }
     if (text === 'hint') { add('floyt', 1.1, 1.25); return said; }
     if (text === 'hei') { add('skrik', 1.2, 1.2); return said; }
     const tune = any(TUNES);

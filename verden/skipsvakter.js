@@ -14,6 +14,8 @@ const APART = 1.6;            // sekunder mellom to som kommer sammen
 const STEPS = [6, 14];        // så mange ruter å gå fra deg begynner de
 const RUN = 2.5;              // meter i sekundet. Du er raskere
 const NEAR = 2.6;             // herfra går den rett på deg og stikker
+const HEADWAY = 10;           // så langt unna er de når filmen er slutt, i meter
+const TELLS = 1.6;            // og så lenge etterpå får du vite hva du skal gjøre med dem
 const HIDES = 9;              // er en så nær, gjemmer vennene dine seg bak deg
 const LOST = 24;              // er den så langt unna, gir den opp
 const FLUNG = 2.1;            // så mye hardere enn ellers flyr de
@@ -109,9 +111,31 @@ export class ShipGuards {
     g.figure.play('Jakt', { speed: RUN / 3.08 });
     this.aim(g, true);
     game.sound.from('horn', [at.x, g.home.y + 1.5, at.z], { level: 1.1, reach: 14 });
-    if (!this.told) { this.told = true; game.say(game.inVR ? 'Guards!\nKnock them away!' : 'Guards!\nClick to hit them!', 4); }
+    this.warn();
     return true;
   }
+
+  // Rett etter filmen: vaktene du så komme, løper fortsatt mot deg, se mellomfilm.js. spots er der de var, og from er der du står.
+  comes(spots, from) {
+    if (this.sent || this.falls || !this.crew.length) return;
+    const many = Math.min(spots.length, rules().tough < 1 ? 1 : 2);
+    for (const [i, { x, z }] of spots.slice(0, many).entries()) {
+      const g = this.crew[i];
+      const far = Math.hypot(x - from.x, z - from.z) || 1;
+      const back = Math.max(1, (HEADWAY + 1.6 * i) / far);
+      const at = { x: from.x + (x - from.x) * back, z: from.z + (z - from.z) * back };
+      if (!this.floor.clearAt(at.x, at.z, 0.3)) Object.assign(at, { x, z });
+      g.home = { ...at, y: this.bane.groundAt(at.x, at.z) };
+      g.reset();
+      g.state = 'jager';
+      g.heading = Math.atan2(from.x - at.x, from.z - at.z);
+      g.figure.play('Jakt', { speed: RUN / 3.08 });
+      this.aim(g, true);
+    }
+    Object.assign(this, { sent: 1, due: 0, wait: this.rest, tells: TELLS });
+  }
+
+  warn() { if (this.told) return; this.told = true; this.game.say(this.game.inVR ? 'Guards!\nKnock them away!' : 'Guards!\nClick to hit them!', 4); }
 
   // Bort med den. way er veien den flyr, og uten den flyr den rett vekk fra deg.
   knock(g, at = null, hand = null, much = 1) {
@@ -206,6 +230,7 @@ export class ShipGuards {
     const { game, quest, crew } = this;
     if (!crew.length) return;
     if (quest.lives !== this.lives) { this.lives = quest.lives; this.clear(); }
+    if (this.tells > 0 && (this.tells -= delta) <= 0 && this.up.length) this.warn();
     this.spared = Math.max(0, this.spared - delta);
     if (this.stabbed && (this.calm -= delta) <= 0) this.stabbed = 0;
     for (const g of crew) { if (g.up) { game.finesse.offer(g, g.x, g.y + 1.25, g.z); this.struck(g, delta); } this.move(g, delta); if (game.trip) return; }

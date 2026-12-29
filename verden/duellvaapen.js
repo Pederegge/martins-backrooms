@@ -10,6 +10,7 @@ import { Throwing } from './kast.js';
 import { nut, reach } from './kokos.js';
 import { DUEL as D } from './lett.js';
 import { Gatling } from './maskingevaer.js';
+import { HeldPipe } from './ror.js';
 import { Lamp, Stinks } from './miner.js';
 import { strike } from './duellregler.js';
 import { shared } from './flater.js';
@@ -25,7 +26,7 @@ const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const AHEAD = V(0, 0, -1);
 
 // Rekkefølgen når du blar. Tallene på tastaturet går rett til dem.
-export const ITEMS = ['nuts', 'pines', 'spears', 'sword', 'hammer', 'arrows', 'rockets', 'gatling', 'mines', 'gas'];
+export const ITEMS = ['nuts', 'pines', 'spears', 'sword', 'hammer', 'arrows', 'rockets', 'gatling', 'mines', 'gas', 'pipe'];
 
 // Det som kan kastes. how er navnet reglene bruker, quick er hvor mye fortere enn hånden det går, og fuse er lunta fra den slippes.
 export const THROWN = {
@@ -510,6 +511,7 @@ export class Arsenal {
     this.banner = new Banner(range);
     this.rockets = new Rockets(range);
     this.gat = new Gatling(range, this.mats.thing);
+    this.pipe = new HeldPipe(range.game, range.group);
     // Pilene i resten av spillet tar monstrene. Her tar de apene.
     const { bow } = range.game;
     this.bang = bow.onBang;
@@ -556,10 +558,12 @@ export class Arsenal {
     if (was === 'arrows') { Object.assign(bow, { owned: false, holding: false, gripped: false, draw: 0 }); if (!(bow.tossed > 0)) bow.root.visible = false; }
     if (was === 'hammer') this.banner.put(false);
     if (was === 'gatling') this.gat.put(false);
+    if (was === 'pipe') { this.pipe.reset(); this.pipe.owned = this.pipe.root.visible = false; }
     if (kind === 'sword') { sword.reset(); Object.assign(sword, { owned: true, power: 1, stone: null, flash: 1 }); this.range.game.flat('etenn', 0.6, 1.1); }
     if (kind === 'arrows') { if (!bow.model) bow.gain(); Object.assign(bow, { owned: true, left: this.range.me.arrows, wait: 0.25, draw: 0, tossed: 0, holding: false, gripped: false }); }
     if (kind === 'hammer') this.banner.put(true);
     if (kind === 'gatling') this.gat.put(true);
+    if (kind === 'pipe') { this.pipe.reset(); this.pipe.owned = true; this.range.game.sound.once('metall', 0.6, undefined, 0.8); }
   }
 
   // Kalles i hvert bilde når hendene er på plass.
@@ -576,6 +580,7 @@ export class Arsenal {
     this.mats.thing.uniforms.uLit.value.set(...lightAt(range.light, from.x, 0.7, from.z)).addScalar(0.25);
     this.fire(delta, hands, camera, clicked);
     this.gat.carry(delta, hands, camera);
+    this.beats(delta, hands, camera, clicked);
     this.banner.clicked = clicked;
     this.banner.carry(delta, hands, camera, this.shown === 'hammer' && !game.racking);
     if (!range.playing) return;
@@ -614,6 +619,28 @@ export class Arsenal {
     }
   }
 
+  // Jernrøret: svakere enn sverdet, men den du treffer, ryker bakover.
+  beats(delta, hands, camera, clicked) {
+    const { pipe, range } = this;
+    const { game } = range;
+    if (this.shown !== 'pipe') return;
+    if (clicked && !game.inVR) pipe.slash();
+    pipe.carry(delta, hands.R ?? null, game.inVR && !hands.R ? null : camera, Math.sqrt(game.big ?? 1));
+    pipe.sings();
+    if (!range.playing || !pipe.root.visible || !pipe.swinging || game.dazed > 0 || (game.inVR && game.arms.hands.R.touch)) return; // en hånd i gulvet er et skritt
+    for (const f of range.fighters) {
+      if (f.id === 'you' || f.down || f.safe || !pipe.strikes(f.bot ?? f.pal, f.at.x, f.at.z, f.low + 0.05, f.top, 0.3)) continue;
+      if (!range.apes.clear(game.head, f.at) || range.clock - (this.cuts.get(f.id) ?? -9) < range.law.slash) continue;
+      this.cuts.set(f.id, range.clock);
+      const at = pipe.contact(f.at.x, f.at.z, f.low + 0.05, f.top);
+      game.spark(at, 16);
+      game.marks.mark('treff', at, { big: 1 });
+      game.shudder(1, 150, 'R');
+      game.sound.from('rorslag', at.toArray(), { level: 1.6, reach: 7, rate: 0.94 + 0.12 * Math.random() });
+      range.land(f, 'you', 'rør', game.head, strike(range.law, 'rør', game.inVR, false));
+    }
+  }
+
   // Du slår noen med skjoldet.
   bash() {
     const { range } = this;
@@ -641,7 +668,7 @@ export class Arsenal {
     return true;
   }
 
-  sheathe() { this.banner.hide(); this.rockets.sheathe(); this.gat.sheathe(); }
+  sheathe() { this.banner.hide(); this.rockets.sheathe(); this.gat.sheathe(); this.pipe.root.visible = false; }
 
   dispose() {
     const { bow } = this.range.game;
@@ -650,6 +677,7 @@ export class Arsenal {
     this.banner.dispose();
     this.rockets.clear();
     this.gat.dispose();
+    this.pipe.root.removeFromParent();
     removeEventListener('wheel', this.wheel);
     removeEventListener('keydown', this.key);
   }

@@ -1,5 +1,5 @@
-// Slik får du sverdet i historien. Bøddelen skal begynne med Pip. Idet han løfter sverdet, river Bo seg løs fra kjettingene, hopper på ryggen hans og holder ham fast.
-// Da har du sverdet rett foran deg, og hvert trykk på A rykker det lenger ut av hånda hans. Det kan ikke mislykkes: står du stille, løsner det sakte av seg selv.
+// Slik får du sverdet i historien. Bøddelen skal begynne med Pip. Idet han løfter sverdet, river Bo seg løs fra kjettingene, hopper på ryggen hans og prøver å holde ham.
+// Bo klarer det ikke alene. De to vakler innover i arenaen, og du løper bort og hjelper til. Når du er framme, tvinger Bo sverdarmen mot deg, og hvert trykk på A rykker det lenger ut av hånda hans. Det kan ikke mislykkes: løper du ikke, vakler han til deg, og trykker du ikke, løsner det sakte av seg selv.
 // Når du har det, blir han den første du slåss mot, se kamp.js. I Gladiator står sverdet i steinen som før.
 import * as THREE from 'three';
 import * as look from './flater.js';
@@ -13,6 +13,10 @@ import { smooth, wrap } from './smaatt.js';
 
 // Når ting skjer, i sekunder.
 const T = { walks: 0.7, there: 2.6, lifts: 2.7, high: 4.7, breaks: 6.4, lands: 7.3, turns: 7.6, held: 9.4 };
+const DRAGS = { far: 4.2, steps: 4, each: 0.45 }; // så langt inn i arenaen vakler de, på så mange tunge skritt
+const HELPS = 2.7;                             // så nær må du komme for å hjelpe til, i meter
+const CALLS = 4.5;                             // sekunder mellom hver gang Bo roper på deg
+const ALONE = 15;                              // kommer du ikke, vakler han til deg etter så lenge
 const TILTS = 1.35;                            // så nær Pip stiller han seg, i meter
 const PULLS = 14;                              // så mange trykk skal til
 const ITSELF = 0.028;                          // så stor del løsner av seg selv hvert sekund
@@ -87,7 +91,7 @@ export class Headsman {
   constructor(fight) {
     const { quest } = fight;
     const { game } = quest;
-    Object.assign(this, { fight, quest, game, time: 0, waited: 0, part: 'venter', much: 0, pressed: 0, jerk: 0, idle: 0, hung: 0, gone: false });
+    Object.assign(this, { fight, quest, game, time: 0, clock: 0, ran: 0, waited: 0, part: 'venter', much: 0, pressed: 0, jerk: 0, idle: 0, hung: 0, gone: false });
     this.group = new THREE.Group();
     this.group.visible = false;                 // i filmen står det en annen her
     quest.group.add(this.group);
@@ -166,10 +170,10 @@ export class Headsman {
     this.stand(0);
   }
 
-  // Du kan se deg rundt, men ikke gå, og sverdet er hos bøddelen.
+  // Du kan se deg rundt, men bare gå når du skal hjelpe Bo, og sverdet er hos bøddelen.
   hold() {
     const { game } = this;
-    game.stuck = true;
+    game.stuck = this.part !== 'løper';
     game.sword.stone = null;
     if (this.learn) { this.learn(); this.learn = null; }
     for (const [id, name] of [[0, 'bo'], [2, 'pip']]) {
@@ -205,7 +209,9 @@ export class Headsman {
       this.part = 'ser';
     }
     this.before = this.time;
-    this.time += delta;
+    this.clock += delta;
+    if (this.part === 'løper') this.rush(delta);
+    else this.time += delta * (this.alone && this.time < T.held ? 0.5 : 1);
     if (this.part !== 'mister') this.hold();
     this.act(delta);
     this.voice.update(V(this.at.x, this.floor + 2.4, this.at.z), game.head, { present: false, chasing: false });
@@ -235,8 +241,43 @@ export class Headsman {
       game.shudder?.(0.8, 250);
       arena?.react('stor');
     }
+    if (this.now(T.turns)) this.call();
     for (const step of [8.0, 8.6, 9.2]) if (this.now(step)) { this.noise('tungeskritt', at, 0.2, { level: 1.4, reach: 9 }); game.shudder?.(0.4, 140); arena?.crater(at.x, at.z, 0.7); }
-    if (this.now(T.held)) { this.part = 'drar'; game.say('“I got him!\nPress A fast!”', 3.2, 'bo'); }
+    if (this.now(T.held)) { this.part = 'drar'; game.say('“Take his sword!\nPress A fast!”', 3.2, 'bo'); }
+  }
+
+  // Bo har ham, men trenger hjelp. Tida i scenen står stille til du er framme.
+  call() {
+    const { game } = this;
+    this.part = 'løper';
+    this.time = T.turns;
+    this.base = { ...this.at };
+    this.called = 0;
+    game.say('“I got him!\nHelp me!”', 3, 'bo');
+  }
+
+  rush(delta) {
+    const { game, at } = this;
+    const was = this.ran;
+    this.ran += delta;
+    // Tunge skritt bakover, og så stamper han på stedet.
+    if (Math.floor(this.ran / DRAGS.each) !== Math.floor(was / DRAGS.each)) {
+      this.noise('tungeskritt', at, 0.2, { level: 1.3, reach: 11 });
+      game.world.arena?.crater(at.x, at.z, 0.7);
+      if (Math.floor(this.ran / DRAGS.each) % 4 === 2) this.noise('uhyre', at, 2.3, { level: 0.8, rate: 1.2, reach: 11 });
+    }
+    const far = Math.hypot(game.head.x - at.x, game.head.z - at.z);
+    if ((this.called += delta) > CALLS) { this.called = 0; this.mate(0)?.cry('sjimp-rop', 1.6); game.sayPlain('Run to Bo!', 2); }
+    this.alone = far > HELPS && this.ran > ALONE;
+    if (this.ran < 1.4 || (far > HELPS && !this.alone)) return;
+    // Framme. Nå er det dere to mot ham.
+    this.part = 'tar';
+    this.helped = true;
+    this.time = T.turns + 0.001;
+    this.from = this.aim = null;
+    this.jerk = 1;
+    this.noise('uhyre', at, 2.3, { level: 1.1, rate: 1.1, reach: 10 });
+    game.shudder?.(0.6, 200);
   }
 
   // Kjettingene ryker, og vaktene går over ende.
@@ -270,7 +311,7 @@ export class Headsman {
 
   // Bøddelen: hvor han er, hva han gjør, og hånda med sverdet.
   stand(delta) {
-    const { figure, at, time, game } = this;
+    const { figure, at, time, clock, game } = this;
     if (!figure) return;
     const { pip } = BLOCK;
     if (time < T.turns) {
@@ -278,12 +319,18 @@ export class Headsman {
       const way = turnTo(BLOCK.headsman, pip);
       const far = Math.hypot(pip.x - BLOCK.headsman.x, pip.z - BLOCK.headsman.z) - TILTS;
       Object.assign(at, { x: BLOCK.headsman.x + Math.sin(way) * far * go, z: BLOCK.headsman.z + Math.cos(way) * far * go, turn: way * smooth(T.walks - 0.4, T.there, time) });
+    } else if (this.part === 'løper') {
+      // Bakover, ett skritt om gangen, mens han prøver å riste av seg Bo.
+      const step = Math.min(DRAGS.steps, this.ran / DRAGS.each);
+      const go = (Math.floor(step) + smooth(0.15, 0.85, step % 1)) / DRAGS.steps;
+      const { base, ran } = this;
+      Object.assign(at, { x: base.x + 0.3 * go * Math.sin(ran * 1.4), z: base.z - DRAGS.far * go, turn: base.turn + 0.42 * Math.sin(ran * 2.1) });
     } else if (this.part !== 'mister') {
       // Han vakler med Bo på ryggen, og sverdarmen ender hos deg.
       const goal = this.spot();
       const t = smooth(T.turns, T.held, time);
       const reel = Math.sin(Math.PI * t);
-      const struggle = this.part === 'drar' ? 0.05 * Math.sin(time * 5.3) + 0.03 * Math.sin(time * 8.7) : 0;
+      const struggle = this.part === 'drar' ? 0.05 * Math.sin(clock * 5.3) + 0.03 * Math.sin(clock * 8.7) : 0;
       Object.assign(at, { x: mix(this.from.x, goal.x, t) - 0.5 * reel, z: mix(this.from.z, goal.z, t), turn: this.from.turn + wrap(goal.turn - this.from.turn) * t + 0.5 * reel * Math.sin(time * 4) + (this.real ? 0 : struggle) });
     } else {
       const t = 1 - (1 - Math.min(1, this.lost / STAGGERS[1])) ** 2;
@@ -291,7 +338,7 @@ export class Headsman {
     }
     this.pose();
     figure.root.position.set(at.x, game.bane.groundAt(at.x, at.z), at.z);
-    figure.root.rotation.set(this.real || time < T.lands ? 0 : 0.1 * Math.sin(time * 6) * (this.part === 'mister' ? 0 : 1), at.turn, 0, 'YXZ');
+    figure.root.rotation.set(this.real || time < T.lands ? 0 : 0.1 * Math.sin(clock * 6) * (this.part === 'mister' ? 0 : 1), at.turn, 0, 'YXZ');
     figure.bones.OverarmR?.scale.setScalar(1);
     figure.update(delta, game.head);
     this.grip(delta);
@@ -306,6 +353,7 @@ export class Headsman {
     else if (time < T.walks || (time > T.there && time < T.lifts)) figure.play('Stå');
     else if (time < T.there) figure.play('Gå', { speed: 0.6 });
     else if (time < T.lands) play('Løft', 'Stå', { once: true });
+    else if (part === 'løper' && real) figure.play(this.ran % 2.4 < 1.2 ? 'Holdt' : 'Strev', { fade: 0.25, speed: 0.9 });
     else if (time < T.held || !real) play('Holdt', 'Truffet', { fade: 0.2, speed: 0.6 });
     else if (this.jerk > 0.25) figure.play('Strev', { fade: 0.15, speed: 1.2 });
     else if (this.idle > 0.5) figure.play('Holdt', { fade: 0.3 });
@@ -349,7 +397,7 @@ export class Headsman {
 
   // Bo rykker i kjettingene, river seg løs, løper rundt og hopper opp på ryggen hans.
   bo(delta, { chimp }) {
-    const { at, time, figure, game } = this;
+    const { at, time, clock, figure, game } = this;
     const { bo } = BLOCK;
     this.strain = Math.max(0, (this.strain ?? 0) - delta * 1.8);
     const ground = (x, z) => game.bane.groundAt(x, z);
@@ -388,14 +436,14 @@ export class Headsman {
       chimp.update(delta, game.head, { look: to, moving: leap <= 0, mood: 'brave', hands: leap > 0 ? { L: chimp.spot(0.3, 1.2, 0.45), R: chimp.spot(-0.3, 1.2, 0.45) } : null });
       return;
     }
-    const rock = 0.05 * Math.sin(time * 7) + 0.05 * this.jerk;
-    Object.assign(chimp, { x: back.x, z: back.z, ground: back.y + rock, heading: at.turn + 0.12 * Math.sin(time * 5) });
+    const rock = 0.05 * Math.sin(clock * 7) + 0.05 * this.jerk;
+    Object.assign(chimp, { x: back.x, z: back.z, ground: back.y + rock, heading: at.turn + 0.12 * Math.sin(clock * 5) });
     // Den ene armen ligger rundt halsen hans, og den andre holder armen som er fri.
     const spot = (right, high, ahead) => V(chest.x + right * c + ahead * s, chest.y + high, chest.z - right * s + ahead * c);
     const arm = { R: spot(-0.12, 0.2, 0.5), L: shoulder.clone().add(V(0.2 * c + 0.2 * s, -0.1, -0.2 * s + 0.2 * c)) };
     arm.R.way = V(-c, -0.25, s).normalize();
     arm.L.way = V(-0.5 * c + 0.3 * s, -0.8, 0.5 * s + 0.3 * c).normalize();
-    chimp.update(delta, game.head, { look: V(game.head.x, game.head.y, game.head.z), hands: arm, roll: 0.12 * Math.sin(time * 7), mood: 'brave' });
+    chimp.update(delta, game.head, { look: V(game.head.x, game.head.y, game.head.z), hands: arm, roll: 0.12 * Math.sin(clock * 7), mood: 'brave' });
   }
 
   // Pip gjemmer hodet i armene, og piler vekk så snart Bo har ham.
@@ -403,7 +451,7 @@ export class Headsman {
     const { time, game, at } = this;
     const { pip } = BLOCK;
     const safe = { x: pip.x + 1.5, z: pip.z + 1.5 };
-    const t = smooth(T.turns - 0.1, T.turns + 1.3, time);
+    const t = smooth(T.turns - 0.1, T.turns + 1.3, time + this.ran);
     const moving = t > 0 && t < 1;
     const { crown } = chimp.build;
     const cower = smooth(T.there, T.high, time) * (1 - smooth(T.turns - 0.4, T.turns, time));
@@ -413,8 +461,8 @@ export class Headsman {
     const shake = 0.012 * Math.sin(time * 37);
     const size = LIMBS.pip;
     const hand = (side) => chimp.spot(side * 0.16 * size, 0.42 * size, 0.24 * size).lerp(chimp.spot(side * 0.09 * size, (crown + shake) * size, 0.12 * size), cower);
-    const cheer = t === 1 && this.part === 'drar';
-    if (cheer) chimp.ground += 0.1 * Math.abs(Math.sin(time * 6));
+    const cheer = t === 1 && ['løper', 'tar', 'drar'].includes(this.part);
+    if (cheer) chimp.ground += 0.1 * Math.abs(Math.sin(this.clock * 6));
     chimp.update(delta, game.head, { look: cower > 0.5 ? chimp.spot(0, 0.05, 0.5) : V(at.x, this.floor + 2.4, at.z), moving, mood: t === 1 ? 'brave' : 'horror', roll: shake * 3 * cower, hands: moving ? null : { L: hand(1), R: hand(-1) } });
   }
 

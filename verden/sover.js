@@ -37,7 +37,10 @@ const view = (f, room, [x, high, z], [tx, tz], tilt) => {
 const travels = (speed) => (f, t, delta) => glide(f, f.way, delta, speed);
 
 const shots = (room, middle) => [
-  { long: 4, still: true, go(f) { view(f, room, [10.4, 1.5, 17.5], [10.7, -4], -0.03); }, play: travels(0.9) },
+  // Stedet, bit for bit: stua med buret, den store porten, og hallen der alle portalene står.
+  { long: 3.2, still: true, go(f) { view(f, room, [-1.6, 1.7, 10.6], [CAGE.x, CAGE.z], -0.08); }, play: travels(0.5) },
+  { long: 3, still: true, go(f) { view(f, room, [3.6, 0.8, 6.6], [STORY.x, STORY.z], 0.12); }, play: travels(0.6) },
+  { long: 3.2, still: true, go(f) { view(f, room, [7.2, 1.25, 6.6], [13, 10], 0.03); }, play: travels(0.45) },
   // Rett til ansiktet ditt. Du er besvimt.
   { long: 5, lens: 50, go(f) {
     f.floor = room.getWorldPosition(V()).y;

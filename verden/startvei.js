@@ -1,10 +1,9 @@
 // Veien fra lobbyen og inn i historien. Første gang sitter Mango i bur, og du må slippe den ut, se mangobur.js. Den viser deg til døra.
 // Når kraftfeltet der går av, skinner døra, og Kiki roper langt der ute. Du ser henne ikke før du nesten er ved porten, se jaktkiki.js.
-// Blir du stående, sier Mango ifra og flyr bort til døra. Rett utenfor ligger blomsten hun hadde i håret, og der forteller Mango hva dere må gjøre.
+// Blir du stående, sier Mango ifra og flyr bort til døra. Ute i gangen forteller Mango hva dere må gjøre. Blomsten til Kiki ligger lenger inne, se etterlatt.js.
 // Har du sluppet ut Mango før, er den fri og venter ved porten når du kommer, og sier at den har sett spor. Der venter den ellers også, til du går ut.
 // Lyset er borte når du er ute, og kommer ikke igjen når du har funnet noe.
 import * as THREE from 'three';
-import * as look from './flater.js';
 import { CELL } from './bane.js';
 import { tell, telling } from './fortell.js';
 import { GoldTrail } from './gullspor.js';
@@ -15,14 +14,12 @@ import { askAll } from './flokk.js';
 import { freeMango, mangoFree, storyBegins, storyBegun, wasHome } from './lagret.js';
 import { STORY, WAKE } from './plantegning.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
-import { lying } from './pynt.js';
 import { gap } from './smaatt.js';
 
 const EVERY = [5, 8];     // sekunder mellom ropene
 const OUT = 4.5;          // så langt utenfor døra roper hun, i meter
 const REMINDS = [14, 34]; // er du fortsatt her etter så lenge, sier Mango det igjen og flyr dit
-const [LIES, ASIDE] = [3.6, 1.15];        // så langt utenfor døra og så langt til siden ligger blomsten, i meter
-const [NEAR, LATER, BIG] = [3.2, 5, 2.3]; // så nær må du være før Mango ser den, så lenge venter han ellers, og så stor er den
+const LATER = 1.2;        // så lenge er du ute i gangen før Mango forteller, i sekunder
 const GOES = 1.7;         // så nær døra er du når du har spilt historien før og er på vei ut igjen
 const [GREETS, CLUES, HASTY] = [0.9, 4, 2.2]; // sekunder før Mango sier noe om sporene, hvor mange utgaver det er, og så nær døra er du når den ikke rekker det
 const CLUE = 'chimps.spor-nr';
@@ -52,12 +49,10 @@ export class StartWay {
     this.home = !this.cage && !this.begins && showsHome() ? new HomeTour(quest) : null;
     this.thick = quest.field?.material.uniforms.uStrength.value ?? 0.55;
     this.first = Boolean(quest.dusk || this.cage || this.begins);
-    if (this.first) this.leave();
-    if (this.cage) this.flower.visible = this.gleam.visible = false; // det er ingenting å se bak feltet
     if (this.first) { this.shine.visible = false; this.thin(true); }
   }
 
-  // Historien er fullført, og du er her for å gjøre noe annet: Mango er fri, og det er ingen blomst og ikke noe stengt felt i døra.
+  // Historien er fullført, og du er her for å gjøre noe annet: Mango er fri, og det er ikke noe stengt felt i døra.
   release() {
     if (!this.cage && !this.begins) return;
     freeMango();
@@ -67,46 +62,27 @@ export class StartWay {
     this.cage = null;
     this.thin(false);
     this.lobby.pals?.load().catch((error) => { console.error(error); }); // og vennene er her igjen
-    for (const o of [this.flower, this.gleam]) o?.removeFromParent();
-    Object.assign(this, { flower: null, gleam: null, first: false, home: showsHome() ? new HomeTour(this.quest) : null });
+    Object.assign(this, { first: false, home: showsHome() ? new HomeTour(this.quest) : null });
   }
 
-  // Alle er hjemme, men nå går du inn i historien en gang til. Da er vennene borte igjen, og blomsten til Kiki ligger der ute.
+  // Alle er hjemme, men nå går du inn i historien en gang til. Da er vennene borte igjen.
   again() {
     askAll([]); // vennene blir tatt, og er ikke med deg lenger
     this.home?.dispose();
     this.home = null;
     this.first = true;
-    this.leave();
     this.thin(true);
   }
 
-  // Blomsten hennes, i et svakt, varmt skjær på gulvet.
-  leave() {
-    const at = this.lobby.gate.localToWorld(new THREE.Vector3(ASIDE, 0, -LIES));
-    const door = this.lobby.gate.localToWorld(new THREE.Vector3(0, 0, 0));
-    this.flower = lying('flower', BIG);
-    this.flower.children[0].material.uniforms?.uLamp?.value.set(1.4, 1.1, 0.8); // et lite, varmt lys rett over
-    this.flower.children[0].material.uniforms?.uLampAt?.value.set(at.x, 0.7, at.z);
-    this.flower.position.set(at.x, 0.1, at.z);
-    this.flower.rotation.set(0.75, Math.atan2(door.x - at.x, door.z - at.z), 0, 'YXZ'); // den lener seg mot døra, så du ser hva det er
-    this.gleam = look.billboards([{ place: [at.x, 0.02, at.z, 0.3], size: [2.4, 2.4], tint: [1.6, 0.85, 0.45, 0] }], pool());
-    this.quest.group.add(this.flower, this.gleam);
-  }
-
-  // Ute i gangen: først blomsten, så hva dere må gjøre. Aldri mens noe jager deg.
+  // Ute i gangen forteller Mango hva dere må gjøre. Aldri mens noe jager deg.
   explain(delta) {
     const { game, quest } = this;
-    if (quest.key) this.part = 2; // nøkkelen er laget, så du vet det alt
-    if (this.part === 2 || game.trip || quest.finale || (!this.part && telling(game))) return;
+    if (quest.key) this.briefed = true; // nøkkelen er laget, så du vet det alt
+    if (this.briefed || game.trip || quest.finale || telling(game)) return;
     this.outside = (this.outside ?? 0) + delta;
-    if (!this.part) {
-      if (gap(game.head, this.flower.position) > NEAR && this.outside < LATER) return;
-      this.part = 1;
-      tell(game, 'kiki-ting');
-      game.sound?.from('apeop-kiki', [this.flower.position.x, 1, this.flower.position.z], { level: 0.35, rate: 1.05, reach: 3 }); // som et minne om henne
-      game.shudder?.(0.3, 80);
-    } else if (!telling(game)) { this.part = 2; tell(game, 'nokkel'); }
+    if (this.outside < LATER) return;
+    this.briefed = true;
+    tell(game, 'nokkel');
   }
 
   update(delta) {
@@ -114,13 +90,12 @@ export class StartWay {
     this.trail.update(delta, !this.done && !quest.finale && !(this.cage && !this.cage.opened) && !(this.home && !this.home.over));
     this.cage?.update(delta);
     this.home?.update(delta);
-    if (this.done) { if (this.flower) this.explain(delta); return; }
+    if (this.done) { if (this.first) this.explain(delta); return; }
     if (lobby.where() === 'ute' || quest.carried.size) { this.finish(); return; }
     if (this.begins && !this.cage && !quest.finale && !game.trip) this.clues(delta);
     if (this.cage && !this.cage.opened) return; // Mango har ikke vist deg døra ennå
     if (this.home && !this.home.over) return; // og nå viser den deg det du har åpnet
     if (!this.first && !this.cage && wasHome() && !quest.finale && !game.trip && gap(game.head, this.door) < GOES) this.again();
-    if (this.flower) this.flower.visible = this.gleam.visible = true;
     this.shine.visible = true;
     this.time += delta;
     this.waits(true);
@@ -158,14 +133,13 @@ export class StartWay {
     this.done = true;
     storyBegun();
     this.waits(false);
-    if (this.flower) this.flower.visible = this.gleam.visible = true;
     this.cage?.finish();
-    if (!this.quest.carried.size && !this.flower) this.game.say('Find the 4 key pieces.', 5);
+    if (!this.quest.carried.size && !this.first) this.game.say('Find the 4 key pieces.', 5);
     this.dim();
   }
 
   // Mango har noe å fortelle først. Så lenge venter alt annet som vil si noe.
-  get tells() { return Boolean(this.flower) && (this.part !== 2 || telling(this.game) !== null); }
+  get tells() { return this.first && this.done && (!this.briefed || telling(this.game) !== null); }
 
   // Der du kommer på beina første gang.
   get stands() {
@@ -183,7 +157,7 @@ export class StartWay {
     if (strength) strength.value = on ? THIN : this.thick;
   }
 
-  // Lyset som viser veien ut, er borte. Blomsten blir liggende.
+  // Lyset som viser veien ut, er borte.
   dim() {
     if (this.first) this.thin(false);
     this.waits(false);
@@ -197,8 +171,6 @@ export class StartWay {
     this.done = true;
     this.cage?.dispose();
     this.cage = null;
-    if (this.flower) this.clear(this.flower, this.gleam);
-    this.flower = null;
   }
 
   clear(...things) {
