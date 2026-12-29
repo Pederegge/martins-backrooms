@@ -12,11 +12,16 @@ const MIDDLE = new THREE.Vector3(0, 0.1, 0);        // løpene går rundt denne 
 const NOSE = -0.8;                                  // så langt fram er munningen
 const AXLE = new THREE.Vector3(-0.2, 0.09, -0.17);  // midten av runden venstre neve går i
 const ARM = 0.075;                                  // og hvor stor den er
-const GRAB = { side: 0.17, near: 0.21, lose: 0.34 }; // så nær sveiven tar hånden den, og så langt unna slipper den
-const STILL = 0.12;                                 // meter i sekundet. Saktere enn dette er bare en hånd som skjelver
+const GRAB = { side: 0.17, near: 0.21, lose: 0.36 }; // så nær sveiven tar hånden den, og så langt unna slipper den
+const STILL = 0.2;                                  // meter i sekundet. Saktere enn dette er bare en hånd som skjelver
+const ROUND = 0.45;                                 // så stor del av en runde må hånden ha gått samme vei før den skyter
+const BEND = 1.3;                                   // svinger hånden brattere enn dette mellom to bilder, i radianer, har den snudd. Da begynner runden på nytt
+const TINY = 0.028;                                 // runder mindre enn dette, i meter, er bare risting
+const PER_HAND = 0.85;                              // og så mange runder går løpene for hver runde med hånden
 const FULL = 1.5;                                   // runder i sekundet når den går for fullt. Fortere sveiving gir ikke mer
 const SLOW = 0.3;                                   // og så sakte at den ikke skyter
-const [UP, UP_SELF, DOWN] = [7, 2.4, 2];            // hvor fort den kommer opp i fart når du sveiver, når den går selv, og hvor lett den ruller videre
+const LAZY = 0.55;                                  // det samme i brillene. Der må du sveive ordentlig
+const [UP, UP_SELF, DOWN, DOWN_HAND] = [7, 2.4, 2, 7]; // hvor fort den kommer opp i fart når du sveiver og når den går selv, og hvor fort den stopper på skjerm og i brillene
 const HEAT = { shot: 0.043, cool: 0.13, rest: 0.4, stop: 2.4 }; // varme per skudd, kjøling mens den går og når den står, og sekunder den må stå
 const LOOSE = [0.018, 0.034];                       // hvor skjevt skuddene går i radianer, kald og så mye mer når den er varm
 const SPEED = 30;                                   // meter i sekundet
@@ -208,18 +213,46 @@ export class Gatling {
       this.held = Math.abs(palm.x) < (was ? GRAB.lose : GRAB.side) && far < (was ? GRAB.lose : GRAB.near);
       if (this.held && !was) { this.last = null; game.shudder(0.5, 50, 'L'); game.sound?.from('metall', hand.position.toArray(), { level: 0.5, rate: 1.7, reach: 2 }); }
       if (this.held) {
-        // Det er veien hånden går som teller, ikke hvor rund runden er. Da må du ikke se på den, og begge veier er like gode.
-        const quick = this.last && delta > 0 ? Math.hypot(palm.y - this.last.y, palm.z - this.last.z) / delta : 0;
-        this.last = palm.clone();
-        want = Math.min(FULL, Math.max(0, quick - STILL) / (Math.PI * 2 * ARM));
+        want = Math.min(FULL, PER_HAND * this.winds(delta, this.apart(palm)));
         if (far > 0.02) this.at = Math.atan2(palm.z, palm.y);
         this.fist(hand);
       }
     } else this.held = false;
     if (this.stop) want = 0;
-    const [up, down] = [game.inVR ? UP : UP_SELF, DOWN];
+    const [up, down] = game.inVR ? [UP, DOWN_HAND] : [UP_SELF, DOWN];
     this.spin += (want - this.spin) * (1 - Math.exp(-delta * (want > this.spin ? up : down)));
     if (this.spin < 0.01) this.spin = 0;
+  }
+
+  // Venstre hånd sett fra høyre, langs geværet, slik du holder dem i rommet ditt. Hendene i spillet stopper mot gulvet, og da ble bunnen av runden borte.
+  apart(palm) {
+    const { game, root } = this;
+    const { L, R } = game.held ?? {};
+    if (!L || !R) return palm;
+    return b.copy(L.position).addScaledVector(L.direction, 0.06).sub(R.position).transformDirection(game.body.matrixWorld).multiplyScalar(L.position.clone().addScaledVector(L.direction, 0.06).distanceTo(R.position)).applyQuaternion(root.quaternion.clone().invert());
+  }
+
+  // Hvor mange runder i sekundet hånden går. Det er hvor mye veien dens svinger som teller, ikke hvor runden er eller hvor stor den er.
+  // Da må du ikke se på den, og begge veier er like gode. Men en hånd som sikter, rister eller går fram og tilbake, sveiver ikke.
+  winds(delta, palm) {
+    if (!(delta > 0)) return 0;
+    if (!this.last) Object.assign(this, { last: palm.clone(), path: [0, 0], head: null, round: 0, turns: 0 });
+    const k = 1 - Math.exp(-delta / 0.035);
+    this.path = [palm.y - this.last.y, palm.z - this.last.z].map((v, i) => this.path[i] + (v / delta - this.path[i]) * k);
+    this.last.copy(palm);
+    const was = this.head;
+    this.head = Math.hypot(...this.path) > STILL ? Math.atan2(this.path[1], this.path[0]) : null;
+    let bend = 0;
+    if (this.head !== null && was !== null) {
+      bend = Math.atan2(Math.sin(this.head - was), Math.cos(this.head - was)) / (Math.PI * 2);
+      if (Math.abs(bend) > BEND / (Math.PI * 2)) bend = this.round = 0;
+      if (bend * this.round < 0) this.round *= Math.exp(-delta * 14); // et lite hakk den andre veien gjør ingenting, men snur hånden, er runden glemt
+      this.round = THREE.MathUtils.clamp(this.round + bend, -1, 1);
+    } else this.round *= Math.exp(-delta * 8);
+    this.turns += (bend / delta - this.turns) * (1 - Math.exp(-delta / 0.12));
+    const wide = Math.hypot(...this.path) / (Math.PI * 2 * Math.max(0.1, Math.abs(this.turns)));
+    if (wide < TINY) this.round *= Math.exp(-delta * 14);
+    return Math.abs(this.round) > ROUND ? Math.max(0, this.turns * Math.sign(this.round)) : 0;
   }
 
   // Neven sitter på knotten, også når hånden din går litt utenfor runden.
@@ -251,7 +284,7 @@ export class Gatling {
   // Et klikk og et støt for hvert løp som går forbi, og et skudd når det er noe å skyte med.
   shoot(delta, way) {
     const { game, range } = this;
-    if (this.spin < SLOW || !this.held) { this.load = Math.min(this.load, 0.9); return; }
+    if (this.spin < (game.inVR ? LAZY : SLOW) || !this.held) { this.load = Math.min(this.load, 0.9); return; }
     this.load += this.spin * BARRELS * delta;
     while (this.load >= 1) {
       this.load -= 1;

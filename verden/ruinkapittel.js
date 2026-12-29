@@ -99,7 +99,7 @@ export class City {
       this.aims();
     }).catch(console.error);
     this.layStones();
-    this.pipe = new Pipe(game, this.group, this.world.mats, PIPES.map(([x, z]) => this.free(x, z)));
+    this.pipe = new Pipe(game, this.group, PIPES.map(([x, z]) => this.free(x, z)));
     if (game.sword?.owned) this.pipe.drop(); // du har noe bedre
     if (kept) this.recall(kept);
     this.mooring();
@@ -270,8 +270,7 @@ export class City {
       pipe.slash();
     }
     const weapon = pipe.owned ? pipe : game.sword;
-    if (pipe.owned && pipe.swinging && !pipe.whoosh) game.flat('sving', 0.4);
-    pipe.whoosh = pipe.swinging;
+    pipe.sings();
     if (weapon?.owned && beat(game, weapon, this.guards)) this.aims();
   }
 

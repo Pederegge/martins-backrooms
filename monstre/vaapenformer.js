@@ -1,9 +1,10 @@
-// Formene til hammeren, sverdet, spydet, blasteren, bazookaen og raketten. Hver tar imot en Craft (smie.js) og legger delene sine i den.
+// Formene til hammeren, sverdet, jernrøret, spydet, blasteren, bazookaen og raketten. Hver tar imot en Craft (smie.js) og legger delene sine i den.
 // Du ser dem i hendene til vennene og botene og når de ligger og venter. Din egen hammer og bazooka er også laget her.
 import * as THREE from 'three';
 import { BRIGHT, Craft, DULL, FEATHER, GOLD, LEATHER, LIGHT, PAINT, PALE, SMOOTH, STEEL, WOOD, block, coarse, leaf, ring, turned } from './smie.js';
 
 const [IRON, DARK, RED, OLIVE, BRASS, CREAM, STRAP] = [[0.42, 0.44, 0.48], [0.13, 0.135, 0.15], [0.5, 0.06, 0.03], [0.115, 0.15, 0.055], [0.85, 0.55, 0.2], [0.72, 0.62, 0.44], [0.22, 0.12, 0.065]];
+const RUST = [0.36, 0.15, 0.065];
 const PLASMA = [0.12, 0.7, 1.15];
 const { PI } = Math;
 
@@ -55,6 +56,37 @@ export function swordCraft(k) {
   for (const z of [-1, 1]) k.put(LIGHT, new THREE.SphereGeometry(0.014, 10, 6), PLASMA, { at: [0, 0, z * 0.017], size: [1, 1, 0.5] });
   k.put(DULL, turned(Array.from({ length: 19 }, (_, i) => [0.0145 + 0.0024 * Math.abs(Math.sin(i * PI / 3)), -0.16 + i * 0.0082]), 10), LEATHER);
   k.put(BRIGHT, turned([[0.014, -0.158], [0.02, -0.164], [0.02, -0.17], [0.013, -0.176], [0.027, -0.192], [0.027, -0.206], [0.012, -0.222], [0, -0.224]], 12), GOLD);
+}
+
+// Jernrøret står med neven i origo og den tunge enden opp. Det er revet løs fra en vegg: et rustent rør med koblinger og et rødt kranhjul, og et knekk i enden.
+export function pipeCraft(k) {
+  k.put(PAINT, turned([[0.0185, -0.2], [0.0205, -0.195], [0.0205, 0.62]], 14), RUST);
+  k.put(DULL, new THREE.CircleGeometry(0.017, 12).rotateX(PI / 2), [0.01, 0.008, 0.006], { at: [0, -0.1995, 0] });
+  // Gjengene nederst, der det satt fast.
+  for (let i = 0; i < 4; i++) k.put(BRIGHT, new THREE.TorusGeometry(0.0205, 0.0022, 5, 14).rotateX(PI / 2), IRON, { at: [0, -0.188 + i * 0.007, 0] });
+  // En skitten fille er surret rundt grepet, og enden av den henger løs.
+  for (let i = 0; i < 10; i++) k.put(DULL, new THREE.TorusGeometry(0.0225, 0.0078, 5, 13).rotateX(PI / 2), i % 3 ? CREAM.map((c) => c * 0.62) : CREAM.map((c) => c * 0.45), { at: [0, -0.12 + i * 0.0205, 0], turn: [0.24, 0, i % 2 ? 0.1 : -0.06] });
+  k.put(DULL, block(0.022, 0.1, 0.004, 0.0015), CREAM.map((c) => c * 0.55), { at: [0.022, -0.155, 0.012], turn: [0.25, 0.3, 0.22] });
+  // Koblingen på midten: en sekskantet mutter mellom to kraver.
+  k.put(BRIGHT, turned([[0.0205, 0.272], [0.03, 0.278], [0.03, 0.29], [0.0205, 0.294]], 16), IRON);
+  k.put(PAINT, new THREE.CylinderGeometry(0.036, 0.036, 0.04, 6).toNonIndexed(), [0.3, 0.26, 0.22], { at: [0, 0.312, 0] });
+  k.put(BRIGHT, turned([[0.0205, 0.33], [0.03, 0.334], [0.03, 0.346], [0.0205, 0.352]], 16), IRON);
+  // Kranen, med et rødt hjul på en kort stilk.
+  k.put(PAINT, new THREE.SphereGeometry(0.037, 14, 10), [0.32, 0.2, 0.12], { at: [0, 0.505, 0], size: [1, 1.15, 1] });
+  k.rod(BRIGHT, [0, 0.505, 0.02], [0, 0.505, 0.076], 0.009, IRON, 8);
+  k.put(PAINT, new THREE.TorusGeometry(0.044, 0.0085, 7, 22), RED, { at: [0, 0.505, 0.074] });
+  for (const a of [0, PI / 3, 2 * PI / 3]) k.put(PAINT, block(0.084, 0.009, 0.007, 0.002), RED, { at: [0, 0.505, 0.074], turn: [0, 0, a] });
+  k.put(BRIGHT, new THREE.CylinderGeometry(0.011, 0.011, 0.009, 6).rotateX(PI / 2), BRASS, { at: [0, 0.505, 0.081] });
+  // Flensen med bolter, og det tunge kneet som er brukket av.
+  for (const y of [0.612, 0.634]) k.put(PAINT, new THREE.CylinderGeometry(0.055, 0.055, 0.017, 20), [0.28, 0.19, 0.13], { at: [0, y, 0] });
+  for (let i = 0; i < 6; i++) { const w = i * PI / 3; k.put(BRIGHT, new THREE.CylinderGeometry(0.0078, 0.0078, 0.056, 6), IRON, { at: [Math.sin(w) * 0.042, 0.623, Math.cos(w) * 0.042] }); }
+  const knee = new THREE.CatmullRomCurve3([[0, 0.64, 0], [0, 0.7, 0], [0.022, 0.745, 0], [0.07, 0.765, 0], [0.115, 0.768, 0]].map((p) => new THREE.Vector3(...p)));
+  k.put(PAINT, new THREE.TubeGeometry(knee, 14, 0.031, 14), RUST);
+  k.put(DULL, new THREE.CircleGeometry(0.03, 14).rotateY(PI / 2), [0.008, 0.006, 0.005], { at: [0.1, 0.768, 0] });
+  for (let i = 0; i < 9; i++) { // taggene der det røk
+    const w = i * PI / 4.5;
+    k.put(BRIGHT, new THREE.ConeGeometry(0.0125, 0.016 + 0.015 * ((i * 7) % 5) / 4, 4).rotateZ(-PI / 2), IRON, { at: [0.119, 0.768 + Math.cos(w) * 0.0275, Math.sin(w) * 0.0275], size: [1, 1, 0.45], turn: [w, 0, 0] });
+  }
 }
 
 // Spydet ligger langs z med spissen mot minus z.
