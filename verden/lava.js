@@ -232,6 +232,14 @@ function heated(material) {
   return material;
 }
 
+// Gulvet er en rist, og gjennom hullene ser du ned i gløden. Sterkest når du ser rett ned.
+function grated(material) {
+  material.fragmentShader = material.fragmentShader.replace('gl_FragColor =', `float hole = smoothstep(0.032, 0.014, h) * smoothstep(0.7, 0.95, flat_.y) * smoothstep(26.0, 10.0, far);
+        c += vec3(0.42, 0.065, 0.006) * hole * (0.1 + 0.9 * v.y) * (0.45 + 0.9 * texture2D(uNoise, vP.xz * 0.05 + uTime * vec2(0.012, 0.008)).r);
+        gl_FragColor =`);
+  return material;
+}
+
 async function build(bane, renderer) {
   const [floor, rust, stone, concrete, beasts] = await Promise.all([picture('romskip-gulv', { renderer, along: 4 }), picture('metall-vegg', { renderer }), picture('by-grus', { renderer }), picture('by-betong', { renderer }), loadBeasts()]);
   const group = new THREE.Group();
@@ -239,7 +247,7 @@ async function build(bane, renderer) {
   const lamps = DECKS.flatMap(([x0, x1, z0, z1, h, kind]) => (kind || Math.min(x1 - x0, z1 - z0) < 4 ? [] : [-1, 1].map((s) => [(x0 + x1) / 2 + s * ((x1 - x0) / 2 - 0.15), h + 2.3, (z0 + z1) / 2 + s * ((z1 - z0) / 2 - 0.15)])));
   const deep = (map, more, how) => heated(lamplit(rich(grit(map, more), { shade: false, ...how }), lamps));
   const mats = {
-    floor: deep(floor, { pale: 0.2, bright: 2.5, wet: 0.5 }, { relief: 0.02, worn: 0.55 }), rust: deep(rust, { pale: 0.3, bright: 1.5, wet: 0.3 }, { relief: 0.015, worn: 0.4 }), concrete: deep(concrete, { pale: 0.5, bright: 1.7 }, { relief: 0.02, worn: 0.5 }),
+    floor: grated(deep(floor, { pale: 0.2, bright: 2.5, wet: 0.5 }, { relief: 0.02, worn: 0.55 })), rust: deep(rust, { pale: 0.3, bright: 1.5, wet: 0.3 }, { relief: 0.015, worn: 0.4 }), concrete: deep(concrete, { pale: 0.5, bright: 1.7 }, { relief: 0.02, worn: 0.5 }),
     stone: heated(rich(grit(stone, { pale: 0.6, bright: 1.7, wet: 0.2 }), { shade: false, relief: 0.05, worn: 0.45 })),
   };
   const steel = [0.75, 0.74, 0.76];

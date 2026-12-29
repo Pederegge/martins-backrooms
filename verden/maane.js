@@ -210,6 +210,30 @@ function stars() {
   return new THREE.Points(g, new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false }));
 }
 
+// Melkeveien, et svakt bånd av støv og stjerner tvers over himmelen.
+function milkyWay() {
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.ShaderMaterial({
+    uniforms: { uNoise: look.shared.uNoise }, side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; varying vec3 vWay;
+      void main() {
+        vec3 w = normalize(vWay), pole = normalize(vec3(0.62, 0.52, -0.42)), a = normalize(cross(pole, vec3(0.0, 1.0, 0.0)));
+        float off = dot(w, pole); vec2 q = vec2(atan(dot(w, cross(pole, a)), dot(w, a)) * 0.6, off * 1.6);
+        float big = texture2D(uNoise, q * 0.35).r, fine = texture2D(uNoise, q * 1.3).g, dust = smoothstep(0.42, 0.62, texture2D(uNoise, q * vec2(0.5, 1.1) + 0.3).b * 0.7 + fine * 0.3) * exp(-off * off * 40.0);
+        float band = exp(-off * off * 14.0) * (0.35 + 1.3 * big * big + 0.5 * fine);
+        vec3 c = (mix(vec3(0.045, 0.06, 0.13), vec3(0.2, 0.15, 0.13), exp(-off * off * 60.0) * big) * band) * (1.0 - 0.75 * dust);
+        c += vec3(0.1, 0.02, 0.07) * smoothstep(0.55, 0.75, fine) * band;
+        vec2 grid = q * 190.0, cell = floor(grid); float luck = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        c += vec3(0.8, 0.85, 1.0) * step(1.0 - 0.1 * band, luck) * smoothstep(0.4, 0.1, length(fract(grid) - 0.5)) * 0.35 * (1.0 - dust);
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  sky.frustumCulled = false; sky.renderOrder = -1;
+  return sky;
+}
+
 // Jorda, med dag og natt etter den samme sola som skinner på månen.
 function earth(map) {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(24, 48, 32), new THREE.ShaderMaterial({
@@ -235,7 +259,7 @@ async function build(bane, renderer) {
   const group = new THREE.Group();
   const coat = painted();
   const mats = {
-    dust: rich(grit(dust, { pale: 0.94, bright: 1.55 }), { relief: 0.016, worn: 0.25, warm: 0.02 }),
+    dust: rich(grit(dust, { pale: 0.94, bright: 1.55 }), { relief: 0.006, worn: 0.25, warm: 0.02 }),
     stone: rich(grit(dust, { pale: 0.9, bright: 1.35 }), { relief: 0.022, worn: 0.35, warm: 0.02 }),
     gloss: rich(grit(coat, { pale: 0, bright: 1.1, wet: 0.7 }), { relief: 0, worn: 0.1, warm: 0.03 }),
   };
@@ -298,7 +322,7 @@ async function build(bane, renderer) {
   for (const s of [-1.05, 1.05]) for (let k = 0; k < 44; k++) { const [x, z] = [cx + s + 1.6 * (k / 44) ** 2 * 3, cz + 1.9 + k * 0.26]; if (z < LONG - 7) prints.push({ at: [x, ground(x, z) + 0.012, z], wide: [0.14, 0.05], soft: 0.05, much: 0.5 }); }
   const meshes = { land: new THREE.Mesh(land, mats.dust), rocks: rocks.mesh(mats.stone), kit: kit.mesh(mats.gloss), gold: gold.mesh(built.foil()) };
   const helper = new built.Helper(HELPER, ground, mats.gloss);
-  group.add(...Object.values(meshes), glows.mesh(built.lit()), green.mesh(built.grown(leaves)), grounded(prints), helper.group, stars(), earth(globe));
+  group.add(...Object.values(meshes), glows.mesh(built.lit()), green.mesh(built.grown(leaves)), grounded(prints), helper.group, milkyWay(), stars(), earth(globe));
   for (const [lines, more, [x, y, z], turn] of signs) { const s = sign(lines, more); s.position.set(x, y, z); s.rotation.y = turn; group.add(s); }
   const flag = sign(['APES', 'WERE HERE'], { kind: 'duk', wide: 1.8, high: 1.1, board: '#e9b52f', ink: '#4a2f16', bright: 1 });
   flag.position.set(fx + 0.95, fy + 2.58, fz);
