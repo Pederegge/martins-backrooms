@@ -1,7 +1,7 @@
 // Festningsverket i Build to survive: palisaden rundt reiret, brystvernet mot stiene, de to utkikkspostene i hjørnene og sandsekkene på dekkene.
 // Der du skyter fra, er det så lavt at du ser over. Der ingen kommer, er det høyt. Alt legges i den samme haugen som borgen, så det koster ingen egne tegnekall.
 import * as THREE from 'three';
-import { BASE, FRONT, HIGH, LANES, LOOKOUTS, up } from './borg.js';
+import { BASE, CORE, FRONT, HIGH, LANES, LOOKOUTS, up } from './borg.js';
 import { BARK, BLOOD, CORD, DARK, GREY, IRON, RUST, STEEL, STONE, ROCK, TARP, barbs, beam, bind, hoop, rag, sack, sacks, shade, sheet, skull, stake } from './raavirke.js';
 import { roll } from './smaatt.js';
 import { ground } from './villmark.js';
@@ -38,7 +38,27 @@ function* steps({ points }, gap) {
 const topOf = (x, z, high) => Math.min(on(x, z) + high, LOOKOUTS.some(([i, j]) => Math.hypot(i * 2 + 1 - x, j * 2 + 1 - z) < 3.6) ? up(HIGH) - 0.05 : Infinity);
 
 // Det man ikke kan gå gjennom. Pålene er runde stammer som man kan klatre i, og stå på toppen av.
-export const POLES = RUNS.flatMap((run) => [...steps(run, 0.5)].filter(({ x, z }) => free(x, z)).map(({ x, z }) => ({ x, z, r: 0.27, top: topOf(x, z, run.high), low: -9, stand: true })));
+const post = (x, z, r, high, more = {}) => ({ x, z, r, top: on(x, z) + high, low: -9, stand: true, ...more });
+const CASKS = [[54.4, 106.6, TARP], [55, 106.3, RUST], [53.6, 122.6, RUST]];
+const CRATES = [[52.4, 107.6, 0.6, 0.3], [53.2, 107.2, 0.5, 0.9], [52.7, 107.5, 0.42, 0.7, 0.62]]; // sted, størrelse, hvordan den er snudd, og hvor høyt den står
+// Foten til støttene bak palisaden, og hvor støtten når opp.
+const PROPS = RUNS.filter((run) => run.high > 1).flatMap(({ points }) => points.slice(1).map((b, i) => { const a = points[i]; const [x, z] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; const far = Math.hypot(b[0] - a[0], b[1] - a[1]); const [u, w] = [(b[1] - a[1]) / far, (a[0] - b[0]) / far]; const s = -(Math.sign(u * (x - 59) + w * (z - 114)) || 1); return [x + u * s * 0.85, z + w * s * 0.85]; }));
+const SPEARS = [57.6, 121];
+const legs = (x, z, wide) => [0, wide].flatMap((a) => [0, wide].map((b) => [x + a, z + b]));
+export const POLES = [
+  // Palisaden og brystvernet, med hjørnene, og de spisse pålene foran brystvernet.
+  ...RUNS.flatMap((run) => [...steps(run, 0.5), ...run.points.map(([x, z]) => ({ x, z }))].filter(({ x, z }) => free(x, z)).map(({ x, z }) => ({ x, z, r: 0.27, top: topOf(x, z, run.high), low: -9, stand: true }))),
+  ...RUNS.filter((run) => run.high === LOW).flatMap((run) => [...steps(run, 0.5)].map(({ x, z, ox, oz }) => [x + ox * 0.5, z + oz * 0.5]).filter(([x, z]) => free(x, z)).map(([x, z]) => post(x, z, 0.28, 0.55))),
+  // Portene: stolpene, og pålene og sekkene ved siden av.
+  ...LANES.flatMap((lane) => [-1, 1].flatMap((s) => { const { x, z, dx, dz } = lane.at(lane.gate); const at = (aside, out) => [x - dz * s * aside + dx * out, z + dx * s * aside + dz * out]; return [post(...at(1.95, 0), 0.13, 3.5, { stand: false }), post(...at(2.4, 0.55), 0.24, 0.8), post(...at(2.45, -0.35), 0.32, 0.5)]; })),
+  // Beina under tårnet, dekkene og utkikkspostene.
+  ...legs(52, 112, 4).map(([x, z]) => post(x, z, 0.15, 9, { stand: false })), ...[112, 116].map((z) => post(50.05, z, 0.12, 0, { top: up(HIGH) - 0.05, stand: false })),
+  ...FRONT.flatMap(([i, j]) => legs(i * 2, j * 2, 4)).map(([x, z]) => post(x, z, 0.13, 0, { top: up(HIGH) + 0.45, stand: false })),
+  ...LOOKOUTS.flatMap(([i, j]) => legs(i * 2, j * 2, 2)).map(([x, z]) => post(x, z, 0.11, 0, { top: up(HIGH) + 2, stand: false })),
+  // Stubben med reiret og sekkene rundt den, og det som står på plassen.
+  post(CORE.x, CORE.z, 1.16, 0.33), post(CORE.x, CORE.z, 0.74, 0.56),
+  ...PROPS.map(([x, z]) => post(x, z, 0.14, 0.7)), ...CASKS.map(([x, z]) => post(x, z, 0.28, 0.82)), ...CRATES.map(([x, z, size, , lift = 0]) => post(x, z, size * 0.58, size + lift)), post(...SPEARS, 0.2, 1.1, { stand: false }),
+];
 // Rekkene av sekker på dekkene. De stopper deg i kanten, men du ser over dem.
 const DECKS = [...LOOKOUTS.map(([i, j]) => [i * 2, j * 2, 2]), ...FRONT.map(([i, j]) => [i * 2, j * 2, 4])];
 const laddered = (x, z) => BASE.some(([kind, i, j, k, d]) => kind === 'stige' && k < HIGH && Math.hypot((i + (d ? 0 : 0.5)) * 2 - x, (j + (d ? 0.5 : 0)) * 2 - z) < 1.05);
@@ -117,7 +137,7 @@ function lookout(p, [i, j], n) {
     bind(p, [x, y - 0.17, z], 0.12, 'y', k);
     bind(p, [x, tops[k] - 0.05, z], 0.11, 'y', k + 7);
     const [a, b] = corner[(k + 1) % 4];
-    beam(p, [x, y - 1.7, z], [a, y - 0.3, b], 0.05, k, DARK);
+    beam(p, [x, y - 1, z], [a, y - 0.25, b], 0.05, k, DARK);
   });
   const roof = (u, v, lift = 0) => { const [e, w] = [-0.3 + 2.7 * u, -0.3 + 2.6 * v]; return [x0 + e, y + 2.08 + 0.225 * e - 0.32 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v) + lift, z0 + w]; };
   rag(p, (u, v) => roof(u, v), TARP, { wide: 7, tall: 7, torn: 0.09, seed: n });
@@ -161,22 +181,24 @@ function gate(p, lane, n) {
 
 // Kasser, tønner og et bål som er brent ned, inne på plassen.
 function camp(p) {
-  const crate = (x, z, size, turn, lift = 0) => {
+  const crate = ([x, z, size, turn, lift = 0]) => {
     const y = on(x, z) + lift;
     const m = new THREE.Matrix4().makeRotationY(turn);
     p.box([x, y + size / 2, z], [size, size, size], { turn: m, tint: shade(GREY, 0.75), skew: 0.03, seed: x });
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const v = new THREE.Vector3(a * size * 0.5, 0, b * size * 0.5).applyMatrix4(m); p.box([x + v.x, y + size / 2, z + v.z], [0.07, size + 0.03, 0.07], { turn: m, tint: DARK }); }
     for (const h of [0.04, size - 0.04]) p.box([x, y + h, z], [size + 0.05, 0.06, size + 0.05], { turn: m, tint: DARK });
   };
-  crate(52.4, 107.6, 0.6, 0.3); crate(53.2, 107.2, 0.5, 0.9); crate(52.7, 107.5, 0.42, 0.7, 0.62);
-  for (const [x, z, tint] of [[54.4, 106.6, TARP], [55, 106.3, RUST], [53.6, 122.6, RUST]]) {
+  CRATES.forEach(crate);
+  for (const [x, z, tint] of CASKS) {
     const y = on(x, z);
     p.as(IRON).tube([x, y - 0.02, z], [x, y + 0.82, z], 0.27, shade(tint, 1.1), 14);
     for (const h of [0.02, 0.28, 0.55, 0.8]) p.as(IRON).tube([x, y + h - 0.015, z], [x, y + h + 0.015, z], 0.285, shade(RUST, 0.8), 14);
   }
   // Spyd som står klare i en bunt.
-  for (let i = 0; i < 6; i++) { const a = i * 1.05; stake(p, [57.6 + 0.24 * Math.cos(a), on(57.6, 121) - 0.05, 121 + 0.24 * Math.sin(a)], [57.6 - 0.1 * Math.cos(a), on(57.6, 121) + 1.65 + 0.2 * roll(i), 121 - 0.1 * Math.sin(a)], 0.026, i, GREY, 6); }
-  p.tube([57.6, on(57.6, 121) + 0.98, 121], [57.6, on(57.6, 121) + 1.08, 121], 0.09, CORD, 8);
+  const [sx, sz] = SPEARS;
+  const sy = on(sx, sz);
+  for (let i = 0; i < 6; i++) { const a = i * 1.05; stake(p, [sx + 0.24 * Math.cos(a), sy - 0.05, sz + 0.24 * Math.sin(a)], [sx - 0.1 * Math.cos(a), sy + 1.65 + 0.2 * roll(i), sz - 0.1 * Math.sin(a)], 0.026, i, GREY, 6); }
+  p.tube([sx, sy + 0.98, sz], [sx, sy + 1.08, sz], 0.09, CORD, 8);
 }
 
 export function fort(p) {
