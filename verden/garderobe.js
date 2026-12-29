@@ -124,7 +124,7 @@ export class FigureWall {
     if (this.stale) this.draw();
   }
 
-  press({ id, name, side }) {
+  press({ id, name, side, pal }) {
     const { game } = this;
     if (side === 'switch') {
       setStaff(!staff());
@@ -140,8 +140,8 @@ export class FigureWall {
       return;
     }
     game.sound.once('knapp');
-    // Trykker du på monsteret du er, blir du deg selv igjen.
-    const off = side === 'bad' && chosen() === id;
+    // Trykker du på monsteret eller vennen du er, blir du deg selv igjen.
+    const off = (side === 'bad' || pal) && chosen() === id;
     choose(game, off ? homeApe() : id);
     if (off || side === 'good') game.sound.once('sjimp-glad');
     const power = side === 'bad' && !off && giftOf(id);
