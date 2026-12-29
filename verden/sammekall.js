@@ -46,7 +46,7 @@ function fits(o) {
 }
 
 class Together extends THREE.Mesh {
-  constructor(list) {
+  constructor(list, xr) {
     const [{ geometry: first, material, renderOrder }] = list;
     const whole = new THREE.BufferGeometry();
     const points = list.reduce((n, { geometry: { attributes: { position } } }) => n + position.count, 0);
@@ -60,6 +60,13 @@ class Together extends THREE.Mesh {
         at += a.count * itemSize;
       }
       whole.setAttribute(name, new THREE.BufferAttribute(all, itemSize, normalized));
+    }
+    // Mønsteret i stoffet og treverket følger tingen, ikke rommet, se litMaterial i figur.js.
+    if (material.userData.glow) for (const [name, from] of [['spot', 'position'], ['along', 'normal']]) {
+      const all = new Float32Array(points * 3);
+      let at = 0;
+      for (const { geometry: { attributes: { [from]: a } } } of list) { if (a) all.set(a.array.subarray(0, a.count * 3), at); at += points && 3 * (a?.count ?? 0); }
+      whole.setAttribute(name, new THREE.BufferAttribute(all, 3));
     }
     const index = new (points > 65535 ? Uint32Array : Uint16Array)(corners);
     const parts = [];
@@ -85,9 +92,17 @@ class Together extends THREE.Mesh {
     this.name = 'sammekall';
     this.frustumCulled = false; // hver del sjekkes for seg
     const { layers } = this;
-    layers.test = (other) => Boolean(layers.mask & other.mask) && this.parts.some((p) => p.o.layers.mask & other.mask && this.shown(p.o)); // er alt skjult, blir det ikke noe kall
+    layers.test = (other) => Boolean(layers.mask & other.mask) && this.any(other, xr);
     whole.addEventListener('dispose', () => { where?.dispose(); which?.dispose(); });
     for (const { o } of parts) { o.userData.within = this; o.boundingSphere = AWAY; }
+  }
+
+  // three.js spør om dette før noe tegnes. Er alt skjult eller bak deg, blir det ikke noe kall.
+  any(layers, xr) {
+    const both = xr.isPresenting && xr.getCamera();
+    const known = both && both.layers === layers; // bildet som dekker begge øynene
+    if (known) frustum.setFromProjectionMatrix(view.multiplyMatrices(both.projectionMatrix, both.matrixWorldInverse), both.coordinateSystem, both.reversedDepth);
+    return this.parts.some((p) => p.o.layers.mask & layers.mask && (!known || frustum.intersectsSphere(p.ball)) && this.shown(p.o));
   }
 
   // Er tingen flyttet eller byttet ut, tegner den seg selv fra neste bilde.
@@ -150,6 +165,6 @@ export function gather(root, renderer) {
   });
   for (const list of same.values()) {
     if (list.length < LEAST) continue;
-    try { root.add(new Together(list)); } catch (error) { console.error(error); } // da tegnes de hver for seg som før
+    try { root.add(new Together(list, renderer.xr)); } catch (error) { console.error(error); } // da tegnes de hver for seg som før
   }
 }
