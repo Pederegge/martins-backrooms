@@ -63,7 +63,7 @@ export const GOODS = [
   { id: 'medalje-overlev', slot: 'medal', name: 'Builder medal', cups: ['overlev'], win: 'Build to survive', tint: '#3f9a45' },
   { id: 'medalje-kokos', slot: 'medal', name: 'Coconut medal', cups: ['kokos', 'mester'], win: 'Coconut throw', tint: '#8a5a30' },
   { id: 'medalje-ting', slot: 'medal', name: 'Hiding medal', cups: ['ting'], win: 'Be a thing', tint: '#35b6c4' },
-  { id: 'medalje-monsteret', slot: 'medal', name: 'Monster medal', cups: ['monsteret', 'gjemsel'], win: 'Be the monster', tint: '#7a3fc0' },
+  { id: 'medalje-monsteret', slot: 'medal', name: 'Monster medal', cups: ['monsteret', 'romning', 'gjemsel'], win: 'Be the monster', tint: '#7a3fc0' },
   { id: 'medalje-uendelig', slot: 'medal', name: 'Halls medal', cups: ['uendelig'], win: 'Endless halls', tint: '#e8c21f' },
   { id: 'medalje-bossjakt', slot: 'medal', name: 'Boss medal', cups: ['bossjakt'], win: 'Boss rush', tint: '#2a2f3c' },
   { id: 'medalje-tv', slot: 'medal', name: 'Arcade medal', cups: ['tennis', 'brawl', 'frukt', 'klatre'], win: 'the TV', tint: '#ff3f9a' },

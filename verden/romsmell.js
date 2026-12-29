@@ -71,9 +71,9 @@ export const facing = (uniforms, fragmentShader) => new THREE.ShaderMaterial({
 });
 
 export class Doom {
-  // hull er de åtte delene av skipet, og scale hvor stort det er.
-  constructor(game, flight, { hull, scale, sun }) {
-    Object.assign(this, { game, flight, hull, scale, age: -1, at: new THREE.Vector3(), pace: new THREE.Vector3(), popped: 0 });
+  // hull er de åtte delene av skipet, scale hvor stor smellen er, og drawn hvor mye større enn formene sine skipet er tegnet.
+  constructor(game, flight, { hull, scale, sun, drawn = scale }) {
+    Object.assign(this, { game, flight, hull, scale, apart: scale / drawn, age: -1, at: new THREE.Vector3(), pace: new THREE.Vector3(), popped: 0 });
     this.root = new THREE.Group();
     this.root.visible = false;
     flight.field.add(this.root);
@@ -156,11 +156,11 @@ export class Doom {
     this.at.copy(ship.at);
     this.pace.copy(flight.way).multiplyScalar(0.72 * flight.speed); // det som er igjen, driver sakte mot dere
     for (const m of this.root.children) m.visible = true;
-    this.glare.scale.setScalar(150);
+    this.glare.scale.setScalar(110 + 19 * scale);
     // De åtte delene av skroget slites fra hverandre, og snurrer hver sin vei.
     this.parts = Array.from({ length: hull.count }, (_, i) => {
       const a = ((i + 0.5) * Math.PI) / 4;
-      return { a: (i * Math.PI) / 4, way: new THREE.Vector3(Math.cos(a), 0.7 * (Math.random() - 0.5), -Math.sin(a)).multiplyScalar(5 + 7 * Math.random()), axis: new THREE.Vector3().randomDirection(), spin: 0.6 + 1.8 * Math.random() };
+      return { a: (i * Math.PI) / 4, way: new THREE.Vector3(Math.cos(a), 0.7 * (Math.random() - 0.5), -Math.sin(a)).multiplyScalar((5 + 7 * Math.random()) * this.apart), axis: new THREE.Vector3().randomDirection(), spin: 0.6 + 1.8 * Math.random() };
     });
     // Noen av bitene kommer rett mot dere, og suser tett forbi.
     this.pieces = Array.from({ length: PIECES }, (_, i) => {
@@ -187,7 +187,7 @@ export class Doom {
       const k = this.age / SHAKES;
       this.root.position.copy(ship.at);
       glare.visible = true;
-      glare.scale.setScalar(26 + 40 * k * k);
+      glare.scale.setScalar((12 + 19 * k * k) * this.scale);
       glare.material.uniforms.uMuch.value = k * (0.75 + 0.25 * Math.sin(this.age * 43));
       glare.material.uniforms.uWhite.value = 0;
       if (this.age > (SHAKES * (this.popped + 0.5)) / POPS) {
