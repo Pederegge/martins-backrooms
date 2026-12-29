@@ -105,7 +105,7 @@ export class PetFood {
     const { head } = game;
     const busy = game.trip || this.chapter.join?.busy;
     if (hungry && !this.told && petKind()) { this.told = true; this.tell = 6; }
-    if (this.tell > 0 && !busy && (this.tell -= delta) <= 0) game.say(`${nameOfPet(petKind())} is hungry.\nFind fruit!`, 4);
+    if (this.tell > 0 && !busy && !this.chapter.favours?.active && (this.tell -= delta) <= 0) game.say(`${nameOfPet(petKind())} is hungry.\nFind fruit!`, 4);
     const { place, turn } = mesh.geometry.attributes;
     let many = 0;
     const put = ([x, y, z], size, a) => { place.setXYZW(many, x, y, z, size); turn.setXYZW(many++, 0, Math.sin(a / 2), 0, Math.cos(a / 2)); };
