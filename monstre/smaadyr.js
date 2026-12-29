@@ -15,17 +15,19 @@ const SHUT = 0.17;           // sekunder et blunk tar
 const LINED = 5;             // lenger unna enn dette tegnes ikke streken, i meter
 
 // lid er fargen på øyelokkene, fur hvor mye pels som synes på nært hold, wide hvor bred skyggen er, og crown toppen av hodet: opp og fram.
+// drowsy er hvor langt ned det øvre lokket henger i ro, så blikket blir mykt.
 // whole er sekunder for et helt skritt, sit hvor mye det synker og heller når det sitter, og look hvor langt det kan snu hodet.
 export const SPECIES = {
   panda: { lid: [0.30, 0.08, 0.025], fur: 0.9, wide: 0.2, crown: [0.424, 0.185], gait: 'walk', whole: 0.46, sit: [0.050, -0.50], look: 1 },
-  katt: { lid: [0.34, 0.205, 0.095], fur: 0.8, wide: 0.18, crown: [0.438, 0.175], whiskers: [0.022, 0.308, 0.282], gait: 'walk', whole: 0.42, sit: [0.052, -0.54], look: 1.15 },
+  katt: { lid: [0.34, 0.205, 0.095], fur: 0.8, wide: 0.18, crown: [0.438, 0.175], whiskers: [0.022, 0.308, 0.282], drowsy: 0.27, gait: 'walk', whole: 0.42, sit: [0.052, -0.54], look: 1.15 },
   jaguar: { lid: [0.55, 0.24, 0.05], fur: 0.6, wide: 0.2, crown: [0.450, 0.185], gait: 'walk', whole: 0.42, sit: [0.058, -0.52], look: 1.1 },
   tapir: { lid: [0.13, 0.055, 0.028], fur: 0.5, wide: 0.21, crown: [0.452, 0.170], gait: 'walk', whole: 0.44, sit: [0.055, -0.46], look: 0.9 },
   oegle: { lid: [0.02, 0.24, 0.24], fur: 0, wide: 0.2, crown: [0.345, 0.190], gait: 'glide', whole: 0.36, sit: [0.040, -0.22], look: 1 },
   frosk: { lid: [0.16, 0.42, 0.02], fur: 0, wide: 0.22, crown: [0.268, 0.090], gait: 'hop', whole: 0.52, sit: [0, 0], look: 0.45 },
   blekk: { lid: [0.36, 0.045, 0.20], fur: 0, wide: 0.25, crown: [0.392, -0.040], gait: 'float', whole: 0.9, sit: [0.018, 0], look: 1.4 },
 };
-export const loadPet = (kind) => loadFigure(`figurer/dyr-${kind}.glb`);
+const NEWER = { katt: 'katt-2' }; // en figur som er endret etter at den ble lagt ut, får nytt navn på filen
+export const loadPet = (kind) => loadFigure(`figurer/dyr-${NEWER[kind] ?? kind}.glb`);
 
 const LEGS = [ // step er når i skrittet foten løftes
   { names: ['OverarmL', 'UnderarmL', 'PoteL'], tip: 'TåFL', front: true, side: 1, step: 0 },
@@ -58,6 +60,94 @@ function whiskers([x, y, z]) {
   return hairs;
 }
 
+// Pels som stikker ut: små, spisse dotter over hele kroppen, lengst på kinnene, brystet, magen og halen. De er en del av den samme formen, så de følger kroppen og koster ingen egne tegnekall.
+// Hver dott har fargen til stedet den vokser fra. Den er lengst bak i lista, så den kan la være å tegnes på avstand.
+const FUZZY = 3.6;           // lenger unna enn dette tegnes ikke dottene, i meter
+const TUFTS = 1900;
+const near = (p, [x, y, z], r) => Math.max(0, 1 - Math.hypot(Math.abs(p.x) - x, p.y - y, p.z - z) / r);
+const FLUFF = {
+  // Lengden på dotten i meter, og veien håret ligger. p er stedet og n er ut fra kroppen.
+  katt(p, n) {
+    if (p.y < 0.045) return null;
+    const head = p.z > 0.09 && p.y > 0.262;
+    if (head) {
+      if (near(p, [0.048, 0.338, 0.26], 0.058) > 0 || near(p, [0, 0.306, 0.28], 0.056) > 0 || (p.y > 0.405 && Math.abs(p.x) > 0.04 && p.y > 0.43)) return null; // øynene, snuten og ørene
+      const cheek = near(p, [0.098, 0.300, 0.175], 0.062);
+      const crown = near(p, [0, 0.440, 0.19], 0.05);
+      return [0.009 + 0.026 * cheek + 0.012 * crown, foot.set(Math.sign(p.x) * 0.9 * cheek, -0.75 + 0.9 * crown, -0.55 - 0.3 * cheek)];
+    }
+    if (p.z < -0.15) return [0.021, foot.set(0, p.y > 0.26 ? 1 : 0.3, p.y > 0.5 || p.y < 0.3 ? -0.8 : -0.1)]; // halen
+    const chest = near(p, [0, 0.215, 0.150], 0.095);
+    const belly = p.y < 0.19 && Math.abs(n.y) > 0.4 && p.y > 0.12 ? 1 : 0;
+    const leg = p.y < 0.13 ? 1 : 0;
+    return [leg ? 0.008 : 0.012 + 0.022 * chest + 0.012 * belly, foot.set(0, -0.8 - 0.4 * chest, leg ? -0.4 : -0.7 * (1 - chest))];
+  },
+};
+function fluffed(mesh, kind) {
+  const old = mesh.geometry;
+  if (old.userData.fluffy) return old.userData.fluffy;
+  const { index, attributes } = old;
+  const at = attributes.position;
+  const total = index.count / 3;
+  const [a, b, c, n, p, side] = [V(), V(), V(), V(), V(), V()];
+  let seed = 7;
+  const luck = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  // Trekk trekanter etter hvor store de er, så dottene ligger jevnt.
+  const sums = new Float32Array(total);
+  for (let i = 0, sum = 0; i < total; i++) { [a, b, c].forEach((v, k) => v.fromBufferAttribute(at, index.getX(3 * i + k))); sum += b.sub(a).cross(c.sub(a)).length(); sums[i] = sum; }
+  const lists = Object.fromEntries(Object.entries(attributes).map(([name, { itemSize }]) => [name, { itemSize, more: [] }]));
+  const tris = [];
+  let count = at.count;
+  for (let m = 0; m < TUFTS; m++) {
+    const want = luck() * sums[total - 1];
+    let [lo, hi] = [0, total - 1];
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (sums[mid] < want) lo = mid + 1; else hi = mid; }
+    const ids = [0, 1, 2].map((k) => index.getX(3 * lo + k));
+    let [u, v] = [luck(), luck()];
+    if (u + v > 1) [u, v] = [1 - u, 1 - v];
+    const share = [1 - u - v, u, v];
+    [a, b, c].forEach((w, k) => w.fromBufferAttribute(at, ids[k]));
+    p.set(0, 0, 0).addScaledVector(a, share[0]).addScaledVector(b, share[1]).addScaledVector(c, share[2]);
+    n.set(0, 0, 0);
+    ids.forEach((id, k) => { n.addScaledVector(foot.fromBufferAttribute(attributes.normal, id), share[k]); });
+    n.normalize();
+    const hair = FLUFF[kind](p, n);
+    if (!hair) continue;
+    const long = hair[0] * (0.7 + 0.6 * luck());
+    const way = hair[1];
+    way.addScaledVector(n, -way.dot(n)); // langs pelsen, og litt ut
+    if (way.lengthSq() > 1e-6) way.normalize();
+    way.multiplyScalar(0.92).addScaledVector(n, 0.40).normalize();
+    side.crossVectors(way, n).normalize();
+    const wide = 0.0034 + 0.20 * long;
+    const lead = ids[share.indexOf(Math.max(...share))];
+    const points = [p.clone().addScaledVector(side, wide).addScaledVector(n, -0.002), p.clone().addScaledVector(side, -wide).addScaledVector(n, -0.002), p.clone().addScaledVector(n, 0.5 * wide), p.clone().addScaledVector(way, long)];
+    for (const [k, point] of points.entries()) {
+      for (const [name, { itemSize, more }] of Object.entries(lists)) {
+        if (name === 'position') more.push(point.x, point.y, point.z);
+        else if (name === 'normal') { axis.copy(n).addScaledVector(side, k === 0 ? 0.35 : k === 1 ? -0.35 : 0).normalize(); more.push(axis.x, axis.y, axis.z); }
+        else for (let q0 = 0; q0 < itemSize; q0++) more.push(name === 'uv' ? share.reduce((sum, s, w) => sum + s * attributes.uv.getComponent(ids[w], q0), 0) : attributes[name].getComponent(lead, q0));
+      }
+    }
+    tris.push(count, count + 2, count + 3, count + 2, count + 1, count + 3, count + 1, count, count + 3);
+    count += 4;
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [name, { itemSize, more }] of Object.entries(lists)) {
+    const from = attributes[name];
+    const all = name.startsWith('skinIndex') ? new Uint16Array(count * itemSize) : new Float32Array(count * itemSize);
+    for (let i = 0; i < at.count; i++) for (let k = 0; k < itemSize; k++) all[i * itemSize + k] = from.getComponent(i, k);
+    all.set(more, at.count * itemSize);
+    out.setAttribute(name, new THREE.BufferAttribute(all, itemSize));
+  }
+  out.setIndex([...index.array, ...tris]);
+  out.boundingSphere = old.boundingSphere;
+  out.boundingBox = old.boundingBox;
+  out.userData = { base: index.count, all: index.count + tris.length };
+  old.userData.fluffy = out;
+  return out;
+}
+
 export class SmallPet extends Rigged {
   constructor(file, kind, light, group, { x = 0, z = 0, heading = 0, ground = 0, size = 1 } = {}) {
     super();
@@ -71,6 +161,12 @@ export class SmallPet extends Rigged {
     uniforms.uLid.value = V(...own.lid);
     this.lines = figure.meshes.filter((m) => m.name.endsWith('strek'));
     for (const m of this.lines) m.geometry = coarse(m.geometry); // streken trenger ikke alle flatene
+    if (FLUFF[kind]) {
+      const body = figure.meshes.filter((m) => m.isSkinnedMesh && !m.name.endsWith('strek')).sort((a, b) => b.geometry.index.count - a.geometry.index.count)[0];
+      body.geometry = fluffed(body, kind);
+      const { base } = body.geometry.userData;
+      body.onBeforeRender = () => { body.geometry.setDrawRange(0, this.apart < FUZZY ? Infinity : base); }; // formen deles av alle katter, så det settes rett før hver tegnes
+    }
     this.root = figure.root;
     group.add(this.root);
     this.shadow = new GroundShadow(group);
@@ -218,12 +314,13 @@ export class SmallPet extends Rigged {
     this.blink -= delta;
     if (this.blink < -SHUT) this.blink = Math.random() < 0.15 ? 0.12 : 1.5 + Math.random() * 4;
     this.shut = (this.shut ?? 0) + ((closed ? 1 : 0) - (this.shut ?? 0)) * soft(10);
-    uniforms.uBlink.value = Math.max(this.shut, this.blink < 0 ? Math.sin(Math.PI * -this.blink / SHUT) : 0.5 * smooth(Math.abs(wring), 0, 0.3));
+    uniforms.uBlink.value = Math.max(this.shut, own.drowsy ?? 0, this.blink < 0 ? Math.sin(Math.PI * -this.blink / SHUT) : 0.5 * smooth(Math.abs(wring), 0, 0.3));
     uniforms.uMood.value.set(0.55 * smooth(this.joy, 0.5, 1), 0, 0, 0);
     uniforms.uGaze.value.set(clamp((turn - this.yaw) * 0.3, -0.2, 0.2), 0);
     figure.update(delta, eye);
     const far = Math.hypot(this.x - eye.x, this.z - eye.z);
     if (this.hairs) this.hairs.visible = far < 3;
+    this.apart = far;
     for (const m of this.lines) m.visible = far < LINED;
     const lift = Math.min(1, this.high / (0.6 * size));
     if (this.root.visible) this.shadow.lay(this.x + ahead * sin, this.ground + 0.006, this.z + ahead * cos, own.wide * size * (1 - 0.35 * lift), figure); else this.shadow.mesh.visible = false;
