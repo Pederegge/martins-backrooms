@@ -97,6 +97,13 @@ export class DeckDoor {
 
   get inside() { const { x, z } = this.game.head; return onDeck(x, z); }
 
+  // Det F (A i brillene) gjør på dekket akkurat nå, eller tomt. Da skal ingenting annet si at knappen er evnen din.
+  get does() {
+    const { play } = this;
+    if (!play?.on) return '';
+    return play.near ? play.near.name ?? play.near.what : play.held.R && !this.game.inVR ? 'use it' : play.resting ? 'get up' : '';
+  }
+
   // Knappen for å bruke noe. Svarer ja hvis det var noe å gjøre på dekket.
   press() { return Boolean(this.play?.press()); }
 
@@ -124,6 +131,7 @@ export class DeckDoor {
   }
 
   update(delta) {
+    if (this.game.skills) this.game.skills.busy = Boolean(this.does);
     const { game, play } = this;
     this.wait = Math.max(0, (this.wait ?? 0) - delta);
     if (!this.fetching && !this.wait && !game.trip && !game.quest?.finale && Math.hypot(game.head.x - DECK.door.x, game.head.z - DECK.door.z) < FETCH) this.fetch();
@@ -142,6 +150,7 @@ export class DeckDoor {
   }
 
   dispose() {
+    if (this.game.skills) this.game.skills.busy = false;
     this.gone = true;
     DECK_DOOR.length = 0;
     this.lobby.bane.seal(true, DECK.door.x / CELL, Math.floor(DECK.door.z / CELL), false);
