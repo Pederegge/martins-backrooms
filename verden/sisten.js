@@ -634,12 +634,12 @@ export class Tag extends Squad {
   paint() {
     const { game } = this;
     const on = this.you && this.on && game.inVR && !game.trip;
-    if (on && !this.palms) this.palms = [0, 1].map(() => { const p = this.handprint(); p.scale.set(0.085, 0.085, 1); return p; });
+    if (on && !this.palms) this.palms = [0, 1].map(() => { const p = this.handprint(); p.scale.set(0.1, 0.1, 1); return p; });
     if (!this.palms) return;
     const hands = on ? Object.values(game.hands()) : [];
     for (const [i, p] of this.palms.entries()) {
       p.visible = Boolean(hands[i]);
-      if (p.visible) p.position.copy(hands[i].position).addScaledVector(hands[i].up ?? V(0, 1, 0), 0.06);
+      if (p.visible) p.position.copy(hands[i].position).addScaledVector(hands[i].up ?? V(0, 1, 0), 0.09);
     }
   }
 
