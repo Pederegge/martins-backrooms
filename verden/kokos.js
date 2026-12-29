@@ -303,7 +303,7 @@ export function face(pile, r, rings, z, seed = 0) {
     }
   });
   for (const x of [-0.5, 0.02, 0.5]) { const h = r * Math.sqrt(1 - x * x) * 0.97; pile.quad([x * r - 0.006, -h, z + 0.0265], [x * r + 0.006, -h, z + 0.0265], [x * r + 0.006, h, z + 0.0265], [x * r - 0.006, h, z + 0.0265], [0.12, 0.07, 0.04]); } // sprekkene mellom plankene
-  pile.add(new THREE.TorusGeometry(r + 0.012, 0.046, 6, 32), put(0, 0, -0.01), [0.95, 0.6, 0.32], 0.8);
+  pile.add(new THREE.TorusGeometry(r + 0.012, 0.046, 6, 32), put(0, 0, -0.01), rings[0][1].map((c) => 0.8 * c + 0.06), 0.8); // rammen har samme farge som kanten, så verdien synes på avstand
   for (let k = 0; k < 6; k++) { // tauet rundt rammen
     const a = (k / 6) * 6.2832 + 0.5;
     for (const s of [-0.7, 0.7]) pile.add(new THREE.TorusGeometry(0.056, 0.016, 4, 8).rotateX(Math.PI / 2), new THREE.Matrix4().makeRotationZ(a + s * 0.045).setPosition(Math.cos(a + s * 0.045) * (r + 0.012), Math.sin(a + s * 0.045) * (r + 0.012), z - 0.01), [1.7, 1.35, 0.85]);

@@ -62,7 +62,7 @@ function disc(foot, moving, worth) {
   const put = (z) => new THREE.Matrix4().makeTranslation(0, 0, z);
   pile.add(new THREE.CylinderGeometry(R + 0.04, R + 0.04, 0.07, 28).rotateX(Math.PI / 2), put(-0.04), [0.55, 0.36, 0.2], 0.5);
   const paint = PAINT[worth || (moving ? 20 : 10)];
-  face(pile, R, [[1, paint], [0.8, [2, 1.8, 1.45]], [0.58, paint], [0.25, [2.5, 1.6, 0.25]]], 0, foot + (worth || 0));
+  face(pile, R, [[1, paint], [0.74, [2, 1.8, 1.45]], [0.54, paint], [0.25, [2.5, 1.6, 0.25]]], 0, foot + (worth || 0));
   if (worth) number(pile, worth, 0.092, 0.036);
   // Stolpen er en grov grein, med en skråstiver og tau der de møtes.
   pile.tube([0.02, -foot, -0.11], [0, 0.3, -0.1], 0.062, [0.8, 0.56, 0.36], 9, 0.046);
