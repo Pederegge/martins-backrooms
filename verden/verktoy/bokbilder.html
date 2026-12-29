@@ -27,7 +27,9 @@ import { nut } from '../kokos.js';
 import { leafBush } from '../leir.js';
 import { Quest } from '../oppdrag.js';
 import { pipeModel } from '../ror.js';
-import { bambooBow } from '../bambusbue.js';
+import { elvenBow } from '../../monstre/alvebue.js';
+import { paint as smithPaint } from '../../monstre/smie.js';
+import { crafted, hammerCraft, launcherCraft } from '../../monstre/vaapenformer.js';
 import { Critters } from '../villdyr.js';
 import { Gathering } from '../villsanking.js';
 import { makeNoise, shared } from '../flater.js';
@@ -142,9 +144,9 @@ async function gear(id) {
   const stub = { bane: { scenery: { plank: new THREE.Texture() } } };
   if (id === 'kokos') return { root: plain(new THREE.Mesh(nut())), turn: 0.4, high: 0.5 };
   if (id === 'stein') return { root: built([paint(new THREE.DodecahedronGeometry(0.1, 1).scale(1.2, 0.85, 1), '#8f8a80', 0.3)]), turn: 0.4, high: 0.3 };
-  if (id === 'ror') return { root: plain(pipeModel({ gear: roomPaint() }).root), tilt: -0.75 };
+  if (id === 'ror') return { root: plain(pipeModel().root), tilt: -0.75 };
   if (id === 'klubbe' || id === 'steinspyd') { const root = plain(id === 'klubbe' ? Gathering.prototype.club.call(stub) : Gathering.prototype.spear.call(stub)); root.visible = true; return { root, tilt: -0.75, turn: 0.4 }; }
-  if (id === 'bambusbue') return { root: plain(bambooBow(roomPaint()).root), turn: 1.2, tilt: 0.3 };
+  if (id === 'bambusbue') return { root: elvenBow({ spare: 5, endless: true }).root, turn: 1.2, tilt: 0.3 };
   if (id === 'busk') return { root: plain(leafBush(roomPaint())), turn: 0.4, high: 0.3 };
   if (id.startsWith('skjold')) { const root = kiteMesh(Number(id.at(-1))); await waiting(root); return { root, turn: 0.35 }; }
   if (id === 'bue') { const m = bowMesh(); await m.ready; return { root: m.root, turn: 1.2, tilt: 0.3 }; }
@@ -152,17 +154,11 @@ async function gear(id) {
   if (id === 'sverd' || id === 'snurr' || id === 'lyn') { const m = swordMesh(); const root = m.isObject3D ? m : m.root; await new Promise((r) => setTimeout(r, 800)); return { root, turn: 0.2, tilt: -0.75 }; }
   if (['ild', 'strom', 'syre'].includes(id)) return { root: cellMesh(id), tilt: -0.5, turn: 0.4, high: 0.35 };
   if (id === 'spyd') return { root: spear(), tilt: -0.75 };
-  if (id === 'hammer') return { root: built([box(0.62, 0.28, 0.28, 0, 0.79, 0, '#a8b0b4'), ...[-1, 1].map((s) => box(0.09, 0.32, 0.32, s * 0.3, 0.79, 0, '#b3281c')), pipe(0.036, 0.044, 0.8, 0, 0.27, 0, '#a8743e'), pipe(0.052, 0.052, 0.26, 0, 0, 0, '#b3281c')]), turn: 0.5, tilt: -0.5, high: 0.25 };
-  return { root: tube(), turn: 2.0, tilt: 0.3, high: 0.15 };
+  if (id === 'hammer') return { root: crafted(hammerCraft).mesh(smithPaint()), turn: 0.5, tilt: -0.5, high: 0.25 };
+  return { root: crafted(launcherCraft).mesh(smithPaint()), turn: 2.0, tilt: 0.3, high: 0.15 };
 }
 
 const spear = () => built([pipe(0.016, 0.018, 1.5, 0, 0, 0, '#7b4e2a'), paint(new THREE.ConeGeometry(0.055, 0.3, 4).scale(1, 1, 0.35).translate(0, 0.9, 0), '#c3cad0', 0.04), ...[0.72, 0.68, 0.64].map((y) => pipe(0.024, 0.024, 0.02, 0, y, 0, '#b3281c')), pipe(0.02, 0.012, 0.08, 0, -0.78, 0, '#6d7479')]);
-function tube() {
-  const along = (r1, r2, h, z, colour) => paint(new THREE.CylinderGeometry(r1, r2, h, 28).rotateX(Math.PI / 2).translate(0, 0.13, z), colour, 0.06);
-  return built([along(0.066, 0.066, 1.22, 0, '#75894a'), along(0.07, 0.09, 0.12, -0.62, '#3a3c40'), along(0.112, 0.07, 0.22, 0.67, '#3a3c40'), ...[-0.52, -0.3, 0.125, 0.4].map((z) => along(0.074, 0.074, 0.03, z, '#d6c9a8')), along(0.08, 0.08, 0.24, 0.24, '#6b4c36'),
-    box(0.035, 0.14, 0.04, 0, 0, 0.015, '#3a3c40'), box(0.035, 0.13, 0.04, 0, 0, -0.24, '#3a3c40'), paint(new THREE.CylinderGeometry(0.026, 0.021, 0.17, 18).rotateX(Math.PI / 2).translate(-0.07, 0.215, -0.16), '#3a3c40', 0),
-    paint(new THREE.ConeGeometry(0.055, 0.2, 20).rotateX(-Math.PI / 2).translate(0, 0.13, -0.76), '#d24a2c', 0)]);
-}
 
 const cup = () => built([
   paint(new THREE.LatheGeometry([[0, 0.5], [0.05, 0.5], [0.07, 0.54], [0.2, 0.64], [0.27, 0.78], [0.29, 0.98], [0.31, 1], [0.27, 0.99], [0.24, 0.8], [0.1, 0.62], [0, 0.6]].map(([r, y]) => new THREE.Vector2(r, y)), 40), '#ffc02e', 0.1),

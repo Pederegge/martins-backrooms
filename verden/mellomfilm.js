@@ -7,8 +7,8 @@ import { PrisonShip } from './fangeskip.js';
 import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
-import { nods, portrait } from './naerbilde.js';
-import { emerge, submerge } from './sjoport.js';
+import { portrait } from './naerbilde.js';
+import { emerge, seesGate, submerge } from './sjoport.js';
 import { THEMES } from './tema.js';
 import { loadGuards } from './vakter.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
@@ -121,7 +121,7 @@ function parade(f, back) {
 }
 
 // Alle går rett fram, i meter i sekundet. Vaktene går i takt, og apene gjør det ikke.
-function march(f, t, delta, pace) {
+function march(f, t, delta, pace, moods = ['scared', 'brave', 'horror']) {
   const [s, c] = f.road;
   const gone = pace * t;
   for (const m of f.game.quest.fight.friends?.mates ?? []) m.chimp.root.visible = false; // de sitter klare til kampen
@@ -133,7 +133,7 @@ function march(f, t, delta, pace) {
     const aside = 0.05 * Math.sin(t * 1.4 * rate + i);
     Object.assign(h.chimp, { x: h.x + (gone + lags) * s + aside * c, z: h.z + (gone + lags) * c - aside * s });
     h.to = new THREE.Vector3(h.x + 9 * s + (3 + 4 * sway) * Math.sin(t * (0.8 + 0.35 * i) + 2.4 * i), h.y + [3.5, 1.2, 4.5][i], h.z + 9 * c);
-    h.pose(delta * rate, { moving: true, mood: ['scared', 'brave', 'horror'][i] });
+    h.pose(delta * rate, { moving: true, mood: moods[i] });
   }
   for (const g of f.guards) {
     g.root.position.set(g.x + gone * s, f.game.bane.groundAt(g.x, g.z), g.z + gone * c);
@@ -142,29 +142,53 @@ function march(f, t, delta, pace) {
   if (Math.floor(t / STEP) !== Math.floor((t - delta) / STEP)) f.hear('steg', f.start, 1, 8);
 }
 
+// Vakter som går mot heading fra hvert sitt sted.
+function enlist(f, spots, heading) {
+  const { game } = f;
+  f.floor = game.bane.groundAt(f.start.x, f.start.z);
+  f.guards = [];
+  const mine = f.crew = {};
+  loadGuards().then(({ f: file }) => {
+    if (f.crew !== mine || f.over) return;
+    for (const [i, at] of spots.entries()) {
+      const g = new Figure(file, game.figureLight, { own: true });
+      g.uniforms.uSkin.value = 0.6;
+      g.uniforms.uAura?.value.set(0.03, 0.022, 0.018);
+      Object.assign(g, at);
+      g.root.position.set(g.x, f.floor, g.z);
+      g.root.rotation.y = heading;
+      g.play('Gå');
+      if (g.now) g.now.time = 0.5 * i;
+      game.world.group.add(g.root);
+      f.guards.push(g);
+    }
+  }).catch((error) => { console.error(error); });
+}
+
+// Kiki henger igjen som før.
+function hangs({ game: { quest: { fight: { offering } } } }) { offering.acting = null; if (offering.phase === 'redd') offering.phase = 'henger'; }
+
 function fallOut(f) { f.crew = null; for (const g of f.guards ?? []) g.dispose(); f.guards = []; }
 
 const LEAVES = 3.7; // sekunder før ufoen med Kiki skyter fart, i det første bildet av den
 
-const ALARM = 4.2;  // sekunder ut i filmen på romskipet
-const CHARGE = 2.3; // meter i sekundet når vaktene stormer
+const ALARM = 0.7;  // sekunder ut i det siste bildet på romskipet
+const COMES = 1;    // og når vaktene begynner å løpe
+const CHARGE = 2.5; // meter i sekundet når vaktene stormer, like fort som i banen, se skipsvakter.js
 
-// Den lange gangen på romskipet, målt fra et sted lenger inne og fra der du begynner: hall(til siden, framover).
+// Den lange gangen på romskipet, målt fra der du begynner: hall(til siden, framover).
 function hallOf(f) {
   const { x, z, forward: a } = f.start;
   f.floor = f.game.bane.groundAt(x, z);
-  const from = (ahead) => (side, on) => ({ x: x + a.x * (ahead + on) - a.z * side, z: z + a.z * (ahead + on) + a.x * side });
-  return [from(17), from(0)];
+  return (side, on) => ({ x: x + a.x * on - a.z * side, z: z + a.z * on + a.x * side });
 }
 
-// Alarmen går midt i klemmen. Hun åpner øynene tett foran deg, ser forbi deg ned gangen, og bestemmer seg.
-function startles(f, m, t, delta) {
-  const { head } = f.game;
-  const { forward: a } = f.start;
-  m.chimp.closed = t < 0.1;
-  const behind = new THREE.Vector3(head.x - 5 * a.x + 1.6 * a.z, head.y + 0.1, head.z - 5 * a.z - 1.6 * a.x);
-  m.chimp.update(delta, head, { look: t < 0.4 ? head : behind, mood: t < 0.2 ? 'cosy' : t < 0.8 ? 'horror' : 'brave', hands: { L: m.at(0.3, 0.42, 0.34), R: m.at(-0.3, 0.42, 0.34) } });
+// Der venn nummer i sitter foran deg når dere er sammen igjen, og hvem av dem som gir deg en klem.
+function seated({ start: { x, z, forward: a }, game: { quest: { friends } } }, i) {
+  const side = (i - ((friends?.ids?.length ?? 1) - 1) / 2) * 0.95;
+  return { x: x + 2 * a.x - side * a.z, z: z + 2 * a.z + side * a.x };
 }
+const hugger = ({ game: { quest: { friends } } }) => ((friends?.mates.length ?? 0) > 1 ? 1 : 0);
 
 // Vakter med spyd som løper mot kameraet. spots er [til siden, hvor langt unna] for hver av dem.
 function patrol(f, hall, spots) {
@@ -176,11 +200,12 @@ function patrol(f, hall, spots) {
     for (const [i, [side, far]] of spots.entries()) {
       const g = new Figure(file, f.game.figureLight, { own: true });
       g.uniforms.uSkin.value = 0.6;
-      g.uniforms.uAura?.value.set(0.075, 0.022, 0.018); // rødt fra alarmen, så du ser dem i mørket
-      g.uniforms.uRim.value = 1.4;
+      g.uniforms.uWet.value = 0.12;
+      g.uniforms.uTorch.value = 0.8; // det samme lyset som i banen
+      g.uniforms.uAura?.value.set(0.06, 0.02, 0.016); // og litt rødt fra alarmen, så du ser dem i mørket
       g.at = hall(side, far);
       g.root.rotation.y = Math.atan2(-a.x, -a.z);
-      g.play('Jakt', { fade: 0, speed: 0.9 });
+      g.play('Jakt', { fade: 0, speed: CHARGE / 3.08 });
       if (g.now) g.now.time = 0.27 * i; // ikke i takt
       f.game.world.group.add(g.root);
       f.guards.push(g);
@@ -195,24 +220,6 @@ function storm(f, t, delta) {
     g.update(delta, f.game.head);
   }
   if (f.guards.length && Math.floor(t / 0.3) !== Math.floor((t - delta) / 0.3)) f.hear('steg', f.guards[0].root.position, 0.9, 9);
-}
-
-// Alle fire side om side i hallen, vendt mot skipet. ahead er hvor langt fram de står. Svarer med stedet bak dem, der du ser dem fra.
-function lineup(f, ahead = 2.9) {
-  const { bane, quest: { pod, friends } } = f.game;
-  const [x, z] = near(bane, pod.position, 11, 0.8);
-  const way = Math.atan2(pod.position.x - x, pod.position.z - z);
-  const [s, c] = [Math.sin(way), Math.cos(way)];
-  for (const m of friends?.mates ?? []) m.chimp.root.visible = false;
-  f.ids = [null, ...(friends?.ids ?? [])];
-  f.outs = f.ids.map((id, i) => { const side = (i - (f.ids.length - 1) / 2) * 1.05; return f.hero({ x: x + ahead * s - side * c, z: z + ahead * c + side * s, heading: way, who: FRIENDS[id] }); });
-  return { x, z };
-}
-const mate = (f, id) => f.outs[f.ids.indexOf(id)];
-
-// De ser mot skipet, alle unntatt den bildet handler om.
-function stare(f, delta) {
-  for (const h of f.outs) if (h && h !== f.star) { h.to = f.game.quest.pod.position; h.pose(delta, { mood: 'brave' }); }
 }
 
 const FILMS = {
@@ -250,10 +257,9 @@ const FILMS = {
       const { bane } = f.game;
       const at = gateOf(bane);
       submerge(f, 'tang');
-      f.stand(...near(bane, at, 7.5), at, 0.06);
-      f.raise(2.4 - bane.deepAt(at.x, at.z));
+      seesGate(f, at);
       bane.seaDoor?.update(0, at);
-      f.moves(0, -0.06, 0.35);
+      f.moves(0, 0, 0.3);
     }, play(f) { if (f.at(0.7)) f.think('Open this gate\nto save Kiki!', 3); }, end(f) { emerge(f); f.game.water.under = false; } },
   ],
   // Du tror du er hjemme. Det er du ikke.
@@ -302,7 +308,7 @@ const FILMS = {
   // Dere føres inn i arenaen som gladiatorer. Publikum jubler, og Kiki henger i kjettinger over sverdet.
   arena: [
     // Bak dere, helt nede ved sanden: tre små aper mellom vakter med spyd, på vei inn i lyset.
-    { long: 6, go(f) {
+    { long: 6, tape: 0, go(f) {
       parade(f, 0.7);
       const { x, z } = f.start;
       const [s, c] = f.road;
@@ -314,7 +320,7 @@ const FILMS = {
       if (f.at(3.2)) f.hear('horn', f.start, 0.8, 12);
     }, end: fallOut },
     // Fra tribunen: hele arenaen, og så små er dere.
-    { long: 5.4, go(f) {
+    { long: 5.4, tape: 6, go(f) {
       parade(f, -1.5);
       const { x, z } = f.start;
       const [s, c] = f.road;
@@ -325,9 +331,24 @@ const FILMS = {
       march(f, t, delta, 0.42);
       if (f.at(0.3)) { f.game.world.arena?.cheer(9); f.game.world.arena?.react('stor'); f.game.sound.once('jubel'); f.game.shudder?.(0.5, 500); }
     }, end: fallOut },
+    // Helt nede i sanden: vaktene kommer gående rett mot deg, og forbi på hver sin side.
+    { long: 3.4, lens: 62, go(f) {
+      const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
+      const [s, c] = f.road = [Math.sin(heading), Math.cos(heading)];
+      const [x, z] = [f.start.x + 4.2 * s, f.start.z + 4.2 * c]; // et stykke inn på sanden, så de har plass bak seg
+      f.outs = [];
+      enlist(f, [[-0.75, 4], [0.85, 4.9], [-0.1, 6]].map(([side, far]) => ({ x: x + side * c - far * s, z: z - side * s - far * c })), heading);
+      f.stand(x, z, { x: x - 9 * s, z: z - 9 * c }, 0.22);
+      f.raise(f.floor + 0.55);
+    }, play(f, t, delta) {
+      march(f, t, delta, 0.8);
+      if (f.at(0.2)) f.hear('metall', f.start, 1, 7);
+      if (f.at(1.5)) f.hear('tungeskritt', f.start, 0.8, 7);
+    }, end: fallOut },
     // Kiki, høyt over dere. Hun er redd, og hun ser etter dere.
-    { long: 5.6, go(f) {
+    { long: 3.4, lens: 50, go(f) {
       const { offering } = f.game.quest.fight;
+      f.watch = () => offering.cage.position;
       offering.update(0.01);
       offering.phase = 'redd';
       const { x, z } = offering.cage.position;
@@ -339,10 +360,48 @@ const FILMS = {
       offering.update(delta);
       if (f.at(0.5)) f.hear('sjimp-skrik', offering.cage.position, 1.4, 12);
       if (f.at(0.9)) f.think('“Help me!”', 1.8);
-      if (f.at(3.1)) f.think('Kiki! Hold on!', 2);
-    }, end(f) { const { offering } = f.game.quest.fight; if (offering.phase === 'redd') offering.phase = 'henger'; } },
+    }, end: hangs },
+    // Så ser hun deg. Dere ser rett på hverandre, og hun blir ikke like redd.
+    { long: 4.4, lens: 44, go(f) {
+      const { offering } = f.game.quest.fight;
+      const { start: { x, z } } = f;
+      offering.phase = 'redd';
+      offering.swing = 0.02;
+      offering.acting = (k) => {
+        const { t } = f;
+        const eyes = t < 0.5 ? k.spot(2.2, -0.6, 2.4) : t < 0.95 ? k.spot(-1.6, -0.4, 2.6) : f.game.head;
+        const ease = smooth(t, 1.8, 2.5);
+        return { look: eyes, mood: t < 1.2 ? 'horror' : t < 2.1 ? 'sad' : 'brave', hands: { L: k.spot(0.42, 0.95 - 0.08 * ease, 0.1), R: k.spot(-0.42, 0.95, 0.1) } };
+      };
+      offering.update(0.01);
+      const { position: p } = offering.cage;
+      const way = Math.atan2(x - p.x, z - p.z) + 0.3;
+      const far = f.game.inVR ? 1.15 : 1.3;
+      f.stand(p.x + far * Math.sin(way), p.z + far * Math.cos(way), p, 0);
+      f.raise(offering.high + 0.04 + 0.72 * FRIENDS[1].size);
+      if (offering.kiki) offering.kiki.heading = way - 0.25;
+      f.moves(0, 0, 0.05);
+    }, play(f, t, delta) {
+      f.game.quest.fight.offering.update(delta);
+      if (f.at(1.7)) f.think('Kiki! Hold on!', 2.2);
+      if (f.at(2.2)) f.hear('apeop-kiki', f.game.head, 0.6, 5);
+    }, end: hangs },
+    // Bo og Pip, tett på, mens de går. Bildet rygger foran dem. Pip er livredd, og Bo er det også, men han vil ikke vise det.
+    { long: 3.8, lens: 48, go(f) {
+      parade(f, 0.4);
+      const { x, z } = f.start;
+      const [s, c] = f.road;
+      const eye = { x: x + 1.75 * s, z: z + 1.75 * c };
+      f.stand(eye.x, eye.z, { x: x - 2 * s, z: z - 2 * c }, 0);
+      f.raise(f.floor + 0.85);
+      f.moves(0, 0, -0.42);
+    }, play(f, t, delta) {
+      march(f, t, delta, 0.42, ['sad', t < 2 ? 'scared' : 'brave', 'horror']);
+      if (f.at(0.6)) f.think('“There are so many\nof them...”', 2.2);
+      if (f.at(0.5)) f.hear('sjimp-klynk', f.game.head, 0.8, 5);
+    }, end: fallOut },
     // Lavt bak Pip: bøddelen står mot lyset og venter. Scenen etterpå begynner med alle på de samme stedene, se BLOCK.
-    { long: 5.2, go(f) {
+    { long: 5.2, tape: 17, go(f) {
       f.floor = f.game.bane.groundAt(BLOCK.pip.x, BLOCK.pip.z);
       const place = (who, spot, more) => f.hero({ ...spot, y: f.floor, heading: Math.atan2(BLOCK.headsman.x - spot.x, BLOCK.headsman.z - spot.z), who, ...more });
       f.pip = place(FRIENDS[2], BLOCK.pip);
@@ -394,88 +453,67 @@ const FILMS = {
       f.ray.material.dispose();
     } },
   ],
-  // Dere er sammen igjen. Så går alarmen, vaktene kommer, og Mango forklarer hvordan dere skal komme dere hjem.
+  // Dere er sammen igjen, og Pip har funnet en vei hjem. Så går alarmen, og vaktene du ser komme, er de samme som du møter når filmen er slutt.
   romskip: [
-    { long: 6, go(f) {
+    { long: 5, go(f) {
       const { game } = f;
-      const { x, z } = f.start;
-      const mates = game.quest.friends?.mates ?? [];
+      const { x, z, forward: a } = f.start;
       game.world.setAlarm(false); // stille til de oppdager dere
-      f.stand(x, z, { x: x + f.start.forward.x, z: z + f.start.forward.z }, -0.1);
-      const { forward: a } = f.start;
-      for (const [i, m] of mates.entries()) {
-        const side = (i - (mates.length - 1) / 2) * 0.95;
-        Object.assign(m.chimp, { x: x + 2 * a.x - side * a.z, z: z + 2 * a.z + side * a.x });
+      f.stand(x, z, { x: x + a.x, z: z + a.z }, -0.1);
+      for (const [i, m] of (game.quest.friends?.mates ?? []).entries()) {
+        Object.assign(m.chimp, seated(f, i));
         m.chimp.ground = game.bane.groundAt(m.x, m.z);
-        m.begin(i === 1 || mates.length < 2 ? 'hop' : 'beat', { length: 2.4 });
+        m.begin(i === hugger(f) ? 'hop' : 'beat', { length: 2.4 });
       }
     }, play(f, t, delta) {
-      const { quest: { friends }, head, sound, world } = f.game;
-      const mates = friends?.mates ?? [];
-      const hugs = mates[mates.length > 1 ? 1 : 0];
-      for (const m of mates) {
-        m.chimp.root.visible = true;
-        if (m === hugs && t > ALARM) startles(f, m, t - ALARM, delta); else m.update(delta, head, m.act ? null : { x: m.x, z: m.z, act: 'sit' });
-      }
-      if (f.at(2)) hugs?.begin('seek'); // og en klem
+      const mates = f.game.quest.friends?.mates ?? [];
+      for (const m of mates) { m.chimp.root.visible = true; m.update(delta, f.game.head, m.act ? null : { x: m.x, z: m.z, act: 'sit' }); }
+      if (f.at(2)) mates[hugger(f)]?.begin('seek'); // og en klem
       if (f.at(0.8)) f.think('All of us!', 2.2);
-      if (f.at(ALARM)) { world.setAlarm(true); sound.once('alarm'); f.game.shudder?.(0.5, 500); }
-    }, end(f) { f.game.world.setAlarm(true); } },
-    // Lavt i gangen: vaktene kommer løpende rett mot deg med spydene.
-    { long: 4.4, go(f) {
-      const [hall] = f.halls = hallOf(f);
-      patrol(f, hall, [[-1, 11.4], [0.85, 12.6], [-0.1, 14.2]]);
-      f.stand(hall(0.1, 0).x, hall(0.1, 0).z, hall(0, 12), 0.1);
-      f.raise(f.floor + 0.5);
-    }, play(f, t, delta) {
-      storm(f, t, delta);
-      if (f.at(0.6)) f.think('“They got out!\nStop them!”', 2.4);
-      if (f.at(1.9)) f.hear('sjimp-klynk', f.halls[0](0, -2), 0.6, 6);
-    }, end: fallOut },
-    // Ryggene deres, side om side, og skipet foran dere.
-    { long: 3.4, go(f) {
-      const { x, z } = lineup(f);
-      f.stand(x, z, f.game.quest.pod.position, -0.02);
-    }, play(f, t, delta) {
-      stare(f, delta);
-      if (f.at(0.5)) f.think('We steal that ship\nand fly home!', 2.5);
     } },
-    // Bo vet hva som mangler. Han ser ned på Pip, og så nikker han.
-    portrait({ long: 2.9, far: [1.2, 1.15], turn: 20, high: -0.15, who: (f) => (lineup(f, 0.6), mate(f, 0)), beats: [
-      [0, { mood: 'calm', to: (f) => f.game.quest.pod.position }],
-      [1.1, { to: (f) => mate(f, 2)?.at(0, 0.7, 0) }],
-      [1.5, { mood: 'happy' }],
+    // Pip, der han alt satt, med de andre ved siden av. Han leter i hodet, og så har han det.
+    portrait({ long: 3.6, far: [1.15, 1], turn: 14, high: 0.05, who(f) {
+      const { friends } = f.game.quest;
+      const ids = friends?.ids ?? [];
+      for (const m of friends?.mates ?? []) m.chimp.root.visible = false;
+      const { forward: a } = f.start;
+      f.outs = ids.map((id, i) => f.hero({ ...seated(f, i), heading: Math.atan2(-a.x, -a.z), who: FRIENDS[id] }));
+      return f.outs[ids.indexOf(2)] ?? f.outs[0] ?? null;
+    }, beats: [
+      [0, { mood: 'busy', to: (f) => f.star.at(1.4, 1.5, 2) }],
+      [0.7, { to: (f) => f.star.at(-1, 1.5, 2) }],
+      [1.1, { mood: 'happy', to: (f) => f.game.head }],
     ], play(f, t, delta) {
-      stare(f, delta);
-      if (f.star?.to) { f.star.to = f.star.to.clone(); f.star.to.y -= nods(t, 1.8); }
-      if (f.at(0.4)) f.think('But it needs\n2 fuel cells.', 2);
+      for (const h of f.outs) if (h && h !== f.star) { h.to = f.star?.at(0, 0.7, 0) ?? null; h.pose(delta, { mood: 'calm' }); }
+      if (f.at(1.1)) { f.think('“I know where\nthey park a ship!”', 2.2); f.hear('apeop-pip', f.game.head, 0.5, 4); }
     } }),
-    // Og så du, i det røde lyset. Først redd, og så ikke.
-    portrait({ long: 2.9, far: [1.2, 0.85], turn: 20, who: (f) => (lineup(f, 0.6), f.outs[0]), beats: [
-      [0, { mood: 'scared', to: (f) => f.star.at(-2.5, 1, 6) }],
-      [1, { to: (f) => f.outs[1]?.at(0, 0.7, 0) ?? null }],
-      [1.5, { mood: 'brave' }],
-      [2, { to: (f) => f.game.quest.pod.position }],
-    ], play(f, t, delta) {
-      stare(f, delta);
-      const red = 0.05 + 0.04 * Math.sin(5 * t);
-      f.star?.chimp.figure.uniforms.uAura.value.set(red, 0.2 * red, 0.15 * red);
-    } }),
-    // Bak ryggene deres der du begynner. Innerst i gangen kommer de.
-    { long: 4, go(f) {
-      const [, hall] = f.halls;
-      const row = [null, ...(f.game.quest.friends?.ids ?? [])];
+    // Skipet, helt alene i hangaren.
+    { long: 4.4, go(f) {
+      const { bane, quest: { pod } } = f.game;
+      const [x, z] = near(bane, pod.position, 7.5, 0.55);
+      f.stand(x, z, pod.position, 0);
+      f.raise(bane.groundAt(x, z) + 1.5);
+      f.moves(0.22, 0, 0.3);
+    }, play(f) { if (f.at(0.7)) f.think('It needs\n2 fuel cells.', 2.6); } },
+    // Bak ryggene deres der du begynner. Alarmen går, og innerst i gangen kommer de.
+    { long: 5, go(f) {
+      const hall = hallOf(f);
       const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
-      f.outs = row.map((id, i) => f.hero({ ...hall([0.95, -1.05, 1.75, -1.95][i], [0.6, 0.9, 1.1, 0.4][i]), heading, who: FRIENDS[id] }));
-      patrol(f, hall, [[-0.45, 12.4], [0.6, 13.6], [0.05, 15.6]]);
+      f.outs = [null, ...(f.game.quest.friends?.ids ?? [])].map((id, i) => f.hero({ ...hall([0.95, -1.05, 1.75, -1.95][i], [0.6, 0.9, 1.1, 0.4][i]), heading, who: FRIENDS[id] }));
+      patrol(f, hall, [[-0.3, 15.2], [-1.3, 16.8]]);
       f.stand(hall(0, -2.4).x, hall(0, -2.4).z, hall(0, 12), 0);
       f.raise(f.floor + 1.3);
     }, play(f, t, delta) {
-      storm(f, t, delta);
-      const back = 0.25 * smooth(t, 0.7, 1.2);
-      for (const h of f.outs) if (h) { h.to = f.guards[0]?.root.position.clone().setY(f.floor + 1.3) ?? null; h.pose(delta, { high: 0.12 * Math.sin(Math.PI * smooth(t, 0.6, 1)), spin: -0.3 * back, mood: 'scared' }); }
-      if (f.at(0.7)) f.think('They have ships too.\nHurry!', 2.3);
-    }, end: fallOut },
+      storm(f, Math.max(0, t - COMES), delta);
+      if (f.at(ALARM)) { f.game.world.setAlarm(true); f.game.sound.once('alarm'); f.game.shudder?.(0.5, 500); }
+      const jump = Math.sin(Math.PI * smooth(t, ALARM, ALARM + 0.4));
+      for (const [i, h] of f.outs.entries()) if (h) { h.to = t > ALARM ? f.guards[0]?.root.position.clone().setY(f.floor + 1.3) ?? null : h.at([-1, 1, -1, 1][i], 0.7, 1); h.pose(delta, { high: 0.12 * jump, mood: t > ALARM ? 'scared' : 'happy' }); }
+      if (f.at(1.6)) f.think('Guards!\nStay together!', 2.3);
+    }, end(f) {
+      f.game.world.setAlarm(true);
+      f.game.quest.patrol?.comes(f.guards.map((g) => g.root.position.clone()), f.start);
+      fallOut(f);
+    } },
   ],
 };
 
@@ -484,7 +522,7 @@ export const hasFilm = (key) => key in FILMS;
 export class Between extends Cuts {
   // dark er sant når det alt er mørkt.
   constructor(game, key, done, { dark = false } = {}) {
-    super(game, FILMS[key], done, { clear: !dark });
+    super(game, FILMS[key], done, { clear: !dark, reel: key === 'arena' ? 'arena-2' : undefined });
     Object.assign(this, { key, waited: 0 });
   }
 

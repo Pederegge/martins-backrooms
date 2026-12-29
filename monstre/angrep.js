@@ -39,6 +39,12 @@ export const ATTACKS = {
   boddel: { clip: 'Angrep', hits: [22], end: 40, wind: 1.7, from: 1.1, reach: 1.25, arc: 0.8, heavy: true, tell: 'uhyre' },
   kjempe: { clip: 'Smell', arms: ['LR'], way: 'ned', hits: [40], end: 72, wind: 1.75, from: 1.0, ring: { ahead: 0.92, far: 1.2, speed: 4.2 }, heavy: true, tell: 'uhyre' },
 
+  // Mesteren i arenaen
+  mesterhugg: { clip: 'Angrep', hits: [22], end: 40, wind: 1.35, from: 1.15, reach: 1.42, arc: 0.55, heavy: true, tell: 'sug' },
+  mesterkryss: { clip: 'Sveip', hits: [24, 40], end: 60, wind: 1.3, from: 1.2, reach: 1.4, arc: 1.1, step: 0.35, heavy: true, tell: 'knurr' }, // fram og tilbake på tvers
+  mesterstikk: { clip: 'Stikk', hits: [24], end: 44, wind: 1.25, near: 1, from: 2.4, dash: { far: 1.9, time: 0.3 }, stop: 1.0, wide: 0.4, heavy: true, tell: 'knurr' },
+  mestersprekk: { clip: 'Angrep', hits: [22], end: 62, wind: 1.5, near: 0.9, from: 4, line: { count: 6, first: 0.9, step: 0.75, wide: 0.42, time: 0.95, gap: 0.16 }, heavy: true, tell: 'uhyre' },
+
   // Steinkjempen
   steinslag: { clip: 'Angrep', hits: [26], end: 48, wind: 1.3, from: 1.0, reach: 1.2, arc: 0.95, heavy: true, tell: 'sug' },
   steinsmell: { clip: 'Smell', hits: [30], end: 86, wind: 1.55, from: 4, line: { count: 6, first: 0.9, step: 0.75, wide: 0.42, time: 0.95, gap: 0.16, pool: 3.5 }, heavy: true, tell: 'uhyre' }, // bakken sprekker i en rekke mot deg, og lavaen blir liggende
@@ -59,7 +65,7 @@ export const ATTACKS = {
   eddernett: { clip: 'Sprut', hits: [24, 36, 48], end: 64, wind: 1.1, near: 1.2, from: 6, volley: { fan: 3, spread: 0.3, speed: 5, size: 0.11 }, tell: 'sug' },
   // Bukken
   bukkstang: { clip: 'Stang', hits: [36], end: 40, wind: 1.5, near: 0.9, from: 4.5, charge: { far: 9, speed: 6.4, crash: 3.2 }, wide: 0.38, heavy: true, tell: 'negler' },
-  bukkstorm: { clip: 'Stang', hits: [36], end: 40, wind: 1.4, near: 0.7, from: 5, charge: { far: 8, speed: 7, crash: 3.2 }, again: 3, wide: 0.38, heavy: true, tell: 'uhyre' }, // lokk den inn i muren, så blir den stående svimmel
+  bukkstorm: { clip: 'Stang', hits: [36], end: 40, wind: 1.4, near: 0.7, from: 5, charge: { far: 8, speed: 7, crash: 3.2 }, again: 2, wide: 0.38, heavy: true, tell: 'uhyre' }, // lokk den inn i muren, så blir den stående svimmel
   bukkhorn: { clip: 'Angrep', hits: [24], end: 44, wind: 1.15, from: 1.1, reach: 1.25, arc: 1.0, heavy: true, tell: 'knurr' },
   bukktramp: { clip: 'Smell', hits: [30], end: 70, wind: 1.4, from: 3.5, line: { rays: 3, spread: 0.5, count: 4, first: 0.9, step: 0.85, wide: 0.42, time: 0.8, gap: 0.15 }, heavy: true, tell: 'uhyre' }, // tre sprekker i vifte. Stå mellom dem
   // Krigeren med skjoldet
@@ -124,6 +130,8 @@ export const ATTACKS = {
   // Og som boss løper det etter deg flere ganger på rad, og snurrer med begge sagene ute.
   sagjag: { clip: 'Raseri', hits: [28], end: 32, wind: 1.3, near: 0.9, from: 5, charge: { far: 7, speed: 6, crash: 2.4 }, again: 2, wide: 0.42, heavy: true, tell: 'sag' },
   sagvirvel: { clip: 'Raseri', hits: [28, 40, 52, 64, 76], end: 100, wind: 1.4, from: 1.7, reach: 1.4, arc: Math.PI, step: 0.45, whirl: true, heavy: true, tell: 'sag' },
+  // Har du slått en boss mange ganger på rad, rister den deg av seg: et brøl, og så blir alle rundt den dyttet unna. Det skader ikke. Se dytt.js.
+  dytt: { clip: 'Angrep', hits: [24], end: 40, wind: 0.85, from: 2, heave: { reach: 1.75, far: 2.6 }, heavy: true, tell: 'uhyre' },
   tramp: { clip: 'Tramp', hits: [32], end: 60, wind: 1.6, from: 1.2, ring: { ahead: 0.36, far: 1.5, speed: 3.6 }, heavy: true, tell: 'uhyre' },
   spis: { clip: 'Spis', arms: ['L'], way: 'stikk', hits: [22], end: 36, wind: 1.5, from: 1.1, reach: 1.4, wide: 0.45, heavy: true, tell: 'sug' },
   // Og som boss løper den etter deg med armene ut, og tramper så det faller stein.
@@ -134,6 +142,7 @@ export const ATTACKS = {
 const BARE = { ...ATTACKS.vanlig, arms: ['L'], wind: 1.35 };
 const STUMP = { ...ATTACKS.vanlig, clip: 'Angrep', arms: ['R'], wind: 1.35 };
 export const attackOf = (m) => {
+  if (m.trick === 'dytt') return ATTACKS.dytt;
   const name = m.kind.figure ?? m.name;
   // armed er false for alle som aldri har hatt et våpen også, og de har slagene sine i behold.
   const lost = m.armed === false ? { kriger: BARE, sag: STUMP }[name] : null;
@@ -297,6 +306,7 @@ export class Attack {
       m.voice.once(how.ring || how.line ? 'nedslag' : 'sving', how.ring || how.line ? 1 : 0.8, undefined, how.ring || how.line ? 0.7 : 0.8);
       if (how.rain) this.shake(player);
       if (how.line) this.crack();
+      if (how.heave) { crowd.heave(m, how.heave.reach * size, how.heave.far); return null; }
       if (how.volley) crowd.volley(m, how.volley);
       else if (how.ring) this.wash(this.ahead(how.ring.ahead * size), crowd);
       const got = !how.volley && !how.ring && (!(how.rain || how.line) || how.reach) && this.covers(player);

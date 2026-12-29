@@ -52,7 +52,7 @@ export class Collector {
     const { throwing, guards, gathering, archery, critters, hut } = chapter;
     if ((throwing?.thrown ?? chapter.nuts?.thrown) > 0) got.push(key === 'ruinbyen' ? 'utstyr-stein' : 'utstyr-kokos');
     if (chapter.top?.out) got.push('sted-krone');
-    if (chapter.pipe?.owned) got.push('utstyr-ror');
+    if (chapter.pipe?.owned || chapter.arms?.pipe?.owned) got.push('utstyr-ror');
     if (key === 'oya') {
       if (chapter.owned) got.push('utstyr-busk');
       if (guards?.some((g) => !g.up)) got.push('monster-vakt');

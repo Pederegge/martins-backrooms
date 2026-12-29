@@ -1,12 +1,15 @@
 // Det vennene dine holder i hendene. Hver melding om hvor du er, har med hva du holder og hvordan det sitter i hånden, og hos de andre følger det hånden din.
 // Lekene i lobbyen og Sandbox og tingene på toppen av jungelen har sine egne meldinger, se lekenett.js, lekeplass.js og toppleker.js.
 import * as THREE from 'three';
+import { elvenShape } from '../monstre/alvebue.js';
 import { litMaterial } from '../monstre/figur.js';
 import { throwable } from '../monstre/kastevaapen.js';
 import { fistAt } from '../monstre/kropp.js';
 import { growth, kiteMesh, kiteUniforms } from '../monstre/ridderskjold.js';
+import { paint } from '../monstre/smie.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
-import { launcher, pistol, tinted } from './duellanter.js';
+import { crafted, hammerCraft, launcherCraft, pipeCraft, pistolCraft, spearCraft, swordCraft } from '../monstre/vaapenformer.js';
+import { tinted } from './duellanter.js';
 import { SHAPES } from './duellting.js';
 import { nut } from './kokos.js';
 import { whole } from './maskingevaer.js';
@@ -33,6 +36,8 @@ const short = (v) => Math.round(v * 1000) / 1000;
 
 const shape = (...paint) => { const pile = new Pile(); for (const f of paint) f(pile, new THREE.Matrix4()); return tinted(pile.geometry()); };
 const plain = (geometry) => ({ build: ({ lit }) => lit(geometry()) });
+// Våpnene ser ut som dine egne, men med litt færre flater.
+const smith = (build, place = (g) => g) => ({ build: ({ six }) => new THREE.Mesh(place(crafted(build, { far: true }).geometry()), paint({ six })) });
 // Hvordan neven ligger rundt skaftet: fingrene og tommelen, i tingens egne retninger. Uten er hånden bare lukket.
 const SHAFT = { fingers: [1, 0, 0], thumb: [0, 1, 0] };
 const AHEAD = { fingers: [0, 0, -1], thumb: [0, 1, 0] };
@@ -40,16 +45,16 @@ const PISTOL = { fingers: [0, -Math.sin(LEAN), -Math.cos(LEAN)], thumb: [0, Math
 
 // Rekkefølgen er det som sendes, så nye ting legges til sist. extra er et tall til, for eksempel hvor mange deler skjoldet har.
 const THINGS = [
-  { name: 'hammer', grip: SHAFT, ...plain(() => shape(SHAPES.hammer)) },
+  { name: 'hammer', grip: SHAFT, ...smith(hammerCraft) },
   { name: 'sverd', grip: SHAFT, build: blade },
-  { name: 'blaster', grip: PISTOL, build: ({ lit, seat }) => lit(pistol(NAMES[seat].colour)) },
+  { name: 'blaster', grip: PISTOL, build: ({ seat, six }) => crafted(pistolCraft, { far: true }, NAMES[seat].colour).mesh(paint({ six })) },
   { name: 'skjold', arm: true, build: ({ extra, six }) => { const level = THREE.MathUtils.clamp(Math.round(extra), 1, 4); const uniforms = { ...kiteUniforms(level), uSix: six }; return Object.assign(kiteMesh(level, uniforms), { grow: (grown) => { uniforms.uGrow.value = growth(level, grown); } }); } },
-  { name: 'spyd', ...plain(() => shape(SHAPES.spear).rotateY(Math.PI)) },
-  { name: 'bue', grip: AHEAD, ...plain(() => shape(SHAPES.bow).rotateY(Math.PI / 2)) },
-  { name: 'bazooka', ...plain(() => launcher().translate(0, 0.05, 0)) },
+  { name: 'spyd', ...smith(spearCraft, (g) => g.rotateY(Math.PI)) },
+  { name: 'bue', grip: AHEAD, build: ({ six }) => elvenShape().mesh(paint({ six })) },
+  { name: 'bazooka', ...smith(launcherCraft) },
   { name: 'kokosnøtt', ...plain(() => tinted(nut())) },
   { name: 'ananas', ...plain(() => shape(SHAPES.pine)) },
-  { name: 'kastespyd', ...plain(() => shape(SHAPES.spear)) },
+  { name: 'kastespyd', ...smith(spearCraft) },
   { name: 'steinting', ...plain(() => shape((pile, at) => pile.add(new THREE.IcosahedronGeometry(0.09, 1), at, [0.6, 0.58, 0.55]))) },
   { name: 'klubbe', grip: SHAFT, ...plain(() => shape(clubShape)) },
   { name: 'steinspyd', grip: SHAFT, ...plain(() => shape(spearShape)) },
@@ -59,13 +64,16 @@ const THINGS = [
   { name: 'nett', build: () => throwable('nett') },
   { name: 'monsterspyd', build: () => throwable('spyd') },
   { name: 'nøttesprøyte', grip: PISTOL, ...plain(() => shape(whole)) },
+  { name: 'kokosmine', ...plain(() => shape((p) => SHAPES.mine(p))) },
+  { name: 'stinkfrukt', ...plain(() => shape((p) => SHAPES.stinker(p))) },
+  { name: 'jernrør', grip: SHAFT, ...smith(pipeCraft) },
 ];
 const CODE = Object.fromEntries(THINGS.map(({ name }, i) => [name, i]));
-const THROWN = { nuts: 'kokosnøtt', pines: 'ananas', spears: 'kastespyd' };
+const THROWN = { nuts: 'kokosnøtt', pines: 'ananas', spears: 'kastespyd', mines: 'kokosmine', gas: 'stinkfrukt' };
 
 // Sverdet, med pynten fra butikken. Ditt eget har mange flere deler, men det er for tungt å tegne hos alle.
-function blade({ look, lit }) {
-  if (!LOOKS[look]) return lit(shape(SHAPES.sword).translate(0, 0.12, 0).scale(1, 1.2, 1));
+function blade({ look, six }) {
+  if (!LOOKS[look]) return new THREE.Mesh(crafted(swordCraft, { far: true }).geometry().scale(1.15, 1.25, 1.15).translate(0, 0.036, 0), paint({ six }));
   const { blade: edge, hilt } = swordLook(look, { uTime: { value: 1 }, uPower: { value: 1 }, uFlash: { value: 0 }, uColour: { value: new THREE.Color(0) } });
   return new THREE.Group().add(edge, hilt);
 }
@@ -86,6 +94,7 @@ export function* carried(game) {
   for (const b of [bow, chapter?.archery?.bow]) if (b?.owned) yield ['bue', b.root, 'L'];
   for (const b of [tube, arms?.rockets]) if (b?.owned) yield ['bazooka', b.root, 'R'];
   if (arms?.gat?.owned) yield ['nøttesprøyte', arms.gat.root, 'R'];
+  for (const b of [arms?.pipe, chapter?.pipe]) if (b?.owned) yield ['jernrør', b.root, 'R'];
   // Det som kastes. På skjerm ligger det klart foran deg.
   for (const t of [chapter?.throwing, smash?.throwing]) for (const [side, mesh] of Object.entries(t?.held ?? {})) if (mesh) yield [t.sound === 'kokos' ? 'kokosnøtt' : 'steinting', mesh, side];
   const { throws } = chapter ?? {};

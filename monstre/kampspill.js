@@ -57,7 +57,8 @@ const DISSOLVE = 1.5; // så lenge er et hode som løsner, på vei bort i lys
 const v = new THREE.Vector3();
 const toward = new THREE.Vector3();
 // Slag i løse lufta: så nær må fienden stå for at det teller, i meter, så mange på rad før du får et råd, og sekunder til det kan komme igjen.
-const MISSES = { near: 5, touch: 1.8, many: 3, again: 15 }; // touch: er noen så nær, er det ikke avstanden det er noe galt med
+const MISSES = { near: 5, touch: 2.1, many: 3, again: 15 }; // touch: er noen så nær, er det ikke avstanden det er noe galt med
+const BRUSH = 0.35;       // går bladet nærmere enn dette, i meter, var det ikke avstanden
 
 export class FightGame extends ScareGame {
   // --- Evnene ---
@@ -125,8 +126,8 @@ export class FightGame extends ScareGame {
     if (chapter?.box) return cast?.on ? [['F', mine()], ...second, ['B', 'Next weapon'], ['G', 'Toy box']] : [['F', 'Next weapon'], ['G', 'Toy box'], ...loads];
     if (chapter?.arms && !chapter.siege) return [['F', 'Next weapon'], ['G', 'Weapon before'], ...loads];
     if (chapter?.cards?.open) return [];
-    if (chapter?.archery) return [['G', chapter.archery.drawn ? 'Put bow away' : 'Bow'], ...(cast?.on ? [['B', mine()]] : []), ...second];
-    if (chapter?.hut && !chapter.busy && !chapter.tag?.near && !chapter.night?.near && !chapter.use?.near) return [['F', 'Build'], ...second];
+    if (chapter?.archery) return [...(chapter.keys ?? []), ['G', chapter.archery.drawn ? 'Put bow away' : 'Bow'], ...(cast?.on ? [['B', mine()]] : []), ...second];
+    if (chapter?.hut && chapter.builds !== false && !chapter.busy && !chapter.tag?.near && !chapter.night?.near && !chapter.use?.near) return [['F', 'Build'], ...second];
     if (chapter?.keys) return chapter.keys;
     if (chapter?.pressUse) return [...(chapter.roared === undefined ? [] : [['F', 'Roar']]), ...second];
     const many = [...skills.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1;
@@ -241,7 +242,7 @@ export class FightGame extends ScareGame {
     if (this.fizz && (!on || this.fizz.sound !== sound)) { this.fizz.loop.stop(); this.fizz = null; }
     if (sword.struck) {
       sword.struck = false;
-      if (on) this.hitVoice(sword.end)?.once('etreff', Math.min(1, 0.6 + 0.08 * sword.power + 0.2 * (sword.force - 1)), undefined, 1.08 - 0.05 * sword.power);
+      if (on) this.hitVoice(sword.end)?.once('sverdhugg', Math.min(1, 0.6 + 0.08 * sword.power + 0.2 * (sword.force - 1)), undefined, 1.08 - 0.05 * sword.power);
     }
     if (!on) return;
     this.fizz ??= { sound, loop: sound.hold('energi', sword.end.toArray(), { reach: 0.8 }), heat: 0 };
@@ -302,7 +303,7 @@ export class FightGame extends ScareGame {
       this.shudder(1, gold ? 160 : 110, 'R');
       const taught = this.taught ??= { ladd: 0, gyllent: 0 };
       if (strong && !this.thundered) this.say?.(this.inVR ? 'Point it at the sky!' : 'Keep holding!', 1.8);
-      else if (taught[what]++ < 3) this.say?.(gold ? (this.inVR ? 'Swing to throw!' : 'Let go to throw!') : (this.inVR ? 'Swing!' : 'Let go!'), 1.4);
+      else if (taught[what]++ < 3) this.say?.(gold ? (this.inVR ? 'Big swing!' : 'Let go!') : (this.inVR ? 'Swing!' : 'Let go!'), 1.4);
     }
     else if (what === 'ring') { this.swings = (this.swings ?? 0) + 1; this.spin(); }
     else if (what === 'lyn') { this.thundered = true; this.storm(); }
@@ -310,7 +311,7 @@ export class FightGame extends ScareGame {
       const way = v.copy(this.forward).setY(0).normalize().clone();
       if (this.inVR) way.lerp(this.eyeing(), 0.5).normalize(); else sword.slash();
       might.shoot(sword.end.clone().lerp(sword.from, 0.4), way, sword.end.clone().sub(sword.from));
-      this.flat('esving', 1, 0.8);
+      this.flat('sverdsus', 1, 0.8);
       this.flat('elyn', 0.25, 1.6);
       this.shudder(1, 180, 'R');
     }
@@ -661,19 +662,20 @@ export class FightGame extends ScareGame {
     // Veien fram til første vegg eller gulvet.
     let far = 0;
     const at = from.clone();
-    for (; far < 26; far += 0.25) {
+    const { steady, outlook = 26 } = this.quest?.chapter ?? {}; // på skytebanen er det lengre å se, og mer hjelp uten briller
+    for (; far < outlook; far += 0.25) {
       const [x, z] = [at.x, at.z];
       at.addScaledVector(way, 0.25);
       if (at.y < (this.bane.groundAt?.(at.x, at.z) ?? 0) || (at.y < HEIGHT && this.bane.wallsBetween(x, z, at.x, at.z))) break;
     }
     this.reaches = Math.min(14, Math.max(2.5, far));
-    let best = drawn ? BOW_AIM : AIM * (this.inVR ? 1 : 2.2); // med styreflate og stikke er det lettere å bomme litt
-    for (const { position, radius } of this.aims()) {
-      const to = v.copy(position).sub(from);
+    let best = drawn ? BOW_AIM : AIM * (this.inVR ? 1 : steady ?? 2.2); // med styreflate og stikke er det lettere å bomme litt
+    for (const { position, radius, lead } of this.aims()) {
+      const to = v.copy(lead ?? position).sub(from);
       const along = to.dot(way);
       if (along < 0.3 || along > far + radius) continue;
       const off = Math.max(0, Math.sqrt(Math.max(0, to.lengthSq() - along * along)) - radius) / along;
-      if (off < best) { best = off; this.prey = position.clone(); }
+      if (off < best) { best = off; this.prey = (lead ?? position).clone(); }
     }
     if (this.prey) {
       // Rett på kroppen treffer skuddet der du peker. Like ved siden av hjelper siktet deg det siste stykket.
@@ -688,7 +690,7 @@ export class FightGame extends ScareGame {
 
   // Alt det går an å sikte på: fiender, ålen og ting som kan ødelegges.
   aims() {
-    const list = this.targets.map(({ position, radius }) => ({ position, radius }));
+    const list = this.targets.map(({ position, radius, lead }) => ({ position, radius, lead })); // lead er dit den er på vei, om den glir
     const held = this.inVR ? null : this.quest?.chapter?.meal?.held;
     if (held?.caught && !held.over) list.push({ position: held.hold(new THREE.Vector3()), radius: 0.3 + 0.18 * held.m.kind.size });
     for (const m of this.monsters) {
@@ -1199,7 +1201,7 @@ export class FightGame extends ScareGame {
     sword.carry(delta, hand, (this.inVR && !hand) || this.laidDown ? null : this.camera, Math.sqrt(this.big));
     this.quest?.chapter?.armed?.(delta, hands, this.camera);
     this.hum(delta, sword);
-    this.marks.trail.update(delta, sword.root.visible && sword.swinging && !this.striding && !sword.dead, sword.root.visible ? sword.from : null, sword.end, sword.force);
+    this.marks.trail.update(delta, sword.root.visible && sword.swinging && !(sword.swing > 0 && sword.swing < 0.15) && !this.striding && !sword.dead, sword.root.visible ? sword.from : null, sword.end, sword.force);
     this.unleash(delta);
     if (!sword.owned || this.laidDown || this.dazed > 0) return;
     // Går du med armene, går sverdet fram og tilbake for hvert skritt. Det skal ikke høres som et slag.
@@ -1208,7 +1210,7 @@ export class FightGame extends ScareGame {
     const met = this.monsters.some((m) => m.root.visible && m.away <= 0 && m.sunk < 0.6 && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < 1.4 + 1.2 * m.kind.size);
     this.striding = this.planted > 0 && !(met && !this.arms.hands.R.touch);
     // Jo hardere du svinger, jo mer suser det.
-    if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('esving', 0.95 + 0.45 * (sword.force - 1), undefined, 1.12 - 0.12 * (sword.force - 1) - 0.04 * sword.power + 0.1 * Math.random());
+    if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('sverdsus', 0.95 + 0.45 * (sword.force - 1), undefined, 1.12 - 0.12 * (sword.force - 1) - 0.04 * sword.power + 0.1 * Math.random());
     if (sword.swinging && !this.whoosh && !this.striding) this.sidestep();
     this.scrape(delta);
     this.guard.update(delta, sword, this.forward);
@@ -1336,15 +1338,21 @@ export class FightGame extends ScareGame {
   // Bommet du på noe som sto like ved? Da høres et tynt sus etter slaget, og bommer du flere ganger på rad, får du et råd.
   missed(delta, sword) {
     this.toldFar = Math.max(0, (this.toldFar ?? 0) - delta);
-    if (sword.swinging) { this.swung ||= this.whoosh; this.connected ||= sword.hits.size > 0; return; }
+    // Et slag som var borti noen, er aldri for langt unna, heller ikke når det ble stoppet eller buen var for kort.
+    const met = sword.hits.size > 0 || Boolean(sword.strokes.short);
+    if (sword.swinging) {
+      this.swung ||= this.whoosh;
+      this.connected ||= met || this.monsters.some((m) => m.root.visible && m.away <= 0 && this.brushes(sword, m));
+      return;
+    }
     if (!this.swung) return;
-    const { connected } = this;
+    const connected = this.connected || met;
     this.swung = this.connected = false;
     if (connected) { this.misses = 0; return; }
     if (!this.arena || (!this.inVR && this.monsters.some((m) => m.attack && !m.attack.done && m.away <= 0))) return; // den som er i ferd med å slå, skal du vekk fra
-    const gaps = this.monsters.filter((m) => m.root.visible && m.away <= 0 && m.sunk < 0.5).map((m) => Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) - (this.inVR ? 0 : 0.8 * Math.max(0, (m.kind?.size ?? 1) - 1))); // en stor en er nærmere enn midten av den
+    const gaps = this.monsters.filter((m) => m.root.visible && m.away <= 0 && m.sunk < 0.5).map((m) => Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) - 0.8 * Math.max(0, (m.kind?.size ?? 1) - 1)); // en stor en er nærmere enn midten av den
     if (!gaps.length || Math.min(...gaps) > MISSES.near || Math.min(...gaps) < MISSES.touch) return;
-    this.flat('esving', 0.35, 1.5);
+    this.flat('sverdsus', 0.35, 1.5);
     this.misses = (this.misses ?? 0) + 1;
     if (this.misses < MISSES.many || this.toldFar > 0) return;
     this.misses = 0;
@@ -1355,6 +1363,15 @@ export class FightGame extends ScareGame {
       return m.root.visible && m.away <= 0 && far < 3.2 && (dx * this.forward.x + dz * this.forward.z) / (far * Math.hypot(this.forward.x, this.forward.z) || 1) < 0.75;
     })) { this.say?.('Turn to face it!', 2.2); return; }
     this.say?.('Too far!\nGet closer.', 2.5);
+  }
+
+  // Gikk bladet så tett forbi at det ikke var avstanden som manglet?
+  brushes(sword, m) {
+    const { x, z } = m.hunter;
+    const low = m.root.position.y;
+    const { size } = m.kind;
+    const at = sword.contact(x, z, low + 0.1, low + 1.6 * size, v);
+    return Math.hypot(at.x - x, at.y - THREE.MathUtils.clamp(at.y, low + 0.1, low + 1.6 * size), at.z - z) < 0.42 * size + BRUSH;
   }
 
   // --- Duellen: balanse, svake punkter og våpen. Tallene står i duell.js ---
@@ -1421,6 +1438,7 @@ export class FightGame extends ScareGame {
       return true;
     }
     if (!how) return false;
+    this.connected = true; // et slag som ble en parering, er ikke et bom
     const at = sword.from.clone().lerp(sword.end, 0.6);
     const clean = how === 'parert';
     this.spark(at, clean ? 34 : 16);
@@ -1715,7 +1733,7 @@ export class FightGame extends ScareGame {
     const armed = this.sword.owned || this.blaster.owned;
     // De som tåler mer enn ett slag, dekker seg, og viser hvor de er åpne.
     const fencing = this.sword.owned && this.sword.root.visible && !this.sword.dead && !this.scare && !this.trip;
-    this.finesse.update(delta, this.monsters, this.head, (m) => fencing && ('open' in m ? m.open : m.kind.health > 1 && !m.twin && !m.prey && m.root.visible && m.sunk === 0 && m.away <= 0 && m.tip === null && !(m.opened > 0) && !(m.roar > 0) && !(m.armour > 0) && !m.blocks(this.head.x, this.head.z)));
+    this.finesse.update(delta, this.monsters, this.head, (m) => fencing && ('open' in m ? m.open : m.kind.health > 1 && (m.kind.title || (!m.twin && !m.prey)) && m.root.visible && m.sunk === 0 && m.away <= 0 && m.tip === null && !(m.opened > 0) && !(m.roar > 0) && !(m.armour > 0) && !m.blocks(this.head.x, this.head.z)));
     const lit = (stab) => this.finesse.shown.some(({ rift }) => rift.open && rift.much > 0.7 && Boolean(rift.stab) === stab);
     if (lit(true)) this.advise('stikk', this.inVR ? 'Stab\nthe ring!' : 'Aim at the ring\nand hit!', 3);
     if (lit(false)) this.advise('strek', this.inVR ? 'Cut along\nthe light!' : 'Aim at the light\nand hit!', 3);

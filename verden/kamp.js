@@ -102,8 +102,8 @@ export class Fight {
     arena?.illusion.mend();
     quest.game.world.setAlarm(false);
     if (arena && !this.headsman && !wave) quest.game.recruit?.('boddel').then((learn) => { if (!this.gone) learn(); }).catch((error) => { console.error(error); });
-    // Romvesenet er med i den siste kampen. Kroppen hentes nå, og bygges i den første pausen, så det ikke rykker mens du slåss.
-    if (arena) quest.game.recruit?.('romvesen').then((learn) => { this.learn = learn; }).catch((error) => { console.error(error); });
+    // Mesteren er med i den siste kampen. Kroppen hentes nå, og bygges i den første pausen, så det ikke rykker mens du slåss.
+    if (arena) quest.game.recruit?.('mester').then((learn) => { this.learn = learn; }).catch((error) => { console.error(error); });
   }
 
   async whistle({ x, z }) {
@@ -120,6 +120,7 @@ export class Fight {
 
   // Det du skal bort til nå, når det ikke er kamp. Mango flyr dit.
   get wanted() {
+    if (this.headsman?.part === 'løper') return [new THREE.Vector3(this.headsman.at.x, 1.4, this.headsman.at.z)];
     if (this.state === 'del') return this.part.taken ? [] : [this.part.home];
     const at = this.state === 'valg' || (this.chained && !this.quest.game.foes) ? this.offering?.grip : null;
     return at ? [at] : [];
@@ -161,7 +162,7 @@ export class Fight {
   get lines() {
     const boss = WAVES[this.wave - 1]?.boss;
     return {
-      sverd: this.headsman ? ['Save', 'Pip'] : ['Pull out', 'the sword'], pause: ['Get', 'ready'], valg: ['Break', 'the chains'], slag: this.hack ? ['Protect', 'Pip'] : [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.offering?.phase === 'fester' ? `${3 - this.chains} chain${this.chains < 2 ? 's' : ''}` : `${this.quest.game.foes} left`],
+      sverd: this.headsman ? this.headsman.helped ? ['Take', 'his sword'] : this.headsman.part === 'løper' ? ['Help', 'Bo'] : ['Save', 'Pip'] : ['Pull out', 'the sword'], pause: ['Get', 'ready'], valg: ['Break', 'the chains'], slag: this.hack ? ['Protect', 'Pip'] : [boss ? 'Beat the boss' : `Wave ${this.number} of ${MANY}`, this.offering?.phase === 'fester' ? `${3 - this.chains} chain${this.chains < 2 ? 's' : ''}` : `${this.quest.game.foes} left`],
       del: boss ? ['Take', 'the blaster'] : ['Take', 'the part'], ferdig: ['All of', 'you!'],
     }[this.state];
   }

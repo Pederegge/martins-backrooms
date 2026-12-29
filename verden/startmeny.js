@@ -44,11 +44,11 @@ export class StartMenu extends MenuBoard {
     if (saved && Object.hasOwn(PLACES, saved.map)) list.push({ name: 'CONTINUE', about: PLACES[saved.map], run: () => this.pick('continue', saved) });
     if (other && Object.hasOwn(PLACES, other.map)) list.push({ name: 'CONTINUE OLD GAME', about: PLACES[other.map], run: () => this.pick('other', other) });
     const friends = this.party ? { name: 'PLAY WITH FRIENDS', about: this.party.about, page: 'friends' } : null;
-    if (!played) return [friends ?? { name: 'PLAY IN THE JUNGLE', about: 'Climb, build and play', run: () => this.jungle() }, { name: 'START THE STORY', about: 'Your friends need you', page: 'fresh' }, ...this.extras()];
+    if (!played) return [friends ?? { name: 'PLAY IN THE JUNGLE', about: 'Climb, explore and play', run: () => this.jungle() }, { name: 'START THE STORY', about: 'Your friends need you', page: 'fresh' }, ...this.extras()];
     list.push({ name: isFresh() ? 'START THE STORY' : 'START NEW GAME', about: saved ? 'Your old game is kept' : 'From the very beginning', page: 'fresh' });
     if (friends) list.push(friends);
     list.push({ name: 'GO TO LOBBY', about: 'Games, hats and friends', run: () => this.pick('lobby') });
-    list.push({ name: 'GO TO JUNGLE', about: 'Climb, build and play', run: () => this.jungle() });
+    list.push({ name: 'GO TO JUNGLE', about: 'Climb, explore and play', run: () => this.jungle() });
     return [...list, ...this.extras()];
   }
 

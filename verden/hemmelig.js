@@ -172,36 +172,6 @@ export async function finish(bane, renderer, group, { mood, fog, sky = true, upd
   return world;
 }
 
-// Et skilt på en stolpe eller en vegg. lines er teksten, og board fargene på brettet og skriften.
-export function sign(lines, { wide = 1.3, high = 0.7, board = '#7a5230', ink = '#f3e4bd', font = '900 {}px ui-rounded, system-ui, sans-serif', bright = 0.75, tilt = 0 } = {}) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: Math.round((512 * high) / wide) });
-  const pen = canvas.getContext('2d');
-  pen.fillStyle = board;
-  pen.fillRect(0, 0, 512, canvas.height);
-  for (let i = 0; i < 60; i++) { pen.fillStyle = `rgba(${i % 2 ? '0,0,0' : '255,235,200'},.05)`; pen.fillRect(0, (i * 53) % canvas.height, 512, 2 + (i % 5)); }
-  pen.strokeStyle = 'rgba(0, 0, 0, .45)';
-  pen.lineWidth = 14;
-  pen.strokeRect(7, 7, 498, canvas.height - 14);
-  pen.fillStyle = ink;
-  pen.textAlign = 'center';
-  pen.textBaseline = 'middle';
-  const size = Math.min(110, (canvas.height - 50) / lines.length / 1.05);
-  lines.forEach((line, i) => {
-    pen.font = font.replace('{}', size);
-    pen.fillText(line, 256, canvas.height / 2 + (i - (lines.length - 1) / 2) * size * 1.08, 450);
-  });
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  // Sidene og baksiden henter fargen fra kanten av bildet, så hele skiltet tegnes i ett.
-  const box = new THREE.BoxGeometry(wide, high, 0.06);
-  for (let i = 0; i < 24; i++) if (i < 16 || i > 19) box.attributes.uv.setXY(i, 0.5, 0.01);
-  const mesh = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ map, color: new THREE.Color(bright, bright, bright) }));
-  mesh.rotation.z = tilt;
-  mesh.board = { wide, high };
-  return mesh;
-}
-
 // --- Det som skjer der ---
 
 export class Secret {

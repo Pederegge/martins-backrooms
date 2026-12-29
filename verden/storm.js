@@ -1,8 +1,10 @@
 // Turen fra stranden til øya: først starter du motoren, og så styrer du gjennom stormen mens blekkspruten er etter deg.
 // Et væpnet skip kjemper mot den før deg og går ned. Bazookaen flyter opp derfra. Du kommer ikke til land før du har senket blekkspruten med den.
 // Det er alltid bare én ting å gjøre: dra i snora, styr unna vrakene, ta bazookaen, skyt.
-// Når du har bazookaen, er det ikke flere vrak, og båten styrer selv. Den tåler alt bortsett fra i det den angriper:
-// armen som lyser, ryker når du treffer den, og når den ikke har flere, er det munnen mens den står åpen. Ellers preller rakettene av. Treffer du i tide, blir det ikke noe av slaget.
+// Når du har bazookaen, er det ikke flere vrak i veien, men du styrer fortsatt selv. Den tåler alt bortsett fra i det den angriper:
+// armen som lyser, ryker når du treffer den, og når den ikke har flere, er det munnen mens den står åpen. Ellers preller rakettene av.
+// Hvert angrep kan stoppes med et treff i tide, eller du kan kjøre unna: skummet i vannet viser hvor det kommer.
+// Den slår ovenfra, feier inn fra siden, kaster vrak og spytter syre, og aldri det samme to ganger på rad.
 // Hodet ditt holdes i vater hele veien, og bølgene er lave rett ved båten. Det er for at man ikke skal bli sjøsyk i brillene.
 import * as THREE from 'three';
 import * as look from './flater.js';
@@ -35,15 +37,20 @@ const CALM = 240;                  // så mange meter bruker uværet på å komm
 // Kampen: arms er hvor mange armer den må ha igjen for å være i denne delen. windup er hvor lenge den varsler før den slår, og wait er sekunder mellom slagene.
 // Den siste delen er bare hodet, som spytter.
 const PARTS = [
-  { arms: 5, windup: 7, wait: 3.2 },
-  { arms: 1, windup: 6, wait: 2.6 },
-  { arms: 0, windup: 5.5, wait: 2.4 },
+  { arms: 5, windup: 4.8, wait: 3.2, kinds: ['slag', 'feie', 'kast', 'syre'] },
+  { arms: 1, windup: 4.1, wait: 2.6, kinds: ['slag', 'feie', 'kast', 'syre'] },
+  { arms: 0, windup: 3.6, wait: 2.4, kinds: ['syre', 'vifte'] },
 ];
 const WHOLE = ARMS + HEAD;         // så mange treff tåler den i alt
-const OPEN = 0.9;                  // så lenge har den varslet før den kan skades
+const LOCK = 1.15;                 // så lenge før slaget har den bestemt seg for hvor det skal treffe. Etter det kan du kjøre unna
+const WIDE = { slag: 2.8, feie: 2.4, kast: 3.3, syre: 2.4 }; // så nær må du være for å bli truffet, i meter til siden
+const FLIGHT = { kast: 1.45, syre: 1.6 }; // så lenge er vraket og syren i lufta
+const SPITS = 0.75;                // sekunder mellom klumpene når den spytter flere etter hverandre
+const OPEN = 0.7;                  // så lenge har den varslet før den kan skades
 const DIVE = 4.6;                  // så lenge er den under når den dykker for å komme opp på den andre siden. Det første sekundet krøller den seg
 const BIG = 5.4;                   // så mange ganger større er den ute på havet enn i arenaen. Den er godt over hundre meter høy
-const ROCKET = { fast: 60, left: 4 }; // rakettene flyr fortere og lenger her enn ellers, så de når fram
+const CLEAR = [0.5, 1];          // så mye av tåka gjelder den, og så mye lyser den selv. Ellers går den i ett med skyene
+const ROCKET = { fast: 90, left: 3 }; // rakettene flyr fortere og lenger her enn ellers, så de når fram
 const AWAY = 128;                   // så langt foran båten er den
 const FACE = 2.6 * BIG;                  // så stort mål er hodet, i meter
 // Tsunamien: hvor høy den er (tjue etasjer), hvor langt unna foten kommer til syne, og hvor lenge etter at blekkspruten er død.
@@ -81,6 +88,7 @@ const LINE = [0.14, 0.08];          // så langt må snora ut før det teller so
 function giant(kraken, big) {
   const { root } = kraken;
   root.scale.setScalar(big);
+  kraken.stand(...CLEAR);
   const [at, look, fling] = [0, 0, 0].map(() => new THREE.Vector3());
   const arms = Array.from({ length: ARMS }, () => ({ tip: new THREE.Vector3() }));
   return {
@@ -102,9 +110,9 @@ function giant(kraken, big) {
 }
 
 // Ringen i vannet rundt det du skal hente. Den ligger oppå bølgene og følger dem.
-function marker(colour) {
+function marker(colour, rim = colour) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 14, 30).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: { ...air, ...FOAM, uWild: wild, uBoat: boat, uHull: hull, uMuch: { value: 0 }, uTint: { value: new THREE.Vector3(...colour) } },
+    uniforms: { ...air, ...FOAM, uWild: wild, uBoat: boat, uHull: hull, uMuch: { value: 0 }, uTint: { value: new THREE.Vector3(...colour) }, uRim: { value: new THREE.Vector3(...rim) } },
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6,
     vertexShader: `uniform float uTime, uWild; uniform vec4 uBoat; varying vec2 vAt; varying vec3 vP;
       ${SWELL}
@@ -115,7 +123,7 @@ function marker(colour) {
         vP = vec3(p.x, ${(LEVEL + 0.07).toFixed(2)}, p.y) + swellAt(p, uTime, calmAt(p, uBoat), distance(p, uBoat.xy), uWild).move;
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
       }`,
-    fragmentShader: `uniform float uMuch, uTime, uDim; uniform vec3 uTint; uniform sampler2D uFoam; varying vec2 vAt; varying vec3 vP;
+    fragmentShader: `uniform float uMuch, uTime, uDim; uniform vec3 uTint, uRim; uniform sampler2D uFoam; varying vec2 vAt; varying vec3 vP;
       ${HOLE}
       void main() {
         if (inBoat(vP)) discard;
@@ -124,7 +132,7 @@ function marker(colour) {
         float e = length(vAt) + 0.22 * (froth - 0.45);
         float edge = smoothstep(0.6, 0.85, e);
         float a = smoothstep(1.0, 0.88, e) * (0.22 + 0.5 * smoothstep(0.35, 0.7, froth) + edge * (0.45 + 0.4 * froth)) * uMuch;
-        gl_FragColor = vec4(uTint * (0.75 + 0.8 * froth) * uDim, min(a, 1.0) * 0.85);
+        gl_FragColor = vec4(mix(uTint, uRim, edge) * (0.75 + 0.8 * froth) * uDim, min(a, 1.0) * 0.85);
         #include <colorspace_fragment>
       }`,
   }));
@@ -315,7 +323,12 @@ export class Ride {
     }));
     this.glow.renderOrder = 4;
     this.group.add(this.glow);
-    this.gun = new Bazooka(game, this.group, this.world.mats, { targets: () => (this.dead || !this.kraken.root.visible || this.attack.up < 0.5 ? [] : [...this.sores.filter((_, i) => this.limbs[i]), this.target]), puffs: this.spray, ground: () => LEVEL, load: ROCKETS, most: ROCKETS, onEmpty: () => game.say('More rockets\nare coming!', 2), onMiss: () => { this.dry++; } });
+    // Skummet som viser hvor det slår ned, og vraket den kaster.
+    this.danger = [];
+    this.rings = [0, 1, 2].map(() => marker([0.72, 0.80, 0.78], [0.6, 0.2, 0.11]));
+    this.group.add(...this.rings);
+    this.rubble = { position: new THREE.Vector3(), radius: 4.5, hit: (at) => this.shatter(at) };
+    this.gun = new Bazooka(game, this.group, { targets: () => (this.dead || !this.kraken.root.visible || this.attack.up < 0.5 ? [] : [...this.sores.filter((_, i) => this.limbs[i]), this.target, ...(this.attack.thrown ? [this.rubble] : [])]), puffs: this.spray, ground: () => LEVEL, load: ROCKETS, most: ROCKETS, onEmpty: () => game.say('More rockets\nare coming!', 2), onMiss: () => { this.dry++; } });
     this.gun.root.visible = false;
     this.supplies();
     this.warship = new Warship(this);
@@ -377,7 +390,7 @@ export class Ride {
     this.crateAt = null;
   }
 
-  // Har du få raketter igjen, driver det en kasse foran deg, og båten kjører på den av seg selv.
+  // Har du få raketter igjen, driver det en kasse mot deg. Den når alltid fram, uansett hvor du styrer.
   resupply(delta) {
     const { game, gun, crate } = this;
     if (!this.crateAt) {
@@ -387,7 +400,8 @@ export class Ride {
       return;
     }
     const at = this.crateAt;
-    at.x += clamp(this.x - at.x, -1, 1) * 2.5 * delta;
+    const off = this.x - at.x;
+    at.x += Math.sign(off) * Math.min(Math.abs(off), Math.max(2.5, Math.abs(off) * this.speed / Math.max(at.z - this.z > 0 ? 1 : this.z - at.z, 1)) * delta);
     crate.visible = true;
     crate.position.set(at.x, heightAt(at.x, at.z) * 0.8 - 0.05, at.z);
     crate.rotation.set(0.09 * Math.sin(this.time * 1.5), 0.3, 0.1 * Math.sin(this.time * 1.9));
@@ -444,10 +458,10 @@ export class Ride {
   }
 
   // Armen den er i ferd med å slå med, eller -1. Bare den kan ryke.
-  get aimed() { const { attack: a } = this; return a.kind === 'slag' && !a.done && a.time > OPEN ? a.users[0] : -1; }
+  get aimed() { const { attack: a } = this; return a.users?.length && a.kind && !a.done && !a.thrown && a.time > OPEN ? a.users[0] : -1; }
 
   // Står munnen åpen? Bare da kan hodet skades.
-  get gaping() { const { attack: a } = this; return a.kind === 'syre' && !a.done && a.time > OPEN; }
+  get gaping() { const { attack: a } = this; return (a.kind === 'syre' || a.kind === 'vifte') && !a.done && a.time > OPEN; }
 
   // Raketten prellet av. Den brøler bare, og Mango forteller hva som virker.
   shrug(at) {
@@ -459,9 +473,30 @@ export class Ride {
     game.say(this.left ? 'Too tough! Wait for\nthe glowing arm!' : 'Wait until it\nopens its mouth!', 3);
   }
 
+  // Vraket den kastet, ble skutt i stykker i lufta.
+  shatter(at) {
+    if (!this.attack.thrown) return;
+    for (let n = 0; n < 12; n++) this.spray.puff(at.x, at.y, at.z, 2.2, 1.2, (Math.random() - 0.5) * 12, 6 * Math.random() - 2, (Math.random() - 0.5) * 12);
+    this.sound.from('skrogslag', at.toArray(), { level: 2.4, rate: 0.8, reach: 20 });
+    this.game.shudder(0.8, 220);
+    this.game.say('Great shot!', 1.6);
+    this.dry = 0;
+    this.rest(this.attack);
+  }
+
   wound(at) {
     const { game, attack: a } = this;
     if (this.dead) return;
+    if (this.left && this.gaping) {
+      // Hodet tåler det så lenge den har armer, men den svelger syren.
+      this.roar = 1.4;
+      this.hurt = 0.6;
+      this.dry = 0;
+      this.sound.from('blekkbrol', at.toArray(), { level: 2.8, rate: 1.15, reach: 26 });
+      game.say('You stopped it!', 1.8);
+      this.rest(a, 0.4);
+      return;
+    }
     if (this.left || !this.gaping) { this.shrug(at); return; }
     this.skull--;
     this.hurt = 1;
@@ -682,9 +717,9 @@ export class Ride {
 
   // --- Fart ---
 
-  // Har du bazookaen, styrer båten selv, så du kan bruke begge hendene til den. Den går i rolige buer, og bortom kassene.
+  // Når den er død, styrer båten selv i rolige buer, så du kan se på det som skjer.
   drive(delta) {
-    const goal = this.crateAt ? this.crateAt.x - this.home.x : 5 * Math.sin(this.time * 0.22);
+    const goal = 5 * Math.sin(this.time * 0.22);
     this.turn += (0.6 * clamp((goal - this.side) / 4, -1, 1) - this.turn) * Math.min(1, delta * 2);
     this.boat.wheel.rotation.z = -this.turn * 0.9;
   }
@@ -694,6 +729,7 @@ export class Ride {
     let want = 0;
     if (game.inVR) {
       for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'left' && Math.abs(s.gamepad?.axes[2] ?? 0) > 0.15) want = s.gamepad.axes[2];
+      // Med bazookaen er det bare spaken, for da trenger du hendene.
       // Hendene på rattet: vinkelen de har dreid siden de tok tak. De må klemme, ellers dro en hånd som bare hvilte inntil rattet, båten til siden.
       const centre = this.boat.tilt.getWorldPosition(new THREE.Vector3());
       let sum = 0;
@@ -702,7 +738,7 @@ export class Ride {
       for (const [side, h] of Object.entries(game.hands())) {
         const p = h.position.clone().addScaledVector(h.direction, 0.05).sub(centre);
         const angle = Math.atan2(p.x, p.y * 0.8 - p.z * 0.6);
-        if (!game.gripping[side] && !game.pulled[side] || p.length() > (this.hold[side] ? 0.6 : 0.42)) { this.hold[side] = null; continue; }
+        if (this.gun.owned || !game.gripping[side] && !game.pulled[side] || p.length() > (this.hold[side] ? 0.6 : 0.42)) { this.hold[side] = null; continue; }
         const last = this.hold[side];
         if (last) { sum += Math.atan2(Math.sin(angle - last.angle), Math.cos(angle - last.angle)); n++; } else game.shudder(0.3, 30);
         this.hold[side] = { angle };
@@ -720,7 +756,7 @@ export class Ride {
     const { game } = this;
     if (this.dead?.time > WAVE.after) this.tsunami(delta);
     if (this.wave) this.turn *= Math.exp(-delta * 2);
-    else if (this.gun.owned || this.dead) this.drive(delta);
+    else if (this.dead) this.drive(delta);
     else this.steer(delta);
     const { gas } = this.boat.parts;
     gas.root.rotation.x += (-0.65 - gas.root.rotation.x) * Math.min(1, delta * 4);
@@ -906,7 +942,7 @@ export class Ride {
 
     a.wait -= delta * (game.quest.left ? 1 : 1.3) * (1 - 0.45 * this.ease); // er tiden ute, slår den litt oftere
     if (!this.gun.owned || !this.gun.load) a.wait = Math.max(a.wait, 1.5); // den venter til du har noe å skyte med
-    if (!a.kind && a.wait < 0 && a.up > 0.9 && !end) this.begin(a, this.left ? 'slag' : 'syre');
+    if (!a.kind && a.wait < 0 && a.up > 0.9 && !end) this.begin(a, this.pick(a));
     this.pose(delta, body);
     if (a.kind) this.strike(delta, a);
     this.acid.update(delta, game.head);
@@ -918,7 +954,7 @@ export class Ride {
     this.sores.forEach((s, i) => { kraken.spot(i, SORE, s.position); s.closed = i !== aimed; });
     this.raw = (this.raw ?? 1) + ((end ? 0 : 1) - (this.raw ?? 1)) * Math.min(1, delta * 5);
     // Armen som er på vei, lyser sterkest, med et rødt skinn rundt det såre stedet. Er armene borte, er det svelget som lyser.
-    const [aim] = a.kind === 'slag' && !a.done ? a.users : [];
+    const [aim] = a.kind && !a.done && !a.thrown ? a.users : [];
     kraken.sore(this.raw, (i) => (i === aim ? 1.6 : 0.3));
     const lit = !end && (aim !== undefined || this.gaping);
     this.mouth = (this.mouth ?? 0) + ((lit ? 1 : 0) - (this.mouth ?? 0)) * Math.min(1, delta * (lit ? 3 : 8));
@@ -945,17 +981,32 @@ export class Ride {
     game.say('Its fall raised the sea!', 3);
   }
 
-  // Et nytt angrep: armen som er nærmest deg, eller syre fra munnen når den ikke har flere.
+  // Angrepene trekkes fra en pose, så alle kommer, og aldri det samme to ganger på rad. Det første er alltid slaget ovenfra.
+  pick(a) {
+    const { kinds } = PARTS[this.part];
+    if (!a.count) return kinds[0];
+    a.bag = (a.bag ?? []).filter((k) => kinds.includes(k));
+    if (!a.bag.length) a.bag = [...kinds].sort(() => Math.random() - 0.5);
+    const at = Math.max(0, a.bag.findIndex((k) => k !== a.last));
+    return a.bag.splice(at, 1)[0];
+  }
+
+  // Et nytt angrep. from er siden det kommer fra. Ligger du langt ute, kommer det derfra, så det alltid er plass å kjøre unna.
   begin(a, kind) {
     const { game } = this;
     a.count++;
-    a.kind = kind;
-    a.time = 0;
-    a.done = false;
+    Object.assign(a, { kind, last: kind, time: 0, done: false, thrown: false, x: this.side });
     a.windup = PARTS[this.part].windup * rules().warning;
-    a.users = kind === 'slag' ? this.arms.map((_, i) => i).filter((i) => this.limbs[i]).sort((i, j) => Math.abs(this.arms[i].tip.x - this.x) - Math.abs(this.arms[j].tip.x - this.x)).slice(0, 1) : [];
-    this.sound.from(kind === 'slag' ? 'titanloft' : 'syre', [this.x + a.side * 8, 8, this.z - 8], { level: 1.8, reach: 9 });
-    if (a.count === 1) game.say('Shoot it before\nit hits you!', 3);
+    a.lock = LOCK * rules().warning;
+    a.from = Math.abs(this.side) > 5 ? Math.sign(this.side) : Math.random() < 0.5 ? -1 : 1;
+    a.spits = kind === 'syre' ? (rules().tough < 1 ? 2 : 3) : 1;
+    a.marks = [];
+    const spits = kind === 'syre' || kind === 'vifte';
+    const live = this.arms.map((_, i) => i).filter((i) => this.limbs[i]);
+    const aim = kind === 'feie' ? (i) => -a.from * this.arms[i].tip.x : (i) => Math.abs(this.arms[i].tip.x - this.x);
+    a.users = spits ? [] : live.sort((i, j) => aim(i) - aim(j)).slice(0, 1);
+    this.sound.from(spits ? 'syre' : 'titanloft', [this.x + a.from * 8, 8, this.z - 8], { level: 1.8, reach: 9 });
+    if (a.count === 1) game.say(game.inVR ? 'Shoot that arm, or dodge\nwith the left stick!' : 'Shoot that arm, or\ndodge with A and D!', 4);
   }
 
   // Der armene er når de ikke gjør noe: noen slår i vannet, og noen veiver i lufta.
@@ -1009,61 +1060,187 @@ export class Ride {
     });
   }
 
+  // Skummet ligger der det kommer til å slå ned. Du blir bare truffet hvis båten er inni det.
+  warn(marks) {
+    this.danger = marks;
+    this.rings.forEach((ring, i) => {
+      const m = marks[i];
+      ring.visible = Boolean(m) && m.much > 0.02;
+      if (!ring.visible) return;
+      ring.position.set(this.home.x + m.x, LEVEL + 0.2, this.z + (m.back ?? -2));
+      ring.scale.set(m.w * 2.3, 1, m.long);
+      ring.material.uniforms.uMuch.value = m.much;
+    });
+  }
+
+  strikes({ x, w }) { return Math.abs(this.side - x) < w; }
+
   strike(delta, a) {
     a.time += delta * (1 - 0.25 * this.ease);
-    const t = a.time;
-    const warn = a.windup;
-    if (t < warn) a.x = this.side; // den følger deg helt til den slår
+    if (a.kind === 'slag') this.slam(delta, a);
+    else if (a.kind === 'feie') this.sweep(delta, a);
+    else if (a.kind === 'kast') this.hurl(delta, a);
+    else this.spit(a);
+  }
+
+  // Slaget ovenfra. Det følger deg til LOCK sekunder før det faller.
+  slam(delta, a) {
+    const { time: t, windup: warn } = a;
+    if (t < warn - a.lock) a.x = this.side;
     const x = this.home.x + a.x;
-    if (a.kind === 'slag') {
-      const [hit, end] = [warn + 0.25, warn + 1.2];
-      const arm = this.arms[a.users[0]];
-      // Armen løftes tungt og henger over deg mens den svaier. Så legger den seg bakover. Så kommer slaget innenfra og ut, og tuppen smeller ned sist.
-      const lift = smooth(t, 0, 1.3);
-      const back = smooth(t, warn - 0.9, warn);
-      const low = b.set(x, this.y + 0.7, this.z - 1);
-      if (t < warn) {
-        glide(arm.tip, arm.speed, c.set(x + 2.5 * Math.sin(t * 1.3) * (1 - back), 16 + 3 * back + 1.2 * Math.sin(t * 1.9), this.z - 13 - 3 * back), t < 1.5 ? 2.6 : 3.4, delta);
-        a.from = arm.tip.clone().sub(low);
-      } else if (t < end - 0.55) {
-        const fall = clamp((t - warn) / (hit - warn), 0, 1) ** 1.8;
-        const over = c.set(0, 15, -3); // buen går fram over båten før den kommer ned
-        arm.tip.copy(low).addScaledVector(a.from, (1 - fall) ** 2).addScaledVector(over, 2 * fall * (1 - fall));
-        if (t > hit) arm.tip.y += 0.5 * Math.sin((t - hit) * 16) * Math.exp(-7 * (t - hit)); // den spretter så vidt på vannet
-        arm.speed.set(0, 0, 0);
-      } else glide(arm.tip, arm.speed, c.set(x + a.side * 3, LEVEL - 2, this.z - 15), 2.6, delta); // og sklir ned i sjøen igjen
-      arm.power = t < warn ? lift : Math.max(0, 1 - (t - warn + 0.12) / 0.26);
-      arm.whip = t < warn - 0.1 ? 0 : 1 - smooth(t, hit + 0.2, hit + 0.6);
-      arm.curl = t < warn - 0.05 ? 2.6 * lift : t < hit ? -0.3 : 0;
-      if (t >= hit && !a.done) {
-        a.done = true;
-        this.sound.from('armslag', [x, 0, this.z - 4], { level: 2.6, reach: 7 });
-        this.game.shudder(0.7, 200);
-        for (let i = 0; i < 16; i++) this.spray.puff(x + (Math.random() - 0.5) * 2, 0.3, this.z + 3 - i * 1.5, 2.8, 1.3, (Math.random() - 0.5) * 7, 5 + 3 * Math.random(), -this.speed * 0.5);
-        this.damage('skrogslag');
-      }
-      if (t > end) this.rest(a);
-      return;
-    }
-    // Svelget åpner seg mer og mer, og så kommer syren.
-    const hit = warn + 1.5;
-    a.gape = smooth(t, 0.3, warn) * (1 - smooth(t, warn + 0.2, warn + 0.8));
-    if (t > warn && !a.spat) { a.spat = true; this.sound.from('syre', this.target.position.toArray(), { level: 2.4, reach: 24 }); }
-    if (t > warn && t < hit) this.acid.fly(0, this.target.position, b.set(x, this.y + 0.7, this.z - 1), (t - warn) / (hit - warn));
-    else if (t >= hit) this.acid.burst(0);
+    const [hit, end] = [warn + 0.25, warn + 1.2];
+    const arm = this.arms[a.users[0]];
+    const zone = { x: a.x, w: WIDE.slag, long: 17, back: -5, much: a.done ? 0 : 0.4 * smooth(t, warn - a.lock - 0.9, warn - a.lock) + 0.6 * smooth(t, warn - a.lock, warn - a.lock + 0.2) };
+    this.warn([zone]);
+    // Armen løftes tungt og henger over deg mens den svaier. Så legger den seg bakover. Så kommer slaget innenfra og ut, og tuppen smeller ned sist.
+    const lift = smooth(t, 0, 1.3);
+    const back = smooth(t, warn - 0.9, warn);
+    const low = b.set(x, this.y + 0.7, this.z - 1);
+    if (t < warn) {
+      glide(arm.tip, arm.speed, c.set(x + 2.5 * Math.sin(t * 1.3) * (1 - back), 16 + 3 * back + 1.2 * Math.sin(t * 1.9), this.z - 13 - 3 * back), t < 1.5 ? 3.2 : 4, delta);
+      a.start = arm.tip.clone().sub(low);
+    } else if (t < end - 0.55) {
+      const fall = clamp((t - warn) / (hit - warn), 0, 1) ** 1.8;
+      const over = c.set(0, 15, -3); // buen går fram over båten før den kommer ned
+      arm.tip.copy(low).addScaledVector(a.start, (1 - fall) ** 2).addScaledVector(over, 2 * fall * (1 - fall));
+      if (t > hit) arm.tip.y += 0.5 * Math.sin((t - hit) * 16) * Math.exp(-7 * (t - hit)); // den spretter så vidt på vannet
+      arm.speed.set(0, 0, 0);
+    } else glide(arm.tip, arm.speed, c.set(x + a.side * 3, LEVEL - 2, this.z - 15), 2.6, delta); // og sklir ned i sjøen igjen
+    arm.power = t < warn ? lift : Math.max(0, 1 - (t - warn + 0.12) / 0.26);
+    arm.whip = t < warn - 0.1 ? 0 : 1 - smooth(t, hit + 0.2, hit + 0.6);
+    arm.curl = t < warn - 0.05 ? 2.6 * lift : t < hit ? -0.3 : 0;
     if (t >= hit && !a.done) {
       a.done = true;
+      this.sound.from('armslag', [x, 0, this.z - 4], { level: 2.6, reach: 7 });
+      this.game.shudder(0.7, 200);
+      for (let i = 0; i < 16; i++) this.spray.puff(x + (Math.random() - 0.5) * 2, 0.3, this.z + 3 - i * 1.5, 2.8, 1.3, (Math.random() - 0.5) * 7, 5 + 3 * Math.random(), -this.speed * 0.5);
+      if (this.strikes(zone)) this.damage('skrogslag');
+    }
+    if (t > end) this.rest(a);
+  }
+
+  // Armen feier lavt inn fra den ene siden og stopper midtveis. Kjør bort fra den.
+  sweep(delta, a) {
+    const { time: t, windup: warn, from: s } = a;
+    if (t < warn - a.lock) a.x = this.side;
+    const arm = this.arms[a.users[0]];
+    const stop = a.x - s * WIDE.feie; // så langt når den
+    const end = warn + 0.75;
+    const wide = 9;
+    this.warn([{ x: stop + s * wide, w: wide, long: 8, back: -3, much: a.done ? 0 : 0.4 * smooth(t, warn - a.lock - 0.9, warn - a.lock) + 0.6 * smooth(t, warn - a.lock, warn - a.lock + 0.2) }]);
+    const back = smooth(t, warn - 0.8, warn);
+    if (t < warn) {
+      glide(arm.tip, arm.speed, c.set(this.home.x + a.x + s * (15 + 8 * back), this.y + 9 * (1 - back) + 2.2 + Math.sin(t * 2), this.z - 22 + 12 * back), 3.6, delta);
+      a.start = arm.tip.x - this.home.x;
+    } else if (t < end) {
+      const k = ((t - warn) / (end - warn)) ** 1.5;
+      const x = mix(a.start, stop, k);
+      const was = arm.tip.x;
+      arm.tip.set(this.home.x + x, mix(arm.tip.y, this.y + 1, Math.min(1, delta * 10)), mix(arm.tip.z, this.z - 2.8, Math.min(1, delta * 7)));
+      arm.speed.set((arm.tip.x - was) / Math.max(delta, 0.001) * 0.3, 0, 0);
+      if (Math.random() < delta * 40) this.spray.puff(arm.tip.x + s * 2, 0.4, arm.tip.z - 2, 2.6, 1.1, -s * 6, 4 * Math.random() + 2, 0);
+      if (!a.done && s * (x - this.side) < 0.6) {
+        a.done = true;
+        this.sound.from('armslag', [this.x + s, 1, this.z - 3], { level: 2.6, reach: 7 });
+        if (this.safe <= 0) this.knock = -s * 2.2; // den dytter båten foran seg
+        this.damage('skrogslag');
+      }
+    } else {
+      if (!a.done) { a.done = true; this.sound.from('armslag', [this.home.x + stop, 0, this.z - 4], { level: 2.2, reach: 8 }); this.game.shudder(0.4, 140); }
+      if (t > end + 0.3) glide(arm.tip, arm.speed, c.set(this.home.x + a.x + s * 14, LEVEL - 3, this.z - 20), 2.6, delta);
+      else arm.tip.set(this.home.x + stop, this.y + 1, this.z - 2.8);
+    }
+    arm.power = 0.1; // høy bue innerst, og den hadde kommet ovenfra
+    arm.curl = t < warn - 0.3 ? 1.1 : 0.2;
+    arm.whip = t < warn - 0.2 ? 0.2 : 1;
+    if (t > end + 0.9) this.rest(a);
+  }
+
+  // Den fisker opp et vrak og kaster det på deg. Du kan skyte armen, vraket i lufta, eller kjøre unna.
+  hurl(delta, a) {
+    const { time: t, windup: warn, from: s } = a;
+    const arm = this.arms[a.users[0]];
+    const { position: p } = this.rubble;
+    const land = warn + FLIGHT.kast;
+    if (t < warn) a.x = this.side;
+    const x = this.home.x + a.x;
+    if (!a.wreck && t > 0.9) {
+      const kind = Math.floor(Math.random() * 2);
+      this.wrecks ??= [0, 1].map((i) => { const m = this.shapes[i].mesh.clone(); m.scale.setScalar(1.25); m.visible = false; this.group.add(m); return m; });
+      a.wreck = this.wrecks[kind];
+      a.wreck.visible = true;
+      this.sound.from('plaskstor', arm.tip.toArray(), { level: 2.4, rate: 0.7, reach: 24 });
+      for (let i = 0; i < 10; i++) this.spray.puff(arm.tip.x + (Math.random() - 0.5) * 8, 0.5, arm.tip.z, 4, 1.6, (Math.random() - 0.5) * 6, 8 * Math.random(), 2);
+    }
+    if (t < warn) {
+      const swing = smooth(t, warn - 0.7, warn - 0.15);
+      const cast = smooth(t, warn - 0.15, warn);
+      if (t < 0.9) c.set(this.x + s * 11, LEVEL - 1.5, this.z - 42);
+      else c.set(x + s * 8, 24 + 4 * swing - 3 * cast, this.z - 44 - 9 * swing + 20 * cast);
+      glide(arm.tip, arm.speed, c, t < 0.9 ? 4.5 : 3.6, delta);
+      p.copy(arm.tip);
+      a.start = p.clone();
+    } else {
+      if (!a.thrown) { a.thrown = true; a.start.copy(p); this.sound.from('titanloft', p.toArray(), { level: 2.4, rate: 1.4, reach: 20 }); }
+      const k = clamp((t - warn) / FLIGHT.kast, 0, 1);
+      p.set(mix(a.start.x, x, k), mix(a.start.y, LEVEL + 0.5, k * k) + 9 * Math.sin(Math.PI * k), mix(a.start.z, this.z - 2.5, k));
+      glide(arm.tip, arm.speed, c.set(x + s * 5, 6, this.z - 30), 3, delta);
+    }
+    const zone = { x: a.x, w: WIDE.kast, long: 9, back: -2.5, much: t < warn ? 0 : smooth(t, warn, warn + 0.15) };
+    this.warn([zone]);
+    if (a.wreck) { a.wreck.position.copy(p); a.wreck.rotation.set(0.6 + t * (a.thrown ? 2.6 : 0.4), 0.5 * t, 0.4 * Math.sin(t * 2)); }
+    arm.power = t < warn ? smooth(t, 0, 1.2) : Math.max(0, 1 - (t - warn) / 0.3);
+    arm.curl = t < warn ? 2.2 : 0;
+    arm.whip = 0;
+    if (t < land) return;
+    a.done = true;
+    for (let i = 0; i < 18; i++) this.spray.puff(x + (Math.random() - 0.5) * 5, 0.3, this.z - 2.5 + (Math.random() - 0.5) * 5, 3.4, 1.5, (Math.random() - 0.5) * 8, 5 + 6 * Math.random(), -this.speed * 0.5);
+    this.sound.from('plaskstor', [x, 0, this.z - 3], { level: 2.8, reach: 8 });
+    this.game.shudder(0.7, 240);
+    if (this.strikes(zone)) this.damage('skrogslag');
+    this.rest(a);
+  }
+
+  // Syre: enten klumper etter hverandre, der hver går dit du er når den slipper den, eller tre på en gang i en vifte med åpning imellom.
+  spit(a) {
+    const { time: t, windup: warn, marks } = a;
+    const fan = a.kind === 'vifte';
+    const all = fan ? 3 : a.spits;
+    const wait = fan ? 0 : SPITS;
+    const last = warn + wait * (all - 1) + FLIGHT.syre;
+    a.gape = smooth(t, 0.2, warn * 0.8) * (1 - smooth(t, last - FLIGHT.syre + 0.2, last - FLIGHT.syre + 0.8));
+    for (let i = 0; i < all; i++) {
+      const at = warn + wait * i;
+      if (t < at) continue;
+      if (!marks[i]) {
+        marks[i] = { x: this.side + (fan ? (i - 1) * 9 : 0), w: WIDE.syre, long: 6, back: -1.5, much: 0 };
+        if (!fan || !i) this.sound.from('syre', this.target.position.toArray(), { level: 2.4, reach: 24 });
+      }
+      const m = marks[i];
+      if (m.fell) continue;
+      const k = (t - at) / FLIGHT.syre;
+      m.much = smooth(k, 0, 0.12);
+      const x = this.home.x + m.x;
+      if (k < 1) { this.acid.fly(i, this.target.position, b.set(x, this.y + 0.7, this.z - 1.5), k); continue; }
+      m.fell = true;
+      m.much = 0;
+      this.acid.burst(i);
       for (let n = 0; n < 5; n++) this.spray.puff(x + (Math.random() - 0.5) * 2, 0.4, this.z - 1 + (Math.random() - 0.5) * 2, 1.8, 1.4, 0, 2, 0);
       this.sound.from('syretreff', [x, 0.5, this.z - 1], { level: 1.6, reach: 4 });
-      this.damage('syretreff');
+      if (this.strikes(m)) this.damage('syretreff');
     }
-    if (t > hit + 0.5) this.rest(a);
+    this.warn(marks);
+    if (t >= last) a.done = true;
+    if (t > last + 0.5) this.rest(a);
   }
 
   rest(a, more = 0) {
     a.kind = null;
     a.gape = 0;
-    a.spat = false;
+    a.thrown = false;
+    if (a.wreck) a.wreck.visible = false;
+    a.wreck = null;
+    this.warn([]);
     a.wait = PARTS[this.part].wait * rules().pause + more;
     if (this.monsterAt && Math.random() < 0.3) { this.roar = 1.6; this.sound.from('blekkbrol', [this.monsterAt.x, 12, this.monsterAt.z], { level: 2, rate: 1.1, reach: 18 }); }
     this.acid.clear();

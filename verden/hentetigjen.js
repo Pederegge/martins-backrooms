@@ -1,13 +1,15 @@
-// Gongen på toppen er slått på en gang til, etter at historien er ferdig. Du har sett bortføringen før, så nå går det fort (Peder 28.12.2026):
-// UFO-en kommer rett over deg, tar deg og vennene i den samme strålen, og så våkner du i lobbyen. Første gang står i toppen.js.
+// Gongen på toppen er slått på en gang til, etter at historien er ferdig. Du har sett bortføringen før, så nå går det fort (Peder 28.12.2026),
+// men først er det en liten pause der det bare står «Here we go again!» (Peder 29.12.2026).
+// Så kommer UFO-en rett over deg, tar deg og vennene i den samme strålen, og så våkner du i lobbyen. Første gang står i toppen.js.
 import * as THREE from 'three';
 import { MAIN } from './toppkart.js';
 import { Raid, inBeam } from './ufojakt.js';
 import { chatter } from './venneprat.js';
 
-const [COMES, HERE] = [0.5, 2.4];        // sekunder etter slaget: den er på vei, og den er framme
-const [BEAM, TAKES] = [2.3, 2.9];        // strålen slås på, og du løftes
-const [DARK, GONE] = [[3.9, 4.5], 4.7];  // det blir mørkt, og turen går videre
+const [QUIET, SAID] = [1, 2.4];          // sekunder etter slaget: gongen får klinge litt alene, så står det at nå er dere i gang igjen, og så lenge står det der
+const [COMES, HERE] = [3.5, 5.4];        // den er på vei, og den er framme
+const [BEAM, TAKES] = [5.3, 5.9];        // strålen slås på, og du løftes
+const [DARK, GONE] = [[6.9, 7.5], 7.7];  // det blir mørkt, og turen går videre
 const UP = 1.5;                          // så høyt løftes du, i meter. Taket på paviljongen er over deg
 const [PULL, ROUND] = [0.8, 2.2];        // sekundene vennene bruker på å dras inn i strålen, og hvor langt fra deg de er da
 const HANGS = 12;                        // så mye lavere enn ellers henger skipet
@@ -21,8 +23,6 @@ export class Pickup extends Raid {
     super(game, top.both, { low: MAIN.h0, floor: (x, z) => Math.max(bane.floorFor(x, z, 60), MAIN.h1 - 3) });
     Object.assign(this, { chapter, mates, time: 0 });
     this.ship();
-    top.hold(false);
-    top.rush(NIGHT, FAST);
     game.sound?.prepare?.('ufo', 'straale', 'loft', 'sjimp-skrik');
     game.wordsAt = LOW;
   }
@@ -40,8 +40,9 @@ export class Pickup extends Raid {
     const before = this.time;
     const t = this.time += delta;
     const now = (when) => before <= when && t > when;
-    if (now(0.2)) { sound?.once('ufo'); game.say('Here we go again!', 2.4); }
-    if (now(1.2)) { const pip = mates.find((m) => m.who.name === 'Pip'); if (pip) chatter(game, pip, 'hjelp'); }
+    if (now(QUIET)) game.say('Here we go again!', SAID);
+    if (now(COMES - 0.3)) { sound?.once('ufo'); chapter.top.hold(false); chapter.top.rush(NIGHT, FAST); }
+    if (now(COMES + 0.7)) { const pip = mates.find((m) => m.who.name === 'Pip'); if (pip) chatter(game, pip, 'hjelp'); }
     if (now(BEAM)) { chapter.gong.hush(); sound?.once('straale'); game.shudder?.(0.8, 420); }
     if (now(TAKES)) this.catch();
     spot.set(head.x, head.z);

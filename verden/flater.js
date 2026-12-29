@@ -12,6 +12,7 @@ export const shared = {
   uLevels: { value: new THREE.Vector4(1, 1, 1, 1) }, // styrken på fast lys, flimmer A, flimmer B og ild
   uAmbient: { value: new THREE.Color() },
   uGain: { value: 1 },
+  uBlast: { value: new THREE.Vector4() }, // lyset fra en eksplosjon: sted og styrke, se brak.js
   uFog: { value: 0 },
   uFogColour: { value: new THREE.Color() },
   uNoise: { value: null },
@@ -197,7 +198,11 @@ export const FINISH = /* glsl */`
     return max(c + (grain - 0.5) * c * 0.02 + (grain - 0.5) / 2000.0, 0.0);
   }
   // For flater som står i rommet: p er stedet, og light er lyset som faller på den.
-  vec3 finish(vec3 c, vec3 p, vec3 light) { return finish(settle(c, p, 0.02 + min(light, 1.6))); }`;
+  uniform vec4 uBlast;
+  vec3 finish(vec3 c, vec3 p, vec3 light) {
+    if (uBlast.w > 0.0) { vec3 to = p - uBlast.xyz; c = (c * (1.0 + 2.5 * uBlast.w / (1.0 + 0.5 * dot(to, to))) + dot(c, vec3(0.5)) / (light + 0.35) * vec3(1.0, 0.45, 0.14) * uBlast.w / (1.0 + 0.16 * dot(to, to))); }
+    return finish(settle(c, p, 0.02 + min(light, 1.6)));
+  }`;
 
 // Skyggene fra skyene, som driver over gresset om dagen.
 export const CLOUDS = /* glsl */`
@@ -748,7 +753,8 @@ export function water() {
 // --- Ting som alltid snur seg mot deg ---
 
 // Hver ting har et sted, en størrelse og et tilfeldig tall. Alle tegnes i én omgang.
-export function billboards(items, material) {
+// around er hvor langt ut fra stedet de kan nå, i meter. Er det oppgitt, hoppes de over når de er bak deg.
+export function billboards(items, material, around = 0) {
   const plane = new THREE.PlaneGeometry(1, 1);
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.index = plane.index;
@@ -759,7 +765,11 @@ export function billboards(items, material) {
   geometry.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap((i) => i.tint ?? [1, 1, 1, 0])), 4));
   geometry.instanceCount = items.length;
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = around > 0;
+  if (around) {
+    geometry.boundingSphere = new THREE.Sphere().setFromPoints(items.map(({ place }) => new THREE.Vector3(...place)));
+    geometry.boundingSphere.radius += around;
+  }
   return mesh;
 }
 

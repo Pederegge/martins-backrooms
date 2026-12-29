@@ -10,9 +10,8 @@ go({ vr: true, seed: 9 }, async (s, L) => {
     for (let k = 0; k < 3; k++) {
       await s.ev((it) => {
         const g = T.game, p = g.quest.gates.panel, V = g.head.constructor, Q = g.body.quaternion.constructor, h = g.hands().R;
-        const spots = { play: [650, p.high - 66], back: [160, p.high - 66] };
-        const [x, y] = spots[it] ?? [it[1] < 0 ? 376 : 938, 176 + (it[0] + 0.45) * p.row];
-        const to = p.mesh.localToWorld(new V((x / 1024 - 0.5) * 1.36, (0.5 - y / 1024) * 1.36, 0)).sub(h.position).normalize();
+        const [x, y] = p.where(it);
+        const to = p.mesh.localToWorld(new V((x / p.dots[0] - 0.5) * p.size[0], (0.5 - y / p.dots[1]) * p.size[1], 0)).sub(h.position).normalize();
         const turn = new Q().setFromUnitVectors(h.direction.clone().normalize(), to), b = g.body.getWorldQuaternion(new Q());
         const c = T.vr.device.controllers.right.quaternion, q = b.clone().invert().multiply(turn).multiply(b).multiply(new Q(c.x, c.y, c.z, c.w));
         c.set(q.x, q.y, q.z, q.w);
@@ -51,7 +50,7 @@ go({ vr: true, seed: 9 }, async (s, L) => {
     const b = JSON.parse(await s.st()); await s.shot(`${D}/modus-${i}.png`);
     // Midt i en runde i Gun Ape PvP og Sandbox åpner portalen først når du har stått i den litt.
     const hjem = await s.ev(() => { const g = T.game, t = g.bane.things.find((t) => t.type === 'portal' && t.to === 'martins-kart' && !g.isShut(t)) ?? g.quest.chapter?.home; if (!t) return null; return [(t.x + .5) * 2, (t.y + .5) * 2]; });
-    let c = null; if (hjem) { for (let k = 0; k < 8 && await s.ev(() => !!T.game.trip || !!T.game.scare); k++) await s.run(2); await s.tp(...hjem); await s.run(0.2); if (await s.ev(() => !!T.game.trip)) { await s.run(4); await s.tp(...hjem); } await s.run(10); c = JSON.parse(await s.st()); } else await s.out();
+    let c = null; if (hjem) { for (let k = 0; k < 8 && await s.ev(() => !!T.game.trip || !!T.game.scare); k++) await s.run(2); await s.tp(...hjem); await s.run(0.2); if (await s.ev(() => !!T.game.trip && T.game.trip.kind !== 'kart')) { await s.run(4); await s.tp(...hjem); } await s.run(10); c = JSON.parse(await s.st()); } else await s.out();
     // Roboten krabber blindt og kan være på vei ned fra en kant når den flyttes. Da settes den først tilbake på banen, og prøver igjen.
     // Du skal komme ut av den samme portalen som du gikk inn i.
     const back = !c || Math.hypot(c.h[0] - gate.at[0], c.h[2] - gate.at[1]) < 4.5;

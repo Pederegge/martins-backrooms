@@ -1,6 +1,7 @@
 // Butikken i lobbyen: en scene der apene står på rekke, hver med sin ting på. Du blar mellom dem, og den i midten står rett foran deg.
 // Pulten foran sier hva det er og hva det koster. Tavla til høyre er hyllene, og viser hva mer som hører til det du ser på.
 // Hva som selges, står i varer.js, og hva du har og eier, i oppgaver.js. Oppgavene som gir poeng, henger på poengtavla, se poengkort.js.
+import { BUILDING } from './bygging.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { chosenApe } from '../monstre/valgt.js';
@@ -9,6 +10,7 @@ import { paint } from './formfarge.js';
 import { HandTrail } from './haandspor.js';
 import { roomPaint } from './hatter.js';
 import { Buttons } from './knapper.js';
+import { LEVELS } from './nivaaer.js';
 import { buy, owns, points, priceOf, putOn, stamp, worn } from './oppgaver.js';
 import { live, wear } from './pynt-paa.js';
 import { SIX } from '../monstre/figur.js';
@@ -31,7 +33,7 @@ const DISC = { r: 0.33, high: 0.07 };   // platen den i midten står på
 const LAMP = 1.62;                      // høyden på lampene
 const ROWS = [['suit', 'COSTUMES'], ['hat', 'HATS'], ['face', 'FACES'], ['hands', 'HANDS'], ['buddy', 'BUDDIES'], ['trail', 'TRAILS'], ['blade', 'SWORDS'], ['medal', 'MEDALS']];
 const ONE = { suit: 'COSTUME', hat: 'HAT', trail: 'TRAIL', blade: 'SWORD', build: 'BUILDING' };
-const SETS = ['suit', 'hat', 'trail', 'blade', 'build'];
+const SETS = ['suit', 'hat', 'trail', 'blade', ...(BUILDING ? ['build'] : [])];
 const NEAR = 1.9;                       // så nær må du stå for å trykke
 const SEEN = 6;                         // og så nær for at noe tegnes på nytt eller rører seg
 
@@ -585,7 +587,7 @@ export class Shop {
     const left = 128;
     write(pen, pick.name.toUpperCase(), left, 54, 54, GOLD, { weight: 800, room: 440 });
     if (mine) write(pen, on ? 'YOU HAVE IT ON' : 'IT IS YOURS', left, 118, 40, ON, { weight: 800, room: 410 });
-    else if (!pick.price) write(pen, pick.cups ? `WIN IT: ${pick.win.toUpperCase()}` : pick.chest ? `TREASURE: ${placeOf(pick).toUpperCase()}` : pick.level ? `TROPHY: LEVEL ${pick.level}` : `TROPHY: FIND ${pick.book}`, left, 118, 40, '#e8e2cf', { weight: 800, room: 410 });
+    else if (!pick.price) write(pen, pick.cups ? `WIN IT: ${pick.win.toUpperCase()}` : pick.chest ? `TREASURE: ${placeOf(pick).toUpperCase()}` : pick.level ? `TROPHY: ${LEVELS[pick.level - 1].name.toUpperCase()}` : `TROPHY: FIND ${pick.book}`, left, 118, 40, '#e8e2cf', { weight: 800, room: 410 });
     else write(pen, `${price} POINTS`, left, 118, 52, points() >= price ? ON : '#ff9a7a', { weight: 800, room: 410 });
     if (!mine && pick.price && points() < price) write(pen, `${price - points()} TO GO`, left, 160, 26, '#e8e2cf', { weight: 700 });
     const label = mine ? (!this.canWear ? '' : on ? 'OFF' : 'WEAR') : pick.price ? 'BUY' : '';

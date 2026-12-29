@@ -12,8 +12,8 @@ import { NAMES } from './rom.js';
 const V = (...a) => new THREE.Vector3(...a);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const [BOTS, STATE] = [0.1, 0.5]; // sekunder mellom hver gang vi sier hvor botene er, og hvordan det står
-const ROW = ['score', 'bonks', 'bonked', 'health', 'down', 'safe', 'streak', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed', 'bubble'];
-const KEEP = ['score', 'bonks', 'bonked', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed'];
+const ROW = ['score', 'bonks', 'bonked', 'health', 'down', 'safe', 'streak', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed', 'bubble', 'out'];
+const KEEP = ['score', 'bonks', 'bonked', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed', 'out'];
 const POSES = ['beat', 'hop', 'sit'];
 
 const list = (v) => [short(v.x), short(v.y), short(v.z)];
@@ -36,7 +36,7 @@ class Pal {
     guest.ghost = (p?.down ?? 0) > 0;
     const { head } = guest;
     if (guest.shown && delta > 0) this.speed.lerp(V(head.x - this.at.x, 0, head.z - this.at.z).divideScalar(delta).clampLength(0, 5), Math.min(1, delta * 6));
-    this.at = { x: head.x, y: head.y - 0.75, z: head.z };
+    this.at = { x: head.x, y: guest.beast?.on ? Math.min(head.y - 0.75, guest.floor ?? Infinity) : head.y - 0.75, z: head.z };
     this.chest = V(head.x, head.y - 0.22, head.z);
     if (net.range.law.bubble) this.stand(guest);
   }
@@ -45,7 +45,7 @@ class Pal {
   stand({ beast, body, head }) {
     const { game } = this.net.range;
     if (beast) {
-      const high = Math.max(0.6, head.y - game.baseAt(head.x, head.z)) + 0.12;
+      const high = Math.max(0.6, head.y - game.floorAt(head.x, head.z)) + 0.12;
       beast.natural ??= beast.tall / beast.size;
       beast.size = Math.min(1, high / beast.natural);
       beast.tall = beast.natural * beast.size;
@@ -86,7 +86,10 @@ export class DuelNet extends Fellowship {
   // De som er her, er med i reglene. Kommer noen tilbake, har de poengene sine.
   enlist() {
     const { match } = this.range;
-    for (const p of this.pals) if (!match.get(p.name)) Object.assign(match.join(p.name, p.title), this.kept.get(p.name));
+    for (const p of this.pals) if (!match.get(p.name)) {
+      const it = Object.assign(match.join(p.name, p.title), this.kept.get(p.name));
+      if (it.out) it.down = 9999; // den som var ute, er det fortsatt
+    }
     for (const id of [...match.players.keys()]) {
       if (!/^p\d$/.test(id) || this.pals.some((p) => p.name === id)) continue;
       this.kept.set(id, Object.fromEntries(KEEP.map((k) => [k, match.get(id)[k]])));
@@ -107,6 +110,7 @@ export class DuelNet extends Fellowship {
     const { match } = range;
     if (d.a === 'skudd') { this.incoming(d, seat); return; }
     if (d.a === 'slag') { this.struck(d, pal); return; }
+    if (d.a === 'klikk') { const p = spot(d.p); if (p) range.throws?.heardClick(p); return; }
     if (this.claim) {
       if (d.a === 'au') this.claimed(d, seat);
       if (d.a === 'ta') this.fetches(match.spots[d.i], pal);
@@ -179,7 +183,7 @@ export class DuelNet extends Fellowship {
       rockets.send(from, way.normalize(), id);
       const goal = spot(d.g);
       Object.assign(rockets.flying.at(-1), { told: true, goal: goal && { position: goal } });
-    } else if (['nuts', 'pines', 'spears', 'arrows'].includes(d.k)) {
+    } else if (['nuts', 'pines', 'spears', 'arrows', 'mines', 'gas'].includes(d.k)) {
       if (/^p\d$/.test(id) && d.k !== 'arrows' && !range.throws.fair(id, d.k)) return;
       range.throws.send(from, way, id, d.k);
       range.throws.flying.at(-1).told = true;
@@ -323,6 +327,9 @@ export class DuelNet extends Fellowship {
   }
 
   // En bot bak ryggen til en venn sier fra før den skyter.
+  // En mine gikk av her. Da går den av hos alle, også der den som gikk på den, så ut til å stå et annet sted.
+  clicks(p) { if (this.company) this.tell('klikk', { p: list(p) }); }
+
   warn(pal, b) { this.tell('rop', { b: b.name }, pal.seat); }
 
   // Hvem avgjør om dette traff? Svarer ja når det skal se ut som et treff her.

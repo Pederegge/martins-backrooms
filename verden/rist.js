@@ -1,5 +1,7 @@
 // Ristingen når du går gjennom en portal eller reiser i superfart. Det er det rundt deg som rister, aldri hodet ditt,
 // for da blir man kvalm i brillene. Kontrollerne dirrer i takt, og det rumler dypt.
+import { speakers } from './lydbryter.js';
+
 const PULSE = 0.09;   // sekunder mellom hver gang kontrollerne får et nytt støt
 const LOUD = 0.55;    // rumlingen på sitt høyeste
 
@@ -63,7 +65,7 @@ export class Shake {
     const noise = new AudioBufferSourceNode(context, { buffer, loop: true });
     const low = new BiquadFilterNode(context, { type: 'lowpass', frequency: 190 });
     const out = new GainNode(context, { gain: 0 });
-    noise.connect(low).connect(out).connect(context.destination);
+    noise.connect(low).connect(out).connect(speakers(context));
     noise.start();
     return { gain: out.gain, noise, out };
   }

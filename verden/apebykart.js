@@ -1,6 +1,6 @@
 // Hvem som gjør hva i byen til apene, og hvor. Bevegelsene står i verktoy/mylder-klipp.js, apene i mylder.js, og bodene og tauene i apeby.js.
 // Alt står langs veien på turen i starten, se turvei.js, men klar av selve sprangene. Høyden er over bakken når ikke noe annet er sagt.
-import { FIRE, TOWN, ground } from './villmark.js';
+import { FIRE, SITES as PLACES, TOWN, ground } from './villmark.js';
 import { ARRIVE, NESTS } from './villferd.js';
 
 const { sin, cos, PI, atan2 } = Math;
@@ -24,149 +24,118 @@ const stall = (x, z, face, tint) => { STALLS.push({ x, z, y: ground.at(x, z), fa
 // Tønner, badebaljer og trampoliner.
 export const TABLES = [];
 export const HOPS = [];
+// Det de holder på å bygge: hva, stedet og veien det vender. Tegnes i apeby.js. Svarer med steder ved siden av.
+export const SITES = [];
+const site = (what, x, z, face) => { SITES.push({ what, x, z, y: ground.at(x, z), face }); const [s, c] = [sin(face), cos(face)]; return (right, ahead, up = 0) => g(x + right * c + ahead * s, z - right * s + ahead * c, up); };
+// En ape ved siden av det som bygges, vendt mot (tx, tz) der, eller mot midten.
+const works = (at, clip, right, ahead, more = {}) => { const p = at(right, ahead, more.up); const [tx, , tz] = at(...(more.to ?? [0, 0])); add(clip, p, towards(p, tx, tz), more); };
 
-// --- Lagunen ---
+// Peder 29.12.2026: 60 % færre enn de 142 som var her først, og de skal ikke bare danse og leke, men bygge hus og andre ting.
+
+// --- Lagunen: de bygger en båt på stranda ---
 const HERE = (x, z) => towards([x, 0, z], ARRIVE.x, ARRIVE.z); // mot deg når historien begynner
 add('rop', g(63.6, 53.4), HERE(63.6, 53.4), { kind: 'saki' });
-add('dans', g(71.4, 53.9), HERE(71.4, 53.9), { kind: 'orang' });
-add('klapp', g(74.4, 53.6), HERE(74.4, 53.6));
-add('hopp', g(61.4, 53.2), HERE(61.4, 53.2));
+{
+  const boat = site('boat', 72.9, 53.5, 1.9);
+  works(boat, 'hamre', 1.05, 0.7, { kind: 'orang', to: [0.4, 0.7] });
+  works(boat, 'male', -1.0, -0.5, { kind: 'tamarin', to: [-0.3, -0.5] });
+  works(boat, 'sag', 1.7, -1.5, { kind: 'saki', to: [3, -1.5] });
+}
+walks('baere', [[45.6, 48.4], [47.6, 49.6], [50.4, 51.2], [54, 52], [58, 53.4]], 0.9, { kind: 'mandrill' });
 add('bade', [60.8, -0.32, 44.6], 1.2, { kind: 'orang' }); // karet flyter
 add('bade', [72.6, -0.32, 40.4], -1.2, { kind: 'loeve' });
-walks('ball', ring(52.8, 42.2, 2.6).map(([x, z]) => [x, z, -0.42]), 0.9, { loop: true, kind: 'gibbon' });
 walks('ball', ring(76.6, 46.4, 2.2).map(([x, z]) => [x, z, -0.42]), 0.8, { loop: true, kind: 'baby' });
-{ // De danser i kø langs stranden.
-  const beach = [[45.2, 47], [47.6, 49.4], [50.4, 50.9], [54, 51.6], [56.6, 52.2], [55.2, 53.1], [52.6, 52.7], [49.4, 52.2], [47.4, 51.8], [46.9, 49.9], [45.6, 48.4]];
-  for (let i = 0; i < 7; i++) walks('konga', beach, 0.75, { loop: true, start: (i * 0.72) / 24, rate: 1, phase: 0.08 * i, kind: KINDS[(i * 3) % 8] });
-}
-add('dans', [61, 0.2, 31.6], 0.3, { kind: 'orang', big: 1.15 }); // tre på flåten
-add('hopp', [62.4, 0.2, 31.2], 0.3, { kind: 'loeve', big: 1.15 });
-add('rop', [63.4, 0.2, 32], 0.3, { kind: 'gibbon', big: 1.15 });
-add('bade', [65.2, -0.32, 46.8], 0.4, { kind: 'orang' });
-add('bade', [72.4, -0.32, 49.6], -0.6, { kind: 'gibbon' });
+add('dans', [61, 0.2, 31.6], 0.3, { kind: 'orang', big: 1.15 }); // på flåten
+add('fiske', [59.6, 4.6, 34.6], 2.4, { kind: 'mandrill' });
 { // Tau mellom stolpene i vannet. Du spretter under dem.
   const south = line([62, 10.4, 47.5], [71.8, 10.6, 46.6], 0.5);
-  for (const [i, k] of [0.16, 0.34, 0.72, 0.88].entries()) add(i % 2 ? 'oppned' : 'henge', south(k), 0, { phase: 0.3 * i, kind: ['loeve', 'gibbon', 'orang', 'baby'][i] });
+  add('oppned', south(0.34), 0, { kind: 'gibbon' });
   const north = line([62, 9.6, 47.5], [69.1, 9.8, 39.9], 0.1);
   walks('line', [north(0.1), north(0.5), north(0.9)].map(([x, h, z]) => [x, z, h]), 0.5, { kind: 'tamarin' });
 }
 // Oppe på klippen, der alle ser dem fra vannet, og på avsatsen der lianen ender.
-[['dans', 32.6], ['klapp', 34.2], ['hopp', 35.8], ['vink', 37.4], ['dans', 39], ['rop', 40.6]].forEach(([clip, z], i) => add(clip, [45.6, 8, z], PI / 2, { phase: 0.21 * i, kind: ['orang', 'gibbon', 'loeve', 'tamarin', 'saki', 'orang'][i], big: 1.15 }));
-add('tromme', [44.6, 8, 38.2], PI / 2, { kind: 'mandrill', big: 1.15 });
-add('sjonglere', [43.6, 8, 40.6], 0.6, { kind: 'loeve' });
-add('hopp', [39.2, 5.2, 46.6], 1.6, { kind: 'orang' });
-add('vink', [38.6, 5.2, 44.6], 1.5, { kind: 'gibbon' });
-add('klapp', [39.6, 5.2, 43], 1.4, { kind: 'baby' });
+add('vink', [45.6, 8, 37.4], PI / 2, { kind: 'gibbon', big: 1.15 });
+add('tromme', [44.6, 8, 38.9], PI / 2, { kind: 'mandrill', big: 1.15 });
+add('vink', [38.6, 5.2, 44.6], 1.5, { kind: 'loeve' });
 { // De henger over vannet, på hver sin side av veien din.
   const west = line([46.4, 10.4, 39.8], [57.4, 7.4, 48.6], 0.5);
-  for (const [i, k] of [0.3, 0.46, 0.62].entries()) add(i % 2 ? 'oppned' : 'henge', west(k), PI / 2 + 0.3, { phase: 0.3 * i, kind: ['orang', 'loeve', 'gibbon'][i] });
+  add('henge', west(0.34), PI / 2 + 0.3, { kind: 'orang' });
+  add('oppned', west(0.6), PI / 2 + 0.3, { phase: 0.4, kind: 'gibbon' });
 }
-add('klapp', g(64.4, 54.6), HERE(64.4, 54.6), { kind: 'orang' });
-add('hjul', g(72.8, 52.6), HERE(72.8, 52.6), { kind: 'loeve' });
-add('fiske', [59.6, 4.6, 34.6], 2.4, { kind: 'mandrill' });
-add('sitte', [56.4, 4.6, 34.5], -2.4);
 
 // --- Fra klippen og inn i skogen: de tar imot deg ---
 add('vink', g(46.8, 54.2), N - 0.2, { kind: 'orang' });
-add('hopp', g(47.8, 55.4), N - 0.2, { kind: 'loeve' });
-add('haandstaa', g(41.2, 54.4), 2.6, { kind: 'gibbon' });
-add('sjonglere', g(46.8, 57.6), N, { kind: 'saki' });
-add('hjul', g(47.6, 52.8), 3.0, { kind: 'tamarin' });
-add('dans', g(46.2, 60.2), N, { kind: 'orang', phase: 0.4 });
-{
-  const gate = line([40.2, 7.2, 55.4], [48.4, 7.2, 56.4], 0.4);
-  for (const [i, k] of [0.2, 0.36, 0.7, 0.85].entries()) add(i % 2 ? 'oppned' : 'henge', gate(k), N, { phase: 0.24 * i, kind: ['loeve', 'gibbon', 'orang', 'baby'][i] });
-}
+add('sjonglere', g(46.8, 57.2), N, { kind: 'saki' });
+add('henge', line([40.2, 7.2, 55.4], [48.4, 7.2, 56.4], 0.4)(0.3), N, { kind: 'loeve' });
 
-// --- Byggeplassen ---
-add('sag', g(39.6, 62), 1.7);
+// --- Byggeplassen: et trehus på den ene siden av veien, og en hytte på den andre ---
+add('sag', g(39.6, 62), 1.7, { kind: 'gibbon' });
 add('sag', g(40.4, 69.4), 1.2, { kind: 'orang' });
 add('male', g(42.1, 75.4), 4.4, { kind: 'tamarin' });
-add('dra', g(41.6, 71.6), 1.3);
-add('hamre', g(40.8, 77.6), 1.9);
-add('feie', g(40.4, 65.4), 1.4);
+add('dra', g(41.6, 71.6), 1.3, { kind: 'brole' });
+add('hamre', g(40.8, 77.6), 1.9, { kind: 'saki' });
 walks('baere', [[41.7, 60.4], [41.3, 64.4], [41.6, 68], [42.2, 73.4], [43.4, 77.6]], 0.9, { kind: 'brole' });
-walks('baere', [[41.7, 60.4], [41.3, 64.4], [41.6, 68], [42.2, 73.4], [43.4, 77.6]], 0.9, { kind: 'mandrill', start: 0.22 });
-// Matstedet på den andre siden av veien.
-add('rore', g(47.6, 62.6), 5, { kind: 'orang' });
-add('spise', g(47.4, 60.2), 4.6);
-add('spise', g(48.9, 61.2), 4.9, { kind: 'baby' });
-add('sjonglere', g(46.9, 66.2), 4.8, { kind: 'saki' });
-add('klapp', g(47.6, 67.9), 3.8);
-add('sove', g(51.2, 60.2), 4.4, { kind: 'loeve' });
+walks('baere', [[41.7, 60.4], [41.3, 64.4], [41.6, 68], [42.2, 73.4], [43.4, 77.6]], 0.9, { kind: 'mandrill', start: 0.3 });
+{
+  const hut = site('hut', PLACES.hut[0], PLACES.hut[1], W);
+  works(hut, 'hamre', -1.55, 0.9, { kind: 'orang', to: [-1, 0.9] });
+  works(hut, 'hamre', 0.3, -0.2, { kind: 'baby', up: 2.06, to: [1, 0.4] }); // oppe på bjelkene
+  works(hut, 'male', 1.55, 0.2, { kind: 'loeve', to: [1, 0.2] });
+  works(hut, 'feie', 0.4, 2.3, { kind: 'saki', up: 0.55, to: [0.4, 0.5] }); // på rampen opp til hytta
+  walks('baere', [[47.6, 68], [48.3, 65.6], [48.6, 63.9]], 0.8, { kind: 'orang' });
+}
+add('rore', g(47.4, 69.2), 5, { kind: 'orang' });
 { // Høyt over byggeplassen går en på line.
   const at = line([40.0, 7.6, 58.3], [38.2, 7.4, 74.6], 0.1);
   walks('line', [at(0.12), at(0.5), at(0.88)].map(([x, h, z]) => [x, z, h]), 0.55, { kind: 'gibbon' });
-  const low = line([47.6, 7.6, 58.9], [47.9, 7.4, 70.4], 0.5);
-  for (const [i, k] of [0.3, 0.52, 0.74].entries()) add(i % 2 ? 'oppned' : 'henge', low(k), W, { phase: 0.3 * i });
 }
 
-// --- Gata med bodene ---
+// --- Gata med bodene, der en ny er på vei opp ---
 {
   const fruit = stall(51.6, 83.6, 2.9, [2.5, 0.7, 0.4]);
   add('vink', fruit(0, -0.75), 2.9, { kind: 'orang' });
-  add('baere', fruit(-1.2, 1.1), 0.4);
   const nuts = stall(55.3, 84.4, 3.0, [0.5, 1.7, 2.3]);
   add('sjonglere', nuts(0, -0.8), 3.0, { kind: 'mandrill' });
-  add('hopp', nuts(0.9, 1.0), 0.1, { kind: 'baby' });
   add('rop', nuts(-0.7, 1.1), 0, { kind: 'baby' });
   const soup = stall(63.2, 85.1, 3.3, [2.5, 1.9, 0.5]);
   add('rore', soup(0.2, -1.0), 3.3, { kind: 'brole' });
-  add('spise', soup(-0.9, 0.9), 3.6);
+  add('spise', soup(-0.9, 0.9), 3.6, { kind: 'saki' });
+  const fresh = site('stall', PLACES.stall[0], PLACES.stall[1], 3.1);
+  works(fresh, 'hamre', 1.5, 0.5, { kind: 'loeve', to: [0.9, 0.5] });
+  works(fresh, 'dra', -0.3, 1.7, { kind: 'orang' });
   add('bade', g(52, 80.9), 0.6, { kind: 'saki' });
-  add('hjul', g(54.8, 74.2), 0.2, { kind: 'gibbon' });
-  add('haandstaa', g(57.2, 77.6), 0.2);
-  add('balanse', g(62.4, 76.2), -0.5, { kind: 'tamarin' });
-  add('bryst', g(51.3, 75.6), -0.2, { kind: 'mandrill' });
   TABLES.push([46.6, 80.4]);
   add('bryte', g(46.6, 81), N, { kind: 'orang' });
   add('bryte', g(46.6, 79.8), S, { kind: 'mandrill', phase: 0.5 });
-  add('klapp', g(45.2, 80.6), 1.6);
-  const over = line([48.9, 9.4, 81.6], [59.6, 9.2, 85.6], 0.6);
-  for (const [i, k] of [0.24, 0.45, 0.66, 0.84].entries()) add(i % 2 ? 'henge' : 'oppned', over(k), 2.8, { phase: 0.27 * i });
 }
 
-// --- Bålet og lekene ---
+// --- Bålet og lekene, og et tårn de bygger ---
 {
   const round = ring(FIRE.x, FIRE.z, 3.7, 20);
-  for (let i = 0; i < 9; i++) walks('konga', round, 0.75, { loop: true, start: i / 13, phase: 0.08 * i, kind: KINDS[(i * 5) % 8] });
+  for (let i = 0; i < 4; i++) walks('konga', round, 0.75, { loop: true, start: i / 13, phase: 0.08 * i, kind: KINDS[(i * 5) % 8] });
   add('tromme', g(71.2, 75.4), towards(g(71.2, 75.4), 69, 81), { kind: 'mandrill' });
-  add('tromme', g(69.6, 74.6), towards(g(69.6, 74.6), 67, 79), { kind: 'orang', phase: 0.5 });
-  add('snurr', g(74.6, 86.2), N, { kind: 'saki' });
-  add('snurr', g(69.3, 87.6), 0.3, { kind: 'tamarin' });
-  for (const [i, [x, z]] of [[62.2, 71.8], [61.4, 73.4], [69.9, 71.9]].entries()) { HOPS.push([x, z]); add('sprett', g(x, z, 0.42), i ? 2.2 : 1.2, { phase: 0.31 * i, kind: ['baby', 'saki', 'loeve'][i] }); }
-  walks('lope', [[62.6, 80.2], [65.3, 78.6], [64.9, 75.6], [63.2, 75], [60.0, 78], [60.2, 80]], 2.5, { loop: true, kind: 'baby' });
-  walks('lope', [[62.6, 80.2], [65.3, 78.6], [64.9, 75.6], [63.2, 75], [60.0, 78], [60.2, 80]], 2.5, { loop: true, kind: 'tamarin', start: 0.88 });
-  walks('ball', ring(54.9, 70.9, 1.15), 0.8, { loop: true, kind: 'loeve' });
+  HOPS.push([62.2, 71.8]);
+  add('sprett', g(62.2, 71.8, 0.42), 1.2, { kind: 'baby' });
+  const tower = site('tower', PLACES.tower[0], PLACES.tower[1], 0.6);
+  works(tower, 'hamre', 0, -0.1, { kind: 'tamarin', up: 2.36, to: [0.7, 0.5] });
+  works(tower, 'dra', 0.2, 2.0, { kind: 'orang' });
 }
 
 // --- Oppover trærne ---
-for (const [name, clips] of [['bakke', ['vink', 'hopp']], ['strand', ['rop', 'dans']], ['vest', ['klapp', 'sitte']], ['veikryss', ['rop', 'feie']]]) {
+for (const [name, clip] of [['bakke', 'hamre'], ['veikryss', 'feie']]) {
   const n = NESTS[name];
   const [x, z] = [(n.x0 + n.x1) / 2, (n.z0 + n.z1) / 2];
-  const face = atan2(57 - x, 65 - z);
-  clips.forEach((clip, i) => add(clip, [x + (i ? 0.75 : -0.75) * cos(face), n.h0, z - (i ? 0.75 : -0.75) * sin(face)], face));
-  for (const s of [-1, 1]) add(s > 0 ? 'henge' : 'oppned', [x + s * 1.1, n.h0 - 0.12, n.z0 - 0.02], face, { phase: s > 0 ? 0.2 : 0.7 });
+  add(clip, [x, n.h0, z], atan2(57 - x, 65 - z));
 }
-for (const [i, house] of [0, 1, 6].entries()) { // utenfor tre av trehusene
-  const t = TOWN.houses[house];
+for (const [i, clip] of [[0, 'hamre'], [1, 'vink']]) { // utenfor to av trehusene
+  const t = TOWN.houses[i];
   if (!t) continue;
   const face = atan2(56 - t.x, 66 - t.z);
-  for (const [k, clip] of [['vink', 'dans'], ['feie', 'rop'], ['sjonglere', 'klapp']][i].entries()) { const a = face + (k ? 0.24 : -0.24); add(clip, [t.x + 2.6 * sin(a), t.h, t.z + 2.6 * cos(a)], face); }
+  add(clip, [t.x + 2.6 * sin(face), t.h, t.z + 2.6 * cos(face)], face);
 }
-{ // Fram og tilbake over brua mellom trehusene, og på line mellom ringen og trehuset.
+{ // Fram og tilbake over brua mellom trehusene.
   const [b] = TOWN.bridges;
-  if (b) walks('lope', [[b.x + 0.2, b.z0 + 0.2, b.h0], [b.x + 0.2, b.z1 - 0.2, b.h1]], 2, { kind: 'baby' });
-  if (b) walks('ga', [[b.x - 0.3, b.z0 + 0.2, b.h0], [b.x - 0.3, b.z1 - 0.2, b.h1]], 1.2, { kind: 'orang', start: 0.4 });
-  const at = line([51.4, 14, 71.6], [60, 12.4, 74.6], 0.15);
-  walks('line', [at(0.1), at(0.5), at(0.9)].map(([x, h, z]) => [x, z, h]), 0.5, { kind: 'saki' });
-  const high = line([57.2, 18.6, 67.6], [66.9, 18.2, 67.4], 0.7);
-  for (const [i, k] of [0.2, 0.36, 0.64, 0.82].entries()) add(i % 2 ? 'oppned' : 'henge', high(k), PI + 0.2, { phase: 0.23 * i });
-}
-// Oppe ved utkikken heier de siste på deg.
-{
-  const at = line([51, 27, 57.2], [62.6, 27.2, 58.6], 0.5);
-  for (const [i, k] of [0.12, 0.26, 0.76, 0.9].entries()) add(i % 2 ? 'oppned' : 'henge', at(k), PI, { phase: 0.23 * i, kind: ['orang', 'saki', 'loeve', 'gibbon'][i] });
+  if (b) walks('baere', [[b.x, b.z0 + 0.2, b.h0], [b.x, b.z1 - 0.2, b.h1]], 1, { kind: 'orang' });
 }
 
 export const PEOPLE = people;

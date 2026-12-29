@@ -2,6 +2,7 @@
 // Den som eier basen, avgjør: gjestene setter opp og tar ned hos seg selv med en gang og sier fra til eieren, som sier fra til resten. Ble det uenighet, kommer hele basen på nytt.
 // Det er også like sent på dagen hos alle, og det en av dere hogger, er borte hos de andre. Den som hogger, får det.
 // Basen lagres bare hos eieren. Din egen ligger urørt mens du er på besøk, og står der når du går ut av rommet.
+import { BUILDING } from './bygging.js';
 import { NAMES } from './rom.js';
 
 const PLACE = 'jungel';
@@ -32,7 +33,7 @@ export class Builds {
     room.hear('bygg', (d, seat) => { if (seat === this.owner) this.take(d); });
     room.hear('endre', (d, seat) => { if (this.mine) this.asked(d, seat); else if (seat === this.owner && this.ready) this.follow(d); });
     room.hear('gong', () => { if (this.here?.night) this.here.night.strike(0.7, false); });
-    room.hear('hogd', (d) => { if (Number.isInteger(d?.i)) this.here?.gathering?.taken(d.i, d.w); });
+    room.hear('hogd', (d) => { if (BUILDING && Number.isInteger(d?.i)) this.here?.gathering?.taken(d.i, d.w); });
     room.hear('merke', (d, seat) => { if (seat === this.owner) this.compare(d); });
   }
 
@@ -106,7 +107,7 @@ export class Builds {
   // Gjør det en annen har gjort.
   follow(d) {
     const { hut } = this;
-    if (!hut || !d || typeof d !== 'object') return false;
+    if (!hut || !BUILDING || !d || typeof d !== 'object') return false;
     const part = hut.parts.get(d.id);
     if (d.do === 'use' && !MOVES.has(part?.[0])) return false;
     if (!hut.apply(d)) return false;
@@ -153,11 +154,11 @@ export class Builds {
     if (d.n !== d.many - 1) return;
     const { pieces } = this;
     this.pieces = [];
-    hut.load({ v: 2, parts: pieces.flatMap((p) => p.parts) });
+    hut.load({ v: 2, parts: BUILDING ? pieces.flatMap((p) => p.parts) : [] });
     for (const id of pieces.flatMap((p) => p.open)) if (MOVES.has(hut.parts.get(id)?.[0])) hut.apply({ do: 'use', id, open: true });
     this.theirs = new Set(pieces.flatMap((p) => p.theirs));
     this.away = d.her !== true;
-    if (!this.ready) this.together.cheer(`${this.nameOfOwner}'s jungle.\n${this.away ? 'Wait for them to come here.' : this.mates(this.owner) ? 'Build together!' : 'Look around and play!'}`);
+    if (!this.ready) this.together.cheer(`${this.nameOfOwner}'s jungle.\n${this.away ? 'Wait for them to come here.' : this.mates(this.owner) && BUILDING ? 'Build together!' : 'Look around and play!'}`);
     this.ready = true;
     this.off = 0;
   }
@@ -212,6 +213,6 @@ export class Builds {
     this.theirs.clear();
     if (guest) { hut.kept = false; this.ready = false; this.wait = 0; return; }
     hut.load(hut.saved());
-    hut.kept = true;
+    hut.kept = BUILDING;
   }
 }

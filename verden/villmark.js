@@ -19,6 +19,24 @@ export const CAMP = { x: 76, z: 84 };
 export const LAGOON = { x: 72, z: 36, rx: 32, rz: 17 };
 export const FALLS = { x: 73, z: 14.4, top: 8.7 };
 export const GLADE = { x: 20, z: 60, n: 12, tile: 2, base: 1 };   // byggeplassen: hjørnet, og hvor mange fliser den er hver vei
+export const HUTS = [{ x: 31, z: 62.4, r: 2.5 }, { x: 22.6, z: 63.2, r: 2.3 }]; // hyttene i landsbyen: hjemmet og legen, se landsby.js
+export const SITES = { hut: [49.3, 61.4, 2.6], film: [46.4, 61.9, 2], stall: [59.2, 85.3, 2], tower: [61.6, 77.4, 1.7] }; // det apene bygger på turen i starten, og hvor mye plass det trenger, se apebykart.js
+// Små steder å oppdage ute i skogen, på sidene og rundt tempelet: hva, x, z og hvor det vender. De er lagt der det er åpent mellom trærne, se skogrom.js.
+export const NOOKS = [
+  ['stokk', 56, 135, 0], ['dam', 49.5, 92, 2.2], ['rot', 16, 111.5, 0.4], ['dam', 14, 129, 1], ['eng', 31, 141, 2], ['leir', 9.5, 95, 0.2], ['steiner', 12, 141, 1],
+  ['stokk', 11, 120, 1], ['eng', 20, 121, 0], ['rot', 80, 139, 3], ['leir', 95, 138, 3.4], ['steiner', 86, 126, 2], ['dam', 111.5, 125, 0], ['rot', 118, 114, 1.2], ['eng', 110, 134.5, 1],
+  ['stokk', 127, 130, 0], ['leir', 139, 129, 4.2], ['dam', 137, 109, 3], ['eng', 134, 118, 2], ['steiner', 130, 99, 1.5], ['rot', 141, 99.5, 1.8], ['stokk', 142.5, 88, 1], ['leir', 130, 88, 4.4],
+  ['eng', 121, 105, 0.6], ['eng', 39, 90, 1.2], ['rot', 18, 94, 0.9], ['eng', 63, 140.5, 0.3],
+];
+export const crafts = (x, z) => (Math.abs(x - 36) < 2.7 && z > 98 && z < 107) || Object.values(SITES).some(([a, b, r]) => Math.hypot(a - x, b - z) < r) || NOOKS.some(([, a, b], i) => {
+  if (Math.hypot(a - x, b - z) > 7) return false;
+  const [c, s] = opening(i);
+  const along = Math.min(6, Math.max(0, (x - a) * c + (z - b) * s)); // og en åpen gang inn dit, der det vender
+  return Math.hypot(a + c * along - x, b + s * along - z) < (along > 1.5 ? 1.25 : 2.7);
+});
+// Stedene vender mot den nærmeste stien, så du ser inn i dem når du kommer.
+const openings = [];
+export const opening = (i) => openings[i] ??= (() => { const [, x, z] = NOOKS[i]; const [a, b] = [toPath(x - 1, z) - toPath(x + 1, z), toPath(x, z - 1) - toPath(x, z + 1)]; const l = Math.hypot(a, b) || 1; return [a / l, b / l]; })();
 export const RUIN = { x: 36, z: 122, base: 1.2 };
 export const FORT = { x: 55.4, z: 74.9, turn: 0.95, room: 4.6 };         // skiltet til Build to survive ved stien til byggeplassen, og hvor mye plass det har for planter
 export const GROVE = { x: 118, z: 122 };                            // soppskogen

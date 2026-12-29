@@ -1,16 +1,16 @@
 // Apene du spiller mot når alle er mot alle. De er ikke noe bedre enn andre spillere: de ser bare det som er foran dem, bruker tid på å reagere, bommer,
 // går tomme for skudd og løper etter gullet når de burde latt være. De kjenner bare reglene og det de selv har sett, så en ekte spiller kan ta plassen til en av dem.
 import * as THREE from 'three';
-import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, cellIndex } from './bane.js';
 import { fill } from './flokk.js';
 import { level, rules } from './nivaa.js';
 import { Bot, PLAYERS, Squad, between, gap, nameTag } from './medspillere.js';
 import { Furniture } from './moebler.js';
 import { litMaterial } from '../monstre/figur.js';
+import { paint } from '../monstre/smie.js';
+import { crafted, hammerCraft, launcherCraft, pipeCraft, pistolCraft, swordCraft } from '../monstre/vaapenformer.js';
 import { chosenApe } from '../monstre/valgt.js';
-import { SHAPES, stars } from './duellting.js';
-import { Pile } from './ruinlys.js';
+import { stars } from './duellting.js';
 import { pick } from './smaatt.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -46,30 +46,12 @@ const PLAIN = {};
 const drawn = (n) => fill(PLAYERS.filter((p) => p.ape !== chosenApe()).map((p) => [Math.random(), p.name]).sort((a, b) => a[0] - b[0]).map(([, name]) => name), n);
 const SAME = { quick: 1, dodge: 1, hide: 1, cover: 0, rocket: 0, crowd: 0, press: 0, hunt: 0, brawl: 1 };
 
-export const painted = (g, colour) => {
-  const c = new THREE.Color(colour);
-  const flat = g.index ? g.toNonIndexed() : g;
-  flat.deleteAttribute('uv');
-  flat.setAttribute('color', new THREE.BufferAttribute(new Float32Array(flat.attributes.position.count * 3).map((_, i) => [c.r, c.g, c.b][i % 3]), 3));
-  return flat;
-};
-const tube = (r, end, long, z) => new THREE.CylinderGeometry(end, r, long, 10).rotateX(-Math.PI / 2).translate(0, 0, z);
+// Våpnene er smidd (smie.js), og har stål, tre, lær og lys i ett materiale. Det andre en figur holder, får det samme lyset som figuren.
+export const held = (geometry, uniforms) => new THREE.Mesh(geometry, geometry.attributes.gloss ? paint({ six: uniforms.uSix }) : litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true }), uniforms));
+// Løpet peker langs minus z.
+export const pistol = (colour) => crafted(pistolCraft, { far: true }, colour).geometry();
+export const launcher = () => crafted(launcherCraft, { far: true }).geometry().translate(0, -0.05, 0);
 
-// En liten, tykk pistol. Løpet peker langs minus z.
-export const pistol = (colour) => mergeGeometries([
-  painted(new THREE.BoxGeometry(0.07, 0.09, 0.24).translate(0, 0.05, -0.06), '#3c4048'),
-  painted(tube(0.036, 0.042, 0.14, -0.24).translate(0, 0.055, 0), colour),
-  painted(new THREE.BoxGeometry(0.05, 0.13, 0.06).rotateX(-0.3).translate(0, -0.04, 0.02), '#6b4a30'),
-  painted(new THREE.SphereGeometry(0.042, 10, 8).translate(0, 0.105, -0.03), colour),
-]);
-export const launcher = () => mergeGeometries([
-  painted(tube(0.07, 0.07, 0.8, -0.1).translate(0, 0.08, 0), '#5d7a48'),
-  painted(tube(0.07, 0.11, 0.12, -0.54).translate(0, 0.08, 0), '#c8502a'),
-  painted(tube(0.1, 0.07, 0.12, 0.34).translate(0, 0.08, 0), '#c8502a'),
-  painted(new THREE.BoxGeometry(0.045, 0.14, 0.05).translate(0, -0.04, 0), '#6b4a30'),
-]);
-
-// Fargene i en Pile, eller i noe annet med farge i hjørnene, slik en figur kan ha dem i hånden og få det samme lyset som den.
 export const tinted = (g) => {
   const flat = g.index ? g.toNonIndexed() : g;
   if (flat.attributes.tint) {
@@ -81,12 +63,7 @@ export const tinted = (g) => {
 };
 
 // Sverdet og hammeren ser ut som dem du finner, men er litt mindre i de små hendene. Skaftet er i origo, og de peker langs minus z.
-export const blade = (kind, big) => {
-  const pile = new Pile();
-  SHAPES[kind](pile);
-  const g = pile.geometry();
-  return tinted(g).translate(0, kind === 'sword' ? 0.15 : 0, 0).scale(big, big, big).rotateX(-Math.PI / 2);
-};
+export const blade = (kind, big) => (kind === 'sword' ? crafted(swordCraft, { far: true }).geometry().translate(0, 0.08, 0) : crafted(kind === 'pipe' ? pipeCraft : hammerCraft, { far: true }).geometry()).scale(big, big, big).rotateX(-Math.PI / 2);
 // Buen og skjoldet lar de ligge til deg.
 const TOLD = ['shoot', 'lob', 'smack', 'dodge']; // det venner over nett også skal se
 const LEAVES = ['bow', 'shield', 'gatling'];
@@ -97,7 +74,8 @@ class Duellist extends Bot {
     this.tone = COLOURS[this.name] ?? '#ff4a30';
     this.gun = this.hold(pistol(this.tone));
     this.tubes = this.hold(launcher());
-    this.blades = { sword: this.hold(blade('sword', 0.9)), hammer: this.hold(blade('hammer', 0.72)) };
+    this.blades = { sword: this.hold(blade('sword', 0.9)), hammer: this.hold(blade('hammer', 0.72)), pipe: this.hold(blade('pipe', 0.85)) };
+    this.shoved = V(0, 0, 0); // farten den fikk av jernrøret
     this.dizzy = stars();
     this.dizzy.visible = false;
     this.squad.group.add(this.dizzy);
@@ -105,7 +83,7 @@ class Duellist extends Bot {
   }
 
   hold(geometry) {
-    const mesh = new THREE.Mesh(geometry, litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true }), this.chimp.figure.uniforms));
+    const mesh = held(geometry, this.chimp.figure.uniforms);
     mesh.frustumCulled = false;
     mesh.visible = false;
     this.squad.group.add(mesh);
@@ -139,6 +117,7 @@ class Duellist extends Bot {
   get chest() { return V(this.x, this.chimp.ground + 0.5 * this.size, this.z); }
 
   update(delta, eye, wish) {
+    this.slides(delta);
     super.update(delta, eye, wish);
     const { chimp, squad } = this;
     const golden = squad.match.isGold(this.name);
@@ -246,7 +225,7 @@ class Duellist extends Bot {
   }
 
   // Det beste den har til å slå med, eller null når det bare er hånden.
-  get weapon() { const p = this.squad.match.get(this.name); return p?.hammer ? 'hammer' : p?.sword ? 'sword' : null; }
+  get weapon() { const p = this.squad.match.get(this.name); return p?.hammer ? 'hammer' : p?.sword ? 'sword' : p?.pipe ? 'pipe' : null; }
 
   // Hopper til siden.
   dodge(delta, act) {
@@ -269,6 +248,14 @@ class Duellist extends Bot {
     if (t === 1 && !act.landed) { act.landed = true; this.sound?.from('stot', [this.x, this.chimp.ground + 0.2, this.z], { level: 0.8, rate: 1.3, reach: 5 }); }
     if (act.time > FALLS && !this.away) { this.away = true; this.squad.flash(this, 0.9); }
     return { hands: { L: this.at(0.42, 0.1, -0.2), R: this.at(-0.42, 0.1, -0.2) } };
+  }
+
+  // Et slag med jernrøret sender den bakover, til den stopper selv eller mot en vegg eller en kant.
+  slides(delta) {
+    const { shoved, squad, chimp } = this;
+    if (shoved.lengthSq() < 0.05) return;
+    for (const [dx, dz] of [[shoved.x * delta, 0], [0, shoved.z * delta]]) if (squad.free(this.x + dx, this.z + dz, this)) Object.assign(chimp, { x: this.x + dx, z: this.z + dz }); else if (dx) shoved.x = 0; else shoved.z = 0;
+    shoved.multiplyScalar(Math.exp(-delta * 4.5));
   }
 
   // Den fikk en og må samle seg et øyeblikk.
@@ -410,6 +397,13 @@ export class Duellists extends Squad {
     if (b.act?.name !== 'dodge' && Math.random() < 0.45) b.stop('flinch', 0.28, { from: V(from.x, b.chimp.ground + 0.6, from.z) });
   }
 
+  // Den ble slått bakover med jernrøret.
+  shove(b, from) {
+    const { speed, lasts } = this.law.shove;
+    b.shoved.set(b.x - from.x, 0, b.z - from.z).normalize().multiplyScalar(speed);
+    b.stop('flinch', lasts, { from: V(from.x, b.chimp.ground + 0.6, from.z) });
+  }
+
   update(delta) {
     super.update(delta);
     const { game, match } = this;
@@ -435,6 +429,16 @@ export class Duellists extends Squad {
     if (!wish || wish.y === undefined || Math.abs(wish.y - b.chimp.ground) < 0.8 || gap(b, wish) > 1.6) return wish;
     const to = this.route(b, wish);
     return { ...wish, x: to.x, y: to.y, z: to.z, close: 0.05 };
+  }
+
+  // Mens det er mørkt på vei hit, kommer de inn alle sammen, én for hvert bilde. Ellers ville det hakket hver gang en av dem kom.
+  async settle() {
+    const { range } = this;
+    await this.fetching;
+    while (!this.gone && !range.clock && !range.net.company && this.waiting?.length && this.bots.length < range.many) {
+      this.match.join(this.admit(true).name);
+      await new Promise((next) => setTimeout(next, 20));
+    }
   }
 
   // Botene kommer inn én om gangen. En venn tar plassen til en av dem, og går vennen, kommer den tilbake.
@@ -545,7 +549,7 @@ export class Duellists extends Squad {
           return null;
         }
         if (p.rockets && far > 3) { b.stop('shoot', 4, { foe: foe.id, shots: 1, how: 'rakett' }); return null; }
-        const kind = pick(['nuts', 'pines', 'spears'].filter((k) => p[k] > 0));
+        const kind = pick(['nuts', 'pines', 'spears', 'mines', 'gas'].filter((k) => p[k] > 0));
         if (kind && far > 3.4 && far < 9.5 && Math.random() < (b.habit.nuts ?? 0.55)) { b.stop('lob', 0.95, { foe: foe.id, kind }); return null; }
         if (p.rounds) { b.stop('shoot', 4, { foe: foe.id, shots: Math.round(between(...this.law.shots)), how: 'pistol' }); return null; }
       }
@@ -613,7 +617,7 @@ export class Duellists extends Squad {
   swing(b, foe, act) {
     this.game.sound.from('kast', b.chest.toArray(), { level: 0.8, rate: act.with === 'hammer' ? 0.7 : 1.3, reach: 5 });
     if (!this.range.net.leads || foe.down || foe.safe || gap(b, foe.at) > this.law.melee.reach + 0.15 || !this.clear(b, foe.at)) return;
-    this.range.whack(b, foe, act.with === 'hammer' ? 'hammer' : act.with === 'sword' ? 'sverd' : 'dask');
+    this.range.whack(b, foe, act.with === 'hammer' ? 'hammer' : act.with === 'sword' ? 'sverd' : act.with === 'pipe' ? 'rør' : 'dask');
   }
 
   // Hvem den går etter. Ingen får alle mot seg, og helst ikke du.
@@ -680,7 +684,7 @@ export class Duellists extends Squad {
     if (!b.goal) {
       const steps = this.ranges(b);
       const far = (s) => { const n = steps(s); return n >= 0 ? n : 40; };
-      const need = { ammo: p.rounds < 6 ? 16 : p.rounds < 20 ? 5 : -9, bananas: (this.law.health - p.health) * 6 - 4, nuts: b.habit.nuts ? 14 : 5, pines: b.habit.nuts ? 12 : 5, spears: 5, sword: 7, hammer: 8, bazooka: p.rockets ? -9 : this.law.big ? 16 : 9 };
+      const need = { ammo: p.rounds < 6 ? 16 : p.rounds < 20 ? 5 : -9, bananas: (this.law.health - p.health) * 6 - 4, nuts: b.habit.nuts ? 14 : 5, pines: b.habit.nuts ? 12 : 5, gas: b.habit.nuts ? 12 : 5, mines: 4, spears: 5, sword: 7, pipe: 6, hammer: 8, bazooka: p.rockets ? -9 : this.law.big ? 16 : 9 };
       const list = this.match.spots.filter((s) => s.away <= 0 && this.uses(s) && this.match.wants(b.name, s.kind)).map((s) => [need[s.kind] + (s.up ? 6 : 0) - far(s) * 0.8 + between(-3, 3), { x: s.x, y: s.y, z: s.z, spot: s }]);
       for (const [, at] of b.seenAt) if (this.clock - at.time < 7) list.push([4 + 5 * b.who.nerve - far(at) * 0.6 + between(-2, 2), { x: at.x, y: at.y, z: at.z }]);
       // Er den hel og har skudd, går den dit den hører at det slåss. Den vet omtrent hvor, ikke nøyaktig.

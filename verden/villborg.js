@@ -1,7 +1,8 @@
 // Inngangen til Build to survive, ved kanten av byggeplassen: en liten borg med pigger, en halmfigur å øve på og et skilt.
 // Er modusen åpen, går man rett inn herfra. Ellers står det hva som åpner den, og det er å bygge en trehytte like ved.
 import * as THREE from 'three';
-import { sign } from './hemmelig.js';
+import { BUILDING } from './bygging.js';
+import { sign } from './skilt.js';
 import { isOpen } from './laaser.js';
 import { pole } from './villbygg.js';
 import { FORT, ground } from './villmark.js';
@@ -54,7 +55,7 @@ export class Fort {
       chapter.group.add(root);
       return root;
     };
-    this.boards = [make(['Build a treehouse to open']), make(['Press A to play']), make(['Press F to play'])]; // den siste er på skjerm
+    this.boards = [make([BUILDING ? 'Build a treehouse to open' : 'Opens when you play more']), make(['Press A to play']), make(['Press F to play'])]; // den siste er på skjerm
     this.look();
   }
 

@@ -136,6 +136,13 @@ Får spillet en ny adresse, må den inn i `ORIGINS` i `rom.js`. Endres meldingen
 - `room.tell('navn', data)` sier noe til alle de andre, og `room.hear('navn', (data, seat) => {})` hører det. `seat` settes av tjenesten og kan ikke forfalskes.
 - `room.on('kom' | 'borte' | 'inne' | 'ut', …)` sier fra når noen kommer og går. Er `room.boss` en annen etter «borte», har noen tatt over.
 
+## Skiltet «OWNER»
+
+Skiltet slås på med datamaskinen bak speilet i lobbyen. Tjenesten viser det bare for kontoene i `EIER`, og de andre får vite at skiltet er på, ikke hvem kontoen er. Uten `EIER` ser vennene i rom med kode det som før, og på åpne steder ser ingen det.
+
+1. Logg inn på kontoen i spillet på Macen. Finn merket i konsollen på spillsiden: `(await (await import('./nett.js')).pass()).split('.')[0]`.
+2. `npx wrangler@latest secret put EIER`, og lim inn merket. Flere skilles med mellomrom.
+
 ## Blokkere og melde fra
 
 Trykk på ! ved navnet på tavla i lobbyen. Det virker for spillere med konto. De uten har ikke noe som kan kjennes igjen, og dem kan man dempe eller la verten ta ut.

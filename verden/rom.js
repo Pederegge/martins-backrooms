@@ -3,6 +3,7 @@
 // Her er ingen tekst fra andre. Det som kommer inn, er tall og valg fra faste lister, og resten kastes. Lyden er for seg, se tale.js.
 import { byPost, friendsOpen, parentSays, talksOpen } from './alder.js';
 import { familyOnly } from './familie.js';
+import { pass } from './nett.js';
 import { isName, spell } from './satser.js';
 import { blocked } from './sperret.js';
 
@@ -27,6 +28,7 @@ const LOST = 'No contact. Try again.';
 const TRIES = [0.5, 1, 2, 4, 8, 8];         // sekunder mellom forsøkene når nettet ryker
 const PATIENCE = 12;                        // sekunder før et forsøk gis opp
 const PING = 20;
+const OWNS = 5;                             // sekunder mellom hver gang vi prøver å vise at du er eieren
 const SILENT = 45;                          // så lenge kan det være helt stille før forbindelsen regnes som død
 
 // Rommet du var i. Tar du av brillene, eller laster siden seg på nytt, kommer du tilbake dit uten å taste koden.
@@ -228,10 +230,10 @@ export class Room {
     switch (m.t) {
       case 'hei': {
         const back = this.state === 'leter';
-        Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', ...this.known(m), talk: m.tale === true, number: Number.isInteger(m.tall) ? m.tall : 0, waiting: false });
+        Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', ...this.known(m), talk: m.tale === true, sure: m.sikker === true, owned: false, askedOwner: 0, number: Number.isInteger(m.tall) ? m.tall : 0, waiting: false });
         if (typeof m.nr === 'string') stored(NUMBER, m.nr);
         if (m.nei) parentSays(false); // forelderen har tatt jaet tilbake
-        for (const p of m.who ?? []) this.people.set(p.seat, { seat: p.seat, me: p.me, ...this.known(p), lag: p.lag === true });
+        for (const p of m.who ?? []) { const owner = p.eier === true; this.people.set(p.seat, { seat: p.seat, me: this.signed(p.me, owner), ...this.known(p), lag: p.lag === true, owner }); }
         if (this.me) this.post({ t: 'jeg', me: this.me });
         this.recall();
         if (!this.open) remember(this.code);
@@ -257,7 +259,8 @@ export class Room {
         if (m.nei) parentSays(false);
         break;
       case 'taus': this.talk = false; parentSays(false); break;
-      case 'jeg': if (known) { this.people.get(m.f).me = m.me; this.shout('jeg', { seat: m.f }); } break;
+      case 'eier': if (known) { const p = this.people.get(m.f); p.owner = m.on === true; p.me = this.signed(p.me, p.owner); } break;
+      case 'jeg': if (known) { const p = this.people.get(m.f); p.me = this.signed(m.me, p.owner); this.shout('jeg', { seat: m.f }); } break;
       case 'p': if (known) this.shout('p', m); return;
       case 'm':
         if (m.k === 'kalt' && known && this.open && this.people.get(m.f).lag && NAMES[m.d]) { this.people.get(m.f).name = NAMES[m.d].name; this.shout('navn', { seat: m.f }); return; }
@@ -269,6 +272,20 @@ export class Room {
 
   // Bare navn fra ordlistene slipper gjennom.
   known({ name, talk }) { return { name: isName(name) ? spell(name) : null, talk: talk === true }; }
+
+  // Skiltet «OWNER» kommer fra tjenesten, som bare gir det til kontoen til eieren. Er ikke det satt opp der ennå, tror vi på vennene i rom med kode.
+  signed(me, owner) { return me && typeof me === 'object' ? { ...me, owner: this.open || this.sure ? owner === true : me.owner === true } : me; }
+
+  // Slår du skiltet på eller av, viser vi tjenesten kontoen din.
+  async sayOwner(on) {
+    if (!this.inside || on === this.owned || Date.now() < this.askedOwner) return;
+    this.askedOwner = Date.now() + OWNS * 1000;
+    const { line } = this;
+    const proof = on ? await pass() : null;
+    if (this.line !== line || !this.inside || (on && !proof)) return;
+    this.owned = on;
+    this.post({ t: 'eier', b: proof });
+  }
 
   // Lyd fra mikrofonen. Se tale.js.
   voice(data) { if (this.line?.readyState === 1 && this.line.bufferedAmount < 20000) this.line.send(data); }

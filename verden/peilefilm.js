@@ -19,6 +19,7 @@ const OPEN = new THREE.Color(0.3, 1.5, 0.6);
 const RINGS = [[0.17, 1.9, 2.2], [0.25, -1.4, 0.9], [0.33, 1.1, 2]]; // radius, farten rundt, og når den låses i sitt bilde
 const [CAUGHT, COMING] = [2.7, 1]; // sekunder ut i bildet: da blir skjermen rød, og da kommer vaktene ut av porten
 const RUNS = 2.9;     // meter i sekundet i filmen
+const RING = [[0, 12], [0.85, 12.5], [-0.8, 12], [0.4, 14], [-0.4, 14.5], [1.15, 13]]; // hvor vaktene kommer fra i det siste bildet, i radianer fra porten, og hvor langt unna
 const FAR = { x: 0, y: 0, z: 999 };
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);
@@ -282,8 +283,120 @@ const START = [
       g.place(delta);
     }
     if (f.at(COMING + 0.7) && crew[0]) crew[0].voice.once('knurr', 1, undefined, 1.25);
-  }, end(f) { for (const g of f.crew) { g.reset(); g.state = 'borte'; g.root.visible = false; } } },
+  }, end: away },
+  // Ace tar nøttesprøyta opp av kassen. Pip hamrer på tastene bak ham.
+  { long: 3.4, lens: 52, go(f) {
+    aims(f, -0.72);
+    hacks(f);
+    const eye = f.spot(-1.15, 1.25);
+    f.stand(eye.x, eye.z, f.spot(0, -0.4), 0.04);
+    f.raise(f.siege.lying.position.y + 0.35);
+    f.moves(0.1, 0.04, 0.1);
+  }, play(f, t, delta) {
+    const { me, siege: { gat, lying } } = f;
+    const take = smooth(t, 0.7, 1.05);
+    const up = smooth(t, 1.2, 1.9);
+    f.tones = { drone: 0.8, rise: 0.5 * up };
+    types(f, t, delta, { mood: 'scared' });
+    lying.visible = f.siege.halo.visible = t < 1.2;
+    gat.root.visible = !lying.visible;
+    if (!me) return;
+    if (t < 1.2) {
+      me.to = lying.position;
+      me.pose(delta, { nod: null, high: -0.05 * take, mood: 'brave', hands: { R: me.at(-0.3, 0.5, 0.2).lerp(lying.position, take), L: me.at(0.3, 0.5, 0.2).lerp(lying.position.clone().addScaledVector(f.ahead, 0.25), take) } });
+    } else holds(f, delta, { up, look: up > 0.8 ? f.gate.clone().setY(f.gate.y + 1.5) : null });
+    if (f.at(0.2)) f.think('“Take my nut gun!”', 1.7);
+    if (f.at(1.2)) { f.hear('metall', lying.position, 1, 5); f.game.shudder?.(0.7, 160); }
+  } },
+  // Tett på: han sveiver, løpene går rundt, og han ser seg om. Der. Og der. Slik lærer du hva hånda skal gjøre.
+  { long: 4.6, lens: 50, go(f) {
+    aims(f, -0.72);
+    const eye = f.spot(-1, 0.7);
+    f.stand(eye.x, eye.z, f.spot(0.05, -0.6), 0.02);
+    f.raise(f.floorAt + 0.86);
+    f.moves(-0.06, 0, 0.05);
+  }, play(f, t, delta) {
+    const spin = 1.3 * smooth(t, 0.3, 1) * (1 - smooth(t, 2.2, 2.7)) + 1.1 * smooth(t, 3.6, 4);
+    const side = t < 2.3 ? 0 : t < 3 ? 1 : t < 3.8 ? -1 : 0;
+    f.tones = { drone: 1, pulse: 3 };
+    f.siege.gat.root.visible = true;
+    f.siege.lying.visible = f.siege.halo.visible = false;
+    holds(f, delta, { spin, shoots: t > 1 && t < 2.1, look: side ? f.spot(-4 * side, 3).setY(f.floorAt + 0.8) : null, mood: side ? 'scared' : 'brave' });
+    if (f.at(0.3)) f.think('“Turn the crank!”', 1.7);
+    for (const s of [2.25, 2.95]) if (f.at(s)) f.hear(s < 2.5 ? 'plaskstor' : 'horn', f.spot(s < 2.5 ? -8 : 8, 6), 1.6, 12);
+    if (f.at(2.9)) f.think('“They are\neverywhere!”', 1.6);
+  } },
+  // Bak ham på høyden. De kommer fra porten, og fra begge sider.
+  { long: 4, go(f) {
+    aims(f, -0.6);
+    const eye = f.spot(1.5, -1.9);
+    f.stand(eye.x, eye.z, f.spot(-0.3, 3.5), -0.08);
+    f.raise(f.floorAt + 1.45);
+    f.moves(0, 0.08, 0.2);
+    for (const [i, g] of f.crew.entries()) {
+      const [turn, far] = RING[i % RING.length];
+      g.reset();
+      const at = f.spot(-far * Math.sin(turn), far * Math.cos(turn));
+      Object.assign(g, { x: at.x, z: at.z, y: f.game.bane.groundAt(at.x, at.z) });
+      g.figure.play('Jakt', { speed: 0.85 });
+      g.place(0);
+    }
+  }, play(f, t, delta) {
+    f.tones = { drone: 1, pulse: 4 };
+    f.siege.gat.root.visible = true;
+    f.siege.lying.visible = f.siege.halo.visible = false;
+    if (f.at(0.2)) { f.tone.brass(1); f.game.shudder?.(0.6, 300); }
+    const to = f.spot(0, 0);
+    for (const g of f.crew) {
+      g.time += delta;
+      g.heading = Math.atan2(to.x - g.x, to.z - g.z);
+      g.x += RUNS * delta * Math.sin(g.heading);
+      g.z += RUNS * delta * Math.cos(g.heading);
+      g.y = f.game.bane.groundAt(g.x, g.z);
+      g.place(delta);
+    }
+    const near = f.crew[t < 1.6 ? 0 : t < 2.7 ? 1 : 2];
+    holds(f, delta, { spin: 1.4 * smooth(t, 0.4, 1), look: near ? V(near.x, near.y + 1.2, near.z) : null });
+    if (f.at(1.6)) f.think('Protect Pip!', 1.8);
+  }, end: away },
 ];
+
+// Vaktene er borte igjen til kampen begynner.
+function away(f) { for (const g of f.crew) { g.reset(); g.state = 'borte'; g.root.visible = false; } }
+
+// Ace ved kassen, vendt mot porten. behind er hvor langt foran kassen han står, i meter, og er minus når han er bak.
+// f.spot gir et sted målt fra kassen: så mye til høyre for ham, og så mye fram.
+function aims(f, behind) {
+  const { siege: { lying: { position: at } }, gate } = f;
+  const w = Math.atan2(gate.x - at.x, gate.z - at.z);
+  const [s, c] = [Math.sin(w), Math.cos(w)];
+  f.ahead = V(s, 0, c);
+  f.spot = (right, ahead) => V(at.x + ahead * s - right * c, at.y, at.z + ahead * c + right * s);
+  const { x, z } = f.spot(0, behind);
+  f.floorAt = f.ground(x, z);
+  f.me = f.hero({ x, z, heading: w });
+}
+
+// Han har nøttesprøyta i hendene. spin er runder i sekundet på sveiven, og up er hvor langt han har løftet den.
+function holds(f, delta, { up = 1, spin = 0, look = null, shoots = false, mood = 'brave' } = {}) {
+  const { me, siege: { gat } } = f;
+  if (!me) return;
+  const { root, crank, drum, flash } = gat;
+  f.round = (f.round ?? 0) + spin * Math.PI * 2 * delta;
+  root.position.copy(me.at(-0.2, 0.2 + 0.12 * up, 0.32)).addScaledVector(f.ahead, -0.02 * (shoots ? Math.abs(Math.sin(f.round * 3)) : 0));
+  const way = f.ahead.clone().setY(-0.35 + 0.45 * up);
+  root.up.set(0, 1, 0);
+  root.lookAt(root.position.clone().sub(way));
+  crank.rotation.x = f.round;
+  drum.rotation.z = -f.round;
+  root.updateMatrixWorld(true);
+  const shot = Math.floor((f.round * 3) / Math.PI);
+  if (shoots && shot !== f.fired) { f.fired = shot; f.hear('nottskudd', root.position, 0.7, 6); f.lit = 0.05; }
+  f.lit = (f.lit ?? 0) - delta;
+  flash.visible = f.lit > 0;
+  me.to = look ?? root.position.clone().addScaledVector(way, 3);
+  me.pose(delta, { mood, high: 0.008 * Math.sin(f.t * 2), hands: { R: root.position.clone(), L: crank.localToWorld(V(-0.05, 0.075, 0)) } });
+}
 
 // Det de to filmene ved pulten har felles. De ekte figurene er ute av bildet så lenge.
 class DeskFilm extends Cuts {
@@ -337,7 +450,15 @@ export class HackFilm extends DeskFilm {
     super.play(delta);
   }
 
-  finish() { this.game.world.door.visible = false; super.finish(); }
+  finish() {
+    this.game.world.door.visible = false;
+    // Nøttesprøyta er tilbake slik den var, også når du hopper over filmen.
+    const { gat, lying, halo } = this.siege;
+    lying.visible = halo.visible = !gat.owned;
+    gat.root.visible = gat.flash.visible = false;
+    gat.crank.rotation.x = gat.at;
+    super.finish();
+  }
 }
 
 export class AimFilm extends DeskFilm {

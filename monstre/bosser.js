@@ -6,7 +6,7 @@ import { KINDS } from './monster.js';
 export const BOSS_FIGURES = {
   golem: './figurer/boss-golem.glb', edderkopp: './figurer/boss-edderkopp.glb', bukk: './figurer/boss-bukk.glb', orm: './figurer/boss-orm.glb',
   krabbe: './figurer/boss-krabbe.glb', flaggermus: './figurer/boss-flaggermus.glb',
-  bamse: './figurer/bamse-2.glb', romvesen: './figurer/romvesen-2.glb', boddel: './figurer/boddel.glb',
+  bamse: './figurer/bamse-2.glb', romvesen: './figurer/romvesen-2.glb', boddel: './figurer/boddel.glb', mester: './figurer/mester.glb',
 };
 
 // dizzy er hvor lenge de blir satt ut av et slag, der 1 er som de andre.
@@ -20,8 +20,8 @@ const BODY = { ...HARD, own: true };
 Object.assign(KINDS, {
   // Bøddelen i arenaen, se verden/boddel.js. Han har mistet sverdet og slår med nevene, tungt og sakte.
   boddel: { title: 'The executioner', tall: 1.9, ...BODY, dizzy: 0.8, figure: 'boddel', wet: 0.15, dried: 1.25, fit: 1 / 1.6, kneels: [2.1, 3.2], health: 22, size: 1.6, pitch: 0.5, stride: { Gå: 1.2, Løp: 1.4 }, choices: { walk: 1.0, chase: 1.3, sight: 30, memory: 30, reach: 1.4 } },
-  // Den som kommer når Pip hacker, se verden/hacking.js. Den er den samme som i Boss rush, bare mindre, og den står på samme side i samleboka.
-  romsjef: { name: 'romboss', title: 'The alien', tall: 1.7, ...BODY, dizzy: 0.6, figure: 'romvesen', health: 20, size: 1.48, pitch: 0.75, set: ['rombolger', 'romvifte'], more: ['romregn'], choices: { walk: 1.1, chase: 1.45, sight: 30, memory: 30, reach: 1.4 } },
+  // Den som kommer når Pip hacker, se verden/hacking.js: mesteren i arenaen, kledd som en romersk centurion. Han hogger ovenfra og på tvers, støter, og slår sverdet i sanden så den sprekker.
+  mester: { title: 'The champion', tall: 1.65, ...BODY, dizzy: 0.6, figure: 'mester', wet: 0.12, dried: 0, fit: 1 / 1.6, kneels: [2.1, 3.2], health: 20, size: 1.5, pitch: 0.6, set: ['mesterhugg', 'mesterstikk', 'mesterkryss'], more: ['mestersprekk'], stride: { Gå: 1.2, Løp: 1.9 }, choices: { walk: 1.1, chase: 1.6, sight: 30, memory: 30, reach: 1.4 } },
   golemboss: { hold: [0.46, 0.5, 0.6], title: 'The rock', tall: 1.75, eats: 'hånd', ...BODY, figure: 'golem', health: 18, size: 2.1, pitch: 0.38, glow: { Glød: [1, 0.42, 0.07] }, molten: [2.6, 0.95, 0.16], set: ['steinslag', 'steinsmell', 'steinhopp'], more: ['steinras'], stride: { Gå: 0.7, Løp: 1.8 }, choices: { walk: 1.0, chase: 1.5, sight: 30, memory: 30, reach: 2.1 } },
   sagboss: { girth: 1.5, title: 'The saw', tall: 1.5, ...KINDS.miniboss, ...HARD, calls: [], second: null, health: 24, size: 1.8, set: ['sag', 'virvel'], more: ['kjempe'] },
   bamseboss: { hold: [0.46, 0.5, 0.55], title: 'The teddy', tall: 1.0, eats: 'hånd', ...BODY, figure: 'bamse', tint: { Kropp: [1.25, 0.62, 0.22], Råtten: [1.35, 1.15, 0.95] }, glow: { RåttenØyne: [1.6, 0.12, 0.05] }, rots: { wait: 2.2, long: 4 }, health: 30, size: 2.8, pitch: 0.6, set: ['bamseklem', 'bamseplask'], more: ['bamsefall', 'bamserull'], stride: { Gå: 0.5, Løp: 0.6 }, choices: { walk: 1.0, chase: 1.7, sight: 30, memory: 30, reach: 1.5 } },
@@ -35,7 +35,7 @@ Object.assign(KINDS, {
   sagmannboss: { title: 'Sword-Saw', tall: 1.9, ...KINDS.sagmann, ...HARD, figure: 'sagmann', tricks: null, health: 93, size: 1.9, pitch: 0.6, set: ['sagmann', 'saghugg', 'sagvirvel'], more: ['sagjag'], choices: { ...KINDS.sagmann.choices, chase: 2.2, sight: 30, memory: 30, reach: 1.6 } },
   ormboss: { title: 'The worm', tall: 2.0, eats: 'munn', ...BODY, figure: 'orm', health: 99, size: 1.5, pitch: 0.36, digs: true, droop: 0.75, set: ['ormbitt', 'ormgrav', 'ormspytt'], more: ['ormslag', 'ormjakt'], stride: { Gå: 0.9, Løp: 1.7 }, choices: { walk: 1.2, chase: 1.7, sight: 30, memory: 30, reach: 1.7 } },
   mutantboss: { title: 'The mutant', tall: 1.9, eats: 'hånd', grabs: 'L', ...KINDS.mutant, ...HARD, figure: 'mutant', lures: false, tricks: null, health: 126, size: 2.0, pitch: 0.42, set: ['mutant', 'mutantjag', 'tramp', 'spis'], more: ['mutantras', 'mutantjag'], choices: { ...KINDS.mutant.choices, chase: 1.9, sight: 30, memory: 30, reach: 1.5 } },
-  romboss: { title: 'The alien', tall: 1.7, eats: 'munn', ...BODY, figure: 'romvesen', health: 136, size: 1.9, pitch: 0.7, set: ['rombolger', 'romvifte', 'romregn'], more: ['romstjerne', 'romstorm'], choices: { walk: 1.1, chase: 1.5, sight: 30, memory: 30, reach: 1.6 } },
+  romboss: { eye: 1.07, title: 'The alien', tall: 1.7, eats: 'munn', ...BODY, figure: 'romvesen', health: 136, size: 1.9, pitch: 0.7, set: ['rombolger', 'romvifte', 'romregn'], more: ['romstjerne', 'romstorm'], choices: { walk: 1.1, chase: 1.5, sight: 30, memory: 30, reach: 1.6 } },
   kjempeboss: { title: 'The giant', tall: 1.6, eats: 'hånd', ...KINDS.kjempe, moves: null, figure: 'kjempe', ...HARD, health: 166, size: 2.6, pitch: 0.36, set: ['kjempe', 'kjemperekke', 'hornet', 'kjempehopp'], more: ['kjempestorm', 'hornstorm'], choices: { ...KINDS.kjempe.choices, reach: 1.9 } },
 });
 

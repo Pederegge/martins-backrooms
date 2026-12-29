@@ -88,10 +88,10 @@ export class RoundCard {
     const { time, sum, game: { sound } } = this;
     this.ticked -= delta;
     const pour = (time - FIRST - COUNTS) / POUR;
-    if (this.ticked <= 0 && time > FIRST && pour < 1) { this.ticked = TICK; knock(sound, pour < 0 ? 12 : ladder(pour) + 5, pour < 0 ? 0.05 : 0.08, 0.06); }
+    if (this.ticked <= 0 && time > FIRST && pour < 1) { this.ticked = TICK; knock(sound, pour < 0 ? 12 : ladder(pour) + 5, pour < 0 ? 0.07 : 0.1, 0.06); }
     if (pour < 1 || this.rung) return;
     this.rung = true;
-    [0, 4, 7, ...(climbs(sum) ? [12, 16] : [])].forEach((step, i) => knock(sound, step + 5, 0.14, 0.4 + 0.1 * i, i * 0.1));
+    [0, 4, 7, ...(climbs(sum) ? [12, 16] : [])].forEach((step, i) => knock(sound, step + 5, 0.16, 0.4 + 0.1 * i, i * 0.1));
     this.game.shudder?.(0.4, 120);
   }
 
@@ -109,7 +109,7 @@ export class RoundCard {
     words(pen, `+${count(sum.points, (time - FIRST) / COUNTS)}`, 86, 262, 116 * swell, CREAM, 'left', 360);
     words(pen, 'YOUR POINTS', 940, 206, 34, GOLD, 'right', 400);
     words(pen, (sum.total - sum.points + Math.round(sum.points * pour)).toLocaleString('en'), 940, 286, 92 * (1 + 0.15 * Math.max(0, 1 - Math.abs(pour - 1) * 6)), GOLD, 'right', 420);
-    if (climb(pen, sum, pour, { x: 56, y: 432, wide: W - 112, size: 48 })) words(pen, 'LEVEL UP!', W / 2, 502, 38, LEAF, 'center');
+    if (climb(pen, sum, pour, { x: 56, y: 432, wide: W - 112, size: 48 })) words(pen, 'NEW RANK!', W / 2, 502, 38, LEAF, 'center');
     this.map.needsUpdate = true;
     this.done = pour >= 1;
   }

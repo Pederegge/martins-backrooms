@@ -22,7 +22,6 @@ const STORIES = {
   topp: [['Wow. Look at that!', 2.2, 'deg', 'undring'], ['All of this is home.', 2.4, KIKI, 'undring']],
   klem: [['You four always\nstick together.', 2.8, PIP, 'latter']],
   ufo: [['What is THAT?', 1.6, PIP, 'redd', 'redd'], ['That is not the moon!', 1.6, BO, 'redd', 'redd']],
-  'kiki-ting': [["Kiki's flower!\nShe left it for us.", 2.6, null, null, 'urolig'], ['Kiki leaves us a trail.', 2.2, null, null, 'urolig']],
   // Mango slipper ut av buret og viser deg lobbyen, se mangobur.js.
   fri: [['Free! Thank you!', 1.8, 'mango', 'latter'], ['I am Mango!', 1.6], ['I do not know\nwhy we are here.', 2.6, null, null, 'urolig'], ['I think the aliens\nare testing us!', 2.8, null, null, 'urolig'], ['You have a bracelet too!\nIt can give you powers.', 2.8], ['We just need to find\nmemory cards for it.', 2.6], ['Come on!\nI will show you around.', 2.4]],
   garderobe: [['The wardrobe! Try on\nanyone you have met.', 2.8]],
@@ -37,6 +36,7 @@ const STORIES = {
   // Første gang historien spilles igjen etter at du kom deg hjem: hva som er nytt.
   'runde-2': [['You did it once!\nNow secret worlds are open.', 2.8, null, 'jubel'], ['Yellow wallpaper in a\nstrange place? Walk in!', 2.8], ['There is a treasure\nin each one.', 2.2]],
   nokkel: [['This is a maze. I think\nthe aliens built it.', 2.8, null, null, 'urolig'], ['Your friends were\ntaken through here!', 2.6, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
+  perler: [['The gate has 5 locks.\nEach pearl opens one!', 3], ['Look for them\non the bottom!', 2.6]],
   'hjem-portaler': [['You did it! All the games\nare open now.', 2.8, null, 'jubel']],
   // Til de korte klippene fra modusene, se visning.js. Så lange som klippene.
   'klipp-duell': [['Gun Ape PvP!\nBlast each other.', 2.5, 'mango', 'latter']],

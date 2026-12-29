@@ -27,24 +27,75 @@ export class Closest {
 export class Rests {
   constructor() { this.list = []; }
 
-  add(object, x, z, far) { if (object) this.list.push({ object, x, z, far, near: true }); }
+  // low: fra høyere oppe enn dette ser man ut over alt, og da hviler den ikke.
+  add(object, x, z, far, low = Infinity) { if (object) this.list.push({ object, x, z, far, low, near: true }); }
 
   // Etter hvor stor tingen er: den hviler når det er mer enn far meter til kanten av den.
-  ball(mesh, far) {
+  ball(mesh, far, low) {
     const { geometry: g } = mesh;
     if (!g.boundingSphere) g.computeBoundingSphere();
     const { center: { x, z }, radius } = g.boundingSphere;
-    if (radius > 0) this.add(mesh, x, z, far + radius);
+    if (radius > 0) this.add(mesh, x, z, far + radius, low);
   }
 
   update(head) {
-    if (this.at && gap(this.at, head) < STEP) return;
-    this.at = { x: head.x, z: head.z };
+    if (this.at && gap(this.at, head) < STEP && Math.abs(this.at.y - head.y) < 1) return;
+    this.at = { x: head.x, y: head.y, z: head.z };
     for (const s of this.list) {
-      const near = gap(s, head) < s.far;
+      const near = gap(s, head) < s.far || head.y > s.low;
       if (near === s.near) continue;
       s.near = near;
       s.object.traverse((m) => { if (near) m.layers.enable(0); else m.layers.disable(0); });
+    }
+  }
+}
+
+const TURN = Math.cos(0.1);  // og så langt du må snu deg, i radianer
+const BACK = 4;              // meter: så nær deg tegnes alt, også bak deg
+
+// Det du kan se der du står nå. Planter bak ryggen din synes ikke, men koster like mye som de foran deg.
+// Kanten er godt utenfor det brillene viser, så ingenting mangler når du snur deg. Ser du bratt opp eller ned, ser du mer til sidene.
+export class Ahead {
+  // Svarer true når det må regnes om. eye er kameraet du ser med, og mangler det, er alt med.
+  turned(head, eye) {
+    const { elements: e } = eye?.matrixWorld ?? { elements: null };
+    const flat = e ? Math.hypot(e[8], e[10]) : 0;
+    const [x, z] = flat > 0.1 ? [-e[8] / flat, -e[10] / flat] : [0, 0];
+    const edge = flat < 0.87 ? -2 : flat < 0.97 ? -0.35 : 0.2;
+    const was = this.now;
+    if (was && was.edge === edge && gap(was, head) < 1 && (edge === -2 || was.fx * x + was.fz * z > TURN)) return false;
+    this.now = { x: head.x, z: head.z, fx: x, fz: z, edge };
+    return true;
+  }
+
+  sees(p) {
+    const { x, z, fx, fz, edge } = this.now;
+    const [dx, dz] = [p.x - x + BACK * fx, p.z - z + BACK * fz];
+    return edge === -2 || dx * fx + dz * fz > edge * Math.hypot(dx, dz) || gap(p, this.now) < BACK;
+  }
+
+  forget() { this.now = null; }
+}
+
+// Plantene rundt deg. pick(head) finner de nærmeste når du har gått et stykke, og put(kind, i, p) legger plante nummer i på plass.
+export class Around {
+  constructor(meshes, pick, put) { Object.assign(this, { meshes, pick, put, ahead: new Ahead(), near: [] }); }
+
+  update(head, eye) {
+    const moved = !this.at || gap(this.at, head) >= STEP;
+    if (moved) { this.at = { x: head.x, z: head.z }; this.near = this.pick(head); this.ahead.forget(); }
+    if (this.ahead.turned(head, eye)) this.lay();
+  }
+
+  // Alle sammen, også bak deg, når det tas bilde fra et annet sted enn der du er.
+  all() { this.ahead.turned(this.at ?? { x: 0, z: 0 }, null); this.lay(); this.ahead.forget(); }
+
+  lay() {
+    const count = this.meshes.map(() => 0);
+    for (const p of this.near) if (this.ahead.sees(p)) this.put(p.kind, count[p.kind]++, p);
+    for (const [k, { geometry: g }] of this.meshes.entries()) {
+      g.instanceCount = count[k];
+      g.attributes.place.needsUpdate = g.attributes.other.needsUpdate = true;
     }
   }
 }

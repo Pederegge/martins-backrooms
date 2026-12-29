@@ -179,7 +179,7 @@ export class Rom extends DurableObject {
     const seat = [...Array(SEATS).keys()].find((i) => !here.some((p) => p.seat === i));
     const { text, no, ...voice } = JSON.parse(request.headers.get('x-tale') ?? '{}');
     ours.serializeAttachment({ seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, locked: false, room: code, ...voice });
-    ours.send(JSON.stringify({ t: 'hei', code, seat, boss: here[0]?.seat ?? seat, ...(text && { nr: text, name: voice.name, tale: voice.talk }), ...(no && { nei: true }), who: here.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk })) }));
+    ours.send(JSON.stringify({ t: 'hei', code, seat, boss: here[0]?.seat ?? seat, ...(text && { nr: text, name: voice.name, tale: voice.talk }), ...(no && { nei: true }), ...(this.env.EIER && { sikker: true }), who: here.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, eier: p.owner })) }));
     this.tell({ t: 'inn', seat, name: voice.name, talk: voice.talk }, ours);
     return new Response(null, { status: 101, webSocket: theirs });
   }
@@ -297,6 +297,17 @@ export class Rom extends DurableObject {
     try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nSe tjeneste/rom/LESMEG.md for hvordan spilleren stenges ute.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
   }
 
+  // Skiltet «OWNER». Bare kontoene i EIER får det, også på åpne steder, og de andre får bare vite at skiltet er på.
+  async owns(ws, text) {
+    const pass = typeof text === 'string' ? await readPass(this.env.BEVIS, text) : null;
+    const mine = ws.deserializeAttachment();
+    const owner = Boolean(pass && this.listed(this.env.EIER, pass.who));
+    if (mine.gone || owner === Boolean(mine.owner)) return;
+    ws.serializeAttachment({ ...mine, owner });
+    const out = JSON.stringify({ t: 'eier', f: mine.seat, on: owner });
+    for (const p of this.people(ws)) if (!apart(p, mine)) this.send(p.ws, out);
+  }
+
   // Kontoen til spilleren, signert av tjenesten til topplista. Da vises navnet på kontoen, og talen kan åpnes.
   async prove(ws, text) {
     const pass = typeof text === 'string' && text.length < 1000 ? await readPass(this.env.BEVIS, text) : null;
@@ -337,6 +348,7 @@ export class Rom extends DurableObject {
         this.tell({ t: 'jeg', me: m.me ?? null, f: mine.seat }, ws);
         break;
       case 'bevis': await this.prove(ws, m.b); break;
+      case 'eier': await this.owns(ws, m.b); break;
       case 'tale': await this.speak(ws, m); break;
       // Slår talen av for seg selv, uten å gå ut.
       case 'stille':
@@ -435,7 +447,7 @@ export class Aapen extends Rom {
     ours.serializeAttachment(mine);
     const mate = (p) => Boolean(mine.team && p.team === mine.team);
     const seen = this.seenBy(ours, mine);
-    ours.send(JSON.stringify({ t: 'hei', apen: true, nr: text, code: '', sted: mine.place, tall: seedOf(code), seat, boss: this.bossOf(ours, mine), name: mine.name, tale: mine.talk, ...(no && { nei: true }), who: seen.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, lag: mate(p) })) }));
+    ours.send(JSON.stringify({ t: 'hei', apen: true, nr: text, code: '', sted: mine.place, tall: seedOf(code), seat, boss: this.bossOf(ours, mine), name: mine.name, tale: mine.talk, ...(no && { nei: true }), ...(this.env.EIER && { sikker: true }), who: seen.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, eier: p.owner, lag: mate(p) })) }));
     for (const p of seen) this.send(p.ws, JSON.stringify({ t: 'inn', seat, name: mine.name, talk: mine.talk, lag: mate(p) }));
     await this.count();
     return new Response(null, { status: 101, webSocket: theirs });
@@ -474,6 +486,7 @@ export class Aapen extends Rom {
       case 'sperr': this.block(ws, mine, m.seat); break;
       case 'meld': await this.report(ws, mine, m); break;
       case 'flytt': await this.vote(ws, mine, m.seat); break;
+      case 'eier': await this.owns(ws, m.b); break;
       default:
     }
   }

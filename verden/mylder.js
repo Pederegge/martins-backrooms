@@ -88,8 +88,9 @@ const PAINT = /* glsl */`
 
 export class Throng {
   // people er [{ kind, clip, at: [x, h, z], face, size, phase, rate, path, speed, greets, tint }]. path er punkter den går fram og tilbake langs, eller i ring med loop.
-  constructor(data, people, light, sound = null) {
-    Object.assign(this, { data, light, sound, time: 0, group: new THREE.Group() });
+  // near, most, reach og behind er som NEAR, MOST, REACH og BEHIND, for steder der det må være lettere.
+  constructor(data, people, light, { near = NEAR, most = MOST, reach = REACH, behind = BEHIND } = {}) {
+    Object.assign(this, { data, light, near, most, reach, behind, time: 0, group: new THREE.Group() });
     this.moves = new THREE.DataTexture(data.moves, data.wide, data.frames * data.sets.length, THREE.RGBAFormat, THREE.HalfFloatType);
     this.about = new Float32Array(COLS * people.length * 4);
     this.who = new THREE.DataTexture(this.about, COLS, people.length, THREE.RGBAFormat, THREE.FloatType);
@@ -216,7 +217,7 @@ export class Throng {
   update(delta, head, forward) {
     this.time += delta;
     const flat = hypot(forward.x, forward.z) || 1;
-    const { clips, frames } = this.data;
+    const { behind, data: { clips, frames } } = this;
     const seen = [];
     let relit = 0;
     for (const p of this.people) {
@@ -224,7 +225,7 @@ export class Throng {
       const [dx, dy, dz] = [p.x - head.x, p.h + 0.6 - head.y, p.z - head.z];
       p.gap = hypot(dx, dy, dz);
       const ahead = (dx * forward.x + dz * forward.z) / (flat * (hypot(dx, dz) || 1));
-      const shows = !p.away && p.gap < REACH && (p.gap < BEHIND[0] || ahead > (p.gap < BEHIND[2] ? BEHIND[1] : BEHIND[3]));
+      const shows = !p.away && p.gap < this.reach && (p.gap < behind[0] || ahead > (p.gap < behind[2] ? behind[1] : behind[3]));
       const now = clips[p.doing];
       p.t = (p.t + (delta * p.rate * now.many) / now.long) % now.many;
       p.mix = max(0, p.mix - delta / FADE);
@@ -239,7 +240,7 @@ export class Throng {
       seen.push(p);
     }
     this.who.needsUpdate = true;
-    const close = new Set(seen.filter((p) => p.gap < NEAR).sort((a, b) => a.gap - b.gap).slice(0, MOST));
+    const close = new Set(seen.filter((p) => p.gap < this.near).sort((a, b) => a.gap - b.gap).slice(0, this.most));
     this.flocks.forEach((pair, n) => pair.forEach((mesh, far) => {
       const { who } = mesh.geometry.attributes;
       let many = 0;

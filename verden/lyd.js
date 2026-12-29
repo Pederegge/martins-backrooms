@@ -1,4 +1,5 @@
 // Spiller musikk og lyder. Hver lyd kommer fra et sted og blir dumpere når det er vegger imellom.
+import { speakers } from './lydbryter.js';
 import { CELL, LOOPING, SOUNDS } from './bane.js';
 import { setting } from './innstillinger.js';
 import { sealed } from './laaser.js';
@@ -14,7 +15,7 @@ const DUCK = 0.3;       // så mye viker slagene og stemmene når musikken skinn
 const BESIDE = 0.35;    // og av lydene i rommet mens Mango snakker
 const TASTE = 0.9;      // så lenge hører du det du stiller på i pausemenyen
 const CROWD = 8;        // så mange ganger kan den samme lyden gå på likt
-const ASIDE = 0.22;     // så mye er igjen av musikken mens noen snakker
+const ASIDE = 0.4;      // så mye er igjen av musikken mens noen snakker
 const FADING = 0.4;     // sekunder lyden bruker på å bli borte når banen lukkes
 const LOUDNESS = { vifte: 0.4, summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
 
@@ -64,7 +65,7 @@ export async function hear(context, name) {
   sample?.stop();
   const gain = context.createGain();
   gain.gain.value = 0.7 * (LOUDNESS[name] ?? 1);
-  gain.connect(context.destination);
+  gain.connect(speakers(context));
   const source = play(context, buffer, name, gain);
   if (isLoop(name)) {
     gain.gain.setValueAtTime(gain.gain.value, context.currentTime + 5);
@@ -92,7 +93,7 @@ export class Soundscape {
     // Alt går gjennom et tak til slutt, så ingenting sprekker når mye skjer på en gang. Taket løfter litt, og det tas igjen med end.
     const roof = new DynamicsCompressorNode(context, { threshold: -4, knee: 3, ratio: 20, attack: 0.002, release: 0.15 });
     this.end = new GainNode(context, { gain: 0.8 });
-    roof.connect(this.end).connect(context.destination);
+    roof.connect(this.end).connect(speakers(context));
     this.out = context.createGain();
     this.beside = context.createGain(); // lydene i rommet viker når Mango snakker
     // Det spilleren har stilt på i menyen, ligger ytterst, så ingenting annet i spillet endrer det.

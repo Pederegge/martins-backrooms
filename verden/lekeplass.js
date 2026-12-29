@@ -1,14 +1,18 @@
 // Lekene i Sandbox: baller, ender og bananer i alle størrelser. De spretter i gulv, vegger og kasser, og kan bæres, kastes, skytes og sparkes.
+// Peker du på noe langt unna og griper, kommer det til deg i gripestrålen. Tar du i en leke med begge hendene, kan du dra den stor eller klemme den liten.
 // Med venner over nett regnes en leke ut hos den som rørte den sist, og de andre følger etter. mark teller hver gang noen tar over.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { passes } from '../monstre/blaster.js';
+import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { TOYS, boing, squeak } from './leker.js';
 import { contacts } from './flater.js';
 import { SURFACE } from './vann.js';
+import { Ray } from './gripestraale.js';
+import { notches } from './tastatur.js';
 
-const MOST = 14;               // leker på banen. Den eldste som ingen holder, blir borte når det kommer en til
+const MOST = 18;               // leker på banen. Den eldste som ingen holder, blir borte når det kommer en til
 const FALL = 8;
 const POWER = 1.25;            // kastet går litt lenger enn hånden din skulle tilsi
 const FASTEST = 12;            // meter i sekundet
@@ -17,6 +21,10 @@ const NEAR = 2.4;              // og så nær på skjermen
 const HARD = 4.5;              // så fort må den gå for å velte noen
 const SPEAKS = 0.1;            // sekunder mellom hver gang vi sier hvor en leke er
 const REMINDS = 3;             // og hvor de som ligger stille, er
+const REACH = 16;              // så langt når gripestrålen
+const REELS = 13;              // og så fort drar den til seg, i meter i sekundet
+const [SMALLEST, BIGGEST] = [0.05, 0.9]; // så liten og så stor kan en leke bli
+const NOTCH = 1.18;            // hvor mye større den blir for hvert hakk på hjulet
 
 const v = new THREE.Vector3();
 const n = new THREE.Vector3();
@@ -25,6 +33,18 @@ const short = (x) => Math.round(x * 100) / 100;
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 const [red, beach, green, banana, , duck] = TOYS;
+// Ballongen stiger, og festes i det den treffer: leker og monstre. Nok ballonger løfter hva som helst. Holder du den selv, blir du lett.
+const STRING = 0.42;           // så lang er snora
+const STICKS = 3;              // sekunder etter at du slapp den, den kan feste seg
+const BIND = 0.22;             // så nær må den være
+const balloon = {
+  r: 0.15, spring: 0.35, voice: 'ballong',
+  make: () => [
+    paint(new THREE.SphereGeometry(0.15, 30, 22).scale(1, 1.16, 1), (x, y) => (y < -0.16 ? '#a81f4c' : '#ff3f7f'), 0.03),
+    paint(new THREE.ConeGeometry(0.028, 0.04, 12).translate(0, -0.185, 0), '#a81f4c', 0),
+    paint(new THREE.CylinderGeometry(0.0035, 0.0035, STRING - 0.2, 5).translate(0, -0.2 - (STRING - 0.2) / 2, 0), '#f4ead2', 0),
+  ],
+};
 // of er formen i leker.js, og big hvor mange ganger så stor den er.
 export const KINDS = {
   ball: { name: 'BALL', of: red, big: 1.4 },
@@ -35,6 +55,7 @@ export const KINDS = {
   hugeduck: { name: 'GIANT DUCK', of: duck, big: 7, spring: 0.55 },
   banana: { name: 'BANANA', of: banana, big: 1.5 },
   hugebanana: { name: 'GIANT BANANA', of: banana, big: 7 },
+  balloon: { name: 'BALLOON', of: balloon, big: 1, lifts: true },
 };
 
 export const sizeOf = (kind) => ({ r: KINDS[kind].of.r * KINDS[kind].big });
@@ -45,9 +66,26 @@ const shape = (of) => { if (!shapes.has(of)) shapes.set(of, mergeGeometries(of.m
 export class Playground {
   // range er kapittelet, se sandkasse.js.
   constructor(range) {
-    Object.assign(this, { range, game: range.game, bane: range.bane, toys: [], made: 0, clock: 0, wait: 0, remind: 0, held: { L: null, R: null }, trail: { L: [], R: [] }, was: { L: true, R: true }, gone: new Set() });
+    Object.assign(this, { range, game: range.game, bane: range.bane, toys: [], made: 0, clock: 0, wait: 0, remind: 0, held: { L: null, R: null }, trail: { L: [], R: [] }, was: { L: true, R: true }, gone: new Set(), rays: { L: new Ray(range.group), R: new Ray(range.group) }, stretch: null });
+    this.listen();
     this.shade = contacts(Array.from({ length: MOST }, () => ({ at: [0, -50, 0], wide: [0, 0] })));
     range.group.add(this.shade);
+  }
+
+  // På skjerm: T griper på avstand eller legger fra seg, og hjulet gjør det du holder større og mindre. Begge kommer før våpnene.
+  listen() {
+    const turns = notches((d) => { const t = this.held.R; if (t && !t.beast) this.resize(t, t.big * (d < 0 ? NOTCH : 1 / NOTCH)); });
+    this.wheel = (e) => { if (!this.held.R || this.game.inVR) return; e.stopImmediatePropagation(); turns(e); };
+    this.key = (e) => {
+      const { game } = this;
+      if (e.code !== 'KeyT' || e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea, select') || game.inVR || !game.running || game.light || game.trip || !this.range.playing) return;
+      if (!this.held.R && !this.far(game.head, game.forward)) return;
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (this.held.R) this.release('R'); else this.pull('R', this.far(game.head, game.forward));
+    };
+    addEventListener('wheel', this.wheel, { capture: true, passive: true });
+    addEventListener('keydown', this.key, true);
   }
 
   get seat() { return this.game.together.room.seat ?? 0; }
@@ -61,7 +99,7 @@ export class Playground {
     mesh.position.copy(at);
     mesh.frustumCulled = false;
     this.range.group.add(mesh);
-    const t = { id, kind, mesh, at: mesh.position, r: of.r * big, spring: of.spring, air: of.air, voice: of.voice, ...more, speed: new THREE.Vector3(), spin: new THREE.Vector3(), goal: null, rest: false, owner: this.seat, mark: 0, holder: null, last: 0, by: 'you' };
+    const t = { id, kind, mesh, at: mesh.position, r: of.r * big, spring: of.spring, air: of.air, voice: of.voice, ...more, speed: new THREE.Vector3(), spin: new THREE.Vector3(), goal: null, rest: false, owner: this.seat, mark: 0, holder: null, wide: of.r, big, last: 0, by: 'you' };
     mesh.rotation.y = Math.random() * 6;
     this.toys.push(t);
     return t;
@@ -83,7 +121,7 @@ export class Playground {
     if (i >= 0) {
       const [t] = this.toys.splice(i, 1);
       t.mesh.removeFromParent();
-      for (const side of ['L', 'R']) if (this.held[side] === t) this.held[side] = null;
+      for (const side of ['L', 'R']) if (this.held[side] === t) { this.held[side] = this.stretch = null; this.rays[side].hide(); }
       this.range.puffs.puff(t.at.x, t.at.y, t.at.z, t.r, 0.6, 0, 0.4, 0);
     }
     if (tell) this.range.net.tell('vekk', { i: id });
@@ -91,12 +129,62 @@ export class Playground {
 
   clear() { for (const t of [...this.toys]) this.remove(t.id); }
 
+  // --- Ballongene ---
+
+  // Hvor mange du holder i hendene.
+  get aloft() { return ['L', 'R'].filter((s) => this.held[s]?.lifts && !this.held[s].pulls).length; }
+
+  tied(id) { return this.toys.filter((t) => t.tie === id); }
+
+  // Det en ballong er festet i: stedet snora er bundet, eller ingenting når det er borte.
+  knot(t) {
+    if (t.tie.startsWith('b')) {
+      const b = this.range.beasts.list.find((o) => `b${o.slot}` === t.tie && o.ready && o.monster.away <= 0);
+      return b ? this.range.beasts.middle(b).add(v.set(0, 0.5 * b.monster.kind.size, 0)) : null;
+    }
+    const o = this.toys.find((q) => q.id === t.tie);
+    return o ? o.at.clone().setY(o.at.y + 0.8 * o.r) : null;
+  }
+
+  // En ballong du nettopp slapp, fester seg i det den kommer borti.
+  binds(t) {
+    if (t.tie || !(this.clock < t.sticks)) return;
+    const low = v.copy(t.at).setY(t.at.y - 0.5 * STRING * t.big);
+    const near = (at, r) => Math.min(at.distanceTo(t.at), at.distanceTo(low)) < r + BIND;
+    const o = this.toys.find((q) => !q.lifts && q.holder !== 'you' && near(q.at, q.r));
+    const b = o ? null : this.range.beasts.list.find((q) => q.ready && q.monster.away <= 0 && near(this.range.beasts.middle(q), 0.55 * q.monster.kind.size));
+    if (!o && !b) return;
+    t.tie = o ? o.id : `b${b.slot}`;
+    this.voiceOf(t, 1);
+    this.say(t);
+  }
+
+  // Den henger over det den er festet i, og flere ballonger sprer seg.
+  hangs(t, dt) {
+    const at = this.knot(t);
+    if (!at) { t.tie = null; t.speed.set(0, 0.5, 0); return; }
+    const all = this.tied(t.tie);
+    const [i, many] = [all.indexOf(t), all.length];
+    const out = many > 1 ? 0.13 * Math.sqrt(many) * t.big : 0;
+    const a = (i / many) * 6.28 + this.clock * 0.25;
+    at.add(v.set(Math.cos(a) * out, STRING * t.big + 0.04 * Math.sin(this.clock * 1.7 + i), Math.sin(a) * out));
+    t.at.lerp(at, 1 - Math.exp(-10 * dt));
+    t.mesh.quaternion.slerp(turn.setFromUnitVectors(n.set(0, 1, 0), v.set(Math.cos(a) * out, STRING * t.big, Math.sin(a) * out).normalize()), 1 - Math.exp(-8 * dt));
+  }
+
+  pop(t) {
+    const { x, y, z } = t.at;
+    this.range.confetti(t.at);
+    this.game.sound.from('bit', [x, y, z], { level: 1.2, rate: 2.6, reach: 6 });
+    this.remove(t.id, true);
+  }
+
   // --- Venner over nett ---
 
   say(t, to) {
     if (!this.range.net.company) return;
     const { at, speed, mesh: { quaternion: q } } = t;
-    this.range.net.tell('leke', { i: t.id, k: t.kind, m: t.mark, h: t.holder ? 1 : 0, p: [at.x, at.y, at.z].map(short), v: [speed.x, speed.y, speed.z].map(short), q: [q.x, q.y, q.z, q.w].map(short) }, to);
+    this.range.net.tell('leke', { i: t.id, k: t.kind, m: t.mark, h: t.holder ? 1 : 0, b: short(t.big), o: t.tie ?? 0, p: [at.x, at.y, at.z].map(short), v: [speed.x, speed.y, speed.z].map(short), q: [q.x, q.y, q.z, q.w].map(short) }, to);
   }
 
   // Jeg rørte den, og nå er den min.
@@ -109,16 +197,18 @@ export class Playground {
 
   heard(d, seat) {
     const good = (a, many, most) => Array.isArray(a) && a.length === many && a.every((x) => Number.isFinite(x) && Math.abs(x) < most);
-    if (typeof d.i !== 'string' || d.i.length > 20 || !Object.hasOwn(KINDS, d.k) || !good(d.p, 3, 500) || !good(d.v, 3, 60) || !good(d.q, 4, 1.1) || !Number.isInteger(d.m) || this.gone.has(d.i)) return;
+    if (typeof d.i !== 'string' || d.i.length > 20 || !Object.hasOwn(KINDS, d.k) || !good(d.p, 3, 500) || !good(d.v, 3, 60) || !good(d.q, 4, 1.1) || !Number.isInteger(d.m) || !(d.b > 0) || this.gone.has(d.i)) return;
     let t = this.toys.find((o) => o.id === d.i);
     if (!t) {
       if (this.toys.length >= MOST + 6) return;
       t = this.make(d.k, v.set(...d.p), d.i);
       Object.assign(t, { owner: seat, mark: d.m });
     } else if (d.m < t.mark || (d.m === t.mark && t.owner !== seat && seat > t.owner)) return;
-    if (this.held.L === t) this.held.L = null; // den andre rakk det først
-    if (this.held.R === t) this.held.R = null;
+    for (const s of ['L', 'R']) if (this.held[s] === t) { this.held[s] = this.stretch = null; this.rays[s].hide(); } // den andre rakk det først
+    t.pulls = false;
     Object.assign(t, { owner: seat, mark: d.m, holder: d.h ? `p${seat}` : null, by: `p${seat}`, goal: new THREE.Vector3(...d.p), rest: false });
+    t.tie = typeof d.o === 'string' && d.o.length <= 20 ? d.o : null;
+    if (d.b !== short(t.big)) this.resize(t, d.b);
     t.speed.set(...d.v);
     (t.turn ??= new THREE.Quaternion()).set(...d.q).normalize();
   }
@@ -144,31 +234,118 @@ export class Playground {
     this.palms = [];
     if (!game.inVR) {
       const t = this.held.R;
-      if (t) this.hold(t, v.set(0.1, -0.16 - 0.4 * t.r, -0.5 - t.r).applyMatrix4(camera.matrixWorld), camera.getWorldQuaternion(turn));
+      if (t && (t.beast || t.pulls)) this.reel('R', v.set(0.25, -0.25, -0.3).applyMatrix4(camera.matrixWorld).clone(), game.forward, delta);
+      else this.rays.R.hide();
+      if (t && !t.beast && !t.pulls) this.hold(t, v.set(0.1, -0.16 - 0.4 * t.r, -0.5 - t.r).applyMatrix4(camera.matrixWorld), camera.getWorldQuaternion(turn));
       return;
     }
     const down = this.pads();
     for (const side of ['L', 'R']) {
       const hand = hands[side];
-      if (!hand || game.trip) { this.release(side); this.trail[side].length = 0; this.was[side] = true; continue; }
+      if (!hand || game.trip) { this.rays[side].hide(); this.release(side); this.trail[side].length = 0; this.was[side] = true; continue; }
       const palm = hand.position.clone().addScaledVector(hand.direction, 0.09);
       const trail = this.trail[side];
       trail.push({ at: palm, left: delta });
       while (trail.length > 7) trail.shift();
       const t = this.held[side];
-      if (t) {
+      const { stretch } = this;
+      this.rays[side].hide();
+      if (stretch?.side === side) {
+        hand.hold = 1;
+        if (!down[side]) this.stretch = null;
+      } else if (t && (t.beast || t.pulls)) {
+        hand.hold = 1;
+        this.reel(side, palm, hand.direction, delta);
+        if (!down[side] && this.held[side]) this.release(side, t.beast ? null : this.pace(trail).multiplyScalar(POWER));
+      } else if (t && stretch) {
+        // Begge hendene har den. Den er midt mellom dem og like stor som hendene er langt fra hverandre.
+        const other = hands[stretch.side];
+        hand.hold = 1;
+        if (!other) this.stretch = null;
+        else {
+          const to = other.position.clone().addScaledVector(other.direction, 0.09);
+          this.resize(t, stretch.big * Math.max(0.05, to.distanceTo(palm)) / stretch.far);
+          // Hendene ligger på utsiden av den, så en stor leke vokser bort fra deg og ikke inn i ansiktet.
+          const ahead = Math.sqrt(Math.max(0, t.r ** 2 - 0.25 * to.distanceToSquared(palm)));
+          this.hold(t, v.copy(palm).add(to).multiplyScalar(0.5).addScaledVector(n.copy(game.forward).setY(0).normalize(), ahead), t.mesh.quaternion);
+          if (!down[side]) { this.held[side] = null; this.held[stretch.side] = t; this.stretch = null; }
+        }
+      } else if (t) {
         hand.hold = 1;
         this.hold(t, v.copy(palm).addScaledVector(hand.direction, Math.max(0, t.r - 0.06)), turn.setFromUnitVectors(n.set(0, 0, 1), hand.direction));
         if (!down[side]) this.release(side, this.pace(trail).multiplyScalar(POWER));
       } else if (down[side] && !this.was[side]) {
         const near = this.toys.filter((o) => o.at.distanceTo(palm) < GRAB + o.r).sort((a, b) => a.at.distanceTo(palm) - a.r - b.at.distanceTo(palm) + b.r)[0];
-        if (near) this.take(side, near);
-      } else if (trail.length > 2) this.palms.push({ at: palm, side, speed: this.pace(trail) });
+        const other = side === 'L' ? 'R' : 'L';
+        if (near && near === this.held[other] && !near.pulls) {
+          this.stretch = { side, big: near.big, far: Math.max(0.12, this.trail[other].at(-1)?.at.distanceTo(palm) ?? 0.12) };
+          game.shudder?.(0.4, 40, side);
+        } else if (near) this.take(side, near);
+        else if (!game.arms?.hands?.[side]?.near) { const seen = this.far(palm, hand.direction); if (seen) this.pull(side, seen); }
+      } else {
+        const seen = this.range.playing && this.far(palm, hand.direction);
+        if (seen) this.rays[side].aim(palm, hand.direction, this.middle(seen), 0.5 * seen.r + 0.05, 0, 0.55);
+        if (trail.length > 2) this.palms.push({ at: palm, side, speed: this.pace(trail) });
+      }
       this.was[side] = down[side];
     }
   }
 
   hold(t, at, how) { t.at.copy(at); t.mesh.quaternion.copy(how); }
+
+  // --- Gripestrålen ---
+
+  middle(t) { return t.beast ? this.range.beasts.middle(t.beast) : t.at; }
+
+  // Det strålen treffer: en leke eller et monster, det som er nærmest midten av den. Det må være fri sikt dit.
+  far(from, way) {
+    let best = null;
+    const tries = (t, at) => {
+      const to = n.copy(at).sub(from);
+      const along = to.dot(way);
+      if (along < 0.3 || along > REACH) return;
+      const off = to.addScaledVector(way, -along).length() - t.r;
+      if (off > 0.1 + 0.05 * along || (best && off / along >= best.off)) return;
+      if (this.bane.wallsBetween(from.x, from.z, at.x, at.z) || this.bane.lofts.between(from, at)) return;
+      best = { t, off: off / along };
+    };
+    for (const t of this.toys) if (!t.holder) tries(t, t.at);
+    for (const b of this.range.beasts.list) if (this.range.beasts.stands(b) && !(b.fly?.held)) tries({ beast: b, r: 0.45 * b.monster.kind.size }, this.range.beasts.middle(b));
+    return best?.t ?? null;
+  }
+
+  pull(side, t) {
+    if (t.beast) { this.range.beasts.grab(t.beast); this.held[side] = t; this.trail[side].length = 0; } else { this.take(side, t); t.pulls = true; }
+    this.game.sound.once('ping');
+    this.game.shudder?.(0.6, 90, side);
+  }
+
+  // Drar det til hånden. Lekene ender i den, og monstrene blir hengende foran deg, så du kan svinge dem rundt.
+  reel(side, palm, way, delta) {
+    const t = this.held[side];
+    const dt = Math.min(delta, 0.05);
+    if (t.beast) {
+      const { beasts } = this.range;
+      const { size } = t.beast.monster.kind;
+      if (!beasts.lift(t.beast, v.copy(palm).addScaledVector(way, 1.5 + 0.6 * size), dt)) { this.held[side] = null; this.rays[side].hide(); return; }
+      this.rays[side].aim(palm, way, beasts.middle(t.beast), 0.3 * size, 0.8);
+      return;
+    }
+    const to = v.copy(palm).addScaledVector(way, Math.max(0, t.r - 0.06));
+    const far = to.distanceTo(t.at);
+    const step = Math.min(far, REELS * dt);
+    if (far > 1e-4) t.at.addScaledVector(n.copy(to).sub(t.at).divideScalar(far), step);
+    t.mesh.rotation.y += 5 * dt;
+    if (far - step < 0.12) { t.pulls = false; this.trail[side].length = 0; this.voiceOf(t, 0.7); this.game.shudder?.(0.7, 60, side); this.rays[side].hide(); } else this.rays[side].aim(palm, way, t.at, 0.7 * t.r + 0.04, 0.8);
+  }
+
+  // big er hvor mange ganger større enn formen i leker.js den er.
+  resize(t, big) {
+    t.big = THREE.MathUtils.clamp(big, SMALLEST / t.wide, BIGGEST / t.wide);
+    t.r = t.wide * t.big;
+    t.mesh.scale.setScalar(t.big);
+    t.rest = false;
+  }
 
   // Farten til hånden der svingen var raskest, for man slipper ofte litt sent. Farten du går med, er med i den.
   pace(trail) {
@@ -184,7 +361,7 @@ export class Playground {
     for (const s of ['L', 'R']) if (this.held[s] === t) this.held[s] = null;
     this.claim(t);
     this.held[side] = t;
-    Object.assign(t, { holder: 'you', by: 'you', rest: false });
+    Object.assign(t, { holder: 'you', by: 'you', rest: false, tie: null });
     this.trail[side].length = 0;
     this.game.shudder?.(0.4, 40, side);
     this.voiceOf(t, 0.7);
@@ -195,8 +372,13 @@ export class Playground {
     const t = this.held[side];
     if (!t) return;
     this.held[side] = null;
+    if (this.stretch) this.stretch = null;
+    this.rays[side].hide();
+    if (t.beast) { this.range.beasts.toss(t.beast, speed); return; }
     t.holder = null;
+    t.pulls = false;
     t.free = this.clock + 0.3;
+    if (t.lifts) t.sticks = this.clock + STICKS;
     t.speed.set(0, 0, 0);
     if (speed) t.speed.copy(speed).clampLength(0, FASTEST);
     if (t.speed.length() > 1.6) { t.spin.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(10); this.game.sound.once('kast'); }
@@ -230,14 +412,16 @@ export class Playground {
   shot(bolt, from) {
     const t = this.toys.find((o) => o.holder !== 'you' && passes(from, bolt.at, o.at) < o.r + bolt.size);
     if (!t) return false;
+    if (t.lifts) { if (bolt.mine || bolt.back) this.pop(t); return true; }
     if (bolt.mine || bolt.back) this.push(t, n.copy(bolt.way).multiplyScalar((bolt.heavy ? 9 : 4) / Math.max(0.6, t.r * 2)).add(v.set(0, 1.4, 0)));
     return true;
   }
 
   blast(p, wide) {
-    for (const t of this.toys) {
+    for (const t of [...this.toys]) {
       const far = t.at.distanceTo(p);
       if (t.holder || far > wide + t.r + 1) continue;
+      if (t.lifts) { if (t.owner === this.seat) this.pop(t); continue; }
       this.push(t, n.copy(t.at).sub(p).setY(Math.abs(t.at.y - p.y) + 0.8).normalize().multiplyScalar(9 * (1 - 0.6 * far / (wide + t.r + 1))));
     }
   }
@@ -255,11 +439,13 @@ export class Playground {
     if (speaks) this.wait = SPEAKS;
     if (reminds) this.remind = REMINDS;
     for (const t of [...this.toys]) {
-      if (t.owner !== this.seat) this.follow(t, dt);
+      if (t.tie && !t.holder) this.hangs(t, dt);
+      else if (t.owner !== this.seat) this.follow(t, dt);
       else if (!t.holder) {
         for (const h of this.palms ?? []) this.slap(t, h);
-        for (const f of fighters) this.kick(t, f, dt);
-        if (!t.rest) { const steps = Math.ceil(dt / 0.014 * Math.max(1, t.speed.length() * 0.014 / t.r)); for (let i = 0; i < steps && !t.rest; i++) this.move(t, dt / steps); this.meets(t); }
+        if (t.lifts) this.binds(t); else for (const f of fighters) this.kick(t, f, dt);
+        if (t.rest && this.toys.some((o) => o.tie === t.id)) t.rest = false;
+        if (!t.rest) { const steps = Math.ceil(dt / 0.014 * Math.max(1, t.speed.length() * 0.014 / t.r)); for (let i = 0; i < steps && !t.rest; i++) this.move(t, dt / steps); if (!t.lifts) this.meets(t); }
         if (t.at.y < this.bane.groundAt(t.at.x, t.at.z) - 5) { this.remove(t.id, true); continue; }
       }
       if (t.owner === this.seat && (reminds || (speaks && (!t.rest || t.holder)))) this.say(t);
@@ -340,7 +526,20 @@ export class Playground {
   move(t, dt) {
     const { at, speed, r } = t;
     const { bane, game } = this;
-    speed.y -= FALL * (game.arms?.pull ?? 1) * dt;
+    if (t.lifts) {
+      // Den stiger rolig til den ligger under taket, og snora henger rett ned.
+      speed.y += 2.2 * dt;
+      speed.multiplyScalar(Math.exp(-2.4 * dt));
+      t.spin.set(0, 0, 0);
+      t.mesh.quaternion.slerp(turn.identity(), 1 - Math.exp(-5 * dt));
+      if (at.y > this.bane.groundAt(at.x, at.z) + 22) { this.remove(t.id, true); t.rest = true; return; }
+    } else speed.y -= FALL * (this.range.moon ? 0.22 : 1) * dt;
+    const pulls = t.lifts ? 0 : this.tied(t.id).length;
+    if (pulls) {
+      speed.y += (FALL * (this.range.moon ? 0.22 : 1) * 1.2 * pulls) / Math.max(1, r / 0.15) * dt;
+      speed.multiplyScalar(Math.exp(-1.6 * dt));
+      if (at.y > this.bane.groundAt(at.x, at.z) + 5) speed.y = Math.min(speed.y, 0);
+    }
     if (t.air) speed.multiplyScalar(Math.exp(-t.air * 0.5 * dt));
     if (this.range.sunk(at.x, at.z)) this.floats(t, dt);
     for (const axis of ['x', 'z']) {
@@ -358,6 +557,7 @@ export class Playground {
     for (const b of bane.furniture.boxes) if (b.high > floor && b.high < at.y - r * 0.3 && Math.abs(b.x - at.x) < 2 && Math.abs(b.z - at.z) < 2 && bane.furniture.touches(at.x, b.high - 0.03, at.z, 0)) floor = b.high;
     if (at.y > roof - r) { at.y = Math.max(floor + r, roof - r); this.bounce(t, n.set(0, -1, 0)); }
     if (at.y < floor + r) { at.y = floor + r; this.bounce(t, n.set(0, 1, 0)); }
+    t.rest = t.rest && !pulls;
     const spin = t.spin.length();
     if (spin > 0.05) t.mesh.quaternion.premultiply(turn.setFromAxisAngle(n.copy(t.spin).divideScalar(spin), spin * dt));
   }
@@ -393,7 +593,7 @@ export class Playground {
       const [a, b] = [toys[i], toys[k]];
       const far = n.copy(b.at).sub(a.at).length();
       const deep = a.r + b.r - far;
-      if (deep <= 0 || far < 1e-4 || (a.rest && b.rest)) continue;
+      if (deep <= 0 || far < 1e-4 || (a.rest && b.rest) || a.tie || b.tie) continue;
       n.divideScalar(far);
       const into = a.speed.dot(n) - b.speed.dot(n);
       for (const [t, o, s] of [[a, b, -1], [b, a, 1]]) {
@@ -430,6 +630,9 @@ export class Playground {
   }
 
   dispose() {
+    removeEventListener('wheel', this.wheel, true);
+    removeEventListener('keydown', this.key, true);
+    for (const ray of Object.values(this.rays)) ray.dispose();
     for (const t of this.toys) t.mesh.removeFromParent();
     this.shade.geometry.dispose();
     this.shade.removeFromParent();

@@ -72,7 +72,7 @@ export class Plank {
     if (news !== this.news) { this.news = news; this.left = STAY; }
     if (keep) this.left = Math.max(this.left, 0.3);
     this.left = Math.max(0, this.left - delta);
-    const show = this.left > 0 && !game.trip && !game.scare && !game.quest?.chapter?.building;
+    const show = this.left > 0 && !game.trip && !game.scare && !(game.noteLeft > 0) && !game.quest?.chapter?.building && !game.quest?.chapter?.box; // kartet i borgen har alt på seg
     this.out += ((show ? 1 : 0) - this.out) * Math.min(1, delta * 10);
     mesh.visible = this.out > 0.03;
     if (!mesh.visible) { this.placed = false; return; }

@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { Bazooka } from '../verden/bazooka.js';
 import { Puffs, air } from '../verden/ruinlys.js';
 import { shared } from '../verden/flater.js';
-import { MIRROR, MIRROR_UNIFORMS } from './klinge.js';
 
 export const ROCKETS = 4;  // så mange er det i den når du finner den
 const NEAR = 1.3;          // så nær går du for å ta den første gangen, i meter
@@ -16,28 +15,13 @@ const FLIES = 1.5;         // sekunder den er i lufta når publikum kaster den n
 const [OFF, HIGH] = [12, 5]; // så langt unna og så høyt oppe sitter de
 const RESTS = 4;           // sekunder en tom en blir liggende
 
-const metal = () => new THREE.ShaderMaterial({
-  uniforms: { ...MIRROR_UNIFORMS, uNoise: shared.uNoise }, side: THREE.DoubleSide,
-  vertexShader: 'attribute vec3 tint; varying vec3 vTint, vN, vWorld, vP; void main() { vTint = tint; vP = position; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-  fragmentShader: `uniform sampler2D uNoise; varying vec3 vTint, vN, vWorld, vP; ${MIRROR}
-    void main() {
-      vec3 view = normalize(cameraPosition - vWorld), n = normalize(vN);
-      if (dot(n, view) < 0.0) n = -n;
-      float worn = texture2D(uNoise, vP.zy * 1.7 + vP.x).r * 0.6 + texture2D(uNoise, vP.zy * 6.0 + vP.xz).g * 0.4;
-      float bare = smoothstep(0.60, 0.72, worn);
-      vec3 paint = pow(vTint, vec3(2.2)) * mix(0.18, 0.62, worn), c = paint * (0.30 + 0.22 * n.y) + mix(paint * 0.35, vec3(0.30), bare * 0.5) * room(reflect(-view, n));
-      gl_FragColor = vec4(c, 1.0);
-      #include <colorspace_fragment>
-    }`,
-});
-
 export class ArenaBazooka extends Bazooka {
   constructor(game, group) {
     const puffs = new Puffs(shared.uNoise, 70, [0.5, 0.47, 0.44]);
     // Røyken helt inntil øynene ble en grå vegg, så den slippes ikke ut der.
     const smoke = { puff: (x, y, z, ...how) => { if (Math.hypot(x - game.head.x, y - game.head.y, z - game.head.z) > 1.6) puffs.puff(x, y, z, ...how); } };
-    super(game, group, { iron: metal() }, {
-      puffs: smoke, load: ROCKETS, most: ROCKETS, self: 4,
+    super(game, group, {
+      puffs: smoke, land: true, load: ROCKETS, most: ROCKETS, self: 5.5,
       targets: () => this.foes(),
       ground: (x, z) => (game.bane.isInside(x, z) ? game.bane.groundAt?.(x, z) ?? 0 : 99), // veggen stopper den også, men ikke når du skal treffe maskinen oppe på tribunen
       onEmpty: () => this.hurl(),
@@ -197,7 +181,6 @@ export class ArenaBazooka extends Bazooka {
 
   dispose() {
     this.reset();
-    const { balls, sparks, rings } = this.blasts;
-    for (const o of [this.root, this.ring, this.shell, this.cloud, balls, sparks, rings]) o.removeFromParent();
+    for (const o of [this.root, this.ring, this.shell, this.cloud, ...this.blasts.all]) o.removeFromParent();
   }
 }

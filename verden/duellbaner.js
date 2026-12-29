@@ -146,17 +146,26 @@ const GROUNDS = {
     places: [[12, 18], [20, 18], [17, 16], [11, 13], [19, 13], [15, 11], [13, 7], [20, 7]], golden: [[16, 13], [16, 6], [9, 12], [23, 16]],
     lamps: [],
   },
-  // Skytebanen i kokosnøttmodusen, se skytebane.js. Den er ikke med blant banene man velger. Kassene er bordene våpnene ligger på.
+  // Skytebanen i kokosnøttmodusen, se skytebane.js. Den er ikke med blant banene man velger. Våpnene ligger på stubbene.
   skyting: {
     name: 'GUN RANGE', land: 'jungelen', own: true,
     start: [16, 23, 0], home: [19, 25, 2], sign: [16, 21],
-    boxes: Array.from({ length: 9 }, (_, i) => [(33 + (i - 4) * 1.55) / CELL, 41.6 / CELL, 0, LOW]),
+    range: { tables: Array.from({ length: 9 }, (_, i) => ({ x: 33 + (i - 4) * 1.55, z: 41.6 })), high: 0.5 }, boxes: [],
+    pickups: {}, doors: [[16, 24]], places: [[16, 23]], golden: [[16, 25]], lamps: [],
+  },
+  // Den samme plassen i mesterskapet. Der får du våpenet i hånden, så det ligger bare en lav stokk der man skal stå bak.
+  mesterskap: {
+    name: 'CHAMPIONSHIP', land: 'jungelen', own: true,
+    start: [16, 23, 0], home: [19, 25, 2], sign: [16, 21],
+    range: { log: { x: 33, y: 0.1, z: 42.2, thick: 0.8, lean: 0 } }, boxes: [],
     pickups: {}, doors: [[16, 24]], places: [[16, 23]], golden: [[16, 25]], lamps: [],
   },
   // Bassengene i de hvite flisgangene. Bare i Sandbox, for i Gun Ape PvP skal ingen svømme.
   basseng: { name: 'POOLS', make: () => ({ ...maze(2), air: { fogColour: 'bla', darkness: 0.04, fog: 0.05 } }), wet: true },
   // Gangene fra Endless halls. De er nye hver gang du kommer dit.
   uendelig: { name: 'ENDLESS HALLS', make: maze, down: true },
+  // Den store jungelen fra lobbyen. Den er mye større enn de andre og lages i sandjungel.js, så den er bare i Sandbox.
+  villmark: { name: 'BIG JUNGLE', wet: true, wild: true },
 };
 const LOOKS = [[1, 'varm'], [3, 'hvit'], [4, 'rod'], [1, 'gronn']];
 // I Sandbox går det an å gå videre ned, og der ser etasjene ut slik etter tur: stil, farge, tåke og mørke.
@@ -336,8 +345,9 @@ export async function build(which, { onward = false } = {}) {
   const id = which.includes(':') ? which : fresh(which);
   const [key, seed] = id.split(':');
   const it = GROUNDS[key];
+  if (it.wild) return (await import('./sandjungel.js')).build(id, it.name, onward ? after(id) : null);
   const g = it.make ? { name: it.name, ...same(Number(seed) + 7919 * (floorOf(id) - 1), () => it.make(floorOf(id))) } : it;
-  const land = g.land && await (await import('./duellute.js')).LANDS[g.land]();
+  const land = g.land && await (await import('./duellute.js')).LANDS[g.land](g);
   const all = land?.all ?? g.all ?? (g.from === 'kopiene' ? new Bane() : Bane.from(await sameJson(new URL(`./rom/${g.from}.json`, import.meta.url))));
   const bane = new Bane();
   Object.assign(bane, { name: DUEL_NAME, key: 'duell', looks: g.ship ? 'kopiene' : null });
@@ -389,7 +399,15 @@ export async function build(which, { onward = false } = {}) {
     const [x, y] = farthest(g, new Set([...up.ramped, ...up.list.flatMap((l) => [...l.cells]), ...Object.values(g.pickups).flat().map((c) => cellIndex(c[0], c[1])), ...decks.flatMap((d) => [...d.ramps.map((r) => cellIndex(r[0], r[1])), ...Array.from({ length: d.w * d.h }, (_, i) => cellIndex(d.x + i % d.w, d.y + Math.floor(i / d.w)))])]));
     bane.things.push({ type: 'portal', x, y, turn: 2, colour: 'gronn', to: 'sandbox', ground: after(id), onward: true });
   }
-  const pickups = Object.entries(g.pickups).flatMap(([kind, list]) => list.map((c) => ({ kind, up: Boolean(c[2]), ...at(c) })));
+  // Minene og stinkfrukten ligger der noe av ammoen ellers kunne ligget, eller på plassene til gullnøtten der det er lite ammo.
+  const found = { ...g.pickups };
+  if (!found.mines && !g.own) {
+    const spare = found.ammo.length > 6 ? found.ammo.slice(-2) : g.golden.slice(0, 2);
+    Object.assign(found, { ammo: found.ammo.filter((c) => !spare.includes(c)), mines: spare.slice(0, 1), gas: spare.slice(1) });
+  }
+  // Jernrøret ligger der den siste av kokosnøttene ellers kunne ligget.
+  if (!found.pipe && !g.own && found.nuts?.length > 2) Object.assign(found, { nuts: found.nuts.slice(0, -1), pipe: found.nuts.slice(-1) });
+  const pickups = Object.entries(found).flatMap(([kind, list]) => list.map((c) => ({ kind, up: Boolean(c[2]), ...at(c) })));
   const lists = Object.fromEntries(['doors', 'golden', 'places'].map((name) => [name, g[name].map(at)]));
   const busy = [g.start, g.home, ...Object.values(g.pickups).flat(), ...g.doors, ...g.places, ...g.golden, ...decks.flatMap((d) => d.ramps), ...[...up.ramped, ...up.list.flatMap((l) => [...l.cells])].map((i) => [i % SIZE, Math.floor(i / SIZE)])];
   if (g.ship) {
@@ -412,7 +430,7 @@ export async function build(which, { onward = false } = {}) {
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
   // Tau å svinge i. De får ikke stå der noen kommer inn, eller oppå noe man skal ta.
   const ropes = it.own ? [] : swings(bane, {
-    ship: g.ship, land, sky: g.from === 'arena', near: lists.places, start: [g.start, g.sign, g.home].map(at),
+    ship: g.ship, land, sky: g.from === 'arena', vines: key === 'jungelen', near: lists.places, start: [g.start, g.sign, g.home].map(at),
     avoid: [...pickups, ...lists.doors, ...lists.golden, ...bane.things.filter((t) => t.type === 'portal').map((t) => at([t.x, t.y])), ...up.list.flatMap((l) => l.ramps.map((r) => at([r.x - r.dx, r.y - r.dy]))), ...decks.flatMap((d) => d.ramps.map((r) => at(r)))],
   });
   bane.furniture.add(legsOf(ropes));

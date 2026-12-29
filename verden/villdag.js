@@ -2,6 +2,7 @@
 import { CELL } from './bane.js';
 import { Secret } from './hemmelig.js';
 import { PARTS } from './byggedeler.js';
+import { BUILDING } from './bygging.js';
 import { Use } from './bruk.js';
 import { Course } from './egenloype.js';
 import { Hut } from './hytte.js';
@@ -13,7 +14,7 @@ import { Bounce } from './sprett.js';
 import { Tag } from './sisten.js';
 import { Slings } from './slenge.js';
 import { Bananas } from './villfunn.js';
-import { BANANAS, GLADE, LAGOON, MUSHROOMS, ROPES, lagoonAt } from './villmark.js';
+import { BANANAS, CAMP, FORT, GLADE, LAGOON, MUSHROOMS, ROPES, lagoonAt } from './villmark.js';
 import { Nightfall } from './villnatt.js';
 import { BigGong } from './storgong.js';
 import { Critters } from './villdyr.js';
@@ -36,6 +37,9 @@ import { Fort } from './villborg.js';
 import { RAFT, STRAW, TOYS, UP } from './turvei.js';
 import { TopLife } from './toppliv.js';
 import { FirstSteps } from './nykommer.js';
+import { FIRES, Village } from './landsby.js';
+import { buildNooks } from './skogrom.js';
+import { buildTemple } from './tempelplass.js';
 import { TopGate } from './toppport.js';
 import { night } from './villstoff.js';
 
@@ -50,16 +54,16 @@ export class Wilderness extends Secret {
     const lines = bane.race ? [...ROPES, ...VINES, ...FERD.VINES, ...HIGH].filter((s) => !first || !s.toy) : ROPES; // de nye veiene i trærne er bare her, ikke i de andre modusene
     super(quest, { hello: '', nuggets: [], slings: { list: lines, ...bane.vines } });
     this.tied = lines;
-    this.hello = 'The jungle is yours!\nPlay, climb and build.';
+    this.hello = 'The jungle is yours!\nPlay, climb and explore.';
     this.night = new Nightfall(this);
     this.top = new Treetop(this);
     this.top.share(this.slings.mesh, this.slings.grips);
     this.bananas = new Bananas(this, (many) => this.foundBanana(many));
-    this.stuff = new Stuff();
-    this.hut = new Hut(this, this.bananas, this.stuff);
+    this.stuff = new Stuff(BUILDING ? {} : { kept: false });
+    this.hut = new Hut(this, this.bananas, this.stuff, BUILDING ? {} : { kept: false, first: [] }); // den lagrede basen røres ikke
     this.use = new Use(this, this.hut);
     this.course = new Course(this, this.hut);
-    this.gathering = new Gathering(this, this.stuff);
+    this.gathering = new Gathering(this, this.stuff, { idle: !BUILDING }); // bambusen og steinene står der uansett
     this.stuff.onChange = () => { if (this.hut.on) this.hut.drawBoard(); };
     this.hang(this.hut.swings);
     this.relamp();
@@ -90,7 +94,11 @@ export class Wilderness extends Secret {
     this.plunge = new Plunge(this);
     if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group, bane); // bare i jungelen selv, ikke i modusene som spilles her
     if (bane.race && !first) { this.rides = new Rides(this); this.swingway = new Swingway(this); }
-    if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this) });
+    if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this), village: new Village(this) });
+    if (bane.race) { buildNooks(this); buildTemple(this); }
+    if (first) for (const r of bane.rests.list) if (r.low < Infinity) r.low = -Infinity; // på turen er kameraet andre steder enn hodet ditt, så da hviler ikke skogen
+    // Det lille i leiren synes ikke fra landsbyen og tempelet.
+    for (const [m, at = m?.position] of [[this.night.gong, CAMP], [this.night.disc, CAMP], [this.tag.drum, CAMP], [this.style?.root, CAMP], ...(this.fort?.boards ?? []).map((b) => [b, FORT])]) if (m) bane.rests.add(m, at.x, at.z, 32);
     this.plank = new Plank(this.game, this.top.both);
     if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
   }
@@ -119,7 +127,11 @@ export class Wilderness extends Secret {
     if (this.top?.open) return this.top.mood;
     const play = Math.max(this.tag?.heat ?? 0, this.race?.heat ?? 0);
     this.asleep = night.value > (this.asleep ? 0.4 : 0.6);
-    return { tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, race: this.race?.song ?? null, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
+    // Ved lagunen er det en egen låt, og den gir seg ikke før du er et godt stykke unna.
+    const { x, z } = this.game.head;
+    this.ashore = lagoonAt(x, z) < (this.ashore ? 1.9 : 1.45);
+    const song = play || this.race?.on || this.asleep ? null : this.ashore ? 'lagunen' : 'skogen';
+    return { song, tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, race: this.race?.song ?? null, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
   }
 
   // Øvelsen du er midt i, til pausemenyen: { name, stop }, eller null.
@@ -131,6 +143,8 @@ export class Wilderness extends Secret {
   }
 
   get beacon() { return this.race?.beacon ?? null; }
+
+  get builds() { return BUILDING; } // tastelinja viser ikke Build når byggingen er skjult
 
   get lines() { return this.top?.open ? this.top.lines : this.tag?.lines ?? this.race?.lines ?? this.course?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
 
@@ -148,10 +162,10 @@ export class Wilderness extends Secret {
   // Alt man kan sprette på: soppene som vokser her, og det man har bygget.
   get springs() { return [...[...this.bane.all].filter((t) => t.bounce), ...(this.bane.race ? [...LANDS, ...FERD.LANDS] : []), ...this.hut.springs]; }
 
-  relamp() { if (this.hut) this.night.relamp(this.hut.lights); }
+  relamp() { if (this.hut) this.night.relamp([...this.hut.lights, ...(this.bane.race && !this.game.journey?.target.first ? FIRES : [])]); }
 
   foundBanana(many) {
-    const part = PARTS.find((p) => p.need === many);
+    const part = BUILDING && PARTS.find((p) => p.need === many);
     this.game.say(many === BANANAS.length ? 'Every golden coconut!' : part ? `Coconut ${many} of ${BANANAS.length}\nYou can build: ${part.name}!` : `Coconut ${many} of ${BANANAS.length}`, 3.5);
     if (part && this.hut.on) this.hut.drawBoard();
     this.tag.life.cheer(this.game.head, 14);
@@ -171,13 +185,13 @@ export class Wilderness extends Secret {
     if (this.story) return;
     if (this.top.open) { if (!this.play.press()) this.top.press(); return; }
     if (this.use.resting) { this.use.press(); return; }
-    if (this.camp?.resting) { this.camp.press(); return; }
+    for (const place of [this.camp, this.village?.play]) if (place?.resting) { place.press(); return; }
     if (this.race.on && !this.race.done) this.race.stop('Race stopped.');
     else if (this.race.near) this.race.strike(this.race.near);
     else if (this.hut.on) this.hut.toggle();
     else if (this.night.near) this.night.strike();
     else if (this.tag.near) this.tag.beat();
-    else if (!this.use.press() && !this.camp?.press() && !this.fort?.press()) this.hut.toggle();
+    else if (!this.use.press() && !this.camp?.press() && !this.village?.play.press() && !this.fort?.press() && BUILDING) this.hut.toggle();
   }
 
   relit() { this.tag?.relit(); }
@@ -214,7 +228,7 @@ export class Wilderness extends Secret {
     return false;
   }
 
-  pressSwing() { if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); if (this.camp?.click()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
+  pressSwing() { if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); if (this.village?.play.click()) return true; if (this.camp?.click()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 
@@ -270,6 +284,7 @@ export class Wilderness extends Secret {
     this.style?.update(delta);
     this.steps?.update(delta);
     this.camp?.update(delta);
+    this.village?.update(delta);
     this.fort?.update(delta);
   }
 
@@ -290,6 +305,7 @@ export class Wilderness extends Secret {
     this.gong.dispose();
     this.play.leave();
     this.camp?.leave();
+    this.village?.leave();
     this.fort?.dispose();
     this.topgate.leave();
     this.steps?.leave();

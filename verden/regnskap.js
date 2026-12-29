@@ -17,7 +17,7 @@ import { EXTRAS } from './satser.js';
 import { LISTS } from './toppliste.js';
 import { MONO } from './teknikk.js';
 import { THEMES } from './tema.js';
-import { PACKS, SHELF } from './varer.js';
+import { PACKS, SHELF, TROPHIES } from './varer.js';
 
 const [W, H] = [1024, 1024];
 const WIDE = 1.5;                       // meter
@@ -37,29 +37,39 @@ const ORDER = ALL.filter((key) => key !== 'storm'); // stormen er andre halvdel 
 const NIGHT = 0.4;
 const CALLS = [[1.6, 'blader', 0.3, [-3.5, -0.4, 2]], [4.4, 'sjimp-rop', 0.12, [9, 3, -12]]];
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19]; // trinnene i melodien, i halvtoner
-// Klangen i tellingen: trinnene, hvor mye lavere enn G den ligger, hvor sterk den er, og tonene til slutt.
-// Hjemme og etter en modus er den lys og glad. Midt i historien er den dyp, svak og i a moll, som musikken under.
-const GLAD = { scale: SCALE, down: 0, level: 1, long: 1, ends: [5, 9, 12, 17] };
-const GRIM = { scale: [0, 3, 5, 7, 10, 12, 15, 17, 19], down: 10, level: 0.6, long: 1.6, ends: [-10, -3] };
+// Klangen i tellingen: trinnene, hvor mye høyere enn G den ligger, og tonene til slutt.
+// Midt i historien går den i a moll, som den mørke musikken under. Den skal høres like tydelig der: Peder har savnet den to ganger.
+const GLAD = { scale: SCALE, up: 5, ends: [5, 9, 12, 17, 12, 17] };
+const GRIM = { scale: [0, 3, 5, 7, 10, 12, 15, 17, 19], up: 2, ends: [2, 5, 9, 14, 9, 14] };
+const [TICKS, LANDS, POURS, ENDS] = [0.07, 0.15, 0.1, 0.16]; // hvor sterke de er: klakkene, linja som er talt, poengene som renner over, og fanfaren
+const UNDER = [0.4, 0.22];               // så mye av musikken og av lydene i rommet er igjen mens det telles. Bølger, regn og sirisser druknet tellingen
 
 const clamp = THREE.MathUtils.clamp;
 const smooth = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
 
-// Et slag på et trestykke, eller en tone som klinger litt. Lydene lages her og trenger ingen fil.
+// En tone fra en gammel spillkonsoll: en smal firkantbølge med en ren tone under. Lydene lages her og trenger ingen fil.
+// De må ligge høyt nok til at de små høyttalerne i brillene får dem med, og går rett til bryteren for lyd, så verken en ny bane som tones inn, eller en film kan gjøre dem stille.
+let pulse = null;
+const BREAK = [0.25, 24];                // hvor stor del av bølgen som er oppe, og hvor mange overtoner den har
 export function knock(sound, step, level = 0.12, long = 0.12, wait = 0) {
-  const { context, master } = sound ?? {};
+  const { context, volume } = sound ?? {};
   if (!context || context.state !== 'running') return;
+  if (pulse?.context !== context) {
+    const real = new Float32Array(BREAK[1]).map((_, n) => (n ? (2 / (n * Math.PI)) * Math.sin(n * Math.PI * BREAK[0]) : 0));
+    pulse = { context, wave: new PeriodicWave(context, { real, imag: new Float32Array(BREAK[1]) }) };
+  }
   const at = context.currentTime + wait;
-  const pitch = 392 * 2 ** (step / 12);
-  for (const [times, much, last] of [[1, 1, long], [3.93, 0.28, long * 0.35]]) {
-    const tone = new OscillatorNode(context, { type: 'sine', frequency: pitch * times });
-    const gain = new GainNode(context, { gain: 0 });
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(level * much, at + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + last);
-    tone.connect(gain).connect(master);
+  const frequency = 392 * 2 ** (step / 12);
+  const gain = new GainNode(context, { gain: 0 });
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(level, at + 0.004);
+  gain.gain.setValueAtTime(level, at + long * 0.25);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + long);
+  gain.connect(volume);
+  for (const tone of [new OscillatorNode(context, { type: 'custom', periodicWave: pulse.wave, frequency }), new OscillatorNode(context, { type: 'triangle', frequency })]) {
+    tone.connect(gain);
     tone.start(at);
-    tone.stop(at + last + 0.02);
+    tone.stop(at + long + 0.02);
   }
 }
 
@@ -84,17 +94,18 @@ export function climb(pen, sum, t, { x, y, wide, size }) {
 }
 export const climbs = (sum) => levelOf(sum.earned) > levelOf(sum.earned - sum.points);
 
-// Bildene av varene: de som selges for seg, og de som hører til en pakke.
+// Bildene av varene: de som selges for seg, de som hører til en pakke, og de som bare kan vinnes.
 const picture = (name) => Object.assign(new Image(), { src: new URL(`bilder/${name}.webp`, import.meta.url).href });
-export const icons = () => ({ shelf: picture('butikk-2'), packs: picture('pakker'), get complete() { return this.shelf.complete && this.packs.complete; } });
+export const icons = () => ({ shelf: picture('butikk-2'), packs: picture('pakker'), won: picture('trofeer-1'), get complete() { return this.shelf.complete && this.packs.complete && this.won.complete; } });
 const [ACROSS, TILE] = [5, 192];
 const COLUMN = { pack: 0, suit: 1, hat: 1, blade: 2, trail: 3, build: 4 }; // i pakker.webp har hver pakke sin rad
 
 // Bildet av en vare, og hvor det er på arket.
-export function tileOf({ shelf, packs }, good) {
+export function tileOf({ shelf, packs, won }, good) {
   const row = PACKS.findIndex((p) => p.id === (good.pack ?? good.id));
-  const at = SHELF.indexOf(good);
-  const [sheet, x, y] = row >= 0 ? [packs, COLUMN[good.slot], row] : [shelf, at % ACROSS, Math.floor(at / ACROSS)];
+  const list = TROPHIES.includes(good) ? TROPHIES : SHELF;
+  const at = list.indexOf(good);
+  const [sheet, x, y] = row >= 0 ? [packs, COLUMN[good.slot], row] : [list === SHELF ? shelf : won, at % ACROSS, Math.floor(at / ACROSS)];
   return (row >= 0 || at >= 0) && sheet.complete && sheet.naturalWidth ? [sheet, x * TILE, y * TILE, TILE, TILE] : null;
 }
 
@@ -141,6 +152,9 @@ export class Tally {
     this.ends = this.steps + STEP + (sum.mode ? BRIEF : STAYS);
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     game.passage?.hide();
+    // Det Mango var midt i å fortelle på den forrige banen, hører ikke hjemme her, og snakket over tellingen.
+    if (game.mate?.tale) game.mate.told();
+    if (game.mate) { game.mate.queue = []; game.mate.silence(); }
     this.dark();
     const faces = new Image();
     faces.onload = () => { this.faces = faces; };
@@ -217,24 +231,35 @@ export class Tally {
     if (left <= 0 && !aside) this.finish();
   }
 
-  // Et slag i klangen til tellingen. step er halvtoner over G.
-  knock(step, level, long, wait) { knock(this.game.sound, step, level * this.tune.level, long * this.tune.long, wait); }
+  // En tone i klangen til tellingen. step er halvtoner over der den begynner.
+  knock(step, level, long, wait) { knock(this.game.sound, step + this.tune.up, level, long, wait); }
 
-  // Klakkene mens det telles, en tone for hver linje, og noen toner når summen er i mål.
+  // Musikken og rommet viker mens det telles.
+  duck(on) {
+    const { aside, beside, context } = this.game.sound ?? {};
+    if (!aside || this.ducked === on || (!on && !this.ducked)) return;
+    this.ducked = on;
+    for (const [i, { gain }] of [aside, beside].entries()) gain.setTargetAtTime(on ? UNDER[i] : 1, context.currentTime, on ? 0.1 : 0.6);
+  }
+
+  // Klakkene mens det telles, to toner når linja er talt, et løp oppover mens poengene renner over, og en liten fanfare når summen er i mål.
   listen(delta) {
-    const { time, lines, tune: { scale, down } } = this;
+    const { time, lines, tune: { scale } } = this;
     const at = (time - FIRST) / APART;
     this.ticked -= delta;
+    this.duck(time < this.pours + POUR + 1.2);
     const i = Math.floor(at);
-    if (i >= 0 && i < lines.length && at - i < COUNTS / APART && lines[i].count > 1 && this.ticked <= 0) { this.ticked = TICK; this.knock(down ? -down : scale[i] + 12, 0.05, 0.05); }
+    const part = ((at - i) * APART) / COUNTS;
+    if (i >= 0 && i < lines.length && part < 1 && this.ticked <= 0) { this.ticked = TICK; this.knock(scale[Math.min(i, 4)] + (Math.floor(part * 6) % 2 ? 19 : 12), TICKS, 0.05); }
     if (this.heard < lines.length && at > this.heard + COUNTS / APART) {
-      this.knock(scale[this.heard] - down, 0.16, 0.4);
+      const step = scale[Math.min(this.heard, 4)];
+      this.knock(step, LANDS, 0.1);
+      this.knock(step + 12, LANDS, 0.32, 0.08);
       this.heard++;
     }
     if (time > this.pours && time < this.pours + POUR && this.sum.points > 0 && this.ticked <= 0) {
       this.ticked = TICK;
-      // Når det er mørkt, blir den på samme tone, som en klokke som tikker, i stedet for å løpe oppover.
-      this.knock(down ? -down : scale[Math.min(scale.length - 1, Math.floor(((time - this.pours) / POUR) * scale.length))] + 5, 0.08, 0.07);
+      this.knock(scale[Math.min(scale.length - 1, Math.floor(((time - this.pours) / POUR) * scale.length))] + ((this.odd = !this.odd) ? 12 : 0), POURS, 0.07);
     }
     if (time > this.pours + POUR) this.finale();
   }
@@ -243,7 +268,8 @@ export class Tally {
     if (this.rung) return;
     this.rung = true;
     const { ends } = this.tune;
-    ends.forEach((step, i) => this.knock(step, 0.15, 0.35 + 0.15 * i, i * (ends.length > 2 ? 0.11 : 0.3)));
+    ends.forEach((step, i) => { const last = i === ends.length - 1; this.knock(step - this.tune.up, ENDS, last ? 0.9 : 0.14, i * 0.1); if (last) this.knock(step - this.tune.up - 5, ENDS * 0.6, 0.9, i * 0.1); });
+    if (climbs(this.sum)) [0, 4, 7, 12, 16, 19].forEach((step, i) => this.knock(step + 7 - this.tune.up, ENDS * 0.8, 0.12, 0.95 + i * 0.07));
     this.game.shudder?.(0.4, 120);
   }
 
@@ -295,7 +321,7 @@ export class Tally {
     const swell = 1 + 0.2 * Math.max(0, 1 - Math.abs(time - this.pours - POUR) * 4);
     this.words((sum.total - sum.points + over).toLocaleString('en'), 936, 658, 96 * swell, GOLD, 'right', 420);
     const place = sum.mode ? { x: 60, y: 826, wide: W - 120, size: 58 } : { x: 60, y: 772, wide: W - 120, size: 36 };
-    if (climb(pen, sum, t, place) && sum.mode) this.words('LEVEL UP!', W / 2, 914, 44, LEAF, 'center');
+    if (climb(pen, sum, t, place) && sum.mode) this.words('NEW RANK!', W / 2, 914, 44, LEAF, 'center');
   }
 
   // Hele historien som en sti. Apen din står på den banen du er kommet til.
@@ -335,6 +361,7 @@ export class Tally {
   // Du går ut av spillet midt i.
   dispose() {
     this.over = true;
+    this.duck(false);
     this.leaves.dispose();
     this.night?.stop();
     this.mesh.removeFromParent();
