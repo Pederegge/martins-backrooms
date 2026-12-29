@@ -36,6 +36,7 @@ export const byPost = () => !isTeen() && String(mine.parent).startsWith('post');
 // Får du snakke med vennene dine, og med fremmede? Og har du talen på?
 export const mayTalk = () => isTeen() || Boolean(mine.parent);
 export const friendsOpen = () => mayTalk() && mine.off !== true;
-export const mayMeet = () => isTeen() || mine.parent === true || mine.parent === 'post';
+// Gangestykket i familien gjelder bare venner. Med fremmede må tjenesten ha fått ja fra en forelder (Peder 29.12.2026).
+export const mayMeet = () => isTeen() || mine.parent === 'post';
 export const talksOpen = () => mayMeet() && mine.off !== true;
 export const switchOpen = (on) => save({ off: !on });

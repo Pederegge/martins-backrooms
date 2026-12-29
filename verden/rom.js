@@ -55,7 +55,7 @@ export const roomsOpen = () => Boolean(ROOMS);
 // Den åpne lobbyen, der du møter noen du ikke kjenner. Stengt for alle til FOR_ALL er sant. Den som prøver den, åpner siden med ?apen=<ordet> én gang.
 // Tjenesten har sin egen bryter, så ordet hjelper ikke hvis den er av der. Se tjeneste/rom/LESMEG.md.
 // Er det tale mellom fremmede for alle? Av er lobbyen åpen, men bare vennene dine hører deg. De med ordet prøver talen uansett. Tjenesten har sin egen bryter, TALE_APEN.
-export const STRANGERS_TALK = false;
+export const STRANGERS_TALK = true;
 const [WORD, NUMBER] = ['chimps.apen', 'chimps.nummer'];
 const stored = (key, value) => { try { if (value) localStorage.setItem(key, value); return localStorage.getItem(key) ?? ''; } catch { return value ?? ''; } };
 const word = globalThis.APE_OPEN ?? stored(WORD, new URLSearchParams(location.search).get('apen'));
@@ -66,6 +66,8 @@ export const OPEN_PLACES = { lobby: 'martins-kart', sandbox: 'sandbox', jungel: 
 export const placesIn = (place) => ({ lobby: 24, jungel: 24, monsteret: 6, kokos: 4, gladiator: 4, overlev: 4, uendelig: 4, bossjakt: 4 })[place] ?? 8;
 export const lobbyOpen = () => roomsOpen() && (FOR_ALL || Boolean(word));
 export const strangersTalk = () => lobbyOpen() && (STRANGERS_TALK || (!FOR_ALL && Boolean(word))); // er det åpent for alle, gjelder det samme for dem som har ordet fra før
+// Kan du selv snakke med fremmede nå? Ikke de under 13 uten ja fra en forelder. De hører bare vennene sine, og de fremmede hører ikke dem.
+export const meets = () => strangersTalk() && talksOpen();
 
 // Et spørsmål til tjenesten utenom rommene. Svarer med null uten kontakt.
 export async function askRooms(path, more = {}) {

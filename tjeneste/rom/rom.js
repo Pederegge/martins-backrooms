@@ -22,6 +22,7 @@ const FLOOD = 500;                    // så mange for mye før vi regner med at
 const [BLOCKS, KEY] = [30, 12];       // så mange kan én ha blokkert, og så mye av who er merket til den som er blokkert
 const GROUNDS = ['stygge ord', 'mobbing', 'spurte om private ting', 'voksenprat', 'noe annet'];
 const REASONS = GROUNDS.length;       // så mange grunner å velge mellom når man melder fra, se verden/romtavle.js
+const QUIET = 600e3;                  // så lenge mellom hver e-post fra samme rom
 const MAKES = 8;                      // koder vi prøver før vi gir opp å finne en ledig
 // Hvorfor forbindelsen ble lukket. Spillet leser tallene, se WHY i verden/rom.js.
 const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007, enemy: 4008, shut: 4009, pause: 4010, wait: 4011, moved: 4012 };
@@ -307,8 +308,9 @@ export class Rom extends DurableObject {
   // Sier fra til den voksne som følger med. Uten TIL og POST i oppsettet skjer det ingenting. Meldingen er lagret uansett.
   async mail(why, about, room) {
     const { POST, TIL } = this.env;
-    if (!POST || !TIL) return;
-    try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nSe tjeneste/rom/LESMEG.md for hvordan spilleren stenges ute.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
+    if (!POST || !TIL || Date.now() - (this.mailed ?? 0) < QUIET) return;
+    this.mailed = Date.now();
+    try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nEr det mange meldinger på én gang fra samme rom, får du bare den første. Skriv «hør på meldingene» i prosjektchatten, så hentes opptakene. De slettes etter 30 dager.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
   }
 
   // Skiltet «OWNER». Bare kontoene i EIER får det, også på åpne steder, og de andre får bare vite at skiltet er på.

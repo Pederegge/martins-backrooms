@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { bornIn, friendsOpen, mayMeet, settled } from './alder.js';
 import { isOpen } from './laaser.js';
 import { Buttons } from './knapper.js';
-import { NAMES, SEATS, lobbyOpen, placesIn, strangersTalk } from './rom.js';
+import { NAMES, SEATS, lobbyOpen, meets, placesIn, strangersTalk } from './rom.js';
 import { blocked, called, unblock } from './sperret.js';
 import * as style from './tavlestil.js';
 import { update } from './utgave.js';
@@ -232,7 +232,7 @@ export class RoomBoard {
     } else {
       const wait = !room.inside;
       const both = lobbyOpen() && !room.open && !wait;
-      text(room.waiting ? 'WAITING FOR A PLACE' : wait ? 'CONNECTING' : room.open ? voice.able ? strangersTalk() ? 'TALK TO APES NEAR YOU' : 'ONLY YOUR FRIENDS HEAR YOU' : 'VOICE IS OFF' : room.code.split('').join(' '), both ? -0.24 : 0, 0.36, wait ? 60 : room.open ? 46 : both ? 76 : 96, '#ffffff', 'center');
+      text(room.waiting ? 'WAITING FOR A PLACE' : wait ? 'CONNECTING' : room.open ? voice.able ? meets() ? 'TALK TO APES NEAR YOU' : 'ONLY YOUR FRIENDS HEAR YOU' : 'VOICE IS OFF' : room.code.split('').join(' '), both ? -0.24 : 0, 0.36, wait ? 60 : room.open ? 46 : both ? 76 : 96, '#ffffff', 'center');
       if (both) plate(STREET_IN, 'MEET OTHERS', 32, GOLD, down('apen'));
       text(wait ? '' : room.open ? `${room.people.size + 1} OF ${placesIn(room.place)} APES HERE. PRESS ! TO BLOCK OR REPORT` : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : !friendsOpen() ? 'VOICE CHAT IS OFF. TURN IT ON IN THE PAUSE MENU' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
       if (!wait) for (let row = 0; row < SEATS; row++) {
@@ -248,7 +248,7 @@ export class RoomBoard {
         else if (this.sure === seat && there) text('SURE?', 0.06, y - 0.004, 34, BAD);
         else if (there && voice.muted.has(seat)) text('MUTED', 0.045, y - 0.004, 26, BAD);
         else if (there && voice.isLoud(seat)) text('TALKING', 0.045, y - 0.004, 26, GOLD);
-        else if (there && voice.able && !room.people.get(seat).talk && (!room.open || strangersTalk())) text('NO VOICE', 0.045, y - 0.004, 26, DIM);
+        else if (there && voice.able && !room.people.get(seat).talk && (!room.open || meets())) text('NO VOICE', 0.045, y - 0.004, 26, DIM);
         else if (there && seat === room.boss) text('HOST', 0.045, y - 0.004, 26, ON);
         if (this.canMute(seat)) plate(MORE[row], '!', 44, GOLD);
         if (this.canMute(seat)) this.speaker(px(MUTE[row].x, y), voice.muted.has(seat));

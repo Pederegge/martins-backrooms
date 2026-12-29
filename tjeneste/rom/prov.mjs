@@ -299,7 +299,7 @@ else try {
   }
   // Gratisutgaven: rommene med kode telles med, og er det meste av døgnet brukt, slipper ingen nye inn på de åpne stedene. Vennene kommer inn som før
   {
-    assert.ok(Math.abs(dayShare({ rooms: 28.2, players: 0 }) - 1) < 0.01 && Math.abs(dayShare({ rooms: 1, players: 55.6 }) - 1) < 0.01);
+    assert.ok(Math.abs(dayShare({ rooms: 28.2, players: 0 }) - 1) < 0.01 && Math.abs(dayShare({ rooms: 1, players: 37.04 }) - 1) < 0.01);
     await mf.dispose(); plan = '0.1'; mf = make(10000); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
     const hall = async () => { const ns = await mf.getDurableObjectNamespace('FORDELER'); return ns.get(ns.idFromName('alle')); };
     const f = join('ny'); const code = (await f.next('hei')).code; await join(code).next('hei'); await quiet();
