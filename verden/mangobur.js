@@ -20,7 +20,9 @@ const [WIDE, FLOOR, SIDES] = [0.36, 0.36, 14];  // hvor bredt buret er ut fra mi
 const [STRAIGHT, DOME] = [0.52, 0.26];          // så høye er stengene, og så høyt er taket over dem
 const DOORS = 4;                                // så mange av stengene går opp
 const SITS = FLOOR + 0.27;                      // der Mango sitter
-const [CALLS, CLOSE] = [[3.2, 4.6], 2.2];       // sekunder mellom ropene, og når du er så nær at Mango sier hvordan
+const [CALLS, CLOSE] = [[10, 14], 2.2];         // sekunder mellom ropene, og når du er så nær at Mango sier hvordan
+const SHOWS = 7;                                // er du nær, kommer bobla igjen så ofte, men uten lyd etter den første gangen
+const [HEARD, FAINT, AWAY] = [0.42, 0.14, 10];  // hvor sterkt den roper når du er nær, og når du er så mange meter unna. Den bråkte for mye (Peder 30.12)
 const FAR = ['Hey! Over here!', 'Psst! Down here!', 'Let me out! Please!'];
 const PLATE = [0.56, 0.62, 0.2];                // platen står til høyre for buret, i brysthøyde for en ape
 const [ARRIVES, WAITS] = [3.4, 13];             // så nær et stopp må du være, og så lenge venter Mango der
@@ -230,14 +232,15 @@ export class MangoCage {
 
   get free() { return this.state !== 'bur'; }
 
-  call(text) {
+  // Bobla og flaksingen viser hvor den er, så lyden kan være lav. level 0 er uten lyd.
+  call(text, level) {
     const { game } = this;
     const said = [];
     let at = 0.1;
     for (const word of text.split(' ')) { said.push(at); at += 0.16 + 0.12 * Math.max(1, (word.match(/[aeiouy]+/gi) ?? []).length); }
     bubbleAt(this.anchor, text, at + 2, said);
     game.mate.cell.called = game.mate.time;
-    game.mate.call(game, text);
+    if (level) game.mate.murmur(game, text, level);
   }
 
   // Buret er åpent. Sang, vinger og flagrende fjær.
@@ -290,8 +293,10 @@ export class MangoCage {
     if (near && !this.near) this.wait = Math.min(this.wait, 0.7);
     this.near = near;
     if (this.wait <= 0 && !lock.held) {
-      this.wait = CALLS[0] + (CALLS[1] - CALLS[0]) * Math.random();
-      this.call(near ? (game.inVR ? 'Put your hand on the plate!' : 'Look at the plate. Hold E!') : FAR[this.calls++ % FAR.length]);
+      this.wait = near ? SHOWS : CALLS[0] + (CALLS[1] - CALLS[0]) * Math.random();
+      const level = near && this.explained ? 0 : THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(far, CLOSE, AWAY), CLOSE, AWAY, HEARD, FAINT);
+      this.explained ||= near;
+      this.call(near ? (game.inVR ? 'Put your hand on the plate!' : 'Look at the plate. Hold E!') : FAR[this.calls++ % FAR.length], level);
     }
     if (far < 3 && pressed(delta, game, lock, game.hands())) this.release();
   }
