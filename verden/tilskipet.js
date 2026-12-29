@@ -96,7 +96,7 @@ export class BoardFilm extends Cuts {
     super(game, SHOTS, done, { clear: true });
     const { bane } = game;
     this.pod = { x: pod.position.x, y: 1.4, z: pod.position.z };
-    if (pod.cabin) pod.cabin.visible = true;
+    pod.open?.();
     this.floor = bane.groundAt(game.head.x, game.head.z);
     this.side = [1, -1].map((s) => { let n = 0; while (n < 12 && bane.isInside(this.pod.x + s * (n + 1), this.pod.z)) n++; return [n, s]; }).sort((a, b) => b[0] - a[0])[0][1];
     this.hid = (game.quest.friends?.mates ?? []).map((m) => m.chimp.root).filter((o) => o.visible);

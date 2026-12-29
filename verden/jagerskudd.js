@@ -9,7 +9,7 @@ const FAST = 190;        // meter i sekundet, i tillegg til jagerens egen fart
 const LIVES = 1.9;       // sekunder et skudd varer
 const HELP = 0.13;       // så langt fra siktet kan steinen være og fortsatt bli truffet, i radianer
 const [NEAR, FAR] = [14, 330]; // og så langt framme, i meter
-const MOUTHS = [0.5, -1.2, -4.6]; // der løpene under snuta ender, i forhold til deg
+const MOUTHS = [0.62, -1.05, -4.6]; // der løpene under snuta ender, i forhold til deg
 const [BOLTS, BITS, FLASHES] = [16, 170, 12];
 const EACH = 24;         // biter av hver stein
 const BURNS = 0.95;      // sekunder glimtet varer
@@ -47,7 +47,8 @@ export class Guns {
     this.list = [];
     this.pieces = [];
     this.fires = [];
-    this.foes = []; // skipene som jager dere, se forfolgere.js
+    this.foes = []; // det som kan skytes på skipet som jager dere, se forfolgere.js
+    this.help = HELP;
   }
 
   // Holdes en avtrekker inne? På skjermen er det mellomrom eller museknappen.
@@ -68,7 +69,7 @@ export class Guns {
       if (far < NEAR || far > FAR) continue;
       const off = Math.max(0, v.angleTo(flight.way) - Math.atan(o.size / far));
       const worth = off + far * 0.00025 - (o.ship ? 0.06 : 0); // skipene går foran
-      if (off < HELP && (!best || worth < best.worth)) best = { o, worth };
+      if (off < (o.ship ? this.help : HELP) && (!best || worth < best.worth)) best = { o, worth };
     }
     return best?.o ?? null;
   }
