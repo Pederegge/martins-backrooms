@@ -42,6 +42,8 @@ import { FIRES, Village } from './landsby.js';
 import { ForestFolk } from './skogfolk.js';
 import { Trifles } from './smaadeler.js';
 import { JoinIn } from './bli-med.js';
+import { PetFood } from './dyremat.js';
+import { PetsAlong } from './dyrevenn.js';
 import { buildNooks } from './skogrom.js';
 import { buildTemple } from './tempelplass.js';
 import { TopGate } from './toppport.js';
@@ -100,6 +102,7 @@ export class Wilderness extends Secret {
     if (bane.race && !first && ShopGate.open) this.gate = new ShopGate(this.game, this.group, bane);
     if (bane.race && !first) { this.rides = new Rides(this); this.swingway = new Swingway(this); }
     if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this), village: new Village(this), folk: new ForestFolk(this), join: new JoinIn(this) });
+    if (this.join) { this.food = new PetFood(this); this.pets = new PetsAlong(this.game, this.top.both, this.tag.ways, { food: () => this.food.offer() }); }
     if (bane.race) { buildNooks(this); buildTemple(this); }
     if (this.village) this.trifles = new Trifles([...bane.rests.list.map((r) => r.object).filter((m) => /^(bark|wood) \d \d$/.test(m.name)), ...this.village.group.children.filter((m) => m.isMesh && m.position.lengthSq() === 0)]);
     if (first) for (const r of bane.rests.list) if (r.low < Infinity) r.low = -Infinity; // på turen er kameraet andre steder enn hodet ditt, så da hviler ikke skogen
@@ -234,7 +237,7 @@ export class Wilderness extends Secret {
     return false;
   }
 
-  pressSwing() { if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); if (this.village?.play.click()) return true; if (this.camp?.click()) return true; if (!this.busy && this.join?.push()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
+  pressSwing() { if (this.pets?.aimed) return true; if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); if (this.village?.play.click()) return true; if (this.camp?.click()) return true; if (!this.busy && this.join?.push()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 
@@ -264,6 +267,7 @@ export class Wilderness extends Secret {
     this.topgate.update(delta);
     this.gong.update(delta);
     this.life?.update(delta);
+    this.pets?.update(delta, !this.story && !game.quest.finale);
     if (!this.story?.flight) this.plunge.update(delta);
     this.rides?.update(delta);
     this.swingway?.update(delta);
@@ -295,6 +299,7 @@ export class Wilderness extends Secret {
     this.trifles?.update(this.game.head);
     this.folk?.update(delta, !this.top?.open);
     this.join?.update(delta);
+    this.food?.update(delta);
     this.fort?.update(delta);
   }
 
@@ -317,6 +322,8 @@ export class Wilderness extends Secret {
     this.camp?.leave();
     this.village?.leave();
     this.join?.leave();
+    this.pets?.dispose();
+    this.food?.dispose();
     this.folk?.leave();
     this.fort?.dispose();
     this.topgate.leave();
