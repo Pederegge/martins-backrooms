@@ -220,7 +220,7 @@ export class Warship {
 
   shoot() {
     const { ride } = this;
-    const mesh = new THREE.Mesh(ride.gun.rocket, ride.world.mats.iron);
+    const mesh = new THREE.Mesh(ride.gun.rocket, ride.gun.skin);
     mesh.scale.setScalar(2.2);
     this.rack.localToWorld(mesh.position.set((this.fired % 3 - 1) * 0.42, 0.2, -1.5));
     // To treffer armene, og resten hodet.

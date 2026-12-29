@@ -544,7 +544,7 @@ export class Quest {
       mesh.add(memoryCard(SKILLS[id] ? id : 'fart'));
       mesh.scale.setScalar(3);
     } else if (kind === 'sverddel' || kind === 'blaster') {
-      const part = kind === 'blaster' ? blasterMesh().root : swordPartMesh(this.game.swordPower ?? 0);
+      const part = kind === 'blaster' ? blasterMesh({ still: true }).root : swordPartMesh(this.game.swordPower ?? 0);
       mesh.add(part.root ?? part);
     } else if (kind === 'skjold') {
       mesh.add(kiteMesh((this.game.kite?.level ?? 0) + 1));
