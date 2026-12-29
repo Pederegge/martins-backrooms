@@ -154,7 +154,7 @@ export class Monster {
 
   heal() {
     this.gather();
-    this.full = this.kind.health * rules().tough; // så mye den tåler på graden du spiller på
+    this.full = this.kind.health * rules().tough * (this.kind.title ? this.bulk ?? 1 : 1); // så mye den tåler på graden du spiller på
     this.health = this.full * (this.kind.health < BIG ? this.grit : 1);
     this.whole = this.kind.health >= BIG && this.full !== this.kind.health ? this.full : null; // hvor mye en boss begynte med, når det ikke er det vanlige
     this.armour = this.kind.armour ?? 0;
@@ -163,6 +163,9 @@ export class Monster {
     this.friendly = this.kind.lures ? LURES : 0;
     this.fury = this.due = false;
     this.trick = null;
+    this.pressed = this.steel = this.heaved = 0; // slag på rad mot en boss, se brace i flokk.js
+    this.shown = false;
+    this.stands = null;
     this.nth = this.looked = this.high = 0; // hvilket angrep en boss er kommet til, og hvor høyt over bakken den er
     this.arm(true);
     this.shield = this.guard ? this.kind.shield ?? 0 : 0;
@@ -309,6 +312,7 @@ export class Monster {
     }
     const boss = this.kind.health >= BIG;
     const had = this.health;
+    this.pressed++;
     this.health -= (1 + power * 0.5) * force;
     // En boss blir alltid rasende før den kan slås.
     if (boss && !this.fury && this.health < HALF * this.full) {
@@ -324,8 +328,9 @@ export class Monster {
   // Et slag fra en av vennene dine. På en boss slår de svakere, og det siste slaget er ditt.
   aid(x, z, power, force) {
     if (this.kind.health < BIG) return this.strike(x, z, power, force, 0.3);
-    const had = this.health;
+    const { health: had, pressed } = this;
     if (this.strike(x, z, power, 0.5 * force, 0.15)) this.health = Math.min(had, 0.5);
+    this.pressed = pressed; // bare slagene dine teller når den skal dytte deg unna
     return false;
   }
 

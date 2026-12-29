@@ -282,6 +282,7 @@ export class Disguise {
 
   whirl(delta, eye) {
     const { hands, head } = this;
+    this.unbend();
     this.tread();
     this.figure.update(delta, eye);
     // Bladet får full fart når du svinger sagarmen.
@@ -415,6 +416,7 @@ export class Disguise {
 
   // Hodet følger ditt eget, opp, ned og til siden. Har det lang hals, bøyer hele halsen seg.
   nod() {
+    this.unbend();
     const { Hode } = this.figure.bones;
     const { forward } = this;
     const bend = [...this.neck, Hode];
@@ -431,9 +433,15 @@ export class Disguise {
     }
   }
 
+  // Retter ut nakken igjen. Titanen har ingen bevegelse som gjør det for oss, så ellers bøyes hodet litt mer for hvert bilde til det går rundt.
+  unbend() {
+    for (const [bone, home] of this.kept ?? []) bone.quaternion.copy(home);
+    this.kept = null;
+  }
+
   // Tilbake til slik du ser deg selv, etter at speilbildet er tegnet.
   back() {
-    for (const [bone, home] of this.kept ?? []) bone.quaternion.copy(home);
+    this.unbend();
     this.wear();
   }
 

@@ -8,7 +8,7 @@ import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
 import { mangoFree, storyBegins } from './lagret.js';
 import { firstVisit } from './laaser.js';
-import { HATS, chosenHat, fitHat, fluff, hang, open } from './hatter.js';
+import { HATS, chosenHat, hatOff, open, putHat } from './hatter.js';
 import { Cuddle } from './kos.js';
 import { nameTag } from './medspillere.js';
 import { CD, CRATE, CW, FALL, HOOP } from './leker.js';
@@ -518,10 +518,10 @@ export class Pals {
     if (kind === chosenHat() || hats.lent.has(kind)) return; // du var raskere
     this.undress(mate);
     const { figure } = mate.chimp;
-    const fit = fitHat(figure, mate.chimp.root, figure.meshes.filter((m) => m.isSkinnedMesh));
-    if (!fit) return;
-    mate.hat = hang(kind, figure, fit);
-    if (kind === 'propeller') mate.blades = hang('blades', figure, fit);
+    const { hats: on, blades } = putHat(figure, mate.chimp.root, kind);
+    if (!on) return;
+    [mate.hat] = on;
+    mate.blades = blades;
     mate.wears = kind;
     hats.lent.set(kind, mate);
     hats.draw();
@@ -530,9 +530,8 @@ export class Pals {
 
   undress(mate) {
     if (!mate.hat) return;
-    for (const m of [mate.hat, mate.blades]) { m?.removeFromParent(); m?.material.dispose(); }
+    hatOff({ figure: mate.chimp.figure, hats: [mate.hat, mate.blades].filter(Boolean) });
     mate.hat = mate.blades = null;
-    for (const m of mate.chimp.figure.meshes) fluff(m.geometry);
     this.lobby.hats.lent.delete(mate.wears);
   }
 

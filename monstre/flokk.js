@@ -24,19 +24,27 @@ const HOLD = 0.95;       // så nær går det før det slår, ganget med større
 const holds = (kind) => HOLD * (typeof kind.hold === 'number' ? kind.hold : kind.size); // er hold en liste, er det noe annet: hvor hendene er når du er monsteret
 const PASSING = 1.5;     // så langt fra deg holder den seg som er etter en av de andre
 const SCORCH = 0.6;      // så lenge kan du stå i lava, i sekunder
+const FLINCH = 0.35;     // kortere enn dette er det bare et rykk etter et slag, og det stopper ikke en boss som står støtt
+const CROWDED = 1.5;     // så nær må du stå for at den skal ville ha deg vekk, ganget med størrelsen
+const AGAIN = 6;         // sekunder mellom hver gang en boss dytter dere unna
 const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
 
 // Hvor hardt de presser på. together er hvor mange som kan angripe samtidig, pause og windup ganger pausene og varselet,
 // tricks er hvor ofte de vanlige fiendene velger blant flere slag enn det ene de er kjent for, fra 0 til 1,
 // firm er hvor mye mer som skal til før de mister balansen,
 // og med steady over 0 fullfører de tunge slagene selv om du treffer dem etter at retningen er låst.
-export const CALM = { together: 1, pause: 1, windup: 1, steady: 0, firm: 1, tricks: 0 };
+// stand er for bossene i Boss rush: så mange sekunder må det gå mellom hver gang et vanlig slag får den til å rykke til. Er det 0, stopper hvert slag den.
+// heave er hvor mange slag på rad den tåler før den dytter dere unna. Er det 0, gjør den det aldri.
+export const CALM = { together: 1, pause: 1, windup: 1, steady: 0, firm: 1, tricks: 0, stand: 0, heave: 0 };
+
+// Er den lammet, eller er det bare et rykk etter et slag?
+export const reels = (m) => m.hunter.stun > (m.kind.title ? FLINCH : 0) || m.opened > 0 || m.roar > 0;
 
 export class Crowd {
   // slam(at) kalles når noen slår i bakken, så spillet kan sprute støv og riste i kontrolleren.
   // onDust(sted, størrelse) er støv uten støt, og onShoot(monster, volley) sender av gårde skudd.
   constructor(scene, slam = () => {}) {
-    this.onDust = this.onShoot = () => {};
+    this.onDust = this.onShoot = this.onHeave = () => {};
     this.rocks = new Rocks(scene, (o) => { if (o.rock) slam(o, true); else if (o.burst) this.onDust(o, 0.8); });
     this.active = [];
     this.pace = { ...CALM };
@@ -118,11 +126,40 @@ export class Crowd {
 
   volley(m, how) { this.onShoot(m, how); }
 
+  // Alle som står rundt den, blir dyttet unna. Selve dyttet står i dytt.js.
+  heave(m, reach, far) {
+    const { x, z } = m.hunter;
+    this.slam({ x, z }, reach, 7);
+    this.onHeave({ x, z }, reach, far);
+  }
+
+  // En boss som står støtt: et vanlig slag får den til å rykke til av og til, men den blir ikke stående lammet av at dere slår i ett.
+  brace(delta, m, pace, player) {
+    const { hunter } = m;
+    m.steel = Math.max(0, (m.steel ?? 0) - delta);
+    m.heaved = Math.max(0, (m.heaved ?? 0) - delta);
+    if (m.opened > 0) m.shown = true;
+    else if (m.shown && !(m.roar > 0)) { m.shown = false; m.pressed = Infinity; } // den har stått åpen, og nå vil den ha plass
+    if (hunter.stun > 0 && !reels(m) && !m.frozen) {
+      if (m.steel > 0) {
+        hunter.stun = 0;
+        if (m.stands) [hunter.x, hunter.z] = m.stands;
+        m.slip?.set(0, 0, 0);
+      } else m.steel = pace.stand;
+    }
+    m.stands = [hunter.x, hunter.z];
+    if (this.crowds(m, pace) && Math.hypot(player.x - hunter.x, player.z - hunter.z) < CROWDED * m.kind.size) this.provoke(m);
+  }
+
+  // Har den fått nok av dere?
+  crowds(m, pace) { return pace.heave > 0 && m.pressed >= pace.heave && !(m.heaved > 0) && !m.attack && !reels(m) && !m.frozen; }
+
   // Hvilket angrep kommer nå? Bossene går gjennom sine etter tur, så to like aldri kommer rett etter hverandre.
   // Passer ikke det neste med hvor langt unna du er, tar den etter en stund et annet.
   choose(m, far, delta) {
     const { set, more = [], size } = m.kind;
     if (!set) return attackOf(m);
+    if (this.crowds(m, { ...CALM, ...this.pace }) && far < CROWDED * size) { m.trick = 'dytt'; m.after = m.nth; return ATTACKS.dytt; }
     if (weaponOf(m) && !m.armed) { m.trick = null; return attackOf(m); }
     const all = m.fury ? [...set, ...more] : set;
     m.looked = (m.looked ?? 0) + delta;
@@ -130,6 +167,7 @@ export class Crowd {
       const at = ((m.nth ?? 0) + i) % all.length;
       const how = ATTACKS[all[at]];
       if (far > how.from * size || far < (how.near ?? 0) * size) continue;
+      if (how.charge && m.unseen) continue; // den stormer aldri mot deg fra et sted du ikke ser
       m.trick = all[at];
       m.after = at + 1;
       return how;
@@ -138,7 +176,7 @@ export class Crowd {
   }
 
   // Angrepet er i gang, så neste gang er det et annet sin tur.
-  chosen(m) { if (!m.kind.set) return; m.nth = m.after ?? 0; m.looked = 0; }
+  chosen(m) { if (m.trick === 'dytt') { m.pressed = 0; m.heaved = AGAIN; m.poise = Math.max(m.poise, 3); } if (!m.kind.set) return; m.nth = m.after ?? 0; m.looked = 0; }
 
   release(monsters) {
     if (!this.used) return;
@@ -150,6 +188,7 @@ export class Crowd {
   // Avbryter et angrep.
   stop(m) {
     m.attack?.drop?.(); // slipper apen den holder i
+    if (m.trick === 'dytt') m.trick = null;
     if (m.attack && m.fury && m.kind.second) m.trick = m.trick ? null : m.kind.second; // en rasende boss veksler mellom to slag
     if (m.attack && m.kind.moves) m.trick = Math.random() < this.pace.tricks ? m.kind.moves[Math.floor(Math.random() * m.kind.moves.length)] : null;
     if (m.attack && m.kind.tricks) m.trick = m.kind.tricks[Math.floor(Math.random() * m.kind.tricks.length)];
@@ -193,6 +232,8 @@ export class Crowd {
     // Du rekker å hoppe ut av lavaen før den tar deg.
     this.burn = !player.lifted && this.rocks.burns(player) ? (this.burn ?? 0) + delta : 0;
     const up = monsters.filter((m) => m.root.visible && m.sunk === 0 && m.away <= 0);
+    const stands = (m) => pace.stand > 0 && m.kind.title && !m.twin;
+    for (const m of up) if (stands(m)) this.brace(delta, m, pace, player);
     // Et tungt slag som er på vei, lar seg ikke alltid stoppe.
     for (const m of up) {
       const { attack, hunter } = m;
@@ -208,10 +249,13 @@ export class Crowd {
       }
       attack.stood = [hunter.x, hunter.z];
     }
-    const ready = (m) => !m.kind.spits && !m.fetch && m.hunter.state === 'jager' && m.hunter.stun <= 0 && !(m.rest > 0);
+    const ready = (m) => !m.kind.spits && !m.fetch && m.hunter.state === 'jager' && (stands(m) ? !reels(m) : m.hunter.stun <= 0) && !(m.rest > 0);
     const side = (m) => wrap(Math.atan2(m.hunter.x - player.x, m.hunter.z - player.z) - facing);
     const gap = (m) => Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z);
-    for (const m of up) m.rest = Math.max(0, (m.rest ?? 0) - delta);
+    for (const m of up) {
+      m.rest = Math.max(0, (m.rest ?? 0) - delta);
+      m.unseen = stands(m) && Math.abs(side(m)) > SIGHT;
+    }
     for (const m of [...this.active]) {
       m.clock += delta;
       const late = m.clock > TURN && up.length > this.active.length && !m.attack;
@@ -292,7 +336,8 @@ export class Crowd {
     const { hunter } = m;
     // Det bossen har kastet, er like farlig når den er ferdig med slaget.
     if (m.kind.title && m.away <= 0 && (this.burn > SCORCH || (!m.attack && this.rocks.hits(player)))) { this.burn = 0; this.stop(m); return true; }
-    if (hunter.stun > 0 || m.away > 0 || m.sunk > 0) { if (m.attack) this.leave(m, 0); return false; }
+    const stands = this.pace.stand > 0 && m.kind.title && !m.twin && !reels(m) && !m.frozen;
+    if ((hunter.stun > 0 && !stands) || m.away > 0 || m.sunk > 0) { if (m.attack) this.leave(m, 0); return false; }
     if (!m.attack) {
       if (!this.active.includes(m) || hunter.ring || m.rest > 0 || hunter.wait > 0 || m.clock <= GROWL || player.hidden || player.sheltered) return false;
       const far = Math.hypot(hunter.x - player.x, hunter.z - player.z);
@@ -310,8 +355,8 @@ export class Crowd {
     const what = attack.update(delta, player, this);
     if (what) {
       const dizzy = hunter.stun > 0; // parert, eller rett i veggen
-      this.leave(m, MISS);
-      if (what === 'ferdig' && attack.how.heavy && !dizzy) m.expose(LATE); // det tunge slaget bommet, og nå er det din tur
+      this.leave(m, attack.how.heave ? 0.4 : MISS);
+      if (what === 'ferdig' && attack.how.heavy && !attack.how.heave && !dizzy) m.expose(LATE); // det tunge slaget bommet, og nå er det din tur
     }
     return what === 'treff';
   }

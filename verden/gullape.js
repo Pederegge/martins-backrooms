@@ -7,10 +7,10 @@ import { named } from './handkontroll.js';
 import { CELL } from './bane.js';
 import { build, choose, chosen, fresh, keysOf, nameOf, plan } from './duellbaner.js';
 import { DuelNet } from './duellnett.js';
-import { hangUp } from './duelltau.js';
+import { hangUp, decksOf } from './duelltau.js';
 import { Gallery } from './figurvegg.js';
 import { Bubbles } from './duellboble.js';
-import { GIVES, Match } from './duellregler.js';
+import { GIVES, Match, strike } from './duellregler.js';
 import { Duellists } from './duellanter.js';
 import { Beam, Board, GOLD, Gauge, Marks, Pickups, Sign, Sting, crates, decking } from './duellting.js';
 import { Arsenal, Throws } from './duellvaapen.js';
@@ -31,6 +31,7 @@ const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const WAITS = 10;   // så lenge dere venter på hverandre når den første er klar, i sekunder
 const AWAY = 1;     // og så mye lenger det telles ned når alle flyttes til hver sin plass
 const level = (a, y) => Math.abs((a.y ?? y) - y) < 1.1; // er dette på det samme nivået?
+const BULLET = 21; // farten på kulene dine, som i blaster.js
 const COLOUR = { pistol: '#fff3dc', stor: '#7fd8ff', nøtt: '#ffb35c', rakett: '#ff7a4a', dask: '#ff8fc4', sverd: '#7fe4ff', hammer: '#ff5a48', spyd: '#8ff0c8', granat: '#ffd23c', pil: '#ff9a3c', skjold: '#c8d8ff', gatling: '#ffc24a', mine: '#ff6a3a', gass: '#b6e84a' };
 // Det du ser når du finner noe, og når du dunker noen med det.
 const FOUND = { nuts: 'COCONUTS', pines: 'PINEAPPLES', spears: 'SPEARS', bow: 'BOW!', bazooka: 'BAZOOKA!', sword: 'SWORD!', hammer: 'BAN HAMMER!', shield: 'SHIELD!', gatling: 'NUT GATLING!', mines: 'COCO MINES', gas: 'STINK FRUIT' };
@@ -120,7 +121,7 @@ export class Duel {
     const { game, ground } = this;
     if (ground.crates.length) this.group.add(crates(ground.crates, light, planks));
     if (ground.fences.length) this.group.add(decking(ground.decks, ground.fences, light, planks, ground.slopes, ground.lofts, { steel: this.bane.looks === 'kopiene', flat: !this.bane.air && !this.bane.hills.length }));
-    this.slings = game.slings = hangUp(game, this.group, ground.ropes, { light, planks, bark });
+    this.slings = game.slings = hangUp(game, this.group, ground.ropes, { light, planks, bark, lands: decksOf(ground.lofts) });
     this.pickups = new Pickups(this.group, this.match.spots, light, planks);
     this.arms = new Arsenal(this, planks);
     this.throws = new Throws(this, this.arms.mats);
@@ -237,7 +238,7 @@ export class Duel {
     }
     for (const p of this.net.pals) { const f = p.fighter(match); if (f) this.fighters.push(f); }
     // Det siktet ditt kan finne.
-    this.prey = this.fighters.filter((f) => f.id !== 'you' && !f.down).map((f) => ({ position: f.chest, radius: 0.27 * (f.bot?.size ?? 1) }));
+    this.prey = this.fighters.filter((f) => f.id !== 'you' && !f.down).map((f) => ({ position: f.chest, radius: 0.27 * (f.bot?.size ?? 1), lead: game.inVR ? null : f.chest.clone().addScaledVector(f.speed, gap(f.at, head) / BULLET) })); // lead er der den er når kula er framme
     game.targets = this.match.state === 'runde' ? this.prey : [...[this.sign, this.board].filter((s) => s.open).map((s) => ({ position: s.root.position, radius: 0.6 })), ...[this.gallery?.spot].filter(Boolean)];
   }
 
@@ -430,7 +431,7 @@ export class Duel {
     game.sound.from('stot', f.chest.toArray(), { level: 1.1, rate: how === 'hammer' ? 0.7 : 1.3, reach: 6 });
     if (f.id === 'you') {
       if (this.blocks(f, b.chest, f.chest, how === 'hammer' ? 2 : 1)) return;
-      if (arms.shown === 'sword' && game.guard.meets({ root: { position: b.chest } }, game.sword, game.head, game.forward)) {
+      if (arms.shown === 'sword' && (this.fends(b) || game.guard.meets({ root: { position: b.chest } }, game.sword, game.head, game.forward))) {
         game.glint(game.sword.end, 24);
         game.flat('etenn', 0.6, 1.3);
         game.shudder(1, 120, 'R');
@@ -438,8 +439,22 @@ export class Duel {
         return;
       }
     }
-    this.land(f, b.name, how, b.chest);
+    this.land(f, b.name, how, b.chest, f.id === 'you' && b.guest ? strike(this.law, how, b.guest.inVR, !game.inVR) : undefined);
   }
+
+  // På skjerm kan du ikke holde sverdet på tvers. Ser du mot den som slår, tar det imot av seg selv, men ikke to ganger på rad.
+  fends(b) {
+    const { game } = this;
+    const [x, z] = [b.chest.x - game.head.x, b.chest.z - game.head.z];
+    if (game.inVR || this.clock - (this.guarded ?? -9) < this.law.guard || x * game.forward.x + z * game.forward.z < 0.6 * Math.hypot(x, z)) return false;
+    this.guarded = this.clock;
+    return true;
+  }
+
+  // Med mus og tastatur hjelper siktet mer og ser lenger, akkurat som i Coconut throw.
+  get steady() { return 4.5; }
+
+  get outlook() { return 34; }
 
   // Er skjoldet ditt i veien for det som kommer?
   blocks(f, from, to, much = 1) {

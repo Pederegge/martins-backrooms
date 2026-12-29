@@ -104,7 +104,17 @@ export const DEEPER = {
 // Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS, og bossene står i monstre/bosser.js.
 // brood er de små som kommer opp rundt dem underveis, se monstre/yngel.js. danger og pace er hvor farlige og hissige de er.
 export const BOSSES = {
-  power: 1, rest: 6, // livene står i valg.js
+  power: 1, rest: 6, // livene og antall runder står i valg.js
+  // Hvor sterke bossene er på hver grad, i tillegg til det som står i nivaa.js. tough ganger det de tåler. stand og heave står i CALM i monstre/flokk.js.
+  grades: {
+    easy: { tough: 1, stand: 1, heave: 12 }, medium: { tough: 1, stand: 2, heave: 8 },
+    hard: { tough: 1.1, stand: 4, heave: 7 }, legend: { tough: 1.5, stand: 6, heave: 5 },
+  },
+  // friend er hvor mye mer de tåler for hver venn over nett, og bot for hver bot etter de to som alltid er med. En bot slår mye svakere enn et menneske.
+  // haste ganger pausene for hver venn, keeps er sekunder før bossen kan snu seg mot en annen, og more hvor mange flere små som kommer.
+  friend: 0.75, bot: 0.12, haste: 0.8, keeps: 5, more: 1,
+  // Runde to og utover: de tåler så mye mer og slår så mye oftere for hver runde. pause og windup er de roligste de får være da.
+  laps: { tough: 0.25, haste: 0.85, warning: 0.94, pause: 0.35, windup: 0.8 },
   order: [
     { kind: 'golemboss', name: 'The rock', danger: 0.1, brood: { kind: 'smaastein', first: 14, every: 12, most: 1 }, pace: { pause: 0.75 }, prize: 'sverddel' },
     { kind: 'sagboss', name: 'The saw', danger: 0.15, brood: { kind: 'liten', first: 12, every: 11, most: 1 }, pace: { pause: 0.6 }, prize: 'evne' },
@@ -164,6 +174,9 @@ export const DUEL = {
   heal: { after: 6, speed: 0.6 }, bananas: 3,   // så lenge etter et treff du begynner å bli bedre, og hva bananene gir
   safe: 2.6, away: 4.5, quick: 4,                 // urørlig når du kommer inn, borte når du er dunket, og så tett må to dunk være for å telle som to på rad
   harm: { pistol: 1, stor: 2, nøtt: 2.5, rakett: 4, dask: 1.5, sverd: 2, hammer: 4, spyd: 4, pil: 3, granat: 4, skjold: 1, gatling: 0.45, mine: 4, gass: 0.45 }, self: 0.5,
+  // Et sverd i brillene svinges mye fortere enn ett på skjerm, så der trengs det tre slag og ikke to. flat er hvor mye av et slag fra noen med briller en på skjerm kjenner.
+  // slash er sekunder mellom to sverdhugg på den samme, og guard er hvor ofte sverdet tar imot et slag av seg selv på skjerm.
+  headset: { sverd: 1.35, flat: 0.75 }, slash: 0.55, guard: 1.5,
   stink: 0.7,                                     // sekunder mellom hver gang stanken svir
   rounds: { start: 24, box: 20, most: 40, heavy: 3 },
   // Det du bærer i tillegg til pistolen: hva du begynner med, hva du får når du finner det, og det meste du kan ha.
