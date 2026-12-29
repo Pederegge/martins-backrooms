@@ -32,7 +32,7 @@ const FACE = 0.22;
 const house = ({ x0, x1, z0, z1, high }) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, turn: 0, wide: x1 - x0 + 2 * FACE, deep: z1 - z0 + 2 * FACE, high });
 
 // Portalen hjem, og den videre i Sandbox, der banen ikke har noen fra før.
-function portal(bane, group) {
+export function portal(bane, group) {
   const set = { portal: opening({ to: bane.things.filter((o) => o.type === 'portal').map((o) => o.to) }), rays: rays(), specks: specks(), pool: pool() };
   for (const t of bane.things.filter((o) => o.type === 'portal')) {
     const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
@@ -131,4 +131,4 @@ async function jungle({ range }) {
   };
 }
 
-export const LANDS = { oya: island, ruinbyen: city, jungelen: jungle };
+export const LANDS = { oya: island, ruinbyen: city, jungelen: jungle, romning: async () => (await import('./romningsoy.js')).island() };

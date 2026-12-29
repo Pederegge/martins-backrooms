@@ -178,7 +178,7 @@ const RECIPES = {
   },
 
   // Endeløse ganger og Be the monster går gjennom de samme stilene. Hver får sin egen luft.
-  uendelig: (bane) => HALLS[styleOf(bane)], monsteret: (bane) => HALLS[styleOf(bane)], sandbox: (bane) => (bane.wilds ? RECIPES.overlev : bane.pieces ? null : HALLS[styleOf(bane)]),
+  uendelig: (bane) => HALLS[styleOf(bane)], monsteret: (bane) => (bane.air ? { ...OUTSIDE } : HALLS[styleOf(bane)]), sandbox: (bane) => (bane.wilds ? RECIPES.overlev : bane.pieces ? null : HALLS[styleOf(bane)]),
 
   // Be a thing: et dukkehus om ettermiddagen. Hyggelig, men litt for stille.
   ting: {
