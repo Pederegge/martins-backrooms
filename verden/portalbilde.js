@@ -15,7 +15,7 @@ export const PLACES = {
   duell: { file: 3, high: 0.9, deep: 10 },
   monsteret: { file: 2, high: 0.9, deep: 7, roof: 2.7 },
   kokos: { file: 1, high: 0.9, deep: 9 },
-  ting: { file: 1, high: 0.9, deep: 8, roof: 2.7 },
+  ting: { file: 2, high: 0.9, deep: 8, roof: 2.7 },
   uendelig: { file: 1, high: 0.9, deep: 8, roof: 2.7 },
   overlev: { file: 1, high: 0.9, deep: 12 },
   bossjakt: { file: 2, high: 0.9, deep: 14 },

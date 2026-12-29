@@ -78,7 +78,7 @@ const SHOTS = {
   duell: { mode: true, at: [57, 22], to: [57, 5], cast: [['ape', 'Ooka', 57.15, 20.62, 'agent']] },
   monsteret: { mode: true, at: [33, 45], to: [33, 30], cast: [['mutant', 'mutant', 33.3, 42.1]] },
   kokos: { mode: true, at: [33, 47], to: [33, 30] },
-  ting: { mode: true, at: [33, 41.4], to: [33, 30] },
+  ting: { mode: true, at: [31, 35.2], to: [31, 20] },
   uendelig: { mode: true, at: [33, 43], to: [33, 20], cast: [['vanlig', 'vanlig', 33.5, 37]] },
   overlev: { mode: true, at: [29, 79], to: [29, 60] },
   sandbox: { mode: true, at: [57, 22], to: [57, 40], cast: [['leke', 'hugeduck', 56.2, 26.6], ['leke', 'huge', 58.4, 29], ['leke', 'hugebanana', 57.6, 25]] },
@@ -94,6 +94,24 @@ const SHOTS = {
   kjokken: { mode: true, at: [31, 49], to: [31, 20] },
   takene: { mode: true, at: [33, 67], to: [33, 40] },
   maane: { mode: true, at: [41, 73], to: [41, 40] },
+};
+
+// Det som må settes opp i spillet før bildet tas.
+const READY = {
+  // Lyset er på, og to statuer flankerer veien inn mot den store.
+  ting: async () => {
+    const c = T.game.quest.chapter, { statues, bane: { middle: m } } = c;
+    if (!statues.ready) return false;
+    const { POSES, strike } = await import(new URL('statuer.js', location.href).href);
+    statues.clear();
+    for (const [x, z, i, kind] of [[-1.05, 3.6, 4, 'marmor'], [1.05, 3.7, 2, 'bronse'], [-3.4, 0.6, 8, 'sand'], [3.5, 0.4, 6, 'marmor']]) { const ape = statues.apes[(i / 2) % statues.apes.length]; statues.add(ape, { pose: strike(POSES[i], statues.moulds.get(ape).tall), x: m.x + x, z: m.z + z, turn: -0.15 * x, kind }); }
+    for (const b of c.apes.bots) for (const o of [b.chimp.root, b.plate]) o.scale.setScalar(0);
+    for (const l of c.apes.lamps) for (const o of [l.root, l.pool]) o.scale.setScalar(0);
+    for (const g of c.gold) g.mesh.scale.setScalar(0);
+    c.update = (d) => statues.update(d, { x: m.x, y: 1, z: m.z + 5 });
+    T.game.world.lights(true);
+    return true;
+  },
 };
 
 const SCALE = 2; // tegnes større enn det skal bli, så kantene blir jevne
@@ -141,6 +159,8 @@ async function take(key, { WIDE, HIGH, VIEW, PLACES }, file) {
       T.pose = () => stay.forEach((f) => f());
     }, shot);
     for (const [, name, x, z, how] of shot.cast ?? []) if (how === 'agent') await s.ev(dressUp, { name, lift: 0.17, turn: Math.atan2(shot.at[0] - x, shot.at[1] - z) });
+    // Klokka i spillet går bare når det kjøres, så ventingen må ligge her.
+    if (READY[key]) for (let i = 0; i < 80 && !await s.ev(`(${READY[key]})()`); i++) await s.run(0.5);
     // Figurer som nettopp er hentet, vises først når de er tegnet i mørket noen ganger, se ankomst.js.
     for (let i = 0; i < 16; i++) { await s.ev((draw) => { T.pose(); if (draw) T.draw(); }, Boolean(shot.cast)); await s.run(0.25); }
     await s.ev(() => { T.pose(); T.late?.(); });
