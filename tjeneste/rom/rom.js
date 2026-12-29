@@ -3,7 +3,7 @@
 // Den som har vært der lengst, er sjef. Hos sjefen kjører botene og reglene i en modus. Går sjefen, tar den neste over.
 import { DurableObject } from 'cloudflare:workers';
 import { readPass, same, sign } from '../bevis.js';
-import { Minute, PLACES, SHUT, cleanPose, friendsOpen, isOpen, numberOf, seatsOf, talkOpen, vote } from './aapent.js';
+import { Minute, PLACES, ROUNDS, SHUT, cleanNews, cleanPose, friendsOpen, isOpen, numberOf, seatsOf, talkOpen, vote } from './aapent.js';
 import { fromGame, fromKws, offPage, parentPage, parentsReady } from './forelder.js';
 
 export { Fordeler } from './aapent.js';
@@ -31,6 +31,10 @@ const REACH = 14;                     // meter. Lenger unna enn dette går ikke 
 const seedOf = (code) => 1 + (parseInt(code.replaceAll('-', '').slice(0, 8), 16) % 999999);
 // Det fremmede kan si til hverandre: at den bruker evnen sin, og apelyder. I Sandbox deler dere lekene, og i jungelen ser dere basen til den som kom først.
 const HEARS = { lobby: ['evne', 'rop'], sandbox: ['evne', 'rop', 'sandbox'], jungel: ['evne', 'rop', 'eier', 'eier?', 'bygg', 'bygg?', 'endre', 'merke', 'gong', 'hogd'] };
+// I en modus går bare meldingene til den modusen, og skuddene.
+const TALKS = { gladiator: 'kamp', uendelig: 'kamp', bossjakt: 'kamp', overlev: 'borg', monsteret: 'monster' };
+for (const mode of ROUNDS) HEARS[mode] = ['evne', 'rop', 'syn', TALKS[mode] ?? mode];
+const MATES = 4;                      // så mange på et lag
 const TEAM = /^[a-z0-9]{12}$/;        // merket til et lag som går inn i den åpne lobbyen sammen
 
 const keyOf = (p) => p.who?.slice(0, KEY);
@@ -60,6 +64,7 @@ async function enterOpen(request, env, asked) {
   if (String(env.STENGT ?? '').split(/[ ,]+/).includes(who)) return refuse(NO.pause);
   const team = TEAM.test(asked.get('lag') ?? '') ? asked.get('lag') : null;
   const place = PLACES.includes(asked.get('sted')) ? asked.get('sted') : PLACES[0];
+  const own = Boolean(team) && ROUNDS.includes(place) && asked.get('bare') === '1'; // bare laget
   // Om spilleren er gammel nok, vet bare spillet. Er tale 'f', er den yngre, og da må tjenesten selv ha et ja fra en forelder.
   const child = asked.get('tale') === 'f';
   const yes = child && await parentSaid(env, who);
@@ -67,7 +72,7 @@ async function enterOpen(request, env, asked) {
   const blocked = (asked.get('sperret') ?? '').split('.').filter((k) => k.length === KEY).slice(-BLOCKS);
   let not = null;
   for (let i = 0; i < 3; i++) {
-    const { code, out, wait } = await hall(env).place({ who, team, size: Number(asked.get('n')) || 1, not, place });
+    const { code, out, wait } = await hall(env).place({ who, team, size: Number(asked.get('n')) || 1, not, place, own });
     if (out) return refuse(NO.pause);
     if (wait) return refuse(NO.wait);
     const answer = await openOf(env, code).fetch(`https://rom/${code}/apen`, { headers: { Upgrade: 'websocket', 'x-spiller': JSON.stringify({ text, who, name, born, team, talk, child, no: child && !yes, place, blocked }) } });
@@ -464,10 +469,12 @@ export class Aapen extends Rom {
     switch (m.t) {
       case 'p': { const p = cleanPose(m); if (p) { this.spots.set(ws, { x: p.h[0], z: p.h[2], k: p.k }); this.minutes.get(ws)?.trim(Date.now()); this.say(ws, mine, { ...p, f: mine.seat }); } break; }
       case 'm': {
-        const out = JSON.stringify({ t: 'm', k: m.k, d: m.d, f: mine.seat });
+        const known = HEARS[mine.place].includes(m.k);
+        const whole = known && ['sandbox', 'jungel'].includes(mine.place); // basen og lekene er for store til å vaskes her. Spillet sjekker dem selv
+        const out = JSON.stringify({ t: 'm', k: m.k, d: whole ? m.d : cleanNews(m.d), f: mine.seat });
         if (mine.place === 'lobby' && out.length > 400) break;
         // Resten er bare for laget ditt, for eksempel hvilken portal dere går inn i.
-        for (const p of this.seenBy(ws, mine)) if ((m.to === undefined || m.to === p.seat) && ((HEARS[mine.place].includes(m.k) && (!BASE.includes(m.k) || this.bossOf(p.ws, p) === mine.seat)) || (mine.team && p.team === mine.team))) this.send(p.ws, out);
+        for (const p of this.seenBy(ws, mine)) if ((m.to === undefined || m.to === p.seat) && ((known && (!BASE.includes(m.k) || this.bossOf(p.ws, p) === mine.seat)) || (mine.team && p.team === mine.team))) this.send(p.ws, out);
         break;
       }
       case 'jeg':
@@ -486,6 +493,7 @@ export class Aapen extends Rom {
       case 'sperr': this.block(ws, mine, m.seat); break;
       case 'meld': await this.report(ws, mine, m); break;
       case 'flytt': await this.vote(ws, mine, m.seat); break;
+      case 'lag': this.teamUp(ws, mine, m); break;
       case 'eier': await this.owns(ws, m.b); break;
       default:
     }
@@ -494,6 +502,42 @@ export class Aapen extends Rom {
   hush(ws, mine) {
     this.minutes.delete(ws);
     this.say(ws, mine, { t: 'snakk', f: mine.seat, on: false });
+  }
+
+  // Vil to være på lag, blir de det når begge har sagt ja. Da slås lagene deres sammen, og de blir med hverandre inn i modusene.
+  // De er fortsatt fremmede: reglene for tale er de samme, og de er aldri i et rom med kode sammen. Uten seat går du ut av laget.
+  teamUp(ws, mine, m) {
+    const all = this.people();
+    if (m.seat === undefined) {
+      if (!mine.team) return;
+      ws.serializeAttachment({ ...mine, team: null, asks: [] });
+      this.sides(all.filter((p) => p.team === mine.team).map((p) => p.ws));
+      return;
+    }
+    const them = this.seenBy(ws, mine).find((p) => p.seat === m.seat);
+    if (!them || (mine.team && mine.team === them.team)) return;
+    const group = all.filter((p) => p.who === mine.who || p.who === them.who || (p.team && (p.team === mine.team || p.team === them.team)));
+    const say = (to, how) => this.send(to, JSON.stringify({ t: 'lag', seat: to === ws ? them.seat : mine.seat, how }));
+    if (group.length > MATES || group.some((p) => group.some((q) => apart(p, q)))) { say(ws, 'fullt'); return; }
+    if (!them.asks?.includes(mine.who)) {
+      if (mine.asks?.includes(them.who)) return; // spurt fra før
+      ws.serializeAttachment({ ...mine, asks: [...(mine.asks ?? []), them.who].slice(-8) });
+      say(ws, 'spurt');
+      say(them.ws, 'spør');
+      return;
+    }
+    const team = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => (b % 36).toString(36)).join('');
+    for (const p of group) p.ws.serializeAttachment({ ...p.ws.deserializeAttachment(), team, asks: [] });
+    this.sides(group.map((p) => p.ws));
+  }
+
+  // Sier til disse hvem de er på lag med nå. Merket på laget får bare de som er på det.
+  sides(list) {
+    const all = this.people();
+    for (const ws of list) {
+      const mine = ws.deserializeAttachment();
+      this.send(ws, JSON.stringify({ t: 'lag', how: 'nå', merke: mine.team, l: mine.team ? all.filter((p) => p.ws !== ws && p.team === mine.team).map((p) => p.seat) : [] }));
+    }
   }
 
   // Er de to nær nok til å høre hverandre? Står en så stille at vi ikke vet hvor den er, hører den ingenting ennå.
@@ -521,6 +565,7 @@ export class Aapen extends Rom {
     const them = this.seenBy(ws, mine).find((p) => p.seat === seat);
     if (!them) return;
     const key = keyOf(them);
+    if (mine.team && mine.team === them.team) { this.teamUp(ws, mine, {}); mine.team = null; }
     ws.serializeAttachment({ ...mine, blocked: [...(mine.blocked ?? []).filter((k) => k !== key), key].slice(-BLOCKS) });
     this.send(ws, JSON.stringify({ t: 'sperr', seat, key, name: them.name }));
     this.gone(ws, seat);

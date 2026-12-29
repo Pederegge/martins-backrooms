@@ -14,7 +14,7 @@ import { playing } from './navn.js';
 import { isYou, nameOf, stamp } from './samlet.js';
 import { LEVELS } from './nivaa.js';
 import { BENCHES, GATES, HALL } from './plantegning.js';
-import { GatePanel } from './portalpanel.js';
+import { GatePanel, playsWith } from './portalpanel.js';
 import { opening, pool } from './portaler.js';
 import { roomsOpen } from './rom.js';
 import { roll } from './smaatt.js';
@@ -239,7 +239,8 @@ export class Gates {
   go(g) {
     const { game } = this;
     this.shy = g;
-    game.startTrip('kart', game.together.convoy.start(g.key, g.thing));
+    const way = game.together.convoy.start(g.key, g.thing, playsWith() === 'alle');
+    if (way) game.startTrip('kart', way);
   }
 
   stamp() {

@@ -52,6 +52,10 @@ export class PeoplePages {
       list.push({ name: this.sure ? 'PRESS AGAIN' : 'BLOCK', about: 'You never see each other again', stay: true, run: () => { if (this.sure) { this.told = 'Blocked'; room.block(about); } this.sure = !this.sure; } });
       list.push({ name: 'REPORT', about: this.told || (room.open ? 'We get the last minute of their voice' : 'Tell us what happened'), page: 'grunn' });
     }
+    if (room.open) {
+      const { lag, asked } = room.people.get(about);
+      list.unshift(lag ? { name: 'LEAVE THE TEAM', about: 'You can still play here', stay: true, run: () => room.teamUp() } : { name: asked === 'spør' ? 'SAY YES TO TEAM UP' : 'TEAM UP', about: { spurt: 'Asked. They must say yes', fullt: 'A team can be 4', spør: 'They asked you' }[asked] ?? 'Go into the games together', stay: true, run: () => room.teamUp(about) });
+    }
     // Bare mot en du ikke kjenner. Den det gjelder, får ikke vite hvem som spurte.
     if (room.open && !room.people.get(about).lag) list.push({ name: 'MOVE THEM OUT', about: this.moves || 'If one more player agrees', stay: true, run: () => { if (!voice.muted.has(about)) voice.mute(about); room.moveOut(about); } });
     return [...list, this.back('folk')];

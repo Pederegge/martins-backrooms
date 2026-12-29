@@ -57,6 +57,12 @@ export class Together {
       guest.talks = n;
       if (n > TALKS && !room.old) { room.old = true; room.stamp++; this.warn = WARN; }
     });
+    room.on('lag', ({ how, seat, fresh }) => {
+      if (how === 'nå') {
+        for (const [s, g] of this.guests) g.shy = !room.people.get(s)?.lag;
+        if (fresh.length) this.cheer(`You are a team with\n${fresh.map((s) => room.nameOf(s)).join(' and ')}!`);
+      } else if (how === 'spør') { game.sound?.once('ping'); this.note(`${room.nameOf(seat)} wants to team up.\n${game.inVR ? 'High five them, or' : 'Press P and pick PLAYERS to'} say yes${game.inVR ? ' in the menu' : ''}.`); } else this.note(how === 'fullt' ? 'A team can be 4.' : `You asked ${room.nameOf(seat)}.`);
+    });
     room.on('flyttet', () => this.note('You were moved\nto another room.'));
     room.hear('hade', (d, seat) => this.leaving.set(seat, d === 1 ? 'closed the game.' : 'left.'));
     if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.bye()); // også når siden lastes på nytt
@@ -217,6 +223,7 @@ export class Together {
         game.sound?.from('kokos', g.position.toArray(), { level: 0.9, rate: 1.6, reach: 3 });
         game.shudder?.(0.7, 70, side);
         game.spark?.(g.position, 10);
+        if (this.room.open && !this.room.mate(guest.seat)) this.room.teamUp(guest.seat); // slår dere hendene sammen, blir dere et lag
       }
     }
   }

@@ -50,12 +50,15 @@ export const roomsOpen = () => Boolean(ROOMS);
 
 // Den åpne lobbyen, der du møter noen du ikke kjenner. Stengt for alle til FOR_ALL er sant. Den som prøver den, åpner siden med ?apen=<ordet> én gang.
 // Tjenesten har sin egen bryter, så ordet hjelper ikke hvis den er av der. Se tjeneste/rom/LESMEG.md.
-const FOR_ALL = false;
+export const FOR_ALL = false;
 const [WORD, NUMBER] = ['chimps.apen', 'chimps.nummer'];
 const stored = (key, value) => { try { if (value) localStorage.setItem(key, value); return localStorage.getItem(key) ?? ''; } catch { return value ?? ''; } };
 const word = globalThis.APE_OPEN ?? stored(WORD, new URLSearchParams(location.search).get('apen'));
 // De åpne stedene, og kartene de er på.
-export const OPEN_PLACES = { lobby: 'martins-kart', sandbox: 'sandbox', jungel: 'jungel' };
+export const ROUNDS = ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt']; // modusene, der en ny runde åpnes når de andre er fulle
+export const OPEN_PLACES = { lobby: 'martins-kart', sandbox: 'sandbox', jungel: 'jungel', ...Object.fromEntries(ROUNDS.map((m) => [m, m])) };
+// Så mange er det plass til med folk du ikke kjenner, som FEWER i tjeneste/rom/aapent.js.
+export const placesIn = (place) => ({ jungel: 6, monsteret: 6, kokos: 4, gladiator: 4, overlev: 4, uendelig: 4, bossjakt: 4 })[place] ?? ROOMY;
 export const lobbyOpen = () => roomsOpen() && (FOR_ALL || Boolean(word));
 
 // Et spørsmål til tjenesten utenom rommene. Svarer med null uten kontakt.
@@ -72,7 +75,7 @@ export class Room {
   // open er sant på de åpne stedene, place er hvilket, there om du er kommet dit, og number er likt for alle i rommet.
   // squad er koden til rommet laget ditt går tilbake til etterpå.
   constructor() {
-    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, rude: 0, ears: new Map() });
+    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', from: '', own: false, team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, rude: 0, ears: new Map() });
   }
 
   get inside() { return this.state === 'inne'; }
@@ -103,12 +106,14 @@ export class Room {
   }
 
   // Inn på et åpent sted. team er et merke laget deler, så dere havner i samme rom, og size er hvor mange dere er.
-  openLobby(team = null, size = 1, place = 'lobby') {
-    if (!lobbyOpen() || this.open) return;
-    const squad = this.inside ? this.code : '';
-    const called = this.inside && !this.name ? this.seat : null; // navnet laget kjenner deg under
+  // own er at runden bare er for laget. Går du fra et åpent sted til en runde, kommer du tilbake dit etterpå.
+  openLobby(team = null, size = 1, place = 'lobby', own = false) {
+    if (!lobbyOpen() || (this.open && this.place === place)) return;
+    const from = !this.open || place === 'lobby' ? '' : ROUNDS.includes(this.place) ? this.from : this.place;
+    const squad = this.open ? this.squad : this.inside ? this.code : '';
+    const called = !this.open && this.inside && !this.name ? this.seat : null; // navnet laget kjenner deg under
     this.leave(true);
-    Object.assign(this, { open: true, place, there: false, squad, team: { mark: team, size, called }, state: 'kobler', problem: '', tries: 0 });
+    Object.assign(this, { from, own, open: true, place, there: false, squad, team: { mark: team, size, called }, state: 'kobler', problem: '', tries: 0 });
     this.connectOpen();
   }
 
@@ -129,6 +134,12 @@ export class Room {
   // Er dette en av dine egne? I et rom med kode er alle det. På de åpne stedene er det laget du kom med.
   mate(seat) { return !this.open || this.people.get(seat)?.lag === true; }
 
+  // De på laget ditt, der du er med noen du ikke kjenner.
+  get mates() { return [...this.people.values()].filter((p) => p.lag).map((p) => p.seat); }
+
+  // Spør en du har møtt om å være på lag, eller si ja når den har spurt. Uten seat går du ut av laget.
+  teamUp(seat) { if (this.open && this.inside) this.post({ t: 'lag', seat }); }
+
   // På et åpent sted får du en ny plass. Laget ditt får vite hvilken du hadde, så du heter det samme for dem.
   recall(seat) {
     const { called } = this.team ?? {};
@@ -138,14 +149,16 @@ export class Room {
 
   connectOpen() {
     const { mark, size } = this.team;
-    this.connect('apen', false, new URLSearchParams({ ord: word, sted: this.place, ...(talksOpen() ? { tale: byPost() ? 'f' : '1' } : {}), nr: stored(NUMBER), sperret: blocked().map((b) => b.key).join('.'), ...(mark ? { lag: mark, n: size } : {}) }));
+    this.connect('apen', false, new URLSearchParams({ ord: word, sted: this.place, ...(this.own ? { bare: '1' } : {}), ...(talksOpen() ? { tale: byPost() ? 'f' : '1' } : {}), nr: stored(NUMBER), sperret: blocked().map((b) => b.key).join('.'), ...(mark ? { lag: mark, n: size } : {}) }));
   }
 
   // Ut av den åpne lobbyen, og tilbake til rommet til laget hvis du kom derfra.
   leaveOpen(problem = '') {
     if (!this.open) return;
-    const { squad } = this;
+    const { squad, from, team } = this;
+    const size = this.team?.mark ? this.mates.length + 1 : 1;
     this.leave(true);
+    if (from && !problem) { this.openLobby(size > 1 ? team.mark : null, size, from); this.squad = squad; return; }
     if (squad) { remember(squad); this.back(); }
     this.problem = problem;
   }
@@ -183,13 +196,13 @@ export class Room {
 
   // Går du selv, glemmes rommet. keep er når spillet bare lukkes.
   leave(keep = false) {
-    if (this.open && !keep) { this.leaveOpen(); return; }
+    if (this.open && !keep) { this.from = ''; this.leaveOpen(); return; }
     if (!keep && !this.alone) this.tell('hade', 0); // så de andre vet at du gikk selv
     if (!keep) remember(null);
     clearTimeout(this.retry);
     this.drop();
     const was = this.state;
-    Object.assign(this, { open: false, place: '', there: false, waiting: false, squad: '', team: null, state: 'ute', code: '', seat: null, boss: null, locked: false });
+    Object.assign(this, { open: false, place: '', there: false, waiting: false, squad: '', from: '', own: false, team: null, state: 'ute', code: '', seat: null, boss: null, locked: false });
     this.empty();
     if (was !== 'ute') this.shout('ut');
   }
@@ -231,6 +244,7 @@ export class Room {
     const known = Number.isInteger(m.f) && this.people.has(m.f);
     switch (m.t) {
       case 'hei': {
+        if (this.open && m.sted !== this.place) { this.leaveOpen(); break; } // en eldre tjeneste har ikke runder
         const back = this.state === 'leter';
         Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', ...this.known(m), talk: m.tale === true, sure: m.sikker === true, owned: false, askedOwner: 0, number: Number.isInteger(m.tall) ? m.tall : 0, waiting: false });
         if (typeof m.nr === 'string') stored(NUMBER, m.nr);
@@ -261,6 +275,19 @@ export class Room {
         if (m.nei) parentSays(false);
         break;
       case 'taus': this.talk = false; parentSays(false); break;
+      case 'lag': {
+        if (!this.open) break;
+        if (m.how === 'nå') {
+          const was = this.mates;
+          for (const p of this.people.values()) p.lag = Array.isArray(m.l) && m.l.includes(p.seat);
+          this.team = { ...this.team, mark: typeof m.merke === 'string' ? m.merke : null, size: this.mates.length + 1 };
+          this.shout('lag', { how: m.how, fresh: this.mates.filter((s) => !was.includes(s)) });
+        } else if (this.people.has(m.seat)) {
+          this.people.get(m.seat).asked = m.how;
+          this.shout('lag', { how: m.how, seat: m.seat });
+        }
+        break;
+      }
       case 'eier': if (known) { const p = this.people.get(m.f); p.owner = m.on === true; p.me = this.signed(p.me, p.owner); } break;
       case 'jeg': if (known) { const p = this.people.get(m.f); p.me = this.signed(m.me, p.owner); this.shout('jeg', { seat: m.f }); } break;
       case 'p': if (known) this.shout('p', m); return;
