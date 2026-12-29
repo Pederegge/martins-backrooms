@@ -8,6 +8,7 @@ import { sign } from './skilt.js';
 import { DUSTY, MOODS, Pile, air, falling, grit, gritMany, picture } from './ruinlys.js';
 import { lamplit, rich } from './dagslys.js';
 import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour } from './dyr.js';
+import { ladle, lavafalls } from './landemerker.js';
 import { peel } from './tretopp.js';
 import { rollB as roll } from './smaatt.js';
 
@@ -15,7 +16,7 @@ const [WIDE, LONG] = [60, 72];
 const START = { x: 13, y: 31, turn: 0 };
 
 // Lyset kommer nedenfra, fra lavaen.
-MOODS.lava = { low: [0.13, 0.05, 0.035], glow: [0.42, 0.15, 0.06], high: [0.035, 0.026, 0.034], sun: [2.6, 0.85, 0.22], soft: [0.36, 0.3, 0.31], way: [0.12, -0.96, -0.2], thick: 0.012 };
+MOODS.lava = { low: [0.13, 0.05, 0.035], glow: [0.42, 0.15, 0.06], high: [0.035, 0.026, 0.034], sun: [2.6, 0.85, 0.22], soft: [0.36, 0.3, 0.31], way: [0.12, -0.96, -0.2], thick: 0.0065 };
 
 // Platene: x0, x1, z0, z1 og høyden over lavaen.
 const DECKS = [
@@ -42,6 +43,8 @@ const SLIDES = [[27, 29.5, 2.9, 5, 2.2, 0], [27, 25.2, 2.9, 5, 2.2, 1.8], [27, 2
 // Apekongen i jern på nordveggen, med lava ut av munnen. Han brøler med jevne mellomrom.
 const KING = { at: [27, 15, -1.2], size: 7, kind: 'jern', tilt: 0.42 };
 const ROAR = 34;          // sekunder mellom hvert brøl
+// Fossene av lava ned hulveggen: hvilken vei fra midten, hvor høyt de begynner og hvor brede de er.
+const FALLS = [[Math.PI - 0.62, 17, 5.5], [Math.PI + 0.66, 15, 4.2], [Math.PI / 2 + 0.42, 16, 6], [Math.PI / 2 - 0.5, 12, 3.4], [-Math.PI / 2 - 0.25, 17, 6.5], [-Math.PI / 2 + 0.6, 13, 3.6], [0.35, 15, 4.5]];
 const PACE = 0.5;        // så fort de glir, i radianer i sekundet
 // Radene med flammer på broen: hvor de står, og når på runden de tennes.
 const HOLD = 0.8;         // sekunder en søyle tåler deg før den begynner å synke
@@ -356,9 +359,20 @@ async function build(bane, renderer) {
   group.add(king, stream, spurts.mesh, lizards.mesh);
   const rumble = new Steady('lavaelv', [kx, 4, 5], { level: 0.7, reach: 6 });
   belongings(iron, plate);
+  // Fossene, og støpeøsa som henger over lavaen og heller.
+  const spout = ladle(iron, [38.5, 13.5, 47], 2.5, 28);
+  const falls = FALLS.map(([a, y, wide]) => [30 + Math.sin(a) * 37.5, y, 36 + Math.cos(a) * 37.5 * 1.1, a + Math.PI, wide, 5, y]);
+  for (const [n, [x, y, z, , wide]] of falls.entries()) for (let i = 0; i < 10; i++) { // steinkanten den renner over, og en karm av stein ned på hver side
+    const [a, brim] = [FALLS[n][0], i < 2], side = i % 2 ? 1 : -1, s = 1.6 + 1.1 * roll(n * 7 + i);
+    const off = brim ? side * wide * 0.26 : side * (wide * 0.5 + 0.8 + 0.6 * roll(i + n)), back = brim ? 1.3 : 1.1 - 1.6 * (1 - (i >> 1) / 5);
+    const high = brim ? y - 1.6 : y * (1.02 - ((i >> 1) - 1) * 0.31);
+    rock.add(lump, new THREE.Matrix4().compose(new THREE.Vector3(x + Math.cos(a) * off + Math.sin(a) * back, high, z - Math.sin(a) * off + Math.cos(a) * back), new THREE.Quaternion().setFromEuler(new THREE.Euler(i, n, i * 2)), new THREE.Vector3(s, brim ? s : y * 0.21, s)), [0.42, 0.36, 0.35], 0.5);
+  }
+  group.add(lavafalls([...falls, [...spout, Math.PI / 2, 1.1, 1.1, spout[1]]]));
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2).translate(30, 0, 36), lavaMaterial());
   group.add(lava);
-  group.add(look.billboards(lamps.map((at) => ({ place: [...at, 0], size: [1.7, 1.7], tint: [1.5, 0.85, 0.4, 0] })), look.halo()));
+  const splashes = [...falls.map(([x, , z, turn, wide]) => [x + Math.sin(turn) * 5.6, 1.4, z + Math.cos(turn) * 5.6, wide]), [spout[0] + 1.2, 0.8, spout[2], 1.6]]; // skjæret der de treffer
+  group.add(look.billboards([...lamps.map((at) => ({ place: [...at, 0], size: [1.7, 1.7], tint: [1.5, 0.85, 0.4, 0] })), ...splashes.map(([x, y, z, wide]) => ({ place: [x, y, z, 0], size: [wide * 2.6, wide * 1.7], tint: [1.5, 0.5, 0.1, 0] }))], look.halo()));
   const bulbs = new Pile();
   for (const at of lamps) bulbs.add(new THREE.SphereGeometry(0.11, 10, 8), new THREE.Matrix4().makeTranslation(...at));
   group.add(bulbs.mesh(new THREE.MeshBasicMaterial({ color: '#ffd9a0' })));
