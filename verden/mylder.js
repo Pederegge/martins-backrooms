@@ -1,6 +1,6 @@
 // Mange aper på én gang, uten at det blir tungt. Hver ape har få flater og farge på punktene i stedet for bilder, og bevegelsene er regnet ut på forhånd,
 // så skjermkortet trenger bare å vite hvor apen står og hvor langt den er kommet. Alle av samme slag tegnes i ett kall, og alle tingene de holder på med i ett.
-// Formene og bevegelsene ligger i modeller/mylder.bin, som lages med verktoy/mylder.cjs. Tingene står i mylderting.js.
+// Formene og bevegelsene ligger i modeller/mylder-2.bin, som lages med verktoy/mylder.cjs. Tingene står i mylderting.js.
 import * as THREE from 'three';
 import { CELL } from './bane.js';
 import * as look from './flater.js';
@@ -20,8 +20,8 @@ const wrap = (a) => atan2(sin(a), cos(a));
 
 let file = null;
 export function loadThrong() {
-  return (file ??= fetch(new URL('./modeller/mylder.bin', import.meta.url).href).then(async (answer) => {
-    if (!answer.ok) throw new Error(`mylder.bin (${answer.status})`);
+  return (file ??= fetch(new URL('./modeller/mylder-2.bin', import.meta.url).href).then(async (answer) => {
+    if (!answer.ok) throw new Error(`mylder-2.bin (${answer.status})`);
     const data = await answer.arrayBuffer();
     const long = new DataView(data).getUint32(0, true);
     const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, long)));
@@ -34,7 +34,7 @@ export function loadThrong() {
       place: new THREE.BufferAttribute(part(Float32Array, g.place), 3), normal4: new THREE.BufferAttribute(part(Int8Array, g.normal), 4, true),
       colour: new THREE.BufferAttribute(part(Uint8Array, g.colour), 4, true), bones: new THREE.BufferAttribute(part(Uint8Array, g.bones), 4), index: new THREE.BufferAttribute(part(Uint16Array, g.index), 1),
     });
-    return { ...head, wide, moves, kinds: head.kinds.map((k) => ({ ...k, near: geometry(k.near), far: geometry(k.far) })) };
+    return { ...head, wide, moves, kinds: head.kinds.map((k) => ({ ...k, near: geometry(k.near), far: geometry(k.far), speck: geometry(k.speck) })) };
   }).catch((error) => { file = null; throw error; }));
 }
 
@@ -86,11 +86,81 @@ const PAINT = /* glsl */`
     #include <colorspace_fragment>
   }`;
 
+// Alle som ikke er helt nær, og alle tingene de holder på med, i ett eneste kall. Hver ape har punktene sine for seg selv, både slik den er litt unna og slik den er langt unna,
+// og lista over trekantene skrives på nytt når noen kommer til eller blir borte.
+class Joined {
+  constructor(throng) {
+    const { people, data } = throng;
+    const parts = []; // [punktene, hvem, forskyvning av knoklene for ting]
+    const made = {};
+    let count = 0;
+    const take = (g) => { const from = count; count += g.place.count; parts.push(g); return from; };
+    this.lists = people.map((p) => {
+      const kind = data.kinds[p.n];
+      const [far, speck] = ['far', 'speck'].map((level) => { const from = take({ ...kind[level], who: p.i }); return kind[level].index.array.reduce((list, i) => { list.push(from + i); return list; }, []); });
+      const goods = [];
+      data.clips[p.clip].ting.forEach((name, k) => {
+        const s = (made[name] ??= shape(name));
+        const n = s.position.length / 3;
+        const from = take({ place: { array: s.position, count: n }, goods: s, bone: data.bones + k, who: p.i });
+        for (let i = 0; i < n; i++) goods.push(from + i);
+      });
+      return { far, speck, goods };
+    });
+    const [place, normal, colour, bones, who] = [new Float32Array(count * 3), new Int8Array(count * 4), new Uint8Array(count * 4), new Uint8Array(count * 4), new Float32Array(count)];
+    let at = 0;
+    for (const g of parts) {
+      const n = g.place.count;
+      place.set(g.place.array, 3 * at);
+      who.fill(g.who, at, at + n);
+      if (g.goods) for (let i = 0; i < n; i++) { // tingene: én knokkel, og 1 bakerst så de beholder fargen sin
+        for (let k = 0; k < 3; k++) { normal[4 * (at + i) + k] = Math.round(127 * g.goods.normal[3 * i + k]); colour[4 * (at + i) + k] = Math.round(255 * Math.sqrt(min(1, g.goods.colour[3 * i + k]))); }
+        bones.set([g.bone, g.bone, 255, 1], 4 * (at + i));
+      } else { normal.set(g.normal4.array, 4 * at); colour.set(g.colour.array, 4 * at); bones.set(g.bones.array, 4 * at); }
+      at += n;
+    }
+    const g = new THREE.BufferGeometry();
+    for (const [name, array, size, even] of [['place', place, 3], ['normal4', normal, 4, true], ['colour', colour, 4, true], ['bones', bones, 4], ['who', who, 1]]) g.setAttribute(name, new THREE.BufferAttribute(array, size, even));
+    // Så mange som det kan bli på en gang. Flere enn dette er aldri i nærheten.
+    this.index = new THREE.BufferAttribute(new Uint32Array(this.lists.reduce((sum, l) => sum + l.far.length + l.goods.length, 0)), 1).setUsage(THREE.DynamicDrawUsage);
+    g.setIndex(this.index);
+    g.setDrawRange(0, 0);
+    this.mesh = new THREE.Mesh(g, throng.fur);
+    this.mesh.frustumCulled = this.mesh.visible = false;
+    this.mesh.name = 'mylder alle';
+  }
+
+  // seen er de som synes, og close de som tegnes med alle flatene.
+  lay(seen, close, { speck, trifles }) {
+    let key = '';
+    for (const p of seen) {
+      p.speck = p.gap > speck - (p.speck ? 0.7 : 0);
+      p.busyHands = p.gap < trifles - (p.busyHands ? 0 : 0.7); // tingene er små, så de blir borte først
+      key += `${p.i}${close.has(p) ? 'n' : p.speck ? 's' : 'f'}${p.busyHands ? 't' : ''} `;
+    }
+    if (key === this.key) return;
+    this.key = key;
+    let n = 0;
+    const { array } = this.index;
+    for (const p of seen) {
+      const { far, speck: tiny, goods } = this.lists[p.i];
+      if (!close.has(p)) { const list = p.speck ? tiny : far; array.set(list, n); n += list.length; }
+      if (p.busyHands) { array.set(goods, n); n += goods.length; }
+    }
+    this.mesh.geometry.setDrawRange(0, n);
+    this.mesh.visible = n > 0;
+    this.index.clearUpdateRanges();
+    this.index.addUpdateRange(0, n);
+    this.index.needsUpdate = n > 0;
+  }
+}
+
 export class Throng {
   // people er [{ kind, clip, at: [x, h, z], face, size, phase, rate, path, speed, greets, tint }]. path er punkter den går fram og tilbake langs, eller i ring med loop.
+  // joined gir alle som ikke er helt nær, i ett kall: { speck: hvor langt unna de har færrest flater, trifles: hvor langt unna tingene deres synes }.
   // near, most, reach og behind er som NEAR, MOST, REACH og BEHIND, for steder der det må være lettere.
-  constructor(data, people, light, { near = NEAR, most = MOST, reach = REACH, behind = BEHIND } = {}) {
-    Object.assign(this, { data, light, near, most, reach, behind, time: 0, group: new THREE.Group() });
+  constructor(data, people, light, { near = NEAR, most = MOST, reach = REACH, behind = BEHIND, joined = null } = {}) {
+    Object.assign(this, { data, light, near, most, reach, behind, joined, time: 0, group: new THREE.Group() });
     this.moves = new THREE.DataTexture(data.moves, data.wide, data.frames * data.sets.length, THREE.RGBAFormat, THREE.HalfFloatType);
     this.about = new Float32Array(COLS * people.length * 4);
     this.who = new THREE.DataTexture(this.about, COLS, people.length, THREE.RGBAFormat, THREE.FloatType);
@@ -104,12 +174,14 @@ export class Throng {
         vec4 now = about(w, 1), was = about(w, 2);
         now = vec4(now.xyz, 0.0);
         mat3x4 m = bent(int(bones.x + 0.5), now, was);
-        float k = bones.z / 255.0;
+        float k = bones.z / 255.0, ting = bones.w; // ting er 1 på det de holder på med, og det blir borte når de gjør noe annet
+        if (ting > 0.5 && (about(w, 2).w > 0.5)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         if (k < 0.99) m = m * k + bent(int(bones.y + 0.5), now, was) * (1.0 - k);
         vec4 p = vec4(place, 1.0);
         vLine = step(0.001, colour.a);
         vTint = colour.rgb * colour.rgb;
         vTint = max(vec3(0.0), mix(vec3(dot(vTint, vec3(0.3, 0.6, 0.1))), vTint, 1.2)) * 1.35 + 0.012 * (1.0 - vLine); // litt klarere enn figurene, så de synes mot skogen
+        if (ting > 0.5) vTint = colour.rgb * colour.rgb;
         vec3 n = normalize(vec4(normal4.xyz, 0.0) * m), q = p * m;
         vEye = normal4.w;
         stand(w, q, n);
@@ -131,7 +203,7 @@ export class Throng {
     this.people = people.map((p, i) => this.person(p, i));
     this.flocks = data.kinds.map((kind, n) => {
       const many = this.people.filter((p) => p.n === n).length;
-      return ['near', 'far'].map((name) => {
+      return (joined ? ['near'] : ['near', 'far']).map((name) => {
         const g = new THREE.InstancedBufferGeometry();
         for (const key of ['place', 'normal4', 'colour', 'bones']) g.setAttribute(key, kind[name][key]);
         g.setIndex(kind[name].index);
@@ -144,7 +216,9 @@ export class Throng {
         return mesh;
       });
     });
-    this.stock();
+    if (!joined) { this.stock(); return; }
+    this.rest = new Joined(this);
+    this.group.add(this.rest.mesh);
   }
 
   person(p, i) {
@@ -249,6 +323,7 @@ export class Throng {
       mesh.visible = many > 0;
       who.needsUpdate = many > 0;
     }));
+    if (this.rest) { this.rest.lay(seen, close, this.joined); return; }
     // Bare tingene fra den første til den siste som synes.
     let [first, last] = [Infinity, 0];
     for (const { goods: [a, b] } of seen) if (b > a) { first = min(first, a); last = max(last, b); }

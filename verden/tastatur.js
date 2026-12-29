@@ -12,6 +12,12 @@ const TWICE = 320;  // ms. To trykk på W så tett gjør det samme
 const SWIPE = 50;   // så langt må to fingre dras for å bla ett hakk
 const REST = 260;   // ms før neste hakk. Styreflaten sender mange titalls bevegelser etter at fingrene er løftet
 
+// På soldekket går F til det du ser på, ligger i eller holder. Da skal ikke lista si at F er evnen din.
+function deckKeys(game) {
+  const does = game.quest?.lobby?.hatch.does;
+  return does ? [['F', does[0].toUpperCase() + does.slice(1)], ...(game.powerKeys ?? []).filter(([key]) => key !== 'F')] : null;
+}
+
 export class Typing {
   constructor(keys) {
     this.keys = keys;   // det spillet leser
@@ -104,14 +110,14 @@ export class KeyBar {
     if (toys) return [...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...toys, ['P', 'Pause']];
     if (chapter?.beast && chapter.state === 'jakt') return [...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ['W W', 'Run'], ['X', 'Turn'], ['CLICK', 'Grab'], ['F', chapter.roared > 0 ? `Roar in ${Math.ceil(chapter.roared)}` : 'Roar'], ['P', 'Pause']];
     if (chapter?.thing) return [['W A S D', 'Move'], ['MOUSE', 'Look'], ['SPACE', 'Hop'], ['C', 'Lock'], ['F', 'Tease'], ['P', 'Pause']];
-    if (game.under || game.swims) return [['W A S D', 'Swim'], ['MOUSE', 'Look'], ['SPACE', 'Up'], ['C', 'Down'], ['E', game.quest?.dive?.within ? 'Grab the pearl' : 'Grab'], ...(shoots ? [['CLICK', 'Shoot']] : []), ...(game.powerKeys ?? []), ['P', 'Pause']];
+    if (game.under || game.swims) return [['W A S D', 'Swim'], ['MOUSE', 'Look'], ['SPACE', 'Up'], ['C', 'Down'], ['E', game.quest?.dive?.within ? 'Grab the pearl' : 'Grab'], ...(shoots ? [['CLICK', 'Shoot']] : []), ...(deckKeys(game) ?? game.powerKeys ?? []), ['P', 'Pause']];
     const bow = Boolean(game.bow?.owned || chapter?.archery?.drawn);
     const loads = Boolean(shoots && !bow && game.blaster?.spare && game.blaster.root.visible);
     return [
       ...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...(game.typing.runs ? [] : [['W W', 'Run']]), game.climbable ? ['SPACE', 'Hold to climb'] : ['SPACE', 'Jump'], ['X', 'Turn'],
       ...(game.loose?.held ? [['CLICK', 'Throw spear']] : shoots || bow ? [['CLICK', bow ? 'Shoot, hold for more' : 'Shoot'], ...(loads ? [['R', 'Reload']] : []), ...(chapter?.archery?.drawn ? [] : [['E', chapter?.throws ? 'Hit, throw' : 'Hit']])] : [['CLICK', 'Hit, throw'], ['E', 'Hit, hold']]),
       ...(game.kite?.owned || chapter?.me?.shield ? [['Q', 'Shield']] : []),
-      ...(game.powerKeys ?? []),
+      ...(deckKeys(game) ?? game.powerKeys ?? []),
       ['P', 'Pause'],
     ];
   }

@@ -463,6 +463,14 @@ const FOLK = [
   lives('sove', 'loeve', 24.4, 77.2, 28, 77, 0, { greets: 2.6, tricks: ['rop', 'hopp'] }),
   lives('sitte', 'saki', 38.6, 77.6, 35, 76, 0, { size: 0.9, copies: true }),
   ...[0, 1, 2].map((i) => ({ kind: ['saki', 'saki', 'orang'][i], clip: 'lope', path: ring(MIDDLE.x, MIDDLE.z, 2.75), speed: 1.5, loop: true, start: i * 0.12, chases: 1.7, size: [0.7, 0.75, 0.9][i] })), // leker sisten rundt treet
+  // De neste er flere som bor her. Nye skal alltid sist, for navnene følger rekkefølgen, se bli-med.js.
+  lives('dans', 'saki', 21.8, 70.2, 29, 70, STAGE.high, { size: 0.8 }),              // to på scenen
+  lives('rop', 'orang', 27.4, 72.6, STAGE.x0, 71.5, 0, { size: 0.95, greets: 2.5, tricks: ['klapp', 'dans'] }),
+  lives('hopp', 'baby', 26.4, 69.2, STAGE.x0, 70, 0, { size: 0.66, copies: true }),
+  lives('spise', 'loeve', 36.6, 78.4, HEARTH.x, HEARTH.z, 0, { greets: 3 }),         // venter på maten
+  lives('klapp', 'baby', 37.2, 71.7, 35.4, 71.7, 0, { size: 0.7 }),                  // heier på de to som bryter
+  lives('dra', 'orang', 44.6, 74.6, 40, 74.6, 0, { size: 1.05, greets: 4, tricks: ['bryst', 'rop'] }),
+  { kind: 'saki', clip: 'baere', path: [[37.4, y0(37.4, 69), 69], [36.9, y0(36.9, 74.4), 74.4], [37.6, y0(37.6, 78.4), 78.4]], speed: 0.8, size: 0.92 }, // fra boden til kjøkkenet
 ];
 
 // --- Det man gjør ---
@@ -652,7 +660,7 @@ export class Village {
     bane.rests.add(this.group, MIDDLE.x, MIDDLE.z, SEEN);
     loadThrong().then((data) => {
       if (this.gone) return;
-      this.throng = new Throng(data, FOLK, this.game.figureLight, { near: 4.5, most: 2, reach: 24 });
+      this.throng = new Throng(data, FOLK, this.game.figureLight, { near: 4.5, most: 2, reach: 24, joined: { speck: 8, trifles: 20 } });
       this.group.add(this.throng.group);
       bane.rests.at = null; // de nye skal hvile når resten gjør det
       for (const s of bane.rests.list) if (s.object === this.group) s.near = !s.near;
