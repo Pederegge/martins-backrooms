@@ -148,6 +148,7 @@
     "credits": ["Poly Haven"],
     "filer": {
       "verden/bilder": "gulerom-ting-blink.webp gulerom-ting-lys.webp gulerom-ting.webp kjeller-ting-blink.webp kjeller-ting-lys.webp kjeller-ting.webp palme.webp planter.webp stueting.webp uteting.webp",
+      "verden/verktoy": "apemerke.png",
       "verden/modeller": "gulerom-3.glb kjeller.glb stueting.glb uteting.glb"
     }
   },
