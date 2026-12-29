@@ -150,10 +150,11 @@ export class Together {
     if (FAMILY && !room.open) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit, hat, trail, blade, medal } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null, owner: Boolean(game.tag?.on && !room.open) }); // de du ikke kjenner, får vite om skiltet fra tjenesten
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null, owner: Boolean(game.tag?.on && !room.open), helper: game.tag?.which === 2 }); // de du ikke kjenner, får vite om skiltet fra tjenesten
     room.sayOwner(Boolean(game.tag?.on));
     this.send(now);
     for (const [seat, guest] of this.guests) {
+      guest.called(room.nameOf(seat));
       guest.update(delta, now, game, room.people.get(seat)?.me);
       joinIn(guest.map?.split(':')[0]);
       this.follow(seat, guest);
