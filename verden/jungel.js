@@ -36,6 +36,7 @@ export const roarAt = [MIDDLE, 3, FALLS]; // og stedet lyden av den kommer fra
 
 // Skytebanen: her står det ingenting mellom deg og blinkene. Bare de små plantene på bakken er igjen.
 const LANE = { x0: 25.6, x1: 40.4, z0: 13, z1: 47.5 };
+const FUNGI = 13; // soppene lenger unna enn dette er bare prikker derfra
 
 // Med tree er det starten av spillet. range er skytebanen: hvor den lave stokken man kaster bak ligger, eller stubbene våpnene ligger på.
 export function jungleMap({ tree = false, range = null } = {}) {
@@ -359,7 +360,7 @@ export class Jungle {
       c = lit(c, vP, vN, 0.0, 0.05, vec2(shadeAt(vP).x, 1.0), 1.0); ${DONE} }`));
     if (cut) top.position.set(STUMP.x, STUMP.top, STUMP.z);
     if (cut || tables.length) this.add(top); else { top.geometry.dispose(); top.material.dispose(); }
-    this.fungi = mushrooms(this, [...this.bane.trunks.filter((t) => t.tree), ...(cut ? [{ x: STUMP.x, z: STUMP.z, r: STUMP.r }] : []), ...this.roots.slice(0, 60).filter((t) => t.trunk && Math.hypot(t.x - MIDDLE, t.z - 38) < 21).map((t) => ({ x: t.x, z: t.z, r: t.trunk }))].filter((t, i, all) => all.findIndex((o) => o.x === t.x && o.z === t.z) === i), instanced, DONE);
+    this.fungi = mushrooms(this, [...this.bane.trunks.filter((t) => t.tree), ...(cut ? [{ x: STUMP.x, z: STUMP.z, r: STUMP.r }] : []), ...this.roots.slice(0, 60).filter((t) => t.trunk && Math.hypot(t.x - MIDDLE, t.z - 38) < 21).map((t) => ({ x: t.x, z: t.z, r: t.trunk }))].filter((t, i, all) => all.findIndex((o) => o.x === t.x && o.z === t.z) === i && (!this.bane.range || t.z > LANE.z1 - FUNGI)), instanced, DONE);
   }
 
   leaves() {
@@ -415,11 +416,12 @@ export class Jungle {
     const grow = (many, seed, near, big, small = 0.7) => {
       const spots = [];
       const sizes = [];
-      for (let i = 0; i < many * 8 && spots.length < many; i++) {
+      let bare = 0; // de som ville stått foran blinkene
+      for (let i = 0; i < many * 8 && spots.length + bare < many; i++) {
         const [x, z] = [MIDDLE + (roll(i + seed) - 0.5) * 36, 11 + roll(i + seed + 0.6) * 48];
         const path = Math.abs(x - MIDDLE - winding(z));
         if (path < near || Math.hypot(x - STUMP.x, z - STUMP.z) < 2.2 || (z < 15 && path < 6)) continue;
-        if (bane.range && near > 1 && x > LANE.x0 && x < LANE.x1 && z > LANE.z0 && z < LANE.z1) continue;
+        if (bane.range && near > 1 && x > LANE.x0 && x < LANE.x1 && z > LANE.z0 && z < LANE.z1) { bare++; continue; }
         // Tett inntil stien og ute i kantene, tynnere der imellom.
         const wild = inRoom(x, z, 1) ? 0 : 1;
         if (!wild && path > 4.5 && roll(i + seed + 0.9) < 0.45) continue;
@@ -451,8 +453,9 @@ export class Jungle {
       vec4 t = texture2D(uLeaves, vUv); ${EDGE}
       vec3 c = t.rgb * ${tint};
       c *= vLight; ${LEAFY} }`;
-    this.add(instanced(plant(8), ...swap(grow(190, 10.5, 1.3, 0.75), this.make(BLADE('fern', 0.34, 1.45, 1.4), leaf('mix(vec3(0.65, 0.75, 0.5), vec3(1.1, 0.98, 0.62), vSeed)'), LEAF('0.05')))));
-    this.add(instanced(plant(6), ...swap(grow(105, 31.5, 1.9, 0.9), this.make(BLADE('broad', 0.36, 1.85, 1.2), leaf('mix(vec3(0.55, 0.72, 0.6), vec3(0.95, 0.9, 0.6), vSeed)'), LEAF('0.22')))));
+    const bends = bane.range ? 3 : 5; // på skytebanen står plantene så langt unna at bladene klarer seg med færre knekk
+    this.add(instanced(plant(8, bends), ...swap(grow(190, 10.5, 1.3, 0.75), this.make(BLADE('fern', 0.34, 1.45, 1.4), leaf('mix(vec3(0.65, 0.75, 0.5), vec3(1.1, 0.98, 0.62), vSeed)'), LEAF('0.05')))));
+    this.add(instanced(plant(6, bends), ...swap(grow(105, 31.5, 1.9, 0.9), this.make(BLADE('broad', 0.36, 1.85, 1.2), leaf('mix(vec3(0.55, 0.72, 0.6), vec3(0.95, 0.9, 0.6), vSeed)'), LEAF('0.22')))));
     // Små planter som dekker bunnen, og blomster langs stien.
     this.add(instanced(plant(5, 2), ...swap(grow(420, 57.5, 0.95, 0.24, 0.2), this.make(BLADE('fern', 0.36, 1.2, 1.1), leaf('vec3(0.8, 0.82, 0.5)'), LEAF('0.0')))));
     const cross = mergeGeometries([0, 1.57].map((a) => new THREE.PlaneGeometry(0.5, 1).translate(0, 0.48, 0).rotateY(a)));
