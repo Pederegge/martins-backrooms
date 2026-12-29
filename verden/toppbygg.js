@@ -4,6 +4,7 @@ import { SHAPES } from './byggedeler.js';
 import { Shade, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies } from './dyr.js';
 import * as look from './flater.js';
+import { farCrowns, wondersFar } from './fjernsyn.js';
 import { country, crowns, HAZE, farFalls, flock, heaven, lake, sky } from './kronehimmel.js';
 import { CLOTH, DUSTY, Pile, ROCK, air, falling } from './ruinlys.js';
 import { cosy } from './toppkrok.js';
@@ -159,8 +160,8 @@ function forest() {
     const [x, z, r] = [WELL.x + Math.sin(a) * (WELL.r + 2.9), WELL.z + Math.cos(a) * (WELL.r + 2.9), 3.1];
     if (!inside(x, z, 0)) list.push({ x, y: Math.min(38, sea(x, z) + 1) - r * 0.74, z, r, tint: hue(x, z, i + 90), seed: roll(i), far: 0 });
   }
-  // Noen høye trær stikker opp over de andre.
-  for (const [x, z, up, r] of [[-6, 40, 9, 7], [36, 44, 3.5, 4.5], [73, 46, 3, 4.6], [112, 44, 8, 7], [14, -2, 7, 6], [112, 2, 6, 6.4], [2, 86, 7, 6.5], [108, 90, 7, 6.5], [56, 106, 6, 6], [40, 98, 3, 5], [73, 97, 3, 5]]) { const y = sea(x, z) + up - r * 0.74; list.push({ x, y, z, r, tint: hue(x, z, x + z), seed: roll(x + z), far: near(x, z) }); }
+  // Noen høye trær stikker opp over de andre, men aldri høyere enn at de står i løvet. Ellers henger de i lufta.
+  for (const [x, z, up, r] of [[-6, 40, 9, 7], [36, 44, 3.5, 4.5], [73, 46, 3, 4.6], [112, 44, 8, 7], [14, -2, 7, 6], [112, 2, 6, 6.4], [2, 86, 7, 6.5], [108, 90, 7, 6.5], [56, 106, 6, 6], [40, 98, 3, 5], [73, 97, 3, 5]]) { const y = sea(x, z) + Math.min(up, r * 0.55) - r * 0.74; list.push({ x, y, z, r, tint: hue(x, z, x + z), seed: roll(x + z), far: near(x, z) }); }
   return list;
 }
 
@@ -662,7 +663,7 @@ export async function buildTop(renderer, { mats, leaves, beasts }) {
   const birds = new Parrots(beasts, DECKS.flatMap(([x0, x1, z0, z1, h], n) => (n === 4 ? [] : [[x0 + 0.12, h + 0.93, z0 + 0.12], [x1 - 0.12, h + 0.93, z1 - 0.12]])), 8);
   const sets = [[(c) => c.far < 26, 2], [(c) => c.far >= 26 && c.far < 78, 1]];
   for (const make of [
-    () => [country(98)], () => [lake(), farFalls()], ...sets.map(([f, detail]) => () => sliced(list.filter(f), (l) => crowns(l, detail))), () => [crowns(list.filter((c) => c.far >= 78), 0), ...meshes],
+    () => [country(98)], () => [lake(), farFalls()], () => [wondersFar()], ...sets.map(([f, detail]) => () => sliced(list.filter(f), (l) => crowns(l, detail))), () => [crowns([...list.filter((c) => c.far >= 78), ...farCrowns(roll).map((c) => ({ ...c, x: c.x + SHIFT.x, y: c.y + SHIFT.y, z: c.z + SHIFT.z }))], 0), ...meshes],
     () => sliced(list.filter((c) => c.far < 78), (l) => fluff(l, leaves)), () => [birds.group, flutter, flock(), flies, pollen, adrift(), deep(), gloom(), heaven(), stars, planets, bulbs],
   ]) { group.add(...make()); await breathe(); }
   const rise = takeoff();
