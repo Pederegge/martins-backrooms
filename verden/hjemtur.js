@@ -31,7 +31,7 @@ const SHOTS = [
   { long: 6.4, still: true, go(f) {
     const ship = f.ship = new THREE.Group();
     f.game.world.group.add(ship);
-    f.fighter = new Fighter(f.game, ship);
+    f.fighter = new Fighter(f.game, ship, { seen: true });
     f.fighter.trails.mesh.visible = f.fighter.vapour.mesh.visible = false; // de er laget for å ses fra setet
     ship.rotation.order = 'YXZ';
     ship.position.set(0, -200, 0);

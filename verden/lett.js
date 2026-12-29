@@ -80,6 +80,18 @@ export const CATCH = {
   tired: 1.2, breath: 4.5,
 };
 
+// ESCAPE, det andre valget i portalen til Be the monster. En ape er vakt, og de andre skal ut av buret og ned til båten. Kartet er i romningsoy.js.
+export const ESCAPE = {
+  get rounds() { return pick('monsteret', 'rounds'); }, apes: 6,       // så mange er med til sammen, også vakten
+  time: 180, start: 5, head: 7, after: 5, show: 20,                    // sekunder en runde varer, før buret går opp, forspranget apene får, mellom rundene, og med vinneren på tavla
+  hurry: 60,                                                            // så mange sekunder er igjen når porten går opp
+  points: { out: 30, card: 10, open: 10, free: 15, hold: 15, all: 20 }, // for å komme seg ut, finne et kort, bruke det, slippe ut hver venn, og vakten for hver i buret til slutt, og for alle
+  cool: 2.6, web: 1.3, reach: 1.25,                                     // sekunder mellom kastene til vakten, så lenge du henger i nettet, og hvor nær det må lande
+  horn: { every: 14, shows: 3, far: 26 },                               // hornet: sekunder mellom hver gang, så lenge apene synes gjennom veggene, og hvor langt det når
+  // Den datastyrte vakten, fra runde til runde: farten når den går og løper, hvor langt den ser, sekunder den sikter, hvor fort nettet flyr, og hvor lenge den leter.
+  guards: [{ walk: 1.5, run: 2.5, sight: 13, aim: 0.95, throw: 9, seek: 6 }, { walk: 1.6, run: 2.75, sight: 15, aim: 0.8, throw: 10, seek: 8 }, { walk: 1.7, run: 3, sight: 16, aim: 0.7, throw: 11, seek: 9 }],
+};
+
 // De uendelige gangene. floors er hvor mange monstre og hvilke slag det er på hver etasje, og siste linje gjelder videre nedover.
 export const DEEPER = {
   get time() { return pick('uendelig', 'time'); },                // sekunder på klokka når du begynner. Livene står i valg.js
@@ -112,8 +124,12 @@ export const BOSSES = {
     hard: { tough: 1.1, stand: 4, heave: 7 }, legend: { tough: 1.5, stand: 6, heave: 5 },
   },
   // friend er hvor mye mer de tåler for hver venn over nett, og bot for hver bot etter de to som alltid er med. En bot slår mye svakere enn et menneske.
-  // haste ganger pausene for hver venn, keeps er sekunder før bossen kan snu seg mot en annen, og more hvor mange flere små som kommer.
-  friend: 0.75, bot: 0.12, haste: 0.8, keeps: 5, more: 1,
+  // Den andre og tredje vennen teller litt mindre. haste ganger pausene, og miss ganger tiden de bruker på å ta seg inn etter en bom når dere er flere, og keeps er sekunder før bossen kan snu seg mot en annen. more er hvor mange flere små som kommer, og soon ganger tiden mellom dem.
+  // firm er hvor mye mer som skal til før bossen mister balansen, for hver venn. Ellers står den åpen dobbelt så ofte når to slår.
+  friend: 1.5, bot: 0.12, haste: 0.4, miss: 0.35, firm: 0.8, keeps: 5, more: 1, soon: 0.6,
+  // Bossen er bare etter én om gangen. Derfor har den med seg en livvakt for hver av dere. first er sekunder før den første, every før det kommer en ny, tough hvor mye den tåler,
+  // og kinds hvem de er, fra den første bossen til den siste.
+  guards: { first: 1, every: 1.5, tough: 2.4, kinds: ['vanlig', 'stor', 'kriger', 'skjold', 'sagmann'] },
   // Runde to og utover: de tåler så mye mer og slår så mye oftere for hver runde. pause og windup er de roligste de får være da.
   laps: { tough: 0.25, haste: 0.85, warning: 0.94, pause: 0.35, windup: 0.8 },
   order: [
@@ -138,8 +154,8 @@ export const BOSSES = {
 // Når flere mennesker spiller sammen. Alt her gjelder for hver venn over nett, så alene er spillet nøyaktig som ellers. Bossjakt har sitt i BOSSES.
 export const TEAM = {
   // foes er hvor mange fiender det er for hver av dere, der 1,5 er en runde alene med to boter. room er hvor mange flere som er oppe samtidig, og extra det meste maskinen tåler av dem.
-  // boss er hvor mye mer sjefen tåler, pause ganger tiden mellom angrepene, og soon tiden til den neste kommer opp.
-  gladiator: { foes: 1.3, room: 1, boss: 1, pause: 0.65, soon: 0.5 },
+  // boss er hvor mye mer sjefen tåler, pause ganger tiden mellom angrepene, miss tiden de bruker på å ta seg inn etter en bom, soon tiden til den neste kommer opp, og tough hvor mye mer de vanlige tåler for hver venn.
+  gladiator: { foes: 1.6, room: 1, boss: 1, pause: 0.5, miss: 0.6, soon: 0.4, tough: 0.4 },
   extra: 2,
   // I gangene er det et monster til for hver venn. nose og rest er som i DEEPER, og bonus er sekundene for en ny etasje, for flere finner veien fortere.
   uendelig: { nose: 0.8, rest: 0.8, bonus: 0.88 },

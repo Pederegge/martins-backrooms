@@ -42,6 +42,7 @@ export const LISTS = {
   klatre: { name: 'Kiki Up', order: most('score'), text: (r) => [`${r.score}`, ''], good: (r) => r.score > 0 },
   ting: { name: 'Be a statue', order: most('score'), text: (r) => [`${r.score}`, ''], good: (r) => r.score > 0 },
   monsteret: { name: 'Be the monster', joins: 'gjemsel', order: (a, b) => caught(b) - caught(a) || (b.caught ?? 0) - (a.caught ?? 0), text: (r) => [`${caught(r)}`, r.night ? `night ${r.night}` : `${r.caught ?? 0} caught`], good: (r) => caught(r) > 0 },
+  romning: { name: 'Escape', order: most('score'), text: (r) => [`${r.score}`, r.out ? `got out ${r.out}x` : ''], good: (r) => r.score > 0 },
   uendelig: { name: 'Endless halls', order: (a, b) => lasted(b) - lasted(a) || b.floor - a.floor, text: (r) => [`${lasted(r)}`, `floor ${r.floor}`], good: (r) => r.floor > 1 || r.score > 0 },
   loype: { name: 'Vine Dash', order: (a, b) => a.time - b.time, text: (r) => [tenths(r.time), ''], good: (r) => r.time > 0 },
   loype2: { name: 'Sky Dash', order: (a, b) => a.time - b.time, text: (r) => [tenths(r.time), ''], good: (r) => r.time > 0 },

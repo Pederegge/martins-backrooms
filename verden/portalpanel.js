@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { keysOf, choose as chooseGround, chosen as chosenGround, goalOf, nameOf as groundName } from './duellbaner.js';
 import { beasts, choicesFor, chosenBeast, choose, chosen, giftOf, onChange, wishFor } from './figurer.js';
 import { nameOf } from './slagene.js';
+import { beGuard, guardKind, guardKinds } from './romningsvakt.js';
 import { NAMES, askAll, crew } from './flokk.js';
 import { hintOf, isOpen } from './laaser.js';
 import { wasHome } from './lagret.js';
@@ -35,7 +36,7 @@ const SHOWS = 0.16;                     // sekunder det bruker på å komme
 // Det viktigste om hver modus, i noen få ord.
 const ABOUT = {
   gladiator: 'How many waves can you beat?', duell: 'Bonk the other apes', overlev: 'Build walls and hold them', kokos: 'Hit as many targets as you can', ting: 'Stand still. Then find who is alive',
-  monsteret: 'Catch the apes. Then hide', uendelig: 'Find the stairs in time', bossjakt: 'All the bosses, one by one', sandbox: 'Toys, monsters and no rules',
+  monsteret: 'Catch the apes. Then hide', romning: 'Find two cards and run to the boat', uendelig: 'Find the stairs in time', bossjakt: 'All the bosses, one by one', sandbox: 'Toys, monsters and no rules',
 };
 
 // Fargen til en portal, lys nok til skrift og lister.
@@ -93,7 +94,7 @@ export class GatePanel {
     this.near = {};
     this.who = null;
     this.layout();
-    fetchViews(this.rows.some((r) => r.photo) ? keysOf(gate.key) : gate.games);
+    fetchViews(this.rows.some((r) => r.photo) ? keysOf(gate.key) : gate.games?.length > 1 ? gate.games : [this.place]);
     mesh.position.copy(gate.wall).addScaledVector(gate.out, OUT).addScaledVector(gate.right, gate.games?.length > 1 ? CLEAR : 0);
     mesh.position.y = THREE.MathUtils.clamp(game.head.y + 0.06, 0.86, 1.3);
     mesh.rotation.y = Math.atan2(gate.out.x, gate.out.z);
@@ -155,9 +156,10 @@ export class GatePanel {
       rows.push({ name: 'PLAY AS', face: () => now().id, value: () => now().name, about: () => now().gift, step: (by) => { this.who = cycle(figures, now(), by).id; } });
     }
     if (key === 'monsteret') {
-      const list = beasts().map((f) => f.id);
-      const now = () => (list.includes(chosenBeast()) ? chosenBeast() : list[0]);
-      rows.push({ name: 'MONSTER', face: now, value: () => nameOf(now()).toUpperCase(), about: () => giftOf(now()), step: (by) => wishFor(cycle(list, now(), by)) });
+      const escapes = pick(key, 'play') === 'escape'; // der er monsteret det du er når det er din tur til å være vakt
+      const list = escapes ? guardKinds() : beasts().map((f) => f.id);
+      const now = () => (escapes ? guardKind() : list.includes(chosenBeast()) ? chosenBeast() : list[0]);
+      rows.push({ name: escapes ? 'GUARD' : 'MONSTER', face: now, value: () => nameOf(now()).toUpperCase(), about: () => (escapes ? 'WHEN IT IS YOUR TURN' : giftOf(now())), step: (by) => (escapes ? beGuard : wishFor)(cycle(list, now(), by)) });
     }
     if (lobbyOpen()) {
       const { room } = this.game.together;
@@ -181,7 +183,7 @@ export class GatePanel {
       const off = () => this.play && this.play !== 'throw' && !o.aside; // skytebanen har ingen klokke, og mesterskapet har sin egen
       rows.push({
         name: o.name, hearts: o.key === 'lives' ? now : null, value: () => (o.say ? o.say(now()) : String(now())), about: () => (off() ? 'ONLY FOR COCONUTS' : o.idle?.() || now() === usual() ? 'THE USUAL' : ''),
-        step: (by) => { const next = cycle(list(), now(), by); put(key, o.key, next === usual() ? undefined : next); },
+        step: (by) => { const next = cycle(list(), now(), by); put(key, o.key, next === usual() ? undefined : next); if (o.key === 'play' && key === 'monsteret') this.turned(); },
       });
     }
     return rows;
@@ -203,6 +205,12 @@ export class GatePanel {
     this.hall.prefer(gate, key);
     this.layout();
   }
+
+  // PLAY er byttet i Be the monster. Da er det en annen figur du velger, og et annet sted på bildet.
+  turned() { this.layout(); fetchViews([this.place]); }
+
+  // Stedet på bildet når det ikke er et kart å velge.
+  get place() { const { key } = this.gate; return key === 'monsteret' && pick(key, 'play') === 'escape' ? 'romning' : key; }
 
   // Hva som er på et punkt på bildet: 'play', 'back', navnet på en av modusene øverst, eller [linje, -1 eller 1].
   find(x, y) {
@@ -347,10 +355,10 @@ export class GatePanel {
     const tabs = this.siblings;
     if (tabs.length) tabs.forEach((t) => this.drawTab(t));
     else style.headline(pen, mode.name.toUpperCase(), w / 2, 66, 96, css, { room: w - 120 });
-    style.write(pen, ABOUT[key], w / 2, tabs.length ? 145 : 134, 36, style.SOFT, { align: 'center', room: w - 120 });
+    style.write(pen, ABOUT[this.place] ?? ABOUT[key], w / 2, tabs.length ? 145 : 134, 36, style.SOFT, { align: 'center', room: w - 120 });
     const ground = rows.find((r) => r.photo);
     const { x, y } = PHOTO;
-    const here = view(pen, ground?.photo() ?? key, x, y, PHOTO.w, PHOTO.h);
+    const here = view(pen, ground?.photo() ?? this.place, x, y, PHOTO.w, PHOTO.h);
     Object.assign(pen, { strokeStyle: css, lineWidth: 4 });
     pen.beginPath(); pen.roundRect(x, y, PHOTO.w, PHOTO.h, 22); pen.stroke();
     rows.forEach((row, i) => { if (row.photo) this.drawMap(row, i); else this.drawRow(row, i); });

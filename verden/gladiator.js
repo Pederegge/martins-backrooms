@@ -162,7 +162,9 @@ export async function arenaMap(name, key, chapter) {
   bane.things = bane.things.filter((t) => inside(t.y) && !['liv', 'portal', 'start'].includes(t.type));
   bane.things.push({ type: 'start', ...START, turn: 0 }, { type: 'portal', ...GATE, colour: 'bla', turn: 0, to: 'martins-kart', locked: true });
   bane.settings.danger = 0;
-  (await import('./arena.js')).furnishArena(bane);
+  const { furnishArena, ruin } = await import('./arena.js');
+  furnishArena(bane);
+  ruin(bane);
   return bane;
 }
 
@@ -279,6 +281,8 @@ export class Gladiator {
   get others() { return this.net.company ? this.net.pals.length : 0; }
 
   // Hvor fort den neste kommer opp av sanden, se muster i jaktspill.js.
+  get hardy() { return 1 + TEAM.gladiator.tough * this.others; }
+
   get soon() { return TEAM.gladiator.soon ** this.others; }
 
   // Så mange som er igjen, med kjempen.
@@ -442,7 +446,7 @@ export class Gladiator {
     game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
     this.cheer(5);
     const pace = paceOf(this.wave);
-    game.crowd.pace = { ...pace, pause: pace.pause * TEAM.gladiator.pause ** this.others * this.tide.pause };
+    game.crowd.pace = { ...pace, pause: pace.pause * TEAM.gladiator.pause ** this.others * this.tide.pause, ...(this.others && { miss: TEAM.gladiator.miss * this.tide.pause, wide: 1 }) };
     game.gunner.goal = this.gunman ? this.spot.clone() : null; // der blasteren hans lander
     game.say(this.chief?.kind === GUNMAN ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? HUGE[this.chief.kind].title}!` : `Wave ${this.wave}`, boss ? 5 : 3);
   }
