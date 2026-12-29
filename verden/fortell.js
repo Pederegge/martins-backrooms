@@ -37,6 +37,7 @@ const STORIES = {
   // Første gang historien spilles igjen etter at du kom deg hjem: hva som er nytt.
   'runde-2': [['You did it once!\nNow secret worlds are open.', 2.8, null, 'jubel'], ['Yellow wallpaper in a\nstrange place? Walk in!', 2.8], ['There is a treasure\nin each one.', 2.2]],
   nokkel: [['This is a maze. I think\nthe aliens built it.', 2.8, null, null, 'urolig'], ['Your friends were\ntaken through here!', 2.6, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
+  perler: [['The gate has 5 locks.\nEach pearl opens one!', 3], ['Look for them\non the bottom!', 2.6]],
   'hjem-portaler': [['You did it! All the games\nare open now.', 2.8, null, 'jubel']],
   // Til de korte klippene fra modusene, se visning.js. Så lange som klippene.
   'klipp-duell': [['Gun Ape PvP!\nBlast each other.', 2.5, 'mango', 'latter']],
