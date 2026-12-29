@@ -58,3 +58,67 @@ export class Sharpness {
     } else if (this.time > CALM) this.set(this.late <= 2 ? Math.min(this.top, this.step + 1) : this.step);
   }
 }
+
+// Det samme på en datamaskin: en stor skjerm har opptil fire ganger så mange punkter som en liten, og da rekker ikke alle maskiner å tegne jevnt.
+// Bildet begynner så skarpt som skjermen er, og blir litt grovere når det hakker. Hjelper det ikke, er det noe annet som er tregt, og da går det tilbake.
+const RATIOS = [1, 0.8, 0.65, 0.5];
+const LOWEST = 0.8;       // aldri færre punkter enn dette per punkt på siden
+const WINDOW = 3;         // sekunder det måles over
+const STEADY = 1000 / 60; // går det jevnt i 60, er det bra, også på en skjerm som klarer 120
+
+export class ScreenSharpness {
+  constructor(renderer) {
+    this.renderer = renderer;
+    this.step = 0;
+    this.reset();
+  }
+
+  ratioAt(step) {
+    const full = Math.min(devicePixelRatio, 2);
+    return Math.max(Math.min(LOWEST, full), full * RATIOS[step]);
+  }
+
+  apply() {
+    const ratio = this.ratioAt(this.step);
+    if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
+  }
+
+  clear() { this.gaps = []; this.time = 0; }
+
+  // Et nytt sted kan være lettere, så det får prøve ett trinn skarpere.
+  reset() {
+    this.step = Math.max(0, this.step - 1);
+    this.before = null;
+    this.stuck = navigator.webdriver === true; // prøvene våre skal ha samme bilde hver gang
+    this.wait = 2; // det første som tegnes på et nytt sted, er alltid tregere
+    this.clear();
+    this.apply();
+  }
+
+  update(now, busy = false) {
+    const gap = now - (this.last ?? now);
+    this.last = now;
+    if (this.stuck) return;
+    if (busy || !(gap > 0) || gap > 250) { this.clear(); return; } // noe lastes, eller fanen har ligget bak
+    if (this.wait > 0) { this.wait -= gap / 1000; return; }
+    this.gaps.push(gap);
+    this.time += gap / 1000;
+    if (this.time < WINDOW) return;
+    const sorted = [...this.gaps].sort((a, b) => a - b);
+    const usual = Math.min(STEADY, sorted[Math.floor(sorted.length / 4)]); // det skjermen klarer når alt går bra
+    const late = sorted.filter((g) => g > usual * LATE).length / sorted.length;
+    const mean = this.time / this.gaps.length;
+    this.clear();
+    if (this.before !== null) { // var det verdt det?
+      const { before } = this;
+      this.before = null;
+      if (mean > before * 0.92) { this.step--; this.stuck = true; this.apply(); return; }
+    }
+    if (late > 0.1 && this.step < RATIOS.length - 1 && this.ratioAt(this.step + 1) < this.ratioAt(this.step)) {
+      this.before = mean;
+      this.step++;
+      this.wait = 0.5;
+      this.apply();
+    }
+  }
+}
