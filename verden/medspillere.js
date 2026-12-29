@@ -48,17 +48,17 @@ const smooth = THREE.MathUtils.smoothstep;
 // Navnet over hodet.
 // role er en linje til under navnet, for dem som har valgt seg en rolle. userData.tall er hvor mye høyere skiltet da er.
 export function nameTag(name, colour = '#ece6d4', role = null) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: role ? 104 : 64 });
+  const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: role === 'OWNER' ? 116 : role ? 104 : 64 });
   const pen = canvas.getContext('2d');
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
-  const line = (words, size, y, tone, deep) => {
+  const line = (words, size, y, tone, deep, back = 'rgba(7, 8, 8, .55)') => {
     const font = (s) => { pen.font = `700 ${s}px ui-rounded, system-ui, sans-serif`; };
     font(size);
     const long = pen.measureText(words).width;
     if (long > 212) font(Math.floor((size * 212) / long));
     const wide = Math.min(long, 212) + size;
-    pen.fillStyle = 'rgba(7, 8, 8, .55)';
+    pen.fillStyle = back;
     pen.beginPath();
     pen.roundRect(128 - wide / 2, y - deep / 2, wide, deep, deep / 2);
     pen.fill();
@@ -66,13 +66,14 @@ export function nameTag(name, colour = '#ece6d4', role = null) {
     pen.fillText(words, 128, y + 2);
   };
   line(name, 40, 32, colour, 54);
-  if (role) line(role, 28, 82, '#ffd27a', 38);
+  if (role === 'OWNER') line(role, 40, 88, '#1c1204', 50, '#ffbe3c'); else if (role) line(role, 28, 82, '#ffd27a', 38);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, opacity: 0 }));
   tag.userData.tall = canvas.height / 64;
   tag.scale.set(0.48, 0.12 * tag.userData.tall, 1);
   tag.visible = false;
+  tag.renderOrder = 3; // foran lysende skilt som henger lenger bak
   return tag;
 }
 
