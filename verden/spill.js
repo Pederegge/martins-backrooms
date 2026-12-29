@@ -823,7 +823,6 @@ export class Game {
   frame() {
     const now = performance.now();
     const delta = Math.min(0.1, (now - this.last) / 1000);
-    this.beat = delta;
     this.last = now;
     if (this.asleep) {
       this.meter?.rest();
@@ -1504,6 +1503,7 @@ export class Game {
   }
 
   step(delta) {
+    this.beat = delta; // så lenge siden forrige bilde
     if (!this.trip) this.rise();
     const move = new THREE.Vector2();
     let fast = false;
