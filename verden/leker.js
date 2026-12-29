@@ -201,7 +201,7 @@ export class Toys {
     this.group.add(sign);
     this.draw();
 
-    this.shade = look.contacts([...this.toys.map((t) => ({ at: [0, 0.014, 0], wide: [t.r, t.r] })), { at: [0, 0.013, 0], wide: [0.7, 0.7] }]);
+    this.shade = look.contacts([...this.toys.map((t) => ({ at: [0, 0.014, 0], wide: [t.r, t.r] })), { at: [0, 0.013, 0], wide: [0.7, 0.7] }, { at: [0, 0.013, 0], wide: [0, 0] }]); // den siste er bordtennisballen
     this.group.parent?.add(this.shade);
     v.copy(CRATE).setY(0.013).applyMatrix4(this.group.matrixWorld);
     this.shade.geometry.attributes.place.setXYZ(this.toys.length, v.x, v.y, v.z);

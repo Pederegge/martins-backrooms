@@ -680,13 +680,15 @@ export class Duellists extends Squad {
       b.goal = null;
       b.bored = this.clock + between(15, 25); // så den ikke blir sittende der hele runden
     }
-    if (b.goal && ((gap(b, b.goal) < 0.7 && Math.abs((b.goal.y ?? b.chimp.ground) - b.chimp.ground) < 0.8) || b.goal.until < this.clock || (b.goal.spot && b.goal.spot.away > 0))) b.goal = null;
+    if (b.rests > b.time) b.goal = null; // den kom ikke fram dit
+    const near = b.goal?.spot ? 0.7 : 1.2; // skal den ikke plukke opp noe, er det nok å være i nærheten. Ellers går to aper rundt hverandre
+    if (b.goal && ((gap(b, b.goal) < near && Math.abs((b.goal.y ?? b.chimp.ground) - b.chimp.ground) < 0.8) || b.goal.until < this.clock || (b.goal.spot && b.goal.spot.away > 0))) b.goal = null;
     if (!b.goal) {
       const steps = this.ranges(b);
       const far = (s) => { const n = steps(s); return n >= 0 ? n : 40; };
       const need = { ammo: p.rounds < 6 ? 16 : p.rounds < 20 ? 5 : -9, bananas: (this.law.health - p.health) * 6 - 4, nuts: b.habit.nuts ? 14 : 5, pines: b.habit.nuts ? 12 : 5, gas: b.habit.nuts ? 12 : 5, mines: 4, spears: 5, sword: 7, pipe: 6, hammer: 8, bazooka: p.rockets ? -9 : this.law.big ? 16 : 9 };
       const list = this.match.spots.filter((s) => s.away <= 0 && this.uses(s) && this.match.wants(b.name, s.kind)).map((s) => [need[s.kind] + (s.up ? 6 : 0) - far(s) * 0.8 + between(-3, 3), { x: s.x, y: s.y, z: s.z, spot: s }]);
-      for (const [, at] of b.seenAt) if (this.clock - at.time < 7) list.push([4 + 5 * b.who.nerve - far(at) * 0.6 + between(-2, 2), { x: at.x, y: at.y, z: at.z }]);
+      for (const [, at] of b.seenAt) if (this.clock - at.time < 7 && !this.peace && gap(at, b) > 2) list.push([4 + 5 * b.who.nerve - far(at) * 0.6 + between(-2, 2), { x: at.x, y: at.y, z: at.z }]);
       // Er den hel og har skudd, går den dit den hører at det slåss. Den vet omtrent hvor, ikke nøyaktig.
       if (this.law.bubble && p.bubble > 0 && p.rounds > 5) for (const f of this.range.fighters) {
         if (f.id === b.name || f.down) continue;

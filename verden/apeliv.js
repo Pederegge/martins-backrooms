@@ -23,6 +23,7 @@ const LEANS = 0.22;      // så mye kan du flytte hodet i en klem før den slipp
 const HUG = 1.02;        // så nær kommer de når de gir deg en klem
 const SPIN = 7;          // så fort kan de snu seg, i radianer i sekundet
 const DETOUR = 0.7;      // sekunder de holder på veien de valgte rundt noe
+const [JAM, GIVES] = [0.8, 2.4]; // sekunder uten å komme noen vei før den klemmer seg forbi de andre, og før den gir seg
 const FALL = 7;          // hvor fort de kommer ned hvis de slipper taket
 const CALLS = ['sjimp-klynk2', 'sjimp-glad', 'sjimp-rop'];
 
@@ -140,22 +141,43 @@ export class Mate {
     this.chimp.heading += THREE.MathUtils.clamp(off * Math.min(1, delta * quick), -SPIN * delta, SPIN * delta);
   }
 
+  // Hvor mange sekunder den har prøvd å gå uten å komme noen vei. Etter litt klemmer den seg forbi de andre, og hjelper ikke det, gjør den noe annet en stund.
+  jams(delta) {
+    const { chimp } = this;
+    const from = this.jamAt ??= { x: chimp.x, z: chimp.z };
+    if (this.time - (this.gone ?? -9) > 0.4 || gap(from, chimp) > 0.5) { Object.assign(from, { x: chimp.x, z: chimp.z }); this.jam = 0; }
+    this.jam += delta;
+    if (this.jam > JAM && this.jam - delta <= JAM) this.squeezes = this.time + 1.3;
+    if (this.jam > GIVES) { this.rests = this.time + between(1.2, 2.4); this.jam = 0; this.way = null; if (ACTS[this.act?.name]?.far || this.act?.name === 'flee') this.act.length = 0; }
+    return this.jam;
+  }
+
   // Et skritt mot målet. Svarer ja når den er framme.
   walk(delta, goal, speed, close = 0.25) {
     const { chimp, place } = this;
     const far = gap(goal, chimp);
     if (far < close) return true;
     const to = place.route?.(this, goal) ?? goal;
+    const jam = this.jams(delta);
     const push = V(to.x - chimp.x, 0, to.z - chimp.z).normalize();
-    for (const p of place.pals) {
+    const { x: fx, z: fz } = push;
+    // De går til siden for det som er i veien, og forbi det. Møtes to, går begge til høyre. Står de likevel og skyver, klemmer de seg forbi.
+    const past = (p, d, much, back) => {
+      const [nx, nz] = [(chimp.x - p.x) / d, (chimp.z - p.z) / d];
+      const ahead = -(nx * fx + nz * fz);
+      const off = nz * fx - nx * fz; // over null er den til høyre for det som er i veien
+      push.add(V(nx, 0, nz).multiplyScalar(much * (ahead > 0 ? back : 1)));
+      if (ahead > 0) { const s = (off < -0.25 ? -1 : 1) * ahead * Math.min(1, 1.6 * much); push.x -= fz * s; push.z += fx * s; }
+    };
+    if (!(this.squeezes > this.time)) for (const p of place.pals) {
       const d = gap(p, chimp);
       const apart = APART + chimp.build.room + p.chimp.build.room;
-      if (p !== this && d < apart && d > 0.01) push.add(V(chimp.x - p.x, 0, chimp.z - p.z).multiplyScalar((apart - d) * 1.6 / d));
+      if (p !== this && d < apart && d > 0.01) past(p, d, (apart - d) * 1.6, 0.35);
     }
     // Ikke midt i ansiktet ditt.
     const { eye } = this;
     const face = eye && !this.rude ? gap(eye, chimp) : 9;
-    if (face < FACE + 0.25 && face > 0.01 && this.act?.name !== 'seek') push.add(V(chimp.x - eye.x, 0, chimp.z - eye.z).multiplyScalar((FACE + 0.25 - face) * 4 / face));
+    if (face < FACE + 0.25 && face > 0.01 && this.act?.name !== 'seek') past(eye, face, (FACE + 0.25 - face) * 4, 1);
     // Veien endrer seg mykt. Trekker målet den én vei og du eller en venn en annen, blir den stående i stedet for å riste fram og tilbake.
     if (!this.going || this.time - this.gone > 0.3) this.going = push.clone();
     else this.going.lerp(push, Math.min(1, delta * 10));
@@ -166,10 +188,11 @@ export class Mate {
     // Står noe i veien, går den rundt på den siden den først prøvde, og holder seg til den veien en stund.
     this.side ??= Math.random() < 0.5 ? 1 : -1;
     const round = this.round > this.time ? [this.bend, 0, 0.5, 1, 1.5, 2.1] : [0, 0.5, 1, 1.5, 2.1];
+    const inside = jam > JAM && !place.free(chimp.x, chimp.z, this); // den står inne i noe, og må få gå ut igjen
     for (const off of round) {
       const at = way + off * this.side;
       const [x, z] = [chimp.x + Math.sin(at) * go, chimp.z + Math.cos(at) * go];
-      if (!place.free(x + Math.sin(at) * 0.12, z + Math.cos(at) * 0.12, this)) continue;
+      if (!inside && !place.free(x + Math.sin(at) * 0.12, z + Math.cos(at) * 0.12, this)) continue;
       if (off && off !== this.bend) { this.bend = off; this.round = this.time + DETOUR; }
       if (!off) this.bend = 0;
       chimp.x = x;
@@ -258,7 +281,7 @@ export class Mate {
     chimp.root.scale.set(size * (1 - 0.5 * k + 0.4 * giggle), size * (1 + k - giggle), size * (1 - 0.5 * k + 0.4 * giggle));
   }
 
-  travelling(wish) { return gap(wish, this) > (this.coming ? wish.close ?? 0.4 : (wish.close ?? 0.4) + (wish.slack ?? 0.9)); }
+  travelling(wish) { return !(this.rests > this.time) && gap(wish, this) > (this.coming ? wish.close ?? 0.4 : (wish.close ?? 0.4) + (wish.slack ?? 0.9)); }
 
   // --- Alt de finner på. Hver av dem svarer med hvordan kroppen er, eller null når den er ferdig ---
 

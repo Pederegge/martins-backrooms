@@ -229,6 +229,7 @@ export class GatePanel {
       if (!this.over(l) || Math.abs(l.z) > TOUCH) continue;
       if (this.near[name]) return null;
       this.near[name] = true;
+      if (this.calm > 0) return null; // avtrekkeren tok det alt
       return this.dotAt(l);
     }
     const back = spot.copy(tip).sub(this.mesh.position).applyQuaternion(side).z;
@@ -240,6 +241,7 @@ export class GatePanel {
     const { game, gate, mesh, held } = this;
     if (!gate) return;
     this.age += delta;
+    this.calm = Math.max(0, (this.calm ?? 0) - delta);
     const grown = Math.min(1, this.age / SHOWS);
     mesh.scale.setScalar(Math.max(0.01, 1 - (1 - grown) ** 3));
     if (this.late && (this.wait -= delta) < 0) this.draw(); // et bilde var ikke kommet
@@ -262,10 +264,10 @@ export class GatePanel {
         const it = this.aim(h.position, h.direction);
         if (it && (!seen || down)) seen = it;
       }
-      fire ||= down;
+      fire ||= down && !this.near[s.handedness]; // trykker du med fingeren og avtrekkeren på likt, teller det én gang
     }
     this.look(seen);
-    if (fire && !held.fire) { held.fire = true; this.press(this.at); return; }
+    if (fire && !held.fire) { held.fire = true; this.calm = 0.4; this.press(this.at); return; }
     held.fire = fire;
   }
 
