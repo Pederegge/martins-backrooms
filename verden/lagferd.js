@@ -4,7 +4,7 @@ import { ALL, KEYS, chosen } from './duellbaner.js';
 import { crew, crewOf, travel } from './flokk.js';
 import { newSeed } from './froe.js';
 import { ASIDE } from './monsternett.js';
-import { earned, firstVisit, joinIn } from './laaser.js';
+import { earned, firstVisit, joinIn, unreleased } from './laaser.js';
 import { MODES, isMode } from './moduser.js';
 import { level, isLevel, shareLevel } from './nivaa.js';
 import { OPEN_PLACES, ROUNDS, SEATS, lobbyOpen } from './rom.js';
@@ -112,6 +112,7 @@ export class Convoy {
     if (d?.a === 'hjem') { this.rounds.delete(seat); if (this.call?.seat === seat) this.call = null; return; }
     if (d?.a === STREET) { this.together.leaving.set(seat, false); if (!this.home) this.tellOf(seat, 'went to\nthe open lobby.'); if ((!room.open || room.mate(seat)) && this.home && !firstVisit() && lobbyOpen() && /^[a-z0-9]{12}$/.test(d.t)) {
       const place = Object.hasOwn(OPEN_PLACES, d.o) ? d.o : 'lobby';
+      if (unreleased(place)) return;
       if (isMode(place)) joinIn(place);
       const own = d.b === 1 && ROUNDS.includes(place) ? { mode: place, picks: d.p && typeof d.p === 'object' ? d.p : {}, level: isLevel(d.l) ? d.l : 'medium', ground: ALL.includes(d.g) ? d.g : null, floor: 1, crew: crewOf(d.f) } : null;
       this.call = { seat, name: room.nameOf(seat), round: { mode: STREET, place, team: d.t, size: whole(d.s, 2, SEATS) ? d.s : 2, own }, left: COUNT, said: 0 };
@@ -120,7 +121,7 @@ export class Convoy {
     if (!['drar', 'er'].includes(d?.a) || !isMode(d.m) || !isLevel(d.l) || !whole(d.n, 1, 999999) || !whole(d.e, 1, LEVELS_DOWN) || (d.g != null && !ALL.includes(d.g))) return;
     const round = { mode: d.m, picks: d.p && typeof d.p === 'object' ? d.p : {}, level: d.l, ground: d.g ?? null, seed: d.n, floor: d.e, crew: crewOf(d.f) };
     this.rounds.set(seat, round);
-    if (d.a !== 'drar') return;
+    if (d.a !== 'drar' || unreleased(round.mode)) return; // er den ikke sluppet for deg, blir du ikke spurt om å bli med
     joinIn(round.mode);
     if (!this.home) { if (this.round?.mode !== round.mode) this.tellOf(seat, `plays\n${MODES.find((m) => m.key === round.mode).name}.${firstVisit() ? '' : ' Join from the lobby.'}`); } else if (!firstVisit()) this.call = { seat, name: room.nameOf(seat), round, left: COUNT, said: 0 };
   }

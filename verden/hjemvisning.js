@@ -7,8 +7,9 @@ import { hush, tell, telling } from './fortell.js';
 import { wasHome } from './lagret.js';
 import { flutter, leadTo } from './mangobur.js';
 import { TOUR } from './plantegning.js';
+import { unreleased } from './laaser.js';
 import { gap } from './smaatt.js';
-import { Showing } from './visning.js';
+import { Showing, TOURED } from './visning.js';
 
 const SEEN = 'hjemvist';
 const STOPS = { portaler: 'hjem-portaler', garderobe: 'hjem-garderobe' }; // stedene i omvisningen, i denne rekkefølgen
@@ -21,7 +22,7 @@ export const showsHome = () => wasHome() && !knows(SEEN);
 export class HomeTour {
   constructor(quest) {
     const { game, lobby, bane } = quest;
-    Object.assign(this, { quest, game, time: -STARTS, stop: 0, told: false, over: false, showing: new Showing(game) });
+    Object.assign(this, { quest, game, time: -STARTS, stop: 0, told: false, over: false, showing: new Showing(game, TOURED.filter((name) => !unreleased(name))) });
     const at = (x, z, y = HEIGHT) => lobby.group.localToWorld(new THREE.Vector3(x, y, z));
     this.tour = Object.entries(STOPS).map(([name, story]) => { const { x, z, se } = TOUR.find((t) => t.name === name); return { story, at: at(x, z), see: at(se[0], se[2], se[1]) }; });
     const gate = bane.things.find((t) => t.type === 'portal' && t.to === 'jungel');

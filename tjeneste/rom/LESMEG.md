@@ -51,14 +51,17 @@ Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sag
 - Demp, blokker og meld fra i pausemenyen, under PLAYERS. Den nærmeste står øverst. Tavla i lobbyen virker også.
 - Hør lyden fra dem som er meldt: sett hemmeligheten `KONTROLL` til et langt, tilfeldig ord, og bruk `hor.mjs`. Uten `KONTROLL` kommer ingen til lyden.
 
-### Åpent uten tale mellom fremmede
+### Åpent for alle, med tale for dem over 13
 
-Dette er den raskeste veien til åpne steder. De som kom fra det samme rommet med kode, hører hverandre overalt, og ingen andre hører noe. Da trengs verken foreldresjekken eller opptakene. Aldersspørsmålet kommer bare når noen slår på tale med vennene sine.
+Valgt av Peder 29.12.2026. Oppskriften for å åpne og stenge ligger i `publisering/tekster/aapning-oppskrift.md`.
 
-- Spillet: `FOR_ALL = true` og `STRANGERS_TALK = false` i `verden/rom.js`. Tjenesten: `TALE_APEN` slettes FØR `AAPEN` settes til `alle`. Står `TALE_APEN` igjen, er talen med fremmede på for alle over 13.
-- Vennene kjennes igjen på koden de kom fra (`flokk`). Den går bare til tjenesten. Blir man på lag med en fremmed, gir det ikke tale.
+- Spillet: `FOR_ALL = true` og `STRANGERS_TALK = true` i `verden/rom.js`. `FOR_ALL` åpner også rommene med kode for alle.
+- Tjenesten: `AAPEN` og `TALE_APEN` er begge `alle`. `KONTROLL` må være satt, ellers kan ingen høre det som meldes. `TIL` er adressen som får e-post.
+- Alderen er det spilleren svarer selv på nettsiden. I Meta-utgaven kommer den fra Meta.
+- De under 13 kan leke med fremmede, men verken hører eller høres av dem. Vennene fra rommet med kode hører hverandre overalt (`flokk`). Gangestykket i familien gjelder bare venner.
+- Bare lobbyen og lekene, uten tale mellom fremmede: slett `TALE_APEN`. Vennene hører hverandre fortsatt. Teksten i spillet følger ikke med, så sett også `STRANGERS_TALK = false` ved neste utgave.
 - Det bare venner hører, tas det aldri vare på, heller ikke når noen melder fra.
-- Prøvd lokalt i `prov.mjs` og med tre spillere (`venner/aapning.cjs`).
+- Prøvd lokalt i `prov.mjs`, `sjekk-aapent.mjs` og `venner/aapning.cjs`.
 
 ### Full lobby uten 24 spillere
 
@@ -83,7 +86,7 @@ Koden er i `forelder.js` her og i `verden/forelder.js`. **Av så lenge en av de 
 
 Rommene koster mest, også når det er få i dem. Fordeleren teller timene de er åpne. 4600 timer i måneden er rundt 500 kroner med åtte som rører seg og snakker. Et rom med 24 teller som 1,73 timer, og et med én som 0,68 (`tak.js`), så taket er det samme uansett hvor fulle rommene er (regnet ut 29.12.2026 fra prisene under, ikke målt). Når 80 prosent er brukt, er det høyst 12 åpne rom på likt, og over taket høyst 3. Da står det WAITING FOR A PLACE på tavla, og spillet prøver igjen hvert tolvte sekund. Praten slås ikke av. Taket er altså mykt: tre rom med 24 i, døgnet rundt, teller som rundt 3800 timer i måneden, så det kan i verste fall bli opp mot det dobbelte. Rommene med kode telles med, men stoppes aldri: er de mange, blir det færre åpne rom. Fordeleren får et merke for rommet og hvor mange som er der, ikke koden eller hvem.
 
-Så lenge kontoen er på gratisutgaven, koster ingenting, men døgnet er lite: 28 timer med åpne rom, eller 55 timer der noen rører seg hele tiden. En full lobby bruker det opp på litt over to timer, og da stopper også rommene med kode til kl. 01 norsk vintertid. Derfor står `PLAN = "gratis"` i wrangler.toml. Da slipper ingen nye inn på de åpne stedene når 60 prosent er brukt (`dayShare` i `tak.js`). De som er inne, blir der. På Workers Paid tas linja bort. Cloudflare har også en egen bremse for Durable Objects som settes i oversikten deres. Den stopper nye rom, men er ikke et helt tak på regningen, for åpne forbindelser går videre: https://developers.cloudflare.com/durable-objects/platform/spend-management/
+Så lenge kontoen er på gratisutgaven, koster ingenting, men døgnet er lite: 28 timer med åpne rom, eller 37 timer der noen rører seg og prater. En full lobby bruker det opp på halvannen time, og da stopper også rommene med kode til kl. 01 norsk vintertid. Derfor står `PLAN = "gratis"` i wrangler.toml. Da slipper ingen nye inn på de åpne stedene når 60 prosent er brukt (`dayShare` i `tak.js`). De som er inne, blir der. På Workers Paid tas linja bort. Cloudflare har også en egen bremse for Durable Objects som settes i oversikten deres. Den stopper nye rom, men er ikke et helt tak på regningen, for åpne forbindelser går videre: https://developers.cloudflare.com/durable-objects/platform/spend-management/
 
 ### Hva som lagres
 - Har en forelder sagt ja: merket til brillene, tidspunktet, og nøkkelen i lenken som tar det tilbake. Ikke e-post eller navn. Det slettes når det tas tilbake, og ellers etter 12 måneder. Da må forelderen svare på nytt. Personvernsiden lover det.
@@ -94,7 +97,7 @@ Så lenge kontoen er på gratisutgaven, koster ingenting, men døgnet er lite: 2
 - Fordeleren vet hvor mange det er i hvert rom, og ikke hvem. Unntaket er den som nettopp ble flyttet.
 - Steng ute noen for godt ved å legge merket (`mot` i meldingen) inn i `STENGT`.
 
-E-post når noen melder fra: ta bort # foran `[[send_email]]` i wrangler.toml når domenet er hos Cloudflare, og sett adressen med `npx wrangler@latest secret put TIL`. Uten det lagres meldingen, men ingen får beskjed. Ikke prøvd med ekte e-post.
+E-post når noen melder fra: sett adressen med `npx wrangler@latest secret put TIL`. Uten det lagres meldingen, men ingen får beskjed. Ikke prøvd med ekte e-post.
 
 Gjenstår: prøving av e-posten, og prøving på den ekte tjenesten og i ekte briller.
 

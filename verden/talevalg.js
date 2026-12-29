@@ -1,11 +1,13 @@
 // Siden VOICE CHAT i startmenyen og pausemenyen: slå praten på eller av uten å gå ut av brillene.
 // Over 13 gjør du det selv. For yngre må en voksen si ja. Familien svarer på et gangestykke her, og hos andre får forelderen en e-post fra forsiden, se tale-side.js.
-import { bornIn, friendsOpen, mayTalk, parentSays, settled, switchOpen } from './alder.js';
+import { bornIn, friendsOpen, mayMeet, mayTalk, parentSays, settled, switchOpen } from './alder.js';
 import { byMail } from './forelder.js';
 import { FULL_ROW, numberPad, PAD } from './menytavle.js';
+import { strangersTalk } from './rom.js';
 import { askMicrophone, voiceWorks } from './tale.js';
 
 const RULES = ['Only friends in your room can hear you.', 'Voices are never recorded or saved.', 'You can mute anyone when you like.'];
+const OPEN_RULES = ['In open places, apes near you can hear you.', 'We save a minute only if you are reported.', 'You can mute or block anyone.'];
 const [WHITE, GREY, GOLD, RED] = ['#ffffff', '#b9c4b6', '#ffd257', '#ff9a80'];
 const LINES = [170, 216, 262];
 const YEAR = 4;                    // sifre i et årstall
@@ -92,7 +94,7 @@ export class VoicePage {
       ['A parent must say yes first.', 'Take a break, and press Voice chat', 'on the start page.'].forEach((line, i) => text(line, at, LINES[i], 38, WHITE));
       return;
     }
-    RULES.forEach((line, i) => text(line, at, LINES[i], 34, WHITE));
+    (strangersTalk() && mayMeet() ? OPEN_RULES : RULES).forEach((line, i) => text(line, at, LINES[i], 34, WHITE));
     text(told || (friendsOpen() ? 'Voice chat is on' : 'Voice chat is off'), at, 330, 42, told && !this.busy ? RED : GOLD);
   }
 }

@@ -16,6 +16,8 @@ const HATS = {
   top: { inner: 0.76, snug: 0.95, high: 0.9 }, pirate: { inner: 0.85, snug: 1.05 }, wizard: { inner: 0.8, snug: 1, high: 0.75 }, viking: { inner: 0.93, snug: 1.06 },
   redehatt: { inner: 0.145, snug: 0.8, up: 0.215, back: 0.19 }, klosshatt: { inner: 0.115, snug: 0.6, up: 0.208, back: 0.19 }, smeltehjelm: { inner: 0.18, snug: 1.05, up: 0.178, back: 0.19 },
   kokkehatt: { inner: 0.155, snug: 0.97, high: 0.8, up: 0.19, back: 0.19 }, pipehatt: { inner: 0.125, snug: 0.66, up: 0.183, back: 0.19 },
+  exithatt: { inner: 0.148, snug: 1.02, high: 0.9, up: 0.185, back: 0.19 }, kjegle: { inner: 0.128, snug: 0.72, up: 0.2, back: 0.19 }, banankasse: { inner: 0.14, snug: 0.72, up: 0.2, back: 0.19 },
+  gladiatorhjelm: { inner: 0.166, snug: 1.06, up: 0.19, back: 0.19 },
   kremtopp: { inner: 0.16, snug: 0.85, up: 0.165, back: 0.13 }, pirathatt: { inner: 0.145, snug: 1.02, up: 0.155, back: 0.195 },
   junglekrone: { inner: 0.13, snug: 0.96, up: 0.185, back: 0.19, bare: true }, gullkrone: { inner: 0.118, snug: 0.88, up: 0.2, back: 0.19, bare: true },
 };

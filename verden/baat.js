@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { Pile } from './ruinlys.js';
-import { heightAt } from './sjo.js';
+import { FOAM } from './bolger.js';
+import { heightAt, hull as hullAt } from './sjo.js';
 import { HULL } from './lett.js';
 import { LAMP, WARN } from './ruinlys.js';
 import { bunch } from './uteting.js';
@@ -66,6 +67,28 @@ export function canModel() {
 
 export const LANTERN = [-0.56, 0.66, -1.3]; // lykta på dekket framme
 
+// Sjøen som slår over baugen og renner av dekket igjen. x er hvor langt den har rent, fra 0 til 1, og y er hvor mye vann det er.
+export const wash = { value: new THREE.Vector2(1, 0) };
+function washed(iron) {
+  const m = iron.clone();
+  m.uniforms = { ...iron.uniforms, ...FOAM, uWash: wash, uHull: hullAt };
+  m.fragmentShader = iron.fragmentShader
+    .replace('void main() {', 'uniform sampler2D uFoam; uniform vec2 uWash; uniform mat4 uHull;\nvoid main() {')
+    .replace(/gl_FragColor = vec4\(tone\(throughAir\(c, vP\)\), 1\.0\);/, `
+      if (uWash.y > 0.0 && normalize(vN).y > 0.2) {
+        vec3 l = (uHull * vec4(vP, 1.0)).xyz;
+        // Vannet kommer fra baugen (z er -3), siger bakover og ut mot sidene, og stopper ved dashbordet.
+        float run = l.z + 3.1 - uWash.x * 4.2, tail = smoothstep(-2.6, 0.1, run) * smoothstep(0.35, -0.1, run);
+        float net = texture2D(uFoam, vec2(l.x * 0.42, l.z * 0.2 - uWash.x * 0.9)).r * 0.6 + texture2D(uFoam, vec2(l.x * 1.1, l.z * 0.45 - uWash.x * 1.9)).r * 0.5;
+        float much = uWash.y * tail * smoothstep(-0.2, -0.6, l.z);
+        vec3 lit = uSoft * 1.1 + uSunny * 0.45 + uBolt * 0.4;
+        c = mix(c * (1.0 - 0.35 * uWash.y), lit * vec3(0.30, 0.42, 0.42), much * 0.35);
+        c = mix(c, lit, 0.8 * much * smoothstep(0.66 - 0.2 * much, 0.92 - 0.12 * much, net));
+      }
+      gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);`);
+  return m;
+}
+
 export function boatModel(mats, props = null) {
   const root = new THREE.Group();
   const body = new THREE.Group(); // det som vugger
@@ -97,7 +120,7 @@ export function boatModel(mats, props = null) {
     for (let i = 1; i < line.length; i++) pile.tube(line[i - 1], line[i], 0.014, [0.95, 0.88, 0.8], 10);
     for (const [x, y, z] of line.slice(1)) pile.tube([x, 0.6, z], [x, y, z], 0.011, [0.95, 0.88, 0.8], 8);
   }
-  body.add(pile.mesh(mats.iron));
+  body.add(pile.mesh(washed(mats.iron)));
   if (props) {
     const kit = bunch(props, mats.things, [['lykt', LANTERN, { turn: 0.4, size: 0.75, tint: 1.3 }], ['ammo', [0.72, 0.15, 0.62], { turn: 0.1, size: 1.4 }], ['livboye', [0.0, 0.62, 2.28], { size: 0.62, tint: 0.8 }]], 9);
     body.add(kit);

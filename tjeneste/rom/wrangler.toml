@@ -51,8 +51,8 @@ binding = "KONTO"
 service = "ape-toppliste"
 
 # E-post når noen melder fra om en spiller. Krever domenet hos Cloudflare med Email Routing, og hemmeligheten TIL med en bekreftet adresse.
-# [[send_email]]
-# name = "POST"
+[[send_email]]
+name = "POST"
 
 [observability]
 enabled = false # ingen logger, så IP-adresser aldri lagres av oss
