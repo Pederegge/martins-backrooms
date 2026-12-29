@@ -365,7 +365,7 @@ class Jaguar:
 # --- Kattunge ---
 
 class Katt(Jaguar):
-    """Fluffy Fluffs: brun, tigerstripete huskatt med rav i øynene, rustrød neserygg og hvit snute. Pelsdottene settes på i smaadyr.js."""
+    """Fluffy Fluffs: brun, tigerstripete huskatt med rav i øynene, rustrød neserygg og hvit snute og hvite sokker. Pelsdottene settes på i smaadyr.js."""
     name, lid = 'katt', (0.34, 0.205, 0.095)
     low, high, step, triangles = (-0.18, -0.36, -0.01), (0.18, 0.40, 0.68), 0.0042, 6000
     FRONT = [(0.046, -0.088, 0.200), (0.049, -0.086, 0.108), (0.049, -0.096, 0.022)]
@@ -460,6 +460,9 @@ class Katt(Jaguar):
             c = mix(c, silver, 0.75 * front * smooth(0.0065, 0.0035, np.abs(neck - at) + 0.008 * torn))
         legs = trunk * smooth(0.150, 0.135, z)
         c = mix(c, ink, 0.86 * legs * smooth(0.10, 0.45, np.sin((z + 0.25 * y + 1.2 * rough) * 2 * pi / 0.033)) * smooth(0.040, 0.054, z))
+        # Hvite sokker, med ujevn kant og litt høyere bak.
+        sock = trunk * smooth(0.004, -0.004, z - 0.052 - 0.012 * (y > 0) + 1.8 * rough)
+        c = mix(c, white, 0.97 * sock)
         c = mix(c, silver, 0.80 * tail * smooth(-0.55, -0.92, np.sin(a * 2 * pi / 4.4 + 34 * rough)))
         c = mix(c, ink, 0.90 * tail * np.maximum(smooth(-0.10, 0.30, np.sin(a * 2 * pi / 4.4 + 34 * rough)), smooth(24.5, 26.5, a)))
         # Ansiktet: lyst rundt øynene og på kinnene, rustrød neserygg, hvit snute nederst og hvit hake.
