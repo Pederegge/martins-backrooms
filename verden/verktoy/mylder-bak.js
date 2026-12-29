@@ -5,8 +5,8 @@ import { CLIPS } from './mylder-klipp.js';
 
 const { MeshoptSimplifier: simple } = globalThis.meshopt;
 const RATE = 12;         // stillinger i sekundet
-// Trekanter i hver del, på nært hold og lenger unna. Ansiktet får mest, for det er det man ser på.
-const SHARE = { Hodet: [2100, 420], 'Hodet_øyne': [300, 90], Kropp: [900, 320], Stubber: [200, 60] };
+// Trekanter i hver del: på nært hold, lenger unna, og langt unna der man bare ser omrisset og øynene. Ansiktet får mest, for det er det man ser på.
+const SHARE = { Hodet: [2100, 420, 150], 'Hodet_øyne': [300, 90, 24], Kropp: [900, 320, 130], Stubber: [200, 60, 16] };
 const TINGS = 4;
 // Tre sett med bevegelser, for armene er ikke like lange. De andre låner settet til den som ligner mest.
 const SETS = ['saki', 'orang', 'gibbon'];
@@ -73,7 +73,7 @@ function fewer(g, far) {
   const extra = new Float32Array(n * 6);
   for (let i = 0; i < n; i++) extra.set([...g.normal.slice(3 * i, 3 * i + 3), ...g.colour.slice(3 * i, 3 * i + 3)], 6 * i);
   return Object.entries(g.index).flatMap(([name, index]) => {
-    const [out] = simple.simplifyWithAttributes(new Uint32Array(index), new Float32Array(g.position), 3, extra, 6, [0.2, 0.2, 0.2, 1.6, 1.6, 1.6], null, SHARE[name][far] * 3, 0.5, []);
+    const [out] = simple.simplifyWithAttributes(new Uint32Array(index), new Float32Array(g.position), 3, extra, 6, [0.2, 0.2, 0.2, 1.6, 1.6, 1.6], null, SHARE[name][far] * 3, far > 1 ? 1 : 0.5, []);
     return [...out];
   });
 }
@@ -174,8 +174,8 @@ export async function make() {
   let row = 0;
   for (const n of names) { const many = Math.max(8, Math.round(CLIPS[n].long * RATE)); head.clips[n] = { from: row, many, long: CLIPS[n].long, ting: things(CLIPS[n]) }; row += many; }
   for (const { kind, set, g } of bodies) {
-    const [near, far] = [fewer(g, 0), fewer(g, 1)];
-    head.kinds.push({ kind, set, near: Object.fromEntries(Object.entries(pack(g, near, far)).map(([k, a]) => [k, add(a)])), far: Object.fromEntries(Object.entries(pack(g, far, [])).map(([k, a]) => [k, add(a)])), many: [near.length / 3, far.length / 3] });
+    const [near, far, speck] = [0, 1, 2].map((k) => fewer(g, k));
+    head.kinds.push({ kind, set, near: Object.fromEntries(Object.entries(pack(g, near, far)).map(([k, a]) => [k, add(a)])), far: Object.fromEntries(Object.entries(pack(g, far, [])).map(([k, a]) => [k, add(a)])), speck: Object.fromEntries(Object.entries(pack(g, speck, [])).map(([k, a]) => [k, add(a)])), many: [near.length / 3, far.length / 3, speck.length / 3] });
   }
   for (const s of SETS) { const rows = bake(files[s], names, kept); head.sets.push(add(Uint16Array.from(rows.flat(), (v) => THREE.DataUtils.toHalfFloat(v)))); head.frames = rows.length; }
   const text = new TextEncoder().encode(JSON.stringify(head).padEnd(Math.ceil(JSON.stringify(head).length / 4) * 4));

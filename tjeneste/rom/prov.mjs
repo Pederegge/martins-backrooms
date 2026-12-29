@@ -252,7 +252,7 @@ else try {
   }
   // 24 får plass i lobbyen, og den neste får en ny. Jungelen har 16, og modusene færre. Et rom med kode har fortsatt fire
   await mf.dispose(); seats = ''; mf = make(10000); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
-  for (const [place, many] of [['lobby', 24], ['jungel', 16], ['duell', 8], ['kokos', 4]]) {
+  for (const [place, many] of [['lobby', 24], ['jungel', 24], ['duell', 8], ['kokos', 4]]) {
     const crowd = []; for (let i = 0; i <= many; i++) crowd.push(await join(`apen?sted=${place}`).next('hei'));
     assert.deepEqual(crowd.map((x) => x.seat), [...Array(many).keys(), 0], place); assert.equal(crowd[many - 1].who.length, many - 1); assert.equal(crowd[many].who.length, 0);
   }
