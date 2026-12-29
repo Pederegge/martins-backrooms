@@ -57,7 +57,7 @@ const leave = async (s) => {
       if (list === 'stops' && i === 0) { // introen er et eget sted, og så går turen videre til lobbyen
         await s.run(15, { until: 'game.starts?.open' }); await s.run(1);
         fs.writeFileSync(path.join(out, '0-startmeny.json'), JSON.stringify({ name: '0-startmeny', ...await measure(s, '0-startmeny'), errors: [] }));
-        await s.begin(); await s.run(3);
+        await s.begin(); await s.run(20, { until: 'game.quest?.titled && !game.quest.covered' }); await s.run(3); // logoen står mens jungelen bygges
         fs.writeFileSync(path.join(out, '0-intro.json'), JSON.stringify({ name: '0-intro', ...await measure(s, '0-intro'), errors: [] }));
         await s.ev(() => T.keys('Enter')); await s.run(4); await s.ev(() => T.keys());
       }
