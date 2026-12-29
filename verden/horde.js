@@ -6,6 +6,7 @@ import { loadFigure } from '../monstre/figur.js';
 import { Monster } from '../monstre/monster.js';
 import { LANES } from './borg.js';
 import { reach as toss } from './kokos.js';
+import { TEAM } from './lett.js';
 import { rules } from './nivaa.js';
 import { gap } from './smaatt.js';
 import { outside } from './vakter.js';
@@ -55,6 +56,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 // more er hvor mange flere det er fordi dere er flere, der 0 er ingen. De er av de samme slagene, og de kommer spredt.
 export function waveOf(wave, random = Math.random, more = 0) {
   const { lanes, list } = plain(wave, random);
+  if (more > 0 && wave > FIRST) more = TEAM.overlev.more * (1 + more) - 1;
   const kinds = list.filter((k) => !BREEDS[k].boss);
   for (let i = Math.round(more * list.length); i > 0; i--) list.splice(1 + Math.floor(random() * (list.length - 1)), 0, kinds[Math.floor(random() * kinds.length)]);
   return { lanes, list };
@@ -596,7 +598,7 @@ export class Horde {
   // Hvor harde de er i denne bølgen.
   pitch(wave) {
     this.tough = (1 + 0.14 * (wave - 1)) * rules().tough * (this.net?.tough ?? 1);
-    this.haste = Math.min(1.5, 0.96 + 0.03 * wave) * rules().fierce;
+    this.haste = Math.min(1.5, 0.96 + 0.03 * wave) * rules().fierce * (this.net?.haste ?? 1);
     this.most = Math.min(MOST, 3 + wave + (this.net?.pals.length ?? 0));
   }
 

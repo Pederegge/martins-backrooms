@@ -112,8 +112,11 @@ export const BOSSES = {
     hard: { tough: 1.1, stand: 4, heave: 7 }, legend: { tough: 1.5, stand: 6, heave: 5 },
   },
   // friend er hvor mye mer de tåler for hver venn over nett, og bot for hver bot etter de to som alltid er med. En bot slår mye svakere enn et menneske.
-  // haste ganger pausene for hver venn, keeps er sekunder før bossen kan snu seg mot en annen, og more hvor mange flere små som kommer.
-  friend: 0.75, bot: 0.12, haste: 0.8, keeps: 5, more: 1,
+  // haste ganger pausene for hver venn, miss ganger tiden de bruker på å ta seg inn etter en bom når dere er flere, og keeps er sekunder før bossen kan snu seg mot en annen. more er hvor mange flere små som kommer, og soon ganger tiden mellom dem.
+  friend: 1.3, bot: 0.12, haste: 0.4, miss: 0.55, keeps: 5, more: 1, soon: 0.6,
+  // Bossen er bare etter én om gangen. Derfor har den med seg en livvakt for hver av dere. first er sekunder før den første, every før det kommer en ny, tough hvor mye den tåler,
+  // og kinds hvem de er, fra den første bossen til den siste.
+  guards: { first: 1, every: 1.5, tough: 1.6, kinds: ['vanlig', 'stor', 'kriger', 'skjold', 'sagmann'] },
   // Runde to og utover: de tåler så mye mer og slår så mye oftere for hver runde. pause og windup er de roligste de får være da.
   laps: { tough: 0.25, haste: 0.85, warning: 0.94, pause: 0.35, windup: 0.8 },
   order: [
@@ -138,15 +141,15 @@ export const BOSSES = {
 // Når flere mennesker spiller sammen. Alt her gjelder for hver venn over nett, så alene er spillet nøyaktig som ellers. Bossjakt har sitt i BOSSES.
 export const TEAM = {
   // foes er hvor mange fiender det er for hver av dere, der 1,5 er en runde alene med to boter. room er hvor mange flere som er oppe samtidig, og extra det meste maskinen tåler av dem.
-  // boss er hvor mye mer sjefen tåler, pause ganger tiden mellom angrepene, og soon tiden til den neste kommer opp.
-  gladiator: { foes: 1.3, room: 1, boss: 1, pause: 0.65, soon: 0.5 },
+  // boss er hvor mye mer sjefen tåler, pause ganger tiden mellom angrepene, miss tiden de bruker på å ta seg inn etter en bom, og soon tiden til den neste kommer opp.
+  gladiator: { foes: 1.4, room: 1, boss: 1, pause: 0.5, miss: 0.6, soon: 0.4 },
   extra: 2,
   // I gangene er det et monster til for hver venn. nose og rest er som i DEEPER, og bonus er sekundene for en ny etasje, for flere finner veien fortere.
   uendelig: { nose: 0.8, rest: 0.8, bonus: 0.88 },
-  // foes er hvor mange flere tyver det er i bølgen, og tough hvor mye mer de tåler.
-  overlev: { foes: 0.35, tough: 0.35, soon: 0.7 },
+  // foes er hvor mange flere tyver det er i bølgen, tough hvor mye mer de tåler, og haste farten deres. more ganger bølgene etter den femte, som ellers er mindre enn den femte.
+  overlev: { foes: 0.5, tough: 0.5, soon: 0.55, haste: 1.18, more: 1.35 },
   // Går det lett, stiger det ett trinn for hver bølge, og sliter dere, synker det. For hvert trinn er det så mange flere fiender og så mye kortere pauser. Se medgang.js.
-  tide: { low: -2, high: 3, foes: 0.1, pause: 0.94 },
+  tide: { low: -2, high: 5, foes: 0.1, pause: 0.94, haste: 0.05 },
 };
 
 // Kokosnøttkastingen. Runden er lik hver gang, så poengene kan sammenlignes. Tallene i par går fra starten av runden til slutten.

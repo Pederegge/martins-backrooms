@@ -442,7 +442,7 @@ export class Gladiator {
     game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
     this.cheer(5);
     const pace = paceOf(this.wave);
-    game.crowd.pace = { ...pace, pause: pace.pause * TEAM.gladiator.pause ** this.others * this.tide.pause };
+    game.crowd.pace = { ...pace, pause: pace.pause * TEAM.gladiator.pause ** this.others * this.tide.pause, miss: this.others ? TEAM.gladiator.miss * this.tide.pause : 1 };
     game.gunner.goal = this.gunman ? this.spot.clone() : null; // der blasteren hans lander
     game.say(this.chief?.kind === GUNMAN ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? HUGE[this.chief.kind].title}!` : `Wave ${this.wave}`, boss ? 5 : 3);
   }

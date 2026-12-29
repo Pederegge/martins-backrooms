@@ -22,7 +22,7 @@ export const LITTLE = new Set(['golem', 'bamse', 'edderkopp', 'orm', 'krabbe', '
 export class Brood {
   constructor(game) { this.game = game; this.stop(); }
 
-  // how er { kind, first, every, most }: hvem de er, sekunder før de første, sekunder mellom hver gang, og hvor mange som kan være oppe samtidig.
+  // how er { kind, first, every, most }: hvem de er, sekunder før de første, sekunder mellom hver gang, hvor mange som kan være oppe samtidig, og spare: hvor mange som kan stå igjen når de neste kommer.
   begin(how) { Object.assign(this, { how: how ?? null, wait: how?.first ?? 0, told: false }); this.game.nest = null; }
 
   stop() { this.how = null; this.game.nest = null; }
@@ -33,13 +33,13 @@ export class Brood {
     if (!how || !boss) return;
     if (game.nest) Object.assign(game.nest, { x: boss.x, z: boss.z });
     const up = game.monsters.filter((m) => m.name === how.kind && m.away <= 0).length + game.queue.filter((k) => k === how.kind).length;
-    // Tiden går først når de forrige er slått, så du får en pause.
-    if (up) return;
+    // Tiden går først når de forrige er slått, så du får en pause. Er dere flere, kan det stå igjen en for hver venn.
+    if (up > (how.spare ?? 0)) return;
     this.wait -= delta;
     if (this.wait > 0 || game.trip || game.scare) return;
     this.wait = how.every * (boss.angry ? GROWS : 1);
     game.nest = { kind: how.kind, x: boss.x, z: boss.z, near: NEAR, ring: [boss.wide + RING[0], boss.wide + RING[1]] };
-    game.queue.push(...Array(how.most).fill(how.kind));
+    game.queue.push(...Array(how.most - up).fill(how.kind));
     game.crowd.onDust({ x: boss.x, z: boss.z }, 2);
     game.flat('hyl3', 0.5);
     if (!this.told) { this.told = true; game.say('Little ones!', 2); }
