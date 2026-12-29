@@ -192,7 +192,7 @@ export class ShipGuards {
     }
   }
 
-  stab(g) {
+  stab(g, first = 'Ouch!\nHit the guard!') {
     const { game, quest } = this;
     g.state = 'brøl'; // den står og brøler etterpå, så du rekker å ta den
     g.time = 0;
@@ -201,7 +201,7 @@ export class ShipGuards {
     this.calm = CALM;
     game.shudder?.(1, 300);
     game.flat('sjokk', 0.7);
-    if (++this.stabbed < STABS) { game.say(this.stabbed === 1 ? 'Ouch!\nHit the guard!' : 'Watch out!\nOne more and he gets you!', 2.5); return; }
+    if (++this.stabbed < STABS) { game.say(this.stabbed === 1 ? first : 'Watch out!\nOne more and he gets you!', 2.5); return; }
     this.falls++;
     this.clear();
     game.startTrip('hull', quest.bane.start(), 'The guards got you!');
