@@ -9,6 +9,7 @@ import { NAMES, askAll, crew } from './flokk.js';
 import { wasHome } from './lagret.js';
 import { LEVELS, level, livesOf, onLevel, setLevel } from './nivaa.js';
 import { fetchViews, view } from './banebilde.js';
+import { FOR_ALL, lobbyOpen, placesIn } from './rom.js';
 import * as style from './tavlestil.js';
 import { OPTIONS, counts, own, pick, put } from './valg.js';
 
@@ -48,6 +49,13 @@ function heart(pen, x, y, r) {
 const [spot, ray, tip] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const side = new THREE.Quaternion();
 
+// Vil du spille med noen du ikke kjenner? Valget gjelder alle portalene, og det er der bare når de åpne stedene er åpne.
+const WITH = 'chimps.medhvem';
+let everyone = FOR_ALL; // det mest sosiale er det vanlige, men ikke før det er åpent for alle
+try { everyone = (localStorage.getItem(WITH) ?? (FOR_ALL ? 'alle' : 'laget')) === 'alle'; } catch { /* da er det det vanlige */ }
+export const playsWith = () => (lobbyOpen() && everyone ? 'alle' : 'laget');
+function playWith(all) { everyone = all; try { localStorage.setItem(WITH, all ? 'alle' : 'laget'); } catch { /* da gjelder det til du lukker spillet */ } }
+
 let current = null; // graden kan byttes i menyen også
 onLevel(() => { if (current?.gate) current.draw(); });
 
@@ -77,12 +85,7 @@ export class GatePanel {
     this.held.fire = true; // det som er nede fra før, teller ikke
     this.near = {};
     this.who = null;
-    this.rows = this.lines(gate.key);
-    // Banen velges på bildet. De andre linjene deler plassen ved siden av, og med mange blir de litt lavere.
-    const beside = this.rows.filter((r) => !r.photo);
-    const high = Math.min(LINES.most, LINES.h / beside.length);
-    beside.forEach((r, i) => { r.at = { ...LINES, y: LINES.y + (LINES.h - high * beside.length) / 2 + i * high, h: high - 14 }; });
-    for (const r of this.rows) if (r.photo) r.at = PHOTO;
+    this.layout();
     fetchViews(this.rows.some((r) => r.photo) ? keysOf(gate.key) : [gate.key]);
     mesh.position.copy(gate.wall).addScaledVector(gate.out, OUT);
     mesh.position.y = THREE.MathUtils.clamp(game.head.y + 0.06, 0.86, 1.3);
@@ -92,6 +95,16 @@ export class GatePanel {
     mesh.updateMatrixWorld(true);
     game.sound?.once('ping');
     this.draw();
+  }
+
+  layout() {
+    const { gate } = this;
+    this.rows = this.lines(gate.key);
+    // Banen velges på bildet. De andre linjene deler plassen ved siden av, og med mange blir de litt lavere.
+    const beside = this.rows.filter((r) => !r.photo);
+    const high = Math.min(LINES.most, LINES.h / beside.length);
+    beside.forEach((r, i) => { r.at = { ...LINES, y: LINES.y + (LINES.h - high * beside.length) / 2 + i * high, h: high - 14 }; });
+    for (const r of this.rows) if (r.photo) r.at = PHOTO;
   }
 
   close() {
@@ -112,7 +125,10 @@ export class GatePanel {
     if (!room || room.alone) return '';
     const inside = this.game.together.convoy.inside(this.gate.key);
     if (inside.length) return `${inside.join(' AND ').toUpperCase()} ${inside.length > 1 ? 'ARE' : 'IS'} IN HERE. YOU PLAY TOGETHER`;
-    const names = [...room.people.keys()].map((seat) => room.nameOf(seat).toUpperCase());
+    const mates = room.open ? room.mates : [...room.people.keys()];
+    if (!mates.length) return '';
+    const names = mates.map((seat) => room.nameOf(seat).toUpperCase());
+    if (playsWith() === 'alle') return `YOU AND ${names.join(', ')} GO IN TOGETHER`;
     return `YOU AND ${names.join(', ')}. ${names.length + 1} OF ${this.gate.mode.seats ?? 4} PLAYERS`;
   }
 
@@ -135,6 +151,12 @@ export class GatePanel {
       const list = beasts().map((f) => f.id);
       const now = () => (list.includes(chosenBeast()) ? chosenBeast() : list[0]);
       rows.push({ name: 'MONSTER', face: now, value: () => nameOf(now()).toUpperCase(), about: () => giftOf(now()), step: (by) => wishFor(cycle(list, now(), by)) });
+    }
+    if (lobbyOpen()) {
+      const { room } = this.game.together;
+      const team = room.open ? room.mates.length : room.people.size;
+      rows.push({ name: 'PLAY WITH', value: () => (everyone ? 'EVERYONE' : team ? 'MY TEAM' : 'JUST ME'), about: () => (everyone ? `UP TO ${placesIn(key)} APES` : ''), step: () => { playWith(!everyone); this.layout(); } });
+      if (everyone) return rows; // da er det de vanlige valgene som gjelder, så alle spiller det samme
     }
     // Vennene dine fra historien. Uten dem er det de tilfeldige apene som er med.
     if (wasHome() && key !== 'overlev') { // der er det ingen andre aper å bytte ut

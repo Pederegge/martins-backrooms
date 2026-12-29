@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { bornIn, friendsOpen, mayMeet, settled } from './alder.js';
 import { isOpen } from './laaser.js';
 import { Buttons } from './knapper.js';
-import { NAMES, ROOMY, SEATS, lobbyOpen } from './rom.js';
+import { NAMES, SEATS, lobbyOpen, placesIn } from './rom.js';
 import { blocked, called, unblock } from './sperret.js';
 import * as style from './tavlestil.js';
 import { update } from './utgave.js';
@@ -102,8 +102,15 @@ export class RoomBoard {
     if (b) this.press(b);
   }
 
-  // Raden på tavla og plassen i rommet er ikke det samme når det er flere enn fire.
-  seatOf(b) { return b.seat + this.first; }
+  // Raden på tavla og plassen i rommet er ikke det samme når det er flere enn fire. På et åpent sted står du øverst, så laget ditt, og så resten.
+  get seats() {
+    const { room } = this;
+    return room.open ? [room.seat, ...[...room.people.keys()].sort((a, b) => room.mate(b) - room.mate(a) || a - b)] : [0, 1, 2, 3];
+  }
+
+  seatOf(b) { return this.seats[b.seat + this.first] ?? null; }
+
+  get pages() { return Math.ceil(this.seats.length / SEATS); }
 
   get outside() { return this.room.state === 'ute'; }
 
@@ -115,7 +122,7 @@ export class RoomBoard {
   update(delta) {
     const { game, room, sets } = this;
     this.root.getWorldPosition(this.at);
-    if (!room.open) this.first = 0;
+    if (this.first >= this.pages * SEATS) this.first = 0;
     const near = Math.hypot(game.head.x - this.at.x, game.head.z - this.at.z) < NEAR;
     this.near = near;
     this.point();
@@ -135,7 +142,7 @@ export class RoomBoard {
 
   press(b) {
     const { room, game } = this;
-    if (b.key === (room.open ? 'las' : 'side')) return;
+    if (b.key === (room.open ? 'las' : 'side') || (b.key === 'side' && this.pages < 2)) return;
     const seat = this.seatOf(b);
     if (b.key === 'sett ut' && !this.canRemove(seat)) return;
     if (b.key === 'las' && !room.leads) return;
@@ -162,7 +169,7 @@ export class RoomBoard {
       case 'las': room.lock(!room.locked); break;
       case 'visk': this.typed = this.typed.slice(0, -1); room.problem = ''; break;
       case 'hvem': this.turn('hvem', seat); break;
-      case 'side': this.first = this.first ? 0 : SEATS; break;
+      case 'side': this.first = (this.first + SEATS) % (this.pages * SEATS); break;
       case 'liste': this.turn('liste'); break;
       case 'tilbake': this.typed = ''; this.turn(this.page === 'grunn' ? 'hvem' : ''); break;
       case 'meld': this.turn('grunn'); break;
@@ -227,16 +234,16 @@ export class RoomBoard {
       const both = lobbyOpen() && !room.open && !wait;
       text(room.waiting ? 'WAITING FOR A PLACE' : wait ? 'CONNECTING' : room.open ? voice.able ? 'TALK TO APES NEAR YOU' : 'VOICE IS OFF' : room.code.split('').join(' '), both ? -0.24 : 0, 0.36, wait ? 60 : room.open ? 46 : both ? 76 : 96, '#ffffff', 'center');
       if (both) plate(STREET_IN, 'MEET OTHERS', 32, GOLD, down('apen'));
-      text(wait ? '' : room.open ? 'PRESS ! TO BLOCK OR REPORT SOMEONE' : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : !friendsOpen() ? 'VOICE CHAT IS OFF. TURN IT ON IN THE PAUSE MENU' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
+      text(wait ? '' : room.open ? `${room.people.size + 1} OF ${placesIn(room.place)} APES HERE. PRESS ! TO BLOCK OR REPORT` : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : !friendsOpen() ? 'VOICE CHAT IS OFF. TURN IT ON IN THE PAUSE MENU' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
       if (!wait) for (let row = 0; row < SEATS; row++) {
-        const seat = row + this.first;
+        const seat = this.seatOf({ seat: row });
         const [mine, there] = [seat === room.seat, room.people.has(seat)];
         const y = rowAt(row);
         pen.fillStyle = mine || there ? NAMES[seat].colour : '#24445a';
         pen.beginPath();
         pen.arc(...px(-0.62, y), 20, 0, 7);
         pen.fill();
-        text(mine || there ? room.nameOf(seat).toUpperCase() : 'EMPTY', -0.55, y - 0.004, room.nameOf(seat).length > 9 ? 31 : 44, mine || there ? NAMES[seat].colour : DIM);
+        text(mine || there ? room.nameOf(seat).toUpperCase() : 'EMPTY', -0.55, y - 0.004, (mine || there) && room.nameOf(seat).length > 9 ? 31 : 44, mine || there ? NAMES[seat].colour : DIM);
         if (mine) text(seat === room.boss ? 'YOU, HOST' : 'YOU', 0.06, y - 0.004, 30, ON);
         else if (this.sure === seat && there) text('SURE?', 0.06, y - 0.004, 34, BAD);
         else if (there && voice.muted.has(seat)) text('MUTED', 0.06, y - 0.004, 30, BAD);
@@ -249,7 +256,7 @@ export class RoomBoard {
       }
       if (!wait && voice.able) plate(MIC, voice.problem || (voice.silent ? 'NO SOUND FROM MIC' : voice.on ? 'MIC IS ON' : 'MIC IS OFF'), voice.problem || voice.silent ? 26 : 38, voice.silent ? GOLD : voice.on && !voice.problem ? ON : BAD, down('mikrofon'));
       if (room.leads && !room.open) plate(LOCK, room.locked ? 'UNLOCK' : 'LOCK', 38, room.locked ? BAD : ON, down('las'));
-      if (room.open && !wait) plate(PAGE, `${this.first ? 2 : 1} OF ${ROOMY / SEATS}`, 38, ON, down('side'));
+      if (room.open && !wait && this.pages > 1) plate(PAGE, `${this.first / SEATS + 1} OF ${this.pages}`, 38, ON, down('side'));
       plate(LEAVE, wait ? 'STOP' : 'LEAVE', 38, ON, down('ut'));
     }
     map.needsUpdate = true;

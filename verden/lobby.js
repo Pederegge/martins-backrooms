@@ -1,6 +1,7 @@
 // Lobbyen der du våkner, etter tegningen til Martin. Bak speilet er det en hemmelig gang med fire fløyer.
 //
 // Alt måles fra speilet: x er mot høyre når du ser i det, z er utover i lobbyen, og bak speilet er z under null.
+import { SEATS as SEATS_IN, placesIn } from './rom.js';
 import * as THREE from 'three';
 import { paint } from '../monstre/smie.js';
 import { crafted, hammerCraft } from '../monstre/vaapenformer.js';
@@ -543,7 +544,7 @@ export class Lobby {
     const seats = room.inside ? [room.seat, ...room.people.keys()] : [null];
     blank(pen, w, h);
     write(pen, 'PLAYERS', 50, 84, 60, ON, { weight: 700 });
-    write(pen, `${seats.length}/4`, w - 50, 84, 60, DIM, { align: 'right' });
+    write(pen, `${seats.length}/${room.open ? placesIn(room.place) : SEATS_IN}`, w - 50, 84, 60, DIM, { align: 'right' });
     pen.fillStyle = DIM;
     pen.fillRect(50, 140, w - 100, 3);
     for (let i = 0; i < 4; i++) {
@@ -556,7 +557,7 @@ export class Lobby {
       write(pen, !here ? 'EMPTY' : i ? room.nameOf(seats[i]).toUpperCase() : 'YOU', 170, y + 3, 56, here ? ON : DIM, { weight: 700, room: w - 380 });
       if (here) write(pen, 'ALIVE', w - 80, y + 3, 34, ON, { align: 'right' });
     }
-    if (seats.length < 4) write(pen, 'WAITING FOR OTHERS', 50, 890, 34, DIM);
+    if (seats.length < SEATS_IN) write(pen, 'WAITING FOR OTHERS', 50, 890, 34, DIM);
     map.needsUpdate = true;
   }
 

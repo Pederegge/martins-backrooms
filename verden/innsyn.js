@@ -372,7 +372,8 @@ export class InView {
     this.show(things, here.some(Boolean));
   }
 
-  * folk({ quest: { lobby }, mate, camera, monsters }) {
+  * folk({ quest: { lobby }, mate, camera, monsters, together }) {
+    for (const { shown, body } of together?.guests.values() ?? []) if (shown && body) yield [body.root, APE];
     for (const m of [...(lobby?.pals?.mates ?? []), ...(lobby?.pals?.place?.pals ?? [])]) if (m.chimp?.root) yield [m.chimp.root, APE * Math.max(1, m.size ?? 1)];
     for (const d of lobby?.shop?.dolls ?? []) if (d.ape?.root) yield [d.ape.root, APE, true];
     if (lobby?.max?.max?.root) yield [lobby.max.max.root, 1];

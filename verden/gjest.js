@@ -9,6 +9,7 @@ import { showPower } from '../monstre/monsterevner.js';
 import { APES, PALS } from '../monstre/valgt.js';
 import { loadApes } from './ape.js';
 import { FIGURES } from './figurer.js';
+import { lighten } from './flertall.js';
 import { Sign, clap, known } from './gester.js';
 import { HandTrail } from './haandspor.js';
 import { Handful, unpack } from './ihaanden.js';
@@ -52,7 +53,7 @@ export function lookOf(me) {
 
 export class Guest {
   constructor(seat, name = NAMES[seat].name) {
-    Object.assign(this, { seat, name, speaks: 0, snaps: [], off: null, body: null, map: null, shown: false, snug: new Snug(), look: null, role: null, hands: {}, firm: { L: 1, R: 1 }, holds: 3, facing: new THREE.Quaternion(), head: new THREE.Vector3(), forward: new THREE.Vector3(0, 0, -1), upward: new THREE.Vector3(0, 1, 0) });
+    Object.assign(this, { seat, name, speaks: 0, snaps: [], off: null, seen: true, turn: true, named: true, inked: true, less: 0, had: 0, body: null, map: null, shown: false, snug: new Snug(), look: null, role: null, hands: {}, firm: { L: 1, R: 1 }, holds: 3, facing: new THREE.Quaternion(), head: new THREE.Vector3(), forward: new THREE.Vector3(0, 0, -1), upward: new THREE.Vector3(0, 1, 0) });
     this.plate = nameTag(this.name, NAMES[seat].colour);
   }
 
@@ -124,9 +125,23 @@ export class Guest {
     this.away = now - (this.heard ?? now) > AWAY;
     if (this.body) this.body.root.visible = this.shown && !inside && !this.beast;
     if (this.beast && !(this.shown && !inside)) { this.beast.root.visible = this.beast.on = false; this.beast.rev(game.sound, { at: this.head }); }
-    this.plate.visible = this.shown && !inside;
+    this.plate.visible = this.shown && !inside && this.named;
     if (!this.shown) { this.sign = null; this.trail?.update(delta, null); this.handful?.update(false); return; }
     this.follow(now);
+    // Er det mange her, regnes ikke alle ut i hvert bilde, se flertall.js. Imens følger kroppen med dit hodet går.
+    this.owed = Math.min(0.1, (this.owed ?? 0) + delta);
+    if (!inside && (!this.seen || !this.turn) && !this.beast) {
+      this.body.root.visible = this.seen;
+      this.plate.visible = this.seen && this.named && !this.nookAt(game, this.head.x, this.head.z);
+      this.handful.update(this.seen && !this.near && this.less < 2);
+      if (this.seen && this.stood) { this.body.root.position.add(a.copy(this.head).sub(this.stood)); this.plate.position.add(a); }
+      this.stood?.copy(this.head);
+      return;
+    }
+    delta = this.owed;
+    this.owed = 0;
+    this.stood = (this.stood ?? new THREE.Vector3()).copy(this.head);
+    if (this.less !== this.had) { this.had = this.less; lighten(this.body, this.less); }
     if (this.sign) this.signal(delta, game);
     if (this.grasp && !this.hands.R) this.hands.R = this.grasp; // en leke i lobbyen, se lekenett.js
     this.grasp = null;
@@ -144,7 +159,7 @@ export class Guest {
     }
     if (this.blades) this.blades.rotation.y += delta * 9;
     live(this.body, delta);
-    const lined = this.head.distanceTo(game.head) < LINED[this.lined ? 1 : 0]; // på lang avstand ser du ikke streken, og den er halve tyngden
+    const lined = this.inked && this.less < 2 && this.head.distanceTo(game.head) < LINED[this.lined ? 1 : 0]; // på lang avstand ser du ikke streken, og den er halve tyngden
     if (lined !== this.lined) { this.lined = lined; this.pens ??= { chimp: this.body }; outlined(this.pens, lined); }
     // Munnen og skiltet viser hvem som snakker.
     this.body.figure.uniforms.uMood.value.w = this.speaks;
@@ -161,7 +176,7 @@ export class Guest {
     if (this.beast) this.plate.position.y = Math.max(this.plate.position.y, this.beast.root.position.y + this.beast.tall + 0.2);
     if (this.nookAt(game, this.head.x, this.head.z)) this.plate.visible = false; // navnet skal ikke røpe den som gjemmer seg
     this.plate.material.opacity = this.away ? 0.35 : 1;
-    this.handful.update(!inside && !this.near && !this.nookAt(game, this.head.x, this.head.z));
+    this.handful.update(!inside && !this.near && this.less < 2 && !this.nookAt(game, this.head.x, this.head.z));
     // Sporet etter hendene, fra butikken. Det skal ikke røpe den som gjemmer seg.
     this.trail?.update(delta, this.wears.trail, this.body.figure.bones, inside || !this.body.root.visible || this.near || Boolean(this.nookAt(game, this.head.x, this.head.z)));
   }
@@ -260,7 +275,8 @@ export class Guest {
   }
 
   undress() {
-    this.pens = null;
+    this.pens = this.stood = null;
+    this.had = 0;
     this.lined = true;
     hatOff(this);
     if (this.body) takeOff(this.body);
