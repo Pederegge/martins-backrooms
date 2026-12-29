@@ -2,7 +2,8 @@
 // Alt er ment til å leke at man bor der. Ting ligger framme, og man tar dem med hånden, bruker dem og gir dem til hverandre. Det vennene holder, ser du også.
 // Alt som står der, tegnes i tre hauger, og hviler når du er langt unna. Den er ikke der på turen i starten av historien, for da bygger vennene her.
 import * as THREE from 'three';
-import { Pile } from './ruinlys.js';
+import { CLAY, CLOTH, FRUIT, METAL, PLAIN, Pile, ROCK, STRAW, round } from './ruinlys.js';
+import { block } from './stoffer.js';
 import { Lamps, both, curve, line } from './lyktebyen.js';
 import { Throng, loadThrong } from './mylder.js';
 import { Antics, ring } from './skogfolk.js';
@@ -73,22 +74,24 @@ const LIES = [
   (() => { const [x, z] = spot(CLINIC, -1.2, CLINIC.r - 0.45); return { form: BANDAGE, ...at(x, z, 0.66) }; })(), { form: CROWN, ...at(THRONE.x + 0.95, THRONE.z + 0.1, 0.72) },
 ];
 
-const flame = (p, [x, y, z], k = 1) => { for (const [r, h, tint] of [[0.075, 0.2, [7, 2.2, 0.3]], [0.05, 0.27, [9, 5, 0.9]]]) p.add(new THREE.ConeGeometry(r * k, h * k, 7), new THREE.Matrix4().makeRotationX(-PI / 2).setPosition(x, y, z - h * k * 0.4), tint, 0.3); };
+const flame = (p, [x, y, z], k = 1) => { for (const [r, h, tint] of [[0.075, 0.2, [7, 2.2, 0.3]], [0.05, 0.27, [9, 5, 0.9]]]) p.add(new THREE.ConeGeometry(r * k, h * k, 10), new THREE.Matrix4().makeRotationX(-PI / 2).setPosition(x, y, z - h * k * 0.4), tint, 0.3); };
 function shape(form) {
-  const p = new Pile();
+  const all = new Pile();
+  const p = all.as({ [BANANA]: FRUIT, [MELON]: FRUIT, [FISH]: FRUIT, [BANDAGE]: CLOTH, [SHELL]: CLAY, [CROWN]: METAL }[form] ?? PLAIN);
+  const straw = all.as(STRAW);
   const ball = (r, [x, y, z], tint, [sx, sy, sz] = [1, 1, 1], d = 1) => p.add(new THREE.IcosahedronGeometry(r, d), new THREE.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z), tint, 0.3);
-  if (form === BANANA) { const c = curve([[-0.1, 0.05, 0], [-0.04, 0, 0], [0.04, 0, 0], [0.1, 0.05, 0]], 7); for (let i = 1; i < c.length; i++) { const k = 1 - Math.abs(i - 4) / 5; p.rod(c[i - 1], c[i], 0.012 + 0.016 * k, GOLD, 7); } p.rod(c.at(-1), [0.125, 0.085, 0], 0.009, DARK, 5); }
-  if (form === MELON) { for (const [r, tint, w] of [[0.13, [0.35, 1.3, 0.35], 0.05], [0.118, CREAM, 0.053], [0.108, [3.2, 0.6, 0.55], 0.056]]) p.add(new THREE.CylinderGeometry(r, r, w, 12, 1, false, 0, PI), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(PI / 2, 0, PI / 2, 'ZXY')), tint, 0.3); }
+  if (form === BANANA) { const c = curve([[-0.1, 0.05, 0], [-0.04, 0, 0], [0.04, 0, 0], [0.1, 0.05, 0]], 7); for (let i = 1; i < c.length; i++) { const k = 1 - Math.abs(i - 4) / 5; p.tube(c[i - 1], c[i], 0.012 + 0.016 * k, GOLD, 9, 0.012 + 0.016 * Math.max(0, 1 - Math.abs(i - 3) / 5)); } p.tube(c.at(-1), [0.125, 0.085, 0], 0.009, DARK, 7); }
+  if (form === MELON) { for (const [r, tint, w] of [[0.13, [0.35, 1.3, 0.35], 0.05], [0.118, CREAM, 0.053], [0.108, [3.2, 0.6, 0.55], 0.056]]) p.add(new THREE.CylinderGeometry(r, r, w, 22, 1, false, 0, PI), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(PI / 2, 0, PI / 2, 'ZXY')), tint, 0.3); }
   if (form === FISH) { ball(0.1, [0, 0, 0], [0.7, 1.7, 2.6], [0.42, 0.8, 1.5], 2); p.add(new THREE.ConeGeometry(0.085, 0.12, 4), new THREE.Matrix4().makeRotationX(PI / 2).multiply(new THREE.Matrix4().makeScale(0.25, 1, 1)).setPosition(0, 0, 0.18), [2.8, 1.5, 0.4], 0.3); for (const s of [-1, 1]) ball(0.016, [0.036 * s, 0.022, -0.1], CREAM); }
   if (form === LADLE) { p.rod([0, 0, 0.12], [0, 0, -0.44], 0.014, PALE, 6); p.add(new THREE.SphereGeometry(0.075, 12, 7, 0, 6.2832, 1.4, 1.75), new THREE.Matrix4().makeTranslation(0, 0.03, -0.5), WOOD, 0.3); }
   if (form === TORCH) { p.rod([0, 0, 0.16], [0, 0, -0.4], 0.02, WOOD, 7); p.rod([0, 0, -0.33], [0, 0, -0.46], 0.042, DARK, 8); flame(p, [0, 0, -0.46]); }
   if (form === ROD) { const c = curve([[0, 0, 0.2], [0, 0.02, -0.5], [0, 0.1, -1], [0, 0.12, -1.35]], 7); for (let i = 1; i < c.length; i++) p.rod(c[i - 1], c[i], 0.016 - 0.0017 * i, PALE, 5); p.rod([0, 0.12, -1.35], [0, -0.42, -1.37], 0.003, CREAM, 3); ball(0.03, [0, -0.42, -1.37], RED); }
   if (form === FLUTE) { p.rod([0, 0, 0.13], [0, 0, -0.2], 0.017, PALE, 8); for (const k of [0.1, -0.16]) p.rod([0, 0, k], [0, 0, k - 0.02], 0.021, RED, 8); for (let i = 0; i < 4; i++) ball(0.005, [0, 0.016, 0.02 - i * 0.035], DARK); }
-  if (form === BROOM) { p.rod([0, 0, 0.35], [0, 0, -0.7], 0.016, PALE, 6); for (let i = 0; i < 9; i++) p.rod([0, 0, -0.66], [0.09 * cos(i * 2.4), 0.045 * sin(i * 2.4), -0.95], 0.013, THATCH.map((c) => c * 1.6), 4); p.rod([0, 0, -0.68], [0, 0, -0.73], 0.035, RED, 8); }
+  if (form === BROOM) { p.tube([0, 0, 0.35], [0, 0, -0.7], 0.016, PALE, 9); for (let i = 0; i < 14; i++) straw.rod([0, 0, -0.66], [0.09 * cos(i * 2.4), 0.045 * sin(i * 2.4), -0.95], 0.013, THATCH.map((c) => c * 1.6), 4); p.rod([0, 0, -0.68], [0, 0, -0.73], 0.035, RED, 8); }
   if (form === BANDAGE) { p.rod([-0.045, 0, 0], [0.045, 0, 0], 0.045, CREAM, 14); p.rod([-0.047, 0, 0], [0.047, 0, 0], 0.016, [1.6, 1.3, 1], 10); p.quad([-0.04, 0.045, 0], [0.04, 0.045, 0], [0.04, 0.02, -0.11], [-0.04, 0.02, -0.11], CREAM); p.box([0, 0.047, 0.004], [0.05, 0.004, 0.016], { tint: RED }); p.box([0, 0.047, 0.004], [0.016, 0.004, 0.05], { tint: RED }); }
-  if (form === SHELL) for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2; p.add(new THREE.ConeGeometry(0.021, 0.11, 6), new THREE.Matrix4().makeRotationZ(PI - a).setPosition(0.055 * sin(a), 0.05 * cos(a), 0), i % 2 ? CREAM : PINK, 0.3); }
-  if (form === CROWN) { p.tube([0, 0, 0], [0, 0.05, 0], 0.115, GOLD, 14, 0.12); for (let i = 0; i < 7; i++) { const a = (i / 7) * 2 * PI; p.add(new THREE.ConeGeometry(0.034, 0.09, 5), new THREE.Matrix4().makeTranslation(0.112 * cos(a), 0.09, 0.112 * sin(a)), GOLD, 0.3); ball(0.015, [0.125 * cos(a), 0.03, 0.125 * sin(a)], i % 2 ? RED : TEAL); } }
-  return p;
+  if (form === SHELL) for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2; p.add(new THREE.ConeGeometry(0.021, 0.11, 10), new THREE.Matrix4().makeRotationZ(PI - a).setPosition(0.055 * sin(a), 0.05 * cos(a), 0), i % 2 ? CREAM : PINK, 0.3); }
+  if (form === CROWN) { p.tube([0, 0, 0], [0, 0.05, 0], 0.115, GOLD, 20, 0.12, true); for (const up of [0.004, 0.05]) p.add(new THREE.TorusGeometry(0.118, 0.007, 4, 20).rotateX(PI / 2), new THREE.Matrix4().makeTranslation(0, up, 0), GOLD, 0.3); for (let i = 0; i < 7; i++) { const a = (i / 7) * 2 * PI; p.add(new THREE.ConeGeometry(0.034, 0.09, 8, 1, true).scale(1, 1, 0.45).rotateY(PI / 2 - a), new THREE.Matrix4().makeTranslation(0.112 * cos(a), 0.09, 0.112 * sin(a)), GOLD, 0.3); ball(0.011, [0.112 * cos(a), 0.14, 0.112 * sin(a)], GOLD, [1, 1, 1], 0); all.as(CLAY).add(new THREE.IcosahedronGeometry(0.015, 0), new THREE.Matrix4().makeTranslation(0.125 * cos(a), 0.028, 0.125 * sin(a)), i % 2 ? RED : TEAL, 0.3); } }
+  return all;
 }
 
 // Bålene lyser og spraker sammen med de andre i jungelen, se relamp() i villnatt.js.
@@ -102,17 +105,47 @@ export const FIRES = [
 
 const board = (pile, a, b, c, d, tint) => both(pile, a, b, c, d, tint);
 // En trekant av tøy eller strå, med spissen i c. Spissen er litt bred, ellers får den ingen retning og blir svart.
-const flag = (pile, a, b, c, tint) => { const e = [0, 1, 2].map((i) => (b[i] - a[i]) * 0.04); board(pile, a, b, [c[0] + e[0], c[1] + e[1], c[2] + e[2]], [c[0] - e[0], c[1] - e[1], c[2] - e[2]], tint); };
+const flag = (pile, a, b, c, tint) => { const e = [0, 1, 2].map((i) => (b[i] - a[i]) * 0.04); pile.quad(a, b, [c[0] + e[0], c[1] + e[1], c[2] + e[2]], [c[0] - e[0], c[1] - e[1], c[2] - e[2]], tint); };
 
 // En rund hytte med stråtak, malt kant og døråpning. walls er det man ikke går gjennom.
+// Et stråtak: ringer med strå utenpå hverandre, fra raftet og opp. outline er hvor langt ute og hvor høyt taket er, nederst først.
+function thatch(straw, p, outline, rows, seed) {
+  const at = (t) => { const k = Math.min(outline.length - 1.001, t * (outline.length - 1)); const [a, b] = [outline[Math.floor(k)], outline[Math.floor(k) + 1]]; const f = k % 1; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+  const N = 22;
+  const lean = (k, i) => 0.09 * (roll(seed + k * 31 + (i % N) * 1.7) - 0.5); // ujevn kant
+  for (let k = 0; k < rows; k++) {
+    const [[r0, y0_], [r1, y1]] = [at(Math.max(0, k / rows - 0.02)), at((k + 1) / rows)];
+    const slope = hypot(r1 - r0, y1 - y0_) / 4;
+    const lift = k ? 0.07 : 0; // hver ring ligger oppå den under
+    for (let i = 0; i < N; i++) {
+      const [a, b] = [(i / N) * 2 * PI, ((i + 1) / N) * 2 * PI];
+      const [da, db] = [lean(k, i), lean(k, i + 1)];
+      const c = [1.62, 1.2, 0.52].map((e) => e * (1.5 + 0.5 * roll(seed + i * 3 + k * 7)) * (0.92 + 0.05 * k));
+      const [dark, u] = [c.map((e) => e * 0.5), (e) => ((i + e) / N) * 2 * PI * r0 * 0.25 + k * 0.3];
+      const [low0, low1] = [p(r0 + 0.02, b, y0_ + lift + db), p(r0 + 0.02, a, y0_ + lift + da)];
+      straw.quad(low0, low1, p(r1, a, y1 + 0.02), p(r1, b, y1 + 0.02), [c, c, dark, dark], [[u(1), 0], [u(0), 0], [u(0), slope], [u(1), slope]]);
+      if (k) { straw.quad(low1, low0, p(r0 - 0.06, b, y0_ - 0.03), p(r0 - 0.06, a, y0_ - 0.03), dark, [[u(0), 0], [u(1), 0], [u(1), 0.03], [u(0), 0.03]]); continue; }
+      // Stråene som stikker ut under raftet.
+      for (let e = 0; e < 3; e++) {
+        const [s, t] = [a + ((b - a) * e) / 3, a + ((b - a) * (e + 1)) / 3];
+        const long = 0.16 + 0.16 * roll(seed + i * 5 + e * 1.3);
+        const [ha, hb] = [da + ((db - da) * e) / 3, da + ((db - da) * (e + 1)) / 3];
+        const m = (s + t) / 2;
+        straw.quad(p(r0 + 0.05, m - 0.02, y0_ - long), p(r0 + 0.05, m + 0.02, y0_ - long), p(r0 + 0.02, t, y0_ + hb), p(r0 + 0.02, s, y0_ + ha), [dark, dark, c, c], [[u(e / 3 + 0.1), 0], [u(e / 3 + 0.2), 0], [u((e + 1) / 3), 0.06], [u(e / 3), 0.06]]);
+      }
+    }
+  }
+}
+
 function hut(piles, lamps, walls, { x, z, r, door, tint }, seed) {
   const { wood, bark, green } = piles;
+  const [cloth, plain] = [wood.as(CLOTH), wood.as(PLAIN)];
   const low = y0(x, z);
   const sides = 12;
   const step = (2 * PI) / sides;
   const p = (far, a, up) => [x + cos(a) * far, low + up, z + sin(a) * far];
   const tall = 2.15;
-  wood.tube(p(0, 0, -0.05), p(0, 0, 0.05), r - 0.05, PALE.map((c) => c * 0.55), 24);
+  plain.tube(p(0, 0, -0.05), p(0, 0, 0.05), r - 0.05, PALE.map((c) => c * 0.55), 24);
   for (let i = 0; i < sides; i++) {
     const [a, b] = [door + (i - 0.5) * step, door + (i + 0.5) * step];
     bark.rod(p(r, a, -0.1), p(r, a, tall), 0.075, WOOD, 6);
@@ -120,43 +153,43 @@ function hut(piles, lamps, walls, { x, z, r, door, tint }, seed) {
     if (!i) continue; // døra
     const window_ = i === 3 || i === 9;
     // Veggen er stokker som ligger, og en malt stripe nede.
-    for (let k = 0; k < 7; k++) { if (window_ && k > 2 && k < 6) continue; (k % 3 === 2 ? bark : wood).rod(p(r, a, 0.14 + 0.3 * k), p(r, b, 0.14 + 0.3 * k), 0.165, k === 1 || k === 6 ? tint : PALE.map((c) => c * (0.72 + 0.3 * roll(seed + i * 7 + k))), 8); }
+    for (let k = 0; k < 7; k++) { if (window_ && k > 2 && k < 6) continue; (k === 1 || k === 6 ? plain : wood).tube(p(r, a, 0.14 + 0.3 * k), p(r, b, 0.14 + 0.3 * k), 0.165, k === 1 || k === 6 ? tint : PALE.map((c) => c * (0.62 + 0.4 * roll(seed + i * 7 + k))), 9, 0.155, !(i === 1 || i === sides - 1 || (k > 2 && k < 6 && [2, 4, 8, 10].includes(i)))); }
     walls.push({ ax: x + cos(a) * r, az: z + sin(a) * r, bx: x + cos(b) * r, bz: z + sin(b) * r, lo: low - 0.5, hi: low + tall });
     if (window_) { const m = (a + b) / 2; lamps.add(p(r - 0.12, m, 1.72), 0.085); leaf(green, 'vine', p(r + 0.16, m - 0.2, 1.9), [0.02, -1, 0.02], 0.7, VINE, m); }
   }
-  // Taket: to lag med strå, frynset i kanten.
-  for (const [far, up, near, top, dim] of [[r + 0.75, tall - 0.3, 0.9, tall + 1.25, 1], [1.25, tall + 1.0, 0.05, tall + 2, 1.2]]) for (let i = 0; i < 20; i++) {
-    const [a, b] = [(i / 20) * 2 * PI, ((i + 1) / 20) * 2 * PI];
-    const c = THATCH.map((k) => k * dim * (0.78 + 0.42 * roll(seed + i * 3 + far)));
-    board(wood, p(far, b, up), p(far, a, up), p(near, a, top), p(near, b, top), c);
-    flag(wood, p(far, a, up + 0.02), p(far, b, up + 0.02), p(far + 0.04, (a + b) / 2, up - 0.26), c.map((k) => k * 0.9));
-  }
-  wood.add(new THREE.SphereGeometry(0.13, 10, 7), new THREE.Matrix4().makeTranslation(x, low + tall + 2.05, z), tint, 0.3);
+  // Taket: ringer med strå, frynset i kanten, og en bunt som holder dem sammen øverst.
+  thatch(wood.as(STRAW), p, [[r + 0.75, tall - 0.3], [(r + 1.65) / 2, tall + 0.46], [0.95, tall + 1.16], [0.05, tall + 2]], 6, seed);
+  wood.as(CLOTH).tube(p(0, 0, tall + 1.88), p(0, 0, tall + 1.97), 0.13, tint, 12);
+  wood.as(CLAY).add(new THREE.SphereGeometry(0.12, 10, 6), new THREE.Matrix4().makeTranslation(x, low + tall + 2.09, z), tint, 0.3);
   // Et rundt teppe, og en lykt i taket.
-  wood.tube(p(0, 0, 0.05), p(0, 0, 0.07), 0.5, CREAM, 16);
-  for (const [r0, r1, t] of [[0.5, 0.78, tint], [0.78, 1, CREAM]]) for (let i = 0; i < 16; i++) { const [a, b] = [(i / 16) * 2 * PI, ((i + 1) / 16) * 2 * PI]; wood.quad(p(r0, a, 0.07), p(r0, b, 0.07), p(r1, b, 0.07), p(r1, a, 0.07), t, null, 0.004); }
+  cloth.add(new THREE.CircleGeometry(0.5, 16).rotateX(-PI / 2), new THREE.Matrix4().makeTranslation(...p(0, 0, 0.07)), CREAM, 0.25);
+  for (const [r0, r1, t] of [[0.5, 0.78, tint], [0.78, 1, CREAM]]) for (let i = 0; i < 16; i++) { const [a, b] = [(i / 16) * 2 * PI, ((i + 1) / 16) * 2 * PI]; cloth.quad(p(r0, a, 0.07), p(r0, b, 0.07), p(r1, b, 0.07), p(r1, a, 0.07), t); }
   bark.rod(p(0, 0, tall + 0.9), p(0, 0, tall - 0.25), 0.015, WOOD, 4);
   lamps.add(p(0, 0, tall - 0.38), 0.13, 6);
   for (let i = 0; i < 9; i++) { const a = door + 0.7 + i * 0.6; if (Math.abs(((a - door + PI) % (2 * PI)) - PI) < 0.55) continue; bush(green, p(r + 0.55, a, 0.25), 0.75, 5, seed + i * 7, 0.9, VINE); if (i % 3 === 0) for (let k = 0; k < 4; k++) leaf(green, 'flower', p(r + 0.75, a + 0.14 * k, 0), [0.2 * cos(k * 2), 1, 0.2 * sin(k * 2)], 0.75, [1.1, 1.05, 1], k); }
 }
 
 function bed({ wood, bark }, { x, z, turn }, tint) {
+  const [cloth, plain] = [wood.as(CLOTH), wood.as(PLAIN)];
+  const soft = (at_, [w, h, d], e, c) => cloth.add(block(w, h, d, e), m.clone().setPosition(...at_), c, 0.3);
   const m = new THREE.Matrix4().makeRotationY(turn);
   const low = y0(x, z);
   const q = (a, up, b) => { const v = V(a, up, b).applyMatrix4(m); return [x + v.x, low + v.y, z + v.z]; };
   for (const [a, b] of [[-0.6, -0.42], [0.6, -0.42], [-0.6, 0.42], [0.6, 0.42]]) bark.rod(q(a, 0, b), q(a, a > 0 ? 0.72 : 0.45, b), 0.05, WOOD, 6);
-  wood.box(q(0, 0.2, 0), [1.24, 0.12, 0.84], { turn: m, tint: WOOD });
-  wood.box(q(0, 0.29, 0), [1.18, 0.12, 0.78], { turn: m, tint: CREAM });
-  wood.box(q(-0.22, 0.325, 0), [0.76, 0.09, 0.82], { turn: m, tint });
-  wood.box(q(0.12, 0.33, 0), [0.1, 0.095, 0.824], { turn: m, tint: CREAM });
-  wood.add(new THREE.SphereGeometry(0.17, 12, 8), m.clone().multiply(new THREE.Matrix4().makeScale(0.8, 0.45, 1.6)).setPosition(...q(0.42, 0.39, 0)), CREAM, 0.3);
+  plain.box(q(0, 0.2, 0), [1.24, 0.12, 0.84], { turn: m, tint: WOOD });
+  soft(q(0, 0.3, 0), [1.18, 0.14, 0.8], 0.045, CREAM);
+  soft(q(-0.22, 0.32, 0), [0.76, 0.13, 0.86], 0.05, tint);
+  soft(q(0.12, 0.335, 0), [0.13, 0.13, 0.87], 0.05, CREAM);
+  cloth.add(new THREE.SphereGeometry(0.17, 12, 7), m.clone().multiply(new THREE.Matrix4().makeScale(0.8, 0.45, 1.6)).setPosition(...q(0.42, 0.39, 0)), CREAM, 0.3);
 }
 
 // En benk, en krukke, en kurv med frukt.
 export const bench = ({ bark }, [x, z, a]) => { const y = y0(x, z) + 0.2; bark.tube([x - cos(a) * 0.95, y, z + sin(a) * 0.95], [x + cos(a) * 0.95, y, z - sin(a) * 0.95], 0.22, [1, 0.95, 0.85], 12); };
 export function basket({ wood, bark }, x, y, z, tint, seed, r = 0.24) {
-  bark.tube([x, y, z], [x, y + 0.24, z], r * 0.78, [1.5, 1.1, 0.6], 12, r);
-  for (let i = 0; i < 8; i++) { const a = i * 2.4; const e = i < 6 ? r * 0.62 : r * 0.2; wood.add(new THREE.IcosahedronGeometry(0.085 + 0.02 * roll(seed + i), 1), new THREE.Matrix4().makeTranslation(x + cos(a) * e, y + (i < 6 ? 0.26 : 0.37), z + sin(a) * e), tint.map((c) => c * (0.8 + 0.4 * roll(seed + i * 3))), 0.3); }
+  const straw = wood.as(STRAW);
+  straw.tube([x, y, z], [x, y + 0.24, z], r * 0.78, [2.5, 1.7, 0.85], 14, r);
+  straw.tube([x, y + 0.22, z], [x, y + 0.255, z], r + 0.006, [3.2, 2.2, 1.1], 14, r + 0.014, true);
+  for (let i = 0; i < 8; i++) { const a = i * 2.4; const e = i < 6 ? r * 0.62 : r * 0.2; wood.as(FRUIT).add(round(0.085 + 0.02 * roll(seed + i), 8, 4), new THREE.Matrix4().makeTranslation(x + cos(a) * e, y + (i < 6 ? 0.26 : 0.37), z + sin(a) * e), tint.map((c) => c * (0.8 + 0.4 * roll(seed + i * 3)))); }
 }
 
 // Et skilt med planker bak, så det ikke er speilvendt fra den andre siden. both er samme skilt på begge sider.
@@ -176,6 +209,10 @@ function put(group, wood, words, { x, y, z, turn, wide, high, ink, twice = false
 function build(mats, group, walls, trunks, floors) {
   const piles = { wood: new Pile(), bark: new Pile(), green: new Pile() };
   const { wood, bark, green } = piles;
+  const [cloth, straw, metal, clay, fruit, rock, plain] = [CLOTH, STRAW, METAL, CLAY, FRUIT, ROCK, PLAIN].map((kind) => wood.as(kind));
+  // En pute: en eske av stoff med myke kanter. Og en rund en.
+  const pad = ([a, b, c], [w, h, d], tint, turn = 0) => cloth.add(block(w, h, d, Math.min(w, h, d) * 0.42), new THREE.Matrix4().makeRotationX(turn).setPosition(a, b, c), tint, 0.3);
+  const cushion = (a, b, c, r, tint) => cloth.add(new THREE.LatheGeometry([[r * 0.9, 0], [r, 0.022], [r * 0.95, 0.056], [r * 0.6, 0.078], [0.001, 0.068]].map(([e, f]) => new THREE.Vector2(e, f)), 14), new THREE.Matrix4().makeTranslation(a, b, c), tint, 0.3);
   const lamps = new Lamps();
   const post = (x, z, tall, r = 0.07, tint = WOOD) => { const y = y0(x, z); bark.rod([x, y - 0.2, z], [x, y + tall, z], r, tint, 7); trunks.push({ x, z, r, top: y + tall, low: y, post: true }); return [x, y + tall, z]; };
   HUTS.forEach((h, i) => hut(piles, lamps, walls, h, 40 + i * 31));
@@ -186,45 +223,47 @@ function build(mats, group, walls, trunks, floors) {
     const { x, z0, z1, top } = SHOP;
     const y = y0(x, (z0 + z1) / 2);
     const long = z1 - z0;
-    wood.box([x, y + top, (z0 + z1) / 2], [0.7, 0.08, long + 0.2], { tint: PALE });
-    for (let i = 0; i < 14; i++) bark.tube([x - 0.24, y, z0 + ((i + 0.5) * long) / 14], [x - 0.24, y + top - 0.04, z0 + ((i + 0.5) * long) / 14], 0.125, i % 2 ? [1.6, 1.5, 0.6] : [1.3, 1.3, 0.5], 8);
+    plain.add(block(0.7, 0.08, long + 0.2, 0.02), new THREE.Matrix4().makeTranslation(x, y + top, (z0 + z1) / 2), PALE, 0.25);
+    for (let i = 0; i < 14; i++) { const zz = z0 + ((i + 0.5) * long) / 14; const c = i % 2 ? [2.6, 2.35, 0.95] : [2.2, 2.15, 0.8]; straw.tube([x - 0.24, y, zz], [x - 0.24, y + top - 0.04, zz], 0.125, c, 9, 0.125, true); for (const k of [0.17 + 0.05 * (i % 3), 0.42 + 0.04 * (i % 2)]) straw.tube([x - 0.24, y + k, zz], [x - 0.24, y + k + 0.022, zz], 0.134, c.map((e) => e * 0.65), 9, 0.13, true); } // bambus med ledd
     walls.push({ ax: x - 0.3, az: z0, bx: x - 0.3, bz: z1, lo: y - 0.5, hi: y + top }, { ax: x + 0.3, az: z0, bx: x + 0.3, bz: z1, lo: y - 0.5, hi: y + top });
     for (const z of [z0 - 0.05, z1 + 0.05]) { post(x - 0.3, z, 2.45, 0.06); post(x + 1.7, z, 2.15, 0.06); }
     for (let i = 0; i < 12; i++) {
       const [p, q] = [z0 - 0.35 + (i * (long + 0.7)) / 12, z0 - 0.35 + ((i + 1) * (long + 0.7)) / 12];
       const c = i % 2 ? CREAM : RED;
-      board(wood, [x - 0.85, y + 2.3, q], [x + 2, y + 2.1, q], [x + 2, y + 2.1, p], [x - 0.85, y + 2.3, p], c);
-      flag(wood, [x - 0.85, y + 2.3, p], [x - 0.85, y + 2.3, q], [x - 0.88, y + 2.06, (p + q) / 2], c);
+      // Duken henger litt ned mellom stengene.
+      const sag = (t) => [x - 0.85 + 2.85 * t, y + 2.3 - 0.2 * t - 0.34 * t * (1 - t)];
+      for (let k = 0; k < 4; k++) { const [[a, b], [e, f]] = [sag(k / 4), sag((k + 1) / 4)]; cloth.quad([a, b, q], [e, f, q], [e, f, p], [a, b, p], c); }
+      flag(cloth, [x - 0.85, y + 2.3, p], [x - 0.85, y + 2.3, q], [x - 0.88, y + 2.06, (p + q) / 2], c);
     }
-    for (const up of [0.5, 1.05]) wood.box([x + 1.62, y + up, (z0 + z1) / 2], [0.34, 0.05, long], { tint: WOOD });
+    for (const up of [0.5, 1.05]) plain.box([x + 1.62, y + up, (z0 + z1) / 2], [0.34, 0.05, long], { tint: WOOD });
     for (let i = 0; i < 5; i++) basket(piles, x + 1.62, y + 0.53, z0 + 0.4 + i * 0.7, [GOLD, RED, LIME, PINK, [2.6, 1.1, 0.3]][i], i * 9, 0.19);
-    for (let i = 0; i < 6; i++) { const z = z0 + 0.3 + i * 0.58; wood.tube([x + 1.62, y + 1.08, z], [x + 1.62, y + 1.26, z], 0.09, [TEAL, CREAM, PINK, LIME, BLUE, GOLD][i], 10, 0.07); wood.tube([x + 1.62, y + 1.26, z], [x + 1.62, y + 1.31, z], 0.05, WOOD, 8); }
+    for (let i = 0; i < 6; i++) { const z = z0 + 0.3 + i * 0.58; clay.tube([x + 1.62, y + 1.08, z], [x + 1.62, y + 1.26, z], 0.09, [TEAL, CREAM, PINK, LIME, BLUE, GOLD][i], 10, 0.07); plain.tube([x + 1.62, y + 1.26, z], [x + 1.62, y + 1.31, z], 0.05, WOOD, 8); }
     basket(piles, x - 0.75, y, z0 + 0.2, [0.45, 1.5, 0.45], 3, 0.3); basket(piles, x - 0.75, y, z0 + 0.95, GOLD, 8, 0.3);
-    wood.tube([BELL.x, BELL.y - 0.02, BELL.z], [BELL.x, BELL.y, BELL.z], 0.075, [0.8, 0.5, 0.3], 14);
-    wood.add(new THREE.SphereGeometry(0.06, 14, 8, 0, 6.2832, 0, 1.5708), new THREE.Matrix4().makeTranslation(BELL.x, BELL.y, BELL.z), [3.4, 2.2, 0.6], 0.3);
+    plain.tube([BELL.x, BELL.y - 0.02, BELL.z], [BELL.x, BELL.y, BELL.z], 0.075, [0.8, 0.5, 0.3], 14);
+    metal.add(new THREE.SphereGeometry(0.06, 14, 8, 0, 6.2832, 0, 1.5708), new THREE.Matrix4().makeTranslation(BELL.x, BELL.y, BELL.z), [3.4, 2.2, 0.6], 0.3);
     // Fatet der man legger det man betaler med.
-    wood.tube([x, y + top + 0.04, z0 + 2.5], [x, y + top + 0.07, z0 + 2.5], 0.16, TEAL, 16, 0.2);
+    clay.tube([x, y + top + 0.04, z0 + 2.5], [x, y + top + 0.07, z0 + 2.5], 0.16, TEAL, 16, 0.2);
     lamps.add([x + 0.4, y + 1.95, (z0 + z1) / 2], 0.12, 6);
     put(group, wood, 'FRUIT SHOP', { x: x - 0.95, y: y + 2.62, z: (z0 + z1) / 2, turn: -PI / 2, wide: 2.1, high: 0.5, ink: '#ffe08a' });
   }
 
   // Kjøkkenet: bål med stokker rundt, en stor gryte på tre bein, og en stubbe med drikke.
   {
-    for (const [f, n, r] of [[HEARTH, 11, 0.62], [POT, 8, 0.42]]) {
+    for (const [f, n, r] of [[HEARTH, 10, 0.62], [POT, 7, 0.42]]) {
       const y = y0(f.x, f.z);
-      for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI; bark.add(new THREE.DodecahedronGeometry(0.15, 0), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(i, i * 2, i)).setPosition(f.x + cos(a) * r, y + 0.06, f.z + sin(a) * r), [0.75, 0.74, 0.76], 0.3); }
+      for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI; rock.add(new THREE.IcosahedronGeometry(0.16, 1), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(i, i * 2, i)).setPosition(f.x + cos(a) * r, y + 0.06, f.z + sin(a) * r), [1.3, 1.28, 1.3], 0.3); }
       for (let i = 0; i < 5; i++) { const a = i * 1.26; bark.rod([f.x + cos(a) * r * 0.7, y + 0.03, f.z + sin(a) * r * 0.7], [f.x - cos(a) * 0.06, y + 0.3, f.z - sin(a) * 0.06], 0.05, [0.5, 0.4, 0.3], 6); }
     }
     const y = y0(POT.x, POT.z);
     const top = [POT.x, y + 1.75, POT.z];
     for (let i = 0; i < 3; i++) { const a = i * 2.09 + 0.5; bark.rod([POT.x + cos(a) * 0.75, y - 0.05, POT.z + sin(a) * 0.75], [POT.x - cos(a) * 0.06, y + 1.85, POT.z - sin(a) * 0.06], 0.04, WOOD, 6); }
     bark.rod(top, [POT.x, y + 0.95, POT.z], 0.012, DARK, 4);
-    wood.add(new THREE.SphereGeometry(POT.r, 18, 9, 0, 6.2832, 1.25, 1.9), new THREE.Matrix4().makeTranslation(POT.x, y + 0.62, POT.z), [0.32, 0.3, 0.34], 0.3);
-    wood.tube([POT.x, y + 0.7, POT.z], [POT.x, y + 0.75, POT.z], POT.r * 0.98, [0.42, 0.4, 0.45], 18, POT.r);
-    wood.tube([POT.x, y + 0.72, POT.z], [POT.x, y + 0.735, POT.z], POT.r * 0.9, [2.6, 1.0, 0.25], 18);
-    for (let i = 0; i < 5; i++) wood.add(new THREE.IcosahedronGeometry(0.05, 1), new THREE.Matrix4().makeTranslation(POT.x + 0.2 * cos(i * 2.2), y + 0.735, POT.z + 0.2 * sin(i * 2.2)), [LIME, RED, GOLD, CREAM, LIME][i], 0.3);
+    metal.add(new THREE.SphereGeometry(POT.r, 18, 9, 0, 6.2832, 1.25, 1.9), new THREE.Matrix4().makeTranslation(POT.x, y + 0.62, POT.z), [0.32, 0.3, 0.34], 0.3);
+    metal.tube([POT.x, y + 0.7, POT.z], [POT.x, y + 0.75, POT.z], POT.r * 0.98, [0.42, 0.4, 0.45], 18, POT.r);
+    fruit.tube([POT.x, y + 0.72, POT.z], [POT.x, y + 0.735, POT.z], POT.r * 0.9, [2.6, 1.0, 0.25], 18);
+    for (let i = 0; i < 5; i++) fruit.add(round(0.05, 6, 4), new THREE.Matrix4().makeTranslation(POT.x + 0.2 * cos(i * 2.2), y + 0.735, POT.z + 0.2 * sin(i * 2.2)), [LIME, RED, GOLD, CREAM, LIME][i]);
     trunks.push({ x: POT.x, z: POT.z, r: 0.5, top: y + 0.8, low: y, post: true });
-    wood.box([POT.x - 0.75, y + 0.52, POT.z + 0.1], [0.42, 0.06, 0.5], { tint: PALE }); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bark.rod([POT.x - 0.75 + a * 0.16, y, POT.z + 0.1 + b * 0.2], [POT.x - 0.75 + a * 0.16, y + 0.5, POT.z + 0.1 + b * 0.2], 0.03, WOOD, 5);
+    plain.box([POT.x - 0.75, y + 0.52, POT.z + 0.1], [0.42, 0.06, 0.5], { tint: PALE }); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bark.rod([POT.x - 0.75 + a * 0.16, y, POT.z + 0.1 + b * 0.2], [POT.x - 0.75 + a * 0.16, y + 0.5, POT.z + 0.1 + b * 0.2], 0.03, WOOD, 5);
     LOGS.forEach((l) => bench(piles, l));
     JARS.forEach((j) => jar(wood, bark, j));
     const b = y0(BAR.x, BAR.z);
@@ -245,11 +284,21 @@ function build(mats, group, walls, trunks, floors) {
     floors.push({ x0, x1, z0, z1, h0: y + high, h1: y + high, along: 'x', solid: false, kind: 'dekk', thick: 0.5 });
     const tops = [[x0 + 0.1, z0 + 0.1], [x0 + 0.1, z1 - 0.1], [x1 - 0.1, z1 - 0.1], [x1 - 0.1, z0 + 0.1]].map(([a, b], i) => post(a, b, i < 2 ? 3.3 : 2.9, 0.08));
     for (let i = 0; i < 4; i++) { const [a, b] = [tops[i], tops[(i + 1) % 4]]; bark.rod(a, b, 0.05, WOOD, 6); lamps.string(a, b, 7, 0.22); }
-    for (let i = 0; i < 12; i++) { const [p, q] = [z0 + 0.15 + (i * (z1 - z0 - 0.3)) / 12, z0 + 0.15 + ((i + 1) * (z1 - z0 - 0.3)) / 12]; board(wood, [x0 + 0.1 + 0.07 * (i % 2), y + 3.2, p], [x0 + 0.1 + 0.07 * ((i + 1) % 2), y + 3.2, q], [x0 + 0.16 + 0.1 * ((i + 1) % 2), y + high, q], [x0 + 0.16 + 0.1 * (i % 2), y + high, p], i % 2 ? [2.4, 0.5, 0.45] : [2.9, 1.5, 0.35]); }
+    // Bakteppet er ett stykke tøy i bølger, med en bred gullstripe for hver tredje fold.
+    {
+      const folds = 60;
+      const wide = z1 - z0 - 0.3;
+      const g = new THREE.PlaneGeometry(wide, 3.2 - high, folds, 1).rotateY(PI / 2);
+      const e = g.attributes.position;
+      const tints = [];
+      for (let i = 0; i < e.count; i++) { const [up, along] = [e.getY(i), e.getZ(i)]; const a = along * 9.5; const wave = sin(a) + 0.3 * sin(a * 2.1 + 1); e.setX(i, (up > 0 ? 0.035 : 0.075) * wave); tints.push(...(((along / wide + 0.5) * 12) % 2 < 1 ? [2.9, 0.62, 0.45] : [2.9, 1.75, 0.45]).map((c) => c * (0.78 + 0.2 * wave))); }
+      g.computeVertexNormals();
+      cloth.add(g, new THREE.Matrix4().makeTranslation(x0 + 0.17, y + (3.2 + high) / 2, (z0 + z1) / 2), tints, 0.25);
+    }
     walls.push({ ax: x0 + 0.15, az: z0, bx: x0 + 0.15, bz: z1, lo: y, hi: y + 3.2 });
     DRUMS.forEach((d) => drum(wood, bark, d));
-    bark.rod([22.2, y + high, 72.6], [22.2, y + high + 0.68, 72.6], 0.025, WOOD, 6); wood.tube([22.2, y + high + 0.66, 72.6], [22.2, y + high + 0.69, 72.6], 0.1, RED, 10);
-    for (const z of [67.6, 74.2]) { bark.rod([25.2, y - 0.1, z], [25.2, y + 0.9, z], 0.05, WOOD, 6); wood.tube([25.2, y + 0.82, z], [25.2, y + 0.92, z], 0.07, DARK, 8, 0.1); }
+    bark.rod([22.2, y + high, 72.6], [22.2, y + high + 0.68, 72.6], 0.025, WOOD, 6); cloth.tube([22.2, y + high + 0.66, 72.6], [22.2, y + high + 0.69, 72.6], 0.1, RED, 10);
+    for (const z of [67.6, 74.2]) { bark.rod([25.2, y - 0.1, z], [25.2, y + 0.9, z], 0.05, WOOD, 6); metal.tube([25.2, y + 0.82, z], [25.2, y + 0.92, z], 0.07, DARK, 8, 0.1); }
     put(group, wood, 'STAGE', { x: x1 + 0.04, y: y + 3.05, z: (z0 + z1) / 2, turn: PI / 2, wide: 1.7, high: 0.5, ink: '#ffb0d0' });
   }
 
@@ -257,9 +306,9 @@ function build(mats, group, walls, trunks, floors) {
   {
     const { x, z, r, up } = POND;
     const y = y0(x, z);
-    for (let i = 0; i < 20; i++) { const a = (i / 20) * 2 * PI; bark.add(new THREE.DodecahedronGeometry(0.34, 0), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(i, i * 2, i)).scale(V(1, 0.8 + 0.3 * roll(i), 1)).setPosition(x + cos(a) * (r + 0.12), y + 0.14, z + sin(a) * (r + 0.12)), [0.72, 0.74, 0.7].map((c) => c * (0.8 + 0.4 * roll(i * 3))), 0.3); trunks.push({ x: x + cos(a) * (r + 0.12), z: z + sin(a) * (r + 0.12), r: 0.3, top: y + 0.4, low: y, post: true }); }
+    for (let i = 0; i < 20; i++) { const a = (i / 20) * 2 * PI; rock.add(new THREE.IcosahedronGeometry(0.36, 1), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(i, i * 2, i)).scale(V(1, 0.8 + 0.3 * roll(i), 1)).setPosition(x + cos(a) * (r + 0.12), y + 0.14, z + sin(a) * (r + 0.12)), [1.45, 1.48, 1.4].map((c) => c * (0.8 + 0.4 * roll(i * 3))), 0.3); trunks.push({ x: x + cos(a) * (r + 0.12), z: z + sin(a) * (r + 0.12), r: 0.3, top: y + 0.4, low: y, post: true }); }
     for (let i = 0; i < 14; i++) { const a = roll(i * 3) * 2 * PI; bent(green, i % 3 ? 'fern' : 'banana', [x + cos(a) * (r + 0.55), y, z + sin(a) * (r + 0.55)], [cos(a) * 0.5, 1.4, sin(a) * 0.5], 0.9 + 0.4 * roll(i), [0.85, 1.02, 0.55], { parts: 2, droop: 1 }); }
-    for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; const f = 0.6 + 0.9 * roll(i * 5); const c = [x + cos(a) * f, y + up + 0.012, z + sin(a) * f]; wood.tube([c[0], c[1] - 0.01, c[2]], c, 0.2, [0.5, 1.5, 0.45], 11); if (i % 2) for (let k = 0; k < 5; k++) wood.add(new THREE.ConeGeometry(0.03, 0.1, 5), new THREE.Matrix4().makeRotationZ(0.6 * cos(k * 1.26)).setPosition(c[0] + 0.04 * cos(k * 1.26), c[1] + 0.04, c[2] + 0.04 * sin(k * 1.26)), PINK, 0.3); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; const f = 0.6 + 0.9 * roll(i * 5); const c = [x + cos(a) * f, y + up + 0.012, z + sin(a) * f]; fruit.tube([c[0], c[1] - 0.01, c[2]], c, 0.2, [0.5, 1.5, 0.45], 14); if (i % 2) for (let k = 0; k < 5; k++) fruit.add(new THREE.ConeGeometry(0.03, 0.1, 5), new THREE.Matrix4().makeRotationZ(0.6 * cos(k * 1.26)).setPosition(c[0] + 0.04 * cos(k * 1.26), c[1] + 0.04, c[2] + 0.04 * sin(k * 1.26)), PINK, 0.3); }
     for (const [a, b] of [[28.9, 81.2], [28.6, 83.9]]) { bark.rod([a, y - 0.1, b], [a, y + 0.72, b], 0.04, WOOD, 6); wood.rod([a - 0.12, y + 0.72, b], [a + 0.12, y + 0.72, b], 0.03, PALE, 5); }
     post(28.2, 80.2, 1.5); put(group, wood, 'FISHING', { x: 28.24, y: y + 1.3, z: 80.08, turn: PI - 0.4, wide: 1.35, high: 0.42, ink: '#9fe8ff' });
   }
@@ -277,21 +326,24 @@ function build(mats, group, walls, trunks, floors) {
     }
     for (let k = 0; k < 10; k++) { const a = k * 0.63; const up = 1.3 + 2.4 * roll(k * 3); bent(green, k % 2 ? 'fern' : 'monstera', [MIDDLE.x + cos(a) * 0.95, y + up, MIDDLE.z + sin(a) * 0.95], [cos(a), 0.7, sin(a)], 0.8, [0.85, 1.05, 0.6], { parts: 2, droop: 1.6 }); }
     const { x, z } = THRONE;
-    wood.box([x, y + 0.24, z], [1.0, 0.48, 0.72], { tint: WOOD }); wood.box([x, y + 0.5, z + 0.02], [0.86, 0.08, 0.66], { tint: [2.6, 0.5, 0.45] });
-    wood.box([x, y + 1.15, z - 0.32], [1.0, 1.5, 0.12], { tint: PALE }); wood.box([x, y + 1.15, z - 0.24], [0.7, 1.05, 0.06], { tint: [2.6, 0.5, 0.45] });
-    for (const s of [-1, 1]) { wood.box([x + s * 0.52, y + 0.72, z], [0.14, 0.1, 0.72], { tint: PALE }); bark.rod([x + s * 0.52, y, z + 0.28], [x + s * 0.52, y + 0.7, z + 0.28], 0.06, WOOD, 6); wood.add(new THREE.SphereGeometry(0.1, 10, 7), new THREE.Matrix4().makeTranslation(x + s * 0.5, y + 1.98, z - 0.32), GOLD, 0.3); }
-    for (let i = 0; i < 5; i++) wood.add(new THREE.ConeGeometry(0.1, i === 2 ? 0.42 : 0.28, 5), new THREE.Matrix4().makeTranslation(x + (i - 2) * 0.2, y + 2 + (i === 2 ? 0.07 : 0), z - 0.32), GOLD, 0.3);
-    for (const [dx, dz] of [[0.95, 0.1]]) { bark.tube([x + dx, y, z + dz], [x + dx, y + 0.64, z + dz], 0.17, WOOD, 10, 0.2); wood.tube([x + dx, y + 0.64, z + dz], [x + dx, y + 0.69, z + dz], 0.21, [2.6, 0.5, 0.45], 14); }
+    plain.add(block(1.0, 0.48, 0.72, 0.03), new THREE.Matrix4().makeTranslation(x, y + 0.24, z), WOOD, 0.25); pad([x, y + 0.51, z + 0.03], [0.88, 0.12, 0.66], [2.6, 0.5, 0.45]);
+    for (const up of [0.05, 0.42]) metal.add(block(1.03, 0.05, 0.75, 0.012), new THREE.Matrix4().makeTranslation(x, y + up, z), GOLD, 0.25);
+    plain.add(block(1.0, 1.5, 0.12, 0.03), new THREE.Matrix4().makeTranslation(x, y + 1.15, z - 0.32), PALE, 0.25); pad([x, y + 1.17, z - 0.24], [0.7, 1.08, 0.13], [2.6, 0.5, 0.45]);
+    for (const s of [-1, 1]) { metal.tube([x + s * 0.385, y + 0.6, z - 0.25], [x + s * 0.385, y + 1.75, z - 0.25], 0.02, GOLD, 8); for (let k = 0; k < 4; k++) metal.add(new THREE.SphereGeometry(0.016, 5, 3), new THREE.Matrix4().makeTranslation(x + (s * (0.06 + 0.24 * (k % 2))), y + 0.86 + 0.2 * k, z - 0.172), GOLD, 0.3); }
+    for (const s of [-1, 1]) { plain.add(block(0.15, 0.1, 0.74, 0.03), new THREE.Matrix4().makeTranslation(x + s * 0.52, y + 0.72, z), PALE, 0.25); metal.add(new THREE.SphereGeometry(0.062, 10, 6), new THREE.Matrix4().makeTranslation(x + s * 0.52, y + 0.76, z + 0.33), GOLD, 0.3); bark.rod([x + s * 0.52, y, z + 0.28], [x + s * 0.52, y + 0.7, z + 0.28], 0.06, WOOD, 6); metal.add(new THREE.SphereGeometry(0.1, 12, 8), new THREE.Matrix4().makeTranslation(x + s * 0.5, y + 1.98, z - 0.32), GOLD, 0.3); }
+    for (let i = 0; i < 5; i++) { const tall = i === 2 ? 0.42 : 0.28; metal.add(new THREE.ConeGeometry(0.1, tall, 12, 1, true).scale(1, 1, 0.55), new THREE.Matrix4().makeTranslation(x + (i - 2) * 0.2, y + 2 + (i === 2 ? 0.07 : 0), z - 0.32), GOLD, 0.3); metal.add(new THREE.SphereGeometry(0.03, 7, 4), new THREE.Matrix4().makeTranslation(x + (i - 2) * 0.2, y + 2 + (i === 2 ? 0.07 : 0) + tall / 2, z - 0.32), GOLD, 0.3); clay.add(new THREE.SphereGeometry(0.026, 7, 4), new THREE.Matrix4().makeTranslation(x + (i - 2) * 0.2, y + 1.93, z - 0.262), [RED, TEAL, BLUE, TEAL, RED][i], 0.3); }
+    metal.add(block(1.04, 0.07, 0.15, 0.015), new THREE.Matrix4().makeTranslation(x, y + 1.875, z - 0.32), GOLD, 0.25);
+    for (const [dx, dz] of [[0.95, 0.1]]) { bark.tube([x + dx, y, z + dz], [x + dx, y + 0.64, z + dz], 0.17, WOOD, 10, 0.2); cushion(x + dx, y + 0.625, z + dz, 0.21, [2.6, 0.5, 0.45]); }
     walls.push({ ax: x - 0.5, az: z - 0.34, bx: x + 0.5, bz: z - 0.34, lo: y, hi: y + 2 });
     // Bordet med skjell å betale med.
-    bark.tube([35.4, y - 0.05, 72.6], [35.4, y + 0.52, 72.6], 0.26, WOOD, 12, 0.3); wood.tube([35.4, y + 0.52, 72.6], [35.4, y + 0.58, 72.6], 0.34, PALE, 14);
-    for (let i = 0; i < 6; i++) { const a = i * 1.05; const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-1.2, a, 0)).setPosition(35.4 + 0.2 * cos(a), y + 0.61, 72.6 + 0.2 * sin(a)); for (let k = 0; k < 5; k++) { const b = (k / 4 - 0.5) * 2; wood.add(new THREE.ConeGeometry(0.02, 0.09, 5), m.clone().multiply(new THREE.Matrix4().makeRotationZ(PI - b).setPosition(0.045 * sin(b), 0.04 * cos(b), 0)), k % 2 ? CREAM : PINK, 0.3); } }
+    bark.tube([35.4, y - 0.05, 72.6], [35.4, y + 0.52, 72.6], 0.26, WOOD, 12, 0.3); plain.tube([35.4, y + 0.52, 72.6], [35.4, y + 0.58, 72.6], 0.34, PALE, 14);
+    for (let i = 0; i < 6; i++) { const a = i * 1.05; const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-1.2, a, 0)).setPosition(35.4 + 0.2 * cos(a), y + 0.61, 72.6 + 0.2 * sin(a)); for (let k = 0; k < 5; k++) { const b = (k / 4 - 0.5) * 2; clay.add(new THREE.ConeGeometry(0.02, 0.09, 6), m.clone().multiply(new THREE.Matrix4().makeRotationZ(PI - b).setPosition(0.045 * sin(b), 0.04 * cos(b), 0)), k % 2 ? CREAM : PINK, 0.3); } }
     trunks.push({ x: 35.4, z: 72.6, r: 0.3, top: y + 0.58, low: y, post: true });
   }
 
   // Legen: en stripete kasse med drikke som gjør deg frisk, og et bord med bandasje.
   {
-    for (const [a, tint] of [[1.23, TEAL], [-1.2, CREAM]]) { const [x, z] = spot(CLINIC, a, CLINIC.r - 0.45); const y = y0(x, z); wood.box([x, y + 0.29, z], [0.5, 0.52, 0.5], { tint: PALE, turn: new THREE.Matrix4().makeRotationY(-(CLINIC.door + a)) }); wood.box([x, y + 0.565, z], [0.56, 0.04, 0.56], { tint, turn: new THREE.Matrix4().makeRotationY(-(CLINIC.door + a)) }); }
+    for (const [a, tint] of [[1.23, TEAL], [-1.2, CREAM]]) { const [x, z] = spot(CLINIC, a, CLINIC.r - 0.45); const y = y0(x, z); plain.box([x, y + 0.29, z], [0.5, 0.52, 0.5], { tint: PALE, turn: new THREE.Matrix4().makeRotationY(-(CLINIC.door + a)) }); cloth.box([x, y + 0.565, z], [0.56, 0.04, 0.56], { tint, turn: new THREE.Matrix4().makeRotationY(-(CLINIC.door + a)) }); }
     for (const [h, words, ink] of [[CLINIC, 'DOCTOR', '#9ff0e8'], [HOME, 'HOME', '#ffd0a0']]) {
       const far = h.r + 0.46;
       put(group, wood, words, { x: h.x + cos(h.door) * far, y: y0(h.x, h.z) + 2.42, z: h.z + sin(h.door) * far, turn: PI / 2 - h.door, wide: 1.35, high: 0.44, ink });
@@ -312,7 +364,7 @@ function build(mats, group, walls, trunks, floors) {
     const w = (t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t - sag * 4 * t * (1 - t), p[2] + (q[2] - p[2]) * t];
     for (let i = 0; i < 9; i++) wood.rod(w(i / 9), w((i + 1) / 9), 0.013, [0.9, 0.75, 0.5], 3);
     if (!flags) { lamps.string(p, q, Math.round(far / 0.8), sag); continue; }
-    for (let i = 1; i < far / 0.42; i++) { const t = (i * 0.42) / far; const [m, l, e] = [w(t), w(t - 0.13 / far), w(t + 0.13 / far)]; const c = [RED, GOLD, TEAL, CREAM, LIME][(i + n) % 5]; flag(wood, l, e, [m[0], m[1] - 0.36, m[2]], c); }
+    for (let i = 1; i < far / 0.42; i++) { const t = (i * 0.42) / far; const [m, l, e] = [w(t), w(t - 0.13 / far), w(t + 0.13 / far)]; const c = [RED, GOLD, TEAL, CREAM, LIME][(i + n) % 5]; flag(cloth, l, e, [m[0], m[1] - 0.36, m[2]], c); }
   }
   for (const [x, z, turn] of [[43.9, 71.2, 0], [43.9, 75, 0]]) { const p = post(x, z, 2.6, 0.1); lamps.add([p[0], p[1] + 0.14, p[2]], 0.15, x > 0 && !turn ? 6 : 0); }
   line(bark, curve([[43.9, y0(43.9, 71.2) + 2.5, 71.2], [43.9, y0(43.9, 73) + 3.3, 73], [43.9, y0(43.9, 75) + 2.5, 75]], 8), 0.08, WOOD, 6);
@@ -324,25 +376,29 @@ function build(mats, group, walls, trunks, floors) {
   const walk = (points) => { const c = curve(points.map(([x, z]) => [x, 0, z]), points.length * 9); let was = null; for (const [x, , z] of c) if (!was || hypot(x - was[0], z - was[1]) > 0.78) { was = [x, z]; slabs.push([x + 0.24 * (roll(x * 3 + z) - 0.5), z + 0.24 * (roll(z * 5 + x) - 0.5)]); } };
   walk([[45, 73], [41, 73.4], [37.4, 73.8], [34.4, 74.8], [32, 75.4], [29.6, 74.6], [27.6, 71.2], [25.6, 71]]);
   walk([[37.4, 73.8], [37.6, 71.4], [37.6, 68.4]]); walk([[34.4, 74.8], [35, 77.4], [36.8, 79.2]]); walk([[29.6, 74.6], [29.4, 77.6], [28, 79.8]]); walk([[28.4, 72.4], [28.8, 69], [30.6, 67.4], [31, 65.4]]); walk([[28.8, 69], [26.6, 67.8], [24.7, 65.2]]);
-  slabs.forEach(([x, z], i) => { const y = y0(x, z); const k = 0.75 + 0.35 * roll(i * 3); wood.tube([x, y - 0.08, z], [x + 0.02, y + 0.035, z], 0.33 + 0.1 * roll(i), [1.75 * k, 1.65 * k, 1.45 * k], 8, 0.3 + 0.09 * roll(i)); });
+  slabs.forEach(([x, z], i) => { const y = y0(x, z); const k = 0.75 + 0.35 * roll(i * 3); rock.tube([x, y - 0.08, z], [x + 0.02, y + 0.035, z], 0.33 + 0.1 * roll(i), [1.75 * k, 1.66 * k, 1.45 * k], 9, 0.3 + 0.09 * roll(i)); });
   // En grønnsakhage med gjerde, klessnor ved huset, og et bord i sola.
   {
     const [x0, x1, z0, z1] = [40.2, 43.2, 61.4, 64.4];
     const y = y0(41.7, 62.9);
     const rail = (a, b, gate) => { const n = 5; for (let i = 0; i <= n; i++) { const t = i / n; bark.rod([a[0] + (b[0] - a[0]) * t, y - 0.1, a[1] + (b[1] - a[1]) * t], [a[0] + (b[0] - a[0]) * t, y + 0.55, a[1] + (b[1] - a[1]) * t], 0.045, PALE, 5); } if (!gate) for (const up of [0.2, 0.42]) bark.rod([a[0], y + up, a[1]], [b[0], y + up, b[1]], 0.03, WOOD, 5); };
     rail([x0, z0], [x1, z0]); rail([x1, z0], [x1, z1]); rail([x0, z0], [x0, z1]); rail([x0, z1], [x0 + 1, z1]); rail([x1, z1], [x1 - 1, z1]);
-    for (let j = 0; j < 3; j++) { const x = x0 + 0.55 + j * 0.95; wood.box([x, y + 0.03, (z0 + z1) / 2], [0.55, 0.14, 2.5], { tint: [0.55, 0.36, 0.24] }); for (let i = 0; i < 6; i++) { const z = z0 + 0.45 + i * 0.42; if (j === 1) { wood.add(new THREE.IcosahedronGeometry(0.13, 1), new THREE.Matrix4().makeTranslation(x, y + 0.2, z), [2.9, 1.15, 0.25], 0.3); leaf(green, 'fern', [x, y + 0.26, z], [0.5, 1, 0.2], 0.3, [0.8, 1.1, 0.5], i); } else for (let k = 0; k < 5; k++) { const a = k * 1.26 + i; bent(green, j ? 'fern' : 'monstera', [x, y + 0.1, z], [cos(a), 1.1, sin(a)], j ? 0.42 : 0.32, [0.9, 1.15, 0.55], { parts: 2, droop: 1.3 }); } } }
+    for (let j = 0; j < 3; j++) { const x = x0 + 0.55 + j * 0.95; rock.box([x, y + 0.03, (z0 + z1) / 2], [0.55, 0.14, 2.5], { tint: [0.55, 0.36, 0.24] }); for (let i = 0; i < 6; i++) { const z = z0 + 0.45 + i * 0.42; if (j === 1) { fruit.add(round(0.13, 10, 5), new THREE.Matrix4().makeTranslation(x, y + 0.2, z), [2.9, 1.15, 0.25]); leaf(green, 'fern', [x, y + 0.26, z], [0.5, 1, 0.2], 0.3, [0.8, 1.1, 0.5], i); } else for (let k = 0; k < 5; k++) { const a = k * 1.26 + i; bent(green, j ? 'fern' : 'monstera', [x, y + 0.1, z], [cos(a), 1.1, sin(a)], j ? 0.42 : 0.32, [0.9, 1.15, 0.55], { parts: 2, droop: 1.3 }); } } }
     const [a, b] = [post(34.6, 60.6, 1.75, 0.05), post(37.8, 60.4, 1.75, 0.05)];
     const w = (t) => [a[0] + (b[0] - a[0]) * t, a[1] - 0.08 - 0.5 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
-    for (let i = 0; i < 8; i++) wood.rod(w(i / 8), w((i + 1) / 8), 0.01, CREAM, 3);
-    for (const [i, t] of [0.14, 0.34, 0.54, 0.76].entries()) { const [p, q] = [w(t), w(t + 0.15)]; const down = 0.5 + 0.2 * (i % 2); board(wood, p, q, [q[0], q[1] - down, q[2] + 0.06], [p[0], p[1] - down, p[2] + 0.06], [RED, CREAM, TEAL, GOLD][i]); }
+    for (let i = 0; i < 8; i++) cloth.rod(w(i / 8), w((i + 1) / 8), 0.01, CREAM, 3);
+    for (const [i, t] of [0.14, 0.34, 0.54, 0.76].entries()) { const [p, q] = [w(t), w(t + 0.15)]; const down = 0.5 + 0.2 * (i % 2); 
+      // Tøyet henger i to klyper og bølger litt nederst.
+      const n = 6; const on = (e, f) => [p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e - 0.05 * f * sin(e * PI) - down * f, p[2] + (q[2] - p[2]) * e + 0.05 * f * sin(e * 9 + i * 2)];
+      for (let k = 0; k < n; k++) cloth.quad(on(k / n, 0), on((k + 1) / n, 0), on((k + 1) / n, 1), on(k / n, 1), [RED, CREAM, TEAL, GOLD][i]);
+    }
     const [tx, tz] = [35.6, 75.9];
     const ty = y0(tx, tz);
-    bark.tube([tx, ty - 0.1, tz], [tx, ty + 0.62, tz], 0.16, WOOD, 9, 0.2); wood.tube([tx, ty + 0.6, tz], [tx, ty + 0.67, tz], 0.62, PALE, 18);
+    bark.tube([tx, ty - 0.1, tz], [tx, ty + 0.62, tz], 0.16, WOOD, 9, 0.2); plain.tube([tx, ty + 0.6, tz], [tx, ty + 0.67, tz], 0.62, PALE, 18);
     trunks.push({ x: tx, z: tz, r: 0.6, top: ty + 0.67, low: ty, post: true });
-    wood.tube([tx + 0.1, ty + 0.67, tz], [tx + 0.1, ty + 0.69, tz], 0.24, CREAM, 14); for (let i = 0; i < 5; i++) wood.add(new THREE.IcosahedronGeometry(0.075, 1), new THREE.Matrix4().makeTranslation(tx + 0.1 + 0.11 * cos(i * 1.4), ty + 0.75, tz + 0.11 * sin(i * 1.4)), [GOLD, RED, LIME, PINK, GOLD][i], 0.3);
-    wood.tube([tx - 0.3, ty + 0.67, tz + 0.1], [tx - 0.3, ty + 0.84, tz + 0.1], 0.06, TEAL, 10, 0.045); for (let k = 0; k < 4; k++) leaf(green, 'flower', [tx - 0.3, ty + 0.82, tz + 0.1], [0.4 * cos(k * 1.6), 1, 0.4 * sin(k * 1.6)], 0.34, [1.2, 1.1, 1], k);
-    for (const c of CHAIRS) { const u = y0(c.x, c.z); bark.tube([c.x, u - 0.05, c.z], [c.x, u + 0.34, c.z], 0.18, WOOD, 10, 0.21); wood.tube([c.x, u + 0.34, c.z], [c.x, u + 0.4, c.z], 0.22, c.tint, 14); }
+    clay.tube([tx + 0.1, ty + 0.67, tz], [tx + 0.1, ty + 0.69, tz], 0.24, CREAM, 14); for (let i = 0; i < 5; i++) fruit.add(round(0.075, 10, 7), new THREE.Matrix4().makeTranslation(tx + 0.1 + 0.11 * cos(i * 1.4), ty + 0.75, tz + 0.11 * sin(i * 1.4)), [GOLD, RED, LIME, PINK, GOLD][i]);
+    clay.tube([tx - 0.3, ty + 0.67, tz + 0.1], [tx - 0.3, ty + 0.84, tz + 0.1], 0.06, TEAL, 10, 0.045); for (let k = 0; k < 4; k++) leaf(green, 'flower', [tx - 0.3, ty + 0.82, tz + 0.1], [0.4 * cos(k * 1.6), 1, 0.4 * sin(k * 1.6)], 0.34, [1.2, 1.1, 1], k);
+    for (const c of CHAIRS) { const u = y0(c.x, c.z); bark.tube([c.x, u - 0.05, c.z], [c.x, u + 0.34, c.z], 0.18, WOOD, 10, 0.21); cushion(c.x, u + 0.33, c.z, 0.22, c.tint); }
   }
   const free = (x, z, far) => HUTS.every((h) => hypot(h.x - x, h.z - z) > h.r + far) && trees.every((t) => hypot(t.x - x, t.z - z) > t.r + 0.3) && toPath(x, z) > 1.7 && hypot(POND.x - x, POND.z - z) > POND.r + far && !(x > STAGE.x0 - far && x < STAGE.x1 + far && z > STAGE.z0 - far && z < STAGE.z1 + far) && slabs.every(([a, b]) => hypot(a - x, b - z) > 0.75) && !(x > 39.8 && x < 43.7 && z > 61 && z < 65.2) && hypot(x - 41.6, z - 76.4) > 1.2 && !(x > SHOP.x - 1.4 && x < SHOP.x + 2.4 && z > SHOP.z0 - 0.8 && z < SHOP.z1 + 0.8);
   let last = [];

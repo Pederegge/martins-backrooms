@@ -8,6 +8,7 @@ import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import * as look from './flater.js';
 import { Corners, BLOCKS as SHOP, PROPS } from './kroker.js';
+import { CHROME, CLOTH, FOOD, LACQUER, PLASTIC, WOOD, block as chamfered } from './stoffer.js';
 import { STAGE as BAND, gapTo, sizeOf } from './scene.js';
 import { ToyNet } from './lekenett.js';
 import { LIGHT, giants } from './lobbyleker.js';
@@ -41,33 +42,55 @@ const turn = new THREE.Quaternion();
 const euler = new THREE.Euler();
 const grip = new THREE.Matrix4();
 
-const banana = () => {
+// fine er hvor mange biter formen er delt i. De store lekene har flere, ellers ser man kantene.
+const bananaOf = (fine) => () => {
   const line = new THREE.CatmullRomCurve3([[-0.13, 0.045], [-0.085, 0], [0, -0.03], [0.085, 0], [0.135, 0.055]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
-  const g = new THREE.TubeGeometry(line, 24, 1, 10);
+  const [long, round] = [24 * fine, 10 * fine];
+  const g = new THREE.TubeGeometry(line, long, 1, round);
   const at = g.attributes.position;
   for (let k = 0; k < at.count; k++) {
-    const t = Math.floor(k / 11) / 24;
+    const t = Math.floor(k / (round + 1)) / long;
     const p = line.getPointAt(t);
-    const r = 0.006 + 0.03 * Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.9)) ** 0.6;
-    at.setXYZ(k, p.x + (at.getX(k) - p.x) * r, p.y + (at.getY(k) - p.y) * r, at.getZ(k) * r);
+    const [a, b, c] = [at.getX(k) - p.x, at.getY(k) - p.y, at.getZ(k)];
+    // En banan er ikke rund, men har fem kanter som er avrundet. Den er tynn i stilken og butt i den andre enden.
+    const ridge = 1 + 0.055 * Math.cos(5 * Math.atan2(c, Math.hypot(a, b) * Math.sign(b || 1)));
+    const r = (t > 0.93 ? 0.009 + 0.012 * ((1 - t) / 0.07) : 0.006 + 0.03 * Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.9)) ** 0.6) * ridge;
+    at.setXYZ(k, p.x + a * r, p.y + b * r, c * r);
   }
   g.computeVertexNormals();
-  return [paint(g, (x) => (Math.abs(x) > 0.122 ? '#4d3a16' : '#ffcf2a'))];
+  const cap = (t, r) => { const p = line.getPointAt(t); return paint(new THREE.SphereGeometry(r, 12, 8).translate(p.x, p.y, p.z), '#4d3a16', 0.1, FOOD); };
+  return [paint(g, (x) => (Math.abs(x) > 0.126 ? '#5a4218' : Math.abs(x) > 0.112 ? '#c9b52a' : '#ffcf2a'), 0.06, FOOD), cap(0, 0.0095), cap(1, 0.0095)];
 };
+const banana = bananaOf(1);
 
-const striped = (r, colours, bands) => [paint(new THREE.SphereGeometry(r, 48, 24), (x, y, z) => (Math.abs(y) > r * 0.94 ? colours[0] : colours[Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 0.5) * bands) % colours.length]), 0.04)];
+const striped = (r, colours, bands) => [paint(new THREE.SphereGeometry(r, 48, 24), (x, y, z) => (Math.abs(y) > r * 0.94 ? colours[0] : colours[Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 0.5) * bands) % colours.length]), 0.04, PLASTIC)];
 
-const duck = () => {
+const duckOf = (fine) => () => {
   const yellow = '#ffd21f';
-  const parts = [paint(new THREE.SphereGeometry(0.075, 24, 16).scale(1, 0.78, 1.25).translate(0, -0.02, 0), yellow, 0.03), paint(new THREE.SphereGeometry(0.05, 20, 14).translate(0, 0.07, 0.045), yellow, 0.03)];
-  parts.push(paint(new THREE.SphereGeometry(0.024, 12, 8).scale(1.1, 0.4, 1.2).translate(0, 0.063, 0.1), '#f07a1a', 0));
-  parts.push(paint(new THREE.ConeGeometry(0.03, 0.07, 10).rotateX(-1).translate(0, 0.012, -0.1), yellow, 0.03));
+  const ball = (r, w = 20) => new THREE.SphereGeometry(r, w * fine, Math.round(w * 0.65) * fine);
+  // Kroppen er rund foran og svinger opp i en stjert bak.
+  const body = ball(0.075, 24).scale(1, 0.78, 1.25);
+  const at = body.attributes.position;
+  for (let i = 0; i < at.count; i++) { const back = Math.max(0, -at.getZ(i) - 0.03) / 0.064; at.setXYZ(i, at.getX(i) * (1 - 0.45 * back), at.getY(i) + 0.052 * back * back, at.getZ(i) * (1 + 0.16 * back)); }
+  body.computeVertexNormals();
+  const parts = [paint(body.translate(0, -0.02, 0), yellow, 0.03, PLASTIC), paint(ball(0.05).translate(0, 0.07, 0.045), yellow, 0.03, PLASTIC)];
+  // Nebbet har en over- og en underdel som er litt åpen.
+  parts.push(paint(ball(0.024, 14).scale(1.15, 0.34, 1.25).rotateX(-0.16).translate(0, 0.066, 0.1), '#f07a1a', 0, PLASTIC));
+  parts.push(paint(ball(0.02, 12).scale(1.05, 0.3, 1.1).rotateX(0.2).translate(0, 0.055, 0.096), '#cf5a10', 0, PLASTIC));
   for (const s of [-1, 1]) {
-    parts.push(paint(new THREE.SphereGeometry(0.009, 8, 6).translate(s * 0.024, 0.085, 0.086), '#17130c', 0));
-    parts.push(paint(new THREE.SphereGeometry(0.04, 12, 8).scale(0.35, 0.7, 1.2).translate(s * 0.07, -0.005, -0.01), '#f2bd12', 0.03));
+    parts.push(paint(ball(0.0105, 10).scale(0.8, 1.15, 0.8).translate(s * 0.0225, 0.085, 0.0855), '#17130c', 0, PLASTIC));
+    parts.push(paint(ball(0.0033, 6).translate(s * 0.0225 + 0.003, 0.0905, 0.0937), '#ffffff', 0, PLASTIC));
+    // Vingen ligger inntil og ender i en spiss.
+    const wing = ball(0.04, 16).scale(0.32, 0.68, 1.25);
+    const w = wing.attributes.position;
+    for (let i = 0; i < w.count; i++) { const back = Math.max(0, -w.getZ(i)) / 0.05; w.setY(i, w.getY(i) * (1 - 0.5 * back) + 0.022 * back * back); }
+    wing.computeVertexNormals();
+    parts.push(paint(wing.translate(s * 0.07, -0.008, -0.005), '#f2bd12', 0.03, PLASTIC));
   }
   return parts;
 };
+const duck = duckOf(1);
+export const LARGE = { duck: duckOf(2), banana: bananaOf(2) }; // til dem som er fem ganger så store og mer
 
 // r er størrelsen, spring hvor høyt den spretter, og air hvor mye lufta bremser.
 export const TOYS = [
@@ -94,7 +117,7 @@ export class Toys {
     this.held = { L: null, R: null };
     this.trail = { L: [], R: [] };
     this.room = new THREE.Box3(ROOM.min.clone().subScalar(0.2), ROOM.max.clone().addScalar(0.2));
-    this.toys = [...TOYS, ...PROPS, ...giants({ ball: TOYS[1], banana: TOYS[3], duck: TOYS[5] })].map((kind, i) => {
+    this.toys = [...TOYS, ...PROPS, ...giants({ ball: TOYS[1], banana: { ...TOYS[3], make: LARGE.banana }, duck: { ...TOYS[5], make: LARGE.duck } })].map((kind, i) => {
       const mesh = new THREE.Mesh(mergeGeometries(kind.make()), roomPaint());
       mesh.userData.loose = true; // se bakvegg.js
       group.add(mesh);
@@ -173,19 +196,20 @@ export class Toys {
     const parts = [];
     let plank = 0;
     const wood = () => ['#7a5430', '#6a4727', '#735030', '#614022'][plank % 4];
-    const put = (size, place, colour = wood) => parts.push(paint(new THREE.BoxGeometry(...size, 8, 1, 8).translate(...place), typeof colour === 'function' ? colour(plank++) : colour, 0.2));
+    const put = (size, place, colour = wood, stuff = WOOD) => parts.push(paint(chamfered(...size, 0.006).translate(...place), typeof colour === 'function' ? colour(plank++) : colour, 0.12, stuff));
     for (const s of [-1, 1]) for (const y of [0.065, 0.2]) {
       put([0.025, 0.115, CD * 2], [CRATE.x + s * CW, y, CRATE.z]);
       put([CW * 2, 0.115, 0.025], [CRATE.x, y, CRATE.z + s * CD]);
     }
     put([CW * 2, 0.02, CD * 2], [CRATE.x, FLOOR - 0.01, CRATE.z], '#4c3620');
-    for (const a of [-1, 1]) for (const b of [-1, 1]) put([0.05, 0.29, 0.05], [CRATE.x + a * (CW - 0.01), 0.145, CRATE.z + b * (CD - 0.01)], '#4c5c60');
+    for (const a of [-1, 1]) for (const b of [-1, 1]) put([0.05, 0.29, 0.05], [CRATE.x + a * (CW - 0.01), 0.145, CRATE.z + b * (CD - 0.01)], '#4c5c60', LACQUER);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [0.04, 0.09, 0.175, 0.225]) parts.push(paint(new THREE.SphereGeometry(0.007, 8, 5).translate(CRATE.x + a * (CW - 0.06), y, CRATE.z + b * (CD + 0.0135)), '#c9ced2', 0, CHROME)); // spikerne
     // Kurven: plate, ring og et nett av tau.
     const back = 4.93;
-    put([0.04, 0.72, 1], [back, HOOP.y + 0.3, HOOP.z], '#3a4346');
-    parts.push(paint(new THREE.TorusGeometry(RING, 0.017, 8, 36).rotateX(Math.PI / 2).translate(...HOOP), '#ff6a1f', 0.03));
-    put([back - HOOP.x - RING, 0.03, 0.12], [(back + HOOP.x + RING) / 2, HOOP.y - 0.005, HOOP.z], '#ff6a1f');
-    const cord = (points) => parts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 8, 0.006, 4), '#e9e0c8', 0));
+    put([0.04, 0.72, 1], [back, HOOP.y + 0.3, HOOP.z], '#3a4346', LACQUER);
+    parts.push(paint(new THREE.TorusGeometry(RING, 0.017, 8, 36).rotateX(Math.PI / 2).translate(...HOOP), '#ff6a1f', 0.03, LACQUER));
+    put([back - HOOP.x - RING, 0.03, 0.12], [(back + HOOP.x + RING) / 2, HOOP.y - 0.005, HOOP.z], '#ff6a1f', LACQUER);
+    const cord = (points) => parts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 8, 0.006, 4), '#e9e0c8', 0, CLOTH));
     const on = (a, y) => { const r = RING * (1 - 0.42 * y); return new THREE.Vector3(HOOP.x + r * Math.cos(a), HOOP.y - 0.34 * y, HOOP.z + r * Math.sin(a)); };
     for (let i = 0; i < 12; i++) for (const s of [-1, 1]) cord([0, 0.35, 0.7, 1].map((y) => on((i * Math.PI) / 6 + s * y * 0.78, y)));
     this.set = new THREE.Mesh(mergeGeometries(parts), roomPaint());

@@ -71,7 +71,7 @@ export const jungly = ({ creep = 0, cap = 0, sparse = 0, wet = false, boards = f
     ${creep || cap ? `float moss = smoothstep(0.48, 0.68, blot.r * 0.56 + tuft.g * 0.2 + texture2D(uNoise, vUv * 6.3).r * 0.24 - ${sparse.toFixed(3)} + ${(cap * 0.3).toFixed(3)} * smoothstep(0.1, 0.8, flat_.y) + ${creep.toFixed(3)} * exp(-max(foot, 0.0) * 0.55) - 0.35 * (h - 0.3) - 0.07);
     moss *= smoothstep(1.4, 3.2, distance(vP.xz, vec2(${FIRE.x.toFixed(1)}, ${FIRE.z.toFixed(1)}))); // ikke på steinene rundt bålet
     vec3 fur = mix(vec3(0.045, 0.1, 0.018), vec3(0.26, 0.36, 0.05), smoothstep(0.3, 0.75, tuft.r)) * (0.75 + 0.7 * blot.g);
-    c = mix(c, fur, moss * 0.93);` : ''}
+    c = mix(c, fur, moss * 0.93); grown = moss * 0.93;` : ''}
     ${boards ? `float rim = abs(fract(vUv.x * 8.0) - 0.5) * 2.0 + (tuft.r - 0.5) * 0.35;
     c = mix(c, c * 1.55 + 0.035, smoothstep(0.66, 0.86, rim) * smoothstep(9.0, 3.0, far) * 0.75); // kantene er slitt lyse` : ''}
     ${wet ? `float soak = max(smoothstep(5.5, 2.0, length(vec2(vP.x - ${FALLS.x.toFixed(1)}, (vP.z - 15.6) * 0.8))), smoothstep(0.75, 0.05, vP.y + (blot.r - 0.5) * 0.7));

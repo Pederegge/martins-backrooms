@@ -1,6 +1,7 @@
 // Sittegruppa på toppen av trærne: fire saccosekker på et teppe helt ute på kanten av paviljongen, vendt mot solnedgangen.
 // Her sitter vennene dine når UFO-en kommer, her slutter historien, og her blir de sittende etterpå. Den blå er din.
 import * as THREE from 'three';
+import { CLOTH, KIND } from './ruinlys.js';
 import { SET } from './toppdogn.js';
 import { DECKS } from './toppkart.js';
 
@@ -22,7 +23,7 @@ export const seatOf = ({ who }) => seat(who.name.toLowerCase());
 
 // En saccosekk: rund og tung nederst, med en grop å sitte i og en høyere rygg bak.
 const RIPPLES = 9;                              // folder rundt
-const CLOTH = 1.75;                             // hjørnet av trebildet er mørkt, så fargen må være så mye lysere
+const BRIGHT = 0.95;
 const plush = (r, low) => (x, y, z) => {
   const back = smooth(-z, 0, 0.9);
   const dent = 0.16 * smooth(y, 0.5, 1) * (1 - back);
@@ -38,11 +39,11 @@ export function bag(pile, r, low, matrix, tint, { around = 40, rings = 22, sewn 
   const form = plush(r, low);
   const put = (g, colour) => {
     const uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0, 0);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 1.6, uv.getY(i) * r * 0.8);
     const first = pile.tint.length;
     const own = g.attributes.position.array.slice();
-    pile.add(g, matrix, tint);
-    for (let i = 0; i < own.length; i += 3) { const k = colour(own[i] / r, own[i + 1] / r, own[i + 2] / r); for (let c = 0; c < 3; c++) pile.tint[first + i + c] = tint[c] * k * CLOTH; }
+    pile.as(CLOTH).add(g, matrix, tint);
+    for (let i = 0; i < own.length; i += 3) { const k = colour(own[i] / r, own[i + 1] / r, own[i + 2] / r); for (let c = 0; c < 3; c++) pile.tint[first + i + c] = tint[c] * k * BRIGHT + (c ? 0 : CLOTH * KIND); }
   };
   const g = new THREE.SphereGeometry(1, around, rings);
   const at = g.attributes.position;
@@ -80,11 +81,11 @@ export function lounge(wood) {
   const RUG = [[3, 0.75, 0.4], [3.2, 2.6, 1.9], [0.5, 1.5, 1.7]];
   for (let i = 0; i < 9; i++) { // striper på tvers
     const [a, b] = [-0.85 + i * 0.18, -0.85 + (i + 1) * 0.18];
-    wood.quad(on(-1.35, a, 0.02), on(2.55, a, 0.02), on(2.55, b, 0.02), on(-1.35, b, 0.02), RUG[i % 3], null, 0.004);
+    wood.as(CLOTH).quad(on(-1.35, a, 0.02), on(2.55, a, 0.02), on(2.55, b, 0.02), on(-1.35, b, 0.02), RUG[i % 3]);
   }
   for (const [a, way] of [[-0.85, -1], [0.77, 1]]) for (let i = 0; i < 44; i++) { // frynser i begge ender
     const r = -1.33 + (i / 43) * 3.86;
-    wood.rod(on(r, a, 0.022), on(r + 0.012 * Math.sin(i * 5), a + way * (0.085 + 0.02 * Math.sin(i * 3)), 0.012), 0.008, RUG[(i >> 1) % 3], 3);
+    wood.as(CLOTH).rod(on(r, a, 0.022), on(r + 0.012 * Math.sin(i * 5), a + way * (0.085 + 0.02 * Math.sin(i * 3)), 0.012), 0.008, RUG[(i >> 1) % 3], 3);
   }
   const table = spot(0.55, 0.82);
   wood.tube([table.x, FLOOR, table.z], [table.x, FLOOR + 0.16, table.z], 0.2, [1.3, 0.95, 0.6], 14, 0.24);
