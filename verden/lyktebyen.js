@@ -10,7 +10,7 @@ import { LEAF, leaf } from './tretopp.js';
 import { bent, boulder, bush } from './villbygg.js';
 import { leaves } from './svingkart.js';
 import { Around } from './naert.js';
-import { CAMP, FORT, GLADE, LONG, PIECES, RUIN, TEMPLE, TOWN, TREES, WIDE, ground, lagoonAt, roll, taken, toPath } from './villmark.js';
+import { CAMP, FORT, GLADE, LONG, PIECES, RUIN, TEMPLE, TOWN, TREES, WIDE, crafts, ground, lagoonAt, roll, taken, toPath } from './villmark.js';
 import { growths } from './villsanking.js';
 import { sprouts } from './villstoff.js';
 
@@ -254,7 +254,7 @@ function undergrowth() {
   for (let i = 0; i < 14000; i++) {
     const [x, z] = [4 + (WIDE - 8) * roll(i * 1.71 + 3), 4 + (LONG - 8) * roll(i * 2.61 + 8)];
     const path = toPath(x, z);
-    if (path < 2.1 || lagoonAt(x, z) < 1.3 || hypot(x - CAMP.x, z - CAMP.z) < 9 || temple(x, z) < 0.9 || built(x, z, 0.3) || hypot(x - FORT.x - 1, z - FORT.z - 0.7) < FORT.room || crowded(x, z, hypot(x - CAMP.x, z - CAMP.z) > 34 ? (path < 5 ? 1.8 : 2.1) : path < 5 ? 2.2 : 2.8) || hard(x, z, 0.8)) continue;
+    if (path < 2.1 || lagoonAt(x, z) < 1.3 || hypot(x - CAMP.x, z - CAMP.z) < 9 || temple(x, z) < 0.9 || built(x, z, 0.3) || hypot(x - FORT.x - 1, z - FORT.z - 0.7) < FORT.room || crowded(x, z, hypot(x - CAMP.x, z - CAMP.z) > 34 ? (path < 5 ? 1.8 : 2.1) : path < 5 ? 2.2 : 2.8) || hard(x, z, 0.8) || crafts(x, z)) continue;
     if (x > GLADE.x - 1.5 && x < GLADE.x + 25.5 && z > GLADE.z - 1.5 && z < GLADE.z + 25.5) continue;
     if (TREES.some((t) => hypot(t.x - x, t.z - z) < t.r + 0.5) || kept.some((n) => hypot(n.x - x, n.z - z) < 1.5)) continue;
     const free = path > 3 && !taken(x, z, 1); // her er det plass til noe høyt
