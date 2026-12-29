@@ -15,6 +15,7 @@ import { CAGE } from './bur.js';
 import { Fires } from './bakkelys.js';
 import { Things, footing, loadThings, plant } from './uteting.js';
 import { Pile, Puffs, cards, falling, grit, gritMany, picture, skyDome, tuftsOfPalm } from './ruinlys.js';
+import { volcano } from './landemerker.js';
 import { rollB as roll, smooth } from './smaatt.js';
 
 const [WIDE, LONG] = [64, 72];
@@ -178,7 +179,7 @@ async function build(bane, renderer) {
   const sky = skyDome(shared.uNoise);
   const puffs = new Puffs(shared.uNoise, 40, [0.75, 0.66, 0.55]);
   const rain = falling(420, { speed: 11, wide: 17, size: 0.013, long: 26, tint: [0.7, 0.8, 0.86], alpha: 0.55, wind: [0.2, 0.25] });
-  group.add(sky, sea.mesh, puffs.mesh, rain);
+  group.add(sky, volcano(), sea.mesh, puffs.mesh, rain);
 
   // Portalen, i samme drakt som de andre i spillet.
   const [t] = bane.things;

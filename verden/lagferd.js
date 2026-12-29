@@ -8,6 +8,7 @@ import { earned, firstVisit, joinIn, unreleased } from './laaser.js';
 import { MODES, isMode } from './moduser.js';
 import { level, isLevel, shareLevel } from './nivaa.js';
 import { OPEN_PLACES, ROUNDS, SEATS, lobbyOpen } from './rom.js';
+import { leadsTo } from './plantegning.js';
 import { picksOf, share } from './valg.js';
 
 const COUNT = 4;       // sekunder du har på å si nei
@@ -98,7 +99,7 @@ export class Convoy {
     if (game.bane?.key !== to && !this.back) return;
     this.number = number;
     joinIn(to);
-    const gate = game.bane.things.find((t) => t.gate && (t.to === to || place === JUNGLE)) ?? {};
+    const gate = game.bane.things.find((t) => t.gate && (leadsTo(t, to) || place === JUNGLE)) ?? {};
     if (place === JUNGLE) { this.fetched = true; game.startTrip('kart', { ...gate, to, turn: 0 }); return; }
     const mine = room.own && this.hunt?.mode === to ? this.hunt.round : {};
     this.hunt = null;
@@ -215,12 +216,12 @@ export class Convoy {
     this.call = null;
     if (call.round.mode === STREET) {
       const { team, size, place, own } = call.round;
-      if (ROUNDS.includes(place)) this.hunt = { mode: place, portal: game.bane.things.find((t) => t.gate && t.to === place), left: FINDS, round: own ?? { mode: place, picks: {}, level: 'medium', floor: 1, crew: [] } };
+      if (ROUNDS.includes(place)) this.hunt = { mode: place, portal: game.bane.things.find((t) => t.gate && leadsTo(t, place)), left: FINDS, round: own ?? { mode: place, picks: {}, level: 'medium', floor: 1, crew: [] } };
       room.openLobby(team, size, place, Boolean(own));
       return;
     }
     if (call.round.mode === JUNGLE) { this.fetched = true; game.startTrip('kart', { ...game.bane.things.find((t) => t.gate), to: JUNGLE, turn: 0 }); return; }
-    const portal = game.bane.things.find((t) => t.gate && t.to === call.round.mode);
+    const portal = game.bane.things.find((t) => t.gate && leadsTo(t, call.round.mode));
     if (!portal) return;
     this.begin(call.round);
     game.startTrip('kart', this.way(portal));

@@ -83,8 +83,8 @@ export const anyLocked = () => Object.keys(LOCKS).some((key) => !unreleased(key)
 // Gjelder ikke gjester, testdager eller den som hadde spilt før låsene kom.
 export const firstVisit = () => isNew() && !guest && !crew && !mine.all;
 
-// Portalene i hallen har samme lås som modusen de fører til.
-export const sealed = (portal) => (portal.to === 'jungel' || Boolean(portal.gate)) && !isOpen(portal.to);
+// Portalene i hallen har samme lås som modusen de fører til. Fører den til flere, er den åpen når en av dem er det.
+export const sealed = (portal) => (portal.to === 'jungel' || Boolean(portal.gate)) && ![portal.to, ...(portal.also ?? [])].some(isOpen);
 
 export const hintOf = (key) => (unreleased(key) ? (turnOf(key) > 1 ? 'Coming later' : 'Coming next') : LOCKS[lockOf(key)].hint);
 

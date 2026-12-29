@@ -392,6 +392,18 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             soil *= mix(vec3(1.0), vec3(0.78, 0.6, 1.25), uDay); // sola farger bakken grønn lenger nede, men ikke jorda
             c = mix(c, soil, 0.94 * trail);
           }
+          // Blomsterjordene utenfor kraftfeltet: rader med tulipaner, én farge i hver stripe og en ny retning på hver jord.
+          vec2 off = max(vec2(3.0) - vWorld.xz, vWorld.xz - vec2(${WORLD.toFixed(1)} - 3.0)); float beyond_ = max(off.x, off.y);
+          if (beyond_ > 5.0 && uDay > 0.0) {
+            vec2 plot = floor((vWorld.xz + 7.0) / 21.0), in_ = fract((vWorld.xz + 7.0) / 21.0);
+            vec2 luck_ = fract(sin(vec2(dot(plot, vec2(12.9, 78.2)), dot(plot, vec2(39.3, 11.1)))) * 43758.5);
+            float row = (luck_.x > 0.5 ? vWorld.x : vWorld.z) + 0.25 * sin((vWorld.x + vWorld.z) * 0.15), band = floor(row / 2.6), line_ = fract(row / 2.6);
+            float pick = fract(sin(band * 12.7 + luck_.y * 40.0) * 437.5), thick_ = 0.7 + 0.6 * texture2D(uNoise, vWorld.xz * 0.9).g;
+            vec3 bloom = pick < 0.24 ? vec3(0.62, 0.035, 0.05) : pick < 0.46 ? vec3(0.62, 0.36, 0.03) : pick < 0.66 ? vec3(0.5, 0.09, 0.42) : pick < 0.84 ? vec3(0.25, 0.09, 0.62) : vec3(0.55, 0.46, 0.75);
+            float edge_ = smoothstep(0.03, 0.06, min(min(in_.x, in_.y), min(1.0 - in_.x, 1.0 - in_.y)));
+            float sown = step(0.36, luck_.y) * edge_ * smoothstep(5.0, 7.0, beyond_) * smoothstep(0.1, 0.2, line_) * smoothstep(0.98, 0.9, line_);
+            c = mix(c, bloom * thick_ * 0.62, sown * 0.9 * uDay);
+          }
         #endif
         #if (defined(OUTDOORS) && PAINT == 0) || defined(FINER) // nær deg legges bakken på en gang til, i mindre målestokk og vridd, så den ikke er uskarp
           float close = smoothstep(9.0, 1.0, distance(vWorld, cameraPosition));

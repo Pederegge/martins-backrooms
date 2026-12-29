@@ -41,6 +41,9 @@ TALE_VENNER = "alle"
 STENGT = ""
 # Står det gratis her, slipper ingen nye inn på de åpne stedene når 60 prosent av gratisdøgnet er brukt, så rommene med venner alltid virker. Ta den bort når kontoen er på Workers Paid.
 PLAN = "gratis"
+# Så mange kan være på de åpne stedene til sammen. Når det er fullt, får nye vite det og spiller med botene imens. Et lag som kommer sammen, deles ikke, så det kan bli tre flere.
+# Regnet 29.12.2026: rundt 1400 forespørsler i timen for hver, altså 43 spillertimer i døgnet. Med 8 inne hele tiden er det over fem timer. Hev tallet og legg ut på nytt når det skal være flere.
+MANGE = "8"
 
 # Den åpne lobbyen er stengt så lenge hemmeligheten AAPEN ikke finnes. Den settes og fjernes uten ny utgave av spillet, se LESMEG.md.
 # Skal ikke settes til 'alle' før Peder har sagt ja. Talen der har sin egen hemmelighet, TALE_APEN, og KONTROLL er for den som skal høre opptak av dem som er meldt.
@@ -51,8 +54,8 @@ binding = "KONTO"
 service = "ape-toppliste"
 
 # E-post når noen melder fra om en spiller. Krever domenet hos Cloudflare med Email Routing, og hemmeligheten TIL med en bekreftet adresse.
-# [[send_email]]
-# name = "POST"
+[[send_email]]
+name = "POST"
 
 [observability]
 enabled = false # ingen logger, så IP-adresser aldri lagres av oss
