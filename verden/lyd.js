@@ -15,7 +15,7 @@ const DUCK = 0.3;       // så mye viker slagene og stemmene når musikken skinn
 const BESIDE = 0.35;    // og av lydene i rommet mens Mango snakker
 const TASTE = 0.9;      // så lenge hører du det du stiller på i pausemenyen
 const CROWD = 8;        // så mange ganger kan den samme lyden gå på likt
-const ASIDE = 0.22;     // så mye er igjen av musikken mens noen snakker
+const ASIDE = 0.4;      // så mye er igjen av musikken mens noen snakker
 const FADING = 0.4;     // sekunder lyden bruker på å bli borte når banen lukkes
 const LOUDNESS = { vifte: 0.4, summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
 
