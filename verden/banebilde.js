@@ -3,7 +3,7 @@
 import { PLACES, nameOf } from './portalbilde.js';
 
 // Nummeret på bildet av hver bane. En bane uten bilde her får det som står i portalen til modusen med det samme navnet.
-const FILES = { bunker: 1, betong: 1, gule: 1, romskip: 1, kopiene: 1, bum: 2, arena: 1, jungelen: 2, ruinbyen: 2, oya: 1, basseng: 1, villmark: 1 };
+const FILES = { bunker: 1, betong: 1, gule: 1, romskip: 1, kopiene: 1, bum: 3, arena: 1, jungelen: 2, ruinbyen: 2, oya: 1, basseng: 1, villmark: 1 };
 
 const got = new Map();
 function image(key) {

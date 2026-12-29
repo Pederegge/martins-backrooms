@@ -126,7 +126,7 @@ export class House {
       }
     }
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) this.board(sx * x - 0.1 + sx * 0.03, this.ghost ? -sunk : -0.5, sz * z - 0.1 + sz * 0.03, sx * x + 0.1 + sx * 0.03, top - 0.1, sz * z + 0.1 + sz * 0.03, WHITE, { skip: 'tb' });
-    this.roof();
+    if (!t.roofless) this.roof(); // mølla i MEADOW har et tårn oppå i stedet
   }
 
   window(side, list, u, y, f, i, shutters, back) {

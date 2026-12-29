@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Bane, CELL, GRASS, HOUSE, SIZE, cellIndex, edgeIndex } from './bane.js';
 import * as look from './flater.js';
+import { buildMill, millHub } from './duellmolle.js';
 import { roll } from './smaatt.js';
 
 const [WEST, EAST, NORTH, SOUTH] = [6, 25, 7, 22]; // rutene som er med
@@ -13,8 +14,9 @@ const other = ([x, ...rest]) => [SIZE - 1 - x, ...rest];
 export const both = (...list) => list.flatMap((c) => [c, other(c)]);
 
 // x, y, bredde, dybde, etasjer og dørene: side og rute bortover eller nedover. Rekkefølgen gir fargen: gul, rød, blå, rosa og gul.
+// Det første er rommet nederst i mølla. Det har ikke hustak, for tårnet står oppå, se duellmolle.js.
 const HOUSES = [
-  [14, 13, 4, 4, 3, 'n1 n2 s1 s2 v1 ø1'],
+  [14, 13, 4, 4, 1, 'n1 n2 s1 s2 v1 ø1'],
   [21, 13, 2, 3, 1, 'v1 ø1 s0'],
   [9, 13, 2, 3, 1, 'v1 ø1 s1'],
   [12, 19, 2, 2, 1, 'v1 ø0'],
@@ -31,7 +33,7 @@ export function village() {
   const bane = new Bane();
   for (let y = NORTH; y <= SOUTH; y++) for (let x = WEST; x <= EAST; x++) bane.floor[cellIndex(x, y)] = GRASS;
   for (const [x, y, w, h, floors, doors] of HOUSES) {
-    bane.things.push({ type: 'hus', x, y, w, h, floors, lean: 0 });
+    bane.things.push({ type: 'hus', x, y, w, h, floors, lean: 0, roofless: w === 4 });
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) bane.floor[cellIndex(i, j)] = HOUSE;
     const open = (side, i) => (doors.split(' ').includes(side + i) ? 0 : 1);
     for (let i = 0; i < w; i++) { bane.wallH[edgeIndex(x + i, y)] = open('n', i); bane.wallH[edgeIndex(x + i, y + h)] = open('s', i); }
@@ -225,26 +227,6 @@ function wagon(heap, { x, z, turn, wide, deep, low }, seed) {
   straws(heap, m, [wide * 0.55, deep * 0.8], 26, seed);
 }
 
-// Vingene på mølla. Den blå siden vender mot vest og den oransje mot øst, så du ser hvor du er fra hele banen.
-function sails(heap, x, y, z, side) {
-  const tone = side < 0 ? [0.16, 0.5, 1.25] : [1.35, 0.4, 0.07];
-  const m = new THREE.Matrix4().makeRotationY(side * Math.PI / 2).setPosition(x, y, z);
-  heap.add(new THREE.CylinderGeometry(0.2, 0.26, 0.7, 14).rotateX(Math.PI / 2).translate(0, 0, -0.2), m, WOOD, DARK);
-  const spin = side;
-  heap.add(new THREE.SphereGeometry(0.28, 14, 10).scale(1, 1, 0.7).translate(0, 0, 0.18), m, WOOD, [0.95, 0.9, 0.8], { spin });
-  for (let k = 0; k < 4; k++) {
-    const arm = m.clone().multiply(new THREE.Matrix4().makeRotationZ(k * Math.PI / 2 + 0.35));
-    heap.add(new THREE.BoxGeometry(0.11, 3.7, 0.09).translate(0, 1.85, 0.12), arm, WOOD, [0.8, 0.74, 0.62], { spin });
-    for (let i = 0; i < 6; i++) heap.add(new THREE.BoxGeometry(0.96, 0.05, 0.04).translate(0.42, 0.9 + i * 0.54, 0.1), arm, WOOD, [0.8, 0.74, 0.62], { spin });
-    heap.add(new THREE.BoxGeometry(0.045, 2.78, 0.04).translate(0.9, 2.25, 0.1), arm, WOOD, [0.8, 0.74, 0.62], { spin });
-    const duk = new THREE.PlaneGeometry(0.84, 2.7, 3, 8);
-    const p = duk.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, 0.07 + 0.1 * Math.cos(p.getX(i) * 3.4) * Math.cos(p.getY(i) * 1.1)); // duken buer seg i vinden
-    duk.computeVertexNormals();
-    heap.add(duk.translate(0.47, 2.25, 0.05), arm, CLOTH, tone, { spin });
-  }
-}
-
 export function buildVillage(bane) {
   const heap = new Heap();
   const draw = { hedge: (b, i) => hedge(heap, b, i + 1, 40), wall: (b, i) => wall(heap, b, i + 1), bale: (b, i) => bale(heap, b, i), stack: (b, i) => stack(heap, b, i), wagon: (b, i) => wagon(heap, b, i) };
@@ -262,20 +244,19 @@ export function buildVillage(bane) {
   };
   const o = 0.5;
   rim(x0 - o, z0 - o, x1 + o, z0 - o, 100); rim(x1 + o, z0 - o, x1 + o, z1 + o, 200); rim(x1 + o, z1 + o, x0 - o, z1 + o, 300); rim(x0 - o, z1 + o, x0 - o, z0 - o, 400);
-  const mill = HOUSES[0];
-  const top = bane.groundAt(MIDDLE, (mill[1] + mill[3] / 2) * CELL) + 7.1;
-  for (const s of [-1, 1]) sails(heap, MIDDLE + s * (mill[2] / 2 * CELL + 0.42), top, (mill[1] + mill[3] / 2) * CELL, s);
-  MILL.y = top; MILL.z = (mill[1] + mill[3] / 2) * CELL;
+  const low = bane.groundAt(MIDDLE, 30);
+  buildMill(heap, low, HOUSES[0][5].split(' '));
+  MILL = millHub(low);
   return heap.mesh();
 }
-const MILL = { y: 9, z: 30 };
+let MILL = millHub(2);
 
 function stuff() {
   return new THREE.ShaderMaterial({
-    uniforms: { ...look.shared, uMill: { value: V(MILL.y, MILL.z, 0) } }, side: THREE.DoubleSide,
+    uniforms: { ...look.shared, uMill: { value: MILL.at }, uAxis: { value: MILL.axis } }, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
       attribute vec3 tint; attribute vec2 sort; // hva det er laget av, og hvilken vei vingen går rundt
-      uniform vec3 uMill; varying vec3 vWorld, vN, vTint; varying vec2 vUv; varying float vSort, vSun;
+      uniform vec3 uMill, uAxis; varying vec3 vWorld, vN, vTint; varying vec2 vUv; varying float vSort, vSun;
       ${look.WIND}
       ${look.SUN}
       void main() {
@@ -283,9 +264,9 @@ function stuff() {
         vec3 p = position, n = normal;
         if (sort.y != 0.0) { // rundt akselen på mølla, en runde på 17 sekunder
           float a = uTime * 0.37 * sort.y, c = cos(a), s = sin(a);
-          vec2 q = p.yz - uMill.xy;
-          p.yz = uMill.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y);
-          n.yz = vec2(c * n.y - s * n.z, s * n.y + c * n.z);
+          vec3 q = p - uMill;
+          p = uMill + q * c + cross(uAxis, q) * s + uAxis * dot(uAxis, q) * (1.0 - c);
+          n = n * c + cross(uAxis, n) * s + uAxis * dot(uAxis, n) * (1.0 - c);
         }
         if (sort.x > 0.5 && sort.x < 1.5) p += n * wind(p, 0.5).x * 0.05 * smoothstep(0.2, 1.4, uv.y + 0.6);
         vWorld = p; vN = n; vSun = sunlit(p, n);
@@ -342,6 +323,25 @@ function stuff() {
           c = mix(c, c * vec3(0.75, 0.86, 0.6), 0.6 * smoothstep(0.5, 0.75, texture2D(uNoise, vWorld.xz * 0.4).b)); // litt grønt er igjen
           through = 0.12;
         } else if (vSort < 4.5) { vec4 t = around(n.zyx, vWorld.zyx * vec3(3.1, 0.5, 3.1)); c *= 0.68 + 0.6 * t.g; }
+        else if (vSort > 6.5) {
+          // Mur av kløyvd stein i ujevne rader, med lys mørtel og mose nederst.
+          float line = vUv.y / 0.27 + 0.18 * sin(vUv.x * 1.7), row = floor(line), size = 0.42 + 0.2 * fract(sin(row * 7.3) * 91.0), x = vUv.x / size + 0.37 * row + 0.12 * sin(vUv.y * 9.0);
+          vec2 q = vec2(fract(x), fract(line)); float h = fract(sin(dot(vec2(floor(x), row), vec2(12.9, 78.2))) * 43758.5);
+          vec4 t = around(n, vWorld * 1.3), f = around(n, vWorld * 5.0);
+          float gap = min(min(q.x, 1.0 - q.x) * size, min(q.y, 1.0 - q.y) * 0.27) + 0.02 * (f.r - 0.5), stone = smoothstep(0.008, 0.03, gap);
+          vec3 s = c * mix(vec3(0.78, 0.76, 0.76), vec3(1.12, 1.0, 0.82), h) * (0.72 + 0.5 * fract(h * 7.0)) * (0.72 + 0.5 * t.r + 0.3 * (f.g - 0.4) * near);
+          c = mix(c * 1.35, s * 0.86, mix(0.75, stone, smoothstep(22.0, 7.0, d)));
+          c = mix(c, vec3(0.2, 0.31, 0.07) * (0.6 + 0.7 * f.r), 0.7 * smoothstep(0.55, 0.8, t.b + 0.3 * smoothstep(0.9, -0.2, vUv.y)));
+        } else if (vSort > 5.5) {
+          // Spon i rader: hver har sin farge, skygge under raden over, og de ligger ikke helt på linje.
+          float line = vUv.y / 0.19, row = floor(line), x = vUv.x / 0.17 + 0.5 * row + 0.35 * fract(sin(row * 3.7) * 57.0);
+          float h = fract(sin(dot(vec2(floor(x), row), vec2(12.9, 78.2))) * 43758.5), y = fract(line + 0.16 * (h - 0.5));
+          vec4 t = around(n, vWorld * 0.7);
+          float seam = smoothstep(0.0, 0.07, min(fract(x), 1.0 - fract(x))), lap = smoothstep(0.0, 0.16, y) * (1.0 - 0.3 * smoothstep(0.55, 1.0, y));
+          vec3 s = c * (0.7 + 0.62 * h) * (0.45 + 0.55 * seam) * (0.42 + 0.75 * lap) * (0.88 + 0.24 * sin(vUv.x * 130.0 + h * 30.0) * near);
+          c = mix(c * 0.8, s, smoothstep(34.0, 12.0, d)) * (0.7 + 0.65 * t.r);
+          c = mix(c, c * vec3(0.72, 0.95, 0.5), 0.5 * smoothstep(0.5, 0.75, t.b));
+        }
         else { c *= (0.9 + 0.1 * sin(vUv.y * 90.0) * near) * (0.82 + 0.3 * texture2D(uNoise, vWorld.zy * 0.4).r); c *= 1.0 - 0.45 * smoothstep(0.42, 0.5, max(abs(vUv.x - 0.5), abs(vUv.y - 0.5))); through = 0.55; }
         float front = max(dot(n, uSunWay), 0.0), back = max(dot(-n, uSunWay), 0.0) * through;
         vec3 sky = vec3(0.72, 0.86, 1.0) * (0.62 + 0.38 * n.y), warm = vec3(1.0, 0.92, 0.6) * max(-n.y, 0.0) * 0.25; // blått ovenfra, og gjenskinn fra gresset nedenfra
