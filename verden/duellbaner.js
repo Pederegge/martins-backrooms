@@ -164,6 +164,8 @@ const GROUNDS = {
   basseng: { name: 'POOLS', make: () => ({ ...maze(2), air: { fogColour: 'bla', darkness: 0.04, fog: 0.05 } }), wet: true },
   // Gangene fra Endless halls. De er nye hver gang du kommer dit.
   uendelig: { name: 'ENDLESS HALLS', make: maze, down: true },
+  // Den store jungelen fra lobbyen. Den er mye større enn de andre og lages i sandjungel.js, så den er bare i Sandbox.
+  villmark: { name: 'BIG JUNGLE', wet: true, wild: true },
 };
 const LOOKS = [[1, 'varm'], [3, 'hvit'], [4, 'rod'], [1, 'gronn']];
 // I Sandbox går det an å gå videre ned, og der ser etasjene ut slik etter tur: stil, farge, tåke og mørke.
@@ -343,6 +345,7 @@ export async function build(which, { onward = false } = {}) {
   const id = which.includes(':') ? which : fresh(which);
   const [key, seed] = id.split(':');
   const it = GROUNDS[key];
+  if (it.wild) return (await import('./sandjungel.js')).build(id, it.name, onward ? after(id) : null);
   const g = it.make ? { name: it.name, ...same(Number(seed) + 7919 * (floorOf(id) - 1), () => it.make(floorOf(id))) } : it;
   const land = g.land && await (await import('./duellute.js')).LANDS[g.land](g);
   const all = land?.all ?? g.all ?? (g.from === 'kopiene' ? new Bane() : Bane.from(await sameJson(new URL(`./rom/${g.from}.json`, import.meta.url))));

@@ -10,6 +10,7 @@ import * as look from './flater.js';
 import { Corners, BLOCKS as SHOP, PROPS } from './kroker.js';
 import { STAGE as BAND, gapTo, sizeOf } from './scene.js';
 import { ToyNet } from './lekenett.js';
+import { LIGHT, giants } from './lobbyleker.js';
 import { bonus, did } from './oppgaver.js';
 import { BLOCKS } from './sofakrok.js';
 import { ICE, SOFT as DIM, SUN as ON, backdrop, write } from './tavlestil.js';
@@ -93,7 +94,7 @@ export class Toys {
     this.held = { L: null, R: null };
     this.trail = { L: [], R: [] };
     this.room = new THREE.Box3(ROOM.min.clone().subScalar(0.2), ROOM.max.clone().addScalar(0.2));
-    this.toys = [...TOYS, ...PROPS].map((kind, i) => {
+    this.toys = [...TOYS, ...PROPS, ...giants({ ball: TOYS[1], banana: TOYS[3], duck: TOYS[5] })].map((kind, i) => {
       const mesh = new THREE.Mesh(mergeGeometries(kind.make()), roomPaint());
       mesh.userData.loose = true; // se bakvegg.js
       group.add(mesh);
@@ -126,14 +127,14 @@ export class Toys {
   }
 
   home(t) {
-    if (t.home) t.at.set(...t.home);
+    if (t.home ?? t.den) t.at.set(...(t.home ?? t.den));
     else { const [x, z] = HOMES[t.i]; t.at.set(CRATE.x + x, FLOOR + t.r + 0.01, CRATE.z + z); }
     t.speed.set(0, 0, 0);
     t.spin.set(0, 0, 0);
     t.mesh.quaternion.setFromEuler(new THREE.Euler(0, t.turn ?? t.i * 1.7, t.lean ?? t.roll ?? 0));
     t.eaten = t.quiet = 0;
     t.mesh.scale.set(...sizeOf(t));
-    t.rest = t.hangs ? 1 : 0; // det som henger i et stativ, faller ikke
+    t.rest = t.hangs || t.den ? 1 : 0; // det som henger i et stativ, faller ikke
   }
 
   // Apene i lobbyen tar og kaster også. who er navnet på den som holder, og den flytter leken selv.
@@ -225,9 +226,16 @@ export class Toys {
     return out;
   }
 
+  // Med ballongene i hånden hopper du høyt og daler sakte ned.
+  float(here) {
+    const { arms } = this.game;
+    const on = here && ['L', 'R'].some((s) => this.held[s]?.lifts);
+    if (arms && on !== Boolean(this.floats)) { this.floats = on; arms.pull = on ? LIGHT : 1; }
+  }
+
   // Kalles i hvert bilde når hendene er på plass. here er om du er i lobbyen.
   carry(delta, hands, camera, here) {
-    if (!this.group.visible || this.closed) { this.clicked = this.threw = false; return; }
+    if (!this.group.visible || this.closed) { this.clicked = this.threw = false; this.float(false); return; }
     if (!this.shade.parent) this.group.parent?.add(this.shade);
     const { game } = this;
     const dt = Math.min(delta, 0.05);
@@ -251,6 +259,7 @@ export class Toys {
         if (t) {
           hand.hold = 1;
           t.at.copy(palm);
+          if (t.giant) this.bear(t, w.copy(hand.direction));
           this.point(t, w.copy(hand.direction).applyQuaternion(this.group.quaternion.clone().invert()), hand.up);
           if (!down[side]) this.release(side, true, head);
         } else if (this.shut[side] < EARLY) {
@@ -269,6 +278,7 @@ export class Toys {
       const t = this.held.R;
       if (t) {
         inside(v.set(0.22, -0.2, -0.5).applyMatrix4(camera.matrixWorld), t.at);
+        if (t.giant) this.bear(t, w.copy(game.forward));
         if (t.home) this.point(t, w.copy(game.forward).applyQuaternion(this.group.quaternion.clone().invert()));
       }
       // På skjerm: et klikk tar det du ser på, eller bruker det du holder. E kaster. Slik går alt med styreflate.
@@ -293,6 +303,7 @@ export class Toys {
     }
     this.threw = false;
     this.clicked = false;
+    this.float(here);
     this.corners.update(delta, palms, head);
     this.net.update(delta);
     this.pong.update(delta, head);
@@ -305,8 +316,8 @@ export class Toys {
       for (const h of hitters) this.bump(t, h);
       this.kick(t, head);
       if (!t.rest) for (let i = 0; i < steps; i++) this.move(t, dt / steps);
-      t.quiet = t.at.distanceTo(head) > 2.5 && t.at.distanceTo(t.home ? v.set(...t.home) : CRATE) > 0.8 ? t.quiet + dt : 0;
-      if (t.quiet > LOST) { this.home(t); if (!t.hangs) t.rest = 0; }
+      t.quiet = t.at.distanceTo(head) > 2.5 && t.at.distanceTo(t.home ?? t.den ? v.set(...(t.home ?? t.den)) : CRATE) > 0.8 ? t.quiet + dt : 0;
+      if (t.quiet > LOST) { this.home(t); if (!t.hangs && !t.den) t.rest = 0; }
       if (t.home) this.settle(t, dt);
     }
     this.apart(held);
@@ -321,6 +332,12 @@ export class Toys {
     place.needsUpdate = shape.needsUpdate = true;
   }
 
+  // Det store ligger foran hånda, ikke inni den, og ballongene henger over.
+  bear(t, way) {
+    if (t.lifts) { t.at.y += 0.42; return; }
+    t.at.addScaledVector(way.applyQuaternion(turn.copy(this.group.quaternion).invert()), t.r - 0.04);
+  }
+
   // Slik ligger den i hånda. Maten holdes rett, og resten peker dit hånda peker.
   point(t, way, up = null) {
     if (t.racket && up) { // racketen følger hånda når den vris
@@ -329,6 +346,7 @@ export class Toys {
       if (side.lengthSq() > 0.5) t.mesh.quaternion.setFromRotationMatrix(grip.makeBasis(side, v.copy(way).cross(side), way));
       return;
     }
+    if (t.lifts) { t.mesh.quaternion.identity(); return; }
     if (t.level) way.setY(0);
     if (way.lengthSq() < 1e-4) return;
     if (t.home) t.mesh.quaternion.setFromEuler(euler.set(-Math.asin(THREE.MathUtils.clamp(way.y / way.length(), -1, 1)), Math.atan2(way.x, way.z), 0, 'YXZ'));
@@ -450,7 +468,8 @@ export class Toys {
   move(t, dt) {
     const { at, speed } = t;
     const before = at.y;
-    speed.y -= FALL * dt;
+    speed.y -= (t.lifts ? -1.6 : FALL) * dt;
+    if (t.lifts) { t.spin.set(0, 0, 0); t.mesh.quaternion.slerp(turn.identity(), Math.min(1, 5 * dt)); if (at.y > ROOM.max.y - t.r - 0.01 && speed.length() < 0.25) { speed.set(0, 0, 0); t.rest = 1; } } // under taket blir den hengende
     if (t.air && !t.sure) speed.multiplyScalar(Math.exp(-t.air * 0.5 * dt));
     at.addScaledVector(speed, dt);
     // Gjennom ringen, ovenfra.
@@ -550,6 +569,7 @@ export class Toys {
   }
 
   dispose() {
+    this.float(false);
     removeEventListener('mousedown', this.click);
     removeEventListener('keydown', this.key);
     for (const t of this.toys) t.mesh.geometry.dispose();

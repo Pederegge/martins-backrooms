@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { SKILLS } from '../monstre/evner.js';
 import { onChange, paint } from './figurer.js';
 import { MOODS, MOST, kinds } from './lekedyr.js';
+import { GAMES } from './spillelek.js';
 import { KINDS } from './lekeplass.js';
 import { GatePanel } from './portalpanel.js';
 import * as style from './tavlestil.js';
@@ -17,7 +18,7 @@ const COLOUR = '#ff8fd0';
 const TOYS = Object.keys(KINDS);
 // Det som ikke er leker: det du setter ut og det du kaster. Navnet, fargen og tegningen.
 const MORE = { tramp: ['TRAMPOLINE', '#ff6fb0'], cannon: ['CANNON', '#8d97a8'], mines: ['COCO MINES', '#d98a48'], gas: ['STINK FRUIT', '#a4e23c'] };
-const PAGES = { toys: 'TOYS', monsters: 'MONSTERS', rules: 'RULES' };
+const PAGES = { toys: 'TOYS', games: 'GAMES', monsters: 'MONSTERS', rules: 'RULES' };
 const POWERS = Object.keys(SKILLS);
 const COLOURS = { ball: '#e2563f', beach: '#4aa3ea', huge: '#4aa3ea', bouncy: '#58cf7c', duck: '#ffd21f', hugeduck: '#ffd21f', banana: '#ffcf2a', hugebanana: '#ffcf2a', balloon: '#ff3f7f' };
 
@@ -77,6 +78,7 @@ export class ToyBox extends GatePanel {
       const cells = [...TOYS.map((id) => ({ id: `toy-${id}`, text: KINDS[id].name, dot: COLOURS[id], big: KINDS[id].big })), ...Object.entries(MORE).map(([id, [text, dot]]) => ({ id: `toy-${id}`, text, dot, big: 1 }))];
       cells.forEach((c, i) => list.push({ ...c, x: 32 + (i % 4) * WIDE, y: 198 + Math.floor(i / 4) * HIGH, w: WIDE - 12, h: HIGH - 12 }));
     }
+    if (this.page === 'games') Object.entries(GAMES).forEach(([id, { name, about, tone }], i) => { const on = range.games.kind === id; list.push({ id: `game-${id}`, x: 32, y: 198 + i * 212, w: 960, h: 198, play: id, text: name, small: on ? 'Stop the game' : about, dot: tone, on }); });
     if (this.page === 'monsters') {
       list.push({ id: 'less', x: 32, y: 200, w: 120, h: 200, arrow: -1 }, { id: 'beast', x: 164, y: 200, w: 696, h: 200, face: this.beast.id }, { id: 'more', x: 872, y: 200, w: 120, h: 200, arrow: 1 });
       list.push({ id: 'mood', x: 32, y: 414, w: 960, h: 150, text: range.beasts.mood.toUpperCase(), small: 'MONSTERS ARE', on: range.beasts.hungry });
@@ -86,7 +88,9 @@ export class ToyBox extends GatePanel {
     if (this.page === 'rules') {
       const rows = [['rules', range.bonks ? 'BONKS' : 'JUST PLAY', 'RULES', range.bonks], ['moon', range.moon ? 'MOON' : 'EARTH', 'JUMP LIKE ON', range.moon], ['apes', String(range.many), 'OTHER APES', range.many > 0], ['spam', range.spam ? 'ON' : 'OFF', 'UNLIMITED AMMO', range.spam]];
       rows.forEach(([id, text, small, on], i) => list.push({ id, x: 32 + (i % 2) * 486, y: 200 + Math.floor(i / 2) * 186, w: 474, h: 174, text, small, on }));
-      list.push({ id: 'party', x: 32, y: 572, w: 960, h: 156, text: 'PARTY!' });
+      const { wilds } = range; // bare i jungelen er det dag og natt
+      if (wilds) list.push({ id: 'sky', x: 518, y: 572, w: 474, h: 156, text: wilds.dark ? 'NIGHT' : 'DAY', small: 'THE SKY', on: wilds.dark });
+      list.push({ id: 'party', x: 32, y: 572, w: wilds ? 474 : 960, h: 156, text: 'PARTY!' });
     }
     list.push({ id: 'clear', x: 32, y: 846, w: 474, h: 82, text: 'CLEAN UP' }, { id: 'back', x: 518, y: 846, w: 474, h: 82, text: 'CLOSE' });
     this.keys = list;
@@ -127,7 +131,13 @@ export class ToyBox extends GatePanel {
   step(dx, dy) {
     const { camera, head, body } = this.game;
     const mid = (k) => [k.x + k.w / 2, k.y + k.h / 2];
-    const now = this.keys.find((k) => k.id === this.at) ?? this.keys[0];
+    // Ser du mellom to knapper, regnes det fra den som er nærmest blikket.
+    const eye = this.mesh.worldToLocal(head.clone());
+    const way = this.mesh.worldToLocal(head.clone().add(camera.getWorldDirection(new THREE.Vector3()))).sub(eye);
+    const far = Math.abs(way.z) > 0.01 ? -eye.z / way.z : 0;
+    const [gx, gy] = [((eye.x + way.x * far) / SIZE[0] + 0.5) * DOTS[0], (0.5 - (eye.y + way.y * far) / SIZE[1]) * DOTS[1]];
+    const off = (k) => Math.hypot(mid(k)[0] - gx, mid(k)[1] - gy);
+    const now = this.keys.find((k) => k.id === this.at) ?? this.keys.reduce((best, k) => (off(k) < off(best) ? k : best));
     const [x, y] = mid(now);
     let best = null;
     for (const k of this.keys) {
@@ -151,10 +161,12 @@ export class ToyBox extends GatePanel {
     if (it === 'beast' && !range.beasts.add(this.beast.id)) game.say(`${MOST} monsters at a time.`, 2);
     if (it === 'before' || it === 'after') this.gift = (this.gift + (it === 'after' ? 1 : POWERS.length - 1)) % POWERS.length;
     if (it === 'power') range.power(POWERS[this.gift]);
+    if (it.startsWith('game-')) { const id = it.slice(5); const on = range.games.kind === id; range.games.ask(on ? null : id); if (!on) { this.close(); return; } }
     if (it === 'clear') range.tidy(true);
     if (it === 'party') range.party(true);
     if (it === 'mood') range.set({ mood: MOODS[(MOODS.indexOf(range.beasts.mood) + 1) % (game.together.room.open ? 2 : 3)] });
     if (it === 'rules') range.set({ bonks: !range.bonks });
+    if (it === 'sky') range.set({ dark: !range.wilds.dark });
     if (it === 'moon') range.set({ moon: !range.moon });
     if (it === 'spam') range.set({ spam: !range.spam });
     if (it === 'apes') range.set({ apes: (range.many + 1) % 4 });
@@ -174,7 +186,11 @@ export class ToyBox extends GatePanel {
       const [x, y] = [k.x + k.w / 2, k.y + k.h / 2];
       if (k.arrow) this.arrow(x, y, k.arrow, ink);
       else if (k.face) { const big = k.h - 40; paint(pen, k.face, x - big / 2, k.y + 2, big); style.write(pen, this.beast.name, x, k.y + k.h - 22, 34, ink, { align: 'center', room: k.w - 16 }); }
-      else if (k.dot) {
+      else if (k.play) {
+        this[k.play](k.dot, k.x + 118, y);
+        style.write(pen, k.text, k.x + 236, y - 22, 62, ink, { weight: 900, room: k.w - 262 });
+        style.write(pen, k.small, k.x + 236, y + 46, 36, lit ? style.SUN : style.SOFT, { weight: 700, room: k.w - 262 });
+      } else if (k.dot) {
         const r = k.big > 3 ? 42 : 24;
         const drawn = { BALLOON: 'balloon', TRAMPOLINE: 'tramp', CANNON: 'cannon', 'COCO MINES': 'mine', 'STINK FRUIT': 'stink' }[k.text];
         const toy = drawn ?? (/DUCK/.test(k.text) ? 'duck' : /BANANA/.test(k.text) ? 'banana' : /BEACH/.test(k.text) ? 'beach' : 'ball');
@@ -238,6 +254,30 @@ export class ToyBox extends GatePanel {
     this.shape(colour, x, y, r, () => { for (let i = 0; i <= 28; i++) { const a = (i / 28) * 6.283; const d = r * (i % 2 ? 0.8 : 1.14); pen[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * d, y + Math.sin(a) * d); } });
     this.shape('#8a5a2c', x, y - r, r * 0.3, () => { pen.rect(x - r * 0.1, y - r * 1.4, r * 0.2, r * 0.45); });
   }
+
+  // Bildene på spillene.
+  football(colour, x, y) {
+    const { pen } = this;
+    Object.assign(pen, { strokeStyle: 'rgba(255, 244, 214, .45)', lineWidth: 3 });
+    for (let i = 1; i < 6; i++) { pen.beginPath(); pen.moveTo(x - 80 + i * 26.6, y - 58); pen.lineTo(x - 80 + i * 26.6, y + 58); pen.moveTo(x - 80, y - 60 + i * 20); pen.lineTo(x + 80, y - 60 + i * 20); pen.stroke(); }
+    for (const [w, tone] of [[17, '#2a1a04'], [11, colour]]) { Object.assign(pen, { strokeStyle: tone, lineWidth: w, lineJoin: 'round' }); pen.beginPath(); pen.moveTo(x - 80, y + 62); pen.lineTo(x - 80, y - 60); pen.lineTo(x + 80, y - 60); pen.lineTo(x + 80, y + 62); pen.stroke(); }
+    this.beach('#e2563f', x + 14, y + 20, 42);
+  }
+
+  coconut(colour, x, y) {
+    const { pen } = this;
+    const glow = pen.createRadialGradient(x, y, 10, x, y, 92);
+    glow.addColorStop(0, `${colour}cc`); glow.addColorStop(1, `${colour}00`);
+    pen.fillStyle = glow; pen.beginPath(); pen.arc(x, y, 92, 0, 7); pen.fill();
+    this.shape('#8a5530', x, y + 8, 50, () => { pen.arc(x, y + 8, 50, 0, 7); });
+    pen.fillStyle = '#2a1608';
+    for (const [dx, dy] of [[-15, -8], [15, -8], [0, 14]]) { pen.beginPath(); pen.arc(x + dx, y + dy, 7, 0, 7); pen.fill(); }
+    Object.assign(pen, { strokeStyle: '#f4ead2', lineWidth: 6, lineCap: 'round' });
+    pen.beginPath(); pen.moveTo(x + 8, y - 42); pen.quadraticCurveTo(x + 14, y - 66, x + 34, y - 66); pen.stroke();
+    this.shape('#ffd21f', x + 40, y - 66, 14, () => { for (let i = 0; i < 16; i++) { const a = i * 0.3927; const d = i % 2 ? 8 : 20; pen[i ? 'lineTo' : 'moveTo'](x + 40 + Math.cos(a) * d, y - 66 + Math.sin(a) * d); } });
+  }
+
+  hunt(colour, x, y) { paint(this.pen, 'vanlig', x - 88, y - 94, 176); }
 
   // En badeball: ballen med hvite striper.
   beach(colour, x, y, r) {

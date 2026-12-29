@@ -59,8 +59,9 @@ export class Beasts {
     const beast = { slot, kind, monster, at, goal: null, ready: false };
     this.list.push(beast);
     try {
-      if (!this.known.has(kind)) (await this.game.recruit(kind))();
-      this.known.add(kind);
+      const body = kind === 'skjold' ? 'kriger' : kind; // den samme kroppen, med skjold
+      if (!this.known.has(body)) (await this.game.recruit(body))();
+      this.known.add(body);
     } catch (error) { console.warn(kind, error); this.list.splice(this.list.indexOf(beast), 1); return; }
     if (this.range.gone || !this.list.includes(beast)) return;
     this.wake(monster);
@@ -83,6 +84,7 @@ export class Beasts {
       try { return f(); } finally { bane.eyes = eyes; }
     };
     const own = Object.getPrototypeOf(hunter);
+    if (this.range.wilds) { this.range.wilds.bane.duel.guide.lead(hunter); hunter.seeks = () => this.hungry; }
     hunter.depth = () => from(() => own.depth.call(hunter));
     hunter.update = (delta, ...rest) => from(() => {
       if (beast.fly) return this.soar(beast, Math.min(delta, 0.05));
@@ -238,6 +240,7 @@ export class Beasts {
     const { monster } = beast;
     delete monster.hunter.update;
     delete monster.hunter.depth;
+    this.range.wilds?.bane.duel.guide.free(monster.hunter);
     monster.prey = CALM;
     if (quick) { monster.banish(); monster.sunk = 1; monster.root.visible = false; }
   }
@@ -269,6 +272,7 @@ export class Beasts {
       if (monster.away > 0) {
         monster.away = Infinity;
         this.drop(b, false);
+        if (net.leads) this.range.games?.felled();
         if (!net.leads) { net.tell('felt', { i: b.slot }, net.boss); this.fallen = { slot: b.slot, until: this.range.clock + 1.5 }; }
         continue;
       }
