@@ -10,7 +10,7 @@ import { NOOKS, TREES, ground, opening, roll, toPath } from './villmark.js';
 
 const { cos, sin, hypot, PI } = Math;
 const V = (...a) => new THREE.Vector3(...a);
-const SEEN = 28;             // lenger unna enn dette tegnes de ikke
+const SEEN = 22;             // lenger unna enn dette tegnes de ikke
 const [WOOD, PALE, MOSSY] = [[1.3, 0.95, 0.6], [2.1, 1.5, 0.88], [1, 0.95, 0.85]];
 const [CREAM, RED, GOLD, TEAL, PINK, LILAC] = [[3.1, 2.6, 1.9], [3, 0.75, 0.42], [3.1, 1.75, 0.35], [0.4, 1.7, 1.75], [3.1, 1, 1.6], [1.7, 1.1, 3]];
 const PETALS = [[1.15, 1.05, 1], [1.2, 0.75, 1.1], [1.25, 1.1, 0.5], [0.95, 0.85, 1.35]];
@@ -36,13 +36,13 @@ function toadstool(wood, x, z, size, tint, up = 0) {
 }
 
 // En tue med blomster, og litt bregne under.
-function flowers(green, x, z, seed, big = 0.8, tint = PETALS[seed % 4]) {
+export function flowers(green, x, z, seed, big = 0.8, tint = PETALS[seed % 4]) {
   const p = at(x, z);
   for (let k = 0; k < 5; k++) { const a = k * 1.26 + seed; leaf(green, 'flower', [p[0] + 0.16 * cos(a), p[1], p[2] + 0.16 * sin(a)], [cos(a) * 0.32, 1, sin(a) * 0.32], big * (0.8 + 0.4 * roll(seed + k)), tint, a); }
   for (let k = 0; k < 3; k++) { const a = k * 2.1 + seed; leaf(green, 'fern', p, [cos(a), 0.7, sin(a)], big * 0.6, GREEN, a); }
 }
-const ferns = (green, x, z, seed, big = 1) => { for (let k = 0; k < 7; k++) { const a = k * 0.9 + seed; bent(green, 'fern', at(x, z), [cos(a), 1.1, sin(a)], big * (0.85 + 0.3 * roll(seed + k)), GREEN, { parts: 2, droop: 1.4 }); } };
-const broad = (green, x, z, seed, big = 1.3) => { for (let k = 0; k < 6; k++) { const a = k * 1.05 + seed; bent(green, (seed + k) % 3 ? 'monstera' : 'banana', at(x, z), [cos(a) * 0.8, 1.2, sin(a) * 0.8], big * (0.85 + 0.35 * roll(seed + k)), GREEN, { parts: 2, droop: 1.5 }); } };
+export const ferns = (green, x, z, seed, big = 1) => { for (let k = 0; k < 7; k++) { const a = k * 0.9 + seed; bent(green, 'fern', at(x, z), [cos(a), 1.1, sin(a)], big * (0.85 + 0.3 * roll(seed + k)), GREEN, { parts: 2, droop: 1.4 }); } };
+export const broad = (green, x, z, seed, big = 1.3) => { for (let k = 0; k < 6; k++) { const a = k * 1.05 + seed; bent(green, (seed + k) % 3 ? 'monstera' : 'banana', at(x, z), [cos(a) * 0.8, 1.2, sin(a) * 0.8], big * (0.85 + 0.35 * roll(seed + k)), GREEN, { parts: 2, droop: 1.5 }); } };
 
 // En lykt på en krokete stolpe.
 function lantern({ bark, wood }, lamps, x, z, turn, tall = 1.9) {

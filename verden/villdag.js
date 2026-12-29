@@ -39,6 +39,7 @@ import { TopLife } from './toppliv.js';
 import { FirstSteps } from './nykommer.js';
 import { FIRES, Village } from './landsby.js';
 import { buildNooks } from './skogrom.js';
+import { buildTemple } from './tempelplass.js';
 import { TopGate } from './toppport.js';
 import { night } from './villstoff.js';
 
@@ -94,7 +95,7 @@ export class Wilderness extends Secret {
     if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group, bane); // bare i jungelen selv, ikke i modusene som spilles her
     if (bane.race && !first) { this.rides = new Rides(this); this.swingway = new Swingway(this); }
     if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this), village: new Village(this) });
-    if (bane.race) buildNooks(this);
+    if (bane.race) { buildNooks(this); buildTemple(this); }
     this.plank = new Plank(this.game, this.top.both);
     if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
   }
