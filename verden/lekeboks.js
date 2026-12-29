@@ -131,7 +131,13 @@ export class ToyBox extends GatePanel {
   step(dx, dy) {
     const { camera, head, body } = this.game;
     const mid = (k) => [k.x + k.w / 2, k.y + k.h / 2];
-    const now = this.keys.find((k) => k.id === this.at) ?? this.keys[0];
+    // Ser du mellom to knapper, regnes det fra den som er nærmest blikket.
+    const eye = this.mesh.worldToLocal(head.clone());
+    const way = this.mesh.worldToLocal(head.clone().add(camera.getWorldDirection(new THREE.Vector3()))).sub(eye);
+    const far = Math.abs(way.z) > 0.01 ? -eye.z / way.z : 0;
+    const [gx, gy] = [((eye.x + way.x * far) / SIZE[0] + 0.5) * DOTS[0], (0.5 - (eye.y + way.y * far) / SIZE[1]) * DOTS[1]];
+    const off = (k) => Math.hypot(mid(k)[0] - gx, mid(k)[1] - gy);
+    const now = this.keys.find((k) => k.id === this.at) ?? this.keys.reduce((best, k) => (off(k) < off(best) ? k : best));
     const [x, y] = mid(now);
     let best = null;
     for (const k of this.keys) {
