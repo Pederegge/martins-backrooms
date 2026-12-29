@@ -30,7 +30,7 @@ export class WarMap {
   constructor(chapter) {
     const { game, group, defence } = chapter;
     Object.assign(this, { chapter, game, defence, open: false, spot: null, sure: false, eyed: null, age: 0, wait: 0, ready: {}, targets: [] });
-    if (!photo.src) photo.src = new URL('./bilder/borgkart-2.webp', import.meta.url).href;
+    if (!photo.src) photo.src = new URL('./bilder/borgkart-3.webp', import.meta.url).href;
     const { root: board, map, pen } = mounted(SIZE.map((n) => n * FRAME), [WIDE, HIGH], SUN);
     board.scale.setScalar(1 / FRAME);
     Object.assign(this, { root: new THREE.Group().add(board), map, pen });

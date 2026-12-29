@@ -3,11 +3,10 @@
 // Slår du på et tårn med klubba, skyter det fortere en stund, og en mur blir hel igjen. En brannpil i honningen setter fyr på den.
 import * as THREE from 'three';
 import { BENCH, FIRST_SLOT, HANG, KNOBS, LANES, SLOTS } from './borg.js';
-import { SHAPES } from './byggedeler.js';
-import { rich } from './dagslys.js';
 import { reach as toss } from './kokos.js';
-import { Pile, gritMany } from './ruinlys.js';
-import { gap } from './smaatt.js';
+import { BARK, BLOOD, CORD, DARK, GREY, IRON, ROCK, RUST, STEEL, STONE, SYRUP, barbs, beam, bind, hoop, rag, rough, sack, shade, sheet, stake } from './raavirke.js';
+import { Pile } from './ruinlys.js';
+import { gap, roll } from './smaatt.js';
 import { ground } from './villmark.js';
 
 // power er hvor mye det gjør, og blir ganget opp for hvert nivå. every er sekunder mellom skuddene, og far hvor langt det rekker. ends er de to siste utgavene.
@@ -38,99 +37,173 @@ const CRUSH = 6;         // og så hardt treffer den
 const [THICK, HALF] = [0.4, 1.45];
 const HOLD = 0.24;       // så nær tauet må hånden være
 
-const WOOD = [1.5, 0.92, 0.45];
-const DARK = [0.86, 0.5, 0.27];
-const CANE = [1.75, 1.18, 0.5];
-const ROPE = [2.2, 1.7, 1.0];
-const PALE = [2.3, 1.75, 1.1];
-const [TEAL, CORAL, SUNNY] = [[0.25, 1.35, 1.35], [2.5, 0.72, 0.42], [2.7, 1.85, 0.4]];
+const [PALE, SUNNY] = [[2.3, 1.75, 1.1], [2.7, 1.85, 0.4]];
+const HUSK = [0.62, 0.36, 0.2];
+const SOIL = [1.5, 0.95, 0.6];
 const at4 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 const globe = (p, x, y, z, r, tint, flat = 1) => p.add(new THREE.SphereGeometry(r, 12, 8), new THREE.Matrix4().makeScale(1, flat, 1).setPosition(x, y, z), tint, 0.3);
 
 const FORMS = {
-  plate(p) { // plassen der noe kan stå
-    p.add(new THREE.CylinderGeometry(0.86, 0.92, 0.09, 20), at4(0, 0.04, 0), DARK, 0.5);
-    p.add(new THREE.TorusGeometry(0.86, 0.05, 6, 24).rotateX(Math.PI / 2), at4(0, 0.09, 0), SUNNY, 0.3);
-    for (const t of [0, Math.PI / 2]) p.add(new THREE.BoxGeometry(0.62, 0.03, 0.15).rotateY(t), at4(0, 0.1, 0), SUNNY, 0.3);
-  },
-  spikes: SHAPES.pigger,
-  honey(p) { // en veltet krukke og en stor, klissete dam
-    for (const [x, z, r] of [[0, 0, 1.25], [0.75, 0.55, 0.8], [-0.8, 0.35, 0.85], [0.35, -0.85, 0.75], [-0.6, -0.75, 0.7]]) globe(p, x, 0.02, z, r, [2.5, 1.2, 0.12], 0.07);
-    p.add(new THREE.LatheGeometry([[0, 0], [0.24, 0.02], [0.33, 0.2], [0.33, 0.4], [0.22, 0.56], [0.27, 0.64], [0.2, 0.62], [0, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)), 16), new THREE.Matrix4().makeRotationZ(-1.25).setPosition(-1.15, 0.34, 0), WOOD, 0.4);
-    globe(p, -0.55, 0.16, 0, 0.24, [2.9, 1.5, 0.16], 0.7);
-  },
-  wall(p) { // spissede stokker på tvers av stien
-    for (let i = 0; i < 9; i++) {
-      const [x, h] = [(i - 4) * 0.38, 1.25 + 0.16 * ((i * 7) % 3)];
-      p.tube([x, -0.3, 0], [x, h, 0], 0.17, i % 2 ? WOOD : CANE, 9);
-      p.add(new THREE.ConeGeometry(0.17, 0.34, 9), at4(x, h + 0.17, 0), PALE, 0.3);
+  plate(p) { // plassen der noe kan stå: opprørt jord med stein rundt, tau mellom fire plugger og et malt kryss
+    p.as(STONE).add(new THREE.CylinderGeometry(0.84, 0.98, 0.08, 18), at4(0, 0.03, 0), SOIL, 0.5);
+    for (let i = 0; i < 13; i++) { const a = i * 0.483; p.as(STONE).add(new THREE.DodecahedronGeometry(0.1 + 0.06 * roll(i), 0), new THREE.Matrix4().makeRotationY(i).setPosition(0.93 * Math.cos(a), 0.05, 0.93 * Math.sin(a)), shade(ROCK, 0.5 + 0.35 * roll(i * 3)), 0.4); }
+    for (let i = 0; i < 4; i++) {
+      const [a, b] = [i, i + 1].map((k) => [0.8 * Math.cos(k * 1.571 + 0.785), 0.8 * Math.sin(k * 1.571 + 0.785)]);
+      stake(p, [a[0], -0.05, a[1]], [a[0] * 1.03, 0.36, a[1] * 1.03], 0.035, i, GREY, 6);
+      p.tube([a[0], 0.26, a[1]], [b[0], 0.26, b[1]], 0.012, SUNNY, 5);
     }
-    for (const y of [0.4, 0.98]) for (const z of [-0.2, 0.2]) p.tube([-1.72, y, z], [1.72, y, z], 0.065, y > 0.5 ? CORAL : TEAL, 8);
-    for (const x of [-1.1, 0, 1.1]) p.tube([x, 0.92, 0], [x, 1.05, 0], 0.27, ROPE, 9);
+    for (const t of [0.785, -0.785]) p.add(new THREE.BoxGeometry(0.86, 0.03, 0.13).rotateY(t), at4(0, 0.075, 0), SUNNY, 0.3);
   },
-  coconuts(p) { // en kaster med skål. Den peker langs z
-    p.add(new THREE.CylinderGeometry(0.62, 0.72, 0.35, 14), at4(0, 0.17, 0), DARK, 0.5);
-    for (const s of [-1, 1]) { p.tube([s * 0.42, 0.3, -0.3], [s * 0.36, 1.35, 0.05], 0.085, WOOD, 9); p.tube([s * 0.42, 0.3, 0.42], [s * 0.36, 1.35, 0.05], 0.085, WOOD, 9); }
-    p.tube([-0.5, 1.33, 0.05], [0.5, 1.33, 0.05], 0.08, TEAL, 9);
-    p.tube([0, 0.55, 0.45], [0, 2.1, -0.55], 0.075, CANE, 9);
-    p.add(new THREE.SphereGeometry(0.27, 14, 7, 0, 6.283, 1.571, 1.571), at4(0, 2.22, -0.6), CORAL, 0.3);
-    globe(p, 0, 2.24, -0.6, 0.19, [0.75, 0.42, 0.22]);
-    for (const [x, y, z] of [[0.72, 0.18, 0.4], [0.86, 0.18, 0.05], [0.76, 0.46, 0.22]]) globe(p, x, y, z, 0.17, [0.75, 0.42, 0.22]);
+  spikes(p) { // en grøft med svidde påler som peker mot dem, og jernpigger imellom
+    p.as(STONE).add(new THREE.SphereGeometry(1, 14, 6), new THREE.Matrix4().makeScale(1.32, 0.13, 0.95), SOIL, 0.4);
+    for (const z of [-0.45, 0.45]) beam(p, [-1.2, 0.15, z], [1.2, 0.17, z], 0.075, z, DARK, 7);
+    for (let i = 0; i < 13; i++) {
+      const [x, s] = [(i - 6) * 0.185, i % 2 ? 1 : -1];
+      const tip = [x + 0.2 * (roll(i) - 0.5), 0.78 + 0.34 * roll(i * 3), s * (0.55 + 0.16 * roll(i * 5))];
+      stake(p, [x, -0.05, s * -0.32], tip, 0.055 + 0.015 * roll(i * 7), i, i % 3 ? BARK : DARK);
+      if (i % 3 === 0) bind(p, [x, 0.17, s * -0.2], 0.085, 'z', i);
+    }
+    for (let i = 0; i < 7; i++) { const x = (i - 3) * 0.36; p.as(IRON).tube([x, 0, 0], [x + 0.06, 0.5 + 0.12 * roll(i), 0.1 * (roll(i * 2) - 0.5)], 0.026, STEEL, 5, 0.003); }
+    barbs(p, [-1.2, 0.4, 0.5], [1.2, 0.4, 0.5], 0.08, 2);
+    barbs(p, [-1.2, 0.4, -0.5], [1.2, 0.4, -0.5], 0.08, 6);
   },
-  darts(p) { // et tårn på tre bein med en armbrøst på toppen
-    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; p.tube([Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62], [Math.cos(a) * 0.12, 1.75, Math.sin(a) * 0.12], 0.075, CANE, 8); }
-    for (const [y, r] of [[0.6, 0.45], [1.7, 0.2]]) p.add(new THREE.TorusGeometry(r, 0.045, 6, 18).rotateX(Math.PI / 2), at4(0, y, 0), ROPE, 0.3);
-    p.tube([0, 1.95, -0.5], [0, 1.95, 0.65], 0.085, WOOD, 9);
-    for (const s of [-1, 1]) { p.tube([0, 1.95, 0.5], [s * 0.45, 1.98, 0.36], 0.05, TEAL, 8); p.tube([s * 0.45, 1.98, 0.36], [s * 0.72, 2.0, 0.08], 0.042, TEAL, 8, 0.02); p.tube([s * 0.7, 2, 0.1], [0, 2.0, -0.3], 0.012, PALE, 5); }
-    p.tube([0, 2.06, -0.3], [0, 2.06, 0.72], 0.02, PALE, 6);
+  honey(p) { // en veltet tønne og en stor, klissete dam
+    for (const [x, z, r] of [[0, 0, 1.25], [0.75, 0.55, 0.8], [-0.8, 0.35, 0.85], [0.35, -0.85, 0.75], [-0.6, -0.75, 0.7]]) p.as(SYRUP).add(new THREE.SphereGeometry(r, 14, 7), new THREE.Matrix4().makeScale(1, 0.07, 1).setPosition(x, 0.02, z), [3.0, 1.15, 0.08], 0.3);
+    for (let i = 0; i < 9; i++) { const a = i * 0.698; p.box([-1.2, 0.32 + 0.26 * Math.sin(a), 0.26 * Math.cos(a)], [0.8, 0.045, 0.195], { turn: new THREE.Matrix4().makeRotationX(-a + Math.PI / 2), tint: shade(i % 2 ? BARK : GREY, 0.8) }); }
+    for (const x of [-1.52, -1.2, -0.88]) p.as(IRON).add(new THREE.TorusGeometry(0.29, 0.022, 5, 16).rotateY(Math.PI / 2), at4(x, 0.32, 0), RUST, 0.4);
+    p.as(SYRUP).add(new THREE.SphereGeometry(0.24, 12, 7), new THREE.Matrix4().makeScale(1.5, 0.75, 1).setPosition(-0.72, 0.13, 0), [3.4, 1.35, 0.1], 0.3);
+    for (let i = 0; i < 5; i++) stake(p, [-0.4 + 0.35 * i, -0.02, 0.5 - 0.3 * (i % 3)], [-0.36 + 0.35 * i, 0.16 + 0.1 * roll(i), 0.52 - 0.3 * (i % 3)], 0.03, i, DARK, 5);
   },
-  log(p) { // stokken i porten, med pigger rundt
-    p.tube([-HALF, 0, 0], [HALF, 0, 0], THICK, WOOD, 13);
-    for (const s of [-1, 1]) { p.tube([s * HALF, 0, 0], [s * (HALF + 0.02), 0, 0], THICK * 0.86, PALE, 13); p.tube([s * 0.85, 0, 0], [s * 0.99, 0, 0], THICK + 0.035, CORAL, 13); }
-    for (let i = 0; i < 15; i++) { const a = i * 2.4; const x = -1.2 + (i % 5) * 0.6; if (Math.abs(Math.abs(x) - 0.92) < 0.15) continue; p.tube([x, Math.cos(a) * THICK * 0.9, Math.sin(a) * THICK * 0.9], [x, Math.cos(a) * (THICK + 0.24), Math.sin(a) * (THICK + 0.24)], 0.07, PALE, 6, 0.006); }
+  wall(p) { // tette, spisse stokker på tvers av stien, med jern på forsiden, sekker bak og påler som støtter
+    for (let i = 0; i < 12; i++) {
+      const x = (i - 5.5) * 0.283;
+      stake(p, [x, -0.3, 0.05 * (i % 2)], [x + 0.05 * (roll(i) - 0.5), 1.42 + 0.36 * roll(i * 7), 0.05 * (i % 2)], 0.15, i * 3, i % 4 === 1 ? GREY : BARK, 8);
+    }
+    for (const [y, z] of [[0.42, 0.2], [1.05, 0.2], [0.5, -0.17], [1.1, -0.17]]) beam(p, [-1.78, y, z], [1.78, y + 0.04, z], 0.065, y, DARK);
+    for (const x of [-1.25, -0.1, 1.2]) for (const y of [0.43, 1.07]) bind(p, [x, y, 0.1], 0.19, 'x', x + y);
+    // To plater er spikret på ut mot dem.
+    sheet(p, [-1.5, 0.98, 0.27], [-0.45, 0.92, 0.27], [-0.42, 0.12, 0.27], [-1.46, 0.08, 0.27], 2);
+    sheet(p, [0.35, 1.3, 0.28], [1.05, 1.36, 0.28], [1.1, 0.6, 0.28], [0.4, 0.55, 0.28], 7, [0.62, 0.72, 0.42]);
+    for (const x of [-1.55, -0.55, 0.5, 1.5]) stake(p, [x, 0.1, 0.05], [x * 1.04, 0.82, 0.85], 0.06, x, GREY);
+    for (const x of [-1.2, 1.2]) beam(p, [x, 0, -0.95], [x, 1.1, -0.1], 0.07, x, BARK);
+    for (let i = 0; i < 6; i++) sack(p, [-1.4 + 0.56 * i, -0.03, -0.42], 0, i * 3);
+    for (let i = 0; i < 4; i++) sack(p, [-0.9 + 0.58 * i, 0.15, -0.4], 0, i * 5 + 40);
+    barbs(p, [-1.75, 1.62, 0.12], [1.75, 1.66, 0.12], 0.1, 3);
   },
-  knob(p) { globe(p, 0, 0, 0, 0.13, CORAL); p.tube([0, -0.13, 0], [0, -0.17, 0], 0.07, ROPE, 8); p.tube([0, 0.12, 0], [0, 0.17, 0], 0.06, ROPE, 8); },
-  nut(p) { globe(p, 0, 0, 0, 0.17, [0.75, 0.42, 0.22]); },
+  coconuts(p) { // en kaster av rå stokker, med jernskål, motvekt av stein og tau. Den peker langs z
+    for (const s of [-1, 1]) {
+      beam(p, [s * 0.46, 0.12, -0.75], [s * 0.46, 0.12, 0.75], 0.1, s, BARK);
+      beam(p, [s * 0.46, 0.1, -0.5], [s * 0.38, 1.42, 0.05], 0.075, s + 3, GREY); beam(p, [s * 0.46, 0.1, 0.6], [s * 0.38, 1.42, 0.05], 0.075, s + 5, BARK);
+      bind(p, [s * 0.38, 1.34, 0.05], 0.11, 'y', s);
+      p.as(IRON).box([s * 0.46, 0.13, 0.05], [0.24, 0.12, 0.3], { tint: RUST });
+    }
+    for (const z of [-0.62, 0.62]) beam(p, [-0.62, 0.2, z], [0.62, 0.2, z], 0.08, z, DARK);
+    p.as(IRON).tube([-0.52, 1.36, 0.05], [0.52, 1.36, 0.05], 0.05, STEEL, 8);
+    beam(p, [0, 0.62, 0.42], [0, 2.12, -0.55], 0.075, 2, GREY);
+    for (const t of [0.25, 0.75]) hoop(p, [0, 0.62 + 1.5 * t, 0.42 - 0.97 * t], [0, 0.7 + 1.5 * t, 0.37 - 0.97 * t], 0.085, t);
+    p.as(IRON).add(new THREE.SphereGeometry(0.28, 12, 6, 0, 6.283, 1.571, 1.571), at4(0, 2.22, -0.6), RUST, 0.3);
+    globe(p, 0, 2.24, -0.6, 0.19, HUSK);
+    // Et nett med stein som drar armen ned.
+    for (const [x, y, z, r] of [[0, 0.5, 0.52, 0.17], [0.11, 0.38, 0.44, 0.13], [-0.1, 0.36, 0.54, 0.14]]) p.as(STONE).add(new THREE.DodecahedronGeometry(r, 0), at4(x, y, z), shade(ROCK, 0.65), 0.4);
+    for (const x of [-0.12, 0.12]) p.tube([x, 0.3, 0.48], [x * 0.4, 0.78, 0.36], 0.016, CORD, 5);
+    for (const [x, y, z] of [[0.78, 0.16, 0.4], [0.94, 0.16, 0.05], [0.82, 0.44, 0.22]]) globe(p, x, y, z, 0.17, HUSK);
+    for (let i = 0; i < 3; i++) sack(p, [-0.86, -0.02 + 0.17 * i, 0.1 * (i % 2)], 1.57, i);
+  },
+  darts(p) { // en stor armbrøst av bladfjærer på tre bein, med skjold foran
+    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; beam(p, [Math.cos(a) * 0.66, -0.05, Math.sin(a) * 0.66], [Math.cos(a) * 0.1, 1.8, Math.sin(a) * 0.1], 0.07, i, i ? BARK : GREY); }
+    for (const [y, r] of [[0.62, 0.45], [1.62, 0.2]]) for (let i = 0; i < 3; i++) { const [a, b] = [i, i + 1].map((k) => k * 2.094 + 0.5); p.tube([Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(b) * r, y, Math.sin(b) * r], 0.032, DARK, 6); }
+    bind(p, [0, 1.76, 0], 0.17, 'y', 2);
+    beam(p, [0, 1.95, -0.55], [0, 1.95, 0.7], 0.08, 4, GREY);
+    for (const z of [-0.35, 0.1, 0.5]) hoop(p, [0, 1.95, z], [0, 1.95, z + 0.07], 0.088, z);
+    for (const s of [-1, 1]) {
+      const q = p.as(IRON);
+      for (const [k, w] of [[0, 1], [1, 0.72], [2, 0.45]]) { q.tube([0, 1.97 + k * 0.028, 0.54], [s * 0.45 * w, 2.0 + k * 0.028, 0.54 - 0.18 * w], 0.03, k ? STEEL : RUST, 6); if (w > 0.6) q.tube([s * 0.45 * w, 2.0 + k * 0.028, 0.54 - 0.18 * w], [s * 0.76 * w, 2.02 + k * 0.028, 0.54 - 0.46 * w], 0.026, k ? STEEL : RUST, 6, 0.014); }
+      p.tube([s * 0.74, 2.02, 0.09], [0, 2.02, -0.32], 0.011, CORD, 5);
+      sheet(p, [s * 0.1, 2.22, 0.66], [s * 0.42, 2.18, 0.58], [s * 0.4, 1.62, 0.58], [s * 0.1, 1.58, 0.66], s + 2, [0.62, 0.72, 0.42]);
+    }
+    stake(p, [0, 2.06, -0.32], [0, 2.06, 0.82], 0.02, 1, GREY, 6);
+    for (let i = 0; i < 5; i++) stake(p, [0.3 + 0.05 * i, 0, -0.42], [0.22 + 0.05 * i, 0.95, -0.24], 0.018, i, GREY, 5);
+  },
+  log(p) { // stokken i porten, full av pigger av jern
+    p.tube([-HALF, 0, 0], [HALF, 0, 0], THICK, shade(BARK, 1.1), 13);
+    for (const s of [-1, 1]) { p.tube([s * HALF, 0, 0], [s * (HALF + 0.02), 0, 0], THICK * 0.9, shade(GREY, 1.25), 13); hoop(p, [s * 0.85, 0, 0], [s * 0.99, 0, 0], THICK + 0.03, s); }
+    for (const x of [-0.3, 0.3]) bind(p, [x, 0, 0], THICK, 'x', x);
+    for (let i = 0; i < 30; i++) { const a = i * 2.4; const x = -1.3 + (i % 7) * 0.433; if (Math.abs(Math.abs(x) - 0.92) < 0.1) continue; p.as(IRON).tube([x, Math.cos(a) * THICK * 0.9, Math.sin(a) * THICK * 0.9], [x, Math.cos(a) * (THICK + 0.27), Math.sin(a) * (THICK + 0.27)], 0.048, i % 3 ? STEEL : RUST, 6, 0.004); }
+  },
+  knob(p) { globe(p, 0, 0, 0, 0.13, BLOOD); p.tube([0, -0.13, 0], [0, -0.17, 0], 0.07, CORD, 8); p.tube([0, 0.12, 0], [0, 0.17, 0], 0.06, CORD, 8); },
+  nut(p) { globe(p, 0, 0, 0, 0.17, HUSK); },
   gold(p) { // en gullkokosnøtt
     globe(p, 0, 0, 0, 0.2, [3.2, 2.0, 0.28], 0.94);
     for (const a of [0, 2.09, 4.19]) globe(p, 0.075 * Math.cos(a), 0.05 + 0.075 * Math.sin(a), 0.165, 0.035, [0.5, 0.26, 0.06]);
     for (const a of [0.3, 2.4, 4.5]) p.tube([0, 0.17, 0], [0.13 * Math.cos(a), 0.29, 0.13 * Math.sin(a)], 0.03, [0.7, 1.7, 0.35], 5, 0.004);
   },
-  bench(p) { // arbeidsbenken med en bue og en klubbe på
-    for (const [x, z] of [[-0.7, -0.28], [0.7, -0.28], [-0.7, 0.28], [0.7, 0.28]]) p.tube([x, -0.1, z], [x, 0.72, z], 0.07, CANE, 8);
-    for (let i = 0; i < 4; i++) p.add(new THREE.BoxGeometry(1.75, 0.09, 0.19), at4(0, 0.77, -0.3 + i * 0.2), i % 2 ? WOOD : CANE, 0.4);
-    for (const x of [-0.8, 0.8]) p.tube([x, 0.7, -0.36], [x, 1.75, -0.36], 0.05, WOOD, 8);
-    p.tube([-0.9, 1.7, -0.36], [0.9, 1.7, -0.36], 0.05, TEAL, 8);
-    for (let i = 0; i < 8; i++) { const [a, b] = [i, i + 1].map((k) => -1.1 + k * 0.275); p.tube([-0.62 + 0.36 * Math.cos(a), 1.25 + 0.4 * Math.sin(a), -0.3], [-0.62 + 0.36 * Math.cos(b), 1.25 + 0.4 * Math.sin(b), -0.3], 0.028, CORAL, 7); }
+  bench(p) { // arbeidsbenken: grove bord, en skrustikke og våpnene på en ramme bak
+    for (const [x, z] of [[-0.7, -0.28], [0.7, -0.28], [-0.7, 0.28], [0.7, 0.28]]) beam(p, [x * 1.06, -0.1, z * 1.1], [x, 0.72, z], 0.07, x + z);
+    for (let i = 0; i < 4; i++) p.box([0.03 * (roll(i) - 0.5), 0.77, -0.3 + i * 0.2], [1.8, 0.09, 0.185], { tint: shade(i % 2 ? GREY : BARK, 0.95), skew: 0.03, seed: i });
+    for (const x of [-0.8, 0.8]) stake(p, [x, 0.7, -0.36], [x * 1.02, 1.95, -0.36], 0.05, x);
+    beam(p, [-0.95, 1.7, -0.36], [0.95, 1.72, -0.36], 0.045, 3, DARK);
+    for (const x of [-0.8, 0.8]) bind(p, [x, 1.7, -0.36], 0.06, 'y', x);
+    for (let i = 0; i < 8; i++) { const [a, b] = [i, i + 1].map((k) => -1.1 + k * 0.275); p.tube([-0.62 + 0.36 * Math.cos(a), 1.25 + 0.4 * Math.sin(a), -0.3], [-0.62 + 0.36 * Math.cos(b), 1.25 + 0.4 * Math.sin(b), -0.3], 0.028, i === 3 || i === 4 ? CORD : GREY, 7); }
     p.tube([-0.457, 0.893, -0.3], [-0.457, 1.607, -0.3], 0.009, PALE, 5);
-    p.tube([0.5, 0.9, -0.3], [0.5, 1.35, -0.3], 0.045, WOOD, 8, 0.065);
-    globe(p, 0.5, 1.45, -0.3, 0.16, SUNNY);
-    p.tube([0.1, 0.84, 0.05], [0.4, 0.84, 0.2], 0.05, PALE, 8);
+    p.tube([0.5, 0.9, -0.3], [0.5, 1.35, -0.3], 0.045, BARK, 8, 0.065);
+    p.as(IRON).add(new THREE.IcosahedronGeometry(0.15, 1), at4(0.5, 1.45, -0.3), STEEL, 0.3);
+    for (let i = 0; i < 8; i++) { const a = i * 0.785; p.as(IRON).tube([0.5 + 0.12 * Math.cos(a), 1.45 + 0.12 * Math.sin(a), -0.3], [0.5 + 0.23 * Math.cos(a), 1.45 + 0.23 * Math.sin(a), -0.28], 0.025, RUST, 5, 0.003); }
+    p.as(IRON).box([0.62, 0.88, 0.12], [0.16, 0.13, 0.22], { tint: RUST });
+    p.as(IRON).tube([0.62, 0.9, 0.2], [0.62, 0.9, 0.42], 0.018, STEEL, 6);
+    p.as(IRON).tube([0.54, 0.9, 0.4], [0.7, 0.9, 0.4], 0.012, STEEL, 5);
+    for (let i = 0; i < 4; i++) stake(p, [-0.25 + i * 0.06, 0.84, 0.28], [0.12 + i * 0.05, 0.84, -0.1], 0.014, i, GREY, 5);
+    rag(p, (u, v) => [-0.75 + 0.45 * u, 0.83 - 0.35 * Math.max(0, v - 0.35), 0.16 + 0.27 * Math.min(1, v * 1.5)], [0.62, 0.72, 0.42], { wide: 3, tall: 5, torn: 0.2 });
   },
-  flame(p) { // en flamme
-    for (const [x, z, h, r] of [[0, 0, 0.75, 0.17], [0.16, 0.06, 0.5, 0.12], [-0.13, 0.11, 0.55, 0.13], [0.02, -0.15, 0.45, 0.12]]) p.add(new THREE.ConeGeometry(r, h, 7), at4(x, h / 2, z), h > 0.6 ? [6, 3.6, 0.6] : [6, 1.7, 0.2], 0.1);
+  flame(p) { // tunger av ild. Den blå fargen er hvor høyt oppe i tungen det er, og resten gjør FIRE
+    for (const [n, [x, z, h, r]] of [[0, 0, 0.95, 0.2], [0.17, 0.06, 0.62, 0.13], [-0.15, 0.12, 0.72, 0.14], [0.03, -0.17, 0.55, 0.12]].entries()) {
+      const g = new THREE.CylinderGeometry(1, 1, 1, 7, 5, true);
+      const at = g.attributes.position;
+      const tint = [];
+      for (let i = 0; i < at.count; i++) {
+        const t = at.getY(i) + 0.5;
+        const wide = r * (t < 0.25 ? 0.7 + 1.2 * t : (1 - ((t - 0.25) / 0.75) ** 1.6)) + 0.002;
+        at.setXYZ(i, x * (1 - 0.5 * t) + at.getX(i) * wide + 0.1 * t * Math.sin(t * 4 + n * 2), h * t, z * (1 - 0.5 * t) + at.getZ(i) * wide + 0.1 * t * Math.cos(t * 3.4 + n * 1.7));
+        tint.push(HOT, 0, t);
+      }
+      g.computeVertexNormals();
+      p.add(g, new THREE.Matrix4(), tint);
+    }
   },
-  crown(p) { // en krone på det som er blitt så sterkt det kan bli
-    p.add(new THREE.TorusGeometry(0.2, 0.04, 6, 18).rotateX(Math.PI / 2), at4(0, 0, 0), SUNNY, 0.2);
-    for (let i = 0; i < 6; i++) { const a = i * 1.047; p.tube([0.2 * Math.cos(a), 0, 0.2 * Math.sin(a)], [0.24 * Math.cos(a), 0.2, 0.24 * Math.sin(a)], 0.05, SUNNY, 5, 0.006); }
+  crown(p) { // en revet fane på et spyd, over det som er blitt så sterkt det kan bli
+    stake(p, [0, -0.3, 0], [0, 0.5, 0], 0.018, 1, GREY, 6);
+    rag(p, (u, v) => [0.02 + 0.34 * u, 0.36 - 0.24 * v * (1 - 0.35 * u), 0.03 * Math.sin(u * 5)], SUNNY, { wide: 4, tall: 3, torn: 0.35, seed: 2, kind: 0 });
   },
   bee(p) { const dot = (x, y, z, r, tint, flat = 1) => p.add(new THREE.IcosahedronGeometry(r, 0), new THREE.Matrix4().makeScale(1, flat, 1).setPosition(x, y, z), tint, 0.3); dot(0, 0, 0, 0.065, [4, 2.6, 0.2]); dot(0, 0, -0.05, 0.05, [0.15, 0.1, 0.05]); for (const s of [-1, 1]) dot(s * 0.06, 0.05, 0, 0.05, PALE, 0.25); },
   mark(p) { // pila over en tom plass: her kan du bygge
     p.add(new THREE.ConeGeometry(0.3, 0.36, 4).rotateX(Math.PI), at4(0, 0.18, 0), [5, 3.4, 0.5], 0.2);
     p.add(new THREE.BoxGeometry(0.2, 0.34, 0.2).rotateY(Math.PI / 4), at4(0, 0.52, 0), [5, 3.4, 0.5], 0.2);
   },
-  dart(p) { p.tube([0, 0, -0.3], [0, 0, 0.25], 0.016, CANE, 6); p.add(new THREE.ConeGeometry(0.045, 0.16, 5).rotateX(Math.PI / 2), at4(0, 0, 0.32), CORAL, 0.3); },
+  dart(p) { p.tube([0, 0, -0.3], [0, 0, 0.25], 0.016, GREY, 6); p.add(new THREE.ConeGeometry(0.045, 0.16, 5).rotateX(Math.PI / 2), at4(0, 0, 0.32), BLOOD, 0.3); },
 };
 const ROOM = { plate: SLOTS.length, log: LANES.length, gold: GOLDS, bench: 1 };
 // Småtingene tegnes i én omgang. Hver av dem får hele haugen, og bare den delen som er valgt, har noen størrelse.
 const SMALL = ['knob', 'nut', 'dart', 'flame', 'crown', 'bee', 'mark'];
 const BITS = 110;
 
+// Flammene har en egen farge ingen andre har. De er gule nederst og røde øverst, revne i toppen, og slikker oppover.
+const HOT = 12;
+const FIRE = /* glsl */`
+  if (vKind < 0.5 && vTint.r > ${HOT - 1}.0) {
+    float up_ = vTint.b, lick = texture2D(uNoise, vec2((vP.x + vP.z) * 0.9 + n.x * 0.12, vP.y * 0.55 - uTime * 0.75)).r;
+    float heat = 1.25 - 1.15 * up_ + 1.5 * (lick - 0.5);
+    if (heat < 0.22) discard;
+    float rim = max(dot(n, v), 0.0);
+    heat *= 0.55 + 0.6 * rim;
+    c = mix(vec3(0.95, 0.1, 0.01), vec3(1.5, 0.52, 0.04), smoothstep(0.2, 0.5, heat));
+    c = mix(c, vec3(1.9, 1.35, 0.42), smoothstep(0.5, 0.95, heat));
+  }`;
+
 // Det samme materialet, men bare den delen av haugen som er valgt, blir tegnet.
 function sorted(material) {
   const m = material.clone();
   m.uniforms = material.uniforms;
   m.vertexShader = m.vertexShader.replace('attribute float tone;', 'attribute float tone, part, pick;').replace('position * place.w', 'position * (place.w * step(abs(part - pick), 0.5))');
+  m.fragmentShader = m.fragmentShader.replace('gl_FragColor =', `${FIRE}\n      gl_FragColor =`);
   return m;
 }
 
@@ -144,7 +217,7 @@ export class Defence {
     Object.assign(this, { chapter, game, bane, horde, purse, boost, net, time: 0 });
     this.group = new THREE.Group();
     chapter.group.add(this.group);
-    const material = rich(gritMany(bane.scenery.plank, { pale: 0.84, bright: 3.1 }), { relief: 0.02, moss: 0.03, worn: 0.2 });
+    const material = rough(bane.scenery.plank, { relief: 0.024, moss: 0.03, worn: 0.35 });
     this.meshes = Object.fromEntries([...Object.keys(FORMS).filter((k) => !SMALL.includes(k)), 'small'].map((kind) => {
       const small = kind === 'small';
       const pile = new Pile();
