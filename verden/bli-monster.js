@@ -26,6 +26,7 @@ import { KINDS } from '../monstre/monster.js';
 import { powerOf } from '../monstre/monsterevner.js';
 import { Standing } from './stilling.js';
 import { enter, openList } from './toppliste.js';
+import { pick } from './valg.js';
 
 // Slik er du som monster. speed er farten din, reach hvor langt unna du kan ta en ape, og roar hvor langt brølet når. De andre er omtrent som den store.
 const BODIES = {
@@ -69,6 +70,7 @@ const { clamp, lerp } = THREE.MathUtils;
 
 // Stedet er nytt hver gang, men likt for alle som har det samme tallet.
 export async function map(portal = null) {
+  if (portal?.ground ? portal.ground.startsWith('romning:') : pick('monsteret', 'play') === 'escape') return (await import('./romning.js')).map(portal);
   const seed = /^monsteret:\d{1,6}$/.test(portal?.ground) ? Number(portal.ground.split(':')[1]) : newSeed();
   const bane = same(seed, () => make(`monsteret:${seed}`));
   const start = bane.things.find((t) => t.type === 'start');

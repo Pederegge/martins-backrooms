@@ -54,8 +54,8 @@ const SHOTS = [
   // Ved jageren. De hopper opp etter tur og setter seg. Bo er den siste.
   { long: 3.6, go(f) {
     cast(f, [3.4, 4.2, 4.9, 6.6]);
-    f.stand(at(f, 4.1, 3.5).x, at(f, 0, 3.5).z, at(f, 0.5, 0.1), -0.02);
-    f.raise(f.floor + 1.75);
+    f.stand(at(f, 4.3, 5.2).x, at(f, 0, 5.2).z, at(f, 0.9, 0), -0.03); // hele jeten, fra nesa og bakover
+    f.raise(f.floor + 2.1);
   }, play(f, t, delta) {
     for (const [i, h] of f.outs.entries()) {
       if (!h) continue;
@@ -96,7 +96,8 @@ export class BoardFilm extends Cuts {
     super(game, SHOTS, done, { clear: true });
     const { bane } = game;
     this.pod = { x: pod.position.x, y: 1.4, z: pod.position.z };
-    if (pod.cabin) pod.cabin.visible = true;
+    pod.open?.();
+    game.world?.showWay?.(false); // søylen over utgangen står midt i cockpiten
     this.floor = bane.groundAt(game.head.x, game.head.z);
     this.side = [1, -1].map((s) => { let n = 0; while (n < 12 && bane.isInside(this.pod.x + s * (n + 1), this.pod.z)) n++; return [n, s]; }).sort((a, b) => b[0] - a[0])[0][1];
     this.hid = (game.quest.friends?.mates ?? []).map((m) => m.chimp.root).filter((o) => o.visible);
