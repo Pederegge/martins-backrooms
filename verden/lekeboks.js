@@ -12,6 +12,7 @@ import * as style from './tavlestil.js';
 const DOTS = [1024, 952];
 const SIZE = [1.3, 1.21];    // meter
 const STEPS = { PadUp: [0, -1], PadDown: [0, 1], PadLeft: [-1, 0], PadRight: [1, 0] }; // styrekrysset, se handkontroll.js
+const LOWEST = 0.9;          // meter fra gulvet til midten av panelet, minst
 const OUT = 0.36;            // det samme som i portalpanel.js
 const [WIDE, HIGH] = [240, 150];
 const COLOUR = '#ff8fd0';
@@ -51,7 +52,9 @@ export class ToyBox extends GatePanel {
     this.shut = true; // knappen som åpnet det, er nede ennå
     game.noteLeft = 0; // beskjeden skal ikke stå foran
     this.lay();
-    mesh.position.copy(at).setY(game.head.y + (game.inVR ? -0.04 : 0.04));
+    // Sitter eller huker du deg, ville knappene nederst vært nede i gulvet, der hånden ikke kommer til.
+    const floor = this.range.floor(game.head.x, game.head.z, game.head.y);
+    mesh.position.copy(at).setY(game.inVR ? Math.max(game.head.y - 0.04, floor + LOWEST) : game.head.y + 0.04);
     mesh.rotation.y = Math.atan2(out.x, out.z);
     mesh.visible = true;
     mesh.scale.setScalar(0.01);
@@ -86,13 +89,15 @@ export class ToyBox extends GatePanel {
       list.push({ id: 'before', x: 32, y: 578, w: 120, h: 150, arrow: -1 }, { id: 'power', x: 164, y: 578, w: 696, h: 150, text: SKILLS[gift].name.toUpperCase(), small: 'USE A POWER', ring: SKILLS[gift].colour }, { id: 'after', x: 872, y: 578, w: 120, h: 150, arrow: 1 });
     }
     if (this.page === 'rules') {
-      const rows = [['rules', range.bonks ? 'BONKS' : 'JUST PLAY', 'RULES', range.bonks], ['moon', range.moon ? 'MOON' : 'EARTH', 'JUMP LIKE ON', range.moon], ['apes', String(range.many), 'OTHER APES', range.many > 0], ['spam', range.spam ? 'ON' : 'OFF', 'UNLIMITED AMMO', range.spam]];
-      rows.forEach(([id, text, small, on], i) => list.push({ id, x: 32 + (i % 2) * 486, y: 200 + Math.floor(i / 2) * 186, w: 474, h: 174, text, small, on }));
+      const rows = [['rules', range.bonks ? 'BONKS' : 'JUST PLAY', 'RULES', range.bonks], ['moon', range.moon ? 'MOON' : 'EARTH', 'JUMP LIKE ON', range.moon], ['apes', String(range.many), 'OTHER APES', range.many > 0]];
+      rows.forEach(([id, text, small, on], i) => list.push({ id, x: 32 + (i % 2) * 486, y: 200 + Math.floor(i / 2) * 186, w: id === 'apes' ? 960 : 474, h: 174, text, small, on }));
       const { wilds } = range; // bare i jungelen er det dag og natt
       if (wilds) list.push({ id: 'sky', x: 518, y: 572, w: 474, h: 156, text: wilds.dark ? 'NIGHT' : 'DAY', small: 'THE SKY', on: wilds.dark });
       list.push({ id: 'party', x: 32, y: 572, w: wilds ? 474 : 960, h: 156, text: 'PARTY!' });
     }
-    list.push({ id: 'clear', x: 32, y: 846, w: 474, h: 82, text: 'CLEAN UP' }, { id: 'back', x: 518, y: 846, w: 474, h: 82, text: 'CLOSE' });
+    // Ammoen står nederst på alle sidene, for den ble ikke funnet da den lå under RULES.
+    const ammo = this.game.together.room.open ? 'FRIENDS ONLY' : range.spam ? 'ON' : 'OFF';
+    list.push({ id: 'clear', x: 32, y: 834, w: 270, h: 96, text: 'CLEAN UP' }, { id: 'spam', x: 314, y: 834, w: 396, h: 96, text: ammo, small: 'UNLIMITED AMMO', on: range.spam }, { id: 'back', x: 722, y: 834, w: 270, h: 96, text: 'CLOSE' });
     this.keys = list;
   }
 
@@ -197,8 +202,8 @@ export class ToyBox extends GatePanel {
         this[toy](k.dot, x, k.y + 54, r);
         style.write(pen, k.text, x, k.y + 118, 27, ink, { align: 'center', room: k.w - 16 });
       } else {
-        style.write(pen, k.text, x, k.small ? y + 14 : y, k.h < 100 ? 48 : 42, ink, { align: 'center', weight: 900, room: k.w - 20 });
-        if (k.small) style.write(pen, k.small, x, y - 34, 25, lit ? style.SUN : style.SOFT, { align: 'center', weight: 700, room: k.w - 16 });
+        style.write(pen, k.text, x, k.small ? y + (k.h < 100 ? 18 : 14) : y, k.h < 100 ? (k.small ? 42 : 48) : 42, ink, { align: 'center', weight: 900, room: k.w - 20 });
+        if (k.small) style.write(pen, k.small, x, y - (k.h < 100 ? 25 : 34), k.h < 100 ? 22 : 25, lit ? style.SUN : style.SOFT, { align: 'center', weight: 700, room: k.w - 16 });
       }
     }
     map.needsUpdate = true;
