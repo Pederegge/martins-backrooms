@@ -27,6 +27,7 @@ const GONE = 20000;        // og så lenge før kroppen ikke lenger står der
 const AWAY = 4000;         // millisekunder uten noe før vennen regnes som borte fra brillene
 const TOO_CLOSE = 0.3;     // meter mellom hodene
 const CLOSE = [0.9, 1.15];  // kommer en du ikke kjenner nærmere enn dette, er den gjennomsiktig til den er litt lenger unna igjen
+const TUFTS = 0.45;        // så høyt over øynene går håret, og under det skal ikke rollen stå
 const ABOVE = 0.42;        // så høyt over øynene er navnet
 const FAR = 500;           // meter fra midten av kartet. Alt utenfor er tull
 const FIRM = 12;           // så fort går armen mellom sin egen lengde og helt fram, per sekund
@@ -148,7 +149,7 @@ export class Guest {
     const big = this.speaks ? 1.15 + 0.12 * this.speaks : 1;
     this.plate.scale.set(0.48 * big, 0.12 * this.plate.userData.tall * big, 1);
     this.plate.position.set(this.head.x, this.head.y + ABOVE + 0.13 * (this.plate.userData.tall - 1) + 0.3 * Math.max(0, (this.body.headed ?? 1) - 1), this.head.z);
-    this.plate.position.y = Math.max(this.plate.position.y, this.head.y + crest(this.body) + 0.03 + this.plate.scale.y / 2); // over hatten
+    this.plate.position.y = Math.max(this.plate.position.y, this.head.y + Math.max(crest(this.body), this.role ? TUFTS : 0) + 0.03 + this.plate.scale.y / 2); // over hatten og håret
     if (this.shy) {
       this.near = Math.hypot(this.head.x - game.head.x, this.head.z - game.head.z) < CLOSE[this.near ? 1 : 0];
       this.body.ghost(this.near);

@@ -15,6 +15,7 @@ const WS = need('ws');
 const { outputFiles: [code] } = await need('esbuild').build({ entryPoints: [fileURLToPath(new URL('rom.js', import.meta.url))], bundle: true, format: 'esm', write: false, external: ['cloudflare:workers'] });
 const closed = (await readPass('prove', await writePass('prove', { who: 'stengt', name: [1, 2, 3], voice: true }))).who;
 const family = (await Promise.all(['mor', 'far', 'venn'].map(async (who) => (await readPass('prove', await writePass('prove', { who, name: [1, 2, 3], voice: true }))).who))).join(' ');
+const boss = family.split(' ')[0]; // den som eier spillet
 const mails = []; // det Kids Web Services blir bedt om
 // Later som om vi er Kids Web Services.
 async function kws(r) {
@@ -28,7 +29,7 @@ async function kws(r) {
 }
 const reports = []; // det rommene sender til tjenesten med kontoene
 const port = Number(process.argv[2]) || 0;
-const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), KONTROLL: 'hemmelig', ...(open === 'alle' || port) && { KWS_ID: 'id', KWS_NOKKEL: 'nokkel', KWS_SVAR: 'svar', KWS_RETUR: 'retur' } }, outboundService: kws, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
+const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle', friends = process.env.TALE_VENNER ?? '') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, ...((process.env.EIER ?? (friends && boss)) && { EIER: process.env.EIER ?? boss }), ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), TALE_VENNER: friends, KONTROLL: 'hemmelig', ...(open === 'alle' || friends || port) && { KWS_ID: 'id', KWS_NOKKEL: 'nokkel', KWS_SVAR: 'svar', KWS_RETUR: 'retur' } }, outboundService: kws, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
 
@@ -217,7 +218,7 @@ else try {
     assert.deepEqual(await passes([...thing, ...thing]), [...thing, ...thing]); for (const wrong of [thing.slice(1), Array(5).fill(thing).flat(), thing.with(0, 'x'), thing.with(3, 90), thing.with(4, 50), thing.with(1, 7), 'hei']) assert.equal(await passes(wrong), undefined); h1.ws.close(); h2.ws.close(); await quiet(); }
   // Et ja gjelder i et år
   { const kept = new Map(); const storage = { get: async (k) => kept.get(k), put: async (k, v) => kept.set(k, v), delete: async (k) => kept.delete(k), list: async ({ prefix }) => new Map([...kept].filter(([k]) => k.startsWith(prefix))) };
-    const id = await memory.ask(storage, { who: 'n1' }, 1000); const said = await memory.answer(storage, { id, yes: true }, 1000); const at = (now) => memory.state(storage, { who: 'n1' }, now);
+    const id = await memory.ask(storage, { who: 'n1', everyone: true }, 1000); const said = await memory.answer(storage, { id, yes: true }, 1000); const at = (now) => memory.state(storage, { who: 'n1' }, now);
     assert.equal(await at(999 + LASTS), 'ja'); assert.equal(await at(1000 + LASTS), 'nei'); assert.equal(await memory.holds(storage, said, 1000 + LASTS), false); assert.equal(await memory.off(storage, { off: said.off }), true); assert.equal(kept.size, 0); }
   // Nei, for mange e-poster, tatt tilbake fra spillet, og en feil hos dem
   await say('spor', { nr, epost: 'far@eksempel.no' }); const second = await returned(mails.at(-1).externalPayload); assert.match(await open(second, 'nei'), /stays off/); assert.equal((await say('stand', { nr })).stand, 'nei');
@@ -226,6 +227,26 @@ else try {
   // Uten hemmeligheten er den stengt, og med et ord er den bare for dem som har det. De vanlige rommene går som før
   await mf.dispose(); mf = make(10000, ''); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen').end, 4009); assert.equal(await join('apen?ord=').end, 4009); const plain = join('ny'); await plain.next('hei'); plain.ws.close();
   await mf.dispose(); mf = make(10000, 'mangotre', ''); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen?ord=alle').end, 4009); const mute = await walk('?ord=mangotre&tale=1'); { const at = url.replace(/^ws/, 'http'); const r = await fetch(`${at}/forelder/stand`, { method: 'POST', headers: { Origin: 'http://localhost:1' }, body: JSON.stringify({ ord: 'mangotre', land: 'NO' }) }); assert.equal((await r.json()).stand, 'stengt', 'uten nøklene er foreldresjekken av'); assert.equal((await fetch(`${at}/forelder/svar`, { method: 'POST', body: '{}' })).status, 503); assert.equal((await fetch(`${at}/forelder/ja`)).status, 200); } assert.equal(mute.hei.tale, false, 'talen har sin egen bryter'); mute.ws.close();
+  // Tale i rom med kode, mens de åpne stedene er stengt: uten ord og konto, og den slås av og på mens man er inne
+  await mf.dispose(); mf = make(10000, '', '', 'alle'); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, ''); assert.equal(await join('apen?tale=1').end, 4009);
+  { const at = url.replace(/^ws/, 'http'); const ask = async (what, more) => (await fetch(`${at}/forelder/${what}`, { method: 'POST', headers: { Origin: 'http://localhost:1' }, body: JSON.stringify({ land: 'NO', ...more }) })).json();
+    const a = join('ny?tale=1'); const ha = await a.next('hei'); assert.equal(ha.tale, true); const b = join(ha.code); assert.equal((await b.next('hei')).tale, undefined); await quiet(); a.ws.send(new Uint8Array([1])); await quiet(); assert.equal(heard(b), 0);
+    b.send({ t: 'tale', tale: '1' }); const on = await b.next('tale'); assert.equal(on.on, true); assert.ok(on.nr && on.name); const told = await a.next('navn'); assert.equal(told.talk, true); assert.equal(told.f, 1); a.ws.send(new Uint8Array([2])); assert.deepEqual((await b.next('lyd')).bytes, [0, 2]);
+    b.send({ t: 'tale', tale: '0' }); assert.equal((await b.next('tale')).on, false); assert.equal((await a.next('navn')).talk, false); a.ws.send(new Uint8Array([3])); await quiet(); assert.equal(heard(b), 0, 'av igjen');
+    b.send({ t: 'tale', tale: 'f', nr: on.nr }); const no = await b.next('tale'); assert.equal(no.on, false); assert.equal(no.nei, true); assert.equal((await ask('spor', { nr: on.nr, epost: 'mor@eksempel.no' })).stand, 'venter');
+    const status = JSON.stringify({ verified: true, timestamp: Math.floor(Date.now() / 1000) }); const payload = mails.at(-1).externalPayload; const page = `${at}/forelder/ja?${new URLSearchParams({ status, externalPayload: payload, signature: await sign('retur', `${status}:${payload}`) })}`;
+    const words = await (await fetch(page, { headers: { 'Accept-Language': 'en' } })).text(); assert.match(words, /Voice chat with friends/); assert.ok(!words.includes('last minute')); await fetch(page, { method: 'POST', body: new URLSearchParams({ svar: 'ja' }) }); assert.equal((await ask('stand', { nr: on.nr })).stand, 'venner', 'gjelder bare venner');
+    b.send({ t: 'tale', tale: 'f', nr: on.nr }); assert.equal((await b.next('tale')).on, true); const gb = join(`${ha.code}?tale=1&land=GB`); assert.equal((await gb.next('hei')).tale, undefined); gb.send({ t: 'tale', tale: '1' }); assert.equal((await gb.next('tale')).on, false, 'stengt land'); for (const p of [a, b, gb]) p.ws.close(); await quiet(); }
+  // Skiltet «OWNER»: bare kontoen i EIER får det, i rom med kode og på åpne steder, og den som kommer etterpå, ser det også
+  await mf.dispose(); mf = make(10000, 'alle', '', 'alle'); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
+  for (const path of ['ny', 'apen']) {
+    const a = join(path); const ha = await a.next('hei'); assert.equal(ha.sikker, true); const b = join(path === 'ny' ? ha.code : path); await b.next('hei'); await a.next('inn');
+    const proof = (who) => writePass('prove', { who, name, voice: false });
+    b.send({ t: 'eier', b: await proof('far') }); b.send({ t: 'eier', b: 'tull' }); b.send({ t: 'eier' }); await quiet(); assert.ok(!a.all.some((m) => m.t === 'eier'), 'ikke for andre');
+    a.send({ t: 'eier', b: await proof('mor') }); const told = await b.next('eier'); assert.equal(told.on, true); assert.equal(told.f, ha.seat); assert.deepEqual(Object.keys(told).sort(), ['f', 'on', 't'], 'ikke hvem det er');
+    const c = join(path === 'ny' ? ha.code : path); const who = (await c.next('hei')).who; assert.deepEqual(who.filter((p) => p.eier).map((p) => p.seat), [ha.seat]);
+    a.send({ t: 'eier', b: null }); assert.equal((await b.next('eier')).on, false); for (const p of [a, b, c]) p.ws.close(); await quiet();
+  }
   // Fri gjetting stoppes
   await mf.dispose(); mf = make(5); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
   const ends = []; for (let i = 0; i < 9; i++) ends.push(await join(String(200000 + i)).end);

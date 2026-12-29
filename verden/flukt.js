@@ -14,6 +14,7 @@ import { Crew } from './mannskap.js';
 import { loadJungle } from './jungel.js';
 import { loadApes } from './ape.js';
 import { Credits, LONG } from './rulletekst.js';
+import { Figures } from './stjernetegn.js';
 import { won } from './ett-liv.js';
 import { madeIt } from './lagret.js';
 import { FRIENDS } from './apeliv.js';
@@ -102,6 +103,7 @@ export class Finale extends Film {
     this.window = this.cockpit.window;
     this.crew = new Crew(game, this.cockpit.root);
     this.credits = new Credits(this.flight);
+    this.figures = new Figures(this.flight);
     for (const e of game.sound.emitters) game.sound.remove(e);
     // Nøkkelen først og den store knappen sist. Spakene og de andre knappene kommer i ny rekkefølge hver gang.
     const [key, left, right, a, b, c, launch] = this.cockpit.list;
@@ -290,7 +292,7 @@ export class Finale extends Film {
     this.along += this.speed * delta;
     set(this.hangar, 'uAlong', this.along);
     const home = part === 'hjem';
-    this.stars.update(delta, { show: outside, warp, speed: this.speed, galaxy: home ? 0 : flown ? 0.55 : part === 'hyper' ? 0.55 * (1 - smooth(time, 1, 2.5)) : 1, sun: home ? 0 : 1 });
+    this.stars.update(delta, { show: outside, warp, speed: this.speed, galaxy: home ? 0 : flown ? 0.55 - 0.4 * smooth(this.rolled ?? 0, 0, 2.5) : part === 'hyper' ? 0.15 * (1 - smooth(time, 1, 2.5)) : 1, sun: home ? 0 : 1 });
 
     if (part === 'tunnel') {
       set(this.hatch, 'uOpen', smooth(time, 0.2, 2.6));
@@ -355,7 +357,7 @@ export class Finale extends Film {
     this.sun.copy(this.sunny);
     if (part === 'fly') {
       if (this.chasers.over) { flight.leaving = true; this.quiet = (this.quiet ?? 0) + delta; }
-      if (time > ROLLS && this.quiet > THINS) { if (!this.calm) { this.calm = true; this.rolled = 0; this.draw(); this.glimpsed(); } this.rolled += delta; this.credits.update(delta); }
+      if (time > ROLLS && this.quiet > THINS) { if (!this.calm) { this.calm = true; this.rolled = 0; this.draw(); this.glimpsed(); } this.rolled += delta; this.credits.update(delta); this.figures.update(delta, this.target[0] < this.flight.yaw ? 1 : -1); }
       if (this.target) this.shows(delta, 5 + 11 * smooth(this.rolled, 0, LONG)); // et lite, blått lys som vokser mens navnene går
       if (this.calm && this.rolled > LONG && !flight.threat()) this.find();
       return;
@@ -447,6 +449,7 @@ export class Finale extends Film {
     this.fighter.dispose();
     this.cockpit.dispose();
     this.credits.dispose();
+    this.figures.dispose();
     super.dispose();
   }
 }

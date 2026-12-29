@@ -40,7 +40,7 @@ export class Score {
     this.pulsing = Boolean(bane.key);
     this.key = bane.key;
     this.silent = Boolean(bane.sea); // under vann slår ikke hjertet før noe jager deg. Der er det havlaat.js som spiller
-    const song = this.silent ? SONGS.havet : bane.key === 'jungel' ? SONGS.skogen : SONGS[bane.key]; // øya, romskipet og jungelen har også hele låter
+    const song = this.silent ? SONGS.havet : bane.key === 'jungel' ? SONGS.skogen : SONGS[bane.key]; // flere baner har også en hel låt
     this.sea = song && this.pulsing ? new SeaSong(context, output, song) : null;
     this.themes = !this.pulsing && music ? [music] : [];
     this.hearts = new Map();
@@ -152,7 +152,7 @@ export class Score {
 
   // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. watched er sann når noe er ute etter deg uten at du merker det ennå. race er løpet du er i, se loypelaat.js, og near når du står på plassen der det begynner. turns er sann når scenen snur, så høydepunktet som er i gang, må vike for temaet dens. song er navnet på låta stedet ber om, se havlaat.js. Svarer ja i det øyeblikket jakten begynner.
   update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1, watched = false, race = null, turns = false, song = null } = {}) {
-    if (song) this.sea?.pick(SONGS[song]);
+    if (song && this.pulsing) { if (this.sea) this.sea.pick(SONGS[song]); else this.sea = new SeaSong(this.context, this.output, SONGS[song]); }
     this.sea?.update(delta, (song || !this.sea.song.asked) && !watched && !hunted && tension < this.sea.song.calm && !only && !act && !this.moment && this.hunting <= 0 && (left === null || left > RUSH + 5 || this.silent));
     if (race && !this.race) this.race = new RaceSong(this.context, this.output); // hentes når du nærmer deg gongene
     this.race?.update(race?.near ? null : race);

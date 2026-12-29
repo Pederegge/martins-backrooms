@@ -4,7 +4,7 @@ import { onFresh } from './friskt.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.stil${TESTING ? '.test' : ''}`;
-const SLOTS = 3; // så mange stiler kan lagres
+export const SLOTS = 6; // så mange stiler kan lagres. Ved leirbålet er det plass til de tre første, i den store butikken til alle
 
 // Det første i hver liste er slik apen er fra før. rgb er fargen i lyset, ikke på skjermen.
 export const STYLE = {
@@ -37,7 +37,7 @@ onFresh(() => { mine = null; });
 
 export const styled = () => read().now;
 export function restyle(change) { read().now = fitting({ ...mine.now, ...change }); keep(); }
-// De lagrede stilene. Hva som er i en, bestemmer leirspeil.js.
+// De lagrede stilene. Hva som er i en, bestemmer helstil.js.
 export const looks = () => read().looks;
 export function keepLook(i, look) { read().looks[i] = look; keep(); }
 

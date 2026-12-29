@@ -1,18 +1,14 @@
 // Siden PLAY WITH FRIENDS i startmenyen: tast koden til en venn og kom rett inn i lobbyen, eller åpne ditt eget rom og se koden. Den som er ny, kommer til jungelen i stedet.
 // Rommet er det samme som på tavla i lobbyen (romtavle.js), og selve forbindelsen står i rom.js. Rommet følger med når menyen lukkes.
-import { GAP, ROW, TOP } from './menytavle.js';
+import { FULL_ROW, GAP, numberPad, PAD, ROW, TOP } from './menytavle.js';
 import { NAMES } from './rom.js';
+import { voiceRow } from './talevalg.js';
 import { update } from './utgave.js';
 
 const LONG = 6;                      // sifre i koden
-const [LEFT, FULL, SPACE] = [40, 688, 11]; // punkter: venstre kant, bredden på en knapp, og luft mellom tastene
-const PAD = 394;                     // her begynner tastene
-const THIRD = (FULL - 2 * SPACE) / 3;
 const LINES = [352, 394, 436];       // navnene på vennene i rommet
 const BELOW = 474;                   // knappene under dem
 const [WHITE, GREY, GOLD, RED] = ['#ffffff', '#b9c4b6', '#ffd257', '#ff9a80'];
-
-const row = (y) => [LEFT, y, FULL, ROW - GAP];
 
 export class FriendsPage {
   // enter kalles når du er kommet inn i rommet til vennen, eller vil til lobbyen fra ditt eget.
@@ -24,23 +20,23 @@ export class FriendsPage {
   rows() {
     const { room, menu } = this;
     const back = { name: 'BACK', stay: true, run: () => menu.turn('root', 'friends') };
+    const voice = (y) => voiceRow().map((it) => ({ ...it, box: FULL_ROW(y) }));
     if (room.state === 'ute') {
-      const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'BACK', '0', '<'].map((name, i) => {
-        const box = [LEFT + (i % 3) * (THIRD + SPACE), PAD + Math.floor(i / 3) * ROW, THIRD, ROW - GAP];
-        if (name === 'BACK') return { ...back, box, big: true };
-        return { name, box, big: true, stay: true, run: () => (name === '<' ? this.erase() : this.type(name)) };
-      });
-      const half = (FULL - SPACE) / 2;
+      const keys = numberPad(back, (digit) => this.type(digit), () => this.erase());
+      const [left, , full] = FULL_ROW(0);
+      const half = (full - GAP) / 2;
       return [
-        room.old ? { name: 'UPDATE GAME', about: 'Get the new version', box: [LEFT, TOP, half, ROW - GAP], stay: true, run: update } : { name: 'OPEN A ROOM', about: 'Get a code', box: [LEFT, TOP, half, ROW - GAP], stay: true, run: () => this.open() },
-        { name: 'NO CODE', about: 'Play in the jungle', box: [LEFT + half + SPACE, TOP, half, ROW - GAP], run: () => menu.jungle() }, ...keys,
+        room.old ? { name: 'UPDATE GAME', about: 'Get the new version', box: [left, TOP, half, ROW - GAP], stay: true, run: update } : { name: 'OPEN A ROOM', about: 'Get a code', box: [left, TOP, half, ROW - GAP], stay: true, run: () => this.open() },
+        { name: 'NO CODE', about: 'Play in the jungle', box: [left + half + GAP, TOP, half, ROW - GAP], run: () => menu.jungle() }, ...keys,
+        ...voice(PAD + 4 * ROW),
       ];
     }
-    if (!room.inside || this.joining) return [{ name: 'STOP', stay: true, box: row(BELOW - 100), run: () => this.stop() }];
+    if (!room.inside || this.joining) return [{ name: 'STOP', stay: true, box: FULL_ROW(BELOW - 100), run: () => this.stop() }];
     return [
-      { name: menu.meets, about: 'Meet your friends there', box: row(BELOW), run: this.enter },
-      { name: 'LEAVE ROOM', about: 'Play on your own', box: row(BELOW + ROW), stay: true, run: () => this.stop() },
-      { ...back, box: row(BELOW + 2 * ROW) },
+      { name: menu.meets, about: 'Meet your friends there', box: FULL_ROW(BELOW), run: this.enter },
+      { name: 'LEAVE ROOM', about: 'Play on your own', box: FULL_ROW(BELOW + ROW), stay: true, run: () => this.stop() },
+      ...voice(BELOW + 2 * ROW),
+      { ...back, box: FULL_ROW(BELOW + (2 + voice(0).length) * ROW) },
     ];
   }
 
@@ -115,6 +111,6 @@ export class FriendsPage {
     text('Tell the code only to your friends', 384, 294, 30, GREY);
     const here = [...room.people.keys()];
     if (!here.length) text('Waiting for your friends', 384, LINES[1], 36, GOLD);
-    here.forEach((seat, i) => text(`${room.nameOf(seat)} is here!`, 384, LINES[i], 36, NAMES[seat].colour));
+    here.forEach((seat, i) => text(`${room.nameOf(seat)} is here!${room.talk && !room.people.get(seat).talk ? ' Voice is off' : ''}`, 384, LINES[i], 36, NAMES[seat].colour));
   }
 }
