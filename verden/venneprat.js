@@ -24,7 +24,7 @@ const [SAME, ANY] = [1.8, 0.7]; // så mange sekunder mellom hver gang den samme
 const LAUGHS = 0.45;            // så ofte ler en glad venn med sin egen latter i stedet for å rope som en ape
 const [MIRTH, DEEP] = [1.3, 2.3]; // så lenge rister kroppen av latter. Bo ler tungt og lenge
 // Når en venn forteller noe, og når de bare småprater: så langt unna høres den på sitt høyeste, i meter, og så mye er igjen av lydene i rommet og av musikken.
-const [STORY, CHAT] = [[16, 0.45, 0.2], [8, 0.6, 0.3]];
+const [STORY, CHAT] = [[16, 0.45, 0.12], [8, 0.6, 0.2]];
 const STAYS = 1.3;              // så lenge står ordene etter at den er ferdig
 const SCREAM = 'sjimp-skrik';
 const said = new Map();
