@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { baked, loadBaked } from './metall.js';
+import { loadCockpit } from './cockpit.js';
 import { Trails, Vapour, plume } from './vingestriper.js';
 
 const WING = [2.1, -0.32, 1.3]; // hengslet til vingene, det samme som i skip.py
 const FOLDED = 1.45;             // så langt opp er de brettet, i radianer
 const SPREAD = 0.36;             // og så mye peker de opp når den flyr
-const GROUND = 1.75;             // fra øynene ned til bakken den står på
+export const GROUND = 1.75;             // fra øynene ned til bakken den står på
 
 export const loadFighter = (renderer) => loadBaked('apeskip', renderer, true);
 
@@ -72,6 +73,11 @@ export function fighterModel(lamp, renderer) {
     fold(assemble(body, parts, baked(maps, {}, HALL), lamp, ['skrog', 'understell', 'glass']), 1);
     body.add(new THREE.Mesh(parts.skilt.geometry, signs(text, 'uAmbient', look.shared)));
   }).catch((error) => console.error(error));
+  // Setet, pultene og veggene inni. De vises bare i filmen der dere setter dere, se tilskipet.js.
+  model.cabin = new THREE.Group();
+  model.cabin.visible = false;
+  body.add(model.cabin);
+  loadCockpit(renderer).then(({ parts, maps }) => { model.cabin.add(new THREE.Mesh(parts.skall.geometry, baked(maps, {}, HALL))); }).catch((error) => console.error(error));
   return model;
 }
 
