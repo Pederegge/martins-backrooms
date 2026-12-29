@@ -204,7 +204,7 @@ export function shaft() {
       void main() {
         vec3 to = vWorld - cameraPosition;
         float d = length(to);
-        float thin = pow(abs(dot(normalize(vOut), to / d)), 1.5);
+        float thin = pow(abs(dot(normalize(vOut), to / d)), 3.2);
         float ray = texture2D(uNoise, vec2(vUv.x * 3.0 + uTime * 0.02, uTime * 0.03)).r * texture2D(uNoise, vec2(vUv.x * 7.0 - uTime * 0.03, 0.4)).g;
         float light = thin * smoothstep(0.1, 0.45, ray) * pow(vUv.y, 1.3) * smoothstep(1.0, 0.8, vUv.y) * (1.0 - fogAmount(d)) * smoothstep(0.4, 2.5, d);
         gl_FragColor = vec4(vTint * light * 0.32, 1.0);
