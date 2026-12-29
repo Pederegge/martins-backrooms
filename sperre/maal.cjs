@@ -57,7 +57,7 @@ const leave = async (s) => {
       if (list === 'stops' && i === 0) { // introen er et eget sted, og så går turen videre til lobbyen
         await s.run(15, { until: 'game.starts?.open' }); await s.run(1);
         fs.writeFileSync(path.join(out, '0-startmeny.json'), JSON.stringify({ name: '0-startmeny', ...await measure(s, '0-startmeny'), errors: [] }));
-        await s.begin(); await s.run(3);
+        await s.begin(); await s.run(20, { until: 'game.quest?.titled && !game.quest.covered' }); await s.run(3); // logoen står mens jungelen bygges
         fs.writeFileSync(path.join(out, '0-intro.json'), JSON.stringify({ name: '0-intro', ...await measure(s, '0-intro'), errors: [] }));
         await s.ev(() => T.keys('Enter')); await s.run(4); await s.ev(() => T.keys());
       }
@@ -65,6 +65,11 @@ const leave = async (s) => {
       for (let k = 0; k < 4; k++) { await s.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {}); await s.run(k ? 1.5 : 0.5); await rest(120); }
       await s.run(40, { until: '!game.trip' }); // filmene på vei inn
       const seen = await measure(s, name);
+      // Den store jungelen er tyngre inne i landsbyen og ved tempelet enn der du starter.
+      if (plain(title).endsWith('the-big-jungle')) for (const [spot, x, z] of [['village', 33, 72], ['temple', 36, 103]]) {
+        await s.ev(([x, z]) => T.game.place({ x: x / 2 - 0.5, y: z / 2 - 0.5, turn: 0 }), [x, z]); await s.run(1.5);
+        fs.writeFileSync(path.join(out, `${name}-${spot}.json`), JSON.stringify({ name: `${name}-${spot}`, ...await measure(s, `${name}-${spot}`), errors: [] }));
+      }
       const left = await leave(s);
       done({ ...seen, left, errors: [...new Set(s.errors)].slice(0, 5) });
     } catch (e) { done({ errors: [`stoppet: ${e.message.slice(0, 300)}`] }); }

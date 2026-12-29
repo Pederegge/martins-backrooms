@@ -144,7 +144,7 @@ async function gear(id) {
   const stub = { bane: { scenery: { plank: new THREE.Texture() } } };
   if (id === 'kokos') return { root: plain(new THREE.Mesh(nut())), turn: 0.4, high: 0.5 };
   if (id === 'stein') return { root: built([paint(new THREE.DodecahedronGeometry(0.1, 1).scale(1.2, 0.85, 1), '#8f8a80', 0.3)]), turn: 0.4, high: 0.3 };
-  if (id === 'ror') return { root: plain(pipeModel({ gear: roomPaint() }).root), tilt: -0.75 };
+  if (id === 'ror') return { root: plain(pipeModel().root), tilt: -0.75 };
   if (id === 'klubbe' || id === 'steinspyd') { const root = plain(id === 'klubbe' ? Gathering.prototype.club.call(stub) : Gathering.prototype.spear.call(stub)); root.visible = true; return { root, tilt: -0.75, turn: 0.4 }; }
   if (id === 'bambusbue') return { root: elvenBow({ spare: 5, endless: true }).root, turn: 1.2, tilt: 0.3 };
   if (id === 'busk') return { root: plain(leafBush(roomPaint())), turn: 0.4, high: 0.3 };

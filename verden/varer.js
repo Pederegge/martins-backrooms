@@ -2,6 +2,7 @@
 // slot er hvor den sitter. Du kan ha én av hver slot på samtidig. Bildene ligger i bilder/butikk-2.webp i samme rekkefølge, fem bortover.
 // Ingenting her gjør deg sterkere eller raskere, og alt du har kjøpt, er ditt for alltid. Max er unntaket: han slåss sammen med deg, se max.js.
 // Han står ikke på hylla, men har sin egen plass ved siden av, se makskrok.js.
+import { BUILDING } from './bygging.js';
 export const GOODS = [
   { id: 'nese', slot: 'face', name: 'Clown nose', price: 20 },
   { id: 'briller', slot: 'face', name: 'Big glasses', price: 40 },
@@ -90,4 +91,4 @@ export const PACKS = GOODS.filter((g) => g.slot === 'pack');
 export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'medal', 'dog'];
 export const MEDALS = GOODS.filter((g) => g.slot === 'medal');
 export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;
-export const partsIn = (pack) => GOODS.filter((g) => g.pack === pack); // det en pakke er delt i, når man kjøper det for seg
+export const partsIn = (pack) => GOODS.filter((g) => g.pack === pack && (BUILDING || g.slot !== 'build')); // det en pakke er delt i, når man kjøper det for seg

@@ -22,6 +22,7 @@ const SHOTS = {
   ruinbyen: { x: 50.5, z: 44.5, y: 3.21, turn: 0, ape: [8, 0.3] },
   oya: { x: 22.5, z: 12.5, y: 4.89, turn: 1.57, ape: [3.6, 0] },
   basseng: { x: 18.5, z: 24.5, y: 1.9, turn: 0, ape: [4, -1.5], mode: 'sandbox' },
+  villmark: { x: 62, z: 82, y: 3.4, turn: 4.0, ape: [4, 0.8], mode: 'sandbox' },
 };
 const [WIDE, HIGH] = [560, 560]; // punkter
 const SCALE = 2;                 // tegnes større enn det skal bli, så kantene blir jevne

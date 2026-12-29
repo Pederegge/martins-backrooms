@@ -39,6 +39,12 @@ export const ATTACKS = {
   boddel: { clip: 'Angrep', hits: [22], end: 40, wind: 1.7, from: 1.1, reach: 1.25, arc: 0.8, heavy: true, tell: 'uhyre' },
   kjempe: { clip: 'Smell', arms: ['LR'], way: 'ned', hits: [40], end: 72, wind: 1.75, from: 1.0, ring: { ahead: 0.92, far: 1.2, speed: 4.2 }, heavy: true, tell: 'uhyre' },
 
+  // Mesteren i arenaen
+  mesterhugg: { clip: 'Angrep', hits: [22], end: 40, wind: 1.35, from: 1.15, reach: 1.42, arc: 0.55, heavy: true, tell: 'sug' },
+  mesterkryss: { clip: 'Sveip', hits: [24, 40], end: 60, wind: 1.3, from: 1.2, reach: 1.4, arc: 1.1, step: 0.35, heavy: true, tell: 'knurr' }, // fram og tilbake på tvers
+  mesterstikk: { clip: 'Stikk', hits: [24], end: 44, wind: 1.25, near: 1, from: 2.4, dash: { far: 1.9, time: 0.3 }, stop: 1.0, wide: 0.4, heavy: true, tell: 'knurr' },
+  mestersprekk: { clip: 'Angrep', hits: [22], end: 62, wind: 1.5, near: 0.9, from: 4, line: { count: 6, first: 0.9, step: 0.75, wide: 0.42, time: 0.95, gap: 0.16 }, heavy: true, tell: 'uhyre' },
+
   // Steinkjempen
   steinslag: { clip: 'Angrep', hits: [26], end: 48, wind: 1.3, from: 1.0, reach: 1.2, arc: 0.95, heavy: true, tell: 'sug' },
   steinsmell: { clip: 'Smell', hits: [30], end: 86, wind: 1.55, from: 4, line: { count: 6, first: 0.9, step: 0.75, wide: 0.42, time: 0.95, gap: 0.16, pool: 3.5 }, heavy: true, tell: 'uhyre' }, // bakken sprekker i en rekke mot deg, og lavaen blir liggende

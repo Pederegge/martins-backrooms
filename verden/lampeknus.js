@@ -53,6 +53,7 @@ export class LampSmash {
     for (const at of spots) {
       const mesh = new THREE.Mesh(heap, shell);
       mesh.position.copy(at);
+      mesh.userData.still = true; // innsyn.js støper dem sammen mens du er i lobbyen
       this.group.add(mesh);
       at.y = 0.2;
     }

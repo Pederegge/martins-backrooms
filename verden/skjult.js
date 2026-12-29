@@ -29,7 +29,9 @@ const chain = (x, z, way, phase = 0, { wide = 2.2, low = 0.95 } = {}) => ({ x, y
 const wet = { low: 0.5 };
 export const CHAINS = {
   'martins-kart': [chain(10, 50, [1, 0], 0, { wide: 2.6 }), chain(49, 34, [1, 0], 1, wet), chain(38, 15.4, [1, 0]), chain(43.6, 15.4, [1, 0], 2), chain(49.2, 15.4, [1, 0], 4)],
-  romskip: [chain(33, 27.4, [0, 1], 0, wet), chain(33, 34.6, [0, 1], 3, wet)],
+  // De to siste på romskipet og begge hos kopiene henger over laserne på gulvet, se gulvlaser.js.
+  romskip: [chain(33, 27.4, [0, 1], 0, wet), chain(33, 34.6, [0, 1], 3, wet), chain(34, 46, [0, 1], 1), chain(16, 54, [1, 0], 2)],
+  kopiene: [chain(52, 31, [0, 1], 0), chain(33, 31, [0, 1], 2)],
 };
 
 // Første gang du spiller historien, finnes ikke bonusverdenene. De kommer når du har kommet deg hjem én gang (Peder 27.12.2026), også om du begynner på nytt etterpå.

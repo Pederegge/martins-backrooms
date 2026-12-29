@@ -3,6 +3,7 @@
 // Det samme går til topplista i samlet.js. Der blir det stående, og her blir det brukt opp. Tre oppgaver er framme samtidig, én fra hver liste under.
 // Ingenting haster: oppgavene står til de er gjort, og kan byttes. Alt ligger bare i nettleseren, og alle som deler brillene, deler poengene.
 import { KINDS as BEASTS } from '../monstre/monster.js';
+import { BUILDING } from './bygging.js';
 import { note, noted, onNoted } from './funn.js';
 import { onFresh } from './friskt.js';
 import { isOpen } from './laaser.js';
@@ -63,7 +64,7 @@ function read() {
   const extra = foundAll() - mine.nuggets;
   if (extra > 0) { mine.points += extra * EXTRAS.nugget; mine.nuggets = foundAll(); dirty = true; }
   sums.seed(s ? mine.points + owned.reduce((n, id) => n + (goodOf(id).price ?? 0), 0) - GIFT : 0);
-  for (const kind of KINDS) if (!mine.now[kind]) next(kind);
+  for (const kind of KINDS) if (!mine.now[kind] || (!BUILDING && ['sanket', 'bygd'].includes(LISTS[kind].find((t) => t.id === mine.now[kind].id).on))) next(kind);
   return mine;
 }
 
@@ -79,7 +80,7 @@ onFresh(() => { mine = null; version++; });
 const left = { nugget: leftNow, banan: () => mine.bananas ?? Infinity, sted: () => PLACES - mine.places.length };
 // Det du blir bedt om, må være åpent. Her står det som hører til noe som kan være låst.
 const NEEDS = { treff: 'kokos', bolge: 'gladiator', tv: 'retro', ting: 'ting', boss: 'bossjakt', etasje: 'uendelig', overlevd: 'overlev', sanket: 'jungel', bygd: 'jungel', banan: 'jungel', lop: 'jungel', stup: 'jungel', lek: 'jungel' };
-const possible = (t) => (left[t.on]?.() ?? Infinity) >= t.goal && (!NEEDS[t.on] || isOpen(NEEDS[t.on]));
+const possible = (t) => (BUILDING || !['sanket', 'bygd'].includes(t.on)) && (left[t.on]?.() ?? Infinity) >= t.goal && (!NEEDS[t.on] || isOpen(NEEDS[t.on]));
 
 // Finner neste oppgave i lista. but er den som nettopp var framme.
 function next(kind, but = null) {

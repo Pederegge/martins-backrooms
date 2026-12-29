@@ -1,13 +1,13 @@
-// Låtene i havet, på øya, på romskipet og i den store jungelen. De spiller fra begynnelse til slutt, og så er det stille en stund. Er en ål eller en vakt ute etter deg, tones den ut med en gang,
+// Låtene i havet, på øya, på romskipet og i den store jungelen. De spiller fra begynnelse til slutt, og så er det stille en stund. Jager en ål deg, eller har en vakt slått alarm, tones den ut med en gang,
 // og når den har gitt seg, tar musikken opp igjen ved nærmeste skille før der den slapp.
 import { between } from './smaatt.js';
 
 const bars = (tempo, ...at) => [0, ...at.map((n) => 0.05 + (n * 240) / tempo)]; // delene, i takter
 // file er fila, parts er stedene der delene begynner, og level er styrken. first er sekundene før den begynner, rest er hvilen mellom hver gang,
-// safe er hvor lenge det må være trygt før den kommer tilbake, og calm er hvor spent det kan være uten at den gir seg.
+// alone er sann når hjertet i puls.js skal tie også i hvilen, til noe jager deg. safe er hvor lenge det må være trygt før den kommer tilbake, og calm er hvor spent det kan være uten at den gir seg.
 export const SONGS = {
-  havet: { file: 'hav-laat', parts: [0, 12.05, 24.05, 48.05], level: 1.1, first: [7, 11], rest: [35, 60], safe: 12, calm: 0.05 },
-  oya: { file: 'oy-laat', parts: bars(88, 8, 16, 24, 28), level: 1, first: [2, 4], rest: [20, 35], safe: 6, calm: 0.7 },
+  havet: { file: 'hav-laat', parts: [0, 12.05, 24.05, 48.05], level: 1.1, first: [1, 2], rest: [3, 6], safe: 6, calm: 0.3, alone: true },
+  oya: { file: 'oy-snik', parts: bars(82, 8, 16, 24, 28), level: 1.1, first: [1, 2], rest: [3, 6], safe: 4, calm: 0.97, alone: true },
   romskip: { file: 'romskip-laat', parts: bars(86, 8, 16, 24), level: 1, first: [5, 8], rest: [20, 35], safe: 8, calm: 0.5 },
   // I jungelen må stedet be om låta si, se mood i villdag.js. Imellom spiller jungelen sitt eget tema.
   skogen: { file: 'skog-laat', parts: bars(84, 8, 16, 24), level: 1, first: [30, 45], rest: [90, 140], safe: 5, calm: 0.4, asked: true },

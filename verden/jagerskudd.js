@@ -1,4 +1,4 @@
-// Kanonene på romjageren. Begge avtrekkerne skyter, og holder du inne, går det av seg selv, ett skudd fra hvert løp.
+// Kanonene på romjageren. Høyre avtrekker skyter, og holder du inne, går det av seg selv, ett skudd fra hvert løp.
 // Skuddene går dit siktet peker og finner den steinen som er nærmest. Steiner og kometer sprekker, så veien blir fri.
 import * as THREE from 'three';
 import { shared } from './flater.js';
@@ -54,7 +54,7 @@ export class Guns {
   pressed(mouse) {
     const { game } = this;
     if (!game.inVR) return game.keys.has('Space') || Boolean(mouse);
-    for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.gamepad?.buttons[0]?.pressed) return true;
+    for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness !== 'left' && s.gamepad?.buttons[0]?.pressed) return true; // den venstre skyter missiler, se jagermissil.js
     return false;
   }
 

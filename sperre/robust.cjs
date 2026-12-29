@@ -269,7 +269,86 @@ const dressed = async () => {
   } finally { await s.close(); }
 };
 
-const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late, journey, start, board, dressed];
+// Den store jungelen skal lages mens du er i menyen og ved pytten, ikke når du er på vei dit. Går du til lobbyen i stedet, skal den ryddes bort.
+const beforehand = async () => {
+  const s = await open({ quiet: true });
+  try {
+    await s.ev(() => T.side.enter(T.side.map));
+    await s.run(15, { until: 'game.starts?.open' });
+    await s.ev(() => T.game.quest.finale.pick('new'));
+    // Byggingen går i ekte tid, så prøven må vente på den.
+    for (let i = 0; i < 60 && !(await s.ev(() => T.game.beforehand?.built)); i++) { await s.run(0.1); await wait(250); }
+    must(await s.ev(() => T.game.beforehand?.built), 'den store jungelen bygges ikke bak menyen');
+    await s.run(30, { until: '!game.quest.finale.titled' });
+    for (let i = 0; i < 150 && !(await s.ev(() => T.game.beforehand?.done)); i++) { await s.run(0.4, { until: 'game.beforehand?.done' }); await wait(60); }
+    must(await s.ev(() => T.game.beforehand?.done), 'den store jungelen blir ikke klar mens du er ved pytten');
+    await s.ev(() => { window.big = T.game.beforehand.world; T.game.quest.finale.rise(); });
+    await s.run(60, { until: "game.bane.key === 'jungel' && !game.travelling && !game.readying" });
+    must(await s.ev(() => T.game.world === window.big && T.game.world.group.parent === T.game.scene && T.game.world.group.visible && !T.game.beforehand), 'den store jungelen lages på nytt på veien');
+    must(!s.errors.length, `på forhånd: ${s.errors[0]?.slice(0, 200)}`);
+  } finally { await s.close(); }
+};
+
+// Når historien er fullført, er lobbyen full av aper. Da tegnes bare det som kan ses, se verden/innsyn.js. Er det lett nok, og er bildet det samme som når alt tegnes?
+const HEAVY = 325; // tegnekall for begge øynene med speilet. Grensen er 310, og apene går litt rundt
+const crowd = async () => {
+  const s = await open({ vr: true, seed: 5, quiet: true, query: '?test', prepare: "localStorage.setItem('chimps.intro-3','1');for(const k of ['','.test']){localStorage.setItem('chimps.ny'+k,'false');localStorage.setItem('chimps.hjemme'+k,'true');}" });
+  try {
+    await s.page.waitForFunction(() => document.querySelectorAll('#stops button:not([disabled])').length > 10, null, { timeout: 60000 });
+    await s.ev(() => document.querySelectorAll('#stops button')[0].click());
+    await s.page.waitForFunction(() => T.game.running && T.game.quest && !document.querySelector('#play').disabled, null, { timeout: 60000 });
+    await s.run(15, { until: 'game.starts?.open' });
+    await s.ev(() => T.game.quest.finale.pick('lobby'));
+    for (let i = 0; i < 60 && !(await s.ev(() => !T.game.quest.finale && !T.game.trip && !T.game.readying)); i++) { await s.run(0.5); await wait(60); }
+    for (let i = 0; i < 8; i++) { await s.run(1); await wait(150); }
+    must(await s.ev(() => T.game.quest.lobby?.folk?.throng?.people.length > 5), 'apene er ikke i lobbyen etter historien');
+    await s.ev(() => {
+      const g = T.game, r = g.renderer, gl = r.getContext(), { lobby } = g.quest;
+      const draw = (cut) => {
+        const view = g.walls.lens(g), { look } = view, { autoReset } = r.info;
+        if (!cut) { view.release(g); view.look = () => {}; }
+        r.info.autoReset = false;
+        r.info.reset();
+        for (const m of lobby.mirrors ?? []) { m.turn = 5; m.spare = 0; m.reflect(g); }
+        if (!cut) view.release(g);
+        view.look = look;
+        if (cut) g.walls.face(g);
+        T.render(g.scene, g.camera);
+        const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+        gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        r.info.autoReset = autoReset;
+        return [r.info.render.calls, pixels];
+      };
+      window.sees = async (x, z, yaw) => {
+        g.body.rotation.y = 0;
+        g.body.updateMatrixWorld(true);
+        T.vr.look(yaw, 0);
+        await T.run(0.02);
+        const p = lobby.group.localToWorld(g.head.clone().set(x, 0, z));
+        g.body.position.x += p.x - g.head.x;
+        g.body.position.z += p.z - g.head.z;
+        await T.run(0.15);
+        T.dry = false;
+        const [, all] = draw(false);
+        const [calls, now] = draw(true);
+        T.dry = true;
+        let gone = 0;
+        let light = 0;
+        for (let i = 0; i < all.length; i += 4) { light += all[i]; if (Math.abs(all[i] - now[i]) > 12 || Math.abs(all[i + 1] - now[i + 1]) > 12 || Math.abs(all[i + 2] - now[i + 2]) > 12) gone++; }
+        return { calls, gone, light: (4 * light) / all.length };
+      };
+    });
+    for (const at of [[4, 11, 2.36], [-2, 11, 0.79], [6, 3, 3.93], [4, 9, 2.36], [2, 1, 4.71], [9.5, 13.2, 1.64], [12.2, 10.8, 4.18], [6, 4.8, 4.55], [8.5, -6, 3.14], [-1.9, 1.6, 0.25]]) {
+      const { calls, gone, light } = await s.ev((v) => window.sees(...v), at);
+      must(calls <= HEAVY, `lobbyen etter historien: ${calls} tegnekall fra ${at}, høyst ${HEAVY}`);
+      must(light > 5, `lobbyen etter historien: bildet fra ${at} er svart`);
+      must(gone < 500, `lobbyen etter historien: noe mangler i bildet fra ${at}, ${gone} punkter er ulike`);
+    }
+    must(!s.errors.length, `lobbyen etter historien: ${s.errors[0]?.slice(0, 200)}`);
+  } finally { await s.close(); }
+};
+
+const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late, journey, start, board, dressed, beforehand, crowd];
 (async () => {
   for (const [i, test] of all.entries()) {
     if (i % parts !== part) continue;

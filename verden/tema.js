@@ -258,13 +258,13 @@ THEMES.ufo = { opens: true, cuts: true, calm: 1, plays: [900, 901], rests: [1, 2
     rounds: [over(0, [['ufo-jag1', 0, 1.1], ['ufo-stot1', 0, 1.15], ['ufo-stemme3', 0, 0.45]]), over(1, [['ufo-jag2', 0, 1.2], ['ufo-stemme3', 0, 0.6]])] },
 ] };
 
-// Vennene blir tatt: to klapp, og svaret faller. Først fløyta alene, så hele orkesteret.
-THEMES.tatt = { kit: true, opens: true, cuts: true, calm: 1.1, plays: [900, 901], rests: [1, 2], parts: [0, 1, 2].fill({
+// Vennene blir tatt: to klapp, og svaret faller. Hele orkesteret er med fra første tone. Med bare fløyta hørtes det ut som om musikken stoppet da jakttrommene ga seg.
+THEMES.tatt = { kit: true, opens: true, calm: 1.1, plays: [900, 901], rests: [1, 2], parts: [0, 1, 2].fill({
   tempo: 72, swing: 0.12,
   line: [four(soft, ['a', 'e'], ['e', 'e'], ['f', 'c'], ['g', 'd']), four(soft, ['a', 'e'], ['e', 'e'], ['d', 'a'], ['a', 'e'])],
   hands: [['kjempe', 0.45, 0, '8.5.............', '8.5.........4.6.']],
   rounds: [
-    over(0, [['tatt-harpe1', 0, 0.6], ['tatt-flate1', 0, 0.7], ['tatt-venn1', 0, 0.9]], { then: 1 }),
+    over(0, [['tatt-harpe1', 0, 0.6], ['tatt-flate1', 0, 0.9], ['tatt-stor1', 0, 1.05]], { then: 1 }),
     over(1, [['tatt-harpe2', 0, 0.5], ['tatt-flate2', 0, 0.8], ['tatt-stor2', 0, 0.95]], { second: true, then: 2 }),
     over(0, [['tatt-harpe1', 0, 0.5], ['tatt-flate1', 0, 0.8], ['tatt-stor1', 0, 1]], { second: true, then: 3 }),
     over(1, [['tatt-harpe2', 0, 0.6], ['tatt-flate2', 0, 0.8], ['tatt-venn2', 0, 0.9]], { second: true }),

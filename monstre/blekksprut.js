@@ -39,8 +39,10 @@ export function glide(at, v, goal, pace, delta) {
 const WET = /* glsl */`
   vec3 v = normalize(cameraPosition - p);
   float edge = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-  float haze = exp(-distance(cameraPosition, p) * 0.022);
-  shine += (uSunny + uSoft * 1.6 + uBolt * vec3(0.6, 0.7, 0.8)) * (pow(max(dot(reflect(-uWay, n), v), 0.0), 20.0) * 0.55 + edge * 0.16) * haze * uDim;`;
+  float haze = exp(-distance(cameraPosition, p) * 0.022 * uClose);
+  shine += (uSunny + uSoft * 1.6 + uBolt * vec3(0.6, 0.7, 0.8)) * (pow(max(dot(reflect(-uWay, n), v), 0.0), 20.0) * 0.55 + edge * 0.16) * haze * uDim;
+  // Ute i stormen har den sitt eget lys: huden gløder i lilla og blått, og kanten er blek pistasj, så formen skiller seg fra skyene.
+  shine += uOwn * uDim * (c * vec3(0.42, 0.3, 0.62) * (0.1 + 0.9 * pow(max(dot(n, normalize(vec3(-0.6, 0.65, 0.4))), 0.0), 1.5)) + vec3(0.20, 0.30, 0.13) * edge * (0.45 + 0.55 * max(n.y, 0.0)));`;
 // Flekkene i pistasj lyser svakt av seg selv, som på dyr fra dypet.
 const SKIN = /* glsl */`
   c = pow(c, vec3(0.72)) * 1.75;
@@ -197,7 +199,14 @@ function armMaterial({ DUSTY, air }) {
   });
 }
 
-export async function makeKraken(look = PLAIN) {
+// Er den mange ganger større, må lufta mellom dere regnes som tynnere. Ellers blir den bare en skygge i tåka.
+function clearer({ DUSTY, air }) {
+  const own = { uClose: { value: 1 }, uOwn: { value: 0 } };
+  return { air: { ...air, ...own }, DUSTY: `uniform float uClose, uOwn;\n${DUSTY.replace('float d = length(to);\n    float thick', 'float d = length(to) * uClose;\n    float thick')}` };
+}
+
+export async function makeKraken(around = PLAIN) {
+  const look = clearer(around);
   const file = await loadFigure(new URL('./figurer/blekksprut-lett.glb', import.meta.url).href);
   const root = new THREE.Group();
   const body = file.scene;
@@ -265,6 +274,9 @@ export async function makeKraken(look = PLAIN) {
       // Bruddet kastes høyest, og tuppen henger etter.
       loose[n].push.forEach((p, k) => p.copy(fling).multiplyScalar(1 - 0.12 * k).y += 13 - 3.2 * k);
     },
+
+    // close er hvor mye av tåka som gjelder den, og own hvor mye den lyser selv.
+    stand(close, own) { look.air.uClose.value = close; look.air.uOwn.value = own; },
 
     whole() { uPart.value.forEach((p, i) => p.set(0, i < ARMS ? 1 : 0, 0)); for (const l of loose) l.left = 0; },
 

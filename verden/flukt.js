@@ -6,7 +6,8 @@ import { Cockpit } from './cockpit.js';
 import { Fighter } from './jager.js';
 import { Flight, NOSE } from './flytur.js';
 import { Guns } from './jagerskudd.js';
-import { Pursuers, loadPursuers } from './forfolgere.js';
+import { CLEAR, Pursuers, loadPursuers } from './forfolgere.js';
+import { Missiles } from './jagermissil.js';
 import { Film } from './film.js';
 import { Space, earth, planet, ringOf, shader } from './kosmos.js';
 import { Crew } from './mannskap.js';
@@ -133,6 +134,7 @@ export class Finale extends Film {
     // Det som er langt borte, svinger når du styrer.
     this.flight = new Flight(this.game, this.group, { onHit: (o) => this.crash(o) });
     this.guns = new Guns(this.game, this.flight);
+    this.missiles = new Missiles(this.game, this.flight, this.guns);
     this.flight.onPass = (o) => this.game.sound.from('kast', this.flight.field.localToWorld(o.at.clone()), { level: 1.6, rate: o.comet ? 0.55 : 0.75, reach: 6 });
     this.flight.away.add(this.stars.sky, this.stars.galaxy, this.stars.sun, this.giant, this.moon, this.earth);
     this.giant.visible = this.moon.visible = this.earth.visible = false;
@@ -159,7 +161,7 @@ export class Finale extends Film {
     const { cockpit } = this;
     if (this.part === 'knapper') cockpit.draw(c.words, { icon: c.name ?? c.kind, done: this.done, of: this.steps.length, colour: '#ff7a5a' });
     else if (this.wait) cockpit.draw(['HIT', 'LAUNCH'], { icon: 'start' });
-    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: this.calm ? ['ALL CLEAR'] : this.chasers?.over || !this.chasers ? ['SHOOT', 'ROCKS'] : this.chasers.downed ? (this.chasers.luck ? ['COMET', 'HIT IT!'] : ['DIRECT', 'HIT!']) : ['SHOOT', 'IT DOWN!'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
+    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: this.calm ? ['ALL CLEAR'] : this.chasers?.over || !this.chasers?.sent ? (this.flight.leaving && !this.chasers?.over ? ['ALL', 'QUIET'] : ['SHOOT', 'ROCKS']) : this.chasers.downed ? (this.chasers.luck ? ['COMET', 'HIT IT!'] : ['DIRECT', 'HIT!']) : ['SHOOT', 'IT DOWN!'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
   }
 
   // Et trinn er gjort.
@@ -336,10 +338,15 @@ export class Finale extends Film {
     const goal = part === 'sikte' ? this.target : null;
     const { turned, climbed, locked } = flight.update(delta, cockpit.steer(delta), { goal, steady: this.locked, late: goal && time > LATE, sun: this.sunny.set(-0.6, 0.35, 0.7) });
     this.guns.update(delta, { able: !this.wait && !this.calm && flight.age > 0.5, mouse: cockpit.mouse });
+    this.missiles.update(delta, { able: !this.wait && !this.calm && flight.age > 0.5 });
     const sun = this.sunny.clone().applyQuaternion(flight.away.getWorldQuaternion(new THREE.Quaternion()));
     this.guns.sun.value.copy(sun);
     this.chasers?.update(delta, { sun });
-    if (!this.told && flight.age > 9) { this.told = true; if (this.guns.shots < 3) game.say(game.inVR ? 'Trigger: shoot!' : 'Space: shoot!', 4); }
+    if (!this.told && flight.age > 5) { this.told = true; if (this.guns.shots < 3 && time < CLEAR + 2) game.say(game.inVR ? 'Right trigger: shoot!' : 'Space: shoot!', 3); }
+    // Dere er ute av steinene, og det blir stille et lite øyeblikk. Så kommer det store skipet.
+    if (part === 'fly' && time > CLEAR && !flight.leaving) { flight.leaving = true; this.draw(); }
+    if (part === 'fly' && time > CLEAR + 2.6 && !this.lost && !this.chasers.sent) { this.lost = true; game.say('Did we lose them?', 2.4); }
+    if (part === 'fly' && this.chasers.sent && !this.armed && (this.waits = (this.waits ?? 0) + delta) > 3.4) { this.armed = true; if (!this.missiles.shots) game.say(game.inVR ? 'Left trigger: missiles!' : 'E: missiles!', 4); }
     // Det nære støvet svinger litt med og retter seg inn etter jageren igjen.
     const { rotation } = this.stars.stars;
     const slack = Math.exp(-delta * 1.2);
@@ -348,14 +355,13 @@ export class Finale extends Film {
     this.sun.copy(this.sunny);
     if (part === 'fly') {
       if (this.chasers.over) { flight.leaving = true; this.quiet = (this.quiet ?? 0) + delta; }
-      if (time > ROLLS && this.quiet > THINS) { if (!this.calm) { this.calm = true; this.rolled = 0; this.draw(); } this.rolled += delta; this.credits.update(delta); }
+      if (time > ROLLS && this.quiet > THINS) { if (!this.calm) { this.calm = true; this.rolled = 0; this.draw(); this.glimpsed(); } this.rolled += delta; this.credits.update(delta); }
+      if (this.target) this.shows(delta, 5 + 11 * smooth(this.rolled, 0, LONG)); // et lite, blått lys som vokser mens navnene går
       if (this.calm && this.rolled > LONG && !flight.threat()) this.find();
       return;
     }
     const way = flight.heading(...goal);
-    this.earth.position.copy(way).multiplyScalar(420);
-    this.earth.rotation.y += delta * 0.03;
-    this.earth.scale.setScalar(22 * smooth(time, 0, 1.5) + 0.01);
+    this.shows(delta, 16 + 10 * smooth(time, 0, 8));
     cockpit.aim(way.clone().applyQuaternion(flight.away.quaternion), this.locked ? 1 : Math.min(0.98, flight.aimed / 1.4));
     if (!locked || this.locked) return;
     this.locked = this.wait = true;
@@ -366,17 +372,29 @@ export class Finale extends Film {
     game.say('Hit LAUNCH!', 5);
   }
 
-  // Steinene tynnes ut, og jorda dukker opp et stykke unna kursen din.
-  find() {
+  // Jorda på himmelen, der dere skal. big er hvor stor den er.
+  shows(delta, big) {
+    this.earth.position.copy(this.flight.heading(...this.target)).multiplyScalar(420);
+    this.earth.rotation.y += delta * 0.03;
+    this.earth.scale.setScalar(big);
+  }
+
+  // Steinene tynnes ut, og langt borte, et stykke unna kursen din, lyser jorda. Den er der hele veien, så dere flyr mot den.
+  glimpsed() {
     const { flight } = this;
-    this.calm = false;
-    this.go('sikte');
-    flight.leaving = true;
     this.target = [flight.yaw > 0 ? Math.max(-0.45, flight.yaw - 0.55) : Math.min(0.45, flight.yaw + 0.55), flight.pitch > 0.12 ? flight.pitch - 0.2 : 0.2];
     this.earth.visible = true;
     this.earth.rotation.set(0.55, -1.75, 0.12);
+    this.game.say('Look! Earth!\nFollow the blue light.', 4);
+  }
+
+  // Så nær at dere kan stille inn kursen.
+  find() {
+    this.calm = false;
+    this.go('sikte');
+    this.flight.leaving = true;
     this.game.sound.once('ping');
-    this.game.say('Find EARTH!', 4);
+    this.game.say('Aim at EARTH!', 4);
   }
 
   // Romvesenene kommer etter dere i det store skipet sitt.
@@ -411,7 +429,7 @@ export class Finale extends Film {
     const near = 1 - Math.exp(-t * 0.3);
     const rise = smooth(t, 1, HOME + 9);
     this.earth.visible = this.moon.visible = true;
-    this.earth.scale.setScalar(6 + 78 * near + t * 0.15);
+    this.earth.scale.setScalar(11.7 + 72 * near + t * 0.15); // like stor som den var da dere siktet
     this.earth.position.set(4 + 26 * near, -5 - 48 * near, -190);
     // Europa ligger mot deg, og kloden snurrer sakte.
     this.earth.rotation.set(0.55, -1.75 + t * 0.012, 0.12);
@@ -424,6 +442,7 @@ export class Finale extends Film {
     this.crew.dispose();
     this.enemy?.stop();
     this.guns.dispose();
+    this.missiles.dispose();
     this.chasers?.dispose();
     this.fighter.dispose();
     this.cockpit.dispose();

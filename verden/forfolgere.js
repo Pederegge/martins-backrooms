@@ -8,10 +8,11 @@ import { baked, loadBaked } from './metall.js';
 import { rules } from './nivaa.js';
 import { Doom } from './romsmell.js';
 
-const FIRST = 1.6;           // sekunder ute i rommet før det kommer
-const GIVES = 34;            // etter så lenge er det slutt på det uansett
+const FIRST = 14;            // sekunder ute i rommet før det kommer. Først flyr dere ut av steinene og vekk fra skipet deres (Peder 29.12.2026)
+export const CLEAR = 8;      // og så lenge er det nye steiner
+const GIVES = FIRST + 34;    // etter så lenge er det slutt på det uansett
 const COMES = 2.3;           // så lenge bruker de på å fly forbi deg og legge seg foran
-const HEALTH = 34;           // skudd det tåler
+const HEALTH = 62;           // skudd det tåler
 const WORN = 0.5;            // er det mindre enn så mye igjen, brenner det her og der, og det skyter oftere
 const BIG = 2.1;             // så mye større enn romskipet i åpningen er det
 const SIZE = 11.5;              // og så stort er skipet for skuddene, i meter
@@ -102,7 +103,8 @@ export class Pursuers {
     this.put(ship, 0);
     this.sent = true;
     this.game.sound.once('sirene');
-    this.game.say(this.game.inVR ? 'It is after us!\nTrigger: shoot!' : 'It is after us!\nSpace: shoot!', 4);
+    this.game.say('It is after us!\nShoot it down!', 3);
+    this.onChange?.();
   }
 
   // Et sted i forhold til dere: til siden, opp og framover langs kursen.

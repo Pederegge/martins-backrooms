@@ -86,6 +86,7 @@ export class KikiRoom {
 
   // Bo er fri og vet veien.
   begin() {
+    this.game.sound.prepare('stalslag', 'stalbrak');
     this.go('dit');
     this.bo = this.copies.friends.mates.find((m) => m.id === 0);
     talk(this.game, this.bo, 'I know where Kiki is', 'kom');
@@ -155,7 +156,7 @@ export class KikiRoom {
 
   hit(i) {
     const { game } = this;
-    game.sound.from('metall', [AT.x, 1, AT.z], { level: 2, rate: 0.55 + 0.08 * i, reach: 9 });
+    game.sound.from('stalslag', [AT.x, 1, AT.z], { level: 2, rate: 0.85 + 0.07 * i, reach: 9 });
     game.shudder(0.3 + 0.2 * i, 160);
     game.spark(V(AT.x + 0.15, 1.1, AT.z), 14);
     this.door.rotation.z = 0.04 * i;
@@ -173,7 +174,7 @@ export class KikiRoom {
     this.door.rotation.z = 0.12 + (Math.PI / 2 - 0.12) * this.fell ** 2;
     if (this.fell < 1) return;
     this.door.position.y = 0.06;
-    this.game.sound.from('metall', [AT.x - 1.2, 0.2, AT.z], { level: 2, rate: 0.4, reach: 10 });
+    this.game.sound.from('stalbrak', [AT.x - 1.2, 0.2, AT.z], { level: 2.4, reach: 12 });
     this.game.shudder(0.9, 220);
   }
 
@@ -190,7 +191,7 @@ export class KikiRoom {
     kiki.leave();
     game.say("It's a trap!", 2);
     for (const name of ['straale', 'loft']) game.sound.from(name, [kiki.x, 1.5, kiki.z], { level: 1.5, reach: 8 });
-    game.sound.from('metall', this.hatch.position.toArray(), { level: 1.8, rate: 0.6, reach: 8 });
+    game.sound.from('stalslag', this.hatch.position.toArray(), { level: 1.8, rate: 0.6, reach: 8 });
     talk(game, kiki, 'No! Not again!', 'hjelp');
     const { bane } = copies;
     copies.taken = new Arrest(this.quest, {

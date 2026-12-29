@@ -5,6 +5,7 @@ import { inFront } from './forrest.js';
 import { notches } from './tastatur.js';
 import * as THREE from 'three';
 import { PART, PARTS, SHAPES } from './byggedeler.js';
+import { BUILDING } from './bygging.js';
 import { Board, COLS } from './byggetavle.js';
 import { rich } from './dagslys.js';
 import { owns } from './oppgaver.js';
@@ -46,7 +47,7 @@ const moved = ([kind, i, j, k, d]) => [kind, i + GLADE.x / T, j + GLADE.z / T, k
 
 // Basen som er lagret, eller den man begynner med.
 export function stored(first = FIRST) {
-  const saved = read(STORE);
+  const saved = BUILDING ? read(STORE) : { v: 2, parts: [] };
   return { v: 2, parts: Array.isArray(saved?.parts) ? saved.parts.filter((p) => Array.isArray(p) && p.length === 5).map((p) => (saved.v === 2 ? p : moved(p))) : first };
 }
 

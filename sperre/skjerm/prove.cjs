@@ -66,6 +66,8 @@ const checks = {
     const before = await at();
     await press(3);
     const a = await at();
+    // Er byggingen skjult, se verden/bygging.js, skal verken knappen eller linja vise den.
+    if (!await s.ev(async () => (await import(new URL('bygging.js', location.href).href)).BUILDING)) { tell(!a.on && !before.bar.includes('Build'), 'byggingen: er skjult, og Y åpner ingenting', JSON.stringify([a.on, before.bar])); await s.done('bygging'); return; }
     tell(a.on && before.bar.includes('F,Build'), 'byggingen: Y åpner tavla, og det står på linja');
     await press(15); const b = await at();
     await press(13); const c = await at();
