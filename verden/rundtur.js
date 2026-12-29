@@ -15,7 +15,7 @@ const view = (long, at, to, high, tilt, lines) => ({ long,
 const { sin, cos } = Math;
 const SHOTS = [
   view(5.5, { x: 85, z: 91 }, { x: 75, z: 77 }, 4.2, -0.24, [[0.7, 'You did it! The whole\njungle is ours now.', 3.8]]),
-  view(5, { x: 71, z: 60 }, { x: 57, z: 40 }, 5, -0.1, [[0.6, 'Climb, slide, dive\nand build a base.', 3.6]]),
+  view(5, { x: 71, z: 60 }, { x: 57, z: 40 }, 5, -0.1, [[0.6, 'Climb, slide, dive\nand visit the village.', 3.6]]),
   view(5, { x: PLACE.x + 4.3 * sin(PLACE.turn), z: PLACE.z + 4.3 * cos(PLACE.turn) }, PLACE, 2.9, 0.06, [[0.6, 'Change your look here,\nby the fire.', 3.4]]),
   view(9.5, { x: GATE.x - 1.2, z: GATE.z - 5.5 }, GATE, 1.3, 0, [[0.6, 'This portal goes to the lobby.\nAll the games are open!', 4], [5, 'The green portal there\nbrings you back here.', 3.6]]),
 ];

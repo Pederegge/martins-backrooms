@@ -1,6 +1,7 @@
 // Butikken i lobbyen: en scene der apene står på rekke, hver med sin ting på. Du blar mellom dem, og den i midten står rett foran deg.
 // Pulten foran sier hva det er og hva det koster. Tavla til høyre er hyllene, og viser hva mer som hører til det du ser på.
 // Hva som selges, står i varer.js, og hva du har og eier, i oppgaver.js. Oppgavene som gir poeng, henger på poengtavla, se poengkort.js.
+import { BUILDING } from './bygging.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { chosenApe } from '../monstre/valgt.js';
@@ -32,7 +33,7 @@ const DISC = { r: 0.33, high: 0.07 };   // platen den i midten står på
 const LAMP = 1.62;                      // høyden på lampene
 const ROWS = [['suit', 'COSTUMES'], ['hat', 'HATS'], ['face', 'FACES'], ['hands', 'HANDS'], ['buddy', 'BUDDIES'], ['trail', 'TRAILS'], ['blade', 'SWORDS'], ['medal', 'MEDALS']];
 const ONE = { suit: 'COSTUME', hat: 'HAT', trail: 'TRAIL', blade: 'SWORD', build: 'BUILDING' };
-const SETS = ['suit', 'hat', 'trail', 'blade', 'build'];
+const SETS = ['suit', 'hat', 'trail', 'blade', ...(BUILDING ? ['build'] : [])];
 const NEAR = 1.9;                       // så nær må du stå for å trykke
 const SEEN = 6;                         // og så nær for at noe tegnes på nytt eller rører seg
 

@@ -25,14 +25,52 @@ export const HAZE = /* glsl */`
     float low = smoothstep(26.0, -34.0, p.y - uShift.y + 26.0 * (texture2D(uNoise, p.xz * 0.0024 + uTime * 0.0006).r - 0.5)) * smoothstep(70.0, 260.0, d);
     float drift = smoothstep(0.32, 0.62, texture2D(uNoise, p.xz * 0.0041 - uTime * vec2(0.0009, 0.0004)).g);
     c = mix(c, far * 0.72 + uSoft * 0.5 + uSunny * 0.1, low * uMist * (0.45 + 0.55 * drift) * 0.88);
-    return mix(c, far, 1.0 - exp(-d * 0.00062 - max(0.0, d - 1200.0) * 0.0006));
+    return mix(c, far, 1.0 - exp(-d * 0.00046 - max(0.0, d - 1400.0) * 0.0005));
   }`;
 
 const { smoothstep, lerp } = THREE.MathUtils;
 const down = (v, from, to) => 1 - smoothstep(v, from, to); // går fra 1 til 0
 const wave = (x, z, s, k) => Math.sin(x / s + k) * Math.cos(z / (s * 1.13) + k * 1.7) + 0.5 * Math.sin((x + z * 0.7) / (s * 0.47) + k * 2.3) + 0.28 * Math.cos((z - x * 0.6) / (s * 0.23) + k * 3.1);
-// Skarpe rygger, som i et fjell.
-const ridge = (x, z, s, k) => 1 - Math.abs(Math.sin(x / s + 0.7 * Math.sin(z / (s * 1.7) + k) + k) * Math.cos(z / (s * 1.2) + 0.6 * Math.sin(x / (s * 1.4)) + k * 2));
+// Støy uten gjentakelse, og skarpe rygger laget av den: hver runde er finere og sterkest der det alt er høyt, slik vann former et fjell.
+const dice = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+const grain = (x, z) => {
+  const [i, j] = [Math.floor(x), Math.floor(z)];
+  const [u, v] = [x - i, z - j].map((t) => t * t * t * (t * (t * 6 - 15) + 10));
+  return lerp(lerp(dice(i, j), dice(i + 1, j), u), lerp(dice(i, j + 1), dice(i + 1, j + 1), u), v);
+};
+const ridges = (x, z) => {
+  let [sum, much, held] = [0, 0.55, 1];
+  for (let k = 0; k < 4; k++) {
+    const v = (1 - Math.abs(2 * grain(x, z) - 1)) ** 2;
+    sum += much * v * held;
+    held = Math.min(1, v * 1.6);
+    [x, z] = [1.62 * x + 1.21 * z + 11.3, 1.62 * z - 1.21 * x + 4.7];
+    much *= 0.5;
+  }
+  return sum;
+};
+
+// Fjellene man kjenner igjen, hvert med sin form og farge: retningen fra oss (0 er nord, og det vokser mot øst), hvor langt ut, hvor høyt, hvor bredt.
+const [GREY, RED, DARK, FAIR] = [[0.27, 0.27, 0.3], [0.46, 0.25, 0.16], [0.17, 0.14, 0.15], [0.44, 0.4, 0.35]];
+const SUMMITS = [
+  ['horn', 0.02, 1900, 760, 560, GREY], ['horn', 0.27, 1650, 480, 380, GREY], ['table', 0.62, 1750, 400, 420, RED],
+  ['dome', 1.5, 1300, 400, 300, FAIR], ['spires', 1.86, 1500, 520, 330, RED], ['horn', 2.36, 1750, 860, 640, GREY], ['table', 2.86, 1500, 330, 420, RED],
+  ['cone', -2.72, 1950, 760, 820, DARK], ['dome', -2.2, 1300, 300, 260, FAIR], ['spires', -1.86, 1600, 600, 360, FAIR], ['horn', -1.32, 1700, 780, 620, GREY], ['dome', -0.98, 1350, 260, 300, FAIR],
+].map(([form, a, far, high, wide, tint], i) => ({ form, high, wide, tint, turn: i * 1.3, x: MIDDLE.x + Math.sin(a) * far, z: MIDDLE.z - Math.cos(a) * far, far }));
+
+function summit({ form, high, wide, turn, x: cx, z: cz }, x, z) {
+  const [dx, dz] = [(x - cx) / wide, (z - cz) / wide];
+  if (Math.abs(dx) > 1.3 || Math.abs(dz) > 1.3) return 0;
+  const [u, v] = [dx * Math.cos(turn) - dz * Math.sin(turn), dx * Math.sin(turn) + dz * Math.cos(turn)];
+  const r = Math.hypot(u, v);
+  if (form === 'horn') { const k = Math.max(0, 1 - 0.55 * r - 0.55 * Math.max(Math.abs(u), Math.abs(v))); return high * (0.45 * k + 0.55 * k ** 2.4); } // en pyramide med fire kanter
+  if (form === 'table') { const k = r + 0.12 * (grain(x / 90, z / 90) - 0.5); return high * (0.72 * down(k, 0.5, 0.6) + 0.28 * down(k, 0.55, 1.05)); }
+  if (form === 'dome') { const k = Math.max(0, 1 - r * r * 1.1); return high * Math.sqrt(k) * (0.25 + 0.75 * down(u, 0.2, 0.36)); } // en kuppel som er kløvd på den ene siden
+  if (form === 'cone') { const k = Math.exp(-2.6 * r) * down(r, 0.8, 1.25); return high * Math.min(1.35 * k, 0.84 - 0.6 * down(r, 0, 0.17) + 0.1 * Math.sin(turn + 3 * Math.atan2(v, u))); } // en vulkan med krater
+  let top = 0.3 * down(r, 0.2, 1);
+  for (let i = 0; i < 6; i++) { const [a, b] = [0.62 * (dice(i, 3) - 0.5) * 2, 0.24 * (dice(i, 8) - 0.5) * 2]; const k = Math.max(0, 1 - Math.hypot(u - a, v - b) / (0.17 + 0.06 * dice(i, 5))); top = Math.max(top, (0.55 + 0.45 * dice(i, 1)) * (0.25 + 0.75 * Math.sqrt(k)) * smoothstep(k, 0, 0.12)); }
+  return high * top;
+}
 
 // Elva fra oss og ned til innsjøen: hvor langt det er til midten av den.
 const river = (x, z) => Math.abs(x - (70 + 70 * Math.sin(z / 95 + 0.4) + 26 * Math.sin(z / 41)));
@@ -51,23 +89,39 @@ export function land(x, z) {
   // Fjellene ytterst. De er lavere der sola går ned og opp, så lyset slipper fram.
   const a = Math.atan2(dx, -dz);
   const gap = Math.max(Math.exp(-(((a + 0.5) / 0.34) ** 2)), 0.75 * Math.exp(-(((a - 1.05) / 0.3) ** 2)));
-  const tall = (0.32 + 0.68 * (1 - gap)) * (0.75 + 0.35 * Math.sin(a * 3 + 1));
-  const peaks = 0.62 * ridge(x, z, 210, 1) ** 2 + 0.3 * ridge(x, z, 96, 3) ** 2 + 0.12 * ridge(x, z, 40, 6);
-  h += (90 + 640 * peaks) * tall * smoothstep(d, 850, 1650);
+  const open = 1 - 0.8 * gap;
+  const start = smoothstep(d, 760, 1500);
+  if (start > 0) {
+    // Kjedene bølger mellom lave åser og høye rygger, og fjellene man kjenner igjen står i dem.
+    const rough = ridges(x / 520 + 3.1, z / 520 + 7.7);
+    const chain = 0.25 + 0.75 * smoothstep(grain(a * 1.3 + 9, 2.5), 0.3, 0.75);
+    let high = (50 + 560 * rough * chain) * smoothstep(d, 900, 1700);
+    for (const s of SUMMITS) { const v = summit(s, x, z); if (v > 0) high = Math.max(high, v * (s.form === 'horn' || s.form === 'cone' ? 0.8 + 0.42 * rough : 0.96 + 0.08 * rough) + 0.18 * high); }
+    h += high * open * start;
+  }
   return h;
+}
+
+// Fargen på berget her: som det nærmeste av fjellene man kjenner igjen, og ellers gråbrunt.
+function rockAt(x, z) {
+  const c = [0.3, 0.26, 0.23];
+  for (const s of SUMMITS) { const k = down(Math.hypot(x - s.x, z - s.z) / s.wide, 0.75, 1.25); for (let i = 0; i < 3; i++) c[i] = lerp(c[i], s.tint[i], k); }
+  return c;
 }
 
 // Alt landet i ett: ringer som blir bredere jo lenger ut de er.
 // from er hvor langt fra midten landet begynner. Innenfor er det bare trekroner.
 export function country(from = NEAR) {
-  const [around, out] = [230, 118];
+  const [around, out] = [272, 100];
   const position = [];
+  const rock = [];
   for (let j = 0; j <= out; j++) {
-    const r = from * (FAR / from) ** (j / out);
+    const r = from * (FAR / from) ** ((j / out) ** 0.72); // tettest der fjellene er
     for (let i = 0; i <= around; i++) {
       const a = ((i % around) / around) * Math.PI * 2;
       const [x, z] = [MIDDLE.x + Math.sin(a) * r, MIDDLE.z - Math.cos(a) * r];
       position.push(x, land(x, z), z);
+      rock.push(...rockAt(x, z));
     }
   }
   const index = [];
@@ -76,19 +130,20 @@ export function country(from = NEAR) {
   const n = new THREE.Vector3();
   for (let i = 0; i < position.length; i += 3) {
     const [x, z] = [position[i], position[i + 2]];
-    const e = Math.max(2, 0.02 * Math.hypot(x - MIDDLE.x, z - MIDDLE.z));
+    const e = Math.max(2, 0.011 * Math.hypot(x - MIDDLE.x, z - MIDDLE.z));
     n.set(land(x - e, z) - land(x + e, z), 2 * e, land(x, z - e) - land(x, z + e)).normalize();
     normal.push(n.x, n.y, n.z);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  g.setAttribute('rock', new THREE.Float32BufferAttribute(rock, 3));
   g.setIndex(index);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...air, ...sky, uNoise: shared.uNoise }, side: THREE.DoubleSide,
-    vertexShader: 'uniform vec3 uShift; varying vec3 vP, vN; void main() { vP = position + uShift; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
+    vertexShader: 'uniform vec3 uShift; attribute vec3 rock; varying vec3 vP, vN, vRock; void main() { vP = position + uShift; vN = normal; vRock = rock; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; varying vec3 vP, vN;
+      uniform sampler2D uNoise; varying vec3 vP, vN, vRock;
       ${DUSTY}
       ${HAZE}
       void main() {
@@ -101,18 +156,24 @@ export function country(from = NEAR) {
         float h0 = texture2D(uNoise, q).r, h1 = texture2D(uNoise, p * 0.011).r;
         vec2 slope = vec2(texture2D(uNoise, q + e.xy).r - h0, texture2D(uNoise, q + e.yx).r - h0) * 3.4 * fine
           + vec2(texture2D(uNoise, p * 0.011 + e.xy).r - h1, texture2D(uNoise, p * 0.011 + e.yx).r - h1) * 4.0 * wide;
-        float steep = 1.0 - n.y;
-        float bare = smoothstep(0.2, 0.36, steep + (mid - 0.5) * 0.24) + smoothstep(230.0, 330.0, vP.y - uShift.y + 160.0 * (mid - 0.5));
+        float steep = 1.0 - min(n.y, abs(normalize(cross(dFdx(vP), dFdy(vP))).y) + 0.12); // også flaten selv, så stupene ikke får gress i kiler
+        float bare = smoothstep(0.22, 0.36, steep + (mid - 0.5) * 0.24) + smoothstep(190.0, 280.0, vP.y - uShift.y + 160.0 * (mid - 0.5));
         bare = min(bare, 1.0);
         vec3 leafy_n = normalize(n - vec3(slope.x, 0.0, slope.y) * (1.0 - bare));
         vec3 wood = mix(vec3(0.055, 0.115, 0.03), vec3(0.15, 0.2, 0.045), smoothstep(0.32, 0.68, h0 * 0.5 + mid * 0.5));
         wood = mix(wood, vec3(0.035, 0.1, 0.06), smoothstep(0.5, 0.7, big) * 0.7);
         wood = mix(wood, vec3(0.42, 0.2, 0.1), smoothstep(0.66, 0.74, texture2D(uNoise, p * 0.017 + 0.4).b) * 0.5 * wide); // trær som blomstrer
         wood *= 0.45 + 1.0 * smoothstep(0.3, 0.7, h0 * fine + 0.5 * (1.0 - fine));
-        // Berget har lag på tvers, og snø øverst.
-        float layer = texture2D(uNoise, vec2(vP.y * 0.012 + mid * 0.3, (p.x + p.y) * 0.0016)).r;
-        vec3 rock = mix(vec3(0.17, 0.15, 0.14), vec3(0.36, 0.3, 0.25), layer);
-        float snow = smoothstep(330.0, 420.0, vP.y - uShift.y + 210.0 * (mid - 0.5)) * smoothstep(0.62, 0.36, steep);
+        // Berget sett rett fra siden, så mønsteret ikke strekkes nedover stupene: sprekker som går nedover, og noen få lag på tvers.
+        float y = vP.y - uShift.y, side = smoothstep(0.35, 0.65, abs(n.x) / (abs(n.x) + abs(n.z) + 0.001));
+        float crack = mix(texture2D(uNoise, vec2(p.x * 0.0083, y * 0.0031)).r, texture2D(uNoise, vec2(p.y * 0.0083, y * 0.0031) + 0.3).r, side);
+        float chip = mix(texture2D(uNoise, vec2(p.x, y) * 0.021).g, texture2D(uNoise, vec2(p.y, y) * 0.021 + 0.6).g, side);
+        float layer = smoothstep(0.4, 0.6, texture2D(uNoise, vec2(y * 0.009 + mid * 0.12, 0.3)).r);
+        vec3 rock = vRock * (0.42 + 0.85 * smoothstep(0.3, 0.68, crack * 0.6 + chip * 0.4)) * (0.82 + 0.36 * layer);
+        n = normalize(n + vec3(1.0 - side, 0.0, side) * (crack - 0.5) * 1.1 * steep);
+        leafy_n = mix(leafy_n, n, bare);
+        // Snøen ligger der det ikke er for bratt, langt nede i skyggen og høyere der sola tar.
+        float snow = smoothstep(300.0, 400.0, y + 190.0 * (mid - 0.5) + 90.0 * (chip - 0.5) - 90.0 * dot(n.xz, uWay.xz)) * smoothstep(0.66, 0.42, steep + 0.25 * (crack - 0.5));
         vec3 c = mix(wood, mix(rock, vec3(0.8, 0.84, 0.9), snow), bare);
         float up = max(dot(leafy_n, uWay), 0.0);
         c *= uSoft * (0.75 + 0.45 * leafy_n.y) + uSunny * up + uSunny * vec3(0.7, 0.8, 0.2) * pow(max(dot(to, uWay), 0.0), 4.0) * 0.35 * (1.0 - bare);
@@ -140,24 +201,22 @@ export function lake() {
         // Hvor nær bredden det er: 0 ute på dypet og 1 der landet begynner, se land().
         vec2 q = vP.xz - uShift.xz;
         float shore = smoothstep(0.72, 1.06, length((q - vec2(${LAKE.x.toFixed(1)}, ${LAKE.z.toFixed(1)})) / vec2(${LAKE.rx.toFixed(1)}, ${LAKE.rz.toFixed(1)})) + 0.09 * wave(q, 60.0, 4.0));
-        vec2 s = texture2D(uNoise, vP.xz * 0.011 + uTime * 0.004).rg + texture2D(uNoise, vP.xz * 0.037 - uTime * 0.007).gr - 1.0;
-        s *= mix(0.1, 0.035, smoothstep(150.0, 600.0, far)); // langt unna jevner bølgene seg ut
+        // Rolig vann. Krusningene er bare med nær deg. Lenger ute er flaten blank, så det ikke blir ruter eller streker av et mønster som gjentar seg.
+        vec2 t = vP.xz, r = vec2(t.x * 0.8 - t.y * 0.6, t.x * 0.6 + t.y * 0.8);
+        vec2 s = (texture2D(uNoise, t * 0.013 + uTime * 0.003).rg + texture2D(uNoise, r * 0.031 - uTime * 0.005).gr - 1.0) * 0.07 * smoothstep(420.0, 90.0, far);
         vec3 n = normalize(vec3(s.x, 1.0, s.y)), back = reflect(to, n); back.y = abs(back.y);
         float up = 1.0 - max(dot(-to, n), 0.0);
-        float deep = texture2D(uNoise, vP.xz * 0.0045 + uTime * 0.0004).r;
-        vec3 body = mix(mix(vec3(0.02, 0.15, 0.24), vec3(0.03, 0.27, 0.31), deep), vec3(0.2, 0.36, 0.24), shore * 0.75) * (uSoft * 1.5 + uSunny * 0.22);
-        // Flaten speiler himmelen, mest når du ser den på skrå, og åsene bak som mørke, dirrende striper nærmest den andre bredden.
-        vec3 sky_ = airAt(normalize(vec3(back.x, back.y + 0.1, back.z)));
-        float hills = smoothstep(0.17, 0.03, back.y + s.y * 1.6) * smoothstep(-300.0, -560.0, q.y);
-        vec3 c = mix(body, sky_ * mix(vec3(0.92, 0.97, 1.04), vec3(0.42, 0.5, 0.44), hills * 0.75), 0.1 + 0.68 * up * up * up);
-        // Drag av vind over vannet, og lys kant der det er grunt.
-        c *= 0.9 + 0.28 * smoothstep(0.42, 0.62, texture2D(uNoise, q * vec2(0.0035, 0.013) + uTime * 0.0012).g);
-        c = mix(c, vec3(0.62, 0.6, 0.48) * (uSoft * 1.5 + uSunny * 0.3), smoothstep(0.86, 1.0, shore) * 0.55);
+        // Dybden og brisen er store, myke flekker av bølger som aldri går opp i hverandre, ikke et bilde.
+        float deep = 0.5 + 0.22 * wave(q, 97.0, 1.3), breeze = 0.5 + 0.2 * wave(vec2(q.x * 0.8 + q.y * 0.6, q.y * 0.8 - q.x * 0.6) + uTime * 0.9, 71.0, 5.1);
+        vec3 body = mix(mix(vec3(0.015, 0.13, 0.22), vec3(0.03, 0.27, 0.32), deep), vec3(0.16, 0.38, 0.3), shore * 0.8) * (uSoft * 1.5 + uSunny * 0.22);
+        vec3 sky_ = airAt(normalize(vec3(back.x, back.y + 0.12, back.z)));
+        // Den andre bredden speiler seg som en myk, grønn skygge inn mot land.
+        float hills = smoothstep(0.45, 1.0, shore) * smoothstep(-300.0, -520.0, q.y);
+        vec3 c = mix(body, sky_ * mix(vec3(0.86, 0.95, 1.05), vec3(0.36, 0.5, 0.4), hills * 0.8), 0.08 + 0.6 * up * up * up);
+        c *= 0.95 + 0.1 * breeze;
+        c = mix(c, vec3(0.62, 0.6, 0.48) * (uSoft * 1.5 + uSunny * 0.3), smoothstep(0.9, 1.0, shore) * 0.16);
         float glint = max(dot(back, uWay), 0.0);
-        c += uSunny * (pow(glint, 260.0) * 2.2 + pow(glint, 30.0) * 0.12) + vec3(0.03, 0.2, 0.12) * uAurora * 0.5;
-        // Glitter: små blink som kommer og går, tettest i stripen under sola.
-        float a = texture2D(uNoise, vP.xz * vec2(0.09, 0.03) + uTime * 0.011).r, b = texture2D(uNoise, vP.xz * vec2(0.07, 0.024) - uTime * 0.013).g;
-        c += (uSunny + uGlowing * 0.3) * smoothstep(0.62, 0.76, (a + b) * 0.5 + 0.1 * smoothstep(0.75, 1.0, glint)) * (0.35 + 2.2 * pow(glint, 5.0));
+        c += uSunny * (pow(glint, 260.0) * 1.8 + pow(glint, 30.0) * 0.14) + vec3(0.03, 0.2, 0.12) * uAurora * 0.5;
         gl_FragColor = vec4(tone(hazed(c, vP)), 1.0);
         #include <colorspace_fragment>
       }`,
