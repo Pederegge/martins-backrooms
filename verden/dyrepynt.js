@@ -39,8 +39,8 @@ function measure(meshes, [up, ahead, lean, most]) {
   const [n, f, c] = [V(0, cos(lean), sin(lean)), V(0, -sin(lean), cos(lean)), V(0, up, ahead)];
   const reach = new Float32Array(AROUND);
   const [p, cut] = [[V(), V(), V()], [V(), V(), V()]];
-  for (const { geometry: { index, attributes: { position: at } } } of meshes) {
-    for (let i = 0; i < (index ?? at).count; i += 3) {
+  for (const { geometry: { index, userData, attributes: { position: at } } } of meshes) {
+    for (let i = 0; i < (userData.base ?? (index ?? at).count); i += 3) { // uten pelsdottene
       for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(at, index ? index.getX(i + k) : i + k).sub(c);
       const d = p.map((v) => v.dot(n));
       let hits = 0;
