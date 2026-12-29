@@ -46,7 +46,7 @@ export class Drench {
           float fall = sqrt(vAt.y + 0.02);
           float a = texture2D(uFoam, vec2(vAt.x * 0.34 + vHow.y, fall * 0.55 - uTime * 0.34)).r, fine = texture2D(uFoam, vec2(vAt.x * 0.8 + vHow.y * 3.0, fall * 0.9 - uTime * 0.6)).r;
           float thick = smoothstep(0.32 + 0.3 * vAt.y, 0.75, a * 0.6 + fine * 0.5) * smoothstep(1.0, 0.45, abs(vAt.x)) * smoothstep(0.0, 0.22, vAt.y + 0.16 * (a - 0.5) - 0.12 * vAt.x * vAt.x) * smoothstep(1.0, 0.5, vAt.y);
-          vec3 c = uSoft * 2.2 + uSunny * (0.75 + 0.5 * a) + uBolt * 0.6 + vec3(0.02, 0.16, 0.13) * exp(-max(vP.y, 0.0) * 0.03);
+          vec3 c = uSoft * 2.2 + uSunny * (0.75 + 0.5 * a) + uBolt * 0.6 + vec3(0.015, 0.06, 0.055) * exp(-max(vP.y, 0.0) * 0.03);
           gl_FragColor = vec4(tone(c), thick * vHow.x);
           #include <colorspace_fragment>
         }`,
@@ -67,7 +67,7 @@ export class Drench {
         void main() {
           float r = length(vAt), n = texture2D(uNoise, vAt * 0.18 + vec2(uTime * 0.03, uTime * 0.11)).r;
           float glow = pow(max(1.0 - r, 0.0), 2.4) * (0.6 + 0.8 * n) + 0.5 * exp(-abs(vAt.y) * 26.0) * pow(max(1.0 - abs(vAt.x), 0.0), 2.0);
-          gl_FragColor = vec4(vec3(0.85, 0.72, 0.09) * glow * uMuch * uDim, 1.0);
+          gl_FragColor = vec4(vec3(0.80, 0.48, 0.12) * glow * uMuch * uDim, 1.0);
           #include <colorspace_fragment>
         }`,
     }));
@@ -107,7 +107,7 @@ export class Drench {
     kraken.root.updateMatrixWorld();
     kraken.eyes.forEach((e, i) => { v.copy(e).applyMatrix4(kraken.root.matrixWorld); eyes.setXYZW(i, v.x, v.y, v.z, 5.2 * big); });
     eyes.needsUpdate = true;
-    this.halo.material.uniforms.uMuch.value = up * (0.13 + 0.02 * Math.sin(time * 1.7));
+    this.halo.material.uniforms.uMuch.value = up * (0.05 + 0.01 * Math.sin(time * 1.7));
     // Sjøen slår mot kroppen og står opp som hvit røyk rundt foten.
     this.due -= delta;
     if (this.due < 0 && up > 0.4) {

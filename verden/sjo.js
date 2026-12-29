@@ -161,7 +161,7 @@ export class Sea {
           }
           vec3 c = seaColour(n, v, foam, smoothstep(0.1, 2.6, vFoam.z) * 0.9 + (1.0 - clear) * 0.7);
           c *= mix(1.0, 0.62 + 1.75 * foam, uBlow); // skummet er det lyseste i bildet når alt annet er mørkt
-          c += vec3(0.03, 0.34, 0.27) * lair * (0.35 + 0.9 * smoothstep(-0.1, 0.4, vFoam.x) + 0.5 * patches) * (1.0 - 0.45 * foam) * (0.85 + 0.15 * sin(uTime * 0.8));
+          c += vec3(0.02, 0.10, 0.095) * lair * (0.35 + 0.9 * smoothstep(-0.1, 0.4, vFoam.x) + 0.5 * patches) * (1.0 - 0.45 * foam) * (0.85 + 0.15 * sin(uTime * 0.8));
           c += (uSoft * 0.2 + uSunny * 0.05) * splash * (1.0 - foam);
           float f = pow(1.0 - max(dot(n, v), 0.0), 4.0);
           // Havrøyk: vannstøv som jager over flaten i kast og gjør den melkehvit lenger ute.

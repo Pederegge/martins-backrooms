@@ -43,7 +43,8 @@ const DRENCHED = /* glsl */`
   if (uOwn > 0.0) {
     vec3 v = normalize(cameraPosition - p);
     float pale = smoothstep(0.02, 0.16, min(c.r, c.g) - c.b);
-    c *= mix(vec3(0.42, 0.34, 0.50), vec3(0.62, 0.7, 0.5), pale);
+    c *= mix(vec3(0.42, 0.34, 0.50), vec3(0.50, 0.54, 0.44), pale);
+    c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.62); // lite farge: den skal være mørk og truende
     // Vannet renner nedover i render, og mellom dem står det i blanke buler.
     float run = cloud(vec3(p.x * 0.34, p.y * 0.05 + uTime * 0.9, p.z * 0.34)), thin = cloud(vec3(p.x * 1.1, p.y * 0.11 + uTime * 1.7, p.z * 1.1));
     float rill = smoothstep(0.5, 0.8, run * 0.55 + thin * 0.5);
@@ -58,13 +59,13 @@ const DRENCHED = /* glsl */`
     wetness += uBolt * vec3(0.7, 0.85, 1.0) * (0.5 * graze + 0.8 * pow(max(r.y, 0.0), 5.0) + 0.16);
     // Lyset som bor i vannet rundt den, slår opp under haka og armene.
     float low = exp(-max(p.y, 0.0) * 0.024);
-    wetness += vec3(0.012, 0.115, 0.105) * low * (0.08 + 0.6 * max(-m.y * 0.8 + 0.3, 0.0)) * (0.85 + 0.15 * sin(uTime * 0.8));
+    wetness += vec3(0.012, 0.050, 0.052) * low * (0.08 + 0.6 * max(-m.y * 0.8 + 0.3, 0.0)) * (0.85 + 0.15 * sin(uTime * 0.8));
     // Prikker i pistasj som lyser opp og slukner i bølger bortover huden, som på dyr fra dypet.
     vec3 cell = floor(wetAt * 1.5), in_ = fract(wetAt * 1.5) - 0.5;
     float dot_ = smoothstep(0.34, 0.05, length(in_)) * step(0.80, rnd(cell));
-    wetness += vec3(0.30, 0.95, 0.52) * dot_ * (0.03 + 0.55 * pow(0.5 + 0.5 * sin(uTime * 1.3 - dot(wetAt, vec3(0.12, 0.5, 0.42))), 4.0));
+    wetness += vec3(0.34, 0.52, 0.42) * dot_ * (0.01 + 0.16 * pow(0.5 + 0.5 * sin(uTime * 1.3 - dot(wetAt, vec3(0.12, 0.5, 0.42))), 4.0));
     n = m;
-    shine = shine * 0.6 + wetness * uOwn * uDim * exp(-distance(cameraPosition, p) * 0.0022);
+    shine = shine * 0.25 + wetness * uOwn * uDim * exp(-distance(cameraPosition, p) * 0.0022);
   }`;
 // Våt hud: et skarpt lys fra himmelen, og en blek kant som skiller den fra mørket.
 const WET = /* glsl */`
@@ -73,7 +74,7 @@ const WET = /* glsl */`
   float haze = exp(-distance(cameraPosition, p) * 0.022 * uClose);
   shine += (uSunny + uSoft * 1.6 + uBolt * vec3(0.6, 0.7, 0.8)) * (pow(max(dot(reflect(-uWay, n), v), 0.0), 20.0) * 0.55 + edge * 0.16) * haze * uDim;
   // Ute i stormen har den sitt eget lys: huden gløder i lilla og blått, og kanten er blek pistasj, så formen skiller seg fra skyene.
-  shine += uOwn * uDim * (c * vec3(0.42, 0.3, 0.62) * (0.1 + 0.9 * pow(max(dot(n, normalize(vec3(-0.6, 0.65, 0.4))), 0.0), 1.5)) + vec3(0.10, 0.16, 0.10) * edge * (0.45 + 0.55 * max(n.y, 0.0)));`;
+  shine += uOwn * uDim * (c * vec3(0.38, 0.32, 0.48) * (0.1 + 0.9 * pow(max(dot(n, normalize(vec3(-0.6, 0.65, 0.4))), 0.0), 1.5)) + vec3(0.10, 0.16, 0.10) * edge * (0.45 + 0.55 * max(n.y, 0.0)));`;
 // Flekkene i pistasj lyser svakt av seg selv, som på dyr fra dypet.
 const SKIN = /* glsl */`
   c = pow(c, vec3(0.72)) * 1.75;
@@ -86,7 +87,7 @@ const SKIN = /* glsl */`
   // Øynene lyser på pannen, kinnene og nesa.
   if (uOwn > 0.0) {
     float eye = length(vec3(abs(o.x) - ${EYES[0]}, o.y - ${EYES[1]}, max(o.z - ${EYES[2]}, 0.0) * 0.6));
-    shine += uOwn * uDim * (1.0 - uOut) * vec3(0.62, 0.55, 0.06) * (0.30 * exp(-eye * 15.0) + 0.022 * exp(-eye * 5.0)) * (0.4 + 0.6 * fine) * smoothstep(0.05, 0.25, o.z);
+    shine += uOwn * uDim * (1.0 - uOut) * vec3(0.50, 0.33, 0.07) * (0.13 * exp(-eye * 15.0) + 0.010 * exp(-eye * 5.0)) * (0.4 + 0.6 * fine) * smoothstep(0.05, 0.25, o.z);
   }
   ${WET}`;
 const EYE = /* glsl */`
@@ -101,8 +102,9 @@ const EYE = /* glsl */`
     float slit = abs(e.x) - (0.045 + 0.07 * uWide) * sqrt(max(0.0, 1.0 - e.y * e.y * 1.75));
     iris *= smoothstep(-0.005, 0.045, slit);
     iris *= smoothstep(0.62, 0.15, abs(e.y + 0.05)) * 0.8 + 0.2; // skygge fra lokkene
+    iris *= mix(vec3(1.0), vec3(0.78, 0.50, 0.55), uOwn); // i stormen mørkt rav, ikke gult
     c = iris * 0.5;
-    shine = iris * (0.30 + 0.30 * uWide + uOwn * 0.8) + uOwn * vec3(0.95, 0.50, 0.03) * smoothstep(0.7, 0.1, r) * smoothstep(0.0, 0.05, slit) * 0.55; // i stormen gløder de
+    shine = iris * (0.30 + 0.30 * uWide + uOwn * 0.12) + uOwn * vec3(0.95, 0.46, 0.08) * smoothstep(0.62, 0.05, r) * smoothstep(0.0, 0.05, slit) * 0.34; // i stormen ulmer de innenfra
     shine *= 1.0 - 0.9 * uOut;
     // Lokkene møtes litt under midten. Med uLid 1 er øyet igjen, og da er det bare en mørk strek der.
     float gap = 1.25 * (1.0 - uLid), off = abs(e.y + 0.18 + 0.10 * e.x * e.x);
