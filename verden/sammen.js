@@ -1,4 +1,5 @@
 // Du og vennene dine: sender hvor hodet og hendene dine er, og viser de andre der de er. Rommet følger med fra kart til kart til du går ut av spillet.
+import { SeenShots } from './skuddsyn.js';
 import { chosenApe } from '../monstre/valgt.js';
 import { Builds } from './byggnett.js';
 import { signOf } from './gester.js';
@@ -36,6 +37,7 @@ export class Together {
     this.met = new Set();
     this.leaving = new Map(); // de som har sagt at de går ut av rommet, og om det skal sies her
     const { room } = this;
+    this.shots = new SeenShots(this);
     this.voice = new Voice(this);
     this.builds = new Builds(this);
     this.convoy = new Convoy(this);
@@ -114,6 +116,7 @@ export class Together {
   update(delta) {
     const { room, game } = this;
     if (!this.tried) { this.tried = true; room.back(); }
+    this.shots.update(delta);
     this.voice.update(delta);
     this.builds.update(delta);
     this.convoy.update(delta);
@@ -134,7 +137,7 @@ export class Together {
     if (FAMILY && !room.open) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit, hat, trail, blade, medal } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null });
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null, owner: Boolean(game.tag?.on && !room.open) }); // eierskiltet er bare for dem du kjenner
     this.send(now);
     for (const [seat, guest] of this.guests) {
       guest.update(delta, now, game, room.people.get(seat)?.me);
@@ -163,7 +166,7 @@ export class Together {
       }
       pose.v = 1;
       pose.o = this.firm();
-      pose.g = short(game.baseAt(head.x, head.z) + game.standing - 0.75);
+      pose.g = short(game.floorAt(head.x, head.z));
     }
     pose.k = placeOf(game.bane);
     if (game.trip || game.travelling || game.quest?.finale) pose.s = 2; // på vei et sted, og ikke til å se

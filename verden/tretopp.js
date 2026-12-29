@@ -1,7 +1,8 @@
 // Tretoppene: den første hemmelige verdenen. Dekk av planker høyt oppe i kjempetrær, med lianer mellom.
 // Veien går i ring, så det er alltid to steder å dra, og fra den går det små avstikkere til stedene der nuggetene ligger.
 import * as THREE from 'three';
-import { Height, Secret, finish, sign, pin } from './hemmelig.js';
+import { Height, Secret, finish, pin } from './hemmelig.js';
+import { sign } from './skilt.js';
 import { MOODS, Pile, falling, grit, gritMany, picture } from './ruinlys.js';
 import { Shade, leafy, mist, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, Steady, butterflies, idol, loadBeasts, pour } from './dyr.js';
@@ -243,7 +244,7 @@ async function build(bane, renderer) {
   nothing.position.set(14.35, 13.5, 22.2);
   nothing.rotation.y = Math.PI / 2;
   const down = sign(["DON'T", 'LOOK DOWN'], { wide: 1.3, high: 0.75, tilt: -0.04 });
-  down.position.set(30, 11, 54.3);
+  down.position.set(36.6, 11, 54.4);
   for (const [s, y] of [[strong, 12.5], [nothing, 12.5], [down, 10]]) {
     group.add(s);
     const post = new Pile();

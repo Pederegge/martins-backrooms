@@ -9,7 +9,7 @@ import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { PINGPONG } from './plantegning.js';
 import { between, clamp } from './smaatt.js';
-import { DIM, LAMP, ON, blank, write } from './teknikk.js';
+import { LEAF as ON, SOFT as DIM, SUN as LAMP, backdrop, write } from './tavlestil.js';
 
 const [WIDE, LONG, HIGH, NET] = [1.1, 2.1, 0.46, 0.09]; // bordet og nettet. Øynene er 75 cm over gulvet
 const COLOURS = ['#ff7a2e', '#3aa7ff'];
@@ -71,7 +71,7 @@ export class PingPong {
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(BALL, 16, 12), new THREE.MeshBasicMaterial({ color: '#fff8e0' }));
     this.ball.userData.loose = true; // se bakvegg.js
     group.add(this.ball);
-    const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 176 });
+    const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 352 });
     this.pen = canvas.getContext('2d');
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
@@ -169,6 +169,7 @@ export class PingPong {
     }
     if (this.idle > LAZY && (this.score[0] || this.score[1] || this.state !== 'idle')) { this.score = [0, 0]; this.rest(); }
     if (this.me !== null) this.mine(dt, head); else this.was = {};
+    this.theirs(dt);
     this.ball.position.copy(this.at);
     this.ball.scale.setScalar(this.state === 'serve' && this.server === this.me ? 1.15 + 0.15 * Math.sin(this.time * 6) : 1);
     this.draw();
@@ -207,6 +208,17 @@ export class PingPong {
     const ahead = -pace.z * out(this.me);
     this.strike(this.me, this.bounced || this.state === 'serve' ? clamp((pace.x / Math.max(0.9, Math.abs(ahead))) * 1.1, -1, 1) : 0, clamp((pace.length() - 0.8) / 4, 0, 1));
     this.game.shudder?.(0.45, 45, side);
+  }
+
+  // Vennen slo. Racketen svinger bort til ballen her også, for meldingene om hvor den er, kommer for sjelden til å vise et slag.
+  theirs(dt) {
+    const { swing } = this;
+    if (!swing) return;
+    swing.left -= dt * 4;
+    const t = this.rackets.find((r) => r.seat !== undefined && this.sideOf(r.at) === swing.side);
+    if (swing.left <= 0 || !t) { this.swing = null; if (t?.goal) t.at.copy(t.goal); return; }
+    t.at.copy(t.goal).lerp(v.copy(swing.at).sub(to.set(0, 0, BLADE).applyQuaternion(t.mesh.quaternion)), Math.sin(swing.left * Math.PI) * 0.8);
+    this.toys.net.grasp(t);
   }
 
   // Et klikk på skjermen.
@@ -319,7 +331,8 @@ export class PingPong {
     const now = `${words}${score}`;
     if (now === this.shown) return;
     this.shown = now;
-    blank(pen, 320, 176);
+    pen.setTransform(2, 0, 0, 2, 0, 0); // dobbelt så skarpt
+    backdrop(pen, 320, 176, LAMP);
     write(pen, 'PING PONG', 160, 22, 22, DIM, { align: 'center', weight: 700 });
     write(pen, String(score[0]), 92, 82, 86, COLOURS[0], { align: 'center', weight: 800 });
     write(pen, ':', 160, 76, 60, DIM, { align: 'center', weight: 800 });
@@ -337,6 +350,7 @@ export class PingPong {
     const good = (n) => Number.isInteger(n) && n >= 0 && n <= GAME;
     if (kind === 'h' && rest.length === 10 && good(rest[7]) && good(rest[8])) {
       this.at.set(...rest.slice(0, 3));
+      this.swing = { side, at: this.at.clone(), left: 1 };
       this.speed.set(...rest.slice(3, 6)).clampLength(0, 9);
       this.score = rest.slice(7, 9);
       this.server = rest[9] ? 1 : 0;

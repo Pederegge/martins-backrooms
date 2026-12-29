@@ -3,7 +3,9 @@
 // Venstre hånd bort til den, og dra bakover. Ingen knapp må holdes. Gjør du ingenting, går den inn av seg selv etter en stund.
 import * as THREE from 'three';
 import { shared } from './flater.js';
-import { Pile } from './ruinlys.js';
+import { BRIGHT, Craft, PAINT, STEEL, block, paint } from '../monstre/smie.js';
+import { crafted, launcherCraft, rocketCraft } from '../monstre/vaapenformer.js';
+import { Booms } from './brak.js';
 import { Blasts } from './smell.js';
 
 const FAST = 34;       // meter i sekundet
@@ -17,46 +19,17 @@ const SHOW = 1.3;      // sekunder mellom hver gang den viser hvordan
 const ALONE = 1.3;     // sekunder det tar når det går av seg selv: på skjerm, eller når venstre hånd ikke er å se
 export const HELP = 0.12; // så skjevt kan du sikte og fortsatt treffe, i radianer
 
-function model(mats) {
-  const pile = new Pile();
-  const [green, dark, bare] = [[0.62, 0.72, 0.42], [0.3, 0.3, 0.32], [1.0, 0.92, 0.8]];
-  // Løpet ligger langs z, og munningen er mot minus z. Hånden er ved origo.
-  pile.tube([0, 0.13, 0.62], [0, 0.13, -0.6], 0.066, green, 28);
-  // Munningen og trakten bakpå utvider seg.
-  pile.tube([0, 0.13, -0.56], [0, 0.13, -0.68], 0.07, dark, 28, 0.09);
-  pile.tube([0, 0.13, 0.56], [0, 0.13, 0.78], 0.07, dark, 28, 0.112);
-  for (const z of [-0.52, -0.3, 0.125, 0.4, 0.56]) pile.tube([0, 0.13, z + 0.014], [0, 0.13, z - 0.014], 0.074, bare, 28);
-  // Varmeskjoldet mot kinnet, med hull.
-  pile.tube([0, 0.133, 0.36], [0, 0.133, 0.1], 0.079, [0.5, 0.36, 0.26], 28);
-  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) pile.box([s * 0.068, 0.17, 0.13 + i * 0.05], [0.012, 0.012, 0.026], { tint: [0.08, 0.08, 0.08], turn: new THREE.Matrix4().makeRotationZ(s * -0.5) });
-  // Grepet, avtrekkeren og håndtaket foran.
-  pile.tube([0, 0.07, -0.004], [0, -0.065, 0.034], 0.02, dark, 14, 0.023);
-  pile.tube([0, 0.07, -0.24], [0, -0.05, -0.236], 0.018, dark, 14, 0.021);
-  pile.box([0, 0.066, -0.06], [0.022, 0.03, 0.2], { tint: dark });
-  pile.tube([0, 0.05, -0.05], [0, 0.018, -0.056], 0.006, bare, 8);
-  pile.tube([0, 0.012, -0.018], [0, 0.012, -0.09], 0.005, dark, 8);
-  pile.tube([0, 0.012, -0.09], [0, 0.05, -0.1], 0.005, dark, 8);
-  // Skulderstøtten.
-  pile.box([0, 0.035, 0.27], [0.05, 0.03, 0.17], { tint: [0.34, 0.27, 0.2] });
-  pile.box([0, 0.055, 0.2], [0.02, 0.05, 0.03], { tint: dark });
-  // Kikkerten.
-  pile.tube([-0.07, 0.215, -0.08], [-0.07, 0.215, -0.24], 0.021, dark, 18, 0.026);
-  pile.tube([-0.07, 0.215, -0.235], [-0.07, 0.215, -0.25], 0.031, bare, 18);
-  pile.box([-0.05, 0.19, -0.16], [0.05, 0.022, 0.05], { tint: dark });
-  // Siktet foran, og reima som henger under løpet.
-  pile.box([0, 0.215, -0.5], [0.006, 0.04, 0.008], { tint: bare });
-  let last = [0.03, 0.07, -0.46];
-  for (let i = 1; i <= 9; i++) { const t = i / 9, next = [0.03 + 0.03 * Math.sin(t * 3.14), 0.07 - 0.17 * Math.sin(t * 3.14), -0.46 + 0.96 * t]; pile.box(last.map((c, k) => (c + next[k]) / 2), [0.026, 0.005, Math.hypot(next[1] - last[1], next[2] - last[2]) + 0.006], { tint: [0.42, 0.36, 0.26], turn: new THREE.Matrix4().makeRotationX(-Math.atan2(next[1] - last[1], next[2] - last[2])) }); last = next; }
+function model(skin) {
   const root = new THREE.Group();
-  root.add(pile.mesh(mats.iron));
+  root.add(crafted(launcherCraft).mesh(skin));
   const hole = new THREE.Mesh(new THREE.CircleGeometry(0.08, 24).rotateY(Math.PI).translate(0, 0.13, -0.683), new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.DoubleSide }));
   root.add(hole);
   // Luken på venstre side av røret: et mørkt hull, og et lokk som henger ned når røret er tomt.
   const gap = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.085).rotateY(-Math.PI / 2).translate(-0.071, 0.13, -0.02), new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.DoubleSide }));
-  const lid = new Pile();
-  lid.box([-0.005, 0.05, 0], [0.01, 0.1, 0.25], { tint: [0.6, 0.56, 0.5] });
-  lid.box([-0.018, 0.085, 0], [0.026, 0.012, 0.07], { tint: dark });
-  const hatch = lid.mesh(mats.iron);
+  const lid = new Craft();
+  lid.put(PAINT, block(0.01, 0.1, 0.25, 0.003), [0.24, 0.28, 0.13], { at: [-0.005, 0.05, 0] });
+  lid.put(BRIGHT, block(0.026, 0.012, 0.07, 0.003), STEEL, { at: [-0.018, 0.085, 0] });
+  const hatch = lid.mesh(skin);
   hatch.position.set(-0.07, 0.08, -0.02);
   root.add(gap, hatch);
   root.userData = { gap, hatch };
@@ -94,17 +67,13 @@ export class Bazooka {
   // targets() er en liste med { position, radius, hit(sted) }. load er rakettene du begynner med, og most er så mange du kan bære.
   // self er hvor mange sekunder den venter før den lader seg selv i brillene.
   // onEmpty() kalles når du skyter uten å ha noen igjen, og onMiss() når raketten bommer.
-  constructor(game, group, mats, { targets, puffs, ground, load = 6, most = load, self = SELF, onEmpty = () => {}, onMiss = () => {} }) {
+  // land er sant der det er gulv og ikke vann under det som smeller.
+  constructor(game, group, { targets, puffs, ground, load = 6, most = load, self = SELF, land = false, onEmpty = () => {}, onMiss = () => {} }) {
     Object.assign(this, { game, group, targets, puffs, ground, most, self, onEmpty, onMiss, owned: false, wait: 0, flying: [], down: false, ready: true, empty: 0, opened: 0 });
-    this.root = model(mats);
+    this.skin = paint();
+    this.root = model(this.skin);
     group.add(this.root);
-    const nose = new Pile();
-    nose.tube([0, 0, 0.16], [0, 0, -0.12], 0.045, [1.25, 0.3, 0.16], 16);
-    nose.tube([0, 0, -0.1], [0, 0, -0.13], 0.05, [1, 0.92, 0.8], 16);
-    for (let i = 0; i < 4; i++) nose.box([0, 0, 0.13], [0.15, 0.006, 0.07], { tint: [1.1, 0.95, 0.7], turn: new THREE.Matrix4().makeRotationZ(i * Math.PI / 4) });
-    nose.add(new THREE.ConeGeometry(0.05, 0.16, 16).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(0, 0, -0.2), [1.3, 1.15, 0.9]);
-    this.rocket = nose.geometry();
-    this.mats = mats;
+    this.rocket = crafted(rocketCraft).geometry();
     // Siktet: en ring der raketten treffer. Den blir rød når den har målet.
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthTest: false, side: THREE.DoubleSide }));
     this.ring.renderOrder = 8;
@@ -120,20 +89,21 @@ export class Bazooka {
       return dot;
     });
     this.spare = Array.from({ length: most }, (_, i) => {
-      const m = new THREE.Mesh(this.rocket, mats.iron);
+      const m = new THREE.Mesh(this.rocket, this.skin);
       m.scale.setScalar(BIG);
       m.position.set(i < 3 ? RACK.x : -RACK.x, RACK.y - 0.09 * (i % 3), RACK.z); // de tre første der du ser dem
       this.root.add(m);
       return m;
     });
     // Raketten du holder i venstre hånd mens du lader.
-    this.shell = new THREE.Mesh(this.rocket, mats.iron);
+    this.shell = new THREE.Mesh(this.rocket, this.skin);
     this.shell.scale.setScalar(BIG);
     this.shell.visible = false;
     group.add(this.shell);
     Object.assign(this, guide(this.rocket));
     this.root.add(this.lure, this.arrows);
-    this.blasts = new Blasts(group, shared.uNoise);
+    this.land = land;
+    this.blasts = new (land ? Booms : Blasts)(group, shared.uNoise);
     this.fill(load);
   }
 
@@ -322,7 +292,7 @@ export class Bazooka {
     this.fill(this.load - 1);
     this.wait = AGAIN;
     this.kick = 1;
-    const mesh = new THREE.Mesh(this.rocket, this.mats.iron);
+    const mesh = new THREE.Mesh(this.rocket, this.skin);
     mesh.position.copy(muzzle);
     this.group.add(mesh);
     this.flying.push({ mesh, way: way.clone(), goal, left: 3 });
@@ -359,7 +329,7 @@ export class Bazooka {
   // hit er sant når raketten traff blekkspruten.
   burst(at, size, hit) {
     const wet = this.sea !== false && !hit && at.y < 3; // i arenaen er det sand og ikke vann
-    this.blasts.burst(at, size, hit);
+    this.blasts.burst(at, size, hit, this.land ? this.ground(at.x, at.z) : undefined);
     const { puffs } = this;
     for (let i = 0; i < 9; i++) { const a = i * 0.7; puffs.puff(at.x, at.y, at.z, size * 0.8, 2, Math.cos(a) * size * 1.2, 1 + 2 * Math.random(), Math.sin(a) * size * 1.2); }
     // I vannet slår den opp en søyle som faller ned igjen.

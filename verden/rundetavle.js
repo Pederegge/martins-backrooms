@@ -109,7 +109,7 @@ export class RoundCard {
     words(pen, `+${count(sum.points, (time - FIRST) / COUNTS)}`, 86, 262, 116 * swell, CREAM, 'left', 360);
     words(pen, 'YOUR POINTS', 940, 206, 34, GOLD, 'right', 400);
     words(pen, (sum.total - sum.points + Math.round(sum.points * pour)).toLocaleString('en'), 940, 286, 92 * (1 + 0.15 * Math.max(0, 1 - Math.abs(pour - 1) * 6)), GOLD, 'right', 420);
-    if (climb(pen, sum, pour, { x: 56, y: 432, wide: W - 112, size: 48 })) words(pen, 'LEVEL UP!', W / 2, 502, 38, LEAF, 'center');
+    if (climb(pen, sum, pour, { x: 56, y: 432, wide: W - 112, size: 48 })) words(pen, 'NEW RANK!', W / 2, 502, 38, LEAF, 'center');
     this.map.needsUpdate = true;
     this.done = pour >= 1;
   }

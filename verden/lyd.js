@@ -1,4 +1,5 @@
 // Spiller musikk og lyder. Hver lyd kommer fra et sted og blir dumpere når det er vegger imellom.
+import { speakers } from './lydbryter.js';
 import { CELL, LOOPING, SOUNDS } from './bane.js';
 import { setting } from './innstillinger.js';
 import { sealed } from './laaser.js';
@@ -64,7 +65,7 @@ export async function hear(context, name) {
   sample?.stop();
   const gain = context.createGain();
   gain.gain.value = 0.7 * (LOUDNESS[name] ?? 1);
-  gain.connect(context.destination);
+  gain.connect(speakers(context));
   const source = play(context, buffer, name, gain);
   if (isLoop(name)) {
     gain.gain.setValueAtTime(gain.gain.value, context.currentTime + 5);
@@ -92,7 +93,7 @@ export class Soundscape {
     // Alt går gjennom et tak til slutt, så ingenting sprekker når mye skjer på en gang. Taket løfter litt, og det tas igjen med end.
     const roof = new DynamicsCompressorNode(context, { threshold: -4, knee: 3, ratio: 20, attack: 0.002, release: 0.15 });
     this.end = new GainNode(context, { gain: 0.8 });
-    roof.connect(this.end).connect(context.destination);
+    roof.connect(this.end).connect(speakers(context));
     this.out = context.createGain();
     this.beside = context.createGain(); // lydene i rommet viker når Mango snakker
     // Det spilleren har stilt på i menyen, ligger ytterst, så ingenting annet i spillet endrer det.

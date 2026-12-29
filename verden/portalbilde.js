@@ -29,9 +29,9 @@ export const PLACES = {
   tretopp: { file: 1, high: 0.9, deep: 12 },
   klosser: { file: 1, high: 0.9, deep: 14 },
   lava: { file: 1, high: 0.9, deep: 14 },
-  kjokken: { file: 1, high: 0.9, deep: 12 },
-  takene: { file: 1, high: 0.9, deep: 16 },
-  maane: { file: 1, high: 0.9, deep: 16 },
+  kjokken: { file: 4, high: 0.9, deep: 12 },
+  takene: { file: 2, high: 0.9, deep: 16 },
+  maane: { file: 2, high: 0.9, deep: 16 },
 };
 export const nameOf = (key) => `portal-${key}-${PLACES[key].file}`;
 

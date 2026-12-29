@@ -7,6 +7,7 @@ import { Archery } from './bambusbue.js';
 import { CELL } from './bane.js';
 import { BASE, CORE, FIRST_SLOT, LANES, TORCHES, VINES, castle } from './borg.js';
 import { CastleNet } from './borgnett.js';
+import { WarMap } from './borgkart.js';
 import { Warnings } from './borgskilt.js';
 import { rich } from './dagslys.js';
 import { Defence } from './forsvar.js';
@@ -32,7 +33,7 @@ import { Gathering, Stuff } from './villsanking.js';
 import { Plank } from './villskilt.js';
 import { night } from './villstoff.js';
 import { livesOf } from './nivaa.js';
-import { livesIn } from './valg.js';
+import { livesIn, pick } from './valg.js';
 
 const KEY = 'overlev';
 const UP = new THREE.Vector3(0, 1, 0);
@@ -50,7 +51,6 @@ const MEND = 12;          // sekunder uten et slag før du får et hjerte tilbak
 const SAFE = 1.4;         // sekunder du er i fred etter et slag
 const AWAKE = 5;          // sekunder du er i fred når du har vært nede
 const [READY, PAUSE] = [30, 24]; // sekunder før den første bølgen, og mellom de andre
-const ASKED = 9;          // sekunder kortene er framme når du ber om dem midt i en bølge
 const ARROW = [1.5, 2.6]; // skaden fra en pil, ved et kort klikk og når buen er helt trukket
 const HEAD = 1.5;         // og så mye mer i hodet
 const STICKY = 1.5;       // så mye hardere du treffer dem som står fast i honning
@@ -60,9 +60,9 @@ const SEEN = 8;           // er de lenger unna enn dette mens du har buen, lyser
 const SHOOTS = 30;        // sekunder du har på deg til å treffe den
 const EARLY = ['se', 'tyv', 'bue']; // de stegene i begynnelsen der du ikke kan bygge
 const [GOLD, RED] = [[1, 0.68, 0.16], [3, 0.45, 0.15]]; // fargen på lyset over dem
+const CHEER = 8;          // sekunder du feirer når alle bølgene er slått
 const LEARN = 40;         // sekunder Mango venter på at du skal bygge noe
 const [SMALL, FAR] = [12, 38]; // det som er mindre enn dette og lenger unna enn dette, tegnes ikke
-const LOOK = 11;          // så langt unna kan du sette noe på en plass
 const [SHADE, NIGHT, DAWN] = [2, 5, 6]; // stegene i DAY i villnatt.js
 
 // Det du kan gjøre bedre på arbeidsbenken. most er hvor mange ganger, og prisen går opp for hver.
@@ -117,6 +117,7 @@ export class Survival extends Secret {
     this.archery = new Archery(this, { horde: this.horde, onHit: (...hit) => this.shot(...hit), onLand: (at) => { if (this.boost.fire) this.defence.light(at); } });
     this.warnings = new Warnings(this.group);
     this.cards = new Cards(this.game, this.group);
+    this.table = new WarMap(this);
     this.marks = new Marks(this.group);
     this.race = new Race(this.game, this.group, KEY, { value: (r) => r.felled ?? 0 });
     this.critters = new Critters(this, { herd: false });
@@ -239,7 +240,7 @@ export class Survival extends Secret {
   // Først en liten tyv, så du ser hva de er ute etter. Så lyser den første plassen, og når noe står der, får du buen og en tyv langt ute å skyte på.
   // Klokka går først etterpå.
   // Kan du bygge nå? Da hopper det piler over de tomme plassene.
-  get building() { return this.state === 'pause' && !this.offer && !this.over && !EARLY.includes(this.lesson); }
+  get plotting() { return this.state === 'pause' && !this.offer && !this.over && !EARLY.includes(this.lesson); }
 
   get showing() { return this.lesson === 'bygg'; }
 
@@ -251,9 +252,9 @@ export class Survival extends Secret {
     Object.assign(this, { lesson, learnt: 0 });
     this.net.stated = 0;
     if (lesson === 'tyv') game.say(`A coconut thief!\n${this.archery.drawn ? 'Shoot it!' : game.inVR ? 'Hit it with your club!' : 'Click to hit it!'}`, 4);
-    else if (lesson === 'bygg') game.say('More are coming!\nLook at the glowing plate.', 5);
-    else if (lesson === 'bue') { this.archery.ready(); game.say(game.inVR ? 'One more, far away!\nPull the string and let go.' : 'One more, far away!\nHold, aim and let go.', 6); }
-    else if (!lesson && was === 'bue') game.say(`${this.sharp ? 'Great shot!' : 'Get ready!'} Build more, or\npress ${game.inVR ? 'A' : named('F')} to start.`, 4.5);
+    else if (lesson === 'bygg') game.say(`More are coming!\nPress ${game.inVR ? 'A' : named('F')} for your map.`, 6);
+    else if (lesson === 'bue') { this.table.hide(); this.archery.ready(); game.say(game.inVR ? 'One more, far away!\nPull the string and let go.' : 'One more, far away!\nHold, aim and let go.', 6); }
+    else if (!lesson && was === 'bue') game.say(`${this.sharp ? 'Great shot!' : 'Get ready!'}\nMap: press ${game.inVR ? 'A' : named('F')}`, 4.5);
   }
 
   teach(delta) {
@@ -309,14 +310,13 @@ export class Survival extends Secret {
   escaped(foe) {
     const { loot } = foe;
     foe.loot = 0;
-    this.net.all('vekk', { n: loot });
+    this.net.all('vekk', { n: loot, l: this.nuts });
     this.fled(loot);
   }
 
-  fled(loot) {
+  fled(loot, left = this.nuts) {
     const { game } = this;
     game.sound?.once('gisp');
-    const left = this.nuts;
     if (left > 0) game.say(`${loot > 1 ? `${loot} coconuts` : 'One coconut'} gone!\n${left} left.`, 2.8);
   }
 
@@ -339,12 +339,13 @@ export class Survival extends Secret {
   begin() {
     if (this.net.leads) this.net.run = 1 + Math.floor(Math.random() * 1e6);
     this.most = livesIn('overlev', livesOf); // så mange slag tåler du før du går i bakken
-    Object.assign(this, { waves: 0, health: WHOLE, hearts: this.most, bananas: PURSE, state: 'pause', left: READY, played: 0, over: false, calm: 0, hit: 0, warned: -99, asked: 0, perks: {}, owns: {}, homing: [], offer: null, streak: [], better: false });
+    Object.assign(this, { waves: 0, health: WHOLE, hearts: this.most, bananas: PURSE, state: 'pause', left: READY, played: 0, over: false, calm: 0, hit: 0, warned: -99, perks: {}, owns: {}, homing: [], offer: null, streak: [], better: false });
     Object.assign(this.boost, { club: 0, bow: 0, fire: 0, rate: 1, traps: 1, towers: 1, reload: 1 });
     this.horde.clear();
     this.horde.felled = 0;
     this.horde.lanes = [];
     this.plot(1);
+    this.table?.hide();
     this.defence.reset();
     this.archery.reset();
     this.archery.drawn = Boolean(this.archery.known); // den du kan, har du klar
@@ -374,8 +375,9 @@ export class Survival extends Secret {
   // Bølgen begynner. news er et slag som ikke har vært her før.
   open(wave, news) {
     const { game } = this;
-    Object.assign(this, { state: 'bølge', asked: 0, offer: null, lesson: null, fresh: news });
+    Object.assign(this, { state: 'bølge', offer: null, lesson: null, fresh: news });
     this.cards.hide();
+    this.table.hide();
     game.sound?.once('horn');
     const fresh = Object.hasOwn(NEWS, news ?? '') ? news : null;
     if (fresh) (this.met ??= new Set()).add(fresh);
@@ -387,16 +389,17 @@ export class Survival extends Secret {
     const { game } = this;
     this.waves++;
     const gift = BONUS[0] + BONUS[1] * this.waves;
-    Object.assign(this, { state: 'pause', left: PAUSE, asked: 0, bananas: this.bananas + gift, hearts: this.most });
+    Object.assign(this, { state: 'pause', left: PAUSE, bananas: this.bananas + gift, hearts: this.most });
     this.better = beat(KEY, { night: this.waves }) || this.better;
     this.cards.hide();
     did('overlevd', this.waves);
     this.defence.mend();
     this.plot(this.waves + 1);
     game.sound?.once('jubel');
+    if (this.waves === this.limit) { this.won(); return; }
     const saved = this.waves % FIRST === 0;
     if (saved) { this.night.jump(DAWN); this.health = Math.min(WHOLE, this.health + 3 * NUT); }
-    game.say(saved ? 'The sun is up. YOU DID IT!\nPick your prize!' : `Wave ${this.waves} done!\n+${gift} bananas. Build!`, saved ? 5 : 3.5);
+    game.say(saved ? 'The sun is up. YOU DID IT!\nPick your prize!' : `Wave ${this.waves} done! +${gift} bananas\nMap: press ${game.inVR ? 'A' : named('F')}`, saved ? 5 : 3.5);
     if (!saved) return;
     const able = PERKS.filter((p) => (this.perks[p.key] ?? 0) < p.most && (!p.able || p.able(this)));
     this.offer = shuffled(able).slice(0, 3).map((p) => ({ ...p, can: true }));
@@ -442,10 +445,25 @@ export class Survival extends Secret {
     return true;
   }
 
+  // Så mange bølger er valgt i portalen, eller null for uten slutt.
+  get limit() { return pick('overlev', 'waves'); }
+
+  // Alle bølgene du valgte, er slått. Sola står opp, og så begynner det på nytt.
+  won() {
+    const { game, waves } = this;
+    this.over = true;
+    this.table.hide();
+    this.night.jump(DAWN);
+    this.list();
+    game.say(`YOU WON!\nAll ${waves} waves, ${this.nuts} coconuts left!`, 7);
+    this.cheer = CHEER;
+  }
+
   // Bølgen kjempen kommer i, og natta er vunnet.
-  get goal() { return FIRST * Math.ceil((this.waves + 1) / FIRST); }
+  get goal() { return this.limit || FIRST * Math.ceil((this.waves + 1) / FIRST); }
 
   lost() {
+    this.table.hide();
     const { game, waves } = this;
     if (this.net.leads) this.net.all('tapt', { w: waves });
     this.over = true;
@@ -554,7 +572,7 @@ export class Survival extends Secret {
   set hearts(n) { this.quest.lives = n; }
 
   // Er det noen å slå på i nærheten?
-  get wary() { return (this.state === 'bølge' || this.lesson === 'tyv') && !this.archery.drawn && !this.cards.open && (this.horde.near(this.game.head, 12) || Boolean(this.defence.within(this.game.head.clone().setY(this.game.head.y - 0.5), 1.2))); }
+  get wary() { return (this.state === 'bølge' || this.lesson === 'tyv') && !this.archery.drawn && !this.cards.open && !this.table.open && (this.horde.near(this.game.head, 12) || Boolean(this.defence.within(this.game.head.clone().setY(this.game.head.y - 0.5), 1.2))); }
 
   armedWith() { return this.archery.drawn; }
 
@@ -575,12 +593,20 @@ export class Survival extends Secret {
 
   // --- Knappene ---
 
-  // A: send neste bølge med en gang, eller få fram kortene midt i en bølge.
-  pressUse() {
-    if (this.over || this.offer) return;
-    if (this.state === 'bølge') { this.asked = this.asked ? 0 : ASKED; if (!this.asked) this.cards.hide(); return; }
-    if (!this.net.asks('na')) this.rush();
-  }
+  // A, eller F på skjerm: kartet du bygger på. Det kommer bare når du ber om det, så du kan slåss i fred.
+  pressUse() { if (!this.over && !this.offer && !this.game.trip && !EARLY.includes(this.lesson)) this.table.toggle(); }
+
+  // Tasten på skjerm, til linja nederst.
+  get keys() { return this.offer || EARLY.includes(this.lesson) ? [] : [['F', 'Map and build']]; }
+
+  // Resten av spillet vet at det er noe å peke på når denne er åpen.
+  get box() { return this.table?.open ? this.table : undefined; }
+
+  // På skjerm skal ikke hendene dine dekke kartet.
+  get bodiless() { return Boolean(this.table?.open) && !this.game.inVR; }
+
+  // Knappen på kartet.
+  start() { if (!this.net.asks('na')) this.rush(); }
 
   // Evnen din når du er et monster, for A er opptatt.
   pressSwap() { return this.game.cast.roar(); }
@@ -588,55 +614,36 @@ export class Survival extends Secret {
   // Neste bølge med en gang.
   rush() { if (this.state === 'pause' && !this.over && this.horde.ready && this.played > 2 && !EARLY.includes(this.lesson)) { this.lesson = null; this.bananas += Math.floor(this.left / 3); this.left = 0; } }
 
-  pressNext() { this.archery.swap(); this.taught = true; return true; }
+  pressNext() { if (this.table.open) { this.table.hide(); return true; } this.archery.swap(); this.taught = true; return true; }
 
   pressSwing() {
     if (this.game.inVR) return false;
+    if (this.table.click()) return true;
     const card = this.cards.click();
-    if (card >= 0) { this.take(card); return true; }
+    if (card >= 0) { this.choose(this.offer[card]); return true; }
     const log = this.defence.handle();
     if (log && this.defence.pull(log)) return true;
     return this.archery.pull() || this.gathering.click();
   }
 
   // På skjerm er det klikket som også velger kort og drar i spaken.
-  pressFire() { return this.game.inVR ? this.archery.pull() : this.pressSwing(); }
+  pressFire() { return this.game.inVR ? !this.table.open && this.archery.pull() : this.pressSwing(); }
 
-  // Et kort ble valgt.
-  take(i) {
-    if (this.offer) { this.choose(this.offer[i]); return; }
-    const { spot } = this;
-    if (!spot) return;
-    if (this.defence.buy(spot, this.cards.list[i])) { this.cards.hide(); this.spot = null; this.rested = 1.5; } else this.cards.show(this.defence.cards(spot), null, this.cards.tag);
-  }
-
-  // Hvilke kort som henger foran deg nå.
+  // Premiene når kjempen er slått. De henger foran deg til du har valgt.
   deal(delta) {
-    const { cards, defence, game } = this;
-    this.asked = Math.max(0, this.asked - delta);
-    this.rested = Math.max(0, (this.rested ?? 0) - delta);
-    const free = !this.over && !game.trip && !game.slings?.hanging;
-    if (this.offer) {
-      this.offered -= delta;
-      defence.eyed = null;
-      if (!free || this.offered > 0) { cards.hide(); return; }
-      if (cards.left) cards.hide(); // de kommer etter deg
-      if (!cards.open) cards.show(this.offer, null, 'valg');
-      return;
-    }
-    if (!free || (this.state === 'bølge' && !this.asked) || EARLY.includes(this.lesson)) { cards.hide(); defence.eyed = this.spot = null; return; }
-    if (cards.open && (cards.left || gap(this.spot, game.head) > LOOK + 1)) { cards.hide(); this.spot = null; }
-    const seen = this.rested ? null : defence.look(LOOK);
-    if (!cards.open && seen) { this.spot = seen; cards.show(defence.cards(seen), { x: seen.x - game.head.x, z: seen.z - game.head.z }, `plass${seen.x}`); }
-    defence.eyed = cards.open ? this.spot : null;
+    const { cards, game } = this;
+    if (!this.offer || this.over || game.trip || game.slings?.hanging || (this.offered -= delta) > 0) { cards.hide(); return; }
+    if (cards.left) cards.hide(); // de kommer etter deg
+    if (!cards.open) cards.show(this.offer, null, 'valg');
   }
 
   armed(delta, hands, camera) {
     this.deal(delta);
     const card = this.cards.update(delta, hands);
-    if (card >= 0) this.take(card);
-    if (this.game.inVR && !this.game.trip) this.defence.reach(hands);
-    this.archery.carry(delta, hands, camera, this.cards.open);
+    if (card >= 0) this.choose(this.offer[card]);
+    this.table.update(delta, hands);
+    if (this.game.inVR && !this.game.trip && !this.table.open) this.defence.reach(hands);
+    this.archery.carry(delta, hands, camera, this.cards.open || this.table.open);
     this.gathering.carry(delta, hands, camera, false);
     this.hut.update(delta, hands, camera);
   }
@@ -650,12 +657,12 @@ export class Survival extends Secret {
     this.night.update(delta);
     this.gathering.update(delta);
     this.marks.update(delta);
-    this.race.race(delta, this.waves > 0 && !game.scare, this.horde.felled, { team: this.net.company });
+    this.race.race(delta, this.waves > 0 && !game.scare && !this.table.open, this.horde.felled, { team: this.net.company });
     this.horde.update(delta);
     this.defence.update(delta);
     this.sway(delta);
     this.point();
-    this.warnings.update(delta, this.building, game.head);
+    this.warnings.update(delta, this.plotting, game.head);
     this.arm();
     this.critters.update(delta);
     // Skiltet kommer når noe er nytt, og står framme når du er hos kokosnøtten.
@@ -666,6 +673,7 @@ export class Survival extends Secret {
     this.hit = Math.max(0, this.hit - delta);
     // Det blir mørkt midt i fallet. Da settes alt opp på nytt.
     if (this.after && (!game.trip || game.trip.moved)) { this.after(); this.after = null; }
+    if (this.over && this.cheer > 0 && (this.cheer -= delta) <= 0) { this.safe = this.starting; this.fall('Play again!'); this.after = () => this.begin(); }
     if (this.over) return;
     this.played += delta;
     this.calm += delta;
@@ -690,6 +698,7 @@ export class Survival extends Secret {
     this.archery.dispose();
     this.defence.dispose();
     this.cards.dispose();
+    this.table.dispose();
     this.warnings.dispose();
     this.hut.dispose();
     this.gathering.dispose();

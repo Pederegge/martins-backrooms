@@ -35,8 +35,8 @@ export class Standing {
     group.add(this.mesh);
   }
 
-  // rows er alle, med den beste først: { id, name, score, you, colour }. time er sekunder igjen, og goal hvor mange poeng som skal til. Begge kan være tomme.
-  update(delta, on, { rows = [], time = null, goal = null } = {}) {
+  // rows er alle, med den beste først: { id, name, score, you, colour, lives }. Med liv er lives hvor mange den har igjen, og most hvor mange alle begynte med. time er sekunder igjen, og goal hvor mange poeng som skal til. Begge kan være tomme.
+  update(delta, on, { rows = [], time = null, goal = null, most = 0 } = {}) {
     const { mesh } = this;
     mesh.visible = on && rows.length > 0 && !this.game.trip;
     if (!mesh.visible) { this.turn = null; if (!on) { this.had.clear(); this.lit.clear(); } return; }
@@ -50,8 +50,8 @@ export class Standing {
     const list = rows.slice(0, this.game.inVR ? MOST : MOST + 1);
     const you = rows.find((r) => r.you);
     if (you && !list.includes(you)) list[MOST - 1] = you; // du er alltid med
-    const seen = [time === null ? '' : Math.floor(time), goal, ...list.map((r) => [r.id, r.name, r.score, this.lit.get(r.id) > 0])].join();
-    if (seen !== this.seen) { this.seen = seen; this.draw(list, rows, time, goal); }
+    const seen = [time === null ? '' : Math.floor(time), goal, ...list.map((r) => [r.id, r.name, r.score, r.lives, this.lit.get(r.id) > 0])].join();
+    if (seen !== this.seen) { this.seen = seen; this.draw(list, rows, time, goal, most); }
   }
 
   place(delta) {
@@ -79,7 +79,7 @@ export class Standing {
     mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(head, mesh.position, V(0, 1, 0)));
   }
 
-  draw(list, rows, time, goal) {
+  draw(list, rows, time, goal, most) {
     const { pen } = this;
     pen.clearRect(0, 0, WIDE, HIGH);
     const box = (x, wide, fill, edge) => { pen.fillStyle = fill; pen.beginPath(); pen.roundRect(x + 2, 3, wide - 4, HIGH - 6, 18); pen.fill(); if (edge) { pen.strokeStyle = edge; pen.lineWidth = 5; pen.stroke(); } };
@@ -88,15 +88,17 @@ export class Standing {
     let x = (WIDE - first - each * list.length) / 2;
     if (first) {
       box(x, first - 4, 'rgba(6, 10, 10, .78)');
-      write(pen, clock(time), x + first / 2 - 2, goal ? 40 : 54, 50, time <= 30 ? '#ff7a5a' : PLAIN, { align: 'center', weight: 800 });
+      write(pen, clock(time), x + first / 2 - 2, goal || most ? 40 : 54, 50, time <= 30 ? '#ff7a5a' : PLAIN, { align: 'center', weight: 800 });
       if (goal) write(pen, `FIRST TO ${goal}`, x + first / 2 - 2, 83, 21, '#b9b09a', { align: 'center', weight: 700 });
+      if (most) write(pen, 'LAST APE WINS', x + first / 2 - 2, 83, 19, '#b9b09a', { align: 'center', weight: 700, room: first - 16 });
       x += first;
     }
     const top = rows[0].score;
     const alone = top > 0 && rows.filter((r) => r.score === top).length === 1;
     const tight = each < 200 ? list.some((r) => r.score > 9) : each < 260 && list.some((r) => r.score > 99); // så mange siffer ved siden av navnet får ikke plass
     for (const r of list) {
-      const leads = alone && r.score === top;
+      const leads = most ? rows[1] && r === rows[0] && r.lives > rows[1].lives : alone && r.score === top;
+      pen.globalAlpha = r.lives === 0 ? 0.45 : 1; // ute
       const lit = this.lit.get(r.id) > 0;
       box(x, each - 4, lit ? 'rgba(122, 84, 10, .92)' : r.you ? 'rgba(12, 62, 40, .86)' : 'rgba(6, 10, 10, .78)', leads ? GOLD : null);
       pen.fillStyle = r.you ? YOU : r.colour ?? PLAIN;
@@ -106,9 +108,23 @@ export class Standing {
       if (leads) crown(pen, tight ? x + 44 : x + 42, tight ? 74 : 28, 13, GOLD);
       write(pen, r.you ? 'YOU' : r.name.toUpperCase(), x + 30, tight ? 31 : leads ? 70 : 55, 30, r.you ? YOU : PLAIN, { weight: 800, room: tight ? each - 46 : each - 100 });
       write(pen, String(r.score), x + each - 18, tight ? 74 : 56, tight ? 48 : 60, leads ? GOLD : PLAIN, { align: 'right', weight: 900 });
+      if (most) this.lifeline(x + 30, most, r.lives, each - 100);
       x += each;
     }
+    pen.globalAlpha = 1;
     this.map.needsUpdate = true;
+  }
+
+  // Livene under navnet, som små streker.
+  lifeline(x, most, left, wide) {
+    const { pen } = this;
+    const step = Math.min(20, wide / most);
+    for (let i = 0; i < most; i++) {
+      pen.fillStyle = i < left ? '#ff5a4a' : 'rgba(255, 255, 255, .22)';
+      pen.beginPath();
+      pen.roundRect(x + i * step, HIGH - 22, step - 4, 9, 4);
+      pen.fill();
+    }
   }
 
   dispose() { this.map.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
