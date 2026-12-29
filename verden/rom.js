@@ -160,9 +160,9 @@ export class Room {
   leaveOpen(problem = '') {
     if (!this.open) return;
     const { squad, from, team } = this;
-    const size = this.team?.mark ? this.mates.length + 1 : 1;
+    const size = team?.mark ? this.mates.length + 1 : 1; // merket er med også når de andre på laget gikk først, ellers mister dere hverandre
     this.leave(true);
-    if (from && !problem) { this.openLobby(size > 1 ? team.mark : null, size, from, false, squad); return; }
+    if (from && !problem) { this.openLobby(team?.mark ?? null, size, from, false, squad); return; }
     if (squad) { remember(squad); this.back(); }
     this.problem = problem;
   }

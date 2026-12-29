@@ -244,12 +244,12 @@ export class RoomBoard {
         pen.arc(...px(-0.62, y), 20, 0, 7);
         pen.fill();
         text(mine || there ? room.nameOf(seat).toUpperCase() : 'EMPTY', -0.55, y - 0.004, (mine || there) && room.nameOf(seat).length > 9 ? 31 : 44, mine || there ? NAMES[seat].colour : DIM);
-        if (mine) text(seat === room.boss ? 'YOU, HOST' : 'YOU', 0.06, y - 0.004, 30, ON);
+        if (mine) text(seat === room.boss ? 'YOU, HOST' : 'YOU', 0.045, y - 0.004, 26, ON);
         else if (this.sure === seat && there) text('SURE?', 0.06, y - 0.004, 34, BAD);
-        else if (there && voice.muted.has(seat)) text('MUTED', 0.06, y - 0.004, 30, BAD);
-        else if (there && voice.isLoud(seat)) text('TALKING', 0.06, y - 0.004, 30, GOLD);
-        else if (there && voice.able && !room.people.get(seat).talk && (!room.open || strangersTalk())) text('NO VOICE', 0.06, y - 0.004, 30, DIM);
-        else if (there && seat === room.boss) text('HOST', 0.06, y - 0.004, 30, ON);
+        else if (there && voice.muted.has(seat)) text('MUTED', 0.045, y - 0.004, 26, BAD);
+        else if (there && voice.isLoud(seat)) text('TALKING', 0.045, y - 0.004, 26, GOLD);
+        else if (there && voice.able && !room.people.get(seat).talk && (!room.open || strangersTalk())) text('NO VOICE', 0.045, y - 0.004, 26, DIM);
+        else if (there && seat === room.boss) text('HOST', 0.045, y - 0.004, 26, ON);
         if (this.canMute(seat)) plate(MORE[row], '!', 44, GOLD);
         if (this.canMute(seat)) this.speaker(px(MUTE[row].x, y), voice.muted.has(seat));
         if (this.canRemove(seat)) plate(REMOVE[row], 'X', 40, BAD, this.sure === seat);
