@@ -57,6 +57,7 @@ const [CLUE, PUZZLED] = [18, 80]; // sekunder foran burene før Pip sier hva du 
 const CLUES = ['Count arms and heads!', 'Count eyes and hands!', 'Wave! Who copies you?']; // ett til hvert rom
 const STEPS = 4;         // ruter mellom hvert spor etter Bo
 const RAISED = 3;        // så lenge holder Bo hånda oppe
+const OUT = 2.4;         // så langt foran cella står dere i filmen når han er fri, i meter
 const JOY = 0.9;         // så lenge er han fri før strålen kommer
 const [HIGH, GONE] = [0.75, 2.8]; // så høyt henger han mens Pip jobber, og så lenge varer det når ingen stopper strålen
 const [WORKS, GIVES] = [1, 6]; // sekunder Pip bruker på platen, og så lenge venter vi på at han kommer dit
@@ -603,7 +604,7 @@ export class Copies {
     game.sound.once('bit');
     // Du gir ham skjerfet, om du fant det, og så en high five, se gjensyn.js.
     const { mates } = this.friends;
-    this.quest.finale = new BoFilm(game, { spot: { x: ape.x, z: ape.z }, from: { x: game.head.x, z: game.head.z }, mates }, Boolean(this.quest.keeps?.has(BO.wears)), () => {
+    this.quest.finale = new BoFilm(game, { spot: { x: b.middle.x + OUT * Math.sin(b.heading), z: b.middle.z + OUT * Math.cos(b.heading) }, from: { x: game.head.x, z: game.head.z }, mates }, Boolean(this.quest.keeps?.has(BO.wears)), () => {
       game.arrive(true);
       const bo = mates.find((m) => m.id === BO.id);
       bo.begin('beat', { length: 1.8 });
