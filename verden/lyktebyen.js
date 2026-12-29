@@ -24,12 +24,12 @@ const GOLDEN = [1.7, 0.95, 0.35];  // høstfargen noen av kronene har
 // Noen av trærne har gyllent løv.
 export const crown = (seed, tint) => (roll(seed * 1.3 + 5) < 0.25 ? GOLDEN : tint);
 
-const curve = (list, n) => new THREE.CatmullRomCurve3(list.map((p) => V(...p))).getPoints(n).map((p) => p.toArray());
-const line = (pile, points, r, tint, sides = 6) => { for (let i = 1; i < points.length; i++) pile.rod(points[i - 1], points[i], r, tint, sides); };
+export const curve = (list, n) => new THREE.CatmullRomCurve3(list.map((p) => V(...p))).getPoints(n).map((p) => p.toArray());
+export const line = (pile, points, r, tint, sides = 6) => { for (let i = 1; i < points.length; i++) pile.rod(points[i - 1], points[i], r, tint, sides); };
 
 // --- Husene ---
 
-class Lamps {
+export class Lamps {
   constructor() { this.list = []; this.glows = []; }
 
   add(at, size, reach = 0) { this.list.push([...at, size]); if (reach) this.glows.push({ at, tint: LIGHT, reach, flame: 0, always: true }); }
@@ -56,7 +56,7 @@ class Lamps {
 }
 
 // En flate av bord som sees fra begge sider.
-const both = (pile, a, b, c, d, tint) => { pile.quad(a, b, c, d, tint); pile.quad(d, c, b, a, tint.map((k) => k * 0.8)); };
+export const both = (pile, a, b, c, d, tint) => { pile.quad(a, b, c, d, tint); pile.quad(d, c, b, a, tint.map((k) => k * 0.8)); };
 
 function house(chunks, lamps, n) {
   const { x, z, r, h, y: low, door, seed } = n;

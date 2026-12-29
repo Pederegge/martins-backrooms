@@ -13,7 +13,7 @@ import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
 import { Reflection, cascade, jungly, leafier, spray, survey } from './villglans.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
-import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath } from './villmark.js';
+import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, HUTS, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath } from './villmark.js';
 import { LEAF, leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildToys } from './lekebygg.js';
@@ -518,6 +518,7 @@ function camp(chunks, group, race) {
     fort(chunks.of('wood', FORT.x, FORT.z), chunks.of('bark', FORT.x, FORT.z));
   }
   // Hjørnene av byggeplassen er merket med pæler.
+  if (!BUILDING) return; // hjørnene på byggeplassen
   const g = GLADE;
   for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5]]) {
     const [x, z] = [g.x + i * g.n * g.tile, g.z + j * g.n * g.tile];
@@ -642,7 +643,7 @@ export class Meadow {
       const path = toPath(x, z);
       if (y < 0.35 || path < 1.3 || hard(x, z) || lagoonAt(x, z) < 1.3 || Math.hypot(x - CAMP.x, z - CAMP.z) < 6.5 || Math.hypot(x - FORT.x - 1, z - FORT.z - 0.7) < FORT.room - 1) continue;
       const glade = x > GLADE.x - 1 && x < GLADE.x + 25 && z > GLADE.z - 1 && z < GLADE.z + 25;
-      if (glade && roll(i + 77) > 0.25) continue;
+      if (glade && (roll(i + 77) > 0.25 || HUTS.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 0.2))) continue;
       const root = Math.min(4, ...(stems.get(Math.floor(z / 4) * 100 + Math.floor(x / 4)) ?? []).map((t) => Math.hypot(t.x - x, t.z - z) - t.r));
       if (root < 0.1) continue;
       const lush = 1 - root / 4;

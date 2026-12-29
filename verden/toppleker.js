@@ -27,7 +27,8 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const tilted = (h) => h.direction.clone().addScaledVector(h.up ?? UP, 0.45).normalize(); // pinnen peker litt opp, så du ser den forbi armen
 const short = (x) => Math.round(x * 100) / 100;
 const sure = (x, most = 500) => Number.isFinite(x) && Math.abs(x) < most;
-const KINDS = ['pinne', 'kopp', 'lykt'];
+const KINDS = ['pinne', 'kopp', 'lykt', 'ting']; // ting er alt annet man kan holde, se landsby.js
+const FORMS = [5, 4, 1, 16];
 
 // Pinnen med noe mykt og søtt på: rå, lunken, gyllen, brent og spist opp.
 const SKIN = [[3.5, 3.3, 2.9], [3.4, 2.7, 1.7], [2.9, 1.5, 0.45], [0.16, 0.12, 0.1]];
@@ -250,8 +251,10 @@ export class TopPlay {
   // På skjerm: spis, drikk eller slipp det du holder.
   use(side) {
     const t = this.held[side];
-    if (t.kind === 'pinne') { if (t.cook > COOK[0] && !t.eaten) this.eat(t); else this.drop(side); } else if (t.kind === 'kopp') { if (t.left > 0) this.sip(t); else this.drop(side); } else this.drop(side);
+    if (t.kind === 'pinne') { if (t.cook > COOK[0] && !t.eaten) this.eat(t); else this.drop(side); } else if (t.kind === 'kopp') { if (t.left > 0) this.sip(t); else this.drop(side); } else if (t.kind === 'ting' && this.work(side, t)) return; else this.drop(side);
   }
+
+  work() { return false; } // F med en ting i hånden. Svarer ja hvis den ble brukt og ikke skal slippes
 
   // --- Å holde noe ---
 
@@ -260,16 +263,21 @@ export class TopPlay {
       given = this.given(friend.item.kind, form);
       this.day.hello.take(friend);
     }
-    const kind = { roast: 'pinne', drink: 'kopp', lantern: 'lykt' }[what] ?? given?.kind;
-    const t = given ?? { kind, cook: 0, eaten: false, taste, left: SIPS, wait: 0 };
+    const kind = { roast: 'pinne', drink: 'kopp', lantern: 'lykt', thing: 'ting' }[what] ?? given?.kind;
+    const t = given ?? { kind, form, cook: 0, eaten: false, taste, left: SIPS, wait: 0 };
     this.held[side] = Object.assign(t, { mesh: kind === 'lykt' ? null : this.prop(), at: V(), since: this.time });
     this.sound('kokos', this.palm(side)?.at ?? this.game.head, { level: 0.35, rate: 1.7, reach: 2 });
     this.game.shudder?.(0.35, 40, side);
     if (kind === 'pinne') this.once('pinne', 'Hold it over the fire!');
     else if (kind === 'kopp') this.once('kopp', this.game.inVR ? 'Lift it to your mouth!' : 'F: drink');
+    else if (kind === 'ting') this.picked(t);
     else this.once('lykt', this.game.inVR ? 'Hold it up and let go!' : 'F: let it fly');
     this.show();
   }
+
+  picked() {}
+
+  handle() {} // det en ting gjør mens du holder den
 
   prop() {
     const mesh = new THREE.Mesh(this.forms.pinne[0], this.kit.wood ?? this.top.look.mats.wood);
@@ -292,7 +300,7 @@ export class TopPlay {
     const { game } = this;
     if (game.inVR) {
       const h = game.hands()[side];
-      return h && { at: h.position.clone().addScaledVector(h.direction, 0.05), way: this.held[side]?.kind === 'pinne' ? tilted(h) : h.direction, up: h.up ?? UP };
+      return h && { at: h.position.clone().addScaledVector(h.direction, 0.05), way: ['pinne', 'ting'].includes(this.held[side]?.kind) ? tilted(h) : h.direction, up: h.up ?? UP };
     }
     if (side !== 'R') return null;
     const { matrixWorld } = game.camera;
@@ -310,10 +318,10 @@ export class TopPlay {
 
   // Legger en ting i en hånd, din eller en venns.
   lay(mesh, kind, form, { at, way, up }) {
-    const shape = kind === 'pinne' ? this.forms.pinne[form] : this.forms.kopp[form];
+    const shape = this.forms[kind][form] ?? this.forms[kind][0];
     if (mesh.geometry !== shape) mesh.geometry = shape;
     mesh.position.copy(at);
-    if (kind === 'pinne') mesh.quaternion.setFromUnitVectors(V(0, 0, -1), way);
+    if (kind === 'pinne' || (kind === 'ting' && this.kit.points?.(form))) mesh.quaternion.setFromUnitVectors(V(0, 0, -1), way);
     else mesh.quaternion.setFromUnitVectors(UP, up);
   }
 
@@ -324,6 +332,7 @@ export class TopPlay {
     t.at.copy(p.at);
     const mouth = game.head.clone().addScaledVector(game.forward, 0.07).add(V(0, -0.1, 0));
     if (t.kind === 'lykt') { t.at.y -= game.inVR ? 0.2 : 0; return; }
+    if (t.kind === 'ting') { this.lay(t.mesh, 'ting', t.form, p); this.handle(side, t, delta, p, mouth); return; }
     this.lay(t.mesh, t.kind, t.kind === 'pinne' ? stateOf(t) : t.left > 0 ? t.taste : 3, p);
     if (t.kind === 'kopp') {
       t.wait -= delta;
@@ -396,8 +405,9 @@ export class TopPlay {
   ring(mine = true) {
     if (this.time - this.rung < 0.25) return;
     this.rung = this.time;
-    this.sound('metall', BELL, { level: 0.5, rate: 3.2, reach: 12 });
-    this.sound('ping', BELL, { level: 0.6, rate: 2, reach: 12 });
+    const { BELL: bell } = this.kit;
+    this.sound('metall', bell, { level: 0.5, rate: 3.2, reach: 12 });
+    this.sound('ping', bell, { level: 0.6, rate: 2, reach: 12 });
     if (!mine) return;
     this.game.shudder?.(0.35, 50);
     this.tell('bjelle', {});
@@ -497,14 +507,14 @@ export class TopPlay {
 
   // Sier hva du holder. form er 0 til 4, og hva den betyr, kommer an på tingen.
   show() {
-    const row = (t) => (t ? [KINDS.indexOf(t.kind), t.kind === 'pinne' ? stateOf(t) : t.kind === 'kopp' ? (t.left > 0 ? t.taste : 3) : 0] : null);
+    const row = (t) => (t ? [KINDS.indexOf(t.kind), t.kind === 'pinne' ? stateOf(t) : t.kind === 'kopp' ? (t.left > 0 ? t.taste : 3) : t.form ?? 0] : null);
     this.tell('holder', { l: row(this.held.L), r: row(this.held.R) });
   }
 
   heard(d, seat) {
     if (!d || typeof d !== 'object') return;
     if (d.d === 'holder') {
-      const row = (a) => (Array.isArray(a) && KINDS[a[0]] && Number.isInteger(a[1]) && a[1] >= 0 && a[1] < [5, 4, 1][a[0]] ? { kind: KINDS[a[0]], form: a[1] } : null);
+      const row = (a) => (Array.isArray(a) && KINDS[a[0]] && Number.isInteger(a[1]) && a[1] >= 0 && a[1] < FORMS[a[0]] ? { kind: KINDS[a[0]], form: a[1] } : null);
       const was = this.theirs.get(seat);
       const now = { L: row(d.l), R: row(d.r) };
       for (const s of ['L', 'R']) {
@@ -550,7 +560,7 @@ export class TopPlay {
   }
 
   // Det du fikk av en annen, slik det var.
-  given(kind, form) { return { kind, cook: [0, COOK[0], COOK[1], COOK[2], 0][form] + 0.01, eaten: kind === 'pinne' && form === 4, taste: form % 3, left: kind === 'kopp' && form === 3 ? 0 : SIPS, wait: 0.6 }; }
+  given(kind, form) { return { kind, form, cook: ([0, COOK[0], COOK[1], COOK[2], 0][form] ?? 0) + 0.01, eaten: kind === 'pinne' && form === 4, taste: form % 3, left: kind === 'kopp' && form === 3 ? 0 : SIPS, wait: 0.6 }; }
 
   // Det er like sent hos alle. Den av dere som er her oppe og kom først, bestemmer.
   agree(step, time) {
@@ -578,7 +588,7 @@ export class TopPlay {
         const way = h?.direction ?? g.forward;
         const at = h ? h.position.clone().addScaledVector(way, 0.05) : g.head.clone().addScaledVector(g.forward, 0.42).add(V(0, -0.26, 0)).addScaledVector(V().crossVectors(g.forward, UP), 0.2);
         t.at = at;
-        if (t.mesh) this.lay(t.mesh, t.kind, t.form, { at, way: h && t.kind === 'pinne' ? tilted(h) : way, up: h?.up ?? UP });
+        if (t.mesh) this.lay(t.mesh, t.kind, t.form, { at, way: h && (t.kind === 'pinne' || t.kind === 'ting') ? tilted(h) : way, up: h?.up ?? UP });
       }
     }
   }
@@ -616,7 +626,7 @@ export class TopPlay {
     if (this.resting) this.sit(delta);
     this.near = this.resting && this.game.inVR ? null : this.look();
     tip.visible = Boolean(this.near);
-    if (this.near) { this.write(this.near.what); tip.position.copy(this.near.at).add(V(0, this.near.what === 'sit' ? 0.3 : 0.25, 0)); }
+    if (this.near) { this.write(this.near.name ?? this.near.what); tip.position.copy(this.near.at).add(V(0, this.near.what === 'sit' ? 0.3 : 0.25, 0)); }
   }
 
   leave() {

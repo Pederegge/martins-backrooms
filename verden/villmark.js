@@ -19,6 +19,7 @@ export const CAMP = { x: 76, z: 84 };
 export const LAGOON = { x: 72, z: 36, rx: 32, rz: 17 };
 export const FALLS = { x: 73, z: 14.4, top: 8.7 };
 export const GLADE = { x: 20, z: 60, n: 12, tile: 2, base: 1 };   // byggeplassen: hjørnet, og hvor mange fliser den er hver vei
+export const HUTS = [{ x: 31, z: 62.4, r: 2.5 }, { x: 22.6, z: 63.2, r: 2.3 }]; // hyttene i landsbyen: hjemmet og legen, se landsby.js
 export const RUIN = { x: 36, z: 122, base: 1.2 };
 export const FORT = { x: 55.4, z: 74.9, turn: 0.95, room: 4.6 };         // skiltet til Build to survive ved stien til byggeplassen, og hvor mye plass det har for planter
 export const GROVE = { x: 118, z: 122 };                            // soppskogen
