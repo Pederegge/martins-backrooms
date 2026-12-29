@@ -1,4 +1,4 @@
-// Henger starten sammen, uansett hvor du kommer fra? Hvem sitter i bur, hva ligger utenfor døra, og hva har du med deg? node sperre/starter.cjs [mappe til bilder]
+// Henger starten sammen, uansett hvor du kommer fra? Hvem sitter i bur, hva sier Mango utenfor døra, og hva har du med deg? node sperre/starter.cjs [mappe til bilder]
 // Fem veier inn: fortsette og gå til lobbyen, gongen etter slutten, ut av døra en gang til, tingene til vennene etter Continue, og øya uten brillene.
 const { open } = require('./lib.cjs'); const fs = require('fs');
 const D = process.argv[2]; if (D) fs.mkdirSync(D, { recursive: true });
@@ -10,7 +10,7 @@ const toDoor = async (s) => {
   const [x, , z] = await spot(1.5);
   await s.ev(([x, z]) => T.game.place({ x: x / 2 - 0.5, y: z / 2 - 0.5, turn: 0 }), [x, z]); await s.run(0.1); await s.ev(look, await spot(-2)); await s.run(0.6);
   const [ox, , oz] = await spot(-2.2);
-  await s.ev(([x, z]) => T.game.place({ x: x / 2 - 0.5, y: z / 2 - 0.5, turn: 0 }), [ox, oz]); await s.run(9, { until: "SAID.some((t) => t.includes('flower'))" }); await s.run(0.6);
+  await s.ev(([x, z]) => T.game.place({ x: x / 2 - 0.5, y: z / 2 - 0.5, turn: 0 }), [ox, oz]); await s.run(9, { until: "SAID.some((t) => t.includes('maze'))" }); await s.run(0.6);
 };
 const trip = (map, more) => ({ map, lives: 5, core: false, friends: null, skills: [], waiting: [], time: 0, route: 5, ...more });
 const TESTS = {
@@ -26,11 +26,11 @@ const TESTS = {
     r.waits = await s.ev(() => { const { mate, quest: { way } } = T.game; return Boolean(mate.away && way.post) && mate.at.distanceTo(way.post) < 0.6; });
     return [rang && r.map === 'martins-kart' && !r.caged && !r.cage && r.waits && !r.keeps, { rang, ...r }];
   },
-  'ut av døra en gang til: blomsten ligger der, og du ser ikke Kiki ennå': async (s) => {
+  'ut av døra en gang til: Mango sier hva dere skal, og blomsten til Kiki ligger lenger inne': async (s) => {
     await s.run(15, { until: 'game.starts?.open' }); await s.pick('GO TO LOBBY'); await s.run(60, { until: '!game.trip && !game.quest.finale && game.quest.way' }); await s.ev(() => { const { way } = T.game.quest; if (way.home) way.home.over = true; });
     await listen(s); await toDoor(s); if (D) await s.shot(`${D}/doera.png`); const r = await info(s), said = await s.ev(() => SAID);
     const flower = await s.ev(() => Boolean(T.game.quest.traces?.traces.some((t) => t.kind === 'flower' && t.memory)));
-    return [!r.kiki && flower && said.some((t) => t.includes('flower')), { ...r, flower, said }];
+    return [!r.kiki && flower && said.some((t) => t.includes('maze')), { ...r, flower, said }];
   },
   'tingene til vennene er med etter Continue': async (s) => {
     await s.run(15, { until: 'game.starts?.open' }); await s.pick('CONTINUE'); await s.run(30, { until: "game.bane.key === 'kopiene' && !game.trip && !game.quest.finale && game.quest.chapter?.rooms?.[0]?.bos?.[0]?.ape" });

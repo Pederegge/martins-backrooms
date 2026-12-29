@@ -405,6 +405,8 @@ export async function build(which, { onward = false } = {}) {
     const spare = found.ammo.length > 6 ? found.ammo.slice(-2) : g.golden.slice(0, 2);
     Object.assign(found, { ammo: found.ammo.filter((c) => !spare.includes(c)), mines: spare.slice(0, 1), gas: spare.slice(1) });
   }
+  // Jernrøret ligger der den siste av kokosnøttene ellers kunne ligget.
+  if (!found.pipe && !g.own && found.nuts?.length > 2) Object.assign(found, { nuts: found.nuts.slice(0, -1), pipe: found.nuts.slice(-1) });
   const pickups = Object.entries(found).flatMap(([kind, list]) => list.map((c) => ({ kind, up: Boolean(c[2]), ...at(c) })));
   const lists = Object.fromEntries(['doors', 'golden', 'places'].map((name) => [name, g[name].map(at)]));
   const busy = [g.start, g.home, ...Object.values(g.pickups).flat(), ...g.doors, ...g.places, ...g.golden, ...decks.flatMap((d) => d.ramps), ...[...up.ramped, ...up.list.flatMap((l) => [...l.cells])].map((i) => [i % SIZE, Math.floor(i / SIZE)])];

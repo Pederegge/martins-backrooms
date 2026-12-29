@@ -18,6 +18,7 @@ import { Bananas } from './frukt.js';
 import { Explorers } from './utforskere.js';
 import { beat, clock, giveBack, setAside, tensionOf } from './moduser.js';
 import { Race } from './rekordjakt.js';
+import { Pipe } from './ror.js';
 import { enter, openList } from './toppliste.js';
 import { livesIn } from './valg.js';
 
@@ -80,6 +81,9 @@ function dig(floor, seed, look, shape) {
   const stash = bane.secrets.flatMap(({ cells }) => ring(centre(cells[1]), 5));
   bane.fruit = [...stash, ...bunches.flatMap((c) => bunch(centre(c))), { ...flat(centre(gold)), gold: true }];
   Object.assign(bane, { block: 99, name: 'Endless halls', key: 'uendelig', shared: `uendelig:${seed}:${floor}`, seed, level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { haste: DEEPER.haste(floor), top: DEEPER.top(floor), notice: 0.6 / rules().fierce ** 3, stamina: DEEPER.stamina(floor), memory: 5, calm: DEEPER.calm(floor), rush: 0.4, scent: 2.5, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
+  // Jernrøret ligger ikke langt fra der du kommer inn.
+  const near = [...free].sort((a, b) => a.far - b.far).slice(0, 4);
+  bane.pipe = near[Math.floor(Math.random() * near.length)] ?? null;
   // Et område har mange like ting på rekke, og et annet er så høyt at taket blir borte i mørket.
   const [here, high] = [pick(free[Math.floor(Math.random() * free.length)] ?? exit), pick(free[Math.floor(Math.random() * free.length)] ?? exit)];
   const tall = new Set(bane.inside.concat(bane.cut).filter((c) => Math.max(Math.abs(c.x - high.x), Math.abs(c.y - high.y)) <= 2).map((c) => cellIndex(c.x, c.y)));
@@ -169,6 +173,8 @@ export class Endless {
     this.marks = new Marks(this.group);
     this.board = new Race(game, this.group, 'uendelig', { jump: 4 });
     this.exit = centre(bane.exit, 1);
+    this.pipe = new Pipe(game, this.group, bane.pipe ? [centre(bane.pipe, 0)] : [], true);
+    if (this.run.pipe > 0) this.pipe.take(); // det du har fra etasjen over, er med
     const [first, second] = bane.treasure.map((c) => centre(c, 0.55));
     const free = Object.keys(SKILLS).filter((id) => !game.skills.owned.has(id) && !game.bracelet.waiting.includes(id));
     if (first && free.length) quest.addItem('evne', first, shuffled(free)[0]);
@@ -319,6 +325,48 @@ export class Endless {
     this.over = true;
     this.game.loseSkills();
   }
+
+  // Jernrøret. Et slag sender et monster bakover og gjør det ør en stund, men det dør ikke. Etter noen slag ryker røret.
+  armed(delta, hands, camera) {
+    const { game, pipe, run } = this;
+    if (pipe.find(hands)) {
+      run.pipe = DEEPER.pipe.hits;
+      game.sound.once('metall');
+      game.shudder?.(0.7, 110);
+      game.say(game.inVR ? 'Iron pipe!\nSwing it hard!' : game.clickShoots ? 'Iron pipe!\nPress E to swing' : 'Iron pipe!\nClick to swing', 3);
+    }
+    if (!pipe.owned) return;
+    pipe.carry(delta, hands.R ?? null, game.inVR && !hands.R ? null : camera, Math.sqrt(game.big ?? 1));
+    pipe.sings();
+    if (!pipe.root.visible || !pipe.swinging || game.scare || game.trip || (game.inVR && game.arms.hands.R.touch)) return; // en hånd i gulvet er et skritt
+    const { head } = game;
+    for (const m of game.monsters) {
+      if (!m.root.visible || m.away > 0 || m.sunk > 0.6) continue;
+      const { x, z } = m.hunter;
+      const [low, high] = [m.root.position.y + 0.1, m.root.position.y + 1.6 * m.kind.size];
+      if (!pipe.strikes(m, x, z, low, high, 0.42 * m.kind.size)) continue;
+      const at = pipe.contact(x, z, low, high);
+      m.shove(head.x, head.z, DEEPER.pipe.far / Math.sqrt(m.kind.size));
+      m.hunter.stun = Math.max(m.hunter.stun, DEEPER.pipe.stun);
+      m.shaking = true;
+      m.voice?.bite();
+      game.spark(at, 20);
+      game.sound.from('rorslag', at.toArray(), { level: 1.8, reach: 6, rate: 0.94 + 0.12 * Math.random() });
+      game.shudder?.(1, 170, 'R');
+      if (--run.pipe > 0) continue;
+      pipe.drop();
+      game.sound.once('metall', 0.9, undefined, 0.6);
+      game.say('The pipe broke!', 2);
+      return;
+    }
+  }
+
+  pressSwing() { if (this.game.inVR || !this.pipe.owned || this.game.trip) return false; this.pipe.slash(); return true; }
+
+  pressFire() { return this.pressSwing(); }
+
+  // Når noe annet tar over bildet, er røret borte.
+  sheathe() { this.pipe.root.visible = false; }
 
   // Med jevne mellomrom får ett av dem teften av deg og går dit du er. Jo dypere du er, jo oftere skjer det, og jo kortere hviler de.
   prowl(delta) {

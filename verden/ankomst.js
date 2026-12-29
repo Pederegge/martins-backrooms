@@ -36,6 +36,9 @@ export class Arrivals {
     this.scene.traverse((o) => this.old.add(o));
   }
 
+  // Alt under top er noe annet sitt ansvar, og skal ikke skjules mens det gjøres klart.
+  overlook(top) { top.traverse((o) => this.old.add(o)); }
+
   // Kalles rett før bildet tegnes. Gjør høyst én ting per bilde.
   update(now) {
     if (fresh.length) this.meet(new Set(fresh.splice(0)), now);

@@ -57,7 +57,8 @@ const DISSOLVE = 1.5; // så lenge er et hode som løsner, på vei bort i lys
 const v = new THREE.Vector3();
 const toward = new THREE.Vector3();
 // Slag i løse lufta: så nær må fienden stå for at det teller, i meter, så mange på rad før du får et råd, og sekunder til det kan komme igjen.
-const MISSES = { near: 5, touch: 1.8, many: 3, again: 15 }; // touch: er noen så nær, er det ikke avstanden det er noe galt med
+const MISSES = { near: 5, touch: 2.1, many: 3, again: 15 }; // touch: er noen så nær, er det ikke avstanden det er noe galt med
+const BRUSH = 0.35;       // går bladet nærmere enn dette, i meter, var det ikke avstanden
 
 export class FightGame extends ScareGame {
   // --- Evnene ---
@@ -1337,13 +1338,19 @@ export class FightGame extends ScareGame {
   // Bommet du på noe som sto like ved? Da høres et tynt sus etter slaget, og bommer du flere ganger på rad, får du et råd.
   missed(delta, sword) {
     this.toldFar = Math.max(0, (this.toldFar ?? 0) - delta);
-    if (sword.swinging) { this.swung ||= this.whoosh; this.connected ||= sword.hits.size > 0; return; }
+    // Et slag som var borti noen, er aldri for langt unna, heller ikke når det ble stoppet eller buen var for kort.
+    const met = sword.hits.size > 0 || Boolean(sword.strokes.short);
+    if (sword.swinging) {
+      this.swung ||= this.whoosh;
+      this.connected ||= met || this.monsters.some((m) => m.root.visible && m.away <= 0 && this.brushes(sword, m));
+      return;
+    }
     if (!this.swung) return;
-    const { connected } = this;
+    const connected = this.connected || met;
     this.swung = this.connected = false;
     if (connected) { this.misses = 0; return; }
     if (!this.arena || (!this.inVR && this.monsters.some((m) => m.attack && !m.attack.done && m.away <= 0))) return; // den som er i ferd med å slå, skal du vekk fra
-    const gaps = this.monsters.filter((m) => m.root.visible && m.away <= 0 && m.sunk < 0.5).map((m) => Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) - (this.inVR ? 0 : 0.8 * Math.max(0, (m.kind?.size ?? 1) - 1))); // en stor en er nærmere enn midten av den
+    const gaps = this.monsters.filter((m) => m.root.visible && m.away <= 0 && m.sunk < 0.5).map((m) => Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) - 0.8 * Math.max(0, (m.kind?.size ?? 1) - 1)); // en stor en er nærmere enn midten av den
     if (!gaps.length || Math.min(...gaps) > MISSES.near || Math.min(...gaps) < MISSES.touch) return;
     this.flat('sverdsus', 0.35, 1.5);
     this.misses = (this.misses ?? 0) + 1;
@@ -1356,6 +1363,15 @@ export class FightGame extends ScareGame {
       return m.root.visible && m.away <= 0 && far < 3.2 && (dx * this.forward.x + dz * this.forward.z) / (far * Math.hypot(this.forward.x, this.forward.z) || 1) < 0.75;
     })) { this.say?.('Turn to face it!', 2.2); return; }
     this.say?.('Too far!\nGet closer.', 2.5);
+  }
+
+  // Gikk bladet så tett forbi at det ikke var avstanden som manglet?
+  brushes(sword, m) {
+    const { x, z } = m.hunter;
+    const low = m.root.position.y;
+    const { size } = m.kind;
+    const at = sword.contact(x, z, low + 0.1, low + 1.6 * size, v);
+    return Math.hypot(at.x - x, at.y - THREE.MathUtils.clamp(at.y, low + 0.1, low + 1.6 * size), at.z - z) < 0.42 * size + BRUSH;
   }
 
   // --- Duellen: balanse, svake punkter og våpen. Tallene står i duell.js ---
@@ -1422,6 +1438,7 @@ export class FightGame extends ScareGame {
       return true;
     }
     if (!how) return false;
+    this.connected = true; // et slag som ble en parering, er ikke et bom
     const at = sword.from.clone().lerp(sword.end, 0.6);
     const clean = how === 'parert';
     this.spark(at, clean ? 34 : 16);

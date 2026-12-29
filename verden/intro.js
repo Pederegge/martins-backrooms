@@ -55,6 +55,9 @@ const behind = () => shader({ uShow: { value: 0 } }, `uniform float uShow;
     #include <colorspace_fragment>
   }`, GLOWING);
 
+const BUILDS = 8; // så mange sekunder venter bladene høyst på den store jungelen
+const BIG = { to: 'jungel', dark: true, first: true };
+
 export class Intro extends Film {
   // from er 'lek' når spillet begynner, 'sett' når UFO-en har tatt deg fra stubben i den store jungelen, og 'vindu' når du alt er i skipet.
   constructor(game, from = 'lek') {
@@ -215,6 +218,12 @@ export class Intro extends Film {
   // Dekker logoen og menyen alt? Da tegnes ikke jungelen, og den og lobbyen gjøres klare imens, se bakmenyen.js.
   get covered() { return Boolean(this.titled) && this.titled.parts === Infinity; }
 
+  // Hvor du skal etterpå. Den store jungelen er stor, så den lages mens du leker, se paaforhand.js.
+  get next() { return this.part === 'lek' && !this.onward && !(this.leaving && this.exit === 'lobby') ? BIG : null; }
+
+  // Er det bestemt at du skal dit? Før det gjøres lobbyen klar først.
+  get chosen() { return !this.titled || this.begins || !this.covered; }
+
   // Er filmen et annet sted enn i lobbyen? Da gjøres lobbyen klar mens du ser på.
   get distant() { return this.part !== 'lek'; }
 
@@ -239,7 +248,10 @@ export class Intro extends Film {
   opens(delta) {
     if (this.choices instanceof HealthNote) { this.warns(delta); return; }
     const { game, titled, choices } = this;
-    if (this.begins && (game.behind?.soon() ?? true)) { this.begins = false; titled.go(); }
+    if (this.begins && (game.behind?.soon() ?? true)) {
+      this.built = (this.built ?? 0) + delta; // den store jungelen bygges bak bladene, der hakkene ikke merkes
+      if (game.beforehand?.built || this.built > BUILDS) { this.begins = false; titled.go(); }
+    }
     this.world.visible = !this.covered;
     const down = padsDown(game); // knappen som startet spillet, kan være nede ennå
     if (down && this.loose) titled.skip();
@@ -344,7 +356,7 @@ export class Intro extends Film {
   roam() { this.leave({ to: 'jungel', dark: true }); }
 
   // Gjennom løvet og ut ved oasen i den store jungelen.
-  rise() { this.leave({ to: 'jungel', dark: true, first: true }); }
+  rise() { this.leave({ ...BIG }); }
 
   leave(target) {
     if (this.over) return;

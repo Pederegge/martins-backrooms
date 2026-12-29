@@ -32,11 +32,11 @@ const WAITS = 10;   // så lenge dere venter på hverandre når den første er k
 const AWAY = 1;     // og så mye lenger det telles ned når alle flyttes til hver sin plass
 const level = (a, y) => Math.abs((a.y ?? y) - y) < 1.1; // er dette på det samme nivået?
 const BULLET = 21; // farten på kulene dine, som i blaster.js
-const COLOUR = { pistol: '#fff3dc', stor: '#7fd8ff', nøtt: '#ffb35c', rakett: '#ff7a4a', dask: '#ff8fc4', sverd: '#7fe4ff', hammer: '#ff5a48', spyd: '#8ff0c8', granat: '#ffd23c', pil: '#ff9a3c', skjold: '#c8d8ff', gatling: '#ffc24a', mine: '#ff6a3a', gass: '#b6e84a' };
+const COLOUR = { rør: '#ff9a6a', pistol: '#fff3dc', stor: '#7fd8ff', nøtt: '#ffb35c', rakett: '#ff7a4a', dask: '#ff8fc4', sverd: '#7fe4ff', hammer: '#ff5a48', spyd: '#8ff0c8', granat: '#ffd23c', pil: '#ff9a3c', skjold: '#c8d8ff', gatling: '#ffc24a', mine: '#ff6a3a', gass: '#b6e84a' };
 // Det du ser når du finner noe, og når du dunker noen med det.
-const FOUND = { nuts: 'COCONUTS', pines: 'PINEAPPLES', spears: 'SPEARS', bow: 'BOW!', bazooka: 'BAZOOKA!', sword: 'SWORD!', hammer: 'BAN HAMMER!', shield: 'SHIELD!', gatling: 'NUT GATLING!', mines: 'COCO MINES', gas: 'STINK FRUIT' };
-const GLOWS = { ammo: '#7fd8ff', nuts: '#ffb35c', bazooka: '#ff7a4a', bananas: '#ffe14a', pines: '#ffd23c', spears: '#8ff0c8', bow: '#ff9a3c', sword: '#7fe4ff', hammer: '#ff5a48', shield: '#c8d8ff', gatling: '#ffc24a', mines: '#ff6a3a', gas: '#b6e84a' };
-const SAYS = { pistol: 'BONK!', gatling: 'NUTS!', dask: 'SLAP!', sverd: 'SWISH!', hammer: 'WHAM!', spyd: 'POKE!', skjold: 'CLONK!', granat: 'FRUIT SALAD!', mine: 'WATCH YOUR STEP!', gass: 'PEE-YEW!' };
+const FOUND = { pipe: 'IRON PIPE!', nuts: 'COCONUTS', pines: 'PINEAPPLES', spears: 'SPEARS', bow: 'BOW!', bazooka: 'BAZOOKA!', sword: 'SWORD!', hammer: 'BAN HAMMER!', shield: 'SHIELD!', gatling: 'NUT GATLING!', mines: 'COCO MINES', gas: 'STINK FRUIT' };
+const GLOWS = { pipe: '#ff9a6a', ammo: '#7fd8ff', nuts: '#ffb35c', bazooka: '#ff7a4a', bananas: '#ffe14a', pines: '#ffd23c', spears: '#8ff0c8', bow: '#ff9a3c', sword: '#7fe4ff', hammer: '#ff5a48', shield: '#c8d8ff', gatling: '#ffc24a', mines: '#ff6a3a', gas: '#b6e84a' };
+const SAYS = { rør: 'CLANG!', pistol: 'BONK!', gatling: 'NUTS!', dask: 'SLAP!', sverd: 'SWISH!', hammer: 'WHAM!', spyd: 'POKE!', skjold: 'CLONK!', granat: 'FRUIT SALAD!', mine: 'WATCH YOUR STEP!', gass: 'PEE-YEW!' };
 
 // Hvor langt q er fra linja mellom a og b.
 function away(q, a, b) {
@@ -293,7 +293,7 @@ export class Duel {
   }
 
   // Er høyre hånd opptatt av noe du ikke kan daske med?
-  get full() { return ['sword', 'hammer', 'arrows', 'rockets', 'gatling'].includes(this.arms?.shown); }
+  get full() { return ['pipe', 'sword', 'hammer', 'arrows', 'rockets', 'gatling'].includes(this.arms?.shown); }
 
   // Så fort du går, der 1 er det vanlige. Det tyngste våpenet gjør deg langsom.
   get burden() { return this.arms?.gat.burden ?? 1; }
@@ -657,15 +657,30 @@ export class Duel {
     if (who === this.me) {
       this.sting.hit(this.hitFrom);
       game.shudder(0.9, 140);
+      if (how === 'rør') this.reels();
       if (who.bubble > 0) game.sound.from('metall', game.head.toArray(), { level: 0.5, rate: 1.8 }); else game.sound.once('sjimp-klynk2');
       return;
     }
     const b = this.find(who.id)?.bot;
     if (b) this.apes.hurt(b, this.hitFrom, by?.id);
+    if (b && how === 'rør' && this.net.leads) this.apes.shove(b, this.hitFrom);
     if (by !== this.me) return;
     // Et kort knepp hver gang du treffer, høyere jo mindre den har igjen.
     game.flat('klikk', 0.5, 1.2 + 0.25 * (this.law.health - who.health + (this.law.bubble?.holds ?? 0) - who.bubble));
     game.shudder(0.4, 40);
+  }
+
+  // Jernrøret slo deg bakover. I brillene kjenner du det bare i hendene, for å bli flyttet gjør folk kvalme.
+  reels() {
+    const { game, hitFrom } = this;
+    game.sound.from('rorslag', game.head.toArray(), { level: 1.2, reach: 4 });
+    game.shudder(1, 320);
+    if (game.inVR || !hitFrom) return;
+    const way = V(game.head.x - hitFrom.x, 0, game.head.z - hitFrom.z);
+    if (way.lengthSq() < 1e-4) return;
+    way.setLength(this.law.shove.you);
+    game.fallSpeed = -2.2; // du letter så vidt, og lander et par skritt unna
+    game.gliding = { x: way.x, z: way.z };
   }
 
   bonk({ who, by, how, said, golden }) {
@@ -741,7 +756,7 @@ export class Duel {
     this.taught ??= new Set();
     const { inVR } = this.game;
     const toss = inVR ? 'Hold right trigger.\nAim. Let go!' : 'E to throw!';
-    const words = { nuts: toss, pines: inVR ? 'Pineapple bomb!\nHold right trigger.\nAim. Let go!' : 'Pineapple bomb!\nE to throw!', spears: toss, bazooka: inVR ? 'Right trigger!' : 'E to fire!', gatling: inVR ? 'Left hand: turn the crank!\nRight hand: aim!' : 'Hold click!', sword: inVR ? 'Swing it hard!' : 'E to hit!', hammer: inVR ? 'Swing it hard!' : 'E to hit!', mines: inVR ? 'Coco mine!\nHold right trigger.\nDrop it and run!' : 'Coco mine!\nE to drop!', gas: inVR ? 'Stink fruit!\nHold right trigger.\nAim. Let go!' : 'Stink fruit!\nE to throw!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold click.\nLet go to shoot!' }[kind];
+    const words = { nuts: toss, pines: inVR ? 'Pineapple bomb!\nHold right trigger.\nAim. Let go!' : 'Pineapple bomb!\nE to throw!', spears: toss, bazooka: inVR ? 'Right trigger!' : 'E to fire!', gatling: inVR ? 'Left hand: turn the crank!\nRight hand: aim!' : 'Hold click!', sword: inVR ? 'Swing it hard!' : 'E to hit!', hammer: inVR ? 'Swing it hard!' : 'E to hit!', pipe: inVR ? 'Swing it hard!\nIt knocks them back.' : 'E to hit!\nIt knocks them back.', mines: inVR ? 'Coco mine!\nHold right trigger.\nDrop it and run!' : 'Coco mine!\nE to drop!', gas: inVR ? 'Stink fruit!\nHold right trigger.\nAim. Let go!' : 'Stink fruit!\nE to throw!', bow: inVR ? 'Grab the string:\nright trigger. Let go!' : 'Hold click.\nLet go to shoot!' }[kind];
     if (!words || this.taught.has(kind)) return;
     this.taught.add(kind);
     this.game.say(words, 3);

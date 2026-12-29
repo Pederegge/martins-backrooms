@@ -269,7 +269,27 @@ const dressed = async () => {
   } finally { await s.close(); }
 };
 
-const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late, journey, start, board, dressed];
+// Den store jungelen skal lages mens du er i menyen og ved pytten, ikke når du er på vei dit. Går du til lobbyen i stedet, skal den ryddes bort.
+const beforehand = async () => {
+  const s = await open({ quiet: true });
+  try {
+    await s.ev(() => T.side.enter(T.side.map));
+    await s.run(15, { until: 'game.starts?.open' });
+    await s.ev(() => T.game.quest.finale.pick('new'));
+    // Byggingen går i ekte tid, så prøven må vente på den.
+    for (let i = 0; i < 60 && !(await s.ev(() => T.game.beforehand?.built)); i++) { await s.run(0.1); await wait(250); }
+    must(await s.ev(() => T.game.beforehand?.built), 'den store jungelen bygges ikke bak menyen');
+    await s.run(30, { until: '!game.quest.finale.titled' });
+    for (let i = 0; i < 150 && !(await s.ev(() => T.game.beforehand?.done)); i++) { await s.run(0.4, { until: 'game.beforehand?.done' }); await wait(60); }
+    must(await s.ev(() => T.game.beforehand?.done), 'den store jungelen blir ikke klar mens du er ved pytten');
+    await s.ev(() => { window.big = T.game.beforehand.world; T.game.quest.finale.rise(); });
+    await s.run(60, { until: "game.bane.key === 'jungel' && !game.travelling && !game.readying" });
+    must(await s.ev(() => T.game.world === window.big && T.game.world.group.parent === T.game.scene && T.game.world.group.visible && !T.game.beforehand), 'den store jungelen lages på nytt på veien');
+    must(!s.errors.length, `på forhånd: ${s.errors[0]?.slice(0, 200)}`);
+  } finally { await s.close(); }
+};
+
+const all = [stored('sperret lagring', locked), stored('full lagring', full), rotten, headset, offline, report, late, journey, start, board, dressed, beforehand];
 (async () => {
   for (const [i, test] of all.entries()) {
     if (i % parts !== part) continue;

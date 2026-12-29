@@ -25,6 +25,7 @@ import { PrisonFilm } from './fengselsfilm.js';
 import { FreeFilm, RunFilm } from './portfilm.js';
 import { NoticeFilm, StompFilm, lookout } from './kjempefilm.js';
 
+const [AFTER, PATIENT] = [3, 25]; // sekunder etter minnet før Mango forteller om kjempen, og så lenge venter den på at du skal finne skjerfet
 const AWAKE = 4;      // så langt må du gå fra der du begynner før titanen leter etter deg
 const SCENT = 9;      // sekunder etter det får den ferten av deg
 const FAR = 320;
@@ -99,7 +100,7 @@ export class City {
       this.aims();
     }).catch(console.error);
     this.layStones();
-    this.pipe = new Pipe(game, this.group, this.world.mats, PIPES.map(([x, z]) => this.free(x, z)));
+    this.pipe = new Pipe(game, this.group, PIPES.map(([x, z]) => this.free(x, z)));
     if (game.sword?.owned) this.pipe.drop(); // du har noe bedre
     if (kept) this.recall(kept);
     this.mooring();
@@ -141,11 +142,21 @@ export class City {
     this.quest.finale = new PrisonFilm(this.game, this, { dark });
   }
 
+  // Mango forteller om kjempen og porten. Ligger skjerfet til Bo foran deg, kommer minnet først, så det ikke står noe annet over det.
+  explain(delta) {
+    if (this.explains === undefined || this.quest.finale || this.game.trip) return;
+    const waits = this.quest.traces?.traces.some((t) => t.memory);
+    this.waited = (this.waited ?? 0) + delta;
+    if (waits && this.waited < PATIENT) return;
+    if (!waits && (this.explains -= delta) > 0) return;
+    this.explains = undefined;
+    if (firstTime('kjempen')) tell(this.game, 'kjempen'); else this.game.say('Open the gate!\nFind the light beam.', 5);
+  }
+
   // Filmen er slutt, og du er tilbake der du var.
   filmed() {
     this.film = false;
-    if (firstTime('kjempen')) tell(this.game, 'kjempen');
-    else this.game.say('Open the gate!\nFind the light beam.', 5);
+    this.explains = AFTER; // se explain()
     this.prowl();
   }
 
@@ -270,8 +281,7 @@ export class City {
       pipe.slash();
     }
     const weapon = pipe.owned ? pipe : game.sword;
-    if (pipe.owned && pipe.swinging && !pipe.whoosh) game.flat('sving', 0.4);
-    pipe.whoosh = pipe.swinging;
+    pipe.sings();
     if (weapon?.owned && beat(game, weapon, this.guards)) this.aims();
   }
 
@@ -473,6 +483,7 @@ export class City {
     this.thin(head);
     if (this.film && this.time > 0.8) { this.premiere(); return; }
     if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else if (this.empty) this.follow(HEAD_START.again[Math.min(this.falls++, 2)]); else this.lurk(); }
+    this.explain(delta);
     if (this.time > 1 && !this.quest.finale) this.quest.traces?.settle({ x: head.x, z: head.z, forward: game.forward }); // skjerfet til Bo ligger foran deg også uten film
     this.rest(head);
     if (this.taken) {
