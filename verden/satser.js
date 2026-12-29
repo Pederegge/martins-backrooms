@@ -77,6 +77,7 @@ export const ROUNDS = {
   klatre: (r) => ({ counts: { tv: 1 }, points: r.best ? 15 : 5 }),
   ting: () => ({ counts: { ting: 1 }, points: 8 }),
   monsteret: (r) => ({ counts: { tatt: r.caught, natt: r.safe }, points: 2 + (r.score ?? 0) / 8 }),
+  romning: (r) => ({ counts: { tatt: r.caught }, points: 3 + (r.score ?? 0) / 8 }),
   uendelig: (r) => ({ counts: { etasje: r.floor }, points: 4 * (r.floor - 1) + (r.score ?? 0) / 25 }),
   overlev: (r) => ({ counts: { overlevd: r.night }, points: 3 + 4 * r.night }),
   loype: () => ({ counts: { lop: 1 }, points: 8 }),
