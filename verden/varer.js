@@ -59,6 +59,13 @@ export const GOODS = [
   { id: 'medalje-loype', slot: 'medal', name: 'Race medal', cups: ['loype', 'loype2'], win: 'a jungle race', tint: '#2f6bff' },
 
   { id: 'max', slot: 'dog', name: 'Max', price: 150 },
+  // Dyrene du får velge blant når historien er ferdig, se dyret.js og velgdyr.js. pet er slaget i monstre/smaadyr.js. De kan ikke kjøpes.
+  { id: 'dyr-panda', slot: 'dog', pet: 'panda', name: 'Red panda' },
+  { id: 'dyr-jaguar', slot: 'dog', pet: 'jaguar', name: 'Jaguar cub' },
+  { id: 'dyr-tapir', slot: 'dog', pet: 'tapir', name: 'Tapir calf' },
+  { id: 'dyr-oegle', slot: 'dog', pet: 'oegle', name: 'Flying lizard' },
+  { id: 'dyr-frosk', slot: 'dog', pet: 'frosk', name: 'Tree frog' },
+  { id: 'dyr-blekk', slot: 'dog', pet: 'blekk', name: 'Baby octopus' },
 
   // Spesialpelsene. mark er mønsteret i stil.js, og det er der det står hvilket du har på. De finnes bare i den store butikken.
   { id: 'pels-zebra', slot: 'mark', mark: 'zebra', name: 'Zebra fur', price: 200 },

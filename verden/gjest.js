@@ -15,6 +15,7 @@ import { HandTrail } from './haandspor.js';
 import { Handful, unpack } from './ihaanden.js';
 import { crest } from './hattemaal.js';
 import { HATS, hatOff, putHat } from './hatter.js';
+import { petOf } from './dyret.js';
 import { nameTag, outlined } from './medspillere.js';
 import { live, takeOff, wear } from './pynt-paa.js';
 import { GOODS } from './varer.js';
@@ -48,7 +49,7 @@ export const placeOf = (bane) => bane.shared ?? (bane.duel ? `${bane.key}:${bane
 export function lookOf(me) {
   const wears = {};
   for (const slot of WEARS) if (GOODS.some((g) => g.id === me?.wears?.[slot] && g.slot === slot)) wears[slot] = me.wears[slot];
-  return { ape: [...APES, ...PALS].includes(me?.ape) ? me.ape : APES[0], hat: HATS.some((h) => h.kind === me?.hat) ? me.hat : null, legs: me?.legs === true, wears, style: fitting(me?.style), owner: me?.owner === true, beast: FIGURES.find((f) => f.side === 'bad' && f.id === me?.beast)?.id ?? null };
+  return { ape: [...APES, ...PALS].includes(me?.ape) ? me.ape : APES[0], hat: HATS.some((h) => h.kind === me?.hat) ? me.hat : null, legs: me?.legs === true, wears, style: fitting(me?.style), owner: me?.owner === true, beast: FIGURES.find((f) => f.side === 'bad' && f.id === me?.beast)?.id ?? null, pet: petOf(me?.pet) };
 }
 
 export class Guest {
