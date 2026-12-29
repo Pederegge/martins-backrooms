@@ -20,11 +20,11 @@ export class PurseCorner {
     if (root.hidden) return;
     const has = points();
     const next = nextGood();
-    const now = `${has} ${next?.name}`;
+    const now = `${has} ${next?.name} ${next?.left}`;
     if (now === this.drawn) return;
     this.drawn = now;
     root.firstElementChild.textContent = `\u2605 ${has}`;
-    root.lastElementChild.textContent = next ? `${next.left} more: ${next.name}` : '';
+    root.lastElementChild.textContent = next ? (next.left ? `${next.left} more: ${next.name}` : `You can get: ${next.name}`) : '';
     if (this.had !== null && has > this.had) root.classList.add('more');
     this.had = has;
   }
