@@ -58,6 +58,12 @@ Peder sa ja 28.12.2026. Skal den slås på et nytt sted, er rekkefølgen: person
 
 Les listen: `npx wrangler@latest d1 execute ape-toppliste --remote --command "SELECT utgave, sted, maskin, vr, hva, tekst, SUM(antall) AS n FROM feil GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY n DESC LIMIT 40"`
 
+## Hva spillerne synes
+
+«TELL US» i pausemenyen spør om stedet er gøy, og så hva som burde vært annerledes. Etter en modus, og når historien er over, spør regnskapet det samme én gang for hvert sted til siden lukkes. Valgene står i `verden/feilord.js`, og svarene går samme vei og ligger i samme tabell som feilene. En feil følger aldri med et slikt svar.
+
+Peder leser alt på `/svar` på tjenesten (`svarside.js`), med et passord. Brukernavnet kan være hva som helst. Siden finnes ikke før hemmeligheten er satt: `npx wrangler@latest secret put TALL`. Tjenesten må legges ut før spillet, for den gamle avviser de nye valgene.
+
 ## Juks
 
 Spillet kjører hos spilleren, og koden er åpen, så juks kan ikke stoppes helt. Dette gjør det lite verdt:
