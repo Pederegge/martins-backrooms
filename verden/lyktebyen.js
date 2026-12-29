@@ -10,7 +10,7 @@ import { LEAF, leaf } from './tretopp.js';
 import { bent, boulder, bush } from './villbygg.js';
 import { leaves } from './svingkart.js';
 import { Around } from './naert.js';
-import { CAMP, FORT, GLADE, LONG, PIECES, RUIN, TOWN, TREES, WIDE, ground, lagoonAt, roll, taken, toPath } from './villmark.js';
+import { CAMP, FORT, GLADE, LONG, PIECES, RUIN, TEMPLE, TOWN, TREES, WIDE, ground, lagoonAt, roll, taken, toPath } from './villmark.js';
 import { growths } from './villsanking.js';
 import { sprouts } from './villstoff.js';
 
@@ -186,9 +186,10 @@ function mountain(chunks) {
 
 // --- Underskogen ---
 
-const [BUSH, YOUNG, FERN, BROAD] = [0, 1, 2, 3];
-const MOST = [130, 54, 40, 84]; // så mange av hver tegnes på en gang
+const [BUSH, YOUNG, FERN, BROAD, CLIMB, SWAG] = [0, 1, 2, 3, 4, 5];
+const MOST = [140, 54, 44, 96, 60, 34]; // så mange av hver tegnes på en gang
 const REACH = 36;
+const BROWN = [2.3, 0.62, 1.1]; // gjør det grønne i bladbildet brunt som bark
 
 // En stilk i bladbildet: midt i det store bladet er det helt tett, så der hentes fargen.
 function stalk(pile, from, to, r, tint) {
@@ -199,15 +200,42 @@ function stalk(pile, from, to, r, tint) {
 }
 
 function shapes() {
-  const list = [0, 1, 2, 3].map(() => new Pile());
+  const list = MOST.map(() => new Pile());
   for (let k = 0; k < 3; k++) bush(list[BUSH], [0.42 * cos(k * 2.1), 0.3 + 0.3 * k, 0.42 * sin(k * 2.1)], 0.92, 7, 17 + k * 5, 0.8 + 0.12 * k, [0.85, 1.02, 0.5]);
-  stalk(list[YOUNG], [0, -0.05, 0], [0.12, 1, 0.08], 0.018, [0.62, 0.5, 0.42]);
+  // Et ungt tre: tre tynne, krumme stammer med løv hele veien opp.
+  for (let k = 0; k < 3; k++) {
+    const a = k * 2.1 + 0.4;
+    const at = (t) => [(0.03 + 0.17 * t * t) * cos(a) + 0.03 * sin(t * 5 + k), t * (1 - 0.13 * k), (0.03 + 0.17 * t * t) * sin(a)];
+    for (let i = 0; i < 3; i++) stalk(list[YOUNG], at(i / 3 - 0.02), at((i + 1) / 3), 0.0085 - 0.0018 * i, BROWN);
+    bush(list[YOUNG], at(0.3 + 0.12 * k), 0.2, 4, 71 + k * 7, 0.8, [0.85, 1.02, 0.5]);
+  }
   for (let k = 0; k < 4; k++) { const t = 0.48 + 0.17 * k; bush(list[YOUNG], [0.12 * t + 0.13 * cos(k * 2.4), t, 0.08 * t + 0.13 * sin(k * 2.4)], 0.32, 6, 31 + k * 9, 0.95, [0.85, 1.02, 0.5]); }
-  stalk(list[FERN], [0, -0.05, 0], [0, 0.72, 0], 0.045, [0.5, 0.4, 0.34]);
+  stalk(list[FERN], [0, -0.05, 0], [0, 0.72, 0], 0.035, BROWN);
+  for (let k = 0; k < 5; k++) bent(list[FERN], 'fern', [0, 0.02, 0], [cos(k * 1.26), 0.75, sin(k * 1.26)], 0.42, [0.7, 0.98, 0.5], { parts: 2, droop: 1.4 });
   for (let k = 0; k < 9; k++) { const a = (k / 9) * 2 * PI; bent(list[FERN], 'fern', [0, 0.72, 0], [cos(a), 0.7 + 0.3 * (k % 2), sin(a)], 0.72, [0.78, 1.05, 0.55], { parts: 3, droop: 1.7 }); }
   for (let k = 0; k < 8; k++) { const a = k * 2.4; bent(list[BROAD], k % 3 ? 'monstera' : 'banana', [0.05 * cos(a), 0, 0.05 * sin(a)], [cos(a) * 0.75, 1.15 + 0.5 * (k % 2), sin(a) * 0.75], 1, [0.82, 1, 0.65], { parts: 3, droop: 1.5 }); }
+  // Det som vokser på stammene: bregner ved røttene, blader som klatrer, og ranker som henger. Stammen er én tykk her, og bredere nederst.
+  const skin = (y) => 1 + 0.5 * Math.max(0, 1 - y / 9) ** 3;
+  for (let k = 0; k < 8; k++) { const a = k * 0.785 + 0.2; bent(list[CLIMB], k % 3 ? 'fern' : 'monstera', [cos(a) * 1.35, 0.02, sin(a) * 1.35], [cos(a), 0.9 + 0.5 * (k % 2), sin(a)], 1.5, [0.78, 1.02, 0.52], { parts: 2, droop: 1.5 }); }
+  for (let k = 0; k < 15; k++) {
+    const [a, y] = [k * 2.4 * 0.42 + 0.7 * sin(k * 1.7), 0.7 + 0.3 * k];
+    bent(list[CLIMB], k % 4 === 3 ? 'fern' : 'monstera', [cos(a) * skin(y) * 0.97, y, sin(a) * skin(y) * 0.97], [cos(a + 0.5 * sin(k * 3)), 0.75, sin(a + 0.5 * sin(k * 3))], 0.95 - 0.02 * k, [0.8, 1.02, 0.55], { parts: 2, droop: 1.9 });
+  }
+  for (let k = 0; k < 7; k++) { const [a, y] = [k * 0.9 + 2, 4.4 + 1.6 * sin(k * 2.7)]; leaf(list[CLIMB], 'vine', [cos(a) * skin(y) * 1.06, y + 0.8, sin(a) * skin(y) * 1.06], [cos(a) * 0.05, -1, sin(a) * 0.05], 2.4, [0.8, 0.98, 0.5], PI / 2 - a); }
+  // En ranke i bue mellom to stammer. Den er én lang, og henger på 1.
+  const swag = (t) => [t - 0.5, 1 - 0.75 * t * (1 - t), 0];
+  for (let k = 0; k < 6; k++) stalk(list[SWAG], swag(k / 6), swag((k + 1) / 6), 0.004, BROWN);
+  for (let k = 0; k < 15; k++) { const t = (k + 0.5) / 15; leaf(list[SWAG], 'vine', swag(t), [0.05 * sin(k * 3), -1, 0.08 * cos(k * 2)], 0.13 + 0.12 * roll(k * 3 + 1), [0.8, 0.98, 0.5], k * 1.3); }
   return list.map((p) => p.geometry());
 }
+
+// Hvor langt det er til tempelet. Foran trappen og inngangene til gangen skal det være åpent.
+const [SIDE, STAIR] = [Math.max(...TEMPLE.filter((p) => p.kind === 'ruin').map((p) => p.x1 - RUIN.x)), TEMPLE.find((p) => p.kind === 'trapp')];
+const temple = (x, z) => {
+  const [dx, dz] = [Math.abs(x - RUIN.x), Math.abs(z - RUIN.z)];
+  if ((dz < 2.6 && dx < SIDE + 7) || (dx < 3.2 && z < RUIN.z && z > STAIR.z0 - 6)) return 0;
+  return hypot(Math.max(0, dx - SIDE), Math.max(0, dz - SIDE));
+};
 
 const hard = (x, z, far) => PIECES.some((p) => p.solid && x > p.x0 - far && x < p.x1 + far && z > p.z0 - far && z < p.z1 + far);
 
@@ -217,10 +245,16 @@ function undergrowth() {
   const kept = growths();
   const cells = new Map();
   const crowded = (x, z, far) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const p of cells.get((Math.floor(z / 3) + j) * 100 + Math.floor(x / 3) + i) ?? []) if (hypot(p.x - x, p.z - z) < far) return true; return false; };
-  for (let i = 0; i < 9000; i++) {
+  const keep = (plant) => {
+    list.push(plant);
+    const key = Math.floor(plant.z / 3) * 100 + Math.floor(plant.x / 3);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(plant);
+  };
+  for (let i = 0; i < 14000; i++) {
     const [x, z] = [4 + (WIDE - 8) * roll(i * 1.71 + 3), 4 + (LONG - 8) * roll(i * 2.61 + 8)];
     const path = toPath(x, z);
-    if (path < 2.1 || lagoonAt(x, z) < 1.3 || hypot(x - CAMP.x, z - CAMP.z) < 9 || hypot(x - RUIN.x, z - RUIN.z) < 16 || built(x, z, 0.3) || hypot(x - FORT.x - 1, z - FORT.z - 0.7) < FORT.room || crowded(x, z, path < 5 ? 2.2 : 2.8) || hard(x, z, 0.8)) continue;
+    if (path < 2.1 || lagoonAt(x, z) < 1.3 || hypot(x - CAMP.x, z - CAMP.z) < 9 || temple(x, z) < 0.9 || built(x, z, 0.3) || hypot(x - FORT.x - 1, z - FORT.z - 0.7) < FORT.room || crowded(x, z, hypot(x - CAMP.x, z - CAMP.z) > 34 ? (path < 5 ? 1.8 : 2.1) : path < 5 ? 2.2 : 2.8) || hard(x, z, 0.8)) continue;
     if (x > GLADE.x - 1.5 && x < GLADE.x + 25.5 && z > GLADE.z - 1.5 && z < GLADE.z + 25.5) continue;
     if (TREES.some((t) => hypot(t.x - x, t.z - z) < t.r + 0.5) || kept.some((n) => hypot(n.x - x, n.z - z) < 1.5)) continue;
     const free = path > 3 && !taken(x, z, 1); // her er det plass til noe høyt
@@ -228,10 +262,26 @@ function undergrowth() {
     const kind = free && pick < 0.3 ? YOUNG : free && pick < 0.48 ? FERN : pick < 0.68 ? BROAD : BUSH;
     const size = [free ? 1.75 : 1.15, 3.4 + 3.6 * roll(i * 9.1), 2 + 1.3 * h, (free ? 1.75 : 1.15) * (0.8 + 0.4 * h)][kind];
     const plant = { kind, x, y: ground.at(x, z), z, size, turn: roll(i) * 6.28, hue: kind < 2 && roll(i * 7.7) < 0.14 ? 1 : 0.7 * h, tone: 0.75 + 0.4 * roll(i * 6.1), tall: 0.85 + 0.3 * roll(i * 8.3) };
-    list.push(plant);
-    const key = Math.floor(z / 3) * 100 + Math.floor(x / 3);
-    if (!cells.has(key)) cells.set(key, []);
-    cells.get(key).push(plant);
+    keep(plant);
+  }
+  // Tett rundt tempelet: store blader inntil steinen, og busker og bregner utenfor.
+  for (let i = 0; i < 1500; i++) {
+    const [x, z] = [RUIN.x + (roll(i * 3.17) - 0.5) * (2 * SIDE + 15), RUIN.z + (roll(i * 5.41 + 2) - 0.5) * (2 * SIDE + 15)];
+    const far = temple(x, z);
+    if (far < 0.35 || far > 7 || toPath(x, z) < 1.9 || crowded(x, z, far < 2 ? 1.25 : 1.7) || TREES.some((t) => hypot(t.x - x, t.z - z) < t.r + 0.5)) continue;
+    const pick = roll(i * 7.7);
+    const kind = far < 1.6 ? (pick < 0.7 ? BROAD : BUSH) : pick < 0.34 ? BUSH : pick < 0.52 ? FERN : BROAD;
+    keep({ kind, x, y: ground.at(x, z), z, size: [1.5, 1, 2.2, 1.6][kind] * (0.75 + 0.5 * roll(i * 1.9)), turn: roll(i) * 6.28, hue: kind === BUSH && roll(i * 2.3) < 0.2 ? 1 : 0.6 * roll(i * 4.1), tone: 0.8 + 0.4 * roll(i * 6.1), tall: 0.85 + 0.35 * roll(i * 8.3) });
+  }
+  // Det som vokser på trærne, og rankene mellom dem.
+  const stems = TREES.filter((t) => !t.ring);
+  for (const t of stems) if (roll(t.seed * 4.3) < 0.8) list.push({ kind: CLIMB, x: t.x, y: ground.at(t.x, t.z), z: t.z, size: t.r, turn: t.seed, hue: 0.6 * roll(t.seed), tone: 0.8 + 0.3 * roll(t.seed * 2), tall: 0.8 + 0.7 * roll(t.seed * 6.1) });
+  for (const [i, t] of stems.entries()) for (const o of stems.slice(i + 1)) {
+    const [dx, dz] = [o.x - t.x, o.z - t.z];
+    const far = hypot(dx, dz);
+    const [x, z] = [t.x + dx / 2, t.z + dz / 2];
+    if (far < 4 || far > 8.5 || roll(t.seed + o.seed * 3) > 0.42 || built(x, z, 1.5) || taken(x, z, 1.5) || lagoonAt(x, z) < 1.3) continue;
+    list.push({ kind: SWAG, x, y: ground.at(x, z) + 5 + 2.4 * roll(o.seed) - far, z, size: far, turn: Math.atan2(-dz, dx), hue: 0.3, tone: 0.95, tall: 1 });
   }
   return list;
 }
@@ -266,7 +316,7 @@ export class Thicket {
 
   // De nærmeste, og aldri flere enn det er plass til.
   pick(head) {
-    const count = [0, 0, 0, 0];
+    const count = MOST.map(() => 0);
     return this.plants.map((p) => [hypot(p.x - head.x, p.z - head.z), p]).filter(([far]) => far < REACH + 3).sort((a, b) => a[0] - b[0]).map(([, p]) => p).filter((p) => count[p.kind]++ < MOST[p.kind]);
   }
 }

@@ -218,7 +218,7 @@ export class Salamanders {
 }
 
 // Det store apeansiktet. kind er 'stein' eller 'jern'. uAwake er hvor våkent det er, fra 0 til 1, og da lyser øynene.
-export function idol(shapes, { at, size, turn = 0, tilt = 0, kind = 'stein' }) {
+export function idol(shapes, { at, size, turn = 0, tilt = 0, kind = 'stein', bright = 1 }) {
   const stone = kind === 'stein';
   const material = new THREE.ShaderMaterial({
     uniforms: { ...air, uNoise: shared.uNoise, uAwake: { value: 0 } },
@@ -234,7 +234,7 @@ export function idol(shapes, { at, size, turn = 0, tilt = 0, kind = 'stein' }) {
         vec4 big = over(vP * 0.13, w), small = over(vP * 0.7, w), tiny = over(vP * 2.3, w);
         n = normalize(n + ((small.rgb - 0.5) * 0.7 + (tiny.rgb - 0.5) * 0.5) * ${stone ? '1.0' : '0.5'});
         float open = vC.g * vC.g;
-        ${stone ? `vec3 c = vec3(0.36, 0.34, 0.29) * vC.r * 1.5 * (0.45 + 0.9 * small.r) * (0.7 + 0.6 * tiny.g);
+        ${stone ? `vec3 c = vec3(0.36, 0.34, 0.29) * vC.r * ${(1.5 * bright).toFixed(2)} * (0.45 + 0.9 * small.r) * (0.7 + 0.6 * tiny.g);
         c = mix(c, vec3(0.13, 0.2, 0.045) * (0.5 + tiny.g), smoothstep(0.42, 0.62, big.g + 0.22 * n.y - 0.3 * (vC.g - 0.6)));
         c *= 1.0 - 0.45 * smoothstep(0.5, 0.3, over(vec3(vP.x, vP.y * 0.12, vP.z) * 0.6, w).b); // regnet har rent nedover` : `
         vec3 c = mix(vec3(0.12, 0.1, 0.095), vec3(0.28, 0.1, 0.04), smoothstep(0.4, 0.62, big.r * 0.6 + small.g * 0.4)) * vC.r * 1.5 * (0.6 + 0.7 * tiny.g);`}
@@ -242,7 +242,7 @@ export function idol(shapes, { at, size, turn = 0, tilt = 0, kind = 'stein' }) {
         float eye = smoothstep(0.5, 0.95, vC.a), mouth = smoothstep(0.35, 0.0, vC.g) * smoothstep(0.0, 0.5, vAt.z) * smoothstep(-0.1, -0.35, vAt.y);
         vec3 hot = ${stone ? 'vec3(1.0, 0.72, 0.22)' : 'vec3(1.0, 0.3, 0.05)'};
         c += hot * eye * (0.22 + 1.5 * uAwake) * (0.7 + 0.5 * small.r);
-        ${stone ? '' : `c += vec3(1.6, 0.36, 0.05) * mouth * (0.7 + 0.5 * uAwake) * (0.7 + 0.6 * small.g);
+        ${stone ? (bright > 1 ? 'c += vec3(1.3, 0.55, 0.12) * mouth * uAwake * (0.25 + 0.75 * small.g);' : '') : `c += vec3(1.6, 0.36, 0.05) * mouth * (0.7 + 0.5 * uAwake) * (0.7 + 0.6 * small.g);
         c += vec3(0.9, 0.2, 0.03) * (0.25 + 0.5 * uAwake) * smoothstep(0.2, -0.9, vAt.y) * max(0.0, 0.5 - 0.6 * n.y) * vC.g;`}
         gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
         #include <colorspace_fragment>
