@@ -14,6 +14,8 @@ const HEAVY = 80000;      // trekanter. Er det flere, tar det for lang tid å fi
 const APE = 1.3;          // så stor er en ape med armene ut, i meter
 const OFTEN = 30;         // bilder mellom hver gang det sjekkes om noe nytt er satt inn i rommene
 const DRIFT = 2;          // så langt fra stedet sitt kommer dråper og støv, i meter
+const BUDGET = 2;         // millisekunder per bilde til å gjøre klar lista når du kommer inn i lobbyen. Imens tegnes alt
+const BITE = 1500;        // så mange punkter eller trekanter regnes det på før klokka sjekkes
 const GAP = 0.25;         // så mye bredere enn de er, regnes åpningene, for øynene står litt fra hverandre
 // Veggene mellom rommene: hvor de står, fra hvor til hvor, og åpningene i dem.
 const WALLS = [
@@ -44,17 +46,37 @@ const cover = (out, x0, x1, z0, z1, y0 = -Infinity, y1 = Infinity) => {
   }
 };
 
-// Rutene trekantene står i, også de som bare går tvers over.
-function solid({ geometry: { index, attributes: { position } }, matrixWorld }) {
+// Rutene trekantene står i, også de som bare går tvers over. Tar en pause innimellom, se BUDGET.
+function* solid({ geometry: { index, attributes: { position } }, matrixWorld }) {
   const n = (index ?? position).count;
   if (n / 3 > HEAVY) return null;
+  const { elements: m } = matrixWorld;
+  const at = new Float64Array(3 * position.count);
+  for (let i = 0; i < position.count; i++) {
+    if (i % BITE === BITE - 1) yield;
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    for (let k = 0; k < 3; k++) at[3 * i + k] = m[k] * x + m[k + 4] * y + m[k + 8] * z + m[k + 12];
+  }
   const out = new Map();
   for (let i = 0; i + 2 < n; i += 3) {
-    [a, b, c].forEach((p, k) => p.fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(matrixWorld));
-    cover(out, Math.min(a.x, b.x, c.x), Math.max(a.x, b.x, c.x), Math.min(a.z, b.z, c.z), Math.max(a.z, b.z, c.z), Math.min(a.y, b.y, c.y), Math.max(a.y, b.y, c.y));
+    if (i % (3 * BITE) === 3 * BITE - 3) yield;
+    const [p, q, r] = index ? [3 * index.getX(i), 3 * index.getX(i + 1), 3 * index.getX(i + 2)] : [3 * i, 3 * i + 3, 3 * i + 6];
+    cover(out, Math.min(at[p], at[q], at[r]), Math.max(at[p], at[q], at[r]), Math.min(at[p + 2], at[q + 2], at[r + 2]), Math.max(at[p + 2], at[q + 2], at[r + 2]), Math.min(at[p + 1], at[q + 1], at[r + 1]), Math.max(at[p + 1], at[q + 1], at[r + 1]));
   }
   return out;
 }
+// Rutene til flere ting til sammen. Svarer null når en av dem er for tung til å regnes på.
+const together = (maps) => {
+  const out = new Map();
+  for (const one of maps) {
+    if (!one) return null;
+    for (const [n, [x0, x1, z0, z1, y0, y1]] of one) {
+      const e = out.get(n);
+      out.set(n, e ? [Math.min(e[0], x0), Math.max(e[1], x1), Math.min(e[2], z0), Math.max(e[3], z1), Math.min(e[4], y0), Math.max(e[5], y1)] : [x0, x1, z0, z1, y0, y1]);
+    }
+  }
+  return out;
+};
 
 const longest = (at, i) => (at ? Math.max(Math.abs(at.getX(i)), at.itemSize > 1 ? Math.abs(at.getY(i)) : 0, at.itemSize > 2 ? Math.abs(at.getZ(i)) : 0) : 0);
 // Skyggene på gulvet har stedene sine målt i verden, og ikke i det de henger i.
@@ -79,20 +101,25 @@ function facing({ geometry: { index, attributes: { position } }, material }) {
 }
 
 // Gulvet, taket og veggene er delt i stykker på 16 meter, så gangene slipper å tegne alt. I lobbyen ser man flere av dem samtidig, og da er ett støpt stykke lettere.
-// Svarer med de støpte stykkene og hva hvert av dem står for.
-function melt(all, sight) {
+// Svarer med de støpte stykkene, hva hvert av dem står for, og rutene det står i.
+function* melt(all, sight) {
   const same = new Map();
+  const cells = new Map();
   for (const o of all) {
     const { geometry: g, material: m, matrix: { elements: e } } = o;
     if (!(g.attributes.lightS || o.userData.still) || !o.visible || !o.frustumCulled || o.isInstancedMesh || o.isSkinnedMesh || g.isInstancedBufferGeometry || g.groups.length || o.children.length || m.transparent) continue;
     if (e[0] !== 1 || e[5] !== 1 || e[10] !== 1) continue; // bare flyttet, ikke snudd
-    if (g.attributes.lightS && ![...solid(o)?.keys() ?? []].some((n) => sight.lobby(n))) continue;
+    cells.set(o, yield* solid(o));
+    if (g.attributes.lightS && ![...cells.get(o)?.keys() ?? []].some((n) => sight.lobby(n))) continue;
     const key = [o.parent.uuid, m.uuid, o.renderOrder, !!g.index, ...Object.keys(g.attributes).sort()].join();
     if (!same.has(key)) same.set(key, []);
     same.get(key).push(o);
   }
   const out = [];
-  for (const list of same.values()) {
+  for (const every of same.values()) {
+    if (every.length < 2) continue;
+    yield;
+    const list = every.filter((o) => o.parent); // noe kan være tatt bort imens
     if (list.length < 2) continue;
     const parts = list.map((o) => o.geometry.clone().translate(o.position.x, o.position.y, o.position.z));
     const whole = new THREE.Mesh(mergeGeometries(parts), list[0].material);
@@ -101,7 +128,7 @@ function melt(all, sight) {
     whole.visible = false;
     list[0].parent.add(whole);
     whole.updateMatrixWorld(true);
-    out.push({ whole, list });
+    out.push({ whole, list, cells: together(list.map((o) => cells.get(o))) });
   }
   return out;
 }
@@ -111,12 +138,24 @@ const lines = (root, far) => far > 2.6 && !root.getObjectByName('Hodet Kropp Bei
 
 export class InView {
   constructor(sight, fixed, others) {
-    Object.assign(this, { sight, here: -1, big: [], loose: [], small: [], fronts: new WeakMap(), turn: 0, eye: new THREE.Vector3(), mine: new THREE.Matrix4(), seen: new Map(), tested: new Map() });
-    this.melted = melt(others, sight);
-    this.parts = new Set(this.melted.flatMap(({ list }) => list));
-    for (const { whole } of this.melted) this.keep(whole, solid(whole));
-    for (const { o, cells } of fixed) if (!this.parts.has(o) && !o.geometry.attributes.place && o.geometry.attributes.position && cells.length > 3 && !o.isSkinnedMesh) this.keep(o, solid(o));
+    Object.assign(this, { sight, here: -1, big: [], loose: [], small: [], melted: [], parts: new Set(), ready: false, fronts: new WeakMap(), turn: 0, eye: new THREE.Vector3(), mine: new THREE.Matrix4(), seen: new Map(), rounds: new Map(), tested: new Map() });
+    this.work = this.build(fixed, others);
+  }
+
+  // Gjør klar litt til. Svarer med om alt er klart.
+  prepare() {
+    const until = performance.now() + BUDGET;
+    while (!this.ready && performance.now() < until) if (this.work.next().done) { this.ready = true; this.work = null; }
+    return this.ready;
+  }
+
+  * build(fixed, others) {
+    const melted = yield* melt(others, this.sight);
+    this.parts = new Set(melted.flatMap(({ list }) => list));
+    for (const { whole, cells } of melted) this.keep(whole, cells);
+    for (const { o, cells } of fixed) if (!this.parts.has(o) && !o.geometry.attributes.place && o.geometry.attributes.position && cells.length > 3 && !o.isSkinnedMesh) this.keep(o, yield* solid(o));
     for (const o of others) {
+      yield;
       const at = o.geometry.attributes;
       if (at.from && at.to && !at.place && o.geometry.instanceCount > 1 && o.name === 'henger') { // kabler, fra et sted til et annet
         const out = new Map();
@@ -138,12 +177,20 @@ export class InView {
       }
       this.keep(o, out);
     }
+    this.melted = melted;
   }
 
-  keep(o, cells) { if (cells?.size) this.big.push({ o, cells: [...cells].map(([n, e]) => [n, this.around(n), e]), near: [] }); }
+  // Rutene og det som er brukt av hver, seks tall på rad. Det er tusenvis av dem, så de ligger tett.
+  keep(o, cells) { if (cells?.size) this.big.push({ o, cells: Int16Array.from(cells.keys()), boxes: Float32Array.from([...cells.values()].flat()) }); }
 
   // En rute uten gulv er en vegg, og den ser man fra rutene rundt.
   around(n) {
+    let list = this.rounds.get(n);
+    if (!list) this.rounds.set(n, list = Int16Array.from(this.beside(n)));
+    return list;
+  }
+
+  beside(n) {
     const { inside } = this.sight;
     if (inside(n)) return [n];
     const [x, y] = [n % SIZE, Math.floor(n / SIZE)];
@@ -159,7 +206,7 @@ export class InView {
       const known = new Map();
       // Inne i lobbyen er det veggene i WALLS som gjelder.
       const can = (n) => { if (!known.has(n)) known.set(n, (this.sight.lobby(here) && this.sight.lobby(n)) || this.sight.sees(here, n)); return known.get(n); };
-      list = { can, near: this.big.map(({ cells }) => cells.filter(([, around]) => around.some(can))) };
+      list = { can, near: this.big.map(({ cells }) => Int16Array.from(cells.keys()).filter((i) => this.around(cells[i]).some(can))) };
       this.seen.set(here, list);
     }
     return list;
@@ -167,6 +214,7 @@ export class InView {
 
   // Hodet ditt. Synsfeltet er begge øynene til sammen.
   head(game) {
+    if (!this.prepare()) return;
     if (game.inVR) game.renderer.xr.updateCamera(game.camera); // der hodet er i dette bildet, ikke i det forrige
     else game.camera.updateWorldMatrix(true, false);
     const views = game.inVR ? game.renderer.xr.getCamera().cameras : [game.camera]; // hvert øye ser lengst ut mot sin side
@@ -225,6 +273,7 @@ export class InView {
 
   // matrix er utsnittet, og at er der det ses fra.
   look(matrix, at, game, eye = at) {
+    if (!this.ready) return;
     frustum.setFromProjectionMatrix(matrix);
     this.tested.clear();
     const { can, near } = this.from(cellAt(at.x, at.z));
@@ -237,7 +286,7 @@ export class InView {
       whole.visible = true;
       for (const o of list) this.show(o, false);
     }
-    this.big.forEach(({ o }, i) => this.show(o, near[i].some(([n, , e]) => this.holds(n) && this.fits(e))));
+    this.big.forEach(({ o, cells, boxes }, i) => this.show(o, near[i].some((k) => this.holds(cells[k]) && this.fits(boxes, 6 * k))));
     for (const o of this.loose) this.show(o, this.any(o, can));
     for (const o of this.small) {
       if (!o.geometry.attributes.position) continue; // formen er ikke kommet ennå, eller den lages i skyggeleggeren
@@ -272,9 +321,9 @@ export class InView {
   }
 
   // Selve tingen, og ikke hele ruta den står i.
-  fits([x0, x1, z0, z1, y0, y1]) {
-    box.min.set(x0 - 0.02, Math.max(y0, TALL[0]) - 0.02, z0 - 0.02);
-    box.max.set(x1 + 0.02, Math.min(y1, TALL[1]) + 0.02, z1 + 0.02);
+  fits(e, i = 0) {
+    box.min.set(e[i] - 0.02, Math.max(e[i + 4], TALL[0]) - 0.02, e[i + 2] - 0.02);
+    box.max.set(e[i + 1] + 0.02, Math.min(e[i + 5], TALL[1]) + 0.02, e[i + 3] + 0.02);
     if (!frustum.intersectsBox(box)) return false;
     box.applyMatrix4(this.mine);
     return !this.walled(box.min.x, box.max.x, box.min.z, box.max.z);
