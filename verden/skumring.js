@@ -1,14 +1,14 @@
-// Lobbyen den aller første gangen. Lampene er nesten av, tavlene og TV-en er mørke, og musikken er lav.
-// Bare veien ut til historien lyser, se startvei.js. Ingenting er låst: går du bort til en ting, våkner den.
+// Lobbyen den aller første gangen. Lampene er dempet, tavlene og TV-en også, og musikken er lav.
+// Portalene og skiltene lyser som ellers, for ingenting er stengt. Går du bort til en ting, våkner den.
 // Når du er kommet til den andre banen, er dette borte for godt. Se isNew i lagret.js.
 import * as THREE from 'three';
 
-const POWER = 0.16;          // så mye av lampene er igjen
-const ASLEEP = 0.1;          // og så mye av tavlene
+const POWER = 0.45;          // så mye av lampene er igjen
+const ASLEEP = 0.5;          // og så mye av tavlene
 const [NEAR, FAR] = [0.9, 2.3]; // så nær en ting må du være for at den skal lyse helt, og så langt unna sover den
 const WIDE = 2;              // det som er større enn dette, er selve rommet, og våkner ikke
 const QUIET = 0.22;
-const SCREEN = { power: 0.42, asleep: 0.4 }; // en skjerm er mindre og mørkere enn brillene, så der må det være lysere
+const SCREEN = { power: 0.6, asleep: 0.65 }; // en skjerm er mindre og mørkere enn brillene, så der må det være lysere
 
 export class Dusk {
   constructor(quest) {

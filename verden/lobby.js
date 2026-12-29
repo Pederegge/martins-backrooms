@@ -9,7 +9,7 @@ import { CELL, HEIGHT, LOBBY, LOFT, SIZE } from './bane.js';
 import { OwnerComputer } from './eier.js';
 import { ADMIN } from './familie.js';
 import { BanHammer } from './hammer.js';
-import { STAGE, Shop, WIDTH } from './butikk.js';
+import { STAGE, Shop } from './butikk.js';
 import { RankBoard } from './rangtavle.js';
 import { roomsOpen } from './rom.js';
 import { FRIENDS, LobbySigns } from './lobbyskilt.js';
@@ -45,7 +45,6 @@ import { Mirror } from './speil.js';
 import * as worn from './slitt.js';
 import { BAD, DIM, LAMP, ON, WARN, blank, piece, write } from './teknikk.js';
 import { roll } from './smaatt.js';
-import { Shutters } from './stengt.js';
 
 
 export const TOP = 0.46;       // høyden på bordet. Øynene er 75 cm over gulvet
@@ -195,12 +194,11 @@ export class Lobby {
     this.frame();
     this.makeTable();
     this.makePipes(kit);
-    // Lyslister under taket i stua. Den første gangen er lobbyen mørk.
-    if (!firstVisit()) this.group.add(ledges([[WIDE[0], DEEP / 2, DEEP - 0.3, Math.PI / 2], [(WIDE[0] + WIDE[1]) / 2, 0, WIDE[1] - WIDE[0] - 0.3, 0], [(WIDE[0] + WIDE[1]) / 2, DEEP, WIDE[1] - WIDE[0] - 0.3, Math.PI], [WIDE[1], 13, 9.7, -Math.PI / 2]], 3.2, 0.1, ICE));
+    // Lyslister under taket i stua.
+    this.group.add(ledges([[WIDE[0], DEEP / 2, DEEP - 0.3, Math.PI / 2], [(WIDE[0] + WIDE[1]) / 2, 0, WIDE[1] - WIDE[0] - 0.3, 0], [(WIDE[0] + WIDE[1]) / 2, DEEP, WIDE[1] - WIDE[0] - 0.3, Math.PI], [WIDE[1], 13, 9.7, -Math.PI / 2]], 3.2, 0.1, ICE));
     this.group.add(...kit.meshes());
     this.makeDoor();
     this.makeFarWall();
-    const closed = firstVisit();
     this.port = new WardrobeDoor(this, this.wall(this.group, WARDROBE.back.x, WARDROBE.z[1], 0), (now) => this.openWardrobe(now));
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
@@ -210,10 +208,10 @@ export class Lobby {
     if (wasHome()) this.followers = new Followers(this);
     if (folkComes()) this.folk = new LobbyFolk(this);
     this.sofa = new SofaCorner(this);
-    if (!closed) this.arcade = new ArcadeMachine(this);
-    if (!closed) this.shop = new Shop(this.game, this.wall(this.group, SHOP.x, SHOP.z, SHOP.turn));
+    this.arcade = new ArcadeMachine(this);
+    this.shop = new Shop(this.game, this.wall(this.group, SHOP.x, SHOP.z, SHOP.turn));
     const station = (along) => { const { x, z, turn } = beside(SCORES, along); return this.wall(this.group, x, z, turn); };
-    if (!closed) this.yours = new YourBoard(this.game, station(SCORES.you));
+    this.yours = new YourBoard(this.game, station(SCORES.you));
     this.rank = new RankBoard(this.game, station(SCORES.board));
     // Vennetavla henger ved siden av speilet, så du ser den der du våkner.
     if (roomsOpen()) this.rooms = new RoomBoard(this.game, this.wall(this.group, FRIENDS.x, FRIENDS.z, 0));
@@ -222,18 +220,10 @@ export class Lobby {
     if (guestsWelcome()) this.guests = new GuestSign(this.quest, this.wall(this.group, HALL.x[0], 1, Math.PI / 2));
     this.hatch = new DeckDoor(this); // soldekket
     this.best = new TopBoard(this.wall(this.group, HALL.x[1] - 1.3, HALL.z[1], Math.PI));
-    if (closed) {
-      const shut = new Shutters();
-      shut.add(this.wall(this.group, SHOP.x, SHOP.z, SHOP.turn), { wide: WIDTH });
-      shut.add(this.wall(this.group, -2, 0, 0), { wide: 1.5 });
-      this.toys.close();
-      shut.lid(this.group);
-    } else {
-      const [shelf, corner] = [this.wall(this.group, -2, 0, 0), this.wall(this.group, KENNEL.x, KENNEL.z, KENNEL.turn)];
-      this.book = new Book(this.game, shelf);
-      this.max = new MaxCorner(this, corner);
-      this.far = [shelf, corner, this.max.group];
-    }
+    const [shelf, corner] = [this.wall(this.group, -2, 0, 0), this.wall(this.group, KENNEL.x, KENNEL.z, KENNEL.turn)];
+    this.book = new Book(this.game, shelf);
+    this.max = new MaxCorner(this, corner);
+    this.far = [shelf, corner, this.max.group];
     if (wasHome()) {
       const spot = this.wall(this.group, KENNEL.x, KENNEL.z, KENNEL.turn);
       spot.position.y = 1.72;
@@ -357,7 +347,7 @@ export class Lobby {
   // Garderoben lages ikke før den er åpen. now er når den var det fra før.
   openWardrobe(now) {
     this.wardrobe = new Wardrobe(this.game, this.wall(this.group, WARDROBE.back.x, WARDROBE.back.z, WARDROBE.back.turn));
-    this.hats = firstVisit() ? null : new HatWall(this.game, this.wardrobe.hatPlace);
+    this.hats = new HatWall(this.game, this.wardrobe.hatPlace);
     if (now) return;
     this.signs.dispose();
     this.signs.mesh.removeFromParent();

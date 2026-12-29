@@ -22,7 +22,6 @@ import { guide } from './veiviser.js';
 import { isMade, madeRooms } from './gulerom.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 import { sealed } from './laaser.js';
-import { isNew } from './lagret.js';
 import { clamp } from './smaatt.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -34,7 +33,6 @@ const FINE = [0, 0.33, 0.67, 1, 1.33, 1.67, 2]; // i stupene, så de blir runde
 const UP = [0, 0.12, 0.6, 1.2, 1.9, HEIGHT];
 const CROWN = [3.2, 3.9]; // uten tak går veggene videre opp og forsvinner i mørket
 const SLICE = 7;        // så mange millisekunder bygges det før bildet får slippe til
-const [ASLEEP, SHUT] = [0.16, 0.8]; // hvor sterkt de andre portalene i lobbyen lyser første gang, og hvor tomme de er
 const OFF = 4;          // gruppe for ødelagte lamper
 
 const here = (path) => new URL(path, import.meta.url).href;
@@ -578,10 +576,8 @@ export async function buildWorld(bane, renderer, behind = false) {
     const z = (t.y + 0.5) * CELL;
     const low = bane.groundAt(x, z) - bane.deepAt(x, z);
     if (t.type === 'portal' && !t.gate) { // de i hallen tegnes av portalhall.js
-      // Første gang du er i lobbyen, skal ikke modusene rope høyere enn nøkkelbitene. Når du har vært videre, lyser porten deres for fullt.
-      const asleep = Boolean(t.to) && !t.locked && bane.floorAt(t.x, t.y) === LOBBY && isNew();
-      const rgb = LAMP_COLOURS[t.colour].rgb.map((v) => v * (asleep ? ASLEEP : 1));
-      const item = { place: [x, low + middleOf(bane), z, doors.seed(t.to, Math.random())], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : asleep ? SHUT : 0] };
+      const { rgb } = LAMP_COLOURS[t.colour];
+      const item = { place: [x, low + middleOf(bane), z, doors.seed(t.to, Math.random())], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : 0] };
       if (t.locked || sealed(t)) {
         const mesh = look.billboards([item], doors);
         locked.set(t, { mesh, shut: 1, opening: false });

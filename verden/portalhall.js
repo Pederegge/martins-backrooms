@@ -10,7 +10,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, LOBBY, SIZE } from './bane.js';
 import { onChange } from './figurer.js';
 import * as look from './flater.js';
-import { firstVisit, hintOf, isGift, isOpen, unreleased } from './laaser.js';
+import { hintOf, isGift, isOpen, unreleased } from './laaser.js';
 import { MODES } from './moduser.js';
 import { bar } from './lysramme.js';
 import { playing } from './navn.js';
@@ -36,7 +36,6 @@ const BOARD = { wide: 1.36, high: 1.5, y: 1.1, out: 0.075, along: 1.86 }; // alo
 const [SHEET, ACROSS, TILE] = [2048, 3, 682];   // bildet med alle skiltene, og plassen hver modus har
 const DOTS = [682, 126, 500, 552];              // skiltet og tavla i punkter
 const WHITE = [600, 400];                       // en hvit flekk der det ikke står noe
-const ASLEEP = [0.16, 0.8];             // første gang: hvor sterkt de lyser, og hvor tomme de er
 const OPENS = 2.2;                      // sekunder en portal bruker på å våkne
 const ROUNDED = 1.06;                   // tavla rundt hjørnet: hvor langt ut fra veggen med portalen midten er
 const TONES = { bossjakt: [1, 0.08, 0.42] }; // fargen til dem som ikke er først i sin portal
@@ -77,7 +76,7 @@ const choicesNow = () => `${pick('kokos', 'play')} ${pick('monsteret', 'play')}`
 
 export class Gates {
   constructor(quest, bane) {
-    Object.assign(this, { quest, game: quest.game, wait: 0, todo: [], level: firstVisit() ? 0.2 : 1, group: new THREE.Group() });
+    Object.assign(this, { quest, game: quest.game, wait: 0, todo: [], group: new THREE.Group() });
     this.gates = GATES.map((g) => {
       const thing = bane.things.find((t) => t.gate && t.to === g.to);
       const [bx, bz] = [[0, 1], [-1, 0], [0, -1], [1, 0]][g.turn]; // inn i veggen
@@ -209,13 +208,11 @@ export class Gates {
   // Fargen på virvlene og skinnet foran dem.
   colour() {
     const [tint, floor] = [this.swirl.geometry.attributes.tint, this.floor.geometry.attributes.tint];
-    const first = firstVisit();
     this.gates.forEach((g, i) => {
-      const shut = Math.max(first ? Math.max(g.shut, ASLEEP[1]) : g.shut, 0.92 * g.dip);
-      const much = first ? ASLEEP[0] : 1;
+      const shut = Math.max(g.shut, 0.92 * g.dip);
       const rgb = g.rgbs[g.shown];
-      for (let k = 0; k < 4; k++) tint.setXYZW(i * 4 + k, ...rgb.map((v) => v * much), shut);
-      floor.setXYZW(i, ...rgb.map((v) => v * much * (1 - shut) * 0.8), 0);
+      for (let k = 0; k < 4; k++) tint.setXYZW(i * 4 + k, ...rgb, shut);
+      floor.setXYZW(i, ...rgb.map((v) => v * (1 - shut) * 0.8), 0);
     });
     tint.needsUpdate = floor.needsUpdate = true;
   }
@@ -239,13 +236,7 @@ export class Gates {
       g.shut = goal ? 1 : 1 - smooth(g.time);
       turned = true;
     }
-    if (this.first !== firstVisit()) { this.first = firstVisit(); turned = true; }
     if (turned) this.colour();
-    // Den første gangen er skiltene dempet til du kommer inn i hallen.
-    const inside = game.head.z < 13 - HALL.x[0] && this.quest.lobby?.where() !== 'ute';
-    const lit = !this.first ? 1 : inside ? 0.75 : 0.2;
-    this.level += (lit - this.level) * Math.min(1, delta * 3);
-    this.signs.material.color.setScalar(this.level);
     if (!game.trip && !game.light) this.approach();
     // Fra stua ser du dem ikke når du ser den andre veien.
     const { head, forward } = game;
@@ -295,8 +286,7 @@ export class Gates {
       const facing = -(forward.x * g.out.x + forward.z * g.out.z);
       if (this.shy === g || out > 1.95 || Math.abs(along) > 0.85 || facing < 0.6) continue;
       this.shy = g; // panelet kommer ikke igjen før du har gått litt bort
-      if (firstVisit()) game.say(game.inVR ? 'Find Kiki first!' : 'Find Kiki first!\nFollow START STORY.', 3);
-      else if (!g.games.some(isOpen)) { game.flat?.('klikk', 0.5); game.say(unreleased(g.key) ? `${g.name ?? g.mode.name}\n${hintOf(g.key)}!` : `${g.name ?? g.mode.name} is locked.\n${hintOf(g.key)}.`, 5); } else { this.choose(g, this.wanted(g)); panel.show(g); }
+      if (!g.games.some(isOpen)) { game.flat?.('klikk', 0.5); game.say(unreleased(g.key) ? `${g.name ?? g.mode.name}\n${hintOf(g.key)}!` : `${g.name ?? g.mode.name} is locked.\n${hintOf(g.key)}.`, 5); } else { this.choose(g, this.wanted(g)); panel.show(g); }
     }
     if (!here) this.shy = null;
   }
