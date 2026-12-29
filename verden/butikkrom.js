@@ -12,6 +12,7 @@ import { crest } from './hattemaal.js';
 import { HATS, chooseHat, chosenHat, hatMesh, hatOff, open, putHat } from './hatter.js';
 import { putWhole, strip, whole } from './helstil.js';
 import { drawHidden } from './klargjoring.js';
+import { waitsFor } from './laaser.js';
 import { canvasTexture } from './kosmos.js';
 import { LeafRoom } from './loevrom.js';
 import { ICE, METAL, SUN, beams, limelight, lights, pane, tinted } from './lysramme.js';
@@ -63,7 +64,7 @@ function thingsIn(row) {
 }
 const parts = (pack) => partsIn(pack).filter((g) => g.slot !== 'build');
 const has = (t) => t.free || (t.wall ? open(t.wall) : owns(t.id));
-const howTo = ({ good, wall }) => (wall ? `Find ${wall.needs} nuggets` : good.cups ? `Win a trophy in ${good.win}` : good.chest ? `Treasure in ${WORLDS[good.chest]}` : good.level ? `Become a ${LEVELS[good.level - 1].name}` : `Find ${good.book} things for the book`);
+const howTo = ({ good, wall }) => (wall ? `Find ${wall.needs} nuggets` : good.cups ? waitsFor(good.win) || `Win a trophy in ${good.win}` : good.chest ? `Treasure in ${WORLDS[good.chest]}` : good.level ? `Become a ${LEVELS[good.level - 1].name}` : `Find ${good.book} things for the book`);
 
 let shots = null;
 function pictures() {

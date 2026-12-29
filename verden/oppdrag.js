@@ -20,7 +20,7 @@ import { noted } from './funn.js';
 import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } from './lett.js';
 import { begins, livesOf, rules } from './nivaa.js';
 import { hello, lost } from './ett-liv.js';
-import { earn, gift, isOpen, played, sealed } from './laaser.js';
+import { earn, isOpen, played, sealed } from './laaser.js';
 import { cartridge, goldenNut } from './laasting.js';
 import { PLACES, beginStory, isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
@@ -386,7 +386,6 @@ export class Quest {
       map: key, lives, core, stage, fight: this.fight?.kept ?? null, skills: game.skills ? [...game.skills.owned.keys()] : [], waiting: [...(game.bracelet?.waiting ?? [])], time: this.run, keeps: [...this.keeps ?? []],
       sword: sword && { owned: sword.owned, power: sword.power, blaster: Boolean(game.blaster?.owned), shield: game.kite?.level ?? 0 },
     }, this.single);
-    if (!this.single) gift(); // den første banen er klart
   }
 
   // Du begynner et stykke tilbake, og da skal du ha litt tid.

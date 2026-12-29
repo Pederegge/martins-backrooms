@@ -7,7 +7,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { CELL, LOBBY, SIZE } from './bane.js';
 import { onChange } from './figurer.js';
 import * as look from './flater.js';
-import { firstVisit, hintOf, isGift, isOpen } from './laaser.js';
+import { firstVisit, hintOf, isGift, isOpen, unreleased } from './laaser.js';
 import { MODES } from './moduser.js';
 import { bar } from './lysramme.js';
 import { playing } from './navn.js';
@@ -230,7 +230,7 @@ export class Gates {
       if (this.shy === g || out > 1.95 || Math.abs(along) > 0.85 || facing < 0.6) continue;
       this.shy = g; // panelet kommer ikke igjen før du har gått litt bort
       if (firstVisit()) game.say(game.inVR ? 'Find Kiki first!' : 'Find Kiki first!\nFollow START STORY.', 3);
-      else if (!isOpen(g.key)) { game.flat?.('klikk', 0.5); game.say(`${g.mode.name} is locked.\n${hintOf(g.key)}.`, 5); } else panel.show(g);
+      else if (!isOpen(g.key)) { game.flat?.('klikk', 0.5); game.say(unreleased(g.key) ? `${g.mode.name}\n${hintOf(g.key)}!` : `${g.mode.name} is locked.\n${hintOf(g.key)}.`, 5); } else panel.show(g);
     }
     if (!here) this.shy = null;
   }
@@ -325,7 +325,7 @@ export class Gates {
     const { pen } = this;
     style.panel(pen, w / 2 - 95, 44, 190, 190, { round: 40 });
     style.lock(pen, w / 2, 130, 130, style.PALE);
-    style.write(pen, 'LOCKED', w / 2, 290, 60, style.PALE, { align: 'center', weight: 900 });
+    style.write(pen, unreleased(key) ? 'NOT YET' : 'LOCKED', w / 2, 290, 60, style.PALE, { align: 'center', weight: 900 });
     // Hintet får to linjer når det er langt.
     const lines = [''];
     for (const word of hintOf(key).toUpperCase().split(' ')) { if (lines.at(-1).length + word.length > 17 && lines.at(-1)) lines.push(''); lines[lines.length - 1] = `${lines.at(-1)} ${word}`.trim(); }
