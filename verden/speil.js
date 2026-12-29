@@ -211,8 +211,9 @@ export class Mirror {
     if (/ strek$/.test(m.name)) return true;
     const { geometry: g } = m;
     if (!g.boundingSphere) g.computeBoundingSphere();
-    const { radius } = m.boundingSphere ?? g.boundingSphere;
-    at.copy((m.boundingSphere ?? g.boundingSphere).center).applyMatrix4(m.matrixWorld);
+    const ball = (!m.userData.within && m.boundingSphere) || g.boundingSphere; // det som tegnes av sammekall.js, har en kule ingen ser
+    const { radius } = ball;
+    at.copy(ball.center).applyMatrix4(m.matrixWorld);
     const away = at.distanceTo(this.camera.position);
     const close = at.distanceToSquared(head) < 4;
     // Det som står i de andre rommene synes høyst som en smal stripe gjennom åpningen. Veggene og gulvet der er store, og blir med.

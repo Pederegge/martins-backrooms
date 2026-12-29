@@ -85,7 +85,6 @@ export class ShopGate {
     this.buttons.dispose?.();
     this.wood.geometry.dispose();
     this.lamps.geometry.dispose();
-    this.lamps.material.dispose();
     this.board.geometry.dispose();
     this.board.material.map?.dispose();
     this.board.material.dispose();

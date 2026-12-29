@@ -48,7 +48,7 @@ export function block(w, h, d, r = 0.008) {
 // Settes på litMaterial() i monstre/figur.js. p er stedet på tingen, så mønsteret følger med når du tar den opp.
 export function stuffed(shader) {
   Object.assign(shader.uniforms, AROUND_UNIFORMS);
-  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOn;').replace('vSpot = position;', 'vSpot = position; vOn = normal;');
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOn;').replace('vSpot = spot;', 'vSpot = spot; vOn = along;');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
       varying vec3 vOn;

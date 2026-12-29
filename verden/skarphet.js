@@ -4,9 +4,11 @@ import { shared } from './flater.js';
 import { thinner } from '../monstre/pels.js';
 
 const BIG = 1.25;                                        // plassen som settes av, som del av det brillene selv foreslår
-const STEPS = [[0.9, 1], [1, 0.8], [1.1, 0.6], [1.2, 0.4]]; // størrelsen på bildet, og hvor grovt det er ytterst
+const STEPS = [[0.9, 1], [1, 0.8], [1.1, 0.6], [1.2, 0.4]]; // størrelsen på bildet, og hvor grovt det er ytterst. Meta vil ha minst 0,85
 const CALM = 5;                                          // så mange sekunder må alt gå jevnt før neste trinn
 const LATE = 1.45;                                       // et bilde som bruker så mye mer enn vanlig, kom for sent
+
+export const RATE = 72;                                   // målet i bilder i sekundet, på alle briller
 
 export class Sharpness {
   constructor(renderer) {
@@ -44,7 +46,7 @@ export class Sharpness {
     for (const view of pose?.views ?? []) view.requestViewportScale?.(STEPS[this.step][0] / BIG);
     this.rest = Math.max(0, this.rest - gap / 1000); // venter til dybden er tonet bort, før det måles på nytt
     if (busy || !gap || gap > 200 || this.rest) { Object.assign(this, { time: 0, late: 0, count: 0 }); return; }
-    const usual = 1000 / (this.xr.getSession()?.frameRate || 72);
+    const usual = 1000 / (this.xr.getSession()?.frameRate || RATE);
     this.time += gap / 1000;
     this.count++;
     if (gap > usual * LATE) this.late++;
