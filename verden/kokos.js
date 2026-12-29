@@ -268,13 +268,15 @@ function stroke([bent, ...points], half) {
   const line = points.map(([x, y]) => new THREE.Vector2(x, y));
   const path = bent ? new THREE.SplineCurve(line).getPoints(points.length * 2) : line;
   const flat = [];
+  const way = (i, k) => path[Math.min(k, path.length - 1)].clone().sub(path[Math.max(0, i)]).normalize().multiplyScalar(half);
   for (let i = 1; i < path.length; i++) {
     const [p, q] = [path[i - 1], path[i]];
-    const side = q.clone().sub(p).normalize().multiplyScalar(half);
-    const [a, b, c, d] = [[p.x + side.y, p.y - side.x], [q.x + side.y, q.y - side.x], [q.x - side.y, q.y + side.x], [p.x - side.y, p.y + side.x]];
+    const [s, t] = bent ? [way(i - 2, i), way(i - 1, i + 1)] : [way(i - 1, i), way(i - 1, i)]; // i en myk strek deler to biter den samme kanten
+    const [a, b, c, d] = [[p.x + s.y, p.y - s.x], [q.x + t.y, q.y - t.x], [q.x - t.y, q.y + t.x], [p.x - s.y, p.y + s.x]];
     flat.push(a, b, c, a, c, d);
   }
-  for (const p of path) for (let k = 0; k < 7; k++) flat.push([p.x, p.y], ...[k, k + 1].map((n) => [p.x + half * Math.cos((n / 7) * 6.2832), p.y + half * Math.sin((n / 7) * 6.2832)]));
+  const ends = bent ? [path[0], path.at(-1)] : path; // i en myk strek ligger bitene sammen, så bare endene trenger å rundes
+  for (const p of ends) for (let k = 0; k < 7; k++) flat.push([p.x, p.y], ...[k, k + 1].map((n) => [p.x + half * Math.cos((n / 7) * 6.2832), p.y + half * Math.sin((n / 7) * 6.2832)]));
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(flat.flatMap(([x, y]) => [x, y, 0]), 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(flat.flatMap(() => [0, 0, 1]), 3));
@@ -294,17 +296,17 @@ export function face(pile, r, rings, z, seed = 0) {
   rings.forEach(([part, tint], i) => {
     const wide = part * r;
     for (const [grow, colour, out] of i ? [[0.012, [0.22, 0.12, 0.07], -0.003], [0, tint, 0]] : [[0, tint, 0]]) {
-      const g = new THREE.CircleGeometry(wide + grow, 40);
+      const g = new THREE.CircleGeometry(wide + grow, 32);
       const p = g.attributes.position;
-      if (i) for (let k = 1; k < p.count; k++) { const a = ((k - 1) % 40) / 40 * 6.2832; const s = 1 + 0.012 * Math.sin(a * 3 + i * 2 + seed) + 0.009 * Math.sin(a * 7 + i); p.setXY(k, p.getX(k) * s, p.getY(k) * s); }
+      if (i) for (let k = 1; k < p.count; k++) { const a = ((k - 1) % 32) / 32 * 6.2832; const s = 1 + 0.012 * Math.sin(a * 3 + i * 2 + seed) + 0.009 * Math.sin(a * 7 + i); p.setXY(k, p.getX(k) * s, p.getY(k) * s); }
       pile.add(g, put(0, 0, i * 0.006 + out), colour, 0.5);
     }
   });
   for (const x of [-0.5, 0.02, 0.5]) { const h = r * Math.sqrt(1 - x * x) * 0.97; pile.quad([x * r - 0.006, -h, z + 0.0265], [x * r + 0.006, -h, z + 0.0265], [x * r + 0.006, h, z + 0.0265], [x * r - 0.006, h, z + 0.0265], [0.12, 0.07, 0.04]); } // sprekkene mellom plankene
-  pile.add(new THREE.TorusGeometry(r + 0.012, 0.046, 8, 40), put(0, 0, -0.01), [0.95, 0.6, 0.32], 0.8);
+  pile.add(new THREE.TorusGeometry(r + 0.012, 0.046, 6, 32), put(0, 0, -0.01), [0.95, 0.6, 0.32], 0.8);
   for (let k = 0; k < 6; k++) { // tauet rundt rammen
     const a = (k / 6) * 6.2832 + 0.5;
-    for (const s of [-1, 0, 1]) pile.add(new THREE.TorusGeometry(0.056, 0.012, 5, 10).rotateX(Math.PI / 2), new THREE.Matrix4().makeRotationZ(a + s * 0.045).setPosition(Math.cos(a + s * 0.045) * (r + 0.012), Math.sin(a + s * 0.045) * (r + 0.012), z - 0.01), [1.7, 1.35, 0.85]);
+    for (const s of [-0.7, 0.7]) pile.add(new THREE.TorusGeometry(0.056, 0.016, 4, 8).rotateX(Math.PI / 2), new THREE.Matrix4().makeRotationZ(a + s * 0.045).setPosition(Math.cos(a + s * 0.045) * (r + 0.012), Math.sin(a + s * 0.045) * (r + 0.012), z - 0.01), [1.7, 1.35, 0.85]);
   }
   for (let k = 0; k < 6; k++) { // bulkene
     const [a, far, size] = [k * 2.4 + seed * 1.7, r * (0.55 + 0.33 * roll(k + seed * 3)), 0.018 + 0.024 * roll(k * 3 + seed)];

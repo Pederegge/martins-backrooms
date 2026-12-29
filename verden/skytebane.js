@@ -67,7 +67,7 @@ function disc(foot, moving, worth) {
   // Stolpen er en grov grein, med en skråstiver og tau der de møtes.
   pile.tube([0.02, -foot, -0.11], [0, 0.3, -0.1], 0.062, [0.8, 0.56, 0.36], 9, 0.046);
   for (const s of [-1, 1]) pile.rod([0, -R - 0.32, -0.1], [s * 0.26, -R * 0.72, -0.09], 0.026, [0.9, 0.64, 0.4], 6);
-  for (let k = 0; k < 4; k++) pile.add(new THREE.TorusGeometry(0.064, 0.013, 5, 12).rotateX(Math.PI / 2 + 0.12), new THREE.Matrix4().makeTranslation(0.01, -R - 0.36 + k * 0.024, -0.1), [1.7, 1.35, 0.85]);
+  for (let k = 0; k < 3; k++) pile.add(new THREE.TorusGeometry(0.064, 0.016, 4, 9).rotateX(Math.PI / 2 + 0.12), new THREE.Matrix4().makeTranslation(0.01, -R - 0.36 + k * 0.032, -0.1), [1.7, 1.35, 0.85]);
   return pile.geometry();
 }
 

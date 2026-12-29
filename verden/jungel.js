@@ -806,7 +806,7 @@ export class Jungle {
     const { log: lies } = this.bane;
     if (!lies) return;
     const near = Boolean(this.bane.range); // der man står rett bak den og kaster, har den greinstubber og puter av mose
-    let g = new THREE.CylinderGeometry(0.32, 0.36, 11, near ? 28 : 20, near ? 40 : 14).rotateZ(Math.PI / 2);
+    let g = new THREE.CylinderGeometry(0.32, 0.36, 11, near ? 22 : 20, near ? 26 : 14).rotateZ(Math.PI / 2);
     const at = g.attributes.position;
     for (let i = 0; i < at.count; i++) { // litt bulkete, og ikke helt rund
       const a = Math.atan2(at.getY(i), at.getZ(i));
@@ -820,7 +820,7 @@ export class Jungle {
       const parts = [mossy(g, 0)];
       for (const [x, turn, long] of [[-3.1, 0.5, 0.34], [-0.9, -0.7, 0.24], [1.7, 0.75, 0.3], [3.9, -0.4, 0.36]]) parts.push(mossy(new THREE.CylinderGeometry(0.055, 0.1, long, 10, 3).translate(0, 0.27 + long / 2, 0).rotateZ(-0.35 * Math.sign(turn)).rotateX(turn).translate(x, 0, 0), 0));
       for (let i = 0; i < 22; i++) {
-        const cushion = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+        const cushion = new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2);
         const p = cushion.attributes.position;
         for (let k = 0; k < p.count; k++) { const s = 1 + 0.16 * Math.sin(p.getX(k) * 5 + i) * Math.cos(p.getZ(k) * 6 + i * 2); p.setXYZ(k, p.getX(k) * s, p.getY(k) * s, p.getZ(k) * s); }
         cushion.scale(0.14 + 0.24 * roll(i + 0.3), 0.045 + 0.05 * roll(i + 0.7), 0.1 + 0.1 * roll(i + 1.1)).translate(0, 0.3, 0).rotateX((roll(i + 2.2) - 0.4) * 1.5).translate(-5 + 10 * ((i * 0.618) % 1), 0, 0);
