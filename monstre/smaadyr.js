@@ -1,0 +1,277 @@
+// Dyrene man kan ha med seg: rød panda, jaguarunge, tapirkalv, flygeøgle, trefrosk og blekksprutunge. Formene er laget med verktoy/lag_dyr.py.
+// De har ingen bevegelser i seg, alt regnes ut her, på samme måte som for Max i hund.js. Hvert slag går på sin måte: noen lunter, frosken hopper, øgla flyr når det går fort, og blekkspruten svever på armene.
+//
+// Alle mål er i meter i figurens eget rom, før den er gjort større eller mindre med size. Hva dyret finner på, står i verden/dyrevenn.js.
+import * as THREE from 'three';
+import { wrap } from '../verden/smaatt.js';
+import { coarse } from '../verden/grovt.js';
+import { GroundShadow } from './bakkeskygge.js';
+import { Figure, loadFigure } from './figur.js';
+import { Rigged } from './hund.js';
+
+const V = (...a) => new THREE.Vector3(...a);
+const { clamp, lerp, smoothstep: smooth } = THREE.MathUtils;
+const SHUT = 0.17;           // sekunder et blunk tar
+const LINED = 5;             // lenger unna enn dette tegnes ikke streken, i meter
+
+// lid er fargen på øyelokkene, fur hvor mye pels som synes på nært hold, wide hvor bred skyggen er, og crown toppen av hodet: opp og fram.
+// whole er sekunder for et helt skritt, sit hvor mye det synker og heller når det sitter, og look hvor langt det kan snu hodet.
+export const SPECIES = {
+  panda: { lid: [0.30, 0.08, 0.025], fur: 0.9, wide: 0.2, crown: [0.424, 0.185], gait: 'walk', whole: 0.46, sit: [0.050, -0.50], look: 1 },
+  jaguar: { lid: [0.55, 0.24, 0.05], fur: 0.6, wide: 0.2, crown: [0.450, 0.185], gait: 'walk', whole: 0.42, sit: [0.058, -0.52], look: 1.1 },
+  tapir: { lid: [0.13, 0.055, 0.028], fur: 0.5, wide: 0.21, crown: [0.452, 0.170], gait: 'walk', whole: 0.44, sit: [0.055, -0.46], look: 0.9 },
+  oegle: { lid: [0.02, 0.24, 0.24], fur: 0, wide: 0.2, crown: [0.345, 0.190], gait: 'glide', whole: 0.36, sit: [0.040, -0.22], look: 1 },
+  frosk: { lid: [0.16, 0.42, 0.02], fur: 0, wide: 0.22, crown: [0.268, 0.090], gait: 'hop', whole: 0.52, sit: [0, 0], look: 0.45 },
+  blekk: { lid: [0.36, 0.045, 0.20], fur: 0, wide: 0.25, crown: [0.392, -0.040], gait: 'float', whole: 0.9, sit: [0.018, 0], look: 1.4 },
+};
+export const loadPet = (kind) => loadFigure(`figurer/dyr-${kind}.glb`);
+
+const LEGS = [ // step er når i skrittet foten løftes
+  { names: ['OverarmL', 'UnderarmL', 'PoteL'], tip: 'TåFL', front: true, side: 1, step: 0 },
+  { names: ['OverarmR', 'UnderarmR', 'PoteR'], tip: 'TåFR', front: true, side: -1, step: 0.5 },
+  { names: ['LårL', 'LeggL', 'BakfotL'], tip: 'TåBL', front: false, side: 1, step: 0.55 },
+  { names: ['LårR', 'LeggR', 'BakfotR'], tip: 'TåBR', front: false, side: -1, step: 0.05 },
+];
+const ARMS = [0.42, 1.10, 1.85, 2.62]; // vinkelen til armene på blekkspruten ut fra nesa, se lag_dyr.py
+const TAIL = ['Hale1', 'Hale2', 'Hale3', 'Hale4'];
+const FAST = [2.1, 3.0];     // fra denne farten letter øgla, i meter i sekundet
+
+const [foot, axis, move] = [V(), V(), V()];
+const [q, back] = [new THREE.Quaternion(), new THREE.Quaternion()];
+
+export class SmallPet extends Rigged {
+  constructor(file, kind, light, group, { x = 0, z = 0, heading = 0, ground = 0, size = 1 } = {}) {
+    super();
+    const own = SPECIES[kind];
+    this.figure = new Figure(file, light, { own: true });
+    const { figure } = this;
+    const { uniforms } = figure;
+    uniforms.uFlesh.value.set(0, 0, 0);
+    uniforms.uRim.value = 0.9;
+    uniforms.uFur.value = own.fur;
+    uniforms.uLid.value = V(...own.lid);
+    this.lines = figure.meshes.filter((m) => m.name.endsWith('strek'));
+    for (const m of this.lines) m.geometry = coarse(m.geometry); // streken trenger ikke alle flatene
+    this.root = figure.root;
+    group.add(this.root);
+    this.shadow = new GroundShadow(group);
+    this.wings = Boolean(figure.bones.VingeL);
+    this.trunk = Boolean(figure.bones.Snute1);
+    Object.assign(this, { kind, own, x, z, heading, ground, size, high: 0, air: 0, speed: 0, phase: Math.random(), time: Math.random() * 20, spin: 0, yaw: 0, pitch: 0, roll: 0, wag: 0, ears: 0, wing: 0, down: 0, tip: 0, eats: 0, blink: 1 + Math.random() * 3, hop: 9, shake: 9, joy: 0.4 });
+    this.learn(own.gait === 'float' ? [] : LEGS, (l) => this.rest[l.tip].p.clone());
+    this.hips = own.gait === 'float' ? 0.12 : this.legs[0].a.p.y;
+    this.last = { x, z, heading };
+    this.update(0, V(x, 1, z + 2));
+  }
+
+  // Der hodet er nå, og toppen av det.
+  get crown() { const [up, ahead] = this.own.crown; return this.spot(0, up * this.size + this.air, ahead * this.size); }
+  get head() { return this.figure.bones.Hode.getWorldPosition(V()); }
+
+  jump() { this.hop = 0; }
+  shiver() { this.shake = 0; }
+
+  // how: pose er 'stand', 'sit', 'lie' eller 'eat'. look er stedet det ser på. happy er hvor glad det er fra 0 til 1.
+  // closed er om øynene er lukket, og tilt om det legger hodet på skakke.
+  update(delta, eye, { pose = 'stand', look = null, happy = 0.4, closed = false, tilt = 0 } = {}) {
+    const { figure, own, last, size, hips } = this;
+    const { uniforms } = figure;
+    const soft = (k) => (delta ? 1 - Math.exp(-k * delta) : 1);
+    this.time += delta;
+    const t = this.time;
+    if (delta > 0) {
+      const [dx, dz] = [this.x - last.x, this.z - last.z];
+      const moved = Math.hypot(dx, dz) < 0.8 ? (dx * Math.sin(this.heading) + dz * Math.cos(this.heading)) / delta : 0;
+      this.speed += (clamp(moved, -2, 6) - this.speed) * soft(12);
+      this.spin += (clamp(wrap(this.heading - last.heading) / delta, -7, 7) - this.spin) * soft(9);
+      Object.assign(last, { x: this.x, z: this.z, heading: this.heading });
+      this.joy += (happy - this.joy) * soft(4);
+    }
+    const quick = Math.max(Math.abs(this.speed), Math.abs(this.spin) * 0.12) / size;
+    const go = smooth(quick, 0.05, 0.4);
+    const run = smooth(quick, 1.2, 3);
+    const flies = own.gait === 'glide' ? smooth(quick, ...FAST) : 0;
+    const whole = own.whole * lerp(1.15, 0.72, run);
+    const before = this.phase;
+    this.phase = (this.phase + (go > 0.01 ? delta / whole : 0)) % 1;
+    const beat = 2 * Math.PI * this.phase;
+    this.hop += delta;
+    this.shake += delta;
+    const wring = this.shake < 0.8 ? Math.sin(Math.PI * this.shake / 0.8) * Math.sin(this.shake * 44) : 0;
+
+    // Hvor lavt og skrått kroppen er.
+    const [sink, lean] = pose === 'sit' ? own.sit : pose === 'lie' ? [hips * 0.5, 0] : pose === 'eat' ? [hips * 0.10, own.gait === 'walk' ? 0.20 : 0.08] : [0, 0];
+    this.down += (sink - this.down) * soft(8);
+    this.tip += (lean - this.tip) * soft(8);
+    this.eats += ((pose === 'eat' ? 1 : 0) - this.eats) * soft(7);
+    // Et hopp av glede: ned, opp og ned igjen.
+    const j = clamp(this.hop / 0.42, 0, 1);
+    const leap = this.hop < 0.42 ? 4 * j * (1 - j) : 0;
+    const squash = this.hop < 0.62 ? Math.sin(Math.PI * clamp((this.hop - 0.40) / 0.2, 0, 1)) : 0;
+
+    // Frosken står i ro og hopper så videre. Kroppen er der den er, men tegnes litt bak og så litt foran, så føttene ikke sklir.
+    let [lag, arc, crouch, reach] = [0, 0, 0, 0];
+    if (own.gait === 'hop') {
+      const f = this.phase;
+      const u = clamp((f - 0.34) / 0.52, 0, 1);
+      lag = go * clamp(this.speed, -2, 4) * whole * (smooth(u, 0, 1) * 0.35 + u * 0.65 - f);
+      arc = go * 4 * u * (1 - u);
+      crouch = go * (Math.sin(Math.PI * clamp(f / 0.34, 0, 1)) * 0.5 + Math.sin(Math.PI * clamp((f - 0.84) / 0.16, 0, 1)) * 0.4);
+      reach = go * Math.sin(Math.PI * clamp(u * 1.5, 0, 1));
+      this.lands = go > 0.5 && before < 0.86 && this.phase >= 0.86;
+    } else this.lands = go > 0.5 && Math.floor(before * 2) !== Math.floor(this.phase * 2);
+    const hover = own.gait === 'float' ? 0.030 + 0.014 * Math.sin(t * 1.9) + go * (0.05 + 0.10 * run) : 0;
+    this.high = (hover * (pose === 'stand' || go > 0.2 ? 1 : 0.35) + flies * (0.34 + 0.05 * Math.sin(t * 5)) + arc * lerp(0.13, 0.26, run) + leap * 0.16) * size;
+    const ahead = lag;
+    const sin = Math.sin(this.heading);
+    const cos = Math.cos(this.heading);
+    this.root.position.set(this.x + ahead * sin, this.ground + this.high, this.z + ahead * cos);
+    this.root.rotation.set(0, this.heading, 0);
+    this.root.scale.setScalar(size);
+    figure.sway?.rest();
+
+    // Kroppen gynger, puster og heller inn i svingen.
+    const walks = own.gait === 'walk' || own.gait === 'glide' ? go * (1 - flies) : 0;
+    const breath = Math.sin(t * 2.2) * (1 - go);
+    const bob = walks * hips * 0.055 * Math.sin(2 * beat + 0.4) + 0.0022 * breath - 0.028 * squash - 0.03 * crouch;
+    const sway = own.gait === 'glide' ? 0.16 * walks * Math.sin(beat) : 0.05 * walks * Math.sin(beat);
+    const bank = -clamp(this.spin * this.speed * 0.05, -0.32, 0.32) * (0.4 + flies);
+    const nose = -0.42 * reach + 0.30 * arc * smooth(this.phase, 0.6, 0.86) * go + 0.05 * run * walks - 0.10 * flies - 0.16 * leap;
+    const bounce = own.gait === 'float' ? 0.12 * run + 0.05 * Math.sin(t * 1.3) : 0;
+    this.bend('Rot', 0);
+    this.bend('Kropp', this.tip + nose + bounce, sway, bank + 0.14 * wring + 0.05 * walks * Math.sin(beat), move.set(0, bob - this.down, 0));
+    this.bend('Bakkropp', -0.5 * nose - 0.02 * breath + (own.gait === 'walk' ? 0.05 * walks * Math.sin(2 * beat) : 0), -1.4 * sway - clamp(this.spin * 0.04, -0.25, 0.25), -0.12 * wring);
+    this.bend('Bryst', 0.02 * breath, 0.8 * sway + clamp(this.spin * 0.04, -0.25, 0.25), -0.20 * wring);
+
+    // Hodet søker det dyret ser på. Når det spiser, er snuten nede og går opp og ned.
+    let [turn, nod] = [clamp(this.spin * 0.12, -0.4, 0.4), 0];
+    if (look) {
+      const [dx, dz] = [look.x - this.x, look.z - this.z];
+      const off = wrap(Math.atan2(dx, dz) - this.heading);
+      turn = clamp(off, -own.look, own.look) * (Math.abs(off) > 2.5 ? 0.3 : 1);
+      nod = -clamp(Math.atan2(look.y - (this.ground + this.high + own.crown[0] * 0.8 * size), Math.max(0.2, Math.hypot(dx, dz) - 0.2 * size)), -0.5, 0.62);
+    }
+    this.yaw += (turn - this.yaw) * soft(6.5);
+    this.pitch += (nod * (1 - this.eats) - this.pitch) * soft(6.5);
+    this.roll += (tilt - this.roll) * soft(5);
+    const stiff = own.gait === 'hop' ? 0.6 : 1;
+    const bites = this.eats * (0.46 + 0.10 * Math.max(0, Math.sin(t * 15)));
+    this.bend('Hode', stiff * (this.pitch + bites) - 0.72 * this.tip - 0.55 * nose - 0.03 * walks * Math.sin(2 * beat + 1) + 0.016 * Math.sin(t * 1.3), this.yaw - 0.9 * sway, stiff * this.roll + 0.35 * wring - 0.6 * bank);
+
+    // Ører, snabel og vinger.
+    if (this.rest.ØreL) {
+      const ear = clamp(0.5 * run - 0.3 * smooth(this.joy, 0.5, 1) + (closed ? 0.5 : 0) + (figure.sway?.ears.at ?? 0), -0.6, 0.8);
+      this.ears += (ear - this.ears) * soft(9);
+      const flick = Math.max(0, Math.sin(t * 0.9) - 0.985) * 30;
+      for (const [name, s] of [['ØreL', 1], ['ØreR', -1]]) this.bend(name, -0.30 * this.ears, -s * 0.35 * this.ears, -s * (0.35 * this.ears + 0.5 * wring + (s > 0 ? flick : 0)));
+    }
+    if (this.trunk) {
+      const sniff = 0.12 * Math.sin(t * 2.1) + (0.10 + 0.22 * this.eats) * Math.sin(t * 9) * smooth(Math.sin(t * 0.7) + this.eats, 0.2, 0.7);
+      this.bend('Snute1', -0.30 * this.joy + 0.10 + sniff - 0.4 * leap, 0.14 * Math.sin(t * 1.1));
+      this.bend('Snute2', -0.55 * this.joy + 0.15 + 1.2 * sniff + 0.35 * this.eats, 0.18 * Math.sin(t * 1.1 - 0.6));
+    }
+    if (this.wings) {
+      // I ro ligger de tett inntil. De spres når den er glad, og slår når den flyr.
+      const open = Math.max(flies, leap > 0 ? 1 : 0, 0.55 * smooth(this.joy, 0.6, 1));
+      this.wing += (open - this.wing) * soft(8);
+      const flap = flies * 0.55 * Math.sin(t * 13) + 0.45 * leap * Math.sin(t * 30) + 0.05 * Math.sin(t * 1.7) * this.wing;
+      const fold = 1 - this.wing;
+      for (const [name, s] of [['VingeL', 1], ['VingeR', -1]]) this.bend(name, -0.75 * fold, -s * 0.85 * fold, s * (0.55 * fold - 0.45 * flies + flap));
+    }
+    if (this.rest.Hale1) {
+      const much = this.joy * (1 - 0.6 * run);
+      this.wag += delta * (3 + 7 * this.joy);
+      const flat = pose === 'sit' ? -this.tip * 0.75 : 0;
+      TAIL.forEach((name, i) => this.bend(name, (i ? 0.05 * Math.sin(t * 1.1 - i) : flat + 0.12 * run - 0.5 * nose) + (i ? -0.10 : 0.12) * run, (0.10 + 0.22 * much) * Math.sin(this.wag - 0.8 * i) - 0.8 * sway * (i ? 0.6 : 1), 0));
+    }
+
+    if (own.gait === 'float') this.waves(go, run, leap, pose);
+    else this.walks({ go, run, flies, whole, arc, reach, leap, pose });
+
+    // Ansiktet.
+    this.blink -= delta;
+    if (this.blink < -SHUT) this.blink = Math.random() < 0.15 ? 0.12 : 1.5 + Math.random() * 4;
+    this.shut = (this.shut ?? 0) + ((closed ? 1 : 0) - (this.shut ?? 0)) * soft(10);
+    uniforms.uBlink.value = Math.max(this.shut, this.blink < 0 ? Math.sin(Math.PI * -this.blink / SHUT) : 0.5 * smooth(Math.abs(wring), 0, 0.3));
+    uniforms.uMood.value.set(0.55 * smooth(this.joy, 0.5, 1), 0, 0, 0);
+    uniforms.uGaze.value.set(clamp((turn - this.yaw) * 0.3, -0.2, 0.2), 0);
+    figure.update(delta, eye);
+    const far = Math.hypot(this.x - eye.x, this.z - eye.z);
+    for (const m of this.lines) m.visible = far < LINED;
+    const lift = Math.min(1, this.high / (0.6 * size));
+    if (this.root.visible) this.shadow.lay(this.x + ahead * sin, this.ground + 0.006, this.z + ahead * cos, own.wide * size * (1 - 0.35 * lift), figure); else this.shadow.mesh.visible = false;
+    this.root.updateWorldMatrix(true, true);
+  }
+
+  // Beina. I hvert skritt står foten stille på bakken mens kroppen går over den.
+  walks({ go, run, flies, whole, arc, reach, leap, pose }) {
+    const { hips, own, size } = this;
+    const pace = clamp(this.speed / size, -1.2, 4.5);
+    const down = lerp(0.62, 0.42, run);
+    const hop = own.gait === 'hop';
+    const most = 0.52 * hips; // lenger enn dette rekker ikke beina
+    for (const leg of this.legs) {
+      let [along, lift, curl, out] = [0, 0, 0, 0];
+      if (hop) {
+        // Bakbeina skyver fra og henger etter, og forbeina strekkes fram og tar imot.
+        along = leg.front ? 0.05 * arc + 0.03 * reach : -0.13 * reach;
+        lift = leg.front ? 0.035 * arc : 0.02 * arc - 0.05 * reach;
+        curl = leg.front ? -0.3 * arc : 0.9 * reach;
+      } else {
+        const f = (this.phase + leg.step) % 1;
+        const long = clamp(pace * whole * down, -most, most) * 1.7;
+        if (f < down) along = long * (0.5 - f / down);
+        else {
+          const u = (f - down) / (1 - down);
+          along = long * (-0.5 + u * u * (3 - 2 * u));
+          lift = go * Math.sin(Math.PI * u) * hips * lerp(0.17, 0.30, run);
+          curl = go * Math.sin(Math.PI * Math.min(1, u * 1.3)) * (leg.front ? 0.8 : 0.5);
+        }
+        // I lufta trekkes beina inn og bakover.
+        const tuck = Math.max(flies, 0.8 * leap);
+        along = lerp(along, leg.front ? -0.03 : -0.085, flies) + 0.02 * leap * (leg.front ? 1 : -1);
+        lift = lerp(lift, 0.035, tuck);
+        curl = lerp(curl, 0.7, tuck);
+        out = -0.02 * flies;
+      }
+      foot.copy(leg.end);
+      foot.z += along + (pose === 'sit' && !hop ? (leg.front ? 0 : 0.055) : pose === 'lie' && !hop ? (leg.front ? 0.055 : 0.03) : 0) * (1 - go);
+      foot.x += leg.side * (out + (pose === 'sit' && !leg.front && !hop ? 0.014 : 0));
+      foot.y += lift;
+      this.step(leg, curl, foot);
+    }
+  }
+
+  // De åtte armene går i bølger. Når det går fort, slår de sammen og henger etter.
+  waves(go, run, leap, pose) {
+    const t = this.time;
+    const pulse = Math.sin(2 * Math.PI * this.phase);
+    ARMS.forEach((w, i) => {
+      for (const side of [1, -1]) {
+        const a = side * w;
+        const s = side > 0 ? 'L' : 'R';
+        const fore = Math.cos(a);          // 1 er rett fram og -1 rett bak
+        const mine = i * 1.7 + (side > 0 ? 0 : 0.9);
+        const idle = 0.07 * Math.sin(t * 1.5 + mine);
+        const swim = go * 0.26 * Math.sin(2 * Math.PI * this.phase + 0.5 * i);
+        const wave = this.joy > 0.7 && i === 1 ? 0.6 * smooth(this.joy, 0.7, 1) * (0.7 + 0.3 * Math.sin(t * 7)) * (side > 0 || leap > 0 ? 1 : 0) : 0; // den vinker
+        const drop = -(0.16 + 0.30 * run) * go + (pose === 'lie' ? 0.06 : 0) - 0.4 * leap;
+        const lifts = idle + swim + drop + wave;
+        this.turn(`Arm${i}a${s}`, this.raise(a, lifts, 0.5 * run * go * (fore > 0 ? 1 : 0.2)));
+        this.turn(`Arm${i}b${s}`, this.raise(a, 0.9 * idle - 0.35 * go * (0.5 + 0.5 * pulse) + 0.5 * wave));
+        this.turn(`Arm${i}c${s}`, this.raise(a, 0.16 * Math.sin(t * 1.5 + mine - 0.9) - 0.4 * go + 0.4 * wave));
+        this.turn(`Arm${i}d${s}`, this.raise(a, 0.24 * Math.sin(t * 1.5 + mine - 1.7) + 0.3 * wave * Math.sin(t * 7)));
+      }
+    });
+  }
+
+  // Løfter en arm som peker ut i retningen a. trail bøyer den bakover.
+  raise(a, up, trail = 0) {
+    axis.set(Math.cos(a), 0, -Math.sin(a));
+    q.setFromAxisAngle(axis, -up);
+    if (trail) q.premultiply(back.setFromAxisAngle(axis.set(1, 0, 0), trail));
+    return q;
+  }
+
+  dispose() { this.shadow.mesh.removeFromParent(); this.figure.dispose(); }
+}

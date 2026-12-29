@@ -52,31 +52,10 @@ function coat(first) {
 // Øyelokkene er svarte som resten av ham, ikke hudfargede som på apene.
 function darkLids(shader) { deep(shader); shader.fragmentShader = shader.fragmentShader.replaceAll('vec3(0.86, 0.60, 0.46)', LID); }
 
-export class Dog {
-  constructor(file, light, group, { x = 0, z = 0, heading = 0 } = {}) {
-    this.figure = new Figure(file, light, { own: true, whole: () => true });
-    const { figure } = this;
-    const { uniforms } = figure;
-    uniforms.uWet.value = 0.15; // pelsen er blank
-    uniforms.uFlesh.value.set(0, 0, 0);
-    uniforms.uRim.value = 0.9;
-    for (const m of figure.meshes) {
-      if (m.name.endsWith('strek')) continue;
-      const extra = m.name.includes('øyne') ? darkLids : coat(m.userData.sewn ?? toon);
-      m.material.dispose();
-      m.material = litMaterial(m.userData.original, uniforms, extra);
-      if (m.geometry.attributes._strek && extra !== darkLids) m.material.side = THREE.DoubleSide; // se toon i strek.js
-    }
-    this.root = figure.root;
-    group.add(this.root);
-    Object.assign(this, { x, z, heading, ground: 0, high: 0, speed: 0, phase: 0, time: Math.random() * 20, spin: 0, yaw: 0, pitch: 0, roll: 0, jaw: 0, wag: 0, ears: 0, blink: 2, bite: 9, bark: 9, shake: 9, pose: 'sit', at: Object.fromEntries(FIELDS.map((f) => [f, 0])) });
-    this.learn();
-    this.last = { x, z, heading };
-    this.update(0, V(x, 1, z + 2));
-  }
-
-  // Husker hvordan skjelettet står når ingenting er bøyd.
-  learn() {
+// Et skjelett som bøyes med regning, uten bevegelser fra Blender. Dyrene i smaadyr.js bruker det samme.
+export class Rigged {
+  // Husker hvordan skjelettet står når ingenting er bøyd. legs er beina, og endOf svarer med hvor enden av poten er i figurens mål.
+  learn(legs, endOf) {
     this.root.updateMatrixWorld(true);
     const inverse = this.root.matrixWorld.clone().invert();
     this.rest = {};
@@ -88,20 +67,20 @@ export class Dog {
       this.rest[bone.name] = { bone, p, turn, home: bone.position.clone(), now: V(), bent: new THREE.Quaternion() };
     }
     for (const r of Object.values(this.rest)) r.up = this.rest[r.bone.parent.name] ?? null;
-    this.legs = LEGS.map((l) => {
+    this.legs = legs.map((l) => {
       const [a, b, c] = l.names.map((n) => this.rest[n]);
-      // Enden av poten er ikke en egen knokkel, så den regnes ut fra målene i lag_max.py.
-      const end = l.front ? V(0.108 * l.side, 0.022, 0.185) : V(0.104 * l.side, 0.022, -0.240);
+      const end = endOf(l);
       return { ...l, a, b, c, end, long: [a.p.distanceTo(b.p), b.p.distanceTo(c.p)], reach: c.p.clone().sub(end) };
     });
   }
 
   // Bøyer en knokkel. Vinklene er i figurens akser, og kommer oppå det knokkelen over er bøyd.
-  bend(name, x, y = 0, z = 0, move = null) {
+  bend(name, x, y = 0, z = 0, move = null) { this.turn(name, q.setFromEuler(e.set(x, y, z, 'YXZ')), move); }
+
+  turn(name, by, move = null) {
     const r = this.rest[name];
     const { up } = r;
-    q.setFromEuler(e.set(x, y, z, 'YXZ'));
-    if (up) { r.bent.copy(up.bent).multiply(q); r.now.copy(r.p).sub(up.p).applyQuaternion(up.bent).add(up.now); } else { r.bent.copy(q); r.now.copy(r.p); }
+    if (up) { r.bent.copy(up.bent).multiply(by); r.now.copy(r.p).sub(up.p).applyQuaternion(up.bent).add(up.now); } else { r.bent.copy(by); r.now.copy(r.p); }
     if (move) r.now.add(move);
     this.set(r);
     if (move) r.bone.position.copy(r.home).add(v.copy(move).applyQuaternion(back.copy(up?.turn ?? q.identity()).invert()));
@@ -119,8 +98,8 @@ export class Dog {
     this.set(r);
   }
 
-  // Bøyer beinet så poten havner på foot. lift er hvor mye poten vippes når den er i lufta.
-  step(leg, lift) {
+  // Bøyer beinet så poten havner på foot, i figurens mål. lift er hvor mye poten vippes når den er i lufta.
+  step(leg, lift, foot) {
     const { a, b, c, long } = leg;
     a.now.copy(a.p).sub(a.up.p).applyQuaternion(a.up.bent).add(a.up.now);
     to.copy(leg.reach).applyAxisAngle(w.set(1, 0, 0), lift).add(foot);
@@ -145,6 +124,32 @@ export class Dog {
   spot(right, up, ahead, out = V()) {
     const [s, c] = [Math.sin(this.heading), Math.cos(this.heading)];
     return out.set(this.x + right * c + ahead * s, this.ground + this.high + up, this.z - right * s + ahead * c);
+  }
+}
+
+export class Dog extends Rigged {
+  constructor(file, light, group, { x = 0, z = 0, heading = 0 } = {}) {
+    super();
+    this.figure = new Figure(file, light, { own: true, whole: () => true });
+    const { figure } = this;
+    const { uniforms } = figure;
+    uniforms.uWet.value = 0.15; // pelsen er blank
+    uniforms.uFlesh.value.set(0, 0, 0);
+    uniforms.uRim.value = 0.9;
+    for (const m of figure.meshes) {
+      if (m.name.endsWith('strek')) continue;
+      const extra = m.name.includes('øyne') ? darkLids : coat(m.userData.sewn ?? toon);
+      m.material.dispose();
+      m.material = litMaterial(m.userData.original, uniforms, extra);
+      if (m.geometry.attributes._strek && extra !== darkLids) m.material.side = THREE.DoubleSide; // se toon i strek.js
+    }
+    this.root = figure.root;
+    group.add(this.root);
+    Object.assign(this, { x, z, heading, ground: 0, high: 0, speed: 0, phase: 0, time: Math.random() * 20, spin: 0, yaw: 0, pitch: 0, roll: 0, jaw: 0, wag: 0, ears: 0, blink: 2, bite: 9, bark: 9, shake: 9, pose: 'sit', at: Object.fromEntries(FIELDS.map((f) => [f, 0])) });
+    // Enden av poten er ikke en egen knokkel, så den regnes ut fra målene i lag_max.py.
+    this.learn(LEGS, (l) => (l.front ? V(0.108 * l.side, 0.022, 0.185) : V(0.104 * l.side, 0.022, -0.240)));
+    this.last = { x, z, heading };
+    this.update(0, V(x, 1, z + 2));
   }
 
   // Der hodet er nå, og der snuten er.
@@ -247,7 +252,7 @@ export class Dog {
       foot.z += along * (this.high > 0.03 ? 0.6 : 1) + (leg.front ? at.fore + 0.10 * lunge : at.hind) + (leg.front ? 0.02 : -0.02) * run;
       foot.x += leg.front ? 0 : leg.side * at.wide;
       foot.y += lift + (leg.front ? 0.07 * lunge : 0);
-      this.step(leg, curl);
+      this.step(leg, curl, foot);
     }
 
     // Ansiktet.

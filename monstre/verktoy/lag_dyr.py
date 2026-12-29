@@ -1,7 +1,7 @@
 """Bygger dyrene man kan ha med seg. Hvert dyr er en form og en malefunksjon, laget fra bunnen av etter ekte dyr.
 
 Kjør: python lag_dyr.py <mappe> [navn ...]   Lager <mappe>/<navn>.glb
-De står i ro og har ett ledd, så de kan ses og velges i spillet. Skjelett og bevegelser kommer for dem som blir valgt.
+Alle får det samme slaget skjelett, med navnene fra monstre/hund.js. Bevegelsene regnes ut i monstre/smaadyr.js.
 """
 import os
 import sys
@@ -110,7 +110,7 @@ class Eye:
 
     def mesh(self):
         points, faces, spots = [], [], []
-        rings, around = 10, 36
+        rings, around = 6, 24
         for m in (-1, 1):
             first = len(points)
             for i in range(rings + 1):
@@ -174,11 +174,14 @@ def strokes(p, n, much=0.25, long=(70, 26, 34)):
 
 class Panda:
     name, lid = 'panda', (0.30, 0.08, 0.025)
-    low, high, step, triangles = (-0.22, -0.38, -0.01), (0.22, 0.46, 0.56), 0.0042, 12000
+    low, high, step, triangles = (-0.22, -0.38, -0.01), (0.22, 0.46, 0.56), 0.0042, 6000
     FRONT = [(0.055, -0.090, 0.190), (0.062, -0.088, 0.100), (0.062, -0.098, 0.024)]
     BACK = [(0.052, 0.110, 0.185), (0.066, 0.085, 0.105), (0.066, 0.118, 0.050), (0.066, 0.108, 0.024)]
     TAIL = curve([(0, 0.150, 0.215), (0, 0.235, 0.215), (0.020, 0.325, 0.265), (0.030, 0.362, 0.360), (0.010, 0.350, 0.450), (-0.012, 0.325, 0.500)])
     THICK = spread([0.034, 0.050, 0.064, 0.068, 0.054, 0.018])
+    CORE, FAT = [(0, -0.085, 0.200), (0, 0.105, 0.200)], (0.086, 0.088)
+    NECK, EARS = (0, -0.120, 0.255), ((0.085, -0.180, 0.392), (0.112, -0.178, 0.470))
+    LEGS, SHINS = (0.044, 0.036, 0.030), (0.056, 0.042, 0.030, 0.028)
     picture = staticmethod(lambda: iris((0.030, 0.010, 0.006), (0.16, 0.055, 0.018)))
 
     def __init__(self):
@@ -267,11 +270,14 @@ class Panda:
 
 class Jaguar:
     name, lid = 'jaguar', (0.55, 0.24, 0.05)
-    low, high, step, triangles = (-0.18, -0.38, -0.01), (0.18, 0.47, 0.54), 0.0042, 12000
+    low, high, step, triangles = (-0.18, -0.38, -0.01), (0.18, 0.47, 0.54), 0.0042, 6000
     FRONT = [(0.054, -0.095, 0.215), (0.060, -0.090, 0.115), (0.060, -0.102, 0.026)]
     BACK = [(0.050, 0.115, 0.205), (0.066, 0.080, 0.125), (0.066, 0.130, 0.060), (0.066, 0.116, 0.026)]
     TAIL = curve([(0, 0.155, 0.245), (0, 0.235, 0.260), (0, 0.310, 0.310), (0.004, 0.350, 0.395), (0.018, 0.385, 0.460), (0.034, 0.432, 0.455)])
     THICK = spread([0.024, 0.023, 0.022, 0.021, 0.023, 0.020])
+    CORE, FAT = [(0, -0.090, 0.225), (0, 0.110, 0.228)], (0.078, 0.078)
+    NECK, EARS = (0, -0.120, 0.280), ((0.070, -0.172, 0.424), (0.088, -0.172, 0.480))
+    LEGS, SHINS = (0.044, 0.037, 0.034), (0.058, 0.042, 0.030, 0.030)
     picture = staticmethod(lambda: iris((0.05, 0.16, 0.05), (0.42, 0.62, 0.10), 0.46, 0.80))
 
     def __init__(self):
@@ -360,11 +366,14 @@ class Jaguar:
 
 class Tapir:
     name, lid = 'tapir', (0.13, 0.055, 0.028)
-    low, high, step, triangles = (-0.18, -0.46, -0.01), (0.18, 0.28, 0.52), 0.0042, 11500
+    low, high, step, triangles = (-0.18, -0.46, -0.01), (0.18, 0.28, 0.52), 0.0042, 5600
     FRONT = [(0.060, -0.085, 0.200), (0.064, -0.082, 0.110), (0.064, -0.088, 0.026)]
     BACK = [(0.058, 0.120, 0.200), (0.068, 0.110, 0.120), (0.068, 0.130, 0.060), (0.068, 0.122, 0.026)]
     TRUNK = curve([(0, -0.235, 0.345), (0, -0.305, 0.335), (0, -0.362, 0.305), (0, -0.392, 0.262)])
     ROOT = spread([0.066, 0.048, 0.036, 0.026])
+    CORE, FAT = [(0, -0.080, 0.222), (0, 0.020, 0.216), (0, 0.120, 0.226)], (0.092, 0.104, 0.098)
+    NECK, EARS = (0, -0.120, 0.290), ((0.066, -0.140, 0.418), (0.098, -0.140, 0.492))
+    LEGS, SHINS = (0.048, 0.037, 0.032), (0.050, 0.038, 0.032, 0.031)
     picture = staticmethod(lambda: iris((0.020, 0.010, 0.008), (0.11, 0.050, 0.030), 0.60))
 
     def __init__(self):
@@ -440,7 +449,7 @@ class Tapir:
 
 class Oegle:
     name, lid = 'oegle', (0.02, 0.24, 0.24)
-    low, high, step, triangles = (-0.36, -0.37, -0.01), (0.36, 0.48, 0.45), 0.0034, 17000
+    low, high, step, triangles = (-0.36, -0.37, -0.01), (0.36, 0.48, 0.45), 0.0034, 8000
     FRONT = [(0.045, -0.080, 0.140), (0.105, -0.075, 0.110), (0.112, -0.110, 0.022)]
     BACK = [(0.042, 0.090, 0.130), (0.115, 0.060, 0.110), (0.112, 0.110, 0.050), (0.118, 0.092, 0.022)]
     TAIL = curve([(0, 0.110, 0.140), (0, 0.210, 0.115), (0.010, 0.300, 0.110), (0.045, 0.385, 0.150), (0.075, 0.420, 0.225), (0.050, 0.405, 0.285), (0.010, 0.385, 0.270), (0.018, 0.390, 0.230)])
@@ -448,6 +457,9 @@ class Oegle:
     # Ribbene som spenner ut vingen: fra siden av kroppen og ut.
     RIBS = [((0.040, -0.035, 0.190), (0.105, -0.005, 0.315), (0.150, 0.045, 0.425)), ((0.042, -0.015, 0.190), (0.160, 0.010, 0.295), (0.262, 0.065, 0.385)),
             ((0.044, 0.005, 0.186), (0.185, 0.030, 0.245), (0.318, 0.085, 0.290)), ((0.046, 0.025, 0.180), (0.165, 0.050, 0.200), (0.285, 0.105, 0.190))]
+    CORE, FAT = [(0, -0.085, 0.150), (0, 0.010, 0.142), (0, 0.100, 0.142)], (0.060, 0.066, 0.054)
+    NECK, WING = (0, -0.120, 0.190), (0.044, 0.000, 0.188)
+    LEGS, SHINS = (0.030, 0.024, 0.017), (0.036, 0.028, 0.019, 0.016)
     picture = staticmethod(lambda: iris((0.40, 0.10, 0.01), (0.95, 0.52, 0.05), 0.50, 0.72))
 
     def __init__(self):
@@ -565,9 +577,13 @@ class Oegle:
 
 class Frosk:
     name, lid = 'frosk', (0.16, 0.42, 0.02)
-    low, high, step, triangles = (-0.25, -0.27, -0.01), (0.25, 0.24, 0.38), 0.0040, 11500
+    low, high, step, triangles = (-0.25, -0.27, -0.01), (0.25, 0.24, 0.38), 0.0040, 5600
     FRONT = curve([(0.082, -0.085, 0.120), (0.142, -0.080, 0.095), (0.128, -0.140, 0.020)], 5)
     BACK = curve([(0.075, 0.095, 0.085), (0.160, 0.010, 0.128), (0.182, -0.020, 0.115), (0.150, 0.085, 0.040), (0.175, 0.020, 0.018)], 5)
+    CORE, FAT = [(0, 0.020, 0.125), (0, 0.080, 0.125)], (0.090, 0.090)
+    NECK, SOFT = (0, -0.010, 0.140), 0.030
+    LEGS, SHINS = spread([0.034, 0.025, 0.018], 5), spread([0.048, 0.044, 0.034, 0.024, 0.017], 5)
+    BEND, HOCK = (0, 5, 10), (0, 8, 15, 20)                          # hvilke av punktene som er ledd
     picture = staticmethod(lambda: iris((0.50, 0.03, 0.01), (0.98, 0.30, 0.03), 0.46, 0.85))
 
     def __init__(self):
@@ -649,7 +665,9 @@ class Frosk:
 
 class Blekk:
     name, lid = 'blekk', (0.36, 0.045, 0.20)
-    low, high, step, triangles = (-0.29, -0.31, -0.01), (0.29, 0.31, 0.43), 0.0042, 14000
+    low, high, step, triangles = (-0.29, -0.31, -0.01), (0.29, 0.31, 0.43), 0.0042, 7000
+    CORE, FAT = [(0, 0, 0.085), (0, 0, 0.100)], (0.070, 0.070)
+    NECK, SOFT = (0, 0, 0.140), 0.030
     picture = staticmethod(lambda: iris((0.02, 0.18, 0.28), (0.12, 0.72, 0.72), 0.52, 1.18))
 
     def __init__(self):
@@ -728,20 +746,144 @@ class Blekk:
         return c * (0.50 + 0.50 * o)[:, None]
 
 
+# --- Skjelettet ---
+
+TAILS = 4
+
+
+def pieces(pet):
+    """Delene av dyret: navnet på knokkelen, og hvor langt et punkt er fra den. Leddene er (navn, start, slutt, forelder)."""
+    bones = [('Rot', (0, 0, 0), (0, 0, 0.1), None), ('Kropp', (0, 0, pet.CORE[0][2]), (0, -0.05, pet.CORE[0][2]), 'Rot'),
+             ('Bakkropp', (0, 0.02, pet.CORE[-1][2]), (0, 0.10, pet.CORE[-1][2]), 'Kropp'), ('Bryst', (0, 0, pet.CORE[0][2]), (0, -0.08, pet.CORE[0][2]), 'Kropp'),
+             ('Hode', pet.NECK, (0, pet.NECK[1] - 0.05, pet.NECK[2] + 0.08), 'Bryst')]
+    far = []                                                          # (avstanden, [(knokkel, fra, til)]) langs delen
+    flip = lambda v, m: (float(v[0]) * m, float(v[1]), float(v[2]))
+
+    def chain(names, points, ends, up, side, tip=None):
+        for k, name in enumerate(names):
+            a = points[ends[k]]
+            b = points[ends[k + 1]] if k + 1 < len(ends) else (a[0], a[1] - 0.03, 0.005)
+            bones.append((f'{name}.{side}', flip(a, 1 if side == 'L' else -1), flip(b, 1 if side == 'L' else -1), up))
+            up = f'{name}.{side}'
+        if tip:
+            b = points[ends[-1]] if len(ends) > len(names) else (points[-1][0], points[-1][1] - 0.03, 0.005)
+            bones.append((f'{tip}.{side}', flip(b, 1 if side == 'L' else -1), flip((b[0], b[1] - 0.02, b[2]), 1 if side == 'L' else -1), up))
+
+    legs = [] if not hasattr(pet, 'FRONT') else [(('Overarm', 'Underarm', 'Pote'), pet.FRONT, pet.LEGS, getattr(pet, 'BEND', (0, 1, 2)), 'Bryst', 'TåF'), (('Lår', 'Legg', 'Bakfot'), pet.BACK, pet.SHINS, getattr(pet, 'HOCK', (0, 1, 2, 3)), 'Bakkropp', 'TåB')]
+    for i, (points, r, _) in enumerate(getattr(pet, 'arms', [])):
+        legs.append(((f'Arm{i}a', f'Arm{i}b', f'Arm{i}c', f'Arm{i}d'), points, r, (0, 8, 14, 20), 'Kropp', None))
+    for names, points, r, ends, root, tip in legs:
+        for side in 'LR':
+            chain(names, points, ends, root, side, tip)
+        far.append((lambda q, points=points, r=r: tube(q, points, r), names, points, ends))
+    if hasattr(pet, 'EARS'):
+        for m, side in ((1, 'L'), (-1, 'R')):
+            bones.append((f'Øre.{side}', flip(pet.EARS[0], m), flip(pet.EARS[1], m), 'Hode'))
+    if hasattr(pet, 'WING'):
+        for m, side in ((1, 'L'), (-1, 'R')):
+            bones.append((f'Vinge.{side}', flip(pet.WING, m), flip((0.20, 0.05, 0.32), m), 'Bryst'))
+    if hasattr(pet, 'TRUNK'):
+        for k, (a, b) in enumerate(((3, 10), (10, 18))):
+            bones.append((f'Snute{k + 1}', pet.TRUNK[a], pet.TRUNK[b], 'Snute1' if k else 'Hode'))
+    if hasattr(pet, 'TAIL'):
+        n = len(pet.TAIL) - 1
+        for k in range(TAILS):
+            bones.append((f'Hale{k + 1}', pet.TAIL[n * k // TAILS], pet.TAIL[n * (k + 1) // TAILS], f'Hale{k}' if k else 'Bakkropp'))
+    return bones, far
+
+
+def weigh(pet, body, far):
+    """Hvor mye hvert punkt følger hver knokkel: den delen det ligger nærmest, med myke overganger."""
+    p = f.points_of(body.data)
+    q = mirror(p)
+    soft = getattr(pet, 'SOFT', 0.012)
+    head = pet.solid(p)
+    for name in ('ear', 'nose', 'horns'):
+        if hasattr(pet, name):
+            head = np.minimum(head, getattr(pet, name)(q))
+    if isinstance(pet, Frosk):
+        head = np.minimum(ball(q, (0, -0.095, 0.190), (0.140, 0.122, 0.082)), ball(q, (0.084, -0.105, 0.262), (0.052, 0.050, 0.052)))
+    parts = [head, tube(q, pet.CORE, pet.FAT)] + [d(q) for d, *_ in far]
+    tail, wing = len(parts), len(parts) + hasattr(pet, 'TAIL')
+    if hasattr(pet, 'TAIL'):
+        parts.append(tube(p, pet.TAIL, pet.THICK) + 0.05 * (p[:, 1] < pet.TAIL[0][1]))
+    if hasattr(pet, 'WING'):
+        parts.append(np.minimum(pet.wing(q), pet.bones(q)) + 0.05 * smooth(0.055, 0.040, q[:, 0]))
+    d = np.stack(parts, 1)
+    much = np.exp(-(d - d.min(1, keepdims=True)) / soft)
+    much /= much.sum(1, keepdims=True)
+    w = {}
+    front = smooth(0.05, -0.05, p[:, 1])
+    w['Bryst'], w['Bakkropp'] = much[:, 1] * front, much[:, 1] * (1 - front)
+    top = much[:, 0]
+    if hasattr(pet, 'EARS'):
+        a, b = vec(*pet.EARS[0]), vec(*pet.EARS[1])
+        ear = smooth(0.0, 0.35, (q - a) @ (b - a) / ((b - a) @ (b - a))) * smooth(0.012, 0.003, pet.ear(q)) * smooth(-0.004, 0.006, pet.solid(p))
+        w['Øre.L'], w['Øre.R'] = top * ear * (p[:, 0] > 0), top * ear * (p[:, 0] <= 0)
+        top = top * (1 - ear)
+    if hasattr(pet, 'TRUNK'):
+        a = f.along(q, pet.TRUNK)
+        on = smooth(0.018, 0.0, tube(q, pet.TRUNK, pet.ROOT)) * smooth(-0.255, -0.290, p[:, 1])
+        one, two = smooth(3, 8, a) * on, smooth(8.5, 12.5, a) * on
+        w['Snute1'], w['Snute2'] = top * one * (1 - two), top * one * two
+        top = top * (1 - one)
+    w['Hode'] = top
+    for i, (_, names, points, ends) in enumerate(far):
+        a = f.along(q, points)
+        left = much[:, 2 + i]
+        for k, name in enumerate(names):
+            room = lambda n: 0.22 * (ends[min(n + 1, len(ends) - 1)] - ends[n - 1]) / 2 + 0.05
+            lo = smooth(ends[k] - room(k), ends[k] + room(k), a) if k else 1
+            hi = smooth(ends[k + 1] - room(k + 1), ends[k + 1] + room(k + 1), a) if k + 1 < len(names) else 0
+            for m, side in ((1, 'L'), (-1, 'R')):
+                w[f'{name}.{side}'] = left * lo * (1 - hi) * (p[:, 0] * m > 0)
+    if hasattr(pet, 'TAIL'):
+        a = f.along(p, pet.TAIL) / (len(pet.TAIL) - 1) * TAILS
+        for k in range(TAILS):
+            lo = smooth(k - 0.35, k + 0.35, a) if k else 1
+            hi = smooth(k + 0.65, k + 1.35, a) if k < TAILS - 1 else 0
+            w[f'Hale{k + 1}'] = much[:, tail] * lo * (1 - hi)
+    if hasattr(pet, 'WING'):
+        for m, side in ((1, 'L'), (-1, 'R')):
+            w[f'Vinge.{side}'] = much[:, wing] * (p[:, 0] * m > 0)
+    return even(body.data, w)
+
+
+def even(mesh, w, rounds=5):
+    """Lar hvert punkt følge naboene litt, så beina glir over i kroppen uten knekk."""
+    ends = np.empty(len(mesh.edges) * 2, np.int32)
+    mesh.edges.foreach_get('vertices', ends)
+    a, b = ends.reshape(-1, 2).T
+    count = np.maximum(np.bincount(ends, minlength=len(mesh.vertices)), 1)[:, None]
+    names = list(w)
+    table = np.column_stack([w[k] for k in names]).astype(np.float64)
+    for _ in range(rounds):
+        near = np.zeros_like(table)
+        np.add.at(near, a, table[b])
+        np.add.at(near, b, table[a])
+        table = 0.5 * table + 0.5 * near / count
+    # Skjermkortet tåler fire knokler per punkt.
+    least = np.sort(table, 1)[:, -4][:, None]
+    table = np.where(table >= least, table, 0)
+    table /= np.maximum(table.sum(1, keepdims=True), 1e-9)
+    return {k: table[:, i].astype(np.float32) for i, k in enumerate(names)}
+
+
 ALL = [Panda, Jaguar, Tapir, Oegle, Frosk, Blekk]
 
 
-def build(kind, folder, size=2048):
+def build(kind, folder, size=1024):
     s.clean()
     pet = kind()
-    rig = s.rig_of([('Rot', (0, 0, 0), (0, 0, 0.1), None)])
+    bones, far = pieces(pet)
+    rig = s.rig_of(bones)
     points, faces = f.surface(pet.shape, pet.low, pet.high, pet.step)
     body = f.make_mesh('Kropp', points, faces, pet.triangles, 46)
     image = f.paint(body, size, pet.shape, pet.colour)
     body.data.materials.append(f.material(f'{pet.name} pels', image=f.picture(f'{pet.name} pels', np.clip(image, 0, 1) ** (1 / 2.2)), rough=0.5))
     thick = np.full(len(body.data.vertices), 0.8, np.float32)
     body.data.attributes.new('_STREK', 'FLOAT', 'POINT').data.foreach_set('value', thick)
-    f.bind(body, rig, {'Rot': np.ones(len(thick))})
+    f.bind(body, rig, weigh(pet, body, far))
     points, faces, spots = pet.eye.mesh()
     mesh = bpy.data.meshes.new('Hodet øyne')
     mesh.from_pydata(points.tolist(), [], [list(map(int, q)) for q in faces])
@@ -751,7 +893,7 @@ def build(kind, folder, size=2048):
     look = bpy.data.objects.new('Hodet øyne', mesh)
     bpy.context.scene.collection.objects.link(look)
     mesh.materials.append(f.material('Øye', image=f.picture('Øye', pet.picture() ** (1 / 2.2)), rough=0.3))
-    f.bind(look, rig, {'Rot': np.ones(len(points))})
+    f.bind(look, rig, {'Hode': np.ones(len(points))})
     for o in bpy.context.scene.objects:
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(folder, f'{pet.name}.glb'), export_format='GLB', use_selection=True, export_apply=True, export_animations=False,
