@@ -30,7 +30,7 @@ const WAVES = [
   { lanes: 2, list: 'vanlig liten liten vanlig vanlig liten liten liten vanlig liten vanlig vanlig liten' },
   { lanes: 2, list: 'kryper liten kryper vanlig vanlig kryper liten liten kryper vanlig kryper vanlig kryper liten kryper vanlig' },
   { lanes: 3, list: 'stor liten liten vanlig stor kryper liten vanlig kryper stor liten vanlig kryper stor vanlig liten kryper stor' },
-  { lanes: 3, list: 'hornet liten vanlig liten hornet kryper vanlig kjempe kryper liten hornet kryper vanlig liten stor vanlig kryper hornet' },
+  { lanes: 3, list: 'hornet liten vanlig kryper hornet liten vanlig stor kryper liten hornet vanlig kryper kjempe' },
 ];
 export const FIRST = WAVES.length;
 const BOSS = 5;           // hver femte bølge kommer en kjempe
@@ -44,9 +44,12 @@ const PLAN = 0.22;        // sekunder mellom hver gang én av dem får en ny vei
 const RISE = 2.1;         // meter i sekundet oppover når de klatrer
 const [LEAP, OVER] = [0.75, 3]; // sekunder et hopp over en mur tar, og hvor langt det er
 const HURL = 5;           // sekunder mellom steinene
+const [HASTY, FAR] = [1.5, 20]; // så mye fortere går den ytterst på stien, og så langt ute begynner det
+const APART = [1.1, 2.4]; // sekunder mellom hver som kommer, så de ikke går i klump
 const FLEE = 0.8;         // så mye av farten har den igjen når den bærer på en nøtt
 const BURN = 0.55;        // skade i sekundet når det brenner
-const DRAWN = 46;
+const DRAWN = 75;         // så langt unna synes de
+const BODY = ['Kropp'];
 const FPS = 30;
 const between = (a, b) => a + (b - a) * Math.random();
 const [v, w] = [new THREE.Vector3(), new THREE.Vector3()];
@@ -74,7 +77,7 @@ function plain(wave, random) {
     list.push(k);
     left -= BREEDS[k].cost;
   }
-  if (boss) for (let i = 0; i < wave / BOSS - 0.5; i++) list.splice(Math.floor(list.length * 0.4), 0, 'kjempe');
+  if (boss) for (let i = 0; i < wave / BOSS - 0.5; i++) list.push('kjempe'); // til slutt
   return { lanes: LANES.length, list };
 }
 
@@ -139,6 +142,7 @@ class Foe {
     }
     this.by = by;
     this.life -= this.breed.horn && ['felle', 'tårn'].includes(by) ? much * 0.3 : much;
+    if (this.life < 0.02) this.life = 0; // en rest så liten blir rundet til null hos vennene, og da faller den der og ikke her
     m.hurt = 1;
     const front = way ? way.x * Math.sin(m.hunter.turn) + way.z * Math.cos(m.hunter.turn) : -1;
     m.jolt.ahead.speed += 5 * hard * Math.sign(front || 1);
@@ -210,7 +214,10 @@ class Foe {
     this.lean += ((this.climb?.up ? 1 : 0) - this.lean) * Math.min(1, delta * 8);
     if (this.lean > 0.01) { m.root.rotateX(-1.25 * this.lean); m.root.position.y += 0.35 * this.lean * this.size; }
     m.draw(eye, look);
-    if (Math.hypot(this.x - eye.x, this.z - eye.z) > DRAWN) for (const o of m.figure.meshes) o.visible = false;
+    // Kroppen synes helt fra skogkanten, så du ser dem komme lenge før de er framme. Det løse på figuren kommer først når de er nær.
+    const away = Math.hypot(this.x - eye.x, this.z - eye.z);
+    const ahead = (this.x - eye.x) * look.x + (this.z - eye.z) * look.z > 0.2 * away;
+    for (const o of m.figure.meshes) if (BODY.includes(o.name)) o.visible = away < 4 || (ahead && away < DRAWN);
     m.pose(delta, horde.eyeOf(this, eye));
     m.voice.update(m.root.position, eye, { present: true, chasing: pace > 1 });
     this.moan(delta);
@@ -456,7 +463,7 @@ class Foe {
       const room = 0.55 * (o.size + this.size);
       if (off < room && off > 0.01) { dx += ((this.x - o.x) / off) * (1 - off / room) * 1.2; dz += ((this.z - o.z) / off) * (1 - off / room) * 1.2; }
     }
-    const pace = breed.speed * horde.haste * this.slow * (this.loot ? FLEE : 1);
+    const pace = breed.speed * horde.haste * this.slow * (this.loot ? FLEE : 1 + (HASTY - 1) * Math.min(1, Math.max(0, (this.out - FAR) / 6)));
     const move = Math.min(far, pace * delta);
     const [x, z] = [hunter.x + dx * move, hunter.z + dz * move];
     const h = horde.ways.floor(x, z, this.h);
@@ -658,13 +665,13 @@ export class Horde {
     if (this.queue.length && this.ready && !this.net?.follows && this.wait < 0 && this.foes.filter((f) => f.up).length < this.most) {
       const boss = this.queue[0] === 'kjempe';
       const free = this.foes.find((f, i) => !f.up && (i === MOST - 1) === boss);
-      const lane = boss ? 0 : this.lanes[this.count % this.lanes.length]; // kjempen får ikke plass under broene
+      const lane = boss ? 0 : this.lanes[this.count % this.lanes.length]; // kjempen kommer alltid midt imot deg
       const at = free && this.place(lane);
       if (at) {
         const kind = this.queue.shift();
         free.rise(kind, at, this.tough);
         this.count++;
-        this.wait = between(0.5, 1.4) * (this.net?.soon ?? 1);
+        this.wait = between(...APART) * (this.net?.soon ?? 1);
         free.m.voice.once(boss ? 'uhyre' : 'knurr', boss ? 1.4 : 0.9);
         this.dust(at.x, at.h, at.z, 1.2);
       } else if (!free && this.queue.length > 1) { this.queue.push(this.queue.shift()); this.wait = 0.5; } else this.wait = 0.4;
