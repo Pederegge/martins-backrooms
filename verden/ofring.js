@@ -57,9 +57,10 @@ function hoop() {
 // Et feste: en tung jernkloss med en krage og et øye på toppen, der kjettingen sitter.
 function block() {
   return look.join([
-    new THREE.CylinderGeometry(0.3, 0.42, 0.34, 8).translate(0, 0.17, 0),
-    new THREE.CylinderGeometry(0.2, 0.26, 0.86, 8).translate(0, 0.7, 0),
-    new THREE.CylinderGeometry(0.3, 0.3, 0.12, 8).translate(0, 1.12, 0),
+    // Dreid jern med ringer, og fire klør som griper ned i plata.
+    new THREE.LatheGeometry([[0.45, 0], [0.46, 0.09], [0.4, 0.13], [0.38, 0.24], [0.3, 0.33], [0.32, 0.37], [0.3, 0.41], [0.24, 0.45], [0.22, 0.86], [0.27, 0.9], [0.28, 0.95], [0.22, 1.0], [0.24, 1.04], [0.33, 1.08], [0.33, 1.16], [0.2, 1.2], [0, 1.2]].map((q) => new THREE.Vector2(...q)), 12),
+    ...[0, 1, 2, 3].flatMap((i) => [[0.4, 0.3, 0.26, 0.62], [0.55, 0.1, 0.3, -0.35]].map(([out, up, long, lean]) => new THREE.BoxGeometry(0.11, 0.1, long).rotateX(lean).translate(0, up, out).rotateY((i + 0.5) * Math.PI / 2))),
+    ...[0, 1, 2, 3, 4, 5].map((i) => new THREE.OctahedronGeometry(0.035).translate(0, 1.12, 0.335).rotateY(i * Math.PI / 3)).map((g) => { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); return g; }),
     new THREE.TorusGeometry(0.15, 0.045, 8, 18).translate(0, 1.32, 0),
   ]);
 }
