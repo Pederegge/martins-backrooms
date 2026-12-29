@@ -146,7 +146,7 @@ const SHOTS = [
     f.tones = { drone: 0.9 * (1 - smooth(t, 2.6, 3.6)), pulse: 3 };
     f.lean(delta, 1, 0.2);
     run(f, t, delta);
-    f.claws(t, delta, [[1.2, 0, 0.5], [2.5, 1, -0.9]], 1.25);
+    f.claws(t, delta, [[1.2, 0, 2.6], [2.5, 1, 3.6]], 1.25);
     for (const s of [1.2, 2.5]) if (f.at(s)) { f.game.sound.once('ras'); f.game.shudder?.(1, 500); }
     if (f.at(0.6)) f.think('“We are out! GO!”', 1.8);
     if (f.at(3.7)) f.tone.cut();
