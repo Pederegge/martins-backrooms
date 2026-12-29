@@ -1,5 +1,5 @@
 // Lar deg gå rundt i en bane, både på skjermen og i VR.
-import { gather } from './sammekall.js';
+import { gather, guard } from './sammekall.js';
 import { BehindWalls } from './bakvegg.js';
 import * as THREE from 'three';
 import { shared } from './flater.js';
@@ -200,6 +200,7 @@ export class Game {
     this.onLight = () => {};
     this.onLock = () => {};
     this.onEnd = () => {};
+    guard(this.renderer);
     this.onTrouble = () => {}; // et kart lastet ikke
     this.onBroken = () => {};  // hvert bilde feilet, og spillet måtte stoppe
     this.listen();
@@ -420,7 +421,7 @@ export class Game {
     await this.breathe(travelling);
     this.endTrip();
     this.quest.enter(bane);
-    for (const { group } of [world, this.quest]) gather(group, this.renderer); // like ting tegnes i ett kall
+    if (this.inVR || this.entering) for (const { group } of [world, this.quest]) gather(group, this.renderer); // like ting tegnes i ett kall. På skjerm er det ikke prøvd med ekte skjermkort, og der trengs det ikke
     this.place(this.quest.chapter?.begins ?? start);
     if (!travelling) this.setAsleep(false); // er brillene av mens du reiser, venter spillet til de er på igjen
     this.setLight(false);

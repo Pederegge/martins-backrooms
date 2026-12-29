@@ -93,7 +93,7 @@ class Together extends THREE.Mesh {
     this.frustumCulled = false; // hver del sjekkes for seg
     const { layers } = this;
     layers.test = (other) => Boolean(layers.mask & other.mask) && this.any(other, xr);
-    whole.addEventListener('dispose', () => { where.dispose(); which.dispose(); });
+    whole.addEventListener('dispose', () => { all.delete(this); where.dispose(); which.dispose(); });
     for (const { o } of parts) { o.userData.within = this; o.boundingSphere = AWAY; }
   }
 
@@ -108,6 +108,20 @@ class Together extends THREE.Mesh {
   // Er tingen flyttet eller byttet ut, tegner den seg selv fra neste bilde.
   same({ o, g, at, index, version, order }) { return o.geometry === g && g.index === index && index?.version === order && g.attributes.position.version === version && o.material === this.material && o.renderOrder === this.line && o.matrixWorld.equals(at); }
 
+  disband() {
+    this.visible = false;
+    for (const p of this.parts) if (p.gone === undefined) this.leave(p, -1);
+    this.parts = [];
+  }
+
+  // Skjermkortet spørres én gang om det gikk bra, for det tar tid å svare.
+  onAfterRender(renderer) {
+    if (this.asked) return;
+    this.asked = true;
+    const error = renderer.getContext().getError();
+    if (error) giveUp(`Error ${error}`);
+  }
+
   // Den tegnes herfra ut dette bildet, for three.js har alt gått forbi den.
   leave(p, frame) {
     p.gone = frame;
@@ -117,6 +131,7 @@ class Together extends THREE.Mesh {
 
   // Kalles rett før det tegnes, en gang for hvert øye, og for speil og alt annet som tegner rommet.
   onBeforeRender(renderer, scene, camera) {
+    if (!this.asked) renderer.getContext().getError(); // det som var galt fra før, er ikke vårt
     const { frame } = renderer.info.render;
     let gone = false;
     for (const p of this.parts) {
@@ -152,9 +167,28 @@ class Together extends THREE.Mesh {
   }
 }
 
+// Tåler ikke skjermkortet dette, tegnes alt hver for seg som før. Da laster stedet uansett.
+const all = new Set();
+let broken = false;
+function giveUp(why) {
+  if (broken) return;
+  broken = true;
+  console.error(`Drawn one by one. ${why}`);
+  for (const one of all) one.disband();
+  all.clear();
+}
+
+// Sier fra på én linje når en skyggelegger ikke lar seg bygge, og ikke med hele koden, som three.js gjør.
+export function guard(renderer) {
+  renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+    const log = [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment)].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (/^#define USE_BATCHING$/m.test(gl.getShaderSource(vertex) ?? '')) giveUp(`Shader: ${log}`); else console.error(`Shader: ${log}`);
+  };
+}
+
 // Samler det som kan samles i root. Kalles når stedet er bygget og det fortsatt er mørkt.
 export function gather(root, renderer) {
-  if (!renderer.extensions.has('WEBGL_multi_draw')) return;
+  if (broken || !renderer.extensions.has('WEBGL_multi_draw')) return;
   root.updateMatrixWorld(true);
   const same = new Map();
   root.traverse((o) => {
@@ -165,6 +199,6 @@ export function gather(root, renderer) {
   });
   for (const list of same.values()) {
     if (list.length < LEAST) continue;
-    try { root.add(new Together(list, renderer.xr)); } catch (error) { console.error(error); } // da tegnes de hver for seg som før
+    try { const one = new Together(list, renderer.xr); root.add(one); all.add(one); } catch (error) { console.error(error); } // da tegnes de hver for seg som før
   }
 }

@@ -1,4 +1,5 @@
 // Siden man åpner i brillene. Henter rom fra Macen og starter spillet.
+import { freshCode, isMixed, mayMend } from './hentnytt.js';
 import { Bane, holdAll, example, fromCode, loadMap, martinsKart } from './bane.js';
 import { anyLocked, hintOf, isOpen, letGuestIn, unreleased } from './laaser.js';
 import { MODES, noteOf } from './moduser.js';
@@ -246,8 +247,18 @@ function leave() {
   warn();
 }
 game.onEnd = leave;
+const RENEWED = 'apeduction.fornyet'; // siden ble lastet på nytt fordi det kom en ny utgave
 // Det som går galt inne i brillene, står her når man kommer ut.
-game.onTrouble = (error) => { $('problem').textContent = `A place did not load. Check the wifi and press ${$('play').textContent}. (${error.message})`; };
+game.onTrouble = (error) => {
+  // En ny utgave er lagt ut mens du spilte, og de nye filene passer ikke med dem du har. Turen er lagret, så siden hentes på nytt.
+  if (isMixed(error) && mayMend()) {
+    sessionStorage.setItem(RENEWED, '1');
+    freshCode().then(() => location.reload());
+    return;
+  }
+  $('problem').textContent = `A place did not load. Check the wifi and press ${$('play').textContent}.`;
+};
+if (sessionStorage.getItem(RENEWED)) { sessionStorage.removeItem(RENEWED); $('problem').textContent = 'The game was updated. Press Play to go on.'; }
 game.onBroken = () => { $('problem').textContent = `Something broke. Press ${$('play').textContent} to go on from where you were.`; };
 game.renderer.domElement.addEventListener('webglcontextlost', () => {
   leave();
