@@ -10,6 +10,11 @@ import { Throwing } from './kast.js';
 import { nut, reach } from './kokos.js';
 import { DUEL as D } from './lett.js';
 import { Gatling } from './maskingevaer.js';
+import { Lamp, Stinks } from './miner.js';
+import { strike } from './duellregler.js';
+import { shared } from './flater.js';
+import { paint } from '../monstre/smie.js';
+import { crafted, hammerCraft } from '../monstre/vaapenformer.js';
 import { Pile } from './ruinlys.js';
 import { passes } from '../monstre/blaster.js';
 import { DROP } from '../monstre/bue.js';
@@ -20,17 +25,19 @@ const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const AHEAD = V(0, 0, -1);
 
 // Rekkefølgen når du blar. Tallene på tastaturet går rett til dem.
-export const ITEMS = ['nuts', 'pines', 'spears', 'sword', 'hammer', 'arrows', 'rockets', 'gatling'];
+export const ITEMS = ['nuts', 'pines', 'spears', 'sword', 'hammer', 'arrows', 'rockets', 'gatling', 'mines', 'gas'];
 
 // Det som kan kastes. how er navnet reglene bruker, quick er hvor mye fortere enn hånden det går, og fuse er lunta fra den slippes.
-const THROWN = {
+export const THROWN = {
   nuts: { how: 'nøtt', quick: 1.9, speed: [5, 15], mouse: 13 },
   pines: { how: 'granat', quick: 1.9, speed: [4, 14], mouse: 11, fuse: D.pine },
   spears: { how: 'spyd', quick: 2.6, speed: [9, 22], mouse: 21 },
+  mines: { how: 'mine', quick: 1.5, speed: [2.5, 8], mouse: 6 },
+  gas: { how: 'gass', quick: 1.9, speed: [4, 14], mouse: 11, fuse: D.pine },
 };
 
 // I brillene holder du avtrekkeren inne, ser hvor det lander, og slipper. Svinger du armen, blir det et vanlig kast i stedet.
-const TOSS = { nuts: [12, 1.6], pines: [10.5, 2.2], spears: [20, 0.4] }; // farten når du bare slipper, og litt av den oppover
+const TOSS = { nuts: [12, 1.6], pines: [10.5, 2.2], spears: [20, 0.4], mines: [5, 1.4], gas: [10.5, 2.2] }; // farten når du bare slipper, og litt av den oppover
 const SWUNG = 2.6;   // meter i sekundet hånden må ha for at det er et kast med armen
 const DOTS = 18;     // prikkene i buen
 const STEP = 0.075;  // og tiden mellom dem
@@ -82,6 +89,7 @@ const FLIES = { ...THROWN, arrows: { how: 'pil' } };
 // --- Det du kaster ---
 
 const DEEP = 0.58; // så langt fra brystet midten av spydet står når spissen er inne
+const LAID = { arms: 1.2, near: 1.05, click: 0.3, lasts: 60, most: 3 }; // minene: sekunder til den er klar, hvor nær noen må gå, tiden fra klikket til smellet, hvor lenge den ligger, og hvor mange hver kan ha ute
 const RIDING = 8;  // så mange spyd kan stå i folk samtidig
 
 // Kokosnøtten smeller når den treffer noen. Ananasen spretter og smeller når lunta er brukt opp, så alle rekker å løpe. Spydet går rett fram og blir stående i den det treffer.
@@ -92,6 +100,9 @@ export class Throws extends Throwing {
     const one = (paint) => { const pile = new Pile(); paint(pile); return pile.geometry(); };
     this.shapes = { nuts: [nut(), mats.nut], pines: [one((p) => SHAPES.pine(p, new THREE.Matrix4())), mats.thing], spears: [one((p) => SHAPES.spear(p, new THREE.Matrix4())), mats.spear] };
     this.shapes.arrows = this.shapes.spears;
+    this.shapes.mines = [one((p) => SHAPES.mine(p)), mats.thing];
+    this.shapes.gas = [one((p) => SHAPES.stinker(p)), mats.thing];
+    this.stinks = new Stinks(range.group, shared.uNoise);
     // Det som ligger klart i neven i brillene, så du ser hva du har.
     this.palm = Object.fromEntries(Object.keys(THROWN).map((kind) => { const m = this.build(kind); m.visible = false; m.scale.setScalar(kind === 'spears' ? 1 : 0.8); range.group.add(m); return [kind, m]; }));
   }
@@ -148,10 +159,10 @@ export class Throws extends Throwing {
     }
     if (R && hand) { this.lay(R, hand); hand.hold = 1; this.aim = hand.direction.clone(); }
     // Buen vises mens du holder. På skjermen vises den for ananasen.
-    const ready = this.able && this.kind !== 'spears' && (R && hand ? R : mus && this.kind === 'pines' ? mus : null);
+    const ready = this.able && this.kind !== 'spears' && (R && hand ? R : mus && ['pines', 'gas', 'mines'].includes(this.kind) ? mus : null);
     if (!ready) { this.arc.hide(); return; }
     const { speed, sure } = this.plan(ready.position, R ? this.eased() : game.forward.clone().multiplyScalar(THROWN[this.kind].mouse), !R);
-    this.arc.show(range, ready.position, speed, this.kind === 'pines' ? D.blast.granat * 0.5 : 0.4, sure);
+    this.arc.show(range, ready.position, speed, { pines: D.blast.granat * 0.5, gas: D.blast.gass * 0.6 }[this.kind] ?? 0.4, sure);
   }
 
   // Farten når du bare slipper: dit hånden peker.
@@ -160,9 +171,10 @@ export class Throws extends Throwing {
   // Retter kastet inn mot den som står i den retningen. sure er om det var noen der.
   plan(from, speed, mouse) {
     const { range, kind } = this;
+    if (mouse && range.guided) return range.guided(from, speed);
     const quick = Math.max(6, Math.hypot(speed.x, speed.z));
     let best = null;
-    for (const f of range.fighters) {
+    for (const f of kind === 'mines' ? [] : range.fighters) { // en mine legges der du peker
       if (f.id === 'you' || f.down) continue;
       const far = gap(f.at, from);
       if (far > 14 || range.bane.wallsBetween(from.x, from.z, f.at.x, f.at.z) || range.bane.lofts.between(from, f.chest)) continue;
@@ -170,7 +182,7 @@ export class Throws extends Throwing {
       const to = f.chest.clone().addScaledVector(f.speed, time * 0.7);
       const turn = Math.atan2(speed.x, speed.z) - Math.atan2(to.x - from.x, to.z - from.z);
       const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
-      if (off < 0.16 + 0.5 / Math.max(1, far) && (!best || off < best.off)) best = { off, to, time };
+      if (off < (mouse ? 1.6 : 1) * (0.16 + 0.5 / Math.max(1, far)) && (!best || off < best.off)) best = { off, to, time };
     }
     if (best) speed.copy(reach(from, best.to, Math.max(0.12, best.time)));
     else if (mouse && kind !== 'spears') speed.y += 1.8;
@@ -208,14 +220,16 @@ export class Throws extends Throwing {
   toss(mesh, speed, who, kind) { this.flying.push({ mesh, kind, speed: speed.clone(), who, left: 4, fuse: FLIES[kind].fuse ?? null, before: mesh.position.clone(), beep: 0 }); }
 
   // Ananasene som ligger og freser. De andre apene løper fra dem, og det bør du også.
-  get ticking() { return this.flying.filter((f) => f.kind === 'pines').map((f) => f.mesh.position); }
+  get ticking() { return [...this.flying.filter((f) => f.kind === 'pines' || f.kind === 'gas').map((f) => f.mesh.position), ...this.stinks.list.map((c) => c.at)]; }
 
   fly(delta) {
     const { range } = this;
     for (const f of [...this.flying]) {
+      if (!this.flying.includes(f)) continue; // et smell tok den med seg
       const { mesh, speed } = f;
       f.left -= delta;
       if (f.host) { this.rides(f); continue; }
+      if (f.lamp) { this.waits(f, delta); continue; }
       if (f.stuck) { mesh.scale.setScalar(Math.min(1, Math.max(0.01, f.left / 0.25))); if (f.left <= 0) this.gone(f); continue; }
       if (f.fuse !== null) f.fuse -= delta;
       f.before.copy(mesh.position);
@@ -227,7 +241,8 @@ export class Throws extends Throwing {
         continue;
       }
       if (f.kind === 'spears') this.pierce(f); else this.bounce(f, delta);
-      if (f.stuck) continue;
+      if (f.stuck || f.lamp) continue;
+      if (f.kind === 'mines') { if (f.left <= 0) this.gone(f); continue; }
       const met = f.left < 3.85 || f.who !== 'you' ? range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, f.before, p, 0.1)) : null;
       if (f.kind === 'spears') {
         if (!met && f.left > 0) continue;
@@ -237,11 +252,92 @@ export class Throws extends Throwing {
       if (met && f.kind === 'pines' && !person(f.who)) { p.copy(f.before); speed.multiplyScalar(-0.25); continue; } // den til en bot spretter av folk, men din smeller
       if (!met && f.left > 0 && !(f.fuse !== null && f.fuse <= 0)) continue;
       this.gone(f);
-      range.blow(p.clone(), FLIES[f.kind].how, f.who);
+      if (f.kind === 'gas') this.stinky(p.clone(), f.who); else range.blow(p.clone(), FLIES[f.kind].how, f.who);
+    }
+    this.stinks.update(delta, D.stink, (c) => this.stings(c));
+  }
+
+  // --- Minene ---
+
+  // Den har landet. Den blir liggende der, og etter et øyeblikk er den klar.
+  lays(f) {
+    const { mesh } = f;
+    mesh.rotation.set(0, mesh.rotation.y, 0);
+    mesh.scale.setScalar(1);
+    Object.assign(f, { lamp: new Lamp(mesh, f.who === 'you'), arms: LAID.arms, left: LAID.lasts, age: 0, set: 0 });
+    this.game.sound.from('metall', mesh.position.toArray(), { level: 0.7, rate: 1.5, reach: 5 });
+    const mine = this.flying.filter((o) => o.lamp && o.who === f.who);
+    if (mine.length > LAID.most) this.gone(mine[0]);
+  }
+
+  // Den blinker sakte. Går noen andre enn den som la den, forbi, klikker det, og så smeller den.
+  waits(f, delta) {
+    const { range, game } = this;
+    const p = f.mesh.position;
+    if (f.left <= 0) { range.puffs.puff(p.x, p.y + 0.1, p.z, 0.5, 0.8, 0, 0.3, 0); this.gone(f); return; }
+    f.age += delta;
+    if (f.set > 0) {
+      f.lamp.glow(1);
+      if ((f.set -= delta) > 0) return;
+      this.gone(f);
+      range.blow(p.clone().setY(p.y + 0.12), 'mine', f.who);
+      return;
+    }
+    if (f.arms > 0) {
+      f.lamp.glow(0.5);
+      if ((f.arms -= delta) <= 0) game.sound.from('ping', p.toArray(), { level: 0.7, rate: 1.6, reach: 5 });
+      return;
+    }
+    f.lamp.glow(Math.max(0, Math.sin(f.age * 4.2)) ** 2);
+    if (range.fighters.some((o) => o.id !== f.who && !o.down && !o.safe && gap(o.at, p) < LAID.near && o.low < p.y + 0.9 && o.top > p.y - 0.3) || range.treads?.(p, LAID.near)) this.sets(f);
+  }
+
+  // Klikk.
+  sets(f, wait = LAID.click, tell = true) {
+    if (f.set > 0) return;
+    if (tell) this.range.net?.clicks?.(f.mesh.position);
+    f.set = wait;
+    this.game.sound.from('knapp', f.mesh.position.toArray(), { level: 1.6, rate: 0.8, reach: 7 });
+  }
+
+  // Den gikk av hos en annen.
+  heardClick(p) {
+    const near = this.flying.filter((f) => f.lamp && f.mesh.position.distanceTo(p) < 0.9).sort((a, b) => a.mesh.position.distanceTo(p) - b.mesh.position.distanceTo(p))[0];
+    if (near) this.sets(near, 0.1, false);
+  }
+
+  // Et skudd som treffer en mine, får den til å gå av. Et smell i nærheten gjør det også.
+  shot(from, to) {
+    const f = this.flying.find((o) => o.lamp && passes(from, to, o.mesh.position) < 0.2);
+    if (f) this.sets(f, 0.01);
+    return Boolean(f);
+  }
+
+  shaken(at, wide) { for (const f of this.flying) if (f.lamp && !f.set && f.mesh.position.distanceTo(at) < wide) this.sets(f, 0.12 + 0.2 * Math.random()); }
+
+  // --- Stinkfrukten ---
+
+  stinky(p, who) {
+    const { range, game } = this;
+    const floor = range.floor(p.x, p.z, p.y + 0.2);
+    this.stinks.open(p, floor, who, D.blast.gass, (x, z) => !range.bane.wallsBetween(p.x, p.z, x, z));
+    game.sound.from('syretreff', p.toArray(), { level: 1.3, rate: 0.75, reach: 8 });
+    game.sound.from('susing', p.toArray(), { level: 1.2, rate: 1.3, reach: 7 });
+    game.spark(p, 10);
+  }
+
+  // Alle som står i skyen, kjenner det litt etter litt. Den går ikke gjennom vegger.
+  stings(c) {
+    const { range, game } = this;
+    game.sound.from('bobler', c.at.toArray(), { level: 0.5, rate: 0.8, reach: 5 });
+    range.reeks?.(c);
+    for (const f of [...range.fighters]) {
+      if (f.down || f.safe || gap(f.at, c.at) > c.reach || Math.abs(f.chest.y - c.at.y) > 1.6 || range.bane.wallsBetween(c.at.x, c.at.z, f.at.x, f.at.z)) continue;
+      range.land(f, c.who, 'gass', c.at);
     }
   }
 
-  gone(f) { f.mesh.removeFromParent(); this.flying.splice(this.flying.indexOf(f), 1); }
+  gone(f) { f.lamp?.dispose(); f.mesh.removeFromParent(); this.flying.splice(this.flying.indexOf(f), 1); }
 
   // Spydet blir sittende i den det traff, og følger kroppen. Ditt eget bryst får ikke noe, for det ville stått midt i synet ditt.
   sticks(f, met) {
@@ -272,7 +368,7 @@ export class Throws extends Throwing {
   }
 
   // Ingen har spyd i seg når en ny runde begynner.
-  pluck() { for (const f of this.flying.filter((o) => o.host)) this.gone(f); }
+  pluck() { for (const f of this.flying.filter((o) => o.host || o.lamp)) this.gone(f); this.stinks.clear(); }
 
   // Spydet peker dit det flyr. Bommer det, står det i veggen et øyeblikk og er borte.
   pierce(f) {
@@ -306,34 +402,35 @@ export class Throws extends Throwing {
     const { range, game } = this;
     const { mesh, speed } = f;
     const p = mesh.position;
-    mesh.rotation.x += 8 * delta;
+    if (f.kind === 'mines') mesh.rotation.y += 5 * delta; else mesh.rotation.x += 8 * delta;
     const back = (axis, keep = f.kind === 'pines' && person(f.who) ? 0.15 : 0.5) => { p.copy(f.before); speed[axis] *= -keep; f.fuse ??= D.fuse; game.sound.from('kokos', p.toArray(), { level: 0.5, reach: 5 }); };
     if (range.wall(f.before, p)) back(range.wall(f.before, { x: p.x, y: p.y, z: f.before.z }) ? 'x' : 'z');
     const [low, top] = [range.floor(p.x, p.z, f.before.y) + 0.09, range.roof(p.x, p.z, f.before.y) - 0.12];
     if (p.y < low - 0.45) back('x'); // siden av et høyt sted
-    if (p.y < low) { p.y = low; f.fuse ??= D.fuse; if (f.kind === 'pines') f.fuse = Math.min(f.fuse, SHORT); if (speed.y < -1.4) game.sound.from('kokos', p.toArray(), { level: 0.4, reach: 4 }); speed.set(speed.x * 0.62, Math.max(0, -speed.y * 0.34), speed.z * 0.62); }
+    if (p.y < low && f.kind === 'mines') { p.y = low - 0.09; this.lays(f); return; }
+    if (p.y < low) { p.y = low; f.fuse ??= D.fuse; if (f.kind === 'pines' || f.kind === 'gas') f.fuse = Math.min(f.fuse, SHORT); if (speed.y < -1.4) game.sound.from('kokos', p.toArray(), { level: 0.4, reach: 4 }); speed.set(speed.x * 0.62, Math.max(0, -speed.y * 0.34), speed.z * 0.62); }
     if (p.y > top) { p.y = top; speed.y = -Math.abs(speed.y) * 0.4; }
     f.spark = (f.spark ?? 0) - delta;
-    if (f.spark < 0) { f.spark = 0.05; range.puffs.puff(p.x, p.y + 0.1, p.z, 0.16, 0.35, 0, 0.3, 0); }
-    if (f.kind !== 'pines') return;
+    if (f.spark < 0 && f.kind !== 'mines') { f.spark = 0.05; range.puffs.puff(p.x, p.y + 0.1, p.z, 0.16, 0.35, 0, 0.3, 0); }
+    if (f.kind !== 'pines' && f.kind !== 'gas') return;
     // Den piper fortere og fortere. Er den i nærheten av deg, ser du også hvor den ligger.
     if ((f.beep -= delta) < 0) { f.beep = 0.08 + 0.2 * Math.max(0, f.fuse); game.sound.from('ping', p.toArray(), { level: 0.7, rate: 2.2 - 0.4 * f.fuse, reach: 6 }); }
     if (f.who !== 'you' && gap(p, game.head) < D.blast.granat + 0.8 && !range.bane.wallsBetween(p.x, p.z, game.head.x, game.head.z)) range.sting.warn(p);
   }
 
-  dispose() { super.dispose(); this.arc.dispose(); for (const m of Object.values(this.palm)) m.removeFromParent(); }
+  dispose() { for (const f of this.flying) f.lamp?.dispose(); super.dispose(); this.arc.dispose(); this.stinks.dispose(); for (const m of Object.values(this.palm)) m.removeFromParent(); }
 }
 
 // --- Rakettene ---
 
 export class Rockets extends Bazooka {
-  constructor(range, mat) {
-    super(range.game, range.group, { iron: mat }, { targets: () => range.prey, puffs: range.puffs, ground: (x, z) => range.floor(x, z), load: 0, most: D.carry.rockets.most, onEmpty: () => {} });
+  constructor(range) {
+    super(range.game, range.group, { targets: () => range.prey, puffs: range.puffs, ground: (x, z) => range.floor(x, z), land: true, load: 0, most: D.carry.rockets.most, onEmpty: () => {} });
     this.range = range;
   }
 
   send(from, way, who) {
-    const mesh = new THREE.Mesh(this.rocket, this.mats.iron);
+    const mesh = new THREE.Mesh(this.rocket, this.skin);
     mesh.position.copy(from);
     this.group.add(mesh);
     this.flying.push({ mesh, way: way.clone(), goal: null, left: 3, who });
@@ -367,11 +464,9 @@ export class Rockets extends Bazooka {
 
 // Den samme som henger i lobbyen, men her slår den apene. Den følger høyre hånd uten at du må holde inne noe.
 export class Banner extends BanHammer {
-  constructor(range, mat) {
+  constructor(range) {
     const model = new THREE.Group();
-    const pile = new Pile();
-    SHAPES.hammer(pile);
-    model.add(pile.mesh(mat));
+    model.add(crafted(hammerCraft).mesh(paint()));
     super(range.game, range.bane, model, new THREE.Group());
     this.range = range;
     this.travel();
@@ -411,16 +506,16 @@ export class Arsenal {
     this.range = range;
     this.mats = { thing: lit(map, { pale: 0.9, bright: 1.7, shine: 0.35 }), nut: lit(map, { pale: 0.3, bright: 2.2 }), spear: lit(map, { pale: 0.9, bright: 1.7, shine: 0.35, glow: 0.18 }) }; // spydet lyser litt selv, så du ser hvem som har et i seg
     for (const m of ['nut', 'spear']) this.mats[m].uniforms.uLit.value.setScalar(1.1);
-    Object.assign(this, { held: 'nuts', shown: null });
-    this.banner = new Banner(range, this.mats.thing);
-    this.rockets = new Rockets(range, this.mats.thing);
+    Object.assign(this, { held: 'nuts', shown: null, cuts: new Map() }); // cuts er når hver av dem sist fikk sverdet på seg
+    this.banner = new Banner(range);
+    this.rockets = new Rockets(range);
     this.gat = new Gatling(range, this.mats.thing);
     // Pilene i resten av spillet tar monstrene. Her tar de apene.
     const { bow } = range.game;
     this.bang = bow.onBang;
     bow.onBang = (at) => range.blow(at.clone(), 'pil', 'you');
     this.wheel = notches((d) => { if (document.pointerLockElement) this.step(d); });
-    this.key = (e) => { const n = /^Digit([1-8])$/.exec(e.code)?.[1]; if (n && !e.repeat) this.pick(ITEMS[n - 1]); };
+    this.key = (e) => { const n = /^Digit(\d)$/.exec(e.code)?.[1]; if (n && !e.repeat) this.pick(ITEMS[(Number(n) + 9) % 10]); };
     addEventListener('wheel', this.wheel, { passive: true });
     addEventListener('keydown', this.key);
   }
@@ -508,13 +603,14 @@ export class Arsenal {
     if (!sword.root.visible || !sword.swinging || game.dazed > 0 || (game.inVR && game.arms.hands.R.touch)) return; // en hånd i gulvet er et skritt
     for (const f of range.fighters) {
       if (f.id === 'you' || f.down || f.safe || !sword.strikes(f.bot ?? f.pal, f.at.x, f.at.z, f.low + 0.05, f.top, 0.3)) continue;
-      if (!range.apes.clear(game.head, f.at)) continue;
+      if (!range.apes.clear(game.head, f.at) || range.clock - (this.cuts.get(f.id) ?? -9) < range.law.slash) continue;
+      this.cuts.set(f.id, range.clock);
       const at = sword.contact(f.at.x, f.at.z, f.low + 0.05, f.top);
       game.glint(at, 18);
       game.marks.mark('treff', at, { big: 1 });
       game.shudder(0.9, 100, 'R');
       game.sound.from('stot', at.toArray(), { level: 0.9, reach: 6 });
-      range.land(f, 'you', 'sverd', game.head, range.law.harm.sverd * (sword.force > 1.35 ? 1.3 : 1));
+      range.land(f, 'you', 'sverd', game.head, strike(range.law, 'sverd', game.inVR, false) * (sword.force > 1.35 ? 1.3 : 1));
     }
   }
 

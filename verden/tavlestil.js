@@ -10,7 +10,7 @@ export const PALE = '#f2fbff';           // det viktigste
 export const SOFT = '#93b4c4';           // det som bare er greit å vite
 export const RED = '#ff7a5c';            // låst, eller feil
 export const LEAF = '#7dffb8';           // deg
-const INK = '#141006';                   // skrift på en lys knapp
+export const INK = '#141006';                   // skrift på en lys knapp
 const FONT = 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
 const HEX = 26;                          // punkter fra midten av en sekskant til hjørnet
 
@@ -108,10 +108,9 @@ export function panel(pen, x, y, w, h, { tone = ICE, lit = false, round = 16, ed
   pen.stroke();
 }
 
-// En knapp: lys, med mørk skrift, en kant under og en siktering foran. Den sier hva som skjer når du skyter på den.
-export function button(pen, words, x, y, w, h, { tone = SUN, mark = true } = {}) {
-  const deep = h * 0.09;
-  box(pen, x, y + deep, w, h, h * 0.28);
+// Selve knappen, uten skrift.
+export function cap(pen, x, y, w, h, tone = SUN) {
+  box(pen, x, y + h * 0.09, w, h, h * 0.28);
   Object.assign(pen, { shadowColor: rgba(tone, 0.6), shadowBlur: h * 0.4, fillStyle: mixed(tone, '#000000', 0.62) });
   pen.fill();
   pen.shadowBlur = 0;
@@ -122,6 +121,11 @@ export function button(pen, words, x, y, w, h, { tone = SUN, mark = true } = {})
   box(pen, x, y, w, h, h * 0.28);
   pen.fillStyle = down;
   pen.fill();
+}
+
+// En knapp: lys, med mørk skrift, en kant under og en siktering foran. Den sier hva som skjer når du skyter på den.
+export function button(pen, words, x, y, w, h, { tone = SUN, mark = true } = {}) {
+  cap(pen, x, y, w, h, tone);
   const r = mark ? h * 0.24 : 0;
   const [size, gap] = [h * 0.5, mark ? h * 0.28 : 0];
   pen.font = `900 ${size}px ${FONT}`;

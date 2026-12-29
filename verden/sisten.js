@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { follows } from './flokk.js';
 import { picture } from './gjormehender.js';
-import { sign } from './hemmelig.js';
+import { sign } from './skilt.js';
 import { Squad, between, gap } from './medspillere.js';
 import { Pile } from './ruinlys.js';
 import { TESTING } from './tester.js';

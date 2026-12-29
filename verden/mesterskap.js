@@ -1,9 +1,8 @@
 // Mesterskapet på skytebanen: fem runder med hvert sitt våpen, mot tre aper eller mot vennene dine. Alle skyter samtidig, og den med flest poeng til slutt vinner.
 // Jo lenger unna blinken står, jo mer er den verdt. Tallene står som CUP i lett.js.
 import * as THREE from 'three';
-import { litMaterial } from '../monstre/figur.js';
 import { CELL } from './bane.js';
-import { launcher, pistol } from './duellanter.js';
+import { held, launcher, pistol } from './duellanter.js';
 import { number as whole, short } from './fellesskap.js';
 import { reach } from './kokos.js';
 import { CUP as C, DUEL as D } from './lett.js';
@@ -20,10 +19,10 @@ const STATES = ['venter', 'klar', 'skyt', 'slutt'];
 const PLACES = [{ x: 30.4, z: 43.9 }, { x: 36, z: 43.9 }, { x: 28, z: 44.2 }]; // der apene står, med plass til deg i midten
 const LEVELS = [0.6, 0.86, 1.04];                                             // hvor gode de er i forhold til deg
 const [WIND, GOES] = [0.4, 0.55];                                             // sekunder: når armen er lengst bak, og når det slipper
-const LINE = ROW.z - 0.7;                                                     // foran bordene teller det ikke
+const LINE = ROW.z;                                                           // foran stokken teller det ikke
 
 export async function map() {
-  const bane = await (await import('./skytebane.js')).map();
+  const bane = await (await import('./skytebane.js')).map('mesterskap');
   bane.name = 'Championship';
   bane.chapter = (quest) => new Cup(quest);
   return bane;
@@ -39,8 +38,7 @@ class Rival extends Bot {
     this.home = squad.homes.shift();
     this.level = squad.levels.shift();
     this.rest = between(0.5, 1.5);
-    const held = (geometry) => new THREE.Mesh(geometry, litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true }), this.chimp.figure.uniforms));
-    this.kit = { ammo: held(pistol(this.tone)), bazooka: held(launcher()), nuts: cup.throws.build('nuts'), spears: cup.throws.build('spears'), bow: cup.throws.build('arrows') };
+    this.kit = { ammo: held(pistol(this.tone), this.chimp.figure.uniforms), bazooka: held(launcher(), this.chimp.figure.uniforms), nuts: cup.throws.build('nuts'), spears: cup.throws.build('spears'), bow: cup.throws.build('arrows') };
     for (const mesh of Object.values(this.kit)) { mesh.visible = false; mesh.frustumCulled = false; squad.group.add(mesh); }
   }
 
@@ -178,7 +176,7 @@ export class Cup extends Range {
 
   get numbered() { return true; }
 
-  // Rett bak bordene, siden ingen skal velge våpen. Er dere flere, står dere ved siden av hverandre.
+  // Rett bak stokken, siden ingen skal velge våpen. Er dere flere, står dere ved siden av hverandre.
   get begins() { return { x: ROW.x / CELL - 0.5 + ([0, 0.7, -0.7, 1.4][this.net.room?.seat] ?? 0), y: 22, turn: 0 }; }
 
   // Hvor langt ut i mesterskapet dere er, fra 0 til 1.
@@ -188,7 +186,7 @@ export class Cup extends Range {
     await super.dress();
     if (this.gone) return;
     this.rivals = new Rivals(this);
-    // Bordene er bare sperren her. Våpenet får du i hånden.
+    // Her er det ingen bord. Våpenet får du i hånden.
     for (const { spot } of this.tables.list) spot.away = 9;
     this.labels.visible = false;
     this.sign.put(V(ROW.x, this.floor(ROW.x, 38) + 3.7, 38), V(ROW.x, 0, 46));
@@ -266,6 +264,8 @@ export class Cup extends Range {
     blaster.spare = Math.max(blaster.spare, D.rounds.most - blaster.rounds);
     me.rounds = D.rounds.most;
   }
+
+  get scoreSign() { return this.tables && [this.sign.position, 1.15, 0.65]; }
 
   gather() {}
   turns() {}

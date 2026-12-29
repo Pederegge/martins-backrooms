@@ -1,6 +1,6 @@
 // Kreftene i sverdet: snurreangrepet, lynet fra himmelen og bølgen som skytes fra bladet.
 // Hold høyre avtrekker inne. Kraften kryper opp langs bladet, og når den når spissen, sier det kling. Sving, og den går rundt deg i en virvel.
-// Holder du videre til bladet er gyllent, sender neste slag én bølge framover. Løft et ladd sverd over hodet, og lynet slår ned.
+// Holder du videre til bladet er gyllent, når neste slag mye lenger enn bladet. Løft et ladd sverd over hodet, og lynet slår ned.
 // På skjermen holder du museknappen (eller mellomrom) og slipper. Holder du enda lenger, kommer lynet.
 // Kampen (kampspill.js) bestemmer hva som blir truffet. Her er bare ladingen og det man ser.
 import * as THREE from 'three';
@@ -16,8 +16,8 @@ const RAISED = 0.18;       // så lenge må sverdet være løftet
 const WHIRL = 0.85;        // så lenge varer virvelen
 const TURNS = 2;           // og så mange runder går den
 const WAVES = 2;           // så mange bølger kan være i lufta
-const FAST = 13;           // meter i sekundet
-const FAR = 15;            // og så langt går de
+const FAST = 11;           // meter i sekundet
+const FAR = 3.4;           // og så langt går de. Det er et langt hogg, ikke et skudd, for det har du blasteren til
 const BOLTS = 5;           // så mange lyn på en gang
 const TALL = 11;           // og så høyt oppe begynner de
 const LASTS = 0.38;
@@ -313,9 +313,9 @@ export class SwordPower {
       if (solid(from.x, from.z, w.at.x, w.at.z) || touch(w, from)) w.left = 0;
       const u = w.mesh.material.uniforms;
       u.uTime.value += delta;
-      u.uOn.value = Math.min(1, w.left / 3);
+      u.uOn.value = Math.min(1, w.left / 1.8);
       w.mesh.position.copy(w.at);
-      w.mesh.scale.setScalar(0.55 + 0.5 * Math.min(1, (FAR - w.left) / 3));
+      w.mesh.scale.setScalar(0.75 + 0.6 * Math.min(1, (FAR - w.left) / 2.4));
       w.mesh.visible = w.left > 0;
     }
   }

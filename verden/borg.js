@@ -53,13 +53,12 @@ export const BENCH = { x: 24.4, z: 75.4, turn: 2.2, bench: true };
 // Delene er de samme som i den frie byggingen, men her står de fast. Gulvene er tre meter over bakken.
 const HIGH = 3;
 const floor = (list, kind = 'gulv') => list.map(([i, j]) => [kind, i, j, HIGH, 0]);
+// Dekkene har ikke rekkverk, så du ser og skyter fritt derfra.
 const ladder = (i, j, d) => [0, 1].map((k) => ['stige', i, j, k, d]);
-const fence = (d, ...list) => list.map(([i, j]) => ['rekkverk', i, j, HIGH, d]);
 export const BASE = [
   ...floor([[15, 35], [16, 35], [15, 36], [16, 36], [12, 32], [13, 32], [12, 33], [13, 33], [11, 38], [12, 38], [11, 39], [12, 39], [18, 36], [18, 37], [19, 37], [18, 38], [19, 38]]),
   ...floor([[17, 36], [14, 35], [14, 34], [14, 33]], 'bro'),
   ...ladder(15, 36, 1), ...ladder(12, 34, 0), ...ladder(13, 39, 1), ...ladder(18, 39, 0),
-  ...fence(0, [15, 35], [16, 35], [12, 32], [13, 32], [11, 40], [12, 40], [19, 37]), ...fence(1, [17, 35], [12, 32], [12, 33], [11, 38], [11, 39], [20, 37], [20, 38]),
   ...[[16, 35], [12, 32], [11, 39], [19, 38]].map(([i, j]) => ['lykt', i, j, HIGH, 0]),
   ['sprett', 12, 36, 0, 0], ['sprett', 17, 39, 0, 0],
 ];

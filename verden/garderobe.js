@@ -7,14 +7,14 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { Spring } from '../monstre/fjaer.js';
 import { powerOf } from '../monstre/monsterevner.js';
 import { setStaff, staff } from './familie.js';
-import { FIGURES, changed, choose, chosen, giftOf, hintOf, isFree, onChange, paint } from './figurer.js';
+import { FIGURES, changed, choose, chosen, giftOf, hintOf, isFree, onChange } from './figurer.js';
 import * as look from './flater.js';
 import { paint as colour } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { OPENING, WARDROBE } from './plantegning.js';
 import { Mirror } from './speil.js';
-import { BAD, ON, blank, write } from './teknikk.js';
+import * as board from './tavlestil.js';
 import { homeApe } from '../monstre/valgt.js';
 
 const DOTS = 500;              // punkter per meter
@@ -23,8 +23,8 @@ const TOUCH = 0.11;            // så nær må hånden være for å trykke
 const NEAR = 2;                // så nær må du stå for å velge
 // size er avstanden mellom bildene, og low er underkanten av tavla. Øynene dine er 75 cm over gulvet.
 const SIDES = {
-  good: { title: 'GOOD GUYS', columns: 4, size: 0.32, low: 0.3, on: ON, dim: '#4f9c78', back: '#12291f', tint: '125, 255, 184', wood: '#d9975a', lamp: '#ffd9a0' },
-  bad: { title: 'BAD GUYS', columns: 7, size: 0.265, low: 0.24, on: BAD, dim: '#b05a45', back: '#2a110c', tint: '255, 122, 90', wood: '#8f4a40', lamp: '#ff6a4a' },
+  good: { title: 'GOOD GUYS', columns: 4, size: 0.32, low: 0.3, on: board.LEAF, dim: '#4f9c78', wood: '#d9975a', lamp: '#ffd9a0' },
+  bad: { title: 'BAD GUYS', columns: 7, size: 0.265, low: 0.24, on: board.RED, dim: '#b05a45', wood: '#8f4a40', lamp: '#ff6a4a' },
 };
 
 const SWITCH = { id: 'bryter', name: 'ALL OPEN', side: 'switch' }; // bryteren bak speilet, på den ledige plassen på tavla
@@ -150,46 +150,32 @@ export class FigureWall {
 
   draw() {
     this.stale = false;
-    const { pen, map, style: { title, size, on, dim, back, tint } } = this;
+    const { pen, map, style: { title, size, on, dim } } = this;
     const { width: w, height: h } = map.image;
     const me = chosen();
-    blank(pen, w, h, tint);
-    write(pen, title, EDGE * DOTS, HEAD * DOTS * 0.52, 40, on, { weight: 800 });
-    write(pen, `${this.list.filter((f) => f !== SWITCH && this.open(f.id)).length}/${this.list.filter((f) => f !== SWITCH).length}`, w - EDGE * DOTS, HEAD * DOTS * 0.52, 32, dim, { align: 'right', weight: 800 });
+    board.backdrop(pen, w, h, on);
+    board.headline(pen, title, EDGE * DOTS, HEAD * DOTS * 0.52, 48, on, { align: 'left' });
+    board.write(pen, `${this.list.filter((f) => f !== SWITCH && this.open(f.id)).length}/${this.list.filter((f) => f !== SWITCH).length}`, w - EDGE * DOTS, HEAD * DOTS * 0.52, 36, board.PALE, { align: 'right' });
     const tile = (size - 0.02) * DOTS;
     this.list.forEach(({ id, name, side }, i) => {
       const [x, y] = this.placeOf(i).map((v) => v * DOTS);
+      const [left, top] = [x - tile / 2, y - tile / 2];
       if (side === 'switch') {
-        pen.fillStyle = staff() ? on : back;
-        pen.beginPath();
-        pen.roundRect(x - tile / 2, y - tile / 2, tile, tile, 10);
-        pen.fill();
-        const ink = staff() ? '#07130d' : '#e8efe9';
-        write(pen, name, x, y - 24, 24, ink, { align: 'center', weight: 800 });
-        write(pen, staff() ? 'ON' : 'OFF', x, y + 18, 46, ink, { align: 'center', weight: 800 });
+        if (staff()) board.cap(pen, left, top, tile, tile - 8, on); else board.panel(pen, left, top, tile, tile, { tone: on });
+        const ink = staff() ? board.INK : board.PALE;
+        board.write(pen, name, x, y - 24, 24, ink, { align: 'center' });
+        board.write(pen, staff() ? 'ON' : 'OFF', x, y + 18, 46, ink, { align: 'center', weight: 900 });
         return;
       }
       const open = this.open(id);
       const mine = id === me;
-      const [left, top] = [x - tile / 2, y - tile / 2];
-      pen.fillStyle = mine ? on : back;
-      pen.beginPath();
-      pen.roundRect(left, top, tile, tile, 10);
-      pen.fill();
-      const face = tile - 26;
-      pen.save();
-      pen.beginPath();
-      pen.roundRect(x - face / 2, top + 4, face, face, 7);
-      pen.clip();
-      pen.fillStyle = '#0a0f0d';
-      pen.fillRect(left, top, tile, tile);
-      paint(pen, id, x - face / 2, top + 4, face, { open });
-      pen.restore();
-      const label = open ? name : '???';
-      write(pen, label, x, top + tile - 11, Math.min(17, tile / label.length / 0.62), mine ? '#07130d' : open ? '#e8efe9' : dim, { align: 'center', weight: 800 });
+      board.panel(pen, left, top, tile, tile, { tone: on, lit: mine, edge: mine ? 5 : 2, round: 14 });
+      const face = tile - 30;
+      board.portrait(pen, id, x - face / 2, top + 6, face, open ? on : dim, { lit: mine });
+      board.write(pen, open ? name : '???', x, top + tile - 12, 18, open ? board.PALE : board.SOFT, { align: 'center', room: tile - 12 });
     });
     const here = this.list.find((f) => f.id === me);
-    if (here) write(pen, [here.name, giftOf(me)].filter(Boolean).join('  '), w / 2, h - FOOT * DOTS * 0.48, 26, on, { align: 'center', weight: 800 });
+    if (here) board.write(pen, [here.name, giftOf(me)].filter(Boolean).join('  '), w / 2, h - FOOT * DOTS * 0.48, 30, on, { align: 'center', weight: 900 });
     map.needsUpdate = true;
   }
 
@@ -207,8 +193,8 @@ export class FigureWall {
 // De største monstrene er over to meter høye og brede, så her er det rom til å gå rundt og slå med armene.
 const [SIDE, DOOR] = [(WARDROBE.x[1] - WARDROBE.x[0]) / 2, (WARDROBE.door.x[1] - WARDROBE.door.x[0]) / 2]; // fra midten til veggen og til kanten av åpningen
 const DEEP = WARDROBE.z[1] - WARDROBE.z[0]; // fra bakveggen til åpningen
-const GLASS = { wide: 2.4, high: 2.3, low: 0.12 }; // speilet
-const SMALL = { wide: 1.4, high: 1.86, low: 0.14 }; // og det i det trange rommet bak speilet i lobbyen
+const GLASS = { wide: 2.4, high: 2.4, low: 0.08 }; // speilet. De høyeste ser ut av øyne som er 2,2 meter oppe, så det går nesten til taket
+const SMALL = { wide: 1.4, high: 2.4, low: 0.08 }; // og det i det trange rommet bak speilet i lobbyen
 const ASIDE = 2.55;            // så langt fra midten av bakveggen henger tavlene, på hver sin side av speilet
 const ALONG = 2.7;             // og så langt fra den er hattene og kostymene, på hver sin sidevegg
 const DOLLS = [[-3, 5.1], [3, 5.1], [3.1, 1.5]]; // dukkene du kan prøve evnene på
@@ -334,9 +320,8 @@ export class Wardrobe {
     const [w, h] = [1.5, 0.3];
     const canvas = Object.assign(document.createElement('canvas'), { width: 750, height: 150 });
     const pen = canvas.getContext('2d');
-    pen.fillStyle = '#3a0f12';
-    pen.fillRect(0, 0, 750, 150);
-    write(pen, 'WARDROBE', 375, 80, 104, '#ffd9a0', { align: 'center', weight: 800 });
+    board.backdrop(pen, 750, 150, '#ff7ab8');
+    board.headline(pen, 'WARDROBE', 375, 80, 116, '#ff7ab8');
     this.name = new THREE.CanvasTexture(canvas);
     this.name.colorSpace = THREE.SRGBColorSpace;
     this.name.anisotropy = 4;
