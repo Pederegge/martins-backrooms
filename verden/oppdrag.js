@@ -1303,8 +1303,8 @@ export class Quest {
     if (!act && (this.seized?.flees || (this.patrol?.close && !game.light))) return { tension: 0.9, hunted: true };
     if (game.light) return { tension: 0, hunted: false };
     if (this.fight?.headsman?.mood) return this.fight.headsman.mood;
-    if (this.bane.sea) { // i havet er det bare låta fra havlaat.js, og den tier når en ål er ute etter deg
-      const after = (game.eels ?? []).filter((e) => e.hunting);
+    if (this.bane.sea) { // i havet er det bare låta fra havlaat.js, og den tier først når en ål jager deg
+      const after = (game.eels ?? []).filter((e) => e.chasing);
       const dread = Math.max(0, ...after.map((e) => e.dread));
       return { tension: dread, hunted: dread > 0.3, watched: after.length > 0 };
     }
