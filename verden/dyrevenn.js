@@ -3,8 +3,10 @@
 // De andre i rommet ser dyret ditt også. Hver maskin går med det selv, så ingenting om hvor det er blir sendt, bare hvilket det er.
 import * as THREE from 'three';
 import { SmallPet, loadPet } from '../monstre/smaadyr.js';
-import { petKind, sizeOf } from './dyret.js';
+import { petKind, petWear, sizeOf } from './dyret.js';
 import { PetBall } from './dyreball.js';
+import { dressPet, undressPet } from './dyrepynt.js';
+import { stamp } from './oppgaver.js';
 import { TinyMe, loadTiny, myLook } from './miniklone.js';
 import { between, clamp, gap, pick, wrap } from './smaatt.js';
 
@@ -47,6 +49,8 @@ const along = (Kind) => class Companion extends Kind {
     Object.assign(this, { game, place, trail: [], pace: 0, still: 0, slow: 0, petted: 0, mood: 0.5, idle: between(4, 8), trick: null, spotAt: null, meal: null, leapt: null, goalSize: this.size, pop: 0, bliss: 0, bored: between(...PLAYS), ball: null, way: WAYS[kind] });
     game.cold = true;
   }
+
+  dispose() { undressPet(this); super.dispose(); }
 
   get at() { return { x: this.x, z: this.z, h: this.ground }; }
 
@@ -438,6 +442,16 @@ const Mini = along(TinyMe);
 // Henter figuren og lager dyret. look er hvordan eieren ser ut, og brukes bare av den lille klonen.
 export const loadKind = (kind, look) => (kind === 'klone' ? loadTiny(look) : loadPet(kind));
 export const plainPet = (file, kind, light, group, more) => new (kind === 'klone' ? TinyMe : SmallPet)(file, kind, light, group, more);
+// Dyret ditt slik det ser ut nå, til butikken. Selve figuren styres av den som viser den: update(delta, øyet, { pose, look, happy }). Svarer med null når du ikke har noe.
+export async function showPet(light, group, at = {}) {
+  const kind = petKind();
+  if (!kind) return null;
+  const pet = plainPet(await loadKind(kind), kind, light, group, { size: sizeOf(kind), ...at });
+  dressPet(pet, petWear());
+  const bare = pet.dispose.bind(pet);
+  pet.dispose = () => { undressPet(pet); bare(); };
+  return pet;
+}
 async function makePet(game, kind, group, place, at, look) {
   const file = await loadKind(kind, look);
   return new (kind === 'klone' ? Mini : Animal)(file, kind, game, group, place, at, game.figureLight);
@@ -523,6 +537,7 @@ export class PetsAlong {
     makePet(game, kind, this.group, this.place, { x: lead.x, z: lead.z, ground: lead.h, size: sizeOf(kind), ...from }).then((pet) => {
       if (this.gone || this.kind !== kind) { pet.dispose(); return; }
       this.pet = pet;
+      dressPet(pet, petWear());
       pet.goalSize = sizeOf(kind);
       pet.ball = this.ball;
       pet.scent = this.trackTo ?? null;
@@ -546,6 +561,7 @@ export class PetsAlong {
     if (kind !== this.kind && game.figureLight) this.fetch(kind, this.from ?? null);
     this.from = null;
     const { pet } = this;
+    if (this.bought !== stamp()) { this.bought = stamp(); if (pet) dressPet(pet, petWear()); }
     if (pet) {
       const lead = this.lead(game.head, game.forward);
       lead.food = this.food?.() ?? null;
@@ -585,7 +601,7 @@ export class PetsAlong {
         const mine = { kind, look: guest.look, pet: null };
         others.set(seat, mine);
         const lead = this.lead(guest.head, guest.forward);
-        makePet(game, kind, this.group, this.place, { x: lead.x, z: lead.z, ground: lead.h, size }, guest.look).then((pet) => { if (mine.gone || this.gone) pet.dispose(); else { mine.pet = pet; pet.onLove = (at) => this.hearts.burst(at); pet.appear(lead, guest.forward); } }).catch((error) => console.error(error));
+        makePet(game, kind, this.group, this.place, { x: lead.x, z: lead.z, ground: lead.h, size }, guest.look).then((pet) => { if (mine.gone || this.gone) pet.dispose(); else { mine.pet = pet; dressPet(pet, guest.look.pet.wear); pet.onLove = (at) => this.hearts.burst(at); pet.appear(lead, guest.forward); } }).catch((error) => console.error(error));
       }
       const { pet } = others.get(seat);
       if (pet) pet.clicked = click;
