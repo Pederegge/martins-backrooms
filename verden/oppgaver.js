@@ -422,6 +422,12 @@ export function fromChest(id) {
   return Boolean(good?.chest) && !owns(id) && give(good, 'kiste');
 }
 
+// Et dyr som ble vennen din da historien var ferdig, se dyret.js.
+export function befriend(id) {
+  const good = goodOf(id);
+  return Boolean(good?.pet) && !owns(id) && give(good, 'venn');
+}
+
 // Tar på eller av noe du eier.
 export function putOn(id, on = true) {
   if (!owns(id)) return;

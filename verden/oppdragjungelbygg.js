@@ -94,7 +94,7 @@ export class Props {
 
 const [ACROSS, DOWN, CELL] = [8, 4, 128];
 const MOST = 260;
-export const PIC = { glow: 0, party: 13, foot: 14, note: 15, sun: 16, moon: 17, fruit: 18, fish: 19, star: 20, ring: 21, tick: 22, crumb: 23, flame: 24, bubble: 25 };
+export const PIC = { glow: 0, party: 13, foot: 14, note: 15, sun: 16, moon: 17, fruit: 18, fish: 19, star: 20, ring: 21, tick: 22, crumb: 23, flame: 24, bubble: 25, paw: 26, print: 27, bit: 28 };
 export const SIGNS = [PIC.sun, PIC.moon, PIC.fruit, PIC.fish];
 
 const uniforms = () => ({ ...air, uPics: { value: null } });
@@ -203,6 +203,10 @@ export function sheet() {
   cell(PIC.crumb, () => { for (let i = 0; i < 9; i++) { pen.fillStyle = i % 3 ? '#d79a4e' : '#fff0d2'; oval(pen, 40 * cos(i * 2.4) * (0.3 + 0.08 * i), 36 * sin(i * 2.4) * (0.3 + 0.08 * i), 5 + i % 4 * 2, 5 + i % 3 * 2); pen.fill(); } });
   cell(PIC.flame, () => { for (const [k, c] of [[1, 'rgba(255,255,255,.55)'], [0.66, 'rgba(255,255,255,.8)'], [0.36, '#fff']]) { pen.fillStyle = c; pen.beginPath(); pen.moveTo(0, 56 - 100 * k); pen.bezierCurveTo(34 * k, 10, 36 * k, 40, 0, 56); pen.bezierCurveTo(-36 * k, 40, -34 * k, 16, 0, 56 - 100 * k); pen.fill(); } });
   cell(PIC.bubble, () => { pen.strokeStyle = 'rgba(255,255,255,.9)'; pen.lineWidth = 5; oval(pen, 0, 0, 44, 44); pen.stroke(); pen.fillStyle = 'rgba(255,255,255,.14)'; pen.fill(); pen.fillStyle = '#fff'; oval(pen, -16, -18, 9, 6, -0.7); pen.fill(); });
+  const paw = () => { oval(pen, 0, 14, 21, 17); pen.fill(); for (const [x, y, t] of [[-27, -8, -0.4], [-10, -25, -0.1], [10, -25, 0.1], [27, -8, 0.4]]) { oval(pen, x, y, 8.5, 12, t); pen.fill(); } };
+  cell(PIC.paw, () => { cloud(pen); pen.translate(0, -8); pen.fillStyle = '#e8713a'; paw(); });
+  cell(PIC.print, () => { pen.scale(1.5, 1.5); pen.fillStyle = '#3d2412'; paw(); });
+  cell(PIC.bit, () => { pen.fillStyle = '#fff'; pen.fillRect(-22, -40, 44, 80); });
   return canvas;
 }
 
@@ -279,6 +283,27 @@ export const SHAPES = {
     const turn = top ? at(0, 0, 0.3) : new THREE.Matrix4().makeRotationX(PI).setPosition(0, 0, 0.3);
     p.add(g, turn, top ? [2.6, 1.3, 1.7] : [2, 1.05, 1.45], 0.3);
     p.add(new THREE.CircleGeometry(0.31, 18).rotateX(top ? PI / 2 : -PI / 2), at(0, top ? -0.004 : 0.004, 0.3), [3, 2.4, 2.6], 0.3);
+    return p;
+  },
+  // Det dyret snuser fram: sløyfa, bjella, kortet, og til slutt gaven med lokk.
+  bow() { const p = new Pile(); const c = p.as(CLOTH); for (const s of [-1, 1]) { for (const z of [-0.012, 0.012]) c.quad([0, 0.06, z], [s * 0.1, 0.115, z * 2], [s * 0.115, 0.055, z * 2.4], [s * 0.095, 0.005, z * 2], PINK); p.rod([0, 0.055, 0], [s * 0.075, -0.075, 0.01], 0.012, PINK, 5); } ball(c, 0.027, [0, 0.06, 0], RED, [1, 1.1, 1]); return p; },
+  bell() { const p = new Pile(); ball(p.as(METAL), 0.062, [0, 0.06, 0], GOLD, [1, 0.96, 1], 3); p.as(METAL).add(new THREE.TorusGeometry(0.0625, 0.006, 6, 24).rotateX(PI / 2), at(0, 0.058, 0), PALE, 0.3); p.as(METAL).add(new THREE.TorusGeometry(0.017, 0.005, 6, 12), at(0, 0.132, 0), GOLD, 0.3); p.box([0, 0.014, 0], [0.07, 0.014, 0.012], { tint: DARK }); return p; },
+  card() { const p = new Pile(); const c = p.as(CLOTH); c.box([0, 0.06, 0], [0.17, 0.12, 0.008], { tint: CREAM, skew: 0.02 }); for (const z of [-0.006, 0.006]) { ball(c, 0.022, [0, 0.048, z], RED, [1.1, 0.9, 0.2]); for (const x of [-0.033, -0.012, 0.012, 0.033]) ball(c, 0.01, [x, 0.079 - 8 * x * x, z], RED, [1, 1.2, 0.3]); } return p; },
+  gift() {
+    const p = new Pile(), c = p.as(CLOTH);
+    c.box([0, 0.13, 0], [0.3, 0.25, 0.3], { tint: TEAL, skew: 0.012 });
+    c.box([0, 0.13, 0], [0.066, 0.254, 0.31], { tint: GOLD, skew: 0.01 });
+    c.box([0, 0.13, 0], [0.31, 0.254, 0.066], { tint: GOLD, skew: 0.01 });
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (const y of [0.07, 0.19]) for (const [dx, dz] of [[x * 0.09, z * 0.152], [x * 0.152, z * 0.09]]) ball(c, 0.017, [dx, y, dz], CREAM, dx === x * 0.152 ? [0.25, 1, 1] : [1, 1, 0.25], 1);
+    return p;
+  },
+  lid() {
+    const p = new Pile(), c = p.as(CLOTH);
+    c.box([0, 0.02, 0], [0.33, 0.055, 0.33], { tint: TEAL, skew: 0.012 });
+    c.box([0, 0.022, 0], [0.068, 0.057, 0.336], { tint: GOLD, skew: 0.01 });
+    c.box([0, 0.022, 0], [0.336, 0.057, 0.068], { tint: GOLD, skew: 0.01 });
+    for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.78, [x, z] = [cos(a), sin(a)]; c.tube([0, 0.055, 0], [x * 0.06, 0.12, z * 0.06], 0.02, GOLD); c.tube([x * 0.06, 0.12, z * 0.06], [x * 0.115, 0.075, z * 0.115], 0.024, GOLD); c.tube([x * 0.115, 0.075, z * 0.115], [0, 0.055, 0], 0.018, GOLD); }
+    ball(c, 0.03, [0, 0.07, 0], RED, [1, 0.8, 1]);
     return p;
   },
   pearl() { const p = new Pile(); ball(p.as(METAL), 0.1, [0, 0, 0], [3.4, 3.1, 3.3], [1, 1, 1], 3); return p; },

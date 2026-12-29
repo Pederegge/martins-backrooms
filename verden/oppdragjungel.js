@@ -6,7 +6,8 @@
 // Slik legger man til et oppdrag: lag en klasse som arver Favour, gi den static id, title, giver (navnet på apen), pic (bildet i bobla) og asks, og sett den inn i LIST.
 import * as THREE from 'three';
 import { Dots, PIC, Props, pulse } from './oppdragjungelbygg.js';
-import { LIST, PARTY } from './oppdragjungelliste.js';
+import { LIST, PARTY, PET } from './oppdragjungelliste.js';
+import { petKind } from './dyret.js';
 import { feat } from './laaser.js';
 import { PartyBoard } from './oppdragjungeltavle.js';
 import { play } from './oppgaver.js';
@@ -22,14 +23,14 @@ const TALKS = 9;               // meter en som har fått låne plassen sin, må 
 const BEAT = 5;                // sekunder mellom hver gang laget får vite hvor langt dere er kommet
 const REACH = 0.42;            // så nær må hånda være, i meter
 const STORE = `chimps.jungeloppdrag${TESTING ? '.test' : ''}`;
-const ALL = [...LIST, PARTY];
+const ALL = [...LIST, PARTY, PET];
 const whole = (n, most) => Number.isInteger(n) && n >= 0 && n < most;
 
 function read() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE));
-    return { done: (Array.isArray(s?.done) ? s.done : []).filter((id, i, all) => LIST.some((f) => f.id === id) && all.indexOf(id) === i), partied: s?.partied > 0 ? s.partied : 0 };
-  } catch { return { done: [], partied: 0 }; }
+    return { done: (Array.isArray(s?.done) ? s.done : []).filter((id, i, all) => LIST.some((f) => f.id === id) && all.indexOf(id) === i), partied: s?.partied > 0 ? s.partied : 0, pet: s?.pet > 0 ? s.pet : 0 };
+  } catch { return { done: [], partied: 0, pet: 0 }; }
 }
 
 export class Favours {
@@ -55,7 +56,9 @@ export class Favours {
   who(name) { return this.join.all.find((p) => p.name === name) ?? null; }
 
   // De tre som står for tur. Er alle hjulpet, er det festen, og etter den er det tre nye hver gang.
-  get turn() {
+  // Har du et dyr, spør en fjerde om hjelp fra det.
+  get turn() { return [...this.three, ...(petKind() ? [PET] : [])]; }
+  get three() {
     const { done, partied } = this.saved;
     const left = LIST.filter((f) => !done.includes(f.id));
     if (left.length) return left.slice(0, OPEN);
@@ -123,7 +126,9 @@ export class Favours {
   finish() {
     const q = this.active;
     q.over = true;
-    const fresh = q.id !== PARTY.id && !this.done.includes(q.id);
+    const extra = q.id === PARTY.id || q.id === PET.id;
+    const fresh = !extra && !this.done.includes(q.id);
+    if (q.id === PET.id) this.saved.pet++;
     if (fresh) this.done.push(q.id);
     if (q.id === PARTY.id) { this.saved.partied++; feat('fest'); this.again = null; }
     this.save();
@@ -136,7 +141,8 @@ export class Favours {
     this.burst = { x, y: y + 0.6, z, at: this.time };
     for (const p of this.join.all) if (!p.busy && p.gap < 14) Object.assign(p, { busy: 'joy', joy: 2.5 });
     const left = LIST.length - this.done.length;
-    if (q.id !== PARTY.id) game.say(`${q.thanks}\n${!fresh ? 'Well done!' : left ? `${this.done.length} of ${LIST.length} helped` : 'Party time! Go to the village'}`, 4.5);
+    if (q.id === PET.id) game.say(q.thanks, 4.5);
+    if (!extra) game.say(`${q.thanks}\n${!fresh ? 'Well done!' : left ? `${this.done.length} of ${LIST.length} helped` : 'Party time! Go to the village'}`, 4.5);
     this.end();
     this.board.stale = true;
   }

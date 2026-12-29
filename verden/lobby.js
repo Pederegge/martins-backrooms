@@ -25,6 +25,7 @@ import * as look from './flater.js';
 import { fan, fit, loadFittings } from './ombord.js';
 import { Followers } from './folger.js';
 import { Pals } from './lobbyaper.js';
+import { PetsAlong } from './dyrevenn.js';
 import { Portrait } from './bildet.js';
 import { isNew, wasHome } from './lagret.js';
 import { MaxCorner } from './makskrok.js';
@@ -203,6 +204,9 @@ export class Lobby {
     this.port = new WardrobeDoor(this, this.wall(this.group, WARDROBE.back.x, WARDROBE.z[1], 0), (now) => this.openWardrobe(now));
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
+    // Dyret ditt og dyrene til de andre. Gulvet er flatt overalt her.
+    this.pets = new PetsAlong(this.game, this.game.world.group, { floor: () => 0, open: (x, z) => this.petRoom(x, z), clear: (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25); for (let i = 1; i < n; i++) if (!this.petRoom(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false; return true; } });
+    this.pets.busy = () => Boolean(this.toys.held.L || this.toys.held.R || this.toys.aim); // da har du en annen leke i hendene
     if (wasHome()) this.followers = new Followers(this);
     if (folkComes()) this.folk = new LobbyFolk(this);
     this.sofa = new SofaCorner(this);
@@ -670,6 +674,15 @@ export class Lobby {
   }
 
   // Er spilleren i lobbyen, bak speilet eller ute? Brukes av musikken.
+  // Kan dyret ditt stå her? Stedet er i verden.
+  petRoom(x, z) {
+    const { bane } = this;
+    const [i, j] = [Math.floor(x / CELL), Math.floor(z / CELL)];
+    if (!bane.isInside(x, z) || bane.floorAt(i, j) !== LOBBY || bane.furniture?.touches(x, 0.1, z, 0.14)) return false;
+    for (const [dx, dz] of [[0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]]) if (bane.wallsBetween(x, z, x + dx, z + dz)) return false;
+    return !this.pals.blocks(x, z);
+  }
+
   where() {
     const { head } = this.game;
     if (this.bane.floorAt(Math.floor(head.x / CELL), Math.floor(head.z / CELL)) !== LOBBY) return 'ute';
@@ -691,6 +704,7 @@ export class Lobby {
     this.group.visible = game.head.distanceTo(this.position) < FAR || this.hatch.inside;
     this.pals.update(delta);
     this.followers?.update(delta);
+    this.pets.update(delta, this.where() !== 'ute' && !game.trip);
     this.folk?.update(delta);
     if (!this.group.visible) return;
     if (!this.figures && ADMIN) this.makeFigures(); // bare admin kommer hit
@@ -777,6 +791,7 @@ export class Lobby {
     this.rank.dispose();
     this.pals.dispose();
     this.followers?.dispose();
+    this.pets.dispose();
     this.folk?.dispose();
     this.hatch.dispose();
     this.toys.dispose();
