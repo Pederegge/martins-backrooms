@@ -62,6 +62,8 @@ function pictures() {
   if (!shots) { try { shots = JSON.parse(localStorage.getItem(PICTURES)) ?? {}; } catch { shots = {}; } }
   return shots;
 }
+// Leirbålet kan lagre et annet antrekk på samme plass, og da gjelder ikke bildet lenger.
+const pictureOf = (i) => (pictures()[i]?.of === JSON.stringify(looks()[i]) ? pictures()[i].src : null);
 const images = new Map();
 function shotOf(src, ready) {
   if (!src) return null;
@@ -574,7 +576,7 @@ export class ShopRoom {
       const look = looks()[i];
       const asks = this.sure?.slot === i;
       b.plate(x, y, w, h, asks ? SUN : this.saving ? '#235367' : TILE);
-      const image = look && shotOf(pictures()[i], () => { this.stirred = true; });
+      const image = look && shotOf(pictureOf(i), () => { this.stirred = true; });
       if (image) b.pen.drawImage(image, x + 8, y + 2, 132, 132);
       else b.text(look ? String(i + 1) : '+', x + w / 2, y + 66, 60, look ? SUN : '#3f6470', { align: 'center' });
       b.text(asks ? 'REPLACE?' : look ? `OUTFIT ${i + 1}` : 'SAVE HERE', x + w / 2, y + h - 18, 24, asks ? INK : look ? LEAF : SOFT, { align: 'center' });
@@ -738,7 +740,7 @@ export class ShopRoom {
     const i = this.shoot;
     this.shoot = undefined;
     try {
-      pictures()[i] = this.portrait();
+      pictures()[i] = { of: JSON.stringify(looks()[i]), src: this.portrait() };
       localStorage.setItem(PICTURES, JSON.stringify(shots));
     } catch (error) { console.warn(error); } // da står nummeret der i stedet
     this.stirred = true;

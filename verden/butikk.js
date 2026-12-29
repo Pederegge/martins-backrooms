@@ -16,7 +16,7 @@ import { buy, owns, points, priceOf, putOn, stamp, worn } from './oppgaver.js';
 import { live, wear } from './pynt-paa.js';
 import { ICE, METAL, SUN, bar, beams, glass, halo, framed, lights, limelight, tinted } from './lysramme.js';
 import { icons, tileOf } from './regnskap.js';
-import { chest, medal } from './rombilder.js';
+import { chest, medal, sheetOf } from './rombilder.js';
 import { DIM, ON, write } from './teknikk.js';
 import { WORLDS } from './skjult.js';
 import { GOODS, PACKS, goodOf, partsIn } from './varer.js';
@@ -389,6 +389,7 @@ export class Shop {
     const to = this.root.localToWorld(V(STAGE.x, 0.8, 0.4)).sub(game.head);
     const away = to.length();
     this.people.visible = far < 9 && (away < 2.2 || to.dot(game.camera.getWorldDirection(this.ahead ??= V())) > 0.3 * away);
+    if (this.people.visible && this.door) sheetOf(() => {}); // så bildene er klare når du går inn
     const near = far < 2.6;
     if (near !== this.lined) for (const d of this.dolls) for (const m of d.ape.figure.meshes) if (m.name.endsWith(' strek')) m.visible = near && d.ape.figure.root.getObjectByName(m.name.slice(0, -6))?.visible !== false;
     this.lined = this.dolls.length ? near : null;
