@@ -9,7 +9,7 @@ const NAMES = ['bo', 'kiki', 'pip']; // samme nummer som i FRIENDS i apeliv.js
 const LINES = {
   pip: { hei: ['Shh. I have a plan.', 'Hey! Over here!'], jubel: ['I am a genius!', 'Ha! It worked!'], kom: ['This way! Trust me.', 'Come on, come on!'], undring: ['Whoa. I want one.'], redd: ['What was that?', 'That was NOT me!'], hjelp: ['Help!'] },
   bo: { hei: ['Hey, Ace.'], jubel: ['Too easy!', 'Is that all?'], kom: ['This way.', 'Try to keep up.'], undring: ['Huh. Big.'], redd: ['Get behind me!'], hjelp: ['Let go of me!'] },
-  kiki: { hei: ['Did you miss me?', 'Aww. You missed me!'], jubel: ['Beat that!', 'Nice try, Ace!'], kom: ['Catch me, slowpoke!', 'Tag! You are it!'], undring: ['Okay. That is pretty.'], redd: ['I do not like this.'], hjelp: ['Do not let go!'] },
+  kiki: { hei: ['Did you miss me?', 'Aww. You missed me!'], jubel: ['Beat that!', 'Nice try, Ace!'], kom: ['Catch me, slowpoke!', 'Got you! Hihi!'], undring: ['Okay. That is pretty.'], redd: ['I do not like this.'], hjelp: ['Do not let go!'] },
   deg: { jubel: ['Woo hoo!'], undring: ['Wow!'], redd: ['No, no, no!'], hjelp: ['Kiki!'] },
 };
 // Melodien i halvtoner, og hvor lang tid hver stavelse får.

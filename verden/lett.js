@@ -143,10 +143,10 @@ export const TEAM = {
   extra: 2,
   // I gangene er det et monster til for hver venn. nose og rest er som i DEEPER, og bonus er sekundene for en ny etasje, for flere finner veien fortere.
   uendelig: { nose: 0.8, rest: 0.8, bonus: 0.88 },
-  // foes er hvor mange flere tyver det er i bølgen, og tough hvor mye mer de tåler.
-  overlev: { foes: 0.35, tough: 0.35, soon: 0.7 },
+  // foes er hvor mange flere tyver det er i bølgen, tough hvor mye mer de tåler, og haste farten deres. more ganger bølgene etter den femte, som ellers er mindre enn den femte.
+  overlev: { foes: 0.5, tough: 0.5, soon: 0.55, haste: 1.18, more: 1.35 },
   // Går det lett, stiger det ett trinn for hver bølge, og sliter dere, synker det. For hvert trinn er det så mange flere fiender og så mye kortere pauser. Se medgang.js.
-  tide: { low: -2, high: 3, foes: 0.1, pause: 0.94 },
+  tide: { low: -2, high: 5, foes: 0.1, pause: 0.94, haste: 0.05 },
 };
 
 // Kokosnøttkastingen. Runden er lik hver gang, så poengene kan sammenlignes. Tallene i par går fra starten av runden til slutten.
@@ -210,6 +210,9 @@ export const DUEL = {
   late: { gatling: 45 },                          // det som ikke ligger der fra start, og sekunder til det kommer
   blast: { nøtt: 2.3, granat: 3, rakett: 3, stor: 1.5, pil: 1.8, mine: 3, gass: 2.5 }, fuse: 1.1, pine: 2,   // pine er lunta på ananasen, fra den slippes
   melee: { reach: 1.35, ready: 0.5 },             // så langt når et slag fra en av apene, og så lenge ser du at det kommer
+  // Bomben når dere er to lag: når den kommer, hvor lenge den ligger der den falt, hvor mange poeng til den som bar den fram, og hvor mange smell laget trenger.
+  // Den som bærer den, går litt saktere.
+  bomb: { first: 3, again: 6, lies: 15, prize: 3, goal: 3, slow: 0.85 },
   gold: { first: 55, again: 40, last: 20, lies: 22, lasts: 22, tough: 0.5, prize: 3 },
   // Slik skyter apene: farten på kulene, sekunder mellom skuddene og mellom rekkene, og hvor skjevt de sikter i radianer.
   bolt: 12, shots: [2, 4], every: 0.42, rest: [0.9, 2.2], miss: [0.06, 0.18], onYou: 1,

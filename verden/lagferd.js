@@ -4,10 +4,11 @@ import { ALL, KEYS, chosen } from './duellbaner.js';
 import { crew, crewOf, travel } from './flokk.js';
 import { newSeed } from './froe.js';
 import { ASIDE } from './monsternett.js';
-import { earned, firstVisit, joinIn } from './laaser.js';
+import { earned, firstVisit, joinIn, unreleased } from './laaser.js';
 import { MODES, isMode } from './moduser.js';
 import { level, isLevel, shareLevel } from './nivaa.js';
 import { OPEN_PLACES, ROUNDS, SEATS, lobbyOpen } from './rom.js';
+import { leadsTo } from './plantegning.js';
 import { picksOf, share } from './valg.js';
 
 const COUNT = 4;       // sekunder du har på å si nei
@@ -98,7 +99,7 @@ export class Convoy {
     if (game.bane?.key !== to && !this.back) return;
     this.number = number;
     joinIn(to);
-    const gate = game.bane.things.find((t) => t.gate && (t.to === to || place === JUNGLE)) ?? {};
+    const gate = game.bane.things.find((t) => t.gate && (leadsTo(t, to) || place === JUNGLE)) ?? {};
     if (place === JUNGLE) { this.fetched = true; game.startTrip('kart', { ...gate, to, turn: 0 }); return; }
     const mine = room.own && this.hunt?.mode === to ? this.hunt.round : {};
     this.hunt = null;
@@ -112,6 +113,7 @@ export class Convoy {
     if (d?.a === 'hjem') { this.rounds.delete(seat); if (this.call?.seat === seat) this.call = null; return; }
     if (d?.a === STREET) { this.together.leaving.set(seat, false); if (!this.home) this.tellOf(seat, 'went to\nthe open lobby.'); if ((!room.open || room.mate(seat)) && this.home && !firstVisit() && lobbyOpen() && /^[a-z0-9]{12}$/.test(d.t)) {
       const place = Object.hasOwn(OPEN_PLACES, d.o) ? d.o : 'lobby';
+      if (unreleased(place)) return;
       if (isMode(place)) joinIn(place);
       const own = d.b === 1 && ROUNDS.includes(place) ? { mode: place, picks: d.p && typeof d.p === 'object' ? d.p : {}, level: isLevel(d.l) ? d.l : 'medium', ground: ALL.includes(d.g) ? d.g : null, floor: 1, crew: crewOf(d.f) } : null;
       this.call = { seat, name: room.nameOf(seat), round: { mode: STREET, place, team: d.t, size: whole(d.s, 2, SEATS) ? d.s : 2, own }, left: COUNT, said: 0 };
@@ -120,7 +122,7 @@ export class Convoy {
     if (!['drar', 'er'].includes(d?.a) || !isMode(d.m) || !isLevel(d.l) || !whole(d.n, 1, 999999) || !whole(d.e, 1, LEVELS_DOWN) || (d.g != null && !ALL.includes(d.g))) return;
     const round = { mode: d.m, picks: d.p && typeof d.p === 'object' ? d.p : {}, level: d.l, ground: d.g ?? null, seed: d.n, floor: d.e, crew: crewOf(d.f) };
     this.rounds.set(seat, round);
-    if (d.a !== 'drar') return;
+    if (d.a !== 'drar' || unreleased(round.mode)) return; // er den ikke sluppet for deg, blir du ikke spurt om å bli med
     joinIn(round.mode);
     if (!this.home) { if (this.round?.mode !== round.mode) this.tellOf(seat, `plays\n${MODES.find((m) => m.key === round.mode).name}.${firstVisit() ? '' : ' Join from the lobby.'}`); } else if (!firstVisit()) this.call = { seat, name: room.nameOf(seat), round, left: COUNT, said: 0 };
   }
@@ -214,12 +216,12 @@ export class Convoy {
     this.call = null;
     if (call.round.mode === STREET) {
       const { team, size, place, own } = call.round;
-      if (ROUNDS.includes(place)) this.hunt = { mode: place, portal: game.bane.things.find((t) => t.gate && t.to === place), left: FINDS, round: own ?? { mode: place, picks: {}, level: 'medium', floor: 1, crew: [] } };
+      if (ROUNDS.includes(place)) this.hunt = { mode: place, portal: game.bane.things.find((t) => t.gate && leadsTo(t, place)), left: FINDS, round: own ?? { mode: place, picks: {}, level: 'medium', floor: 1, crew: [] } };
       room.openLobby(team, size, place, Boolean(own));
       return;
     }
     if (call.round.mode === JUNGLE) { this.fetched = true; game.startTrip('kart', { ...game.bane.things.find((t) => t.gate), to: JUNGLE, turn: 0 }); return; }
-    const portal = game.bane.things.find((t) => t.gate && t.to === call.round.mode);
+    const portal = game.bane.things.find((t) => t.gate && leadsTo(t, call.round.mode));
     if (!portal) return;
     this.begin(call.round);
     game.startTrip('kart', this.way(portal));
