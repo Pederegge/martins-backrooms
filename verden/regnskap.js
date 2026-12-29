@@ -18,6 +18,7 @@ import { LISTS } from './toppliste.js';
 import { MONO } from './teknikk.js';
 import { THEMES } from './tema.js';
 import { PACKS, SHELF, TROPHIES } from './varer.js';
+import { picture as shopPicture, sheetOf } from './rombilder.js';
 
 const [W, H] = [1024, 1024];
 const WIDE = 1.5;                       // meter
@@ -31,6 +32,7 @@ const [POUR, STEP, STAYS] = [1.3, 0.8, 5];         // sekunder poengene renner o
 const TICK = 0.07;                      // sekunder mellom hvert klakk
 export const [GOLD, CREAM, LEAF] = ['#ffd35c', '#e8f7ff', '#7dffb8'];
 const PATIENCE = 6000;                   // millisekunder den neste banen får til når tavla er ferdig
+const LOOKS = 1.5;                       // og så mye lenger når du har fått en ting
 const BRIEF = 3;                        // og så lenge etter en modus, der det er mindre å lese
 const ORDER = ALL.filter((key) => key !== 'storm'); // stormen er andre halvdel av ruinbyen, og har ikke noe eget regnskap
 // Jungelen rundt deg, lavt bak tellingen: når lyden kommer, hvilken, hvor sterk den er, og hvor den er i forhold til deg.
@@ -149,7 +151,8 @@ export class Tally {
     this.calls = [...CALLS];
     this.pours = FIRST + this.lines.length * APART + 0.25;
     this.steps = this.pours + POUR + 0.2;
-    this.ends = this.steps + STEP + (sum.mode ? BRIEF : STAYS);
+    this.ends = this.steps + STEP + (sum.mode ? BRIEF : STAYS) + (sum.won?.length ? LOOKS : 0);
+    if (sum.won?.length) sheetOf(() => {});
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     game.passage?.hide();
     // Det Mango var midt i å fortelle på den forrige banen, hører ikke hjemme her, og snakket over tellingen.
@@ -281,14 +284,15 @@ export class Tally {
     const mode = sum.mode ? titleOf(sum) : null;
     this.words(mode ? mode.name : sum.key ? `${(PLACES[sum.from] ?? 'The maze').toUpperCase()}` : 'YOU MADE IT HOME!', W / 2, 92, 74, GOLD, 'center');
     if (mode ? mode.text : sum.key) this.words(mode ? mode.text : 'LEVEL CLEARED', W / 2, 158, 40, LEAF, 'center');
-    const [tall, apart] = lines.length < 3 ? [130, 148] : [70, 82];
+    const wide = lines.length < 3 && !sum.won?.length; // er det en premie, må linjene gi plass til den
+    const [tall, apart] = wide ? [130, 148] : [70, 82];
     lines.forEach((line, i) => {
       const t = (time - FIRST - i * APART) / COUNTS;
       if (t <= 0) return;
       const top = 206 + i * apart;
       const y = top + tall / 2;
       const n = Math.round(line.count * smooth(clamp(t, 0, 1)));
-      const size = lines.length < 3 ? 66 : 50;
+      const size = wide ? 66 : 50;
       slot(pen, 60, top, W - 120, tall, line.plus || line.gives > 0 ? GOLD : ICE);
       this.words(line.name, 92, y, size * 0.72, CREAM, 'left', 470);
       const gives = line.gives > 0;
@@ -297,6 +301,7 @@ export class Tally {
       this.words(value, gives ? 750 : 936, y, size * swell, line.plus ? GOLD : line.of && line.count >= line.of ? LEAF : CREAM, 'right', 330);
       if (gives && t >= 1) this.words(`+${line.gives}`, 936, y, size, GOLD, 'right', 170);
     });
+    this.prizes();
     this.total();
     if (!mode) this.trail();
     if (time > this.steps + STEP) {
@@ -306,6 +311,40 @@ export class Tally {
       pen.globalAlpha = 1;
     }
     this.map.needsUpdate = true;
+  }
+
+  // Tingen du får for banen. Den står i skyggen mens det telles, og kommer fram med fanfaren.
+  prizes() {
+    const { pen, sum: { won = [] }, time } = this;
+    if (!won.length || time < FIRST) return;
+    const t = clamp((time - this.pours - POUR) / 0.45, 0, 1);
+    const [top, tall, gap] = [370, 158, 16];
+    const w = (W - 120 - gap * (won.length - 1)) / won.length;
+    won.forEach((good, i) => {
+      const x = 60 + i * (w + gap);
+      slot(pen, x, top, w, tall, t ? GOLD : ICE, t ? 0.2 : undefined);
+      const size = Math.min(146, w - 6) * (1 + 0.16 * Math.sin(Math.PI * t));
+      const many = won.length > 2; // da er det bare plass til bildene
+      const [mx, my] = [many ? x + w / 2 : x + 88, top + tall / 2];
+      pen.save();
+      if (t) {
+        const glow = pen.createRadialGradient(mx, my, 0, mx, my, 86);
+        glow.addColorStop(0, `rgba(255, 226, 140, ${0.55 * t})`);
+        glow.addColorStop(1, 'rgba(255, 226, 140, 0)');
+        pen.fillStyle = glow;
+        pen.fillRect(mx - 86, my - 78, 172, 156);
+      } else pen.filter = 'brightness(0.12)';
+      shopPicture(pen, good.mark ? `mark-${good.mark}` : good.id, mx - size / 2, my - size / 2, size);
+      pen.restore();
+      if (many) return;
+      const [left, room] = [x + 176, w - 200];
+      this.words('STORY PRIZE', left, top + (t ? 40 : 79), 32, t ? LEAF : CREAM, 'left', room);
+      if (!t) return;
+      pen.globalAlpha = t;
+      this.words(good.name.toUpperCase(), left, top + 84, won.length > 1 ? 44 : 60, GOLD, 'left', room);
+      this.words('NOW IN THE SHOP', left, top + 128, 28, CREAM, 'left', room);
+      pen.globalAlpha = 1;
+    });
   }
 
   // Poengene for banen blir færre mens summen din vokser. Etter en modus blir de stående, for der er det nettopp dem du vil se.

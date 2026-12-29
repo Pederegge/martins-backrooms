@@ -11,7 +11,7 @@ const OTHER = 8;                 // for en runde i en modus som ikke har fått s
 
 // Småting. Den som henter en ting, får dette hver gang.
 // lek er noe man gjør i jungelen eller Sandbox, én gang om dagen for hver ting, se play() i oppgaver.js. bok er noe nytt i samleboka, og pokal er en ny pokal.
-export const EXTRAS = { nugget: 10, banan: 5, kurv: 1, sted: 25, igjen: 10, hjem: 60, dagens: 30, nivaa: 1, lek: 5, bok: 10, pokal: 40 };
+export const EXTRAS = { nugget: 10, banan: 5, kurv: 1, sted: 50, igjen: 10, hjem: 60, dagens: 30, nivaa: 1, lek: 5, bok: 10, pokal: 40 };
 
 // Oppgavene. Hver liste gås gjennom ovenfra og ned, så de blir vanskeligere. Vil man ha andre oppgaver, er det bare å bytte linjene her.
 // on er det som teller, goal hvor mye som skal til, og best betyr at alt må skje i én runde. Er lista ferdig, kommer de med again på nytt.

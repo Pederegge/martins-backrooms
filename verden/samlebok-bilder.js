@@ -1,4 +1,4 @@
-// Laget av verktoy/bokbilder.cjs. Bildene i bilder/bokbilder-16.webp, i rekkefølgen de ligger.
+// Laget av verktoy/bokbilder.cjs. Bildene i bilder/bokbilder-17.webp, i rekkefølgen de ligger.
 export const [CELL, COLUMNS] = [256, 10];
 export const SHOWN = [
   'monster-vanlig', 'monster-liten', 'monster-stor', 'monster-sag', 'monster-kriger', 'monster-boddel', 'monster-mester', 'monster-skjold', 'monster-kryper', 'monster-hornet',
@@ -11,15 +11,11 @@ export const SHOWN = [
   'utstyr-snurr', 'utstyr-lyn', 'utstyr-pistol', 'utstyr-ild', 'utstyr-strom', 'utstyr-syre', 'utstyr-bue', 'utstyr-bazooka', 'utstyr-spyd', 'utstyr-ror',
   'utstyr-stein', 'utstyr-kokos', 'utstyr-klubbe', 'utstyr-bambusbue', 'utstyr-steinspyd', 'utstyr-skjold1', 'utstyr-skjold2', 'utstyr-skjold3', 'utstyr-skjold4', 'utstyr-busk',
   'evne-fart', 'evne-armer', 'evne-sjokk', 'evne-usynlig', 'evne-brol', 'evne-frys', 'evne-radar', 'dyr-kapybara', 'dyr-skilpadde', 'dyr-frosk',
-  'dyr-noodle', 'del-gulv', 'del-bro', 'del-stolpe', 'del-vegg', 'del-dor', 'del-rekkverk', 'del-stige', 'del-trapp', 'del-tak',
-  'del-pigger', 'del-start', 'del-mal', 'del-ring', 'del-lian', 'del-taubane', 'del-sklie', 'del-renne', 'del-sopp', 'del-sprett',
-  'del-huske', 'del-bom', 'del-stubbe', 'del-lykt', 'del-koye', 'del-bord', 'del-tonne', 'del-klokke', 'del-vimpler', 'del-flagg',
-  'del-totem', 'del-benk', 'del-krystall', 'del-banan', 'del-konge', 'spill-jungel', 'spill-duell', 'spill-overlev', 'spill-kokos', 'spill-gladiator',
-  'spill-sandbox', 'spill-ting', 'spill-uendelig', 'spill-bossjakt', 'spill-retro', 'hatt-party', 'hatt-propeller', 'hatt-cowboy', 'hatt-coconut', 'hatt-top',
-  'hatt-pirate', 'hatt-wizard', 'hatt-viking', 'ting-nese', 'ting-briller', 'ting-lapp', 'ting-band', 'ting-stjernebriller', 'ting-votter', 'ting-regnbue',
-  'ting-is', 'ting-lava', 'ting-gullhender', 'ting-and', 'ting-bobler', 'ting-salamander', 'ting-stjerner', 'ting-drage', 'ting-frosk', 'ting-skjelett',
-  'ting-ninja', 'ting-romfarer', 'ting-gull', 'ting-redehatt', 'ting-klosshatt', 'ting-smeltehjelm', 'ting-kokkehatt', 'ting-pipehatt', 'ting-astronauthjelm', 'ting-godteridrakt',
-  'ting-sukkerstav', 'ting-strossel', 'del-kjeksgulv', 'del-pepperkake', 'del-sukkerstang', 'del-slikkepinne', 'ting-piratdrakt', 'ting-sabel', 'ting-mynter', 'del-skipsvegg',
-  'del-skattekiste', 'del-kanon', 'del-skipsror', 'ting-robotdrakt', 'ting-kretsblad', 'ting-piksler', 'del-neongulv', 'del-stalvegg', 'del-robotape', 'del-plasmalampe',
-  'pokal', 'ting-monokkel', 'ting-sommerfugler', 'ting-romling', 'ting-galaksehender', 'ting-galakse',
+  'dyr-noodle', 'spill-jungel', 'spill-duell', 'spill-overlev', 'spill-kokos', 'spill-gladiator', 'spill-sandbox', 'spill-ting', 'spill-uendelig', 'spill-bossjakt',
+  'spill-retro', 'hatt-party', 'hatt-propeller', 'hatt-cowboy', 'hatt-coconut', 'hatt-top', 'hatt-pirate', 'hatt-wizard', 'hatt-viking', 'ting-nese',
+  'ting-briller', 'ting-lapp', 'ting-band', 'ting-stjernebriller', 'ting-votter', 'ting-regnbue', 'ting-is', 'ting-lava', 'ting-gullhender', 'ting-and',
+  'ting-bobler', 'ting-salamander', 'ting-stjerner', 'ting-drage', 'ting-frosk', 'ting-skjelett', 'ting-ninja', 'ting-romfarer', 'ting-gull', 'ting-exithatt',
+  'ting-blekksprut', 'ting-lappebamse', 'ting-kjegle', 'ting-tordensky', 'ting-banankasse', 'ting-ekstraoyne', 'ting-gladiatorhjelm', 'ting-pels-alien', 'ting-redehatt', 'ting-klosshatt',
+  'ting-smeltehjelm', 'ting-kokkehatt', 'ting-pipehatt', 'ting-astronauthjelm', 'ting-godteridrakt', 'ting-sukkerstav', 'ting-strossel', 'ting-piratdrakt', 'ting-sabel', 'ting-mynter',
+  'ting-robotdrakt', 'ting-kretsblad', 'ting-piksler', 'pokal', 'ting-monokkel', 'ting-sommerfugler', 'ting-romling', 'ting-galaksehender', 'ting-galakse',
 ];
