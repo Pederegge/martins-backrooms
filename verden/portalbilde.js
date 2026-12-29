@@ -13,7 +13,7 @@ export const PLACES = {
   jungel: { file: 3, high: 15, deep: 20 },
   gladiator: { file: 2, high: 0.9, deep: 14 },
   duell: { file: 3, high: 0.9, deep: 10 },
-  monsteret: { file: 2, high: 0.9, deep: 7, roof: 2.7 },
+  monsteret: { file: 3, high: 0.9, deep: 7, roof: 2.7 },
   kokos: { file: 1, high: 0.9, deep: 9 },
   ting: { file: 1, high: 0.9, deep: 8, roof: 2.7 },
   uendelig: { file: 1, high: 0.9, deep: 8, roof: 2.7 },
