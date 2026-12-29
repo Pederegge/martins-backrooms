@@ -16,6 +16,9 @@ const smooth = THREE.MathUtils.smoothstep;
 const mix = (a, b, k) => a.map((v, i) => THREE.MathUtils.lerp(v, b[i], k));
 const at = new THREE.Vector3();
 
+const ROUND = 0.5; // så stor plass en av dem tar rundt magen, i meter
+const [ahead, eye, gaze] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+
 export class Crew {
   constructor(game, seat) {
     Object.assign(this, { game, seat, mates: [], time: 0, done: new Set(), wild: 0, lean: 0, thin: 1 });
@@ -67,6 +70,9 @@ export class Crew {
     this.day += ((['inn', 'knapper', 'tunnel'].includes(part) ? 0 : 1) - this.day) * Math.min(1, delta);
     seat.updateWorldMatrix(true, false);
     const turned = Math.atan2(-seat.matrixWorld.elements[8], -seat.matrixWorld.elements[10]);
+    game.camera.getWorldPosition(eye);
+    game.camera.getWorldDirection(gaze);
+    const { elements } = game.camera.projectionMatrix, sees = Math.max(1.1, Math.atan(Math.hypot(1 / elements[0], 1 / elements[5]))) + 0.05; // fra midten og ut i hjørnet av bildet
     for (const mate of this.mates) {
       const [x, y, z, way] = mate.big && part === 'inn' ? this.squeeze(mate, time) : mate.seat;
       at.set(x, y, z).applyMatrix4(seat.matrixWorld);
@@ -80,6 +86,9 @@ export class Crew {
       if (mate.act?.name === 'tumble') mate.begin('sit');
       if (mate.act?.name === 'hop') mate.act.low = true; // det er tak rett over
       mate.update(delta, game.head, { x: at.x, z: at.z, act });
+      // De du ikke ser, tegnes først når du snur deg.
+      ahead.subVectors(at, eye).y += 0.35;
+      mate.chimp.root.visible = part !== 'fly' || gaze.angleTo(ahead) - Math.asin(Math.min(1, (mate.big ? 1.6 : 1) * ROUND / ahead.length())) < sees;
       if (!mate.big) continue;
       if (part !== 'inn') { this.wild += ((scary || part === 'hyper' ? 0.9 : 0.15) - this.wild) * Math.min(1, delta * 4); this.lean = 0.05 * this.wild * Math.sin(this.time * 11); this.thin = TIGHT; }
       const { root } = mate.chimp;
