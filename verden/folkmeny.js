@@ -1,11 +1,12 @@
 // Sidene i pausemenyen om dem du er sammen med: demp, blokker eller meld fra der du står, uten å gå til tavla i lobbyen.
 // Den nærmeste står øverst. Rommet står i rom.js, og grunnene er de samme som på tavla.
+import { MOST } from './menytavle.js';
 import { WHY } from './romtavle.js';
 import { VoicePage, voiceRow } from './talevalg.js';
 
 export class PeoplePages {
   constructor(menu) {
-    Object.assign(this, { menu, room: menu.game.together.room, voice: menu.game.together.voice, about: null, told: '', moves: '', sure: false, seen: '' });
+    Object.assign(this, { menu, room: menu.game.together.room, voice: menu.game.together.voice, about: null, told: '', moves: '', sure: false, seen: '', page: 0 });
     this.voicePage = new VoicePage(menu, 'folk');
     this.room.on('flytt', ({ seat, ok, done }) => {
       if (seat !== this.about) return;
@@ -36,10 +37,17 @@ export class PeoplePages {
     const seats = [...room.people.keys()].sort((a, b) => this.far(a) - this.far(b));
     // Din egen mikrofon står øverst, så den er lett å slå av.
     const mic = voice.able ? [{ name: voice.on ? 'TURN MY MIC OFF' : 'TURN MY MIC ON', about: voice.problem ? 'No microphone' : voice.silent ? `No sound from ${voice.micName}` : voice.on ? 'They can hear you' : 'Nobody can hear you', stay: true, run: () => voice.toggle() }] : [];
-    return [...mic, ...(room.open ? [] : voiceRow()), ...seats.map((seat) => ({
+    const top = [...mic, ...(room.open ? [] : voiceRow())];
+    // Er det flere enn det er plass til, blar du. De nærmeste står på den første siden.
+    const space = MOST - top.length - 1;
+    const each = seats.length > space ? space - 1 : space;
+    const pages = Math.max(1, Math.ceil(seats.length / each));
+    if (this.page >= pages) this.page = 0;
+    const more = pages > 1 ? [{ name: 'MORE APES', about: `Page ${this.page + 1} of ${pages}`, stay: true, run: () => { this.page = (this.page + 1) % pages; menu.turn('folk'); } }] : [];
+    return [...top, ...seats.slice(this.page * each, (this.page + 1) * each).map((seat) => ({
       name: room.nameOf(seat).toUpperCase(), about: voice.muted.has(seat) ? 'Muted' : voice.isLoud(seat) ? 'Talking' : voice.able && !room.people.get(seat).talk ? 'Has not turned on voice chat' : room.people.get(seat).lag ? 'On your team' : '', stay: true,
       run: () => { Object.assign(this, { about: seat, told: '', moves: '', sure: false }); menu.turn('person'); },
-    })), this.back('root', 'folk')];
+    })), ...more, this.back('root', 'folk')];
   }
 
   person() {

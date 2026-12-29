@@ -6,6 +6,7 @@ import { Builds } from './byggnett.js';
 import { signOf } from './gester.js';
 import { chosenHat } from './hatter.js';
 import { Guest, placeOf } from './gjest.js';
+import { Many } from './flertall.js';
 import { connect } from './flokk.js';
 import { Convoy } from './lagferd.js';
 import { FAMILY } from './familie.js';
@@ -43,6 +44,7 @@ export class Together {
     this.voice = new Voice(this);
     this.builds = new Builds(this);
     this.convoy = new Convoy(this);
+    this.many = new Many(game);
     connect(room);
     // Evnen til monsteret du er, synes og høres hos vennene også.
     game.onPower = (kind) => { if (!room.alone) room.tell('evne', kind); };
@@ -160,6 +162,7 @@ export class Together {
     room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null, owner: Boolean(game.tag?.on && !room.open), helper: game.tag?.which === 2 }); // de du ikke kjenner, får vite om skiltet fra tjenesten
     room.sayOwner(Boolean(game.tag?.on));
     this.send(now);
+    this.many.sort(this.guests);
     for (const [seat, guest] of this.guests) {
       guest.called(room.nameOf(seat));
       guest.update(delta, now, game, room.people.get(seat)?.me);

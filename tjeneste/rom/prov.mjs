@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { makePass, readPass, sign } from '../bevis.js';
 import { LASTS, memory } from './forelder.js';
 import { isName } from '../../verden/satser.js';
+import { weightOf } from './tak.js';
 
 const writePass = (secret, { who, name, voice }) => makePass(secret, { id: who, name, ape: 'natt', voice });
 const need = createRequire(`${process.env.MODULER ?? process.cwd()}/x.js`);
@@ -248,11 +249,13 @@ else try {
     const c = join(path === 'ny' ? ha.code : path); const who = (await c.next('hei')).who; assert.deepEqual(who.filter((p) => p.eier).map((p) => p.seat), [ha.seat]);
     a.send({ t: 'eier', b: null }); assert.equal((await b.next('eier')).on, false); for (const p of [a, b, c]) p.ws.close(); await quiet();
   }
-  // Åtte får plass på et åpent sted, og den niende får et nytt. Et rom med kode har fortsatt fire
+  // 24 får plass i lobbyen, og den neste får en ny. Jungelen har 16, og modusene færre. Et rom med kode har fortsatt fire
   await mf.dispose(); seats = ''; mf = make(10000); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
-  const crowd = []; for (let i = 0; i < 9; i++) { const p = join('apen'); crowd.push(await p.next('hei')); }
-  assert.deepEqual(crowd.map((x) => x.seat), [0, 1, 2, 3, 4, 5, 6, 7, 0]); assert.equal(crowd[7].who.length, 7); assert.equal(crowd[8].who.length, 0);
-  const wild = []; for (let i = 0; i < 7; i++) wild.push((await join('apen?sted=jungel').next('hei')).seat); assert.deepEqual(wild, [0, 1, 2, 3, 4, 5, 0], 'seks i jungelen');
+  for (const [place, many] of [['lobby', 24], ['jungel', 16], ['duell', 8], ['kokos', 4]]) {
+    const crowd = []; for (let i = 0; i <= many; i++) crowd.push(await join(`apen?sted=${place}`).next('hei'));
+    assert.deepEqual(crowd.map((x) => x.seat), [...Array(many).keys(), 0], place); assert.equal(crowd[many - 1].who.length, many - 1); assert.equal(crowd[many].who.length, 0);
+  }
+  assert.ok(Math.abs(weightOf(8) - 1) < 0.01 && weightOf(24) > 1.7 && weightOf(24) < 1.75, 'et fullt rom teller mer av taket');
   const own = join('ny'); const entry = (await own.next('hei')).code; for (let i = 0; i < 3; i++) await join(entry).next('hei'); assert.ok(await join(entry).end, 'den femte kommer ikke inn'); seats = '4';
   // Lag med noen man ikke kjenner: begge må si ja, laget er høyst fire, og de havner i samme runde
   {

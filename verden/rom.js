@@ -14,10 +14,11 @@ const PROTO = 1;                            // den samme som i tjeneste/rom/rom.
 // Er tallet borte, er utgaven fra før 28. desember 2026.
 export const TALKS = globalThis.APE_TALKS ?? 2;
 export const SEATS = 4;                     // i et rom med kode, og på et lag
-export const ROOMY = 8;                     // på et åpent sted
 
 // Navnene følger plassen i rommet. Ingen kan skrive sitt eget, så ingen kan røpe hvem de er.
-export const NAMES = [{ name: 'Rocket', colour: '#ff8a5c' }, { name: 'Biscuit', colour: '#ffd257' }, { name: 'Turbo', colour: '#7fd0ff' }, { name: 'Noodle', colour: '#c79bff' }, { name: 'Pickle', colour: '#8fe08a' }, { name: 'Waffle', colour: '#ff9ccf' }, { name: 'Pepper', colour: '#ff7474' }, { name: 'Bubble', colour: '#6fe3d2' }];
+export const NAMES = [{ name: 'Rocket', colour: '#ff8a5c' }, { name: 'Biscuit', colour: '#ffd257' }, { name: 'Turbo', colour: '#7fd0ff' }, { name: 'Noodle', colour: '#c79bff' }, { name: 'Pickle', colour: '#8fe08a' }, { name: 'Waffle', colour: '#ff9ccf' }, { name: 'Pepper', colour: '#ff7474' }, { name: 'Bubble', colour: '#6fe3d2' },
+  { name: 'Mochi', colour: '#ffb3a1' }, { name: 'Taco', colour: '#ffc56b' }, { name: 'Zippy', colour: '#a3b8ff' }, { name: 'Gizmo', colour: '#b7e36a' }, { name: 'Peanut', colour: '#e0b48a' }, { name: 'Jelly', colour: '#ff86e1' }, { name: 'Comet', colour: '#9fe8ff' }, { name: 'Pancake', colour: '#ffe58f' },
+  { name: 'Banjo', colour: '#ff9f6e' }, { name: 'Sprout', colour: '#6fdc8c' }, { name: 'Muffin', colour: '#e3a7ff' }, { name: 'Pogo', colour: '#f5ff7a' }, { name: 'Radish', colour: '#ff8fa3' }, { name: 'Yoyo', colour: '#8fd3b6' }, { name: 'Dumpling', colour: '#f0d9c0' }, { name: 'Ziggy', colour: '#88a8ff' }];
 
 const WHY = { 4001: 'The room is full.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Wait a minute.', 4006: 'Press UPDATE GAME.', 4007: 'Something went wrong.', 4008: 'You blocked someone there.', 4009: 'The open lobby is closed.', 4010: 'You need a break from open places.' };
 const OLD = 4006;                           // tjenesten vil ha en nyere utgave
@@ -58,7 +59,7 @@ const word = globalThis.APE_OPEN ?? stored(WORD, new URLSearchParams(location.se
 export const ROUNDS = ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt']; // modusene, der en ny runde åpnes når de andre er fulle
 export const OPEN_PLACES = { lobby: 'martins-kart', sandbox: 'sandbox', jungel: 'jungel', ...Object.fromEntries(ROUNDS.map((m) => [m, m])) };
 // Så mange er det plass til med folk du ikke kjenner, som FEWER i tjeneste/rom/aapent.js.
-export const placesIn = (place) => ({ jungel: 6, monsteret: 6, kokos: 4, gladiator: 4, overlev: 4, uendelig: 4, bossjakt: 4 })[place] ?? ROOMY;
+export const placesIn = (place) => ({ lobby: 24, jungel: 16, monsteret: 6, kokos: 4, gladiator: 4, overlev: 4, uendelig: 4, bossjakt: 4 })[place] ?? 8;
 export const lobbyOpen = () => roomsOpen() && (FOR_ALL || Boolean(word));
 
 // Et spørsmål til tjenesten utenom rommene. Svarer med null uten kontakt.
