@@ -4,7 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { nameOf } from '../../verden/satser.js';
 import { same, sign } from '../bevis.js';
 import { LASTS, WAITING, memory } from './forelder.js';
-import { weightOf } from './tak.js';
+import { LEFT, dayShare, weightOf } from './tak.js';
 
 export const SHUT = ['GB'];         // land den åpne lobbyen er stengt i
 const TEAM = 4;                     // på det meste i et lag
@@ -121,20 +121,23 @@ export class Fordeler extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.rooms = {};  // koden til rommet: { n, at, place }
+    this.friends = {}; // rommene med kode: { n, at }. De telles, men stoppes aldri herfra. Vi har et merke for rommet, og ikke koden
+    this.day = null;  // { day, rooms, players }: timer i dag, til gratisutgaven
     this.teams = {};  // laget: { code, left, at }
     this.moved = {};  // den som ble flyttet: { code, at }. Den kommer ikke tilbake til det samme rommet med en gang
     this.used = null; // { month, hours, at }
     ctx.blockConcurrencyWhile(async () => Object.assign(this, await ctx.storage.get('stand')));
   }
 
-  save() { return this.ctx.storage.put('stand', { rooms: this.rooms, teams: this.teams, moved: this.moved, used: this.used }); }
+  save() { return this.ctx.storage.put('stand', { rooms: this.rooms, friends: this.friends, teams: this.teams, moved: this.moved, used: this.used, day: this.day }); }
 
   // Rommet med flest folk der det er plass til hele laget. Med own er rommet bare for laget, og ingen andre settes inn der.
   // Svarer { code }, { out } når spilleren er stengt ute, eller { wait } når det ikke er flere rom.
   async place({ who, team = null, size = 1, not = null, place = PLACES[0], own = false }, now = Date.now()) {
     if ((await this.ctx.storage.get(`dom:${who}`))?.until > now) return { out: true };
     this.tick(now);
-    for (const [code, r] of Object.entries(this.rooms)) if (now - r.at > STALE) delete this.rooms[code];
+    for (const list of [this.rooms, this.friends]) for (const [code, r] of Object.entries(list)) if (now - r.at > STALE) delete list[code];
+    if (this.env.PLAN === 'gratis' && dayShare(this.day) + (this.env.PROVE ? Number(this.env.BRUKT ?? 0) : 0) >= LEFT) return { wait: true };
     for (const [name, t] of Object.entries(this.teams)) if (now - t.at > TICKET) delete this.teams[name];
     for (const [name, m] of Object.entries(this.moved)) if (now - m.at > TICKET) delete this.moved[name];
     const shun = (code) => code === not || code === this.moved[who]?.code;
@@ -152,12 +155,28 @@ export class Fordeler extends DurableObject {
     return { code };
   }
 
-  // Teller timene rommene har stått åpne denne måneden, etter hvor mange som er i dem.
+  // Teller timene alle rommene har stått åpne denne måneden og i dag, etter hvor mange som er i dem.
   tick(now) {
     const month = new Date(now).toISOString().slice(0, 7);
     if (this.used?.month !== month) this.used = { month, hours: 0, at: now };
-    this.used.hours += (Object.values(this.rooms).reduce((sum, r) => sum + weightOf(r.n ?? 1), 0) * Math.max(0, now - this.used.at)) / 36e5;
+    const day = new Date(now).toISOString().slice(0, 10);
+    if (this.day?.day !== day) this.day = { day, rooms: 0, players: 0 };
+    const all = [...Object.values(this.rooms), ...Object.values(this.friends)];
+    const hours = Math.max(0, now - this.used.at) / 36e5;
+    this.used.hours += all.reduce((sum, r) => sum + weightOf(r.n ?? 1), 0) * hours;
+    this.day.rooms += all.length * hours;
+    this.day.players += all.reduce((sum, r) => sum + (r.n ?? 1), 0) * hours;
     this.used.at = now;
+  }
+
+  // Hvor mange det er i rommene med kode, til prøvene.
+  tally() { return Object.values(this.friends).map((r) => r.n); }
+
+  // Et rom med kode sier hvor mange det er der nå.
+  async friendly(id, n) {
+    this.tick(Date.now());
+    if (n > 0) this.friends[id] = { n, at: Date.now() }; else delete this.friends[id];
+    await this.save();
   }
 
   get most() { return ROOMS.find(([part]) => this.used.hours < part * HOURS)[1]; }

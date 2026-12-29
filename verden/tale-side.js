@@ -2,7 +2,7 @@
 // De over 13 gjør det selv. For yngre må en voksen si ja, se alder.js. Den samme bryteren er i menyene i spillet, se talevalg.js.
 import { bornIn, byPost, friendsOpen, isTeen, mayMeet, mayTalk, parentSays, settled, switchOpen } from './alder.js';
 import { askParent, byMail, parentState, takeBack } from './forelder.js';
-import { lobbyOpen, roomsOpen } from './rom.js';
+import { strangersTalk, roomsOpen } from './rom.js';
 import { askMicrophone, voiceWorks } from './tale.js';
 
 const SIGN = 'A microphone sign shows when the microphone is on. Press the left stick to turn it off.';
@@ -64,8 +64,8 @@ export function voiceSwitch(button, panel) {
   if (!roomsOpen() || !voiceWorks()) return;
   const page = fold(button, panel);
   const TITLE = 'Voice chat';
-  const rules = () => list(lobbyOpen() ? OPEN_RULES : RULES);
-  const allowed = () => (lobbyOpen() ? mayMeet() : mayTalk());
+  const rules = () => list(strangersTalk() ? OPEN_RULES : RULES);
+  const allowed = () => (strangersTalk() ? mayMeet() : mayTalk());
   // Valget kan være med fra en annen adresse, og da har nettleseren ikke fått lov til å bruke mikrofonen her.
   let asks = false;
   const draw = () => {
@@ -94,14 +94,14 @@ export function voiceSwitch(button, panel) {
       const back = make('button', 'Take back permission', { type: 'button', onclick: async () => { if (await takeBack()) { draw(); page.close(); } else told.textContent = LOST; } });
       page.open(TITLE, rules(), make('button', 'Turn on', { type: 'button', onclick: async () => { told.textContent = await turnOn(); } }), ...(byPost() ? [back] : []), told);
     } else if (byMail) parent();
-    else page.open(TITLE, rules(), grownUp('Allow', () => { parentSays(lobbyOpen() ? true : 'venner'); return turnOn(); }, page.close));
+    else page.open(TITLE, rules(), grownUp('Allow', () => { parentSays(strangersTalk() ? true : 'venner'); return turnOn(); }, page.close));
   };
   // Forelderen får en e-post, bekrefter at den er voksen, og svarer på vår egen side.
   const parent = async (told = '') => {
     page.open(TITLE, make('p', 'One moment.'));
     const state = await parentState();
     if (!page.mine) return;
-    if (state === 'ja' || (state === 'venner' && !lobbyOpen())) { show(); return; }
+    if (state === 'ja' || (state === 'venner' && !strangersTalk())) { show(); return; }
     const words = make('p', told, { role: 'status' });
     const cancel = make('button', 'Close', { type: 'button', onclick: page.close });
     if (state === 'borte') page.open(TITLE, make('p', LOST), cancel);
