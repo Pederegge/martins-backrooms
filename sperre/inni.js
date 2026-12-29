@@ -47,6 +47,7 @@
       const g = T.game; const c = g.camera.clone(); const V = g.head.constructor;
       c.position.set(x, y, z); c.lookAt(new V(tx, ty, tz)); c.updateMatrixWorld(true);
       const kids = g.camera.children.filter((k) => k.visible); kids.forEach((k) => { k.visible = false; });
+      for (const o of [g.bane?.scenery?.meadow, g.bane?.scenery?.thicket]) o?.around?.all(); // plantene bak deg tegnes ellers ikke
       g.scene.add(c); T.dry = false;
       try { T.render(g.scene, c); return g.renderer.domElement.toDataURL('image/png'); } finally { T.dry = true; g.scene.remove(c); kids.forEach((k) => { k.visible = true; }); }
     },
