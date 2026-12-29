@@ -5,6 +5,7 @@
 // men portene du har åpnet og kortene du har funnet, beholder du. En kokosnøtt feller en vakt, og den kan knuse lyskasterne.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { PipFilm } from './gjensyn.js';
 import { CELL } from './bane.js';
 import { CONSOLE, FENCES, GATEWAY, GRASS, LAMPS, LINES, PALMS, ROUTES, ground } from './oya.js';
 import { Cage } from './bur.js';
@@ -66,7 +67,6 @@ const [ON, ALONE, LEFT] = [0.27, 10, 6]; // så nær ansiktet hans må brillene 
 const LIFTS = [0.3, 1.1];               // sekundene du bruker på å ta dem opp fra bakken
 const [PEEKS, STEPS] = [0.8, 1.7];     // sekunder før han tør, og så lang tid tar det ut av buret
 const JUMPS = 0.75;                    // sekunder i lufta inn i portalen
-const HUG = [6.4, 9];                  // sekunder etter klemmen, og uten den, før alarmen går
 const DUCK = [0.2, 0.12];              // så mye må du dukke i brillene før bladene er over deg, og før de er av igjen
 
 const clamp = THREE.MathUtils.clamp;
@@ -529,13 +529,6 @@ export class Island {
     const { game, friends, fitting: f } = this;
     const { head } = game;
     f.time += delta;
-    if (f.on) {
-      // Klemmen, og så det han vet. Så går alarmen.
-      if (f.hugged && !f.told && f.time - f.hugged > 1.2) { f.told = true; talk(game, mate, 'They took Bo and Kiki!', 'redd'); }
-      if (f.told && !f.plan && f.time - f.hugged > 4) { f.plan = true; talk(game, mate, 'I can hack the portal!', 'kom'); }
-      if (this.alarm || (f.hugged && f.time - f.hugged > HUG[0]) || f.time - f.on > HUG[1]) { this.fitting = null; this.flee(); }
-      return;
-    }
     const face = mate.chimp.figure.bones.Hode.getWorldPosition(new THREE.Vector3());
     face.y += 0.13 * mate.size;
     const [side, hand] = Object.entries(game.inVR ? game.hands() : {}).sort((a, b) => a[1].position.distanceTo(face) - b[1].position.distanceTo(face))[0] ?? [];
@@ -552,17 +545,18 @@ export class Island {
     if (!there && f.time < ALONE && far < LEFT && !this.alarm) return;
     this.see(mate);
     f.mesh.removeFromParent();
-    f.on = f.time;
     friends.post = null;
     friends.stay = { ...this.cage.front };
     friends.place.home.r = 1;
-    if (this.alarm) return;
+    this.fitting = null;
+    if (this.alarm) { this.flee(); return; }
     if (there) game.shudder(0.45, 90, side);
     game.sound.from('knapp', face.toArray(), { level: 0.6, rate: 1.5, reach: 3 });
-    mate.cry('sjimp-glad', 1.3);
-    talk(game, mate, 'I can see you, Ace!', 'jubel');
-    mate.onHug = () => { f.hugged = f.time; game.shudder(0.25, 500); };
-    mate.begin('seek', { length: 6 });
+    // Han ser at det er deg, dere klemmer, og så sier han det han vet. Så går alarmen, se gjensyn.js.
+    const { x, z, heading } = this.bane.cage;
+    const { front } = this.cage;
+    const clear = { x: front.x + 1.2 * Math.sin(heading), z: front.z + 1.2 * Math.cos(heading) }; // et par skritt unna gitteret
+    this.quest.finale = new PipFilm(game, { spot: clear, avoid: { x, z, r: 1.5 }, from: { x: head.x, z: head.z }, mates: friends.mates }, () => { game.arrive(true); this.flee(); });
   }
 
   see(mate) { this.seeing = true; if (mate.also) mate.also.visible = true; }

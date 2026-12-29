@@ -30,6 +30,7 @@ import { CopyClock } from './kopiklokke.js';
 import { Cameras } from './kopikameraer.js';
 import { HandMarks, along, trail } from './haandmerker.js';
 import { route } from './etterlatt.js';
+import { BoFilm } from './gjensyn.js';
 
 const GATE = { x: 16, y: 21 };
 const START = { x: 16, y: 27, turn: 0 };
@@ -594,13 +595,20 @@ export class Copies {
     this.count();
     this.friends.gather(game.head, 9);
     this.friends.post = this.friends.stay = null;
-    this.friends.join(BO.id, ape).begin('beat', { length: 1.8 });
+    this.friends.join(BO.id, ape);
     this.bold = 0;
     this.brood = room;
     ape.root.visible = false;
     this.friends.cuddle.known.add(BO.id);
     game.sound.once('bit');
-    talk(game, this.friends.mates.find((m) => m.id === BO.id), this.quest.keeps?.has(BO.wears) ? 'My scarf! Nice one.' : 'Get behind me!', this.quest.keeps?.has(BO.wears) ? 'jubel' : 'redd');
+    // Du gir ham skjerfet, om du fant det, og så en high five, se gjensyn.js.
+    const { mates } = this.friends;
+    this.quest.finale = new BoFilm(game, { spot: { x: ape.x, z: ape.z }, from: { x: game.head.x, z: game.head.z }, mates }, Boolean(this.quest.keeps?.has(BO.wears)), () => {
+      game.arrive(true);
+      const bo = mates.find((m) => m.id === BO.id);
+      bo.begin('beat', { length: 1.8 });
+      talk(game, bo, 'Get behind me!', 'redd');
+    });
   }
 
   // Et rom til er løst.
