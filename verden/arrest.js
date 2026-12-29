@@ -1,6 +1,7 @@
 // Arrestasjonen i kopiverdenen, se kikirom.js. Alarmen går, taket rives av, kjempene ser ned på dere, og vakter med spyd stormer inn fra to kanter og stiller seg i ring rundt deg, Bo og Pip.
 // Bo stiller seg foran deg, og Pip tar deg i hånda. Så smekker det lås rundt håndleddene dine, ringen strammes, og de driver dere inn i arenaen.
 import * as THREE from 'three';
+import { fetchReel } from './kino.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { mist, shade } from '../monstre/skygger.js';
 import { loadGuards } from './vakter.js';
@@ -98,6 +99,7 @@ export class Arrest {
     this.giants = new Giants(this.group, quest.game, AROUND.length);
     this.guards = [];
     Object.assign(this, { doors, free });
+    fetchReel('arena-2'); // filmen når dere føres inn
     quest.game.sound.score?.heart('innmarsj'); // marsjen lastes mens alarmen går
     loadGuards().then(({ f }) => { if (!this.gone) this.enlist(f); }).catch((error) => { console.error(error); });
     const steel = new THREE.MeshBasicMaterial({ color: '#8dffd2' });
