@@ -112,6 +112,26 @@ export class Reel {
     this.moved = time;
   }
 
+  // Mellom to stykker av opptaket vises levende bilder. Da er lerretet borte, og opptaket venter der det neste stykket begynner.
+  rest(next) {
+    if (this.resting) return;
+    this.resting = true;
+    this.root.visible = false;
+    this.game.camera.layers.mask = this.saw;
+    this.game.wordsAt = this.said;
+    if (this.line) this.game.wordsOn = null;
+    this.video.pause();
+    if (next !== undefined) this.video.currentTime = next;
+  }
+
+  wake() {
+    if (!this.resting) return;
+    this.resting = false;
+    this.root.visible = true;
+    this.game.camera.layers.set(DARK);
+    if (this.line) { this.game.wordsOn = this.line; this.hang(); } else this.game.wordsAt = WORDS;
+  }
+
   // Bildet følger klokka til filmen. Svarer false når opptaket har stoppet opp.
   update(time, delta) {
     const { video } = this;

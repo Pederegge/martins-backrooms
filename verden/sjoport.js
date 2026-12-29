@@ -45,6 +45,26 @@ export function submerge(f, ...clears) {
   for (const o of f.hidden) o.visible = false;
 }
 
+// Et sted i vannet der du ser hele porten, med god plass til fjellet rundt. Porten er på bunnen av gropa, og sidene der er bratte.
+export function seesGate(f, at, want = 0) {
+  const { bane } = f.game;
+  const low = -bane.deepAt(at.x, at.z);
+  const door = V(at.x, low + 3, at.z);
+  let best = null;
+  for (let k = 0; k < 24; k++) for (const far of [8.5, 7.5, 6.5]) for (const up of [2.6, 4]) {
+    const turn = (Math.ceil(k / 2) * (k % 2 ? 1 : -1) * Math.PI) / 12;
+    const eye = V(at.x + Math.sin(want + turn) * far, low + up, at.z + Math.cos(want + turn) * far);
+    if (!bane.isInside(eye.x, eye.z) || eye.y < 1 - bane.deepAt(eye.x, eye.z) || bane.massive?.touches(eye.x, eye.y, eye.z, 1.2)) continue;
+    const near = door.clone().lerp(eye, 2.4 / far); // selve porten skal ikke telle med
+    if (bane.massive && !bane.massive.sees(eye, near)) continue;
+    const worth = far - 3 * Math.abs(Math.sin(want + turn)) - (Math.cos(want + turn) < 0 ? 6 : 0) - 0.4 * up;
+    if (!best || worth > best.worth) best = { eye, worth };
+  }
+  const { x, y, z } = best?.eye ?? V(at.x, low + 2.6, at.z + 6);
+  f.stand(x, z, at, 0.05);
+  f.raise(y);
+}
+
 export function emerge(f) { for (const o of f.hidden ?? []) o.visible = true; f.hidden = []; }
 
 // Filmen låner dyret. Alt settes tilbake når filmen er over.
@@ -128,14 +148,10 @@ export class AngryFilm extends Cuts {
 
 const HUNT = [
   { long: 4.2, go(f) {
-    const { bane } = f.game;
     const { gate: at } = f;
     lane(f);
     submerge(f, 'tang');
-    const want = Math.atan2(f.start.x - at.x, f.start.z - at.z);
-    const spot = [0, 0.4, -0.4, 0.9, -0.9, 1.5, -1.5, 2.2, -2.2].flatMap((turn) => [10, 8, 5.5].map((far) => [far - Math.abs(turn), at.x + Math.sin(want + turn) * far, at.z + Math.cos(want + turn) * far])).filter(([, x, z]) => bane.isInside(x, z) && !bane.wallsBetween(x, z, at.x, at.z)).sort((p, q) => q[0] - p[0])[0];
-    f.stand(spot?.[1] ?? at.x, spot?.[2] ?? at.z + 6, at, 0.04);
-    f.raise(2.4 - bane.deepAt(at.x, at.z));
+    seesGate(f, at, Math.atan2(f.start.x - at.x, f.start.z - at.z));
   }, play(f, t) {
     if (f.at(0.3)) { f.hear('porttung', { ...f.gate, y: f.low + 3 }, 1.5, 20); f.game.shudder?.(0.4, 600); }
     if (f.at(1.3)) { f.dive.openGate(); f.hear('port', { ...f.gate, y: f.low + 1.5 }, 1.6, 20); f.game.shudder?.(0.6, 700); }

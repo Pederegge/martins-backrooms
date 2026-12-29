@@ -7,16 +7,17 @@ import { portrait } from './naerbilde.js';
 
 const [BO, KIKI, PIP] = FRIENDS;
 const GLOW = evenLight([0.2, 0.28, 0.26], [0.36, 0.46, 0.42], [0.1, 0.06, 0.03]);
-const SEAT = [0, 0.95, -0.05];   // setet ditt i jageren: til siden, opp fra gulvet og framover
+const TUB = 0.72;                // bunnen i jageren over gulvet i hangaren. Kanten er 0,8 meter høyere, så hodene stikker opp
+const SEAT = [0.42, TUB + 0.22, 0.7]; // setet ditt i jageren: til siden, opp fra gulvet og framover
 const SIDE = 1.75;               // herfra hopper de opp, meter til siden for midten
 const RUN = 3.4;                 // meter i sekundet
 const HOP = 0.7;                 // sekunder i lufta
 // Den som løper, når den legger av sted, hvor den løper, når den hopper, og hvor den sitter. Bo er sist og må løpe hele veien.
 const RUNNERS = [
   { late: 0, lane: 0, seat: SEAT },
-  { who: KIKI, late: 0.12, lane: 0.95, seat: [0.66, 1.05, 0.02] },
-  { who: PIP, late: 0.3, lane: -0.8, seat: [-0.5, 1.5, 0.8] },
-  { who: BO, late: 1.0, lane: 0.3, seat: [-0.1, 1.45, -1] },
+  { who: KIKI, late: 0.12, lane: 0.95, seat: [-0.45, TUB + 0.22, -0.35] },
+  { who: PIP, late: 0.3, lane: -0.8, seat: [-0.42, TUB + 0.3, 0.75] },
+  { who: BO, late: 1.0, lane: 0.3, seat: [0.42, TUB + 0.08, -0.45] },
 ];
 const WAY = [0.1, 0.995];         // veien fra jageren mot døra: til siden og framover
 const smooth = THREE.MathUtils.smoothstep;
@@ -32,8 +33,8 @@ const SHOTS = [
   // Sett fra bak jageren: fire aper kommer inn døra i enden av hallen og løper alt de kan mot deg og skipet.
   { long: 3.4, go(f) {
     cast(f, [0, 0, 0, 0]);
-    for (const [i, h] of f.outs.entries()) if (h) { h.far = 7 + [0.6, 1.5, 0, 3.2][i]; h.chimp.heading = Math.atan2(-f.side * WAY[0], -WAY[1]); }
-    f.stand(at(f, 4.6, -3).x, at(f, 0, -3).z, at(f, 2.9, 5), 0.02);
+    for (const [i, h] of f.outs.entries()) if (h) { h.far = 7 + [1.5, 2.2, 1, 3.4][i]; h.chimp.heading = Math.atan2(-f.side * WAY[0], -WAY[1]); }
+    f.stand(at(f, 3.1, -1.7).x, at(f, 0, -1.7).z, at(f, 3.5, 6), 0.02); // midt i gangen mellom skipet og veggen
     f.raise(f.floor + 0.7);
   }, play(f, t, delta) {
     for (const [i, h] of f.outs.entries()) {
@@ -71,7 +72,7 @@ const SHOTS = [
     if (f.at(0.5)) f.think('“Wait for me!”', 1.6);
   } },
   // Pip er inne. Han holder pusten, og så skjønner han at de klarte det.
-  portrait({ long: 2.6, far: [0.95, 0.85], turn: (f) => -25 * f.side, who(f) {
+  portrait({ long: 2.6, high: 0.35, far: [1.05, 0.95], turn: (f) => -25 * f.side, who(f) {
     f.outs = RUNNERS.map(({ who, seat }) => f.hero({ ...at(f, seat[0] * f.side, seat[2]), y: f.floor + seat[1], heading: 0, who: who ?? null, light: GLOW }));
     return f.outs[2];
   }, beats: [
