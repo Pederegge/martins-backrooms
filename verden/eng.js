@@ -296,8 +296,7 @@ function meadow(bane, light, ground, lines) {
       }`,
   }));
   mesh.frustumCulled = false;
-  const fields = new THREE.Mesh(instanced(simple(), wide.length / 4, { place: [wide, 4], tint: [hue, 4] }), mesh.material.clone());
-  fields.material.uniforms = look.shared;
+  const fields = new THREE.Mesh(instanced(simple(), wide.length / 4, { place: [wide, 4], tint: [hue, 4] }), new THREE.ShaderMaterial({ uniforms: look.shared, side: THREE.DoubleSide, vertexShader: mesh.material.vertexShader, fragmentShader: mesh.material.fragmentShader })); // ikke clone(), den prøver å kopiere bildene i uniforms
   fields.material.vertexShader = fields.material.vertexShader.replace('smoothstep(24.0, 18.0, vDist)', '1.35 * smoothstep(34.0, 26.0, vDist)').replaceAll('0.24 + 0.1 * s', '0.4 + 0.16 * s');
   fields.frustumCulled = false;
   mesh.add(fields);

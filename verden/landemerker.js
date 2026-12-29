@@ -399,13 +399,17 @@ export const nebula = (planet, sun) => dome({}, /* glsl */`
 
 // Planter som lyser i mørket: små klynger med hatter på tynne stilker.
 export function glowcaps(glow, spots, at) {
-  for (const [n, [x, z]] of spots.entries()) for (let i = 0; i < 5; i++) {
+  for (const [n, [x, z]] of spots.entries()) for (let i = 0; i < 4; i++) {
     const [a, far, tall] = [roll(n * 7 + i) * FULL, 0.06 + 0.26 * roll(n * 3 + i * 5), 0.12 + 0.26 * roll(n * 5 + i * 3)];
     const [px, pz] = [x + Math.sin(a) * far, z + Math.cos(a) * far], y = at(px, pz), r = tall * 0.42;
-    const tint = [[0.05, 0.75, 0.85], [0.1, 0.95, 0.5], [0.6, 0.2, 1.0]][(n + (i > 3 ? 1 : 0)) % 3];
+    const tint = [[0.05, 0.75, 0.85], [0.1, 0.95, 0.5], [0.6, 0.2, 1.0]][(n + (i > 2 ? 1 : 0)) % 3];
     glow.add(new THREE.CylinderGeometry(0.008, 0.014, tall, 4, 1, true), move(px, y + tall / 2, pz), tint.map((c) => c * 0.22));
-    const cap = new THREE.SphereGeometry(r, 8, 4, 0, FULL, 0, Math.PI * 0.55), p = cap.attributes.position, colours = [];
-    for (let v = 0; v < p.count; v++) for (const c of tint) colours.push(c * (0.35 + 0.75 * (1 - Math.max(0, p.getY(v)) / r)));
+    const cap = new THREE.SphereGeometry(r, 10, 4, 0, FULL, 0, Math.PI * 0.58), p = cap.attributes.position, colours = [];
+    for (let v = 0; v < p.count; v++) {
+      // Mørk hatt som lyser i kanten, med lyse prikker oppå.
+      const up_ = Math.max(0, p.getY(v)) / r, spot = up_ > 0.3 && up_ < 0.95 && roll(v * 3.7 + n) > 0.72 ? 0.55 : 0;
+      for (const c of tint) colours.push(c * (0.07 + 0.95 * (1 - up_) ** 2.2) + spot * (0.25 + 0.6 * c));
+    }
     glow.add(cap, move(px, y + tall - r * 0.3, pz), colours);
   }
 }
