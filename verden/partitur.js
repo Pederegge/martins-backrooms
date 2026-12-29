@@ -153,7 +153,7 @@ export class Score {
   // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. watched er sann når noe er ute etter deg uten at du merker det ennå. race er løpet du er i, se loypelaat.js, og near når du står på plassen der det begynner. turns er sann når scenen snur, så høydepunktet som er i gang, må vike for temaet dens. song er navnet på låta stedet ber om, se havlaat.js. Svarer ja i det øyeblikket jakten begynner.
   update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1, watched = false, race = null, turns = false, song = null } = {}) {
     if (song && this.pulsing) { if (this.sea) this.sea.pick(SONGS[song]); else this.sea = new SeaSong(this.context, this.output, SONGS[song]); }
-    this.sea?.update(delta, (song || !this.sea.song.asked) && !watched && !hunted && tension < this.sea.song.calm && !only && !act && !this.moment && this.hunting <= 0 && (left === null || left > RUSH + 5 || this.silent));
+    this.sea?.update(delta, (song || !(this.sea.song.asked || theme)) && !watched && !hunted && tension < this.sea.song.calm && !only && !act && !this.moment && this.hunting <= 0 && (left === null || left > RUSH + 5 || this.silent));
     if (race && !this.race) this.race = new RaceSong(this.context, this.output); // hentes når du nærmer deg gongene
     this.race?.update(race?.near ? null : race);
     if (this.race?.playing) {
@@ -227,7 +227,7 @@ export class Score {
       if (chasing && this.since > CHASE[1]) this.shine('jakt', CHASE[0]);
       const theme = THEMES[main];
       const floor = NEVER[this.key] ?? 0;
-      const low = chasing ? UNDER.jakt : this.sea?.playing || this.sea?.song.alone ? 0 : theme ? this.under(delta, theme) * (theme.swells ? 0.4 + 0.06 * Math.round(10 * Math.min(1, heat)) : 1) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
+      const low = chasing ? UNDER.jakt : this.sea?.playing || (main === this.home && this.sea?.song.alone && tension < this.sea.song.calm) ? 0 : theme ? this.under(delta, theme) * (theme.swells ? 0.4 + 0.06 * Math.round(10 * Math.min(1, heat)) : 1) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
       if (!theme && !this.sea && !this.moment && !low && dark && (this.visit -= delta) <= 0) this.shine('rolig', VISIT[0]);
       const kind = this.moment?.kind;
       if (kind === 'jakt') this.since = 0;
