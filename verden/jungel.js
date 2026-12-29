@@ -360,7 +360,7 @@ export class Jungle {
       c = lit(c, vP, vN, 0.0, 0.05, vec2(shadeAt(vP).x, 1.0), 1.0); ${DONE} }`));
     if (cut) top.position.set(STUMP.x, STUMP.top, STUMP.z);
     if (cut || tables.length) this.add(top); else { top.geometry.dispose(); top.material.dispose(); }
-    this.fungi = mushrooms(this, [...this.bane.trunks.filter((t) => t.tree), ...(cut ? [{ x: STUMP.x, z: STUMP.z, r: STUMP.r }] : []), ...this.roots.slice(0, 60).filter((t) => t.trunk && Math.hypot(t.x - MIDDLE, t.z - 38) < 21).map((t) => ({ x: t.x, z: t.z, r: t.trunk }))].filter((t, i, all) => all.findIndex((o) => o.x === t.x && o.z === t.z) === i && (!this.bane.range || t.z > LANE.z1 - FUNGI)), instanced, DONE);
+    this.fungi = mushrooms(this, [...this.bane.trunks.filter((t) => t.tree), ...(cut ? [{ x: STUMP.x, z: STUMP.z, r: STUMP.r }] : []), ...this.roots.slice(0, 60).filter((t) => t.trunk && Math.hypot(t.x - MIDDLE, t.z - 38) < 21).map((t) => ({ x: t.x, z: t.z, r: t.trunk }))].filter((t, i, all) => all.findIndex((o) => o.x === t.x && o.z === t.z) === i && (!this.bane.range || t.z > LANE.z1 - FUNGI)), instanced, DONE, this.bane.range?.log);
   }
 
   leaves() {
@@ -457,7 +457,14 @@ export class Jungle {
     this.add(instanced(plant(8, bends), ...swap(grow(190, 10.5, 1.3, 0.75), this.make(BLADE('fern', 0.34, 1.45, 1.4), leaf('mix(vec3(0.65, 0.75, 0.5), vec3(1.1, 0.98, 0.62), vSeed)'), LEAF('0.05')))));
     this.add(instanced(plant(6, bends), ...swap(grow(105, 31.5, 1.9, 0.9), this.make(BLADE('broad', 0.36, 1.85, 1.2), leaf('mix(vec3(0.55, 0.72, 0.6), vec3(0.95, 0.9, 0.6), vSeed)'), LEAF('0.22')))));
     // Små planter som dekker bunnen, og blomster langs stien.
-    this.add(instanced(plant(5, 2), ...swap(grow(420, 57.5, 0.95, 0.24, 0.2), this.make(BLADE('fern', 0.36, 1.2, 1.1), leaf('vec3(0.8, 0.82, 0.5)'), LEAF('0.0')))));
+    const low = grow(420, 57.5, 0.95, 0.24, 0.2);
+    if (bane.range?.log) for (let i = 0; i < 26; i++) { // små bregner som vokser inntil stokken
+      const x = bane.range.log.x - 5 + 10 * ((i * 0.618 + 0.2) % 1);
+      const z = bane.range.log.z + (i % 3 ? -1 : 1) * (0.27 + 0.12 * roll(i + 3.3));
+      low[0].push([x, bane.earthAt(x, z) - 0.02, z, roll(i + 8.8)]);
+      low[1].push([0.2 + 0.2 * roll(i * 1.9), 0, 0, 0]);
+    }
+    this.add(instanced(plant(5, 2), ...swap(low, this.make(BLADE('fern', 0.36, 1.2, 1.1), leaf('vec3(0.8, 0.82, 0.5)'), LEAF('0.0')))));
     const cross = mergeGeometries([0, 1.57].map((a) => new THREE.PlaneGeometry(0.5, 1).translate(0, 0.48, 0).rotateY(a)));
     this.add(instanced(cross, ...swap(grow(46, 83.5, 1.5, 0.5, 0.95), this.make(`attribute vec4 place, extra;
       void main() {
@@ -798,7 +805,8 @@ export class Jungle {
   log() {
     const { log: lies } = this.bane;
     if (!lies) return;
-    const g = new THREE.CylinderGeometry(0.32, 0.36, 11, 20, 14).rotateZ(Math.PI / 2);
+    const near = Boolean(this.bane.range); // der man står rett bak den og kaster, har den greinstubber og puter av mose
+    let g = new THREE.CylinderGeometry(0.32, 0.36, 11, near ? 28 : 20, near ? 40 : 14).rotateZ(Math.PI / 2);
     const at = g.attributes.position;
     for (let i = 0; i < at.count; i++) { // litt bulkete, og ikke helt rund
       const a = Math.atan2(at.getY(i), at.getZ(i));
@@ -807,8 +815,23 @@ export class Jungle {
       at.setZ(i, at.getZ(i) * k);
     }
     g.computeVertexNormals();
-    const m = this.add(new THREE.Mesh(g, this.make('void main() { vSeed = 0.4; vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal; vP = w.xyz; vUv = vec2(atan(position.y, -position.z) * 0.32 + 0.5, position.x / 1.7); gl_Position = projectionMatrix * viewMatrix * w; }', `void main() {
-      ${this.barkCode.replace('texture2D(uNoise, vec2(vUv.x * 0.21, vP.y * 0.13)).a', '0.3 * vN.y + texture2D(uNoise, vP.xz * 0.23).a')}
+    const mossy = (part, much) => part.setAttribute('moss', new THREE.Float32BufferAttribute(new Float32Array(part.attributes.position.count).fill(much), 1));
+    if (near) {
+      const parts = [mossy(g, 0)];
+      for (const [x, turn, long] of [[-3.1, 0.5, 0.34], [-0.9, -0.7, 0.24], [1.7, 0.75, 0.3], [3.9, -0.4, 0.36]]) parts.push(mossy(new THREE.CylinderGeometry(0.055, 0.1, long, 10, 3).translate(0, 0.27 + long / 2, 0).rotateZ(-0.35 * Math.sign(turn)).rotateX(turn).translate(x, 0, 0), 0));
+      for (let i = 0; i < 22; i++) {
+        const cushion = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+        const p = cushion.attributes.position;
+        for (let k = 0; k < p.count; k++) { const s = 1 + 0.16 * Math.sin(p.getX(k) * 5 + i) * Math.cos(p.getZ(k) * 6 + i * 2); p.setXYZ(k, p.getX(k) * s, p.getY(k) * s, p.getZ(k) * s); }
+        cushion.scale(0.14 + 0.24 * roll(i + 0.3), 0.045 + 0.05 * roll(i + 0.7), 0.1 + 0.1 * roll(i + 1.1)).translate(0, 0.3, 0).rotateX((roll(i + 2.2) - 0.4) * 1.5).translate(-5 + 10 * ((i * 0.618) % 1), 0, 0);
+        cushion.computeVertexNormals();
+        parts.push(mossy(cushion, 1));
+      }
+      g = mergeGeometries(parts);
+    } else mossy(g, 0);
+    const m = this.add(new THREE.Mesh(g, this.make('attribute float moss; void main() { vSeed = moss; vec4 w = modelMatrix * vec4(position, 1.0); vN = mat3(modelMatrix) * normal; vP = w.xyz; vUv = vec2(atan(position.y, -position.z) * 0.32 + 0.5, position.x / 1.7); gl_Position = projectionMatrix * viewMatrix * w; }', `void main() {
+      ${this.barkCode.replace('texture2D(uNoise, vec2(vUv.x * 0.21, vP.y * 0.13)).a', this.bane.range ? '0.42 * vN.y - 0.2 + vSeed * 0.5 + 0.75 * texture2D(uNoise, vec2(vP.x * 0.31, vUv.x * 0.7)).a' : '0.3 * vN.y + texture2D(uNoise, vP.xz * 0.23).a')}
+      ${this.bane.range ? 'c *= mix(vec3(2.1, 1.75, 1.5), vec3(1.15), moss);' : ''}
       vec3 s = shadeAt(vP);
       c = lit(c, vP, n, 0.0, 0.06, s.xy, smoothstep(-0.05, 0.3, vP.y) * 0.75 + 0.25); ${DONE} }`)));
     m.position.set(lies.x ?? MIDDLE, lies.y, lies.z);

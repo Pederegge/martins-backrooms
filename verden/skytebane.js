@@ -8,7 +8,7 @@ import { build } from './duellbaner.js';
 import { Duel } from './gullape.js';
 import { GOLD, Pickups, lightAt, lit } from './duellting.js';
 import { DUEL as D } from './lett.js';
-import { number, reach } from './kokos.js';
+import { face, number, reach } from './kokos.js';
 import { NutSight, landing } from './nottesikte.js';
 import { Pile } from './ruinlys.js';
 import { THROWN } from './duellvaapen.js';
@@ -62,9 +62,12 @@ function disc(foot, moving, worth) {
   const put = (z) => new THREE.Matrix4().makeTranslation(0, 0, z);
   pile.add(new THREE.CylinderGeometry(R + 0.04, R + 0.04, 0.07, 28).rotateX(Math.PI / 2), put(-0.04), [0.55, 0.36, 0.2], 0.5);
   const paint = PAINT[worth || (moving ? 20 : 10)];
-  [paint, [2, 1.8, 1.45], paint, [2.5, 1.6, 0.25]].forEach((tint, i) => pile.add(new THREE.CircleGeometry(R * (1 - i / 4), 28), put(i * 0.006), tint, 0.5));
-  if (worth) number(pile, worth, 0.085, 0.03);
-  pile.rod([0, -foot, -0.1], [0, -0.1, -0.1], 0.05, [0.75, 0.55, 0.36], 7);
+  face(pile, R, [[1, paint], [0.8, [2, 1.8, 1.45]], [0.58, paint], [0.25, [2.5, 1.6, 0.25]]], 0, foot + (worth || 0));
+  if (worth) number(pile, worth, 0.092, 0.036);
+  // Stolpen er en grov grein, med en skråstiver og tau der de møtes.
+  pile.tube([0.02, -foot, -0.11], [0, 0.3, -0.1], 0.062, [0.8, 0.56, 0.36], 9, 0.046);
+  for (const s of [-1, 1]) pile.rod([0, -R - 0.32, -0.1], [s * 0.26, -R * 0.72, -0.09], 0.026, [0.9, 0.64, 0.4], 6);
+  for (let k = 0; k < 4; k++) pile.add(new THREE.TorusGeometry(0.064, 0.013, 5, 12).rotateX(Math.PI / 2 + 0.12), new THREE.Matrix4().makeTranslation(0.01, -R - 0.36 + k * 0.024, -0.1), [1.7, 1.35, 0.85]);
   return pile.geometry();
 }
 
