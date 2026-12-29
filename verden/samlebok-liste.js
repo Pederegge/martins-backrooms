@@ -37,13 +37,13 @@ const FOES = [
 ];
 const TROPHIES = {
   gladiator: ['Reach wave 5', (r) => r.wave >= 5], duell: ['Get 5 points in one round', (r) => r.score >= 5], overlev: ['Beat the giant', (r) => r.night >= 5],
-  kokos: ['Hit 20 targets in one round', (r) => r.hits >= 20], mester: ['Choose Championship at Coconut throw. Get 500 points', (r) => r.score >= 500], ting: ['Get 60 points', (r) => r.score >= 60], monsteret: ['Catch 5 apes in one game', (r) => r.caught >= 5 || r.night >= 3],
+  kokos: ['Hit 20 targets in one round', (r) => r.hits >= 20], mester: ['Choose Championship at Coconut throw. Get 500 points', (r) => r.score >= 500], ting: ['Get 60 points', (r) => r.score >= 60], monsteret: ['Catch 5 apes in one game', (r) => r.caught >= 5 || r.night >= 3], romning: ['Choose Escape at Be the monster. Get to the boat twice in one game', (r) => r.out >= 2],
   uendelig: ['Reach floor 4', (r) => r.floor >= 4], bossjakt: ['Beat 5 bosses in one run', (r) => r.beaten >= 5],
   ettliv: ['Get home with one life', (r) => r.time > 0], tennis: ['Win a match on the TV', (r) => r.wins > 0], brawl: ['Win a fight on the TV', (r) => r.wins > 0],
   frukt: ['Arcade machine: reach level 6', (r) => r.stage >= 6], klatre: ['Get 500 points on the arcade machine', (r) => r.score >= 500],
   loype: ['Swing through the trees in under 0:45', (r) => r.time < 45], loype2: ['Take the high path in under 1:30', (r) => r.time < 90],
 };
-const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', mester: 'Championship', ting: 'Be a thing', monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', frukt: 'Hungry Bo', klatre: 'Kiki Up', loype: 'Vine Dash', loype2: 'Sky Dash' };
+const CUPS = { gladiator: 'Gladiator', duell: DUEL_NAME, overlev: 'Build to survive', kokos: 'Coconut throw', mester: 'Championship', ting: 'Be a thing', monsteret: 'Be the monster', romning: 'Escape', uendelig: 'Endless halls', bossjakt: 'Boss rush', ettliv: 'One life', tennis: 'Treetop Tennis', brawl: 'Alley Apes', frukt: 'Hungry Bo', klatre: 'Kiki Up', loype: 'Vine Dash', loype2: 'Sky Dash' };
 // One life er byttet ut med Sandbox. Den som kom hjem med ett liv, har pokalen sin fortsatt, og ingen andre blir bedt om å ta den.
 const oneLife = () => noted('pokal-ettliv') || topOf('ettliv').some(TROPHIES.ettliv[1]);
 const KEPT = { scarf: ["Bo's scarf", 'Look on the ground in the ruined city.'], flower: ["Kiki's flower", 'She lost it in the yellow rooms.'], glasses: ["Pip's glasses", 'Follow the path by the crooked houses.'], radio: ['The radio', 'Pip uses it on the island.'], door: ['The last memory', 'Set Kiki free in the arena.', { wide: true }] };

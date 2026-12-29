@@ -80,6 +80,18 @@ export const CATCH = {
   tired: 1.2, breath: 4.5,
 };
 
+// ESCAPE, det andre valget i portalen til Be the monster. En ape er vakt, og de andre skal ut av buret og ned til båten. Kartet er i romningsoy.js.
+export const ESCAPE = {
+  get rounds() { return pick('monsteret', 'rounds'); }, apes: 6,       // så mange er med til sammen, også vakten
+  time: 180, start: 5, head: 7, after: 5, show: 20,                    // sekunder en runde varer, før buret går opp, forspranget apene får, mellom rundene, og med vinneren på tavla
+  hurry: 60,                                                            // så mange sekunder er igjen når porten går opp
+  points: { out: 30, card: 10, open: 10, free: 15, hold: 15, all: 20 }, // for å komme seg ut, finne et kort, bruke det, slippe ut hver venn, og vakten for hver i buret til slutt, og for alle
+  cool: 2.6, web: 1.3, reach: 1.25,                                     // sekunder mellom kastene til vakten, så lenge du henger i nettet, og hvor nær det må lande
+  horn: { every: 14, shows: 3, far: 26 },                               // hornet: sekunder mellom hver gang, så lenge apene synes gjennom veggene, og hvor langt det når
+  // Den datastyrte vakten, fra runde til runde: farten når den går og løper, hvor langt den ser, sekunder den sikter, hvor fort nettet flyr, og hvor lenge den leter.
+  guards: [{ walk: 1.5, run: 2.5, sight: 13, aim: 0.95, throw: 9, seek: 6 }, { walk: 1.6, run: 2.75, sight: 15, aim: 0.8, throw: 10, seek: 8 }, { walk: 1.7, run: 3, sight: 16, aim: 0.7, throw: 11, seek: 9 }],
+};
+
 // De uendelige gangene. floors er hvor mange monstre og hvilke slag det er på hver etasje, og siste linje gjelder videre nedover.
 export const DEEPER = {
   get time() { return pick('uendelig', 'time'); },                // sekunder på klokka når du begynner. Livene står i valg.js

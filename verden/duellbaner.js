@@ -160,6 +160,13 @@ const GROUNDS = {
     range: { log: { x: 33, y: 0.1, z: 42.2, thick: 0.8, lean: 0 } }, boxes: [],
     pickups: {}, doors: [[16, 24]], places: [[16, 23]], golden: [[16, 25]], lamps: [],
   },
+  // Øya i ESCAPE, se romningsoy.js. Tårnet i midten har tre veier opp, og broa går til ryggen i øst.
+  romning: {
+    name: 'ESCAPE', land: 'romning', own: true,
+    lofts: [{ rects: [[15, 14, 2, 2], [17, 15, 6, 1]], ramps: [[13, 15, 'ø'], [15, 17, 'n'], [16, 12, 's']], level: 2.6 }],
+    start: [15, 4, 2], home: [21, 4, 3], sign: [16, 7], boxes: [],
+    pickups: {}, doors: [[16, 7]], places: [[16, 7]], golden: [[16, 7]], lamps: [],
+  },
   // Bassengene i de hvite flisgangene. Bare i Sandbox, for i Gun Ape PvP skal ingen svømme.
   basseng: { name: 'POOLS', make: () => ({ ...maze(2), air: { fogColour: 'bla', darkness: 0.04, fog: 0.05 } }), wet: true },
   // Gangene fra Endless halls. De er nye hver gang du kommer dit.
@@ -450,7 +457,7 @@ export async function build(which, { onward = false } = {}) {
   const spots = [...lists.places, ...lists.doors];
   bane.duel = {
     key, id, name: g.name, wet: Boolean(g.wet), bubble: g.bubble === true, guide, crates, fences, decks, lofts: up, ropes,
-    lookouts: up.list.flatMap((l) => [...l.cells].map((i) => settle({ x: (i % SIZE + 0.5) * CELL, z: (Math.floor(i / SIZE) + 0.5) * CELL, up: true }, false))), slopes: land?.slopes ?? [], walls: land?.walls ?? [], mood: land?.mood ?? 'by', pickups, ...lists, places: spots, sign: at(g.sign), start: at(g.start),
+    lookouts: up.list.flatMap((l) => [...l.cells].map((i) => settle({ x: (i % SIZE + 0.5) * CELL, z: (Math.floor(i / SIZE) + 0.5) * CELL, up: true }, false))), slopes: land?.slopes ?? [], walls: land?.walls ?? [], plugs: land?.plugs ?? [], mood: land?.mood ?? 'by', pickups, ...lists, places: spots, sign: at(g.sign), start: at(g.start),
     middle: { x: spots.reduce((s, p) => s + p.x, 0) / spots.length, z: spots.reduce((s, p) => s + p.z, 0) / spots.length },
   };
   bane.raised = false;
