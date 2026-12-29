@@ -52,6 +52,7 @@ export class BossRush {
     this.meal = new Meal(game, this.team);
     this.brood = new Brood(game);
     this.net = new FightNet(this);
+    this.tide = new Tide();
     this.begin();
   }
 
