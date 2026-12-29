@@ -119,9 +119,9 @@ export class Gale {
   constructor(group, sound, spray) {
     Object.assign(this, { sound, spray, time: 0, due: 2, crest: 0, gust: 0, blown: 0, flood: 0, slams: 3 });
     // Regnet: et jevnt lag, et tungt lag som kommer til, og dråper som flyr nesten vannrett i kastene.
-    this.rain = falling(900, { speed: 13, wide: 18, size: 0.015, long: 38, tint: [1.05, 1.2, 1.3], alpha: 0.95, wind: [0.6, 0.55] });
-    this.heavy = falling(1500, { speed: 16, wide: 16, size: 0.02, long: 46, tint: [1.6, 1.8, 1.9], alpha: 1, wind: [1.0, 0.85] });
-    this.flying = falling(620, { speed: 2.4, wide: 15, size: 0.014, long: 34, tint: [1.6, 1.75, 1.85], alpha: 0.85, wind: [7.5, 3.6] });
+    this.rain = falling(900, { speed: 13, wide: 18, size: 0.014, long: 90, tint: [1.05, 1.2, 1.3], alpha: 0.95, wind: [0.6, 0.55] });
+    this.heavy = falling(1900, { speed: 16, wide: 15, size: 0.016, long: 115, tint: [1.6, 1.8, 1.9], alpha: 1, wind: [1.0, 0.85] });
+    this.flying = falling(620, { speed: 8, wide: 15, size: 0.013, long: 70, tint: [1.6, 1.75, 1.85], alpha: 0.85, wind: [5.2, 2.6] });
     for (const m of [this.rain, this.heavy, this.flying]) { m.material.uniforms.uMuch.value = 0; group.add(m); }
     this.drift = drift(150);
     this.spouts = spouts();
@@ -174,6 +174,9 @@ export class Gale {
     if (this.due > 0 || boat.speed < 4) return;
     this.due = 2.2 + 2.2 * Math.random();
     for (const s of [-1, 1]) for (let i = 0; i < 9; i++) this.spray.puff(boat.x + s * (0.9 + 0.26 * i), boat.y + 0.15, boat.z - 3 - 0.3 * i, 1.1 + 0.24 * i, 1 + 0.4 * Math.random(), s * (2.4 + 0.8 * i) + 1.5, 3.6 + 3.4 * Math.random() * (0.6 + 0.6 * hard), -boat.speed * 0.45);
+    // Over rekka: et slør av hvitt som slår inn mot dekket, og dråper som spretter. Det dør før det når ansiktet ditt.
+    for (let i = 0; i < 5; i++) { const s = i % 2 ? 1 : -1; this.spray.puff(boat.x + s * (1.25 - 0.1 * i), boat.y + 0.7, boat.z - 2.6 + 0.35 * i, 0.9 + 0.3 * Math.random(), 0.75, -s * 1.5, 2.6 + 1.4 * Math.random(), 0.6); }
+    for (let i = 0; i < 16; i++) this.spray.puff(boat.x + (Math.random() - 0.5) * 2.4, boat.y + 0.7, boat.z - 1.4 - 1.8 * Math.random(), 0.1 + 0.16 * Math.random(), 0.6 + 0.3 * Math.random(), (Math.random() - 0.5) * 2.5, 2.6 + 2.6 * Math.random(), 0.8);
     this.flood = 0.001;
     this.wet = mix(0.6, 1, hard);
     this.sound.from('plaskstor', [boat.x, 0, boat.z - 5], { level: 0.45 + 0.5 * hard, rate: 1.15 + 0.3 * Math.random(), reach: 5 });

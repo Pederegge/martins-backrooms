@@ -40,7 +40,7 @@ export class BossRush {
   constructor(quest) {
     this.quest = quest;
     const { game, bane } = quest;
-    Object.assign(this, { game, bane, grit: 1, giants: {}, waiting: [], kinds: new Set(['vanlig', 'stor']), hello: 'Pull out the sword.\nBeat all the bosses!' });
+    Object.assign(this, { game, bane, giants: {}, waiting: [], kinds: new Set(['vanlig', 'stor']), hello: 'Pull out the sword.\nBeat all the bosses!' });
     openList('bossjakt');
     setAside(quest);
     this.board = standBoard(quest);
@@ -107,7 +107,31 @@ export class BossRush {
   get bulk() {
     const bots = this.friends ? 0 : Math.max(0, this.team.bots.length - 2);
     const again = this.lap ? (bite(ALL) / bite(this.at)) * (1 + BOSSES.laps.tough * this.lap) : 1;
-    return BOSSES.grades[level()].tough * (1 + BOSSES.friend * this.friends + BOSSES.bot * bots) * again * (this.friends ? this.tide.foes : 1);
+    return BOSSES.grades[level()].tough * (1 + BOSSES.friend * this.friends ** 0.7 + BOSSES.bot * bots) * again * (this.friends ? this.tide.foes : 1);
+  }
+
+  // Slaget livvakten er av, og hvor mye mer den tåler enn de små, som tåler ett slag. Se BOSSES.guards.
+  get guard() {
+    const { kinds } = BOSSES.guards;
+    const ready = kinds.slice(0, 1 + Math.floor(((this.lap ? ALL - 1 : this.at) / ALL) * kinds.length)).filter((k) => this.kinds.has(KINDS[k].figure ?? k));
+    return ready.at(-1) ?? 'vanlig';
+  }
+
+  get grit() { return this.friends && BOSSES.guards.kinds.includes(this.game.queue[0]) ? BOSSES.guards.tough * bite(this.lap ? ALL : this.at) : 1; }
+
+  // Slipper opp en livvakt til når det mangler en.
+  escort(delta, boss) {
+    const { game, friends } = this;
+    if (!friends) return;
+    const { kinds, every } = BOSSES.guards;
+    const up = game.monsters.filter((m) => m.away <= 0 && kinds.includes(m.name)).length + game.queue.filter((k) => kinds.includes(k)).length;
+    if (up >= Math.min(friends + 1, this.net.pool - 2)) return; // én plass til bossen og én til de små
+    this.relief -= delta;
+    if (this.relief > 0 || game.trip) return;
+    this.relief = every * this.tide.pause;
+    const wide = 0.4 * boss.kind.size;
+    game.nest = { near: 2.4, ring: [wide + 1.2, wide + 2.6], ...game.nest, x: boss.hunter.x, z: boss.hunter.z, guard: this.guard };
+    game.queue.unshift(this.guard);
   }
 
   // Og hvor hardt den presser på.
@@ -116,7 +140,7 @@ export class BossRush {
     const { stand, heave } = grades[level()];
     const pace = { ...CALM, ...this.boss.pace, stand, heave };
     if (this.lap) Object.assign(pace, { pause: Math.min(laps.pause, pace.pause) * laps.haste ** this.lap, windup: Math.max(0.55, Math.min(laps.windup, pace.windup) * laps.warning ** this.lap), steady: 1, firm: Math.max(1.8, pace.firm), tricks: true });
-    pace.pause *= haste ** this.friends * (this.friends ? this.tide.pause : 1);
+    if (this.friends) Object.assign(pace, { pause: pace.pause * haste * this.tide.pause, miss: BOSSES.miss * this.tide.pause, together: pace.together + 1, wide: 1, firm: pace.firm * (1 + BOSSES.firm * this.friends) });
     return pace;
   }
 
@@ -248,7 +272,10 @@ export class BossRush {
     const kinds = huge ? [] : [boss.kind];
     game.wave(kinds.length, kinds, PACKED + Math.min(TEAM.extra, this.friends));
     this.had = this.quest.lives;
-    const small = boss.brood && { ...boss.brood, most: boss.brood.most + BOSSES.more * Math.min(1, this.friends) };
+    this.relief = BOSSES.guards.first;
+    const { friends } = this;
+    const soon = BOSSES.soon ** Math.min(1, friends) * (friends ? this.tide.pause : 1);
+    const small = boss.brood && { ...boss.brood, most: boss.brood.most + BOSSES.more * friends, first: boss.brood.first * soon, every: boss.brood.every * soon, spare: friends };
     this.brood.begin(boss.brood && this.kinds.has(KINDS[boss.brood.kind].figure ?? boss.brood.kind) ? small : null);
     if (huge) huge.rouse(boss.blows * rules().tough * this.bulk, MIDDLE);
   }
@@ -298,6 +325,7 @@ export class BossRush {
       // Mister du et liv, er bossen like skadet når den kommer igjen.
       this.left = m.health = Math.min(m.health, this.left);
       this.health = Math.max(0, m.health / (m.whole ?? m.kind.health));
+      if (!(m.sunk > 0)) this.escort(delta, m);
       this.brood.update(delta, m.sunk > 0 ? null : { x: m.hunter.x, z: m.hunter.z, angry: m.fury, wide: 0.4 * m.kind.size });
       return;
     }

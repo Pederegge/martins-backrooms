@@ -322,9 +322,11 @@ export class Jungle {
     const cut = this.bane.trunks.includes(STUMP);
     const stump = cut && trunkShape({ x: STUMP.x, y: 0, z: STUMP.z, r: STUMP.r, tall: STUMP.top, sides: 30, rows: 10, ...STUMPED, broken: 1 });
     if (cut) this.roots.push({ x: STUMP.x, z: STUMP.z, r: 1.7, trunk: STUMP.r });
-    const tables = (this.bane.range?.tables ?? []).map(({ x, z }, i) => ({ x, z, y: this.bane.earthAt(x, z), seed: 0.13 + 0.31 * i }));
-    for (const { x, z } of tables) this.roots.push({ x, z, r: 0.95, soft: true });
-    const low = tables.map((t) => trunkShape({ ...t, r: TABLE * 0.9, tall: this.bane.range.high, sides: 20, rows: 5, roots: 0.12, broken: 1 }));
+    const tables = (this.bane.range?.tables ?? []).map(({ x, z }, i) => ({ x, z, y: this.bane.earthAt(x, z), seed: 0.13 + 0.31 * i, r: TABLE, high: this.bane.range.high, roots: 0.12 }));
+    // Avsagde stammer å stå bak, bare i Gun Ape PvP.
+    for (const [i, t] of (this.bane.stubs ?? []).entries()) tables.push({ ...t, y: this.bane.earthAt(t.x, t.z), seed: 0.21 + 0.37 * i, roots: 0.5 });
+    for (const { x, z, r } of tables) this.roots.push(r === TABLE ? { x, z, r: 0.95, soft: true } : { x, z, r: r * 2.4, trunk: r });
+    const low = tables.map((t) => trunkShape({ ...t, r: t.r * 0.9, tall: t.high, sides: 20, rows: t.high > 1 ? 7 : 5, broken: 1 }));
     const g = mergeGeometries([...near, ...far, ...limbs, ...(cut ? [stump] : []), ...low]);
     this.barkCode = `
       vec4 t = texture2D(uBark, vUv), big = texture2D(uBark, vUv * 0.31 + 0.4);
@@ -349,7 +351,9 @@ export class Jungle {
       vec3 s = shadeAt(vP);
       c = lit(c, vP, n, 0.0, 0.1 * (1.0 - moss), vec2(s.x, 1.0), vSeed); ${DONE} }`)));
     const flat = (r) => new THREE.CircleGeometry(r * 1.05, 28).rotateX(-Math.PI / 2);
-    const tops = tables.length ? mergeGeometries(tables.map((t) => flat(TABLE * 0.94).rotateY(t.seed * 9).translate(t.x, t.y + this.bane.range.high, t.z))) : flat(STUMP.r);
+    const lids = tables.map((t) => flat(t.r * 0.94).rotateY(t.seed * 9).translate(t.x, t.y + t.high, t.z));
+    if (cut || !lids.length) lids.push(flat(STUMP.r).translate(STUMP.x, STUMP.top, STUMP.z));
+    const tops = mergeGeometries(lids);
     const top = new THREE.Mesh(tops, this.make('void main() { vUv = uv; vN = vec3(0.0, 1.0, 0.0); vSeed = 0.0; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', `void main() {
       vec2 q = vUv * 2.0 - 1.0; float r = length(q + 0.05 * (texture2D(uNoise, q * 0.4).rg - 0.5));
       float ring = 0.5 + 0.5 * sin(r * 62.0 + 3.0 * texture2D(uNoise, q * 0.3).g), fine = texture2D(uNoise, q * 1.7).b;
@@ -358,7 +362,6 @@ export class Jungle {
       float moss = smoothstep(0.5, 0.68, texture2D(uNoise, q * 0.5 + 0.3).g + 0.25 * r);
       c = mix(c, vec3(0.13, 0.2, 0.025) * (0.35 + 1.5 * fine), moss);
       c = lit(c, vP, vN, 0.0, 0.05, vec2(shadeAt(vP).x, 1.0), 1.0); ${DONE} }`));
-    if (cut) top.position.set(STUMP.x, STUMP.top, STUMP.z);
     if (cut || tables.length) this.add(top); else { top.geometry.dispose(); top.material.dispose(); }
     this.fungi = mushrooms(this, [...this.bane.trunks.filter((t) => t.tree), ...(cut ? [{ x: STUMP.x, z: STUMP.z, r: STUMP.r }] : []), ...this.roots.slice(0, 60).filter((t) => t.trunk && Math.hypot(t.x - MIDDLE, t.z - 38) < 21).map((t) => ({ x: t.x, z: t.z, r: t.trunk }))].filter((t, i, all) => all.findIndex((o) => o.x === t.x && o.z === t.z) === i && (!this.bane.range || t.z > LANE.z1 - FUNGI)), instanced, DONE, this.bane.range?.log);
   }
