@@ -4,7 +4,7 @@
 // Lekene er i lekeplass.js, monstrene i lekedyr.js og panelet i lekeboks.js. Opptil fire venner i det samme rommet leker sammen, og valgene gjelder for alle.
 import { along } from './flokk.js';
 import * as THREE from 'three';
-import { passes } from '../monstre/blaster.js';
+import { ROUNDS, passes } from '../monstre/blaster.js';
 import { SKILLS } from '../monstre/evner.js';
 import { build, chosen, floorOf, isGround } from './duellbaner.js';
 import { DuelNet } from './duellnett.js';
@@ -143,7 +143,7 @@ export class Sandbox extends Duel {
     this.bonks = bonks ?? pick('sandbox', 'rules') === 'bonks';
     this.moon = moon ?? pick('sandbox', 'gravity') === 'moon';
     this.apesWanted = apes ?? pick('sandbox', 'apes');
-    this.spam = !game.together.room.open && Boolean(spam);
+    this.spam = !game.together.room.open && (spam ?? pick('sandbox', 'ammo') === 'endless');
     this.wet = new Map();
     Object.assign(this, { opened, from, brings: monsters });
     this.fell = game.onFell; // monstrene du setter ut selv, gir ingen poeng
@@ -214,8 +214,11 @@ export class Sandbox extends Duel {
   fill() {
     const { me, game: { blaster } } = this;
     for (const [what, { most }] of Object.entries(D.carry)) if (what !== 'shield' && what !== 'gatling') me[what] = most;
+    // Ubegrenset er også at du aldri må lade.
+    if (this.spam && 'spare' in blaster && blaster.busy <= 0 && blaster.grip === null) blaster.rounds = ROUNDS;
     if ('spare' in blaster) blaster.spare = Math.max(blaster.spare, D.rounds.most - blaster.rounds);
     me.rounds = D.rounds.most;
+    if (this.spam && me.gatling > 0) me.gatling = D.carry.gatling.most;
   }
 
   // --- Lekeboksen ---
@@ -512,6 +515,7 @@ export class Sandbox extends Duel {
     if (this.unarmed) game.blaster.owned = false;
     if (this.playing && (this.played = (this.played ?? 0) + delta) > FUN) play('sandkasse', game.head);
     // Tilbake etter et bonk har du alt igjen.
+    this.me.endless = this.spam;
     if (this.spam || (this.fallen && this.me.down <= 0)) this.fill();
     this.fallen = this.me.down > 0;
     for (const id of game.skills.owned.keys()) if (!game.skills.active(id) && !game.skills.ready(id)) { game.skills.clear(); break; } // brukt opp. Den ligger i lekeboksen
