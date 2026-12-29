@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { shared } from './flater.js';
-import { Height, Secret, finish, sign, pin } from './hemmelig.js';
+import { Height, Secret, finish, pin } from './hemmelig.js';
+import { sign } from './skilt.js';
 import { DUSTY, MOODS, Pile, air, falling, grit, gritMany, picture } from './ruinlys.js';
 import { lamplit, rich } from './dagslys.js';
 import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour } from './dyr.js';
@@ -288,7 +289,7 @@ async function build(bane, renderer) {
     iron.box([cx, h - 0.7, cz], [w, 1.4, d], { tint: [0.95, 0.8, 0.66], scale: 0.5 });
     for (const y of [h - 0.07, h - 1.33]) iron.box([cx, y, cz], [w + 0.05, 0.12, d + 0.05], { tint: [0.6, 0.6, 0.62] });
     if (n === 5) continue;
-    const label = sign([mark], { wide: 0.8, high: 0.8, board: '#5a4a3c', ink: '#f0dcb0' });
+    const label = sign([mark], { kind: 'metall', wide: 0.8, high: 0.8, board: '#5a4a3c', ink: '#f0dcb0' });
     label.position.set(cx, h - 0.7, z1 + 0.01);
     group.add(label);
   }
@@ -383,9 +384,9 @@ async function build(bane, renderer) {
   group.add(fires, look.billboards(Array.from({ length: 60 }, (_, i) => ({ place: [8 + 46 * roll(i * 1.3), 0.2 + 4 * roll(i * 3), 6 + 60 * roll(i * 2.1), roll(i)], size: [0.07, 0.07] })), look.embers()), falling(130, { speed: 0.25, wide: 15, size: 0.02, tint: [1, 0.5, 0.25], alpha: 0.8, wind: [0.2, -1.8] }));
 
   const words = [
-    [sign(['THE FLOOR', 'IS LAVA'], { wide: 1.8, high: 0.95, board: '#4b2a1e', ink: '#ffb45a' }), [29.6, 6.1, 58.4], 0, 5],
-    [sign(['SUS?'], { wide: 0.9, high: 0.5, board: '#444a50', ink: '#e8e4da', tilt: -0.06 }), [42.12, 6.75, 12], Math.PI / 2, null],
-    [sign(['GET GOOD'], { wide: 1.6, high: 0.6, board: '#3c3632', ink: '#ffcf80' }), [12, 7.6, 26.1], 0, null],
+    [sign(['THE FLOOR', 'IS LAVA'], { kind: 'metall', wide: 1.8, high: 0.95, board: '#8a2412', ink: '#ffc46a' }), [29.6, 6.1, 58.4], 0, 5],
+    [sign(['SUS?'], { kind: 'metall', wide: 0.9, high: 0.5, board: '#c78a1e', ink: '#26140a', tilt: -0.06 }), [42.12, 6.75, 12], Math.PI / 2, null],
+    [sign(['GET GOOD'], { kind: 'metall', wide: 1.6, high: 0.6, board: '#2f3a40', ink: '#ffcf80' }), [12, 7.6, 26.1], 0, null],
     [sign(["DON'T WALK.", 'SWING!'], { wide: 1.6, high: 0.85, board: '#4b3a2c', ink: '#f0dcb0' }), [44.8, 5.1, 32.3], 0, 4],
   ];
   for (const [mesh, [x, y, z], turn, low] of words) {

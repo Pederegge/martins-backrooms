@@ -65,7 +65,7 @@ function frame(side, lift) {
 
 export class Gates {
   constructor(quest, bane) {
-    Object.assign(this, { quest, game: quest.game, wait: 0, level: firstVisit() ? 0.2 : 1, group: new THREE.Group() });
+    Object.assign(this, { quest, game: quest.game, wait: 0, todo: [], level: firstVisit() ? 0.2 : 1, group: new THREE.Group() });
     this.gates = GATES.map((g) => {
       const thing = bane.things.find((t) => t.gate && t.to === g.to);
       const [bx, bz] = [[0, 1], [-1, 0], [0, -1], [1, 0]][g.turn]; // inn i veggen
@@ -186,6 +186,7 @@ export class Gates {
       const seen = this.stamp();
       if (this.seen !== seen || this.stale || this.play !== pick('kokos', 'play')) this.draw();
     }
+    if (this.todo.length) this.drawNext();
     let turned = false;
     for (const g of gates) {
       const goal = isOpen(g.key) ? 0 : 1;
@@ -259,15 +260,37 @@ export class Gates {
     else if (said) style.chip(pen, said, w / 2, h - 36, 27, fresh ? style.SUN : style.ICE, { room: w - 40 });
   }
 
+  // Er bildet i skjermkortet, tas ett skilt om gangen, se drawNext. Alle på én gang stopper bildet, og det skjer hver gang du bytter figur.
   draw() {
     this.stale = false;
     this.play = pick('kokos', 'play');
     this.seen = this.stamp();
-    this.gates.forEach((g, i) => this.drawGate(g, ...this.tile(i)));
+    this.todo = this.gates.map((g, i) => i);
+    if (this.panel?.gate) this.panel.draw();
+    if (this.game.renderer.properties.get(this.map).__version === this.map.version) return;
+    this.todo.splice(0).forEach((i) => this.drawTile(i));
+    this.map.needsUpdate = true;
+  }
+
+  drawTile(i) {
+    this.drawGate(this.gates[i], ...this.tile(i));
+    if (i) return;
     this.pen.fillStyle = '#ffffff';
     this.pen.fillRect(WHITE[0] - 16, WHITE[1] - 16, 32, 32);
-    if (this.panel?.gate) this.panel.draw();
-    this.map.needsUpdate = true;
+  }
+
+  // Tegner det neste skiltet, og sender bare den biten til skjermkortet. De små utgavene av bildet lages når alle er ferdige.
+  drawNext() {
+    const { map, game: { renderer } } = this;
+    const i = this.todo.shift();
+    const [x, y] = this.tile(i);
+    this.drawTile(i);
+    if (renderer.properties.get(map).__version !== map.version) { map.needsUpdate = true; return; } // skjermkortet har mistet det
+    this.piece ??= new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: TILE, height: TILE }));
+    this.piece.image.getContext('2d').drawImage(map.image, -x, -y);
+    map.generateMipmaps = !this.todo.length;
+    renderer.copyTextureToTexture(this.piece, map, null, new THREE.Vector2(x, SHEET - y - TILE));
+    map.generateMipmaps = true;
   }
 
   drawGate(g, tx, ty) {

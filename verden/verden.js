@@ -633,8 +633,8 @@ export async function buildWorld(bane, renderer, behind = false) {
   }
   if (made) group.add(...made.flatMap((r) => r.meshes), look.billboards(bane.glows.map((g) => ({ place: [g.x, g.y, g.z, 0], size: g.under ? [1.5, 1.1] : [2.2, 1.8], tint: [...g.rgb, STEADY] })), set.halo));
   group.add(...surfaces, ...buildLamps(bane, set));
-  if (flames.length) group.add(look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
-  if (portals.length) group.add(look.billboards(portals, doors));
+  if (flames.length) group.add(arena ? arena.kindle(flames, set.flame) : look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
+  if (portals.length) group.add(look.billboards(portals, doors, 6));
   if (feet.length) group.add(look.contacts(feet));
   if (clouds.length) group.add(look.billboards(clouds, set.mist));
 

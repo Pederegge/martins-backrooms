@@ -201,6 +201,10 @@ const start = async () => {
     await s.ev(() => T.game.quest.finale.pick('lobby'));
     await s.run(60, { until: '!game.readying && !game.quest.finale && !game.trip' });
     must(await s.ev(() => T.game.behind?.done && T.game.world.group.visible && T.game.running), 'lobbyen ble ikke klar etter startmenyen');
+    // Skiltene over portalene ligger på ett stort bilde. Males alle om på én gang, stopper bildet hver gang du bytter figur.
+    const signs = await s.ev(() => { const { gates } = T.game.quest; gates.stale = true; return gates.map.version; });
+    await s.run(3);
+    must(await s.ev((was) => { const { gates } = T.game.quest; return !gates.stale && !gates.todo.length && gates.map.version === was; }, signs), 'alle portalskiltene i lobbyen sendes til skjermkortet på én gang');
     must(!s.errors.length, `starten: ${s.errors[0]?.slice(0, 200)}`);
   } finally { await s.close(); }
 };
