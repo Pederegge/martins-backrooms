@@ -16,6 +16,8 @@ const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 
 // Stedene i historien, med ord spilleren kjenner igjen.
 export const PLACES = { havet: 'The sea', bum: 'The crooked houses', ruinbyen: 'The ruined city', storm: 'The storm', oya: 'The island', kopiene: 'The copies', arena: 'The arena', romskip: 'The spaceship' };
+// Det man må klare for å få tingen fra en bane, se STORY i varer.js.
+export const passed = (map) => ({ 'martins-kart': 'Get out of the maze', romskip: 'Fly home from the spaceship' })[map] ?? `Get through ${PLACES[map].toLowerCase()}`;
 
 const names = (list) => (Array.isArray(list) ? list.filter((s) => typeof s === 'string') : []);
 
