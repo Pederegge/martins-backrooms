@@ -6,6 +6,7 @@ import * as look from './flater.js';
 
 const GRAVITY = 9.8;
 const REACH = 0.34;        // så nær tauet må hånden være for å få tak, i meter
+const NEARLY = 0.62;       // og så nær på skjerm
 const EAGER = 1.05;        // lianene i en rekke får du tak i så langt unna, for der svinger den neste mot deg
 const COMES = 2.4;         // og så fort gjør den det
 const PASSED = 1.2;        // så lenge kommer ikke den du slapp, deg i møte igjen, i sekunder
@@ -391,7 +392,8 @@ export class Slings {
 
 
   // Så langt unna får hånden tak i denne. Det er bare den neste som kommer deg i møte.
-  reach(s) { return s === this.next ? EAGER : REACH; }
+  // På skjerm ser du ikke hånden før den griper, så der holder det å være nær nok.
+  reach(s) { return s === this.next ? EAGER : this.game.inVR ? REACH : NEARLY; }
 
   // Tauet hånden er inntil, og hvor langt nede på det.
   find(at, but = null) {
@@ -468,6 +470,7 @@ export class Slings {
     Object.assign(h, { sling, last: sling, long });
     const speed = this.held?.speed ?? new THREE.Vector3(game.arms.velocity.x, game.inVR ? game.arms.velocity.y : -(game.fallSpeed || 0), game.arms.velocity.z);
     if (!this.held && !game.inVR && game.gliding) { speed.x += game.gliding.x; speed.z += game.gliding.z; }
+    if (!this.held && !game.inVR) { const k = game.gliding ? 0.5 : 1; speed.x += k * game.gait.x; speed.z += k * game.gait.z; } // løper du inn i et tau, svinger det
     if (this.held && this.held.sling !== sling) this.leave(this.held.sling);
     this.held = { sling, side, long: Math.max(0.2, Math.min(long, sling.long)), speed: speed.clampLength(0, SWIFT), arm: new THREE.Vector3(), from: at.clone().sub(game.head), gone: 0 };
     this.held.deep = sling === this.next;
