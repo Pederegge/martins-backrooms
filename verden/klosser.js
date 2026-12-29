@@ -179,9 +179,9 @@ async function build(bane, renderer) {
   // Blomster av tre: en pinne, en skive og en knott.
   const flower = (x, y, z, seed) => {
     const high = 0.22 + 0.22 * roll(seed * 3);
-    lay(round, new THREE.CylinderGeometry(0.022, 0.022, high, 6), [x, y + high / 2, z], '#4f8a4a');
-    lay(round, new THREE.CylinderGeometry(0.1, 0.1, 0.045, 12), [x, y + high, z], ['#e2607c', '#f0f0ea', '#5f8fd0', '#e8794a'][Math.floor(roll(seed * 7) * 4)], { turn: [0.3 * (roll(seed) - 0.5), 0, 0.3 * (roll(seed * 5) - 0.5)] });
-    lay(round, new THREE.SphereGeometry(0.042, 8, 6), [x, y + high + 0.03, z], '#f2c13c');
+    lay(round, new THREE.CylinderGeometry(0.022, 0.022, high, 5, 1, true), [x, y + high / 2, z], '#4f8a4a');
+    lay(round, new THREE.CylinderGeometry(0.1, 0.1, 0.045, 9), [x, y + high, z], ['#e2607c', '#f0f0ea', '#5f8fd0', '#e8794a'][Math.floor(roll(seed * 7) * 4)], { turn: [0.3 * (roll(seed) - 0.5), 0, 0.3 * (roll(seed * 5) - 0.5)] });
+    lay(round, new THREE.SphereGeometry(0.042, 6, 4), [x, y + high + 0.03, z], '#f2c13c');
   };
   for (const [n, [x0, x1, , y1, z0, z1, kind]] of BLOCKS.entries()) if (kind === 'gress') for (let i = 0; i < (x1 - x0) * (z1 - z0) * 0.17; i++) {
     const [x, z] = [x0 + (x1 - x0) * roll(i * 1.3 + n), z0 + (z1 - z0) * roll(i * 2.9 + n)];
@@ -190,14 +190,48 @@ async function build(bane, renderer) {
     if (!all.has(Math.floor(x), y1, Math.floor(z)) && all.has(Math.floor(x), y1 - 1, Math.floor(z))) flower(x, y1, z, i + n * 100);
   }
   const [cu, cv] = spotOn('hvit');
-  // Skyene er runde dotter.
+  // Skyene har flat bunn og hauger oppå, store i midten og små ytterst.
   const clouds = new Pile();
   for (let i = 0; i < 24; i++) {
     const [cx, cy, cz] = [-50 + 160 * roll(i * 1.9), i < 15 ? -9 - 6 * roll(i) : 30 + 9 * roll(i), -50 + 170 * roll(i * 2.7)];
-    for (let k = 0; k < 7; k++) {
-      const size = 3.4 - 0.35 * Math.abs(k - 3) + 1.2 * roll(i * 7 + k);
-      lay(clouds, new THREE.SphereGeometry(1, 10, 6).scale(size * 1.15, size * 0.72, size), [cx + (k - 3) * 2.5, cy + 0.8 * roll(i + k * 3), cz + 3 * (roll(i * 3 + k) - 0.5)], '#ffffff');
+    const big = 0.85 + 0.6 * roll(i * 4.1);
+    for (const [k, [x, z, r]] of [[0, 0, 4.4], [-4.3, 0.8, 3.1], [4.1, -0.6, 3.4], [-7.4, -0.3, 1.9], [7.3, 0.7, 2.1], [1.4, 3, 2.8], [-1.8, -2.9, 2.9]].entries()) {
+      const size = r * big * (0.85 + 0.3 * roll(i * 7 + k));
+      const g = new THREE.SphereGeometry(1, 8, 5);
+      for (let n = 0, q = g.attributes.position; n < q.count; n++) if (q.getY(n) < 0) q.setY(n, q.getY(n) * 0.35);
+      g.scale(size, size * 0.86, size).computeVertexNormals();
+      const tint = Array.from(g.attributes.position.array).map((_, n, all) => { const up = all[n - (n % 3) + 1] / size; return [0.74, 0.8, 0.92][n % 3] + [0.3, 0.24, 0.12][n % 3] * Math.max(0, up + 0.15); }); // blå under, hvit oppå
+      const from = clouds.tint.length;
+      lay(clouds, g, [cx + x * big, cy, cz + z * big], '#ffffff');
+      for (let n = 0; n < tint.length; n++) clouds.tint[from + n] *= tint[n];
     }
+  }
+  // Luftballonger av tre og tøy, med striper og en kurv.
+  for (const [n, [bx, by, bz, size]] of [[8, 25, 74, 1], [57, 29, 60, 1.25], [-14, 20, 30, 1.5], [74, 22, 24, 1.4], [32, 34, -34, 1.7]].entries()) {
+    const shape = [[0.35, -2.5], [0.95, -1.7], [1.75, -0.6], [2, 0.35], [1.8, 1.2], [1.1, 1.95], [0, 2.25]].map(([r, y]) => new THREE.Vector2(r * size, y * size));
+    const hues = [['#e2607c', '#f6ead2'], ['#e9b444', '#4f9aa6'], ['#5b8fd6', '#f6ead2'], ['#4f9a63', '#e9b444'], ['#e8794a', '#f6ead2']][n];
+    for (let k = 0; k < 10; k++) lay(clouds, new THREE.LatheGeometry(shape, 1, k * 0.6283, 0.6283), [bx, by, bz], hues[k % 2]);
+    lay(clouds, new THREE.CylinderGeometry(0.42 * size, 0.34 * size, 0.55 * size, 10), [bx, by - 3.7 * size, bz], '#a87446');
+    lay(clouds, new THREE.TorusGeometry(0.42 * size, 0.05 * size, 4, 10).rotateX(Math.PI / 2), [bx, by - 3.42 * size, bz], '#f3ead6');
+    for (let k = 0; k < 4; k++) lay(clouds, new THREE.CylinderGeometry(0.025 * size, 0.025 * size, 1.1 * size, 4), [bx + 0.36 * size * Math.sin(k * 1.571), by - 2.93 * size, bz + 0.36 * size * Math.cos(k * 1.571)], '#7a5230');
+  }
+  // En regnbue av buede treklosser, langt bak øyene.
+  for (const [k, hue] of ['#d9574a', '#e8944a', '#e9c044', '#58a366', '#4f8fc0', '#7a62b0'].entries()) lay(away, new THREE.RingGeometry(20 - k * 1.7, 21.55 - k * 1.7, 26, 1, 0, Math.PI), [30, -1, -17], hue);
+  // Leker på kantene av øyene: buer, stabletårn, snurrebasser, dominorekker og små hus. Alle er lave nok til å gå over.
+  const hue = (n) => ['#e2607c', '#e9b444', '#4f9aa6', '#58a366', '#e8794a', '#7a62b0'][Math.floor(roll(n) * 6)];
+  const toy = (kind, x, y, z, n) => {
+    const [c, s] = [Math.cos(n), Math.sin(n)], put = (g, a, up, b, colour, turn = [0, n, 0]) => lay(round, g, [x + a * c + b * s, y + up, z - a * s + b * c], colour, { turn });
+    if (kind === 0) { for (const [k, r] of [0.3, 0.2].entries()) put(new THREE.TorusGeometry(r, 0.047, 4, 7, Math.PI), 0, 0.02, 0, hue(n + k)); }
+    else if (kind === 1) { for (let k = 0; k < 4; k++) put(new THREE.CylinderGeometry(0.17 - 0.035 * k, 0.185 - 0.035 * k, 0.075, 9), 0, 0.04 + 0.08 * k, 0, hue(n * 3 + k)); put(new THREE.SphereGeometry(0.05, 7, 5), 0, 0.37, 0, '#f3ead6'); }
+    else if (kind === 2) { put(new THREE.LatheGeometry([[0, 0], [0.16, 0.16], [0.17, 0.2], [0.03, 0.23], [0.025, 0.34], [0, 0.35]].map((q) => new THREE.Vector2(...q)), 12), 0, 0.03, 0, hue(n), [0.42, n, 0]); }
+    else if (kind === 3) { for (let k = 0; k < 6; k++) put(new THREE.BoxGeometry(0.035, 0.22, 0.11), k * 0.13 - 0.33, 0.105 - (k > 3 ? 0.025 : 0), 0, k % 2 ? '#f3ead6' : hue(n), [0, n, k > 3 ? -0.55 : 0]); }
+    else { put(new THREE.BoxGeometry(0.26, 0.22, 0.22), 0, 0.11, 0, '#f3ead6'); put(new THREE.CylinderGeometry(0.0, 0.22, 0.16, 4), 0, 0.3, 0, hue(n), [0, n + 0.785, 0]); put(new THREE.BoxGeometry(0.07, 0.12, 0.01), 0, 0.06, 0.113, '#7a5230'); }
+  };
+  for (const [n, [x0, x1, , y1, z0, z1, kind]] of BLOCKS.entries()) if (kind === 'gress' && x1 - x0 > 4) for (let i = 0; i < (x1 - x0 + z1 - z0) * 0.42; i++) {
+    const [t, s] = [roll(i * 2.3 + n * 7), Math.floor(roll(i * 5.1 + n) * 4)];
+    const [x, z] = s < 2 ? [x0 + 0.6 + (x1 - x0 - 1.2) * t, s ? z1 - 0.55 : z0 + 0.55] : [s === 2 ? x0 + 0.55 : x1 - 0.55, z0 + 0.6 + (z1 - z0 - 1.2) * t];
+    if ([...PLATES, ...PADS].some(([a, b]) => Math.abs(x - a) < 1.4 && Math.abs(z - b) < 1.4) || Math.hypot(x - KING.at[0], z - KING.at[2]) < 5 || Math.hypot(x - 26.9, z - 55.2) < 2) continue;
+    if (!all.has(Math.floor(x), y1, Math.floor(z)) && all.has(Math.floor(x), y1 - 1, Math.floor(z))) toy(Math.floor(roll(i * 3.7 + n * 3) * 5), x, y1, z, i * 1.7 + n * 3);
   }
   const ground = pile.mesh(mat);
   const sky = clouds.mesh(airy(1.15));
@@ -248,15 +282,15 @@ async function build(bane, renderer) {
   sun.renderOrder = 11;
   group.add(fire, sun);
 
-  const toy = "900 {}px ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif";
+  const font_ = "900 {}px ui-rounded, 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif";
   const order = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.6, 0.06), board([0, 1, 2, 3]));
   const words = [
-    [sign(['HANDS UP!'], { wide: 0.9, high: 0.4, board: '#f0dfb8', ink: '#23605d', font: toy }), [34, 8.55, 63 - 0.02], Math.PI, null],
-    [sign(['ONE SLICE', 'PER APE'], { wide: 1.7, high: 0.8, board: '#e2607c', ink: '#fff6e4', font: toy }), [15.2, 8.95, 38.5], Math.PI / 2, 8],
-    [sign(['NOTHING', 'DOWN HERE'], { wide: 1.3, high: 0.75, board: '#4d87b5', ink: '#fff6e4', font: toy, tilt: 0.05 }), [28, 8.95, 32.6], 0.4, 8],
+    [sign(['HANDS UP!'], { wide: 0.9, high: 0.4, board: '#f0dfb8', ink: '#23605d', font: font_ }), [34, 8.55, 63 - 0.02], Math.PI, null],
+    [sign(['ONE SLICE', 'PER APE'], { wide: 1.7, high: 0.8, board: '#e2607c', ink: '#fff6e4', font: font_ }), [15.2, 8.95, 38.5], Math.PI / 2, 8],
+    [sign(['NOTHING', 'DOWN HERE'], { wide: 1.3, high: 0.75, board: '#4d87b5', ink: '#fff6e4', font: font_, tilt: 0.05 }), [28, 8.95, 32.6], 0.4, 8],
     [order, [28, 5.6, 35.96], Math.PI, null],
-    [sign(['APES ONLY'], { wide: 1.5, high: 0.5, board: '#f0dfb8', ink: '#5a3f8c', font: toy }), [53.5, 12.45, 35.05], 0, null],
-    [sign(['STILL NOT', 'THE TOP'], { wide: 1.4, high: 0.75, board: '#e9b444', ink: '#4a2f16', font: toy }), [27.8, 14.95, 9.6], 0.3, 14],
+    [sign(['APES ONLY'], { wide: 1.5, high: 0.5, board: '#f0dfb8', ink: '#5a3f8c', font: font_ }), [53.5, 12.45, 35.05], 0, null],
+    [sign(['STILL NOT', 'THE TOP'], { wide: 1.4, high: 0.75, board: '#e9b444', ink: '#4a2f16', font: font_ }), [27.8, 14.95, 9.6], 0.3, 14],
   ];
   const posts = new Pile();
   for (const [m, [x, y, z], turn, low] of words) {

@@ -8,6 +8,7 @@ import { Terrain, bumps } from './terreng.js';
 import { shared } from './flater.js';
 import { loadMaterials } from './verden.js';
 import * as ruinlys from './ruinlys.js';
+import { LEVEL } from './sjo.js';
 import { makeTitan } from '../monstre/titan.js';
 import { makeKraken } from '../monstre/blekksprut.js';
 import { loadFoam } from './bolger.js';
@@ -297,7 +298,7 @@ export async function build(bane, renderer) {
   const group = new THREE.Group();
   const mats = {
     ground: surface({ map: asfalt, relief: asfaltR, over: grus, overRelief: grusR, bright: 1.9, deep: 1.1, dust: 0.25 }),
-    sand: grit(sandMap, { pale: 0.42, bright: 1.15, side: THREE.FrontSide, relief: 0.05, ground: true }),
+    sand: grit(sandMap, { shore: LEVEL + 0.02, pale: 0.42, bright: 1.15, side: THREE.FrontSide, relief: 0.05, ground: true }),
     things: surface({ map: (await props).map, bump: 0.03, bright: 1.6, dust: 0.3 }),
     soaked: surface({ map: (await props).map, bump: 0.05, bright: 1.25, dust: 0, wet: 0.9 }), // det samme bildet, gjennomvått
     wall: surface({ map: puss, relief: pussR, bright: 1.55, streaks: 0.5, dust: 0.35, side: THREE.DoubleSide }),
@@ -354,6 +355,11 @@ export async function build(bane, renderer) {
   const roads = new Roads(high, WIDE, LONG);
   const shore = new Roads(high, WIDE, LONG, 13, WALL.z1 + 4); // og på stranden, når den har kommet ut
   await rest();
+  const offing = new Pile(); // for seg selv, så byen bak muren slipper å tegne det
+  whale(offing);
+  stacks(offing);
+  const out = offing.mesh(mats.concrete);
+  group.add(out);
   // Smått som ligger langt unna, forsvinner i tåka uansett. Da slipper brillene å tegne det.
   const small = [];
   const nearby = (m, c, reach) => { group.add(m); small.push({ m, z0: c * 31, z1: c < 4 ? c * 31 + 31 : LONG, reach }); };
@@ -406,7 +412,7 @@ export async function build(bane, renderer) {
     fires.update(air.uTime.value, head);
     for (const { m, z0, z1, reach } of small) m.visible = Math.max(z0 - head.z, head.z - z1) < reach;
     // Sjøen ses bare fra porten og stranden.
-    sea.mesh.visible = head.z < (gate.open > 0 ? 110 : 60);
+    out.visible = sea.mesh.visible = head.z < (gate.open > 0 ? 110 : 60);
     sea.update(head.x, Math.min(head.z, 14));
   } });
 }
@@ -641,6 +647,46 @@ function beach(things) {
   for (let i = 0; i < 14; i++) { const [x, z] = [6 + 52 * roll(i * 7.1), 10.5 + 6 * roll(i * 3.7)]; things.add('skjell', [x, base.at(x, z) - 0.01, z], { turn: i * 1.9, size: 1 + 0.6 * roll(i) }); }
   things.add('livboye', [JETTY.x1 + 0.28, 0.62, 6.2], { turn: Math.PI / 2, size: 0.9 });
   things.add('kasse', ...KIST).add('botte', [JETTY.x0 + 0.5, JETTY.h + 0.02, 4.6], { turn: 1 });
+}
+
+// Skjelettet av en hval i vannkanten, der ingen går: ryggraden, ribbeina og skallen. Det legges til etter at titanen har fått veiene sine.
+function whale(pile) {
+  const [x0, z0, turn] = [18.5, 3.4, 0.22];
+  const at = (long, up, out) => [x0 + long * Math.cos(turn) - out * Math.sin(turn), up - 0.45, z0 + long * Math.sin(turn) + out * Math.cos(turn)];
+  const bone = (k) => [1.5, 1.42, 1.22].map((c) => c * (0.72 + 0.4 * roll(k)));
+  const spine = (t) => 1.25 + 1.5 * Math.sin(Math.PI * Math.min(1, t * 1.12)) ** 0.8;
+  for (let i = 0; i < 22; i++) {
+    const t = i / 21, thick = 0.2 * (1 - 0.72 * t) + 0.03;
+    pile.rod(at(-4.2 + 11 * t, spine(t), 0), at(-4.2 + 11 * t + 0.47, spine(t + 0.043), 0), thick, bone(i), 6);
+    pile.rod(at(-4.2 + 11 * t, spine(t), 0), at(-4.2 + 11 * (t + 1 / 21), spine(t + 1 / 21), 0), thick * 0.5, [0.75, 0.66, 0.55], 4);
+    if (t < 0.8) pile.rod(at(-4.05 + 11 * t, spine(t), 0), at(-3.85 + 11 * t, spine(t) + 0.55 * (1 - t), 0), 0.05, bone(i + 40), 4);
+  }
+  for (let i = 0; i < 11; i++) for (const s of [-1, 1]) {
+    if (i === 6 && s > 0) continue; // ett er brukket av
+    const t = 0.05 + i * 0.053, wide = 1.75 * Math.sin(Math.PI * (0.18 + 0.68 * i / 10)), low = i % 4 === 3 ? 0.55 : 0.05;
+    let last = at(-4.2 + 11 * t, spine(t), 0);
+    for (let k = 1; k <= 6; k++) {
+      const a = k / 6, next = at(-4.2 + 11 * t + 0.35 * a * a, spine(t) * (1 - a ** 1.7) + low * a + 0.12 * Math.sin(a * 3.14), s * wide * Math.sin(a * 2.15) ** 0.85);
+      pile.rod(last, next, 0.095 - 0.045 * a, bone(i * 7 + s), 5);
+      last = next;
+    }
+  }
+  // Skallen: to lange kjever som møtes, og bakhodet.
+  for (const s of [-1, 1]) for (const [up, wide, thick] of [[1.15, 0.85, 0.17], [0.42, 1.15, 0.12]]) {
+    let last = at(-4.4, up + 0.15, s * wide * 0.7);
+    for (let k = 1; k <= 6; k++) { const a = k / 6, next = at(-4.4 - 3.6 * a, up + 0.35 * Math.sin(a * 2.4) - 0.45 * a, s * wide * Math.cos(a * 1.45) ** 0.6); pile.rod(last, next, thick * (1 - 0.55 * a), bone(k + s * 5), 6); last = next; }
+  }
+  pile.add(lump(4, 1), new THREE.Matrix4().makeScale(0.85, 0.72, 0.95).setPosition(...at(-4.5, 1.2, 0)), bone(3), 0.6);
+}
+
+// Klippesøyler ute i havet på hver side av leia, og en bue av stein. De er bare omriss i disen.
+function stacks(pile) {
+  const rock = (x, y, z, a, b, c, seed, lean = 0) => pile.add(lump(seed, 1), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, seed, lean * 0.6)).scale(new THREE.Vector3(a, b, c)).setPosition(x, y, z), [0.5, 0.45, 0.42], 0.12);
+  for (const [x, z, tall, wide] of [[-13, -16, 17, 4.6], [-21, -30, 26, 6], [-6, -44, 12, 4], [80, -20, 22, 6], [90, -40, 30, 7.5], [73, -46, 11, 4.4]]) {
+    for (const [k, [up, high, out]] of [[0.1, 0.34, 1.25], [0.36, 0.42, 0.92], [0.66, 0.4, 0.62], [0.2, 0.36, 0.7]].entries()) rock(x + (k > 2 ? wide * 1.05 : (roll(x + k) - 0.5) * wide * 0.3), tall * up, z, wide * out, tall * high, wide * out, x * 0.7 + k * 5 + 40, 0.07);
+  }
+  for (const [x, y, a, b] of [[-34, 6, 4, 11], [-20, 5, 3.6, 10]]) rock(x - 4, y, -60, a, b, 4.5, x + 60);
+  for (let k = 0; k < 4; k++) rock(-36 + k * 4, 14.5 + 1.6 * Math.sin(k * 1.05), -60, 3.6, 2.7, 3.8, k * 9 + 71, 0.2);
 }
 
 function wires(piles) {
