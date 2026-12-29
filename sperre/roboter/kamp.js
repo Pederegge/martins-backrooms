@@ -55,6 +55,7 @@ window.Robot = (kind) => {
   const saw = {};
   R.each = (dt) => {
     const held = q.fight?.headsman; // bøddelen: trykk A til sverdet løsner
+    if (held?.part === 'løper' && !g.trip && !g.light) { go(dt, held.at.x, held.at.z); return; } // Bo trenger hjelp
     if (held?.playing && !g.trip && !g.light) { T.keys(); if (T.t > (R.tapAt ?? 0)) { R.tapAt = T.t + 0.3 + 0.2 * rnd(); g.pressUse(); } return; }
     if (g.trip || g.scare || g.light || g.stuck) { T.keys(); way = null; if (g.blaster.holding) g.releaseFire(); return; }
     const st = q.fight ?? q.chapter; const s = st?.state; if (s !== R.was) { R.waves.push([+T.t.toFixed(0), s, st.wave ?? st.beaten, q.lives]); R.was = s; }

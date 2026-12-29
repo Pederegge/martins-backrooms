@@ -213,9 +213,12 @@ async function solid(root) {
 
 // Tåler spillet sperret lagring, en feil i hvert bilde, tomme kontrollere og nett som ryker?
 async function sturdy(root) {
-  const parts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const parts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   let bad = 0;
-  for (const s of await run(root, parts.map((part) => ['robust', 'robust.cjs', [part, parts.length], 240]))) {
+  // Fire om gangen, ellers går maskinen tom for minne og en av dem krasjer.
+  const some = (list) => run(root, list.map((part) => ['robust', 'robust.cjs', [part, parts.length], 240]));
+  const done = [...await some(parts.slice(0, 4)), ...await some(parts.slice(4, 8)), ...await some(parts.slice(8))];
+  for (const s of done) {
     if (/^GRØNT/m.test(s.text)) continue;
     bad++;
     for (const line of s.text.match(/^RØDT.*/gm) ?? [s.text.trim().slice(-200)]) stop('Robust', line.replace(/^RØDT,? /, ''));

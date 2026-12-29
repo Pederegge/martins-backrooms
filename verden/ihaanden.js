@@ -8,7 +8,7 @@ import { fistAt } from '../monstre/kropp.js';
 import { growth, kiteMesh, kiteUniforms } from '../monstre/ridderskjold.js';
 import { paint } from '../monstre/smie.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
-import { crafted, hammerCraft, launcherCraft, pistolCraft, spearCraft, swordCraft } from '../monstre/vaapenformer.js';
+import { crafted, hammerCraft, launcherCraft, pipeCraft, pistolCraft, spearCraft, swordCraft } from '../monstre/vaapenformer.js';
 import { tinted } from './duellanter.js';
 import { SHAPES } from './duellting.js';
 import { nut } from './kokos.js';
@@ -66,6 +66,7 @@ const THINGS = [
   { name: 'nøttesprøyte', grip: PISTOL, ...plain(() => shape(whole)) },
   { name: 'kokosmine', ...plain(() => shape((p) => SHAPES.mine(p))) },
   { name: 'stinkfrukt', ...plain(() => shape((p) => SHAPES.stinker(p))) },
+  { name: 'jernrør', grip: SHAFT, ...smith(pipeCraft) },
 ];
 const CODE = Object.fromEntries(THINGS.map(({ name }, i) => [name, i]));
 const THROWN = { nuts: 'kokosnøtt', pines: 'ananas', spears: 'kastespyd', mines: 'kokosmine', gas: 'stinkfrukt' };
@@ -93,6 +94,7 @@ export function* carried(game) {
   for (const b of [bow, chapter?.archery?.bow]) if (b?.owned) yield ['bue', b.root, 'L'];
   for (const b of [tube, arms?.rockets]) if (b?.owned) yield ['bazooka', b.root, 'R'];
   if (arms?.gat?.owned) yield ['nøttesprøyte', arms.gat.root, 'R'];
+  for (const b of [arms?.pipe, chapter?.pipe]) if (b?.owned) yield ['jernrør', b.root, 'R'];
   // Det som kastes. På skjerm ligger det klart foran deg.
   for (const t of [chapter?.throwing, smash?.throwing]) for (const [side, mesh] of Object.entries(t?.held ?? {})) if (mesh) yield [t.sound === 'kokos' ? 'kokosnøtt' : 'steinting', mesh, side];
   const { throws } = chapter ?? {};

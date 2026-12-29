@@ -2,6 +2,7 @@
 // Bildet glir umerkelig rett fram mot det du ser på, så det lever. Med still: true står det helt, og med moves() i go glir det dit du vil, i jevn fart.
 // I brillene dreies og vippes det aldri, for hodet styrer blikket. På skjerm kan det følge noe (watch) og se smalere (lens, i grader).
 // Et bilde er { long, go(film), play(film, sekunder, delta), end(film) }. go bygger det i mørket, play kalles i hvert bilde etterpå, og end rydder.
+// Med tape er bildet med i opptaket, og begynner ved det sekundet der. Har noen av bildene det, vises de andre levende, også midt i filmen.
 import * as THREE from 'three';
 import { loadApes } from './ape.js';
 import { Glimpse, LOW } from './blikk.js';
@@ -24,7 +25,7 @@ export class Cuts extends Glimpse {
   // how.reel er navnet på opptaket av filmen, om det finnes, se kino.js. how.until er sekundet der resten av filmen vises levende i stedet.
   constructor(game, shots, done, how) {
     super(game, shots.reduce((sum, s) => sum + s.long, 0), done, how);
-    Object.assign(this, { shots: [...shots], from: 0, cast: [], tape: how?.reel, until: how?.until ?? Infinity, fetched: 0 });
+    Object.assign(this, { shots: [...shots], from: 0, cast: [], tape: how?.reel, until: how?.until ?? Infinity, fetched: 0, mixed: shots.some((s) => s.tape !== undefined) });
     if (this.tape && !fetchReel(this.tape)) this.tape = null;
     loadApes().then((file) => { this.file = file; }).catch((error) => { console.error(error); this.file = null; });
     this.start = { x: game.head.x, z: game.head.z, forward: game.forward.clone() }; // der du står når filmen begynner
@@ -39,9 +40,12 @@ export class Cuts extends Glimpse {
       if (this.reel || (this.fetched += delta) > FETCHES) this.tape = null; else return;
     }
     super.update(delta);
-    if (this.reel && !this.over && (this.time >= this.until || !this.reel.update(this.time, delta))) { this.reel.dispose(); this.reel = null; this.game.veil.visible = true; }
-    if (this.reel && !this.over) { this.game.veil.visible = this.leaving > 0; } // mørket er med i opptaket
+    if (this.taped && !this.over && (this.time >= this.until || !this.reel.update(this.mixed ? this.shot.tape + this.time - this.from : this.time, delta))) { this.reel.dispose(); this.reel = null; this.game.veil.visible = true; }
+    if (this.taped && !this.over) { this.game.veil.visible = this.leaving > 0; } // mørket er med i opptaket
   }
+
+  // Er det opptaket du ser akkurat nå?
+  get taped() { return Boolean(this.reel && !(this.mixed && this.shot?.tape === undefined)); }
 
   get alone() { return true; } // Mango er ikke med i bildet
 
@@ -146,14 +150,14 @@ export class Cuts extends Glimpse {
   play(delta) {
     // Nye ting tegnes ikke før skjermkortet kjenner dem, se ankomst.js. Så lenge er det mørkt, og filmen står.
     this.held += delta;
-    if (!this.reel && (this.frames++ < LEAST || (this.game.arrivals?.waiting.length && this.held < WAITS && !this.going))) { this.time -= delta; this.dip = 1; return; }
+    if (!this.taped && (this.frames++ < LEAST || (this.game.arrivals?.waiting.length && this.held < WAITS && !this.going))) { this.time -= delta; this.dip = 1; return; }
     this.going = true;
     let t = this.time - this.from;
     if (t > this.shot.long && this.shots.length > 1) {
       this.from += this.shot.long;
       this.shots.shift();
       this.arrive();
-      this.reel?.cut(this.from);
+      if (this.taped) { this.reel.wake(); this.reel.cut(this.mixed ? this.shot.tape : this.from); } else if (this.reel) { this.reel.rest(this.shots.find((s) => s.tape !== undefined)?.tape); this.game.veil.visible = true; }
       t = this.time - this.from;
     }
     [this.t, this.before] = [t, t - delta];

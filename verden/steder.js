@@ -121,13 +121,13 @@ export function sinkPearls(bane, random = Math.random) {
     const free = spots.filter((p) => p !== relics[1]);
     if (free.some((p) => !flat(p) || !clear(p, solid, 4.2)) || !clear(spots[0], [start], ALONE) || !clear(spots[3], [gate], 6.5)) continue;
     if (bodies.some((b) => b.some((p) => !clear(p, [gate, start], 4.5)))) continue;
-    // En kilde ved hver perle og ved porten, og resten der det er plass.
+    // En kilde ved hver perle og ved porten. Fem til på bunnen av gropa, for derfra er det for langt opp etter luft, og resten der det er plass.
     const wells = [];
     const by = [...spots, gate];
-    for (let i = 0; i < 1500 && wells.length < springs.length; i++) {
+    for (let i = 0; i < 2500 && wells.length < springs.length; i++) {
       const near = by[wells.length];
-      const at = near ? { x: near.x + cell([-4, 4]), y: near.y + cell([-4, 4]) } : { x: cell([4, 27]), y: cell([3, 27]) };
-      if (at.x > 1 && at.x < 30 && at.y > 1 && at.y < 30 && flat(at) && clear(at, spots, 2.6) && clear(at, solid, 2.8) && clear(at, wells, 5) && clear(at, [gate, start], 3)) wells.push(at);
+      const at = near ? { x: near.x + cell([-4, 4]), y: near.y + cell([-4, 4]) } : { x: cell([4, 27]), y: cell(wells.length < by.length + 5 ? [3, 11] : [3, 27]) };
+      if (at.x > 1 && at.x < 30 && at.y > 1 && at.y < 30 && flat(at) && clear(at, spots, 2.6) && clear(at, solid, 2.8) && clear(at, wells, 4.2) && clear(at, [gate, start], 3)) wells.push(at);
     }
     if (wells.length < springs.length) continue;
     spots.forEach(({ x, y }, i) => Object.assign(pearls[i], { x, y }));

@@ -88,10 +88,10 @@ export class RoundCard {
     const { time, sum, game: { sound } } = this;
     this.ticked -= delta;
     const pour = (time - FIRST - COUNTS) / POUR;
-    if (this.ticked <= 0 && time > FIRST && pour < 1) { this.ticked = TICK; knock(sound, pour < 0 ? 12 : ladder(pour) + 5, pour < 0 ? 0.05 : 0.08, 0.06); }
+    if (this.ticked <= 0 && time > FIRST && pour < 1) { this.ticked = TICK; knock(sound, pour < 0 ? 12 : ladder(pour) + 5, pour < 0 ? 0.07 : 0.1, 0.06); }
     if (pour < 1 || this.rung) return;
     this.rung = true;
-    [0, 4, 7, ...(climbs(sum) ? [12, 16] : [])].forEach((step, i) => knock(sound, step + 5, 0.14, 0.4 + 0.1 * i, i * 0.1));
+    [0, 4, 7, ...(climbs(sum) ? [12, 16] : [])].forEach((step, i) => knock(sound, step + 5, 0.16, 0.4 + 0.1 * i, i * 0.1));
     this.game.shudder?.(0.4, 120);
   }
 

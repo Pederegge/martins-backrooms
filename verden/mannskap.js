@@ -4,11 +4,11 @@ import { FRIENDS, Mate } from './apeliv.js';
 import { loadApes } from './ape.js';
 
 // Der de sitter, i samme rekkefølge som i FRIENDS: til siden, opp fra øynene dine, bakover og veien de er vendt, målt fra setet ditt. De er like store her som ellers.
-// Pip er minst og sitter oppe på kanten til venstre, utenfor frontruta, Kiki sitter ved siden av deg, og Bo har fått den lille plassen som er igjen.
-const SEATS = [[0.84, -0.86, 0.02, 0.95], [-0.68, -0.66, 0, -0.5], [-0.98, -0.3, -0.62, Math.PI - 1.0]];
-// Bo kommer sist. Han klatrer inn over kanten, setter seg fast, og blir dyttet på plass når kalesjen smeller igjen. Tidene er sekunder etter at jageren kom.
-const EDGE = [0.85, 0.15, -0.95, Math.PI + 0.6];
-const STUCK = [0.6, -0.62, -0.88, Math.PI + 0.85];
+// Kiki og Pip sitter på pulten til venstre, bak spaken og med beina ut over kanten. Den er 0,44 under øynene dine og går fra 0,6 til 0,92 ut. Bo sitter på gulvet til høyre, i hjørnet bak pulten der.
+export const SEATS = [[0.6, -1.03, 0.47, 0.6], [-0.67, -0.44, 0.29, -1.1], [-0.74, -0.44, -0.08, -1.3]];
+// Bo kommer sist. Han klatrer inn over kanten, setter seg fast oppå pulten, og blir dyttet ned på plass når kalesjen smeller igjen. Tidene er sekunder etter at jageren kom.
+const EDGE = [0.95, -0.1, 0.42, 1.3];
+const STUCK = [0.66, -0.62, 0.36, 1.0];
 const [DROPS, JAMS, SLAM, SITS] = [4.0, 4.35, 5.6, 5.85];
 const TIGHT = 0.8;        // så smal må han gjøre seg
 
@@ -41,7 +41,7 @@ export class Crew {
     const { wild } = this;
     const wide = this.jammed ? wild : 0.4 * wild; // på plassen sin holder han hendene unna deg
     const hand = (s) => mate.at(s * (0.2 + 0.16 * wide), 0.5 - 0.14 * wide + 0.09 * wide * Math.sin(t + s * 1.6), 0.2 + 0.08 * wide);
-    return { look: eye, mood: wild > 0.3 ? 'scared' : 'laugh', roll: -0.3 + 0.16 * wild * Math.sin(t * 0.8), hands: { L: hand(1), R: hand(-1) } };
+    return { look: eye, mood: wild > 0.3 ? 'scared' : 'laugh', roll: -0.3 + 0.16 * wild * Math.sin(t * 0.8), hands: { L: this.jammed ? hand(1) : mate.at(-0.04, 0.4 + 0.03 * wild * Math.sin(t), 0.34), R: hand(-1) } }; // den innerste hånda ligger på magen, ellers stikker den gjennom seteryggen din
   }
 
   // Hvor Bo er på vei inn, i sekunder siden jageren kom.

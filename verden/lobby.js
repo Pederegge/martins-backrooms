@@ -35,6 +35,7 @@ import { CLOCK, PILLARS, StoryPort } from './storport.js';
 import { GuestSign, guestsWelcome } from './moduser.js';
 import { ICE, ledges } from './lysramme.js';
 import { CABINET, HALL, KENNEL, LOUNGE, OPENING, SCORES, SHOP, STORY, WARDROBE, beside } from './plantegning.js';
+import { LobbyFolk, folkComes } from './lobbyfolk.js';
 import { TopBoard, leads } from './toppliste.js';
 import { YourBoard } from './poengkort.js';
 import { Mirror } from './speil.js';
@@ -201,6 +202,7 @@ export class Lobby {
     this.toys = new Toys(this, this.group.worldToLocal(this.position.clone()).z);
     this.pals = new Pals(this);
     if (wasHome()) this.followers = new Followers(this);
+    if (folkComes()) this.folk = new LobbyFolk(this);
     this.sofa = new SofaCorner(this);
     if (!closed) this.arcade = new ArcadeMachine(this);
     if (!closed) this.shop = new Shop(this.game, this.wall(this.group, SHOP.x, SHOP.z, SHOP.turn));
@@ -686,6 +688,7 @@ export class Lobby {
     this.group.visible = game.head.distanceTo(this.position) < FAR;
     this.pals.update(delta);
     this.followers?.update(delta);
+    this.folk?.update(delta);
     if (!this.group.visible) return;
     if (!this.figures && ADMIN) this.makeFigures(); // bare admin kommer hit
     this.sofa.update(delta);
@@ -770,6 +773,7 @@ export class Lobby {
     this.rank.dispose();
     this.pals.dispose();
     this.followers?.dispose();
+    this.folk?.dispose();
     this.toys.dispose();
     this.book?.dispose();
     this.computer.dispose();
