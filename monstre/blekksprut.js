@@ -1,6 +1,7 @@
 // Blekksprutmonsteret i stormen, etter Martins tegning av monster 3. Banen bestemmer hvor kroppen og tuppene på armene er,
 // og her bøyes resten. De åtte armene er én form som tegnes åtte ganger i samme omgang.
 import * as THREE from 'three';
+import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { loadFigure } from './figur.js';
 import { Joints, PLAIN, hide } from './ledd.js';
 import { wrap } from '../verden/smaatt.js';
@@ -9,6 +10,7 @@ export const ARMS = 8;
 export const SORE = 0.5;         // så langt ute på armen sitter det såre stedet, fra 0 til 1. Der ryker den
 const LOOSE = 3;                // så mange avrevne armer kan være i lufta samtidig
 const ALL = ARMS + LOOSE;
+const BENT = [0.35, 0.75, 0.55, -1.7]; // så mye bøyes hvert ledd framover når den sover, i radianer. Hodet bøyes tilbake, så det hviler på haken
 const SIZE = 10;                 // figuren er 2,4 meter i Blender
 const EYES = [0.162, 2.055, 0.318, 0.132]; // midten av øynene og størrelsen, i figurens mål
 const ROOTS = [4.4, 7.6, 10.8, 12.6, 11.8, 9.6, 6.4, 3.2]; // så høyt på kroppen sitter armene, i meter
@@ -65,6 +67,12 @@ const EYE = /* glsl */`
     iris *= smoothstep(0.62, 0.15, abs(e.y + 0.05)) * 0.8 + 0.2; // skygge fra lokkene
     c = iris * 0.5;
     shine = iris * (0.30 + 0.30 * uWide);
+    // Lokkene møtes litt under midten. Med uLid 1 er øyet igjen, og da er det bare en mørk strek der.
+    float gap = 1.25 * (1.0 - uLid), off = abs(e.y + 0.18 + 0.10 * e.x * e.x);
+    float lid = smoothstep(gap - 0.03, gap + 0.03, off + 0.02) * step(0.001, uLid);
+    vec3 fold = vec3(0.10, 0.028, 0.17) * (0.55 + 0.7 * cloud(vec3(e * 5.0, 2.0))) * smoothstep(0.0, 0.10, off) * (0.8 + 0.2 * sin(off * 26.0));
+    c = mix(c, fold, lid);
+    shine *= 1.0 - lid;
   }
   ${WET}`;
 
@@ -205,27 +213,41 @@ function clearer({ DUSTY, air }) {
   return { air: { ...air, ...own }, DUSTY: `uniform float uClose, uOwn;\n${DUSTY.replace('float d = length(to);\n    float thick', 'float d = length(to) * uClose;\n    float thick')}` };
 }
 
-export async function makeKraken(around = PLAIN) {
+// En egen utgave av figuren, til en bane som kan være åpen samtidig med en annen som bruker den. Merkelappene på delene kan ikke kopieres.
+function copyOf(scene) {
+  const kept = new Map();
+  scene.traverse((o) => { kept.set(o, o.userData); o.userData = {}; });
+  const mine = clone(scene);
+  for (const [o, data] of kept) o.userData = data;
+  const skins = [];
+  scene.traverse((o) => { if (o.isMesh) skins.push(o.userData.skin ?? o.material.map ?? false); });
+  mine.traverse((o) => { if (o.isMesh) o.userData.skin = skins.shift(); });
+  return mine;
+}
+
+// own gir en egen utgave av figuren, og loose er om armene kan rives av.
+export async function makeKraken(around = PLAIN, { own = false, tears = true } = {}) {
   const look = clearer(around);
   const file = await loadFigure(new URL('./figurer/blekksprut-lett.glb', import.meta.url).href);
   const root = new THREE.Group();
-  const body = file.scene;
+  const body = own ? copyOf(file.scene) : file.scene;
   body.scale.setScalar(1);
   body.position.set(0, 0, 0);
   body.quaternion.identity();
-  const wide = { value: 0 };
+  const [wide, lid] = [{ value: 0 }, { value: 0 }];
   body.traverse((o) => {
     if (!o.isMesh) return;
     o.frustumCulled = false;
     const map = o.userData.skin ??= o.material.map ?? false; // figuren brukes om igjen når banen åpnes på nytt
-    o.material = map ? hide(look, { map, extra: SKIN }) : hide(look, { extra: EYE, uniforms: { uWide: wide }, side: THREE.DoubleSide });
-    if (!map) o.material.fragmentShader = `uniform float uWide;\n${o.material.fragmentShader}`;
+    o.material = map ? hide(look, { map, extra: SKIN }) : hide(look, { extra: EYE, uniforms: { uWide: wide, uLid: lid }, side: THREE.DoubleSide });
+    if (!map) o.material.fragmentShader = `uniform float uWide, uLid;\n${o.material.fragmentShader}`;
   });
   const joints = new Joints(body);
   const { by } = joints;
   body.scale.setScalar(SIZE);
   const arms = new THREE.Mesh(armShape(), armMaterial(look));
   arms.frustumCulled = false;
+  if (!tears) arms.geometry.instanceCount = ARMS;
   root.add(body, arms);
   const { uA, uB, uC, uD, uUnder, uState, uPart } = arms.material.uniforms;
   const loose = Array.from({ length: LOOSE }, () => ({ left: 0, push: [0, 1, 2, 3].map(() => new THREE.Vector3()) }));
@@ -281,7 +303,7 @@ export async function makeKraken(around = PLAIN) {
     whole() { uPart.value.forEach((p, i) => p.set(0, i < ARMS ? 1 : 0, 0)); for (const l of loose) l.left = 0; },
 
     // hurt er 1 når den blir truffet og faller mot 0. dying går fra 0 til 1 mens den segner om.
-    update(delta, { at, heading, look: eye, mouth = 0, hurt = 0, dying = 0, arms: goals }) {
+    update(delta, { at, heading, look: eye, mouth = 0, hurt = 0, dying = 0, sleep = 0, lids = 0, arms: goals }) {
       time += delta;
       const speed = fresh ? 1e6 : 1;
       body.position.copy(at);
@@ -289,11 +311,12 @@ export async function makeKraken(around = PLAIN) {
       now.mouth = near(now.mouth, mouth, 7 * speed, delta);
       now.hurt = near(now.hurt, hurt, (hurt > now.hurt ? 9 : 2.5) * speed, delta);
       wide.value = now.mouth;
+      lid.value = lids;
 
       // Kroppen svaier tungt, og hodet følger båten.
       const bone = (name, x, y, z = 0) => joints.place(name).turn.copy(by[name].parent.turn).multiply(q.setFromAxisAngle(Y, y)).multiply(q.setFromAxisAngle(X, x)).multiply(q.setFromAxisAngle(Z, z));
       by.Rot.turn.identity();
-      b.set(0, 20, 0).add(at);
+      b.set(0, mix(20, 7, sleep), 0).add(at);
       b.subVectors(eye, b);
       const yaw = clamp(wrap(Math.atan2(b.x, b.z) - heading), -1.1, 1.1);
       const down = clamp(-Math.atan2(b.y, Math.hypot(b.x, b.z)), -0.3, 0.95);
@@ -303,10 +326,10 @@ export async function makeKraken(around = PLAIN) {
       // Et treff kaster overkroppen bakover, og når den dør, siger den om på siden.
       const lunge = 0.10 * now.mouth * (1 - now.hurt) - 0.20 * now.hurt - 0.10 * dying;
       const slump = 0.26 * dying + 0.10 * now.hurt * Math.sin(time * 5);
-      bone('Kropp0', 0.02 + 0.02 * Math.sin(time * 0.8), now.y * 0.10, 0.035 * sway + slump * 0.6);
-      bone('Kropp1', 0.05 + 0.03 * Math.sin(time * 0.8 - 0.7) + lunge, now.y * 0.18, 0.05 * Math.sin(time * 0.55 - 0.6) + slump * 0.8);
-      bone('Kropp2', 0.05 + 0.03 * Math.sin(time * 0.8 - 1.4) + lunge, now.y * 0.22, 0.05 * Math.sin(time * 0.55 - 1.2) + slump);
-      bone('Hode', now.x * 0.75 - 0.12 - 2 * lunge, now.y * 0.5, 0.06 * Math.sin(time * 0.55 - 2));
+      bone('Kropp0', 0.02 + 0.02 * Math.sin(time * 0.8) + BENT[0] * sleep, now.y * 0.10, 0.035 * sway + slump * 0.6);
+      bone('Kropp1', 0.05 + 0.03 * Math.sin(time * 0.8 - 0.7) + lunge + BENT[1] * sleep, now.y * 0.18, 0.05 * Math.sin(time * 0.55 - 0.6) + slump * 0.8);
+      bone('Kropp2', 0.05 + 0.03 * Math.sin(time * 0.8 - 1.4) + lunge + BENT[2] * sleep, now.y * 0.22, 0.05 * Math.sin(time * 0.55 - 1.2) + slump);
+      bone('Hode', now.x * 0.75 * (1 - 0.8 * sleep) - 0.12 - 2 * lunge + BENT[3] * sleep, now.y * 0.5, 0.06 * Math.sin(time * 0.55 - 2));
       bone('Kjeve', 0.03 * Math.sin(time * 1.3) + 0.62 * now.mouth - 0.05, 0);
       // Øynene er alltid på deg, også når hodet henger etter.
       for (const e of ['ØyeL', 'ØyeR']) bone(e, clamp(now.x * 0.25 + down - now.x, -0.3, 0.3), clamp(yaw - now.y, -0.35, 0.35));
