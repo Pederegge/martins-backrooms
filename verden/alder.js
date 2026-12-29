@@ -1,7 +1,7 @@
-// Tale med dem du ikke kjenner, er for dem over 13, og for yngre når en voksen har sagt ja. Her står bare svaret, aldri fødselsåret.
+// Tale er for dem over 13, og for yngre når en voksen har sagt ja. Jaet kan gjelde alle, eller bare venner i rom med kode. Her står bare svaret, aldri fødselsåret.
 // I utgaven i Meta-butikken er det Meta som vet hvilken aldersgruppe spilleren er i. Der vises ikke spørsmålet, og det du har svart selv, teller ikke.
 // Svarer ikke Meta, gjelder det Meta sa sist. Har Meta aldri svart, er talen med fremmede av til det kommer et svar.
-const KEPT = 'chimps.alder';   // { teen, meta, parent, off }. meta: svaret i teen kom fra Meta. parent: sant fra familien, 'post' når tjenesten har jaet, se forelder.js
+const KEPT = 'chimps.alder';   // { teen, meta, parent, off }. meta: svaret i teen kom fra Meta. parent: sant fra familien og 'post' når tjenesten har jaet, se forelder.js. Gjelder jaet bare venner, er det 'venner' og 'post-venner'
 const TEEN = 13;
 const OLDEST = 110;
 
@@ -28,11 +28,14 @@ export function bornIn(year, now = new Date().getFullYear()) {
 }
 
 // Ja eller nei fra en voksen, for dem som er yngre.
-export const parentSays = (yes) => save({ parent: yes === 'post' ? yes : yes === true });
+const YES = ['post', 'venner', 'post-venner'];
+export const parentSays = (yes) => save({ parent: YES.includes(yes) ? yes : yes === true });
 // Er det tjenesten som har jaet? Da sjekker den det selv hver gang.
-export const byPost = () => !isTeen() && mine.parent === 'post';
+export const byPost = () => !isTeen() && String(mine.parent).startsWith('post');
 
-// Får du snakke med fremmede, og har du det på?
+// Får du snakke med vennene dine, og med fremmede? Og har du talen på?
+export const mayTalk = () => isTeen() || Boolean(mine.parent);
+export const friendsOpen = () => mayTalk() && mine.off !== true;
 export const mayMeet = () => isTeen() || mine.parent === true || mine.parent === 'post';
 export const talksOpen = () => mayMeet() && mine.off !== true;
 export const switchOpen = (on) => save({ off: !on });

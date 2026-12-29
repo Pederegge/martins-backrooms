@@ -1,13 +1,12 @@
 // Pratingen slås på her, på forsiden. Mikrofonen må få lov før man går inn i VR.
-// Med venner er det alltid en voksen som slår den på. Med fremmede kan de over 13 gjøre det selv, se alder.js.
-import { bornIn, byPost, isTeen, mayMeet, parentSays, settled, switchOpen, talksOpen } from './alder.js';
+// De over 13 gjør det selv. For yngre må en voksen si ja, se alder.js. Den samme bryteren er i menyene i spillet, se talevalg.js.
+import { bornIn, byPost, friendsOpen, isTeen, mayMeet, mayTalk, parentSays, settled, switchOpen } from './alder.js';
 import { askParent, byMail, parentState, takeBack } from './forelder.js';
-import { joined } from './nett.js';
-import { letTalk, mayTalk, microphone, voiceOpen, voiceWorks } from './tale.js';
 import { lobbyOpen, roomsOpen } from './rom.js';
+import { askMicrophone, voiceWorks } from './tale.js';
 
 const SIGN = 'A microphone sign shows when the microphone is on. Press the left stick to turn it off.';
-const RULES = ['Only friends in the same room can hear each other. You choose who gets the code.', 'Voices are never recorded or saved.', SIGN, 'Anyone can mute a friend on the room board.'];
+const RULES = ['Only friends in the same room can hear you. You choose who gets the code.', 'Voices are never recorded or saved.', SIGN, 'You can mute anyone from the pause menu.'];
 const OPEN_RULES = [
   'Your squad can hear you everywhere. In open places, players you do not know can hear you when they are near you.',
   'In open places, the last minute of your voice is held in memory. It is saved only if someone reports you, and deleted after 30 days.',
@@ -15,14 +14,10 @@ const OPEN_RULES = [
   'You can mute, block or report anyone from the pause menu.',
 ];
 
-const NEEDS = 'Voice chat needs an account. Make one on the score board in the lobby first.';
 const LOST = 'No contact. Try again.';
-const BLOCKED = 'The browser did not allow the microphone.';
+const ALLOW = 'allow the microphone';
 
 const make = (tag, words, more = {}) => Object.assign(document.createElement(tag), { textContent: words, ...more });
-
-// Ber om mikrofonen, så den er klar når man er inne i VR.
-const tryMicrophone = async () => (await microphone()).getTracks().forEach((t) => t.stop());
 
 // Knappen og panelet under den.
 function fold(button, panel) {
@@ -64,71 +59,54 @@ function grownUp(action, done, close) {
   return question(`For grown-ups: what is ${a} × ${b}?`, `What is ${a} times ${b}?`, action, (n) => (n === a * b ? done() : 'Not quite. Ask a grown-up to help.'), close);
 }
 
-// Med venner.
+// Med vennene dine i rom med kode, og med dem du ikke kjenner når de åpne stedene er åpne for deg. Da må jaet gjelde begge deler. Er du yngre enn 13, må en voksen si ja. Familien svarer på et gangestykke. Hos andre må vi vite at det er en forelder, se forelder.js.
 export function voiceSwitch(button, panel) {
-  if (!voiceOpen() || !roomsOpen() || !voiceWorks()) return;
-  const page = fold(button, panel);
-  const draw = () => {
-    button.textContent = `Voice chat: ${mayTalk() ? 'on' : 'off'}`;
-    button.ariaPressed = String(mayTalk());
-  };
-  const allow = async () => {
-    let saved;
-    try { await tryMicrophone(); saved = await letTalk(true); } catch { return BLOCKED; }
-    draw();
-    if (!saved) return saved === false ? NEEDS : LOST;
-    page.close();
-    return '';
-  };
-  button.addEventListener('click', () => {
-    if (page.mine) { page.close(); return; }
-    // Uten konto er det ingen å lagre jaet på.
-    if (!mayTalk()) { page.open(`Voice chat`, list(RULES), joined() ? grownUp('Allow voice chat', allow, page.close) : make('p', NEEDS)); return; }
-    letTalk(false).then(draw);
-    draw();
-  });
-  button.hidden = false;
-  draw();
-}
-
-// Med laget ditt, og med dem du ikke kjenner. Er du yngre enn 13, må en voksen si ja. Familien svarer på et gangestykke. Hos andre må vi vite at det er en forelder, se forelder.js.
-export function meetSwitch(button, panel) {
-  if (!lobbyOpen() || !voiceWorks()) return;
+  if (!roomsOpen() || !voiceWorks()) return;
   const page = fold(button, panel);
   const TITLE = 'Voice chat';
+  const rules = () => list(lobbyOpen() ? OPEN_RULES : RULES);
+  const allowed = () => (lobbyOpen() ? mayMeet() : mayTalk());
+  // Valget kan være med fra en annen adresse, og da har nettleseren ikke fått lov til å bruke mikrofonen her.
+  let asks = false;
   const draw = () => {
-    const on = settled() && talksOpen();
-    button.textContent = `${TITLE}: ${on ? 'on' : 'off'}`;
-    button.ariaPressed = String(on);
+    const on = settled() && friendsOpen();
+    button.textContent = `${TITLE}: ${on ? asks ? ALLOW : 'on' : 'off'}`;
+    button.ariaPressed = String(on && !asks);
+  };
+  const look = async () => {
+    try { asks = (await navigator.permissions.query({ name: 'microphone' })).state !== 'granted'; } catch { asks = false; }
+    draw();
   };
   const turnOn = async () => {
-    try { await tryMicrophone(); } catch { return BLOCKED; }
+    const wrong = await askMicrophone();
+    if (wrong) return wrong;
+    asks = false;
     switchOpen(true);
     draw();
     page.close();
     return '';
   };
   const show = () => {
-    if (!settled()) page.open(TITLE, question('What year were you born? We do not save the year.', 'What year were you born?', 'Next', (year) => { if (!bornIn(year)) return 'Try again.'; draw(); show(); return ''; }, page.close));
-    else if (mayMeet()) {
+    if (!settled()) page.open(TITLE, question('What year were you born? We do not save the year.', 'What year were you born?', 'Next', (year) => { if (!bornIn(year)) return 'Try again.'; switchOpen(false); draw(); show(); return ''; }, page.close));
+    else if (allowed()) {
       const told = make('p', '');
       told.setAttribute('role', 'status');
       const back = make('button', 'Take back permission', { type: 'button', onclick: async () => { if (await takeBack()) { draw(); page.close(); } else told.textContent = LOST; } });
-      page.open(TITLE, list(OPEN_RULES), make('button', 'Turn on', { type: 'button', onclick: async () => { told.textContent = await turnOn(); } }), ...(byPost() ? [back] : []), told);
+      page.open(TITLE, rules(), make('button', 'Turn on', { type: 'button', onclick: async () => { told.textContent = await turnOn(); } }), ...(byPost() ? [back] : []), told);
     } else if (byMail) parent();
-    else page.open(TITLE, list(OPEN_RULES), grownUp('Allow', () => { parentSays(true); return turnOn(); }, page.close));
+    else page.open(TITLE, rules(), grownUp('Allow', () => { parentSays(lobbyOpen() ? true : 'venner'); return turnOn(); }, page.close));
   };
   // Forelderen får en e-post, bekrefter at den er voksen, og svarer på vår egen side.
   const parent = async (told = '') => {
     page.open(TITLE, make('p', 'One moment.'));
     const state = await parentState();
     if (!page.mine) return;
-    if (state === 'ja') { show(); return; }
+    if (state === 'ja' || (state === 'venner' && !lobbyOpen())) { show(); return; }
     const words = make('p', told, { role: 'status' });
     const cancel = make('button', 'Close', { type: 'button', onclick: page.close });
     if (state === 'borte') page.open(TITLE, make('p', LOST), cancel);
-    else if (state === 'stengt') page.open(TITLE, make('p', 'Voice in open places is for players who are 13 or older. You can still play there without it.'));
-    else if (state === 'nei') page.open(TITLE, mailTo(), words);
+    else if (state === 'stengt') page.open(TITLE, make('p', 'Voice chat is for players who are 13 or older. You can still play with friends without it.'));
+    else if (state === 'nei' || state === 'venner') page.open(TITLE, mailTo(), words);
     else page.open(TITLE, make('p', state === 'voksen' ? 'Your grown-up is confirmed, but has not said yes yet. The question comes right after the check.' : 'We sent an email. Your grown-up opens it, shows that they are an adult, and answers. It can take some time.'), make('button', 'Check again', { type: 'button', onclick: () => parent('No answer yet.') }), make('button', 'Send a new email', { type: 'button', onclick: () => page.open(TITLE, mailTo()) }), cancel, words);
   };
   const mailTo = () => {
@@ -149,12 +127,13 @@ export function meetSwitch(button, panel) {
   };
   button.addEventListener('click', () => {
     if (page.mine) { page.close(); return; }
-    if (!settled() || !talksOpen()) { show(); return; }
+    if (settled() && friendsOpen() && asks) { turnOn().then((wrong) => { if (wrong) page.open(TITLE, make('p', wrong)); }); return; }
+    if (!settled() || !friendsOpen()) { show(); return; }
     // Slår den voksne den av for en som er yngre, må en voksen si ja på nytt. Har tjenesten jaet, tas det tilbake med en egen knapp.
     if (isTeen() || byPost()) switchOpen(false); else parentSays(false);
     page.close();
     draw();
   });
   button.hidden = false;
-  draw();
+  look();
 }

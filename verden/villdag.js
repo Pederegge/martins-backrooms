@@ -133,7 +133,7 @@ export class Wilderness extends Secret {
     // Ved lagunen er det en egen låt, og den gir seg ikke før du er et godt stykke unna.
     const { x, z } = this.game.head;
     this.ashore = lagoonAt(x, z) < (this.ashore ? 1.9 : 1.45);
-    const song = play || this.race?.on || this.asleep ? null : this.ashore ? 'lagunen' : 'skogen';
+    const song = play || this.race?.on ? null : this.asleep ? 'krone' : this.ashore ? 'lagunen' : 'skogen';
     return { song, tension: play ? 0.52 + 0.08 * play : 0, heat: 0.5 + 0.5 * play, hunted: false, race: this.race?.song ?? null, theme: this.asleep && !play ? 'jungelnatt' : 'jungel' };
   }
 

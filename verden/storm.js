@@ -519,8 +519,7 @@ export class Ride {
 
   get mood() {
     if (this.wave) return { tension: 1, hunted: this.stage === 'fart' };
-    if (this.stage !== 'fart') return { tension: 0.4, hunted: false };
-    return { tension: this.kraken.root.visible ? 1 : 0.6, hunted: this.kraken.root.visible };
+    return { song: 'stormen', tension: this.stage === 'fart' ? 0.6 : 0.4, hunted: false }; // låta bærer hele turen, også når blekkspruten slår. Jakten kommer med bølgen
   }
 
   update(delta) {

@@ -42,6 +42,7 @@ export class PauseMenu extends MenuBoard {
   // Poengene dine, og det neste du kan spare til i butikken, står under overskriften.
   get high() { return this.page === 'root' ? 58 : super.high; }
   paint(write) {
+    if (this.page === 'tale') this.people.voicePage.paint(write);
     if (this.page !== 'root') return;
     const next = nextGood();
     write(`\u2605 ${points()} points${next ? `  \u00b7  ${next.name} in ${next.left}` : ''}`, DOTS / 2, 114, 30, '#ffffff');
@@ -49,6 +50,7 @@ export class PauseMenu extends MenuBoard {
 
   // De du er sammen med: demp, blokker eller meld fra der du står.
   folk() { return this.people.list(); }
+  tale() { return this.people.voicePage.rows(); }
   person() { return this.people.person(); }
   grunn() { return this.people.reasons(); }
 
@@ -121,6 +123,7 @@ export class PauseMenu extends MenuBoard {
 
   // Esc går ett steg tilbake, og ut av pausen fra den første siden.
   key(code) {
+    if (this.open && this.page === 'tale' && this.people.voicePage.key(code)) return true;
     if (code !== 'Escape' || !this.open) return super.key(code);
     if (performance.now() - this.game.shifted < 300) return true; // samme trykk som åpnet den
     const back = this.list.findIndex((l) => l.name === 'BACK');

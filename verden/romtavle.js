@@ -1,6 +1,6 @@
 // Tavla i lobbyen der du åpner et rom eller taster koden til en venn. Den henger til høyre for speilet, og bare når rommene er åpne, se rom.js.
 import * as THREE from 'three';
-import { bornIn, mayMeet, settled, talksOpen } from './alder.js';
+import { bornIn, friendsOpen, mayMeet, settled } from './alder.js';
 import { isOpen } from './laaser.js';
 import { Buttons } from './knapper.js';
 import { NAMES, SEATS, lobbyOpen } from './rom.js';
@@ -219,7 +219,7 @@ export class RoomBoard {
       const both = lobbyOpen() && !room.open && !wait;
       text(room.waiting ? 'WAITING FOR A PLACE' : wait ? 'CONNECTING' : room.open ? voice.able ? 'TALK TO APES NEAR YOU' : 'VOICE IS OFF' : room.code.split('').join(' '), both ? -0.24 : 0, 0.36, wait ? 60 : room.open ? 46 : both ? 76 : 96, '#ffffff', 'center');
       if (both) plate(STREET_IN, 'MEET OTHERS', 32, GOLD, down('apen'));
-      text(wait ? '' : room.open ? 'PRESS ! TO BLOCK OR REPORT SOMEONE' : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : lobbyOpen() && !voice.able && !talksOpen() ? 'VOICE IS OFF. TURN IT ON ON THE START PAGE' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
+      text(wait ? '' : room.open ? 'PRESS ! TO BLOCK OR REPORT SOMEONE' : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : !friendsOpen() ? 'VOICE CHAT IS OFF. TURN IT ON IN THE PAUSE MENU' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
       if (!wait) for (let seat = 0; seat < SEATS; seat++) {
         const [mine, there] = [seat === room.seat, room.people.has(seat)];
         const y = rowAt(seat);
@@ -232,6 +232,7 @@ export class RoomBoard {
         else if (this.sure === seat && there) text('SURE?', 0.06, y - 0.004, 34, BAD);
         else if (there && voice.muted.has(seat)) text('MUTED', 0.06, y - 0.004, 30, BAD);
         else if (there && voice.isLoud(seat)) text('TALKING', 0.06, y - 0.004, 30, GOLD);
+        else if (there && voice.able && !room.people.get(seat).talk) text('NO VOICE', 0.06, y - 0.004, 30, DIM);
         else if (there && seat === room.boss) text('HOST', 0.06, y - 0.004, 30, ON);
         if (this.canMute(seat)) plate(MORE[seat], '!', 44, GOLD);
         if (this.canMute(seat)) this.speaker(px(MUTE[seat].x, y), voice.muted.has(seat));
