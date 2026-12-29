@@ -240,6 +240,7 @@ export class InView {
     this.big.forEach(({ o }, i) => this.show(o, near[i].some(([n, , e]) => this.holds(n) && this.fits(e))));
     for (const o of this.loose) this.show(o, this.any(o, can));
     for (const o of this.small) {
+      if (!o.geometry.attributes.position) continue; // formen er ikke kommet ennå, eller den lages i skyggeleggeren
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       ball.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
