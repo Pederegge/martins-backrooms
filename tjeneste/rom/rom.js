@@ -30,7 +30,7 @@ const [REACH, CLOSER, CROWD] = [14, 9, 8]; // meter. Lenger unna enn dette går 
 // Et tall fra 1 til 999999 som er likt for alle i rommet, så de får den samme banen.
 const seedOf = (code) => 1 + (parseInt(code.replaceAll('-', '').slice(0, 8), 16) % 999999);
 // Det fremmede kan si til hverandre: at den bruker evnen sin, og apelyder. I Sandbox deler dere lekene, og i jungelen ser dere basen til den som kom først.
-const HEARS = { lobby: ['evne', 'rop'], sandbox: ['evne', 'rop', 'sandbox'], jungel: ['evne', 'rop', 'eier', 'eier?', 'bygg', 'bygg?', 'endre', 'merke', 'gong', 'hogd'] };
+const HEARS = { lobby: ['evne', 'rop'], sandbox: ['evne', 'rop', 'sandbox'], jungel: ['evne', 'rop', 'eier', 'eier?', 'bygg', 'bygg?', 'endre', 'merke', 'gong', 'hogd', 'sisten'] };
 // I en modus går bare meldingene til den modusen, og skuddene.
 const TALKS = { gladiator: 'kamp', uendelig: 'kamp', bossjakt: 'kamp', overlev: 'borg', monsteret: 'monster' };
 for (const mode of ROUNDS) HEARS[mode] = ['evne', 'rop', 'syn', TALKS[mode] ?? mode];

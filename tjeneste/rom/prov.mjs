@@ -32,7 +32,7 @@ const reports = []; // det rommene sender til tjenesten med kontoene
 const port = Number(process.argv[2]) || 0;
 let seats = '4'; // resten av prøven er skrevet for fire på et åpent sted, og åtte prøves for seg
 const make = (limit, open = process.env.AAPEN ?? 'alle', speak = process.env.TALE_APEN ?? 'alle', friends = process.env.TALE_VENNER ?? '') => new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, bindings: { PROVE: '1', BEVIS: process.env.BEVIS ?? 'prove', TALE: process.env.TALE ?? family, STENGT: closed, PLASSER: process.env.PLASSER ?? (port ? '' : seats), ...((process.env.EIER ?? (friends && boss)) && { EIER: process.env.EIER ?? boss }), ...(open && { AAPEN: open }), ...(speak && { TALE_APEN: speak }), TALE_VENNER: friends, ...(plan && { PLAN: 'gratis', BRUKT: plan }), KONTROLL: 'hemmelig', ...(open === 'alle' || friends || port) && { KWS_ID: 'id', KWS_NOKKEL: 'nokkel', KWS_SVAR: 'svar', KWS_RETUR: 'retur' } }, outboundService: kws, serviceBindings: { KONTO: async (r) => { const { text } = await r.json(); reports.push(JSON.parse(text)); return new Response('{}'); } }, durableObjects: { ROM: { className: 'Rom', useSQLite: true }, AAPENROM: { className: 'Aapen', useSQLite: true }, FORDELER: { className: 'Fordeler', useSQLite: true } }, ratelimits: { FORSOK: { namespace_id: '4771', simple: { limit, period: 60 } } } });
-let plan = '';
+let plan = process.env.BRUKT ?? '';
 let mf = make(10000);
 let url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
 
