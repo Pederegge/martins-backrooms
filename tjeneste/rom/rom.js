@@ -175,7 +175,35 @@ export class Rom extends DurableObject {
   }
 
   // Fordeleren teller timene til taket på kostnaden. Den får et merke for rommet, og ikke koden. Svarer den ikke, går rommet som før.
-  async count() { try { await hall(this.env).friendly(this.ctx.id.toString(), this.people().length, this.read()); } catch { /* da telles ikke dette */ } }
+  count(gone = null) {
+    if (gone) this.parting.push(gone);
+    this.changed = true;
+    return this.telling ??= this.inTurn();
+  }
+
+  // Ett kall om gangen, og alltid med det siste tallet. Går flere samtidig og hvert kall går for seg, kan de komme fram i feil rekkefølge, og da tror fordeleren at noen er igjen.
+  parting = [];
+  telling = null;
+  async inTurn() {
+    for (let miss = 0; this.changed && miss < 3;) {
+      this.changed = false;
+      const [n, got, gone] = [this.people().length, this.read(), this.parting.splice(0)];
+      try {
+        if (this.env.TREG) await new Promise((ok) => { setTimeout(ok, n * Number(this.env.TREG)); }); // bare i prøvene
+        await this.sayCount(n, got, gone);
+        miss = 0;
+      } catch {
+        this.got += got; this.parting.unshift(...gone); this.changed = true;
+        await new Promise((ok) => { setTimeout(ok, 300 * ++miss); });
+      }
+    }
+    this.telling = null;
+  }
+
+  sayCount(n, got) { return hall(this.env).friendly(this.ctx.id.toString(), n, got); }
+
+  // Fordeleren spør når den ikke har hørt noe på en stund.
+  here() { return this.people().length; }
 
   // Meldingene siden sist. De telles, for de bruker av gratisdøgnet.
   got = 0;
@@ -462,7 +490,7 @@ export class Aapen extends Rom {
 
   gone(ws, seat) { this.send(ws, JSON.stringify({ t: 'borte', seat, boss: this.bossOf(ws, ws.deserializeAttachment()) })); }
 
-  count(gone = null) { this.code ??= this.people()[0]?.room; return hall(this.env).count(this.code, this.people().length, this.read(), gone); }
+  sayCount(n, got, gone) { this.code ??= this.ctx.getWebSockets()[0]?.deserializeAttachment()?.room; return hall(this.env).count(this.code, n, got, gone); }
 
   async fetch(request) {
     const [, code] = new URL(request.url).pathname.split('/');
