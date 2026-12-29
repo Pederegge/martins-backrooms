@@ -8,7 +8,10 @@ import { pass } from './nett.js';
 import { isName, spell } from './satser.js';
 import { blocked } from './sperret.js';
 
-const ROOMS = globalThis.APE_ROOMS ?? familyOnly('wss://ape-rom.apeduction.workers.dev'); // adressen til tjenesten, bare for familien til videre. globalThis er bare for prøvene
+// Er de åpne stedene åpne for alle? Da er rommene med kode det også. Se lobbyOpen under.
+export const FOR_ALL = true;
+const HOME = 'wss://ape-rom.apeduction.workers.dev'; // adressen til tjenesten
+const ROOMS = globalThis.APE_ROOMS ?? (FOR_ALL ? HOME : familyOnly(HOME)); // bare for familien til videre. globalThis er bare for prøvene
 const PROTO = 1;                            // den samme som i tjeneste/rom/rom.js
 // Det spillet sier til vennene, uten at tjenesten bryr seg. Økes når de meldingene endres. Den som har det laveste tallet, får beskjed om å hente den nye utgaven.
 // Er tallet borte, er utgaven fra før 28. desember 2026.
@@ -51,9 +54,8 @@ export const roomsOpen = () => Boolean(ROOMS);
 
 // Den åpne lobbyen, der du møter noen du ikke kjenner. Stengt for alle til FOR_ALL er sant. Den som prøver den, åpner siden med ?apen=<ordet> én gang.
 // Tjenesten har sin egen bryter, så ordet hjelper ikke hvis den er av der. Se tjeneste/rom/LESMEG.md.
-export const FOR_ALL = false;
 // Er det tale mellom fremmede for alle? Av er lobbyen åpen, men bare vennene dine hører deg. De med ordet prøver talen uansett. Tjenesten har sin egen bryter, TALE_APEN.
-export const STRANGERS_TALK = false;
+export const STRANGERS_TALK = true;
 const [WORD, NUMBER] = ['chimps.apen', 'chimps.nummer'];
 const stored = (key, value) => { try { if (value) localStorage.setItem(key, value); return localStorage.getItem(key) ?? ''; } catch { return value ?? ''; } };
 const word = globalThis.APE_OPEN ?? stored(WORD, new URLSearchParams(location.search).get('apen'));
@@ -63,7 +65,9 @@ export const OPEN_PLACES = { lobby: 'martins-kart', sandbox: 'sandbox', jungel: 
 // Så mange er det plass til med folk du ikke kjenner, som FEWER i tjeneste/rom/aapent.js.
 export const placesIn = (place) => ({ lobby: 24, jungel: 24, monsteret: 6, kokos: 4, gladiator: 4, overlev: 4, uendelig: 4, bossjakt: 4 })[place] ?? 8;
 export const lobbyOpen = () => roomsOpen() && (FOR_ALL || Boolean(word));
-export const strangersTalk = () => lobbyOpen() && (STRANGERS_TALK || Boolean(word));
+export const strangersTalk = () => lobbyOpen() && (STRANGERS_TALK || (!FOR_ALL && Boolean(word))); // er det åpent for alle, gjelder det samme for dem som har ordet fra før
+// Kan du selv snakke med fremmede nå? Ikke de under 13 uten ja fra en forelder. De hører bare vennene sine, og de fremmede hører ikke dem.
+export const meets = () => strangersTalk() && talksOpen();
 
 // Et spørsmål til tjenesten utenom rommene. Svarer med null uten kontakt.
 export async function askRooms(path, more = {}) {
