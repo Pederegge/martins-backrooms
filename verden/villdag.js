@@ -2,6 +2,7 @@
 import { CELL } from './bane.js';
 import { Secret } from './hemmelig.js';
 import { PARTS } from './byggedeler.js';
+import { BUILDING } from './bygging.js';
 import { Use } from './bruk.js';
 import { Course } from './egenloype.js';
 import { Hut } from './hytte.js';
@@ -50,16 +51,16 @@ export class Wilderness extends Secret {
     const lines = bane.race ? [...ROPES, ...VINES, ...FERD.VINES, ...HIGH].filter((s) => !first || !s.toy) : ROPES; // de nye veiene i trærne er bare her, ikke i de andre modusene
     super(quest, { hello: '', nuggets: [], slings: { list: lines, ...bane.vines } });
     this.tied = lines;
-    this.hello = 'The jungle is yours!\nPlay, climb and build.';
+    this.hello = 'The jungle is yours!\nPlay, climb and explore.';
     this.night = new Nightfall(this);
     this.top = new Treetop(this);
     this.top.share(this.slings.mesh, this.slings.grips);
     this.bananas = new Bananas(this, (many) => this.foundBanana(many));
-    this.stuff = new Stuff();
-    this.hut = new Hut(this, this.bananas, this.stuff);
+    this.stuff = new Stuff(BUILDING ? {} : { kept: false });
+    this.hut = new Hut(this, this.bananas, this.stuff, BUILDING ? {} : { kept: false, first: [] }); // den lagrede basen røres ikke
     this.use = new Use(this, this.hut);
     this.course = new Course(this, this.hut);
-    this.gathering = new Gathering(this, this.stuff);
+    this.gathering = new Gathering(this, this.stuff, { idle: !BUILDING }); // bambusen og steinene står der uansett
     this.stuff.onChange = () => { if (this.hut.on) this.hut.drawBoard(); };
     this.hang(this.hut.swings);
     this.relamp();
@@ -155,7 +156,7 @@ export class Wilderness extends Secret {
   relamp() { if (this.hut) this.night.relamp(this.hut.lights); }
 
   foundBanana(many) {
-    const part = PARTS.find((p) => p.need === many);
+    const part = BUILDING && PARTS.find((p) => p.need === many);
     this.game.say(many === BANANAS.length ? 'Every golden coconut!' : part ? `Coconut ${many} of ${BANANAS.length}\nYou can build: ${part.name}!` : `Coconut ${many} of ${BANANAS.length}`, 3.5);
     if (part && this.hut.on) this.hut.drawBoard();
     this.tag.life.cheer(this.game.head, 14);
@@ -181,7 +182,7 @@ export class Wilderness extends Secret {
     else if (this.hut.on) this.hut.toggle();
     else if (this.night.near) this.night.strike();
     else if (this.tag.near) this.tag.beat();
-    else if (!this.use.press() && !this.camp?.press() && !this.fort?.press()) this.hut.toggle();
+    else if (!this.use.press() && !this.camp?.press() && !this.fort?.press() && BUILDING) this.hut.toggle();
   }
 
   relit() { this.tag?.relit(); }

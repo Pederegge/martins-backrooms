@@ -3,6 +3,7 @@
 // Bildene ligger i bilder/bokbilder-15.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
 import { FRIENDS } from './apeliv.js';
 import { PARTS } from './byggedeler.js';
+import { BUILDING } from './bygging.js';
 import { ADMIN } from './familie.js';
 import { note, noted } from './funn.js';
 import { HATS, open } from './hatter.js';
@@ -85,7 +86,7 @@ export const CHAPTERS = [
       once('utstyr-sverd', 'The sword', 'Take it in the arena, or pull it out in Gladiator.'), once('utstyr-snurr', 'Spin attack', 'A sword with 2 parts.'), once('utstyr-lyn', 'Lightning', 'A sword with 4 parts.'),
       once('utstyr-pistol', 'The blaster', 'Take it in the arena.'), once('utstyr-ild', 'Fire ammo', 'Monsters drop it when you have the blaster. It keeps burning.'), once('utstyr-strom', 'Shock ammo', 'Monsters drop it when you have the blaster. It jumps to the next one.'), once('utstyr-syre', 'Acid ammo', 'Monsters drop it when you have the blaster. It eats armour.'), once('utstyr-bue', 'The bow', 'Sometimes it lies in the story.'), once('utstyr-bazooka', 'The bazooka', 'It is on the raft in the storm.'),
       once('utstyr-spyd', 'The spear', 'Warriors drop it.'), ...(ADMIN || noted('utstyr-hammer') ? [once('utstyr-hammer', 'Ban hammer', 'Walk through the mirror.')] : []), once('utstyr-ror', 'Iron pipe', 'It stands in the ruined city.'),
-      once('utstyr-stein', 'The rock', 'Throw one in the ruined city.'), once('utstyr-kokos', 'The coconut', 'Throw one on the island.'), once('utstyr-klubbe', 'Stone club', 'Hit a tree in the jungle.'),
+      once('utstyr-stein', 'The rock', 'Throw one in the ruined city.'), once('utstyr-kokos', 'The coconut', 'Throw one on the island.'), once('utstyr-klubbe', 'Stone club', BUILDING ? 'Hit a tree in the jungle.' : 'Hold it in Build to survive.'),
       once('utstyr-bambusbue', 'Leaf bow', 'Shoot it in Build to survive.'), once('utstyr-steinspyd', 'Stone spear', 'Pick it in Build to survive.'),
     ]),
     ...part('SHIELDS', [
@@ -96,7 +97,7 @@ export const CHAPTERS = [
   ] },
   { key: 'jungel', name: 'JUNGLE', colour: '#2f8a4a', items: [
     ...part('ANIMALS', Object.entries(ANIMALS).map(([kind, [name, hint]]) => once(`dyr-${kind}`, name, hint))),
-    ...part('BUILD', PARTS.filter((p) => !p.pack).map((p) => once(`del-${p.kind}`, p.name, p.need ? `Find ${p.need} golden coconuts. Then build it.` : 'Build it in the big jungle.'))),
+    ...part('BUILD', PARTS.filter((p) => !p.pack && (BUILDING || noted(`del-${p.kind}`))).map((p) => once(`del-${p.kind}`, p.name, p.need ? `Find ${p.need} golden coconuts. Then build it.` : 'Build it in the big jungle.'))),
   ] },
   { key: 'spill', name: 'GAMES', colour: '#b5562c', items: GAMES },
   { key: 'klar', name: 'CLOTHES', colour: '#8456c4', pale: true, items: [
@@ -106,7 +107,7 @@ export const CHAPTERS = [
     // Alt i pakkene fra butikken, med byggedelene.
     ...PACKS.flatMap((pack) => part(pack.name.toUpperCase(), [
       ...GOODS.filter((g) => g.pack === pack.id && !['hat', 'build'].includes(g.slot)).map((g) => ({ id: `ting-${g.id}`, name: g.name, hint: `${g.price} points in the shop.`, of: 1, have: () => Number(owns(g.id)) })),
-      ...PARTS.filter((p) => p.pack === pack.id).map((p) => once(`del-${p.kind}`, p.name, 'Get the building parts in the shop. Then build it in the jungle.')),
+      ...PARTS.filter((p) => p.pack === pack.id && (BUILDING || noted(`del-${p.kind}`))).map((p) => once(`del-${p.kind}`, p.name, 'Get the building parts in the shop. Then build it in the jungle.')),
     ])),
   ] },
   { key: 'pokaler', name: 'TROPHIES', colour: '#3f8f4f', items: [...Object.entries(TROPHIES).filter(([key]) => key !== 'ettliv' || oneLife()).map(([key, [hint, good]]) => once(`pokal-${key}`, CUPS[key], `${hint}.`, {

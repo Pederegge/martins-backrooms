@@ -8,6 +8,7 @@ import { finish } from './hemmelig.js';
 import { sign } from './skilt.js';
 import { MOODS, Pile, falling, grit, gritMany, picture, skyDome, tuftsOfPalm, cards } from './ruinlys.js';
 import { curl } from './slenge.js';
+import { BUILDING } from './bygging.js';
 import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
 import { Reflection, cascade, jungly, leafier, spray, survey } from './villglans.js';
@@ -424,7 +425,7 @@ function camp(chunks, group, race) {
     group.add(board);
   };
   // Skiltene står der stiene begynner, vendt mot midten.
-  for (const [x, z, name, ink] of [[73.3, 75.4, 'LAGOON', '#9fe8ff'], ...(race ? [[67.4, 86.4, 'TREETOPS', '#d3b8ff']] : []), [68.6, 81, 'BUILD HERE', '#ffe08a'], [82.4, 78.8, 'BIG TREES', '#b9f08a'], [81.4, 90, 'MUSHROOMS', '#ffb09a'], [70.4, 90.6, 'RUINS', '#e6dcc0'], [78.6, 90.4, 'TREE RACE', '#ffd257']]) post(x, z, Math.atan2(CAMP.x - x, CAMP.z + 0.6 - z), [name], ink);
+  for (const [x, z, name, ink] of [[73.3, 75.4, 'LAGOON', '#9fe8ff'], ...(race ? [[67.4, 86.4, 'TREETOPS', '#d3b8ff']] : []), [68.6, 81, BUILDING ? 'BUILD HERE' : 'VILLAGE', '#ffe08a'], [82.4, 78.8, 'BIG TREES', '#b9f08a'], [81.4, 90, 'MUSHROOMS', '#ffb09a'], [70.4, 90.6, 'RUINS', '#e6dcc0'], [78.6, 90.4, 'TREE RACE', '#ffd257']]) post(x, z, Math.atan2(CAMP.x - x, CAMP.z + 0.6 - z), [name], ink);
   // Flagg mellom stolper rundt plassen.
   const spots = [[69.5, 86.6], [70.8, 77.6], [79, 73.6], [83.6, 83.4]];
   for (const [x, z] of spots) pole(bark, [x, ground.at(x, z) - 0.2, z], [x, ground.at(x, z) + 3.3, z], 0.07, [0.85, 0.75, 0.6], 8);
