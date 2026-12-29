@@ -3,7 +3,7 @@
 // Den som har vært der lengst, er sjef. Hos sjefen kjører botene og reglene i en modus. Går sjefen, tar den neste over.
 import { DurableObject } from 'cloudflare:workers';
 import { readPass, same, sign } from '../bevis.js';
-import { Minute, PLACES, SHUT, cleanPose, friendsOpen, isOpen, numberOf, talkOpen, vote } from './aapent.js';
+import { Minute, PLACES, SHUT, cleanPose, friendsOpen, isOpen, numberOf, seatsOf, talkOpen, vote } from './aapent.js';
 import { fromGame, fromKws, offPage, parentPage, parentsReady } from './forelder.js';
 
 export { Fordeler } from './aapent.js';
@@ -439,10 +439,10 @@ export class Aapen extends Rom {
     // Samme brille to ganger: den gamle forbindelsen er den som røk.
     for (const p of this.people()) if (p.who === me.who) this.out(p.ws, NO.rude);
     const here = this.people();
-    if (here.length >= SEATS) { await this.count(); return new Response('fullt', { status: 409 }); }
+    if (here.length >= seatsOf(this.env, me.place)) { await this.count(); return new Response('fullt', { status: 409 }); }
     const [theirs, ours] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(ours);
-    const seat = [...Array(SEATS).keys()].find((i) => !here.some((p) => p.seat === i));
+    const seat = [...Array(seatsOf(this.env, me.place)).keys()].find((i) => !here.some((p) => p.seat === i));
     const mine = { seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, room: code, since: Date.now(), ...me };
     ours.serializeAttachment(mine);
     const mate = (p) => Boolean(mine.team && p.team === mine.team);

@@ -14,7 +14,7 @@ import { HandTrail } from './haandspor.js';
 import { Handful, unpack } from './ihaanden.js';
 import { crest } from './hattemaal.js';
 import { HATS, hatOff, putHat } from './hatter.js';
-import { nameTag } from './medspillere.js';
+import { nameTag, outlined } from './medspillere.js';
 import { live, takeOff, wear } from './pynt-paa.js';
 import { GOODS } from './varer.js';
 import { NAMES } from './rom.js';
@@ -23,6 +23,7 @@ import { fitting, roleOf } from './stil.js';
 const DELAY = 160;         // millisekunder etter vennen vi viser den, så det alltid er noe å gå mot
 const KEEP = 12;           // plasseringer vi husker
 const JUMP = 2.5;          // flytter den seg lenger enn dette på en gang, er det en portal
+const LINED = [4, 5];         // nærmere enn dette, i meter, har vennen strek rundt seg. Den blir borte litt lenger unna
 const GONE = 20000;        // og så lenge før kroppen ikke lenger står der
 const AWAY = 4000;         // millisekunder uten noe før vennen regnes som borte fra brillene
 const TOO_CLOSE = 0.3;     // meter mellom hodene
@@ -143,6 +144,8 @@ export class Guest {
     }
     if (this.blades) this.blades.rotation.y += delta * 9;
     live(this.body, delta);
+    const lined = this.head.distanceTo(game.head) < LINED[this.lined ? 1 : 0]; // på lang avstand ser du ikke streken, og den er halve tyngden
+    if (lined !== this.lined) { this.lined = lined; this.pens ??= { chimp: this.body }; outlined(this.pens, lined); }
     // Munnen og skiltet viser hvem som snakker.
     this.body.figure.uniforms.uMood.value.w = this.speaks;
     this.plate.material.color.setScalar(this.speaks ? 1 : 0.72);
@@ -257,6 +260,8 @@ export class Guest {
   }
 
   undress() {
+    this.pens = null;
+    this.lined = true;
     hatOff(this);
     if (this.body) takeOff(this.body);
     if (this.beast) {

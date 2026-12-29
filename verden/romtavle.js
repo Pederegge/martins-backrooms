@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { bornIn, friendsOpen, mayMeet, settled } from './alder.js';
 import { isOpen } from './laaser.js';
 import { Buttons } from './knapper.js';
-import { NAMES, SEATS, lobbyOpen } from './rom.js';
+import { NAMES, ROOMY, SEATS, lobbyOpen } from './rom.js';
 import { blocked, called, unblock } from './sperret.js';
 import * as style from './tavlestil.js';
 import { update } from './utgave.js';
@@ -25,6 +25,7 @@ const STREET = { key: 'apen', x: -0.36, y: 0.345, w: 0.62, h: 0.17 };
 const STREET_IN = { key: 'apen', x: 0.5, y: 0.355, w: 0.42, h: 0.14 };
 const LEAVE = { key: 'ut', x: 0.5, y: -0.48, w: 0.38, h: 0.15 };
 const LOCK = { key: 'las', x: 0.06, y: -0.48, w: 0.38, h: 0.15 };
+const PAGE = { ...LOCK, key: 'side' }; // på et åpent sted er det flere enn det er rader til
 const MIC = { key: 'mikrofon', x: -0.42, y: -0.48, w: 0.46, h: 0.15 };
 const rowAt = (i) => 0.13 - i * 0.145;
 const REMOVE = Array.from({ length: SEATS }, (_, seat) => ({ key: 'sett ut', seat, x: 0.62, y: rowAt(seat), w: 0.13, h: 0.115 }));
@@ -48,7 +49,7 @@ const MUTE = REMOVE.map((b) => ({ ...b, key: 'demp', x: 0.47 }));
 export class RoomBoard {
   // parent er et sted ved veggen: x er bortover den, og z er ut i rommet.
   constructor(game, parent) {
-    Object.assign(this, { game, root: parent, room: game.together.room, voice: game.together.voice, typed: '', sure: null, page: '', about: null, told: '', seen: '', at: new THREE.Vector3() });
+    Object.assign(this, { game, root: parent, room: game.together.room, voice: game.together.voice, typed: '', sure: null, page: '', about: null, told: '', seen: '', first: 0, at: new THREE.Vector3() });
     const { root: screen, map, pen } = style.mounted([WIDE, HIGH], [Math.round(WIDE * DOTS), Math.round(HIGH * DOTS)], BLUE);
     Object.assign(this, { map, pen });
     screen.position.set(0, MIDDLE, OUT);
@@ -56,7 +57,7 @@ export class RoomBoard {
     this.dot = new THREE.Mesh(new THREE.CircleGeometry(0.012, 20), new THREE.MeshBasicMaterial({ color: GOLD }));
     this.dot.visible = false;
     parent.add(screen, this.dot);
-    this.sets = { ute: this.make([...KEYS, OPEN, STREET, LIST]), inne: this.make([STREET_IN, LEAVE, LOCK, MIC, ...REMOVE, ...MUTE, ...MORE]), hvem: this.make([BLOCK, REPORT, BACK]), grunn: this.make([...REASON, BACK]), liste: this.make([...FREE, BACK]), apne: this.make([...PLACES, BACK]), alder: this.make([...YEAR, { ...BACK, x: -0.36 }]) };
+    this.sets = { ute: this.make([...KEYS, OPEN, STREET, LIST]), inne: this.make([STREET_IN, LEAVE, LOCK, PAGE, MIC, ...REMOVE, ...MUTE, ...MORE]), hvem: this.make([BLOCK, REPORT, BACK]), grunn: this.make([...REASON, BACK]), liste: this.make([...FREE, BACK]), apne: this.make([...PLACES, BACK]), alder: this.make([...YEAR, { ...BACK, x: -0.36 }]) };
     this.deaf = [this.room.on('meldt', ({ ok }) => { this.told = ok ? 'SENT. TELL A GROWN-UP TOO' : 'NO CONTACT. TRY AGAIN'; }), this.room.on('sperr', () => { this.told = 'BLOCKED. YOU CAN LEAVE NOW'; })];
     this.type = (e) => this.typeKey(e);
     addEventListener('keydown', this.type);
@@ -101,6 +102,9 @@ export class RoomBoard {
     if (b) this.press(b);
   }
 
+  // Raden på tavla og plassen i rommet er ikke det samme når det er flere enn fire.
+  seatOf(b) { return b.seat + this.first; }
+
   get outside() { return this.room.state === 'ute'; }
 
   // Siden som er framme.
@@ -111,6 +115,7 @@ export class RoomBoard {
   update(delta) {
     const { game, room, sets } = this;
     this.root.getWorldPosition(this.at);
+    if (!room.open) this.first = 0;
     const near = Math.hypot(game.head.x - this.at.x, game.head.z - this.at.z) < NEAR;
     this.near = near;
     this.point();
@@ -122,7 +127,7 @@ export class RoomBoard {
     if (i >= 0) this.press(now.list[i]);
     let lit = '';
     for (const b of now.list) { if (b.down > 0) lit += b.key; b.down = Math.max(0, b.down - delta * 4); }
-    const key = `${room.state} ${room.stamp} ${this.typed} ${this.sure} ${this.page} ${this.about} ${this.told} ${lit} ${room.problem} ${this.voice.stamp} ${this.voice.state} ${[...room.people.keys()].filter((s) => this.voice.isLoud(s))}`;
+    const key = `${room.state} ${room.stamp} ${this.typed} ${this.sure} ${this.first} ${this.page} ${this.about} ${this.told} ${lit} ${room.problem} ${this.voice.stamp} ${this.voice.state} ${[...room.people.keys()].filter((s) => this.voice.isLoud(s))}`;
     if (key === this.seen) return;
     this.seen = key;
     this.draw();
@@ -130,13 +135,15 @@ export class RoomBoard {
 
   press(b) {
     const { room, game } = this;
-    if (b.key === 'sett ut' && !this.canRemove(b.seat)) return;
-    if (b.key === 'las' && (room.open || !room.leads)) return;
+    if (b.key === (room.open ? 'las' : 'side')) return;
+    const seat = this.seatOf(b);
+    if (b.key === 'sett ut' && !this.canRemove(seat)) return;
+    if (b.key === 'las' && !room.leads) return;
     if (b.key === 'apen' && (!lobbyOpen() || room.open || (room.state !== 'ute' && !room.inside))) return;
     if (b.key === 'sted' && !this.unlocked(b)) return;
-    if (b.key === 'demp' && !this.canMute(b.seat)) return;
+    if (b.key === 'demp' && !this.canMute(seat)) return;
     if (b.key === 'mikrofon' && !this.voice.able) return;
-    if (b.key === 'hvem' && !this.canMute(b.seat)) return;
+    if (b.key === 'hvem' && !this.canMute(seat)) return;
     if ((b.key === 'sperr' || b.key === 'meld') && !this.known) return;
     if (b.key === 'liste' && !blocked().length) return;
     if (b.key === 'slipp' && !this.listed[b.i]) return;
@@ -151,10 +158,11 @@ export class RoomBoard {
       case 'sted': this.turn(); game.together.convoy.openLobby(b.to); break;
       case 'ut': room.leave(); break;
       case 'mikrofon': this.voice.toggle(); break;
-      case 'demp': this.voice.mute(b.seat); break;
+      case 'demp': this.voice.mute(seat); break;
       case 'las': room.lock(!room.locked); break;
       case 'visk': this.typed = this.typed.slice(0, -1); room.problem = ''; break;
-      case 'hvem': this.turn('hvem', b.seat); break;
+      case 'hvem': this.turn('hvem', seat); break;
+      case 'side': this.first = this.first ? 0 : SEATS; break;
       case 'liste': this.turn('liste'); break;
       case 'tilbake': this.typed = ''; this.turn(this.page === 'grunn' ? 'hvem' : ''); break;
       case 'meld': this.turn('grunn'); break;
@@ -162,7 +170,7 @@ export class RoomBoard {
       case 'slipp': unblock(this.listed[b.i].key); this.told = `${blocked().length}`; if (!blocked().length) this.turn(); break;
       // Ett trykk til for å være sikker.
       case 'sperr': if (this.sure === 'sperr') { room.block(this.about); this.sure = null; } else this.sure = 'sperr'; break;
-      case 'sett ut': if (this.sure === b.seat) { room.remove(b.seat); this.sure = null; } else this.sure = b.seat; break;
+      case 'sett ut': if (this.sure === seat) { room.remove(seat); this.sure = null; } else this.sure = seat; break;
       default:
         room.problem = '';
         this.typed += b.key;
@@ -220,9 +228,10 @@ export class RoomBoard {
       text(room.waiting ? 'WAITING FOR A PLACE' : wait ? 'CONNECTING' : room.open ? voice.able ? 'TALK TO APES NEAR YOU' : 'VOICE IS OFF' : room.code.split('').join(' '), both ? -0.24 : 0, 0.36, wait ? 60 : room.open ? 46 : both ? 76 : 96, '#ffffff', 'center');
       if (both) plate(STREET_IN, 'MEET OTHERS', 32, GOLD, down('apen'));
       text(wait ? '' : room.open ? 'PRESS ! TO BLOCK OR REPORT SOMEONE' : room.locked ? 'LOCKED. NOBODY NEW CAN COME IN' : !friendsOpen() ? 'VOICE CHAT IS OFF. TURN IT ON IN THE PAUSE MENU' : 'GIVE THE CODE ONLY TO YOUR FRIENDS', 0, 0.245, 30, room.locked ? BAD : ON, 'center');
-      if (!wait) for (let seat = 0; seat < SEATS; seat++) {
+      if (!wait) for (let row = 0; row < SEATS; row++) {
+        const seat = row + this.first;
         const [mine, there] = [seat === room.seat, room.people.has(seat)];
-        const y = rowAt(seat);
+        const y = rowAt(row);
         pen.fillStyle = mine || there ? NAMES[seat].colour : '#24445a';
         pen.beginPath();
         pen.arc(...px(-0.62, y), 20, 0, 7);
@@ -234,12 +243,13 @@ export class RoomBoard {
         else if (there && voice.isLoud(seat)) text('TALKING', 0.06, y - 0.004, 30, GOLD);
         else if (there && voice.able && !room.people.get(seat).talk) text('NO VOICE', 0.06, y - 0.004, 30, DIM);
         else if (there && seat === room.boss) text('HOST', 0.06, y - 0.004, 30, ON);
-        if (this.canMute(seat)) plate(MORE[seat], '!', 44, GOLD);
-        if (this.canMute(seat)) this.speaker(px(MUTE[seat].x, y), voice.muted.has(seat));
-        if (this.canRemove(seat)) plate(REMOVE[seat], 'X', 40, BAD, this.sure === seat);
+        if (this.canMute(seat)) plate(MORE[row], '!', 44, GOLD);
+        if (this.canMute(seat)) this.speaker(px(MUTE[row].x, y), voice.muted.has(seat));
+        if (this.canRemove(seat)) plate(REMOVE[row], 'X', 40, BAD, this.sure === seat);
       }
       if (!wait && voice.able) plate(MIC, voice.problem || (voice.silent ? 'NO SOUND FROM MIC' : voice.on ? 'MIC IS ON' : 'MIC IS OFF'), voice.problem || voice.silent ? 26 : 38, voice.silent ? GOLD : voice.on && !voice.problem ? ON : BAD, down('mikrofon'));
       if (room.leads && !room.open) plate(LOCK, room.locked ? 'UNLOCK' : 'LOCK', 38, room.locked ? BAD : ON, down('las'));
+      if (room.open && !wait) plate(PAGE, `${this.first ? 2 : 1} OF ${ROOMY / SEATS}`, 38, ON, down('side'));
       plate(LEAVE, wait ? 'STOP' : 'LEAVE', 38, ON, down('ut'));
     }
     map.needsUpdate = true;

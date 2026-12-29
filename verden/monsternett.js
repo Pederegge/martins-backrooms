@@ -30,7 +30,7 @@ const ALIKE = { titan: 'kjempe', vakt: 'kriger', bamsejeger: 'bamseboss' };
 export const seenAs = (kind) => ALIKE[kind] ?? kind;
 export const figureOf = (kind) => KINDS[seenAs(kind)]?.figure ?? seenAs(kind);
 // Hvor i startrommet hver plass står, i ruter til siden, så dere ikke står inne i hverandre.
-export const ASIDE = [0, -0.3, 0.3, -0.6];
+export const ASIDE = [0, -0.3, 0.3, -0.6, 0.6, -0.9, 0.9, -1.2];
 const spot = (x, z) => [x, z].every((v) => Number.isFinite(v) && Math.abs(v) < FAR);
 const angle = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 
