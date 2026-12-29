@@ -15,8 +15,7 @@ import { CAGE } from './bur.js';
 import { Fires } from './bakkelys.js';
 import { Things, footing, loadThings, plant } from './uteting.js';
 import { Pile, Puffs, cards, falling, grit, gritMany, picture, skyDome, tuftsOfPalm } from './ruinlys.js';
-import { aurora, glowcaps, volcano } from './landemerker.js';
-import { lit } from './maanepynt.js';
+import { moonrise, volcano } from './landemerker.js';
 import { rollB as roll, smooth } from './smaatt.js';
 
 const [WIDE, LONG] = [64, 72];
@@ -180,11 +179,7 @@ async function build(bane, renderer) {
   const sky = skyDome(shared.uNoise);
   const puffs = new Puffs(shared.uNoise, 40, [0.75, 0.66, 0.55]);
   const rain = falling(420, { speed: 11, wide: 17, size: 0.013, long: 26, tint: [0.7, 0.8, 0.86], alpha: 0.55, wind: [0.2, 0.25] });
-  // Sopp som lyser i mørket, inntil murene, i gresset og langs stranden.
-  const shining = new Pile();
-  const spots = Array.from({ length: 420 }, (_, i) => [5 + 54 * roll(i * 2.3 + 5), 3 + 52 * roll(i * 3.7 + 1)]).filter(([x, z]) => away(x, z) < 0.92 && CAGES.every(([a, b]) => Math.hypot(a - x, b - z) > 3) && !onPath(x, z) && Math.hypot(x - KNOLL.x, z - KNOLL.z) > KNOLL.top + 0.4 && bane.clearAt(x, z, 0.3) && !bane.clearAt(x, z, 1.1));
-  glowcaps(shining, spots.slice(0, 38).concat(GRASS.flatMap(([x, z, r], n) => [n % 3].map((k) => [x + Math.sin(k * 2.1 + n) * r * 1.05, z + Math.cos(k * 2.1 + n) * r * 1.05]))), ground.at);
-  group.add(shining.mesh(lit()), aurora([0.62, 0.42, -0.78]));
+  group.add(moonrise([0.62, 0.42, -0.78]));
   group.add(sky, volcano(), sea.mesh, puffs.mesh, rain);
 
   // Portalen, i samme drakt som de andre i spillet.

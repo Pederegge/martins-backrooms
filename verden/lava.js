@@ -16,7 +16,7 @@ const [WIDE, LONG] = [60, 72];
 const START = { x: 13, y: 31, turn: 0 };
 
 // Lyset kommer nedenfra, fra lavaen.
-MOODS.lava = { low: [0.12, 0.03, 0.045], glow: [0.4, 0.1, 0.05], high: [0.03, 0.02, 0.05], sun: [2.9, 0.85, 0.18], soft: [0.27, 0.25, 0.4], way: [0.12, -0.96, -0.2], thick: 0.0065 };
+MOODS.lava = { low: [0.1, 0.034, 0.024], glow: [0.32, 0.1, 0.04], high: [0.022, 0.016, 0.02], sun: [2.5, 0.78, 0.2], soft: [0.29, 0.24, 0.25], way: [0.12, -0.96, -0.2], thick: 0.0065 };
 
 // Platene: x0, x1, z0, z1 og høyden over lavaen.
 const DECKS = [
@@ -235,15 +235,15 @@ function heated(material) {
   return material;
 }
 
-// Glødende sprekker i fjellet. De er tettest nederst, og lyset vandrer sakte gjennom dem.
+// Glødende sprekker i fjellet. De er bare nederst mot lavaen, få og mørkerøde, så hulen er mørk oppover.
 function veined(material) {
   material.fragmentShader = material.fragmentShader.replace('gl_FragColor =', `vec2 rock_ = abs(n.y) > 0.7 ? vP.xz : vec2(abs(n.x) > abs(n.z) ? vP.z : vP.x, vP.y);
         vec2 bent_ = rock_ + 3.2 * (texture2D(uNoise, rock_ * 0.045).rg - 0.5);
         float crack_ = abs(texture2D(uNoise, bent_ * 0.034 + 0.3).r - 0.5), fine_ = abs(texture2D(uNoise, bent_ * 0.083 + 0.7).g - 0.5);
-        float reach_ = smoothstep(26.0, 3.0, vP.y) * smoothstep(0.46, 0.62, texture2D(uNoise, rock_ * 0.021 + 0.5).b + 0.06);
+        float reach_ = smoothstep(11.0, -1.0, vP.y) * smoothstep(0.5, 0.64, texture2D(uNoise, rock_ * 0.021 + 0.5).b + 0.06);
         float vein_ = (smoothstep(0.02, 0.004, crack_) + 0.6 * smoothstep(0.014, 0.002, fine_)) * reach_, halo_ = exp(-crack_ * 26.0) * reach_;
         float pulse_ = 0.55 + 0.75 * texture2D(uNoise, rock_ * 0.05 - uTime * 0.012).r;
-        c += (vec3(2.6, 0.62, 0.06) * vein_ + vec3(0.42, 0.055, 0.005) * halo_) * pulse_;
+        c += (vec3(1.1, 0.17, 0.015) * vein_ + vec3(0.2, 0.02, 0.002) * halo_) * pulse_;
         gl_FragColor =`);
   return material;
 }

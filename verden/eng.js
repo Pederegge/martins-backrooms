@@ -223,7 +223,7 @@ function simple() {
 
 // Hvor tett det blomstrer i engene, fra 0 til 1, og fargen. Samme regnestykke som i flater.js.
 const lush = (x, z) => THREE.MathUtils.smoothstep(Math.sin(x * 0.31 + 1.3) * Math.sin(z * 0.27 + 0.4) + 0.45 * Math.sin(x * 0.63 - z * 0.52), -0.1, 0.2);
-const LUSH = [[1, 0.08, 0.1], [1, 0.72, 0.05], [0.95, 0.92, 0.95], [0.95, 0.2, 0.75], [0.5, 0.28, 1]]; // rød, gul, hvit, rosa og fiolett
+const LUSH = [[0.85, 0.07, 0.06], [0.9, 0.66, 0.1], [0.92, 0.9, 0.86], [0.92, 0.9, 0.86], [0.9, 0.66, 0.1]]; // valmuer, smørblomster og prestekrager
 const shadeOf = (x, z) => LUSH[Math.floor((x + 0.5 * z + 40) / 9) % 5];
 
 function meadow(bane, light, ground, lines) {
@@ -244,7 +244,7 @@ function meadow(bane, light, ground, lines) {
     if (flocks.at(-1)?.flock !== flock) flocks.push({ flock, x, y: h, z });
   }
   const [wide, hue] = [[], []];
-  for (let i = 0; i < 9000 && wide.length < 2100 * 4; i++) {
+  for (let i = 0; i < 9000 && wide.length < 1500 * 4; i++) {
     const [x, z] = [roll(i * 1.93 + 0.37) * WIDE, roll(i * 2.71 + 1.9) * WIDE];
     if (lush(x, z) < 0.25 + 0.6 * roll(i + 0.13) || ![[0, 0], [0.25, 0], [-0.25, 0], [0, 0.25], [0, -0.25]].every(([a, b]) => bane.outdoorsAt(Math.floor((x + a) / CELL), Math.floor((z + b) / CELL))) || worn(x, z) > 0.2) continue;
     const h = bane.groundAt(x, z);

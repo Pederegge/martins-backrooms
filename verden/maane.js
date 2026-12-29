@@ -18,7 +18,7 @@ const START = { x: 20, y: 36, turn: 0 };
 const PULL = 0.145;      // så hardt drar månen i deg, mot 1 hjemme
 
 // Hard, hvit sol lavt på himmelen, helt svart himmel, og bare litt lys tilbake fra bakken.
-MOODS.maane = { low: [0.012, 0.014, 0.02], glow: [0.02, 0.022, 0.03], high: [0.002, 0.003, 0.008], sun: [2.3, 2.2, 2.05], soft: [0.17, 0.14, 0.3], way: [0.72, 0.42, 0.34], thick: 0.0006 };
+MOODS.maane = { low: [0.012, 0.014, 0.02], glow: [0.02, 0.022, 0.03], high: [0.002, 0.003, 0.008], sun: [2.3, 2.2, 2.05], soft: [0.12, 0.135, 0.18], way: [0.72, 0.42, 0.34], thick: 0.0006 };
 
 // Kratrene: midten, hvor brede og hvor dype.
 const CRATERS = [[24, 40, 9, 3.2], [58, 62, 8, 2.8], [46, 26, 11, 4.6], [16, 66, 5, 1.6], [64, 38, 5.5, 2], [30, 18, 5, 1.7], [38, 56, 3.4, 1], [70, 74, 4, 1.4], [50, 78, 3.6, 1.1], [12, 24, 4, 1.4], [70, 16, 5, 1.8]];
@@ -166,8 +166,8 @@ function tick({ game, bane, secret, delta, under }) {
 }
 
 // Krystallene: sted, størrelse og farge. Alle står utenfor der du kan gå.
-const [BLUE, PINK] = [[0.05, 0.42, 1.15], [0.85, 0.09, 0.95]];
-const CRYSTALS = [[2.5, 58, 5.5, BLUE], [3.5, 46, 3.6, PINK], [1.5, 30, 6.5, PINK], [14, 2, 5, BLUE], [30, 1.5, 4.2, PINK], [58, 1.5, 6, BLUE], [81.5, 26, 5, PINK], [82, 46, 6.5, BLUE], [80.8, 54, 3.4, PINK], [82, 68, 5, PINK], [70, 85.5, 5.5, BLUE], [28, 85, 6, PINK], [10, 84, 4.6, BLUE]];
+const [BLUE, PALE] = [[0.05, 0.2, 0.42], [0.16, 0.24, 0.36]];
+const CRYSTALS = [[2.5, 58, 5.5, BLUE], [3.5, 46, 3.6, PALE], [1.5, 30, 6.5, PALE], [14, 2, 5, BLUE], [30, 1.5, 4.2, PALE], [58, 1.5, 6, BLUE], [81.5, 26, 5, PALE], [82, 46, 6.5, BLUE], [80.8, 54, 3.4, PALE], [82, 68, 5, PALE], [70, 85.5, 5.5, BLUE], [28, 85, 6, PALE], [10, 84, 4.6, BLUE]];
 
 const at = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 
@@ -260,10 +260,10 @@ async function build(bane, renderer) {
     let k = 0.9 + 0.12 * Math.sin(x * 0.09) * Math.sin(z * 0.12 + 1);
     for (const [cx, cz, r] of CRATERS) { const d = Math.hypot(x - cx, z - cz) / r; if (d < 1.9) k += 0.16 * Math.exp(-((d - 1.05) ** 2) * 14) - 0.14 * (1 - smooth(0.2, 0.9, d)); }
     for (const [vx, vz] of VENTS) k *= 1 - 0.55 * Math.exp(-((x - vx) ** 2 + (z - vz) ** 2) * 0.5);
-    // Støvet har fiolette og turkise felter, og bunnen av kratrene er blå av knust krystall.
+    // Støvet er grått, litt varmere i noen felter, og bunnen av kratrene er mørkere og kaldere.
     const warm = smooth(-0.35, 0.55, Math.sin(x * 0.085 + 0.6) * Math.cos(z * 0.07 - 0.4) + 0.35 * Math.sin(x * 0.19 - z * 0.15)); let blue = 0;
     for (const [cx, cz, r] of CRATERS) blue = Math.max(blue, 1 - smooth(0.25, 0.85, Math.hypot(x - cx, z - cz) / r));
-    const base = [0.62 + 0.42 * warm, 0.72 - 0.12 * warm, 1.02 + 0.02 * warm], pool = [0.25, 0.85, 1.35];
+    const base = [0.86 + 0.1 * warm, 0.88 + 0.05 * warm, 0.95 - 0.05 * warm], pool = [0.5, 0.6, 0.78];
     tint.push(...base.map((c, n) => k * (c + (pool[n] - c) * blue * 0.8)));
   }
   land.setAttribute('tint', new THREE.Float32BufferAttribute(tint, 3));
@@ -280,8 +280,6 @@ async function build(bane, renderer) {
   // Romskipet som styrtet i fjellet mot nord, og krystallene som vokser i kanten rundt.
   saucer({ hull: kit, glow: glows, rocks, ground }, [75, 10, -5], 15, { turn: -0.35, tilt: 0.62, roll: 0.16 });
   for (const [i, [x, z, size, tint]] of CRYSTALS.entries()) crystals(glows, ground, [x, z], size, tint, i * 17 + 3);
-  // Små krystaller i støvet der du går. De er lavere enn knærne og ikke i veien.
-  for (let i = 0; i < 46; i++) { const [x, z] = [8 + 68 * roll(i * 4.3 + 2), 8 + 72 * roll(i * 2.7 + 6)]; if (LOOSE.every((l) => l.s < 0.3 || Math.hypot(l.x - x, l.z - z) > 1) && Math.hypot(x - LANDER.x, z - LANDER.z) > 5 && Math.hypot(x - HOUSE.x, z - HOUSE.z) > 5 && Math.hypot(x - START.x, z - START.y * 1) > 3 && VENTS.every(([a, b]) => Math.hypot(a - x, b - z) > 2.4)) crystals(glows, ground, [x, z], 0.45 + 0.35 * roll(i), i % 2 ? BLUE : PINK, i * 11); }
   const { x: lx, z: lz } = LANDER;
   built.lander(piles, LANDER, ground, signs);
   // Flagget med bananen, stivet av med en stang, og månebilen.
