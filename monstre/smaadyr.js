@@ -26,7 +26,8 @@ export const SPECIES = {
   frosk: { lid: [0.16, 0.42, 0.02], fur: 0, wide: 0.22, crown: [0.268, 0.090], gait: 'hop', whole: 0.52, sit: [0, 0], look: 0.45 },
   blekk: { lid: [0.36, 0.045, 0.20], fur: 0, wide: 0.25, crown: [0.392, -0.040], gait: 'float', whole: 0.9, sit: [0.018, 0], look: 1.4 },
 };
-export const loadPet = (kind) => loadFigure(`figurer/dyr-${kind}.glb`);
+const NEWER = { katt: 'katt-2' }; // en figur som er endret etter at den ble lagt ut, får nytt navn på filen
+export const loadPet = (kind) => loadFigure(`figurer/dyr-${NEWER[kind] ?? kind}.glb`);
 
 const LEGS = [ // step er når i skrittet foten løftes
   { names: ['OverarmL', 'UnderarmL', 'PoteL'], tip: 'TåFL', front: true, side: 1, step: 0 },
