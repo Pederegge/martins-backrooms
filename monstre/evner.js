@@ -28,6 +28,7 @@ export class Skills {
     this.panel.renderOrder = 900;
     this.panel.visible = false;
     this.shown = '';
+    this.busy = false; // sant når knappen går til noe annet akkurat nå, som en stol på soldekket
   }
 
   // Hvilket kort du finner. Uten navn får du det neste du ikke har. waiting er kort du har funnet, men ikke satt inn.
@@ -93,7 +94,7 @@ export class Skills {
     const state = (id) => {
       const s = this.owned.get(id);
       if (s.left > 0) return `active, ${Math.ceil(s.left)} s`;
-      return s.rest > 0 ? `resting, ${Math.ceil(s.rest)} s` : this.how && id !== 'sjokk' ? `press ${this.how === 'F' ? named('F') : this.how}` : 'ready';
+      return s.rest > 0 ? `resting, ${Math.ceil(s.rest)} s` : this.how && !this.busy && id !== 'sjokk' ? `press ${this.how === 'F' ? named('F') : this.how}` : 'ready';
     };
     const lines = [];
     const more = this.how === 'F' && [...this.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1 ? `   ${named('G')}: next` : ''; // på skjerm. I brillene står det på armbåndet

@@ -626,7 +626,10 @@ export class TopPlay {
     if (this.resting) this.sit(delta);
     this.near = this.resting && this.game.inVR ? null : this.look();
     tip.visible = Boolean(this.near);
-    if (this.near) { this.write(this.near.name ?? this.near.what); tip.position.copy(this.near.at).add(V(0, this.near.what === 'sit' ? 0.3 : 0.25, 0)); }
+    if (this.near) { this.write(this.near.name ?? this.near.what); tip.position.copy(this.near.at).add(V(0, this.near.what === 'sit' ? 0.3 : 0.25, 0));
+      const near = Math.min(1, tip.position.distanceTo(this.game.head) / 1.5); // tett inntil blir skiltet mindre, så det ikke dekker bildet
+      tip.scale.set(0.4 * near, 0.125 * near, 1);
+    }
   }
 
   leave() {
