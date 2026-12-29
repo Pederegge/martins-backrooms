@@ -29,7 +29,8 @@ const STAYS = new Set(['bade', 'henge', 'oppned', 'line', 'rore', 'hamre', 'fisk
 const WORDS = { hopp: 'Jump!', klapp: 'Clap!', vink: 'Wave!', rop: 'Both hands up!', bryst: 'Beat your chest!' };
 const NAMES = ('Tiko Mumba Bibi Zuzu Kofi Pogo Nana Tuk Wobo Figgy Mocha Bongo Sumo Pepi Lolo Gozo Tamu Waka Nibs Jojo Moto Kip Doodo Fifi Bobo Tango Chichi Rafi Bee Zola Pim Juba Toto Keke Woof Boba '
   + 'Simi Tumba Lala Oki Nugget Pudding Biscuit Pickle Waffle Noodle Peanut Button Turnip Muffin Bubbles Crumb Dumpling Radish Coco Sprout Pepper Olive Truffle Pretzel Fudge Ginger Clover Pebble Twig Acorn Mossy Fern Puddle Breeze '
-  + 'Zigzag Hiccup Giggle Wiggle Tumble Skipper Scooter Rocky Dizzy Bouncy Snooze Whistle Scribble Jingle Zippy Loopy Flip Flop Boing Hoot Tippy Topsy Bumble Fidget Rumble Doodle Nifty Dash Squeak Mimi Yaya Popo Kuku Riri Bam Boom').split(' ');
+  + 'Zigzag Hiccup Giggle Wiggle Tumble Skipper Scooter Rocky Dizzy Bouncy Snooze Whistle Scribble Jingle Zippy Loopy Flip Flop Boing Hoot Tippy Topsy Bumble Fidget Rumble Doodle Nifty Dash Squeak Mimi Yaya Popo Kuku Riri Bam Boom '
+  + 'Taffy Kiwi Bix Tofu Nacho Bagel Sunny Rolo Hobnob Fizz Wooky Pogi Marmalade Domino Gumbo Tuffy Hazel Chip Zazu Bixby Loko Mitsy Snuff Ruffle Beanie Koko Jambo Plum Tinker Wumbo Coconut Bruno').split(' ');
 const SAYS = {
   stranger: ['High five!', 'Hey! Up high!', 'New here? High five!', 'Slap it!'],
   friend: ['You again! High five!', 'You came back!', 'My friend! Up high!', 'I saved you a five!'],
@@ -76,7 +77,7 @@ export class JoinIn {
       flock.people.forEach((p, i) => {
         if (p.legs) return; // de som løper rundt, har det travelt
         const post = posts?.find((t) => t.post && t.x === p.x && t.z === p.z);
-        this.all.push(Object.assign(p, { flock, place, post, name: NAMES[(first + i) % NAMES.length], home: { x: p.x, z: p.z, h: p.h }, offered: -99, fived: -99, hosted: -999 }));
+        this.all.push(Object.assign(p, { flock, place, post, name: place === 'landsby' && i > 19 ? NAMES[NAMES.length - 1 - (i - 20)] : NAMES[(first + i) % NAMES.length], home: { x: p.x, z: p.z, h: p.h }, offered: -99, fived: -99, hosted: -999 }));
       });
     }
   }
