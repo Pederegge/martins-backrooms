@@ -14,48 +14,67 @@ const [v, n] = [new THREE.Vector3(), new THREE.Vector3()];
 const [place, turned] = [new THREE.Matrix4(), new THREE.Matrix3()];
 const SIZES = { position: 3, normal: 3, uv: 2, skinIndex: 4, skinWeight: 4, part: 1, head: 1, _strek: 1, tint: 3 };
 
+const blank = (many) => Object.fromEntries(Object.entries(SIZES).map(([name, size]) => [name, new (name === 'skinIndex' ? Uint16Array : Float32Array)(many * size)]));
+
+// Tallene i en egenskap rett ut, for å spørre om ett og ett tar mye lengre tid.
+const plain = (a) => (a.isInterleavedBufferAttribute || a.normalized ? Float32Array.from({ length: a.count * a.itemSize }, (_, i) => a.getComponent(Math.floor(i / a.itemSize), i % a.itemSize)) : a.array);
+
 // Alle delene etter hverandre, i kroppens egne mål. what er [{ mesh, part }].
 function gather(what, body) {
-  const out = Object.fromEntries(Object.keys(SIZES).map((name) => [name, []]));
-  const index = [];
+  const all = what.reduce((sum, { mesh }) => sum + mesh.geometry.attributes.position.count, 0);
+  const out = blank(all);
+  const index = new Uint32Array(what.reduce((sum, { mesh: { geometry: g } }) => sum + (g.index ?? g.attributes.position).count, 0));
   const { bones, boneInverses } = body.skeleton;
+  let [from, last] = [0, 0];
   for (const { mesh, part } of what) {
     const { geometry: { index: list, attributes: at } } = mesh;
-    const from = out.part.length;
-    let bone = -1;
-    if (!mesh.isSkinnedMesh) { // den henger i en knokkel, og følger bare den
+    const many = at.position.count;
+    const three = (list ?? at.position).count;
+    for (let i = 0; i < three; i++) index[last + i] = from + (list ? list.array[i] : i);
+    last += three;
+    out.position.set(plain(at.position), 3 * from);
+    out.normal.set(plain(at.normal), 3 * from);
+    if (at.uv) out.uv.set(plain(at.uv), 2 * from);
+    if (mesh.isSkinnedMesh) { out.skinIndex.set(plain(at.skinIndex), 4 * from); out.skinWeight.set(plain(at.skinWeight), 4 * from); }
+    else { // den henger i en knokkel, og følger bare den
       place.identity();
       let o = mesh;
       while (o && !o.isBone) { o.updateMatrix(); place.premultiply(o.matrix); o = o.parent; }
-      bone = bones.indexOf(o);
-      if (bone < 0) continue;
+      const bone = Math.max(0, bones.indexOf(o));
       place.premultiply(boneInverses[bone].clone().multiply(body.bindMatrix).invert());
       turned.getNormalMatrix(place);
+      for (let i = from; i < from + many; i++) {
+        v.fromArray(out.position, 3 * i).applyMatrix4(place).toArray(out.position, 3 * i);
+        n.fromArray(out.normal, 3 * i).applyMatrix3(turned).normalize().toArray(out.normal, 3 * i);
+        out.skinIndex[4 * i] = bone;
+        out.skinWeight[4 * i] = 1;
+      }
     }
-    for (let i = 0; i < at.position.count; i++) {
-      v.fromBufferAttribute(at.position, i);
-      n.fromBufferAttribute(at.normal, i);
-      if (bone >= 0) { v.applyMatrix4(place); n.applyMatrix3(turned).normalize(); }
-      out.position.push(v.x, v.y, v.z);
-      out.normal.push(n.x, n.y, n.z);
-      out.uv.push(at.uv ? at.uv.getX(i) : 0, at.uv ? at.uv.getY(i) : 0);
-      for (let k = 0; k < 4; k++) { out.skinIndex.push(bone >= 0 ? (k ? 0 : bone) : at.skinIndex.getComponent(i, k)); out.skinWeight.push(bone >= 0 ? (k ? 0 : 1) : at.skinWeight.getComponent(i, k)); }
-      out.part.push(part ?? at.part.getX(i));
-      out.head.push(part === undefined && at.head ? at.head.getX(i) : 0);
-      out._strek.push(part === undefined && at._strek ? at._strek.getX(i) : 0);
-      for (let k = 0; k < 3; k++) out.tint.push(part === THINGS && at.color ? at.color.getComponent(i, k) : 1);
-    }
-    for (let i = 0; i < (list ?? at.position).count; i++) index.push(from + (list ? list.getX(i) : i));
+    if (part === undefined) for (const name of ['part', 'head', '_strek']) { if (at[name]) out[name].set(plain(at[name]), from); } else out.part.fill(part, from, from + many);
+    if (part === THINGS) { const c = plain(at.color); for (let i = 0; i < many; i++) for (let k = 0; k < 3; k++) out.tint[3 * (from + i) + k] = c[at.color.itemSize * i + k]; } else out.tint.fill(1, 3 * from, 3 * (from + many));
+    from += many;
   }
   return { ...out, index };
 }
 
-// Tallet til en rute. Tekst som nøkkel tok fem ganger så lang tid.
-const mix = (h, k) => Math.imul(h ^ k, 0x5bd1e995) ^ (h >>> 13);
+// Husker den første i hver rute, der ruta er to heltall. En vanlig Map tok flere ganger så lang tid.
+const mix = (h, k) => { const a = Math.imul(h ^ k, 0x5bd1e995); return a ^ (a >>> 15); };
 class Cells {
-  constructor(many) { this.map = new Map(); this.many = many; }
-  // Den første i samme rute, der a og b sammen er ruta.
-  first(a, b, i) { const key = (a >>> 0) * 2097152 + ((b >>> 0) % 2097152); const was = this.map.get(key); if (was !== undefined) return was; this.map.set(key, i); return i; }
+  constructor(many) {
+    this.wide = 1024;
+    while (this.wide < 2 * many) this.wide *= 2;
+    [this.a, this.b, this.at] = [new Int32Array(this.wide), new Int32Array(this.wide), new Int32Array(this.wide).fill(-1)];
+  }
+
+  first(a, b, i) {
+    let k = mix(mix(17, a | 0), b | 0) & (this.wide - 1);
+    while (this.at[k] >= 0) {
+      if (this.a[k] === (a | 0) && this.b[k] === (b | 0)) return this.at[k];
+      k = (k + 1) & (this.wide - 1);
+    }
+    this.a[k] = a; this.b[k] = b; this.at[k] = i;
+    return i;
+  }
 }
 
 // Færre flater. Punkter i samme rute flyttes til det samme stedet, også der bildet har en søm, så det blir ingen sprekker.
@@ -65,18 +84,18 @@ export function fewer(all, tier) {
   const [near, far] = [new Cells(many), new Cells(many)];
   const [spot, kept] = [new Uint32Array(many), new Uint32Array(many)];
   const sums = new Float64Array(many * 4);
+  const seams = SEAMS[tier];
   for (let i = 0; i < many; i++) {
     let bone = skinIndex[4 * i];
     let most = skinWeight[4 * i];
     for (let k = 1; k < 4; k++) if (skinWeight[4 * i + k] > most) { most = skinWeight[4 * i + k]; bone = skinIndex[4 * i + k]; }
     const size = TIERS[tier][part[i] < EYES ? 0 : 1];
     const [x, y, z] = [p[3 * i], p[3 * i + 1], p[3 * i + 2]];
-    const [a, b, c] = [Math.round(x / size), Math.round(y / size), Math.round(z / size)];
-    const at = ((a + 512) << 20) ^ ((b + 512) << 10) ^ (c + 512);
+    const at = ((Math.round(x / size) + 512) << 20) ^ ((Math.round(y / size) + 512) << 10) ^ (Math.round(z / size) + 512);
     const who = part[i] * 128 + bone;
     const s = spot[i] = near.first(at, who, i);
     const seam = part[i] < THINGS
-      ? mix(mix(who, Math.round(uv[2 * i] * SEAMS[tier])), Math.round(uv[2 * i + 1] * SEAMS[tier]))
+      ? mix(mix(who, Math.round(uv[2 * i] * seams)), Math.round(uv[2 * i + 1] * seams))
       : mix(mix(mix(who, Math.round(tint[3 * i] * 30)), Math.round(tint[3 * i + 1] * 30)), Math.round(normal[3 * i + 1]) * 4 + Math.round(normal[3 * i + 2]));
     kept[i] = far.first(at, seam, i);
     sums[4 * s] += x; sums[4 * s + 1] += y; sums[4 * s + 2] += z; sums[4 * s + 3]++;
@@ -88,24 +107,25 @@ export function fewer(all, tier) {
     const d = (p[3 * i] - sums[s] / sums[s + 3]) ** 2 + (p[3 * i + 1] - sums[s + 1] / sums[s + 3]) ** 2 + (p[3 * i + 2] - sums[s + 2] / sums[s + 3]) ** 2;
     if (d < least[spot[i]]) { least[spot[i]] = d; best[spot[i]] = i; }
   }
-  const [order, index, known] = [new Map(), [], new Set()];
-  const number = (i) => { if (!order.has(i)) order.set(i, order.size); return order.get(i); };
+  const [order, number, index] = [[], new Int32Array(many).fill(-1), []];
+  const known = new Cells(all.index.length / 3);
+  const given = (i) => { if (number[i] < 0) { number[i] = order.length; order.push(i); } return number[i]; };
   for (let i = 0; i < all.index.length; i += 3) {
     const [a, b, c] = [all.index[i], all.index[i + 1], all.index[i + 2]];
-    const [sa, sb, sc] = [spot[a], spot[b], spot[c]];
-    if (sa === sb || sb === sc || sa === sc) continue;
-    const three = [number(kept[a]), number(kept[b]), number(kept[c])];
-    const low = Math.min(...three);
-    while (three[0] !== low) three.push(three.shift()); // den samme trekanten, uansett hvor den begynner
-    const key = (three[0] * 65536 + three[1]) * 65536 + three[2];
-    if (known.has(key)) continue;
-    known.add(key);
-    index.push(...three);
+    if (spot[a] === spot[b] || spot[b] === spot[c] || spot[a] === spot[c]) continue;
+    let [d, e, f] = [given(kept[a]), given(kept[b]), given(kept[c])];
+    if (e < d && e < f) [d, e, f] = [e, f, d]; else if (f < d && f < e) [d, e, f] = [f, d, e]; // den samme trekanten, uansett hvor den begynner
+    if (known.first((d << 16) ^ e, f, i) !== i) continue;
+    index.push(d, e, f);
   }
-  const out = Object.fromEntries(Object.entries(SIZES).map(([name, size]) => [name, new (name === 'skinIndex' ? Uint16Array : Float32Array)(order.size * size)]));
-  for (const [i, to] of order) for (const [name, size] of Object.entries(SIZES)) {
-    const from = name === 'position' || name.startsWith('skin') ? best[spot[i]] : i;
-    for (let k = 0; k < size; k++) out[name][to * size + k] = all[name][from * size + k];
+  const out = blank(order.length);
+  for (const [name, size] of Object.entries(SIZES)) {
+    const moved = name === 'position' || name.startsWith('skin');
+    const [to, from] = [out[name], all[name]];
+    for (let j = 0; j < order.length; j++) {
+      const i = moved ? best[spot[order[j]]] : order[j];
+      for (let k = 0; k < size; k++) to[j * size + k] = from[i * size + k];
+    }
   }
   return { ...out, index };
 }
@@ -113,7 +133,7 @@ export function fewer(all, tier) {
 function geometryOf(all) {
   const g = new THREE.BufferGeometry();
   for (const [name, size] of Object.entries(SIZES)) g.setAttribute(name, new THREE.BufferAttribute(all[name], size));
-  g.setIndex(all.index);
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(all.index), 1)); // det er alltid langt færre enn 65 536 punkter igjen
   return g;
 }
 

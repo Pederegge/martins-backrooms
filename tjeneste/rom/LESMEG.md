@@ -24,7 +24,7 @@ Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sag
   - Stenge med en gang: `npx wrangler@latest secret delete AAPEN`. Alle som er inne, kobles fra, og ingen kommer inn igjen. Det trengs ingen ny utgave av spillet.
 - Spillet: `FOR_ALL` i `verden/rom.js` må være sant før knappen vises for alle.
 - Stengt i landene i `SHUT` i `aapent.js`, nå Storbritannia. Landet kommer fra Cloudflare og lagres ikke.
-- Hvert rom er på ett sted. Fordeleren setter deg i rommet på det stedet med flest folk, så lenge hele laget får plass. Det er plass til 24 i hvert rom i lobbyen, 16 i jungelen og åtte i Sandbox (`seatsOf` i `aapent.js`, og `placesIn` i `verden/rom.js`), og et nytt åpnes når det trengs. Et lag er høyst fire.
+- Hvert rom er på ett sted. Fordeleren setter deg i rommet på det stedet med flest folk, så lenge hele laget får plass. Det er plass til 24 i hvert rom i lobbyen og i jungelen og åtte i Sandbox (`seatsOf` i `aapent.js`, og `placesIn` i `verden/rom.js`), og et nytt åpnes når det trengs. Et lag er høyst fire.
 - Modusene er også åpne steder (`ROUNDS` i `aapent.js`): `sted=duell` finner en runde med plass til hele laget, og åpner en ny når de andre er fulle. Med `bare=1` er runden bare for laget. Meldingene i en runde vaskes i `cleanNews`, så setninger ikke går gjennom.
 - To som møtes på et åpent sted, kan bli et lag (`{ t: 'lag', seat }`) når begge har sagt ja. De får ikke et rom med kode, så reglene for tale med fremmede gjelder fortsatt.
 - Merk om antallet: Spillet må være ute med 24 farger (`NAMES` i `verden/rom.js`) før tjenesten legges ut med så mange plasser. Hvordan brillene klarer å tegne så mange, står i `verden/flertall.js`.
