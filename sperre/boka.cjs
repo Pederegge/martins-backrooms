@@ -16,7 +16,7 @@ const SKIP = {
 };
 // Det som ligger på banene, og hva det heter i boka. evne og nugget står i egne lister og telles der.
 const ITEMS = { sverddel: 'utstyr-sverd', blaster: 'utstyr-pistol', skjold: 'utstyr-skjold1', bue: 'utstyr-bue', evne: 'evne-fart', nugget: 'gull-havet' };
-const ARMS = { Pipe: 'utstyr-ror' };                                                    // våpen som er bygget på sverdet
+const ARMS = { HeldPipe: 'utstyr-ror' };                                                   // våpen som er bygget på sverdet
 
 (async () => {
   const s = await open({ query: '?test', quiet: true });
