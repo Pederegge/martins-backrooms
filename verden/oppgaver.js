@@ -17,7 +17,7 @@ import { earnedLevel } from './nivaa.js';
 import { EFFORT, EXTRAS, LISTS, MACHINE, dayOf, scoreOf, worth } from './satser.js';
 import { isSecret } from './skjult.js';
 import { uses } from './stil.js';
-import { GOODS, MEDALS, SLOTS, STORY, goodOf, partsIn } from './varer.js';
+import { GOODS, MEDALS, PETSTUFF, SLOTS, STORY, goodOf, partsIn } from './varer.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.poeng${TESTING ? '.test' : ''}`;
@@ -131,8 +131,8 @@ export function priceOf(id) {
   const good = goodOf(id);
   return good?.slot === 'pack' ? Math.max(0, good.price - partsIn(id).reduce((n, g) => n + (owns(g.id) ? g.price : 0), 0)) : good?.price;
 }
-// Det du kan spare til, med prisen slik den er nå.
-const wanted = () => GOODS.filter((g) => g.price && g.slot !== 'mark' && !owns(g.id)).map((g) => ({ ...g, price: priceOf(g.id) }));
+// Det du kan spare til, med prisen slik den er nå. Pynten til dyret er bare med når du har et.
+const wanted = () => GOODS.filter((g) => g.price && g.slot !== 'mark' && !owns(g.id) && (!PETSTUFF.includes(g) || GOODS.some((p) => p.pet && owns(p.id)))).map((g) => ({ ...g, price: priceOf(g.id) }));
 export const worn = () => read().worn;
 
 // Oppgaven som er framme i en liste, og hvor langt du er kommet.
@@ -454,6 +454,12 @@ export function fromChest(id) {
 export function befriend(id) {
   const good = goodOf(id);
   return Boolean(good?.pet) && !owns(id) && give(good, 'venn');
+}
+
+// Noe til dyret som ikke er til salgs, fra et oppdrag. Dyret får det på med en gang. Svarer nei når du har det fra før, eller når det har en pris.
+export function gift(id) {
+  const good = goodOf(id);
+  return PETSTUFF.includes(good) && !good.price && !owns(id) && give(good, 'gave');
 }
 
 // Tar på eller av noe du eier.

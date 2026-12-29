@@ -3,6 +3,7 @@
 // Ingenting her gjør deg sterkere eller raskere, og alt du har kjøpt, er ditt for alltid. Max er unntaket: han slåss sammen med deg, se max.js.
 // Han står ikke på hylla, men har sin egen plass ved siden av, se makskrok.js.
 import { BUILDING } from './bygging.js';
+import { PETWEAR } from './dyrevarer.js';
 export const GOODS = [
   { id: 'nese', slot: 'face', name: 'Clown nose', price: 20 },
   { id: 'briller', slot: 'face', name: 'Big glasses', price: 40 },
@@ -80,6 +81,9 @@ export const GOODS = [
   { id: 'dyr-frosk', slot: 'dog', pet: 'frosk', name: 'Tree frog' },
   { id: 'dyr-blekk', slot: 'dog', pet: 'blekk', name: 'Baby octopus' },
 
+  // Pynten til dyret ditt. Den vises først når du har et dyr, i raden PET i den store butikken. Det som ikke har pris, er en gave, se gift() i oppgaver.js.
+  ...PETWEAR,
+
   // Spesialpelsene. mark er mønsteret i stil.js, og det er der det står hvilket du har på. De finnes bare i den store butikken.
   { id: 'pels-zebra', slot: 'mark', mark: 'zebra', name: 'Zebra fur', price: 200 },
   { id: 'pels-rainbow', slot: 'mark', mark: 'rainbow', name: 'Rainbow fur', price: 400 },
@@ -112,12 +116,13 @@ export const GOODS = [
   { id: 'robothode', slot: 'hat', name: 'Robot head', price: 250, pack: 'robot' },
   { id: 'robotdeler', slot: 'build', name: 'Robot building', price: 450, pack: 'robot' },
 ];
-export const SHELF = GOODS.filter((g) => g.price && !g.pack && !['dog', 'pack', 'mark'].includes(g.slot)); // det som ikke hører til en pakke
+export const SHELF = GOODS.filter((g) => g.price && !g.pack && !['dog', 'petneck', 'pethat', 'pack', 'mark'].includes(g.slot)); // det som ikke hører til en pakke
 export const TROPHIES = GOODS.filter((g) => g.book || g.level); // bildene deres ligger i bilder/trofeer-1.webp i samme rekkefølge. Kister og medaljer tegnes i butikk.js
 export const STORY = GOODS.filter((g) => g.story);
 export const PACKS = GOODS.filter((g) => g.slot === 'pack');
-export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'medal', 'dog'];
+export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'medal', 'dog', 'petneck', 'pethat'];
 export const MEDALS = GOODS.filter((g) => g.slot === 'medal');
+export const PETSTUFF = GOODS.filter((g) => ['petneck', 'pethat'].includes(g.slot));
 export const furOf = (mark) => GOODS.find((g) => g.slot === 'mark' && g.mark === mark) ?? null; // varen til et mønster, eller null når det er gratis
 export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;
 export const partsIn = (pack) => GOODS.filter((g) => g.pack === pack && (BUILDING || g.slot !== 'build')); // det en pakke er delt i, når man kjøper det for seg

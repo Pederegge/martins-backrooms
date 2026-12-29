@@ -6,13 +6,14 @@ import { HANDS, SUITS } from '../monstre/drakt.js';
 import { litMaterial } from '../monstre/figur.js';
 import { covered } from '../monstre/kjennetegn.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
+import { petThing } from './dyrepynt.js';
 import { paint } from './formfarge.js';
 import { FIXED, STORY_SHAPES } from './historieting.js';
 import { eyesOf, fits, seat, skullOf, tuck, untuck } from './hattemaal.js';
 import { roomPaint } from './hatter.js';
 import { CHEST_SHAPES } from './kistehatter.js';
 import { paintOf } from './stil.js';
-import { MEDALS } from './varer.js';
+import { MEDALS, PETSTUFF } from './varer.js';
 
 const PAINTED = { gullhender: 'gull', galaksehender: 'galakse', piratdrakt: 'pirat', godteridrakt: 'godteri', robotdrakt: 'robot' }; // det som heter noe annet i drakt.js
 const INK = '#0b1030';
@@ -315,6 +316,7 @@ const BUDDY = 1.2;
 
 const made = new Map();
 function shape(name, e) {
+  if (PETSTUFF.some((g) => g.id === name)) { if (!made.has(name)) made.set(name, petThing(name)); return made.get(name); }
   const key = ['and', 'salamander', 'drage', 'romling', 'romsekk', 'romring', ...FIXED].includes(name) ? name : `${name} ${e.x.toFixed(3)} ${e.y.toFixed(3)} ${e.z.toFixed(3)}`;
   if (!made.has(key)) made.set(key, mergeGeometries(SHAPES[name](e)));
   return made.get(key);
