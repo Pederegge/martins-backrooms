@@ -11,8 +11,8 @@ if (out) fs.mkdirSync(out, { recursive: true });
 async function find() {
   const { Buttons } = await import('./knapper.js');
   const [seen, got, ready] = [new Set(), new Map(), [[T.game, 'game', 0]]];
-  while (ready.length) {
-    const [o, name, deep] = ready.shift();
+  for (let n = 0; n < ready.length; n++) { // ikke shift(), den blir veldig treg når køen er lang
+    const [o, name, deep] = ready[n];
     if (!o || typeof o !== 'object' || seen.has(o) || o.isObject3D || o.isMaterial || o.isTexture || o.isBufferGeometry || ArrayBuffer.isView(o) || o instanceof EventTarget) continue;
     seen.add(o);
     if (o instanceof Buttons) { got.set(o, name); continue; }
@@ -58,8 +58,8 @@ async function press(name) {
 async function owner(name) {
   const { Buttons } = await import('./knapper.js');
   const [seen, ready] = [new Set(), [T.game]];
-  while (ready.length) {
-    const o = ready.shift();
+  for (let n = 0; n < ready.length; n++) {
+    const o = ready[n];
     if (!o || typeof o !== 'object' || seen.has(o) || o.isObject3D || o.isMaterial || o.isTexture || o.isBufferGeometry || ArrayBuffer.isView(o) || o instanceof EventTarget) continue;
     seen.add(o);
     if (o.constructor?.name === name && o.buttons instanceof Buttons) return o;

@@ -851,7 +851,7 @@ export class Game {
     if (!this.light) this.mist.update(delta, this.head);
     if (this.bane.sight) {
       this.walls ??= new BehindWalls(this.bane.sight, this.world.group, this.quest.group, this.quest.lobby?.group);
-      if ((this.trip && !this.quest.finale?.indoors) || this.cold) this.walls.release(); // i en film inne i rommene skjules det bak veggene som ellers
+      if ((this.trip && !this.quest.finale?.indoors) || this.cold) this.walls.release(this); // i en film inne i rommene skjules det bak veggene som ellers
       else this.walls.update(delta, this.head);
     }
     const early = Boolean(this.quest.opening); // det er helt mørkt til startmenyen eller filmen er laget
@@ -894,6 +894,7 @@ export class Game {
       // Du ser aldri inn i to på én gang, for de henger i hvert sitt rom.
       for (const mirror of this.quest.lobby?.mirrors ?? []) mirror.reflect(this);
     }
+    this.walls?.face(this);
     if (!this.light && !early && !board) this.around.update(this.world.group, this.head, delta, Boolean(this.trip));
     this.sharp.update(now, Boolean(this.trip || this.travelling));
     this.ahead.update(delta);
