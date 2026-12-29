@@ -16,10 +16,10 @@ const APART = 30;       // laget i three.js det tegnes i, så bare de som står 
 const KEPT = 400;       // så mange programmer beholdes, også når ingen bruker dem lenger
 
 const materialsOf = (o) => [o.material].flat().filter(Boolean);
-const isDrawn = (o) => (o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.geometry;
+const isDrawn = (o) => (o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.geometry && !o.userData.within; // det siste tegnes av sammekall.js
 const sizeOf = (map) => (map.image?.width ?? 0) * (map.image?.height ?? 0);
 // To ting med samme materiale trenger hvert sitt program når de er bygget ulikt.
-const shapeOf = (o) => [o.isInstancedMesh, o.isSkinnedMesh, Boolean(o.instanceColor), o.receiveShadow, ...Object.keys(o.geometry.attributes)].join();
+const shapeOf = (o) => [o.isInstancedMesh, o.isSkinnedMesh, o.isBatchedMesh, Boolean(o.instanceColor), o.receiveShadow, ...Object.keys(o.geometry.attributes)].join();
 
 // Et program er det som tar lengst tid å lage, og three.js kaster det når den siste som bruker det, er borte.
 // Her beholdes de til du kommer tilbake, eller til det neste stedet trenger det samme. Er det for mange, kastes de som er brukt for lengst siden.

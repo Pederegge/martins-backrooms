@@ -104,12 +104,14 @@ export class Parts {
   constructor(light, block = BLOCK) {
     this.light = light;
     this.block = block;
+    this.wet = block;  // vannet for seg, for det tegnes to ganger, sett fra begge sider
     this.base = 0; // hvor høyt bakken ligger der det bygges nå
     this.all = new Map();
   }
 
   get(material, cx, cy) {
-    const key = `${material}|${Math.floor(cx / this.block)}|${Math.floor(cy / this.block)}`;
+    const block = material === 'water' ? this.wet : this.block;
+    const key = `${material}|${Math.floor(cx / block)}|${Math.floor(cy / block)}`;
     if (!this.all.has(key)) this.all.set(key, { material, position: [], uv: [], s: [], a: [], b: [], f: [], index: [] });
     return this.all.get(key);
   }
@@ -536,6 +538,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   const light = new Light(bane);
   // block: 99 slår alt sammen i store biter. Det passer der skjerming.js deler dem opp igjen, som i de trange gangene i Endless halls.
   const parts = new Parts(light, bane.block ?? (bane.floor.includes(SAND) || bane.floor.includes(GRASS) ? 99 : BLOCK));
+  if (!bane.glows) parts.wet = 99; // der veggene skjuler det bak seg, må vannet være delt
   // Det meste av Martins kart hentes ferdig, med møbler og lys, se gulerom.js.
   const pictures = LOOKS.map((style, i) => style && { wall: set[`wall${i}`].uniforms.uMap.value, floor: set[`floor${i}`].uniforms.uMap.value });
   const lampsHere = bane.things.filter((t) => t.type === 'lampe' && t.mode !== 'odelagt').map((t) => ({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL, rgb: LAMP_COLOURS[t.colour].rgb, group: lampGroup(t) }));
