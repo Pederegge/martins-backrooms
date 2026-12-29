@@ -131,7 +131,7 @@ export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8,
   pile.add(loose, new THREE.Matrix4(), tint, 0.22);
 }
 
-function stone(pile, [x, y, z], size, seed, tint = [0.6, 0.58, 0.52]) {
+export function stone(pile, [x, y, z], size, seed, tint = [0.6, 0.58, 0.52]) {
   const g = new THREE.IcosahedronGeometry(1, 1);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {

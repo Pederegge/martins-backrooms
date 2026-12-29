@@ -152,8 +152,8 @@ function bed({ wood, bark }, { x, z, turn }, tint) {
 }
 
 // En benk, en krukke, en kurv med frukt.
-const bench = ({ bark }, [x, z, a]) => { const y = y0(x, z) + 0.2; bark.tube([x - cos(a) * 0.95, y, z + sin(a) * 0.95], [x + cos(a) * 0.95, y, z - sin(a) * 0.95], 0.22, [1, 0.95, 0.85], 12); };
-function basket({ wood, bark }, x, y, z, tint, seed, r = 0.24) {
+export const bench = ({ bark }, [x, z, a]) => { const y = y0(x, z) + 0.2; bark.tube([x - cos(a) * 0.95, y, z + sin(a) * 0.95], [x + cos(a) * 0.95, y, z - sin(a) * 0.95], 0.22, [1, 0.95, 0.85], 12); };
+export function basket({ wood, bark }, x, y, z, tint, seed, r = 0.24) {
   bark.tube([x, y, z], [x, y + 0.24, z], r * 0.78, [1.5, 1.1, 0.6], 12, r);
   for (let i = 0; i < 8; i++) { const a = i * 2.4; const e = i < 6 ? r * 0.62 : r * 0.2; wood.add(new THREE.IcosahedronGeometry(0.085 + 0.02 * roll(seed + i), 1), new THREE.Matrix4().makeTranslation(x + cos(a) * e, y + (i < 6 ? 0.26 : 0.37), z + sin(a) * e), tint.map((c) => c * (0.8 + 0.4 * roll(seed + i * 3))), 0.3); }
 }
@@ -363,8 +363,8 @@ function build(mats, group, walls, trunks, floors) {
 }
 
 // Vannet i dammen: mørkt på midten, med ringer som brer seg.
-function water(uTime) {
-  const mesh = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 0.05, 28).rotateX(-PI / 2), new THREE.ShaderMaterial({
+export function water(uTime, { x, y, z, r } = { ...POND, y: y0(POND.x, POND.z) + POND.up }) {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(r + 0.05, 28).rotateX(-PI / 2), new THREE.ShaderMaterial({
     uniforms: { uTime },
     vertexShader: 'varying vec2 vAt; varying vec3 vP; void main() { vAt = position.xz; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: /* glsl */`
@@ -379,7 +379,7 @@ function water(uTime) {
         #include <colorspace_fragment>
       }`,
   }));
-  mesh.position.set(POND.x, y0(POND.x, POND.z) + POND.up, POND.z);
+  mesh.position.set(x, y, z);
   return mesh;
 }
 
