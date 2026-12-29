@@ -1,4 +1,5 @@
 // Skyvedøra til soldekket, i enden av hallen. Den åpner seg når noen kommer, og lukker seg etterpå. Når den er lukket, tegnes ikke dekket fra lobbyen.
+// Den er åpen fra første besøk, også mens resten av lobbyen er stengt (Peder 29.12.2026).
 // Selve dekket står i soldekk.js og hentes først når du er på vei dit, så lobbyen er like lett som før for alle andre.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
@@ -6,7 +7,6 @@ import { CELL, LOFT } from './bane.js';
 import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { DECK_DOOR } from './innsyn.js';
-import { firstVisit } from './laaser.js';
 import { DECK, HALL, onDeck } from './plantegning.js';
 import { CHROME, EMBER, LACQUER, block } from './stoffer.js';
 
@@ -77,7 +77,7 @@ function frame() {
 
 export class DeckDoor {
   constructor(lobby) {
-    Object.assign(this, { lobby, game: lobby.game, slid: 0, wants: false, dark: firstVisit(), play: null, held: 0 });
+    Object.assign(this, { lobby, game: lobby.game, slid: 0, wants: false, play: null, held: 0 });
     const root = this.root = lobby.wall(lobby.group, 6, HALL.z[1], PI);
     this.leaves = [-1, 1].map((s) => new THREE.Mesh(leaf(s), roomPaint()));
     root.add(new THREE.Mesh(frame(), roomPaint()), ...this.leaves);
@@ -124,10 +124,9 @@ export class DeckDoor {
   }
 
   update(delta) {
-    if (this.dark) return; // den første gangen er det bare historien som er åpen
     const { game, play } = this;
     this.wait = Math.max(0, (this.wait ?? 0) - delta);
-    if (!this.fetching && !this.wait && !game.trip && Math.hypot(game.head.x - DECK.door.x, game.head.z - DECK.door.z) < FETCH) this.fetch();
+    if (!this.fetching && !this.wait && !game.trip && !game.quest?.finale && Math.hypot(game.head.x - DECK.door.x, game.head.z - DECK.door.z) < FETCH) this.fetch();
     this.wants = Boolean(play?.ready) && this.someone(this.wants ? LEAVE : NEAR);
     const was = this.slid;
     this.slid = Math.min(1, Math.max(0, was + (this.wants ? delta : -delta) / SLIDE));

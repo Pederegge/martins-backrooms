@@ -18,7 +18,7 @@ export const FRIENDS = { x: 2.5, z: 0 };
 // Over en stasjon, along bortover veggen.
 const on = (station, along, high) => { const { x, z, turn } = beside(station, along, 0.2); return { at: [x, high, z], turn }; };
 
-// w er bredden i meter. at er midten, i lobbyens mål, og turn er veien skiltet ser.
+// open er det som er åpent fra første besøk, så skiltet lyser også da. w er bredden i meter. at er midten, i lobbyens mål, og turn er veien skiltet ser.
 const SIGNS = [
   { text: 'PLAY WITH FRIENDS', css: '#56c8ff', w: 2.9, at: [FRIENDS.x, 1.9, 0.17], turn: 0, on: roomsOpen },
   { text: 'SHOP', css: '#ff6a5a', w: 2.6, ...on(SHOP, STAGE.x, 2.26) },
@@ -29,7 +29,7 @@ const SIGNS = [
   { text: 'STORY', css: '#ffd42e', w: 2.3, at: [OPENING.x + 0.12, 2.28, 3.4], turn: quarter },
   { text: 'FRIENDS', css: '#56c8ff', w: 2.3, at: [OPENING.x + 0.12, 2.28, 5.9], turn: quarter, on: roomsOpen },
   { text: 'APE DINER', css: '#ff5a4a', w: 1.7, at: [OPENING.x + 0.2, 1.72, 10], turn: quarter },
-  { text: 'SPACE DECK', css: '#a8c8ff', w: 1.9, at: [6, 2.72, 19.8], turn: Math.PI, on: () => !firstVisit() },
+  { text: 'SPACE DECK', css: '#a8c8ff', w: 1.9, at: [6, 2.72, 19.8], turn: Math.PI, open: true },
   { text: 'STAGE', css: '#b98cff', w: 2.4, at: [OPENING.x + 0.2, 2.86, 13.7], turn: quarter },
 ];
 
@@ -81,13 +81,13 @@ export class LobbySigns {
       const g = new THREE.PlaneGeometry(sign.w, sign.w * HIGH / WIDE);
       const { uv } = g.attributes;
       for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - (i + 1 - uv.getY(k)) / list.length);
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(uv.count * 3).fill(firstVisit() && !sign.open ? DARK : 1), 3));
       return g.rotateY(sign.turn).translate(...sign.at);
     });
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 4;
-    this.mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, toneMapped: false }));
-    this.mesh.material.color.setScalar(firstVisit() ? DARK : 1);
+    this.mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshBasicMaterial({ map: this.map, vertexColors: true, transparent: true, toneMapped: false }));
     this.mesh.name = 'skilt';
     parent.add(this.mesh);
   }
