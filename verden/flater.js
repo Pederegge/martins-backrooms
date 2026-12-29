@@ -1157,7 +1157,6 @@ export function sky() {
         // Tåka ligger langs bakken, så bare det øverste av himmelen synes.
         return (c + vec3(0.02, 0.1, 0.05) * rib * (0.25 + 0.4 * cloud)) * mix(0.1, 0.5, smoothstep(0.1, 0.8, up)) + uFogColour * 0.13 * smoothstep(0.42, 0.02, up);
       }
-      float puffAt(vec2 q) { return texture2D(uNoise, q * 0.12 + uTime * 0.0016).r * 0.66 + texture2D(uNoise, q * 0.37 + uTime * 0.002).g * 0.24 + texture2D(uNoise, q * 1.1 + uTime * 0.003).b * 0.12; }
       vec3 brightSky(vec3 w, float up) {
         float gold = smoothstep(0.1, 0.6, uLow);
         vec3 c = mix(mix(vec3(0.5, 0.8, 1.15), vec3(1.5, 0.5, 0.16), gold), mix(vec3(0.05, 0.27, 0.95), vec3(0.16, 0.1, 0.32), gold), smoothstep(0.0, 0.6, up));
@@ -1174,28 +1173,10 @@ export function sky() {
         c += shine * (0.55 * exp(-1.1 * max(r - 1.0, 0.0)) + 0.25 * ray * smoothstep(2.1, 1.0, r));
         // Skyene.
         vec2 flat_ = w.xz / (up + 0.3);
-        if (up > 0.02) {
-          float puff = puffAt(flat_), cloud = smoothstep(0.41, 0.51, puff) * smoothstep(0.04, 0.12, up);
-          // Hvor mye sky det er mellom her og sola. Siden mot sola er hvit, og den andre er blå. Tynne kanter foran sola lyser.
-          vec2 to = normalize(sun.xz / (sun.y + 0.3) - flat_ + 1e-4);
-          float before = smoothstep(0.42, 0.68, puffAt(flat_ + to * 0.22)) * 0.75 + smoothstep(0.44, 0.7, puffAt(flat_ + to * 0.5)) * 0.4;
-          float lit = exp(-1.9 * before), body = smoothstep(0.46, 0.66, puff);
-          vec3 white = mix(mix(vec3(0.62, 0.82, 1.22), vec3(0.5, 0.22, 0.34), gold), mix(vec3(2.5, 2.4, 2.25), vec3(2.3, 0.85, 0.42), gold), lit * (1.0 - 0.35 * body));
-          white += shine * 1.6 * pow(max(ahead, 0.0), 6.0) * (1.0 - body);
-          c = mix(c, white, cloud * 0.95 * smoothstep(1.3, 2.8, r));
-        }
-        // Store hauger av sky langt borte, stablet over åsene.
-        if (up > 0.0 && up < 0.42) {
-          float turn_ = atan(w.x, w.z); vec2 at_ = vec2(turn_ * 1.4 + uTime * 0.0006, up * 2.2);
-          float top_ = 0.06 + 0.42 * smoothstep(0.4, 0.66, texture2D(uNoise, vec2(turn_ * 0.3183 + uTime * 0.0002, 0.31)).r);
-          float knobs = texture2D(uNoise, at_ * 0.7).r * 0.6 + texture2D(uNoise, at_ * 1.9).g * 0.28 + texture2D(uNoise, at_ * 5.0).b * 0.12;
-          float heap = top_ * (0.45 + 1.1 * knobs) - up;
-          vec2 side_ = vec2(sign(dot(vec2(w.z, -w.x), sun.xz)) * 0.03, 0.035);
-          float beyond = texture2D(uNoise, (at_ + side_ * 2.0) * 0.7).r * 0.6 + texture2D(uNoise, (at_ + side_) * 1.9).g * 0.28 + texture2D(uNoise, at_ * 5.0 + side_).b * 0.12;
-          float lit_ = clamp(0.62 + (knobs - beyond) * 4.5 - heap * 1.1, 0.0, 1.0);
-          vec3 tower = mix(mix(vec3(0.6, 0.8, 1.2), vec3(0.6, 0.25, 0.3), gold), mix(vec3(2.1, 2.05, 1.95), vec3(2.2, 0.85, 0.4), gold), lit_);
-          c = mix(c, mix(tower, c, 0.3 + 0.4 * smoothstep(0.12, 0.0, up)), smoothstep(0.0, 0.018, heap) * smoothstep(1.3, 2.8, r) * smoothstep(0.06, 0.1, top_));
-        }
+        float puff = texture2D(uNoise, flat_ * 0.13 + uTime * 0.0016).r * 0.75 + texture2D(uNoise, flat_ * 0.5 + uTime * 0.002).g * 0.25;
+        float cloud = smoothstep(0.55, 0.66, puff) * smoothstep(0.03, 0.2, up);
+        vec3 white = mix(vec3(2.2), vec3(1.9, 0.62, 0.42), gold) * (0.72 + 0.28 * smoothstep(0.75, 0.55, puff));
+        c = mix(c, white, cloud * 0.92 * smoothstep(1.3, 2.8, r));
         // Ansiktet. Når sola synker, slutter den å smile og åpner øynene.
         float disc = smoothstep(1.0, 0.95, r);
         float odd = smoothstep(0.18, 0.45, uLow);
