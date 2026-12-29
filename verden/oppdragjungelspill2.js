@@ -381,7 +381,7 @@ export class Painter extends Favour {
 
 const FLIGHTS = [
   { kite: [117.4, 53.6, 22], kid: [71.4, 57.4], from: 'The tallest giant tree' },
-  { kite: [138.8, 69.4, 20], kid: [98.4, 54.4], from: 'The far giant tree' },
+  { kite: [138.8, 69.4, 20], kid: [105, 62], from: 'The far giant tree' },
   { kite: [106.8, 94.6, 14], kid: [80.6, 87.6], from: 'The first giant trees' },
 ];
 
@@ -452,7 +452,7 @@ export class Fruit extends Favour {
 
   begin() {
     const { kit } = this;
-    this.slide = SLIDES[this.rnd(5) < 0.5 ? 0 : 1];
+    this.slide = SLIDES.reduce((a, b) => (a.path[0].y < b.path[0].y ? a : b)); // den andre begynner på toppen, som er låst til du har fortjent den
     const [p, q] = [new THREE.Vector3(), new THREE.Vector3()];
     const many = 9;
     let side = this.rnd(6) < 0.5 ? 1 : -1;
