@@ -5,7 +5,7 @@ import { PIC, SHAPES, pulse } from './oppdragjungelbygg.js';
 import { nameOfPet, petKind } from './dyret.js';
 import { petThing } from './dyrepynt.js';
 import { Favour } from './oppdragjungelgrunn.js';
-import * as tasks from './oppgaver.js';
+import { gift } from './oppgaver.js';
 import { CLOTH, Pile } from './ruinlys.js';
 import { clamp, gap, smooth } from './smaatt.js';
 
@@ -84,7 +84,7 @@ export class Sniff extends Favour {
       if (mine) kit.game.shudder?.(0.8, 200);
       kit.game.sound?.once('nokkel');
       if (this.pet) { this.pet.jump(); this.pet.loved(); }
-      this.won = petKind() ? tasks.gift?.(PRIZE) ?? false : false; // står i butikken etterpå, og dyret får den på med en gang
+      this.won = petKind() ? gift(PRIZE) : false; // står i butikken etterpå, og dyret får den på med en gang
       return;
     }
     const s = this.spot(i);
