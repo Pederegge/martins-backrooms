@@ -8,7 +8,7 @@ import { weightOf } from './tak.js';
 
 export const SHUT = ['GB'];         // land den åpne lobbyen er stengt i
 const TEAM = 4;                     // på det meste i et lag
-const SEATS = { lobby: 24, jungel: 16, sandbox: 8, duell: 8, ting: 8, monsteret: 6, kokos: 4, gladiator: 4, overlev: 4, uendelig: 4, bossjakt: 4 }; // så mange på hvert åpent sted, som placesIn i verden/rom.js. Lobbyen og jungelen er møteplasser, og modusene er mindre
+const SEATS = { lobby: 24, jungel: 24, sandbox: 8, duell: 8, ting: 8, monsteret: 6, kokos: 4, gladiator: 4, overlev: 4, uendelig: 4, bossjakt: 4 }; // så mange på hvert åpent sted, som placesIn i verden/rom.js. Lobbyen og jungelen er møteplasser, og modusene er mindre
 export const seatsOf = (env, place) => (env.PROVE && Number(env.PLASSER)) || (SEATS[place] ?? TEAM);
 const DAY = 864e5;
 const REPORTERS = 3;                // så mange ulike spillere må melde fra på ett døgn før en er stengt ute i et døgn

@@ -2,7 +2,7 @@
 // Noen apes etter alt du gjør, noen jager hverandre, og ved tempelet danser hele gjengen når du er på toppen.
 // Alle tegnes sammen, og bare de som er i nærheten. Landsbyen har sine egne, se landsby.js.
 import { Throng, loadThrong } from './mylder.js';
-import { NOOKS, RUIN, STORY, ground, opening } from './villmark.js';
+import { GIANTS, NOOKS, PATHS, RUIN, STORY, ground, opening } from './villmark.js';
 
 const { sin, cos, PI, atan2, random, hypot, max, min } = Math;
 const REACH = 18;             // lenger unna enn dette tegnes de ikke
@@ -71,6 +71,51 @@ for (const [n, [what, x, z, axis]] of NOOKS.entries()) {
   add('saki', 'sjonglere', [X - 4.2, Y + STORY * 2, Z - 9.2], PI, { party: 'dans' });
   add('baby', 'sprett', [X + 4.4, Y + STORY * 3, Z - 6.7], PI, { party: 'hopp' });
   add('orang', 'sove', [X + 9.4, Y + STORY, Z - 6], PI / 2, { party: 'rop' });
+}
+
+// Der mange møtes, skal det være liv: leirplassen, stranden, brygga, soppskogen og dekkene i kjempetrærne. Noen er på vei mellom dem.
+// Småstedene ute i skogen har de samme få som før, så det finnes steder der det er stille. Nye skal alltid sist, for navnene følger rekkefølgen, se bli-med.js.
+{
+  const by = (kind, clip, x, z, tx, tz, more = {}) => add(kind, clip, [x, ground.at(x, z) + (more.up ?? 0), z], atan2(tx - x, tz - z), more);
+  // Langs en sti, litt til siden for midten, så du kan møte dem.
+  const along = (n, side, from = 0) => PATHS[n].slice(from).flatMap(([x, z], i, all) => {
+    const [a, b] = all[i + 1] ?? [];
+    if (a === undefined) return [];
+    const long = hypot(a - x, b - z);
+    return Array.from({ length: Math.ceil(long / 2) }, (_, k) => { const t = (k * 2) / long; const [px, pz] = [x + (a - x) * t + (side * (b - z)) / long, z + (b - z) * t - (side * (a - x)) / long]; return [px, ground.at(px, pz), pz]; });
+  });
+  // Leirplassen
+  by('orang', 'tromme', 69.6, 80.6, 76, 82);
+  by('saki', 'dans', 71, 83.4, 76, 82, { copies: true });
+  by('baby', 'hopp', 82.6, 80.8, 76, 82, { tricks: TRICKS[0], greets: 4 });
+  by('saki', 'klapp', 80.8, 90.6, 78.6, 92, { greets: 4, tricks: TRICKS[3] }); // heier på dem som klatrer om kapp
+  // Stranden og brygga
+  by('orang', 'ball', 66, 57.4, 69, 60);
+  by('saki', 'sjonglere', 70.6, 57.2, 70, 62, { copies: true });
+  by('baby', 'haandstaa', 72.8, 58.6, 70, 62, { tricks: TRICKS[2], greets: 4.5 });
+  by('orang', 'sove', 63, 58.4, 66, 62, { greets: 2.6, tricks: ['rop', 'hopp', 'vink'] });
+  add('orang', 'fiske', [83.2, 0.5, 40.8], PI, { greets: 3.5 });
+  add('baby', 'sitte', [79, 0.5, 40.8], PI, { copies: true });
+  // Soppskogen
+  by('saki', 'snurr', 112.6, 118.8, 108, 115, { tricks: TRICKS[1], greets: 5 });
+  by('orang', 'klapp', 111.2, 120.4, 112.6, 118.8, { copies: true });
+  by('baby', 'hjul', 121.4, 119.8, 118, 116, { greets: 4, tricks: TRICKS[2] });
+  by('saki', 'spise', 117, 121.2, 114, 118, { greets: 4 });
+  // Dekkene i kjempetrærne
+  const deck = (n, kind, clip, a, b, more) => { const [x, z, h] = GIANTS[n]; add(kind, clip, [x + a, h, z + b], atan2(a, b), more); };
+  deck(0, 'saki', 'vink', -2.8, 2.6, { copies: true });
+  deck(1, 'baby', 'sjonglere', 2.6, -2.8, { copies: true });
+  deck(2, 'orang', 'tromme', -2.7, -2.7);
+  deck(2, 'saki', 'dans', 0.4, -3, { copies: true });
+  deck(3, 'baby', 'haandstaa', -2.8, -2.6, { tricks: TRICKS[3], greets: 4 });
+  deck(4, 'orang', 'sove', 2.8, -2.8, { greets: 2.8, tricks: ['rop', 'vink'] });
+  deck(5, 'saki', 'bryst', 2.8, 2.6, { tricks: ['bryst', 'snurr', 'klapp'], greets: 5 });
+  // De som er på vei et sted
+  runs('orang', 'baere', along(1, 1.1), 0.75, { start: 0.3 });
+  runs('saki', 'ga', along(4, 1.1, 2), 0.8, { start: 0.1 });
+  runs('baby', 'ga', along(4, 1.1, 2), 0.8, { start: 0.125 });
+  runs('orang', 'baere', along(3, -1.1), 0.75, { start: 0.5 });
+  runs('saki', 'ga', along(0, 1.1), 0.8, { start: 0.6 });
 }
 export const FOREST = people;
 

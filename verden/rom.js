@@ -59,7 +59,7 @@ const word = globalThis.APE_OPEN ?? stored(WORD, new URLSearchParams(location.se
 export const ROUNDS = ['gladiator', 'duell', 'overlev', 'kokos', 'ting', 'monsteret', 'uendelig', 'bossjakt']; // modusene, der en ny runde åpnes når de andre er fulle
 export const OPEN_PLACES = { lobby: 'martins-kart', sandbox: 'sandbox', jungel: 'jungel', ...Object.fromEntries(ROUNDS.map((m) => [m, m])) };
 // Så mange er det plass til med folk du ikke kjenner, som FEWER i tjeneste/rom/aapent.js.
-export const placesIn = (place) => ({ lobby: 24, jungel: 16, monsteret: 6, kokos: 4, gladiator: 4, overlev: 4, uendelig: 4, bossjakt: 4 })[place] ?? 8;
+export const placesIn = (place) => ({ lobby: 24, jungel: 24, monsteret: 6, kokos: 4, gladiator: 4, overlev: 4, uendelig: 4, bossjakt: 4 })[place] ?? 8;
 export const lobbyOpen = () => roomsOpen() && (FOR_ALL || Boolean(word));
 
 // Et spørsmål til tjenesten utenom rommene. Svarer med null uten kontakt.
