@@ -208,7 +208,9 @@ export function blocky(material, [cols, rows], { shade = true, smooth = false } 
       c *= vTint * uBright * line * (0.8 + 0.4 * texture2D(uNoise, vP.xz * 0.045 + vP.y * 0.03).r);
       float open = ${shade ? 'mix(0.06, 1.0, reaches(vP, flat_))' : '1.0'};
       vec3 light = uSoft * (0.75 + 0.35 * n.y) + uSunny * max(dot(n, uWay), 0.0) * open + gazeOn(vP, n);
-      c = c * light + 0.09 * uSunny * open * pow(max(dot(reflect(-uWay, n), v), 0.0), 26.0);
+      // Et lag klarlakk: sola gir et skarpt glimt, og kantene speiler himmelen.
+      vec3 back = reflect(-v, n); float coat = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+      c = c * light + uSunny * open * (0.09 * pow(max(dot(back, uWay), 0.0), 22.0) + 0.5 * pow(max(dot(back, uWay), 0.0), 220.0)) + clearAir(back) * coat * (0.5 - 0.36 * max(flat_.y, 0.0)) * (0.4 + 0.6 * open);
       gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
       #include <colorspace_fragment>
     }`;
