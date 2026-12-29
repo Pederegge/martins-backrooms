@@ -5,9 +5,10 @@
 import * as THREE from 'three';
 import { chosenApe } from '../monstre/valgt.js';
 import { Chimp, loadApes } from './ape.js';
+import { swordLook } from '../monstre/sverdpynt.js';
 import { FIGURES, choose } from './figurer.js';
 import { HandTrail } from './haandspor.js';
-import { HATS, chooseHat, chosenHat, hatOff, open, putHat } from './hatter.js';
+import { HATS, chooseHat, chosenHat, hatMesh, hatOff, open, putHat } from './hatter.js';
 import { putWhole, strip, whole } from './helstil.js';
 import { drawHidden } from './klargjoring.js';
 import { canvasTexture } from './kosmos.js';
@@ -15,7 +16,7 @@ import { LeafRoom } from './loevrom.js';
 import { ICE, METAL, SUN, beams, limelight, lights, pane, tinted } from './lysramme.js';
 import { LEVELS } from './nivaaer.js';
 import { buy, owns, points, priceOf, putOn, worn } from './oppgaver.js';
-import { live, takeOff, wear } from './pynt-paa.js';
+import { bareClothes, live, loose, takeOff, wear } from './pynt-paa.js';
 import { chest, medal, picture, sheetOf } from './rombilder.js';
 import { WORLDS } from './skjult.js';
 import { SLOTS, STYLE, keepLook, looks, restyle, styled } from './stil.js';
@@ -39,10 +40,11 @@ const [ACROSS, DOWN] = [4, 4];          // ruter på hylla
 const SHOT = 200;                       // bildet av et antrekk
 const WALL = { party: 'Party hat', propeller: 'Propeller hat', cowboy: 'Cowboy hat', coconut: 'Coconut hat', top: 'Top hat', pirate: 'Captain hat', wizard: 'Wizard hat', viking: 'Viking helmet' };
 const ROWS = [['set', 'SETS'], ['suit', 'COSTUME'], ['hat', 'HAT'], ['face', 'FACE'], ['hands', 'HANDS'], ['buddy', 'BUDDY'], ['trail', 'TRAIL'], ['blade', 'SWORD'], ['medal', 'MEDAL'], ['ape', 'APE'], ['fur', 'COLOR'], ['mark', 'PATTERN'], ['paint', 'FACE PAINT'], ['head', 'HEAD SIZE']];
+const SEWN = ['suit', 'hands', 'set'];  // det som er malt på apen, og ikke har en form for seg selv
 const FREE = ['ape', ...Object.keys(STYLE)];
 const V = (...a) => new THREE.Vector3(...a);
 const [from, way, at, quat] = [V(), V(), V(), new THREE.Quaternion()];
-const FORWARD = V(0, 0, -1);
+const [FORWARD, UP] = [V(0, 0, -1), V(0, 1, 0)];
 const rgb = (c) => `#${new THREE.Color(...c).getHexString()}`;
 
 // Det som finnes i en rad. free er det som er gratis, wall en hatt fra veggen, og good en vare.
@@ -254,12 +256,15 @@ export class ShopRoom {
     const file = await loadApes(ape);
     if (this.gone || this.ape !== ape) return;
     this.clear();
-    this.twin = new Chimp(file, this.game.world.light, this.people, { x: this.spot.x, z: this.spot.z, heading: 0, legs: true, whole: true });
+    this.twin = new Chimp(file, this.game.figureLight ?? this.game.world.light, this.people, { x: this.spot.x, z: this.spot.z, heading: 0, legs: true, whole: true });
     this.wore = null;
   }
 
   clear() {
+    this.putAway();
+    this.toyed = null;
     if (!this.twin) return;
+    this.bared = false;
     if (this.hat) hatOff(this.hat);
     this.hat = null;
     takeOff(this.twin);
@@ -267,22 +272,77 @@ export class ShopRoom {
     this.twin = null;
   }
 
+  // Tingen som skal vises for seg selv, når ITEM ONLY er på.
+  get lone() {
+    const { pick } = this;
+    return this.only && pick && !pick.free && (!pick.good?.chest || has(pick)) ? pick : null;
+  }
+
   dress() {
-    const { twin, look } = this;
-    const wall = this.now('hat')?.wall?.kind ?? null;
-    const key = JSON.stringify([look, wall]);
+    const { twin, lone } = this;
+    const sewn = lone && SEWN.includes(this.row);
+    const only = sewn ? Object.fromEntries(this.row === 'set' ? parts(lone.id).map((g) => [g.slot, g.id]) : [[this.row, lone.id]]) : null;
+    const look = only ?? this.look;
+    const wall = sewn ? null : this.now('hat')?.wall?.kind ?? null;
+    const key = JSON.stringify([look, wall, sewn && 'bare']);
     if (key === this.wore) return;
     this.wore = key;
     if (this.hat) hatOff(this.hat);
     twin.figure.bones.Hode?.scale.setScalar(1); // hatten måles på et vanlig hode, og vokser med det
     this.hat = putHat(twin.figure, twin.root, wall);
     wear(twin, look, { head: true, hatted: Boolean(wall), armed: true });
+    if (Boolean(sewn) !== Boolean(this.bared)) { this.bared = sewn; bareClothes(twin, Boolean(sewn)); }
     this.game.cold = true;
+  }
+
+  // Tingen for seg selv, stor og sakte rundt over scenen. Det som er sydd, vises av apen uten apen i.
+  toy(delta) {
+    const { lone, spot, size } = this;
+    const own = lone && !SEWN.includes(this.row) ? lone : null;
+    const key = own ? `${this.row} ${own.id}` : '';
+    if (key !== this.toyed) {
+      this.toyed = key;
+      this.putAway();
+      if (own && this.row !== 'trail') {
+        const inside = new THREE.Group();
+        if (own.wall) inside.add(hatMesh(own.wall.kind)); else if (this.row === 'blade') {
+          const { blade, hilt } = swordLook(own.id, { uTime: { value: 1 }, uPower: { value: 6 }, uFlash: { value: 0 }, uColour: { value: new THREE.Color(0) } });
+          inside.add(blade, hilt);
+          inside.rotation.z = -0.5;
+        } else inside.add(loose(own.id));
+        inside.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(inside, true);
+        const wide = box.getSize(V());
+        const big = Math.min(0.86 / wide.y, 0.86 / Math.max(wide.x, wide.z));
+        box.getCenter(at);
+        inside.position.sub(at);
+        const holder = new THREE.Group();
+        holder.add(inside);
+        holder.scale.setScalar(big * size);
+        this.item = new THREE.Group();
+        this.item.add(holder);
+        this.people.add(this.item);
+        this.game.cold = true;
+      }
+    }
+    if (this.item) {
+      this.item.position.set(spot.x, spot.y + (0.64 + 0.02 * Math.sin(this.beat * 1.6)) * size, spot.z);
+      this.item.rotation.y = this.facing + this.turn - 0.42 + 0.6 * Math.sin(this.beat * 0.7) + 2 * Math.PI * this.spin;
+    }
+    return Boolean(own);
+  }
+
+  putAway() {
+    if (!this.item) return;
+    this.item.removeFromParent();
+    this.item.traverse((o) => { if (o.material && !o.material.userData.glow) o.material.dispose(); }); // formene og malingen deles med resten av spillet
+    this.item = null;
   }
 
   act(delta) {
     const { twin, spot, size, game } = this;
     this.dress();
+    const alone = this.toy(delta);
     this.spin = Math.max(0, this.spin - delta * 1.2);
     this.party = Math.max(0, this.party - delta);
     this.dance = Math.max(0, this.dance - delta);
@@ -301,7 +361,7 @@ export class ShopRoom {
     if (glad) hands = { L: hand(0.3, 0.95, 0.12), R: hand(-0.3, 0.95, 0.12) };
     else if (step) hands = { L: hand(0.36, 0.55 + 0.3 * Math.sin(step), 0.22), R: hand(-0.36, 0.55 - 0.3 * Math.sin(step), 0.22) };
     else if (this.row === 'trail' && this.now('trail')) { const w = this.beat * 4.2; hands = { L: hand(0.36 + 0.13 * Math.cos(w), 0.62 + 0.2 * Math.sin(w), 0.2), R: hand(-0.36 - 0.13 * Math.cos(w), 0.62 - 0.2 * Math.sin(w), 0.2) }; }
-    else if (this.row === 'hands') hands = { L: hand(0.3, 0.55, 0.24), R: hand(-0.3, 0.55, 0.24) };
+    else if (this.row === 'hands') hands = this.lone ? { L: hand(0.2, 0.62, 0.42), R: hand(-0.2, 0.62, 0.42) } : { L: hand(0.3, 0.55, 0.24), R: hand(-0.3, 0.55, 0.24) };
     else if (this.now('blade')) hands = { R: Object.assign(hand(-0.42, 0.42, 0.3), { way: twin.spot(-0.6, -1, 0.4).sub(twin.spot(0, 0, 0)).normalize() }) };
     const away = Math.abs(Math.atan2(Math.sin(this.turn), Math.cos(this.turn))) > 1.4;
     twin.update(delta, game.head, { look: this.spin || step || away ? null : game.head, hands, mood: glad || step ? 'laugh' : 'happy' });
@@ -309,7 +369,17 @@ export class ShopRoom {
     if (this.hat?.blades) this.hat.blades.rotation.y += delta * 9;
     limelight(twin.figure, spot, at.set(Math.sin(this.facing), 0, Math.cos(this.facing)), 1, this.power, spot.y + 1.7 * size);
     live(twin, delta);
-    this.trail.update(delta, this.row === 'trail' || glad || step ? this.now('trail')?.id ?? null : null, twin.figure.bones);
+    twin.root.visible = !alone;
+    // Sporet for seg selv tegnes av to hender som ikke synes.
+    const free = alone && this.row === 'trail';
+    if (free) for (const [side, k] of [['L', 1], ['R', -1]]) {
+      const w = this.beat * 3.4 * k;
+      const hand = (this.unseen ??= { FingreL: new THREE.Object3D(), FingreR: new THREE.Object3D() })[`Fingre${side}`];
+      hand.position.copy(spot).add(at.set(k * (0.2 + 0.17 * Math.cos(w)), 0.62 + 0.3 * Math.sin(w), 0.1).multiplyScalar(size).applyAxisAngle(UP, this.facing));
+      hand.updateMatrixWorld();
+    }
+    const kind = free ? this.pick.id : (this.row === 'trail' && !alone) || glad || step ? this.now('trail')?.id ?? null : null;
+    this.trail.update(delta, alone && !free ? null : kind, free ? this.unseen : twin.figure.bones);
     this.beam.material.uniforms.uPower.value = this.power;
     this.beam.material.uniforms.uTime.value = this.beat;
   }
@@ -438,6 +508,7 @@ export class ShopRoom {
   surprise() {
     this.remember();
     this.tries = {};
+    this.only = false;
     const any = (list) => list[Math.floor(Math.random() * list.length)];
     for (const row of ['fur', 'mark', 'paint', 'head']) restyle({ [row]: Math.random() < (row === 'head' ? 0.7 : 0.45) ? null : any(STYLE[row]).id });
     for (const row of ['suit', 'hat', 'face', 'hands', 'buddy', 'trail', 'blade']) {
@@ -454,7 +525,7 @@ export class ShopRoom {
     const look = looks()[i];
     if (this.saving || !look) {
       if (look && this.sure?.slot !== i) { this.sure = { slot: i, left: SURE }; this.tell(`Replace outfit ${i + 1}?\nPress it again.`, SURE); return; }
-      Object.assign(this, { saving: false, sure: null });
+      Object.assign(this, { saving: false, sure: null, only: false }); // bildet er av apen
       const trying = Object.keys(this.tries).length > 0;
       this.tries = {}; // bare det du eier, kan lagres
       this.pick = this.now(this.row);
@@ -468,7 +539,7 @@ export class ShopRoom {
     putWhole(this.game, look);
     this.pick = this.now(this.row);
     [this.spin, this.party] = [1, 1];
-    this.worn = i;
+    this.only = false;
   }
 
   // --- Tegningene ---
@@ -582,10 +653,11 @@ export class ShopRoom {
       b.text(asks ? 'REPLACE?' : look ? `OUTFIT ${i + 1}` : 'SAVE HERE', x + w / 2, y + h - 18, 24, asks ? INK : look ? LEAF : SOFT, { align: 'center' });
       b.spots.push({ id: `slot-${i}`, x, y, w, h, run: () => this.slot(i) });
     }
-    b.key('save', this.saving ? 'PICK\nONE' : 'SAVE', [1212, y, 150, h], () => { this.saving = !this.saving; this.sure = null; }, { gold: this.saving, size: 38 });
-    b.key('undo', 'UNDO', [1374, y, 150, h], () => this.undo(), { off: !this.past.length, size: 38 });
-    b.key('dance', 'DANCE', [1536, y, 160, h], () => { this.dance = 5; }, { size: 38 });
-    b.key('surprise', 'SURPRISE\nME!', [1708, y, 346, h], () => this.surprise(), { gold: true, size: 50 });
+    b.key('save', this.saving ? 'PICK\nONE' : 'SAVE', [1212, y, 132, h], () => { this.saving = !this.saving; this.sure = null; }, { gold: this.saving, size: 38 });
+    b.key('undo', 'UNDO', [1354, y, 132, h], () => this.undo(), { off: !this.past.length, size: 38 });
+    b.key('dance', 'DANCE', [1496, y, 142, h], () => { this.dance = 5; this.only = false; }, { size: 38 });
+    b.key('only', this.only ? 'ON\nAPE' : 'ITEM\nONLY', [1648, y, 142, h], () => { this.only = !this.only; if (this.only && !this.pick) this.tell('Now pick something.'); }, { gold: this.only, size: 38, off: FREE.includes(this.row) });
+    b.key('surprise', 'SURPRISE\nME!', [1800, y, 254, h], () => this.surprise(), { gold: true, size: 40 });
     b.end();
   }
 

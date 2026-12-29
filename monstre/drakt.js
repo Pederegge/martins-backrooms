@@ -345,6 +345,14 @@ export function dressing(shader, uTime) {
         float head_ = step(0.5, vHead);
         float tail_ = (1.0 - head_) * step(p_.z, -0.105 - 0.14 * step(0.2, p_.y) * step(abs(p_.x), 0.13));
         float arm_ = (1.0 - head_) * (1.0 - tail_) * step(0.13 + 0.25 * (0.509 - p_.y), abs(p_.x)) * step(p_.y, 0.6);
+        #ifdef BARE_TOYET
+          // Bare drakta eller hendene, uten apen. Det som slipper gjennom fargen under, er hud og pels, og blir borte.
+          vec3 dark_ = vec3(0.0), lit_ = vec3(1.0);
+          if (uDress.x > 0.5) { dark_ = suit_(dark_, p_, head_, arm_, tail_); lit_ = suit_(lit_, p_, head_, arm_, tail_); }
+          if (uDress.y > 0.5 && arm_ > 0.5) { dark_ = hands_(dark_, p_); lit_ = hands_(lit_, p_); }
+          if (lit_.r - dark_.r > 0.5) discard;
+          dressGlow = vec3(0.0);
+        #endif
         if (uDye.w + uMark.x > 0.5) diffuseColor.rgb = fur_(diffuseColor.rgb, p_, head_, arm_, tail_);
         if (uDress.x > 0.5) diffuseColor.rgb = suit_(diffuseColor.rgb, p_, head_, arm_, tail_);
         if (uDress.y > 0.5 && arm_ > 0.5) diffuseColor.rgb = hands_(diffuseColor.rgb, p_);
