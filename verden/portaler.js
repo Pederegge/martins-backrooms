@@ -242,6 +242,8 @@ export function pool() {
   });
 }
 
+const WIDE = 6; // lenger ut enn dette går ikke lyset, i meter
+
 // Alt rundt en åpen portal. at er midten av åpningen, og ground er høyden på gulvet.
 export function shineAround(at, ground, rgb, set) {
   const group = new THREE.Group();
@@ -253,8 +255,8 @@ export function shineAround(at, ground, rgb, set) {
     const size = dusty ? 0.02 + 0.02 * roll(i) : 0.035 + 0.05 * roll(i + 0.5);
     specks_.push({ place: [x, y, z, roll(i * 1.7 + seed)], size: [size, size], tint: [...rgb, dusty ? 1 : 0] });
   }
-  group.add(look.billboards([{ place: [x, y, z, seed], size: [5, 5], tint: [...rgb, y - ground] }], set.rays), look.billboards(specks_, set.specks),
-    look.billboards([{ place: [x, ground, z, seed], size: [5.6, 5.6], tint: [...rgb, 0] }], set.pool));
+  group.add(look.billboards([{ place: [x, y, z, seed], size: [5, 5], tint: [...rgb, y - ground] }], set.rays, WIDE), look.billboards(specks_, set.specks, WIDE),
+    look.billboards([{ place: [x, ground, z, seed], size: [5.6, 5.6], tint: [...rgb, 0] }], set.pool, WIDE));
   return group;
 }
 

@@ -136,6 +136,7 @@ export class ClimbMarks {
       if (far < NEAR && Math.abs(y - head.y) < 4.5) all.push({ x, y, z, a, far, lean: 0.4 * (roll(x, z, 2) - 0.5), hand: roll(x, z, 3) > 0.5 ? 1 : -1, first: roll(x, z, y) });
     };
     const along = (ax, az, bx, bz, each) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 3)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; each(ax + (bx - ax) * t, az + (bz - az) * t); } };
+    for (const r of bane.rims ?? NONE) add(r.x, r.y, r.z, r.a); // banen kan si selv hvor det er noe å ta tak i
     const { pieces, walls } = this.around(bane, head);
     for (const p of pieces) {
       if (p.gone || p.slick || p.x0 > head.x + NEAR || p.x1 < head.x - NEAR || p.z0 > head.z + NEAR || p.z1 < head.z - NEAR) continue;

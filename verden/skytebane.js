@@ -8,8 +8,10 @@ import { build } from './duellbaner.js';
 import { Duel } from './gullape.js';
 import { GOLD, Pickups, lightAt, lit } from './duellting.js';
 import { DUEL as D } from './lett.js';
-import { number } from './kokos.js';
+import { number, reach } from './kokos.js';
+import { NutSight, landing } from './nottesikte.js';
 import { Pile } from './ruinlys.js';
+import { THROWN } from './duellvaapen.js';
 import { Endless, SandNet } from './sandkasse.js';
 import * as style from './tavlestil.js';
 import { write } from './teknikk.js';
@@ -18,12 +20,16 @@ const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
 const [REACH, ARM] = [1.15, 0.5];  // så nær et bord må du stå, eller holde hånden, for å ta våpenet
 const R = 0.52;                    // så store er blinkene
+const STEADY = [0.045, 1.6];         // så skjevt kan du kaste med mus og fortsatt treffe: radianer, og hvor mange ganger blinkens egen bredde
+const BOLT = 21;                      // farten på skuddene fra pistolen, som i blaster.js
+const QUICK = 17;                     // og minst så fort går kastene på skjermen, i meter i sekundet
+const PACE = 0.9;                     // så fort de glir
 const [DOWN, UP] = [1.5, 0.45];    // sekunder en truffet blink ligger, og så lenge bruker den på å reise seg
 
 // Våpnene på bordene, fra venstre. hold er det i høyre hånd, og load er det pistolen lades med.
 const LEFT = { vr: 'LEFT TRIGGER', screen: 'CLICK' };
-const RIGHT = { vr: 'RIGHT TRIGGER', screen: 'E' };
-const THROW = { vr: 'HOLD RIGHT TRIGGER. LET GO', screen: 'E' };
+const RIGHT = { vr: 'RIGHT TRIGGER', screen: 'PRESS E' };
+const THROW = { vr: 'HOLD RIGHT TRIGGER. LET GO', screen: 'PRESS E' };
 export const WEAPONS = [
   { kind: 'syre', load: 'syre', name: 'ACID', how: LEFT, tip: 'LEAVES A PUDDLE' },
   { kind: 'strom', load: 'strom', name: 'SHOCK', how: LEFT, tip: 'JUMPS TO THE NEXT ONE' },
@@ -41,8 +47,8 @@ const tableAt = (i) => ({ x: ROW.x + (i - (WEAPONS.length - 1) / 2) * ROW.apart,
 // Blinkene: stedet, og hvor langt til siden de glir. De bak stokken står på høyere stolper.
 const TARGETS = [[29.6, 36], [36.2, 35.2], [33, 33.4, 1.6], [27.2, 32], [38.6, 31.6], [30.8, 25.4], [35.4, 24.6], [33, 20.4, 2.4], [28.8, 18.6], [36.6, 16.4]];
 
-export async function map() {
-  const bane = await build('skyting');
+export async function map(ground = 'skyting') {
+  const bane = await build(ground);
   Object.assign(bane, { key: 'kokos', name: 'Gun range' });
   bane.chapter = (quest) => new Range(quest);
   return bane;
@@ -82,10 +88,13 @@ class Dummy {
 
   hit() { this.fell = DOWN + UP; }
 
+  // Midten av skiven om så mange sekunder.
+  where(seconds) { return this.chest.clone().setX(this.home + this.slide * Math.sin((this.clock + (this.slide ? seconds : 0)) * PACE)); }
+
   update(delta) {
     this.fell = Math.max(0, this.fell - delta);
     const before = this.at.x;
-    if (this.slide) { this.clock += delta; this.at.x = this.home + this.slide * Math.sin(this.clock * 0.9); }
+    if (this.slide) { this.clock += delta; this.at.x = this.home + this.slide * Math.sin(this.clock * PACE); }
     if (delta > 0) this.speed.set((this.at.x - before) / delta, 0, 0);
     this.chest.x = this.at.x;
     // Den vipper bakover om foten.
@@ -177,6 +186,44 @@ export class Range extends Duel {
     this.group.add(this.labels);
   }
 
+  // Så mye siktet på pistolen hjelper på skjermen, og så langt det ser.
+  get steady() { return 5; }
+
+  get outlook() { return 34; }
+
+  // Med mus og tastatur kaster du dit du ser, og er det nær en blink, treffer den. I brillene har du hendene til det.
+  // Svarer med farten, hvor kastet stopper, og om det er på en blink.
+  guided(from, speed) {
+    const { head } = this.game;
+    const quick = Math.max(QUICK, speed.length());
+    let best = null;
+    for (const d of this.dummies ?? []) {
+      if (d.down) continue;
+      const far = d.chest.distanceTo(from);
+      const at = d.where(far / quick);
+      // Du kan sikte på blinken der den er, eller dit den er på vei.
+      const wrong = Math.min(...[at, d.chest].map((p) => p.clone().sub(head).angleTo(speed))) / (STEADY[0] + (STEADY[1] * R) / far);
+      if (wrong < 1 && (!best || wrong < best.wrong)) best = { wrong, at, time: far / quick };
+    }
+    const stops = (a, b) => (this.wall(a, b) || b.y < this.floor(b.x, b.z, a.y) + 0.05 ? b : null);
+    const at = best?.at ?? landing(head, speed, stops, 40 / quick, 0).at;
+    const time = best?.time ?? at.distanceTo(from) / quick;
+    speed.copy(reach(from, at, time));
+    const end = landing(from, speed, stops, time);
+    return { speed, end, sure: Boolean(best && end.free) };
+  }
+
+  // Siktet på skjermen viser det samme kastet som klikket gir. Pistolen, buen og bazookaen har sine egne.
+  aim(delta) {
+    const { game, throws, arms } = this;
+    this.sight ??= new NutSight(this.group);
+    const kind = arms.shown;
+    const mesh = throws.held.mus;
+    if (game.inVR || game.entering || game.trip || !mesh || !['nuts', 'spears'].includes(kind)) { this.sight.update(delta, false); return; }
+    const { speed, end, sure } = this.guided(mesh.position, game.forward.clone().multiplyScalar(THROWN[kind].mouse));
+    this.sight.update(delta, true, mesh.position, speed, end, sure, game.camera);
+  }
+
   // Alt er alltid fullt.
   fill() {
     const { me, game: { blaster } } = this;
@@ -229,7 +276,9 @@ export class Range extends Duel {
     this.match.guard();
     for (const f of this.fighters) f.safe = true;
     this.fighters.push(...this.dummies);
-    this.prey = this.dummies.filter((d) => !d.down).map((d) => ({ position: d.chest, radius: R * 0.8 }));
+    const { inVR, head } = this.game;
+    const quick = this.arms?.shown === 'arrows' ? 24 : BOLT;
+    this.prey = this.dummies.filter((d) => !d.down).map((d) => ({ position: d.chest, radius: R * 0.8, lead: inVR ? null : d.where(d.chest.distanceTo(head) / quick) }));
     this.game.targets = this.prey;
   }
 
@@ -278,6 +327,7 @@ export class Range extends Duel {
     for (const d of this.dummies) d.update(delta);
     super.update(delta);
     if (!this.tables) return;
+    this.aim(delta);
     this.tables.update(delta, true, null, this.game.head, { rounds: 99, health: 99 });
     this.follows();
   }
@@ -309,6 +359,7 @@ export class Range extends Duel {
 
   leave() {
     this.tables?.dispose();
+    this.sight?.dispose();
     this.labels?.material.map.dispose();
     super.leave();
   }

@@ -315,7 +315,7 @@ export class Squad {
     const free = PLAYERS.filter((p) => all || p.ape !== chosenApe()).map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
     // Har du bedt med noen av vennene, tar de plassen til like mange av de andre.
     this.coming = (names ?? fill(free.map((p) => p.name), Math.max(count, along().length))).map(known);
-    this.fetch();
+    this.fetching = this.fetch();
   }
 
   get light() { return this.game.figureLight; }
@@ -330,15 +330,15 @@ export class Squad {
     this.fetched = true;
   }
 
-  // De som er hentet, kommer inn når det passer. Svarer med den som kom.
-  admit() {
+  // De som er hentet, kommer inn når det passer. Svarer med den som kom. quiet er når ingen ser det.
+  admit(quiet = false) {
     const next = this.waiting?.shift();
     if (!next) return null;
     const [file, who] = next;
     const bot = new this.Kind(this, file, who, this.spawn(who));
     bot.file = next;
     this.game.cold = true;
-    bot.join();
+    if (!quiet) bot.join();
     return bot;
   }
 

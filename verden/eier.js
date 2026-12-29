@@ -6,9 +6,9 @@ import { DIM, LAMP, ON, blank, piece, write } from './teknikk.js';
 
 const LIGHT = [0.38, 0.44, 0.52];
 const TAG = 'chimps.owner';
-const ABOVE = 0.42;   // så høyt over øynene henger skiltet
+const ABOVE = 0.54;   // så høyt over øynene henger skiltet, over hårtusten
 
-// Skiltet «OWNER» over hodet. Det synes i speilet, og kan sees av andre når flere kan spille sammen.
+// Skiltet «OWNER» over hodet. Det synes i speilet. Vennene ser OWNER under navnet ditt, se gjest.js.
 export class NameTag {
   constructor(scene) {
     const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 224 });
@@ -39,9 +39,9 @@ export class NameTag {
     localStorage.setItem(TAG, on ? '1' : '0');
   }
 
-  // Viser skiltet over hodet for ett bilde. I et speil snus det, så det går an å lese.
-  show(head, camera, mirrored) {
-    this.mesh.position.set(head.x, head.y + ABOVE, head.z);
+  // Viser skiltet over hodet for ett bilde. I et speil snus det, så det går an å lese. top er hvor høyt over øynene hatten eller monsteret går.
+  show(head, camera, mirrored, top = 0) {
+    this.mesh.position.set(head.x, head.y + Math.max(ABOVE, top + 0.17), head.z);
     this.mesh.quaternion.copy(camera.quaternion);
     this.mesh.scale.x = mirrored ? -1 : 1;
     this.mesh.visible = true;

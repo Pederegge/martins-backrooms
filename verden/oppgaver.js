@@ -422,7 +422,7 @@ function climb() {
     if (owns(good.id)) { mine.points += good.price ?? 0; name = good.price ? `${good.price} points` : ''; } else { got(good.id, 'gave'); name = good.name; }
   }
   const { length } = up;
-  tell(`LEVEL ${up[length - 1]}! ${LEVELS[up[length - 1] - 1].name}\n${length > 1 ? `${length} new gifts` : `Gift: ${name}`}`, true);
+  tell(`You are a ${LEVELS[up[length - 1] - 1].name}!\n${length > 1 ? `${length} new gifts` : `Gift: ${name}`}`, true);
   changed();
 }
 

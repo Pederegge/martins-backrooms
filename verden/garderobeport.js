@@ -3,14 +3,13 @@
 import * as THREE from 'three';
 import { LOFT } from './bane.js';
 import { staff } from './familie.js';
-import { MEETS, metList, onChange, paint } from './figurer.js';
+import { MEETS, metList, onChange } from './figurer.js';
 import { firstTime, knows } from './forklart.js';
 import * as fortell from './fortell.js';
 import { isGift, isOpen } from './laaser.js';
 import { WARDROBE } from './plantegning.js';
-import { padlock, words } from './portalhall.js';
 import { Shutters } from './stengt.js';
-import { blank } from './teknikk.js';
+import * as style from './tavlestil.js';
 
 const SEEN = 'garderobe-aapen';
 const HIGH = 2.4;             // så høyt går gardinen. Over er det plater opp til taket
@@ -28,11 +27,8 @@ export class WardrobeDoor {
     const wide = WARDROBE.door.x[1] - WARDROBE.door.x[0];
     const shutters = new Shutters();
     this.curtain = shutters.gate(place, { wide, high: HIGH, top: LOFT });
-    this.canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
-    this.map = new THREE.CanvasTexture(this.canvas);
-    this.map.colorSpace = THREE.SRGBColorSpace;
-    this.map.anisotropy = 4;
-    this.sign = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 * H / W), new THREE.MeshBasicMaterial({ map: this.map }));
+    const { root, map, pen } = style.mounted([2.3, 2.3 * H / W], [W, H], PINK);
+    Object.assign(this, { sign: root, map, pen });
     this.sign.position.set(0, 1.35, 0.17);
     place.add(this.sign);
     this.off = onChange(() => { this.stale = true; });
@@ -48,24 +44,18 @@ export class WardrobeDoor {
 
   draw() {
     this.stale = false;
-    const pen = this.canvas.getContext('2d');
-    blank(pen, W, H);
-    pen.strokeStyle = PINK;
-    pen.lineWidth = 10;
-    pen.strokeRect(12, 12, W - 24, H - 24);
+    const { pen } = this;
+    style.backdrop(pen, W, H, PINK);
     const met = metList().slice(-MEETS);
-    padlock(pen, 170, 82, 34, PINK);
-    words(pen, 'WARDROBE', 548, 84, 100, '#ffffff', { align: 'center', weight: 900 });
+    style.lock(pen, 170, 74, 92, PINK);
+    style.headline(pen, 'WARDROBE', 560, 80, 104, PINK);
     for (let i = 0; i < MEETS; i++) {
       const [x, size] = [W / 2 + (i - (MEETS - 1) / 2) * 230 - 92, 184];
-      pen.fillStyle = met[i] ? 'rgba(255, 122, 184, .22)' : 'rgba(255, 255, 255, .06)';
-      pen.beginPath();
-      pen.roundRect(x, 150, size, size, 24);
-      pen.fill();
-      if (!met[i]) words(pen, '?', x + size / 2, 150 + size / 2 + 6, 130, 'rgba(255, 255, 255, .35)', { align: 'center', weight: 900 });
-      else if (!paint(pen, met[i], x + 6, 156, size - 12, { open: true })) this.stale = true;
+      if (met[i]) { if (!style.portrait(pen, met[i], x, 150, size, PINK)) this.stale = true; continue; }
+      style.panel(pen, x, 150, size, size, { tone: PINK, round: 33 });
+      style.write(pen, '?', x + size / 2, 150 + size / 2 + 6, 130, 'rgba(255, 255, 255, .4)', { align: 'center', weight: 900 });
     }
-    words(pen, met.length ? `${MEETS - met.length} MORE TO MEET` : `MEET ${MEETS} NEW FACES`, W / 2, 392, 60, '#ffd6ea', { align: 'center', weight: 800 });
+    style.write(pen, met.length ? `${MEETS - met.length} MORE TO MEET` : `MEET ${MEETS} NEW FACES`, W / 2, 396, 60, style.PALE, { align: 'center', weight: 900 });
     this.map.needsUpdate = true;
   }
 

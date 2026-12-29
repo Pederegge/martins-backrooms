@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CELL, HEIGHT } from './bane.js';
 import * as look from './flater.js';
+import { crest } from './hattemaal.js';
 import { carried } from './ihaanden.js';
 import { clamp } from './smaatt.js';
 
@@ -138,7 +139,7 @@ export class Mirror {
     if (game.inVR && game.me && !game.disguise?.on) back.push(shorten(game));
     const visitor = this.ghost > 0 && game.monsters?.[0];
     if (visitor) back.push(this.stand(visitor, room.localToWorld(new THREE.Vector3(eye.x + 0.65, 0, eye.z + 1)), room.rotation.y + Math.PI - 0.3));
-    if (game.tag?.on) { game.tag.show(head, camera, true); back.push(() => game.tag.hide()); }
+    if (game.tag?.on) { game.tag.show(head, camera, true, game.disguise?.on ? game.disguise.root.position.y + game.disguise.tall - head.y : game.me ? crest(game.me) : 0); back.push(() => game.tag.hide()); }
     back.push(this.leave(game));
     this.sharpen(clamp(SHARP / away, 0.35, 1) * (game.inVR && this.spare > performance.now() ? TIRED : 1));
     const { enabled } = renderer.xr;

@@ -108,7 +108,7 @@ export function lofts(list, base, walled = () => false) {
 
 // Rekkverket, stolpene under og bakveggen på rampene.
 function sides(made, base, walled) {
-  const [fences, posts, cells] = [[], [], new Set()];
+  const [fences, posts, cells, rims] = [[], [], new Set(), []];
   for (const l of made) {
     const has = (x, y) => l.cells.has(cellIndex(x, y));
     const ramp = (x, y) => l.ramps.some((r) => x >= r.x0 && x < r.x0 + r.w && y >= r.y0 && y < r.y0 + r.h);
@@ -127,7 +127,8 @@ function sides(made, base, walled) {
           continue;
         }
         const meets = base(mx + dx * 0.1, mz + dy * 0.1) > l.high - 0.35; // bakken utenfor er like høy, så der går man rett ut
-        if (!meets && !gap(i2, j2)) fences.push({ x: mx, z: mz, turn: 0, wide: dx ? EDGE : CELL + EDGE, deep: dy ? EDGE : CELL + EDGE, low: l.high - THICK - 0.04, lift: l.high - THICK - 0.04, high: l.high + RAIL, rail: true });
+        if (!meets && !gap(i2, j2)) fences.push({ x: mx, z: mz, turn: 0, wide: dx ? EDGE : CELL + EDGE, deep: dy ? EDGE : CELL + EDGE, low: l.high - THICK - 0.04, lift: l.high - THICK - 0.04, high: l.high + RAIL, rail: true, hold: true });
+        if (!meets && !gap(i2, j2)) rims.push({ x: mx + dx * EDGE / 2, y: l.high + (RAIL - THICK) / 2, z: mz + dy * EDGE / 2, a: Math.atan2(dx, dy) });
         for (const s of [-0.5, 0.5]) corners.add(`${x + 0.5 + dx / 2 + dy * s},${y + 0.5 + dy / 2 + dx * s}`);
       }
     }
@@ -155,7 +156,7 @@ function sides(made, base, walled) {
       }
     }
   }
-  return { fences, posts, ramped: cells };
+  return { fences, posts, ramped: cells, rims };
 }
 
 // Setter de to nivåene inn i banen. Fra nå av spør groundAt om hvor øynene dine er.
@@ -175,6 +176,7 @@ export function raise(bane, up, { land, solid, ship }) {
     // Taket måles fra gulvet i huset. Husene på bakkene ligger høyere enn 0, og målt derfra ble du dyttet ned under gulvet i døra.
     return Math.min(up.roof(x, z, feet()), headroom(x, z), inside ? solid(x, z) + HEIGHT + ROOF : Infinity);
   };
+  bane.rims = up.rims; // der henger de gule håndavtrykkene
   // Kanten av et loft går det an å ta tak i, så man kan klatre rett opp.
   bane.holdAt = (x, y, z, hung = false) => {
     const reach = hung ? 0.34 : 0.17;

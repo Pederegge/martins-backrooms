@@ -11,6 +11,8 @@ const NECK = ['Hals0', 'Hals1', 'Hals2', 'Hals3', 'Hals4', 'Hals5', 'Hals6'];
 const HIDDEN = 0.0001;       // så liten blir hodet når du ser ut av det selv
 const REACH = 0.62;          // så lang er armen din fra skulder til hånd, i meter, når spillet måler hvor langt du strekker deg
 const TALLEST = 2.35;        // høyere enn dette blir de ikke i speilet, for der er det tak
+const EYES = 0.75;           // så høyt er øynene til apen, og alt i spillet er laget for det
+const BROW = 0.1;            // så langt over leddet i nakken er øynene på figuren, i meter
 const PLAIN = [1, 1, 1];
 const HELD = [0.27, 0.3, 0.4]; // på skjerm: så langt ut til siden, ned og fram fra øynene holder du hendene, i meter. De med tykke armer har sitt eget, hold i KINDS
 const ARM = 0.06;            // så langt fra midten av armen, i meter på figuren, er det fortsatt arm og ikke vinge
@@ -82,6 +84,8 @@ export class Disguise {
     for (const o of this.figure.meshes) { o.computeBoundingBox?.(); box.union((o.boundingBox ?? o.geometry.boundingBox ?? new THREE.Box3()).clone().applyMatrix4(o.matrixWorld)); }
     this.size = Math.min(kind.size ?? 1, TALLEST / Math.max(0.3, box.max.y));
     this.tall = box.max.y * this.size * (kind.low ?? 1);
+    // Så mye høyere enn apen ser du ut, så du ser ut av øynene og ikke magen.
+    this.lift = Math.max(0, (kind.eye ?? at('Hode').y + BROW) * this.size * (kind.low ?? 1) - EYES);
     this.split();
     this.learn();
     if (kind.shield) {
@@ -278,6 +282,7 @@ export class Disguise {
 
   whirl(delta, eye) {
     const { hands, head } = this;
+    this.unbend();
     this.tread();
     this.figure.update(delta, eye);
     // Bladet får full fart når du svinger sagarmen.
@@ -411,6 +416,7 @@ export class Disguise {
 
   // Hodet følger ditt eget, opp, ned og til siden. Har det lang hals, bøyer hele halsen seg.
   nod() {
+    this.unbend();
     const { Hode } = this.figure.bones;
     const { forward } = this;
     const bend = [...this.neck, Hode];
@@ -427,9 +433,15 @@ export class Disguise {
     }
   }
 
+  // Retter ut nakken igjen. Titanen har ingen bevegelse som gjør det for oss, så ellers bøyes hodet litt mer for hvert bilde til det går rundt.
+  unbend() {
+    for (const [bone, home] of this.kept ?? []) bone.quaternion.copy(home);
+    this.kept = null;
+  }
+
   // Tilbake til slik du ser deg selv, etter at speilbildet er tegnet.
   back() {
-    for (const [bone, home] of this.kept ?? []) bone.quaternion.copy(home);
+    this.unbend();
     this.wear();
   }
 

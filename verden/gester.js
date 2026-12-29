@@ -1,17 +1,19 @@
-// Gester på en datamaskin. V vinker, og rett etterpå velger tallene en annen gest. Vennene ser det på figuren din, også når du er et monster.
+// Gester på en datamaskin. V vinker og åpner hjulet (gestehjul.js), der musa, styreflaten eller tallene velger en annen gest. Vennene ser det på figuren din, også når du er et monster.
 // Vennene får bare navnet på gesten, og regner ut hendene selv. Navnet går sammen med evnene, så rommet slipper det gjennom overalt.
 import * as THREE from 'three';
 
 export const SIGNS = [
-  { id: 'wave', name: 'Wave', long: 2.4 },
-  { id: 'point', name: 'Point', long: 2.4 },
-  { id: 'thumb', name: 'Thumbs up', long: 2.2 },
-  { id: 'clap', name: 'Clap', long: 2 },
-  { id: 'chest', name: 'Beat chest', long: 2.2 },
+  { id: 'wave', icon: '👋', name: 'Wave', long: 2.4 },
+  { id: 'point', icon: '👉', name: 'Point', long: 2.4 },
+  { id: 'thumb', icon: '👍', name: 'Thumbs up', long: 2.2 },
+  { id: 'clap', icon: '👏', name: 'Clap', long: 2 },
+  { id: 'chest', icon: '🦍', name: 'Beat chest', long: 2.2 },
 ];
 const MARK = 'gest:';
 const CHOOSE = 5;            // så mange sekunder etter V tallene velger gest
 const [IN, OUT] = [0.22, 0.3]; // sekunder armen bruker opp og ned
+const [LEAST, MOST] = [18, 60]; // så langt må musa flyttes før hjulet velger, og så langt husker det
+const HELD = 250;            // ms. Slipper du V etter dette, er det et valg
 const AGAIN = 0.35;          // og mellom to gester
 const BEAT = { clap: 0.36, chest: 0.27 };
 const up = new THREE.Vector3(0, 1, 0);
@@ -68,7 +70,7 @@ export function clap(game, id, { x, y, z }) {
 }
 
 export class Signs {
-  constructor(game) { Object.assign(this, { game, now: null, choosing: 0, rest: 0 }); }
+  constructor(game) { Object.assign(this, { game, now: null, choosing: 0, rest: 0, wheel: false, picked: null, x: 0, y: 0 }); }
 
   // Har du noe viktigere å gjøre med hendene?
   get busy() {
@@ -76,23 +78,59 @@ export class Signs {
     const { chapter } = game.quest ?? {};
     const pressed = ['KeyX', 'KeyE', 'KeyR'].some((k) => game.keys.has(k));
     return Boolean(game.inVR || !game.running || game.light || game.seated || game.scare || game.travelling || (game.trip && !game.trip.free) || game.swims || pressed
-      || game.sword?.swing > 0 || game.firing != null || game.loose?.held || game.launcher?.owned || game.slings?.held || chapter?.building || chapter?.bodiless || (game.keys.has('KeyV') && game.climbable));
+      || game.sword?.swing > 0 || game.firing != null || game.loose?.held || game.launcher?.owned || game.slings?.held || chapter?.building || chapter?.box?.open || chapter?.bodiless || (game.keys.has('KeyV') && game.climbable));
   }
 
+  // Hjulet er framme. Da velger musa eller styreflaten en gest i stedet for å snu deg.
+  get open() { return this.wheel && this.choosing > 0; }
+
   // Tastene. Svarer ja når tasten er brukt opp.
-  key(code) {
+  key(code, repeat = false) {
     if (code === 'KeyV') {
-      if (this.busy) return true;
-      this.choosing = CHOOSE;
+      if (repeat || this.busy) return true;
+      Object.assign(this, { choosing: CHOOSE, wheel: true, picked: null, x: 0, y: 0, since: performance.now() });
       this.begin('wave');
       return true;
     }
     const n = this.choosing > 0 && !this.busy ? /^Digit([1-5])$/.exec(code)?.[1] : null;
     if (!n) return false;
-    this.choosing = CHOOSE;
-    this.begin(SIGNS[n - 1].id);
+    this.take(n - 1);
     return true;
   }
+
+  // Tallene virker en stund etterpå også, men hjulet går bort så du kan se deg rundt.
+  take(i) {
+    this.wheel = false;
+    if (this.busy) return;
+    this.choosing = CHOOSE;
+    this.begin(SIGNS[i].id);
+  }
+
+  // Musa eller fingeren flyttet seg. Svarer ja når hjulet tok bevegelsen.
+  steer(dx, dy) {
+    if (!this.open) return false;
+    this.x += dx;
+    this.y += dy;
+    const far = Math.hypot(this.x, this.y);
+    if (far > MOST) { this.x *= MOST / far; this.y *= MOST / far; }
+    if (far > LEAST) {
+      const part = (2 * Math.PI) / SIGNS.length;
+      this.picked = Math.round((Math.atan2(this.x, -this.y) + 2 * Math.PI) / part) % SIGNS.length;
+      this.choosing = CHOOSE;
+    }
+    return true;
+  }
+
+  // Et klikk velger. Har du ikke pekt på noe, går hjulet bort, og klikket er et vanlig klikk.
+  click() {
+    if (!this.open) return false;
+    if (this.picked === null) { this.wheel = false; return false; }
+    this.take(this.picked);
+    return true;
+  }
+
+  // Du kan også holde V, dra og slippe.
+  lift(code) { if (code === 'KeyV' && this.open && this.picked !== null && performance.now() - this.since > HELD) this.take(this.picked); }
 
   begin(id) {
     if (this.rest > 0 && this.now?.id === id) return;
