@@ -49,6 +49,8 @@ export async function numberOf(secret, text, now = Date.now()) {
 
 // Pratingen med fremmede har sin egen bryter, TALE_APEN: 'alle' er på, og alt annet er av.
 export const talkOpen = (env) => env.TALE_APEN === 'alle';
+// Pratingen i rom med kode har også sin egen, TALE_VENNER. Er den av, kan de som har ordet til de åpne stedene, fortsatt prate med vennene sine.
+export const friendsOpen = (env, word) => Boolean(env.BEVIS) && (env.TALE_VENNER === 'alle' || (talkOpen(env) && isOpen(env, word)));
 
 const MINUTE = 60e3;
 // Det siste minuttet av praten til én spiller, i minnet. Det forsvinner av seg selv, og lagres bare når spilleren blir meldt.

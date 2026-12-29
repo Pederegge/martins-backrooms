@@ -27,7 +27,7 @@ Tjenesten ligger på https://ape-toppliste.apeduction.workers.dev fra 27.12.2026
 
 Meta: `/meta` knytter kontoen til Meta-kontoen og logger inn med den. Den er av til hemmeligheten `META` er satt til `OC|appnummer|hemmelighet`. Den krever et engangstall fra Meta, og det gir Meta i dag bare til vanlige apper. En nettapp i butikken får bare et nummer uten bevis, og det er ikke nok til å logge inn. Kilder: https://developers.meta.com/horizon/documentation/native/ps-ownership og https://developers.meta.com/horizon/documentation/web/ps-iap/
 
-Rommene: `pass()` i `verden/nett.js` gir et bevis som varer i ti minutter, og `readPass(env.BEVIS, tekst)` i `bevis.js` gir `{ who, name, ape, voice }`. `voice` er sant når en voksen har sagt ja til tale med `allowVoice(true)`.
+Rommene: `pass()` i `verden/nett.js` gir et bevis som varer i ti minutter, og `readPass(env.BEVIS, tekst)` i `bevis.js` gir `{ who, name, ape, voice }`. `voice` er fra den eldre veien til tale, som spillet ikke bruker lenger.
 
 ## Personvern
 

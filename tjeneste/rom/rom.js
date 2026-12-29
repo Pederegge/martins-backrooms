@@ -3,7 +3,7 @@
 // Den som har vært der lengst, er sjef. Hos sjefen kjører botene og reglene i en modus. Går sjefen, tar den neste over.
 import { DurableObject } from 'cloudflare:workers';
 import { readPass, same, sign } from '../bevis.js';
-import { Minute, PLACES, SHUT, cleanPose, isOpen, numberOf, talkOpen, vote } from './aapent.js';
+import { Minute, PLACES, SHUT, cleanPose, friendsOpen, isOpen, numberOf, talkOpen, vote } from './aapent.js';
 import { fromGame, fromKws, offPage, parentPage, parentsReady } from './forelder.js';
 
 export { Fordeler } from './aapent.js';
@@ -77,7 +77,10 @@ async function enterOpen(request, env, asked) {
   return refuse(NO.full);
 }
 
-const parentSaid = async (env, who) => await hall(env).parent('state', { who }) === 'ja';
+// Et ja kan gjelde alle, eller bare venner i rom med kode.
+const EVERYONE = ['ja'];
+const FRIENDS = ['ja', 'venner'];
+const parentSaid = async (env, who, enough = EVERYONE) => enough.includes(await hall(env).parent('state', { who }));
 
 // Foreldresjekken: /forelder/spor, /stand og /av fra spillet, /svar fra Kids Web Services, og sidene /ja og /av som forelderen åpner.
 async function parents(request, env, what, origin) {
@@ -94,20 +97,19 @@ async function parents(request, env, what, origin) {
   const land = env.PROVE ? asked?.land ?? 'NO' : request.cf?.country;
   const { text, who } = await numberOf(env.BEVIS ?? '', asked?.nr);
   // Å ta jaet tilbake skal alltid gå.
-  if (what !== 'av' && (!env.BEVIS || !land || !parentsReady(env) || !talkOpen(env) || !isOpen(env, asked?.ord) || SHUT.includes(land))) return answer({ stand: 'stengt' });
-  return answer({ nr: text, ...await fromGame(env, ask, what, { who, email: asked?.epost, land }) });
+  const everyone = talkOpen(env) && isOpen(env, asked?.ord);
+  if (what !== 'av' && (!land || !parentsReady(env) || !friendsOpen(env, asked?.ord) || SHUT.includes(land))) return answer({ stand: 'stengt' });
+  return answer({ nr: text, ...await fromGame(env, ask, what, { who, email: asked?.epost, land, everyone }) });
 }
 
-// Talen i et rom med venner. Den har de samme bryterne og de samme reglene for alder som talen med fremmede. Uten den er spilleren med som før.
-// Da følger også merket og navnet til brillene med, så de andre kan dempe, blokkere og melde fra.
-async function voiceOf(request, env, asked) {
-  const how = asked.get('tale');
-  const land = env.PROVE ? asked.get('land') : request.cf?.country;
-  if (!['1', 'f'].includes(how) || !env.BEVIS || !talkOpen(env) || !isOpen(env, asked.get('ord')) || SHUT.includes(land)) return null;
-  const { text, who, name } = await numberOf(env.BEVIS, asked.get('nr'));
+// Talen i et rom med venner. Den har de samme reglene for alder som talen med fremmede, og krever ingen konto. Uten den er spilleren med som før.
+// Da følger også merket og navnet til brillene med, så de andre kan dempe, blokkere og melde fra. tale er '1' for dem over 13, og 'f' når tjenesten selv må ha et ja fra en forelder.
+async function voiceOf(env, { tale: how, ord, nr }) {
+  if (!['1', 'f'].includes(how) || !friendsOpen(env, ord)) return null;
+  const { text, who, name } = await numberOf(env.BEVIS, nr);
   if (String(env.STENGT ?? '').split(/[ ,]+/).includes(who)) return null;
   const child = how === 'f';
-  const talk = !child || await parentSaid(env, who);
+  const talk = !child || await parentSaid(env, who, FRIENDS);
   return { text, who, name, mark: who, child, talk, no: !talk };
 }
 
@@ -133,7 +135,8 @@ export default {
     const { success } = await env.FORSOK.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'ukjent' });
     if (!success) return refuse(NO.many);
     if (url.pathname === '/rom/apen') return enterOpen(request, env, url.searchParams);
-    const voice = await voiceOf(request, env, url.searchParams);
+    const shut = SHUT.includes(env.PROVE ? url.searchParams.get('land') : request.cf?.country); // her er talen av
+    const voice = shut ? { shut } : await voiceOf(env, Object.fromEntries(url.searchParams));
     const knock = (code, how) => roomOf(env, code).fetch(`https://rom/${code}/${how}`, { headers: { Upgrade: 'websocket', ...(voice && { 'x-tale': JSON.stringify(voice) }) } });
     const [, code] = url.pathname.match(/^\/rom\/(\d{6})$/) ?? [];
     // Mistet du nettet, kommer du tilbake til det samme rommet, også om du var alene i det.
@@ -148,6 +151,8 @@ export default {
 };
 
 export class Rom extends DurableObject {
+  enough = FRIENDS; // hvilke ja fra en forelder som gjelder her
+
   constructor(ctx, env) {
     super(ctx, env);
     this.pace = new WeakMap();
@@ -174,7 +179,7 @@ export class Rom extends DurableObject {
     const seat = [...Array(SEATS).keys()].find((i) => !here.some((p) => p.seat === i));
     const { text, no, ...voice } = JSON.parse(request.headers.get('x-tale') ?? '{}');
     ours.serializeAttachment({ seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, locked: false, room: code, ...voice });
-    ours.send(JSON.stringify({ t: 'hei', code, seat, boss: here[0]?.seat ?? seat, ...(text && { nr: text, name: voice.name, tale: voice.talk }), ...(no && { nei: true }), who: here.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk })) }));
+    ours.send(JSON.stringify({ t: 'hei', code, seat, boss: here[0]?.seat ?? seat, ...(text && { nr: text, name: voice.name, tale: voice.talk }), ...(no && { nei: true }), ...(this.env.EIER && { sikker: true }), who: here.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, eier: p.owner })) }));
     this.tell({ t: 'inn', seat, name: voice.name, talk: voice.talk }, ours);
     return new Response(null, { status: 101, webSocket: theirs });
   }
@@ -220,11 +225,26 @@ export class Rom extends DurableObject {
   async still(ws) {
     this.asked.set(ws, Date.now());
     const { mark, who } = ws.deserializeAttachment();
-    if (await parentSaid(this.env, mark ?? who)) return;
+    if (await parentSaid(this.env, mark ?? who, this.enough)) return;
     const mine = { ...ws.deserializeAttachment(), talk: false };
     ws.serializeAttachment(mine);
     this.hush(ws, mine);
     this.send(ws, JSON.stringify({ t: 'taus' }));
+  }
+
+  // Slår talen på eller av mens man er i rommet. Den som har vist en konto, beholder navnet derfra.
+  async speak(ws, m) {
+    const voice = ws.deserializeAttachment().shut ? null : await voiceOf(this.env, m);
+    const mine = ws.deserializeAttachment();
+    if (mine.gone) return;
+    const { text, no, ...more } = voice ?? { talk: false };
+    if (mine.who && mine.who !== mine.mark) { delete more.who; delete more.name; }
+    const now = { ...mine, ...more };
+    ws.serializeAttachment(now);
+    this.send(ws, JSON.stringify({ t: 'tale', on: now.talk, name: now.name, ...(text && { nr: text }), ...(no && { nei: true }) }));
+    if (mine.talk && !now.talk) this.hush(ws, now);
+    this.tell({ t: 'navn', f: mine.seat, name: now.name, talk: now.talk }, ws);
+    this.clash(ws);
   }
 
   hush(ws, mine) { this.tell({ t: 'snakk', f: mine.seat, on: false }, ws); }
@@ -277,6 +297,17 @@ export class Rom extends DurableObject {
     try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nSe tjeneste/rom/LESMEG.md for hvordan spilleren stenges ute.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
   }
 
+  // Skiltet «OWNER». Bare kontoene i EIER får det, også på åpne steder, og de andre får bare vite at skiltet er på.
+  async owns(ws, text) {
+    const pass = typeof text === 'string' ? await readPass(this.env.BEVIS, text) : null;
+    const mine = ws.deserializeAttachment();
+    const owner = Boolean(pass && this.listed(this.env.EIER, pass.who));
+    if (mine.gone || owner === Boolean(mine.owner)) return;
+    ws.serializeAttachment({ ...mine, owner });
+    const out = JSON.stringify({ t: 'eier', f: mine.seat, on: owner });
+    for (const p of this.people(ws)) if (!apart(p, mine)) this.send(p.ws, out);
+  }
+
   // Kontoen til spilleren, signert av tjenesten til topplista. Da vises navnet på kontoen, og talen kan åpnes.
   async prove(ws, text) {
     const pass = typeof text === 'string' && text.length < 1000 ? await readPass(this.env.BEVIS, text) : null;
@@ -317,6 +348,8 @@ export class Rom extends DurableObject {
         this.tell({ t: 'jeg', me: m.me ?? null, f: mine.seat }, ws);
         break;
       case 'bevis': await this.prove(ws, m.b); break;
+      case 'eier': await this.owns(ws, m.b); break;
+      case 'tale': await this.speak(ws, m); break;
       // Slår talen av for seg selv, uten å gå ut.
       case 'stille':
         if (!mine.talk) break;
@@ -379,6 +412,7 @@ export class Rom extends DurableObject {
 // Et rom i den åpne lobbyen, der ingen kjenner hverandre. Ingen er vert, ingen kan ta ut andre, og praten når bare dem som er i nærheten.
 // To der den ene har blokkert den andre, er her begge to, men ser og hører ikke noe til hverandre.
 export class Aapen extends Rom {
+  enough = EVERYONE;
   // Der hver av dem står, og det siste minuttet av praten deres. Bare i minnet.
   spots = new WeakMap();
   minutes = new WeakMap();
@@ -413,7 +447,7 @@ export class Aapen extends Rom {
     ours.serializeAttachment(mine);
     const mate = (p) => Boolean(mine.team && p.team === mine.team);
     const seen = this.seenBy(ours, mine);
-    ours.send(JSON.stringify({ t: 'hei', apen: true, nr: text, code: '', sted: mine.place, tall: seedOf(code), seat, boss: this.bossOf(ours, mine), name: mine.name, tale: mine.talk, ...(no && { nei: true }), who: seen.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, lag: mate(p) })) }));
+    ours.send(JSON.stringify({ t: 'hei', apen: true, nr: text, code: '', sted: mine.place, tall: seedOf(code), seat, boss: this.bossOf(ours, mine), name: mine.name, tale: mine.talk, ...(no && { nei: true }), ...(this.env.EIER && { sikker: true }), who: seen.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, eier: p.owner, lag: mate(p) })) }));
     for (const p of seen) this.send(p.ws, JSON.stringify({ t: 'inn', seat, name: mine.name, talk: mine.talk, lag: mate(p) }));
     await this.count();
     return new Response(null, { status: 101, webSocket: theirs });
@@ -452,6 +486,7 @@ export class Aapen extends Rom {
       case 'sperr': this.block(ws, mine, m.seat); break;
       case 'meld': await this.report(ws, mine, m); break;
       case 'flytt': await this.vote(ws, mine, m.seat); break;
+      case 'eier': await this.owns(ws, m.b); break;
       default:
     }
   }

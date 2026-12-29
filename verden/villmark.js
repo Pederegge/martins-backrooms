@@ -28,7 +28,7 @@ export const NOOKS = [
   ['stokk', 127, 130, 0], ['leir', 139, 129, 4.2], ['dam', 137, 109, 3], ['eng', 134, 118, 2], ['steiner', 130, 99, 1.5], ['rot', 141, 99.5, 1.8], ['stokk', 142.5, 88, 1], ['leir', 130, 88, 4.4],
   ['eng', 121, 105, 0.6], ['eng', 39, 90, 1.2], ['rot', 18, 94, 0.9], ['eng', 63, 140.5, 0.3],
 ];
-export const crafts = (x, z) => (Math.abs(x - 36) < 2.7 && z > 98 && z < 107) || Object.values(SITES).some(([a, b, r]) => Math.hypot(a - x, b - z) < r) || NOOKS.some(([, a, b], i) => {
+export const crafts = (x, z) => Math.hypot(x - STORE.x, z - STORE.z) < STORE.r + 0.4 || (Math.abs(x - 36) < 2.7 && z > 98 && z < 107) || Object.values(SITES).some(([a, b, r]) => Math.hypot(a - x, b - z) < r) || NOOKS.some(([, a, b], i) => {
   if (Math.hypot(a - x, b - z) > 7) return false;
   const [c, s] = opening(i);
   const along = Math.min(6, Math.max(0, (x - a) * c + (z - b) * s)); // og en åpen gang inn dit, der det vender
@@ -37,6 +37,7 @@ export const crafts = (x, z) => (Math.abs(x - 36) < 2.7 && z > 98 && z < 107) ||
 // Stedene vender mot den nærmeste stien, så du ser inn i dem når du kommer.
 const openings = [];
 export const opening = (i) => openings[i] ??= (() => { const [, x, z] = NOOKS[i]; const [a, b] = [toPath(x - 1, z) - toPath(x + 1, z), toPath(x, z - 1) - toPath(x, z + 1)]; const l = Math.hypot(a, b) || 1; return [a / l, b / l]; })();
+export const STORE = { x: 86, z: 91.5, r: 2.5, turn: Math.atan2(76 - 86, 84 - 91.5) }; // plassen til inngangen til den store butikken, vendt mot leiren. Butikktråden bygger den
 export const RUIN = { x: 36, z: 122, base: 1.2 };
 export const FORT = { x: 55.4, z: 74.9, turn: 0.95, room: 4.6 };         // skiltet til Build to survive ved stien til byggeplassen, og hvor mye plass det har for planter
 export const GROVE = { x: 118, z: 122 };                            // soppskogen

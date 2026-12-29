@@ -5,6 +5,7 @@ import { BUILDING } from './bygging.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { chosenApe } from '../monstre/valgt.js';
+import { ShopRoom, roomy } from './butikkrom.js';
 import { Chimp, loadApes } from './ape.js';
 import { paint } from './formfarge.js';
 import { HandTrail } from './haandspor.js';
@@ -13,9 +14,9 @@ import { Buttons } from './knapper.js';
 import { LEVELS } from './nivaaer.js';
 import { buy, owns, points, priceOf, putOn, stamp, worn } from './oppgaver.js';
 import { live, wear } from './pynt-paa.js';
-import { SIX } from '../monstre/figur.js';
-import { ICE, METAL, SUN, bar, glass, halo, framed, lights, tinted } from './lysramme.js';
+import { ICE, METAL, SUN, bar, beams, glass, halo, framed, lights, limelight, tinted } from './lysramme.js';
 import { icons, tileOf } from './regnskap.js';
+import { chest, medal, sheetOf } from './rombilder.js';
 import { DIM, ON, write } from './teknikk.js';
 import { WORLDS } from './skjult.js';
 import { GOODS, PACKS, goodOf, partsIn } from './varer.js';
@@ -25,6 +26,8 @@ const DOTS = 640;                       // punkter per meter
 export const WIDTH = 3.9;               // så mye av veggen butikken tar
 export const STAGE = { x: -0.55, wide: 2.75, deep: 1.05, high: 0.22 };
 const DESK = { x: STAGE.x, y: 0.32, z: 1.22, wide: 1.5, high: 0.3, tilt: -0.72 }; // pulten. y og z er midten av plata
+// Den store knappen inn til butikkrom.js, på en egen pult til venstre for den andre, vendt litt mot midten.
+const DOOR = { x: -1.74, y: 0.4, z: 1.24, wide: 0.6, high: 0.36, tilt: -0.72, turn: 0.42 };
 const BOARD = { x: 1.42, low: 0.23, wide: 1.0, high: 1.32, out: 0.13 };
 // Plassene på scenen: hvor langt til siden, hvor langt ut fra veggen, og hvor stor apen er. Den første er den i midten.
 const SPOTS = [{ side: 0, out: 0.62, size: 1.05 }, { side: 0.92, out: 0.42, size: 0.8 }, { side: 1.16, out: 0.24, size: 0.01 }];
@@ -40,32 +43,6 @@ const SEEN = 6;                         // og så nær for at noe tegnes på nyt
 const V = (...a) => new THREE.Vector3(...a);
 const list = (slot) => GOODS.filter((g) => g.slot === slot).sort((a, b) => (a.chest ? 1 : a.level ? 2 : 0) - (b.chest ? 1 : b.level ? 2 : 0)); // det som ikke kan kjøpes, står sist
 const placeOf = (good) => WORLDS[good.chest];
-// En liten skattekiste, i stedet for bildet av det som ligger i en av dem. Den er åpen når du har tatt skatten.
-function chest(pen, x, y, r, open) {
-  const part = (colour, ...box) => { pen.fillStyle = colour; pen.beginPath(); pen.roundRect(...box); pen.fill(); };
-  const lift = open ? r * 0.5 : 0;
-  part('#8a2f1c', x - r, y, 2 * r, r * 0.9, 5);
-  part('#a03a22', x - r, y - r * 0.75 - lift, 2 * r, r * 0.7, [r * 0.5, r * 0.5, 4, 4]);
-  if (open) part('#ffd65c', x - r * 0.85, y - r * 0.42, 1.7 * r, r * 0.42, 6);
-  for (const s of [-0.72, 0.52]) { part(GOLD, x + s * r, y, r * 0.2, r * 0.9, 2); part(GOLD, x + s * r, y - r * 0.75 - lift, r * 0.2, r * 0.7, 2); }
-  part(GOLD, x - r * 0.17, y - r * 0.2 - lift, r * 0.34, r * 0.42, 4);
-}
-// Medaljen på hylla. Den du ikke har, er grå.
-function medal(pen, tint, x, y, size, mine) {
-  const r = size * 0.24;
-  pen.save();
-  if (!mine) pen.globalAlpha = 0.45;
-  pen.strokeStyle = mine ? tint : '#6b7f8a';
-  pen.lineWidth = size * 0.12;
-  pen.beginPath(); pen.moveTo(x - size * 0.26, y - size * 0.42); pen.lineTo(x, y + size * 0.08); pen.lineTo(x + size * 0.26, y - size * 0.42); pen.stroke();
-  pen.fillStyle = mine ? GOLD : '#8fa1ab';
-  pen.beginPath(); pen.arc(x, y + size * 0.18, r, 0, 7); pen.fill();
-  pen.fillStyle = mine ? '#fff0b8' : '#c3cdd3';
-  pen.beginPath();
-  for (let i = 0; i < 10; i++) { const [a, k] = [(i * Math.PI) / 5, (i % 2 ? 0.34 : 0.72) * r]; pen.lineTo(x + k * Math.sin(a), y + size * 0.18 - k * Math.cos(a)); }
-  pen.fill();
-  pen.restore();
-}
 const canvasOf = (wide, high) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(wide * DOTS), height: Math.round(high * DOTS) });
   const map = new THREE.CanvasTexture(canvas);
@@ -223,22 +200,7 @@ class Scene {
       g.setAttribute('tint', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => tint).flat(), 3));
       return g;
     });
-    const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.ShaderMaterial({
-      uniforms: { uPower: { value: 1 }, uTime: { value: 0 } },
-      transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec3 tint; varying vec3 vTint; varying vec3 vN; varying vec3 vView; varying vec3 vAt; varying float vDown;
-        void main() { vTint = tint; vAt = position; vDown = 1.0 - uv.y; vec4 at = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vView = at.xyz; gl_Position = projectionMatrix * at; }`,
-      fragmentShader: `uniform float uPower; uniform float uTime; varying vec3 vTint; varying vec3 vN; varying vec3 vView; varying vec3 vAt; varying float vDown;
-        void main() {
-          float round_ = abs(dot(normalize(vN), normalize(vView)));
-          float dust = 0.88 + 0.12 * sin(vAt.x * 19.0 + uTime * 0.5) * sin(vAt.y * 11.0 - uTime * 0.7);
-          float down = mix(1.0, 0.16, smoothstep(0.0, 0.95, vDown)) * smoothstep(1.0, 0.8, vDown);
-          gl_FragColor = vec4(vTint * (round_ * round_ * down * dust * uPower), 1.0);
-        }`,
-    }));
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 3;
-    return mesh;
+    return beams(parts);
   }
 
   light(power, time) {
@@ -293,12 +255,14 @@ export class Shop {
     knob.position.copy(place);
     this.desk.add(knob);
     this.act = { kind: 'act', mesh: knob, material: knob.material, place, half: [0.13, 0.1], mid: [-0.07, 0], down: 0, wall: true };
+    if (roomy()) this.makeDoor(parent);
     // Alt er i én liste, så den nærmeste får trykket. Resten av knappene er usynlige og ligger foran det som er tegnet.
     this.buttons = new Buttons(game, [this.act,
       ...[-1, 1].map((step) => this.spot(this.desk, 'step', step, [step * 0.645, 0, 0.02], [0.085, 0.13])),
       ...ROWS.map((_, i) => this.spot(parent, 'row', i, [...this.rowAt(i), BOARD.out + 0.02], [0.232, 0.052])),
       ...[...SETS, 'pack'].map((_, i) => this.spot(parent, 'set', i, [...this.setAt(i), BOARD.out + 0.02], [0.15, 0.135])),
       ...Array.from({ length: 10 }, (_, i) => this.spot(parent, 'tile', i, [...this.tileAt(i), BOARD.out + 0.02], [0.092, 0.13])),
+      ...(this.door ? [this.spot(this.door, 'door', 0, [0, 0, 0.02], [DOOR.wide / 2, DOOR.high / 2])] : []),
     ], 0.1, false);
     // Byggedelene kan ikke tas på. De vises på et skilt der den midterste apen ellers står.
     this.card = this.face(parent, 0.92, 0.92, V(STAGE.x, STAGE.high + DISC.high + 0.49, 0.62));
@@ -310,6 +274,34 @@ export class Shop {
     game.world.group.add(this.people);
     this.trail = new HandTrail(this.people);
     this.dress().catch((error) => console.error(error));
+  }
+
+  makeDoor(parent) {
+    const door = this.door = new THREE.Group();
+    door.position.set(DOOR.x, DOOR.y, DOOR.z);
+    door.rotation.set(DOOR.tilt, DOOR.turn, 0, 'YXZ');
+    const [w, h] = [DOOR.wide, DOOR.high];
+    const post = new THREE.CylinderGeometry(0.035, 0.05, DOOR.y - 0.03, 18).translate(0, (DOOR.y - 0.03) / 2 - DOOR.y, -0.03).rotateX(-DOOR.tilt);
+    const foot = new THREE.CylinderGeometry(0.2, 0.22, 0.025, 32).translate(0, 0.013 - DOOR.y, -0.03).rotateX(-DOOR.tilt);
+    const metal = [new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.04).translate(0, 0, -0.024), post, foot].map((g) => paint(g, METAL, 0.05)).map((g) => (g.index ? g.toNonIndexed() : g));
+    door.add(new THREE.Mesh(mergeGeometries(metal), roomPaint()), lights([...[-1, 1].flatMap((s) => [bar(w + 0.05, 0.011, 0.012, 0, s * (h / 2 + 0.02), 0, '#fff3cf'), bar(0.011, h + 0.05, 0.012, s * (w / 2 + 0.02), 0, 0, '#fff3cf')])]), halo(w, h, SUN, 0.5, 0.22));
+    door.children[2].position.z = -0.05;
+    const { pen, map, mesh } = this.sign = this.face(door, w, h, V(0, 0, 0));
+    const { width, height } = map.image;
+    const glow = pen.createLinearGradient(0, 0, 0, height);
+    glow.addColorStop(0, '#ffe08a'); glow.addColorStop(0.5, GOLD); glow.addColorStop(1, '#f09a2a');
+    pen.fillStyle = glow;
+    pen.fillRect(0, 0, width, height);
+    write(pen, 'ENTER', width / 2, height * 0.3, 92, '#1c1206', { align: 'center', weight: 800 });
+    write(pen, 'SHOP', width / 2, height * 0.69, 128, '#1c1206', { align: 'center', weight: 800 });
+    mesh.position.z = 0.002;
+    parent.add(door);
+  }
+
+  enter() {
+    const { game } = this;
+    if (game.trip || game.quest.finale || game.travelling) return;
+    game.quest.finale = new ShopRoom(game, () => { this.drawn = ''; });
   }
 
   // Det du har på, eller det dyreste du har råd til. Ellers den første.
@@ -397,6 +389,7 @@ export class Shop {
     const to = this.root.localToWorld(V(STAGE.x, 0.8, 0.4)).sub(game.head);
     const away = to.length();
     this.people.visible = far < 9 && (away < 2.2 || to.dot(game.camera.getWorldDirection(this.ahead ??= V())) > 0.3 * away);
+    if (this.people.visible && this.door) sheetOf(() => {}); // så bildene er klare når du går inn
     const near = far < 2.6;
     if (near !== this.lined) for (const d of this.dolls) for (const m of d.ape.figure.meshes) if (m.name.endsWith(' strek')) m.visible = near && d.ape.figure.root.getObjectByName(m.name.slice(0, -6))?.visible !== false;
     this.lined = this.dolls.length ? near : null;
@@ -488,24 +481,13 @@ export class Shop {
 
   // Lyset på en ape på scenen: varmt ovenfra på den i midten, blått og svakt på de andre, og en lys kant bakfra på alle.
   stageLight(ape, place, lit) {
-    const { uSix, uKey, uKeyAt } = ape.figure.uniforms;
-    const out = this.out ??= V(0, 0, 1).transformDirection(this.root.matrixWorld);
-    const much = lit * this.power;
-    SIX.forEach((n, i) => {
-      const front = n[0] * out.x + n[2] * out.z;
-      const warm = much * (n[1] > 0 ? 1.15 : n[1] < 0 ? 0.3 : 0.52 + 0.34 * front);
-      const cold = (1 - 0.75 * lit) * (n[1] > 0 ? 0.6 : n[1] < 0 ? 0.18 : 0.36 + 0.14 * front);
-      uSix.value[i].set(warm + 0.78 * cold, 0.93 * warm + 0.92 * cold, 0.8 * warm + 1.2 * cold);
-    });
-    uKeyAt.value[0].copy(place).addScaledVector(out, 0.75).setY(LAMP + 0.2);
-    uKey.value[0].set(0.34, 0.29, 0.2).multiplyScalar(much);
-    uKeyAt.value[1].copy(place).addScaledVector(out, -0.6).setY(1.35);
-    uKey.value[1].set(0.75, 1.05, 1.5).multiplyScalar(0.5 + 0.7 * much);
+    limelight(ape.figure, place, this.out ??= V(0, 0, 1).transformDirection(this.root.matrixWorld), lit, this.power, LAMP + 0.2);
   }
 
   touch({ kind, i } = {}) {
     if (!kind) return;
     if (kind === 'act') { this.press(); return; }
+    if (kind === 'door') { this.game.sound.once('knapp'); this.enter(); return; }
     this.game.sound.once('knapp');
     if (kind === 'step') this.go(this.row, this.at[this.row] + i);
     else if (kind === 'row') this.go(ROWS[i][0]);
@@ -644,7 +626,7 @@ export class Shop {
   dispose() {
     this.gone = true;
     this.buttons.dispose();
-    for (const d of [this.plate, this.board, this.card]) d.map.dispose();
+    for (const d of [this.plate, this.board, this.card, this.sign].filter(Boolean)) d.map.dispose();
     for (const d of this.dolls) d.ape.dispose();
     this.scene.dispose();
     this.trail.dispose();
