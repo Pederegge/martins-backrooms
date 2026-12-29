@@ -20,7 +20,7 @@ const [CREAM, RED, GOLD, TEAL, BLUE, PINK, LIME] = [[3.1, 2.6, 1.9], [3, 0.75, 0
 const VINE = [0.8, 1, 0.5];
 
 export const MIDDLE = { x: 32, z: 72 };  // det store treet midt på plassen
-const [NEAR, SEEN] = [17.5, 43];         // så nær må du være for å bruke noe, og så langt unna synes landsbyen
+const [NEAR, SEEN] = [17.5, 31];         // så nær må du være for å bruke noe, og så langt unna synes landsbyen
 const y0 = (x, z) => ground.at(x, z);
 const at = (x, z, up = 0) => ({ x, z, y: y0(x, z) + up });
 
@@ -159,12 +159,15 @@ export function basket({ wood, bark }, x, y, z, tint, seed, r = 0.24) {
 }
 
 // Et skilt med planker bak, så det ikke er speilvendt fra den andre siden. both er samme skilt på begge sider.
+const signs = [];
+const READ = 17; // skiltene leses ikke lenger unna enn dette
 function put(group, wood, words, { x, y, z, turn, wide, high, ink, twice = false }) {
   for (const k of twice ? [0, PI] : [0]) {
     const s = sign([words], { wide, high, ink });
     s.position.set(x + (twice ? sin(turn + k) * 0.06 : 0), y, z + (twice ? cos(turn + k) * 0.06 : 0));
     s.rotation.y = turn + k;
     group.add(s);
+    signs.push(s);
   }
   if (!twice) wood.box([x - sin(turn) * 0.035, y, z - cos(turn) * 0.035], [wide * 0.97, high * 0.92, 0.05], { turn: new THREE.Matrix4().makeRotationY(turn), tint: DARK });
 }
@@ -568,6 +571,7 @@ export class Village {
     this.group = new THREE.Group();
     this.group.name = 'landsby';
     const [walls, trunks, floors] = [[], [], []];
+    signs.length = 0;
     build(bane.scenery.mats, this.group, walls, trunks, floors);
     this.uTime = { value: 0 };
     this.group.add(water(this.uTime));
@@ -596,6 +600,7 @@ export class Village {
     const far = gap(game.head, MIDDLE);
     if (far > SEEN) return;
     this.uTime.value += delta;
+    for (const s of signs) s.visible = gap(s.position, game.head) < READ;
     if (!throng) return;
     const party = play.party > play.time;
     for (const [i, p] of throng.people.entries()) p.clip = party && i !== 3 ? ['dans', 'klapp', 'hopp'][i % 3] : FOLK[i].clip;

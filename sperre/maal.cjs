@@ -65,6 +65,11 @@ const leave = async (s) => {
       for (let k = 0; k < 4; k++) { await s.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {}); await s.run(k ? 1.5 : 0.5); await rest(120); }
       await s.run(40, { until: '!game.trip' }); // filmene på vei inn
       const seen = await measure(s, name);
+      // Den store jungelen er tyngre inne i landsbyen og ved tempelet enn der du starter.
+      if (plain(title).endsWith('the-big-jungle')) for (const [spot, x, z] of [['village', 33, 72], ['temple', 36, 103]]) {
+        await s.ev(([x, z]) => T.game.place({ x: x / 2 - 0.5, y: z / 2 - 0.5, turn: 0 }), [x, z]); await s.run(1.5);
+        fs.writeFileSync(path.join(out, `${name}-${spot}.json`), JSON.stringify({ name: `${name}-${spot}`, ...await measure(s, `${name}-${spot}`), errors: [] }));
+      }
       const left = await leave(s);
       done({ ...seen, left, errors: [...new Set(s.errors)].slice(0, 5) });
     } catch (e) { done({ errors: [`stoppet: ${e.message.slice(0, 300)}`] }); }

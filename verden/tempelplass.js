@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { idol, loadBeasts } from './dyr.js';
 import { water } from './landsby.js';
+import { coarse } from './grovt.js';
 import { Lamps } from './lyktebyen.js';
 import { Pile, air } from './ruinlys.js';
 import { broad, ferns, flowers } from './skogrom.js';
@@ -11,7 +12,6 @@ import { bush, stone } from './villbygg.js';
 import { RUIN, STORY, TREES, ground, roll, toPath } from './villmark.js';
 
 const { cos, sin, hypot, abs, PI } = Math;
-const SEEN = 36;
 const [X, Z, Y] = [RUIN.x, RUIN.z, RUIN.base];
 const [SIDE, STAIR] = [13, Z - 15.6];
 const [PALE, MOSS, DARK] = [[0.86, 0.84, 0.72], [0.7, 0.74, 0.55], [0.6, 0.58, 0.5]];
@@ -49,7 +49,7 @@ function bowl(rock, lamps, x, y, z, tall, bane) {
 export function buildTemple({ bane, group }) {
   const { mats } = bane.scenery;
   const lamps = new Lamps();
-  const [rock, bark, green] = [new Pile(), new Pile(), new Pile()];
+  const [rock, green] = [new Pile(), new Pile()];
   const extra = [];
 
   // Hellene fram til trappen, og en rad store steiner langs kanten.
@@ -82,7 +82,6 @@ export function buildTemple({ bane, group }) {
     rock.box([cx, Y + 1.95, cz + 0.72], [0.9, 0.3, 0.5], { tint: PALE, skew: 0.06, seed: 21 + s });
     for (const k of [-1, 1]) rock.box([cx + k * 0.36, Y + 1.68, cz + 0.74], [0.22, 0.3, 0.42], { tint: DARK, skew: 0.06, seed: 23 + k });
     for (let k = 0; k < 4; k++) bane.plant({ x: cx - 1.2 + k * 0.8, z: cz - 0.15, r: 0.5, top: Y + 0.4, low: Y - 0.2, post: true });
-    for (let k = 0; k < 3; k++) { const c = [cx - 0.8 + k * 0.75, Y + 0.315, cz - 0.15 + 0.3 * (k % 2)]; bark.tube([c[0], c[1] - 0.01, c[2]], c, 0.17, [0.35, 1, 0.3], 10); }
   }
 
   // Søyler som har veltet, og to som fortsatt står.
@@ -114,10 +113,20 @@ export function buildTemple({ bane, group }) {
   // Blomster og bregner langs hellene.
   for (let i = 0; i < 14; i++) { const [x, z] = [X + (i % 2 ? 1 : -1) * (3.3 + 0.7 * roll(i)), STAIR - 1.5 - i * 0.42]; if (free(x, z)) (i % 3 ? flowers : broad)(green, x, z, i + 7, i % 3 ? 0.85 : 1.1); }
 
-  const place = new THREE.Group();
-  place.name = 'tempelplassen';
-  place.add(rock.mesh(mats.stone), bark.mesh(mats.bark), green.mesh(mats.leaf), ...extra, ...lamps.meshes());
-  group.add(place);
-  bane.rests.add(place, X, Z - 14, SEEN);
-  loadBeasts().then((beasts) => { for (const s of [-1, 1]) { const head = idol(beasts, { at: [X + s * 4.2, Y + 2.1, STAIR + 1.05], size: 0.8, turn: PI, bright: 1.7 }); head.material.uniforms.uAwake.value = 0.5; place.add(head); } });
+  // Bak tempelet ser du bare plantene langs muren. Resten hviler der.
+  const [front, belt] = [new THREE.Group(), new THREE.Group()];
+  front.name = 'tempelplassen';
+  belt.name = 'plantene rundt tempelet';
+  front.add(rock.mesh(mats.stone), ...extra, ...lamps.meshes());
+  belt.add(green.mesh(mats.leaf));
+  group.add(front, belt);
+  bane.rests.add(front, X, STAIR - 4, 26);
+  bane.rests.add(belt, X, Z, 34);
+  loadBeasts().then((beasts) => {
+    const made = [-1, 1].map((s) => idol(beasts, { at: [X + s * 4.2, Y + 2.1, STAIR + 1.05], size: 0.8, turn: PI, bright: 1.7 }));
+    for (const head of made) { head.material = made[0].material; head.geometry = coarse(head.geometry); front.add(head); }
+    made[0].material.uniforms.uAwake.value = 0.5;
+    bane.rests.at = null; // hodene skal hvile når resten gjør det
+    for (const r of bane.rests.list) if (r.object === front) r.near = !r.near;
+  }).catch((error) => console.warn('apehodene', error)); // da står sokkelen tom
 }

@@ -14,7 +14,7 @@ import { Bounce } from './sprett.js';
 import { Tag } from './sisten.js';
 import { Slings } from './slenge.js';
 import { Bananas } from './villfunn.js';
-import { BANANAS, GLADE, LAGOON, MUSHROOMS, ROPES, lagoonAt } from './villmark.js';
+import { BANANAS, CAMP, FORT, GLADE, LAGOON, MUSHROOMS, ROPES, lagoonAt } from './villmark.js';
 import { Nightfall } from './villnatt.js';
 import { BigGong } from './storgong.js';
 import { Critters } from './villdyr.js';
@@ -96,6 +96,9 @@ export class Wilderness extends Secret {
     if (bane.race && !first) { this.rides = new Rides(this); this.swingway = new Swingway(this); }
     if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this), village: new Village(this) });
     if (bane.race) { buildNooks(this); buildTemple(this); }
+    if (first) for (const r of bane.rests.list) if (r.low < Infinity) r.low = -Infinity; // på turen er kameraet andre steder enn hodet ditt, så da hviler ikke skogen
+    // Det lille i leiren synes ikke fra landsbyen og tempelet.
+    for (const [m, at = m?.position] of [[this.night.gong, CAMP], [this.night.disc, CAMP], [this.tag.drum, CAMP], [this.style?.root, CAMP], ...(this.fort?.boards ?? []).map((b) => [b, FORT])]) if (m) bane.rests.add(m, at.x, at.z, 32);
     this.plank = new Plank(this.game, this.top.both);
     if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
   }
