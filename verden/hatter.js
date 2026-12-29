@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { figureUniforms, litMaterial } from '../monstre/figur.js';
 import { paint } from './formfarge.js';
+import { stuffed } from './stoffer.js';
 import { seat, skullOf, tuck, untuck } from './hattemaal.js';
 import { Buttons } from './knapper.js';
 import { foundAll } from './nuggets.js';
@@ -174,7 +175,7 @@ export function roomPaint() {
   if (still) return still;
   const uniforms = figureUniforms();
   uniforms.uSix.value.forEach((v, i) => v.set(1, 0.97, 0.9).multiplyScalar([0.62, 0.62, 0.95, 0.3, 0.72, 0.72][i]));
-  still = litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms);
+  still = litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, stuffed);
   return still;
 }
 

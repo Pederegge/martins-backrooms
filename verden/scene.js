@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { BANANAS, KEYS } from './bandlyd.js';
 import { paint } from './formfarge.js';
 import { HALL } from './plantegning.js';
+import { CHROME, CLOTH, EMBER, LACQUER, PLASTIC, VELVET, VINYL, WOOD, WOOD_X, block } from './stoffer.js';
 
 const WALL = HALL.x[0] + 0.04;
 export const STAGE = { x: WALL + 1.3, z: 13.7, wide: 2.6, long: 3.9, high: 0.14 };
@@ -44,9 +45,9 @@ export const BAND = [
 // --- Det man kan holde. Der du holder, er i midten av formen ---
 
 const mic = () => [
-  paint(cyl(0.022, 0.016, 0.16, 14).rotateX(Math.PI / 2), '#26282c', 0.05),
-  paint(cyl(0.026, 0.026, 0.014, 14).rotateX(Math.PI / 2).translate(0, 0, 0.083), '#ffcf3a', 0),
-  paint(new THREE.SphereGeometry(0.036, 18, 12).translate(0, 0, 0.115), (x, y, z) => (Math.sin(x * 420) * Math.sin(y * 420) * Math.sin(z * 420) > 0 ? '#c3c9ce' : '#878e95'), 0),
+  paint(cyl(0.022, 0.016, 0.16, 14).rotateX(Math.PI / 2), '#26282c', 0.05, LACQUER),
+  paint(cyl(0.026, 0.026, 0.014, 14).rotateX(Math.PI / 2).translate(0, 0, 0.083), '#ffcf3a', 0, CHROME),
+  paint(new THREE.SphereGeometry(0.036, 18, 12).translate(0, 0, 0.115), (x, y, z) => (Math.sin(x * 420) * Math.sin(y * 420) * Math.sin(z * 420) > 0 ? '#c3c9ce' : '#878e95'), 0, CHROME),
 ];
 
 // Banangitaren. Du holder i halsen, og kroppen er til venstre for høyre hånd. I venstre hånd er den speilvendt, se poseOf().
@@ -54,24 +55,24 @@ export const STRINGS = 0.43;                      // så langt fra hånda klimpr
 const guitar = () => {
   const side = (z) => [
     paint(cyl(0.036, 0.036, 0.004, 22).rotateX(Math.PI / 2).translate(0.39, 0, z), '#2a1608', 0),
-    paint(box(0.4, 0.034, 0.006).translate(0.13, 0, z * 0.62), '#4a2a16', 0.1),
+    paint(box(0.4, 0.034, 0.006).translate(0.13, 0, z * 0.62), '#4a2a16', 0.1, WOOD),
     paint(box(0.02, 0.09, 0.01).translate(0.53, 0, z), '#2a1608', 0),
     ...[-0.0105, -0.0035, 0.0035, 0.0105].map((y) => paint(box(0.68, 0.0022, 0.0022).translate(0.2, y, z * 1.15), '#fff6d8', 0)),
   ];
-  const lobe = (r, x) => paint(cyl(r, r, 0.056, 30).rotateX(Math.PI / 2).translate(x, 0, 0), (px, py) => (Math.sin(px * 71 + 2) * Math.sin(py * 63 + 1) > 0.86 ? '#a86a1a' : '#ffd02e'), 0.05);
+  const lobe = (r, x) => paint(cyl(r, r, 0.056, 30).rotateX(Math.PI / 2).translate(x, 0, 0), (px, py) => (Math.sin(px * 71 + 2) * Math.sin(py * 63 + 1) > 0.86 ? '#a86a1a' : '#ffd02e'), 0.05, PLASTIC);
   return [
-    lobe(0.1, 0.36), lobe(0.135, 0.5), paint(box(0.12, 0.17, 0.054).translate(0.42, 0, 0), '#ffd02e', 0.05),
-    paint(cyl(0.02, 0.03, 0.06, 10).rotateZ(Math.PI / 2).translate(0.65, 0, 0), '#6b4a1c', 0.1),
-    paint(box(0.42, 0.034, 0.028).translate(0.1, 0, 0), '#7a4a26', 0.1),
-    paint(box(0.12, 0.06, 0.024).translate(-0.16, 0, 0), '#3f7a2c', 0.1),
-    ...[-1, 1].flatMap((s) => [-0.19, -0.13].map((x) => paint(new THREE.SphereGeometry(0.011, 8, 6).translate(x, s * 0.038, 0), '#e4e8ea', 0))),
+    lobe(0.1, 0.36), lobe(0.135, 0.5), paint(box(0.12, 0.17, 0.054).translate(0.42, 0, 0), '#ffd02e', 0.05, PLASTIC),
+    paint(cyl(0.02, 0.03, 0.06, 10).rotateZ(Math.PI / 2).translate(0.65, 0, 0), '#6b4a1c', 0.1, WOOD),
+    paint(box(0.42, 0.034, 0.028).translate(0.1, 0, 0), '#7a4a26', 0.1, WOOD),
+    paint(box(0.12, 0.06, 0.024).translate(-0.16, 0, 0), '#3f7a2c', 0.1, PLASTIC),
+    ...[-1, 1].flatMap((s) => [-0.19, -0.13].map((x) => paint(new THREE.SphereGeometry(0.011, 8, 6).translate(x, s * 0.038, 0), '#e4e8ea', 0, CHROME))),
     ...side(0.03), ...side(-0.03),
   ];
 };
 
 const shaker = (stripe) => () => [
-  paint(cyl(0.012, 0.014, 0.16, 10).rotateX(Math.PI / 2), '#c98f4e', 0.1),
-  paint(new THREE.SphereGeometry(0.058, 20, 14).scale(1, 1, 1.15).translate(0, 0, 0.125), (x, y, z) => (Math.abs(z - 0.125) < 0.014 ? '#fff1d8' : Math.abs(z - 0.125) < 0.032 ? stripe : '#6b4022'), 0.12),
+  paint(cyl(0.012, 0.014, 0.16, 10).rotateX(Math.PI / 2), '#c98f4e', 0.1, WOOD),
+  paint(new THREE.SphereGeometry(0.058, 20, 14).scale(1, 1, 1.15).translate(0, 0, 0.125), (x, y, z) => (Math.abs(z - 0.125) < 0.014 ? '#fff1d8' : Math.abs(z - 0.125) < 0.032 ? stripe : '#6b4022'), 0.12, CLOTH),
 ];
 
 const wood = { r: 0.03, spring: 0.35, voice: 'pinne', flat: true };
@@ -114,19 +115,28 @@ function spell(put, text, x, y, z, size, colour, out) {
 export function buildStage(put) {
   const { x, z, wide, long, high } = STAGE;
   const chrome = '#c9ced2', black = '#22292c';
-  put(box(wide, high, long).translate(x, high / 2, z), '#5d3a22', 0.18);
-  for (let i = 1; i < 16; i++) put(box(wide, 0.004, 0.008).translate(x, high + 0.001, LEFT + i * long / 16), '#2e1b0f', 0);
+  put(box(wide, high - 0.01, long).translate(x, (high - 0.01) / 2, z), '#1c120b', 0);
+  for (let i = 0; i < 16; i++) put(block(wide, 0.02, long / 16 - 0.006, 0.004).translate(x, high - 0.01, LEFT + (i + 0.5) * long / 16), ['#6b4428', '#5d3a22', '#744b2c', '#553420', '#66402a'][(i * 3) % 5], 0.1, WOOD_X);
   put(box(0.03, high + 0.012, long + 0.03).translate(FRONT, high / 2, z), '#ffcf3a', 0.05);
   for (const s of [LEFT, RIGHT]) put(box(wide, high + 0.012, 0.03).translate(x, high / 2, s), '#ffcf3a', 0.05);
-  for (let i = 0; i < 14; i++) put(new THREE.SphereGeometry(0.022, 8, 6).translate(FRONT + 0.018, high * 0.55, LEFT + (i + 0.5) * long / 14), '#fff3c4', 0);
-  // Forhenget bak: bølger av rødt.
-  const folds = Math.round(long / 0.1);
-  for (let i = 0; i <= folds; i++) put(cyl(0.06, 0.066, 2.35, 8).scale(0.7, 1, 1).translate(WALL + 0.05, high + 1.175, LEFT + i * long / folds), i % 2 ? '#a01f2c' : '#c22a38', 0.12);
-  put(box(0.14, 0.13, long + 0.1).translate(WALL + 0.07, high + 2.35, z), '#ffcf3a', 0.05);
+  for (let i = 0; i < 14; i++) { put(new THREE.SphereGeometry(0.022, 10, 7).translate(FRONT + 0.02, high * 0.55, LEFT + (i + 0.5) * long / 14), '#ffe2a0', 0, EMBER); put(cyl(0.031, 0.031, 0.008, 12).rotateZ(Math.PI / 2).translate(FRONT + 0.016, high * 0.55, LEFT + (i + 0.5) * long / 14), '#e2b43a', 0); }
+  // Forhenget bak: ett stykke fløyel i dype folder, med en gullkant nederst.
+  const cloth = new THREE.PlaneGeometry(long, 2.35, 220, 5).rotateY(Math.PI / 2);
+  const at = cloth.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const [along, y] = [at.getZ(i), at.getY(i)];
+    const a = along * 34 + 0.9 * Math.sin(along * 5.3) + 0.12 * Math.sin(y * 3 + along * 7);
+    at.setX(i, 0.05 + (0.042 + 0.012 * Math.sin(along * 9)) * (Math.sin(a) + 0.28 * Math.sin(2 * a + 0.6)) * (0.75 + 0.25 * (1.2 - y) / 2.4));
+    at.setZ(i, along + 0.012 * Math.cos(a));
+  }
+  cloth.computeVertexNormals();
+  put(cloth.translate(WALL + 0.075, high + 1.175, z), (px, y) => (y < high + 0.09 && y > high + 0.03 ? '#d9a02c' : '#b4202f'), 0.05, VELVET);
+  put(block(0.24, 0.13, long + 0.1, 0.02).translate(WALL + 0.12, high + 2.35, z), '#e2b43a', 0.05);
 
   const shell = (d, tall, colour, legs = true) => {
-    put(cyl(d.r, d.r, tall, 24).translate(d.x, d.y - tall / 2 - 0.004, d.z), colour, 0.04);
-    put(cyl(d.r - 0.008, d.r - 0.008, 0.006, 24).translate(d.x, d.y - 0.002, d.z), '#f6f0e0', 0.02);
+    put(cyl(d.r, d.r, tall, 24).translate(d.x, d.y - tall / 2 - 0.004, d.z), colour, 0.04, PLASTIC);
+    for (let i = 0; i < 6; i++) { const a = i * 1.047; put(box(0.012, tall * 0.55, 0.016).rotateY(a).translate(d.x + Math.sin(a) * (d.r + 0.007), d.y - tall / 2, d.z + Math.cos(a) * (d.r + 0.007)), chrome, 0); } // strammeskruene
+    put(cyl(d.r - 0.008, d.r - 0.008, 0.006, 24).translate(d.x, d.y - 0.002, d.z), '#f6f0e0', 0.02, VINYL);
     for (const y of [d.y - 0.006, d.y - tall]) put(new THREE.TorusGeometry(d.r, 0.01, 4, 24).rotateX(Math.PI / 2).translate(d.x, y, d.z), '#d5dade', 0.02);
     if (legs) for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; put(cyl(0.008, 0.008, d.y - high - 0.02, 6).translate(d.x + Math.sin(a) * d.r, high + (d.y - high) / 2 - 0.02, d.z + Math.cos(a) * d.r), chrome, 0); }
   };
@@ -142,18 +152,18 @@ export function buildStage(put) {
     put(cyl(0.03, d.r, 0.022, 30).rotateZ(d === plate ? -0.12 : 0).translate(d.x, d.y - 0.008, d.z), '#e2b43a', 0.05);
   }
   put(cyl(hat.r, 0.03, 0.02, 30).translate(hat.x, hat.y - 0.036, hat.z), '#c99a2e', 0.05);
-  put(cyl(0.15, 0.14, 0.06, 22).translate(WALL + 0.36, high + 0.2, MID), black, 0.05); // krakken bak trommene
+  put(cyl(0.15, 0.14, 0.06, 22).translate(WALL + 0.36, high + 0.2, MID), black, 0.05, VINYL); // krakken bak trommene
   put(cyl(0.025, 0.1, 0.18, 12).translate(WALL + 0.36, high + 0.09, MID), chrome, 0);
 
   // Pianoet: regnbuetangenter i en svart kasse.
   const across = KEYS.length * PIANO.key;
-  put(box(PIANO.wide + 0.02, 0.1, across + 0.1).translate(PIANO.x, PIANO.y - 0.075, PIANO.z), black, 0.04);
-  put(box(0.07, 0.17, across + 0.1).translate(PIANO.x + PIANO.wide / 2 + 0.03, PIANO.y - 0.03, PIANO.z), black, 0.04);
+  put(block(PIANO.wide + 0.02, 0.1, across + 0.1, 0.012).translate(PIANO.x, PIANO.y - 0.075, PIANO.z), black, 0.04);
+  put(block(0.07, 0.17, across + 0.1, 0.014).translate(PIANO.x + PIANO.wide / 2 + 0.03, PIANO.y - 0.03, PIANO.z), black, 0.04);
   for (const s of [-1, 1]) {
     put(box(PIANO.wide + 0.05, 0.14, 0.04).translate(PIANO.x, PIANO.y - 0.05, PIANO.z + s * (across / 2 + 0.03)), black, 0.04);
     for (const t of [-1, 1]) put(box(0.026, 0.66, 0.026).rotateX(t * 0.62).translate(PIANO.x, high + 0.2, PIANO.z + s * 0.27), chrome, 0);
   }
-  for (const d of BAND.filter((b) => b.kind === 'tangent')) put(box(PIANO.wide - 0.02, 0.03, PIANO.key - 0.01).translate(d.x - 0.005, d.y - 0.015, d.z), RAINBOW[d.note], 0.02);
+  for (const d of BAND.filter((b) => b.kind === 'tangent')) put(block(PIANO.wide - 0.02, 0.03, PIANO.key - 0.01, 0.007).translate(d.x - 0.005, d.y - 0.015, d.z), RAINBOW[d.note], 0.02, PLASTIC);
 
   // Marimbaen: en banan for hver tone, på en ramme av tre.
   for (const s of [-1, 1]) {
@@ -163,15 +173,15 @@ export function buildStage(put) {
   for (const d of BAND.filter((b) => b.kind === 'banan')) {
     const size = 1 - d.note * 0.07;
     const g = new THREE.TorusGeometry(0.17 * size, 0.03, 7, 10, 1.9).rotateZ(Math.PI / 2 - 0.95).rotateX(Math.PI / 2).translate(0, 0, -0.13 * size);
-    put(g.translate(d.x, d.y - 0.028, d.z), (px) => (Math.abs(px - d.x) > 0.13 * size ? '#5a4218' : '#ffcf2a'), 0.04);
+    put(g.translate(d.x, d.y - 0.028, d.z), (px) => (Math.abs(px - d.x) > 0.13 * size ? '#5a4218' : '#ffcf2a'), 0.04, PLASTIC);
   }
 
   // Pulten med de to knappene.
-  put(box(0.2, DESK.y - high - 0.035, 0.48).translate(DESK.x, high + (DESK.y - high - 0.035) / 2, DESK.z), black, 0.04);
+  put(block(0.2, DESK.y - high - 0.035, 0.48, 0.014).translate(DESK.x, high + (DESK.y - high - 0.035) / 2, DESK.z), black, 0.04);
   for (const [kind, colour, word] of [['takt', '#ff4d5e', 'BEAT'], ['jubel', '#ffd02e', 'CHEER']]) {
     const b = BAND.find((d) => d.kind === kind);
     put(cyl(0.092, 0.096, 0.016, 26).translate(b.x, b.y - 0.03, b.z), chrome, 0);
-    put(new THREE.SphereGeometry(0.076, 22, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 1).translate(b.x, b.y - 0.026, b.z), colour, 0.02);
+    put(new THREE.SphereGeometry(0.076, 22, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 1).translate(b.x, b.y - 0.026, b.z), colour, 0.02, PLASTIC);
     for (const s of [-1, 1]) spell(put, word, DESK.x + s * 0.101, DESK.y - 0.1, b.z, 0.0098, colour, s);
   }
 
@@ -191,10 +201,12 @@ export function buildStage(put) {
 
   // Høyttalerne foran på hver side.
   for (const s of [LEFT + 0.25, RIGHT - 0.25]) {
-    put(box(0.34, 0.86, 0.36).translate(FRONT - 0.26, high + 0.43, s), black, 0.05);
+    put(block(0.34, 0.86, 0.36, 0.022).translate(FRONT - 0.26, high + 0.43, s), black, 0.05, VINYL);
+    put(block(0.008, 0.78, 0.3, 0.003).translate(FRONT - 0.09, high + 0.43, s), '#121517', 0, CLOTH);
+    for (const y of [0.02, 0.84]) for (const t of [-1, 1]) put(block(0.05, 0.05, 0.05, 0.016).translate(FRONT - 0.112, high + y, s + t * 0.16), chrome, 0); // hjørnene
     for (const [y, r] of [[0.24, 0.14], [0.56, 0.11], [0.75, 0.05]]) {
-      put(new THREE.TorusGeometry(r, 0.012, 4, 20).rotateY(Math.PI / 2).translate(FRONT - 0.088, high + y, s), '#565d62', 0);
-      put(cyl(r * 0.4, r * 0.95, 0.02, 24).rotateZ(-Math.PI / 2).translate(FRONT - 0.09, high + y, s), '#15191b', 0);
+      put(new THREE.TorusGeometry(r, 0.013, 7, 28).rotateY(Math.PI / 2).translate(FRONT - 0.088, high + y, s), '#565d62', 0);
+      put(new THREE.LatheGeometry([[0, 0.03], [r * 0.3, 0.022], [r * 0.36, 0.002], [r * 0.8, 0.022], [r * 0.88, 0.032], [r * 0.97, 0.022]].map(([a, h]) => new THREE.Vector2(a, h)).reverse(), 26).rotateZ(-Math.PI / 2).translate(FRONT - 0.105, high + y, s), '#23282b', 0, VINYL);
     }
   }
   // Riggen: to stolper og en stige av rør på tvers, med lyskasterne.

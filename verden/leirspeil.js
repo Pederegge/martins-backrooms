@@ -6,6 +6,7 @@ import { chosenApe } from '../monstre/valgt.js';
 import { Chimp, loadApes } from './ape.js';
 import { FIGURES, choose, chosen } from './figurer.js';
 import { paint } from './formfarge.js';
+import { FOOD, WOOD as TIMBER, WOOD_Y, block, madeOf } from './stoffer.js';
 import { putWhole, whole } from './helstil.js';
 import { HATS, chooseHat, chosenHat, hatOff, open, putHat, roomPaint, wearHat } from './hatter.js';
 import { Buttons } from './knapper.js';
@@ -44,8 +45,8 @@ const ROWS = [
 const LOOKS = 3;
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-const pole = (x, h, r, z = 0) => paint(new THREE.CylinderGeometry(r * 0.9, r, h, 10).translate(x, h / 2 - 0.15, z), '#8a5a30', 0.08);
-const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, 0.06);
+const pole = (x, h, r, z = 0) => paint(new THREE.CylinderGeometry(r * 0.9, r, h, 10).translate(x, h / 2 - 0.15, z), '#8a5a30', 0.08, TIMBER);
+const box = (w, h, d, x, y, z, c) => paint(block(w, h, d, 0.01).translate(x, y, z), c, 0.06, madeOf(c));
 
 export class CampMirror {
   constructor(game, parent, bane) {
@@ -92,10 +93,10 @@ export class CampMirror {
     const parts = [pole(-w, top + 0.5, 0.06), pole(w, top + 0.5, 0.06), box(WIDE + 0.12, HIGH + 0.12, 0.05, 0, LOW + HIGH / 2, 0.015, '#7a4a24'), box(WIDE + 0.5, 0.06, 0.06, 0, top + 0.27, 0, '#a97842')];
     for (let i = 0; i < 13; i++) {
       const leaf = new THREE.ConeGeometry(0.12, 0.62, 5, 1).scale(1, 1, 0.12).rotateX(-0.95 + 0.12 * (i % 3)).rotateZ(0.16 * Math.sin(i * 2.4)).translate((i / 12 - 0.5) * (WIDE + 0.45), top + 0.25 - 0.02 * (i % 2), 0.2);
-      parts.push(paint(leaf, i % 2 ? '#5c9a3a' : '#79b548', 0.12));
+      parts.push(paint(leaf, i % 2 ? '#5c9a3a' : '#79b548', 0.12, FOOD));
     }
     const { x, z, high } = STUMP;
-    parts.push(paint(new THREE.CylinderGeometry(0.34, 0.4, high + 0.2, 18).translate(x, high / 2 - 0.1, z), '#7a5230', 0.1), paint(new THREE.CylinderGeometry(0.31, 0.31, 0.012, 24).translate(x, high + 0.006, z), (px, y, pz) => (Math.sin(Math.hypot(px - x, pz - z) * 90) > 0.2 ? '#e2bd84' : '#c99a5e'), 0));
+    parts.push(paint(new THREE.CylinderGeometry(0.34, 0.4, high + 0.2, 18).translate(x, high / 2 - 0.1, z), '#7a5230', 0.1, WOOD_Y), paint(new THREE.CylinderGeometry(0.31, 0.31, 0.012, 24).translate(x, high + 0.006, z), (px, y, pz) => (Math.sin(Math.hypot(px - x, pz - z) * 90) > 0.2 ? '#e2bd84' : '#c99a5e'), 0, WOOD_Y));
     this.made = new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)).map((g) => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; })), roomPaint());
     this.root.add(this.made);
   }

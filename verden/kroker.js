@@ -9,6 +9,7 @@ import { RACKETS, TABLE, buildTable } from './bordtennis.js';
 import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { HALL } from './plantegning.js';
+import { CHROME, EMBER, FOOD, LACQUER, PLASTIC, VINYL, WOOD, block, madeOf } from './stoffer.js';
 import { BAND, DRUMKIT, GEAR, MIC, SPEAKER, STAGE, STAGE_BLOCKS, STRINGS, StageLights, buildStage } from './scene.js';
 import { PALE as LAMP, SUN as WARN, backdrop, headline, write } from './tavlestil.js';
 
@@ -28,39 +29,48 @@ const box = (...size) => new THREE.BoxGeometry(...size);
 
 // --- Det man kan holde. Der du holder, er i midten av formen, og det peker mot z ---
 
+// Salatbladet stikker ut under brødet og bølger i kanten.
+function lettuce() {
+  const g = new THREE.RingGeometry(0.02, 0.09, 40, 3).rotateX(-Math.PI / 2);
+  const at = g.attributes.position;
+  for (let i = 0; i < at.count; i++) { const [x, z] = [at.getX(i), at.getZ(i)]; const [r, a] = [Math.hypot(x, z), Math.atan2(z, x)]; at.setY(i, 0.014 + 0.011 * Math.sin(a * 9) * Math.max(0, (r - 0.05) / 0.04)); }
+  g.computeVertexNormals();
+  return g;
+}
+
 const burger = () => [
-  paint(new THREE.SphereGeometry(0.075, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1).translate(0, 0.02, 0), '#d98e3c', 0.05),
+  paint(new THREE.SphereGeometry(0.075, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1).translate(0, 0.02, 0), '#d98e3c', 0.05, FOOD),
   ...Array.from({ length: 11 }, (_, i) => { const [a, r] = [i * 2.4, 0.012 + 0.015 * Math.sqrt(i)]; return paint(new THREE.SphereGeometry(0.0055, 6, 4).translate(Math.sin(a) * r, 0.02 + 0.056 * Math.sqrt(1 - (r / 0.078) ** 2), Math.cos(a) * r), '#fff0c8', 0); }),
-  paint(cyl(0.083, 0.08, 0.01, 14).translate(0, 0.014, 0), '#5fae3a', 0.1),
-  paint(box(0.125, 0.007, 0.125).rotateY(0.4).translate(0, 0.005, 0), '#ffc52e', 0),
-  paint(cyl(0.077, 0.077, 0.022, 20).translate(0, -0.01, 0), '#5a2d17', 0.12),
-  paint(cyl(0.073, 0.066, 0.026, 20).translate(0, -0.034, 0), '#cf8536', 0.05),
+  paint(lettuce(), '#5fae3a', 0.1, FOOD),
+  paint(box(0.125, 0.007, 0.125).rotateY(0.4).translate(0, 0.005, 0), '#ffc52e', 0, PLASTIC),
+  paint(cyl(0.077, 0.077, 0.022, 20).translate(0, -0.01, 0), '#5a2d17', 0.12, FOOD),
+  paint(cyl(0.073, 0.066, 0.026, 20).translate(0, -0.034, 0), '#cf8536', 0.05, FOOD),
 ];
 
 const shake = () => [
-  paint(cyl(0.048, 0.034, 0.12, 20).translate(0, 0, 0), (x, y) => (Math.abs(y) < 0.026 ? '#ff5a86' : '#fff3e4'), 0.03),
-  paint(new THREE.SphereGeometry(0.047, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.9, 1).translate(0, 0.06, 0), '#ffe9f0', 0.04),
-  paint(new THREE.SphereGeometry(0.014, 10, 8).translate(0.008, 0.108, 0), '#e0243a', 0),
-  paint(cyl(0.006, 0.006, 0.13, 8).rotateZ(-0.25).translate(-0.022, 0.11, 0.012), '#36b7ff', 0),
+  paint(cyl(0.048, 0.034, 0.12, 20).translate(0, 0, 0), (x, y) => (Math.abs(y) < 0.026 ? '#ff5a86' : '#fff3e4'), 0.03, PLASTIC),
+  paint(new THREE.SphereGeometry(0.047, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.9, 1).translate(0, 0.06, 0), '#ffe9f0', 0.04, FOOD),
+  paint(new THREE.SphereGeometry(0.014, 10, 8).translate(0.008, 0.108, 0), '#e0243a', 0, PLASTIC),
+  paint(cyl(0.006, 0.006, 0.13, 8).rotateZ(-0.25).translate(-0.022, 0.11, 0.012), '#36b7ff', 0, PLASTIC),
 ];
 
 const cake = () => {
   const slice = new THREE.CylinderGeometry(0.13, 0.13, 0.026, 8, 1, false, -0.35, 0.7);
-  const layer = (y, colour, tall = 1) => paint(slice.clone().scale(1, tall, 1).translate(0, y, -0.08), colour, 0.05);
-  return [layer(-0.04, '#f4c04a'), layer(-0.014, '#fff1d8'), layer(0.012, '#f4c04a'), layer(0.03, '#7a4323', 0.5), paint(new THREE.SphereGeometry(0.018, 12, 8).translate(0, 0.05, 0.01), '#e0243a', 0)];
+  const layer = (y, colour, tall = 1) => paint(slice.clone().scale(1, tall, 1).translate(0, y, -0.08), colour, 0.05, FOOD);
+  return [layer(-0.04, '#f4c04a'), layer(-0.014, '#fff1d8'), layer(0.012, '#f4c04a'), layer(0.03, '#7a4323', 0.5), paint(new THREE.SphereGeometry(0.018, 12, 8).translate(0, 0.05, 0.01), '#e0243a', 0, PLASTIC)];
 };
 
 const pan = () => [
-  paint(cyl(0.017, 0.014, 0.17, 10).rotateX(Math.PI / 2), '#23201e', 0.05),
-  paint(cyl(0.13, 0.112, 0.014, 28).translate(0, 0, 0.2), '#3a3f43', 0.05),
-  paint(new THREE.TorusGeometry(0.13, 0.008, 6, 32).rotateX(Math.PI / 2).translate(0, 0.016, 0.2), '#565d62', 0.05),
-  paint(new THREE.SphereGeometry(0.075, 20, 8).scale(1, 0.09, 0.85).translate(0.01, 0.01, 0.2), '#fdfaf0', 0.02),   // speilegget
-  paint(new THREE.SphereGeometry(0.028, 14, 8).scale(1, 0.55, 1).translate(0.018, 0.018, 0.195), '#ffb81c', 0),
+  paint(cyl(0.017, 0.014, 0.17, 10).rotateX(Math.PI / 2), '#23201e', 0.05, VINYL),
+  paint(cyl(0.13, 0.112, 0.014, 28).translate(0, 0, 0.2), '#3a3f43', 0.05, LACQUER),
+  paint(new THREE.TorusGeometry(0.13, 0.008, 6, 32).rotateX(Math.PI / 2).translate(0, 0.016, 0.2), '#565d62', 0.05, CHROME),
+  paint(new THREE.SphereGeometry(0.075, 20, 8).scale(1, 0.09, 0.85).translate(0.01, 0.01, 0.2), '#fdfaf0', 0.02, PLASTIC),   // speilegget
+  paint(new THREE.SphereGeometry(0.028, 14, 8).scale(1, 0.55, 1).translate(0.018, 0.018, 0.195), '#ffb81c', 0, PLASTIC),
 ];
 
 const REACH = 0.3; // fra hånda til tuppen av stikka
 const stick = () => [
-  paint(cyl(0.008, 0.011, 0.38, 8).rotateX(Math.PI / 2).translate(0, 0, 0.1), '#e2b06a', 0.05),
+  paint(cyl(0.008, 0.011, 0.38, 8).rotateX(Math.PI / 2).translate(0, 0, 0.1), '#e2b06a', 0.05, WOOD),
   paint(new THREE.SphereGeometry(0.014, 10, 8).scale(1, 1, 1.4).translate(0, 0, REACH - 0.006), '#fff1d8', 0),
 ];
 
@@ -103,35 +113,46 @@ export function raised(x, z) {
   return up;
 }
 
+// Setet på krakken: putet på toppen, med en søm rundt og en knapp i midten.
+const cushion = () => new THREE.LatheGeometry([[0, 0.052], [0.018, 0.054], [0.03, 0.066], [0.09, 0.076], [0.145, 0.07], [0.172, 0.055], [0.18, 0.035], [0.172, 0.012], [0.17, 0]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 30);
+
 function kitchen(put) {
   // Disken: benkeplata er rød, og fronten er rutete som på en ordentlig diner.
-  put(box(DESK.wide + 0.08, 0.045, DESK.long + 0.08).translate(DESK.x, TOP - 0.022, DESK.z), '#c8362c', 0.04);
+  put(block(DESK.wide + 0.08, 0.045, DESK.long + 0.08, 0.014).translate(DESK.x, TOP - 0.022, DESK.z), '#c8362c', 0.04, PLASTIC);
   put(box(DESK.wide + 0.095, 0.018, DESK.long + 0.095).translate(DESK.x, TOP - 0.03, DESK.z), '#d5dade', 0.03);
-  put(box(DESK.wide - 0.06, TOP - 0.05, DESK.long - 0.06).translate(DESK.x, (TOP - 0.05) / 2, DESK.z), '#7e8b90', 0.06);
+  put(box(DESK.wide - 0.06, TOP - 0.05, DESK.long - 0.06).translate(DESK.x, (TOP - 0.05) / 2, DESK.z), '#7e8b90', 0.06, LACQUER);
+  // Endene er kledd med riflet stål, og langs gulvet går det en mørk sokkel.
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) put(cyl(0.024, 0.024, TOP - 0.11, 8).scale(1, 1, 0.45).translate(DESK.x - 0.18 + i * 0.045, 0.07 + (TOP - 0.11) / 2, DESK.z + s * (DESK.long / 2 - 0.03)), '#c9ced2');
+  put(box(DESK.wide - 0.02, 0.05, DESK.long - 0.02).translate(DESK.x, 0.025, DESK.z), '#22292c', 0.04);
   const n = 18, w = (DESK.long - 0.06) / n;
-  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) put(box(0.012, 0.118, w).translate(DESK.x + DESK.wide / 2 - 0.026, 0.1 + k * 0.118, DESK.z - (DESK.long - 0.06) / 2 + (i + 0.5) * w), (i + k) % 2 ? '#f3ead6' : '#22292c', 0.02);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) put(box(0.012, 0.118, w).translate(DESK.x + DESK.wide / 2 - 0.026, 0.1 + k * 0.118, DESK.z - (DESK.long - 0.06) / 2 + (i + 0.5) * w), (i + k) % 2 ? '#f3ead6' : '#22292c', 0.05, PLASTIC);
   for (const { x, z } of STOOLS) {
     put(cyl(0.15, 0.17, 0.022, 24).translate(x, 0.011, z), '#c9ced2');
     put(cyl(0.03, 0.03, 0.26, 12).translate(x, 0.14, z), '#c9ced2');
-    put(cyl(0.18, 0.17, 0.06, 26).translate(x, 0.29, z), '#c8362c', 0.05);
+    put(cushion().translate(x, 0.26, z), '#c8362c', 0.05, VINYL);
+    put(new THREE.TorusGeometry(0.11, 0.007, 6, 26).rotateX(Math.PI / 2).translate(x, 0.12, z), '#c9ced2', 0);
     put(new THREE.TorusGeometry(0.178, 0.012, 6, 30).rotateX(Math.PI / 2).translate(x, 0.275, z), '#e4e8ea', 0.03);
   }
   // Komfyren med to plater, og hylla over med tallerkener og glass.
-  put(box(STOVE.wide, TOP - 0.02, STOVE.long).translate(STOVE.x, (TOP - 0.02) / 2, STOVE.z), '#dfe3e0', 0.03);
+  put(block(STOVE.wide, TOP - 0.05, STOVE.long, 0.014).translate(STOVE.x, (TOP + 0.01) / 2, STOVE.z), '#dfe3e0', 0.03, PLASTIC);
+  put(box(STOVE.wide - 0.05, 0.04, STOVE.long - 0.04).translate(STOVE.x, 0.02, STOVE.z), '#22292c', 0.03);
   put(box(STOVE.wide + 0.02, 0.024, STOVE.long + 0.02).translate(STOVE.x, TOP - 0.012, STOVE.z), '#2c3134', 0.03);
-  put(box(0.012, 0.24, 0.62).translate(STOVE.x + STOVE.wide / 2, 0.22, STOVE.z), '#30373a', 0.03);
+  put(block(0.016, 0.3, 0.7, 0.006).translate(STOVE.x + STOVE.wide / 2 + 0.004, 0.22, STOVE.z), '#eef0ea', 0.02, PLASTIC); // døra, med glødende ovn bak glasset
+  put(block(0.012, 0.2, 0.52, 0.004).translate(STOVE.x + STOVE.wide / 2 + 0.012, 0.2, STOVE.z), '#1b1512', 0, PLASTIC);
+  for (let i = 0; i < 3; i++) put(box(0.003, 0.006, 0.44).translate(STOVE.x + STOVE.wide / 2 + 0.0185, 0.14 + i * 0.055, STOVE.z), ['#ff7a2a', '#8a3414', '#5a2410'][i], 0, EMBER);
+  for (const s of [-1, 1]) put(cyl(0.008, 0.008, 0.035, 8).rotateZ(Math.PI / 2).translate(STOVE.x + STOVE.wide / 2 + 0.022, 0.37, STOVE.z + s * 0.26), '#c9ced2', 0);
   put(cyl(0.012, 0.012, 0.6, 8).rotateX(Math.PI / 2).translate(STOVE.x + STOVE.wide / 2 + 0.03, 0.37, STOVE.z), '#c9ced2', 0);
-  for (const s of [-1, 1]) for (const [r, c] of [[0.14, '#4a1c12'], [0.115, '#f0552a'], [0.085, '#4a1c12'], [0.06, '#f0552a'], [0.03, '#4a1c12']]) put(cyl(r, r, 0.006, 24).translate(STOVE.x, TOP + 0.003 + (0.14 - r) * 0.02, STOVE.z + s * 0.3 + 0.04), c, 0);
-  for (let i = 0; i < 4; i++) put(cyl(0.018, 0.018, 0.02, 12).rotateZ(Math.PI / 2).translate(STOVE.x + STOVE.wide / 2 + 0.01, 0.44, STOVE.z - 0.3 + i * 0.2), '#c8362c', 0);
+  for (const s of [-1, 1]) for (const [r, c] of [[0.14, '#4a1c12'], [0.115, '#f0552a'], [0.085, '#4a1c12'], [0.06, '#f0552a'], [0.03, '#4a1c12']]) put(cyl(r, r, 0.006, 24).translate(STOVE.x, TOP + 0.003 + (0.14 - r) * 0.02, STOVE.z + s * 0.3 + 0.04), c, 0, c === '#f0552a' ? EMBER : LACQUER);
+  for (let i = 0; i < 4; i++) { const at = [STOVE.x + STOVE.wide / 2, 0.435, STOVE.z - 0.3 + i * 0.2]; put(cyl(0.026, 0.026, 0.006, 16).rotateZ(Math.PI / 2).translate(at[0] + 0.004, at[1], at[2]), '#c9ced2', 0); put(cyl(0.016, 0.02, 0.026, 14).rotateZ(-Math.PI / 2).translate(at[0] + 0.018, at[1], at[2]), '#c8362c', 0, PLASTIC); put(box(0.004, 0.018, 0.004).rotateX(i * 0.8).translate(at[0] + 0.032, at[1], at[2]), '#fff1d8', 0); }
   const sz = 10.75;
-  for (const y of [0.55, 0.95]) put(box(0.24, 0.025, 1.1).translate(WALL + 0.12, y, sz), '#8a5c34', 0.15);
-  for (let i = 0; i < 6; i++) put(cyl(0.085, 0.05, 0.012, 20).translate(WALL + 0.12, 0.572 + i * 0.014, sz - 0.35), i % 2 ? '#f3ead6' : '#e8dcc0', 0.02);
-  for (let i = 0; i < 4; i++) put(cyl(0.032, 0.026, 0.09, 14).translate(WALL + 0.12, 0.61, sz - 0.1 + i * 0.13), ['#36b7ff', '#ff5a86', '#ffcf3a', '#5fd08a'][i], 0.03);
+  for (const y of [0.55, 0.95]) { put(block(0.24, 0.028, 1.1, 0.006).translate(WALL + 0.12, y, sz), '#8a5c34', 0.15); for (const s of [-1, 1]) { put(box(0.2, 0.014, 0.02).translate(WALL + 0.1, y - 0.02, sz + s * 0.42), '#565d62', 0); put(box(0.014, 0.12, 0.02).translate(WALL + 0.012, y - 0.07, sz + s * 0.42), '#565d62', 0); put(box(0.014, 0.17, 0.016).rotateZ(-0.95).translate(WALL + 0.075, y - 0.065, sz + s * 0.42), '#565d62', 0); } }
+  for (let i = 0; i < 6; i++) put(cyl(0.085, 0.05, 0.012, 20).translate(WALL + 0.12, 0.572 + i * 0.014, sz - 0.35), i % 2 ? '#f3ead6' : '#e8dcc0', 0.02, PLASTIC);
+  for (let i = 0; i < 4; i++) put(cyl(0.032, 0.026, 0.09, 14).translate(WALL + 0.12, 0.61, sz - 0.1 + i * 0.13), ['#36b7ff', '#ff5a86', '#f2b92e', '#5fd08a'][i], 0.03, PLASTIC);
   for (const [i, c] of ['#d8332a', '#ffcf2a', '#5b8f2f'].entries()) { // flaskene med saus
-    put(cyl(0.034, 0.034, 0.12, 14).translate(WALL + 0.12, 1.022, sz - 0.3 + i * 0.12), c, 0.03);
-    put(cyl(0.006, 0.026, 0.05, 12).translate(WALL + 0.12, 1.107, sz - 0.3 + i * 0.12), c, 0.03);
+    put(cyl(0.034, 0.034, 0.12, 14).translate(WALL + 0.12, 1.022, sz - 0.3 + i * 0.12), c, 0.03, PLASTIC);
+    put(cyl(0.006, 0.026, 0.05, 12).translate(WALL + 0.12, 1.107, sz - 0.3 + i * 0.12), c, 0.03, PLASTIC);
   }
-  for (let i = 0; i < 5; i++) put(new THREE.TorusGeometry(0.075, 0.018, 7, 14, 1.9).rotateY(Math.PI / 2 + i * 0.24 - 0.4).rotateX(0.4).translate(WALL + 0.13, 1.0, sz + 0.28), '#ffcf2a', 0.05);
+  for (let i = 0; i < 5; i++) put(new THREE.TorusGeometry(0.075, 0.018, 7, 14, 1.9).rotateY(Math.PI / 2 + i * 0.24 - 0.4).rotateX(0.4).translate(WALL + 0.13, 1.0, sz + 0.28), '#ffcf2a', 0.05, FOOD);
   // Bjella på disken.
   const bell = DRUMS.find((d) => d.kind === 'bjelle');
   put(cyl(0.062, 0.066, 0.014, 24).translate(bell.x, TOP + 0.007, bell.z), '#22292c', 0);
@@ -173,7 +194,7 @@ export class Corners {
     const { game, group } = toys;
     Object.assign(this, { toys, game, group, last: {}, wait: 0, ate: new Map(), beat: new Beat(), strums: 0, cheer: 0, swing: {}, pick: {} });
     const parts = [];
-    const put = (g, colour, uneven = 0.08) => parts.push(paint(g, colour, uneven));
+    const put = (g, colour, uneven = 0.08, stuff = madeOf(colour)) => parts.push(paint(g, colour, uneven, stuff));
     kitchen(put);
     buildStage(put);
     buildTable(put);

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { ShopRoom, roomy } from './butikkrom.js';
 import { paint } from './formfarge.js';
+import { FOOD, WOOD, block, madeOf } from './stoffer.js';
 import { hatMesh, roomPaint } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { lights, tinted } from './lysramme.js';
@@ -43,11 +44,11 @@ export class ShopGate {
   }
 
   build() {
-    const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, 0.06);
+    const box = (w, h, d, x, y, z, c) => paint(block(w, h, d, 0.01).translate(x, y, z), c, 0.06, madeOf(c));
     const parts = [box(2 * POST + 0.5, 0.07, 0.07, 0, LOW + HIGH + 0.24, 0, '#a97842'), box(2 * POST, 0.06, 0.06, 0, LOW - 0.03, 0, '#7a4a24')];
     for (const s of [-1, 1]) {
       const x = s * POST;
-      parts.push(paint(new THREE.CylinderGeometry(0.065, 0.085, TOP + 0.2, 10).translate(x, TOP / 2 - 0.1, 0), '#8a5a30', 0.08));
+      parts.push(paint(new THREE.CylinderGeometry(0.065, 0.085, TOP + 0.2, 10).translate(x, TOP / 2 - 0.1, 0), '#8a5a30', 0.08, WOOD));
       // Lykta henger på en knagg foran stokken.
       const [lx, ly] = [x + s * 0.02, LOW + HIGH - 0.06];
       parts.push(box(0.03, 0.03, 0.24, lx, ly + 0.17, 0.1, '#5a3a1e'));
@@ -56,7 +57,7 @@ export class ShopGate {
       // En hatt på hver stokk.
       parts.push(hatMesh(s < 0 ? 'top' : 'wizard').geometry.clone().scale(0.23, 0.23, 0.23).rotateY(-s * 0.35).rotateZ(-s * 0.12).translate(x, TOP - 0.02, 0));
     }
-    for (let i = 0; i < 13; i++) parts.push(paint(new THREE.ConeGeometry(0.13, 0.62, 5, 1).scale(1, 1, 0.12).rotateX(-0.95 + 0.12 * (i % 3)).rotateZ(0.16 * Math.sin(i * 2.4)).translate((i / 12 - 0.5) * (2 * POST - 0.2), LOW + HIGH + 0.23 - 0.02 * (i % 2), 0.2), i % 2 ? '#5c9a3a' : '#79b548', 0.12));
+    for (let i = 0; i < 13; i++) parts.push(paint(new THREE.ConeGeometry(0.13, 0.62, 5, 1).scale(1, 1, 0.12).rotateX(-0.95 + 0.12 * (i % 3)).rotateZ(0.16 * Math.sin(i * 2.4)).translate((i / 12 - 0.5) * (2 * POST - 0.2), LOW + HIGH + 0.23 - 0.02 * (i % 2), 0.2), i % 2 ? '#5c9a3a' : '#79b548', 0.12, FOOD));
     return mergeGeometries(parts.map((g) => {
       const flat = g.index ? g.toNonIndexed() : g;
       for (const k of Object.keys(flat.attributes)) if (!['position', 'normal', 'color'].includes(k)) flat.deleteAttribute(k);
