@@ -62,13 +62,14 @@ function read() {
     leg: legOf(s?.leg),           // det du har tjent på banen du er på i historien
     bananas: Number.isInteger(s?.bananas) ? s.bananas : null, // gullbananer som er igjen å finne
     lately: words(s?.lately),     // modusene du spilte sist, den siste først
+    finds: true,                  // tingene i banene må finnes. Uten dette er lagringen fra før det
     goal: goodOf(s?.goal)?.price && !has(owned, s.goal) ? s.goal : null, // det du har valgt å spare til i butikken
     played: { day: number(s?.played?.day), done: words(s?.played?.done), machine: number(s?.played?.machine) }, // det du har lekt med i dag, se play()
   };
   // Medaljene for pokalene du hadde før de kunne tas på.
   for (const { id, cups } of MEDALS) if (!owned.includes(id) && cups.some((key) => noted(`pokal-${key}`))) { owned.push(id); mine.how[id] = 'pokal'; if (s?.worn?.medal === id) mine.worn.medal = id; dirty = true; }
   // Det samme gjelder tingene fra banene i historien du har klart.
-  const old = earnedThere(wasHome());
+  const old = earnedThere(wasHome(), !s?.finds);
   if (old.length) news.push({ big: true, text: old.length > 1 ? `${old.length} story prizes\nin the shop!` : `Story prize!\n${old[0].name}` });
   const extra = foundAll() - mine.nuggets;
   if (extra > 0) { mine.points += extra * EXTRAS.nugget; mine.nuggets = foundAll(); dirty = true; }
@@ -78,9 +79,10 @@ function read() {
 }
 
 // Tingene fra banene du er kommet forbi, og som du ikke har. Neste bane er den første etter som er et eget sted, for stormen er andre halvdel av ruinbyen.
-function earnedThere(all) {
+// De som ligger gjemt i banen, må du finne selv, se utforsk.js. hidden er sant første gang en spiller fra før det kommer hit, for da var de premier for å komme gjennom.
+function earnedThere(all, hidden = false) {
   const next = (map) => ORDER.slice(ORDER.indexOf(map) + 1).find((key) => key !== 'storm');
-  const list = STORY.filter((g) => !mine.owned.includes(g.id) && (all || mine.places.includes(next(g.story))));
+  const list = STORY.filter((g) => !mine.owned.includes(g.id) && (hidden || !g.hidden) && (all || mine.places.includes(next(g.story))));
   for (const g of list) got(g.id, 'historien');
   if (list.length) dirty = true;
   return list;
@@ -386,11 +388,12 @@ export function nextGood() {
 // En bane i historien er ferdig. Regnskapet vises i mørket før den neste, se regnskap.js. key er dit du er kommet, eller ingenting når du er hjemme.
 let due = null;
 const won = []; // tingene du har fått siden sist du så regnskapet, se regnskap.js. Du tar dem på i butikken
+const found = []; // det du har funnet i banen. Det sies der og da, og står i regnskapet etterpå
 function sumUp(key = null) {
   const { map: from, points: n, nuggets, done, time } = mine.leg;
   mine.leg = legOf({ map: key });
   if (!from || (key && ORDER.indexOf(key) <= ORDER.indexOf(from))) return;
-  due = { from, key, won: [...won], points: n, nuggets, done, time, total: mine.points, earned: earned() };
+  due = { from, key, won: [...won, ...found.splice(0)], points: n, nuggets, done, time, total: mine.points, earned: earned() };
 }
 
 // Tid på banen der du styrer noe annet enn deg selv: båten i stormen og romjageren.
@@ -415,6 +418,17 @@ export function place(key, first = false) {
   if (!fresh) return;
   did('sted');
   changed();
+}
+
+// Du fant tingen som er gjemt i banen. Svarer med den, eller null når du hadde den.
+export function findHere(map) {
+  read();
+  const good = STORY.find((g) => g.hidden && g.story === map);
+  if (!good || owns(good.id)) return null;
+  got(good.id, 'historien');
+  found.push(good);
+  changed();
+  return good;
 }
 
 // Du kom deg hjem.

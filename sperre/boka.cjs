@@ -6,6 +6,7 @@ const { open, ROOT } = require('./lib.cjs');
 
 const SKIP = {
   'pokal:sandbox': 'Sandbox har verken poeng eller toppliste, så det er ingen pokal å ta',
+  'ting:funn': 'tingene som er gjemt i banene, står under STORY PRIZES',
   'minne:acorn': 'lua til Pip er tatt ut av historien, så minnet spilles aldri',
   // Hattene og byggedelene er deler av pakkene i butikken, og dragten i hver pakke står i boka. Kronen er premien for det øverste nivået.
   ...Object.fromEntries(['kremtopp', 'pirathatt', 'robothode', 'godterideler', 'piratdeler', 'robotdeler', 'junglekrone'].map((id) => [`ting:${id}`, 'vises på hyllene i butikken'])),
