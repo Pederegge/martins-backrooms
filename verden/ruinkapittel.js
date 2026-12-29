@@ -528,7 +528,7 @@ export class City {
       game.shudder(0.7, 110);
       this.bane.arrival = MIDDLE;
       game.say(power.next ? 'One more!\nFind the next beam.' : 'Take them to\nthe big machine!', 4);
-      this.quest.help?.show();
+      if (!power.next) this.quest.help?.show(); // den neste delen får du lete etter selv først
     } else if (event?.what === 'satt inn') {
       world.gate.show(power.placed);
     } else if (event?.what === 'klikk') {

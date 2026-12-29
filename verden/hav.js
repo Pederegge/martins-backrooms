@@ -7,12 +7,13 @@ import { rules } from './nivaa.js';
 import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
 import { beacon, glowOf, hush } from './dypet.js';
+import { tell } from './fortell.js';
 import { showAngry, showGate } from './sjoport.js';
 import { rollC as roll } from './smaatt.js';
 
 export const PEARLS = 5;
 const LAST = PEARLS - 1; // den siste perlen henger på stilken foran munnen på ålen
-const LOOKS = 28;         // sekunder du får svømme rundt før Mango sier noe om perlene
+const LOOKS = 5;          // sekunder du får svømme rundt før Mango sier hvorfor du trenger perlene
 const PLUCK = { rest: 2.2, body: 1.1, hand: 0.8, click: 3.2 }; // så nær må du eller hånden din være for å ta den, i meter. rest er når ålen hviler, og click er når du trykker på skjermen
 
 const SPARED = 12;       // så mye luft lar ålen deg alltid beholde, i sekunder
@@ -589,14 +590,14 @@ export class Dive {
     if (bitten && !this.bit) { this.bit = true; this.game.say('It stings!\nYou lost some air.', 4); }
   }
 
-  // Først ser du deg rundt. Så forteller Mango hvor perlene er, hvis du ikke alt har funnet en.
+  // Først ser du deg rundt. Så forteller Mango hva perlene er til, og hvor de er, hvis du ikke alt har funnet en.
   hint(delta) {
     const { game, quest } = this;
-    // Kommer du til porten uten alle, sier Mango hva hullene over den er til.
+    // Kommer du til porten uten alle, sier Mango hva låsene over den er til.
     const door = quest.bane.seaDoor;
     if (door && !this.pointed && !quest.unlocked && !game.trip && !quest.finale && !game.note.visible && !game.eel?.angry && Math.hypot(door.at.x - game.head.x, door.at.z - game.head.z) < 9 && game.head.y < door.at.y + 9) {
       this.pointed = this.explained = true;
-      game.say('See the holes?\nUse one pearl in each!', 4.5);
+      game.say('See the locks?\nUse one pearl in each!', 4.5);
       return;
     }
     if (this.explained || this.found.size || quest.unlocked) { this.explained = true; return; }
@@ -604,7 +605,7 @@ export class Dive {
     this.swum = (this.swum ?? 0) + delta;
     if (this.swum < LOOKS || game.note.visible) return;
     this.explained = true;
-    game.say('The gate needs pearls!\nOne for each hole.', 5);
+    tell(game, 'perler');
   }
 
   // De to første gangene den sikter på deg, får du vite hva du skal gjøre.

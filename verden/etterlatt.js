@@ -18,8 +18,8 @@ const LEFT = {
     // Her er det bare Kiki. Skjerfet til Bo ligger i ruinbyen, så du leter etter én venn om gangen.
     { kind: 'flower', at: 0.2, text: "Another flower!\nKiki was here.", memory: true },
   ],
-  // Brillene til Pip ligger på stien et stykke fra der du kommer ut, så du får se deg om først. Etterpå lurer Mango på hvem du snakker med.
-  bum: [{ kind: 'glasses', path: [8, 17], text: "Pip's glasses!\nPick them up.", memory: true, big: 2.1, near: 3.2, glow: 2, after: 'Who are you talking to?' }],
+  // Brillene til Pip ligger på stien et stykke fra der du kommer ut, så du får se deg om først. Mango leder deg dit, se fetch i hjelp.js.
+  bum: [{ kind: 'glasses', path: [8, 17], text: "Pip's glasses!\nPick them up.", memory: true, big: 2.1, near: 3.2, glow: 2, after: 'Pip needs these.\nLet us find him!' }],
   // Skjerfet til Bo ligger i støvet der du kommer ut, se filmen for ruinbyen i mellomfilm.js.
   ruinbyen: [{ kind: 'scarf', ahead: 1.8, text: "Bo's scarf!\nTake it with you.", memory: true, big: 1.5, near: 3, glow: 1.3 }],
 };
