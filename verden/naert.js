@@ -27,21 +27,22 @@ export class Closest {
 export class Rests {
   constructor() { this.list = []; }
 
-  add(object, x, z, far) { if (object) this.list.push({ object, x, z, far, near: true }); }
+  // low: fra høyere oppe enn dette ser man ut over alt, og da hviler den ikke.
+  add(object, x, z, far, low = Infinity) { if (object) this.list.push({ object, x, z, far, low, near: true }); }
 
   // Etter hvor stor tingen er: den hviler når det er mer enn far meter til kanten av den.
-  ball(mesh, far) {
+  ball(mesh, far, low) {
     const { geometry: g } = mesh;
     if (!g.boundingSphere) g.computeBoundingSphere();
     const { center: { x, z }, radius } = g.boundingSphere;
-    if (radius > 0) this.add(mesh, x, z, far + radius);
+    if (radius > 0) this.add(mesh, x, z, far + radius, low);
   }
 
   update(head) {
-    if (this.at && gap(this.at, head) < STEP) return;
-    this.at = { x: head.x, z: head.z };
+    if (this.at && gap(this.at, head) < STEP && Math.abs(this.at.y - head.y) < 1) return;
+    this.at = { x: head.x, y: head.y, z: head.z };
     for (const s of this.list) {
-      const near = gap(s, head) < s.far;
+      const near = gap(s, head) < s.far || head.y > s.low;
       if (near === s.near) continue;
       s.near = near;
       s.object.traverse((m) => { if (near) m.layers.enable(0); else m.layers.disable(0); });

@@ -20,7 +20,7 @@ const [CREAM, RED, GOLD, TEAL, BLUE, PINK, LIME] = [[3.1, 2.6, 1.9], [3, 0.75, 0
 const VINE = [0.8, 1, 0.5];
 
 export const MIDDLE = { x: 32, z: 72 };  // det store treet midt på plassen
-const [NEAR, SEEN] = [17.5, 43];         // så nær må du være for å bruke noe, og så langt unna synes landsbyen
+const [NEAR, SEEN] = [17.5, 31];         // så nær må du være for å bruke noe, og så langt unna synes landsbyen
 const y0 = (x, z) => ground.at(x, z);
 const at = (x, z, up = 0) => ({ x, z, y: y0(x, z) + up });
 
@@ -152,19 +152,22 @@ function bed({ wood, bark }, { x, z, turn }, tint) {
 }
 
 // En benk, en krukke, en kurv med frukt.
-const bench = ({ bark }, [x, z, a]) => { const y = y0(x, z) + 0.2; bark.tube([x - cos(a) * 0.95, y, z + sin(a) * 0.95], [x + cos(a) * 0.95, y, z - sin(a) * 0.95], 0.22, [1, 0.95, 0.85], 12); };
-function basket({ wood, bark }, x, y, z, tint, seed, r = 0.24) {
+export const bench = ({ bark }, [x, z, a]) => { const y = y0(x, z) + 0.2; bark.tube([x - cos(a) * 0.95, y, z + sin(a) * 0.95], [x + cos(a) * 0.95, y, z - sin(a) * 0.95], 0.22, [1, 0.95, 0.85], 12); };
+export function basket({ wood, bark }, x, y, z, tint, seed, r = 0.24) {
   bark.tube([x, y, z], [x, y + 0.24, z], r * 0.78, [1.5, 1.1, 0.6], 12, r);
   for (let i = 0; i < 8; i++) { const a = i * 2.4; const e = i < 6 ? r * 0.62 : r * 0.2; wood.add(new THREE.IcosahedronGeometry(0.085 + 0.02 * roll(seed + i), 1), new THREE.Matrix4().makeTranslation(x + cos(a) * e, y + (i < 6 ? 0.26 : 0.37), z + sin(a) * e), tint.map((c) => c * (0.8 + 0.4 * roll(seed + i * 3))), 0.3); }
 }
 
 // Et skilt med planker bak, så det ikke er speilvendt fra den andre siden. both er samme skilt på begge sider.
+const signs = [];
+const READ = 17; // skiltene leses ikke lenger unna enn dette
 function put(group, wood, words, { x, y, z, turn, wide, high, ink, twice = false }) {
   for (const k of twice ? [0, PI] : [0]) {
     const s = sign([words], { wide, high, ink });
     s.position.set(x + (twice ? sin(turn + k) * 0.06 : 0), y, z + (twice ? cos(turn + k) * 0.06 : 0));
     s.rotation.y = turn + k;
     group.add(s);
+    signs.push(s);
   }
   if (!twice) wood.box([x - sin(turn) * 0.035, y, z - cos(turn) * 0.035], [wide * 0.97, high * 0.92, 0.05], { turn: new THREE.Matrix4().makeRotationY(turn), tint: DARK });
 }
@@ -363,8 +366,8 @@ function build(mats, group, walls, trunks, floors) {
 }
 
 // Vannet i dammen: mørkt på midten, med ringer som brer seg.
-function water(uTime) {
-  const mesh = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 0.05, 28).rotateX(-PI / 2), new THREE.ShaderMaterial({
+export function water(uTime, { x, y, z, r } = { ...POND, y: y0(POND.x, POND.z) + POND.up }) {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(r + 0.05, 28).rotateX(-PI / 2), new THREE.ShaderMaterial({
     uniforms: { uTime },
     vertexShader: 'varying vec2 vAt; varying vec3 vP; void main() { vAt = position.xz; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: /* glsl */`
@@ -379,7 +382,7 @@ function water(uTime) {
         #include <colorspace_fragment>
       }`,
   }));
-  mesh.position.set(POND.x, y0(POND.x, POND.z) + POND.up, POND.z);
+  mesh.position.set(x, y, z);
   return mesh;
 }
 
@@ -568,6 +571,7 @@ export class Village {
     this.group = new THREE.Group();
     this.group.name = 'landsby';
     const [walls, trunks, floors] = [[], [], []];
+    signs.length = 0;
     build(bane.scenery.mats, this.group, walls, trunks, floors);
     this.uTime = { value: 0 };
     this.group.add(water(this.uTime));
@@ -596,6 +600,7 @@ export class Village {
     const far = gap(game.head, MIDDLE);
     if (far > SEEN) return;
     this.uTime.value += delta;
+    for (const s of signs) s.visible = gap(s.position, game.head) < READ;
     if (!throng) return;
     const party = play.party > play.time;
     for (const [i, p] of throng.people.entries()) p.clip = party && i !== 3 ? ['dans', 'klapp', 'hopp'][i % 3] : FOLK[i].clip;

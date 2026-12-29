@@ -95,6 +95,7 @@ export class Chunks {
 
 // Stolpene som tegnes. Når alt er bygd, blir de faste, se build(). more er det de skal ha i tillegg, som toy.
 const posts = [];
+const boards = []; // skiltene i leiren
 export function pole(pile, from, to, r, tint, sides, more = {}) {
   pile.rod(from, to, r, tint, sides);
   posts.push({ x: from[0], z: from[2], r, top: to[1], low: from[1], post: true, ...more });
@@ -131,7 +132,7 @@ export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8,
   pile.add(loose, new THREE.Matrix4(), tint, 0.22);
 }
 
-function stone(pile, [x, y, z], size, seed, tint = [0.6, 0.58, 0.52]) {
+export function stone(pile, [x, y, z], size, seed, tint = [0.6, 0.58, 0.52]) {
   const g = new THREE.IcosahedronGeometry(1, 1);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -490,6 +491,7 @@ function camp(chunks, group, race) {
     board.position.set(x + Math.sin(turn) * 0.07, y + 1.12, z + Math.cos(turn) * 0.07);
     board.rotation.y = turn;
     group.add(board);
+    boards.push(board);
   };
   // Skiltene står der stiene begynner, vendt mot midten.
   for (const [x, z, name, ink] of [[73.3, 75.4, 'LAGOON', '#9fe8ff'], ...(race ? [[67.4, 86.4, 'TREETOPS', '#d3b8ff']] : []), [68.6, 81, BUILDING ? 'BUILD HERE' : 'VILLAGE', '#ffe08a'], [82.4, 78.8, 'BIG TREES', '#b9f08a'], [81.4, 90, 'MUSHROOMS', '#ffb09a'], [70.4, 90.6, 'RUINS', '#e6dcc0'], [78.6, 90.4, 'TREE RACE', '#ffd257']]) post(x, z, Math.atan2(CAMP.x - x, CAMP.z + 0.6 - z), [name], ink);
@@ -757,7 +759,7 @@ export async function build(bane, renderer) {
   };
   mats.rock = rich(grit(cliff, { pale: 0.25, bright: 1.35, side: THREE.FrontSide }), { relief: 0.12, worn: 0.35, more: jungly({ creep: 0.12, cap: 0.9, wet: true }) });
   const chunks = new Chunks();
-  posts.length = 0;
+  posts.length = boards.length = 0;
   const { of } = chunks;
   chunks.of = function put(kind, x, z) { return of.call(this, kind === 'stone' && !(Math.abs(x - RUIN.x) < 21 && Math.abs(z - RUIN.z) < 21) ? 'rock' : kind, x, z); };
   const [palmBark, fronds] = [new Pile(), new Pile()];
@@ -824,6 +826,9 @@ export async function build(bane, renderer) {
   const meadow = new Meadow([sprouts(leaves, { reach }), sprouts(leaves, { reach, bright: 1.5 }), sprouts(leaves, { reach, bright: 1.7 }), sprouts(leaves, { reach })], reach);
   const rests = new Rests(); // det som ikke tegnes når du er langt unna
   rests.add(king, RUIN.x, RUIN.z, 48);
+  for (const m of meshes) if (/ \d \d$/.test(m.name)) rests.ball(m, m.name.startsWith('rock') ? 44 : 52, 7); // skogen helt i den andre enden er bak alle de andre trærne når du står på bakken
+  for (const b of boards) rests.add(b, b.position.x, b.position.z, 30);
+  for (const m of [falls, haze]) rests.add(m, FALLS.x, FALLS.z, 66, 7);
   rests.add(mushrooms.mesh, GROVE.x, GROVE.z, 52);
   if (course) for (const m of course.group.children) if (m.geometry && m.frustumCulled) rests.ball(m, 40);
   const thicket = new Thicket(leaves);
