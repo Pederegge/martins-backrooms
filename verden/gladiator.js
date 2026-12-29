@@ -6,6 +6,8 @@ import * as style from './tavlestil.js';
 import { FightNet } from './kampnett.js';
 import { clock, giveBack, setAside } from './moduser.js';
 import { livesOf, rules } from './nivaa.js';
+import { TEAM } from './lett.js';
+import { Tide } from './medgang.js';
 import { SKILLS } from '../monstre/evner.js';
 import { sameJson } from './samme.js';
 import { Race } from './rekordjakt.js';
@@ -33,7 +35,6 @@ const ALWAYS = 9;        // og fra denne hele tiden
 const HARD = 10;         // men den første bossen kan stoppes med sverdet
 const GATE = { x: 16, y: 23 };   // portalen tilbake til lobbyen
 const MORE = 1.5;        // så mange flere fiender er det fordi du har to med deg
-const FRIEND = 0.8;      // og for hver venn over nett, når boter ikke er med
 const PATIENCE = 14;     // så lenge venter dere på en som ikke tar sverdet eller premien, i sekunder
 const CLEAR = 1.6;               // så langt fra den må du være før den åpner seg, i meter
 const START = { x: 16, y: 22 };
@@ -224,6 +225,7 @@ export class Gladiator {
     this.team = new Team(this);
     this.meal = new Meal(game, this.team);
     this.net = new FightNet(this);
+    this.tide = new Tide();
     this.begin();
   }
 
@@ -255,6 +257,7 @@ export class Gladiator {
     this.net.empty();
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
+    this.tide.set(0);
     this.net.start(livesIn('gladiator', livesOf));
     this.team.begin();
     game.unlock();
@@ -271,6 +274,12 @@ export class Gladiator {
     giveBack(this.quest);
     this.board.map.dispose();
   }
+
+  // Vennene over nett. Alene er det ingen, og da er alt som før.
+  get others() { return this.net.company ? this.net.pals.length : 0; }
+
+  // Hvor fort den neste kommer opp av sanden, se muster i jaktspill.js.
+  get soon() { return TEAM.gladiator.soon ** this.others; }
 
   // Så mange som er igjen, med kjempen.
   get foes() { return this.game.foes + (this.huge?.alive ? 1 : 0); }
@@ -359,12 +368,13 @@ export class Gladiator {
     this.pulled = game.sword.owned;
   }
 
-  get standing() { return { s: this.state, w: this.wave, k: this.chief?.kind ?? null, b: this.chief?.blows ?? 0, t: Math.round(this.time * 10) / 10, n: this.felled, v: Math.round(this.wait * 10) / 10, p: this.game.sword.power }; }
+  get standing() { return { s: this.state, w: this.wave, k: this.chief?.kind ?? null, b: this.chief?.blows ?? 0, t: Math.round(this.time * 10) / 10, n: this.felled, v: Math.round(this.wait * 10) / 10, p: this.game.sword.power, h: this.tide.level }; }
 
   // Det lederen sier.
   stands(d) {
     const wave = number(d.w, 0, 999);
     this.strong = number(d.p, 0, 9);
+    this.tide.set(d.h);
     Object.assign(this, { time: number(d.t, 0, 1e5), felled: number(d.n, 0, 1e5) });
     if (d.s === 'slag' && (this.state !== 'slag' || this.wave !== wave)) {
       this.wave = wave;
@@ -389,20 +399,23 @@ export class Gladiator {
   // Slipper løs neste bølge. Portalen er stengt til den er slått, så du ikke rygger inn i den.
   send() {
     const { game } = this;
-    const { company, pals } = this.net;
+    const { company } = this.net;
+    const { others, tide } = this;
     this.wave++;
+    if (!company) tide.set(0);
     const boss = this.wave % BOSS === 0;
     this.chief = boss ? chiefOf(this.wave, company ? new Set([...this.bodies].filter((k) => !(k in HUGE))) : this.bodies, Math.random, this.met) : null;
-    if (boss) this.chief = { ...this.chief, blows: this.chief.blows * rules().tough };
+    if (boss) this.chief = { ...this.chief, blows: this.chief.blows * rules().tough * (1 + TEAM.gladiator.boss * others) };
     if (this.wave === 2 * BOSS && this.chief.kind in HUGE) try { localStorage.setItem(MET, this.chief.kind); } catch { /* da kommer den samme først neste gang */ }
-    const kinds = foesOf(this.wave, Math.random, this.kinds, this.chief?.kind, company ? FRIEND * (pals.length + 1) : MORE, this.shieldless && this.kinds.has('skjold'));
+    const kinds = foesOf(this.wave, Math.random, this.kinds, this.chief?.kind, company ? TEAM.gladiator.foes * (others + 1) * tide.foes : MORE, this.shieldless && this.kinds.has('skjold'));
     this.open(this.chief);
     this.huge?.clear();
     this.huge = this.giants[this.chief?.kind] ?? null;
     const { huge } = this;
-    game.wave(kinds.length, kinds, huge ? 2 : CROWD[this.wave - 1] ?? CROWD.at(-1));
+    game.wave(kinds.length, kinds, huge ? 2 : (CROWD[this.wave - 1] ?? CROWD.at(-1)) + TEAM.gladiator.room * Math.min(TEAM.extra, others));
     if (huge) huge.rouse(this.chief.blows, MIDDLE);
     this.before = this.foes;
+    this.had = this.quest.lives;
   }
 
   // Har sjefen en blaster du ikke har ennå? Da er det den du får av ham.
@@ -428,7 +441,8 @@ export class Gladiator {
     game.sound.once('horn');
     game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
     this.cheer(5);
-    game.crowd.pace = paceOf(this.wave);
+    const pace = paceOf(this.wave);
+    game.crowd.pace = { ...pace, pause: pace.pause * TEAM.gladiator.pause ** this.others * this.tide.pause };
     game.gunner.goal = this.gunman ? this.spot.clone() : null; // der blasteren hans lander
     game.say(this.chief?.kind === GUNMAN ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? HUGE[this.chief.kind].title}!` : `Wave ${this.wave}`, boss ? 5 : 3);
   }
@@ -436,6 +450,7 @@ export class Gladiator {
   beaten() {
     const { game, quest } = this;
     this.state = 'premie';
+    if (!this.net.follows) this.tide.judge(this.had - quest.lives, this.others + 1);
     this.team.won();
     this.wait = NUDGE;
     this.waited = 0;

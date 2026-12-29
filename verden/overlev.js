@@ -337,6 +337,7 @@ export class Survival extends Secret {
   // --- Runden ---
 
   begin() {
+    this.net.tide.set(0);
     if (this.net.leads) this.net.run = 1 + Math.floor(Math.random() * 1e6);
     this.most = livesIn('overlev', livesOf); // så mange slag tåler du før du går i bakken
     Object.assign(this, { waves: 0, health: WHOLE, hearts: this.most, bananas: PURSE, state: 'pause', left: READY, played: 0, over: false, calm: 0, hit: 0, warned: -99, perks: {}, owns: {}, homing: [], offer: null, streak: [], better: false });
@@ -368,6 +369,7 @@ export class Survival extends Secret {
   send() {
     const wave = this.waves + 1;
     this.horde.send(wave);
+    this.had = this.nuts;
     this.open(wave, Object.keys(NEWS).find((k) => this.horde.queue.includes(k) && !this.met?.has(k)));
     this.net.stated = 0;
   }
@@ -388,6 +390,7 @@ export class Survival extends Secret {
   survived() {
     const { game } = this;
     this.waves++;
+    if (!this.net.follows) this.net.tide.judge(this.had - this.nuts, this.net.pals.length + 1);
     const gift = BONUS[0] + BONUS[1] * this.waves;
     Object.assign(this, { state: 'pause', left: PAUSE, bananas: this.bananas + gift, hearts: this.most });
     this.better = beat(KEY, { night: this.waves }) || this.better;

@@ -1562,7 +1562,7 @@ export class FightGame extends ScareGame {
     if (!again) Object.assign(pace, { angry: true, pause: 0.7 * pace.pause, windup: 0.92 * pace.windup });
     const calls = again ? [] : m.kind.calls ?? [];
     const free = calls.filter((k) => m.figures[KINDS[k]?.figure ?? k]);
-    if (free.length) { if (this.mates) this.mates.calling(free); else this.queue.push(...free); this.most = Math.min(PACKED, (this.most ?? 1) + free.length); }
+    if (free.length) { if (this.mates) this.mates.calling(free); else this.queue.push(...free); this.most = Math.max(this.most ?? 1, Math.min(PACKED, (this.most ?? 1) + free.length)); }
     if (m.kind.regrows && !again) m.regrow();
     // Skallet sprekker, og det er bare glød igjen.
     if (m.kind.molten) {
