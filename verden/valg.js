@@ -21,7 +21,7 @@ export const OPTIONS = {
   overlev: [lives(5, 3, 5, 8), { key: 'waves', aside: true, name: 'WAVES', of: [5, 10, 15, 0], usual: 5, say: (v) => (v ? String(v) : 'NO END') }],
   kokos: [{ key: 'play', aside: true, name: 'PLAY', of: ['cup', 'throw', 'range'], usual: 'cup', say: (v) => ({ throw: 'COCONUTS', cup: 'CHAMPIONSHIP', range: 'GUN RANGE' })[v] }, time(60, 30, 60, 120), count('apes', 'OTHER APES', 3, 1, 2, 3)],
   ting: [lives(3, 1, 3, 5)],
-  monsteret: [count('rounds', 'ROUNDS', 4, 2, 4, 6)],
+  monsteret: [{ key: 'play', aside: true, name: 'PLAY', of: ['hide', 'escape'], usual: 'hide', say: (v) => ({ hide: 'HIDE', escape: 'ESCAPE' })[v] }, count('rounds', 'ROUNDS', 4, 2, 4, 6)],
   uendelig: [time(100, 60, 100, 180), lives(3, 1, 3, 5, 9)],
   // Den første runden er lik uansett, og det er den som teller på topplista. Derfor er dette aside.
   bossjakt: [lives(5, 1, 3, 5, 9), { key: 'rounds', aside: true, name: 'ROUNDS', of: ['one', 'two', 'three', 'endless'], usual: 'one', say: (v) => ({ one: '1', two: '2', three: '3', endless: 'TILL WE DIE' })[v] }],

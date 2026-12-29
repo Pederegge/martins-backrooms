@@ -35,7 +35,8 @@ const GROWL = 0.6;       // sekunder fra du hører det til det går mot deg
 // og med steady over 0 fullfører de tunge slagene selv om du treffer dem etter at retningen er låst.
 // stand er for bossene i Boss rush: så mange sekunder må det gå mellom hver gang et vanlig slag får den til å rykke til. Er det 0, stopper hvert slag den.
 // heave er hvor mange slag på rad den tåler før den dytter dere unna. Er det 0, gjør den det aldri.
-export const CALM = { together: 1, pause: 1, windup: 1, steady: 0, firm: 1, tricks: 0, stand: 0, heave: 0 };
+// miss ganger tiden de bruker på å ta seg inn etter en bom. Med wide over 0 kan også en du ikke ser, få sin tur. Den går først rundt til den er foran deg.
+export const CALM = { together: 1, pause: 1, windup: 1, steady: 0, firm: 1, tricks: 0, stand: 0, heave: 0, miss: 1, wide: 0 };
 
 // Er den lammet, eller er det bare et rykk etter et slag?
 export const reels = (m) => m.hunter.stun > (m.kind.title ? FLINCH : 0) || m.opened > 0 || m.roar > 0;
@@ -264,7 +265,7 @@ export class Crowd {
     if (this.active.length < Math.max(1, pace.together + rules().more) && this.pause <= 0) {
       // Den som står foran deg og er nærmest, får prøve. En boss går foran hjelperne sine.
       const first = (m) => gap(m) - (m.kind.title ? 20 : 0);
-      const next = up.filter((m) => ready(m) && !this.active.includes(m) && Math.abs(side(m)) < SIGHT).sort((a, b) => first(a) - first(b))[0];
+      const next = up.filter((m) => ready(m) && !this.active.includes(m) && (pace.wide > 0 || Math.abs(side(m)) < SIGHT)).sort((a, b) => first(a) - first(b))[0];
       if (next) {
         this.active.push(next);
         next.clock = 0;
@@ -355,7 +356,7 @@ export class Crowd {
     const what = attack.update(delta, player, this);
     if (what) {
       const dizzy = hunter.stun > 0; // parert, eller rett i veggen
-      this.leave(m, attack.how.heave ? 0.4 : MISS);
+      this.leave(m, attack.how.heave ? 0.4 : MISS * (this.pace.miss ?? 1));
       if (what === 'ferdig' && attack.how.heavy && !attack.how.heave && !dizzy) m.expose(LATE); // det tunge slaget bommet, og nå er det din tur
     }
     return what === 'treff';

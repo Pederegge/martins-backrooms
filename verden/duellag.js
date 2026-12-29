@@ -15,7 +15,9 @@ const CAMP = 1.5;          // så stor er ringen rundt en leir, i meter
 export const inCamp = (camp, at, y = at.y) => gap(camp, at) < CAMP && Math.abs((y ?? camp.y) - camp.y) < 1.1;
 
 // Leirene er de to stedene på banen som er lengst fra hverandre. De regnes ut fra banen alene, så de er de samme hos alle.
-export function campsOf(places) {
+// En bane kan også ha to faste leirer.
+export function campsOf(places, fixed) {
+  if (fixed) return [null, ...fixed];
   let best = [places[0], places[0], -1];
   places.forEach((a, i) => places.slice(i + 1).forEach((b) => { const far = gap(a, b) + 2 * Math.abs((a.y ?? 0) - (b.y ?? 0)); if (far > best[2]) best = [a, b, far]; }));
   return [null, best[0], best[1]];

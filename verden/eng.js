@@ -2,7 +2,7 @@
 // Alt er fem tegnekall til sammen, og alt som beveger seg, regnes ut på skjermkortet.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
-import { CELL, SIZE } from './bane.js';
+import { CELL, SIZE, cellIndex } from './bane.js';
 import { dusk, FIRE } from './lys.js';
 import { House } from './hus.js';
 import * as look from './flater.js';
@@ -93,6 +93,8 @@ export function groundMap(bane, light, lines) {
     const i = j * FINE + k;
     const out = [[0, 0], [0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24]].every(([a, b]) => bane.outdoorsAt(Math.floor((x + a) / CELL), Math.floor((z + b) / CELL)));
     const h = bane.groundAt(x, z);
+    // Under et lavt dekk og på en rampe gror det ikke, ellers stikker stråene opp gjennom plankene.
+    if (bane.lofts?.at(x, z)?.high < h + 0.6 || bane.lofts?.ramped.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL)))) worn[i] = 1;
     n.set(bane.groundAt(x - 0.2, z) - bane.groundAt(x + 0.2, z), 0.4, bane.groundAt(x, z - 0.2) - bane.groundAt(x, z + 0.2)).normalize();
     data.set([h, worn[i], out ? 1 : 0, out ? dusk(n.x, n.y, n.z, light.open(x, h + 0.15, z))[1] : 0], i * 4);
   }
@@ -419,9 +421,9 @@ export function lanterns(bane, light) {
 }
 
 function yard(parts, bane, set, lamps, ground) {
-  const glow = [], halos = [];
+  const glow = [], halos = [], poles = [];
   const worn = (x, z) => THREE.DataUtils.fromHalfFloat(ground.image.data[(Math.floor(z / WIDE * FINE) * FINE + Math.floor(x / WIDE * FINE)) * 4 + 1]);
-  const free = (x, z) => bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) && x > 1.5 && z > 1.5 && x < WIDE - 1.5 && z < WIDE - 1.5 && !bane.things.some((t) => !['hus', 'lyd', 'take'].includes(t.type) && Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) < 2);
+  const free = (x, z) => !bane.lofts?.at(x, z) && !bane.lofts?.ramped.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL))) && bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) && x > 1.5 && z > 1.5 && x < WIDE - 1.5 && z < WIDE - 1.5 && !bane.things.some((t) => !['hus', 'lyd', 'take'].includes(t.type) && Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) < 2);
   for (const [i, l] of lamps.entries()) {
     const at = carpentry(parts, bane, l.wall[0], l.wall[1], l.turn, l.y);
     at.board(-0.05, -0.16, 0, 0.05, 0.3, 0.03, DARK, { skip: 'n' });
@@ -435,6 +437,7 @@ function yard(parts, bane, set, lamps, ground) {
     const [ox, oz] = l.out;
     const [x, z] = [l.door[0] + ox * 2.1 + oz * 1.25, l.door[1] + oz * 2.1 - ox * 1.25];
     if (!free(x, z)) continue;
+    poles.push([x, z]);
     const box = carpentry(parts, bane, x, z, l.turn + (roll(i + 0.3) - 0.5) * 0.5);
     box.board(-0.045, -0.3, -0.045, 0.045, 0.92, 0.045, WOOD, { skip: 'b' });
     box.board(-0.13, 0.92, -0.22, 0.13, 1.15, 0.2, i % 2 ? WHITE : DARK);
@@ -480,6 +483,7 @@ function yard(parts, bane, set, lamps, ground) {
       along += wide + 0.12 + 0.3 * roll(k + i + 0.8);
     }
   }
+  bane.poles = [...poles, ...cloth.flatMap((c) => [-1, 1].map((s) => [c.x + Math.cos(c.turn) * 2.45 * s, c.z - Math.sin(c.turn) * 2.45 * s]))]; // så den som tegner en bane, ser hvor de står
   // Stolpene er tynne og vanskelige å se om natten, så i historien går man rett forbi dem. På banene i duellen står de faste i duellbaner.js.
   const out = [];
   if (glow.length) out.push(new THREE.Mesh(mergeGeometries(glow), look.prop(0xffa040, { glow: 1.6 })), look.billboards(halos, set.halo));
