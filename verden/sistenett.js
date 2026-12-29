@@ -8,7 +8,7 @@ import { number, short } from './fellesskap.js';
 import { PLAYERS, PALS as COMPANIONS, gap, wrap } from './medspillere.js';
 import { play } from './oppgaver.js';
 import { clock as mmss } from './smaatt.js';
-import { DRUM, HEAD, PALS, ROUND, SAFE } from './sisten.js';
+import { DRUM, HEAD, OPEN, PALS, ROUND, SAFE } from './sisten.js';
 import { lagoonAt } from './villmark.js';
 
 const KIND = 'sisten';
@@ -85,7 +85,7 @@ export class TagNet {
   }
 
   // Kan vi leke med andre her? Ikke i modusene som også er i jungelen, og ikke mens historien begynner.
-  get live() { return this.room.inside && this.game.bane.key === PLACE && !this.tag.chapter.first && !this.tag.chapter.story; }
+  get live() { return OPEN && this.room.inside && this.game.bane.key === PLACE && !this.tag.chapter.first && !this.tag.chapter.story; }
   get on() { return this.member; }
   // Viser apene det samme som hos en annen? Da finner de ikke på noe selv.
   get mirrors() { return Boolean(this.stage && this.stage !== 'samles' && !this.leads && (this.member || !this.tag.on)); }

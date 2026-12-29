@@ -1,4 +1,5 @@
 // Lar deg gå rundt i en bane, både på skjermen og i VR.
+import { gather } from './sammekall.js';
 import { BehindWalls } from './bakvegg.js';
 import * as THREE from 'three';
 import { shared } from './flater.js';
@@ -24,7 +25,7 @@ import { DROP, Plunge } from './dypet.js';
 import { RiseFilm, SleepFilm } from './sover.js';
 import { Waking } from './vaakne.js';
 import { leapsIn } from './gaainn.js';
-import { Sharpness } from './skarphet.js';
+import { RATE, Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
 import { hold } from './senere.js';
@@ -419,6 +420,7 @@ export class Game {
     await this.breathe(travelling);
     this.endTrip();
     this.quest.enter(bane);
+    for (const { group } of [world, this.quest]) gather(group, this.renderer); // like ting tegnes i ett kall
     this.place(this.quest.chapter?.begins ?? start);
     if (!travelling) this.setAsleep(false); // er brillene av mens du reiser, venter spillet til de er på igjen
     this.setLight(false);
@@ -566,8 +568,9 @@ export class Game {
     stop?.();
     await this.renderer.xr.setSession(session);
     this.entering = false;
-    // Quest 2 holder 72 bilder i sekundet. Da får den mest tid på hvert bilde.
-    session.updateTargetFrameRate?.(72).catch(() => {});
+    // Målet er 72 bilder i sekundet på alle briller. Kan de ikke det, tar vi det nærmeste over.
+    const rate = [...session.supportedFrameRates ?? []].sort((a, b) => a - b).find((r) => r >= RATE) ?? RATE;
+    session.updateTargetFrameRate?.(rate)?.catch(() => {});
   }
 
   readControllers(move, delta) {
@@ -981,6 +984,7 @@ export class Game {
     const { renderer, scene } = this;
     const changed = [];
     scene.traverse((o) => {
+      if (o.userData.within) return; // tegnes av sammekall.js
       changed.push([o, o.visible, o.frustumCulled]);
       o.visible = true;
       o.frustumCulled = false;
@@ -1606,7 +1610,8 @@ export class Game {
       for (const [side, h] of Object.entries(this.held)) {
         const palm = h.position.clone().addScaledVector(h.direction, PALM);
         const { sofa, arcade, toys } = this.quest?.lobby ?? {};
-        if (!sofa?.near(palm) && !arcade?.near(palm) && !toys?.pong.plays(side)) palms[side] = palm; // racketen skal ikke dra deg bortover når du slår lavt
+        const pets = this.quest?.lobby?.pets ?? this.quest?.chapter?.pets; // hånda klapper dyret, den drar deg ikke bortover
+        if (!sofa?.near(palm) && !arcade?.near(palm) && !toys?.pong.plays(side) && !pets?.near?.(palm)) palms[side] = palm; // racketen skal ikke dra deg bortover når du slår lavt
       }
       // Et høyt monster drar seg fram som apen, med gulvet like langt under skuldrene. Ellers nådde ikke hendene ned.
       const up = this.upAt(this.head.x, this.head.z);

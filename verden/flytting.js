@@ -66,6 +66,7 @@ const STORES = {
   [`chimps.lagret.annen${T}`]: last,
   [`chimps.hjemme${T}`]: any,
   [`chimps.gjengen${T}`]: last,
+  [`chimps.dyr${T}`]: last,
   [`chimps.ny${T}`]: both,
   [`chimps.sisten${T}`]: last,
   [`chimps.sperret${T}`]: last,

@@ -20,6 +20,7 @@ import { PAVILION } from './toppbygg.js';
 import { outside } from './vakter.js';
 import { Day } from './vennedag.js';
 import { Buddy } from './vennevaner.js';
+import { PetChoice } from './velgdyr.js';
 
 const { x: X, z: Z, rx, rz, high: HIGH } = PAVILION;
 const TURN = -Math.atan2(-SUN.x, -SUN.z) / (Math.PI / 2); // du overtar der du satt, mellom Kiki og Bo, og ser mot sola
@@ -98,7 +99,9 @@ export class TopLife {
     if (this.home) { this.arrive(); return; }
     if (game.quest.finale) { for (const m of this.mates) m.chimp.root.visible = false; return; }
     if (top.open) this.company();
-    if (chapter.story) return;
+    if (chapter.story) { this.pets?.leave(); this.pets = null; return; }
+    if (top.open && this.day && !game.trip && wasHome()) this.pets ??= new PetChoice(this);
+    this.pets?.update(delta);
     this.cuddle?.update(delta, this.mates);
     if (top.open) this.day?.update(delta); else for (const m of this.mates) m.chimp.root.visible = false;
     this.ask();
@@ -113,7 +116,7 @@ export class TopLife {
     if (kiki && !kiki.busy && gap(kiki, GONG) < 9) answer(kiki, { times: 1 });
   }
 
-  leave() { this.gone = true; this.day?.leave(); this.day = null; for (const m of this.mates.splice(0)) m.dispose(); }
+  leave() { this.gone = true; this.pets?.leave(); this.pets = null; this.day?.leave(); this.day = null; for (const m of this.mates.splice(0)) m.dispose(); }
 }
 
 // Gongen er slått på, og UFO-en kommer tilbake og tar dere med en gang, se hentetigjen.js.

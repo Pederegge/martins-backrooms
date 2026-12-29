@@ -19,7 +19,7 @@ import { LeafRoom } from './loevrom.js';
 import { ICE, METAL, SUN, beams, limelight, lights, pane, tinted } from './lysramme.js';
 import { nameTag } from './medspillere.js';
 import { LEVELS } from './nivaaer.js';
-import { buy, owns, points, priceOf, putOn, worn } from './oppgaver.js';
+import { buy, goal, owns, points, priceOf, putOn, saveFor, worn } from './oppgaver.js';
 import { bareClothes, live, loose, takeOff, wear } from './pynt-paa.js';
 import { roleSign } from './rolletegn.js';
 import { chest, medal, picture, sheetOf } from './rombilder.js';
@@ -526,7 +526,8 @@ export class ShopRoom {
       return;
     }
     const price = pick.good && priceOf(pick.id);
-    if (!pick.good?.price || points() < price) return;
+    if (!pick.good?.price) return;
+    if (points() < price) { saveFor(pick.id); game.sound.once(goal() ? 'ping' : 'knapp'); return; }
     if (this.sure?.id !== pick.id) { this.sure = { id: pick.id, left: SURE }; return; }
     this.sure = null;
     if (!buy(pick.id)) return;
@@ -679,7 +680,7 @@ export class ShopRoom {
     b.text(hint, 48, y + 84, 30, own ? LEAF : SOFT, { room: 500 });
     const box = [RIGHT[0] - 48 - 260, y + 70, 260, 84];
     if (own) b.key('act', on ? 'TAKE OFF' : 'WEAR IT', box, () => this.press(), { gold: !on, size: 38 });
-    else if (price) b.key('act', this.sure?.id === pick.id ? 'SURE?' : `BUY  ${price}`, box, () => this.press(), { gold: short <= 0, off: short > 0, size: 38 });
+    else if (price) b.key('act', this.sure?.id === pick.id ? 'SURE?' : short > 0 ? (goal() === pick.id ? 'SAVING UP' : 'SAVE FOR IT') : `BUY  ${price}`, box, () => this.press(), { gold: short <= 0 || goal() === pick.id, size: short > 0 ? 32 : 38 });
   }
 
   drawFoot() {

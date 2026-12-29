@@ -42,12 +42,16 @@ import { FIRES, Village } from './landsby.js';
 import { ForestFolk } from './skogfolk.js';
 import { Trifles } from './smaadeler.js';
 import { JoinIn } from './bli-med.js';
+import { Favours } from './oppdragjungel.js';
+import { PetFood } from './dyremat.js';
+import { PetsAlong } from './dyrevenn.js';
 import { buildNooks } from './skogrom.js';
 import { buildTemple } from './tempelplass.js';
 import { TopGate } from './toppport.js';
 import { night } from './villstoff.js';
 
 const [HURRY, EASY] = [11, 0.3]; // fra denne farten nedover, i meter i sekundet, er tyngden bare så stor del av det vanlige
+const FLOATY = 0.42; // drikken fra legen gjør deg lett som et blad
 const BUILT = 5; // så mange deler må du sette opp før det gir poeng for å bygge i dag
 
 export class Wilderness extends Secret {
@@ -76,6 +80,7 @@ export class Wilderness extends Secret {
       hit: ({ x, z }) => {
         const { mushrooms, course, ferd } = bane.scenery;
         for (const [list, seen] of [[MUSHROOMS, mushrooms], [CAPS, course?.caps], [FERD.CAPS, ferd]]) { const i = list.findIndex(([a, b]) => a === x && b === z); if (i >= 0) seen?.hit(i, air.uTime.value); }
+        this.favours?.active?.bounced?.(x, z);
       },
       reach: true,
       after: (spring) => { play('sprett', this.game.head); return this.race.after(spring, this.bounce.targets); },
@@ -100,6 +105,8 @@ export class Wilderness extends Secret {
     if (bane.race && !first && ShopGate.open) this.gate = new ShopGate(this.game, this.group, bane);
     if (bane.race && !first) { this.rides = new Rides(this); this.swingway = new Swingway(this); }
     if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this), village: new Village(this), folk: new ForestFolk(this), join: new JoinIn(this) });
+    if (this.join) this.favours = new Favours(this); // tolv aper som trenger hjelp før festen
+    if (this.join) { this.food = new PetFood(this); this.pets = new PetsAlong(this.game, this.top.both, this.tag.ways, { food: () => this.food.offer() }); }
     if (bane.race) { buildNooks(this); buildTemple(this); }
     if (this.village) this.trifles = new Trifles([...bane.rests.list.map((r) => r.object).filter((m) => /^(bark|wood) \d \d$/.test(m.name)), ...this.village.group.children.filter((m) => m.isMesh && m.position.lengthSq() === 0)]);
     if (first) for (const r of bane.rests.list) if (r.low < Infinity) r.low = -Infinity; // på turen er kameraet andre steder enn hodet ditt, så da hviler ikke skogen
@@ -145,14 +152,14 @@ export class Wilderness extends Secret {
     if (this.race?.on) return { name: 'THE RACE', stop: () => this.race.stop('Stopped. Hit the gong\nto try again.') };
     if (this.course?.on) return { name: 'THE RACE', stop: () => this.course.stop() };
     if (this.tag?.on) return { name: 'THE GAME', stop: () => this.tag.finish(null) };
-    return null;
+    return this.favours?.running ?? null;
   }
 
   get beacon() { return this.race?.beacon ?? null; }
 
   get builds() { return BUILDING; } // tastelinja viser ikke Build når byggingen er skjult
 
-  get lines() { return this.top?.open ? this.top.lines : this.tag?.lines ?? this.race?.lines ?? this.course?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
+  get lines() { return this.top?.open ? this.top.lines : this.tag?.lines ?? this.race?.lines ?? this.course?.lines ?? this.favours?.lines ?? ['Golden coconuts', `${this.bananas?.size ?? 0} of ${BANANAS.length}`]; }
 
   // Huskene i basen er tau som alle andre, så tauene lages på nytt når det kommer en til.
   hang(swings) {
@@ -192,6 +199,7 @@ export class Wilderness extends Secret {
     if (this.top.open) { if (!this.play.press()) this.top.press(); return; }
     if (this.use.resting) { this.use.press(); return; }
     for (const place of [this.camp, this.village?.play]) if (place?.resting) { place.press(); return; }
+    if (this.favours?.press()) return;
     if (this.race.on && !this.race.done) this.race.stop('Race stopped.');
     else if (this.race.near) this.race.strike(this.race.near);
     else if (this.hut.on) this.hut.toggle();
@@ -234,7 +242,7 @@ export class Wilderness extends Secret {
     return false;
   }
 
-  pressSwing() { if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); if (this.village?.play.click()) return true; if (this.camp?.click()) return true; if (!this.busy && this.join?.push()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
+  pressSwing() { if (this.pets?.aimed) return true; if (this.gong.press(true)) return true; if (!this.top.open && this.rings()) return true; if (this.top.open && !this.story) return this.play.click(); if (this.village?.play.click()) return true; if (this.camp?.click()) return true; if (!this.busy && this.join?.push()) return true; return this.busy ? false : this.hut.place() || this.gathering.click(); }
 
   pressFire() { return this.busy ? false : this.hut.remove(); }
 
@@ -264,6 +272,7 @@ export class Wilderness extends Secret {
     this.topgate.update(delta);
     this.gong.update(delta);
     this.life?.update(delta);
+    this.pets?.update(delta, !this.story && !game.quest.finale);
     if (!this.story?.flight) this.plunge.update(delta);
     this.rides?.update(delta);
     this.swingway?.update(delta);
@@ -273,7 +282,7 @@ export class Wilderness extends Secret {
       if (this.first) this.toys();
       return;
     }
-    this.plank.update(delta, this.top.open ? { lines: this.lines, news: 'top' } : { lines: this.lines, keep: Boolean(this.race.lines), news: this.tag.lines || (this.course.lines && !this.race.lines) ? `${this.lines[0]}${this.tag.lines ? ` ${parseInt(this.lines[1], 10)}` : ''}` : `${this.bananas.size}` });
+    this.plank.update(delta, this.top.open ? { lines: this.lines, news: 'top' } : { lines: this.lines, keep: Boolean(this.race.lines), news: this.tag.lines || (this.course.lines && !this.race.lines) ? `${this.lines[0]}${this.tag.lines ? ` ${parseInt(this.lines[1], 10)}` : ''}` : this.favours?.news ?? `${this.bananas.size}` });
     if (this.top.open) { if (this.hut.on) this.hut.toggle(); this.tag.net.away(); return; } // det som skjer på bakken, venter til du er nede igjen
     if (this.bounce.stale) Object.assign(this.bounce, { stale: false, targets: this.springs });
     this.bounce.update(delta);
@@ -295,6 +304,8 @@ export class Wilderness extends Secret {
     this.trifles?.update(this.game.head);
     this.folk?.update(delta, !this.top?.open);
     this.join?.update(delta);
+    this.favours?.update(delta);
+    this.food?.update(delta);
     this.fort?.update(delta);
   }
 
@@ -304,7 +315,7 @@ export class Wilderness extends Secret {
     const { game } = this;
     if (!game.arms) return;
     const fast = game.inVR ? -game.arms.velocity.y : game.fallSpeed || 0;
-    game.arms.pull = fast > HURRY && !game.homing && !this.story && lagoonAt(game.head.x, game.head.z) > 1 ? EASY : 1;
+    game.arms.pull = this.favours?.light ? FLOATY : fast > HURRY && !game.homing && !this.story && lagoonAt(game.head.x, game.head.z) > 1 ? EASY : 1;
   }
 
   leave() {
@@ -316,7 +327,10 @@ export class Wilderness extends Secret {
     this.play.leave();
     this.camp?.leave();
     this.village?.leave();
+    this.favours?.leave();
     this.join?.leave();
+    this.pets?.dispose();
+    this.food?.dispose();
     this.folk?.leave();
     this.fort?.dispose();
     this.topgate.leave();

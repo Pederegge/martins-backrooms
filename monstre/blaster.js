@@ -6,7 +6,7 @@
 // Minibossen skyter også. Kulene dens er store og trege, og du kan slå dem tilbake med sverdet.
 import * as THREE from 'three';
 import { HEIGHT } from '../verden/bane.js';
-import { join } from '../verden/flater.js';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { loadFigure } from './figur.js';
 import { fistAt } from './kropp.js';
 import { HOLDS, LOADS } from './ladninger.js';
@@ -137,9 +137,19 @@ const READ = 5; // så nær må du være for å lese tallet, i meter
 // Slår sammen delene av samme metall til én, så de tegnes i ett kall.
 function sew(root, list) {
   const shapes = list.map((m) => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); });
-  const mesh = new THREE.Mesh(join(shapes), list[0].material);
+  const mesh = new THREE.Mesh(mergeGeometries(shapes), list[0].material);
   root.remove(...list);
   root.add(mesh);
+}
+
+// Et helt våpen som bare ligger der, ett kall for hvert materiale.
+export function sewn(root) {
+  const parts = root.children.filter((m) => m.isMesh && m.visible && !m.children.length);
+  for (const material of new Set(parts.map((m) => m.material))) {
+    const list = parts.filter((m) => m.material === material);
+    if (list.length > 1) sew(root, list);
+  }
+  return root;
 }
 
 // Våpenet er bygget i Blender (verktoy/lag_blaster.py). Løpet peker langs minus Z, og hånden er i origo.
@@ -190,7 +200,8 @@ export function blasterMesh({ still = false } = {}) {
       mesh.quaternion.copy(o.quaternion);
       root.add(mesh);
     });
-    if (still) sew(root, Object.values(parts).filter((m) => m.material === steel));
+    const moves = still ? [] : [parts.Lop, parts.Avtrekker]; // løpet og avtrekkeren rører seg når du skyter
+    sew(root, Object.values(parts).filter((m) => m.material === steel && !moves.includes(m)));
   }).catch(console.error);
   // Kulen som vokser foran munningen, og glansen rundt.
   const [orb, blob] = [boltMesh(PLASMA), blobMesh()];
