@@ -23,18 +23,18 @@ import { Pipe } from './ror.js';
 import { enter, openList } from './toppliste.js';
 import { livesIn } from './valg.js';
 
-// Slik kan en etasje se ut. other er det andre slaget rom på den samme etasjen. Rekkefølgen er ny hver runde, og ingen kommer igjen før alle er brukt.
+// Slik kan en etasje se ut. other er det andre slaget rom på den samme etasjen. Rekkefølgen er ny hver runde, og ingen kommer igjen før alle er brukt. Her er det skummelt, så lampene er matte. Sterke farger hører til på glade steder.
 const LOOKS = [
   { style: 1, colour: 'varm', fogColour: 'gul', darkness: 0.1, fog: 0.12, music: 'morke', sounds: ['summing', 'knirk', 'skritt'] },
   { style: 2, colour: 'hvit', fogColour: 'gra', darkness: 0.2, fog: 0.14, music: 'spilledase', sounds: ['drypp', 'drypp', 'metall'], pools: 4 },
   { style: 3, colour: 'hvit', fogColour: 'gra', darkness: 0.18, fog: 0.22, music: 'morke', sounds: ['vind', 'banking', 'metall'] },
-  { style: 4, colour: 'rod', fogColour: 'rod', darkness: 0.2, fog: 0.18, music: 'kor', sounds: ['piping', 'metall', 'torden'] },
-  { style: 5, colour: 'bla', fogColour: 'bla', darkness: 0.1, fog: 0.16, music: 'romskip', sounds: ['summing', 'hvisking', 'piping'] },
-  { style: 1, colour: 'varm', other: { style: 2, colour: 'gronn' }, fogColour: 'gronn', darkness: 0.12, fog: 0.14, music: 'spilledase', sounds: ['knirk', 'drypp', 'summing'], pools: 2 },
-  { style: 3, colour: 'varm', other: { style: 4, colour: 'rod' }, fogColour: 'gra', darkness: 0.16, fog: 0.16, music: 'morke', sounds: ['banking', 'metall', 'vind'] },
-  { style: 2, colour: 'gronn', other: { style: 3, colour: 'hvit' }, fogColour: 'gronn', darkness: 0.14, fog: 0.2, music: 'kor', sounds: ['drypp', 'pust', 'metall'], flood: true },
-  { style: 4, colour: 'varm', other: { style: 1, colour: 'lilla' }, fogColour: 'gul', darkness: 0.14, fog: 0.14, music: 'morke', sounds: ['piping', 'knirk', 'hvisking'] },
-  { style: 3, colour: 'lilla', other: { style: 2, colour: 'bla' }, fogColour: 'bla', darkness: 0.12, fog: 0.18, music: 'romskip', sounds: ['vind', 'drypp', 'hvisking'], pools: 3 },
+  { style: 4, colour: 'rust', fogColour: 'gra', darkness: 0.2, fog: 0.18, music: 'kor', sounds: ['piping', 'metall', 'torden'] },
+  { style: 5, colour: 'kald', fogColour: 'gra', darkness: 0.1, fog: 0.16, music: 'romskip', sounds: ['summing', 'hvisking', 'piping'] },
+  { style: 1, colour: 'varm', other: { style: 2, colour: 'syk' }, fogColour: 'gra', darkness: 0.12, fog: 0.14, music: 'spilledase', sounds: ['knirk', 'drypp', 'summing'], pools: 2 },
+  { style: 3, colour: 'varm', other: { style: 4, colour: 'rust' }, fogColour: 'gra', darkness: 0.16, fog: 0.16, music: 'morke', sounds: ['banking', 'metall', 'vind'] },
+  { style: 2, colour: 'syk', other: { style: 3, colour: 'hvit' }, fogColour: 'gra', darkness: 0.14, fog: 0.2, music: 'kor', sounds: ['drypp', 'pust', 'metall'], flood: true },
+  { style: 4, colour: 'varm', other: { style: 1, colour: 'sot' }, fogColour: 'gul', darkness: 0.14, fog: 0.14, music: 'morke', sounds: ['piping', 'knirk', 'hvisking'] },
+  { style: 3, colour: 'sot', other: { style: 2, colour: 'kald' }, fogColour: 'gra', darkness: 0.12, fog: 0.18, music: 'romskip', sounds: ['vind', 'drypp', 'hvisking'], pools: 3 },
 ];
 const BLACKOUT = { from: 2, share: 0.6, wait: [18, 30], lasts: 7, light: 0.14 }; // strømmen kan gå fra og med denne etasjen: hvor ofte, når, hvor lenge, og hvor mye lys som er igjen
 const HIGHEST = 20;      // gulvet blir aldri dypere enn dette, i ruter

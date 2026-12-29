@@ -154,7 +154,7 @@ function slant(bane, share, keep) {
 // wide og high er størrelsen på gulvet i ruter. nooks er antall gjemmesteder, solid hvor mange steder gulvet er borte,
 // open hvor stor del av veggene som tas bort igjen, lamps hvor stor del av lampene som virker,
 // apart hvor mange ruter det er mellom dem, og pools hvor mange dammer det er på gulvet.
-// shape er en av SHAPES, og slanted hvor mange av hjørnene som er skrå. other er { style, colour } i den ene delen av gulvet, og wings det samme for hvert av de fire hjørnene i quarters.
+// shape er en av SHAPES, og slanted hvor mange av hjørnene som er skrå. other er { style, colour } i den ene delen av gulvet, og wings { style, colour, lamps, flicker } for hvert av de fire hjørnene i quarters.
 // flood setter en del av gulvet under vann, og secrets er hvor mange lukkede rom det er bak en falsk vegg. De står i bane.secrets, og bare du kan gå inn.
 export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, open = 0.12, lamps = 0.75, flicker = 0.18, apart = 3, pools = 0, colour = 'varm', to = 'martins-kart', shape = 'maze', slanted = 0, other = null, wings = null, flood = false, secrets = 0 } = {}) {
   const bane = new Bane();
@@ -261,8 +261,9 @@ export function halls({ wide = 14, high = 14, style = 1, nooks = 6, solid = 3, o
   const taken = (x, y) => spots.some((s) => s.x === x && s.y === y);
   for (const [x, y] of inside) {
     if ((x - x0) % apart !== 1 || (y - y0) % apart !== 1 || taken(x, y)) continue;
-    const works = Math.random() < lamps;
-    bane.things.push({ type: 'lampe', x, y, colour: wings?.[bane.wingAt(x, y)]?.colour ?? (other && bane.floorAt(x, y) === other.style ? other.colour : colour), mode: !works ? 'odelagt' : Math.random() < flicker ? 'flimrer' : 'lyser' });
+    const wing = wings?.[bane.wingAt(x, y)];
+    const works = Math.random() < (wing?.lamps ?? lamps);
+    bane.things.push({ type: 'lampe', x, y, colour: wing?.colour ?? (other && bane.floorAt(x, y) === other.style ? other.colour : colour), mode: !works ? 'odelagt' : Math.random() < (wing?.flicker ?? flicker) ? 'flimrer' : 'lyser' });
   }
   bane.things.push({ type: 'lampe', x: middle, y: low, colour, mode: 'lyser' }, { type: 'start', ...start }, { type: 'portal', x: middle + 1, y: low + 1, colour: 'bla', turn: 3, to });
   const steps = stepsFrom(bane, start);
