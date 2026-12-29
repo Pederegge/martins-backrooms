@@ -389,10 +389,15 @@ export async function fromCode(code) {
 // Kartet Martin tegnet på ark, gjort om til ruter.
 export const martinsKart = () => loadMap('martins-kart');
 
+// Deler av banene som ellers først hentes når man kommer dit. Alt som hentes med import() underveis, må stå her eller i MAPS, ellers blir det nye filer mot gamle når en ny utgave kommer mens siden er åpen.
+// sperre/navn.cjs stopper hvis noe mangler.
+const LATER = ['villbygg', 'villdag', 'gulerom', 'stueting', 'mesterskap', 'oykapittel', 'ruinkapittel', 'innredning', 'soldekk', 'hytte', 'skytebane', 'romning', 'sandjungel', 'duellute', 'duellby', 'jungel', 'romningsoy', 'hus', 'arena', 'maaler'];
+
 // Henter koden og kartene til alle banene mens forsiden står åpen, så hele turen blir med samme utgave.
 export const holdAll = () => Promise.allSettled([
   ...Object.values(MAPS).map((path) => (path.endsWith('.js') ? import(path) : sameJson(new URL(path, import.meta.url)))),
-  ...['gulerom', 'kjeller', 'sikt', 'lobbysikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))), import('./gulerom.js'), import('./stueting.js'), import('./oykapittel.js'), import('./ruinkapittel.js'),
+  ...['gulerom', 'kjeller', 'sikt', 'lobbysikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))),
+  ...LATER.map((name) => import(`./${name}.js`)),
 ]);
 
 // portal er den du kom gjennom. Den kan si hvilken etasje det neste kartet er.
