@@ -415,7 +415,7 @@ export function beacon(x, z, rgb, deep = SEA) {
       uniform sampler2D uNoise; uniform vec3 uTint; uniform float uTime, uFog; varying vec2 vUv; varying vec3 vWorld, vOut;
       void main() {
         vec3 to = vWorld - cameraPosition; float d = length(to);
-        float thin = pow(abs(dot(normalize(vOut), to / d)), 1.4);
+        float thin = pow(abs(dot(normalize(vOut), to / d)), 3.0);
         float ray = 0.35 + texture2D(uNoise, vec2(vUv.x * 2.0, vUv.y * 0.6 - uTime * 0.05)).r;
         gl_FragColor = vec4(uTint * thin * ray * pow(1.0 - vUv.y, 1.2) * smoothstep(0.02, 0.24, vUv.y) * 0.2 * exp(-pow(d * uFog * 0.5, 1.3)) * smoothstep(0.6, 9.0, d), 1.0); // tynn når du er framme, så du ser perlen
         #include <colorspace_fragment>
