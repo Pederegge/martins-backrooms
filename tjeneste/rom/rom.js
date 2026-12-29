@@ -68,14 +68,19 @@ async function enterOpen(request, env, asked) {
   // Om spilleren er gammel nok, vet bare spillet. Er tale 'f', er den yngre, og da må tjenesten selv ha et ja fra en forelder.
   const child = asked.get('tale') === 'f';
   const yes = child && await parentSaid(env, who);
-  const talk = talkOpen(env) && (yes || asked.get('tale') === '1');
+  const meets = talkOpen(env) && (yes || asked.get('tale') === '1'); // tale med fremmede
+  // Vennene fra rommet med kode hører hverandre her også når talen med fremmede er av. flokk er koden dere kom fra, og vennetale er som tale, men gjelder bare dem.
+  const flock = /^\d{6}$/.test(asked.get('flokk') ?? '') ? asked.get('flokk') : null;
+  const how = flock && friendsOpen(env, asked.get('ord')) ? asked.get('vennetale') : null;
+  const mates = how === '1' || (how === 'f' && await parentSaid(env, who, FRIENDS));
+  const no = !mates && ((child && !yes) || how === 'f');
   const blocked = (asked.get('sperret') ?? '').split('.').filter((k) => k.length === KEY).slice(-BLOCKS);
   let not = null;
   for (let i = 0; i < 3; i++) {
     const { code, out, wait } = await hall(env).place({ who, team, size: Number(asked.get('n')) || 1, not, place, own });
     if (out) return refuse(NO.pause);
     if (wait) return refuse(NO.wait);
-    const answer = await openOf(env, code).fetch(`https://rom/${code}/apen`, { headers: { Upgrade: 'websocket', 'x-spiller': JSON.stringify({ text, who, name, born, team, talk, child, no: child && !yes, place, blocked }) } });
+    const answer = await openOf(env, code).fetch(`https://rom/${code}/apen`, { headers: { Upgrade: 'websocket', 'x-spiller': JSON.stringify({ text, who, name, born, team, talk: meets || mates, meets, mates, flock, child: child || how === 'f', no, place, blocked }) } });
     if (answer.status === 101) return answer;
     not = code;
   }
@@ -156,7 +161,7 @@ export default {
 };
 
 export class Rom extends DurableObject {
-  enough = FRIENDS; // hvilke ja fra en forelder som gjelder her
+  enough() { return FRIENDS; } // hvilke ja fra en forelder som gjelder her
 
   constructor(ctx, env) {
     super(ctx, env);
@@ -165,6 +170,9 @@ export class Rom extends DurableObject {
     this.asked = new WeakMap(); // når vi sist sjekket jaet fra forelderen
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); // vekker ikke rommet
   }
+
+  // Fordeleren teller timene til taket på kostnaden. Den får et merke for rommet, og ikke koden. Svarer den ikke, går rommet som før.
+  async count() { try { await hall(this.env).friendly(this.ctx.id.toString(), this.people().length); } catch { /* da telles ikke dette */ } }
 
   // De som er her, den som har vært her lengst først. Hver har { seat, order, me, locked }.
   people(but = null) {
@@ -186,6 +194,7 @@ export class Rom extends DurableObject {
     ours.serializeAttachment({ seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, locked: false, room: code, ...voice });
     ours.send(JSON.stringify({ t: 'hei', code, seat, boss: here[0]?.seat ?? seat, ...(text && { nr: text, name: voice.name, tale: voice.talk }), ...(no && { nei: true }), ...(this.env.EIER && { sikker: true }), who: here.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, eier: p.owner })) }));
     this.tell({ t: 'inn', seat, name: voice.name, talk: voice.talk }, ours);
+    this.ctx.waitUntil(this.count());
     return new Response(null, { status: 101, webSocket: theirs });
   }
 
@@ -230,8 +239,8 @@ export class Rom extends DurableObject {
   async still(ws) {
     this.asked.set(ws, Date.now());
     const { mark, who } = ws.deserializeAttachment();
-    if (await parentSaid(this.env, mark ?? who, this.enough)) return;
-    const mine = { ...ws.deserializeAttachment(), talk: false };
+    if (await parentSaid(this.env, mark ?? who, this.enough(ws.deserializeAttachment()))) return;
+    const mine = { ...ws.deserializeAttachment(), talk: false, meets: false, mates: false };
     ws.serializeAttachment(mine);
     this.hush(ws, mine);
     this.send(ws, JSON.stringify({ t: 'taus' }));
@@ -404,6 +413,7 @@ export class Rom extends DurableObject {
     if (!mine || mine.gone) return;
     const was = [...this.people(ws), mine].sort((a, b) => a.order - b.order)[0];
     ws.serializeAttachment({ ...mine, gone: true });
+    this.ctx.waitUntil(this.count());
     const [next] = this.people(ws);
     if (!next) return;
     if (was === mine && mine.locked) next.ws.serializeAttachment({ ...next.ws.deserializeAttachment(), locked: true });
@@ -417,7 +427,14 @@ export class Rom extends DurableObject {
 // Et rom i den åpne lobbyen, der ingen kjenner hverandre. Ingen er vert, ingen kan ta ut andre, og praten når bare dem som er i nærheten.
 // To der den ene har blokkert den andre, er her begge to, men ser og hører ikke noe til hverandre.
 export class Aapen extends Rom {
-  enough = EVERYONE;
+  enough(mine) { return mine.meets ? EVERYONE : FRIENDS; }
+
+  // Er de to venner fra det samme rommet med kode, og har begge tale?
+  pals(a, b) { return Boolean(a.mates && b.mates && a.flock === b.flock); }
+
+  // Har p tale, slik mine ser det? Har mine bare tale med vennene sine, er det bare de som teller.
+  talks(p, mine) { return this.pals(p, mine) || Boolean(p.meets && (mine.meets || !mine.talk)); }
+
   // Der hver av dem står, og det siste minuttet av praten deres. Bare i minnet.
   spots = new WeakMap();
   minutes = new WeakMap();
@@ -452,8 +469,8 @@ export class Aapen extends Rom {
     ours.serializeAttachment(mine);
     const mate = (p) => Boolean(mine.team && p.team === mine.team);
     const seen = this.seenBy(ours, mine);
-    ours.send(JSON.stringify({ t: 'hei', apen: true, nr: text, code: '', sted: mine.place, tall: seedOf(code), seat, boss: this.bossOf(ours, mine), name: mine.name, tale: mine.talk, ...(no && { nei: true }), ...(this.env.EIER && { sikker: true }), who: seen.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, eier: p.owner, lag: mate(p) })) }));
-    for (const p of seen) this.send(p.ws, JSON.stringify({ t: 'inn', seat, name: mine.name, talk: mine.talk, lag: mate(p) }));
+    ours.send(JSON.stringify({ t: 'hei', apen: true, nr: text, code: '', sted: mine.place, tall: seedOf(code), seat, boss: this.bossOf(ours, mine), name: mine.name, tale: mine.talk, ...(no && { nei: true }), ...(this.env.EIER && { sikker: true }), who: seen.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: this.talks(p, mine), eier: p.owner, lag: mate(p) })) }));
+    for (const p of seen) this.send(p.ws, JSON.stringify({ t: 'inn', seat, name: mine.name, talk: this.talks(mine, p), lag: mate(p) }));
     await this.count();
     return new Response(null, { status: 101, webSocket: theirs });
   }
@@ -552,10 +569,13 @@ export class Aapen extends Rom {
     this.check(ws, mine);
     const all = this.seenBy(ws, mine);
     const reach = all.length >= CROWD ? CLOSER : REACH;
-    const to = all.filter((p) => p.talk && !p.muted?.includes(mine.who) && ((mine.team && p.team === mine.team) || this.near(ws, p.ws, reach)));
+    const to = all.filter((p) => p.talk && !p.muted?.includes(mine.who) && (this.pals(mine, p) || (mine.meets && p.meets && ((mine.team && p.team === mine.team) || this.near(ws, p.ws, reach)))));
     if (!to.length) return;
-    if (!this.minutes.has(ws)) this.minutes.set(ws, new Minute());
-    this.minutes.get(ws).add(data);
+    // Det bare vennene dine hører, tas det aldri vare på.
+    if (to.some((p) => !this.pals(mine, p))) {
+      if (!this.minutes.has(ws)) this.minutes.set(ws, new Minute());
+      this.minutes.get(ws).add(data);
+    }
     const out = new Uint8Array(data.byteLength + 1);
     out[0] = mine.seat;
     out.set(new Uint8Array(data), 1);
