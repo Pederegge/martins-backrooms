@@ -26,7 +26,7 @@ const MAKES = 8;                      // koder vi prøver før vi gir opp å fin
 // Hvorfor forbindelsen ble lukket. Spillet leser tallene, se WHY i verden/rom.js.
 const NO = { full: 4001, none: 4002, locked: 4003, kicked: 4004, many: 4005, old: 4006, rude: 4007, enemy: 4008, shut: 4009, pause: 4010, wait: 4011, moved: 4012 };
 const STILL = 60e3;                   // så ofte sjekker vi at forelderen ikke har tatt jaet tilbake mens barnet prater
-const REACH = 14;                     // meter. Lenger unna enn dette går ikke praten i den åpne lobbyen
+const [REACH, CLOSER, CROWD] = [14, 9, 8]; // meter. Lenger unna enn dette går ikke praten på et åpent sted. Er det flere enn CROWD der, når den kortere, så den ikke blir støy
 // Et tall fra 1 til 999999 som er likt for alle i rommet, så de får den samme banen.
 const seedOf = (code) => 1 + (parseInt(code.replaceAll('-', '').slice(0, 8), 16) % 999999);
 // Det fremmede kan si til hverandre: at den bruker evnen sin, og apelyder. I Sandbox deler dere lekene, og i jungelen ser dere basen til den som kom først.
@@ -541,16 +541,18 @@ export class Aapen extends Rom {
   }
 
   // Er de to nær nok til å høre hverandre? Står en så stille at vi ikke vet hvor den er, hører den ingenting ennå.
-  near(a, b) {
+  near(a, b, reach = REACH) {
     const [p, q] = [this.spots.get(a), this.spots.get(b)];
-    return Boolean(p && q && p.k === q.k && Math.hypot(p.x - q.x, p.z - q.z) < REACH);
+    return Boolean(p && q && p.k === q.k && Math.hypot(p.x - q.x, p.z - q.z) < reach);
   }
 
   // Lyden går bare til laget og til dem i nærheten som også har tale. Det siste minuttet ligger i minnet, i tilfelle noen melder fra.
   sound(ws, mine, data) {
     if (this.tooLoud(ws, data) || !mine.talk) return;
     this.check(ws, mine);
-    const to = this.seenBy(ws, mine).filter((p) => p.talk && !p.muted?.includes(mine.who) && ((mine.team && p.team === mine.team) || this.near(ws, p.ws)));
+    const all = this.seenBy(ws, mine);
+    const reach = all.length >= CROWD ? CLOSER : REACH;
+    const to = all.filter((p) => p.talk && !p.muted?.includes(mine.who) && ((mine.team && p.team === mine.team) || this.near(ws, p.ws, reach)));
     if (!to.length) return;
     if (!this.minutes.has(ws)) this.minutes.set(ws, new Minute());
     this.minutes.get(ws).add(data);

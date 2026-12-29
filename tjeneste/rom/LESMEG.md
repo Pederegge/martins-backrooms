@@ -24,11 +24,11 @@ Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sag
   - Stenge med en gang: `npx wrangler@latest secret delete AAPEN`. Alle som er inne, kobles fra, og ingen kommer inn igjen. Det trengs ingen ny utgave av spillet.
 - Spillet: `FOR_ALL` i `verden/rom.js` må være sant før knappen vises for alle.
 - Stengt i landene i `SHUT` i `aapent.js`, nå Storbritannia. Landet kommer fra Cloudflare og lagres ikke.
-- Hvert rom er på ett sted. Fordeleren setter deg i rommet på det stedet med flest folk, så lenge hele laget får plass. Det er plass til åtte i hvert rom i lobbyen og Sandbox og seks i jungelen (`seatsOf` i `aapent.js`), og et nytt åpnes når det trengs. Et lag er høyst fire.
+- Hvert rom er på ett sted. Fordeleren setter deg i rommet på det stedet med flest folk, så lenge hele laget får plass. Det er plass til 24 i hvert rom i lobbyen, 16 i jungelen og åtte i Sandbox (`seatsOf` i `aapent.js`, og `placesIn` i `verden/rom.js`), og et nytt åpnes når det trengs. Et lag er høyst fire.
 - Modusene er også åpne steder (`ROUNDS` i `aapent.js`): `sted=duell` finner en runde med plass til hele laget, og åpner en ny når de andre er fulle. Med `bare=1` er runden bare for laget. Meldingene i en runde vaskes i `cleanNews`, så setninger ikke går gjennom.
 - To som møtes på et åpent sted, kan bli et lag (`{ t: 'lag', seat }`) når begge har sagt ja. De får ikke et rom med kode, så reglene for tale med fremmede gjelder fortsatt.
-- Merk om antallet: Spillet må være ute med åtte farger (`NAMES` i `verden/rom.js`) før tjenesten legges ut med så mange plasser.
-- Drar du et annet sted, er du ute av det åpne rommet og tilbake i rommet til laget ditt. Fremmede blir ikke med inn i de andre modusene.
+- Merk om antallet: Spillet må være ute med 24 farger (`NAMES` i `verden/rom.js`) før tjenesten legges ut med så mange plasser. Hvordan brillene klarer å tegne så mange, står i `verden/flertall.js`.
+- Drar du et annet sted, er du ute av det åpne rommet og tilbake i rommet til laget ditt.
 - I lobbyen går bare plasseringen, utseendet, evnen til et monster, tre apelyder og praten mellom fremmede. Leker, hatter og møbler flyttes bare hos deg selv.
 - I Sandbox deler alle i rommet lekene, monstrene og apene. Bonks er alltid av. Banen er tilfeldig og lik for alle i rommet.
 - I jungelen er alle på besøk i basen til den som kom først. Bare den og laget kan bygge og ta ned, og det stoppes både i tjenesten og i spillet. Går den, er det basen til den neste. Ingens egen base endres av et besøk.
@@ -46,7 +46,7 @@ Her møtes spillere som ikke kjenner hverandre. **De er stengt til Peder har sag
 - For dem over 13. Spillet spør om fødselsåret første gang og lagrer bare om du er over 13, på brillene (`verden/alder.js`). Den som fyller 13 i år, regnes som yngre, for vi spør ikke om datoen. I Meta-utgaven kommer svaret fra aldersgruppen hos Meta. De over 13 snakker da uten å vente på foreldresjekken. Er aldersgruppen ukjent, er talen med fremmede av, og de spiller ellers med som vanlig.
 - Under 13 trengs ja fra en voksen. Familien svarer på et gangestykke på forsiden med `?family`. Alle andre går gjennom foreldresjekken under, og da er det svaret i tjenesten som gjelder, ikke det brillene sier.
 - Alderen er det spilleren selv som oppgir. Tjenesten kan ikke kontrollere den.
-- Lyden går til laget ditt overalt. Ellers går den bare til dem som er nærmere enn 14 meter, på samme sted, har tale, og ikke har dempet eller blokkert deg.
+- Lyden går til laget ditt overalt. Ellers går den bare til dem som er nærmere enn 14 meter, eller ni når det er flere enn åtte i rommet, på samme sted, har tale, og ikke har dempet eller blokkert deg.
 - Det siste minuttet av praten til hver spiller ligger i minnet i tjenesten, og bare det noen kunne høre. Går spilleren, er det borte.
 - Demp, blokker og meld fra i pausemenyen, under PLAYERS. Den nærmeste står øverst. Tavla i lobbyen virker også.
 - Hør lyden fra dem som er meldt: sett hemmeligheten `KONTROLL` til et langt, tilfeldig ord, og bruk `hor.mjs`. Uten `KONTROLL` kommer ingen til lyden.
@@ -68,7 +68,7 @@ Koden er i `forelder.js` her og i `verden/forelder.js`. **Av så lenge en av de 
 
 ### Taket på kostnaden
 
-Rommene koster mest, også når det er få i dem. Fordeleren teller timene de er åpne. 4600 timer i måneden er rundt 500 kroner med åtte som rører seg og snakker (regnet ut 29.12.2026 fra prisene under, ikke målt). Når 80 prosent er brukt, er det høyst 12 åpne rom på likt, og over taket høyst 4. Da står det WAITING FOR A PLACE på tavla, og spillet prøver igjen hvert tolvte sekund. Praten slås ikke av. Taket er altså mykt: fire rom døgnet rundt er rundt 2900 timer i måneden, så det kan i verste fall gå over. Rommene med kode er ikke med i tellingen.
+Rommene koster mest, også når det er få i dem. Fordeleren teller timene de er åpne. 4600 timer i måneden er rundt 500 kroner med åtte som rører seg og snakker. Et rom med 24 teller som 1,73 timer, og et med én som 0,68 (`tak.js`), så taket er det samme uansett hvor fulle rommene er (regnet ut 29.12.2026 fra prisene under, ikke målt). Når 80 prosent er brukt, er det høyst 12 åpne rom på likt, og over taket høyst 3. Da står det WAITING FOR A PLACE på tavla, og spillet prøver igjen hvert tolvte sekund. Praten slås ikke av. Taket er altså mykt: tre rom med 24 i, døgnet rundt, teller som rundt 3800 timer i måneden, så det kan i verste fall bli opp mot det dobbelte. Rommene med kode er ikke med i tellingen.
 
 ### Hva som lagres
 - Har en forelder sagt ja: merket til brillene, tidspunktet, og nøkkelen i lenken som tar det tilbake. Ikke e-post eller navn. Det slettes når det tas tilbake, og ellers etter 12 måneder. Da må forelderen svare på nytt. Personvernsiden lover det.

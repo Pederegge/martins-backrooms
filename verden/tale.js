@@ -21,6 +21,7 @@ const HOLD = 0.5;             // sekunder mikrofonen holdes åpen etter siste ly
 const [EACH, HEAP] = [20, 12]; // pakker i sekundet vi sender, og så mange på likt. Henger spillet mens du snakker, kommer resten av lyden samlet, og den er for gammel til å sendes
 const BEFORE = 2;             // pakker fra rett før du begynte, så starten på ordet er med
 const [WAIT, LATE] = [0.12, 0.45]; // så lenge venter vi med å spille av, og så langt etter kan vi bli
+const VOICES = 6;             // så mange du ikke kjenner, hører du på likt på et åpent sted, de nærmeste først. Med flere er det bare støy
 const MOUTH = 0.14;           // så nær munnen er hånden for et rop
 const HUNG = [-0.17, -0.15, -0.5]; // hvor merket er foran øynene
 
@@ -186,9 +187,19 @@ export class Voice {
     this.muted.delete(seat);
   }
 
+  // Snakker det nok av dem som er nærmere deg enn denne?
+  drowned(seat) {
+    const { guests } = this.together;
+    if (!this.room.open || this.room.mate(seat) || this.speakers.size < VOICES) return false;
+    const far = guests.get(seat)?.far ?? Infinity;
+    let nearer = 0;
+    for (const [s, { level }] of this.speakers) if (s !== seat && level > 0.05 && !this.room.mate(s) && (guests.get(s)?.far ?? Infinity) < far) nearer++;
+    return nearer >= VOICES;
+  }
+
   hear(seat, data) {
     const { context } = this.together.game;
-    if (!this.able || this.muted.has(seat) || !context) return;
+    if (!this.able || this.muted.has(seat) || !context || this.drowned(seat)) return;
     let s = this.speakers.get(seat);
     if (s?.broken) { s.stop(); s = null; }
     if (!s) this.speakers.set(seat, s = new Speaker(context));
