@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { wrap } from '../verden/smaatt.js';
 import { coarse } from '../verden/grovt.js';
 import { GroundShadow } from './bakkeskygge.js';
-import { Figure, loadFigure } from './figur.js';
+import { Figure, litMaterial, loadFigure } from './figur.js';
 import { Rigged } from './hund.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -18,7 +18,7 @@ const LINED = 5;             // lenger unna enn dette tegnes ikke streken, i met
 // whole er sekunder for et helt skritt, sit hvor mye det synker og heller når det sitter, og look hvor langt det kan snu hodet.
 export const SPECIES = {
   panda: { lid: [0.30, 0.08, 0.025], fur: 0.9, wide: 0.2, crown: [0.424, 0.185], gait: 'walk', whole: 0.46, sit: [0.050, -0.50], look: 1 },
-  katt: { lid: [0.24, 0.24, 0.27], fur: 0.8, wide: 0.18, crown: [0.438, 0.175], gait: 'walk', whole: 0.42, sit: [0.052, -0.54], look: 1.15 },
+  katt: { lid: [0.34, 0.205, 0.095], fur: 0.8, wide: 0.18, crown: [0.438, 0.175], whiskers: [0.022, 0.308, 0.282], gait: 'walk', whole: 0.42, sit: [0.052, -0.54], look: 1.15 },
   jaguar: { lid: [0.55, 0.24, 0.05], fur: 0.6, wide: 0.2, crown: [0.450, 0.185], gait: 'walk', whole: 0.42, sit: [0.058, -0.52], look: 1.1 },
   tapir: { lid: [0.13, 0.055, 0.028], fur: 0.5, wide: 0.21, crown: [0.452, 0.170], gait: 'walk', whole: 0.44, sit: [0.055, -0.46], look: 0.9 },
   oegle: { lid: [0.02, 0.24, 0.24], fur: 0, wide: 0.2, crown: [0.345, 0.190], gait: 'glide', whole: 0.36, sit: [0.040, -0.22], look: 1 },
@@ -40,6 +40,24 @@ const FAST = [2.1, 3.0];     // fra denne farten letter øgla, i meter i sekunde
 const [foot, axis, move] = [V(), V(), V()];
 const [q, back] = [new THREE.Quaternion(), new THREE.Quaternion()];
 
+// Værhår: fire tynne, bøyde strå på hver side av snuten. at er der de vokser ut, i figurens mål.
+let hairs = null;
+function whiskers([x, y, z]) {
+  if (hairs) return hairs;
+  const at = [];
+  for (const side of [-1, 1]) for (const [i, [rise, back, long]] of [[0.022, 0.012, 0.094], [0.004, 0.008, 0.104], [-0.016, 0.010, 0.094], [0.034, 0.004, 0.066]].entries()) {
+    const point = (k) => [side * (x + long * k), y - 0.004 * i + rise * k - 0.016 * k * k, z + back * k - 0.020 * k * k];
+    for (let n = 0; n < 5; n++) {
+      const [a, b] = [point(n / 5), point((n + 1) / 5)];
+      const [p, w] = [0.0011 * (1 - n / 5), 0.0011 * (1 - (n + 1) / 5)];
+      at.push(a[0], a[1] - p, a[2], b[0], b[1] - w, b[2], b[0], b[1] + w, b[2], a[0], a[1] - p, a[2], b[0], b[1] + w, b[2], a[0], a[1] + p, a[2]);
+    }
+  }
+  hairs = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  hairs.setAttribute('normal', new THREE.Float32BufferAttribute(at.map((_, i) => (i % 3 === 1 ? 0.8 : i % 3 === 2 ? 0.6 : 0)), 3));
+  return hairs;
+}
+
 export class SmallPet extends Rigged {
   constructor(file, kind, light, group, { x = 0, z = 0, heading = 0, ground = 0, size = 1 } = {}) {
     super();
@@ -56,6 +74,13 @@ export class SmallPet extends Rigged {
     this.root = figure.root;
     group.add(this.root);
     this.shadow = new GroundShadow(group);
+    if (own.whiskers) {
+      this.root.updateMatrixWorld(true);
+      const { Hode } = figure.bones;
+      this.hairs = new THREE.Mesh(whiskers(own.whiskers), litMaterial(new THREE.MeshBasicMaterial({ color: '#f4ead8', side: THREE.DoubleSide }), uniforms));
+      new THREE.Matrix4().copy(Hode.matrixWorld).invert().multiply(this.root.matrixWorld).decompose(this.hairs.position, this.hairs.quaternion, this.hairs.scale);
+      Hode.add(this.hairs);
+    }
     this.wings = Boolean(figure.bones.VingeL);
     this.trunk = Boolean(figure.bones.Snute1);
     Object.assign(this, { kind, own, x, z, heading, ground, size, high: 0, air: 0, speed: 0, phase: Math.random(), time: Math.random() * 20, spin: 0, yaw: 0, pitch: 0, roll: 0, wag: 0, ears: 0, wing: 0, down: 0, tip: 0, eats: 0, blink: 1 + Math.random() * 3, hop: 9, shake: 9, joy: 0.4 });
@@ -198,6 +223,7 @@ export class SmallPet extends Rigged {
     uniforms.uGaze.value.set(clamp((turn - this.yaw) * 0.3, -0.2, 0.2), 0);
     figure.update(delta, eye);
     const far = Math.hypot(this.x - eye.x, this.z - eye.z);
+    if (this.hairs) this.hairs.visible = far < 3;
     for (const m of this.lines) m.visible = far < LINED;
     const lift = Math.min(1, this.high / (0.6 * size));
     if (this.root.visible) this.shadow.lay(this.x + ahead * sin, this.ground + 0.006, this.z + ahead * cos, own.wide * size * (1 - 0.35 * lift), figure); else this.shadow.mesh.visible = false;
@@ -274,5 +300,5 @@ export class SmallPet extends Rigged {
     return q;
   }
 
-  dispose() { this.shadow.mesh.removeFromParent(); this.figure.dispose(); }
+  dispose() { this.hairs?.removeFromParent(); this.hairs?.material.dispose(); this.shadow.mesh.removeFromParent(); this.figure.dispose(); }
 }

@@ -153,6 +153,7 @@ const along = (Kind) => class Companion extends Kind {
     if (!lead.flies && (far > LOST || tall > 6 || this.slow > PATIENCE) && this.appear(lead, forward)) { this.sparkle(); this.show(delta); return; }
     if (this.stroked(delta)) { this.enjoy(delta, this.game.head); return; } // du kan klappe dyrene til de andre også
     if (this.dream > 0) { this.dream -= delta; this.show(delta, { pose: 'lie', closed: true, tilt: 0.2, happy: 1 }); return; }
+    if (mine && this.scent && this.sniffs(delta, lead)) return;
     if (mine && this.ball && this.fetches(delta, lead)) return;
     if (mine && lead.food && this.beg(delta, lead)) return;
     if (gap(head, this) < FACE && tall < 1.2 && !this.away) {
@@ -304,6 +305,27 @@ const along = (Kind) => class Companion extends Kind {
   }
 
   cheer() { this.game.sound?.from('sjimp-glad', [this.x, this.ground + 0.3, this.z], { level: 0.25, rate: 1.75, reach: 3 }); }
+
+  // Et oppdrag har gitt det et spor, se PetsAlong.track. Det løper foran deg dit, venter når du henger etter, og snuser når det er framme.
+  sniffs(delta, lead) {
+    const { scent, place } = this;
+    const { head } = lead;
+    if (lead.flies || gap(this, head) > OFF * 2.5) return false; // da kommer det til deg først
+    Object.assign(this, { still: 0, trick: null, spotAt: null, coming: false, trail: [] });
+    this.mood = 1;
+    if (gap(scent, this) < 0.35) {
+      scent.there = true;
+      scent.time += delta;
+      this.pace = 0;
+      if (gap(head, this) < 2.4 && !scent.told) { scent.told = true; this.jump(); this.loved(); scent.found?.(); }
+      this.show(delta, { pose: scent.told || scent.time % 3 < 2 ? 'eat' : 'stand', look: scent.time % 3 < 2 ? null : head, happy: 1 });
+      return true;
+    }
+    if (gap(this, head) > 4.5) { this.pace = max(0, this.pace - 10 * delta); this.face(delta, head, 5); this.show(delta, { pose: 'sit', look: head, happy: 1 }); return true; }
+    this.go(delta, { x: scent.x, z: scent.z, h: place.floor(this.x, this.z, this.ground) }, 2.6, 0.3);
+    this.show(delta, { look: this.spot(0, 0.05, 0.7), happy: 1 });
+    return true;
+  }
 
   // --- Ballen ---
 
@@ -503,11 +525,15 @@ export class PetsAlong {
       this.pet = pet;
       pet.goalSize = sizeOf(kind);
       pet.ball = this.ball;
+      pet.scent = this.trackTo ?? null;
       this.ball.dress(pet.figure);
       pet.onLove = (at) => this.hearts.burst(at);
       if (from) { pet.pop = 1; pet.mood = 1; pet.jump(); } else if (!pet.appear(lead, game.forward)) pet.slow = 99;
     }).catch((error) => console.error(error));
   }
+
+  // For oppdragene: dyret finner veien til { x, z } og snuser der. found kalles én gang, når dere begge er framme. null slår det av.
+  track(to, found = null) { this.trackTo = to ? { ...to, found, time: 0 } : null; if (this.pet) this.pet.scent = this.trackTo; }
 
   // on er usant når det ikke skal være noen dyr her nå.
   update(delta, on = true) {
