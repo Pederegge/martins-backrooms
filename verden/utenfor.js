@@ -11,7 +11,7 @@ const TREES = 110;
 
 const outside = (x, z) => Math.hypot(Math.max(LOW - x, 0, x - HIGH), Math.max(LOW - z, 0, z - HIGH));
 
-function heightAt(bane, x, z) {
+export function heightAt(bane, x, z) {
   const clamp = (v) => Math.min(HIGH - 0.01, Math.max(LOW + 0.01, v));
   const out = outside(x, z);
   const hills = 5.5 + 3 * Math.sin(x * 0.075 + 1) + 2.6 * Math.sin(z * 0.066 + x * 0.03 + 2);

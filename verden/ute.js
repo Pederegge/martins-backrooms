@@ -4,7 +4,8 @@ import { CELL, GRASS, SIZE } from './bane.js';
 import { dusk } from './lys.js';
 import * as look from './flater.js';
 import { House, lid, windows } from './hus.js';
-import { country, trees } from './utenfor.js';
+import { country, heightAt, trees } from './utenfor.js';
+import { farmland } from './landemerker.js';
 import { buildMeadow, lanterns } from './eng.js';
 import { roll } from './smaatt.js';
 
@@ -32,7 +33,7 @@ export function buildOutdoors(parts, bane, set) {
   const roofed = (x, y) => bane.things.some((t) => t.type === 'hus' && x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h);
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (bane.floorAt(x, y) && !bane.outdoorsAt(x, y) && !roofed(x, y)) lid(parts, bane, x, y);
   country(parts, bane, `floor${GRASS}`);
-  meshes.push(trees(bane, set.tree));
+  meshes.push(trees(bane, set.tree), farmland((x, z) => heightAt(bane, x, z)));
   const life = buildMeadow(parts, bane, set, lamps);
   bane.ground = life.ground;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());

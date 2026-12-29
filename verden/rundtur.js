@@ -1,6 +1,7 @@
 // Rett etter slutten viser Mango hva som er åpnet: leiren, trærne, plassen der du endrer apen din, og portalen mellom jungelen og lobbyen.
 // Du flyttes i mørket mellom hvert bilde, og kan hoppe over ved å holde inne knappen, se klipp.js. Etterpå er du tilbake hos vennene dine på toppen.
 import { Cuts } from './klipp.js';
+import { unreleased } from './laaser.js';
 import { PLACE } from './leirspeil.js';
 import { Showing } from './visning.js';
 
@@ -14,7 +15,7 @@ const view = (long, at, to, high, tilt, lines) => ({ long,
 });
 
 // Klippene på skjermen, i sekunder ut i bildet, og det Mango sier til hvert av dem, se visning.js.
-const GAMES = [[3.2, 'lobby', 'Every game in the lobby\nis open now!', 3.2], [7, 'duell', 'Battle your friends!', 2.2], [9.6, 'bossjakt', 'Beat the giants!', 2.2]];
+const games = () => [[3.2, 'lobby', 'So many games\nin the lobby!', 3.2], [7, 'duell', 'Battle your friends!', 2.2], unreleased('bossjakt') ? [9.6, 'monsteret', 'Be the monster!', 2.2] : [9.6, 'bossjakt', 'Beat the giants!', 2.2]];
 const ENDS = 12.3;
 
 const { sin, cos } = Math;
@@ -33,7 +34,7 @@ const SHOTS = [
     },
     play(f, t, delta) {
       if (f.at(0.6)) f.think('This portal goes\nto the lobby.', 2.4);
-      for (const [when, name, text, seconds] of GAMES) if (f.at(when)) { f.showing.left = [name]; f.showing.next(f.screen, f.game.head); f.think(text, seconds); }
+      for (const [when, name, text, seconds] of f.games) if (f.at(when)) { f.showing.left = [name]; f.showing.next(f.screen, f.game.head); f.think(text, seconds); }
       if (f.at(ENDS)) { f.showing.left.length = 0; f.showing.next(); f.think('Now the real fun begins!\nPick a game!', 3.6); }
       f.showing.update(delta);
     } },
@@ -44,7 +45,8 @@ export class Tour extends Cuts {
   constructor(game, chapter, done) {
     super(game, SHOTS, done);
     this.chapter = chapter;
-    this.showing = new Showing(game, GAMES.map(([, name]) => name));
+    this.games = games();
+    this.showing = new Showing(game, this.games.map(([, name]) => name));
   }
 
   get alone() { return false; } // Mango er med og forteller

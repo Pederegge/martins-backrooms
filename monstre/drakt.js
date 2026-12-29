@@ -312,13 +312,26 @@ const FUR = /* glsl */`
       to = mix(vec3(0.03, 0.24, 0.62), vec3(0.62, 0.86, 1.0), 0.04 + 0.66 * snow) * clamp(0.6 + light * 1.5, 0.65, 1.15);
       to = mix(to, vec3(0.93, 0.98, 1.0), gem);
       dressGlow += vec3(0.35, 0.7, 1.0) * gem * (0.12 + 0.3 * pow(0.5 + 0.5 * sin(uTime * 2.1 + r.x * 40.0), 6.0));
-    } else if (uMark.x > 7.5) {                                  // lava: svart stein med glødende sprekker
+    } else if (uMark.x > 7.5 && uMark.x < 8.5) {                                  // lava: svart stein med glødende sprekker
       vec3 q = p * 7.5 + 0.35 * sin(p.yzx * 17.0);
       vec3 w = abs(sin(q + 1.7 * sin(q.zxy * 0.9)));
       float crack = min(w.x, min(w.y, w.z));
       float hot = smoothstep(0.26, 0.05, crack) * on;
       to = mix(vec3(0.035, 0.022, 0.02) * clamp(0.6 + light * 2.0, 0.7, 1.4), mix(vec3(0.75, 0.05, 0.0), vec3(1.0, 0.55, 0.08), smoothstep(0.12, 0.03, crack)), hot);
       dressGlow += mix(vec3(0.7, 0.06, 0.0), vec3(1.0, 0.45, 0.06), smoothstep(0.12, 0.03, crack)) * hot * (0.5 + 0.16 * sin(uTime * 1.3 + p.y * 9.0));
+    } else if (uMark.x > 8.5) {                                  // romskipet: svart pels med lysende sekskanter, og en bølge av lys som går opp gjennom dem
+      vec2 h = vec2(x + 0.25 * p.z, p.y) * 14.0, r = vec2(1.0, 1.732);
+      vec2 a = mod(h, r) - 0.5 * r, b = mod(h - 0.5 * r, r) - 0.5 * r;
+      vec2 g = dot(a, a) < dot(b, b) ? a : b, id = h - g;
+      float rim = 0.5 - max(abs(g.x), dot(abs(g), vec2(0.5, 0.866)));
+      float line = edge_((rim - 0.055) * 0.07) * on;
+      float seed = fract(sin(dot(floor(id * 2.0 + 0.5), vec2(12.9, 78.2))) * 4375.8);
+      float wave = pow(0.5 + 0.5 * sin(p.y * 6.0 - uTime * 1.7), 8.0);
+      float full = step(0.84, seed) * smoothstep(0.05, 0.16, rim) * on;
+      vec3 tone = mix(vec3(0.1, 1.0, 0.45), vec3(0.1, 0.75, 1.0), smoothstep(0.1, 0.95, p.y));
+      to = vec3(0.012, 0.03, 0.036) * clamp(0.6 + light * 2.0, 0.7, 1.5);
+      to = mix(to, tone * 0.5, max(line, full * 0.6));
+      dressGlow += tone * (line * (0.26 + 0.6 * wave) + full * (0.16 + 0.5 * wave));
     }
     return mix(c, to, on);
   }

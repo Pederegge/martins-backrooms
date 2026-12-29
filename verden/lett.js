@@ -143,10 +143,10 @@ export const TEAM = {
   extra: 2,
   // I gangene er det et monster til for hver venn. nose og rest er som i DEEPER, og bonus er sekundene for en ny etasje, for flere finner veien fortere.
   uendelig: { nose: 0.8, rest: 0.8, bonus: 0.88 },
-  // foes er hvor mange flere tyver det er i bølgen, og tough hvor mye mer de tåler.
-  overlev: { foes: 0.35, tough: 0.35, soon: 0.7 },
+  // foes er hvor mange flere tyver det er i bølgen, tough hvor mye mer de tåler, og haste farten deres. more ganger bølgene etter den femte, som ellers er mindre enn den femte.
+  overlev: { foes: 0.5, tough: 0.5, soon: 0.55, haste: 1.18, more: 1.35 },
   // Går det lett, stiger det ett trinn for hver bølge, og sliter dere, synker det. For hvert trinn er det så mange flere fiender og så mye kortere pauser. Se medgang.js.
-  tide: { low: -2, high: 3, foes: 0.1, pause: 0.94 },
+  tide: { low: -2, high: 5, foes: 0.1, pause: 0.94, haste: 0.05 },
 };
 
 // Kokosnøttkastingen. Runden er lik hver gang, så poengene kan sammenlignes. Tallene i par går fra starten av runden til slutten.
