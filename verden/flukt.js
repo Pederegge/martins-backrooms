@@ -6,7 +6,8 @@ import { Cockpit } from './cockpit.js';
 import { Fighter } from './jager.js';
 import { Flight, NOSE } from './flytur.js';
 import { Guns } from './jagerskudd.js';
-import { Pursuers, loadPursuers } from './forfolgere.js';
+import { CLEAR, Pursuers, loadPursuers } from './forfolgere.js';
+import { Missiles } from './jagermissil.js';
 import { Film } from './film.js';
 import { Space, earth, planet, ringOf, shader } from './kosmos.js';
 import { Crew } from './mannskap.js';
@@ -133,6 +134,7 @@ export class Finale extends Film {
     // Det som er langt borte, svinger når du styrer.
     this.flight = new Flight(this.game, this.group, { onHit: (o) => this.crash(o) });
     this.guns = new Guns(this.game, this.flight);
+    this.missiles = new Missiles(this.game, this.flight, this.guns);
     this.flight.onPass = (o) => this.game.sound.from('kast', this.flight.field.localToWorld(o.at.clone()), { level: 1.6, rate: o.comet ? 0.55 : 0.75, reach: 6 });
     this.flight.away.add(this.stars.sky, this.stars.galaxy, this.stars.sun, this.giant, this.moon, this.earth);
     this.giant.visible = this.moon.visible = this.earth.visible = false;
@@ -159,7 +161,7 @@ export class Finale extends Film {
     const { cockpit } = this;
     if (this.part === 'knapper') cockpit.draw(c.words, { icon: c.name ?? c.kind, done: this.done, of: this.steps.length, colour: '#ff7a5a' });
     else if (this.wait) cockpit.draw(['HIT', 'LAUNCH'], { icon: 'start' });
-    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: this.calm ? ['ALL CLEAR'] : this.chasers?.over || !this.chasers ? ['SHOOT', 'ROCKS'] : this.chasers.downed ? (this.chasers.luck ? ['COMET', 'HIT IT!'] : ['DIRECT', 'HIT!']) : ['SHOOT', 'IT DOWN!'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
+    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: this.calm ? ['ALL CLEAR'] : this.chasers?.over || !this.chasers?.sent ? (this.flight.leaving && !this.chasers?.over ? ['ALL', 'QUIET'] : ['SHOOT', 'ROCKS']) : this.chasers.downed ? (this.chasers.luck ? ['COMET', 'HIT IT!'] : ['DIRECT', 'HIT!']) : ['SHOOT', 'IT DOWN!'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
   }
 
   // Et trinn er gjort.
@@ -336,10 +338,15 @@ export class Finale extends Film {
     const goal = part === 'sikte' ? this.target : null;
     const { turned, climbed, locked } = flight.update(delta, cockpit.steer(delta), { goal, steady: this.locked, late: goal && time > LATE, sun: this.sunny.set(-0.6, 0.35, 0.7) });
     this.guns.update(delta, { able: !this.wait && !this.calm && flight.age > 0.5, mouse: cockpit.mouse });
+    this.missiles.update(delta, { able: !this.wait && !this.calm && flight.age > 0.5 });
     const sun = this.sunny.clone().applyQuaternion(flight.away.getWorldQuaternion(new THREE.Quaternion()));
     this.guns.sun.value.copy(sun);
     this.chasers?.update(delta, { sun });
-    if (!this.told && flight.age > 9) { this.told = true; if (this.guns.shots < 3) game.say(game.inVR ? 'Trigger: shoot!' : 'Space: shoot!', 4); }
+    if (!this.told && flight.age > 5) { this.told = true; if (this.guns.shots < 3 && time < CLEAR + 2) game.say(game.inVR ? 'Right trigger: shoot!' : 'Space: shoot!', 3); }
+    // Dere er ute av steinene, og det blir stille et lite øyeblikk. Så kommer det store skipet.
+    if (part === 'fly' && time > CLEAR && !flight.leaving) { flight.leaving = true; this.draw(); }
+    if (part === 'fly' && time > CLEAR + 2.6 && !this.lost && !this.chasers.sent) { this.lost = true; game.say('Did we lose them?', 2.4); }
+    if (part === 'fly' && this.chasers.sent && !this.armed && (this.waits = (this.waits ?? 0) + delta) > 3.4) { this.armed = true; if (!this.missiles.shots) game.say(game.inVR ? 'Left trigger: missiles!' : 'E: missiles!', 4); }
     // Det nære støvet svinger litt med og retter seg inn etter jageren igjen.
     const { rotation } = this.stars.stars;
     const slack = Math.exp(-delta * 1.2);
@@ -435,6 +442,7 @@ export class Finale extends Film {
     this.crew.dispose();
     this.enemy?.stop();
     this.guns.dispose();
+    this.missiles.dispose();
     this.chasers?.dispose();
     this.fighter.dispose();
     this.cockpit.dispose();

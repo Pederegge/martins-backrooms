@@ -78,13 +78,13 @@ const SHOTS = [
     if (!pip || !bo) return;
     const hit = 2.3;
     const up = smooth(t, 0.9, 1.5) * (1 - smooth(t, 3.1, 3.7)), meet = smooth(t, 1.7, hit) * (1 - smooth(t, hit + 0.25, hit + 0.8));
-    const [mine, his] = [pip.at(0.32, 1.05, 0.22), bo.at(-0.42, 0.62, 0.3)];
-    const mid = mine.clone().lerp(his, 0.5).setY(FLOOR + 0.98);
+    const [mine, his] = [pip.at(0.4, 0.95, 0.16), bo.at(-0.56, 0.5, 0.04)]; // hånda til Bo holdes ut til siden, så armen ikke går foran ansiktet hans
+    const mid = mine.clone().lerp(his, 0.7).setY(FLOOR + 0.8);
     pip.to = t < 0.7 ? high(spot(1, 40), 5) : bo.at(0, 0.75, 0);
     bo.to = t < 1.2 ? high(spot(1, 40), 5) : pip.at(0, 0.75, 0);
     const joy = t > hit;
     pip.pose(delta, { high: breathe(t, 2) + (joy ? 0.05 * Math.abs(Math.sin((t - hit) * 7)) * (1 - smooth(t, 3.6, 4.6)) : 0), mood: joy ? 'laugh' : 'happy', hands: { L: pip.at(0.2, 0.28, 0.24).lerp(mine, up).lerp(mid, meet), R: pip.at(-0.2, 0.28, 0.24) } });
-    bo.pose(delta, { high: breathe(t, 0), mood: joy ? 'happy' : 'calm', hands: { R: bo.at(-0.3, 0.22, 0.3).lerp(his, smooth(t, 1.3, 1.8) * (1 - smooth(t, 3.1, 3.7))).lerp(mid, meet), L: bo.at(0.3, 0.22, 0.3) } });
+    bo.pose(delta, { high: breathe(t, 0), mood: joy ? 'happy' : 'calm', hands: { R: bo.at(-0.42, 0.16, 0.16).lerp(his, smooth(t, 1.3, 1.8) * (1 - smooth(t, 3.1, 3.7))).lerp(mid, meet), L: bo.at(0.36, 0.14, 0.18) } });
     if (f.at(hit)) { f.hear('klapp', bo.chimp, 0.9, 4); f.game.shudder?.(0.3, 120); }
     if (f.at(hit + 0.2)) f.think('“We did it!”', 1.8);
   } },

@@ -112,7 +112,7 @@ const SHOTS = [
     const out = smooth(t, 0.4, 1.3);
     if (bo) {
       bo.to = V(head.x, head.y - nods(t, 2, 0.12), head.z);
-      const hand = bo.at(-0.25, 0.4, 0.3).lerp(V(head.x + 0.34, head.y - 0.26, head.z + 0.5), out);
+      const hand = bo.at(-0.25, 0.4, 0.3).lerp(V(head.x + 0.3, head.y - 0.16, head.z + 0.55), out);
       bo.pose(delta, { high: 0.01 * Math.sin(t * 1.5), roll: 0, mood: t < 1.5 ? 'calm' : 'happy', hands: { R: hand, L: V(55.15, FLOOR + 0.05, EDGE + 0.6) } });
     }
     if (kiki) { kiki.to = head; kiki.pose(delta, { high: 0.06 * Math.abs(Math.sin(t * 5)), mood: 'happy' }); }

@@ -2,7 +2,6 @@
 // I hvert av de tre rommene sitter det fire som ser ut som Bo, bak glass. Én er ekte, og resten er kopier. Slipper du ut en kopi, jager den deg.
 // Velger du riktig, blir Bo dratt videre til neste rom rett foran deg. I det siste rommet slår Pip av strålen, og da er Bo fri.
 // De andre kopiene i rommet bryter seg ut, og Bo brøler dem i stykker. Så viser han vei til Kiki, se kikirom.js.
-// Klapper du to ganger, klapper kopiene to ganger tilbake. Bo har sluttet å svare, for han har fått besøk av så mange kopier av deg. Klapp en gang til, så løfter han hånda.
 // På veien mellom rommene skanner kameraer gulvet, og går alarmen, kommer vaktene, se kopikameraer.js.
 // Rommene åpner seg etter hverandre, og det blir vanskeligere å se forskjell. Porten står midt i hallen hele tiden.
 import * as THREE from 'three';
@@ -51,12 +50,10 @@ const STARTLED = 0.9;    // så lenge står den og skriker før den kommer, så 
 const HEARD = 14;        // og så nær må du være for at den snakker til deg
 const LOUD = 3.2;        // så høyt den snakker når den er ute
 const BO = FRIENDS[0];   // han sitter i alle rommene. Pip er med fra øya
-const HEARS = 9;         // så nær rommet må du stå for at de hører deg klappe
-const [THINKS, BEAT] = [0.55, 0.42]; // sekunder før de klapper tilbake, og mellom klappene
-const [CLUE, PUZZLED] = [18, 80]; // sekunder foran burene før Pip sier hva du kan se etter, og før Mango røper klappingen
+const [CLUE, PUZZLED] = [18, 80]; // sekunder foran burene før Pip sier hva du kan se etter, og før Mango sier det tydeligere
 const CLUES = ['Count arms and heads!', 'Count eyes and hands!', 'Wave! Who copies you?']; // ett til hvert rom
+const HELPS = ['Real Bo has\ntwo arms and one head.', 'Real Bo has\ntwo eyes and two hands.', 'Move your hands.\nReal Bo will not copy you.'];
 const STEPS = 4;         // ruter mellom hvert spor etter Bo
-const RAISED = 3;        // så lenge holder Bo hånda oppe
 const OUT = 2.4;         // så langt foran cella står dere i filmen når han er fri, i meter
 const JOY = 0.9;         // så lenge er han fri før strålen kommer
 const [HIGH, GONE] = [0.75, 2.8]; // så høyt henger han mens Pip jobber, og så lenge varer det når ingen stopper strålen
@@ -172,7 +169,7 @@ export class Copies {
     friends.stay = LEADS;
     friends.scares = () => this.hunters.map((c) => c.hunter);
     if (Math.random() < 0.3) quest.addItem('liv', V(27 * CELL + 1, 0.55, 19 * CELL + 1));
-    game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', 'straale', 'loft', 'kroppsfall', 'klapp-2', 'apeop-bo', ...WORDS); // så de er klare
+    game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', 'straale', 'loft', 'kroppsfall', ...WORDS); // så de er klare
     readyVoices(game);
     game.sound.prepare('apeop-kiki', 'metall', 'horn', 'alarm');
     this.kiki = new KikiRoom(this);
@@ -364,11 +361,10 @@ export class Copies {
     const { game } = this;
     const { head } = game;
     if (far < 8.5 && !room.met && !this.bane.wallsBetween(head.x, head.z, room.centre.x, room.centre.z)) { room.met = true; game.say(room.hint, 4); }
-    // Finner du ikke ut hvem som er ekte, kommer Mango på knepet dere har sammen.
+    // Finner du ikke ut hvem som er ekte, sier Pip hva du kan se etter, og så sier Mango det en gang til.
     if (room.met && !room.done && far < 8.5) room.puzzled = (room.puzzled ?? 0) + delta;
     if (room.puzzled > CLUE && !room.clued && !game.note.visible) { room.clued = true; talk(game, this.friends.mates[0], CLUES[room.i], 'undring'); }
-    if (room.puzzled > PUZZLED && !room.asked && !game.note.visible) { room.puzzled = 0; game.say(game.inVR ? 'Clap twice!\nOnly Bo will wave.' : 'Press K twice to clap!\nOnly Bo will wave.', 5); }
-    if (this.quest.claps?.twice && far < HEARS && !room.done) this.clapped(room);
+    if (room.puzzled > PUZZLED && !game.note.visible) { room.puzzled = CLUE; game.say(HELPS[room.i], 5); }
     // Bare den du står nærmest, snakker. Ellers sier de alt i munnen på hverandre.
     const gap = (b) => Math.hypot(b.middle.x - head.x, b.middle.z - head.z);
     const nearest = room.booths.reduce((a, b) => (gap(b) < gap(a) ? b : a));
@@ -393,7 +389,6 @@ export class Copies {
     if (!ape) return; // ikke lastet ennå
     const near = Math.hypot(middle.x - head.x, middle.z - head.z);
     const t = this.time + b.offset;
-    if (b.clap && this.reply(delta, b)) return;
     const press = this.dusk.press(room, b);
     if (press > 0.02 || b.pressed) {
       // Helt inntil glasset, med hendene på det.
@@ -471,40 +466,6 @@ export class Copies {
     b.bar.visible = false;
     this.edge(b.line, false);
     this.game.sound.from('feltav', b.at.toArray(), { level: 1, rate: 1.2, reach: 4 });
-  }
-
-  // Du klappet to ganger. Kopiene gjør det samme som deg. Bo tenker seg om til du har gjort det en gang til.
-  clapped(room) {
-    room.asked = (room.asked ?? 0) + 1;
-    let late = 0;
-    for (const b of room.booths) {
-      if (!b.ape || b.open) continue;
-      if (!b.real) b.clap = { time: -0.13 * late++, done: 0, times: 2 };
-      else b.clap = { time: -0.7, done: 0, times: 0 };
-    }
-  }
-
-  // Svaret deres. Sier fra når det er over.
-  reply(delta, b) {
-    const { game } = this;
-    const { ape, clap, middle } = b;
-    const s = BO.size;
-    clap.time += delta;
-    const t = clap.time - THINKS;
-    if (!clap.times) {
-      // Han kjenner deg igjen, og løfter hånda.
-      if (t >= 0 && !clap.done) { clap.done = 1; game.sound.from('apeop-bo', [middle.x, 1, middle.z], { level: 1.4, reach: 5 }); }
-      const up = THREE.MathUtils.smoothstep(t, 0, 0.5) * (1 - THREE.MathUtils.smoothstep(t, RAISED, RAISED + 0.5));
-      ape.update(delta, game.head, { look: game.head, mood: 'happy', hands: up > 0.02 ? { L: ape.spot(0.36 * s, (0.4 + 0.95 * up) * s, 0.2 * s) } : null });
-      if (t > RAISED + 0.5) b.clap = null;
-      return true;
-    }
-    if (clap.done < clap.times && t >= clap.done * BEAT) { clap.done++; game.sound.from('klapp-2', [middle.x, 0.9, middle.z], { level: 1.3, reach: 5 }); }
-    const beat = clamp(Math.round(t / BEAT), 0, clap.times - 1);
-    const wide = 0.05 + 0.26 * THREE.MathUtils.smoothstep(Math.abs(t - beat * BEAT), 0.02, 0.2);
-    ape.update(delta, game.head, { look: game.head, mood: 'calm', hands: { L: ape.spot(wide * s, 0.55 * s, 0.4 * s), R: ape.spot(-wide * s, 0.55 * s, 0.4 * s) } });
-    if (t > clap.times * BEAT) b.clap = null;
-    return true;
   }
 
   release(room, b) {
