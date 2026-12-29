@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { chosenApe } from '../monstre/valgt.js';
 import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
-import { mangoFree, storyBegins } from './lagret.js';
+import { mangoFree, storyBegins, wasHome } from './lagret.js';
+import { folkBoxes } from './lobbyfolk.js';
 import { firstVisit } from './laaser.js';
 import { HATS, chosenHat, hatOff, open, putHat } from './hatter.js';
 import { Cuddle } from './kos.js';
@@ -389,6 +390,7 @@ export class Pals {
     const set = seats.reduce((all, b) => all.union(b), table.clone());
     this.walls = [set, ...others].filter((b) => b.min.y < 0.7 && b.max.x - b.min.x > 0.05 && b.max.z - b.min.z > 0.05).map((b) => ({ x: [b.min.x, b.max.x], z: [b.min.z, b.max.z] }));
     this.walls.push({ x: [CRATE.x - CW, CRATE.x + CW], z: [CRATE.z - CD, CRATE.z + CD] });
+    this.walls.push(...folkBoxes());
     // Hjørnene de kan gå rundt når noe står i veien.
     const out = 0.42;
     this.corners = this.walls.flatMap(({ x, z }) => [[x[0] - out, z[0] - out], [x[1] + out, z[0] - out], [x[0] - out, z[1] + out], [x[1] + out, z[1] + out]]).filter(([x, z]) => this.clear(x, z));
@@ -413,7 +415,8 @@ export class Pals {
 
   // De ser ikke ut som deg.
   async load() {
-    if (firstVisit() || !mangoFree() || storyBegins()) return; // første gang er det ingen her, se stengt.js, og ikke når historien begynner
+    // Første gang er det ingen her, se stengt.js, og ikke når historien begynner. Har du fullført den, er de her uansett (Peder 29.12.2026).
+    if (firstVisit() || !mangoFree() || (storyBegins() && !wasHome()) || this.mates.length) return;
     const looks = PALS.map((p) => Object.keys(p.looks).find((k) => k !== chosenApe()));
     const files = await Promise.all(looks.map((k) => loadApes(k)));
     if (this.gone) return;
