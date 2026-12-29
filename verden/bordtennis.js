@@ -97,7 +97,6 @@ export class PingPong {
     this.deaf = room ? [room.hear('pong', (d, seat) => { if (toys.net.near(seat)) this.heard(d); })] : [];
   }
 
-  close() { for (const m of [this.ball, this.board]) m.removeFromParent(); this.closed = true; }
 
   // Ballen ligger ved nettet.
   rest() {
@@ -114,7 +113,7 @@ export class PingPong {
   get hand() { return ['R', 'L'].find((h) => this.toys.held[h]?.racket) ?? null; }
 
   // Spiller du med denne hånda i brillene?
-  plays(side) { return !this.closed && this.me !== null && this.hand === side; }
+  plays(side) { return this.me !== null && this.hand === side; }
 
   people(head, dt) {
     const { gone } = this;
@@ -176,7 +175,6 @@ export class PingPong {
 
   // Kalles fra carry i leker.js når det du holder, er på plass.
   update(delta, head) {
-    if (this.closed) return;
     const dt = Math.min(delta, 0.05);
     this.time += dt;
     this.wish -= dt;

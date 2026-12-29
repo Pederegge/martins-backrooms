@@ -419,7 +419,7 @@ export class Pals {
 
   // De ser ikke ut som deg.
   async load() {
-    // Første gang er det ingen her, se stengt.js, og ikke når historien begynner. Har du fullført den, er de her uansett (Peder 29.12.2026).
+    // Første gang er det ingen her, og ikke når historien begynner. Har du fullført den, er de her uansett (Peder 29.12.2026).
     if (firstVisit() || !mangoFree() || (storyBegins() && !wasHome()) || this.mates.length) return;
     const looks = PALS.map((p) => Object.keys(p.looks).find((k) => k !== chosenApe()));
     const files = await Promise.all(looks.map((k) => loadApes(k)));

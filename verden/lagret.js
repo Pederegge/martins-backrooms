@@ -110,7 +110,7 @@ export const wasHome = () => read(HOME) === true;
 const PLAYED = ['chimps.lagret', 'chimps.hjemme', 'chimps.rekorder', 'chimps.poeng', 'chimps.nuggets', 'chimps.toppliste'];
 export const isNew = () => !playsFirst() && isFresh();
 
-// Valgte du å spille med venner før du begynte på historien? Da er lobbyen lys og åpen, og Mango er ute av buret.
+// Valgte du å spille med venner før du begynte på historien? Da er lobbyen lys, og Mango er ute av buret.
 const FIRST = own('chimps.lek-forst');
 export const playsFirst = () => read(FIRST) === true;
 export function playFirst() { if (isNew()) { write(FIRST, true); freeMango(); } }

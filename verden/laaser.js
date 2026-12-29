@@ -80,7 +80,8 @@ export const earned = (key) => !Object.hasOwn(LOCKS, key) || (!unreleased(key) &
 export const isOpen = (key) => !unreleased(key) && (crew || guest || joined.has(key) || (key === 'garderobe' && staff()) || earned(lockOf(key)));
 export const anyLocked = () => Object.keys(LOCKS).some((key) => !unreleased(key) && !isOpen(key));
 
-// Har du ennå ikke vært lenger enn de gule gangene? Da er butikken, boka og lekene i lobbyen også stengt, se stengt.js.
+// Har du begynt på historien og ikke vært lenger enn de gule gangene? Ingenting i lobbyen er stengt av det, men porten til historien lyser svakt til Mango viser deg den,
+// vennene er ikke der, og gjesteknappen er borte.
 // Gjelder ikke gjester, testdager eller den som hadde spilt før låsene kom.
 export const firstVisit = () => isNew() && !guest && !crew && !mine.all;
 
