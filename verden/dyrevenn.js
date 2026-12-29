@@ -151,7 +151,7 @@ const along = (Kind) => class Companion extends Kind {
     this.slow = apart && far > (this.was ?? 99) - 0.3 * delta ? this.slow + delta : max(0, this.slow - 2 * delta);
     this.was = far;
     if (!lead.flies && (far > LOST || tall > 6 || this.slow > PATIENCE) && this.appear(lead, forward)) { this.sparkle(); this.show(delta); return; }
-    if (mine && this.stroked(delta)) { this.enjoy(delta, head); return; }
+    if (this.stroked(delta)) { this.enjoy(delta, this.game.head); return; } // du kan klappe dyrene til de andre også
     if (this.dream > 0) { this.dream -= delta; this.show(delta, { pose: 'lie', closed: true, tilt: 0.2, happy: 1 }); return; }
     if (mine && this.ball && this.fetches(delta, lead)) return;
     if (mine && lead.food && this.beg(delta, lead)) return;
@@ -314,7 +314,7 @@ const along = (Kind) => class Companion extends Kind {
     if (kind === 'blekk') return this.crown.add(V(0, 0.05 * size, 0));
     const y = this.heading + (this.yaw ?? 0);
     const far = (this.own.crown[1] * 0.35 + 0.15) * size;
-    return this.head.add(V(far * sin(y), 0.035 * size, far * cos(y)));
+    return this.head.add(V(far * sin(y), -0.025 * size, far * cos(y)));
   }
 
   fetches(delta, lead) {
@@ -479,7 +479,7 @@ export class Hearts {
 export class PetsAlong {
   constructor(game, group, place, { food = null } = {}) {
     Object.assign(this, { game, group, place, food, pet: null, kind: null, others: new Map(), hearts: new Hearts(group), ball: new PetBall(game, group, place) });
-    this.click = (e) => { if (e.button === 0 && document.pointerLockElement && this.pet) this.clicked = true; };
+    this.click = (e) => { if (e.button === 0 && document.pointerLockElement && (this.pet || this.others.size)) this.clicked = true; };
     addEventListener('mousedown', this.click);
   }
 
@@ -528,9 +528,10 @@ export class PetsAlong {
       this.ball.update(delta, this.clicked && taken, !lead.food && !this.busy?.());
       pet.follow(delta, lead);
     }
+    const click = this.clicked && !(pet && this.aimed);
     this.clicked = false;
     this.hearts.update(delta);
-    this.guests(delta, on);
+    this.guests(delta, on, click);
   }
 
   // Gjelder et klikk på skjermen dyret eller ballen? Da skal det ikke også dytte noen eller slå på noe.
@@ -539,7 +540,16 @@ export class PetsAlong {
     return Boolean(pet) && !game.inVR && (ball.state === 'hand' || ball.aimed || (gap(game.head, pet) < 2.4 && aims(game, pet.spot(0, pet.own.crown[0] * 0.7 * pet.size, 0), 0.32)));
   }
 
-  guests(delta, on) {
+  // Er hånda ved dyret eller ballen? Da skal den klappe og ta, ikke dra deg bortover gulvet, se spill.js.
+  near(palm) {
+    const { pet, ball, game: { head, forward } } = this;
+    // Ser du ned på det og er helt inntil, er det også fritt på veien dit.
+    const wide = (at) => { const to = at.clone().sub(head); return to.length() < 1.6 && to.angleTo(forward) < 0.6 ? 0.8 : 0.3; };
+    if (ball.state === 'gulv' && palm.distanceTo(ball.at) < wide(ball.at)) return true;
+    return [pet, ...[...this.others.values()].map((o) => o.pet)].some((p) => p && !p.coming && !p.away && !p.leapt && hypot(palm.x - p.x, palm.z - p.z) < wide(p.spot(0, 0.2, 0)) * max(1, p.size) && palm.y - p.ground < p.own.crown[0] * p.size + 0.2);
+  }
+
+  guests(delta, on, click = false) {
     const { game, others } = this;
     const all = on ? [...(game.together?.guests ?? [])].filter(([, g]) => g.shown && !g.beast && g.look?.pet && gap(g.head, game.head) < SEEN).sort((a, b) => gap(a[1].head, game.head) - gap(b[1].head, game.head)).slice(0, GUESTS) : [];
     for (const [seat, o] of others) if (!all.some(([s, g]) => s === seat && g.look.pet.kind === o.kind && g.look === o.look)) { o.gone = true; o.pet?.dispose(); others.delete(seat); }
@@ -549,9 +559,10 @@ export class PetsAlong {
         const mine = { kind, look: guest.look, pet: null };
         others.set(seat, mine);
         const lead = this.lead(guest.head, guest.forward);
-        makePet(game, kind, this.group, this.place, { x: lead.x, z: lead.z, ground: lead.h, size }, guest.look).then((pet) => { if (mine.gone || this.gone) pet.dispose(); else { mine.pet = pet; pet.appear(lead, guest.forward); } }).catch((error) => console.error(error));
+        makePet(game, kind, this.group, this.place, { x: lead.x, z: lead.z, ground: lead.h, size }, guest.look).then((pet) => { if (mine.gone || this.gone) pet.dispose(); else { mine.pet = pet; pet.onLove = (at) => this.hearts.burst(at); pet.appear(lead, guest.forward); } }).catch((error) => console.error(error));
       }
       const { pet } = others.get(seat);
+      if (pet) pet.clicked = click;
       if (!pet) continue;
       pet.goalSize = size;
       pet.follow(delta, this.lead(guest.head, guest.forward), false);

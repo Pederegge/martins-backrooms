@@ -94,8 +94,10 @@ export class PetBall {
         if (this.state === 'hand' && this.side === side) {
           at.copy(palm);
           if (!down[side]) {
-            const long = trail.slice(1).reduce((s, p) => s + p.left, 0) || 1;
-            this.toss(palm.clone().sub(trail[0].at).divideScalar(long).multiplyScalar(POWER));
+            // Det raskeste stykket av det siste rykket, for du slipper sjelden akkurat når hånda går fortest.
+            let best = V();
+            for (let i = 0; i + 2 < trail.length; i++) { const v = trail[i + 2].at.clone().sub(trail[i].at).divideScalar(trail[i + 1].left + trail[i + 2].left || 1); if (v.lengthSq() > best.lengthSq()) best = v; }
+            this.toss(best.multiplyScalar(POWER));
           }
         } else if (free && down[side] && !this.was[side] && ['gulv', 'kastet', 'munn'].includes(this.state) && palm.distanceTo(at) < GRAB + R) this.take(side);
         this.was[side] = down[side];

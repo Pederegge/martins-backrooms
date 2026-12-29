@@ -27,6 +27,7 @@ export class CloneGlass {
     this.stand = new THREE.Mesh(look.join([
       drum(WIDE + 0.05, WIDE + 0.12, LOW - 0.08, (LOW - 0.08) / 2), drum(WIDE + 0.02, WIDE + 0.02, 0.08, LOW - 0.04), ring(WIDE + 0.03, 0.028, LOW - 0.02), ring(WIDE + 0.11, 0.022, 0.03),
       ...[0.5, 1.57, 2.64, 3.7, 4.72, 5.75].map((a) => new THREE.CylinderGeometry(0.018, 0.018, LOW - 0.06, 8).translate(x + (WIDE + 0.105) * sin(a), (LOW - 0.06) / 2, z + (WIDE + 0.105) * cos(a))),
+      new THREE.CylinderGeometry(0.022, 0.03, 0.66, 10).translate(x + 0.68 * sin(turn + 0.98), 0.33, z + 0.68 * cos(turn + 0.98)), new THREE.CylinderGeometry(0.08, 0.1, 0.03, 16).translate(x + 0.68 * sin(turn + 0.98), 0.015, z + 0.68 * cos(turn + 0.98)),
       // Luka i taket.
       ring(0.3, 0.04, HEIGHT - 0.03),
     ]), steel);
@@ -41,13 +42,14 @@ export class CloneGlass {
     this.light = new THREE.Mesh(new THREE.RingGeometry(WIDE - 0.11, WIDE - 0.05, 36).rotateX(-Math.PI / 2).translate(x, LOW + 0.004, z), new THREE.MeshBasicMaterial({ color: '#7dffb0' }));
     this.group.add(this.stand, this.hole, this.lid, this.tube, this.light);
     this.raise(0);
-    // Platen står på sokkelen foran.
-    const at = V(x + (WIDE + 0.14) * sin(turn), LOW - 0.06, z + (WIDE + 0.14) * cos(turn));
+    // Platen står på en egen stolpe til høyre for glasset, så hånda når den uten å støte borti sokkelen.
+    const side = turn + 0.95;
+    const at = V(x + 0.7 * sin(side), 0.7, z + 0.7 * cos(side));
     this.button = { at, held: 0, wide: 0.3, ...plate(at, turn) };
-    this.button.group.rotation.set(-0.5, turn, 0, 'YXZ');
+    this.button.group.rotation.set(-0.35, turn, 0, 'YXZ');
     this.button.group.scale.setScalar(0.72);
     this.group.add(this.button.group);
-    bane.furniture.add([{ x, z, turn: 0, wide: 2 * WIDE + 0.16, deep: 2 * WIDE + 0.16, high: LOW + TALL, slim: true }]);
+    bane.furniture.add([{ x, z, turn: 0, wide: 2 * WIDE, deep: 2 * WIDE, high: LOW + TALL, slim: true }]);
     loadTiny().then((file) => {
       if (this.gone) return;
       this.pet = new TinyMe(file, 'klone', game.figureLight, this.group, { x, z, heading: turn, ground: LOW, size: 1.15 });
@@ -56,7 +58,11 @@ export class CloneGlass {
   }
 
   raise(k) {
-    this.lid.position.set(AT.x, LOW + TALL + 0.02 + 0.75 * k, AT.z);
+    // Lokket vipper bakover på et hengsel, så veien opp til luka er fri.
+    const lean = -1.75 * k;
+    const [back, up] = [-WIDE + WIDE * cos(lean), LOW + TALL + 0.02 - WIDE * sin(lean)];
+    this.lid.position.set(AT.x + back * sin(AT.turn), up, AT.z + back * cos(AT.turn));
+    this.lid.rotation.set(lean, AT.turn, 0, 'YXZ');
     this.tube.position.set(AT.x, LOW + TALL / 2, AT.z);
     this.glass.uniforms.uPower.value = 1 - k;
     this.tube.visible = k < 1;
