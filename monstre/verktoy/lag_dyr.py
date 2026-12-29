@@ -365,29 +365,43 @@ class Jaguar:
 # --- Kattunge ---
 
 class Katt(Jaguar):
-    """Fluffy Fluffs: brun, tigerstripete huskatt med rav i øynene, rustrød neserygg og hvit hake."""
+    """Fluffy Fluffs: brun, tigerstripete huskatt med rav i øynene, rustrød neserygg og hvit snute. Pelsdottene settes på i smaadyr.js."""
     name, lid = 'katt', (0.34, 0.205, 0.095)
     low, high, step, triangles = (-0.18, -0.36, -0.01), (0.18, 0.40, 0.68), 0.0042, 6000
     FRONT = [(0.046, -0.088, 0.200), (0.049, -0.086, 0.108), (0.049, -0.096, 0.022)]
     BACK = [(0.044, 0.112, 0.195), (0.058, 0.078, 0.118), (0.056, 0.126, 0.056), (0.056, 0.112, 0.022)]
     TAIL = curve([(0, 0.150, 0.235), (0, 0.215, 0.275), (0, 0.250, 0.365), (0, 0.255, 0.460), (0.010, 0.285, 0.545), (0.030, 0.335, 0.580)])
-    THICK = spread([0.025, 0.030, 0.035, 0.037, 0.034, 0.017])
+    THICK = spread([0.028, 0.036, 0.043, 0.046, 0.041, 0.018])
     CORE, FAT = [(0, -0.085, 0.215), (0, 0.105, 0.216)], (0.068, 0.070)
     NECK, EARS = (0, -0.115, 0.272), ((0.066, -0.168, 0.420), (0.092, -0.166, 0.520))
     LEGS, SHINS = (0.036, 0.029, 0.026), (0.050, 0.035, 0.024, 0.025)
-    picture = staticmethod(lambda: iris((0.16, 0.055, 0.006), (0.86, 0.42, 0.045), 0.60, 0.94))
+
+    @staticmethod
+    def picture(size=256):
+        """Store, varme øyne: rav som lyser nederst, en brun kant i stedet for en svart, og et mykt gjenskinn nede i pupillen."""
+        axis = (np.arange(size) + 0.5) / size * 2 - 1
+        x, y = np.meshgrid(axis, axis)
+        edge, turn = np.hypot(x, y), np.arctan2(y, x)
+        low = smooth(0.75, -0.75, y)[..., None]
+        threads = 0.5 + 0.25 * np.sin(turn * 37 + 3 * np.sin(turn * 5)) + 0.25 * np.sin(turn * 61 + 2)
+        c = (vec(0.34, 0.115, 0.012) * (1 - low) + vec(1.0, 0.62, 0.12) * low) * (0.88 + 0.18 * threads)[..., None]
+        out = mix(np.ones((size, size, 3), np.float32) * vec(0.060, 0.026, 0.012), c, smooth(0.97, 0.88, edge))
+        pupil = smooth(0.79, 0.68, np.hypot(x / 0.97, y - 0.03))
+        deep = mix(np.ones((size, size, 3), np.float32) * vec(0.010, 0.006, 0.006), vec(0.23, 0.085, 0.014), 0.8 * smooth(0.05, -0.72, y))
+        return mix(out, deep, pupil).astype(np.float32)
+
 
     def __init__(self):
-        self.eye = Eye(self.solid, (0.0400, -0.19, 0.338), 0.34, 0.03, 0.0290, 0.0290, 0.0095)
+        self.eye = Eye(self.solid, (0.0420, -0.19, 0.333), 0.37, 0.02, 0.0325, 0.0345, 0.0085)
 
     def solid(self, p):
         q = mirror(p)
-        d = ball(q, (0, -0.185, 0.347), (0.104, 0.094, 0.097))
-        d = join(d, ball(q, (0.050, -0.204, 0.308), (0.052, 0.056, 0.046)), 0.04)
+        d = ball(q, (0, -0.185, 0.347), (0.107, 0.096, 0.097))
+        d = join(d, ball(q, (0.054, -0.200, 0.304), (0.056, 0.058, 0.047)), 0.04)
         d = join(d, tube(q, [(0.084, -0.180, 0.326), (0.117, -0.166, 0.318)], (0.022, 0.006)), 0.018)
         d = join(d, tube(q, [(0.076, -0.182, 0.300), (0.106, -0.168, 0.285)], (0.021, 0.006)), 0.016)
         d = join(d, ball(q, (0, -0.255, 0.322), (0.024, 0.026, 0.020)), 0.022)
-        d = join(d, ball(q, (0.0165, -0.266, 0.304), (0.0215, 0.024, 0.0175)), 0.007)
+        d = join(d, ball(q, (0.0175, -0.266, 0.303), (0.0235, 0.025, 0.0190)), 0.007)
         return join(d, ball(q, (0, -0.254, 0.288), (0.018, 0.018, 0.013)), 0.010)
 
     def ear(self, q):
@@ -403,7 +417,7 @@ class Katt(Jaguar):
         b = tube(q, [(0, -0.085, 0.215), (0, 0.02, 0.208), (0, 0.105, 0.216)], (0.068, 0.068, 0.070))
         b = join(b, tube(q, [(0, -0.095, 0.235), (0, -0.155, 0.300)], (0.058, 0.056)), 0.05)
         for x, y, z in ((0.0, -0.158, 0.200), (0.026, -0.148, 0.194), (0.012, -0.146, 0.168)):                 # pelsen på brystet
-            b = join(b, tube(q, [(x, y + 0.026, z + 0.036), (x, y, z - 0.004)], (0.028, 0.006)), 0.018)
+            b = join(b, tube(q, [(x, y + 0.026, z + 0.036), (x, y, z - 0.004)], (0.034, 0.010)), 0.020)
         b = join(b, join(tube(q, self.FRONT, self.LEGS), paw(q, self.FRONT[-1], 0.90, 1.15), 0.014), 0.024)
         b = join(b, join(tube(q, self.BACK, self.SHINS), paw(q, self.BACK[-1], 0.90, 1.20), 0.014), 0.026)
         tail = tube(p, self.TAIL, self.THICK) - 0.007 * (noise(p, (34, 34, 34), 2) - 0.5)
@@ -413,7 +427,7 @@ class Katt(Jaguar):
         q = mirror(p)
         x, y, z = q.T
         rough = 0.012 * (noise(p, 50, 3) - 0.5)
-        base, buff, white, ink = vec(0.400, 0.235, 0.098), vec(0.86, 0.545, 0.255), vec(0.95, 0.91, 0.85), vec(0.030, 0.021, 0.016)
+        base, buff, white, ink = vec(0.450, 0.262, 0.112), vec(0.86, 0.545, 0.255), vec(0.95, 0.91, 0.85), vec(0.030, 0.021, 0.016)
         head = smooth(0.012, -0.004, self.solid(p)) * (z > 0.255) * (y < -0.09)
         body = 1 - head
         # Hvert hår er lyst og mørkt om hverandre, så pelsen er spettet der den ikke er stripete.
@@ -428,34 +442,44 @@ class Katt(Jaguar):
         c = mix(c, buff, 0.70 * trunk * smooth(0.060, 0.040, z + 1.5 * rough))
         # Brede striper ned fra ryggen, bøyd som på en tiger, og en mørk strek langs ryggen.
         wave = np.sin((y + 0.20 * np.maximum(0, 0.235 - z) + 1.5 * rough) * 2 * pi / 0.050 + 1.5 * np.sin(z * 34 + 0.6))
+        silver = vec(0.405, 0.350, 0.290)
         torn = 0.9 * (noise(p + 6, (36, 70, 26), 2) - 0.5)
         band = smooth(0.05, 0.42, wave + 1.6 * torn - 0.45 * smooth(0.215, 0.150, z))
+        c = mix(c, silver, 0.85 * trunk * smooth(-0.62, -0.92, wave + 0.6 * torn) * smooth(0.120, 0.150, z) * smooth(-0.128, -0.105, y))        # grå striper mellom de mørke
         c = mix(c, ink, 0.88 * trunk * band * smooth(0.120, 0.150, z) * smooth(-0.128, -0.105, y))
         c = mix(c, ink, 0.90 * trunk * smooth(0.017, 0.009, x + 0.5 * np.abs(rough)) * (n[:, 2] > 0.4) * (z > 0.24))
-        # To mørke halsbånd over brystet.
-        front = trunk * smooth(-0.095, -0.118, y) * (z > 0.13)
+        # Brystet er lyst og mykt, med hvit pels øverst under haka.
+        bib = np.linalg.norm((q - vec(0, -0.150, 0.235)) / vec(0.052, 0.075, 0.070), axis=1)
+        c = mix(c, mix(buff, white, 0.75), trunk * smooth(1.10, 0.72, bib + 5 * rough) * (n[:, 1] < 0.1))
+        # To mørke halsbånd ut mot sidene av brystet.
+        front = smooth(0.026, 0.046, x) * trunk * smooth(-0.095, -0.118, y) * (z > 0.13)
         neck = z + 0.55 * x + 1.2 * rough
         for at in (0.258, 0.222, 0.188):
             c = mix(c, ink, 0.80 * front * smooth(0.0085, 0.0045, np.abs(neck - at) + 0.010 * torn))
+        for at in (0.240, 0.205):
+            c = mix(c, silver, 0.75 * front * smooth(0.0065, 0.0035, np.abs(neck - at) + 0.008 * torn))
         legs = trunk * smooth(0.150, 0.135, z)
         c = mix(c, ink, 0.86 * legs * smooth(0.10, 0.45, np.sin((z + 0.25 * y + 1.2 * rough) * 2 * pi / 0.033)) * smooth(0.040, 0.054, z))
+        c = mix(c, silver, 0.80 * tail * smooth(-0.55, -0.92, np.sin(a * 2 * pi / 4.4 + 34 * rough)))
         c = mix(c, ink, 0.90 * tail * np.maximum(smooth(-0.10, 0.30, np.sin(a * 2 * pi / 4.4 + 34 * rough)), smooth(24.5, 26.5, a)))
         # Ansiktet: lyst rundt øynene og på kinnene, rustrød neserygg, hvit snute nederst og hvit hake.
         side = np.hypot((x - 0.074) / 0.034, (z - 0.300) / 0.024)
         c = mix(c, buff, 0.55 * head * smooth(1.2, 0.6, side + 5 * rough) * (n[:, 1] < 0.2))
         ridge = np.hypot(x / 0.0135, (z - 0.340) / 0.034)
         c = mix(c, vec(0.56, 0.180, 0.045), 0.92 * head * smooth(1.15, 0.70, ridge + 3 * rough) * (n[:, 1] < -0.1))
-        pads = np.linalg.norm((q - vec(0.017, -0.266, 0.304)) / vec(0.026, 0.034, 0.019), axis=1)
-        c = mix(c, buff * 1.12, smooth(1.12, 0.90, pads + 3 * rough))
-        chin = np.linalg.norm((q - vec(0, -0.256, 0.287)) / vec(0.030, 0.046, 0.0190), axis=1)
+        pads = np.linalg.norm((q - vec(0.017, -0.266, 0.304)) / vec(0.033, 0.040, 0.0235), axis=1)
+        c = mix(c, white, smooth(1.14, 0.90, pads + 4 * rough))
+        chin = np.linalg.norm((q - vec(0, -0.256, 0.287)) / vec(0.050, 0.060, 0.0270), axis=1)
         c = mix(c, white, smooth(1.10, 0.92, chin + 4 * rough))
         v = np.column_stack([x, np.zeros_like(x), z])
         # Fem streker i pannen, to over hvert kinn, og en mørk strek fra øyekroken ned mot nesen.
         lines = [((0.000, 0.392), (0.000, 0.436), 0.0036), ((0.0135, 0.380), (0.0175, 0.434), 0.0044), ((0.031, 0.388), (0.040, 0.430), 0.0044),
-                 ((0.074, 0.340), (0.112, 0.334), 0.0056), ((0.060, 0.304), (0.104, 0.300), 0.0050), ((0.0165, 0.324), (0.0125, 0.306), 0.0034)]
-        for a_, b_, w in lines:
-            c = mix(c, ink, 0.93 * head * smooth(0.0012, -0.0012, tube(v, [(a_[0], 0, a_[1]), (b_[0], 0, b_[1])], (w, 0.55 * w))) * (n[:, 1] < 0.3))
+                 ((0.074, 0.340), (0.112, 0.334), 0.0056), ((0.060, 0.304), (0.104, 0.300), 0.0050), ((0.0175, 0.330), (0.0140, 0.318), 0.0026)]
+        greys = [((0.0068, 0.388), (0.0085, 0.434), 0.0030), ((0.0225, 0.386), (0.0285, 0.434), 0.0032), ((0.040, 0.390), (0.050, 0.424), 0.0032), ((0.076, 0.322), (0.110, 0.316), 0.0040)]
+        for (a_, b_, w), grey in [(l, True) for l in greys] + [(l, False) for l in lines]:
+            c = mix(c, silver if grey else ink, (0.8 if grey else 0.93) * head * smooth(0.0012, -0.0012, tube(v, [(a_[0], 0, a_[1]), (b_[0], 0, b_[1])], (w, 0.55 * w))) * (n[:, 1] < 0.3))
         crown = head * np.maximum(smooth(0.414, 0.428, z), smooth(0.05, 0.25, n[:, 1]) * smooth(0.330, 0.350, z)) * (self.ear(q) > 0.004) * (n[:, 1] > -0.7)
+        c = mix(c, silver, 0.70 * crown * smooth(-0.35, -0.8, np.cos(x * 2 * pi / 0.0175)))
         c = mix(c, ink, 0.88 * crown * smooth(0.10, 0.45, np.cos(x * 2 * pi / 0.0175)))
         # Ørene er mørke bak, rosa og lodne inni, med en lys kant.
         ear = smooth(0.006, 0.0, self.ear(q)) * (z > 0.410)
@@ -464,7 +488,10 @@ class Katt(Jaguar):
         c = mix(c, buff, ear * smooth(0.0065, 0.002, inner) * (n[:, 1] < 0.1))
         c = mix(c, mix(vec(0.74, 0.40, 0.32), buff, 0.7 * smooth(0.45, 0.62, noise(p + 2, (160, 60, 44), 1))), ear * smooth(0.001, -0.004, inner) * (n[:, 1] < -0.05))
         c = c * strokes(p, n, 0.24, (120, 40, 56))
-        c = rims(c, q, self.eye, ink=(0.014, 0.010, 0.009), light=(0.95, 0.70, 0.40))
+        # Mykt og lyst rundt øyet, og bare en tynn, brun strek helt inntil. En tykk, svart ring fikk den til å se skremt ut.
+        e = self.eye.far(q)
+        c = mix(c, vec(0.93, 0.76, 0.55), 0.60 * smooth(1.55, 1.15, e))
+        c = mix(c, vec(0.055, 0.030, 0.020), smooth(1.13, 1.05, e))
         c = mix(c, vec(0.12, 0.05, 0.04), smooth(0.0016, 0.0006, x) * (y < -0.262) * (z < 0.317) * (z > 0.297))
         c = mouth(c, q, 0.2955, 0.023, 0.007, -0.245, (0.12, 0.05, 0.04))
         for dx, dz in ((0.014, 0.309), (0.022, 0.306), (0.018, 0.301), (0.028, 0.302), (0.025, 0.311)):
