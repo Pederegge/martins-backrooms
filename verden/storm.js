@@ -185,6 +185,8 @@ export function shapes({ props, mats }) {
   ];
 }
 
+const BREAK = { glow: new THREE.Vector3(0.17, 0.17, 0.19), sun: new THREE.Vector3(0.52, 0.54, 0.56) }; // lyset gjennom skyene
+
 export class Ride {
   constructor(game, city) {
     Object.assign(this, { game, city });
@@ -209,7 +211,7 @@ export class Ride {
     this.lantern = { at: [0, 0, 0], tint: [0.85, 0.56, 0.3], reach: 10, flame: 0, seed: 1, level: 1 };
     world.fires.fires.push(this.lantern);
     world.fires.open = true;
-    this.spray = new Puffs(shared.uNoise, 340, [1.0, 1.13, 1.18], FOAM.uFoam);
+    this.spray = new Puffs(shared.uNoise, 420, [1.15, 1.25, 1.28], FOAM.uFoam);
     this.group.add(this.spray.mesh);
     this.gale = new Gale(this.group, this.sound, this.spray);
     this.bolts = new Lightning(this.group, this.sound);
@@ -1263,6 +1265,9 @@ export class Ride {
     // Tåka tetner, men du skal fortsatt rekke å se det du må styre unna.
     air.uThick.value = (air.uThick.value + 0.013 * p * part) * (1 - 0.8 * still);
     for (const c of [air.uLow, air.uGlowing, air.uHigh]) c.value.multiplyScalar(1 - 0.4 * p * part * (1 - still)); // og himmelen mørkner
+    // Der skyene sprekker, slår lyset gjennom. Når det klarner før den store bølgen, er det borte.
+    air.uGlowing.value.lerp(BREAK.glow, 0.85 * air.uRainy.value);
+    air.uSunny.value.lerp(BREAK.sun, air.uRainy.value * (1 - (this.chase?.dark ?? 0)));
     this.banks = (this.banks ?? 1) - delta * p * part;
     if (this.banks < 0 && this.stage === 'fart' && !still) {
       this.banks = 0.22;

@@ -107,7 +107,8 @@ const RECIPES = {
     far: { tint: [0.36, 0.34, 0.46], much: 0.28, between: [14, 70] },
     zones: [
       { on: () => air.uSunny.value.x < 0.25, shade: [0.7, 1, 1.12], bright: [0.96, 1.06, 1.04], vivid: 0.3, mist: { tint: [0, 0, 0], thick: 0 }, far: { tint: [0, 0, 0], much: 0 } }, // under vann
-      { on: () => air.uSunny.value.x < 1, shade: [0.74, 0.96, 1.24], bright: [1.02, 1.06, 1.06], vivid: 0.12, mist: { tint: [0.13, 0.18, 0.2], thick: 0.04, high: 0.8, way: [1.4, 0.5] }, far: { tint: [0.05, 0.09, 0.12], much: 0.3, between: [12, 60] } }, // stormen
+      { on: () => air.uSunny.value.x < 1 && air.uRainy.value < 0.2, shade: [0.74, 0.96, 1.24], bright: [1.02, 1.06, 1.06], vivid: 0.12, mist: { tint: [0.13, 0.18, 0.2], thick: 0.04, high: 0.8, way: [1.4, 0.5] }, far: { tint: [0.05, 0.09, 0.12], much: 0.3, between: [12, 60] } }, // stille før den store bølgen
+      { on: () => air.uSunny.value.x < 1, shade: [0.56, 0.72, 0.9], bright: [1.08, 1.09, 1.08], vivid: 0.1, mist: { tint: [0.1, 0.135, 0.15], thick: 0.022, high: 0.8, way: [1.4, 0.5] }, far: { tint: [0.05, 0.09, 0.12], much: 0.3, between: [12, 60] } }, // stormen
     ],
     hangs: [
       { share: 0.16, sag: [0.3, 1.5], wide: [0.008, 0.02], tint: [0.12, 0.09, 0.07], sway: 0.8 },
@@ -177,7 +178,7 @@ const RECIPES = {
   },
 
   // Endeløse ganger og Be the monster går gjennom de samme stilene. Hver får sin egen luft.
-  uendelig: (bane) => HALLS[styleOf(bane)], monsteret: (bane) => HALLS[styleOf(bane)], sandbox: (bane) => (bane.wilds ? RECIPES.overlev : bane.pieces ? null : HALLS[styleOf(bane)]),
+  uendelig: (bane) => HALLS[styleOf(bane)], monsteret: (bane) => (bane.air ? { ...OUTSIDE } : HALLS[styleOf(bane)]), sandbox: (bane) => (bane.wilds ? RECIPES.overlev : bane.pieces ? null : HALLS[styleOf(bane)]),
 
   // Be a thing: et dukkehus om ettermiddagen. Hyggelig, men litt for stille.
   ting: {
