@@ -117,7 +117,6 @@ export class Wilderness extends Secret {
   spare() {
     const { bananas, gathering, hut, race, tag, bane, night: { gong } } = this;
     for (const m of [bananas.mesh, bananas.shine, ...gathering.kinds.map((k) => k.mesh ?? k), hut.group, race.group, tag.drum, gong]) if (m?.isObject3D) m.visible = false;
-    tag.stones.hide();
     for (const p of FERD.STANDS) if (p.toy) bane.lay(p, true);
     for (const t of [...bane.all]) if (t.toy) bane.plant(t, true); // og ingenting å gå på eller holde i der de står
   }
