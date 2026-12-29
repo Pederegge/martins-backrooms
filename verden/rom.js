@@ -9,7 +9,7 @@ import { isName, spell } from './satser.js';
 import { blocked } from './sperret.js';
 
 // Er de åpne stedene åpne for alle? Da er rommene med kode det også. Se lobbyOpen under.
-export const FOR_ALL = false;
+export const FOR_ALL = true;
 const HOME = 'wss://ape-rom.apeduction.workers.dev'; // adressen til tjenesten
 const ROOMS = globalThis.APE_ROOMS ?? (FOR_ALL ? HOME : familyOnly(HOME)); // bare for familien til videre. globalThis er bare for prøvene
 const PROTO = 1;                            // den samme som i tjeneste/rom/rom.js
@@ -65,7 +65,7 @@ export const OPEN_PLACES = { lobby: 'martins-kart', sandbox: 'sandbox', jungel: 
 // Så mange er det plass til med folk du ikke kjenner, som FEWER i tjeneste/rom/aapent.js.
 export const placesIn = (place) => ({ lobby: 24, jungel: 24, monsteret: 6, kokos: 4, gladiator: 4, overlev: 4, uendelig: 4, bossjakt: 4 })[place] ?? 8;
 export const lobbyOpen = () => roomsOpen() && (FOR_ALL || Boolean(word));
-export const strangersTalk = () => lobbyOpen() && (STRANGERS_TALK || Boolean(word));
+export const strangersTalk = () => lobbyOpen() && (STRANGERS_TALK || (!FOR_ALL && Boolean(word))); // er det åpent for alle, gjelder det samme for dem som har ordet fra før
 
 // Et spørsmål til tjenesten utenom rommene. Svarer med null uten kontakt.
 export async function askRooms(path, more = {}) {
