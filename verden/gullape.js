@@ -75,7 +75,7 @@ export class Duel {
     this.match = this.rules({ spots: bane.duel.pickups, law: this.law, on: (what, data) => { this.happens(what, data); this.net.told(what, data); } });
     Object.assign(this.match, { teams: this.teams, bombs: this.bombs, keen: along().map((id) => NAMES[id]) });
     this.me = this.match.join('you', 'You');
-    this.camps = this.teams ? campsOf(this.places) : null;
+    this.camps = this.teams ? campsOf(this.places, this.ground.camps) : null;
     this.net = this.link(); // venner over nett
     this.marks = new Marks(this.group);
     this.gauge = new Gauge(game, this.group, this.law);
