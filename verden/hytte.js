@@ -73,17 +73,17 @@ function tintOf(power, out) {
 }
 
 export class Hut {
-  // stuff er det man har samlet, med stock, has, pay og give. kept: false betyr at basen ikke lagres, first er den man begynner med, og clear stedene som må være åpne.
-  constructor(chapter, bananas, stuff, { kept = true, first = FIRST, clear = CLEAR } = {}) {
+  // stuff er det man har samlet, med stock, has, pay og give. kept: false betyr at basen ikke lagres, first er den man begynner med, og clear stedene som må være åpne. shapes og material er for et sted der delene skal se annerledes ut.
+  constructor(chapter, bananas, stuff, { kept = true, first = FIRST, clear = CLEAR, shapes = SHAPES, material = null } = {}) {
     const { game, bane } = chapter;
     Object.assign(this, { chapter, game, bane, bananas, stuff, kept, clear, parts: new Map(), power: new Map(), falling: [], on: false, chosen: 0, twist: 0, swings: [], lights: [], recent: {}, onChange: null, may: null, time: 0, wait: 0, since: 0 });
     this.group = new THREE.Group();
     chapter.group.add(this.group);
-    this.material = rich(gritMany(bane.scenery.plank, { pale: 0.84, bright: 3.1 }), { relief: 0.02, moss: 0.05, worn: 0.25 });
+    this.material = material ?? rich(gritMany(bane.scenery.plank, { pale: 0.84, bright: 3.1 }), { relief: 0.02, moss: 0.05, worn: 0.25 });
     this.kinds = {};
     for (const { kind } of PARTS) {
       const pile = new Pile();
-      SHAPES[kind](pile);
+      shapes[kind](pile);
       const base = pile.geometry();
       const g = this.copies(base, MOST);
       g.boundingSphere = new THREE.Sphere();
