@@ -59,7 +59,7 @@ const CUPS = [...[0, 1, 2].map((i) => ({ ...at(BAR.x + 0.2 * cos(i * 2.1), BAR.z
 // --- Tingene ---
 
 // Hva man kan ta, og hva man gjør med det. long er hvor langt foran hånden enden er. Tingene med points holdes som en pinne.
-const [BANANA, MELON, FISH, LADLE, TORCH, ROD, FLUTE, BROOM, BANDAGE, SHELL, CROWN] = [...Array(11).keys()];
+export const [BANANA, MELON, FISH, LADLE, TORCH, ROD, FLUTE, BROOM, BANDAGE, SHELL, CROWN] = [...Array(11).keys()];
 const KINDS = {
   [BANANA]: { name: 'banana', eats: true }, [MELON]: { name: 'melon', eats: true }, [FISH]: { name: 'fish' }, [SHELL]: { name: 'shell' }, [CROWN]: { name: 'crown' },
   [LADLE]: { name: 'ladle', points: true, long: 0.5, tip: 'Stir the soup!' }, [TORCH]: { name: 'torch', points: true, long: 0.5 }, [ROD]: { name: 'rod', points: true, long: 1.35, tip: 'Hold it over the pond!' },
@@ -75,7 +75,7 @@ const LIES = [
 ];
 
 const flame = (p, [x, y, z], k = 1) => { for (const [r, h, tint] of [[0.075, 0.2, [7, 2.2, 0.3]], [0.05, 0.27, [9, 5, 0.9]]]) p.add(new THREE.ConeGeometry(r * k, h * k, 10), new THREE.Matrix4().makeRotationX(-PI / 2).setPosition(x, y, z - h * k * 0.4), tint, 0.3); };
-function shape(form) {
+export function shape(form) {
   const all = new Pile();
   const p = all.as({ [BANANA]: FRUIT, [MELON]: FRUIT, [FISH]: FRUIT, [BANDAGE]: CLOTH, [SHELL]: CLAY, [CROWN]: METAL }[form] ?? PLAIN);
   const straw = all.as(STRAW);

@@ -13,6 +13,7 @@ const DEEP = 5.5;      // farten du har med deg ned i vannet, så du ikke slår 
 const [TALL, FLOOR] = [5, 2.5]; // så langt må du ha falt før bladet åpner seg, og så langt må det være igjen, i meter
 const [BRAKE, SAIL] = [26, 5.2]; // så hardt bremser det, og farten du daler med etterpå
 const DRIFT = 2.8;     // og så fort bærer det deg dit du ser
+const KITE = [6, 1.9]; // farten bortover og nedover når du flyr med drage
 const { clamp, smoothstep } = THREE.MathUtils;
 
 // Bladet: en lang, hvelvet skål med en lys nerve midt i.
@@ -50,8 +51,9 @@ export class Plunge {
     const held = game.slings?.hanging || game.arms.climbing;
     const fast = Math.max(0, ((this.was ?? low) - low) / Math.max(delta, 0.001)); // farten nedover
     this.was = low;
-    const sails = this.leaf && !this.chapter.story && !held && !game.swims && !game.homing && !game.stuck && fast > 0.05 && low - base > (this.open ? 0.3 : FLOOR) && this.top - low > TALL;
-    this.sail(delta, sails, fast);
+    const kite = this.chapter.favours?.kite; // dragen bærer mye lengre enn bladet, se oppdragjungelspill2.js
+    const sails = this.leaf && !this.chapter.story && !held && !game.swims && !game.homing && !game.stuck && fast > 0.05 && low - base > (this.open ? 0.3 : kite ? 1 : FLOOR) && this.top - low > (kite ? 0.9 : TALL);
+    this.sail(delta, sails, fast, kite);
     if (held || game.stuck || low <= base + 0.05 || fast < 0.05) {
       const deep = game.swims && low <= base + 0.05;
       if (this.off && deep) this.hit(this.top - base);
@@ -72,7 +74,7 @@ export class Plunge {
   }
 
   // Bladet bremser jevnt, og bærer deg litt dit du ser. Kommer du ut over vannet, slipper det, så du stuper.
-  sail(delta, on, fast = 0) {
+  sail(delta, on, fast = 0, kite = false) {
     const { game, leaf } = this;
     if (!leaf) return;
     if (on && !this.open) {
@@ -80,8 +82,9 @@ export class Plunge {
       game.shudder?.(0.4, 160);
     }
     this.open = clamp(this.open + delta * (on ? 3.5 : -4), 0, 1);
-    leaf.visible = this.open > 0.02;
-    if (!leaf.visible) return;
+    leaf.visible = this.open > 0.02 && !kite;
+    if (on && kite) this.chapter.favours.active.sails = true;
+    if (!(this.open > 0.02)) return;
     const { head, forward, arms } = game;
     const time = this.chapter.time;
     leaf.position.set(head.x, head.y + 0.62, head.z);
@@ -89,21 +92,22 @@ export class Plunge {
     leaf.scale.setScalar(Math.max(0.05, this.open));
     if (!on) return;
     const level = Math.hypot(forward.x, forward.z) || 1;
-    const [x, z] = [(forward.x / level) * DRIFT, (forward.z / level) * DRIFT];
+    const [drift, down] = kite ? KITE : [DRIFT, SAIL];
+    const [x, z] = [(forward.x / level) * drift, (forward.z / level) * drift];
     const k = 1 - Math.exp(-1.6 * delta);
     if (game.inVR) {
       const { velocity } = arms;
-      velocity.y = Math.max(velocity.y, Math.min(-SAIL, velocity.y + (BRAKE * delta)));
+      velocity.y = Math.max(velocity.y, Math.min(-down, velocity.y + (BRAKE * delta)));
       velocity.x += (x - velocity.x) * k;
       velocity.z += (z - velocity.z) * k;
       arms.flung = Math.max(0.01, Math.hypot(velocity.x, velocity.z));
     } else {
-      game.fallSpeed = Math.min(game.fallSpeed, Math.max(SAIL, game.fallSpeed - BRAKE * delta));
+      game.fallSpeed = Math.min(game.fallSpeed, Math.max(down, game.fallSpeed - BRAKE * delta));
       game.gliding ??= { x: 0, z: 0 };
       game.gliding.x += (x - game.gliding.x) * k;
       game.gliding.z += (z - game.gliding.z) * k;
     }
-    if (fast < SAIL + 1) game.dragged = 0.45; // nå går det jevnt, så du kan se deg om
+    if (fast < down + 1) game.dragged = 0.45; // nå går det jevnt, så du kan se deg om
   }
 
   end() {
