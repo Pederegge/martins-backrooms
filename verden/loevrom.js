@@ -136,6 +136,15 @@ export class LeafRoom {
     });
   }
 
+  // Tegner jungelen før alt annet, så ting med dybde kan stå foran den, som i den store butikken.
+  behind() {
+    for (const { material } of this.group.children) {
+      material.transparent = false;
+      if (material.blending === THREE.NormalBlending) material.blending = THREE.CustomBlending; // ellers slås blandingen av
+    }
+    this.group.children.forEach((mesh, i) => { mesh.renderOrder = -10 + i; });
+  }
+
   // way er retningen lysningen ligger i. Den settes én gang, så jungelen står stille når du snur deg.
   face(way) { this.group.rotation.y = way + Math.PI; }
 

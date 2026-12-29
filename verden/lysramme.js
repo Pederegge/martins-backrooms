@@ -2,6 +2,7 @@
 // Lyset er malt på, så en ramme koster to tegnekall og ingenting å regne ut.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { SIX } from '../monstre/figur.js';
 
 export const METAL = '#141b22';
 export const ICE = '#54e4ff';
@@ -120,4 +121,41 @@ export function pane(pen, w, h, colour = ICE, round = 44) {
     pen.restore();
   }
   pen.restore();
+}
+
+// Lyskjegler. Hver form er en kjegle med fargen sin i tint, og bare den bakerste halvdelen tegnes, så lyset ikke legger seg over den som står i det.
+export function beams(parts) {
+  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.ShaderMaterial({
+    uniforms: { uPower: { value: 1 }, uTime: { value: 0 } },
+    transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec3 tint; varying vec3 vTint; varying vec3 vN; varying vec3 vView; varying vec3 vAt; varying float vDown;
+      void main() { vTint = tint; vAt = position; vDown = 1.0 - uv.y; vec4 at = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vView = at.xyz; gl_Position = projectionMatrix * at; }`,
+    fragmentShader: `uniform float uPower; uniform float uTime; varying vec3 vTint; varying vec3 vN; varying vec3 vView; varying vec3 vAt; varying float vDown;
+      void main() {
+        float round_ = abs(dot(normalize(vN), normalize(vView)));
+        float dust = 0.88 + 0.12 * sin(vAt.x * 19.0 + uTime * 0.5) * sin(vAt.y * 11.0 - uTime * 0.7);
+        float down = mix(1.0, 0.16, smoothstep(0.0, 0.95, vDown)) * smoothstep(1.0, 0.8, vDown);
+        gl_FragColor = vec4(vTint * (round_ * round_ * down * dust * uPower), 1.0);
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 3;
+  return mesh;
+}
+
+// Lyset på en figur på en scene. out er veien den står vendt, lit er om den er i lyset, power hvor mye lyset er på, og high hvor høyt lampen henger.
+// Varmt ovenfra på den som er i lyset, blått og svakt på de andre, og en lys kant bakfra på alle.
+export function limelight(figure, place, out, lit, power, high) {
+  const { uSix, uKey, uKeyAt } = figure.uniforms;
+  const much = lit * power;
+  SIX.forEach((n, i) => {
+    const front = n[0] * out.x + n[2] * out.z;
+    const warm = much * (n[1] > 0 ? 1.15 : n[1] < 0 ? 0.3 : 0.52 + 0.34 * front);
+    const cold = (1 - 0.75 * lit) * (n[1] > 0 ? 0.6 : n[1] < 0 ? 0.18 : 0.36 + 0.14 * front);
+    uSix.value[i].set(warm + 0.78 * cold, 0.93 * warm + 0.92 * cold, 0.8 * warm + 1.2 * cold);
+  });
+  uKeyAt.value[0].copy(place).addScaledVector(out, 0.75).setY(high);
+  uKey.value[0].set(0.34, 0.29, 0.2).multiplyScalar(much);
+  uKeyAt.value[1].copy(place).addScaledVector(out, -0.6).setY(high - 0.47);
+  uKey.value[1].set(0.75, 1.05, 1.5).multiplyScalar(0.5 + 0.7 * much);
 }
