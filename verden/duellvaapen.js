@@ -11,7 +11,10 @@ import { nut, reach } from './kokos.js';
 import { DUEL as D } from './lett.js';
 import { Gatling } from './maskingevaer.js';
 import { Lamp, Stinks } from './miner.js';
+import { strike } from './duellregler.js';
 import { shared } from './flater.js';
+import { paint } from '../monstre/smie.js';
+import { crafted, hammerCraft } from '../monstre/vaapenformer.js';
 import { Pile } from './ruinlys.js';
 import { passes } from '../monstre/blaster.js';
 import { DROP } from '../monstre/bue.js';
@@ -179,7 +182,7 @@ export class Throws extends Throwing {
       const to = f.chest.clone().addScaledVector(f.speed, time * 0.7);
       const turn = Math.atan2(speed.x, speed.z) - Math.atan2(to.x - from.x, to.z - from.z);
       const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
-      if (off < 0.16 + 0.5 / Math.max(1, far) && (!best || off < best.off)) best = { off, to, time };
+      if (off < (mouse ? 1.6 : 1) * (0.16 + 0.5 / Math.max(1, far)) && (!best || off < best.off)) best = { off, to, time };
     }
     if (best) speed.copy(reach(from, best.to, Math.max(0.12, best.time)));
     else if (mouse && kind !== 'spears') speed.y += 1.8;
@@ -421,13 +424,13 @@ export class Throws extends Throwing {
 // --- Rakettene ---
 
 export class Rockets extends Bazooka {
-  constructor(range, mat) {
-    super(range.game, range.group, { iron: mat }, { targets: () => range.prey, puffs: range.puffs, ground: (x, z) => range.floor(x, z), land: true, load: 0, most: D.carry.rockets.most, onEmpty: () => {} });
+  constructor(range) {
+    super(range.game, range.group, { targets: () => range.prey, puffs: range.puffs, ground: (x, z) => range.floor(x, z), land: true, load: 0, most: D.carry.rockets.most, onEmpty: () => {} });
     this.range = range;
   }
 
   send(from, way, who) {
-    const mesh = new THREE.Mesh(this.rocket, this.mats.iron);
+    const mesh = new THREE.Mesh(this.rocket, this.skin);
     mesh.position.copy(from);
     this.group.add(mesh);
     this.flying.push({ mesh, way: way.clone(), goal: null, left: 3, who });
@@ -461,11 +464,9 @@ export class Rockets extends Bazooka {
 
 // Den samme som henger i lobbyen, men her slår den apene. Den følger høyre hånd uten at du må holde inne noe.
 export class Banner extends BanHammer {
-  constructor(range, mat) {
+  constructor(range) {
     const model = new THREE.Group();
-    const pile = new Pile();
-    SHAPES.hammer(pile);
-    model.add(pile.mesh(mat));
+    model.add(crafted(hammerCraft).mesh(paint()));
     super(range.game, range.bane, model, new THREE.Group());
     this.range = range;
     this.travel();
@@ -505,9 +506,9 @@ export class Arsenal {
     this.range = range;
     this.mats = { thing: lit(map, { pale: 0.9, bright: 1.7, shine: 0.35 }), nut: lit(map, { pale: 0.3, bright: 2.2 }), spear: lit(map, { pale: 0.9, bright: 1.7, shine: 0.35, glow: 0.18 }) }; // spydet lyser litt selv, så du ser hvem som har et i seg
     for (const m of ['nut', 'spear']) this.mats[m].uniforms.uLit.value.setScalar(1.1);
-    Object.assign(this, { held: 'nuts', shown: null });
-    this.banner = new Banner(range, this.mats.thing);
-    this.rockets = new Rockets(range, this.mats.thing);
+    Object.assign(this, { held: 'nuts', shown: null, cuts: new Map() }); // cuts er når hver av dem sist fikk sverdet på seg
+    this.banner = new Banner(range);
+    this.rockets = new Rockets(range);
     this.gat = new Gatling(range, this.mats.thing);
     // Pilene i resten av spillet tar monstrene. Her tar de apene.
     const { bow } = range.game;
@@ -602,13 +603,14 @@ export class Arsenal {
     if (!sword.root.visible || !sword.swinging || game.dazed > 0 || (game.inVR && game.arms.hands.R.touch)) return; // en hånd i gulvet er et skritt
     for (const f of range.fighters) {
       if (f.id === 'you' || f.down || f.safe || !sword.strikes(f.bot ?? f.pal, f.at.x, f.at.z, f.low + 0.05, f.top, 0.3)) continue;
-      if (!range.apes.clear(game.head, f.at)) continue;
+      if (!range.apes.clear(game.head, f.at) || range.clock - (this.cuts.get(f.id) ?? -9) < range.law.slash) continue;
+      this.cuts.set(f.id, range.clock);
       const at = sword.contact(f.at.x, f.at.z, f.low + 0.05, f.top);
       game.glint(at, 18);
       game.marks.mark('treff', at, { big: 1 });
       game.shudder(0.9, 100, 'R');
       game.sound.from('stot', at.toArray(), { level: 0.9, reach: 6 });
-      range.land(f, 'you', 'sverd', game.head, range.law.harm.sverd * (sword.force > 1.35 ? 1.3 : 1));
+      range.land(f, 'you', 'sverd', game.head, strike(range.law, 'sverd', game.inVR, false) * (sword.force > 1.35 ? 1.3 : 1));
     }
   }
 

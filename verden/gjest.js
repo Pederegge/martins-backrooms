@@ -12,9 +12,10 @@ import { FIGURES } from './figurer.js';
 import { Sign, clap, known } from './gester.js';
 import { HandTrail } from './haandspor.js';
 import { Handful, unpack } from './ihaanden.js';
+import { crest } from './hattemaal.js';
 import { HATS, hatOff, putHat } from './hatter.js';
 import { nameTag } from './medspillere.js';
-import { live, wear } from './pynt-paa.js';
+import { live, takeOff, wear } from './pynt-paa.js';
 import { GOODS } from './varer.js';
 import { NAMES } from './rom.js';
 import { fitting, roleOf } from './stil.js';
@@ -44,7 +45,7 @@ export const placeOf = (bane) => bane.shared ?? (bane.duel ? `${bane.key}:${bane
 export function lookOf(me) {
   const wears = {};
   for (const slot of WEARS) if (GOODS.some((g) => g.id === me?.wears?.[slot] && g.slot === slot)) wears[slot] = me.wears[slot];
-  return { ape: [...APES, ...PALS].includes(me?.ape) ? me.ape : APES[0], hat: HATS.some((h) => h.kind === me?.hat) ? me.hat : null, legs: me?.legs === true, wears, style: fitting(me?.style), beast: FIGURES.find((f) => f.side === 'bad' && f.id === me?.beast)?.id ?? null };
+  return { ape: [...APES, ...PALS].includes(me?.ape) ? me.ape : APES[0], hat: HATS.some((h) => h.kind === me?.hat) ? me.hat : null, legs: me?.legs === true, wears, style: fitting(me?.style), owner: me?.owner === true, beast: FIGURES.find((f) => f.side === 'bad' && f.id === me?.beast)?.id ?? null };
 }
 
 export class Guest {
@@ -125,6 +126,8 @@ export class Guest {
     if (!this.shown) { this.sign = null; this.trail?.update(delta, null); this.handful?.update(false); return; }
     this.follow(now);
     if (this.sign) this.signal(delta, game);
+    if (this.grasp && !this.hands.R) this.hands.R = this.grasp; // en leke i lobbyen, se lekenett.js
+    this.grasp = null;
     const open = this.walls(game);
     Snug.hands(this.hands, this.head, open);
     const head = this.snug.place(delta, this.head, open);
@@ -145,6 +148,7 @@ export class Guest {
     const big = this.speaks ? 1.15 + 0.12 * this.speaks : 1;
     this.plate.scale.set(0.48 * big, 0.12 * this.plate.userData.tall * big, 1);
     this.plate.position.set(this.head.x, this.head.y + ABOVE + 0.13 * (this.plate.userData.tall - 1) + 0.3 * Math.max(0, (this.body.headed ?? 1) - 1), this.head.z);
+    this.plate.position.y = Math.max(this.plate.position.y, this.head.y + crest(this.body) + 0.03 + this.plate.scale.y / 2); // over hatten
     if (this.shy) {
       this.near = Math.hypot(this.head.x - game.head.x, this.head.z - game.head.z) < CLOSE[this.near ? 1 : 0];
       this.body.ghost(this.near);
@@ -234,7 +238,7 @@ export class Guest {
       const body = new PlayerBody(file, light, { guest: true, legs: look.legs, ape: look.ape });
       const { figure } = body;
       Object.assign(this, putHat(figure, body.root, look.hat));
-      this.called(this.name, roleOf(look.style));
+      this.called(this.name, look.owner ? 'OWNER' : roleOf(look.style));
       wear(body, { ...look.wears, style: look.style }, { head: true, hatted: Boolean(look.hat) });
       Object.assign(this, { body, light, look, dressed: JSON.stringify(me), wears: look.wears, trail: look.wears.trail ? new HandTrail(game.scene) : null, handful: new Handful(this, game.scene) });
       if (beast) {
@@ -253,6 +257,7 @@ export class Guest {
 
   undress() {
     hatOff(this);
+    if (this.body) takeOff(this.body);
     if (this.beast) {
       this.beast.root.removeFromParent();
       this.beast.dispose();
@@ -266,7 +271,7 @@ export class Guest {
     this.body?.root.removeFromParent();
     this.plate.removeFromParent();
     this.body?.dispose();
-    this.body = this.hats = this.own = this.blades = null;
+    this.body = this.hats = this.blades = this.figure = null;
     this.shown = false;
   }
 

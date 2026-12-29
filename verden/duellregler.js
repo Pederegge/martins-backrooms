@@ -3,16 +3,19 @@
 // Alle er et navn i players. on(hva, data) får vite alt som skjer, og det er det eneste resten av spillet trenger å høre på.
 import { DUEL as D } from './lett.js';
 
-const NOBODY = { score: 0, bonks: 0, bonked: 0, best: 0, gold: 0, fired: 0, landed: 0, blasts: 0, close: 0, longest: 0, revenge: 0 };
+const NOBODY = { score: 0, bonks: 0, bonked: 0, out: 0, best: 0, gold: 0, fired: 0, landed: 0, blasts: 0, close: 0, longest: 0, revenge: 0 };
 // Hva du får av det som ligger på banen. Ammo og bananer er for seg.
 export const GIVES = { nuts: 'nuts', pines: 'pines', spears: 'spears', bow: 'arrows', bazooka: 'rockets', sword: 'sword', hammer: 'hammer', shield: 'shield', gatling: 'gatling', mines: 'mines', gas: 'gas' };
+const GONE = 9999;  // så lenge er den borte som ikke har flere liv
 const LOUD = ['nøtt', 'granat', 'rakett', 'stor', 'pil', 'mine'];
+// Så hardt slår dette på nært hold. headset er om den som slår, har briller, og flat om den som blir truffet, spiller på skjerm.
+export const strike = (law, how, headset, flat) => ((headset && law.headset[how]) || law.harm[how]) * (headset && flat ? law.headset.flat : 1);
 export const NEAR = ['dask', 'sverd', 'hammer', 'skjold'];
 
 export class Match {
   // spots er tingene man kan plukke opp: { kind, x, z }. law er tallene som gjelder.
   constructor({ spots, on, law = D, random = Math.random }) {
-    Object.assign(this, { on, law, random, players: new Map(), state: 'klar', time: law.time, wait: 0, clock: 0, gold: null });
+    Object.assign(this, { on, law, random, players: new Map(), state: 'klar', time: law.time, wait: 0, clock: 0, gold: null, lives: 0, fell: 0 });
     this.spots = spots.map((s, id) => ({ ...s, id, away: 0, big: s.kind === law.big?.kind }));
     this.lay();
   }
@@ -43,15 +46,21 @@ export class Match {
 
   isGold(id) { return this.gold?.owner === id; }
 
+  // Med liv er den som er igjen til slutt, best, og så den som holdt ut lengst. lives er hvor mange alle begynner med, og 0 er uten grense.
+  left(p) { return this.lives ? Math.max(0, this.lives - p.bonked) : Infinity; }
+
   // Alle etter poeng, med den beste først. Er det likt, er den som er blitt truffet minst, foran.
-  get table() { return [...this.players.values()].sort((a, b) => b.score - a.score || a.bonked - b.bonked); }
+  get table() {
+    const last = (p) => (this.lives ? p.out || Infinity : 0);
+    return [...this.players.values()].sort((a, b) => (last(a) === last(b) ? 0 : last(b) - last(a)) || (this.lives ? a.bonked - b.bonked : 0) || b.score - a.score || a.bonked - b.bonked);
+  }
 
   get leader() { const [a, b] = this.table; return a && a.score > (b?.score ?? 0) ? a : null; }
 
   // --- Runden ---
 
   start() {
-    Object.assign(this, { state: 'teller', wait: 3.2, said: 4, time: this.law.time, clock: 0, gold: null, first: false, won: false, next: this.law.gold?.first });
+    Object.assign(this, { state: 'teller', wait: 3.2, said: 4, time: this.law.time, clock: 0, gold: null, first: false, won: false, fell: 0, next: this.law.gold?.first });
     for (const p of this.players.values()) { Object.assign(p, NOBODY, { nemesis: null, by: {} }); this.ready(p); }
     this.lay();
   }
@@ -93,6 +102,7 @@ export class Match {
     for (const mark of [60, 10]) if (before > mark && this.time <= mark) this.on('igjen', { seconds: mark });
     if (this.time < 5 && Math.ceil(before) !== Math.ceil(this.time) && this.time > 0) this.on('tikk', {});
     for (const p of this.players.values()) {
+      if (p.out) continue;
       if (p.down > 0) { p.down -= delta; if (p.down <= 0) { this.ready(p); this.on('tilbake', { who: p }); } continue; }
       p.safe = Math.max(0, p.safe - delta);
       p.calm += delta;
@@ -109,7 +119,15 @@ export class Match {
     }
     this.refill();
     if (this.law.gold) this.golden(delta);
+    if (this.fell) this.settle();
     if (this.time <= 0 || this.won) this.finish();
+  }
+
+  // Med liv er det slutt når bare én er igjen, eller når alle menneskene er ute. Da slipper du å se på at apene gjør seg ferdige.
+  settle() {
+    const all = [...this.players.values()];
+    const people = all.filter((p) => /^(you|p\d)$/.test(p.id));
+    if (all.filter((p) => !p.out).length < 2 || (people.length && people.every((p) => p.out))) this.won = true;
   }
 
   finish() {
@@ -150,6 +168,7 @@ export class Match {
     p.down = this.law.away;
     p.bonked++;
     p.streak = 0;
+    if (this.lives && p.bonked >= this.lives) Object.assign(p, { out: ++this.fell, down: GONE });
     const said = [];
     if (self) p.score = Math.max(0, p.score - 1);
     else {
@@ -173,7 +192,7 @@ export class Match {
     }
     if (golden) this.loseGold(from);
     this.on('dunk', { who: p, by: self ? null : from, how, far, said, golden });
-    if (!self && from.score >= this.law.goal) this.won = true; // runden slutter i neste bilde, så ingen kule er midt i noe
+    if (!self && !this.lives && from.score >= this.law.goal) this.won = true; // runden slutter i neste bilde, så ingen kule er midt i noe
   }
 
   // --- Det man plukker opp ---

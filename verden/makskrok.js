@@ -7,11 +7,10 @@ import { roomPaint } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { Max, hasMax } from './max.js';
 import { buy, owns, points, putOn, stamp } from './oppgaver.js';
-import { DIM, ON, blank, write } from './teknikk.js';
+import { ICE as ON, PALE, SOFT as DIM, SUN as GOLD, backdrop, headline, write } from './tavlestil.js';
 import { goodOf } from './varer.js';
 import { gap } from './smaatt.js';
 
-const GOLD = '#ffc94d';
 const BED = { x: 0.12, z: 0.62, r: 0.36, high: 0.055 }; // kurven, målt langs veggen og ut fra den
 const SIGN = { x: -0.62, z: 0.42, wide: 0.42, high: 0.3, low: 0.44 };
 const DOTS = 700;            // punkter per meter
@@ -185,10 +184,10 @@ export class MaxCorner {
     const { width: w, height: h } = map.image;
     const { price } = goodOf('max');
     const mine = owns('max');
-    blank(pen, w, h, '255, 201, 77');
-    write(pen, 'MAX', 24, 50, 76, GOLD, { weight: 800 });
+    backdrop(pen, w, h, GOLD);
+    headline(pen, 'MAX', 22, 52, 80, GOLD, { align: 'left' });
     paw(pen, w - 52, 52, 30, GOLD);
-    write(pen, mine ? 'YOUR FRIEND' : 'A FRIEND', 26, 104, 29, ON, { weight: 700 });
+    write(pen, mine ? 'YOUR FRIEND' : 'A FRIEND', 26, 106, 29, PALE, { weight: 700 });
     if (mine) write(pen, hasMax() ? 'STAY' : 'COME', 24, h - 52, 46, ON, { weight: 800 });
     else {
       write(pen, String(price), 24, h - 52, 58, points() >= price ? GOLD : '#a07c46', { weight: 800 });
