@@ -14,6 +14,8 @@ import { between, gap, pick, shuffled, wrap } from './smaatt.js';
 import { GLOBE } from './statuehall.js';
 
 const { shared } = look;
+const COARSE = 0.05;      // så store er rutene punktene samles i på statuer langt unna, i meter på apen
+const FAR = [3.6, 4.4];  // her bytter de, i meter. To tall, så de ikke hopper fram og tilbake
 const TIER = 0;           // hvor mange flater statuene har, se ettkall.js
 const BUDGET = 2.5;       // millisekunder i hvert bilde til å støpe
 const [WIDE, HIGH] = [0.5, 1.02]; // så mye plass en statue tar når du slår på den, i meter
@@ -127,7 +129,22 @@ class Mould {
     const own = (name, size) => new THREE.BufferAttribute(name, size);
     this.same = { uv: own(data.uv, 2), part: own(data.part, 1), tint: own(data.tint, 3), rest: own(data.position, 3) };
     this.index = new THREE.BufferAttribute(new Uint16Array(data.index), 1);
+    this.few = new THREE.BufferAttribute(new Uint16Array(this.fewer(data)), 1);
     this.tall = this.body.height;
+  }
+
+  // Færre flater til dem som står langt unna. Punktene er de samme, så bare lista over flater byttes. Øynene får være i fred.
+  fewer({ position: at, uv, part, index }) {
+    const first = new Map();
+    const to = Array.from(part, (kind, i) => {
+      if (kind > 2.5 && kind < 3.5) return i;
+      const key = [...at.slice(i * 3, i * 3 + 3)].map((v) => Math.round(v / COARSE)).join() + [...uv.slice(i * 2, i * 2 + 2)].map((v) => Math.round(v * 9)).join() + kind;
+      if (!first.has(key)) first.set(key, i);
+      return first.get(key);
+    });
+    const out = [];
+    for (let k = 0; k < index.length; k += 3) { const [a, b, c] = [to[index[k]], to[index[k + 1]], to[index[k + 2]]]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+    return out;
   }
 
   geometry() {
@@ -509,6 +526,8 @@ export class Statues {
       mesh.visible = Boolean(t.made && t.seen);
       mesh.position.set(t.x, 0, t.z);
       mesh.rotation.set(t.tilt, t.turn, 0, 'YXZ');
+      const away = gap(t, head) > FAR[t.few ? 0 : 1];
+      if (away !== Boolean(t.few)) { t.few = away; mesh.geometry.setIndex(away ? t.mould.few : t.mould.index); }
       uniforms.uGlow.value = t.glow;
       uniforms.uOpen.value = t.open;
       if (!t.lightAt || Math.hypot(t.x - t.lightAt[0], t.z - t.lightAt[1]) > 0.25) this.shine(t);
@@ -522,7 +541,7 @@ export class Statues {
     if (!m) return;
     if (!this.small) {
       const t = this.small = this.cast(m, m.geometry(), 'marmor', { x: 0, z: 0, turn: 0, size: 0.2 });
-      t.six.forEach((v, i) => v.setScalar([0.36, 0.1, 0.55, 0.12, 0.42, 0.14][i]));
+      t.six.forEach((v, i) => v.setScalar([0.2, 0.05, 0.3, 0.05, 0.24, 0.06][i]));
       t.moon.forEach((v, i) => v.setScalar([0.1, 0.06, 0.2, 0.05, 0.12, 0.06][i]));
       Object.assign(t.mesh.material, { depthTest: true });
       t.mesh.geometry.boundingSphere.radius = 9;

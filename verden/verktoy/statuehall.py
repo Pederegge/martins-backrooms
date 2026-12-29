@@ -339,7 +339,7 @@ def main():
     pictures()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    sc.render.engine = 'CYCLES'; sc.cycles.device, sc.cycles.samples = 'CPU', T.SAMPLES
+    sc.render.engine = 'CYCLES'; sc.cycles.device, sc.cycles.samples = 'CPU', T.SAMPLES if T.FAST else 40
     sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.sample_clamp_indirect = 6, 5, 1
     sc.render.bake.margin = 3
     sc.world = bpy.data.worlds.new('himmel'); sc.world.use_nodes = True

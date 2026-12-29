@@ -1,6 +1,6 @@
 // Be a statue: du og fem aper bytter på å være statuer og å være vakt i en hall full av apestatuer. En omgang er fire runder, se STATUES i lett.js.
 // Når lyset er på, må den som er statue stå helt stille. Når det er av, kan alle flytte seg, ta gullbananer og finne en ny positur.
-// I brillene er posituren din egen: hodet og hendene er der du holder dem. På skjermen velger du en med C.
+// I brillene er posituren din egen: hodet og hendene er der du holder dem. På skjermen velger du en med Q.
 // Vakten dunker på den den tror er levende. Det koster tid å dunke på stein.
 // Hallen er statuehall.js, statuene støpes i statuer.js, og apene i statueaper.js. Med venner over nett er en av dere vakt, se statuenett.js.
 import * as THREE from 'three';
@@ -74,7 +74,7 @@ export class BeAStatue {
       return { mesh, at: V(), on: false };
     });
     this.click = (e) => { if (e.button === 0) this.clicked = true; };
-    this.key = (e) => { if (e.code === 'KeyC' && !e.repeat && !game.inVR) this.pose(1); };
+    this.key = (e) => { if (e.code === 'KeyQ' && !e.repeat && !game.inVR) this.pose(1); };
     addEventListener('mousedown', this.click);
     addEventListener('keydown', this.key);
     game.sound.prepare('ping', 'horn', 'jubel', 'gjennom', 'stot', 'kast', 'port', 'kokos', 'alarm', 'bit', 'steg', 'knapp');
@@ -152,7 +152,7 @@ export class BeAStatue {
     game.cold = true;
     if (seek) { game.say('They strike a pose.\nThen you find them!', 4.5); return; }
     this.thing = statues.add(statues.mine, { x: game.head.x, z: game.head.z, fake: 'you' });
-    game.say(round ? 'Find a new pose!\nStand still in the light.' : `Go in and strike a pose!\n${game.inVR ? 'Use your arms.' : 'C changes your pose.'}`, 5);
+    game.say(round ? 'Find a new pose!\nStand still in the light.' : `Go in and strike a pose!\n${game.inVR ? 'Use your arms.' : 'Q changes your pose.'}`, 5);
   }
 
   // Lyset kommer. Fra nå av må statuene stå stille.
