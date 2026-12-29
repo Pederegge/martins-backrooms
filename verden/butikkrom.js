@@ -24,7 +24,7 @@ import { chest, medal, picture, sheetOf } from './rombilder.js';
 import { WORLDS } from './skjult.js';
 import { SLOTS, STYLE, keepLook, looks, restyle, roleOf, styled } from './stil.js';
 import { MONO } from './teknikk.js';
-import { GOODS, goodOf, partsIn } from './varer.js';
+import { GOODS, furOf, goodOf, partsIn } from './varer.js';
 
 // Er den åpen for alle? false viser knappen bare med ?closet i adressen.
 const READY = true;
@@ -55,6 +55,7 @@ const rgb = (c) => `#${new THREE.Color(...c).getHexString()}`;
 const last = (g) => (g.chest ? 1 : g.level || g.book || g.cups ? 2 : 0);
 function thingsIn(row) {
   if (row === 'ape') return FIGURES.filter((f) => f.side === 'good' && !f.pal).map((f) => ({ id: f.id, name: f.name, free: true, tile: `ape-${f.id}` }));
+  if (row === 'mark') return STYLE.mark.map((s) => { const good = furOf(s.id); return { id: good?.id ?? s.id, mark: s.id, name: good?.name ?? s.name, good, free: !good, tile: s.id ? `mark-${s.id}` : `ape-${chosenApe()}` }; });
   if (row === 'role') return STYLE.role.map((s) => ({ id: s.id, name: s.name, free: true, role: s.id }));
   if (FREE.includes(row)) return STYLE[row].map((s) => ({ id: s.id, name: s.name, free: true, tile: s.id ? `${row}-${s.id}` : `ape-${chosenApe()}`, rgb: s.rgb }));
   const goods = GOODS.filter((g) => g.slot === (row === 'set' ? 'pack' : row)).sort((a, b) => last(a) - last(b)).map((g) => ({ id: g.id, name: g.name, good: g, tile: g.id }));
@@ -247,6 +248,7 @@ export class ShopRoom {
   mine(row) {
     const list = thingsIn(row);
     if (row === 'ape') return list.find((t) => t.id === chosenApe()) ?? null;
+    if (row === 'mark') return list.find((t) => t.mark === styled().mark);
     if (FREE.includes(row)) return list.find((t) => t.id === styled()[row]);
     if (row === 'hat' && chosenHat()) return list.find((t) => t.wall?.kind === chosenHat()) ?? null;
     return list.find((t) => t.good && t.id === worn()[row]) ?? null;
@@ -254,7 +256,7 @@ export class ShopRoom {
 
   get look() {
     const good = (row) => this.now(row)?.good?.id ?? null;
-    return { ...Object.fromEntries(['suit', 'hat', 'face', 'hands', 'buddy', 'medal', 'blade'].map((row) => [row, good(row)])), style: styled() };
+    return { ...Object.fromEntries(['suit', 'hat', 'face', 'hands', 'buddy', 'medal', 'blade'].map((row) => [row, good(row)])), style: { ...styled(), mark: this.now('mark').mark } };
   }
 
   async fetch() {
@@ -281,7 +283,7 @@ export class ShopRoom {
   // Tingen som skal vises for seg selv, når ITEM ONLY er på.
   get lone() {
     const { pick } = this;
-    return this.only && pick && !pick.free && (!pick.good?.chest || has(pick)) ? pick : null;
+    return this.only && pick && !FREE.includes(this.row) && (!pick.good?.chest || has(pick)) ? pick : null;
   }
 
   dress() {
@@ -491,7 +493,7 @@ export class ShopRoom {
     if (same) return;
     if (t.good?.chest && !has(t)) return; // hva som er i kista, er en overraskelse
     this.remember();
-    if (t.free) { if (this.row === 'ape') choose(this.game, t.id); else restyle({ [this.row]: t.id }); } else if (this.row === 'set') for (const g of parts(t.id)) this.on(g.slot, thingsIn(g.slot).find((one) => one.id === g.id));
+    if (t.free) { delete this.tries[this.row]; if (this.row === 'ape') choose(this.game, t.id); else restyle({ [this.row]: t.id }); } else if (this.row === 'set') for (const g of parts(t.id)) this.on(g.slot, thingsIn(g.slot).find((one) => one.id === g.id));
     else this.on(this.row, t);
     if (!['fur', 'paint', 'head', 'role'].includes(this.row)) this.spin = 1;
   }
@@ -499,6 +501,7 @@ export class ShopRoom {
   on(row, t) {
     if (!has(t)) { this.tries[row] = t; return; }
     delete this.tries[row];
+    if (row === 'mark') { restyle({ mark: t.mark }); return; }
     if (t.wall) { chooseHat(t.wall.kind); return; }
     if (row === 'hat') chooseHat(null); // hatten fra veggen går foran, så den må av
     putOn(t.id);
@@ -507,6 +510,7 @@ export class ShopRoom {
   off(row) {
     this.remember();
     if (this.tries[row]) { delete this.tries[row]; return; }
+    if (row === 'mark') { restyle({ mark: null }); return; }
     if (row === 'hat') chooseHat(null);
     strip(row);
   }
@@ -547,7 +551,7 @@ export class ShopRoom {
     this.tries = {};
     this.only = false;
     const any = (list) => list[Math.floor(Math.random() * list.length)];
-    for (const row of ['fur', 'mark', 'paint', 'head']) restyle({ [row]: Math.random() < (row === 'head' ? 0.7 : 0.45) ? null : any(STYLE[row]).id });
+    for (const row of ['fur', 'mark', 'paint', 'head']) restyle({ [row]: Math.random() < (row === 'head' ? 0.7 : 0.45) ? null : row === 'mark' ? any(thingsIn('mark').filter(has)).mark : any(STYLE[row]).id });
     for (const row of ['suit', 'hat', 'face', 'hands', 'buddy', 'trail', 'blade']) {
       const own = thingsIn(row).filter(has);
       if (own.length && Math.random() < 0.7) this.on(row, any(own)); else { if (row === 'hat') chooseHat(null); strip(row); }
@@ -628,7 +632,7 @@ export class ShopRoom {
     b.text(ROWS.find(([row]) => row === this.row)[1], 48, 76, 46, SUN, { room: 330 });
     b.text(points().toLocaleString('en'), W - 48, 76, 58, SUN, { align: 'right' });
     b.text('POINTS', W - 48 - b.pen.measureText(points().toLocaleString('en')).width - 20, 82, 26, SOFT, { align: 'right' });
-    const free = FREE.includes(this.row);
+    const free = FREE.includes(this.row) && this.row !== 'mark';
     if (free) b.text(this.row === 'role' ? 'Friends see it under your name.' : 'All of it is free.', 48, 146, 32, LEAF);
     else {
       let x = 48;

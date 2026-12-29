@@ -12,7 +12,7 @@ import { Buttons } from './knapper.js';
 import { owns, putOn, worn } from './oppgaver.js';
 import { live, takeOff, wear } from './pynt-paa.js';
 import { STYLE, keepLook, looks, restyle, styled } from './stil.js';
-import { GOODS } from './varer.js';
+import { GOODS, furOf } from './varer.js';
 import { ground } from './villmark.js';
 
 // Ved bålet, vendt mot det. x og z er midten av tavla.
@@ -37,7 +37,7 @@ const HAT_NAMES = { party: 'Party', propeller: 'Propeller', cowboy: 'Cowboy', co
 // Radene på tavla, seks i hver spalte. Bare det du har låst opp eller kjøpt, er med.
 const ROWS = [
   { title: 'APE', key: 'ape', list: () => FIGURES.filter((f) => f.side === 'good' && !f.pal), now: () => chosenApe(), set: (id, game) => choose(game, id) },
-  style('fur', 'COLOR'), style('mark', 'PATTERN'), style('paint', 'FACE PAINT'), style('head', 'HEAD'), style('role', 'ROLE'),
+  style('fur', 'COLOR'), { ...style('mark', 'PATTERN'), list: () => STYLE.mark.filter((m) => !furOf(m.id) || owns(furOf(m.id).id)) }, style('paint', 'FACE PAINT'), style('head', 'HEAD'), style('role', 'ROLE'),
   { title: 'HAT', key: 'hat', list: () => [{ id: null, name: 'None' }, ...HATS.filter(open).map((h) => ({ id: h.kind, name: HAT_NAMES[h.kind] ?? h.kind }))], now: chosenHat, set: chooseHat },
   good('suit', 'SUIT'), good('face', 'FACE'), good('hands', 'HANDS'), good('buddy', 'BUDDY'), good('trail', 'TRAIL'),
 ];
