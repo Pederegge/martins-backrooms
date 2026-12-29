@@ -39,7 +39,7 @@ import { nuggetMesh } from '../nuggets.js';
 import { keepsake } from '../pynt.js';
 import { model, wear } from '../pynt-paa.js';
 import { Pile } from '../ruinlys.js';
-import { GOODS } from '../varer.js';
+import { GOODS, goodOf } from '../varer.js';
 import { mergeGeometries } from '../../vendor/utils/BufferGeometryUtils.js';
 
 const SIZE = 640;
@@ -173,6 +173,8 @@ async function worn({ slot, id }) {
   if (slot === 'blade') { const w = new Sword(); w.dress(id); w.model.update(100, 6); w.root.visible = true; await new Promise((r) => setTimeout(r, 300)); return { root: w.root, turn: 0.3, tilt: -0.75, glow: false }; }
   const all = slot === 'pack' ? Object.fromEntries(GOODS.filter((g) => g.pack === id).map((g) => [g.slot, g.id])) : null; // hele pakken på én gang
   if (all) slot = 'suit';
+  const fur = slot === 'mark' && goodOf(id).mark; // en pels males på hele apen
+  if (fur) slot = 'suit';
   if (slot === 'buddy') return { root: await model(id), turn: 0.5, high: 0.25 };
   const figure = new Figure(await loadFigure(apeFile('blaa')), lit(0.75), { own: true });
   figure.uniforms.uFur.value = 1;
@@ -182,7 +184,7 @@ async function worn({ slot, id }) {
   scene.add(figure.root);
   figure.update(0.01, figure.root.position);
   figure.root.updateWorldMatrix(true, true);
-  wear({ figure, root: figure.root }, all ?? { [slot]: id }, { head: true, armed: Boolean(all) });
+  wear({ figure, root: figure.root }, all ?? (fur ? { style: { mark: fur } } : { [slot]: id }), { head: true, armed: Boolean(all) });
   figure.update(0.01, figure.root.position);
   return { root: figure.root, turn: VIEWS[slot].turn, own: VIEWS[slot] };
 }

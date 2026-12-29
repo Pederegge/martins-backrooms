@@ -73,7 +73,8 @@ export class Pictures {
   }
 
   // Tallet som følger hver portal: hvilket bilde den har, og noe tilfeldig mellom 0 og 1. Uten bilde er det bare det tilfeldige.
-  seed(key, chance) { return this.keys.indexOf(key) + 1 + Math.min(0.99, Math.max(0, chance)); }
+  // Det må være litt over et helt tall. Skjermkortet runder av, og på et helt tall ble annenhver prikk tatt fra feil bilde, så portalen ble grynete.
+  seed(key, chance) { return this.keys.indexOf(key) + 1 + Math.min(0.99, Math.max(0.01, chance)); }
 
   dispose() { this.gone = true; this.map.dispose(); }
 }

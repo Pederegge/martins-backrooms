@@ -1,14 +1,17 @@
 // Panelet som kommer når du går bort til en portal i lobbyen. Her velger du figur, vanskelighetsgrad, bane, tid og liv før du går inn.
 // I brillene peker du og trykker av, eller trykker på det med hånden. PLAY lyser fra starten, så A går rett inn.
 // På skjerm ser du på det og klikker. Enter er PLAY, og tallene 1 til 5 bytter i hver sin linje.
+// Deler flere moduser portalen, står de øverst, og du velger en av dem der. Tab bytter på skjerm.
 import * as THREE from 'three';
 import { keysOf, choose as chooseGround, chosen as chosenGround, goalOf, nameOf as groundName } from './duellbaner.js';
 import { beasts, choicesFor, chosenBeast, choose, chosen, giftOf, onChange, wishFor } from './figurer.js';
 import { nameOf } from './slagene.js';
 import { NAMES, askAll, crew } from './flokk.js';
+import { hintOf, isOpen } from './laaser.js';
 import { wasHome } from './lagret.js';
 import { LEVELS, level, livesOf, onLevel, setLevel } from './nivaa.js';
 import { fetchViews, view } from './banebilde.js';
+import { MODES } from './moduser.js';
 import { FOR_ALL, lobbyOpen, placesIn } from './rom.js';
 import * as style from './tavlestil.js';
 import { OPTIONS, counts, own, pick, put } from './valg.js';
@@ -21,8 +24,10 @@ const VALUE = 240;                      // så langt inn på linja står verdien
 const ARROW = 88;
 const BACK = { x: 44, y: 818, w: 300, h: 104 };
 const PLAY = { x: 376, y: 814, w: 1116, h: 104 };
+const TABS = { x: 44, y: 16, w: 1448, h: 96, gap: 24 }; // modusene som deler portalen, side om side der navnet ellers står
 const HEART = '#ff5a4a';
 const OUT = 0.36;                       // så langt fra veggen henger det
+const CLEAR = 0.24;                     // og så langt til høyre når det henger en tavle på veggen rett til venstre
 const [AWAY, ASIDE] = [2.7, 1.5];       // går du lenger unna enn dette, lukkes det
 const TOUCH = 0.035;                    // så nær må fingeren være
 const SHOWS = 0.16;                     // sekunder det bruker på å komme
@@ -33,6 +38,8 @@ const ABOUT = {
   monsteret: 'Catch the apes. Then hide', uendelig: 'Find the stairs in time', bossjakt: 'All the bosses, one by one', sandbox: 'Toys, monsters and no rules',
 };
 
+// Fargen til en portal, lys nok til skrift og lister.
+export const glassOf = (rgb) => `rgb(${rgb.map((v) => Math.round(255 * Math.min(1, 0.32 + 0.75 * v))).join()})`;
 const middle = ({ x, y, w, h }) => [x + w / 2, y + h / 2];
 const within = ({ x, y, w, h }, px, py) => px >= x && px < x + w && py >= y && py < y + h;
 
@@ -86,8 +93,8 @@ export class GatePanel {
     this.near = {};
     this.who = null;
     this.layout();
-    fetchViews(this.rows.some((r) => r.photo) ? keysOf(gate.key) : [gate.key]);
-    mesh.position.copy(gate.wall).addScaledVector(gate.out, OUT);
+    fetchViews(this.rows.some((r) => r.photo) ? keysOf(gate.key) : gate.games);
+    mesh.position.copy(gate.wall).addScaledVector(gate.out, OUT).addScaledVector(gate.right, gate.games?.length > 1 ? CLEAR : 0);
     mesh.position.y = THREE.MathUtils.clamp(game.head.y + 0.06, 0.86, 1.3);
     mesh.rotation.y = Math.atan2(gate.out.x, gate.out.z);
     mesh.visible = true;
@@ -173,15 +180,34 @@ export class GatePanel {
       const now = () => own(key, o.key) ?? usual();
       const off = () => this.play && this.play !== 'throw' && !o.aside; // skytebanen har ingen klokke, og mesterskapet har sin egen
       rows.push({
-        name: o.name, hearts: o.key === 'lives' ? now : null, value: () => (o.say ? o.say(now()) : String(now())), about: () => (off() ? 'ONLY FOR COCONUTS' : now() === usual() ? 'THE USUAL' : ''),
+        name: o.name, hearts: o.key === 'lives' ? now : null, value: () => (o.say ? o.say(now()) : String(now())), about: () => (off() ? 'ONLY FOR COCONUTS' : o.idle?.() || now() === usual() ? 'THE USUAL' : ''),
         step: (by) => { const next = cycle(list(), now(), by); put(key, o.key, next === usual() ? undefined : next); },
       });
     }
     return rows;
   }
 
-  // Hva som er på et punkt på bildet: 'play', 'back', eller [linje, -1 eller 1].
+  // Modusene som deler portalen, og hvor de står på bildet.
+  get siblings() {
+    const { games = [] } = this.gate;
+    if (games.length < 2) return [];
+    const wide = (TABS.w - TABS.gap * (games.length - 1)) / games.length;
+    return games.map((key, i) => ({ key, at: { ...TABS, x: TABS.x + i * (wide + TABS.gap), w: wide } }));
+  }
+
+  // Bytter til en av de andre modusene i den samme portalen.
+  swap(key) {
+    const { game, gate } = this;
+    if (key === gate.key) return;
+    if (!isOpen(key)) { game.say(`${MODES.find((m) => m.key === key).name}\n${hintOf(key)}.`, 4); return; }
+    this.hall.prefer(gate, key);
+    this.layout();
+  }
+
+  // Hva som er på et punkt på bildet: 'play', 'back', navnet på en av modusene øverst, eller [linje, -1 eller 1].
   find(x, y) {
+    const tab = this.siblings.find((t) => within(t.at, x, y));
+    if (tab) return tab.key;
     const i = this.rows.findIndex((r) => within(r.at, x, y));
     if (i >= 0) {
       const { photo, at } = this.rows[i];
@@ -195,6 +221,7 @@ export class GatePanel {
   where(it) {
     if (it === 'play') return middle(PLAY);
     if (it === 'back') return middle(BACK);
+    if (typeof it === 'string') return middle(this.siblings.find((t) => t.key === it).at);
     const { at, photo } = this.rows[it[0]];
     const left = photo ? at.x : at.x + VALUE;
     return [it[1] < 0 ? left + ARROW / 2 : at.x + at.w - ARROW / 2, at.y + at.h / 2];
@@ -285,7 +312,7 @@ export class GatePanel {
     game.sound?.once('knapp');
     if (it === 'back') { this.close(); return; }
     if (it === 'play') { this.close(); this.hall.go(gate); return; }
-    this.rows[it[0]].step(it[1]);
+    if (typeof it === 'string') this.swap(it); else this.rows[it[0]].step(it[1]);
     this.draw();
   }
 
@@ -305,6 +332,7 @@ export class GatePanel {
     if (!this.gate) return false;
     if (code === 'Enter' || code === 'Space') { this.press('play'); return true; }
     if (code === 'Backspace') { this.press('back'); return true; }
+    if (code === 'Tab' && this.siblings.length) { const { games, key } = this.gate; this.press(games[(games.indexOf(key) + 1) % games.length]); return true; }
     if (/^Digit[1-9]$/.test(code) && this.rows[+code.at(-1) - 1]) { this.press([+code.at(-1) - 1, 1]); return true; }
     return false;
   }
@@ -316,8 +344,10 @@ export class GatePanel {
     for (const o of OPTIONS[key]) if (o.level && own(key, o.key) === livesOf(o.usual)) put(key, o.key, undefined);
     const [w, h] = this.dots;
     style.backdrop(pen, w, h, css);
-    style.headline(pen, mode.name.toUpperCase(), w / 2, 66, 96, css, { room: w - 120 });
-    style.write(pen, ABOUT[key], w / 2, 134, 36, style.SOFT, { align: 'center', room: w - 120 });
+    const tabs = this.siblings;
+    if (tabs.length) tabs.forEach((t) => this.drawTab(t));
+    else style.headline(pen, mode.name.toUpperCase(), w / 2, 66, 96, css, { room: w - 120 });
+    style.write(pen, ABOUT[key], w / 2, tabs.length ? 145 : 134, 36, style.SOFT, { align: 'center', room: w - 120 });
     const ground = rows.find((r) => r.photo);
     const { x, y } = PHOTO;
     const here = view(pen, ground?.photo() ?? key, x, y, PHOTO.w, PHOTO.h);
@@ -333,6 +363,18 @@ export class GatePanel {
     this.late = !here;
     this.wait = 0.25;
     map.needsUpdate = true;
+  }
+
+  // En av modusene som deler portalen. Den valgte er fylt med farge, og de andre er glass.
+  drawTab({ key, at: { x, y, w, h } }) {
+    const { pen, gate, at } = this;
+    const [name, mid, on] = [MODES.find((m) => m.key === key).name.toUpperCase(), y + h / 2 + 3, at === key];
+    const tone = glassOf(gate.rgbs[key]);
+    if (key === gate.key) { style.button(pen, name, x, y, w, h - 8, { tone, mark: false }); return; }
+    style.panel(pen, x, y, w, h, { tone: on ? style.SUN : tone, lit: on, round: 26, edge: on ? 5 : 3 });
+    const open = isOpen(key);
+    if (!open) style.lock(pen, x + 60, mid - 4, 50);
+    style.write(pen, name, x + w / 2, mid, 48, !open ? style.SOFT : on ? style.SUN : style.PALE, { align: 'center', weight: 900, room: w - 180 });
   }
 
   // Bildet av banen, med navnet nederst og en pil på hver side.

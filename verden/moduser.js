@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { DUEL_NAME } from './lett.js';
 import { Buttons } from './knapper.js';
 import { anyLocked, firstVisit, isGift, letGuestIn } from './laaser.js';
+import { leadsTo } from './plantegning.js';
 import * as style from './tavlestil.js';
 import { LAMP, piece } from './teknikk.js';
 import { counts } from './valg.js';
@@ -93,7 +94,7 @@ export function tensionOf(game, least = 0.2) {
 }
 
 // Kommer du tilbake fra en modus, er det portalen til den du kommer ut av.
-export const leadsBack = (portal, key) => portal.to === key;
+export const leadsBack = leadsTo;
 
 // --- Skiltet for gjester i lobbyen ---
 

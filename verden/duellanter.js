@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import { fill } from './flokk.js';
 import { level, rules } from './nivaa.js';
-import { Bot, PLAYERS, Squad, between, gap, nameTag } from './medspillere.js';
+import { lighten } from './flertall.js';
+import { Bot, PALS, PLAYERS, Squad, between, gap, nameTag } from './medspillere.js';
 import { Furniture } from './moebler.js';
 import { litMaterial } from '../monstre/figur.js';
 import { paint } from '../monstre/smie.js';
@@ -21,6 +22,8 @@ const EASY = [2.6, 7.5];  // så langt unna liker de å stå når de skyter
 const FALLS = 1.9;        // sekunder den ligger der før den er borte
 const LINE = 6;           // omrisset tegnes ikke lenger unna enn dette
 const CLEAR = 16;         // og med boble ikke lenger unna enn dette, for der skal du se dem godt på alle avstander
+const FEW = 4;            // så mange aper er det ikke noe å spare på
+const INKED = 3;          // og er det flere, har så mange strek
 export const EDGE = 0.34; // hvor sterkt de lyser i kanten i sin egen farge
 
 // Fargen på pistolen og kulene til hver av dem, så du ser hvem som skyter.
@@ -44,6 +47,8 @@ const HABITS = {
 const PLAIN = {};
 // Med vaner er alle like lette å kjenne igjen, så da trekkes det likt mellom dem.
 const drawn = (n) => fill(PLAYERS.filter((p) => p.ape !== chosenApe()).map((p) => [Math.random(), p.name]).sort((a, b) => a[0] - b[0]).map(([, name]) => name), n);
+// Til to fulle lag trengs det flere enn dem. Da er vennene fra historien også med, bortsett fra den du er selv.
+const cast = (names, n) => { const list = fill(names, n); return [...list, ...PALS.filter((p) => p.ape !== chosenApe() && !list.includes(p.name)).map((p) => p.name)].slice(0, n); };
 const SAME = { quick: 1, dodge: 1, hide: 1, cover: 0, rocket: 0, crowd: 0, press: 0, hunt: 0, brawl: 1 };
 
 // Våpnene er smidd (smie.js), og har stål, tre, lær og lys i ett materiale. Det andre en figur holder, får det samme lyset som figuren.
@@ -90,6 +95,15 @@ class Duellist extends Bot {
     return mesh;
   }
 
+  // Laget sin farge på pistolen, kulene og kanten.
+  wears(tone) {
+    if (this.tone === tone) return;
+    this.tone = tone;
+    this.edge = null;
+    this.gun.geometry.dispose();
+    this.gun.geometry = pistol(tone);
+  }
+
   get habit() { return this.squad.law.bubble ? HABITS[this.name] ?? PLAIN : PLAIN; }
 
   // Vanen står under navnet.
@@ -125,14 +139,18 @@ class Duellist extends Bot {
     if (this.risen >= 1) {
       const beat = golden ? 0.42 + 0.1 * Math.sin(this.time * 7) : 0;
       const aura = chimp.figure.uniforms.uAura.value.set(beat + 1.1 * this.glow, 0.6 * beat + 0.8 * this.glow, 0.04 * beat + 0.7 * this.glow);
-      if (squad.law.bubble && !this.away) { const { r, g, b } = this.edge ??= new THREE.Color(this.tone); aura.x += EDGE * r; aura.y += EDGE * g; aura.z += EDGE * b; }
+      if ((squad.law.bubble || squad.match.teams) && !this.away) { const { r, g, b } = this.edge ??= new THREE.Color(this.tone); aura.x += EDGE * r; aura.y += EDGE * g; aura.z += EDGE * b; }
     }
     const lying = this.act?.name === 'bonked';
     if (this.away) this.shape = Math.max(0.01, this.shape - delta * 5); else this.shape = 1;
     if (this.shape < 1) chimp.root.scale.multiplyScalar(this.shape);
     const seen = chimp.root.visible = this.shape > 0.02 && gap(this, eye) < 40;
     this.secret = !seen || (squad.fighting && gap(this, eye) > 6 && !lying);
-    this.inked(gap(this, eye) < (squad.law.bubble ? CLEAR : LINE));
+    // Er dere mange, har bare de nærmeste strek, og de langt unna har færre flater. Slik er åtte aper ikke mye tyngre enn fire.
+    const crowd = squad.bots.length > FEW;
+    this.inked(gap(this, eye) < (squad.law.bubble ? CLEAR : LINE) && !(crowd && this.rank >= INKED));
+    const less = crowd && gap(this, eye) > (this.less ? 6.5 : 7.5) ? 2 : 0;
+    if (less !== this.less) { this.less = less; lighten(chimp, less); }
     this.dizzy.visible = lying && seen;
     if (this.dizzy.visible) {
       chimp.figure.bones.Hode.getWorldPosition(this.dizzy.position).y += 0.16;
@@ -282,9 +300,12 @@ class Duellist extends Bot {
 // Alle apene som styres av spillet. range er kapittelet: find(), fire() og toss() gjør det samme for dem som for deg.
 export class Duellists extends Squad {
   constructor(range, door) {
-    super(range.game, range.group, { guide: range.bane.duel.guide, count: Math.max(range.many, range.most ?? 0), door, Kind: Duellist, names: range.law.bubble ? drawn(Math.max(range.many, range.most ?? 0)) : null, blind: (bot, at) => this.hidden(bot, at) });
+    super(range.game, range.group, { guide: range.bane.duel.guide, count: Math.max(range.many, range.most ?? 0), door, Kind: Duellist, names: range.teams ? cast(drawn(range.many), range.many) : range.law.bubble ? drawn(Math.max(range.many, range.most ?? 0)) : null, blind: (bot, at) => this.hidden(bot, at) });
     Object.assign(this, { range, law: range.law, match: range.match, armed: true, ease: 1, aimed: new Map() });
   }
+
+  // Hvor mange aper som er nærmere deg enn denne.
+  ranks(head) { [...this.bots].map((b) => [gap(b, head), b]).sort((a, b) => a[0] - b[0]).forEach(([, b], i) => { b.rank = i; }); }
 
   get fighting() { return this.match.state === 'runde'; }
 
@@ -412,6 +433,7 @@ export class Duellists extends Squad {
     if (net.leads) this.crew(delta); else this.follow(net.names);
     const around = this.range.around;
     Object.assign(this.place.home, { x: around.x, z: around.z, r: 2.4 });
+    this.ranks(head);
     this.jokes(delta, !['teller', 'runde', 'slutt'].includes(match.state));
     for (const b of this.bots) {
       if (!net.leads) { this.puppet(b, delta); continue; }
@@ -449,7 +471,7 @@ export class Duellists extends Squad {
     if (net.company) this.shared = true;
     if (this.bots.length > room) {
       const looks = net.pals.map((p) => p.guest?.look?.ape);
-      const worth = (b) => (match.isGold(b.name) ? 99 : 0) + (b.who.pal === undefined ? 0 : 200) + (match.get(b.name)?.score ?? 0) - (looks.includes(b.who.ape) ? 50 : 0);
+      const worth = (b) => (match.isGold(b.name) ? 99 : 0) + (b.who.pal === undefined ? 0 : 200) + (match.get(b.name)?.score ?? 0) - (looks.includes(b.who.ape) ? 50 : 0) - (match.teams && match.members(match.get(b.name)?.side).length > match.teams ? 500 : 0);
       this.part([...this.bots].sort((a, b) => worth(a) - worth(b))[0]);
       return;
     }
@@ -459,7 +481,7 @@ export class Duellists extends Squad {
     const b = this.admit();
     if (!b) return;
     match.join(b.name);
-    if (playing) this.enter(b, this.range.door());
+    if (playing) this.enter(b, this.range.door(b.name));
   }
 
   part(b) {
@@ -505,6 +527,7 @@ export class Duellists extends Squad {
     if (b.notices('ananas', Boolean(bomb), delta, 0.8) && bomb) { b.feeling = 'scared'; return { ...this.flight(b, bomb), close: 0.3, speed: b.who.speed * 1.25 }; }
     const rivals = this.range.fighters.filter((f) => f.id !== b.name && !f.down && !this.friend(b, f));
     const golden = this.match.isGold(b.name);
+    const errand = this.match.bombs ? this.errand(b) : null;
     // Hvem den ser akkurat nå. Den husker hvor den sist så dem.
     const seen = rivals.filter((f) => b.notices(f.id, b.sees(f.at, 17) || (b.shotBy?.id === f.id && this.clock - b.shotBy.at < 1 && this.clear(b, f.at)), delta, 1 / this.skill.quick));
     for (const f of seen) b.seenAt.set(f.id, { x: f.at.x, y: f.at.y, z: f.at.z, time: this.clock });
@@ -525,6 +548,8 @@ export class Duellists extends Squad {
       if (b.load > 0 || Math.random() > 0.02) return { ...this.flight(b, foe.at), close: 0.4, speed: b.who.speed * 1.15 };
     }
     // Ligger gullkokosnøtten og venter, er det nesten alltid verdt å løpe.
+    // Den som har bomben, eller skal hente den, løper og skyter bare når det passer.
+    if (errand && !(foe && b.load <= 0)) return { ...errand, speed: b.who.speed * (errand.carries ? 1.05 : 1.15), close: 0.2, look: foe && !errand.carries ? foe.chest : undefined };
     const loose = this.range.goldAt && !this.match.gold.owner && b.who.nerve > 0.3 && !(foe && gap(b, foe.at) < 4);
     if (foe) {
       const far = gap(b, foe.at);
@@ -554,12 +579,36 @@ export class Duellists extends Squad {
         if (p.rounds) { b.stop('shoot', 4, { foe: foe.id, shots: Math.round(between(...this.law.shots)), how: 'pistol' }); return null; }
       }
       // Mellom rekkene flytter den seg rundt, nærmere eller lenger unna. Den som er skadet, ser etter bananer først.
-      if (!loose && (!weak || golden)) {
+      if (!loose && !errand && (!weak || golden)) {
         if (!b.wary || b.wary.until < this.clock || gap(b.wary, b) < 0.5) b.wary = { ...this.angle(b, foe.at, golden, foe), until: this.clock + between(0.8, 1.7) };
         return { x: b.wary.x, z: b.wary.z, close: 0.3, speed: b.who.speed, look: foe.chest };
       }
     }
-    return this.roam(b, p, delta);
+    return errand ? { ...errand, close: 0.2, speed: b.who.speed * 1.05 } : this.roam(b, p, delta);
+  }
+
+  // Hva denne apen skal gjøre med bomben, eller ingenting når den heller skal slåss.
+  errand(b) {
+    const { match, range } = this;
+    const { bomb } = match;
+    if (!bomb) return null;
+    const { side } = match.get(b.name);
+    if (bomb.owner === b.name) return { ...range.camps[3 - side], carries: true };
+    const ours = this.bots.filter((o) => match.get(o.name)?.side === side && match.up(o.name));
+    if (!bomb.owner) {
+      if (!bomb.spot) return null;
+      // Den nærmeste på laget henter den. Er et menneske på laget nesten framme, får de den.
+      const people = range.fighters.filter((f) => !f.bot && !f.down && match.get(f.id)?.side === side);
+      if (people.some((f) => gap(f.at, bomb.spot) < 5)) return null;
+      return ours.sort((x, y) => gap(x, bomb.spot) - gap(y, bomb.spot))[0] === b ? { x: bomb.spot.x, y: bomb.spot.y, z: bomb.spot.z } : null;
+    }
+    const f = range.find(bomb.owner);
+    if (!f) return null;
+    const mate = match.mates(b.name, bomb.owner);
+    // Den nærmeste følger den som bærer bomben på laget sitt. Er det de andre som har den, løper to etter, og resten slåss.
+    const rank = ours.filter((o) => o.name !== bomb.owner).sort((x, y) => gap(x, f.at) - gap(y, f.at)).indexOf(b);
+    if (rank < 0 || rank >= (mate ? 1 : 2) || gap(b, f.at) < (mate ? 2 : 4)) return null;
+    return { x: f.at.x, y: f.at.y, z: f.at.z };
   }
 
   // Hvilken vei den ser, i radianer.
@@ -623,6 +672,7 @@ export class Duellists extends Squad {
   // Hvem den går etter. Ingen får alle mot seg, og helst ikke du.
   // Vennene du har bedt med, er på lag med dere så lenge det er noen andre å slåss mot.
   friend(b, f) {
+    if (this.match.teams) return this.match.mates(b.name, f.id);
     if (b.who.pal === undefined) return false;
     const pal = (o) => o?.who.pal !== undefined;
     return (!f.bot || pal(f.bot)) && this.bots.some((o) => !pal(o));
@@ -632,7 +682,7 @@ export class Duellists extends Squad {
     if (this.peace) return null; // i Sandbox, når dere bare leker
     const rivals = (f) => this.bots.filter((o) => o !== b && o.foe === f.id).length;
     const leader = this.match.leader?.id;
-    const worth = (f) => 12 - gap(b, f.at) + (f.id === b.shotBy?.id ? 4 : 0) + (f.gold ? 6 * b.who.nerve : 0) + (f.id === leader ? this.skill.lead ?? 2 : 0) + (this.match.get(b.name).nemesis === f.id ? 3 : 0) + (f.bot ? 0 : this.skill.hunt) + (this.open(f) ? this.skill.press + (b.habit.weak ?? 0) : 0) - (!f.bot && rivals(f) >= this.law.onYou + this.skill.crowd ? 9 : 0) + between(-3, 3);
+    const worth = (f) => 12 - gap(b, f.at) + (f.id === b.shotBy?.id ? 4 : 0) + (f.gold ? 6 * b.who.nerve : 0) + (f.id === leader ? this.skill.lead ?? 2 : 0) + (this.match.get(b.name).nemesis === f.id ? 3 : 0) + (this.match.bomb?.owner === f.id ? 8 : 0) + (f.bot ? 0 : this.skill.hunt) + (this.open(f) ? this.skill.press + (b.habit.weak ?? 0) : 0) - (!f.bot && rivals(f) >= this.law.onYou + this.skill.crowd ? 9 : 0) + between(-3, 3);
     return seen.filter((f) => !f.safe).map((f) => [worth(f), f.id]).sort((x, y) => y[0] - x[0])[0]?.[1] ?? null;
   }
 

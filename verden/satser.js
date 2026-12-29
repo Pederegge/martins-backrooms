@@ -1,5 +1,6 @@
 // Hva alt er verdt i poeng, dagens utfordring, og navnene på topplista. Brukes både av spillet og av tjenesten i tjeneste/, så de alltid regner likt.
-// Fila må derfor klare seg uten resten av spillet: ingen skjerm, ingen lagring og ingen andre filer.
+// Fila må derfor klare seg uten resten av spillet: ingen skjerm og ingen lagring, og ingen andre filer enn slipp.js.
+import { turnOf } from './slipp.js';
 
 export const MOST = 40;          // det meste én runde i en modus gir på letteste grad, uten fiendene
 // Så mye mer gir hver vanskelighetsgrad, se nivaa.js. De som ikke har fiender som blir vanskeligere, står i PLAIN og gir det samme uansett.
@@ -10,7 +11,7 @@ const OTHER = 8;                 // for en runde i en modus som ikke har fått s
 
 // Småting. Den som henter en ting, får dette hver gang.
 // lek er noe man gjør i jungelen eller Sandbox, én gang om dagen for hver ting, se play() i oppgaver.js. bok er noe nytt i samleboka, og pokal er en ny pokal.
-export const EXTRAS = { nugget: 10, banan: 5, kurv: 1, sted: 25, igjen: 10, hjem: 60, dagens: 30, nivaa: 1, lek: 5, bok: 10, pokal: 40 };
+export const EXTRAS = { nugget: 10, banan: 5, kurv: 1, sted: 50, igjen: 10, hjem: 60, dagens: 30, nivaa: 1, lek: 5, bok: 10, pokal: 40 };
 
 // Oppgavene. Hver liste gås gjennom ovenfra og ned, så de blir vanskeligere. Vil man ha andre oppgaver, er det bare å bytte linjene her.
 // on er det som teller, goal hvor mye som skal til, og best betyr at alt må skje i én runde. Er lista ferdig, kommer de med again på nytt.
@@ -114,12 +115,15 @@ export const DAILY = [
   { key: 'brawl', name: 'Alley Apes', score: (r) => r.score, unit: 'points', top: 100000 },
   { key: 'uendelig', name: 'Endless halls', score: (r) => r.score, unit: 'points', top: 20000 },
 ];
-export const dailyOf = (day = dayOf()) => DAILY[((day % DAILY.length) + DAILY.length) % DAILY.length];
+// Det som ikke er sluppet, blir ikke dagens utfordring for noen.
+const OUT = DAILY.filter((d) => !turnOf(d.key));
+export const dailyOf = (day = dayOf()) => OUT[((day % OUT.length) + OUT.length) % OUT.length];
 
 // --- Navnene. Ingen skriver sitt eget, så ingen kan røpe hvem de er eller skrive noe stygt. ---
 
+// De lagres som plassen i listene. Et ord kan byttes, men ingenting må flyttes eller tas ut, for da får spillerne et annet navn.
 export const FIRST = ['Turbo', 'Sneaky', 'Mighty', 'Fuzzy', 'Golden', 'Cosmic', 'Bouncy', 'Sleepy', 'Brave', 'Rapid', 'Jolly', 'Thunder', 'Super', 'Hungry', 'Silent', 'Lucky', 'Wild', 'Frosty', 'Electric', 'Giant', 'Tiny', 'Happy', 'Royal', 'Ninja', 'Rocket', 'Grumpy', 'Dizzy', 'Funky', 'Clever', 'Stormy', 'Shiny', 'Mega'];
-export const LAST = ['Mango', 'Coconut', 'Gorilla', 'Parrot', 'Gibbon', 'Panda', 'Tiger', 'Lemur', 'Toucan', 'Falcon', 'Gecko', 'Otter', 'Badger', 'Koala', 'Llama', 'Yeti', 'Dragon', 'Wombat', 'Pickle', 'Waffle', 'Pancake', 'Noodle', 'Papaya', 'Kiwi', 'Comet', 'Wizard', 'Pirate', 'Robot', 'Captain', 'Champion', 'Jaguar', 'Baboon'];
+export const LAST = ['Mango', 'Coconut', 'Mandrill', 'Parrot', 'Gibbon', 'Panda', 'Tiger', 'Lemur', 'Toucan', 'Falcon', 'Gecko', 'Otter', 'Badger', 'Koala', 'Llama', 'Yeti', 'Dragon', 'Wombat', 'Pickle', 'Waffle', 'Pancake', 'Noodle', 'Papaya', 'Kiwi', 'Comet', 'Wizard', 'Pirate', 'Robot', 'Captain', 'Champion', 'Jaguar', 'Baboon'];
 export const NUMBERS = 99;
 export const randomName = (roll = Math.random) => [Math.floor(roll() * FIRST.length), Math.floor(roll() * LAST.length), 1 + Math.floor(roll() * NUMBERS)];
 export const isName = (n) => Array.isArray(n) && n.length === 3 && n.every(Number.isInteger) && n[0] >= 0 && n[0] < FIRST.length && n[1] >= 0 && n[1] < LAST.length && n[2] >= 1 && n[2] <= NUMBERS;
