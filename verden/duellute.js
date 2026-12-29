@@ -99,9 +99,9 @@ async function city() {
   };
 }
 
-async function jungle() {
+async function jungle({ range }) {
   const { Jungle, jungleMap, loadJungle, restJungle, rootsIn } = await import('./jungel.js');
-  const all = jungleMap();
+  const all = jungleMap({ range });
   const { earthAt } = all;
   const { place } = await import('./ruinby.js');
   const day = { at: (x, y, z, nx, ny) => new Float32Array(10).map((_, i) => (i < 3 ? [0.05, 0.08, 0.1][i] + [0.5, 0.42, 0.26][i] * (0.55 + 0.45 * ny) : 0)) };

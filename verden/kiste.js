@@ -10,6 +10,7 @@ import { fromChest, owns } from './oppgaver.js';
 import { model } from './pynt-paa.js';
 import { NUGGETS, isBonus, isSecret } from './skjult.js';
 import { pillar } from './strom.js';
+import { grounded } from './underskygge.js';
 import { GOODS } from './varer.js';
 
 const [WIDE, DEEP, TALL] = [1.7, 1, 0.74]; // uten lokket
@@ -106,7 +107,7 @@ export class Chest {
     this.sparks.frustumCulled = false;
     this.sparks.visible = false;
     this.root.updateMatrixWorld(true);
-    group.add(this.root, this.sparks);
+    group.add(this.root, this.sparks, grounded([{ at: [x, y, z], wide: [WIDE / 2 - 0.05, DEEP / 2 - 0.05], turn, soft: 0.45, much: 0.7 }]));
     this.mid = new THREE.Vector3(x, y + 1.3, z);
     const [s, c] = [Math.sin(turn), Math.cos(turn)];
     this.front = { x: x + s * 2, z: z + c * 2, h: y };

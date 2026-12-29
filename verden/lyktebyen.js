@@ -9,6 +9,7 @@ import { Pile, falling } from './ruinlys.js';
 import { LEAF, leaf } from './tretopp.js';
 import { bent, boulder, bush } from './villbygg.js';
 import { leaves } from './svingkart.js';
+import { Around } from './naert.js';
 import { CAMP, FORT, GLADE, LONG, PIECES, RUIN, TOWN, TREES, WIDE, ground, lagoonAt, roll, taken, toPath } from './villmark.js';
 import { growths } from './villsanking.js';
 import { sprouts } from './villstoff.js';
@@ -254,19 +255,19 @@ export class Thicket {
     });
   }
 
-  update(head) {
-    if (this.at && hypot(this.at.x - head.x, this.at.z - head.z) < 3) return;
-    this.at = { x: head.x, z: head.z };
-    const near = this.plants.map((p) => [hypot(p.x - head.x, p.z - head.z), p]).filter(([far]) => far < REACH + 3).sort((a, b) => a[0] - b[0]);
-    const count = [0, 0, 0, 0];
-    for (const [, p] of near) {
-      if (count[p.kind] >= MOST[p.kind]) continue;
-      const { place, other } = this.kinds[p.kind].geometry.attributes;
-      const i = count[p.kind]++;
+  update(head, eye) {
+    this.around ??= new Around(this.kinds, (at) => this.pick(at), (kind, i, p) => {
+      const { place, other } = this.kinds[kind].geometry.attributes;
       place.setXYZW(i, p.x, p.y - 0.04, p.z, p.size);
       other.setXYZW(i, p.turn, p.tone, p.tall, p.hue);
-    }
-    this.kinds.forEach(({ geometry: g }, k) => { g.instanceCount = count[k]; g.attributes.place.needsUpdate = g.attributes.other.needsUpdate = true; });
+    });
+    this.around.update(head, eye);
+  }
+
+  // De nærmeste, og aldri flere enn det er plass til.
+  pick(head) {
+    const count = [0, 0, 0, 0];
+    return this.plants.map((p) => [hypot(p.x - head.x, p.z - head.z), p]).filter(([far]) => far < REACH + 3).sort((a, b) => a[0] - b[0]).map(([, p]) => p).filter((p) => count[p.kind]++ < MOST[p.kind]);
   }
 }
 

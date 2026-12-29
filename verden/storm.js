@@ -315,7 +315,7 @@ export class Ride {
     }));
     this.glow.renderOrder = 4;
     this.group.add(this.glow);
-    this.gun = new Bazooka(game, this.group, this.world.mats, { targets: () => (this.dead || !this.kraken.root.visible || this.attack.up < 0.5 ? [] : [...this.sores.filter((_, i) => this.limbs[i]), this.target]), puffs: this.spray, ground: () => LEVEL, load: ROCKETS, most: ROCKETS, onEmpty: () => game.say('More rockets\nare coming!', 2), onMiss: () => { this.dry++; } });
+    this.gun = new Bazooka(game, this.group, { targets: () => (this.dead || !this.kraken.root.visible || this.attack.up < 0.5 ? [] : [...this.sores.filter((_, i) => this.limbs[i]), this.target]), puffs: this.spray, ground: () => LEVEL, load: ROCKETS, most: ROCKETS, onEmpty: () => game.say('More rockets\nare coming!', 2), onMiss: () => { this.dry++; } });
     this.gun.root.visible = false;
     this.supplies();
     this.warship = new Warship(this);

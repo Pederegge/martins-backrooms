@@ -46,7 +46,7 @@ export class Comfort {
   }
 
   // Hvor fort spillet flytter og snur deg, uten det du gjør med hodet selv. Svarer med hvor mørkt det skal bli.
-  feel(delta, { body, camera, arms, slings, trip, stuck, byStick, rushing }, extra) {
+  feel(delta, { body, camera, arms, slings, trip, stuck, byStick, rushing, heave }, extra) {
     body.updateMatrixWorld();
     const { matrixWorld: here } = body;
     const turn = body.rotation.y;
@@ -56,7 +56,7 @@ export class Comfort {
     if (was && delta > 0) {
       const far = now.copy(camera.position).applyMatrix4(here).distanceTo(before.copy(camera.position).applyMatrix4(was.matrix));
       const spun = Math.abs(Math.atan2(Math.sin(turn - was.turn), Math.cos(turn - was.turn)));
-      const mine = !trip && !stuck && !byStick && !slings?.held && !arms.flung && !rushing;
+      const mine = !trip && !stuck && !byStick && !slings?.held && !arms.flung && !rushing && !heave?.on;
       const [from, to, most] = mine ? ARMS : FELT;
       if (far < LEAP && (!mine || extra)) much = most * (trip?.kind === 'slutt' ? SEAT : 1) * smooth(far / delta, from, to);
       if (spun < SNAP) much = Math.max(much, TURNS[2] * smooth(spun / delta, TURNS[0], TURNS[1]));

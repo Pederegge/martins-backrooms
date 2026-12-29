@@ -1,6 +1,6 @@
 // Alt som kan samles, side for side, og premiene. Vil man ha noe mer i boka, er det bare å legge til en linje her. Sperren (sperre/boka.cjs) sier fra når noe i spillet mangler.
 // name står under bildet, og hint er hjelpen du får når du mangler det. have svarer med hvor mange du har, og of er hvor mange det finnes.
-// Bildene ligger i bilder/bokbilder-14.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
+// Bildene ligger i bilder/bokbilder-15.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
 import { FRIENDS } from './apeliv.js';
 import { PARTS } from './byggedeler.js';
 import { ADMIN } from './familie.js';
@@ -86,7 +86,7 @@ export const CHAPTERS = [
       once('utstyr-pistol', 'The blaster', 'Take it in the arena.'), once('utstyr-ild', 'Fire ammo', 'Monsters drop it when you have the blaster. It keeps burning.'), once('utstyr-strom', 'Shock ammo', 'Monsters drop it when you have the blaster. It jumps to the next one.'), once('utstyr-syre', 'Acid ammo', 'Monsters drop it when you have the blaster. It eats armour.'), once('utstyr-bue', 'The bow', 'Sometimes it lies in the story.'), once('utstyr-bazooka', 'The bazooka', 'It is on the raft in the storm.'),
       once('utstyr-spyd', 'The spear', 'Warriors drop it.'), ...(ADMIN || noted('utstyr-hammer') ? [once('utstyr-hammer', 'Ban hammer', 'Walk through the mirror.')] : []), once('utstyr-ror', 'Iron pipe', 'It stands in the ruined city.'),
       once('utstyr-stein', 'The rock', 'Throw one in the ruined city.'), once('utstyr-kokos', 'The coconut', 'Throw one on the island.'), once('utstyr-klubbe', 'Stone club', 'Hit a tree in the jungle.'),
-      once('utstyr-bambusbue', 'Bamboo bow', 'Shoot it in Build to survive.'), once('utstyr-steinspyd', 'Stone spear', 'Pick it in Build to survive.'),
+      once('utstyr-bambusbue', 'Leaf bow', 'Shoot it in Build to survive.'), once('utstyr-steinspyd', 'Stone spear', 'Pick it in Build to survive.'),
     ]),
     ...part('SHIELDS', [
       once('utstyr-skjold1', 'Wood shield', 'Gladiator, after wave 2.'), once('utstyr-skjold2', 'Iron shield', 'Gladiator, after wave 4.'), once('utstyr-skjold3', 'Steel shield', 'Gladiator, after wave 7.'),

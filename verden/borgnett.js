@@ -9,7 +9,7 @@ const [MOVES, STATE] = [0.1, 0.5]; // sekunder mellom hver gang vi sier hvor mon
 const FAR = 500;                   // meter. Alt utenfor er tull
 const HARDEST = 30;                // et slag kan aldri være hardere enn dette
 const MORE = 0.35;                 // så mye mer tåler de for hver venn som er med
-const CHOOSES = 25;                // så lenge venter den neste bølgen på en som ikke velger kort
+const CHOOSES = 45;                // så lenge venter den neste bølgen på en som velger kort eller bygger på kartet
 const SHARED = ['rate', 'traps', 'logs', 'heal', 'bananas']; // kortene som gjelder borgen, og ikke bare deg
 const fine = (...a) => a.every((v) => Number.isFinite(v) && Math.abs(v) < FAR);
 
@@ -44,13 +44,13 @@ export class CastleNet extends Fellowship {
   get follows() { return this.company && !this.leads; }
   get players() { return this.pals.map((p) => p.player); }
   get tough() { return 1 + MORE * this.pals.length; }
-  get gist() { const { chapter, game } = this; return { v: Boolean(chapter.offer), d: Boolean(game.trip || game.slings?.hanging) }; }
+  get gist() { const { chapter, game } = this; return { v: Boolean(chapter.offer || chapter.table?.open), d: Boolean(game.trip || game.slings?.hanging) }; }
 
   met(p, d) { p.chooses = d.v === true; p.down = d.d === true; }
 
   // Velger noen fortsatt kort?
   choosing(delta) {
-    const busy = Boolean(this.chapter.offer) || this.pals.some((p) => p.chooses);
+    const busy = Boolean(this.chapter.offer || this.chapter.table.open) || this.pals.some((p) => p.chooses);
     this.waited = busy ? this.waited + delta : 0;
     return this.company ? busy && this.waited < CHOOSES : busy;
   }
@@ -81,7 +81,7 @@ export class CastleNet extends Fellowship {
     if (d.a === 'stand') this.stands(d);
     if (d.a === 'er' && Array.isArray(d.l) && !chapter.over) horde.mirror(d.l.slice(0, 8));
     if (d.a === 'falt') this.fell(d);
-    if (d.a === 'vekk') chapter.fled(number(d.n, 0, 3));
+    if (d.a === 'vekk') chapter.fled(number(d.n, 0, 3), Number.isFinite(d.l) ? number(d.l, 0, 10) : undefined);
     if (d.a === 'slatt') chapter.wounded(horde.foes[d.i] ?? null);
     if (d.a === 'stein' && fine(...d.p, ...d.s)) horde.pebble(new THREE.Vector3(...d.p), new THREE.Vector3(...d.s));
     if (d.a === 'tapt' && !chapter.over) { chapter.waves = number(d.w, 0, 999); chapter.lost(); }
@@ -100,6 +100,7 @@ export class CastleNet extends Fellowship {
     const { horde, defence } = chapter;
     if (chapter.over || chapter.after) return;
     const waves = number(d.w, 0, 999);
+    const late = d.g !== this.run && (waves > 0 || d.s === 'bølge') && !chapter.waves;
     if (d.g !== this.run) {
       // Vi kom midt i, eller gikk glipp av at det begynte på nytt.
       this.run = d.g;
@@ -107,6 +108,7 @@ export class CastleNet extends Fellowship {
       chapter.waves = waves;
     }
     if (d.s === 'bølge' && (chapter.state !== 'bølge' || chapter.waves !== waves)) { chapter.waves = waves; chapter.open(waves + 1, typeof d.f === 'string' ? d.f : null); }
+    if (late) chapter.game.say(`You joined wave ${waves + 1}!\nKeep the coconuts safe!`, 5);
     if (d.s === 'pause' && chapter.state === 'pause') chapter.heed(['se', 'tyv', 'bygg', 'bue'].includes(d.e) ? d.e : null);
     if (d.s === 'pause' && chapter.state === 'bølge') { chapter.waves = waves - 1; chapter.survived(); }
     Object.assign(chapter, { waves, health: number(d.h, 0, 100), bananas: number(d.b, 0, 1e5), left: number(d.v, 0, 999), played: number(d.t, 0, 1e5) });

@@ -3,19 +3,24 @@
 // På skjerm ser du på det og klikker. Enter er PLAY, og tallene 1 til 5 bytter i hver sin linje.
 import * as THREE from 'three';
 import { keysOf, choose as chooseGround, chosen as chosenGround, goalOf, nameOf as groundName } from './duellbaner.js';
-import { beasts, choicesFor, chosenBeast, choose, chosen, giftOf, onChange, paint, wishFor } from './figurer.js';
+import { beasts, choicesFor, chosenBeast, choose, chosen, giftOf, onChange, wishFor } from './figurer.js';
 import { nameOf } from './slagene.js';
 import { NAMES, askAll, crew } from './flokk.js';
-import { canvasTexture } from './kosmos.js';
 import { wasHome } from './lagret.js';
 import { LEVELS, level, livesOf, onLevel, setLevel } from './nivaa.js';
-import { words } from './portalhall.js';
+import { fetchViews, view } from './banebilde.js';
+import * as style from './tavlestil.js';
 import { OPTIONS, counts, own, pick, put } from './valg.js';
 
-const DOTS = 1024;
-const WIDE = 1.36;                      // meter
-const [TOP, ROW, PLAY] = [176, 122, 132]; // punkter: overskriften, en linje og knappen nederst
-const VALUE = [330, 984];               // der verdien og pilene står
+const SIZE = [1.76, 1.1];               // meter
+const DOTS = [1536, 960];               // og punkter
+const PHOTO = { x: 44, y: 172, w: 556, h: 572 };   // bildet av banen, og der bytter du bane
+const LINES = { x: 640, y: 172, w: 852, h: 572, most: 116 }; // linjene ved siden av, og så høy en av dem kan være
+const VALUE = 240;                      // så langt inn på linja står verdien, med en pil på hver side
+const ARROW = 88;
+const BACK = { x: 44, y: 818, w: 300, h: 104 };
+const PLAY = { x: 376, y: 814, w: 1116, h: 104 };
+const HEART = '#ff5a4a';
 const OUT = 0.36;                       // så langt fra veggen henger det
 const [AWAY, ASIDE] = [2.7, 1.5];       // går du lenger unna enn dette, lukkes det
 const TOUCH = 0.035;                    // så nær må fingeren være
@@ -27,6 +32,19 @@ const ABOUT = {
   monsteret: 'Catch the apes. Then hide', uendelig: 'Find the stairs in time', bossjakt: 'All the bosses, one by one', sandbox: 'Toys, monsters and no rules',
 };
 
+const middle = ({ x, y, w, h }) => [x + w / 2, y + h / 2];
+const within = ({ x, y, w, h }, px, py) => px >= x && px < x + w && py >= y && py < y + h;
+
+// Et hjerte med midten i x og y.
+function heart(pen, x, y, r) {
+  pen.fillStyle = HEART;
+  pen.beginPath();
+  pen.moveTo(x, y + r);
+  pen.bezierCurveTo(x - 1.7 * r, y - 0.2 * r, x - 0.9 * r, y - 1.3 * r, x, y - 0.45 * r);
+  pen.bezierCurveTo(x + 0.9 * r, y - 1.3 * r, x + 1.7 * r, y - 0.2 * r, x, y + r);
+  pen.fill();
+}
+
 const [spot, ray, tip] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const side = new THREE.Quaternion();
 
@@ -34,14 +52,13 @@ let current = null; // graden kan byttes i menyen også
 onLevel(() => { if (current?.gate) current.draw(); });
 
 export class GatePanel {
-  constructor(hall) {
-    Object.assign(this, { hall, game: hall.game, gate: null, rows: [], at: null, held: {}, near: {}, age: 0 });
-    const { pen, map } = canvasTexture(DOTS, DOTS);
-    Object.assign(this, { pen, map });
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, WIDE), new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false }));
-    this.mesh.renderOrder = 5;
-    this.mesh.visible = false;
-    this.mesh.userData.waits = true; // den slås av og på her, ikke av bakvegg.js
+  constructor(hall, { size = SIZE, dots = DOTS, tone = style.ICE } = {}) {
+    Object.assign(this, { hall, game: hall.game, gate: null, rows: [], at: null, held: {}, near: {}, age: 0, size, dots });
+    const { root, pen, map } = style.mounted(size, dots, tone);
+    Object.assign(this, { pen, map, mesh: root });
+    root.children.at(-1).material.toneMapped = false;
+    root.visible = false;
+    root.traverse((o) => { o.userData.waits = true; }); // den slås av og på her, ikke av bakvegg.js
     this.dot = new THREE.Mesh(new THREE.CircleGeometry(0.012, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
     this.dot.position.z = 0.006;
     this.dot.renderOrder = 6;
@@ -61,11 +78,14 @@ export class GatePanel {
     this.near = {};
     this.who = null;
     this.rows = this.lines(gate.key);
-    this.row = Math.min(ROW, Math.floor((DOTS - TOP - 44 - PLAY - 8) / this.rows.length)); // med mange linjer blir de litt lavere, så alt får plass
-    this.high = TOP + this.rows.length * this.row + 44 + PLAY;
+    // Banen velges på bildet. De andre linjene deler plassen ved siden av, og med mange blir de litt lavere.
+    const beside = this.rows.filter((r) => !r.photo);
+    const high = Math.min(LINES.most, LINES.h / beside.length);
+    beside.forEach((r, i) => { r.at = { ...LINES, y: LINES.y + (LINES.h - high * beside.length) / 2 + i * high, h: high - 14 }; });
+    for (const r of this.rows) if (r.photo) r.at = PHOTO;
+    fetchViews(this.rows.some((r) => r.photo) ? keysOf(gate.key) : [gate.key]);
     mesh.position.copy(gate.wall).addScaledVector(gate.out, OUT);
-    // Midt på det som er i bruk, litt over øynene.
-    mesh.position.y = THREE.MathUtils.clamp(game.head.y + 0.12, 0.86, 1.3) - (WIDE * (DOTS - this.high)) / DOTS / 2;
+    mesh.position.y = THREE.MathUtils.clamp(game.head.y + 0.06, 0.86, 1.3);
     mesh.rotation.y = Math.atan2(gate.out.x, gate.out.z);
     mesh.visible = true;
     mesh.scale.setScalar(0.01);
@@ -124,14 +144,14 @@ export class GatePanel {
     }
     const grade = () => LEVELS.find((l) => l.id === level());
     if (mode?.level !== false) rows.push({ name: 'LEVEL', value: () => grade().name, about: () => grade().about.toUpperCase(), step: (by) => setLevel(cycle(LEVELS, grade(), by).id) });
-    if (['duell', 'sandbox'].includes(key)) rows.push({ name: 'MAP', value: () => groundName(chosenGround(key)), about: () => { const goal = key === 'duell' && goalOf(chosenGround(key)); return goal ? `FIRST TO ${goal} WINS` : ''; }, step: (by) => chooseGround(cycle(keysOf(key), chosenGround(key), by)) });
+    if (['duell', 'sandbox'].includes(key)) rows.push({ name: 'MAP', photo: () => chosenGround(key), many: keysOf(key).length, value: () => groundName(chosenGround(key)), about: () => { const goal = key === 'duell' && !pick('duell', 'lives') && goalOf(chosenGround(key)); return goal ? `FIRST TO ${goal} WINS` : ''; }, step: (by) => chooseGround(cycle(keysOf(key), chosenGround(key), by)) });
     for (const o of OPTIONS[key]) {
       const usual = () => (o.level ? livesOf(o.usual) : o.usual);
       const list = () => (typeof o.usual === 'number' ? [...new Set([...o.of, usual()])].sort((a, b) => a - b) : o.of); // ord står i den rekkefølgen de er skrevet
       const now = () => own(key, o.key) ?? usual();
       const off = () => this.play && this.play !== 'throw' && !o.aside; // skytebanen har ingen klokke, og mesterskapet har sin egen
       rows.push({
-        name: o.name, value: () => (o.say ? o.say(now()) : String(now())), about: () => (off() ? 'ONLY FOR COCONUTS' : now() === usual() ? 'THE USUAL' : ''),
+        name: o.name, hearts: o.key === 'lives' ? now : null, value: () => (o.say ? o.say(now()) : String(now())), about: () => (off() ? 'ONLY FOR COCONUTS' : now() === usual() ? 'THE USUAL' : ''),
         step: (by) => { const next = cycle(list(), now(), by); put(key, o.key, next === usual() ? undefined : next); },
       });
     }
@@ -140,11 +160,28 @@ export class GatePanel {
 
   // Hva som er på et punkt på bildet: 'play', 'back', eller [linje, -1 eller 1].
   find(x, y) {
-    const i = Math.floor((y - TOP) / this.row);
-    if (y >= TOP && i < this.rows.length) return x > VALUE[0] - 20 ? [i, x < (VALUE[0] + VALUE[1]) / 2 ? -1 : 1] : null;
-    if (y > this.high - PLAY && y < this.high) return x < 300 ? 'back' : 'play';
-    return null;
+    const i = this.rows.findIndex((r) => within(r.at, x, y));
+    if (i >= 0) {
+      const { photo, at } = this.rows[i];
+      const left = photo ? at.x : at.x + VALUE;
+      return x > left - 20 ? [i, x < (left + at.x + at.w) / 2 ? -1 : 1] : null;
+    }
+    return within(BACK, x, y) ? 'back' : within(PLAY, x, y) ? 'play' : null;
   }
+
+  // Midten av noe man kan trykke på, i punkter. Prøvene bruker den.
+  where(it) {
+    if (it === 'play') return middle(PLAY);
+    if (it === 'back') return middle(BACK);
+    const { at, photo } = this.rows[it[0]];
+    const left = photo ? at.x : at.x + VALUE;
+    return [it[1] < 0 ? left + ARROW / 2 : at.x + at.w - ARROW / 2, at.y + at.h / 2];
+  }
+
+  // Et punkt på bildet fra et sted på tavla, i meter fra midten.
+  dotAt(p) { return this.find((0.5 + p.x / this.size[0]) * this.dots[0], (0.5 - p.y / this.size[1]) * this.dots[1]); }
+
+  over(p) { return Math.abs(p.x) <= this.size[0] / 2 && Math.abs(p.y) <= this.size[1] / 2; }
 
   // Det en stråle treffer. Prikken viser hvor.
   aim(from, way) {
@@ -154,11 +191,11 @@ export class GatePanel {
     const d = ray.copy(way).applyQuaternion(side);
     if (d.z > -0.05 || p.z < 0) return null;
     p.addScaledVector(d, -p.z / d.z);
-    if (Math.abs(p.x) > WIDE / 2 || Math.abs(p.y) > WIDE / 2) return null;
+    if (!this.over(p)) return null;
     dot.visible = true;
     dot.position.x = p.x;
     dot.position.y = p.y;
-    return this.find((0.5 + p.x / WIDE) * DOTS, (0.5 - p.y / WIDE) * DOTS);
+    return this.dotAt(p);
   }
 
   // Det en finger trykker på.
@@ -167,10 +204,10 @@ export class GatePanel {
     tip.copy(h.position).addScaledVector(h.direction, 0.09);
     for (const p of [tip, h.position]) {
       const l = spot.copy(p).sub(this.mesh.position).applyQuaternion(side);
-      if (Math.abs(l.x) > WIDE / 2 || Math.abs(l.y) > WIDE / 2 || Math.abs(l.z) > TOUCH) continue;
+      if (!this.over(l) || Math.abs(l.z) > TOUCH) continue;
       if (this.near[name]) return null;
       this.near[name] = true;
-      return this.find((0.5 + l.x / WIDE) * DOTS, (0.5 - l.y / WIDE) * DOTS);
+      return this.dotAt(l);
     }
     const back = spot.copy(tip).sub(this.mesh.position).applyQuaternion(side).z;
     if (back > TOUCH * 2) this.near[name] = false;
@@ -183,6 +220,7 @@ export class GatePanel {
     this.age += delta;
     const grown = Math.min(1, this.age / SHOWS);
     mesh.scale.setScalar(Math.max(0.01, 1 - (1 - grown) ** 3));
+    if (this.late && (this.wait -= delta) < 0) this.draw(); // et bilde var ikke kommet
     if (game.light || game.trip) { if (game.trip) this.close(); return; }
     const [x, z] = [game.head.x - gate.wall.x, game.head.z - gate.wall.z];
     if (x * gate.out.x + z * gate.out.z > AWAY || Math.abs(x * gate.right.x + z * gate.right.z) > ASIDE) { this.close(); return; }
@@ -248,41 +286,75 @@ export class GatePanel {
   }
 
   draw() {
-    const { pen, map, gate, rows, at, high } = this;
+    const { pen, map, gate, rows, at } = this;
     const { css, mode, key } = gate;
     // Bytter du grad, kan det vanlige bli det samme som du hadde valgt. Da er det ikke noe eget valg lenger.
     for (const o of OPTIONS[key]) if (o.level && own(key, o.key) === livesOf(o.usual)) put(key, o.key, undefined);
-    pen.clearRect(0, 0, DOTS, DOTS);
-    const plate = (x, y, w, h, r, fill) => { pen.fillStyle = fill; pen.beginPath(); pen.roundRect(x, y, w, h, r); pen.fill(); };
-    plate(4, 4, DOTS - 8, high + 12, 48, css);
-    plate(12, 12, DOTS - 24, high - 4, 42, '#11181a');
-    words(pen, mode.name.toUpperCase(), DOTS / 2, 70, 82, '#ffffff', { align: 'center', weight: 900, room: DOTS - 100 });
-    words(pen, ABOUT[key], DOTS / 2, 134, 38, css, { align: 'center', weight: 700, room: DOTS - 100 });
-    rows.forEach((row, i) => {
-      const y = TOP + i * this.row;
-      const mid = y + (this.row - 10) / 2;
-      words(pen, row.name, 50, mid, 44, '#a9b8b6', { weight: 800, room: VALUE[0] - 76 });
-      plate(VALUE[0], y, VALUE[1] - VALUE[0], this.row - 12, 26, '#223033');
-      for (const [way, x] of [[-1, VALUE[0]], [1, VALUE[1] - 92]]) {
-        const on = at[0] === i && at[1] === way;
-        plate(x, y, 92, this.row - 12, 26, on ? '#ffd257' : '#33464a');
-        this.arrow(x + 46, mid - 1, way, on ? '#11181a' : '#ffffff');
-      }
-      const face = row.face?.();
-      const middle = (VALUE[0] + VALUE[1]) / 2 + (face ? 52 : 0);
-      if (face) paint(pen, face, VALUE[0] + 100, y + 4, this.row - 20);
-      const about = row.about();
-      words(pen, row.value(), middle, about ? mid - 16 : mid, 52, '#ffffff', { align: 'center', weight: 900, room: face ? 330 : 440 });
-      if (about) words(pen, about, middle, mid + 29, 27, '#ffc46a', { align: 'center', weight: 700, room: face ? 330 : 440 });
-    });
-    const note = this.team() || (key === 'sandbox' ? 'PRESS X INSIDE FOR THE TOY BOX' : this.practice ? 'JUST PRACTICE. NO SCORE' : this.play === 'cup' || counts(key) ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO POINTS OR HIGH SCORE');
-    words(pen, note, DOTS / 2, TOP + rows.length * this.row + 16, 29, (this.play === 'cup' || counts(key)) && !this.practice ? '#8fa19e' : '#ffc46a', { align: 'center', weight: 700, room: DOTS - 90 });
-    const low = high - PLAY + 6;
-    plate(40, low, 250, PLAY - 26, 34, at === 'back' ? '#ffd257' : '#33464a');
-    words(pen, 'BACK', 165, low + (PLAY - 26) / 2, 50, at === 'back' ? '#11181a' : '#ffffff', { align: 'center' });
-    plate(314, low, VALUE[1] - 314, PLAY - 26, 34, at === 'play' ? '#ffd257' : '#7c6a34');
-    words(pen, this.game.together?.convoy?.inside(key).length ? 'JOIN' : 'PLAY', (314 + VALUE[1]) / 2, low + (PLAY - 26) / 2, 72, at === 'play' ? '#11181a' : '#ffffff', { align: 'center', weight: 900 });
+    const [w, h] = this.dots;
+    style.backdrop(pen, w, h, css);
+    style.headline(pen, mode.name.toUpperCase(), w / 2, 66, 96, css, { room: w - 120 });
+    style.write(pen, ABOUT[key], w / 2, 134, 36, style.SOFT, { align: 'center', room: w - 120 });
+    const ground = rows.find((r) => r.photo);
+    const { x, y } = PHOTO;
+    const here = view(pen, ground?.photo() ?? key, x, y, PHOTO.w, PHOTO.h);
+    Object.assign(pen, { strokeStyle: css, lineWidth: 4 });
+    pen.beginPath(); pen.roundRect(x, y, PHOTO.w, PHOTO.h, 22); pen.stroke();
+    rows.forEach((row, i) => { if (row.photo) this.drawMap(row, i); else this.drawRow(row, i); });
+    const ranked = (this.play === 'cup' || counts(key)) && !this.practice;
+    const note = this.team() || (key === 'sandbox' ? 'PRESS X INSIDE FOR THE TOY BOX' : this.practice ? 'JUST PRACTICE. NO SCORE' : ranked ? 'COUNTS FOR THE HIGH SCORE' : 'JUST FOR FUN. NO POINTS OR HIGH SCORE');
+    style.write(pen, note, w / 2, 781, 30, ranked ? style.SOFT : style.SUN, { align: 'center', room: w - 120 });
+    style.panel(pen, BACK.x, BACK.y, BACK.w, BACK.h, { tone: at === 'back' ? style.SUN : style.ICE, lit: at === 'back', round: 28 });
+    style.write(pen, 'BACK', ...middle(BACK), 50, at === 'back' ? style.SUN : style.PALE, { align: 'center', weight: 900 });
+    style.button(pen, this.game.together?.convoy?.inside(key).length ? 'JOIN' : 'PLAY', PLAY.x, PLAY.y, PLAY.w, PLAY.h, { tone: at === 'play' ? style.SUN : '#a58a45', mark: false });
+    this.late = !here;
+    this.wait = 0.25;
     map.needsUpdate = true;
+  }
+
+  // Bildet av banen, med navnet nederst og en pil på hver side.
+  drawMap(row, i) {
+    const { pen, at, gate } = this;
+    const { x, y, w, h } = PHOTO;
+    const shade = pen.createLinearGradient(0, y + h - 190, 0, y + h);
+    shade.addColorStop(0, 'rgba(3, 8, 12, 0)');
+    shade.addColorStop(0.55, 'rgba(3, 8, 12, .78)');
+    shade.addColorStop(1, 'rgba(3, 8, 12, .92)');
+    pen.fillStyle = shade;
+    pen.beginPath(); pen.roundRect(x + 2, y + h - 190, w - 4, 188, [0, 0, 20, 20]); pen.fill();
+    const about = row.about();
+    style.headline(pen, row.value(), x + w / 2, y + h - (about ? 92 : 74), 56, style.SUN, { room: w - 40 });
+    if (about) style.write(pen, about, x + w / 2, y + h - 50, 27, style.PALE, { align: 'center', room: w - 40 });
+    style.pages(pen, keysOf(gate.key).indexOf(row.photo()), row.many, x + w / 2, y + h - 20);
+    style.chip(pen, 'PICK A MAP', x + w / 2, y + 40, 28, style.ICE);
+    for (const way of [-1, 1]) this.drawArrow(way < 0 ? x + 12 : x + w - 12 - ARROW, y + h / 2 - 70, 120, way, at?.[0] === i && at[1] === way, true);
+  }
+
+  drawArrow(x, y, h, way, on, solid = false) {
+    const { pen } = this;
+    if (solid) { pen.fillStyle = 'rgba(4, 12, 18, .72)'; pen.beginPath(); pen.roundRect(x, y, ARROW, h, 20); pen.fill(); }
+    style.panel(pen, x, y, ARROW, h, { tone: on ? style.SUN : style.ICE, lit: on, round: 20 });
+    this.arrow(x + ARROW / 2, y + h / 2, way, on ? style.SUN : style.PALE);
+  }
+
+  // En linje: navnet på valget, og verdien mellom to piler.
+  drawRow(row, i) {
+    const { pen, at } = this;
+    const { x, y, w, h } = row.at;
+    const [left, wide, mid] = [x + VALUE, w - VALUE, y + h / 2];
+    style.write(pen, row.name, x, mid, 38, style.SOFT, { weight: 800, room: VALUE - 24 });
+    style.panel(pen, left, y, wide, h, { round: 20 });
+    for (const way of [-1, 1]) this.drawArrow(way < 0 ? left : left + wide - ARROW, y, h, way, at?.[0] === i && at[1] === way);
+    const face = row.face?.();
+    const [size, room] = [h - 8, wide - 2 * ARROW - 30 - (face ? h : 0)];
+    const middle = left + wide / 2 + (face ? size / 2 : 0);
+    if (face) style.portrait(pen, face, left + ARROW + 10, y + 4, size, style.ICE);
+    const about = row.about();
+    const line = about ? mid - h * 0.15 : mid;
+    const many = row.hearts?.();
+    if (many > 5) { heart(pen, middle - 44, line, 22); style.write(pen, `x${many}`, middle - 10, line, 48, style.PALE, { weight: 900 }); }
+    else if (many) for (let k = 0; k < many; k++) heart(pen, middle + (k - (many - 1) / 2) * 56, line, about ? 20 : 23);
+    else style.write(pen, row.value(), middle, line, Math.min(48, h * 0.56), style.PALE, { align: 'center', weight: 900, room });
+    if (about) style.write(pen, about, middle, mid + h * 0.3, Math.min(25, h * 0.32), style.SUN, { align: 'center', weight: 700, room });
   }
 
   arrow(x, y, way, colour) {
@@ -299,5 +371,6 @@ export class GatePanel {
     this.off();
     this.gate = null;
     this.map.dispose();
+    this.mesh.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   }
 }
