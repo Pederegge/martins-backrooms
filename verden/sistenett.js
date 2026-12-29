@@ -1,6 +1,6 @@
 // Sisten med de andre i jungelen, over nett. Den som slår på tromma først, leder: hos den kjøres reglene og apene, og de andre viser det samme.
 // Alle som står ved tromma når den går, er med. Kommer du senere, er du med og jakter. De andre i jungelen ser leken, men er ikke med.
-// Malingen kan vaskes av i lagunen, én gang for hver. De som begynte med å ha den, kan ikke det.
+// De som er rene, setter avtrykk på steinene, og også det er det den som leder, som avgjør.
 // Den som tar noen, sier fra til den som leder, og den avgjør. Går lederen, tar den neste over der leken er. Uten andre i jungelen gjør filen ingenting, se sisten.js.
 // I en åpen jungel kan meldingene komme fra hvem som helst, så alt som kommer inn, sjekkes.
 import * as THREE from 'three';
@@ -9,6 +9,7 @@ import { PLAYERS, PALS as COMPANIONS, gap, wrap } from './medspillere.js';
 import { play } from './oppgaver.js';
 import { clock as mmss } from './smaatt.js';
 import { DRUM, HEAD, PALS, ROUND, SAFE } from './sisten.js';
+import { EVERY, MANY } from './sistesteiner.js';
 import { lagoonAt } from './villmark.js';
 
 const KIND = 'sisten';
@@ -30,7 +31,7 @@ const SHALLOW = 0.9;               // er øynene høyere enn dette over vannet, 
 const STAGES = ['samles', 'teller', 'jakt'];
 const NAMES = new Set([...PLAYERS, ...COMPANIONS].map((p) => p.name));
 // Det apene gjør, slik det sendes. De som klatrer og hopper, følger bare stedene.
-const ACTS = { count: Infinity, hop: 1.3, stumble: 0.8, point: 2, pant: Infinity, search: Infinity, grab: 0.54 };
+const ACTS = { count: Infinity, hop: 1.3, stumble: 0.8, point: 2, pant: Infinity, search: Infinity, press: Infinity, grab: 0.54 };
 const CLIMBS = ['scale', 'shin', 'leap'];
 const spot = (...a) => a.every((v) => Number.isFinite(v) && Math.abs(v) < FAR);
 const both = (list) => (list.length > 2 ? `${list.slice(0, 2).join(', ')} and ${list.length - 2} more` : list.join(' and '));
@@ -110,8 +111,7 @@ export class TagNet {
     if (!this.member) return null;
     const { tag } = this;
     if (this.stage === 'samles') return ['Starts in', `${Math.max(0, Math.ceil(tag.left))} s`];
-    const left = tag.runners.length + (tag.you ? 0 : 1);
-    return [tag.you ? 'Catch them' : 'Run', `${left} left  ${mmss(this.stage === 'teller' ? Math.ceil(Math.max(0, tag.left)) : Math.max(0, Math.ceil(ROUND - tag.clock2)))}`];
+    return tag.board(this.stage === 'teller' ? Math.ceil(Math.max(0, tag.left)) : Math.max(0, Math.ceil(ROUND - tag.clock2)));
   }
 
   // --- Tromma ---
@@ -157,11 +157,28 @@ export class TagNet {
     tag.you = first.includes(room.seat);
     tag.first = bots.filter((b) => first.includes(b.name));
     for (const [seat, p] of this.pals) Object.assign(p, { red: first.includes(seat), washes: !first.includes(seat), dry: 0, safe: SAFE });
-    Object.assign(this, { washes: !tag.you, wet: 0, dry: 0 });
+    this.start(!tag.you);
     tag.ready(bots);
     this.announce(first);
     this.stated = 0;
   }
+
+  // En runde begynner her. washes er om du kan vaske deg senere.
+  start(washes) { Object.assign(this, { washes, wet: 0, dry: 0 }); }
+
+  // Et avtrykk er satt på stein nummer i. who er null for deg.
+  pressed(i, who) {
+    if (!this.leads) { this.tell('trykk', { i }, this.leader); return; }
+    const { tag } = this;
+    if (this.stage !== 'jakt' || tag.stones.has(i) || (who ? who.red : tag.you)) return;
+    const w = this.id(who);
+    this.tell('merke', { i, w });
+    this.marked(i, w);
+    if (tag.stones.all) this.end('stein', this.clear);
+  }
+
+  // De som ikke har maling på seg.
+  get clear() { const { tag } = this; return [...(tag.you ? [] : [this.room.seat]), ...tag.runners.map((r) => this.id(r))]; }
 
   // Noen er tatt. who og by er null for deg. by er undefined når ingen gjorde det.
   caught(who, by) {
@@ -200,6 +217,13 @@ export class TagNet {
     this.caught(who, by);
   }
 
+  // En annen har holdt hånden på en stein. Står den der?
+  presses(i, seat) {
+    const p = this.pals.get(seat);
+    const s = this.tag.stones.list[i];
+    if (p && s && !p.red && gap(p, s) < REACHES && Math.abs(p.head.y - 0.5 - s.at.y) < REACHES) this.pressed(i, p);
+  }
+
   // En som var tatt, har vasket av seg malingen i lagunen.
   rinsed(seat) {
     const p = seat === this.room.seat ? null : this.pals.get(seat);
@@ -231,12 +255,14 @@ export class TagNet {
     if (this.leads) {
       if (d.a === 'med') this.admit(seat);
       if (d.a === 'vask') this.rinsed(seat);
+      if (d.a === 'trykk' && Number.isInteger(d.i)) this.presses(d.i, seat);
       if (d.a === 'tok' && this.known(d.w)) this.took(d.w, seat);
       return;
     }
     if (!this.stage || seat !== this.leader) return;
     if (d.a === 'er' && Array.isArray(d.l)) this.rows = new Map(d.l.slice(0, PALS + 3).filter((r) => Array.isArray(r) && NAMES.has(r[0]) && spot(r[1], r[2], r[3], r[4])).map((r) => [r[0], r]));
     if (d.a === 'tatt' && this.known(d.w)) this.falls(d.w, d.b === -1 || this.known(d.b) ? d.b : -1);
+    if (d.a === 'merke' && Number.isInteger(d.i) && d.i >= 0 && d.i < MANY && this.known(d.w)) this.marked(d.i, d.w);
     if (d.a === 'ren' && typeof d.w === 'number' && this.known(d.w)) this.clean(d.w);
     if (d.a === 'slutt' && Array.isArray(d.l)) this.over(d.k, d.l.slice(0, 40).filter((id) => this.known(id)));
   }
@@ -283,10 +309,11 @@ export class TagNet {
       tag.ready([]);
       tag.you = mine[1] === 1;
       this.caughts = 0;
-      Object.assign(this, { wet: 0, dry: 0 });
+      this.start(mine[3] === 1);
       if (d.s === 'jakt') this.say('You have paint on you!\nWash it off in the lagoon.', 4); else this.announce([...rows].filter(([, r]) => r[1] === 1).map(([s]) => s).concat(Array.isArray(d.r) ? d.r.filter((n) => NAMES.has(n)) : []));
     }
     this.washes = mine[3] === 1;
+    if (Number.isInteger(d.p) && d.p >= 0 && d.p <= EVERY) tag.stones.match(d.p);
     if (d.s === 'teller') tag.left = number(d.l, 0, HEAD);
     if (d.s === 'jakt') { if (tag.state === 'teller') this.go(); tag.clock2 = number(d.c, 0, ROUND + 5); if (mine[1] === 1 && !tag.you) tag.turnYou(); if (mine[1] === 0) tag.you = false; }
     tag.chapter.quest.refresh();
@@ -315,7 +342,7 @@ export class TagNet {
     const { tag } = this;
     this.caughts = 0;
     const them = first.filter((id) => id !== this.room.seat).map((id) => this.nameOf(id));
-    this.say(tag.you ? `You are it!\n${them.length ? `So ${them.length > 1 ? 'are' : 'is'} ${both(them)}.` : 'Count, then catch them all.'}` : `${both(them)} ${them.length > 1 ? 'are' : 'is'} it!\nRUN!`, 4);
+    this.say(tag.you ? `You have the paint!\n${them.length ? `So ${them.length > 1 ? 'do' : 'does'} ${both(them)}.` : 'Count, then paint them all.'}` : `${both(them)} ${them.length > 1 ? 'have' : 'has'} the paint!\nPut your hand on all ${MANY} stones!`, 5);
     tag.chapter.quest.refresh();
   }
 
@@ -325,7 +352,15 @@ export class TagNet {
     tag.clock2 = 0;
     game.sound?.once('horn');
     game.shudder?.(0.6, 200);
-    this.say(tag.you ? 'GO! Catch them!' : 'Here they come!', 2);
+    this.say(tag.you ? 'GO! Paint them!' : 'Here they come!\nFind the stones!', 2.5);
+  }
+
+  marked(i, w) {
+    const { tag } = this;
+    if (!this.member || tag.stones.has(i)) return;
+    tag.stones.set(i);
+    if (!tag.stones.all) this.say(`${w === this.room.seat ? 'You' : this.nameOf(w)} marked a stone!\n${tag.stones.many} of ${MANY}`, 2);
+    tag.chapter.quest.refresh();
   }
 
   falls(w, b) {
@@ -335,11 +370,11 @@ export class TagNet {
     if (who === null) {
       if (!this.member || tag.you) return;
       tag.turnYou();
-      this.say(`${name ? `${name} got you!` : 'You are it now!'}\n${!tag.runners.length ? 'You were the last one.' : this.washes ? 'Wash it off in the lagoon!' : 'Now catch the others.'}`, 3.5);
+      this.say(`${name ? `${name} painted you!` : 'You have the paint now!'}\n${!tag.runners.length ? 'You were the last one.' : this.washes ? 'Wash it off in the lagoon!' : 'Now paint the others.'}`, 3.5);
     } else {
       if (who) { if (who.red) return; if (who.human ? who.guest?.shown : who.chimp) tag.turn(who, mine && this.member ? null : true); else who.red = true; }
       if (mine && this.member) this.caughts++;
-      if (this.member) this.say(mine ? `You got ${this.nameOf(w)}!` : name ? `${name} got ${this.nameOf(w)}!` : `${this.nameOf(w)} is it now!`, 2);
+      if (this.member) this.say(mine ? `You painted ${this.nameOf(w)}!` : name ? `${name} painted ${this.nameOf(w)}!` : `${this.nameOf(w)} has the paint now!`, 2);
     }
     tag.chapter.quest.refresh();
   }
@@ -351,20 +386,25 @@ export class TagNet {
     if (p) Object.assign(p, { red: false, washes: false, dry: DRY });
     else { tag.you = false; Object.assign(this, { washes: false, wet: 0, dry: DRY }); }
     tag.life.splash(new THREE.Vector3(p ? p.x : game.head.x, 0, p ? p.z : game.head.z), 1.6);
-    if (this.member) this.say(p ? `${p.name} washed it off!` : 'You washed it off!\nRUN!', 2.5);
+    if (this.member || !p) this.say(p ? `${p.name} washed it off!` : 'You washed it off!\nBack to the stones!', 2.5);
     tag.chapter.quest.refresh();
   }
 
-  // Er du tatt, og står i lagunen, går malingen av.
-  bathe(delta) {
+  // Er du tatt, og har stått lenge nok i lagunen til at malingen går av?
+  soaks(delta) {
     const { head } = this.game;
     this.wet = this.washes && head.y < SHALLOW && lagoonAt(head.x, head.z) < 1 ? this.wet + delta : 0;
-    if (this.wet < WASH) return;
+    if (this.wet < WASH) return false;
     this.wet = 0;
+    return true;
+  }
+
+  bathe(delta) {
+    if (!this.soaks(delta)) return;
     if (this.leads) this.rinsed(this.room.seat); else this.tell('vask', {}, this.leader);
   }
 
-  // Ferdig. k er hvordan: alle er tatt og l er den siste, tiden gikk ut og l er de som klarte seg, eller at ingen er igjen.
+  // Ferdig. k er hvordan: alle er tatt og l er den siste, steinene er satt eller tiden gikk ut og l er de som var rene, eller at ingen er igjen.
   over(k, l) {
     const { tag, room } = this;
     const { member, caughts } = this;
@@ -373,11 +413,12 @@ export class TagNet {
     const names = l.filter((id) => id !== room.seat).map((id) => this.nameOf(id));
     this.stop(false);
     if (!member) return;
-    const many = caughts ? `\nYou caught ${caughts}.` : '';
-    const words = k === 'alle' ? (me ? 'Everyone is caught!\nYou were the last one!' : `Everyone is caught!\n${names[0] ? `${names[0]} was last.` : ''}`)
-      : k === 'tid' ? (me ? `You made it!\n${names.length ? `So did ${both(names)}.` : 'Only you!'}` : `Time is up! ${both(names)} won.${many}`)
-        : 'Game over.';
-    tag.won = me || k === 'alle';
+    const many = caughts ? `\nYou painted ${caughts}.` : '';
+    const words = k === 'alle' ? (me ? 'Everyone is painted!\nYou were the last one.' : `Everyone is painted!\n${names[0] ? `${names[0]} was last.` : ''}`)
+      : k === 'stein' ? (me ? `All ${MANY} stones!\nYou${names.length ? ` and ${both(names)}` : ''} did it!` : `They marked all ${MANY} stones!${many}`)
+        : k === 'tid' ? (me ? 'Time is up!\nThe paint wins.' : `Time is up! You win!${many}`)
+          : 'Game over.';
+    tag.won = k === 'tid' ? !me : k === 'stein' ? me : k === 'alle';
     if (long && k !== 'stopp') play('sisten', this.game.head);
     tag.close(words);
   }
@@ -508,7 +549,7 @@ export class TagNet {
     if ((this.stated -= delta) <= 0) {
       this.stated = STATE;
       const bots = tag.bots.filter((b) => !b.out);
-      this.tell('stand', { t: this.term, n: this.round, s: this.stage, l: short(Math.max(0, tag.left)), c: short(tag.clock2 ?? 0), b: this.stage === 'samles' ? [] : bots.map((b) => b.name), r: bots.filter((b) => b.red).map((b) => b.name), m: [[room.seat, tag.you && this.stage !== 'samles' ? 1 : 0, short(Math.max(0, tag.safe)), this.washes ? 1 : 0], ...[...this.pals].map(([s, p]) => [s, p.red ? 1 : 0, short(Math.max(0, p.safe)), p.washes ? 1 : 0])] });
+      this.tell('stand', { t: this.term, n: this.round, s: this.stage, p: tag.stones.done, l: short(Math.max(0, tag.left)), c: short(tag.clock2 ?? 0), b: this.stage === 'samles' ? [] : bots.map((b) => b.name), r: bots.filter((b) => b.red).map((b) => b.name), m: [[room.seat, tag.you && this.stage !== 'samles' ? 1 : 0, short(Math.max(0, tag.safe)), this.washes ? 1 : 0], ...[...this.pals].map(([s, p]) => [s, p.red ? 1 : 0, short(Math.max(0, p.safe)), p.washes ? 1 : 0])] });
     }
     if (this.stage === 'samles' || (this.streamed -= delta) > 0) return;
     this.streamed = MOVES;
@@ -530,9 +571,9 @@ export class TagNet {
     tag.clock2 += delta;
     if (Math.floor(tag.clock2) !== sec) tag.chapter.quest.refresh();
     if (!tag.you) tag.rest(delta);
-    if (this.leads && tag.clock2 > ROUND) { this.end('tid', [...(tag.you ? [] : [this.room.seat]), ...tag.runners.map((r) => this.id(r))]); return; }
+    if (this.leads && tag.clock2 > ROUND) { this.end('tid', this.clear); return; }
     this.dry -= delta;
-    if (!tag.you) return;
+    if (!tag.you) { const i = tag.stones.press(delta); if (i !== null) this.pressed(i, null); return; }
     this.bathe(delta);
     if (!tag.you) return;
     const got = tag.touch(delta);

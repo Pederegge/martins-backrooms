@@ -1,4 +1,6 @@
-// Sisten i den store jungelen. Den som har den, har maling på seg, og alle den tar, får et håndavtrykk og blir med og jakter. Sist igjen vinner.
+// Leken ved tromma i den store jungelen. Noen begynner med maling på seg, og alle de tar, får et håndavtrykk og blir med og jakter, så de blir flere og flere.
+// De andre vinner sammen hvis de rekker å sette sine egne avtrykk på fem steiner rundt i jungelen, se sistesteiner.js. Går tiden ut, eller blir alle tatt, vinner malingen.
+// Malingen kan vaskes av i lagunen, én gang for hver. De som begynte med den, kan ikke det.
 // Er du i jungelen sammen med andre, leker dere sammen, se sistenett.js. Alene er annenhver gang det du som begynner med å ha den. Medspillerne er de samme som i modusene, se medspillere.js, og de klatrer og hopper som deg.
 import * as THREE from 'three';
 import { follows } from './flokk.js';
@@ -14,11 +16,12 @@ import { Ways } from './villvei.js';
 import { clock as mmss } from './smaatt.js';
 import { play } from './oppgaver.js';
 import { TagNet } from './sistenett.js';
+import { MANY, PRESS, Stones } from './sistesteiner.js';
 
 const STORE = `chimps.sisten${TESTING ? '.test' : ''}`;
 export const PALS = 5;
 export const HEAD = 9;          // sekunder forsprang
-export const ROUND = 150;       // sekunder du må holde ut
+export const ROUND = 150;       // sekunder de rene har på å sette alle avtrykkene
 const REACH = 1.05;      // så nær må den være for å ta deg
 const GRAB = 0.42;       // sekunder fra den strekker seg til den tar. Da rekker du å hoppe unna
 const YOURS = 1.15;      // så nær må du være på skjerm
@@ -129,6 +132,15 @@ class Player extends Resident {
     return { look: at, hands: { L: this.at(0.15, 0.62, 0.2 + 0.36 * out), R: this.at(-0.15, 0.62, 0.2 + 0.36 * out) } };
   }
 
+  // Holder hånden på en av steinene til avtrykket sitter. Apene bruker litt lengre tid enn deg.
+  press(delta, act) {
+    this.turn(delta, act.to.x, act.to.z, 12);
+    const out = smooth(act.time, 0, 0.3);
+    const push = 0.02 * Math.sin(act.time * 9);
+    if (act.stone !== undefined && act.time >= PRESS * 1.5 && !act.done) { act.done = true; this.squad.pressed(act.stone, this); }
+    return { look: act.to, hands: { R: this.at(-0.08, 0.6, 0.2 + 0.34 * out + push), L: this.at(0.2, 0.3, 0.2) } };
+  }
+
   // Teller med hendene foran øynene.
   count(delta, act) {
     const peek = Math.sin(act.time * 0.9) > 0.8 ? 0.1 : 0;
@@ -182,6 +194,7 @@ export class Tag extends Squad {
     this.gate = bane.things.find((t) => t.type === 'portal');
     this.place.home = { x: CAMP.x, z: CAMP.z, r: 6 };
     this.makeDrum();
+    this.stones = new Stones(this);
     this.life = new Life(this);
     this.net = new TagNet(this);
   }
@@ -308,7 +321,8 @@ export class Tag extends Squad {
     this.you = this.rounds % 2 === 1;
     this.first = this.you ? [] : [...this.bots].sort(() => Math.random() - 0.5).slice(0, this.bots.length > 3 ? 2 : 1);
     this.ready(this.bots);
-    game.say(this.you ? 'You are it!\nCount, then catch them all.' : `${this.first.map((b) => b.name).join(' and ')} ${this.first.length > 1 ? 'are' : 'is'} it!\nRUN!`, 4);
+    this.net.start(!this.you);
+    game.say(this.you ? 'You have the paint!\nCount, then paint them all.' : `${this.first.map((b) => b.name).join(' and ')} ${this.first.length > 1 ? 'have' : 'has'} the paint!\nPut your hand on all ${MANY} stones!`, 5);
     this.chapter.quest.refresh();
   }
 
@@ -323,9 +337,10 @@ export class Tag extends Squad {
     }
     for (const b of bots) {
       b.forget();
-      Object.assign(b, { red: this.first.includes(b), trail: null, haven: null, tired: 0, pause: 0, wary: 0, cool: 0, target: null, freeze: 0 });
+      Object.assign(b, { red: this.first.includes(b), trail: null, haven: null, bored: null, tired: 0, pause: 0, wary: 0, cool: 0, target: null, freeze: 0 });
     }
     this.rounds++;
+    this.stones.begin();
     this.gate.locked = true; // ingen løper hjem ved et uhell
   }
 
@@ -338,12 +353,12 @@ export class Tag extends Squad {
 
   close(words) {
     const { game } = this;
-    const you = this.you;
     for (const b of this.bots) { if (!b.tied) b.leave(); Object.assign(b, { red: false, out: false, trail: null, target: null, plan: null }); }
+    this.stones.end();
     this.gate.locked = false;
     Object.assign(this, { state: 'leir', you: false, wait: 3 });
     game.say(words ?? 'Game over.', words ? 5 : 2);
-    if (words) game.sound?.once(you && !this.won ? 'stot' : 'jubel');
+    if (words) game.sound?.once(this.won ? 'jubel' : 'stot');
     this.chapter.quest.refresh();
   }
 
@@ -363,23 +378,35 @@ export class Tag extends Squad {
       if (who.red) return;
       this.turn(who, by);
       const n = this.runners.length;
-      if (n || !this.you) game.say(by ? `${by.name} got ${who.name}!` : `You got ${who.name}!`, 2);
+      if (n || !this.you) game.say(by ? `${by.name} painted ${who.name}!` : `You painted ${who.name}!`, 2);
     } else {
       this.turnYou();
       const last = !this.runners.length;
       if (last) {
         this.won = this.clock2 > 60;
-        this.finish(`You were the last one!\n${mmss(this.clock2)}. ${this.record('last', this.clock2, false)}`);
+        this.finish(`Everyone is painted!\nYou were the last one.`);
         return;
       }
-      game.say(`${by.name} got you!\nNow catch the others.`, 3.5);
-      this.record('last', this.clock2, false);
-      this.turnedAt = this.clock2;
+      game.say(`${by.name} painted you!\n${this.net.washes ? 'Wash it off in the lagoon!' : 'Now paint the others.'}`, 3.5);
     }
     if (!this.runners.length && this.you) {
       this.won = true;
-      this.finish(this.first.length ? 'Everyone is caught!' : `You got them all!\n${mmss(this.clock2)}. ${this.record('all', this.clock2, true)}`);
+      this.finish(this.first.length ? 'Everyone is painted!' : `You painted them all!\n${mmss(this.clock2)}. ${this.record('all', this.clock2, true)}`);
     } else this.chapter.quest.refresh();
+  }
+
+  // Et avtrykk er satt på en av steinene. who er apen, eller null for deg.
+  pressed(i, who) {
+    if (this.net.on) { this.net.pressed(i, who); return; }
+    if (this.state !== 'jakt' || this.stones.has(i) || (who ? who.red : this.you)) return;
+    this.stones.set(i);
+    if (this.stones.all) {
+      this.won = !this.you;
+      this.finish(this.you ? `They marked all ${MANY} stones!` : `All ${MANY} stones!\n${mmss(this.clock2)}. ${this.record('steiner', this.clock2, true)}`);
+      return;
+    }
+    this.game.say(`${who ? `${who.name} marked a stone!` : 'You marked a stone!'}\n${this.stones.many} of ${MANY}`, 2);
+    this.chapter.quest.refresh();
   }
 
   // Slik ser og høres det ut når en annen blir tatt. by er null når det var du som gjorde det.
@@ -418,8 +445,11 @@ export class Tag extends Squad {
     if (together) return together;
     if (!this.on) return null;
     const time = this.state === 'teller' ? Math.ceil(this.left) : Math.max(0, Math.ceil(ROUND - this.clock2));
-    return [this.you ? 'Catch them' : 'Run', `${this.runners.length + (this.you ? 0 : 1)} left  ${mmss(this.you && !this.first.length ? this.clock2 : time)}`];
+    return this.board(time);
   }
+
+  // Det som står på tavla: hva du skal, hvor mange steiner som er satt, og tiden.
+  board(time) { return [this.you ? `Paint them: ${this.runners.length} left` : 'Mark the stones', `${this.stones.many} of ${MANY}  ${mmss(time)}`]; }
 
   get heat() {
     if (!this.on) return 0;
@@ -431,7 +461,7 @@ export class Tag extends Squad {
   // Basen din er fristed en liten stund i hver runde.
   get home() { return this.camped(this.game.head); }
   camped(head) { return head.x > GLADE.x && head.z > GLADE.z && head.x < GLADE.x + GLADE.n * GLADE.tile && head.z < GLADE.z + GLADE.n * GLADE.tile; }
-  get sheltered() { return (this.home && this.safe > 0) || (this.net.on && this.net.dry > 0); }
+  get sheltered() { return (this.home && this.safe > 0) || (this.on && this.net.dry > 0); }
 
   update(delta) {
     super.update(delta);
@@ -441,6 +471,7 @@ export class Tag extends Squad {
     this.clap = Math.max(0, this.clap - delta);
     this.wait -= delta;
     this.net.update(delta);
+    this.stones.update(delta);
     const copies = this.net.mirrors; // apene følger den som leder leken
     const idle = !this.on && !copies;
     if (idle && !this.chapter.first) this.gather([0, 1, 2].filter(follows));
@@ -469,18 +500,21 @@ export class Tag extends Squad {
       this.state = 'jakt';
       game.sound?.once('horn');
       game.shudder?.(0.6, 200);
-      game.say(this.you ? 'GO! Catch them!' : 'Here it comes!', 2);
+      game.say(this.you ? 'GO! Paint them!' : 'Here they come!\nFind the stones!', 2.5);
       return;
     }
     const sec = Math.floor(this.clock2);
     this.clock2 += delta;
     if (Math.floor(this.clock2) !== sec) this.chapter.quest.refresh();
+    if (this.clock2 > ROUND) { this.won = this.you; this.finish(`Time is up!\n${this.you ? 'You win!' : 'The paint wins.'}`); return; }
+    this.net.dry -= delta;
     if (!this.you) {
       this.rest(delta);
-      if (this.clock2 > ROUND) { this.won = true; this.record('last', this.clock2, false); this.finish(`You made it!\n${this.runners.length ? `So did ${this.runners.map((b) => b.name).join(' and ')}.` : 'Only you!'}`); }
+      const i = this.stones.press(delta);
+      if (i !== null) this.pressed(i, null);
       return;
     }
-    if (this.first.length && this.clock2 > ROUND) { this.won = false; this.finish(`Time is up!\n${this.runners.map((b) => b.name).join(' and ')} won.`); return; }
+    if (this.net.soaks(delta)) { this.net.clean(this.net.room.seat); return; }
     const got = this.touch(delta);
     if (got) this.infect(got, null);
   }
@@ -590,12 +624,16 @@ export class Tag extends Squad {
     const scared = risk && risk.far < 7 + 5 * (1 - b.who.nerve);
     b.wary = scared ? 2.5 : (b.wary ?? 0) - delta;
     b.choose2 = (b.choose2 ?? 0) - delta;
-    const there = b.haven && gap(b.haven, b) < 1.6;
+    const there = b.haven && gap(b.haven, b) < 1.6 && Math.abs(b.haven.h - b.chimp.ground) < 1;
+    const { stone } = b.haven ?? {};
+    if (b.act?.name === 'press') { if (!scared && !this.stones.has(stone)) return this.hold(b); b.leave(); }
     if (!b.haven || (there && scared) || (scared && b.choose2 < 0) || (this.state === 'teller' && !b.haven)) {
       b.choose2 = between(2.2, 3.6);
-      b.haven = this.escape(b, threats);
+      b.haven = (!scared && this.aim(b, threats)) || this.escape(b, threats);
       b.trail = null;
     }
+    if (stone !== undefined && this.stones.has(stone) && !there) { b.haven = null; return this.hold(b); } // en annen rakk det først
+    if (there && !scared && stone !== undefined && !this.stones.has(stone) && this.state === 'jakt') { b.begin('press', { length: 30, stone, to: this.stones.list[stone].at }); return this.hold(b); }
     if (there && !scared) {
       // Trygg en stund. Den puster ut, følger med og erter litt, og så vil den videre.
       b.bored = (b.bored ?? between(8, 20)) - delta;
@@ -607,6 +645,13 @@ export class Tag extends Squad {
     // Noen snubler når de er redde.
     if (risk && risk.far < 4 && b.cool < 0 && b.pause <= 0) { b.cool = 5; if (Math.random() < 0.16 * (1.3 - b.who.nerve)) { b.stop('stumble', 0.8); return null; } }
     return this.go(b, delta, b.haven, b.who.speed * FLEES * (b.wary > 0 || this.state === 'teller' ? 1 : 0.7), threats.length ? dread : null);
+  }
+
+  // Den neste steinen den vil sette avtrykket sitt på: nær, uten noen farlige ved seg, og ikke en som en annen er på vei til.
+  aim(b, threats) {
+    if (Math.random() > 0.45 + 0.4 * b.who.nerve) return null;
+    const open = this.stones.list.filter((s) => !this.stones.has(s.stone) && !this.runners.some((o) => o !== b && o.haven === s) && threats.every((t) => gap(t, s) > 10));
+    return open.map((s) => [gap(s, b) + between(0, 14), s]).sort((x, y) => x[0] - y[0])[0]?.[1] ?? null;
   }
 
   // Et sted som er langt fra farene og ikke for langt unna, og helst ikke der en annen er.
@@ -647,6 +692,7 @@ export class Tag extends Squad {
 
   dispose() {
     this.net.dispose();
+    this.stones.dispose();
     for (const p of [...this.bots.map((b) => b.print), ...(this.palms ?? [])]) p?.removeFromParent();
     this.paint_?.map.dispose();
     this.paint_?.dispose();
