@@ -649,9 +649,10 @@ function sheds(pile, iron) {
 
 function wrecks(bane, piles) {
   for (const [n, [x, z, a]] of CARS.entries()) {
-    const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((roll(n) - 0.5) * 0.14, a, (roll(n + 5) - 0.5) * 0.18, 'YXZ')).setPosition(x, base.at(x, z) - 0.06, z);
+    const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler((roll(n) - 0.5) * 0.14, a, (roll(n + 5) - 0.5) * 0.18, 'YXZ')).setPosition(x, base.at(x, z) - 0.2, z); // sunket ned i sanden, ellers ser de ut til å sveve på felgene
     const { iron } = piles[chunk(z)];
     car(iron, iron, turn, n * 5 + 2);
+    iron.box([0, 0.12, 0], [3.7, 0.5, 1.36], { tint: [0.05, 0.045, 0.04], turn, skew: 0, seed: n }); // mørkt under bilen, så den står på bakken
   }
 }
 
