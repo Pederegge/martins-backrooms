@@ -2,7 +2,7 @@
 // Rør ved ett av dem, så blir det glad. Hold hånda der litt til, så er det ditt. På skjermen klikker du to ganger.
 // De andre bor her videre, så du kan komme tilbake og bytte. Dyret ditt vokser og husker hvor mye det har spist, også om du bytter.
 import * as THREE from 'three';
-import { PETS, choosePet, nameOfPet, petKind, petOwned, sizeOf } from './dyret.js';
+import { PETS, choosePet, freedTiny, nameOfPet, petKind, petOwned, sizeOf } from './dyret.js';
 import { Hearts, aims, loadKind, plainPet } from './dyrevenn.js';
 import { Pile } from './ruinlys.js';
 import { between, gap, pick, roll } from './smaatt.js';
@@ -10,7 +10,7 @@ import { bubbleAt } from './venneprat.js';
 import { PAVILION } from './toppbygg.js';
 
 const { high: FLOOR } = PAVILION;
-const [CX, CZ, ROUND, FROM, TO] = [55.7, 24.4, 2.95, 0.12, 1.36]; // stokken: midten av buen, hvor stor den er, og fra hvilken til hvilken vinkel
+const [CX, CZ, ROUND, FROM, TO] = [55.7, 24.4, 2.95, 0.02, 1.46]; // stokken: midten av buen, hvor stor den er, og fra hvilken til hvilken vinkel
 const TALL = 0.27;           // så høyt sitter de
 const [WAITS, NEXT] = [7, 0.35]; // sekunder på toppen før de kommer, og mellom hver av dem
 const HOLD = 1.1;            // så lenge må hånda ligge på det før det er ditt
@@ -110,6 +110,7 @@ export class PetChoice {
     const at = (t) => was < t && this.time >= t;
     if (this.fresh) {
       if (at(0.6)) this.speak('Look who came!', 'jubel');
+      if (at(2.4) && freedTiny()) this.pets.find((p) => p.kind === 'klone')?.wave(); // den du slapp ut, kjenner deg igjen
       if (at(1.4)) { const m = this.friend(); if (m) this.life.day?.respond(m, 'point', { long: 2.6, args: { x: this.pets[2].x, y: FLOOR + 0.6, z: this.pets[2].z } }); }
       if (at(4)) this.speak('Pick a friend!', 'kom');
       if (at(6.5)) this.game.say(this.game.inVR ? 'Hold your hand on\nthe one you like.' : 'Click the one\nyou like.', 5);
@@ -195,7 +196,7 @@ export class PetChoice {
     // De snur seg mot deg så langt stokken tillater.
     const off = THREE.MathUtils.clamp(Math.atan2(sin(Math.atan2(head.x - p.x, head.z - p.z) - p.place.a - Math.PI), cos(Math.atan2(head.x - p.x, head.z - p.z) - p.place.a - Math.PI)), -0.7, 0.7);
     p.heading += (p.place.a + Math.PI + (far < 8 ? off : 0) - p.heading) * min(1, delta * 2.5);
-    p.update(delta, head, { pose: p.hop < 0.8 ? 'stand' : 'sit', look: far < 9 ? head : null, happy: p.mood, closed: p.petted > 0 && sin(p.time * 0.9) > -0.2, tilt: liked ? 0.26 * sin(p.time * 1.6) : 0.2 * max(0, sin(p.time * 0.5 + p.place.a * 5) - 0.6) });
+    p.update(delta, head, { pose: p.hop < 0.8 ? 'stand' : 'sit', look: far < 9 ? head : null, happy: p.mood, hands: far < 3 ? p.copy?.(game) : null, closed: p.petted > 0 && sin(p.time * 0.9) > -0.2, tilt: liked ? 0.26 * sin(p.time * 1.6) : 0.2 * max(0, sin(p.time * 0.5 + p.place.a * 5) - 0.6) });
   }
 
   leave() {

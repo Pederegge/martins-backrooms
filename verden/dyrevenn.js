@@ -37,6 +37,7 @@ const WAYS = {
 
 const V = (...a) => new THREE.Vector3(...a);
 const tone = new THREE.Color();
+let told = false; // ballen forklares bare én gang
 const { sin, cos, atan2, abs, hypot, min, max } = Math;
 
 const along = (Kind) => class Companion extends Kind {
@@ -312,7 +313,7 @@ const along = (Kind) => class Companion extends Kind {
     if (kind === 'klone') return this.spot(0, 0.30 * size + this.air, 0.17 * size);
     if (kind === 'blekk') return this.crown.add(V(0, 0.05 * size, 0));
     const y = this.heading + (this.yaw ?? 0);
-    const far = (this.own.crown[1] * 0.35 + 0.115) * size;
+    const far = (this.own.crown[1] * 0.35 + 0.15) * size;
     return this.head.add(V(far * sin(y), 0.035 * size, far * cos(y)));
   }
 
@@ -364,6 +365,7 @@ const along = (Kind) => class Companion extends Kind {
       case 'gulv': // den ligger foran deg, og det ser fra ballen til deg
         if (gap(this, head) > OFF) return false;
         this.pace = max(0, this.pace - 10 * delta);
+        if (!told && ball.time > 1 && !this.game.note?.visible) { told = true; this.game.say('Throw the ball!', 3); }
         this.face(delta, head, 4);
         if (ball.time > 5 && (this.eager = (this.eager ?? 3) - delta) < 0) { this.eager = between(3, 6); this.jump(); }
         this.show(delta, { pose: ball.time > 0.8 ? 'sit' : 'stand', look: sin(ball.time * 2.2) > 0.2 ? ball.at : head, happy: 1 });

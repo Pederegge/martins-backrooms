@@ -23,7 +23,7 @@ function read() {
   if (mine) return mine;
   let s = null;
   try { s = JSON.parse(localStorage.getItem(STORE)); } catch { /* da begynner det på nytt */ }
-  mine = { meals: Object.fromEntries(PETS.map((p) => [p.pet, count(s?.meals?.[p.pet])])), last: PETS.some((p) => p.id === s?.last) ? s.last : null, day: count(s?.day), ate: count(s?.ate) };
+  mine = { meals: Object.fromEntries(PETS.map((p) => [p.pet, count(s?.meals?.[p.pet])])), last: PETS.some((p) => p.id === s?.last) ? s.last : null, day: count(s?.day), ate: count(s?.ate), free: s?.free === true };
   return mine;
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(mine)); } catch { /* da huskes det til siden lukkes */ } }
@@ -49,6 +49,10 @@ export function choosePet(kind) {
   read().last = good.id;
   save();
 }
+
+// Slapp du ut den lille klonen på klonebanen? Da kjenner den deg igjen på toppen.
+export function freeTiny() { read().free = true; save(); }
+export const freedTiny = () => read().free;
 
 export const mealsOf = (kind) => read().meals[kind] ?? 0;
 const grown = (meals) => Math.min(1, meals / MEALS);
