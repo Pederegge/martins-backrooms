@@ -131,7 +131,7 @@ export class Sea {
             streaks = uBlow * smoothstep(0.39, 0.7, wide * 0.62 + thin * 0.5 + 0.22 * (patches - 0.5)) * (0.4 + 0.6 * smoothstep(-0.1, 0.35, vFoam.x));
             // Tett på er stripene hull og bobler, ikke strøk.
             float holes = texture2D(uFoam, q * 0.31 + 0.13).r * 0.6 + texture2D(uFoam, q * 0.83).r * 0.4;
-            streaks *= mix(smoothstep(0.26, 0.5, holes), 1.0, smoothstep(6.0, 40.0, d));
+            streaks *= mix(0.4, 1.0, smoothstep(8.0, 45.0, d)) * mix(smoothstep(0.26, 0.5, holes), 1.0, smoothstep(6.0, 40.0, d));
           }
           float deep = max(${depth}, 0.0), clear = 1.0;
           if (deep < 6.0) {
@@ -141,15 +141,23 @@ export class Sea {
             cover += smoothstep(1.5, 0.1, deep) * smoothstep(0.55, 1.0, line) * smoothstep(1.0, 0.97, line) * 0.75 + smoothstep(0.07, 0.0, deep) * 0.3;
             clear = 1.0 - exp(-deep * 2.3);
           }
+          if (uBlow > 0.0 && d < 60.0) {
+            // Mellom toppene ligger skummet igjen som et nett av tynne, hvite årer.
+            vec2 bent = q + 1.6 * (texture2D(uNoise, q * 0.09).rg - 0.5);
+            float one = abs(texture2D(uNoise, bent * 0.13 + uTime * 0.002).r - 0.5), two = abs(texture2D(uNoise, bent * 0.29 + 0.4 - uTime * 0.003).g - 0.5);
+            float wide_ = 0.016 + 0.0009 * d;
+            float veins = max(smoothstep(wide_, 0.0, one), 0.8 * smoothstep(wide_ * 1.3, 0.0, two)) + 0.35 * smoothstep(wide_ * 5.0, 0.0, one) * smoothstep(0.4, 0.7, texture2D(uFoam, q * 0.5).r);
+            streaks = max(streaks, uBlow * veins * smoothstep(0.12, 0.42, patches + 0.35 * vFoam.x) * smoothstep(60.0, 30.0, d) * 0.9);
+          }
           float foam = max(lace(q, min(cover, 1.0)) * 0.94, streaks * 0.92 * clear);
           vec3 c = seaColour(n, v, foam, smoothstep(0.1, 2.6, vFoam.z) * 0.9 + (1.0 - clear) * 0.7);
-          c *= (1.0 - 0.25 * uBlow) + 1.15 * uBlow * foam; // skummet er det lyseste i bildet når alt annet er mørkt
+          c *= mix(1.0, 0.62 + 1.75 * foam, uBlow); // skummet er det lyseste i bildet når alt annet er mørkt
           c += (uSoft * 0.2 + uSunny * 0.05) * splash * (1.0 - foam);
           float f = pow(1.0 - max(dot(n, v), 0.0), 4.0);
           // Havrøyk: vannstøv som jager over flaten i kast og gjør den melkehvit lenger ute.
           if (uBlow > 0.0) {
             float gusts = texture2D(uNoise, vec2(blown.x * 0.007 - uTime * 0.11, blown.y * 0.028)).r * 0.6 + texture2D(uNoise, vec2(blown.x * 0.022 - uTime * 0.3, blown.y * 0.09)).g * 0.4;
-            c = mix(c, uSoft * 1.15 + uSunny * 0.24 + uBolt * 0.3, uBlow * smoothstep(0.4, 0.68, gusts) * smoothstep(7.0, 45.0, d) * 0.62);
+            c = mix(c, uSoft * 1.15 + uSunny * 0.24 + uBolt * 0.3, uBlow * smoothstep(0.4, 0.68, gusts) * smoothstep(12.0, 60.0, d) * 0.4);
           }
           gl_FragColor = vec4(tone(throughAir(c, vP)), max(mix(0.16, 0.99, clear), max(foam, f)));
           #include <colorspace_fragment>
