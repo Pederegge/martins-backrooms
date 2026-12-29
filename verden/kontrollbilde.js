@@ -20,7 +20,7 @@ const KEYS = [
   ['POINTER FINGER', 'Hold on and climb', 'or use what you hold', 750, 370, 'center', [[540, 290], [960, 290]]],
   ['SIDE BUTTON', 'Always holds on', '', 750, 580, 'center', [[466, 412], [1034, 412]]],
 ];
-const TYPED = [['W A S D', 'Walk. Tap W twice to run'], ['ARROWS', 'Look, or use the trackpad'], ['SPACE', 'Jump. Hold at a tree to climb'], ['CLICK', 'Shoot. Hold for a big shot'], ['E', 'Hit, hold and eat'], ['Q', 'Shield'], ['F', 'Use power'], ['G', 'Next power'], ['R', 'Reload'], ['B', 'Swap ammo'], ['C', 'Duck'], ['X', 'Turn around'], ['V', 'Wave, then 1 to 5'], ['P', 'Pause']];
+const TYPED = [['W A S D', 'Walk. Tap W twice to run'], ['ARROWS', 'Look, or use the trackpad'], ['SPACE', 'Jump. Hold at a tree to climb'], ['CLICK', 'Shoot. Hold for a big shot'], ['E', 'Hit, hold and eat'], ['Q', 'Shield'], ['F', 'Use power'], ['G', 'Next power'], ['R', 'Reload'], ['B', 'Swap ammo'], ['C', 'Duck'], ['X', 'Turn around'], ['V', 'Wave, and choose more'], ['P', 'Pause']];
 
 const PADDED = { 'W A S D': 'Walk. Push it in to run', ARROWS: 'Look', V: 'Wave', 'W W': 'Run' }; // og på håndkontrollen
 

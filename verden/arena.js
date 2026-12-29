@@ -235,9 +235,9 @@ export class Arena {
       for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2.3, 6, 14), at(f[0] + (g[0] - f[0]) * t, 1.95, f[1] + (g[1] - f[1]) * t, inward));
     }
     const cloths = look.join(cloth);
-    this.torches = look.billboards(fires, set.flame);
+    this.fires = fires; // de tegnes sammen med ilden i skålene, se kindle
     this.glows = glows(marks);
-    meshes.push(this.torches, this.glows, new THREE.Mesh(cloths, banner()));
+    meshes.push(this.glows, new THREE.Mesh(cloths, banner()));
 
     // Søylene med ildfat.
     const pillars = [];
@@ -319,13 +319,20 @@ export class Arena {
     this.illusion.group.add(ready, floor);
   }
 
+  // All ilden i ett kall. Faklene ligger sist, så de kan slukkes for seg selv.
+  kindle(flames, material) {
+    this.all = flames.length + this.fires.length;
+    return this.flames = look.billboards([...flames, ...this.fires], material);
+  }
+
   // Tilskuerne reiser seg og jubler en stund.
   cheer(seconds = 4) { this.loud = seconds; }
 
   update(delta, eye) {
     this.illusion.update(delta);
     this.doors?.update(delta, this.illusion.uBreak.value === 0);
-    this.torches.visible = this.glows.visible = this.illusion.uBreak.value < 0.12; // de slukner først
+    const burns = this.glows.visible = this.illusion.uBreak.value < 0.12; // faklene slukner først, ilden i skålene brenner videre
+    this.flames.geometry.instanceCount = burns ? this.all : this.all - this.fires.length;
     this.loud = Math.max(0, (this.loud ?? 0) - delta);
     this.rest = Math.max(0, (this.rest ?? 0) - delta);
     this.cross = Math.max(0, (this.cross ?? 0) - delta);

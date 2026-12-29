@@ -2,7 +2,7 @@
 // Alt er korte lysglimt som toner ut, og bare det som skjer akkurat nå, tegnes: ett kall for sporet og ett for alle merkene.
 import * as THREE from 'three';
 
-const TRAIL = 0.16;    // så lenge henger lyset etter bladet, i sekunder
+const TRAIL = 0.19;    // så lenge henger lyset etter bladet, i sekunder
 const KEPT = 20;       // så mange steder bladet har vært, huskes
 const FINE = 3;        // og så mange biter mellom hvert av dem, så buen er rund
 const MARKS = 14;      // så mange merker kan lyse samtidig
@@ -22,9 +22,12 @@ const LOOKS = {
 
 const [a, b] = Array.from({ length: 2 }, () => new THREE.Vector3());
 
-// En myk kurve gjennom fire punkter.
-function curve(p, q, r, s, t, out) {
-  for (const k of ['x', 'y', 'z']) out[k] = 0.5 * (2 * q[k] + (r[k] - p[k]) * t + (2 * p[k] - 5 * q[k] + 4 * r[k] - s[k]) * t * t + (3 * q[k] - p[k] - 3 * r[k] + s[k]) * t * t * t);
+// En myk kurve gjennom fire punkter. ages er når bladet var der, så kurven ikke slår krøll når bildene kommer ujevnt.
+function curve(p, q, r, s, t, out, ages) {
+  const step = ages[2] - ages[1];
+  const [before, after] = [step / Math.max(1e-4, ages[2] - ages[0]), step / Math.max(1e-4, ages[3] - ages[1])];
+  const [t2, t3] = [t * t, t * t * t];
+  for (const k of ['x', 'y', 'z']) out[k] = (2 * t3 - 3 * t2 + 1) * q[k] + (t3 - 2 * t2 + t) * (r[k] - p[k]) * before + (3 * t2 - 2 * t3) * r[k] + (t3 - t2) * (s[k] - q[k]) * after;
   return out;
 }
 
@@ -44,12 +47,19 @@ class Trail {
       vertexShader: 'attribute vec2 at; varying vec2 vAt; void main() { vAt = at; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */`
         uniform vec3 uTint; varying vec2 vAt;
+        float hash(float n) { return fract(sin(n * 91.7) * 43758.5); }
+        // Tynne streker som følger buen, som strøkene i en tegnefilm. De er lengst ytterst og løser seg opp bakfra.
+        float lines(float n) { float x = vAt.x * n, i = floor(x), f = fract(x); return smoothstep(0.0, 0.35, f) * smoothstep(1.0, 0.65, f) * smoothstep(0.0, 0.25, vAt.y - 0.85 * hash(i + n)); }
         void main() {
-          float fresh = max(vAt.y, 0.0);
-          float edge = smoothstep(0.72, 0.97, vAt.x) * smoothstep(1.0, 0.985, vAt.x);
-          float body = pow(vAt.x, 3.0) * 0.16;
-          vec3 c = uTint * (body + edge * 0.7) + vec3(1.0) * edge * fresh * 0.3;
-          gl_FragColor = vec4(c * fresh * fresh, 1.0);
+          float fresh = clamp(vAt.y, 0.0, 1.0), out_ = vAt.x;
+          // Buen er smal bakerst og bred ved bladet, så den ser ut som en sigd.
+          float in_ = mix(0.93, 0.3, smoothstep(0.0, 0.9, fresh));
+          float shape = smoothstep(in_, in_ + 0.22, out_) * smoothstep(1.0, 0.985, out_);
+          float edge = smoothstep(0.9, 0.975, out_) * smoothstep(1.0, 0.985, out_);
+          float strokes = 0.35 + 0.65 * max(lines(9.0), lines(21.0));
+          vec3 steel = mix(uTint, vec3(0.85, 0.95, 1.0), 0.45 + 0.4 * fresh);
+          vec3 c = steel * shape * strokes * 0.42 * fresh + vec3(1.0) * edge * pow(fresh, 1.3) * 0.75;
+          gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
         }`,
     }));
@@ -75,8 +85,9 @@ class Trail {
     const put = (i, t) => {
       const four = [i - 1, i, i + 1, i + 2].map((k) => past[Math.min(past.length - 1, Math.max(0, k))]);
       const fresh = THREE.MathUtils.lerp(four[1].much * (1 - four[1].age / TRAIL), four[2].much * (1 - four[2].age / TRAIL), t);
-      curve(...four.map((p) => p.from), t, a);
-      curve(...four.map((p) => p.end), t, b);
+      const ages = four.map((p) => p.age);
+      curve(...four.map((p) => p.from), t, a, ages);
+      curve(...four.map((p) => p.end), t, b, ages);
       position.setXYZ(2 * n, a.x, a.y, a.z);
       position.setXYZ(2 * n + 1, b.x, b.y, b.z);
       at.setXY(2 * n, 0, fresh);

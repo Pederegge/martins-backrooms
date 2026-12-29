@@ -13,12 +13,13 @@ const count = (key, name, usual, ...of) => ({ key, name, of, usual });
 export const OPTIONS = {
   gladiator: [lives(3, 1, 3, 5, 9)],
   duell: [time(240, 120, 240, 480), { key: 'lives', name: 'LIVES', of: [0, 1, 3, 5, 9], usual: 0, say: (v) => (v ? String(v) : 'NO LIMIT') }, count('apes', 'OTHER APES', 3, 1, 2, 3)],
-  overlev: [lives(5, 3, 5, 8)],
-  kokos: [{ key: 'play', aside: true, name: 'PLAY', of: ['throw', 'cup', 'range'], usual: 'throw', say: (v) => ({ throw: 'COCONUTS', cup: 'CHAMPIONSHIP', range: 'GUN RANGE' })[v] }, time(60, 30, 60, 120), count('apes', 'OTHER APES', 3, 1, 2, 3)],
+  overlev: [lives(5, 3, 5, 8), { key: 'waves', name: 'WAVES', of: [5, 10, 15, 0], usual: 0, say: (v) => (v ? String(v) : 'NO END') }],
+  kokos: [{ key: 'play', aside: true, name: 'PLAY', of: ['cup', 'throw', 'range'], usual: 'cup', say: (v) => ({ throw: 'COCONUTS', cup: 'CHAMPIONSHIP', range: 'GUN RANGE' })[v] }, time(60, 30, 60, 120), count('apes', 'OTHER APES', 3, 1, 2, 3)],
   ting: [lives(3, 1, 3, 5)],
   monsteret: [count('rounds', 'ROUNDS', 4, 2, 4, 6)],
   uendelig: [time(100, 60, 100, 180), lives(3, 1, 3, 5, 9)],
-  bossjakt: [lives(5, 1, 3, 5, 9)],
+  // Den første runden er lik uansett, og det er den som teller på topplista. Derfor er dette aside.
+  bossjakt: [lives(5, 1, 3, 5, 9), { key: 'rounds', aside: true, name: 'ROUNDS', of: ['one', 'two', 'three', 'endless'], usual: 'one', say: (v) => ({ one: '1', two: '2', three: '3', endless: 'TILL WE DIE' })[v] }],
   sandbox: [
     { key: 'rules', name: 'RULES', of: ['play', 'bonks'], usual: 'play', say: (v) => ({ play: 'JUST PLAY', bonks: 'BONKS' })[v] }, count('apes', 'OTHER APES', 2, 0, 1, 2, 3),
     { key: 'monsters', name: 'MONSTERS', of: ['friendly', 'hungry', 'deadly'], usual: 'friendly', say: (v) => v.toUpperCase() },

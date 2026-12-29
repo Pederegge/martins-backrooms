@@ -2,12 +2,16 @@
 // Du svinger i krokene fra kranene, kjører heisen til vindusvaskeren, balanserer på en kranarm og blir blåst opp av en vifte.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { Height, Secret, finish, fling, sign, pin, plate } from './hemmelig.js';
+import { Height, Secret, finish, fling, pin, plate } from './hemmelig.js';
+import { sign } from './skilt.js';
 import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
-import { Shade, mist, rich } from './dagslys.js';
+import { Shade, leafy, mist, rich } from './dagslys.js';
 import { Bits, Parrots, loadBeasts } from './dyr.js';
+import { grounded } from './underskygge.js';
 import { painted } from './maling.js';
+import { rounded } from './treklosser.js';
 import { rollB as roll, smooth } from './smaatt.js';
+import * as dress from './takpynt.js';
 
 const [WIDE, LONG] = [64, 82];
 const START = { x: 16, y: 33, turn: 0 };
@@ -30,12 +34,20 @@ const PLACES = [
   [8, 10, 46, 48, 13.7, 1.1, 'kasse'], [7, 11, 41.6, 45.4, 15, 2.4, 'slag'],
   [30, 34, 44.6, 47.2, 15.1, 1.1, 'luft'],
   [51, 54.6, 50, 53, 18.2, 1.2, 'luft'],
+  // Takvinduer og plantekasser. De er lave, så du kan hoppe opp på dem.
+  [27.2, 29.8, 71.6, 73.8, 14.45, 0.45, 'lys'], [35.4, 38, 41.2, 43.8, 14.45, 0.45, 'lys'], [9, 11.6, 50.2, 52.8, 13.05, 0.45, 'lys'], [7.4, 9.8, 28.6, 31, 16.45, 0.45, 'lys'],
+  [38.4, 39.7, 67.6, 70.6, 14.6, 0.6, 'bed'], [38.4, 39.7, 71.4, 74.4, 14.6, 0.6, 'bed'], [24.4, 27, 52.4, 53.7, 14.6, 0.6, 'bed'], [56.4, 57.7, 45, 48.6, 17.6, 0.6, 'bed'], [34.4, 37.6, 30.5, 31.7, 19.6, 0.6, 'bed'],
   // Kranarmen fra hustaket i øst og nordover, og den korte armen over til neste tak.
   [49, 50.1, 13, 40.4, 17.5, 0.7, 'arm'],
   [39.6, 49.4, 26, 27.1, 18.6, 0.7, 'arm'],
 ];
 // Pipene: midten og høyden på taket de står på.
 const CHIMNEYS = [[25.4, 74.6, 14], [26.8, 74.8, 14], [38.6, 52.6, 14], [56.6, 41.6, 17], [38.4, 21.4, 19]];
+// Lufterør, paraboler, parasoller og stolpene til lyslenkene: midten og høyden på taket.
+const VENTS = [[27.2, 61.8, 14], [38.8, 65.9, 14], [25.4, 40.2, 14], [17, 53, 12.6], [47.4, 54.6, 17], [26.4, 21.4, 19], [16.8, 21.2, 16], [36.2, 14.8, 26]];
+const DISHES = [[25.2, 62.4, 14, 0.5], [57, 54.4, 17, 2.4], [39, 31.4, 19, -0.8]];
+const PARASOLS = [[26.6, 68.6, 14], [48.6, 48.4, 17]];
+const POLES = [[24.4, 76.6, 14], [39.6, 76.6, 14], [24.4, 60.4, 14], [27.3, 7.3, 26], [36.7, 7.3, 26], [36.7, 15.7, 26], [27.3, 15.7, 26]];
 const PLANK = { x0: 17.7, x1: 24.3, z0: 45.6, z1: 46.8, h0: 12.65, h1: 14.05, along: 'x', solid: false, thick: 0.2 };
 const STAIR = { x0: 12.6, x1: 14.2, z0: 31.8, z1: 40.2, h0: 16.05, h1: 12.65, along: 'z', solid: false, thick: 0.2 };
 const LIFT = { x: 43, z: 48, wide: 3.6, deep: 5, low: 13.9, high: 17.1 };
@@ -68,6 +80,7 @@ export function map() {
   const post = (x, z, h) => pin(x, z, h - 0.2, h + 2.6);
   bane.plates.push(
     ...[[35.6, 60.8], [39, 60.8], [39, 62.6], [35.6, 62.6], [22.4 + 0.07, 60.5], [39.6 + 0.07, 60.5], [24.2, 61.8], [37.8, 61.8], [35.4, 66.6], [36, 67.2], [25, 66], [25, 73.4], [39, 40]].map(([x, z]) => post(x, z, 14)),
+    ...[...VENTS, ...DISHES, ...PARASOLS, ...POLES].map(([x, z, h]) => post(x, z, h)),
     post(35.4, 14.2, 26), post(28, 8.2, 26), post(27, 27.5, 19), post(26.4, 30.6, 19), post(12.6, 27.5, 16), post(16.6, 52.6, 12.6), post(56.6, 54.6, 17),
     ...[7.4, 12, 16.6].flatMap((x) => [post(x, 24.4, 16), post(x, 22.8, 16)]),
     ...[[51.4, 42.4, 53, 42.4], [53, 42.4, 53, 44], [53, 44, 51.4, 44], [51.4, 44, 51.4, 42.4]].map(([a, b, c, d]) => plate([a, b], [c, d], 16.8, 27)),
@@ -145,20 +158,23 @@ function clouds() {
 }
 
 async function build(bane, renderer) {
-  const [plaster, gravel, rust, planks, beasts] = await Promise.all([painted(), picture('by-grus', { renderer }), picture('by-rust', { renderer }), picture('tinghus-tre', { renderer, along: 4 }), loadBeasts()]);
+  const [plaster, paper, rust, planks, leaves, beasts] = await Promise.all([painted(), picture('by-betong', { renderer, along: 4 }), picture('by-rust', { renderer }), picture('tinghus-tre', { renderer, along: 4 }), picture('jungel-blader', { repeat: false, renderer }), loadBeasts()]);
   const group = new THREE.Group();
-  const [walls, roofs, iron, wood, gloss, glass] = Array.from({ length: 6 }, () => new Pile());
+  const [walls, roofs, iron, wood, gloss, glass, green] = Array.from({ length: 7 }, () => new Pile());
+  const [shadows, lit] = [[], []];
+  const piles = { wood, gloss, glass, green };
   const mats = {
-    walls: rich(grit(plaster, { pale: 0, bright: 1.25 }), { relief: 0.004, worn: 0.12 }), roofs: rich(grit(gravel, { pale: 0.85, bright: 1.3 }), { relief: 0.012, worn: 0.15 }),
+    walls: rich(grit(plaster, { pale: 0, bright: 1.25 }), { relief: 0.004, worn: 0.12 }), roofs: rich(grit(paper, { pale: 0.8, bright: 1.45 }), { relief: 0.012, worn: 0.2 }),
     iron: rich(grit(rust, { pale: 0.8, bright: 1.5, wet: 0.2 }), { relief: 0.01, worn: 0.15 }), wood: rich(grit(planks, { pale: 0, bright: 1.15 }), { relief: 0.02, worn: 0.12 }),
     gloss: rich(grit(painted(), { pale: 0, bright: 1.1, wet: 0.5 }), { relief: 0, worn: 0.1 }),
   };
-  const [white, red, yellow, dark, teal] = [[0.95, 0.92, 0.88], [0.85, 0.2, 0.13], [1, 0.72, 0.16], [0.16, 0.16, 0.2], [0.3, 0.6, 0.6]];
+  const [white, red, yellow, dark, rusty, teal] = [[0.95, 0.92, 0.88], [0.85, 0.2, 0.13], [1, 0.66, 0.1], [0.2, 0.21, 0.26], [0.5, 0.26, 0.2], [0.3, 0.6, 0.6]];
   // Et hus med vinduer på alle sidene. Noen har lys inne.
   const house = ([x0, x1, z0, z1, h], tint, seed, { deep = 16, near = true } = {}) => {
     const [cx, cz, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
     walls.box([cx, h - deep / 2 - 0.02, cz], [w, deep, d], { tint, under: false, scale: 0.12 });
-    roofs.quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], [1.05, 0.86, 0.78], null, 0.16);
+    if (near) dress.felt(roofs, shadows, [x0, x1, z0, z1, h], felts[seed - 1], seed);
+    else roofs.quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], [0.9, 0.76, 0.72], null, 0.3);
     walls.box([cx, h - 1.05, cz], [w + 0.5, 0.35, d + 0.5], { tint: tint.map((c) => c * 1.15), scale: 0.12 });
     for (const [ax, az, long, nx, nz] of [[cx, z1, w, 0, 1], [cx, z0, w, 0, -1], [x1, cz, d, 1, 0], [x0, cz, d, -1, 0]]) {
       const many = Math.round(long / 2.6);
@@ -168,14 +184,16 @@ async function build(bane, renderer) {
         if (y < 1.5) continue;
         const [x, z] = [ax + (nx ? 0 : s), az + (nz ? 0 : s)];
         const r = roll(seed * 7 + k * 3.7 + row * 11.3 + nx * 5 + nz * 9);
-        const pane = r > 0.62 ? [0.75 + 0.7 * (r - 0.62), 0.42 + 0.6 * (r - 0.62), 0.14 + 0.3 * (r - 0.62)] : [0.07, 0.075, 0.14].map((c) => c * (0.6 + r));
+        const pane = [r > 0.6 ? 1 : 0, roll(r * 91), 0];
         const [hw, hh] = [0.62, 0.95];
         const q = (a, b, o) => [x + nx * o + (nz ? a * nz : 0), y + b, z + nz * o + (nx ? -a * nx : 0)];
         if (near) walls.box(q(0, 0, 0), nx ? [0.24, hh * 2 + 0.3, hw * 2 + 0.3] : [hw * 2 + 0.3, hh * 2 + 0.3, 0.24], { tint: tint.map((c) => c * 1.2), scale: 0.12 });
-        glass.quad(q(-hw, -hh, 0.14), q(hw, -hh, 0.14), q(hw, hh, 0.14), q(-hw, hh, 0.14), pane);
+        glass.quad(q(-hw, -hh, 0.14), q(hw, -hh, 0.14), q(hw, hh, 0.14), q(-hw, hh, 0.14), pane, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        if (near) walls.box(q(0, -hh - 0.2, 0.12), nx ? [0.4, 0.12, hw * 2 + 0.5] : [hw * 2 + 0.5, 0.12, 0.4], { tint: tint.map((c) => c * 1.3), scale: 0.12 });
       }
     }
   };
+  const felts = [[0.98, 0.8, 0.74], [0.74, 0.86, 0.84], [1.02, 0.74, 0.6], [0.78, 0.76, 0.86], [0.96, 0.84, 0.66], [0.82, 0.72, 0.72], [0.74, 0.82, 0.74]];
   const paints = [[0.86, 0.5, 0.36], [0.9, 0.78, 0.56], [0.52, 0.6, 0.62], [0.82, 0.62, 0.5], [0.62, 0.42, 0.4], [0.9, 0.84, 0.74], [0.5, 0.56, 0.5]];
   PLACES.filter((p) => p[6] === 'hus').forEach((p, i) => {
     house(p, paints[i], i + 1);
@@ -185,7 +203,8 @@ async function build(bane, renderer) {
   });
   FAR.forEach(([x, z, w, d, h], i) => {
     house([x - w / 2, x + w / 2, z - d / 2, z + d / 2, h], paints[(i * 3) % 7].map((c) => c * 0.8), i + 40, { deep: h, near: false });
-    if (i % 3 === 0) iron.rod([x, h, z], [x, h + 9, z], 0.16, dark, 5);
+    if (i % 3 === 0) gloss.tube([x, h, z], [x, h + 9, z], 0.16, dark, 5);
+    else if (i % 3 === 1) { dress.tank(piles, [x - 2, h + 2.4, z + 1], 1.7, 2.6, i); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) gloss.rod([x - 2 + a * 1.2, h, z + 1 + b * 1.2], [x - 2 + a * 1.2, h + 2.5, z + 1 + b * 1.2], 0.1, dark, 4); }
     else walls.box([x + 2, h + 1.4, z - 1], [w * 0.4, 2.8, d * 0.4], { tint: paints[i % 7].map((c) => c * 0.75), scale: 0.12 });
   });
   const slab = (pile, [x0, x1, z0, z1, h, thick], tint, more) => pile.box([(x0 + x1) / 2, h - thick / 2, (z0 + z1) / 2], [x1 - x0, thick, z1 - z0], { tint, ...more });
@@ -194,31 +213,33 @@ async function build(bane, renderer) {
     const along = Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]);
     const steps = Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.3);
     const p = (t, s, y) => { const q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + y, a[2] + (b[2] - a[2]) * t]; q[along ? 2 : 0] += (s * w) / 2; return q; };
-    for (const s of [-1, 1]) for (const y of [0, high]) iron.rod(p(0, s, y), p(1, s, y), 0.07, tint, 6);
-    for (let i = 0; i < steps; i++) { const [t, u] = [i / steps, (i + 1) / steps]; for (const s of [-1, 1]) iron.rod(p(t, s, i % 2 ? 0 : high), p(u, s, i % 2 ? high : 0), 0.035, tint, 4); iron.rod(p(t, -1, high), p(t, 1, high), 0.035, tint, 4); }
+    for (const s of [-1, 1]) for (const y of [0, high]) gloss.tube(p(0, s, y), p(1, s, y), 0.06, tint, 12);
+    for (let i = 0; i < steps; i++) { const [t, u] = [i / steps, (i + 1) / steps]; for (const s of [-1, 1]) gloss.rod(p(t, s, i % 2 ? 0 : high), p(u, s, i % 2 ? high : 0), 0.035, tint, 6); gloss.rod(p(t, -1, high), p(t, 1, high), 0.035, tint, 6); }
   };
   for (const p of PLACES) {
     const [x0, x1, z0, z1, h, thick, kind] = p;
     const [cx, cz, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
-    if (kind === 'kasse') { slab(wood, p, [0.95, 0.72, 0.5]); for (const s of [-1, 1]) for (const y of [h - 0.08, h - thick + 0.1]) { wood.box([cx, y, cz + s * (d / 2)], [w + 0.08, 0.16, 0.08], { tint: [1.1, 0.88, 0.62] }); wood.box([cx + s * (w / 2), y, cz], [0.08, 0.16, d + 0.08], { tint: [1.1, 0.88, 0.62] }); } }
+    if (kind === 'kasse') dress.crate(wood, shadows, p, x0);
+    if (kind === 'lys') dress.skylight(piles, shadows, p, x0);
+    if (kind === 'bed') dress.bed(piles, shadows, p, x0);
     if (kind === 'luft') {
-      slab(gloss, p, [0.8, 0.82, 0.82]);
+      gloss.add(rounded(w, thick, d, { round: 0.07 }), at(cx, h - thick / 2, cz), [0.8, 0.82, 0.82]);
+      shadows.push({ at: [cx, h - thick, cz], wide: [w / 2, d / 2], soft: 0.45, much: 0.65 });
       for (let k = 0; k < 7; k++) gloss.box([cx, h - thick + 0.18 + k * 0.12, z1 + 0.02], [w * 0.8, 0.05, 0.06], { tint: [0.4, 0.42, 0.44] });
       gloss.add(new THREE.TorusGeometry(0.75, 0.08, 8, 28).rotateX(Math.PI / 2), at(cx, h + 0.01, cz), dark);
       for (let k = 0; k < 4; k++) gloss.box([cx, h - 0.01, cz], [1.4, 0.04, 0.16], { tint: dark, turn: new THREE.Matrix4().makeRotationY((k * Math.PI) / 4) });
     }
-    if (kind === 'arm') { const along = w > d; const lo = h - thick; truss(along ? [x0, lo, cz] : [cx, lo, z1], along ? [x1, lo, cz] : [cx, lo, z0], along ? d : w, thick - 0.06, yellow); slab(iron, [x0, x1, z0, z1, h, 0.07], [0.8, 0.6, 0.3]); }
+    if (kind === 'arm') { const along = w > d; const lo = h - thick; truss(along ? [x0, lo, cz] : [cx, lo, z1], along ? [x1, lo, cz] : [cx, lo, z0], along ? d : w, thick - 0.06, yellow); slab(iron, [x0, x1, z0, z1, h, 0.07], [0.95, 0.8, 0.5], { scale: 0.9 }); }
     if (kind === 'hylle') {
       // Vanntårnet: hylla du når, og tønna over deg.
-      slab(wood, p, [0.85, 0.6, 0.42]);
-      for (const [a, b] of [[x0 + 0.2, z0 + 0.2], [x1 - 0.2, z0 + 0.2], [x1 - 0.2, z1 - 0.2], [x0 + 0.2, z1 - 0.2]]) iron.rod([a, 14, b], [a, 20.6, b], 0.1, [0.6, 0.42, 0.36], 7);
-      wood.add(lathe([[0, 0], [1.75, 0], [1.8, 3], [0, 3]], 28), at(cx, 20.5, cz), [0.78, 0.5, 0.34]);
-      for (const y of [20.8, 21.9, 23.1]) iron.add(new THREE.TorusGeometry(1.81, 0.05, 6, 32).rotateX(Math.PI / 2), at(cx, y, cz), dark);
-      gloss.add(lathe([[2, 0], [0.12, 1.3], [0, 1.6]], 28), at(cx, 23.5, cz), red);
+      dress.boards(wood, p, [0.7, 0.56, 0.44], 5);
+      for (const [a, b] of [[x0 + 0.2, z0 + 0.2], [x1 - 0.2, z0 + 0.2], [x1 - 0.2, z1 - 0.2], [x0 + 0.2, z1 - 0.2]]) gloss.tube([a, 14, b], [a, 20.6, b], 0.09, rusty, 14); for (const [a, b] of [[x0 + 0.2, z0 + 0.2], [x1 - 0.2, z0 + 0.2], [x1 - 0.2, z1 - 0.2], [x0 + 0.2, z1 - 0.2]]) { gloss.box([a, 14.03, b], [0.42, 0.06, 0.42], { tint: rusty }); shadows.push({ at: [a, 14, b], wide: [0.2, 0.2], soft: 0.25 }); };
+      for (const s of [-1, 1]) { gloss.tube([cx + s * 1.7, 20.45, z0 + 0.1], [cx + s * 1.7, 20.45, z1 - 0.1], 0.1, rusty, 12); gloss.rod([cx + s * 1.7, 17.6, z0 + 0.2], [cx + s * 1.7, 20.4, z1 - 0.2], 0.04, rusty, 6); }
+      dress.tank(piles, [cx, 20.5, cz], 1.8, 3, 3);
     }
     if (kind === 'slag') {
       slab(wood, [x0, x1, z0, z1, h - 0.2, 0.9], teal);
-      slab(wood, p.with(5, 0.2), [1, 0.85, 0.66]);
+      dress.boards(wood, p.with(5, 0.2), [0.75, 0.62, 0.5], 9);
       for (let k = 0; k < 5; k++) for (const y of [h - 1.3, h - 1.95]) { wood.box([x0 + 0.4 + k * 0.8, y, z1 - 0.4], [0.72, 0.58, 0.7], { tint: k % 2 ? teal : [1, 0.85, 0.66] }); gloss.add(new THREE.CircleGeometry(0.2, 16), at(x0 + 0.4 + k * 0.8, y, z1 - 0.04), dark); }
       slab(wood, [x0 + 0.2, x1 - 0.2, z0 + 0.2, z1 - 0.8, h - 1, 1.4], [0.7, 0.5, 0.36]);
     }
@@ -228,36 +249,57 @@ async function build(bane, renderer) {
   const down = Math.atan2(3.4, 8.4);
   iron.box([13.4, 14.27, 36], [1.6, 0.12, 9.06], { tint: [0.7, 0.5, 0.42], turn: new THREE.Matrix4().makeRotationX(down) });
   for (let k = 0; k < 17; k++) iron.box([13.4, 16.05 - k * 0.2125, 31.9 + k * 0.52], [1.6, 0.07, 0.22], { tint: [0.95, 0.7, 0.5] });
-  for (const s of [-0.8, 0.8]) iron.rod([13.4 + s, 17, 31.8], [13.4 + s, 13.6, 40.2], 0.04, dark, 6);
+  for (const s of [-0.8, 0.8]) gloss.rod([13.4 + s, 17, 31.8], [13.4 + s, 13.6, 40.2], 0.04, dark, 6);
   // Krana på hustaket i øst: tårn, førerhus, motvekt og vaiere. Den andre bærer krokene over den første gata.
   truss([52.2, 17, 44], [52.2, 17.01, 45.4], 1.4, 0.1, yellow);
-  for (const [a, b] of [[51.4, 42.4], [53, 42.4], [53, 44], [51.4, 44]]) iron.rod([a, 17, b], [a, 27, b], 0.09, yellow, 6);
-  for (let k = 0; k < 8; k++) for (const [a, b] of [[[51.4, 42.4], [53, 42.4]], [[53, 42.4], [53, 44]], [[53, 44], [51.4, 44]], [[51.4, 44], [51.4, 42.4]]]) iron.rod([a[0], 17 + k * 1.25, a[1]], [b[0], 18.25 + k * 1.25, b[1]], 0.04, yellow, 4);
+  for (const [a, b] of [[51.4, 42.4], [53, 42.4], [53, 44], [51.4, 44]]) gloss.tube([a, 17, b], [a, 27, b], 0.09, yellow, 12);
+  for (let k = 0; k < 8; k++) for (const [a, b] of [[[51.4, 42.4], [53, 42.4]], [[53, 42.4], [53, 44]], [[53, 44], [51.4, 44]], [[51.4, 44], [51.4, 42.4]]]) gloss.rod([a[0], 17 + k * 1.25, a[1]], [b[0], 18.25 + k * 1.25, b[1]], 0.04, yellow, 6);
   gloss.box([52.2, 27.8, 43.2], [2, 1.7, 2], { tint: yellow });
-  glass.quad([51.4, 27.4, 42.18], [51.4, 28.5, 42.18], [53, 28.5, 42.18], [53, 27.4, 42.18], [1.3, 0.9, 0.5]);
-  for (const z of [14, 24, 34]) iron.rod([52.2, 28.6, 43.2], [49.55, 17.5, z], 0.035, dark, 5);
+  glass.quad([53, 27.4, 42.18], [51.4, 27.4, 42.18], [51.4, 28.5, 42.18], [53, 28.5, 42.18], [1, 0.82, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  for (const z of [14, 24, 34]) gloss.rod([52.2, 28.6, 43.2], [49.55, 17.5, z], 0.035, dark, 6);
   truss([22, 21.4, 57], [40, 21.4, 57], 0.9, 0.8, red);
-  for (const x of [22.4, 39.6]) { truss([x, 21.4, 57], [x, 21.41, 59.9], 0.9, 0.8, red); iron.rod([x, 14, 60.6], [x, 22.2, 59.6], 0.12, red, 7); iron.rod([x + (x < 30 ? 2 : -2), 14, 62], [x, 22.2, 59.6], 0.08, red, 7); }
+  for (const x of [22.4, 39.6]) { truss([x, 21.4, 57], [x, 21.41, 59.9], 0.9, 0.8, red); gloss.tube([x, 14, 60.6], [x, 22.2, 59.6], 0.12, red, 12); gloss.tube([x + (x < 30 ? 2 : -2), 14, 62], [x, 22.2, 59.6], 0.08, red, 12); }
   // Stolpene til vaierne du suser i.
-  for (const [x, y, z, foot] of [[35.4, 29.6, 14.2, 26], [35.4, 18.8, 66.6, 14], [27, 22.6, 27.5, 19], [12.6, 20.6, 27.5, 16]]) { iron.rod([x, foot, z], [x, y + 0.25, z], 0.09, dark, 8); iron.rod([x, y - 0.2, z], [x + 0.7, foot, z + 0.7], 0.05, dark, 6); }
+  for (const [x, y, z, foot] of [[35.4, 29.6, 14.2, 26], [35.4, 18.8, 66.6, 14], [27, 22.6, 27.5, 19], [12.6, 20.6, 27.5, 16]]) { gloss.tube([x, foot, z], [x, y + 0.25, z], 0.09, dark, 12); gloss.tube([x, y - 0.2, z], [x + 0.7, foot, z + 0.7], 0.05, dark, 12); }
   // Vifta i taket, med rist.
   gloss.add(new THREE.TorusGeometry(FAN.r + 0.1, 0.16, 10, 40).rotateX(Math.PI / 2), at(FAN.x, 19.04, FAN.z), red);
   gloss.add(new THREE.CircleGeometry(FAN.r, 32).rotateX(-Math.PI / 2), at(FAN.x, 19.015, FAN.z), [0.05, 0.05, 0.07]);
   for (let k = -3; k <= 3; k++) iron.rod([FAN.x + k * 0.42, 19.05, FAN.z - Math.sqrt(FAN.r ** 2 - (k * 0.42) ** 2)], [FAN.x + k * 0.42, 19.05, FAN.z + Math.sqrt(FAN.r ** 2 - (k * 0.42) ** 2)], 0.025, [0.8, 0.8, 0.8], 5);
   // Stillaset til reklametavla.
-  for (const x of [7.4, 12, 16.6]) { iron.rod([x, 16, 24.4], [x, 23.4, 24.4], 0.09, dark, 7); iron.rod([x, 16, 22.6], [x, 21.5, 24.3], 0.06, dark, 6); }
+  for (const x of [7.4, 12, 16.6]) { gloss.tube([x, 16, 24.4], [x, 23.4, 24.4], 0.09, dark, 12); gloss.tube([x, 16, 22.6], [x, 21.5, 24.3], 0.06, dark, 12); }
+  // En pipe murt av stein, med en krage på toppen.
+  const bricks = (x, h, z) => {
+    walls.box([x, h + 0.85, z], [0.82, 1.7, 0.82], { tint: [0.5, 0.4, 0.36], under: false });
+    for (let r = 0; r < 8; r++) for (const s of [-1, 1]) for (let k = 0; k < 2; k++) {
+      const [y, o] = [h + 0.11 + r * 0.205, (k - 0.5) * 0.44 + (r % 2 ? 0.1 : -0.1)];
+      const c = [0.78, 0.36, 0.25].map((v) => v * (0.8 + 0.4 * roll(x * 3 + r * 7 + k * 3 + s)));
+      walls.box([x + o, y, z + s * 0.41], [0.41, 0.18, 0.08], { tint: c, scale: 0.4 });
+      walls.box([x + s * 0.41, y, z - o], [0.08, 0.18, 0.41], { tint: c.map((v) => v * 0.95), scale: 0.4 });
+    }
+    walls.box([x, h + 1.74, z], [1.04, 0.14, 1.04], { tint: [0.8, 0.7, 0.62], scale: 0.3 });
+  };
+  // Stolpene til de to små skiltene.
+  for (const [x, y0, y1, z] of [[34.5, 19, 20.4, 21.36], [35.9, 19, 20.4, 21.36]]) gloss.tube([x, y0, z], [x, y1, z], 0.045, dark, 12);
+  wood.tube([12, 12.6, 44.93], [12, 13.7, 44.93], 0.05, [0.7, 0.52, 0.38], 12);
+  // Alt det små apene har satt opp for å ha det fint.
+  for (const [x, z, h] of VENTS) dress.vent(piles, shadows, [x, h, z], 1);
+  for (const [x, z, h, turn] of DISHES) dress.dish(piles, shadows, [x, h, z], turn);
+  for (const [k, [x, z, h]] of PARASOLS.entries()) dress.parasol(piles, shadows, [x, h, z], k ? teal : red);
+  for (const [x, y, z, turn, tint] of [[25.8, 14, 67.4, -1.9, red], [25.9, 14, 69.8, -1.4, teal], [47.6, 17, 47.4, 2.4, red], [29.4, 26, 13.6, -0.6, yellow]]) dress.lounger(piles, shadows, [x, y, z], turn, tint);
+  for (const [x, z, h] of POLES) { gloss.tube([x, h, z], [x, h + 3.1, z], 0.05, dark, 12); gloss.add(new THREE.SphereGeometry(0.08, 12, 8), at(x, h + 3.12, z), yellow); shadows.push({ at: [x, h, z], wide: [0.06, 0.06], round: 1, soft: 0.2 }); }
+  for (const [a, b, sag] of [[[24.4, 17, 76.6], [39.6, 17, 76.6], 0.8], [[39.6, 17, 76.6], [39.02, 19.4, 62.6], 1.2], [[24.4, 17, 76.6], [24.4, 17, 60.4], 0.8], [[27.3, 29, 15.7], [27.3, 29, 7.3], 0.5], [[27.3, 29, 7.3], [36.7, 29, 7.3], 0.6], [[36.7, 29, 7.3], [36.7, 29, 15.7], 0.5]]) lit.push(...dress.bulbs(gloss, a, b, sag));
   // Antenner, piper og tøy på snor.
-  for (const [x, z, h] of [[39, 40, 14], [56.6, 54.6, 17], [26.4, 30.6, 19], [28, 8.2, 26], [16.6, 52.6, 12.6]]) { iron.rod([x, h, z], [x, h + 2.6, z], 0.035, dark, 5); for (let k = 0; k < 4; k++) iron.rod([x - 0.6 + k * 0.1, h + 1.6 + k * 0.28, z], [x + 0.6 - k * 0.1, h + 1.6 + k * 0.28, z], 0.02, dark, 4); }
-  for (const [x, z, h] of CHIMNEYS) { walls.box([x, h + 0.9, z], [0.9, 1.8, 0.9], { tint: [0.72, 0.4, 0.3], scale: 0.2 }); gloss.add(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 14), at(x, h + 2, z), [0.7, 0.36, 0.24]); }
-  iron.rod([25, 16.4, 66], [25, 16.4, 73.4], 0.015, white, 4);
-  for (const z of [66, 73.4]) iron.rod([25, 14, z], [25, 16.5, z], 0.05, white, 6);
+  for (const [x, z, h] of [[39, 40, 14], [56.6, 54.6, 17], [26.4, 30.6, 19], [28, 8.2, 26], [16.6, 52.6, 12.6]]) { gloss.rod([x, h, z], [x, h + 2.6, z], 0.035, dark, 6); for (let k = 0; k < 4; k++) gloss.rod([x - 0.6 + k * 0.1, h + 1.6 + k * 0.28, z], [x + 0.6 - k * 0.1, h + 1.6 + k * 0.28, z], 0.02, dark, 6); }
+  for (const [x, z, h] of CHIMNEYS) { bricks(x, h, z); shadows.push({ at: [x, h, z], wide: [0.45, 0.45], soft: 0.3 }); gloss.add(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 14), at(x, h + 2, z), [0.7, 0.36, 0.24]); }
+  gloss.rod([25, 16.4, 66], [25, 16.4, 73.4], 0.015, white, 6);
+  for (const z of [66, 73.4]) gloss.tube([25, 14, z], [25, 16.5, z], 0.05, white, 12);
   [[1, 0.5, 0.3], [0.95, 0.9, 0.8], [0.35, 0.6, 0.75], [1, 0.78, 0.3], [0.85, 0.3, 0.35]].forEach((c, k) => { const z = 66.6 + k * 1.35; for (let j = 0; j < 4; j++) gloss.box([25 + 0.05 * Math.sin(k + j * 2), 15.75, z + j * 0.27], [0.03, 1.2 - 0.1 * (k % 2), 0.28], { tint: c.map((v) => v * (0.88 + 0.12 * (j % 2))) }); });
 
   const meshes = { walls: walls.mesh(mats.walls), roofs: roofs.mesh(mats.roofs), iron: iron.mesh(mats.iron), wood: wood.mesh(mats.wood), gloss: gloss.mesh(mats.gloss) };
-  const panes = glass.geometry();
-  panes.setAttribute('color', panes.attributes.tint);
+  const plants = green.mesh(leafy(leaves, { bright: 1.7, sway: 0.8 }));
+  dress.shine(group, lit);
   const sea = clouds();
-  group.add(...Object.values(meshes), new THREE.Mesh(panes, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })), sea, mist(7.2, [WIDE / 2, LONG / 2], 130, [0.7, 0.32, 0.3], 0.12));
+  group.add(...Object.values(meshes), glass.mesh(dress.panes(MOODS.tak.way)), plants, grounded(shadows), sea, mist(7.2, [WIDE / 2, LONG / 2], 130, [0.7, 0.32, 0.3], 0.12));
   // Heisen til vindusvaskeren: en kurv i to vaiere.
   const basket = new Pile();
   basket.box([0, -0.12, 0], [LIFT.wide, 0.2, LIFT.deep], { tint: [0.75, 0.75, 0.78] });
@@ -272,10 +314,10 @@ async function build(bane, renderer) {
   fan.position.set(FAN.x, 19.03, FAN.z);
   group.add(fan);
   const put = (lines, more, [x, y, z], turn = 0) => { const s = sign(lines, more); s.position.set(x, y, z); s.rotation.y = turn; group.add(s); };
-  put(['BANANAS', 'NOW 20% MORE', 'BANANA'], { wide: 10.4, high: 4.6, board: '#f2b51d', ink: '#6b2b12', bright: 0.95 }, [12, 20.9, 24.55]);
-  put(['HOLD ON', 'TO YOUR HAT'], { wide: 2, high: 0.9, board: '#b3261c', ink: '#fff0d8', bright: 0.9 }, [35.2, 20, 21.4], 0);
+  put(['BANANAS', 'NOW WITH', 'MORE BANANA'], { kind: 'metall', wide: 10.4, high: 4.6, board: '#f2b51d', ink: '#6b2b12', bright: 0.95 }, [12, 20.9, 24.55]);
+  put(['HOLD ON', 'TO YOUR HAT'], { kind: 'metall', wide: 2, high: 0.9, board: '#b3261c', ink: '#fff0d8', bright: 0.9 }, [35.2, 20, 21.4], 0);
   put(['PIGEONS', 'ONLY'], { wide: 1.5, high: 0.7, board: '#e9dcc0', ink: '#3c5a5a', bright: 0.9 }, [12, 13.5, 45], 0.2);
-  put(['HOTEL APE'], { wide: 7, high: 1.4, board: '#2a2340', ink: '#ff9d5c', bright: 1.1 }, [32, 24.2, 16.14]);
+  put(['HOTEL APE'], { kind: 'lys', wide: 7, high: 1.4, board: '#2a2340', ink: '#ff9d5c', bright: 1.1 }, [32, 24.2, 16.14]);
   // Sola, stor og lav over skyene.
   const [sx, sy, sz] = new THREE.Vector3(...MOODS.tak.way).setY(0.16).normalize().multiplyScalar(225).toArray();
   for (const [size, tint] of [[230, [0.55, 0.22, 0.07]], [62, [1.5, 0.75, 0.3]], [26, [3, 2.2, 1.2]]]) {

@@ -6,9 +6,10 @@ import * as THREE from 'three';
 import { chosenApe } from '../monstre/valgt.js';
 import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
-import { mangoFree, storyBegins } from './lagret.js';
+import { mangoFree, storyBegins, wasHome } from './lagret.js';
+import { folkBoxes } from './lobbyfolk.js';
 import { firstVisit } from './laaser.js';
-import { HATS, chosenHat, fitHat, fluff, hang, open } from './hatter.js';
+import { HATS, chosenHat, hatOff, open, putHat } from './hatter.js';
 import { Cuddle } from './kos.js';
 import { nameTag } from './medspillere.js';
 import { CD, CRATE, CW, FALL, HOOP } from './leker.js';
@@ -112,7 +113,7 @@ class Pal extends Mate {
         const at = pals.outside(t.at);
         if (at.distanceTo(chest) > CATCH + t.r) continue;
         this.lazy = 0.8;
-        if (!this.toy && Math.random() < HANDS) {
+        if (!this.toy && !t.giant && Math.random() < HANDS) {
           pals.toys.lend(this.who.id, t);
           this.cry('sjimp-glad', 0.7);
           this.then('show', { plan: pals.plan(this) });
@@ -389,6 +390,7 @@ export class Pals {
     const set = seats.reduce((all, b) => all.union(b), table.clone());
     this.walls = [set, ...others].filter((b) => b.min.y < 0.7 && b.max.x - b.min.x > 0.05 && b.max.z - b.min.z > 0.05).map((b) => ({ x: [b.min.x, b.max.x], z: [b.min.z, b.max.z] }));
     this.walls.push({ x: [CRATE.x - CW, CRATE.x + CW], z: [CRATE.z - CD, CRATE.z + CD] });
+    this.walls.push(...folkBoxes());
     // Hjørnene de kan gå rundt når noe står i veien.
     const out = 0.42;
     this.corners = this.walls.flatMap(({ x, z }) => [[x[0] - out, z[0] - out], [x[1] + out, z[0] - out], [x[0] - out, z[1] + out], [x[1] + out, z[1] + out]]).filter(([x, z]) => this.clear(x, z));
@@ -413,7 +415,8 @@ export class Pals {
 
   // De ser ikke ut som deg.
   async load() {
-    if (firstVisit() || !mangoFree() || storyBegins()) return; // første gang er det ingen her, se stengt.js, og ikke når historien begynner
+    // Første gang er det ingen her, se stengt.js, og ikke når historien begynner. Har du fullført den, er de her uansett (Peder 29.12.2026).
+    if (firstVisit() || !mangoFree() || (storyBegins() && !wasHome()) || this.mates.length) return;
     const looks = PALS.map((p) => Object.keys(p.looks).find((k) => k !== chosenApe()));
     const files = await Promise.all(looks.map((k) => loadApes(k)));
     if (this.gone) return;
@@ -482,7 +485,7 @@ export class Pals {
   looseToy(mate) {
     const { toys } = this;
     const taken = this.mates.map((m) => m.act?.toy);
-    const can = toys.toys.filter((t) => t.at.y < 0.42 && !toys.holder(t) && !taken.includes(t) && t.speed.length() < 1 && (toys.crated(t) || this.clear(t.at.x, t.at.z, 0.02)));
+    const can = toys.toys.filter((t) => !t.giant && t.at.y < 0.42 && !toys.holder(t) && !taken.includes(t) && t.speed.length() < 1 && (toys.crated(t) || this.clear(t.at.x, t.at.z, 0.02)));
     const near = this.inside(V(mate.x, 0, mate.z));
     const loose = can.filter((t) => !toys.crated(t)).sort((a, b) => gap(a.at, near) - gap(b.at, near));
     return loose[0] ?? pick(can.filter((t) => t.voice === 'ball')) ?? null;
@@ -518,10 +521,10 @@ export class Pals {
     if (kind === chosenHat() || hats.lent.has(kind)) return; // du var raskere
     this.undress(mate);
     const { figure } = mate.chimp;
-    const fit = fitHat(figure, mate.chimp.root, figure.meshes.filter((m) => m.isSkinnedMesh));
-    if (!fit) return;
-    mate.hat = hang(kind, figure, fit);
-    if (kind === 'propeller') mate.blades = hang('blades', figure, fit);
+    const { hats: on, blades } = putHat(figure, mate.chimp.root, kind);
+    if (!on) return;
+    [mate.hat] = on;
+    mate.blades = blades;
     mate.wears = kind;
     hats.lent.set(kind, mate);
     hats.draw();
@@ -530,9 +533,8 @@ export class Pals {
 
   undress(mate) {
     if (!mate.hat) return;
-    for (const m of [mate.hat, mate.blades]) { m?.removeFromParent(); m?.material.dispose(); }
+    hatOff({ figure: mate.chimp.figure, hats: [mate.hat, mate.blades].filter(Boolean) });
     mate.hat = mate.blades = null;
-    for (const m of mate.chimp.figure.meshes) fluff(m.geometry);
     this.lobby.hats.lent.delete(mate.wears);
   }
 
