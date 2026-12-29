@@ -1,6 +1,6 @@
 // Gjør et kart om til en verden i 3D.
 import * as THREE from 'three';
-import { inWardrobe } from './plantegning.js';
+import { deckCell, inWardrobe } from './plantegning.js';
 import { SIZE, CELL, HEIGHT, LOFT, HOLE, SEA, LID, GRASS, HOUSE, SAND, SHIP, LOBBY, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
 import { Light, lampGroup, FIRE, STEADY } from './lys.js';
 import { Motes } from './stov.js';
@@ -178,9 +178,12 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
+// Soldekket i lobbyen har glass i stedet for vegger, se soldekk.js.
+const onDeck = (bane, x, y) => bane.floorAt(x, y) === LOBBY && deckCell(x, y);
+
 function buildFloor(parts, bane, x, y) {
   const done = parts.done?.(x, y);
-  if (done && !bane.waterAt(x, y)) return;
+  if ((done && !bane.waterAt(x, y)) || onDeck(bane, x, y)) return;
   const style = bane.floorAt(x, y);
   const size = LOOKS[style].floorSize;
   const x0 = x * CELL;
@@ -278,7 +281,7 @@ const downwards = (v, rows) => (rows[0] === -SEA ? 1 : smooth(-1.7, 0.1, v));
 
 // Én side av en vegg.
 function wallFace(parts, bane, { vertical, x, y, into, style, cell, offset, rows, from = 0, to = CELL }) {
-  if (parts.done?.(...cell)) return; // de gule gangene er laget i Blender
+  if (parts.done?.(...cell) || onDeck(bane, ...cell)) return; // de gule gangene er laget i Blender
   const { wallSize } = LOOKS[style];
   const line = (vertical ? x : y) * CELL + into * offset;
   const begin = (vertical ? y : x) * CELL;
@@ -608,7 +611,7 @@ export async function buildWorld(bane, renderer, behind = false) {
     // Røyk som kryper langs gulvet. Den er tynn, og bare noen få skyer er nære nok til å bli tegnet samtidig.
     // Foran portalene i lobbyen ville den lagt seg over tavlene med rekordene, og i garderoben over speilet.
     const gates = bane.things.filter((t) => t.gate);
-    const free = (x, y) => bane.floorAt(x, y) && !bane.holeAt(x, y) && !bane.cornerAt(x, y) && !gates.some((t) => Math.abs(t.x - x) < 2 && Math.abs(t.y - y) < 2) && !(gates.length && inWardrobe(x, y));
+    const free = (x, y) => bane.floorAt(x, y) && !bane.holeAt(x, y) && !bane.cornerAt(x, y) && !gates.some((t) => Math.abs(t.x - x) < 2 && Math.abs(t.y - y) < 2) && !(gates.length && (inWardrobe(x, y) || deckCell(x, y)));
     for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
       if (!free(x, y) || (x * 7 + y * 13 + ((x * y) % 5)) % 9 || (Math.floor(x / 2) + y) % 2) continue;
       const [cx, cz] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
