@@ -7,7 +7,7 @@ import { BUILDING } from './bygging.js';
 import { note, noted, onNoted } from './funn.js';
 import { onFresh } from './friskt.js';
 import { isOpen } from './laaser.js';
-import { PLACES as NAMES } from './lagret.js';
+import { PLACES as NAMES, wasHome } from './lagret.js';
 import { ORDER } from './lett.js';
 import { isMode } from './moduser.js';
 import { LEVELS, levelOf } from './nivaaer.js';
@@ -17,7 +17,7 @@ import { earnedLevel } from './nivaa.js';
 import { EFFORT, EXTRAS, LISTS, MACHINE, dayOf, scoreOf, worth } from './satser.js';
 import { isSecret } from './skjult.js';
 import { uses } from './stil.js';
-import { GOODS, MEDALS, SLOTS, goodOf, partsIn } from './varer.js';
+import { GOODS, MEDALS, SLOTS, STORY, goodOf, partsIn } from './varer.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.poeng${TESTING ? '.test' : ''}`;
@@ -63,11 +63,23 @@ function read() {
   };
   // Medaljene for pokalene du hadde før de kunne tas på.
   for (const { id, cups } of MEDALS) if (!owned.includes(id) && cups.some((key) => noted(`pokal-${key}`))) { owned.push(id); mine.how[id] = 'pokal'; if (s?.worn?.medal === id) mine.worn.medal = id; dirty = true; }
+  // Det samme gjelder tingene fra banene i historien du har klart.
+  const old = earnedThere(wasHome());
+  if (old.length) news.push({ big: true, text: old.length > 1 ? `${old.length} story prizes\nin the shop!` : `Story prize!\n${old[0].name}` });
   const extra = foundAll() - mine.nuggets;
   if (extra > 0) { mine.points += extra * EXTRAS.nugget; mine.nuggets = foundAll(); dirty = true; }
   sums.seed(s ? mine.points + owned.reduce((n, id) => n + (goodOf(id).price ?? 0), 0) - GIFT : 0);
   for (const kind of KINDS) if (!mine.now[kind] || (!BUILDING && ['sanket', 'bygd'].includes(LISTS[kind].find((t) => t.id === mine.now[kind].id).on))) next(kind);
   return mine;
+}
+
+// Tingene fra banene du er kommet forbi, og som du ikke har. Neste bane er den første etter som er et eget sted, for stormen er andre halvdel av ruinbyen.
+function earnedThere(all) {
+  const next = (map) => ORDER.slice(ORDER.indexOf(map) + 1).find((key) => key !== 'storm');
+  const list = STORY.filter((g) => !mine.owned.includes(g.id) && (all || mine.places.includes(next(g.story))));
+  for (const g of list) got(g.id, 'historien');
+  if (list.length) dirty = true;
+  return list;
 }
 
 function save() {
@@ -335,11 +347,12 @@ export function nextGood() {
 
 // En bane i historien er ferdig. Regnskapet vises i mørket før den neste, se regnskap.js. key er dit du er kommet, eller ingenting når du er hjemme.
 let due = null;
+const won = []; // tingene du har fått siden sist du så regnskapet, se regnskap.js. Du tar dem på i butikken
 function sumUp(key = null) {
   const { map: from, points: n, nuggets, done, time } = mine.leg;
   mine.leg = legOf({ map: key });
   if (!from || (key && ORDER.indexOf(key) <= ORDER.indexOf(from))) return;
-  due = { from, key, points: n, nuggets, done, time, total: mine.points, earned: earned() };
+  due = { from, key, won: [...won], points: n, nuggets, done, time, total: mine.points, earned: earned() };
 }
 
 // Tid på banen der du styrer noe annet enn deg selv: båten i stormen og romjageren.
@@ -350,7 +363,7 @@ export function onTheWay(delta) {
 }
 
 // Regnskapet som venter, én gang.
-export function tallied() { const sum = due; due = null; return sum; }
+export function tallied() { const sum = due; due = null; if (sum) won.length = 0; return sum; }
 
 // Du er kommet til et sted i historien. Den første banen gir ingenting, for dit kommer man rett fra lobbyen.
 // Et sted gir mest første gangen, og litt igjen hver gang man spiller historien på nytt.
@@ -358,10 +371,11 @@ export function place(key, first = false) {
   read();
   if (first) { if (mine.trip.length) { mine.trip = []; changed(); } }
   else if (!mine.trip.includes(key)) { mine.trip.push(key); reached(mine.places.includes(key) ? 'igjen' : 'sted'); changed(); }
+  const fresh = !mine.places.includes(key);
+  if (fresh) { mine.places.push(key); won.push(...earnedThere(false)); }
   if (mine.leg.map !== key) { sumUp(key); changed(); }
-  if (mine.places.includes(key)) return;
+  if (!fresh) return;
   did('sted');
-  mine.places.push(key);
   changed();
 }
 
@@ -369,6 +383,7 @@ export function place(key, first = false) {
 export function home() {
   read().trip = [];
   reached('hjem');
+  won.push(...earnedThere(true));
   sumUp();
   did('hjem');
   changed();
@@ -446,6 +461,7 @@ export function update(game, delta, busy = false) {
   if (start && !quest?.started && !quest?.parked && (read().leg.map !== ORDER[0] || mine.leg.time || mine.leg.points)) mine.leg = legOf({ map: ORDER[0] });
   if (onLeg && !busy && !game.trip) read().leg.time += delta;
   due = null; // det gjelder bare på veien mellom to baner
+  if (won.length && !game.trip && !game.travelling && !quest?.finale) for (const g of won.splice(0)) tell(`Story prize!\n${g.name}`, true); // kom du hit uten at regnskapet ble vist, får du høre det slik
   if (!game.trip && !game.travelling && !quest?.finale) enters(bane?.key);
   if (game.trip || game.travelling || busy) last.fresh = false;
   else if (last.fresh && delta > 0) {

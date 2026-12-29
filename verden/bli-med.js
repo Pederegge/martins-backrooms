@@ -48,7 +48,7 @@ const SAYS = {
   hey: ['Hey! Ha ha!', 'Whoa!', 'Aaah! Hee hee!', 'Not again!'],
   revenge: ['Oh, it is ON!', 'My turn now!', "I'll get you!"],
   splash: ['SPLASH! Again!', 'The water is great!', 'Belly flop!'],
-  boop: ['Boop!', 'Got you!', 'Tag! Hee hee!', 'Behind you!'],
+  boop: ['Boop!', 'Got you!', 'Hee hee!', 'Behind you!'],
   helped: ['Thanks! Ha ha!', 'Up again!'],
   up: ['Made it!', 'Wait for us!', 'Phew! So high!'],
   won: ['You got them ALL!', 'You are a real ape!'],

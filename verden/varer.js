@@ -46,6 +46,17 @@ export const GOODS = [
   { id: 'pipehatt', slot: 'hat', name: 'Chimney hat', chest: 'takene' },
   { id: 'astronauthjelm', slot: 'hat', name: 'Astronaut helmet', chest: 'maane' },
 
+  // Tingene fra historien. story er banen de hører til: den første gangen du kommer deg videre derfra, er tingen din, se place() i oppgaver.js. Formene er i historieting.js.
+  { id: 'exithatt', slot: 'hat', name: 'Exit hat', story: 'martins-kart' },
+  { id: 'blekksprut', slot: 'buddy', name: 'Baby octopus', story: 'havet' },
+  { id: 'lappebamse', slot: 'buddy', name: 'Patched teddy', story: 'bum' },
+  { id: 'kjegle', slot: 'hat', name: 'Lost cone', story: 'ruinbyen' },
+  { id: 'tordensky', slot: 'buddy', name: 'Storm cloud', story: 'storm' },
+  { id: 'banankasse', slot: 'hat', name: 'Banana box', story: 'oya' },
+  { id: 'ekstraoyne', slot: 'face', name: 'Extra eyes', story: 'kopiene' },
+  { id: 'gladiatorhjelm', slot: 'hat', name: 'Champion helmet', story: 'arena' },
+  { id: 'pels-alien', slot: 'mark', mark: 'alien', name: 'Alien fur', story: 'romskip' },
+
   // Medaljene. Du får den når du tar en av pokalene i cups, se pokalene i samlebok-liste.js. win er stedet du vinner den, og tint er båndet.
   { id: 'medalje-gladiator', slot: 'medal', name: 'Gladiator medal', cups: ['gladiator'], win: 'Gladiator', tint: '#d3202c' },
   { id: 'medalje-duell', slot: 'medal', name: 'PvP medal', cups: ['duell'], win: 'Gun Ape PvP', tint: '#f2701c' },
@@ -103,6 +114,7 @@ export const GOODS = [
 ];
 export const SHELF = GOODS.filter((g) => g.price && !g.pack && !['dog', 'pack', 'mark'].includes(g.slot)); // det som ikke hører til en pakke
 export const TROPHIES = GOODS.filter((g) => g.book || g.level); // bildene deres ligger i bilder/trofeer-1.webp i samme rekkefølge. Kister og medaljer tegnes i butikk.js
+export const STORY = GOODS.filter((g) => g.story);
 export const PACKS = GOODS.filter((g) => g.slot === 'pack');
 export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'medal', 'dog'];
 export const MEDALS = GOODS.filter((g) => g.slot === 'medal');

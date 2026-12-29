@@ -1,4 +1,4 @@
-// Borgen i Build to survive: fire dekk i trærne rundt gullkokosnøtten, broene og lianene mellom dem, og de tre stiene monstrene kommer på.
+// Borgen i Build to survive: tårnet bak reiret med gullkokosnøttene, dekkene og taubanene ute på sletta, og de tre lange stiene monstrene kommer på.
 // Her er bare steder og utseende. Det man setter på plassene er i forsvar.js, og runden er i overlev.js.
 import * as THREE from 'three';
 import { rich } from './dagslys.js';
@@ -6,14 +6,14 @@ import { Pile, grit } from './ruinlys.js';
 import { roll } from './smaatt.js';
 import { ROPES, ground } from './villmark.js';
 
-export const CORE = { x: 29, z: 75 };
+export const CORE = { x: 60, z: 114 };
 
-// Hver sti går fra kokosnøtten og ut i skogen. gate er meter ut til porten med stokken, og pull er tauet som slipper den.
-// towers er plassene ved siden av stien.
+// Hver sti går fra reiret og ut til skogkanten, godt over førti meter, så du ser dem komme lenge før de er framme.
+// gate er meter ut til porten med stokken, og pull er tauet som slipper den. towers er plassene ved siden av stien. Kjempen kommer på den første.
 export const LANES = [
-  { name: 'south', points: [[28.6, 77], [27, 82], [28.3, 89], [27, 98]], gate: 5, pull: [26.3, 79.4], towers: [[23.8, 84.4], [31.9, 87.4]] },
-  { name: 'north', points: [[29, 73.2], [29, 64], [30, 57], [30.5, 50]], gate: 8.2, pull: [28.3, 65], towers: [[32.4, 65.6], [26, 59.5]] },
-  { name: 'east', points: [[31, 75], [36, 73.4], [44, 73], [50, 76], [54, 78.4]], gate: 8, pull: [38.3, 73], towers: [[41, 69.8], [44.4, 76.9]] },
+  { name: 'east', points: [[62, 114], [69, 110.5], [79, 114.5], [88, 109.5], [101, 112]], gate: 7, pull: [67.2, 113.9], towers: [[72.6, 115.4], [83.4, 107.4]] },
+  { name: 'north', points: [[61.2, 112.2], [65.5, 103], [71, 94], [79.5, 90.6], [87, 86.8], [95.4, 84]], gate: 8, pull: [66.6, 105.6], towers: [[62, 102.4], [76.6, 95.4]] },
+  { name: 'south', points: [[61.2, 115.8], [64, 124], [72, 128.5], [82, 126], [90, 131], [100, 129.5]], gate: 7.4, pull: [65.6, 121.6], towers: [[66.4, 131], [80.6, 122.6]] },
 ].map((lane) => {
   const { points } = lane;
   const legs = points.slice(1).map((b, i) => ({ a: points[i], b, long: Math.hypot(b[0] - points[i][0], b[1] - points[i][1]) }));
@@ -21,7 +21,7 @@ export const LANES = [
   // Stedet s meter fra kokosnøtten, og veien utover der.
   const at = (s) => {
     let left = Math.min(long, Math.max(0, s));
-    const leg = legs.find((l) => { if (left <= l.long) return true; left -= l.long; return false; }) ?? legs.at(-1);
+    const leg = legs.find((l) => { if (left <= l.long || l === legs.at(-1)) return true; left -= l.long; return false; });
     const [dx, dz] = [(leg.b[0] - leg.a[0]) / leg.long, (leg.b[1] - leg.a[1]) / leg.long];
     const t = Math.min(left, leg.long);
     return { x: leg.a[0] + dx * t, z: leg.a[1] + dz * t, dx, dz };
@@ -43,31 +43,37 @@ export const LANES = [
 
 // Plassene man kan sette noe på. De på stien er til feller og murer, og de ved siden av er til tårn.
 export const SLOTS = LANES.flatMap((lane, n) => [
-  ...[3.4, 7.8, 12.2].map((far) => { const s = lane.gate + far; const { x, z, dx, dz } = lane.at(s); return { lane: n, s, x, z, turn: Math.atan2(dx, dz), path: true }; }),
+  ...[4, 11, 18].map((far) => { const s = lane.gate + far; const { x, z, dx, dz } = lane.at(s); return { lane: n, s, x, z, turn: Math.atan2(dx, dz), path: true }; }),
   ...lane.towers.map(([x, z]) => ({ lane: n, x, z, turn: 0, path: false })),
 ]);
 export const FIRST_SLOT = 0;         // plassen Mango viser deg først, midt i porten på den første stien
 // Arbeidsbenken ved reiret, der du gjør våpnene dine bedre. Den er en plass som de andre.
-export const BENCH = { x: 24.4, z: 75.4, turn: 2.2, bench: true };
+export const BENCH = { x: 58.6, z: 118.4, turn: 2.6, bench: true };
 
-// Delene er de samme som i den frie byggingen, men her står de fast. Gulvene er tre meter over bakken.
-const HIGH = 3;
-const floor = (list, kind = 'gulv') => list.map(([i, j]) => [kind, i, j, HIGH, 0]);
+// Delene er de samme som i den frie byggingen, men her står de fast. Høydene er en meter hver, og den nederste er i en meters høyde.
+// Tårnet ligger bak reiret, med alle stiene foran seg. To dekk står lenger ute, og taubanene går dit fra toppen.
+const [HIGH, TOP] = [3, 7];
+const floor = (list, k = HIGH, kind = 'gulv') => list.map(([i, j]) => [kind, i, j, k, 0]);
+const square = (i, j, wide = 2) => Array.from({ length: wide * 2 }, (_, n) => [i + (n % wide), j + Math.floor(n / wide)]);
 // Dekkene har ikke rekkverk, så du ser og skyter fritt derfra.
-const ladder = (i, j, d) => [0, 1].map((k) => ['stige', i, j, k, d]);
+const ladder = (i, j, d, from = 0) => [0, 1].map((n) => ['stige', i, j, from + n * (from ? 2 : 1), d]);
+const FRONT = [[36, 51], [35, 59]]; // dekkene ute på sletta, i ruter på to meter. Det andre er rundt et tre
 export const BASE = [
-  ...floor([[15, 35], [16, 35], [15, 36], [16, 36], [12, 32], [13, 32], [12, 33], [13, 33], [11, 38], [12, 38], [11, 39], [12, 39], [18, 36], [18, 37], [19, 37], [18, 38], [19, 38]]),
-  ...floor([[17, 36], [14, 35], [14, 34], [14, 33]], 'bro'),
-  ...ladder(15, 36, 1), ...ladder(12, 34, 0), ...ladder(13, 39, 1), ...ladder(18, 39, 0),
-  ...[[16, 35], [12, 32], [11, 39], [19, 38]].map(([i, j]) => ['lykt', i, j, HIGH, 0]),
-  ['sprett', 12, 36, 0, 0], ['sprett', 17, 39, 0, 0],
+  ...floor(square(25, 56, 3)), ...floor(square(26, 56), TOP), ...FRONT.flatMap(([i, j]) => floor(square(i, j))),
+  ...ladder(28, 57, 1), ...ladder(26, 56, 1, HIGH), ...ladder(36, 51, 1), ...ladder(35, 60, 1),
+  ['lykt', 25, 57, HIGH, 0], ...FRONT.map(([i, j]) => ['lykt', i + 1, j, HIGH, 0]),
+  ['sprett', 28, 55, 0, 0], ['sprett', 35, 53, 0, 0], ['sprett', 34, 58, 0, 0],
 ];
+const up = (k) => 1 + k;
+const NEST = [60, 12.4, 110.6];                   // der lianen er festet, ved siden av reiret så den ikke henger midt i utsikten
+const [MAST, ROOF] = [[53.9, 114], 11.6];         // masta gjennom tårnet, og høyden på taket
+const ZIPS = FRONT.map(([i, j], n) => ({ from: [56.3, 12.1, 112.9 + 2.2 * n], to: [i * 2 + 0.2, up(HIGH) + 4.1, j * 2 + 2] }));
 
-// Lianene mellom dekkene. Den første svinger rett over kokosnøtten.
+// Lianen over reiret, og taubanene fra toppen av tårnet.
 export const VINES = [
   ...ROPES,
-  { x: 28, y: 12.2, z: 75, long: 7.1, wide: 2.5, way: [-0.71, 0.71] },
-  { x: 25, y: 13, z: 72, long: 7.9, wide: 3.1, way: [0, 1], phase: 1.6 },
+  { x: NEST[0], y: NEST[1], z: NEST[2], long: 7.4, wide: 3.2, way: [1, 0] },
+  ...ZIPS.map(({ from: [x, y, z], to }) => ({ x, y, z, long: 2.5, rail: to })),
 ];
 
 export const KNOBS = [5.35, 2.35];   // høyden på kulene i tauet, en for deg oppe og en for deg nede
@@ -78,6 +84,7 @@ const DARK = [0.95, 0.58, 0.3];
 const WOOD = [1.5, 0.95, 0.48];
 const CORD = [2.1, 1.65, 1.0];
 const RED = [2.6, 0.45, 0.25];
+const STRAW = [2.0, 1.55, 0.72];
 
 // Hula ytterst på stien, der monstrene kommer fra: en haug av stein og svarte røtter rundt et mørkt hull, med røde øyne inni.
 function den(p, lane, n) {
@@ -104,9 +111,88 @@ function den(p, lane, n) {
   for (const [u, up] of [[-0.55, 0.85], [0.5, 1.15], [0.05, 0.5]]) for (const s of [-1, 1]) p.add(new THREE.SphereGeometry(0.065, 7, 5), new THREE.Matrix4().makeTranslation(...at(u + s * 0.12, up, 0.66)), GLOW, 0.05);
 }
 
+// Åpner sletta: jordsti der monstrene går, ingen planter på den, og bare lave bregner ved siden av, så du ser dem hele veien.
+export function mow({ below, meadow, thicket }) {
+  const off = (x, z) => Math.min(...LANES.map((l) => l.along(x, z).off));
+  const bare = (x, z) => Math.min(off(x, z), Math.hypot(x - CORE.x, z - CORE.z) - 3.4);
+  const kept = [...SLOTS.filter((s) => !s.path), BENCH, ...FRONT.map(([i, j]) => ({ x: i * 2 + 2, z: j * 2 + 2, wide: 3 })), { x: MAST[0], z: MAST[1], wide: 5 }];
+  for (const [key, list] of meadow.cells) meadow.cells.set(key, list.filter(({ kind, x, z }) => {
+    const far = bare(x, z);
+    return far > 1.7 && (kind === 0 || far > 7) && !kept.some((s) => Math.hypot(s.x - x, s.z - z) < (s.wide ?? 1.5));
+  }).map((q) => (q.kind === 0 && bare(q.x, q.z) < 9 ? { ...q, size: q.size * 0.6 } : q)));
+  thicket.plants = thicket.plants.filter(({ x, z }) => bare(x, z) > 7 && !kept.some((s) => Math.hypot(s.x - x, s.z - z) < (s.wide ?? 1.5) + 1.5));
+  const ground = below.children.find((o) => o.geometry?.attributes.mixed);
+  const { position, mixed } = ground.geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const [x, z] = [position.getX(i), position.getZ(i)];
+    if (x < 45 || z < 65) continue;
+    mixed.setY(i, Math.max(mixed.getY(i), Math.min(1, Math.max(0, (2.3 - bare(x, z)) / 1.5))));
+  }
+  mixed.needsUpdate = true;
+}
+
+// Tårnet: fire tømmerstokker med kryss imellom, et stråtak over toppen, bommen lianen henger i, og kablene til taubanene.
+function tower(p) {
+  const [x0, x1, z0, z1] = [52, 56, 112, 116];
+  const foot = (x, z) => ground.at(x, z) - 0.3;
+  const leg = (x, z, top, r = 0.15) => {
+    p.tube([x, foot(x, z), z], [x, top, z], r, WOOD, 9, r * 0.85);
+    for (const y of [up(HIGH) - 0.25, top - 0.35]) p.tube([x, y, z], [x, y + 0.16, z], r + 0.03, CORD, 9);
+  };
+  for (const x of [x0, x1]) for (const z of [z0, z1]) leg(x, z, ROOF);
+  for (const z of [z0, z1]) leg(50.05, z, up(HIGH) - 0.05, 0.12);
+  // Kryssene er bare under og bak, så ingen av dem står i veien for sikten.
+  for (const [a, b] of [[[x0, z0], [x1, z0]], [[x0, z1], [x1, z1]], [[x0, z0], [x0, z1]]]) for (const [s, t] of [[a, b], [b, a]]) p.tube([s[0], up(HIGH) + (a[0] === b[0] ? 2.3 : 0.1), s[1]], [t[0], up(TOP) - 0.2, t[1]], 0.06, DARK, 7);
+  // Taket er stråbunter i to lag ned fra mønet.
+  const peak = [MAST[0] + 0.1, ROOF + 1.7, MAST[1]];
+  p.tube([MAST[0], ROOF - 0.2, MAST[1]], [MAST[0], ROOF + 2.6, MAST[1]], 0.09, WOOD, 8, 0.05);
+  for (const [a, b] of [[[x0, z0], [x1, z0]], [[x1, z0], [x1, z1]], [[x1, z1], [x0, z1]], [[x0, z1], [x0, z0]]]) p.tube([a[0], ROOF - 0.05, a[1]], [b[0], ROOF - 0.05, b[1]], 0.08, DARK, 8);
+  for (let i = 0; i < 88; i++) {
+    const a = (i / 88) * Math.PI * 2;
+    const far = 3.05 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) + 0.35 * roll(i * 3);
+    const pale = 0.75 + 0.5 * roll(i * 7);
+    p.tube([peak[0] + 0.1 * Math.cos(a), peak[1] - 0.05 * roll(i), peak[2] + 0.1 * Math.sin(a)], [peak[0] + far * Math.cos(a), ROOF - 0.25 - 0.25 * roll(i * 5), peak[2] + far * Math.sin(a)], 0.05, STRAW.map((c) => c * pale), 5, 0.17);
+  }
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    p.tube([peak[0], peak[1] + 0.12, peak[2]], [peak[0] + 1.6 * Math.cos(a), peak[1] - 0.72 - 0.15 * roll(i), peak[2] + 1.6 * Math.sin(a)], 0.05, STRAW.map((c) => c * (0.95 + 0.4 * roll(i * 9))), 5, 0.14);
+  }
+  // Vimpelen på toppen, så du finner hjem.
+  const flag = new THREE.BufferGeometry();
+  const at = (u, s) => [MAST[0] + 0.05 + 1.5 * u, ROOF + 2.5 - 0.32 * (1 - s) * (1 - u) - 0.3 * u * 0.5 + 0.05 * Math.sin(u * 6), MAST[1] + 0.12 * Math.sin(u * 5)];
+  const place = [];
+  for (let i = 0; i < 8; i++) { const [u, w] = [i / 8, (i + 1) / 8]; for (const [m, n, o] of [[at(u, 0), at(w, 0), at(u, 1)], [at(w, 0), at(w, 1), at(u, 1)]]) place.push(...m, ...n, ...o, ...m, ...o, ...n); }
+  flag.setAttribute('position', new THREE.Float32BufferAttribute(place, 3));
+  flag.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((place.length / 3) * 2), 2));
+  flag.setIndex(Array.from({ length: place.length / 3 }, (_, i) => i));
+  flag.computeVertexNormals();
+  p.add(flag, new THREE.Matrix4(), RED, 0.3);
+  // Bommen over reiret, med støtte.
+  p.tube([MAST[0], ROOF + 0.6, MAST[1]], [NEST[0] + 0.5, NEST[1] + 0.08, NEST[2]], 0.13, WOOD, 9, 0.09);
+  p.tube([x1, ROOF - 0.6, z0], [NEST[0] - 1.4, NEST[1] + 0.02, NEST[2]], 0.07, DARK, 7);
+  p.tube([x1, ROOF - 0.6, z0], [x1, ROOF - 0.6, z1], 0.08, DARK, 8);
+  for (const { from: a, to: b } of ZIPS) {
+    p.tube([x1 - 0.1, a[1] + 0.02, a[2]], [a[0] + 0.25, a[1] + 0.02, a[2]], 0.06, DARK, 7);
+    p.tube([x1, ROOF - 0.2, a[2]], [x1, a[1] + 0.3, a[2]], 0.07, WOOD, 7);
+    // Kabelen henger litt.
+    const sag = (t) => [a[0] + (b[0] + 0.8 - a[0]) * t, a[1] + (b[1] - a[1]) * t - 0.9 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
+    for (let i = 0; i < 6; i++) p.tube(sag(i / 6), sag((i + 1) / 6), 0.02, CORD, 5);
+    const end = sag(1);
+    p.tube([end[0] + 0.1, up(HIGH), end[2]], [end[0] + 0.1, end[1] + 0.35, end[2]], 0.1, WOOD, 8, 0.08);
+    p.tube([end[0] + 0.1, end[1] + 0.05, end[2]], [end[0] + 0.1, end[1] + 0.2, end[2]], 0.13, CORD, 8);
+  }
+  // Beina under dekkene ute på sletta.
+  for (const [i, j] of FRONT) for (const a of [0, 4]) for (const b of [0, 4]) {
+    const [x, z] = [i * 2 + a, j * 2 + b];
+    p.tube([x, foot(x, z), z], [x, up(HIGH) - 0.05, z], 0.13, WOOD, 9, 0.11);
+    p.tube([x, up(HIGH) - 1.1, z], [x + (a ? -0.9 : 0.9), up(HIGH) - 0.12, z], 0.06, DARK, 7);
+  }
+}
+
 // Stiene, portene og tauene som slipper stokkene. Alt tegnes i én omgang.
 export function castle(scenery) {
   const p = new Pile();
+  tower(p);
   for (const [n, lane] of LANES.entries()) {
     for (let s = 2.4, i = n * 90; s < lane.long; s += 0.82, i += 2) for (const side of [-1, 1]) {
       const { x, z, dx, dz } = lane.at(s + 0.3 * side + 0.25 * roll(i + side));

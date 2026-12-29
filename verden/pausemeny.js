@@ -9,7 +9,7 @@ import { isMode } from './moduser.js';
 import { PeoplePages } from './folkmeny.js';
 import { nextGood, points } from './oppgaver.js';
 import { update } from './utgave.js';
-import { reasonRows, reportingOpen } from './varsel.js';
+import { opinionRows, reasonRows, reportingOpen, wishRows } from './varsel.js';
 
 const AWAY = 1.35;                  // så langt foran deg, i meter
 const [SHEET, BESIDE] = [1.3, 0.06]; // på skjerm: hvor bredt arket med tastene er, og lufta mellom det og menyen
@@ -37,7 +37,7 @@ export class PauseMenu extends MenuBoard {
     return Boolean(game.trip || game.scare || game.stuck || game.travelling || game.quest?.finale || game.quest?.dead);
   }
 
-  titles() { return { root: 'PAUSE', galt: this.answer || 'WHAT HAPPENED?', ...this.people.titles(), ...super.titles() }; }
+  titles() { return { root: 'PAUSE', galt: this.answer || 'WHAT HAPPENED?', mening: 'IS THIS PLACE FUN?', endre: this.answer || 'WHAT SHOULD WE CHANGE?', ...this.people.titles(), ...super.titles() }; }
 
   // Poengene dine, og det neste du kan spare til i butikken, står under overskriften.
   get high() { return this.page === 'root' ? 58 : super.high; }
@@ -70,14 +70,34 @@ export class PauseMenu extends MenuBoard {
     return this.rest(list);
   }
 
-  // Knappen for å si fra om feil er med når det er på, og det er plass til den.
+  // Knappen for å si hva du synes, eller at noe er feil, er med når det er på, og det er plass til den.
   rest(list) {
     let all = [...list, ...this.extras()];
     if (all.length > MOST) all = all.filter((b) => b.name !== 'RESTART'); // midt i en øvelse, med venner og en ny utgave
-    if (reportingOpen() && all.length < MOST) { this.answer = ''; all.push({ name: 'SOMETHING WENT WRONG', about: 'Tell us. No name is sent', page: 'galt' }); }
+    if (reportingOpen() && all.length < MOST) { this.answer = ''; all.push({ name: 'TELL US', about: 'Is it fun? Is something wrong?', page: 'mening' }); }
     return all;
   }
-  galt() { return [...reasonRows((answer) => { this.answer = answer; if (this.open && this.page === 'galt') this.draw(); }), { name: 'BACK', about: '', stay: true, run: () => { this.answer = ''; this.turn('root', 'galt'); } }]; }
+  // Ingen svar lyser fra start, så to raske trykk ikke sier noe du ikke mente.
+  turn(page, from = null) {
+    super.turn(page, from);
+    if (['mening', 'endre'].includes(page) && !from && (this.held.pointing || this.seen < 0)) this.look(this.list.length - 1);
+  }
+
+  mening() {
+    return [
+      ...opinionRows((going) => { this.answer = ''; this.turn('endre'); this.tells(going, 'endre', ''); }),
+      { name: 'SOMETHING WENT WRONG', about: 'Tell us. No name is sent', page: 'galt' },
+      { name: 'BACK', about: '', stay: true, run: () => this.turn('root', 'mening') },
+    ];
+  }
+  endre() { return [...wishRows((going) => { this.answer = 'Sending …'; this.tells(going, 'endre', 'Sent. Thank you!'); }), { name: 'DONE', about: '', stay: true, run: () => { this.answer = ''; this.turn('root', 'mening'); } }]; }
+
+  // Viser i overskriften om meldingen kom fram. going er sendingen, og words er det som står når den gjorde det.
+  tells(going, page, words) {
+    going.then((ok) => { this.answer = ok ? words : 'That did not send'; if (this.open && this.page === page) this.draw(); });
+  }
+
+  galt() { return [...reasonRows((answer) => { this.answer = answer; if (this.open && this.page === 'galt') this.draw(); }), { name: 'BACK', about: '', stay: true, run: () => { this.answer = ''; this.turn('mening', 'galt'); } }]; }
 
   // Kalles når lyset skrus på og av.
   show(on) {

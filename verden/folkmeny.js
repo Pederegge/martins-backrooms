@@ -1,7 +1,7 @@
 // Sidene i pausemenyen om dem du er sammen med: demp, blokker eller meld fra der du står, uten å gå til tavla i lobbyen.
 // Den nærmeste står øverst. Rommet står i rom.js, og grunnene er de samme som på tavla.
 import { MOST } from './menytavle.js';
-import { strangersTalk } from './rom.js';
+import { meets, strangersTalk } from './rom.js';
 import { WHY } from './romtavle.js';
 import { VoicePage, voiceRow } from './talevalg.js';
 
@@ -46,7 +46,7 @@ export class PeoplePages {
     if (this.page >= pages) this.page = 0;
     const more = pages > 1 ? [{ name: 'MORE APES', about: `Page ${this.page + 1} of ${pages}`, stay: true, run: () => { this.page = (this.page + 1) % pages; menu.turn('folk'); } }] : [];
     return [...top, ...seats.slice(this.page * each, (this.page + 1) * each).map((seat) => ({
-      name: room.nameOf(seat).toUpperCase(), about: voice.muted.has(seat) ? 'Muted' : voice.isLoud(seat) ? 'Talking' : voice.able && !room.people.get(seat).talk && (!room.open || strangersTalk()) ? 'Has not turned on voice chat' : room.people.get(seat).lag ? 'On your team' : '', stay: true,
+      name: room.nameOf(seat).toUpperCase(), about: voice.muted.has(seat) ? 'Muted' : voice.isLoud(seat) ? 'Talking' : voice.able && !room.people.get(seat).talk && (!room.open || meets()) ? 'Has not turned on voice chat' : room.people.get(seat).lag ? 'On your team' : '', stay: true,
       run: () => { Object.assign(this, { about: seat, told: '', moves: '', sure: false }); menu.turn('person'); },
     })), ...more, this.back('root', 'folk')];
   }

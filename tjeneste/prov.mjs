@@ -2,7 +2,7 @@
 // MODULER=<mappen> node tjeneste/prov.mjs        kjører alle prøvene
 // MODULER=<mappen> node tjeneste/prov.mjs 8899   lar den stå på http://localhost:8899, så spillet kan prøves mot den
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ const port = Number(process.argv[2]) || 0;
 // En liksom-Meta som går god for engangstallet «ekte»
 const fake = createServer((q, r) => { let t = ''; q.on('data', (d) => { t += d; }).on('end', () => r.end(JSON.stringify({ is_valid: new URLSearchParams(t).get('nonce') === 'ekte' }))); });
 await new Promise((go) => { fake.listen(0, '127.0.0.1', go); });
-const mf = new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, d1Databases: ['DB'], bindings: { HEMMELIG: 'bare til prøver', BEVIS: 'også bare til prøver', PROVE: '1', META: 'OC|1|prøve', META_URL: `http://127.0.0.1:${fake.address().port}` }, ratelimits: { FEIL: { namespace_id: '4774', simple: { limit: 20, period: 60 } }, FORSOK: { namespace_id: '4772', simple: { limit: 4000, period: 60 } } } });
+const mf = new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, d1Databases: ['DB'], bindings: { HEMMELIG: 'bare til prøver', BEVIS: 'også bare til prøver', PROVE: '1', TALL: 'lese', META: 'OC|1|prøve', META_URL: `http://127.0.0.1:${fake.address().port}` }, ratelimits: { FEIL: { namespace_id: '4774', simple: { limit: 20, period: 60 } }, FORSOK: { namespace_id: '4772', simple: { limit: 4000, period: 60 } } } });
 const db = await mf.getD1Database('DB');
 for (const q of readFileSync(here('skjema.sql'), 'utf8').replace(/--.*$/gm, '').split(';').map((s) => s.trim()).filter(Boolean)) await db.prepare(q).run();
 const url = String(await mf.ready).replace(/\/$/, '');
@@ -47,6 +47,19 @@ else try {
   assert.equal(faults.length, 1); assert.equal(faults[0].antall, 2);
   assert.match(faults[0].tekst, /'x'.*spill\.js:1234/); assert.doesNotMatch(faults[0].tekst, /Ola|ola|47123456|apeduction|a=b/);
   for (const bad of [{ place: 'Ola N' }, { machine: 'min' }, { what: 'fri tekst' }, { version: 'x' }, { vr: 1 }]) assert.equal((await post('/feil', { ...wrong, ...bad })).status, 400);
+  // Hva spilleren syntes: bare valget lagres, aldri en feil sammen med det. Siden er bak et passord, og det som er sendt inn, kan ikke bli til kode der
+  const { text: _, ...plain } = wrong;
+  for (const what of ['elsker', 'elsker', 'rotete']) assert.equal((await post('/feil', { ...plain, what, text: 'Ola' })).status, 200);
+  await post('/feil', { ...wrong, what: 'rart', text: '<script>alert(1)</script>' });
+  const { results: thoughts } = await db.prepare("SELECT hva, tekst, antall FROM feil WHERE hva IN ('elsker', 'rotete') ORDER BY hva").all();
+  assert.deepEqual(thoughts, [{ hva: 'elsker', tekst: '', antall: 2 }, { hva: 'rotete', tekst: '', antall: 1 }]);
+  await db.prepare('INSERT INTO melding (tid, rom, fra, mot, a, b, n, grunn) VALUES (?, ?, ?, ?, 1, 1, 1, 1)').bind(Date.now(), 'hemmeligrom', 'x', 'hemmeligspiller').run();
+  const see = (word) => fetch(`${url}/svar?dager=7`, { headers: word ? { Authorization: `Basic ${btoa(`x:${word}`)}` } : {} });
+  assert.equal((await see()).status, 401); assert.equal((await see('feil')).status, 401);
+  const board = await (await see('lese')).text();
+  assert.match(board, /Elsker det: 2/); assert.match(board, /For mye på en gang: 1/); assert.match(board, /spill\.js:1234/); assert.match(board, /Mobbing, 1 gang/); assert.doesNotMatch(board, /<script>|hemmelig(rom|spiller)/);
+  await db.prepare('DELETE FROM melding').run();
+  if (process.env.SIDE) writeFileSync(process.env.SIDE, board);
   let full = 0; for (let i = 0; i < 25; i++) full = (await post('/feil', { ...wrong, text: `nr ${String.fromCharCode(97 + i)}` })).status;
   assert.equal(full, 429);
   // Rare tall kan ikke gi rare poeng
