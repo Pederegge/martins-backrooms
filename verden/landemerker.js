@@ -52,7 +52,7 @@ export function volcano() {
           float a = texture2D(uNoise, vec2(s * 0.3 + 0.1, t * 0.75 - uTime * 0.012)).r, b = texture2D(uNoise, vec2(s * 0.8 + 0.5 - uTime * 0.004, t * 1.9 - uTime * 0.021)).g;
           float body = smoothstep(1.0, 0.25, abs(s) + 0.9 * (0.5 - a)) * smoothstep(0.16, 0.5, a * 0.6 + b * 0.4 + 0.25 * (1.0 - t));
           vec3 smoke = mix(sky_ * 0.55 + vec3(0.03, 0.026, 0.03), sky_ * 1.5 + vec3(0.05, 0.045, 0.045), b);
-          smoke += vec3(1.25, 0.27, 0.04) * exp(-t * 6.0) * (0.35 + 0.9 * b) * beat; // lyset nede fra krateret
+          smoke += vec3(0.42, 0.075, 0.015) * exp(-t * 7.0) * (0.35 + 0.9 * b) * beat; // lyset nede fra krateret
           gl_FragColor = vec4(tone(smoke), body * smoothstep(1.0, 0.55, t) * 0.92);
         } else {
           float t = vKind.z, turn = vKind.y;
@@ -61,7 +61,7 @@ export function volcano() {
           vec3 c = vec3(0.3, 0.27, 0.29) * (0.35 + 1.1 * grain) * (uSoft * 0.8 + uSunny * max(dot(n, uWay), 0.0));
           // Lavaen renner i bekker fra kanten. De deler seg, og er lysest øverst.
           float heat = 0.0;
-          for (int i = 0; i < 6; i++) {
+          for (int i = 0; i < 4; i++) {
             float k = float(i), a_ = -1.28 + k * 0.47 + 0.09 * sin(t * 13.0 + k * 2.4) + 0.05 * sin(t * 29.0 + k) ;
             float to_ = abs(mod(turn - a_ + 3.14159, 6.28318) - 3.14159) * (0.25 + 2.4 * (1.0 - t)), end_ = 0.18 + 0.42 * fract(k * 0.618 + 0.2);
             heat += (smoothstep(0.05, 0.012, to_) + 0.3 * exp(-to_ * 13.0)) * smoothstep(end_, end_ + 0.3, t);
@@ -69,7 +69,7 @@ export function volcano() {
           float run = texture2D(uNoise, vec2(turn * 4.0, t * 3.0 + uTime * 0.012)).r;
           heat = min(heat, 1.4) * (0.55 + 0.9 * run) + smoothstep(0.94, 1.0, t) * 1.2;
           c = mix(c, sky_, 0.34 + 0.3 * smoothstep(0.35, 0.0, t)); // det er langt dit, og nederst ligger disen
-          c += (vec3(1.2, 0.17, 0.015) * heat + vec3(0.9, 0.6, 0.12) * heat * heat * 0.6) * beat;
+          c += (vec3(0.5, 0.06, 0.008) * heat + vec3(0.3, 0.12, 0.02) * heat * heat * 0.5) * beat;
           gl_FragColor = vec4(tone(c), 1.0);
         }
         #include <colorspace_fragment>
@@ -104,7 +104,7 @@ export function lavafalls(list) {
         float edge = smoothstep(0.0, 0.2, vFlow.z) * smoothstep(1.0, 0.8, vFlow.z);
         if (edge < 0.85 * b - 0.12) discard;
         float heat = smoothstep(0.2, 0.78, a * 0.5 + b * 0.5 + 0.1 * exp(-vP.y * 0.5)) * (0.55 + 0.45 * edge);
-        vec3 c = mix(vec3(0.16, 0.018, 0.006), vec3(1.0, 0.17, 0.015), smoothstep(0.0, 0.42, heat)); c = mix(c, vec3(1.9, 0.62, 0.08), smoothstep(0.38, 0.75, heat)); c = mix(c, vec3(2.5, 1.35, 0.35), smoothstep(0.78, 1.0, heat));
+        vec3 c = mix(vec3(0.16, 0.018, 0.006), vec3(1.0, 0.17, 0.015), smoothstep(0.0, 0.42, heat)); c = mix(c, vec3(1.35, 0.36, 0.04), smoothstep(0.42, 0.82, heat)); c = mix(c, vec3(2.0, 0.95, 0.2), smoothstep(0.84, 1.0, heat));
         gl_FragColor = vec4(tone(mix(airAt(normalize(vP - cameraPosition)), c, exp(-distance(vP, cameraPosition) * uThick * 0.5))), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -143,13 +143,13 @@ export function saucer({ hull, glow, rocks, ground }, [x, y, z], r, { turn = 0, 
   }
   hull.add(new THREE.TorusGeometry(r * 0.985, r * 0.03, 8, 72).rotateX(Math.PI / 2), lean, [1.0, 0.82, 0.45]);
   // Kuppelen, med ribber, og lyset inni som fortsatt er på.
-  glow.add(new THREE.SphereGeometry(r * 0.3, 28, 12, 0, FULL, 0, Math.PI / 2).translate(0, r * 0.2, 0), lean, [0.1, 0.95, 0.42]);
+  glow.add(new THREE.SphereGeometry(r * 0.3, 28, 12, 0, FULL, 0, Math.PI / 2).translate(0, r * 0.2, 0), lean, [0.03, 0.17, 0.1]);
   for (let i = 0; i < 8; i++) hull.add(new THREE.TorusGeometry(r * 0.305, r * 0.014, 5, 14, Math.PI / 2).rotateY((i / 8) * FULL).translate(0, r * 0.2, 0), lean, [0.7, 0.72, 0.8]);
   hull.add(new THREE.TorusGeometry(r * 0.32, r * 0.03, 6, 36).rotateX(Math.PI / 2).translate(0, r * 0.205, 0), lean, [0.7, 0.72, 0.8]);
-  for (let i = 0; i < 24; i++) { // lysene rundt kanten. Noen er knust
-    if (roll(i * 1.9) > 0.8) continue;
+  for (let i = 0; i < 24; i++) { // lysene rundt kanten. De fleste er knust
+    if (roll(i * 1.9) > 0.3) continue;
     const a = (i / 24) * FULL;
-    glow.add(new THREE.SphereGeometry(r * 0.034, 10, 8), new THREE.Matrix4().multiplyMatrices(lean, new THREE.Matrix4().makeTranslation(Math.sin(a) * r * 0.84, r * 0.105, Math.cos(a) * r * 0.84)), [0.35, 2.2, 0.9]);
+    glow.add(new THREE.SphereGeometry(r * 0.034, 10, 8), new THREE.Matrix4().multiplyMatrices(lean, new THREE.Matrix4().makeTranslation(Math.sin(a) * r * 0.84, r * 0.105, Math.cos(a) * r * 0.84)), [0.2, 1.0, 0.5]);
   }
   // Steinen som ble skjøvet opp der kanten gikk ned i bakken.
   const edge = new THREE.Vector3();
@@ -211,7 +211,7 @@ export function legs(iron, [x, y, z], down, wide) {
 
 // Slyngplanter ned husveggene, og kratt oppe på dem og ved foten. top gir hvor høyt det står noe ved et sted, og free om det er plass på bakken.
 export function overgrown(pile, houses, top, low, free) {
-  const green = (k, warm = 0) => [(0.72 + 0.5 * warm) * k, 1.0 * k, 0.5 * k];
+  const green = (k, warm = 0) => [(0.5 + 0.3 * warm) * k, 0.5 * k, 0.32 * k];
   const tuft = (x, y, z, wide, seed, many) => { for (let i = 0; i < many; i++) { const a = (i / many) * FULL + roll(seed + i); leaf(pile, 'branch', [x, y, z], [Math.cos(a), 0.55 + 0.9 * roll(seed + i * 3), Math.sin(a)], wide * (0.7 + 0.5 * roll(seed + i * 5)), green(0.65 + 0.5 * roll(seed + i * 7), roll(seed + i)), roll(seed + i * 2) * 2 - 1); } };
   let n = 0;
   for (const [x0, z0, x1, z1] of houses) for (const [ax, az, bx, bz, ox, oz] of [[x0, z0, x1, z0, 0, -1], [x1, z0, x1, z1, 1, 0], [x1, z1, x0, z1, 0, 1], [x0, z1, x0, z0, -1, 0]]) {
@@ -259,7 +259,7 @@ class Heap {
   }
 }
 // x, z, størrelse, hvilken vei vingene vender og fargen på hetta.
-const MILLS = [[92, 26, 1.25, -1.45, [0.75, 0.13, 0.08]], [-24, 74, 1.05, 2.2, [0.1, 0.3, 0.62]], [44, 97, 1.1, 2.9, [0.8, 0.42, 0.06]], [36, -34, 0.95, 0.1, [0.16, 0.42, 0.24]]];
+const MILLS = [[96, -8, 1.25, -1.1, [0.75, 0.13, 0.08]], [-24, 74, 1.05, 2.2, [0.1, 0.3, 0.62]], [72, 100, 1.1, -2.7, [0.8, 0.42, 0.06]], [36, -34, 0.95, 0.1, [0.16, 0.42, 0.24]]];
 const move = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 
 export function farmland(heightAt) {
@@ -289,6 +289,13 @@ export function farmland(heightAt) {
       for (let i = 0; i <= 6; i++) blade(new THREE.BoxGeometry(1.95, 0.1, 0.16), arm.clone().multiply(move(0.95, 1.95 + i * 1.18, 0)), WOOD);
       blade(new THREE.BoxGeometry(0.1, 7.2, 0.16), arm.clone().multiply(move(1.85, 5.5, 0)), WOOD);
     }
+  }
+  // Luftballonger med striper i to farger.
+  for (const [n, [x, y, z, r, one, two]] of [[30, 42, 118, 6, [0.16, 0.27, 0.44], [0.8, 0.72, 0.56]], [112, 56, 40, 5.5, [0.6, 0.13, 0.1], [0.85, 0.77, 0.6]]].entries()) {
+    const skin = new THREE.LatheGeometry([[0.14, -1.42], [0.34, -1.15], [0.68, -0.72], [0.93, -0.2], [1, 0.2], [0.9, 0.62], [0.58, 0.92], [0, 1.04]].map(([a, b]) => new THREE.Vector2(a * r, b * r)), 1, 0, FULL / 16);
+    for (let k = 0; k < 16; k++) heap.add(skin.clone(), move(x, y, z).multiply(new THREE.Matrix4().makeRotationY((k / 16) * FULL)), (k + n) % 2 ? one : two);
+    heap.add(new THREE.BoxGeometry(r * 0.32, r * 0.26, r * 0.32), move(x, y - r * 1.85, z), WOOD);
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) heap.add(new THREE.BoxGeometry(0.06, r * 0.45, 0.06), move(x + a * r * 0.14, y - r * 1.55, z + b * r * 0.14), DARK);
   }
   // Runde høyballer, og sauer som står og gresser.
   const spread = (i, seed) => { const a = roll(i * 1.7 + seed) * FULL, r = 40 + 13 * roll(i * 3.1 + seed); return [31 + Math.sin(a) * r, 31 + Math.cos(a) * r]; };
@@ -326,3 +333,59 @@ export function farmland(heightAt) {
   mesh.frustumCulled = false;
   return mesh;
 }
+
+// --- Himmelen: månen over øya, og stjernetåke med en planet over månen ---
+// Lagt oppå himmelen som er der fra før, så den bare legger til lys.
+function dome(uniforms, code, order) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({
+    uniforms: { ...air, uNoise: shared.uNoise, ...uniforms }, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
+    fragmentShader: `uniform sampler2D uNoise; uniform float uTime; varying vec3 vWay;
+      void main() { vec3 w = normalize(vWay), c = vec3(0.0); float cover = 0.0; ${code}
+        gl_FragColor = vec4(c, cover);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = order;
+  return mesh;
+}
+const way = (...v) => `normalize(vec3(${v.map((k) => k.toFixed(3)).join(', ')}))`;
+
+// Månen over øya: blek og kald, med skyer som driver foran. Ingen farger, for her skal det være natt.
+export const moonrise = (moon) => dome({}, /* glsl */`
+  vec3 m = ${way(...moon)}; float ahead = dot(w, m);
+  if (ahead < 0.8) discard;
+  vec3 a = normalize(cross(m, vec3(0.0, 1.0, 0.0))); vec2 p = vec2(dot(w, a), dot(w, cross(a, m))) / 0.075; float r = length(p);
+  float seas = smoothstep(0.3, 0.6, texture2D(uNoise, p * 0.11 + 0.62).r) * 0.75 + 0.25 * smoothstep(0.3, 0.65, texture2D(uNoise, p * 0.34).g);
+  // Skyene er lyse i kanten nær månen og mørke der de er tykke.
+  float puff = 0.65 * texture2D(uNoise, p * vec2(0.035, 0.075) + vec2(uTime * 0.0025, 0.2)).r + 0.35 * texture2D(uNoise, p * vec2(0.1, 0.2) + vec2(uTime * 0.004, 0.6)).g;
+  float veil = smoothstep(0.42, 0.62, puff), ball = smoothstep(1.0, 0.96, r);
+  cover = ball * (1.0 - 0.75 * veil);
+  c = vec3(0.62, 0.66, 0.7) * (0.35 + 0.65 * seas) * cover;
+  c += vec3(0.06, 0.075, 0.095) * exp(-max(r - 1.0, 0.0) * 0.9) * (0.35 + 0.9 * veil * (1.6 - veil)) * smoothstep(0.8, 0.86, ahead);`, 11);
+
+export const nebula = (planet, sun) => dome({}, /* glsl */`
+  // Støyen ligger på tre sider av en terning, så det ikke blir en skjøt noe sted.
+  vec3 b = pow(abs(w), vec3(4.0)); b /= b.x + b.y + b.z;
+  #define SPREAD(s, o) (texture2D(uNoise, w.yz * s + o) * b.x + texture2D(uNoise, w.xz * s + o) * b.y + texture2D(uNoise, w.xy * s + o) * b.z)
+  vec4 big = SPREAD(0.23, 0.1), mid = SPREAD(0.6, 0.4), fine = SPREAD(1.7, 0.7);
+  float band = exp(-pow(dot(w, ${way(0.35, 0.72, -0.6)}) + 0.35 * (big.r - 0.5), 2.0) * 7.0);
+  float gas = band * smoothstep(0.32, 0.75, big.g * 0.45 + mid.r * 0.35 + fine.g * 0.2);
+  float dark = smoothstep(0.62, 0.4, mid.g * 0.6 + fine.r * 0.4);
+  vec3 hue = mix(vec3(0.065, 0.055, 0.075), vec3(0.035, 0.06, 0.1), smoothstep(0.38, 0.62, big.b + 0.25 * (mid.r - 0.5)));
+  c = hue * gas * (0.3 + 0.8 * dark) + vec3(0.12, 0.11, 0.1) * pow(gas, 3.0) * dark;
+  // Planeten med ringer. Ringen går foran nederst og bak øverst, og planeten kaster skygge på den.
+  vec3 m = ${way(...planet)}, s = ${way(...sun)}; float ahead = dot(w, m);
+  if (ahead > 0.72) {
+    vec3 a = normalize(cross(m, vec3(0.0, 1.0, 0.0))), o = cross(a, m); vec2 p = vec2(dot(w, a), dot(w, o)) / ahead / 0.2;
+    p = mat2(0.92, 0.39, -0.39, 0.92) * p; float r = length(p), ball = smoothstep(1.0, 0.985, r);
+    vec3 n = vec3(p, sqrt(max(1.0 - r * r, 0.0))), l = normalize(vec3(-0.75, 0.42, 0.5));
+    float lit = smoothstep(-0.12, 0.8, dot(n, l)), stripe = 0.5 + 0.28 * sin((p.y + 0.14 * n.z) * 13.0 + 1.6 * big.r) + 0.18 * sin((p.y + 0.14 * n.z) * 31.0 + 5.0 * (texture2D(uNoise, p * vec2(0.12, 0.4)).r - 0.5));
+    vec3 skin = mix(vec3(0.42, 0.33, 0.25), vec3(0.2, 0.15, 0.14), smoothstep(0.2, 0.85, stripe)) * lit + vec3(0.08, 0.11, 0.17) * pow(1.0 - n.z, 3.0) * lit;
+    c = mix(c, skin, ball);
+    vec2 e = vec2(p.x, p.y * 3.6); float d = length(e);
+    float ring = smoothstep(1.35, 1.42, d) * smoothstep(2.35, 2.25, d) * (0.35 + 0.65 * texture2D(uNoise, vec2(d * 0.9, 0.2)).r) * (1.0 - 0.8 * smoothstep(0.05, 0.02, abs(d - 1.92)));
+    ring *= (p.y > 0.0 ? 1.0 - ball : 1.0) * (1.0 - 0.85 * smoothstep(0.75, 0.55, abs(p.y * 3.6 - p.x * 0.5)) * step(0.0, p.x) * step(0.0, p.y));
+    c = mix(c, vec3(0.38, 0.33, 0.28), ring * 0.8);
+  }`, -2);
