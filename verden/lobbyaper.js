@@ -9,6 +9,7 @@ import { Mate } from './apeliv.js';
 import { mangoFree, storyBegins, wasHome } from './lagret.js';
 import { folkBoxes } from './lobbyfolk.js';
 import { firstVisit } from './laaser.js';
+import { FineWays } from './finvei.js';
 import { HATS, chosenHat, hatOff, open, putHat } from './hatter.js';
 import { Cuddle } from './kos.js';
 import { nameTag } from './medspillere.js';
@@ -391,12 +392,9 @@ export class Pals {
     this.walls = [set, ...others].filter((b) => b.min.y < 0.7 && b.max.x - b.min.x > 0.05 && b.max.z - b.min.z > 0.05).map((b) => ({ x: [b.min.x, b.max.x], z: [b.min.z, b.max.z] }));
     this.walls.push({ x: [CRATE.x - CW, CRATE.x + CW], z: [CRATE.z - CD, CRATE.z + CD] });
     this.walls.push(...folkBoxes());
-    // Hjørnene de kan gå rundt når noe står i veien.
-    const out = 0.42;
-    this.corners = this.walls.flatMap(({ x, z }) => [[x[0] - out, z[0] - out], [x[1] + out, z[0] - out], [x[0] - out, z[1] + out], [x[1] + out, z[1] + out]]).filter(([x, z]) => this.clear(x, z));
     this.place = {
       ground: () => 0,
-      free: (x, z) => { const p = this.inside(V(x, 0, z)); return this.clear(p.x, p.z); },
+      free: (x, z) => { const p = this.inside(V(x, 0, z)); return this.clear(p.x, p.z, 0.11); },
       route: (mate, goal) => this.route(mate, goal),
       home: { ...this.outside(V(1.6, 0, 7.4)), r: 3.6 },
       pals: [], yields: true,
@@ -445,40 +443,14 @@ export class Pals {
     return p.x > EDGE.x[0] && p.x < EDGE.x[1] && p.z > EDGE.z[0] && p.z < EDGE.z[1] && !this.clear(p.x, p.z);
   }
 
-  sees(a, b) {
-    const far = Math.hypot(a.x - b.x, a.z - b.z);
-    const n = Math.ceil(far / 0.12);
-    // Leken kan ligge inntil bordet, så helt ytterst i hver ende er det greit.
-    for (let i = 1; i < n; i++) if (Math.min(i, n - i) * (far / n) > 0.3 && !this.clear(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n, 0.16)) return false;
-    return true;
-  }
-
-  // Det neste stedet å gå mot. Står bordet i veien, blir det et hjørne på veien rundt.
+  // Det neste stedet å gå mot, rundt bordet og sofaen, se finvei.js.
   route(mate, goal) {
-    const [from, to] = [this.inside(V(mate.x, 0, mate.z)), this.inside(V(goal.x, 0, goal.z))];
-    if (this.sees(from, to)) { mate.via = null; return goal; }
-    const { via } = mate;
-    if (via && gap(via.to, to) < 0.4 && Math.hypot(via.x - from.x, via.z - from.z) > 0.2 && this.sees(from, via)) return this.outside(V(via.x, 0, via.z));
-    // Korteste vei gjennom hjørnene.
-    const spots = this.corners.map(([x, z]) => ({ x, z, cost: Infinity, first: null, done: false }));
-    for (const s of spots) if (this.sees(from, s)) {
-      const cost = Math.hypot(s.x - from.x, s.z - from.z);
-      Object.assign(s, { cost, first: cost > 0.25 ? s : null }); // står den alt i hjørnet, gjelder det neste
-    }
-    let best = null;
-    for (;;) {
-      const s = spots.filter((o) => !o.done && o.cost < Infinity).sort((a, b) => a.cost - b.cost)[0];
-      if (!s) break;
-      s.done = true;
-      if (this.sees(s, to)) { best = s; break; }
-      for (const o of spots) {
-        const cost = s.cost + Math.hypot(o.x - s.x, o.z - s.z);
-        if (!o.done && cost < o.cost && this.sees(s, o)) Object.assign(o, { cost, first: s.first ?? o });
-      }
-    }
-    if (!best?.first) return goal;
-    mate.via = { x: best.first.x, z: best.first.z, to };
-    return this.outside(V(best.first.x, 0, best.first.z));
+    const way = (mate.way ??= {});
+    if (way.until > mate.time && gap(way.goal, goal) < 0.3 && gap(way.to, mate) > 0.12) return way.to;
+    this.ways ??= new FineWays(EDGE, (x, z, room) => this.clear(x, z, room));
+    const to = this.ways.next(this.inside(V(mate.x, 0, mate.z)), this.inside(V(goal.x, 0, goal.z)));
+    Object.assign(way, { until: mate.time + 0.25, goal: { x: goal.x, z: goal.z }, to: to ? this.outside(V(to.x, 0, to.z)) : goal });
+    return way.to;
   }
 
   // En leke ingen bruker, og som det går an å nå. De som ligger utover gulvet, går først.
