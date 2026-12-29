@@ -154,7 +154,7 @@ export class ForestFolk {
     for (const t of this.posts) bane.plant(t);
     loadThrong().then((data) => {
       if (this.gone) return;
-      this.throng = new Throng(data, people, game.figureLight, { near: 4.5, most: 2, reach: REACH });
+      this.throng = new Throng(data, people, game.figureLight, { near: 4.5, most: 2, reach: REACH, joined: { speck: 9, trifles: 20 } });
       this.antics = new Antics(game, this.throng);
       group.add(this.throng.group);
       game.cold = true;
