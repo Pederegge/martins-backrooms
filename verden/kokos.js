@@ -255,18 +255,62 @@ const RED = [2.4, 0.3, 0.16];
 const CREAM = [2.1, 1.85, 1.45];
 const BLUE = [0.3, 0.8, 1.9];
 const GOLD = [2.6, 1.7, 0.3];
-// Tallet på skiva er det den er verdt. Hver rad i et siffer er tre ruter, og 4, 2 og 1 er rutene fra venstre.
-const DIGITS = { 0: '75557', 1: '26227', 2: '71747', 3: '71717', 5: '74717' };
+// Tallet på skiva er det den er verdt, malt med pensel. Et siffer er streker i et felt som er 3 bredt og 5 høyt. true er en myk strek og false er en rett.
+const DIGITS = {
+  0: [[true, [1.5, 4.6], [0.6, 4], [0.35, 2.5], [0.6, 1], [1.5, 0.4], [2.4, 1], [2.65, 2.5], [2.4, 4], [1.5, 4.6]]],
+  1: [[false, [0.6, 3.8], [1.6, 4.6], [1.6, 0.4]], [false, [0.7, 0.4], [2.5, 0.4]]],
+  2: [[true, [0.4, 3.6], [0.75, 4.4], [1.5, 4.65], [2.3, 4.3], [2.5, 3.5], [2, 2.5], [1.1, 1.4], [0.45, 0.45]], [false, [0.45, 0.45], [2.6, 0.45]]],
+  3: [[true, [0.4, 4.1], [1.2, 4.65], [2.2, 4.35], [2.4, 3.5], [1.9, 2.8], [1.2, 2.6]], [true, [1.2, 2.6], [2.1, 2.4], [2.6, 1.6], [2.2, 0.7], [1.2, 0.35], [0.35, 0.95]]],
+  5: [[false, [2.4, 4.6], [0.65, 4.6], [0.55, 2.75]], [true, [0.55, 2.75], [1.5, 3.05], [2.4, 2.6], [2.6, 1.6], [2.1, 0.7], [1.2, 0.35], [0.35, 0.9]]],
+};
+// En strek med bredde og runde ender, flatt på skiva.
+function stroke([bent, ...points], half) {
+  const line = points.map(([x, y]) => new THREE.Vector2(x, y));
+  const path = bent ? new THREE.SplineCurve(line).getPoints(points.length * 2) : line;
+  const flat = [];
+  const way = (i, k) => path[Math.min(k, path.length - 1)].clone().sub(path[Math.max(0, i)]).normalize().multiplyScalar(half);
+  for (let i = 1; i < path.length; i++) {
+    const [p, q] = [path[i - 1], path[i]];
+    const [s, t] = bent ? [way(i - 2, i), way(i - 1, i + 1)] : [way(i - 1, i), way(i - 1, i)]; // i en myk strek deler to biter den samme kanten
+    const [a, b, c, d] = [[p.x + s.y, p.y - s.x], [q.x + t.y, q.y - t.x], [q.x - t.y, q.y + t.x], [p.x - s.y, p.y + s.x]];
+    flat.push(a, b, c, a, c, d);
+  }
+  const ends = bent ? [path[0], path.at(-1)] : path; // i en myk strek ligger bitene sammen, så bare endene trenger å rundes
+  for (const p of ends) for (let k = 0; k < 7; k++) flat.push([p.x, p.y], ...[k, k + 1].map((n) => [p.x + half * Math.cos((n / 7) * 6.2832), p.y + half * Math.sin((n / 7) * 6.2832)]));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(flat.flatMap(([x, y]) => [x, y, 0]), 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(flat.flatMap(() => [0, 0, 1]), 3));
+  return g;
+}
 export function number(pile, value, cell, z) {
   const text = String(value);
-  const left = -(text.length * 4 - 1) / 2;
-  for (const [grow, tint, out] of [[0.4, [0.05, 0.03, 0.02], 0], [0, [3, 2.9, 2.6], 0.006]]) {
-    [...text].forEach((n, i) => [...DIGITS[n]].forEach((row, j) => [4, 2, 1].forEach((bit, k) => {
-      if (!(row & bit)) return;
-      const [x0, x1] = [left + i * 4 + k - grow, left + i * 4 + k + 1 + grow].map((x) => x * cell);
-      const [y0, y1] = [1.5 - j - grow, 2.5 - j + grow].map((y) => y * cell);
-      pile.quad([x0, y0, z + out], [x1, y0, z + out], [x1, y1, z + out], [x0, y1, z + out], tint);
-    })));
+  const left = -(text.length * 3.6 - 0.6) / 2;
+  for (const [half, tint, out] of [[0.82, [0.05, 0.03, 0.02], 0], [0.44, [3, 2.9, 2.6], 0.006]]) [...text].forEach((n, i) => {
+    for (const s of DIGITS[n]) pile.add(stroke(s, half), new THREE.Matrix4().makeScale(cell, cell, 1).setPosition((left + i * 3.6) * cell, -2.5 * cell, z + out), tint, 0.5);
+  });
+}
+
+// Skiva: ringer malt på planker, litt ujevnt, med en ramme av bøyd tre som er surret fast med tau, og merker etter alle som har kastet før. z er forsiden, og rings er [hvor stor del av skiva, farge].
+export function face(pile, r, rings, z, seed = 0) {
+  const put = (x, y, out) => new THREE.Matrix4().makeTranslation(x, y, z + out);
+  rings.forEach(([part, tint], i) => {
+    const wide = part * r;
+    for (const [grow, colour, out] of i ? [[0.012, [0.22, 0.12, 0.07], -0.003], [0, tint, 0]] : [[0, tint, 0]]) {
+      const g = new THREE.CircleGeometry(wide + grow, 32);
+      const p = g.attributes.position;
+      if (i) for (let k = 1; k < p.count; k++) { const a = ((k - 1) % 32) / 32 * 6.2832; const s = 1 + 0.012 * Math.sin(a * 3 + i * 2 + seed) + 0.009 * Math.sin(a * 7 + i); p.setXY(k, p.getX(k) * s, p.getY(k) * s); }
+      pile.add(g, put(0, 0, i * 0.006 + out), colour, 0.5);
+    }
+  });
+  for (const x of [-0.5, 0.02, 0.5]) { const h = r * Math.sqrt(1 - x * x) * 0.97; pile.quad([x * r - 0.006, -h, z + 0.0265], [x * r + 0.006, -h, z + 0.0265], [x * r + 0.006, h, z + 0.0265], [x * r - 0.006, h, z + 0.0265], [0.12, 0.07, 0.04]); } // sprekkene mellom plankene
+  pile.add(new THREE.TorusGeometry(r + 0.012, 0.046, 6, 32), put(0, 0, -0.01), rings[0][1].map((c) => 0.8 * c + 0.06), 0.8); // rammen har samme farge som kanten, så verdien synes på avstand
+  for (let k = 0; k < 6; k++) { // tauet rundt rammen
+    const a = (k / 6) * 6.2832 + 0.5;
+    for (const s of [-0.7, 0.7]) pile.add(new THREE.TorusGeometry(0.056, 0.016, 4, 8).rotateX(Math.PI / 2), new THREE.Matrix4().makeRotationZ(a + s * 0.045).setPosition(Math.cos(a + s * 0.045) * (r + 0.012), Math.sin(a + s * 0.045) * (r + 0.012), z - 0.01), [1.7, 1.35, 0.85]);
+  }
+  for (let k = 0; k < 6; k++) { // bulkene
+    const [a, far, size] = [k * 2.4 + seed * 1.7, r * (0.55 + 0.33 * roll(k + seed * 3)), 0.018 + 0.024 * roll(k * 3 + seed)];
+    for (const [grow, tint, out] of [[1.5, [1.25, 0.9, 0.55], 0.027], [1, [0.14, 0.08, 0.05], 0.029]]) pile.add(new THREE.CircleGeometry(size * grow, 7).rotateZ(k), put(Math.cos(a) * far, Math.sin(a) * far, out), tint, 0.5);
   }
 }
 
@@ -274,8 +318,8 @@ function disc(colour, value, stand) {
   const pile = new Pile();
   const back = new THREE.Matrix4();
   pile.add(new THREE.CylinderGeometry(R + 0.05, R + 0.05, 0.07, 26).rotateX(Math.PI / 2), back.makeTranslation(0, 0, -0.02), [0.7, 0.5, 0.34], 0.5);
-  [[1, colour], [0.92, CREAM], [0.8, colour], [C.middle, GOLD]].forEach(([part, tint], i) => pile.add(new THREE.CircleGeometry(R * part, 26), back.makeTranslation(0, 0, 0.02 + i * 0.006), tint, 0.5));
-  number(pile, value, 0.115, 0.045);
+  face(pile, R, [[1, colour], [0.92, CREAM], [0.8, colour], [C.middle, GOLD]], 0.02, value);
+  number(pile, value, 0.115, 0.056);
   if (stand) pile.rod([0, -POST, -0.06], [0, -0.3, -0.06], 0.05, [0.8, 0.66, 0.5], 6);
   else for (const s of [-1, 1]) pile.rod([s * 0.3, R * 0.85, -0.02], [s * 0.3, ABOVE, -0.02], 0.017, [1.4, 1.15, 0.8], 4);
   return pile.geometry();

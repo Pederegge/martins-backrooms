@@ -51,6 +51,35 @@ function banana(long, thick) {
   return smooth(g);
 }
 
+// Keramikk som er dreid for hånd. uv sier hva glasuren skal tegne: kind er 1 for koppen, 2 for hank og innside og 3 for bøssene, og så kommer veien rundt og høyden over bordet.
+function clay(g, kind, up = 0) {
+  const { position: p, uv } = g.attributes;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, kind * 100 + uv.getX(i), p.getY(i) + up);
+  return g;
+}
+
+// En myk kurve gjennom punktene, til det som er dreid.
+const bend = (points, many) => new THREE.SplineCurve(points.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(many).map((p) => [Math.max(0, p.x), p.y]);
+
+// Skjea i ett stykke. rows er [x, y, halv bredde, hvor dypt den er hul].
+function spoon(rows, thick, sides = 20) {
+  const [at, uv, index] = [[], [], []];
+  rows.forEach(([x, y, wide, dip], i) => {
+    for (let k = 0; k <= sides; k++) {
+      const a = (k / sides) * Math.PI * 2;
+      const [s, up] = [Math.cos(a), Math.sin(a)];
+      at.push(x, y + thick * Math.sign(up) * Math.abs(up) ** 0.6 - dip * (1 - s * s), wide * s);
+      uv.push(k / sides, i / rows.length);
+      if (i && k) { const [b, c] = [i * (sides + 1) + k, (i - 1) * (sides + 1) + k]; index.push(c - 1, c, b, c - 1, b, b - 1); }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  return smooth(g);
+}
+
 export async function build(bane, renderer) {
   const [woodMap, paperMap, floorMap] = await Promise.all([picture('tinghus-tre', { renderer, along: 4 }), picture('tinghus-kjokken', { renderer, along: 4 }), picture('tinghus-fliser', { renderer, along: 4 })]);
   const group = new THREE.Group();
@@ -135,16 +164,24 @@ export async function build(bane, renderer) {
     }
     if (kind === 'kjeks') {
       // Ujevn i kanten og litt sprukket på toppen, med sjokoladebiter som stikker opp.
-      const g = lathe([[0, 0.36], [0.4, 0.365], [0.8, 0.36], [1.1, 0.34], [1.35, 0.28], [1.52, 0.18], [1.62, 0.06], [1.66, -0.06], [1.63, -0.18], [1.54, -0.29], [1.35, -0.36], [0, -0.36]], 72);
+      const edge = [[0, 0.36], [0.4, 0.365], [0.8, 0.36], [1.1, 0.34], [1.35, 0.28], [1.52, 0.18], [1.62, 0.06], [1.66, -0.06], [1.63, -0.18], [1.54, -0.29], [1.35, -0.36], [0, -0.36]];
+      const along = edge.map((_, i) => edge.slice(1, i + 1).reduce((sum, [x, y], k) => sum + Math.hypot(x - edge[k][0], y - edge[k][1]), 0)); // hvor langt det er fra midten, målt på skorpa
+      const g = lathe(edge, 72);
       const q = g.attributes.position;
       for (let i = 0; i < q.count; i++) { const a = Math.atan2(q.getX(i), q.getZ(i)); const far = Math.hypot(q.getX(i), q.getZ(i)); const k = 1 + (0.025 * Math.sin(a * 5 + h) + 0.02 * Math.sin(a * 9 + h * 3)) * far; q.setXYZ(i, q.getX(i) * k, q.getY(i) + (q.getY(i) > 0.2 ? 0.03 * Math.sin(a * 4 + far * 5 + h) * Math.min(1, far) : 0), q.getZ(i) * k); }
       smooth(g);
+      for (let i = 0; i < q.count; i++) { const [x, z] = [q.getX(i), q.getZ(i)]; const k = along[Math.round(g.attributes.uv.getY(i) * (along.length - 1))] / (Math.hypot(x, z) + 1e-5); g.attributes.uv.setXY(i, x * k + h, z * k - h); } // målt fra midten og ut over kanten
       baked.add(g, at(cx, h - 0.38, cz), [0.92, 0.6, 0.3]);
       for (let i = 0; i < 15; i++) { const [a, r] = [i * 2.4 + h, 0.25 + 1.15 * Math.sqrt(roll(i + h))]; gloss.add(new THREE.IcosahedronGeometry(0.13 + 0.09 * roll(i * 3), 1).scale(1.15, 0.7, 1), at(cx + Math.sin(a) * r, h - 0.05, cz + Math.cos(a) * r).multiply(turned(i)), [0.13, 0.045, 0.02]); }
       for (let i = 0; i < 12; i++) { const a = i * 0.55 + h; gloss.add(new THREE.IcosahedronGeometry(0.15, 1).scale(1, 0.8, 0.6), at(cx + Math.sin(a) * 1.6, h - 0.45 + 0.2 * (roll(i) - 0.5), cz + Math.cos(a) * 1.6).multiply(turned(a)), [0.13, 0.045, 0.02]); }
       under(cx, h - 0.02, cz, [1.2, 1.2], { round: 1, soft: 0.4, much: h > 12 ? 0 : 0.7 });
     }
-    if (kind === 'sukker') { soft(matt, [cx, h - thick / 2, cz], [w - 0.02, thick - 0.02, d - 0.02], [1.05, 1.03, 1], { round: 0.1, scale: 0.5 }); under(cx, h - thick, cz, [w / 2 - 0.05, d / 2 - 0.05], { soft: 0.5, much: h > 12 ? 0.4 : 0.6 }); }
+    if (kind === 'sukker') {
+      // Sukkerbiten er presset av korn, og hjørnene er litt slitt.
+      const g = rounded(w - 0.02, thick - 0.02, d - 0.02, { round: 0.16 });
+      const { position: q, normal: m, uv } = g.attributes;
+      for (let i = 0; i < q.count; i++) { const [a, b, c] = [m.getX(i), m.getY(i), m.getZ(i)].map(Math.abs); uv.setXY(i, 100 + cx + (a > b && a > c ? q.getZ(i) : q.getX(i)), cz + h + (b > a && b > c ? q.getZ(i) : q.getY(i))); }
+      baked.add(g, at(cx, h - thick / 2, cz), [1.08, 1.05, 1]); under(cx, h - thick, cz, [w / 2 - 0.05, d / 2 - 0.05], { soft: 0.5, much: h > 12 ? 0.4 : 0.6 }); }
     if (kind === 'benk') {
       slab(wood, p, [1.2, 1, 0.78], { round: 0.25 });
       if (d < 6) continue;
@@ -170,8 +207,8 @@ export async function build(bane, renderer) {
       under(cx, BENCH, cz, [w / 2 + 0.4, d / 2 + 0.4], { soft: 0.5 });
     }
     if (kind === 'brod') {
-      for (const [y, k] of [[BENCH + 0.95, 1], [h - 1.02, 1.08]]) baked.add(rounded(w * k, y > 14 ? 2.04 : 1.9, d * k, { round: 0.8 }), at(cx, y, cz), [0.86, 0.48, 0.2]);
-      for (let k = 0; k < 4; k++) baked.add(new THREE.SphereGeometry(1, 16, 8).scale(1.05, 0.1, 0.2), at(cx, h - 0.03, z0 + 0.9 + k * 0.95).multiply(turned(0.35)), [1.1, 0.88, 0.6]);
+      for (const [y, k] of [[BENCH + 0.95, 1], [h - 1.02, 1.08]]) baked.add(rounded(w * k, y > 14 ? 2.04 : 1.9, d * k, { round: 0.8 }), at(cx, y, cz), [0.86, 0.48, 0.2], 1);
+      for (let k = 0; k < 4; k++) baked.add(new THREE.SphereGeometry(1, 16, 8).scale(1.05, 0.1, 0.2), at(cx, h - 0.03, z0 + 0.9 + k * 0.95).multiply(turned(0.35)), [1.1, 0.88, 0.6], 1);
       soft(wood, [cx, BENCH + 0.02, cz], [w + 1.2, 0.2, d + 1.4], [0.8, 0.52, 0.32], { round: 0.09 });
       under(cx, BENCH, cz, [w / 2 + 0.6, d / 2 + 0.7], { soft: 0.7 });
     }
@@ -245,18 +282,35 @@ export async function build(bane, renderer) {
   const { x: mx, z: mz, r, rim, cocoa } = MUG;
   const deep = rim - TABLE;
   const blue = [0.16, 0.42, 0.62];
-  gloss.add(lathe([[0, 0], [r - 0.3, 0], [r - 0.05, 0.3], [r, 1], [r, deep - 0.1], [r - 0.05, deep], [r - 0.18, deep + 0.05], [r - 0.32, deep], [r - 0.4, deep - 0.2], [r - 0.4, 0.8], [0, 0.7]], 64), at(mx, TABLE + 0.01, mz), blue);
-  for (const y of [1, deep - 0.75]) gloss.add(new THREE.CylinderGeometry(r + 0.02, r + 0.02, 0.24, 64, 1, true), at(mx, TABLE + y, mz), white);
-  for (let k = 0; k < 11; k++) { const a = (k / 11) * Math.PI * 2 + 0.25; gloss.add(banana(1.15, 0.17).translate(0, -0.35, 0), at(mx, TABLE + deep / 2 + 0.05, mz).multiply(turned(a)).multiply(at(0, 0, r - 0.02)).multiply(M().makeScale(1, 1, 0.3)), [1, 0.74, 0.12]); } // en rad med bananer malt på
-  gloss.add(new THREE.TorusGeometry(1.15, 0.3, 16, 36, Math.PI * 1.1).rotateZ(Math.PI / 2 - 0.15), at(mx - r + 0.1, TABLE + deep / 2, mz), blue);
+  gloss.add(clay(lathe([[0, 0], [r - 0.42, 0], [r - 0.34, 0.03], [r - 0.3, 0.12], [r - 0.2, 0.2], [r - 0.07, 0.42], [r - 0.01, 0.8], [r, 1.2], [r - 0.02, deep / 2], [r, deep - 0.4], [r + 0.04, deep - 0.12], [r + 0.02, deep], [r - 0.08, deep + 0.05], [r - 0.18, deep + 0.05]], 72), 1), at(mx, TABLE + 0.01, mz), blue);
+  gloss.add(clay(lathe([[r - 0.18, deep + 0.05], [r - 0.3, deep], [r - 0.38, deep - 0.15], [r - 0.4, 0.8], [0, 0.7]], 56), 2), at(mx, TABLE + 0.01, mz), blue);
+  // En rad med bananer malt på, med en brun strek rundt.
+  for (let k = 0; k < 11; k++) {
+    const on = at(mx, TABLE + deep / 2 + 0.05, mz).multiply(turned((k / 11) * Math.PI * 2 + 0.25)).multiply(at(0, 0, r - 0.03));
+    gloss.add(banana(1.22, 0.225).translate(0, -0.365, 0), on.clone().multiply(M().makeScale(1, 1, 0.2)), [0.3, 0.13, 0.04]);
+    gloss.add(banana(1.15, 0.17).translate(0, -0.35, 0), on.multiply(M().makeScale(1, 1, 0.4)), [1, 0.7, 0.1]);
+  }
+  gloss.add(clay(new THREE.TorusGeometry(1.15, 0.3, 16, 36, Math.PI * 1.1).rotateZ(Math.PI / 2 - 0.15).scale(1, 1, 1.25), 2, deep / 2), at(mx - r + 0.1, TABLE + deep / 2, mz), blue);
   gloss.add(lathe([[0, 0], [1.5, 0.01], [r - 0.55, 0.03], [r - 0.38, 0.1]], 48), at(mx, cocoa, mz), [0.24, 0.085, 0.035]);
   for (let k = 0; k < 26; k++) { const [a, q] = [k * 2.4, (r - 0.62) * Math.sqrt(0.35 + 0.65 * roll(k * 3))]; gloss.add(new THREE.SphereGeometry(0.05 + 0.09 * roll(k), 10, 6, 0, 7, 0, 1.57), at(mx + Math.sin(a) * q, cocoa + 0.02, mz + Math.cos(a) * q), [0.5, 0.27, 0.14]); } // bobler
-  under(mx, TABLE, mz, [r - 0.2, r - 0.2], { round: 1, soft: 1, much: 0.7 });
+  under(mx, TABLE, mz, [r - 0.2, r - 0.2], { round: 1, soft: 1.5, much: 0.75 });
+  under(mx, TABLE, mz, [r - 0.42, r - 0.42], { round: 1, soft: 0.3, much: 0.8 }); // mørkest helt inntil
   const [sx0, sx1, sz0, sz1] = SPOON;
   const steep = Math.atan2(rim + 0.1 - TABLE - 0.25, sx1 - sx0);
-  soft(steel, [(sx0 + sx1) / 2, (rim + TABLE + 0.35) / 2 - 0.12, (sz0 + sz1) / 2], [(sx1 - sx0) / Math.cos(steep) + 0.6, 0.18, sz1 - sz0], chrome, { round: 0.09, turn: M().makeRotationZ(-steep) });
-  const bowl = new THREE.SphereGeometry(1, 36, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1.6, 0.42, 1.05);
-  for (const y of [0, 0.05]) steel.add(bowl, at(sx1 + 1, TABLE + 0.44 + y, (sz0 + sz1) / 2), chrome);
+  const slope = (x) => (rim + TABLE + 0.35) / 2 - 0.12 + ((sx0 + sx1) / 2 - x) * Math.tan(steep);
+  const [bend0, mid, long] = [sx1 - 1.1, sx1 + 1, 1.6]; // der skaftet går over i skjebladet, og midten og halve lengden på bladet
+  const rows = [];
+  for (let i = 0; i <= 56; i++) {
+    const x = i < 30 ? sx0 - 0.35 + (mid - long - sx0 + 0.35) * (i / 30) : mid - long * Math.cos(((i - 30) / 26) * Math.PI); // tettest der bladet er rundest
+    const down = THREE.MathUtils.smoothstep(x, bend0, mid - 0.4);
+    const oval = Math.sqrt(Math.max(0, 1 - ((x - mid) / long) ** 2));
+    const end = Math.sqrt(THREE.MathUtils.clamp((x - sx0 + 0.35) / 0.5, 0, 1)); // rund i enden
+    const shaft = (0.54 - 0.15 * THREE.MathUtils.smoothstep(x, sx0 + 1, bend0)) * end;
+    rows.push([x, THREE.MathUtils.lerp(slope(Math.min(x, sx1)), TABLE + 0.5, down), Math.hypot(x < mid ? shaft * (1 - THREE.MathUtils.smoothstep(x, mid - long, mid - 0.2)) : 0, 1.05 * oval), 0.4 * oval * oval]);
+  }
+  const metal = spoon(rows, 0.085);
+  const dim = rows.flatMap(([, , , dip]) => Array.from({ length: 21 }, (_, k) => { const a = (k / 20) * Math.PI * 2; const deep_ = Math.sin(a) > 0 ? dip * (1 - Math.cos(a) ** 2) : 0; return chrome.map((c) => c * (1 - 1.35 * deep_)); }).flat()); // mørkere nede i skjebladet
+  steel.add(metal, at(0, 0, (sz0 + sz1) / 2), dim);
   under(sx1 + 1, TABLE, (sz0 + sz1) / 2, [1.1, 0.7], { round: 1, soft: 0.6 });
   under((sx0 + sx1) / 2 + 1.6, TABLE, (sz0 + sz1) / 2, [1.8, 0.3], { soft: 0.7, much: 0.35 });
 
@@ -266,7 +320,7 @@ export async function build(bane, renderer) {
   for (const [name, x, z, turn] of [['eske', 0, 1.692, 0], ['eske', 0, -1.692, Math.PI], ['side', 1.692, 0, Math.PI / 2], ['side', -1.692, 0, -Math.PI / 2]]) show(name, [bx + x, 12.3, bz + z], 3.36, 4.56, turn);
   matt.box([bx, 14.61, bz], [3.2, 0.03, 0.05], { tint: [0.6, 0.36, 0.08] });
   under(bx, TABLE, bz, [1.7, 1.7], { soft: 1.1, much: 0.7 });
-  for (let k = 0; k < 9; k++) baked.add(new THREE.TorusGeometry(0.22, 0.09, 8, 16).rotateX(Math.PI / 2 + 0.3 * (roll(k) - 0.5)), at(37.4 + 1.5 * roll(k * 3), TABLE + 0.09, 39.2 + 2.4 * roll(k * 5)), [1, 0.72, 0.26]);
+  for (let k = 0; k < 9; k++) baked.add(new THREE.TorusGeometry(0.22, 0.09, 8, 16).rotateX(Math.PI / 2 + 0.3 * (roll(k) - 0.5)), at(37.4 + 1.5 * roll(k * 3), TABLE + 0.09, 39.2 + 2.4 * roll(k * 5)), [1, 0.72, 0.26], 1);
 
   // Glass med syltetøy, saltet og pepperen, og alt det andre som står framme.
   const jar = (x, y, z, size, tint, lid, name) => {
@@ -282,10 +336,12 @@ export async function build(bane, renderer) {
   };
   for (const [i, [x, size]] of [[15, 1.2], [18.2, 1], [20.8, 1.15], [24.4, 1.3]].entries()) jar(x, SHELF, 5.2, size, [[0.6, 0.05, 0.07], [0.95, 0.5, 0.05], [0.25, 0.42, 0.1], [0.32, 0.08, 0.3]][i], i % 2 ? gold : white, `glass${i}`);
   for (const [x, z, tint, holes] of [[...SHAKERS[0], white, 5], [...SHAKERS[1], [0.09, 0.08, 0.085], 3]]) {
-    gloss.add(lathe([[0, 0], [0.72, 0], [0.8, 0.08], [0.8, 0.24], [0.62, 1.2], [0.5, 2.25]], 32), at(x, TABLE, z), tint);
-    steel.add(lathe([[0.5, 2.2], [0.56, 2.26], [0.58, 2.65], [0.46, 3], [0.2, 3.18], [0, 3.2]], 32), at(x, TABLE, z), chrome);
+    gloss.add(clay(lathe([[0, 0], [0.7, 0], [0.77, 0.04], ...bend([[0.8, 0.12], [0.8, 0.26], [0.7, 0.7], [0.6, 1.3], [0.53, 1.9], [0.5, 2.25]], 16)], 40), 3), at(x, TABLE, z), tint);
+    steel.add(lathe(bend([[0.5, 2.36], [0.56, 2.5], [0.565, 2.7], [0.5, 2.94], [0.34, 3.11], [0.16, 3.18], [0, 3.2]], 22), 40), at(x, TABLE, z), chrome);
+    for (const [y, wide, thick] of [[2.23, 0.53, 0.045], [2.34, 0.545, 0.03]]) steel.add(new THREE.TorusGeometry(wide, thick, 10, 44).rotateX(Math.PI / 2), at(x, TABLE + y, z), chrome); // skrukanten
+    for (let k = 0; k < 30; k++) steel.add(new THREE.CapsuleGeometry(0.02, 0.08, 2, 6), at(x, TABLE + 2.47, z).multiply(turned((k / 30) * 6.283)).multiply(at(0, 0, 0.548)), chrome);
     for (let k = 0; k < holes; k++) gloss.add(new THREE.SphereGeometry(0.05, 8, 6), at(x + 0.2 * Math.sin((k / holes) * 6.283), TABLE + 3.16, z + 0.2 * Math.cos((k / holes) * 6.283)), black);
-    under(x, TABLE, z, [0.75, 0.75], { round: 1, soft: 0.5 });
+    under(x, TABLE, z, [0.72, 0.72], { round: 1, soft: 0.8, much: 0.8 });
   }
   // Teesken nuggeten er gjemt bak, og kokebøkene.
   slab(matt, [29.6, 32.4, 4.6, 7, SHELF + 3.6, 3.6], [0.72, 0.24, 0.13], { round: 0.06 });
@@ -295,8 +351,8 @@ export async function build(bane, renderer) {
   for (let k = 0; k < 5; k++) gloss.add(lathe([[0, 0], [1.3, 0.05], [1.9, 0.5], [2, 0.5], [1.4, -0.03], [0, -0.05]], 48), at(11, SHELF + 0.05 + k * 0.2, 5.7), k % 2 ? white : [0.3, 0.55, 0.68]);
   // Kaka på et fat, og en bolle med frukt. Kaka mangler et stykke.
   const { x: cakeX, z: cakeZ } = CAKE;
-  baked.add(new THREE.CylinderGeometry(1.6, 1.66, 1.15, 48, 1, false, 0.9, 5.3), at(cakeX, BENCH + 0.75, cakeZ), [0.92, 0.62, 0.3]);
-  for (const a of [0.9, 0.9 + 5.3]) { const m = at(cakeX, BENCH + 0.75, cakeZ).multiply(turned(a - Math.PI / 2)); const q = (x, y) => new THREE.Vector3(x, y, 0).applyMatrix4(m).toArray(); for (const [y0, y1, c] of [[-0.57, -0.1, [1, 0.76, 0.4]], [-0.1, 0.08, [1, 0.95, 0.82]], [0.08, 0.57, [1, 0.76, 0.4]]]) baked.quad(q(0, y0), q(1.62, y0), q(1.6, y1), q(0, y1), c); }
+  baked.add(new THREE.CylinderGeometry(1.6, 1.66, 1.15, 48, 1, false, 0.9, 5.3), at(cakeX, BENCH + 0.75, cakeZ), [0.92, 0.62, 0.3], 1);
+  for (const a of [0.9, 0.9 + 5.3]) { const m = at(cakeX, BENCH + 0.75, cakeZ).multiply(turned(a - Math.PI / 2)); const q = (x, y) => new THREE.Vector3(x, y, 0).applyMatrix4(m).toArray(); for (const [y0, y1, c] of [[-0.57, -0.1, [1, 0.76, 0.4]], [-0.1, 0.08, [1, 0.95, 0.82]], [0.08, 0.57, [1, 0.76, 0.4]]]) baked.quad(q(0, y0), q(1.62, y0), q(1.6, y1), q(0, y1), c, null, 1); }
   gloss.add(new THREE.CylinderGeometry(1.66, 1.68, 0.2, 48, 1, false, 0.9, 5.3), at(cakeX, BENCH + 1.38, cakeZ), [1, 0.5, 0.58]);
   for (let k = 0; k < 15; k++) { const a = 1.05 + (k / 15) * 5.1; gloss.add(new THREE.CapsuleGeometry(0.13, 0.25 + 0.4 * roll(k * 3), 4, 10), at(cakeX + Math.sin(a) * 1.63, BENCH + 1.2 - 0.2 * roll(k * 3), cakeZ + Math.cos(a) * 1.63), [1, 0.5, 0.58]); if (k % 2) gloss.add(new THREE.SphereGeometry(0.2, 16, 12), at(cakeX + Math.sin(a) * 1.25, BENCH + 1.6, cakeZ + Math.cos(a) * 1.25), [0.75, 0.03, 0.05]); }
   gloss.add(lathe([[0, 0.14], [1.9, 0.14], [2.15, 0.24], [2.2, 0.18], [1.9, 0], [0, 0]], 48), at(cakeX, BENCH + 0.02, cakeZ), white);
@@ -322,7 +378,7 @@ export async function build(bane, renderer) {
   soft(steel, [31.15, TABLE + 0.14, 42.6], [0.62, 0.12, 3], chrome, { round: 0.06 });
   soft(gloss, [31.15, TABLE + 0.17, 45.1], [0.5, 0.2, 2.2], [0.5, 0.05, 0.04], { round: 0.09 });
   // Smuler på bordet.
-  for (let i = 0; i < 46; i++) { const s = 0.05 + 0.12 * roll(i * 3); baked.add(new THREE.IcosahedronGeometry(s, 1).scale(1, 0.75, 0.9), at(20 + 22 * roll(i * 1.7), TABLE + s * 0.5, 37 + 18 * roll(i * 2.3)).multiply(turned(i)), [0.95, 0.64, 0.32]); }
+  for (let i = 0; i < 46; i++) { const s = 0.05 + 0.12 * roll(i * 3); baked.add(smooth(new THREE.IcosahedronGeometry(s, 1)).scale(1, 0.75, 0.9), at(20 + 22 * roll(i * 1.7), TABLE + s * 0.5, 37 + 18 * roll(i * 2.3)).multiply(turned(i)), [0.95, 0.64, 0.32], 1); }
   // Lampa over bordet, og stanga tepose-snorene henger i.
   gloss.add(lathe([[0.5, 3], [0.8, 2.9], [2, 2.2], [3.2, 1.1], [3.8, 0.3], [4, 0], [3.8, 0.05], [3, 1], [0.6, 2.7]], 56), at(31, 26, 46), red);
   steel.add(new THREE.TorusGeometry(3.94, 0.09, 8, 56).rotateX(Math.PI / 2), at(31, 26.02, 46), gold);
@@ -373,7 +429,7 @@ export async function build(bane, renderer) {
       l.add(new THREE.SphereGeometry(0.62, 24, 14).scale(0.28, 0.62, 1.25).rotateX(-0.3), at(s * 1.13, -0.5, -0.25), [1, 0.62, 0.03]);
     }
   });
-  const toast = loose((l) => { for (const s of [-1, 1]) { l.add(rounded(3.9, 1.75, 0.55, { round: 0.25 }), at(0, -0.7, s * 0.85), [0.8, 0.42, 0.16]); l.add(rounded(3.45, 1.4, 0.6, { round: 0.2 }), at(0, -0.7, s * 0.85), [1.08, 0.82, 0.5]); } }, mats.baked);
+  const toast = loose((l) => { for (const s of [-1, 1]) { l.add(rounded(3.9, 1.75, 0.55, { round: 0.25 }), at(0, -0.7, s * 0.85), [0.8, 0.42, 0.16], 1); l.add(rounded(3.45, 1.4, 0.6, { round: 0.2 }), at(0, -0.7, s * 0.85), [1.08, 0.82, 0.5], 1); } }, mats.baked);
   toast.position.set(TOAST.x, TOAST.h, TOAST.z);
   const yolk = loose((l) => l.add(new THREE.SphereGeometry(YOLK.r, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 1), at(0, 0, 0), [1, 0.44, 0.01]));
   yolk.position.set(YOLK.x, 13.62, YOLK.z);
