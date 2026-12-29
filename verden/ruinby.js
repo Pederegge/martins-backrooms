@@ -297,7 +297,7 @@ export async function build(bane, renderer) {
   const [puss, pussR, betong, betongR, grus, grusR, asfalt, asfaltR, rust, rustR] = maps;
   const group = new THREE.Group();
   const mats = {
-    ground: surface({ map: asfalt, relief: asfaltR, over: grus, overRelief: grusR, bright: 1.9, deep: 1.1, dust: 0.25, ponds: 0.5 }),
+    ground: surface({ map: asfalt, relief: asfaltR, over: grus, overRelief: grusR, bright: 1.9, deep: 1.1, dust: 0.25 }),
     sand: grit(sandMap, { shore: LEVEL + 0.02, pale: 0.42, bright: 1.15, side: THREE.FrontSide, relief: 0.05, ground: true }),
     things: surface({ map: (await props).map, bump: 0.03, bright: 1.6, dust: 0.3 }),
     soaked: surface({ map: (await props).map, bump: 0.05, bright: 1.25, dust: 0, wet: 0.9 }), // det samme bildet, gjennomvått
