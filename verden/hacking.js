@@ -1,5 +1,5 @@
 // Den siste, store kampen: Pip ser at noe ikke stemmer, og løper bort til datamaskinen som styrer rommet.
-// Du, Bo og Kiki holder vaktene unna mens Pip hacker, i tre omganger som blir lengre og verre. For hver omgang ryker mer av illusjonen, og romvesenet som styrer stedet, kommer selv ut av den store døra. Det kommer én gang til i den siste omgangen.
+// Du, Bo og Kiki holder vaktene unna mens Pip hacker, i tre omganger som blir lengre og verre. For hver omgang ryker mer av illusjonen, og mesteren, den beste gladiatoren de har, kommer ut av den store døra. Han kommer én gang til i den siste omgangen.
 // Når Pip er inne, blir alle borte, for de var aldri ekte.
 // Blir Pip slått over ende, stopper hackingen og går litt tilbake, men den kan aldri mislykkes.
 import * as THREE from 'three';
@@ -17,7 +17,7 @@ const BEGINS = 4.2;                            // sekunder før de første komme
 const LATE = 12;                               // kommer Pip ikke fram, går det likevel etter så lenge
 const HUNTS = [2, 4];                          // sekunder mellom hver gang en av dem går etter Pip
 // Hvem som kommer i hver omgang, og hva som ryker når den er ferdig. Blir det tomt før Pip er ferdig, kommer det en vakt til.
-const BOSS = 'romsjef';
+const BOSS = 'mester';
 const ROUNDS = [[BOSS, 'vakt', 'vakt'], ['vakt', 'kriger', 'vakt', 'kryper', 'skjold'], [BOSS, 'vakt', 'vakt', 'kriger', 'vakt', 'liten']];
 const BIG = [BOSS, 'kjempe'];
 const PARTS = ['SKY', 'WALLS', 'SAND'];
@@ -69,7 +69,7 @@ export class Hack {
   // Figuren kan være borte et øyeblikk, for den lastes inn etter at man fortsetter fra lagringen.
   get pip() { return this.friends.left.find((m) => m.id === 2); }
 
-  // Romvesenet, eller kjempen hvis figuren ikke kom fram. Den er sann også når den står i køen.
+  // Mesteren, eller kjempen hvis figuren ikke kom fram. Den er sann også når han står i køen.
   get boss() {
     const { monsters, queue } = this.game;
     return monsters.find((m) => BIG.includes(m.name) && m.away <= 0) ?? (queue.some((k) => BIG.includes(k)) ? {} : null);
@@ -85,8 +85,8 @@ export class Hack {
   send() {
     const { game } = this;
     const { falls, round } = this;
-    const can = game.monsters.some((m) => m.boss && m.figures.romvesen);
-    const busy = Boolean(this.sent && this.boss); // det første er her fortsatt, eller på vei
+    const can = game.monsters.some((m) => m.boss && m.figures.mester);
+    const busy = Boolean(this.sent && this.boss); // han er her fortsatt, eller på vei
     const all = ROUNDS[round].filter((k) => k !== BOSS || !busy).map((k) => (k === BOSS && !can ? 'kjempe' : k));
     const kinds = all.slice(0, Math.max(MERCY, all.length - falls));
     const most = falls > 1 ? MOST - 1 : MOST;
@@ -147,7 +147,7 @@ export class Hack {
     game.sound.once('feltav');
     game.shudder?.(0.6, 500);
     if (this.round < ROUNDS.length) {
-      game.say(this.round === 1 ? 'The sky is breaking!\nKeep them away!' : this.boss ? 'More guards!\nProtect Pip!' : 'The alien is back!\nProtect Pip!', 3.5);
+      game.say(this.round === 1 ? 'The sky is breaking!\nKeep them away!' : this.boss ? 'More guards!\nProtect Pip!' : 'The champion is back!\nProtect Pip!', 3.5);
       this.send();
       return;
     }
