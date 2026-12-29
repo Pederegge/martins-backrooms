@@ -45,7 +45,7 @@ export class PowerHelp {
   // on er sant når du styrer selv. hunted er når noe er etter deg, og da er det nettopp nå du trenger evnen.
   update(delta, on, hunted) {
     const { game } = this;
-    const need = on ? this.lacks(hunted) : null;
+    const need = on && !game.quest?.lobby?.hatch.inside ? this.lacks(hunted) : null; // på soldekket går knappen til stolene
     game.bracelet.calls = need === 'kort' || (game.note.visible && /bracelet/.test(game.mate.saying)); // ringen på armen lyser så lenge du har et kort i hånden, og når Mango snakker om den
     if (need) this.wait[need] -= delta;
     if (this.left > 0) {
