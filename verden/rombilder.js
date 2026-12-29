@@ -1,4 +1,4 @@
-// Bildene i den store butikken, se butikkrom.js. De ligger på ett ark, bilder/butikkrom-1.webp, i denne rekkefølgen. Arket lages av verktoy/rombilder.cjs.
+// Bildene i den store butikken, se butikkrom.js. De ligger på ett ark, bilder/butikkrom-2.webp, i denne rekkefølgen. Arket lages av verktoy/rombilder.cjs.
 import { APES, PALS } from '../monstre/valgt.js';
 import { GOODS } from './varer.js';
 
@@ -6,10 +6,10 @@ const GOLD = '#ffc94d';
 
 export const [CELL, ACROSS] = [160, 10];
 export const TILES = [
-  ...GOODS.filter((g) => !['medal', 'build', 'dog'].includes(g.slot)).map((g) => g.id),
+  ...GOODS.filter((g) => !['medal', 'build', 'dog', 'mark'].includes(g.slot)).map((g) => g.id),
   ...['party', 'propeller', 'cowboy', 'coconut', 'top', 'pirate', 'wizard', 'viking'].map((kind) => `hat-${kind}`),
   ...[...APES, ...PALS].map((id) => `ape-${id}`),
-  ...['stripes', 'spots', 'socks', 'rainbow', 'glow'].map((id) => `mark-${id}`),
+  ...['stripes', 'spots', 'socks', 'rainbow', 'glow', 'zebra', 'frost', 'lava'].map((id) => `mark-${id}`),
   ...['warrior', 'hearts', 'star', 'bandit', 'clown', 'cat'].map((id) => `paint-${id}`),
   ...['big', 'huge', 'tiny'].map((id) => `head-${id}`),
 ];
@@ -17,7 +17,7 @@ export const TILES = [
 let sheet = null;
 // Arket hentes første gang noen spør. ready kalles når det er kommet.
 export function sheetOf(ready) {
-  if (!sheet) { sheet = new Image(); sheet.src = new URL('bilder/butikkrom-1.webp', import.meta.url).href; }
+  if (!sheet) { sheet = new Image(); sheet.src = new URL('bilder/butikkrom-2.webp', import.meta.url).href; }
   if (!sheet.complete) sheet.addEventListener('load', ready, { once: true });
   return sheet;
 }

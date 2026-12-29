@@ -1,5 +1,5 @@
 // Stilen din: fargen på pelsen, mønsteret, ansiktsmalingen, hodet og rollen din. Du endrer den ved leirbålet i jungelen, se leirspeil.js.
-// Den følger deg overalt, og vennene i rommet ser den. Alt er gratis, og ingenting av det gjør deg sterkere. Malingen er i monstre/drakt.js.
+// Den følger deg overalt, og vennene i rommet ser den. Det meste er gratis, og ingenting av det gjør deg sterkere. Spesialpelsene koster poeng, se slot mark i varer.js. Malingen er i monstre/drakt.js.
 import { onFresh } from './friskt.js';
 import { TESTING } from './tester.js';
 
@@ -13,7 +13,7 @@ export const STYLE = {
     { id: 'green', name: 'Green', rgb: [0.06, 0.4, 0.07] }, { id: 'mint', name: 'Mint', rgb: [0.2, 0.7, 0.48] }, { id: 'sky', name: 'Sky', rgb: [0.12, 0.46, 0.85] }, { id: 'purple', name: 'Purple', rgb: [0.26, 0.07, 0.62] },
     { id: 'pink', name: 'Pink', rgb: [0.85, 0.16, 0.42] }, { id: 'white', name: 'White', rgb: [0.78, 0.8, 0.84] }, { id: 'grey', name: 'Grey', rgb: [0.18, 0.2, 0.23] }, { id: 'black', name: 'Black', rgb: [0.025, 0.026, 0.034] }, { id: 'brown', name: 'Brown', rgb: [0.2, 0.085, 0.03] },
   ],
-  mark: [{ id: null, name: 'None' }, { id: 'stripes', name: 'Tiger' }, { id: 'spots', name: 'Leopard' }, { id: 'socks', name: 'Socks' }, { id: 'rainbow', name: 'Rainbow' }, { id: 'glow', name: 'Glow dots' }],
+  mark: [{ id: null, name: 'None' }, { id: 'stripes', name: 'Tiger' }, { id: 'spots', name: 'Leopard' }, { id: 'socks', name: 'Socks' }, { id: 'rainbow', name: 'Rainbow' }, { id: 'glow', name: 'Glow dots' }, { id: 'zebra', name: 'Zebra' }, { id: 'frost', name: 'Frost' }, { id: 'lava', name: 'Lava' }],
   paint: [{ id: null, name: 'None' }, { id: 'warrior', name: 'Warrior' }, { id: 'hearts', name: 'Hearts' }, { id: 'star', name: 'Star' }, { id: 'bandit', name: 'Bandit' }, { id: 'clown', name: 'Clown' }, { id: 'cat', name: 'Cat' }],
   head: [{ id: null, name: 'Normal' }, { id: 'big', name: 'Big', size: 1.28 }, { id: 'huge', name: 'Huge', size: 1.6 }, { id: 'tiny', name: 'Tiny', size: 0.74 }],
   role: [null, 'Chief', 'Explorer', 'Cook', 'Guard', 'Doctor', 'Sheriff', 'Hero', 'Villain', 'King', 'Queen', 'Wizard', 'Pirate', 'Mom', 'Dad', 'Baby', 'Pet', 'Robot', 'Ghost', 'Teacher'].map((name) => ({ id: name?.toLowerCase() ?? null, name: name ?? 'None' })),
@@ -32,6 +32,8 @@ function read() {
   mine = { now: fitting(s?.now), looks: Array.from({ length: SLOTS }, (_, i) => (s?.looks?.[i] && typeof s.looks[i] === 'object' ? s.looks[i] : null)) };
   return mine;
 }
+// Er dette et av mønstrene du bruker eller har lagret? Regnbuen og prikkene var gratis til 29.12.2026, og de som brukte dem, beholder dem.
+export const uses = (mark) => read().now.mark === mark || read().looks.some((look) => look?.mark === mark);
 function keep() { try { localStorage.setItem(STORE, JSON.stringify(mine)); } catch { /* da gjelder valget bare til du lukker spillet */ } }
 onFresh(() => { mine = null; });
 
