@@ -36,7 +36,8 @@ export class Standing {
   }
 
   // rows er alle, med den beste først: { id, name, score, you, colour, lives }. Med liv er lives hvor mange den har igjen, og most hvor mange alle begynte med. time er sekunder igjen, og goal hvor mange poeng som skal til. Begge kan være tomme.
-  update(delta, on, { rows = [], time = null, goal = null, most = 0 } = {}) {
+  // Med lag er hver rad et lag (team), og rule er det som står under klokka i stedet for målet.
+  update(delta, on, { rows = [], time = null, goal = null, most = 0, rule = null } = {}) {
     const { mesh } = this;
     mesh.visible = on && rows.length > 0 && !this.game.trip;
     if (!mesh.visible) { this.turn = null; if (!on) { this.had.clear(); this.lit.clear(); } return; }
@@ -50,8 +51,8 @@ export class Standing {
     const list = rows.slice(0, this.game.inVR ? MOST : MOST + 1);
     const you = rows.find((r) => r.you);
     if (you && !list.includes(you)) list[MOST - 1] = you; // du er alltid med
-    const seen = [time === null ? '' : Math.floor(time), goal, ...list.map((r) => [r.id, r.name, r.score, r.lives, this.lit.get(r.id) > 0])].join();
-    if (seen !== this.seen) { this.seen = seen; this.draw(list, rows, time, goal, most); }
+    const seen = [time === null ? '' : Math.floor(time), goal, rule, ...list.map((r) => [r.id, r.name, r.score, r.lives, this.lit.get(r.id) > 0])].join();
+    if (seen !== this.seen) { this.seen = seen; this.draw(list, rows, time, goal, most, rule); }
   }
 
   place(delta) {
@@ -79,7 +80,7 @@ export class Standing {
     mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(head, mesh.position, V(0, 1, 0)));
   }
 
-  draw(list, rows, time, goal, most) {
+  draw(list, rows, time, goal, most, rule) {
     const { pen } = this;
     pen.clearRect(0, 0, WIDE, HIGH);
     const box = (x, wide, fill, edge) => { pen.fillStyle = fill; pen.beginPath(); pen.roundRect(x + 2, 3, wide - 4, HIGH - 6, 18); pen.fill(); if (edge) { pen.strokeStyle = edge; pen.lineWidth = 5; pen.stroke(); } };
@@ -88,8 +89,9 @@ export class Standing {
     let x = (WIDE - first - each * list.length) / 2;
     if (first) {
       box(x, first - 4, 'rgba(6, 10, 10, .78)');
-      write(pen, clock(time), x + first / 2 - 2, goal || most ? 40 : 54, 50, time <= 30 ? '#ff7a5a' : PLAIN, { align: 'center', weight: 800 });
-      if (goal) write(pen, `FIRST TO ${goal}`, x + first / 2 - 2, 83, 21, '#b9b09a', { align: 'center', weight: 700 });
+      write(pen, clock(time), x + first / 2 - 2, goal || most || rule ? 40 : 54, 50, time <= 30 ? '#ff7a5a' : PLAIN, { align: 'center', weight: 800 });
+      if (rule) write(pen, rule, x + first / 2 - 2, 83, 19, '#b9b09a', { align: 'center', weight: 700, room: first - 16 });
+      else if (goal) write(pen, `FIRST TO ${goal}`, x + first / 2 - 2, 83, 21, '#b9b09a', { align: 'center', weight: 700 });
       if (most) write(pen, 'LAST APE WINS', x + first / 2 - 2, 83, 19, '#b9b09a', { align: 'center', weight: 700, room: first - 16 });
       x += first;
     }

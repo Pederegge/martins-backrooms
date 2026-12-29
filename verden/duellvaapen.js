@@ -175,8 +175,8 @@ export class Throws extends Throwing {
     if (mouse && range.guided) return range.guided(from, speed);
     const quick = Math.max(6, Math.hypot(speed.x, speed.z));
     let best = null;
-    for (const f of kind === 'mines' ? [] : range.fighters) { // en mine legges der du peker
-      if (f.id === 'you' || f.down) continue;
+    for (const f of kind === 'mines' ? [] : range.foes('you')) { // en mine legges der du peker
+      if (f.down) continue;
       const far = gap(f.at, from);
       if (far > 14 || range.bane.wallsBetween(from.x, from.z, f.at.x, f.at.z) || range.bane.lofts.between(from, f.chest)) continue;
       const time = far / quick;
@@ -244,7 +244,7 @@ export class Throws extends Throwing {
       if (f.kind === 'spears') this.pierce(f); else this.bounce(f, delta);
       if (f.stuck || f.lamp) continue;
       if (f.kind === 'mines') { if (f.left <= 0) this.gone(f); continue; }
-      const met = f.left < 3.85 || f.who !== 'you' ? range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, f.before, p, 0.1)) : null;
+      const met = f.left < 3.85 || f.who !== 'you' ? range.foes(f.who).find((o) => !o.down && !o.safe && range.touches(o, f.before, p, 0.1)) : null;
       if (f.kind === 'spears') {
         if (!met && f.left > 0) continue;
         if (!met || range.blocks(met, f.before, p, 2) || !range.land(met, f.who, 'spyd', f.before) || !this.sticks(f, met)) this.gone(f);
@@ -290,7 +290,7 @@ export class Throws extends Throwing {
       return;
     }
     f.lamp.glow(Math.max(0, Math.sin(f.age * 4.2)) ** 2);
-    if (range.fighters.some((o) => o.id !== f.who && !o.down && !o.safe && gap(o.at, p) < LAID.near && o.low < p.y + 0.9 && o.top > p.y - 0.3) || range.treads?.(p, LAID.near)) this.sets(f);
+    if (range.foes(f.who).some((o) => !o.down && !o.safe && gap(o.at, p) < LAID.near && o.low < p.y + 0.9 && o.top > p.y - 0.3) || range.treads?.(p, LAID.near)) this.sets(f);
   }
 
   // Klikk.
@@ -391,7 +391,7 @@ export class Throws extends Throwing {
     mesh.scale.setScalar(0.55);
     mesh.quaternion.setFromUnitVectors(AHEAD, V().copy(speed).normalize());
     const p = mesh.position;
-    const met = range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, before, p, 0.05));
+    const met = range.foes(f.who).find((o) => !o.down && !o.safe && range.touches(o, before, p, 0.05));
     if (!met && f.left > 0 && !range.wall(before, p) && p.y > range.floor(p.x, p.z, before.y) && p.y < range.roof(p.x, p.z, before.y)) return;
     this.gone(f);
     if (met && range.blocks(met, before, p, 2)) return;
@@ -451,7 +451,7 @@ export class Rockets extends Bazooka {
       f.mesh.lookAt(p.clone().sub(f.way));
       f.smoke = (f.smoke ?? 0) - delta;
       if (f.smoke < 0) { f.smoke = 0.03; this.puffs.puff(before.x, before.y, before.z, 0.45, 0.8, 0, 0.3, 0); }
-      const met = range.fighters.find((o) => o.id !== f.who && !o.down && !o.safe && range.touches(o, before, p, 0.12));
+      const met = range.foes(f.who).find((o) => !o.down && !o.safe && range.touches(o, before, p, 0.12));
       if (!met && f.left > 0 && p.y > range.floor(p.x, p.z, before.y) + 0.05 && p.y < range.roof(p.x, p.z, before.y) - 0.05 && !range.wall(before, p)) continue;
       f.mesh.removeFromParent();
       this.flying.splice(this.flying.indexOf(f), 1);
@@ -488,7 +488,7 @@ export class Banner extends BanHammer {
     const { game, range } = this;
     if (this.rest || quick > 30 || !(chop || (game.inVR && quick > 2.4))) return false;
     const near = chop ? [0.8, 1.3].map((d) => V(game.forward.x, 0, game.forward.z).normalize().multiplyScalar(d).add(game.head).setY(at.y)) : [at];
-    const f = range.fighters.find((o) => o.id !== 'you' && !o.down && !o.safe && near.some((p) => p.y > o.low - 0.4 && p.y < o.top + 0.45 && gap(p, o.at) < (chop ? 0.62 : 0.5)) && range.apes.clear(game.head, o.at));
+    const f = range.foes('you').find((o) => !o.down && !o.safe && near.some((p) => p.y > o.low - 0.4 && p.y < o.top + 0.45 && gap(p, o.at) < (chop ? 0.62 : 0.5)) && range.apes.clear(game.head, o.at));
     if (!f) return false;
     this.struck = true;
     this.rest = 0.7;
@@ -606,8 +606,8 @@ export class Arsenal {
     const { game } = range;
     const { sword } = game;
     if (!sword.root.visible || !sword.swinging || game.dazed > 0 || (game.inVR && game.arms.hands.R.touch)) return; // en hånd i gulvet er et skritt
-    for (const f of range.fighters) {
-      if (f.id === 'you' || f.down || f.safe || !sword.strikes(f.bot ?? f.pal, f.at.x, f.at.z, f.low + 0.05, f.top, 0.3)) continue;
+    for (const f of range.foes('you')) {
+      if (f.down || f.safe || !sword.strikes(f.bot ?? f.pal, f.at.x, f.at.z, f.low + 0.05, f.top, 0.3)) continue;
       if (!range.apes.clear(game.head, f.at) || range.clock - (this.cuts.get(f.id) ?? -9) < range.law.slash) continue;
       this.cuts.set(f.id, range.clock);
       const at = sword.contact(f.at.x, f.at.z, f.low + 0.05, f.top);
@@ -628,8 +628,8 @@ export class Arsenal {
     pipe.carry(delta, hands.R ?? null, game.inVR && !hands.R ? null : camera, Math.sqrt(game.big ?? 1));
     pipe.sings();
     if (!range.playing || !pipe.root.visible || !pipe.swinging || game.dazed > 0 || (game.inVR && game.arms.hands.R.touch)) return; // en hånd i gulvet er et skritt
-    for (const f of range.fighters) {
-      if (f.id === 'you' || f.down || f.safe || !pipe.strikes(f.bot ?? f.pal, f.at.x, f.at.z, f.low + 0.05, f.top, 0.3)) continue;
+    for (const f of range.foes('you')) {
+      if (f.down || f.safe || !pipe.strikes(f.bot ?? f.pal, f.at.x, f.at.z, f.low + 0.05, f.top, 0.3)) continue;
       if (!range.apes.clear(game.head, f.at) || range.clock - (this.cuts.get(f.id) ?? -9) < range.law.slash) continue;
       this.cuts.set(f.id, range.clock);
       const at = pipe.contact(f.at.x, f.at.z, f.low + 0.05, f.top);
@@ -646,7 +646,7 @@ export class Arsenal {
     const { range } = this;
     const { game } = range;
     const { kite } = game;
-    const f = range.fighters.find((o) => o.id !== 'you' && !o.down && !o.safe && gap(o.at, kite.middle) < REACH + 0.35 && kite.middle.y < o.top + 0.3 && kite.middle.y > o.low - 0.4);
+    const f = range.foes('you').find((o) => !o.down && !o.safe && gap(o.at, kite.middle) < REACH + 0.35 && kite.middle.y < o.top + 0.3 && kite.middle.y > o.low - 0.4);
     if (!f) return;
     kite.hit();
     game.sound.from('dunk', f.chest.toArray(), { level: 1, rate: 0.75, reach: 6 });
