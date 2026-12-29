@@ -10,6 +10,7 @@ import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { hintOf, isOpen } from './laaser.js';
 import { TELLY } from './plantegning.js';
+import { CHROME, CLOTH, LACQUER, PILE, PLASTIC, VINYL, WOOD, block, madeOf } from './stoffer.js';
 import { Console } from './retro/konsoll.js';
 import { Pipes } from './retro/pipelyd.js';
 import { H, W } from './retro/piksler.js';
@@ -68,6 +69,13 @@ function soft(w, h, d, r, [x, y, z], turn = [0, 0, 0]) {
   return g;
 }
 
+// Kanten som er sydd rundt en pute.
+function piping(w, d, r) {
+  const [a, b] = [w / 2 - r * 0.55, d / 2 - r * 0.55];
+  const at = (t) => { const k = t * 2 * Math.PI; const [c, s] = [Math.cos(k), Math.sin(k)]; const f = (v) => Math.sign(v) * Math.abs(v) ** 0.28; return V(a * f(c), 0, b * f(s)); };
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 32 }, (_, i) => at((i + 0.5) / 32)), true), 48, 0.008, 5, true);
+}
+
 const tube = (points, r, n = 10) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => V(...p))), n, r, 6);
 
 export class SofaCorner {
@@ -92,24 +100,28 @@ export class SofaCorner {
 
   build() {
     const parts = [];
-    const put = (g, colour, uneven = 0.06) => parts.push(paint(g, colour, uneven));
-    const box = (size, at, colour, uneven) => put(new THREE.BoxGeometry(...size).translate(...at), colour, uneven);
+    const put = (g, colour, uneven = 0.06, stuff = madeOf(colour)) => parts.push(paint(g, colour, uneven, stuff));
+    const box = (size, at, colour, uneven, stuff) => put(block(...size, 0.006).translate(...at), colour, uneven, stuff);
     // Teppet er ringer som ligger oppå hverandre.
-    [['#5a2f22', 1.36], ['#c8642c', 1.27], ['#e6a23c', 1.0], ['#7a3b2a', 0.72], ['#e9d6a8', 0.42]].forEach(([c, r], i) => put(new THREE.CylinderGeometry(r, r, 0.006, 40).scale(1.6, 1, 1.05).translate(MID, 0.01 + i * 0.0035, SOFA + 0.55), c, 0.14));
+    [['#5a2f22', 1.36], ['#c8642c', 1.27], ['#e6a23c', 1.0], ['#7a3b2a', 0.72], ['#e9d6a8', 0.42]].forEach(([c, r], i) => put(new THREE.CylinderGeometry(r, r, 0.006, 40).scale(1.6, 1, 1.05).translate(MID, 0.01 + i * 0.0035, SOFA + 0.55), c, 0.14, PILE));
+    // Frynsene i kanten av teppet.
+    for (let i = 0; i < 150; i++) { const a = (i / 150) * 2 * Math.PI; put(new THREE.BoxGeometry(0.05, 0.005, 0.026).rotateY(-Math.atan2(Math.sin(a) * 1.6, Math.cos(a) * 1.05) + 0.25 * Math.sin(i * 7.3)).translate(MID + 1.38 * 1.6 * Math.cos(a), 0.008, SOFA + 0.55 + 1.38 * 1.05 * Math.sin(a)), i % 3 ? '#e9d6a8' : '#d3b880', 0.1, CLOTH); }
     // Sofaen: ramme, tre puter, tre ryggputer og to armlener.
     const [cloth, light, dark] = ['#b4552a', '#c96a35', '#8d3f20'];
-    put(soft(WIDE, 0.16, DEEP - 0.04, 0.04, [MID, 0.13, SOFA - 0.02]), dark);
-    put(soft(WIDE, 0.42, 0.18, 0.07, [MID, 0.35, SOFA - DEEP / 2 + 0.06]), dark);
+    put(soft(WIDE, 0.16, DEEP - 0.04, 0.04, [MID, 0.13, SOFA - 0.02]), dark, 0.06, CLOTH);
+    put(soft(WIDE, 0.42, 0.18, 0.07, [MID, 0.35, SOFA - DEEP / 2 + 0.06]), dark, 0.06, CLOTH);
     SPOTS.forEach((x, i) => {
-      put(soft(0.6, 0.13, 0.54, 0.05, [x, SEAT - 0.055, SOFA + 0.07]), i % 2 ? light : cloth, 0.1);
-      put(soft(0.6, 0.32, 0.15, 0.06, [x, 0.43, SOFA - 0.2], [-0.16, 0, 0]), i % 2 ? cloth : light, 0.1);
+      put(soft(0.6, 0.13, 0.54, 0.05, [x, SEAT - 0.055, SOFA + 0.07]), i % 2 ? light : cloth, 0.1, CLOTH);
+      put(piping(0.6, 0.54, 0.05).translate(x, SEAT - 0.012, SOFA + 0.07), dark, 0.05, CLOTH);
+      put(soft(0.6, 0.32, 0.15, 0.06, [x, 0.43, SOFA - 0.2], [-0.16, 0, 0]), i % 2 ? cloth : light, 0.1, CLOTH);
+      put(piping(0.6, 0.32, 0.06).rotateX(-Math.PI / 2 - 0.16).translate(x, 0.43 + 0.0095, SOFA - 0.142), dark, 0.05, CLOTH);
+      for (const [bx, by] of [[-0.14, 0], [0.14, 0]]) put(new THREE.SphereGeometry(0.016, 10, 6).scale(1, 1, 0.5).translate(x + bx, 0.43 + by, SOFA - 0.122), dark, 0, CLOTH);
     });
-    for (const x of RESTS) put(soft(0.18, 0.34, DEEP - 0.02, 0.07, [x, 0.25, SOFA - 0.01]), cloth, 0.08);
+    for (const x of RESTS) put(soft(0.18, 0.34, DEEP - 0.02, 0.07, [x, 0.25, SOFA - 0.01]), cloth, 0.08, CLOTH);
     for (const a of [-1, 1]) for (const b of [-1, 1]) put(new THREE.CylinderGeometry(0.025, 0.018, 0.07, 8).translate(MID + a * (WIDE / 2 - 0.12), 0.035, SOFA + b * 0.28), '#3a2418', 0);
-    put(soft(0.3, 0.28, 0.1, 0.045, [SPOTS[0] + 0.1, 0.42, SOFA - 0.07], [-0.3, 0.2, 0.25]), '#2f8f84', 0.1); // en løs pute
+    put(soft(0.3, 0.28, 0.1, 0.045, [SPOTS[0] + 0.1, 0.42, SOFA - 0.07], [-0.3, 0.2, 0.25]), '#2f8f84', 0.1, CLOTH); // en løs pute
     // Benken under TV-en, og selve TV-en.
-    const wood = (x, y) => (Math.sin(y * 90 + 2.4 * Math.sin(x * 5)) > 0.55 ? '#6e4326' : '#7d4e2c');
-    const plank = (w, h, d, at) => put(new THREE.BoxGeometry(w, h, d, 24, 10, 1).translate(...at), wood, 0.1);
+    const plank = (w, h, d, at) => put(block(w, h, d, 0.008).translate(...at), '#7d4e2c', 0.1, WOOD);
     plank(1.5, 0.05, 0.54, [MID, 0.35, TV]);
     plank(1.5, 0.04, 0.54, [MID, 0.06, TV]);
     for (const s of [-1, 1]) plank(0.05, 0.31, 0.54, [MID + s * 0.72, 0.2, TV]);
@@ -118,12 +130,12 @@ export class SofaCorner {
     plank(GLASS[0] + 0.22, GLASS[1] + 0.2, 0.36, [MID, middle, TV + 0.06]);
     const [bw, bh] = [GLASS[0] / 2, GLASS[1] / 2];
     for (const s of [-1, 1]) {
-      put(soft(0.08, GLASS[1] + 0.14, 0.1, 0.03, [MID + s * (bw + 0.035), middle, front + 0.1]), '#211d1c', 0.02);
-      put(soft(GLASS[0] + 0.14, 0.08, 0.1, 0.03, [MID, middle + s * (bh + 0.035), front + 0.1]), '#211d1c', 0.02);
+      put(soft(0.08, GLASS[1] + 0.14, 0.1, 0.03, [MID + s * (bw + 0.035), middle, front + 0.1]), '#211d1c', 0.02, PLASTIC);
+      put(soft(GLASS[0] + 0.14, 0.08, 0.1, 0.03, [MID, middle + s * (bh + 0.035), front + 0.1]), '#211d1c', 0.02, PLASTIC);
       put(tube([[MID + s * 0.03, middle + bh + 0.1, TV + 0.08], [MID + s * 0.2, middle + bh + 0.26, TV + 0.12]], 0.006, 2), '#b9bec4', 0);
       put(new THREE.SphereGeometry(0.014, 8, 6).translate(MID + s * 0.2, middle + bh + 0.26, TV + 0.12), '#d9dde2', 0);
     }
-    put(new THREE.CylinderGeometry(0.05, 0.07, 0.04, 14).translate(MID, middle + bh + 0.12, TV + 0.08), '#2b2626', 0);
+    put(new THREE.CylinderGeometry(0.05, 0.07, 0.04, 14).translate(MID, middle + bh + 0.12, TV + 0.08), '#2b2626', 0, PLASTIC);
     // Storskjermen: en ramme på to stolper bak TV-en.
     for (const s of [-1, 1]) {
       box([0.1, BIG.y + BIG.high / 2 + 0.06, 0.1], [MID + s * (BIG.wide / 2 + 0.06), (BIG.y + BIG.high / 2 + 0.06) / 2, BIG.z], '#23272a', 0.02);
@@ -131,15 +143,15 @@ export class SofaCorner {
       box([BIG.wide + 0.2, 0.09, 0.12], [MID, BIG.y + s * (BIG.high / 2 + 0.045), BIG.z], '#23272a', 0.02);
       box([BIG.wide + 0.04, 0.025, 0.14], [MID, BIG.y + s * (BIG.high / 2 + 0.045), BIG.z], '#e0672a', 0);
     }
-    for (const [x, z, colour] of POUFS) put(soft(0.52, 0.3, 0.52, 0.13, [x, 0.15, z]), colour, 0.1);
+    for (const [x, z, colour] of POUFS) put(soft(0.52, 0.3, 0.52, 0.13, [x, 0.15, z]), colour, 0.1, CLOTH);
     // Konsollen står på hylla under, med en kassett i, og noen kassetter ved siden av.
     const [cx, cy, cz] = [MID + 0.2, 0.08, TV - 0.1];
-    put(soft(0.42, 0.1, 0.27, 0.018, [cx, cy + 0.05, cz]), '#e4dcc8', 0.03);
+    put(soft(0.42, 0.1, 0.27, 0.018, [cx, cy + 0.05, cz]), '#e4dcc8', 0.03, PLASTIC);
     box([0.42, 0.022, 0.012], [cx, cy + 0.045, cz - 0.134], '#e0672a', 0);
     box([0.18, 0.03, 0.1], [cx, cy + 0.105, cz + 0.03], '#34343c', 0);
     if (isOpen('retro')) box([0.13, 0.09, 0.022], [cx, cy + 0.14, cz + 0.03], '#d8a02c', 0.02);
     for (const [dx, c] of [[-0.15, '#c93a32'], [-0.1, '#4a4a55']]) box([0.03, 0.014, 0.012], [cx + dx, cy + 0.075, cz - 0.134], c, 0);
-    if (isOpen('retro')) [['#2f7dc4', 0], ['#45a457', 0.05], ['#8a4fc0', -0.06]].forEach(([c, a], i) => put(new THREE.BoxGeometry(0.15, 0.022, 0.12).rotateY(a).translate(MID - 0.42, 0.092 + i * 0.024, TV - 0.1), c, 0.03));
+    if (isOpen('retro')) [['#2f7dc4', 0], ['#45a457', 0.05], ['#8a4fc0', -0.06]].forEach(([c, a], i) => put(new THREE.BoxGeometry(0.15, 0.022, 0.12).rotateY(a).translate(MID - 0.42, 0.092 + i * 0.024, TV - 0.1), c, 0.03, PLASTIC));
     put(tube([[cx - 0.1, cy + 0.03, cz + 0.13], [cx - 0.3, 0.09, TV + 0.2], [MID - 0.1, 0.3, TV + 0.26]], 0.007), '#1c1a1a', 0);
     parts.push(cabinet()); // spillemaskinen er med her, så den ikke koster et eget tegnekall
     this.set = new THREE.Mesh(mergeGeometries(parts), roomPaint());
@@ -447,7 +459,7 @@ export class SofaCorner {
 // En kontroller: kryss til venstre, to knapper til høyre. x er mot høyre og z mot deg.
 export function padShape(colour) {
   const parts = [];
-  const put = (g, c) => parts.push(paint(g, c, 0.02));
+  const put = (g, c) => parts.push(paint(g, c, 0.02, PLASTIC));
   put(soft(0.2, 0.03, 0.09, 0.012, [0, 0, 0]), '#e4dcc8');
   put(new THREE.BoxGeometry(0.18, 0.004, 0.07).translate(0, 0.0155, 0), '#3a3a44');
   put(new THREE.BoxGeometry(0.05, 0.01, 0.016).translate(-0.056, 0.02, 0), '#15151a');

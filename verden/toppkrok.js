@@ -1,7 +1,7 @@
 // Krokene på toppen av jungelen: et lite bål i en steinskål, saccosekker rundt, et teppe og lyslenker over. Det er en på hvert av de store dekkene.
 // Her står bare hvor alt er og hvordan det ser ut. Det man kan gjøre der, står i toppleker.js.
 import * as THREE from 'three';
-import { air } from './ruinlys.js';
+import { CLAY, CLOTH, FRUIT, METAL, PLAIN, ROCK, air } from './ruinlys.js';
 import { bag, seat } from './sitteplass.js';
 import { DECKS, FIRE } from './toppkart.js';
 import { night } from './villstoff.js';
@@ -68,13 +68,13 @@ function nook(n, wood, bark, bulbs) {
   const SIDES = 22;
   for (const [r0, r1, tint] of [[0.5, 1.02, CREAM], [1.02, 1.2, n.tints[0]], [1.2, 1.72, CREAM], [1.72, 1.86, n.tints[1]]]) for (let i = 0; i < SIDES; i++) {
     const [a, b] = [(i / SIDES) * 6.2832, ((i + 1) / SIDES) * 6.2832];
-    wood.quad(spot(a, r0, 0.016), spot(b, r0, 0.016), spot(b, r1, 0.016), spot(a, r1, 0.016), tint, null, 0.004);
+    wood.as(CLOTH).quad(spot(a, r0, 0.016), spot(b, r0, 0.016), spot(b, r1, 0.016), spot(a, r1, 0.016), tint);
   }
   for (const { x: bx, z: bz, a, k } of bagsOf(n)) bag(wood, k ? 0.46 : 0.52, false, new THREE.Matrix4().makeRotationY(Math.atan2(x - bx, z - bz)).setPosition(bx, h + 0.02, bz), n.tints[k + 1], { around: 18, rings: 11, sewn: false });
   // Skåla: en flat stein under, en krans av steiner, og ved i midten.
   bark.tube([x, h, z], [x, h + 0.07, z], 0.44, [0.6, 0.6, 0.63], 16, 0.42);
   bark.tube([x, h + 0.05, z], [x, h + BOWL - 0.04, z], 0.2, [0.55, 0.55, 0.58], 14, 0.38);
-  for (let i = 0; i < 10; i++) { const a = i * 0.628; bark.add(new THREE.DodecahedronGeometry(0.105, 0), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(i, i * 2, i)).setPosition(x + cos(a) * 0.35, h + BOWL - 0.02, z + sin(a) * 0.35), [0.72, 0.72, 0.75], 0.5); }
+  for (let i = 0; i < 10; i++) { const a = i * 0.628; wood.as(ROCK).add(new THREE.IcosahedronGeometry(0.11, 1), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(i, i * 2, i)).setPosition(x + cos(a) * 0.35, h + BOWL - 0.02, z + sin(a) * 0.35), [0.72, 0.72, 0.75], 0.5); }
   for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; bark.rod([x + cos(a) * 0.24, h + BOWL - 0.03, z + sin(a) * 0.24], [x - cos(a) * 0.05, h + BOWL + 0.15, z - sin(a) * 0.05], 0.035, [0.4, 0.32, 0.25], 6); }
   // Tre stolper bak, med lyslenker imellom og ut mot de to siste.
   const posts = [-2, -1, 1, 2].map((k) => spot(n.open + Math.PI + k * 0.72, 1.95, 0));
@@ -85,17 +85,19 @@ function nook(n, wood, bark, bulbs) {
 
 export function drum(wood, bark, { x, y, z, high, r }) {
   const h = y - high;
-  bark.tube([x, h, z], [x, h + high * 0.45, z], r * 0.72, [1.25, 0.6, 0.35], 18, r * 0.66);
-  bark.tube([x, h + high * 0.45, z], [x, y - 0.01, z], r * 0.66, [1.25, 0.6, 0.35], 18, r);
-  wood.tube([x, y - 0.012, z], [x, y, z], r * 0.97, [3, 2.6, 2.0], 18);
-  for (const k of [0.9, 0.52]) wood.tube([x, h + high * k - 0.02, z], [x, h + high * k + 0.02, z], r * (k > 0.8 ? 0.97 : 0.7) + 0.012, GOLD, 18);
-  for (let i = 0; i < 10; i++) { const [a, b] = [i * 0.628, (i + 0.5) * 0.628]; for (const c of [b, b - 0.628]) wood.rod([x + cos(a) * r * 0.99, h + high * 0.9, z + sin(a) * r * 0.99], [x + cos(c) * r * 0.71, h + high * 0.53, z + sin(c) * r * 0.71], 0.007, CREAM, 3); }
+  const plain = wood.as(PLAIN);
+  plain.tube([x, h, z], [x, h + high * 0.45, z], r * 0.72, [1.5, 0.72, 0.42], 18, r * 0.66);
+  plain.tube([x, h + high * 0.45, z], [x, y - 0.01, z], r * 0.66, [1.5, 0.72, 0.42], 18, r);
+  wood.as(CLOTH).tube([x, y - 0.012, z], [x, y, z], r * 0.97, [3, 2.6, 2.0], 18);
+  for (const k of [0.9, 0.52]) wood.as(METAL).tube([x, h + high * k - 0.02, z], [x, h + high * k + 0.02, z], r * (k > 0.8 ? 0.97 : 0.7) + 0.012, GOLD, 18);
+  for (let i = 0; i < 10; i++) { const [a, b] = [i * 0.628, (i + 0.5) * 0.628]; for (const c of [b, b - 0.628]) wood.as(CLOTH).rod([x + cos(a) * r * 0.99, h + high * 0.9, z + sin(a) * r * 0.99], [x + cos(c) * r * 0.71, h + high * 0.53, z + sin(c) * r * 0.71], 0.007, CREAM, 3); }
 }
 
 // Et kokosnøttskall med noe godt i, sugerør og en skive frukt. taste -1 er et tomt skall.
 export const TASTES = [{ name: 'Mango', tint: [3.4, 1.7, 0.2] }, { name: 'Berry', tint: [3.2, 0.5, 1.1] }, { name: 'Lime', tint: [1.4, 3, 0.4] }];
-export function cup(pile, [x, y, z], taste) {
-  pile.add(new THREE.SphereGeometry(0.075, 16, 9, 0, 6.2832, 1.35, 1.8), new THREE.Matrix4().makeTranslation(x, y + 0.03, z), [0.78, 0.48, 0.28], 0.3);
+export function cup(wood, [x, y, z], taste) {
+  const [pile, shell] = [wood.as(FRUIT), wood.as(PLAIN)];
+  shell.add(new THREE.SphereGeometry(0.075, 16, 9, 0, 6.2832, 1.35, 1.8), new THREE.Matrix4().makeTranslation(x, y + 0.03, z), [0.78, 0.48, 0.28], 0.3);
   pile.tube([x, y + 0.036, z], [x, y + 0.05, z], 0.076, [3.3, 3, 2.5], 16, 0.074);
   pile.tube([x, y + 0.03, z], [x, y + 0.053, z], 0.062, TASTES[taste]?.tint ?? [0.5, 0.32, 0.2], 14);
   pile.rod([x - 0.02, y + 0.03, z + 0.02], [x - 0.055, y + 0.16, z + 0.03], 0.006, [3.2, 0.8, 0.8], 6);
@@ -105,7 +107,8 @@ export function cup(pile, [x, y, z], taste) {
 function cafe(wood, bark, green, bulbs) {
   const { x, z, h, top, long } = CAFE;
   const [a, b] = [z - long / 2, z + long / 2];
-  wood.box([x, h + top, z], [0.62, 0.07, long + 0.16], { tint: [1.7, 1.2, 0.7] });
+  const [cloth, plain] = [wood.as(CLOTH), wood.as(PLAIN)];
+  plain.box([x, h + top, z], [0.62, 0.07, long + 0.16], { tint: [1.7, 1.2, 0.7] });
   for (let i = 0; i < 12; i++) wood.tube([x - 0.2, h, a + (i + 0.5) * (long / 12)], [x - 0.2, h + top - 0.03, a + (i + 0.5) * (long / 12)], 0.1, i % 2 ? [1.6, 1.5, 0.6] : [1.3, 1.3, 0.5], 10);
   for (const c of [a, b]) bark.rod([x - 0.2, h, c], [x - 0.2, h + 2.35, c], 0.055, [1.05, 0.9, 0.68], 8);
   for (const c of [a, b]) bark.rod([x + 0.75, h, c], [x + 0.75, h + 2.05, c], 0.055, [1.05, 0.9, 0.68], 8);
@@ -114,18 +117,18 @@ function cafe(wood, bark, green, bulbs) {
     const [p, q] = [a - 0.25 + i * ((long + 0.5) / 9), a - 0.25 + (i + 1) * ((long + 0.5) / 9)];
     const c = i % 2 ? CREAM : [2.9, 0.8, 0.45];
     const [e, f] = [[x - 0.62, h + 2.3], [x + 0.95, h + 2.06]];
-    wood.quad([e[0], e[1], q], [f[0], f[1], q], [f[0], f[1], p], [e[0], e[1], p], c, null, 0.01);
-    wood.quad([e[0], e[1], p], [f[0], f[1], p], [f[0], f[1], q], [e[0], e[1], q], c.map((k) => k * 0.7), null, 0.01);
-    wood.quad([e[0], e[1], p], [e[0], e[1] - 0.2, (p + q) / 2], [e[0], e[1] - 0.2, (p + q) / 2], [e[0], e[1], q], c, null, 0.01);
+    cloth.quad([e[0], e[1], q], [f[0], f[1], q], [f[0], f[1], p], [e[0], e[1], p], c);
+    cloth.quad([e[0], e[1], p], [f[0], f[1], p], [f[0], f[1], q], [e[0], e[1], q], c.map((k) => k * 0.7));
+    cloth.quad([e[0], e[1], p], [e[0], e[1] - 0.2, (p + q) / 2], [e[0], e[1] - 0.2, (p + q) / 2], [e[0], e[1], q], c);
   }
   for (const c of CUPS) cup(wood, [c.x, c.y - 0.035, c.z], c.taste);
   wood.box([x + 0.84, h, z + 0.15], [0.46, 0.2, 0.52], { tint: [1.5, 1.1, 0.65] }); // kassa Pip står på når han mikser
   // Krakker foran, bjella, og en kurv med kokosnøtter.
-  for (const k of [-0.6, 0.6]) { bark.tube([x - 0.85, h, z + k], [x - 0.85, h + 0.24, z + k], 0.17, [1.1, 0.95, 0.75], 14, 0.19); wood.tube([x - 0.85, h + 0.24, z + k], [x - 0.85, h + 0.28, z + k], 0.2, k < 0 ? TEAL : PINK, 16); }
-  wood.tube([BELL.x, BELL.y - 0.02, BELL.z], [BELL.x, BELL.y, BELL.z], 0.075, [0.8, 0.5, 0.3], 14);
-  wood.add(new THREE.SphereGeometry(0.06, 14, 8, 0, 6.2832, 0, 1.5708), new THREE.Matrix4().makeTranslation(BELL.x, BELL.y, BELL.z), [3.4, 2.2, 0.6], 0.3);
-  wood.add(new THREE.SphereGeometry(0.014, 8, 6), new THREE.Matrix4().makeTranslation(BELL.x, BELL.y + 0.068, BELL.z), CREAM, 0.3);
-  for (let i = 0; i < 9; i++) { const c = i * 2.4; const e = i < 6 ? 0.17 : 0.07; wood.add(new THREE.SphereGeometry(0.1, 8, 6), new THREE.Matrix4().makeTranslation(x + 0.6 + cos(c) * e, h + (i < 6 ? 0.36 : 0.5), a + 0.35 + sin(c) * e), [0.75, 0.48, 0.28], 0.3); }
+  for (const k of [-0.6, 0.6]) { bark.tube([x - 0.85, h, z + k], [x - 0.85, h + 0.24, z + k], 0.17, [1.1, 0.95, 0.75], 14, 0.19); cloth.tube([x - 0.85, h + 0.24, z + k], [x - 0.85, h + 0.28, z + k], 0.2, k < 0 ? TEAL : PINK, 16); }
+  plain.tube([BELL.x, BELL.y - 0.02, BELL.z], [BELL.x, BELL.y, BELL.z], 0.075, [0.8, 0.5, 0.3], 14);
+  wood.as(METAL).add(new THREE.SphereGeometry(0.06, 14, 8, 0, 6.2832, 0, 1.5708), new THREE.Matrix4().makeTranslation(BELL.x, BELL.y, BELL.z), [3.4, 2.2, 0.6], 0.3);
+  wood.as(METAL).add(new THREE.SphereGeometry(0.014, 8, 6), new THREE.Matrix4().makeTranslation(BELL.x, BELL.y + 0.068, BELL.z), CREAM, 0.3);
+  for (let i = 0; i < 9; i++) { const c = i * 2.4; const e = i < 6 ? 0.17 : 0.07; plain.add(new THREE.SphereGeometry(0.1, 8, 6), new THREE.Matrix4().makeTranslation(x + 0.6 + cos(c) * e, h + (i < 6 ? 0.36 : 0.5), a + 0.35 + sin(c) * e), [0.75, 0.48, 0.28], 0.3); }
   bark.tube([x + 0.6, h, a + 0.35], [x + 0.6, h + 0.32, a + 0.35], 0.2, [1.5, 1.1, 0.6], 14, 0.27);
   string(wood, [x - 0.62, h + 2.25, a - 0.2], [x - 0.62, h + 2.25, b + 0.2], 0.14, bulbs);
   string(wood, [x - 0.2, h + 2.3, a], [53, h + 2.6, 80.2], 0.4, bulbs);
@@ -137,8 +140,8 @@ function rack(wood, bark, { x, z, h }) {
 }
 
 export function jar(wood, bark, { x, z, h }) {
-  bark.tube([x, h, z], [x, h + 0.24, z], 0.085, [1.3, 0.62, 0.36], 14, 0.11);
-  for (let i = 0; i < 4; i++) { const a = i * 1.6 + x; const tip = [x + cos(a) * 0.11, h + 0.58, z + sin(a) * 0.11]; wood.rod([x + cos(a) * 0.03, h + 0.1, z + sin(a) * 0.03], tip, 0.008, [1.4, 1.1, 0.75], 5); wood.add(new THREE.CapsuleGeometry(0.026, 0.06, 2, 6), new THREE.Matrix4().makeTranslation(tip[0], tip[1] - 0.02, tip[2]), [3.4, 2.8, 1.3], 0.3); }
+  wood.as(CLAY).tube([x, h, z], [x, h + 0.24, z], 0.085, [2.4, 1.05, 0.55], 14, 0.11);
+  for (let i = 0; i < 4; i++) { const a = i * 1.6 + x; const tip = [x + cos(a) * 0.11, h + 0.58, z + sin(a) * 0.11]; wood.rod([x + cos(a) * 0.03, h + 0.1, z + sin(a) * 0.03], tip, 0.008, [1.4, 1.1, 0.75], 5); wood.as(CLOTH).add(new THREE.CapsuleGeometry(0.026, 0.06, 2, 6), new THREE.Matrix4().makeTranslation(tip[0], tip[1] - 0.02, tip[2]), [3.4, 2.8, 1.3], 0.3); }
 }
 
 // Lysene i lenkene: en liten, varm kjerne og et svakt skinn. De kommer fram når det skumrer, og er ett tegnekall for alle.

@@ -5,7 +5,7 @@ import { Shade, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies } from './dyr.js';
 import * as look from './flater.js';
 import { country, crowns, HAZE, farFalls, flock, heaven, lake, sky } from './kronehimmel.js';
-import { DUSTY, Pile, air, falling } from './ruinlys.js';
+import { CLOTH, DUSTY, Pile, ROCK, air, falling } from './ruinlys.js';
 import { cosy } from './toppkrok.js';
 import { lounge } from './sitteplass.js';
 import { breathe, rollB as roll } from './smaatt.js';
@@ -312,7 +312,7 @@ function undersides() {
 // Det som gjør det til et sted å være: bålet med stokker rundt, hengekøyer, flagg, og en kikkert øverst.
 function camp(wood, bark, green) {
   const h = DECKS[1][4];
-  for (let i = 0; i < 13; i++) { const a = (i / 13) * 6.28; bark.add(new THREE.DodecahedronGeometry(0.17 + 0.05 * roll(i), 0), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(i, i * 2, i)).setPosition(FIRE.x + Math.cos(a) * 0.72, h + 0.08, FIRE.z + Math.sin(a) * 0.72), [0.7, 0.7, 0.72], 0.5); }
+  for (let i = 0; i < 13; i++) { const a = (i / 13) * 6.28; wood.as(ROCK).add(new THREE.IcosahedronGeometry(0.17 + 0.05 * roll(i), 1), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(i, i * 2, i)).setPosition(FIRE.x + Math.cos(a) * 0.72, h + 0.08, FIRE.z + Math.sin(a) * 0.72), [1.25, 1.22, 1.16], 0.5); }
   for (let i = 0; i < 5; i++) { const a = i * 1.26; bark.rod([FIRE.x + Math.cos(a) * 0.46, h + 0.04, FIRE.z + Math.sin(a) * 0.46], [FIRE.x - Math.cos(a) * 0.06, h + 0.36, FIRE.z - Math.sin(a) * 0.06], 0.055, [0.45, 0.36, 0.28], 7); }
   for (const a of [0.5, 2.1, 3.7, 5.2]) {
     const [x, z] = [FIRE.x + Math.cos(a) * 2.5, FIRE.z + Math.sin(a) * 2.5];
@@ -326,8 +326,8 @@ function camp(wood, bark, green) {
     for (const s of [-1, 1]) bark.rod([x + ux * long * s * 1.1, y - 0.1, z + uz * long * s * 1.1], [x + ux * long * s * 1.2, y + 1.7, z + uz * long * s * 1.2], 0.075, [1, 0.88, 0.7], 8);
     const at = (t, s) => [x + ux * long * (t * 2 - 1) * 1.1 + uz * s * 0.42 * Math.sin(Math.PI * t), y + 1.4 - 0.95 * Math.sin(Math.PI * t) ** 0.8 + 0.17 * s * s, z + uz * long * (t * 2 - 1) * 1.1 + ux * s * 0.42 * Math.sin(Math.PI * t)];
     for (let i = 0; i < 12; i++) for (let k = -2; k < 2; k++) {
-      const c = i % 4 < 2 ? [2.1, 0.75, 0.35] : [2.3, 1.75, 0.95];
-      wood.quad(at(i / 12, k / 2), at((i + 1) / 12, k / 2), at((i + 1) / 12, (k + 1) / 2), at(i / 12, (k + 1) / 2), c);
+      const c = i % 4 < 2 ? [3, 0.8, 0.42] : [3, 2.4, 1.6];
+      wood.as(CLOTH).quad(at(i / 12, k / 2), at((i + 1) / 12, k / 2), at((i + 1) / 12, (k + 1) / 2), at(i / 12, (k + 1) / 2), c);
     }
   }
   // Flagg i tau over dekkene.
@@ -339,8 +339,7 @@ function camp(wood, bark, green) {
       const [p, q, m] = [at((i - 0.32) / many), at((i + 0.32) / many), at(i / many)];
       const c = [[2.4, 0.6, 0.35], [2.5, 1.7, 0.4], [0.5, 1.3, 1.6], [2.2, 2, 1.7], [0.8, 1.6, 0.6]][Math.floor(roll(seed + i) * 5)];
       const low = [m[0], m[1] - 0.34, m[2]];
-      wood.quad(p, q, low, low, c, null, 0.02);
-      wood.quad(q, p, low, low, c, null, 0.02);
+      wood.as(CLOTH).quad(p, q, low, low, c.map((e) => e * 1.35));
     }
   };
   for (const [x, z] of [[48.3, 49.3], [63.7, 49.3], [48.3, 64.7], [63.7, 64.7]]) bark.rod([x, h - 0.3, z], [x, h + 3.7, z], 0.07, [1, 0.88, 0.7], 8);

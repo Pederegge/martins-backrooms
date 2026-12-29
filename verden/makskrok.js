@@ -8,6 +8,7 @@ import { Buttons } from './knapper.js';
 import { Max, hasMax } from './max.js';
 import { buy, owns, points, putOn, stamp } from './oppgaver.js';
 import { ICE as ON, PALE, SOFT as DIM, SUN as GOLD, backdrop, headline, write } from './tavlestil.js';
+import { CLOTH, FOOD, WOOD, block } from './stoffer.js';
 import { goodOf } from './varer.js';
 import { gap } from './smaatt.js';
 
@@ -20,17 +21,29 @@ const FETCH = 14;            // sekunder han prøver å hente en leke før han g
 const V = (...a) => new THREE.Vector3(...a);
 
 function furniture() {
+  // Kanten på kurven er en tykk pølse som er sydd i ti deler.
+  const roll = new THREE.TorusGeometry(BED.r, 0.075, 16, 100).rotateX(Math.PI / 2);
+  const at = roll.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const a = Math.atan2(at.getZ(i), at.getX(i));
+    const full = 0.8 + 0.26 * Math.abs(Math.sin(a * 5)) ** 0.5;
+    const [cx, cz] = [Math.cos(a) * BED.r, Math.sin(a) * BED.r];
+    at.setXYZ(i, cx + (at.getX(i) - cx) * full, at.getY(i) * full, cz + (at.getZ(i) - cz) * full);
+  }
+  roll.computeVertexNormals();
+  const pad = new THREE.SphereGeometry(BED.r * 0.95, 36, 12, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1, 0.14, 1);
   const parts = [
-    paint(new THREE.TorusGeometry(BED.r, 0.075, 14, 48).rotateX(Math.PI / 2).scale(1.12, 1, 0.92).translate(BED.x, 0.07, BED.z), '#b8322c', 0.08),
-    paint(new THREE.CylinderGeometry(BED.r, BED.r, 0.05, 40).scale(1.12, 1, 0.92).translate(BED.x, 0.03, BED.z), '#e9d9b8', 0.08),
-    paint(new THREE.CylinderGeometry(0.016, 0.02, SIGN.low + 0.02, 10).translate(SIGN.x, SIGN.low / 2, SIGN.z - 0.03), '#7a4a22', 0.05),
-    paint(new THREE.CylinderGeometry(0.1, 0.11, 0.025, 24).translate(SIGN.x, 0.013, SIGN.z - 0.03), '#7a4a22', 0.05),
-    paint(new THREE.BoxGeometry(SIGN.wide + 0.05, SIGN.high + 0.05, 0.03).translate(SIGN.x, SIGN.low + SIGN.high / 2, SIGN.z - 0.018), '#7a4a22', 0.05),
+    paint(roll.scale(1.12, 1, 0.92).translate(BED.x, 0.07, BED.z), '#b8322c', 0.08, CLOTH),
+    paint(pad.scale(1.12, 1, 0.92).translate(BED.x, 0.025, BED.z), '#e9d9b8', 0.08, CLOTH),
+    paint(new THREE.CylinderGeometry(BED.r, BED.r, 0.05, 40).scale(1.12, 1, 0.92).translate(BED.x, 0.03, BED.z), '#e9d9b8', 0.08, CLOTH),
+    paint(new THREE.CylinderGeometry(0.016, 0.02, SIGN.low + 0.02, 10).translate(SIGN.x, SIGN.low / 2, SIGN.z - 0.03), '#7a4a22', 0.05, WOOD),
+    paint(new THREE.CylinderGeometry(0.1, 0.11, 0.025, 24).translate(SIGN.x, 0.013, SIGN.z - 0.03), '#7a4a22', 0.05, WOOD),
+    paint(block(SIGN.wide + 0.05, SIGN.high + 0.05, 0.03, 0.007).translate(SIGN.x, SIGN.low + SIGN.high / 2, SIGN.z - 0.018), '#7a4a22', 0.05, WOOD),
   ];
   // Et bein ligger på kanten av kurven.
   const bone = [new THREE.CylinderGeometry(0.014, 0.014, 0.12, 10).rotateZ(Math.PI / 2)];
   for (const [s, k] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) bone.push(new THREE.SphereGeometry(0.02, 12, 8).translate(s * 0.062, 0, k * 0.014));
-  for (const g of bone) parts.push(paint(g.rotateY(0.5).translate(BED.x + 0.44, 0.02, BED.z + 0.24), '#f3ead2', 0.03));
+  for (const g of bone) parts.push(paint(g.rotateY(0.5).translate(BED.x + 0.44, 0.02, BED.z + 0.24), '#f3ead2', 0.03, FOOD));
   return new THREE.Mesh(mergeGeometries(parts), roomPaint());
 }
 

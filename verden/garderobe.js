@@ -14,6 +14,7 @@ import { roomPaint } from './hatter.js';
 import { Buttons } from './knapper.js';
 import { OPENING, WARDROBE } from './plantegning.js';
 import { Mirror } from './speil.js';
+import { CHROME, CLOTH, VELVET, WOOD, block, madeOf } from './stoffer.js';
 import * as board from './tavlestil.js';
 import { homeApe } from '../monstre/valgt.js';
 
@@ -31,7 +32,7 @@ const SIDES = {
 
 const SWITCH = { id: 'bryter', name: 'ALL OPEN', side: 'switch' }; // bryteren bak speilet, på den ledige plassen på tavla
 
-const box = (w, h, d, x, y, z, c) => colour(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
+const box = (w, h, d, x, y, z, c) => colour(block(w, h, d, 0.01).translate(x, y, z), c, 0.06, madeOf(c));
 
 // Rammen rundt en tavle eller et speil, og lyspærene på den. low er underkanten.
 function bulbs(wide, high, low, wood, lamp, z = 0.12) {
@@ -44,7 +45,7 @@ function bulbs(wide, high, low, wood, lamp, z = 0.12) {
   const lamps = [];
   const put = (x, y) => {
     lamps.push(colour(new THREE.SphereGeometry(0.026, 10, 7).translate(x, y, z + 0.068), lamp, 0));
-    frame.push(colour(new THREE.CylinderGeometry(0.02, 0.024, 0.02, 10).rotateX(Math.PI / 2).translate(x, y, z + 0.052), '#e8bf66'));
+    frame.push(colour(new THREE.CylinderGeometry(0.02, 0.024, 0.02, 10).rotateX(Math.PI / 2).translate(x, y, z + 0.052), '#e8bf66', 0.05, CHROME));
   };
   const along = Math.round(wide / 0.26);
   for (let i = 0; i <= along; i++) put(-(wide + thick) / 2 + i * (wide + thick) / along, mid + (high + thick) / 2);
@@ -216,7 +217,7 @@ function drape(x, z, wide, high, tone) {
   g.computeVertexNormals();
   const dark = new THREE.Color(tone).multiplyScalar(0.45);
   const lit = new THREE.Color(tone);
-  return colour(g, (px, py, pz) => dark.clone().lerp(lit, THREE.MathUtils.clamp(0.5 + (pz - z) * 9, 0, 1)), 0.05);
+  return colour(g, (px, py, pz) => dark.clone().lerp(lit, THREE.MathUtils.clamp(0.5 + (pz - z) * 9, 0, 1)), 0.05, VELVET);
 }
 
 // Stativet med kostymer, langs veggen. Hvert plagg er en myk form på en henger.
@@ -226,8 +227,14 @@ function rail(x, z) {
   for (const m of [-0.72, 0.72]) parts.push(box(0.44, 0.03, 0.05, x, 0.015, z + m, brass));
   ['#5aa2ec', '#f0c65a', '#b46ac4', '#7d848c', '#e0594f', '#6cb87c'].forEach((tone, i) => {
     const [along, long] = [z - 0.55 + i * 0.22, 0.62 + 0.13 * ((i * 7) % 3)];
-    const outline = [[0.03, 0.05], [0.13, 0], [0.17, -0.1], [0.14, -0.3], [0.2, -long]].map(([w, y]) => new THREE.Vector2(w, y));
-    parts.push(colour(new THREE.LatheGeometry(outline, 14).scale(1, 1, 0.42).translate(x, 1.26, along), tone));
+    // Skuldre, liv og et skjørt som faller i folder, og to ermer ned langs siden.
+    const outline = [[0.035, 0.05], [0.1, 0.02], [0.155, -0.02], [0.165, -0.08], [0.14, -0.2], [0.132, -0.275], [0.14, -0.28], [0.14, -0.31], [0.134, -0.315], [0.165, -0.3 - (long - 0.3) * 0.5], [0.2, -long]].map(([w, y]) => new THREE.Vector2(w, y));
+    const g = new THREE.LatheGeometry(outline, 48);
+    const at = g.attributes.position;
+    for (let k = 0; k < at.count; k++) { const [px, py, pz] = [at.getX(k), at.getY(k), at.getZ(k)]; const f = 1 + 0.13 * Math.max(0, (-0.22 - py) / (long - 0.22)) * Math.sin(Math.atan2(pz, px) * 6 + i * 2); at.setXYZ(k, px * f, py, pz * f); }
+    g.computeVertexNormals();
+    parts.push(colour(g.scale(1, 1, 0.42).translate(x, 1.26, along), (_, py) => (Math.abs(py - 0.965) < 0.018 ? '#2a1d18' : tone), 0.08, CLOTH));
+    for (const m of [-1, 1]) parts.push(colour(new THREE.CapsuleGeometry(0.036, 0.26, 4, 12).scale(1, 1, 0.8).rotateZ(m * 0.34).translate(x + m * 0.205, 1.08, along), tone, 0.08, CLOTH));
     parts.push(box(0.012, 0.09, 0.012, x, 1.33, along, '#b9bec0'));
   });
   return parts;
@@ -239,10 +246,12 @@ const LIES = 1.6;              // sekunder
 const SWIPE = 1.6;             // så fort må hånden komme, i meter i sekundet
 let doll = null;
 const dollShape = () => doll ??= mergeGeometries([
-  colour(new THREE.CylinderGeometry(0.2, 0.24, 0.05, 20).translate(0, 0.025, 0), '#8a5a30'), box(0.05, 0.5, 0.05, 0, 0.28, 0, '#8a5a30'),
-  colour(new THREE.LatheGeometry([[0.02, 0.5], [0.15, 0.52], [0.13, 0.68], [0.19, 0.9], [0.17, 1.0], [0.05, 1.05], [0.05, 1.12]].map(([w, y]) => new THREE.Vector2(w, y)), 18).scale(1, 1, 0.72), (x, y) => (y > 0.76 && y < 0.8 ? '#a3262a' : '#e6cfa3')),
-  colour(new THREE.SphereGeometry(0.12, 16, 12).scale(0.9, 1.1, 0.9).translate(0, 1.22, 0), '#e6cfa3'),
-  ...[0.1, 0.065, 0.03].map((r, i) => colour(new THREE.CylinderGeometry(r, r, 0.006, 20).rotateX(Math.PI / 2).translate(0, 0.9, 0.137 + i * 0.004), i % 2 ? '#f4ead2' : '#d8413a')), // blinken på brystet
+  colour(new THREE.CylinderGeometry(0.2, 0.24, 0.05, 20).translate(0, 0.025, 0), '#8a5a30', 0.06, WOOD), box(0.05, 0.5, 0.05, 0, 0.28, 0, '#8a5a30'),
+  colour(new THREE.LatheGeometry([[0.02, 0.5], [0.15, 0.52], [0.13, 0.68], [0.19, 0.9], [0.17, 1.0], [0.05, 1.05], [0.05, 1.12]].map(([w, y]) => new THREE.Vector2(w, y)), 28).scale(1, 1, 0.72), (x, y) => (y > 0.76 && y < 0.8 ? '#a3262a' : '#e6cfa3'), 0.08, CLOTH),
+  colour(new THREE.SphereGeometry(0.12, 28, 20).scale(0.9, 1.1, 0.9).translate(0, 1.22, 0), '#e6cfa3', 0.08, CLOTH),
+  ...[0.1, 0.065, 0.03].map((r, i) => colour(new THREE.CylinderGeometry(r, r, 0.006, 20).rotateX(Math.PI / 2).translate(0, 0.9, 0.137 + i * 0.004), i % 2 ? '#f4ead2' : '#d8413a', 0.05, CLOTH)), // blinken på brystet
+  // Sømmen midt foran, og knappene på hodet.
+  ...Array.from({ length: 9 }, (_, i) => colour(new THREE.BoxGeometry(0.022, 0.005, 0.004).rotateZ(0.3).translate(0, 1.11 + i * 0.026, 0.1 - 0.006 * Math.abs(i - 4) ** 1.35 + 0.004), '#6b4a34', 0, CLOTH)),
 ]);
 
 class Doll {

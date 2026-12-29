@@ -10,6 +10,7 @@ import { Chimp, loadApes } from './ape.js';
 import { paint } from './formfarge.js';
 import { HandTrail } from './haandspor.js';
 import { roomPaint } from './hatter.js';
+import { LACQUER } from './stoffer.js';
 import { Buttons } from './knapper.js';
 import { LEVELS } from './nivaaer.js';
 import { buy, owns, points, priceOf, putOn, stamp, worn } from './oppgaver.js';
@@ -54,7 +55,7 @@ const canvasOf = (wide, high) => {
 // Scenen, søylene, taket og pulten er mørkt metall i én form. Det er apene og lyslistene som lyser.
 function furniture() {
   const parts = [];
-  const add = (g, colour = METAL, soft = 0.05) => parts.push(paint(g, colour, soft));
+  const add = (g, colour = METAL, soft = 0.05) => parts.push(paint(g, colour, soft, LACQUER));
   const box = (w, h, d, x, y, z, colour) => add(new THREE.BoxGeometry(w, h, d).translate(x, y, z), colour);
   const { x, wide, high } = STAGE;
   const lay = (h, size = 1) => new THREE.ExtrudeGeometry(stageShape(), { depth: h, bevelEnabled: false, curveSegments: 28 }).rotateX(-Math.PI / 2).scale(size, 1, size);
@@ -283,7 +284,7 @@ export class Shop {
     const [w, h] = [DOOR.wide, DOOR.high];
     const post = new THREE.CylinderGeometry(0.035, 0.05, DOOR.y - 0.03, 18).translate(0, (DOOR.y - 0.03) / 2 - DOOR.y, -0.03).rotateX(-DOOR.tilt);
     const foot = new THREE.CylinderGeometry(0.2, 0.22, 0.025, 32).translate(0, 0.013 - DOOR.y, -0.03).rotateX(-DOOR.tilt);
-    const metal = [new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.04).translate(0, 0, -0.024), post, foot].map((g) => paint(g, METAL, 0.05)).map((g) => (g.index ? g.toNonIndexed() : g));
+    const metal = [new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.04).translate(0, 0, -0.024), post, foot].map((g) => paint(g, METAL, 0.05, LACQUER)).map((g) => (g.index ? g.toNonIndexed() : g));
     door.add(new THREE.Mesh(mergeGeometries(metal), roomPaint()), lights([...[-1, 1].flatMap((s) => [bar(w + 0.05, 0.011, 0.012, 0, s * (h / 2 + 0.02), 0, '#fff3cf'), bar(0.011, h + 0.05, 0.012, s * (w / 2 + 0.02), 0, 0, '#fff3cf')])]), halo(w, h, SUN, 0.5, 0.22));
     door.children[2].position.z = -0.05;
     const { pen, map, mesh } = this.sign = this.face(door, w, h, V(0, 0, 0));

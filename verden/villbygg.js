@@ -6,7 +6,7 @@ import { Shade, leafy, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies, idol, loadBeasts } from './dyr.js';
 import { finish } from './hemmelig.js';
 import { sign } from './skilt.js';
-import { MOODS, Pile, falling, grit, gritMany, picture, skyDome, tuftsOfPalm, cards, air } from './ruinlys.js';
+import { CLOTH, MOODS, Pile, ROCK, falling, grit, gritMany, picture, skyDome, tuftsOfPalm, cards, air } from './ruinlys.js';
 import { curl } from './slenge.js';
 import { BUILDING } from './bygging.js';
 import { breathe } from './smaatt.js';
@@ -477,7 +477,7 @@ function camp(chunks, group, race) {
   const bark = chunks.of('bark', CAMP.x, CAMP.z);
   const rock = chunks.of('stone', CAMP.x, CAMP.z);
   const base = ground.at(FIRE.x, FIRE.z);
-  for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.28; stone(rock, [FIRE.x + Math.cos(a) * 0.78, base + 0.06, FIRE.z + Math.sin(a) * 0.78], 0.2 + 0.06 * roll(i), i, [0.42, 0.4, 0.37]); }
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.28; stone(wood.as(ROCK), [FIRE.x + Math.cos(a) * 0.78, base + 0.06, FIRE.z + Math.sin(a) * 0.78], 0.2 + 0.06 * roll(i), i, [1.2, 1.16, 1.08]); }
   for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28; bark.rod([FIRE.x + Math.cos(a) * 0.52, base + 0.03, FIRE.z + Math.sin(a) * 0.52], [FIRE.x - Math.cos(a) * 0.08, base + 0.52, FIRE.z - Math.sin(a) * 0.08], 0.065, [0.3, 0.26, 0.22], 7); }
   for (const [x, z, a] of SEATS) {
     const [c, s] = [Math.cos(a), Math.sin(a)];
@@ -505,8 +505,7 @@ function camp(chunks, group, race) {
     for (let i = 1; i < 16; i++) {
       const [p, q, m] = [at((i - 0.3) / 16), at((i + 0.3) / 16), at(i / 16)];
       const c = [[2.2, 0.5, 0.3], [2.3, 1.6, 0.4], [0.5, 1.1, 1.5], [1.9, 1.8, 1.6], [0.7, 1.4, 0.5]][i % 5];
-      wood.quad(p, q, [m[0], m[1] - 0.34, m[2]], [m[0], m[1] - 0.34, m[2]], c, null, 0.02);
-      wood.quad(q, p, [m[0], m[1] - 0.34, m[2]], [m[0], m[1] - 0.34, m[2]], c, null, 0.02);
+      wood.as(CLOTH).quad(p, q, [m[0], m[1] - 0.34, m[2]], [m[0], m[1] - 0.34, m[2]], c.map((e) => e * 1.35));
     }
   }
   for (const [n, p] of PIER.entries()) {
@@ -753,7 +752,7 @@ export async function build(bane, renderer) {
   const group = new THREE.Group();
   const mats = {
     bark: rich(grit(bark, { pale: 0.25, bright: 3.2, side: THREE.FrontSide }), { relief: 0.05, worn: 0.4, more: jungly({ creep: 0.2, cap: 0.6 }) }),
-    wood: rich(grit(plank, { pale: 0.5, bright: 2.3 }), { relief: 0.022, worn: 0.35, more: jungly({ creep: 0.05, sparse: 0.09, boards: true }) }),
+    wood: rich(grit(plank, { pale: 0.5, bright: 2.3 }), { relief: 0.022, worn: 0.35, more: jungly({ creep: 0.05, sparse: 0.09, boards: true }), kinds: true }),
     stone: rich(grit(brick, { pale: 0.75, bright: 1.25, side: THREE.FrontSide }), { relief: 0.02, worn: 0.45, more: jungly({ creep: 0.16, cap: 0.8, sparse: 0.03 }) }),
     leaf: leafy(leaves, { bright: 1.6, more: leafier }),
   };
