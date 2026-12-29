@@ -60,7 +60,7 @@ import { foe, onTheWay, place, roundDue, tallied, visited } from './oppgaver.js'
 import { settle } from './samlet.js';
 import { Outfit } from './antrekk.js';
 import { swordPartMesh } from '../monstre/sverd.js';
-import { blasterMesh } from '../monstre/blaster.js';
+import { blasterMesh, sewn } from '../monstre/blaster.js';
 import { kiteMesh } from '../monstre/ridderskjold.js';
 import { bowMesh } from '../monstre/bue.js';
 import { memoryCard } from '../monstre/armband.js';
@@ -548,7 +548,7 @@ export class Quest {
     } else if (kind === 'skjold') {
       mesh.add(kiteMesh((this.game.kite?.level ?? 0) + 1));
     } else if (kind === 'bue') {
-      const bow = bowMesh().root;
+      const bow = sewn(bowMesh().root);
       bow.rotation.z = 0.5;
       mesh.add(bow);
     } else if (kind === 'celle') {

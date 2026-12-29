@@ -15,6 +15,9 @@ import { clock as mmss } from './smaatt.js';
 import { play } from './oppgaver.js';
 import { TagNet } from './sistenett.js';
 
+// Leken er lagt bort til en ny er klar. Da er tromma borte, og ingen kan begynne eller bli dratt med. Apene i jungelen lever som før.
+export const OPEN = false;
+
 const STORE = `chimps.sisten${TESTING ? '.test' : ''}`;
 export const PALS = 5;
 export const HEAD = 9;          // sekunder forsprang
@@ -281,12 +284,13 @@ export class Tag extends Squad {
     const board = sign([NAME], { wide: 1.15, high: 0.36, ink: '#6fffe9' });
     board.position.set(-0.75, 1.55, -0.12);
     this.drum.add(board);
+    if (!OPEN) return;
     this.group.add(this.drum);
     this.bane.plant({ x: DRUM.x, z: DRUM.z, r: 0.4, top: this.drum.position.y + 0.85, stand: true, wide: 0, shroom: this.drum.position.y + 0.85, toy: true });
   }
 
   // Er du nær nok tromma til å slå på den?
-  get near() { const { head } = this.game; return Math.hypot(head.x - DRUM.x, head.z - DRUM.z) < 1.9; }
+  get near() { if (!OPEN) return false; const { head } = this.game; return Math.hypot(head.x - DRUM.x, head.z - DRUM.z) < 1.9; }
 
   beat() {
     if (this.clap > 0 || this.panic) return;

@@ -126,7 +126,6 @@ export function buildTemple({ bane, group }) {
     const made = [-1, 1].map((s) => idol(beasts, { at: [X + s * 4.2, Y + 2.1, STAIR + 1.05], size: 0.8, turn: PI, bright: 1.7 }));
     for (const head of made) { head.material = made[0].material; head.geometry = coarse(head.geometry); front.add(head); }
     made[0].material.uniforms.uAwake.value = 0.5;
-    bane.rests.at = null; // hodene skal hvile når resten gjør det
-    for (const r of bane.rests.list) if (r.object === front) r.near = !r.near;
+    bane.rests.again(front); // hodene skal hvile når resten gjør det
   }).catch((error) => console.warn('apehodene', error)); // da står sokkelen tom
 }

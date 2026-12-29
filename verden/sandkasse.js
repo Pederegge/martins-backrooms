@@ -2,6 +2,7 @@
 // ligger leker, monstre, månehopp, ubegrenset ammo og reglene. Banene, apene og våpnene er de samme som i Gun Ape PvP, så kapittelet bygger på Duel i gullape.js.
 // Den grønne portalen fører til den neste banen, og i Endless halls til etasjen under. Valgene, monstrene og vennene blir med.
 // Lekene er i lekeplass.js, monstrene i lekedyr.js og panelet i lekeboks.js. Opptil fire venner i det samme rommet leker sammen, og valgene gjelder for alle.
+import { CELL } from './bane.js';
 import { along } from './flokk.js';
 import * as THREE from 'three';
 import { ROUNDS, passes } from '../monstre/blaster.js';
@@ -17,6 +18,7 @@ import { Playground, sizeOf } from './lekeplass.js';
 import { GEAR, Gear } from './remedier.js';
 import { Games } from './spillelek.js';
 import { DUEL as D } from './lett.js';
+import { Furniture } from './moebler.js';
 import { SURFACE } from './vann.js';
 import { pick } from './valg.js';
 import { play } from './oppgaver.js';
@@ -44,11 +46,26 @@ const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const taught = {}; // det du har fått vist siden du åpnet spillet
 let kept = null; // det som blir med gjennom den grønne portalen
 
+// Banene er laget for Gun Ape PvP, og der kan det stå en stamme eller en kasse helt inntil start. Her begynner du der det er plass rundt deg.
+const ROOM = 1.6; // så langt er det til det nærmeste, i meter
+function roomy(bane) {
+  const start = bane.start();
+  const boxes = bane.furniture?.boxes ?? [];
+  const middle = (c) => (c + 0.5) * CELL;
+  const free = (x, y) => boxes.every((b) => Furniture.distance(b, middle(x), middle(y)) >= ROOM);
+  const spots = [];
+  for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) spots.push({ x: start.x + x, y: start.y + y, far: Math.hypot(x, y) });
+  const best = free(start.x, start.y) ? null : spots.sort((a, b) => a.far - b.far)
+    .find((p) => bane.floorAt(p.x, p.y) && !bane.wallsBetween(middle(start.x), middle(start.y), middle(p.x), middle(p.y)) && free(p.x, p.y));
+  if (best) Object.assign(bane.things.find((t) => t.type === 'start'), { x: best.x, y: best.y });
+  return bane.start();
+}
+
 export async function map(portal = null) {
   const bane = await build(portal?.ground ?? chosen('sandbox'), { onward: true });
   Object.assign(bane, { key: 'sandbox', name: 'Sandbox' });
   // Monstrene hentes sammen med banen, og ligger klare til du setter dem ut.
-  const start = bane.start();
+  const start = roomy(bane);
   for (let i = 0; i < MONSTERS; i++) bane.things.push({ type: 'monster', x: start.x, y: start.y, kind: 'vanlig' });
   bane.chapter = (quest) => new Sandbox(quest);
   return bane;

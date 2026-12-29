@@ -13,7 +13,7 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 - Filer: siste main mangler, rester etter en konflikt, kode som ikke kan leses, bilder, lyder og modeller byttet under samme navn, bilder og opptak som ser private ut, filer over 8 MB, endringer i `reserve/` og `trygg/`.
 - Rettigheter: et bilde, en lyd, en modell eller en skrift uten kilde i `kilder.json`, et navn vi må nevne som ikke står på Credits, navn andre eier, ekte fornavn på oss selv, en nettadresse vi ikke har sagt ja til, nøkler, og adresser som ikke er foretakets. Prøves alene med `node sperre/rett.cjs` på et sekund.
 - Steder: et sted eller en modus som gir feil, ikke åpner seg eller ikke slipper deg ut igjen, og kroppen nede i gulvet når du huker deg.
-- Tyngde: flere tegnekall eller trekanter enn i `grenser.json`. Nye steder får 200 tegnekall til de får sin egen linje. En grense heves bare når stedet er prøvd i ekte briller uten å hakke.
+- Tyngde: flere tegnekall eller trekanter enn i `grenser.json`. Nye steder får 200 tegnekall til de får sin egen linje. Ingen får mer enn 200 tegnekall og 1 000 000 trekanter for begge øynene, for målet er 72 bilder i sekundet på alle plattformer. En grense heves bare når stedet er prøvd i ekte briller uten å hakke.
 - Bilder: et bilde som er blitt helt ensfarget. Andre endringer kommer på arket og må ses på.
 - Historien: roboten kommer ikke fra introen og hjem igjen på tre forsøk.
 - Moduser: en modus på tavla starter ikke, eller har ingen vei hjem.

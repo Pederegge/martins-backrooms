@@ -38,6 +38,12 @@ export class Rests {
     if (radius > 0) this.add(mesh, x, z, far + radius, low);
   }
 
+  // Tingen har fått noe nytt i seg, og det skal hvile når resten gjør det. Det gjelder også om det kommer før det første bildet.
+  again(object) {
+    this.at = null;
+    for (const s of this.list) if (s.object === object) s.near = null;
+  }
+
   update(head) {
     if (this.at && gap(this.at, head) < STEP && Math.abs(this.at.y - head.y) < 1) return;
     this.at = { x: head.x, y: head.y, z: head.z };

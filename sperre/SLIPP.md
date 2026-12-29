@@ -4,7 +4,7 @@
 
 1. Sperren er grønn på akkurat den commiten som skal ut, og `vakt.sh` er grønn etterpå.
 2. To hele gjennomspillinger i ekte Quest 3 på den samme utgaven, uten krasj, uten å sitte fast og uten tapt lagring. Den ene varer minst 45 minutter i ett strekk.
-3. Måleren viser minst 60 bilder i sekundet på hvert sted. Under 72 er noe vi retter etterpå.
+3. Måleren viser 72 bilder i sekundet på hvert sted i ekte briller. Kravet i butikkene er 60 på Quest og 72 på Pico og Steam Frame. Er et sted mellom 60 og 72, rettes det før spillet legges ut på Pico og Steam.
 4. Minst fem voksne eller familier som ikke har sett spillet før, har prøvd det, og fire av fem kommer forbi havet uten hjelp.
 5. Ingen av dem må stoppe på grunn av kvalme den første halvtimen.
 6. Ingen kjente feil som stopper spillet, sletter noe, viser noe privat eller lar fremmede nå et barn.

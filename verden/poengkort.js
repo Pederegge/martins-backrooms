@@ -7,6 +7,7 @@ import { LEVELS, badge, levelOf } from './nivaaer.js';
 import { KINDS, points, stamp, swap, task } from './oppgaver.js';
 import * as sums from './samlet.js';
 import { ON, write } from './teknikk.js';
+import { EXTRAS } from './satser.js';
 import { goodOf } from './varer.js';
 
 const GOLD = '#ffc94d';
@@ -85,7 +86,8 @@ export class YourBoard {
     pen.fillStyle = mine.tint;
     pen.beginPath(); pen.roundRect(bx, by, Math.max(34, bw * part), 34, 17); pen.fill();
     if (next) write(pen, `GIFT: ${goodOf(next.gift)?.name.toUpperCase() ?? '?'}`, W / 2, by + 18, 25, '#ffffff', { align: 'center', weight: 800 });
-    write(pen, 'GET MORE POINTS', 24, 502, 34, GOLD, { weight: 800 });
+    write(pen, 'MORE POINTS', 24, 502, 34, GOLD, { weight: 800 });
+    write(pen, `SWITCH GAMES: +${EXTRAS.skift}`, W - 24, 503, 26, ON, { align: 'right', weight: 700 });
     KINDS.forEach((kind, i) => this.challenge(task(kind), TINTS[kind], TOP + i * STEP));
     this.map.needsUpdate = true;
   }
