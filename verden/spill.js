@@ -232,7 +232,7 @@ export class Game {
       this.typing.press(e.code, e.repeat);
       if (this.seated) { e.preventDefault(); return; }
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
-      if (e.code === 'KeyF' && !e.repeat) this.pressUse?.();
+      if (e.code === 'KeyF' && !e.repeat && !this.quest?.lobby?.hatch.press()) this.pressUse?.();
       if (e.code === 'KeyX' && !e.repeat) this.turnRound();
       if (e.code === 'KeyE' && !e.repeat) this.pressSwing?.();
       if (e.code === 'Space' && !e.repeat && !this.light) this.quest?.chapter?.pressJump?.();
@@ -598,7 +598,7 @@ export class Game {
       for (const [button, press] of names) {
         const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
         const key = `${press}-${source.handedness}`;
-        if (pressed && !this[key] && ((!this.light && !this.quest?.gates?.open) || press === 'pressLight')) this[press]?.(); // i pausen er knappene menyens, og ved en portal er de panelets
+        if (pressed && !this[key] && ((!this.light && !this.quest?.gates?.open) || press === 'pressLight') && !(press === 'pressUse' && this.quest?.lobby?.hatch.press())) this[press]?.(); // i pausen er knappene menyens, og ved en portal er de panelets
         if (!pressed && this[key] && press === 'pressFire') this.releaseFire?.();
         this[key] = pressed;
       }
@@ -647,7 +647,7 @@ export class Game {
   // Har hånden noe i seg, holder den det og ikke deg.
   laden(side) {
     const { chapter, lobby, smash } = this.quest ?? {};
-    return Boolean(chapter?.throwing?.held?.[side] || chapter?.play?.held?.[side] || chapter?.camp?.held?.[side] || chapter?.village?.play.held[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hammer?.side === side || this.banner?.side === side || (side === 'R' && (this.launcher?.owned || this.racking || this.blaster?.wants)) || (this.loose?.held && this.loose.side === side));
+    return Boolean(chapter?.throwing?.held?.[side] || chapter?.play?.held?.[side] || chapter?.camp?.held?.[side] || chapter?.village?.play.held[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hatch.play?.busy(side) || lobby?.hammer?.side === side || this.banner?.side === side || (side === 'R' && (this.launcher?.owned || this.racking || this.blaster?.wants)) || (this.loose?.held && this.loose.side === side));
   }
 
   // Hvor kontrollerne er akkurat nå, sett fra stuegulvet, og hvilken vei de peker.

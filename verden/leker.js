@@ -16,12 +16,15 @@ import { bonus, did } from './oppgaver.js';
 import { BLOCKS } from './sofakrok.js';
 import { ICE, SOFT as DIM, SUN as ON, backdrop, write } from './tavlestil.js';
 import { STAGE } from './butikk.js';
-import { BACKDOOR, CABINET, SHOP as STORE, HALL, OPENING, WARDROBE, beside } from './plantegning.js';
+import { BACKDOOR, CABINET, DECK, SHOP as STORE, HALL, OPENING, WARDROBE, beside } from './plantegning.js';
 
-// Hele lobbyen med portalhallen og garderoben. Veggene inne i dette er i SOLID.
-const ROOM = { min: new THREE.Vector3(-2.96, 0, WARDROBE.z[0] + 0.1), max: new THREE.Vector3(HALL.x[1] - 0.04, 2.25, HALL.z[1] - 0.05) };
+// Hele lobbyen med portalhallen, garderoben og soldekket. Veggene inne i dette er i SOLID.
+const ROOM = { min: new THREE.Vector3(-2.96, 0, WARDROBE.z[0] + 0.1), max: new THREE.Vector3(HALL.x[1] - 0.04, 2.25, DECK.x[1] - 10.05) };
 const wall = (x0, x1, z0, z1) => new THREE.Box3(new THREE.Vector3(x0, -1, z0), new THREE.Vector3(x1, 3, z1));
-const SOLID = [wall(-3, 5.04, WARDROBE.z[0], 0.12), wall(4.96, 5.04, 0, OPENING.z[0]), wall(4.96, 5.04, OPENING.z[1], BACKDOOR.z[0]), wall(5, WARDROBE.door.x[0], HALL.z[0] - 0.04, HALL.z[0] + 0.04), wall(WARDROBE.door.x[1], 13, HALL.z[0] - 0.04, HALL.z[0] + 0.04)];
+// Rundt soldekket: endeveggen bak stua, veggen ved siden av døra, og veggen bak plantene. Døra er for seg, se dekkdor.js.
+const AFT = [wall(-4, 5.04, HALL.z[1] - 0.05, 35), wall(7, 14, HALL.z[1] - 0.05, HALL.z[1] + 0.25), wall(4, 7.05, DECK.bay.x[1] - 10.05, 35)];
+export const HATCH = wall(5, 7, HALL.z[1] - 0.05, HALL.z[1] + 0.15);
+const SOLID = [...AFT, wall(-3, 5.04, WARDROBE.z[0], 0.12), wall(4.96, 5.04, 0, OPENING.z[0]), wall(4.96, 5.04, OPENING.z[1], BACKDOOR.z[0]), wall(5, WARDROBE.door.x[0], HALL.z[0] - 0.04, HALL.z[0] + 0.04), wall(WARDROBE.door.x[1], 13, HALL.z[0] - 0.04, HALL.z[0] + 0.04)];
 export const CRATE = new THREE.Vector3(4.4, 0, 0.55);   // midten av kassa
 export const [CW, CD, CH] = [0.46, 0.34, 0.3];  // halve bredden, halve dybden og høyden
 export const FLOOR = 0.13;            // bunnen i kassa er hevet, så du når dem
@@ -504,7 +507,7 @@ export class Toys {
       if (at[axis] < low) { at[axis] = low; this.bounce(t, n.set(0, 0, 0).setComponent('xyz'.indexOf(axis), 1)); }
       if (at[axis] > high) { at[axis] = high; this.bounce(t, n.set(0, 0, 0).setComponent('xyz'.indexOf(axis), -1)); }
     }
-    for (const b of [...this.boxes, ...SOLID]) {
+    for (const b of [...this.boxes, ...SOLID, ...(this.lobby.hatch?.open ? [] : [HATCH])]) {
       b.clampPoint(at, v);
       const gap = v.distanceTo(at);
       if (gap >= t.r) continue;

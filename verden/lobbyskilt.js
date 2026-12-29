@@ -29,6 +29,7 @@ const SIGNS = [
   { text: 'STORY', css: '#ffd42e', w: 2.3, at: [OPENING.x + 0.12, 2.28, 3.4], turn: quarter },
   { text: 'FRIENDS', css: '#56c8ff', w: 2.3, at: [OPENING.x + 0.12, 2.28, 5.9], turn: quarter, on: roomsOpen },
   { text: 'APE DINER', css: '#ff5a4a', w: 1.7, at: [OPENING.x + 0.2, 1.72, 10], turn: quarter },
+  { text: 'SPACE DECK', css: '#a8c8ff', w: 1.9, at: [6, 2.72, 19.8], turn: Math.PI, on: () => !firstVisit() },
   { text: 'STAGE', css: '#b98cff', w: 2.4, at: [OPENING.x + 0.2, 2.86, 13.7], turn: quarter },
 ];
 
