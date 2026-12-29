@@ -20,6 +20,8 @@ export const OPTIONS = {
   uendelig: [time(100, 60, 100, 180), lives(3, 1, 3, 5, 9)],
   // Den første runden er lik uansett, og det er den som teller på topplista. Derfor er dette aside.
   bossjakt: [lives(5, 1, 3, 5, 9), { key: 'rounds', aside: true, name: 'ROUNDS', of: ['one', 'two', 'three', 'endless'], usual: 'one', say: (v) => ({ one: '1', two: '2', three: '3', endless: 'TILL WE DIE' })[v] }],
+  // Portalen til Boss rush og Gladiator: hvilken av dem du valgte sist, se plantegning.js. Den sier ingenting om reglene.
+  arena: [{ key: 'game', aside: true, name: 'GAME', of: ['gladiator', 'bossjakt'], usual: 'gladiator' }],
   sandbox: [
     { key: 'rules', name: 'RULES', of: ['play', 'bonks'], usual: 'play', say: (v) => ({ play: 'JUST PLAY', bonks: 'BONKS' })[v] }, count('apes', 'OTHER APES', 2, 0, 1, 2, 3),
     { key: 'monsters', name: 'MONSTERS', of: ['friendly', 'hungry', 'deadly'], usual: 'friendly', say: (v) => v.toUpperCase() },
