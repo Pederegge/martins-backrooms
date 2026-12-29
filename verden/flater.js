@@ -182,6 +182,10 @@ export const FINISH = /* glsl */`
     float up = way.y * 0.5 + 0.5, down = clamp(-cameraPosition.y / 14.0, 0.0, 1.0);
     vec3 c = mix(vec3(0.003, 0.012, 0.034), vec3(0.01, 0.1, 0.125), pow(up, 2.2) * (1.0 - 0.35 * down)); // dypblått ned og grønnblått opp
     c += vec3(0.05, 0.19, 0.2) * pow(max(dot(way, normalize(vec3(0.33, 0.62, -0.86))), 0.0), 5.0) * (1.0 - 0.4 * down);
+    // Månestrålene står som en vifte ned fra flaten.
+    vec3 moon_ = normalize(vec3(0.33, 0.62, -0.86)), side_ = normalize(cross(moon_, vec3(0.0, 1.0, 0.0)));
+    float turn_ = atan(dot(way, side_), dot(way, cross(side_, moon_))), rays_ = sin(turn_ * 13.0 + uTime * 0.11) * sin(turn_ * 31.0 - uTime * 0.17) + 0.6 * sin(turn_ * 7.0 - uTime * 0.05);
+    c *= 1.0 + 0.3 * rays_ * smoothstep(-0.1, 0.75, dot(way, moon_)) * smoothstep(1.0, 0.93, dot(way, moon_));
     return c * uDeep;
   }
   vec3 inSea(vec3 c, vec3 p) {
@@ -212,10 +216,10 @@ export const CLOUDS = /* glsl */`
 const LAMPS = '0.8'; // hvor sterkt lyset fra Blender er mot lyset i lys.js
 
 // Vegger, gulv og tak. baked er to bilder med ferdig lys, se gulerom.js. Uten dem ligger lyset i hjørnene.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, crown = 0, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, crown = 0, ponds = 0, polish = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss }, ...(baked && { uBaked: { value: baked[0] }, uBlink: { value: baked[1] } }) },
-    defines: { DAMP: damp, ...(crown && { CROWN: crown.toFixed(2) }), ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    defines: { DAMP: damp, ...(gloss && ponds && { PONDS: ponds.toFixed(2) }), ...(polish && { POLISH: '' }), ...(crown && { CROWN: crown.toFixed(2) }), ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       #ifdef BAKED
         attribute vec2 uv1;
@@ -476,6 +480,13 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #ifdef GLOSS
           float damp = smoothstep(0.02, 0.4, vPool) * smoothstep(0.3, 0.55, stain.b + 0.4 * vPool) * step(-0.05, vWorld.y); // vått rundt bassengene
           c *= 1.0 - 0.38 * damp;
+          #ifdef PONDS
+            // Dammer der gulvet er lavest. De har en våt, mørk kant, og er helt blanke i midten.
+            float low_ = stain.b * 0.62 + texture2D(uNoise, vWorld.xz * 0.19 + 0.37).r * 0.38 - 0.07 * (h - 0.2);
+            float pond = smoothstep(1.0 - PONDS, 1.025 - PONDS, low_) * step(-0.05, vWorld.y) * uFine;
+            c *= (1.0 - 0.4 * smoothstep(0.93 - PONDS, 1.0 - PONDS, low_)) * (1.0 - 0.4 * pond);
+            damp = max(damp, pond);
+          #endif
         #endif
         #if defined(OUTDOORS) && PAINT == 0
           c *= mix(1.0, cloudShade(texture2D(uNoise, CLOUDS(vWorld.xz)).b), uDay);
@@ -517,6 +528,8 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             tilt += calm_ * (mid / from * rake * 0.4 * (vWorld.y < -0.05 ? 0.35 : 1.0) * smoothstep(0.3, 0.5, stain.b) + vec2(0.87, 0.48) * blown * 0.26);
             tilt *= clearly;
           }
+          float soaked = smoothstep(0.02, 0.75, vPool + 0.5 * (stain.g - 0.5)) * step(-0.05, vWorld.y); // sanden er våt og mørk rundt vannet
+          c *= 1.0 - 0.5 * soaked; tilt *= 1.0 - 0.6 * soaked;
           vec3 up_ = normalize(vec3(-tilt.x, 1.0, -tilt.y));
           // Midt på sanden er det like langt til alle ildfatene, så der er det skjæret gjennom kuppelen som tegner formene.
           const vec3 dome = vec3(0.52, 0.42, -0.74);
@@ -561,6 +574,19 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             float fresnel = 0.05 + 0.95 * pow(1.0 - min(abs(ray.y), 1.0), 4.0);
             vec3 r = normalize(vec3(ray.x + (stain.b - 0.5) * 0.1, max(-ray.y, 0.03), ray.z + (stain.a - 0.5) * 0.1));
             c += min(around(r, 0.45), 0.4) * uGloss * uFine * fresnel * max(0.3 + 0.7 * smoothstep(0.4, 0.62, stain.g), damp) * 0.9; // resten av rommet, uskarpt
+            #ifdef PONDS
+              if (pond > 0.0) { // vann speiler skarpere, og det krusner seg så vidt
+                vec2 wrinkle = texture2D(uNoise, vWorld.xz * 0.6 + uTime * vec2(0.02, 0.013)).rg - 0.5;
+                r = normalize(vec3(ray.x + wrinkle.x * 0.05, max(-ray.y, 0.03), ray.z + wrinkle.y * 0.05));
+                fresnel = mix(fresnel, 0.12 + 0.88 * pow(1.0 - min(abs(ray.y), 1.0), 3.0), pond);
+                vec3 at_ = vWorld + r * 5.0 - cameraPosition; // bildet er tatt der du står, så retningen rettes for hvor dammen ligger
+                c += min(around(normalize(at_), 0.12) * 1.4, 0.55) * fresnel * pond;
+              }
+            #endif
+            #ifdef POLISH // polert dørk: vinduer, lyskjegler og vegger speiler seg på platene, og fugene bryter bildet
+              vec3 to_ = vWorld + normalize(vec3(ray.x, max(-ray.y, 0.03), ray.z) + vec3(h - 0.25, 0.0, stain.b - 0.5) * 0.07) * 7.0 - cameraPosition;
+              c += min(around(normalize(to_), 0.2) * 2.0, 0.6) * uGloss * (0.1 + 0.9 * pow(1.0 - min(abs(ray.y), 1.0), 2.5)) * smoothstep(0.01, 0.07, h) * (0.45 + 0.55 * smoothstep(0.35, 0.6, stain.g)) * 0.85;
+            #endif
             float far = (${HEIGHT.toFixed(2)} - vWorld.y) / r.y;
             vec2 hit = vWorld.xz + r.xz * far;
             vec4 lamp = texture2D(uGleam, hit / ${WORLD.toFixed(1)});
@@ -572,7 +598,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
               level *= lampOn(hit);
             #endif
             float open = smoothstep(0.004, 0.06, dot(vLight, vec3(0.33))) * smoothstep(11.0, 5.0, far);
-            c += lamp.rgb * free * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * smoothstep(0.02, 0.14, h) * 2.8;
+            c += lamp.rgb * free * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * max(smoothstep(0.02, 0.14, h), damp) * 2.8;
             }
           }
         #endif
@@ -1172,7 +1198,12 @@ export function sky() {
         float back = 0.1 + 0.035 * sin(turn * 5.0 + 1.0) + 0.02 * sin(turn * 11.0);
         float front = 0.05 + 0.03 * sin(turn * 7.0 + 4.0) + 0.012 * sin(turn * 16.0);
         vec3 hill = mix(vec3(0.3, 0.75, 0.22), vec3(0.34, 0.16, 0.07), gold);
-        c = mix(c, hill * 1.05 + vec3(0.1, 0.16, 0.24) * (1.0 - gold), smoothstep(0.004, -0.004, w.y - back));
+        // Skogen på åsene: runde kroner, og tettere noen steder enn andre.
+        float crowns = texture2D(uNoise, vec2(turn * 3.1, 0.2)).r * 0.6 + texture2D(uNoise, vec2(turn * 8.7, 0.6)).g * 0.4, stand = smoothstep(0.42, 0.62, texture2D(uNoise, vec2(turn * 0.45, 0.8)).b);
+        float wood = back + stand * 0.034 * smoothstep(0.25, 0.75, crowns);
+        vec3 far_ = hill * 1.05 + vec3(0.1, 0.16, 0.24) * (1.0 - gold);
+        c = mix(c, mix(far_ * vec3(0.55, 0.72, 0.85), far_ * vec3(0.9, 0.98, 0.7), smoothstep(-0.02, 0.0, w.y - wood) * crowns), stand * smoothstep(0.004, -0.004, w.y - wood));
+        c = mix(c, far_ * (0.86 + 0.28 * texture2D(uNoise, vec2(turn * 1.3, w.y * 7.0)).r), smoothstep(0.004, -0.004, w.y - back));
         return mix(c, hill * (0.65 + 3.0 * max(w.y, 0.0)), smoothstep(0.004, -0.004, w.y - front));
       }
       void main() {

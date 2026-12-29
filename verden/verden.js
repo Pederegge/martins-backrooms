@@ -42,10 +42,10 @@ const here = (path) => new URL(path, import.meta.url).href;
 const LOOKS = [
   null,
   { wall: '../room/wallpaper-leaf.webp', floor: '../room/carpet.webp', wallSize: [2.4, 2.7], floorSize: 1.2, trim: 0x8f7a42, relief: [0.35, 0.8], shine: [0.25, 0] },
-  { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2, relief: [0.5, 0.5], shine: [1, 1], gloss: 0.5 },
-  { wall: './bilder/betong-vegg-foto.webp', floor: './bilder/betong-gulv-foto.webp', wallSize: [3.6, 3.6], floorSize: 3, dirt: 0.4, bright: 1.5, floorBright: 1.4, relief: [1.1, 1.1], shine: [0.3, 0.9], gloss: 0.45 },
-  { wall: './bilder/metall-vegg-foto.webp', floor: './bilder/betong-gulv-foto.webp', wallSize: [2.4, 2.4], floorSize: 3, dirt: 0.4, bright: 1.7, relief: [0.8, 0.8], shine: [0.9, 0.9], gloss: 0.45 },
-  { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35, relief: [0.5, 0.55], shine: [0.7, 1], gloss: 1 },
+  { wall: './bilder/flis-vegg.webp', floor: './bilder/flis-gulv.webp', wallSize: [2, 2], floorSize: 2, relief: [0.5, 0.5], shine: [1, 1], gloss: 0.5, ponds: 0.49 },
+  { wall: './bilder/betong-vegg-foto.webp', floor: './bilder/betong-gulv-foto.webp', wallSize: [3.6, 3.6], floorSize: 3, dirt: 0.4, bright: 1.5, floorBright: 1.4, relief: [1.1, 1.1], shine: [0.3, 0.9], gloss: 0.45, ponds: 0.51 },
+  { wall: './bilder/metall-vegg-foto.webp', floor: './bilder/betong-gulv-foto.webp', wallSize: [2.4, 2.4], floorSize: 3, dirt: 0.4, bright: 1.7, relief: [0.8, 0.8], shine: [0.9, 0.9], gloss: 0.45, ponds: 0.5 },
+  { wall: './bilder/romskip-vegg.webp', floor: './bilder/romskip-gulv.webp', wallSize: [4, 4], floorSize: 2, dirt: 0.35, bright: 1.35, relief: [0.5, 0.55], shine: [0.7, 1], gloss: 1, polish: true },
   { wall: './bilder/hus-kledning.webp', floor: './bilder/eng-gress.webp', roof: './bilder/hus-tak.webp', boards: './bilder/hus-list.webp', wallSize: [2, HEIGHT], floorSize: 2.6, dirt: 0.4, bright: 1.3, relief: [0.6, 0], shine: [0.15, 0] },
   { wall: './bilder/hus-kledning.webp', floor: './bilder/hus-gulv.webp', roof: './bilder/hus-inne.webp', boards: './bilder/hus-list.webp', tint: [1.75, 1.2, 0.78], wallSize: [2, 2], floorSize: 2, dirt: 0.6, relief: [0.7, 0.7], shine: [0.2, 0.5], gloss: 0.3 },
   { wall: './bilder/stein-vegg.webp', floor: './bilder/sand.webp', wallSize: [2.7, 2.7], floorSize: 3.2, sand: true, dirt: 0.5, floorBright: 1.7, relief: [1.7, 1.2], shine: [0.15, 0] },
@@ -83,7 +83,7 @@ export function loadMaterials(renderer) {
       if (!style) return;
       const outdoors = i === GRASS;
       set[`wall${i}`] = look.surface(await load(style.wall), { trim: style.trim, dirt: style.dirt, bright: style.bright, lit: style.lit, outdoors, paint: outdoors && 1, house: i === HOUSE, tint: style.tint, relief: style.relief[0], shine: style.shine[0] });
-      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, bright: style.floorBright, outdoors, lit: style.lit, relief: style.relief[1], shine: style.shine[1], sand: style.sand, gloss: style.gloss, finer: i === SAND });
+      set[`floor${i}`] = look.surface(await load(style.floor), { dirt: style.dirt, bright: style.floorBright, outdoors, lit: style.lit, relief: style.relief[1], shine: style.shine[1], sand: style.sand, gloss: style.gloss, ponds: style.ponds, polish: style.polish, finer: i === SAND });
       if (style.roof) set[`roof${i}`] = look.surface(await load(style.roof), { dirt: style.dirt, bright: outdoors ? 1.4 : 1, outdoors, paint: outdoors && 2 });
       if (style.boards) set[`trim${i}`] = look.surface(await load(style.boards), { dirt: 0.35, bright: 1.25, outdoors, paint: outdoors && 3 });
     }));
