@@ -36,7 +36,7 @@ function resting(side, camera, { big = 1, swims, arms }, busy) {
 }
 
 export function screenHands(game, base = {}) {
-  const { sword, blaster, carried, poke, camera } = game;
+  const { sword, blaster, carried, racket, poke, camera } = game;
   const hands = {};
   // Sverdet kan også stå hos noen andre, som bøddelen, og da skal ikke armen din strekke seg etter det.
   const yours = (root) => root.position.distanceTo(new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld)) < ARM;
@@ -46,6 +46,15 @@ export function screenHands(game, base = {}) {
     const direction = fingers.clone().multiplyScalar(Math.sin(TILT)).addScaledVector(thumb, Math.cos(TILT));
     const up = thumb.clone().multiplyScalar(Math.sin(TILT)).addScaledVector(fingers, -Math.cos(TILT));
     hands.R = around('R', root, fingers, thumb, direction, up, thumb.clone().multiplyScalar(-GRIP * root.scale.x));
+  }
+  if (!hands.R && racket?.visible && racket.parent) {
+    // Bordtennisracketen: bladet er utover z, og håndflaten ligger langs flata. Se bordtennis.js.
+    const root = { position: racket.getWorldPosition(new THREE.Vector3()), quaternion: racket.getWorldQuaternion(new THREE.Quaternion()), scale: ONE };
+    if (yours(root)) {
+      const [thumb, fingers] = [way(root, 0, 0, 1), way(root, 0, 1, 0)];
+      if (fingers.dot(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2)) > 0) fingers.negate();
+      hands.R = around('R', root, fingers, thumb, fingers, thumb, thumb.clone().multiplyScalar(-0.01));
+    }
   }
   if (!hands.R && carried?.visible && carried.parent) {
     // En nøtt eller noe annet rundt: hånden ligger under, med håndflaten opp.

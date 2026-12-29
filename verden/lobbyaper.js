@@ -13,6 +13,7 @@ import { HATS, chosenHat, hatOff, open, putHat } from './hatter.js';
 import { Cuddle } from './kos.js';
 import { nameTag } from './medspillere.js';
 import { CD, CRATE, CW, FALL, HOOP } from './leker.js';
+import { clasp, unclasp } from '../monstre/neve.js';
 import { PINGPONG } from './plantegning.js';
 import { between, gap, pick } from './smaatt.js';
 
@@ -95,6 +96,10 @@ class Pal extends Mate {
     this.notice(delta, eye);
     if (this.act?.name !== 'pong' && this.pals.inside(V(this.x, 0, this.z)).x > EDGE.x[1] + 0.2) this.begin('pong', { length: Infinity }); // hjem fra hallen
     super.update(delta, eye);
+    // Hånda lukkes om bordtennisracketen når armen er på plass, se bordtennis.js.
+    const pong = this.act?.name === 'pong' && this.act.there && !this.act.over && this.act.game?.bot?.mate === this ? this.act.game : null;
+    if (pong) { const { figure, fingers, thumb } = pong.wrap; clasp(figure, 'R', fingers, thumb); } else if (this.clasped) unclasp(this.chimp.figure, 'R');
+    this.clasped = Boolean(pong);
     this.land(delta);
     const { toy } = this;
     if (toy) toy.at.copy(this.pals.inside(this.act?.held2 ?? this.at(0.02, 0.55, 0.36)));
@@ -237,7 +242,8 @@ class Pal extends Mate {
       return { moving: true };
     }
     game.arrive();
-    const shy = Math.abs(spot.x - here.x) > 0.06;
+    const lean = Math.max(-0.25, Math.min(0.25, (here.x - spot.x) * (spot.z < PINGPONG.z ? -1 : 1) * 1.2));
+    const R = game.wrap.at;
     Object.assign(here, { x: here.x + (spot.x - here.x) * Math.min(1, delta * 9), z: spot.z });
     const at = pals.outside(here);
     Object.assign(chimp, { x: at.x, z: at.z });
@@ -245,8 +251,8 @@ class Pal extends Mate {
     this.turn(delta, ahead.x, ahead.z, 9);
     act.since = (act.since ?? 0) + delta;
     if (act.since > 1.3) act.mood = 0;
-    if (act.mood > 0) return { look: eye, hands: { L: this.at(0.3, 0.95 + 0.08 * Math.sin(this.time * 12), 0.12), R: pals.outside(game.bot.racket.at) } };
-    return { moving: shy, look: pals.outside(game.at), hands: { R: pals.outside(game.bot.racket.at) } };
+    if (act.mood > 0) return { look: eye, hands: { L: this.at(0.3, 0.95 + 0.08 * Math.sin(this.time * 12), 0.12), R } };
+    return { look: pals.outside(game.at), roll: lean, hands: { R } };
   }
 
   // Vinker når den ser deg første gang.
