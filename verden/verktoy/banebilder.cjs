@@ -19,7 +19,7 @@ const SHOTS = {
   bum: { x: 13, z: 19.5, y: 2.9, turn: 1.08, ape: [3.4, -0.7] },
   arena: { x: 36.5, z: 20.5, y: 1.9, turn: 5.89, ape: [4, -0.6] },
   jungelen: { x: 24.5, z: 32.5, y: 4.41, turn: 1.18, ape: [3.6, -0.9] },
-  ruinbyen: { x: 50.5, z: 44.5, y: 3.21, turn: 0, ape: [8, 0.3] },
+  ruinbyen: { x: 41, z: 41.6, y: 1.7, turn: 1.62, ape: [2.8, -0.1] },
   oya: { x: 22.5, z: 12.5, y: 4.89, turn: 1.57, ape: [3.6, 0] },
   basseng: { x: 18.5, z: 24.5, y: 1.9, turn: 0, ape: [4, -1.5], mode: 'sandbox' },
   villmark: { x: 62, z: 82, y: 3.4, turn: 4.0, ape: [4, 0.8], mode: 'sandbox' },
