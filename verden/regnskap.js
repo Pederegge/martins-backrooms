@@ -17,8 +17,10 @@ import { EXTRAS } from './satser.js';
 import { LISTS } from './toppliste.js';
 import { MONO } from './teknikk.js';
 import { THEMES } from './tema.js';
+import { OPINIONS } from './feilord.js';
 import { PACKS, SHELF, TROPHIES } from './varer.js';
 import { picture as shopPicture, sheetOf } from './rombilder.js';
+import { asks, report } from './varsel.js';
 
 const [W, H] = [1024, 1024];
 const WIDE = 1.5;                       // meter
@@ -33,6 +35,8 @@ const TICK = 0.07;                      // sekunder mellom hvert klakk
 export const [GOLD, CREAM, LEAF] = ['#ffd35c', '#e8f7ff', '#7dffb8'];
 const PATIENCE = 6000;                   // millisekunder den neste banen får til når tavla er ferdig
 const LOOKS = 1.5;                       // og så mye lenger når du har fått en ting
+const [MORE, ANSWERS] = [190, 7];        // spør vi hva du syntes: så mye høyere er tavla, i punkter, og så lenge står den
+const CHOICES = Object.entries(OPINIONS);
 const BRIEF = 3;                        // og så lenge etter en modus, der det er mindre å lese
 const ORDER = ALL.filter((key) => key !== 'storm'); // stormen er andre halvdel av ruinbyen, og har ikke noe eget regnskap
 // Jungelen rundt deg, lavt bak tellingen: når lyden kommer, hvilken, hvor sterk den er, og hvor den er i forhold til deg.
@@ -139,10 +143,16 @@ export class Tally {
   // done kalles i mørket når den er ferdig.
   constructor(game, sum, done) {
     Object.assign(this, { game, sum, done, tune: sum.mode || !sum.key ? GLAD : GRIM, lines: sum.mode ? partsOf(sum) : linesOf(sum), time: 0, ticked: 0, heard: 0, over: false, down: true });
-    const { pen, map } = canvasTexture(W, H);
+    // Etter en modus, og når hele historien er over, spør vi hva du syntes. Det går an å la være å svare.
+    this.about = sum.mode ? sum.key : sum.key ? null : 'historien';
+    this.asks = Boolean(this.about) && asks(this.about);
+    this.tall = H + (this.asks ? MORE : 0);
+    this.pick = -1;
+    const { pen, map } = canvasTexture(W, this.tall);
     Object.assign(this, { pen, map });
     map.anisotropy = 4;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, (WIDE * H) / W), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+    const wide = (WIDE * H) / this.tall; // tavla er like høy uansett
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(wide, WIDE), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
     this.mesh.renderOrder = 992; // over mørket
     this.mesh.frustumCulled = false;
     game.scene.add(this.mesh);
@@ -151,7 +161,7 @@ export class Tally {
     this.calls = [...CALLS];
     this.pours = FIRST + this.lines.length * APART + 0.25;
     this.steps = this.pours + POUR + 0.2;
-    this.ends = this.steps + STEP + (sum.mode ? BRIEF : STAYS) + (sum.won?.length ? LOOKS : 0);
+    this.ends = this.steps + STEP + (this.asks ? ANSWERS : sum.mode ? BRIEF : STAYS) + (sum.won?.length ? LOOKS : 0);
     if (sum.won?.length) sheetOf(() => {});
     game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     game.passage?.hide();
@@ -199,6 +209,61 @@ export class Tally {
     mesh.rotation.set(this.nod, this.way + Math.PI, 0, 'YXZ');
   }
 
+  // Svaret på hva du syntes: pek, eller stikka til siden, og A. På skjerm: piltastene og Enter, eller 1, 2 og 3.
+  chooses() {
+    const { game } = this;
+    if (!this.asks || this.time < this.steps + STEP || this.left) return;
+    const before = this.pick;
+    let push = Number(game.keys.has('ArrowRight') || game.keys.has('KeyD')) - Number(game.keys.has('ArrowLeft') || game.keys.has('KeyA'));
+    let squeezed = false;
+    if (game.inVR) {
+      const hands = game.hands();
+      let seen = -1;
+      this.seen ??= -1;
+      for (const s of game.renderer.xr.getSession()?.inputSources ?? []) {
+        if (!s.gamepad) continue;
+        const x = s.gamepad.axes[2] ?? 0;
+        if (Math.abs(x) > 0.6) push = Math.sign(x);
+        const hand = hands[s.handedness === 'left' ? 'L' : 'R'];
+        const i = hand ? this.pointed(hand) : -1;
+        if (i >= 0) { seen = i; squeezed ||= Boolean(s.gamepad.buttons[0]?.pressed); }
+      }
+      if (seen !== this.seen) this.pick = seen; // peker du bort igjen, er ingenting valgt
+      this.seen = seen;
+    }
+    if (push && !this.pushed) this.pick = this.pick < 0 ? (push > 0 ? 0 : CHOICES.length - 1) : (this.pick + push + CHOICES.length) % CHOICES.length;
+    this.pushed = Boolean(push);
+    const digit = CHOICES.findIndex((_, i) => game.keys.has(`Digit${i + 1}`));
+    if (digit >= 0) this.pick = digit;
+    if (this.pick !== before) { game.sound?.once?.('knapp'); this.ends = Math.max(this.ends, this.time + ANSWERS); }
+    const fresh = squeezed && !this.squeezed;
+    this.squeezed = squeezed;
+    if (digit >= 0 || fresh) this.answers();
+  }
+
+  // Knappen en hånd peker på, eller -1.
+  pointed({ position, direction }) {
+    const { mesh } = this;
+    mesh.updateMatrixWorld();
+    const from = mesh.worldToLocal(position.clone());
+    const way = mesh.worldToLocal(position.clone().add(direction)).sub(from);
+    if (way.z > -0.05 || from.z < 0) return -1;
+    from.addScaledVector(way, -from.z / way.z);
+    const dots = this.tall / WIDE;
+    const [x, y] = [W / 2 + from.x * dots, this.tall / 2 - from.y * dots];
+    return CHOICES.findIndex((_, i) => { const [left, top, wide, high] = this.box(i); return x >= left && x <= left + wide && y >= top && y <= top + high; });
+  }
+
+  // Sender svaret og går videre. Kommer det ikke fram, merker du ingenting.
+  answers() {
+    if (this.left || this.pick < 0) return;
+    report(CHOICES[this.pick][0], this.about);
+    this.left = this.thanked = true;
+    this.ends = this.time + 0.7 + OUT;
+  }
+
+  box(i) { const wide = (W - 120 - 2 * 20) / 3; return [60 + i * (wide + 20), H + 40, wide, 104]; }
+
   // A eller X i brillene, Enter eller mellomrom på skjermen. Den må slippes mellom hver gang.
   pressed() {
     const { game } = this;
@@ -215,8 +280,9 @@ export class Tally {
     this.dark();
     this.hang(delta);
     this.time += delta;
+    this.chooses();
     if (this.pressed()) {
-      if (this.time < this.steps + STEP) { this.time = this.steps + STEP; this.heard = this.lines.length; this.finale(); } else { this.ends = Math.min(this.ends, this.time + OUT); this.left = true; }
+      if (this.time < this.steps + STEP) { this.time = this.steps + STEP; this.heard = this.lines.length; this.finale(); } else if (this.pick >= 0) this.answers(); else { this.ends = Math.min(this.ends, this.time + OUT); this.left = true; }
     }
     // Den neste banen gjøres klar bak tavla. Er den ikke ferdig, blir tavla hengende, og går du videre, står du mellom bladene så lenge.
     const { aside } = game;
@@ -280,7 +346,7 @@ export class Tally {
 
   draw() {
     const { pen, sum, lines, time } = this;
-    pane(pen, W, H);
+    pane(pen, W, this.tall);
     const mode = sum.mode ? titleOf(sum) : null;
     this.words(mode ? mode.name : sum.key ? `${(PLACES[sum.from] ?? 'The maze').toUpperCase()}` : 'YOU MADE IT HOME!', W / 2, 92, 74, GOLD, 'center');
     if (mode ? mode.text : sum.key) this.words(mode ? mode.text : 'LEVEL CLEARED', W / 2, 158, 40, LEAF, 'center');
@@ -310,6 +376,7 @@ export class Tally {
       this.words(`PRESS ${this.game.inVR ? 'A' : named('ENTER')}`, 70, 962, 34, CREAM);
       pen.globalAlpha = 1;
     }
+    if (this.asks) this.question();
     this.map.needsUpdate = true;
   }
 
@@ -344,6 +411,17 @@ export class Tally {
       this.words(good.name.toUpperCase(), left, top + 84, won.length > 1 ? 44 : 60, GOLD, 'left', room);
       this.words('NOW IN THE SHOP', left, top + 128, 28, CREAM, 'left', room);
       pen.globalAlpha = 1;
+    });
+  }
+
+  question() {
+    const { pen } = this;
+    this.words(this.thanked ? 'THANK YOU!' : 'DID YOU LIKE IT?', W / 2, H - 2, 42, this.thanked ? LEAF : GOLD, 'center');
+    CHOICES.forEach(([, name], i) => {
+      const [x, y, wide, high] = this.box(i);
+      const on = i === this.pick;
+      slot(pen, x, y, wide, high, on ? GOLD : ICE, on ? 0.45 : undefined);
+      this.words(`${this.game.inVR ? '' : `${i + 1} `}${name.toUpperCase()}`, x + wide / 2, y + high / 2, 40, on ? GOLD : CREAM, 'center', wide - 30);
     });
   }
 

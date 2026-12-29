@@ -121,8 +121,9 @@ export const dailyOf = (day = dayOf()) => OUT[((day % OUT.length) + OUT.length) 
 
 // --- Navnene. Ingen skriver sitt eget, så ingen kan røpe hvem de er eller skrive noe stygt. ---
 
+// De lagres som plassen i listene. Et ord kan byttes, men ingenting må flyttes eller tas ut, for da får spillerne et annet navn.
 export const FIRST = ['Turbo', 'Sneaky', 'Mighty', 'Fuzzy', 'Golden', 'Cosmic', 'Bouncy', 'Sleepy', 'Brave', 'Rapid', 'Jolly', 'Thunder', 'Super', 'Hungry', 'Silent', 'Lucky', 'Wild', 'Frosty', 'Electric', 'Giant', 'Tiny', 'Happy', 'Royal', 'Ninja', 'Rocket', 'Grumpy', 'Dizzy', 'Funky', 'Clever', 'Stormy', 'Shiny', 'Mega'];
-export const LAST = ['Mango', 'Coconut', 'Gorilla', 'Parrot', 'Gibbon', 'Panda', 'Tiger', 'Lemur', 'Toucan', 'Falcon', 'Gecko', 'Otter', 'Badger', 'Koala', 'Llama', 'Yeti', 'Dragon', 'Wombat', 'Pickle', 'Waffle', 'Pancake', 'Noodle', 'Papaya', 'Kiwi', 'Comet', 'Wizard', 'Pirate', 'Robot', 'Captain', 'Champion', 'Jaguar', 'Baboon'];
+export const LAST = ['Mango', 'Coconut', 'Mandrill', 'Parrot', 'Gibbon', 'Panda', 'Tiger', 'Lemur', 'Toucan', 'Falcon', 'Gecko', 'Otter', 'Badger', 'Koala', 'Llama', 'Yeti', 'Dragon', 'Wombat', 'Pickle', 'Waffle', 'Pancake', 'Noodle', 'Papaya', 'Kiwi', 'Comet', 'Wizard', 'Pirate', 'Robot', 'Captain', 'Champion', 'Jaguar', 'Baboon'];
 export const NUMBERS = 99;
 export const randomName = (roll = Math.random) => [Math.floor(roll() * FIRST.length), Math.floor(roll() * LAST.length), 1 + Math.floor(roll() * NUMBERS)];
 export const isName = (n) => Array.isArray(n) && n.length === 3 && n.every(Number.isInteger) && n[0] >= 0 && n[0] < FIRST.length && n[1] >= 0 && n[1] < LAST.length && n[2] >= 1 && n[2] <= NUMBERS;
