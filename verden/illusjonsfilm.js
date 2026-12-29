@@ -11,6 +11,8 @@ import { GROUND, SKY, WALLS } from './illusjon.js';
 import { Cuts } from './klipp.js';
 import { Backdrops } from './kulisser.js';
 import { keepsake } from './pynt.js';
+import { loadGuards } from './vakter.js';
+import { Figure } from '../monstre/figur.js';
 
 const [BO, KIKI, PIP] = FRIENDS;
 const HERE = { x: 33, z: 40.5 };          // der dere står, på sanden foran dammen
@@ -126,7 +128,7 @@ const SHOTS = [
     f.tones = { drone: 1, rise: 0.6 + 0.3 * smooth(t, 2, 4), pulse: 3 };
     f.lean(delta, 1, 0.55 + 0.45 * smooth(t, 1, 1.7) - 0.3 * smooth(t, 2.6, 4));
     run(f, t, delta);
-    f.claws(t, [[1.1, 1, -0.7], [2.3, 2, 1.1], [3.5, 1, -0.4]]);
+    f.claws(t, delta, [[1.1, 0, -0.7], [2.3, 1, 1.1], [3.5, 0, -0.4]], 0.75);
     for (const s of [1.1, 2.3, 3.5]) if (f.at(s)) { f.game.sound.once('ras'); f.game.shudder?.(1, 500); }
     if (f.at(0.5)) f.hear('sjimp-skrik', f.runs[0]?.chimp ?? HERE, 1.2, 9);
   } },
@@ -144,13 +146,14 @@ const SHOTS = [
     f.tones = { drone: 0.9 * (1 - smooth(t, 2.6, 3.6)), pulse: 3 };
     f.lean(delta, 1, 0.2);
     run(f, t, delta);
-    f.claws(t, [[1.2, 1, 0.5], [2.5, 2, -0.9]]);
+    f.claws(t, delta, [[1.2, 0, 0.5], [2.5, 1, -0.9]], 1.25);
     for (const s of [1.2, 2.5]) if (f.at(s)) { f.game.sound.once('ras'); f.game.shudder?.(1, 500); }
     if (f.at(0.6)) f.think('“We are out! GO!”', 1.8);
     if (f.at(3.7)) f.tone.cut();
   } },
 ];
 
+const BIG = 7;     // så mange ganger større enn en vakt er hendene
 const FLEES = 2.7; // meter i sekundet
 
 // Alt er i stykker, og de store står over dere.
@@ -194,6 +197,7 @@ export class IllusionFilm extends Cuts {
     group.add(this.stage);
     this.sets = new Backdrops(this.stage);
     this.giants = new Giants(this.stage, game, 3);
+    loadGuards().then(({ f }) => this.arms(f)).catch((error) => console.error(error));
     // Åpningen dere løper mot: hvitt lys på den andre siden av hangaren.
     this.gap = look.billboards([{ place: [HERE.x + 19, this.floor + 2.2, HERE.z, 0], size: [5, 6], tint: [1.5, 1.7, 1.7, 1] }, { place: [HERE.x + 18.5, this.floor + 2.2, HERE.z, 0], size: [18, 14], tint: [0.4, 0.8, 0.85, 1] }], look.halo());
     this.gap.visible = false;
@@ -216,20 +220,40 @@ export class IllusionFilm extends Cuts {
     });
   }
 
-  // De store hendene slår ned rett bak dere mens dere løper. slams er når, hvem av de store det er, og hvor langt til siden.
-  claws(t, slams) {
+  // To store hender til flukten. De store selv har bare hode og tentakler, så armene er en vakts, mange ganger så stor.
+  arms(file) {
+    if (this.over) return;
+    this.reach = [0, 1].map(() => {
+      const figure = new Figure(file, COLD, { own: true });
+      figure.uniforms.uSkin.value = 0.6;
+      figure.uniforms.uAura?.value.set(0.012, 0.016, 0.016);
+      for (const m of figure.meshes) if (m.name !== 'Kropp') m.visible = false;
+      figure.root.scale.setScalar(BIG);
+      figure.root.visible = false;
+      this.stage.add(figure.root);
+      return figure;
+    });
+  }
+
+  // Hendene slår ned rett bak dere mens dere løper. slams er når, hvilken av dem det er, og hvor langt til siden.
+  claws(t, delta, slams, tilt) {
     const { runs, floor } = this;
     const last = Math.min(...runs.filter(Boolean).map((h) => h.chimp.x));
-    for (const who of new Set(slams.map((s) => s[1]))) {
+    this.reach?.forEach((figure, who) => {
       const own = slams.filter((s) => s[1] === who);
-      const [when, , side] = own.find((s) => t < s[0] + 0.7) ?? own.at(-1);
-      const { root, bones } = this.giants.all[who]?.figure ?? {};
-      if (!bones?.HåndR) continue;
+      const [when, , side] = own.find((s) => t < s[0] + 0.8) ?? own.at(-1);
+      const { root, bones } = figure;
+      const down = smooth(t, when - 0.4, when) * (1 - 0.7 * smooth(t, when + 0.4, when + 1));
+      root.visible = true;
+      figure.play('Stå', { speed: 0.4 });
+      figure.move(delta);
+      root.position.set(0, 0, 0);
+      root.rotation.set(tilt, Math.PI / 2, 0, 'YXZ'); // de lener seg inn ovenfra
+      for (const name of ['OverarmL', 'UnderarmL']) bones[name]?.rotateX(-0.35 * (1 - down));
       root.updateWorldMatrix(true, true);
-      const palm = bones.HåndR.getWorldPosition(V());
-      const down = smooth(t, when - 0.45, when) * (1 - 0.8 * smooth(t, when + 0.35, when + 1));
-      root.position.add(V(last - 1.5 - 1.6 * (1 - down), floor + 0.5 + 4.5 * (1 - down), HERE.z + side).sub(palm));
-    }
+      const palm = (bones.TuppL ?? bones.HåndL).getWorldPosition(V());
+      root.position.set(last - 1.3 - 1.4 * (1 - down), floor + 0.5 + 4 * (1 - down), HERE.z + side).sub(palm);
+    });
   }
 
   play(delta) {
@@ -245,6 +269,7 @@ export class IllusionFilm extends Cuts {
     this.tone.dispose();
     this.sets.dispose();
     this.giants.dispose();
+    for (const figure of this.reach ?? []) figure.dispose();
     this.stage.removeFromParent();
     this.stage.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
     for (const o of this.hid) o.visible = true;

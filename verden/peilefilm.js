@@ -19,7 +19,7 @@ const OPEN = new THREE.Color(0.3, 1.5, 0.6);
 const RINGS = [[0.17, 1.9, 2.2], [0.25, -1.4, 0.9], [0.33, 1.1, 2]]; // radius, farten rundt, og når den låses i sitt bilde
 const [CAUGHT, COMING] = [2.7, 1]; // sekunder ut i bildet: da blir skjermen rød, og da kommer vaktene ut av porten
 const RUNS = 2.9;     // meter i sekundet i filmen
-const RING = [[0, 12], [0.85, 12.5], [-0.8, 12], [0.4, 14], [-0.4, 14.5]]; // hvor vaktene kommer fra i det siste bildet, i radianer fra porten, og hvor langt unna
+const RING = [[0, 12], [0.85, 12.5], [-0.8, 12], [0.4, 14], [-0.4, 14.5], [1.15, 13]]; // hvor vaktene kommer fra i det siste bildet, i radianer fra porten, og hvor langt unna
 const FAR = { x: 0, y: 0, z: 999 };
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);

@@ -14,7 +14,7 @@ const view = (long, at, to, high, tilt, lines) => ({ long,
 });
 
 // Klippene på skjermen, i sekunder ut i bildet, og det Mango sier til hvert av dem, se visning.js.
-const GAMES = [[3.2, 'Every game in the lobby\nis open now!', 3.2], [7, 'Battle your friends!', 2.2], [9.6, 'Beat the giants!', 2.2]];
+const GAMES = [[3.2, 'lobby', 'Every game in the lobby\nis open now!', 3.2], [7, 'duell', 'Battle your friends!', 2.2], [9.6, 'bossjakt', 'Beat the giants!', 2.2]];
 const ENDS = 12.3;
 
 const { sin, cos } = Math;
@@ -33,7 +33,7 @@ const SHOTS = [
     },
     play(f, t, delta) {
       if (f.at(0.6)) f.think('This portal goes\nto the lobby.', 2.4);
-      for (const [when, text, seconds] of GAMES) if (f.at(when)) { f.showing.next(f.screen, f.game.head); f.think(text, seconds); }
+      for (const [when, name, text, seconds] of GAMES) if (f.at(when)) { f.showing.left = [name]; f.showing.next(f.screen, f.game.head); f.think(text, seconds); }
       if (f.at(ENDS)) { f.showing.left.length = 0; f.showing.next(); f.think('Now the real fun begins!\nPick a game!', 3.6); }
       f.showing.update(delta);
     } },
@@ -44,7 +44,7 @@ export class Tour extends Cuts {
   constructor(game, chapter, done) {
     super(game, SHOTS, done);
     this.chapter = chapter;
-    this.showing = new Showing(game, ['lobby', 'duell', 'bossjakt']);
+    this.showing = new Showing(game, GAMES.map(([, name]) => name));
   }
 
   get alone() { return false; } // Mango er med og forteller
