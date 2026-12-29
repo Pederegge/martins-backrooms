@@ -34,6 +34,7 @@ import { Arrivals } from './ankomst.js';
 import { loadJungle } from './jungel.js';
 import { BehindMenu } from './bakmenyen.js';
 import { Breath, Patience, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
+import { Beforehand } from './paaforhand.js';
 import { Companion, voiceOf } from './folge.js';
 import { carried } from './ihaanden.js';
 import { Room } from './plass.js';
@@ -66,6 +67,7 @@ const DARKNESS = [0.3, 0.4, 0.8];
 const TUNNEL = [0.45, 1.6, 2.3];
 const LINGER = 14;              // sekunder musikken fra kampen spiller videre etter at tåken har lagt seg
 const DRESSES = 4000;          // så mange millisekunder venter vi i mørket på det banen selv henter
+const PLAYING = 0.6;          // og så mye av det som gjøres på forhånd mens du leker
 const BESIDE = 2;               // så mye av den neste banen gjøres klart i hvert bilde bak tavla, der det er lite å tegne
 const IN_FILM = 0.5;            // og så mye av lobbyen mens du ser en film
 const TOO_LONG = 30;            // sekunder i tunnelen før du sendes tilbake dit du kom fra
@@ -361,7 +363,7 @@ export class Game {
     this.pictures.begin();
     if (!travelling && bane.key === 'martins-kart') loadJungle(this.renderer); // du begynner der, så den hentes ved siden av
     let carried = null; // musikken som skal fortsette gjennom tåken
-    const world = await buildWorld(bane, this.renderer, !travelling);
+    const world = this.forehand?.bane === bane ? this.forehand.world : await buildWorld(bane, this.renderer, !travelling);
     if (travelling) {
       if (this.trip !== travelling) {
         world.dispose();
@@ -476,6 +478,7 @@ export class Game {
     this.behind?.stop();
     this.aside?.stop();
     this.readying = this.behind = this.aside = null;
+    if (!this.travelling) this.forget();
     this.slings = null;
     this.quest?.finale?.dispose();
     if (this.quest) this.quest.finale = null;
@@ -816,10 +819,13 @@ export class Game {
     const early = Boolean(this.quest.opening); // det er helt mørkt til startmenyen eller filmen er laget
     const board = Boolean(this.quest.finale?.board); // tavla og bladene dekker alt, så det bak tegnes ikke
     const { aside } = this; // den neste banen gjøres klar bak tavla, se regnskap.js
+    const next = !early && (!this.behind || (this.quest.finale?.chosen ? this.behind.near : this.behind.done)) && this.quest.finale?.next;
+    if (next) (this.beforehand ??= new Beforehand(this, next)).update(now, this.quest.finale.covered ? BESIDE : PLAYING);
+    else if (this.beforehand && !this.travelling && this.trip?.kind !== 'kart') this.forget();
     if (early || this.quest.finale?.covered) {
       this.behind ??= new BehindMenu(this, this.late?.drawn);
       this.cold = false;
-      if (!early) this.behind.update(now);
+      if (!early && (!next || this.beforehand.done)) this.behind.update(now); // lobbyen kommer sist
     } else if (this.behind && this.quest.finale?.distant) {
       if (this.cold) { // noe nytt i filmen skal vises, og det er mørkt imens
         this.cold = false;
@@ -891,6 +897,12 @@ export class Game {
   }
 
   // Venter i mørket til lobbyen er klar, hvis den ikke ble det bak menyen. Svarer med sant så lenge det trengs.
+  // Det som ble laget på forhånd, trengs ikke likevel.
+  forget() {
+    this.beforehand?.drop();
+    this.beforehand = null;
+  }
+
   waitsBehind() {
     const { behind } = this;
     if (!behind || behind.done) return false;
@@ -1162,6 +1174,8 @@ export class Game {
       const { dressed } = this.quest?.chapter ?? {}; // våpen, kasser og aper som lages etter at banen er åpnet
       if (dressed && !(await this.inTunnel(trip, new Patience(dressed, DRESSES)))) return;
       const readying = new Readying(this);
+      if (this.forehand) readying.drawn = this.forehand.drawn; // det er alt gjort klart
+      this.forehand = null;
       // På vei til den neste banen telles det opp i mørket, se regnskap.js. Tavla vises med en gang, og banen gjøres klar bak den. Etterpå er tunnelen borte.
       if (this.bane !== from && !portal.wakes && !portal.mist && this.quest?.reckon(() => { this.trip = open; this.settleIn(portal, true, from); })) {
         this.aside = Object.assign(readying, { calm: true, pace: BESIDE, holds: Infinity });
@@ -1212,7 +1226,10 @@ export class Game {
   // Henter kartet en portal fører til, og åpner det.
   async reach(trip) {
     const portal = trip.target;
-    const next = portal.again && !this.bane.key ? this.bane : (this.quest?.visit?.key === portal.to && this.quest.visit.bane) || await loadMap(portal.to, portal); // tilbake fra en bonusverden er det det samme kartet
+    const early = this.beforehand?.suits(portal) ? await this.beforehand.take() : null; // laget mens du lekte, se paaforhand.js
+    this.forehand = early && { ...early, drawn: this.beforehand.drawn };
+    if (early) this.beforehand = null; else this.forget();
+    const next = early ? early.bane : portal.again && !this.bane.key ? this.bane : (this.quest?.visit?.key === portal.to && this.quest.visit.bane) || await loadMap(portal.to, portal); // tilbake fra en bonusverden er det det samme kartet
     // Fører en portal der tilbake hit, kommer man ut av den. Ellers begynner man på start.
     const back = !portal.again && !portal.dark && !next.single && this.bane.key && portal.to !== this.bane.key && next.things.find((t) => t.type === 'portal' && leadsBack(t, this.bane.key) && next.floorAt(t.x, t.y));
     if (back) next.arrival = this.front(back, next);
