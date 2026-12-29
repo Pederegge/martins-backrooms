@@ -10,6 +10,7 @@ export const SETTINGS = [
   { id: 'look', name: 'LOOK SPEED', steps: [['Slow', 0.6], ['Normal', 1], ['Fast', 1.6], ['Very fast', 2.4], ['Very slow', 0.35]], usual: 1, screen: true },
   { id: 'view', name: 'VIEW', steps: [['Narrow', 62], ['Normal', 72], ['Wide', 84]], usual: 1, screen: true },
   { id: 'invert', name: 'UP AND DOWN', steps: [['Normal', 1], ['Swapped', -1]], usual: 0, screen: true },
+  { id: 'motion', name: 'CAMERA MOTION', steps: [['Off', 0], ['On', 1]], usual: 1, screen: true },
   { id: 'turn', name: 'TURNING', steps: [['Small steps', 30], ['Big steps', 45], ['Smooth', 0]], usual: 0, vr: true },
   { id: 'comfort', name: 'COMFORT', steps: [['Off', 0], ['On', 1], ['Extra, if you get dizzy', 2]], usual: 1, vr: true },
   { id: 'rumble', name: 'RUMBLE', steps: [['Off', 0], ['Soft', 0.5], ['Normal', 1]], usual: 2, vr: true },
