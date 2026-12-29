@@ -122,12 +122,19 @@ const report = async () => {
     must(/Thank you/.test(await s.page.textContent('#wrongpanel')), 'ingen kvittering');
     await s.ev(() => T.side.enter(T.side.map)); await s.run(10);
     await s.ev(() => { T.game.menu.show(true); });
-    must(await s.ev(() => T.game.menu.list.some((l) => l.name === 'SOMETHING WENT WRONG') && T.game.menu.list.length <= 8), 'knappen mangler i pausemenyen');
+    must(await s.ev(() => T.game.menu.list.some((l) => l.name === 'TELL US') && T.game.menu.list.length <= 8), 'knappen mangler i pausemenyen');
+    await s.ev(() => T.game.menu.press('TELL US'));
     await s.ev(() => T.game.menu.press('SOMETHING WENT WRONG'));
     await s.ev(() => T.game.menu.press('THE SOUND IS WRONG'));
     await wait(500);
     must(sent.length === 2 && sent[1].what === 'lyd' && sent[1].place !== 'front-page', 'knappen i pausemenyen sender ikke');
     must(await s.ev(() => T.game.menu.titles().galt) === 'Sent. Thank you!', 'ingen kvittering i pausemenyen');
+    // Hva du synes, og hva som burde vært annerledes. Feilen spillet merket, skal ikke være med.
+    await s.ev(() => { T.game.menu.press('BACK'); T.game.menu.press('I LOVE IT'); }); await wait(300);
+    await s.ev(() => T.game.menu.press('TOO HARD')); await wait(500);
+    must(sent.length === 4 && sent[2].what === 'elsker' && sent[3].what === 'vanskelig' && !sent[2].text && !sent[3].text, 'det du synes, sendes ikke riktig');
+    must(await s.ev(() => T.game.menu.titles().endre) === 'Sent. Thank you!', 'ingen kvittering for det du synes');
+    await s.ev(() => T.game.menu.press('DONE')); must(await s.ev(() => T.game.menu.page) === 'root', 'DONE går ikke tilbake');
   } finally { await s.close(); service.close(); }
 };
 

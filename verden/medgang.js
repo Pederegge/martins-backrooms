@@ -4,7 +4,7 @@
 import { number } from './fellesskap.js';
 import { TEAM } from './lett.js';
 
-const { low, high, foes, pause } = TEAM.tide;
+const { low, high, foes, pause, haste } = TEAM.tide;
 
 export class Tide {
   constructor() { this.level = 0; }
@@ -17,7 +17,8 @@ export class Tide {
 
   set(level) { this.level = Math.round(number(level, low, high, 0)); }
 
-  // Så mange flere eller færre kommer det, og så mye lengre eller kortere er pausene deres.
+  // Så mange flere eller færre kommer det, så mye lengre eller kortere er pausene deres, og så mye fortere går de.
   get foes() { return 1 + foes * this.level; }
   get pause() { return pause ** this.level; }
+  get haste() { return 1 + haste * this.level; }
 }

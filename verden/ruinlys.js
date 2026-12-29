@@ -25,6 +25,7 @@ export const air = {
   uThick: { value: 0.01 },
   uBolt: { value: 0 },  // lynet, fra 0 til 1
   uSquall: { value: new THREE.Vector4(0, 0, 0, 0.3) }, // uværet i horisonten: hvor mye, glimtet inni det, retningen til glimtet og hvor høyt det går. Se Front i uvaer.js
+  uRainy: { value: 0 }, // regnbygene som henger ned fra skyene i stormen, fra 0 til 1
   uDim: { value: 1 },   // slukker alt, til overganger
   // Lyset fra øynene til titanen: hvor det kommer fra, veien det går, hvor smalt det er (cosinus), og fargen. Svart når det er av.
   uGazeFrom: { value: colour(0, 0, 0) }, uGazeWay: { value: colour(0, -1, 0) }, uGazeTight: { value: 0.9 }, uGaze: { value: colour(0, 0, 0) },
@@ -255,7 +256,7 @@ export function skyDome(noise, { moon = null } = {}) {
     uniforms: { ...air, uNoise: noise }, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vWay; void main() { vWay = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; varying vec3 vWay;
+      uniform sampler2D uNoise; uniform float uRainy; varying vec3 vWay;
       ${DUSTY}
       // Hvor tett skyene er, fra 0 til 1. Store former, og mindre dotter som driver en annen vei.
       float cloudAt(vec2 q) {
@@ -313,6 +314,17 @@ export function skyDome(noise, { moon = null } = {}) {
           float shaft = texture2D(uNoise, vec2(round_ * 2.3 + w.y * 0.7 + uTime * 0.002, 0.7)).r;
           puff += 0.5 * smoothstep(0.42, 0.7, shaft) * smoothstep(0.13, 0.02, w.y);
           c = stormy(c, w, max(y, 0.0), puff);
+        }
+        if (uRainy > 0.0) {
+          // Bygene: brede, skrå forheng av regn som driver forbi, og lave filler av sky over dem.
+          float round_ = atan(w.x, -w.z), slant = round_ + w.y * 0.55;
+          float veil = texture2D(uNoise, vec2(slant * 0.36 - uTime * 0.011, 0.62)).r * 0.62 + texture2D(uNoise, vec2(slant * 1.3 - uTime * 0.03, 0.15 + w.y * 0.04)).g * 0.38;
+          float strand = texture2D(uNoise, vec2(slant * 6.5 - uTime * 0.05, w.y * 0.35 + uTime * 0.5)).r;
+          float low_ = smoothstep(0.62, 0.0, w.y);
+          float curtain = smoothstep(0.4, 0.66, veil) * low_;
+          c = mix(c, uGlowing * (0.5 + 0.65 * strand) + uSoft * 0.22 + uBolt * 0.25, uRainy * curtain * 0.6);
+          float rag = texture2D(uNoise, vec2(round_ * 0.8 - uTime * 0.02, w.y * 1.6)).g * 0.6 + texture2D(uNoise, vec2(round_ * 2.6 - uTime * 0.045, w.y * 4.0 + 0.3)).r * 0.4;
+          c *= 1.0 - uRainy * 0.62 * smoothstep(0.42, 0.66, rag) * smoothstep(0.05, 0.2, w.y) * smoothstep(0.75, 0.3, w.y);
         }
         gl_FragColor = vec4(tone(c), 1.0);
         #include <colorspace_fragment>
@@ -395,6 +407,11 @@ export class Puffs {
           vec3 c = at.xyz + go.xyz * slow;
           float s = at.w * (0.45 + 1.1 * sqrt(clamp(age, 0.0, 1.0)));
           vec3 view = normalize(c - cameraPosition), right = normalize(cross(view, vec3(0.0, 1.0, 0.0)) + 1e-5), up = cross(right, view);
+          ${drops ? `// Sprut dras ut den veien det flyr, og siger mens det dør.
+          vec3 flies = vec3(go.x + 1.5, go.y - 9.0 * t * step(0.5, go.y), go.z) * exp(-t * 0.8); flies -= view * dot(flies, view);
+          c.y -= 1.9 * t * t * step(2.5, go.y);
+          float pace = length(flies), pull = min(pace / 11.0, 1.0);
+          if (pace > 0.5) { right = mix(right, flies / pace, step(0.02, pull)); up = normalize(cross(right, view)); right *= 1.0 + 0.9 * pull; up *= 1.0 - 0.25 * pull; }` : ''}
           vAt = position.xy * 2.0;
           vP = c + (right * position.x + up * position.y) * s;
           float near = distance(c, cameraPosition);
@@ -408,7 +425,8 @@ export class Puffs {
           float n = texture2D(uNoise, vAt * 0.22 + vSeed + vAge * 0.12).r;
           float a = smoothstep(1.0, 0.25, r + 0.9 * (0.5 - n)) * smoothstep(1.0, 0.7, r) * (1.0 - vAge) * smoothstep(0.0, 0.06, vAge) * smoothstep(0.4, 2.0, distance(vP, cameraPosition));
           ${drops ? `float wet = texture2D(uDrops, vAt * 0.21 + vSeed * 1.7 + vec2(0.0, vAge * 0.16)).r, small = texture2D(uDrops, vAt * 0.6 + vSeed).r;
-          a *= smoothstep(0.15 + 0.35 * vAge, 0.75, wet * 0.7 + small * 0.5) * 1.15 + 0.12 * (1.0 - r);` : ''}
+          float beads = texture2D(uDrops, vAt * 1.5 + vSeed * 2.3 - vec2(vAge * 0.2, 0.0)).r;
+          a *= smoothstep(0.2 + 0.4 * vAge, 0.85, wet * 0.45 + small * 0.4 + beads * 0.4) * 0.95 + 0.34 * (1.0 - r) * (0.4 + n);` : ''}
           vec3 c = uTint * (uSoft * 1.5 + uSunny * (0.35 + 0.3 * n) + uBolt * 0.6);
           gl_FragColor = vec4(tone(throughAir(c, vP)), a * 0.72);
           #include <colorspace_fragment>

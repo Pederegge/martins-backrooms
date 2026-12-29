@@ -15,11 +15,13 @@ import { allIn, joinIn } from './laaser.js';
 import { PLACES } from './lagret.js';
 import { isMode } from './moduser.js';
 import { worn } from './oppgaver.js';
-import { OPEN_PLACES, Room, TALKS } from './rom.js';
+import { OPEN_PLACES, ROUNDS, Room, TALKS } from './rom.js';
 import { styled } from './stil.js';
 import { Voice } from './tale.js';
 
 const EVERY = 100;         // millisekunder mellom hver plassering når du rører deg
+// På møteplassene med folk du ikke kjenner samles flere plasseringer i én melding, for det er antall meldinger som bruker av gratisdøgnet. Er ingen nær deg, samles flere.
+const [PACK, FEW, NEAR] = [2, 4, 12]; // så mange i hver når noen er nærmere enn NEAR meter, og ellers
 const STILL = 600;         // og når du står helt stille
 const MOVED = 0.006;       // så mye må noe ha flyttet seg, i meter
 const ANSWERS = 6;         // sekunder en venn har på å si hvilken utgave den har
@@ -37,6 +39,7 @@ export class Together {
     this.room = new Room();
     this.guests = new Map();
     this.sent = -Infinity;
+    this.pack = [];
     this.met = new Set();
     this.leaving = new Map(); // de som har sagt at de går ut av rommet, og om det skal sies her
     const { room } = this;
@@ -50,6 +53,7 @@ export class Together {
     game.onPower = (kind) => { if (!room.alone) room.tell('evne', kind); };
     room.hear('evne', (kind, seat) => { const sign = signOf(kind); if (sign) this.guests.get(seat)?.gesture(sign); else this.guests.get(seat)?.uses(game, kind); });
     room.on('navn', ({ seat }) => this.guests.get(seat)?.called(room.nameOf(seat)));
+    room.on('fullt', () => { if (!ROUNDS.includes(room.place)) this.note('It is full right now.\nPlay with the other apes. You get in when there is room.'); });
     room.on('p', (m) => this.guests.get(m.f)?.take(m, performance.now()));
     room.on('inne', ({ back }) => { for (const seat of room.people.keys()) this.meet(seat); if (!back) this.cheer(room.alone ? '' : `You are in!${this.missing([...room.people.values()])}`); });
     room.on('kom', ({ seat }) => { this.meet(seat); this.sent = -Infinity; this.guests.get(seat).hello = HELLO; });
@@ -177,7 +181,8 @@ export class Together {
 
   send(now) {
     const { room, game } = this;
-    if (room.alone || now - this.sent < EVERY) return;
+    if (room.alone) { this.pack.length = 0; return; }
+    if (now - this.sent < EVERY) return;
     const { head, camera } = game;
     const turn = camera.getWorldQuaternion(this.turn ??= camera.quaternion.clone());
     const pose = { h: [head.x, head.y, head.z, turn.x, turn.y, turn.z, turn.w].map(short) };
@@ -199,10 +204,25 @@ export class Together {
     const still = last && last.k === pose.k && last.s === pose.s && last.o === pose.o && ['h', 'l', 'r', 'b'].every((k) => pose[k]?.length === last[k]?.length && !pose[k]?.some((v, i) => Math.abs(v - last[k][i]) > MOVED));
     if (still && now - this.sent < STILL) return;
     // Begynner du å røre deg igjen, sies det først fra om at du stod stille helt til nå. Ellers ville det sett ut som du begynte for lenge siden.
-    if (!still && last && now - this.sent > 2 * EVERY) room.pose({ ...last, n: Math.round(now - EVERY) });
-    room.pose({ ...pose, n: Math.round(now) });
+    if (!still && last && now - this.sent > 2 * EVERY) this.pack.push({ ...last, n: Math.round(now - EVERY) });
+    this.pack.push({ ...pose, n: Math.round(now) });
+    if (still || last?.k !== pose.k || last?.s !== pose.s || this.pack.length >= this.heap) this.post();
     this.last = pose;
     this.sent = now;
+  }
+
+  // Så mange plasseringer i hver melding. I modusene og med venner sendes hver for seg, for der betyr det mer.
+  get heap() {
+    const { room, game } = this;
+    if (!room.open || ROUNDS.includes(room.place)) return 1;
+    return [...this.guests.values()].some((g) => g.shown && g.head.distanceTo(game.head) < NEAR) ? PACK : FEW;
+  }
+
+  // Den siste er selve meldingen, og de før den ligger i q.
+  post() {
+    const now = this.pack.pop();
+    this.room.pose(this.pack.length ? { ...now, q: this.pack.slice(1 - FEW) } : now);
+    this.pack = [];
   }
 
   // Hendene som holder fast i noe eller står på noe, 1 for venstre og 2 for høyre. De andre ser dem nå helt fram dit.

@@ -36,11 +36,13 @@ export class Bubbles {
       if (f.id === 'you') continue;
       here.add(f.id);
       let b = this.list.get(f.id);
+      const { tone } = f.bot ?? f.pal;
+      if (b && b.tone !== tone) { this.drop(b); this.list.delete(f.id); b = null; } // den byttet lag
       if (!b) {
-        const mesh = new THREE.Mesh(ball, skin((f.bot ?? f.pal).tone));
+        const mesh = new THREE.Mesh(ball, skin(tone));
         mesh.renderOrder = 6;
         range.group.add(mesh);
-        this.list.set(f.id, b = { mesh, had: holds, pop: 1, hit: 0, grow: 1 });
+        this.list.set(f.id, b = { mesh, tone, had: holds, pop: 1, hit: 0, grow: 1 });
       }
       this.show(b, f, match.get(f.id)?.bubble ?? 0, holds, delta);
     }
