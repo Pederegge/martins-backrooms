@@ -128,6 +128,7 @@ export class GatePanel {
     const mates = room.open ? room.mates : [...room.people.keys()];
     if (!mates.length) return '';
     const names = mates.map((seat) => room.nameOf(seat).toUpperCase());
+    if (playsWith() === 'alle') return `YOU AND ${names.join(', ')} GO IN TOGETHER`;
     return `YOU AND ${names.join(', ')}. ${names.length + 1} OF ${this.gate.mode.seats ?? 4} PLAYERS`;
   }
 
