@@ -16,6 +16,7 @@ const PROTO = 1;                            // den samme som i tjeneste/rom/rom.
 // Det spillet sier til vennene, uten at tjenesten bryr seg. Økes når de meldingene endres. Den som har det laveste tallet, får beskjed om å hente den nye utgaven.
 // Er tallet borte, er utgaven fra før 28. desember 2026.
 export const TALKS = globalThis.APE_TALKS ?? 2;
+export const GRAVE = [2, 3];                 // grunnene som skiller dere med en gang, se WHY i romtavle.js: spør om private ting, og voksenprat
 export const SEATS = 4;                     // i et rom med kode, og på et lag
 
 // Navnene følger plassen i rommet. Ingen kan skrive sitt eget, så ingen kan røpe hvem de er.
@@ -83,7 +84,7 @@ export class Room {
   // open er sant på de åpne stedene, place er hvilket, there om du er kommet dit, og number er likt for alle i rommet.
   // squad er koden til rommet laget ditt går tilbake til etterpå.
   constructor() {
-    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', from: '', own: false, team: null, crewPass: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, rude: 0, ears: new Map() });
+    Object.assign(this, { open: false, place: '', there: false, flee: null, number: 0, waiting: false, squad: '', from: '', own: false, team: null, crewPass: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, rude: 0, ears: new Map() });
   }
 
   get inside() { return this.state === 'inne'; }
@@ -274,7 +275,11 @@ export class Room {
         this.shout('navn', { seat: m.f });
         break;
       case 'sperr': if (this.people.has(m.seat) && isName(m.name)) this.shout('sperr', m); break;
-      case 'meldt': this.shout('meldt', m); break;
+      case 'meldt':
+        this.shout('meldt', m);
+        if (m.ok && m.seat === this.flee) this.block(m.seat); // først når meldingen er lagret, for da er lyden med
+        this.flee = null;
+        break;
       case 'flytt': this.shout('flytt', m); break;
       case 'snakk': if (known) this.shout('snakk', { seat: m.f, on: m.on === true }); return;
       case 'tale':
@@ -346,7 +351,11 @@ export class Room {
 
   // Blokkere en av de andre, og melde fra om den. Virker for dem som har konto. why er nummeret på grunnen.
   block(seat) { if (this.inside) this.post({ t: 'sperr', seat }); }
-  report(seat, why) { if (this.inside) this.post({ t: 'meld', seat, why }); }
+  report(seat, why) {
+    if (!this.inside) return;
+    this.flee = this.open && GRAVE.includes(why) ? seat : null;
+    this.post({ t: 'meld', seat, why });
+  }
 
   // På et åpent sted: be om at en bråkmaker flyttes til et annet rom. Tjenesten teller, se vote i tjeneste/rom/aapent.js.
   moveOut(seat) { if (this.inside && this.open) this.post({ t: 'flytt', seat }); }

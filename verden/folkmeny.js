@@ -1,7 +1,7 @@
 // Sidene i pausemenyen om dem du er sammen med: demp, blokker eller meld fra der du står, uten å gå til tavla i lobbyen.
 // Den nærmeste står øverst. Rommet står i rom.js, og grunnene er de samme som på tavla.
 import { MOST } from './menytavle.js';
-import { meets, strangersTalk } from './rom.js';
+import { GRAVE, meets, strangersTalk } from './rom.js';
 import { WHY } from './romtavle.js';
 import { VoicePage, voiceRow } from './talevalg.js';
 
@@ -71,7 +71,7 @@ export class PeoplePages {
   }
 
   reasons() {
-    return [...WHY.map((words, why) => ({ name: words, stay: true, run: () => { this.told = 'Sent. Tell a grown-up too'; this.room.report(this.about, why); this.menu.turn('person'); } })), this.back('person', 'grunn')];
+    return [...WHY.map((words, why) => ({ name: words, about: this.room.open && GRAVE.includes(why) ? 'You never see each other again' : '', stay: true, run: () => { this.told = 'Sent. Tell a grown-up too'; if (!this.voice.muted.has(this.about)) this.voice.mute(this.about); this.room.report(this.about, why); this.menu.turn('person'); } })), this.back('person', 'grunn')];
   }
 
   // Tegner på nytt når noen kommer, går eller snakker.
