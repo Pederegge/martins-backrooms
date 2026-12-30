@@ -1,6 +1,7 @@
 // Nettsiden til TV-sjefen. Den går inn i rommet med koden, blir godkjent av den i brillene, og styrer så banen derfra.
 // Alt som skjer, avgjøres i spillet (verden/tvsjef.js og tvganger.js). Her er det bare kartet, knappene og hva du trykker på.
 import { app } from './app.js';
+import { spill } from './spill.js';
 
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const asked = new URLSearchParams(location.search);
@@ -37,7 +38,10 @@ const ORDER = ['port', 'monster', 'lys', 'alarm', 'lyd', 'mutant', 'en', 'raseri
 const KEYS = '1234567890+-qwe';
 
 const $ = (id) => document.getElementById(id);
-const page = (name) => { document.body.dataset.page = name; };
+const page = (name) => { const was = document.body.dataset.page; document.body.dataset.page = name; dress(name === 'spill'); if (name === 'studio' && was !== 'studio') requestAnimationFrame(draw); };
+// Kortspillet (spill.js) har sitt eget stilark. Bare ett av dem er på om gangen.
+function dress(cards) { $('stil-tv').media = cards ? 'not all' : 'all'; $('stil-spill').media = cards ? 'all' : 'not all'; $('kortspillet').hidden = !cards; }
+spill.link({ page: (name) => page(name), leave: () => stop(), plan: () => show.plan });
 const digits = (text) => text.replace(/\D/g, '').slice(0, 6);
 
 // --- Rommet ---
@@ -68,16 +72,17 @@ function drop() {
 function stop(problem = '') {
   drop();
   net.tries = 0;
-  app.end();
   show.reset();
   eyes.shut();
   $('problem').textContent = problem;
+  spill.shut();
   page('kode');
   ready();
+  app.end();
 }
 
 function lost(code) {
-  const been = net.tries > 0 || net.host !== null || document.body.dataset.page === 'studio';
+  const been = net.tries > 0 || net.host !== null || ['studio', 'spill'].includes(document.body.dataset.page);
   if ((WHY[code] && !(code === GONE && been)) || net.tries >= AGAIN.length || !been) { stop(WHY[code] ?? 'No contact. Try again.'); return; }
   drop();
   eyes.shut();
@@ -118,7 +123,7 @@ function hear(d, from) {
   if (d.a === 'vent' && net.host === null) { clearTimeout(net.silent); net.tries = 0; waits('Waiting for a yes', 'The player opens the pause menu and presses LET THE TV BOSS IN.'); return; }
   if (d.a === 'opptatt') { stop('This show already has a TV boss.'); return; }
   if (d.a === 'nei') { if (net.host === null || from === net.host) stop('The player said no this time.'); return; }
-  if (d.a === 'ja' && net.host === null) { clearTimeout(net.silent); net.host = from; net.tries = 0; page('studio'); show.begin(); app.begin((what) => tell(what, net.host)); awake(); return; }
+  if (d.a === 'ja' && net.host === null) { clearTimeout(net.silent); net.host = from; net.tries = 0; show.begin(); app.begin((what) => tell(what, net.host)); page('spill'); spill.begin(); awake(); return; }
   if (from !== net.host) return;
   if (d.a === 'kart') show.map(d);
   if (d.a === 'er') show.state(d);
@@ -145,7 +150,7 @@ const show = {
 
   reset() { Object.assign(this, { plan: null, now: null, picked: null, still: null, at: null, seen: '', flash: [], spots: { p: [], m: [] } }); this.hint(''); },
 
-  begin() { this.reset(); ratings.reset(); this.buttons({}); this.hint('Waiting for the player to go in'); requestAnimationFrame(draw); },
+  begin() { this.reset(); ratings.reset(); this.buttons({}); this.hint('Waiting for the player to go in'); },
 
   hint(words, tone = '') {
     clearTimeout(this.told);
@@ -208,6 +213,9 @@ const show = {
     const was = this.now;
     this.now = d;
     app.watch(d);
+    // Gangene styres på kartet. Alt annet er kortspillet, også ventingen og det som kommer etter sendingen.
+    const want = d.g && !d.x && !spill.busy ? 'studio' : 'spill';
+    if (document.body.dataset.page !== want) { page(want); if (want === 'studio') spill.rest(); else if (!spill.busy) spill.front(); }
     $('swap').hidden = !d.g || Boolean(d.x); // i arenaen er det bare kartet ennå
     if (d.k === 'ute' || !d.g) {
       eyes.shut(); if (this.plan || !was) { this.plan = null; this.still = null; this.picked = null; this.buttons({}); this.hint(this.asks()); } $('power').style.transform = `scaleX(${d.w / 100})`; return; }
@@ -639,5 +647,6 @@ $('form').addEventListener('submit', (e) => {
 });
 $('leave').onclick = () => stop();
 $('quit').onclick = () => stop();
+$('mine').onclick = () => { page('spill'); spill.cards(); };
 if (asked.has('kode')) $('code').value = digits(asked.get('kode')); // lenken i en melding eller en QR-kode kan ha koden med
 ready();

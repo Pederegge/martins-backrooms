@@ -9,7 +9,8 @@
 <link rel="icon" href="../verden/bilder/ikon-2.webp">
 <title>APEduction TV</title>
 <link rel="stylesheet" href="../verden/landsbyen.css">
-<link rel="stylesheet" href="tv.css">
+<link rel="stylesheet" href="tv.css" id="stil-tv">
+<link rel="stylesheet" href="spill.css" id="stil-spill" media="not all">
 </head>
 <body data-page="kode">
 <header>
@@ -38,7 +39,8 @@
     <li>Type the six numbers here.</li>
     <li>The player presses LET THE TV BOSS IN in the pause menu.</li>
   </ol>
-  <small>No account. Nothing you do here is saved.</small>
+  <button type="button" id="mine" class="quiet">My cards</button>
+  <small>No account. Your cards and stars are kept on this phone only.</small>
   </div>
 </main>
 
@@ -87,6 +89,27 @@
     <button id="quit" class="quiet">Leave the studio</button>
   </section>
 </main>
+<div id="kortspillet" hidden>
+<main id="spill" class="kort">
+  <header class="topp"><div><div class="seere"><span id="seere">0</span> <small>watching</small></div><div class="hvorfor" id="hvorfor" role="status"></div></div>
+    <div class="hoyre"><b id="bolge"></b><span class="fem" id="fem"></span></div>
+    <div class="jevn" id="jevn"><span>Too easy</span><div role="img" aria-label="How fair the fight is"><i></i></div><span>Too hard</span></div></header>
+  <section class="scenen" id="scenen" aria-label="The arena">
+    <div id="sier" role="status"></div>
+    <div id="gjett" hidden></div>
+    <div class="porten" id="porten"><h2><b id="pt"></b><span id="ps"></span></h2><div class="plasser" id="plasser"></div><div class="gaa"><p id="po"></p><button type="button" class="key" id="aapne">Open the gate</button></div></div>
+  </section>
+  <footer class="nede"><div class="linje"><div class="kasse"><i class="mynt"></i><span><i id="kraft"></i></span><b id="mynter"></b></div><button type="button" class="bytt" id="bytt" aria-pressed="false"></button><button type="button" class="bytt meny" id="meny" aria-label="Menu"></button></div><div class="haand" id="haand"></div></footer>
+  <aside id="side"></aside>
+</main>
+<section class="ark start" id="start"></section>
+<section class="ark" id="kortene"></section>
+<section class="ark" id="replay"></section>
+<section class="ark" id="aviser"></section>
+<section class="ark slutt" id="slutt"></section>
+<section class="ark" id="ett" role="dialog" aria-modal="true"></section>
+<button type="button" id="naa" hidden>They are fighting! Watch</button>
+</div>
 <script type="module" src="tv.js"></script>
 </body>
 </html>
