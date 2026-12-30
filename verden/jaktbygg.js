@@ -134,6 +134,69 @@ function palm(wood, green, steel, x, z, turn, high) {
   for (const a of [-0.36, 0.36]) for (const b of [-0.22, 0.22]) steel.push(put(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 12).rotateZ(Math.PI / 2).translate(a, 0.07, b)));
 }
 
+// Studiohallen rundt det hele, som man ser når man er oppe på bruene: platevegger med søyler, lamper i taket, og vinduer der de sitter og ser på.
+// Ett kall. Den tegnes sist av det som ikke er gjennomsiktig, så bare det som faktisk synes, koster noe.
+const HALL = { x0: -5, x1: 71, z0: -5, z1: 67, y0: 2.4, y1: 13.6 };
+function shell(uniforms) {
+  const { x0, x1, z0, z1, y0, y1 } = HALL;
+  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  g.setIndex([...g.index.array].slice(0, 18).concat([...g.index.array].slice(24))); // uten bunn
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms, side: THREE.BackSide,
+    vertexShader: 'varying vec3 vAt, vN; void main() { vAt = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`
+      uniform sampler2D uNoise; uniform float uTime; varying vec3 vAt, vN;
+      float line(float v, float wide) { float d = abs(v), w = fwidth(v); return smoothstep(wide + w, wide - w * 0.5, d) * min(1.0, wide / max(w, 1e-4) + 0.25); }
+      void main() {
+        vec3 c;
+        float far = length(vAt - cameraPosition);
+        if (abs(vN.y) > 0.5) { // taket: fagverk, og rader av lamper
+          vec2 p = vAt.xz / vec2(5.0, 4.0), q = fract(p) - 0.5, id = floor(p);
+          float beams = max(line(q.y * 4.0, 0.16), line(q.x * 5.0, 0.12));
+          float brace = line((abs(q.x) - abs(q.y)) * 3.0, 0.05) * 0.6;
+          float on = step(0.3, fract(sin(dot(id, vec2(12.7, 78.2))) * 437.5)); // noen er slått av
+          float r = length(q * vec2(5.0, 4.0) * vec2(0.55, 1.0));
+          c = vec3(0.016, 0.022, 0.026) + vec3(0.045, 0.058, 0.066) * max(beams, brace) * (0.5 + 1.6 * on * exp(-r * 1.1));
+          c += on * (vec3(0.9, 0.95, 1.0) * smoothstep(0.34, 0.2, r) + vec3(0.09, 0.115, 0.13) * exp(-r * 1.4));
+        } else {
+          bool side = abs(vN.x) > 0.5;
+          float u = side ? vAt.z : vAt.x, y = vAt.y;
+          float bay = u / 6.0, k = fract(bay) - 0.5, id = floor(bay) + (side ? 40.0 : 0.0) + sign(vN.x + vN.z) * 9.0;
+          float ribs = 0.5 + 0.5 * sin(u * 12.566);
+          ribs = mix(ribs, 0.5, smoothstep(0.1, 0.5, fwidth(u) * 2.0));
+          float worn = texture2D(uNoise, vec2(u * 0.06, y * 0.09)).r;
+          vec3 plate = mix(vec3(0.05, 0.066, 0.072), vec3(0.085, 0.074, 0.06), smoothstep(0.5, 0.75, worn)) * (0.65 + 0.5 * ribs);
+          float pool = exp(-pow(k * 2.6, 2.0)) * smoothstep(2.0, 12.5, y); // lyset faller nedover veggen fra taket
+          vec3 tone = mix(vec3(0.75, 1.0, 1.1), vec3(1.25, 0.95, 0.65), step(0.6, fract(id * 0.37)));
+          c = plate * (0.3 + 1.5 * pool * tone);
+          c = mix(c, vec3(0.022, 0.028, 0.032), line((abs(k) - 0.5) * 6.0, 0.2)); // søylene
+          c = mix(c, vec3(0.03, 0.036, 0.04), line(y - 5.7, 0.13));
+          c += vec3(0.8, 0.12, 0.05) * smoothstep(0.1, 0.03, length(vec2(k * 6.0, y - 5.7))) * (0.55 + 0.45 * sin(uTime * 2.2 + id)); // små røde lamper på gangveien
+          // Vinduene, og de som ser på.
+          vec2 w = vec2(k * 6.0, y - 8.3);
+          float glass = step(abs(w.x), 1.55) * step(abs(w.y), 1.35), frame = step(abs(w.x), 1.72) * step(abs(w.y), 1.52) - glass;
+          c = mix(c, vec3(0.05, 0.058, 0.06), frame);
+          if (glass > 0.5) {
+            vec3 warm = mix(vec3(0.5, 0.2, 0.05), vec3(0.17, 0.05, 0.015), smoothstep(-1.2, 1.3, w.y)) * (0.75 + 0.35 * worn);
+            float own = fract(sin(id * 91.7) * 43.7);
+            vec2 h = w - vec2(0.35 * sin(uTime * 0.23 + id * 2.1) + (own - 0.5) * 0.7, -0.35 + 0.05 * sin(uTime * 0.9 + id));
+            float edge = 0.03 + fwidth(y);
+            float body = smoothstep(edge, -edge, length(h * vec2(1.35, 1.0)) - 0.52);
+            body = max(body, smoothstep(edge, -edge, length((h + vec2(0.0, 1.15)) * vec2(0.75, 1.0)) - 0.72));
+            c = mix(warm, vec3(0.012, 0.01, 0.01), body * step(0.22, own));
+            float blink = smoothstep(0.0, 0.05, abs(fract(uTime * 0.11 + own) - 0.5) - 0.012);
+            vec2 e = vec2(abs(h.x) - 0.17, (h.y - 0.02) / max(0.1, blink));
+            c += vec3(0.95, 0.9, 0.75) * smoothstep(0.09, 0.05, length(e * vec2(0.8, 1.5))) * step(0.22, own);
+          }
+        }
+        gl_FragColor = vec4(mix(c, vec3(0.03, 0.042, 0.048), 0.55 * smoothstep(12.0, 60.0, far)), 1.0); // litt dis langt borte
+        #include <colorspace_fragment>
+      }`,
+  }));
+  m.renderOrder = 5;
+  return m;
+}
+
 export function buildSets(parent, light = [0.55, 0.6, 0.64]) {
   const group = new THREE.Group();
   const uniforms = { uMap: { value: null }, uNoise: look.shared.uNoise };
@@ -148,12 +211,16 @@ export function buildSets(parent, light = [0.55, 0.6, 0.64]) {
   // Bjelkene ledningene henger i.
   for (const x of [52.7, 47.3]) steel.push(box(0.2, 0.26, 6, x, HIGH + 6.7, 8));
   for (const z of [25.4, 31.1]) steel.push(box(6, 0.26, 0.2, 34, HIGH + 6.7, z));
+  // Og stengene bjelkene henger i, helt opp til taket.
+  for (const x of [52.7, 47.3]) for (const z of [5.6, 10.4]) steel.push(rod(0.05, V(x, HIGH + 6.8, z), V(x, HALL.y1, z), 5));
+  for (const z of [25.4, 31.1]) for (const x of [31.6, 36.4]) steel.push(rod(0.05, V(x, HIGH + 6.8, z), V(x, HALL.y1, z), 5));
+  const hall = shell({ uNoise: look.shared.uNoise, uTime: look.shared.uTime });
   const pictured = pictures(uniforms);
   const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(...LAMP).multiplyScalar(1.3), fog: false, side: THREE.DoubleSide });
   const mats = [look.prop('#4d565c', { light, shine: 0.7 }), look.prop('#c99a1e', { light, shine: 0.35 }), look.prop('#a5502c', { light, shine: 0.65 }), lit, look.prop('#8a6a44', { light, shine: 0.1 }), look.prop('#4a6338', { light, shine: 0.1 })];
   for (const [i, list] of [steel, edge, pipes, lamps, wood, green].entries()) group.add(new THREE.Mesh(look.join(list), mats[i]));
   for (const i of [4, 5]) mats[i].side = THREE.DoubleSide;
-  group.add(pictured);
+  group.add(pictured, hall);
   parent.add(group);
   let gone = false;
   const ready = new THREE.TextureLoader().loadAsync(PICTURE).then((map) => {
@@ -162,7 +229,7 @@ export function buildSets(parent, light = [0.55, 0.6, 0.64]) {
     map.anisotropy = 4;
     uniforms.uMap.value = map;
   });
-  return { group, ready, dispose() { gone = true; uniforms.uMap.value?.dispose(); for (const m of group.children) m.geometry.dispose(); for (const m of [...mats, pictured.material]) m.dispose(); group.removeFromParent(); } };
+  return { group, ready, dispose() { gone = true; uniforms.uMap.value?.dispose(); for (const m of group.children) m.geometry.dispose(); for (const m of [...mats, pictured.material, hall.material]) m.dispose(); group.removeFromParent(); } };
 }
 
 // Buret i laboratoriet. Veggene står, og gitteret foran faller ned når Kiki drar i spaken.
