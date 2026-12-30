@@ -72,7 +72,7 @@ const PIPS = [
     [2.7, { mood: 'brave', to: (f) => f.game.head }],
   ], play(f, t) {
     if (f.at(0.5)) f.think('“They took\nBo and Kiki!”', 1.8);
-    if (f.at(2.6)) f.think('“I can hack\nthe portal!”', 1.8);
+    if (f.at(2.6)) f.think(f.laptop ? '“I can hack\nthe portal!”' : '“And my laptop!\nI need it!”', 1.8);
   } }),
 ];
 
@@ -143,9 +143,10 @@ function bare(f) { if (f.pal?.chimp.worn) f.pal.chimp.worn.visible = false; }
 
 class Reunion extends Cuts {
   // spot er stedet midt mellom dem, og from er der du kommer fra. done kalles i mørket.
-  constructor(game, shots, { spot, from, mates, avoid = null }, done) {
+  constructor(game, shots, { spot, from, mates, avoid = null, laptop = true }, done) {
     super(game, shots, done, { clear: true });
     const { bane } = game;
+    this.laptop = laptop; // har dere den, eller må den hentes?
     this.spot = { x: spot.x, z: spot.z };
     this.floor = bane.groundAt(spot.x, spot.z);
     // De står slik dere møttes, eller vridd til en vei der det er plass til å se dem fra siden.

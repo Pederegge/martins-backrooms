@@ -26,6 +26,7 @@ const { x: X, z: Z, rx, rz, high: HIGH } = PAVILION;
 const TURN = -Math.atan2(-SUN.x, -SUN.z) / (Math.PI / 2); // du overtar der du satt, mellom Kiki og Bo, og ser mot sola
 const EVENING = [4, 6];                    // og da er det fortsatt kveld
 const ASKS = 2.6;          // så nær gongen klapper Kiki, i meter
+const [HEARS, CHEERS] = [7, [50, 90]]; // så nær den kan du høre jubelen, og sekundene mellom hver gang
 
 const seen = () => { try { return Boolean(localStorage.getItem(SEEN)); } catch { return false; } };
 
@@ -105,6 +106,18 @@ export class TopLife {
     this.cuddle?.update(delta, this.mates);
     if (top.open) this.day?.update(delta); else for (const m of this.mates) m.chimp.root.visible = false;
     this.ask();
+    this.listen(delta);
+  }
+
+  // Er du kommet hjem, blinker den lille lampa på gongen, og noen ganger er det som om noen jubler langt borte. Ingen sier noe om det (Peder 30.12.2026).
+  listen(delta) {
+    const { game, chapter: { gong } } = this;
+    gong.lit = wasHome();
+    if (!gong.lit || game.trip || gap(game.head, GONG) > HEARS || !this.top.open) return;
+    this.quiet = (this.quiet ?? 4) - delta;
+    if (this.quiet > 0) return;
+    this.quiet = CHEERS[0] + (CHEERS[1] - CHEERS[0]) * Math.random();
+    gong.cheer();
   }
 
   // Første gang du står ved gongen, klapper Kiki. Ingen sier hva den gjør, det finner du ut selv (Peder 27.12.2026).

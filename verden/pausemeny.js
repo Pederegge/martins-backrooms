@@ -8,6 +8,7 @@ import { DOTS, HIGH, MenuBoard, MOST, TALL, WIDE } from './menytavle.js';
 import { isMode } from './moduser.js';
 import { PeoplePages } from './folkmeny.js';
 import { basket } from './felleskurv.js';
+import { happened } from './hendt.js';
 import { nextGood, points } from './oppgaver.js';
 import { update } from './utgave.js';
 import { opinionRows, reasonRows, reportingOpen, wishRows } from './varsel.js';
@@ -192,6 +193,7 @@ export class PauseMenu extends MenuBoard {
 
   // Tilbake til det siste stedet et stykke unna. Velger du det en gang til, kommer du lenger tilbake.
   free() {
+    happened('fast');
     const { game, crumbs } = this;
     const { x, z } = game.head;
     let spot = null;
