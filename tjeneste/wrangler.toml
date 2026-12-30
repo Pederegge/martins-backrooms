@@ -20,6 +20,12 @@ name = "FEIL"
 namespace_id = "4774"
 simple = { limit = 60, period = 60 }
 
+# Tellinger fra spillet, til sammen fra alle.
+[[ratelimits]]
+name = "TELLING"
+namespace_id = "4773"
+simple = { limit = 600, period = 60 }
+
 [triggers]
 crons = ["20 3 * * *"]
 

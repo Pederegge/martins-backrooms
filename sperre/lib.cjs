@@ -36,7 +36,7 @@ async function open({ map, over, save, fresh, health, mode, seed = 1, vr, w = 96
   if (vr) await page.addInitScript(fs.readFileSync(path.join(__dirname, 'node_modules/iwer/build/iwer.min.js'), 'utf8') + ';\n' + fs.readFileSync(path.join(__dirname, 'briller.js'), 'utf8'));
   const stored = save ?? (map ? trip(map, over) : null);
   await page.addInitScript(([s, seed]) => { if (s) localStorage.setItem('chimps.lagret', JSON.stringify(s)); T.seed(seed); }, [stored, seed]);
-  if (!health) await page.addInitScript(() => localStorage.setItem('chimps.helse', '1')); // helsevarselet står bare der når prøven ber om det
+  if (!health) await page.addInitScript(() => { localStorage.setItem('chimps.helse', '1'); if (!localStorage.getItem('chimps.hjelp')) localStorage.setItem('chimps.hjelp', 'nei1'); }); // helsevarselet og spørsmålet om å hjelpe oss står bare der når prøven ber om det
   if (prepare) await page.addInitScript(prepare);
   if (process.env.PYNT) await page.addInitScript((v) => { for (const k of ['chimps.poeng', 'chimps.poeng.test']) if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, process.env.PYNT); // butikken: PYNT er JSON i chimps.poeng
   await page.goto(`http://localhost:${server.address().port}${base}/verden/${query}`);

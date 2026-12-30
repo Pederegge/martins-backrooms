@@ -199,6 +199,7 @@ export class Game {
     this.asleep = false; // brillene er tatt av, eller Meta-menyen er åpen
     this.shifted = 0;   // når lyset sist ble skrudd av eller på
     this.fps = 0;
+    this.counter = null; // teller hvordan spillet brukes, se teller.js. Er av til noen har sagt ja
     this.meter = null;  // måler hvor det hakker, se maaler.js. Slås på fra forsiden
     this.onLight = () => {};
     this.onLock = () => {};
@@ -355,6 +356,7 @@ export class Game {
     this.asleep = on;
     if (on) {
       this.meter?.save();
+      this.counter?.end();
       this.typing.clear();
       this.context?.suspend();
     } else if (this.running && !this.handless) this.context?.resume();
@@ -826,7 +828,8 @@ export class Game {
   // time er når bildet skal vises. Den går jevnt, mens klokka hopper litt etter hvor fort vi slipper til, og på skjerm ser man det når man går og snur seg.
   frame(time) {
     const now = this.inVR || !(Math.abs(time - performance.now()) < 100) ? performance.now() : time;
-    const delta = Math.min(0.1, Math.max(0, now - this.last) / 1000);
+    const gap = Math.max(0, now - this.last) / 1000;
+    const delta = Math.min(0.1, gap);
     this.last = now;
     if (this.asleep) {
       this.meter?.rest();
@@ -853,6 +856,7 @@ export class Game {
     this.quest.update(delta);
     this.fadeNote(delta);
     if (!this.running) return;
+    this.counter?.frame(gap);
     this.mate.update(delta);
     this.together.update(delta);
     this.touches();

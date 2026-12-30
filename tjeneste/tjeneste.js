@@ -3,6 +3,8 @@
 import { makePass, same, sign } from './bevis.js';
 import { fault } from './feil.js';
 import { answers } from './svarside.js';
+import { numbers } from './tallside.js';
+import { tell } from './tell.js';
 import { dailyOf, dayOf, isName, sum, weekOf } from '../verden/satser.js';
 
 const ORIGINS = ['https://pederegge.github.io', 'https://apeduction.com', 'https://www.apeduction.com', 'https://apeduction-prove.apeduction.workers.dev'];
@@ -17,6 +19,7 @@ const BIG = 60000;                    // det meste en pakke kan være, i tegn
 const FORGET = 365 * 864e5;           // en spiller som ikke har vært innom på et år, slettes
 const REPORTS = 90 * 864e5;           // så lenge ligger en melding om en spiller
 const FAULTS = 90;                    // dager en melding om feil i spillet ligger
+const COUNTS = 365;                   // dager summene fra tellingen ligger
 const DEVICES = 8;                    // briller på én konto. Den som ikke er brukt på lengst, må ut når det blir flere
 const SAVE = 300000;                  // det meste en spiller kan ha lagret, i tegn
 const [BEFORE, BEFORE_WEEK] = [20000, 2500]; // det meste som kan være med fra før kontoen fantes, til sammen og i uka som er
@@ -281,8 +284,9 @@ export default {
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Vary: 'Origin', ...(allowed ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } : {}) };
     const answer = (what, status = 200) => new Response(JSON.stringify(what), { status, headers });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-    if (request.method === 'GET' && new URL(request.url).pathname === '/svar') {
-      try { return await answers(env, request, Date.now(), calm); } catch (error) {
+    const read = request.method === 'GET' && { '/svar': answers, '/tall': numbers }[new URL(request.url).pathname];
+    if (read) {
+      try { return await read(env, request, Date.now(), calm); } catch (error) {
         if (error instanceof Refused) return new Response('Vent et minutt og prøv igjen.', { status: error.status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
         console.error(error);
         return new Response('Noe gikk galt.', { status: 500 });
@@ -308,6 +312,7 @@ export default {
         case '/bevis': return answer(await pass(env, body, now));
         case '/melding': return answer(await report(env, body, now));
         case '/feil': { const status = await fault(env, body, now); return answer({ ok: status === 200 }, status); }
+        case '/tell': { const status = await tell(env, text.length, body, now); return answer({ ok: status === 200 }, status); }
         case '/spill': return answer(await play(env, body, now));
         case '/gruppe': return answer(await friends(env, body, now));
         case '/ut': await who(env, body); await env.DB.prepare('DELETE FROM enhet WHERE id = ?').bind(body.id).run(); return answer({ ok: true });
@@ -329,6 +334,7 @@ export default {
       env.DB.prepare('DELETE FROM dag WHERE dag < ?').bind(dayOf(now) - 7),
       env.DB.prepare('DELETE FROM melding WHERE tid < ?').bind(now - REPORTS),
       env.DB.prepare('DELETE FROM feil WHERE dag < ?').bind(dayOf(now) - FAULTS),
+      env.DB.prepare('DELETE FROM telling WHERE dag < ?').bind(dayOf(now) - COUNTS),
       ...['DELETE FROM enhet WHERE spiller IN', 'DELETE FROM lagring WHERE id IN'].map((q) => env.DB.prepare(`${q} (SELECT id FROM spiller WHERE sist < ?)`).bind(now - FORGET)),
       env.DB.prepare('DELETE FROM spiller WHERE sist < ?').bind(now - FORGET),
       env.DB.prepare('DELETE FROM gruppe WHERE laget < ? AND kode NOT IN (SELECT gruppe FROM spiller WHERE gruppe IS NOT NULL)').bind(now - 7 * 864e5),
