@@ -2,6 +2,7 @@
 // Gjelder figurer som har _strek på punktene fra Blender. Tallet sier hvor tykk streken er der, og 0 er ingen strek.
 import * as THREE from 'three';
 import { shared } from '../verden/flater.js';
+import { outlines } from '../verden/svake.js';
 import { dressing } from './drakt.js';
 import { litMaterial } from './figur.js';
 
@@ -50,6 +51,7 @@ export function ink(figure) {
     line.frustumCulled = false;
     line.renderOrder = mesh.renderOrder;
     line.visible = mesh.visible;
+    line.layers = outlines; // den er like tung som figuren selv, så den lette utgaven kan slå av alle på en gang
     line.position.copy(mesh.position);
     line.quaternion.copy(mesh.quaternion);
     line.scale.copy(mesh.scale);

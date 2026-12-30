@@ -173,7 +173,7 @@ export class Crowd {
     this.material = material();
     this.at = new THREE.Vector3(Infinity, 0, 0);
     this.flocks = KINDS.map((name, kind) => {
-      const members = people.filter((p) => p.kind === kind);
+      const members = people.filter((p, i) => p.kind === kind && !(LIGHT && i % 3 === 1));
       const [near, far] = [name, `${name}-fjern`].map((shape) => {
         const geometry = new THREE.InstancedBufferGeometry();
         geometry.index = shapes[shape].index;
