@@ -1,9 +1,11 @@
-// Det TV-sjefen kan gjøre i Endless halls: senke porter, sende monstre, slå av lyset, gi mer tid, slippe et liv og juble. Se tvsjef.js.
+// Det TV-sjefen kan gjøre i Endless halls: lage trøbbel med porter, monstre og mørke, utvikle monstrene, og hjelpe med tid, liv, utstyr og venner. Se tvsjef.js.
+// Hva som er åpent, og hvor fort budsjettet fylles, kommer av seertallet. Se seertall.js.
 // Verten bruker plan() til å se om det går, og så gjør alle på laget det samme med does(). Det kommer aldri flere monstre enn banen er målt med.
 import * as THREE from 'three';
 import { CELL, HEIGHT, SIZE, cellIndex } from './bane.js';
 import { number, short } from './fellesskap.js';
 import * as look from './flater.js';
+import { NEXT, OPENS, Ratings } from './seertall.js';
 import { footing, stepsFrom } from './steder.js';
 
 const GATE = { most: 2, falls: 1.6, stays: 11, rises: 0.9, near: 1.9, room: 0.75 }; // hvor mange, sekunder ned, nede og opp, og så nær kan ingen stå når den begynner, og mens den faller
@@ -14,6 +16,14 @@ const MORE = 10;                      // sekunder ekstra
 const TREE = {
   fart: [{ cost: 45, more: { chase: 1.08, walk: 1.15 } }, { cost: 75, more: { chase: 1.16, walk: 1.3 } }],
   sans: [{ cost: 45, more: { sight: 1.2, hearing: 1.3, memory: 1.25 } }, { cost: 75, more: { sight: 1.4, hearing: 1.6, memory: 1.5 } }],
+};
+const BREAK = { lasts: 6, pays: 25 };  // reklamen: sekunder alle monstrene står stille, og hva annonsørene betaler
+const CHANGE = 7;                     // så langt unna apene må et monster være for å bli til noe annet, i meter
+const WORSE = { liten: 'kryper', vanlig: 'stor', kryper: 'sag', sag: 'hornet', stor: 'hornet', hornet: 'kjempe' }; // det de blir til. Bare slag som alt er på etasjene i lett.js
+// Det som ikke må utvikles, og det TV-sjefen får prøve når seertallet er høyt nok.
+const ACTS = {
+  port: { cost: 25, wait: 3 }, monster: { cost: 30, wait: 9 }, lys: { cost: 30, wait: 25 }, mutant: { cost: 60, wait: 20 }, fart: null, sans: null,
+  tid: { cost: 25, wait: 12 }, liv: { cost: 55, wait: 20 }, roer: { cost: 40, wait: 20 }, venn: { cost: 40, wait: 20 }, reklame: { cost: 0, wait: 45 }, jubel: { cost: 0, wait: 6 },
 };
 const LIVES = 5;                      // flere liv enn dette får du ikke
 const [WIDE, HIGH, SLAT] = [CELL - 0.04, HEIGHT - 0.12, 0.16];
@@ -115,20 +125,28 @@ export class Studio {
     chapter.group.add(this.group);
     this.gates = Array.from({ length: GATE.most }, () => new Gate(this));
     game.cold = true;
-    if (show.was !== undefined && this.floor > show.was) show.reward(25); // en etasje til gir gode seertall
-    show.was = this.floor;
-    // Monstrene husker det de har lært, også på neste etasje.
+    show.ratings ??= new Ratings();
+    // Monstrene husker det de har lært, også på neste etasje. Det de er blitt til, er borte da.
     this.raised = game.monsters.map(({ hunter }) => ({ hunter, was: {}, now: {} }));
     this.grow();
   }
 
-  // Det som går an, og hva det koster. Er TV-sjefen med deg, kan den hjelpe. Er den mot deg, kan den plage deg og utvikle monstrene.
-  get acts() {
-    const both = { port: { cost: 25, wait: 3 }, monster: { cost: 30, wait: 9 } };
-    if (this.show.side === 'med') return { ...both, tid: { cost: 25, wait: 12 }, liv: { cost: 80, wait: 20 }, jubel: { cost: 0, wait: 6 } };
-    const tree = Object.fromEntries(Object.keys(TREE).filter((k) => this.show.tech[k] < TREE[k].length).map((k) => [k, { cost: TREE[k][this.show.tech[k]].cost, wait: 2 }]));
-    return { ...both, lys: { cost: 30, wait: 25 }, ...tree, jubel: { cost: 0, wait: 6 } };
+  // Hvor mange som må se på før dette er åpent. 0 er at det alt er det.
+  locked(k) {
+    const { ratings, tech } = this.show;
+    if (!ratings.has(k)) return OPENS[k];
+    return Object.hasOwn(TREE, k) && tech[k] > 0 && ratings.best < NEXT ? NEXT : 0;
   }
+
+  // Det som går an nå, og hva det koster.
+  get acts() {
+    const { tech } = this.show;
+    const price = (k) => ACTS[k] ?? (TREE[k][tech[k]] && { cost: TREE[k][tech[k]].cost, wait: 2 });
+    return Object.fromEntries(Object.keys(ACTS).map((k) => [k, price(k)]).filter(([k, act]) => act && !this.locked(k)));
+  }
+
+  // Det som er låst, og seertallet som åpner det. Er det ferdig utviklet, står det 0.
+  get shut() { const { acts } = this; return Object.fromEntries(Object.keys(ACTS).filter((k) => !acts[k]).map((k) => [k, this.locked(k)])); }
 
   // Setter tallene til monstrene etter hvor langt de er utviklet. Spillet regner dem ut på nytt når det blir farligere (harden i monster.js), og da må det gjøres igjen.
   grow() {
@@ -177,7 +195,7 @@ export class Studio {
     const at = ({ x, z }) => [short(x), short(z)];
     const turn = Math.atan2(game.forward.x, game.forward.z);
     return {
-      g: this.ground, l: this.live ? 1 : 0, q: chapter.late ? 1 : 0, d: chapter.dark ? 1 : 0, e: this.floor, t: Math.ceil(chapter.run.left), n: chapter.score, h: game.quest.lives, i: this.gifted ? 1 : 0, u: this.show.tech, b: Object.fromEntries(Object.entries(this.acts).map(([k, a]) => [k, a.cost])),
+      g: this.ground, l: this.live ? 1 : 0, q: chapter.late ? 1 : 0, d: chapter.dark ? 1 : 0, e: this.floor, t: Math.ceil(chapter.run.left), n: chapter.score, h: game.quest.lives, i: this.gifted ? 1 : 0, u: this.show.tech, b: Object.fromEntries(Object.entries(this.acts).map(([k, a]) => [k, a.cost])), o: this.shut, ...this.show.ratings.news,
       p: this.apes.map((a, i) => (i ? at(a) : [...at(a), short(turn)])),
       m: game.monsters.filter((m) => m.root.visible && !(m.sunk > 0.6) && m.away <= 0).map((m) => [...at(m.hunter), m.hunter.state === 'jager' ? 1 : 0]),
       r: gates.filter((g) => ['faller', 'nede'].includes(g.state)).map((g) => [g.edge[0] ? 1 : 0, g.edge[1], g.edge[2], g.state === 'nede' ? 1 : 0, g.state === 'nede' ? Math.ceil(GATE.stays - g.time) : 0]),
@@ -191,11 +209,29 @@ export class Studio {
     const { chapter, game } = this;
     if (!this.live) return 'Not right now';
     if (k === 'jubel') return {};
+    if (k === 'reklame') return chapter.late ? 'Not in the finale' : this.awake.length ? {} : 'The monsters are resting already';
     if (Object.hasOwn(TREE, k)) return { u: { ...this.show.tech, [k]: this.show.tech[k] + 1 } };
     if (chapter.late && k !== 'tid') return 'Time is up. Let them run';
-    if (['port', 'monster', 'lys'].includes(k) && this.age < PEACE) return 'Give them a head start';
+    if (['port', 'monster', 'lys', 'mutant'].includes(k) && this.age < PEACE) return 'Give them a head start';
     if (k === 'tid') return chapter.late ? 'Too late' : {};
     if (k === 'lys') return chapter.dark ? 'It is dark already' : game.monsters.some((m) => m.hunter.state === 'jager') ? 'Not while they are being chased' : {};
+    if (k === 'mutant') {
+      const far = (m) => Math.min(...this.apes.map((a) => Math.hypot(a.x - m.hunter.x, a.z - m.hunter.z)));
+      const able = game.monsters.filter((m) => !m.prey?.mate && m.root.visible && !m.sunk && m.away <= 0 && m.hunter.state === 'lusker' && WORSE[m.name]);
+      if (!able.length) return 'They cannot get any worse right now';
+      const [m] = able.filter((o) => far(o) > CHANGE).sort((a, b) => far(a) - far(b));
+      return m ? { i: game.monsters.indexOf(m), m: WORSE[m.name], x: short(m.hunter.x), z: short(m.hunter.z) } : 'Too close to the ape';
+    }
+    if (k === 'venn') {
+      if (chapter.net.company) return 'Their friends are here already';
+      if (!chapter.pals.bots.some((b) => b.state === 'ute')) return 'Nobody is out yet';
+      return this.nearby() ?? 'No room right now';
+    }
+    if (k === 'roer') {
+      if (chapter.pipe.owned || chapter.pipe.lying.some((r) => r.visible)) return 'There is a pipe here already';
+      const c = [Math.floor(x / CELL), Math.floor(z / CELL)];
+      return this.reached(...c) ? { x: (c[0] + 0.5) * CELL, z: (c[1] + 0.5) * CELL } : 'They cannot get there';
+    }
     if (k === 'liv') {
       if (this.gifted) return 'One extra life on each floor';
       if (game.quest.lives >= LIVES) return 'They have enough lives';
@@ -263,6 +299,18 @@ export class Studio {
     return free;
   }
 
+  // Monstrene som er oppe.
+  get awake() { return this.game.monsters.filter((m) => m.root.visible && !m.sunk && m.away <= 0); }
+
+  // Et sted en venn kan komme inn: nær apen, men ikke rett foran nesa.
+  nearby() {
+    const { bane, game: { head } } = this;
+    const steps = stepsFrom(bane, { x: Math.floor(head.x / CELL), y: Math.floor(head.z / CELL) });
+    const [c] = bane.inside.filter(({ x, y }) => steps[cellIndex(x, y)] > 1 && steps[cellIndex(x, y)] < 6).map(({ x, y }) => ({ x: (x + 0.5) * CELL, z: (y + 0.5) * CELL }))
+      .filter((o) => this.awake.every((m) => Math.hypot(m.hunter.x - o.x, m.hunter.z - o.z) > 3)).sort((a, b) => Math.hypot(a.x - head.x, a.z - head.z) - Math.hypot(b.x - head.x, b.z - head.z));
+    return c ?? null;
+  }
+
   // Monstrene som ikke gjør noe spesielt, de nærmeste først.
   idle(x, z) {
     const far = (h) => Math.hypot(h.x - x, h.z - z);
@@ -288,6 +336,32 @@ export class Studio {
       if (!goal) return;
       Object.assign(m.hunter, { goal, wait: 0, tired: 0, bored: 0 });
       m.voice?.once?.('uhyre', 0.5, undefined, 0.9);
+      return;
+    }
+    if (k === 'mutant') {
+      const m = game.monsters[Math.round(number(d.i, 0, 99))];
+      // Med venner er det den som har monsteret, som gjør det, og så følger de andre etter. Se kampnett.js.
+      if (!m || !Object.values(WORSE).includes(d.m)) return;
+      chapter.learnNow(d.m).then(() => {
+        if (this.gone || !m.figures[d.m] || (chapter.net.company && !chapter.net.twins[d.i]?.mine)) return;
+        m.become(d.m);
+        this.grow();
+        m.voice?.once?.('uhyre', 0.9, undefined, 0.6);
+      });
+      return;
+    }
+    if (k === 'roer') {
+      chapter.pipe.lay(new THREE.Vector3(number(d.x, 0, SIZE * CELL), 0, number(d.z, 0, SIZE * CELL)));
+      game.sound?.from('metall', [d.x, 0.4, d.z], { level: 0.7, reach: 8 });
+      game.say('The TV boss dropped\nan iron pipe!', 3);
+      return;
+    }
+    if (k === 'venn') { chapter.pals.rally({ x: number(d.x, 0, SIZE * CELL), z: number(d.z, 0, SIZE * CELL) }); return; }
+    if (k === 'reklame') {
+      this.adverts = BREAK.lasts;
+      for (const m of this.awake) if (!m.twin) m.hunter.stun = Math.max(m.hunter.stun, BREAK.lasts);
+      game.sound?.once('ping');
+      game.say('AD BREAK!\nThe monsters have to wait.', 3);
       return;
     }
     if (k === 'lys') { bane.blackout = chapter.here; return; } // resten gjør outage() i uendelig.js, og det venter til ingen er jaget
@@ -334,7 +408,25 @@ export class Studio {
     this.chapter.steps = null; // så avstanden til portalen regnes på nytt
   }
 
+  // Det seertallet regnes ut av.
+  get sight() {
+    const { game, chapter } = this;
+    const { run } = chapter;
+    return {
+      live: this.live, ads: this.adverts > 0, lives: game.quest.lives, left: run.left, late: chapter.late, dark: chapter.dark, fruit: run.fruit, time: run.time, floor: this.floor, over: chapter.over, apes: this.apes,
+      foes: this.awake.map((m) => ({ id: game.monsters.indexOf(m), x: m.hunter.x, z: m.hunter.z, hunts: m.hunter.state === 'jager' && !m.prey?.mate && m.hunter.stun <= 0, hurt: m.hunter.stun > 0 && !(this.adverts > 0) })),
+    };
+  }
+
+  // Bare hos verten. TV-sjefen gjorde noe, og seerne mener noe om det.
+  judged(k) {
+    const { game, chapter, show } = this;
+    show.ratings.did(k, { lives: game.quest.lives, left: chapter.run.left, chased: this.sight.foes.some((f) => f.hunts) });
+    if (k === 'reklame') show.reward(BREAK.pays);
+  }
+
   update(delta) {
+    this.adverts = Math.max(0, (this.adverts ?? 0) - delta);
     if (this.live) this.age += delta;
     if (!this.chapter.late) this.grow(); // når tiden er ute, løper de så fort de kan uansett
     for (const g of this.gates) g.update(delta);
@@ -343,6 +435,7 @@ export class Studio {
   }
 
   dispose() {
+    this.gone = true;
     this.shrink();
     for (const g of this.gates) g.dispose();
     this.group.removeFromParent();

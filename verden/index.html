@@ -55,8 +55,8 @@
   #help li { padding: 3px 0; }
   #help b { display: inline-block; min-width: 190px; padding-right: 12px; color: #f6eecb; }
   #mac { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
-  #voice { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
-  #voice[aria-pressed=true] { border-color: #7dff9a; color: #7dff9a; }
+  #voice, #helps { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
+  #voice[aria-pressed=true], #helps[aria-pressed=true] { border-color: #7dff9a; color: #7dff9a; }
   #voicepanel { margin: 16px 0; padding: 20px 24px; border: 1px solid #4b4530; border-radius: 14px; }
   #voicepanel ul { margin: 0 0 20px; padding-left: 24px; }
   #voicepanel p { margin: 0 0 12px; }
@@ -73,8 +73,7 @@
   #measured .bad { color: #ff9a80; }
   #measured pre { margin: 16px 0 0; white-space: pre-wrap; font: 14px/1.4 monospace; color: #c9bf94; }
   #care { font-size: 18px; color: #c9bf94; }
-  #health { max-width: 560px; padding: 28px 32px; border: 1px solid #4b4530; border-radius: 18px; background: #1b190f; color: inherit; }
-  #health::backdrop { background: #000b; }
+  .small { font-size: 17px; color: #c9bf94; }
   #older, .link { align-self: center; padding: 16px 8px; color: #c9bf94; }
   #version { font-size: 18px; color: #c9bf94; }
   #keybar { position: fixed; left: 0; right: 0; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 12px; font-size: 15px; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 6px #000; opacity: .85; }
@@ -127,6 +126,7 @@
   #aim p { transform: translate(-50%, 40px); margin: 0; padding: 8px 18px; border-radius: 12px; background: #000a; font-size: 20px; font-weight: 700; white-space: nowrap; }
   #aim p:empty { display: none; }
 </style>
+<link rel="stylesheet" href="landsbyen.css">
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
 <script src="lager.js"></script>
 <script src="gamlenavn.js"></script>
@@ -158,6 +158,9 @@
     <ul id="help"></ul>
     <p id="version"></p>
     <button id="mac" aria-expanded="false" aria-controls="fetch">Get a room from the Mac</button>
+    <h2 id="choices" hidden>Your choices</h2>
+    <button id="helps" aria-pressed="false" aria-expanded="false" aria-controls="helpspanel" hidden>Help the game: off</button>
+    <section id="helpspanel" class="board" hidden></section>
     <button id="voice" aria-pressed="false" hidden>Voice chat: off</button>
     <section id="voicepanel" hidden></section>
     <button id="wrong" aria-expanded="false" aria-controls="wrongpanel" hidden>Something went wrong</button>

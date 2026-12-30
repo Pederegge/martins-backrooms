@@ -22,6 +22,7 @@ import { LeafRoom } from './loevrom.js';
 import { ICE, METAL, SUN, beams, limelight, lights, pane, tinted } from './lysramme.js';
 import { nameTag } from './medspillere.js';
 import { LEVELS } from './nivaaer.js';
+import { happened } from './hendt.js';
 import { buy, goal, owns, points, priceOf, putOn, saveFor, worn } from './oppgaver.js';
 import { bareClothes, live, loose, takeOff, wear } from './pynt-paa.js';
 import { roleSign } from './rolletegn.js';
@@ -550,6 +551,7 @@ export class ShopRoom {
     this.sure = null;
     const same = this.isOn(t);
     this.pick = t;
+    if (!has(t)) happened('prov', t.id);
     if (same) return;
     if (t.good?.chest && !has(t)) return; // hva som er i kista, er en overraskelse
     this.remember();

@@ -57,7 +57,7 @@ game.step = (delta) => {
   look();
   step(delta);
   look();
-  if (chapter) { studio ??= new Studio({ game, side: 'med', tech: { fart: 0, sans: 0 }, reward: nothing, learn: nothing }, chapter); studio.update(delta); }
+  if (chapter) { studio ??= new Studio({ game, tech: { fart: 0, sans: 0 }, reward: nothing, learn: nothing }, chapter); studio.update(delta); }
 };
 
 // De datastyrte vennene er de samme som hos spilleren, og går dit de går der.

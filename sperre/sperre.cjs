@@ -110,7 +110,7 @@ function pictures(dir, before, sheet) {
 async function play(root, dir) {
   fs.mkdirSync(dir, { recursive: true });
   const story = (seed, env) => ['historien', 'hele.cjs', [seed, path.join(dir, 'historien')], 560, env];
-  const [told, book, ...modes] = await run(root, [story(212), ['boka', 'boka.cjs', [], 120], ...[0, 1].map((part) => ['moduser', 'moduser.cjs', [part, 2, path.join(dir, 'moduser')], 240])]);
+  const [told, book, counts, ...modes] = await run(root, [story(212), ['boka', 'boka.cjs', [], 120], ['telling', 'telling.cjs', [path.join(dir, 'telling')], 420], ...[0, 1].map((part) => ['moduser', 'moduser.cjs', [part, 2, path.join(dir, 'moduser')], 240])]);
   // Roboten er ikke perfekt. Stopper den, får den to nye forsøk fra samme bane. Tre stopp på rad er spillet.
   let text = told.text, all = text;
   for (const seed of [213, 214]) {
@@ -124,6 +124,7 @@ async function play(root, dir) {
   else if (!/^OK +romskip/m.test(text)) stop('Historien', `den kom ikke til slutten. ${text.match(/KRASJ[^\n]*/)?.[0].slice(0, 250) ?? ''}`);
   for (const m of all.matchAll(/^feil \[(.+)\]/gm)) stop('Historien', `feil underveis: ${m[1].slice(0, 250)}`);
   if (!/^BOKA OK/m.test(book.text)) stop('Samleboka', book.text.match(/^(MANGLER|KRASJ).*/gm)?.map((l) => l.replace('MANGLER ', '')).join(', ').slice(0, 600) || 'prøven kom ikke i gang');
+  if (!/^TELLING OK/m.test(counts.text)) stop('Godkjenning og telling', counts.text.match(/^(MANGLER|KRASJ).*/gm)?.map((l) => l.replace('MANGLER ', '')).join(', ').slice(0, 600) || 'prøven kom ikke i gang');
   let n = 0;
   for (const { text } of modes) {
     if (/^KRASJ.*/m.test(text)) stop('Moduser', text.match(/^KRASJ.*/m)[0].slice(0, 250));
