@@ -2,7 +2,8 @@
    Brukes av «Before you play» (helsevarsel.js) og APEduction TV (../tv/). Farger og flater står her, oppsettet av TV-siden i ../tv/tv.css. */
 @font-face { font-family: Caprasimo; src: url(skrift/caprasimo.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: Nunito; src: url(skrift/nunito.woff2) format('woff2'); font-weight: 200 1000; font-display: swap; }
-:root { --bark: #3a2110; --ink: #331c0c; --gold: #ffb02e; --leaf: #5f8f2b; --red: #c8432a; --focus: #1c7f8c; --title: Caprasimo, Georgia, serif; --text: Nunito, system-ui, sans-serif; --grain: url(bilder/side-tre.webp); --forest: url(bilder/side-scene.webp); }
+/* Bildene har ../verden/ foran, så adressen er riktig også når ../tv/tv.css bruker dem. */
+:root { --bark: #3a2110; --ink: #331c0c; --gold: #ffb02e; --leaf: #5f8f2b; --red: #c8432a; --focus: #1c7f8c; --title: Caprasimo, Georgia, serif; --text: Nunito, system-ui, sans-serif; --grain: url(../verden/bilder/side-tre.webp); --forest: url(../verden/bilder/side-scene.webp); }
 
 /* Logoen og apene som vinker. */
 .scene { position: relative; display: grid; grid-template-rows: 100%; justify-items: center; height: min(44vh, 360px); }

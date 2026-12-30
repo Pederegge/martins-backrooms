@@ -212,6 +212,10 @@ const show = {
 };
 
 // Det spilleren ser. Spillet tegnes i en ramme, se verden/tvblikk.js. Den hentes først når noen vil se, for den er tung for gamle mobiler.
+// Knappen til det andre bildet har en liten utgave av det: gangene når du ser kartet, og kartet når du ser det spilleren ser.
+const halls = Object.assign(new Image(), { src: '../verden/bilder/portal-uendelig-1.webp', alt: '' });
+const small = Object.assign(document.createElement('canvas'), { width: 320, height: 200 });
+
 // Siden begynner alltid på kartet, for noe av det man ser i brillene, er skummelt.
 const eyes = {
   on: false, away: false, ground: '', ready: false, late: 0,
@@ -235,7 +239,7 @@ const eyes = {
   draw() {
     const shown = this.on && !this.away;
     this.frame.hidden = !shown;
-    $('swap').innerHTML = shown ? `${icon('<path d="M5 8l7-3 8 3 7-3v19l-7 3-8-3-7 3zM12 5v19M20 8v19"/>')}MAP` : `${icon('<path d="M3 16s5-8 13-8 13 8 13 8-5 8-13 8S3 16 3 16z"/><circle cx="16" cy="16" r="4"/>')}THEIR EYES`;
+    $('swap').replaceChildren(shown ? small : halls, Object.assign(document.createElement('b'), { textContent: shown ? 'MAP' : 'THEIR EYES' }));
     $('swap').setAttribute('aria-pressed', shown);
     if (!shown) $('caught').hidden = true;
   },
@@ -301,8 +305,13 @@ function fit() {
   const { plan } = show;
   if (!plan) return { dots, wide, high };
   const [w, h] = [plan.w * CELL, plan.h * CELL];
-  const size = Math.min((wide - 28) / w, (high - 66) / h);
-  return { dots, wide, high, size, left: (wide - w * size) / 2 - plan.x0 * CELL * size, top: (high + 38 - h * size) / 2 - plan.y0 * CELL * size };
+  const box = (x, y, bw, bh) => { const size = Math.min(bw / w, bh / h); return { dots, wide, high, size, left: x + (bw - w * size) / 2 - plan.x0 * CELL * size, top: y + (bh - h * size) / 2 - plan.y0 * CELL * size }; };
+  // Beskjeden og bildet står øverst. Kartet ligger under dem, eller til venstre for bildet om det blir større der.
+  const [swap, hint] = [$('swap'), $('hint')];
+  const line = hint.offsetTop + 32;
+  const under = Math.max(line, swap.offsetTop + swap.offsetHeight + 8);
+  const [a, b] = [box(14, under, wide - 28, high - under - 14), box(14, line, (swap.offsetLeft || wide) - 28, high - line - 14)];
+  return b.size > a.size ? b : a;
 }
 
 const CORNERS = [[[1, 0], [1, 1], [0, 1]], [[0, 0], [1, 1], [0, 1]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]]]; // gulvet som er igjen i en skrå rute
@@ -323,15 +332,15 @@ function still(v) {
   }
   // Rommet lyser opp fra midten, og kanten av gulvet er mørk, så det ser ut som du kikker ned i det.
   const glow = ink.createRadialGradient((x0 + w / 2) * CELL, (y0 + h / 2) * CELL, 2, (x0 + w / 2) * CELL, (y0 + h / 2) * CELL, Math.max(w, h) * CELL * 0.62);
-  glow.addColorStop(0, '#2b5a68');
-  glow.addColorStop(1, '#122e3a');
+  glow.addColorStop(0, '#f3d8a2');
+  glow.addColorStop(1, '#dcb676');
   ink.save();
-  Object.assign(ink, { shadowColor: '#54e4ff66', shadowBlur: 16 * v.dots, fillStyle: glow });
+  Object.assign(ink, { shadowColor: '#120a03', shadowBlur: 14 * v.dots, fillStyle: glow });
   ink.fill(floor);
   ink.restore();
   ink.save();
   ink.clip(floor);
-  ink.strokeStyle = '#7fdcf017';
+  ink.strokeStyle = '#a8763a55';
   ink.lineWidth = 0.05;
   ink.beginPath();
   for (let x = x0 * CELL; x <= (x0 + w) * CELL; x += 1) { ink.moveTo(x, y0 * CELL); ink.lineTo(x, (y0 + h) * CELL); }
@@ -344,18 +353,18 @@ function still(v) {
   for (let i = 0; i < w * h; i++) { const k = Number(plan.f[i]); if (k > 1) { const [a, , c] = [[[1, 0], 0, [0, 1]], [[0, 0], 0, [1, 1]], [[1, 0], 0, [0, 1]], [[0, 0], 0, [1, 1]]][k - 2]; const [x, y] = [(x0 + (i % w)) * CELL, (y0 + Math.floor(i / w)) * CELL]; walls.moveTo(x + a[0] * CELL, y + a[1] * CELL); walls.lineTo(x + c[0] * CELL, y + c[1] * CELL); } }
   // Skyggen veggene kaster på gulvet.
   ink.translate(0.22, 0.42);
-  Object.assign(ink, { strokeStyle: '#020a0e99', lineWidth: 0.55, lineCap: 'round' });
+  Object.assign(ink, { strokeStyle: '#8a5c2a99', lineWidth: 0.55, lineCap: 'round' });
   ink.stroke(walls);
   ink.restore();
   // Veggene: en mørk side og en lys topp.
-  for (const [colour, wide, down] of [['#1c4452', 0.42, 0.2], ['#9fe9f7', 0.32, 0], ['#e4fbff', 0.12, -0.05]]) {
+  for (const [colour, wide, down] of [['#150c04', 0.6, 0.3], ['#4c2a12', 0.52, 0], ['#a86a33', 0.24, -0.04]]) {
     ink.save();
     ink.translate(0, down);
     Object.assign(ink, { strokeStyle: colour, lineWidth: wide, lineCap: 'round' });
     ink.stroke(walls);
     ink.restore();
   }
-  Object.assign(ink, { strokeStyle: '#9fe9f766', lineWidth: 0.2, lineCap: 'butt' });
+  Object.assign(ink, { strokeStyle: '#4c2a12aa', lineWidth: 0.24, lineCap: 'butt' });
   ink.setLineDash([0.3, 0.3]);
   ink.stroke(secret);
   return sheet;
@@ -364,45 +373,44 @@ function still(v) {
 const disc = (x, y, r) => { pen.beginPath(); pen.arc(x, y, r, 0, Math.PI * 2); };
 
 // Apen sett rett forfra, som på et klistremerke, så den er lett å finne.
+const face = Object.assign(new Image(), { src: '../verden/bilder/side-acehode.webp' });
 function ape({ x, z, a }, me, r) {
   if (me) {
     const cone = pen.createRadialGradient(x, z, 0, x, z, r * 5);
-    cone.addColorStop(0, '#ffe5ae88');
-    cone.addColorStop(1, '#ffe5ae00');
+    cone.addColorStop(0, '#ff9d1fd0');
+    cone.addColorStop(1, '#ff9d1f00');
     pen.fillStyle = cone;
     pen.beginPath();
     pen.moveTo(x, z);
     pen.arc(x, z, r * 5, Math.PI / 2 - a - 0.55, Math.PI / 2 - a + 0.55);
     pen.fill();
   }
-  Object.assign(pen, { shadowColor: '#000', shadowBlur: 8 });
-  pen.fillStyle = me ? '#ffc23d' : '#7dffb8';
-  disc(x, z, r * 1.28); pen.fill();
-  pen.shadowBlur = 0;
-  pen.fillStyle = '#5a3420';
-  for (const s of [-1, 1]) { disc(x + s * r * 0.86, z - r * 0.05, r * 0.32); pen.fill(); }
-  disc(x, z - r * 0.08, r * 0.86); pen.fill();
-  pen.fillStyle = '#e9bd8d';
-  for (const s of [-1, 1]) { disc(x + s * r * 0.86, z - r * 0.05, r * 0.17); pen.fill(); disc(x + s * r * 0.28, z - r * 0.2, r * 0.36); pen.fill(); }
-  pen.beginPath(); pen.ellipse(x, z + r * 0.28, r * 0.56, r * 0.4, 0, 0, Math.PI * 2); pen.fill();
-  for (const s of [-1, 1]) { pen.fillStyle = '#fff'; disc(x + s * r * 0.27, z - r * 0.2, r * 0.22); pen.fill(); pen.fillStyle = '#1c0f08'; disc(x + s * r * 0.24, z - r * 0.18, r * 0.13); pen.fill(); }
-  pen.strokeStyle = '#5a3420'; pen.lineWidth = r * 0.1;
-  pen.beginPath(); pen.arc(x, z + r * 0.2, r * 0.27, 0.3, Math.PI - 0.3); pen.stroke();
+  Object.assign(pen, { shadowColor: '#120a03', shadowBlur: 8, fillStyle: me ? '#ffb02e' : '#54822a' });
+  disc(x, z, r * 1.32); pen.fill();
+  Object.assign(pen, { shadowBlur: 0, fillStyle: '#fff2d4' });
+  disc(x, z, r * 1.1); pen.fill();
+  if (!face.naturalWidth) return;
+  pen.save();
+  disc(x, z, r * 1.1); pen.clip();
+  pen.drawImage(face, x - r * 1.3, z - r * 1.06, r * 2.6, r * 2.6 * face.naturalHeight / face.naturalWidth);
+  pen.restore();
 }
 
 function monster({ x, z, to }, r, t) {
   const hunting = to[2] === 1;
-  if (hunting) { pen.strokeStyle = '#ff4a38'; pen.lineWidth = r * 0.16; pen.globalAlpha = 0.55 + 0.35 * Math.sin(t / 260); disc(x, z, r * 1.55); pen.stroke(); pen.globalAlpha = 1; }
-  Object.assign(pen, { shadowColor: hunting ? '#ff2a18' : '#000', shadowBlur: hunting ? 16 : 8, fillStyle: '#160b14', strokeStyle: '#ff7a5c', lineWidth: r * 0.13 });
-  pen.beginPath();
-  pen.arc(x, z - r * 0.15, r * 0.82, Math.PI, 0);
-  for (let i = 0; i <= 4; i++) pen.lineTo(x + r * 0.82 - i * r * 0.41, z + r * (i % 2 ? 0.6 : 1));
-  pen.closePath();
-  pen.fill();
+  if (hunting) { pen.strokeStyle = '#d3240c'; pen.lineWidth = r * 0.22; pen.globalAlpha = 0.65 + 0.35 * Math.sin(t / 260); disc(x, z, r * 1.62); pen.stroke(); pen.globalAlpha = 1; }
+  Object.assign(pen, { shadowColor: '#120a03', shadowBlur: 8, fillStyle: hunting ? '#d3240c' : '#7c2f3e', strokeStyle: '#fff2d4', lineWidth: r * 0.18 });
+  disc(x, z, r * 1.12); pen.fill();
   pen.shadowBlur = 0;
   pen.stroke();
-  pen.fillStyle = hunting ? '#ff4a38' : '#ffc6a8';
-  for (const s of [-1, 1]) { pen.beginPath(); pen.ellipse(x + s * r * 0.32, z - r * 0.15, r * 0.15, r * 0.22, s * -0.4, 0, Math.PI * 2); pen.fill(); }
+  pen.fillStyle = '#fff2d4';
+  pen.beginPath();
+  pen.arc(x, z - r * 0.1, r * 0.58, Math.PI, 0);
+  for (let i = 0; i <= 4; i++) pen.lineTo(x + r * 0.58 - i * r * 0.29, z + r * (i % 2 ? 0.4 : 0.66));
+  pen.closePath();
+  pen.fill();
+  pen.fillStyle = '#331c0c';
+  for (const s of [-1, 1]) { pen.beginPath(); pen.ellipse(x + s * r * 0.23, z - r * 0.08, r * 0.12, r * 0.18, 0, 0, Math.PI * 2); pen.fill(); }
 }
 
 let last = 0;
@@ -423,13 +431,14 @@ function draw(t) {
   pen.setTransform(v.dots, 0, 0, v.dots, 0, 0);
   const px = (x) => v.left + x * v.size;
   const py = (z) => v.top + z * v.size;
-  const r = Math.max(9, Math.min(17, v.size * 0.85));
+  const r = Math.max(9, Math.min(22, v.size * 0.85));
   // Portalen de skal til.
   const [ux, uy] = [px((plan.u[0] + 0.5) * CELL), py((plan.u[1] + 0.5) * CELL)];
   const light = pen.createRadialGradient(ux, uy, 0, ux, uy, r * 2.6);
-  light.addColorStop(0, '#7dffb8cc'); light.addColorStop(1, '#7dffb800');
+  light.addColorStop(0, '#4f9d2fdd'); light.addColorStop(1, '#4f9d2f00');
   pen.fillStyle = light; disc(ux, uy, r * 2.6); pen.fill();
-  Object.assign(pen, { strokeStyle: '#d8ffe9', lineWidth: 2.5 });
+  pen.fillStyle = '#3f8524'; disc(ux, uy, r * 1.25); pen.fill();
+  Object.assign(pen, { strokeStyle: '#eaffc4', lineWidth: 3 });
   for (const k of [0.55, 0.95]) { pen.beginPath(); pen.arc(ux, uy, r * k, calm.matches ? 0 : (t / 900) * (k > 0.6 ? -1 : 1), (calm.matches ? 0 : (t / 900) * (k > 0.6 ? -1 : 1)) + 4.7); pen.stroke(); }
   // Åpningene du kan velge.
   const near = show.picked === 'port' && show.at ? nearest(show.at) : null;
@@ -437,9 +446,11 @@ function draw(t) {
     const [x, z] = middle(d);
     const half = v.size * 0.72;
     const on = d === near;
-    Object.assign(pen, { strokeStyle: on ? '#ffc23d' : '#ffc23d80', lineWidth: on ? 7 : 3.5, lineCap: 'round' });
+    Object.assign(pen, { strokeStyle: '#3a2110', lineWidth: on ? 12 : 8, lineCap: 'round' });
     pen.beginPath();
     if (d[0]) { pen.moveTo(px(x), py(z) - half); pen.lineTo(px(x), py(z) + half); } else { pen.moveTo(px(x) - half, py(z)); pen.lineTo(px(x) + half, py(z)); }
+    pen.stroke();
+    Object.assign(pen, { strokeStyle: on ? '#fff3b0' : '#ffc01f', lineWidth: on ? 8 : 4.5 });
     pen.stroke();
   }
   // Portene som er nede eller på vei ned.
@@ -450,33 +461,45 @@ function draw(t) {
     pen.translate(px(mx), py(mz));
     if (d) pen.rotate(Math.PI / 2);
     pen.globalAlpha = down ? 1 : 0.5;
-    Object.assign(pen, { shadowColor: '#ffc23d', shadowBlur: 10, fillStyle: '#17120a' });
+    Object.assign(pen, { shadowColor: '#120a03', shadowBlur: 8, fillStyle: '#5a3214' });
     pen.fillRect(-half, -4.5, half * 2, 9);
     pen.shadowBlur = 0;
     pen.beginPath(); pen.rect(-half, -4.5, half * 2, 9); pen.clip();
-    pen.strokeStyle = '#ffc23d'; pen.lineWidth = 4;
+    pen.strokeStyle = '#ffb02e'; pen.lineWidth = 4;
     pen.beginPath(); for (let i = -half - 9; i < half + 9; i += 10) { pen.moveTo(i, 6); pen.lineTo(i + 9, -6); } pen.stroke();
     pen.restore();
-    if (left) { Object.assign(pen, { font: '900 13px ui-rounded, system-ui, sans-serif', textAlign: 'center', textBaseline: 'middle', fillStyle: '#fff', strokeStyle: '#000', lineWidth: 4, lineJoin: 'round' }); const [tx, tz] = [px(mx) + (d ? 16 : 0), py(mz) + (d ? 0 : -14)]; pen.strokeText(left, tx, tz); pen.fillText(left, tx, tz); }
+    if (left) { Object.assign(pen, { font: '15px Caprasimo, Georgia, serif', textAlign: 'center', textBaseline: 'middle', fillStyle: '#fff', strokeStyle: '#000', lineWidth: 4, lineJoin: 'round' }); const [tx, tz] = [px(mx) + (d ? 16 : 0), py(mz) + (d ? 0 : -14)]; pen.strokeText(left, tx, tz); pen.fillText(left, tx, tz); }
   }
   // Stedene monstre er på vei til.
-  for (const [x, z] of now.s) { Object.assign(pen, { strokeStyle: '#ff7a5c', lineWidth: 2.5 }); pen.setLineDash([5, 5]); disc(px(x), py(z), r * 1.1); pen.stroke(); pen.setLineDash([]); }
+  for (const [x, z] of now.s) { Object.assign(pen, { strokeStyle: '#b32a12', lineWidth: 3 }); pen.setLineDash([5, 5]); disc(px(x), py(z), r * 1.1); pen.stroke(); pen.setLineDash([]); }
   const k = 1 - Math.exp(-delta * 8);
   for (const s of [...show.spots.m, ...show.spots.p]) { s.x += (s.to[0] - s.x) * k; s.z += (s.to[1] - s.z) * k; if (s.to.length > 2) s.a += Math.atan2(Math.sin(s.to[2] - s.a), Math.cos(s.to[2] - s.a)) * k; }
   for (const s of show.spots.m) monster({ ...s, x: px(s.x), z: py(s.z) }, r, calm.matches ? 0 : t);
   show.spots.p.forEach((s, i) => ape({ ...s, x: px(s.x), z: py(s.z) }, i === 0, r));
   // Der du trykket.
   show.flash = show.flash.filter((f) => t - f.from < 700);
-  for (const f of show.flash) { const m = Math.max(0, (t - f.from) / 700); Object.assign(pen, { strokeStyle: f.k === 'liv' ? '#7dffb8' : '#ffc23d', lineWidth: 3, globalAlpha: 1 - m }); disc(px(f.x), py(f.z), 8 + 34 * m); pen.stroke(); pen.globalAlpha = 1; }
+  for (const f of show.flash) { const m = Math.max(0, (t - f.from) / 700); Object.assign(pen, { strokeStyle: f.k === 'liv' ? '#3f8524' : '#b32a12', lineWidth: 4, globalAlpha: 1 - m }); disc(px(f.x), py(f.z), 8 + 34 * m); pen.stroke(); pen.globalAlpha = 1; }
   if (now.z) banner(v, 'PAUSE');
+  if (!$('eyes').hidden && t - glimpsed > 200) glimpse(v, t);
 }
 
-function banner(v, words) { Object.assign(pen, { font: '900 34px ui-rounded, system-ui, sans-serif', textAlign: 'center', textBaseline: 'middle', fillStyle: '#f2fbff', strokeStyle: '#07121b', lineWidth: 9, lineJoin: 'round' }); pen.strokeText(words, v.wide / 2, v.high / 2); pen.fillText(words, v.wide / 2, v.high / 2); }
+// Kartet i knappen, fem ganger i sekundet, mens du ser det spilleren ser.
+let glimpsed = 0;
+function glimpse(v, t) {
+  glimpsed = t;
+  const [w, h] = [show.plan.w * CELL * v.size + 16, show.plan.h * CELL * v.size + 16];
+  const size = Math.min(small.width / w, small.height / h);
+  const ink = small.getContext('2d');
+  ink.clearRect(0, 0, small.width, small.height);
+  ink.drawImage(canvas, (v.left + show.plan.x0 * CELL * v.size - 8) * v.dots, (v.top + show.plan.y0 * CELL * v.size - 8) * v.dots, w * v.dots, h * v.dots, (small.width - w * size) / 2, (small.height - h * size) / 2, w * size, h * size);
+}
+
+function banner(v, words) { Object.assign(pen, { font: '40px Caprasimo, Georgia, serif', textAlign: 'center', textBaseline: 'middle', fillStyle: '#ffd97a', strokeStyle: '#2a1807', lineWidth: 9, lineJoin: 'round' }); pen.strokeText(words, v.wide / 2, v.high / 2); pen.fillText(words, v.wide / 2, v.high / 2); }
 
 // Ingen sending ennå: rolige striper, ikke flimmer.
 function snow(v, t) {
   pen.setTransform(v.dots, 0, 0, v.dots, 0, 0);
-  for (let y = 0; y < v.high; y += 6) { pen.fillStyle = `rgba(84, 228, 255, ${0.04 + 0.03 * Math.sin(y / 38 - (calm.matches ? 0 : t / 1100))})`; pen.fillRect(0, y, v.wide, 3); }
+  for (let y = 0; y < v.high; y += 6) { pen.fillStyle = `rgba(255, 223, 156, ${0.04 + 0.03 * Math.sin(y / 38 - (calm.matches ? 0 : t / 1100))})`; pen.fillRect(0, y, v.wide, 3); }
 }
 
 // --- Fingre, mus og taster ---
@@ -500,7 +523,12 @@ addEventListener('keydown', (e) => {
   if (/^[1-9]$/.test(e.key)) $('acts').children[Number(e.key) - 1]?.click();
 });
 
-const ready = () => { $('go').disabled = $('code').value.length !== 6; };
+const cells = [...document.querySelectorAll('.code i')];
+const ready = () => {
+  const { value } = $('code');
+  $('go').disabled = value.length !== 6;
+  cells.forEach((cell, i) => { cell.textContent = value[i] ?? ''; cell.className = i === Math.min(5, value.length) ? 'at' : ''; });
+};
 $('code').addEventListener('input', (e) => { e.target.value = digits(e.target.value); $('problem').textContent = ''; ready(); });
 $('form').addEventListener('submit', (e) => {
   e.preventDefault();
