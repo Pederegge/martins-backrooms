@@ -45,7 +45,7 @@ export class Field {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement; if (!w || !h) return;
     const dpr = Math.min(2.5, devicePixelRatio || 1); Object.assign(this.canvas, { width: Math.round(w * dpr), height: Math.round(h * dpr) });
     const [l, t, r, b] = this.safe; this.k = Math.min(w / (r - l), h / (b - t)); this.ox = w / 2 - ((l + r) / 2) * this.k; this.oy = this.place === 'build' && h - (b - t) * this.k > 8 ? h - 6 - b * this.k - Math.max(0, h - (b - t) * this.k - 60) / 2 : h / 2 - ((t + b) / 2) * this.k;
-    Object.assign(this, { w, h, dpr, unit: this.k * (this.place === 'arena' ? 84 : 48) });
+    Object.assign(this, { w, h, dpr, unit: this.k * (this.place === 'arena' ? 84 : 48) }); this.fitted?.();
   }
 
   // Meter til punkter på skjermen, og tilbake til bakken.
@@ -75,12 +75,12 @@ export class Field {
 
   draw(delta) {
     const { pen, w, h, dpr, k } = this; if (!w) return;
-    const jolt = still ? 0 : this.shake; this.shake = Math.max(0, this.shake - delta * 14);
+    const jolt = still || this.live ? 0 : this.shake; this.shake = Math.max(0, this.shake - delta * 14);
     pen.setTransform(dpr, 0, 0, dpr, jolt * Math.sin(this.time * 70) * dpr * .5, jolt * Math.cos(this.time * 57) * dpr * .5);
-    pen.fillStyle = this.place === 'arena' ? '#0a0d16' : '#5b6218'; pen.fillRect(-9, -9, w + 18, h + 18);
-    if (ready(this.photo)) pen.drawImage(this.photo, this.ox, this.oy, this.size[0] * k, this.size[1] * k);
-    if (this.place === 'arena') this.stands(); this.glow?.(this);
-    for (const [x, z] of this.d?.j ?? []) { const [px, py] = this.spot(x, z), s = this.unit * .6; const i = picture('skall.webp'); if (ready(i)) pen.drawImage(i, px - s / 2, py - s / 2, s, s); }
+    if (this.live) pen.clearRect(0, 0, w, h); else { pen.fillStyle = this.place === 'arena' ? '#0a0d16' : '#5b6218'; pen.fillRect(-9, -9, w + 18, h + 18); }
+    if (!this.live && ready(this.photo)) pen.drawImage(this.photo, this.ox, this.oy, this.size[0] * k, this.size[1] * k);
+    if (this.place === 'arena' && !this.live) this.stands(); this.glow?.(this);
+    if (!this.live) for (const [x, z] of this.d?.j ?? []) { const [px, py] = this.spot(x, z), s = this.unit * .6; const i = picture('skall.webp'); if (ready(i)) pen.drawImage(i, px - s / 2, py - s / 2, s, s); }
     for (const s of this.d?.x?.d ?? []) this.tower(s);
     const all = [...this.figures.values()]; for (const f of all) this.move(f, delta);
     for (const f of all.sort((a, b) => this.spot(a.x, a.z)[1] - this.spot(b.x, b.z)[1])) this.figure(f);
@@ -109,16 +109,16 @@ export class Field {
     const { pen, unit } = this; const [cell, half] = SHEETS[f.kind] ?? SHEETS.vanlig; const kind = SHEETS[f.kind] ? f.kind : 'vanlig';
     const whole = !f.ape && !SHEETS[f.kind] && ['titan', 'kraken'].includes(f.kind) ? picture(`h-${f.kind}.webp`) : null; const i = sheet(kind, f.dye ?? (f.ape ? null : COAT[this.look.coat])); const [x, y] = this.spot(f.x, f.z); const s = unit * half * 2 * this.scale(kind) * (f.strain === 'kjempe' ? 1.45 : f.tiny ? .4 : 1);
     const wide = unit * .42 * this.scale(kind) * (TOP[kind] ? .5 : 1); const rise = Math.min(1, (this.time - f.born) / .5), lunge = f.hits || f.swing ? Math.sin(this.time * 16) * 3 : 0, hurt = this.time - f.hit < .22;
-    pen.fillStyle = '#0007'; pen.beginPath(); pen.ellipse(x, y, wide, wide * .5, 0, 0, 7); pen.fill();
+    if (!this.live) { pen.fillStyle = '#0007'; pen.beginPath(); pen.ellipse(x, y, wide, wide * .5, 0, 0, 7); pen.fill(); }
     if (f.ape) { pen.strokeStyle = '#7fe0ec'; pen.lineWidth = 2.5; pen.beginPath(); pen.ellipse(x, y, wide * 1.5, wide * .85, 0, 0, 7); pen.stroke(); const [a, b] = [Math.sin(f.turn), Math.cos(f.turn)]; pen.fillStyle = '#7fe0ec'; pen.beginPath(); pen.moveTo(x + a * wide * 2.2, y + b * wide * 1.35); pen.lineTo(x + a * wide * 1.6 + b * 5, y + b * wide * .95 - a * 4); pen.lineTo(x + a * wide * 1.6 - b * 5, y + b * wide * .95 + a * 4); pen.fill(); }
     else if (f.dye) { pen.strokeStyle = f.dye; pen.lineWidth = 2; pen.globalAlpha = .6 + .3 * Math.sin(this.time * 6); pen.beginPath(); pen.ellipse(x, y, wide * 1.45, wide * .8, 0, 0, 7); pen.stroke(); pen.globalAlpha = 1; }
-    if (whole) { if (ready(whole)) { const q = unit * 5.4 * rise, r = whole.naturalWidth / whole.naturalHeight; pen.drawImage(whole, x - (q * r) / 2, y - q * .86, q * r, q); } } else if (ready(i) || i.getContext) {
+    if (this.live) { /* spillet tegner figuren */ } else if (whole) { if (ready(whole)) { const q = unit * 5.4 * rise, r = whole.naturalWidth / whole.naturalHeight; pen.drawImage(whole, x - (q * r) / 2, y - q * .86, q * r, q); } } else if (ready(i) || i.getContext) {
       let turn = Math.round(f.turn / (Math.PI / 4)); turn = ((turn % 8) + 8) % 8; const flip = turn > 4; const row = flip ? 8 - turn : turn, frame = Math.floor(f.step) % 6;
       pen.save(); pen.translate(x + (hurt ? Math.sin(this.time * 90) * 3 : 0), y - lunge); if (flip) pen.scale(-1, 1); const q = s * rise; pen.drawImage(i, frame * cell, row * cell, cell, cell, -q / 2, -q / 2, q, q);
       if (hurt) { pen.globalCompositeOperation = 'lighter'; pen.globalAlpha = .7; pen.drawImage(i, frame * cell, row * cell, cell, cell, -q / 2, -q / 2, q, q); } pen.restore();
     }
     const top = y - s * .5 - 3;
-    if (f.swing) { pen.strokeStyle = '#fff6d8'; pen.lineWidth = 4; pen.lineCap = 'round'; pen.globalAlpha = .85; pen.beginPath(); const a = Math.atan2(Math.cos(f.turn), Math.sin(f.turn)); pen.arc(x, y - 6, wide * 2, a - 1, a + 1); pen.stroke(); pen.globalAlpha = 1; }
+    if (f.swing && !this.live) { pen.strokeStyle = '#fff6d8'; pen.lineWidth = 4; pen.lineCap = 'round'; pen.globalAlpha = .85; pen.beginPath(); const a = Math.atan2(Math.cos(f.turn), Math.sin(f.turn)); pen.arc(x, y - 6, wide * 2, a - 1, a + 1); pen.stroke(); pen.globalAlpha = 1; }
     if (!f.ape && f.hp < 100) { const l = Math.max(24, wide * 1.8); pen.fillStyle = '#1b0f07'; pen.fillRect(x - l / 2 - 1, top - 1, l + 2, 6); pen.fillStyle = f.hp > 40 ? '#ff8d5c' : '#ff4a2e'; pen.fillRect(x - l / 2, top, (l * f.hp) / 100, 4); }
     if (f.down && !f.ape) for (let n = 0; n < 3; n++) this.text('★', x + Math.cos(this.time * 4 + n * 2.1) * wide * .9, top + 4 + Math.sin(this.time * 4 + n * 2.1) * 4, 13, '#ffe27a'); else if (f.hits && !f.ape) this.text('!', x, top - 10, 20, '#ff6a4a');
     if (f.loot) { for (let n = 0; n < f.loot; n++) this.nut(x - 5 + n * 9, top - 4, 6); }
@@ -139,15 +139,15 @@ export class Field {
   // Det som er bygd. Rekka i taarn.webp er slaget, og bortover er nivå 1, 2 og de to utgavene av nivå 3.
   tower([x, z, kind, level, hp, i]) {
     const end = this.ends[i] ?? 0;
-    const { pen, unit } = this; const [px, py] = this.spot(x, z), t = picture('taarn.webp'); if (!ready(t)) return; const path = kind !== 'coconuts' && kind !== 'darts'; const s = unit * (path ? 2.5 : 4.4), born = this.fresh?.[i] ?? -9, grown = Math.min(1, .4 + (this.time - born) * 3) + Math.max(0, .25 - Math.abs(this.time - born - .22));
-    pen.save(); pen.translate(px, py - (path ? 0 : unit * .3)); if (path) pen.rotate(this.lean?.(x, z) ?? 0); if (!path) { pen.fillStyle = '#ffe9a838'; pen.beginPath(); pen.ellipse(0, unit * .2, unit * 1.25, unit * .95, 0, 0, 7); pen.fill(); pen.fillStyle = '#0006'; pen.beginPath(); pen.ellipse(0, unit * .45, unit * .7, unit * .36, 0, 0, 7); pen.fill(); } const q = s * grown; pen.drawImage(t, Math.min(3, level - 1 + (level === 3 ? end : 0)) * 160, KINDS[kind] * 160, 160, 160, -q / 2, -q / 2, q, q); pen.restore();
+    const { pen, unit } = this; const [px, py] = this.spot(x, z), t = picture('taarn.webp'); if (!this.live && !ready(t)) return; const path = kind !== 'coconuts' && kind !== 'darts'; const s = unit * (path ? 2.5 : 4.4), born = this.fresh?.[i] ?? -9, grown = Math.min(1, .4 + (this.time - born) * 3) + Math.max(0, .25 - Math.abs(this.time - born - .22));
+    if (!this.live) { pen.save(); pen.translate(px, py - (path ? 0 : unit * .3)); if (path) pen.rotate(this.lean?.(x, z) ?? 0); if (!path) { pen.fillStyle = '#ffe9a838'; pen.beginPath(); pen.ellipse(0, unit * .2, unit * 1.25, unit * .95, 0, 0, 7); pen.fill(); pen.fillStyle = '#0006'; pen.beginPath(); pen.ellipse(0, unit * .45, unit * .7, unit * .36, 0, 0, 7); pen.fill(); } const q = s * grown; pen.drawImage(t, Math.min(3, level - 1 + (level === 3 ? end : 0)) * 160, KINDS[kind] * 160, 160, 160, -q / 2, -q / 2, q, q); pen.restore(); }
     for (let n = 0; n < level; n++) { pen.fillStyle = '#1b0f07'; pen.beginPath(); pen.arc(px + (n - (level - 1) / 2) * 8, py + unit * .8, 4, 0, 7); pen.fill(); pen.fillStyle = '#ffd06a'; pen.beginPath(); pen.arc(px + (n - (level - 1) / 2) * 8, py + unit * .8, 2.6, 0, 7); pen.fill(); }
     if (kind === 'wall' && hp < 100) { pen.fillStyle = '#1b0f07'; pen.fillRect(px - 15, py - unit * 1.1, 30, 6); pen.fillStyle = '#9be05a'; pen.fillRect(px - 14, py - unit * 1.1 + 1, .28 * hp, 4); }
   }
 
   fly(delta) {
     const { pen } = this;
-    for (const s of this.shots) { s.t += delta / s.long; const t = Math.min(1, s.t), [ax, ay] = this.spot(...s.from), [bx, by] = this.spot(...s.to), x = mix(ax, bx, t), y = mix(ay - 14, by - 6, t) - (s.kind === 'nut' ? Math.sin(t * Math.PI) * 34 : 0); if (s.kind === 'nut') { pen.fillStyle = '#2a1408'; pen.beginPath(); pen.arc(x, y, 5, 0, 7); pen.fill(); pen.fillStyle = '#9a5a30'; pen.beginPath(); pen.arc(x - 1, y - 1, 3.6, 0, 7); pen.fill(); } else { const a = Math.atan2(by - ay + 8, bx - ax); pen.strokeStyle = '#fff2c4'; pen.lineWidth = 2.5; pen.beginPath(); pen.moveTo(x, y); pen.lineTo(x - Math.cos(a) * 11, y - Math.sin(a) * 11); pen.stroke(); } if (s.t >= 1 && s.kind === 'nut') { this.poof(s.to[0], s.to[1], '#e0b070', 7); this.ring(s.to[0], s.to[1], '#ffd9a0', 1.8); } }
+    if (this.live) this.shots = []; for (const s of this.shots) { s.t += delta / s.long; const t = Math.min(1, s.t), [ax, ay] = this.spot(...s.from), [bx, by] = this.spot(...s.to), x = mix(ax, bx, t), y = mix(ay - 14, by - 6, t) - (s.kind === 'nut' ? Math.sin(t * Math.PI) * 34 : 0); if (s.kind === 'nut') { pen.fillStyle = '#2a1408'; pen.beginPath(); pen.arc(x, y, 5, 0, 7); pen.fill(); pen.fillStyle = '#9a5a30'; pen.beginPath(); pen.arc(x - 1, y - 1, 3.6, 0, 7); pen.fill(); } else { const a = Math.atan2(by - ay + 8, bx - ax); pen.strokeStyle = '#fff2c4'; pen.lineWidth = 2.5; pen.beginPath(); pen.moveTo(x, y); pen.lineTo(x - Math.cos(a) * 11, y - Math.sin(a) * 11); pen.stroke(); } if (s.t >= 1 && s.kind === 'nut') { this.poof(s.to[0], s.to[1], '#e0b070', 7); this.ring(s.to[0], s.to[1], '#ffd9a0', 1.8); } }
     this.shots = this.shots.filter((s) => s.t < 1);
     for (const b of this.bits) { b.t += delta; const t = b.t / b.long, [x, y] = this.spot(b.x, b.z); pen.globalAlpha = Math.max(0, 1 - t); if (b.ring) { pen.strokeStyle = b.colour; pen.lineWidth = 3; const r = this.unit * b.ring * (.3 + .7 * t); pen.beginPath(); pen.ellipse(x, y, r, r * .6, 0, 0, 7); pen.stroke(); } else { pen.fillStyle = b.colour; pen.beginPath(); pen.arc(x + b.dx * t, y + b.dy * t + 22 * t * t, b.r * (1 - t * .5), 0, 7); pen.fill(); } pen.globalAlpha = 1; }
     this.bits = this.bits.filter((b) => b.t < b.long);

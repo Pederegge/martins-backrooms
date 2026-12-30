@@ -41,7 +41,7 @@ const $ = (id) => document.getElementById(id);
 const page = (name) => { const was = document.body.dataset.page; document.body.dataset.page = name; dress(name === 'spill'); if (name === 'studio' && was !== 'studio') requestAnimationFrame(draw); };
 // Kortspillet (spill.js) har sitt eget stilark. Bare ett av dem er på om gangen.
 function dress(cards) { $('stil-tv').media = cards ? 'not all' : 'all'; $('stil-spill').media = cards ? 'all' : 'not all'; $('kortspillet').hidden = !cards; }
-spill.link({ page: (name) => page(name), leave: () => stop(), plan: () => show.plan });
+spill.link({ page: (name) => page(name), leave: () => stop(), plan: () => show.plan, cut: (utsnitt) => { if (eyes.ready) eyes.post({ utsnitt }); } });
 const digits = (text) => text.replace(/\D/g, '').slice(0, 6);
 
 // --- Rommet ---
@@ -358,6 +358,7 @@ const eyes = {
   build({ g, y, v }) {
     const [place, seed, floor] = String(g).split(':');
     Object.assign(this, { ground: g, ready: false });
+    spill.live(false);
     show.hint('Building the picture');
     clearTimeout(this.late);
     this.late = setTimeout(() => { if (!this.ready) this.fail(); }, 60000);
@@ -371,15 +372,17 @@ const eyes = {
 
   heard({ blikk }) {
     if (blikk === 'feil') this.fail();
+    if (blikk === 'kart' && this.ready && this.corner) spill.live(true);
     if (blikk !== 'klar') return;
     this.ready = true;
     clearTimeout(this.late);
     this.draw();
     show.hint(show.asks());
+    if (this.corner) this.post({ utsnitt: spill.cut });
     this.post({ rom: { ...net.hello, who: [...net.folk.values()].filter((p) => p.seat !== net.host && p.me?.tv !== 1) } });
   },
 
-  empty() { clearTimeout(this.late); if (this.ground) this.frame.src = 'about:blank'; Object.assign(this, { ground: '', ready: false }); },
+  empty() { clearTimeout(this.late); spill.live(false); if (this.ground) this.frame.src = 'about:blank'; Object.assign(this, { ground: '', ready: false }); },
   shut() { if (!this.on && !this.ground) return; this.empty(); Object.assign(this, { on: false, away: false }); this.draw(); },
 };
 addEventListener('message', ({ data, origin, source }) => { if (origin === location.origin && source === eyes.frame.contentWindow && data?.blikk) eyes.heard(data); });

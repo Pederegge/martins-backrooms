@@ -20,7 +20,7 @@ const starry = (n) => `<span class="stjerner">${n}${I.stjerne}</span>`;
 
 let chiefs = [], field = null, late = [], had = new Set(), swapping = false, idle = 0, d = null, held = false;
 let stage = null, run = null, redeal = false, book = null;   // stedet kartet er bygget til, boka den hører til, og om en ny stokk skal deles ut
-let tab = 0, chosen = null, big = 'kart', spot = null, hover = null, asked = null;   // kortet som er valgt ({ k, i }), hva som er stort, plassen man ser på, og kampen man alt har valgt nivå til
+let tab = 0, chosen = null, big = 'kart', spot = null, aim = null, asked = null;   // kortet som er valgt ({ k, i }), hva som er stort, plassen man ser på, og kampen man alt har valgt nivå til
 let link = { page() {}, leave() {}, plan: () => null }; // det tv.js gir oss
 const clockNow = () => performance.now() / 1000;
 
@@ -37,6 +37,7 @@ const LEVELS = [['Banana walk', 'Slow monsters. Good for a first try.', '#4f8a22
 const WINS = ['The nest is safe', 'What a night!', 'WILD victory!', 'SAVAGE victory!', 'LEGENDS!'];
 const MOOD = [[80, 'WILD!'], [58, 'Loud'], [36, 'Warm'], [16, 'Quiet'], [0, 'Asleep']];
 const SAND = [[25.6, 20.6], [40.4, 20.6], [46.6, 27], [46.6, 38.4], [39.6, 45.6], [26.4, 45.6], [19.4, 38.4], [19.4, 27]]; // sanden i arenaen
+const POOL = [[30, 28], [36, 28], [36, 30], [38, 30], [38, 36], [36, 36], [36, 38], [30, 38], [30, 36], [28, 36], [28, 30], [30, 30]]; // vannet midt i
 const isGear = (k) => Object.hasOwn(GEAR, k); const priceOf = (k) => (isGear(k) ? d?.x?.o?.[k] ?? GEAR[k].price : app.price(k) ?? costOf(k, own()));
 
 // --- Kampen ---
@@ -56,7 +57,7 @@ const pairs = (k) => COMBOS.some((c) => !had.has(c.k) && late.some((o) => (suits
 
 // Hva kortet må legges på: en plass, en av stiene, sanden, et monster eller ingenting.
 const wants = (k) => (isGear(k) ? 'plass' : k.startsWith('a_') ? (stage === 'build' ? 'sti' : 'sand') : k.startsWith('m_') ? (d?.x?.s === 'slag' ? 'monster' : null) : k === 'skall' ? (stage === 'build' ? 'sti' : 'sand') : ['liv', 'evne'].includes(k) ? 'sand' : null);
-const asks = (k) => ({ plass: GEAR[k]?.path ? 'Tap a glowing spot on a path' : 'Tap a glowing spot beside a path', sti: k === 'skall' ? 'Tap a path to drop it on' : 'Tap the path it should come down', sand: k.startsWith('a_') ? 'Tap where it should dig itself up' : 'Tap where it should land', monster: 'Tap the monster to change' }[wants(k)] ?? '');
+const asks = (k) => ({ plass: GEAR[k]?.path ? 'Put it on a glowing spot on a path' : 'Put it on a glowing spot beside a path', sti: k === 'skall' ? 'Drop it on a path' : 'Put it on the path it should come down', sand: k.startsWith('a_') ? 'Put it where it should dig itself up' : 'Put it where it should land', monster: 'Put it on the monster to change' }[wants(k)] ?? '');
 const hint = (() => { let t; return (words, bad = false, ms = 2600) => { const h = $('#sier'); h.textContent = words; h.className = bad ? 'bad' : ''; clearTimeout(t); if (words && ms) t = setTimeout(() => { h.textContent = chosen ? asks(chosen.k) : ''; h.className = ''; }, ms); }; })();
 const shoutIn = (r, big1, small = '') => { r.hidden = true; void r.offsetWidth; r.innerHTML = '<b></b>'; $('b', r).textContent = big1; r.append(small); r.hidden = false; clearTimeout(r.t); r.t = setTimeout(() => { r.hidden = true; }, 2200); };
 const shout = (big1, small) => shoutIn($('#rop'), big1, small);
@@ -102,27 +103,79 @@ function send({ k, i }, at = {}) {
 }
 const round = (n) => Math.round(n * 100) / 100;
 function put(px, py) {
-  if (!d?.x || !field) return; const [x, z] = field.ground_(px, py), slots = link.plan()?.i ?? [];
-  if (!chosen) { if (stage !== 'build') return; const near = (list) => list.map(([a, b, i]) => { const [u, v] = field.spot(a, b); return [Math.hypot(u - px, v - py), i]; }).sort((a, b) => a[0] - b[0])[0]; const on = near(d.x.d.map((b) => [b[0], b[1], b[5]])); spot = on && on[0] < 34 ? on[1] : null; built(); if (spot === null && near(slots.map(([a, b], i) => [a, b, i]))?.[0] < 26) hint('Pick something to build first'); return; }
-  if (wants(chosen.k) === 'monster') { const i = field.foeAt(px, py); if (i === null) hint(d.m.length ? 'Tap closer to a monster' : 'No monsters out there yet', true); else send(chosen, { i }); return; }
-  send(chosen, { x: round(Math.max(.1, x)), z: round(Math.max(.1, z)) });
+  if (!d?.x || !field) return false; const slots = link.plan()?.i ?? [];
+  if (!chosen) { if (stage !== 'build') return false; const near = (list) => list.map(([a, b, i]) => { const [u, v] = field.spot(a, b); return [Math.hypot(u - px, v - py), i]; }).sort((a, b) => a[0] - b[0])[0]; const on = near(d.x.d.map((b) => [b[0], b[1], b[5]])); spot = on && on[0] < 34 ? on[1] : null; built(); if (spot === null && near(slots.map(([a, b], i) => [a, b, i]))?.[0] < 26) hint('Pick something to build first'); return false; }
+  const t = target(px, py); if (!t.ok) { hint(t.why, true); return false; }
+  return send(chosen, t.i === undefined ? { x: round(Math.max(.1, t.x)), z: round(Math.max(.1, t.z)) } : { i: t.i });
+}
+const nearestOn = (line, x, z, shut) => { let best = [1e9, x, z]; for (let i = shut ? 0 : 1; i < line.length; i++) { const a = line.at(i - 1), b = line[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), u = a[0] + dx * t, v = a[1] + dz * t, far = Math.hypot(u - x, v - z); if (far < best[0]) best = [far, u, v]; } return best; };
+const inPool = (x, z) => (x > 28 && x < 38 && z > 30 && z < 36) || (x > 30 && x < 36 && z > 28 && z < 38);
+const inSand = (x, z) => SAND.every((b, i) => { const a = SAND.at(i - 1); return (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0; });
+// Der brikken lander om du slipper nå. Den hopper til nærmeste ledige plass, sti, sand eller monster, akkurat slik spillet selv gjør.
+function target(px, py, k = chosen?.k) {
+  const [x, z] = field.ground_(px, py), want = wants(k), far = 7;
+  if (want === 'monster') { const i = field.foeAt(px, py), f = i === null ? null : [...field.figures.values()].find((o) => o.foe === i && !o.ape); return f ? { ok: true, i, x: f.x, z: f.z } : { ok: false, x, z, why: d.m.length ? 'Closer to a monster' : 'No monsters out there yet' }; }
+  if (want === 'plass') { const q = free(link.plan()?.i ?? [], k).map(([o]) => [Math.hypot(o[0] - x, o[1] - z), o]).sort((a, b) => a[0] - b[0])[0]; return q && q[0] < far ? { ok: true, x: q[1][0], z: q[1][1] } : { ok: false, x, z, why: q ? `${GEAR[k].name} go on a glowing spot` : 'Every spot is taken' }; }
+  if (want === 'sti') { const q = (link.plan()?.l ?? []).map((l, n) => [...nearestOn(l, x, z), n]).sort((a, b) => a[0] - b[0])[0]; return q && q[0] < far + 2 ? { ok: true, x: q[1], z: q[2], lane: q[3] } : { ok: false, x, z, why: 'Drop it on a path' }; }
+  if (want === 'sand') {
+    let [u, v] = [x, z]; if (!inSand(u, v)) { const q = nearestOn(SAND, u, v, true); if (q[0] > 5) return { ok: false, x, z, why: 'Drop it on the sand' }; [, u, v] = q; }
+    if (inPool(u, v)) { const q = nearestOn(POOL, u, v, true), n = q[0] || 1; [u, v] = [q[1] + ((q[1] - u) / n) * .8, q[2] + ((q[2] - v) / n) * .8]; } // ikke i vannet
+    if (k.startsWith('a_')) for (const [a, b] of d.p) { const n = Math.hypot(u - a, v - b); if (n < 5) { [u, v] = [a + (u - a) / (n || 1) * 5.1, b + (v - b) / (n || 1) * 5.1]; if (!inSand(u, v)) return { ok: false, x, z, why: 'Too close to the ape' }; } }
+    return { ok: true, x: u, z: v };
+  }
+  return { ok: true, x, z };
 }
 const here = (e) => { const r = $('#kart').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return x > 0 && y > 0 && x < r.width && y < r.height ? [x, y] : null; };
 // Kartet og det spilleren ser, bytter plass. Rammen er den samme, så bildet slipper å bygges på nytt.
-function swap() { big = big === 'kart' ? 'oyne' : 'kart'; for (const k of ['kart', 'oyne']) { $(`#${k}`).classList.toggle('stor', big === k); $(`#${k}`).classList.toggle('liten', big !== k); } if (big !== 'kart') { drop(); spot = null; built(); dim(); } }
-$('#kart').addEventListener('click', (e) => { if (big !== 'kart') swap(); else put(...here(e) ?? [-99, -99]); });
-$('#oynetrykk').addEventListener('click', swap);
+function swap() { big = big === 'kart' ? 'oyne' : 'kart'; for (const k of ['kart', 'oyne']) { $(`#${k}`).classList.toggle('stor', big === k); $(`#${k}`).classList.toggle('liten', big !== k); } $('#bytte').setAttribute('aria-label', big === 'kart' ? "Make the player's view big" : 'Make the map big'); field?.fit(); if (big !== 'kart') { drop(); spot = null; built(); dim(); } share(); }
+// Når spillet selv tegner kartet, ligger rammen bak alt, og får vite hvilket bilde som er stort, hvilket utsnitt av kartet som vises, og hvor det lille bildet er. Lerretet over har bare merkene.
+const cutOf = () => { if (!field?.w) return null; const { ox, oy, k, w, h } = field, m = $('#midten').getBoundingClientRect(), t = $(big === 'kart' ? '#oyne' : '#kart').getBoundingClientRect(), n = (v) => Math.round(v * 100) / 100; return { stor: big, kart: [-ox / k, -oy / k, w / k, h / k].map(n), liten: $('#oyne').hidden || $('#spill').classList.contains('drar') ? null : [t.left - m.left, t.top - m.top, t.width, t.height].map(n) }; };
+function share() { const c = cutOf(), key = JSON.stringify(c); if (c && key !== share.key) { share.key = key; link.cut?.(c); } }
+$('#kart').addEventListener('click', (e) => { if (performance.now() - dropped < 80) return; if (big !== 'kart') swap(); else put(...here(e) ?? [-99, -99]); });
+for (const b of ['#oynetrykk', '#bytte']) $(b).addEventListener('click', () => { buzz(8); swap(); });
+addEventListener('keydown', (e) => { if (stage && !$('#oyne').hidden && !$('#spill').inert && !e.repeat && (e.key === 'm' || e.key === 'M')) swap(); });
 $('#faner').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { tab = Number(t.dataset.tab); drop(); if (swapping) swapMode(false); row(); } else if (e.target.closest('#bytt')) { idle = 0; if (!swapping && app.hand?.rest > 0) { hint(`Ready in ${Math.ceil(app.hand.rest)}`, true); return; } swapMode(!swapping); } else if (e.target.closest('[data-kort]')) deckPage('stokk'); });
 
-// Trykk velger kortet, dra legger det der du vil, og hold viser det stort.
-{ let g = null, last = -999; const box = $('#rad');
+// Dra ut som i nettsjakk: brikken løftes fra kortet og følger fingeren, litt over den, så du ser hvor den lander. Slipp, så står den der.
+// Et trykk velger kortet i stedet, og da kan du trykke på stedet, eller dra på kartet til den står riktig. Hold viser kortet stort.
+const piece = $('#brikke'); let dropped = -999;
+const figureOf = (k) => (isGear(k) ? `<i class="tn" style="background-position: 0 ${LOOKS.indexOf(k) * 25}%"></i>` : mon(k) ? `<img src="bilder/h-${body(k.slice(2))}.webp" alt="">` : `<img class="rund" src="${pic(k)}" alt="">`);
+function lift(k) { const boss = k.startsWith('b_'); piece.innerHTML = figureOf(k); piece.className = `brikke ${mon(k) ? 'dyr' : isGear(k) ? 'bygg' : ''} ${boss ? 'sjef' : ''}`; piece.hidden = false; piece.getAnimations().forEach((a) => a.cancel()); $('#spill').classList.add('drar'); share(); }
+const place = (x, y) => { piece.x = x; piece.y = y; piece.style.transform = `translate(${x}px, ${y}px)`; };
+function carry(e, k) {
+  const r = $('#kart').getBoundingClientRect(), raise = e.pointerType === 'mouse' ? 0 : 46, px = e.clientX - r.left, py = e.clientY - r.top - raise;
+  const on = big === 'kart' && field && px > 0 && px < r.width && py > 0 && e.clientY < r.bottom; aim = on && d?.x ? { ...target(px, py, k), k } : null; piece.classList.toggle('feil', aim?.ok === false); piece.classList.toggle('ute', !aim);
+  if (!aim?.ok || !wants(k)) { place(e.clientX, e.clientY - raise); piece.fast = ''; return; }
+  const [x, y] = field.spot(aim.x, aim.z), key = isGear(k) || aim.i !== undefined ? `${aim.x},${aim.z}` : ''; if (key && key !== piece.fast) buzz(6); piece.fast = key;
+  place(r.left + x + (key ? 0 : (px - x) * .25), r.top + y - 8 + (key ? 0 : (py - y) * .25));
+}
+// Slipp: brikken settes ned og blir stående til spillet har svart, eller den går tilbake til kortet.
+function lay(k, i, ok) {
+  const [x, y] = [piece.x, piece.y], was = `translate(${x}px, ${y}px)`; $('#spill').classList.remove('drar'); share(); cardEl(k, i)?.classList.remove('loftet'); const gone = (a) => a.finished.then(() => { piece.hidden = true; }, () => {});
+  if (ok) { if (field && aim) field.ring(aim.x, aim.z, '#fff2c4', 1.3); gone(piece.animate([{ transform: `${was} scale(1.12)` }, { transform: `translate(${x}px, ${y + 8}px) scale(.96)`, offset: .2 }, { transform: `translate(${x}px, ${y + 8}px)`, offset: .3, opacity: 1 }, { transform: `translate(${x}px, ${y + 8}px)`, opacity: 0 }], 700)); } else { const c = cardEl(k, i)?.getBoundingClientRect(); gone(piece.animate([{ transform: was }, { transform: c ? `translate(${c.left + c.width / 2}px, ${c.top + c.height * .6}px) scale(.6)` : was, opacity: .3 }], { duration: 190, easing: 'ease-in' })); }
+  aim = null;
+}
+{ let g = null; const box = $('#rad');
   const of = (c) => ({ k: c.dataset.k, i: c.dataset.i === undefined ? undefined : c.dataset.i === 'boss' ? 'boss' : Number(c.dataset.i) });
-  box.addEventListener('pointerdown', (e) => { const c = e.target.closest('.c[data-k]'); if (!c || !e.isPrimary) return; const o = of(c); g = { c, ...o, x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }; held = false; if (!isGear(o.k)) g.t = setTimeout(() => { if (g && !g.moved) { held = true; g = null; drop(); one(o.k, 'spill'); } }, 480); });
-  addEventListener('pointermove', (e) => { if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.moved && Math.hypot(dx, dy) > 12) { clearTimeout(g.t); if (swapping || stops(g.k)) { const { k, i } = g; g = null; if (!swapping) { hint(stops(k), true); shake(k, i); } return; } g.moved = true; if (wants(g.k) && !(chosen?.k === g.k && chosen.i === g.i)) choose(g.k, g.i); } if (g.moved) { cardEl(g.k, g.i).style.cssText = `transform: translate(${dx}px, ${dy - 34}px) scale(.8); opacity: .8; pointer-events: none; transition: none; z-index: 60`; hover = here(e); } });
-  const up = (e) => { if (!g || e.pointerId !== g.id) return; clearTimeout(g.t); const { moved, k, i } = g; g = null; hover = null; if (!moved) return; const c = cardEl(k, i); if (c) c.style.cssText = ''; last = performance.now(); const at = here(e); if (e.type !== 'pointerup' || !at) return; if (wants(k)) put(...at); else send({ k, i }); };
+  box.addEventListener('pointerdown', (e) => { const c = e.target.closest('.c[data-k]'); if (!c || !e.isPrimary || g) return; const o = of(c); g = { ...o, x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }; held = false; if (!isGear(o.k)) g.t = setTimeout(() => { if (g && !g.moved) { held = true; g = null; drop(); one(o.k, 'spill'); } }, 480); });
+  $('#kart').addEventListener('pointerdown', (e) => { if (chosen && big === 'kart' && e.isPrimary && !g) g = { ...chosen, x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }; });
+  addEventListener('pointermove', (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    if (!g.moved) {
+      if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 9) return; clearTimeout(g.t); const { k, i } = g, why = swapping ? '' : stops(k);
+      if (swapping || why) { g = null; if (why) { hint(why, true); shake(k, i); } return; }
+      g.moved = true; g.back = big !== 'kart'; if (!wants(k)) { drop(); if (g.back) swap(); hint('Let go to play it', false, 0); } else if (!(chosen?.k === k && chosen.i === i)) choose(k, i); lift(k);
+    }
+    cardEl(g.k, g.i)?.classList.add('loftet'); carry(e, g.k);
+  });
+  const up = (e) => {
+    if (!g || e.pointerId !== g.id) return; clearTimeout(g.t); const { moved, k, i, back: eyes } = g; g = null; if (!moved) return; dropped = performance.now();
+    let ok = false; const me = wants(k) ? chosen : { k, i }; if (e.type === 'pointerup' && aim && me) { if (aim.ok) ok = send(me, !wants(k) ? {} : aim.i === undefined ? { x: round(Math.max(.1, aim.x)), z: round(Math.max(.1, aim.z)) } : { i: aim.i }); else hint(aim.why, true); }
+    if (!ok) { drop(); dim(); } lay(k, i, ok); if (eyes) setTimeout(() => { if (stage && big === 'kart' && !chosen && !g) swap(); }, ok ? 1100 : 300);
+  };
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  box.addEventListener('click', (e) => { const c = e.target.closest('.c[data-k]'); if (!c || held || performance.now() - last < 80) return; const { k, i } = of(c); choose(k, i); });
-  box.addEventListener('contextmenu', (e) => e.preventDefault()); }
+  box.addEventListener('click', (e) => { const c = e.target.closest('.c[data-k]'); if (!c || held || performance.now() - dropped < 80) return; const { k, i } = of(c); choose(k, i); });
+  box.addEventListener('contextmenu', (e) => e.preventDefault()); $('#kart').addEventListener('contextmenu', (e) => e.preventDefault()); }
 
 // Det som er bygd på plassen du trykket på: sterkere, eller ned igjen.
 function built() {
@@ -138,15 +191,16 @@ const free = (slots, k) => slots.map((q, i) => [q, i]).filter(([q, i]) => Boolea
 function under(f) {
   if (!d?.x) return; const { pen } = f, plan = link.plan(), beat = .55 + .35 * Math.sin(f.time * 5), k = chosen?.k, want = k && wants(k); const flat = f.place === 'arena' ? .68 : .9;
   const oval = (x, z, r, fill, line) => { const [a, b] = f.spot(x, z), q = r * f.unit; pen.beginPath(); pen.ellipse(a, b, q, q * flat, 0, 0, 7); if (fill) { pen.fillStyle = fill; pen.fill(); } if (line) { pen.strokeStyle = line; pen.stroke(); } };
-  const at = hover && f.ground_(...hover); pen.lineWidth = 3;
+  const at = aim?.ok ? [aim.x, aim.z] : null; pen.lineWidth = 3;
   if (f.place === 'arena') {
     if (want === 'sand') { pen.save(); pen.globalAlpha = .16 + .1 * beat; pen.fillStyle = '#9dff6a'; pen.beginPath(); for (const p of SAND) pen.lineTo(...f.spot(...p)); pen.closePath(); pen.fill(); pen.globalAlpha = .9; pen.strokeStyle = '#c9ff9a'; pen.setLineDash([9, 7]); pen.lineDashOffset = -f.time * 22; pen.stroke(); pen.restore(); if (k.startsWith('a_')) for (const me of f.figures.values()) if (me.ape) { const [a, b] = f.spot(me.x, me.z), [c] = f.spot(me.x + 5, me.z); pen.beginPath(); pen.ellipse(a, b, c - a, (c - a) * .82, 0, 0, 7); pen.fillStyle = '#ff3a1e30'; pen.fill(); pen.strokeStyle = '#ff7a5a'; pen.setLineDash([6, 6]); pen.stroke(); pen.setLineDash([]); } }
     const { v, p = [] } = d.x; (v ?? []).forEach((q, i) => p[i] && f.thing([p[i][0], p[i][1], q]));
   } else {
     if (want === 'plass') for (const [q] of free(plan?.i ?? [], k)) oval(q[0], q[1], 1.2, `rgba(190,255,120,${.25 + .3 * beat})`, '#f0ffd0');
-    if (want === 'sti') for (const l of plan?.l ?? []) { pen.save(); pen.globalAlpha = .35 + .3 * beat; pen.strokeStyle = '#ffb02e'; pen.lineWidth = f.unit * .8; pen.lineCap = pen.lineJoin = 'round'; pen.beginPath(); for (const p of l) pen.lineTo(...f.spot(...p)); pen.stroke(); pen.restore(); }
+    if (want === 'sti') for (const [n, l] of (plan?.l ?? []).entries()) { pen.save(); pen.globalAlpha = aim?.ok ? (aim.lane === n ? .9 : .15) : .35 + .3 * beat; pen.strokeStyle = '#ffb02e'; pen.lineWidth = f.unit * .8; pen.lineCap = pen.lineJoin = 'round'; pen.beginPath(); for (const p of l) pen.lineTo(...f.spot(...p)); pen.stroke(); pen.restore(); }
     const b = spot !== null && d.x.d.find((o) => o[5] === spot); const see = b ? [b[0], b[1], GEAR[b[2]].far] : at && want === 'plass' && !GEAR[k].path ? [...at, GEAR[k].far] : null; if (see) { const [a, c] = f.spot(see[0], see[1]), [e] = f.spot(see[0], see[1] + (see[2] || 2)); pen.beginPath(); pen.ellipse(a, c, e - a, (e - a) * .9, 0, 0, 7); pen.fillStyle = '#ffffff22'; pen.fill(); pen.lineWidth = 2; pen.strokeStyle = '#ffffffb0'; pen.stroke(); }
   }
+  if (aim) { const n = isGear(k) ? 1.5 : want === 'monster' ? 1.5 : 1.1; oval(aim.x, aim.z, n, aim.ok ? '#d8ff9a66' : '#ff3a1e55', aim.ok ? '#f4ffd8' : '#ff7a5a'); oval(aim.x, aim.z, n * (.35 + .5 * ((f.time * 1.4) % 1)), null, aim.ok ? '#ffffffb0' : '#ff7a5a80'); }
   if (want === 'monster') for (const o of f.figures.values()) if (!o.ape && !o.strain) oval(o.x, o.z, 1 + .12 * beat, null, DYE[k.slice(2)]);
 }
 // Over hver hule står det hvem som kommer derfra i neste bølge.
@@ -193,14 +247,14 @@ function view(now) {
 // Kartet bygges når apen kommer inn, og hver gang det blir et annet sted.
 function setting(where) {
   stage = where; at = where; stand.deck = null; tab = 0; late = []; idle = 0; numbers.html = ''; spot = null; built(); chosen = null; $('#gjett').hidden = true; $('#rop').hidden = true; if (swapping) swapMode(false); hint(''); if (big !== 'kart') swap();
-  $('#spill').className = where; const c = document.createElement('canvas'); $('#kart canvas').replaceWith(c); field = new Field(c, where, look()); Object.assign(field, { fresh: {}, glow: under, over: above, lean });
-  row(); if (where === 'build' && d.x.l?.[1] && asked !== run) grades(); else hint(where === 'build' ? 'Tap a card, then a glowing spot' : 'Tap a monster card, then tap the sand', false, 6000);
+  $('#spill').className = where; const c = document.createElement('canvas'); $('#kart canvas').replaceWith(c); field = new Field(c, where, look()); Object.assign(field, { fresh: {}, glow: under, over: above, lean, live: $('#midten').classList.contains('levende'), fitted: share }); share();
+  row(); if (where === 'build' && d.x.l?.[1] && asked !== run) grades(); else hint(where === 'build' ? 'Drag a tower out to a glowing spot' : 'Drag a monster out onto the sand', false, 6000);
 }
 function leaves() { stage = null; field = null; chosen = null; spot = null; if (swapping) swapMode(false); $('#nivaa').className = 'valg2'; $('#spill').inert = false; }
 // Hvor vanskelig det skal være. Kan endres fram til den første bølgen.
 function grades() {
   let level = d?.x?.l?.[0] ?? 2; const box = $('#nivaa'); box.innerHTML = `<div class="board"><h1>How hard?</h1><p>Five waves, and a giant at the end. The harder it is, the more people watch, and the bigger the win.</p><div class="grader">${LEVELS.map(([name, says, tone], i) => `<button type="button" data-l="${i + 1}" aria-pressed="${i + 1 === level}" style="--g: ${tone}"><b>${name}</b><span>${says}</span><em>If you win<span>${I.stjerne.repeat(i + 1)}</span></em></button>`).join('')}</div><button type="button" class="key">Start building</button></div>`; box.className = 'valg2 paa'; box.scrollTop = 0; $('#spill').inert = true;
-  box.onclick = (e) => { const b = e.target.closest('[data-l]'); if (b) { level = Number(b.dataset.l); $$('[data-l]', box).forEach((o) => o.setAttribute('aria-pressed', o === b)); buzz(8); } else if (e.target.closest('.key')) { app.tell?.({ a: 'gjor', k: 'niva', v: level }); asked = run; box.className = 'valg2'; $('#spill').inert = Boolean(open()); hint('Tap a card, then a glowing spot', false, 6000); } };
+  box.onclick = (e) => { const b = e.target.closest('[data-l]'); if (b) { level = Number(b.dataset.l); $$('[data-l]', box).forEach((o) => o.setAttribute('aria-pressed', o === b)); buzz(8); } else if (e.target.closest('.key')) { app.tell?.({ a: 'gjor', k: 'niva', v: level }); asked = run; box.className = 'valg2'; $('#spill').inert = Boolean(open()); hint('Drag a tower out to a glowing spot', false, 6000); } };
 }
 
 app.on('er', view); app.on('kort', () => { idle = 0; if (stage) row(); });
@@ -332,5 +386,8 @@ export const spill = {
   get busy() { return ending || Boolean(open() && open() !== 'start'); },
   rest() { page(null, true); },
   shut() { leaving = true; leaves(); d = null; page(null); },
+  // Tegner spillet kartet selv? Da skjules bakgrunnen, figurene og tårnene våre.
+  live(on) { $('#midten').classList.toggle('levende', on); if (field) field.live = on; if (!on) share.key = ''; },
+  get cut() { const c = cutOf(); share.key = JSON.stringify(c); return c; },
   get field() { return field; }, after, front,
 };
