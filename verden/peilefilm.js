@@ -1,5 +1,6 @@
 // Datamaskinen ved portalen på øya, filmen når Pip begynner å hacke den, og filmen når han er inne. Først må du holde vaktene unna mens han hacker, se holdut.js.
 // Han låser opp de siste ringene av lys, finner cellene der Bo og Kiki sitter, ser at romvesenene kopierer Bo, og vrir portalen inn dit.
+import { Laptop } from './laptop.js';
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { FRIENDS } from './apeliv.js';
@@ -32,20 +33,20 @@ export class Console {
     this.group = new THREE.Group();
     this.group.position.copy(this.at);
     const steel = look.prop('#474c4c', { light: [0.6, 0.64, 0.66], shine: 0.7 });
-    const shell = look.prop('#8b8570', { light: [0.62, 0.62, 0.6], shine: 0.35 });
     const box = (w, h, d, x, up, z, lean = 0) => new THREE.BoxGeometry(w, h, d).rotateZ(lean).translate(x, up, z);
     this.group.add(new THREE.Mesh(look.join([
       box(0.62, 0.05, 0.96, 0, 0.66, 0), box(0.5, 0.5, 0.07, 0.03, 0.36, 0.38), box(0.5, 0.5, 0.07, 0.03, 0.36, -0.38), box(0.05, 0.3, 0.7, 0.2, 0.45, 0), box(0.66, 0.1, 1, 0, 0.06, 0),
       new THREE.CylinderGeometry(0.012, 0.016, 0.62, 8).translate(0.24, 1.44, -0.12), new THREE.SphereGeometry(0.17, 18, 8, 0, Math.PI * 2, 0, 0.9).rotateZ(-0.9).translate(0.2, 1.66, -0.12),
     ]), steel));
-    const keys = [];
-    for (let row = 0; row < 4; row++) for (let i = 0; i < 9; i++) keys.push(box(0.03, 0.018, 0.034, -0.24 + row * 0.04, 0.725 + row * 0.005, -0.18 + i * 0.045));
-    this.group.add(new THREE.Mesh(look.join([box(0.2, 0.03, 0.46, -0.18, 0.7, 0, 0.12), box(0.13, 0.46, 0.56, 0.03, 0.93, 0), box(0.2, 0.36, 0.42, 0.18, 0.92, 0), box(0.24, 0.04, 0.3, 0.1, 0.69, 0), ...keys]), shell));
     this.canvas = Object.assign(document.createElement('canvas'), { width: WIDE, height: TALL });
     this.picture = new THREE.CanvasTexture(this.canvas);
     this.picture.colorSpace = THREE.SRGBColorSpace;
-    this.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.35).rotateY(-Math.PI / 2).translate(-0.038, 0.94, 0), new THREE.MeshBasicMaterial({ map: this.picture, fog: false }));
-    this.group.add(this.screen);
+    // Laptopen til Pip står på pulten, og er koblet til antennen.
+    this.laptop = new Laptop(this.picture, { wire: [0.1, 0.12, -0.3] });
+    this.laptop.group.position.set(-0.08, 0.69, 0);
+    this.laptop.group.rotation.y = -Math.PI / 2;
+    this.screen = this.laptop.screen;
+    this.group.add(this.laptop.group);
     group.add(this.group);
     this.show();
   }
@@ -79,7 +80,7 @@ export class Console {
   }
 
   // Der den ene og den andre hånda hans er på tastene, 0 eller 1.
-  grip(n) { return this.group.localToWorld(V(-0.2, 0.78, n ? 0.11 : -0.11)); }
+  grip(n) { return this.group.localToWorld(V(-0.12, 0.76, n ? 0.11 : -0.11)); }
 }
 
 // Bo på skjermen: store skuldre, skjerf og et surt fjes.

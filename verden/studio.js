@@ -72,6 +72,9 @@ export class Studio {
     game.sound?.prepare('publikum-bra', 'alarm');
   }
 
+  // Så lenge dere ser på beina, venter kopiene av Bo.
+  get busy() { return this.legs !== 'gikk' || this.lines?.length > 0; }
+
   mate(id) { return this.quest.friends?.mates.find((m) => m.who?.id === WHO[id] && m.taken === undefined && m.chimp); } // er de utenfor synsfeltet, er de skjult, men fortsatt med
 
   // En venn sier det hvis de er med, ellers sier ingen noe.
@@ -105,7 +108,7 @@ export class Studio {
       this.wait = 0.7;
     }
     const away = Math.hypot(head.x - SHELF.x, head.z - SHELF.z);
-    if (!this.legs && plant && away < NOTICE) {
+    if (!this.legs && plant && (away < NOTICE || quest.clones?.gate.visible)) {
       this.legs = 'ser';
       this.at = 0;
       this.lines = [['pip', 'Our legs!'], ['bo', 'Grab them!', 1.5], ['kiki', 'Too heavy!', 1.6]];
@@ -119,10 +122,11 @@ export class Studio {
         this.legs = 'gikk';
         this.tugged = 0;
         game.sound?.once('alarm');
-        this.lines = [['pip', 'Guards! Leave them!\nRUN!']];
+        const shut = quest.clones?.gate.visible; // da er det ingen vei ut, og ingen vakter
+        this.lines = [['pip', shut ? 'They saw us!\nLeave the legs!' : 'Guards! Leave them!\nRUN!']];
         this.wait = 0.6;
         const { patrol } = quest;
-        if (patrol?.crew.length) { patrol.send(); patrol.told = true; }
+        if (!shut && patrol?.crew.length) { patrol.send(); patrol.told = true; }
       }
     }
     if (this.lines?.length && this.wait <= 0) {

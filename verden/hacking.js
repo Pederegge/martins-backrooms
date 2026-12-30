@@ -1,16 +1,18 @@
-// Den siste, store kampen: Pip ser at noe ikke stemmer, og løper bort til datamaskinen som styrer rommet.
+// Den siste, store kampen: Pip har skjønt at himmelen er en skjerm, og kobler laptopen sin rett i muren, se oppdagelse.js.
 // Du, Bo og Kiki holder vaktene unna mens Pip hacker, i tre omganger som blir lengre og verre. For hver omgang ryker mer av illusjonen, og mesteren, den beste gladiatoren de har, kommer ut av den store døra. Han kommer én gang til i den siste omgangen.
 // Når Pip er inne, blir alle borte, for de var aldri ekte.
 // Blir Pip slått over ende, stopper hackingen og går litt tilbake, men den kan aldri mislykkes.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { BAD, DIM, ON, blank, piece, write } from './teknikk.js';
+import { BAD, DIM, ON, blank, write } from './teknikk.js';
+import { Laptop } from './laptop.js';
 import { gap } from './smaatt.js';
 import { CALM } from '../monstre/flokk.js';
 
 const PLACE = { x: 33, z: 18.02 };             // inntil muren, midt imot der du kom inn
-const DESK = { x: 32.75, z: 19.02 };           // der Pip står
-const RISES = 1.6;                             // sekunder den bruker på å komme opp av sanden
+const DESK = { x: 33, z: 19.06 };              // der Pip står
+const OPENS = 1.2;                             // sekunder Pip bruker på å åpne den
+export const RIG = { y: 0.54, z: 0.5, legs: 0.54, wire: [0.32, 0.2, -0.6] }; // der laptopen står, målt fra PLACE, og der den er koblet til muren
 const TYPES = [14, 18, 24];                    // så lenge hacker Pip i hver omgang
 const SLIPS = 2.5;                             // og så mye går tapt når Pip blir slått over ende
 const BEGINS = 4.2;                            // sekunder før de første kommer, så Pip rekker å si hva som skal skje
@@ -42,19 +44,17 @@ export class Hack {
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 4;
     this.group = new THREE.Group();
-    this.group.position.set(PLACE.x, -RISES, PLACE.z);
-    const body = piece('kontroll', 'datamaskin', { light: [0.62, 0.62, 0.56] });
-    if (body.children[0]) body.children[0].visible = false; // skiltene hører til den i lobbyen
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.434), new THREE.MeshBasicMaterial({ map: this.map, fog: false }));
-    screen.position.set(0, 0.98, 0.367);
+    this.group.position.set(PLACE.x, game.bane.groundAt(PLACE.x, PLACE.z + RIG.z), PLACE.z);
+    this.laptop = new Laptop(this.map, RIG);
+    this.laptop.group.position.set(0, RIG.y, RIG.z);
+    this.laptop.open(0);
     // Et grønt skinn, så du finner den fra andre siden av arenaen.
     this.halo = look.billboards([{ place: [0, 1.2, 0.5, 0], size: [7, 7], tint: [0.2, 1.3, 0.65, 3] }], look.halo());
-    this.group.add(body, screen, this.halo);
+    this.group.add(this.laptop.group, this.halo);
     quest.group.add(this.group);
     this.draw();
-    game.sound.prepare?.('knapp', 'holo', 'ras', 'feltav');
-    this.noise('ras', 0.5, { level: 1.2, reach: 12 });
-    game.world.arena?.crater(PLACE.x, PLACE.z + 0.5, 1);
+    game.sound.prepare?.('knapp', 'holo', 'feltav');
+    this.noise('holo', 0.8, { level: 1.2, reach: 12 });
     friends.post = (mate) => this.post(mate);
     this.pip?.cry('sjimp-rop', 1.6);
     game.say('“Cover me!\nI can break this!”', 3.8, 'pip');
@@ -78,7 +78,7 @@ export class Hack {
   // Bare Pip har en fast plass. De andre slåss.
   post(mate) {
     if (mate.id !== 2) return null;
-    return { ...DESK, close: 0.2, slack: 0.25, speed: 4.4, act: 'type', more: { at: V(PLACE.x - 0.28, 0.68, PLACE.z + 0.52), screen: V(PLACE.x, 1, PLACE.z + 0.36) } };
+    return { ...DESK, close: 0.2, slack: 0.25, speed: 4.4, act: 'type', more: { at: V(PLACE.x, RIG.y + 0.04, PLACE.z + RIG.z), screen: V(PLACE.x, RIG.y + 0.25, PLACE.z + RIG.z - 0.2) } };
   }
 
   // Slipper løs fiendene i denne omgangen.
@@ -105,7 +105,7 @@ export class Hack {
   update(delta) {
     const { game, friends, pip } = this;
     this.time += delta;
-    this.group.position.y = -RISES * (1 - smooth(this.time, 0, RISES));
+    this.laptop.open(smooth(this.time, 0, OPENS));
     friends.turns[2] = 9;                       // ingen lyn mens Pip har hendene fulle
     if (this.back > 0 && (this.back -= delta) <= 0) this.send();
     this.flicker(delta);
@@ -128,7 +128,7 @@ export class Hack {
     this.down = down;
     const there = pip?.act?.name === 'type';
     this.late = there || down ? 0 : this.late + delta;
-    if (this.time > RISES && (there || this.late > LATE)) {
+    if (this.time > OPENS && (there || this.late > LATE)) {
       this.typed += delta;
       this.tick -= delta;
       if (this.tick < 0) { this.tick = 0.09 + 0.12 * Math.random(); this.noise('knapp', 0.7, { level: 0.6, rate: 1.7 + 0.5 * Math.random(), reach: 5 }); }
@@ -199,6 +199,8 @@ export class Hack {
     this.friends.post = null;
     this.game.world.arena?.illusion.glitch(0);
     this.map.dispose();
+    this.laptop.dispose();
+    this.halo.geometry.dispose();
     this.group.removeFromParent();
   }
 }
