@@ -1,6 +1,7 @@
 // Jakten gjennom romskipet, fra dere våkner til dere er ved kontrollrommet: løpe, klatre og svinge, om igjen (Peder 30.12.2026).
 // Mango flyr foran langs veien, også opp sjaktene. Vennene løper, klatrer og svinger sammen med deg: Kiki først, så Pip, og Bo passer på bakerst.
 // Vaktene kommer ikke opp sjaktene. Hendene griper vennene dine, og da må du skyte, slå eller bite til de slipper. Rekker du det ikke, mister du et liv, og hele jakten begynner på nytt.
+import { LEVER, RIG } from './jethack.js';
 import * as THREE from 'three';
 import { buildSets, buildCage } from './jaktbygg.js';
 import { CAGE, HIGH, WAY } from './jaktvei.js';
@@ -133,6 +134,10 @@ export class Flight {
   guide() {
     const { head } = this.game;
     const { peril, fallen } = this;
+    const { studio, clones, pod } = this.quest;
+    if (clones?.done) return this.lead.copy(this.quest.beside(pod.position)).setY(1.3);
+    if (clones?.on || (clones?.gate.visible && studio?.power)) return this.lead.set(RIG.x, 1.75, RIG.z - 0.3); // hos Pip
+    if (!studio?.power && this.s > MARK.studio + 8 && !this.bane.wallsBetween(head.x, head.z, LEVER.x + 0.5, LEVER.z)) return this.lead.set(LEVER.x + 0.15, 1.35, LEVER.z);
     if (peril) return this.lead.copy(peril.at).add(tmp.set(0, 1.1, 0));
     if (fallen) { this.lead.set(fallen.x, fallen.y ? clamp(head.y + 0.5, 1, HIGH + 0.8) : 1.1, fallen.z); return this.lead; }
     for (let far = AHEAD; far > 1; far -= 0.6) {

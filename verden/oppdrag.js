@@ -541,7 +541,7 @@ export class Quest {
     if (this.begun && !this.chapter && !this.fight) return;
     const goal = this.chapter?.hello ?? {
       'martins-kart': !this.way ? 'Find the 4 key pieces.' : wasHome() && !this.way.cage && !this.way.home && !this.way.begins ? 'The story starts here!\nOut that door.' : '',
-      romskip: 'Find 2 fuel cells.',
+      romskip: 'Follow Mango!',
       arena: this.fight?.wave ? 'Get ready!' : this.fight?.headsman ? '' : 'Pull out the sword.', // bøddelen snakker for seg
       havet: 'Find 5 pearls to\nopen the gate!',
       bum: 'Look inside the houses.\nOne hides the core.',
@@ -783,7 +783,7 @@ export class Quest {
     const { x, y } = bane.start();
     this.friends = new Friends(this, null, { home: { x: (x + 0.5) * CELL, z: (y + 0.5) * CELL, r: 3 } });
     this.friends.scares = () => game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0).map((m) => m.hunter);
-    this.friends.ready = () => this.unlocked && this.clones?.done !== false && Math.hypot(pod.x - game.head.x, pod.z - game.head.z) < CLIMBS;
+    this.friends.ready = () => this.unlocked && Math.hypot(pod.x - game.head.x, pod.z - game.head.z) < CLIMBS;
   }
 
   // Det stedet på jageren som er nærmest deg. Den er lang, med nesa mot +z.
@@ -841,7 +841,7 @@ export class Quest {
         keyPart(pen, i, x, 188, placed ? '#0b130e' : carried ? ON : DIM);
       }
     } else {
-      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['Gate is open', this.maze ? 'Hurry!' : 'No rush'] : this.missing ? ['Fuel cells', `${this.needs - this.missing} of ${this.needs}`] : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
+      const lines = this.chapter ? this.chapter.lines : this.fight ? this.fight.lines : !this.table && !map ? ['Lives', 'left'] : this.table ? ['Gate is open', this.maze ? 'Hurry!' : 'No rush'] : this.flight ? (this.clones?.on ? ['Pip is hacking', `${Math.round(100 * this.clones.hack.share)}%`] : this.unlocked ? ['It is open', 'Get in!'] : ['Run', 'to the jet']) : this.core ? ['Find', this.pod ? 'the fighter' : 'the portal'] : map === 'bum' ? this.clues.lines : ['Find', 'the gate'];
       write(pen, lines[0].toUpperCase(), 28, text ? 128 : 64, text ? 34 : 46, DIM, { weight: 700 });
       write(pen, lines[1].toUpperCase(), 28, text ? 194 : 144, lines[1].length > 9 ? 66 : 78, this.chapter?.hurry ? BAD : ON, { weight: 700 });
       // Noen moduser har to tall til, og de står til høyre.
@@ -1008,6 +1008,7 @@ export class Quest {
     if (this.fight) return this.fight.done;
     if (this.dive) return this.dive.ready;
     if (this.table) return this.key;
+    if (this.flight) return this.clones?.done !== false; // Pip må hacke jageren først
     return this.core && !this.missing;
   }
 
@@ -1220,11 +1221,10 @@ export class Quest {
   board() {
     const { game } = this;
     if (!this.unlocked) {
-      if (this.time - (this.told ?? -99) > 8) game.say(this.core ? 'Find the fuel cells!' : 'It needs a power core.', 4);
+      if (this.time - (this.told ?? -99) > 8) game.say(this.flight ? 'Beat the copies first!' : 'It needs a power core.', 4);
       this.told = this.time;
       return;
     }
-    if (this.clones?.done === false) { if (this.time - (this.told ?? -99) > 8) { game.say('Beat the copies first!', 3); this.told = this.time; } return; }
     this.launch();
   }
 
@@ -1328,6 +1328,7 @@ export class Quest {
     if (this.chapter) return game.light ? { tension: 0, hunted: false } : this.chapter.mood;
     let tension = this.table && this.started && !this.key ? 0.25 * Math.max(0, 1 - this.left / TIME) + (this.left < HURRY ? 0.35 : 0) : 0.15;
     if (this.unlocked && this.pod) tension = 0.6;
+    if (this.flight) tension = this.clones?.on ? 0.8 : 0.45;
     if (this.fight) tension = this.fight.state === 'slag' ? 0.6 : 0.2;
     let hunted = false;
     for (const m of game.hunters ?? (game.hunter ? [game.hunter] : [])) {
