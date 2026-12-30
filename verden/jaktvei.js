@@ -87,7 +87,7 @@ export function build(bane) {
   bane.raised = true;
   const old = bane.furniture?.boxes ?? [];
   const wide = (x, z) => ['a', 'b', 'c', 'd'].some((k) => { const [a, b, w, h] = DECKS[k]; return x > a * CELL && x < (a + w) * CELL && z > b * CELL && z < (b + h) * CELL; });
-  bane.furniture = new Levels([...old, ...SHAFTS.map(board), board(BACK), ...bars(), ...up.fences, ...up.posts.filter((p) => !WAY.some(([x, y, z]) => !y && Math.hypot(x - p.x, z - p.z) < 1.3))], bane);
+  bane.furniture = new Levels([...old, ...SHAFTS.map(board), board(BACK), ...bars(), ...up.fences, ...up.posts.filter((p) => !WAY.some(([x, y, z]) => !y && Math.hypot(x - p.x, z - p.z) < 1.3) && !SHAFTS.some((q) => Math.abs(q.x - p.x) < (q.out[0] ? 0.4 : q.wide / 2) && Math.abs(q.z - p.z) < (q.out[1] ? 0.4 : q.wide / 2)))], bane);
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
   // Der man klatrer, svinger og går i høyden, er det åpent oppover. Ellers når hodet til kanten av veggen, som før.
   const free = (x, z) => wide(x, z) || (x > 42 && x < 60 && z > 6 && z < 20) || (x > 40 && x < 60 && z > 6 && z < 10) || (x > 32 && x < 36 && z > 8 && z < 40);

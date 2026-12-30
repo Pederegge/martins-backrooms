@@ -140,9 +140,9 @@ export function buildSets(parent, light = [0.55, 0.6, 0.64]) {
   const [steel, edge, pipes, lamps, wood, green] = [[], [], [], [], [], []];
   frames(steel, lamps);
   decks(steel, edge, pipes);
-  palm(wood, green, steel, 45.2, 6.9, 0.3, 4.4);
-  palm(wood, green, steel, 54.6, 9.3, Math.PI - 0.3, 3.8);
-  palm(wood, green, steel, 49.6, 9.4, Math.PI + 0.15, 4.7);
+  palm(wood, green, steel, 45.4, 6.75, 0.1, 4.6);
+  palm(wood, green, steel, 54.4, 9.65, Math.PI - 0.08, 4.1);
+  palm(wood, green, steel, 49.6, 9.7, Math.PI + 0.06, 4.9);
   // Kabelbunter langs veggene, så ledningene du svinger i, kommer fra et sted.
   for (const [a, b] of [[V(42, 3.6, 6.1), V(60, 3.9, 6.1)], [V(32.1, 3.7, 12), V(32.1, 3.4, 40)]]) for (let i = 0; i < 3; i++) pipes.push(rod(0.035 + 0.012 * i, a.clone().add(V(0, 0.12 * i, 0)), b.clone().add(V(0, 0.12 * i, 0)), 6));
   // Bjelkene ledningene henger i.
@@ -150,7 +150,7 @@ export function buildSets(parent, light = [0.55, 0.6, 0.64]) {
   for (const z of [25.4, 31.1]) steel.push(box(6, 0.26, 0.2, 34, HIGH + 6.7, z));
   const pictured = pictures(uniforms);
   const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(...LAMP).multiplyScalar(1.3), fog: false, side: THREE.DoubleSide });
-  const mats = [look.prop('#4d565c', { light, shine: 0.7 }), look.prop('#c99a1e', { light, shine: 0.35 }), look.prop('#a5502c', { light, shine: 0.65 }), lit, look.prop('#8a6a44', { light, shine: 0.1 }), look.prop('#3d7a3a', { light, shine: 0.1 })];
+  const mats = [look.prop('#4d565c', { light, shine: 0.7 }), look.prop('#c99a1e', { light, shine: 0.35 }), look.prop('#a5502c', { light, shine: 0.65 }), lit, look.prop('#8a6a44', { light, shine: 0.1 }), look.prop('#4a6338', { light, shine: 0.1 })];
   for (const [i, list] of [steel, edge, pipes, lamps, wood, green].entries()) group.add(new THREE.Mesh(look.join(list), mats[i]));
   for (const i of [4, 5]) mats[i].side = THREE.DoubleSide;
   group.add(pictured);

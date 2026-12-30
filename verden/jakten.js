@@ -123,7 +123,9 @@ export class Flight {
     const { head } = this.game;
     if (this.feet > 1.6) return null;
     if (head.x > 44 && head.x < 56 && head.z > 5 && head.z < 10.5) return V(head.x < 50 ? 44.5 : 55.5, HIGH, 8);
-    if (head.x > 26 && head.x < 42 && head.z > 21.9 && head.z < 34 && this.s < MARK.gang) return V(34, HIGH, 22.5);
+    if (head.x > 26 && head.x < 42 && head.z > 21.9 && head.z < 28 && this.s < MARK.gang) return V(34, HIGH, 22.5);
+    // Kom du nesten over, er det kortest å gå rundt den siste brua, men der ser kameraene deg.
+    if (head.x > 26 && head.x < 42 && head.z >= 28 && head.z < 38.6 && this.s < MARK.gang + 3) return V(30.4, 0, head.x < 31.4 ? 39 : Math.min(head.z, 32.4));
     return null;
   }
 
@@ -132,7 +134,7 @@ export class Flight {
     const { head } = this.game;
     const { peril, fallen } = this;
     if (peril) return this.lead.copy(peril.at).add(tmp.set(0, 1.1, 0));
-    if (fallen) { this.lead.set(fallen.x, clamp(head.y + 0.5, 1, HIGH + 0.8), fallen.z); return this.lead; }
+    if (fallen) { this.lead.set(fallen.x, fallen.y ? clamp(head.y + 0.5, 1, HIGH + 0.8) : 1.1, fallen.z); return this.lead; }
     for (let far = AHEAD; far > 1; far -= 0.6) {
       along(this.s + far, this.lead);
       if (!this.bane.wallsBetween(head.x, head.z, this.lead.x, this.lead.z)) break;
@@ -150,6 +152,9 @@ export class Flight {
     if (friends && !friends.grounded) { friends.grounded = true; friends.place.ground = (x, z) => this.bane.lofts.solid(x, z); }
     if (quest.lives !== this.lives) { this.lives = quest.lives; this.reset(); friends?.gather(game.head); return; }
     if (quest.finale || game.asleep) return;
+    // Du svingte deg av gårde og har landet igjen. Ellers styrer farten deg fortsatt, og du går som i sirup.
+    this.down = game.homing && !game.slings?.held && game.low <= game.baseAt(game.head.x, game.head.z) + 0.05 ? (this.down ?? 0) + delta : 0;
+    if (this.down > 0.15) { game.homing = false; if (!game.inVR) game.arms.flung = 0; }
     if (!game.trip) this.follow();
     // Hendene fra taket slår bare på bruene og i gangen mot kontrollrommet, og aldri mens en av dem holder en venn.
     const slams = !this.peril && this.taken.has('pip') && ((this.s > MARK.bru + 5 && this.s < MARK.svev2) || (this.s > MARK.gang && this.s < MARK.gul - 3));
@@ -363,7 +368,7 @@ export class Flight {
     // Hvor den vil være. I sjaktene og i lufta stopper ingen midt på.
     let want = this.bait && id === 'kiki' ? null : clamp(this.s + off, 0, L.at(-1));
     let quick = 1;
-    if (peril?.mate === mate) { want = peril.s; quick = 1.35; }
+    if (peril?.mate === mate) { want = peril.s; quick = 1.35; } else if (peril && Math.abs(want - peril.s) < 3) want = peril.s + (off > 0 ? 3 : -3); // de andre går ikke i veien
     if (want === null) { this.bolt(mate, run, delta); return; }
     if (run.loose) { if (!this.rejoin(mate, run, delta)) return; }
     const i = pieceAt(want);
