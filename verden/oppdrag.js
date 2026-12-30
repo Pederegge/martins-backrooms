@@ -1,5 +1,6 @@
 // Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom banene, redd vennene dine, og flykt fra arenaen i romjageren.
 import { Studio } from './studio.js';
+import { BoCopies } from './bokopier.js';
 import { FoundFilm, hasFound } from './funnfilm.js';
 import { Recall } from './minne.js';
 import { Between, hasFilm } from './mellomfilm.js';
@@ -48,6 +49,7 @@ import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
 import { ShipGuards } from './skipsvakter.js';
 import { SmallTalk } from './smaaprat.js';
+import { RadioCall } from './radiokontakt.js';
 import { Watchers } from './tilskuere.js';
 import { foundIn, hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
@@ -195,9 +197,11 @@ export class Quest {
     this.dusk?.dispose();
     this.patrol?.dispose();
     this.studio?.dispose();
+    this.clones?.dispose();
+    this.radio?.dispose();
     this.beasts?.dispose();
     this.lasers?.dispose();
-    this.dusk = this.studio = this.patrol = this.beasts = this.lasers = null;
+    this.dusk = this.studio = this.clones = this.patrol = this.beasts = this.lasers = null;
     this.unease?.dispose();
     this.unease = null;
     this.way?.dispose();
@@ -309,6 +313,8 @@ export class Quest {
     this.smash = this.table && bane.key === 'martins-kart' ? new LampSmash(this) : null; // kokosnøtter og lamper
     this.patrol = bane.key === 'romskip' ? new ShipGuards(this) : null; // vaktene som er etter dere
     this.studio = bane.key === 'romskip' ? new Studio(this) : null; // kontrollrommet dere løper gjennom
+    this.clones = this.studio && new BoCopies(this); // og kopiene av Bo som står foran romjageren
+    if (this.clones) this.studio.ready = Promise.all([this.studio.ready, this.clones.ready]);
     this.beasts = bane.key === 'bum' ? new NightBeasts(this) : null; // ulver når det er mørkt
     this.group.add(this.panel);
     if (this.visit?.key === bane.key) this.stage ??= this.visit.stage; // så langt var du før bonusverdenen
@@ -319,6 +325,7 @@ export class Quest {
     this.timed = this.table ? this.maze : bane.key in TIMES;
     this.small = new SmallTalk(this); // hver bane har sine egne replikker
     this.watchers = new Watchers(this);
+    this.radio = bane.key === 'ruinbyen' ? new RadioCall(this) : null; // Pip får kontakt med deg
     this.help = new Help(this); // når tiden er ute
     this.plaques = new Plaques(this); // over portalene til bonusverdenene
     if (first) this.card = new FirstCard(this);
@@ -770,7 +777,7 @@ export class Quest {
     const { x, y } = bane.start();
     this.friends = new Friends(this, null, { home: { x: (x + 0.5) * CELL, z: (y + 0.5) * CELL, r: 3 } });
     this.friends.scares = () => game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0).map((m) => m.hunter);
-    this.friends.ready = () => this.unlocked && Math.hypot(pod.x - game.head.x, pod.z - game.head.z) < CLIMBS;
+    this.friends.ready = () => this.unlocked && this.clones?.done !== false && Math.hypot(pod.x - game.head.x, pod.z - game.head.z) < CLIMBS;
   }
 
   // Det stedet på jageren som er nærmest deg. Den er lang, med nesa mot +z.
@@ -879,6 +886,7 @@ export class Quest {
       game.cold = true; // skogen og UFO-en gjøres klare før de skal vises
     }
     if (this.opening) return;
+    if (this.group) this.radio?.update(delta);
     if (!this.finale && !game.trip) release();
     if (!this.arrived) this.remember();
     if (this.single && !game.light) this.run += delta;
@@ -976,6 +984,7 @@ export class Quest {
     this.smash?.update(delta);
     this.patrol?.update(delta);
     this.studio?.update(delta);
+    this.clones?.update(delta);
     this.beasts?.update(delta);
     this.lasers?.update(delta);
     if (this.needs) game.world.showWay(!this.missing); // Mango viser veien langs gulvet, og romjageren har en søyle av lys
@@ -1208,6 +1217,7 @@ export class Quest {
       this.told = this.time;
       return;
     }
+    if (this.clones?.done === false) { if (this.time - (this.told ?? -99) > 8) { game.say('Beat the copies first!', 3); this.told = this.time; } return; }
     this.launch();
   }
 

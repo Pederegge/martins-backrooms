@@ -374,6 +374,7 @@ export class City {
   }
 
   get lines() {
+    if (this.quest.radio?.saying) return ['Radio', 'Pip'];
     if (this.stage === 'by') {
       const { power } = this;
       if (this.open) return ['The gate', 'is open'];
