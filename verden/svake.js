@@ -1,0 +1,34 @@
+// Den lette utgaven, til eldre briller som Quest 2. Banene, fiendene og reglene er de samme, men det tegnes grovere.
+// Den er av til noen ber om den med ?light i adressen. lett/ i roten er en kort lenke hit. Resten av spillet spør LIGHT.
+//   her: store bilder i halv størrelse, og ting byttes til den grove formen nærmere deg
+//   skarphet.js: relieffet i flatene og den tykke pelsen er av fra start, og bildet kan bli grovere
+//   stemning.js: bare det av stemningen som er gratis
+//   sol.js og dagslys.js: mindre skyggebilder, publikum.js: færre fine tilskuere, skjerming.js: grovere ting på romskipet
+import * as THREE from 'three';
+import { HALVES } from './halve.js';
+
+export const LIGHT = new URLSearchParams(location.search).has('light');
+
+const CLOSER = 0.6;  // så stor del av avstanden den grove formen kommer på
+const BIG = 1024;    // bilder inne i figurene som er bredere eller høyere enn dette, halveres
+
+// Bildene i halve.js ligger ferdig halvert i bilder/lett/, laget av verktoy/lettbilder.py.
+export const lighter = (url) => (LIGHT ? url.replace(/\/bilder\/([a-z0-9-]+)\.webp$/, (whole, name) => (HALVES.has(name) ? `/bilder/lett/${name}.webp` : whole)) : url);
+
+if (LIGHT) {
+  THREE.DefaultLoadingManager.setURLModifier(lighter);
+
+  const { load } = THREE.ImageBitmapLoader.prototype;
+  THREE.ImageBitmapLoader.prototype.load = function (url, done, ...rest) {
+    return load.call(this, url, (bitmap) => {
+      const { width, height } = bitmap;
+      if (Math.max(width, height) <= BIG) { done?.(bitmap); return; }
+      createImageBitmap(bitmap, { resizeWidth: width / 2, resizeHeight: height / 2, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+        .then((small) => { bitmap.close(); return small; }, () => bitmap)
+        .then((map) => done?.(map));
+    }, ...rest);
+  };
+
+  const { addLevel } = THREE.LOD.prototype;
+  THREE.LOD.prototype.addLevel = function (object, distance = 0, ...rest) { return addLevel.call(this, object, distance * CLOSER, ...rest); };
+}

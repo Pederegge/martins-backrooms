@@ -2,9 +2,12 @@
 // Mister de bilder, går det ett trinn ned igjen, og så prøver det ikke det trinnet på nytt på samme bane.
 import { shared } from './flater.js';
 import { thinner } from '../monstre/pels.js';
+import { LIGHT } from './svake.js';
 
-const BIG = 1.25;                                        // plassen som settes av, som del av det brillene selv foreslår
+const BIG = LIGHT ? 1 : 1.25;                            // plassen som settes av, som del av det brillene selv foreslår
 const STEPS = [[0.9, 1], [1, 0.8], [1.1, 0.6], [1.2, 0.4]]; // størrelsen på bildet, og hvor grovt det er ytterst. Meta vil ha minst 0,85
+if (LIGHT) STEPS.splice(0, 4, [0.75, 1], [0.85, 1], [1, 0.8]);
+const FIRST = LIGHT ? 1 : 0;                             // trinnet det begynner på
 const CALM = 5;                                          // så mange sekunder må alt gå jevnt før neste trinn
 const LATE = 1.45;                                       // et bilde som bruker så mye mer enn vanlig, kom for sent
 
@@ -15,7 +18,7 @@ export class Sharpness {
     this.xr = renderer.xr;
     // Uten denne kan ikke størrelsen endres underveis, og da står den på det trygge trinnet.
     this.able = typeof XRView !== 'undefined' && 'requestViewportScale' in XRView.prototype;
-    this.xr.setFramebufferScaleFactor(this.able ? BIG : STEPS[0][0]);
+    this.xr.setFramebufferScaleFactor(this.able ? BIG : STEPS[FIRST][0]);
     this.reset();
   }
 
@@ -23,10 +26,10 @@ export class Sharpness {
   reset() {
     this.top = STEPS.length - 1;
     this.rest = 0;
-    this.fine = true; // dybden i fugene og platene er på
-    shared.uFine.value = 1;
-    thinner(false);
-    this.set(0);
+    this.fine = !LIGHT; // dybden i fugene og platene er på
+    shared.uFine.value = LIGHT ? 0 : 1;
+    thinner(LIGHT);
+    this.set(FIRST);
   }
 
   set(step) {
