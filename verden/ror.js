@@ -52,6 +52,18 @@ export class Pipe extends HeldPipe {
     group.add(this.glow);
   }
 
+  // Legger et rør til deg her. Er det gamle tatt, er det det samme som brukes igjen.
+  lay({ x, y, z }) {
+    if (!this.lying.length) { const { root } = pipeModel(this.skin); this.root.parent.add(root); this.lying.push(root); }
+    const [root] = this.lying;
+    root.position.set(x, y + 0.05, z);
+    root.rotation.set(Math.PI / 2, 0, 0.6);
+    root.visible = true;
+    const { place } = this.glow.geometry.attributes;
+    if (place?.count) { place.setXYZW(0, x, y + 0.3, z, 0); place.needsUpdate = true; }
+    this.glow.visible = true;
+  }
+
   // Svarer sant når du tar det.
   find(hands) {
     if (this.owned) return false;

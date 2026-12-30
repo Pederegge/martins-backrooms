@@ -4,7 +4,7 @@
 // Det flyttes ikke med spillerkontoen, for det kan være en annen som tar på seg de nye brillene.
 import { DOTS, HIGH, MenuBoard, TALL } from './menytavle.js';
 import { answered, ASK, countingOpen, setHelp } from './samtykke.js';
-import { grownUp, make, question, reading } from './samtykke-side.js';
+import { grownUp, make, question, reading, scene } from './samtykke-side.js';
 import { words } from './samtykke-tavle.js';
 import { SOFT, SUN, write } from './tavlestil.js';
 
@@ -42,11 +42,11 @@ export function careFirst(go) {
   const says = document.createElement('p');
   says.textContent = LINES.join(' ');
   const ok = document.createElement('button');
-  ok.className = 'main';
+  ok.className = 'key';
   ok.textContent = 'OK';
   ok.addEventListener('click', () => { heard(); page.close(); go(); });
   page.addEventListener('close', () => page.remove());
-  page.append(title, says, ok);
+  page.append(scene(), make('div', '', { className: 'board' }, title, says, ok));
   document.body.append(page);
   page.showModal();
 }
@@ -58,12 +58,12 @@ export const askFirst = (go) => { if (countingOpen()) careFirst(go); else go(); 
 function asksAll(go) {
   const page = make('dialog', '', { id: 'health', className: 'asks', ariaLabel: 'Before you play' });
   const done = (yes) => { heard(); setHelp(yes); page.close(); go(); };
-  const play = () => make('button', ASK.no, { type: 'button', onclick: () => done(false) });
-  const choice = make('div');
-  const both = make('div', '', { className: 'both' }, make('button', ASK.yes, { type: 'button', onclick: () => grownUp((...parts) => { choice.replaceChildren(...parts, make('div', '', { className: 'both' }, play())); choice.scrollIntoView({ block: 'center' }); }, () => done(true)) }), play());
+  const play = () => make('button', ASK.no, { type: 'button', className: 'key', onclick: () => done(false) });
+  const choice = make('div', '', { className: 'asked' });
+  const both = make('div', '', { className: 'both' }, make('button', ASK.yes, { type: 'button', className: 'key', onclick: () => grownUp((...parts) => { choice.replaceChildren(...parts, make('div', '', { className: 'both' }, play())); choice.scrollIntoView({ block: 'center' }); }, () => done(true)) }), play());
   choice.append(both);
   page.addEventListener('close', () => page.remove());
-  page.append(make('h2', 'Before you play'), make('p', SHORT), question(), choice, make('p', 'When you play, you accept the rules below.', { className: 'small' }), reading());
+  page.append(scene(), make('div', '', { className: 'board' }, make('h2', 'Before you play'), make('p', SHORT), question(), choice, make('p', 'When you play, you accept the rules below.', { className: 'small' }), reading()));
   document.body.append(page);
   page.showModal();
   page.scrollTop = 0;
@@ -134,4 +134,11 @@ export class HealthNote extends MenuBoard {
     super.key(code);
     return true;
   }
+}
+
+// Bildene og bokstavene på siden hentes mens forsiden står åpen, så ingenting flytter seg når den kommer opp.
+if (countingOpen() && !cleared() && document.querySelector('link[href$="landsbyen.css"]')) {
+  for (const { src } of scene().querySelectorAll('img')) new Image().src = src;
+  new Image().src = new URL('./bilder/side-scene.webp', import.meta.url).href;
+  for (const font of ['400 20px Caprasimo', '650 17px Nunito']) document.fonts.load(font).catch(() => {});
 }
