@@ -2,11 +2,13 @@
 // Mister de bilder, går det ett trinn ned igjen, og så prøver det ikke det trinnet på nytt på samme bane.
 import { shared } from './flater.js';
 import { thinner } from '../monstre/pels.js';
-import { LIGHT } from './svake.js';
+import { LIGHT, outlines } from './svake.js';
 
 const BIG = LIGHT ? 1 : 1.25;                            // plassen som settes av, som del av det brillene selv foreslår
-const STEPS = [[0.9, 1], [1, 0.8], [1.1, 0.6], [1.2, 0.4]]; // størrelsen på bildet, og hvor grovt det er ytterst. Meta vil ha minst 0,85
-if (LIGHT) STEPS.splice(0, 4, [0.75, 1], [0.85, 1], [1, 0.8]);
+const [INKED, FINE] = [1, 2];                             // det den lette utgaven får tilbake: streken rundt figurene, og så relieffet også
+// Størrelsen på bildet, hvor grovt det er ytterst, og det over. Meta vil ha minst 0,85
+const STEPS = LIGHT ? [[0.75, 1, 0], [0.85, 1, 0], [1, 0.8, 0], [1, 0.8, INKED], [1, 0.8, FINE]] : [[0.9, 1], [1, 0.8], [1.1, 0.6], [1.2, 0.4]];
+export const MOST = STEPS.length;
 const FIRST = LIGHT ? 1 : 0;                             // trinnet det begynner på
 const CALM = 5;                                          // så mange sekunder må alt gå jevnt før neste trinn
 const LATE = 1.45;                                       // et bilde som bruker så mye mer enn vanlig, kom for sent
@@ -36,13 +38,17 @@ export class Sharpness {
     this.step = step;
     Object.assign(this, { time: 0, late: 0, count: 0 });
     this.xr.setFoveation(STEPS[step][1]);
+    if (!LIGHT) return;
+    const more = STEPS[step][2];
+    if (more >= INKED) outlines.set(0); else outlines.disableAll();
+    if (this.fine !== more >= FINE) { this.fine = !this.fine; this.rest = 2.5; }
   }
 
   // Kalles for hvert bilde. busy er når noe lastes, og da sier ikke tiden noe om hvor tungt det er å tegne.
   update(now, busy = false) {
     const gap = now - (this.last ?? now);
     this.last = now;
-    if (!this.fine && shared.uFine.value > 0) shared.uFine.value = Math.max(0, shared.uFine.value - Math.min(gap, 50) / 1500); // toner bort, så du ikke ser det
+    if (shared.uFine.value !== Number(this.fine)) shared.uFine.value = Math.min(1, Math.max(0, shared.uFine.value + (this.fine ? 1 : -1) * Math.min(gap, 50) / 1500)); // tones, så du ikke ser det
     if (!this.able || !this.xr.isPresenting) return;
     const space = this.xr.getReferenceSpace();
     const pose = space && this.xr.getFrame()?.getViewerPose(space);
@@ -55,7 +61,7 @@ export class Sharpness {
     if (gap > usual * LATE) this.late++;
     if (this.late > 6 && this.late > this.count * 0.06) {
       // Skarpheten er viktigere enn dybden i flatene og tykk pels, så den ryker først.
-      if (this.fine && this.step < 2) { this.fine = false; thinner(true); this.rest = 2.5; this.set(this.step); }
+      if (!LIGHT && this.fine && this.step < 2) { this.fine = false; thinner(true); this.rest = 2.5; this.set(this.step); }
       else if (this.step) { this.top = this.step - 1; this.set(this.step - 1); }
       else this.set(0);
     } else if (this.time > CALM) this.set(this.late <= 2 ? Math.min(this.top, this.step + 1) : this.step);

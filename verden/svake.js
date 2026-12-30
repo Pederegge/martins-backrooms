@@ -1,16 +1,19 @@
 // Den lette utgaven, til eldre briller som Quest 2. Banene, fiendene og reglene er de samme, men det tegnes grovere.
 // Den er av til noen ber om den med ?light i adressen. lett/ i roten er en kort lenke hit. Resten av spillet spør LIGHT.
 //   her: store bilder i halv størrelse, og ting byttes til den grove formen nærmere deg
-//   skarphet.js: relieffet i flatene og den tykke pelsen er av fra start, og bildet kan bli grovere
+//   skarphet.js: relieffet i flatene, streken rundt figurene og den tykke pelsen er av fra start, og bildet kan bli grovere. Går det jevnt, kommer skarpheten, streken og relieffet tilbake, i den rekkefølgen
 //   stemning.js: bare det av stemningen som er gratis
 //   sol.js og dagslys.js: mindre skyggebilder, skjerming.js: grovere ting på romskipet
-//   publikum.js: hver tredje tilskuer er borte, og færre er fine. strek.js: ingen strek rundt figurene
+//   publikum.js: hver tredje tilskuer er borte, og færre er fine
 //   ruinlys.js og raavirke.js: færre kanter på stokker og sekker. borg.js: festningen deles, så bare den delen du ser mot tegnes
 //   spill.js: monstrene får den grove formen nærmere deg, se thinFoes i grovt.js
 import * as THREE from 'three';
 import { HALVES } from './halve.js';
 
 export const LIGHT = new URLSearchParams(location.search).has('light');
+
+export const outlines = new THREE.Layers(); // streken rundt figurene. skarphet.js slår den på når brillene har ledig tid
+if (LIGHT) outlines.disableAll();
 
 const CLOSER = 0.6;  // så stor del av avstanden den grove formen kommer på
 const BIG = 1024;    // bilder inne i figurene som er bredere eller høyere enn dette, halveres
