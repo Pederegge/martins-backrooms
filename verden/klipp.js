@@ -10,6 +10,8 @@ import { GLIDE, glide } from './filmspraak.js';
 import { Doorway, Hero } from './helt.js';
 import { setting } from './innstillinger.js';
 import { fetchReel, Reel } from './kino.js';
+import { Director } from './regi.js';
+import { EDITS } from './regifiler.js';
 
 const [LEAST, WAITS] = [3, 1.5]; // så mange bilder holdes det mørkt i begynnelsen, og så mange sekunder ventes det på at det nye er klart til å tegnes
 const CUT = 0.4; // så fort blir det mørkt og lyst igjen
@@ -30,6 +32,8 @@ export class Cuts extends Glimpse {
     loadApes().then((file) => { this.file = file; }).catch((error) => { console.error(error); this.file = null; });
     this.start = { x: game.head.x, z: game.head.z, forward: game.forward.clone() }; // der du står når filmen begynner
     if (game.quest.panel) game.quest.panel.visible = false; // klokka skal ikke henge i bildet
+    const edit = EDITS[this.constructor.name];
+    if (edit && !this.tape) new Director(this, edit); // klippet av Peder, se regi.js
   }
 
   ready() { return this.file !== undefined; } // uten figurene er bildet tomt
