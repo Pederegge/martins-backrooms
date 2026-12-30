@@ -308,8 +308,8 @@ function fit() {
   const box = (x, y, bw, bh) => { const size = Math.min(bw / w, bh / h); return { dots, wide, high, size, left: x + (bw - w * size) / 2 - plan.x0 * CELL * size, top: y + (bh - h * size) / 2 - plan.y0 * CELL * size }; };
   // Beskjeden og bildet står øverst. Kartet ligger under dem, eller til venstre for bildet om det blir større der.
   const [swap, hint] = [$('swap'), $('hint')];
-  const line = hint.offsetTop + 32;
-  const under = Math.max(line, swap.offsetTop + swap.offsetHeight + 8);
+  const line = getComputedStyle(hint).position === 'fixed' ? 14 : hint.offsetTop + 32; // på mobil står beskjeden over skjermen
+  const under = Math.max(line, swap.offsetTop + swap.offsetHeight + 8, 14);
   const [a, b] = [box(14, under, wide - 28, high - under - 14), box(14, line, (swap.offsetLeft || wide) - 28, high - line - 14)];
   return b.size > a.size ? b : a;
 }
@@ -424,7 +424,8 @@ function draw(t) {
   pen.setTransform(1, 0, 0, 1, 0, 0);
   pen.clearRect(0, 0, canvas.width, canvas.height);
   if (!plan || !now?.g) { snow(v, t); return; }
-  show.still ??= still(v);
+  const spot = [v.left, v.top, v.size].join();
+  if (show.still?.spot !== spot) show.still = Object.assign(still(v), { spot }); // kartet flytter seg når plassen under beskjeden og bildet endres
   pen.globalAlpha = now.d ? 0.4 : 1;
   pen.drawImage(show.still, 0, 0);
   pen.globalAlpha = 1;
@@ -445,12 +446,13 @@ function draw(t) {
   if (show.picked === 'port') for (const d of plan.doors) {
     const [x, z] = middle(d);
     const half = v.size * 0.72;
+    const thick = Math.max(2, Math.min(5, v.size * 0.4));
     const on = d === near;
-    Object.assign(pen, { strokeStyle: '#3a2110', lineWidth: on ? 12 : 8, lineCap: 'round' });
+    Object.assign(pen, { strokeStyle: '#3a2110', lineWidth: (on ? 1.6 : 1) * thick + 3, lineCap: 'round' });
     pen.beginPath();
     if (d[0]) { pen.moveTo(px(x), py(z) - half); pen.lineTo(px(x), py(z) + half); } else { pen.moveTo(px(x) - half, py(z)); pen.lineTo(px(x) + half, py(z)); }
     pen.stroke();
-    Object.assign(pen, { strokeStyle: on ? '#fff3b0' : '#ffc01f', lineWidth: on ? 8 : 4.5 });
+    Object.assign(pen, { strokeStyle: on ? '#fff3b0' : '#ffc01f', lineWidth: (on ? 1.6 : 1) * thick });
     pen.stroke();
   }
   // Portene som er nede eller på vei ned.

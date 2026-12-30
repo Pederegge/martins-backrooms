@@ -53,7 +53,7 @@ header img { height: 44px; width: auto; filter: drop-shadow(0 3px 5px #1f1006); 
 .live, #hint { position: absolute; z-index: 1; border-radius: 10px; background: #fff6df; box-shadow: 0 2px 6px #0008; pointer-events: none; }
 .live { left: 11px; top: 11px; display: flex; align-items: center; gap: 6px; padding: 6px 9px; font: 400 14px/1 var(--title); }
 #hint { left: 11px; top: 46px; max-width: calc(100% - 142px); padding: 7px 12px; font-size: 15.5px; font-weight: 800; line-height: 1.15; }
-#hint:empty { display: none; } #hint.bad { background: #ffd3bd; color: #7c1a0a; } #hint.good { background: #dff0b4; color: #2c4a10; }
+#hint:empty { visibility: hidden; } /* fit() i tv.js måler hvor den står */ #hint.bad { background: #ffd3bd; color: #7c1a0a; } #hint.good { background: #dff0b4; color: #2c4a10; }
 #swap { position: absolute; z-index: 1; right: 13px; top: 13px; width: clamp(104px, 20%, 176px); padding: 0; overflow: hidden; border: 0; border-radius: 12px; background: var(--gold); box-shadow: 0 0 0 4px var(--bark), 0 0 0 6px #ffdf9c, 0 8px 14px #000a; color: #3a1c06; cursor: pointer; }
 #swap canvas, #swap img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 78%; }
 #swap canvas { background: #2b3f1c; }
@@ -142,7 +142,7 @@ dd { font: 400 23px/1.05 var(--title); font-variant-numeric: tabular-nums; }
 }
 @media (max-width: 639px), (orientation: portrait) and (max-width: 859px) {
   /* Listen og knappen ut på samme linje, så kartet blir større. */
-  .desk:has(details) { grid-template-columns: minmax(0, 1fr) auto; max-height: 64vh; overflow: auto; margin: 0 -4px; padding: 3px 4px 5px; }
+  .desk:has(details) { grid-template-columns: minmax(0, 1fr) auto; }
   .desk:has(details) > :not(details, #quit) { grid-column: 1 / -1; }
   .desk:has(details) #quit { align-self: start; padding: 6px 12px; } .desk summary { font-size: 14.5px; padding: 6px 12px; }
   .desk:has(details[open]) details { grid-column: 1 / -1; }
@@ -157,5 +157,12 @@ dd { font: 400 23px/1.05 var(--title); font-variant-numeric: tabular-nums; }
 }
 @media (min-width: 860px) and (min-height: 600px) and (max-height: 800px) { .desk:has(.ratings) { gap: 9px; align-content: start; } #viewers { font-size: 36px; } #curve { height: 36px; } #acts:has(> :nth-child(7)) { gap: 8px; } #acts:has(> :nth-child(7)) button { min-height: 74px; } #acts:has(> :nth-child(7)) svg { width: 30px; height: 30px; padding: 5px; } .ratings ~ dl dd { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .dial i { animation-duration: 8s; } #acts button { transition: none; } }
-/* På mobil er kartet viktigst, så bildet i hjørnet er lite. */
-@media (max-width: 639px) { #swap { width: 98px; } #swap :is(img, canvas) { aspect-ratio: 16 / 9; } #swap b { padding: 5px 2px 6px; font-size: 12.5px; } #hint { max-width: calc(100% - 134px); } }
+/* På mobil er kartet viktigst: bildet i hjørnet er lite, og beskjeden står i toppen ved siden av logoen. Skal du peke på kartet, vokser det så lenge. */
+@media (max-width: 639px) {
+  #swap { width: 98px; right: 9px; top: 9px; } #swap :is(img, canvas) { aspect-ratio: 16 / 9; } #swap b { padding: 5px 2px 6px; font-size: 12.5px; }
+  .live { display: none; }
+  #hint, #eyes:not([hidden]) ~ #hint { position: fixed; left: auto; right: 12px; top: calc(10px + env(safe-area-inset-top)); max-width: calc(100vw - 166px); }
+  .screen { min-height: 40vh; min-height: 40dvh; }
+  .desk { min-height: 0; overflow: hidden auto; margin: 0 -4px; padding: 3px 4px 5px; }
+  body:has(#acts [aria-pressed=true]) :is(.ratings, .desk dl, #swap) { display: none; }
+}
