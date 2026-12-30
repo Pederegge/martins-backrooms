@@ -1,22 +1,21 @@
-// Produsenten: romvesenet som styrer showet. På avstand en i flosshatt og kappe, tett på er alt sammen kropp.
-// Innsiden av kappa kan skifte farge så fint at den viser bilder, som huden på en blekksprut. Det røde lyset på stilken henger foran den og lyser på ansiktet.
-// Figuren lages av verktoy/lag_produsent.py. Bevegelsene heter Stå, Ramme, Vis, Klapp og Bøy.
+// Produsenten: romvesenet som styrer showet, en moderne Hollywood-type i lys dressjakke, hvite joggesko og solbriller skjøvet opp på hodet.
+// I dette spillet ser man bare armen på lenet og alle TV-ene den følger med på, se Suite. Resten av figuren spares.
+// Figuren lages av verktoy/lag_produsent.py og stolen av verktoy/lag_produsentstol.py. Bevegelsene heter Stå, Ramme, Klapp, Pek, Rop og Sitt.
 import * as THREE from 'three';
 import { FINISH, shared } from '../verden/flater.js';
 import { Figure, loadFigure } from './figur.js';
 import { formOf } from './livsform.js';
 
-const FILE = './figurer/produsent.glb';
-const RED = [1.0, 0.045, 0.02];
-const PULSE = 2.4; // sekunder mellom hvert blink. Rolig, langt under tre i sekundet
-const COLS = 4, ROWS = 3;
+const FILE = './figurer/produsent.glb', CHAIR = './figurer/produsentstol.glb';
+const PULSE = 2.4; // sekunder mellom hvert blink i øreproppen. Rolig, langt under tre i sekundet
+const COLS = 4, ROWS = 3; // bildene i reel()
 const smooth = THREE.MathUtils.smoothstep;
-const at = new THREE.Vector3();
+const UNIFORMS = ['uFog', 'uTime', 'uFogColour', 'uShade', 'uGrade', 'uDeep', 'uBlast', 'uNoise', 'uDrift', 'uDriftAt', 'uBeyond', 'uBeyondAt', 'uVivid', 'uPunch', 'uToneLow', 'uToneHigh', 'uFine'];
 
-// Alle bildene samlet i ett, så kappa er ett tegnekall.
+// Alle bildene samlet i ett, så hele skjermveggen er ett tegnekall.
 export async function reel(urls) {
   const canvas = document.createElement('canvas');
-  canvas.width = 1024; canvas.height = 576;
+  canvas.width = 2048; canvas.height = 864;
   const g = canvas.getContext('2d'), [w, h] = [canvas.width / COLS, canvas.height / ROWS];
   await Promise.all(urls.slice(0, COLS * ROWS).map(async (url, i) => {
     const image = new Image();
@@ -27,151 +26,223 @@ export async function reel(urls) {
   }));
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
   return map;
-}
-
-function lining(own) {
-  const m = new THREE.MeshBasicMaterial({ color: 0x1c0a10 });
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, own, Object.fromEntries(['uFog', 'uTime', 'uFogColour', 'uShade', 'uGrade', 'uDeep', 'uBlast', 'uNoise', 'uDrift', 'uDriftAt', 'uBeyond', 'uBeyondAt', 'uVivid', 'uPunch', 'uToneLow', 'uToneHigh', 'uFine'].map((k) => [k, shared[k]])));
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt; varying vec3 vWorld, vOut;')
-      .replace('#include <fog_vertex>', 'vAt = vec2(uv.x, 1.0 - uv.y); vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vOut = inverseTransformDirection(normalize(transformedNormal), viewMatrix);');
-    // Normalene regnes bare ut når noe trenger dem.
-    shader.vertexShader = shader.vertexShader.replace('#if defined ( USE_ENVMAP ) || defined ( USE_SKINNING )', '#if 1');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${FINISH}\nuniform sampler2D uReel, uNoise; uniform float uLive, uOne, uFine; uniform vec3 uRoom; varying vec2 vAt; varying vec3 vWorld, vOut;`)
-      .replace('#include <opaque_fragment>', `
-        vec3 eye_ = normalize(cameraPosition - vWorld);
-        float far_ = distance(cameraPosition, vWorld), turn_ = 1.0 - abs(dot(normalize(vOut), eye_));
-        vec3 skin_ = outgoingLight * uRoom * (0.6 + 0.9 * texture2D(uNoise, vAt * 5.0).r) + uRoom * 0.05 * pow(turn_, 4.0);
-        // Huden er delt i små fargeceller. På avstand ser man bildet, og tett på ser man cellene.
-        vec2 grid_ = vec2(210.0, 158.0), cell_ = vAt * grid_;
-        cell_.x += 0.5 * mod(floor(cell_.y), 2.0);
-        vec2 id_ = floor(cell_), in_ = fract(cell_) - 0.5;
-        vec2 mid_ = (id_ + 0.5 - vec2(0.5 * mod(id_.y, 2.0), 0.0)) / grid_;
-        mid_ = mix(mid_, vAt, smoothstep(2.0, 4.5, far_));
-        // Kappa er 3,6 meter bred og 2,7 høy. Enten er hele ett bilde, eller så er den en vegg av skjermer.
-        vec2 wall_ = (mid_ - vec2(0.0, 0.02)) * vec2(4.0, 4.0);
-        vec2 box_ = fract(wall_), which_ = floor(wall_);
-        float pick_ = mod(which_.x + which_.y * 5.0 + floor(uTime / 7.0 + which_.x * 0.37 + which_.y * 0.61), 12.0);
-        float frame_ = smoothstep(0.0, 0.05, box_.x) * smoothstep(1.0, 0.95, box_.x) * smoothstep(0.0, 0.06, box_.y) * smoothstep(1.0, 0.94, box_.y);
-        vec2 from_ = mix((vec2(mod(pick_, 4.0), 2.0 - floor(pick_ / 4.0)) + clamp(box_, 0.02, 0.98)) / vec2(4.0, 3.0), vec2(clamp(mid_.x, 0.01, 0.99) / 4.0, (2.0 + clamp((mid_.y - 0.12) * 1.02, 0.01, 0.99)) / 3.0), uOne);
-        vec3 shown_ = texture2D(uReel, from_).rgb;
-        shown_ = shown_ * shown_ * 0.5 + shown_ * 0.62;
-        float dots_ = mix(1.0, smoothstep(0.52, 0.30, length(in_)) * 1.35, smoothstep(6.0, 1.5, far_) * uFine);
-        // Bildet brer seg ut fra ryggen, i ujevn kant.
-        float reach_ = smoothstep(0.0, 0.10, uLive * 1.35 - distance(mid_, vec2(0.5, 0.62)) * 1.5 - 0.22 * texture2D(uNoise, mid_ * 3.0).r);
-        float swell_ = 0.86 + 0.14 * sin(uTime * 1.1 - 9.0 * distance(mid_, vec2(0.5, 0.6)));
-        skin_ += shown_ * dots_ * mix(frame_, 1.0, uOne) * reach_ * swell_ * step(0.001, uLive);
-        outgoingLight = finish(mix(skin_, uFogColour, fogAmount(far_) * (1.0 - 0.6 * reach_)));
-        #include <opaque_fragment>`);
-  };
-  return m;
 }
 
 export class Producer {
   static load() { return loadFigure(FILE); }
 
-  constructor(file, light, { reel: map = null } = {}) {
-    this.figure = new Figure(file, light, { own: true, wet: 0.5, form: formOf('produsent') });
+  constructor(file, light) {
+    this.figure = new Figure(file, light, { own: true, wet: 0.35, form: formOf('produsent') });
     this.root = this.figure.root;
-    const { uniforms } = this.figure;
-    uniforms.uDried.value = 0;
-    this.lining = { uReel: { value: map }, uLive: { value: 0 }, uOne: { value: 0 }, uRoom: { value: new THREE.Vector3() } };
-    for (const mesh of this.figure.meshes) {
-      const name = mesh.name.normalize('NFC');
-      if (name === 'Skjerm') { mesh.material.dispose(); mesh.material = lining(this.lining); }
-      if (name === 'Lykt') this.bulb = mesh;
-    }
+    this.figure.uniforms.uDried.value = 0;
+    this.bulb = this.figure.meshes.find((m) => m.name === 'Lykt');
     this.time = 0;
-    this.open = 0;   // hvor mye av kappa som viser bilder
     this.live = 1;   // styrken på det røde lyset
     this.play('Stå');
   }
 
-  play(name, options) { this.show = name === 'Vis'; this.figure.play(name, { fade: 0.5, once: name !== 'Stå' && name !== 'Klapp', ...options }); }
+  play(name, options) { this.figure.play(name, { fade: 0.4, once: !['Stå', 'Klapp', 'Sitt'].includes(name), ...options }); }
 
   update(delta, eye) {
     this.time += delta;
     this.figure.update(delta, eye);
-    this.open += ((this.show ? smooth(this.figure.now?.time ?? 0, 0.8, 2.4) : 0) - this.open) * Math.min(1, delta * 4);
-    this.lining.uLive.value = this.lining.uReel.value ? this.open : 0;
-    const { uniforms, samples } = this.figure;
-    const six = uniforms.uSix.value;
-    this.lining.uRoom.value.copy(six[2]).add(six[4]).multiplyScalar(0.5);
     // Lyset tennes fort og dør ut sakte, som en glødetråd.
     const beat = (this.time % PULSE) / PULSE;
-    const glow = this.live * (0.12 + 0.88 * smooth(beat, 0, 0.12) * (1 - smooth(beat, 0.42, 0.85)));
-    this.glow = glow;
-    const look = this.bulb?.material.userData.glow;
-    look?.set(0.12 + 0.75 * glow, 0.002 + 0.012 * glow, 0.002 + 0.008 * glow);
-    this.figure.bones.Stilk3?.getWorldPosition(at);
-    if (this.bulb && samples) {
-      uniforms.uLampAt.value.copy(this.tip(at));
-      uniforms.uLamp.value.set(...RED).multiplyScalar(0.34 * glow);
-    }
+    const glow = this.glow = this.live * (0.12 + 0.88 * smooth(beat, 0, 0.12) * (1 - smooth(beat, 0.42, 0.85)));
+    this.bulb?.material.userData.glow?.set(0.12 + 0.75 * glow, 0.002 + 0.012 * glow, 0.002 + 0.008 * glow);
   }
-
-  // Hvor lyset på stilken er i verden.
-  tip(out) { const { Stilk3 } = this.figure.bones; return out.set(0, 0.36, 0).applyMatrix4(Stilk3.matrixWorld); }
 
   dispose() { this.figure.dispose(); }
 }
 
-// Skyggen av Produsenten bak et matt glass. Figuren tegnes svart i et lite bilde for seg, og glasset gjør det uskarpt.
-// Jo nærmere glasset den står, jo skarpere blir den. Bare det røde lyset har farge.
-// Selve glasset er ett tegnekall. Bildet bak tegnes på nytt SHOTS ganger i sekundet, og aldri når ingen ser glasset.
-const SHOTS = 15;
-export class BehindGlass {
-  // wide og high er størrelsen på glasset i meter. rgb er lyset i rommet bak.
-  constructor(file, { wide = 3.4, high = 3.2, rgb = [0.20, 0.42, 0.40] } = {}) {
-    this.scene = new THREE.Scene();
-    this.producer = new Producer(file, { at: () => new Array(10).fill(0) });
-    const black = new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide }), red = this.red = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-    for (const m of this.producer.figure.meshes) { m.material.dispose(); m.material = m === this.producer.bulb ? red : black; m.visible = !/^(Skjerm|Tenner|Øyne)/.test(m.name.normalize('NFC')); }
-    this.scene.add(this.producer.root);
-    this.scene.background = new THREE.Color(0, 1, 0); // grønt er lys, rødt er lykta
-    this.target = new THREE.WebGLRenderTarget(256, 256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    this.camera = new THREE.OrthographicCamera(-wide / 2, wide / 2, high, 0, 0.1, 12);
-    this.camera.position.set(0, 0, 6);
-    this.wait = 0;
-    this.uniforms = { uShot: { value: this.target.texture }, uSoft: { value: 2.6 }, uRgb: { value: new THREE.Vector3(...rgb) }, uDim: { value: 1 }, ...Object.fromEntries(['uFog', 'uTime', 'uFogColour', 'uShade', 'uGrade', 'uDeep', 'uBlast', 'uNoise', 'uDrift', 'uDriftAt', 'uBeyond', 'uBeyondAt', 'uVivid', 'uPunch', 'uToneLow', 'uToneHigh'].map((k) => [k, shared[k]])) };
-    this.pane = new THREE.Mesh(new THREE.PlaneGeometry(wide, high).translate(0, high / 2, 0), new THREE.ShaderMaterial({
-      uniforms: this.uniforms,
-      vertexShader: 'varying vec2 vAt; varying vec3 vWorld; void main() { vAt = uv; vec4 p = modelMatrix * vec4(position, 1.0); vWorld = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: `${FINISH}
-        uniform sampler2D uShot, uNoise; uniform float uSoft, uDim; uniform vec3 uRgb; varying vec2 vAt; varying vec3 vWorld;
-        void main() {
-          // Riflet glass: loddrette riller bryter bildet litt til siden, og resten er dogg.
-          float rib_ = sin(vAt.x * 260.0), mist_ = texture2D(uNoise, vAt * vec2(1.3, 1.1)).r, run_ = texture2D(uNoise, vec2(vAt.x * 9.0, vAt.y * 0.5)).g;
-          vec2 at_ = vAt + vec2(rib_ * 0.0035, 0.0); float wide_ = uSoft * 0.0042;
-          vec3 shot_ = texture2D(uShot, at_, uSoft * 0.7).rgb * 2.0;
-          for (int i = 0; i < 8; i++) { float a_ = float(i) * 0.7854 + 0.4; shot_ += texture2D(uShot, at_ + vec2(cos(a_), sin(a_)) * wide_ * (i % 2 == 0 ? 1.0 : 2.1), uSoft * 0.7).rgb; }
-          shot_ /= 10.0;
-          float up_ = 0.35 + 0.95 * exp(-5.0 * dot(vAt - vec2(0.5, 0.62), vAt - vec2(0.5, 0.62)));
-          vec3 c = uRgb * uDim * up_ * (0.75 + 0.4 * mist_) * (0.92 + 0.08 * rib_) * (0.035 + 0.965 * shot_.g) * (0.86 + 0.22 * smoothstep(0.55, 0.75, run_));
-          c += vec3(1.0, 0.04, 0.02) * shot_.r * 1.5;
-          vec2 edge_ = smoothstep(vec2(0.0), vec2(0.035), vAt) * smoothstep(vec2(0.0), vec2(0.035), 1.0 - vAt);
-          c *= 0.25 + 0.75 * edge_.x * edge_.y;
-          gl_FragColor = vec4(finish(mix(c, uFogColour, 0.5 * fogAmount(distance(vWorld, cameraPosition)))), 1.0);
-        }`,
-    }));
-    this.pane.name = 'Glasset';
-    this.near = 0; // 0 er langt bak i rommet, og 1 er helt inntil glasset
+// --- Stolen, armen og veggen av TV-er ---
+
+const ARM = /^(Overarm|Underarm|Hånd|Finger\d)L\d?$/;
+const [FAR, CURVE] = [2.9, 5.2];             // meter fra stolen til veggen, og hvor rund veggen er
+const [WIDE, HIGH, GAP] = [0.86, 0.484, 0.045]; // én skjerm
+const [ACROSS, UP] = [8, 5];
+const SIGN = 2.75;                           // sekunder inn i Sitt når to fingre er oppe. Da skifter den store skjermen
+const spot = new THREE.Vector3(), way = new THREE.Vector3();
+
+// Bare trekantene som følger den ene armen. Resten av figuren finnes ikke i bildet, så ingen kan gå rundt og se den.
+function only(mesh, wanted) {
+  const { index, attributes: { skinIndex, skinWeight } } = mesh.geometry;
+  const mine = new Set(mesh.skeleton.bones.flatMap((b, i) => (wanted.test(b.name.normalize('NFC')) ? [i] : [])));
+  const held = (i) => { let sum = 0; for (let k = 0; k < 4; k++) if (mine.has(skinIndex.getComponent(i, k))) sum += skinWeight.getComponent(i, k); return sum > 0.5; };
+  const list = [];
+  for (let i = 0; i < index.count; i += 3) { const t = [0, 1, 2].map((k) => index.getX(i + k)); if (t.every(held)) list.push(...t); }
+  mesh.geometry = mesh.geometry.clone();
+  mesh.geometry.setIndex(list);
+  mesh.visible = list.length > 0;
+}
+
+const PICTURE = /* glsl */`
+  uniform sampler2D uReel, uNoise; uniform float uPower, uCutAt; uniform vec2 uBig;
+  // Et bilde fra samlingen. Det glir sakte, så det ser ut som et kamera som følger noen.
+  vec3 feed(float pick, vec2 at, float seed, float soft) {
+    vec2 slide = 0.045 * vec2(sin(uTime * 0.23 + seed * 5.0), cos(uTime * 0.19 + seed * 3.0));
+    at = clamp((at - 0.5) * (0.88 + 0.03 * sin(uTime * 0.11 + seed)) + 0.5 + slide, 0.012, 0.988);
+    return texture2D(uReel, (vec2(mod(pick, 4.0), 2.0 - floor(pick / 4.0)) + at) / vec2(4.0, 3.0), soft).rgb;
+  }
+  float turnOf(float seed) { return floor(uTime / (6.0 + 5.0 * fract(seed * 7.13)) + seed * 9.0); }
+  vec3 shown(vec2 at, float seed, float first, float big, float soft) {
+    float pick = floor((big > 0.5 ? uBig.x : mod(floor(first + 0.5) + 5.0 * turnOf(seed) + 0.25, 12.0)) + 0.1);
+    vec3 c = feed(pick, at, seed, soft);
+    c = c * c * 0.55 + c * 1.05;
+    float grey = dot(c, vec3(0.3, 0.55, 0.15));
+    c = mix(vec3(grey) * vec3(0.72, 0.98, 1.10), c, big > 0.5 ? 1.0 : step(0.30, fract(seed * 3.7)) * 0.75 + 0.15);
+    // Når bildet skiftes, kommer det nye inn fra svart på et halvt sekund.
+    float since = big > 0.5 ? uTime - uCutAt : fract(uTime / (6.0 + 5.0 * fract(seed * 7.13)) + seed * 9.0) * 8.0;
+    return c * smoothstep(0.0, 0.45, since);
+  }`;
+
+function screens(own) {
+  const box = new THREE.BoxGeometry(1, 1, 0.09);
+  const list = [], [wide, high] = [WIDE + GAP, HIGH + GAP];
+  for (let y = 0; y < UP; y++) for (let x = 0; x < ACROSS; x++) {
+    if (x >= 3 && x <= 4 && y >= 2 && y <= 3) continue; // her er den store
+    list.push([(x - (ACROSS - 1) / 2) * wide, 0.42 + (y + 0.5) * high, WIDE, HIGH, 0, (x * 5 + y * 7) % 12, x + y * ACROSS]);
+  }
+  list.push([0, 0.42 + 3 * high, 2 * WIDE + GAP, 2 * HIGH + GAP, 1, 0, 0]);
+  const mesh = new THREE.InstancedMesh(box, new THREE.ShaderMaterial({
+    uniforms: own,
+    vertexShader: `attribute vec3 kind; varying vec2 vAt; varying vec3 vWorld, vKind; varying float vFront;
+      void main() { vAt = uv; vKind = kind; vFront = step(0.5, -normal.z); vec4 p = modelMatrix * instanceMatrix * vec4(position, 1.0); vWorld = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fragmentShader: `${FINISH}
+      ${PICTURE}
+      varying vec2 vAt; varying vec3 vWorld, vKind; varying float vFront;
+      void main() {
+        vec2 size = vKind.y > 0.5 ? vec2(1.765, 1.013) : vec2(0.86, 0.484), m = vAt * size, edge = min(m, size - m);
+        float near = min(edge.x, edge.y), glass = smoothstep(0.013, 0.016, near) * vFront;
+        vec2 in_ = clamp((vAt * size - 0.014) / (size - 0.028), 0.0, 1.0), q = in_ * (1.0 - in_);
+        float far = distance(cameraPosition, vWorld);
+        vec3 c = shown(in_, vKind.x, vKind.z, vKind.y, 0.0);
+        // Linjene i bildet ses bare på nært hold.
+        c *= 1.0 - 0.22 * smoothstep(3.0, 1.0, far) * (0.5 + 0.5 * sin(m.y * 1500.0));
+        c *= 0.55 + 0.45 * smoothstep(0.0, 0.16, q.x * q.y * 6.0);
+        // Rødt merke oppe i hjørnet på dem som sendes nå.
+        vec2 dot_ = m - vec2(0.045, size.y - 0.045);
+        c = mix(c, vec3(1.0, 0.03, 0.02) * (0.55 + 0.45 * sin(uTime * 2.6)), smoothstep(0.012, 0.009, length(dot_)) * max(vKind.y, step(0.72, fract(vKind.x * 5.3))));
+        vec3 frame = vec3(0.010, 0.011, 0.013) + 0.05 * vec3(0.5, 0.7, 0.9) * smoothstep(0.0025, 0.0, abs(near - 0.004)) * vFront;
+        c = mix(frame, c * 1.25 * uPower + 0.004, glass);
+        // Gjenskinn fra rommet skrått over glasset.
+        c += 0.012 * glass * smoothstep(0.35, 0.8, in_.x * 0.6 + in_.y * 0.7);
+        gl_FragColor = vec4(finish(mix(c, uFogColour, 0.5 * fogAmount(far))), 1.0);
+      }`,
+  }), list.length);
+  const o = new THREE.Object3D(), kind = [];
+  list.forEach(([x, y, w, h, big, first, cell], i) => {
+    const a = x / CURVE;
+    o.position.set(Math.sin(a) * CURVE, y, FAR - CURVE + Math.cos(a) * CURVE - (big ? 0.05 : 0));
+    o.rotation.set(0, a, 0);
+    o.scale.set(w, h, 1);
+    o.updateMatrix();
+    mesh.setMatrixAt(i, o.matrix);
+    const n = Math.sin((cell + 1) * 78.233) * 43758.5453;
+    kind.push(n - Math.floor(n), big, first);
+  });
+  box.setAttribute('kind', new THREE.InstancedBufferAttribute(new Float32Array(kind), 3));
+  mesh.frustumCulled = false;
+  mesh.name = 'TV-veggen';
+  return mesh;
+}
+
+// Blankt, mørkt gulv. Skjermene speiles i det, regnet ut i stedet for tegnet på nytt.
+function floor(own) {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(6.5, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: own,
+    vertexShader: 'varying vec3 vWorld, vLocal, vEye; uniform mat4 uHere; void main() { vLocal = position; vec4 p = modelMatrix * vec4(position, 1.0); vWorld = p.xyz; vEye = (uHere * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+    fragmentShader: `${FINISH}
+      ${PICTURE}
+      varying vec3 vWorld, vLocal, vEye;
+      void main() {
+        vec3 ray = normalize(vLocal - vEye); ray.y = -ray.y;
+        float wear = texture2D(uNoise, vLocal.xz * 0.7).r, fine = texture2D(uNoise, vLocal.xz * 6.0).g;
+        ray.x += (fine - 0.5) * 0.02; ray.y += (wear - 0.5) * 0.015;
+        // Veggen er rund. To steg er nok til å treffe den.
+        float z = ${FAR.toFixed(2)}, t = 0.0; vec3 hit = vLocal;
+        for (int i = 0; i < 3; i++) { t = (z - vLocal.z) / max(ray.z, 0.02); hit = vLocal + ray * t; z = ${(FAR - CURVE).toFixed(2)} + sqrt(max(0.5, ${(CURVE * CURVE).toFixed(2)} - hit.x * hit.x)); }
+        float along_ = asin(clamp(hit.x / ${CURVE.toFixed(2)}, -0.99, 0.99)) * ${CURVE.toFixed(2)};
+        vec2 cell = vec2(along_ / ${(WIDE + GAP).toFixed(3)} + ${(ACROSS / 2).toFixed(1)}, (hit.y - 0.42) / ${(HIGH + GAP).toFixed(3)}), id = floor(cell), in_ = fract(cell);
+        float on = step(0.0, id.x) * step(id.x, ${ACROSS - 1}.0) * step(0.0, id.y) * step(id.y, ${UP - 1}.0) * step(0.02, ray.z);
+        float big = step(3.0, id.x) * step(id.x, 4.0) * step(2.0, id.y) * step(id.y, 3.0);
+        if (big > 0.5) in_ = (cell - vec2(3.0, 2.0)) * 0.5;
+        float seed = fract(sin((id.x + id.y * 8.0 + 1.0) * 78.233) * 43758.5453);
+        vec2 gap = smoothstep(vec2(0.0), vec2(0.10), in_) * smoothstep(vec2(0.0), vec2(0.10), 1.0 - in_);
+        vec3 c = shown(vec2(1.0 - in_.x, in_.y), seed, mod(id.x * 5.0 + id.y * 7.0, 12.0), big, 3.0) * gap.x * gap.y * on * uPower;
+        float bounce = 0.13 + 0.85 * pow(1.0 - max(dot(normalize(vEye - vLocal), vec3(0.0, 1.0, 0.0)), 0.0), 3.0);
+        c *= bounce * (0.55 + 0.6 * wear) * exp(-0.10 * t);
+        // Lyset fra veggen på gulvet, og skyggen under stolen.
+        float lit = exp(-0.55 * (${FAR.toFixed(2)} - vLocal.z)) * exp(-0.06 * vLocal.x * vLocal.x);
+        c += vec3(0.020, 0.030, 0.040) * lit * uPower * (0.7 + 0.6 * wear);
+        float under = length(vLocal.xz * vec2(1.0, 0.8) + vec2(0.0, 0.22));
+        c *= 0.25 + 0.75 * smoothstep(0.28, 0.80, under);
+        c *= smoothstep(6.4, 3.8, length(vLocal.xz));
+        float far = distance(cameraPosition, vWorld);
+        gl_FragColor = vec4(finish(mix(c, uFogColour, 0.5 * fogAmount(far))), 1.0);
+      }`,
+  }));
+  mesh.name = 'Gulvet';
+  return mesh;
+}
+
+// Stolen sett bakfra foran veggen av TV-er. Armen trommer, to fingre går opp, og den store skjermen skifter bilde.
+// Står i null og ser mot +Z. Alt er innenfor 6,5 meter fra stolen, og veggen er 7,3 meter bred og 3,1 meter høy.
+export class Suite {
+  static load(urls) { return Promise.all([Producer.load(), loadFigure(CHAIR), reel(urls)]); }
+
+  constructor([file, chair, map], { onCut } = {}) {
+    this.group = new THREE.Group();
+    this.power = 1;    // 0 er alle skjermene av
+    this.onCut = onCut;
+    this.big = 0;
+    this.own = { uReel: { value: map }, uPower: { value: 1 }, uCutAt: { value: -9 }, uBig: { value: new THREE.Vector2() }, uHere: { value: new THREE.Matrix4() }, ...Object.fromEntries(UNIFORMS.map((k) => [k, shared[k]])) };
+    // Alt lys i rommet kommer fra skjermene.
+    const light = { at: (x, y, z, nx, ny, nz) => {
+      way.set(0, 0.12, 1).transformDirection(this.group.matrixWorld);
+      const to = Math.max(0, nx * way.x + ny * way.y + nz * way.z), a = this.power;
+      const s = new Array(10).fill(0);
+      [0.34, 0.50, 0.62].forEach((c, i) => { s[i] = a * (c * (0.95 * to ** 1.3 + 0.075) + (ny > 0.5 ? 0.05 : 0)); });
+      return s;
+    } };
+    this.producer = new Producer(file, light);
+    for (const m of this.producer.figure.meshes) only(m, ARM);
+    this.chair = new Figure(chair, light, { own: true, wet: 0.5 });
+    this.chair.uniforms.uDried.value = 0;
+    this.chair.uniforms.uSkin.value = 0;
+    this.group.add(this.producer.root, this.chair.root, screens(this.own), floor(this.own));
+    this.producer.play('Sitt', { fade: 0 });
   }
 
-  update(delta, renderer, eye) {
+  // Skifter bildet på den store skjermen.
+  cut(pick = (this.big + 5) % (COLS * ROWS)) { this.big = pick; this.own.uBig.value.x = pick; this.own.uCutAt.value = shared.uTime.value; this.onCut?.(pick); }
+
+  update(delta, eye) {
+    const { figure } = this.producer;
+    this.own.uPower.value = this.power;
+    this.group.updateMatrixWorld();
+    this.own.uHere.value.copy(this.group.matrixWorld).invert();
+    this.group.getWorldPosition(spot);
+    for (const f of [figure, this.chair]) {
+      f.spot ??= new THREE.Vector3();
+      f.spot.copy(spot);
+      f.uniforms.uLampAt.value.set(0, 1.9, FAR - 0.5).applyMatrix4(this.group.matrixWorld);
+      f.uniforms.uLamp.value.set(0.55, 0.80, 1.0).multiplyScalar(1.5 * this.power);
+    }
     this.producer.update(delta, eye);
-    this.red.color.setRGB(0.10 + 0.9 * this.producer.glow, 0, 0);
-    this.uniforms.uSoft.value = 4.2 - 3.4 * this.near;
-    if ((this.wait -= delta) > 0 || !this.pane.visible) return;
-    this.wait = 1 / SHOTS;
-    const [xr, target] = [renderer.xr.enabled, renderer.getRenderTarget()];
-    renderer.xr.enabled = false;
-    renderer.setRenderTarget(this.target);
-    renderer.render(this.scene, this.camera);
-    renderer.setRenderTarget(target);
-    renderer.xr.enabled = xr;
+    this.chair.update(delta, eye);
+    const at = figure.now?.time ?? 0;
+    if (this.was < SIGN && at >= SIGN) this.cut();
+    this.was = at;
   }
 
-  dispose() { this.producer.dispose(); this.target.dispose(); this.pane.material.dispose(); this.pane.geometry.dispose(); this.pane.removeFromParent(); }
+  dispose() {
+    this.producer.dispose();
+    this.chair.dispose();
+    for (const o of [...this.group.children]) { o.geometry?.dispose(); o.material?.dispose(); }
+    this.own.uReel.value?.dispose();
+    this.group.removeFromParent();
+  }
 }
