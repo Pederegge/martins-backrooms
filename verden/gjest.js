@@ -273,7 +273,7 @@ export class Guest {
       wear(body, { ...look.wears, style: look.style, shine: look.shine }, { head: true, hatted: Boolean(look.hat) });
       Object.assign(this, { body, light, look, dressed: JSON.stringify(me), wears: look.wears, trail: look.wears.trail ? new HandTrail(game.scene) : null, handful: new Handful(this, game.scene) });
       if (beast) {
-        Object.assign(this, { beast: new Disguise(beast, KINDS[look.beast] ?? {}, light), kind: look.beast, path, tall: undefined });
+        Object.assign(this, { beast: new Disguise(beast, KINDS[look.beast] ?? {}, light, look.beast), kind: look.beast, path, tall: undefined });
         game.scene.add(this.beast.root);
         this.scene = game.scene;
       }

@@ -2,6 +2,7 @@
 // Klokka går hele tiden, og hver etasje du klarer, gir mer tid. Poengene er sekundene du holder ut, etasjene og bananene du finner.
 // Tallene står som DEEPER i lett.js, og gangene lages i ganger.js.
 import * as THREE from 'three';
+import { thinFoes } from './grovt.js';
 import { SKILLS } from '../monstre/evner.js';
 import { CELL, cellIndex } from './bane.js';
 import { footing, stepsFrom } from './steder.js';
@@ -81,7 +82,7 @@ function dig(floor, seed, look, shape) {
   const bunches = shuffled(free.filter((c) => c !== gold)).slice(0, DEEPER.bunches(floor));
   const stash = bane.secrets.flatMap(({ cells }) => ring(centre(cells[1]), 5));
   bane.fruit = [...stash, ...bunches.flatMap((c) => bunch(centre(c))), { ...flat(centre(gold)), gold: true }];
-  Object.assign(bane, { block: 99, name: 'Endless halls', key: 'uendelig', shared: `uendelig:${seed}:${floor}`, seed, level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { haste: DEEPER.haste(floor), top: DEEPER.top(floor), notice: 0.6 / rules().fierce ** 3, stamina: DEEPER.stamina(floor), memory: 5, calm: DEEPER.calm(floor), rush: 0.4, scent: 2.5, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
+  Object.assign(bane, { block: 99, hides: true, name: 'Endless halls', key: 'uendelig', shared: `uendelig:${seed}:${floor}`, seed, level: floor, exit, treasure: free.splice(0, 2), prowled: true, fierce: DEEPER.fierce(floor), gentle: { haste: DEEPER.haste(floor), top: DEEPER.top(floor), notice: 0.6 / rules().fierce ** 3, stamina: DEEPER.stamina(floor), memory: 5, calm: DEEPER.calm(floor), rush: 0.4, scent: 2.5, restless: DEEPER.restless(floor), later: DEEPER.later(floor), turns: floor < 4 ? 3 : 0 } });
   // Jernrøret ligger ikke langt fra der du kommer inn.
   const near = [...free].sort((a, b) => a.far - b.far).slice(0, 4);
   bane.pipe = near[Math.floor(Math.random() * near.length)] ?? null;
@@ -246,6 +247,7 @@ export class Endless {
     this.board.race(delta, !this.over && !game.scare, this.score, { time: run.left, team: this.net.company });
     this.gloom = (this.gloom ?? 1) + ((this.late ? DARK : this.dark ? BLACKOUT.light : 1) - (this.gloom ?? 1)) * Math.min(1, delta * (this.dark ? 5 : 1.6));
     game.world.setPower(this.gloom);
+    thinFoes(game.monsters, head);
     if (!this.over) return;
     // Alle livene er brukt. Nå begynner det på øverste etasje igjen.
     this.over = false;

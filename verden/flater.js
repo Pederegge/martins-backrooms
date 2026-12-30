@@ -892,7 +892,7 @@ export function embers() {
 
 // Skjæret rundt en lampe. Blir sterkere når det er tåke i lufta.
 export function halo() {
-  return new THREE.ShaderMaterial({
+  return Object.assign(new THREE.ShaderMaterial({
     uniforms: shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */`
       uniform vec4 uLevels;
@@ -918,7 +918,7 @@ export function halo() {
         gl_FragColor = vec4(vTint.rgb * g * g * g * strength, 1.0);
         #include <colorspace_fragment>
       }`,
-  });
+  }), { alike: true }); // alle er like, så skjerming.js kan tegne dem sammen
 }
 
 // Lyset under en lampe, slik det synes i støvet. En kjegle uten bunn, lysest øverst. Den er smalere enn ruta, så den ikke stikker ut på den andre siden av veggen.

@@ -1,5 +1,6 @@
 // Arrestasjonen i kopiverdenen, se kikirom.js. Alarmen går, taket rives av, kjempene ser ned på dere, og vakter med spyd stormer inn fra to kanter og stiller seg i ring rundt deg, Bo og Pip.
 // Bo stiller seg foran deg, og Pip tar deg i hånda. Så smekker det lås rundt håndleddene dine, ringen strammes, og de driver dere inn i arenaen.
+import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
 import { fetchReel } from './kino.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
@@ -114,7 +115,7 @@ export class Arrest {
   enlist(file) {
     const { game } = this.quest;
     this.doors.forEach((door, d) => door.around.forEach((a, i) => {
-      const figure = new Figure(file, game.figureLight, { own: true });
+      const figure = new Figure(file, game.figureLight, { own: true, form: formOf('vakt') });
       figure.uniforms.uSkin.value = 0.6;
       figure.uniforms.uAura?.value.set(0.022, 0.016, 0.015); // så du ser mer enn omrisset av dem i mørket
       figure.root.visible = false;

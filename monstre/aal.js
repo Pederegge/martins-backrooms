@@ -11,6 +11,7 @@ import { CELL, SIZE, cellIndex } from '../verden/bane.js';
 import { shared } from '../verden/flater.js';
 import { Figure } from './figur.js';
 import { Voice } from './stemme.js';
+import { SEEN, Wake, deepen } from './dypdrakt.js';
 import { wrap } from '../verden/smaatt.js';
 import { rules } from '../verden/nivaa.js';
 
@@ -19,11 +20,11 @@ export const EELS = {
   // chosen er hvor lenge før den stuper den har valgt retning, i sekunder. Da rekker du å svømme til siden. dash er hvor lenge stupet varer.
   // turn er hvor fort den svinger, og steer hvor mye den kan rette opp mens den stuper, i radianer i sekundet.
   // calm er hvor lenge du får ro etter et bomstup.
-  hav: { size: 3, depth: 4, top: 3.4, rise: 2.4, wide: 3, swim: 2.5, dive: 7, dash: 3.2, chosen: 0.8, turn: 0.95, steer: 0.1, keep: 16, first: 20, wait: [6, 11], aim: 2.2, again: 1.6, most: 2, calm: 4, far: 60, deep: 4 },
+  hav: { size: 3, depth: 4, top: 3.4, rise: 2.4, wide: 3, swim: 2.5, dive: 7, dash: 3.2, chosen: 0.8, turn: 0.95, steer: 0.1, keep: 16, first: 20, wait: [6, 11], aim: 2.2, again: 1.6, most: 2, calm: 4, far: SEEN, deep: 4 },
   basseng: { size: 0.36, depth: 2, top: 0.15, swim: 1.5, dive: 3.6, turn: 2.6, steer: 0.1, keep: 2.6, first: 22, wait: [9, 14], aim: 1.7, again: 1.4, most: 1, calm: 9, bite: 0.42, far: 14, deep: 0, dash: 2.6, chosen: 0.65 },
 };
 // Slik blir den store når du har tatt en perle.
-const RAGE = { swim: 3.5, dive: 8, turn: 1.15, aim: 1.7, again: 1.3, chosen: 0.7, most: 3, calm: 1.5, keep: 16, first: 9, wait: [3, 6], far: 60 };
+const RAGE = { swim: 3.5, dive: 8, turn: 1.15, aim: 1.7, again: 1.3, chosen: 0.7, most: 3, calm: 1.5, keep: 16, first: 9, wait: [3, 6], far: SEEN };
 const RISE = 2.6;      // sekunder fra du tar perlen til den er på vei
 const LOST = [4, 11];  // så lenge må du være ute av syne før den mister deg, og så lenge leter den
 const CHASE = { room: 3.6, gain: 0.6, most: 5, first: 4.5, far: [19, 29] }; // avstanden bak deg i forhold til størrelsen, hvor fort den tar igjen forspranget, toppfart, ro før første stup, og hvor langt unna den er når jakten begynner
@@ -52,6 +53,8 @@ const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
 const { lerp: mix, smoothstep: smooth, clamp } = THREE.MathUtils;
 const up = new THREE.Vector3(0, 1, 0);
+const crown = new THREE.Vector3(0, 1, 0); // det som er opp på leddet foran, se put
+const beside = new THREE.Vector3(1, 0, 0); // det som var til siden sist, se along
 const [a, b, c, right] = Array.from({ length: 4 }, () => new THREE.Vector3());
 const [m, q, m0] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Quaternion()];
 
@@ -101,9 +104,9 @@ function lanterns() {
     vertexShader: `attribute float seed; uniform float uTime, uOn, uMad; varying float vA, vEye; void main() {
       vEye = seed < 0.0 ? seed + 1.5 : 0.0; // 0,5 er det ene øyet og -0,5 det andre
       vec4 w = modelViewMatrix * vec4(position, 1.0); float far = length(w.xyz);
-      vA = (0.45 + 0.55 * smoothstep(-0.2, 1.0, sin(uTime * 0.6 - seed * 0.42))) * exp(-far * 0.055) * smoothstep(0.5, 2.0, far);
+      vA = (0.45 + 0.55 * smoothstep(-0.2, 1.0, sin(uTime * 0.6 - seed * 0.42))) * exp(-far * 0.034) * smoothstep(0.5, 2.0, far);
       vA *= 1.0 - 0.8 * smoothstep(0.0, 0.25, uMad * 1.25 - 1.0 + seed / 30.0); // slukner fra halen og framover
-      if (seed < 0.0) vA = (2.2 + 2.0 * uOn) * exp(-far * 0.045) * smoothstep(1.0, 3.0, far); // øynene synes lengst
+      if (seed < 0.0) vA = (2.2 + 2.0 * uOn) * exp(-far * 0.026) * smoothstep(1.0, 3.0, far) * (1.0 - smoothstep(60.0, 86.0, far)); // øynene synes lengst
       gl_Position = projectionMatrix * w; gl_PointSize = clamp((150.0 + 70.0 * fract(seed * 0.618)) / max(far, 1.0), 2.0, 40.0); if (seed < 0.0) gl_PointSize = clamp(mix(330.0, 460.0, uMad) / max(far, 1.0), 6.0, mix(70.0, 200.0, uMad)); }`,
     fragmentShader: `uniform float uOn, uMad; varying float vA, vEye; void main() {
       vec2 at = gl_PointCoord * 2.0 - 1.0; float r = length(at); float core = smoothstep(0.35, 0.0, r) + 0.35 * exp(-r * r * 5.0) * smoothstep(1.0, 0.7, r);
@@ -125,19 +128,20 @@ const QUILLS = [-1.75, -0.95, 0.95, 1.75]; // hvor på kroppen de står, i radia
 function quills() {
   const count = (JOINTS - 2) * QUILLS.length;
   const mesh = new THREE.InstancedMesh(new THREE.ConeGeometry(0.05, 1, 6, 3).translate(0, 0.5, 0), new THREE.ShaderMaterial({
-    uniforms: { uFog: shared.uFog, uWoken: { value: 0 } },
+    uniforms: { uWoken: { value: 0 } }, transparent: true,
     vertexShader: `varying float vUp; varying vec3 vN, vWorld; void main() {
       vUp = position.y; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vWorld = w.xyz;
       vN = normalize(mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float uFog, uWoken; varying float vUp; varying vec3 vN, vWorld; void main() {
+    fragmentShader: `uniform float uWoken; varying float vUp; varying vec3 vN, vWorld; void main() {
       vec3 to = vWorld - cameraPosition; float far = length(to); vec3 n = normalize(vN);
       float light = 0.25 + 0.5 * max(n.y, 0.0) + 0.35 * max(dot(n, -to / far), 0.0);
-      vec3 c = mix(vec3(0.030, 0.050, 0.055), vec3(0.16, 0.20, 0.17), vUp) * light;
-      c += mix(vec3(0.35, 0.75, 0.65), vec3(1.0, 0.28, 0.18), uWoken) * smoothstep(0.55, 1.0, vUp) * (0.35 + 0.5 * uWoken);
-      gl_FragColor = vec4(c * exp(-pow(far * uFog * 0.75, 1.35)), 1.0);
+      vec3 c = mix(vec3(0.006, 0.012, 0.014), vec3(0.075, 0.095, 0.08), vUp * vUp) * light;
+      c += mix(vec3(0.10, 0.24, 0.21), vec3(0.55, 0.10, 0.05), uWoken) * smoothstep(0.7, 1.0, vUp) * (0.25 + 0.4 * uWoken);
+      gl_FragColor = vec4(mix(c, vec3(0.0006, 0.005, 0.0085), 1.0 - exp(-pow(far * 0.03, 1.5))), 1.0 - smoothstep(52.0, 86.0, far)); // svarte langt unna, som huden
       #include <colorspace_fragment>
     }`,
   }), count);
+  mesh.renderOrder = -4;
   mesh.frustumCulled = false;
   return mesh;
 }
@@ -207,9 +211,11 @@ export class Eel {
       this.glow = lanterns();
       this.quills = quills();
       this.root.add(this.glow, this.quills);
+      this.deep = deepen(this.figure);
+      this.wake_ = new Wake(this.root);
     }
     // Det du ikke ser på avstand, tegnes ikke der.
-    this.fine = [[/Tråder|Tenner|Stilk/, 16], [/Øyne/, 32]].flatMap(([names, far]) => (this.big ? this.figure.meshes.filter((o) => names.test(o.name.normalize('NFC'))).map((mesh) => ({ mesh, far })) : []));
+    this.fine = [[/Tråder/, 24], [/Tenner/, 34], [/Stilk/, SEEN], [/Øyne/, 60]].flatMap(([names, far]) => (this.big ? this.figure.meshes.filter((o) => names.test(o.name.normalize('NFC'))).map((mesh) => ({ mesh, far })) : []));
     if (bones.Agn) {
       this.lure = new THREE.Vector3(); // der lyset er
       this.lit = 1;                    // 0 når du har tatt det
@@ -397,6 +403,7 @@ export class Eel {
     this.lost = this.unseen = 0;
     this.track.length = 0;
     this.straight();
+    this.wake_?.clear();
     if (this.glow) this.glow.visible = true;
     if (this.halo) this.halo.visible = true;
     if (this.quills) this.quills.visible = true;
@@ -534,6 +541,11 @@ export class Eel {
     this.mad += clamp((this.big && this.angry ? dark : 0) - this.mad, -delta, delta * 0.8);
     this.paint(delta);
     if (this.root.visible) this.figure.update(0, head);
+    if (this.deep) {
+      this.deep.uTide.value = this.time;
+      this.deep.uFury.value = this.mad;
+      if (seen) this.wake_.update(delta, this.time, this.speed, (s, out) => this.along(s, out), 12 * size);
+    }
     this.voice.update(at, head, { present: false, chasing: false });
     return caught;
   }
@@ -841,14 +853,21 @@ export class Eel {
     const lean = k - i;
     const front = a.lerpVectors(track[Math.max(0, i - span)], track[Math.max(0, i + 1 - span)], lean);
     const back = b.lerpVectors(track[Math.min(track.length - 1, i + span)], track[Math.min(track.length - 1, i + 1 + span)], lean);
-    right.subVectors(front, back).cross(up).normalize();
+    right.subVectors(front, back).cross(up);
+    if (right.lengthSq() < 0.02) right.copy(beside); // rett opp eller ned: samme side som stykket foran
+    else beside.copy(right.normalize());
     return out.addScaledVector(right, swing);
   }
 
   put(bone, at, way) {
     const rest = this.rest.get(bone.name);
-    right.crossVectors(up, way).normalize();
-    c.crossVectors(way, right);
+    // Peker kroppen rett opp eller ned, finnes det ingen side å regne ut fra opp. Da følger leddet det foran. Ellers klappet det sammen og ble borte.
+    const steep = smooth(Math.abs(way.y), 0.6, 0.92);
+    crown.multiplyScalar(steep).addScaledVector(up, 1 - steep);
+    right.crossVectors(crown, way);
+    if (right.lengthSq() < 1e-4) right.set(Math.cos(this.turn), 0, -Math.sin(this.turn)); // aldri uten side
+    right.normalize();
+    crown.copy(c.crossVectors(way, right));
     bone.quaternion.setFromRotationMatrix(m.makeBasis(right, c, way)).multiply(rest.turn);
     bone.position.copy(at);
     bone.scale.setScalar(this.kind.size);
@@ -864,6 +883,7 @@ export class Eel {
     // Hodet svinger litt fra side til side når den lurer.
     const sway = 0.10 * this.sway * Math.sin(this.time * (this.big ? 0.8 : 1.9));
     a.applyAxisAngle(up, sway);
+    crown.copy(up);
     this.put(bones.Hode, this.at, a);
     this.snout.copy(this.at).addScaledVector(a, SNOUT * size);
     this.jaw(this.gape);
@@ -890,7 +910,9 @@ export class Eel {
       this.along((s - 0.3) * size, ahead);
       this.along(s * size, p);
       ahead.sub(p).normalize();
-      const side = c.crossVectors(ahead, up).normalize();
+      const side = c.crossVectors(ahead, up);
+      if (side.lengthSq() < 0.02) side.copy(right).addScaledVector(ahead, -right.dot(ahead));
+      side.normalize();
       const thin = 1 - 0.8 * (s / 11.7) ** 2;
       const rise = b.crossVectors(side, ahead);
       QUILLS.forEach((angle, k) => {
@@ -984,6 +1006,7 @@ export class Eel {
     this.quills?.geometry.dispose();
     this.quills?.material.dispose();
     this.quills?.dispose();
+    this.wake_?.dispose();
     this.halo?.geometry.dispose();
     this.halo?.material.dispose();
     this.glow?.geometry.dispose();

@@ -191,7 +191,7 @@ const HELP = () => {
     for (const o of mine) o.visible = false;
     if (T.apes || T.monster) for (const m of g.monsters) if (m === T.monster) for (const o of m.figure.meshes) o.visible = true; else if (m.root.visible) { m.root.visible = false; mine.push(m.root); }
     T.dry = false;
-    try { T.render(g.scene, c); return g.renderer.domElement.toDataURL('image/jpeg', 0.95); } finally { T.dry = true; g.scene.remove(c); for (const o of mine) o.visible = true; }
+    g.screening?.showBehind?.(true); try { T.render(g.scene, c); return g.renderer.domElement.toDataURL('image/jpeg', 0.95); } finally { T.dry = true; g.screening?.showBehind?.(false); g.scene.remove(c); for (const o of mine) o.visible = true; }
   };
 };
 

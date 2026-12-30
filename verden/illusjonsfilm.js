@@ -1,6 +1,7 @@
 // Når arenaen er vunnet, og dere fire er sammen igjen. Klemmen kom da Kiki ble fri, se kikifri.js.
 // Nå ser Pip det de andre ikke har sett: lyset på himmelen blinker. Himmelen, murene og sanden forsvinner etter tur, se illusjon.js,
 // og bak står alle stedene du har vært, som kulisser. Taket er åpent, og de som har sett på hele tiden, bøyer seg inn og griper etter dere. Filmen slutter i hånda.
+import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
 import { FRIENDS } from './apeliv.js';
 import { Giants } from './arrest.js';
@@ -224,7 +225,7 @@ export class IllusionFilm extends Cuts {
   arms(file) {
     if (this.over) return;
     this.reach = [0, 1].map(() => {
-      const figure = new Figure(file, COLD, { own: true });
+      const figure = new Figure(file, COLD, { own: true, form: formOf('vakt') });
       figure.uniforms.uSkin.value = 0.6;
       figure.uniforms.uAura?.value.set(0.012, 0.016, 0.016);
       for (const m of figure.meshes) if (m.name !== 'Kropp') m.visible = false;

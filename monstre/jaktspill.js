@@ -645,7 +645,7 @@ export class HuntGame extends FightGame {
     const { bane } = this;
     const file = await loadFigure(path);
     if (this.dressing !== kind || this.bane !== bane || !this.me) return; // du valgte noe annet imens
-    this.disguise = new Disguise(file, KINDS[kind] ?? {}, this.figureLight);
+    this.disguise = new Disguise(file, KINDS[kind] ?? {}, this.figureLight, kind);
     this.scene.add(this.disguise.root);
   }
 

@@ -180,7 +180,7 @@ async function take(key, { WIDE, HIGH, VIEW, PLACES }, file) {
       for (const o of mine) o.visible = false;
       T.cast();
       g.scene.add(c); T.dry = false;
-      try { T.render(g.scene, c); return g.renderer.domElement.toDataURL('image/png'); } finally { T.dry = true; g.scene.remove(c); }
+      g.screening?.showBehind?.(true); try { T.render(g.scene, c); return g.renderer.domElement.toDataURL('image/png'); } finally { T.dry = true; g.screening?.showBehind?.(false); g.scene.remove(c); }
     }, { ...shot, high: PLACES[key].high, VIEW });
     fs.writeFileSync(`${file}.png`, Buffer.from(url.split(',')[1], 'base64'));
   } finally { await s.close(); }

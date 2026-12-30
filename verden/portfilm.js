@@ -1,5 +1,6 @@
 // Filmene ved porten i ruinbyen. Den første er når du kommer til byen: titanen slår løs på den stengte porten, og utenfor ligger båten.
 // Da skjønner du at porten er veien ut. Du flyttes ikke mens du ser på: det blir mørkt, og så står du stille et nytt sted.
+import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
 import { WALL } from './ruinby.js';
 import { PrisonShip } from './fangeskip.js';
@@ -28,7 +29,7 @@ const sight = new THREE.Vector3();
 function rides(f, ship) {
   loadGuards().then(({ f: file }) => {
     if (f.ship !== ship || f.over) return;
-    const g = f.guard = new Figure(file, f.game.figureLight, { own: true });
+    const g = f.guard = new Figure(file, f.game.figureLight, { own: true, form: formOf('vakt') });
     g.uniforms.uAura?.value.set(0.05, 0.05, 0.06);
     g.root.position.set(0.28, 1.5, 0.3); // i burets egne mål, der alt er tre ganger så stort
     g.play('Stå');

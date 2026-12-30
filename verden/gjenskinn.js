@@ -68,12 +68,14 @@ export class Reflections {
     const { skip } = world.userData;
     const shown = skip?.visible;
     if (skip) skip.visible = false;
+    this.screening?.showBehind(true);
     const { enabled } = renderer.xr;
     const before = renderer.getRenderTarget();
     renderer.xr.enabled = false;
     renderer.setRenderTarget(this.targets[2], side);
     renderer.render(world, this.camera.children[side]);
     renderer.setRenderTarget(before);
+    this.screening?.showBehind(false);
     if (skip) skip.visible = shown;
     renderer.xr.enabled = enabled;
   }
