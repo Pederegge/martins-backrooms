@@ -3,7 +3,10 @@
 //   her: store bilder i halv størrelse, og ting byttes til den grove formen nærmere deg
 //   skarphet.js: relieffet i flatene og den tykke pelsen er av fra start, og bildet kan bli grovere
 //   stemning.js: bare det av stemningen som er gratis
-//   sol.js og dagslys.js: mindre skyggebilder, publikum.js: færre fine tilskuere, skjerming.js: grovere ting på romskipet
+//   sol.js og dagslys.js: mindre skyggebilder, skjerming.js: grovere ting på romskipet
+//   publikum.js: hver tredje tilskuer er borte, og færre er fine. strek.js: ingen strek rundt figurene
+//   ruinlys.js og raavirke.js: færre kanter på stokker og sekker. borg.js: festningen deles, så bare den delen du ser mot tegnes
+//   spill.js: monstrene får den grove formen nærmere deg, se thinFoes i grovt.js
 import * as THREE from 'three';
 import { HALVES } from './halve.js';
 
@@ -11,6 +14,9 @@ export const LIGHT = new URLSearchParams(location.search).has('light');
 
 const CLOSER = 0.6;  // så stor del av avstanden den grove formen kommer på
 const BIG = 1024;    // bilder inne i figurene som er bredere eller høyere enn dette, halveres
+
+// Hvor mange kanter noe rundt får. Tynne stokker, tau og rør ser like ut med færre.
+export const sides = (many) => (LIGHT && many > 5 ? Math.max(5, Math.round(many * 0.6)) : many);
 
 // Bildene i halve.js ligger ferdig halvert i bilder/lett/, laget av verktoy/lettbilder.py.
 export const lighter = (url) => (LIGHT ? url.replace(/\/bilder\/([a-z0-9-]+)\.webp$/, (whole, name) => (HALVES.has(name) ? `/bilder/lett/${name}.webp` : whole)) : url);

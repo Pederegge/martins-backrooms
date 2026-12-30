@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { rich } from './dagslys.js';
 import { gritMany } from './ruinlys.js';
 import { roll } from './smaatt.js';
+import { LIGHT } from './svake.js';
 
 // Treet tegnes med bildet av planken. Resten har sitt eget stoff, se STUFF i dagslys.js.
 export const BARK = [0.6, 0.45, 0.33];
@@ -42,7 +43,8 @@ export function beam(p, a, b, r, seed = 0, tint = BARK, sides = 8) {
 // Tau surret rundt et kryss, tre runder som ikke er helt like, og en ende som henger.
 export function bind(p, [x, y, z], r, along = 'y', seed = 0) {
   const way = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[along];
-  for (let i = 0; i < 3; i++) {
+  if (LIGHT) p.tube([x, y, z].map((v, k) => v - way[k] * 0.05), [x, y, z].map((v, k) => v + way[k] * 0.05), r * 1.1, shade(CORD, 0.85), 8);
+  else for (let i = 0; i < 3; i++) {
     const s = (i - 1) * 0.034;
     const at = [x, y, z].map((v, k) => v + way[k] * s);
     p.tube(at.map((v, k) => v - way[k] * 0.017), at.map((v, k) => v + way[k] * 0.017), r * (1.04 + 0.1 * roll(seed + i)), shade(CORD, 0.75 + 0.3 * roll(seed + i * 5)), 8);
@@ -61,7 +63,7 @@ export function hoop(p, a, b, r, seed = 0) {
 }
 
 // En sandsekk som siger litt. turn er retningen den ligger.
-const FLAT = new THREE.SphereGeometry(1, 12, 8);
+const FLAT = new THREE.SphereGeometry(1, ...(LIGHT ? [8, 5] : [12, 8]));
 {
   // Fra kule til sekk: firkantet sett ovenfra, og flat over og under.
   const a = FLAT.attributes.position;
