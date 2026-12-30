@@ -5,6 +5,7 @@ import { CELL } from './bane.js';
 import { PLACES } from './lagret.js';
 import { MODES } from './moduser.js';
 import { RATE } from './skarphet.js';
+import { LIGHT } from './svake.js';
 
 const STORE = 'chimps.maaler';
 const PART = 0.5;           // millisekunder i hver søyle når vi teller hvor lang tid bildene tok
@@ -133,7 +134,7 @@ export class Meter {
 
   // Tallene for denne utgaven av spillet.
   renew() {
-    const build = this.build();
+    const build = this.build() && `${this.build()}${LIGHT ? ' light' : ''}`; // den lette utgaven telles for seg
     if (this.all && build && this.all.build && this.all.build !== build) {
       const older = [[this.all.build, ...details(this.all)].join('\n'), ...(this.all.older ?? [])].slice(0, KEPT);
       this.all = { places: {}, runs: [], older };

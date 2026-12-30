@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import * as look from './flater.js';
+import { LIGHT } from './svake.js';
 
 const KINDS = ['senator', 'soldat', 'hette', 'patrisier'];
-const NEAR = 10;   // så nær må de være for å tegnes med alle detaljene, i meter
-const MOST = 26;   // men aldri flere enn så mange, ellers blir det for tungt når du står inntil benkene
+const NEAR = LIGHT ? 6 : 10;   // så nær må de være for å tegnes med alle detaljene, i meter
+const MOST = LIGHT ? 10 : 26;   // men aldri flere enn så mange, ellers blir det for tungt når du står inntil benkene
 const STRIDE = 0.8; // og så langt går du før det regnes ut på nytt
 
 let file = null;
