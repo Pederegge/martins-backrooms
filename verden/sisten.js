@@ -1,10 +1,10 @@
-// Sisten i den store jungelen. Den som har den, har maling på seg, og alle den tar, får et håndavtrykk og blir med og jakter. Sist igjen vinner.
+// Maskeleken i den store jungelen. Masken på tromma velger en av dere. Den som har den på, jakter, og alle den tar, får en maske og blir med. De som er uten når tiden er ute, vinner. Se maske.js.
 // Er du i jungelen sammen med andre, leker dere sammen, se sistenett.js. Alene er annenhver gang det du som begynner med å ha den. Medspillerne er de samme som i modusene, se medspillere.js, og de klatrer og hopper som deg.
 import * as THREE from 'three';
 import { follows } from './flokk.js';
-import { picture } from './gjormehender.js';
 import { sign } from './skilt.js';
 import { Squad, between, gap } from './medspillere.js';
+import { Masks } from './maske.js';
 import { Pile } from './ruinlys.js';
 import { TESTING } from './tester.js';
 import { CAMP, GLADE, ground } from './villmark.js';
@@ -15,8 +15,9 @@ import { clock as mmss } from './smaatt.js';
 import { play } from './oppgaver.js';
 import { TagNet } from './sistenett.js';
 
-// Leken er lagt bort til en ny er klar. Da er tromma borte, og ingen kan begynne eller bli dratt med. Apene i jungelen lever som før.
-export const OPEN = false;
+// Leken er lagt bort til Peder har sagt ja til den. Da er tromma borte, og ingen kan begynne eller bli dratt med. Apene i jungelen lever som før.
+// Med ?maske i adressen er den der, så den kan prøves.
+export const OPEN = new URLSearchParams(globalThis.location?.search ?? '').has('maske');
 
 const STORE = `chimps.sisten${TESTING ? '.test' : ''}`;
 export const PALS = 5;
@@ -135,10 +136,10 @@ class Player extends Resident {
   // Teller med hendene foran øynene.
   count(delta, act) {
     const peek = Math.sin(act.time * 0.9) > 0.8 ? 0.1 : 0;
-    return { look: null, hands: { L: this.at(0.085 + peek, 0.72 - peek, 0.27), R: this.at(-0.085 - peek, 0.72 - peek, 0.27) } };
+    return { look: null, hands: { L: this.at(0.1 + peek, 0.72 - peek, 0.36), R: this.at(-0.1 - peek, 0.72 - peek, 0.36) } };
   }
 
-  // Skjelver, og reiser seg som en av de røde.
+  // Skjelver når masken setter seg, og reiser seg og jakter.
   turned(delta, act, eye) {
     const t = Math.min(1, act.time / act.length);
     const rise = smooth(t, 0.5, 0.85);
@@ -160,22 +161,11 @@ class Player extends Resident {
 
   label(eye) {
     super.label(eye);
-    if (this.red) this.plate.material.color.setRGB(0.25, 1, 0.92);
-  }
-
-  // Den som har den, har fått et malt håndavtrykk. Det svever over hodet, så alle ser det på langt hold.
-  mark(on) {
-    if (!this.print) {
-      if (!on) return;
-      this.print = this.squad.handprint();
-    }
-    this.print.visible = on && this.chimp.root.visible;
-    if (this.print.visible) this.print.position.copy(this.head).add(V(0, 0.62 + 0.03 * Math.sin(this.time * 3), 0));
+    if (this.red) this.plate.material.color.setRGB(1, 0.86, 0.55);
   }
 }
 
-const NAME = 'HANDPRINT'; // navnet på leken, som står på skiltet. Martin velger det endelige
-const PAINT = '#3dffe6';
+export const NAME = 'MASK RUN'; // navnet på leken, som står på skiltet. Martin velger det endelige
 
 export class Tag extends Squad {
   constructor(chapter) {
@@ -184,6 +174,7 @@ export class Tag extends Squad {
     Object.assign(this, { chapter, bane, ways: new Ways(bane), state: 'leir', left: 0, you: false, first: [], rounds: 0, safe: SAFE, clap: 0, wait: 1 });
     this.gate = bane.things.find((t) => t.type === 'portal');
     this.place.home = { x: CAMP.x, z: CAMP.z, r: 6 };
+    if (OPEN) this.masks = new Masks(group);
     this.makeDrum();
     this.life = new Life(this);
     this.net = new TagNet(this);
@@ -200,15 +191,6 @@ export class Tag extends Squad {
     if (who && !who.human) return { x: who.x, z: who.z, h: who.chimp.ground, high: who.chimp.ground, y: who.head.y };
     const { head } = who ?? this.game;
     return { x: head.x, z: head.z, h: who ? who.feet : this.feet, high: head.y - 0.75, y: head.y };
-  }
-
-  // Håndavtrykket som svever over den som har den.
-  handprint() {
-    this.paint_ ??= (() => { const map = picture(); map.repeat.set(0.5, 1); return new THREE.SpriteMaterial({ map, color: PAINT, transparent: true, depthWrite: false }); })();
-    const print = new THREE.Sprite(this.paint_);
-    print.scale.set(0.3, 0.3, 1);
-    this.chapter.group.add(print);
-    return print;
   }
 
   // --- Det de går på ---
@@ -281,11 +263,14 @@ export class Tag extends Squad {
     this.drum = pile.mesh(mats.wood);
     this.drum.position.set(DRUM.x, ground.at(DRUM.x, DRUM.z), DRUM.z);
     this.drum.rotation.y = Math.atan2(CAMP.x + 1 - DRUM.x, CAMP.z + 1 - DRUM.z);
-    const board = sign([NAME], { wide: 1.15, high: 0.36, ink: '#6fffe9' });
+    const board = sign([NAME], { wide: 1.15, high: 0.36, ink: '#ffe2a6' });
     board.position.set(-0.75, 1.55, -0.12);
     this.drum.add(board);
     if (!OPEN) return;
     this.group.add(this.drum);
+    // Masken henger på stolpen til den velger noen.
+    this.drum.updateMatrixWorld(true);
+    this.peg = { at: this.drum.localToWorld(V(-0.75, 1.98, -0.08)), turn: this.drum.rotation.y, size: 0.24 };
     this.bane.plant({ x: DRUM.x, z: DRUM.z, r: 0.4, top: this.drum.position.y + 0.85, stand: true, wide: 0, shroom: this.drum.position.y + 0.85, toy: true });
   }
 
@@ -312,8 +297,16 @@ export class Tag extends Squad {
     this.you = this.rounds % 2 === 1;
     this.first = this.you ? [] : [...this.bots].sort(() => Math.random() - 0.5).slice(0, this.bots.length > 3 ? 2 : 1);
     this.ready(this.bots);
-    game.say(this.you ? 'You are it!\nCount, then catch them all.' : `${this.first.map((b) => b.name).join(' and ')} ${this.first.length > 1 ? 'are' : 'is'} it!\nRUN!`, 4);
+    this.picked(this.first.length);
+    game.say(this.you ? 'The mask picks you!\nCount, then get them all.' : `The mask picks\n${this.first.map((b) => b.name).join(' and ')}. RUN!`, 4);
     this.chapter.quest.refresh();
+  }
+
+  // Masken på stolpen flyr til dem den velger.
+  picked(many) {
+    this.masks?.comes(this.peg.at, many);
+    if (this.you) this.masks?.onto(this.peg.at);
+    this.game.sound?.from('nottstokk', this.peg?.at.toArray() ?? [DRUM.x, 2, DRUM.z], { level: 1.2, rate: 0.7, reach: 9 });
   }
 
   // Forspranget begynner, og apene som er med, gjør seg klare.
@@ -359,7 +352,7 @@ export class Tag extends Squad {
   }
 
   // Noen er tatt. who er apen, eller null for deg.
-  infect(who, by) {
+  masked(who, by) {
     if (this.net.on) { this.net.caught(who, by); return; }
     const { game } = this;
     this.caught++;
@@ -367,22 +360,22 @@ export class Tag extends Squad {
       if (who.red) return;
       this.turn(who, by);
       const n = this.runners.length;
-      if (n || !this.you) game.say(by ? `${by.name} got ${who.name}!` : `You got ${who.name}!`, 2);
+      if (n || !this.you) game.say(by ? `${by.name} masked ${who.name}!` : `You masked ${who.name}!`, 2);
     } else {
-      this.turnYou();
+      this.turnYou(by);
       const last = !this.runners.length;
       if (last) {
         this.won = this.clock2 > 60;
         this.finish(`You were the last one!\n${mmss(this.clock2)}. ${this.record('last', this.clock2, false)}`);
         return;
       }
-      game.say(`${by.name} got you!\nNow catch the others.`, 3.5);
+      game.say(`${by.name} masked you!\nNow get the others.`, 3.5);
       this.record('last', this.clock2, false);
       this.turnedAt = this.clock2;
     }
     if (!this.runners.length && this.you) {
       this.won = true;
-      this.finish(this.first.length ? 'Everyone is caught!' : `You got them all!\n${mmss(this.clock2)}. ${this.record('all', this.clock2, true)}`);
+      this.finish(this.first.length ? 'Everyone has a mask!' : `You got them all!\n${mmss(this.clock2)}. ${this.record('all', this.clock2, true)}`);
     } else this.chapter.quest.refresh();
   }
 
@@ -390,6 +383,7 @@ export class Tag extends Squad {
   turn(who, by) {
     const { game } = this;
     who.red = true;
+    this.masks?.comes(by?.head ?? (by === null ? game.head : who.head));
     if (!who.human) {
       Object.assign(who, { trail: null, target: null, freeze: FRESH });
       who.leave();
@@ -397,13 +391,15 @@ export class Tag extends Squad {
     }
     this.flash({ x: who.x, z: who.z }, 1.6);
     game.sound?.from('sjimp-skrik2', who.head.toArray(), { level: 0.9, rate: 1.1, reach: 6 });
-    if (!by) { game.shudder?.(0.8, 90); game.sound?.from('gjennom', who.head.toArray(), { level: 0.7, rate: 1.5, reach: 5 }); }
+    if (by === null) { game.shudder?.(0.8, 90); game.sound?.from('gjennom', who.head.toArray(), { level: 0.7, rate: 1.5, reach: 5 }); }
   }
 
-  turnYou() {
+  turnYou(by) {
     const { game } = this;
     this.you = true;
     this.turning = 1.2;
+    this.masks?.onto(by?.head ?? this.peg.at);
+    game.sound?.once('nottstokk');
     game.sound?.once('stot');
     game.shudder?.(1, 320);
   }
@@ -414,7 +410,7 @@ export class Tag extends Squad {
     if (this.state !== 'jakt') return;
     const { head } = this.game;
     const at = this.body(who);
-    if (Math.hypot(at.x - b.x, at.z - b.z) < REACH + 0.12 && Math.abs(at.high - b.chimp.ground) < 1.15 && (who ? !who.red && !who.sheltered && (who.human || Math.random() < 0.88) : !this.you && !this.sheltered)) { this.infect(who, b); b.stop('hop', 0.9); } else if (gap(b, head) < 9) b.stop('stumble', 0.7);
+    if (Math.hypot(at.x - b.x, at.z - b.z) < REACH + 0.12 && Math.abs(at.high - b.chimp.ground) < 1.15 && (who ? !who.red && !who.sheltered && (who.human || Math.random() < 0.88) : !this.you && !this.sheltered)) { this.masked(who, b); b.stop('hop', 0.9); } else if (gap(b, head) < 9) b.stop('stumble', 0.7);
   }
 
   get lines() {
@@ -422,7 +418,7 @@ export class Tag extends Squad {
     if (together) return together;
     if (!this.on) return null;
     const time = this.state === 'teller' ? Math.ceil(this.left) : Math.max(0, Math.ceil(ROUND - this.clock2));
-    return [this.you ? 'Catch them' : 'Run', `${this.runners.length + (this.you ? 0 : 1)} left  ${mmss(this.you && !this.first.length ? this.clock2 : time)}`];
+    return [this.you ? 'Mask them' : 'Run', `${this.runners.length + (this.you ? 0 : 1)} left  ${mmss(this.you && !this.first.length ? this.clock2 : time)}`];
   }
 
   get heat() {
@@ -459,7 +455,7 @@ export class Tag extends Squad {
       this.colour(b, head);
     }
     this.life.tick();
-    this.paint();
+    this.paint(delta);
   }
 
   play(delta) {
@@ -473,7 +469,7 @@ export class Tag extends Squad {
       this.state = 'jakt';
       game.sound?.once('horn');
       game.shudder?.(0.6, 200);
-      game.say(this.you ? 'GO! Catch them!' : 'Here it comes!', 2);
+      game.say(this.you ? 'GO! Mask them!' : 'Here it comes!', 2);
       return;
     }
     const sec = Math.floor(this.clock2);
@@ -486,7 +482,7 @@ export class Tag extends Squad {
     }
     if (this.first.length && this.clock2 > ROUND) { this.won = false; this.finish(`Time is up!\n${this.runners.map((b) => b.name).join(' and ')} won.`); return; }
     const got = this.touch(delta);
-    if (got) this.infect(got, null);
+    if (got) this.masked(got, null);
   }
 
   // Du er i basen din, og er trygg en stund.
@@ -631,29 +627,24 @@ export class Tag extends Squad {
     b.chimp.root.visible = far < DRAWN;
     b.lined = far < (b.lined ? 5.5 : 4.5);
     b.inked(b.lined);
-    b.mark(Boolean(b.red && (this.on || this.net.mirrors) && b.risen >= 1));
   }
 
-  // Du har maling på hendene når du har den. Kroppen beholder sin egen farge, hos alle.
-  paint() {
-    const { game } = this;
-    const on = this.you && this.on && game.inVR && !game.trip;
-    if (on && !this.palms) this.palms = [0, 1].map(() => { const p = this.handprint(); p.scale.set(0.1, 0.1, 1); return p; });
-    if (!this.palms) return;
-    const hands = on ? Object.values(game.hands()) : [];
-    for (const [i, p] of this.palms.entries()) {
-      p.visible = Boolean(hands[i]);
-      if (p.visible) p.position.copy(hands[i].position).addScaledVector(hands[i].up ?? V(0, 1, 0), 0.09);
-    }
+  // Maskene på alle som jakter. Du ser ikke din egen, men har de samme bladene rundt håndleddene. Kroppen beholder sin egen farge, hos alle.
+  paint(delta) {
+    const { masks, game } = this;
+    if (!masks) return;
+    const wearers = [];
+    if (this.on || this.net.mirrors) for (const b of this.bots) if (b.red && !b.out && b.risen >= 1 && b.chimp.root.visible) wearers.push({ id: b.name, figure: b.chimp.figure });
+    for (const p of this.net.pals.values()) { const { guest } = p; if (p.red && this.net.stage !== 'samles' && guest?.shown && guest.body?.root.visible) wearers.push({ id: p.seat, figure: guest.body.figure }); }
+    masks.rest = this.on && this.state !== 'leir' && this.net.stage !== 'samles' ? null : this.peg;
+    masks.update(delta, wearers, { head: game.head, look: game.forward, hands: this.you && this.on && game.inVR && !game.trip ? Object.values(game.hands()).filter(Boolean) : [] });
   }
 
   relit() { for (const b of this.bots) b.chimp.figure.samples = null; }
 
   dispose() {
     this.net.dispose();
-    for (const p of [...this.bots.map((b) => b.print), ...(this.palms ?? [])]) p?.removeFromParent();
-    this.paint_?.map.dispose();
-    this.paint_?.dispose();
+    this.masks?.dispose();
     super.dispose();
     this.life.dispose();
   }
