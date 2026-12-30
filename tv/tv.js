@@ -212,7 +212,9 @@ const show = {
     if (this.plan && this.plan.g !== d.g) this.plan = null; // det nye kartet er på vei
     $('floor').textContent = d.e;
     $('time').textContent = d.q ? 'RUN!' : `${Math.floor(d.t / 60)}:${String(d.t % 60).padStart(2, '0')}`;
-    $('time').className = d.t <= 10 ? 'short' : '';
+    $('time').className = d.t <= 10 && !d.x ? 'short' : ''; // i arenaen teller klokka opp
+    const what = $('floor').previousSibling; // ordet foran tallet
+    if (what) what.textContent = d.x ? 'Wave' : 'Floor';
     $('lives').textContent = d.h;
     $('points').textContent = d.n;
     $('power').style.transform = `scaleX(${d.w / 100})`;
