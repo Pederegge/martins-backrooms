@@ -49,7 +49,7 @@
       const kids = g.camera.children.filter((k) => k.visible); kids.forEach((k) => { k.visible = false; });
       for (const o of [g.bane?.scenery?.meadow, g.bane?.scenery?.thicket]) o?.around?.all(); // plantene bak deg tegnes ellers ikke
       g.scene.add(c); T.dry = false;
-      try { T.render(g.scene, c); return g.renderer.domElement.toDataURL('image/png'); } finally { T.dry = true; g.scene.remove(c); kids.forEach((k) => { k.visible = true; }); }
+      g.screening?.showBehind?.(true); try { T.render(g.scene, c); return g.renderer.domElement.toDataURL('image/png'); } finally { T.dry = true; g.screening?.showBehind?.(false); g.scene.remove(c); kids.forEach((k) => { k.visible = true; }); }
     },
     state() {
       const g = T.game, q = g.quest;

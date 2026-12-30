@@ -380,7 +380,7 @@ function traces(parts, bane) {
 }
 
 // parts lager samme slags flater som resten av rommet, men i større biter, så det blir få å tegne.
-async function build(bane, { parts, set, renderer }) {
+async function build(bane, { parts, into, set, renderer }) {
   const { style, belongings } = bane.dressed;
   const out = [];
   const room = ROOMS[style];
@@ -394,6 +394,7 @@ async function build(bane, { parts, set, renderer }) {
   }
   const tint = traces(parts, bane);
   set.merker ??= paint();
+  parts.pour(into);
   for (const mesh of parts.meshes(set)) {
     if (mesh.material === set.merker) { mesh.geometry.setAttribute('tint', new THREE.BufferAttribute(tint, 4)); mesh.renderOrder = 1; }
     out.push(mesh);
