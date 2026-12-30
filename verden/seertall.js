@@ -28,7 +28,7 @@ const MOMENTS = {
   final: [10, 'What a finale!'], early: [-18, 'The show ended too soon'],
   gold: [5, 'The golden coconut!'],
   fresh: [2, 'Something new!'], same: [-4, 'The same trick again'],
-  saved: [11, 'A second chance!'], spoilt: [-6, 'They did not need help'], clock: [6, 'Just enough time!'], armed: [5, 'Now they can fight!'], friend: [6, 'A friend came back!'], monster: [8, 'What IS that thing?'], evolve: [5, 'The monsters changed!'],
+  saved: [11, 'A second chance!'], spoilt: [-6, 'They did not need help'], clock: [6, 'Just enough time!'], armed: [5, 'Now they can fight!'], friend: [6, 'A friend came back!'], monster: [8, 'What IS that thing?'], alarm: [7, 'They stepped on the alarm!'], slip: [8, 'It slipped on a banana!'], spooky: [3, 'What was THAT noise?'], evolve: [5, 'The monsters changed!'],
   ads: [-6, 'Nobody likes ads'], cut: [-11, 'Ads in the middle of a chase!'], roar: [3, 'The crowd goes wild!'], canned: [-1, 'Nobody else is cheering'],
 };
 const NEAR = 2.2;                    // så nær må det ha vært for at det var så vidt, i meter
@@ -38,20 +38,26 @@ const SOON = 90;                     // og er alt over før dette, var det for k
 const CHEERS = 5;                    // så lenge etter noe bra virker jubelen
 
 // Seertallet som må til før TV-sjefen får prøve noe nytt. Det den har fått, beholder den.
-export const OPENS = { liv: 300_000, fart: 500_000, roer: 750_000, venn: 1_000_000, sans: 1_500_000, mutant: 2_000_000 };
+export const OPENS = { lyd: 230_000, liv: 300_000, skall: 400_000, fart: 500_000, alarm: 600_000, roer: 750_000, venn: 1_000_000, sans: 1_500_000, mutant: 2_000_000 };
 export const NEXT = 2_500_000;       // og for trinn to av utviklingen
 
 const crowd = (heat) => CROWD.least * (CROWD.most / CROWD.least) ** (heat / 100);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Ratings {
-  constructor() {
-    Object.assign(this, { heat: FIRST, pool: 0, drift: 0, best: 0, open: new Set(), tricks: [], word: null, count: 0, clock: 0, cheer: 0 });
+  // owns er det Produsenten har fra før, og da er det åpent fra start.
+  constructor({ first = FIRST, owns = [] } = {}) {
+    Object.assign(this, { heat: first, pool: 0, drift: 0, best: 0, open: new Set(owns), sum: 0, tricks: [], word: null, count: 0, clock: 0, cheer: 0 });
     this.fresh();
   }
 
   // Alt som gjelder én runde.
-  fresh() { Object.assign(this, { done: false, told: false, bored: 0, left: 0, quiet: 0, chase: 0, chases: new Map(), taken: -99, spared: 0, time: 0, lives: null, fruit: null, floor: null, thrills: 0, late: false }); }
+  fresh() {
+    // Boka over sendingen: hva som skjedde, hvor mange ganger, og hvor mange seere det ga til sammen.
+    this.book = { r: Math.random().toString(36).slice(2, 9), t: 0, b: 0, m: 0, e: 1, x: 0, l: {} };
+    this.sum = 0;
+    Object.assign(this, { done: false, told: false, bored: 0, left: 0, quiet: 0, chase: 0, chases: new Map(), taken: -99, spared: 0, time: 0, lives: null, fruit: null, floor: null, thrills: 0, late: false });
+  }
 
   get viewers() { return crowd(Math.max(0, Math.min(100, this.heat + this.drift))); }
   // Det nettsiden viser: seere nå, det beste til nå, og siste grunn med hvor mange det gjaldt.
@@ -70,20 +76,26 @@ export class Ratings {
     this.pool += change;
     if (points > 5) this.cheer = CHEERS;
     if (change > 0) this.quiet = 0;
-    this.says(words, crowd(Math.max(0, Math.min(100, this.heat + change))) - crowd(this.heat));
+    const gained = crowd(Math.max(0, Math.min(100, this.heat + change))) - crowd(this.heat);
+    const line = this.book.l[what] ??= [0, 0];
+    line[0]++;
+    line[1] += Math.round(gained);
+    this.says(words, gained);
   }
 
   says(words, change) { this.word = [++this.count, words, Math.round(change)]; }
 
   // TV-sjefen gjorde noe.
-  did(k, { lives, left, chased }) {
-    if (k === 'jubel') { this.moment(this.cheer > 0 ? 'roar' : 'canned'); this.cheer = 0; return; }
+  did(k, { lives, left, chased, loud = 1 }) {
+    if (k === 'jubel') { this.moment(this.cheer > 0 ? 'roar' : 'canned', this.cheer > 0 ? loud : 1); this.cheer = 0; return; }
     if (k === 'reklame') { this.moment(chased ? 'cut' : 'ads'); return; }
     if (k === 'liv') { this.moment(lives <= 1 ? 'saved' : lives >= 3 ? 'spoilt' : 'fresh'); return; }
     if (k === 'tid') { if (left < 15) this.moment('clock'); else if (left > 45) this.moment('spoilt', 0.5); return; }
     if (k === 'roer') { this.moment('armed'); return; }
     if (k === 'venn') { this.moment('friend'); return; }
+    if (['skall', 'alarm'].includes(k)) return; // de teller først når noen går på dem, se tvganger.js
     if (k === 'mutant') this.moment('monster');
+    else if (k === 'lyd' && !this.tricks.includes(k)) this.moment('spooky');
     else if (['fart', 'sans'].includes(k)) this.moment('evolve');
     else if (this.tricks.at(-1) === k && this.tricks.at(-2) === k) this.moment('same');
     else if (!this.tricks.includes(k)) this.moment('fresh');
@@ -102,7 +114,12 @@ export class Ratings {
     this.heat = Math.max(0, Math.min(100, this.heat + this.pool * part));
     this.pool -= this.pool * part;
     this.drift += (Math.random() - 0.5) * 1.6 * Math.sqrt(delta) - this.drift * delta * 0.5; // folk kommer og går hele tiden
-    const { viewers } = this;
+    const { viewers, book } = this;
+    if (look.live && !this.done) {
+      book.t += delta;
+      this.sum += viewers * delta;
+      Object.assign(book, { b: Math.max(book.b, Math.round(viewers)), m: Math.round(this.sum / book.t), e: Math.max(book.e, look.floor) });
+    }
     this.best = Math.max(this.best, viewers);
     const k = Object.keys(OPENS).find((o) => !this.open.has(o) && viewers >= OPENS[o]);
     if (k) this.open.add(k);
@@ -116,6 +133,7 @@ export class Ratings {
     if ((over || lives <= 0) && !this.done) {
       this.done = true;
       this.moment(time < SOON ? 'early' : 'final');
+      this.book.x = 1;
     }
     if (this.floor !== null && floor > this.floor) {
       this.moment(this.late ? 'late' : this.left < FLOWS.short ? 'last' : this.thrills ? 'floor' : 'easy');
@@ -133,12 +151,13 @@ export class Ratings {
 
   flow(delta, { lives, left, late, dark, apes, foes, ads }) {
     if (ads) this.chases.clear(); // stoppet av reklamen, og da var det ingen som slapp unna
-    let [hunting, close] = [0, false];
+    let [hunting, close, pay] = [0, false, 1];
     for (const foe of foes) {
       const far = Math.min(...apes.map((a) => gap(a, foe)));
       const chase = this.chases.get(foe.id);
       if (foe.hunts) {
         hunting++;
+        pay = Math.max(pay, foe.pay ?? 1);
         close ||= far < FLOWS.reach;
         if (chase) { chase.time += delta; chase.near = Math.min(chase.near, far); } else this.chases.set(foe.id, { time: 0, near: far });
         continue;
@@ -150,12 +169,12 @@ export class Ratings {
       this.thrills++;
       if (this.clock - this.spared < 3) continue; // to monstre som gir seg samtidig, er ett øyeblikk
       this.spared = this.clock;
-      this.moment(foe.hurt ? 'fight' : chase.near < NEAR ? 'hair' : 'away', lives <= 1 ? FLOWS.thrill : 1);
+      this.moment(foe.hurt ? 'fight' : chase.near < NEAR ? 'hair' : 'away', (lives <= 1 ? FLOWS.thrill : 1) * (foe.pay ?? 1));
     }
     this.chase = hunting ? this.chase + delta : Math.max(0, this.chase - 2 * delta);
     let gain = -FADES * this.heat;
     if (hunting) {
-      const worth = (FLOWS.chase + FLOWS.more * Math.min(3, hunting - 1) + (close ? FLOWS.close : 0)) * (lives <= 1 ? FLOWS.thrill : 1);
+      const worth = (FLOWS.chase + FLOWS.more * Math.min(3, hunting - 1) + (close ? FLOWS.close : 0)) * (lives <= 1 ? FLOWS.thrill : 1) * pay;
       gain += this.room * worth * (this.chase > FLOWS.stale ? FLOWS.worn : 1);
       this.quiet = 0;
       if (close && this.chase > 1 && !this.told) { this.told = true; this.says(lives <= 1 ? 'One life left, and it is RIGHT THERE' : 'It is right behind them!', 0); }

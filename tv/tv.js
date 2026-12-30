@@ -1,5 +1,7 @@
 // Nettsiden til TV-sjefen. Den går inn i rommet med koden, blir godkjent av den i brillene, og styrer så banen derfra.
 // Alt som skjer, avgjøres i spillet (verden/tvsjef.js og tvganger.js). Her er det bare kartet, knappene og hva du trykker på.
+import { app } from './app.js';
+
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const asked = new URLSearchParams(location.search);
 const ROOMS = (LOCAL && asked.get('rom')) || 'wss://ape-rom.apeduction.workers.dev'; // som HOME i verden/rom.js
@@ -22,11 +24,14 @@ const ACTS = {
   reklame: { name: 'Ad break', kind: 'fun', icon: icon('<path d="M4 8h24v14H4zM12 27h8M10 18l3-6 3 6M11 16h4M19 12v6c4 0 4-6 0-6z"/>') },
   tid: { name: '+10 seconds', kind: 'help', icon: icon('<circle cx="16" cy="17" r="10"/><path d="M16 11v6l4 3M13 3h6"/>') },
   liv: { name: 'Extra life', kind: 'help', spot: 'Tap where to drop it', icon: icon('<path d="M16 27S5 20 5 12a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 8-11 15-11 15z"/>') },
+  alarm: { name: 'Alarm plate', kind: 'bad', spot: 'Tap where to put it', icon: icon('<circle cx="16" cy="19" r="8"/><circle cx="16" cy="19" r="2.5"/><path d="M16 6v2M6 9l2 2M26 9l-2 2"/>') },
+  lyd: { name: 'Spooky noise', kind: 'bad', spot: 'Tap where it comes from', icon: icon('<path d="M5 13v6h5l7 6V7l-7 6zM21 12c2 2 2 6 0 8M25 8c4 4 4 12 0 16"/>') },
+  skall: { name: 'Banana peel', kind: 'help', spot: 'Tap where to drop it', icon: icon('<path d="M16 5v8M16 13c-7 1-11 6-11 12 4-1 8-4 11-9 3 5 7 8 11 9 0-6-4-11-11-12zM16 16v11"/>') },
   jubel: { name: 'Cheer', kind: 'fun', icon: icon('<path d="M5 27l6-16 10 10zM19 9c0-3 3-3 3-6M23 13c3 0 3-3 6-3M22 17l5 2"/>') },
 };
 // Rekkefølgen på knappene: trøbbel, utvikling, hjelp og moro. Den er den samme hele tiden, også når noe er låst.
-const ORDER = ['port', 'monster', 'lys', 'mutant', 'fart', 'sans', 'tid', 'liv', 'roer', 'venn', 'reklame', 'jubel'];
-const KEYS = '1234567890+-';
+const ORDER = ['port', 'monster', 'lys', 'alarm', 'lyd', 'mutant', 'fart', 'sans', 'tid', 'liv', 'skall', 'roer', 'venn', 'reklame', 'jubel'];
+const KEYS = '1234567890+-qwe';
 
 const $ = (id) => document.getElementById(id);
 const page = (name) => { document.body.dataset.page = name; };
@@ -60,6 +65,7 @@ function drop() {
 function stop(problem = '') {
   drop();
   net.tries = 0;
+  app.end();
   show.reset();
   eyes.shut();
   $('problem').textContent = problem;
@@ -109,11 +115,12 @@ function hear(d, from) {
   if (d.a === 'vent' && net.host === null) { clearTimeout(net.silent); net.tries = 0; waits('Waiting for a yes', 'The player opens the pause menu and presses LET THE TV BOSS IN.'); return; }
   if (d.a === 'opptatt') { stop('This show already has a TV boss.'); return; }
   if (d.a === 'nei') { if (net.host === null || from === net.host) stop('The player said no this time.'); return; }
-  if (d.a === 'ja' && net.host === null) { clearTimeout(net.silent); net.host = from; net.tries = 0; page('studio'); show.begin(); awake(); return; }
+  if (d.a === 'ja' && net.host === null) { clearTimeout(net.silent); net.host = from; net.tries = 0; page('studio'); show.begin(); app.begin((what) => tell(what, net.host), d.m); awake(); return; }
   if (from !== net.host) return;
   if (d.a === 'kart') show.map(d);
   if (d.a === 'er') show.state(d);
   if (d.a === 'syn') eyes.see(d);
+  if (d.a === 'bok') app.book(d);
   if (d.a === 'nix') show.hint(d.y, 'bad');
   if (d.a === 'gjor') show.done(d);
 }
@@ -188,13 +195,14 @@ const show = {
     this.send(k);
   },
 
-  send(k, at) { tell({ a: 'gjor', k, ...at }, net.host); navigator.vibrate?.(12); },
+  send(k, at) { tell({ a: 'gjor', k, ...(k === 'mutant' && app.strain && { s: app.strain }), ...at }, net.host); navigator.vibrate?.(12); },
 
   map(d) { this.plan = { ...d, doors: doorways(d) }; this.still = null; this.picked = null; this.spots = { p: [], m: [] }; this.hint(this.asks()); },
 
   state(d) {
     const was = this.now;
     this.now = d;
+    app.watch(d);
     $('swap').hidden = !d.g;
     if (d.k === 'ute' || !d.g) {
       eyes.shut(); if (this.plan || !was) { this.plan = null; this.still = null; this.picked = null; this.buttons({}); this.hint(this.asks()); } $('power').style.transform = `scaleX(${d.w / 100})`; return; }
@@ -216,9 +224,9 @@ const show = {
   done(d) {
     if (this.picked === d.k) this.picked = null;
     if (!this.picked) eyes.aside(false);
-    if (d.k === 'port') eyes.post({ gjor: 'port', r: d.r });
+    if (d.k === 'port') eyes.post({ gjor: 'port', r: d.r, l: d.l });
     if (Number.isFinite(d.x)) this.flash.push({ x: d.x, z: d.z, k: d.k, from: performance.now() });
-    this.hint({ port: 'The gate is coming down', monster: 'It is on its way', lys: 'Lights out!', tid: '+10 seconds', liv: 'Extra life dropped', mutant: 'Something is growing out there', roer: 'Iron pipe dropped', venn: 'A friend is on the way', reklame: 'We will be right back!', jubel: 'They heard you!', fart: 'The monsters are faster now', sans: 'They see and hear better now' }[d.k] ?? '', 'good');
+    this.hint({ port: 'The gate is coming down', monster: 'It is on its way', lys: 'Lights out!', tid: `+${d.l ?? 10} seconds`, alarm: 'The plate is ready', lyd: 'They heard something', skall: 'Banana peel dropped', utlost: d.t ? 'It slipped!' : 'Somebody stepped on the alarm!', liv: 'Extra life dropped', mutant: 'Something is growing out there', roer: 'Iron pipe dropped', venn: 'A friend is on the way', reklame: 'We will be right back!', jubel: 'They heard you!', fart: 'The monsters are faster now', sans: 'They see and hear better now' }[d.k] ?? '', 'good');
   },
 };
 
@@ -465,10 +473,13 @@ function ape({ x, z, a }, me, r) {
   pen.restore();
 }
 
+const TINT = { kjempe: '#4a2a63', rask: '#1f6f9c', lyser: '#2f7a1c', gull: '#b97a08' };
 function monster({ x, z, to }, r, t) {
   const hunting = to[2] === 1;
+  if (to[3] === 'kjempe') r *= 1.3;
+  if (to[3] === 'rask') r *= 0.8;
   if (hunting) { pen.strokeStyle = '#d3240c'; pen.lineWidth = r * 0.22; pen.globalAlpha = 0.65 + 0.35 * Math.sin(t / 260); disc(x, z, r * 1.62); pen.stroke(); pen.globalAlpha = 1; }
-  Object.assign(pen, { shadowColor: '#120a03', shadowBlur: 8, fillStyle: hunting ? '#d3240c' : '#7c2f3e', strokeStyle: '#fff2d4', lineWidth: r * 0.18 });
+  Object.assign(pen, { shadowColor: '#120a03', shadowBlur: 8, fillStyle: hunting ? '#d3240c' : TINT[to[3]] ?? '#7c2f3e', strokeStyle: '#fff2d4', lineWidth: r * 0.18 });
   disc(x, z, r * 1.12); pen.fill();
   pen.shadowBlur = 0;
   pen.stroke();
@@ -480,6 +491,14 @@ function monster({ x, z, to }, r, t) {
   pen.fill();
   pen.fillStyle = '#331c0c';
   for (const s of [-1, 1]) { pen.beginPath(); pen.ellipse(x + s * r * 0.23, z - r * 0.08, r * 0.12, r * 0.18, 0, 0, Math.PI * 2); pen.fill(); }
+}
+
+// Alarmplaten og bananskallet.
+function laid(x, z, r, peel) {
+  Object.assign(pen, { strokeStyle: '#2a1807', lineWidth: 2.5 });
+  if (!peel) { pen.fillStyle = '#5b625f'; disc(x, z, r * 0.85); pen.fill(); pen.stroke(); pen.fillStyle = '#ff3a22'; disc(x, z, r * 0.42); pen.fill(); return; }
+  pen.fillStyle = '#ffcf33';
+  for (let i = 0; i < 4; i++) { pen.save(); pen.translate(x, z); pen.rotate(i * Math.PI / 2 + 0.4); pen.beginPath(); pen.ellipse(r * 0.55, 0, r * 0.55, r * 0.24, 0, 0, 7); pen.fill(); pen.stroke(); pen.restore(); }
 }
 
 let last = 0;
@@ -544,13 +563,14 @@ function draw(t) {
   }
   // Stedene monstre er på vei til.
   for (const [x, z] of now.s) { Object.assign(pen, { strokeStyle: '#b32a12', lineWidth: 3 }); pen.setLineDash([5, 5]); disc(px(x), py(z), r * 1.1); pen.stroke(); pen.setLineDash([]); }
+  for (const o of now.a ?? []) laid(px(o[0]), py(o[1]), r, o[2] === 1);
   const k = 1 - Math.exp(-delta * 8);
   for (const s of [...show.spots.m, ...show.spots.p]) { s.x += (s.to[0] - s.x) * k; s.z += (s.to[1] - s.z) * k; if (s.to.length > 2) s.a += Math.atan2(Math.sin(s.to[2] - s.a), Math.cos(s.to[2] - s.a)) * k; }
   for (const s of show.spots.m) monster({ ...s, x: px(s.x), z: py(s.z) }, r, calm.matches ? 0 : t);
   show.spots.p.forEach((s, i) => ape({ ...s, x: px(s.x), z: py(s.z) }, i === 0, r));
   // Der du trykket.
   show.flash = show.flash.filter((f) => t - f.from < 700);
-  for (const f of show.flash) { const m = Math.max(0, (t - f.from) / 700); Object.assign(pen, { strokeStyle: ['liv', 'roer', 'venn'].includes(f.k) ? '#3f8524' : '#b32a12', lineWidth: 4, globalAlpha: 1 - m }); disc(px(f.x), py(f.z), 8 + 34 * m); pen.stroke(); pen.globalAlpha = 1; }
+  for (const f of show.flash) { const m = Math.max(0, (t - f.from) / 700); Object.assign(pen, { strokeStyle: ['liv', 'roer', 'venn', 'skall'].includes(f.k) ? '#3f8524' : '#b32a12', lineWidth: 4, globalAlpha: 1 - m }); disc(px(f.x), py(f.z), 8 + 34 * m); pen.stroke(); pen.globalAlpha = 1; }
   if (now.z) banner(v, 'PAUSE');
   if (!$('eyes').hidden && t - glimpsed > 200) glimpse(v, t);
 }

@@ -1,0 +1,76 @@
+// Det Produsenten kan eie i APEduction TV: feller, monstre, hjelp og show. Listen brukes av nettsiden (tv/), som selger det for stjerner man har spilt seg til,
+// og av spillet (tvganger.js), som gjør det sterkere. Nettsiden sender bare hvor langt hver ting er kommet, og spillet slår opp tallene her.
+// Ingenting her kan kjøpes for penger.
+
+// port: hvor lenge den står, og hva den koster. Alle listene har ett tall for hvert trinn, og det første gjelder også når du bare får prøve den i kveld.
+export const POWER = {
+  port: { stays: [11, 15, 19], cost: [25, 22, 18] },
+  lys: { lasts: [7, 9, 11], wait: [25, 21, 16] },
+  alarm: { calls: [1, 2, 2], most: [1, 1, 2] },
+  lyd: { sounds: [1, 3, 5], cost: [12, 10, 8] },
+  monster: { wait: [9, 7, 7], many: [1, 1, 2] },
+  mutant: { cost: [60, 50, 40] },
+  fart: { from: [0, 1], cost: [1, 0.8] },     // fra trinn to er det andre trinnet åpent fra start, og alt er billigere
+  sans: { from: [0, 1], cost: [1, 0.8] },
+  tid: { more: [10, 14, 18] },
+  liv: { cost: [55, 45, 45], floor: [1, 1, 2] },
+  roer: { hits: [3, 5, 7] },
+  venn: { cost: [40, 32, 24] },
+  skall: { stun: [3, 4.5, 6], most: [1, 2, 3] },
+  reklame: { pays: [25, 32, 40], lasts: [6, 7, 8] },
+  jubel: { loud: [1, 1.6, 2.2] },
+  kasse: { first: [45, 60, 75, 90] },         // disse to har trinn 0, for alle har dem litt fra før
+  fans: { first: [20, 24, 28, 32] },
+};
+export const power = (kit, k, what) => { const list = POWER[k][what]; const at = k === 'kasse' || k === 'fans' ? kit?.[k] ?? 0 : (kit?.[k] ?? 1) - 1; return list[Math.max(0, Math.min(list.length - 1, at))]; };
+
+// Mutasjonene. size og more ganges med det monsteret har fra før. pay er hvor mye mer seerne liker en jakt med det.
+export const STRAINS = {
+  kjempe: { size: 1.32, most: 1.9, pitch: 0.7, more: { chase: 0.94, reach: 1.15 }, aura: null, pay: 1.15 },
+  rask: { size: 0.68, most: 9, pitch: 1.45, more: { chase: 1.12, walk: 1.4 }, aura: [0.02, 0.1, 0.32], pay: 1.15 },
+  lyser: { size: 1, most: 9, pitch: 1.1, more: { sight: 1.35, memory: 1.4 }, aura: [0.05, 0.42, 0.08], pay: 1.2 },
+  gull: { size: 1.08, most: 9, pitch: 0.9, more: {}, aura: [0.5, 0.3, 0.03], pay: 1.6 },
+};
+
+// Alt man kan få. start er hvor langt det er kommet når man begynner. price er hva hvert trinn koster i stjerner.
+// says er hva hvert trinn gir, det første først.
+export const THINGS = [
+  { k: 'port', part: 'traps', name: 'Gate', start: 1, price: [0, 3, 6], says: ['Drops a gate in a doorway for 11 seconds', 'Stays down for 15 seconds', 'Stays down for 19 seconds and costs less'] },
+  { k: 'lys', part: 'traps', name: 'Lights out', start: 1, price: [0, 3, 6], says: ['Turns off the lights for 7 seconds', '9 seconds of darkness', '11 seconds, and ready again sooner'] },
+  { k: 'alarm', part: 'traps', name: 'Alarm plate', start: 0, price: [4, 4, 7], says: ['A red plate on the floor. Step on it, and a monster comes looking', 'Two monsters come looking', 'You can have two plates out'] },
+  { k: 'lyd', part: 'traps', name: 'Spooky noise', start: 0, price: [2, 3, 4], says: ['Knocking and whispers from a spot you choose', 'Footsteps walk up to them', 'Longer, and it costs less'] },
+  { k: 'monster', part: 'monsters', name: 'Send a monster', start: 1, price: [0, 3, 7], says: ['The closest monster goes where you point', 'Ready again sooner', 'Two monsters go together'] },
+  { k: 'mutant', part: 'monsters', name: 'Mutate', start: 0, price: [5, 4, 6], says: ['Turns a monster into something worse', 'Costs less', 'Costs even less'] },
+  { k: 'fart', part: 'monsters', name: 'Faster', start: 0, price: [4, 5], says: ['Makes all the monsters faster', 'Step two is open from the start'] },
+  { k: 'sans', part: 'monsters', name: 'Sharper', start: 0, price: [4, 5], says: ['Makes all the monsters see and hear better', 'Step two is open from the start'] },
+  { k: 'm_rask', part: 'mutations', name: 'Zippy', start: 0, price: [4], says: ['Small, blue and very quick'] },
+  { k: 'm_lyser', part: 'mutations', name: 'Glower', start: 0, price: [6], says: ['Glows green. Easy to see, and it sees you too'] },
+  { k: 'm_kjempe', part: 'mutations', name: 'Biggie', start: 0, price: [8], says: ['Huge and a bit slow. The viewers love it'] },
+  { k: 'm_gull', part: 'mutations', name: 'Superstar', start: 0, price: [12], says: ['Made of gold. A chase with this one gives the most viewers'] },
+  { k: 'tid', part: 'help', name: 'More time', start: 1, price: [0, 3, 5], says: ['+10 seconds on the clock', '+14 seconds', '+18 seconds'] },
+  { k: 'liv', part: 'help', name: 'Extra life', start: 0, price: [3, 4, 7], says: ['Drops an extra life, once on each floor', 'Costs less', 'Twice on each floor'] },
+  { k: 'skall', part: 'help', name: 'Banana peel', start: 0, price: [3, 4, 5], says: ['A monster that steps on it falls over for 3 seconds', 'Falls over for longer, and you can have two', 'Even longer, and you can have three'] },
+  { k: 'roer', part: 'help', name: 'Iron pipe', start: 0, price: [4, 4, 5], says: ['Drops a pipe that lasts for 3 hits', 'Lasts for 5 hits', 'Lasts for 7 hits'] },
+  { k: 'venn', part: 'help', name: 'Friend', start: 0, price: [4, 4, 5], says: ['Brings a lost friend back', 'Costs less', 'Costs even less'] },
+  { k: 'kasse', part: 'show', name: 'Bigger budget', start: 0, price: [3, 5, 8], says: ['Every show starts with 60', 'Starts with 75', 'Starts with 90'] },
+  { k: 'fans', part: 'show', name: 'Loyal fans', start: 0, price: [3, 5, 8], says: ['More people watch from the start', 'Even more from the start', 'A packed house from the start'] },
+  { k: 'reklame', part: 'show', name: 'Ad break', start: 1, price: [0, 3, 5], says: ['The monsters wait for 6 seconds, and you get 25', '7 seconds, and you get 32', '8 seconds, and you get 40'] },
+  { k: 'jubel', part: 'show', name: 'Cheer', start: 1, price: [0, 2, 3], says: ['Lets them hear the crowd', 'A bigger crowd', 'The whole stadium'] },
+];
+export const PARTS = [['traps', 'Traps'], ['monsters', 'Monsters'], ['mutations', 'Mutations'], ['help', 'Help'], ['show', 'Show']];
+export const thing = (k) => THINGS.find((t) => t.k === k);
+export const startKit = () => Object.fromEntries(THINGS.map((t) => [t.k, t.start]));
+// Bare tall som finnes, slipper inn.
+export const cleanKit = (kit) => Object.fromEntries(THINGS.map((t) => { const n = Math.floor(Number(kit?.[t.k])); return [t.k, Math.max(t.start, Math.min(t.price.length, Number.isFinite(n) ? n : 0))]; }));
+
+// Stjernene for en sending. Hver av dem har en grunn man kan se på nettsiden mens man sender.
+export const STARS = [
+  { k: 'tid', words: 'On air for 2 minutes', much: (b) => b.t / 120, says: (b) => `${Math.floor(b.t / 60)}:${String(Math.floor(b.t % 60)).padStart(2, '0')}` },
+  { k: 'folk', words: '500K watching at once', much: (b) => b.b / 5e5, says: (b) => crowdText(b.b) },
+  { k: 'flere', words: '2 million watching at once', much: (b) => b.b / 2e6, says: (b) => crowdText(b.b) },
+  { k: 'unna', words: '3 close escapes', much: (b) => escapes(b) / 3, says: (b) => `${escapes(b)} of 3` },
+  { k: 'etasje', words: 'The ape reaches floor 3', much: (b) => b.e / 3, says: (b) => `Floor ${b.e}` },
+];
+export const crowdText = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : `${Math.round(n / 1000)}K`);
+const escapes = (b) => ['hair', 'away', 'fight'].reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);
+export const starsOf = (b) => (b ? STARS.filter((s) => s.much(b) >= 1).length : 0);
