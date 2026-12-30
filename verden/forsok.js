@@ -1,4 +1,4 @@
-// Forsøket: et teppe av lys måler deg, planen deres vises som et hologram av deg uten bein, og så tennes laseren.
+// Forsøket: et teppe av lys måler deg, planen deres vises som et hologram av deg som blir jaget, først med bein og så uten, og så tennes laseren.
 // Romvesenene er bare skygger på det matte glasset. Ansiktet over benken var for skummelt for de yngste, og det er planen som forteller hva som skjer.
 // Laseren treffer deg aldri mens du ser det, og det er ikke noe blod.
 //
@@ -13,12 +13,14 @@ import { aim } from '../monstre/kropp.js';
 import { Fright } from '../monstre/stemme.js';
 
 // Når ting skjer. Tallene er fra den lange utgaven, og denne begynner ved FROM.
-const [FROM, SCAN, SCANNED, SHOW, PLAN, ARM, TEST, BURN, TURN, END] = [10.8, 11.0, 14.2, 14.6, 16.4, 19.2, 20.6, 21.4, 22.7, 24.7];
+const [FROM, SCAN, SCANNED, SHOW, RUNS, GONE, PLAN, CRAWLS, ARM, TEST, BURN, TURN, END] = [10.8, 11.0, 14.2, 14.6, 15.4, 17.3, 18.6, 21.2, 22.8, 24.2, 25, 26.3, 28.3];
+export const LOSES = PLAN + 2 - FROM; // da er beina borte på hologrammet
 export const WORK = END - FROM; // sekunder til det blir svart. Laseren går langs benken, svinger inn mot leggen, og så blir det svart rett før den er framme
 const TOP = -0.612;      // så høyt ligger benken
 // Veien laseren brenner: langs kanten av benken, og så rett inn mot leggen.
 const PATH = [[0.4, -1.7], [0.39, -1.3], [0.275, -1.26]];
 const HOLOGRAM = [-0.76, 0.0, -1.3];
+const [ROUND, RUN, CRAWL] = [0.25, 3.6, 0.95]; // så langt fra midten løper den, og hvor fort den går rundt med og uten bein, i radianer i sekundet
 const MOUNT = [0.62, 1.7, -1.25]; // der laseren henger i taket
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -71,7 +73,7 @@ export class Experiment {
     this.motor = 0;
     this.fright = new Fright(game.context);
     this.cues = [
-      [SCAN - 0.1, 'skann'], [SHOW, 'holo'], [PLAN, 'varsel'], [PLAN + 1.3, 'mumle', 0.4, -0.1, 0.8],
+      [SCAN - 0.1, 'skann'], [SHOW, 'holo'], [PLAN, 'varsel'], [CRAWLS + 0.2, 'gisp'], [CRAWLS + 0.9, 'mumle', 0.4, -0.1, 0.8],
       [ARM, 'servo'], [TEST - 0.9, 'lad', 0.4, 0.3, 0.8], [BURN, 'spenn'],
     ];
     this.parts = [];
@@ -79,6 +81,7 @@ export class Experiment {
     this.laser();
     this.sparks = new Drops(group, 150, [3, 1.3, 0.4], { lit: { value: 1 }, size: 0.009 });
     this.fumes();
+    this.glows = { uShow: { value: 0 } };
     this.ghostly = { uShow: { value: 0 }, uLegs: { value: 1 }, uWarn: { value: 0 }, uTime: uniforms.uTime ?? { value: 0 } };
   }
 
@@ -108,8 +111,18 @@ export class Experiment {
     holo.root.visible = false;
     holo.play('Stå', { fade: 0 });
     this.group.add(holo.root);
+    // Det som jager deg der inne: en liten, rund kropp med mange bein og åpen kjeft.
+    this.hunts = { uShow: { value: 0 }, uLegs: { value: 1 }, uWarn: { value: 1 }, uTime: this.ghostly.uTime };
+    const limbs = [0, 1, 2, 3, 4, 5].flatMap((i) => {
+      const [side, along] = [i % 2 ? 1 : -1, (Math.floor(i / 2) - 1) * 0.05];
+      return [new THREE.CylinderGeometry(0.008, 0.011, 0.1, 6).rotateZ(-side * 1.0).translate(side * 0.085, 0.125, along), new THREE.CylinderGeometry(0.002, 0.008, 0.13, 6).rotateZ(side * 0.3).translate(side * 0.145, 0.065, along * 1.5)];
+    });
+    const jaws = [-1, 1].flatMap((k) => [0, 1, 2, 3].map((i) => new THREE.ConeGeometry(0.008, 0.03, 5).rotateX(k > 0 ? 0 : Math.PI).translate((i - 1.5) * 0.022, 0.105 - k * 0.028, 0.085)));
+    this.hunter = this.add(mergeGeometries([new THREE.SphereGeometry(0.075, 18, 12, Math.PI * 0.75, Math.PI * 1.5).scale(1, 0.8, 1.15).translate(0, 0.11, 0), ...limbs, ...jaws].map((g) => (g.index ? g.toNonIndexed() : g))), ghost(this.hunts, true));
+    this.hunter.scale.setScalar(1.5);
+    this.hunter.renderOrder = 4;
     // Lyset det står i kommer fra en skive på bordet.
-    this.plate = this.add(new THREE.CylinderGeometry(0.17, 0.03, 0.42, 28, 1, true).translate(0, 0.21, 0), shader({ uShow: this.ghostly.uShow }, `uniform float uShow; void main() {
+    this.plate = this.add(new THREE.CylinderGeometry(0.17, 0.03, 0.42, 28, 1, true).translate(0, 0.21, 0), shader({ uShow: this.glows.uShow }, `uniform float uShow; void main() {
       gl_FragColor = vec4(vec3(0.16, 0.85, 0.72) * 0.16 * uShow * pow(1.0 - vUv.y, 1.6) * (0.7 + 0.3 * sin(vUv.x * 60.0 + uTime * 2.0)), 1.0);
       #include <colorspace_fragment>
     }`, { ...GLOWING, side: THREE.DoubleSide }));
@@ -253,7 +266,8 @@ export class Experiment {
     const t = this.time;
     while (this.cues.length && t >= this.cues[0][0]) {
       const [, name, ...how] = this.cues.shift();
-      if (name === 'hvisk') this.game.sound.once('hvisking');
+      if (name === 'gisp') this.game.sound.beyond('publikum-gisp', [this.game.head.x, this.game.head.y + 1, this.game.head.z - 4], { level: 0.45, dull: 900 });
+      else if (name === 'hvisk') this.game.sound.once('hvisking');
       else if (how.length) this.fright.play(name, ...how);
       else this.game.sound.once(name);
     }
@@ -275,33 +289,98 @@ export class Experiment {
     this.sheet.material.uniforms.uOn.value = this.room.uScanned.value = on;
   }
 
-  // Hologrammet av deg. Først står du der hel. Så blinker beina, og så er de borte.
+  // Hologrammet av deg er en liten forestilling. Med bein løper du fra det som jager deg og hopper ut av bildet, og de som ser på, mister interessen.
+  // Så blinker beina og blir borte. Nå må du dra deg fram med armene, med det rett bak deg, og da lener de seg inn mot glasset. Ingen sier hvorfor.
   showing(delta, t) {
     const { holo, ghostly } = this;
     if (!holo) return;
-    const warn = t > PLAN && t < PLAN + 1.5 ? 0.5 + 0.5 * Math.sin((t - PLAN) * 10) : smooth(t, PLAN + 1.4, PLAN + 1.6);
-    ghostly.uShow.value = smooth(t, SHOW, SHOW + 0.9) * (0.92 + 0.08 * Math.sin(t * 23) * Math.sin(t * 7));
+    const shiver = 0.92 + 0.08 * Math.sin(t * 23) * Math.sin(t * 7);
+    const warn = t > PLAN && t < PLAN + 1.2 ? 0.5 + 0.5 * Math.sin((t - PLAN) * 10) : smooth(t, PLAN + 1.1, PLAN + 1.3);
+    this.glows.uShow.value = smooth(t, SHOW, SHOW + 0.9) * shiver; // skiva
+    ghostly.uShow.value = (t < PLAN - 0.6 ? smooth(t, SHOW, SHOW + 0.9) * (1 - smooth(t, GONE - 0.1, GONE + 0.35)) : smooth(t, PLAN - 0.6, PLAN - 0.1)) * shiver;
     ghostly.uWarn.value = warn;
-    ghostly.uLegs.value = 1 - smooth(t, PLAN + 1.5, PLAN + 2.9);
-    this.turn(delta);
+    ghostly.uLegs.value = 1 - smooth(t, PLAN + 1.2, PLAN + 2.4);
+    if (t > PLAN + 2.4) this.maimed();
+    const [runs, crawls] = [t > RUNS && t < PLAN - 0.6, t > CRAWLS];
+    // Det som jager: langt bak når du løper, og helt innpå når du krabber.
+    this.hunts.uShow.value = (runs ? smooth(t, RUNS, RUNS + 0.3) * (1 - smooth(t, GONE + 0.3, GONE + 0.9)) : 0.9 * smooth(t, CRAWLS, CRAWLS + 0.5)) * shiver;
+    if (runs) this.race(delta, RUN * (t - RUNS), { behind: 2.1 + 0.4 * (t - RUNS), leap: smooth(t, GONE - 0.35, GONE + 0.35) });
+    else if (crawls) this.race(delta, CRAWL * (t - CRAWLS), { behind: 1.25 + 0.22 * Math.sin(t * 2.3), crawl: true });
+    else this.turn(delta);
   }
 
-  // Etterpå står det der fortsatt, slik du er nå.
+  // Hvor spente de bak glasset er, fra 0 til 1.
+  get interest() {
+    const { time: t } = this;
+    return 0.5 * smooth(t, FROM, SHOW + 1) - 0.5 * smooth(t, GONE, GONE + 0.9) + 0.35 * smooth(t, PLAN, PLAN + 1.2) + 0.65 * smooth(t, CRAWLS, CRAWLS + 1.1);
+  }
+
+  maimed() { for (const m of this.stumps) m.visible = true; }
+
+  // Etterpå står det der fortsatt, slik du er nå, og blir jaget.
   after(delta, show) {
     const { holo, ghostly } = this;
     if (!holo) return;
-    ghostly.uShow.value = show;
+    this.lap = (this.lap ?? 0) + delta;
+    ghostly.uShow.value = this.glows.uShow.value = show;
+    this.hunts.uShow.value = 0.9 * show;
     ghostly.uWarn.value = ghostly.uLegs.value = 0;
-    for (const m of this.stumps) m.visible = true;
-    this.turn(delta);
+    this.maimed();
+    this.race(delta, CRAWL * this.lap, { behind: 1.25 + 0.22 * Math.sin(this.lap * 2.3), crawl: true });
+  }
+
+  see() {
+    const { holo, ghostly } = this;
+    holo.root.visible = ghostly.uShow.value > 0.01;
+    this.plate.visible = this.glows.uShow.value > 0.01;
+    this.hunter.visible = this.hunts.uShow.value > 0.01;
+    for (const m of this.legs) m.visible = ghostly.uLegs.value > 0.01;
+    holo.spot ??= V();
+  }
+
+  // Rundt og rundt på skiva. far er hvor langt du er kommet, og behind hvor langt bak det som jager er, i radianer.
+  race(delta, far, { behind, leap = 0, crawl = false }) {
+    const { holo, hunter } = this;
+    this.see();
+    const on = (o, angle, wide = ROUND) => {
+      o.position.set(HOLOGRAM[0] + wide * Math.sin(angle), HOLOGRAM[1], HOLOGRAM[2] + wide * Math.cos(angle));
+      o.rotation.set(0, angle + Math.PI / 2, 0, 'YXZ');
+    };
+    on(holo.root, far, ROUND + 0.35 * leap);
+    holo.root.position.y += 0.5 * leap;
+    on(hunter, far - behind);
+    hunter.position.y += 0.018 * Math.abs(Math.sin(far * 9));
+    hunter.rotation.z = 0.12 * Math.sin(far * 9);
+    if (!crawl) {
+      if (!this.running) { this.running = true; holo.play('Løp', { speed: 1.5, fade: 0.1 }); }
+      holo.update(delta, holo.spot);
+      return;
+    }
+    if (this.running) { this.running = false; holo.play('Stå', { fade: 0 }); }
+    const pull = far * 6;
+    holo.root.rotation.x = 1.2; // på magen
+    holo.root.position.y += 0.07 + 0.012 * Math.sin(2 * pull);
+    holo.root.rotation.z = 0.1 * Math.sin(pull);
+    holo.update(delta, holo.spot);
+    holo.root.updateWorldMatrix(true, true);
+    const way = (x, y, z) => b.set(x, y, z).normalize().transformDirection(holo.root.matrixWorld).clone();
+    for (const [side, s] of [['L', 1], ['R', -1]]) {
+      const k = Math.sin(pull + (s > 0 ? 0 : Math.PI));
+      if (!holo.bones[`Overarm${side}`]) continue;
+      aim(holo.bones[`Overarm${side}`], way(0.55 * s, 0.35 + 0.75 * k, 0.5));
+      aim(holo.bones[`Underarm${side}`], way(0.1 * s, 0.55 + 0.45 * k, 0.75));
+      aim(holo.bones[`Hånd${side}`], way(0, 1, 0.35));
+      if (holo.bones[`Lår${side}`]) aim(holo.bones[`Lår${side}`], way(0.2 * s, -1, 0.1)); // det som er igjen av beina, slepes etter
+    }
+    if (holo.bones.Hode) aim(holo.bones.Hode, way(0, 0.55, -0.8));
   }
 
   turn(delta) {
-    const { holo, ghostly } = this;
-    holo.root.visible = this.plate.visible = ghostly.uShow.value > 0.01;
-    for (const m of this.legs) m.visible = ghostly.uLegs.value > 0.01;
-    holo.root.rotation.y += delta * 0.7;
-    holo.spot ??= V();
+    const { holo } = this;
+    if (this.running) { this.running = false; holo.play('Stå', { fade: 0 }); }
+    this.see();
+    holo.root.position.set(...HOLOGRAM);
+    holo.root.rotation.set(0, holo.root.rotation.y + delta * 0.7, 0, 'YXZ');
     holo.update(delta, holo.spot);
     // Det står oppreist, så du ser beina godt.
     const way = (x, y, z) => b.set(x, y, z).normalize().transformDirection(holo.root.matrixWorld).clone();

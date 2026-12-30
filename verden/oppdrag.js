@@ -47,6 +47,7 @@ import { Fight } from './kamp.js';
 import { Friends } from './venner.js';
 import { ShipGuards } from './skipsvakter.js';
 import { SmallTalk } from './smaaprat.js';
+import { Watchers } from './tilskuere.js';
 import { foundIn, hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
 import { FINDS, findMesh, findOf, inSight } from './utforsk.js';
@@ -314,6 +315,7 @@ export class Quest {
     if (this.table) this.maze = !this.key || (this.visit?.key === bane.key && this.maze !== false);
     this.timed = this.table ? this.maze : bane.key in TIMES;
     this.small = new SmallTalk(this); // hver bane har sine egne replikker
+    this.watchers = new Watchers(this);
     this.help = new Help(this); // når tiden er ute
     this.plaques = new Plaques(this); // over portalene til bonusverdenene
     if (first) this.card = new FirstCard(this);
@@ -963,6 +965,7 @@ export class Quest {
     if (!this.seized?.flees) this.traces?.update(delta); // ingen minner midt i jakten
     this.calls?.update(delta);
     if (!this.opening) this.small?.update(delta);
+    this.watchers.update(delta);
     this.seize(delta);
     this.help.update(delta);
     this.card?.update();
