@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { loadMap } from './bane.js';
 import { shared } from './flater.js';
 import { HuntGame } from '../monstre/jaktspill.js';
+import { Drops } from './tvbananer.js';
 import { Squad } from './medspillere.js';
 import { Handful, unpack } from './ihaanden.js';
 
@@ -39,6 +40,7 @@ let now = null;
 let beat = 0;
 let lost = 0;
 let held = null;
+let drops = null;
 const [eye, turn, goal] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Quaternion()];
 
 function look() {
@@ -104,6 +106,7 @@ game.step = (delta) => {
     if (lost > LOST) location.reload(); // spilleren er i gang med en ny runde
   }
   lead(chapter?.team);
+  if (now?.q) { drops ??= new Drops(game.scene, (x, z) => game.bane.groundAt?.(x, z) ?? game.bane.earth?.(x, z) ?? 0); drops.show(now.q); drops.update(delta); }
   look();
   step(delta);
   look();
@@ -184,7 +187,11 @@ function prune(m) {
 let [veiled, looked] = [[], -Infinity];
 const hazes = new Set([shared.uFog]); // tåka i hvert stoff
 // Plantene bak spilleren er med på kartet.
-function whole() { for (const p of [game.bane.scenery?.meadow, game.bane.scenery?.thicket]) { const a = p?.around; if (a && !a.whole) { a.whole = true; a.update = (head) => Object.getPrototypeOf(a).update.call(a, head, null); } } }
+function whole() {
+  for (const p of [game.bane.scenery?.meadow, game.bane.scenery?.thicket]) { const a = p?.around; if (a && !a.whole) { a.whole = true; a.update = (head) => Object.getPrototypeOf(a).update.call(a, head, null); } }
+  const { defence } = game.quest?.chapter ?? {}; // tårnene bak spilleren også
+  if (defence && defence.game === game) defence.game = Object.assign(Object.create(game), { head: new THREE.Vector3(-100, 2, 114), forward: new THREE.Vector3(1, 0, 0) });
+}
 
 function above() {
   const { pos, at, fov, full } = VIEWS[place];

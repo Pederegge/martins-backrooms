@@ -48,6 +48,16 @@ const material = () => new THREE.ShaderMaterial({
     }`,
 });
 
+// Bananer ute i dagslys, med plass til most. Se tvbananer.js.
+export function bananaMesh(most) {
+  const g = form().clone();
+  g.setAttribute('own', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: most }, (_, i) => [0.95, 0.95, 0.95, (i * 0.377) % 1]).flat()), 4));
+  const mesh = new THREE.InstancedMesh(g, material(), most);
+  mesh.frustumCulled = false;
+  for (let i = 0; i < most; i++) mesh.setColorAt(i, new THREE.Color(...YELLOW));
+  return mesh;
+}
+
 export class Bananas {
   // spots er { x, z, gold }. light er lyset i rommene.
   constructor(group, spots, light) {
