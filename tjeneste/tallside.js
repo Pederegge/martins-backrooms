@@ -71,7 +71,7 @@ function page({ sum, visits: days }, before, period, kind) {
         const here = n(`ny-${s}`);
         const lost = last === null || s === 'lobby' ? 0 : last - here; // man kan hoppe over toppen, så lobbyen kan ha flere
         last = here;
-        return row(HERE[s], here, fresh, says(`${here} spillere`, share(here, fresh), lost > 0 && `${lost} falt fra`));
+        return row(HERE[s], here, fresh, says(here === 1 ? '1 spiller' : `${here} spillere`, share(here, fresh), lost > 0 && `${lost} falt fra`));
       }).join('');
       parts.push(`<h2>Hvor langt nye spillere kommer</h2>${steps}<p class="note">${n('kom-igjen')} nye spillere kom tilbake en annen dag. ${n('dag-1')} spilte dagen etter den første, og ${n('dag-7')} spilte en uke etter. ${n('ny-jungel')} nye har vært i den store jungelen.</p>`);
     }
@@ -94,7 +94,7 @@ function page({ sum, visits: days }, before, period, kind) {
     parts.push(`<p class="note">Tallene er bare fra dem som har sagt ja, så de viser hva som er vanlig, ikke hvor mange som spiller til sammen. Hver nettleser gir ett besøk om dagen. ${share(n('kjent'), visits)} av besøkene er fra noen som har spilt en tidligere dag. «Sluttet der» er de som tok av brillene eller lukket spillet, og ikke fortsatte. Det hakket når mer enn 2 % av bildene manglet. Koden er åpen, så noen kan sende falske tall. Alt slettes etter ett år.</p>`);
   }
   return `<!DOCTYPE html><html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Tallene fra APEduction</title><style>${STYLE}
-nav+nav{margin-top:8px}.bar{background:var(--line);gap:0}section{padding:12px 0}
+nav+nav{margin-top:8px}.bar{background:var(--line);gap:0}.ok{background:var(--ok)}section{padding:12px 0}
 dl{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}dt{color:var(--dim);font-size:14px}dd{margin:0;font-size:30px;font-weight:700}
 </style><h1>Tallene fra APEduction</h1><nav>${PERIODS.map(([d, name]) => tab(name, link(d, kind), d === period)).join('')}</nav><nav>${KINDS.map(([k, name]) => tab(name, link(period, k), k === kind)).join('')}<a href="/svar">Hva de synes</a></nav>${parts.join('')}</html>`;
 }
