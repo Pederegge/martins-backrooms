@@ -36,7 +36,7 @@ function resting(side, camera, { big = 1, swims, arms }, busy) {
 }
 
 export function screenHands(game, base = {}) {
-  const { sword, blaster, carried, racket, poke, camera } = game;
+  const { sword, blaster, carried, racket, club, poke, camera } = game;
   const hands = {};
   // Sverdet kan også stå hos noen andre, som bøddelen, og da skal ikke armen din strekke seg etter det.
   const yours = (root) => root.position.distanceTo(new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld)) < ARM;
@@ -55,6 +55,13 @@ export function screenHands(game, base = {}) {
       if (fingers.dot(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2)) > 0) fingers.negate();
       hands.R = around('R', root, fingers, thumb, fingers, thumb, thumb.clone().multiplyScalar(-0.01));
     }
+  }
+  if (!hands.R && club) {
+    // Kølla til gongen: neven rundt skaftet, med tommelen mot hodet på den. Se gongkolle.js.
+    const thumb = club.way;
+    const fingers = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2).negate().addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), -0.7);
+    fingers.addScaledVector(thumb, -fingers.dot(thumb)).normalize();
+    hands.R = around('R', { position: club.at, scale: ONE }, fingers, thumb, fingers, thumb, new THREE.Vector3());
   }
   if (!hands.R && carried?.visible && carried.parent) {
     // En nøtt eller noe annet rundt: hånden ligger under, med håndflaten opp.

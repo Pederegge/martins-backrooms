@@ -252,6 +252,20 @@ export class Soundscape {
     }).catch(() => {});
   }
 
+  // Noe som skjer på den andre siden av veggen eller taket. dull er hvor dump lyden er, i hertz, og late er sekunder til den kommer.
+  beyond(name, at, { level = 1, late = 0, dull = 1000 } = {}) {
+    load(this.context, take(name)).then((buffer) => {
+      if (this.stopped) return;
+      const { context } = this;
+      const panner = this.way(at, 40);
+      const [gain, wall] = [new GainNode(context, { gain: level }), new BiquadFilterNode(context, { type: 'lowpass', frequency: dull, Q: 0.4 })];
+      const source = new AudioBufferSourceNode(context, { buffer });
+      source.connect(gain).connect(wall).connect(panner);
+      source.start(context.currentTime + late);
+      source.onended = () => panner.disconnect();
+    }).catch(() => {});
+  }
+
   // En hånd treffer noe. side er 'L' eller 'R', wall og trunk sier hva den traff, og force går fra 0 til 1.
   // ground settes av filmene som foregår et annet sted enn på kartet.
   touch(side, at, force, { wall = false, trunk = null, under = false } = {}) {
