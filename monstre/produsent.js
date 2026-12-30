@@ -1,4 +1,5 @@
-// Produsenten: romvesenet som styrer showet, en moderne Hollywood-type i lys dressjakke, hvite joggesko og solbriller skjøvet opp på hodet.
+// Produsenten: romvesenet som styrer showet, en Hollywood-produsent, stor og slem, i åpen silkeskjorte og med sigar.
+// Sigaren er aldri tent, og vises bare når smoke er satt: aldersgrensen i butikkene kan bli høyere av tobakk.
 // I dette spillet ser man bare armen på lenet og alle TV-ene den følger med på, se Suite. Resten av figuren spares.
 // Figuren lages av verktoy/lag_produsent.py og stolen av verktoy/lag_produsentstol.py. Bevegelsene heter Stå, Ramme, Klapp, Pek, Rop og Sitt.
 import * as THREE from 'three';
@@ -33,10 +34,12 @@ export async function reel(urls) {
 export class Producer {
   static load() { return loadFigure(FILE); }
 
-  constructor(file, light) {
+  constructor(file, light, { smoke = null } = {}) {
     this.figure = new Figure(file, light, { own: true, wet: 0.35, form: formOf('produsent') });
     this.root = this.figure.root;
     this.figure.uniforms.uDried.value = 0;
+    // smoke: 'hånd', 'munn' eller null.
+    for (const m of this.figure.meshes) if (m.name.startsWith('Sigar')) m.visible = m.name === { hånd: 'Sigar', munn: 'SigarMunn' }[smoke];
     this.bulb = this.figure.meshes.find((m) => m.name === 'Lykt');
     this.time = 0;
     this.live = 1;   // styrken på det røde lyset
@@ -63,7 +66,9 @@ const ARM = /^(Overarm|Underarm|Hånd|Finger\d)L\d?$/;
 const [FAR, CURVE] = [2.9, 5.2];             // meter fra stolen til veggen, og hvor rund veggen er
 const [WIDE, HIGH, GAP] = [0.86, 0.484, 0.045]; // én skjerm
 const [ACROSS, UP] = [8, 5];
-const SIGN = 2.75;                           // sekunder inn i Sitt når to fingre er oppe. Da skifter den store skjermen
+// Når fingrene treffer lenet i Sitt, i sekunder, og hvor hardt. Tre raske rekker, tre langsomme slag, og så knytter neven seg.
+export const TAPS = [...[6, 19, 32].flatMap((go) => [4, 6, 8].map((k) => [(go + k) / 24, 0.6])), ...[58, 72, 86].map((go) => [(go + 10) / 24, 1])];
+export const CLENCH = 124 / 24;
 const spot = new THREE.Vector3(), way = new THREE.Vector3();
 
 // Bare trekantene som følger den ene armen. Resten av figuren finnes ikke i bildet, så ingen kan gå rundt og se den.
@@ -75,7 +80,7 @@ function only(mesh, wanted) {
   for (let i = 0; i < index.count; i += 3) { const t = [0, 1, 2].map((k) => index.getX(i + k)); if (t.every(held)) list.push(...t); }
   mesh.geometry = mesh.geometry.clone();
   mesh.geometry.setIndex(list);
-  mesh.visible = list.length > 0;
+  mesh.visible = list.length > 0 && !mesh.name.startsWith('Sigar');
 }
 
 const PICTURE = /* glsl */`
@@ -188,15 +193,16 @@ function floor(own) {
   return mesh;
 }
 
-// Stolen sett bakfra foran veggen av TV-er. Armen trommer, to fingre går opp, og den store skjermen skifter bilde.
+// Stolen sett bakfra foran veggen av TV-er. Apene er kommet hjem, og fingrene tapper irritert på armlenet.
+// Bilde nummer 0 står på den store skjermen fra start. Spilles én gang, rundt sju sekunder.
 // Står i null og ser mot +Z. Alt er innenfor 6,5 meter fra stolen, og veggen er 7,3 meter bred og 3,1 meter høy.
 export class Suite {
   static load(urls) { return Promise.all([Producer.load(), loadFigure(CHAIR), reel(urls)]); }
 
-  constructor([file, chair, map], { onCut } = {}) {
+  constructor([file, chair, map], { onTap, onClench } = {}) {
     this.group = new THREE.Group();
     this.power = 1;    // 0 er alle skjermene av
-    this.onCut = onCut;
+    Object.assign(this, { onTap, onClench, was: -1 }); // til lyden: onTap får hvor hardt fingeren slår
     this.big = 0;
     this.own = { uReel: { value: map }, uPower: { value: 1 }, uCutAt: { value: -9 }, uBig: { value: new THREE.Vector2() }, uHere: { value: new THREE.Matrix4() }, ...Object.fromEntries(UNIFORMS.map((k) => [k, shared[k]])) };
     // Alt lys i rommet kommer fra skjermene.
@@ -213,11 +219,11 @@ export class Suite {
     this.chair.uniforms.uDried.value = 0;
     this.chair.uniforms.uSkin.value = 0;
     this.group.add(this.producer.root, this.chair.root, screens(this.own), floor(this.own));
-    this.producer.play('Sitt', { fade: 0 });
+    this.producer.play('Sitt', { fade: 0, once: true });
   }
 
   // Skifter bildet på den store skjermen.
-  cut(pick = (this.big + 5) % (COLS * ROWS)) { this.big = pick; this.own.uBig.value.x = pick; this.own.uCutAt.value = shared.uTime.value; this.onCut?.(pick); }
+  cut(pick = (this.big + 5) % (COLS * ROWS)) { this.big = pick; this.own.uBig.value.x = pick; this.own.uCutAt.value = shared.uTime.value; }
 
   update(delta, eye) {
     const { figure } = this.producer;
@@ -234,7 +240,8 @@ export class Suite {
     this.producer.update(delta, eye);
     this.chair.update(delta, eye);
     const at = figure.now?.time ?? 0;
-    if (this.was < SIGN && at >= SIGN) this.cut();
+    for (const [when, hard] of TAPS) if (this.was < when && at >= when) this.onTap?.(hard);
+    if (this.was < CLENCH && at >= CLENCH) this.onClench?.();
     this.was = at;
   }
 

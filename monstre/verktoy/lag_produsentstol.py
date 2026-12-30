@@ -35,11 +35,11 @@ def ribs(p):
 
 def back(p):
     q = bent(p)
-    wide = 0.415 - 0.05 * smooth(1.6, 2.25, q[:, 2]) - 0.03 * smooth(1.0, 0.55, q[:, 2])
+    wide = 0.450 - 0.05 * smooth(1.6, 2.25, q[:, 2]) - 0.03 * smooth(1.0, 0.55, q[:, 2])
     r = q * vec(1, 1, 1)
-    r[:, 0] = q[:, 0] * 0.415 / wide
-    inner = smooth(0.40, 0.34, np.abs(q[:, 0])) * smooth(2.20, 2.12, q[:, 2]) * smooth(0.60, 0.68, q[:, 2])
-    return box(r, (0, 0.345, 1.41), (0.415, 0.075, 0.86), 0.07) - ribs(q) * inner
+    r[:, 0] = q[:, 0] * 0.450 / wide
+    inner = smooth(0.435, 0.375, np.abs(q[:, 0])) * smooth(2.20, 2.12, q[:, 2]) * smooth(0.64, 0.68, q[:, 2])
+    return box(r, (0, 0.345, 1.41), (0.450, 0.075, 0.86), 0.07) - ribs(q) * inner
 
 
 def shape(p):
@@ -47,7 +47,7 @@ def shape(p):
     d = join(d, box(p, (0, 0.02, 0.475), (0.375, 0.36, 0.085), 0.065) - 0.006 * np.abs(np.sin(p[:, 0] * pi / 0.105)) ** 0.5 * (p[:, 2] > 0.5), 0.03)
     q = p.copy()
     q[:, 0] = np.abs(p[:, 0])
-    d = np.minimum(d, box(q, (0.475, 0.0, 0.872), (0.062, 0.335, 0.036), 0.034))
+    d = np.minimum(d, box(q, (0.505, -0.205, 0.875), (0.074, 0.555, 0.040), 0.038))
     return d
 
 
@@ -55,21 +55,21 @@ def steel(p):
     q = p.copy()
     q[:, 0] = np.abs(p[:, 0])
     d = join(tube(p, [(0, 0.04, 0.42), (0, 0.04, 0.06)], (0.050, 0.036)), np.maximum(ball(p, (0, 0.04, 0.0), (0.36, 0.36, 0.055)), -p[:, 2]), 0.05)
-    d = np.minimum(d, box(q, (0.475, -0.24, 0.63), (0.026, 0.012, 0.235), 0.010))
-    d = np.minimum(d, box(q, (0.475, 0.0, 0.405), (0.026, 0.250, 0.012), 0.010))
-    d = np.minimum(d, box(q, (0.40, 0.0, 0.405), (0.09, 0.030, 0.012), 0.010))
-    return np.minimum(d, box(q, (0.475, 0.24, 0.63), (0.026, 0.012, 0.235), 0.010))
+    d = np.minimum(d, box(q, (0.505, -0.42, 0.63), (0.026, 0.012, 0.235), 0.010))
+    d = np.minimum(d, box(q, (0.505, -0.09, 0.405), (0.026, 0.340, 0.012), 0.010))
+    d = np.minimum(d, box(q, (0.42, 0.0, 0.405), (0.10, 0.030, 0.012), 0.010))
+    return np.minimum(d, box(q, (0.505, 0.24, 0.63), (0.026, 0.012, 0.235), 0.010))
 
 
 def leather(p, n, open_):
     c = np.tile(vec(0.150, 0.042, 0.036), (len(p), 1)) * (0.75 + 0.5 * noise(p, (9, 9, 5), 3))[:, None]
     q = bent(p)
-    groove = smooth(0.35, 0.05, np.abs(np.sin(q[:, 0] * pi / 0.105))) * smooth(0.40, 0.34, np.abs(q[:, 0])) * (p[:, 2] > 0.56)
+    groove = smooth(0.35, 0.05, np.abs(np.sin(q[:, 0] * pi / 0.105))) * smooth(0.435, 0.375, np.abs(q[:, 0])) * (p[:, 2] > 0.56)
     c = c * (1 - 0.6 * groove)[:, None]
     worn = smooth(0.62, 0.76, noise(p + 3, 14, 3)) * smooth(-0.1, 0.6, n[:, 2])
     c = f.mix(c, vec(0.28, 0.12, 0.09), 0.45 * worn)
     grain = 0.90 + 0.20 * noise(p, 150, 2)
-    seam = smooth(0.0045, 0.002, np.abs(np.abs(q[:, 0]) - 0.385)) * (p[:, 2] > 0.6)
+    seam = smooth(0.0045, 0.002, np.abs(np.abs(q[:, 0]) - 0.418)) * (p[:, 2] > 0.6)
     c = f.mix(c, vec(0.50, 0.36, 0.18), 0.35 * seam * (np.sin(p[:, 2] * 420) > -0.3))
     return np.clip(c * grain[:, None], 0, 1) * (0.3 + 0.7 * open_)[:, None]
 
@@ -80,7 +80,7 @@ def brushed(p, n, open_):
 
 s.clean()
 rig = s.rig_of([('Rot', (0, 0.04, 0), (0, 0.04, 0.3), None)])
-for name, form_, low, high, many, skin, size in (('Skinn', shape, (-0.60, -0.42, 0.34), (0.60, 0.62, 2.34), 5200, leather, 1024), ('Stål', steel, (-0.60, -0.42, -0.02), (0.60, 0.46, 0.92), 1700, brushed, 512)):
+for name, form_, low, high, many, skin, size in (('Skinn', shape, (-0.64, -0.80, 0.34), (0.64, 0.62, 2.34), 5200, leather, 1024), ('Stål', steel, (-0.64, -0.80, -0.02), (0.64, 0.46, 0.92), 1700, brushed, 512)):
     pts, faces = f.surface(form_, low, high, 0.0090)
     mesh = f.make_mesh(name, pts, faces, many)
     mesh.data.materials.append(f.material(name, image=f.picture(name, f.paint(mesh, size, form_, skin)), rough=0.35))

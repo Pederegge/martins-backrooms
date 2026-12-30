@@ -1,8 +1,8 @@
 """Bygger Produsenten: romvesenet som styrer showet, som en moderne Hollywood-produsent.
 
-Lys dressjakke med svarte slag, åpen svart silkeskjorte, svarte bukser og hvite joggesko. Finnene på hodet er
-strøket bakover som en gelet sveis, og solbrillene er skjøvet opp. Seks øyne, helt jevne tenner, gullklokke, ørepropp
-med rødt opptakslys.
+Stor og bred, i åpen vinrød silkeskjorte, svarte bukser og svarte skinnsko. Finnene på hodet er strøket bakover som en
+gelet sveis med grå tinninger. Seks øyne under tunge, sinte bryn, sammenbitte tenner, arr over det ene øyet, tung gullklokke,
+ringer, ørepropp med rødt opptakslys, og en utent sigar som kan slås av.
 Kjør: python lag_produsent.py <produsent.blend> [--rask]
 """
 import os
@@ -30,15 +30,15 @@ def norm(v):
 
 # --- Hodet ---
 
-EYES = [(m * 0.063, -0.128, 2.185, 0.038) for m in (1, -1)]
-SMILE = 0.098                    # halve bredden av smilet
+EYES = [(m * 0.062, -0.128, 2.178, 0.034) for m in (1, -1)]
+SMILE = 0.084                    # halve bredden av smilet
 # Slekten har seks øyne. De fire små sitter i panna, rett under solbrillene.
-SMALL = [(m * x, y, z, r) for m in (1, -1) for x, y, z, r in ((0.034, -0.149, 2.283, 0.0175), (0.086, -0.125, 2.274, 0.0155))]
+SMALL = [(m * x, y, z, r) for m in (1, -1) for x, y, z, r in ((0.036, -0.145, 2.292, 0.0140), (0.084, -0.122, 2.300, 0.0125))]
 
 
 def lip_line(x):
-    """Smilet er skjevt, og går høyere på den ene siden."""
-    return 2.034 + 3.6 * x * x + 0.16 * x
+    """Tennene er bitt sammen, og munnen går ned i begge ender og litt opp på den ene siden."""
+    return 2.046 - 2.6 * x * x + 0.17 * x
 
 
 def lock(i):
@@ -47,7 +47,7 @@ def lock(i):
     x, big = 0.112 * a, 1 - 0.75 * a * a
     top = 2.372 - 0.075 * a * a
     lift = 0.012 * (i % 2)
-    return [(x * 0.90, -0.098 + 0.075 * a * a, top - 0.040), (x * 1.00, -0.108 + 0.085 * a * a, top + 0.050 * big), (x * 1.12, -0.010 + 0.02 * a * a, top + (0.078 + lift) * big), (x * 1.22, 0.095, top + (0.030 + lift) * big),
+    return [(x * 0.90, -0.098 + 0.075 * a * a, top - 0.040), (x * 1.00, -0.108 + 0.085 * a * a, top + 0.022 * big), (x * 1.12, -0.010 + 0.02 * a * a, top + (0.050 + lift) * big), (x * 1.22, 0.095, top + (0.022 + lift) * big),
             (x * 1.16, 0.158 - 0.020 * a * a, 2.235), (x * 0.86, 0.150 - 0.012 * a * a, 2.115), (x * 0.78, 0.172, 2.075)]
 
 
@@ -63,18 +63,25 @@ def hair(p):
     return d
 
 
+SCAR = [(0.094, -0.140, 2.268), (0.084, -0.176, 2.225), (0.098, -0.148, 2.140), (0.112, -0.128, 2.085)]
+
+
 def face(p):
-    d = ball(p, (0, -0.010, 2.175), (0.140, 0.152, 0.205))
-    d = join(d, tube(p, [(-0.075, -0.040, 1.995), (0, -0.088, 1.968), (0.075, -0.040, 1.995)], (0.050, 0.060, 0.050)), 0.08)     # bred, sikker kjeve
-    d = join(d, ball(p, (0, -0.138, 1.957), (0.034, 0.026, 0.026)), 0.03)                                                        # hake
-    d = cut(d, ball(p, (0, -0.170, 1.955), (0.006, 0.012, 0.018)), 0.014)
+    d = ball(p, (0, -0.010, 2.175), (0.144, 0.152, 0.198))
+    d = join(d, tube(p, [(-0.108, 0.000, 2.020), (-0.066, -0.070, 1.962), (0, -0.098, 1.952), (0.066, -0.070, 1.962), (0.108, 0.000, 2.020)], (0.048, 0.056, 0.060, 0.056, 0.048)), 0.06)     # bred, sikker kjeve
+    d = join(d, ball(p, (0, -0.152, 1.945), (0.042, 0.028, 0.028)), 0.03)                                                        # hake
+    d = cut(d, ball(p, (0, -0.184, 1.945), (0.006, 0.012, 0.018)), 0.014)
     for m in (-1, 1):
         d = join(d, tube(p, [(m * 0.080, -0.118, 2.112), (m * 0.128, -0.055, 2.150), (m * 0.124, 0.04, 2.18)], (0.028, 0.032, 0.022)), 0.045)   # kinnbein
         d = cut(d, ball(p, (m * 0.128, -0.100, 2.045), (0.026, 0.050, 0.050)), 0.05)
         d = cut(d, tube(p, [(m * 0.098, -0.135, 2.108), (m * 0.120, -0.128, 2.062), (m * 0.116, -0.12, 2.02)], (0.003, 0.004, 0.002)), 0.016)      # smilerynke
-        d = join(d, tube(p, [(m * 0.014, -0.155, 2.218), (m * 0.066, -0.160, 2.240 + 0.012 * (m > 0)), (m * 0.120, -0.098, 2.224)], (0.014, 0.016, 0.009)), 0.028)
+        d = join(d, tube(p, [(m * 0.012, -0.166, 2.196), (m * 0.064, -0.168, 2.224), (m * 0.126, -0.098, 2.250)], (0.021, 0.024, 0.013)), 0.024)
         d = cut(d, tube(p, [(m * 0.007, -0.172, 2.140), (m * 0.022, -0.168, 2.098)], (0.0035, 0.0065)), 0.008)
         d = join(d, tube(p, [(m * 0.132, 0.010, 2.10), (m * 0.156, 0.035, 2.17), (m * 0.146, 0.060, 2.215)], (0.012, 0.016, 0.007)), 0.018)      # små finner som ører
+    # To dype rynker mellom brynene, og et arr over det ene øyet.
+    for m in (-1, 1):
+        d = cut(d, tube(p, [(m * 0.010, -0.176, 2.205), (m * 0.013, -0.172, 2.250)], (0.003, 0.002)), 0.012)
+    d = cut(d, tube(p, SCAR, (0.002, 0.0045, 0.0045, 0.002)), 0.008)
     for x, y, z, r in SMALL:
         d = join(d, ball(p, (x, y, z), (r * 1.4,) * 3), 0.016)
         d = cut(d, ball(p, (x, y - r * 0.9, z), (r * 1.2, r * 1.1, r * 0.72)), 0.006)
@@ -82,14 +89,14 @@ def face(p):
         q = p - vec(x, y, z)
         d = cut(d, ball(p, (x, y - r * 0.5, z), (r * 1.22, r * 1.2, r * 1.10)), 0.020)
         lid = ball(p, (x, y, z), (r * 1.13, r * 1.13, r * 1.13))
-        d = join(d, np.maximum(lid, -(q[:, 2] - 0.34 * r - 0.22 * np.sign(x) * q[:, 0])), 0.008)
-        d = join(d, np.maximum(lid, q[:, 2] + 0.52 * r), 0.008)
+        d = join(d, np.maximum(lid, -(q[:, 2] - 0.16 * r - 0.42 * np.sign(x) * q[:, 0])), 0.008)
+        d = join(d, np.maximum(lid, q[:, 2] + 0.46 * r), 0.008)
     return d
 
 
 def head_solid(p):
     d = join(face(p), hair(p), 0.012)
-    return join(d, tube(p, [(0, 0.045, 1.60), (0, 0.045, 1.80), (0, 0.020, 2.00)], (0.095, 0.080, 0.092)), 0.05)
+    return join(d, tube(p, [(0, 0.045, 1.60), (0, 0.045, 1.80), (0, 0.020, 2.00)], (0.150, 0.122, 0.118)), 0.06)
 
 
 def slit(p):
@@ -121,12 +128,12 @@ def front(x, z):
 
 # --- Hendene ---
 
-SHOULDER, ELBOW, WRIST = (0.282, 0.045, 1.690), (0.435, 0.050, 1.265), (0.520, -0.040, 0.855)
+SHOULDER, ELBOW, WRIST = (0.335, 0.045, 1.675), (0.490, 0.055, 1.245), (0.560, -0.045, 0.835)
 FWD = norm(np.subtract(WRIST, ELBOW))
 PALM = np.array((-1.0, 0, 0)) - FWD * (-FWD[0])
 PALM = norm(PALM)
 THUMB = np.cross(PALM, FWD)       # mot -Y på venstre hånd
-FINGERS = [(0.043, 0.125, 0.115), (0.003, 0.137, 0.125), (-0.038, 0.120, 0.105)]
+FINGERS = [(0.052, 0.125, 0.115), (0.003, 0.137, 0.125), (-0.046, 0.120, 0.105)]
 
 
 def finger(i):
@@ -143,7 +150,7 @@ def thumb():
 
 
 DIGITS = [finger(0), finger(1), finger(2), thumb()]
-ROUND = (0.0190, 0.0160, 0.0100)
+ROUND = (0.0245, 0.0205, 0.0135)
 
 
 def flipped(p):
@@ -160,119 +167,137 @@ def at_arm(t):
 
 def hands(p):
     q = flipped(p)
-    d = tube(q, [at_arm(0.72), at_arm(1.0), tuple(np.array(WRIST) + FWD * 0.05)], (0.036, 0.031, 0.036))
+    d = tube(q, [at_arm(0.72), at_arm(1.0), tuple(np.array(WRIST) + FWD * 0.05)], (0.046, 0.042, 0.046))
     r = q - vec(*(np.array(WRIST) + FWD * 0.075))
     flat = np.stack([r @ FWD.astype(np.float32), r @ PALM.astype(np.float32), r @ THUMB.astype(np.float32)], 1)
-    d = join(d, ball(flat, (0, 0, 0), (0.066, 0.027, 0.055)), 0.03)
+    d = join(d, ball(flat, (0, 0, 0), (0.080, 0.036, 0.070)), 0.03)
     for g in DIGITS:
         d = join(d, tube(q, g, ROUND), 0.010)
-        d = join(d, ball(q, g[1], (0.0180,) * 3), 0.008)
-        d = join(d, ball(q, g[2], (0.0128,) * 3), 0.010)
+        d = join(d, ball(q, g[1], (0.0232,) * 3), 0.008)
+        d = join(d, ball(q, g[2], (0.0170,) * 3), 0.010)
     return d + 0.0016 * (noise(p, (40, 40, 30), 3) - 0.5)
 
 
-# --- Dressen ---
+# --- Klærne: åpen silkeskjorte, svarte bukser og svarte skinnsko ---
 
-HIP, KNEE_, ANKLE, TOE = (0.112, 0.055, 1.02), (0.140, 0.035, 0.555), (0.150, 0.075, 0.105), (0.170, -0.150, 0.045)
-BUTTON = 1.235
+HIP, KNEE_, ANKLE, TOE = (0.122, 0.055, 1.02), (0.160, 0.030, 0.555), (0.175, 0.070, 0.105), (0.200, -0.160, 0.045)
+WAIST = 1.045
+OPEN_TO = 1.405                  # så langt ned er skjorta åpen
 
 
 def flank(p):
-    """Overkroppen er bred oppe og smal nede. y er strukket, så den er flatere enn den er bred."""
-    q = (p - vec(0, 0.045, 0)) * vec(1, 1.36, 1)
-    return tube(q, [(0, 0, 1.60), (0, 0, 1.44), (0, 0, 1.24), (0, 0, 1.03)], (0.236, 0.226, 0.176, 0.200)) / 1.12
+    """Bred brystkasse og tung nakke. y er strukket, så den er flatere enn den er bred."""
+    q = (p - vec(0, 0.050, 0)) * vec(1, 1.26, 1)
+    d = tube(q, [(0, 0, 1.58), (0, 0, 1.42), (0, 0, 1.22), (0, 0, 1.04)], (0.262, 0.258, 0.212, 0.186)) / 1.10
+    for m in (-1, 1):
+        d = join(d, ball(p, (m * 0.118, -0.078, 1.590), (0.140, 0.085, 0.085)), 0.09)                              # brystet
+        d = join(d, tube(p, [(m * 0.08, 0.060, 1.845), (m * 0.20, 0.060, 1.765), (m * 0.32, 0.050, 1.700)], (0.050, 0.070, 0.080)), 0.07)   # nakkemusklene
+    return d
+
+
+def gap_at(z):
+    """Halve bredden av åpningen i skjorta."""
+    return 0.118 * np.clip((z - OPEN_TO) / 0.36, 0, 1) ** 0.8
 
 
 def opening(p):
-    """Under null der jakka er åpen foran: en V over knappen, og en liten åpning under."""
-    z = p[:, 2]
-    up = 0.112 * np.clip((z - BUTTON) / 0.47, 0, 1) ** 0.85
-    down = 0.075 * np.clip((BUTTON - 0.03 - z) / 0.25, 0, 1) ** 1.2
-    return np.abs(p[:, 0]) - np.maximum(up, down)
-
-
-def lapel(p):
-    """Slagene på jakka, med et hakk oppe."""
-    z = p[:, 2]
-    t = np.clip((z - BUTTON) / 0.42, 0, 1)
-    wide = 0.105 * t ** 0.75 * np.where(z > 1.615, 0.80, 1.0)
-    notch = np.abs(z - 1.610 - 0.25 * (np.abs(p[:, 0]) - 0.14)) - 0.007 * smooth(0.13, 0.19, np.abs(p[:, 0]))
-    o = opening(p)
-    return np.maximum(np.maximum(np.maximum(-o, o - wide), np.maximum(BUTTON + 0.015 - z, z - 1.745)), np.where(np.abs(p[:, 0]) > 0.13, -notch, -9))
+    return np.abs(p[:, 0] + 0.004) - gap_at(p[:, 2]) - 0.0005
 
 
 def sleeve(q):
-    return tube(q, [SHOULDER, tuple(np.array(SHOULDER) * 0.5 + np.array(ELBOW) * 0.5), ELBOW, at_arm(0.90)], (0.086, 0.074, 0.062, 0.053))
+    """Silka er vid og løs på overarmen og samler seg ved mansjetten."""
+    return tube(q, [SHOULDER, tuple(np.array(SHOULDER) * 0.55 + np.array(ELBOW) * 0.45), ELBOW, at_arm(0.45), at_arm(0.86)], (0.122, 0.116, 0.086, 0.086, 0.066))
 
 
-def hem(p):
-    return 0.985 - 0.03 * smooth(0, -0.1, p[:, 1])
-
-
-def jacket(p):
+def torso(p):
     q = flipped(p)
-    d = join(flank(p), tube(p, [(-0.252, 0.045, 1.692), (0, 0.055, 1.745), (0.252, 0.045, 1.692)], (0.078, 0.085, 0.078)), 0.10)
-    d = np.maximum(d, hem(p) - p[:, 2])
-    return join(d, sleeve(q), 0.035)
+    d = flank(p)
+    # Skjorta poser litt ut over beltet.
+    d = join(d, tube((p - vec(0, 0.050, 0)) * vec(1, 1.22, 1), [(-0.05, 0, 1.090), (0.05, 0, 1.090)], (0.158, 0.158)) / 1.08, 0.04)
+    return join(np.maximum(d, WAIST - p[:, 2]), sleeve(q), 0.05)
 
 
 def legs(p):
     q = flipped(p)
-    d = tube(q, [HIP, KNEE_, (ANKLE[0], ANKLE[1] - 0.01, ANKLE[2] - 0.01)], (0.112, 0.081, 0.064))
-    return join(d, tube(p, [(0, 0.055, 1.10), (0, 0.055, 1.00)], (0.150, 0.120)), 0.05)
+    d = tube(q, [HIP, KNEE_, (ANKLE[0], ANKLE[1] - 0.01, ANKLE[2] - 0.01)], (0.126, 0.094, 0.074))
+    return join(d, tube((p - vec(0, 0.052, 0)) * vec(1, 1.15, 1), [(0, 0, 1.075), (0, 0, 1.00)], (0.184, 0.170)) / 1.05, 0.05)
+
+
+def belt(p):
+    q = (p - vec(0, 0.052, 0)) * vec(1, 1.15, 1)
+    r = np.hypot(q[:, 0], q[:, 1])
+    return np.maximum(np.abs(r - 0.192) - 0.009, np.abs(p[:, 2] - 1.045) - 0.021)
 
 
 def shoes(p):
     q = flipped(p)
-    w = q - vec(0.156, -0.030, 0)
-    c, o = cos(0.12), sin(0.12)
+    w = q - vec(0.184, -0.035, 0)
+    c, o = cos(0.14), sin(0.14)
     w = np.stack([w[:, 0] * c + w[:, 1] * o, -w[:, 0] * o + w[:, 1] * c, w[:, 2]], 1)
-    d = join(ball(w, (0, -0.045, 0.052), (0.060, 0.128, 0.062)), ball(w, (0, 0.075, 0.075), (0.052, 0.072, 0.085)), 0.05)
-    sole = np.maximum(ball(w, (0, -0.005, 0.02), (0.069, 0.180, 0.20)), np.abs(w[:, 2] - 0.018) - 0.018)
-    return np.maximum(np.minimum(d, sole), -p[:, 2])
+    d = join(ball(w, (0, -0.055, 0.046), (0.060, 0.150, 0.054)), ball(w, (0, 0.080, 0.070), (0.055, 0.075, 0.085)), 0.05)
+    sole = np.maximum(ball(w, (0, -0.012, 0.02), (0.066, 0.200, 0.20)), np.abs(w[:, 2] - 0.012) - 0.012)
+    heel = np.maximum(ball(w, (0, 0.095, 0.02), (0.056, 0.068, 0.20)), np.abs(w[:, 2] - 0.018) - 0.018)
+    return np.maximum(np.minimum(np.minimum(d, sole), heel), -p[:, 2])
 
 
 def collar(p):
-    """Skjortekragen står opp rundt halsen og er åpen foran."""
-    q = p - vec(0, 0.045, 0)
+    """Bred skjortekrage som ligger utover, med spisse snipper."""
+    x = np.abs(p[:, 0])
+    q = p - vec(0, 0.050, 0)
     a = np.abs(np.arctan2(q[:, 0], -q[:, 1]))
+    # Bak og på siden ligger den rundt nakken, og foran går den ned langs åpningen.
     r = np.hypot(q[:, 0], q[:, 1])
-    top = 1.865 - 0.040 * smooth(1.2, 0.5, a)
-    d = np.maximum(np.abs(r - 0.104 - 0.20 * np.abs(p[:, 2] - 1.80)) - 0.0085, np.maximum(p[:, 2] - top, 1.70 - p[:, 2]))
-    return np.maximum(d, (0.52 - 0.9 * (1.80 - p[:, 2]) - a) * 0.10)
+    ring = np.maximum(np.abs(r - 0.142 - 0.38 * np.abs(p[:, 2] - 1.835)) - 0.0085, np.maximum(p[:, 2] - 1.862, 1.785 - p[:, 2]))
+    ring = np.maximum(ring, (0.85 - a) * 0.10)
+    z = p[:, 2]
+    edge = gap_at(z)
+    wide = 0.090 * np.clip((z - 1.555) / 0.10, 0, 1) ** 0.9
+    snip = np.maximum(np.maximum(edge - x, x - edge - wide), np.maximum(1.555 - z, z - 1.80))
+    lying = np.maximum(np.abs(flank(p) - 0.009) - 0.0075, snip)
+    return np.minimum(ring, np.where(p[:, 1] < 0.03, lying, 9))
+
+
+def cuffs(q):
+    return np.maximum(tube(q, [at_arm(0.83), at_arm(0.985)], (0.060, 0.058)), -tube(q, [at_arm(0.93), at_arm(1.2)], (0.050, 0.050)))
 
 
 def dress(p):
-    d = jacket(p)
-    front_ = p[:, 1] < 0.02
-    deep = np.where(front_, smooth(0.004, -0.004, opening(p)) * 0.016, 0)
-    d = d + deep - np.where(front_, 0.0085 * smooth(0.004, -0.003, lapel(p)), 0)
+    d = torso(p)
+    fore = p[:, 1] < 0.02
+    # Huden ligger litt innenfor skjorta der den er åpen.
+    d = d + np.where(fore, 0.012 * smooth(0.004, -0.004, opening(p)) * (p[:, 2] > OPEN_TO), 0)
+    d = d - np.where(fore, 0.0035 * smooth(0.003, 0.0, np.abs(p[:, 0] + 0.004) - 0.017) * (p[:, 2] < OPEN_TO + 0.01), 0)
     q = flipped(p)
-    for k in (0, 1):
-        d = d - 0.006 * smooth(0.0095, 0.0045, np.hypot(p[:, 0] - 0.012, p[:, 2] - BUTTON + 0.10 * k)) * (p[:, 1] < 0) * (k == 0)
-    d = d - 0.006 * smooth(0.003, -0.002, np.maximum(np.abs(q[:, 0] - 0.142) - 0.052, np.abs(p[:, 2] - 1.155 - 0.12 * (q[:, 0] - 0.14)) - 0.017)) * (p[:, 1] < 0.03) * (sleeve(q) > 0.03)        # lommeklaffene
-    cuff = np.maximum(tube(q, [at_arm(0.80), at_arm(0.985)], (0.047, 0.047)), -tube(q, [at_arm(0.90), at_arm(1.2)], (0.038, 0.038)))
-    d = np.minimum(np.minimum(np.minimum(d, legs(p)), np.minimum(shoes(p), collar(p))), cuff)
-    return d - folds(p)
+    d = np.minimum(np.minimum(np.minimum(d, legs(p)), np.minimum(shoes(p), collar(p))), np.minimum(cuffs(q), belt(p)))
+    buckle = box_(p, (0, -0.128, 1.045), (0.030, 0.012, 0.024), 0.006)
+    return np.minimum(d, buckle) - folds(p)
+
+
+def box_(p, c, half, r):
+    q = np.abs(p - vec(*c)) - (vec(*half) - r)
+    return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - r
 
 
 def folds(p):
-    """Folder der tøyet knekker: på innsiden av albuen, over knærne, nederst på buksa og ut fra knappen."""
+    """Silka faller i lange, myke folder fra skuldrene, samler seg ved albuen og mansjetten og poser over beltet."""
     q = flipped(p)
     a = f.along(q, [SHOULDER, ELBOW, WRIST])
-    arm_ = (sleeve(q) < 0.02) * (smooth(0.55, 0.95, a) * smooth(1.45, 1.08, a) + 0.35 * smooth(1.45, 1.65, a) * (a < 1.86))
+    on = sleeve(q) < 0.02
+    arm_ = on * (0.30 + 0.7 * smooth(0.6, 0.95, a) * smooth(1.5, 1.1, a) + 0.7 * smooth(1.45, 1.75, a)) * (a < 1.84)
     b = f.along(q, [HIP, KNEE_, ANKLE])
-    leg_ = (p[:, 2] < 0.95) * (p[:, 2] > 0.13) * (0.30 + smooth(0.25, 0, np.abs(b - 1)) + 1.3 * smooth(1.62, 1.95, b) + 0.6 * smooth(0.25, 0.05, b))
-    waist = (np.abs(p[:, 2] - BUTTON) < 0.16) * (p[:, 1] < 0.03) * smooth(0.16, 0.02, np.abs(p[:, 2] - BUTTON)) * smooth(0.02, 0.08, np.abs(p[:, 0]))
-    wave = np.sin(2 * pi * (p[:, 2] * 15 + 2.2 * noise(p, (7, 7, 3), 2) + 3.0 * q[:, 0]))
-    pull = np.sin(np.arctan2(p[:, 2] - BUTTON, q[:, 0] + 0.02) * 15)
-    return 0.0042 * wave * np.clip(arm_ + leg_, 0, 1.3) + 0.0030 * pull * waist
+    leg_ = (p[:, 2] < 0.98) * (p[:, 2] > 0.13) * (0.25 + smooth(0.25, 0, np.abs(b - 1)) + 1.2 * smooth(1.62, 1.95, b))
+    body = ~on * (p[:, 2] > 1.075) * (p[:, 2] < 1.80) * (opening(p) > 0.004)
+    # Foldene på overkroppen går på skrå fra skulderen og ned mot midten.
+    fall = np.sin(2 * pi * (q[:, 0] * 9 + 2.6 * (p[:, 2] - 1.4) + 1.6 * noise(p, (5, 5, 2), 2)))
+    low = np.sin(2 * pi * (q[:, 0] * 13 + 1.5 * noise(p, (6, 6, 3), 2))) * smooth(1.30, 1.10, p[:, 2])
+    around = np.sin(2 * pi * (p[:, 2] * 12 + 2.6 * noise(p, (6, 6, 3), 2) + 2.6 * q[:, 0]))
+    return 0.0050 * around * np.clip(arm_, 0, 1.2) + 0.0040 * around * np.clip(leg_, 0, 1.2) + (0.0036 * fall + 0.0042 * low) * body
 
 
 # --- Fargene ---
 
 PALE, ASH = vec(0.62, 0.70, 0.58), vec(0.27, 0.38, 0.35)
-CREAM, BLACK, WHITE = vec(0.76, 0.71, 0.61), vec(0.022, 0.021, 0.026), vec(0.78, 0.78, 0.76)
+SILK, DEEP, BLACK, WHITE = vec(0.170, 0.018, 0.060), vec(0.045, 0.006, 0.020), vec(0.022, 0.021, 0.026), vec(0.78, 0.78, 0.76)
 NIGHT, SLATE, SILVER = vec(0.030, 0.034, 0.055), vec(0.115, 0.125, 0.175), vec(0.60, 0.64, 0.66)
 
 
@@ -315,6 +340,7 @@ def head_skin(p, n, open_):
     for x, y, z, r in EYES:
         w = np.hypot(p[:, 0] - x, (p[:, 2] - z) / 1.12) / r
         c = f.mix(c, vec(0.17, 0.085, 0.11), 0.75 * smooth(1.6, 1.10, w + 0.3 * (noise(p, 40, 2) - 0.5)) * (p[:, 1] < -0.04))
+    c = f.mix(c, vec(0.74, 0.62, 0.56), 0.85 * smooth(0.0065, 0.003, tube(p, SCAR, (0.002, 0.0045, 0.0045, 0.002)) + 0.0025) * (p[:, 1] < -0.05))
     o = slit(p)
     c = f.mix(c, vec(0.30, 0.12, 0.13), 0.85 * smooth(0.012, 0.006, o) * (p[:, 1] < -0.05))
     c = f.mix(c, vec(0.055, 0.008, 0.012), np.array(smooth(0.001, -0.002, o) * (head_solid(p) < -0.010)))
@@ -337,46 +363,51 @@ def weave(p):
 
 def dress_cloth(p, n, open_):
     q = flipped(p)
-    c = np.tile(CREAM, (len(p), 1)) * (0.90 + 0.20 * noise(p, (16, 16, 5), 3))[:, None]
+    # Silke: dyp vinrød, med lyse drag der foldene fanger lyset og nesten svart i dem.
+    e = 0.010
+    height = folds(p)
+    lit = np.clip(0.5 + height / 0.012, 0, 1)
+    c = f.mix(DEEP, SILK, 0.52 + 0.40 * lit)
+    c = f.mix(c, vec(0.42, 0.10, 0.18), 0.22 * smooth(0.72, 1.0, lit) * smooth(0.35, 0.7, noise(p, (14, 14, 6), 2)))
+    # Et tynt, tonet mønster av skjell i silka.
+    u, v = np.where(sleeve(q) < 0.02, p[:, 0] * 14 + p[:, 1] * 21, p[:, 0] * 21 + p[:, 1] * 8), p[:, 2] * 21
+    row = np.floor(v)
+    cell = np.hypot((u + 0.5 * (row % 2)) % 1 - 0.5, v - row)
+    # Vevd med gulltråd: skjellene har en tynn kant og en prikk i midten.
+    gold_ = np.maximum(smooth(0.055, 0.020, np.abs(cell - 0.52)), smooth(0.13, 0.08, cell - 0.0) * 0.9) * (0.65 + 0.5 * noise(p, 60, 2))
+    c = f.mix(c, vec(0.66, 0.44, 0.15), np.clip(0.80 * gold_, 0, 1))
     far = f.along(q, [SHOULDER, ELBOW, WRIST])
     arm_ = sleeve(q) < 0.015
-    fore = (p[:, 1] < 0.02) & ~arm_ & (p[:, 2] > 0.97)
-    # Innenfor åpningen: svart silkeskjorte, knappet opp langt ned, og hud i halsen.
-    inside = smooth(0.0035, -0.0005, opening(p)) * fore
-    shirt = BLACK * 1.7 + 0.055 * smooth(0.45, 0.72, noise(p, (22, 22, 5), 2))[:, None] * vec(0.8, 0.8, 1.0)
-    bare = smooth(0.004, -0.004, np.abs(p[:, 0]) - 0.058 * np.clip((p[:, 2] - 1.50) / 0.24, 0, 1) ** 0.8) * (p[:, 2] > 1.50)
-    shirt = f.mix(shirt, pearl(p), bare)
-    rows = np.min([np.hypot(p[:, 0], p[:, 2] - z) for z in (1.46, 1.37, 1.29)], 0)
-    shirt = f.mix(shirt, vec(0.55, 0.42, 0.16), smooth(0.0085, 0.006, rows))
-    c = f.mix(c, shirt, inside)
-    c = f.mix(c, BLACK * 1.3, smooth(0.0025, -0.0015, lapel(p)) * fore)
-    seam = smooth(0.0035, 0.0012, np.abs(lapel(p))) * fore
-    c = f.mix(c, vec(0.20, 0.18, 0.15), 0.55 * seam)
-    c = f.mix(c, BLACK * 1.6, smooth(0.011, 0.0085, np.hypot(p[:, 0] - 0.012, p[:, 2] - BUTTON)) * fore)
-    # Brystlomma, med et rødt silketørkle.
-    pocket = np.maximum(np.abs(p[:, 0] - 0.150) - 0.036, np.abs(p[:, 2] - 1.485 - 0.15 * (p[:, 0] - 0.15)) - 0.009)
-    cloth = np.maximum(np.abs(p[:, 0] - 0.150) - 0.030 + 0.5 * np.clip(p[:, 2] - 1.495, 0, 1), np.abs(p[:, 2] - 1.512 - 0.010 * np.abs(np.sin(p[:, 0] * 95))) - 0.018)
-    c = f.mix(c, vec(0.52, 0.020, 0.035), smooth(0.002, -0.001, cloth) * fore)
-    c = f.mix(c, CREAM * 0.55, 0.8 * smooth(0.0045, 0.002, np.abs(pocket)) * fore)
-    # Sømmer: midt bak, ved ermet og på lommene.
-    flap = np.maximum(np.abs(q[:, 0] - 0.142) - 0.052, np.abs(p[:, 2] - 1.155 - 0.12 * (q[:, 0] - 0.14)) - 0.017)
-    line = np.maximum(smooth(0.0035, 0.0015, np.abs(p[:, 0])) * (p[:, 1] > 0.08) * (p[:, 2] > 0.98), smooth(0.004, 0.0015, np.abs(flap)) * fore)
-    line = np.maximum(line, smooth(0.0045, 0.002, np.abs(np.abs(q[:, 0] - 0.215 - 0.12 * (1.70 - p[:, 2])))) * (p[:, 2] > 1.50) * (p[:, 2] < 1.76) * (np.abs(n[:, 0]) < 0.9))
-    c = f.mix(c, CREAM * 0.42, 0.75 * line)
-    # Mansjetten er hvit, og kragen svart.
-    cuff = (far > 1.0) * smooth(1.895, 1.905, far) * (np.linalg.norm(q - vec(*at_arm(0.94)), axis=1) < 0.09)
-    c = f.mix(c, WHITE * 1.05, cuff)
-    c = f.mix(c, BLACK * 1.9, smooth(0.006, 0.002, collar(p)) * (p[:, 2] > 1.752))
-    low = ((p[:, 2] < hem(p) + 0.003) | ((p[:, 2] < 1.06) & (legs(p) < jacket(p)))) & ~arm_
-    c = np.where(low[:, None], BLACK * 1.5 + 0.030 * noise(p, (20, 20, 5), 3)[:, None], c)
+    fore = (p[:, 1] < 0.03) & ~arm_
+    inside = smooth(0.003, -0.001, opening(p)) * fore * (p[:, 2] > OPEN_TO) * (collar(p) > 0.004)
+    chest = pearl(p)
+    chest = chest * (1 - 0.55 * smooth(0.016, 0.002, np.abs(p[:, 0])) * smooth(1.68, 1.60, p[:, 2]))[:, None]
+    c = f.mix(c, chest, inside)
+    c = f.mix(c, DEEP * 0.6, 0.8 * smooth(0.0035, 0.0012, np.abs(opening(p))) * fore * (p[:, 2] > OPEN_TO))
+    # Stolpen foran med gullknapper.
+    post = np.abs(np.abs(p[:, 0] + 0.004) - 0.017)
+    low = fore & (p[:, 2] < OPEN_TO + 0.01) & (p[:, 2] > 1.07)
+    c = f.mix(c, DEEP * 0.7, 0.8 * smooth(0.003, 0.001, post) * low)
+    rows = np.min([np.hypot(p[:, 0] + 0.004, p[:, 2] - z) for z in (1.375, 1.285, 1.195, 1.110)], 0)
+    c = f.mix(c, vec(0.78, 0.58, 0.20), smooth(0.0095, 0.0070, rows) * fore)
+    near_collar = collar(p) < 0.0035
+    c = np.where(near_collar[:, None], f.mix(DEEP, SILK, 0.55 + 0.4 * noise(p, (20, 20, 20), 2)), c)
+    cuff = cuffs(q) < 0.0035
+    c = np.where(cuff[:, None], f.mix(DEEP, SILK, 0.45 + 0.4 * noise(p, (20, 20, 20), 2)), c)
+    trousers = ((legs(p) < torso(p) - 0.001) | (p[:, 2] < WAIST + 0.002)) & ~arm_
+    c = np.where(trousers[:, None], BLACK * 1.4 + 0.026 * noise(p, (20, 20, 5), 3)[:, None], c)
+    crease = smooth(0.006, 0.002, np.abs(q[:, 0] - (0.128 + 0.055 * (1.02 - p[:, 2])))) * (p[:, 1] < 0.03) * (p[:, 2] < 0.98)
+    c = f.mix(c, vec(0.10, 0.10, 0.115), 0.7 * crease * trousers)
+    strap = belt(p) < 0.003
+    c = np.where(strap[:, None], vec(0.035, 0.028, 0.026) + 0.02 * noise(p, 70, 2)[:, None], c)
+    buckle = box_(p, (0, -0.128, 1.045), (0.030, 0.012, 0.024), 0.006) < 0.003
+    c = np.where(buckle[:, None], vec(0.78, 0.58, 0.20) * (0.65 + 0.35 * (box_(p, (0, -0.140, 1.045), (0.019, 0.01, 0.013), 0.003) > 0.002))[:, None], c)
     shoe = shoes(p) < np.minimum(legs(p) - 0.001, 0.012)
-    kicks = np.tile(WHITE, (len(p), 1)) * (0.92 + 0.12 * noise(p, 26, 2))[:, None]
-    kicks = f.mix(kicks, vec(0.58, 0.44, 0.15), smooth(0.003, -0.002, np.maximum(np.abs(p[:, 2] - 0.070 - 0.25 * (p[:, 1] + 0.02)) - 0.008, np.abs(p[:, 1] + 0.02) - 0.07)))
-    kicks = f.mix(kicks, vec(0.30, 0.29, 0.28), 0.8 * smooth(0.0035, 0.0015, np.abs(p[:, 2] - 0.036)))
-    laces = smooth(0.0045, 0.002, np.abs(((p[:, 1] + 0.2) * 40) % 1 - 0.5) / 40) * (np.abs(q[:, 0] - 0.163) < 0.026) * (n[:, 2] > 0.45) * (p[:, 1] < -0.02) * (p[:, 1] > -0.115)
-    kicks = f.mix(kicks, vec(0.35, 0.34, 0.33), 0.7 * laces)
-    c = np.where(shoe[:, None], kicks, c)
-    return np.clip(c, 0, 1) * bumps(p, n, weave, much=0.7)[:, None] * (0.25 + 0.75 * open_ ** 1.1)[:, None]
+    hide = np.tile(vec(0.040, 0.030, 0.034), (len(p), 1)) * (0.75 + 0.5 * noise(p, (30, 14, 30), 3))[:, None]
+    hide = f.mix(hide, vec(0.17, 0.15, 0.17), 0.6 * smooth(0.55, 0.95, n[:, 2]) * smooth(-0.06, -0.14, p[:, 1]))
+    hide = f.mix(hide, vec(0.78, 0.58, 0.20), smooth(0.003, -0.001, np.maximum(np.abs(p[:, 1] + 0.060) - 0.007, np.abs(q[:, 0] - 0.190) - 0.034)) * (n[:, 2] > 0.2))
+    c = np.where(shoe[:, None], hide, c)
+    return np.clip(c, 0, 1) * bumps(p, n, weave, much=0.4)[:, None] * (0.25 + 0.75 * open_ ** 1.1)[:, None]
 
 
 # --- Skjelettet ---
@@ -427,14 +458,14 @@ def dress_weights(p):
     q, out = flipped(p), {}
     at = f.along(q, [SHOULDER, ELBOW, WRIST])
     trunk = np.minimum(flank(p), legs(p))
-    limb = smooth(-0.02, 0.05, trunk - sleeve(q)) * smooth(0.0, 0.05, q[:, 0] - 0.19)
+    limb = smooth(-0.03, 0.06, trunk - sleeve(q)) * smooth(0.0, 0.06, q[:, 0] - 0.225)
     limb = np.maximum(limb, (sleeve(q) < 0.02) * smooth(0.25, 0.40, at) * smooth(0.0, 0.02, trunk - sleeve(q)))
     limb = np.where((at > 1.05) & (sleeve(q) < 0.02), 1, limb) * (p[:, 2] > 0.80)
     bend = smooth(0.86, 1.14, at)
     b = f.along(q, [HIP, KNEE_, ANKLE])
     rest = 1 - limb
-    leg_ = (legs(p) < jacket(p) + 0.004) | (p[:, 2] < 0.95)
-    thigh = np.where(leg_, smooth(1.10, 0.90, p[:, 2]), 0.45 * smooth(1.10, 0.98, p[:, 2])) * rest
+    leg_ = (legs(p) < torso(p) + 0.004) | (p[:, 2] < 0.95)
+    thigh = np.where(leg_, smooth(1.10, 0.90, p[:, 2]), 0.45 * smooth(1.08, 1.00, p[:, 2])) * rest
     knee, foot = smooth(0.86, 1.14, b), smooth(0.150, 0.095, p[:, 2])
     share = smooth(-0.03, 0.03, p[:, 0])
     for name, m in SIDES:
@@ -551,58 +582,59 @@ def rod(path, r, sides=6):
     return pts, faces
 
 
-def shade_at(m, u, v):
-    """Et sted på glasset i solbrillene. u og v går fra -1 til 1."""
-    x = m * (0.056 + 0.046 * u)
-    return np.array((x, -0.186 + 4.6 * x * x + 0.013 * (v + 1), 2.350 + 0.029 * v + 0.004 * u * v))
-
-
-def lens_edge(m, k, sides, s=1.0):
-    w = k / sides * 2 * pi
-    c, o = cos(w), sin(w)
-    # Avrundet firkant, litt bredere oppe.
-    u, v = np.sign(c) * abs(c) ** 0.55, np.sign(o) * abs(o) ** 0.6
-    return shade_at(m, s * u * (0.93 + 0.07 * v), s * v)
-
-
 def trimmings():
     """Det som er av gull, og det som er av glass. Svarer med {navn: [(punkter, flater, knokkel)]}."""
     gold, dark = [], []
     for m in (1, -1):
-        rim = [lens_edge(m, k, 22) for k in range(23)]
-        gold.append((*rod(rim, 0.0032, 5), 'Hode'))
-        gold.append((*rod([shade_at(m, 1, 0.4), (m * 0.138, -0.060, 2.325), (m * 0.158, 0.02, 2.262), (m * 0.150, 0.070, 2.200)], 0.0034, 5), 'Hode'))
-        pts = [shade_at(m, 0, 0) + (0, -0.004, 0)] + [lens_edge(m, k, 22, 0.55) + (0, -0.003, 0) for k in range(22)] + [lens_edge(m, k, 22) for k in range(22)]
-        faces = []
-        for k in range(22):
-            a, b = 1 + k, 1 + (k + 1) % 22
-            faces += [(0, a, b), (a, a + 22, b + 22), (a, b + 22, b)]
-        # Synes fra begge sider.
-        dark.append((pts, faces + [t[::-1] for t in faces], 'Hode'))
-        link = np.array(at_arm(0.955)) * (m, 1, 1) - np.array((m * THUMB[0], THUMB[1], THUMB[2])) * 0.046
+        link = np.array(at_arm(0.955)) * (m, 1, 1) - np.array((m * THUMB[0], THUMB[1], THUMB[2])) * 0.0585
         gold.append((*disc(link, -np.array((m * THUMB[0], THUMB[1], THUMB[2])), 0.0085, 0.006, 10), f'Underarm.{"L" if m > 0 else "R"}'))
-    gold.append((*rod([shade_at(1, -1, 0.5), (0, -0.178, 2.366), shade_at(-1, -1, 0.5)], 0.0034, 5), 'Hode'))
     # Klokka på venstre arm, med lenke og stor skive.
-    c, back = np.array(at_arm(1.03)), -PALM
+    c, back = np.array(at_arm(1.055)), -PALM
     for k in (-1, 0, 1):
-        gold.append((*ringed(c + FWD * 0.0095 * k, FWD, 0.0385, (0.0036, 0.0052), 24, 6), 'Underarm.L'))
-    gold.append((*disc(c + back * 0.033, back, 0.0310, 0.0150, 20), 'Underarm.L'))
-    dark.append((*disc(c + back * 0.0482, back, 0.0235, 0.0012, 20), 'Underarm.L'))
+        gold.append((*ringed(c + FWD * 0.0118 * k, FWD, 0.0500, (0.0045, 0.0064), 24, 6), 'Underarm.L'))
+    gold.append((*disc(c + back * 0.044, back, 0.0370, 0.0170, 20), 'Underarm.L'))
+    dark.append((*disc(c + back * 0.0612, back, 0.0285, 0.0012, 20), 'Underarm.L'))
     # Ringer på to fingre.
     for m, i, big in ((1, 1, 0.0045), (-1, 0, 0.0040), (-1, 2, 0.0040)):
         g = [np.array(x) * (m, 1, 1) for x in DIGITS[i]]
         way = norm(g[1] - g[0])
         c = g[0] * 0.45 + g[1] * 0.55
         name = f'Finger{i}.{"L" if m > 0 else "R"}.0'
-        gold.append((*ringed(c, way, 0.0225, (big, 0.0060), 18, 6), name))
+        gold.append((*ringed(c, way, 0.0265, (big, 0.0070), 18, 6), name))
         if m > 0:
-            gold.append((*disc(c + back * 0.0215, back, 0.0125, 0.0075, 8), name))
+            gold.append((*disc(c + back * 0.0270, back, 0.0150, 0.0085, 8), name))
     # Øreproppen, med en tynn arm framover kinnet.
-    ear = np.array((0.146, 0.004, 2.140))
+    ear = np.array((0.150, 0.004, 2.135))
     dark.append((*disc(ear, (1, -0.1, 0), 0.021, 0.018, 14), 'Hode'))
-    dark.append((*rod([ear + (0.012, -0.01, 0), ear + (0.014, -0.055, -0.030), ear + (-0.010, -0.120, -0.072)], 0.0036, 5), 'Hode'))
-    dark.append((*sphere(tuple(ear + (-0.013, -0.126, -0.075)), 0.0085, 5, 8), 'Hode'))
+    dark.append((*rod([ear + (0.012, -0.01, 0), ear + (0.014, -0.055, -0.030), ear + (-0.010, -0.116, -0.082)], 0.0036, 5), 'Hode'))
+    dark.append((*sphere(tuple(ear + (-0.013, -0.122, -0.085)), 0.0085, 5, 8), 'Hode'))
     return {'Gull': gold, 'Glass': dark}
+
+
+def cigar(start, way, long=0.135):
+    """En utent sigar med bånd. Svarer med punkter, flater og farge per punkt (0 er blad, 1 er bånd)."""
+    way = norm(way)
+    a = norm(np.cross(way, (0.31, 0.2, 0.93)))
+    b = np.cross(way, a)
+    pts, faces, sides = [], [], 12
+    rings = [(0, 0.003), (0.004, 0.0085), (0.018, 0.0118), (0.034, 0.0122), (0.0345, 0.0130), (0.052, 0.0130), (0.0525, 0.0124), (long - 0.004, 0.0120), (long, 0.0100), (long, 0.0)]
+    for h, r in rings:
+        pts += [np.asarray(start) + way * h + r * (cos(k / sides * 2 * pi) * a + sin(k / sides * 2 * pi) * b) for k in range(sides)]
+    for i in range(len(rings) - 1):
+        for k in range(sides):
+            p, q = i * sides + k, i * sides + (k + 1) % sides
+            faces += [(p, q, q + sides), (p, q + sides, p + sides)]
+    return pts, faces, [(0.25 if 4 <= i <= 5 else 0.75 if i < 8 else 0.95, (k + 0.5) / sides) for i in range(len(rings)) for k in range(sides)]
+
+
+def leaf(size=256):
+    """Bildet på sigaren: gullbånd, blad med årer og en bar ende."""
+    v, u = np.meshgrid(np.linspace(0, 1, size, dtype=np.float32), np.linspace(0, 1, size, dtype=np.float32), indexing='ij')
+    p = np.stack([u * 3, v * 3, u * 0], -1).reshape(-1, 3).astype(np.float32)
+    brown = f.mix(vec(0.16, 0.070, 0.030), vec(0.30, 0.150, 0.065), noise(p, (3, 9, 1), 3)).reshape(size, size, 3)
+    band = np.where((np.abs((u * 14) % 1 - 0.5) < 0.2)[..., None], vec(0.50, 0.03, 0.05), vec(0.78, 0.58, 0.20))
+    c = np.where((u < 0.5)[..., None], band, brown)
+    return np.where((u > 0.85)[..., None], vec(0.12, 0.06, 0.035), c).astype(np.float32)
 
 
 # --- Bevegelsene ---
@@ -661,37 +693,40 @@ def blend(a, b, t):
     return mixed(a[0], b[0]), mixed(a[1], b[1]), mixed(a[2], b[2]), [mixed(x, y) for x, y in zip(a[3], b[3])], mixed(a[4], b[4])
 
 
-FIST, OPEN, LOOSE = [(78, 92), (80, 95), (82, 95), (30, 40)], [(4, 8), (6, 10), (10, 14), (4, 6)], [(16, 24), (22, 30), (28, 34), (10, 14)]
-POINT = [(2, 4), (76, 95), (80, 95), (-8, 0)]
+FIST, OPEN, LOOSE = [(82, 104), (84, 106), (86, 106), (34, 46)], [(4, 8), (6, 10), (10, 14), (4, 6)], [(16, 24), (22, 30), (28, 34), (10, 14)]
+POINT = [(0, 2), (84, 108), (88, 108), (20, 30)]
+
+
+CIGAR = [(28, 34), (24, 40), (62, 80), (26, 34)]      # sigaren ligger mellom pekefingeren og den neste
 
 
 def rest_hand(m, tap=0, z=0):
-    if m > 0:   # på hofta, med jakka dyttet bakover
-        return (0.300, -0.020, 1.085 + z), (-0.45, -0.55, -0.70), (-0.80, 0.55, 0.05), [(30, 40), (34, 44), (38, 48), (-10, 5)], (0, 0.75, 0.1)
-    return (-0.400, -0.235, 1.150 + z), (0.15, -0.88, 0.10 + 0.002 * tap), (0.35, 0.10, 0.90), [(14 + tap, 22), (24, 34), (34, 44), (6, 10)], (0, 0.6, -0.6)
+    if m > 0:   # knyttet neve ved siden
+        return (0.520, -0.105, 0.900 + z), (-0.10, -0.22, -1), (-1, -0.15, 0.05), [(80 + tap, 100), (82 + tap, 102), (84 + tap, 102), (36, 48)], (0, 0.9, 0.1)
+    return (-0.330, -0.350, 1.330 + z), (0.55, -0.50, 0.62), (0.45, 0.72, 0.20), CIGAR, (0, 0.1, -1.2)
 
 
-SWAG = {'Lår.L': (0, -7, 0), 'Lår.R': (0, 4, 0), 'Legg.L': (0, 3, 0), 'Fot.L': (0, 4, 14)}
+SWAG = {'Lår.L': (0, -6, 0), 'Lår.R': (0, 6, 0), 'Fot.L': (0, 5, 12), 'Fot.R': (0, -5, -12)}
 
 
 def standing(rig):
-    """Vekta på det ene beinet, hånda på hofta, og den andre teller penger i lufta."""
+    """Står tungt og bredt med hodet senket og ser på deg under brynene. Den ene neven åpner og knytter seg."""
     clip(rig, 'Stå')
     for j in range(17):
         w = 2 * pi * j / 16
-        pose(rig, j * 7, {**SWAG, 'Bryst': (-2 + 1.2 * sin(w), 2.5, 2 * sin(w)), 'Hals': (3, -2, -2 * sin(w)), 'Hode': (2 + 2 * sin(2 * w), 5 + 3 * sin(w), 9 * sin(w - 0.6))},
-             {n: rest_hand(m, 11 * max(0, sin(4 * w)), 0.006 * sin(w)) for n, m in SIDES}, 2 + 2 * sin(w), w)
+        pose(rig, j * 8, {**SWAG, 'Bryst': (3 + 1.4 * sin(w), 0, 1.5 * sin(w)), 'Hals': (12, 0, -1.5 * sin(w)), 'Hode': (3 + 1.5 * sin(w), 2 * sin(w), 6 * sin(w - 0.6))},
+             {n: rest_hand(m, -24 * max(0, sin(2 * w)) ** 2, 0.006 * sin(w)) for n, m in SIDES}, 0, w)
 
 
 def framing(rig):
     """Lager et bilde av fingrene, og ser på deg gjennom det."""
     clip(rig, 'Ramme')
     for frame, up, wide in ((0, 0, 0), (9, 0.5, 0.08), (17, 1, 0.05), (28, 1, 0.0), (42, 1, 0.012), (60, 1, -0.012), (78, 1, 0.0), (90, 1, 0.04)):
-        look = lambda m: ((m * (0.255 + wide), -0.42, 2.150 + m * 0.125), (-m, -0.05, 0), (0, -m * 0.0 + 1, 0.0), [(0, 0), (80, 95), (84, 98), (-30, -12)], (0, 0.2, -0.6))
+        look = lambda m: ((m * (0.275 + wide), -0.44, 2.140 + m * 0.140), (-m, -0.05, 0), (0, -m * 0.0 + 1, 0.0), [(0, 0), (80, 95), (84, 98), (-30, -12)], (0, 0.2, -0.6))
         def frame_of(m):
             at, fwd, _, curl, pull = look(m)
             return at, fwd, (0, -m, 0), curl, pull
-        pose(rig, frame, {**SWAG, 'Bryst': (4 * up, 0, 0), 'Hals': (4, 0, 0), 'Hode': (-2, 8 * sin(frame / 18) * up, 0)}, {n: blend(rest_hand(m), frame_of(m), smooth(0, 1, up)) for n, m in SIDES}, 3, frame / 15)
+        pose(rig, frame, {**SWAG, 'Bryst': (4 * up, 0, 0), 'Hals': (9, 0, 0), 'Hode': (-1, 8 * sin(frame / 18) * up, 0)}, {n: blend(rest_hand(m), frame_of(m), smooth(0, 1, up)) for n, m in SIDES}, 3, frame / 15)
 
 
 def clapping(rig):
@@ -703,16 +738,19 @@ def clapping(rig):
             if m > 0:
                 return (0.115, -0.330, 1.400), (-0.22, -0.62, 0.75), (-1, 0.0, -0.1), [(8, 8), (8, 8), (12, 12), (0, 0)], (0, -0.2, -1.3)
             return (-0.050 - 0.17 * (1 - hit), -0.355, 1.425 + 0.05 * (1 - hit)), (0.12, -0.62, 0.77), (1, 0, -0.1), [(8, 8), (8, 8), (10, 10), (0, 0)], (0, -0.2, -1.3)
-        pose(rig, j * 10, {**SWAG, 'Hals': (3, 0, 0), 'Hode': (3 + 3 * hit, 9, 0)}, {n: h(m) for n, m in SIDES}, 4, j * pi / 4)
+        pose(rig, j * 10, {**SWAG, 'Hals': (9, 0, 0), 'Hode': (3 + 3 * hit, 6, 0)}, {n: h(m) for n, m in SIDES}, 4, j * pi / 4)
 
 
 def pointing(rig):
-    """Lener seg fram og peker på deg med begge hender. Du er stjernen."""
+    """Lener seg inn over deg og setter pekefingeren mot brystet ditt, to ganger."""
     clip(rig, 'Pek')
-    for frame, b, kick in ((0, 0, 0), (7, -0.12, 0), (14, 1.06, 0), (19, 1, 1), (24, 1, 0), (46, 1, 0), (51, 1, 0.7), (56, 1, 0), (84, 1, 0)):
+    for frame, b, jab in ((0, 0, 0), (7, -0.10, 0), (14, 1.04, 0), (18, 1, 0.2), (21, 1, 1), (25, 1, 0), (29, 1, 1), (34, 1, 0.3), (62, 1, 0.3), (84, 0.98, 0.3)):
         t = float(np.clip(b, 0, 1))
-        aim_ = lambda m: ((m * 0.235, -0.60 - 0.03 * b, 1.60 + 0.05 * kick - (0.08 if m > 0 else 0)), (-m * 0.12, -1, 0.02 + 0.45 * kick), (-m, 0, -0.25), POINT, (0, 0.2, -0.8))
-        pose(rig, frame, {**SWAG, 'Bryst': (15 * b, 0, 0), 'Hals': (-4 * b, 0, 0), 'Hode': (-9 * b, 9 * b, 0)}, {n: blend(rest_hand(m), aim_(m), t) for n, m in SIDES}, 14 * t, frame / 13)
+        def h(m):
+            if m > 0:
+                return blend(rest_hand(m), ((0.235, -0.590 - 0.10 * jab, 1.590 - 0.03 * jab), (-0.20, -1, 0.10), (-0.90, 0.10, -0.45), POINT, (0, 0.2, -0.8)), t)
+            return rest_hand(m)
+        pose(rig, frame, {**SWAG, 'Bryst': (17 * b, 0, -9 * b), 'Hals': (4 + 6 * b, 0, 0), 'Hode': (-8 * b + 2, 4 * b, 9 * b)}, {n: h(m) for n, m in SIDES}, 12 * t * (jab > 0.5), frame / 13)
 
 
 def shouting(rig):
@@ -722,33 +760,46 @@ def shouting(rig):
         t = smooth(0, 1, b)
         def h(m):
             if m > 0:
-                return blend(rest_hand(m), ((0.262, -0.105, 2.020), (-0.62, 0.42, 0.66), (-0.75, -0.2, -0.6), [(12, 20), (16, 24), (70, 85), (25, 20)], (0, -0.4, -0.7)), t)
+                return blend(rest_hand(m), ((0.285, -0.120, 2.000), (-0.62, 0.42, 0.66), (-0.75, -0.2, -0.6), [(12, 20), (16, 24), (70, 85), (25, 20)], (0, -0.4, -0.7)), t)
             return blend(rest_hand(m), ((-0.560, -0.420, 1.560 + 0.10 * fling), (-0.45, -0.75, 0.45), (0.25, -0.35, 0.80), OPEN, (0, 0.4, -0.7)), min(1, t * fling))
         pose(rig, frame, {**SWAG, 'Bryst': (7 * fling * t, 0, -10 * t), 'Hals': (3, 0, 0), 'Hode': (-5 * fling + 4, -7 * t, -26 * t + 6 * fling)}, {n: h(m) for n, m in SIDES}, jaw, frame / 10)
 
 
 SEAT = -0.36
+LEAN = 0.985
 CHAIR = {'Lår.L': (-84, -9, 0), 'Lår.R': (-84, 9, 0), 'Legg.L': (84, 0, 0), 'Legg.R': (84, 0, 0)}
 
 
 def sitting(rig):
-    """Sitter i stolen med armene på lenene. Den venstre trommer, løfter to fingre som et tegn til noen, og legger seg igjen."""
+    """Sitter i stolen og ser at noen kom seg hjem. Fingrene tapper irritert i harde rekker, stopper, slår tre langsomme slag, og knytter seg så skinnet knirker."""
     clip(rig, 'Sitt')
-    top = 0.958                  # der håndleddet ligger på lenet. Albuen hviler på det hele tiden
-    rest_ = (0, -0.81, -1.47)
-    def left(lift, tap):
-        down = (0.475, -0.400, top), (-0.03, -1, -0.16), (0, -0.16, -1), [(14 + 16 * max(0, sin(tap)), 26), (16 + 16 * max(0, sin(tap - 0.9)), 28), (18 + 16 * max(0, sin(tap - 1.8)), 30), (8, 10)], rest_
-        up = (0.480, -0.240, top + 0.335), (0.05, -0.30, 0.95), (-0.45, -0.80, -0.30), [(0, 3), (3, 5), (78, 95), (46, 55)], rest_
-        return blend(down, up, smooth(0, 1, lift))
-    right = (-0.475, -0.400, top), (0.03, -1, -0.16), (0, -0.16, -1), LOOSE, rest_
-    for frame, lift, tap in [(k * 3, 0, k * 3 / 24 * 2 * pi) for k in range(17)] + [(56, 0.05, 0), (64, 1.0, 0), (70, 0.97, 0), (92, 1.0, 0), (97, 0.86, 0), (102, 1.0, 0), (112, 0.4, 0), (120, 0, 0), (140, 0, 0)]:
-        pose(rig, frame, {**CHAIR, 'Bryst': (-7, 0, 0), 'Hode': (5, 0, 4 * sin(frame / 20))}, {'L': left(lift, tap), 'R': right}, 0, frame / 22, (0, 0.10, SEAT))
+    top = LEAN                   # der håndleddet ligger på lenet. Albuen hviler på det hele tiden
+    pull = (0, -0.81, -1.47)
+    def left(up, lift=0.0, fist=0.0):
+        # up er hvor høyt hver finger er løftet, fra pekefingeren og utover. 0 er nede på skinnet.
+        flat = [(7 - 26 * u, 13 - 6 * u) for u in up] + [(6, 10)]
+        curl = [tuple(np.asarray(a, float) * (1 - fist) + np.asarray(b, float) * fist) for a, b in zip(flat, FIST)]
+        return (0.505, -0.375, top + 0.050 * lift), (-0.04, -1, -0.10 + 0.30 * lift), (0, -0.10, -1), curl, pull
+    right = (-0.505, -0.375, top), (0.03, -1, -0.12), (0, -0.12, -1), LOOSE, pull
+    frames = [(0, left((0, 0, 0)))]
+    # Tre raske rekker fra den ytterste fingeren og inn. Hver finger er oppe i tre bilder og smeller ned.
+    for go in (6, 19, 32):
+        for k in range(9):
+            frames.append((go + k, left(tuple(max(0.0, 1 - abs(k - 2 - 2 * (2 - i)) / 2.0) for i in range(3)))))
+    frames.append((44, left((0, 0, 0))))
+    # Så bare pekefingeren, sakte.
+    for go in (58, 72, 86):
+        frames += [(go, left((0, 0, 0))), (go + 6, left((1.25, 0.15, 0))), (go + 8, left((1.25, 0.15, 0))), (go + 10, left((0, 0, 0)))]
+    frames += [(106, left((0, 0, 0))), (114, left((0.4, 0.4, 0.4), 0.6)), (124, left((0, 0, 0), 0.9, 0.96)), (128, left((0, 0, 0), 1.0, 1.04)), (150, left((0, 0, 0), 1.0, 1.0)), (168, left((0, 0, 0), 1.0, 1.02))]
+    for frame, hand in frames:
+        pose(rig, frame, {**CHAIR, 'Bryst': (-7, 0, 0), 'Hode': (9, 0, 2 * sin(frame / 20))}, {'L': hand, 'R': right}, 0, frame / 22, (0, 0.10, SEAT))
 
 
-HELP = """Dette er Produsenten. Den er rundt 2,4 meter høy, og ser mot -Y.
+HELP = """Dette er Produsenten. Den er rundt 2,4 meter høy og bred over skuldrene, og ser mot -Y.
 
-Bevegelsene heter Stå, Ramme (lager et bilde av fingrene), Klapp, Pek (peker på deg med begge hender), Rop (roper i øreproppen) og Sitt (i stolen).
+Bevegelsene heter Stå, Ramme (lager et bilde av fingrene), Klapp, Pek (setter fingeren mot brystet ditt), Rop (roper i øreproppen) og Sitt (i stolen, tapper irritert på lenet).
 Lykt er det røde lyset på øreproppen, det samme som blinker ved gongen.
+Sigar ligger i høyre hånd og SigarMunn i munnviken. Spillet viser høyst én av dem, og ingen når aldersgrensen krever det.
 Ikke gi nytt navn til knokler, deler eller bevegelser.
 """
 
@@ -769,14 +820,14 @@ def make():
     rig = s.rig_of(bones())
     k = 1.6 if QUICK else 1
     size = 1024 if QUICK else 2048
-    for args in (('Hode', head, (-0.26, -0.24, 1.62), (0.26, 0.42, 2.47), 0.0056 * k, 6200, head_weights, head_skin, size, 0.3, lambda c: c[:, 2] > 1.715),
-                 ('Hender', hands, (-0.66, -0.36, 0.44), (0.66, 0.12, 1.02), 0.0042 * k, 3000, hand_weights, hand_skin, 1024, 0.3, None),
-                 ('Dress', dress, (-0.62, -0.26, -0.01), (0.62, 0.27, 1.90), 0.0070 * k, 6200, dress_weights, dress_cloth, size, 0.75, None)):
+    for args in (('Hode', head, (-0.27, -0.25, 1.62), (0.27, 0.42, 2.47), 0.0056 * k, 6200, head_weights, head_skin, size, 0.3, lambda c: c[:, 2] > 1.745),
+                 ('Hender', hands, (-0.74, -0.40, 0.38), (0.74, 0.14, 1.03), 0.0042 * k, 3000, hand_weights, hand_skin, 1024, 0.3, None),
+                 ('Dress', dress, (-0.70, -0.30, -0.01), (0.70, 0.32, 1.92), 0.0072 * k, 6600, dress_weights, dress_cloth, size, 0.75, None)):
         mesh, w = part(*args)
         f.bind(mesh, rig, w)
     pts, faces, jaw = teeth()
     mesh = plain('Tenner', pts, faces, np.full((len(pts), 2), 0.5))
-    mesh.data.materials.append(f.material('Tann', image=f.picture('Tann', np.tile(vec(0.88, 0.87, 0.82), (8, 8, 1))), rough=0.2))
+    mesh.data.materials.append(f.material('Tann', image=f.picture('Tann', np.tile(vec(0.80, 0.77, 0.66), (8, 8, 1))), rough=0.2))
     f.bind(mesh, rig, {'Hode': (~jaw).astype(float), 'Kjeve': jaw.astype(float)})
     pts, faces = [], []
     for x, y, z, r in EYES + SMALL:
@@ -797,10 +848,19 @@ def make():
         rgb = vec(0.74, 0.55, 0.20) if name == 'Gull' else vec(0.020, 0.018, 0.024)
         mesh.data.materials.append(f.material(name, image=f.picture(name, np.tile(rgb, (8, 8, 1))), rough=0.2))
         f.bind(mesh, rig, w)
-    pts, faces = sphere((0.168, 0.002, 2.140), 0.0095, 6, 10)
+    pts, faces = sphere((0.172, 0.002, 2.135), 0.0095, 6, 10)
     mesh = plain('Lykt', pts, faces)
     mesh.data.materials.append(f.material('Lykt', (1.0, 0.03, 0.02), glow=1))
     f.bind(mesh, rig, {'Hode': np.ones(len(pts))})
+    picture = f.picture('Sigar', leaf())
+    g0, g1 = (np.array(DIGITS[i]) * (-1, 1, 1) for i in (0, 1))
+    between = (g0[0] * 0.35 + g0[1] * 0.65 + g1[0] * 0.35 + g1[1] * 0.65) / 2
+    way = PALM * (-1, 1, 1)
+    for name, start, dir_, bone in (('Sigar', between + way * 0.055, -way + 0.25 * THUMB * (-1, 1, 1), 'Finger0.R.0'), ('SigarMunn', (-0.046, front(-0.046, lip_line(-0.046)) + 0.016, lip_line(-0.046)), (-0.34, -1, -0.10), 'Hode')):
+        pts, faces, uvs = cigar(start, dir_)
+        mesh = plain(name, pts, faces, uvs)
+        mesh.data.materials.append(f.material(name, image=picture, rough=0.7))
+        f.bind(mesh, rig, {bone: np.ones(len(pts))})
     for move in (standing, framing, clapping, pointing, shouting, sitting):
         move(rig)
     s.note(HELP)
