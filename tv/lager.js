@@ -1,6 +1,8 @@
 // Studioet til Produsenten: det som huskes fra gang til gang. Alt ligger i nettleseren her. Ingen konto, ingen e-post, og ingenting om hvem du er.
 // Stjernene telles for hver mobil og datamaskin for seg. Da kan to kopier av det samme studioet legges sammen uten at noe blir borte eller telles to ganger.
-import { FIRST, SECOND, THINGS, starsOf, startKit, studioName, thing } from '../verden/studioting.js';
+import { COMBOS, FIRST, SECOND, THINGS, starsOf, startKit, studioName, thing } from '../verden/studioting.js';
+
+import { cleanDeck, letters, spelled } from './kort.js';
 
 const LABEL = 'apeduction.tv.studio';
 const DEVICE = 'apeduction.tv.her';
@@ -32,6 +34,8 @@ export const AWARDS = [
   { k: 'ti', name: 'Ten shows', says: 'Finish ten shows', test: (s) => shows(s) >= 10 },
   { k: 'bolge', name: 'Main event', says: 'The ape reaches wave 10 in the arena', test: (s) => s.best.bolge >= 10 },
   { k: 'jevn', name: 'Matchmaker', says: 'Make five fair fights in one show', test: (s, b) => b && (b.l.even?.[0] ?? 0) + (b.l.brink?.[0] ?? 0) >= 5 },
+  { k: 'kombo', name: 'Perfect pair', says: 'Find five combos', test: (s) => s.combos.length >= 5 },
+  { k: 'kortene', name: 'Card shark', says: 'Find all the combos', test: (s) => s.combos.length === COMBOS.length },
 ];
 
 const token = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => (b % 36).toString(36)).join('');
@@ -39,7 +43,7 @@ const pick = (list) => crypto.getRandomValues(new Uint8Array(1))[0] % list.lengt
 const whole = (n, most = 1e6) => { const v = Math.floor(Number(n)); return Number.isFinite(v) ? Math.max(0, Math.min(most, v)) : 0; };
 const BESTS = { seere: 1e7, etasje: 999, gjett: 999, lian: 9999, lab: 9, klipp: 999, bolge: 999 };
 
-export const fresh = () => ({ id: token(8), name: `${pick(FIRST)}-${pick(SECOND)}`, made: {}, own: startKit(), look: 'tre', looks: ['tre'], awards: [], best: Object.fromEntries(Object.keys(BESTS).map((k) => [k, 0])) });
+export const fresh = () => ({ id: token(8), name: `${pick(FIRST)}-${pick(SECOND)}`, made: {}, own: startKit(), look: 'tre', looks: ['tre'], awards: [], combos: [], decks: { halls: null, arena: null }, boss: null, best: Object.fromEntries(Object.keys(BESTS).map((k) => [k, 0])) });
 
 // Bare det vi kjenner, slipper inn. Det kan komme fra en annen maskin.
 export function clean(o) {
@@ -52,6 +56,9 @@ export function clean(o) {
   s.looks = LOOKS.map((l) => l.k).filter((k) => k === 'tre' || (Array.isArray(o.looks) && o.looks.includes(k)));
   s.look = s.looks.includes(o.look) ? o.look : 'tre';
   s.awards = AWARDS.map((w) => w.k).filter((k) => Array.isArray(o.awards) && o.awards.includes(k));
+  s.combos = COMBOS.map((c) => c.k).filter((k) => Array.isArray(o.combos) && o.combos.includes(k));
+  for (const place of Object.keys(s.decks)) s.decks[place] = cleanDeck(place, o.decks?.[place], s.own);
+  if (thing(o.boss)?.part === 'bosses' && s.own[o.boss]) s.boss = o.boss;
   for (const k of Object.keys(BESTS)) s.best[k] = whole(o.best?.[k], BESTS[k]);
   return s;
 }
@@ -63,24 +70,26 @@ export function together(a, b) {
   for (const t of THINGS) s.own[t.k] = Math.max(s.own[t.k], b.own[t.k]);
   s.looks = LOOKS.map((l) => l.k).filter((k) => a.looks.includes(k) || b.looks.includes(k));
   s.awards = AWARDS.map((w) => w.k).filter((k) => a.awards.includes(k) || b.awards.includes(k));
+  s.combos = COMBOS.map((c) => c.k).filter((k) => a.combos.includes(k) || b.combos.includes(k));
+  for (const place of Object.keys(s.decks)) s.decks[place] = a.decks[place] ?? b.decks[place];
   for (const k of Object.keys(BESTS)) s.best[k] = Math.max(a.best[k], b.best[k]);
   return s;
 }
 
 export const nameOf = (s) => studioName(s.name);
 export const shows = (s) => Object.values(s.made).reduce((n, [, v]) => n + v, 0);
-export const earned = (s) => Object.values(s.made).reduce((n, [v]) => n + v, 0) + GIVES * s.awards.length;
+export const earned = (s) => Object.values(s.made).reduce((n, [v]) => n + v, 0) + GIVES * s.awards.length + s.combos.length;
 const used = (s) => THINGS.reduce((n, t) => n + t.price.slice(0, s.own[t.k]).reduce((m, p) => m + p, 0), 0) + LOOKS.reduce((n, l) => n + (s.looks.includes(l.k) ? l.price : 0), 0);
 export const stars = (s) => Math.max(0, earned(s) - used(s));
 export const rank = (s) => { const n = earned(s); const at = RANKS.findLastIndex(([least]) => n >= least); return { name: RANKS[at][1], at, from: RANKS[at][0], next: RANKS[at + 1] ?? null, n }; };
 export const priceOf = (s, k) => thing(k).price[s.own[k]] ?? null;
 
 // Til en kort tekst og tilbake, så det kan ligge i brillene. Se KEPT i verden/tvsjef.js.
-export const packed = (s) => btoa(JSON.stringify([s.id, s.name, s.made, Object.fromEntries(THINGS.filter((t) => s.own[t.k] > t.start).map((t) => [t.k, s.own[t.k]])), s.look, s.looks, s.awards.map((k) => AWARDS.findIndex((w) => w.k === k)), Object.values(s.best)])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+export const packed = (s) => btoa(JSON.stringify([s.id, s.name, s.made, Object.fromEntries(THINGS.filter((t) => s.own[t.k] > t.start).map((t) => [t.k, s.own[t.k]])), s.look, s.looks, s.awards.map((k) => AWARDS.findIndex((w) => w.k === k)), Object.values(s.best), s.combos.map((k) => COMBOS.findIndex((c) => c.k === k)), Object.values(s.decks).map((d) => (d ? letters(d) : 0)), s.boss ? letters([s.boss]) : 0])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 export function unpacked(text) {
   try {
-    const [id, name, made, own, look, looks, awards, best] = JSON.parse(atob(String(text).replace(/-/g, '+').replace(/_/g, '/')));
-    return clean({ id, name, made, own, look, looks, awards: awards.map((i) => AWARDS[i]?.k), best: Object.fromEntries(Object.keys(BESTS).map((k, i) => [k, best[i]])) });
+    const [id, name, made, own, look, looks, awards, best, combos = [], decks = [], boss = 0] = JSON.parse(atob(String(text).replace(/-/g, '+').replace(/_/g, '/')));
+    return clean({ id, name, made, own, look, looks, awards: awards.map((i) => AWARDS[i]?.k), combos: combos.map((i) => COMBOS[i]?.k), decks: { halls: decks[0] ? spelled(decks[0]) : null, arena: decks[1] ? spelled(decks[1]) : null }, boss: boss ? spelled(boss)[0] : null, best: Object.fromEntries(Object.keys(BESTS).map((k, i) => [k, best[i]])) });
   } catch { return null; }
 }
 
@@ -104,7 +113,7 @@ export class Store {
   save() {
     // En annen fane kan ha lagret noe imens.
     const other = clean(read(LABEL));
-    if (other?.id === this.now.id) { const { look } = this.now; this.now = { ...together(this.now, other), look, name: this.now.name }; }
+    if (other?.id === this.now.id) { const { look, decks, boss } = this.now; this.now = { ...together(this.now, other), look, decks, boss, name: this.now.name }; }
     this.kept = write(LABEL, this.now);
     write(`${LABEL}.sist`, this.lately);
     for (const f of this.listeners) f();
@@ -148,6 +157,21 @@ export class Store {
     const price = priceOf(this.now, k);
     if (price === null || price > stars(this.now)) return null;
     this.now.own[k]++;
+    const awards = this.judge();
+    this.save();
+    return { awards };
+  }
+
+  // Kortstokken. null er at appen setter den sammen selv.
+  build(place, deck) { this.now.decks[place] = cleanDeck(place, deck, this.now.own); this.save(); return this.now.decks[place]; }
+
+  // Bossen som står klar ved siden av stokken i arenaen.
+  lead(k) { if (this.now.own[k] && thing(k)?.part === 'bosses') { this.now.boss = k; this.save(); } }
+
+  // En kombo du ikke har funnet før, gir én stjerne.
+  found(k) {
+    if (this.now.combos.includes(k) || !COMBOS.some((c) => c.k === k)) return null;
+    this.now.combos.push(k);
     const awards = this.judge();
     this.save();
     return { awards };

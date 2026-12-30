@@ -3,22 +3,27 @@
 import * as THREE from 'three';
 import { CELL, SIZE } from './bane.js';
 import { number, short } from './fellesskap.js';
-import { FOES, HUGE } from './gladiator.js';
+import { KINDS } from '../monstre/monster.js';
+import { FOES, HUGE, blowsOf } from './gladiator.js';
 import { SKILLS } from '../monstre/evner.js';
 import { ARENA_OPENS, ArenaRatings } from './seertall.js';
 import { STRAINS, power } from './studioting.js';
 import { LIVES, Stage } from './tvscene.js';
 
 const ACTS = {
-  neste: { cost: 0, wait: 0.4 }, mutant: { cost: 40, wait: 14 }, en: { cost: 35, wait: 16 }, raseri: { cost: 30, wait: 22 },
+  neste: { cost: 0, wait: 0.4 }, mutant: { cost: 20, wait: 8 }, en: { cost: 35, wait: 6 }, raseri: { cost: 30, wait: 22 },
   liv: { cost: 55, wait: 25 }, evne: { cost: 40, wait: 25 }, skall: { cost: 25, wait: 8 }, reklame: { cost: 0, wait: 45 }, jubel: { cost: 0, wait: 6 },
 };
-const OWN = { en: ['cost'], evne: ['cost'], liv: ['cost'] };
+// Kortene: hva det koster å sette et monster i neste bølge, etter hvor tungt det er i gladiator.js, og hva mutasjonene koster.
+export const costOf = (kind) => Math.round(FOES[kind].cost * 2) * 5;
+export const BREEDS = { rask: 15, lyser: 20, kjempe: 25, gull: 30 };
+// Bossene, og hva de koster å sette klar.
+export const CHIEFS = { golemboss: 25, krabbeboss: 30, edderkoppboss: 30, bukkboss: 35, bamseboss: 35, ormboss: 40, flaggermusboss: 45, romboss: 50, kjempeboss: 55, kraken: 70, titan: 80 };
+const OWN = { evne: ['cost'], liv: ['cost'] };
 const ALL = ['vanlig', 'liten', 'kryper', 'stor']; // dem kan alle sende
 const EARLY = 2;                      // så mange bølger før de ellers kommer, kan de velges
 const PICKS = 3;                      // høyst så mange slag i en bølge
 const WAITS = [12, 4];                // så lenge venter neste bølge på Produsenten, i sekunder, og når valget er tatt
-const MORE = 2;                       // ekstra monstre i hver bølge
 const BRED = (wave) => Math.min(3, 1 + Math.floor(wave / 4)); // så mange i bølgen er muterte
 const PLAIN = ['lyser', 'gull'];      // mutasjonene en boss tåler. De andre endrer størrelsen, og da passer ikke slagene
 const RAGE = { windup: 0.82, pause: 0.5, together: 1 };
@@ -50,9 +55,27 @@ export class Studio extends Stage {
     return this.chapter.wave + 1 < from ? from : this.chapter.kinds.has(kind) ? 0 : -1; // -1 er at figuren ikke er hentet ennå
   }
 
+  // Det samme for bossen. Den kan bare velges til en bølge som har en.
+  ready(kind) {
+    const { chapter } = this;
+    if (!this.kit[`b_${kind}`]) return 1;
+    const wave = chapter.wave + 1;
+    if (kind in HUGE) return wave < 10 ? 10 : chapter.giants[kind] && !chapter.net.company ? 0 : -1;
+    const body = KINDS[kind]?.figure ?? kind;
+    return chapter.bodies.has(body) || chapter.waiting.some(([k]) => k === body) ? 0 : -1;
+  }
+  get bossy() { return (this.chapter.wave + 1) % 5 === 0; }
+
   // --- Det gladiator.js spør om når bølgen begynner ---
 
   picks() { return this.next?.v.length ? new Set(this.next.v) : null; }
+  chief(wave, company) {
+    const kind = this.next?.b;
+    if (!kind || (kind in HUGE && (company || wave < 10 || !this.chapter.giants[kind]))) return null;
+    const body = KINDS[kind]?.figure ?? kind;
+    if (!(kind in HUGE)) { this.chapter.learnNow(body); if (!this.chapter.bodies.has(body)) return null; }
+    return { kind, blows: blowsOf(kind, wave) };
+  }
   get waits() { return WAITS[this.next ? 1 : 0]; }
 
   // De store er ikke vanlige monstre, men de skal også synes på kartet.
@@ -67,18 +90,23 @@ export class Studio extends Stage {
       j: this.peels.map((o) => [short(o.x), short(o.z), 1]), r: [], s: [],
       p: this.apes.map((a, i) => (i ? at(a) : [...at(a), short(Math.atan2(game.forward.x, game.forward.z))])),
       m: [...this.awake.map((m) => [...at(m.hunter), m.attack ? 1 : 0, m.strain ?? 0, m.name, Math.round(100 * Math.min(1, m.health / (this.up.get(m) || m.health || 1)))]), ...(giant ? [[...at(giant), 1, 0, chapter.chief.kind, 100]] : [])],
-      // x er det som bare finnes i arenaen: hvor i kampen vi er, hvor mange som er igjen, sekunder til neste bølge, valget til den, om den er en boss, og hvem som kan velges.
-      x: { s: chapter.state, n: chapter.foes, w: Math.max(0, Math.ceil(chapter.wait)), v: this.next?.v ?? null, m: this.next?.s ?? 0, b: (chapter.wave + 1) % 5 === 0 ? 1 : 0, k: Object.fromEntries(Object.keys(FOES).map((k) => [k, this.open(k)])), c: chapter.chief?.kind ?? 0 },
+      // x er det som bare finnes i arenaen: hvor i kampen vi er, hvor mange som er igjen, sekunder til neste bølge, valget til den, om den er en boss, bossen som er valgt (y), hvor mange ekstra som kan sendes inn nå (r), og hvem som kan velges (k, og bossene i h).
+      x: { s: chapter.state, n: chapter.foes, w: Math.max(0, Math.ceil(chapter.wait)), v: this.next?.v ?? null, m: this.next?.s ?? 0, b: this.bossy ? 1 : 0, y: this.next?.b ?? 0, r: Math.max(0, power(this.kit, 'en', 'more') - this.extra), h: this.bossy ? Object.fromEntries(Object.keys(CHIEFS).map((k) => [k, this.ready(k)])) : 0, k: Object.fromEntries(Object.keys(FOES).map((k) => [k, this.open(k)])), c: chapter.chief?.kind ?? 0 },
     };
   }
 
-  plan(k, x, z, strain = null, list = null) {
+  plan(k, x, z, strain = null, list = null, boss = null) {
     const { chapter, game } = this;
     // Neste bølge kan velges hele tiden, også midt i kampen.
     if (k === 'neste') {
       const v = [...new Set(Array.isArray(list) ? list : [])].filter((o) => Object.hasOwn(FOES, o)).slice(0, PICKS);
       if (v.some((o) => this.open(o))) return 'Not that one yet';
-      return v.length || strain ? { v, s: strain } : 'Pick a monster first';
+      const b = Object.hasOwn(CHIEFS, boss ?? '') ? boss : null;
+      if (b && !this.bossy) return 'Bosses come every fifth wave';
+      if (b && this.ready(b)) return 'Not that boss yet';
+      if (!v.length && !strain && !b) return 'Pick a monster first';
+      const { v: had = [], s: bred = null, b: big = null } = this.next ?? {};
+      return { v, s: strain, b, cost: (b && b !== big ? CHIEFS[b] : 0) + v.filter((o) => !had.includes(o)).reduce((n, o) => n + costOf(o), 0) + (strain && strain !== bred ? BREEDS[strain] : 0) }; // det som alt står bak porten, er betalt
     }
     if (!this.live) return 'Not right now';
     if (k === 'jubel') return {};
@@ -88,11 +116,14 @@ export class Studio extends Stage {
       const s = strain ?? Object.keys(STRAINS).filter((o) => this.kit[`m_${o}`]).at(-1);
       const far = (m) => Math.min(...this.apes.map((a) => Math.hypot(a.x - m.hunter.x, a.z - m.hunter.z)));
       const [m] = this.awake.filter((o) => this.bears(o, s) && !o.attack).sort((a, b) => far(b) - far(a));
-      return m ? { i: game.monsters.indexOf(m), s, x: short(m.hunter.x), z: short(m.hunter.z) } : 'Nobody can change right now';
+      return m ? { i: game.monsters.indexOf(m), s, x: short(m.hunter.x), z: short(m.hunter.z), cost: BREEDS[s] } : 'Nobody can change right now';
     }
     if (k === 'en') {
-      if (this.extra >= MORE) return 'That is enough for one wave';
+      if (this.extra >= power(this.kit, 'en', 'more')) return 'That is enough for one wave';
       if (chapter.huge) return 'No room next to that one';
+      // Et kort sier hvem det er. Ellers er det en av dem som passer i bølgen.
+      const [own] = Array.isArray(list) ? list : [];
+      if (Object.hasOwn(FOES, own ?? '')) return this.open(own) ? 'Not that one yet' : { n: own, cost: costOf(own) };
       const able = (this.next?.v.length ? this.next.v : [...chapter.kinds].filter((o) => FOES[o]?.from <= chapter.wave)).filter((o) => FOES[o]?.cost <= 2 && chapter.kinds.has(o));
       return { n: able[Math.floor(Math.random() * able.length)] ?? 'vanlig' };
     }
@@ -123,7 +154,7 @@ export class Studio extends Stage {
   does(k, d) {
     const { chapter, game } = this;
     if (k === 'neste') {
-      this.next = { v: (Array.isArray(d.v) ? d.v : []).filter((o) => Object.hasOwn(FOES, o)).slice(0, PICKS), s: Object.hasOwn(STRAINS, d.s ?? '') ? d.s : null };
+      this.next = { v: (Array.isArray(d.v) ? d.v : []).filter((o) => Object.hasOwn(FOES, o)).slice(0, PICKS), s: Object.hasOwn(STRAINS, d.s ?? '') ? d.s : null, b: Object.hasOwn(CHIEFS, d.b ?? '') ? d.b : null };
       if (chapter.state === 'pause' && !chapter.net.follows) chapter.wait = Math.min(chapter.wait, WAITS[1]);
       return;
     }

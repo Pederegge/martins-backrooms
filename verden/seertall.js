@@ -31,6 +31,7 @@ const MOMENTS = {
   saved: [11, 'A second chance!'], spoilt: [-6, 'They did not need help'], clock: [6, 'Just enough time!'], armed: [5, 'Now they can fight!'], friend: [6, 'A friend came back!'], monster: [8, 'What IS that thing?'], alarm: [7, 'They stepped on the alarm!'], slip: [8, 'It slipped on a banana!'], spooky: [3, 'What was THAT noise?'], evolve: [5, 'The monsters changed!'],
   even: [13, 'What a fight! Dead even'], brink: [19, 'Won it with one life left!'], soft: [-8, 'That was too easy'], cruel: [-9, 'That was too cruel'], down: [2.5, 'Down it goes!'], golden: [6, 'They beat the superstar!'], boss: [18, 'THE BOSS IS DOWN!'],
   dodge: [3.5, 'Missed by a hair!'], block: [3, 'Blocked it!'], walk: [4, 'Here they come!'], extra: [4, 'One more? Oh no!'], rage: [5, 'Now they are ANGRY!'], card: [5, 'A power card!'],
+  combo: [8, 'Combo!'],
   ads: [-6, 'Nobody likes ads'], cut: [-11, 'Ads in the middle of a chase!'], roar: [3, 'The crowd goes wild!'], canned: [-1, 'Nobody else is cheering'],
 };
 const NEAR = 2.2;                    // så nær må det ha vært for at det var så vidt, i meter
@@ -73,8 +74,9 @@ export class Ratings {
   has(k) { return !this.opens[k] || this.open.has(k); }
 
   // Noe skjedde. Det tar litt tid før det synes på tallet.
-  moment(what, times = 1) {
-    const [points, words] = MOMENTS[what];
+  moment(what, times = 1, name = null) {
+    const [points, said] = MOMENTS[what];
+    const words = name ?? said;
     const change = points * times * (points > 0 ? this.room : 1);
     this.pool += change;
     if (points > 5) this.cheer = CHEERS;

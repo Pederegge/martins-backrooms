@@ -1,7 +1,8 @@
 // Det som ligger mellom rommet (tv.js) og skjermene: studioet, boka over sendingen, gjetningene og hva brillene husker.
 // Skjermene lytter med app.on(navn, f). Navnene er: studio (noe i studioet endret seg), bok (boka over sendingen), slutt (en sending er ferdig),
-// gjett (et spørsmål kom, ble svart på eller er borte), jakt (noen er jaget, eller ikke lenger), minne (studioet kom tilbake fra brillene), og er (alt om hvordan det står, fire ganger i sekundet).
+// gjett (et spørsmål kom, ble svart på eller er borte), jakt (noen er jaget, eller ikke lenger), minne (studioet kom tilbake fra brillene), kort (hånden endret seg), spilt (et kort gikk, eller ikke), kombo (to kort passet sammen), og er (alt om hvordan det står, fire ganger i sekundet).
 import { cleanKit } from '../verden/studioting.js';
+import { Hand, bossOf, deckOf, messageOf, priceNow, card } from './kort.js';
 import { Store, nameOf, packed, stars, unpacked } from './lager.js';
 
 export const store = new Store();
@@ -53,7 +54,7 @@ export class Calls {
 }
 
 export const app = {
-  heard: {}, tell: null, now: null, calls: null, last: null, chased: false, since: 0, strain: null,
+  heard: {}, tell: null, now: null, calls: null, last: null, chased: false, since: 0, strain: null, hand: null, trying: null,
 
   on(name, f) { (this.heard[name] ??= []).push(f); },
   says(name, what) { for (const f of this.heard[name] ?? []) f(what); },
@@ -82,6 +83,47 @@ export const app = {
 
   // Neste bølge i arenaen: hvem som kommer, og mutasjonen.
   sendWave(kinds, strain) { this.tell?.({ a: 'gjor', k: 'neste', v: kinds, ...(strain && { s: strain }) }); },
+
+  // --- Kortene ---
+
+  // Hånden følger stedet: én kortstokk til gangene og én til arenaen. Blar man mellom dem, begynner man på nytt.
+  deal(d) {
+    const place = !d.g ? null : d.x ? 'arena' : 'halls';
+    if ((this.hand?.place ?? null) !== place) { this.hand = place && new Hand(place, deckOf(store.now, place)); this.trying = null; this.says('kort', this.hand); }
+    if (!place) return;
+    // Seertallet åpnet noe du ikke eier. Det kortet er gjest i stokken din i kveld.
+    if (this.hand.invite(Object.keys(d.b), store.now.own)) this.says('kort', this.hand);
+  },
+
+  // Hva kortet koster nå, eller null hvis det ikke går an å spille det akkurat nå.
+  price(k) { return this.state ? priceNow(k, this.state) : null; },
+
+  // Bossen ved siden av stokken. Den er klar til hver femte bølge, og spilles med play('boss').
+  get boss() { return this.hand?.place === 'arena' ? bossOf(store.now) : null; },
+
+  // Spiller kort nummer i. at er stedet på kartet, hvis kortet trenger det. Kortet blir på hånden til spillet har sagt ja.
+  play(i, at = {}) {
+    const k = i === 'boss' ? this.boss : this.hand?.cards[i];
+    if (!k || !this.tell || (this.trying && performance.now() - this.trying.at < 2500)) return false;
+    const made = messageOf(k, this.state);
+    if (typeof made === 'string') { this.says('spilt', { k, ok: false, why: made }); return false; }
+    this.trying = { i, k, act: made.k, at: performance.now() };
+    this.tell({ a: 'gjor', ...made, ...at });
+    return true;
+  },
+
+  // Svaret fra spillet på det som ble spilt.
+  answered(act, why = null) {
+    const { trying: t } = this;
+    if (t?.act !== act) return;
+    this.trying = null;
+    if (!why && t.i !== 'boss' && this.hand?.cards[t.i] === t.k) { this.hand.play(t.i); this.says('kort', this.hand); }
+    this.says('spilt', { k: t.k, card: card(t.k), ok: !why, why });
+  },
+
+  swap(i) { const ok = !this.trying && this.hand?.swap(i); if (ok) this.says('kort', this.hand); return Boolean(ok); },
+
+  combo(k) { const found = store.found(k); this.says('kombo', { k, fresh: Boolean(found) }); this.prizes(found?.awards); },
 
   // Budsjett fra et minispill eller en gjetning. Spillet har det siste ordet om hvor mye.
   earns(p, g = 'spill') { this.tell?.({ a: 'spill', g, p }); },
@@ -114,12 +156,15 @@ export const app = {
     const delta = Math.min(2, (now - this.since) / 1000);
     this.since = now;
     if (d.k === 'ute') this.wrap();
+    this.state = d;
+    this.deal(d);
+    if (this.hand?.tick(delta)) this.says('kort', this.hand);
     this.says('er', d);
     this.calls?.watch(d, delta);
     const chased = Boolean(d.g && d.m.some((m) => m[2] === 1));
     if (chased !== this.chased) { this.chased = chased; this.says('jakt', chased); }
   },
 
-  end() { this.wrap(); if (this.calls?.now) this.says('gjett', { what: 'borte' }); Object.assign(this, { tell: null, calls: null, chased: false }); },
+  end() { this.wrap(); if (this.calls?.now) this.says('gjett', { what: 'borte' }); Object.assign(this, { tell: null, calls: null, chased: false, hand: null, trying: null, state: null }); },
 };
 store.changed(() => { if (app.strain && !store.now.own[`m_${app.strain}`]) app.strain = null; app.equip(); app.says('studio', store.now); });

@@ -21,7 +21,7 @@ export const POWER = {
   jubel: { loud: [1, 1.6, 2.2] },
   raseri: { lasts: [8, 10, 12] },
   evne: { cost: [40, 33, 26] },
-  en: { cost: [35, 29, 23] },
+  en: { more: [2, 3, 4] },
   kasse: { first: [45, 60, 75, 90] },         // disse to har trinn 0, for alle har dem litt fra før
   fans: { first: [20, 24, 28, 32] },
 };
@@ -43,7 +43,7 @@ export const THINGS = [
   { k: 'alarm', part: 'traps', name: 'Alarm plate', start: 0, price: [4, 4, 7], says: ['A red plate on the floor. Step on it, and a monster comes looking', 'Two monsters come looking', 'You can have two plates out'] },
   { k: 'lyd', part: 'traps', name: 'Spooky noise', start: 0, price: [2, 3, 4], says: ['Knocking and whispers from a spot you choose', 'Footsteps walk up to them', 'Longer, and it costs less'] },
   { k: 'monster', part: 'monsters', name: 'Send a monster', start: 1, price: [0, 3, 7], says: ['The closest monster goes where you point', 'Ready again sooner', 'Two monsters go together'] },
-  { k: 'mutant', part: 'monsters', name: 'Mutate', start: 0, price: [5, 4, 6], says: ['Turns a monster into something worse', 'Costs less', 'Costs even less'] },
+  { k: 'mutant', part: 'monsters', name: 'Mutate', start: 0, price: [5, 4, 6], says: ['Your mutation cards work in the halls too', 'They cost less there', 'They cost even less'] },
   { k: 'fart', part: 'monsters', name: 'Faster', start: 0, price: [4, 5], says: ['Makes all the monsters faster', 'Step two is open from the start'] },
   { k: 'sans', part: 'monsters', name: 'Sharper', start: 0, price: [4, 5], says: ['Makes all the monsters see and hear better', 'Step two is open from the start'] },
   { k: 'm_rask', part: 'mutations', name: 'Zippy', start: 1, price: [0], says: ['Small, blue and very quick'] },
@@ -59,12 +59,24 @@ export const THINGS = [
   { k: 'a_sagmann', part: 'fighters', name: 'Sword-Saw', start: 0, price: [6], says: ['Chains and saws. Comes from wave 4'] },
   { k: 'a_skjold', part: 'fighters', name: 'The shield', start: 0, price: [6], says: ['Hides behind a shield. Comes from wave 4'] },
   { k: 'a_kjempe', part: 'fighters', name: 'The giant', start: 0, price: [8], says: ['Huge and slow. Comes from wave 5'] },
-  { k: 'en', part: 'fighters', name: 'One more', start: 1, price: [0, 3, 5], says: ['Sends one more into the wave', 'Costs less', 'Costs even less'] },
+  { k: 'en', part: 'fighters', name: 'Bigger gate', start: 1, price: [0, 3, 5], says: ['Send two extra monsters into each fight', 'Three extra monsters', 'Four extra monsters'] },
   { k: 'raseri', part: 'fighters', name: 'Rage', start: 0, price: [3, 4, 5], says: ['Everyone in the arena gets angry for 8 seconds', '10 seconds', '12 seconds'] },
+  // Bossene. Én av dem kan stå klar ved siden av kortstokken. De to siste er så store at de bare kommer når spilleren er alene.
+  { k: 'b_golemboss', part: 'bosses', name: 'The rock', start: 0, price: [6], says: ['Throws stones and stamps'] },
+  { k: 'b_krabbeboss', part: 'bosses', name: 'The crab', start: 0, price: [6], says: ['Hard shell, and claws that grab'] },
+  { k: 'b_edderkoppboss', part: 'bosses', name: 'The spider', start: 0, price: [7], says: ['Eight legs, and very close'] },
+  { k: 'b_bukkboss', part: 'bosses', name: 'The ram', start: 0, price: [7], says: ['Runs straight at them'] },
+  { k: 'b_bamseboss', part: 'bosses', name: 'The teddy', start: 0, price: [8], says: ['Wants a hug. A hard one'] },
+  { k: 'b_ormboss', part: 'bosses', name: 'The worm', start: 0, price: [8], says: ['Digs, and comes up where you stand'] },
+  { k: 'b_flaggermusboss', part: 'bosses', name: 'The bat', start: 0, price: [9], says: ['Attacks from the air'] },
+  { k: 'b_romboss', part: 'bosses', name: 'The alien', start: 0, price: [10], says: ['Nobody knows what it wants'] },
+  { k: 'b_kjempeboss', part: 'bosses', name: 'The great giant', start: 0, price: [11], says: ['As tall as the gate'] },
+  { k: 'b_kraken', part: 'bosses', name: 'The deep one', start: 0, price: [14], says: ['Bigger than the arena. From wave 10'] },
+  { k: 'b_titan', part: 'bosses', name: 'The colossus', start: 0, price: [15], says: ['The biggest one there is. From wave 10'] },
   { k: 'evne', part: 'help', name: 'Power card', start: 0, price: [3, 4, 5], says: ['Drops a power card in the arena', 'Costs less', 'Costs even less'] },
   { k: 'tid', part: 'help', name: 'More time', start: 1, price: [0, 3, 5], says: ['+10 seconds on the clock', '+14 seconds', '+18 seconds'] },
   { k: 'liv', part: 'help', name: 'Extra life', start: 0, price: [3, 4, 7], says: ['Drops an extra life, once on each floor', 'Costs less', 'Twice on each floor'] },
-  { k: 'skall', part: 'help', name: 'Banana peel', start: 0, price: [3, 4, 5], says: ['A monster that steps on it falls over for 3 seconds', 'Falls over for longer, and you can have two', 'Even longer, and you can have three'] },
+  { k: 'skall', part: 'help', name: 'Banana peel', start: 1, price: [0, 4, 5], says: ['A monster that steps on it falls over for 3 seconds', 'Falls over for longer, and you can have two', 'Even longer, and you can have three'] },
   { k: 'roer', part: 'help', name: 'Iron pipe', start: 0, price: [4, 4, 5], says: ['Drops a pipe that lasts for 3 hits', 'Lasts for 5 hits', 'Lasts for 7 hits'] },
   { k: 'venn', part: 'help', name: 'Friend', start: 0, price: [4, 4, 5], says: ['Brings a lost friend back', 'Costs less', 'Costs even less'] },
   { k: 'kasse', part: 'show', name: 'Bigger budget', start: 0, price: [3, 5, 8], says: ['Every show starts with 60', 'Starts with 75', 'Starts with 90'] },
@@ -72,7 +84,7 @@ export const THINGS = [
   { k: 'reklame', part: 'show', name: 'Ad break', start: 1, price: [0, 3, 5], says: ['The monsters wait for 6 seconds, and you get 25', '7 seconds, and you get 32', '8 seconds, and you get 40'] },
   { k: 'jubel', part: 'show', name: 'Cheer', start: 1, price: [0, 2, 3], says: ['Lets them hear the crowd', 'A bigger crowd', 'The whole stadium'] },
 ];
-export const PARTS = [['traps', 'Traps'], ['monsters', 'Monsters'], ['mutations', 'Mutations'], ['fighters', 'Arena'], ['help', 'Help'], ['show', 'Show']];
+export const PARTS = [['traps', 'Traps'], ['monsters', 'Monsters'], ['mutations', 'Mutations'], ['fighters', 'Arena'], ['bosses', 'Bosses'], ['help', 'Help'], ['show', 'Show']];
 export const thing = (k) => THINGS.find((t) => t.k === k);
 export const startKit = () => Object.fromEntries(THINGS.map((t) => [t.k, t.start]));
 // Bare tall som finnes, slipper inn.
@@ -100,6 +112,44 @@ export const crowdText = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 
 const escapes = (b) => ['hair', 'away', 'fight'].reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);
 const fair = (b) => ['even', 'brink'].reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);
 export const starsOf = (b) => (b ? listOf(b).filter((s) => s.much(b) >= 1).length : 0);
+
+// Komboer: to kort som passer sammen, spilt rett etter hverandre. m_ er en hvilken som helst mutasjon. Hver av dem gir seere én gang i hver sending,
+// og én stjerne første gang du finner den. Listen skal bare bli lengre, for studioene husker dem etter nummeret.
+export const COMBOS = [
+  { k: 'spok', name: 'Ghost story', cards: ['lys', 'lyd'] },
+  { k: 'blindvei', name: 'Dead end', cards: ['port', 'monster'] },
+  { k: 'morke', name: 'Mind your feet', cards: ['alarm', 'lys'] },
+  { k: 'banan', name: 'Banana split', cards: ['skall', 'monster'] },
+  { k: 'kamp', name: 'Fight night', cards: ['roer', 'monster'] },
+  { k: 'pause', name: 'Doctor on set', cards: ['reklame', 'liv'] },
+  { k: 'tilbake', name: 'The comeback', cards: ['liv', 'jubel'] },
+  { k: 'gjensyn', name: 'The reunion', cards: ['venn', 'jubel'] },
+  { k: 'stjerne', name: 'Star entrance', cards: ['m_', 'jubel'] },
+  { k: 'labben', name: 'Mad science', cards: ['m_', 'lys'] },
+  { k: 'storliten', name: 'Little and large', cards: ['a_liten', 'a_kjempe'] },
+  { k: 'riddere', name: 'Old rivals', cards: ['a_kriger', 'a_skjold'] },
+  { k: 'tommer', name: 'Timber!', cards: ['a_sag', 'a_sagmann'] },
+  { k: 'falsk', name: 'Double trouble', cards: ['a_mutant', 'm_'] },
+  { k: 'kjempestjerne', name: 'Big star', cards: ['a_kjempe', 'm_gull'] },
+  { k: 'sint', name: 'Banana drama', cards: ['raseri', 'skall'] },
+  { k: 'rettferdig', name: 'Fair is fair', cards: ['raseri', 'evne'] },
+  { k: 'ekstra', name: 'Encore!', cards: ['raseri', 'jubel'] },
+];
+const COMBO = 20; // sekunder mellom de to kortene, høyst
+const suits = (want, card) => (want === 'm_' ? card.startsWith('m_') : want === card);
+// Holder styr på hva som er spilt. add(kortene som nettopp ble spilt, sekunder på klokka) svarer med komboene det ga.
+export class Combos {
+  constructor() { this.late = []; this.had = new Set(); }
+  add(cards, now) {
+    this.late = this.late.filter((o) => now - o.at <= COMBO);
+    const old = this.late.map((o) => o.c);
+    this.late.push(...cards.map((c) => ({ c, at: now })));
+    const all = [...old, ...cards];
+    const won = COMBOS.filter(({ k, cards: [a, b] }) => !this.had.has(k) && cards.some((c) => suits(a, c) || suits(b, c)) && all.some((c) => suits(a, c)) && all.some((c) => suits(b, c)));
+    for (const o of won) this.had.add(o.k);
+    return won;
+  }
+}
 
 // Navnet på studioet trekkes av disse ordene, og sendes som to tall. Ingen skriver noe selv.
 export const FIRST = ['Golden', 'Wild', 'Midnight', 'Jungle', 'Turbo', 'Royal', 'Lucky', 'Electric', 'Thunder', 'Secret', 'Cosmic', 'Hairy', 'Jumbo', 'Sunny', 'Crazy', 'Velvet'];

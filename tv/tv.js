@@ -125,8 +125,9 @@ function hear(d, from) {
   if (d.a === 'syn') eyes.see(d);
   if (d.a === 'bok') app.book(d);
   if (d.a === 'minne') app.remembers(d.s);
-  if (d.a === 'nix') show.hint(d.y, 'bad');
-  if (d.a === 'gjor') show.done(d);
+  if (d.a === 'nix') { show.hint(d.y, 'bad'); app.answered(d.k, d.y); }
+  if (d.a === 'gjor') { show.done(d); app.answered(d.k); }
+  if (d.a === 'kombo') app.combo(d.k);
 }
 
 // Skjermen på mobilen skal ikke slukke midt i en runde.

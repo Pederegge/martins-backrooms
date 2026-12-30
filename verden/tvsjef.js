@@ -5,7 +5,7 @@
 import { number, short } from './fellesskap.js';
 import { level } from './nivaa.js';
 import { homeApe } from '../monstre/valgt.js';
-import { STRAINS, cleanKit, power, startKit, studioName } from './studioting.js';
+import { Combos, STRAINS, cleanKit, power, startKit, studioName } from './studioting.js';
 
 // Av til den er prøvd hjemme. Åpne spillet med ?tv én gang, så husker det det. ?tv=0 slår den av igjen.
 const LABEL = 'chimps.tv';
@@ -30,7 +30,7 @@ const GAMES = { spill: { most: 20, wait: 18 }, gjett: { most: 6, wait: 10 } }; /
 // Studioene som har vært her, så Produsenten kan fortsette på en annen mobil eller datamaskin. De ligger bare i nettleseren her.
 // Den som slippes inn, får bare det studioet som er deres. Er siden helt ny, er det spilleren som velger om den skal få et av dem, i pausemenyen.
 const KEPT = 'chimps.studioer';
-const [KEEPS, BIGGEST] = [4, 900]; // så mange, og så mange tegn kan hvert av dem være
+const [KEEPS, BIGGEST] = [4, 1400]; // så mange, og så mange tegn kan hvert av dem være
 
 const none = () => ({ fart: 0, sans: 0 }); // hvor langt TV-sjefen har utviklet monstrene
 
@@ -139,21 +139,31 @@ export class TvShow {
   }
 
   // TV-sjefen trykket på noe. Svaret er hva som ble gjort, eller hvorfor det ikke gikk.
-  wants({ k, x, z, n, s, v }) {
+  wants({ k, x, z, n, s, v, b }) {
     const { studio } = this;
     const act = studio && Object.hasOwn(studio.acts, k) ? studio.acts[k] : null;
     if (!act) return;
     const no = (why) => this.room.tell('tv', { a: 'nix', k, n: number(n, 0, 1e6), y: why }, this.seat);
-    if (this.power < act.cost) { no('Not enough budget'); return; }
     if (this.waits[k] > 0) { no('Wait a moment'); return; }
-    const made = studio.plan(k, number(x, 0, 64), number(z, 0, 64), Object.hasOwn(STRAINS, s ?? '') && this.kit[`m_${s}`] ? s : null, v);
+    const made = studio.plan(k, number(x, 0, 64), number(z, 0, 64), Object.hasOwn(STRAINS, s ?? '') && this.kit[`m_${s}`] ? s : null, v, b);
     if (typeof made === 'string') { no(made); return; }
-    this.power -= act.cost;
+    const { cost = act.cost, ...rest } = made; // i arenaen kommer prisen an på hvem det er
+    if (this.power < cost) { no('Not enough budget'); return; }
+    const played = k === 'neste' ? [...rest.v.map((o) => `a_${o}`), ...(rest.s ? [`m_${rest.s}`] : [])] : k === 'en' ? [`a_${rest.n}`] : k === 'mutant' ? [`m_${rest.s}`] : [k];
+    this.power -= cost;
     this.waits[k] = act.wait;
     this.beat = 0;
-    this.room.tell('tv', { a: 'gjor', k, ...made }); // til alle, også nettsiden, som ser at det gikk
-    studio.does(k, made);
+    this.room.tell('tv', { a: 'gjor', k, ...rest }); // til alle, også nettsiden, som ser at det gikk
+    studio.does(k, rest);
     studio.judged(k);
+    this.combine(played);
+  }
+
+  // To kort som passer sammen, gir flere seere. Hver kombo teller én gang i hver sending.
+  combine(played) {
+    const { book, clock } = this.ratings;
+    if (this.combos?.r !== book.r) { this.combos = new Combos(); this.combos.r = book.r; }
+    for (const { k, name } of this.combos.add(played, clock)) { this.ratings.moment('combo', 1, `Combo: ${name}`); this.room.tell('tv', { a: 'kombo', k }, this.seat); }
   }
 
   // Det Produsenten eier fra før. Se studioting.js. Kjøper den noe midt i en sending, kommer det på nytt.

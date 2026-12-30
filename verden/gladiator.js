@@ -59,6 +59,7 @@ const GUNMAN = 'miniboss'; // han skyter med blasteren du får. Han er bygget av
 const CHIEFS = [
   { kind: GUNMAN, blows: TOUGH[0] + TOUGH[1] }, null, null, { kind: 'golemboss', blows: 16 }, { kind: 'krabbeboss', blows: 17 }, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'flaggermusboss', blows: 27 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 80 }, { kind: 'kraken', blows: 66 },
 ];
+export const blowsOf = (kind, wave) => (BIGGEST[kind] ? BIGGEST[kind][Math.min(1, Math.max(0, wave / BOSS - 2))] : Math.min([12, 24][wave / BOSS - 1] ?? 99, CHIEFS.find((c) => c?.kind === kind).blows)); // når Produsenten velger bossen. De første gangene tåler den mindre
 const BIGGEST = { titan: [46, 54], kraken: [36, 44] }; // slagene de tåler på bølge 10 og på bølge 15
 const MET = 'apeduction.sistekjempe';
 export const HUGE = { titan: Colossus, kraken: Deep };
@@ -409,7 +410,7 @@ export class Gladiator {
     this.wave++;
     if (!company) tide.set(0);
     const boss = this.wave % BOSS === 0;
-    this.chief = boss ? chiefOf(this.wave, company ? new Set([...this.bodies].filter((k) => !(k in HUGE))) : this.bodies, Math.random, this.met) : null;
+    this.chief = boss ? this.booker?.chief(this.wave, company) ?? chiefOf(this.wave, company ? new Set([...this.bodies].filter((k) => !(k in HUGE))) : this.bodies, Math.random, this.met) : null;
     if (boss) this.chief = { ...this.chief, blows: this.chief.blows * rules().tough * (1 + TEAM.gladiator.boss * others) };
     if (this.wave === 2 * BOSS && this.chief.kind in HUGE) try { localStorage.setItem(MET, this.chief.kind); } catch { /* da kommer den samme først neste gang */ }
     const booked = this.booker?.picks() ?? null; // Produsenten kan ha valgt hvem som kommer
@@ -463,7 +464,7 @@ export class Gladiator {
     this.cheer(7);
     this.score();
     this.shut = true;
-    const what = this.prize || this.gunman ? 'blaster' : prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
+    const what = this.prize || this.gunman || (this.wave === BOSS && !game.blaster.owned) ? 'blaster' : prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
     this.bowed ||= what === 'bue';
     this.prize ??= quest.addItem(what, this.spot, what === 'evne' ? this.newSkill() : undefined);
     // Kommer figuren hans sent, venter skjoldet til en bølge der han er med.
