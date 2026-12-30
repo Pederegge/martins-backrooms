@@ -1,9 +1,12 @@
 // Det som ligger mellom rommet (tv.js) og skjermene: studioet, boka over sendingen, gjetningene og hva brillene husker.
-// Skjermene lytter med app.on(navn, f). Navnene er: studio (noe i studioet endret seg), bok (boka over sendingen), slutt (en sending er ferdig),
+// Skjermene lytter med app.on(navn, f). Navnene er: studio (noe i studioet endret seg), bok (boka over sendingen), slutt (en sending er ferdig, med reprisen i clips og avisene i pages),
 // gjett (et spørsmål kom, ble svart på eller er borte), jakt (noen er jaget, eller ikke lenger), minne (studioet kom tilbake fra brillene), kort (hånden endret seg), spilt (et kort gikk, eller ikke), kombo (to kort passet sammen), og er (alt om hvordan det står, fire ganger i sekundet).
 import { cleanKit } from '../verden/studioting.js';
+import { themeOf } from '../verden/klestema.js';
+import { clip, emptyAlbum, papers } from './avis.js';
 import { Hand, bossOf, deckOf, messageOf, priceNow, card } from './kort.js';
 import { Store, nameOf, packed, stars, unpacked } from './lager.js';
+import { Replay } from './reprise.js';
 
 export const store = new Store();
 const CALL = { wait: 22, asks: 7, floor: 32, pays: 6 }; // sekunder mellom hvert spørsmål, så lenge kan man svare, når vi spør om portalen, og budsjettet for riktig svar
@@ -54,7 +57,7 @@ export class Calls {
 }
 
 export const app = {
-  heard: {}, tell: null, now: null, calls: null, last: null, chased: false, since: 0, strain: null, hand: null, trying: null,
+  heard: {}, tell: null, now: null, calls: null, last: null, chased: false, since: 0, strain: null, replay: new Replay(), faces: new Set(), hand: null, trying: null,
 
   on(name, f) { (this.heard[name] ??= []).push(f); },
   says(name, what) { for (const f of this.heard[name] ?? []) f(what); },
@@ -79,10 +82,13 @@ export const app = {
     if (back) this.says('minne', { name: nameOf(store.now), stars: stars(store.now) });
   },
 
-  equip() { this.tell?.({ a: 'utstyr', e: cleanKit(store.now.own), i: store.now.id, n: store.now.name, s: packed(store.now), ...(store.empty && { o: 1 }) }); },
+  equip() { this.tell?.({ a: 'utstyr', e: cleanKit(store.now.own), i: store.now.id, n: store.now.name, s: packed(store.now), l: { coat: store.now.coat, entrance: store.now.entrance }, ...(store.empty && { o: 1 }) }); },
 
   // Neste bølge i arenaen: hvem som kommer, og mutasjonen.
   sendWave(kinds, strain) { this.tell?.({ a: 'gjor', k: 'neste', v: kinds, ...(strain && { s: strain }) }); },
+
+  // Porten åpnes nå, uten å vente til tiden er ute.
+  openGate() { this.tell?.({ a: 'gjor', k: 'klar' }); },
 
   // --- Kortene ---
 
@@ -148,7 +154,13 @@ export const app = {
     const book = this.now;
     if (!book) return;
     Object.assign(this, { now: null, last: book.r });
-    this.says('slutt', { book, ...store.wrap(book) });
+    const clips = this.replay.top();
+    const pages = papers(book, { studio: nameOf(store.now), theme: themeOf(), outfit: book.o, faces: [...this.faces] });
+    this.replay.clear();
+    this.faces.clear();
+    const ends = store.wrap(book);
+    if (ends.real) clip(pages);
+    this.says('slutt', { book, clips, pages, ...ends });
   },
 
   watch(d) {
@@ -157,6 +169,8 @@ export const app = {
     this.since = now;
     if (d.k === 'ute') this.wrap();
     this.state = d;
+    this.replay.take(d, delta);
+    if (d.g) for (const m of d.m) if (typeof m[4] === 'string' && this.faces.size < 8) this.faces.add(m[4]);
     this.deal(d);
     if (this.hand?.tick(delta)) this.says('kort', this.hand);
     this.says('er', d);
@@ -164,6 +178,9 @@ export const app = {
     const chased = Boolean(d.g && d.m.some((m) => m[2] === 1));
     if (chased !== this.chased) { this.chased = chased; this.says('jakt', chased); }
   },
+
+  // Sletter alt mobilen husker: studioet og avisene.
+  forget() { store.forget(); emptyAlbum(); },
 
   end() { this.wrap(); if (this.calls?.now) this.says('gjett', { what: 'borte' }); Object.assign(this, { tell: null, calls: null, chased: false, hand: null, trying: null, state: null }); },
 };

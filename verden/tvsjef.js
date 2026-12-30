@@ -5,7 +5,9 @@
 import { number, short } from './fellesskap.js';
 import { level } from './nivaa.js';
 import { homeApe } from '../monstre/valgt.js';
-import { Combos, STRAINS, cleanKit, power, startKit, studioName } from './studioting.js';
+import { whole } from './helstil.js';
+import { themeOf } from './klestema.js';
+import { COATS, Combos, ENTRANCES, STRAINS, cleanKit, power, startKit, studioName } from './studioting.js';
 
 // Av til den er prøvd hjemme. Åpne spillet med ?tv én gang, så husker det det. ?tv=0 slår den av igjen.
 const LABEL = 'chimps.tv';
@@ -32,6 +34,9 @@ const GAMES = { spill: { most: 20, wait: 18 }, gjett: { most: 6, wait: 10 } }; /
 const KEPT = 'chimps.studioer';
 const [KEEPS, BIGGEST] = [4, 1400]; // så mange, og så mange tegn kan hvert av dem være
 
+// Pynten Produsenten har valgt til monstrene. Bare det vi kjenner, slipper inn.
+const looksOf = (l) => ({ coat: COATS.find((c) => c.k === l?.coat)?.k ?? null, entrance: ENTRANCES.find((e) => e.k === l?.entrance)?.k ?? null });
+const THEME = 7;                   // sekunder inne i en sending før spilleren får høre kveldens tema
 const none = () => ({ fart: 0, sans: 0 }); // hvor langt TV-sjefen har utviklet monstrene
 
 const people = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : `${Math.round(n / 1e4) * 10} 000`);
@@ -45,7 +50,7 @@ function keep({ i, n, s }) {
 export class TvShow {
   constructor(together) {
     const { room, game } = together;
-    Object.assign(this, { together, room, game, asks: new Set(), seat: null, host: null, studio: null, ratings: null, tech: none(), kit: startKit(), power: 45, waits: {}, beat: 0, page: 0, eyes: false, look: 0, sent: '', shut: 0 });
+    Object.assign(this, { together, room, game, asks: new Set(), seat: null, host: null, studio: null, ratings: null, tech: none(), kit: startKit(), looks: looksOf(null), power: 45, waits: {}, beat: 0, page: 0, eyes: false, look: 0, sent: '', shut: 0 });
     room.on('tv', ({ seat }) => this.came(seat));
     room.on('tvborte', ({ seat }) => this.left(seat));
     room.on('borte', ({ seat }) => { if (seat === this.host) Object.assign(this, { host: null, seat: null }); });
@@ -99,7 +104,7 @@ export class TvShow {
     const [seat] = this.asks;
     if (seat === undefined) return;
     this.asks.delete(seat);
-    Object.assign(this, { seat, blank: false, met: false, ratings: null, tech: none(), kit: startKit(), host: this.room.seat, power: 45, waits: {}, sent: '', beat: 0 });
+    Object.assign(this, { seat, blank: false, met: false, ratings: null, tech: none(), kit: startKit(), looks: looksOf(null), told: false, host: this.room.seat, power: 45, waits: {}, sent: '', beat: 0 });
     this.room.tell('tv', { a: 'ja' }, seat);
     this.tellTeam();
     this.game.sound?.once('ping');
@@ -115,7 +120,7 @@ export class TvShow {
   }
 
   // De andre på laget får vite hvem som er TV-sjef, så de ikke blir spurt de også.
-  tellTeam() { for (const seat of this.room.people.keys()) this.room.tell('tv', { a: 'sjef', s: this.seat, u: this.tech, e: this.kit }, seat); }
+  tellTeam() { for (const seat of this.room.people.keys()) this.room.tell('tv', { a: 'sjef', s: this.seat, u: this.tech, e: this.kit, l: this.looks }, seat); }
 
   // --- Meldingene ---
 
@@ -132,24 +137,24 @@ export class TvShow {
     }
     if (d.a === 'sjef') {
       if (this.mine && Number.isInteger(d.s)) return; // du sa ja først
-      if (Number.isInteger(d.s) && room.tvs.has(d.s)) { this.asks.clear(); Object.assign(this, { seat: d.s, host: from }); this.learn(d.u); this.kit = cleanKit(d.e); room.stamp++; } else if (from === this.host) this.stop();
+      if (Number.isInteger(d.s) && room.tvs.has(d.s)) { this.asks.clear(); Object.assign(this, { seat: d.s, host: from }); this.learn(d.u); this.kit = cleanKit(d.e); this.looks = looksOf(d.l); room.stamp++; } else if (from === this.host) this.stop();
       return;
     }
     if (d.a === 'gjor' && from === this.host) this.studio?.does(String(d.k), d);
   }
 
   // TV-sjefen trykket på noe. Svaret er hva som ble gjort, eller hvorfor det ikke gikk.
-  wants({ k, x, z, n, s, v, b }) {
+  wants({ k, x, z, n, s, v, b, i }) {
     const { studio } = this;
     const act = studio && Object.hasOwn(studio.acts, k) ? studio.acts[k] : null;
     if (!act) return;
     const no = (why) => this.room.tell('tv', { a: 'nix', k, n: number(n, 0, 1e6), y: why }, this.seat);
     if (this.waits[k] > 0) { no('Wait a moment'); return; }
-    const made = studio.plan(k, number(x, 0, 64), number(z, 0, 64), Object.hasOwn(STRAINS, s ?? '') && this.kit[`m_${s}`] ? s : null, v, b);
+    const made = studio.plan(k, number(x, 0, 64), number(z, 0, 64), Object.hasOwn(STRAINS, s ?? '') && this.kit[`m_${s}`] ? s : null, v, b, i);
     if (typeof made === 'string') { no(made); return; }
     const { cost = act.cost, ...rest } = made; // i arenaen kommer prisen an på hvem det er
     if (this.power < cost) { no('Not enough budget'); return; }
-    const played = k === 'neste' ? [...rest.v.map((o) => `a_${o}`), ...(rest.s ? [`m_${rest.s}`] : [])] : k === 'en' ? [`a_${rest.n}`] : k === 'mutant' ? [`m_${rest.s}`] : [k];
+    const played = k === 'neste' ? [...rest.v.map((o) => `a_${o}`), ...(rest.s ? [`m_${rest.s}`] : [])] : k === 'en' ? [`a_${rest.n}`] : k === 'klar' ? [] : k === 'mutant' ? [`m_${rest.s}`] : [k];
     this.power -= cost;
     this.waits[k] = act.wait;
     this.beat = 0;
@@ -167,8 +172,9 @@ export class TvShow {
   }
 
   // Det Produsenten eier fra før. Se studioting.js. Kjøper den noe midt i en sending, kommer det på nytt.
-  equips({ e, i, n, s, o }) {
+  equips({ e, i, n, s, o, l }) {
     const before = this.kit;
+    this.looks = looksOf(l);
     this.kit = cleanKit(e);
     if (!this.ratings) this.power = power(this.kit, 'kasse', 'first');
     for (const k of Object.keys(this.kit)) if (this.kit[k] > 0 && !before[k]) this.ratings?.open.add(k);
@@ -200,7 +206,10 @@ export class TvShow {
   }
 
   // Boka over sendingen, så nettsiden kan vise hvorfor tallet ble som det ble, og gi stjerner.
-  tellBook() { const { book } = this.ratings; this.room.tell('tv', { a: 'bok', ...book, t: Math.round(book.t) }, this.seat); }
+  tellBook() { const { book } = this.ratings; this.room.tell('tv', { a: 'bok', ...book, t: Math.round(book.t), o: this.outfit }, this.seat); }
+
+  // Hva apen har på seg, så avisene kan skrive om det. Se klestema.js.
+  get outfit() { const { ape, head, fur, ...rest } = whole(); return { f: fur ?? null, s: Object.values(rest).filter((v) => typeof v === 'string').slice(0, 12) }; }
 
   // Penger rett inn i budsjettet.
   reward(much) { this.power = Math.min(FULL, this.power + much); }
@@ -235,6 +244,7 @@ export class TvShow {
       for (const k of Object.keys(this.waits)) this.waits[k] = Math.max(0, this.waits[k] - delta);
     }
     if (!still && studio) this.rate(delta);
+    if (!still && !this.told && studio?.live && this.ratings.book.t > THEME && !studio.foes.some((f) => f.hunts)) { this.told = true; const { name, says } = themeOf(); game.say(`Tonight on TV: ${name}\n${says}`, 4); }
     // Gikk noen på noe? Verten sier fra til alle.
     const trod = !still && studio?.live ? studio.trod() : null;
     if (trod) { room.tell('tv', { a: 'gjor', k: 'utlost', ...trod }); studio.does('utlost', trod); this.ratings?.moment(trod.t ? 'slip' : 'alarm'); }

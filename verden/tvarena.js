@@ -11,7 +11,7 @@ import { STRAINS, power } from './studioting.js';
 import { LIVES, Stage } from './tvscene.js';
 
 const ACTS = {
-  neste: { cost: 0, wait: 0.4 }, mutant: { cost: 20, wait: 8 }, en: { cost: 35, wait: 6 }, raseri: { cost: 30, wait: 22 },
+  neste: { cost: 0, wait: 0.4 }, klar: { cost: 0, wait: 1 }, mutant: { cost: 20, wait: 8 }, en: { cost: 35, wait: 6 }, raseri: { cost: 30, wait: 22 },
   liv: { cost: 55, wait: 25 }, evne: { cost: 40, wait: 25 }, skall: { cost: 25, wait: 8 }, reklame: { cost: 0, wait: 45 }, jubel: { cost: 0, wait: 6 },
 };
 // Kortene: hva det koster å sette et monster i neste bølge, etter hvor tungt det er i gladiator.js, og hva mutasjonene koster.
@@ -23,7 +23,7 @@ const OWN = { evne: ['cost'], liv: ['cost'] };
 const ALL = ['vanlig', 'liten', 'kryper', 'stor']; // dem kan alle sende
 const EARLY = 2;                      // så mange bølger før de ellers kommer, kan de velges
 const PICKS = 3;                      // høyst så mange slag i en bølge
-const WAITS = [12, 4];                // så lenge venter neste bølge på Produsenten, i sekunder, og når valget er tatt
+const WAITS = [14, 2];                // så lenge venter neste bølge på Produsenten, i sekunder, og når porten åpnes (klar) eller er full
 const BRED = (wave) => Math.min(3, 1 + Math.floor(wave / 4)); // så mange i bølgen er muterte
 const PLAIN = ['lyser', 'gull'];      // mutasjonene en boss tåler. De andre endrer størrelsen, og da passer ikke slagene
 const RAGE = { windup: 0.82, pause: 0.5, together: 1 };
@@ -35,6 +35,17 @@ export class Studio extends Stage {
     const { kit } = this;
     if (show.ratings?.constructor !== ArenaRatings) show.ratings = new ArenaRatings({ first: power(kit, 'fans', 'first'), owns: Object.keys(ARENA_OPENS).filter((k) => kit[k] > 0) });
     chapter.booker = this;
+    this.hire();
+  }
+
+  // Fiender som ikke er med i spillet fra før, hentes først når Produsenten har dem.
+  async hire() {
+    const { chapter, game, kit } = this;
+    if (this.hiring || !kit.a_vakt || chapter.kinds.has('vakt') || chapter.waiting.some(([k]) => k === 'vakt')) return;
+    this.hiring = true;
+    const learn = await game.recruit('vakt').catch((error) => console.warn('vakt', error));
+    if (learn && !this.gone && !chapter.gone) chapter.waiting.push(['vakt', learn]);
+    this.hiring = false;
   }
 
   get acts() {
@@ -51,7 +62,7 @@ export class Studio extends Stage {
   // Hvem Produsenten kan velge nå: 0 er at det går, 1 at den må låses opp, og ellers bølgen den kan komme fra.
   open(kind) {
     if (!ALL.includes(kind) && !this.kit[`a_${kind}`]) return 1;
-    const from = FOES[kind].from - EARLY;
+    const from = kind === 'vakt' ? FOES.kriger.from - EARLY : FOES[kind].from - EARLY;
     return this.chapter.wave + 1 < from ? from : this.chapter.kinds.has(kind) ? 0 : -1; // -1 er at figuren ikke er hentet ennå
   }
 
@@ -76,7 +87,8 @@ export class Studio extends Stage {
     if (!(kind in HUGE)) { this.chapter.learnNow(body); if (!this.chapter.bodies.has(body)) return null; }
     return { kind, blows: blowsOf(kind, wave) };
   }
-  get waits() { return WAITS[this.next ? 1 : 0]; }
+  get waits() { return WAITS[this.set ? 1 : 0]; }
+  get set() { return this.next?.v.length >= PICKS; }
 
   // De store er ikke vanlige monstre, men de skal også synes på kartet.
   get giant() { const { huge } = this.chapter; const at = huge?.alive ? huge.root?.position ?? huge.figure?.root?.position : null; return at ? { x: at.x, z: at.z } : null; }
@@ -89,13 +101,13 @@ export class Studio extends Stage {
       b: Object.fromEntries(Object.entries(this.acts).map(([k, a]) => [k, a.cost])), o: this.shut, ...this.show.ratings.news,
       j: this.peels.map((o) => [short(o.x), short(o.z), 1]), r: [], s: [],
       p: this.apes.map((a, i) => (i ? at(a) : [...at(a), short(Math.atan2(game.forward.x, game.forward.z))])),
-      m: [...this.awake.map((m) => [...at(m.hunter), m.attack ? 1 : 0, m.strain ?? 0, m.name, Math.round(100 * Math.min(1, m.health / (this.up.get(m) || m.health || 1)))]), ...(giant ? [[...at(giant), 1, 0, chapter.chief.kind, 100]] : [])],
-      // x er det som bare finnes i arenaen: hvor i kampen vi er, hvor mange som er igjen, sekunder til neste bølge, valget til den, om den er en boss, bossen som er valgt (y), hvor mange ekstra som kan sendes inn nå (r), og hvem som kan velges (k, og bossene i h).
-      x: { s: chapter.state, n: chapter.foes, w: Math.max(0, Math.ceil(chapter.wait)), v: this.next?.v ?? null, m: this.next?.s ?? 0, b: this.bossy ? 1 : 0, y: this.next?.b ?? 0, r: Math.max(0, power(this.kit, 'en', 'more') - this.extra), h: this.bossy ? Object.fromEntries(Object.keys(CHIEFS).map((k) => [k, this.ready(k)])) : 0, k: Object.fromEntries(Object.keys(FOES).map((k) => [k, this.open(k)])), c: chapter.chief?.kind ?? 0 },
+      m: [...this.awake.map((m) => [...at(m.hunter), m.attack ? 1 : 0, m.strain ?? 0, m.name, Math.round(100 * Math.min(1, m.health / (this.up.get(m) || m.health || 1))), game.monsters.indexOf(m), m.hunter.stun > 0 ? 1 : 0]), ...(giant ? [[...at(giant), 1, 0, chapter.chief.kind, 100, 99, 0]] : [])], // nummeret er det samme så lenge monsteret er oppe, og 1 til slutt er at det ligger nede
+      // x er det som bare finnes i arenaen: hvor i kampen vi er, hvor mange som er igjen, sekunder til neste bølge, valget til den, om den er en boss, bossen som er valgt (y), hvor mange ekstra som kan sendes inn nå (r), om apen har et evnekort, om de er sinte og om det er reklame (f), og hvem som kan velges (k, og bossene i h).
+      x: { s: chapter.state, n: chapter.foes, w: Math.max(0, Math.ceil(chapter.wait)), v: this.next?.v ?? null, m: this.next?.s ?? 0, b: this.bossy ? 1 : 0, y: this.next?.b ?? 0, f: [game.skills.owned.size ? 1 : 0, this.rage > 0 ? 1 : 0, this.adverts > 0 ? 1 : 0], r: Math.max(0, power(this.kit, 'en', 'more') - this.extra), h: this.bossy ? Object.fromEntries(Object.keys(CHIEFS).map((k) => [k, this.ready(k)])) : 0, k: Object.fromEntries(Object.keys(FOES).map((k) => [k, this.open(k)])), c: chapter.chief?.kind ?? 0 },
     };
   }
 
-  plan(k, x, z, strain = null, list = null, boss = null) {
+  plan(k, x, z, strain = null, list = null, boss = null, on = null) {
     const { chapter, game } = this;
     // Neste bølge kan velges hele tiden, også midt i kampen.
     if (k === 'neste') {
@@ -108,6 +120,7 @@ export class Studio extends Stage {
       const { v: had = [], s: bred = null, b: big = null } = this.next ?? {};
       return { v, s: strain, b, cost: (b && b !== big ? CHIEFS[b] : 0) + v.filter((o) => !had.includes(o)).reduce((n, o) => n + costOf(o), 0) + (strain && strain !== bred ? BREEDS[strain] : 0) }; // det som alt står bak porten, er betalt
     }
+    if (k === 'klar') return chapter.state === 'pause' ? {} : 'Not right now';
     if (!this.live) return 'Not right now';
     if (k === 'jubel') return {};
     if (['mutant', 'en', 'raseri', 'reklame', 'skall'].includes(k) && !this.fighting) return 'Wait for the next wave';
@@ -115,7 +128,10 @@ export class Studio extends Stage {
     if (k === 'mutant') {
       const s = strain ?? Object.keys(STRAINS).filter((o) => this.kit[`m_${o}`]).at(-1);
       const far = (m) => Math.min(...this.apes.map((a) => Math.hypot(a.x - m.hunter.x, a.z - m.hunter.z)));
-      const [m] = this.awake.filter((o) => this.bears(o, s) && !o.attack).sort((a, b) => far(b) - far(a));
+      // Kortet kan legges på ett bestemt monster. Ellers er det det som står lengst unna.
+      const aimed = Number.isInteger(on) ? game.monsters[on] : null;
+      if (aimed && !(this.awake.includes(aimed) && this.bears(aimed, s))) return 'That one can not change';
+      const [m] = aimed ? [aimed] : this.awake.filter((o) => this.bears(o, s) && !o.attack).sort((a, b) => far(b) - far(a));
       return m ? { i: game.monsters.indexOf(m), s, x: short(m.hunter.x), z: short(m.hunter.z), cost: BREEDS[s] } : 'Nobody can change right now';
     }
     if (k === 'en') {
@@ -155,9 +171,10 @@ export class Studio extends Stage {
     const { chapter, game } = this;
     if (k === 'neste') {
       this.next = { v: (Array.isArray(d.v) ? d.v : []).filter((o) => Object.hasOwn(FOES, o)).slice(0, PICKS), s: Object.hasOwn(STRAINS, d.s ?? '') ? d.s : null, b: Object.hasOwn(CHIEFS, d.b ?? '') ? d.b : null };
-      if (chapter.state === 'pause' && !chapter.net.follows) chapter.wait = Math.min(chapter.wait, WAITS[1]);
+      if (this.set) this.gate();
       return;
     }
+    if (k === 'klar') { this.gate(); return; }
     if (k === 'mutant' || k === 'avl') { const m = game.monsters[Math.round(number(d.i, 0, 99))]; if (m && m.away <= 0 && Object.hasOwn(STRAINS, d.s ?? '')) this.breed(m, d.s); return; }
     if (k === 'en') {
       this.extra++;
@@ -190,6 +207,9 @@ export class Studio extends Stage {
     if (k === 'jubel') { chapter.cheer(3 + (this.kit.jubel ?? 1)); return; }
     if (k === 'utlost') this.sprung(d);
   }
+
+  // Porten åpnes, og bølgen kommer.
+  gate() { const { chapter } = this; if (chapter.state === 'pause' && !chapter.net.follows) chapter.wait = Math.min(chapter.wait, WAITS[1]); }
 
   // Roer dem ned igjen. Har bølgen byttet tempo imens, er det det nye som gjelder.
   calm() { const { crowd } = this.game; if (this.mad && crowd.pace === this.mad) crowd.pace = this.kept; Object.assign(this, { rage: 0, mad: null, kept: null }); }
@@ -224,6 +244,7 @@ export class Studio extends Stage {
     for (const m of game.monsters) if (m.strain && m.away > 0) m.strain = m.aura = m.bred = null;
     super.update(delta);
     if (this.rage > 0 && (this.rage -= delta) <= 0) this.calm();
+    if (this.kit !== this.hired) { this.hired = this.kit; this.hire(); }
     if (chapter.wave < this.wave) Object.assign(this, { gifts: 0, next: null, bred: null, extra: 0 }); // en ny kamp
     if (chapter.wave > this.wave) {
       this.bred = this.next?.s ? { s: this.next.s, left: BRED(chapter.wave) } : null;

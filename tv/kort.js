@@ -19,7 +19,7 @@ export const CARDS = [
   ...[...new Set([...HALLS, ...ARENA])].map((k) => ({ k, places: [...(HALLS.includes(k) ? ['halls'] : []), ...(ARENA.includes(k) ? ['arena'] : [])] })),
   ...THINGS.filter((t) => t.part === 'mutations').map((t) => ({ k: t.k, places: ['halls', 'arena'] })),
   ...FREE.map(([kind, name, says]) => ({ k: `a_${kind}`, places: ['arena'], name, says })),
-  ...THINGS.filter((t) => t.k.startsWith('a_')).map((t) => ({ k: t.k, places: ['arena'] })),
+  ...THINGS.filter((t) => t.k.startsWith('a_')).map((t) => ({ k: t.k, places: ['arena'] })), // kortene lagres etter plassen her, så nye monstre må inn bakerst når dette er ute
   ...THINGS.filter((t) => t.part === 'bosses').map((t) => ({ k: t.k, places: [] })), // de ligger ved siden av stokken, se bossOf
 ].map((c) => {
   const t = THINGS.find((o) => o.k === c.k);
@@ -127,7 +127,7 @@ export class Hand {
 
 // --- Fra kort til det spillet forstår. d er meldingen om hvordan det står ---
 
-const COSTS = { vanlig: 10, liten: 10, kryper: 10, stor: 15, sag: 20, spytter: 15, kriger: 20, hornet: 25, mutant: 20, sagmann: 20, skjold: 25, kjempe: 35 }; // det samme som costOf, BREEDS og CHIEFS i verden/tvarena.js
+const COSTS = { vanlig: 10, liten: 10, kryper: 10, stor: 15, sag: 20, spytter: 15, kriger: 20, vakt: 20, hornet: 25, mutant: 20, sagmann: 20, skjold: 25, kjempe: 35 }; // det samme som costOf, BREEDS og CHIEFS i verden/tvarena.js
 const BREEDS = { m_rask: 15, m_lyser: 20, m_kjempe: 25, m_gull: 30 };
 const CHIEFS = { b_golemboss: 25, b_krabbeboss: 30, b_edderkoppboss: 30, b_bukkboss: 35, b_bamseboss: 35, b_ormboss: 40, b_flaggermusboss: 45, b_romboss: 50, b_kjempeboss: 55, b_kraken: 70, b_titan: 80 };
 const GATE = 3; // så mange monstre får plass i neste bølge

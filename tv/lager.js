@@ -1,6 +1,6 @@
 // Studioet til Produsenten: det som huskes fra gang til gang. Alt ligger i nettleseren her. Ingen konto, ingen e-post, og ingenting om hvem du er.
 // Stjernene telles for hver mobil og datamaskin for seg. Da kan to kopier av det samme studioet legges sammen uten at noe blir borte eller telles to ganger.
-import { COMBOS, FIRST, SECOND, THINGS, starsOf, startKit, studioName, thing } from '../verden/studioting.js';
+import { COMBOS, FIRST, SECOND, SKINS, THINGS, starsOf, startKit, studioName, thing } from '../verden/studioting.js';
 
 import { cleanDeck, letters, spelled } from './kort.js';
 
@@ -43,7 +43,7 @@ const pick = (list) => crypto.getRandomValues(new Uint8Array(1))[0] % list.lengt
 const whole = (n, most = 1e6) => { const v = Math.floor(Number(n)); return Number.isFinite(v) ? Math.max(0, Math.min(most, v)) : 0; };
 const BESTS = { seere: 1e7, etasje: 999, gjett: 999, lian: 9999, lab: 9, klipp: 999, bolge: 999 };
 
-export const fresh = () => ({ id: token(8), name: `${pick(FIRST)}-${pick(SECOND)}`, made: {}, own: startKit(), look: 'tre', looks: ['tre'], awards: [], combos: [], decks: { halls: null, arena: null }, boss: null, best: Object.fromEntries(Object.keys(BESTS).map((k) => [k, 0])) });
+export const fresh = () => ({ id: token(8), name: `${pick(FIRST)}-${pick(SECOND)}`, made: {}, own: startKit(), look: 'tre', looks: ['tre'], skins: [], coat: null, entrance: null, awards: [], combos: [], decks: { halls: null, arena: null }, boss: null, best: Object.fromEntries(Object.keys(BESTS).map((k) => [k, 0])) });
 
 // Bare det vi kjenner, slipper inn. Det kan komme fra en annen maskin.
 export function clean(o) {
@@ -55,6 +55,8 @@ export function clean(o) {
   for (const t of THINGS) s.own[t.k] = Math.max(t.start, whole(o.own?.[t.k], t.price.length));
   s.looks = LOOKS.map((l) => l.k).filter((k) => k === 'tre' || (Array.isArray(o.looks) && o.looks.includes(k)));
   s.look = s.looks.includes(o.look) ? o.look : 'tre';
+  s.skins = SKINS.map((l) => l.k).filter((k) => Array.isArray(o.skins) && o.skins.includes(k));
+  for (const slot of ['coat', 'entrance']) s[slot] = SKINS.find((l) => l.slot === slot && l.k === o[slot] && s.skins.includes(l.k))?.k ?? null;
   s.awards = AWARDS.map((w) => w.k).filter((k) => Array.isArray(o.awards) && o.awards.includes(k));
   s.combos = COMBOS.map((c) => c.k).filter((k) => Array.isArray(o.combos) && o.combos.includes(k));
   for (const place of Object.keys(s.decks)) s.decks[place] = cleanDeck(place, o.decks?.[place], s.own);
@@ -69,6 +71,7 @@ export function together(a, b) {
   for (const [k, [stars, n]] of Object.entries(b.made)) { const had = s.made[k] ?? [0, 0]; s.made[k] = [Math.max(had[0], stars), Math.max(had[1], n)]; }
   for (const t of THINGS) s.own[t.k] = Math.max(s.own[t.k], b.own[t.k]);
   s.looks = LOOKS.map((l) => l.k).filter((k) => a.looks.includes(k) || b.looks.includes(k));
+  s.skins = SKINS.map((l) => l.k).filter((k) => a.skins.includes(k) || b.skins.includes(k));
   s.awards = AWARDS.map((w) => w.k).filter((k) => a.awards.includes(k) || b.awards.includes(k));
   s.combos = COMBOS.map((c) => c.k).filter((k) => a.combos.includes(k) || b.combos.includes(k));
   for (const place of Object.keys(s.decks)) s.decks[place] = a.decks[place] ?? b.decks[place];
@@ -79,17 +82,17 @@ export function together(a, b) {
 export const nameOf = (s) => studioName(s.name);
 export const shows = (s) => Object.values(s.made).reduce((n, [, v]) => n + v, 0);
 export const earned = (s) => Object.values(s.made).reduce((n, [v]) => n + v, 0) + GIVES * s.awards.length + s.combos.length;
-const used = (s) => THINGS.reduce((n, t) => n + t.price.slice(0, s.own[t.k]).reduce((m, p) => m + p, 0), 0) + LOOKS.reduce((n, l) => n + (s.looks.includes(l.k) ? l.price : 0), 0);
+const used = (s) => THINGS.reduce((n, t) => n + t.price.slice(0, s.own[t.k]).reduce((m, p) => m + p, 0), 0) + LOOKS.reduce((n, l) => n + (s.looks.includes(l.k) ? l.price : 0), 0) + SKINS.reduce((n, l) => n + (s.skins.includes(l.k) ? l.price : 0), 0);
 export const stars = (s) => Math.max(0, earned(s) - used(s));
 export const rank = (s) => { const n = earned(s); const at = RANKS.findLastIndex(([least]) => n >= least); return { name: RANKS[at][1], at, from: RANKS[at][0], next: RANKS[at + 1] ?? null, n }; };
 export const priceOf = (s, k) => thing(k).price[s.own[k]] ?? null;
 
 // Til en kort tekst og tilbake, så det kan ligge i brillene. Se KEPT i verden/tvsjef.js.
-export const packed = (s) => btoa(JSON.stringify([s.id, s.name, s.made, Object.fromEntries(THINGS.filter((t) => s.own[t.k] > t.start).map((t) => [t.k, s.own[t.k]])), s.look, s.looks, s.awards.map((k) => AWARDS.findIndex((w) => w.k === k)), Object.values(s.best), s.combos.map((k) => COMBOS.findIndex((c) => c.k === k)), Object.values(s.decks).map((d) => (d ? letters(d) : 0)), s.boss ? letters([s.boss]) : 0])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+export const packed = (s) => btoa(JSON.stringify([s.id, s.name, s.made, Object.fromEntries(THINGS.filter((t) => s.own[t.k] > t.start).map((t) => [t.k, s.own[t.k]])), s.look, s.looks, s.awards.map((k) => AWARDS.findIndex((w) => w.k === k)), Object.values(s.best), s.combos.map((k) => COMBOS.findIndex((c) => c.k === k)), Object.values(s.decks).map((d) => (d ? letters(d) : 0)), s.boss ? letters([s.boss]) : 0, s.skins, s.coat, s.entrance])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 export function unpacked(text) {
   try {
-    const [id, name, made, own, look, looks, awards, best, combos = [], decks = [], boss = 0] = JSON.parse(atob(String(text).replace(/-/g, '+').replace(/_/g, '/')));
-    return clean({ id, name, made, own, look, looks, awards: awards.map((i) => AWARDS[i]?.k), combos: combos.map((i) => COMBOS[i]?.k), decks: { halls: decks[0] ? spelled(decks[0]) : null, arena: decks[1] ? spelled(decks[1]) : null }, boss: boss ? spelled(boss)[0] : null, best: Object.fromEntries(Object.keys(BESTS).map((k, i) => [k, best[i]])) });
+    const [id, name, made, own, look, looks, awards, best, combos = [], decks = [], boss = 0, skins = [], coat = null, entrance = null] = JSON.parse(atob(String(text).replace(/-/g, '+').replace(/_/g, '/')));
+    return clean({ id, name, made, own, look, looks, awards: awards.map((i) => AWARDS[i]?.k), combos: combos.map((i) => COMBOS[i]?.k), decks: { halls: decks[0] ? spelled(decks[0]) : null, arena: decks[1] ? spelled(decks[1]) : null }, boss: boss ? spelled(boss)[0] : null, skins, coat, entrance, best: Object.fromEntries(Object.keys(BESTS).map((k, i) => [k, best[i]])) });
   } catch { return null; }
 }
 
@@ -113,7 +116,7 @@ export class Store {
   save() {
     // En annen fane kan ha lagret noe imens.
     const other = clean(read(LABEL));
-    if (other?.id === this.now.id) { const { look, decks, boss } = this.now; this.now = { ...together(this.now, other), look, decks, boss, name: this.now.name }; }
+    if (other?.id === this.now.id) { const { look, decks, boss, coat, entrance } = this.now; this.now = { ...together(this.now, other), look, decks, boss, coat, entrance, name: this.now.name }; }
     this.kept = write(LABEL, this.now);
     write(`${LABEL}.sist`, this.lately);
     for (const f of this.listeners) f();
@@ -181,6 +184,15 @@ export class Store {
     const look = LOOKS.find((l) => l.k === k);
     if (!this.now.looks.includes(k)) { if (look.price > stars(this.now)) return false; this.now.looks.push(k); }
     this.now.look = k;
+    this.save();
+    return true;
+  }
+
+  // Pynt til monstrene. Samme knapp skaffer den, tar den på og tar den av.
+  paint(k) {
+    const skin = SKINS.find((l) => l.k === k);
+    if (!skin) return false;
+    if (!this.now.skins.includes(k)) { if (skin.price > stars(this.now)) return false; this.now.skins.push(k); this.now[skin.slot] = k; } else this.now[skin.slot] = this.now[skin.slot] === k ? null : k;
     this.save();
     return true;
   }

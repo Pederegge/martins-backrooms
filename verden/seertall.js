@@ -218,7 +218,7 @@ export class ArenaRatings extends Ratings {
 
   did(k, how) {
     const own = { en: 'extra', raseri: 'rage', evne: 'card' }[k];
-    if (own) this.moment(own); else if (k !== 'neste') super.did(k, how);
+    if (own) this.moment(own); else if (!['neste', 'klar'].includes(k)) super.did(k, how);
     if (['en', 'raseri'].includes(k)) this.tilt(0.12); else if (['liv', 'evne'].includes(k)) this.tilt(-0.15);
   }
 

@@ -47,6 +47,7 @@ export const FOES = {
   sagmann: { cost: 2, from: 6 }, mutant: { cost: 2, from: 4 },
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
   spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
+  vakt: { cost: 2, from: Infinity }, // kommer bare når Produsenten har den, se tvarena.js
 };
 const ALONE = { mutant: 5, sagmann: 8 }; // bare én av hver om gangen fram til denne bølgen
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.

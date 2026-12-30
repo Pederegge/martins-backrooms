@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { CELL, SIZE } from './bane.js';
 import { number, short } from './fellesskap.js';
 import * as look from './flater.js';
-import { STRAINS } from './studioting.js';
+import { COATS, ENTRANCES, STRAINS } from './studioting.js';
+import { Drops } from './vann.js';
 
 export const LIVES = 5;                // flere liv enn dette får du ikke
 const SLIPS = 0.7;                     // så nær midten av bananskallet må et monster gå
@@ -19,7 +20,7 @@ function peel(light) {
 
 export class Stage {
   constructor(show, chapter) {
-    Object.assign(this, { show, chapter, game: show.game, bane: chapter.bane, age: 0, gifts: 0, peels: [], adverts: 0 });
+    Object.assign(this, { show, chapter, game: show.game, bane: chapter.bane, age: 0, gifts: 0, peels: [], adverts: 0, painted: new Map(), upright: new Set() });
     this.group = new THREE.Group();
     (chapter.group ?? chapter.quest.group).add(this.group);
   }
@@ -73,6 +74,51 @@ export class Stage {
     m.aura = how.aura;
     m.harden(m.danger);
     m.shape();
+  }
+
+  // --- Pynten på monstrene. Den endrer bare fargen ---
+
+  dress() {
+    const { looks } = this.show;
+    const coat = COATS.find((c) => c.k === looks.coat) ?? null;
+    const { awake, painted } = this;
+    for (const m of awake) {
+      for (const { material } of m.figure?.meshes ?? []) {
+        if (!material.color) continue;
+        let p = painted.get(material);
+        if (p && !material.color.equals(p.now)) p = null; // figuren har fått fargen sin på nytt
+        if (!p && !coat) continue;
+        if (!p) painted.set(material, (p = { was: material.color.clone(), now: material.color.clone(), k: null }));
+        if (p.k === (coat?.k ?? null)) continue;
+        p.k = coat?.k ?? null;
+        material.color.copy(p.was);
+        if (coat) material.color.setRGB(p.was.r * coat.tint[0], p.was.g * coat.tint[1], p.was.b * coat.tint[2]);
+        p.now.copy(material.color);
+      }
+      if (!m.strain) m.aura = coat?.aura ?? null;
+      if (!this.upright.has(m)) { this.upright.add(m); if (this.age > 0.5) this.enter(m); }
+    }
+    for (const m of this.upright) if (!awake.includes(m)) this.upright.delete(m);
+  }
+
+  // Det som spruter opp når et monster kommer inn.
+  enter(m) {
+    const how = ENTRANCES.find((e) => e.k === this.show.looks.entrance);
+    if (!how) return;
+    this.puff ??= new Drops(this.group, 80, [1, 1, 1], { lit: { value: 1 }, size: 0.05 });
+    this.puff.points.material.uniforms.uTint.value.set(...how.tint);
+    this.puff.burst(40, this.bane.groundAt?.(m.hunter.x, m.hunter.z) ?? 0, (d, i) => {
+      const turn = i * 2.4;
+      d.at.set(m.hunter.x + 0.5 * Math.cos(turn), d.floor + 0.2 + 0.03 * i, m.hunter.z + 0.5 * Math.sin(turn));
+      d.speed.set(1.3 * Math.cos(turn), how.up * (0.6 + 0.4 * Math.random()), 1.3 * Math.sin(turn));
+    });
+  }
+
+  undress() {
+    for (const [material, p] of this.painted) if (material.color.equals(p.now)) material.color.copy(p.was);
+    this.painted.clear();
+    for (const m of this.game.monsters) if (!m.strain) m.aura = null;
+    if (this.puff) { this.puff.points.removeFromParent(); this.puff.points.geometry.dispose(); this.puff.points.material.dispose(); this.puff = null; }
   }
 
   // --- Det som ligger på gulvet ---
@@ -148,10 +194,13 @@ export class Stage {
     if (this.live) this.age += delta;
     for (const m of this.game.monsters) if (m.strain) this.shapes(m);
     for (const o of this.peels) o.age += delta;
+    this.dress();
+    this.puff?.fly(delta);
   }
 
   dispose() {
     this.gone = true;
+    this.undress();
     for (const [, list] of this.piles) for (const o of [...list]) this.take(list, o);
     for (const m of this.game.monsters) if (m.strain) { m.strain = m.aura = m.bred = null; m.become(m.name); }
     this.group.removeFromParent();

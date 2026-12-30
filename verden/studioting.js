@@ -59,6 +59,7 @@ export const THINGS = [
   { k: 'a_sagmann', part: 'fighters', name: 'Sword-Saw', start: 0, price: [6], says: ['Chains and saws. Comes from wave 4'] },
   { k: 'a_skjold', part: 'fighters', name: 'The shield', start: 0, price: [6], says: ['Hides behind a shield. Comes from wave 4'] },
   { k: 'a_kjempe', part: 'fighters', name: 'The giant', start: 0, price: [8], says: ['Huge and slow. Comes from wave 5'] },
+  { k: 'a_vakt', part: 'fighters', name: 'The guard', start: 0, price: [4], says: ['As strong as the warrior, with a helmet'] },
   { k: 'en', part: 'fighters', name: 'Bigger gate', start: 1, price: [0, 3, 5], says: ['Send two extra monsters into each fight', 'Three extra monsters', 'Four extra monsters'] },
   { k: 'raseri', part: 'fighters', name: 'Rage', start: 0, price: [3, 4, 5], says: ['Everyone in the arena gets angry for 8 seconds', '10 seconds', '12 seconds'] },
   // Bossene. Én av dem kan stå klar ved siden av kortstokken. De to siste er så store at de bare kommer når spilleren er alene.
@@ -89,6 +90,24 @@ export const thing = (k) => THINGS.find((t) => t.k === k);
 export const startKit = () => Object.fromEntries(THINGS.map((t) => [t.k, t.start]));
 // Bare tall som finnes, slipper inn.
 export const cleanKit = (kit) => Object.fromEntries(THINGS.map((t) => { const n = Math.floor(Number(kit?.[t.k])); return [t.k, Math.max(t.start, Math.min(t.price.length, Number.isFinite(n) ? n : 0))]; }));
+
+// Pynt på monstrene. Den gjør dem ikke sterkere, svakere, vanskeligere å se eller mer sett på, og skal aldri gjøre det. Skal noe selges en gang, er det dette.
+// tint ganges med fargene i figuren. aura er et svakt skjær, og en mutasjon går foran det.
+export const COATS = [
+  { k: 'is', name: 'Frostbite', price: 6, tint: [0.75, 1.2, 1.9], aura: [0.01, 0.05, 0.12] },
+  { k: 'godteri', name: 'Candy', price: 6, tint: [1.9, 0.8, 1.35], aura: [0.1, 0.02, 0.06] },
+  { k: 'lava', name: 'Hot lava', price: 8, tint: [2, 0.75, 0.4], aura: [0.13, 0.035, 0] },
+  { k: 'gress', name: 'Jungle moss', price: 6, tint: [0.75, 1.7, 0.6], aura: [0.02, 0.07, 0.01] },
+  { k: 'gresskar', name: 'Pumpkin', price: 7, tint: [2, 1.05, 0.3], aura: [0.1, 0.045, 0] },
+];
+// Det som skjer rundt et monster når det kommer inn.
+export const ENTRANCES = [
+  { k: 'konfetti', name: 'Confetti', price: 5, tint: [1, 0.35, 0.75], up: 3.4 },
+  { k: 'bananer', name: 'Banana rain', price: 5, tint: [1, 0.75, 0.08], up: 4.2 },
+  { k: 'sno', name: 'Snow puff', price: 5, tint: [0.8, 0.92, 1], up: 2 },
+  { k: 'gnister', name: 'Sparks', price: 7, tint: [1, 0.45, 0.06], up: 4.8 },
+];
+export const SKINS = [...COATS.map((c) => ({ ...c, slot: 'coat' })), ...ENTRANCES.map((c) => ({ ...c, slot: 'entrance' }))];
 
 // Stjernene for en sending. Hver av dem har en grunn man kan se på nettsiden mens man sender.
 const COMMON = [
