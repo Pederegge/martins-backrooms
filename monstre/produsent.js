@@ -8,6 +8,7 @@ import { Figure, litMaterial, loadFigure } from './figur.js';
 import { formOf } from './livsform.js';
 
 const FILE = './figurer/produsent.glb', CHAIR = './figurer/produsentstol.glb';
+const HIDE = new URL('../verden/bilder/skinn-stol.webp', import.meta.url).href;
 const PULSE = 2.4; // sekunder mellom hvert blink i øreproppen. Rolig, langt under tre i sekundet
 const COLS = 4, ROWS = 3; // bildene i reel()
 const smooth = THREE.MathUtils.smoothstep;
@@ -43,6 +44,28 @@ function lens() {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+}
+
+// Et opptak som går av seg selv og følger klokka i klippet.
+async function live(url) {
+  const film = document.createElement('video');
+  // Hele filen hentes først. Da kan den stilles på et hvilket som helst sekund, også der tjeneren ikke gir ut deler av en fil.
+  const src = await fetch(url).then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? URL.createObjectURL(b) : url)).catch(() => url);
+  Object.assign(film, { src, muted: true, loop: true, playsInline: true, preload: 'auto' });
+  const map = new THREE.VideoTexture(film);
+  Object.assign(map, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
+  const wrap = (t) => (film.duration ? t % film.duration : t);
+  // Går det fortere eller saktere enn klippet, stilles det bare når det er tydelig feil, så det aldri hakker.
+  map.follow = (t) => { if (film.paused) film.play().catch(() => {}); if (Math.abs(film.currentTime - wrap(t)) > 0.5) film.currentTime = wrap(t); };
+  map.seek = (t) => new Promise((done) => {
+    film.pause();
+    const ready = () => { map.needsUpdate = true; done(); };
+    if (Math.abs(film.currentTime - wrap(t)) < 0.001) { ready(); return; }
+    film.addEventListener('seeked', ready, { once: true });
+    film.currentTime = wrap(t);
+  });
+  map.end = () => { film.pause(); film.removeAttribute('src'); film.load(); URL.revokeObjectURL(src); map.dispose(); };
+  return new Promise((done) => { film.addEventListener('loadeddata', () => done(map), { once: true }); film.addEventListener('error', () => done(map), { once: true }); film.load(); });
 }
 
 export class Producer {
@@ -81,7 +104,7 @@ export class Producer {
 
 // --- Stolen, armen og veggen av TV-er ---
 
-const ARM = /^(Overarm|Underarm|Hånd|Finger\d)L\d?$/;
+const ARM = /^(Underarm|Hånd|Finger\d)R\d?$/;
 const [FAR, CURVE] = [2.9, 5.2];             // meter fra stolen til veggen, og hvor rund veggen er
 const [WIDE, HIGH, GAP] = [0.86, 0.484, 0.045]; // én skjerm
 const [ACROSS, UP] = [8, 5];
@@ -90,16 +113,37 @@ export const TAPS = [[78, 0.35], [92, 0.35], [106, 0.4], [134, 0.5], [148, 0.5],
 export const CLENCH = 210 / 24;
 const spot = new THREE.Vector3(), way = new THREE.Vector3();
 
-// Bare trekantene som følger den ene armen. Resten av figuren finnes ikke i bildet, så ingen kan gå rundt og se den.
-function only(mesh, wanted) {
-  const { index, attributes: { skinIndex, skinWeight } } = mesh.geometry;
-  const mine = new Set(mesh.skeleton.bones.flatMap((b, i) => (wanted.test(b.name.normalize('NFC')) ? [i] : [])));
-  const held = (i) => { let sum = 0; for (let k = 0; k < 4; k++) if (mine.has(skinIndex.getComponent(i, k))) sum += skinWeight.getComponent(i, k); return sum > 0.5; };
-  const list = [];
-  for (let i = 0; i < index.count; i += 3) { const t = [0, 1, 2].map((k) => index.getX(i + k)); if (t.every(held)) list.push(...t); }
+// Hvor mye av lyset hvert punkt får. Bare den høyre hånden er i lyset. Resten av den som sitter der, er en svart form mot skjermene.
+function shade(mesh) {
+  const { attributes: { position: p, skinIndex, skinWeight } } = mesh.geometry, c = new Float32Array(p.count * 3);
+  const mine = new Set(mesh.skeleton.bones.flatMap((b, i) => (ARM.test(b.name.normalize('NFC')) ? [i] : [])));
+  for (let i = 0; i < p.count; i++) {
+    let held = 0;
+    for (let k = 0; k < 4; k++) if (mine.has(skinIndex.getComponent(i, k))) held += skinWeight.getComponent(i, k);
+    c.fill(held * (1 - smooth(p.getY(i), 0.80, 1.06)), 3 * i, 3 * i + 3);
+  }
   mesh.geometry = mesh.geometry.clone();
-  mesh.geometry.setIndex(list);
-  mesh.visible = list.length > 0 && !mesh.name.startsWith('Sigar');
+  mesh.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3));
+}
+
+// Skinnet på stolen: porer og rynker fra et ekte stykke skinn, lagt på fra tre sider så det aldri strekkes. Rød og grønn er retningen, blå er lyst og mørkt.
+function leatherLook(material, map, name) {
+  const compile = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, ...rest) => {
+    compile(shader, ...rest);
+    shader.uniforms.uHide = { value: map };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFlat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlat = normal;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uHide; varying vec3 vFlat;').replace('// STOFF', `
+      vec3 side_ = pow(abs(normalize(vFlat)), vec3(4.0)); side_ /= side_.x + side_.y + side_.z;
+      vec3 hx = texture2D(uHide, vSpot.zy * 3.1).rgb, hy = texture2D(uHide, vSpot.xz * 3.1).rgb, hz = texture2D(uHide, vSpot.xy * 3.1).rgb;
+      vec3 bump = side_.x * vec3(0.0, hx.g - 0.5, hx.r - 0.5) + side_.y * vec3(hy.r - 0.5, 0.0, hy.g - 0.5) + side_.z * vec3(hz.r - 0.5, hz.g - 0.5, 0.0);
+      float tone_ = side_.x * hx.b + side_.y * hy.b + side_.z * hz.b;
+      wN = normalize(wN + 2.6 * bump);
+      { vec3 sq = wN * wN; six = sq.x * (wN.x > 0.0 ? uSix[0] : uSix[1]) + sq.y * (wN.y > 0.0 ? uSix[2] : uSix[3]) + sq.z * (wN.z > 0.0 ? uSix[4] : uSix[5]); }
+      outgoingLight *= 0.45 + 1.1 * tone_;`);
+  };
+  material.customProgramCacheKey = () => `skinn ${name}`;
+  material.needsUpdate = true;
 }
 
 const PICTURE = /* glsl */`
@@ -115,21 +159,20 @@ const PICTURE = /* glsl */`
     for (int i = 0; i < 7; i++) { float a = 0.9 * float(i); vec2 o = i == 0 ? vec2(0.0) : vec2(cos(a), 1.7 * sin(a)) * 0.050 * uBlur; sum += textureLod(uReel, (cell + clamp(at + o, 0.03, 0.97)) / vec2(4.0, 3.0), max(soft, 5.0 * sqrt(uBlur))).rgb; }
     return sum / 7.0;
   }
-  // Apene hjemme i solnedgangen: seksten bilder som går i ring og glir over i hverandre.
-  vec3 still(float n, vec2 at, float soft) { n = floor(mod(n, 16.0) + 0.1); return textureLod(uLoop, (vec2(mod(n, 4.0), 3.0 - floor(n / 4.0)) + at) * 0.25, soft).rgb; }
+  // Apene hjemme i solnedgangen, direkte: et opptak som går.
+  vec3 film(vec2 at, float soft) { vec3 c = textureLod(uLoop, at, soft).rgb; return c * (c * (c * 0.305306 + 0.682171) + 0.012523); } // video kommer uten omregning til lineært lys
   vec3 alive(vec2 at, float soft) {
-    float n = uTime * 4.0, k = smoothstep(0.0, 1.0, fract(n));
     at = clamp(at, 0.006, 0.994);
-    if (uBlur < 0.01) return mix(still(n, at, soft), still(n + 1.0, at, soft), k);
+    if (uBlur < 0.01) return film(at, soft);
     vec3 sum = vec3(0.0);
-    for (int i = 0; i < 7; i++) { float a = 0.9 * float(i); vec2 o = i == 0 ? vec2(0.0) : vec2(cos(a), 1.7 * sin(a)) * 0.050 * uBlur; sum += still(n, clamp(at + o, 0.03, 0.97), max(soft, 5.0 * sqrt(uBlur))); }
+    for (int i = 0; i < 7; i++) { float a = 0.9 * float(i); vec2 o = i == 0 ? vec2(0.0) : vec2(cos(a), 1.7 * sin(a)) * 0.050 * uBlur; sum += film(clamp(at + o, 0.03, 0.97), max(soft, 5.0 * sqrt(uBlur))); }
     return sum / 7.0;
   }
   float turnOf(float seed) { return floor(uTime / (6.0 + 5.0 * fract(seed * 7.13)) + seed * 9.0); }
   vec3 shown(vec2 at, float seed, float first, float big, float soft) {
     float home = step(fract(seed * 11.7), uHome); // alle skjermene går over til det samme bildet, én etter én
     float pick = floor((big + home > 0.5 ? uBig.x : mod(floor(first + 0.5) + 5.0 * turnOf(seed) + 0.25, 12.0)) + 0.1);
-    vec3 c = big + home > 0.5 && uBig.x < 0.5 ? alive(at, soft) : feed(pick, at, seed, soft);
+    vec3 c = big + home > 0.5 && uBig.x < 0.5 ? alive(at, max(soft, big > 0.5 ? 0.0 : 1.0)) : feed(pick, at, seed, soft);
     c = c * c * 0.55 + c * 1.05;
     float grey = dot(c, vec3(0.3, 0.55, 0.15));
     c = mix(vec3(grey) * vec3(0.72, 0.98, 1.10), c, big + home > 0.5 ? 1.0 : step(0.30, fract(seed * 3.7)) * 0.75 + 0.15);
@@ -247,20 +290,23 @@ function dusk(own) {
   return mesh;
 }
 
-// Klippet: et helt rolig bilde som kjører sakte inn mot skjermen, som på en zoomlinse. Så glir fokus over på hånden, som har ligget i mørket hele tiden.
-// at og to er målt fra stolen, som står i null og ser mot +Z. lens er grader på skjerm. Bildet verken flyttes eller vippes.
-// I brillene står det stille i eye og ser mot ahead, litt nærmere. Der er det bare lyset og fokus som flytter blikket.
+// Klippet: kameraet står tett på den store skjermen og tracker rolig bakover, på høyre side av stolen, til hånden kommer inn i bildet. Da skifter fokus til den.
+// Alt er målt fra stolen, som står i null og ser mot +Z. Høyre side er minus x. lens er grader på skjerm, og focus er meter fra kameraet.
 export const LONG = 11.2;                         // hele klippet, i sekunder
-export const STILL = { eye: [1.22, 1.07, -0.08], ahead: [0.02, 1.07, 2.10] };
-const EYE = [1.35, 1.10, -0.25], TOWARD = [-0.24, 1.40, 2.30];
+export const HAND = [-0.50, 0.955, 0.42];          // knokene på den høyre hånden
+const [FROM, BACK] = [[-0.50, 1.40, 1.00], [-0.84, 1.04, -0.14]], [SEEN, LAST] = [[0.02, 1.80, 2.85], [-0.02, 0.98, 2.85]];
 export function framed(t) {
-  // Først bare zoomen mot skjermen. Når fokus slipper den, siger utsnittet sakte over mot hånden mens zoomen fortsetter i samme fart.
-  const k = t / LONG, over = smooth(t, 3.6, LONG - 0.2);
-  return { at: EYE, to: [TOWARD[0] - 0.54 * over, TOWARD[1] - 0.43 * over, TOWARD[2]], lens: 38 - 15 * k };
+  // Den er alt i fart i første bilde, og bruker lang tid på å stoppe når hånden er på plass.
+  const go = 1 - (1 - Math.min(1, t / 9.6)) ** 1.6;
+  const at = FROM.map((v, i) => v + (BACK[i] - v) * go), to = SEEN.map((v, i) => v + (LAST[i] - v) * go);
+  const far = (p) => Math.hypot(...p.map((v, i) => v - at[i])), on = smooth(t, 5.4, 6.8);
+  return { at, to, lens: 34, focus: far(SEEN) + (far(HAND) - far(SEEN)) * on };
 }
+// I brillene går den samme veien, men uten at blikket vippes.
+export const STILL = { eye: BACK, ahead: [BACK[0] + 0.55, BACK[1], 2.10] };
 
 // Raseriet i hånden: to raske, små svingninger oppå bevegelsen, ulike for hver finger.
-const SHAKES = /^(Underarm|Hånd|Finger\d)L\d?$/;
+const SHAKES = /^(Underarm|Hånd|Finger\d)R\d?$/;
 function tremble(bones, t, much) {
   for (const [i, b] of bones.entries()) {
     const own = (b.userData.calm ??= { base: b.quaternion.clone(), set: null });
@@ -276,13 +322,15 @@ const turn = new THREE.Quaternion(), SIDE = new THREE.Vector3(1, 0, 0), ACROSS_ 
 // Bilde nummer 0 står på den store skjermen fra start. Spilles én gang, og er svart når den er ferdig (LONG).
 // Alt er innenfor 6,5 meter fra stolen, og veggen er 7,3 meter bred og 3,1 meter høy.
 export class Suite {
-  // urls er bildene på de små skjermene, og loop er de seksten bildene av apene samlet i ett.
-  static load(urls, loop) {
-    const moving = new THREE.TextureLoader().loadAsync(loop).then((map) => { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; return map; });
-    return Promise.all([Producer.load(), loadFigure(CHAIR), reel(urls), moving]);
+  // urls er bildene på de små skjermene, og film er opptaket av apene.
+  static load(urls, film) {
+    const hide = new THREE.TextureLoader().loadAsync(HIDE).then((map) => { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8; return map; });
+    return Promise.all([Producer.load(), loadFigure(CHAIR), reel(urls), live(film), hide]);
   }
 
-  constructor([file, chair, map, loop], { onTap, onClench } = {}) {
+  // free: true er til klippebordet. Da er alt i lyset hele tiden, skjermene er skarpe og ingenting skjules, så kameraet kan stå hvor som helst.
+  constructor([file, chair, map, loop, hide], { onTap, onClench, free = false } = {}) {
+    this.free = free;
     this.group = new THREE.Group();
     this.power = 1;    // 0 er alle skjermene av
     this.time = 0;
@@ -300,22 +348,18 @@ export class Suite {
     this.lit = 0.25;
     this.producer = new Producer(file, light);
     for (const m of this.producer.figure.meshes) {
-      only(m, ARM);
-      if (!m.visible) continue;
-      // Bare hånden er i lyset. Armen forsvinner i mørket oppover mot albuen.
-      const { position: p } = m.geometry.attributes, c = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) c.fill(1 - 0.96 * smooth(p.getY(i), 0.78, 0.95), 3 * i, 3 * i + 3);
-      m.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      if (/^(Sigar|GlassBrille|Lykt)/.test(m.name)) { m.visible = false; continue; }
+      shade(m);
       m.material.vertexColors = true;
       const compile = m.material.onBeforeCompile; // også gjenskinnet skal bort der det er mørkt
-      m.material.onBeforeCompile = (shader, ...rest) => { compile(shader, ...rest); shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= 0.04 + 0.96 * vColor.r;\n#include <opaque_fragment>'); };
+      m.material.onBeforeCompile = (shader, ...rest) => { compile(shader, ...rest); shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= vColor.r;\n#include <opaque_fragment>'); };
       m.material.customProgramCacheKey = () => `arm ${m.name}`;
       m.material.needsUpdate = true;
     }
     this.chair = new Figure(chair, light, { own: true, wet: 0.5 });
     this.chair.uniforms.uDried.value = 0;
     this.chair.uniforms.uSkin.value = 0;
-    for (const m of this.chair.meshes) m.material.color.multiplyScalar(0.45); // skinnet skal bare så vidt ses
+    for (const m of this.chair.meshes) if (/^(Skinn|Lene)/.test(m.name)) leatherLook(m.material, hide, m.name);
     this.group.add(this.producer.root, this.chair.root, screens(this.own), floor(this.own), dusk(this.own));
     this.producer.play('Sitt', { fade: 0, once: true, speed: 0 });
   }
@@ -323,17 +367,29 @@ export class Suite {
   // Skifter bildet på den store skjermen.
   cut(pick = (this.big + 5) % (COLS * ROWS)) { this.big = pick; this.own.uBig.value.x = pick; this.own.uCutAt.value = shared.uTime.value; }
 
+  // Stiller hele scenen på et bestemt sekund, også bakover. Løftet er innfridd når bildet av apene er framme.
+  seek(t) {
+    this.time = t;
+    this.going = true;
+    this.producer.play('Sitt', { fade: 0, once: true });
+    const { figure } = this.producer;
+    figure.now.time = Math.min(t, figure.now.getClip().duration - 0.001);
+    figure.fresh = true;
+    return this.own.uLoop.value.seek(t);
+  }
+
   update(delta, eye) {
     const { figure } = this.producer, t = this.time += delta;
+    if (delta > 0) this.own.uLoop.value.follow(t);
     if (!this.going) { this.going = true; this.producer.play('Sitt', { fade: 0, once: true }); }
     // Hånden kommer fram av mørket mens skjermen glir ut av fokus. Alle skjermene viser at de er hjemme, og så slukker de, én etter én.
-    const on = smooth(t, 4.3, 5.7), out = t > LONG - 0.35 ? 0 : 1;
+    const { free } = this, on = free ? 1 : smooth(t, 5.4, 6.8), out = free || t < LONG - 0.35 ? 1 : 0;
     this.lit = (0.10 + 0.90 * on) * this.power * out;
-    this.own.uBlur.value = on;
-    this.own.uHome.value = 1.01 * smooth(t, 3.4, 5.4);
+    this.own.uBlur.value = free ? 0 : on;
+    this.own.uHome.value = 1.01 * smooth(t, 4.0, 6.2);
     this.own.uLeft.value = 1.1 - 1.2 * smooth(t, 8.2, LONG - 0.4);
     this.producer.root.visible = this.chair.root.visible = Boolean(out);
-    this.own.uPower.value = this.power * out * (1 - 0.35 * on);
+    this.own.uPower.value = this.power * out * (free ? 1 : 1 - 0.35 * on);
     this.group.updateMatrixWorld();
     this.own.uHere.value.copy(this.group.matrixWorld).invert();
     this.group.getWorldPosition(spot);
@@ -345,7 +401,7 @@ export class Suite {
     }
     this.producer.update(delta, eye);
     this.nerves ??= figure.meshes[0].skeleton.bones.filter((b) => SHAKES.test(b.name.normalize('NFC')));
-    this.producer.root.position.y = 0.013 * smooth(t, 8.7, 10.6);      // hånden stiger litt når den spenner seg, så klørne ikke går gjennom skinnet
+    this.producer.root.position.y = 0.011 + 0.012 * smooth(t, 8.7, 10.6);      // hånden stiger litt når den spenner seg, så klørne ikke går gjennom skinnet
     tremble(this.nerves, t, 0.2 * smooth(t, 4.0, 5.6) + 0.8 * smooth(t, 8.1, 10.4));
     this.chair.update(delta, eye);
     const at = this.going ? figure.now?.time ?? 0 : 0;
@@ -359,7 +415,7 @@ export class Suite {
     this.chair.dispose();
     for (const o of [...this.group.children]) { o.geometry?.dispose(); o.material?.dispose(); }
     this.own.uReel.value?.dispose();
-    this.own.uLoop.value?.dispose();
+    this.own.uLoop.value?.end();
     this.group.removeFromParent();
   }
 }

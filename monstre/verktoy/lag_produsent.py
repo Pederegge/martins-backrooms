@@ -1030,12 +1030,16 @@ def sitting(rig):
     clip(rig, 'Sitt')
     top = LEAN                   # der håndleddet ligger på lenet. Albuen hviler på det hele tiden
     pull = (0, -0.81, -1.47)
+    def mirrored(hand):
+        # Bevegelsen er skrevet for venstre hånd og speiles over til den høyre, som er den kameraet ser.
+        (x, y, z), (a, b, c), up, curl, pole = hand
+        return (-x, y, z), (-a, b, c), (-up[0], *up[1:]), curl, (-pole[0], *pole[1:])
     def left(up, lift=0.0, fist=0.0):
         # up er hvor høyt hver finger er løftet, fra pekefingeren og utover. 0 er nede på skinnet.
         flat = [(7 - 26 * u, 13 - 6 * u) for u in up] + [(6, 10)]
         curl = [tuple(np.asarray(a, float) * (1 - fist) + np.asarray(b, float) * fist) for a, b in zip(flat, FIST)]
         return (0.505, -0.375, top + 0.050 * lift), (-0.04, -1, -0.10 + 0.30 * lift), (0, -0.10, -1), curl, pull
-    right = (-0.505, -0.375, top), (0.03, -1, -0.12), (0, -0.12, -1), LOOSE, pull
+    other = (0.505, -0.375, top), (-0.03, -1, -0.12), (0, -0.12, -1), LOOSE, pull
     def claw(u):
         # Knokene reiser seg og klørne graver seg sakte ned i skinnet.
         flat, bent = [(7, 13)] * 3 + [(6, 10)], [(-7, 62), (-9, 66), (-5, 62), (3, 34)]
@@ -1046,7 +1050,7 @@ def sitting(rig):
         frames += [(hit - up - 3, left((0, 0, 0))), (hit - 4, left((much * 0.97, 0.06 * much, 0))), (hit - 2, left((much, 0.08 * much, 0))), (hit, left((0, 0, 0)))]
     frames += [(206, claw(0))] + [(206 + k, claw(float(smooth(0, 50, k)))) for k in (10, 20, 30, 40, 50)] + [(268, claw(1.04))]
     for frame, hand in frames:
-        pose(rig, frame, {**CHAIR, 'Bryst': (-7, 0, 0), 'Hode': (9, 0, 2 * sin(frame / 20))}, {'L': hand, 'R': right}, 0, frame / 22, (0, 0.10, SEAT))
+        pose(rig, frame, {**CHAIR, 'Bryst': (-7, 0, 0), 'Hode': (9, 0, 2 * sin(frame / 20))}, {'L': other, 'R': mirrored(hand)}, 0, frame / 22, (0, 0.10, SEAT))
 
 
 HELP = """Dette er Produsenten. Den er rundt 2,4 meter høy og bred over skuldrene, og ser mot -Y.
