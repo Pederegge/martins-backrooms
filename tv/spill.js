@@ -127,7 +127,10 @@ function target(px, py, k = chosen?.k) {
 }
 const here = (e) => { const r = $('#kart').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return x > 0 && y > 0 && x < r.width && y < r.height ? [x, y] : null; };
 // Kartet og det spilleren ser, bytter plass. Rammen er den samme, så bildet slipper å bygges på nytt.
-function swap() { big = big === 'kart' ? 'oyne' : 'kart'; for (const k of ['kart', 'oyne']) { $(`#${k}`).classList.toggle('stor', big === k); $(`#${k}`).classList.toggle('liten', big !== k); } $('#bytte').setAttribute('aria-label', big === 'kart' ? "Make the player's view big" : 'Make the map big'); if (big !== 'kart') { drop(); spot = null; built(); dim(); } }
+function swap() { big = big === 'kart' ? 'oyne' : 'kart'; for (const k of ['kart', 'oyne']) { $(`#${k}`).classList.toggle('stor', big === k); $(`#${k}`).classList.toggle('liten', big !== k); } $('#bytte').setAttribute('aria-label', big === 'kart' ? "Make the player's view big" : 'Make the map big'); field?.fit(); if (big !== 'kart') { drop(); spot = null; built(); dim(); } share(); }
+// Når spillet selv tegner kartet, ligger rammen bak alt, og får vite hvilket bilde som er stort, hvilket utsnitt av kartet som vises, og hvor det lille bildet er. Lerretet over har bare merkene.
+const cutOf = () => { if (!field?.w) return null; const { ox, oy, k, w, h } = field, m = $('#midten').getBoundingClientRect(), t = $(big === 'kart' ? '#oyne' : '#kart').getBoundingClientRect(), n = (v) => Math.round(v * 100) / 100; return { stor: big, kart: [-ox / k, -oy / k, w / k, h / k].map(n), liten: $('#oyne').hidden || $('#spill').classList.contains('drar') ? null : [t.left - m.left, t.top - m.top, t.width, t.height].map(n) }; };
+function share() { const c = cutOf(), key = JSON.stringify(c); if (c && key !== share.key) { share.key = key; link.cut?.(c); } }
 $('#kart').addEventListener('click', (e) => { if (performance.now() - dropped < 80) return; if (big !== 'kart') swap(); else put(...here(e) ?? [-99, -99]); });
 for (const b of ['#oynetrykk', '#bytte']) $(b).addEventListener('click', () => { buzz(8); swap(); });
 addEventListener('keydown', (e) => { if (stage && !$('#oyne').hidden && !$('#spill').inert && !e.repeat && (e.key === 'm' || e.key === 'M')) swap(); });
@@ -137,7 +140,7 @@ $('#faner').addEventListener('click', (e) => { const t = e.target.closest('[data
 // Et trykk velger kortet i stedet, og da kan du trykke på stedet, eller dra på kartet til den står riktig. Hold viser kortet stort.
 const piece = $('#brikke'); let dropped = -999;
 const figureOf = (k) => (isGear(k) ? `<i class="tn" style="background-position: 0 ${LOOKS.indexOf(k) * 25}%"></i>` : mon(k) ? `<img src="bilder/h-${body(k.slice(2))}.webp" alt="">` : `<img class="rund" src="${pic(k)}" alt="">`);
-function lift(k) { const boss = k.startsWith('b_'); piece.innerHTML = figureOf(k); piece.className = `brikke ${mon(k) ? 'dyr' : isGear(k) ? 'bygg' : ''} ${boss ? 'sjef' : ''}`; piece.hidden = false; piece.getAnimations().forEach((a) => a.cancel()); $('#spill').classList.add('drar'); }
+function lift(k) { const boss = k.startsWith('b_'); piece.innerHTML = figureOf(k); piece.className = `brikke ${mon(k) ? 'dyr' : isGear(k) ? 'bygg' : ''} ${boss ? 'sjef' : ''}`; piece.hidden = false; piece.getAnimations().forEach((a) => a.cancel()); $('#spill').classList.add('drar'); share(); }
 const place = (x, y) => { piece.x = x; piece.y = y; piece.style.transform = `translate(${x}px, ${y}px)`; };
 function carry(e, k) {
   const r = $('#kart').getBoundingClientRect(), raise = e.pointerType === 'mouse' ? 0 : 46, px = e.clientX - r.left, py = e.clientY - r.top - raise;
@@ -148,7 +151,7 @@ function carry(e, k) {
 }
 // Slipp: brikken settes ned og blir stående til spillet har svart, eller den går tilbake til kortet.
 function lay(k, i, ok) {
-  const [x, y] = [piece.x, piece.y], was = `translate(${x}px, ${y}px)`; $('#spill').classList.remove('drar'); cardEl(k, i)?.classList.remove('loftet'); const gone = (a) => a.finished.then(() => { piece.hidden = true; }, () => {});
+  const [x, y] = [piece.x, piece.y], was = `translate(${x}px, ${y}px)`; $('#spill').classList.remove('drar'); share(); cardEl(k, i)?.classList.remove('loftet'); const gone = (a) => a.finished.then(() => { piece.hidden = true; }, () => {});
   if (ok) { if (field && aim) field.ring(aim.x, aim.z, '#fff2c4', 1.3); gone(piece.animate([{ transform: `${was} scale(1.12)` }, { transform: `translate(${x}px, ${y + 8}px) scale(.96)`, offset: .2 }, { transform: `translate(${x}px, ${y + 8}px)`, offset: .3, opacity: 1 }, { transform: `translate(${x}px, ${y + 8}px)`, opacity: 0 }], 700)); } else { const c = cardEl(k, i)?.getBoundingClientRect(); gone(piece.animate([{ transform: was }, { transform: c ? `translate(${c.left + c.width / 2}px, ${c.top + c.height * .6}px) scale(.6)` : was, opacity: .3 }], { duration: 190, easing: 'ease-in' })); }
   aim = null;
 }
@@ -244,7 +247,7 @@ function view(now) {
 // Kartet bygges når apen kommer inn, og hver gang det blir et annet sted.
 function setting(where) {
   stage = where; at = where; stand.deck = null; tab = 0; late = []; idle = 0; numbers.html = ''; spot = null; built(); chosen = null; $('#gjett').hidden = true; $('#rop').hidden = true; if (swapping) swapMode(false); hint(''); if (big !== 'kart') swap();
-  $('#spill').className = where; const c = document.createElement('canvas'); $('#kart canvas').replaceWith(c); field = new Field(c, where, look()); Object.assign(field, { fresh: {}, glow: under, over: above, lean });
+  $('#spill').className = where; const c = document.createElement('canvas'); $('#kart canvas').replaceWith(c); field = new Field(c, where, look()); Object.assign(field, { fresh: {}, glow: under, over: above, lean, live: $('#midten').classList.contains('levende'), fitted: share }); share();
   row(); if (where === 'build' && d.x.l?.[1] && asked !== run) grades(); else hint(where === 'build' ? 'Drag a tower out to a glowing spot' : 'Drag a monster out onto the sand', false, 6000);
 }
 function leaves() { stage = null; field = null; chosen = null; spot = null; if (swapping) swapMode(false); $('#nivaa').className = 'valg2'; $('#spill').inert = false; }
@@ -383,5 +386,8 @@ export const spill = {
   get busy() { return ending || Boolean(open() && open() !== 'start'); },
   rest() { page(null, true); },
   shut() { leaving = true; leaves(); d = null; page(null); },
+  // Tegner spillet kartet selv? Da skjules bakgrunnen, figurene og tårnene våre.
+  live(on) { $('#midten').classList.toggle('levende', on); if (field) field.live = on; if (!on) share.key = ''; },
+  get cut() { const c = cutOf(); share.key = JSON.stringify(c); return c; },
   get field() { return field; }, after, front,
 };
