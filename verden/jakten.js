@@ -214,7 +214,7 @@ export class Flight {
     if (s > MARK.landet2 && this.once('hall')) this.says('pip', 'Do not look down.\nDo not look down!', 'redd');
     if (s > MARK.landet2 && s < MARK.gang + 2 && !this.peril && !this.taken.has('kiki')) this.snatch();
     if (s > MARK.landet3 - 1 && this.once('bak')) patrol?.chase([[34, 41.5], [33, 40]]);
-    if (s > MARK.landet3 + 0.6 && this.once('bo')) this.seize('bo', MARK.gul + 1.2, 'They took Bo!');
+    if (s > MARK.landet3 + 0.6 && !this.grab && this.once('bo')) this.seize('bo', MARK.gul + 1.2, 'They took Bo!');
   }
 
   // ---- Kiki lurer vaktene inn i et bur ----
@@ -286,6 +286,7 @@ export class Flight {
       return;
     }
     if (grab.state === 'kommer') {
+      if (this.s > MARK.svev3 + 1) { this.grab = null; return; } // du er alt forbi, og da kommer Kiki seg unna selv
       if (gap(guard, mate) > 1.05 || (this.runs.get(mate)?.s ?? 0) < grab.s - 0.3) return;
       grab.state = 'holder';
       mate.cry?.('sjimp-skrik2', 2);
