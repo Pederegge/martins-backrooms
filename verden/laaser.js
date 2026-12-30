@@ -27,7 +27,7 @@ export const LOCKS = {
   kokos: { name: 'Coconut throw', hint: ALL, free: true },
   gladiator: { name: 'Gladiator', hint: ALL, free: true },
   sandbox: { name: 'Sandbox', hint: ALL, free: true },
-  ting: { name: 'Be a thing', hint: ALL, free: true },
+  ting: { name: 'Be a statue', hint: ALL, free: true },
   uendelig: { name: 'Endless halls', hint: ALL, free: true },
   bossjakt: { name: 'Boss rush', hint: ALL, free: true },
   retro: { name: 'The TV games', hint: 'Look in the crooked houses', after: 120 },
@@ -80,7 +80,8 @@ export const earned = (key) => !Object.hasOwn(LOCKS, key) || (!unreleased(key) &
 export const isOpen = (key) => !unreleased(key) && (crew || guest || joined.has(key) || (key === 'garderobe' && staff()) || earned(lockOf(key)));
 export const anyLocked = () => Object.keys(LOCKS).some((key) => !unreleased(key) && !isOpen(key));
 
-// Har du ennå ikke vært lenger enn de gule gangene? Da er butikken, boka og lekene i lobbyen også stengt, se stengt.js.
+// Har du begynt på historien og ikke vært lenger enn de gule gangene? Ingenting i lobbyen er stengt av det, men porten til historien lyser svakt til Mango viser deg den,
+// vennene er ikke der, og gjesteknappen er borte.
 // Gjelder ikke gjester, testdager eller den som hadde spilt før låsene kom.
 export const firstVisit = () => isNew() && !guest && !crew && !mine.all;
 

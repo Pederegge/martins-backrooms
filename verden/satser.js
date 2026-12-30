@@ -11,8 +11,9 @@ const OTHER = 8;                 // for en runde i en modus som ikke har fått s
 
 // Småting. Den som henter en ting, får dette hver gang.
 // lek er noe man gjør i jungelen eller Sandbox, én gang om dagen for hver ting, se play() i oppgaver.js. bok er noe nytt i samleboka, og pokal er en ny pokal.
+// gull er en pokal i gull. felles er en full kurv sammen med vennene, se felleskurv.js.
 // skift er en runde i en annen modus enn de to du spilte sist, så det lønner seg å variere. Den følger ikke klokka, så ingen mister noe på å ta pause.
-export const EXTRAS = { nugget: 10, banan: 5, kurv: 1, sted: 50, igjen: 10, hjem: 60, dagens: 30, nivaa: 1, lek: 5, bok: 10, pokal: 40, skift: 10 };
+export const EXTRAS = { nugget: 10, banan: 5, kurv: 1, sted: 50, igjen: 10, hjem: 60, dagens: 30, nivaa: 1, lek: 5, bok: 10, pokal: 40, skift: 10, gull: 100, felles: 30 };
 
 // Oppgavene. Hver liste gås gjennom ovenfra og ned, så de blir vanskeligere. Vil man ha andre oppgaver, er det bare å bytte linjene her.
 // on er det som teller, goal hvor mye som skal til, og best betyr at alt må skje i én runde. Er lista ferdig, kommer de med again på nytt.
@@ -36,7 +37,7 @@ export const LISTS = {
     { id: 'tatt1', text: 'Be the monster: catch 3', on: 'tatt', goal: 3, points: 25 },
     { id: 'skift3', text: 'Switch games 3 times', on: 'skift', goal: 3, points: 30 },
     { id: 'tv1', text: 'Score in a TV game', on: 'tv', goal: 1, points: 20 },
-    { id: 'ting1', text: 'Play Be a thing', on: 'ting', goal: 1, points: 20 },
+    { id: 'ting1', text: 'Play Be a statue', on: 'ting', goal: 1, points: 20 },
     { id: 'lop1', text: 'Jungle: finish a tree race', on: 'lop', goal: 1, points: 25 },
     { id: 'boss1', text: 'Boss rush: beat 1 boss', on: 'boss', goal: 1, points: 30 },
     { id: 'etasje3', text: 'Endless halls: floor 3', on: 'etasje', goal: 3, best: true, points: 30 },

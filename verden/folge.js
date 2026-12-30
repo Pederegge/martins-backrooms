@@ -444,7 +444,7 @@ export class Companion {
 
   // Den prater i takt med teksten: et lite «ak» for hver stavelse, i en liten melodi som er ny hver gang, og pause mellom ordene.
   // Så kommer poenget: plystring som svinger opp etter et spørsmål, og et langt skrik etter et utrop. Er det fare, roper den to ganger.
-  phrase(text) {
+  phrase(text, ends = true) {
     const said = [];
     const any = (list) => list[Math.floor(Math.random() * list.length)];
     let at = 0;
@@ -472,6 +472,7 @@ export class Companion {
       }
       if (n < MOST) at += BREATH;
     }
+    if (!ends) return said;
     at += 0.04;
     if (/\?$/.test(text)) add('floyt', 1.05, 1.35);
     else if (/!$/.test(text)) add('skrik', 1.15, 1.25);
@@ -506,6 +507,13 @@ export class Companion {
     if (this.time - this.quiet < HUSH) return;
     this.quiet = this.time;
     this.sing(game, this.phrase(text));
+  }
+
+  // Prater lavt, uten skriket eller plystringen til slutt. Det andre du hører, viker ikke for det.
+  murmur(game, text, level) {
+    if (this.time - this.quiet < HUSH) return;
+    this.quiet = this.time;
+    this.sing(game, this.phrase(text, false), level);
   }
 
   // Den sier én ting om gangen. Er den midt i noe, venter det neste, men ikke lenge. Fare og det andre sier, kommer med en gang.

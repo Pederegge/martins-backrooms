@@ -1,4 +1,6 @@
 // Når spillet sist ble lagt ut. Kommer det en ny utgave mens forsiden står åpen, lastes den av seg selv.
+import { codeFiles } from './hentnytt.js';
+
 const EVERY = 60_000;
 const MENDED = 'apeduction.byttet'; // utgaven vi alt har hentet gamle filer på nytt for
 
@@ -21,8 +23,7 @@ export const version = () => (mine ? new Date(mine).toISOString().slice(0, 16) :
 // Uten nyeste.js kan nettleseren ha brukt kodefiler fra forrige utgave. De hentes på nytt, og svaret er om det var noen.
 async function mend(now) {
   if (navigator.serviceWorker?.controller || sessionStorage.getItem(MENDED) === String(now)) return false;
-  const code = performance.getEntriesByType('resource').map((e) => e.name).filter((name) => name.startsWith(location.origin) && name.endsWith('.js'));
-  const old = (await Promise.all([...new Set(code)].map(async (url) => {
+  const old = (await Promise.all(codeFiles().map(async (url) => {
     const { headers } = await fetch(url, { cache: 'force-cache' });
     return Date.parse(headers.get('Last-Modified')) < now ? url : null;
   }))).filter(Boolean);

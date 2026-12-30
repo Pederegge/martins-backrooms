@@ -37,13 +37,13 @@ const BODIES = {
 };
 const bodyOf = (kind) => BODIES[kind] ?? { speed: 1.2, reach: 1.25, roar: 15, pitch: Math.max(0.5, KINDS[kind]?.pitch ?? 0.6) };
 
-// Stedet er en åpen hall med et tårn av møbler i midten, og fire hjørner rundt. Hvert hjørne har sin farge og sine ting, så du vet hvor du er med en gang.
-// Det trekkes hva slags hall det er, og hvilket hjørne som er hvor, hver gang du kommer.
+// Stedet er en åpen hall med et tårn av møbler i midten, og fire hjørner rundt. Du kjenner hjørnene på veggene, gulvet og tingene, ikke på sterke farger:
+// her skal det være mørkt og skummelt. Lyset er matt og svakt, og noen av lampene er døde. Hallen er lysest, så du finner alltid tilbake dit.
 const PLACES = [
-  { style: 1, colour: 'varm', fogColour: 'gul', darkness: 0.06, fog: 0.1 },
-  { style: 1, colour: 'hvit', fogColour: 'gra', darkness: 0.08, fog: 0.1 },
+  { style: 1, colour: 'sot', fogColour: 'gra', darkness: 0.28, fog: 0.18 },
+  { style: 1, colour: 'syk', fogColour: 'gra', darkness: 0.24, fog: 0.18 },
 ];
-const CORNERS = [{ style: 2, colour: 'gronn' }, { style: 3, colour: 'bla' }, { style: 4, colour: 'rod' }, { style: 1, colour: 'lilla' }];
+const CORNERS = [{ style: 2, colour: 'syk', lamps: 0.82, flicker: 0.2 }, { style: 3, colour: 'kald', lamps: 0.82, flicker: 0.12 }, { style: 4, colour: 'rust', lamps: 0.82, flicker: 0.16 }, { style: 1, colour: 'sot', lamps: 0.82, flicker: 0.24 }];
 
 const ME = 'du';         // navnet ditt i reglene
 const [LUNGE, GRASP] = [0.35, 2.3]; // på skjerm: sekunder et grep varer, og hvor langt det når
@@ -80,7 +80,7 @@ export async function map(portal = null) {
 
 function make(shared) {
   const { style, colour, ...settings } = PLACES[Math.floor(Math.random() * PLACES.length)];
-  const bane = halls({ wide: 14, high: 13, shape: 'quarters', wings: shuffled(CORNERS), style, colour, nooks: 8, solid: 3, open: 0.17, lamps: 0.95, flicker: 0.06 });
+  const bane = halls({ wide: 14, high: 13, shape: 'quarters', wings: shuffled(CORNERS), style, colour, nooks: 8, solid: 3, open: 0.17, lamps: 1, flicker: 0.05 });
   // Kroppene til apene som er monstre. De ligger nede i gulvet til jakten begynner.
   for (const { x, y } of [...bane.inside].sort((a, b) => b.far - a.far).slice(0, CATCH.most_bodies)) bane.things.push({ type: 'monster', kind: 'vanlig', x, y });
   Object.assign(bane, { name: 'Be the monster', key: 'monsteret', shared, gentle: { calm: 0, closer: 0.5 } });

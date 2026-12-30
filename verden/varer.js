@@ -3,6 +3,8 @@
 // Ingenting her gjør deg sterkere eller raskere, og alt du har kjøpt, er ditt for alltid. Max er unntaket: han slåss sammen med deg, se max.js.
 // Han står ikke på hylla, men har sin egen plass ved siden av, se makskrok.js.
 import { BUILDING } from './bygging.js';
+import { PETWEAR } from './dyrevarer.js';
+import { tierOf } from './pokaler.js';
 export const GOODS = [
   { id: 'nese', slot: 'face', name: 'Clown nose', price: 20 },
   { id: 'briller', slot: 'face', name: 'Big glasses', price: 40 },
@@ -47,22 +49,22 @@ export const GOODS = [
   { id: 'astronauthjelm', slot: 'hat', name: 'Astronaut helmet', chest: 'maane' },
 
   // Tingene fra historien. story er banen de hører til: den første gangen du kommer deg videre derfra, er tingen din, se place() i oppgaver.js. Formene er i historieting.js.
-  { id: 'exithatt', slot: 'hat', name: 'Exit hat', story: 'martins-kart' },
-  { id: 'blekksprut', slot: 'buddy', name: 'Baby octopus', story: 'havet' },
-  { id: 'lappebamse', slot: 'buddy', name: 'Patched teddy', story: 'bum' },
-  { id: 'kjegle', slot: 'hat', name: 'Lost cone', story: 'ruinbyen' },
+  { id: 'exithatt', slot: 'hat', name: 'Exit hat', story: 'martins-kart', hidden: true },
+  { id: 'blekksprut', slot: 'buddy', name: 'Baby octopus', story: 'havet', hidden: true },
+  { id: 'lappebamse', slot: 'buddy', name: 'Patched teddy', story: 'bum', hidden: true },
+  { id: 'kjegle', slot: 'hat', name: 'Lost cone', story: 'ruinbyen', hidden: true },
   { id: 'tordensky', slot: 'buddy', name: 'Storm cloud', story: 'storm' },
-  { id: 'banankasse', slot: 'hat', name: 'Banana box', story: 'oya' },
-  { id: 'ekstraoyne', slot: 'face', name: 'Extra eyes', story: 'kopiene' },
+  { id: 'banankasse', slot: 'hat', name: 'Banana box', story: 'oya', hidden: true },
+  { id: 'ekstraoyne', slot: 'face', name: 'Extra eyes', story: 'kopiene', hidden: true },
   { id: 'gladiatorhjelm', slot: 'hat', name: 'Champion helmet', story: 'arena' },
-  { id: 'pels-alien', slot: 'mark', mark: 'alien', name: 'Alien fur', story: 'romskip' },
+  { id: 'pels-alien', slot: 'mark', mark: 'alien', name: 'Alien fur', story: 'romskip', hidden: true },
 
   // Medaljene. Du får den når du tar en av pokalene i cups, se pokalene i samlebok-liste.js. win er stedet du vinner den, og tint er båndet.
   { id: 'medalje-gladiator', slot: 'medal', name: 'Gladiator medal', cups: ['gladiator'], win: 'Gladiator', tint: '#d3202c' },
   { id: 'medalje-duell', slot: 'medal', name: 'PvP medal', cups: ['duell'], win: 'Gun Ape PvP', tint: '#f2701c' },
   { id: 'medalje-overlev', slot: 'medal', name: 'Builder medal', cups: ['overlev'], win: 'Build to survive', tint: '#3f9a45' },
   { id: 'medalje-kokos', slot: 'medal', name: 'Coconut medal', cups: ['kokos', 'mester'], win: 'Coconut throw', tint: '#8a5a30' },
-  { id: 'medalje-ting', slot: 'medal', name: 'Hiding medal', cups: ['ting'], win: 'Be a thing', tint: '#35b6c4' },
+  { id: 'medalje-ting', slot: 'medal', name: 'Statue medal', cups: ['ting'], win: 'Be a statue', tint: '#35b6c4' },
   { id: 'medalje-monsteret', slot: 'medal', name: 'Monster medal', cups: ['monsteret', 'romning', 'gjemsel'], win: 'Be the monster', tint: '#7a3fc0' },
   { id: 'medalje-uendelig', slot: 'medal', name: 'Halls medal', cups: ['uendelig'], win: 'Endless halls', tint: '#e8c21f' },
   { id: 'medalje-bossjakt', slot: 'medal', name: 'Boss medal', cups: ['bossjakt'], win: 'Boss rush', tint: '#2a2f3c' },
@@ -79,6 +81,9 @@ export const GOODS = [
   { id: 'dyr-oegle', slot: 'dog', pet: 'oegle', name: 'Flying lizard' },
   { id: 'dyr-frosk', slot: 'dog', pet: 'frosk', name: 'Tree frog' },
   { id: 'dyr-blekk', slot: 'dog', pet: 'blekk', name: 'Baby octopus' },
+
+  // Pynten til dyret ditt. Den vises først når du har et dyr, i raden PET i den store butikken. Det som ikke har pris, er en gave, se gift() i oppgaver.js.
+  ...PETWEAR,
 
   // Spesialpelsene. mark er mønsteret i stil.js, og det er der det står hvilket du har på. De finnes bare i den store butikken.
   { id: 'pels-zebra', slot: 'mark', mark: 'zebra', name: 'Zebra fur', price: 200 },
@@ -112,12 +117,15 @@ export const GOODS = [
   { id: 'robothode', slot: 'hat', name: 'Robot head', price: 250, pack: 'robot' },
   { id: 'robotdeler', slot: 'build', name: 'Robot building', price: 450, pack: 'robot' },
 ];
-export const SHELF = GOODS.filter((g) => g.price && !g.pack && !['dog', 'pack', 'mark'].includes(g.slot)); // det som ikke hører til en pakke
+export const SHELF = GOODS.filter((g) => g.price && !g.pack && !['dog', 'petneck', 'pethat', 'pack', 'mark'].includes(g.slot)); // det som ikke hører til en pakke
 export const TROPHIES = GOODS.filter((g) => g.book || g.level); // bildene deres ligger i bilder/trofeer-1.webp i samme rekkefølge. Kister og medaljer tegnes i butikk.js
 export const STORY = GOODS.filter((g) => g.story);
 export const PACKS = GOODS.filter((g) => g.slot === 'pack');
-export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'medal', 'dog'];
+export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'medal', 'dog', 'petneck', 'pethat'];
 export const MEDALS = GOODS.filter((g) => g.slot === 'medal');
+export const PETSTUFF = GOODS.filter((g) => ['petneck', 'pethat'].includes(g.slot));
 export const furOf = (mark) => GOODS.find((g) => g.slot === 'mark' && g.mark === mark) ?? null; // varen til et mønster, eller null når det er gratis
+// Metallet i en medalje: 1 er bronse, 2 sølv og 3 gull. Den følger den beste pokalen som hører til.
+export const metalOf = (id) => Math.max(1, ...(MEDALS.find((m) => m.id === id)?.cups ?? []).map(tierOf));
 export const goodOf = (id) => GOODS.find((g) => g.id === id) ?? null;
 export const partsIn = (pack) => GOODS.filter((g) => g.pack === pack && (BUILDING || g.slot !== 'build')); // det en pakke er delt i, når man kjøper det for seg

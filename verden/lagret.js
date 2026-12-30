@@ -16,6 +16,8 @@ const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 
 // Stedene i historien, med ord spilleren kjenner igjen.
 export const PLACES = { havet: 'The sea', bum: 'The crooked houses', ruinbyen: 'The ruined city', storm: 'The storm', oya: 'The island', kopiene: 'The copies', arena: 'The arena', romskip: 'The spaceship' };
+// Hvor tingen er gjemt, når du må finne den selv. Se utforsk.js.
+export const wayTo = ({ story, hidden }) => (hidden ? `Hidden in ${PLACES[story]?.toLowerCase() ?? 'the maze'}` : passed(story));
 // Det man må klare for å få tingen fra en bane, se STORY i varer.js.
 export const passed = (map) => ({ 'martins-kart': 'Get out of the maze', romskip: 'Fly home from the spaceship' })[map] ?? `Get through ${PLACES[map].toLowerCase()}`;
 
@@ -110,7 +112,7 @@ export const wasHome = () => read(HOME) === true;
 const PLAYED = ['chimps.lagret', 'chimps.hjemme', 'chimps.rekorder', 'chimps.poeng', 'chimps.nuggets', 'chimps.toppliste'];
 export const isNew = () => !playsFirst() && isFresh();
 
-// Valgte du å spille med venner før du begynte på historien? Da er lobbyen lys og åpen, og Mango er ute av buret.
+// Valgte du å spille med venner før du begynte på historien? Da er lobbyen lys, og Mango er ute av buret.
 const FIRST = own('chimps.lek-forst');
 export const playsFirst = () => read(FIRST) === true;
 export function playFirst() { if (isNew()) { write(FIRST, true); freeMango(); } }

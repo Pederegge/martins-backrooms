@@ -9,6 +9,7 @@ import { Guest, placeOf } from './gjest.js';
 import { petCard } from './dyret.js';
 import { Many } from './flertall.js';
 import { connect } from './flokk.js';
+import { Basket } from './felleskurv.js';
 import { Convoy } from './lagferd.js';
 import { FAMILY } from './familie.js';
 import { handful } from './ihaanden.js';
@@ -16,6 +17,7 @@ import { allIn, joinIn } from './laaser.js';
 import { PLACES } from './lagret.js';
 import { isMode } from './moduser.js';
 import { worn } from './oppgaver.js';
+import { metalOf } from './varer.js';
 import { OPEN_PLACES, ROUNDS, Room, TALKS } from './rom.js';
 import { styled } from './stil.js';
 import { Voice } from './tale.js';
@@ -48,6 +50,7 @@ export class Together {
     this.voice = new Voice(this);
     this.builds = new Builds(this);
     this.convoy = new Convoy(this);
+    this.basket = new Basket(this);
     this.many = new Many(game);
     connect(room);
     // Evnen til monsteret du er, synes og høres hos vennene også.
@@ -147,6 +150,7 @@ export class Together {
     this.voice.update(delta);
     this.builds.update(delta);
     this.convoy.update(delta);
+    this.basket.update(delta);
     // Også mens noe har tak i deg, eller du har pause. De andre slåss videre.
     const { net } = game.quest?.chapter ?? {};
     if (net?.fights || net?.always || (net && game.light)) net.update(delta);
@@ -164,7 +168,7 @@ export class Together {
     if (FAMILY && !room.open) allIn();
     const now = performance.now();
     const { face, hands, buddy, suit, hat, trail, blade, medal } = worn();
-    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), beast: game.dressing ?? null, owner: Boolean(game.tag?.on && !room.open), helper: game.tag?.which === 2, pet: petCard() }); // de du ikke kjenner, får vite om skiltet fra tjenesten
+    room.dress({ ape: chosenApe(), hat: chosenHat(), legs: Boolean(game.me?.legs), wears: { face, hands, buddy, suit, hat, trail, blade, medal }, style: styled(), shine: medal ? metalOf(medal) : 0, beast: game.dressing ?? null, owner: Boolean(game.tag?.on && !room.open), helper: game.tag?.which === 2, pet: petCard() }); // de du ikke kjenner, får vite om skiltet fra tjenesten
     room.sayOwner(Boolean(game.tag?.on));
     this.send(now);
     this.many.sort(this.guests);

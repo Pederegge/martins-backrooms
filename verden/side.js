@@ -1,4 +1,5 @@
 // Siden man åpner i brillene. Henter rom fra Macen og starter spillet.
+import { freshCode, isMixed, mayMend } from './hentnytt.js';
 import { Bane, holdAll, example, fromCode, loadMap, martinsKart } from './bane.js';
 import { anyLocked, hintOf, isOpen, letGuestIn, unreleased } from './laaser.js';
 import { MODES, noteOf } from './moduser.js';
@@ -116,7 +117,7 @@ function drawPlay() {
 // Kartet du slapp på, må være hentet før man trykker.
 async function findSaved() {
   const trip = readTrip();
-  saved = trip && Object.hasOwn(PLACES, trip.map) ? await loadMap(trip.map).then((bane) => ({ trip, bane }), () => null) : null;
+  saved = trip && Object.hasOwn(PLACES, trip.map) ? await loadMap(trip.map).then((bane) => ({ trip, bane }), (error) => { renew(error); return null; }) : null;
   if (bane) drawPlay();
 }
 
@@ -246,8 +247,21 @@ function leave() {
   warn();
 }
 game.onEnd = leave;
+const RENEWED = 'apeduction.fornyet'; // siden ble lastet på nytt fordi det kom en ny utgave
 // Det som går galt inne i brillene, står her når man kommer ut.
-game.onTrouble = (error) => { $('problem').textContent = `A place did not load. Check the wifi and press ${$('play').textContent}. (${error.message})`; };
+// En ny utgave er lagt ut mens siden var åpen, og de nye filene passer ikke med dem du har. Turen er lagret, så siden hentes på nytt. Svarer med om det skjer.
+function renew(error) {
+  if (!isMixed(error) || !mayMend()) return false;
+  try { sessionStorage.setItem(RENEWED, '1'); } catch { /* da kommer det ingen beskjed */ }
+  $('problem').textContent = 'Getting the new version …';
+  freshCode().then(() => location.reload());
+  return true;
+}
+game.onTrouble = (error) => {
+  if (renew(error)) return;
+  $('problem').textContent = `A place did not load. Check the wifi and press ${$('play').textContent}.`;
+};
+if (sessionStorage.getItem(RENEWED)) { sessionStorage.removeItem(RENEWED); $('problem').textContent = 'The game was updated. Press Play to go on.'; }
 game.onBroken = () => { $('problem').textContent = `Something broke. Press ${$('play').textContent} to go on from where you were.`; };
 game.renderer.domElement.addEventListener('webglcontextlost', () => {
   leave();
@@ -290,6 +304,7 @@ async function enter(bane, resume = null, then = null) {
     $('problem').textContent = '';
   } catch (error) {
     leave();
+    if (renew(error)) return;
     $('problem').textContent = navigator.onLine === false || /fetch/i.test(error.message) ? 'No internet. Check the wifi and try again.' : /webgl|context/i.test(error.message) ? 'The graphics stopped. Reload the page and try again.' : vr ? `The headset did not start the game. Press Enter VR again. (${error.message})` : `The game did not start. Press Play again. (${error.message})`;
   }
   setBusy(false);

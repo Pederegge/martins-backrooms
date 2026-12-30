@@ -175,6 +175,7 @@ async function worn({ slot, id }) {
   if (all) slot = 'suit';
   const fur = slot === 'mark' && goodOf(id).mark; // en pels males på hele apen
   if (fur) slot = 'suit';
+  if (['petneck', 'pethat'].includes(slot)) return { root: await model(id), turn: 0.35, high: 0.3 };
   if (slot === 'buddy') return { root: await model(id), turn: 0.5, high: 0.25 };
   const figure = new Figure(await loadFigure(apeFile('blaa')), lit(0.75), { own: true });
   figure.uniforms.uFur.value = 1;

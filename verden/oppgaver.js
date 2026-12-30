@@ -12,12 +12,13 @@ import { ORDER } from './lett.js';
 import { isMode } from './moduser.js';
 import { LEVELS, levelOf } from './nivaaer.js';
 import { foundAll, leftNow } from './nuggets.js';
+import { METALS, judge, tierOf } from './pokaler.js';
 import * as sums from './samlet.js';
 import { earnedLevel } from './nivaa.js';
 import { EFFORT, EXTRAS, LISTS, MACHINE, dayOf, scoreOf, worth } from './satser.js';
 import { isSecret } from './skjult.js';
 import { uses } from './stil.js';
-import { GOODS, MEDALS, SLOTS, STORY, goodOf, partsIn } from './varer.js';
+import { GOODS, MEDALS, PETSTUFF, SLOTS, STORY, goodOf, partsIn } from './varer.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.poeng${TESTING ? '.test' : ''}`;
@@ -61,13 +62,14 @@ function read() {
     leg: legOf(s?.leg),           // det du har tjent på banen du er på i historien
     bananas: Number.isInteger(s?.bananas) ? s.bananas : null, // gullbananer som er igjen å finne
     lately: words(s?.lately),     // modusene du spilte sist, den siste først
+    finds: true,                  // tingene i banene må finnes. Uten dette er lagringen fra før det
     goal: goodOf(s?.goal)?.price && !has(owned, s.goal) ? s.goal : null, // det du har valgt å spare til i butikken
     played: { day: number(s?.played?.day), done: words(s?.played?.done), machine: number(s?.played?.machine) }, // det du har lekt med i dag, se play()
   };
   // Medaljene for pokalene du hadde før de kunne tas på.
   for (const { id, cups } of MEDALS) if (!owned.includes(id) && cups.some((key) => noted(`pokal-${key}`))) { owned.push(id); mine.how[id] = 'pokal'; if (s?.worn?.medal === id) mine.worn.medal = id; dirty = true; }
   // Det samme gjelder tingene fra banene i historien du har klart.
-  const old = earnedThere(wasHome());
+  const old = earnedThere(wasHome(), !s?.finds);
   if (old.length) news.push({ big: true, text: old.length > 1 ? `${old.length} story prizes\nin the shop!` : `Story prize!\n${old[0].name}` });
   const extra = foundAll() - mine.nuggets;
   if (extra > 0) { mine.points += extra * EXTRAS.nugget; mine.nuggets = foundAll(); dirty = true; }
@@ -77,9 +79,10 @@ function read() {
 }
 
 // Tingene fra banene du er kommet forbi, og som du ikke har. Neste bane er den første etter som er et eget sted, for stormen er andre halvdel av ruinbyen.
-function earnedThere(all) {
+// De som ligger gjemt i banen, må du finne selv, se utforsk.js. hidden er sant første gang en spiller fra før det kommer hit, for da var de premier for å komme gjennom.
+function earnedThere(all, hidden = false) {
   const next = (map) => ORDER.slice(ORDER.indexOf(map) + 1).find((key) => key !== 'storm');
-  const list = STORY.filter((g) => !mine.owned.includes(g.id) && (all || mine.places.includes(next(g.story))));
+  const list = STORY.filter((g) => !mine.owned.includes(g.id) && (hidden || !g.hidden) && (all || mine.places.includes(next(g.story))));
   for (const g of list) got(g.id, 'historien');
   if (list.length) dirty = true;
   return list;
@@ -131,8 +134,8 @@ export function priceOf(id) {
   const good = goodOf(id);
   return good?.slot === 'pack' ? Math.max(0, good.price - partsIn(id).reduce((n, g) => n + (owns(g.id) ? g.price : 0), 0)) : good?.price;
 }
-// Det du kan spare til, med prisen slik den er nå.
-const wanted = () => GOODS.filter((g) => g.price && g.slot !== 'mark' && !owns(g.id)).map((g) => ({ ...g, price: priceOf(g.id) }));
+// Det du kan spare til, med prisen slik den er nå. Pynten til dyret er bare med når du har et.
+const wanted = () => GOODS.filter((g) => g.price && g.slot !== 'mark' && !owns(g.id) && (!PETSTUFF.includes(g) || GOODS.some((p) => p.pet && owns(p.id)))).map((g) => ({ ...g, price: priceOf(g.id) }));
 export const worn = () => read().worn;
 
 // Oppgaven som er framme i en liste, og hvor langt du er kommet.
@@ -150,6 +153,10 @@ export function swap(kind) {
   changed();
 }
 
+// Hører på alt som tjenes. Kurven du fyller sammen med vennene bruker den, se felleskurv.js.
+let hears = null;
+export const onGain = (f) => { hears = f; };
+
 // Alt som tjenes, går gjennom her. put legger det i regnskapet i samlet.js.
 function gain(n, put, part = 'more') {
   const { leg, points: had } = read();
@@ -159,6 +166,7 @@ function gain(n, put, part = 'more') {
   if (short > 0 && short <= Math.round(n)) tell(`You can get the\n${goodOf(mine.goal).name}!`, true);
   if (onLeg) { leg.had ??= had; leg.points += Math.round(n); }
   sums.gain(n, put);
+  hears?.(Math.round(n));
   dirty = true;
   version++;
 }
@@ -249,25 +257,29 @@ export function play(what, at = null) {
 // Noe nytt står i samleboka. Kommer det flere på en gang, står summen på ett sted. Banene i historien har sine egne poeng, se place().
 onNoted((ids) => {
   let all = 0;
+  const cups = new Set();
   for (const id of ids) {
-    const [, cup] = /^pokal-(.+)/.exec(id) ?? [];
+    const [, cup, step] = /^pokal-([a-z0-9]+)(?:-([23]))?$/.exec(id) ?? [];
     const [, kind, name] = BOOKED.exec(id) ?? [];
-    const what = cup ? 'pokal' : kind && !(kind === 'sted' && ORDER.includes(name)) ? 'bok' : null;
+    const what = cup ? (step === '3' ? 'gull' : 'pokal') : kind && !(kind === 'sted' && ORDER.includes(name)) ? 'bok' : null;
     if (!what) continue;
     extra(what);
     all += EXTRAS[what];
     did('bok');
-    if (cup) medal(cup);
+    if (cup) cups.add(cup);
   }
+  for (const cup of cups) medal(cup);
   if (all) pops.push({ text: `+${all}`, at: null });
 });
 
-// En ny pokal gir en medalje du kan gå med. Du får den på med en gang.
+// En ny pokal gir en medalje du kan gå med. Du får den på med en gang, og den blir av sølv og gull når pokalen blir det.
 function medal(cup) {
   const good = MEDALS.find((m) => m.cups.includes(cup));
-  if (!good || owns(good.id)) return;
-  give(good, 'pokal');
-  tell(`You won a trophy!\nWear the ${good.name}`, true);
+  const metal = METALS[tierOf(cup) - 1]?.name;
+  if (!good || !metal) return;
+  const fresh = !owns(good.id);
+  if (fresh) give(good, 'pokal'); else changed();
+  tell(fresh ? `${metal} trophy!\nWear the ${good.name}` : `${metal} trophy!\nYour medal is ${metal.toLowerCase()} now`, true);
 }
 
 // Noe er gjort. on er det samme som i oppgavene.
@@ -322,11 +334,12 @@ export function round(key, row, leads = false, own = false) {
   if (leads) did('leder');
   if (n) gain(n, (loot) => loot.rounds.push([key, row]), 'round');
   if (isMode(key)) switched(key);
+  const cup = own ? 0 : judge(key, row); // har du stilt om på tid eller liv, gjelder ikke pokalene
   if (!own && sums.daily(key, row)) { extra('dagens'); news.push({ big: true, text: `Today's challenge!\n+${EXTRAS.dagens} points` }); }
-  Object.assign(lap, { key, row, rounds: 1 });
+  Object.assign(lap, { key, row, rounds: 1, cup });
   if (visit) { visit.rounds++; visit.row = row; }
   // Spiller du flere runder før kortet kan vises, som foran TV-en, legges de sammen.
-  if (card) { for (const k of Object.keys(lap.parts)) lap.parts[k] += card.parts[k]; Object.assign(lap, { had: card.had, points: lap.points + card.points, rounds: card.rounds + 1 }); }
+  if (card) { for (const k of Object.keys(lap.parts)) lap.parts[k] += card.parts[k]; Object.assign(lap, { had: card.had, points: lap.points + card.points, rounds: card.rounds + 1, cup: Math.max(cup, card.cup ?? 0) }); }
   card = close(lap);
   lap = visit && begin(visit.key);
   changed();
@@ -375,11 +388,12 @@ export function nextGood() {
 // En bane i historien er ferdig. Regnskapet vises i mørket før den neste, se regnskap.js. key er dit du er kommet, eller ingenting når du er hjemme.
 let due = null;
 const won = []; // tingene du har fått siden sist du så regnskapet, se regnskap.js. Du tar dem på i butikken
+const found = []; // det du har funnet i banen. Det sies der og da, og står i regnskapet etterpå
 function sumUp(key = null) {
   const { map: from, points: n, nuggets, done, time } = mine.leg;
   mine.leg = legOf({ map: key });
   if (!from || (key && ORDER.indexOf(key) <= ORDER.indexOf(from))) return;
-  due = { from, key, won: [...won], points: n, nuggets, done, time, total: mine.points, earned: earned() };
+  due = { from, key, won: [...won, ...found.splice(0)], points: n, nuggets, done, time, total: mine.points, earned: earned() };
 }
 
 // Tid på banen der du styrer noe annet enn deg selv: båten i stormen og romjageren.
@@ -404,6 +418,17 @@ export function place(key, first = false) {
   if (!fresh) return;
   did('sted');
   changed();
+}
+
+// Du fant tingen som er gjemt i banen. Svarer med den, eller null når du hadde den.
+export function findHere(map) {
+  read();
+  const good = STORY.find((g) => g.hidden && g.story === map);
+  if (!good || owns(good.id)) return null;
+  got(good.id, 'historien');
+  found.push(good);
+  changed();
+  return good;
 }
 
 // Du kom deg hjem.
@@ -454,6 +479,12 @@ export function fromChest(id) {
 export function befriend(id) {
   const good = goodOf(id);
   return Boolean(good?.pet) && !owns(id) && give(good, 'venn');
+}
+
+// Noe til dyret som ikke er til salgs, fra et oppdrag. Dyret får det på med en gang. Svarer nei når du har det fra før, eller når det har en pris.
+export function gift(id) {
+  const good = goodOf(id);
+  return PETSTUFF.includes(good) && !good.price && !owns(id) && give(good, 'gave');
 }
 
 // Tar på eller av noe du eier.

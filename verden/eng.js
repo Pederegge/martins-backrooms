@@ -205,6 +205,27 @@ function flower() {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(position, 3)).setAttribute('part', new THREE.Float32BufferAttribute(part, 2)).setIndex(index);
 }
 
+// En enkel, høy blomst til de store engene: stilk og en skål med fem blad. Den koster bare tolv trekanter.
+function simple() {
+  const position = [], part = [], index = [];
+  const put = (x, y, z, kind, far) => { position.push(x, y, z); part.push(kind, far); return position.length / 3 - 1; };
+  index.push(put(-0.03, 0, 0, 0, 0.1), put(0.03, 0, 0, 0, 0.1), put(0, 1, 0, 0, 1));
+  const a = put(0, 0.2, 0, 0, 0.3), b = put(0.05, 0.4, 0.05, 0, 0.6), c = put(0.34, 0.62, 0.05, 0, 1);
+  index.push(a, b, c);
+  const mid = put(0, 0.99, 0, 2, 0);
+  for (let i = 0; i < 5; i++) {
+    const at = (t, r) => put(Math.cos(t) * r, 1, Math.sin(t) * r, 1, r / 0.36), t = i * 1.2566;
+    const [p, q, u] = [at(t - 0.62, 0.27), at(t, 0.38), at(t + 0.62, 0.27)];
+    index.push(mid, p, q, mid, q, u);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(position, 3)).setAttribute('part', new THREE.Float32BufferAttribute(part, 2)).setIndex(index);
+}
+
+// Hvor tett det blomstrer i engene, fra 0 til 1, og fargen. Samme regnestykke som i flater.js.
+const lush = (x, z) => THREE.MathUtils.smoothstep(Math.sin(x * 0.31 + 1.3) * Math.sin(z * 0.27 + 0.4) + 0.45 * Math.sin(x * 0.63 - z * 0.52), -0.1, 0.2);
+const LUSH = [[0.85, 0.07, 0.06], [0.9, 0.66, 0.1], [0.92, 0.9, 0.86], [0.92, 0.9, 0.86], [0.9, 0.66, 0.1]]; // valmuer, smørblomster og prestekrager
+const shadeOf = (x, z) => LUSH[Math.floor((x + 0.5 * z + 40) / 9) % 5];
+
 function meadow(bane, light, ground, lines) {
   const place = [], tint = [], flocks = [];
   const worn = (x, z) => THREE.DataUtils.fromHalfFloat(ground.image.data[(Math.floor(z / WIDE * FINE) * FINE + Math.floor(x / WIDE * FINE)) * 4 + 1]);
@@ -221,6 +242,14 @@ function meadow(bane, light, ground, lines) {
     const l = dusk(0, 1, 0, light.open(x, h + 0.2, z))[1];
     tint.push(...KINDS[flock % KINDS.length], l);
     if (flocks.at(-1)?.flock !== flock) flocks.push({ flock, x, y: h, z });
+  }
+  const [wide, hue] = [[], []];
+  for (let i = 0; i < 9000 && wide.length < 1500 * 4; i++) {
+    const [x, z] = [roll(i * 1.93 + 0.37) * WIDE, roll(i * 2.71 + 1.9) * WIDE];
+    if (lush(x, z) < 0.25 + 0.6 * roll(i + 0.13) || ![[0, 0], [0.25, 0], [-0.25, 0], [0, 0.25], [0, -0.25]].every(([a, b]) => bane.outdoorsAt(Math.floor((x + a) / CELL), Math.floor((z + b) / CELL))) || worn(x, z) > 0.2) continue;
+    const h = bane.groundAt(x, z);
+    wide.push(x, h - 0.02, z, roll(i + 0.77));
+    hue.push(...shadeOf(x, z), dusk(0, 1, 0, light.open(x, h + 0.2, z))[1]);
   }
   const mesh = new THREE.Mesh(instanced(flower(), place.length / 4, { place: [place, 4], tint: [tint, 4] }), new THREE.ShaderMaterial({
     uniforms: look.shared, side: THREE.DoubleSide,
@@ -269,6 +298,10 @@ function meadow(bane, light, ground, lines) {
       }`,
   }));
   mesh.frustumCulled = false;
+  const fields = new THREE.Mesh(instanced(simple(), wide.length / 4, { place: [wide, 4], tint: [hue, 4] }), new THREE.ShaderMaterial({ uniforms: look.shared, side: THREE.DoubleSide, vertexShader: mesh.material.vertexShader, fragmentShader: mesh.material.fragmentShader })); // ikke clone(), den prøver å kopiere bildene i uniforms
+  fields.material.vertexShader = fields.material.vertexShader.replace('smoothstep(24.0, 18.0, vDist)', '1.35 * smoothstep(34.0, 26.0, vDist)').replaceAll('0.24 + 0.1 * s', '0.4 + 0.16 * s');
+  fields.frustumCulled = false;
+  mesh.add(fields);
   return { mesh, flocks };
 }
 

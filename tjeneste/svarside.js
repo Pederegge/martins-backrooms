@@ -6,7 +6,7 @@ import { FAULT, OPINIONS, REASONS, WISHES } from '../verden/feilord.js';
 const NAMES = {
   historien: 'Hele historien', 'front-page': 'Forsiden', 'own-room': 'Et eget rom', 'martins-kart': 'Lobbyen og starten', havet: 'Havet', bum: 'De skeive husene', ruinbyen: 'Ruinbyen og stormen', oya: 'Øya',
   kopiene: 'Kopiene', arena: 'Arenaen', romskip: 'Romskipet', jungel: 'Den store jungelen', krone: 'Over tretoppene', tretopp: 'Hemmelig: tretoppene', klosser: 'Hemmelig: klossene', lava: 'Hemmelig: lavaen',
-  kjokken: 'Hemmelig: kjøkkenet', takene: 'Hemmelig: takene', maane: 'Hemmelig: månen', gladiator: 'Gladiator', duell: 'Gun Ape PvP', overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a thing',
+  kjokken: 'Hemmelig: kjøkkenet', takene: 'Hemmelig: takene', maane: 'Hemmelig: månen', gladiator: 'Gladiator', duell: 'Gun Ape PvP', overlev: 'Build to survive', kokos: 'Coconut throw', ting: 'Be a statue',
   monsteret: 'Be the monster', uendelig: 'Endless halls', bossjakt: 'Boss rush', sandbox: 'Sandbox', gjemsel: 'Hide and seek',
 };
 const SAID = {

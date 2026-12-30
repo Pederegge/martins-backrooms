@@ -43,6 +43,11 @@ export const LAMP_COLOURS = {
   gronn: { name: 'Grønn', rgb: [0.2, 1, 0.3], css: '#5dff7a' },
   bla: { name: 'Blå', rgb: [0.15, 0.35, 1], css: '#5a8cff' },
   lilla: { name: 'Lilla', rgb: [0.62, 0.2, 1], css: '#b56cff' },
+  // Matte og svake, til steder som skal være skumle: gamle rør, skitne glass og pærer som holder på å dø.
+  syk: { name: 'Matt grønn', rgb: [0.46, 0.6, 0.45], css: '#8fae8c' },
+  kald: { name: 'Matt blå', rgb: [0.36, 0.46, 0.58], css: '#7e93ad' },
+  rust: { name: 'Matt rust', rgb: [0.64, 0.28, 0.13], css: '#b8744c' },
+  sot: { name: 'Matt gul', rgb: [0.5, 0.41, 0.27], css: '#a98a57' },
 };
 export const LAMP_MODES = { lyser: 'Lyser', flimrer: 'Flimrer', odelagt: 'Ødelagt' };
 
@@ -80,7 +85,7 @@ export const THINGS = [
 ];
 
 // Kart en portal kan føre til, og hvor de ligger.
-export const MAPS = { kjokken: './kjokken.js', takene: './takene.js', maane: './maane.js', duell: './gullape.js', 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', ettliv: './ett-liv.js', sandbox: './sandkasse.js', kokos: './kokos.js', tretopp: './tretopp.js', klosser: './klosser.js', lava: './lava.js', jungel: './villmark.js', krone: './krone.js', overlev: './overlev.js', ting: './tinglek.js' };
+export const MAPS = { kjokken: './kjokken.js', takene: './takene.js', maane: './maane.js', duell: './gullape.js', 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', ettliv: './ett-liv.js', sandbox: './sandkasse.js', kokos: './kokos.js', tretopp: './tretopp.js', klosser: './klosser.js', lava: './lava.js', jungel: './villmark.js', krone: './krone.js', overlev: './overlev.js', ting: './statuelek.js' };
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
@@ -389,10 +394,15 @@ export async function fromCode(code) {
 // Kartet Martin tegnet på ark, gjort om til ruter.
 export const martinsKart = () => loadMap('martins-kart');
 
+// Deler av banene som ellers først hentes når man kommer dit. Alt som hentes med import() underveis, må stå her eller i MAPS, ellers blir det nye filer mot gamle når en ny utgave kommer mens siden er åpen.
+// sperre/navn.cjs stopper hvis noe mangler.
+const LATER = ['villbygg', 'villdag', 'gulerom', 'stueting', 'mesterskap', 'oykapittel', 'ruinkapittel', 'innredning', 'soldekk', 'hytte', 'skytebane', 'romning', 'sandjungel', 'duellute', 'duellby', 'jungel', 'romningsoy', 'hus', 'arena', 'maaler'];
+
 // Henter koden og kartene til alle banene mens forsiden står åpen, så hele turen blir med samme utgave.
 export const holdAll = () => Promise.allSettled([
   ...Object.values(MAPS).map((path) => (path.endsWith('.js') ? import(path) : sameJson(new URL(path, import.meta.url)))),
-  ...['gulerom', 'kjeller', 'sikt', 'lobbysikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))), import('./gulerom.js'), import('./stueting.js'), import('./oykapittel.js'), import('./ruinkapittel.js'),
+  ...['gulerom', 'kjeller', 'sikt', 'lobbysikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))),
+  ...LATER.map((name) => import(`./${name}.js`)),
 ]);
 
 // portal er den du kom gjennom. Den kan si hvilken etasje det neste kartet er.

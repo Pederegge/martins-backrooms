@@ -7,7 +7,7 @@ import { bendArm } from '../monstre/kropp.js';
 import { FRIENDS } from './apeliv.js';
 import { Chimp, bodyOf, loadApes } from './ape.js';
 import { CELL } from './bane.js';
-import { SIDES } from './ting.js';
+import { COMPASS } from './smaatt.js';
 import { loadGuards } from './vakter.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -29,7 +29,7 @@ const smooth = THREE.MathUtils.smoothstep;
 export class Taken {
   constructor(quest, portal) {
     const { game, bane } = quest;
-    const [dx, dy] = SIDES[game.wayOut(portal, bane)];
+    const [dx, dy] = COMPASS[game.wayOut(portal, bane)];
     Object.assign(this, { quest, game, time: 0, state: 'venter', out: { x: dx, z: dy }, far: STARTS, held: 0 });
     this.gate = V((portal.x + 0.5) * CELL, bane.groundAt((portal.x + 0.5) * CELL, (portal.y + 0.5) * CELL), (portal.y + 0.5) * CELL);
     this.group = new THREE.Group();

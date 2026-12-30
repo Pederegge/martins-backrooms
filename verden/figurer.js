@@ -66,7 +66,7 @@ const canBe = (id, key) => {
 };
 
 // Admin er figuren sin overalt: i lobbyen, jungelen, historien og modusene, til bryteren bak speilet slås av. Her står det hvilke moduser som viser alle figurene i portalen.
-// I Be a thing er du en ting. I Gun Ape PvP er figuren bare utseende: alle er like store, like raske og tåler det samme, og ingen har evner.
+// I Be a statue er du av stein. I Gun Ape PvP er figuren bare utseende: alle er like store, like raske og tåler det samme, og ingen har evner.
 const GAMES = ['monsteret', 'duell', 'gladiator', 'overlev', 'kokos', 'uendelig', 'bossjakt', 'sandbox'];
 const FOREIGN = ['monsteret', 'ting']; // her bestemmer modusen selv hva du er når du ikke er en ape
 const BUSY = ['jungel', 'krone', 'overlev']; // her er A opptatt med noe annet, så evnen er på trykk på venstre stikke, eller B på skjerm
@@ -168,7 +168,7 @@ export function paint(pen, id, x, y, size, { open = isFree(id) } = {}) {
   const f = figureOf(id);
   if (!f) return false;
   const i = f.side === 'bad' ? SHOWN.indexOf(`monster-${id}`) : (f.pal ? PALS : APES).indexOf(id);
-  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-17.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper-2.webp'), 256, 3] : [picture('../monstre/figurer/aper-2.webp'), 256, 4];
+  const [image, cell, across] = f.side === 'bad' ? [picture('./bilder/bokbilder-18.webp'), CELL, COLUMNS] : f.pal ? [picture('../monstre/figurer/venneaper-2.webp'), 256, 3] : [picture('../monstre/figurer/aper-2.webp'), 256, 4];
   if (i < 0 || !image.complete || !image.naturalWidth) return false;
   const from = [(i % across) * cell, Math.floor(i / across) * cell, cell, cell];
   if (open) { pen.drawImage(image, ...from, x, y, size, size); return true; }

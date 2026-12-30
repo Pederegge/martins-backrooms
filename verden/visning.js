@@ -6,7 +6,7 @@ import { clamp, smooth } from './smaatt.js';
 export const CLIPS = { // nummeret i filnavnet, i den rekkefølgen de vises. Det Mango sier til hvert klipp, heter klipp-<navn> i fortell.js
   duell: 1,
   monsteret: 1,
-  ting: 1,
+  ting: 2,
   bossjakt: 1,
   jungel: 1,
   lobby: 1, // vises bare i filmen etter slutten, se rundtur.js

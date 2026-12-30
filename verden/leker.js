@@ -145,13 +145,6 @@ export class Toys {
     addEventListener('keydown', this.key);
   }
 
-  // Lokket er på kassa.
-  close() {
-    this.closed = true;
-    this.pong.close();
-    for (const t of this.toys) t.mesh.removeFromParent();
-  }
-
   home(t) {
     if (t.home ?? t.den) t.at.set(...(t.home ?? t.den));
     else { const [x, z] = HOMES[t.i]; t.at.set(CRATE.x + x, FLOOR + t.r + 0.01, CRATE.z + z); }
@@ -262,7 +255,7 @@ export class Toys {
 
   // Kalles i hvert bilde når hendene er på plass. here er om du er i lobbyen.
   carry(delta, hands, camera, here) {
-    if (!this.group.visible || this.closed) { this.clicked = this.threw = false; this.float(false); return; }
+    if (!this.group.visible) { this.clicked = this.threw = false; this.float(false); return; }
     if (!this.shade.parent) this.group.parent?.add(this.shade);
     const { game } = this;
     const dt = Math.min(delta, 0.05);
