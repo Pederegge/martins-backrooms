@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { follows } from './flokk.js';
 import { sign } from './skilt.js';
 import { Squad, between, gap } from './medspillere.js';
-import { Masks } from './maske.js';
+import { Masks, Tracks } from './maske.js';
 import { Pile } from './ruinlys.js';
 import { TESTING } from './tester.js';
 import { CAMP, GLADE, ground } from './villmark.js';
@@ -15,9 +15,8 @@ import { clock as mmss } from './smaatt.js';
 import { play } from './oppgaver.js';
 import { TagNet } from './sistenett.js';
 
-// Leken er lagt bort til Peder har sagt ja til den. Da er tromma borte, og ingen kan begynne eller bli dratt med. Apene i jungelen lever som før.
-// Med ?maske i adressen er den der, så den kan prøves.
-export const OPEN = new URLSearchParams(globalThis.location?.search ?? '').has('maske');
+// Settes denne til false, er leken lagt bort: tromma er borte, og ingen kan begynne eller bli dratt med. Apene i jungelen lever som før.
+export const OPEN = true;
 
 const STORE = `chimps.sisten${TESTING ? '.test' : ''}`;
 export const PALS = 5;
@@ -30,6 +29,7 @@ export const FRESH = 1.6;       // sekunder en som nettopp er tatt, bruker på �
 const SEES = 26;         // så langt ser de i det åpne
 const LOST = 34;         // er alle så langt unna, hører de som jakter omtrent hvor du er
 export const SAFE = 15;         // sekunder i basen din før den ikke er fristed lenger
+const WAKES = [5, 13];   // så nær noen er masken helt våken, og så langt unna døser den, i meter
 const DRAWN = 60;        // lenger unna tegnes de ikke
 const [FLEES, CHASES] = [1.15, 1.46]; // ute løper de fortere enn inne, og de som jakter, er litt raskere
 export const DRUM = { x: 71.4, z: 87.2 };
@@ -39,6 +39,7 @@ const HAVENS = [[81, 46, 0.5], [64, 60, 0.5], [50, 80, 1], [40, 52, 2.6], [38, 3
 
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
+const { abs } = Math;
 const best = () => { try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; } };
 
 class Player extends Resident {
@@ -165,16 +166,16 @@ class Player extends Resident {
   }
 }
 
-export const NAME = 'MASK RUN'; // navnet på leken, som står på skiltet. Martin velger det endelige
+export const NAME = 'MASK HUNT'; // navnet på leken, som står på skiltet. Martin velger det endelige
 
 export class Tag extends Squad {
   constructor(chapter) {
     const { game, group, bane } = chapter;
     super(game, group, { count: chapter.first ? 0 : PALS, door: { x: CAMP.x, z: CAMP.z + 1 }, Kind: Player, guide: null, blind: (bot, at) => this.veiled(bot, at) });
-    Object.assign(this, { chapter, bane, ways: new Ways(bane), state: 'leir', left: 0, you: false, first: [], rounds: 0, safe: SAFE, clap: 0, wait: 1 });
+    Object.assign(this, { chapter, bane, ways: new Ways(bane), state: 'leir', left: 0, you: false, first: [], rounds: 0, safe: SAFE, clap: 0, wait: 1, rattle: 0 });
     this.gate = bane.things.find((t) => t.type === 'portal');
     this.place.home = { x: CAMP.x, z: CAMP.z, r: 6 };
-    if (OPEN) this.masks = new Masks(group);
+    if (OPEN) { this.masks = new Masks(group); this.tracks = new Tracks(group, (x, z, h) => this.ways.floor(x, z, h)); }
     this.makeDrum();
     this.life = new Life(this);
     this.net = new TagNet(this);
@@ -298,7 +299,7 @@ export class Tag extends Squad {
     this.first = this.you ? [] : [...this.bots].sort(() => Math.random() - 0.5).slice(0, this.bots.length > 3 ? 2 : 1);
     this.ready(this.bots);
     this.picked(this.first.length);
-    game.say(this.you ? 'The mask picks you!\nCount, then get them all.' : `The mask picks\n${this.first.map((b) => b.name).join(' and ')}. RUN!`, 4);
+    game.say(this.you ? 'The mask picks you!\nFollow the glowing hands.' : `The mask picks\n${this.first.map((b) => b.name).join(' and ')}. RUN!`, 4);
     this.chapter.quest.refresh();
   }
 
@@ -369,7 +370,7 @@ export class Tag extends Squad {
         this.finish(`You were the last one!\n${mmss(this.clock2)}. ${this.record('last', this.clock2, false)}`);
         return;
       }
-      game.say(`${by.name} masked you!\nNow get the others.`, 3.5);
+      game.say(`${by.name} masked you!\nFollow the glowing hands.`, 3.5);
       this.record('last', this.clock2, false);
       this.turnedAt = this.clock2;
     }
@@ -633,9 +634,21 @@ export class Tag extends Squad {
   paint(delta) {
     const { masks, game } = this;
     if (!masks) return;
+    const playing = this.on || this.net.mirrors;
+    const free = playing && this.net.stage !== 'samles' ? this.runners.filter((r) => !r.out).map((who) => ({ who, at: this.body(who) })) : [];
+    const mine = playing && this.on && !this.you ? this.body(null) : null;
+    // Så nær er den som jakter, den nærmeste som løper. Er det deg den er nær, hører du at den våkner.
+    const wake = (b) => {
+      const at = this.body(b);
+      const far = (o) => gap(at, o) + abs(at.h - o.h);
+      if (mine && this.state === 'jakt' && far(mine) < WAKES[0] + 2 && this.rattle < 0) { this.rattle = 5; game.sound?.from('klikker', [at.x, at.y, at.z], { level: 0.8, rate: 1.25, reach: 6 }); }
+      return this.state === 'jakt' || this.net.mirrors ? 1 - smooth(Math.min(99, ...free.map((f) => far(f.at)), mine ? far(mine) : 99), ...WAKES) : 0;
+    };
+    this.rattle -= delta;
+    this.tracks.update(delta, free.map(({ who, at }) => ({ id: who.human ? who.seat : who.name, x: at.x, z: at.z, h: at.h, air: Boolean(who.tied) || (who.human && at.y - at.h > 1.9) })), this.you && this.on && !game.trip, game.head);
     const wearers = [];
-    if (this.on || this.net.mirrors) for (const b of this.bots) if (b.red && !b.out && b.risen >= 1 && b.chimp.root.visible) wearers.push({ id: b.name, figure: b.chimp.figure });
-    for (const p of this.net.pals.values()) { const { guest } = p; if (p.red && this.net.stage !== 'samles' && guest?.shown && guest.body?.root.visible) wearers.push({ id: p.seat, figure: guest.body.figure }); }
+    if (this.on || this.net.mirrors) for (const b of this.bots) if (b.red && !b.out && b.risen >= 1 && b.chimp.root.visible) wearers.push({ id: b.name, figure: b.chimp.figure, wake: wake(b) });
+    for (const p of this.net.pals.values()) { const { guest } = p; if (p.red && this.net.stage !== 'samles' && guest?.shown && guest.body?.root.visible) wearers.push({ id: p.seat, figure: guest.body.figure, wake: wake(p) }); }
     masks.rest = this.on && this.state !== 'leir' && this.net.stage !== 'samles' ? null : this.peg;
     masks.update(delta, wearers, { head: game.head, look: game.forward, hands: this.you && this.on && game.inVR && !game.trip ? Object.values(game.hands()).filter(Boolean) : [] });
   }
@@ -645,6 +658,7 @@ export class Tag extends Squad {
   dispose() {
     this.net.dispose();
     this.masks?.dispose();
+    this.tracks?.dispose();
     super.dispose();
     this.life.dispose();
   }
