@@ -1,6 +1,6 @@
 // Når arenaen er vunnet, og dere fire er sammen igjen. Klemmen kom da Kiki ble fri, se kikifri.js.
 // Nå ser Pip det de andre ikke har sett: lyset på himmelen blinker. Himmelen, murene og sanden forsvinner etter tur, se illusjon.js,
-// og bak står alle stedene du har vært, som kulisser. Taket er åpent, og de som har sett på hele tiden, bøyer seg inn og griper etter dere. Filmen slutter i hånda.
+// og bak står øya du kom fra, som kulisse. Taket er åpent, og de som har sett på hele tiden, bøyer seg inn og griper etter dere. Filmen slutter i hånda.
 import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
 import { FRIENDS } from './apeliv.js';
@@ -65,8 +65,8 @@ const SHOTS = [
     f.tones = { drone: smooth(t, 0.7, 2), rise: 0.3 * smooth(t, 2, 5) };
     each(f, (h, _, i) => h.pose(delta, { high: breathe(t, i), mood: t > 0.9 ? 'horror' : 'scared' }));
   } },
-  // Så murene. Bak dem står alle stedene du har vært.
-  { long: 7, still: true, go(f) {
+  // Så murene. Bak dem står øya du kom fra, malt på et lerret.
+  { long: 5.6, still: true, go(f) {
     f.all = huddle(f, COLD);
     f.illusion.drop(SKY);
     f.stand(HERE.x + 1.2, HERE.z + 7.5, at(0, -4), 0.05);
@@ -76,7 +76,8 @@ const SHOTS = [
     if (f.at(0.5)) { f.illusion.drop(WALLS); f.sets.show(); f.game.sound.once('ras'); f.game.shudder?.(0.5, 900); }
     f.tones = { drone: 1, rise: 0.4 };
     each(f, (h, _, i) => { h.to = V(HERE.x + 12 * Math.sin(t * 0.7 + 0.3 * i), f.floor + 4, HERE.z - 20); h.pose(delta, { high: breathe(t, i), mood: 'scared' }); });
-    if (f.at(3.7)) f.think('“They were watching.”', 2.6);
+    if (f.at(2.4)) f.think('“That is the island!\nIt was painted?!”', 1.6);
+    if (f.at(4.1)) f.think('“They were watching.”', 1.5);
   } },
   // Gulvet under dere, og de som har sett på.
   { long: 6.4, go(f) {
@@ -184,7 +185,7 @@ function run(f, t, delta) {
   }
 }
 
-const TAPED = 27; // så mange sekunder er tatt opp. Flukten etterpå vises levende
+const TAPED = 25.6; // så mange sekunder er tatt opp. Flukten etterpå vises levende
 
 export class IllusionFilm extends Cuts {
   // group er det som hører til banen, og done kalles i mørket.

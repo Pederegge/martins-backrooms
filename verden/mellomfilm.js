@@ -495,13 +495,13 @@ const FILMS = {
       f.stand(x, z, pod.position, 0);
       f.raise(bane.groundAt(x, z) + 1.5);
       f.moves(0.22, 0, 0.3);
-    }, play(f) { if (f.at(0.7)) f.think('It needs\n2 fuel cells.', 2.6); } },
+    }, play(f) { if (f.at(0.7)) f.think('“It is locked.\nI can hack it!”', 2.6); } },
     // Bak ryggene deres der du begynner. Alarmen går, og innerst i gangen kommer de.
     { long: 5, go(f) {
       const hall = hallOf(f);
       const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
       f.outs = [null, ...(f.game.quest.friends?.ids ?? [])].map((id, i) => f.hero({ ...hall([0.95, -1.05, 1.75, -1.95][i], [0.6, 0.9, 1.1, 0.4][i]), heading, who: FRIENDS[id] }));
-      patrol(f, hall, [[-0.3, 15.2], [-1.3, 16.8]]);
+      patrol(f, hall, [[-0.3, 13], [-1.3, 14.2]]);
       f.stand(hall(0, -2.4).x, hall(0, -2.4).z, hall(0, 12), 0);
       f.raise(f.floor + 1.3);
     }, play(f, t, delta) {
