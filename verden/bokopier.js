@@ -15,7 +15,7 @@ import { Beam } from './venner.js';
 import { talk } from './venneprat.js';
 
 const BO = FRIENDS[0];
-const PLANT = { x: [10.5, 15.6], z: [41, 49] }; // fabrikken, i meter
+const PLANT = { x: [9.9, 15.6], z: [41, 49] }; // fabrikken, i meter
 const GATE = { x: 5, y: [22, 23] };        // døra derfra til hallen der romjageren står
 const BACK = { x: 9, y: 22, turn: 3 };     // hit kommer du tilbake når de har tatt deg, i kontrollrommet
 const SPOTS = [[11.7, 45], [13.3, 46.6], [14.6, 43.6], [17.8, 44.2], [18.2, 46.8]]; // her lander de
@@ -32,6 +32,7 @@ const APART = 1.1;                         // sekunder mellom hver som lander
 const [HITS, FORGET] = [5, 12];            // så mange slag på rad koster et liv, og så lenge uten slag før ett er glemt
 const [HELPS, ROARS] = [3, 5];              // etter så mange tap hjelper Bo deg, og så mange sekunder ut i kampen
 const SPARED = 1.3;                        // sekunder etter et slag da ingen treffer deg
+const CLEAR = 7;                           // så nær kommer ingen monstre mens dere slåss
 const LEFT = 20;                           // er du så langt unna, gir de seg til du kommer tilbake
 const WHO = { bo: 0, kiki: 1, pip: 2 };
 const FIST = 2.2;                          // så fort må neven gå, i meter i sekundet
@@ -102,13 +103,39 @@ export class BoCopies {
     game.sound.from(shut ? 'port' : 'feltav', this.gate.position.toArray(), { level: 1.1, reach: 9 });
     quest.friends?.refresh?.();
     this.paths = new Hunter(bane);
+    if (shut) this.alone();
+  }
+
+  // Når feltet slår på, går det et støt gjennom rommet. Vaktene som er etter dere, går i bakken, og monstrene gir opp. Ellers er du fanget mellom dem og en stengt dør.
+  alone() {
+    const { game, quest: { patrol } } = this;
+    for (const g of patrol?.up ?? []) patrol.knock(g);
+    for (const m of game.monsters) this.daze(m);
+    this.hold();
+    game.shudder(0.8, 250);
+    game.flat('sjokk', 0.5);
+  }
+
+  // Et monster som er nær, får støt og går hjem igjen.
+  daze(m) {
+    const { hunter } = m;
+    const { head } = this.game;
+    if (hunter.state === 'jager') hunter.state = 'lusker';
+    hunter.tired = Math.max(hunter.tired, 8);
+    if (hunter.stun > 0 || Math.hypot(hunter.x - head.x, hunter.z - head.z) > CLEAR) return;
+    m.shove(head.x, head.z, 4);
+    hunter.stun = 5;
+    m.shaking = true;
+    m.voice.once('sjokk', 1);
+    this.game.spark(m.root.position.clone().setY(m.root.position.y + m.kind.size), 40);
   }
 
   // Ingen andre kommer mens dere er her.
   hold() {
     const { game, quest: { patrol } } = this;
+    if (game.giants) game.giants.gone = Math.max(game.giants.gone, 1.5); // hendene fra dem utenfor
     if (patrol) { patrol.wait = Math.max(patrol.wait, 6); patrol.due = 0; }
-    for (const m of game.monsters) if (m.hunter.state !== 'jager') m.hunter.wait = Math.max(m.hunter.wait, 3);
+    for (const m of game.monsters) { m.hunter.wait = Math.max(m.hunter.wait, 3); if (m.hunter.state === 'jager' || m.attack || Math.hypot(m.hunter.x - game.head.x, m.hunter.z - game.head.z) < CLEAR) this.daze(m); }
   }
 
   begin() {
