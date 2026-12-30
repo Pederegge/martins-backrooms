@@ -610,8 +610,8 @@ export class Horde {
 
   // Hvor harde de er i denne bølgen.
   pitch(wave) {
-    this.tough = (1 + 0.14 * (wave - 1)) * rules().tough * (this.net?.tough ?? 1);
-    this.haste = Math.min(1.5, 0.96 + 0.03 * wave) * rules().fierce * (this.net?.haste ?? 1);
+    this.tough = (1 + 0.14 * (wave - 1)) * rules().tough * (this.net?.tough ?? 1) * (this.stage?.tough ?? 1);
+    this.haste = Math.min(1.5, 0.96 + 0.03 * wave) * rules().fierce * (this.net?.haste ?? 1) * (this.stage?.haste ?? 1);
     this.most = Math.min(MOST, 3 + wave + (this.net?.pals.length ?? 0));
   }
 
@@ -671,7 +671,7 @@ export class Horde {
     if (this.queue.length && this.ready && !this.net?.follows && this.wait < 0 && this.foes.filter((f) => f.up).length < this.most) {
       const boss = this.queue[0] === 'kjempe';
       const free = this.foes.find((f, i) => !f.up && (i === MOST - 1) === boss);
-      const lane = boss ? 0 : this.lanes[this.count % this.lanes.length]; // kjempen kommer alltid midt imot deg
+      const lane = boss ? 0 : this.booker?.lane(this.queue[0]) ?? this.lanes[this.count % this.lanes.length]; // kjempen kommer alltid midt imot deg
       const at = free && this.place(lane);
       if (at) {
         const kind = this.queue.shift();
