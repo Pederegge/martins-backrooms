@@ -22,6 +22,8 @@ export const POWER = {
   raseri: { lasts: [8, 10, 12] },
   evne: { cost: [40, 33, 26] },
   en: { more: [2, 3, 4] },
+  tips: { gives: [20, 28, 36] },
+  nott: { cost: [45, 36, 36], floor: [1, 1, 2] },
   kasse: { first: [45, 60, 75, 90] },         // disse to har trinn 0, for alle har dem litt fra før
   fans: { first: [20, 24, 28, 32] },
 };
@@ -80,6 +82,8 @@ export const THINGS = [
   { k: 'skall', part: 'help', name: 'Banana peel', start: 1, price: [0, 4, 5], says: ['A monster that steps on it falls over for 3 seconds', 'Falls over for longer, and you can have two', 'Even longer, and you can have three'] },
   { k: 'roer', part: 'help', name: 'Iron pipe', start: 0, price: [4, 4, 5], says: ['Drops a pipe that lasts for 3 hits', 'Lasts for 5 hits', 'Lasts for 7 hits'] },
   { k: 'venn', part: 'help', name: 'Friend', start: 0, price: [4, 4, 5], says: ['Brings a lost friend back', 'Costs less', 'Costs even less'] },
+  { k: 'tips', part: 'help', name: 'Banana tip', start: 1, price: [0, 3, 5], says: ['20 bananas to build with, in Build to survive', '28 bananas', '36 bananas'] },
+  { k: 'nott', part: 'help', name: 'Spare coconut', start: 0, price: [4, 4, 6], says: ['Puts a golden coconut back in the nest, in Build to survive', 'Costs less', 'You can do it more often'] },
   { k: 'kasse', part: 'show', name: 'Bigger budget', start: 0, price: [3, 5, 8], says: ['Every show starts with 60', 'Starts with 75', 'Starts with 90'] },
   { k: 'fans', part: 'show', name: 'Loyal fans', start: 0, price: [3, 5, 8], says: ['More people watch from the start', 'Even more from the start', 'A packed house from the start'] },
   { k: 'reklame', part: 'show', name: 'Ad break', start: 1, price: [0, 3, 5], says: ['The monsters wait for 6 seconds, and you get 25', '7 seconds, and you get 32', '8 seconds, and you get 40'] },
@@ -126,10 +130,13 @@ export const ARENA_STARS = [
   { k: 'jevn', words: '3 fair fights', much: (b) => fair(b) / 3, says: (b) => `${fair(b)} of 3` },
   { k: 'bolge', words: 'The ape reaches wave 6', much: (b) => b.e / 6, says: (b) => `Wave ${b.e}` },
 ];
-export const listOf = (b) => (b?.w === 'arena' ? ARENA_STARS : STARS);
+// I Build to survive og Boss rush gjelder det samme, med hver sin siste stjerne.
+export const BUILD_STARS = [...ARENA_STARS.slice(0, -1), { k: 'natt', words: 'The ape reaches wave 4', much: (b) => b.e / 4, says: (b) => `Wave ${b.e}` }];
+export const BOSS_STARS = [...ARENA_STARS.slice(0, -1), { k: 'bosser', words: 'The ape reaches boss 5', much: (b) => b.e / 5, says: (b) => `Boss ${b.e}` }];
+export const listOf = (b) => ({ arena: ARENA_STARS, build: BUILD_STARS, boss: BOSS_STARS })[b?.w] ?? STARS;
 export const crowdText = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : `${Math.round(n / 1000)}K`);
 const escapes = (b) => ['hair', 'away', 'fight'].reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);
-const fair = (b) => ['even', 'brink'].reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);
+const fair = (b) => ['even', 'brink', 'lastnut'].reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);
 export const starsOf = (b) => (b ? listOf(b).filter((s) => s.much(b) >= 1).length : 0);
 
 // Komboer: to kort som passer sammen, spilt rett etter hverandre. m_ er en hvilken som helst mutasjon. Hver av dem gir seere én gang i hver sending,
@@ -153,6 +160,8 @@ export const COMBOS = [
   { k: 'sint', name: 'Banana drama', cards: ['raseri', 'skall'] },
   { k: 'rettferdig', name: 'Fair is fair', cards: ['raseri', 'evne'] },
   { k: 'ekstra', name: 'Encore!', cards: ['raseri', 'jubel'] },
+  { k: 'lonning', name: 'Payday', cards: ['tips', 'jubel'] },
+  { k: 'nattmat', name: 'Midnight snack', cards: ['nott', 'reklame'] },
 ];
 const COMBO = 20; // sekunder mellom de to kortene, høyst
 const suits = (want, card) => (want === 'm_' ? card.startsWith('m_') : want === card);

@@ -1,7 +1,7 @@
 // TV-sjefen: en som ikke har briller, er med fra en nettside på mobil eller datamaskin (mappen tv/) og styrer banen rundt deg.
 // Den tar en plass i rommet med kode, men er ingen venn: den ses ikke, teller ikke som spiller og leder aldri. Rommet holder den for seg i room.tvs, se rom.js.
 // Du må si ja først, og kan kaste den ut igjen, i pausemenyen. Den som sier ja, er verten: den holder styr på budsjettet, sender kartet, og sier til resten av laget hva som skjer.
-// Hva som går an, er forskjellig fra modus til modus. Endless halls står i tvganger.js, og arenaen i tvarena.js.
+// Hva som går an, er forskjellig fra modus til modus. Endless halls står i tvganger.js, arenaen i tvarena.js, Build to survive i tvborg.js og Boss rush i tvboss.js.
 import { number, short } from './fellesskap.js';
 import { level } from './nivaa.js';
 import { homeApe } from '../monstre/valgt.js';
@@ -19,7 +19,7 @@ export const TV = (() => {
   } catch { return asked !== null && asked !== '0'; }
 })();
 
-const STUDIOS = { uendelig: () => import('./tvganger.js'), gladiator: () => import('./tvarena.js') }; // stedene der TV-sjefen kan styre noe
+const STUDIOS = { uendelig: () => import('./tvganger.js'), gladiator: () => import('./tvarena.js'), overlev: () => import('./tvborg.js'), bossjakt: () => import('./tvboss.js') }; // stedene der TV-sjefen kan styre noe
 const EACH = 0.25;                 // sekunder mellom hver gang nettsiden får vite hvor alle er
 const SLOW = 1;                    // og der det ikke er noe å styre
 const EYES = 0.1;                  // og når den ser det du ser, får den vite hvor hodet, hendene og monstrene er så ofte
@@ -150,7 +150,7 @@ export class TvShow {
     if (!act) return;
     const no = (why) => this.room.tell('tv', { a: 'nix', k, n: number(n, 0, 1e6), y: why }, this.seat);
     if (this.waits[k] > 0) { no('Wait a moment'); return; }
-    const made = studio.plan(k, number(x, 0, 64), number(z, 0, 64), Object.hasOwn(STRAINS, s ?? '') && this.kit[`m_${s}`] ? s : null, v, b, i);
+    const made = studio.plan(k, number(x, 0, studio.far), number(z, 0, studio.far), Object.hasOwn(STRAINS, s ?? '') && this.kit[`m_${s}`] ? s : null, v, b, i);
     if (typeof made === 'string') { no(made); return; }
     const { cost = act.cost, ...rest } = made; // i arenaen kommer prisen an på hvem det er
     if (this.power < cost) { no('Not enough budget'); return; }

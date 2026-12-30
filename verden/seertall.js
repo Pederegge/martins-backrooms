@@ -32,6 +32,7 @@ const MOMENTS = {
   even: [13, 'What a fight! Dead even'], brink: [19, 'Won it with one life left!'], soft: [-8, 'That was too easy'], cruel: [-9, 'That was too cruel'], down: [2.5, 'Down it goes!'], golden: [6, 'They beat the superstar!'], boss: [18, 'THE BOSS IS DOWN!'],
   dodge: [3.5, 'Missed by a hair!'], block: [3, 'Blocked it!'], walk: [4, 'Here they come!'], extra: [4, 'One more? Oh no!'], rage: [5, 'Now they are ANGRY!'], card: [5, 'A power card!'],
   combo: [8, 'Combo!'],
+  thief: [4, 'Stop, thief!'], rescued: [9, 'They got the coconut back!'], stolen: [5, 'A coconut is gone!'], robbed: [-10, 'Gone again. Too brutal'], lastnut: [19, 'Saved the last coconuts!'], crowned: [9, 'THE BOSS IS DOWN!'], tip: [4, 'More bananas to build with!'],
   ads: [-6, 'Nobody likes ads'], cut: [-11, 'Ads in the middle of a chase!'], roar: [3, 'The crowd goes wild!'], canned: [-1, 'Nobody else is cheering'],
 };
 const NEAR = 2.2;                    // så nær må det ha vært for at det var så vidt, i meter
@@ -206,11 +207,17 @@ const EVEN = {
 export const ARENA_OPENS = { liv: 250_000, skall: 350_000, raseri: 500_000, evne: 800_000 };
 
 export class ArenaRatings extends Ratings {
-  constructor(how) { super({ ...how, opens: ARENA_OPENS }); }
+  constructor(how, opens = ARENA_OPENS) { super({ ...how, opens }); }
 
-  fresh() { super.fresh(); Object.assign(this, { even: -0.2, wave: 0, fight: 0, hurt: 0, spoke: {}, seen: new Map(), state: null }); this.book.w = 'arena'; this.book.e = 0; }
+  // Det som er annerledes i de andre kampene: hva det heter i boka, hvor mye det veier å bli tatt, og hva det heter.
+  get place() { return 'arena'; }
+  get names() { return { hit: EVEN.hit, first: 'caught', again: 'again', last: 'brink' }; }
+
+  fresh() { super.fresh(); Object.assign(this, { even: -0.2, wave: 0, fight: 0, hurt: 0, spoke: {}, seen: new Map(), state: null }); this.book.w = this.place; this.book.e = 0; }
 
   get news() { return { ...super.news, v: Math.round(this.even * 100) }; }
+
+  thin(lives) { return lives <= 1; } // så vidt?
 
   // Høyst ett av hvert slag om gangen, ellers går det i ett.
   often(what, times) { if (this.clock - (this.spoke[what] ?? -99) < EVEN.every) return; this.spoke[what] = this.clock; this.moment(what, times); }
@@ -224,7 +231,7 @@ export class ArenaRatings extends Ratings {
 
   // look har i tillegg state: sverd, pause, slag eller premie. foes har name, swing (det slår nå), open (det mistet balansen) og strain.
   turns({ state, floor, lives, time, over, boss }) {
-    const { wave } = this;
+    const { wave, names } = this;
     if (wave && (floor < wave || over) && !this.done) {
       this.done = true;
       this.moment(this.book.t < SOON ? 'early' : 'final');
@@ -233,15 +240,15 @@ export class ArenaRatings extends Ratings {
     } else if (this.done && floor > 0 && !over && state === 'slag') this.fresh();
     if (this.done) return;
     if (this.lives !== null && lives < this.lives && state === 'slag') {
-      this.moment(this.clock - this.taken < BRUTAL / 2 ? 'again' : 'caught');
+      this.moment(this.clock - this.taken < BRUTAL / 2 ? names.again : names.first);
       this.taken = this.clock;
       this.hurt += this.lives - lives;
-      this.tilt(EVEN.hit);
+      this.tilt(names.hit * (this.lives - lives));
       this.seen.clear();
     }
     if (state === 'slag' && this.state !== 'slag') { Object.assign(this, { fight: 0, hurt: 0 }); this.moment('walk'); }
     if (this.state === 'slag' && state === 'premie') {
-      this.moment(boss ? 'boss' : lives <= 1 ? 'brink' : this.hurt > 1 ? 'cruel' : !this.hurt && (this.even < -EVEN.fair || this.fight < EVEN.short) ? 'soft' : 'even');
+      this.moment(boss ? 'boss' : this.thin(lives) ? names.last : this.hurt > 1 ? 'cruel' : !this.hurt && (this.even < -EVEN.fair || this.fight < EVEN.short) ? 'soft' : 'even');
       this.even *= 0.5;
       this.seen.clear();
     }
@@ -271,5 +278,49 @@ export class ArenaRatings extends Ratings {
     const mood = off > EVEN.fair * 1.6 ? Math.sign(this.even) : 0;
     if (mood !== (this.mood ?? 0)) { this.mood = mood; if (mood) this.says(mood > 0 ? 'This is too hard. Help them!' : 'Too easy. Give them a real fight!', crowd(Math.max(0, this.heat - 5)) - crowd(this.heat)); }
     this.heat = Math.max(0, Math.min(100, this.heat + gain * delta));
+  }
+}
+
+// --- Build to survive: her er det kokosnøttene som teller. lives er hvor mange som er igjen, og carried hvor mange tyvene bærer på ---
+
+export const BUILD_OPENS = { nott: 250_000, skall: 350_000, raseri: 500_000 };
+const FEW = 2; // så få nøtter igjen er som ett liv igjen
+
+export class BuildRatings extends ArenaRatings {
+  constructor(how) { super(how, BUILD_OPENS); }
+
+  fresh() { super.fresh(); this.carried = 0; }
+  get place() { return 'build'; }
+  thin(lives) { return lives <= FEW; }
+  get names() { return { hit: 0.2, first: 'stolen', again: 'robbed', last: 'lastnut' }; }
+
+  did(k, how) {
+    if (k === 'tips') this.moment('tip'); else if (k === 'nott') this.moment(how.lives <= FEW ? 'saved' : how.lives >= 8 ? 'spoilt' : 'fresh'); else super.did(k, how);
+    if (['tips', 'nott'].includes(k)) this.tilt(-0.1);
+  }
+
+  turns(look) {
+    const { carried } = look;
+    const gone = this.lives !== null && look.lives < this.lives;
+    if (look.state === 'slag' && !this.done) {
+      if (carried > this.carried) { this.often('thief'); this.tilt(0.07); }
+      if (carried < this.carried && !gone) { this.often('rescued', look.lives <= FEW ? 1.5 : 1); this.tilt(-0.05); }
+    }
+    this.carried = carried;
+    super.turns(look);
+  }
+
+  flow(delta, look) { super.flow(delta, { ...look, lives: look.lives <= FEW ? 1 : 9 }); }
+}
+
+// --- Boss rush: som i arenaen, og hver boss som faller, er et øyeblikk for seg ---
+
+export class BossRatings extends ArenaRatings {
+  get place() { return 'boss'; }
+
+  turns(look) {
+    const won = this.state === 'slag' && look.state === 'premie' && !this.done;
+    super.turns({ ...look, boss: false });
+    if (won) this.moment('crowned');
   }
 }

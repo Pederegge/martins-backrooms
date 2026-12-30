@@ -379,8 +379,14 @@ export class Survival extends Secret {
   plot(wave) {
     const { horde } = this;
     horde.plot(wave);
+    this.tally();
+  }
+
+  // Skiltene ved stiene.
+  tally() {
+    const { horde } = this;
     const counts = LANES.map(() => null);
-    horde.next.list.forEach((kind, i) => {
+    horde.coming.forEach((kind, i) => {
       const lane = kind === 'kjempe' ? 0 : horde.lanes[i % horde.lanes.length];
       (counts[lane] ??= {})[kind] = (counts[lane][kind] ?? 0) + 1;
     });

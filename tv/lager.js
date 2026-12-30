@@ -2,7 +2,7 @@
 // Stjernene telles for hver mobil og datamaskin for seg. Da kan to kopier av det samme studioet legges sammen uten at noe blir borte eller telles to ganger.
 import { COMBOS, FIRST, SECOND, SKINS, THINGS, starsOf, startKit, studioName, thing } from '../verden/tvting.js';
 
-import { cleanDeck, letters, spelled } from './kort.js';
+import { STAGES, cleanDeck, letters, spelled } from './kort.js';
 
 const LABEL = 'apeduction.tv.studio';
 const DEVICE = 'apeduction.tv.her';
@@ -41,9 +41,9 @@ export const AWARDS = [
 const token = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => (b % 36).toString(36)).join('');
 const pick = (list) => crypto.getRandomValues(new Uint8Array(1))[0] % list.length;
 const whole = (n, most = 1e6) => { const v = Math.floor(Number(n)); return Number.isFinite(v) ? Math.max(0, Math.min(most, v)) : 0; };
-const BESTS = { seere: 1e7, etasje: 999, gjett: 999, lian: 9999, lab: 9, klipp: 999, bolge: 999 };
+const BESTS = { seere: 1e7, etasje: 999, gjett: 999, lian: 9999, lab: 9, klipp: 999, bolge: 999, natt: 999, boss: 999 };
 
-export const fresh = () => ({ id: token(8), name: `${pick(FIRST)}-${pick(SECOND)}`, made: {}, own: startKit(), look: 'tre', looks: ['tre'], skins: [], coat: null, entrance: null, awards: [], combos: [], decks: { halls: null, arena: null }, boss: null, best: Object.fromEntries(Object.keys(BESTS).map((k) => [k, 0])) });
+export const fresh = () => ({ id: token(8), name: `${pick(FIRST)}-${pick(SECOND)}`, made: {}, own: startKit(), look: 'tre', looks: ['tre'], skins: [], coat: null, entrance: null, awards: [], combos: [], decks: { halls: null, arena: null, build: null, boss: null }, boss: null, best: Object.fromEntries(Object.keys(BESTS).map((k) => [k, 0])) });
 
 // Bare det vi kjenner, slipper inn. Det kan komme fra en annen maskin.
 export function clean(o) {
@@ -92,7 +92,7 @@ export const packed = (s) => btoa(JSON.stringify([s.id, s.name, s.made, Object.f
 export function unpacked(text) {
   try {
     const [id, name, made, own, look, looks, awards, best, combos = [], decks = [], boss = 0, skins = [], coat = null, entrance = null] = JSON.parse(atob(String(text).replace(/-/g, '+').replace(/_/g, '/')));
-    return clean({ id, name, made, own, look, looks, awards: awards.map((i) => AWARDS[i]?.k), combos: combos.map((i) => COMBOS[i]?.k), decks: { halls: decks[0] ? spelled(decks[0]) : null, arena: decks[1] ? spelled(decks[1]) : null }, boss: boss ? spelled(boss)[0] : null, skins, coat, entrance, best: Object.fromEntries(Object.keys(BESTS).map((k, i) => [k, best[i]])) });
+    return clean({ id, name, made, own, look, looks, awards: awards.map((i) => AWARDS[i]?.k), combos: combos.map((i) => COMBOS[i]?.k), decks: Object.fromEntries(Object.keys(STAGES).map((p, i) => [p, decks[i] ? spelled(decks[i]) : null])), boss: boss ? spelled(boss)[0] : null, skins, coat, entrance, best: Object.fromEntries(Object.keys(BESTS).map((k, i) => [k, best[i]])) });
   } catch { return null; }
 }
 
@@ -135,7 +135,7 @@ export class Store {
       this.give(got - (had ?? 0), had === undefined);
       this.lately = Object.fromEntries([...Object.entries(this.lately).filter(([r]) => r !== book.r), [book.r, got]].slice(-LATELY));
     }
-    this.record({ seere: book.b, [book.w === 'arena' ? 'bolge' : 'etasje']: book.e }, false);
+    this.record({ seere: book.b, [{ arena: 'bolge', build: 'natt', boss: 'boss' }[book.w] ?? 'etasje']: book.e }, false);
     const awards = this.judge(book);
     this.save();
     return { got, awards, real };
