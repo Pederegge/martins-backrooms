@@ -1,0 +1,437 @@
+// Nettsiden til TV-sjefen. Den går inn i rommet med koden, blir godkjent av den i brillene, og styrer så banen derfra.
+// Alt som skjer, avgjøres i spillet (verden/tvsjef.js og tvganger.js). Her er det bare kartet, knappene og hva du trykker på.
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+const asked = new URLSearchParams(location.search);
+const ROOMS = (LOCAL && asked.get('rom')) || 'wss://ape-rom.apeduction.workers.dev'; // som HOME i verden/rom.js
+const WHY = { 4001: 'The room is full. There is space for four.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Too many tries. Wait a minute.', 4006: 'Load this page again.', 4009: 'The rooms are closed right now.' };
+const GONE = 4002;
+const CELL = 2; // meter per rute, som i bane.js
+const AGAIN = [2, 3, 5, 8, 12, 20]; // sekunder mellom forsøkene når forbindelsen ryker
+
+const icon = (d) => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
+// spot er at du må peke på kartet først.
+const ACTS = {
+  port: { name: 'Gate', kind: 'bad', spot: 'Tap an opening', icon: icon('<path d="M5 27V6h22v21M8 10h16M8 14h16M8 18h16M8 22h16M8 27h16"/>') },
+  monster: { name: 'Monster', kind: 'bad', spot: 'Tap where it should go', icon: icon('<path d="M7 27V14a9 9 0 0 1 18 0v13l-4-3-5 3-5-3zM12 14v1M20 14v1M12 20h8"/>') },
+  lys: { name: 'Lights out', kind: 'bad', icon: icon('<path d="M11 21a8 8 0 1 1 10 0v3H11zM13 28h6M5 5l22 22"/>') },
+  fart: { name: 'Faster', kind: 'grow', icon: icon('<path d="M6 8l8 8-8 8M16 8l8 8-8 8"/>') },
+  sans: { name: 'Sharper', kind: 'grow', icon: icon('<path d="M3 16s5-8 13-8 13 8 13 8-5 8-13 8S3 16 3 16z"/><circle cx="16" cy="16" r="4"/>') },
+  tid: { name: '+10 seconds', kind: 'help', icon: icon('<circle cx="16" cy="17" r="10"/><path d="M16 11v6l4 3M13 3h6"/>') },
+  liv: { name: 'Extra life', kind: 'help', spot: 'Tap where to drop it', icon: icon('<path d="M16 27S5 20 5 12a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 8-11 15-11 15z"/>') },
+  jubel: { name: 'Cheer', kind: 'fun', icon: icon('<path d="M5 27l6-16 10 10zM19 9c0-3 3-3 3-6M23 13c3 0 3-3 6-3M22 17l5 2"/>') },
+};
+const LURE = { name: 'Lure away', kind: 'help', spot: 'Tap where it should go' }; // det samme, men når du er med spilleren
+
+const $ = (id) => document.getElementById(id);
+const page = (name) => { document.body.dataset.page = name; };
+const digits = (text) => text.replace(/\D/g, '').slice(0, 6);
+
+// --- Rommet ---
+
+const net = { line: null, seat: null, host: null, code: '', side: 'mot', tries: 0, beat: 0, retry: 0, silent: 0 };
+
+function join() {
+  clearTimeout(net.retry);
+  let line;
+  try { line = new WebSocket(`${ROOMS}/rom/${net.code}?v=1`); } catch { stop('No contact. Try again.'); return; }
+  net.line = line;
+  clearInterval(net.beat);
+  net.beat = setInterval(() => { if (line.readyState === 1) line.send('ping'); }, 20000);
+  line.onmessage = ({ data }) => { if (net.line === line && data !== 'pong' && typeof data === 'string') { try { take(JSON.parse(data)); } catch (error) { console.error(error); } } };
+  line.onclose = ({ code }) => { if (net.line === line) lost(code); };
+}
+
+function drop() {
+  const { line } = net;
+  Object.assign(net, { line: null, seat: null, host: null });
+  clearInterval(net.beat);
+  clearTimeout(net.retry);
+  clearTimeout(net.silent);
+  line?.close();
+}
+
+// Tilbake til koden, med en forklaring.
+function stop(problem = '') {
+  drop();
+  net.tries = 0;
+  show.reset();
+  $('problem').textContent = problem;
+  page('kode');
+  ready();
+}
+
+function lost(code) {
+  const been = net.tries > 0 || net.host !== null || document.body.dataset.page === 'studio';
+  if ((WHY[code] && !(code === GONE && been)) || net.tries >= AGAIN.length || !been) { stop(WHY[code] ?? 'No contact. Try again.'); return; }
+  drop();
+  waits('Lost the signal', 'Trying to get back to the game.');
+  net.retry = setTimeout(join, AGAIN[net.tries++] * 1000);
+}
+
+function waits(title, about) { $('wait').textContent = title; $('about').textContent = about; page('vent'); }
+
+const tell = (d, to) => { if (net.line?.readyState === 1) net.line.send(JSON.stringify({ t: 'm', k: 'tv', d, to })); };
+
+function take(m) {
+  if (m.t === 'hei') {
+    net.seat = m.seat;
+    if (m.boss === m.seat) { net.tries ||= 1; lost(GONE); return; } // ingen spiller her. Siden skal aldri holde et rom åpent alene
+    net.line.send(JSON.stringify({ t: 'jeg', me: { tv: 1, s: net.side } }));
+    waits('Calling the studio', '');
+    net.silent = setTimeout(() => stop('This game cannot be on TV yet. It needs the newest version.'), 6000);
+  }
+  if (m.t === 'borte') {
+    if (m.boss === net.seat) { net.tries ||= 1; lost(GONE); return; }
+    if (m.seat === net.host) { net.host = null; show.reset(); join2(); }
+  }
+  if (m.t === 'm' && m.k === 'tv' && m.d && typeof m.d === 'object') hear(m.d, m.f);
+}
+
+// Den som slapp deg inn, gikk. Spør de andre.
+function join2() { drop(); waits('Calling the studio', ''); net.tries = 1; net.retry = setTimeout(join, 500); }
+
+function hear(d, from) {
+  if (d.a === 'av') { if (net.host === null && document.body.dataset.page === 'vent') { stop('TV is not turned on in this game.'); } return; }
+  if (d.a === 'vent' && net.host === null) { clearTimeout(net.silent); net.tries = 0; waits('Waiting for a yes', 'The player opens the pause menu and presses LET THE TV BOSS IN.'); return; }
+  if (d.a === 'opptatt') { stop('This show already has a TV boss.'); return; }
+  if (d.a === 'nei') { if (net.host === null || from === net.host) stop('The player said no this time.'); return; }
+  if (d.a === 'ja' && net.host === null) { clearTimeout(net.silent); net.host = from; net.tries = 0; page('studio'); show.begin(); awake(); return; }
+  if (from !== net.host) return;
+  if (d.a === 'kart') show.map(d);
+  if (d.a === 'er') show.state(d);
+  if (d.a === 'nix') show.hint(d.y, 'bad');
+  if (d.a === 'gjor') show.done(d);
+}
+
+// Skjermen på mobilen skal ikke slukke midt i en runde.
+async function awake() { try { await navigator.wakeLock?.request('screen'); } catch { /* da slukker den som vanlig */ } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && net.host !== null) { awake(); tell({ a: 'kart?' }, net.host); } });
+
+// --- Studioet ---
+
+const canvas = $('map');
+const pen = canvas.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+const show = {
+  plan: null, now: null, picked: null, still: null, at: null, view: null, spots: { p: [], m: [] }, seen: '', told: 0, flash: [],
+
+  reset() { Object.assign(this, { plan: null, now: null, picked: null, still: null, at: null, seen: '', flash: [], spots: { p: [], m: [] } }); this.hint(''); },
+
+  begin() { this.reset(); this.buttons({}); this.hint('Waiting for the player to go in'); requestAnimationFrame(draw); },
+
+  hint(words, tone = '') {
+    clearTimeout(this.told);
+    $('hint').textContent = words;
+    $('hint').className = tone;
+    if (tone) this.told = setTimeout(() => this.hint(this.asks()), 2200);
+  },
+
+  asks() { const act = this.picked && this.act(this.picked); return act ? act.spot : !this.plan ? 'Ask the player to go into Endless halls' : ''; },
+
+  act(k) { return k === 'monster' && net.side === 'med' ? { ...ACTS.monster, ...LURE } : k === 'port' && net.side === 'med' ? { ...ACTS.port, kind: 'help' } : ACTS[k]; },
+
+  // Knappene lages når det er andre enn sist, og ellers endres bare tallene på dem.
+  buttons(costs) {
+    const keys = Object.keys(costs).filter((k) => ACTS[k]);
+    if (keys.join() !== this.seen) {
+      this.seen = keys.join();
+      $('acts').replaceChildren(...keys.map((k, i) => {
+        const act = this.act(k);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = act.kind;
+        b.dataset.k = k;
+        b.innerHTML = `${act.icon}<span>${act.name}</span><em></em><kbd>${i + 1}</kbd>`;
+        b.onclick = () => this.press(k);
+        return b;
+      }));
+    }
+    const { now } = this;
+    for (const b of $('acts').children) {
+      const { k } = b.dataset;
+      const wait = now?.c?.[k] ?? 0;
+      const step = now?.u?.[k];
+      b.children[2].textContent = costs[k] ? `${costs[k]} power${step === 1 ? ' · level 2' : ''}` : 'Free';
+      b.setAttribute('aria-pressed', this.picked === k);
+      b.setAttribute('aria-disabled', !now?.l || now.w < costs[k] || wait > 0);
+      b.style.setProperty('--wait', Math.min(1, wait / 10));
+    }
+  },
+
+  press(k) {
+    const { now } = this;
+    if (!now?.l) { this.hint('Not right now', 'bad'); return; }
+    if (now.w < now.b[k]) { this.hint('Not enough power yet', 'bad'); return; }
+    if (now.c?.[k] > 0) { this.hint('Wait a moment', 'bad'); return; }
+    if (this.act(k).spot) { this.picked = this.picked === k ? null : k; this.buttons(now.b); this.hint(this.asks()); return; }
+    this.picked = null;
+    this.send(k);
+  },
+
+  send(k, at) { tell({ a: 'gjor', k, ...at }, net.host); navigator.vibrate?.(12); },
+
+  map(d) { this.plan = { ...d, doors: doorways(d) }; this.still = null; this.picked = null; this.spots = { p: [], m: [] }; this.hint(this.asks()); },
+
+  state(d) {
+    const was = this.now;
+    this.now = d;
+    if (d.k === 'ute' || !d.g) { if (this.plan || !was) { this.plan = null; this.still = null; this.picked = null; this.buttons({}); this.hint(this.asks()); } $('power').style.transform = `scaleX(${d.w / 100})`; return; }
+    if (this.plan && this.plan.g !== d.g) this.plan = null; // det nye kartet er på vei
+    $('floor').textContent = d.e;
+    $('time').textContent = d.q ? 'RUN!' : `${Math.floor(d.t / 60)}:${String(d.t % 60).padStart(2, '0')}`;
+    $('time').className = d.t <= 10 ? 'short' : '';
+    $('lives').textContent = d.h;
+    $('points').textContent = d.n;
+    $('power').style.transform = `scaleX(${d.w / 100})`;
+    $('power').parentElement.setAttribute('aria-valuenow', d.w);
+    $('much').textContent = `POWER ${d.w}`;
+    if (this.picked && !(this.picked in d.b)) this.picked = null;
+    this.buttons(d.b);
+    for (const list of ['p', 'm']) this.spots[list] = d[list].map((to, i) => { const old = this.spots[list][i]; return { to, x: old && Math.hypot(old.x - to[0], old.z - to[1]) < 6 ? old.x : to[0], z: old && Math.hypot(old.x - to[0], old.z - to[1]) < 6 ? old.z : to[1], a: old?.a ?? to[2] ?? 0 }; });
+  },
+
+  done(d) {
+    if (this.picked === d.k) this.picked = null;
+    if (Number.isFinite(d.x)) this.flash.push({ x: d.x, z: d.z, k: d.k, from: performance.now() });
+    this.hint({ port: 'The gate is coming down', monster: 'It is on its way', lys: 'Lights out!', tid: '+10 seconds', liv: 'Extra life dropped', jubel: 'They heard you!', fart: 'The monsters are faster now', sans: 'They see and hear better now' }[d.k] ?? '', 'good');
+  },
+};
+
+// Åpningene en port kan stå i: vegg i begge ender, og gulv på begge sider. Som opening() i tvganger.js, som har det siste ordet.
+function doorways(d) {
+  const floor = (x, y) => (x < 0 || y < 0 || x >= d.w || y >= d.h ? 0 : Number(d.f[y * d.w + x]));
+  const v = (x, y) => (x < 0 || y < 0 || x > d.w || y >= d.h ? 0 : Number(d.v[y * (d.w + 1) + x]));
+  const o = (x, y) => (x < 0 || y < 0 || x >= d.w || y > d.h ? 0 : Number(d.o[y * d.w + x]));
+  const out = [];
+  for (let y = 0; y <= d.h; y++) for (let x = 0; x <= d.w; x++) {
+    if (floor(x, y) === 1 && floor(x - 1, y) === 1 && !v(x, y) && (v(x, y - 1) || o(x, y) || o(x - 1, y)) && (v(x, y + 1) || o(x, y + 1) || o(x - 1, y + 1))) out.push([1, x + d.x0, y + d.y0]);
+    if (floor(x, y) === 1 && floor(x, y - 1) === 1 && !o(x, y) && (o(x - 1, y) || v(x, y) || v(x, y - 1)) && (o(x + 1, y) || v(x + 1, y) || v(x + 1, y - 1))) out.push([0, x + d.x0, y + d.y0]);
+  }
+  return out;
+}
+const middle = ([v, x, y]) => (v ? [x * CELL, (y + 0.5) * CELL] : [(x + 0.5) * CELL, y * CELL]);
+
+// --- Tegningen ---
+
+// Passer hele kartet inn i skjermen. Punkter per meter, og hvor (0, 0) havner.
+function fit() {
+  const dots = Math.min(3, devicePixelRatio || 1);
+  const [wide, high] = [canvas.clientWidth, canvas.clientHeight];
+  if (canvas.width !== Math.round(wide * dots) || canvas.height !== Math.round(high * dots)) { canvas.width = Math.round(wide * dots); canvas.height = Math.round(high * dots); show.still = null; }
+  const { plan } = show;
+  if (!plan) return { dots, wide, high };
+  const [w, h] = [plan.w * CELL, plan.h * CELL];
+  const size = Math.min((wide - 28) / w, (high - 66) / h);
+  return { dots, wide, high, size, left: (wide - w * size) / 2 - plan.x0 * CELL * size, top: (high + 38 - h * size) / 2 - plan.y0 * CELL * size };
+}
+
+const CORNERS = [[[1, 0], [1, 1], [0, 1]], [[0, 0], [1, 1], [0, 1]], [[0, 0], [1, 0], [0, 1]], [[0, 0], [1, 0], [1, 1]]]; // gulvet som er igjen i en skrå rute
+
+// Gulvet og veggene tegnes én gang for hvert kart.
+function still(v) {
+  const { plan } = show;
+  const sheet = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+  const ink = sheet.getContext('2d');
+  ink.setTransform(v.dots * v.size, 0, 0, v.dots * v.size, v.dots * v.left, v.dots * v.top);
+  const { x0, y0, w, h } = plan;
+  const floor = new Path2D();
+  for (let i = 0; i < w * h; i++) {
+    const kind = Number(plan.f[i]);
+    const [x, y] = [(x0 + (i % w)) * CELL, (y0 + Math.floor(i / w)) * CELL];
+    if (kind === 1) floor.rect(x - 0.02, y - 0.02, CELL + 0.04, CELL + 0.04);
+    if (kind > 1) { CORNERS[kind - 2].forEach(([a, b], n) => floor[n ? 'lineTo' : 'moveTo'](x + a * CELL, y + b * CELL)); floor.closePath(); }
+  }
+  // Rommet lyser opp fra midten, og kanten av gulvet er mørk, så det ser ut som du kikker ned i det.
+  const glow = ink.createRadialGradient((x0 + w / 2) * CELL, (y0 + h / 2) * CELL, 2, (x0 + w / 2) * CELL, (y0 + h / 2) * CELL, Math.max(w, h) * CELL * 0.62);
+  glow.addColorStop(0, '#2b5a68');
+  glow.addColorStop(1, '#122e3a');
+  ink.save();
+  Object.assign(ink, { shadowColor: '#54e4ff66', shadowBlur: 16 * v.dots, fillStyle: glow });
+  ink.fill(floor);
+  ink.restore();
+  ink.save();
+  ink.clip(floor);
+  ink.strokeStyle = '#7fdcf017';
+  ink.lineWidth = 0.05;
+  ink.beginPath();
+  for (let x = x0 * CELL; x <= (x0 + w) * CELL; x += 1) { ink.moveTo(x, y0 * CELL); ink.lineTo(x, (y0 + h) * CELL); }
+  for (let y = y0 * CELL; y <= (y0 + h) * CELL; y += 1) { ink.moveTo(x0 * CELL, y); ink.lineTo((x0 + w) * CELL, y); }
+  ink.stroke();
+  const [walls, secret] = [new Path2D(), new Path2D()];
+  const line = (kind, ax, ay, bx, by) => { if (kind === '0') return; const p = kind === '2' ? secret : walls; p.moveTo(ax, ay); p.lineTo(bx, by); };
+  for (let y = 0; y < h; y++) for (let x = 0; x <= w; x++) line(plan.v[y * (w + 1) + x], (x0 + x) * CELL, (y0 + y) * CELL, (x0 + x) * CELL, (y0 + y + 1) * CELL);
+  for (let y = 0; y <= h; y++) for (let x = 0; x < w; x++) line(plan.o[y * w + x], (x0 + x) * CELL, (y0 + y) * CELL, (x0 + x + 1) * CELL, (y0 + y) * CELL);
+  for (let i = 0; i < w * h; i++) { const k = Number(plan.f[i]); if (k > 1) { const [a, , c] = [[[1, 0], 0, [0, 1]], [[0, 0], 0, [1, 1]], [[1, 0], 0, [0, 1]], [[0, 0], 0, [1, 1]]][k - 2]; const [x, y] = [(x0 + (i % w)) * CELL, (y0 + Math.floor(i / w)) * CELL]; walls.moveTo(x + a[0] * CELL, y + a[1] * CELL); walls.lineTo(x + c[0] * CELL, y + c[1] * CELL); } }
+  // Skyggen veggene kaster på gulvet.
+  ink.translate(0.22, 0.42);
+  Object.assign(ink, { strokeStyle: '#020a0e99', lineWidth: 0.55, lineCap: 'round' });
+  ink.stroke(walls);
+  ink.restore();
+  // Veggene: en mørk side og en lys topp.
+  for (const [colour, wide, down] of [['#1c4452', 0.42, 0.2], ['#9fe9f7', 0.32, 0], ['#e4fbff', 0.12, -0.05]]) {
+    ink.save();
+    ink.translate(0, down);
+    Object.assign(ink, { strokeStyle: colour, lineWidth: wide, lineCap: 'round' });
+    ink.stroke(walls);
+    ink.restore();
+  }
+  Object.assign(ink, { strokeStyle: '#9fe9f766', lineWidth: 0.2, lineCap: 'butt' });
+  ink.setLineDash([0.3, 0.3]);
+  ink.stroke(secret);
+  return sheet;
+}
+
+const disc = (x, y, r) => { pen.beginPath(); pen.arc(x, y, r, 0, Math.PI * 2); };
+
+// Apen sett rett forfra, som på et klistremerke, så den er lett å finne.
+function ape({ x, z, a }, me, r) {
+  if (me) {
+    const cone = pen.createRadialGradient(x, z, 0, x, z, r * 5);
+    cone.addColorStop(0, '#ffe5ae88');
+    cone.addColorStop(1, '#ffe5ae00');
+    pen.fillStyle = cone;
+    pen.beginPath();
+    pen.moveTo(x, z);
+    pen.arc(x, z, r * 5, Math.PI / 2 - a - 0.55, Math.PI / 2 - a + 0.55);
+    pen.fill();
+  }
+  Object.assign(pen, { shadowColor: '#000', shadowBlur: 8 });
+  pen.fillStyle = me ? '#ffc23d' : '#7dffb8';
+  disc(x, z, r * 1.28); pen.fill();
+  pen.shadowBlur = 0;
+  pen.fillStyle = '#5a3420';
+  for (const s of [-1, 1]) { disc(x + s * r * 0.86, z - r * 0.05, r * 0.32); pen.fill(); }
+  disc(x, z - r * 0.08, r * 0.86); pen.fill();
+  pen.fillStyle = '#e9bd8d';
+  for (const s of [-1, 1]) { disc(x + s * r * 0.86, z - r * 0.05, r * 0.17); pen.fill(); disc(x + s * r * 0.28, z - r * 0.2, r * 0.36); pen.fill(); }
+  pen.beginPath(); pen.ellipse(x, z + r * 0.28, r * 0.56, r * 0.4, 0, 0, Math.PI * 2); pen.fill();
+  for (const s of [-1, 1]) { pen.fillStyle = '#fff'; disc(x + s * r * 0.27, z - r * 0.2, r * 0.22); pen.fill(); pen.fillStyle = '#1c0f08'; disc(x + s * r * 0.24, z - r * 0.18, r * 0.13); pen.fill(); }
+  pen.strokeStyle = '#5a3420'; pen.lineWidth = r * 0.1;
+  pen.beginPath(); pen.arc(x, z + r * 0.2, r * 0.27, 0.3, Math.PI - 0.3); pen.stroke();
+}
+
+function monster({ x, z, to }, r, t) {
+  const hunting = to[2] === 1;
+  if (hunting) { pen.strokeStyle = '#ff4a38'; pen.lineWidth = r * 0.16; pen.globalAlpha = 0.55 + 0.35 * Math.sin(t / 260); disc(x, z, r * 1.55); pen.stroke(); pen.globalAlpha = 1; }
+  Object.assign(pen, { shadowColor: hunting ? '#ff2a18' : '#000', shadowBlur: hunting ? 16 : 8, fillStyle: '#160b14', strokeStyle: '#ff7a5c', lineWidth: r * 0.13 });
+  pen.beginPath();
+  pen.arc(x, z - r * 0.15, r * 0.82, Math.PI, 0);
+  for (let i = 0; i <= 4; i++) pen.lineTo(x + r * 0.82 - i * r * 0.41, z + r * (i % 2 ? 0.6 : 1));
+  pen.closePath();
+  pen.fill();
+  pen.shadowBlur = 0;
+  pen.stroke();
+  pen.fillStyle = hunting ? '#ff4a38' : '#ffc6a8';
+  for (const s of [-1, 1]) { pen.beginPath(); pen.ellipse(x + s * r * 0.32, z - r * 0.15, r * 0.15, r * 0.22, s * -0.4, 0, Math.PI * 2); pen.fill(); }
+}
+
+let last = 0;
+function draw(t) {
+  if (document.body.dataset.page !== 'studio') return;
+  requestAnimationFrame(draw);
+  const delta = Math.min(0.1, (t - last) / 1000);
+  last = t;
+  const v = show.view = fit();
+  const { plan, now } = show;
+  pen.setTransform(1, 0, 0, 1, 0, 0);
+  pen.clearRect(0, 0, canvas.width, canvas.height);
+  if (!plan || !now?.g) { snow(v, t); return; }
+  show.still ??= still(v);
+  pen.globalAlpha = now.d ? 0.4 : 1;
+  pen.drawImage(show.still, 0, 0);
+  pen.globalAlpha = 1;
+  pen.setTransform(v.dots, 0, 0, v.dots, 0, 0);
+  const px = (x) => v.left + x * v.size;
+  const py = (z) => v.top + z * v.size;
+  const r = Math.max(9, Math.min(17, v.size * 0.85));
+  // Portalen de skal til.
+  const [ux, uy] = [px((plan.u[0] + 0.5) * CELL), py((plan.u[1] + 0.5) * CELL)];
+  const light = pen.createRadialGradient(ux, uy, 0, ux, uy, r * 2.6);
+  light.addColorStop(0, '#7dffb8cc'); light.addColorStop(1, '#7dffb800');
+  pen.fillStyle = light; disc(ux, uy, r * 2.6); pen.fill();
+  Object.assign(pen, { strokeStyle: '#d8ffe9', lineWidth: 2.5 });
+  for (const k of [0.55, 0.95]) { pen.beginPath(); pen.arc(ux, uy, r * k, calm.matches ? 0 : (t / 900) * (k > 0.6 ? -1 : 1), (calm.matches ? 0 : (t / 900) * (k > 0.6 ? -1 : 1)) + 4.7); pen.stroke(); }
+  // Åpningene du kan velge.
+  const near = show.picked === 'port' && show.at ? nearest(show.at) : null;
+  if (show.picked === 'port') for (const d of plan.doors) {
+    const [x, z] = middle(d);
+    const half = v.size * 0.72;
+    const on = d === near;
+    Object.assign(pen, { strokeStyle: on ? '#ffc23d' : '#ffc23d80', lineWidth: on ? 7 : 3.5, lineCap: 'round' });
+    pen.beginPath();
+    if (d[0]) { pen.moveTo(px(x), py(z) - half); pen.lineTo(px(x), py(z) + half); } else { pen.moveTo(px(x) - half, py(z)); pen.lineTo(px(x) + half, py(z)); }
+    pen.stroke();
+  }
+  // Portene som er nede eller på vei ned.
+  for (const [d, x, y, down, left] of now.r) {
+    const [mx, mz] = middle([d, x, y]);
+    const half = v.size;
+    pen.save();
+    pen.translate(px(mx), py(mz));
+    if (d) pen.rotate(Math.PI / 2);
+    pen.globalAlpha = down ? 1 : 0.5;
+    Object.assign(pen, { shadowColor: '#ffc23d', shadowBlur: 10, fillStyle: '#17120a' });
+    pen.fillRect(-half, -4.5, half * 2, 9);
+    pen.shadowBlur = 0;
+    pen.beginPath(); pen.rect(-half, -4.5, half * 2, 9); pen.clip();
+    pen.strokeStyle = '#ffc23d'; pen.lineWidth = 4;
+    pen.beginPath(); for (let i = -half - 9; i < half + 9; i += 10) { pen.moveTo(i, 6); pen.lineTo(i + 9, -6); } pen.stroke();
+    pen.restore();
+    if (left) { Object.assign(pen, { font: '900 13px ui-rounded, system-ui, sans-serif', textAlign: 'center', textBaseline: 'middle', fillStyle: '#fff', strokeStyle: '#000', lineWidth: 4, lineJoin: 'round' }); const [tx, tz] = [px(mx) + (d ? 16 : 0), py(mz) + (d ? 0 : -14)]; pen.strokeText(left, tx, tz); pen.fillText(left, tx, tz); }
+  }
+  // Stedene monstre er på vei til.
+  for (const [x, z] of now.s) { Object.assign(pen, { strokeStyle: '#ff7a5c', lineWidth: 2.5 }); pen.setLineDash([5, 5]); disc(px(x), py(z), r * 1.1); pen.stroke(); pen.setLineDash([]); }
+  const k = 1 - Math.exp(-delta * 8);
+  for (const s of [...show.spots.m, ...show.spots.p]) { s.x += (s.to[0] - s.x) * k; s.z += (s.to[1] - s.z) * k; if (s.to.length > 2) s.a += Math.atan2(Math.sin(s.to[2] - s.a), Math.cos(s.to[2] - s.a)) * k; }
+  for (const s of show.spots.m) monster({ ...s, x: px(s.x), z: py(s.z) }, r, calm.matches ? 0 : t);
+  show.spots.p.forEach((s, i) => ape({ ...s, x: px(s.x), z: py(s.z) }, i === 0, r));
+  // Der du trykket.
+  show.flash = show.flash.filter((f) => t - f.from < 700);
+  for (const f of show.flash) { const m = Math.max(0, (t - f.from) / 700); Object.assign(pen, { strokeStyle: f.k === 'liv' ? '#7dffb8' : '#ffc23d', lineWidth: 3, globalAlpha: 1 - m }); disc(px(f.x), py(f.z), 8 + 34 * m); pen.stroke(); pen.globalAlpha = 1; }
+  if (now.z) banner(v, 'PAUSE');
+}
+
+function banner(v, words) { Object.assign(pen, { font: '900 34px ui-rounded, system-ui, sans-serif', textAlign: 'center', textBaseline: 'middle', fillStyle: '#f2fbff', strokeStyle: '#07121b', lineWidth: 9, lineJoin: 'round' }); pen.strokeText(words, v.wide / 2, v.high / 2); pen.fillText(words, v.wide / 2, v.high / 2); }
+
+// Ingen sending ennå: rolige striper, ikke flimmer.
+function snow(v, t) {
+  pen.setTransform(v.dots, 0, 0, v.dots, 0, 0);
+  for (let y = 0; y < v.high; y += 6) { pen.fillStyle = `rgba(84, 228, 255, ${0.04 + 0.03 * Math.sin(y / 38 - (calm.matches ? 0 : t / 1100))})`; pen.fillRect(0, y, v.wide, 3); }
+}
+
+// --- Fingre, mus og taster ---
+
+const nearest = ([x, z]) => { let best = null; let far = 2.6; for (const d of show.plan.doors) { const m = middle(d); const f = Math.hypot(m[0] - x, m[1] - z); if (f < far) [best, far] = [d, f]; } return best; };
+const place = (e) => { const v = show.view; const box = canvas.getBoundingClientRect(); return [(e.clientX - box.left - v.left) / v.size, (e.clientY - box.top - v.top) / v.size]; };
+canvas.addEventListener('pointermove', (e) => { if (show.plan && show.view?.size) show.at = place(e); });
+canvas.addEventListener('pointerleave', () => { show.at = null; });
+canvas.addEventListener('pointerup', (e) => {
+  if (!show.plan || !show.view?.size) return;
+  const { picked } = show;
+  if (!picked) { show.hint('Pick a button first', 'bad'); return; }
+  let [x, z] = place(e);
+  if (picked === 'port') { const d = nearest([x, z]); if (!d) { show.hint('Tap one of the yellow openings', 'bad'); return; } [x, z] = middle(d); }
+  if (e.pointerType !== 'mouse') show.at = null;
+  show.send(picked, { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
+});
+addEventListener('keydown', (e) => {
+  if (document.body.dataset.page !== 'studio' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape' && show.picked) { show.picked = null; show.buttons(show.now.b); show.hint(''); }
+  if (/^[1-9]$/.test(e.key)) $('acts').children[Number(e.key) - 1]?.click();
+});
+
+const ready = () => { $('go').disabled = $('code').value.length !== 6; };
+$('code').addEventListener('input', (e) => { e.target.value = digits(e.target.value); $('problem').textContent = ''; ready(); });
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if ($('go').disabled) return;
+  $('code').blur();
+  Object.assign(net, { code: $('code').value, side: new FormData($('form')).get('side') === 'med' ? 'med' : 'mot', tries: 0 });
+  waits('Calling the studio', '');
+  join();
+});
+$('leave').onclick = () => stop();
+$('quit').onclick = () => stop();
+if (asked.has('kode')) $('code').value = digits(asked.get('kode')); // lenken i en melding eller en QR-kode kan ha koden med
+ready();

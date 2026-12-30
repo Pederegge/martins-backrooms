@@ -83,7 +83,7 @@ export class Room {
   // open er sant på de åpne stedene, place er hvilket, there om du er kommet dit, og number er likt for alle i rommet.
   // squad er koden til rommet laget ditt går tilbake til etterpå.
   constructor() {
-    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', from: '', own: false, team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, rude: 0, ears: new Map() });
+    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', from: '', own: false, team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), tvs: new Set(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, rude: 0, ears: new Map() });
   }
 
   get inside() { return this.state === 'inne'; }
@@ -224,6 +224,7 @@ export class Room {
   empty() {
     const gone = [...this.people.keys()];
     this.people.clear();
+    this.tvs.clear();
     for (const seat of gone) this.shout('borte', { seat });
     this.stamp++;
   }
@@ -258,6 +259,7 @@ export class Room {
         if (typeof m.nr === 'string') stored(NUMBER, m.nr);
         if (m.nei) parentSays(false); // forelderen har tatt jaet tilbake
         for (const p of m.who ?? []) { const owner = p.eier === true; this.people.set(p.seat, { seat: p.seat, me: this.signed(p.me, owner), ...this.known(p), lag: p.lag === true, owner }); }
+        for (const p of m.who ?? []) this.watcher(p.seat, p.me);
         if (this.me) this.post({ t: 'jeg', me: this.me });
         this.recall();
         if (!this.open) remember(this.code);
@@ -265,7 +267,7 @@ export class Room {
         break;
       }
       case 'inn': this.people.set(m.seat, { seat: m.seat, me: null, ...this.known(m), lag: m.lag === true }); this.recall(m.seat); this.shout('kom', { seat: m.seat }); break;
-      case 'borte': this.boss = m.boss; this.people.delete(m.seat); this.shout('borte', { seat: m.seat }); break;
+      case 'borte': this.boss = m.boss; if (this.tvs.delete(m.seat)) { this.shout('tvborte', { seat: m.seat }); break; } this.people.delete(m.seat); this.shout('borte', { seat: m.seat }); break;
       case 'las': this.locked = Boolean(m.on); break;
       case 'navn':
         if (m.f === this.seat) Object.assign(this, this.known(m));
@@ -297,14 +299,25 @@ export class Room {
         break;
       }
       case 'eier': if (known) { const p = this.people.get(m.f); p.owner = m.on === true; p.me = this.signed(p.me, p.owner); } break;
-      case 'jeg': if (known) { const p = this.people.get(m.f); p.me = this.signed(m.me, p.owner); this.shout('jeg', { seat: m.f }); } break;
+      case 'jeg': if (this.watcher(m.f, m.me)) break; if (known) { const p = this.people.get(m.f); p.me = this.signed(m.me, p.owner); this.shout('jeg', { seat: m.f }); } break;
       case 'p': if (known) this.shout('p', m); return;
       case 'm':
+        if (m.k === 'tv' && this.tvs.has(m.f)) { this.shout('m:tv', m.d, m.f); return; }
         if (m.k === 'kalt' && known && this.open && this.people.get(m.f).lag && NAMES[m.d]) { this.people.get(m.f).name = NAMES[m.d].name; this.shout('navn', { seat: m.f }); return; }
         if (known && typeof m.k === 'string') this.shout(`m:${m.k}`, m.d, m.f); return;
       default: return;
     }
     this.stamp++;
+  }
+
+  // En TV-sjef på nettsiden tv/ tar en plass, men er ingen spiller. Den tas ut av people, så ingen modus teller den med. Se tvsjef.js.
+  watcher(seat, me) {
+    if (this.open || !this.people.has(seat) || me?.tv !== 1) return false;
+    this.tvs.add(seat);
+    this.people.delete(seat);
+    this.shout('borte', { seat });
+    this.shout('tv', { seat, me });
+    return true;
   }
 
   // Bare navn fra ordlistene slipper gjennom.
