@@ -221,7 +221,7 @@ export class Studio {
     const at = ({ x, z }) => [short(x), short(z)];
     const turn = Math.atan2(game.forward.x, game.forward.z);
     return {
-      g: this.ground, l: this.live ? 1 : 0, q: chapter.late ? 1 : 0, d: chapter.dark ? 1 : 0, e: this.floor, t: Math.ceil(chapter.run.left), n: chapter.score, h: game.quest.lives, i: this.gifts, a: [...this.plates.map((o) => [short(o.x), short(o.z), 0]), ...this.peels.map((o) => [short(o.x), short(o.z), 1])], u: this.show.tech, b: Object.fromEntries(Object.entries(this.acts).map(([k, a]) => [k, a.cost])), o: this.shut, ...this.show.ratings.news,
+      g: this.ground, l: this.live ? 1 : 0, q: chapter.late ? 1 : 0, d: chapter.dark ? 1 : 0, e: this.floor, t: Math.ceil(chapter.run.left), n: chapter.score, h: game.quest.lives, i: this.gifts, j: [...this.plates.map((o) => [short(o.x), short(o.z), 0]), ...this.peels.map((o) => [short(o.x), short(o.z), 1])], u: this.show.tech, b: Object.fromEntries(Object.entries(this.acts).map(([k, a]) => [k, a.cost])), o: this.shut, ...this.show.ratings.news,
       p: this.apes.map((a, i) => (i ? at(a) : [...at(a), short(turn)])),
       m: game.monsters.filter((m) => m.root.visible && !(m.sunk > 0.6) && m.away <= 0).map((m) => [...at(m.hunter), m.hunter.state === 'jager' ? 1 : 0, m.strain ?? 0]),
       r: gates.filter((g) => ['faller', 'nede'].includes(g.state)).map((g) => [g.edge[0] ? 1 : 0, g.edge[1], g.edge[2], g.state === 'nede' ? 1 : 0, g.state === 'nede' ? Math.ceil(g.stays - g.time) : 0]),
@@ -389,7 +389,7 @@ export class Studio {
       return;
     }
     if (k === 'roer') {
-      chapter.pipe.hits = Math.round(number(d.h, 1, 9, 3));
+      chapter.pipe.tough = Math.round(number(d.h, 1, 9, 3));
       chapter.pipe.lay(new THREE.Vector3(number(d.x, 0, SIZE * CELL), 0, number(d.z, 0, SIZE * CELL)));
       game.sound?.from('metall', [d.x, 0.4, d.z], { level: 0.7, reach: 8 });
       game.say('The TV boss dropped\nan iron pipe!', 3);

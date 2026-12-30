@@ -563,7 +563,7 @@ function draw(t) {
   }
   // Stedene monstre er på vei til.
   for (const [x, z] of now.s) { Object.assign(pen, { strokeStyle: '#b32a12', lineWidth: 3 }); pen.setLineDash([5, 5]); disc(px(x), py(z), r * 1.1); pen.stroke(); pen.setLineDash([]); }
-  for (const o of now.a ?? []) laid(px(o[0]), py(o[1]), r, o[2] === 1);
+  for (const o of now.j ?? []) laid(px(o[0]), py(o[1]), r, o[2] === 1);
   const k = 1 - Math.exp(-delta * 8);
   for (const s of [...show.spots.m, ...show.spots.p]) { s.x += (s.to[0] - s.x) * k; s.z += (s.to[1] - s.z) * k; if (s.to.length > 2) s.a += Math.atan2(Math.sin(s.to[2] - s.a), Math.cos(s.to[2] - s.a)) * k; }
   for (const s of show.spots.m) monster({ ...s, x: px(s.x), z: py(s.z) }, r, calm.matches ? 0 : t);

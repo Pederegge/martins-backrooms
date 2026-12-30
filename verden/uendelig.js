@@ -354,8 +354,8 @@ export class Endless {
   armed(delta, hands, camera) {
     const { game, pipe, run } = this;
     if (pipe.find(hands)) {
-      run.pipe = pipe.hits ?? DEEPER.pipe.hits; // et rør fra Produsenten kan vare lenger
-      pipe.hits = null;
+      run.pipe = pipe.tough ?? DEEPER.pipe.hits; // et rør fra Produsenten kan vare lenger
+      pipe.tough = null;
       game.sound.once('metall');
       game.shudder?.(0.7, 110);
       game.say(game.inVR ? 'Iron pipe!\nSwing it hard!' : game.clickShoots ? 'Iron pipe!\nPress E to swing' : 'Iron pipe!\nClick to swing', 3);
