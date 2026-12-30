@@ -3,8 +3,9 @@
 // Vaktene kommer ikke opp sjaktene. Hendene griper vennene dine, og da må du skyte, slå eller bite til de slipper. Rekker du det ikke, mister du et liv, og hele jakten begynner på nytt.
 import { LEVER, RIG } from './jethack.js';
 import * as THREE from 'three';
-import { buildSets, buildCage } from './jaktbygg.js';
+import { DOOR, buildSets, buildCage, buildDoor } from './jaktbygg.js';
 import { CAGE, HIGH, WAY } from './jaktvei.js';
+import { Cameras } from './kopikameraer.js';
 import { rules } from './nivaa.js';
 import { clamp, gap, smooth } from './smaatt.js';
 import { talk } from './venneprat.js';
@@ -22,6 +23,14 @@ const [WARNS, LIFTS] = [1.25, 0.95];       // sekunder skyggen er der før hånd
 const [MOUTH, CHEW] = [0.62, 0.55];        // så nær hånden må ansiktet være for å bite, og sekunder mellom hvert bitt
 const NEARLY = 2.1;                        // og så nær på skjerm
 const FIST = 2.2;
+// Kameraene i hallen under bruene. Går du på gulvet der, må du holde deg unna lyset. Det siste sveiper over veien ut.
+const EYES = [
+  { at: [28.6, 22.6], way: [[31, 25], [31, 30], [37, 28]], speed: 1.7, stop: 0.4 },
+  { at: [41.5, 26], way: [[41, 27], [37, 32.6], [41, 33]], speed: 1.6, stop: 0.6 },
+  { at: [28.6, 34], way: [[30, 32], [30, 37], [31.4, 33]], speed: 1.4, stop: 0.8 },
+  { at: [41.5, 40.9], way: [[39.5, 40.2], [31, 40.2]], speed: 2, stop: 1.3 },
+];
+const INSIDE = [[DOOR.x - 0.55, DOOR.z], [DOOR.x - 0.6, DOOR.z + 0.7]]; // her kommer vaktene inn i hallen
 const V = (...a) => new THREE.Vector3(...a);
 const tmp = V();
 
@@ -66,7 +75,13 @@ export class Flight {
     bane.eyes = () => game.aloft;
     this.sets = buildSets(quest.group);
     this.cage = buildCage(quest.group);
+    this.door = buildDoor(quest.group);
     this.ring = ring();
+    const { patrol } = quest;
+    this.group = quest.group;
+    this.eyes = patrol && new Cameras(this, { places: EYES, low: true, guards: {
+      get up() { return patrol.up; }, get due() { return 0; }, update() {}, dispose() {}, clear() { patrol.clear(); }, call: () => { this.door.swing(); patrol.chase(INSIDE.slice(0, this.taken.has('kiki') ? 2 : 1)); }, // én spares til Kiki
+    } });
     quest.group.add(this.ring);
     this.bite = (e) => { if (e.code === 'KeyQ' && !e.repeat) this.bites = true; };
     addEventListener('keydown', this.bite);
@@ -77,7 +92,8 @@ export class Flight {
   // Alt begynner på nytt. Det du alt har sett, blir ikke sagt en gang til.
   reset() {
     this.let();
-    Object.assign(this, { s: 0, peril: null, trick: 0, taken: new Set(), lifted: 0, over: false, guards: 0 });
+    this.eyes?.hush();
+    Object.assign(this, { s: 0, grab: null, peril: null, trick: 0, taken: new Set(), lifted: 0, over: false, guards: 0 });
     this.said ??= new Set();
     this.runs = new Map();
     this.cage?.shut(0);
@@ -89,6 +105,7 @@ export class Flight {
   once(name) { if (this.taken.has(name)) return false; this.taken.add(name); return true; }
 
   get feet() { return this.game.aloft - FEET; }
+  get watched() { return !this.over && this.s > MARK.bru && this.s < MARK.landet3; }
   get high() { return this.feet > ALOFT; }
   get active() { return !this.over && !this.game.trip && !this.game.asleep && !this.quest.finale; }
 
@@ -138,6 +155,7 @@ export class Flight {
     if (clones?.done) return this.lead.copy(this.quest.beside(pod.position)).setY(1.3);
     if (clones?.on || (clones?.gate.visible && studio?.power)) return this.lead.set(RIG.x, 1.75, RIG.z - 0.3); // hos Pip
     if (!studio?.power && this.s > MARK.studio + 8 && !this.bane.wallsBetween(head.x, head.z, LEVER.x + 0.5, LEVER.z)) return this.lead.set(LEVER.x + 0.15, 1.35, LEVER.z);
+    if (this.grab?.state === 'holder' && !this.high) return this.lead.set(this.grab.guard.x, 2.15, this.grab.guard.z);
     if (peril) return this.lead.copy(peril.at).add(tmp.set(0, 1.1, 0));
     if (fallen) { this.lead.set(fallen.x, fallen.y ? clamp(head.y + 0.5, 1, HIGH + 0.8) : 1.1, fallen.z); return this.lead; }
     for (let far = AHEAD; far > 1; far -= 0.6) {
@@ -165,9 +183,11 @@ export class Flight {
     const slams = !this.peril && this.taken.has('pip') && ((this.s > MARK.bru + 5 && this.s < MARK.svev2) || (this.s > MARK.gang && this.s < MARK.gul - 3));
     if (game.giants) game.giants.gone = slams ? Math.min(game.giants.gone, 0) : Math.max(game.giants.gone, 1.2);
     if (!this.over && this.s > MARK.studio - 0.5) this.finish();
-    if (this.active) { this.beats(delta); this.threat(delta); }
+    if (this.active) { this.beats(delta); this.held(delta); this.threat(delta); }
+    this.eyes?.update(delta);
     this.crew(delta);
     this.cage.update(delta);
+    this.door.update(delta);
     this.ring.material.uniforms.uTime.value = this.time;
     if (game.inVR) for (const [side, h] of Object.entries(game.hands())) if (h) (this.fists[side] ??= V()).copy(h.position);
   }
@@ -192,6 +212,7 @@ export class Flight {
     if (this.trick) this.fool(delta);
     if (s > MARK.bru + 1.2 && this.once('pip')) this.seize('pip', MARK.bru + 5.2, 'They took Pip!');
     if (s > MARK.landet2 && this.once('hall')) this.says('pip', 'Do not look down.\nDo not look down!', 'redd');
+    if (s > MARK.landet2 && s < MARK.gang + 2 && !this.peril && !this.taken.has('kiki')) this.snatch();
     if (s > MARK.landet3 - 1 && this.once('bak')) patrol?.chase([[34, 41.5], [33, 40]]);
     if (s > MARK.landet3 + 0.6 && this.once('bo')) this.seize('bo', MARK.gul + 1.2, 'They took Bo!');
   }
@@ -235,6 +256,52 @@ export class Flight {
       for (const g of prey) patrol.lock(g, CAGE);
       this.says('kiki', 'Night night!', 'jubel', 'natta');
       kiki.cry?.('sjimp-glad', 1.6);
+    }
+  }
+
+  // ---- Vakten som tar Kiki. Hun hopper ned først, og han vil ha henne tilbake i buret ----
+
+  snatch() {
+    const { patrol } = this.quest;
+    const mate = this.mate('kiki');
+    const guard = patrol?.crew.find((g) => !g.up && g.state !== 'fanget');
+    if (!mate || !guard) return;
+    this.once('kiki');
+    patrol.start(guard, ...INSIDE[0]);
+    this.door.swing();
+    this.game.sound.from('horn', [DOOR.x, 1.5, DOOR.z], { level: 1.1, reach: 14 });
+    this.grab = { mate, guard, s: MARK.gang + 0.4, state: 'kommer', left: HOLDS * rules().warning, time: 0 };
+    this.grab.total = this.grab.left;
+  }
+
+  held(delta) {
+    const { game, grab } = this;
+    if (!grab) return;
+    const { mate, guard } = grab;
+    grab.time += delta;
+    if (!guard.up) {
+      this.grab = null;
+      this.ring.visible = false;
+      if (grab.state === 'holder') this.says('kiki', 'Nobody touches\nmy flower!', 'jubel');
+      return;
+    }
+    if (grab.state === 'kommer') {
+      if (gap(guard, mate) > 1.05 || (this.runs.get(mate)?.s ?? 0) < grab.s - 0.3) return;
+      grab.state = 'holder';
+      mate.cry?.('sjimp-skrik2', 2);
+      game.shudder?.(0.6, 220);
+      talk(game, mate, 'Let GO of me!', 'redd');
+      game.say('Save Kiki!\nHit the guard!', 4);
+    }
+    grab.left -= delta;
+    this.ring.visible = true;
+    this.ring.position.set(guard.x, this.bane.lofts.solid(guard.x, guard.z) + 1.3, guard.z);
+    this.ring.material.uniforms.uLeft.value = clamp(grab.left / grab.total, 0, 1);
+    this.ring.material.uniforms.uPain.value = 0;
+    if (grab.left <= 0) { this.grab = null; this.ring.visible = false; game.sound.once('publikum-gisp'); game.startTrip('hull', this.bane.start(), 'They took Kiki!'); return; }
+    if (!this.high && gap(game.head, guard) < (game.inVR ? 0.6 : NEARLY) && (game.inVR || this.bites)) {
+      game.sound.from('max-bitt', [guard.x, 1.4, guard.z], { level: 1.5, reach: 3 });
+      this.quest.patrol.knock(guard);
     }
   }
 
@@ -362,6 +429,13 @@ export class Flight {
       chimp.update(delta, game.head, { look: game.head, mood: 'horror', hands: { L: wave(1), R: wave(-1) }, roll: 0.25 * Math.sin(this.time * 6) });
       return;
     }
+    if (this.grab?.mate === mate && this.grab.state === 'holder') { // vakten har tak i den, og den vrir seg
+      const { guard } = this.grab;
+      const wave = (k) => chimp.spot(0.36 * k, 0.8 + 0.22 * Math.sin(this.time * 12 + k), 0.25);
+      chimp.ground = this.bane.lofts.solid(chimp.x, chimp.z) + 0.06 * Math.abs(Math.sin(this.time * 9));
+      chimp.update(delta, game.head, { look: guard.position, mood: 'horror', hands: { L: wave(1), R: wave(-1) }, roll: 0.2 * Math.sin(this.time * 7) });
+      return;
+    }
     if (run.fall) { // den slippes ned igjen
       run.fall.time += delta;
       const floor = along(run.s).y;
@@ -373,7 +447,8 @@ export class Flight {
     // Hvor den vil være. I sjaktene og i lufta stopper ingen midt på.
     let want = this.bait && id === 'kiki' ? null : clamp(this.s + off, 0, L.at(-1));
     let quick = 1;
-    if (peril?.mate === mate) { want = peril.s; quick = 1.35; } else if (peril && Math.abs(want - peril.s) < 3) want = peril.s + (off > 0 ? 3 : -3); // de andre går ikke i veien
+    if (this.grab?.mate === mate) want = this.grab.s;
+    else if (peril?.mate === mate) { want = peril.s; quick = 1.35; } else if (peril && Math.abs(want - peril.s) < 3) want = peril.s + (off > 0 ? 3 : -3); // de andre går ikke i veien
     if (want === null) { this.bolt(mate, run, delta); return; }
     if (run.loose) { if (!this.rejoin(mate, run, delta)) return; }
     const i = pieceAt(want);
@@ -473,6 +548,8 @@ export class Flight {
     this.let();
     this.sets.dispose();
     this.cage.dispose();
+    this.door.dispose();
+    this.eyes?.dispose();
     this.ring.geometry.dispose();
     this.ring.material.dispose();
   }

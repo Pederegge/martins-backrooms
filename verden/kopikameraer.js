@@ -70,12 +70,13 @@ class CopyGuards extends ShipGuards {
 }
 
 export class Cameras {
-  constructor(chapter) {
+  // På romskipet henger de andre steder, og vaktene er de som alt er der, se jakten.js. low: de ser bare den som er nede på gulvet.
+  constructor(chapter, { places = PLACES, guards = null, low = false } = {}) {
     const { game, quest } = chapter;
-    Object.assign(this, { chapter, game, quest, time: 0, alarm: 0, rest: 0, told: false });
-    this.guards = new CopyGuards(quest);
+    Object.assign(this, { low, chapter, game, quest, time: 0, alarm: 0, rest: 0, told: false });
+    this.guards = guards ?? new CopyGuards(quest);
     this.group = new THREE.Group();
-    this.eyes = PLACES.map((p, i) => ({ ...p, x: p.way[0][0], z: p.way[0][1], to: 1, wait: i * 0.4, seen: 0, colour: new THREE.Color(...CALM) }));
+    this.eyes = places.map((p, i) => ({ ...p, x: p.way[0][0], z: p.way[0][1], to: 1, wait: i * 0.4, seen: 0, colour: new THREE.Color(...CALM) }));
     const many = this.eyes.length;
     const light = (geometry, code) => {
       const material = new THREE.ShaderMaterial({
@@ -131,7 +132,7 @@ export class Cameras {
   }
 
   // De slås av når Bo er i den siste strålen, for da kommer det andre ting.
-  get on() { const { rooms, free } = this.chapter; return !free && !rooms.at(-1).done; }
+  get on() { const { rooms, free } = this.chapter; if (!rooms) return this.chapter.watched; return !free && !rooms.at(-1).done; }
 
   // Er det lys der, eller kommer det snart? Brukes av testrobotene.
   lit(x, z, more = 0) { return this.on && !this.alarm ? this.eyes.find((e) => Math.hypot(e.x - x, e.z - z) < WIDE + more) : undefined; }
@@ -157,7 +158,7 @@ export class Cameras {
   watch(delta, e) {
     const { game } = this;
     const { head } = game;
-    const inside = Math.hypot(e.x - head.x, e.z - head.z) < WIDE && !game.skills?.active('usynlig') && !this.rest && !this.chapter.hunters.length;
+    const inside = Math.hypot(e.x - head.x, e.z - head.z) < WIDE && !game.skills?.active('usynlig') && !this.rest && !this.chapter.hunters?.length && !(this.low && this.chapter.high);
     const before = e.seen;
     e.seen = inside ? e.seen + delta : Math.max(0, e.seen - delta * FORGET);
     if (!before && inside) { game.sound.from('ping', [e.at[0], HIGH, e.at[1]], { level: 1.2, rate: 1.5, reach: 7 }); game.shudder?.(0.4, 90); }

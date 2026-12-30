@@ -425,13 +425,13 @@ export class BoCopies {
     const eyes = new THREE.Vector3(pip.x, 0.8, pip.z);
     if (c.state === 'mot pip') {
       const near = far < 1.75 || c.time > 5;
-      if (!near) { const step = Math.min(far - 1.6, 3.1 * delta); ape.x += Math.sin(facing) * step; ape.z += Math.cos(facing) * step; c.up = c.time; }
+      if (!near) { const step = Math.min(far - 1.6, 3.1 * delta); ape.x += Math.sin(facing) * step; ape.z += Math.cos(facing) * step; c.up = null; } else c.up ??= c.time;
       const lift = near ? smooth(0, 0.7, c.time - c.up) : 0;
       ape.update(delta, game.head, { look: eyes, mood: 'grin', moving: !near, roll: 0.3, hands: near ? { L: ape.spot(0.4 * s, (0.8 + 0.8 * lift) * s, 0.2), R: ape.spot(-0.4 * s, (0.8 + 0.8 * lift) * s, 0.2) } : null });
       if (near && !c.spoken) { c.spoken = true; this.says('pip', 'NO! Not today!', 'jubel'); }
       if (near && c.time - c.up > 1.15) {
         Object.assign(c, { state: 'strøm', time: 0, shock: 0, spoken: false });
-        game.sound.from('sjokk', [RIG.x, 0.7, RIG.z], { level: 1.6, reach: 9 });
+        game.hitVoice?.(new THREE.Vector3(RIG.x, 0.7, RIG.z))?.once('sjokk', 1.2);
         c.voice.once('sjokk', 1.2);
         game.shudder(0.9, 500);
         game.slow?.(0.3, 0.4);
@@ -464,7 +464,7 @@ export class BoCopies {
       if (!(c.huge && c.state === 'løfter')) Object.assign(c, { state: 'svimmel', time: 0, length: c.huge ? 0.45 : 0.75 });
       return;
     }
-    if (c.huge && c.state !== 'strøm' && this.mate('pip')) { Object.assign(c, { state: 'mot pip', time: 0, health: 1 }); this.aim(c, false); this.says('kiki', 'Pip! Behind you!', 'redd'); return; }
+    if (c.huge && c.state !== 'strøm' && this.mate('pip')) { Object.assign(c, { state: 'mot pip', time: 0, up: null, health: 1 }); this.aim(c, false); this.says('kiki', 'Pip! Behind you!', 'redd'); return; }
     Object.assign(c, { state: 'nede', time: 0, lay: null });
     this.felled++;
     this.aim(c, false);

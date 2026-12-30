@@ -201,3 +201,39 @@ export function buildCage(parent) {
     dispose() { for (const m of [walls, drop]) { m.geometry.dispose(); m.material.dispose(); m.removeFromParent(); } },
   };
 }
+
+// Døra vaktene kommer ut av i kamerahallen. Den glir opp, det lyser rødt der inne, og så lukker den seg bak dem.
+export const DOOR = { x: 41.9, z: 32.6, wide: 1.5, high: 2.15 };
+export function buildDoor(parent) {
+  const { x, z, wide, high } = DOOR;
+  const light = [0.55, 0.6, 0.64];
+  const half = wide / 2;
+  const frame = [
+    ...[-1, 1].map((k) => box(0.2, high + 0.16, 0.16, 0, (high + 0.16) / 2, k * (half + 0.08))), box(0.2, 0.16, wide + 0.32, 0, high + 0.08, 0), box(0.24, 0.03, wide, 0, 0.015, 0),
+    ...[-1, 1].flatMap((k) => [0.4, 1.1, 1.8].map((y) => box(0.03, 0.09, 0.09, -0.115, y, k * (half + 0.08)))),
+  ];
+  const leaf = (k) => look.join([box(0.07, high, half, 0, high / 2, k * half / 2), box(0.03, 0.5, half * 0.66, -0.045, 1.5, k * half / 2), box(0.03, 0.7, half * 0.66, -0.045, 0.6, k * half / 2), box(0.05, high, 0.05, -0.02, high / 2, k * 0.03)]);
+  const steel = look.prop('#5b656b', { light, shine: 0.75 });
+  const paint = look.prop('#c99a1e', { light, shine: 0.4 });
+  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.02, 0.003, 0.002), fog: false });
+  const group = new THREE.Group();
+  const back = new THREE.Mesh(look.join([box(0.02, high, wide, 0.06, high / 2, 0), box(0.05, 0.07, 0.5, -0.11, high + 0.08, 0)]), glow);
+  const leaves = [-1, 1].map((k) => new THREE.Mesh(leaf(k), steel));
+  group.add(new THREE.Mesh(look.join(frame), paint), back, ...leaves);
+  group.position.set(x, 0, z);
+  parent.add(group);
+  let [open, left] = [0, 0];
+  return {
+    swing() { left = 2.2; },
+    update(delta) {
+      left = Math.max(0, left - delta);
+      const want = left > 0 ? 1 : 0;
+      if (open === want) return;
+      open = want > open ? Math.min(1, open + delta * 3.2) : Math.max(0, open - delta * 1.6);
+      const k = open * open * (3 - 2 * open);
+      leaves.forEach((m, i) => { m.position.z = (i ? 1 : -1) * k * half * 0.93; m.scale.z = 1 - 0.86 * k; });
+      glow.color.setRGB(0.02 + 1.1 * k, 0.003 + 0.1 * k, 0.002 + 0.04 * k);
+    },
+    dispose() { for (const m of group.children) m.geometry.dispose(); for (const m of [steel, paint, glow]) m.dispose(); group.removeFromParent(); },
+  };
+}

@@ -137,20 +137,25 @@ export class ShipGuards {
 
   // Under jakten kommer de på bestemte steder, se jakten.js. spots er [x, z], og de som ennå ligger, kommer ikke.
   chase(spots, apart = 0) {
-    const { head } = this.game;
     const many = rules().tough < 1 ? 1 : spots.length;
     for (const [i, [x, z]] of spots.slice(0, many).entries()) {
       const g = this.crew[i];
       if (!g || g.up) continue;
-      g.home = { x, z, y: this.bane.lofts.solid(x, z) };
-      g.reset();
-      g.root.visible = true;
-      Object.assign(g, { state: 'jager', heading: Math.atan2(head.x - x, head.z - z), late: i * apart });
-      g.figure.play('Jakt', { speed: RUN / 3.08 });
-      this.aim(g, true);
+      this.start(g, x, z, i * apart);
       if (!i) this.game.sound.from('horn', [x, 1.5, z], { level: 1.1, reach: 14 });
     }
     this.warn();
+  }
+
+  start(g, x, z, late = 0) {
+    const { head } = this.game;
+    g.home = { x, z, y: this.bane.lofts.solid(x, z) };
+    g.reset();
+    g.root.visible = true;
+    Object.assign(g, { state: 'jager', heading: Math.atan2(head.x - x, head.z - z), late });
+    g.figure.play('Jakt', { speed: RUN / 3.08 });
+    this.aim(g, true);
+    return g;
   }
 
   // Kiki har fått den inn i buret. Der står den og raser.
@@ -244,7 +249,8 @@ export class ShipGuards {
       return;
     }
     const { flight } = this.quest;
-    const bait = flight?.bait && flight.mate('kiki');
+    const grab = flight?.grab?.guard === g ? flight.grab : null; // den som går etter en venn, bryr seg ikke om deg
+    const bait = flight?.bait ? flight.mate('kiki') : grab?.mate;
     const quick = delta * rules().fierce;
     const goal = bait ?? head;
     const far = gap(g, goal);
