@@ -11,6 +11,8 @@ import { Elbowroom } from './plass.js';
 import { Chains } from './motorsag.js';
 import { GroundShadow } from './bakkeskygge.js';
 import { poiseOf, spotOf, weaponOf } from './duell.js';
+import { Shed } from './svevestov.js';
+import { formOf } from './livsform.js';
 import { rules } from '../verden/nivaa.js';
 
 // Slagene av monstre. De er bygget av samme figur, men er ulike å møte.
@@ -98,6 +100,7 @@ export class Monster {
     this.opened = this.wide = this.lean = 0;
     this.shadow = new GroundShadow(this.root);
     this.weight = new Weight(this);
+    this.shed = new Shed(); // det som faller og ryker av det
     this.become(kind);
     this.foot = 0;
     this.sunk = 0; // 1 er nede i bakken, 0 er oppe
@@ -109,7 +112,7 @@ export class Monster {
   // own er de som har alle bevegelsene sine selv.
   learn(name, file, own = false) {
     if (this.figures[name]) return;
-    const figure = new Figure(file, this.light, { own: true, wet: 1 });
+    const figure = new Figure(file, this.light, { own: true, wet: 1, form: formOf(name) });
     figure.uniforms.uRim.value = 1.6; // så det synes mot mørket
     figure.uniforms.uWet.value = KINDS[name]?.wet ?? 1;
     figure.uniforms.uDried.value *= KINDS[name]?.dried ?? 1;
@@ -617,6 +620,8 @@ export class Monster {
   pose(delta, eye) {
     this.move(delta, eye);
     this.features();
+    const { figure, root, kind, hunter } = this;
+    this.shed.update(delta, { figure, root, eye, size: kind.size, turn: hunter.turn, busy: Boolean(this.attack) || hunter.state === 'jager', digging: this.sunk > 0.05 && this.sunk < 0.95 && this.tip === null && !this.entry && !hunter.swimming });
   }
 
   // Bevegelsene setter knoklene tilbake til vanlig størrelse for hvert bilde.
@@ -695,6 +700,7 @@ export class Monster {
   dispose() {
     this.voice.stop();
     this.guard?.dispose();
+    this.shed.dispose();
     for (const f of Object.values(this.figures)) f.dispose();
     this.root.removeFromParent();
   }
