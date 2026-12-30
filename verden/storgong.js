@@ -93,8 +93,8 @@ export class BigGong {
     this.lens.position.set(...LAMP).y += 0.012;
     this.blinks = { value: 0 };
     this.halo = streaks([
-      { at: [0, 0, 0], size: [0.3, 0.3], tint: [2.6, 0.13, 0.07], pull: 0.06, round: true },
-      { at: [0, 0, 0], size: [0.9, 0.9], tint: [0.36, 0.02, 0.012], pull: 0.06, round: true },
+      { at: [0, 0, 0], size: [0.17, 0.17], tint: [2.6, 0.13, 0.07], pull: 0.06, round: true },
+      { at: [0, 0, 0], size: [0.5, 0.5], tint: [0.4, 0.02, 0.012], pull: 0.06, round: true },
     ], { uniforms: { uOn: this.blinks }, level: 'uniform float uOn; float level(vec3 at, float kind) { return uOn; }' });
     this.halo.position.copy(this.lens.position);
     this.halo.visible = false;
