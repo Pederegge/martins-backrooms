@@ -336,12 +336,12 @@ const eyes = {
   },
 
   build({ g, y, v }) {
-    const [, seed, floor] = String(g).split(':');
+    const [place, seed, floor] = String(g).split(':');
     Object.assign(this, { ground: g, ready: false });
     show.hint('Building the picture');
     clearTimeout(this.late);
     this.late = setTimeout(() => { if (!this.ready) this.fail(); }, 60000);
-    this.frame.src = `../verden/tvblikk.html?${new URLSearchParams({ tall: seed, etasje: floor, ape: y, nivaa: v })}`;
+    this.frame.src = `../verden/tvblikk.html?${new URLSearchParams(place === 'uendelig' ? { tall: seed, etasje: floor, ape: y, nivaa: v } : { sted: g, ape: y, nivaa: v })}`;
   },
 
   fail() { this.turn(false); this.empty(); show.hint('This phone or computer cannot show it. Use the map', 'bad'); },
