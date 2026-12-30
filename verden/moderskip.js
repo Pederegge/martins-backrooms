@@ -1,5 +1,6 @@
 // Moderskipet som jager dere hjem: seks kanoner på dekket, tolv skjold rundt en glasskuppel, og et av de store romvesenene inni.
 // Her er alt man ser. Hvordan det kjemper, står i forfolgere.js. Formene er laget i verktoy/fluktskip.py, der skipet er 82 meter bredt.
+import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
 import { Figure } from '../monstre/figur.js';
 import { gape } from '../monstre/gap.js';
@@ -189,13 +190,13 @@ export class Mothership {
     this.cabin = new THREE.Group();
     this.cabin.visible = false;
     this.root.add(this.cabin);
-    this.face = new Figure(face, light, { own: true, wet: 1 });
+    this.face = new Figure(face, light, { own: true, wet: 1, form: formOf('romvesen') });
     this.face.root.position.set(...ALIEN.at);
     this.face.root.scale.setScalar(ALIEN.size);
     this.face.play('Stå', { speed: 0.6 });
     this.cabin.add(this.face.root);
     for (const b of this.blows) {
-      const figure = b.figure = new Figure(arm, light, { own: true, wet: 1 });
+      const figure = b.figure = new Figure(arm, light, { own: true, wet: 1, form: formOf('romvesen') });
       b.joints = Array.from({ length: JOINTS }, (_, i) => figure.bones[`Ledd${i}`]);
       for (const j of b.joints) j.matrixAutoUpdate = j.matrixWorldAutoUpdate = false;
       this.cabin.add(figure.root);

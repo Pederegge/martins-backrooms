@@ -1,5 +1,6 @@
 // Vaktene på øya har tatt deg. Første gang ser du det utenfra: de står over deg med spydene, og så kastes du ut i sanden igjen og porten smeller.
 // Skjer det flere ganger, er det bare det første bildet. Etterpå begynner du der, se oykapittel.js.
+import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
 import { Figure } from '../monstre/figur.js';
 import { evenLight } from './helt.js';
@@ -18,7 +19,7 @@ const V = (...a) => new THREE.Vector3(...a);
 
 // En vakt i bildet. at er hvor den står fra deg: til høyre og fram.
 function guard(f, file, { x, z, heading }) {
-  const g = new Figure(file, f.game.figureLight, { own: true });
+  const g = new Figure(file, f.game.figureLight, { own: true, form: formOf('vakt') });
   g.uniforms.uSkin.value = 0.6;
   g.uniforms.uAura?.value.set(0.015, 0.013, 0.014); // så du ser mer enn omrisset i mørket
   g.root.position.set(x, f.bane.groundAt(x, z), z);
