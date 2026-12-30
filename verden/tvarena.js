@@ -271,7 +271,7 @@ export class Studio extends Stage {
       this.bred = this.next?.s ? { s: this.next.s, left: BRED(floor) } : null;
       this.starts?.(this.next);
       Object.assign(this, { extra: 0, next: null });
-      this.up.clear();
+      for (const m of [...this.up.keys()]) if (!this.awake.includes(m)) this.up.delete(m); // en som var her fra før, tar ikke mutasjonen fra bølgen
     }
     this.wave = floor;
     if (!show.mine) return;
