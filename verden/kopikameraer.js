@@ -182,6 +182,7 @@ export class Cameras {
     const { head } = game;
     this.group.visible = this.on;
     if (!this.on) { if (!this.off) { this.off = true; this.hush(); guards.clear(); } return; }
+    this.off = false;
     if (game.trip) { if (this.alarm || guards.up.length || guards.due) { this.hush(); guards.clear(); } return; }
     if (game.scare) return;
     guards.update(delta);
