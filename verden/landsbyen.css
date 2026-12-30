@@ -1,0 +1,66 @@
+/* Landsbyen: stilen på sidene for spillere, foreldre og venner. Skogen og apene fra spillet, med skilt av utskåret tre. Peder valgte den 30.12.2026.
+   Brukes av «Before you play» (helsevarsel.js) og APEduction TV (../tv/). Farger og flater står her, oppsettet av TV-siden i ../tv/tv.css. */
+@font-face { font-family: Caprasimo; src: url(skrift/caprasimo.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Nunito; src: url(skrift/nunito.woff2) format('woff2'); font-weight: 200 1000; font-display: swap; }
+:root { --bark: #3a2110; --ink: #331c0c; --gold: #ffb02e; --leaf: #5f8f2b; --red: #c8432a; --focus: #1c7f8c; --title: Caprasimo, Georgia, serif; --text: Nunito, system-ui, sans-serif; --grain: url(bilder/side-tre.webp); --forest: url(bilder/side-scene.webp); }
+
+/* Logoen og apene som vinker. */
+.scene { position: relative; display: grid; grid-template-rows: 100%; justify-items: center; height: min(44vh, 360px); }
+.scene img { max-width: 100%; }
+.scene .logo { height: 58%; width: auto; margin-top: 10px; filter: drop-shadow(0 8px 14px #2a1604aa); }
+.scene .cast { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; justify-content: center; width: min(76%, 330px); filter: drop-shadow(0 6px 8px #2a1604aa); }
+.scene .cast img { width: 27%; margin: 0 -1.6%; }
+.scene .cast img:first-child { width: 36%; }
+
+/* Skiltet: tre med bark rundt, gullkant og messingnagler. */
+.board { position: relative; max-width: 660px; margin: 0 auto; padding: 28px 22px 18px; border: 12px solid var(--bark); border-radius: 20px; background: linear-gradient(#fbe6bbd9, #eccb8fd9), var(--grain) 0 0 / 420px #e9c993; box-shadow: inset 0 0 0 3px #ffdf9c, inset 0 0 40px #8a531a66, 0 0 0 3px #1f1006, 0 22px 40px #1f1006aa; color: var(--ink); font: 650 17px/1.5 var(--text); }
+.board::before, .board::after { content: ''; position: absolute; top: -6px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe7a8, #b87517 60%, #5c3407); }
+.board::before { left: -9px; }
+.board::after { right: -9px; }
+.board :is(h1, h2, h3) { margin: 0 0 12px; color: #7c2f12; font: 400 26px/1.06 var(--title); text-wrap: balance; }
+.board :is(h1, h2) { font-size: clamp(35px, 6vw, 50px); text-shadow: 0 2px 0 #ffeec6, 0 -1px 0 #4a1a07; }
+.board p { margin: 0 0 12px; font-size: 17px; text-wrap: pretty; }
+.board :is(p, .small) { color: inherit; }
+.board a { color: #1b5f69; font-weight: 800; }
+.board :is(button, a, summary):focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Knappene. .key er de store, .quiet er de stille. */
+.key { display: block; width: 100%; min-height: 62px; margin: 0; padding: 12px 10px; border: 0; border-radius: 16px; background: linear-gradient(#ffd97a, var(--gold) 55%, #ec8f16); box-shadow: inset 0 2px 0 #fff0bd, inset 0 -3px 6px #b85f0a66, 0 6px 0 #8a4508, 0 12px 16px #3a1c0666; color: #3a1c06; font: 400 22px/1.1 var(--title); cursor: pointer; touch-action: manipulation; transition: transform .08s, box-shadow .08s; }
+.key:disabled { opacity: .5; cursor: default; }
+.key:not(:disabled):active { transform: translateY(5px); box-shadow: inset 0 2px 0 #fff0bd, 0 1px 0 #8a4508; }
+.quiet { min-height: 46px; padding: 9px 20px; border: 0; border-radius: 12px; background: #fff6df; box-shadow: inset 0 0 0 2px #7a4a1a, 0 3px 0 #7a4a1a; color: var(--ink); font: 800 17px/1.2 var(--text); cursor: pointer; touch-action: manipulation; }
+@media (hover: hover) { .key:hover:not(:disabled) { background: linear-gradient(#ffe194, #ffbb48 55%, #f29a26); } .quiet:hover { background: #fffdf4; } }
+
+/* Spørsmålet om å hjelpe oss, og rullgardinene. */
+.helpus { margin: 20px 0 0; padding: 18px 18px 8px; border-radius: 14px; background: #fff6dfcc; box-shadow: inset 0 3px 8px #7a4a1a88, 0 1px 0 #fff3cf; }
+.asked { margin: 22px 0 18px; }
+.both, .sum { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.sum { grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 16px; }
+.sum .quiet { min-height: 56px; padding: 6px; font: 400 24px/1 var(--title); }
+.asked p, .board > p[role=status] { font-weight: 800; }
+.board [role=status] { color: #a02412; }
+.board [role=status]:empty { display: none; }
+.both .key:only-child { grid-column: 1 / -1; }
+.read details { border-top: 2px solid #7a4a1a66; box-shadow: inset 0 1px 0 #fff3cf88; }
+.read summary { display: flex; align-items: center; gap: 12px; min-height: 54px; color: #5a240c; font: 400 19px/1.2 var(--title); cursor: pointer; list-style: none; }
+.read summary::-webkit-details-marker { display: none; }
+.read summary svg { flex: none; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.read summary::after { content: ''; width: 10px; height: 10px; margin: -5px 6px 0 auto; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(45deg); transition: transform .2s; }
+.read [open] > summary::after { margin-top: 5px; transform: rotate(225deg); }
+.read ul { display: grid; gap: 7px; margin: 0; padding: 2px 6px 18px 38px; font-size: 16.5px; }
+
+/* «Before you play» fyller hele siden. */
+#health { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0 12px 36px; border: 0; overflow: hidden auto; overscroll-behavior: contain; background: var(--forest) center / cover #5b4a1c; }
+#health::backdrop { background: #2a1807; }
+@media (min-width: 860px), (min-width: 640px) and (orientation: landscape) {
+  #health[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, min(650px, 60vw)); gap: 20px; padding: 0 max(24px, calc(50vw - 660px)); }
+  #health .board { width: 100%; margin: auto 0; padding: 34px 36px 20px; }
+  #health .board::before { margin: 0; }
+  .scene { position: sticky; top: 0; height: 100vh; height: 100dvh; align-content: start; }
+  .scene .logo { height: 46vh; margin-top: 4vh; }
+  .scene .cast { bottom: 3vh; width: min(100%, 600px); }
+}
+#helpspanel { margin: 16px 0; }
+#helpspanel > p { margin-top: 18px; font-weight: 800; }
+#helpspanel > .quiet { margin: 18px 12px 18px 0; }
+@media (prefers-reduced-motion: reduce) { .key, .read summary::after { transition: none; } }
