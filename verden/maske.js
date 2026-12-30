@@ -45,7 +45,7 @@ function carved() {
     if (near < 1.32) return [0.5, 0.43, 0.32]; // kritt rundt øynene
     const worn = 0.75 + 0.5 * exp(-((x / 0.2) ** 2)) * step(y, -0.35, 0.1);
     const stripe = abs(x) > 0.6 && ((abs(x) * 5 + y * 1.4 + 20) % 1) > 0.36 && ((abs(x) * 5 + y * 1.4 + 20) % 1) < 0.64 ? 0.35 : 1;
-    return [0.235, 0.145, 0.088].map((c) => c * worn * stripe);
+    return [0.3, 0.18, 0.105].map((c) => c * worn * stripe);
   };
   const put = (p, tint, kind) => { lists.position.push(...p); lists.tint.push(...tint); lists.kind.push(...kind); };
   const at = (i, j) => { const y = -1 + (2 * j) / UP; const x = wide(y) * (-1 + (2 * i) / ACROSS); return [x, y]; };
