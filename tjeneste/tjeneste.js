@@ -17,7 +17,6 @@ const TRIES = 10;                     // koder man kan prøve om dagen
 const COUNTED = 1000;                 // lenger ned enn dette sies det bare 999+
 const BIG = 60000;                    // det meste en pakke kan være, i tegn
 const FORGET = 365 * 864e5;           // en spiller som ikke har vært innom på et år, slettes
-const UNUSED = 30 * 864e5;            // og en konto uten et eneste poeng, etter en måned
 const REPORTS = 90 * 864e5;           // så lenge ligger en melding om en spiller
 const FAULTS = 90;                    // dager en melding om feil i spillet ligger
 const COUNTS = 365;                   // dager summene fra tellingen ligger
@@ -336,7 +335,6 @@ export default {
       env.DB.prepare('DELETE FROM uke WHERE uke < ?').bind(weekOf(now) - 4), env.DB.prepare('DELETE FROM liga WHERE uke < ?').bind(weekOf(now) - 4),
       env.DB.prepare('DELETE FROM dag WHERE dag < ?').bind(dayOf(now) - 7),
       env.DB.prepare('DELETE FROM melding WHERE tid < ?').bind(now - REPORTS),
-      ...['DELETE FROM enhet WHERE spiller IN', 'DELETE FROM lagring WHERE id IN', 'DELETE FROM spiller WHERE id IN'].map((q) => env.DB.prepare(`${q} (SELECT id FROM spiller WHERE total = 0 AND sist < ?)`).bind(now - UNUSED)),
       env.DB.prepare('DELETE FROM feil WHERE dag < ?').bind(dayOf(now) - FAULTS),
       env.DB.prepare('DELETE FROM telling WHERE dag < ?').bind(dayOf(now) - COUNTS),
       ...['DELETE FROM enhet WHERE spiller IN', 'DELETE FROM lagring WHERE id IN'].map((q) => env.DB.prepare(`${q} (SELECT id FROM spiller WHERE sist < ?)`).bind(now - FORGET)),

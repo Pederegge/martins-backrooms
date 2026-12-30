@@ -91,7 +91,6 @@ Spillet kjører hos spilleren, og koden er åpen, så juks kan ikke stoppes helt
 - Hver spiller får bare plass til 40 nye poeng i minuttet, og høyst 2500 på en gang.
 - Hver pakke har et nummer og telles én gang. Nøkkelen til hver brille er signert av tjenesten.
 - De samme brillene kan spørre høyst 40 ganger i minuttet (`TAKT`), og høyst 1500 kontoer kan ha noe lagret (`SAVES`), så databasen ikke går full.
-- En konto uten poeng slettes etter en måned.
 - Koder kan gjettes ti ganger i minuttet fra samme nett, og det finnes tusen milliarder av dem.
 - Det man har samlet, kan jukses med. Det synes bare hos en selv og gir ikke plass på lista.
 - Dagens utfordring avviser tall ingen kan få.
