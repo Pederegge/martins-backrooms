@@ -230,7 +230,7 @@ const SHOTS = [
     f.stand(portal.x + 0.5, portal.z + 5.2, portal, 0.03);
     f.raise(f.ground(portal.x, portal.z + 5) + 0.75);
   }, play(f, t, delta) {
-    if (f.at(0.6)) f.think('“They want an army.\nHe is the strongest.”', 2.2);
+    if (f.at(0.6)) f.think('“They make more of him.\nBut for what?”', 2.2);
     if (f.at(2.6)) { f.aim(); f.tone.brass(0.9); f.game.sound.once('gjennom'); }
     f.tones = { drone: 0.6 * smooth(t, 2.6, 3.6) };
     for (const h of [f.pip, f.me]) if (h) { h.to = V(f.portal.x, f.floor + 0.9, f.portal.z); h.pose(delta, { high: 0.012 * Math.sin(t * 2 + h.x), mood: 'brave' }); }
