@@ -2,7 +2,7 @@
 // Alt som skjer, avgjøres i spillet (verden/tvsjef.js og tvganger.js). Her er det bare kartet, knappene og hva du trykker på.
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const asked = new URLSearchParams(location.search);
-const ROOMS = (LOCAL && asked.get('rom')) || 'wss://ape-rom.apeduction.workers.dev'; // som HOME i verden/rom.js
+const ROOMS = (LOCAL && asked.get('rom')) || 'wss://rooms.apeduction.com'; // som HOME i verden/rom.js
 const WHY = { 4001: 'The room is full. There is space for four.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Too many tries. Wait a minute.', 4006: 'Load this page again.', 4009: 'The rooms are closed right now.' };
 const GONE = 4002;
 const CELL = 2; // meter per rute, som i bane.js
