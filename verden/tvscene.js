@@ -26,12 +26,19 @@ export class Stage {
   }
 
   get kit() { return this.show.kit ?? {}; }
+  get far() { return SIZE * CELL; } // så langt ut går stedene man kan peke på, i meter
 
   // Alle apene som er her: deg, og vennene over nett.
   get apes() { return [this.game.head, ...this.chapter.net.pals.map((p) => p.guest?.head).filter(Boolean)]; }
 
+  // Alle monstrene her, også dem som hviler. Nummeret i lista er det samme hos alle på laget.
+  get crowd() { return this.game.monsters; }
+  // Så lenge blir et monster stående.
+  daze(m, seconds) { m.hunter.stun = Math.max(m.hunter.stun, seconds); }
+  dazed(m) { return m.hunter.stun > 0; }
+
   // Monstrene som er oppe.
-  get awake() { return this.game.monsters.filter((m) => m.root.visible && !m.sunk && m.away <= 0); }
+  get awake() { return this.crowd.filter((m) => m.root.visible && !m.sunk && m.away <= 0); }
 
   // --- Det nettsiden og seertallet får ---
 
@@ -52,7 +59,7 @@ export class Stage {
     };
   }
 
-  get foes() { return this.awake.map((m) => ({ id: this.game.monsters.indexOf(m), x: m.hunter.x, z: m.hunter.z, hunts: m.hunter.state === 'jager' && !m.prey?.mate && m.hunter.stun <= 0, hurt: m.hunter.stun > 0 && !(this.adverts > 0), pay: STRAINS[m.strain]?.pay ?? 1 })); }
+  get foes() { return this.awake.map((m) => ({ id: this.crowd.indexOf(m), x: m.hunter.x, z: m.hunter.z, hunts: m.hunter.state === 'jager' && !m.prey?.mate && m.hunter.stun <= 0, hurt: m.hunter.stun > 0 && !(this.adverts > 0), pay: STRAINS[m.strain]?.pay ?? 1 })); }
 
   // --- Mutasjonene ---
 
@@ -107,7 +114,7 @@ export class Stage {
     if (!how) return;
     this.puff ??= new Drops(this.group, 80, [1, 1, 1], { lit: { value: 1 }, size: 0.05 });
     this.puff.points.material.uniforms.uTint.value.set(...how.tint);
-    this.puff.burst(40, this.bane.groundAt?.(m.hunter.x, m.hunter.z) ?? 0, (d, i) => {
+    this.puff.burst(40, this.high(m.hunter.x, m.hunter.z), (d, i) => {
       const turn = i * 2.4;
       d.at.set(m.hunter.x + 0.5 * Math.cos(turn), d.floor + 0.2 + 0.03 * i, m.hunter.z + 0.5 * Math.sin(turn));
       d.speed.set(1.3 * Math.cos(turn), how.up * (0.6 + 0.4 * Math.random()), 1.3 * Math.sin(turn));
@@ -117,7 +124,7 @@ export class Stage {
   undress() {
     for (const [material, p] of this.painted) if (material.color.equals(p.now)) material.color.copy(p.was);
     this.painted.clear();
-    for (const m of this.game.monsters) if (!m.strain) m.aura = null;
+    for (const m of this.crowd) if (!m.strain) m.aura = null;
     if (this.puff) { this.puff.points.removeFromParent(); this.puff.points.geometry.dispose(); this.puff.points.material.dispose(); this.puff = null; }
   }
 
@@ -125,16 +132,18 @@ export class Stage {
 
   get piles() { return [[0, this.plates, 'alarm'], [1, this.peels, 'skall']].filter(([, list]) => list); }
 
+  high(x, z) { return this.bane.groundAt?.(x, z) ?? this.bane.earth?.(x, z) ?? 0; } // hvor høyt bakken er
+
   put(k, x, z, much) {
-    const l = this.game.world.light.at(x, 0.3, z, 0, 0, 0);
-    this.lay(this.peels, peel([0, 1, 2].map((c) => 0.25 + 0.9 * (l[c] + l[3 + c] + l[6 + c]))), x, z, much, 'bit');
+    const l = this.game.world.light?.at?.(x, 0.3, z, 0, 0, 0);
+    this.lay(this.peels, peel([0, 1, 2].map((c) => (l ? 0.25 + 0.9 * (l[c] + l[3 + c] + l[6 + c]) : 0.8))), x, z, much, 'bit'); // ute er det ingen lamper å spørre
   }
 
   lay(list, root, x, z, much, sound) {
-    root.position.set(x, this.bane.groundAt?.(x, z) ?? 0, z);
+    root.position.set(x, this.high(x, z), z);
     this.group.add(root);
     list.push({ x, z, much, root, age: 0 });
-    this.game.sound?.from(sound, [x, 0.2, z], { level: 0.4, reach: 5 });
+    this.game.sound?.from(sound, [x, root.position.y + 0.2, z], { level: 0.4, reach: 5 });
   }
 
   // Nettsiden viser også det spilleren ser. Der settes alt slik det er i brillene.
@@ -145,7 +154,7 @@ export class Stage {
       for (const o of [...list]) if (!there.some(([, x, z]) => Math.hypot(o.x - x, o.z - z) < 0.3)) this.take(list, o);
       for (const [, x, z] of there) if (!list.some((o) => Math.hypot(o.x - x, o.z - z) < 0.3)) this.put(k, x, z, 1);
     }
-    this.game.monsters.forEach((m, i) => { if (strains[i] && m.strain !== strains[i]) this.breed(m, strains[i]); });
+    this.crowd.forEach((m, i) => { if (strains[i] && m.strain !== strains[i]) this.breed(m, strains[i]); });
   }
 
   take(list, o) { o.root.removeFromParent(); for (const m of o.root.children) m.material.dispose(); list.splice(list.indexOf(o), 1); }
@@ -153,8 +162,8 @@ export class Stage {
   // Bare hos verten: har noen gått på noe?
   trod() {
     for (const o of this.peels) {
-      const m = this.awake.find((b) => b.hunter.stun <= 0 && b.hunter.speed > 0.2 && Math.hypot(b.hunter.x - o.x, b.hunter.z - o.z) < SLIPS * Math.max(1, b.kind.size));
-      if (m) return { t: 1, x: o.x, z: o.z, i: this.game.monsters.indexOf(m) };
+      const m = this.awake.find((b) => !this.dazed(b) && b.hunter.speed > 0.2 && Math.hypot(b.hunter.x - o.x, b.hunter.z - o.z) < SLIPS * Math.max(1, b.kind.size));
+      if (m) return { t: 1, x: o.x, z: o.z, i: this.crowd.indexOf(m) };
     }
     return null;
   }
@@ -164,10 +173,10 @@ export class Stage {
     const o = peels.find((p) => Math.hypot(p.x - d.x, p.z - d.z) < 0.3);
     if (!o) return;
     this.take(peels, o);
-    const m = game.monsters[Math.round(number(d.i, 0, 99))];
-    if (m) { m.hunter.stun = Math.max(m.hunter.stun, o.much); m.shaking = true; }
-    game.sound?.from('kroppsfall', [o.x, 0.4, o.z], { level: 1.1, rate: 0.9, reach: 7 });
-    game.spark?.(new THREE.Vector3(o.x, 0.5, o.z), 14);
+    const m = this.crowd[Math.round(number(d.i, 0, 99))];
+    if (m) { this.daze(m, o.much); m.shaking = true; }
+    game.sound?.from('kroppsfall', [o.x, o.root.position.y + 0.4, o.z], { level: 1.1, rate: 0.9, reach: 7 });
+    game.spark?.(new THREE.Vector3(o.x, o.root.position.y + 0.5, o.z), 14);
   }
 
   // --- Hjelpen ---
@@ -184,7 +193,7 @@ export class Stage {
   adbreak(d) {
     const { game } = this;
     this.adverts = number(d.l, 3, 10, 6);
-    for (const m of this.awake) if (!m.twin) m.hunter.stun = Math.max(m.hunter.stun, this.adverts);
+    for (const m of this.awake) if (!m.twin) this.daze(m, this.adverts);
     game.sound?.once('ping');
     game.say('AD BREAK!\nThe monsters have to wait.', 3);
   }
@@ -192,7 +201,7 @@ export class Stage {
   update(delta) {
     this.adverts = Math.max(0, this.adverts - delta);
     if (this.live) this.age += delta;
-    for (const m of this.game.monsters) if (m.strain) this.shapes(m);
+    for (const m of this.crowd) if (m.strain) this.shapes(m);
     for (const o of this.peels) o.age += delta;
     this.dress();
     this.puff?.fly(delta);
@@ -202,7 +211,7 @@ export class Stage {
     this.gone = true;
     this.undress();
     for (const [, list] of this.piles) for (const o of [...list]) this.take(list, o);
-    for (const m of this.game.monsters) if (m.strain) { m.strain = m.aura = m.bred = null; m.become(m.name); }
+    for (const m of this.crowd) if (m.strain) { m.strain = m.aura = m.bred = null; m.become(m.name); }
     this.group.removeFromParent();
   }
 }

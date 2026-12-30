@@ -11,7 +11,9 @@ const plain = (k) => FACES[k] ?? 'A big one';
 
 // Sakene, de viktigste først. when sier om det skjedde, og l er linjene i boka over sendingen.
 const STORIES = [
-  { kind: 'boss', when: (l) => l.boss, say: ['THE BOSS IS DOWN!', 'Goliath had a bad day', 'Big, scary and beaten'], sub: (b) => `The arena shook in wave ${b.e}. Then it was very quiet.` },
+  { kind: 'boss', when: (l) => l.boss || l.crowned, say: ['THE BOSS IS DOWN!', 'Goliath had a bad day', 'Big, scary and beaten'], sub: (b) => (b.w === 'boss' ? 'The arena shook. Then it was very quiet.' : `The arena shook in wave ${b.e}. Then it was very quiet.`) },
+  { kind: 'nott', when: (l) => l.lastnut, say: ['THE LAST COCONUT IS SAFE', 'Two nuts and a miracle'], sub: () => 'The nest was almost empty. The ape was not finished.' },
+  { kind: 'tyv', when: (l) => (l.rescued?.[0] ?? 0) >= 2, say: ['THIEF CAUGHT!', 'Hands off the golden nuts'], sub: (b) => `${b.l.rescued[0]} stolen coconuts came home again.` },
   { kind: 'gull', when: (l) => l.golden, say: ['Superstar falls on live TV', 'All that glitters gets bonked'], sub: () => 'The golden monster did not want to talk to us.' },
   { kind: 'nesten', when: (l) => l.brink, say: ['ONE LIFE LEFT. STILL WON', 'How is this ape alive?', 'My heart cannot take this'], sub: () => 'Viewers spilled their popcorn all over the jungle.' },
   { kind: 'jevn', when: (l) => (l.even?.[0] ?? 0) >= 2, say: ['Fight of the year. Again', 'Nobody dared to blink', 'Too close to call'], sub: (b) => `${b.l.even[0]} dead even fights in one show.` },

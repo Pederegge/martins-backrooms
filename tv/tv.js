@@ -268,7 +268,7 @@ const ratings = {
     }
     // Ble noe åpnet nå?
     const fresh = was?.o && Object.keys(d.b).find((k) => was.o[k] > 0);
-    if (fresh) { show.hint(`New: ${ACTS[fresh].name}!`, 'good'); setTimeout(() => { const b = $('acts').querySelector(`[data-k=${fresh}]`); b?.classList.add('fresh'); setTimeout(() => b?.classList.remove('fresh'), 4000); }); }
+    if (fresh && ACTS[fresh]) { show.hint(`New: ${ACTS[fresh].name}!`, 'good'); setTimeout(() => { const b = $('acts').querySelector(`[data-k=${fresh}]`); b?.classList.add('fresh'); setTimeout(() => b?.classList.remove('fresh'), 4000); }); }
   },
 
   draw(delta) {

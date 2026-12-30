@@ -1,4 +1,4 @@
-// Kortspillet: en kortstokk til gangene (halls) og en til arenaen. Du eier kortene, setter sammen stokken selv, og spiller fem på hånd mens sendingen går.
+// Kortspillet: en kortstokk til gangene (halls), en til arenaen, en til Build to survive (build) og en til Boss rush (boss). Du eier kortene, setter sammen stokken selv, og spiller fem på hånd mens sendingen går.
 // Reglene står øverst. Skjermene bruker app.hand, app.play(i, sted), app.swap(i) og store.build(sted, stokk), se app.js. Spillet i brillene bestemmer fortsatt hva som går an og hva det koster.
 import { THINGS } from '../verden/tvting.js';
 
@@ -10,17 +10,27 @@ export const RULES = {
 };
 const HALLS = ['port', 'lys', 'alarm', 'lyd', 'monster', 'fart', 'sans', 'tid', 'liv', 'skall', 'roer', 'venn', 'reklame', 'jubel'];
 const ARENA = ['raseri', 'evne', 'liv', 'skall', 'reklame', 'jubel'];
-const HELPS = ['tid', 'liv', 'skall', 'roer', 'venn', 'evne', 'reklame'];
+const BUILD = ['raseri', 'skall', 'reklame', 'jubel', 'tips', 'nott'];
+const PLACES = { halls: HALLS, arena: ARENA, build: BUILD, boss: ARENA };
+// Hvilke monstre som er med i Build to survive og Boss rush. I arenaen er alle med.
+const CAST = { build: ['vanlig', 'liten', 'kryper', 'stor', 'hornet'], boss: ['vanlig', 'liten', 'kryper', 'stor', 'sag', 'kriger', 'mutant', 'sagmann'] };
+const inPlaces = (k) => Object.keys(PLACES).filter((p) => PLACES[p].includes(k));
+const onStage = (kind) => ['arena', ...Object.keys(CAST).filter((p) => CAST[p].includes(kind))];
+// Stokkene, i den rekkefølgen de lagres, og hva stedet heter. d.k i meldingen fra spillet sier hvilken som gjelder.
+export const STAGES = { halls: 'Endless halls', arena: 'Gladiator', build: 'Build to survive', boss: 'Boss rush' };
+export const placeOf = (d) => (d?.g ? { uendelig: 'halls', gladiator: 'arena', overlev: 'build', bossjakt: 'boss' }[d.k] ?? (d.x ? 'arena' : 'halls') : null);
+const HELPS = ['tid', 'liv', 'skall', 'roer', 'venn', 'evne', 'reklame', 'tips', 'nott'];
 const SPOTS = ['port', 'alarm', 'lyd', 'monster', 'liv', 'skall', 'roer', 'evne']; // de må legges på et sted på kartet
 const FREE = [['vanlig', 'Thin one', 'Slow and creepy'], ['liten', 'Creep', 'Small, and hard to spot'], ['kryper', 'Crawler', 'Comes along the floor'], ['stor', 'Big one', 'Heavy hands']]; // monstrene alle har fra start
 
 // Alle kortene. Rekkefølgen er fast, for stokkene lagres etter den: nye kort legges bare til bakerst.
 export const CARDS = [
-  ...[...new Set([...HALLS, ...ARENA])].map((k) => ({ k, places: [...(HALLS.includes(k) ? ['halls'] : []), ...(ARENA.includes(k) ? ['arena'] : [])] })),
-  ...THINGS.filter((t) => t.part === 'mutations').map((t) => ({ k: t.k, places: ['halls', 'arena'] })),
-  ...FREE.map(([kind, name, says]) => ({ k: `a_${kind}`, places: ['arena'], name, says })),
-  ...THINGS.filter((t) => t.k.startsWith('a_')).map((t) => ({ k: t.k, places: ['arena'] })), // kortene lagres etter plassen her, så nye monstre må inn bakerst når dette er ute
+  ...[...new Set([...HALLS, ...ARENA])].map((k) => ({ k, places: inPlaces(k) })),
+  ...THINGS.filter((t) => t.part === 'mutations').map((t) => ({ k: t.k, places: Object.keys(PLACES) })),
+  ...FREE.map(([kind, name, says]) => ({ k: `a_${kind}`, places: onStage(kind), name, says })),
+  ...THINGS.filter((t) => t.k.startsWith('a_')).map((t) => ({ k: t.k, places: onStage(t.k.slice(2)) })), // kortene lagres etter plassen her, så nye monstre må inn bakerst når dette er ute
   ...THINGS.filter((t) => t.part === 'bosses').map((t) => ({ k: t.k, places: [] })), // de ligger ved siden av stokken, se bossOf
+  ...['tips', 'nott'].map((k) => ({ k, places: inPlaces(k) })),
 ].map((c) => {
   const t = THINGS.find((o) => o.k === c.k);
   // kind er slaget: feller, monstre, mutasjoner, hjelp eller show. steps er hvor mange trinn kortet har.
@@ -35,7 +45,7 @@ export const has = (place, k, own) => Boolean(card(k)?.places.includes(place)) &
 export const cardsFor = (place, own) => CARDS.filter((c) => has(place, c.k, own));
 
 const count = (deck, k) => deck.filter((o) => o === k).length;
-const troubles = (place, k) => (place === 'arena' ? k.startsWith('a_') : !card(k).helps && card(k).kind !== 'show');
+const troubles = (place, k) => (place !== 'halls' ? k.startsWith('a_') : !card(k).helps && card(k).kind !== 'show');
 const helpers = (deck) => deck.filter((k) => card(k)?.helps).length;
 
 // Hva som er galt med stokken, som skjermen kan vise. null er at den er klar.
@@ -45,15 +55,16 @@ export function wrong(place, deck, own) {
   if (deck.length > RULES.deck) return `Take out ${deck.length - RULES.deck}`;
   if (deck.length < RULES.deck) return `${RULES.deck - deck.length} to go`;
   if (helpers(deck) < RULES.helps) return `You need ${RULES.helps} cards that help the ape`;
-  return deck.filter((k) => troubles(place, k)).length < RULES.trouble ? `You need ${RULES.trouble} ${place === 'arena' ? 'monsters' : 'traps or monsters'}` : null;
+  return deck.filter((k) => troubles(place, k)).length < RULES.trouble ? `You need ${RULES.trouble} ${place === 'halls' ? 'traps or monsters' : 'monsters'}` : null;
 }
 export const cleanDeck = (place, deck, own) => (Array.isArray(deck) && !wrong(place, deck, own) ? [...deck] : null);
 
 // En stokk som virker, for den som ikke vil bygge selv. Den tar med det nyeste og dyreste du har, og fordeler på slagene.
 // mix er hvor mange av hvert slag, og READY er de tre ferdige stokkene man kan velge mellom.
-const MIX = { halls: { traps: 3, monsters: 2, mutations: 2, helps: 4 }, arena: { a_: 6, mutations: 2, helps: 4 } };
+const MIX = { get build() { return this.arena; }, get boss() { return this.arena; }, halls: { traps: 3, monsters: 2, mutations: 2, helps: 4 }, arena: { a_: 6, mutations: 2, helps: 4 } };
 export const READY = {
   halls: [{ k: 'jevn', name: 'A bit of everything', mix: MIX.halls }, { k: 'felle', name: 'Full of trouble', mix: { traps: 6, monsters: 3, mutations: 2, helps: 3 } }, { k: 'snill', name: 'The kind boss', mix: { traps: 3, monsters: 2, helps: 7 } }],
+  get build() { return this.arena; }, get boss() { return this.arena; },
   arena: [{ k: 'jevn', name: 'A fair fight', mix: MIX.arena }, { k: 'fest', name: 'Monster party', mix: { a_: 8, mutations: 1, helps: 3 } }, { k: 'snill', name: 'The kind boss', mix: { a_: 4, mutations: 1, helps: 7 } }],
 };
 export function autoDeck(place, own, mix = MIX[place]) {
@@ -140,18 +151,18 @@ export function messageOf(k, d) {
   if (k.startsWith('a_')) {
     const kind = k.slice(2);
     const v = d.x?.v ?? [];
-    if (!d.x) return 'Only in the arena';
+    if (!d.x) return 'Not in the halls';
     const lock = d.x?.k[kind];
     if (lock > 1) return `Comes from wave ${lock}`;
     if (lock) return 'On the way';
     if (v.includes(kind)) return 'Already behind the gate';
     if (d.x.s === 'slag') return d.x.r > 0 ? { k: 'en', v: [kind] } : 'That is enough for this fight'; // midt i kampen går det rett inn
-    if (v.length >= GATE) return 'The gate is full';
+    if (v.length >= (placeOf(d) === 'boss' ? 2 : GATE)) return 'The gate is full';
     return { k: 'neste', v: [...v, kind], ...(d.x.m && { s: d.x.m }), ...(d.x.y && { b: d.x.y }) };
   }
   if (k.startsWith('b_')) {
     const kind = k.slice(2);
-    if (!d.x?.h) return 'Bosses come every fifth wave';
+    if (!d.x?.h) return placeOf(d) === 'boss' ? 'Wait for the next boss' : 'Bosses come every fifth wave';
     if (d.x.y === kind) return 'Already behind the gate';
     if (d.x.h[kind]) return d.x.h[kind] > 1 ? `Comes from wave ${d.x.h[kind]}` : 'Not this time';
     return { k: 'neste', v: d.x.v ?? [], b: kind, ...(d.x.m && { s: d.x.m }) };

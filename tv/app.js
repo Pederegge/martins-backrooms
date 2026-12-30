@@ -4,7 +4,7 @@
 import { cleanKit } from '../verden/tvting.js';
 import { themeOf } from '../verden/klestema.js';
 import { clip, emptyAlbum, papers } from './avis.js';
-import { Hand, bossOf, deckOf, messageOf, priceNow, card } from './kort.js';
+import { Hand, placeOf, bossOf, deckOf, messageOf, priceNow, card } from './kort.js';
 import { Store, nameOf, packed, stars, unpacked } from './lager.js';
 import { Replay } from './reprise.js';
 
@@ -32,13 +32,14 @@ export class Calls {
   watch(d, delta) {
     if (!d.g || d.z) return;
     const hunted = d.m.some((m) => m[2] === 1);
-    const lost = this.lives !== null && d.h < this.lives && d.e === this.floor;
+    const lives = d.x?.g ? d.x.g[0] : d.h; // i Build to survive er det kokosnøttene det gjelder
+    const lost = this.lives !== null && lives < this.lives && d.e === this.floor;
     const down = this.floor !== null && d.e > this.floor;
     const began = d.x && d.x.s === 'slag' && this.part !== 'slag';
     const beaten = d.x && d.x.s === 'premie' && this.part === 'slag';
     this.part = d.x?.s;
     if (this.floor !== null && d.e < this.floor && this.now) { this.now = null; this.tell('borte'); } // en ny runde
-    Object.assign(this, { lives: d.h, floor: d.e });
+    Object.assign(this, { lives, floor: d.e });
     this.rest -= delta;
     const { now } = this;
     if (now) {
@@ -50,7 +51,7 @@ export class Calls {
       return;
     }
     if (this.rest > 0 || !d.l) return;
-    if (d.x) { if (began) this.ask('bolge', 'Can they beat this wave without getting caught?', 'Easy', 'No way'); return; } // i arenaen
+    if (d.x) { if (began) this.ask('bolge', { build: 'Can they keep every coconut in this wave?', boss: 'Can they beat this boss without losing a life?' }[placeOf(d)] ?? 'Can they beat this wave without getting caught?', 'Easy', 'No way'); return; } // i arenaen
     if (!d.q && d.t <= CALL.floor && d.t > CALL.floor - 6) this.ask('portal', 'Do they find the portal in time?', 'They make it', 'Too late');
     else if (hunted) this.ask('jakt', 'What happens now?', 'They get away', 'They get caught');
   }
@@ -94,7 +95,7 @@ export const app = {
 
   // Hånden følger stedet: én kortstokk til gangene og én til arenaen. Blar man mellom dem, begynner man på nytt.
   deal(d) {
-    const place = !d.g ? null : d.x ? 'arena' : 'halls';
+    const place = placeOf(d);
     if ((this.hand?.place ?? null) !== place) { this.hand = place && new Hand(place, deckOf(store.now, place)); this.trying = null; this.says('kort', this.hand); }
     if (!place) return;
     // Seertallet åpnet noe du ikke eier. Det kortet er gjest i stokken din i kveld.
@@ -105,7 +106,7 @@ export const app = {
   price(k) { return this.state ? priceNow(k, this.state) : null; },
 
   // Bossen ved siden av stokken. Den er klar til hver femte bølge, og spilles med play('boss').
-  get boss() { return this.hand?.place === 'arena' ? bossOf(store.now) : null; },
+  get boss() { return ['arena', 'boss'].includes(this.hand?.place) ? bossOf(store.now) : null; },
 
   // Spiller kort nummer i. at er stedet på kartet, hvis kortet trenger det. Kortet blir på hånden til spillet har sagt ja.
   play(i, at = {}) {
