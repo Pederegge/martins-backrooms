@@ -12,8 +12,7 @@ import { HALVES } from './halve.js';
 
 export const LIGHT = new URLSearchParams(location.search).has('light');
 
-export const outlines = new THREE.Layers(); // streken rundt figurene. skarphet.js slår den på når brillene har ledig tid
-if (LIGHT) outlines.disableAll();
+export const outlines = { on: !LIGHT }; // streken rundt figurene. skarphet.js slår den på når brillene har ledig tid
 
 const CLOSER = 0.6;  // så stor del av avstanden den grove formen kommer på
 const BIG = 1024;    // bilder inne i figurene som er bredere eller høyere enn dette, halveres

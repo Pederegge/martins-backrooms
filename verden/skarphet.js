@@ -40,7 +40,7 @@ export class Sharpness {
     this.xr.setFoveation(STEPS[step][1]);
     if (!LIGHT) return;
     const more = STEPS[step][2];
-    if (more >= INKED) outlines.set(0); else outlines.disableAll();
+    outlines.on = more >= INKED;
     if (this.fine !== more >= FINE) { this.fine = !this.fine; this.rest = 2.5; }
   }
 
