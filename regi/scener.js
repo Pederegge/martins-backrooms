@@ -22,7 +22,7 @@ export const SCENES = {
     takes: ['Hånden'], sound: 'produsent/produsent-hand-3.mp3', quiet: true, // bare lyden til klippet, ikke den fra banen
     async start(game) {
       const film = await import('./produsent/film.js');
-      Object.assign(this, { marks: film.SPOTS, clip: film.clip }); // det man kan stille skarpt på med én knapp, og oppsettet det begynner med
+      Object.assign(this, { marks: film.SPOTS, clip: film.clip, before: film.before }); // det man kan stille skarpt på med én knapp, og oppsettet det begynner med
       return film.start(game);
     },
   },
