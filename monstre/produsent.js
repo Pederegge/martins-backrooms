@@ -85,9 +85,9 @@ const ARM = /^(Overarm|Underarm|Hånd|Finger\d)L\d?$/;
 const [FAR, CURVE] = [2.9, 5.2];             // meter fra stolen til veggen, og hvor rund veggen er
 const [WIDE, HIGH, GAP] = [0.86, 0.484, 0.045]; // én skjerm
 const [ACROSS, UP] = [8, 5];
-// Når pekefingeren slår i lenet i Sitt, i sekunder, og hvor hardt. Bare ett slag. Så graver klørne seg ned i skinnet.
-export const TAPS = [[142 / 24, 0.8]];
-export const CLENCH = 162 / 24;
+// Når pekefingeren slår i lenet i Sitt, i sekunder, og hvor hardt. Rolig tapping, ett hardt slag til slutt. Så graver klørne seg ned i skinnet.
+export const TAPS = [[78, 0.35], [92, 0.35], [106, 0.4], [134, 0.5], [148, 0.5], [162, 0.6], [190, 1]].map(([frame, hard]) => [frame / 24, hard]);
+export const CLENCH = 210 / 24;
 const spot = new THREE.Vector3(), way = new THREE.Vector3();
 
 // Bare trekantene som følger den ene armen. Resten av figuren finnes ikke i bildet, så ingen kan gå rundt og se den.
@@ -250,12 +250,12 @@ function dusk(own) {
 // Klippet: et helt rolig bilde som kjører sakte inn mot skjermen, som på en zoomlinse. Så glir fokus over på hånden, som har ligget i mørket hele tiden.
 // at og to er målt fra stolen, som står i null og ser mot +Z. lens er grader på skjerm. Bildet verken flyttes eller vippes.
 // I brillene står det stille i eye og ser mot ahead, litt nærmere. Der er det bare lyset og fokus som flytter blikket.
-export const LONG = 9.4;                         // hele klippet, i sekunder
+export const LONG = 11.2;                         // hele klippet, i sekunder
 export const STILL = { eye: [1.22, 1.07, -0.08], ahead: [0.02, 1.07, 2.10] };
 const EYE = [1.35, 1.10, -0.25], TOWARD = [-0.24, 1.40, 2.30];
 export function framed(t) {
   // Først bare zoomen mot skjermen. Når fokus slipper den, siger utsnittet sakte over mot hånden mens zoomen fortsetter i samme fart.
-  const k = t / LONG, over = smooth(t, 3.6, LONG + 1.0);
+  const k = t / LONG, over = smooth(t, 3.6, LONG - 0.2);
   return { at: EYE, to: [TOWARD[0] - 0.54 * over, TOWARD[1] - 0.43 * over, TOWARD[2]], lens: 38 - 15 * k };
 }
 
@@ -331,7 +331,7 @@ export class Suite {
     this.lit = (0.10 + 0.90 * on) * this.power * out;
     this.own.uBlur.value = on;
     this.own.uHome.value = 1.01 * smooth(t, 3.4, 5.4);
-    this.own.uLeft.value = 1.1 - 1.2 * smooth(t, 6.6, LONG - 0.4);
+    this.own.uLeft.value = 1.1 - 1.2 * smooth(t, 8.2, LONG - 0.4);
     this.producer.root.visible = this.chair.root.visible = Boolean(out);
     this.own.uPower.value = this.power * out * (1 - 0.35 * on);
     this.group.updateMatrixWorld();
@@ -345,8 +345,8 @@ export class Suite {
     }
     this.producer.update(delta, eye);
     this.nerves ??= figure.meshes[0].skeleton.bones.filter((b) => SHAKES.test(b.name.normalize('NFC')));
-    this.producer.root.position.y = 0.013 * smooth(t, 6.7, 8.6);      // hånden stiger litt når den spenner seg, så klørne ikke går gjennom skinnet
-    tremble(this.nerves, t, 0.25 * smooth(t, 4.0, 5.6) + 0.75 * smooth(t, 6.2, 8.8));
+    this.producer.root.position.y = 0.013 * smooth(t, 8.7, 10.6);      // hånden stiger litt når den spenner seg, så klørne ikke går gjennom skinnet
+    tremble(this.nerves, t, 0.2 * smooth(t, 4.0, 5.6) + 0.8 * smooth(t, 8.1, 10.4));
     this.chair.update(delta, eye);
     const at = this.going ? figure.now?.time ?? 0 : 0;
     for (const [when, hard] of TAPS) if (this.was < when && at >= when) this.onTap?.(hard);
