@@ -1,4 +1,5 @@
 // Vaktene ved håndtakene i byen og ved portalen på øya. De går vakt, og stormer mot deg når de ser deg. Et kast feller dem.
+import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { air } from './ruinlys.js';
@@ -99,7 +100,7 @@ export class Guard {
   constructor(file, game, bane, group, home, { round = 2.4 } = {}) {
     const { f, real } = file;
     Object.assign(this, { game, bane, home, round, real });
-    this.figure = new Figure(f, outside, { own: true });
+    this.figure = new Figure(f, outside, { own: true, form: formOf('vakt') });
     this.root = new THREE.Group();
     this.root.add(this.figure.root);
     this.figure.spot = this.root.position;

@@ -177,7 +177,7 @@ function partOf(mesh, name) {
   let g = null;
   if (from.length) {
     g = new THREE.BufferGeometry();
-    for (const what of ['position', 'normal', 'uv', 'color']) {
+    for (const what of ['position', 'normal', 'uv', 'color', 'lag']) {
       const old = geometry.attributes[what];
       if (!old) continue;
       const out = new Float32Array(from.length * old.itemSize);
@@ -224,7 +224,7 @@ export class Loose {
       if (how.mesh ? mesh.name !== how.mesh : !mesh.isSkinnedMesh) continue;
       const geometry = how.mesh ? mesh.geometry : partOf(mesh, how.bone);
       if (!geometry) continue;
-      const own = new THREE.Mesh(geometry, litMaterial(mesh.userData.original, { ...figure.uniforms, uCut: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uFade: { value: 0 } }));
+      const own = new THREE.Mesh(geometry, litMaterial(mesh.userData.original, { ...figure.uniforms, body: figure.uniforms.body, uCut: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uFade: { value: 0 } }, null, geometry.attributes.lag ? mesh.userData.kin : null));
       if (how.mesh) { own.position.copy(mesh.position); own.quaternion.copy(mesh.quaternion); own.scale.copy(mesh.scale); }
       root.add(own);
     }

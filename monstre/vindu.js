@@ -1,6 +1,7 @@
 // Et av de enorme romvesenene har fått tak i nødpoden. Ansiktet er større enn ruta. Den ene hånden holder fast i poden,
 // den andre slår på ruta mens du prøver å starte, og ruta sprekker mer og mer. Når poden drar, mister det taket og blir slynget av.
 // Den ryker aldri helt. Cockpiten rister ikke heller, for det gjør folk kvalme i brillene. Kontrollerne rister i stedet.
+import { formOf } from './livsform.js';
 import * as THREE from 'three';
 import { Figure, loadFigure } from './figur.js';
 import { gape } from './gap.js';
@@ -85,11 +86,11 @@ export class WindowAttack {
   }
 
   build(face, arm) {
-    this.face = new Figure(face, DARK, { own: true, wet: 1.4 });
+    this.face = new Figure(face, DARK, { own: true, wet: 1.4, form: formOf('romvesen') });
     this.face.root.visible = false; // til den er på plass første gang
     this.group.add(this.face.root);
     this.arms = ARMS.map(({ side, hold = null, late = 0 }) => {
-      const figure = new Figure(arm, DARK, { own: true, wet: 1.4 });
+      const figure = new Figure(arm, DARK, { own: true, wet: 1.4, form: formOf('romvesen') });
       figure.spot = new THREE.Vector3();
       this.group.add(figure.root);
       const joints = Array.from({ length: JOINTS }, (_, i) => figure.bones[`Ledd${i}`]);

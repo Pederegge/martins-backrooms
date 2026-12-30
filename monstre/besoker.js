@@ -1,5 +1,6 @@
 // Den som tar deg er et av romvesenene, uansett hvilket monster som nådde deg. Det er det samme romvesenet som sto over deg på operasjonsbordet.
 // Ansiktet følger de samme banene som monstrene gjorde i skremsel.js. I tillegg kommer to armer inn fra hver sin side og lukker seg rundt deg.
+import { formOf } from './livsform.js';
 import * as THREE from 'three';
 import { ORDER } from '../verden/lett.js';
 import { Figure, loadFigure } from './figur.js';
@@ -31,10 +32,10 @@ export class Visitor {
     this.time = this.sunk = 0;
     this.group = new THREE.Group();
     this.group.visible = false;
-    this.figure = new Figure(face, light, { own: true, wet: 1.2 });
+    this.figure = new Figure(face, light, { own: true, wet: 1.2, form: formOf('romvesen') });
     this.root = this.figure.root;
     this.arms = [-1, 1].map((side) => {
-      const figure = new Figure(arm, light, { own: true, wet: 1.2 });
+      const figure = new Figure(arm, light, { own: true, wet: 1.2, form: formOf('romvesen') });
       figure.spot = new THREE.Vector3();
       figure.uniforms.uUnder.value = 1;
       const joints = Array.from({ length: JOINTS }, (_, i) => figure.bones[`Ledd${i}`]);

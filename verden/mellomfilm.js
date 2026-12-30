@@ -1,5 +1,6 @@
 // De korte filmene når du kommer til en ny bane. Apen spør om det du selv lurer på: hvor er vi, hvem har vennene mine, og hva må jeg gjøre nå?
 // Hver film har én ting som forandrer seg mellom vennene, og ender med det du skal lete etter. Hver av dem vises én gang, og alle kan hoppes over.
+import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { FRIENDS } from './apeliv.js';
@@ -19,7 +20,7 @@ let man = null;
 export const loadHeadsman = () => (man ??= loadFigure('./figurer/boddel.glb').then((file) => ({ file, size: 1 })).catch(() => loadGuards().then(({ f: file }) => ({ file, size: 1.6 })))); // kommer han ikke, tar en vakt plassen
 // Hudfargen hans er malt på, så han skal ikke bleknes slik monstrene blir.
 export function dressHeadsman(file, light) {
-  const f = new Figure(file, light, { own: true, wet: 0.15 });
+  const f = new Figure(file, light, { own: true, wet: 0.15, form: formOf('boddel') });
   f.uniforms.uDried.value = 1;
   f.uniforms.uRim.value = 1.6; // så han skiller seg fra mørket bak
   return f;
@@ -107,7 +108,7 @@ function parade(f, back) {
   loadGuards().then(({ f: file }) => {
     if (f.crew !== mine || f.over) return;
     for (const [side, ahead] of [[-2.1, 0.9], [2.1, 0.9], [-1.7, -1.3], [1.7, -1.3]]) {
-      const g = new Figure(file, game.figureLight, { own: true });
+      const g = new Figure(file, game.figureLight, { own: true, form: formOf('vakt') });
       g.uniforms.uSkin.value = 0.6;
       g.uniforms.uAura?.value.set(0.018, 0.014, 0.013);
       Object.assign(g, at(side, ahead));
@@ -151,7 +152,7 @@ function enlist(f, spots, heading) {
   loadGuards().then(({ f: file }) => {
     if (f.crew !== mine || f.over) return;
     for (const [i, at] of spots.entries()) {
-      const g = new Figure(file, game.figureLight, { own: true });
+      const g = new Figure(file, game.figureLight, { own: true, form: formOf('vakt') });
       g.uniforms.uSkin.value = 0.6;
       g.uniforms.uAura?.value.set(0.03, 0.022, 0.018);
       Object.assign(g, at);
@@ -198,7 +199,7 @@ function patrol(f, hall, spots) {
     if (f.crew !== mine || f.over) return;
     const { forward: a } = f.start;
     for (const [i, [side, far]] of spots.entries()) {
-      const g = new Figure(file, f.game.figureLight, { own: true });
+      const g = new Figure(file, f.game.figureLight, { own: true, form: formOf('vakt') });
       g.uniforms.uSkin.value = 0.6;
       g.uniforms.uWet.value = 0.12;
       g.uniforms.uTorch.value = 0.8; // det samme lyset som i banen
