@@ -97,7 +97,7 @@ const RIDING = 8;  // så mange spyd kan stå i folk samtidig
 export class Throws extends Throwing {
   constructor(range, mats) {
     super(range.game, range.group, { make: () => this.build(this.kind), spots: [], floor: (x, z) => range.floor(x, z), spin: 8, sound: 'kokos' });
-    Object.assign(this, { range, busy: 'L', kind: 'nuts', next: {}, heard: new Map(), clock: 0, arc: new Arc(range.group) }); // pistolen er i venstre hånd
+    Object.assign(this, { range, kind: 'nuts', next: {}, heard: new Map(), clock: 0, arc: new Arc(range.group) });
     const one = (paint) => { const pile = new Pile(); paint(pile); return pile.geometry(); };
     this.shapes = { nuts: [nut(), mats.nut], pines: [one((p) => SHAPES.pine(p, new THREE.Matrix4())), mats.thing], spears: [one((p) => SHAPES.spear(p, new THREE.Matrix4())), mats.spear] };
     this.shapes.arrows = this.shapes.spears;
@@ -109,6 +109,9 @@ export class Throws extends Throwing {
   }
 
   build(kind) { return new THREE.Mesh(...this.shapes[kind]); }
+
+  // Hånden som kaster: den pistolen ikke er i.
+  get side() { const { game } = this; return game.blaster?.owned && game.gunHand === 'R' ? 'L' : 'R'; }
 
   get able() { const { range } = this; return range.playing && Boolean(THROWN[range.arms.shown]) && range.me[range.arms.shown] > 0 && !range.game.racking; }
 
@@ -128,7 +131,8 @@ export class Throws extends Throwing {
   // Bare avtrekkeren kaster. Grepet er til å klatre med.
   pads() {
     const out = { L: false, R: false };
-    for (const s of this.game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') out.R = Boolean(s.gamepad?.buttons[0]?.pressed);
+    const { side } = this;
+    for (const s of this.game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === (side === 'R' ? 'right' : 'left')) out[side] = Boolean(s.gamepad?.buttons[0]?.pressed);
     return out;
   }
 
@@ -137,23 +141,27 @@ export class Throws extends Throwing {
 
   get reachable() { return this.able; }
 
-  empty() { for (const side of ['R', 'mus']) { this.held[side]?.removeFromParent(); this.held[side] = null; } }
+  empty() { for (const side of ['R', 'L', 'mus']) { this.held[side]?.removeFromParent(); this.held[side] = null; } }
 
   // På skjermen har du alltid en klar i hånden.
   update(delta, hands = this.game.inVR ? this.game.hands() : {}) {
     const { game, range } = this;
     this.clock += delta;
+    const { side } = this;
+    if (side !== this.sided) { this.empty(); this.was[side] = true; this.sided = side; } // pistolen byttet hånd, så det du kaster, gjør det også
+    this.busy = side === 'R' ? 'L' : 'R';
     if (!this.able || range.arms.shown !== this.kind) this.empty();
     if (THROWN[range.arms.shown]) this.kind = range.arms.shown;
     if (this.able && range.close()) this.clicked = false; // står du helt inntil noen, er klikket et dask
     if (!game.inVR && this.able && !this.held.mus) this.take('mus', true);
     super.update(delta, hands);
-    const { mus, R } = this.held;
+    const { mus, [side]: R } = this.held;
+    const m_ = side === 'R' ? 1 : -1;
     if (mus) {
-      mus.position.set(0.36, -0.34, -0.85).applyMatrix4(game.camera.matrixWorld);
-      if (this.kind === 'spears') { mus.position.set(0.32, -0.2, -0.55).applyMatrix4(game.camera.matrixWorld); game.camera.getWorldQuaternion(mus.quaternion); }
+      mus.position.set(0.36 * m_, -0.34, -0.85).applyMatrix4(game.camera.matrixWorld);
+      if (this.kind === 'spears') { mus.position.set(0.32 * m_, -0.2, -0.55).applyMatrix4(game.camera.matrixWorld); game.camera.getWorldQuaternion(mus.quaternion); }
     }
-    const hand = game.inVR ? hands.R : null;
+    const hand = game.inVR ? hands[side] : null;
     for (const [kind, m] of Object.entries(this.palm)) {
       m.visible = Boolean(hand) && this.able && kind === this.kind && !R && this.ready(kind);
       if (m.visible) this.lay(m, hand);
@@ -539,8 +547,11 @@ export class Arsenal {
     if (!this.has(kind) || kind === this.held || !range.playing) return;
     this.held = kind;
     range.game.flat('klikk', 0.5, 1.4);
-    range.game.shudder(0.4, 45, 'R');
+    range.game.shudder(0.4, 45, THROWN[kind] && range.game.blaster?.owned ? 'L' : 'R');
   }
+
+  // Er høyre hånd opptatt med det du bærer? Det du kaster, kan like gjerne være i venstre.
+  get fills() { return Boolean(this.shown) && !THROWN[this.shown]; }
 
   // Du fant noe. Et nytt våpen havner rett i hånden, men flere kokosnøtter gjør ikke det midt i en fektekamp.
   got(kind, fresh) {
