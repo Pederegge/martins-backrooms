@@ -68,6 +68,28 @@ async function live(url) {
   return new Promise((done) => { film.addEventListener('loadeddata', () => done(map), { once: true }); film.addEventListener('error', () => done(map), { once: true }); film.load(); });
 }
 
+// Fett hår: gjenskinnet ligger som et bånd tvers over strøkene og følger blikket ditt, i stedet for å være en rund flekk.
+function greased(from, uniforms, root) {
+  const m = litMaterial(from, uniforms), compile = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, ...rest) => {
+    compile(shader, ...rest);
+    shader.uniforms.uTurned = { value: root.matrixWorld };
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform mat4 uTurned;').replace('sheen += keyed;', `sheen += keyed;
+        {
+          vec3 combed = normalize(cross(wN, normalize(uTurned[0].xyz)) + 0.0001), eye_ = -normalize(vView);
+          float fine_ = 0.55 + 0.9 * texture2D(uNoise, vec2(vSpot.x * 21.0, vSpot.z * 1.3)).r;
+          for (int i = 0; i < 2; i++) {
+            float along_ = dot(combed, normalize(normalize(uKeyAt[i] - cameraPosition - vView) + eye_));
+            sheen += uKey[i] * fine_ * (0.30 * pow(max(1.0 - along_ * along_, 0.0), 60.0) + 0.07 * pow(max(1.0 - along_ * along_, 0.0), 9.0)) * step(0.0, dot(wN, eye_));
+          }
+          float over_ = dot(combed, normalize(vec3(0.0, 1.0, 0.0) + eye_)); // lyset i taket
+          sheen += uSix[2] * fine_ * fine_ * 0.20 * pow(max(1.0 - over_ * over_, 0.0), 220.0) * smoothstep(-0.2, 0.5, wN.y);
+        }`);
+  };
+  m.customProgramCacheKey = () => 'fett hår';
+  return m;
+}
+
 export class Producer {
   static load() { return loadFigure(FILE); }
 
@@ -80,6 +102,7 @@ export class Producer {
     for (const m of this.figure.meshes) {
       // Klær og gull skal ikke ha hudens folder og fukt, ellers ser silke ut som kjøtt.
       if (['Dress', 'Gull', 'Glass', 'GlassRam'].includes(m.name)) m.material = litMaterial(m.userData.original, { ...this.figure.uniforms, uSkin: { value: 0 }, uWet: { value: m.name === 'Dress' ? 0.10 : 0.6 } });
+      if (m.name === 'Sveis') m.material = greased(m.userData.original, { ...this.figure.uniforms, uSkin: { value: 0 }, uWet: { value: 0.45 } }, this.root);
       if (m.name === 'GlassBrille') { m.material = lens(); m.renderOrder = 2; }
     }
     this.bulb = this.figure.meshes.find((m) => m.name === 'Lykt');
