@@ -83,7 +83,7 @@ function make(shared) {
   const bane = halls({ wide: 14, high: 13, shape: 'quarters', wings: shuffled(CORNERS), style, colour, nooks: 8, solid: 3, open: 0.17, lamps: 1, flicker: 0.05 });
   // Kroppene til apene som er monstre. De ligger nede i gulvet til jakten begynner.
   for (const { x, y } of [...bane.inside].sort((a, b) => b.far - a.far).slice(0, CATCH.most_bodies)) bane.things.push({ type: 'monster', kind: 'vanlig', x, y });
-  Object.assign(bane, { name: 'Be the monster', key: 'monsteret', shared, gentle: { calm: 0, closer: 0.5 } });
+  Object.assign(bane, { hides: true, name: 'Be the monster', key: 'monsteret', shared, gentle: { calm: 0, closer: 0.5 } });
   dress(bane, { share: 0.28, tower: bane.hall });
   bane.settings = { ...bane.settings, ...settings, music: '', surprises: 0, danger: 0 };
   bane.chapter = (quest) => new BeTheMonster(quest);

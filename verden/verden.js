@@ -157,6 +157,19 @@ export class Parts {
     }
   }
 
+  // Legger det som er av samme slag, inn i en annen samling, så det tegnes i ett med det som er der. Går bare når begge har alt i én stor bit.
+  pour(into) {
+    if (this.block < SIZE || into.block < SIZE) return;
+    for (const [key, part] of this.all) {
+      const to = into.all.get(key);
+      if (!to) continue;
+      const first = to.position.length / 3;
+      for (const name of ['position', 'uv', 's', 'a', 'b', 'f']) for (const v of part[name]) to[name].push(v);
+      for (const i of part.index) to.index.push(first + i);
+      this.all.delete(key);
+    }
+  }
+
   meshes(set) {
     return [...this.all.values()].map((part) => {
       const g = new THREE.BufferGeometry();
@@ -625,7 +638,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
   const fittings = bane.fittings ? await buildFittings(bane, light, renderer) : null;
   if (fittings) group.add(fittings.group);
-  if (bane.dressed) group.add(...await bane.dressed.build({ parts: new Parts(light, 99), set, renderer })); // se gangrom.js
+  if (bane.dressed) group.add(...await bane.dressed.build({ parts: new Parts(light, 99), into: parts, set, renderer })); // se gangrom.js
   if (arena) set.crowd = await loadCrowd();
   if (arena) group.add(...arena.build(parts, set, flames));
   if (arena) group.userData.skip = arena.people.group;

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 const LEAST = 3;         // færre like ting enn dette er ikke verdt det
+const RUNS = 200;        // og så mange strekk av en stor form tegnes hver for seg, se runs i skjerming.js. Er det flere, tegnes alt fra det første til det siste
 const STEP = 1;          // meter du må gå før rekkefølgen regnes om. Det nærmeste tegnes først, så det bak slipper
 const AWAY = new THREE.Sphere(new THREE.Vector3(0, -1e7, 0), 0); // en kule ingen kan se
 const STILL = new THREE.Matrix4();
@@ -83,10 +84,11 @@ class Together extends THREE.Mesh {
     whole.setIndex(new THREE.BufferAttribute(index, 1));
     whole.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
     super(whole, material);
-    const [where, which] = lookup(parts.length); // også til egne flater, for noen bytter materiale på alt mens de tegner
+    const most = parts.length + Math.min(2000, parts.reduce((sum, { count }) => sum + Math.min(RUNS, Math.ceil(count / 9)), 0));
+    const [where, which] = lookup(most); // også til egne flater, for noen bytter materiale på alt mens de tegner
     // three.js tegner flere deler i ett kall for sine egne BatchedMesh. Det er bare den delen av dem som brukes her.
     Object.assign(this, {
-      line: renderOrder, isBatchedMesh: true, _multiDrawStarts: new Int32Array(parts.length), _multiDrawCounts: new Int32Array(parts.length), _multiDrawCount: 0, _matricesTexture: where, _indirectTexture: which, _colorsTexture: null,
+      line: renderOrder, isBatchedMesh: true, _multiDrawStarts: new Int32Array(most), _multiDrawCounts: new Int32Array(most), _multiDrawCount: 0, _matricesTexture: where, _indirectTexture: which, _colorsTexture: null,
       parts, renderOrder: renderOrder - (material.transparent ? 0.5 : 0), wide: index.BYTES_PER_ELEMENT, at: new THREE.Vector3(Infinity, 0, 0),
     });
     this.name = 'sammekall';
@@ -147,8 +149,19 @@ class Together extends THREE.Mesh {
     }
     frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
     let n = 0;
+    let left = this.parts.length;
     for (const { o, g, ball, from, count } of this.parts) {
+      left--;
       if (!(o.layers.test(camera.layers) && frustum.intersectsSphere(ball) && this.shown(o))) continue;
+      const { runs } = o.userData;
+      if (runs) {
+        const few = runs.length > RUNS || n + runs.length + left > this._multiDrawStarts.length ? [[runs[0][0], runs.at(-1)[1]]] : runs;
+        for (const [a, b] of few) {
+          this._multiDrawStarts[n] = (from + a) * this.wide;
+          this._multiDrawCounts[n++] = b - a;
+        }
+        continue;
+      }
       const { start, count: most } = g.drawRange;
       const many = Math.min(count - start, most);
       if (many <= 0) continue;

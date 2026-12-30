@@ -1,6 +1,7 @@
 // Slik får du sverdet i historien. Bøddelen skal begynne med Pip. Idet han løfter sverdet, river Bo seg løs fra kjettingene, hopper på ryggen hans og prøver å holde ham.
 // Bo klarer det ikke alene. De to vakler innover i arenaen, og du løper bort og hjelper til. Når du er framme, tvinger Bo sverdarmen mot deg, og hvert trykk på A rykker det lenger ut av hånda hans. Det kan ikke mislykkes: løper du ikke, vakler han til deg, og trykker du ikke, løsner det sakte av seg selv.
 // Når du har det, blir han den første du slåss mot, se kamp.js. I Gladiator står sverdet i steinen som før.
+import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { Figure } from '../monstre/figur.js';
@@ -145,7 +146,7 @@ export class Headsman {
     const iron = look.prop('#3c3f44', { shine: 0.7 });
     this.irons = [iron];
     this.guards = [1, -1].map((side) => {
-      const figure = new Figure(file, this.game.figureLight, { own: true });
+      const figure = new Figure(file, this.game.figureLight, { own: true, form: formOf('vakt') });
       figure.uniforms.uSkin.value = 0.6;
       const [x, z] = side > 0 ? [bo.x - 0.75, bo.z + 1.3] : [bo.x - 1.25, bo.z - 0.55]; // bak ham, så du ser Bo
       figure.root.position.set(x, this.game.bane.groundAt(x, z), z);

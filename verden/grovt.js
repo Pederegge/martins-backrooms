@@ -72,3 +72,17 @@ export function thin(chimps, eye) {
     for (const m of chimp.figure.meshes) if (/^(Hodet|Kropp)(?!_)/.test(m.name)) put(m, lined(m) ? Math.max(1, want) : want);
   }
 }
+
+const FOES = 6.5;        // monstrene er større enn apene, så de byttes litt lenger unna
+// Det samme for monstrene. Tenner, øyne og klør er som før, for det er dem man ser i mørket.
+export function thinFoes(foes, eye) {
+  for (const foe of foes) {
+    const { figure, root } = foe;
+    if (!figure || !root.visible) continue;
+    const { x, z } = root.position;
+    const want = Math.hypot(x - eye.x, z - eye.z) > FOES - (foe.coarse ? SLACK : 0);
+    if (want === foe.coarse) continue;
+    foe.coarse = want;
+    for (const m of figure.meshes) if (m.isSkinnedMesh && m.geometry.index?.count > 9000) { m.userData.fine ??= m.geometry; put(m, want ? 1 : 0); }
+  }
+}

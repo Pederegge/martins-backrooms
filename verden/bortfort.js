@@ -1,6 +1,7 @@
 // Når porten på første bane er åpen og du kommer mot den, ser du Kiki. En vakt bærer henne inn i portalen, og hun strekker seg etter deg.
 // Du går etter, men portalen fører deg til havet, og der er hun ikke. Neste gang du ser henne, henger hun i et bur over ruinbyen, se fangeskip.js.
 // Ingenting flytter deg mens det skjer. Du kan løpe mot henne, men du rekker det aldri.
+import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
 import { Figure } from '../monstre/figur.js';
 import { bendArm } from '../monstre/kropp.js';
@@ -40,7 +41,7 @@ export class Taken {
       if (this.gone) return;
       this.kiki = new Chimp(bodyOf(apes, FRIENDS[1]), game.figureLight, this.group, { x: this.gate.x, z: this.gate.z, heading: 0, whole: true });
       // Blomsten har hun mistet på veien, så håret er tomt til hun er fri.
-      this.guard = new Figure(f, game.figureLight, { own: true });
+      this.guard = new Figure(f, game.figureLight, { own: true, form: formOf('vakt') });
       this.guard.uniforms.uSkin.value = 0.6;
       this.guard.uniforms.uAura.value.set(0.012, 0.014, 0.013);
       this.kiki.figure.uniforms.uAura.value.set(0.012, 0.014, 0.013);

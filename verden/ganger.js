@@ -280,28 +280,28 @@ export const centre = ({ x, y }, up = 0) => new THREE.Vector3((x + 0.5) * CELL, 
 
 const FOLDS = 76;
 const CLOTH = 2.25;  // så høyt er forhenget
-let cloth = null;
+let cloth = [];
 
 // Halve forhenget, fra midten og ut til kanten. x går fra 0 til 1.
-function drape() {
-  if (cloth) return cloth;
-  const g = new THREE.PlaneGeometry(1, CLOTH, FOLDS, 6).translate(0.5, CLOTH / 2 + 0.05, 0);
+function drape(far = 0) {
+  if (cloth[far]) return cloth[far];
+  const g = new THREE.PlaneGeometry(1, CLOTH, far ? FOLDS / 2 : FOLDS, far ? 2 : 6).translate(0.5, CLOTH / 2 + 0.05, 0);
   const { position } = g.attributes;
   for (let i = 0; i < position.count; i++) {
     const [x, y] = [position.getX(i), position.getY(i) / CLOTH];
     position.setZ(i, (0.05 + 0.015 * y) * Math.sin(x * 26 + 0.7 * Math.sin(y * 3)) + 0.012 * Math.sin(x * 47 + 1.5 * Math.sin(y * 2.2)));
   }
   g.computeVertexNormals();
-  cloth = g;
+  cloth[far] = g;
   return g;
 }
 
 // Begge halvdelene ved siden av hverandre og trukket for, i ett. wide er bredden på hver av dem.
-function closed(wide) {
+function closed(wide, far = 0) { // far er den med færre flater, for dem som henger langt unna
   const halves = [-1, 1].map((m) => {
-    const g = drape().clone().applyMatrix4(new THREE.Matrix4().makeScale(-m * wide, 1, 1)).translate(m * (CELL / 2 - 0.02), 0, 0);
+    const g = drape(far).clone().applyMatrix4(new THREE.Matrix4().makeScale(-m * wide, 1, 1)).translate(m * (CELL / 2 - 0.02), 0, 0);
     // Flatene i flater.js regner normalen rett gjennom skalaen, så her må den også det. Ellers skifter stoffet lys idet noen går bort til det.
-    const { normal } = drape().attributes;
+    const { normal } = drape(far).attributes;
     for (let i = 0; i < normal.count; i++) g.attributes.normal.setXYZ(i, -m * wide * normal.getX(i), normal.getY(i), normal.getZ(i));
     if (m > 0) for (let i = 0, { array } = g.index; i < array.length; i += 3) [array[i], array[i + 1]] = [array[i + 1], array[i]]; // speilvendt, så trekantene må snus
     return g;
@@ -315,7 +315,8 @@ export class Curtains {
     this.materials = ['#6d2a22', '#4b5038', '#5b4a2c'].map((c) => look.prop(c, { light, shine: 0.12, cloth: 0.06, side: THREE.DoubleSide }));
     const rod = look.prop('#6b6d6a', { light, shine: 1 });
     this.materials.push(rod);
-    const shut = this.shut = closed((CELL / 2 - 0.03) * (1 - slit));
+    const [shut] = this.shut = [0, 1].map((far) => closed((CELL / 2 - 0.03) * (1 - slit), far));
+    const bars = []; // stengene står stille, så alle tegnes i ett
     this.list = bane.spots.map((s, i) => {
       const holder = new THREE.Group();
       const [dx, dy] = SIDES[s.side];
@@ -331,18 +332,24 @@ export class Curtains {
       // Henger det i ro, tegnes begge halvdelene i ett.
       const whole = new THREE.Mesh(shut, this.materials[i % 3]);
       whole.visible = false;
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, CELL - 0.1, 8).rotateZ(Math.PI / 2).translate(0, Math.min(HEIGHT, CLOTH + 0.07), 0), rod);
-      holder.add(whole, bar);
+      holder.add(whole);
+      holder.updateMatrix();
+      bars.push(new THREE.CylinderGeometry(0.018, 0.018, CELL - 0.1, 8).rotateZ(Math.PI / 2).translate(0, Math.min(HEIGHT, CLOTH + 0.07), 0).applyMatrix4(holder.matrix));
       group.add(holder);
       return { ...s, holder, halves, whole, open: 0, middle: centre(s) };
     });
+    if (!bars.length) return;
+    this.bars = new THREE.Mesh(mergeGeometries(bars), rod);
+    group.add(this.bars);
   }
 
   // Forhengene glir til side for den som går gjennom. who er steder i verden, som { x, z }, med deg først.
   update(delta, who, sound) {
     for (const c of this.list) {
       const { x, z } = c.holder.position;
-      c.holder.visible = Math.hypot(who[0].x - x, who[0].z - z) < 24;
+      const away = Math.hypot(who[0].x - x, who[0].z - z);
+      c.holder.visible = away < 24;
+      c.whole.geometry = this.shut[away > 6 ? 1 : 0];
       // Den som er kommet innenfor, trenger ikke gå helt inn til veggen før forhenget faller for.
       const near = c.torn || who.some((w) => Math.hypot(w.x - x, w.z - z) < (this.at(w.x, w.z) === c ? 0.45 : 0.75));
       const before = c.open;
@@ -365,7 +372,7 @@ export class Curtains {
   // Forhenget rundt ruta dette stedet er i, eller ingenting.
   at(x, z) { return this.list.find((c) => c.x === Math.floor(x / CELL) && c.y === Math.floor(z / CELL)); }
 
-  dispose() { for (const m of [...this.materials, this.shut]) m.dispose(); }
+  dispose() { for (const m of [...this.materials, ...this.shut ?? [], this.bars?.geometry]) m?.dispose(); }
 }
 
 // En flat rute av kraftfelt i åpningen til startrommet.

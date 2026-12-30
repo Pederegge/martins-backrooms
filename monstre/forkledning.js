@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Figure } from './figur.js';
 import { HELD as HOLDS, basis, bendArm, natural, setWorld, thinned } from './kropp.js';
 import { Chains } from './motorsag.js';
+import { formOf } from './livsform.js';
 import { Shield } from './skjold.js';
 import { Engine } from './stemme.js';
 
@@ -48,9 +49,9 @@ export function heldOut(head, forward, time, { hold } = {}, grab = 0) {
 }
 
 export class Disguise {
-  constructor(file, kind, light) {
+  constructor(file, kind, light, name = '') {
     this.kind = kind;
-    this.figure = new Figure(file, light, { own: true, wet: 1 });
+    this.figure = new Figure(file, light, { own: true, wet: 1, form: formOf(kind.figure ?? name) });
     this.root = this.figure.root;
     this.root.visible = false;
     this.figure.uniforms.uWet.value = kind.wet ?? 1;
