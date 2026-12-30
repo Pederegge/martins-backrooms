@@ -336,6 +336,20 @@ export class Endless {
     this.game.loseSkills();
   }
 
+  // Et slag som ikke er på denne etasjen fra før, hentes mens dere spiller. De som alt er blitt til det hos den som styrer dem, får kroppen når den er her. Se tvganger.js.
+  learnNow(kind) {
+    const { monsters } = this.game;
+    if (monsters.every((m) => m.figures[kind])) return Promise.resolve();
+    this.lessons ??= new Map();
+    if (!this.lessons.has(kind)) this.lessons.set(kind, this.game.recruit(kind).then((learn) => {
+      if (this.gone) return;
+      learn();
+      this.game.cold = true;
+      for (const m of monsters) if (m.name === kind) m.become(kind);
+    }).catch((error) => { this.lessons.delete(kind); console.warn(kind, error); }));
+    return this.lessons.get(kind);
+  }
+
   // Jernrøret. Et slag sender et monster bakover og gjør det ør en stund, men det dør ikke. Etter noen slag ryker røret.
   armed(delta, hands, camera) {
     const { game, pipe, run } = this;
@@ -440,6 +454,7 @@ export class Endless {
   reset() {}
 
   leave() {
+    this.gone = true;
     // Lista får runden når du er tatt eller går hjem.
     const to = this.game.travelling?.target;
     if (to?.to !== 'uendelig' || (to.floor ?? 1) === 1) {

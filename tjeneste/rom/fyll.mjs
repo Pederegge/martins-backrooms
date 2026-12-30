@@ -33,7 +33,7 @@ process.on('SIGINT', () => stop('Stoppet.'));
 setTimeout(() => stop('Tiden er ute.'), Number(minutes) * 60e3);
 console.log(`Setter inn ${many} i ${place}. Det tar ${Math.ceil((many * PAUSE) / 1000)} sekunder.`);
 for (let i = 0; i < Number(many) && !stopped; i++) {
-  const ws = new WS(`${at}/rom/apen?${new URLSearchParams({ v: 1, ord: process.env.ORD ?? '', sted: place })}`, { origin: local ? 'http://localhost:1' : 'https://apeduction.com' });
+  const ws = new WS(`${at}/rom/apen?${new URLSearchParams({ v: 1, ord: process.env.ORD ?? '', sted: place })}`, { origin: local ? 'http://localhost:1' : 'https://apeduction.com', headers: { 'x-kontroll': process.env.KONTROLL ?? '' } });
   const bot = { ws, seat: null };
   bots.push(bot);
   ws.on('message', (data, binary) => {

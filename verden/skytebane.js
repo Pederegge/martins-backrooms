@@ -26,15 +26,15 @@ const QUICK = 17;                     // og minst så fort går kastene på skje
 const PACE = 0.9;                     // så fort de glir
 const [DOWN, UP] = [1.5, 0.45];    // sekunder en truffet blink ligger, og så lenge bruker den på å reise seg
 
-// Våpnene på bordene, fra venstre. hold er det i høyre hånd, og load er det pistolen lades med.
-const LEFT = { vr: 'LEFT TRIGGER', screen: 'CLICK' };
+// Våpnene på bordene, fra venstre. hold er det du holder ved siden av pistolen, og load er det pistolen lades med.
+const GUN = { vr: 'RIGHT TRIGGER', screen: 'CLICK' };
 const RIGHT = { vr: 'RIGHT TRIGGER', screen: 'PRESS E' };
 const THROW = { vr: 'HOLD RIGHT TRIGGER. LET GO', screen: 'PRESS E' };
 export const WEAPONS = [
-  { kind: 'syre', load: 'syre', name: 'ACID', how: LEFT, tip: 'LEAVES A PUDDLE' },
-  { kind: 'strom', load: 'strom', name: 'SHOCK', how: LEFT, tip: 'JUMPS TO THE NEXT ONE' },
-  { kind: 'ild', load: 'ild', name: 'FIRE', how: LEFT, tip: 'KEEPS BURNING' },
-  { kind: 'ammo', load: null, name: 'BLASTER', how: LEFT, tip: 'HOLD FOR A BIG SHOT' },
+  { kind: 'syre', load: 'syre', name: 'ACID', how: GUN, tip: 'LEAVES A PUDDLE' },
+  { kind: 'strom', load: 'strom', name: 'SHOCK', how: GUN, tip: 'JUMPS TO THE NEXT ONE' },
+  { kind: 'ild', load: 'ild', name: 'FIRE', how: GUN, tip: 'KEEPS BURNING' },
+  { kind: 'ammo', load: null, name: 'BLASTER', how: GUN, tip: 'HOLD FOR A BIG SHOT' },
   { kind: 'nuts', hold: 'nuts', name: 'COCONUT', how: THROW, tip: 'BOOM WHEN IT HITS' },
   { kind: 'pines', hold: 'pines', name: 'PINEAPPLE BOMB', how: THROW, tip: 'TAKES ALL AROUND IT' },
   { kind: 'spears', hold: 'spears', name: 'SPEAR', how: THROW, tip: 'FAST AND STRAIGHT' },
@@ -255,11 +255,13 @@ export class Range extends Duel {
 
   takes(w, quiet = false) {
     const { game, arms } = this;
-    if (w.hold) arms.held = w.hold; else game.blaster.put(w.load);
+    if (w.hold) arms.held = w.hold;
+    else { game.blaster.put(w.load); if (!THROWN[arms.held]) arms.held = 'nuts'; } // buen og bazookaen legges bort, så pistolen får høyre hånd
     this.weapon = w;
+    this.was_ = null;
     if (quiet) return;
     game.sound.once('bit');
-    game.shudder(0.5, 60, w.hold ? 'R' : 'L');
+    game.shudder(0.5, 60, THROWN[w.hold] ? 'L' : 'R');
   }
 
   // Bytter du med knappene, følger tavla med.
@@ -343,7 +345,8 @@ export class Range extends Duel {
     sign.seen = seen;
     sign.paint((pen) => {
       style.headline(pen, weapon.name, 512, 92, Math.min(118, 1500 / weapon.name.length), style.SUN, { room: 960 });
-      style.write(pen, weapon.how[game.inVR ? 'vr' : 'screen'], 512, 204, 50, style.PALE, { align: 'center', weight: 900, room: 960 });
+      const how = weapon.how[game.inVR ? 'vr' : 'screen'];
+      style.write(pen, THROWN[weapon.hold] ? how.replace('RIGHT', 'LEFT') : how, 512, 204, 50, style.PALE, { align: 'center', weight: 900, room: 960 });
       style.write(pen, weapon.tip, 512, 278, 42, style.ICE, { align: 'center', room: 960 });
       for (const [i, [name, value]] of [['HITS', this.hits], ['IN A ROW', this.streak], ['BEST ROW', this.best], ['FARTHEST', `${this.far} M`]].entries()) {
         style.panel(pen, 34 + i * 242, 340, 230, 200);

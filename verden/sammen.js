@@ -21,6 +21,7 @@ import { metalOf } from './varer.js';
 import { OPEN_PLACES, ROUNDS, Room, TALKS } from './rom.js';
 import { styled } from './stil.js';
 import { Voice } from './tale.js';
+import { TvShow } from './tvsjef.js';
 
 const EVERY = 100;         // millisekunder mellom hver plassering når du rører deg
 // På møteplassene med folk du ikke kjenner samles flere plasseringer i én melding, for det er antall meldinger som bruker av gratisdøgnet. Er ingen nær deg, samles flere.
@@ -53,6 +54,7 @@ export class Together {
     this.convoy = new Convoy(this);
     this.basket = new Basket(this);
     this.many = new Many(game);
+    this.tv = new TvShow(this);
     connect(room);
     // Evnen til monsteret du er, synes og høres hos vennene også.
     game.onPower = (kind) => { if (!room.alone) room.tell('evne', kind); };
@@ -80,7 +82,7 @@ export class Together {
     if (typeof addEventListener === 'function') addEventListener('pagehide', () => this.bye()); // også når siden lastes på nytt
     room.on('borte', ({ seat }) => {
       const guest = this.guests.get(seat);
-      if (guest && !guest.shy && room.state !== 'ute' && this.leaving.get(seat) !== false) this.note(this.leaving.has(seat) ? `${guest.name}${guest.name.length > 7 ? '\n' : ' '}${this.leaving.get(seat)}` : `Lost contact with\n${guest.name}.`);
+      if (guest && !guest.shy && !room.tvs.has(seat) && room.state !== 'ute' && this.leaving.get(seat) !== false) this.note(this.leaving.has(seat) ? `${guest.name}${guest.name.length > 7 ? '\n' : ' '}${this.leaving.get(seat)}` : `Lost contact with\n${guest.name}.`);
       this.leaving.delete(seat);
     });
     room.on('borte', ({ seat }) => { this.guests.get(seat)?.dispose(); this.guests.delete(seat); });
@@ -163,6 +165,7 @@ export class Together {
     this.builds.update(delta);
     this.convoy.update(delta);
     this.basket.update(delta);
+    this.tv.update(delta);
     // Også mens noe har tak i deg, eller du har pause. De andre slåss videre.
     const { net } = game.quest?.chapter ?? {};
     if (net?.fights || net?.always || (net && game.light)) net.update(delta);
@@ -198,9 +201,24 @@ export class Together {
   }
 
   send(now) {
-    const { room, game } = this;
+    const { room } = this;
     if (room.alone) { this.pack.length = 0; return; }
     if (now - this.sent < EVERY) return;
+    const pose = this.posture();
+    const { last } = this;
+    const still = last && last.k === pose.k && last.s === pose.s && last.o === pose.o && ['h', 'l', 'r', 'b'].every((k) => pose[k]?.length === last[k]?.length && !pose[k]?.some((v, i) => Math.abs(v - last[k][i]) > MOVED));
+    if (still && now - this.sent < STILL) return;
+    // Begynner du å røre deg igjen, sies det først fra om at du stod stille helt til nå. Ellers ville det sett ut som du begynte for lenge siden.
+    if (!still && last && now - this.sent > 2 * EVERY) this.pack.push({ ...last, n: Math.round(now - EVERY) });
+    this.pack.push({ ...pose, n: Math.round(now) });
+    if (still || last?.k !== pose.k || last?.s !== pose.s || this.pack.length >= this.heap) this.post();
+    this.last = pose;
+    this.sent = now;
+  }
+
+  // Hvor hodet og hendene er nå.
+  posture() {
+    const { game } = this;
     const { head, camera } = game;
     const turn = camera.getWorldQuaternion(this.turn ??= camera.quaternion.clone());
     const pose = { h: [head.x, head.y, head.z, turn.x, turn.y, turn.z, turn.w].map(short) };
@@ -218,15 +236,7 @@ export class Together {
     }
     pose.k = placeOf(game.bane);
     if (game.trip || game.travelling || game.quest?.finale) pose.s = 2; // på vei et sted, og ikke til å se
-    const { last } = this;
-    const still = last && last.k === pose.k && last.s === pose.s && last.o === pose.o && ['h', 'l', 'r', 'b'].every((k) => pose[k]?.length === last[k]?.length && !pose[k]?.some((v, i) => Math.abs(v - last[k][i]) > MOVED));
-    if (still && now - this.sent < STILL) return;
-    // Begynner du å røre deg igjen, sies det først fra om at du stod stille helt til nå. Ellers ville det sett ut som du begynte for lenge siden.
-    if (!still && last && now - this.sent > 2 * EVERY) this.pack.push({ ...last, n: Math.round(now - EVERY) });
-    this.pack.push({ ...pose, n: Math.round(now) });
-    if (still || last?.k !== pose.k || last?.s !== pose.s || this.pack.length >= this.heap) this.post();
-    this.last = pose;
-    this.sent = now;
+    return pose;
   }
 
   // Så mange plasseringer i hver melding. I modusene og med venner sendes hver for seg, for der betyr det mer.

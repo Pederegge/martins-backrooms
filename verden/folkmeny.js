@@ -22,7 +22,7 @@ export class PeoplePages {
   button() {
     const { room } = this;
     if (!room.inside || (room.alone && room.open)) return [];
-    return [{ name: 'PLAYERS', about: this.voice.able ? 'Voice chat, mute or report' : 'Voice chat is off', page: 'folk' }];
+    return [...this.menu.game.together.tv.button(), { name: 'PLAYERS', about: this.voice.able ? 'Voice chat, mute or report' : 'Voice chat is off', page: 'folk' }];
   }
 
   back(page, from) { return { name: 'BACK', about: '', stay: true, run: () => { this.sure = false; this.menu.turn(page, from); } }; }

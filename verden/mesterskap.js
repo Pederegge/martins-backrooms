@@ -255,7 +255,7 @@ export class Cup extends Range {
     if (!this.unarmed) { this.arm(); game.blaster.put(weapon.load); }
     this.fill();
     if (weapon.hold) arms.held = weapon.hold;
-    game.shudder(0.5, 60, weapon.hold ? 'R' : 'L');
+    game.shudder(0.5, 60, 'R');
   }
 
   fill() {

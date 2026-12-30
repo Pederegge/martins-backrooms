@@ -4,7 +4,7 @@
 // Alt er av, og spørsmålet er borte, til ON er sann. parents.html og personvernsiden må si at vi teller før det skjer. Se «Slå den på» i tjeneste/LESMEG.md.
 import { TESTING } from './tester.js';
 
-const ON = globalThis.APE_TELL ?? false; // globalThis er bare for prøvene
+const ON = globalThis.APE_TELL ?? true; // globalThis er bare for prøvene
 const PRACTICE = /\/(ny-spiller|prove|test|reserve|trygg)\//;
 
 // Den som har bedt nettleseren om å slippe, blir ikke spurt og telles ikke.

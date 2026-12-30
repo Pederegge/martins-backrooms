@@ -77,7 +77,7 @@ Koden er i `forelder.js` her og i `verden/forelder.js`. **Av så lenge en av de 
 
 - Kids Web Services sier bare at noen er voksen. Svaret på `/forelder/svar` alene slår derfor aldri på talen.
 - Kommer ikke forelderen til siden vår, for eksempel fordi hen er bekreftet fra før, er talen av. Det må prøves med `navn+verified@` i testdelen.
-- Spørsmål uten svar slettes etter sju dager. Tre e-poster i døgnet fra samme brille.
+- Spørsmål uten svar slettes etter sju dager. Tre e-poster i døgnet fra samme brille, og seks fra samme nett.
 - Hemmelighetene, `npx wrangler@latest secret put <navn>`: `KWS_ID` og `KWS_NOKKEL` (client id og secret), `KWS_SVAR` (webhook secret) og `KWS_RETUR` (verification secret). De er ulike i testdelen og den ekte. Står det en annen adresse i portalen, settes den i `KWS_API` og `KWS_AUTH`.
 - Prøve som familien: legg til `&foreldre` i adressen. Da kommer e-posten i stedet for gangestykket.
 - Slå av for alle: `npx wrangler@latest secret delete KWS_ID`. De som alt har ja, beholder det. `TALE_APEN` slår av all tale med fremmede, og `TALE_VENNER` i wrangler.toml talen i rom med kode.
@@ -92,7 +92,7 @@ Så lenge kontoen er på gratisutgaven, koster ingenting, men døgnet er lite: 2
 - Har en forelder sagt ja: merket til brillene, tidspunktet, og nøkkelen i lenken som tar det tilbake. Ikke e-post eller navn. Det slettes når det tas tilbake, og ellers etter 12 måneder. Da må forelderen svare på nytt. Personvernsiden lover det.
 - Brillene får et tilfeldig nummer, signert av oss. Det ligger bare på brillene. Vi ser det når du kobler til, men lagrer det ikke. Sletter du nettleserdataene, får du et nytt.
 - Melder noen fra, lagres et merke regnet ut av nummeret, merket til den som meldte fra, rommet, tiden og grunnen, i 90 dager som før. Var det tale, lagres også det siste minuttet den meldte sa, i 30 dager. Den som meldte fra, er ikke med i opptaket. I tillegg husker fordeleren de to merkene i ett døgn for å telle.
-- Har tre ulike spillere meldt fra om den samme på ett døgn, er den ute av de åpne stedene i et døgn. Neste gang er det en uke, og den tredje gangen for godt. Etter hver gang må det tre nye meldinger til. Nummer som er yngre enn ti minutter, teller ikke. Merket og tallet på ganger huskes i et år, og for godt når den er ute for godt. Sletter noen nettleserdataene, får de et nytt nummer og slipper inn igjen. Det kan vi ikke hindre uten konto.
+- Har tre ulike spillere på tre ulike nett meldt fra om den samme på ett døgn, er den ute av de åpne stedene i et døgn. Neste gang er det en uke, og den tredje gangen for godt. Etter hver gang må det tre nye meldinger til. Nummer som er yngre enn ti minutter, teller ikke. Merket og tallet på ganger huskes i et år, og for godt når den er ute for godt. Sletter noen nettleserdataene, får de et nytt nummer og slipper inn igjen. Det kan vi ikke hindre uten konto.
 - Ble noen flyttet, husker fordeleren merket og rommet, så den ikke havner der igjen med en gang. Det gjelder i ti minutter og slettes innen et døgn.
 - Fordeleren vet hvor mange det er i hvert rom, og ikke hvem. Unntaket er den som nettopp ble flyttet.
 - Steng ute noen for godt ved å legge merket (`mot` i meldingen) inn i `STENGT`.
@@ -130,6 +130,11 @@ Laget hører hverandre hele tiden: alle i et rom med kode, uansett avstand og mo
 
 - Det finnes 900 000 koder, og ett nett får 20 forsøk i minuttet.
 - For lange eller for mange meldinger lukker forbindelsen.
+- Høyst fire fra samme nett kan være på de åpne stedene samtidig (`EACH_NET` i `aapent.js`). Den femte får vite at det er fullt og spiller med botene. Hev tallet når `MANGE` heves, hvis det rammer noen.
+- Flere på samme nett teller som én når noen meldes eller stemmes ut, og et nett kan sende høyst ti meldinger om andre i døgnet.
+- Nettet kjennes igjen på et tall fra 0 til 65535, regnet ut av IP-adressen og dagen (`nett.js`). Det kan ikke regnes tilbake til adressen, er et annet i morgen, og slettes innen en uke. IP-adressen lagres aldri.
+- Vennene fra et rom med kode får et bevis fra rommet (`flokkbevis`), som gjelder i tolv timer. Uten det regnes ingen som venn på de åpne stedene, selv om de kjenner koden. Spillet må derfor legges ut før tjenesten.
+- Våre egne prøver kommer forbi grensene med `KONTROLL`, se `fyll.mjs`.
 - Spillet viser bare aper, hatter og klær som finnes i spillet, og kaster alt annet.
 - Alt en spiller sier om seg selv, kan jukses med. Det gjelder også i modusene, så det som teller, bestemmes hos verten.
 
