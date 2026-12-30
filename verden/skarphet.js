@@ -64,13 +64,34 @@ export class Sharpness {
 const RATIOS = [1, 0.8, 0.65, 0.5];
 const LOWEST = 0.8;       // aldri færre punkter enn dette per punkt på siden
 const WINDOW = 3;         // sekunder det måles over
+const EVEN = 1.12;       // så like må bildene på forsiden være for at de viser takten til skjermen
 const STEADY = 1000 / 60; // går det jevnt i 60, er det bra, også på en skjerm som klarer 120
 
 export class ScreenSharpness {
   constructor(renderer) {
     this.renderer = renderer;
     this.step = 0;
+    this.own = null; // millisekunder mellom bildene på denne skjermen, når den er tregere enn 60 i sekundet
     this.reset();
+  }
+
+  // Måler skjermens egen takt på forsiden, der det nesten ikke er noe å tegne. En fjernsynsskjerm kan stå på 25 eller 30, og da er det ikke maskinen som er treg.
+  // free sier om forsiden fortsatt er framme. Kalles igjen når man kommer ut, for vinduet kan være flyttet til en annen skjerm.
+  listen(free) {
+    const turn = this.turn = (this.turn ?? 0) + 1;
+    let last = 0, gaps = [];
+    const look = (now) => {
+      if (turn !== this.turn || !free()) return;
+      if (last) gaps.push(now - last);
+      last = now;
+      if (gaps.length === 40) {
+        gaps.sort((a, b) => a - b);
+        if (gaps[34] < gaps[5] * EVEN) { this.own = gaps[20] > STEADY * 1.1 ? gaps[20] : null; return; }
+        gaps = []; // noe lastes fortsatt
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
   }
 
   ratioAt(step) {
@@ -105,7 +126,8 @@ export class ScreenSharpness {
     this.time += gap / 1000;
     if (this.time < WINDOW) return;
     const sorted = [...this.gaps].sort((a, b) => a - b);
-    const usual = Math.min(STEADY, sorted[Math.floor(sorted.length / 4)]); // det skjermen klarer når alt går bra
+    const usual = Math.min(this.own ?? STEADY, sorted[Math.floor(sorted.length / 4)]); // det skjermen klarer når alt går bra
+    if (this.own && usual < this.own * 0.8) this.own = null; // vinduet er flyttet til en raskere skjerm
     const late = sorted.filter((g) => g > usual * LATE).length / sorted.length;
     const mean = this.time / this.gaps.length;
     this.clear();
