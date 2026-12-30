@@ -291,6 +291,7 @@ export class Shadows {
     from.y = Math.max(from.y, floor + HIGH);
     // Skifter hånden eier, flytter skulderen seg dit i ro og mak, oppe i mørket.
     arm.from = arm.from && !arm.lost ? arm.from.lerp(from, 1 - Math.exp(-delta * 3)) : from.clone();
+    if (this.grip) return arm === this.arms[0] ? this.clasp(delta, arm) : null;
     let flat = 0;
     const hang = a.set(mix(from.x, head.x, 0.72), floor + 9 + 0.5 * Math.sin(this.time * 0.8 + arm.side * 2) + HIGH * (1 - smooth(arm.owner.there, 0, 1)), mix(from.z, head.z, 0.72));
     // Etter en ny start begynner hånden hos eieren, og ikke der den tok deg.
@@ -336,6 +337,7 @@ export class Shadows {
       if (this.touched(arm, sword)) return this.block(arm, head);
       if (t > TIMES.ligger) this.go(arm, 'tilbake');
     } else {
+      if (arm.state === 'holder') this.go(arm, 'vekk');
       hand.lerp(hang, 1 - Math.exp(-delta * (arm.state === 'vekk' ? 5 : 2)));
       if (t > TIMES[arm.state]) {
         this.go(arm, 'venter');
@@ -355,6 +357,20 @@ export class Shadows {
     this.bend(arm, arm.from);
     ring.material.uniforms.uTime.value = this.time;
     return done;
+  }
+
+  // En hånd som henter en venn, styrt av jakten.js: først skyggen på gulvet, så griper den og holder. grip er { at, spot, floor, shadow, holds, curl }.
+  clasp(delta, arm) {
+    const { at, spot, floor, shadow, holds, curl } = this.grip;
+    if (arm.state !== 'holder') { this.go(arm, 'holder'); arm.hit = undefined; }
+    const goal = holds ? c.copy(at) : c.copy(spot).setY(floor + 7.5 - 3 * shadow);
+    arm.hand.lerp(goal, 1 - Math.exp(-delta * (holds ? 16 : 3.5)));
+    arm.target.copy(spot);
+    this.warn(arm, floor, shadow, mix(4.4, 2.4, shadow));
+    arm.curl = mix(arm.curl, curl, Math.min(1, delta * 12));
+    arm.flat = (arm.flat ?? 0) * Math.exp(-delta * 6);
+    this.bend(arm, arm.from);
+    return null;
   }
 
   // Annenhver gang følger skyggen deg. Ellers kommer hånden ned foran deg, litt til siden for dit du går.

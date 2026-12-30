@@ -12,6 +12,8 @@ const SKY = 12;                  // der man klatrer og svinger, er det åpent op
 export const DECKS = { a: [28, 3, 2, 4], b: [21, 3, 1, 2], c: [16, 6, 2, 5], d: [16, 17, 2, 2] };
 // Her er det ikke noe rekkverk, for her kommer man opp, svinger seg av gårde eller lander.
 const OPEN = [[28, 7], [29, 7], [27, 3], [27, 4], [22, 3], [22, 4], [20, 4], [20, 3], [16, 5], [17, 5], [16, 11], [17, 11], [16, 16], [17, 16], [16, 19], [17, 19]];
+// Buret Kiki lurer vaktene inn i: midten, og hvor langt det er. Det er åpent mot øst.
+export const CAGE = { x: 28.6, z: 5, long: 3.2, wide: 2.6, high: 2.5 };
 // Veggene under bruene som man klatrer opp langs: midten, bredden, og veien ut fra dem som [x, z]. Alle når opp til kanten.
 export const SHAFTS = [
   { x: 58, z: 14, wide: 3.9, out: [0, 1] },   // den første sjakten
@@ -22,17 +24,18 @@ export const SHAFTS = [
 ];
 const BACK = { x: 42, z: 8, wide: 3.9, out: [-1, 0] }; // baksiden av bru B, der det ikke er noe å klatre i
 // Ledningene: x, z og veien de svinger. De henger så høyt at man kan gripe dem fra brua.
-const WIRES = [[52.7, 7.8, 1, 0], [47.3, 8.2, 1, 0], [34, 25.4, 0, 1], [34, 30.7, 0, 1]];
+const WIRES = [[52.7, 7.8, 1, 0], [47.3, 8.2, 1, 0], [34, 25.4, 0, 1], [34, 31.1, 0, 1]];
 const [LONG, TOP] = [8.3, HIGH + 6.6];
-export const wires = () => WIRES.map(([x, z, ...way], i) => ({ x, y: TOP, z, long: LONG, wide: 0.25, way, phase: i * 1.7, thick: 0.05 }));
+export const wires = () => WIRES.map(([x, z, ...way], i) => ({ x, y: TOP, z, long: LONG, wide: 0.25, way, phase: i * 1.7, thick: 0.034 }));
 export const chains = [{ x: 34, y: 7, z: 46, long: Math.hypot(7 - 0.95, 2.2), wide: 2.2, way: [0, 1], phase: 1, thick: 0.05 }];
 export const lands = () => Object.values(DECKS).map(([x, y, w, h]) => ({ x0: x * CELL, x1: (x + w) * CELL, z0: y * CELL, z1: (y + h) * CELL, h0: HIGH }));
 // Veien midt i ruta, som x, y og z i meter. Den går også opp sjaktene og gjennom lufta. Mango flyr langs den, og vennene følger den.
 export const WAY = [
-  [57, 0, 31], [58, 0, 26], [58, 0, 15], [58, HIGH, 14.2], [58, HIGH, 9.5], [56.6, HIGH, 8],
-  [52.7, HIGH, 8], [47.3, HIGH, 8], [43, HIGH, 8], [41.4, HIGH, 8.8], [40.4, 0, 9], [36, 0, 9.2], [34, 0, 11],
-  [34, HIGH, 11.8], [34, HIGH, 13], [34, HIGH, 21.4], [34, HIGH, 25.4], [34, HIGH, 30.7], [34, HIGH, 35], [34, HIGH, 37.6], [34, 0, 38.8],
-  [34, 0, 42], [34, 0, 50.6], [30, 0, 51], [25, 0, 51], [25, 0, 48.6], [23.5, 0, 46.5], [17, 0, 46], [13, 0, 45.6], [10.5, 0, 46], [7.6, 0, 47.4],
+  [57, 0, 31], [58, 0, 26], [58, 0, 14.45, 'sjakt'], [58, HIGH, 14.4], [58, HIGH, 9.5], [56.8, HIGH, 8, 'svev'],
+  [43, HIGH, 8, 'landet'], [41.4, HIGH, 8.8], [40.4, 0, 9, 'lab'], [36, 0, 9.2], [34, 0, 11.55, 'sjakt2'],
+  [34, HIGH, 11.6, 'bru'], [34, HIGH, 21.6, 'svev2'], [34, HIGH, 34.6, 'landet2'], [34, HIGH, 37.6], [34, 0, 38.8, 'gang'],
+  [34, 0, 42.6, 'svev3'], [34, 0, 49.4, 'landet3'], [33, 0, 51], [30, 0, 51.2, 'gul'], [25, 0, 51], [25, 0, 48.6, 'studio'],
+  [23.5, 0, 46.5], [17, 0, 46], [13, 0, 45.6], [10.5, 0, 46], [7.6, 0, 47.4],
 ];
 const START = [28, 15];
 const SHUT = [['v', 21, 15, 16], ['v', 13, 11, 19], ['v', 18, 25, 29], ['h', 17, 10, 11], ['h', 18, 10, 11]];
@@ -66,9 +69,14 @@ export function seal(bane) {
 }
 
 export const keep = Object.values(DECKS).flatMap(([x, y, w, h]) => Array.from({ length: w * h }, (_, i) => [x + i % w, y + Math.floor(i / w)]))
-  .concat([[28, 7], [29, 7], [28, 8], [29, 8], [16, 5], [17, 5], [LAVA.x, LAVA.y], ...[22, 23, 24, 25, 26, 27].flatMap((x) => [[x, 3], [x, 4]]), ...[21, 22, 23, 24].flatMap((y) => [[16, y], [17, y]]), ...[11, 12, 13, 14, 15, 16, 17].flatMap((x) => [25, 26, 27, 28, 29].map((y) => [x, y]))]);
+  .concat([[28, 7], [29, 7], [28, 8], [29, 8], [16, 5], [17, 5], [LAVA.x, LAVA.y], ...[11, 12, 13, 14, 15].flatMap((x) => [1, 2, 3, 4, 5].map((y) => [x, y])), ...[22, 23, 24, 25, 26, 27].flatMap((x) => [[x, 3], [x, 4]]), ...[21, 22, 23, 24].flatMap((y) => [[16, y], [17, y]]), ...[11, 12, 13, 14, 15, 16, 17].flatMap((x) => [25, 26, 27, 28, 29].map((y) => [x, y]))]);
+
+// Her er det ingen bjelker i taket, for her går veien i høyden. Da ser du lerretene over veggene.
+export const open = (x, y) => (y <= 9 && x >= 20) || (y <= 19 && x >= 13 && x <= 20);
 
 const board = ({ x, z, wide, out: [dx, dz] }) => ({ x, z, turn: 0, wide: dx ? 0.24 : wide, deep: dz ? 0.24 : wide, low: 0, high: LIP, rail: true });
+
+const bars = () => { const { x, z, long, wide, high } = CAGE; return [...[-1, 1].map((k) => ({ x, z: z + k * wide / 2, turn: 0, wide: long, deep: 0.14, high })), { x: x - long / 2, z, turn: 0, wide: 0.14, deep: wide, high }]; };
 
 // Løfter bruene på plass. Kalles når alt annet på gulvet er satt ut.
 export function build(bane) {
@@ -79,11 +87,11 @@ export function build(bane) {
   bane.raised = true;
   const old = bane.furniture?.boxes ?? [];
   const wide = (x, z) => ['a', 'b', 'c', 'd'].some((k) => { const [a, b, w, h] = DECKS[k]; return x > a * CELL && x < (a + w) * CELL && z > b * CELL && z < (b + h) * CELL; });
-  bane.furniture = new Levels([...old, ...SHAFTS.map(board), board(BACK), ...up.fences, ...up.posts.filter((p) => !WAY.some(([x, y, z]) => !y && Math.hypot(x - p.x, z - p.z) < 1))], bane);
+  bane.furniture = new Levels([...old, ...SHAFTS.map(board), board(BACK), ...bars(), ...up.fences, ...up.posts.filter((p) => !WAY.some(([x, y, z]) => !y && Math.hypot(x - p.x, z - p.z) < 1.3))], bane);
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
   // Der man klatrer, svinger og går i høyden, er det åpent oppover. Ellers når hodet til kanten av veggen, som før.
-  const open = (x, z) => wide(x, z) || (x > 42 && x < 60 && z > 6 && z < 20) || (x > 40 && x < 60 && z > 6 && z < 10) || (x > 32 && x < 36 && z > 8 && z < 40);
-  bane.headroomAt = (x, z) => (open(x, z) ? Math.min(SKY, up.roof(x, z, bane.eyes() - 0.45)) : flat(x, z) + HEIGHT);
+  const free = (x, z) => wide(x, z) || (x > 42 && x < 60 && z > 6 && z < 20) || (x > 40 && x < 60 && z > 6 && z < 10) || (x > 32 && x < 36 && z > 8 && z < 40);
+  bane.headroomAt = (x, z) => (free(x, z) ? Math.min(SKY, up.roof(x, z, bane.eyes() - 0.45)) : flat(x, z) + HEIGHT);
   const lip = bane.holdAt;
   bane.holdAt = (x, y, z, hung = false) => {
     const reach = hung ? 0.42 : 0.24;

@@ -137,6 +137,7 @@ export class Help {
 
   update(delta) {
     const { quest, game } = this;
+    if (quest.flight && !quest.flight.over) { this.lead = quest.finale || game.trip ? null : quest.flight.guide(); return; } // under jakten på romskipet flyr den foran hele tiden, også opp sjaktene
     if (!this.on) {
       if (!quest.timed || quest.fight || quest.needs || quest.left) { this.nudge(delta); return; } // i arenaen er det ingenting å lete etter, og på romskipet viser Mango vei hele tiden
       this.on = true;

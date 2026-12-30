@@ -420,7 +420,7 @@ export async function loadMap(key, portal = null) {
   addSecrets(bane);
   if (key === 'martins-kart') addGates(bane);
   if (key === 'martins-kart') await (await import('./gulerom.js')).furnish(bane);
-  if (key === 'romskip') { (await import('./innredning.js')).dressShip(bane, { keep: [...[3, 4].flatMap((x) => [18, 19, 20, 21].map((y) => [x, y])), ...studio.KEEP, ...chase.keep] }); studio.furnish(bane); chase.build(bane); }
+  if (key === 'romskip') { (await import('./innredning.js')).dressShip(bane, { keep: [...[3, 4].flatMap((x) => [18, 19, 20, 21].map((y) => [x, y])), ...studio.KEEP, ...chase.keep], open: chase.open }); studio.furnish(bane); chase.build(bane); }
   if (key === 'arena') (await import('./arena.js')).furnishArena(bane);
   return bane;
 }

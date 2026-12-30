@@ -25,7 +25,7 @@ import { hello, lost } from './ett-liv.js';
 import { earn, isOpen, played, sealed } from './laaser.js';
 import { cables } from './jaktbygg.js';
 import { chains, lands, wires } from './jaktvei.js';
-import { Run } from './jakten.js';
+import { Flight } from './jakten.js';
 import { cartridge, goldenNut } from './laasting.js';
 import { PLACES, beginStory, isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
@@ -201,10 +201,11 @@ export class Quest {
     this.patrol?.dispose();
     this.studio?.dispose();
     this.clones?.dispose();
+    this.flight?.dispose();
     this.radio?.dispose();
     this.beasts?.dispose();
     this.lasers?.dispose();
-    this.dusk = this.studio = this.clones = this.patrol = this.beasts = this.lasers = null;
+    this.dusk = this.flight = this.studio = this.clones = this.patrol = this.beasts = this.lasers = null;
     this.unease?.dispose();
     this.unease = null;
     this.way?.dispose();
@@ -320,7 +321,7 @@ export class Quest {
     this.clones = this.studio && new BoCopies(this); // og kopiene av Bo som står foran romjageren
     if (this.clones) this.studio.ready = Promise.all([this.studio.ready, this.clones.ready]);
     this.beasts = bane.key === 'bum' ? new NightBeasts(this) : null; // ulver når det er mørkt
-    this.run_ = bane.key === 'romskip' ? new Run(this) : null; // jakten fra der dere våkner til romjageren
+    this.flight = bane.key === 'romskip' ? new Flight(this) : null; // jakten fra der dere våkner til romjageren
     this.group.add(this.panel);
     if (this.visit?.key === bane.key) this.stage ??= this.visit.stage; // så langt var du før bonusverdenen
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
@@ -987,6 +988,7 @@ export class Quest {
     this.card?.update();
     this.wonders?.update(delta);
     this.smash?.update(delta);
+    this.flight?.update(delta);
     this.patrol?.update(delta);
     this.studio?.update(delta);
     this.clones?.update(delta);

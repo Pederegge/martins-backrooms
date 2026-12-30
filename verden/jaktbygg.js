@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CELL } from './bane.js';
 import * as look from './flater.js';
 import { indoors } from './slenge.js';
-import { DECKS, HIGH, LIP, SHAFTS } from './jaktvei.js';
+import { CAGE, DECKS, HIGH, LIP, SHAFTS } from './jaktvei.js';
 
 const PICTURE = new URL('./bilder/kulisser-2.webp', import.meta.url).href;
 const [COLS, ROWS] = [4, 2];
@@ -147,7 +147,7 @@ export function buildSets(parent, light = [0.55, 0.6, 0.64]) {
   for (const [a, b] of [[V(42, 3.6, 6.1), V(60, 3.9, 6.1)], [V(32.1, 3.7, 12), V(32.1, 3.4, 40)]]) for (let i = 0; i < 3; i++) pipes.push(rod(0.035 + 0.012 * i, a.clone().add(V(0, 0.12 * i, 0)), b.clone().add(V(0, 0.12 * i, 0)), 6));
   // Bjelkene ledningene henger i.
   for (const x of [52.7, 47.3]) steel.push(box(0.2, 0.26, 6, x, HIGH + 6.7, 8));
-  for (const z of [25.4, 30.7]) steel.push(box(6, 0.26, 0.2, 34, HIGH + 6.7, z));
+  for (const z of [25.4, 31.1]) steel.push(box(6, 0.26, 0.2, 34, HIGH + 6.7, z));
   const pictured = pictures(uniforms);
   const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(...LAMP).multiplyScalar(1.3), fog: false, side: THREE.DoubleSide });
   const mats = [look.prop('#4d565c', { light, shine: 0.7 }), look.prop('#c99a1e', { light, shine: 0.35 }), look.prop('#a5502c', { light, shine: 0.65 }), lit, look.prop('#8a6a44', { light, shine: 0.1 }), look.prop('#3d7a3a', { light, shine: 0.1 })];
@@ -163,4 +163,41 @@ export function buildSets(parent, light = [0.55, 0.6, 0.64]) {
     uniforms.uMap.value = map;
   });
   return { group, ready, dispose() { gone = true; uniforms.uMap.value?.dispose(); for (const m of group.children) m.geometry.dispose(); for (const m of [...mats, pictured.material]) m.dispose(); group.removeFromParent(); } };
+}
+
+// Buret i laboratoriet. Veggene står, og gitteret foran faller ned når Kiki drar i spaken.
+export function buildCage(parent) {
+  const { x, z, long, wide, high } = CAGE;
+  const light = [0.55, 0.6, 0.64];
+  const [bars, gate] = [[], []];
+  const post = (list, px, pz, r = 0.028) => list.push(new THREE.CylinderGeometry(r, r, high, 8).translate(px, high / 2, pz));
+  const rows = [0.06, high * 0.5, high];
+  for (const s of [-1, 1]) {
+    for (let i = 0; i <= 10; i++) post(bars, x - long / 2 + (i / 10) * long, z + s * wide / 2);
+    for (const y of rows) bars.push(box(long, 0.07, 0.07, x, y, z + s * wide / 2));
+  }
+  for (let i = 0; i <= 5; i++) post(bars, x - long / 2, z - wide / 2 + (i / 5) * wide); // så langt fra hverandre at Kiki kommer ut
+  for (const y of rows) bars.push(box(0.07, 0.07, wide, x - long / 2, y, z));
+  for (let i = 0; i < 6; i++) bars.push(box(0.05, 0.05, wide, x - long / 2 + ((i + 0.5) / 6) * long, high, z));
+  for (const s of [-1, 1]) for (const k of [-1, 1]) bars.push(box(0.12, high + 0.1, 0.12, x + k * long / 2, high / 2, z + s * wide / 2));
+  for (const s of [-1, 1]) bars.push(box(0.1, 2 * high + 0.1, 0.1, x + long / 2 + 0.12, high, z + s * wide / 2)); // skinnene gitteret går i
+  for (let i = 0; i <= 8; i++) post(gate, x + long / 2, z - wide / 2 + (i / 8) * wide);
+  for (const y of rows) gate.push(box(0.08, 0.09, wide, x + long / 2, y, z));
+  const steel = look.prop('#6a7278', { light, shine: 0.8 });
+  const paint = look.prop('#c99a1e', { light, shine: 0.4 });
+  const walls = new THREE.Mesh(look.join(bars), steel);
+  const drop = new THREE.Mesh(look.join(gate), paint);
+  parent.add(walls, drop);
+  let [want, at, speed] = [0, 0, 0];
+  drop.position.y = high;
+  return {
+    shut(on) { want = on; if (!on) { at = speed = 0; drop.position.y = high; } },
+    update(delta) {
+      if (!want || at >= 1) return;
+      speed += 9.8 * delta;
+      at = Math.min(1, at + (speed * delta) / high);
+      drop.position.y = high * (1 - at);
+    },
+    dispose() { for (const m of [walls, drop]) { m.geometry.dispose(); m.material.dispose(); m.removeFromParent(); } },
+  };
 }
