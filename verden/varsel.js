@@ -3,6 +3,7 @@
 // Har en voksen sagt ja på forsiden, sender spillet også feilene det merker selv.
 // Peder sa ja 28.12.2026. verden/parents.html og personvernsiden sier hva som sendes. Endrer du hva det er, må de endres først. Med ON som false er alt av, og knappene er borte.
 import { checked, clean, FAULT, machineOf, OPINIONS, REASONS, WISHES } from './feilord.js';
+import { countingOpen, helps, refuses } from './samtykke.js';
 import { TESTING } from './tester.js';
 import { version } from './utgave.js';
 import { grownUpSum } from './voksen.js';
@@ -17,8 +18,7 @@ const PRACTICE = /\/(ny-spiller|prove|test|reserve|trygg)\//;
 export const reportingOpen = () => ON && !TESTING && !PRACTICE.test(location.pathname);
 
 // Den som har bedt nettleseren om å slippe, får aldri noe sendt av seg selv. Knappen virker likevel.
-const refuses = () => navigator.globalPrivacyControl === true || navigator.doNotTrack === '1';
-const byItself = () => { try { return localStorage.getItem(YES) === 'ja'; } catch { return false; } };
+const byItself = () => { if (helps()) return true; try { return localStorage.getItem(YES) === 'ja'; } catch { return false; } };
 
 let last = '';                 // den siste feilen spillet merket
 const told = new Set();
@@ -85,7 +85,7 @@ export function reportButton(button, panel) {
     const self = make('button', `Send errors by itself: ${byItself() ? 'on' : 'off'}`, { type: 'button', onclick: () => (byItself() ? choose(false) : ask()) });
     panel.replaceChildren(make('h2', 'What happened?'), row, status,
       make('p', `We get your choice and this: version ${m.version || 'unknown'}, place ${m.place}, machine ${m.machine}${m.text ? `, last error: ${m.text}` : ''}. No name and nothing about who you are. We keep it for 90 days.`),
-      self, make('button', 'Close', { type: 'button', onclick: close }));
+      ...(countingOpen() ? [] : [self]), make('button', 'Close', { type: 'button', onclick: close }));
     panel.hidden = false;
     button.ariaExpanded = 'true';
   };

@@ -233,6 +233,7 @@ export class IllusionFilm extends Cuts {
       for (const m of figure.meshes) if (m.name !== 'Kropp') m.visible = false;
       figure.root.scale.setScalar(BIG);
       figure.root.visible = false;
+      figure.spot = V(HERE.x, this.floor, HERE.z); // roten er langt unna hånden
       this.stage.add(figure.root);
       return figure;
     });
@@ -249,7 +250,7 @@ export class IllusionFilm extends Cuts {
       const down = smooth(t, when - 0.4, when) * (1 - 0.7 * smooth(t, when + 0.4, when + 1));
       root.visible = true;
       figure.play('Stå', { speed: 0.4 });
-      figure.move(delta);
+      figure.update(delta, this.game.head); // bare move() ga dem aldri lys, og da var de helt svarte
       root.position.set(0, 0, 0);
       root.rotation.set(tilt, Math.PI / 2, 0, 'YXZ'); // de lener seg inn ovenfra
       for (const name of ['OverarmL', 'UnderarmL']) bones[name]?.rotateX(-0.35 * (1 - down));
