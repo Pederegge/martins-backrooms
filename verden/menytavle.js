@@ -90,6 +90,7 @@ export class MenuBoard {
     this.list = this.rows();
     const pointed = !this.held.pointing && this.seen >= 0 && this.seen < this.list.length;
     this.at = pointed ? this.seen : Math.max(0, this.list.findIndex((l) => (from ? l.page === from : l.mark)));
+    if (page === 'sum' && !pointed) this.at = -1; // ingen av svarene lyser på forhånd
     this.draw();
   }
 

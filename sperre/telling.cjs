@@ -43,7 +43,7 @@ const need = (ok, what) => { if (!ok) { bad.push(what); console.log('MANGLER', w
     need(same, 'knappene for ja og nei er ikke like');
     need(await s.ev(() => document.querySelectorAll('#health details:not([open])').length === 4), 'rullgardinene mangler');
     for (const d of await s.page.$$('#health summary')) await d.click();
-    if (dir) { await s.ev(() => { document.querySelector('#health').style.maxHeight = 'none'; }); await s.page.setViewportSize({ width: 760, height: 1750 }); await picture(s, 'apnet'); await s.page.setViewportSize({ width: 1100, height: 900 }); }
+    if (dir) { await s.ev(() => { document.querySelector('#health').style.maxHeight = 'none'; }); await s.page.setViewportSize({ width: 760, height: 1750 }); await picture(s, 'apnet'); await s.page.setViewportSize({ width: 1100, height: 900 }); await s.ev(() => { document.querySelector('#health').style.maxHeight = ''; }); }
     await s.page.click('#health button >> text=Play and help');
     const right = await answer(s, '#health');
     await picture(s, 'voksen');
@@ -120,6 +120,7 @@ const need = (ok, what) => { if (!ok) { bad.push(what); console.log('MANGLER', w
     need(!(await s.ev(() => localStorage.getItem('chimps.hjelp'))) && (await menu()).page === 'root', 'et trykk ut i lufta ble tatt for et svar');
     for (const [name, file] of [['HEALTH', 'tavle-helse'], ['THE RULES', 'tavle-regler'], ['PRIVACY', 'tavle-personvern'], ['WHAT WE COUNT', 'tavle-telles']]) { await s.ev((name) => T.game.starts.press(name), name); await inside(s, file); await s.ev(() => T.game.starts.press('BACK')); need(await s.ev(() => T.game.starts.list.length > 0 && Object.values(T.game.starts.titles()).length > 5), 'overskriftene mangler'); need((await menu()).page === 'root', `BACK fra ${name}`); }
     await s.ev(() => T.game.starts.press('PLAY AND HELP')); await inside(s, 'tavle-voksen');
+    need((await menu()).at === -1, 'et av svarene på gangestykket lyser på forhånd');
     await s.ev(() => { const b = T.game.starts; b.press(String(b.asked.answers.find((n) => n !== b.asked.right))); });
     need((await menu()).page === 'sum' && !(await s.ev(() => localStorage.getItem('chimps.hjelp'))), 'feil svar på tavla ble tatt for et ja');
     await s.ev(() => { const b = T.game.starts; b.press(String(b.asked.right)); });

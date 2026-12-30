@@ -55,8 +55,8 @@ export const MORE = [
     'When you play with others, our server passes on how your ape moves, and your voice if voice chat is on.',
     'There are no ads, and we never sell information about you.'] },
   { id: 'counts', name: 'What do we count?', only: true, words: [
-    'Where players get to, where they die or stop, and how long they play.',
-    'Which games they choose, and if they want another round.',
+    'Where players get to, and where they get stuck, die or stop.',
+    'Which games they choose, how hard, how long, and if they play with others or want another round.',
     'What they try on and get in the shop.',
     'If the game crashes or stutters, what the error was and what kind of machine you use.',
     'If someone comes back another day. Your device remembers that and only sends a yes.',
