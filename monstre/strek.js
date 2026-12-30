@@ -51,7 +51,8 @@ export function ink(figure) {
     line.frustumCulled = false;
     line.renderOrder = mesh.renderOrder;
     line.visible = mesh.visible;
-    if (LIGHT) line.layers = outlines; // den er like tung som figuren selv, så den lette utgaven kan slå av alle på en gang
+    // Den er like tung som figuren selv, så den lette utgaven slår av alle på en gang. Lag og visible på formen brukes av andre.
+    if (LIGHT) Object.defineProperty(line.material, 'visible', { get: () => outlines.on, set() {} });
     line.position.copy(mesh.position);
     line.quaternion.copy(mesh.quaternion);
     line.scale.copy(mesh.scale);
