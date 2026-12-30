@@ -83,7 +83,7 @@ export class Room {
   // open er sant på de åpne stedene, place er hvilket, there om du er kommet dit, og number er likt for alle i rommet.
   // squad er koden til rommet laget ditt går tilbake til etterpå.
   constructor() {
-    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', from: '', own: false, team: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, rude: 0, ears: new Map() });
+    Object.assign(this, { open: false, place: '', there: false, number: 0, waiting: false, squad: '', from: '', own: false, team: null, crewPass: null, state: 'ute', code: '', seat: null, boss: null, locked: false, people: new Map(), problem: '', old: false, stamp: 0, line: null, me: null, tries: 0, rude: 0, ears: new Map() });
   }
 
   get inside() { return this.state === 'inne'; }
@@ -157,7 +157,7 @@ export class Room {
 
   connectOpen() {
     const { mark, size } = this.team;
-    this.connect('apen', false, new URLSearchParams({ ord: word, sted: this.place, ...(this.own ? { bare: '1' } : {}), ...(talksOpen() ? { tale: byPost() ? 'f' : '1' } : {}), ...(this.squad && this.speech !== '0' ? { flokk: this.squad, vennetale: this.speech } : {}), nr: stored(NUMBER), sperret: blocked().map((b) => b.key).join('.'), ...(mark ? { lag: mark, n: size } : {}) }));
+    this.connect('apen', false, new URLSearchParams({ ord: word, sted: this.place, ...(this.own ? { bare: '1' } : {}), ...(talksOpen() ? { tale: byPost() ? 'f' : '1' } : {}), ...(this.squad && this.speech !== '0' ? { flokk: this.squad, vennetale: this.speech, ...(this.crewPass?.code === this.squad ? { flokkbevis: this.crewPass.text } : {}) } : {}), nr: stored(NUMBER), sperret: blocked().map((b) => b.key).join('.'), ...(mark ? { lag: mark, n: size } : {}) }));
   }
 
   // Ut av den åpne lobbyen, og tilbake til rommet til laget hvis du kom derfra.
@@ -256,6 +256,7 @@ export class Room {
         const back = this.state === 'leter';
         Object.assign(this, { state: 'inne', code: String(m.code), seat: m.seat, boss: m.boss, tries: 0, problem: '', ...this.known(m), talk: m.tale === true, sure: m.sikker === true, owned: false, askedOwner: 0, number: Number.isInteger(m.tall) ? m.tall : 0, waiting: false });
         if (typeof m.nr === 'string') stored(NUMBER, m.nr);
+        if (typeof m.flokk === 'string') this.crewPass = { code: this.code, text: m.flokk }; // så vennene hører deg på de åpne stedene også
         if (m.nei) parentSays(false); // forelderen har tatt jaet tilbake
         for (const p of m.who ?? []) { const owner = p.eier === true; this.people.set(p.seat, { seat: p.seat, me: this.signed(p.me, owner), ...this.known(p), lag: p.lag === true, owner }); }
         if (this.me) this.post({ t: 'jeg', me: this.me });
