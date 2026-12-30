@@ -1,14 +1,12 @@
 // Studioet til Produsenten: det som huskes fra gang til gang. Alt ligger i nettleseren her. Ingen konto, ingen e-post, og ingenting om hvem du er.
 // Stjernene telles for hver mobil og datamaskin for seg. Da kan to kopier av det samme studioet legges sammen uten at noe blir borte eller telles to ganger.
-import { THINGS, starsOf, startKit, thing } from '../verden/studioting.js';
+import { FIRST, SECOND, THINGS, starsOf, startKit, studioName, thing } from '../verden/studioting.js';
 
 const LABEL = 'apeduction.tv.studio';
 const DEVICE = 'apeduction.tv.her';
 const GIVES = 3;            // stjerner for hver pris
 const LATELY = 12;          // så mange sendinger huskes, så ingen av dem gir stjerner to ganger
 
-const FIRST = ['Golden', 'Wild', 'Midnight', 'Jungle', 'Turbo', 'Royal', 'Lucky', 'Electric', 'Thunder', 'Secret', 'Cosmic', 'Hairy', 'Jumbo', 'Sunny', 'Crazy', 'Velvet'];
-const SECOND = ['Banana', 'Coconut', 'Parrot', 'Vine', 'Mango', 'Tiger', 'Volcano', 'Drum', 'Lagoon', 'Toucan', 'Comet', 'Popcorn', 'Moon', 'Papaya', 'Bongo', 'Waterfall'];
 export const RANKS = [[0, 'Runner'], [10, 'Camera operator'], [25, 'Director'], [50, 'Showrunner'], [90, 'Producer'], [150, 'Big shot'], [250, 'TV legend']];
 
 // Utseendet på skjermen. Det er bare pynt. Skal noe selges en gang, er det her det hører hjemme, og aldri blant det som virker i spillet.
@@ -69,7 +67,7 @@ export function together(a, b) {
   return s;
 }
 
-export const nameOf = (s) => { const [a, b] = s.name.split('-').map(Number); return `${FIRST[a]} ${SECOND[b]} TV`; };
+export const nameOf = (s) => studioName(s.name);
 export const shows = (s) => Object.values(s.made).reduce((n, [, v]) => n + v, 0);
 export const earned = (s) => Object.values(s.made).reduce((n, [v]) => n + v, 0) + GIVES * s.awards.length;
 const used = (s) => THINGS.reduce((n, t) => n + t.price.slice(0, s.own[t.k]).reduce((m, p) => m + p, 0), 0) + LOOKS.reduce((n, l) => n + (s.looks.includes(l.k) ? l.price : 0), 0);

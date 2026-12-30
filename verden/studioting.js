@@ -100,3 +100,8 @@ export const crowdText = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 
 const escapes = (b) => ['hair', 'away', 'fight'].reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);
 const fair = (b) => ['even', 'brink'].reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);
 export const starsOf = (b) => (b ? listOf(b).filter((s) => s.much(b) >= 1).length : 0);
+
+// Navnet på studioet trekkes av disse ordene, og sendes som to tall. Ingen skriver noe selv.
+export const FIRST = ['Golden', 'Wild', 'Midnight', 'Jungle', 'Turbo', 'Royal', 'Lucky', 'Electric', 'Thunder', 'Secret', 'Cosmic', 'Hairy', 'Jumbo', 'Sunny', 'Crazy', 'Velvet'];
+export const SECOND = ['Banana', 'Coconut', 'Parrot', 'Vine', 'Mango', 'Tiger', 'Volcano', 'Drum', 'Lagoon', 'Toucan', 'Comet', 'Popcorn', 'Moon', 'Papaya', 'Bongo', 'Waterfall'];
+export const studioName = (name) => { const [a, b] = String(name).split('-').map(Number); return FIRST[a] && SECOND[b] ? `${FIRST[a]} ${SECOND[b]} TV` : null; };

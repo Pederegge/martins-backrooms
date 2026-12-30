@@ -118,12 +118,13 @@ function hear(d, from) {
   if (d.a === 'vent' && net.host === null) { clearTimeout(net.silent); net.tries = 0; waits('Waiting for a yes', 'The player opens the pause menu and presses LET THE TV BOSS IN.'); return; }
   if (d.a === 'opptatt') { stop('This show already has a TV boss.'); return; }
   if (d.a === 'nei') { if (net.host === null || from === net.host) stop('The player said no this time.'); return; }
-  if (d.a === 'ja' && net.host === null) { clearTimeout(net.silent); net.host = from; net.tries = 0; page('studio'); show.begin(); app.begin((what) => tell(what, net.host), d.m); awake(); return; }
+  if (d.a === 'ja' && net.host === null) { clearTimeout(net.silent); net.host = from; net.tries = 0; page('studio'); show.begin(); app.begin((what) => tell(what, net.host)); awake(); return; }
   if (from !== net.host) return;
   if (d.a === 'kart') show.map(d);
   if (d.a === 'er') show.state(d);
   if (d.a === 'syn') eyes.see(d);
   if (d.a === 'bok') app.book(d);
+  if (d.a === 'minne') app.remembers(d.s);
   if (d.a === 'nix') show.hint(d.y, 'bad');
   if (d.a === 'gjor') show.done(d);
 }

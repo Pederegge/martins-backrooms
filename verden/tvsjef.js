@@ -5,7 +5,7 @@
 import { number, short } from './fellesskap.js';
 import { level } from './nivaa.js';
 import { homeApe } from '../monstre/valgt.js';
-import { STRAINS, cleanKit, power, startKit } from './studioting.js';
+import { STRAINS, cleanKit, power, startKit, studioName } from './studioting.js';
 
 // Av til den er prøvd hjemme. Åpne spillet med ?tv én gang, så husker det det. ?tv=0 slår den av igjen.
 const LABEL = 'chimps.tv';
@@ -28,6 +28,7 @@ const PEACE = 300;                 // sekunder før noen kan spørre igjen etter
 const BOOK = 2;                    // sekunder mellom hver gang nettsiden får boka over sendingen
 const GAMES = { spill: { most: 20, wait: 18 }, gjett: { most: 6, wait: 10 } }; // minispillene og gjetningene på nettsiden gir budsjett: høyst så mye, og så lenge mellom hver gang
 // Studioene som har vært her, så Produsenten kan fortsette på en annen mobil eller datamaskin. De ligger bare i nettleseren her.
+// Den som slippes inn, får bare det studioet som er deres. Er siden helt ny, er det spilleren som velger om den skal få et av dem, i pausemenyen.
 const KEPT = 'chimps.studioer';
 const [KEEPS, BIGGEST] = [4, 900]; // så mange, og så mange tegn kan hvert av dem være
 
@@ -85,16 +86,21 @@ export class TvShow {
 
   button() {
     if (this.waiting) return [{ name: 'LET THE TV BOSS IN', about: 'They make trouble, and help you survive it', run: () => this.letIn() }];
-    if (this.mine) return [{ name: 'KICK OUT THE TV BOSS', about: 'They cannot do anything after that', run: () => this.kick() }];
+    if (this.mine) return [...this.lost.map((o) => ({ name: `GIVE THEM ${studioName(o.n).toUpperCase()}`, about: 'Their TV studio from last time, with all the stars', run: () => this.giveBack(o) })), { name: 'KICK OUT THE TV BOSS', about: 'They cannot do anything after that', run: () => this.kick() }];
     return [];
   }
+
+  // Studioene en helt ny side kan få tilbake.
+  get lost() { return this.blank ? kept().filter((o) => studioName(o.n)).slice(0, 2) : []; }
+
+  giveBack(o) { this.blank = false; this.room.tell('tv', { a: 'minne', s: o.s }, this.seat); this.game.sound?.once('ping'); this.room.stamp++; }
 
   letIn() {
     const [seat] = this.asks;
     if (seat === undefined) return;
     this.asks.delete(seat);
-    Object.assign(this, { seat, ratings: null, tech: none(), kit: startKit(), host: this.room.seat, power: 45, waits: {}, sent: '', beat: 0 });
-    this.room.tell('tv', { a: 'ja', m: kept().slice(0, 3) }, seat);
+    Object.assign(this, { seat, blank: false, met: false, ratings: null, tech: none(), kit: startKit(), host: this.room.seat, power: 45, waits: {}, sent: '', beat: 0 });
+    this.room.tell('tv', { a: 'ja' }, seat);
     this.tellTeam();
     this.game.sound?.once('ping');
     this.game.say('You are on TV!', 3);
@@ -151,14 +157,16 @@ export class TvShow {
   }
 
   // Det Produsenten eier fra før. Se studioting.js. Kjøper den noe midt i en sending, kommer det på nytt.
-  equips({ e, i, n, s }) {
+  equips({ e, i, n, s, o }) {
     const before = this.kit;
     this.kit = cleanKit(e);
     if (!this.ratings) this.power = power(this.kit, 'kasse', 'first');
     for (const k of Object.keys(this.kit)) if (this.kit[k] > 0 && !before[k]) this.ratings?.open.add(k);
     this.tellTeam();
     this.beat = 0;
-    keep({ i, n, s });
+    if (this.blank !== (o === 1)) { this.blank = o === 1; this.room.stamp++; }
+    if (!this.met) { this.met = true; const old = kept().find((k) => k.i === i); if (old) this.room.tell('tv', { a: 'minne', s: old.s }, this.seat); }
+    if (!this.blank) keep({ i, n, s });
   }
 
   // Et minispill på nettsiden er ferdig.

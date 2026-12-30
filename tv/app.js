@@ -1,6 +1,6 @@
 // Det som ligger mellom rommet (tv.js) og skjermene: studioet, boka over sendingen, gjetningene og hva brillene husker.
 // Skjermene lytter med app.on(navn, f). Navnene er: studio (noe i studioet endret seg), bok (boka over sendingen), slutt (en sending er ferdig),
-// gjett (et spørsmål kom, ble svart på eller er borte), jakt (noen er jaget, eller ikke lenger), minne (brillene husker studioer herfra), og er (alt om hvordan det står, fire ganger i sekundet).
+// gjett (et spørsmål kom, ble svart på eller er borte), jakt (noen er jaget, eller ikke lenger), minne (studioet kom tilbake fra brillene), og er (alt om hvordan det står, fire ganger i sekundet).
 import { cleanKit } from '../verden/studioting.js';
 import { Store, nameOf, packed, stars, unpacked } from './lager.js';
 
@@ -53,32 +53,32 @@ export class Calls {
 }
 
 export const app = {
-  heard: {}, tell: null, now: null, calls: null, last: null, chased: false, since: 0, strain: null, memory: [],
+  heard: {}, tell: null, now: null, calls: null, last: null, chased: false, since: 0, strain: null,
 
   on(name, f) { (this.heard[name] ??= []).push(f); },
   says(name, what) { for (const f of this.heard[name] ?? []) f(what); },
   get live() { return Boolean(this.tell); },
 
-  // Sluppet inn. Spillet får vite hva du eier, og brillene sier hvilke studioer som har vært der før.
-  begin(tell, kept = []) {
+  // Sluppet inn. Spillet får vite hva du eier.
+  begin(tell) {
     Object.assign(this, { tell, now: null, last: null, chased: false, since: performance.now() });
     this.calls = new Calls((what, more) => {
       if (what === 'fasit') { if (more.right) this.earns(CALL.pays, 'gjett'); this.prizes(store.record({ gjett: more.row })); }
       this.says('gjett', { what, ...more });
     });
-    const known = (Array.isArray(kept) ? kept : []).map((o) => unpacked(o?.s)).filter(Boolean);
-    // Er det samme studio, er alt fra den andre maskinen med med en gang.
-    const mine = known.find((s) => s.id === store.now.id);
-    if (mine) store.join(mine, false);
-    this.memory = store.empty ? known : [];
     this.equip();
-    if (this.memory.length) this.says('minne', this.memory.map((s) => ({ name: nameOf(s), stars: stars(s) })));
   },
 
-  // Fortsetter på et studio brillene husker.
-  carryOn(i) { const s = this.memory[i]; if (!s) return; store.join(s); this.memory = []; },
+  // Brillene hadde det samme studioet, eller spilleren ga oss et av dem som har vært der før, fordi vi er helt nye.
+  remembers(text) {
+    const old = unpacked(text);
+    if (!old || (old.id !== store.now.id && !store.empty)) return;
+    const back = store.empty;
+    store.join(old, false);
+    if (back) this.says('minne', { name: nameOf(store.now), stars: stars(store.now) });
+  },
 
-  equip() { this.tell?.({ a: 'utstyr', e: cleanKit(store.now.own), i: store.now.id, n: store.now.name, s: packed(store.now) }); },
+  equip() { this.tell?.({ a: 'utstyr', e: cleanKit(store.now.own), i: store.now.id, n: store.now.name, s: packed(store.now), ...(store.empty && { o: 1 }) }); },
 
   // Neste bølge i arenaen: hvem som kommer, og mutasjonen.
   sendWave(kinds, strain) { this.tell?.({ a: 'gjor', k: 'neste', v: kinds, ...(strain && { s: strain }) }); },
