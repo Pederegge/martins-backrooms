@@ -216,7 +216,7 @@ export class TvShow {
     const news = this.saw.splice(0);
     const pals = team?.bots.map((o) => [o.name, short(o.x), short(o.z), o.floored ? 1 : 0, o.act?.name === 'strike' && o.act.foe?.hunter ? game.monsters.indexOf(o.act.foe) : -1]); // de datastyrte apene i arenaen
     const stand = (this.stand = (this.stand ?? 0) + 1) % 5 === 1 ? net.stand : null;
-    return { g: ground, h, l, r, b, f: g, i: game.quest.lives, x: game.scare ? 1 : 0, y: homeApe(), v: level(), m: pals ?? [], e: [net.moves, ...(stand ? [['stand', stand]] : []), ...news] };
+    return { g: ground, h, l, r, b, f: g, i: game.quest.lives, x: game.scare ? 1 : 0, y: homeApe(), v: level(), m: pals ?? [], ...(stand && { o: together.room.me }), e: [net.moves, ...(stand ? [['stand', stand]] : []), ...news] };
   }
 
   // Ingen ser gjennom øynene dine lenger.
