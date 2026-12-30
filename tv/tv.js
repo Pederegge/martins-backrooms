@@ -28,7 +28,7 @@ const digits = (text) => text.replace(/\D/g, '').slice(0, 6);
 
 // --- Rommet ---
 
-const net = { line: null, seat: null, host: null, code: '', side: 'mot', tries: 0, beat: 0, retry: 0, silent: 0 };
+const net = { line: null, seat: null, host: null, code: '', side: 'mot', tries: 0, beat: 0, retry: 0, silent: 0, hello: null, folk: new Map() };
 
 function join() {
   clearTimeout(net.retry);
@@ -55,6 +55,7 @@ function stop(problem = '') {
   drop();
   net.tries = 0;
   show.reset();
+  eyes.shut();
   $('problem').textContent = problem;
   page('kode');
   ready();
@@ -64,6 +65,7 @@ function lost(code) {
   const been = net.tries > 0 || net.host !== null || document.body.dataset.page === 'studio';
   if ((WHY[code] && !(code === GONE && been)) || net.tries >= AGAIN.length || !been) { stop(WHY[code] ?? 'No contact. Try again.'); return; }
   drop();
+  eyes.shut();
   waits('Lost the signal', 'Trying to get back to the game.');
   net.retry = setTimeout(join, AGAIN[net.tries++] * 1000);
 }
@@ -75,11 +77,17 @@ const tell = (d, to) => { if (net.line?.readyState === 1) net.line.send(JSON.str
 function take(m) {
   if (m.t === 'hei') {
     net.seat = m.seat;
+    net.hello = m;
+    net.folk = new Map((m.who ?? []).map((p) => [p.seat, p]));
     if (m.boss === m.seat) { net.tries ||= 1; lost(GONE); return; } // ingen spiller her. Siden skal aldri holde et rom åpent alene
     net.line.send(JSON.stringify({ t: 'jeg', me: { tv: 1, s: net.side } }));
     waits('Calling the studio', '');
     net.silent = setTimeout(() => stop('This game cannot be on TV yet. It needs the newest version.'), 6000);
   }
+  if (m.t === 'inn') net.folk.set(m.seat, { ...m, t: undefined });
+  if (m.t === 'jeg' && net.folk.has(m.f)) net.folk.get(m.f).me = m.me;
+  if (m.t === 'borte') net.folk.delete(m.seat);
+  if (['inn', 'jeg', 'borte', 'p'].includes(m.t)) eyes.friend(m);
   if (m.t === 'borte') {
     if (m.boss === net.seat) { net.tries ||= 1; lost(GONE); return; }
     if (m.seat === net.host) { net.host = null; show.reset(); join2(); }
@@ -88,7 +96,7 @@ function take(m) {
 }
 
 // Den som slapp deg inn, gikk. Spør de andre.
-function join2() { drop(); waits('Calling the studio', ''); net.tries = 1; net.retry = setTimeout(join, 500); }
+function join2() { drop(); eyes.shut(); waits('Calling the studio', ''); net.tries = 1; net.retry = setTimeout(join, 500); }
 
 function hear(d, from) {
   if (d.a === 'av') { if (net.host === null && document.body.dataset.page === 'vent') { stop('TV is not turned on in this game.'); } return; }
@@ -99,13 +107,14 @@ function hear(d, from) {
   if (from !== net.host) return;
   if (d.a === 'kart') show.map(d);
   if (d.a === 'er') show.state(d);
+  if (d.a === 'syn') eyes.see(d);
   if (d.a === 'nix') show.hint(d.y, 'bad');
   if (d.a === 'gjor') show.done(d);
 }
 
 // Skjermen på mobilen skal ikke slukke midt i en runde.
 async function awake() { try { await navigator.wakeLock?.request('screen'); } catch { /* da slukker den som vanlig */ } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && net.host !== null) { awake(); tell({ a: 'kart?' }, net.host); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && net.host !== null) { awake(); tell({ a: 'kart?' }, net.host); eyes.ask(); } });
 
 // --- Studioet ---
 
@@ -164,7 +173,7 @@ const show = {
     if (!now?.l) { this.hint('Not right now', 'bad'); return; }
     if (now.w < now.b[k]) { this.hint('Not enough power yet', 'bad'); return; }
     if (now.c?.[k] > 0) { this.hint('Wait a moment', 'bad'); return; }
-    if (this.act(k).spot) { this.picked = this.picked === k ? null : k; this.buttons(now.b); this.hint(this.asks()); return; }
+    if (this.act(k).spot) { this.picked = this.picked === k ? null : k; if (this.picked) eyes.aside(true); this.buttons(now.b); this.hint(this.asks()); return; }
     this.picked = null;
     this.send(k);
   },
@@ -176,7 +185,9 @@ const show = {
   state(d) {
     const was = this.now;
     this.now = d;
-    if (d.k === 'ute' || !d.g) { if (this.plan || !was) { this.plan = null; this.still = null; this.picked = null; this.buttons({}); this.hint(this.asks()); } $('power').style.transform = `scaleX(${d.w / 100})`; return; }
+    $('swap').hidden = !d.g;
+    if (d.k === 'ute' || !d.g) {
+      eyes.shut(); if (this.plan || !was) { this.plan = null; this.still = null; this.picked = null; this.buttons({}); this.hint(this.asks()); } $('power').style.transform = `scaleX(${d.w / 100})`; return; }
     if (this.plan && this.plan.g !== d.g) this.plan = null; // det nye kartet er på vei
     $('floor').textContent = d.e;
     $('time').textContent = d.q ? 'RUN!' : `${Math.floor(d.t / 60)}:${String(d.t % 60).padStart(2, '0')}`;
@@ -193,10 +204,78 @@ const show = {
 
   done(d) {
     if (this.picked === d.k) this.picked = null;
+    if (!this.picked) eyes.aside(false);
+    if (d.k === 'port') eyes.post({ gjor: 'port', r: d.r });
     if (Number.isFinite(d.x)) this.flash.push({ x: d.x, z: d.z, k: d.k, from: performance.now() });
     this.hint({ port: 'The gate is coming down', monster: 'It is on its way', lys: 'Lights out!', tid: '+10 seconds', liv: 'Extra life dropped', jubel: 'They heard you!', fart: 'The monsters are faster now', sans: 'They see and hear better now' }[d.k] ?? '', 'good');
   },
 };
+
+// Det spilleren ser. Spillet tegnes i en ramme, se verden/tvblikk.js. Den hentes først når noen vil se, for den er tung for gamle mobiler.
+// Siden begynner alltid på kartet, for noe av det man ser i brillene, er skummelt.
+const eyes = {
+  on: false, away: false, ground: '', ready: false, late: 0,
+
+  get frame() { return $('eyes'); },
+  post(what) { if (this.ground) this.frame.contentWindow?.postMessage(what, location.origin); },
+  ask() { tell({ a: 'se', on: this.on }, net.host); },
+
+  turn(on) {
+    Object.assign(this, { on, away: false });
+    show.picked = null;
+    if (show.now?.b) show.buttons(show.now.b);
+    this.ask();
+    this.draw();
+    show.hint(on && !this.ready ? 'Building the picture' : show.asks());
+  },
+
+  // Skal du peke på kartet, vises det så lenge.
+  aside(away) { if (this.on && this.away !== away) { this.away = away; this.draw(); } },
+
+  draw() {
+    const shown = this.on && !this.away;
+    this.frame.hidden = !shown;
+    $('swap').innerHTML = shown ? `${icon('<path d="M5 8l7-3 8 3 7-3v19l-7 3-8-3-7 3zM12 5v19M20 8v19"/>')}MAP` : `${icon('<path d="M3 16s5-8 13-8 13 8 13 8-5 8-13 8S3 16 3 16z"/><circle cx="16" cy="16" r="4"/>')}THEIR EYES`;
+    $('swap').setAttribute('aria-pressed', shown);
+    if (!shown) $('caught').hidden = true;
+  },
+
+  see(d) {
+    if (!this.on) return;
+    if (d.g !== this.ground) this.build(d);
+    if (this.ready !== null) this.post({ syn: d });
+    $('caught').hidden = !d.x || this.frame.hidden;
+  },
+
+  build({ g, y, v }) {
+    const [, seed, floor] = String(g).split(':');
+    Object.assign(this, { ground: g, ready: false });
+    show.hint('Building the picture');
+    clearTimeout(this.late);
+    this.late = setTimeout(() => { if (!this.ready) this.fail(); }, 60000);
+    this.frame.src = `../verden/tvblikk.html?${new URLSearchParams({ tall: seed, etasje: floor, ape: y, nivaa: v })}`;
+  },
+
+  fail() { this.turn(false); this.empty(); show.hint('This phone or computer cannot show it. Use the map', 'bad'); },
+
+  // De andre apene i rommet, uten den du ser gjennom.
+  friend(m) { const seat = m.f ?? m.seat; if (this.on && this.ready && seat !== net.host && seat !== net.seat) this.post({ rom: m }); },
+
+  heard({ blikk }) {
+    if (blikk === 'feil') this.fail();
+    if (blikk !== 'klar') return;
+    this.ready = true;
+    clearTimeout(this.late);
+    show.hint(show.asks());
+    this.post({ rom: { ...net.hello, who: [...net.folk.values()].filter((p) => p.seat !== net.host && p.me?.tv !== 1) } });
+  },
+
+  empty() { clearTimeout(this.late); if (this.ground) this.frame.src = 'about:blank'; Object.assign(this, { ground: '', ready: false }); },
+  shut() { if (!this.on && !this.ground) return; this.empty(); Object.assign(this, { on: false, away: false }); this.draw(); },
+};
+addEventListener('message', ({ data, origin, source }) => { if (origin === location.origin && source === eyes.frame.contentWindow && data?.blikk) eyes.heard(data); });
+$('swap').onclick = () => (eyes.on && eyes.away ? eyes.aside(false) : eyes.turn(!eyes.on));
+eyes.draw();
 
 // Åpningene en port kan stå i: vegg i begge ender, og gulv på begge sider. Som opening() i tvganger.js, som har det siste ordet.
 function doorways(d) {

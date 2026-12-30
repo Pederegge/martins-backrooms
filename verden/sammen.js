@@ -188,9 +188,24 @@ export class Together {
   }
 
   send(now) {
-    const { room, game } = this;
+    const { room } = this;
     if (room.alone) { this.pack.length = 0; return; }
     if (now - this.sent < EVERY) return;
+    const pose = this.posture();
+    const { last } = this;
+    const still = last && last.k === pose.k && last.s === pose.s && last.o === pose.o && ['h', 'l', 'r', 'b'].every((k) => pose[k]?.length === last[k]?.length && !pose[k]?.some((v, i) => Math.abs(v - last[k][i]) > MOVED));
+    if (still && now - this.sent < STILL) return;
+    // Begynner du å røre deg igjen, sies det først fra om at du stod stille helt til nå. Ellers ville det sett ut som du begynte for lenge siden.
+    if (!still && last && now - this.sent > 2 * EVERY) this.pack.push({ ...last, n: Math.round(now - EVERY) });
+    this.pack.push({ ...pose, n: Math.round(now) });
+    if (still || last?.k !== pose.k || last?.s !== pose.s || this.pack.length >= this.heap) this.post();
+    this.last = pose;
+    this.sent = now;
+  }
+
+  // Hvor hodet og hendene er nå.
+  posture() {
+    const { game } = this;
     const { head, camera } = game;
     const turn = camera.getWorldQuaternion(this.turn ??= camera.quaternion.clone());
     const pose = { h: [head.x, head.y, head.z, turn.x, turn.y, turn.z, turn.w].map(short) };
@@ -208,15 +223,7 @@ export class Together {
     }
     pose.k = placeOf(game.bane);
     if (game.trip || game.travelling || game.quest?.finale) pose.s = 2; // på vei et sted, og ikke til å se
-    const { last } = this;
-    const still = last && last.k === pose.k && last.s === pose.s && last.o === pose.o && ['h', 'l', 'r', 'b'].every((k) => pose[k]?.length === last[k]?.length && !pose[k]?.some((v, i) => Math.abs(v - last[k][i]) > MOVED));
-    if (still && now - this.sent < STILL) return;
-    // Begynner du å røre deg igjen, sies det først fra om at du stod stille helt til nå. Ellers ville det sett ut som du begynte for lenge siden.
-    if (!still && last && now - this.sent > 2 * EVERY) this.pack.push({ ...last, n: Math.round(now - EVERY) });
-    this.pack.push({ ...pose, n: Math.round(now) });
-    if (still || last?.k !== pose.k || last?.s !== pose.s || this.pack.length >= this.heap) this.post();
-    this.last = pose;
-    this.sent = now;
+    return pose;
   }
 
   // Så mange plasseringer i hver melding. I modusene og med venner sendes hver for seg, for der betyr det mer.

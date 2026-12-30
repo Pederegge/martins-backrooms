@@ -22,7 +22,7 @@
     <p>Your friend is in the headset. You play from here.</p>
     <fieldset>
       <legend>Whose side are you on?</legend>
-      <label class="with"><input type="radio" name="side" value="med"><b>PIP'S HACKER</b><span>With the player. Lure monsters away, give time and lives</span></label>
+      <label class="with"><input type="radio" name="side" value="med"><b>PIP</b><span>With the player. Hack the show, lure monsters away, give lives</span></label>
       <label class="against"><input type="radio" name="side" value="mot" checked><b>THE PRODUCER</b><span>Against the player. Send monsters and make great TV</span></label>
     </fieldset>
     <label for="code">Room code</label>
@@ -48,7 +48,10 @@
 <main id="studio">
   <section class="screen">
     <canvas id="map" tabindex="0" aria-label="Map of the halls seen from above"></canvas>
+    <iframe id="eyes" title="What the player sees" hidden></iframe>
+    <p id="caught" hidden>CAUGHT!</p>
     <div class="live"><i></i>LIVE</div>
+    <button type="button" id="swap" aria-pressed="false" hidden></button>
     <p id="hint" aria-live="polite"></p>
   </section>
   <section class="desk">

@@ -2,8 +2,9 @@
 // Den tar en plass i rommet med kode, men er ingen venn: den ses ikke, teller ikke som spiller og leder aldri. Rommet holder den for seg i room.tvs, se rom.js.
 // Du må si ja først, og kan kaste den ut igjen, i pausemenyen. Den som sier ja, er verten: den holder styr på strømmen, sender kartet, og sier til resten av laget hva som skjer.
 // Hva som går an, er forskjellig fra modus til modus. Endless halls står i tvganger.js.
-import { number } from './fellesskap.js';
+import { number, short } from './fellesskap.js';
 import { level } from './nivaa.js';
+import { homeApe } from '../monstre/valgt.js';
 
 // Av til den er prøvd hjemme. Åpne spillet med ?tv én gang, så husker det det. ?tv=0 slår den av igjen.
 const LABEL = 'chimps.tv';
@@ -18,6 +19,7 @@ export const TV = (() => {
 const STUDIOS = { uendelig: () => import('./tvganger.js') }; // stedene der TV-sjefen kan styre noe
 const EACH = 0.25;                 // sekunder mellom hver gang nettsiden får vite hvor alle er
 const SLOW = 1;                    // og der det ikke er noe å styre
+const EYES = 0.1;                  // og når den ser det du ser, får den vite hvor hodet, hendene og monstrene er så ofte
 const FULL = 100;                  // så mye strøm er det plass til
 const FIRST = 45;                  // og så mye er det når den kommer
 const FILLS = { easy: 2.2, medium: 3.2, hard: 4.5, legend: 6 }; // strøm i sekundet. Med snillere nivå blir det lenger mellom hver gang
@@ -29,7 +31,7 @@ const sideOf = (me) => (me?.s === 'med' ? 'med' : 'mot');
 export class TvShow {
   constructor(together) {
     const { room, game } = together;
-    Object.assign(this, { together, room, game, asks: new Map(), seat: null, host: null, studio: null, side: 'mot', tech: none(), power: FIRST, waits: {}, beat: 0, sent: '', shut: 0 });
+    Object.assign(this, { together, room, game, asks: new Map(), seat: null, host: null, studio: null, side: 'mot', tech: none(), power: FIRST, waits: {}, beat: 0, eyes: false, look: 0, sent: '', shut: 0 });
     room.on('tv', ({ seat, me }) => this.came(seat, sideOf(me)));
     room.on('tvborte', ({ seat }) => this.left(seat));
     room.on('borte', ({ seat }) => { if (seat === this.host) Object.assign(this, { host: null, seat: null }); });
@@ -64,7 +66,7 @@ export class TvShow {
 
   clear() { this.asks.clear(); this.stop(); }
 
-  stop() { this.studio?.dispose(); Object.assign(this, { seat: null, host: null, studio: null, sent: '' }); this.room.stamp++; }
+  stop() { this.studio?.dispose(); Object.assign(this, { seat: null, host: null, studio: null, eyes: false, sent: '' }); this.room.stamp++; }
 
   // --- Knappen i pausemenyen ---
 
@@ -104,6 +106,7 @@ export class TvShow {
     if (room.tvs.has(from)) {
       if (from !== this.seat || !this.mine) return;
       if (d.a === 'kart?') this.sent = '';
+      if (d.a === 'se') this.eyes = d.on === true;
       if (d.a === 'gjor' && typeof d.k === 'string') this.wants(d);
       return;
     }
@@ -135,6 +138,14 @@ export class TvShow {
   // Så langt er monstrene utviklet.
   learn(tech) { for (const k of Object.keys(this.tech)) this.tech[k] = Math.round(number(tech?.[k], 0, 2, this.tech[k])); }
 
+  // Det nettsiden trenger for å tegne det du ser. Den tegner selv, så brillene får ikke noe mer å tegne. Se tvblikk.js.
+  get sight() {
+    const { game, studio, together } = this;
+    const { chapter } = studio;
+    const { h, l, r } = together.posture();
+    return { g: studio.ground, h, l, r, m: chapter.net.twins.map((t) => t.row), d: chapter.dark ? 1 : 0, t: short(chapter.run.left), n: [chapter.run.time, chapter.run.cleared, chapter.run.fruit].map(short), i: game.quest.lives, b: chapter.pals.left.map((b) => [b.name, short(b.x), short(b.z)]), x: game.scare ? 1 : 0, y: homeApe(), v: level() };
+  }
+
   // Noe gikk bra for apen, og da vil seerne ha mer.
   reward(much) { this.power = Math.min(FULL, this.power + much); }
 
@@ -157,6 +168,7 @@ export class TvShow {
       this.power = Math.min(FULL, this.power + delta * FILLS[level()]);
       for (const k of Object.keys(this.waits)) this.waits[k] = Math.max(0, this.waits[k] - delta);
     }
+    if (this.eyes && studio && (this.look -= delta) <= 0) { this.look = EYES; room.tell('tv', { a: 'syn', ...this.sight }, this.seat); }
     if ((this.beat -= delta) > 0) return;
     this.beat = studio ? EACH : SLOW;
     if (studio && this.sent !== studio.ground) { this.sent = studio.ground; room.tell('tv', { a: 'kart', ...studio.map }, this.seat); }
