@@ -7,7 +7,7 @@ import { number, short } from './fellesskap.js';
 import * as look from './flater.js';
 import { NEXT, OPENS, Ratings } from './seertall.js';
 import { LIVES, Stage } from './tvscene.js';
-import { STRAINS, power } from './studioting.js';
+import { STRAINS, power } from './tvting.js';
 import { footing, stepsFrom } from './steder.js';
 
 const GATE = { most: 2, falls: 1.6, rises: 0.9, near: 1.9, room: 0.75 }; // hvor mange, sekunder ned og opp, og så nær kan ingen stå når den begynner, og mens den faller

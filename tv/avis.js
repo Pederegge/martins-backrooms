@@ -1,6 +1,6 @@
 // Dagens aviser: tre forsider etter sendingen, skrevet av det som skjedde. Setningene er ferdige, og ingen skriver noe selv.
 // papers(boka, mer) gir { paper, head, sub, small, kind, face, theme, viewers, studio }. face er monsteret på bildet, og kind sier hva slags sak det er. Forsidene ligger i albumet på mobilen.
-import { crowdText, starsOf } from '../verden/studioting.js';
+import { crowdText, starsOf } from '../verden/tvting.js';
 import { fits } from '../verden/klestema.js';
 
 const PAPERS = ['The Banana Times', 'Jungle Post', 'The Daily Ape', 'Treetop News', 'Coconut Weekly', 'The Morning Vine'];

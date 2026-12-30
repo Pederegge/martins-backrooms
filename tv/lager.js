@@ -1,6 +1,6 @@
 // Studioet til Produsenten: det som huskes fra gang til gang. Alt ligger i nettleseren her. Ingen konto, ingen e-post, og ingenting om hvem du er.
 // Stjernene telles for hver mobil og datamaskin for seg. Da kan to kopier av det samme studioet legges sammen uten at noe blir borte eller telles to ganger.
-import { COMBOS, FIRST, SECOND, SKINS, THINGS, starsOf, startKit, studioName, thing } from '../verden/studioting.js';
+import { COMBOS, FIRST, SECOND, SKINS, THINGS, starsOf, startKit, studioName, thing } from '../verden/tvting.js';
 
 import { cleanDeck, letters, spelled } from './kort.js';
 

@@ -12,6 +12,8 @@ import { shared } from './flater.js';
 import { LANTERN, SEAT } from './baat.js';
 import { Bazooka, HELP } from './bazooka.js';
 import { earn } from './laaser.js';
+import { loadBaked } from './metall.js';
+import { PipCall, aloft } from './pipkall.js';
 import { ARMS, SORE, glide } from '../monstre/blekksprut.js';
 import { HEAD, HULL, ROCKETS } from './lett.js';
 import { rules } from './nivaa.js';
@@ -189,10 +191,10 @@ export function shapes({ props, mats }) {
 
 const BREAK = { glow: new THREE.Vector3(0.17, 0.17, 0.19), sun: new THREE.Vector3(0.52, 0.54, 0.56) }; // lyset gjennom skyene
 
+const CALLS = 2.6;                 // så lenge etter at den dykket første gang, får Pip kontakt, se pipkall.js. Da er den under
 export class Ride {
   constructor(game, city) {
     Object.assign(this, { game, city });
-    this.hands = true;       // armene synes i brillene
     this.stage = 'om bord';  // om bord, start, knust, fart, synker, velter
     this.time = 0;
     this.step = 0;
@@ -236,11 +238,15 @@ export class Ride {
     this.click = (e) => { if (e.button === 0) this.clicked = true; };
     addEventListener('mousedown', this.click);
     this.caught = 0;         // så mange ganger titanen har tatt deg mens du startet motoren
+    loadBaked('ufo').catch((error) => console.error(error)); // skipet Pip henger under, se pipkall.js
     this.chase = new Chase(this, 0, () => this.crushed());
     game.cold = true; // blekkspruten gjøres klar i skjermkortet før den dukker opp
     game.veil.visible = true;
     game.veil.material.opacity = 1;
   }
+
+  get hands() { return !this.call; } // armene synes i brillene
+  get alone() { return Boolean(this.call); } // Mango er ikke med i klippet
 
   // Du setter deg i båten og ser framover.
   sit() {
@@ -439,6 +445,8 @@ export class Ride {
     const was = this.part;
     // På de letteste gradene, og når du trenger hjelp, ryker den ved siden av også.
     const pair = [i, rules().tough <= 1 || this.ease > 0.5 ? this.nearest(at, i) : -1].filter((n) => n >= 0);
+    // Treffet som får den til å dykke første gang, tar en arm til, så kampen ikke blir for lang (Peder 30.12.2026).
+    if (pair.length === 1 && !was && this.left - 1 < PARTS[0].arms) pair.push(this.nearest(at, i));
     for (const n of pair) this.limbs[n] = false;
     this.dry = 0;
     this.hurt = 0.8;
@@ -459,6 +467,7 @@ export class Ride {
     this.roar = 2.4;
     this.hull = Math.min(HULL, this.hull + 2);
     this.boat.show(this.hull);
+    if (!this.phoned) { this.ringing = CALLS; this.aloft ??= aloft(game); }
     game.say(this.left ? `${this.left} arms left` : 'Now the head!', 3);
   }
 
@@ -520,7 +529,30 @@ export class Ride {
     if (!this.sunk) earn('bossjakt');
   }
 
-  get timed() { return this.stage === 'start' || (this.stage === 'fart' && !this.dead); } // klokka går til blekkspruten er død
+  // Pip får kontakt mens monsteret er under. Kampen står så lenge, og monsteret kommer opp på den andre siden etterpå.
+  phone() {
+    const { game } = this;
+    this.phoned = true;
+    // Båten, monsteret og alt i sjøen er borte så lenge, men regnet og lynene er der også.
+    const kept = [this.gale.rain, this.gale.heavy, this.gale.flying, this.bolts.group];
+    const gone = [...this.group.children, this.boat.root].filter((o) => o.visible && !kept.includes(o));
+    for (const o of gone) o.visible = false;
+    game.carried = 0;
+    this.engine?.set({ level: 0 });
+    this.call = new PipCall(this, this.aloft, () => {
+      this.call = null;
+      game.quest.finale = this;
+      for (const o of gone) o.visible = true;
+      const a = this.attack;
+      a.under = 1.6;
+      a.wait = Math.max(a.wait, 6);
+      this.back = 0.6; // lyset kommer tilbake
+      this.ride(0);
+      game.say('Hold on, Pip!\nSink this thing!', 3.5);
+    });
+  }
+
+  get timed() { return !this.call && (this.stage === 'start' || (this.stage === 'fart' && !this.dead)); } // klokka går til blekkspruten er død
 
   get mood() {
     if (this.wave) return { tension: 1, hunted: this.stage === 'fart' };
@@ -530,7 +562,10 @@ export class Ride {
   update(delta) {
     const { game } = this;
     if (game.light) return;
+    if (this.call) { this.call.update(delta); return; }
     this.time += delta;
+    if (this.back) { this.back = Math.max(0, this.back - delta); game.veil.material.opacity = this.back / 0.6; game.veil.visible = this.back > 0; }
+    if (this.ringing && this.stage === 'fart' && !this.dead && this.kraken.root.visible && (this.ringing = Math.max(0, this.ringing - delta)) === 0) { this.phone(); return; }
     if (this.stage === 'om bord') {
       game.veil.material.opacity = 1 - smooth(this.time, 0.15, 0.8);
       if (this.time > 0.8) { game.veil.visible = false; this.stage = 'start'; }
@@ -1351,6 +1386,7 @@ export class Ride {
     this.monsterAt = null;
     this.missed = false;
     this.dead = this.raftAt = this.crateAt = null;
+    if (this.ringing) this.ringing = 0.2; // sank du rett før Pip ringte, kommer det når monsteret er der igjen, mens det fortsatt er under
     this.gun.fill(ROCKETS);
     this.crate.visible = false;
     this.recoil = this.hurt = 0;
@@ -1381,6 +1417,8 @@ export class Ride {
   dispose() {
     if (this.gone) return;
     this.gone = true;
+    this.call?.dispose();
+    this.aloft?.dispose();
     this.chase?.dispose();
     this.chase = null;
     this.bolts.dispose();

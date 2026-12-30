@@ -781,7 +781,7 @@ export class HuntGame extends FightGame {
         const red = (this.quest?.fight && !this.quest.single) || (!this.inVR && this.arena && m.kind.title) ? RED * Math.max(m.tell, attack && !attack.done ? 0.3 + 0.7 * Math.min(1, attack.time / attack.wind) : 0) : 0.19 * m.tell;
         uAura.value.set(red, 0.07 * red, 0);
       }
-      else if (m.aura) uAura.value.set(...m.aura); // en mutasjon fra Produsenten, se verden/studioting.js
+      else if (m.aura) uAura.value.set(...m.aura); // en mutasjon fra Produsenten, se verden/tvting.js
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hurt > 0) uAura.value.addScalar(0.3 * m.hurt * m.hurt); // et kort lysglimt i det du traff, så du ser at det satt
       if (m.due) this.rage(m);

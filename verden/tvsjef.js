@@ -7,7 +7,7 @@ import { level } from './nivaa.js';
 import { homeApe } from '../monstre/valgt.js';
 import { whole } from './helstil.js';
 import { themeOf } from './klestema.js';
-import { COATS, Combos, ENTRANCES, STRAINS, cleanKit, power, startKit, studioName } from './studioting.js';
+import { COATS, Combos, ENTRANCES, STRAINS, cleanKit, power, startKit, studioName } from './tvting.js';
 
 // Av til den er prøvd hjemme. Åpne spillet med ?tv én gang, så husker det det. ?tv=0 slår den av igjen.
 const LABEL = 'chimps.tv';
@@ -171,7 +171,7 @@ export class TvShow {
     for (const { k, name } of this.combos.add(played, clock)) { this.ratings.moment('combo', 1, `Combo: ${name}`); this.room.tell('tv', { a: 'kombo', k }, this.seat); }
   }
 
-  // Det Produsenten eier fra før. Se studioting.js. Kjøper den noe midt i en sending, kommer det på nytt.
+  // Det Produsenten eier fra før. Se tvting.js. Kjøper den noe midt i en sending, kommer det på nytt.
   equips({ e, i, n, s, o, l }) {
     const before = this.kit;
     this.looks = looksOf(l);

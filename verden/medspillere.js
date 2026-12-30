@@ -32,7 +32,8 @@ export const PALS = [
   { ape: 'kiki', nerve: 0.85, wits: 0.6, restless: 0.95, react: 0.24, speed: 2.9 },
   { ape: 'pip', nerve: 0.25, wits: 0.95, restless: 0.4, react: 0.26, speed: 2.4 },
 ].map((p, pal) => ({ ...FRIENDS[pal], ...p, id: pal, pal }));
-const known = (name) => PLAYERS.find((p) => p.name === name) ?? PALS.find((p) => p.name === name);
+// Er dette navnet på en av våre? Navn som kommer over nettet, sjekkes her før de vises, så ingen kan sette inn sine egne ord på tavla.
+export const known = (name) => PLAYERS.find((p) => p.name === name) ?? PALS.find((p) => p.name === name);
 
 const TAG = [2, 9];        // navnet synes fra så nær til så langt unna, i meter
 const SIDE = 1.25;         // så langt til hver side ser de, i radianer fra dit hodet peker

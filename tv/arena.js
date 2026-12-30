@@ -1,7 +1,7 @@
 // Neste bølge i arenaen: velg inntil tre monstre og én mutasjon. Delen tegner seg i den boksen den får, og kan settes inn hvor som helst, som minispillene.
 // const next = nextWave(box, send); next.take(d) for hver melding om hvordan det står. send(slagene, mutasjonen) når valget er tatt.
 import { CELL, COLUMNS, SHOWN } from '../verden/samlebok-bilder.js';
-import { thing } from '../verden/studioting.js';
+import { thing } from '../verden/tvting.js';
 
 const NAMES = { vanlig: 'Thin one', liten: 'Creep', kryper: 'Crawler', stor: 'Big one', sag: 'Saw', spytter: 'Spitter', kriger: 'Warrior', hornet: 'Horned one', mutant: 'Mutant', sagmann: 'Sword-Saw', skjold: 'Shield', kjempe: 'Giant', vakt: 'Guard' };
 const BREEDS = [['rask', '#3f8fd0'], ['lyser', '#4aa329'], ['kjempe', '#7a4aa8'], ['gull', '#e0a010']];

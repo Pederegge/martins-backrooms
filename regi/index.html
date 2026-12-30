@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../verden/bilder/ikon-2.webp">
+<title>Klippebordet</title>
+<link rel="stylesheet" href="stil.css">
+<script>
+// Noen scener er ikke med i spillet ennå. Da brukes filene som følger med scenen, og spillet er urørt.
+(() => {
+  const imports = { three: '../vendor/three.module.js' };
+  if (new URLSearchParams(location.search).get('film') === 'hand') imports['../monstre/livsform.js'] = './produsent/livsform.js';
+  document.head.append(Object.assign(document.createElement('script'), { type: 'importmap', textContent: JSON.stringify({ imports }) }));
+})();
+</script>
+<script>
+// Turen som er lagret i spillet, skal ikke røres herfra, og klippebordet skal aldri inn i rommene der andre spiller.
+(() => {
+  window.KEPT = window.localStorage;
+  const all = new Map([['chimps.helse', '1']]);
+  const memory = { getItem: (k) => all.get(String(k)) ?? null, setItem: (k, v) => { all.set(String(k), String(v)); }, removeItem: (k) => { all.delete(String(k)); }, clear: () => all.clear(), key: (i) => [...all.keys()][i] ?? null, get length() { return all.size; } };
+  Object.defineProperty(window, 'localStorage', { value: memory, configurable: true });
+  const { fetch } = window;
+  window.fetch = (what, how) => (new URL(what.url ?? what, location.href).origin === location.origin || String(what.url ?? what).startsWith('blob:') || String(what.url ?? what).startsWith('data:') ? fetch(what, how) : Promise.reject(new TypeError('Klippebordet er uten nett')));
+  window.WebSocket = class extends EventTarget { constructor() { super(); this.readyState = 3; setTimeout(() => { const e = new CloseEvent('close', { code: 4009, reason: 'stengt' }); this.onclose?.(e); this.dispatchEvent(e); }, 50); } send() {} close() {} };
+})();
+</script>
+</head>
+<body>
+<header>
+  <h1>Klippebordet</h1>
+  <select id="films" aria-label="Film"></select>
+  <span id="saved" role="status"></span>
+  <span class="space"></span>
+  <button id="undo" title="⌘Z">Angre</button>
+  <button id="redo" title="⇧⌘Z">Gjør om</button>
+  <button id="open">Åpne</button>
+  <button id="save" class="main">Lagre fil</button>
+  <input id="file" type="file" accept=".json" hidden>
+</header>
+<div id="stage">
+  <div id="frame">
+    <div id="view"></div>
+    <div id="touch" tabindex="0" aria-label="Bildet. Dra for å dreie kameraet."><i class="thirds"></i><i class="safe"></i></div>
+    <p id="tip"></p>
+  </div>
+  <div id="cover"><p id="loading">Laster scenen …</p></div>
+</div>
+<aside id="side"></aside>
+<footer>
+  <div id="transport">
+    <button id="first" title="Til begynnelsen (Home)">⏮</button>
+    <button id="play" class="main" title="Mellomrom">▶ Spill av</button>
+    <span id="clock">0,0 s</span>
+    <div class="switch" role="group" aria-label="Hvem ser du som"><button id="asscreen" aria-pressed="true">Skjerm</button><button id="asworn" aria-pressed="false">Briller</button></div>
+    <span class="space"></span>
+    <button id="split" title="C">Klipp her</button>
+    <button id="add">Legg til bilde</button>
+    <button id="earlier" title="Flytt klippet fram">◀</button>
+    <button id="later" title="Flytt klippet bakover">▶</button>
+    <button id="remove" title="Slett">Slett klipp</button>
+  </div>
+  <div id="line"><div id="clips"></div><div id="head"></div></div>
+</footer>
+<dialog id="box"></dialog>
+<script type="module" src="klippebord.js"></script>
+</body>
+</html>

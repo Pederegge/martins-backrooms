@@ -1,6 +1,6 @@
 // Kortspillet: en kortstokk til gangene (halls) og en til arenaen. Du eier kortene, setter sammen stokken selv, og spiller fem på hånd mens sendingen går.
 // Reglene står øverst. Skjermene bruker app.hand, app.play(i, sted), app.swap(i) og store.build(sted, stokk), se app.js. Spillet i brillene bestemmer fortsatt hva som går an og hva det koster.
-import { THINGS } from '../verden/studioting.js';
+import { THINGS } from '../verden/tvting.js';
 
 export const RULES = {
   deck: 12, copies: 2,    // så mange kort i stokken, og høyst så mange like

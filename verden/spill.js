@@ -608,9 +608,11 @@ export class Game {
       if (source.handedness === 'left' || source.handedness === 'right') this.cling(source.handedness === 'left' ? 'L' : 'R', Boolean(pad.buttons[0]?.pressed));
       // Hver knapp har én jobb, og den bytter aldri. Høyre: A bruker en evne, B hopper, trykk på stikka lader. Venstre: X bytter evne, Y er pause, trykk på stikka bytter våpen.
       // Bildet i kontrollbilde.js og listen i side.js sier det samme.
-      const names = source.handedness === 'left' ? [[4, 'pressNext'], [5, 'pressLight'], [0, 'pressFire'], [3, 'pressSwap']] : [[4, 'pressUse'], [5, 'pressJump'], [3, 'pressLoad']];
+      const names = source.handedness === 'left' ? [[4, 'pressNext'], [5, 'pressLight'], [3, 'pressSwap']] : [[4, 'pressUse'], [5, 'pressJump'], [3, 'pressLoad']];
+      const side = source.handedness === 'left' ? 'L' : 'R';
+      if (side === (this.gunHand ?? 'L')) names.push([0, 'pressFire']); // avtrekkeren på hånden med pistolen, se gunSide i kampspill.js
       for (const [button, press] of names) {
-        const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging.L);
+        const pressed = Boolean(pad.buttons[button]?.pressed) && !(press === 'pressFire' && this.clinging[side]);
         const key = `${press}-${source.handedness}`;
         if (pressed && !this[key] && ((!this.light && !this.quest?.gates?.open) || press === 'pressLight') && !(press === 'pressUse' && this.quest?.lobby?.hatch.press())) this[press]?.(); // i pausen er knappene menyens, og ved en portal er de panelets
         if (!pressed && this[key] && press === 'pressFire') this.releaseFire?.();
@@ -630,7 +632,8 @@ export class Game {
   armed(side) {
     const { chapter } = this.quest ?? {};
     if (chapter?.building || chapter?.match || this.loose?.held) return true;
-    return side === 'R' ? Boolean(this.bow?.owned || chapter?.gun?.owned || chapter?.arms?.gat?.owned || chapter?.archery || this.launcher?.owned || this.fencing) : Boolean(this.blaster?.owned);
+    if (this.blaster?.owned && side === this.gunHand) return true;
+    return side === 'R' && Boolean(this.bow?.owned || chapter?.gun?.owned || chapter?.arms?.gat?.owned || chapter?.archery || this.launcher?.owned || this.fencing);
   }
 
   // Er sverdet i hånden? Da lader avtrekkeren det, og du griper med sideknappen.
@@ -661,7 +664,7 @@ export class Game {
   // Har hånden noe i seg, holder den det og ikke deg.
   laden(side) {
     const { chapter, lobby, smash } = this.quest ?? {};
-    return Boolean(chapter?.throwing?.held?.[side] || chapter?.play?.held?.[side] || chapter?.camp?.held?.[side] || chapter?.village?.play.held[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hatch.play?.busy(side) || lobby?.hammer?.side === side || this.banner?.side === side || (side === 'R' && (this.launcher?.owned || this.racking || this.blaster?.wants)) || (this.loose?.held && this.loose.side === side));
+    return Boolean(chapter?.throwing?.held?.[side] || chapter?.play?.held?.[side] || chapter?.camp?.held?.[side] || chapter?.village?.play.held[side] || smash?.throwing?.held?.[side] || lobby?.toys?.held?.[side] || lobby?.hatch.play?.busy(side) || lobby?.hammer?.side === side || this.banner?.side === side || (side === 'R' && this.launcher?.owned) || (side !== (this.gunHand ?? 'L') && (this.racking || this.blaster?.wants)) || (this.loose?.held && this.loose.side === side));
   }
 
   // Hvor kontrollerne er akkurat nå, sett fra stuegulvet, og hvilken vei de peker.
@@ -1231,7 +1234,7 @@ export class Game {
     }
     if (this.running) {
       const { trip: open } = this;
-      const { dressed } = this.quest?.chapter ?? {}; // våpen, kasser og aper som lages etter at banen er åpnet
+      const dressed = this.quest?.chapter?.dressed ?? this.quest?.studio?.ready; // våpen, kasser og aper som lages etter at banen er åpnet
       if (dressed && !(await this.inTunnel(trip, new Patience(dressed, DRESSES)))) return;
       const readying = new Readying(this);
       if (this.forehand) readying.drawn = this.forehand.drawn; // det er alt gjort klart

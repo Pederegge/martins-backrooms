@@ -1,7 +1,7 @@
 // Det som ligger mellom rommet (tv.js) og skjermene: studioet, boka over sendingen, gjetningene og hva brillene husker.
 // Skjermene lytter med app.on(navn, f). Navnene er: studio (noe i studioet endret seg), bok (boka over sendingen), slutt (en sending er ferdig, med reprisen i clips og avisene i pages),
 // gjett (et spørsmål kom, ble svart på eller er borte), jakt (noen er jaget, eller ikke lenger), minne (studioet kom tilbake fra brillene), kort (hånden endret seg), spilt (et kort gikk, eller ikke), kombo (to kort passet sammen), og er (alt om hvordan det står, fire ganger i sekundet).
-import { cleanKit } from '../verden/studioting.js';
+import { cleanKit } from '../verden/tvting.js';
 import { themeOf } from '../verden/klestema.js';
 import { clip, emptyAlbum, papers } from './avis.js';
 import { Hand, bossOf, deckOf, messageOf, priceNow, card } from './kort.js';

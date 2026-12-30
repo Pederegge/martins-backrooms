@@ -7,7 +7,7 @@ import { KINDS } from '../monstre/monster.js';
 import { FOES, HUGE, blowsOf } from './gladiator.js';
 import { SKILLS } from '../monstre/evner.js';
 import { ARENA_OPENS, ArenaRatings } from './seertall.js';
-import { STRAINS, power } from './studioting.js';
+import { STRAINS, power } from './tvting.js';
 import { LIVES, Stage } from './tvscene.js';
 
 const ACTS = {

@@ -58,7 +58,7 @@ export class RoomBoard {
     this.dot.visible = false;
     parent.add(screen, this.dot);
     this.sets = { ute: this.make([...KEYS, OPEN, STREET, LIST]), inne: this.make([STREET_IN, LEAVE, LOCK, PAGE, MIC, ...REMOVE, ...MUTE, ...MORE]), hvem: this.make([BLOCK, REPORT, BACK]), grunn: this.make([...REASON, BACK]), liste: this.make([...FREE, BACK]), apne: this.make([...PLACES, BACK]), alder: this.make([...YEAR, { ...BACK, x: -0.36 }]) };
-    this.deaf = [this.room.on('meldt', ({ ok }) => { this.told = ok ? 'SENT. TELL A GROWN-UP TOO' : 'NO CONTACT. TRY AGAIN'; }), this.room.on('sperr', () => { this.told = 'BLOCKED. YOU CAN LEAVE NOW'; })];
+    this.deaf = [this.room.on('meldt', ({ ok }) => { this.told = ok ? 'SENT. TELL A GROWN-UP TOO' : 'NO CONTACT. TRY AGAIN'; }), this.room.on('sperr', () => { this.told = this.told.startsWith('SENT') ? 'SENT. YOU NEVER MEET AGAIN' : 'BLOCKED. YOU CAN LEAVE NOW'; })];
     this.type = (e) => this.typeKey(e);
     addEventListener('keydown', this.type);
     this.draw();
@@ -175,7 +175,7 @@ export class RoomBoard {
       case 'liste': this.turn('liste'); break;
       case 'tilbake': this.typed = ''; this.turn(this.page === 'grunn' ? 'hvem' : ''); break;
       case 'meld': this.turn('grunn'); break;
-      case 'grunn': this.turn('hvem'); this.told = 'SENDING'; room.report(this.about, b.why); break;
+      case 'grunn': this.turn('hvem'); this.told = 'SENDING'; if (!this.voice.muted.has(this.about)) this.voice.mute(this.about); room.report(this.about, b.why); break;
       case 'slipp': unblock(this.listed[b.i].key); this.told = `${blocked().length}`; if (!blocked().length) this.turn(); break;
       // Ett trykk til for å være sikker.
       case 'sperr': if (this.sure === 'sperr') { room.block(this.about); this.sure = null; } else this.sure = 'sperr'; break;

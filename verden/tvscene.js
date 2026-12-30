@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CELL, SIZE } from './bane.js';
 import { number, short } from './fellesskap.js';
 import * as look from './flater.js';
-import { COATS, ENTRANCES, STRAINS } from './studioting.js';
+import { COATS, ENTRANCES, STRAINS } from './tvting.js';
 import { Drops } from './vann.js';
 
 export const LIVES = 5;                // flere liv enn dette får du ikke
