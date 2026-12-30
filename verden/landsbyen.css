@@ -1,4 +1,4 @@
-/* Landsbyen: stilen på sidene for spillere, foreldre og venner. Skogen og apene fra spillet, med skilt av utskåret tre. Peder valgte den 30.12.2026.
+/* Landsbyen: stilen på sidene for spillere, foreldre og venner. Skogen og apene fra spillet, med skilt av utskåret tre.
    Brukes av «Before you play» (helsevarsel.js) og APEduction TV (../tv/). Farger og flater står her, oppsettet av TV-siden i ../tv/tv.css. */
 @font-face { font-family: Caprasimo; src: url(skrift/caprasimo.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: Nunito; src: url(skrift/nunito.woff2) format('woff2'); font-weight: 200 1000; font-display: swap; }
