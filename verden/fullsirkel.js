@@ -52,6 +52,7 @@ const breathe = (t, i) => 0.012 * Math.sin(1.5 * t + 1.7 * i);
 // Rommet står langt over jungelen mens det varer, og alt annet er skjult. I brillene er bildet helt stille.
 const AWAY = 400;
 const SEES = ['arena-1', 'bum-3', 'jungelen-2', 'ruinbyen-2', 'oya-1', 'kopiene-1', 'basseng-1', 'gule-1', 'villmark-1', 'betong-1', 'romning-1', 'bunker-1'].map((n) => `/verden/bilder/bane-${n}.webp`);
+const READY = false; // klippet av hånden er ikke med før Peder har valgt vinkelen (30.12.2026)
 const HAND = { long: LONG, still: true, go(f) {
   const { game, suite, light: { audio } } = f;
   const from = game.inVR ? { at: STILL.eye, to: STILL.ahead } : framed(0);
@@ -246,13 +247,13 @@ const SHOTS = [
 export class FullCircle extends Cuts {
   // scene er den store jungelen, se villdag.js. done kalles i mørket når den er slutt.
   constructor(game, scene, done) {
-    super(game, SHOTS, done);
+    super(game, SHOTS.filter((s) => READY || s !== HAND), done);
     Object.assign(this, { scene, extra: [] });
     game.sound.prepare('sjimp-glad', 'sjimp-klynk2', 'blader', 'klapp', 'publikum-bra');
     scene.top.jump(EVENING, FROM);
     scene.top.hold(false);
-    game.sound.prepare('produsent-hand-2');
-    Suite.load(SEES, '/verden/bilder/produsent-hjemme.webp').then((files) => { if (!this.over) this.suite = new Suite(files); }).catch((error) => { console.error(error); }); // mangler det, hoppes bildet over
+    if (READY) game.sound.prepare('produsent-hand-2');
+    if (READY) Suite.load(SEES, '/verden/bilder/produsent-hjemme.webp').then((files) => { if (!this.over) this.suite = new Suite(files); }).catch((error) => { console.error(error); }); // mangler det, hoppes bildet over
     this.light = new LastLight(game, scene.top.both); // sola, stjerneskuddet, stillheten og melodien
   }
 
