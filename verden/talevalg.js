@@ -7,9 +7,10 @@ import { strangersTalk } from './rom.js';
 import { askMicrophone, voiceWorks } from './tale.js';
 
 const RULES = ['Only friends in your room can hear you.', 'Voices are never recorded or saved.', 'You can mute anyone when you like.'];
-const OPEN_RULES = ['In open places, apes near you can hear you.', 'We save a minute only if you are reported.', 'You can mute or block anyone.'];
+const OPEN_RULES = ['Never tell your name, age or school.', 'In open places, apes near you can hear you.', 'We save a minute only if you are reported.', 'You can mute or block anyone.'];
 const [WHITE, GREY, GOLD, RED] = ['#ffffff', '#b9c4b6', '#ffd257', '#ff9a80'];
 const LINES = [170, 216, 262];
+const CLOSE = [152, 194, 236, 278]; // når det er fire linjer
 const YEAR = 4;                    // sifre i et årstall
 
 export const voiceRow = (page = 'tale') => (voiceWorks() ? [{ name: 'VOICE CHAT', about: friendsOpen() ? 'On' : 'Off. Press to turn it on', page }] : []);
@@ -94,7 +95,8 @@ export class VoicePage {
       ['A parent must say yes first.', 'Take a break, and press Voice chat', 'on the start page.'].forEach((line, i) => text(line, at, LINES[i], 38, WHITE));
       return;
     }
-    (strangersTalk() && mayMeet() ? OPEN_RULES : RULES).forEach((line, i) => text(line, at, LINES[i], 34, WHITE));
+    const rules = strangersTalk() && mayMeet() ? OPEN_RULES : RULES;
+    rules.forEach((line, i) => text(line, at, (rules.length > LINES.length ? CLOSE : LINES)[i], 34, WHITE));
     text(told || (friendsOpen() ? 'Voice chat is on' : 'Voice chat is off'), at, 330, 42, told && !this.busy ? RED : GOLD);
   }
 }
