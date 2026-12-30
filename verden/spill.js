@@ -1227,7 +1227,7 @@ export class Game {
     }
     if (this.running) {
       const { trip: open } = this;
-      const { dressed } = this.quest?.chapter ?? {}; // våpen, kasser og aper som lages etter at banen er åpnet
+      const dressed = this.quest?.chapter?.dressed ?? this.quest?.studio?.ready; // våpen, kasser og aper som lages etter at banen er åpnet
       if (dressed && !(await this.inTunnel(trip, new Patience(dressed, DRESSES)))) return;
       const readying = new Readying(this);
       if (this.forehand) readying.drawn = this.forehand.drawn; // det er alt gjort klart
