@@ -60,15 +60,15 @@ footer { grid-area: foot; background: var(--panel); padding: 8px 14px 14px; }
 #clips { display: flex; height: 76px; }
 .clip { position: relative; flex: none; border-radius: 6px; overflow: hidden; background: #000 center / cover; box-shadow: inset 0 0 0 1px #000; cursor: pointer; }
 .clip.on { box-shadow: inset 0 0 0 2px var(--lamp); }
-.clip b { position: absolute; left: 10px; right: 8px; top: 3px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 5px #000; pointer-events: none; }
+.clip b { position: absolute; left: 14px; right: 12px; top: 3px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 5px #000; pointer-events: none; }
 .clip .trim { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
 .clip.on .trim { background: var(--lamp); }
 .trim.l { left: 0; } .trim.r { right: 0; }
 .clip .point { position: absolute; bottom: 5px; width: 11px; height: 11px; margin-left: -5.5px; background: var(--ink); border: 1px solid #000; transform: rotate(45deg); cursor: pointer; }
 .clip .point.on { background: var(--lamp); }
-.join { position: absolute; top: 16px; z-index: 2; width: 22px; height: 22px; margin: 27px 0 0 -11px; padding: 0; border-radius: 50%; background: #000; border: 2px solid var(--ink); }
+.join { position: absolute; top: 2px; z-index: 2; width: 22px; height: 22px; margin: 0 0 0 -11px; padding: 0; border-radius: 50%; background: #000; border: 2px solid var(--ink); }
 .join:hover:not(:disabled) { background: #000; border-color: var(--lamp); }
-.join.cut { background: var(--ink); clip-path: polygon(38% 0, 62% 0, 62% 100%, 38% 100%); border-radius: 0; height: 40px; margin-top: 18px; }
+.join.cut { background: var(--ink); clip-path: polygon(38% 0, 62% 0, 62% 100%, 38% 100%); border-radius: 0; height: 24px; }
 #head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ff5b4a; pointer-events: none; z-index: 3; }
 #head::before { content: ''; position: absolute; left: -5px; top: 0; border: 6px solid transparent; border-top: 9px solid #ff5b4a; }
 dialog { border: 0; border-radius: 14px; background: var(--panel); color: inherit; padding: 18px 20px; max-width: 520px; }
