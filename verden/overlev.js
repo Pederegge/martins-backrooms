@@ -540,6 +540,7 @@ export class Survival extends Secret {
     this.net.all('falt', { i: this.horde.foes.indexOf(foe), p: pay, m: mine, c: combo, x: foe.way?.x ?? null, z: foe.way?.z ?? null });
     if (foe.loot) { this.bananas += RETURNED * foe.loot; this.health = Math.min(WHOLE, this.health + foe.loot * NUT); }
     this.reward(foe, pay, mine, combo);
+    if (!mine) this.horde.booker?.spills?.(foe);
   }
 
   reward(foe, pay, mine, combo) {

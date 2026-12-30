@@ -6,6 +6,7 @@ import { number, short } from './fellesskap.js';
 import { BREEDS as FOES } from './horde.js';
 import { GEAR } from './forsvar.js';
 import { BUILD_OPENS, BuildRatings } from './seertall.js';
+import { Drops } from './tvbananer.js';
 import { STRAINS, power } from './tvting.js';
 import { ACTS, BREEDS, PICKS, Studio as Arena, WAITS, costOf } from './tvarena.js';
 
@@ -23,12 +24,14 @@ const REACH = 7;                 // så nær en plass må man trykke, i meter
 const BY = 3.2;                  // meter fra stien et bananskall kan ligge
 const NUT = 10;                  // health i overlev.js for hver nøtt
 const NUTS = 10;
+const SPILLS = [2, 0.6];         // minst så mange bananer ligger igjen etter et monster tårnene tok, og ellers så stor del av det det betaler
+const NEAR = [1.5, 0.8];         // så nær må du være for å ta dem, i meter: kroppen og hånden
 const [GRID, WIDE, YARD] = [2, 3, 13]; // kartet: ruter på to meter, så bred er stien, og så stor plassen rundt reiret
 
 export class Studio extends Arena {
   constructor(show, chapter) {
     super(show, chapter);
-    Object.assign(this, { was: this.fighting, since: 99 });
+    Object.assign(this, { was: this.fighting, since: 99, drops: new Drops(show.game.scene, (x, z) => this.high(x, z)), dropped: 0 });
     chapter.horde.booker = this;
     show.ratings.worth = LEVELS[this.level - 1].worth;
   }
@@ -92,6 +95,7 @@ export class Studio extends Arena {
       ...all, t: Math.floor(chapter.played),
       x: {
         ...all.x, w: Math.max(0, Math.ceil(chapter.left)), b: (chapter.waves + 1) % 5 === 0 ? 1 : 0, h: null, k: Object.fromEntries(Object.keys(FOES).map((k) => [k, this.open(k)])),
+        j: this.drops.rows, // bananer som ligger på bakken: [nummer, x, z, hvor mange]
         g: [this.nuts, horde.loot, Math.floor(chapter.bananas)], // nøttene som er igjen, dem som bæres bort nå, og pungen
         d: defence.slots.filter((s) => s.kind && !s.bench).map((s) => this.built(s)), // sted, slag, nivå, helse, plassen, prisen for neste nivå, det man får igjen, og valgene på det siste nivået
         o: Object.fromEntries(Object.entries(GEAR).map(([k, g]) => [k, g.price])),
@@ -202,6 +206,15 @@ export class Studio extends Arena {
     const { chapter, game } = this;
     const { horde } = chapter;
     const leads = !chapter.net.follows;
+    if (k === 'slipp') { this.drops.add(number(d.n, 0, 1e6), number(d.x, 0, this.far), number(d.z, 0, this.far), number(d.l, 1, 20)); return; }
+    if (k === 'hentet') {
+      const o = this.drops.take(d.n);
+      if (!o) return;
+      if (leads) { chapter.bananas += o.much; chapter.net.stated = 0; }
+      chapter.marks.show(new THREE.Vector3(o.x, o.y + 0.7, o.z), `+${o.much}`, '#ffe27a', game.head);
+      game.sound?.from('ping', [o.x, o.y, o.z], { level: 0.7, reach: 8 });
+      return;
+    }
     if (k === 'neste') { super.does(k, { ...d, v: (Array.isArray(d.v) ? d.v : []).filter((o) => Object.hasOwn(FOES, o)), b: null }); if (chapter.state === 'pause') chapter.tally(); return; }
     if (k === 'niva') {
       const v = Math.round(number(d.v, 1, LEVELS.length, 2));
@@ -255,6 +268,23 @@ export class Studio extends Arena {
     super.does(k, d);
   }
 
+  // Et tårn tok monsteret, og noen av bananene det hadde, ligger igjen. Den som er på bakken må hente dem.
+  spills(foe) {
+    if (!this.show.mine || this.chapter.net.follows) return;
+    this.tells('slipp', { n: ++this.dropped, x: short(foe.x), z: short(foe.z), l: Math.max(SPILLS[0], Math.round(SPILLS[1] * foe.breed.pays)) });
+  }
+
+  tells(k, more) { this.show.room.tell('tv', { a: 'gjor', k, ...more }); this.does(k, more); }
+
+  // Er noen nær nok til å ta dem?
+  fetches() {
+    if (!this.show.mine || this.chapter.net.follows || !this.drops.list.length) return;
+    const { game, chapter } = this;
+    const apes = [game.head, ...chapter.net.players.filter((p) => !p.away)];
+    const hands = game.inVR ? Object.values(game.hands()).map((h) => h.position) : [];
+    for (const o of [...this.drops.list]) if (apes.some((p) => Math.hypot(p.x - o.x, p.z - o.z) < NEAR[0]) || hands.some((p) => p.distanceTo(o) < NEAR[1])) this.tells('hentet', { n: o.n });
+  }
+
   gate() { const { chapter } = this; if (chapter.state === 'pause' && !chapter.lesson && !chapter.net.follows) chapter.left = Math.min(chapter.left, WAITS[1]); }
   get set() { return false; } // her er pausen til for å bygge, så den kortes ikke av at porten er full
   calm() { if (this.chapter.horde) this.chapter.horde.mad = 1; this.rage = 0; }
@@ -289,9 +319,12 @@ export class Studio extends Arena {
     if (this.was && !now && !this.chapter.over) this.since = 0;
     this.was = now;
     super.update(delta);
+    this.drops.update(delta);
+    this.fetches();
   }
 
   dispose() {
+    this.drops.dispose();
     const { horde } = this.chapter;
     if (horde?.booker === this) horde.booker = null;
     super.dispose();

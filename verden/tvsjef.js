@@ -158,6 +158,7 @@ export class TvShow {
     if (this.power < cost) { no('Not enough budget'); return; }
     const played = ['niva', 'bygg', 'opp', 'selg'].includes(k) ? [] : k === 'neste' ? [...rest.v.map((o) => `a_${o}`), ...(rest.s ? [`m_${rest.s}`] : [])] : k === 'en' ? [`a_${rest.n}`] : k === 'klar' ? [] : k === 'mutant' ? [`m_${rest.s}`] : [k];
     this.power -= cost;
+    if (played.length) this.together.basket.card?.(); // den på mobilen er med på kurven, se felleskurv.js
     this.waits[k] = act.wait;
     this.beat = 0;
     this.room.tell('tv', { a: 'gjor', k, ...rest }); // til alle, også nettsiden, som ser at det gikk
@@ -216,7 +217,7 @@ export class TvShow {
     const news = this.saw.splice(0);
     const pals = team?.bots.map((o) => [o.name, short(o.x), short(o.z), o.floored ? 1 : 0, o.act?.name === 'strike' && o.act.foe?.hunter ? game.monsters.indexOf(o.act.foe) : -1]); // de datastyrte apene i arenaen
     const stand = (this.stand = (this.stand ?? 0) + 1) % 5 === 1 ? net.stand : null;
-    return { g: ground, h, l, r, b, f: g, i: game.quest.lives, x: game.scare ? 1 : 0, y: homeApe(), v: level(), m: pals ?? [], ...(stand && { o: together.room.me }), e: [net.moves, ...(stand ? [['stand', stand]] : []), ...news] };
+    return { g: ground, h, l, r, b, f: g, i: game.quest.lives, x: game.scare ? 1 : 0, y: homeApe(), v: level(), m: pals ?? [], ...(this.studio.drops && { q: this.studio.drops.rows }), ...(stand && { o: together.room.me }), e: [net.moves, ...(stand ? [['stand', stand]] : []), ...news] };
   }
 
   // Ingen ser gjennom øynene dine lenger.
