@@ -43,7 +43,7 @@ export const MIDDLE = { x: (START.x + 0.5) * CELL, z: ((INSIDE[0] + INSIDE[1]) /
 const SAVED = 'apeduction.gladiator';
 
 // Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
-const FOES = {
+export const FOES = {
   sagmann: { cost: 2, from: 6 }, mutant: { cost: 2, from: 4 },
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
   spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
@@ -94,13 +94,13 @@ export function chiefOf(wave, bodies, random = Math.random, met = 'titan') {
 }
 
 // Fiendene i en bølge, i den rekkefølgen de kommer. To like kommer sjelden etter hverandre, og bossen kommer sist.
-// ready er slagene som er hentet.
-export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES)), chief = GUNMAN, more = MORE, bearer = false) {
-  const boss = wave % BOSS === 0 && (chief !== GUNMAN || ready.has('sag')); // miniboss er bygget av den med saga
+// ready er slagene som er hentet. booked er at Produsenten har valgt dem, og da kan de komme før de ellers gjør. Se tvarena.js.
+export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES)), chief = GUNMAN, more = MORE, bearer = false, booked = false) {
+  const boss = wave % BOSS === 0 && (chief !== GUNMAN || ready.has('sag') || booked); // miniboss er bygget av den med saga
   let left = (3 + 1.8 * (wave - 1)) * more;
   const kinds = [];
   if (boss) left = (2.5 * (wave / BOSS) * more - 0.5) * (chief in HUGE ? 0.6 : 1); // rundt de største må det være plass
-  else {
+  else if (!booked) {
     // Et nytt slag er alltid med den første gangen det kan komme. De første bølgene får bare ett av dem, så de ikke blir hardere.
     for (const k of Object.keys(FOES)) {
       if (FOES[k].from !== wave || !ready.has(k) || FOES[k].cost > left) continue;
@@ -111,7 +111,8 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
   }
   while (left >= 1) {
     const spits = kinds.filter((k) => k === 'spytter').length;
-    const free = [...ready].filter((k) => FOES[k].from <= wave && FOES[k].cost <= left && !(k === 'spytter' && spits > 1) && !(wave < ALONE[k] && kinds.includes(k)));
+    const free = [...ready].filter((k) => (booked || FOES[k].from <= wave) && FOES[k].cost <= left && !(k === 'spytter' && spits > 1) && !(wave < ALONE[k] && kinds.includes(k)));
+    if (!free.length) { if (!kinds.length) kinds.push('vanlig'); break; }
     // Trekker to og tar den tyngste, så de små blir sjeldnere etter hvert.
     const [a, b] = [0, 1].map(() => free[Math.floor(random() * free.length)]);
     const kind = wave > 5 && FOES[b].cost > FOES[a].cost ? b : a;
@@ -396,7 +397,7 @@ export class Gladiator {
   rest(seconds) {
     this.waited = 0;
     this.state = 'pause';
-    this.wait = seconds;
+    this.wait = Math.max(seconds, this.booker?.waits ?? 0);
     this.cheer(4);
   }
 
@@ -411,7 +412,8 @@ export class Gladiator {
     this.chief = boss ? chiefOf(this.wave, company ? new Set([...this.bodies].filter((k) => !(k in HUGE))) : this.bodies, Math.random, this.met) : null;
     if (boss) this.chief = { ...this.chief, blows: this.chief.blows * rules().tough * (1 + TEAM.gladiator.boss * others) };
     if (this.wave === 2 * BOSS && this.chief.kind in HUGE) try { localStorage.setItem(MET, this.chief.kind); } catch { /* da kommer den samme først neste gang */ }
-    const kinds = foesOf(this.wave, Math.random, this.kinds, this.chief?.kind, company ? TEAM.gladiator.foes * (others + 1) * tide.foes : MORE, this.shieldless && this.kinds.has('skjold'));
+    const booked = this.booker?.picks() ?? null; // Produsenten kan ha valgt hvem som kommer
+    const kinds = foesOf(this.wave, Math.random, booked ?? this.kinds, this.chief?.kind, company ? TEAM.gladiator.foes * (others + 1) * tide.foes : MORE, this.shieldless && this.kinds.has('skjold'), Boolean(booked));
     this.open(this.chief);
     this.huge?.clear();
     this.huge = this.giants[this.chief?.kind] ?? null;

@@ -1,0 +1,19 @@
+/* Neste bølge i arenaen, se arena.js. Fargene står i ../verden/landsbyen.css. */
+.next { display: grid; gap: 8px; padding: 10px 12px 12px; border: 8px solid var(--bark); border-radius: 18px; background: linear-gradient(#fbe6bbf0, #eccb8ff0), var(--grain) 0 0 / 420px #e9c993; color: var(--ink); font: 700 15px/1.25 var(--text); }
+.next h3 { margin: 0; font: 400 24px/1 var(--title); }
+.next .about { margin: 0; font-weight: 800; }
+.next .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; }
+.next button { color: var(--ink); font-family: inherit; cursor: pointer; touch-action: manipulation; }
+.cards button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 4px 2px 6px; border: 0; border-radius: 12px; background: #fff6df; box-shadow: 0 3px 0 #7a4a1a; }
+.cards b { font-size: 13px; line-height: 1.1; }
+.cards em { position: absolute; left: 4px; right: 4px; top: 30px; font: 800 12px/1 var(--text); color: #fff; }
+.cards em:not(:empty) { padding: 5px 2px; border-radius: 7px; background: #2a1807e6; }
+.cards button:disabled .face { filter: grayscale(1) brightness(.45); }
+.cards button:disabled b { opacity: .7; }
+.cards [aria-pressed=true] { background: #ffd66b; box-shadow: 0 0 0 4px var(--gold), 0 6px 0 #7a4a1a; }
+.cards [aria-pressed=true] .face { filter: drop-shadow(0 0 5px var(--tone)); }
+.face { display: block; width: 62px; aspect-ratio: 1; }
+.breeds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.breeds button { min-height: 44px; border: 3px solid var(--tone); border-radius: 12px; background: #fff6df; font-weight: 800; font-size: 14px; }
+.breeds [aria-pressed=true] { background: var(--tone); color: #fff; text-shadow: 0 1px 2px #000a; }
+.breeds button:disabled { opacity: .45; filter: grayscale(1); cursor: default; }

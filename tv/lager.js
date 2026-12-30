@@ -32,12 +32,14 @@ export const AWARDS = [
   { k: 'lab', name: 'Clever mixer', says: 'Find the recipe in three tries', test: (s) => s.best.lab >= 4 },
   { k: 'klipp', name: 'Sharp scissors', says: 'Get 20 clips right in the cutting room', test: (s) => s.best.klipp >= 20 },
   { k: 'ti', name: 'Ten shows', says: 'Finish ten shows', test: (s) => shows(s) >= 10 },
+  { k: 'bolge', name: 'Main event', says: 'The ape reaches wave 10 in the arena', test: (s) => s.best.bolge >= 10 },
+  { k: 'jevn', name: 'Matchmaker', says: 'Make five fair fights in one show', test: (s, b) => b && (b.l.even?.[0] ?? 0) + (b.l.brink?.[0] ?? 0) >= 5 },
 ];
 
 const token = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => (b % 36).toString(36)).join('');
 const pick = (list) => crypto.getRandomValues(new Uint8Array(1))[0] % list.length;
 const whole = (n, most = 1e6) => { const v = Math.floor(Number(n)); return Number.isFinite(v) ? Math.max(0, Math.min(most, v)) : 0; };
-const BESTS = { seere: 1e7, etasje: 999, gjett: 999, lian: 9999, lab: 9, klipp: 999 };
+const BESTS = { seere: 1e7, etasje: 999, gjett: 999, lian: 9999, lab: 9, klipp: 999, bolge: 999 };
 
 export const fresh = () => ({ id: token(8), name: `${pick(FIRST)}-${pick(SECOND)}`, made: {}, own: startKit(), look: 'tre', looks: ['tre'], awards: [], best: Object.fromEntries(Object.keys(BESTS).map((k) => [k, 0])) });
 
@@ -123,7 +125,7 @@ export class Store {
       this.give(got - (had ?? 0), had === undefined);
       this.lately = Object.fromEntries([...Object.entries(this.lately).filter(([r]) => r !== book.r), [book.r, got]].slice(-LATELY));
     }
-    this.record({ seere: book.b, etasje: book.e }, false);
+    this.record({ seere: book.b, [book.w === 'arena' ? 'bolge' : 'etasje']: book.e }, false);
     const awards = this.judge(book);
     this.save();
     return { got, awards, real };

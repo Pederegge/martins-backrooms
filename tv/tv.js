@@ -27,10 +27,13 @@ const ACTS = {
   alarm: { name: 'Alarm plate', kind: 'bad', spot: 'Tap where to put it', icon: icon('<circle cx="16" cy="19" r="8"/><circle cx="16" cy="19" r="2.5"/><path d="M16 6v2M6 9l2 2M26 9l-2 2"/>') },
   lyd: { name: 'Spooky noise', kind: 'bad', spot: 'Tap where it comes from', icon: icon('<path d="M5 13v6h5l7 6V7l-7 6zM21 12c2 2 2 6 0 8M25 8c4 4 4 12 0 16"/>') },
   skall: { name: 'Banana peel', kind: 'help', spot: 'Tap where to drop it', icon: icon('<path d="M16 5v8M16 13c-7 1-11 6-11 12 4-1 8-4 11-9 3 5 7 8 11 9 0-6-4-11-11-12zM16 16v11"/>') },
+  en: { name: 'One more', kind: 'bad', icon: icon('<path d="M7 25V13a7 7 0 0 1 14 0v12l-3.5-2.5L14 25l-3.5-2.5zM25 5v8M21 9h8"/>') },
+  raseri: { name: 'Rage', kind: 'bad', icon: icon('<path d="M16 3c1 6 8 8 8 16a8 8 0 0 1-16 0c0-4 2-6 4-8 0 3 1 4 2 5 2-3 2-8 2-13z"/>') },
+  evne: { name: 'Power card', kind: 'help', spot: 'Tap where to drop it', icon: icon('<rect x="8" y="4" width="16" height="24" rx="3"/><path d="M17 9l-5 8h4l-1 6 5-8h-4z"/>') },
   jubel: { name: 'Cheer', kind: 'fun', icon: icon('<path d="M5 27l6-16 10 10zM19 9c0-3 3-3 3-6M23 13c3 0 3-3 6-3M22 17l5 2"/>') },
 };
 // Rekkefølgen på knappene: trøbbel, utvikling, hjelp og moro. Den er den samme hele tiden, også når noe er låst.
-const ORDER = ['port', 'monster', 'lys', 'alarm', 'lyd', 'mutant', 'fart', 'sans', 'tid', 'liv', 'skall', 'roer', 'venn', 'reklame', 'jubel'];
+const ORDER = ['port', 'monster', 'lys', 'alarm', 'lyd', 'mutant', 'en', 'raseri', 'fart', 'sans', 'tid', 'liv', 'evne', 'skall', 'roer', 'venn', 'reklame', 'jubel'];
 const KEYS = '1234567890+-qwe';
 
 const $ = (id) => document.getElementById(id);
@@ -149,7 +152,7 @@ const show = {
     if (tone) this.told = setTimeout(() => this.hint(this.asks()), 2200);
   },
 
-  asks() { const act = this.picked && this.act(this.picked); return act ? act.spot : !this.plan ? 'Ask the player to go into Endless halls' : ''; },
+  asks() { const act = this.picked && this.act(this.picked); return act ? act.spot : !this.plan ? 'Ask the player to go into Endless halls or Battle arena' : ''; },
 
   act(k) { return ACTS[k]; },
 
@@ -203,7 +206,7 @@ const show = {
     const was = this.now;
     this.now = d;
     app.watch(d);
-    $('swap').hidden = !d.g;
+    $('swap').hidden = !d.g || Boolean(d.x); // i arenaen er det bare kartet ennå
     if (d.k === 'ute' || !d.g) {
       eyes.shut(); if (this.plan || !was) { this.plan = null; this.still = null; this.picked = null; this.buttons({}); this.hint(this.asks()); } $('power').style.transform = `scaleX(${d.w / 100})`; return; }
     if (this.plan && this.plan.g !== d.g) this.plan = null; // det nye kartet er på vei
@@ -226,7 +229,7 @@ const show = {
     if (!this.picked) eyes.aside(false);
     if (d.k === 'port') eyes.post({ gjor: 'port', r: d.r, l: d.l });
     if (Number.isFinite(d.x)) this.flash.push({ x: d.x, z: d.z, k: d.k, from: performance.now() });
-    this.hint({ port: 'The gate is coming down', monster: 'It is on its way', lys: 'Lights out!', tid: `+${d.l ?? 10} seconds`, alarm: 'The plate is ready', lyd: 'They heard something', skall: 'Banana peel dropped', utlost: d.t ? 'It slipped!' : 'Somebody stepped on the alarm!', liv: 'Extra life dropped', mutant: 'Something is growing out there', roer: 'Iron pipe dropped', venn: 'A friend is on the way', reklame: 'We will be right back!', jubel: 'They heard you!', fart: 'The monsters are faster now', sans: 'They see and hear better now' }[d.k] ?? '', 'good');
+    this.hint({ port: 'The gate is coming down', monster: 'It is on its way', lys: 'Lights out!', tid: `+${d.l ?? 10} seconds`, alarm: 'The plate is ready', lyd: 'They heard something', skall: 'Banana peel dropped', utlost: d.t ? 'It slipped!' : 'Somebody stepped on the alarm!', liv: 'Extra life dropped', mutant: 'Something is growing out there', roer: 'Iron pipe dropped', evne: 'Power card dropped', en: 'One more is on its way', raseri: 'They are ANGRY!', neste: 'The next wave is ready', venn: 'A friend is on the way', reklame: 'We will be right back!', jubel: 'They heard you!', fart: 'The monsters are faster now', sans: 'They see and hear better now' }[d.k] ?? '', 'good');
   },
 };
 
@@ -523,7 +526,7 @@ function draw(t) {
   const py = (z) => v.top + z * v.size;
   const r = Math.max(9, Math.min(22, v.size * 0.85));
   // Portalen de skal til.
-  const [ux, uy] = [px((plan.u[0] + 0.5) * CELL), py((plan.u[1] + 0.5) * CELL)];
+  const [ux, uy] = !plan.u ? [-99, -99] : [px((plan.u[0] + 0.5) * CELL), py((plan.u[1] + 0.5) * CELL)];
   const light = pen.createRadialGradient(ux, uy, 0, ux, uy, r * 2.6);
   light.addColorStop(0, '#4f9d2fdd'); light.addColorStop(1, '#4f9d2f00');
   pen.fillStyle = light; disc(ux, uy, r * 2.6); pen.fill();
@@ -570,7 +573,7 @@ function draw(t) {
   show.spots.p.forEach((s, i) => ape({ ...s, x: px(s.x), z: py(s.z) }, i === 0, r));
   // Der du trykket.
   show.flash = show.flash.filter((f) => t - f.from < 700);
-  for (const f of show.flash) { const m = Math.max(0, (t - f.from) / 700); Object.assign(pen, { strokeStyle: ['liv', 'roer', 'venn', 'skall'].includes(f.k) ? '#3f8524' : '#b32a12', lineWidth: 4, globalAlpha: 1 - m }); disc(px(f.x), py(f.z), 8 + 34 * m); pen.stroke(); pen.globalAlpha = 1; }
+  for (const f of show.flash) { const m = Math.max(0, (t - f.from) / 700); Object.assign(pen, { strokeStyle: ['liv', 'roer', 'venn', 'skall', 'evne'].includes(f.k) ? '#3f8524' : '#b32a12', lineWidth: 4, globalAlpha: 1 - m }); disc(px(f.x), py(f.z), 8 + 34 * m); pen.stroke(); pen.globalAlpha = 1; }
   if (now.z) banner(v, 'PAUSE');
   if (!$('eyes').hidden && t - glimpsed > 200) glimpse(v, t);
 }

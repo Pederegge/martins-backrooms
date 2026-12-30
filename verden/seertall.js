@@ -29,6 +29,8 @@ const MOMENTS = {
   gold: [5, 'The golden coconut!'],
   fresh: [2, 'Something new!'], same: [-4, 'The same trick again'],
   saved: [11, 'A second chance!'], spoilt: [-6, 'They did not need help'], clock: [6, 'Just enough time!'], armed: [5, 'Now they can fight!'], friend: [6, 'A friend came back!'], monster: [8, 'What IS that thing?'], alarm: [7, 'They stepped on the alarm!'], slip: [8, 'It slipped on a banana!'], spooky: [3, 'What was THAT noise?'], evolve: [5, 'The monsters changed!'],
+  even: [13, 'What a fight! Dead even'], brink: [19, 'Won it with one life left!'], soft: [-8, 'That was too easy'], cruel: [-9, 'That was too cruel'], down: [2.5, 'Down it goes!'], golden: [6, 'They beat the superstar!'], boss: [18, 'THE BOSS IS DOWN!'],
+  dodge: [3.5, 'Missed by a hair!'], block: [3, 'Blocked it!'], walk: [4, 'Here they come!'], extra: [4, 'One more? Oh no!'], rage: [5, 'Now they are ANGRY!'], card: [5, 'A power card!'],
   ads: [-6, 'Nobody likes ads'], cut: [-11, 'Ads in the middle of a chase!'], roar: [3, 'The crowd goes wild!'], canned: [-1, 'Nobody else is cheering'],
 };
 const NEAR = 2.2;                    // så nær må det ha vært for at det var så vidt, i meter
@@ -46,7 +48,8 @@ const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Ratings {
   // owns er det Produsenten har fra før, og da er det åpent fra start.
-  constructor({ first = FIRST, owns = [] } = {}) {
+  constructor({ first = FIRST, owns = [], opens = OPENS } = {}) {
+    this.opens = opens;
     Object.assign(this, { heat: first, pool: 0, drift: 0, best: 0, open: new Set(owns), sum: 0, tricks: [], word: null, count: 0, clock: 0, cheer: 0 });
     this.fresh();
   }
@@ -67,7 +70,7 @@ export class Ratings {
 
   get room() { return 1 - STEEP * this.heat / 100; }
 
-  has(k) { return !OPENS[k] || this.open.has(k); }
+  has(k) { return !this.opens[k] || this.open.has(k); }
 
   // Noe skjedde. Det tar litt tid før det synes på tallet.
   moment(what, times = 1) {
@@ -121,7 +124,7 @@ export class Ratings {
       Object.assign(book, { b: Math.max(book.b, Math.round(viewers)), m: Math.round(this.sum / book.t), e: Math.max(book.e, look.floor) });
     }
     this.best = Math.max(this.best, viewers);
-    const k = Object.keys(OPENS).find((o) => !this.open.has(o) && viewers >= OPENS[o]);
+    const k = Object.keys(this.opens).find((o) => !this.open.has(o) && viewers >= this.opens[o]);
     if (k) this.open.add(k);
     return k ?? null;
   }
@@ -185,6 +188,86 @@ export class Ratings {
     if (bored) gain += bored === 2 ? FLOWS.off : FLOWS.dull;
     if (bored > this.bored) this.says(bored === 2 ? 'People are changing channel!' : 'Nothing is happening', crowd(Math.max(0, this.heat - 6)) - crowd(this.heat));
     this.bored = bored;
+    this.heat = Math.max(0, Math.min(100, this.heat + gain * delta));
+  }
+}
+
+// --- Arenaen ---
+
+// Her jages man hele tiden, så det er kampen som teller: at den er jevn. even går fra -1, altfor lett, til 1, altfor hardt. Rundt 0 kommer det seere hele tiden.
+const EVEN = {
+  calm: -0.022, hit: 0.5, last: 0.012, // i sekundet når ingenting treffer, for hvert liv, og i sekundet når bare ett liv er igjen
+  down: -0.05, near: 0.05, fair: 0.45, // for hvert monster som faller, for hvert slag som så vidt bommer, og så langt fra 0 er det fortsatt jevnt
+  gain: 2.6, close: 1.2, off: -0.5,    // spenning i sekundet når det er helt jevnt, når noe er helt inntil, og når det ikke er jevnt
+  every: 2.5, short: 14,               // sekunder mellom hvert øyeblikk av samme slag, og en bølge kortere enn dette er for lett
+};
+export const ARENA_OPENS = { liv: 250_000, skall: 350_000, raseri: 500_000, evne: 800_000 };
+
+export class ArenaRatings extends Ratings {
+  constructor(how) { super({ ...how, opens: ARENA_OPENS }); }
+
+  fresh() { super.fresh(); Object.assign(this, { even: -0.2, wave: 0, fight: 0, hurt: 0, spoke: {}, seen: new Map(), state: null }); this.book.w = 'arena'; this.book.e = 0; }
+
+  get news() { return { ...super.news, v: Math.round(this.even * 100) }; }
+
+  // Høyst ett av hvert slag om gangen, ellers går det i ett.
+  often(what, times) { if (this.clock - (this.spoke[what] ?? -99) < EVEN.every) return; this.spoke[what] = this.clock; this.moment(what, times); }
+  tilt(much) { this.even = Math.max(-1, Math.min(1, this.even + much)); }
+
+  did(k, how) {
+    const own = { en: 'extra', raseri: 'rage', evne: 'card' }[k];
+    if (own) this.moment(own); else if (k !== 'neste') super.did(k, how);
+    if (['en', 'raseri'].includes(k)) this.tilt(0.12); else if (['liv', 'evne'].includes(k)) this.tilt(-0.15);
+  }
+
+  // look har i tillegg state: sverd, pause, slag eller premie. foes har name, swing (det slår nå), open (det mistet balansen) og strain.
+  turns({ state, floor, lives, time, over, boss }) {
+    const { wave } = this;
+    if (wave && (floor < wave || over) && !this.done) {
+      this.done = true;
+      this.moment(this.book.t < SOON ? 'early' : 'final');
+      this.book.x = 1;
+      this.wave = 0;
+    } else if (this.done && floor > 0 && !over && state === 'slag') this.fresh();
+    if (this.done) return;
+    if (this.lives !== null && lives < this.lives && state === 'slag') {
+      this.moment(this.clock - this.taken < BRUTAL / 2 ? 'again' : 'caught');
+      this.taken = this.clock;
+      this.hurt += this.lives - lives;
+      this.tilt(EVEN.hit);
+      this.seen.clear();
+    }
+    if (state === 'slag' && this.state !== 'slag') { Object.assign(this, { fight: 0, hurt: 0 }); this.moment('walk'); }
+    if (this.state === 'slag' && state === 'premie') {
+      this.moment(boss ? 'boss' : lives <= 1 ? 'brink' : this.hurt > 1 ? 'cruel' : !this.hurt && (this.even < -EVEN.fair || this.fight < EVEN.short) ? 'soft' : 'even');
+      this.even *= 0.5;
+      this.seen.clear();
+    }
+    Object.assign(this, { state, wave: floor, lives, time });
+  }
+
+  flow(delta, { lives, apes, foes, ads }) {
+    this.fight += delta;
+    this.tilt((EVEN.calm + (lives <= 1 ? EVEN.calm * -1 + EVEN.last : 0)) * delta);
+    let [close, pay] = [false, 1];
+    const here = new Map();
+    for (const foe of foes) {
+      const far = Math.min(...apes.map((a) => gap(a, foe)));
+      const was = this.seen.get(foe.id);
+      close ||= far < FLOWS.reach;
+      if (far < 6) pay = Math.max(pay, foe.pay ?? 1);
+      if (was?.swing && !foe.swing && far < 3.2 && !ads && this.clock - this.taken > 1) { if (foe.open) this.often('block'); else { this.tilt(EVEN.near); this.often('dodge', lives <= 1 ? FLOWS.thrill : 1); } }
+      here.set(foe.id, { swing: foe.swing, strain: foe.strain });
+    }
+    for (const [id, was] of this.seen) if (!here.has(id)) { this.tilt(EVEN.down); if (was.strain === 'gull') this.moment('golden'); else this.often('down', was.strain ? 1.6 : 1); }
+    this.seen = here;
+    const off = Math.abs(this.even);
+    const fair = Math.max(0, 1 - off / EVEN.fair);
+    let gain = -FADES * this.heat;
+    if (foes.length && !ads) gain += off > EVEN.fair * 1.6 ? EVEN.off : this.room * (EVEN.gain * fair + (close ? EVEN.close : 0)) * pay * (lives <= 1 ? FLOWS.thrill : 1);
+    this.quiet = foes.length ? 0 : this.quiet + delta;
+    const mood = off > EVEN.fair * 1.6 ? Math.sign(this.even) : 0;
+    if (mood !== (this.mood ?? 0)) { this.mood = mood; if (mood) this.says(mood > 0 ? 'This is too hard. Help them!' : 'Too easy. Give them a real fight!', crowd(Math.max(0, this.heat - 5)) - crowd(this.heat)); }
     this.heat = Math.max(0, Math.min(100, this.heat + gain * delta));
   }
 }

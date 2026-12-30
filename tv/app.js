@@ -1,6 +1,6 @@
 // Det som ligger mellom rommet (tv.js) og skjermene: studioet, boka over sendingen, gjetningene og hva brillene husker.
 // Skjermene lytter med app.on(navn, f). Navnene er: studio (noe i studioet endret seg), bok (boka over sendingen), slutt (en sending er ferdig),
-// gjett (et spørsmål kom, ble svart på eller er borte), jakt (noen er jaget, eller ikke lenger), minne (brillene husker studioer herfra).
+// gjett (et spørsmål kom, ble svart på eller er borte), jakt (noen er jaget, eller ikke lenger), minne (brillene husker studioer herfra), og er (alt om hvordan det står, fire ganger i sekundet).
 import { cleanKit } from '../verden/studioting.js';
 import { Store, nameOf, packed, stars, unpacked } from './lager.js';
 
@@ -30,6 +30,9 @@ export class Calls {
     const hunted = d.m.some((m) => m[2] === 1);
     const lost = this.lives !== null && d.h < this.lives && d.e === this.floor;
     const down = this.floor !== null && d.e > this.floor;
+    const began = d.x && d.x.s === 'slag' && this.part !== 'slag';
+    const beaten = d.x && d.x.s === 'premie' && this.part === 'slag';
+    this.part = d.x?.s;
     if (this.floor !== null && d.e < this.floor && this.now) { this.now = null; this.tell('borte'); } // en ny runde
     Object.assign(this, { lives: d.h, floor: d.e });
     this.rest -= delta;
@@ -38,10 +41,12 @@ export class Calls {
       now.left -= delta;
       if (now.yes === null && now.left <= 0) { this.now = null; this.rest = CALL.wait / 2; this.tell('borte'); return; }
       this.calm = hunted ? 0 : this.calm + delta;
+      if (now.k === 'bolge') { if (lost) this.settle(false); else if (beaten) this.settle(true); return; }
       if (now.k === 'jakt') { if (lost) this.settle(false); else if (down || this.calm > 1.5) this.settle(true); } else if (down) this.settle(true); else if (d.q) this.settle(false);
       return;
     }
     if (this.rest > 0 || !d.l) return;
+    if (d.x) { if (began) this.ask('bolge', 'Can they beat this wave without getting caught?', 'Easy', 'No way'); return; } // i arenaen
     if (!d.q && d.t <= CALL.floor && d.t > CALL.floor - 6) this.ask('portal', 'Do they find the portal in time?', 'They make it', 'Too late');
     else if (hunted) this.ask('jakt', 'What happens now?', 'They get away', 'They get caught');
   }
@@ -75,6 +80,9 @@ export const app = {
 
   equip() { this.tell?.({ a: 'utstyr', e: cleanKit(store.now.own), i: store.now.id, n: store.now.name, s: packed(store.now) }); },
 
+  // Neste bølge i arenaen: hvem som kommer, og mutasjonen.
+  sendWave(kinds, strain) { this.tell?.({ a: 'gjor', k: 'neste', v: kinds, ...(strain && { s: strain }) }); },
+
   // Budsjett fra et minispill eller en gjetning. Spillet har det siste ordet om hvor mye.
   earns(p, g = 'spill') { this.tell?.({ a: 'spill', g, p }); },
 
@@ -106,6 +114,7 @@ export const app = {
     const delta = Math.min(2, (now - this.since) / 1000);
     this.since = now;
     if (d.k === 'ute') this.wrap();
+    this.says('er', d);
     this.calls?.watch(d, delta);
     const chased = Boolean(d.g && d.m.some((m) => m[2] === 1));
     if (chased !== this.chased) { this.chased = chased; this.says('jakt', chased); }

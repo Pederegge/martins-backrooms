@@ -1,7 +1,7 @@
 // TV-sjefen: en som ikke har briller, er med fra en nettside på mobil eller datamaskin (mappen tv/) og styrer banen rundt deg.
 // Den tar en plass i rommet med kode, men er ingen venn: den ses ikke, teller ikke som spiller og leder aldri. Rommet holder den for seg i room.tvs, se rom.js.
 // Du må si ja først, og kan kaste den ut igjen, i pausemenyen. Den som sier ja, er verten: den holder styr på budsjettet, sender kartet, og sier til resten av laget hva som skjer.
-// Hva som går an, er forskjellig fra modus til modus. Endless halls står i tvganger.js.
+// Hva som går an, er forskjellig fra modus til modus. Endless halls står i tvganger.js, og arenaen i tvarena.js.
 import { number, short } from './fellesskap.js';
 import { level } from './nivaa.js';
 import { homeApe } from '../monstre/valgt.js';
@@ -17,7 +17,7 @@ export const TV = (() => {
   } catch { return asked !== null && asked !== '0'; }
 })();
 
-const STUDIOS = { uendelig: () => import('./tvganger.js') }; // stedene der TV-sjefen kan styre noe
+const STUDIOS = { uendelig: () => import('./tvganger.js'), gladiator: () => import('./tvarena.js') }; // stedene der TV-sjefen kan styre noe
 const EACH = 0.25;                 // sekunder mellom hver gang nettsiden får vite hvor alle er
 const SLOW = 1;                    // og der det ikke er noe å styre
 const EYES = 0.1;                  // og når den ser det du ser, får den vite hvor hodet, hendene og monstrene er så ofte
@@ -133,14 +133,14 @@ export class TvShow {
   }
 
   // TV-sjefen trykket på noe. Svaret er hva som ble gjort, eller hvorfor det ikke gikk.
-  wants({ k, x, z, n, s }) {
+  wants({ k, x, z, n, s, v }) {
     const { studio } = this;
     const act = studio && Object.hasOwn(studio.acts, k) ? studio.acts[k] : null;
     if (!act) return;
     const no = (why) => this.room.tell('tv', { a: 'nix', k, n: number(n, 0, 1e6), y: why }, this.seat);
     if (this.power < act.cost) { no('Not enough budget'); return; }
     if (this.waits[k] > 0) { no('Wait a moment'); return; }
-    const made = studio.plan(k, number(x, 0, 64), number(z, 0, 64), Object.hasOwn(STRAINS, s ?? '') && this.kit[`m_${s}`] ? s : null);
+    const made = studio.plan(k, number(x, 0, 64), number(z, 0, 64), Object.hasOwn(STRAINS, s ?? '') && this.kit[`m_${s}`] ? s : null, v);
     if (typeof made === 'string') { no(made); return; }
     this.power -= act.cost;
     this.waits[k] = act.wait;
@@ -220,7 +220,7 @@ export class TvShow {
     // Gikk noen på noe? Verten sier fra til alle.
     const trod = !still && studio?.live ? studio.trod() : null;
     if (trod) { room.tell('tv', { a: 'gjor', k: 'utlost', ...trod }); studio.does('utlost', trod); this.ratings?.moment(trod.t ? 'slip' : 'alarm'); }
-    if (this.eyes && studio && (this.look -= delta) <= 0) { this.look = EYES; room.tell('tv', { a: 'syn', ...this.sight }, this.seat); }
+    if (this.eyes && studio && !studio.blind && (this.look -= delta) <= 0) { this.look = EYES; room.tell('tv', { a: 'syn', ...this.sight }, this.seat); }
     if (studio && this.ratings && (this.page -= delta) <= 0) { this.page = BOOK; this.tellBook(); }
     if ((this.beat -= delta) > 0) return;
     this.beat = studio ? EACH : SLOW;

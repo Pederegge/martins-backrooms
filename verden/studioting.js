@@ -19,17 +19,20 @@ export const POWER = {
   skall: { stun: [3, 4.5, 6], most: [1, 2, 3] },
   reklame: { pays: [25, 32, 40], lasts: [6, 7, 8] },
   jubel: { loud: [1, 1.6, 2.2] },
+  raseri: { lasts: [8, 10, 12] },
+  evne: { cost: [40, 33, 26] },
+  en: { cost: [35, 29, 23] },
   kasse: { first: [45, 60, 75, 90] },         // disse to har trinn 0, for alle har dem litt fra før
   fans: { first: [20, 24, 28, 32] },
 };
 export const power = (kit, k, what) => { const list = POWER[k][what]; const at = k === 'kasse' || k === 'fans' ? kit?.[k] ?? 0 : (kit?.[k] ?? 1) - 1; return list[Math.max(0, Math.min(list.length - 1, at))]; };
 
-// Mutasjonene. size og more ganges med det monsteret har fra før. pay er hvor mye mer seerne liker en jakt med det.
+// Mutasjonene. tough er hvor mye mer de tåler i arenaen. size og more ganges med det monsteret har fra før. pay er hvor mye mer seerne liker en jakt med det.
 export const STRAINS = {
-  kjempe: { size: 1.32, most: 1.9, pitch: 0.7, more: { chase: 0.94, reach: 1.15 }, aura: null, pay: 1.15 },
-  rask: { size: 0.68, most: 9, pitch: 1.45, more: { chase: 1.12, walk: 1.4 }, aura: [0.02, 0.1, 0.32], pay: 1.15 },
-  lyser: { size: 1, most: 9, pitch: 1.1, more: { sight: 1.35, memory: 1.4 }, aura: [0.05, 0.42, 0.08], pay: 1.2 },
-  gull: { size: 1.08, most: 9, pitch: 0.9, more: {}, aura: [0.5, 0.3, 0.03], pay: 1.6 },
+  kjempe: { size: 1.32, most: 1.9, pitch: 0.7, more: { chase: 0.94, reach: 1.15 }, aura: null, pay: 1.15, tough: 1.5 },
+  rask: { size: 0.68, most: 9, pitch: 1.45, more: { chase: 1.12, walk: 1.4 }, aura: [0.02, 0.1, 0.32], pay: 1.15, tough: 0.7 },
+  lyser: { size: 1, most: 9, pitch: 1.1, more: { sight: 1.35, memory: 1.4 }, aura: [0.05, 0.42, 0.08], pay: 1.2, tough: 1 },
+  gull: { size: 1.08, most: 9, pitch: 0.9, more: {}, aura: [0.5, 0.3, 0.03], pay: 1.6, tough: 1.25 },
 };
 
 // Alt man kan få. start er hvor langt det er kommet når man begynner. price er hva hvert trinn koster i stjerner.
@@ -43,10 +46,22 @@ export const THINGS = [
   { k: 'mutant', part: 'monsters', name: 'Mutate', start: 0, price: [5, 4, 6], says: ['Turns a monster into something worse', 'Costs less', 'Costs even less'] },
   { k: 'fart', part: 'monsters', name: 'Faster', start: 0, price: [4, 5], says: ['Makes all the monsters faster', 'Step two is open from the start'] },
   { k: 'sans', part: 'monsters', name: 'Sharper', start: 0, price: [4, 5], says: ['Makes all the monsters see and hear better', 'Step two is open from the start'] },
-  { k: 'm_rask', part: 'mutations', name: 'Zippy', start: 0, price: [4], says: ['Small, blue and very quick'] },
+  { k: 'm_rask', part: 'mutations', name: 'Zippy', start: 1, price: [0], says: ['Small, blue and very quick'] },
   { k: 'm_lyser', part: 'mutations', name: 'Glower', start: 0, price: [6], says: ['Glows green. Easy to see, and it sees you too'] },
   { k: 'm_kjempe', part: 'mutations', name: 'Biggie', start: 0, price: [8], says: ['Huge and a bit slow. The viewers love it'] },
   { k: 'm_gull', part: 'mutations', name: 'Superstar', start: 0, price: [12], says: ['Made of gold. A chase with this one gives the most viewers'] },
+  // Arenaen: hvem man kan sende inn. De fire første har alle.
+  { k: 'a_sag', part: 'fighters', name: 'The saw', start: 0, price: [3], says: ['Swings wide. Comes from wave 1'] },
+  { k: 'a_spytter', part: 'fighters', name: 'The spitter', start: 0, price: [3], says: ['Spits from far away. Comes from wave 1'] },
+  { k: 'a_kriger', part: 'fighters', name: 'The warrior', start: 0, price: [4], says: ['Fights with a sword. Comes from wave 2'] },
+  { k: 'a_hornet', part: 'fighters', name: 'The horned one', start: 0, price: [5], says: ['Has armour. Comes from wave 2'] },
+  { k: 'a_mutant', part: 'fighters', name: 'The mutant', start: 0, price: [5], says: ['Pretends to be a friend. Comes from wave 2'] },
+  { k: 'a_sagmann', part: 'fighters', name: 'Sword-Saw', start: 0, price: [6], says: ['Chains and saws. Comes from wave 4'] },
+  { k: 'a_skjold', part: 'fighters', name: 'The shield', start: 0, price: [6], says: ['Hides behind a shield. Comes from wave 4'] },
+  { k: 'a_kjempe', part: 'fighters', name: 'The giant', start: 0, price: [8], says: ['Huge and slow. Comes from wave 5'] },
+  { k: 'en', part: 'fighters', name: 'One more', start: 1, price: [0, 3, 5], says: ['Sends one more into the wave', 'Costs less', 'Costs even less'] },
+  { k: 'raseri', part: 'fighters', name: 'Rage', start: 0, price: [3, 4, 5], says: ['Everyone in the arena gets angry for 8 seconds', '10 seconds', '12 seconds'] },
+  { k: 'evne', part: 'help', name: 'Power card', start: 0, price: [3, 4, 5], says: ['Drops a power card in the arena', 'Costs less', 'Costs even less'] },
   { k: 'tid', part: 'help', name: 'More time', start: 1, price: [0, 3, 5], says: ['+10 seconds on the clock', '+14 seconds', '+18 seconds'] },
   { k: 'liv', part: 'help', name: 'Extra life', start: 0, price: [3, 4, 7], says: ['Drops an extra life, once on each floor', 'Costs less', 'Twice on each floor'] },
   { k: 'skall', part: 'help', name: 'Banana peel', start: 0, price: [3, 4, 5], says: ['A monster that steps on it falls over for 3 seconds', 'Falls over for longer, and you can have two', 'Even longer, and you can have three'] },
@@ -57,20 +72,31 @@ export const THINGS = [
   { k: 'reklame', part: 'show', name: 'Ad break', start: 1, price: [0, 3, 5], says: ['The monsters wait for 6 seconds, and you get 25', '7 seconds, and you get 32', '8 seconds, and you get 40'] },
   { k: 'jubel', part: 'show', name: 'Cheer', start: 1, price: [0, 2, 3], says: ['Lets them hear the crowd', 'A bigger crowd', 'The whole stadium'] },
 ];
-export const PARTS = [['traps', 'Traps'], ['monsters', 'Monsters'], ['mutations', 'Mutations'], ['help', 'Help'], ['show', 'Show']];
+export const PARTS = [['traps', 'Traps'], ['monsters', 'Monsters'], ['mutations', 'Mutations'], ['fighters', 'Arena'], ['help', 'Help'], ['show', 'Show']];
 export const thing = (k) => THINGS.find((t) => t.k === k);
 export const startKit = () => Object.fromEntries(THINGS.map((t) => [t.k, t.start]));
 // Bare tall som finnes, slipper inn.
 export const cleanKit = (kit) => Object.fromEntries(THINGS.map((t) => { const n = Math.floor(Number(kit?.[t.k])); return [t.k, Math.max(t.start, Math.min(t.price.length, Number.isFinite(n) ? n : 0))]; }));
 
 // Stjernene for en sending. Hver av dem har en grunn man kan se på nettsiden mens man sender.
-export const STARS = [
+const COMMON = [
   { k: 'tid', words: 'On air for 2 minutes', much: (b) => b.t / 120, says: (b) => `${Math.floor(b.t / 60)}:${String(Math.floor(b.t % 60)).padStart(2, '0')}` },
   { k: 'folk', words: '500K watching at once', much: (b) => b.b / 5e5, says: (b) => crowdText(b.b) },
   { k: 'flere', words: '2 million watching at once', much: (b) => b.b / 2e6, says: (b) => crowdText(b.b) },
+];
+export const STARS = [
+  ...COMMON,
   { k: 'unna', words: '3 close escapes', much: (b) => escapes(b) / 3, says: (b) => `${escapes(b)} of 3` },
   { k: 'etasje', words: 'The ape reaches floor 3', much: (b) => b.e / 3, says: (b) => `Floor ${b.e}` },
 ];
+// Og i arenaen, der det gjelder å gjøre kampene jevne.
+export const ARENA_STARS = [
+  ...COMMON,
+  { k: 'jevn', words: '3 fair fights', much: (b) => fair(b) / 3, says: (b) => `${fair(b)} of 3` },
+  { k: 'bolge', words: 'The ape reaches wave 6', much: (b) => b.e / 6, says: (b) => `Wave ${b.e}` },
+];
+export const listOf = (b) => (b?.w === 'arena' ? ARENA_STARS : STARS);
 export const crowdText = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : `${Math.round(n / 1000)}K`);
 const escapes = (b) => ['hair', 'away', 'fight'].reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);
-export const starsOf = (b) => (b ? STARS.filter((s) => s.much(b) >= 1).length : 0);
+const fair = (b) => ['even', 'brink'].reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);
+export const starsOf = (b) => (b ? listOf(b).filter((s) => s.much(b) >= 1).length : 0);
