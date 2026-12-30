@@ -1,6 +1,7 @@
 // Klippet med hånden til Produsenten, som en film klippebordet kan åpne. Stolen står i null og ser mot +Z, så alle tallene er målt fra den.
 import * as THREE from 'three';
 import { Cuts } from '../../verden/klipp.js';
+import { fovOf } from '../felles.js';
 import * as P from './scene.js';
 
 const HERE = new URL('./', import.meta.url).href;
@@ -8,16 +9,14 @@ const FEEDS = ['romskip-1', 'bum-3', 'arena-1', 'ruinbyen-2', 'oya-1', 'kopiene-
 export const { LONG } = P;
 export const SPOTS = { Hånden: P.HAND, Skjermen: [0, 1.80, 2.80] };
 
-// Slik begynner det: på høyre side av stolen. Kameraet glir rolig bakover til hånden kommer inn, og så skifter fokus dit.
-const DONE = 9.6; // da har kameraet stoppet
-export function clip(long) {
-  const key = (t) => {
-    const { at: [x, y, z], to, lens: fov } = P.framed(t);
-    return { t, x, y, z, yaw: Math.atan2(x - to[0], z - to[2]), pitch: Math.atan2(to[1] - y, Math.hypot(to[0] - x, to[2] - z)), roll: 0, fov };
-  };
-  return { take: 0, in: 0, out: long, join: 'dark', cam: { keys: [key(0), key(DONE)], follow: null, soft: true, vr: 'glide' },
-    focus: { stop: 2, keys: [{ t: 0, at: [...SPOTS.Skjermen], over: 0 }, { t: 5.4, at: [...SPOTS.Hånden], over: 1.4 }] } };
-}
+// Slik begynner det, etter det Peder ba om 30.12: høyre side av stolen, tett på, og kameraet tracker rolig bakover til hånden kommer inn. Så skifter fokus dit.
+// Hvert punkt er sekundet, der kameraet står og det det ser mot.
+const key = (t, [x, y, z], to, fov) => ({ t, x, y, z, yaw: Math.atan2(x - to[0], z - to[2]), pitch: Math.atan2(to[1] - y, Math.hypot(to[0] - x, to[2] - z)), roll: 0, fov });
+const setup = (long, keys, at, over) => ({ take: 0, in: 0, out: long, join: 'dark', cam: { keys, follow: null, soft: true, vr: 'glide' },
+  focus: { stop: 2, keys: [{ t: 0, at: [...SPOTS.Skjermen], over: 0 }, { t: at, at: [...SPOTS.Hånden], over }] } });
+export const clip = (long) => setup(long, [key(0, [-0.66, 1.28, 0.95], [0.02, 1.78, 2.85], fovOf(45)), key(8, [-0.92, 1.12, 0.02], [-0.36, 0.86, 0.90], fovOf(45))], 5, 1.4);
+// Oppsettet som lå ute før. Er det det som er lagret i nettleseren, er ingenting endret, og det nye vises i stedet.
+export const before = (long) => setup(long, [0, 9.6].map((t) => { const { at, to, lens } = P.framed(t); return key(t, at, to, lens); }), 5.4, 1.4);
 
 const spot = (p) => ({ at: () => new THREE.Vector3(...p), chimp: { x: p[0], z: p[2], heading: 0 } });
 

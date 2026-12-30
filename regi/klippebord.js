@@ -189,7 +189,7 @@ function pose() {
   gaze.setFromRotationMatrix(camera.matrixWorld);
   return { x: head.x, y: head.y, z: head.z, yaw: gaze.y, pitch: gaze.x, roll: gaze.z, fov: camera.fov };
 }
-const keyHere = () => { const c = clip().cam; if (!c) return null; return c.keys.length === 1 ? c.keys[0] : c.keys.find((k) => Math.abs(k.t - inTake()) < SAME) ?? null; };
+const keyHere = () => { const c = clip().cam; if (!c) return null; return c.keys.length === 1 ? c.keys[0] : c.keys.find((k) => Math.abs(k.t - inTake()) < SAME) ?? (inTake() > c.keys.at(-1).t ? c.keys.at(-1) : inTake() < c.keys[0].t ? c.keys[0] : null); }; // utenfor punktene står kameraet på det nærmeste
 
 // Kameraet er ditt fra nå. Uten bevegelse står det der du ser fra nå.
 function own() {
@@ -223,6 +223,10 @@ function steer(what, how) {
   picture(chosen);
   draw();
 }
+
+// Linsa er den samme i hele klippet, med mindre du har valgt å zoome.
+const zooms = (cam) => cam.zoom ?? cam.keys.some((k) => Math.abs(k.fov - cam.keys[0].fov) > 0.01);
+function lensTo(how) { steer('linse', (k) => { const { cam } = clip(); const fov = fovOf(how(mmOf(k.fov))); for (const o of zooms(cam) ? [k] : cam.keys) o.fov = fov; }); }
 
 // Tar med seg bevegelsen filmen har fra før, som punkter du kan flytte.
 function takeOver() {
@@ -330,9 +334,10 @@ function panel() {
 
   const lens = make('section', {}, make('h2', {}, 'Linse', make('small', { textContent: 'fullformat' })));
   const mm = mmOf(p.fov);
-  const put = (v) => steer('linse', (k) => { k.fov = fovOf(v); });
+  const put = (v) => lensTo(() => v);
   lens.append(range('Linse', 0, 1, 0.002, Math.log(mm / 12) / Math.log(150 / 12), (v) => `${Math.round(12 * (150 / 12) ** v)} mm`, (v) => put(12 * (150 / 12) ** v)),
     make('div', { className: 'row lenses' }, ...LENSES.map((v) => pressed(button(String(v), () => put(v)), Math.abs(v - mm) < 0.5))),
+    ...(cam?.keys.length > 1 ? [make('div', { className: 'row' }, ...[[false, 'Samme linse hele klippet'], [true, 'Zoom']].map(([z, text]) => pressed(button(text, () => { change('zoom', () => { cam.zoom = z; if (!z) for (const k of cam.keys) k.fov = p.fov; judge(c); }); rebuild(); }), zooms(cam) === z)))] : []),
     range('Skjevt', -20, 20, 0.5, p.roll * DEG, (v) => `${num(v)}°`, (v) => steer('skjevt', (k) => { k.roll = v / DEG; })));
   const names = Object.keys(director.named);
   if (names.length) {
@@ -643,7 +648,7 @@ touch.addEventListener('pointercancel', free);
 touch.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (worn) { tip('Bytt til Skjerm for å flytte kameraet.'); return; }
-  if (e.altKey || e.ctrlKey) steer('linse', (k) => { k.fov = fovOf(clamp(mmOf(k.fov) * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), 12, 150)); });
+  if (e.altKey || e.ctrlKey) lensTo((mm) => clamp(mm * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), 12, 150));
   else shift(e.shiftKey ? 0 : e.deltaX * 0.0012 * reach(), 0, -e.deltaY * 0.0012 * reach());
 }, { passive: false });
 
@@ -703,7 +708,7 @@ $('file').addEventListener('change', async () => {
 });
 
 for (const [id, on] of Object.entries({
-  undo: () => step(undone.back, undone.next), redo: () => step(undone.next, undone.back), open: () => $('file').click(), save,
+  again: () => { change('på nytt', () => { edit = fresh(); chosen = 0; }); rebuild(0); picture(0); }, undo: () => step(undone.back, undone.next), redo: () => step(undone.next, undone.back), open: () => $('file').click(), save,
   first: () => { stop(); go(0); }, play: () => (playing() ? stop() : play()), split, add: () => { stop(); bank(); }, earlier: () => moves(-1), later: () => moves(1), remove,
   asscreen: () => wears(false), asworn: () => wears(true),
 })) $(id).addEventListener('click', on);
@@ -750,7 +755,7 @@ async function begin() {
   film = await scene.start(game, wait);
   takes = [...film.shots];
   try { edit = JSON.parse(KEPT.getItem(STORE)); } catch { edit = null; }
-  if (!valid(edit)) edit = fresh();
+  if (!valid(edit) || (scene.before && JSON.stringify(edit.clips) === JSON.stringify([scene.before(takes[0].long)]))) edit = fresh();
   director = new Director(film, edit, { wears: () => worn });
   film.director = director;
   director.held = true;
