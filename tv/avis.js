@@ -6,8 +6,8 @@ import { fits } from '../verden/klestema.js';
 const PAPERS = ['The Banana Times', 'Jungle Post', 'The Daily Ape', 'Treetop News', 'Coconut Weekly', 'The Morning Vine'];
 const ALBUM = 'apeduction.tv.album';
 const KEEPS = 30;
-const FACES = { vanlig: 'Thin one', liten: 'Creep', kryper: 'Crawler', stor: 'Big one', sag: 'saw', spytter: 'spitter', kriger: 'warrior', hornet: 'horned one', mutant: 'mutant', sagmann: 'Sword-Saw', skjold: 'shield', kjempe: 'giant', vakt: 'guard' };
-const plain = (k) => FACES[k] ?? 'monster';
+const FACES = { vanlig: 'Thin one', liten: 'Creep', kryper: 'Crawler', stor: 'Big one', sag: 'Saw', spytter: 'Spitter', kriger: 'Warrior', hornet: 'Horned one', mutant: 'Mutant', sagmann: 'Sword-Saw', skjold: 'Shield', kjempe: 'Giant', vakt: 'Guard' };
+const plain = (k) => FACES[k] ?? 'A big one';
 
 // Sakene, de viktigste først. when sier om det skjedde, og l er linjene i boka over sendingen.
 const STORIES = [
@@ -44,7 +44,7 @@ export function papers(book, { studio = '', theme = null, outfit = null, faces =
   // Traff apen temaet, er det en egen forside. Det er den eneste gleden av det, ved siden av å være fin.
   const hit = theme ? fits(theme, outfit) : 0;
   if (hit) pages[Math.min(2, pages.length)] = { paper: names[pages.length > 2 ? 2 : pages.length], head: roll(DRESSED[hit]), sub: `Tonight's theme was ${theme.name}. ${hit === 2 ? 'The ape nailed it.' : 'The colour was right, at least.'}`, kind: 'mote', face: null, theme: theme.k };
-  const small = [`${starsOf(book)} of 5 stars`, `${crowdText(book.b)} at the most`, ...(faces.length ? [`Seen in the show: the ${plain(faces[0])}`] : [])];
+  const small = [`${starsOf(book)} of 5 stars`, `${crowdText(book.b)} at the most`, ...(faces.length ? [`Seen in the show: ${plain(faces[0])}`] : [])];
   return pages.map((p) => ({ ...p, small, viewers: book.b, stars: starsOf(book), studio, r: book.r, day: new Date().toISOString().slice(0, 10) }));
 }
 

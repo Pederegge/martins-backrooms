@@ -5,7 +5,7 @@ import { THINGS } from '../verden/studioting.js';
 export const RULES = {
   deck: 12, copies: 2,    // så mange kort i stokken, og høyst så mange like
   helps: 3, trouble: 3,   // minst så mange som hjelper apen, og så mange som lager trøbbel. I arenaen er det monstre
-  hand: 5,
+  hand: 5, foes: 2, most: 2, // på hånden er det alltid minst ett som hjelper og to som lager trøbbel, og helst ikke mer enn to som hjelper
   draws: 3, swaps: 6,     // sekunder før et nytt kort kommer når du har spilt ett, og mellom hver gang du kan bytte
 };
 const HALLS = ['port', 'lys', 'alarm', 'lyd', 'monster', 'fart', 'sans', 'tid', 'liv', 'skall', 'roer', 'venn', 'reklame', 'jubel'];
@@ -86,11 +86,14 @@ export class Hand {
     for (let i = 0; i < RULES.hand; i++) this.draw(i);
   }
 
-  // Trekker det øverste kortet. Du har alltid noe som hjelper og noe som lager trøbbel, og helst ikke to like.
+  // Trekker det øverste kortet. Helst ikke to like. Se RULES.
   draw(i) {
     if (!this.pile.length) { this.pile = shuffled(this.used); this.used = []; }
     const rest = this.cards.filter((k, n) => k && n !== i);
-    const need = [(k) => card(k).helps, (k) => !card(k).helps && card(k).kind !== 'show'].find((f) => !rest.some(f)) ?? (() => true);
+    const { place } = this;
+    const [helps, bad] = [rest.filter((k) => card(k).helps).length, rest.filter((k) => troubles(place, k)).length];
+    // Uten fiender på hånden har du ingenting å gjøre før neste bølge, og med for mye hjelp står hånden stille.
+    const need = !helps ? (k) => card(k).helps : bad < RULES.foes ? (k) => troubles(place, k) : helps >= RULES.most ? (k) => !card(k).helps : () => true;
     const from = (list) => { let at = list.findIndex((k) => need(k) && !rest.includes(k)); if (at < 0) at = list.findIndex(need); return at < 0 ? null : list.splice(at, 1)[0]; };
     this.cards[i] = from(this.pile) ?? from(this.used) ?? this.pile.shift() ?? null;
   }
