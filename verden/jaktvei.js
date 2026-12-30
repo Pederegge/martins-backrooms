@@ -44,6 +44,7 @@ const LAMPS = [[25, 4, 'kald'], [15, 3, 'syk'], [16, 14, 'kald'], [19, 17, 'bla'
 
 // Stenger det som ikke er på ruta, og tar bort det bak. Kalles rett etter carve i studio.js.
 export function seal(bane) {
+  bane.airy = open;
   const wall = (kind, x, y) => { (kind === 'v' ? bane.wallV : bane.wallH)[y * EDGES + x] = 1; };
   for (const [kind, at, from, to] of SHUT) for (let i = from; i <= to; i++) if (kind === 'v') wall('v', at, i); else wall('h', i, at);
   const kept = new Set([cellIndex(...START)]);
