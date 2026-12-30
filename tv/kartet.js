@@ -12,6 +12,7 @@ export const DYE = { rask: '#3aa0ff', lyser: '#7dff3a', kjempe: '#b06af0', gull:
 // Pynten: fargen på monstrene, og drysset når de kommer.
 const COAT = { is: '#8fd0ff', godteri: '#ff8fd0', lava: '#ff5a1e', gress: '#6fc04a', gresskar: '#ff9a1e' };
 const ENTER = { konfetti: '#ff6ac0', bananer: '#ffd83a', sno: '#eaf6ff', gnister: '#ffa02e' };
+const ALIAS = { sagboss: 'miniboss', smaastein: 'golemboss' }; // de som ikke har eget ark
 const KINDS = { spikes: 0, honey: 1, wall: 2, coconuts: 3, darts: 4 };
 const pictures = new Map();
 export const picture = (name) => { if (!pictures.has(name)) { const i = new Image(); i.src = new URL(`./bilder/${name}`, import.meta.url).href; pictures.set(name, i); } return pictures.get(name); };
@@ -60,7 +61,7 @@ export class Field {
     this.d = d; const seen = new Set();
     const put = (id, kind, [x, z], more) => { seen.add(id); let f = this.figures.get(id); if (!f) { f = { id, kind, x, z, sx: x, sz: z, turn: 0, step: Math.random() * 6, born: this.time, hit: -9 }; this.figures.set(id, f); if (!more.ape && this.look.entrance) this.poof(x, z, ENTER[this.look.entrance] ?? '#ffd06a', 14); } if (Math.hypot(x - f.x, z - f.z) > 6) Object.assign(f, { x, z }); if (more.hp < f.hp) f.hit = this.time; Object.assign(f, { sx: x, sz: z }, more); };
     d.p.forEach(([x, z], i) => put(`ape${i}`, 'ape', [x, z], { ape: true, hp: d.h ?? 0, swing: d.p[i][3], dye: [null, '#ff5a3a', '#ffc21c', '#58c03a'][i] }));
-    for (const m of d.m) put(`m${m[6]}`, m[4], m, { hits: m[2], hp: m[5], dye: DYE[m[3]], strain: m[3], down: m[7], loot: m[8] ?? 0, foe: m[6] });
+    for (const m of d.m) put(`m${m[6]}`, ALIAS[m[4]] ?? m[4], m, { tiny: m[4] === 'smaastein', hits: m[2], hp: m[5], dye: DYE[m[3]], strain: m[3], down: m[7], loot: m[8] ?? 0, foe: m[6] });
     for (const [id, f] of this.figures) if (!seen.has(id)) { this.figures.delete(id); if (!f.ape) this.poof(f.x, f.z, f.dye ?? '#d9c3a0', 9); }
   }
 
@@ -106,7 +107,7 @@ export class Field {
 
   figure(f) {
     const { pen, unit } = this; const [cell, half] = SHEETS[f.kind] ?? SHEETS.vanlig; const kind = SHEETS[f.kind] ? f.kind : 'vanlig';
-    const whole = !f.ape && !SHEETS[f.kind] && ['titan', 'kraken'].includes(f.kind) ? picture(`h-${f.kind}.webp`) : null; const i = sheet(kind, f.dye ?? (f.ape ? null : COAT[this.look.coat])); const [x, y] = this.spot(f.x, f.z); const s = unit * half * 2 * this.scale(kind) * (f.strain === 'kjempe' ? 1.45 : 1);
+    const whole = !f.ape && !SHEETS[f.kind] && ['titan', 'kraken'].includes(f.kind) ? picture(`h-${f.kind}.webp`) : null; const i = sheet(kind, f.dye ?? (f.ape ? null : COAT[this.look.coat])); const [x, y] = this.spot(f.x, f.z); const s = unit * half * 2 * this.scale(kind) * (f.strain === 'kjempe' ? 1.45 : f.tiny ? .4 : 1);
     const wide = unit * .42 * this.scale(kind) * (TOP[kind] ? .5 : 1); const rise = Math.min(1, (this.time - f.born) / .5), lunge = f.hits || f.swing ? Math.sin(this.time * 16) * 3 : 0, hurt = this.time - f.hit < .22;
     pen.fillStyle = '#0007'; pen.beginPath(); pen.ellipse(x, y, wide, wide * .5, 0, 0, 7); pen.fill();
     if (f.ape) { pen.strokeStyle = '#7fe0ec'; pen.lineWidth = 2.5; pen.beginPath(); pen.ellipse(x, y, wide * 1.5, wide * .85, 0, 0, 7); pen.stroke(); const [a, b] = [Math.sin(f.turn), Math.cos(f.turn)]; pen.fillStyle = '#7fe0ec'; pen.beginPath(); pen.moveTo(x + a * wide * 2.2, y + b * wide * 1.35); pen.lineTo(x + a * wide * 1.6 + b * 5, y + b * wide * .95 - a * 4); pen.lineTo(x + a * wide * 1.6 - b * 5, y + b * wide * .95 + a * 4); pen.fill(); }

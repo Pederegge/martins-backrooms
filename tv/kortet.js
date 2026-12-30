@@ -32,7 +32,7 @@ const SHORT = { skall: 'Banana' };
 export const mon = (k) => /^[ab]_/.test(k);
 export const nameOfCard = (k) => { const n = card(k).name.replace(/^The /, ''); return n[0].toUpperCase() + n.slice(1); };
 // miniboss i spillet er kroppen til den med saga.
-export const body = (k) => ({ miniboss: 'sag' }[k] ?? k);
+export const body = (k) => ({ miniboss: 'sag', sagboss: 'sagmann', smaastein: 'golemboss' }[k] ?? k);
 export const pic = (k) => `bilder/${mon(k) ? `m-${k.slice(2)}` : k.startsWith('m_') ? `x-${k.slice(2)}` : ART[k]}.webp`;
 export const priceToGet = (k) => THINGS.find((t) => t.k === k)?.price[0] ?? 0;
 const plain = (k) => ({ evne: 'The ape finds a power card and hits twice as hard for a while.', liv: 'The ape gets one more life.', skall: 'The next monster that attacks slips and falls over.' }[k] ?? card(k).says);
