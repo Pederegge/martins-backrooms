@@ -4,6 +4,7 @@ Tjenesten ligger på https://ape-toppliste.apeduction.workers.dev fra 27.12.2026
 
 - `tjeneste.js`: tjenesten, en Cloudflare Worker. Den bruker satsene i `verden/satser.js`, de samme som spillet.
 - `bevis.js`: beviset en spiller viser i rommene i `rom/`.
+- `tell.js` og `tallside.js`: tellingen og siden med tallene, se under.
 - `skjema.sql`: databasen (Cloudflare D1).
 - `wrangler.toml`: oppsettet.
 - `prov.mjs`: prøver alt lokalt uten konto. Se øverst i fila.
@@ -63,6 +64,24 @@ Les listen: `npx wrangler@latest d1 execute ape-toppliste --remote --command "SE
 «TELL US» i pausemenyen spør om stedet er gøy, og så hva som burde vært annerledes. Etter en modus, og når historien er over, spør regnskapet det samme én gang for hvert sted til siden lukkes. Valgene står i `verden/feilord.js`, og svarene går samme vei og ligger i samme tabell som feilene. En feil følger aldri med et slikt svar.
 
 Peder leser alt på `/svar` på tjenesten (`svarside.js`), med et passord. Brukernavnet kan være hva som helst. Siden finnes ikke før hemmeligheten er satt: `npx wrangler@latest secret put TALL`. Tjenesten må legges ut før spillet, for den gamle avviser de nye valgene.
+
+## Tellingen (av til Peder har sagt ja)
+
+Viser hva som er populært, hvor folk stopper og hva som krasjer. Den er av til `ON` i `verden/samtykke.js` er sann. Da blir «Before you play» på forsiden og tavla inne i spillet stedet for alle godkjenningene, med spørsmålet om å hjelpe oss. Bare de som sier ja, telles. Loven krever samtykke også for anonyme tall når noe leses eller lagres på utstyret (ekomloven § 3-15, vår egen lesning), og jaet må være frivillig. Derfor er knappene like, spillet er det samme uten, og det kan slås av med ett trykk under SETTINGS eller på forsiden. Et gangestykke holder små barn unna et ja, men beviser ikke at det er en voksen.
+
+- `verden/tellinger.js` er lista over alt som kan telles. Ingenting annet slipper ut av spillet eller inn i databasen. `verden/teller.js` teller, `verden/hendt.js` er måten resten av spillet sier fra på, og ordene står i `verden/samtykke.js`.
+- Dette sendes, høyst hvert femte minutt og når man slutter: korte navn og hele tall, for eksempel `{"vr": {"inn-havet": 1, "dod-havet": 2}}`.
+- Dette lagres: for hver dag én rad for briller og én for skjerm, med summene. Ikke klokkeslett, navn, konto, nummer, alder eller IP-adresse. Slettes etter ett år.
+- I nettleseren ligger `chimps.hjelp` (svaret) og `chimps.teller` (første og siste dag, stedet de er på nå, steg som er talt, og det som ikke er sendt). `chimps.teller` slettes når det blir et nei.
+- Et krasj er at siden ble borte uten å bli lukket. Går brillene tomme for strøm, telles det også.
+- Telles aldri: `/test/`, `/prove/`, `/ny-spiller/`, familiens egne briller, og nettlesere som ber om ikke å bli sporet.
+- Er tjenesten nede, venter tallene. Alle deler en grense på 600 pakker i minuttet, så ingen må gjenkjennes for å stoppe søppel. Koden er åpen, så noen kan sende falske tall.
+- Siden er `/tall`, med samme passord som `/svar`. Er det færre enn fem besøk, vises bare antallet.
+- Jaet gjelder også feilene spillet merker selv, så da er det ett valg i stedet for to.
+
+Slå den på, i denne rekkefølgen, etter et ja fra Peder: `skjema.sql` på nytt og tjenesten ut, så personvernsiden og `verden/parents.html`, og til slutt `ON`. De to siste endringene ligger klare i prosjektmappen, `telling/`. Endres det som telles, må tekstene endres først, og `ROUND` i `verden/samtykke.js` økes så alle spørres på nytt.
+
+Prøves med `node sperre/telling.cjs` og `node tjeneste/prov.mjs`.
 
 ## Juks
 

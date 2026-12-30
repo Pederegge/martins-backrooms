@@ -6,6 +6,8 @@ import { SETTINGS, settingName, stepSetting } from './innstillinger.js';
 import { canvasTexture } from './kosmos.js';
 import { glowing } from './lysramme.js';
 import { LEVELS, level, rules, setLevel } from './nivaa.js';
+import { setHelp } from './samtykke.js';
+import { PAPERS, helpRow, paper, rowsOf, titles } from './samtykke-tavle.js';
 import { EFFORT } from './satser.js';
 import * as style from './tavlestil.js';
 
@@ -55,10 +57,10 @@ export class MenuBoard {
   }
 
   // Sidene. En knapp har name, about og run. page er siden den åpner, og stay er at menyen blir stående. mark er den som gjelder nå, og note står til høyre.
-  // Står knappene ikke i en rad nedover, har hver sin box: venstre, topp, bredde og høyde i punkter. big er stor skrift midt på.
+  // Står knappene ikke i en rad nedover, har hver sin box: venstre, topp, bredde og høyde i punkter. big er stor skrift midt på, og size er størrelsen på den når knapper ved siden av hverandre skal være like.
   root() { return []; }
 
-  titles() { return { levels: 'DIFFICULTY', settings: 'SETTINGS' }; }
+  titles() { return { levels: 'DIFFICULTY', settings: 'SETTINGS', ...titles() }; }
 
   levels() {
     return [
@@ -69,8 +71,12 @@ export class MenuBoard {
 
   settings() {
     const list = SETTINGS.filter((s) => (this.game.inVR ? !s.screen : !s.vr)).map(({ id, name }) => ({ name, about: settingName(id), stay: true, run: () => { stepSetting(id); this.tried(id); } }));
-    return [...list, { name: 'BACK', about: '', stay: true, run: () => this.turn('root', 'settings') }];
+    return [...list, ...helpRow(), { name: 'BACK', about: '', stay: true, run: () => this.turn('root', 'settings') }];
   }
+
+  // Om å hjelpe oss med tall, se samtykke-tavle.js. home er siden man kommer tilbake til fra det man leser.
+  get home() { return 'help'; }
+  answered(yes) { setHelp(yes); this.turn('settings', 'help'); }
 
   // De to knappene som er like i begge menyene.
   extras() { return [{ name: 'DIFFICULTY', about: rules().name, page: 'levels' }, { name: 'SETTINGS', about: this.game.inVR ? 'Comfort, sounds and more' : 'Music, sounds and more', page: 'settings' }]; }
@@ -81,11 +87,13 @@ export class MenuBoard {
   // Bytter side. from er siden du kom fra, og da er det knappen til den som lyser.
   turn(page, from = null) {
     this.page = page;
-    this.list = this[page]();
+    this.list = this.rows();
     const pointed = !this.held.pointing && this.seen >= 0 && this.seen < this.list.length;
     this.at = pointed ? this.seen : Math.max(0, this.list.findIndex((l) => (from ? l.page === from : l.mark)));
     this.draw();
   }
+
+  rows() { return PAPERS.includes(this.page) ? rowsOf(this, this.page) : this[this.page](); }
 
   // Viser tavla. mesh skal alt stå der den hører hjemme.
   raise() {
@@ -158,7 +166,7 @@ export class MenuBoard {
 
   // Tegner siden på nytt når noe utenfor menyen er endret. first er at den første knappen skal lyse igjen.
   refresh(first = false) {
-    this.list = this[this.page]();
+    this.list = this.rows();
     if (first || this.at >= this.list.length) this.at = 0;
     this.draw();
   }
@@ -285,15 +293,16 @@ export class MenuBoard {
     pen.restore();
     glowing(pen, style.SUN, 16, () => { Object.assign(pen, { strokeStyle: style.SUN, lineWidth: 6 }); edge(); pen.stroke(); });
     style.headline(pen, this.titles()[this.page], DOTS / 2, this.high, 72, style.SUN, { room: DOTS - 90 });
-    this.paint((words, x, y, size, colour) => style.write(pen, words, x, y, size, colour, { align: 'center', room: DOTS - 80 }));
-    list.forEach(({ name, about, note, mark, big, box }, i) => {
+    if (PAPERS.includes(this.page)) paper(this);
+    else this.paint((words, x, y, size, colour) => style.write(pen, words, x, y, size, colour, { align: 'center', room: DOTS - 80 }));
+    list.forEach(({ name, about, note, mark, big, box, size = 42 }, i) => {
       const [x, y, w, h] = box ?? [40, TOP + i * ROW, DOTS - 80, ROW - GAP];
       const on = i === at;
       if (on) style.cap(pen, x, y, w, h - 7);
       else style.panel(pen, x, y, w, h, { tone: mark ? style.SUN : style.ICE, lit: Boolean(mark), edge: mark ? 5 : 2, round: 24 });
       const room = w - 56;
       const beside = note ? 190 : 0;
-      style.write(pen, name, big ? x + w / 2 : x + 32, y + (about ? 33 : h / 2 + 1), big && name.length < 2 ? 56 : 42, on ? style.INK : style.PALE, { align: big ? 'center' : 'left', weight: 900, room: room - beside });
+      style.write(pen, name, big ? x + w / 2 : x + 32, y + (about ? 33 : h / 2 + 1), big && name.length < 2 ? 56 : size, on ? style.INK : style.PALE, { align: big ? 'center' : 'left', weight: 900, room: room - beside });
       if (about) style.write(pen, about, x + 32, y + 68, 28, on ? '#4a3a10' : style.SOFT, { weight: 700, room });
       if (note) style.write(pen, note, DOTS - 72, y + 33, 28, on ? '#4a3a10' : style.SUN, { align: 'right', weight: 700 });
     });
