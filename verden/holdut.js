@@ -39,7 +39,7 @@ const RESTS = 6;           // og så lenge etterpå får han være i fred
 const NUTS = [[1.9, -1.9], [2.6, -2.6], [-0.5, -2], [-0.9, -1.3], [1.5, -3]]; // kokosnøtter rundt pulten
 const NEARS = 3;           // så nær deg eller Pip går den rett på. Lenger unna er den for langt nede i bakken til å se dere
 const PATIENCE = 7;        // så lenge ventes det på at han kommer fram til pulten
-const SAYS = [[0.02, 'I fixed their old PC!', 'jubel'], [0.33, 'Password... 1234?', 'undring'], [0.53, 'It WAS 1234!', 'jubel'], [0.9, 'In! I am a genius.', 'kom']];
+const SAYS = [[0.02, 'I got my laptop back!', 'jubel'], [0.33, 'Their password... 1234?', 'undring'], [0.53, 'It WAS 1234!', 'jubel'], [0.9, 'In! I am a genius.', 'kom']];
 const CALLS = [null, 'The other gate!', 'From the sea!', 'The sea! Other side!']; // det Pip roper når en ny flokk kommer, etter hvor den kommer fra
 
 const spot = new THREE.Matrix4();
@@ -71,7 +71,7 @@ export class Siege {
     for (const p of this.nuts) { const m = throwing.make(); m.position.copy(p); this.group.add(m); }
     throwing.spots.push(...this.nuts);
     this.radio = keepsake('radio', 0.7);
-    this.radio.position.set(desk.at.x - 0.1, desk.at.y + 0.69, desk.at.z + 0.38);
+    this.radio.position.set(desk.at.x - 0.1, desk.at.y + 0.69, desk.at.z + 0.42);
     this.radio.rotation.y = -Math.PI / 2;
     this.radio.scale.setScalar(0.7);
     this.group.add(this.radio);

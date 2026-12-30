@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { shader } from './kosmos.js';
-import { Experiment, WORK, dark } from './forsok.js';
+import { Experiment, LOSES, WORK, dark } from './forsok.js';
 import { theatre } from './operasjonslys.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { theatreRoom } from './skiprom.js';
@@ -271,7 +271,7 @@ export class Operation {
     this.once('metall', RAISED + 0.1);
     this.once('port', ENTER - 0.4);
     this.once('sjimp-klynk', ENTER + 1.6);   // lyset går over deg
-    this.once('sjimp-rop', ENTER + 7.6);     // beina er borte på hologrammet, og du skjønner planen
+    this.once('sjimp-rop', ENTER + LOSES);     // beina er borte på hologrammet, og du skjønner planen
     this.once('sjimp-klynk', CUT - 1.9);      // laseren svinger inn mot beinet
     // Mens du ligger flatt, er det rommet som er vippet. Byttet skjer mens øynene er lukket.
     this.root.rotation.x = this.time < RAISED ? FLAT : 0;
@@ -301,7 +301,7 @@ export class Operation {
     this.uniforms.uGlare.value = t < RAISED ? mix(2.6, 1, smooth(t, 0.8, 3.2)) : 0.75; // øynene må venne seg til lyset
     const g = this.glass.material.uniforms;
     g.uOn.value = 0.26 * uBack.value; // det meste av rommet er mørkt
-    g.uNear.value = after ? 0 : smooth(t, RAISED, CUT - 4);
+    g.uNear.value = after ? 0 : this.surgeon?.interest ?? 0; // de lener seg inn når det blir spennende, se showing i forsok.js
     if (after) this.surgeon?.after(delta, t < BACK ? 0 : 0.9 * smooth(t, BACK + 0.6, BACK + 2));
     this.straps.visible = !after;
     this.open.visible = after;

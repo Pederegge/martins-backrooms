@@ -14,6 +14,9 @@ export const NEAR = ['dask', 'sverd', 'hammer', 'skjold', 'rør'];
 
 const HUMAN = /^(you|p\d+)$/; // et menneske, og ikke en av apene som styres av spillet
 
+// Prisene det går an å få. Over nettet sendes bare nummeret, så ingen kan finne på sin egen.
+export const AWARDS = ['GOLDEN HAND', 'UNSTOPPABLE', 'BIGGEST BOOM', 'EAGLE EYE', 'SWEET REVENGE', 'UP CLOSE', 'LONG SHOT', 'BONK MAGNET', 'TRIGGER HAPPY', 'SNEAKY MONKEY', 'TRIED THEIR BEST'];
+
 export class Match {
   // spots er tingene man kan plukke opp: { kind, x, z }. law er tallene som gjelder.
   constructor({ spots, on, law = D, random = Math.random }) {

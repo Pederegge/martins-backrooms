@@ -20,6 +20,7 @@ import { Radar, Ways, behindWall, leafBush } from './leir.js';
 import { EASE, EASIEST, GUARDS, HUNT, KEYHELP, LIVES, RELIEF, SEEN } from './lett.js';
 import { level, livesOf, rules } from './nivaa.js';
 import { Siege } from './holdut.js';
+import { LaptopTheft } from './laptoptyveri.js';
 import { AimFilm, Console, HackFilm } from './peilefilm.js';
 import { talk } from './venneprat.js';
 import { COLOURS, Gates } from './porter.js';
@@ -106,6 +107,8 @@ export class Island {
     this.nuts();
     this.locks();
     this.jail();
+    this.theft = new LaptopTheft(this);
+    this.console.laptop.group.visible = false; // den har vaktene tatt, se laptoptyveri.js
     this.after = this.hello;
     if (this.film) this.hello = '';
     if (game.wrecked) this.wake();
@@ -556,7 +559,7 @@ export class Island {
     const { x, z, heading } = this.bane.cage;
     const { front } = this.cage;
     const clear = { x: front.x + 1.2 * Math.sin(heading), z: front.z + 1.2 * Math.cos(heading) }; // et par skritt unna gitteret
-    this.quest.finale = new PipFilm(game, { spot: clear, avoid: { x, z, r: 1.5 }, from: { x: head.x, z: head.z }, mates: friends.mates }, () => { game.arrive(true); this.flee(); });
+    this.quest.finale = new PipFilm(game, { spot: clear, avoid: { x, z, r: 1.5 }, from: { x: head.x, z: head.z }, mates: friends.mates, laptop: this.theft.got }, () => { game.arrive(true); this.flee(); });
   }
 
   see(mate) { this.seeing = true; if (mate.also) mate.also.visible = true; }
@@ -588,12 +591,15 @@ export class Island {
   flee() {
     this.fleeing = true;
     for (const g of this.gates) g.unlock(false);
-    this.raise('RUN to the beach!');
-    if (!this.alarm) this.game.say('RUN to the beach!', 3.5); // alle vaktene ligger nede
+    const words = this.theft.got ? 'RUN to the beach!' : 'Grab the laptop!\nThen RUN!';
+    this.raise(words);
+    if (!this.alarm) this.game.say(words, 3.5); // alle vaktene ligger nede
   }
 
   // Dere er framme. Først en kort film der Pip begynner og alarmen går. Så hacker han mens du holder vaktene unna, se holdut.js.
   defend() {
+    this.theft.put();
+    this.console.laptop.group.visible = true;
     this.calm(true);
     for (const g of this.guards) g.root.visible = false;
     this.eye.update(1, 0, false);
@@ -689,6 +695,7 @@ export class Island {
   get lines() {
     if (this.unlocked) return ['The portal', 'is open'];
     if (this.siege) return this.siege.lines;
+    if (this.theft.wanted) return ['Get Pip’s', 'laptop'];
     if (this.fleeing) return this.alarm && this.lost < 1 ? ['They saw', 'you! RUN'] : ['Get to', 'the beach'];
     if (this.alarm) return this.lost > 1 ? ['Searching', 'HIDE!'] : ['They saw', 'you! RUN'];
     if (this.fitting) return ['Give Pip', 'his glasses'];
@@ -716,6 +723,7 @@ export class Island {
     if (this.siege) { this.siege.update(delta); throwing.update(delta); this.felled(); return; }
     this.watch(delta, head);
     this.meet(delta);
+    this.theft.update(delta);
     throwing.update(delta);
   }
 
@@ -917,6 +925,7 @@ export class Island {
     this.bolts.dispose();
     this.eye.dispose();
     this.cage.dispose();
+    this.theft.dispose();
     this.siege?.dispose();
     this.left?.dispose();
     this.throwing.dispose();

@@ -396,7 +396,7 @@ export const martinsKart = () => loadMap('martins-kart');
 
 // Deler av banene som ellers først hentes når man kommer dit. Alt som hentes med import() underveis, må stå her eller i MAPS, ellers blir det nye filer mot gamle når en ny utgave kommer mens siden er åpen.
 // sperre/navn.cjs stopper hvis noe mangler.
-const LATER = ['tvganger', 'villbygg', 'villdag', 'gulerom', 'stueting', 'mesterskap', 'oykapittel', 'ruinkapittel', 'innredning', 'soldekk', 'hytte', 'skytebane', 'romning', 'sandjungel', 'duellute', 'duellby', 'jungel', 'romningsoy', 'hus', 'arena', 'maaler'];
+const LATER = ['studio', 'tvganger', 'villbygg', 'villdag', 'gulerom', 'stueting', 'mesterskap', 'oykapittel', 'ruinkapittel', 'innredning', 'soldekk', 'hytte', 'skytebane', 'romning', 'sandjungel', 'duellute', 'duellby', 'jungel', 'romningsoy', 'hus', 'arena', 'maaler'];
 
 // Henter koden og kartene til alle banene mens forsiden står åpen, så hele turen blir med samme utgave.
 export const holdAll = () => Promise.allSettled([
@@ -413,10 +413,12 @@ export async function loadMap(key, portal = null) {
   bane.key = key;
   if (key === 'bum') { movePortal(bane); (await import('./stueting.js')).moveIn(bane); }
   if (key === 'havet') sinkPearls(bane);
+  const studio = key === 'romskip' ? await import('./studio.js') : null; // kontrollrommet er hugget ut i kode
+  studio?.carve(bane);
   addSecrets(bane);
   if (key === 'martins-kart') addGates(bane);
   if (key === 'martins-kart') await (await import('./gulerom.js')).furnish(bane);
-  if (key === 'romskip') (await import('./innredning.js')).dressShip(bane, { keep: [3, 4].flatMap((x) => [18, 19, 20, 21].map((y) => [x, y])) });
+  if (key === 'romskip') { (await import('./innredning.js')).dressShip(bane, { keep: [...[3, 4].flatMap((x) => [18, 19, 20, 21].map((y) => [x, y])), ...studio.KEEP] }); studio.furnish(bane); }
   if (key === 'arena') (await import('./arena.js')).furnishArena(bane);
   return bane;
 }

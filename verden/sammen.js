@@ -28,6 +28,7 @@ const EVERY = 100;         // millisekunder mellom hver plassering når du røre
 const [PACK, FEW, NEAR] = [2, 4, 12]; // så mange i hver når noen er nærmere enn NEAR meter, og ellers
 const STILL = 600;         // og når du står helt stille
 const MOVED = 0.006;       // så mye må noe ha flyttet seg, i meter
+const WARNED = 'chimps.varsom'; // rådet før du snakker med fremmede er sagt
 const ANSWERS = 6;         // sekunder en venn har på å si hvilken utgave den har
 const WARN = 4;            // sekunder før du får vite at din er gammel, så det ikke drukner i hilsenen
 const HELLO = 0.5;         // sekunder før vi hilser en som kom, så navnet laget kjenner den under, rekker fram
@@ -114,7 +115,18 @@ export class Together {
   // En kort beskjed om en venn, uten jubel.
   note(words) {
     const { game } = this;
-    if (game.running && !game.trip && !game.travelling && !game.scare && !game.quest?.finale) game.say(words, 4);
+    if (!game.running || game.trip || game.travelling || game.scare || game.quest?.finale) return false;
+    game.say(words, 4);
+    return true;
+  }
+
+  // Første gang du kan snakke med noen du ikke kjenner, får du et råd.
+  careful() {
+    if (this.warned || !this.voice.able || ![...this.guests.values()].some((g) => g.shy && g.shown)) return;
+    try { this.warned = localStorage.getItem(WARNED) === '1'; } catch { /* da sies det igjen neste gang */ }
+    if (this.warned || !this.note('Never tell anyone your name,\nage or school.')) return;
+    this.warned = true;
+    try { localStorage.setItem(WARNED, '1'); } catch { /* se over */ }
   }
 
   // Gikk en venn videre uten deg? Er det til en modus eller til jungelen, sier lagferd.js det.
@@ -184,6 +196,7 @@ export class Together {
       if (guest.hello > 0 && (guest.hello -= delta) <= 0) this.cheer(`${guest.name} is here!${this.missing([room.people.get(seat)])}`);
       this.explain(guest);
     }
+    this.careful();
     if (game.inVR) this.clap(delta);
   }
 

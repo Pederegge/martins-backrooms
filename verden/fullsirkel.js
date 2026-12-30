@@ -1,6 +1,6 @@
 // Slutten: de fire er hjemme, i paviljongen på toppen av trærne, i den samme solnedgangen som da UFO-en kom.
 // Bo og Pip slår hendene sammen, Bo gir deg skjerfet sitt, og Kiki gir deg blomsten og legger hodet på skulderen din. Midt i det blir det stille, akkurat som den gangen.
-// Alle ser opp, men det er bare et stjerneskudd. Til slutt sitter dere fire på rekke, der det sto en tom plass i det første bildet.
+// Alle ser opp, men det er bare et stjerneskudd. Til slutt sitter dere fire på rekke, der det sto en tom plass i det første bildet. Bak dere blinker den lille lampa på gongen.
 // Scenen startes av villdag.js når dere er kommet hjem, og går rett over i spillet igjen.
 import * as THREE from 'three';
 import { FRIENDS } from './apeliv.js';
@@ -184,6 +184,20 @@ const SHOTS = [
     for (const [i, h] of Object.values(f.all).entries()) h?.pose(delta, { high: breathe(t, i), roll: h === f.all.kiki ? LEANS : 0, mood: 'cosy' });
     if (f.at(5.2)) f.think('Home.', 2.6);
   } },
+  // Bak dem står gongen der ennå. En liten lampe på stolpen blinker rolig, og langt borte er det noen som jubler. Ingen av dem ser det, og ingen sier noe.
+  { long: 8, still: true, lens: 58, go(f) {
+    f.all = row(f, GOLD, ['kiki', 'me', 'bo', 'pip'], { scarf: true, flower: true });
+    const { kiki, me } = f.all;
+    if (kiki) { const p = spot(-0.5, 0); Object.assign(kiki, p); Object.assign(kiki.chimp, p); }
+    if (me) me.to = null;
+    eyes(f, spot(0.95, -5.5), spot(1, 0), 1.3, 0.05);
+    f.moves(0, 0, 0.05);
+    f.scene.gong.lit = true;
+  }, play(f, t, delta) {
+    for (const [i, h] of Object.values(f.all).entries()) h?.pose(delta, { high: breathe(t, i), roll: h === f.all.kiki ? LEANS : 0, mood: 'cosy' });
+    f.scene.gong.blink(delta);
+    if (f.at(2.6)) f.scene.gong.cheer(0.4);
+  } },
 ];
 
 export class FullCircle extends Cuts {
@@ -191,7 +205,7 @@ export class FullCircle extends Cuts {
   constructor(game, scene, done) {
     super(game, SHOTS, done);
     Object.assign(this, { scene, extra: [] });
-    game.sound.prepare('sjimp-glad', 'sjimp-klynk2', 'blader', 'klapp');
+    game.sound.prepare('sjimp-glad', 'sjimp-klynk2', 'blader', 'klapp', 'publikum-bra');
     scene.top.jump(EVENING, FROM);
     scene.top.hold(false);
     this.light = new LastLight(game, scene.top.both); // sola, stjerneskuddet, stillheten og melodien
