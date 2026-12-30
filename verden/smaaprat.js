@@ -20,7 +20,7 @@ const SAYS = {
   ],
   kopiene: [
     [PIP, 'I smell Bo. He is here.', 'undring'],
-    [PIP, 'They want an army of Bos!', 'redd'],
+    [PIP, 'So many Bos. For what?', 'redd'],
     [PIP, 'Who will feed them all?', 'undring', true],
     [PIP, 'His hands! On the floor!', 'jubel'],
     [PIP, 'Copies do not know us.', 'undring'],

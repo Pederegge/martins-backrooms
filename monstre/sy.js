@@ -60,6 +60,7 @@ export function sew(root, materials, wanted) {
         vec4 one = texture2D(map, vMapUv), two = texture2D(uMap1, vMapUv), three = texture2D(uMap2, vMapUv);
         diffuseColor *= vPart < 0.5 ? one : vPart < 1.5 ? two : three;`);
   };
+  mesh.userData.sewn.maps = maps; // for den som leser fargene ut av bildene, se studioting.js
   head.parent.add(mesh);
   mesh.bind(head.skeleton, head.bindMatrix);
   for (const o of own) o.removeFromParent();

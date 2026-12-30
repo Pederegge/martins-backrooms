@@ -6,6 +6,7 @@ import { KINDS as BEASTS } from '../monstre/monster.js';
 import { BUILDING } from './bygging.js';
 import { note, noted, onNoted } from './funn.js';
 import { onFresh } from './friskt.js';
+import { happened } from './hendt.js';
 import { isOpen } from './laaser.js';
 import { PLACES as NAMES, wasHome } from './lagret.js';
 import { ORDER } from './lett.js';
@@ -327,6 +328,7 @@ function switched(key) {
 
 // En runde i en modus er slutt. Kalles fra toppliste.js. leads er om den tok ledelsen fra noen. own er når du har stilt om på tid eller liv, og da gjelder ikke dagens utfordring.
 export function round(key, row, leads = false, own = false) {
+  happened('runde', key);
   const { counts, points } = scoreOf(key, row);
   const n = MACHINE.keys.includes(key) ? allowed(points) : points;
   lap ??= begin(key);
@@ -373,6 +375,7 @@ export const goal = () => read().goal;
 export function saveFor(id) {
   read();
   mine.goal = mine.goal === id || !goodOf(id)?.price || owns(id) ? null : id;
+  if (mine.goal) happened('spar', id);
   changed();
 }
 
@@ -445,6 +448,7 @@ export function buy(id) {
   const good = goodOf(id);
   if (!good?.price || owns(id) || read().points < priceOf(id)) return false;
   mine.points -= priceOf(id);
+  happened('fikk', id);
   return give(good, 'poeng');
 }
 

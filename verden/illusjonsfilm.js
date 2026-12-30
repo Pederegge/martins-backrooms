@@ -76,7 +76,7 @@ const SHOTS = [
     if (f.at(0.5)) { f.illusion.drop(WALLS); f.sets.show(); f.game.sound.once('ras'); f.game.shudder?.(0.5, 900); }
     f.tones = { drone: 1, rise: 0.4 };
     each(f, (h, _, i) => { h.to = V(HERE.x + 12 * Math.sin(t * 0.7 + 0.3 * i), f.floor + 4, HERE.z - 20); h.pose(delta, { high: breathe(t, i), mood: 'scared' }); });
-    if (f.at(3.9)) f.think('The arena was fake.', 2.4);
+    if (f.at(3.7)) f.think('“They were watching.”', 2.6);
   } },
   // Gulvet under dere, og de som har sett på.
   { long: 6.4, go(f) {
@@ -98,6 +98,7 @@ const SHOTS = [
       h.chimp.z = h.z + back;
       h.pose(delta, { high: breathe(t, i), moving: back > 0 && back < 0.5, mood: name === 'bo' && t > 3 ? 'brave' : 'horror', hands: name === 'bo' && t > 3 ? { L: h.at(0.62, 0.7, 0.2), R: h.at(-0.62, 0.7, 0.2) } : null });
     });
+    if (f.at(0.9)) f.think('“The whole time?”', 1.9);
     if (f.at(4)) { f.hear('sjimp-rop', f.all.bo?.chimp ?? HERE, 1.4, 9); f.think('“RUN! Follow me!”', 2); }
   } },
   // En hånd, og så ingenting.
@@ -231,6 +232,7 @@ export class IllusionFilm extends Cuts {
       for (const m of figure.meshes) if (m.name !== 'Kropp') m.visible = false;
       figure.root.scale.setScalar(BIG);
       figure.root.visible = false;
+      figure.spot = V(HERE.x, this.floor, HERE.z); // roten er langt unna hånden
       this.stage.add(figure.root);
       return figure;
     });
@@ -247,7 +249,7 @@ export class IllusionFilm extends Cuts {
       const down = smooth(t, when - 0.4, when) * (1 - 0.7 * smooth(t, when + 0.4, when + 1));
       root.visible = true;
       figure.play('Stå', { speed: 0.4 });
-      figure.move(delta);
+      figure.update(delta, this.game.head); // bare move() ga dem aldri lys, og da var de helt svarte
       root.position.set(0, 0, 0);
       root.rotation.set(tilt, Math.PI / 2, 0, 'YXZ'); // de lener seg inn ovenfra
       for (const name of ['OverarmL', 'UnderarmL']) bones[name]?.rotateX(-0.35 * (1 - down));

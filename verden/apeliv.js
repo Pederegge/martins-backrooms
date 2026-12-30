@@ -613,6 +613,16 @@ export class Mate {
     return { look: to, hands: { L: hand(1), R: hand(-1) } };
   }
 
+  // Lurer på noe den aldri har sett før: ser på det med hodet på skakke, og klør seg på haka. Med touch strekker den ut hånda og rører ved det.
+  wonder(delta, act) {
+    this.turn(delta, act.at.x, act.at.z, 5);
+    const t = act.time + 2.1 * (this.who?.id ?? 0);
+    const chin = smooth(Math.sin(t * 0.9), -0.2, 0.3);
+    const rest = this.at(-0.16, 0.24, 0.2);
+    const hand = act.touch ? rest.lerp(this.at(-0.06, 0.8, 0.62), smooth(act.time, 0.3, 0.9)) : rest.lerp(this.at(-0.05, 0.47 + 0.012 * Math.sin(act.time * 11), 0.24), chin);
+    return { look: act.at, roll: 0.2 * Math.sin(t * 0.7), hands: { R: hand, L: this.at(0.17, 0.2, 0.2) } };
+  }
+
   // Taster fort. act.at er tastene, og act.screen det den ser på.
   type(delta, act) {
     this.turn(delta, act.at.x, act.at.z, 8);

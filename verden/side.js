@@ -3,7 +3,9 @@ import { freshCode, isMixed, mayMend } from './hentnytt.js';
 import { Bane, holdAll, example, fromCode, loadMap, martinsKart } from './bane.js';
 import { anyLocked, hintOf, isOpen, letGuestIn, unreleased } from './laaser.js';
 import { MODES, noteOf } from './moduser.js';
-import { careFirst } from './helsevarsel.js';
+import { askFirst, careFirst } from './helsevarsel.js';
+import { helpSwitch } from './samtykke-side.js';
+import { startCounting } from './teller.js';
 import { fetchStart } from './forut.js';
 import { HuntGame } from '../monstre/jaktspill.js';
 import { PLACES, isNew, readTrip, wasHome } from './lagret.js';
@@ -46,6 +48,7 @@ $('mac').hidden = $('meter').hidden = !family && !TESTING;
 at('graphics');
 const game = new HuntGame($('view'));
 listen(game);
+startCounting(game);
 at('headset');
 const vr = await HuntGame.canVR();
 at('map');
@@ -102,6 +105,7 @@ function show(next, about) {
   else if (!logo.isConnected) $('name').replaceChildren(logo); // settes den inn på nytt, begynner filmen i den forfra
   $('about').textContent = about;
   $('play').disabled = false;
+  game.readyIn ??= performance.now() / 1000; // så lenge måtte de vente
   drawPlay();
 }
 
@@ -235,6 +239,7 @@ const resting = () => !game.running && !$('menu').hidden; // forsiden er framme
 
 function leave() {
   game.meter?.save();
+  game.counter?.end();
   newest();
   fetchModes();
   fetchStops();
@@ -267,6 +272,7 @@ game.onTrouble = (error) => {
 if (sessionStorage.getItem(RENEWED)) { sessionStorage.removeItem(RENEWED); $('problem').textContent = 'The game was updated. Press Play to go on.'; }
 game.onBroken = () => { $('problem').textContent = `Something broke. Press ${$('play').textContent} to go on from where you were.`; };
 game.renderer.domElement.addEventListener('webglcontextlost', () => {
+  game.counter?.broke();
   leave();
   $('problem').textContent = vr ? 'The headset ran out of memory. Reload the page and try again.' : 'The picture stopped. Close other tabs, reload this page and try again.';
 });
@@ -312,7 +318,7 @@ async function enter(bane, resume = null, then = null) {
   }
   setBusy(false);
 }
-$('play').addEventListener('click', () => enter(bane));
+$('play').addEventListener('click', () => { if (window.appStart?.session) enter(bane); else askFirst(() => enter(bane)); }); // i appen spør tavla inne i spillet
 $('mac').addEventListener('click', () => {
   $('fetch').hidden = !$('fetch').hidden;
   $('mac').ariaExpanded = String(!$('fetch').hidden);
@@ -385,6 +391,7 @@ async function fetchModes() {
 }
 
 voiceSwitch($('voice'), $('voicepanel'));
+helpSwitch($('helps'), $('helpspanel'), $('choices'));
 reportButton($('wrong'), $('wrongpanel'));
 
 $('guest').addEventListener('click', () => { letGuestIn(); fetchModes(); });

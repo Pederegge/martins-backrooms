@@ -1,10 +1,11 @@
 // Gun Ape PvP med venner over nett. Den som kom først til banen, leder: der kjører reglene og botene, og de andre viser det samme. Uten venner her gjør filen ingenting.
 // Alle ser alle skuddene, men hver spiller avgjør selv om den selv er truffet. Da virker skjold og sverd, og ingen blir tatt av noe de ikke så. Treff på en bot avgjøres av den som skjøt.
 // I meldingene er en spiller s og plassen i rommet, og en bot er navnet sitt. Her hos oss er du «you» og en venn p og plassen.
+import { known } from './medspillere.js';
 import * as THREE from 'three';
 import { EDGE } from './duellanter.js';
 import { KEYS, choose, isGround } from './duellbaner.js';
-import { NEAR } from './duellregler.js';
+import { AWARDS, NEAR } from './duellregler.js';
 import { Fellowship, number, short } from './fellesskap.js';
 import { sendPea } from './maskingevaer.js';
 import { NAMES } from './rom.js';
@@ -210,8 +211,10 @@ export class DuelNet extends Fellowship {
     const { match } = this.range;
     const here = new Set(['you']);
     if (!Array.isArray(rows)) return;
-    for (const [w, ...values] of rows.slice(0, 24)) {
+    for (const [w, ...values] of rows.slice(0, 24).filter(Array.isArray)) {
+      if (typeof w !== 'string') continue;
       const id = this.local(w);
+      if (!/^(you|p\d+)$/.test(id) && !known(id)) continue;
       const p = match.get(id) ?? match.join(id, /^p\d+$/.test(id) ? this.room.nameOf(Number(id.slice(1))) : String(id));
       ROW.forEach((k, i) => { if (Number.isFinite(values[i])) p[k] = values[i]; });
       here.add(id);
@@ -277,7 +280,7 @@ export class DuelNet extends Fellowship {
     if (d.w === 'slutt') {
       match.state = 'slutt';
       // Står to likt, er rekkefølgen den samme hos alle.
-      Object.assign(data, { table: (d.r ?? []).map(([w]) => match.get(this.local(w))).filter(Boolean), awards: new Map((Array.isArray(d.l) ? d.l : []).map(([w, title]) => [this.local(w), String(title)])) });
+      Object.assign(data, { table: (Array.isArray(d.r) ? d.r.filter(Array.isArray) : []).map(([w]) => match.get(this.local(w))).filter(Boolean), awards: new Map((Array.isArray(d.l) ? d.l : []).filter((l) => Array.isArray(l) && AWARDS[l[1]]).map(([w, nr]) => [this.local(w), AWARDS[nr]])) });
     }
     range.happens(d.w, data);
   }
@@ -314,7 +317,7 @@ export class DuelNet extends Fellowship {
     if (what === 'bombesmell') more.r = this.table;
     const b = what === 'tilbake' && this.bot(d.who.id);
     if (b) Object.assign(more, { x: short(b.x), y: short(b.chimp.ground), z: short(b.z) });
-    if (what === 'slutt') more.l = [...d.awards].map(([id, title]) => [this.wire(id), title]);
+    if (what === 'slutt') more.l = [...d.awards].map(([id, title]) => [this.wire(id), AWARDS.indexOf(title)]);
     this.tell('hendte', more);
     if (what === 'start') { this.kept.clear(); this.stated = 0; }
     if (what === 'kjør') this.streamed = 0;

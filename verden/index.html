@@ -55,14 +55,14 @@
   #help li { padding: 3px 0; }
   #help b { display: inline-block; min-width: 190px; padding-right: 12px; color: #f6eecb; }
   #mac { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
-  #voice { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
-  #voice[aria-pressed=true] { border-color: #7dff9a; color: #7dff9a; }
-  #voicepanel { margin: 16px 0; padding: 20px 24px; border: 1px solid #4b4530; border-radius: 14px; }
+  #voice, #helps { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
+  #voice[aria-pressed=true], #helps[aria-pressed=true] { border-color: #7dff9a; color: #7dff9a; }
+  #voicepanel, #helpspanel { margin: 16px 0; padding: 20px 24px; border: 1px solid #4b4530; border-radius: 14px; }
   #voicepanel ul { margin: 0 0 20px; padding-left: 24px; }
   #voicepanel p { margin: 0 0 12px; }
   #voicepanel input { font: inherit; width: 120px; padding: 14px; margin-right: 12px; border: 0; border-radius: 14px; }
   #voicepanel input[type=email] { display: block; box-sizing: border-box; width: 100%; margin: 0 0 12px; }
-  #voicepanel button, #wrongpanel button { margin: 0 12px 12px 0; }
+  #voicepanel button, #wrongpanel button, #helpspanel button { margin: 0 12px 12px 0; }
   #meter { font-size: 18px; font-weight: 400; padding: 10px 16px; background: none; border: 1px solid #4b4530; color: #c9bf94; }
   #meter[aria-pressed=true] { border-color: #7dff9a; color: #7dff9a; }
   #measured { margin-top: 24px; font-size: 20px; }
@@ -72,8 +72,31 @@
   #measured button { margin-top: 16px; font-size: 18px; font-weight: 400; padding: 10px 16px; }
   #measured .bad { color: #ff9a80; }
   #measured pre { margin: 16px 0 0; white-space: pre-wrap; font: 14px/1.4 monospace; color: #c9bf94; }
+  #play { margin-bottom: 20px; }
+  #madefor { margin: 0 0 6px; }
+  #madefor b { color: #ffd257; }
   #care { font-size: 18px; color: #c9bf94; }
   #health { max-width: 560px; padding: 28px 32px; border: 1px solid #4b4530; border-radius: 18px; background: #1b190f; color: inherit; }
+  #health h2 { font-size: 30px; }
+  #health.asks { max-width: 640px; }
+  #health.asks > p { font-size: 20px; margin: 0 0 14px; }
+  #health [role=status]:empty { display: none; }
+  .read details { border-top: 1px solid #4b4530; }
+  .read details:last-child { border-bottom: 1px solid #4b4530; }
+  .read summary { padding: 12px 4px; font-size: 19px; font-weight: 700; color: #c9bf94; cursor: pointer; }
+  .read summary:focus-visible { outline: 4px solid #fff; outline-offset: -4px; }
+  .read ul { margin: 0 0 14px; padding-left: 26px; font-size: 18px; color: #c9bf94; }
+  .read li { padding: 3px 0; }
+  .read a { color: #e9cb52; }
+  .helpus { margin: 18px 0; padding: 20px 22px; border-radius: 16px; background: #2b2716; }
+  .helpus h3 { margin: 0 0 8px; font-size: 25px; color: #e9cb52; }
+  .helpus p { margin: 0; font-size: 19px; }
+  .both { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 14px; }
+  .both button { padding: 20px 8px; background: #e9cb52; color: #1b190f; font-size: 24px; }
+  .both button:hover { background: #f7dc6c; }
+  .sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0 0 14px; }
+  .sum button { font-size: 26px; }
+  .small { font-size: 17px; color: #c9bf94; }
   #health::backdrop { background: #000b; }
   #older, .link { align-self: center; padding: 16px 8px; color: #c9bf94; }
   #version { font-size: 18px; color: #c9bf94; }
@@ -142,6 +165,7 @@
     <p id="about">Loading</p>
     <button class="main" id="play" disabled>Please wait</button>
     <a class="main" id="newgame" href="ny-spiller/">Try as a new player</a>
+    <p id="madefor"><b>Made for VR.</b> Works on a computer too.</p>
     <p id="care">Flashing lights and scary parts. Ages 10 and up.</p>
     <p id="problem" role="alert"></p>
     <div id="more">
@@ -158,6 +182,9 @@
     <ul id="help"></ul>
     <p id="version"></p>
     <button id="mac" aria-expanded="false" aria-controls="fetch">Get a room from the Mac</button>
+    <h2 id="choices" hidden>Your choices</h2>
+    <button id="helps" aria-pressed="false" aria-expanded="false" aria-controls="helpspanel" hidden>Help the game: off</button>
+    <section id="helpspanel" hidden></section>
     <button id="voice" aria-pressed="false" hidden>Voice chat: off</button>
     <section id="voicepanel" hidden></section>
     <button id="wrong" aria-expanded="false" aria-controls="wrongpanel" hidden>Something went wrong</button>

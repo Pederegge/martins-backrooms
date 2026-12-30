@@ -1,6 +1,7 @@
 // Toppen av trærne i starten av historien. Vennene dine tar deg med opp trappa gjennom løvet, og hodet ditt kommer opp over hele jungelen i solnedgang.
 // Dere går over brua til paviljongen og er sammen der et øyeblikk. Så løper de ned til bålet for å lage mat, og da kommer UFO-en.
-// Etterpå vil de at du skal slå på den svære gongen, se storgong.js. Det er den UFO-en hører.
+// Etterpå får de øye på den svære gongen, som ikke var der i går. De går bort og lurer på den, Bo pirker borti den, og Pip finner kølla og gir den til deg.
+// Du slår, se storgong.js. Det er den UFO-en hører, men det er det ingen som sier.
 // De løper mot deg over brua og roper, og så prøver dere å stikke av sammen, ned den lange brua mot vest. Strålen er rett bak dere,
 // og du ser dem bli tatt en for en foran deg, før den kommer etter deg. Til slutt ser du deg selv utenfra, se hentet.js.
 // Dekkene står i toppkart.js, døgnet og lyset i topp.js, og hva UFO-en gjør i ufojakt.js.
@@ -33,8 +34,15 @@ const RUN = [3, 5.4];
 const [LOOKS, HUG, LONGEST] = [6, 4.5, 22]; // sekunder i paviljongen før klemmen, så lenge dere har sammen etterpå, og så lenge det varer uansett
 const SETTLES = 1.5;                     // sekunder før de setter seg
 const ROUND = [[56.9, 23.4], [60.6, 26], [57, 21.6]]; // der de står rundt gongen: Bo og Pip til venstre, og Kiki til høyre
-const [ASKS, BOHITS, SWINGS] = [6.5, 24, 1.1]; // så ofte de lokker deg til gongen, når Bo gjør det selv, og sekundene han bruker på slaget
+const [ASKS, BOHITS, SWINGS] = [6.5, 20, 1.1]; // så ofte de lokker deg til gongen, når Bo gjør det selv etter at du fikk kølla, og sekundene han bruker på slaget
+const [WHAT, POKES, SHOCK, FINDS] = [3.2, 5.2, 1, 7.4]; // sekunder de har sett på den: Bo spør, han pirker borti den, så lenge skvetter de, og Pip finner kølla
+const [FETCHED, OFFERS, HANDED] = [3.5, 2.6, 7]; // så lenge leter Pip høyst, og så lenge holder Pip den fram før den havner i hånden din, på skjerm og i brillene
+const TOOK = 12;                         // og så lenge går det høyst fra Pip fant den, uansett hvor du er
+const ASLANT = 0.3;                      // så langt til siden for gongen, i radianer
+const ARM = 1.75;                        // så nær deg stopper Pip, og så kommer Pip det siste skrittet mens kølla holdes fram
 const LOST_IT = 2.4;                     // sekunder du har på å få øye på den selv
+const V = (...a) => new THREE.Vector3(...a);
+const PEG = { x: GONG.x - 1.5 * Math.cos(GONG.turn) + 0.75 * Math.sin(GONG.turn), z: GONG.z + 1.5 * Math.sin(GONG.turn) + 0.75 * Math.cos(GONG.turn) }; // foran kroken der kølla henger
 const BEFORE = { x: GONG.x + 2.5 * Math.sin(GONG.turn), z: GONG.z + 2.5 * Math.cos(GONG.turn), h: GONG.h }; // foran den, med plass til å slå
 const [STILL, LIGHT, ASK, RUNS] = [3.4, 5.6, 6.9, 8.6]; // sekunder etter slaget: alt blir stille, det svarer langt borte, vennene spør hva det var, og så løper de. Se gongkall.js
 const ASIDE = [[49.6, 60.4], [55.6, 60.2], [50, 58.4]]; // der de venter mens du ser utsikten for første gang
@@ -81,7 +89,7 @@ export class Summit extends Raid {
     for (const m of this.mates) m.up = 0;
     bane.raise({ ax: 53.9, az: 54, bx: 53.9, bz: 60.4, lo: FOOT - 0.5, hi: FOOT + 1.6 }); // så du går opp trappa og ikke inn under den
     chapter.gong.easy = true;
-    chapter.gong.onHit = () => this.rung();
+    chapter.gong.onHit = (force) => { if (force > 0.5) this.rung(); };
     top.jump(...EVENING);
     top.hold(true);
     for (const theme of ['tretopp', 'ufo']) game.sound?.score?.heart?.(theme);
@@ -236,37 +244,114 @@ export class Summit extends Raid {
     this.next('gong');
   }
 
-  // Alle vil at du skal slå på gongen. Venter du lenge, slår Bo på den selv.
+  // Det første de sier om den.
+  notice() {
+    const kiki = this.who(KIKI);
+    this.wonders = 0;
+    if (kiki) chatter(this.game, kiki, 'undring');
+  }
+
+  // Gongen var der ikke i går. De går bort og lurer på den, og så får du kølla av Pip. Venter du lenge etter det, slår Bo på den selv.
   gong(delta) {
     const { game, chapter: { gong }, story } = this;
-    gong.wanted = this.bo === undefined;
-    this.asked = (this.asked ?? 0.4) - delta;
-    if (this.asked <= 0 && this.bo === undefined) {
-      const n = this.asks = (this.asks ?? 0) + 1;
-      this.asked = ASKS;
-      const m = this.who([KIKI, BO, PIP][(n - 1) % 3]);
-      if (m) { chatter(game, m, n % 2 ? 'latter' : 'kom'); m.leave(); }
-      game.say(['The big gong!\nHit it!', 'Hit the gong!', 'Come on! Hit it!', 'Bo wants to do it!'][Math.min(n - 1, 3)], 3.2);
-    }
+    const { mallet } = gong;
     // Ser du en annen vei, blir det mørkt et øyeblikk, og så står du foran den. Ellers leter du over hele skogen etter den.
     if (this.since > LOST_IT && !this.shown) {
       this.shown = true;
       const { head, forward } = game;
       const off = Math.atan2(GONG.x - head.x, GONG.z - head.z) - Math.atan2(forward.x, forward.z);
-      if (Math.cos(off) < 0.8 && !gong.near && !story.moving) { story.moving = { time: 0, to: BEFORE, see: GONG, say: 'The big gong!\nHit it!' }; this.asked = ASKS; }
+      const text = "That wasn't here\nyesterday.";
+      if (Math.cos(off) < 0.8 && !gong.near && !story.moving) story.moving = { time: 0, to: BEFORE, see: GONG, say: text };
+      else game.say(text, 3, 'kiki');
+      this.notice();
     }
     if (this.since > 3) { story.leads({ x: GONG.x - 0.8, z: GONG.z + 1.2, h: GONG.h + 1.2 }); this.greet(GONG); }
-    if (this.since < BOHITS) return;
+    if (this.wonders === undefined || story.moving) return;
+    const was = this.wonders;
+    this.wonders += delta;
+    const now = (t) => was < t && this.wonders >= t;
     const bo = this.who(BO);
+    if (mallet.held) this.mine ??= 0;
+    if (this.mine === undefined) {
+      if (now(WHAT)) { game.say('What is it?', 2.2, 'bo'); if (bo) chatter(game, bo, 'undring'); }
+      if (now(POKES)) gong.hit(0.3, bo ?? 'vinden');
+      if (now(POKES + SHOCK)) { const kiki = this.who(KIKI); if (kiki) chatter(game, kiki, 'latter'); }
+      if (this.wonders > FINDS) this.bring(delta);
+      return;
+    }
+    this.mine += delta;
+    gong.offered = false;
+    gong.wanted = this.bo === undefined;
+    this.asked = (this.asked ?? 1) - delta;
+    if (this.asked <= 0 && this.bo === undefined) {
+      const n = this.asks = (this.asks ?? 0) + 1;
+      this.asked = ASKS;
+      const m = this.who([BO, KIKI, PIP][(n - 1) % 3]);
+      if (m) { chatter(game, m, n % 2 ? 'latter' : 'kom'); m.leave(); }
+      game.say(...[['Hit it!', 2.4, 'bo'], ['Go on, Ace!\nHit it!', 2.8, 'kiki'], ['Bo wants to do it!', 2.8, 'pip']][Math.min(n - 1, 2)]);
+    }
+    if (this.mine < BOHITS) return;
     this.bo = (this.bo ?? -delta) + delta;
     if (this.bo > SWINGS || !bo) gong.hit(1, bo ?? 'vinden');
+  }
+
+  // Pip henter kølla på kroken, går bort til deg og holder den fram.
+  bring(delta) {
+    const { game, chapter: { gong } } = this;
+    const { mallet } = gong;
+    const pip = this.who(PIP);
+    this.looked = (this.looked ?? 0) + delta;
+    if (this.looked > TOOK || !pip) { mallet.take(); return; }
+    if (mallet.state === 'krok') {
+      if (gap(pip, PEG) < 0.55 || this.looked > FETCHED) mallet.carry(() => this.carries(pip));
+      return;
+    }
+    if (pip.act?.name !== 'offer') return;
+    this.shows = (this.shows ?? 0) + delta;
+    if (this.shows > 0.4 && !gong.offered) { gong.offered = true; game.say('Here. You do it.', 2.8, 'pip'); chatter(game, pip, 'kom'); }
+    if (!gong.offered) return;
+    const { inVR } = game;
+    const hands = inVR ? Object.entries(game.hands()).filter(([, h]) => h) : [];
+    const near = hands.find(([, h]) => mallet.reaches(h));
+    if (near) mallet.take(near[0]);
+    else if (this.shows > (inVR ? HANDED : OFFERS)) mallet.take(hands.some(([side]) => side === 'R') || !hands.length ? 'R' : hands[0][0]);
+  }
+
+  // Pip har den i beltet på ryggen på veien, for hendene trengs til å gå på. Så tar Pip den fram, litt på skrå så den ikke dekker ansiktet.
+  carries(pip) {
+    const slant = (out, ahead) => pip.at(-out, 1, ahead).sub(pip.at(0, 0, 0)).normalize();
+    const belt = { at: pip.at(0.1, 0.34, -0.2), way: slant(0.45, -0.3) };
+    const { act } = pip;
+    if (act?.name !== 'offer' || !act.palm) return belt;
+    const k = smooth(act.time, 0.1, 0.5);
+    return { at: belt.at.lerp(act.palm, k), way: belt.way.lerp(slant(0.3, 0.1), k).normalize() };
+  }
+
+  // Hva hver av dem gjør mens de lurer på den.
+  wonder(m) {
+    const [x, z] = ROUND[m.id];
+    const { wonders: t = 0, chapter: { gong: { mallet } } } = this;
+    const stays = { x, z, close: 0.35, speed: 3.6 };
+    const at = V(GONG.x, GONG.h + 1.5, GONG.z);
+    if (t > POKES && t < POKES + SHOCK) return { x: m.x, z: m.z, act: 'cower' };
+    if (m.id === BO && t > WHAT + 0.4 && t <= POKES) return { x: GONG.x - 0.62, z: GONG.z + 0.8, close: 0.3, speed: 2.6, act: 'wonder', more: { at, touch: true } };
+    if (m.id === PIP && t > FINDS) {
+      if (mallet.state === 'krok') return { ...PEG, close: 0.3, speed: 3.4, act: 'wonder', more: { at: V(PEG.x + 0.1, GONG.h + 1.2, PEG.z), touch: true } };
+      const { head } = this.game;
+      // Mellom deg og gongen, litt til siden, så du ser begge. Står du helt inntil den, kommer Pip rett bort.
+      const to = Math.atan2(m.x - head.x, m.z - head.z);
+      const off = to - Math.atan2(GONG.x - head.x, GONG.z - head.z);
+      const way = gap(head, GONG) > 2.2 ? to - off + ASLANT * Math.sign(Math.sin(off)) : to;
+      return { x: head.x + Math.sin(way) * ARM, z: head.z + Math.cos(way) * ARM, close: 0.3, slack: 0.5, speed: 3.2, act: 'offer' };
+    }
+    return { ...stays, act: 'wonder', more: { at } };
   }
 
   // Noen slo på gongen. Vennene jubler, men så blir det helt stille, og noe langt borte svarer.
   rung() {
     if (this.on || !['sammen', 'gong'].includes(this.part)) return;
     const { game, chapter: { gong } } = this;
-    gong.wanted = false;
+    gong.wanted = gong.offered = false;
     game.beckon = null;
     for (const m of this.mates) m.leave();
     hush(game);
@@ -278,9 +363,10 @@ export class Summit extends Raid {
   svar() {
     const { game, since, chapter: { top } } = this;
     if (since > LIGHT && !this.answered) { this.answered = true; top.hold(false); top.rush(DARK, FAST / 3); }
-    if (since > ASK && !this.wonders) { this.wonders = true; game.say('What was that?', 2); const pip = this.who(PIP); if (pip) chatter(game, pip, 'hjelp'); }
+    if (since > ASK && !this.heard) { this.heard = true; game.say('What was that?', 2); const pip = this.who(PIP); if (pip) chatter(game, pip, 'hjelp'); }
     if (since < RUNS) return;
     this.next('mat');
+    this.chapter.gong.mallet.drop();
     game.say('Run!', 2);
   }
 
@@ -301,6 +387,7 @@ export class Summit extends Raid {
     if (['seek', 'arc'].includes(m.act?.name)) return null;
     if (part === 'gong') {
       const [x, z] = ROUND[m.id];
+      if (this.mine === undefined) return this.wonder(m);
       if (m.id === BO && this.bo !== undefined) return { x: GONG.x - 0.5, z: GONG.z + 0.75, close: 0.3, speed: 5, act: 'reach', more: { from: { x: GONG.x, z: GONG.z, y: GONG.h + 2 }, to: { x: GONG.x, y: GONG.h + 1.5, z: GONG.z } } };
       return { x, z, close: 0.35, speed: 3.6, act: Math.sin(this.time * 1.1 + 2 * m.id) > 0.2 ? 'beckon' : 'hop' };
     }
