@@ -39,11 +39,12 @@ if (process.env.STENGT) {
 } else {
   const host = go('ny?v=1&tale=1'); await wait(2000);
   const code = host.hei()?.code;
+  const crew = `&flokk=${code}&flokkbevis=${host.hei()?.flokk}&vennetale=1`;
   ok(code?.length === 6, 'rom med kode virker');
   for (const sted of ['lobby', 'sandbox', 'jungel', 'duell']) {
     // To venner fra det rommet som ikke kan snakke med fremmede (under 13), og to fremmede over 13
     const all = [];
-    for (const more of [`&flokk=${code}&vennetale=1`, `&flokk=${code}&vennetale=1`, '&tale=1', '&tale=1']) { all.push(go(`apen?v=1&sted=${sted}${more}`)); await wait(1200); }
+    for (const more of [crew, crew, '&tale=1', '&tale=1']) { all.push(go(`apen?v=1&sted=${sted}${more}`)); await wait(1200); }
     const [a, b, c, d] = all;
     ok(all.every((p) => p.hei()), `${sted}: alle slipper inn uten ord (${all.map((p) => p.end)})`);
     if (all.every((p) => p.hei())) {
@@ -56,7 +57,7 @@ if (process.env.STENGT) {
       ok(![c, d].some((p) => p.sound.includes('1,2,3')) && ![a, b].some((p) => p.sound.includes('9,9')), `${sted}: de under 13 og fremmede hører ikke hverandre`);
     }
     for (const p of all) p.ws.close();
-    await wait(400);
+    await wait(1500); // ett nett får ha fire inne, så de må være helt ute først
   }
   host.ws.close();
   const heard = await fetch(`${home.replace(/^ws/, 'http')}/opptak`, { headers: { 'x-kontroll': process.env.KONTROLL ?? 'feil' } });

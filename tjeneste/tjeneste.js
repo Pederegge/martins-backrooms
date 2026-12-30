@@ -15,11 +15,13 @@ const TRIES = 10;                     // koder man kan prøve om dagen
 const COUNTED = 1000;                 // lenger ned enn dette sies det bare 999+
 const BIG = 60000;                    // det meste en pakke kan være, i tegn
 const FORGET = 365 * 864e5;           // en spiller som ikke har vært innom på et år, slettes
+const UNUSED = 30 * 864e5;            // og en konto uten et eneste poeng, etter en måned
 const REPORTS = 90 * 864e5;           // så lenge ligger en melding om en spiller
 const FAULTS = 90;                    // dager en melding om feil i spillet ligger
 const DEVICES = 8;                    // briller på én konto. Den som ikke er brukt på lengst, må ut når det blir flere
 const SAVE = 300000;                  // det meste en spiller kan ha lagret, i tegn
-const [BEFORE, BEFORE_WEEK] = [20000, 2500]; // det meste som kan være med fra før kontoen fantes, til sammen og i uka som er
+const SAVES = 1500;                   // så mange kan ha noe lagret. Gratisutgaven av databasen er på 500 MB, og blir den full, kan heller ingen melde fra om andre
+const [BEFORE, BEFORE_WEEK] = [3000, 500]; // det meste som kan være med fra før kontoen fantes, til sammen og i uka som er
 const BEFORE_ENDS = Date.UTC(2027, 1, 1);    // etter dette begynner nye kontoer på null, så ingen kan finne på en fortid
 
 const seal = async (secret, id) => (await sign(secret, id)).slice(0, 40);
@@ -29,6 +31,7 @@ class Refused extends Error { constructor(status, why) { super(why); this.status
 // Hvilken konto brillene hører til. body.id er brillene, og svaret er kontoen.
 async function who(env, body) {
   if (typeof body.id !== 'string' || !/^[0-9a-f-]{36}$/.test(body.id) || !same(body.key, await seal(env.HEMMELIG, body.id))) throw new Refused(401, 'ukjent');
+  if (!(await env.TAKT.limit({ key: body.id })).success) throw new Refused(429, 'vent litt');
   const found = await env.DB.prepare('SELECT spiller FROM enhet WHERE id = ?').bind(body.id).first();
   if (!found) throw new Refused(401, 'logget ut');
   return found.spiller;
@@ -107,7 +110,7 @@ async function store(env, body) {
     if (!body.data || typeof body.data !== 'object' || !Number.isInteger(body.rev)) throw new Refused(400, 'lagring');
     if (text.length > SAVE) throw new Refused(413, 'for stort');
     const kept = body.rev === 0
-      ? await db.prepare('INSERT INTO lagring (id, rev, data) VALUES (?, 1, ?) ON CONFLICT (id) DO NOTHING RETURNING rev').bind(id, text).first()
+      ? await db.prepare(`INSERT INTO lagring (id, rev, data) SELECT ?, 1, ? WHERE (SELECT COUNT(*) FROM lagring) < ${SAVES} ON CONFLICT (id) DO NOTHING RETURNING rev`).bind(id, text).first()
       : await db.prepare('UPDATE lagring SET rev = rev + 1, data = ? WHERE id = ? AND rev = ? RETURNING rev').bind(text, id, body.rev).first();
     if (kept) return { ok: true, rev: kept.rev };
   }
@@ -328,6 +331,7 @@ export default {
       env.DB.prepare('DELETE FROM uke WHERE uke < ?').bind(weekOf(now) - 4), env.DB.prepare('DELETE FROM liga WHERE uke < ?').bind(weekOf(now) - 4),
       env.DB.prepare('DELETE FROM dag WHERE dag < ?').bind(dayOf(now) - 7),
       env.DB.prepare('DELETE FROM melding WHERE tid < ?').bind(now - REPORTS),
+      ...['DELETE FROM enhet WHERE spiller IN', 'DELETE FROM lagring WHERE id IN', 'DELETE FROM spiller WHERE id IN'].map((q) => env.DB.prepare(`${q} (SELECT id FROM spiller WHERE total = 0 AND sist < ?)`).bind(now - UNUSED)),
       env.DB.prepare('DELETE FROM feil WHERE dag < ?').bind(dayOf(now) - FAULTS),
       ...['DELETE FROM enhet WHERE spiller IN', 'DELETE FROM lagring WHERE id IN'].map((q) => env.DB.prepare(`${q} (SELECT id FROM spiller WHERE sist < ?)`).bind(now - FORGET)),
       env.DB.prepare('DELETE FROM spiller WHERE sist < ?').bind(now - FORGET),
