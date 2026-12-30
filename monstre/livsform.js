@@ -27,6 +27,8 @@ export const FORMS = {
   krabbe: { kin: 'skall', gloss: 0.8, dust: 0.55, vein: 1.0, a: [0.62, 0.66, 0.66], b: [0.075, 0.072, 0.056], c: [0.42, 0.62, 0.40], slit: 'y', motes: 'drypp' },
   orm: { kin: 'slim', gloss: 1.0, dust: 1.1, vein: 0.6, a: [0.84, 0.66, 0.56], b: SAND, c: [0.36, 0.12, 0.04], motes: 'sand' },
   romvesen: { kin: 'slim', gloss: 1.2, dust: 0.0, vein: 1.0, a: [0.62, 0.72, 0.68], b: [0, 0, 0], c: [0.06, 0.26, 0.20], slit: 'x', motes: 'drypp' },
+  // Produsenten, se produsent.js. Pigmentet er viktigere enn slimet, så den er lysere og blankere enn de andre i slekten.
+  produsent: { kin: 'slim', gloss: 1.0, dust: 0.0, vein: 0.6, a: [1.15, 1.10, 1.05], b: [0, 0, 0], c: [0.72, 0.36, 0.06], slit: 'y' },
   flaggermus: { kin: 'pels', gloss: 0.4, dust: 0.0, vein: 1.0, a: [0.92, 0.80, 0.78], b: [0, 0, 0], c: [0.85, 0.62, 0.12], wing: 0.34, slit: 'x' },
   bukk: { kin: 'pels', gloss: 0.35, dust: 0.7, vein: 0.6, a: [0.80, 0.70, 0.62], b: SAND, c: [1.0, 0.36, 0.06], slit: 'y', motes: 'damp' },
 };
@@ -35,7 +37,7 @@ export const FOLDS = { dod: 1, slim: 0.7, metall: 0.15 };
 export const formOf = (name) => { const f = FORMS[name]; return f?.like ? FORMS[f.like] : f ?? null; };
 
 const EYES = /^(Pupiller|Øyne|Øye|Iris|Glød|RåttenØyne)/;
-const PLAIN = /^(Tenner|Gap|Huler|Råtten|Sverd|Spyd)/; // tenner og våpen er som før
+const PLAIN = /^(Tenner|Gap|Huler|Råtten|Sverd|Spyd|Lykt|Skjerm)/; // tenner og våpen er som før
 // Stoffet på en del av figuren, eller null når den skal være som før.
 // painted er øyne som er malt med iris fra før. De skal være som de er.
 export function kinOf(form, name, painted = false) {
