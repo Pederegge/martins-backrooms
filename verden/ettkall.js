@@ -200,7 +200,6 @@ export class OneCall {
     this.pen.geometry = coarse(flesh.geometry);
     this.line = new THREE.SkinnedMesh(this.mesh.geometry, this.pen.material);
     this.line.name = 'Alt i ett strek';
-    this.line.layers = this.pen.layers;
     for (const k of ['position', 'quaternion', 'scale']) this.line[k].copy(flesh[k]);
     this.line.bind(flesh.skeleton, flesh.bindMatrix);
     this.line.frustumCulled = this.line.visible = false;
