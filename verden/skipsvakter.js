@@ -34,7 +34,7 @@ export class ShipGuards {
     // Kartet slik vakter.js vil ha det. Den er laget for steder uten vegger.
     this.floor = Object.assign(Object.create(bane), {
       trunks: [],
-      floorFor: (x, z) => bane.lofts.solid(x, z), // de går alltid på gulvet, også når du er oppe på bruene
+      floorFor: (x, z) => this.flat(x, z), // de går alltid på gulvet, også når du er oppe på bruene
       clearAt: (x, z, r) => bane.isInside(x, z) && [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => !bane.wallsBetween(x, z, x + a, z + b)) && (!bane.furniture || bane.furniture.clear(x, z, x, z, r)),
     });
     game.sound.prepare?.('horn', 'kroppsfall');
@@ -54,6 +54,9 @@ export class ShipGuards {
       game.cold = true; // gjøres klare i skjermkortet mens det er rolig
     }).catch(console.error);
   }
+
+  // Høyden på gulvet, uten bruene over. Kopirommene har ingen bruer.
+  flat(x, z) { return this.bane.lofts?.solid(x, z) ?? this.bane.groundAt(x, z); }
 
   get up() { return this.crew.filter((g) => g.up && g.state !== 'fanget'); }
 
@@ -104,7 +107,7 @@ export class ShipGuards {
     const g = this.crew.find((o) => o.state === 'borte');
     const at = g && this.place();
     if (!at) return false;
-    g.home = { ...at, y: this.bane.lofts.solid(at.x, at.z) };
+    g.home = { ...at, y: this.flat(at.x, at.z) };
     g.reset();
     g.state = 'jager';
     g.heading = Math.atan2(game.head.x - at.x, game.head.z - at.z);
@@ -125,7 +128,7 @@ export class ShipGuards {
       const back = Math.max(1, (HEADWAY + 1.6 * i) / far);
       const at = { x: from.x + (x - from.x) * back, z: from.z + (z - from.z) * back };
       if (!this.floor.clearAt(at.x, at.z, 0.3)) Object.assign(at, { x, z });
-      g.home = { ...at, y: this.bane.lofts.solid(at.x, at.z) };
+      g.home = { ...at, y: this.flat(at.x, at.z) };
       g.reset();
       g.state = 'jager';
       g.heading = Math.atan2(from.x - at.x, from.z - at.z);
@@ -149,7 +152,7 @@ export class ShipGuards {
 
   start(g, x, z, late = 0) {
     const { head } = this.game;
-    g.home = { x, z, y: this.bane.lofts.solid(x, z) };
+    g.home = { x, z, y: this.flat(x, z) };
     g.reset();
     g.root.visible = true;
     Object.assign(g, { state: 'jager', heading: Math.atan2(head.x - x, head.z - z), late });

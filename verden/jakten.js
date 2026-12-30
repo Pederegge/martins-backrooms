@@ -19,6 +19,7 @@ const PACE = { gang: 4.3, opp: 1.9, luft: 5.4, ned: 4 };
 const ALOFT = 1.2;                         // er føttene dine så høyt oppe, kommer ikke vaktene til
 const HOLDS = 13;                          // sekunder du har på å redde en venn
 const HITS = 3;                            // så mye tåler hånden
+const GIVES_UP = 5;                      // sekunder skyggen venter på vennen
 const [WARNS, LIFTS] = [1.25, 0.95];       // sekunder skyggen er der før hånden kommer, og så høyt løfter den
 const [MOUTH, CHEW] = [0.62, 0.55];        // så nær hånden må ansiktet være for å bite, og sekunder mellom hvert bitt
 const NEARLY = 2.1;                        // og så nær på skjerm
@@ -110,6 +111,7 @@ export class Flight {
   get active() { return !this.over && !this.game.trip && !this.game.asleep && !this.quest.finale; }
 
   // Slaget vei der s meter er, og hvor den går. Prøvespilleren bruker det.
+  get way() { return P; }
   kindAt(s) { return KINDS[pieceAt(s)]; }
   dirAt(s) { const i = pieceAt(s); const k = KINDS[i] === 'opp' ? i + 2 : i + 1; return V(P[k].x - P[i].x, 0, P[k].z - P[i].z).normalize(); }
 
@@ -347,6 +349,7 @@ export class Flight {
     at.set(spot.x + shake, spot.y + 0.62 + up + 0.04 * Math.sin(this.time * 2.1), spot.z + 0.6 * shake);
     if (giants) giants.grip = { at, spot, floor: spot.y, shadow: peril.state === 'skygge' ? smooth(0, 0.4, peril.time) : 0, holds, curl: holds ? 0.95 - 1.1 * peril.pain : -0.4 };
     if (peril.state === 'skygge') {
+      if (peril.time > GIVES_UP) { this.let(); return; } // vennen kom seg ikke dit, så hånden tar ingen, og jakten går videre
       if (peril.time > WARNS && gap(mate, spot) < 0.9) {
         Object.assign(peril, { state: 'holder', time: 0 });
         game.targets.push(peril.target);
@@ -457,7 +460,7 @@ export class Flight {
     const way = want - run.s;
     const now = pieceAt(run.s + (way > 0 ? 0.001 : -0.001));
     let kind = KINDS[now];
-    if (way < 0 && kind !== 'gang') { want = run.s; kind = 'gang'; } // ingen klatrer ned igjen
+    if (way < 0 && kind !== 'gang' && !(kind === 'luft' && peril?.mate === mate)) { want = run.s; kind = 'gang'; } // ingen klatrer ned igjen, men den som skal gripes, kan svinge tilbake
     // Bo løfter Pip et stykke opp den første sjakten.
     let boost = false;
     if (kind === 'opp' && id === 'pip' && now === pieceAt(MARK.sjakt + 0.01)) boost = this.lift(run, delta);

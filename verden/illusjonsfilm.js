@@ -190,7 +190,7 @@ const TAPED = 25.6; // så mange sekunder er tatt opp. Flukten etterpå vises le
 export class IllusionFilm extends Cuts {
   // group er det som hører til banen, og done kalles i mørket.
   constructor(game, group, done) {
-    super(game, SHOTS, done, { reel: 'illusjon', until: TAPED });
+    super(game, SHOTS, done); // opptaket i opptak/illusjon.webm viser den gamle utgaven. Et nytt settes inn igjen med { reel, until: TAPED }
     this.illusion = game.world.arena.illusion;
     this.floor = game.bane.groundAt(HERE.x, HERE.z);
     this.tone = new FilmSound(game.sound);
