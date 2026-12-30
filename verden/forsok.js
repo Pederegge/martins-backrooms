@@ -266,7 +266,7 @@ export class Experiment {
     const t = this.time;
     while (this.cues.length && t >= this.cues[0][0]) {
       const [, name, ...how] = this.cues.shift();
-      if (name === 'gisp') this.game.sound.beyond('publikum-gisp', [this.game.head.x, this.game.head.y + 1, this.game.head.z - 4], { level: 0.45, dull: 900 });
+      if (name === 'gisp') this.game.sound.beyond('publikum-gisp', [this.game.head.x, this.game.head.y + 1, this.game.head.z - 4], { level: 0.3, dull: 900 });
       else if (name === 'hvisk') this.game.sound.once('hvisking');
       else if (how.length) this.fright.play(name, ...how);
       else this.game.sound.once(name);

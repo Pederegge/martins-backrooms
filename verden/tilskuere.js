@@ -3,7 +3,8 @@
 import { gap } from './smaatt.js';
 
 const HERE = new Set(['martins-kart', 'havet', 'bum', 'ruinbyen', 'storm', 'oya', 'kopiene', 'romskip']);
-const SOUNDS = { gisp: ['publikum-gisp', 0.8], bra: ['publikum-bra', 0.75], buu: ['publikum-buu', 0.75] };
+// Målt på øya: rundt -27 til -24 dB, like svakt som lufta der. Skru dem ikke opp uten å måle.
+const SOUNDS = { gisp: ['publikum-gisp', 0.3], bra: ['publikum-bra', 0.4], buu: ['publikum-buu', 0.2] };
 const PRIZES = new Set(['bit', 'kjerne', 'perle', 'celle']); // det banen handler om å finne
 const [AWAY, HIGH] = [13, 8];  // så langt unna er de, bortover og oppover, i meter
 const MUFFLED = 950;           // over dette hører du nesten ingenting av dem
