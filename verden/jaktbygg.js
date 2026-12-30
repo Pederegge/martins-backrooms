@@ -1,0 +1,166 @@
+// Det man ser langs ruta gjennom romskipet: bruene og sjaktene, ledningene, og kulissene fra alle banene, baklengs fra arenaen til jungelen (Peder 30.12.2026).
+// Kulissene skal bare kjennes igjen. Hver er et malt lerret på en ramme med stag og lodd bak, og noen få ting i flatt treverk.
+import * as THREE from 'three';
+import { CELL } from './bane.js';
+import * as look from './flater.js';
+import { indoors } from './slenge.js';
+import { DECKS, HIGH, LIP, SHAFTS } from './jaktvei.js';
+
+const PICTURE = new URL('./bilder/kulisser-2.webp', import.meta.url).href;
+const [COLS, ROWS] = [4, 2];
+// Bildene i den rekkefølgen dere møter dem: nummer i bildet, midten i meter, veien det vender, bredde, høyde og hvor høyt det begynner.
+const SETS = [
+  [0, 59.72, 33.2, -90, 6.4, 5.6, 0.25],   // arenaen, bak dere der dere våkner
+  [1, 56.24, 18.1, 90, 4.6, 4.6, 0.2], [1, 59.76, 18.1, -90, 4.6, 4.6, 0.2, true],   // kopiene
+  [2, 50, 6.24, 0, 10.6, 6.2, 0.4],        // øya
+  [3, 35.74, 17.2, -90, 9, 6.6, 0.4],      // ruinbyen
+  [4, 27, 30, 90, 9, 7, 0.3],              // de skeive husene
+  [5, 32.24, 46, 90, 7.4, 4.2, 0.2], [5, 35.76, 46, -90, 7.4, 4.2, 0.2, true],       // havet
+  [6, 33.2, 56.6, 180, 5, 3.4, 0.1], [6, 25, 57.2, 180, 5, 3.4, 0.1, true],          // de gule gangene
+  [7, 5.9, 59.7, 180, 7.4, 6.2, 0.2],      // jungelen, bak romjageren
+];
+const LAMP = [1.5, 1.32, 1];
+const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+const rod = (r, a, b, sides = 7) => {
+  const way = new THREE.Vector3().subVectors(b, a);
+  const g = new THREE.CylinderGeometry(r, r, way.length(), sides);
+  return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize())).translate(...a.clone().add(b).multiplyScalar(0.5).toArray());
+};
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// Ledningen man svinger i: tykk og mørk, tvunnet av flere, med en plugg i enden.
+export function cables() {
+  const light = [0.55, 0.6, 0.66];
+  const plug = look.join([new THREE.CylinderGeometry(0.055, 0.075, 0.16, 12).translate(0, -0.04, 0), new THREE.CylinderGeometry(0.085, 0.085, 0.05, 12).translate(0, -0.14, 0), ...[-1, 1].map((s) => box(0.018, 0.09, 0.03, 0.03 * s, -0.2, 0))]);
+  return { rope: look.prop('#d0702c', { light, shine: 0.4 }), grip: { geometry: plug, material: indoors(light).grip.material } };
+}
+
+// Lerretene i ett kall, med lyset fra lampene over hvert av dem. Baksiden er rått lerret.
+function pictures(uniforms) {
+  const [position, uv, side, index] = [[], [], [], []];
+  for (const [cell, x, z, turn, wide, high, low, flip] of SETS) {
+    const a = THREE.MathUtils.degToRad(turn);
+    const first = position.length / 3;
+    for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      position.push(x + (u - 0.5) * wide * Math.cos(a), low + v * high, z - (u - 0.5) * wide * Math.sin(a));
+      // Bildet er kvadratisk. Er lerretet bredere enn det er høyt, skjæres det bort oppe og nede.
+      const [cw, ch] = wide > high ? [1, high / wide] : [wide / high, 1];
+      const [s, t] = [0.5 + ((flip ? 1 - u : u) - 0.5) * cw * 0.98, 0.5 + (v - 0.5) * ch * 0.98];
+      uv.push(((cell % COLS) + s) / COLS, 1 - (Math.floor(cell / COLS) + 1 - t) / ROWS);
+      side.push(u, v);
+    }
+    index.push(first, first + 1, first + 2, first + 2, first + 1, first + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('side', new THREE.Float32BufferAttribute(side, 2));
+  g.setIndex(index);
+  return new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms, side: THREE.DoubleSide,
+    vertexShader: 'attribute vec2 side; varying vec2 vUv, vSide; varying vec3 vAt; void main() { vUv = uv; vSide = side; vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`
+      uniform sampler2D uMap, uNoise; varying vec2 vUv, vSide; varying vec3 vAt;
+      void main() {
+        // Tre lamper ovenfra lager hver sin bue av lys, og lerretet er litt buklete og slitt nederst.
+        float across = abs(fract(vSide.x * 3.0) - 0.5) * 2.0;
+        float pool = 0.42 + 0.85 * smoothstep(1.25, 0.0, across * 0.75 + (1.0 - vSide.y) * 0.85);
+        float folds = texture2D(uNoise, vec2(vSide.x * 0.9, vAt.y * 0.03)).r - 0.5;
+        vec2 rim = smoothstep(vec2(0.0), vec2(0.012), min(vSide, 1.0 - vSide));
+        vec3 c;
+        if (gl_FrontFacing) {
+          c = texture2D(uMap, vUv).rgb * pool * (1.0 + 0.5 * folds);
+          c *= 1.0 - 0.45 * smoothstep(0.16, 0.0, vSide.y) * (0.5 + texture2D(uNoise, vAt.xz * 0.2 + vAt.y * 0.13).b);
+        } else c = vec3(0.2, 0.17, 0.125) * (0.75 + 0.7 * folds) * (0.5 + 0.35 * vSide.y);
+        gl_FragColor = vec4(mix(vec3(0.02), c, rim.x * rim.y), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+}
+
+// Rammen, stagene med lodd bak, og armene med lampene foran.
+function frames(steel, lamps) {
+  for (const [, x, z, turn, wide, high, low] of SETS) {
+    const a = THREE.MathUtils.degToRad(turn);
+    const put = (g) => g.rotateY(a).translate(x, 0, z);
+    const top = low + high;
+    for (const s of [-1, 1]) steel.push(put(box(0.09, top + 0.1, 0.08, s * wide / 2, (top + 0.1) / 2, -0.05)));
+    for (const y of [low, top]) steel.push(put(box(wide + 0.09, 0.09, 0.08, 0, y, -0.05)));
+    for (const k of [-0.25, 0.25]) steel.push(put(box(0.06, high, 0.05, k * wide, low + high / 2, -0.06)));
+    for (const k of [-1 / 3, 0, 1 / 3]) {
+      steel.push(put(rod(0.02, V(k * wide, top, -0.04), V(k * wide, top + 0.34, 0.7))));
+      steel.push(new THREE.CylinderGeometry(0.075, 0.13, 0.2, 12).rotateX(0.75).translate(k * wide, top + 0.3, 0.74).rotateY(a).translate(x, 0, z));
+      lamps.push(new THREE.CircleGeometry(0.115, 14).rotateX(Math.PI / 2 + 0.75).translate(k * wide, top + 0.225, 0.672).rotateY(a).translate(x, 0, z));
+    }
+  }
+}
+
+// Bruene: rister av stål på to bjelker, med gule kanter, og veggene under med rør og trinn å klatre i.
+function decks(steel, edge, pipes) {
+  for (const [name, [cx, cy, w, h]] of Object.entries(DECKS)) {
+    const [x0, z0, x1, z1] = [cx * CELL, cy * CELL, (cx + w) * CELL, (cy + h) * CELL];
+    const [mx, mz, wide, deep] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
+    // Spiler med luft mellom, så du aner gulvet langt under deg.
+    const long = Math.round(deep / 0.2);
+    for (let i = 0; i < long; i++) steel.push(box(wide - 0.1, 0.05, 0.13, mx, HIGH - 0.026, z0 + (i + 0.5) * deep / long));
+    for (const s of [-0.94, -0.32, 0.32, 0.94]) steel.push(box(0.08, 0.16, deep, mx + s * wide / 2, HIGH - 0.13, mz));
+    for (const s of [-1, 1]) { edge.push(box(wide, 0.2, 0.07, mx, HIGH - 0.08, mz + s * (deep / 2 - 0.03))); edge.push(box(0.07, 0.2, deep, mx + s * (wide / 2 - 0.03), HIGH - 0.08, mz)); }
+    if (name === 'd' || name === 'c' || name === 'b') for (const a of [x0 + 0.12, x1 - 0.12]) for (const b of [z0 + 0.12, z1 - 0.12]) steel.push(box(0.16, HIGH - 0.2, 0.16, a, (HIGH - 0.2) / 2, b));
+  }
+  // Veggen man klatrer langs: mørke plater, tre rør og trinn mellom dem.
+  for (const { x, z, wide, out: [dx, dz] } of [...SHAFTS, { x: 42, z: 8, wide: 3.9, out: [-1, 0], bare: true }]) {
+    const a = Math.atan2(dx, dz);
+    const put = (g) => g.rotateY(a).translate(x, 0, z);
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) steel.push(put(box(wide / 4 - 0.03, 0.96, 0.1, ((i + 0.5) / 4 - 0.5) * wide, 0.5 + k, 0.02)));
+    for (const s of [-0.42, -0.14, 0.14, 0.42]) {
+      pipes.push(put(new THREE.CylinderGeometry(0.055, 0.055, HIGH + 0.02, 10).translate(s * wide, HIGH / 2, 0.17)));
+      for (const y of [0.35, 1.5, 2.65]) steel.push(put(new THREE.CylinderGeometry(0.085, 0.085, 0.1, 10).translate(s * wide, y, 0.17)));
+    }
+    for (let y = 0.4; y < HIGH - 0.1; y += 0.36) for (const s of [-0.28, 0.28]) edge.push(put(new THREE.CylinderGeometry(0.026, 0.026, wide * 0.28, 7).rotateZ(Math.PI / 2).translate(s * wide, y, 0.17)));
+  }
+}
+
+// En palme i flatt treverk på et brett med hjul, slik man ser den bakfra i et studio.
+function palm(wood, green, steel, x, z, turn, high) {
+  const put = (g) => g.rotateY(turn).translate(x, 0, z);
+  const flat = (points, d = 0.03) => { const s = new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b))); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); return Object.assign(g, { index: new THREE.BufferAttribute(Uint32Array.from({ length: g.attributes.position.count }, (_, i) => i), 1) }); };
+  wood.push(put(flat([[-0.16, 0.2], [0.14, 0.2], [0.2, high * 0.5], [0.42, high], [0.24, high], [0.02, high * 0.5]])));
+  for (let i = 0; i < 7; i++) {
+    const a = -0.5 + i * 0.68;
+    const leaf = [[0, 0.05], [0.4, 0.2], [0.95, 0.1], [1.35, -0.24], [0.92, -0.08], [0.45, -0.04], [0, -0.06]];
+    green.push(put(flat(leaf).rotateZ(a).translate(0.33, high, 0.012 * (i % 3) - 0.01)));
+  }
+  steel.push(put(box(0.9, 0.06, 0.6, 0, 0.17, 0)), put(rod(0.02, V(0.1, high * 0.55, 0), V(0, 0.2, -0.28))));
+  for (const a of [-0.36, 0.36]) for (const b of [-0.22, 0.22]) steel.push(put(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 12).rotateZ(Math.PI / 2).translate(a, 0.07, b)));
+}
+
+export function buildSets(parent, light = [0.55, 0.6, 0.64]) {
+  const group = new THREE.Group();
+  const uniforms = { uMap: { value: null }, uNoise: look.shared.uNoise };
+  const [steel, edge, pipes, lamps, wood, green] = [[], [], [], [], [], []];
+  frames(steel, lamps);
+  decks(steel, edge, pipes);
+  palm(wood, green, steel, 45.2, 6.9, 0.3, 4.4);
+  palm(wood, green, steel, 54.6, 9.3, Math.PI - 0.3, 3.8);
+  palm(wood, green, steel, 49.6, 9.4, Math.PI + 0.15, 4.7);
+  // Kabelbunter langs veggene, så ledningene du svinger i, kommer fra et sted.
+  for (const [a, b] of [[V(42, 3.6, 6.1), V(60, 3.9, 6.1)], [V(32.1, 3.7, 12), V(32.1, 3.4, 40)]]) for (let i = 0; i < 3; i++) pipes.push(rod(0.035 + 0.012 * i, a.clone().add(V(0, 0.12 * i, 0)), b.clone().add(V(0, 0.12 * i, 0)), 6));
+  // Bjelkene ledningene henger i.
+  for (const x of [52.7, 47.3]) steel.push(box(0.2, 0.26, 6, x, HIGH + 6.7, 8));
+  for (const z of [25.4, 30.7]) steel.push(box(6, 0.26, 0.2, 34, HIGH + 6.7, z));
+  const pictured = pictures(uniforms);
+  const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(...LAMP).multiplyScalar(1.3), fog: false, side: THREE.DoubleSide });
+  const mats = [look.prop('#4d565c', { light, shine: 0.7 }), look.prop('#c99a1e', { light, shine: 0.35 }), look.prop('#a5502c', { light, shine: 0.65 }), lit, look.prop('#8a6a44', { light, shine: 0.1 }), look.prop('#3d7a3a', { light, shine: 0.1 })];
+  for (const [i, list] of [steel, edge, pipes, lamps, wood, green].entries()) group.add(new THREE.Mesh(look.join(list), mats[i]));
+  for (const i of [4, 5]) mats[i].side = THREE.DoubleSide;
+  group.add(pictured);
+  parent.add(group);
+  let gone = false;
+  const ready = new THREE.TextureLoader().loadAsync(PICTURE).then((map) => {
+    if (gone) { map.dispose(); return; }
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    uniforms.uMap.value = map;
+  });
+  return { group, ready, dispose() { gone = true; uniforms.uMap.value?.dispose(); for (const m of group.children) m.geometry.dispose(); for (const m of [...mats, pictured.material]) m.dispose(); group.removeFromParent(); } };
+}

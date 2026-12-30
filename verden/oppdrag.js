@@ -23,6 +23,9 @@ import { EASE, EASIEST, HURRY, LEAST, LIVES, LUCK, PRANKS, ORDER, TIME, TIMES } 
 import { begins, livesOf, rules } from './nivaa.js';
 import { hello, lost } from './ett-liv.js';
 import { earn, isOpen, played, sealed } from './laaser.js';
+import { cables } from './jaktbygg.js';
+import { chains, lands, wires } from './jaktvei.js';
+import { Run } from './jakten.js';
 import { cartridge, goldenNut } from './laasting.js';
 import { PLACES, beginStory, isNew, saveTrip, wasHome } from './lagret.js';
 import { Tempo } from './tempo.js';
@@ -297,7 +300,8 @@ export class Quest {
       this.addItem('funn', new THREE.Vector3(x, floor - wet + up, z), find.id);
     }
     if (bane.key === 'ruinbyen' && !noted('skatt-gullnott')) this.addItem('gullnott', new THREE.Vector3(GOLDEN.x, bane.topAt(GOLDEN.x, GOLDEN.z) + 0.75, GOLDEN.z));
-    if (CHAINS[bane.key]) game.slings = new Slings(game, this.group, CHAINS[bane.key], indoors(['romskip', 'kopiene'].includes(bane.key) ? [0.5, 0.54, 0.58] : undefined));
+    if (bane.key === 'romskip') game.slings = new Slings(game, this.group, [...wires(), ...chains], { ...cables(), lands: lands() });
+    else if (CHAINS[bane.key]) game.slings = new Slings(game, this.group, CHAINS[bane.key], indoors(['romskip', 'kopiene'].includes(bane.key) ? [0.5, 0.54, 0.58] : undefined));
     this.lasers = LASERS[bane.key] ? new FloorLasers(this, LASERS[bane.key]) : null; // på gulvet, der du må slenge deg over
     this.lightPod();
     // Huset med portalen er aldri et prankhus.
@@ -316,6 +320,7 @@ export class Quest {
     this.clones = this.studio && new BoCopies(this); // og kopiene av Bo som står foran romjageren
     if (this.clones) this.studio.ready = Promise.all([this.studio.ready, this.clones.ready]);
     this.beasts = bane.key === 'bum' ? new NightBeasts(this) : null; // ulver når det er mørkt
+    this.run_ = bane.key === 'romskip' ? new Run(this) : null; // jakten fra der dere våkner til romjageren
     this.group.add(this.panel);
     if (this.visit?.key === bane.key) this.stage ??= this.visit.stage; // så langt var du før bonusverdenen
     // Kapittelet er det som skjer på kartene som er laget i kode: hva du skal gjøre, og hva som er etter deg.
