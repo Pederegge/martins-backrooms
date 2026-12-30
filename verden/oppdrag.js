@@ -1,4 +1,5 @@
 // Oppdraget: finn de fire bitene, sett sammen nøkkelen i basen, kom deg gjennom banene, redd vennene dine, og flykt fra arenaen i romjageren.
+import { Studio } from './studio.js';
 import { FoundFilm, hasFound } from './funnfilm.js';
 import { Recall } from './minne.js';
 import { Between, hasFilm } from './mellomfilm.js';
@@ -193,9 +194,10 @@ export class Quest {
     this.friends = null;
     this.dusk?.dispose();
     this.patrol?.dispose();
+    this.studio?.dispose();
     this.beasts?.dispose();
     this.lasers?.dispose();
-    this.dusk = this.patrol = this.beasts = this.lasers = null;
+    this.dusk = this.studio = this.patrol = this.beasts = this.lasers = null;
     this.unease?.dispose();
     this.unease = null;
     this.way?.dispose();
@@ -306,6 +308,7 @@ export class Quest {
     this.way = this.lobby && this.table && !this.key && !this.carried.size && !this.placed.size ? new StartWay(this) : null;
     this.smash = this.table && bane.key === 'martins-kart' ? new LampSmash(this) : null; // kokosnøtter og lamper
     this.patrol = bane.key === 'romskip' ? new ShipGuards(this) : null; // vaktene som er etter dere
+    this.studio = bane.key === 'romskip' ? new Studio(this) : null; // kontrollrommet dere løper gjennom
     this.beasts = bane.key === 'bum' ? new NightBeasts(this) : null; // ulver når det er mørkt
     this.group.add(this.panel);
     if (this.visit?.key === bane.key) this.stage ??= this.visit.stage; // så langt var du før bonusverdenen
@@ -972,6 +975,7 @@ export class Quest {
     this.wonders?.update(delta);
     this.smash?.update(delta);
     this.patrol?.update(delta);
+    this.studio?.update(delta);
     this.beasts?.update(delta);
     this.lasers?.update(delta);
     if (this.needs) game.world.showWay(!this.missing); // Mango viser veien langs gulvet, og romjageren har en søyle av lys
