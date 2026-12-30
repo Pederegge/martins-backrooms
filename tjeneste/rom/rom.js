@@ -24,6 +24,7 @@ const FLOOD = 500;                    // så mange for mye før vi regner med at
 const [BLOCKS, KEY] = [30, 12];       // så mange kan én ha blokkert, og så mye av who er merket til den som er blokkert
 const GROUNDS = ['stygge ord', 'mobbing', 'spurte om private ting', 'voksenprat', 'noe annet'];
 const REASONS = GROUNDS.length;       // så mange grunner å velge mellom når man melder fra, se verden/romtavle.js
+const GRAVE = [2, 3];                 // spurte om private ting, og voksenprat. De får sin egen e-post, så de ikke venter bak en mindre alvorlig
 const QUIET = 600e3;                  // så lenge mellom hver e-post fra samme rom
 const MAKES = 8;                      // koder vi prøver før vi gir opp å finne en ledig
 // Hvorfor forbindelsen ble lukket. Spillet leser tallene, se WHY i verden/rom.js.
@@ -357,9 +358,11 @@ export class Rom extends DurableObject {
   // Sier fra til den voksne som følger med. Uten TIL og POST i oppsettet skjer det ingenting. Meldingen er lagret uansett.
   async mail(why, about, room) {
     const { POST, TIL } = this.env;
-    if (!POST || !TIL || Date.now() - (this.mailed ?? 0) < QUIET) return;
-    this.mailed = Date.now();
-    try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nEr det mange meldinger på én gang fra samme rom, får du bare den første. Skriv «hør på meldingene» i prosjektchatten, så hentes opptakene. De slettes etter 30 dager.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
+    const grave = GRAVE.includes(why);
+    const last = grave ? 'mailedGrave' : 'mailed';
+    if (!POST || !TIL || Date.now() - (this[last] ?? 0) < QUIET) return;
+    this[last] = Date.now();
+    try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: grave ? 'HASTER: melding om en spiller i APEduction' : 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nEr det mange meldinger på én gang fra samme rom, får du bare den første. Skriv «hør på meldingene» i prosjektchatten, så hentes opptakene. De slettes etter 30 dager.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
   }
 
   // Skiltet «OWNER». Bare kontoene i EIER får det, også på åpne steder, og de andre får bare vite at skiltet er på.
