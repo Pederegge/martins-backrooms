@@ -166,3 +166,21 @@ dd { font: 400 23px/1.05 var(--title); font-variant-numeric: tabular-nums; }
   .desk { min-height: 0; overflow: hidden auto; margin: 0 -4px; padding: 3px 4px 5px; }
   body:has(#acts [aria-pressed=true]) :is(.ratings, .desk dl, #swap) { display: none; }
 }
+.ratings span { font-size: 15px; font-weight: 800; }
+/* Lave skjermer: alle tolv knappene skal synes uten å rulle. */
+@media (max-width: 639px) { #acts:has(> :nth-child(7)) button { letter-spacing: -.02em; } }
+@media (max-width: 639px) and (max-height: 760px) and (orientation: portrait) {
+  [data-page=studio] header { padding: 5px 14px 2px; } [data-page=studio] header img { height: 34px; } .tv { padding: 4px 10px; font-size: 17px; }
+  #hint, #eyes:not([hidden]) ~ #hint { top: calc(4px + env(safe-area-inset-top)); padding: 5px 11px; font-size: 14.5px; }
+  [data-page=studio] #studio { gap: 8px; padding: 4px 12px 6px; }
+  .screen { min-height: 35vh; min-height: 35dvh; border-width: 8px; }
+  .desk:has(.ratings) { gap: 7px; } .ratings { padding: 3px 11px 4px; border-width: 4px; } #viewers { font-size: 25px; } #curve { height: 23px; } #why { margin: 0; font-size: 13.5px; }
+  .ratings ~ dl div { display: flex; justify-content: center; align-items: center; gap: 5px; padding: 2px; } .ratings ~ dl dt { font-size: 12px; } .ratings ~ dl dd { font-size: 16px; }
+  .ratings ~ .power { height: 20px; } .power span { font-size: 13.5px; }
+  #acts:has(> :nth-child(7)) { gap: 6px; } #acts:has(> :nth-child(7)) button { min-height: 55px; padding: 3px 1px; gap: 0; font-size: 12.5px; } #acts:has(> :nth-child(7)) svg { width: 23px; height: 23px; padding: 3px; } #acts:has(> :nth-child(7)) em { font-size: 11.5px; line-height: 1; }
+}
+@media (max-height: 760px) and (orientation: portrait) { [data-page=kode] .scene .cast { width: min(58%, 29vh); } }
+@media (min-width: 860px) and (min-height: 600px) and (max-height: 800px) {
+  .desk:has(details) { grid-template-columns: minmax(0, 1fr) auto; } .desk:has(details) > :not(details, #quit) { grid-column: 1 / -1; } .desk:has(details) #quit { align-self: start; padding: 6px 12px; }
+  .desk:has(details[open]) details { grid-column: 1 / -1; }
+}
