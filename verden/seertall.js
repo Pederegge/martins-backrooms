@@ -32,7 +32,7 @@ const MOMENTS = {
   even: [13, 'What a fight! Dead even'], brink: [19, 'Won it with one life left!'], soft: [-8, 'That was too easy'], cruel: [-9, 'That was too cruel'], down: [2.5, 'Down it goes!'], golden: [6, 'They beat the superstar!'], boss: [18, 'THE BOSS IS DOWN!'],
   dodge: [3.5, 'Missed by a hair!'], block: [3, 'Blocked it!'], walk: [4, 'Here they come!'], extra: [4, 'One more? Oh no!'], rage: [5, 'Now they are ANGRY!'], card: [5, 'A power card!'],
   combo: [8, 'Combo!'],
-  thief: [4, 'Stop, thief!'], rescued: [9, 'They got the coconut back!'], stolen: [5, 'A coconut is gone!'], robbed: [-10, 'Gone again. Too brutal'], lastnut: [19, 'Saved the last coconuts!'], crowned: [9, 'THE BOSS IS DOWN!'], tip: [4, 'More bananas to build with!'],
+  thief: [4, 'Stop, thief!'], rescued: [9, 'They got the coconut back!'], stolen: [5, 'A coconut is gone!'], robbed: [-10, 'Gone again. Too brutal'], lastnut: [19, 'Saved the last coconuts!'], crowned: [9, 'THE BOSS IS DOWN!'], tip: [4, 'More bananas to build with!'], epic: [20, 'THEY MADE IT TO SUNRISE!'],
   ads: [-6, 'Nobody likes ads'], cut: [-11, 'Ads in the middle of a chase!'], roar: [3, 'The crowd goes wild!'], canned: [-1, 'Nobody else is cheering'],
 };
 const NEAR = 2.2;                    // så nær må det ha vært for at det var så vidt, i meter
@@ -78,7 +78,7 @@ export class Ratings {
   moment(what, times = 1, name = null) {
     const [points, said] = MOMENTS[what];
     const words = name ?? said;
-    const change = points * times * (points > 0 ? this.room : 1);
+    const change = points * times * (points > 0 ? this.room * (this.worth ?? 1) : 1); // worth er at det er vanskeligere, og da er det mer å heie på
     this.pool += change;
     if (points > 5) this.cheer = CHEERS;
     if (change > 0) this.quiet = 0;
@@ -295,6 +295,7 @@ export class BuildRatings extends ArenaRatings {
   get names() { return { hit: 0.2, first: 'stolen', again: 'robbed', last: 'lastnut' }; }
 
   did(k, how) {
+    if (['niva', 'bygg', 'opp', 'selg'].includes(k)) return;
     if (k === 'tips') this.moment('tip'); else if (k === 'nott') this.moment(how.lives <= FEW ? 'saved' : how.lives >= 8 ? 'spoilt' : 'fresh'); else super.did(k, how);
     if (['tips', 'nott'].includes(k)) this.tilt(-0.1);
   }
@@ -307,6 +308,7 @@ export class BuildRatings extends ArenaRatings {
       if (carried < this.carried && !gone) { this.often('rescued', look.lives <= FEW ? 1.5 : 1); this.tilt(-0.05); }
     }
     this.carried = carried;
+    if (look.won && !this.book.n) { this.book.n = look.level; this.moment('epic'); } // stjernene for å vinne, flere jo vanskeligere det var
     super.turns(look);
   }
 

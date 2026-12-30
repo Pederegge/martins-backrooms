@@ -22,6 +22,7 @@ export const TV = (() => {
 const STUDIOS = { uendelig: () => import('./tvganger.js'), gladiator: () => import('./tvarena.js'), overlev: () => import('./tvborg.js'), bossjakt: () => import('./tvboss.js') }; // stedene der TV-sjefen kan styre noe
 const EACH = 0.25;                 // sekunder mellom hver gang nettsiden får vite hvor alle er
 const SLOW = 1;                    // og der det ikke er noe å styre
+const GLIMPSES = new Set(['smell', 'merke', 'skudd', 'puff', 'felt', 'falt', 'stein', 'vekk', 'tau', 'banket', 'tent', 'tom']); // det en som ser på, også skal se
 const EYES = 0.1;                  // og når den ser det du ser, får den vite hvor hodet, hendene og monstrene er så ofte
 const FULL = 100;                  // så stort kan budsjettet bli
 const FILLS = { easy: 2.2, medium: 3.2, hard: 4.5, legend: 6 }; // budsjett i sekundet, ganget med det annonsørene betaler (pays i seertall.js). Med snillere nivå blir det lenger mellom hver gang
@@ -50,7 +51,7 @@ function keep({ i, n, s }) {
 export class TvShow {
   constructor(together) {
     const { room, game } = together;
-    Object.assign(this, { together, room, game, asks: new Set(), seat: null, host: null, studio: null, ratings: null, tech: none(), kit: startKit(), looks: looksOf(null), power: 45, waits: {}, beat: 0, page: 0, eyes: false, look: 0, sent: '', shut: 0 });
+    Object.assign(this, { together, room, game, asks: new Set(), seat: null, host: null, studio: null, ratings: null, tech: none(), kit: startKit(), looks: looksOf(null), power: 45, waits: {}, beat: 0, page: 0, eyes: false, saw: [], look: 0, sent: '', shut: 0 });
     room.on('tv', ({ seat }) => this.came(seat));
     room.on('tvborte', ({ seat }) => this.left(seat));
     room.on('borte', ({ seat }) => { if (seat === this.host) Object.assign(this, { host: null, seat: null }); });
@@ -85,7 +86,7 @@ export class TvShow {
 
   clear() { this.asks.clear(); this.stop(); }
 
-  stop() { this.studio?.dispose(); Object.assign(this, { seat: null, host: null, studio: null, eyes: false, sent: '' }); this.room.stamp++; }
+  stop() { this.unspy(); this.studio?.dispose(); Object.assign(this, { seat: null, host: null, studio: null, fetching: null, eyes: false, sent: '' }); this.room.stamp++; }
 
   // --- Knappen i pausemenyen ---
 
@@ -104,7 +105,8 @@ export class TvShow {
     const [seat] = this.asks;
     if (seat === undefined) return;
     this.asks.delete(seat);
-    Object.assign(this, { seat, blank: false, met: false, ratings: null, tech: none(), kit: startKit(), looks: looksOf(null), told: false, host: this.room.seat, power: 45, waits: {}, sent: '', beat: 0 });
+    this.studio?.dispose(); // den kan stå igjen etter en som var vert før deg
+    Object.assign(this, { studio: null, fetching: null, seat, blank: false, met: false, ratings: null, tech: none(), kit: startKit(), looks: looksOf(null), told: false, host: this.room.seat, power: 45, waits: {}, sent: '', beat: 0 });
     this.room.tell('tv', { a: 'ja' }, seat);
     this.tellTeam();
     this.game.sound?.once('ping');
@@ -129,7 +131,7 @@ export class TvShow {
     if (room.tvs.has(from)) {
       if (from !== this.seat || !this.mine) return;
       if (d.a === 'kart?') this.sent = '';
-      if (d.a === 'se') this.eyes = d.on === true;
+      if (d.a === 'se') { this.eyes = d.on === true; this.unspy(); }
       if (d.a === 'gjor' && typeof d.k === 'string') this.wants(d);
       if (d.a === 'utstyr') this.equips(d);
       if (d.a === 'spill') this.played(d);
@@ -144,17 +146,17 @@ export class TvShow {
   }
 
   // TV-sjefen trykket på noe. Svaret er hva som ble gjort, eller hvorfor det ikke gikk.
-  wants({ k, x, z, n, s, v, b, i }) {
+  wants({ k, x, z, n, s, v, b, i, t }) {
     const { studio } = this;
     const act = studio && Object.hasOwn(studio.acts, k) ? studio.acts[k] : null;
     if (!act) return;
     const no = (why) => this.room.tell('tv', { a: 'nix', k, n: number(n, 0, 1e6), y: why }, this.seat);
     if (this.waits[k] > 0) { no('Wait a moment'); return; }
-    const made = studio.plan(k, number(x, 0, studio.far), number(z, 0, studio.far), Object.hasOwn(STRAINS, s ?? '') && this.kit[`m_${s}`] ? s : null, v, b, i);
+    const made = studio.plan(k, number(x, 0, studio.far), number(z, 0, studio.far), Object.hasOwn(STRAINS, s ?? '') && this.kit[`m_${s}`] ? s : null, v, b, i, t);
     if (typeof made === 'string') { no(made); return; }
     const { cost = act.cost, ...rest } = made; // i arenaen kommer prisen an på hvem det er
     if (this.power < cost) { no('Not enough budget'); return; }
-    const played = k === 'neste' ? [...rest.v.map((o) => `a_${o}`), ...(rest.s ? [`m_${rest.s}`] : [])] : k === 'en' ? [`a_${rest.n}`] : k === 'klar' ? [] : k === 'mutant' ? [`m_${rest.s}`] : [k];
+    const played = ['niva', 'bygg', 'opp', 'selg'].includes(k) ? [] : k === 'neste' ? [...rest.v.map((o) => `a_${o}`), ...(rest.s ? [`m_${rest.s}`] : [])] : k === 'en' ? [`a_${rest.n}`] : k === 'klar' ? [] : k === 'mutant' ? [`m_${rest.s}`] : [k];
     this.power -= cost;
     this.waits[k] = act.wait;
     this.beat = 0;
@@ -205,6 +207,20 @@ export class TvShow {
     return { g: studio.ground, h, l, r, m: chapter.net.twins.map((t) => t.row), d: chapter.dark ? 1 : 0, t: short(chapter.run.left), n: [chapter.run.time, chapter.run.cleared, chapter.run.fruit].map(short), i: game.quest.lives, b: chapter.pals.left.map((b) => [b.name, short(b.x), short(b.z)]), x: game.scare ? 1 : 0, o: studio.laid, s: game.monsters.map((m) => m.strain ?? 0), y: homeApe(), v: level() };
   }
 
+  // I arenaen og Build to survive får den det samme som en venn i runden. Se tvrunde.js.
+  // Det som skjer én gang, som et smell i bakken, samles opp av spy og sendes med neste bilde.
+  get view() {
+    const { game, studio: { ground, chapter: { net } }, together } = this;
+    if (net.spy !== this.spy) { this.spied = net; net.spy = this.spy = (a, more) => { if (GLIMPSES.has(a) && this.saw.length < 12) this.saw.push([a, more]); }; }
+    const { h, l, r, b, g } = together.posture();
+    const news = this.saw.splice(0);
+    const stand = (this.stand = (this.stand ?? 0) + 1) % 5 === 1 ? net.stand : null;
+    return { g: ground, h, l, r, b, f: g, i: game.quest.lives, x: game.scare ? 1 : 0, y: homeApe(), v: level(), e: [net.moves, ...(stand ? [['stand', stand]] : []), ...news] };
+  }
+
+  // Ingen ser gjennom øynene dine lenger.
+  unspy() { if (this.spied) this.spied.spy = null; Object.assign(this, { spied: null, spy: null, saw: [], stand: 0 }); }
+
   // Boka over sendingen, så nettsiden kan vise hvorfor tallet ble som det ble, og gi stjerner.
   tellBook() { const { book } = this.ratings; this.room.tell('tv', { a: 'bok', ...book, t: Math.round(book.t), o: this.outfit }, this.seat); }
 
@@ -233,7 +249,7 @@ export class TvShow {
     if (this.studio && this.studio.chapter !== chapter) { this.studio.dispose(); this.studio = null; this.sent = ''; }
     if (!this.studio && chapter && Object.hasOwn(STUDIOS, key) && this.fetching !== chapter) {
       this.fetching = chapter;
-      STUDIOS[key]().then(({ Studio }) => { if (this.on && game.quest?.chapter === chapter) { this.studio = new Studio(this, chapter); this.fetching = null; } }).catch((error) => console.error(error));
+      STUDIOS[key]().then(({ Studio }) => { if (this.on && !this.studio && game.quest?.chapter === chapter) { this.studio = new Studio(this, chapter); this.fetching = null; } }).catch((error) => console.error(error));
     }
     const { studio } = this;
     const still = Boolean(game.light) && !chapter?.net?.company; // alene stopper alt når du har pause
@@ -248,7 +264,7 @@ export class TvShow {
     // Gikk noen på noe? Verten sier fra til alle.
     const trod = !still && studio?.live ? studio.trod() : null;
     if (trod) { room.tell('tv', { a: 'gjor', k: 'utlost', ...trod }); studio.does('utlost', trod); this.ratings?.moment(trod.t ? 'slip' : 'alarm'); }
-    if (this.eyes && studio && !studio.blind && (this.look -= delta) <= 0) { this.look = EYES; room.tell('tv', { a: 'syn', ...this.sight }, this.seat); }
+    if (this.eyes && studio && (this.look -= delta) <= 0) { this.look = EYES; room.tell('tv', { a: 'syn', ...(studio.blind ? this.view : this.sight) }, this.seat); }
     if (studio && this.ratings && (this.page -= delta) <= 0) { this.page = BOOK; this.tellBook(); }
     if ((this.beat -= delta) > 0) return;
     this.beat = studio ? EACH : SLOW;

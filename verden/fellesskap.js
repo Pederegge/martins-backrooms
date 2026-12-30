@@ -45,7 +45,8 @@ export class Fellowship {
   // Er det for tidlig å si om noen andre leder?
   get asking() { return this.room.inside && !this.room.alone && !this.company && this.quiet > 0; }
 
-  tell(a, more = {}, to) { this.room.tell(this.kind, { a, ...more }, to); }
+  // spy er TV-sjefen som ser gjennom øynene dine, se tvsjef.js. Den får det samme som vennene.
+  tell(a, more = {}, to) { if (to === undefined) this.spy?.(a, more); this.room.tell(this.kind, { a, ...more }, to); }
 
   wire(id) { return id === this.me ? `s${this.room.seat}` : /^p\d$/.test(id) ? `s${id[1]}` : id; }
 
@@ -111,7 +112,9 @@ export class Fellowship {
     if (d.a === 'gikk') { this.lose(seat); return; }
     if (d.a === 'her') { this.meet(d, seat); return; }
     const pal = this.peers.get(seat);
-    if (pal && pal.ground === this.ground) this.heard(d, seat, pal);
+    if (!pal || pal.ground !== this.ground) return;
+    this.heard(d, seat, pal);
+    this.spy?.(d.a, d);
   }
 
   meet(d, seat) {

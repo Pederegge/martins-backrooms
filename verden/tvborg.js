@@ -1,20 +1,25 @@
 // Det Produsenten kan gjøre i Build to survive: velge hvem som kommer i neste bølge, mutere dem, sende inn flere, og hjelpe med bananer og en ekstra kokosnøtt. Se tvsjef.js og tvarena.js.
 // Bølgen veier like mye som uten Produsenten. Monstrene han velger, tar plassen til noen av de andre, og det er aldri flere oppe samtidig enn horde.js sier.
 import * as THREE from 'three';
-import { CORE, LANES } from './borg.js';
+import { CORE, LANES, SLOTS } from './borg.js';
 import { number, short } from './fellesskap.js';
 import { BREEDS as FOES } from './horde.js';
+import { GEAR } from './forsvar.js';
 import { BUILD_OPENS, BuildRatings } from './seertall.js';
 import { STRAINS, power } from './tvting.js';
 import { ACTS, BREEDS, PICKS, Studio as Arena, WAITS, costOf } from './tvarena.js';
 
+// Nivåene Produsenten velger før den første bølgen. Hvor mye de tåler, hvor fort de går, og hvor mye mer seerne heier.
+export const LEVELS = [{ tough: 0.8, haste: 0.94, worth: 0.8 }, { tough: 1, haste: 1, worth: 1 }, { tough: 1.25, haste: 1.05, worth: 1.2 }, { tough: 1.55, haste: 1.1, worth: 1.45 }, { tough: 1.9, haste: 1.15, worth: 1.75 }];
+const GOAL = 5;                  // bølgen natta er vunnet etter
 const { neste, klar, mutant, en, raseri, skall, reklame, jubel } = ACTS;
-const ALL = { neste, klar, mutant, en, raseri, skall, reklame, jubel, tips: { cost: 30, wait: 15 }, nott: { cost: 45, wait: 25 } };
+const ALL = { neste, klar, mutant, en, raseri, skall, reklame, jubel, niva: { cost: 0, wait: 0.3 }, bygg: { cost: 0, wait: 0.3 }, opp: { cost: 0, wait: 0.3 }, selg: { cost: 0, wait: 0.6 }, tips: { cost: 30, wait: 15 }, nott: { cost: 45, wait: 25 } };
 const OWN = ['vanlig', 'liten', 'kryper', 'stor']; // dem kan alle sende
 const EARLY = 2;                 // så mange bølger før de ellers kommer, kan de velges
 const SHARE = 0.4;               // så stor del av bølgen er dem Produsenten valgte
 const MAD = 1.3;                 // så mye fortere går de når de er sinte
 const AFTER = 3;                 // sekunder etter en bølge der den teller som nettopp vunnet
+const REACH = 7;                 // så nær en plass må man trykke, i meter
 const BY = 3.2;                  // meter fra stien et bananskall kan ligge
 const NUT = 10;                  // health i overlev.js for hver nøtt
 const NUTS = 10;
@@ -25,6 +30,7 @@ export class Studio extends Arena {
     super(show, chapter);
     Object.assign(this, { was: this.fighting, since: 99 });
     chapter.horde.booker = this;
+    show.ratings.worth = LEVELS[this.level - 1].worth;
   }
 
   get Judge() { return BuildRatings; }
@@ -42,6 +48,21 @@ export class Studio extends Arena {
   hits(m) { const { act } = this.foe(m); return Boolean(act?.player || act?.stone); }
   rests(m) { return !this.foe(m).up; }
   whole(m) { const f = this.foe(m); return Math.round(100 * Math.max(0, Math.min(1, f.life / (f.full || 1)))); }
+
+  get level() { return this.chapter.horde.stage?.v ?? 2; }
+  get early() { const { waves, state, over } = this.chapter; return !waves && state === 'pause' && !over; }
+
+  // Stien Produsenten pekte på. Monsteret kommer der.
+  lane(kind) { const at = this.places[kind]; return at ? this.nearest(at[0], at[1]) : null; }
+  nearest(x, z) { return LANES.map((l, i) => [i, l.along(x, z).off]).sort((a, b) => a[1] - b[1])[0][0]; }
+  landingAt(x, z) { if (!(x > 0 || z > 0)) return null; const { x: a, z: b } = LANES[this.nearest(x, z)].at(LANES[this.nearest(x, z)].long - 1); return { x: short(a), z: short(b) }; }
+
+  // Det som står på en plass, og hva som kan gjøres med det.
+  built(s) {
+    const { defence } = this.chapter;
+    const next = defence.cards(s).filter((c) => !['ned', 'full'].includes(c.key));
+    return [short(s.x), short(s.z), s.kind, s.level, s.kind === 'wall' ? Math.round(100 * Math.max(0, Math.min(1, s.health / defence.power(s)))) : 100, defence.slots.indexOf(s), next[0]?.price ?? 0, defence.worth(s), next.length > 1 ? next.map((c) => c.key) : 0];
+  }
 
   get ground() { return 'overlev'; }
   get part() { const { state, over } = this.chapter; return state === 'bølge' && !over ? 'slag' : this.since < AFTER ? 'premie' : 'pause'; }
@@ -72,7 +93,10 @@ export class Studio extends Arena {
       x: {
         ...all.x, w: Math.max(0, Math.ceil(chapter.left)), b: (chapter.waves + 1) % 5 === 0 ? 1 : 0, h: null, k: Object.fromEntries(Object.keys(FOES).map((k) => [k, this.open(k)])),
         g: [this.nuts, horde.loot, Math.floor(chapter.bananas)], // nøttene som er igjen, dem som bæres bort nå, og pungen
-        d: defence.slots.filter((s) => s.kind && !s.bench).map((s) => [short(s.x), short(s.z), s.kind, s.level, s.kind === 'wall' ? Math.round(100 * Math.max(0, Math.min(1, s.health / defence.power(s)))) : 100]),
+        d: defence.slots.filter((s) => s.kind && !s.bench).map((s) => this.built(s)), // sted, slag, nivå, helse, plassen, prisen for neste nivå, det man får igjen, og valgene på det siste nivået
+        o: Object.fromEntries(Object.entries(GEAR).map(([k, g]) => [k, g.price])),
+        l: [this.level, this.early ? 1 : 0],
+        q: (chapter.tide ?? []).flatMap((c, lane) => Object.entries(c ?? {}).map(([k, n]) => [k, n, lane])), // hvem som kommer, hvor mange og på hvilken sti
       },
     };
   }
@@ -85,7 +109,7 @@ export class Studio extends Arena {
     const [x1, y1] = [Math.max(...ends.map((p) => p[0])), Math.max(CORE.z + YARD, ...ends.map((p) => p[1]))].map((n) => Math.ceil(n / GRID) + 1);
     const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
     const f = Array.from({ length: w * h }, (_, i) => (near((x0 + (i % w) + 0.5) * GRID, (y0 + Math.floor(i / w) + 0.5) * GRID) ? 1 : 0)).join('');
-    return { g: this.ground, e: this.floor, x0, y0, w, h, u: null, f, v: '0'.repeat((w + 1) * h), o: '0'.repeat(w * (h + 1)), c: [CORE.x, CORE.z], l: LANES.map((l) => l.points) };
+    return { g: this.ground, e: this.floor, x0, y0, w, h, u: null, f, v: '0'.repeat((w + 1) * h), o: '0'.repeat(w * (h + 1)), c: [CORE.x, CORE.z], l: LANES.map((l) => l.points), i: SLOTS.map((s) => [short(s.x), short(s.z), s.path ? 1 : 0]) };
   }
 
   // --- Bølgen ---
@@ -107,15 +131,19 @@ export class Studio extends Arena {
     return [...rest.filter((k) => !FOES[k].boss), ...boss];
   }
 
-  plan(k, x, z, strain = null, list = null, boss = null, on = null) {
+  plan(k, x, z, strain = null, list = null, boss = null, on = null, kind = null) {
     const { chapter } = this;
     if (k === 'neste') {
       const v = [...new Set(Array.isArray(list) ? list : [])].filter((o) => Object.hasOwn(FOES, o)).slice(0, PICKS);
       if (v.some((o) => this.open(o))) return 'Not that one yet';
       if (!v.length && !strain) return 'Pick a monster first';
       const { v: had = [], s: bred = null } = this.next ?? {};
-      return { v, s: strain, b: null, cost: v.filter((o) => !had.includes(o)).reduce((n, o) => n + costOf(o), 0) + (strain && strain !== bred ? BREEDS[strain] : 0) };
+      const at = this.landingAt(x, z);
+      const p = v.map((o) => (at && o === v.at(-1) && !had.includes(o) ? [at.x, at.z] : this.places[o] ?? 0));
+      return { v, s: strain, b: null, p, cost: v.filter((o) => !had.includes(o)).reduce((n, o) => n + costOf(o), 0) + (strain && strain !== bred ? BREEDS[strain] : 0) };
     }
+    if (k === 'niva') { const v = Math.round(Number(list)); return !this.early ? 'Only before the first wave' : v >= 1 && v <= LEVELS.length ? { v } : 'Not that one'; }
+    if (['bygg', 'opp', 'selg'].includes(k)) return this.crafts(k, x, z, on, kind);
     if (k === 'klar') return chapter.state === 'pause' && !chapter.lesson && !chapter.offer ? {} : 'Not right now';
     if (!this.live) return 'Not right now';
     if (k === 'tips') return { l: power(this.kit, k, 'gives') };
@@ -128,7 +156,7 @@ export class Studio extends Arena {
       if (this.extra >= power(this.kit, 'en', 'more')) return 'That is enough for one wave';
       const [own] = Array.isArray(list) ? list : [];
       const n = Object.hasOwn(FOES, own ?? '') ? own : 'vanlig';
-      return this.open(n) ? 'Not that one yet' : { n, cost: costOf(n) };
+      return this.open(n) ? 'Not that one yet' : { n, ...this.landingAt(x, z), cost: costOf(n) };
     }
     if (k === 'skall') {
       const at = LANES.map((l) => ({ l, ...l.along(x, z) })).sort((a, b) => a.off - b.off)[0];
@@ -139,6 +167,28 @@ export class Studio extends Arena {
       return { x: short(spot.x), z: short(spot.z), l: power(this.kit, k, 'stun') };
     }
     return super.plan(k, x, z, strain, list, boss, on);
+  }
+
+  // Å bygge, forbedre og selge. Bananene er spillerens, og det er de som tjener dem.
+  crafts(k, x, z, on, kind) {
+    const { chapter } = this;
+    const { defence } = chapter;
+    if (chapter.over || chapter.after) return 'Not right now';
+    if (k === 'bygg') {
+      if (!Object.hasOwn(GEAR, kind ?? '')) return 'Not that one';
+      const path = Boolean(GEAR[kind].path);
+      const spots = defence.slots.filter((s) => !s.bench && s.path === path).map((s) => ({ s, far: Math.hypot(s.x - x, s.z - z) })).sort((a, b) => a.far - b.far);
+      if (!(spots[0].far < REACH)) return path ? 'Tap on a spot on the path' : 'Tap on a tower spot';
+      const free = spots.find((o) => !o.s.kind && o.far < REACH);
+      if (!free) return 'Something is there already';
+      return GEAR[kind].price > chapter.bananas ? 'Not enough bananas' : { i: defence.slots.indexOf(free.s), t: kind, x: short(free.s.x), z: short(free.s.z) };
+    }
+    const s = defence.slots[on];
+    if (!s?.kind || s.bench) return 'Nothing is built there';
+    if (k === 'selg') return { i: on };
+    const next = defence.cards(s).filter((c) => !['ned', 'full'].includes(c.key));
+    const card = next.find((c) => c.key === kind) ?? next[0];
+    return !card ? 'It is as strong as it gets' : card.can ? { i: on, t: card.key } : 'Not enough bananas';
   }
 
   get most() { return 1 + Math.floor(Math.max(0, this.floor - 1) / (power(this.kit, 'nott', 'floor') > 1 ? 2 : 3)); }
@@ -153,8 +203,24 @@ export class Studio extends Arena {
     const { horde } = chapter;
     const leads = !chapter.net.follows;
     if (k === 'neste') { super.does(k, { ...d, v: (Array.isArray(d.v) ? d.v : []).filter((o) => Object.hasOwn(FOES, o)), b: null }); if (chapter.state === 'pause') chapter.tally(); return; }
+    if (k === 'niva') {
+      const v = Math.round(number(d.v, 1, LEVELS.length, 2));
+      horde.stage = { v, ...LEVELS[v - 1] };
+      this.show.ratings.worth = LEVELS[v - 1].worth;
+      game.say(`The TV boss picked\nLEVEL ${v} of ${LEVELS.length}`, 3);
+      return;
+    }
+    if (['bygg', 'opp', 'selg'].includes(k)) {
+      // Bare den som er verten for sendingen, kjøper. De andre på laget får vite det av den som leder.
+      const s = chapter.defence.slots[d.i];
+      if (!this.show.mine || !s) return;
+      const card = chapter.defence.cards(s).find((c) => c.key === (k === 'selg' ? 'ned' : d.t));
+      if (card) chapter.defence.buy(s, card);
+      return;
+    }
     if (k === 'en') {
       this.extra++;
+      if (d.x > 0) this.places[d.n] = [d.x, d.z];
       if (leads && Object.hasOwn(FOES, d.n) && chapter.state === 'bølge') horde.queue.unshift(d.n);
       game.sound?.once('horn');
       game.say('The TV boss sent\none more!', 3);
@@ -209,7 +275,7 @@ export class Studio extends Arena {
 
   get sight() {
     const { chapter } = this;
-    return { live: this.live && this.fighting, ads: this.adverts > 0, state: this.part, lives: this.nuts, carried: chapter.horde.loot, floor: this.floor, time: chapter.played, over: chapter.over, boss: false, apes: this.apes, foes: this.foes };
+    return { live: this.live && this.fighting, ads: this.adverts > 0, state: this.part, lives: this.nuts, carried: chapter.horde.loot, won: chapter.waves >= GOAL && this.nuts > 0, level: this.level, floor: this.floor, time: chapter.played, over: chapter.over, boss: false, apes: this.apes, foes: this.foes };
   }
 
   judged(k) {

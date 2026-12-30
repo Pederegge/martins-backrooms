@@ -129,16 +129,18 @@ export class Store {
   // En sending er slutt. Svarer med stjernene, og prisene den ga. Kommer den samme sendingen igjen, teller bare det som er nytt.
   wrap(book) {
     const got = starsOf(book);
+    const bonus = Math.min(5, Math.max(0, Math.round(book.n ?? 0) || 0)); // for å vinne i Build to survive, flere jo vanskeligere det var
+    const all = got + bonus;
     const had = this.lately[book.r];
     const real = book.t >= 20;
-    if (real && !(had >= got)) {
-      this.give(got - (had ?? 0), had === undefined);
-      this.lately = Object.fromEntries([...Object.entries(this.lately).filter(([r]) => r !== book.r), [book.r, got]].slice(-LATELY));
+    if (real && !(had >= all)) {
+      this.give(all - (had ?? 0), had === undefined);
+      this.lately = Object.fromEntries([...Object.entries(this.lately).filter(([r]) => r !== book.r), [book.r, all]].slice(-LATELY));
     }
     this.record({ seere: book.b, [{ arena: 'bolge', build: 'natt', boss: 'boss' }[book.w] ?? 'etasje']: book.e }, false);
     const awards = this.judge(book);
     this.save();
-    return { got, awards, real };
+    return { got, bonus, awards, real };
   }
 
   record(best, now = true) {
