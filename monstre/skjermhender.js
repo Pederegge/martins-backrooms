@@ -38,6 +38,8 @@ function resting(side, camera, { big = 1, swims, arms }, busy) {
 export function screenHands(game, base = {}) {
   const { sword, blaster, carried, racket, poke, camera } = game;
   const hands = {};
+  const off = blaster?.root.visible && game.gunHand === 'R' ? 'L' : 'R'; // har høyre hånd pistolen, er det den venstre som slår og kaster
+  const m = off === 'R' ? 1 : -1;
   // Sverdet kan også stå hos noen andre, som bøddelen, og da skal ikke armen din strekke seg etter det.
   const yours = (root) => root.position.distanceTo(new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld)) < ARM;
   if (sword?.root.visible && !sword.stone && yours(sword.root)) {
@@ -56,29 +58,30 @@ export function screenHands(game, base = {}) {
       hands.R = around('R', root, fingers, thumb, fingers, thumb, thumb.clone().multiplyScalar(-0.01));
     }
   }
-  if (!hands.R && carried?.visible && carried.parent) {
+  if (!hands[off] && carried?.visible && carried.parent) {
     // En nøtt eller noe annet rundt: hånden ligger under, med håndflaten opp.
     const [right, up, back] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, i));
-    const fingers = back.negate().addScaledVector(right, -0.45).normalize();
-    const thumb = right.clone().addScaledVector(fingers, -right.dot(fingers)).normalize();
-    const hand = around('R', { position: carried.position, scale: ONE }, fingers, thumb, fingers, thumb, up.multiplyScalar(-0.075));
+    const fingers = back.negate().addScaledVector(right, -0.45 * m).normalize();
+    const thumb = right.clone().multiplyScalar(m).addScaledVector(fingers, -m * right.dot(fingers)).normalize();
+    const hand = around(off, { position: carried.position, scale: ONE }, fingers, thumb, fingers, thumb, up.multiplyScalar(-0.075));
     hand.hold = 0.35;
-    hands.R = hand;
+    hands[off] = hand;
   }
-  if (!hands.R && poke > 0) {
+  if (!hands[off] && poke > 0) {
     // Et slag med bare neven.
     const out = Math.sin(Math.PI * Math.min(1, poke / POKE));
     const [right, up, back] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, i));
     const fingers = back.negate();
-    const at = new THREE.Vector3(0.34 - 0.22 * out, -0.36 + 0.16 * out, -0.42 - 0.38 * out).applyMatrix4(camera.matrixWorld);
-    hands.R = around('R', { position: at, scale: ONE }, fingers, right.negate().addScaledVector(up, 0.6).normalize(), fingers, up, new THREE.Vector3());
+    const at = new THREE.Vector3(m * (0.34 - 0.22 * out), -0.36 + 0.16 * out, -0.42 - 0.38 * out).applyMatrix4(camera.matrixWorld);
+    hands[off] = around(off, { position: at, scale: ONE }, fingers, right.multiplyScalar(-m).addScaledVector(up, 0.6).normalize(), fingers, up, new THREE.Vector3());
   }
   if (blaster?.root.visible && yours(blaster.root)) {
     const { root } = blaster;
     const [direction, up] = [way(root, 0, 0, -1), way(root, 0, 1, 0)];
     const thumb = up.clone().multiplyScalar(Math.cos(LEAN)).addScaledVector(direction, Math.sin(LEAN));
     const fingers = direction.clone().multiplyScalar(Math.cos(LEAN)).addScaledVector(up, -Math.sin(LEAN));
-    hands.L = around('L', root, fingers, thumb, direction, up, up.clone().multiplyScalar(-0.042 * root.scale.x).addScaledVector(direction, -0.028 * root.scale.x));
+    const side = off === 'R' ? 'L' : 'R';
+    hands[side] = around(side, root, fingers, thumb, direction, up, up.clone().multiplyScalar(-0.042 * root.scale.x).addScaledVector(direction, -0.028 * root.scale.x));
   }
   for (const side of ['L', 'R']) { const h = resting(side, camera, game, hands[side] || base[side]); if (h) hands[side] = h; }
   return hands;
