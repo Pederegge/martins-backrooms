@@ -1026,7 +1026,7 @@ CHAIR = {}
 
 
 def sitting(rig):
-    """Sitter i stolen og ser at noen kom seg hjem. Hånden ligger helt stille. Pekefingeren slår én gang, sakte, og så graver klørne seg ned i skinnet. Dirringen legges på i spillet."""
+    """Sitter i stolen og ser at noen kom seg hjem. Hånden ligger helt stille. Pekefingeren tapper rolig, slår én gang hardt, og så graver klørne seg ned i skinnet. Dirringen legges på i spillet."""
     clip(rig, 'Sitt')
     top = LEAN                   # der håndleddet ligger på lenet. Albuen hviler på det hele tiden
     pull = (0, -0.81, -1.47)
@@ -1040,8 +1040,11 @@ def sitting(rig):
         # Knokene reiser seg og klørne graver seg sakte ned i skinnet.
         flat, bent = [(7, 13)] * 3 + [(6, 10)], [(-7, 62), (-9, 66), (-5, 62), (3, 34)]
         return (0.505, -0.375, top - 0.002 * u), (-0.04, -1, -0.10 + 0.05 * u), (0, -0.10, -1), [tuple(np.asarray(a, float) * (1 - u) + np.asarray(b, float) * u) for a, b in zip(flat, bent)], pull
-    frames = [(0, left((0, 0, 0))), (126, left((0, 0, 0))), (136, left((0.95, 0.08, 0))), (139, left((0.95, 0.08, 0))), (142, left((0, 0, 0))), (158, claw(0))]
-    frames += [(158 + k, claw(float(smooth(0, 50, k)))) for k in (10, 20, 30, 40, 50)] + [(224, claw(1.04))]
+    # Pekefingeren tapper rolig: tre ganger i mørket, tre ganger i lyset, og så ett langsomt, hardt slag før hånden griper.
+    frames = [(0, left((0, 0, 0)))]
+    for hit, up, much in ((78, 7, 0.66), (92, 7, 0.66), (106, 7, 0.68), (134, 7, 0.78), (148, 7, 0.78), (162, 7, 0.84), (190, 11, 1.05)):
+        frames += [(hit - up - 3, left((0, 0, 0))), (hit - 4, left((much * 0.97, 0.06 * much, 0))), (hit - 2, left((much, 0.08 * much, 0))), (hit, left((0, 0, 0)))]
+    frames += [(206, claw(0))] + [(206 + k, claw(float(smooth(0, 50, k)))) for k in (10, 20, 30, 40, 50)] + [(268, claw(1.04))]
     for frame, hand in frames:
         pose(rig, frame, {**CHAIR, 'Bryst': (-7, 0, 0), 'Hode': (9, 0, 2 * sin(frame / 20))}, {'L': hand, 'R': right}, 0, frame / 22, (0, 0.10, SEAT))
 

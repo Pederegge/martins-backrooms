@@ -64,7 +64,7 @@ const HAND = { long: LONG, still: true, go(f) {
   game.scene.background = null;
   // Bare klippet høres.
   audio.mute(true, 0.1);
-  if (audio.context) load(audio.context, 'produsent-hand').then((buffer) => { if (f.shot !== HAND) return; f.tune = new AudioBufferSourceNode(audio.context, { buffer }); f.tune.connect(game.sound.talk); /* filmlyden er slutt nå, se ENDS i kveldslys.js */ f.tune.start(0, Math.max(0, f.t || 0)); }).catch((error) => { console.error(error); });
+  if (audio.context) load(audio.context, 'produsent-hand-2').then((buffer) => { if (f.shot !== HAND) return; f.tune = new AudioBufferSourceNode(audio.context, { buffer }); f.tune.connect(game.sound.talk); /* filmlyden er slutt nå, se ENDS i kveldslys.js */ f.tune.start(0, Math.max(0, f.t || 0)); }).catch((error) => { console.error(error); });
 }, play(f, t, delta) {
   const { game, suite } = f;
   for (const c of f.apart.hidden) c.visible = false;
@@ -251,7 +251,7 @@ export class FullCircle extends Cuts {
     game.sound.prepare('sjimp-glad', 'sjimp-klynk2', 'blader', 'klapp', 'publikum-bra');
     scene.top.jump(EVENING, FROM);
     scene.top.hold(false);
-    game.sound.prepare('produsent-hand');
+    game.sound.prepare('produsent-hand-2');
     Suite.load(SEES, '/verden/bilder/produsent-hjemme.webp').then((files) => { if (!this.over) this.suite = new Suite(files); }).catch((error) => { console.error(error); }); // mangler det, hoppes bildet over
     this.light = new LastLight(game, scene.top.both); // sola, stjerneskuddet, stillheten og melodien
   }
