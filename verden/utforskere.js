@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { cellIndex } from './bane.js';
 import { along, fill } from './flokk.js';
+import { lighten } from './flertall.js';
 import { centre, shuffled } from './ganger.js';
 import { Bot, Squad, between, gap } from './medspillere.js';
 import { pick } from './smaatt.js';
@@ -12,6 +13,9 @@ const STRAY = [8, 15];   // så langt fra deg tør de å gå, i meter, fra den r
 const FAR = 19;          // er du lenger unna enn dette, kommer de løpende
 const FINDS = 9;         // så langt unna kjenner de igjen portalen
 const SPIES = 7.5;        // og så langt ser de et monster
+const PLAIN = [3, 8];    // meter. Lenger unna enn dette tegnes de i ett kall, og så med færre flater, se flertall.js
+const INKED = 6;         // og lenger unna enn dette har de ingen strek
+const SLACK = 0.8;       // så mye nærmere må de komme før de får det tilbake
 const HOLD = 0.4;        // så langt inn bak forhenget står de
 const TAKEN = 1.2;       // sekunder monsteret står igjen etter at det tok en av dem
 // Det vennene dine kan her: Bo stiller seg i veien for monsteret som er etter deg, Kiki lokker det med seg, og Pip hacker seg fram til hvor portalen er.
@@ -22,6 +26,20 @@ const V = (...a) => new THREE.Vector3(...a);
 
 class Explorer extends Bot {
   get safe() { return Boolean(this.nook) && this.nook.open < 0.35 && !this.spotted; }
+
+  // De langt unna er lettere å tegne. I mørket ser de like ut.
+  update(delta, eye, wish) {
+    super.update(delta, eye, wish);
+    const far = gap(this, eye);
+    if (this.less === undefined) for (const less of [2, 3, 0]) lighten(this.chimp, less); // formene lages nå, mens den er på vei inn
+    const tier = PLAIN.filter((d, k) => far > d - (this.less > k + 1 ? SLACK : 0)).length;
+    const less = tier ? tier + 1 : 0;
+    if (less !== this.less) lighten(this.chimp, this.less = less);
+    const lined = far < INKED - (this.lined ? 0 : SLACK);
+    if (lined === this.lined) return;
+    this.lined = lined;
+    if (this.chimp.joined) this.chimp.joined.ink(lined); else this.inked(lined);
+  }
 }
 
 let crew = null; // navnene på dem som er med, så det er de samme på neste etasje

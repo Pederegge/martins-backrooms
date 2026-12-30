@@ -3,8 +3,11 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { loadBaked } from './metall.js';
+import { CELL, cellIndex } from './bane.js';
+import { coarse } from './grovt.js';
 
 const FILE = 'ombord2';
+const SMALL = new Set(['konsoll', 'skap']); // de små lysene på dem ville blitt borte med færre flater
 const CHUNK = 14;         // så store biter deles det i, i meter
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const LAYERS = [0.35, 1.2, 2.2, 3.4]; // høydene lyset måles i
@@ -110,7 +113,8 @@ function lightAround(light, { x, y = 0, z, turn = 0, out = 0.55 }, tall) {
 }
 
 // places er { name, x, y, z, turn, out, dim, own }. own er over 1 for det som kan rives av. Svarer med ferdige former. live gir én form for seg selv som kan flyttes og snus.
-export function fit(parts, light, places, live = false) {
+// thin legger også inn to utgaver av hver ting med færre flater. skjerming.js velger mellom dem etter hvor langt unna du er, og fine og far i geometry.userData er hvor de begynner.
+export function fit(parts, light, places, live = false, thin = false) {
   const { solid: metal, words: print } = materials();
   const bins = new Map();
   for (const p of places) for (const [kind, name] of [['solid', p.name], ['words', `${p.name}-skilt`]]) {
@@ -124,10 +128,21 @@ export function fit(parts, light, places, live = false) {
     bin.corners += g.index.count;
   }
   return [...bins.values()].map(({ kind, list, points, corners }) => {
+    // Alle de fine først, så de med færre flater.
+    const lighter = (level) => list.map(([p, g]) => [p, SMALL.has(p.name) ? g : coarse(g, level)]);
+    const every = thin && kind === 'solid' ? [...list, ...lighter(0), ...lighter(1)] : list;
+    const fine = corners;
+    let far = 0;
+    every.slice(list.length).forEach(([, g], i) => {
+      if (i === list.length) far = corners;
+      points += g.attributes.position.count;
+      corners += g.index.count;
+    });
     const made = Object.fromEntries([['position', 3], ['normal', 3], ['uv', 2], ['lightS', 3], ['lightA', 3], ['lightB', 3], ['turned', 2]].map(([name, size]) => [name, new Float32Array(points * size)]));
     const index = new (points > 65535 ? Uint32Array : Uint16Array)(corners);
     let [first, at] = [0, 0];
-    for (const [p, g] of list) {
+    const owner = every === list ? null : new Uint16Array(corners / 3); // ruta tingen står i, for hver trekant, så hele tingen bytter på en gang
+    for (const [p, g] of every) {
       const { turn = 0, y = 0, dim = 1, own = 1 } = p;
       const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
       const { position, normal, uv } = g.attributes;
@@ -154,12 +169,14 @@ export function fit(parts, light, places, live = false) {
           for (let c = 0; c < 9; c++) made[c < 3 ? 'lightS' : c < 6 ? 'lightA' : 'lightB'][k * 3 + (c % 3)] += much * (low.sides[side][c] * (1 - f) + high.sides[side][c] * f);
         }
       }
+      owner?.fill(cellIndex(Math.floor(p.x / CELL), Math.floor(p.z / CELL)), at / 3, (at + g.index.count) / 3);
       for (let i = 0; i < g.index.count; i++) index[at++] = g.index.getX(i) + first;
       first += position.count;
     }
     const g = new THREE.BufferGeometry();
     for (const [name, data] of Object.entries(made)) g.setAttribute(name, new THREE.BufferAttribute(data, data.length / points));
     g.setIndex(new THREE.BufferAttribute(index, 1));
+    if (every !== list) { Object.assign(g.userData, { fine, far, owner }); g.setDrawRange(0, fine); }
     const mesh = new THREE.Mesh(g, kind === 'solid' ? metal : print);
     if (kind === 'words') mesh.renderOrder = 1;
     return mesh;

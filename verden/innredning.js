@@ -79,7 +79,7 @@ export async function buildFittings(bane, light, renderer) {
   const parts = await loadFittings(renderer);
   torn.value.set(0, 0, 0, 0);
   const group = new THREE.Group();
-  group.add(...fit(parts, light, places));
+  group.add(...fit(parts, light, places, false, bane.block >= SIZE)); // i Endless halls tegnes det langt unna med færre flater
   const glass = windows.length ? panes(windows) : null;
   if (glass) group.add(glass);
   const seen = new Set();

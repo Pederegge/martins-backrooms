@@ -403,6 +403,7 @@ export class Game {
     this.around.reset();
     this.world = world;
     this.screening = new Screening(bane, world, this); // det som står bak vegger, tegnes ikke
+    this.around.screening = this.screening;
     for (const tint of [shared.uShade, shared.uGrade]) tint.value.set(1, 1, 1); // banen setter sin egen fargetone
     world.use();
     this.atmosphere = new Atmosphere(bane, world, this); // farge, dis og alt det lille som gir stedet stemning
@@ -829,11 +830,13 @@ export class Game {
     this.last = now;
     if (this.asleep) {
       this.meter?.rest();
+      this.screening?.showBehind(true);
       this.drawEmptyHanded();
       return;
     }
     if (!this.readying && this.missHands(delta)) {
       this.meter?.rest();
+      this.screening?.showBehind(true);
       this.renderer.render(this.scene, this.camera);
       return;
     }
@@ -898,7 +901,7 @@ export class Game {
       return;
     }
     if (this.cold && !aside) this.warm();
-    this.screening.update(delta, this.head, this.trip?.kind === 'slutt' && !this.quest.finale?.indoors);
+    this.screening.update(delta, this.head, this.trip?.kind === 'slutt' && !this.quest.finale?.indoors, this.quest.group);
     if (!aside && (!this.behind || this.behind.near)) this.arrivals.update(now);
     this.sound?.update(delta, this.head, this.forward, { ...(this.feeling = this.quest.mood()), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
