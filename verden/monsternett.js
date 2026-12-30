@@ -1,6 +1,7 @@
 // Be the monster med venner over nett. Den som kom først til banen, leder: der går reglene, apene og monstrene, og de andre viser det samme. Uten venner her gjør filen ingenting.
 // Den som er monster, sier selv hvem den tok, og lederen ser etter at den var nær nok. Blir du tatt av et av monstrene i spillet, er det du som merker det først.
 // I meldingene er en spiller s og plassen i rommet, og en ape er navnet sitt. Her hos oss er du «du» og en venn p og plassen. Et forheng er nummeret sitt i lista.
+import { known } from './medspillere.js';
 import * as THREE from 'three';
 import { KINDS } from '../monstre/monster.js';
 import { Fellowship, number, short } from './fellesskap.js';
@@ -260,9 +261,10 @@ export class MonsterNet extends Fellowship {
     const { hunt } = this.chapter;
     if (!Array.isArray(rows)) return;
     const here = new Set([this.me]);
-    for (const [w, ...values] of rows.slice(0, 10)) {
+    for (const [w, ...values] of rows.slice(0, 10).filter(Array.isArray)) {
       if (typeof w !== 'string') continue;
       const id = this.local(w);
+      if (id !== this.me && !/^p\d$/.test(id) && !known(id)) continue;
       const p = hunt.get(id) ?? hunt.join({ id, name: this.pals.find((o) => o.id === id)?.name ?? id, real: /^p\d$/.test(id) });
       ROW.forEach((k, i) => {
         const v = values[i];

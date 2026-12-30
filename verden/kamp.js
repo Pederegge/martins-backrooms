@@ -3,6 +3,7 @@
 // Mellom bølge 2 og 3 kommer en boss med en blaster. I bølge 3 skal Kiki ned, og da går alarmen og vaktene strømmer til.
 // Etter bølge 4 kommer den siste, store kampen: Pip hacker seg inn mens dere andre holder fiendene unna, se hacking.js, og så brytes illusjonen, se illusjonsfilm.js.
 // Bak den er romskipet du har vært i hele tiden. Vennene dine er med hele veien, og monstrene går etter dem også, se venner.js.
+import { Survived } from './overlevd.js';
 import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { Friends } from './venner.js';
@@ -100,6 +101,7 @@ export class Fight {
     if (prize) Object.assign(this, { state: 'del', part: quest.addItem(prize, spot), wait: 6 });
     const { arena } = quest.game.world;
     arena?.illusion.mend();
+    if (arena && !quest.single) this.lived = new Survived(quest);
     quest.game.world.setAlarm(false);
     if (arena && !this.headsman && !wave) quest.game.recruit?.('boddel').then((learn) => { if (!this.gone) learn(); }).catch((error) => { console.error(error); });
     // Mesteren er med i den siste kampen. Kroppen hentes nå, og bygges i den første pausen, så det ikke rykker mens du slåss.
@@ -178,6 +180,7 @@ export class Fight {
       if (state === 'slag') this.max.fight(delta, game.monsters.filter((m) => m.root.visible && m.sunk < 0.5 && m.away <= 0)); else this.max.follow(delta);
     }
     this.headsman?.update(delta);
+    this.lived?.update(delta, state !== 'ferdig');
     if (state === 'sverd' && game.sword?.owned) {
       if (this.wave < WAVES.length) this.rest(this.headsman ? 2.4 : 6);
       else this.breach();
@@ -397,6 +400,7 @@ export class Fight {
     this.max?.dispose();
     this.offering?.dispose();
     this.headsman?.dispose();
+    this.lived?.dispose();
     this.hack?.dispose();
     this.friends.dispose();
   }
