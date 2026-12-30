@@ -9,7 +9,8 @@
 <link rel="icon" href="../verden/bilder/ikon-2.webp">
 <title>APEduction TV</title>
 <link rel="stylesheet" href="../verden/landsbyen.css">
-<link rel="stylesheet" href="tv.css">
+<link rel="stylesheet" href="tv.css" id="stil-tv">
+<link rel="stylesheet" href="spill.css" id="stil-spill" media="not all">
 </head>
 <body data-page="kode">
 <header>
@@ -38,7 +39,8 @@
     <li>Type the six numbers here.</li>
     <li>The player presses LET THE TV BOSS IN in the pause menu.</li>
   </ol>
-  <small>No account. Nothing you do here is saved.</small>
+  <button type="button" id="mine" class="quiet">My cards</button>
+  <small>No account. Your cards and stars are kept on this phone only.</small>
   </div>
 </main>
 
@@ -87,6 +89,25 @@
     <button id="quit" class="quiet">Leave the studio</button>
   </section>
 </main>
+<div id="kortspillet" hidden>
+<main id="spill">
+  <header class="topp2"><div class="se"><b id="seere">0</b><small id="hvorfor" role="status"></small></div><div class="stand" id="stand"></div><button type="button" class="ut" id="meny" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+    <div class="gira" id="gira"><span>Crowd</span><div role="meter" aria-label="How fired up the crowd is" aria-valuemin="0" aria-valuemax="100"><i></i></div><b></b></div></header>
+  <section class="midten" id="midten"><div class="flate stor" id="kart"><canvas></canvas></div>
+    <div class="flate liten" id="oyne" hidden><iframe id="blikk" title="What the player sees" tabindex="-1"></iframe><span>Player's eyes</span><button type="button" id="oynetrykk" aria-label="What the player sees. Tap to make it big or small"></button></div>
+    <div class="rop2" id="rop" hidden></div><p id="sier" role="status"></p><div id="gjett" hidden></div>
+    <div class="pause" id="pause" hidden><span></span><button type="button" class="roligere" hidden>Level</button><button type="button" id="aapne"></button></div><div class="bygd" id="bygd" hidden></div></section>
+  <footer class="nede2"><div class="faner2" id="faner"></div><div class="rad" id="rad"></div></footer>
+</main>
+<section class="ark start" id="start"></section>
+<section class="ark" id="kortene"></section>
+<section class="ark" id="replay"></section>
+<section class="ark" id="aviser"></section>
+<section class="ark slutt" id="slutt"></section>
+<section class="valg2" id="nivaa" role="dialog" aria-modal="true"></section>
+<section class="ark" id="ett" role="dialog" aria-modal="true"></section>
+<button type="button" id="naa" hidden>They are fighting! Watch</button>
+</div>
 <script type="module" src="tv.js"></script>
 </body>
 </html>

@@ -379,12 +379,19 @@ export class Survival extends Secret {
   plot(wave) {
     const { horde } = this;
     horde.plot(wave);
+    this.tally();
+  }
+
+  // Skiltene ved stiene.
+  tally() {
+    const { horde } = this;
     const counts = LANES.map(() => null);
-    horde.next.list.forEach((kind, i) => {
-      const lane = kind === 'kjempe' ? 0 : horde.lanes[i % horde.lanes.length];
+    horde.coming.forEach((kind, i) => {
+      const lane = kind === 'kjempe' ? 0 : horde.booker?.lane(kind) ?? horde.lanes[i % horde.lanes.length];
       (counts[lane] ??= {})[kind] = (counts[lane][kind] ?? 0) + 1;
     });
     this.warnings.tell(counts);
+    this.tide = counts;
   }
 
   send() {
@@ -479,7 +486,7 @@ export class Survival extends Secret {
     this.table.hide();
     this.night.jump(DAWN);
     this.list();
-    game.say(`YOU WON!\nAll ${waves} waves, ${this.nuts} coconuts left!`, 7);
+    game.say(`${this.horde.stage?.v >= 4 ? 'EPIC WIN!' : 'YOU WON!'}\nAll ${waves} waves, ${this.nuts} coconuts left!`, 7);
     this.cheer = CHEER;
   }
 
