@@ -1,0 +1,171 @@
+// Seertallet til TV-sjefen: hvor mange som ser på apen akkurat nå, og hvorfor det går opp eller ned. Se tvsjef.js og tvganger.js.
+// Bak tallet ligger spenningen, fra 0 til 100. Fare gir seere, og aller mest når apen så vidt klarer seg. Både kjedelig og brutalt gjør at folk slår over.
+// Alle tallene står her øverst, så de er lette å endre etter en prøve hjemme.
+
+const CROWD = { least: 60_000, most: 10_000_000 }; // seere ved 0 og 100. Hvert trinn ganges, så det er mye lenger fra 1 til 2 millioner enn fra 100 000 til 200 000
+const FIRST = 20;                    // så spennende er det når sendingen begynner, rundt 170 000 seere
+const FADES = 0.016;                 // så stor del av spenningen som blir borte i sekundet. Et høyt tall er derfor vanskelig å holde på
+const SPREADS = 2.2;                 // sekunder før et øyeblikk har nådd ut til seerne
+
+const STEEP = 0.78;                  // så mye mindre gir alt som er bra når spenningen er 100. Da skal det mer til
+
+// Poeng i sekundet mens det varer.
+const FLOWS = {
+  chase: 1.5, more: 0.45,            // et monster er etter noen, og for hvert monster til
+  close: 1.8, reach: 2.6,            // og så mye til når det er nærmere enn dette, i meter
+  thrill: 1.5,                       // ganges med dette når det bare er ett liv igjen
+  hurry: 0.9, short: 20,             // lite tid igjen, og hvor mange sekunder det er
+  dark: 0.5,
+  stale: 18, worn: 0.35,             // varer den samme jakten lenger enn dette, er det bare så mye igjen av den
+  quiet: 12, dull: -0.7, dead: 25, off: -1.5, // sekunder uten at noe skjer, og hvor fort de slår over da
+};
+
+// Poeng for det som skjer.
+const MOMENTS = {
+  hair: [13, 'Escaped by a hair!'], away: [7, 'They got away!'], fight: [8, 'They hit back!'],
+  caught: [5, 'Caught live on TV!'], again: [-12, 'Caught again. Too brutal'],
+  floor: [7, 'A new floor!'], last: [15, 'Made it at the last second!'], late: [22, 'Out after the time was up!'], easy: [-7, 'That floor was too easy'],
+  final: [10, 'What a finale!'], early: [-18, 'The show ended too soon'],
+  gold: [5, 'The golden coconut!'],
+  fresh: [2, 'Something new!'], same: [-4, 'The same trick again'],
+  saved: [11, 'A second chance!'], spoilt: [-6, 'They did not need help'], clock: [6, 'Just enough time!'], armed: [5, 'Now they can fight!'], friend: [6, 'A friend came back!'], monster: [8, 'What IS that thing?'], evolve: [5, 'The monsters changed!'],
+  ads: [-6, 'Nobody likes ads'], cut: [-11, 'Ads in the middle of a chase!'], roar: [3, 'The crowd goes wild!'], canned: [-1, 'Nobody else is cheering'],
+};
+const NEAR = 2.2;                    // så nær må det ha vært for at det var så vidt, i meter
+const RAN = 2.5;                     // sekunder en jakt må vare for å telle
+const BRUTAL = 35;                   // blir de tatt igjen før det har gått så mange sekunder, er det for mye
+const SOON = 90;                     // og er alt over før dette, var det for kort
+const CHEERS = 5;                    // så lenge etter noe bra virker jubelen
+
+// Seertallet som må til før TV-sjefen får prøve noe nytt. Det den har fått, beholder den.
+export const OPENS = { liv: 300_000, fart: 500_000, roer: 750_000, venn: 1_000_000, sans: 1_500_000, mutant: 2_000_000 };
+export const NEXT = 2_500_000;       // og for trinn to av utviklingen
+
+const crowd = (heat) => CROWD.least * (CROWD.most / CROWD.least) ** (heat / 100);
+const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+export class Ratings {
+  constructor() {
+    Object.assign(this, { heat: FIRST, pool: 0, drift: 0, best: 0, open: new Set(), tricks: [], word: null, count: 0, clock: 0, cheer: 0 });
+    this.fresh();
+  }
+
+  // Alt som gjelder én runde.
+  fresh() { Object.assign(this, { done: false, told: false, bored: 0, left: 0, quiet: 0, chase: 0, chases: new Map(), taken: -99, spared: 0, time: 0, lives: null, fruit: null, floor: null, thrills: 0, late: false }); }
+
+  get viewers() { return crowd(Math.max(0, Math.min(100, this.heat + this.drift))); }
+  // Det nettsiden viser: seere nå, det beste til nå, og siste grunn med hvor mange det gjaldt.
+  get news() { return { f: [Math.round(this.viewers), Math.round(this.best)], y: this.word }; }
+  // Annonsørene betaler etter hvor mange som ser på. Mye å gå på når det går bra, og litt uansett.
+  get pays() { return 0.5 + this.heat / 70; }
+
+  get room() { return 1 - STEEP * this.heat / 100; }
+
+  has(k) { return !OPENS[k] || this.open.has(k); }
+
+  // Noe skjedde. Det tar litt tid før det synes på tallet.
+  moment(what, times = 1) {
+    const [points, words] = MOMENTS[what];
+    const change = points * times * (points > 0 ? this.room : 1);
+    this.pool += change;
+    if (points > 5) this.cheer = CHEERS;
+    if (change > 0) this.quiet = 0;
+    this.says(words, crowd(Math.max(0, Math.min(100, this.heat + change))) - crowd(this.heat));
+  }
+
+  says(words, change) { this.word = [++this.count, words, Math.round(change)]; }
+
+  // TV-sjefen gjorde noe.
+  did(k, { lives, left, chased }) {
+    if (k === 'jubel') { this.moment(this.cheer > 0 ? 'roar' : 'canned'); this.cheer = 0; return; }
+    if (k === 'reklame') { this.moment(chased ? 'cut' : 'ads'); return; }
+    if (k === 'liv') { this.moment(lives <= 1 ? 'saved' : lives >= 3 ? 'spoilt' : 'fresh'); return; }
+    if (k === 'tid') { if (left < 15) this.moment('clock'); else if (left > 45) this.moment('spoilt', 0.5); return; }
+    if (k === 'roer') { this.moment('armed'); return; }
+    if (k === 'venn') { this.moment('friend'); return; }
+    if (k === 'mutant') this.moment('monster');
+    else if (['fart', 'sans'].includes(k)) this.moment('evolve');
+    else if (this.tricks.at(-1) === k && this.tricks.at(-2) === k) this.moment('same');
+    else if (!this.tricks.includes(k)) this.moment('fresh');
+    this.tricks = [...this.tricks, k].slice(-3);
+    this.quiet = Math.min(this.quiet, FLOWS.quiet / 2);
+  }
+
+  // Følger med på runden. look er { live, ads, lives, left, late, dark, fruit, floor, time, apes, foes, over }, der foes er monstrene som { id, x, z, hunts, hurt }.
+  // Svarer med det nye TV-sjefen får prøve, hvis seertallet nettopp ble høyt nok.
+  watch(delta, look) {
+    this.clock += delta;
+    this.cheer = Math.max(0, this.cheer - delta);
+    this.turns(look);
+    if (look.live) this.flow(delta, look);
+    const part = Math.min(1, delta / SPREADS);
+    this.heat = Math.max(0, Math.min(100, this.heat + this.pool * part));
+    this.pool -= this.pool * part;
+    this.drift += (Math.random() - 0.5) * 1.6 * Math.sqrt(delta) - this.drift * delta * 0.5; // folk kommer og går hele tiden
+    const { viewers } = this;
+    this.best = Math.max(this.best, viewers);
+    const k = Object.keys(OPENS).find((o) => !this.open.has(o) && viewers >= OPENS[o]);
+    if (k) this.open.add(k);
+    return k ?? null;
+  }
+
+  // Det som skifter fra det ene bildet til det neste.
+  turns(look) {
+    const { lives, floor, fruit, late, left, over, time } = look;
+    if (this.floor !== null && (floor < this.floor || time < this.time - 1)) this.fresh(); // en ny runde
+    if ((over || lives <= 0) && !this.done) {
+      this.done = true;
+      this.moment(time < SOON ? 'early' : 'final');
+    }
+    if (this.floor !== null && floor > this.floor) {
+      this.moment(this.late ? 'late' : this.left < FLOWS.short ? 'last' : this.thrills ? 'floor' : 'easy');
+      this.thrills = 0;
+      this.chases.clear();
+    }
+    if (this.lives !== null && lives < this.lives && !(late && !this.late) && floor === this.floor && !this.done) {
+      this.moment(this.clock - this.taken < BRUTAL ? 'again' : 'caught');
+      this.taken = this.clock;
+      this.chases.clear();
+    }
+    if (this.fruit !== null && fruit - this.fruit >= 50 && floor === this.floor) this.moment('gold');
+    Object.assign(this, { lives, floor, fruit, late, left, time });
+  }
+
+  flow(delta, { lives, left, late, dark, apes, foes, ads }) {
+    if (ads) this.chases.clear(); // stoppet av reklamen, og da var det ingen som slapp unna
+    let [hunting, close] = [0, false];
+    for (const foe of foes) {
+      const far = Math.min(...apes.map((a) => gap(a, foe)));
+      const chase = this.chases.get(foe.id);
+      if (foe.hunts) {
+        hunting++;
+        close ||= far < FLOWS.reach;
+        if (chase) { chase.time += delta; chase.near = Math.min(chase.near, far); } else this.chases.set(foe.id, { time: 0, near: far });
+        continue;
+      }
+      if (!chase) continue;
+      // Jakten er over, og ingen ble tatt.
+      this.chases.delete(foe.id);
+      if (chase.time < RAN || this.clock - this.taken < 4) continue;
+      this.thrills++;
+      if (this.clock - this.spared < 3) continue; // to monstre som gir seg samtidig, er ett øyeblikk
+      this.spared = this.clock;
+      this.moment(foe.hurt ? 'fight' : chase.near < NEAR ? 'hair' : 'away', lives <= 1 ? FLOWS.thrill : 1);
+    }
+    this.chase = hunting ? this.chase + delta : Math.max(0, this.chase - 2 * delta);
+    let gain = -FADES * this.heat;
+    if (hunting) {
+      const worth = (FLOWS.chase + FLOWS.more * Math.min(3, hunting - 1) + (close ? FLOWS.close : 0)) * (lives <= 1 ? FLOWS.thrill : 1);
+      gain += this.room * worth * (this.chase > FLOWS.stale ? FLOWS.worn : 1);
+      this.quiet = 0;
+      if (close && this.chase > 1 && !this.told) { this.told = true; this.says(lives <= 1 ? 'One life left, and it is RIGHT THERE' : 'It is right behind them!', 0); }
+    } else { this.quiet += delta; this.told = false; }
+    if (late || left < FLOWS.short) { gain += FLOWS.hurry; this.quiet = 0; }
+    if (dark) gain += FLOWS.dark;
+    const bored = this.quiet > FLOWS.dead ? 2 : this.quiet > FLOWS.quiet ? 1 : 0;
+    if (bored) gain += bored === 2 ? FLOWS.off : FLOWS.dull;
+    if (bored > this.bored) this.says(bored === 2 ? 'People are changing channel!' : 'Nothing is happening', crowd(Math.max(0, this.heat - 6)) - crowd(this.heat));
+    this.bored = bored;
+    this.heat = Math.max(0, Math.min(100, this.heat + gain * delta));
+  }
+}

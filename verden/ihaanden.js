@@ -88,7 +88,7 @@ export function* carried(game) {
   for (const h of [lobby?.hammer, game.banner, arms?.banner]) if (h?.side) yield ['hammer', h.model, h.side];
   const { sword, blaster, kite, loose, bow, launcher: tube } = game;
   if (sword?.owned && !sword.stone && !sword.taken && !sword.filmed) yield ['sverd', sword.root, 'R'];
-  if (blaster?.owned) yield ['blaster', blaster.root, 'L'];
+  if (blaster?.owned) yield ['blaster', blaster.root, game.gunHand ?? 'L'];
   if (kite?.owned) yield ['skjold', kite.group, 'L', kite.level + OUT * Math.min(1, kite.grown)]; // desimalene sier hvor stort det er nå
   if (loose?.held) yield ['spyd', loose.held.hold, loose.side];
   for (const b of [bow, chapter?.archery?.bow]) if (b?.owned) yield ['bue', b.root, 'L'];
@@ -99,7 +99,7 @@ export function* carried(game) {
   for (const t of [chapter?.throwing, smash?.throwing]) for (const [side, mesh] of Object.entries(t?.held ?? {})) if (mesh) yield [t.sound === 'kokos' ? 'kokosnøtt' : 'steinting', mesh, side];
   const { throws } = chapter ?? {};
   const kind = THROWN[throws?.kind];
-  if (kind) for (const mesh of [throws.held.R, throws.held.mus, throws.palm[throws.kind]]) if (mesh?.visible) { yield [kind, mesh, 'R']; break; }
+  if (kind) for (const mesh of [throws.held.R, throws.held.L, throws.held.mus, throws.palm[throws.kind]]) if (mesh?.visible) { yield [kind, mesh, throws.side]; break; }
   const tool = chapter?.gathering?.tool;
   if (tool) yield [chapter.gathering.sharp ? 'steinspyd' : 'klubbe', tool, 'R'];
   const { sofa } = lobby ?? {};

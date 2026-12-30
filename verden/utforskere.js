@@ -74,6 +74,12 @@ export class Explorers extends Squad {
       this.pauseJoin = between(0.7, 1.6);
       const b = this.admit();
       Object.assign(b, { state: 'leter', wait: between(0.6, 1.8), goal: null, mark: between(4, 9) });
+      if (this.brave === b.name) {
+        this.brave = null;
+        const m = this.chaser(14);
+        if (m) this.lure(m, b);
+        this.game.say(`${b.name} is back to help!`, 2.5);
+      }
     }
     this.look = (this.look ?? 0) - delta;
     if (this.look <= 0) {
@@ -281,6 +287,16 @@ export class Explorers extends Squad {
       if (!best || good > best.good) best = { ...s, good };
     }
     return best;
+  }
+
+  // En som er tatt, kommer inn igjen her og lokker med seg monsteret som er etter deg. Den som styrer sendingen, kan be om det, se tvganger.js.
+  rally(at) {
+    const b = this.bots.find((o) => o.state === 'ute');
+    if (!b) return;
+    this.door = at;
+    b.dispose();
+    (this.waiting ??= []).unshift(b.file);
+    Object.assign(this, { pauseJoin: 0, brave: b.name });
   }
 
   // De skal være med på moroa, men det er deg monstrene helst vil ha.

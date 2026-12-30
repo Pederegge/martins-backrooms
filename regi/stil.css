@@ -45,6 +45,7 @@ button[aria-pressed=true], button[aria-pressed=true]:hover:not(:disabled) { back
 .field { display: grid; grid-template-columns: 62px 1fr 62px; gap: 8px; align-items: center; margin-bottom: 8px; }
 .field output { text-align: right; font-variant-numeric: tabular-nums; }
 input[type=range] { width: 100%; accent-color: var(--lamp); }
+#films { width: auto; font-weight: 600; }
 select { font: inherit; color: inherit; background: var(--key); border: 0; border-radius: 8px; padding: 6px 8px; width: 100%; }
 .light { display: flex; gap: 8px; align-items: baseline; font-weight: 600; }
 .light::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--go); flex: none; }
@@ -66,6 +67,8 @@ footer { grid-area: foot; background: var(--panel); padding: 8px 14px 14px; }
 .trim.l { left: 0; } .trim.r { right: 0; }
 .clip .point { position: absolute; bottom: 5px; width: 11px; height: 11px; margin-left: -5.5px; background: var(--ink); border: 1px solid #000; transform: rotate(45deg); cursor: pointer; }
 .clip .point.on { background: var(--lamp); }
+.clip .focus { position: absolute; bottom: 24px; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #6cc7ff 11px, #6cc7ff66 0); border: 1px solid #000; cursor: pointer; }
+.clip .focus.on { background: linear-gradient(90deg, #fff 11px, #6cc7ffaa 0); }
 .join { position: absolute; top: 2px; z-index: 2; width: 22px; height: 22px; margin: 0 0 0 -11px; padding: 0; border-radius: 50%; background: #000; border: 2px solid var(--ink); }
 .join:hover:not(:disabled) { background: #000; border-color: var(--lamp); }
 .join.cut { background: var(--ink); clip-path: polygon(38% 0, 62% 0, 62% 100%, 38% 100%); border-radius: 0; height: 24px; }

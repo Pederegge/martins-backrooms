@@ -7,7 +7,14 @@
 <link rel="icon" href="../verden/bilder/ikon-2.webp">
 <title>Klippebordet</title>
 <link rel="stylesheet" href="stil.css">
-<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script>
+// Noen scener er ikke med i spillet ennå. Da brukes filene som følger med scenen, og spillet er urørt.
+(() => {
+  const imports = { three: '../vendor/three.module.js' };
+  if (new URLSearchParams(location.search).get('film') === 'hand') imports['../monstre/livsform.js'] = './produsent/livsform.js';
+  document.head.append(Object.assign(document.createElement('script'), { type: 'importmap', textContent: JSON.stringify({ imports }) }));
+})();
+</script>
 <script>
 // Turen som er lagret i spillet, skal ikke røres herfra, og klippebordet skal aldri inn i rommene der andre spiller.
 (() => {
@@ -23,7 +30,8 @@
 </head>
 <body>
 <header>
-  <h1 id="title">Klippebordet</h1>
+  <h1>Klippebordet</h1>
+  <select id="films" aria-label="Film"></select>
   <span id="saved" role="status"></span>
   <span class="space"></span>
   <button id="undo" title="⌘Z">Angre</button>
@@ -38,7 +46,7 @@
     <div id="touch" tabindex="0" aria-label="Bildet. Dra for å dreie kameraet."><i class="thirds"></i><i class="safe"></i></div>
     <p id="tip"></p>
   </div>
-  <div id="cover"><p id="loading">Laster jungelen …</p></div>
+  <div id="cover"><p id="loading">Laster scenen …</p></div>
 </div>
 <aside id="side"></aside>
 <footer>

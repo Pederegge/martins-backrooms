@@ -14,7 +14,7 @@ const port = Number(process.argv[2]) || 0;
 // En liksom-Meta som går god for engangstallet «ekte»
 const fake = createServer((q, r) => { let t = ''; q.on('data', (d) => { t += d; }).on('end', () => r.end(JSON.stringify({ is_valid: new URLSearchParams(t).get('nonce') === 'ekte' }))); });
 await new Promise((go) => { fake.listen(0, '127.0.0.1', go); });
-const mf = new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, d1Databases: ['DB'], bindings: { HEMMELIG: 'bare til prøver', BEVIS: 'også bare til prøver', PROVE: '1', TALL: 'lese', META: 'OC|1|prøve', META_URL: `http://127.0.0.1:${fake.address().port}` }, ratelimits: { TELLING: { namespace_id: '4773', simple: { limit: 120, period: 60 } }, FEIL: { namespace_id: '4774', simple: { limit: 20, period: 60 } }, FORSOK: { namespace_id: '4772', simple: { limit: 4000, period: 60 } } } });
+const mf = new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, d1Databases: ['DB'], bindings: { HEMMELIG: 'bare til prøver', BEVIS: 'også bare til prøver', PROVE: '1', TALL: 'lese', META: 'OC|1|prøve', META_URL: `http://127.0.0.1:${fake.address().port}` }, ratelimits: { TELLING: { namespace_id: '4773', simple: { limit: 120, period: 60 } }, TAKT: { namespace_id: '4775', simple: { limit: 4000, period: 60 } }, FEIL: { namespace_id: '4774', simple: { limit: 20, period: 60 } }, FORSOK: { namespace_id: '4772', simple: { limit: 4000, period: 60 } } } });
 const db = await mf.getD1Database('DB');
 for (const q of readFileSync(here('skjema.sql'), 'utf8').replace(/--.*$/gm, '').split(';').map((s) => s.trim()).filter(Boolean)) await db.prepare(q).run();
 const url = String(await mf.ready).replace(/\/$/, '');
@@ -114,21 +114,21 @@ else try {
   r = await send(many[5], loot({ foes: { 1: 4 } }), { later: 7 * 864e5 }); assert.equal(mine(r.week).points, 4); assert.equal(mine(r.all).points, 19);
   // Kontoen: koden logger inn på nye briller, og begge teller hver sine pakker
   const { readPass } = await import('./bevis.js');
-  const k = await make(9, { before: { total: 4200, week: 300 } });
+  const k = await make(9, { before: { total: 2900, week: 300 } });
   assert.match(k.code, /^\d{12}$/);
   assert.equal((await post('/kode', k)).code, k.code);
-  r = await send(k, loot({ foes: { 1: 5 } })); assert.equal(mine(r.all).points, 4205); assert.equal(mine(r.week).points, 305); assert.equal(r.me.total, 4205);
+  r = await send(k, loot({ foes: { 1: 5 } })); assert.equal(mine(r.all).points, 2905); assert.equal(mine(r.week).points, 305); assert.equal(r.me.total, 2905);
   assert.equal((await post('/inn', { code: '000000000000' })).ok, false);
   assert.equal((await post('/inn', { code: 'x' })).status, 400);
   const k2 = { ...(await post('/inn', { code: k.code })), seq: 0 };
-  assert.equal(k2.ok, true); assert.notEqual(k2.id, k.id); assert.deepEqual(k2.name, k.name); assert.equal(k2.total, 4205);
-  r = await send({ ...k2, name: undefined }, loot({ foes: { 1: 7 } })); assert.equal(r.me.total, 4212);
-  r = await send(k, loot({ foes: { 1: 2 } })); assert.equal(r.me.total, 4214);
+  assert.equal(k2.ok, true); assert.notEqual(k2.id, k.id); assert.deepEqual(k2.name, k.name); assert.equal(k2.total, 2905);
+  r = await send({ ...k2, name: undefined }, loot({ foes: { 1: 7 } })); assert.equal(r.me.total, 2912);
+  r = await send(k, loot({ foes: { 1: 2 } })); assert.equal(r.me.total, 2914);
   // Et navn som er byttet på det ene stedet, kommer til det andre
   r = await send({ ...k2, seq: 5, name: [3, 3, 3] }, loot()); assert.deepEqual(r.me.name, [3, 3, 3]);
   r = await send({ ...k, seq: 5, name: undefined }, loot()); assert.deepEqual(r.me.name, [3, 3, 3]); assert.equal(r.rev, 0);
   // Fra før er det tak, og etter fristen gjelder det ikke
-  assert.equal((await send(await make(10, { before: { total: 1e9, week: 1e9 } }), loot())).me.total, 20000);
+  assert.equal((await send(await make(10, { before: { total: 1e9, week: 1e9 } }), loot())).me.total, 3000);
   assert.equal((await send(await make(11, { before: { total: 500 }, later: 60 * 864e5 }), loot())).me.total, 0);
   // Lagringen: den som kommer med en gammel utgave, får den nye tilbake
   assert.deepEqual(await post('/lagring', { ...k, rev: 0 }), { status: 200, ok: false, rev: 0, data: null });
@@ -150,7 +150,7 @@ else try {
   assert.equal((await post('/meta', { user: '77', nonce: 'falsk' })).status, 401);
   assert.equal((await post('/meta', { user: '77', nonce: 'ekte' })).ok, false);
   assert.equal((await post('/meta', { ...k, user: '77', nonce: 'ekte' })).ok, true);
-  r = await post('/meta', { user: '77', nonce: 'ekte' }); assert.equal(r.ok, true); assert.equal(r.total, 4214);
+  r = await post('/meta', { user: '77', nonce: 'ekte' }); assert.equal(r.ok, true); assert.equal(r.total, 2914);
   assert.equal((await post('/meta', { ...many[3], user: '77', nonce: 'ekte' })).ok, false, 'en annens Meta-konto');
   // Ny kode: den gamle virker ikke, og de andre brillene er ute
   const fresh = (await post('/kode', { ...k, fresh: true })).code; assert.notEqual(fresh, k.code);

@@ -9,6 +9,7 @@ export const WAITING = 7 * DAY;  // så lenge kan forelderen bruke på å svare
 export const LASTS = 365 * DAY;    // så lenge gjelder et ja. Så slettes det, og forelderen spørres på nytt. Personvernsiden lover det
 const LATE = DAY;                // og så lenge virker siden med ja og nei etter at den voksne er bekreftet
 const ASKS = 3;                  // e-poster fra samme brille på ett døgn
+const ASKS_NET = 6;              // og fra samme nett, så ingen kan bruke oss til å fylle innboksen til andre
 const LONGEST = 20000;           // tegn i et svar utenfra
 const MAIL = /^[^\s@<>"]{1,64}@[^\s@<>"]{1,180}\.[^\s@<>".]{2,24}$/;
 
@@ -22,11 +23,11 @@ const sealed = async (secret, text, seals) => { const right = await sign(secret,
 // Det fordeleren husker. everyone er om svaret også gjelder fremmede. spurt: venter på svar. ja: en forelder har sagt ja. av: lenken som tar det tilbake.
 export const memory = {
   // Et nytt spørsmål. Svarer med merket som følger e-posten, eller ingenting når det er spurt for mange ganger.
-  async ask(storage, { who, everyone = false }, now = Date.now()) {
-    const all = [...await storage.list({ prefix: 'spurt:' })].filter(([, q]) => q.who === who && now - q.at < DAY);
-    if (all.length >= ASKS) return null;
+  async ask(storage, { who, everyone = false, net = null }, now = Date.now()) {
+    const all = [...await storage.list({ prefix: 'spurt:' })].filter(([, q]) => now - q.at < DAY);
+    if (all.filter(([, q]) => q.who === who).length >= ASKS || (net !== null && all.filter(([, q]) => q.net === net).length >= ASKS_NET)) return null;
     const id = random();
-    await storage.put(`spurt:${id}`, { who, at: now, everyone });
+    await storage.put(`spurt:${id}`, { who, at: now, everyone, ...(net !== null && { net }) });
     return id;
   },
   forget: (storage, { id }) => storage.delete(`spurt:${id}`),
@@ -97,11 +98,11 @@ async function mail(env, { email, land, id }) {
 }
 
 // Spillet spør. what er 'spor' med e-posten, 'stand', eller 'av'. ask er fordeleren.
-export async function fromGame(env, ask, what, { who, email, land, everyone }) {
+export async function fromGame(env, ask, what, { who, email, land, everyone, net = null }) {
   if (what === 'av') { await ask('off', { who }); return { stand: 'nei' }; }
   if (what === 'stand') return { stand: await ask('state', { who }) };
   if (typeof email !== 'string' || !MAIL.test(email)) return { feil: 'adresse' };
-  const id = await ask('ask', { who, everyone });
+  const id = await ask('ask', { who, everyone, net });
   if (!id) return { feil: 'mange' };
   let sent = false;
   try { sent = await mail(env, { email, land, id }); } catch { /* ingen kontakt */ }

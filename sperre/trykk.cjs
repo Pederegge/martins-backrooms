@@ -29,6 +29,8 @@ const WAYS = [['ny spiller på skjerm', false, null], ['ny spiller i briller', t
       await page.waitForSelector('#play:not([disabled])', { timeout: 90_000 });
       await page.waitForTimeout(500);
       await page.click('#play');
+      const no = page.locator('#health.asks button', { hasText: 'Just play' }); // første gang spør siden om vi får telle, og ingen kommer inn uten å svare
+      if (await no.waitFor({ timeout: 5000 }).then(() => true, () => false)) await no.click();
       for (let i = 0, held = 0; i < 90 && why; i++) {
         await page.waitForTimeout(1000);
         const [said, on] = await page.evaluate((vr) => [document.getElementById('problem').textContent, vr ? Boolean(window.simulated.activeSession) : document.getElementById('play').offsetParent === null], vr);
