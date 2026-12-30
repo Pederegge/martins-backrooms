@@ -130,8 +130,8 @@ function hear(d, from) {
   if (d.a === 'syn') eyes.see(d);
   if (d.a === 'bok') app.book(d);
   if (d.a === 'minne') app.remembers(d.s);
-  if (d.a === 'nix') { show.hint(d.y, 'bad'); app.answered(d.k, d.y); }
-  if (d.a === 'gjor') { show.done(d); app.answered(d.k); }
+  if (d.a === 'nix') { show.hint(d.y, 'bad'); spill.no(d.k, d.y); app.answered(d.k, d.y); }
+  if (d.a === 'gjor') { show.done(d); spill.did(d); app.answered(d.k); }
   if (d.a === 'kombo') app.combo(d.k);
 }
 
@@ -216,7 +216,8 @@ const show = {
     // Gangene styres på kartet. Alt annet er kortspillet, også ventingen og det som kommer etter sendingen.
     const want = d.g && !d.x && !spill.busy ? 'studio' : 'spill';
     if (document.body.dataset.page !== want) { page(want); if (want === 'studio') spill.rest(); else if (!spill.busy) spill.front(); }
-    $('swap').hidden = !d.g || Boolean(d.x); // i arenaen er det bare kartet ennå
+    $('swap').hidden = !d.g || Boolean(d.x); // i kampene ligger bildet i hjørnet av kartet, se spill.js
+    eyes.map(Boolean(d.g && d.x));
     if (d.k === 'ute' || !d.g) {
       eyes.shut(); if (this.plan || !was) { this.plan = null; this.still = null; this.picked = null; this.buttons({}); this.hint(this.asks()); } $('power').style.transform = `scaleX(${d.w / 100})`; return; }
     if (this.plan && this.plan.g !== d.g) this.plan = null; // det nye kartet er på vei
@@ -310,9 +311,18 @@ const small = Object.assign(document.createElement('canvas'), { width: 320, heig
 
 // Siden begynner alltid på kartet, for noe av det man ser i brillene, er skummelt.
 const eyes = {
-  on: false, away: false, ground: '', ready: false, late: 0,
+  on: false, away: false, ground: '', ready: false, late: 0, corner: false, broken: false, heardAt: 0,
 
-  get frame() { return $('eyes'); },
+  // I kampene er det en egen ramme i hjørnet av kartet, som står på av seg selv. I gangene velger man det med knappen.
+  get frame() { return $(this.corner ? 'blikk' : 'eyes'); },
+  map(corner) {
+    if (this.corner !== corner) { this.shut(); this.corner = corner; }
+    if (!corner || this.broken) return;
+    const now = performance.now();
+    if (this.on === spill.wantsEyes) { if (this.on && now - this.heardAt > 4000) { this.heardAt = now; this.ask(); } return; }
+    this.heardAt = now;
+    if (spill.wantsEyes) this.turn(true); else { this.shut(); this.ask(); }
+  },
   post(what) { if (this.ground) this.frame.contentWindow?.postMessage(what, location.origin); },
   ask() { tell({ a: 'se', on: this.on }, net.host); },
 
@@ -329,6 +339,7 @@ const eyes = {
   aside(away) { if (this.on && this.away !== away) { this.away = away; this.draw(); } },
 
   draw() {
+    if (this.corner) { $('oyne').hidden = !this.on; $('oyne').classList.toggle('bygger', !this.ready); return; }
     const shown = this.on && !this.away;
     this.frame.hidden = !shown;
     $('swap').replaceChildren(shown ? small : halls, Object.assign(document.createElement('b'), { textContent: shown ? 'MAP' : 'THEIR EYES' }));
@@ -338,9 +349,10 @@ const eyes = {
 
   see(d) {
     if (!this.on) return;
+    this.heardAt = performance.now();
     if (d.g !== this.ground) this.build(d);
     if (this.ready !== null) this.post({ syn: d });
-    $('caught').hidden = !d.x || this.frame.hidden;
+    if (!this.corner) $('caught').hidden = !d.x || this.frame.hidden;
   },
 
   build({ g, y, v }) {
@@ -352,7 +364,7 @@ const eyes = {
     this.frame.src = `../verden/tvblikk.html?${new URLSearchParams(place === 'uendelig' ? { tall: seed, etasje: floor, ape: y, nivaa: v } : { sted: g, ape: y, nivaa: v })}`;
   },
 
-  fail() { this.turn(false); this.empty(); show.hint('This phone or computer cannot show it. Use the map', 'bad'); },
+  fail() { this.broken = this.corner; this.turn(false); this.empty(); show.hint('This phone or computer cannot show it. Use the map', 'bad'); },
 
   // De andre apene i rommet, uten den du ser gjennom.
   friend(m) { const seat = m.f ?? m.seat; if (this.on && this.ready && seat !== net.host && seat !== net.seat) this.post({ rom: m }); },
@@ -362,6 +374,7 @@ const eyes = {
     if (blikk !== 'klar') return;
     this.ready = true;
     clearTimeout(this.late);
+    this.draw();
     show.hint(show.asks());
     this.post({ rom: { ...net.hello, who: [...net.folk.values()].filter((p) => p.seat !== net.host && p.me?.tv !== 1) } });
   },
