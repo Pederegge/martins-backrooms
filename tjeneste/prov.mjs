@@ -14,7 +14,7 @@ const port = Number(process.argv[2]) || 0;
 // En liksom-Meta som går god for engangstallet «ekte»
 const fake = createServer((q, r) => { let t = ''; q.on('data', (d) => { t += d; }).on('end', () => r.end(JSON.stringify({ is_valid: new URLSearchParams(t).get('nonce') === 'ekte' }))); });
 await new Promise((go) => { fake.listen(0, '127.0.0.1', go); });
-const mf = new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, d1Databases: ['DB'], bindings: { HEMMELIG: 'bare til prøver', BEVIS: 'også bare til prøver', PROVE: '1', TALL: 'lese', META: 'OC|1|prøve', META_URL: `http://127.0.0.1:${fake.address().port}` }, ratelimits: { TAKT: { namespace_id: '4775', simple: { limit: 4000, period: 60 } }, FEIL: { namespace_id: '4774', simple: { limit: 20, period: 60 } }, FORSOK: { namespace_id: '4772', simple: { limit: 4000, period: 60 } } } });
+const mf = new Miniflare({ modules: true, script: code.text, compatibilityDate: '2026-06-01', port, d1Databases: ['DB'], bindings: { HEMMELIG: 'bare til prøver', BEVIS: 'også bare til prøver', PROVE: '1', TALL: 'lese', META: 'OC|1|prøve', META_URL: `http://127.0.0.1:${fake.address().port}` }, ratelimits: { TELLING: { namespace_id: '4773', simple: { limit: 120, period: 60 } }, TAKT: { namespace_id: '4775', simple: { limit: 4000, period: 60 } }, FEIL: { namespace_id: '4774', simple: { limit: 20, period: 60 } }, FORSOK: { namespace_id: '4772', simple: { limit: 4000, period: 60 } } } });
 const db = await mf.getD1Database('DB');
 for (const q of readFileSync(here('skjema.sql'), 'utf8').replace(/--.*$/gm, '').split(';').map((s) => s.trim()).filter(Boolean)) await db.prepare(q).run();
 const url = String(await mf.ready).replace(/\/$/, '');
@@ -59,6 +59,24 @@ else try {
   const board = await (await see('lese')).text();
   assert.match(board, /Elsker det: 2/); assert.match(board, /For mye på en gang: 1/); assert.match(board, /spill\.js:1234/); assert.match(board, /Mobbing, 1 gang/); assert.doesNotMatch(board, /<script>|hemmelig(rom|spiller)/);
   await db.prepare('DELETE FROM melding').run();
+  // Tellingen: bare det som står på lista, lagt sammen i én rad for dagen og slaget, også når mange sender samtidig
+  const count = async (body, origin) => (await post('/tell', body, origin)).status;
+  assert.equal(await count({ vr: { besok: 1, 'dod-havet': 2, 'dod-hemmelig': 5, navn: 'Ola', 'inn-bum': 1e9, 'inn-arena': -4, 'fikk-toString': 1, '__proto__-havet': 3 }, hemmelig: { besok: 1 } }), 200);
+  assert.deepEqual([await count('{'), await count('null'), await count({ besok: 1 }), await count({ vr: { tull: 1 } }), await count({ vr: 'x'.repeat(7000) }), await count({ vr: { besok: 1 } }, 'https://ond.example')], [400, 400, 400, 400, 413, 403]);
+  await Promise.all(Array.from({ length: 40 }, () => count({ vr: { besok: 1, 'ny-start': 1 }, skjerm: { besok: 1 } })));
+  const { results: kept } = await db.prepare('SELECT * FROM telling ORDER BY slag').all();
+  assert.deepEqual(kept.map((k) => [k.dag, k.slag, JSON.parse(k.summer)]), [[dayOf(), 'skjerm', { besok: 40 }], [dayOf(), 'vr', { besok: 41, 'dod-havet': 2, 'inn-bum': 60, 'ny-start': 40 }]]);
+  await db.prepare("UPDATE telling SET pakker = 20000 WHERE slag = 'skjerm'").run(); await count({ skjerm: { besok: 9 } });
+  assert.equal(JSON.parse((await db.prepare("SELECT summer FROM telling WHERE slag = 'skjerm'").first()).summer).besok, 40, 'en full dag tar ikke imot mer');
+  // Siden med tallene: passord, briller og skjerm hver for seg, og ingenting om få spillere
+  const look = async (word, slag = 'alle') => { const got = await fetch(`${url}/tall?dager=30&slag=${slag}`, { headers: { Authorization: `Basic ${btoa(`x:${word}`)}` } }); return [got.status, await got.text()]; };
+  assert.equal((await look('feil'))[0], 401);
+  const [fine, all] = await look('lese'); assert.equal(fine, 200); assert.match(all, /De skeive husene/); assert.match(all, /<dd>81</); assert.doesNotMatch(all, /undefined|NaN/);
+  assert.match((await look('lese', 'skjerm'))[1], /<dd>40</);
+  await db.prepare("UPDATE telling SET summer = '{\"besok\":2,\"dod-havet\":9}'").run();
+  assert.doesNotMatch((await look('lese'))[1], /Havet/, 'få besøk viser bare antallet');
+  await db.prepare('UPDATE telling SET dag = dag - 366').run(); await (await mf.getWorker()).scheduled({});
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM telling').first()).n, 0, 'slettes etter ett år');
   if (process.env.SIDE) writeFileSync(process.env.SIDE, board);
   let full = 0; for (let i = 0; i < 25; i++) full = (await post('/feil', { ...wrong, text: `nr ${String.fromCharCode(97 + i)}` })).status;
   assert.equal(full, 429);

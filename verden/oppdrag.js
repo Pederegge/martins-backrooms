@@ -1259,7 +1259,12 @@ export class Quest {
   // why sier hva som tok deg, for skjermen er alt mørk når det skjer.
   lose(told = false, why = '') {
     const { game } = this;
-    if (this.chapter?.lose) return this.chapter.lose();
+    if (this.chapter?.lose) {
+      const lost = this.chapter.lose();
+      if (lost !== false) game.counter?.died();
+      return lost;
+    }
+    game.counter?.died();
     this.lives--;
     if (this.single) {
       if (!this.dead) lost(this);

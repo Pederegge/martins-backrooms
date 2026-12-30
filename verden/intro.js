@@ -7,7 +7,7 @@ import { SkipHint } from './hopp.js';
 import { LENGTH, Operation } from './inngrep.js';
 import { Jungle, LOG, START, STUMP, jungleMap, restJungle, roarAt, wood } from './jungel.js';
 import { freeMango, isNew, playsFirst, swapTrips, wasHome } from './lagret.js';
-import { HealthNote, warned } from './helsevarsel.js';
+import { HealthNote, cleared } from './helsevarsel.js';
 import { load } from './lyd.js';
 import { GLOWING, Space, earth, restSpace, shader } from './kosmos.js';
 import { Leaders, friends } from './leder.js';
@@ -83,8 +83,8 @@ export class Intro extends Film {
       this.company();
       game.forward.set(0, 0, -1).transformDirection(game.camera.matrixWorld);
       this.titled = new Title(game, this.group);
-      this.titled.root.visible = warned();
-      this.choices = warned() ? this.menu() : new HealthNote(game, this.group);
+      this.titled.root.visible = cleared();
+      this.choices = cleared() ? this.menu() : new HealthNote(game, this.group);
       this.gather();
       game.trip.free = false;
     } else {
