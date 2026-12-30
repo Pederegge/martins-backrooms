@@ -231,6 +231,8 @@ addEventListener('keydown', (e) => {
 
 // --- Inn og ut av spillet ---
 
+const resting = () => !game.running && !$('menu').hidden; // forsiden er framme
+
 function leave() {
   game.meter?.save();
   newest();
@@ -244,6 +246,7 @@ function leave() {
   $('view').hidden = true;
   $('menu').hidden = false;
   $('out').hidden = true;
+  game.onScreen.listen(resting);
   warn();
 }
 game.onEnd = leave;
@@ -413,6 +416,7 @@ document.addEventListener('visibilitychange', () => {
 drawKeys();
 try { if (TESTING || localStorage.getItem(METER)) startMeter().catch(() => {}); } catch { /* da er den av */ }
 holdAll();
+game.onScreen.listen(resting);
 await findSaved();
 await first();
 if (!phone) fetchStart(() => game.running || $('play').disabled).catch(() => {});
