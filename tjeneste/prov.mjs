@@ -66,6 +66,8 @@ else try {
   await Promise.all(Array.from({ length: 40 }, () => count({ vr: { besok: 1, 'ny-start': 1 }, skjerm: { besok: 1 } })));
   const { results: kept } = await db.prepare('SELECT * FROM telling ORDER BY slag').all();
   assert.deepEqual(kept.map((k) => [k.dag, k.slag, JSON.parse(k.summer)]), [[dayOf(), 'skjerm', { besok: 40 }], [dayOf(), 'vr', { besok: 41, 'dod-havet': 2, 'inn-bum': 60, 'ny-start': 40 }]]);
+  await db.prepare("UPDATE telling SET pakker = 20000 WHERE slag = 'skjerm'").run(); await count({ skjerm: { besok: 9 } });
+  assert.equal(JSON.parse((await db.prepare("SELECT summer FROM telling WHERE slag = 'skjerm'").first()).summer).besok, 40, 'en full dag tar ikke imot mer');
   // Siden med tallene: passord, briller og skjerm hver for seg, og ingenting om få spillere
   const look = async (word, slag = 'alle') => { const got = await fetch(`${url}/tall?dager=30&slag=${slag}`, { headers: { Authorization: `Basic ${btoa(`x:${word}`)}` } }); return [got.status, await got.text()]; };
   assert.equal((await look('feil'))[0], 401);

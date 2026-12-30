@@ -37,7 +37,7 @@ CREATE INDEX IF NOT EXISTS melding_tid ON melding (tid);
 -- Feil i spillet, og hva spillerne synes om stedene, meldt av dem selv. Ingenting om hvem. Like meldinger samme dag er én rad. Slettes etter 90 dager.
 CREATE TABLE IF NOT EXISTS feil (dag INTEGER NOT NULL, utgave TEXT NOT NULL, sted TEXT NOT NULL, maskin TEXT NOT NULL, vr INTEGER NOT NULL, hva TEXT NOT NULL, tekst TEXT NOT NULL, antall INTEGER NOT NULL, PRIMARY KEY (dag, utgave, sted, maskin, vr, hva, tekst)) WITHOUT ROWID;
 
--- Tellingen fra spillet: summene for hver dag, én rad for briller (vr) og én for skjerm. Hva som telles, står i verden/tellinger.js. Ingenting om hvem. Slettes etter ett år.
-CREATE TABLE IF NOT EXISTS telling (dag INTEGER NOT NULL, slag TEXT NOT NULL, summer TEXT NOT NULL, PRIMARY KEY (dag, slag)) WITHOUT ROWID;
+-- Tellingen fra spillet: summene for hver dag, én rad for briller (vr) og én for skjerm. pakker er hvor mange som er lagt til. Hva som telles, står i verden/tellinger.js. Ingenting om hvem. Slettes etter ett år.
+CREATE TABLE IF NOT EXISTS telling (dag INTEGER NOT NULL, slag TEXT NOT NULL, summer TEXT NOT NULL, pakker INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (dag, slag)) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS gruppe (kode TEXT PRIMARY KEY, laget INTEGER NOT NULL) WITHOUT ROWID;

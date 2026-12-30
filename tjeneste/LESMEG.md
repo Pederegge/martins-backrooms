@@ -75,7 +75,7 @@ Viser hva som er populært, hvor folk stopper og hva som krasjer. Den er av til 
 - I nettleseren ligger `chimps.hjelp` (svaret) og `chimps.teller` (første og siste dag, stedet de er på nå, steg som er talt, og det som ikke er sendt). `chimps.teller` slettes når det blir et nei.
 - Et krasj er at siden ble borte uten å bli lukket. Går brillene tomme for strøm, telles det også.
 - Telles aldri: `/test/`, `/prove/`, `/ny-spiller/`, familiens egne briller, og nettlesere som ber om ikke å bli sporet.
-- Er tjenesten nede, venter tallene. Alle deler en grense på 600 pakker i minuttet, så ingen må gjenkjennes for å stoppe søppel. Koden er åpen, så noen kan sende falske tall.
+- Er tjenesten nede, venter tallene. Alle deler en grense på 600 pakker i minuttet, så ingen må gjenkjennes for å stoppe søppel, og det tas imot høyst 20 000 pakker om dagen for briller og like mange for skjerm. Koden er åpen, så noen kan sende falske tall.
 - Siden er `/tall`, med samme passord som `/svar`. Er det færre enn fem besøk, vises bare antallet.
 - Jaet gjelder også feilene spillet merker selv, så da er det ett valg i stedet for to.
 

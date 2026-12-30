@@ -2,6 +2,8 @@
 import { dayOf } from '../verden/satser.js';
 import { countable, KEYS, KINDSOF, LONG, MOST } from '../verden/tellinger.js';
 
+const FULL = 20000; // så mange pakker om dagen for hvert slag. Mer enn det er søppel, og databasen har et tak på hvor mye som kan skrives gratis
+
 // Legger pakken til i summene for dagen. Bare det som står i tellinger.js slipper inn. Svarer med statusen.
 export async function tell(env, long, body, now) {
   if (long > LONG) return 413;
@@ -9,9 +11,9 @@ export async function tell(env, long, body, now) {
   if (!kept.length) return 400;
   // Alle deler den samme grensen, så ingen må gjenkjennes for å stoppe en som sender søppel.
   if (!(await env.TELLING.limit({ key: 'alle' })).success) return 429;
-  await env.DB.batch(kept.map(([kind, counts]) => env.DB.prepare(`INSERT INTO telling (dag, slag, summer) VALUES (?, ?, ?) ON CONFLICT (dag, slag) DO UPDATE SET summer = (
+  await env.DB.batch(kept.map(([kind, counts]) => env.DB.prepare(`INSERT INTO telling (dag, slag, summer) VALUES (?, ?, ?) ON CONFLICT (dag, slag) DO UPDATE SET pakker = pakker + 1, summer = (
     SELECT json_group_object(key, n) FROM (SELECT key, SUM(value) AS n FROM (
-      SELECT key, value FROM json_each(telling.summer) UNION ALL SELECT key, value FROM json_each(excluded.summer)) GROUP BY key))`)
+      SELECT key, value FROM json_each(telling.summer) UNION ALL SELECT key, value FROM json_each(excluded.summer)) GROUP BY key)) WHERE telling.pakker < ${FULL}`)
     .bind(dayOf(now), kind, JSON.stringify(Object.fromEntries(counts)))));
   return 200;
 }
