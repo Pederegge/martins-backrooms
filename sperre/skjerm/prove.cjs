@@ -195,7 +195,7 @@ const checks = {
     await s.done('lade');
   },
   // Håndkontroll: gå, se, skyte, pause og velge i menyen.
-  // Et hakk kan gi to bilder samme tid. Gangen deler på tiden, og det kastet spilleren ut. Skarpheten skal opp når det går jevnt, og ned for godt når det hakker.
+  // Et hakk kan gi to bilder samme tid. Gangen deler på tiden, og det kastet spilleren ut. Skarpheten skal opp så lenge det ikke blir tregere av det.
   async hakk() {
     const s = await begin({ mode: 'overlev' });
     await s.ev(() => T.keys('KeyW'));
@@ -208,7 +208,7 @@ const checks = {
       return [play(() => false), play((r) => r > 1.6), play((r) => r > 1.2), play(() => true)];
     });
     tell(got.join('|') === '1 1.5 2|1 1.5 2 1.5|1 1.5 1|1 0.8 1', 'skarphet: opp når det går jevnt, og tilbake når maskinen ikke klarer det', got.join('|'));
-    // Ujevn skjerm: et grovere bilde hjelper ikke, og det prøves bare på det første stedet.
+    // Ujevn skjerm eller opptak i gang: bildet skal likevel bli skarpt, og aldri grovere.
     const vain = await s.ev(async () => {
       const { ScreenSharpness } = await import('./skarphet.js');
       let ratio = 1; const seen = []; const r = { getPixelRatio: () => ratio, setPixelRatio: (v) => { ratio = v; seen.push(v); }, domElement: { clientWidth: 1280, clientHeight: 800 } };
@@ -216,7 +216,7 @@ const checks = {
       for (let place = 0; place < 3; place++) { it.reset(); Object.assign(it, { stuck: false, roomy: true }); for (let i = 0; i < 900; i++) { t += i % 4 ? 16.7 : 28; it.update(t); } seen.push('|'); }
       return seen.join(' ');
     });
-    tell(vain === '0.8 1 | | |', 'skarphet: en ujevn skjerm gir ikke grovere bilde på hvert sted', vain);
+    tell(vain === '1.5 2 | | |', 'skarphet: en ujevn skjerm får også skarpt bilde', vain);
     // Prikkene skal være like store på siden ved dobbel skarphet. Måler én prikk.
     const [one, two] = await s.ev(async () => {
       const THREE = await import('three'), { renderer } = T.game, was = renderer.getPixelRatio();
