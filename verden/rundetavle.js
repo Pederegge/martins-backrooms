@@ -116,7 +116,7 @@ export class RoundCard {
     this.done = pour >= 1;
   }
 
-  // Nederst: pokalen du nettopp tok, eller den neste du kan ta. Kurven du fyller sammen med vennene eller apene, står til høyre.
+  // Nederst: pokalen du nettopp tok, eller den neste du kan ta. Er du med venner, står kurven dere fyller sammen til høyre.
   foot(sum) {
     const { pen } = this;
     const [won, next, crew] = [METALS[(sum.cup ?? 0) - 1], nextCup(sum.key), basket()];

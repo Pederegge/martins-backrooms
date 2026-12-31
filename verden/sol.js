@@ -2,9 +2,8 @@
 // Bildet tegnes på nytt bare når sola har flyttet seg, altså mens den går ned og opp.
 import * as THREE from 'three';
 import { shared } from './flater.js';
-import { LIGHT } from './svake.js';
 
-const WIDE = LIGHT ? 1024 : 1536;
+const WIDE = 1536;
 const REACH = 47;    // halve bredden av det bildet dekker, i meter
 const MOVED = 0.012; // så mye må sola flytte seg
 

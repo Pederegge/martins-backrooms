@@ -2,7 +2,6 @@
 // Sett DUSTY inn i en fragment shader, legg uniforms fra air til, og kall dusty(farge, normal, sted).
 import * as THREE from 'three';
 import { FILM, PUSH, SETTLE, shared } from './flater.js';
-import { sides as fewer } from './svake.js';
 
 // Lampene på alt man tar i: varmhvitt når noe er klart, og mørkerødt når noe mangler eller er farlig.
 export const [LAMP, WARN] = ['#e8c890', '#b8402a'];
@@ -539,7 +538,7 @@ export class Pile {
     const [from, to] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
     const way = to.clone().sub(from);
     const long = way.length();
-    const g = new THREE.CylinderGeometry(end, r, long, fewer(sides), 1, open);
+    const g = new THREE.CylinderGeometry(end, r, long, sides, 1, open);
     const uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 6.3 * 0.45, uv.getY(i) * long * 0.45);
     this.add(g, new THREE.Matrix4().compose(from.lerp(to, 0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize()), new THREE.Vector3(1, 1, 1)), tint);

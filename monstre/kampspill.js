@@ -317,7 +317,7 @@ export class FightGame extends ScareGame {
     }
     might.update(delta, {
       solid: (...way) => this.bane.wallsBetween?.(...way) > 0,
-      touch: (wave, from) => this.cleaves(wave, from),
+      touch: (wave, from) => this.slice(wave, from),
     });
   }
 
@@ -332,7 +332,7 @@ export class FightGame extends ScareGame {
   eyeing() { return this.camera.getWorldDirection(new THREE.Vector3()); }
 
   // Bølgen går tvers gjennom dem den feller, og stopper i dem som tåler den.
-  cleaves(wave, from) {
+  slice(wave, from) {
     if (this.huge?.shot(from, wave.at, { mine: true, kind: 'sverd', size: 0.5, heavy: 0, way: wave.way, at: wave.at }, passes)) { this.spark(wave.at, 30); return true; }
     for (const m of this.monsters) {
       if (!m.root.visible || m.sunk > 0.6 || m.away > 0 || wave.hit.has(m)) continue;
@@ -986,14 +986,11 @@ export class FightGame extends ScareGame {
       }
       if (this.kite.stops(from, at, passes, bolt.size)) {
         // Kulen spretter tilbake dit den kom fra. Den gjør mest når blokken er perfekt.
-        if (bolt.costs) { if (bolt.ghost) return true; if (!this.shielded(at.clone(), this.shooters.wears)) return true; } // de tre kulene på rad tømmer skjoldet. Bare en perfekt blokk sender dem tilbake
-        else bolt.weak = !this.shielded(at.clone());
+        bolt.weak = !this.shielded(at.clone());
         this.returnBolt(bolt);
         return false;
       }
-      if (bolt.costs && this.shooters.meets(bolt, from)) return true;
       if (passes(from, at, this.head) < 0.3) {
-        if (bolt.costs) { if (bolt.ghost || this.scare || this.trip) return true; this.spark(at, 40); this.flat('sjokk', 0.9); this.shooters.strikes(bolt.who); return true; } // vakten med pistolen i arenaen, se skyttere.js
         // Du får støt. Det tar ikke liv, men sverdet og blasteren er døde et lite øyeblikk.
         this.spark(at, 40);
         this.flat(bolt.spit ? 'spytt' : 'sjokk', 0.9);
@@ -1121,7 +1118,6 @@ export class FightGame extends ScareGame {
       this.loose.take(m, v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).clone(), this.bane, (at) => this.sound?.from('metall', at.toArray(), { level: 0.3, rate: 1.3, reach: 2 }));
       m.arm(false);
     }
-    this.shooters.fell(m);
     this.loose.orphan(m);
     m.roar = 0;
     if (m.kind.health >= 10) this.finale(m);
