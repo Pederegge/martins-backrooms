@@ -147,6 +147,7 @@ function armShape() {
   g.setAttribute('bump', new THREE.Float32BufferAttribute(bump, 2));
   g.setAttribute('which', new THREE.InstancedBufferAttribute(Float32Array.from({ length: ALL }, (_, i) => i), 1));
   g.setIndex(index);
+  g.userData.tube = LONG * ROUND * 6; // så mye av den er røret, uten sugekoppene
   g.instanceCount = ALL;
   return g;
 }
@@ -397,7 +398,7 @@ export async function makeKraken(around = PLAIN, { own = false, tears = true } =
         if (l.left <= 0) uPart.value[ARMS + n].set(0, 0, 0);
       });
 
-      goals.forEach(({ tip, power = 0, spit = 0, curl = 0.9 * power, whip = 0 }, i) => {
+      goals.forEach(({ tip, power = 0, spit = 0, curl = 0.9 * power, whip = 0, lie = 0 }, i) => { // lie er 1 når armen ligger langs bunnen
         // Armen sitter på den siden der tuppen er, så den ikke krysser foran ansiktet.
         const arm = sides[i];
         const to = wrap(Math.atan2(tip.x - at.x, tip.z - at.z) - heading);
@@ -418,6 +419,7 @@ export async function makeKraken(around = PLAIN, { own = false, tears = true } =
         const [mid, end] = [uB.value[i], uC.value[i]];
         mid.copy(uA.value[i]).addScaledVector(out, 0.30 * far + 1.5).y += far * (0.14 + 0.36 * power);
         end.copy(tip).lerp(uA.value[i], 0.22).y += far * (0.12 + 0.40 * power);
+        if (lie) { mid.y = mix(mid.y, tip.y + 1.5, lie); end.y = mix(end.y, tip.y + 0.3, lie); }
         // Armene foran bøyer seg ut til hver sin side, så ansiktet ikke blir skjult.
         const front = ahead * arm.side * (1 - 0.4 * power);
         b.set(Math.cos(heading), 0, -Math.sin(heading));

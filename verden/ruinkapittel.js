@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { START, BEACH, BLOCKS, CANS, JETTY, LONG, STATION, STONES, WALL, WIDE, base } from './ruinby.js';
 import { Pile, Puffs, many, setMood } from './ruinlys.js';
+import { GateAlarm } from './portalarm.js';
 import { Titan } from './titan.js';
 import { Taken } from '../monstre/grep.js';
 import { Throwing } from './kast.js';
@@ -70,6 +71,7 @@ export class City {
     this.time = 0;
     this.can = null;        // null, 'ligger' eller 'med'
     this.gone = false;
+    this.gotten = 0;       // så mange ganger du er tatt i byen etter at porten gikk opp
     this.falls = 0;        // så mange ganger titanen har tatt deg på stranden
     this.hello = '';
     this.film = true;      // først ser du at titanen er stengt inne sammen med deg
@@ -88,6 +90,7 @@ export class City {
     const parts = this.power.parts.map((p) => p.place);
     this.row = new LampRow(this.group, this.map, this.world.mats.posts, [...parts.map((p, i) => [p, begin, ...(i ? [middle, parts[i - 1]] : [])]), [machine, middle, parts.at(-1)], [gate, middle, machine]]);
     this.front = new Front(this.group, game.sound);
+    this.siren = new GateAlarm(this.group, game.sound);
     this.prowl();
     this.guards = [];
     loadGuards().then((file) => {
@@ -122,7 +125,7 @@ export class City {
     this.met = kept.met;
     if (kept.stage === 'by') this.power.recall(kept.parts, kept.on);
     if (kept.pipe && !this.pipe.owned) this.pipe.take();
-    if (kept.on && kept.stage === 'by') { this.open = true; this.world.gate.goal = 1; }
+    if (kept.on && kept.stage === 'by') { this.open = true; this.world.gate.goal = 1; this.furious(); }
   }
 
   // Du kom til stranden sist gang, og fortsetter der.
@@ -388,7 +391,8 @@ export class City {
 
   get mood() {
     const { titan } = this;
-    return { tension: Math.max(0.25, titan.near * 0.7, titan.level), hunted: titan.state === 'jager' };
+    const alarm = this.open && this.stage === 'by'; // alarmen går, og musikken jager
+    return { tension: alarm ? 1 : Math.max(0.25, titan.near * 0.7, titan.level), hunted: titan.state === 'jager' || (alarm && this.siren.time > 2) };
   }
 
   // En fot traff bakken.
@@ -426,6 +430,7 @@ export class City {
     const { game, bane } = this;
     if (game.trip || game.scare) return;
     if (game.skills?.use?.('sjokk')) { game.say('Shock! Run!', 2.5); for (const g of this.guards) if (flat(g.x, g.z, game.head) < 3) g.hit({ x: g.x - game.head.x, z: g.z - game.head.z }); this.aims(); return; }
+    if (this.open && this.stage === 'by') this.gotten++;
     this.throwing.drop();
     game.shudder(1, 500);
     game.flat('sjokk', 0.9);
@@ -484,7 +489,7 @@ export class City {
     world.birds(delta, game, !titan.figure.root.visible ? null : { at: titan.at, reach: 8 });
     this.thin(head);
     if (this.film && this.time > 0.8) { this.premiere(); return; }
-    if (this.fresh) { this.fresh = false; if (this.stage === 'by') this.prowl(); else if (this.empty) this.follow(HEAD_START.again[Math.min(this.falls++, 2)]); else this.lurk(); }
+    if (this.fresh) { this.fresh = false; if (this.stage === 'by') { this.prowl(); this.titan.rage = Boolean(this.open) && this.gotten < 2; } else if (this.empty) this.follow(HEAD_START.again[Math.min(this.falls++, 2)]); else this.lurk(); }
     this.explain(delta);
     if (this.time > 1 && !this.quest.finale) this.quest.traces?.settle({ x: head.x, z: head.z, forward: game.forward }); // skjerfet til Bo ligger foran deg også uten film
     this.rest(head);
@@ -561,13 +566,15 @@ export class City {
       world.gate.goal = 1;
       game.sound.shine('stor', 16);
       this.titan.call(2.6);
+      this.furious();
       game.say('The gate opens!\nGet to the boat!', 5);
     }
-    if (this.open) this.opening(delta);
+    if (this.open) { this.siren.update(delta, head); this.opening(delta); }
     if (this.open && head.z < WALL.z0 - 1) {
       this.stage = 'strand';
       this.bane.arrival = BEACH;
       this.quest.save('strand');
+      this.siren.stop();
       this.titan.hide();
       this.showCan();
       if (game.trip || this.quest.finale) this.outside();
@@ -576,6 +583,17 @@ export class City {
         this.quest.finale = new RunFilm(game, this, () => { game.arrive(true); this.outside(); });
       }
     }
+  }
+
+  // Porten går opp, og kjempen hører det. Alarmen går, og den kommer dit du er. Har den tatt deg to ganger etter det, er den roligere.
+  furious() {
+    const { titan, game } = this;
+    this.siren.start();
+    titan.rage = this.gotten < 2;
+    if (!titan.rage || game.trip) return;
+    titan.leaving = this.wait = 0;
+    titan.last = game.head.clone();
+    titan.warm = 25;
   }
 
   // Du er ute av porten. Titanen er fortsatt langt inne i byen, så du rekker fram til båten.
@@ -590,6 +608,7 @@ export class City {
     titan.roads = world.roads;
     titan.area = { x0: 5, x1: WIDE - 5, z0: WALL.z1 + 24, z1: LONG - 40 };
     titan.trust = true;
+    titan.rage = false;
     titan.appear(INSIDE.x, INSIDE.z, 0);
   }
 
@@ -610,7 +629,8 @@ export class City {
   follow(wait, x = this.canAt.x < 32 ? 50 : 14) {
     const { titan, world } = this;
     titan.roads = world.shore;
-    titan.area = { x0: 6, x1: WIDE - 6, z0: 11, z1: WALL.z0 - 2 };
+    titan.area = { x0: 6, x1: WIDE - 6, z0: 4, z1: WALL.z0 - 2 };
+    titan.rage = this.falls < 2; // har den tatt deg to ganger, er den roligere
     titan.fierce = this.falls > 1 ? 0.2 : 0.7;
     titan.trust = true; // skurene er trygge
     titan.appear(x, WALL.z0 - 4, Math.PI);
@@ -750,6 +770,7 @@ export class City {
     this.kiki?.dispose();
     this.eye.dispose();
     this.front.dispose();
+    this.siren.stop();
     this.hum?.stop();
     for (const g of this.guards) g.dispose();
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
