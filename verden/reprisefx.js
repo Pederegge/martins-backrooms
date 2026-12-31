@@ -291,6 +291,7 @@ export class Dust {
           vAt = position.xy * 2.0; vLook = look;
           vec4 p = viewMatrix * vec4(spot.xyz, 1.0); p.xy += position.xy * spot.w * vec2(1.18, 0.95);
           vHigh = (inverse(viewMatrix) * p).y;
+          vLook.w *= smoothstep(0.5, 1.7, -p.z);
           gl_Position = projectionMatrix * p;
         }`,
       fragmentShader: /* glsl */`
@@ -636,7 +637,7 @@ export class Embers {
           vAt = position.xy * 2.0; vOn = b.w;
           vec4 p = viewMatrix * vec4(a.xyz, 1.0); vec2 way = (viewMatrix * vec4(b.xyz, 0.0)).xy; way = normalize(way + vec2(0.0, 0.0001));
           p.xy += (way * position.y * 1.9 + vec2(-way.y, way.x) * position.x) * a.w * 5.0;
-          gl_Position = projectionMatrix * p;
+          vOn *= smoothstep(0.8, 2.0, -p.z); gl_Position = projectionMatrix * p;
         }`,
       fragmentShader: `${SHADE} uniform vec3 uHot, uRed; varying vec2 vAt; varying float vOn; void main() { float r = length(vAt); float core = 1.0 - smoothstep(0.10, 0.24, r); float a = core + 0.32 * exp(-r * 4.2) * (1.0 - smoothstep(0.7, 1.0, r)); put(mix(uRed, uHot, core), clamp(a, 0.0, 1.0) * vOn * uMuch, 0.1 + 0.5 * core); }`,
     }));
