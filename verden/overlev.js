@@ -1,6 +1,7 @@
 // Build to survive: pass på ti gullkokosnøtter til sola står opp. Monstrene kommer i korte bølger langs tre stier, tar en nøtt og løper mot skogen.
 // Tar du tyven i tide, kommer nøtta hjem igjen. Er alle borte, har du tapt. Kjempen kommer i den femte bølgen, og slår du den, er natta vunnet.
-// Du slåss med klubbe og bue, slipper stokkene i portene, og bruker bananene du tjener på feller, tårn og bedre våpen.
+// Du slåss med klubbe og bue, slipper stokkene i portene, og bruker skrapjernet monstrene mister på feller, tårn, bygninger og bedre våpen.
+// Hver bølge gir opptil tre stjerner. Skrapjernet heter bananas i koden, for det gjør det også i meldingene mellom spillere og i appen.
 // Borgen og stiene er i borg.js, skiltene og pilene i borgskilt.js, feller og tårn i forsvar.js, monstrene i horde.js, kortene i kort.js og buen i bambusbue.js.
 import * as THREE from 'three';
 import { Archery } from './bambusbue.js';
@@ -9,6 +10,7 @@ import { BASE, BENCH, CORE, FIRST_SLOT, LANES, TORCHES, VINES, castle, mow } fro
 import { CastleNet } from './borgnett.js';
 import { Armoury, LEVELS } from './borgvaapen.js';
 import { WarMap } from './borgkart.js';
+import { GEAR } from './borgliste.js';
 import { SHAPES } from './byggedeler.js';
 import { POLES, RAILS, fort } from './festning.js';
 import { BARK, DARK, GREY, ROUGH, hoop, rough, sack } from './raavirke.js';
@@ -43,15 +45,16 @@ const KEY = 'overlev';
 const UP = new THREE.Vector3(0, 1, 0);
 const GATE = { x: 25.2, y: 60.5, turn: 1 };
 const START = { x: 27.9, y: 57.9, turn: 1 }; // på bakken, med reiret foran deg til venstre og den første stien rett fram
-const PURSE = 60;         // bananene du begynner med
+const PURSE = 60;         // skrapjernet du begynner med
 const BONUS = [12, 3];    // det du får for en bølge, og så mye mer for hver
 const MINE = 1;           // ekstra når det var du som slo den
 const CHAIN = [3, 4];     // slår du så mange på så mange sekunder, får du mer
 const NUT = 10;           // health er hvor mye som ligger i reiret, og hver nøtt teller så mye
 const WHOLE = 10 * NUT;
 const HOME = 1.1;         // sekunder en nøtt bruker på veien hjem
-const RETURNED = 3;       // bananer for hver nøtt du får tilbake
+const RETURNED = 3;       // skrapjern for hver nøtt du får tilbake
 const MEND = 12;          // sekunder uten et slag før du får et hjerte tilbake
+const WARM = 0.35;        // så mye av den tiden når leirbålet brenner
 const SAFE = 1.4;         // sekunder du er i fred etter et slag
 const AWAKE = 5;          // sekunder du er i fred når du har vært nede
 const [READY, PAUSE] = [30, 24]; // sekunder før den første bølgen, og mellom de andre
@@ -85,7 +88,7 @@ const PERKS = [
   { key: 'logs', art: 'log', name: 'QUICK LOGS', note: 'Ready twice as fast', most: 2, take: (c) => { c.boost.reload *= 0.5; } },
   { key: 'heart', art: 'heart', name: 'MORE HEARTS', note: 'Two extra hearts', most: 2, take: (c) => { c.most += 2; c.hearts = c.most; } },
   { key: 'heal', art: 'nut', name: 'COCONUTS', note: '4 new ones', most: 99, able: (c) => c.health <= WHOLE - 2 * NUT, take: (c) => { c.health = Math.min(WHOLE, c.health + 4 * NUT); } },
-  { key: 'bananas', art: 'bananas', name: 'BANANAS', note: '100 right now', most: 99, take: (c) => { c.bananas += 100; } },
+  { key: 'bananas', art: 'bananas', name: 'SCRAP', note: '100 right now', most: 99, take: (c) => { c.bananas += 100; } },
 ];
 
 // Det du får vite første gang et nytt slag kommer.
@@ -365,7 +368,7 @@ export class Survival extends Secret {
     this.net.tide.set(0);
     if (this.net.leads) this.net.run = 1 + Math.floor(Math.random() * 1e6);
     this.most = livesIn('overlev', livesOf); // så mange slag tåler du før du går i bakken
-    Object.assign(this, { waves: 0, health: WHOLE, hearts: this.most, bananas: PURSE, state: 'pause', left: READY, played: 0, over: false, calm: 0, hit: 0, warned: -99, perks: {}, owns: {}, homing: [], offer: null, streak: [], better: false });
+    Object.assign(this, { waves: 0, health: WHOLE, hearts: this.most, bananas: PURSE, state: 'pause', left: READY, played: 0, over: false, calm: 0, hit: 0, warned: -99, perks: {}, owns: {}, homing: [], offer: null, streak: [], better: false, stars: 0, graded: null, slip: false, combined: false });
     Object.assign(this.boost, { sword: 0, bow: 0, fire: 0, rate: 1, traps: 1, towers: 1, reload: 1 });
     this.horde.clear();
     this.horde.felled = 0;
@@ -410,7 +413,7 @@ export class Survival extends Secret {
   // Bølgen begynner. news er et slag som ikke har vært her før.
   open(wave, news) {
     const { game } = this;
-    Object.assign(this, { state: 'bølge', offer: null, lesson: null, fresh: news });
+    Object.assign(this, { state: 'bølge', offer: null, lesson: null, fresh: news, slip: false, combined: false, graded: null });
     this.cards.hide();
     this.table.hide();
     game.sound?.once('horn');
@@ -424,7 +427,12 @@ export class Survival extends Secret {
     const { game } = this;
     this.waves++;
     if (!this.net.follows) this.net.tide.judge(this.had - this.nuts, this.net.pals.length + 1);
-    const gift = BONUS[0] + BONUS[1] * this.waves;
+    const gift = BONUS[0] + BONUS[1] * this.waves + (this.defence.has('mill') ? GEAR.mill.power : 0);
+    this.graded = this.net.graded ?? this.goals;
+    this.net.graded = null;
+    const stars = this.graded.filter(Boolean).length;
+    this.stars += stars;
+    const fresh = Object.values(GEAR).filter((g) => g.from === this.waves + 1).map((g) => g.name);
     Object.assign(this, { state: 'pause', left: PAUSE, bananas: this.bananas + gift, hearts: this.most });
     this.better = beat(KEY, { night: this.waves }) || this.better;
     this.cards.hide();
@@ -435,7 +443,7 @@ export class Survival extends Secret {
     if (this.waves === this.limit) { this.won(); return; }
     const saved = this.waves % FIRST === 0;
     if (saved) { this.night.jump(DAWN); this.health = Math.min(WHOLE, this.health + 3 * NUT); }
-    game.say(saved ? 'The sun is up. YOU DID IT!\nPick your prize!' : `Wave ${this.waves} done! +${gift} bananas\nMap: press ${game.inVR ? 'A' : named('F')}`, saved ? 5 : 3.5);
+    game.say(saved ? 'The sun is up. YOU DID IT!\nPick your prize!' : `Wave ${this.waves} done! ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}\n${fresh.length ? `New: ${fresh.join(', ')}!` : `+${gift} scrap. Map: press ${game.inVR ? 'A' : named('F')}`}`, saved ? 5 : 3.5);
     if (!saved) return;
     const able = PERKS.filter((p) => (this.perks[p.key] ?? 0) < p.most && (!p.able || p.able(this)));
     this.offer = shuffled(able).slice(0, 3).map((p) => ({ ...p, can: true }));
@@ -465,14 +473,18 @@ export class Survival extends Secret {
     return TOOLS.map(({ key, levels }) => {
       const has = this.owns[key] ?? 0;
       const next = levels[has];
+      if (next && this.locked(key)) return { ...next, note: 'Build a FORGE', key, art: key, level: has, most: levels.length, price: 0, can: false };
       return next ? { ...next, key, art: key, level: has, most: levels.length, can: next.price <= this.bananas } : { key, art: key, name: levels.at(-1).name, note: 'Strongest!', level: has, most: levels.length, price: 0, can: false };
     });
   }
 
-  // Har du råd til et bedre våpen?
-  get rich() { return TOOLS.some(({ key, levels }) => levels[this.owns[key] ?? 0]?.price <= this.bananas); }
+  // Det sterkeste sverdet og den sterkeste buen lages bare i en smie.
+  locked(key) { const { levels } = TOOLS.find((t) => t.key === key); return key !== 'fire' && (this.owns[key] ?? 0) === levels.length - 1 && !this.defence.has('forge'); }
 
-  // Et bedre våpen. Det er ditt eget, men bananene er felles.
+  // Har du råd til et bedre våpen?
+  get rich() { return TOOLS.some(({ key, levels }) => !this.locked(key) && levels[this.owns[key] ?? 0]?.price <= this.bananas); }
+
+  // Et bedre våpen. Det er ditt eget, men skrapjernet er felles.
   forge(card) {
     this.net.asks('verk', { p: card.price });
     this.bananas -= card.price;
@@ -496,7 +508,7 @@ export class Survival extends Secret {
     this.table.hide();
     this.night.jump(DAWN);
     this.list();
-    game.say(`${this.horde.stage?.v >= 4 ? 'EPIC WIN!' : 'YOU WON!'}\nAll ${waves} waves, ${this.nuts} coconuts left!`, 7);
+    game.say(`${this.horde.stage?.v >= 4 ? 'EPIC WIN!' : 'YOU WON!'}\n★ ${this.stars} of ${3 * waves} stars, ${this.nuts} coconuts left!`, 7);
     this.cheer = CHEER;
   }
 
@@ -532,11 +544,29 @@ export class Survival extends Secret {
     game.sound?.from('stot', [x, y - 0.3, z], { level: 1, rate: 0.8, reach: 3 });
     if (this.hearts > 0) { game.say(this.hearts === 1 ? 'One heart left!\nGet away!' : `${this.hearts} hearts left`, 2); return; }
     if (foe) foe.rest = 2;
+    this.slipped();
+    this.net.all('nede');
     this.hearts = this.most;
     this.safe = this.starting;
     this.fall('Knocked out!');
     this.hit = AWAKE;
     if (!game.inVR) this.horde.peace = AWAKE + 2; // på skjerm rekker du å se deg om før noen går mot deg igjen
+  }
+
+  // Noen på laget gikk i bakken.
+  slipped() { this.slip = true; }
+
+  // De tre stjernene: ingen nøtt er borte, ingen har ligget nede, og dere har brukt to ting sammen.
+  get goals() { return [this.nuts >= (this.had ?? this.nuts), !this.slip, this.combined]; }
+
+  // To ting virket sammen, som ild i honningen eller lyn på en som er våt.
+  combo(words, foe) {
+    const { game } = this;
+    if (this.state === 'bølge') { if (!this.combined) this.net.stated = 0; this.combined = true; }
+    if (this.time - (this.combos?.[words] ?? -9) < 2.5) return;
+    (this.combos ??= {})[words] = this.time;
+    this.marks.show(foe.middle().addScaledVector(UP, 1.3 * foe.size), words, '#8dfbe0', game.head);
+    game.sound?.once('ping');
   }
 
   beaten(foe) {
@@ -545,7 +575,7 @@ export class Survival extends Secret {
     const pay = breed.pays + (mine ? MINE : 0);
     if (mine) this.streak = [...this.streak.filter((t) => this.time - t < CHAIN[1]), this.time];
     const combo = mine && this.streak.length >= CHAIN[0]; // flere på rad gir mer
-    if (combo) this.streak = [];
+    if (combo) { this.streak = []; this.combined = true; }
     this.bananas += pay + (combo ? 5 : 0);
     this.net.all('falt', { i: this.horde.foes.indexOf(foe), p: pay, m: mine, c: combo, x: foe.way?.x ?? null, z: foe.way?.z ?? null });
     if (foe.loot) { this.bananas += RETURNED * foe.loot; this.health = Math.min(WHOLE, this.health + foe.loot * NUT); }
@@ -558,6 +588,7 @@ export class Survival extends Secret {
     const { game } = this;
     note(`monster-${foe.kind}`); // til samleboka
     this.marks.show(new THREE.Vector3(x, h + 1.4 * foe.size, z), `+${pay}`, mine ? '#ffe27a' : '#e6d9b8', game.head);
+    this.defence.spill(foe.middle(), 1 + Math.round(pay / 3));
     if (foe.loot) this.homeward(foe);
     if (!combo) return;
     this.marks.show(new THREE.Vector3(x, h + 2.1 * foe.size, z), 'COMBO +5', '#8dfbe0', game.head);
@@ -608,7 +639,7 @@ export class Survival extends Secret {
   }
 
   get lines() {
-    const purse = `${this.bananas} bananas`;
+    const purse = `${this.bananas} scrap${this.stars ? `   ★ ${this.stars}` : ''}`;
     if (this.state === 'bølge') return [`Wave ${this.waves + 1} of ${this.goal}   ${purse}`, `${this.horde.left} left`];
     return [`${purse}`, this.offer ? 'Pick a prize!' : this.lesson ? 'Guard the nuts!' : `Wave ${this.waves + 1} in ${Math.ceil(this.left)}`];
   }
@@ -725,7 +756,7 @@ export class Survival extends Secret {
     if (this.over) return;
     this.played += delta;
     this.calm += delta;
-    if (this.calm > MEND && this.hearts < this.most) { this.calm = 0; this.hearts++; }
+    if (this.calm > MEND * (this.defence.has('camp') ? WARM : 1) && this.hearts < this.most) { this.calm = 0; this.hearts++; }
     if (this.state === 'pause') {
       if (this.lesson) { if (!this.net.follows) this.teach(delta); } else if (!this.net.choosing(delta)) this.left = Math.max(0, this.left - delta);
       if (!this.left && this.horde.ready && !this.net.follows) this.send();

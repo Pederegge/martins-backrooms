@@ -16,14 +16,44 @@ const line = (pen, ...points) => { pen.beginPath(); points.forEach(([x, y], i) =
 const shape = (pen, ...points) => { pen.beginPath(); points.forEach(([x, y]) => pen.lineTo(x, y)); pen.closePath(); pen.fill(); };
 const ball = (pen, x, y, r) => { pen.beginPath(); pen.arc(x, y, r, 0, 6.3); pen.fill(); };
 
-export function banana(pen, x, y, s) {
+// Skrapjernet man betaler med: en rusten bolt bak en stor mutter. s er halve bredden.
+export function scrap(pen, x, y, s) {
+  const metal = (from, to, a, b, c) => { const g = pen.createLinearGradient(0, from, 0, to); g.addColorStop(0, a); g.addColorStop(0.55, b); g.addColorStop(1, c); return g; };
   pen.save();
   pen.translate(x, y);
-  pen.rotate(-0.5);
-  pen.fillStyle = '#ffd23c';
-  pen.beginPath(); pen.moveTo(-s, -0.3 * s); pen.quadraticCurveTo(0, 1.25 * s, s, -0.3 * s); pen.quadraticCurveTo(0, 0.45 * s, -s, -0.3 * s); pen.fill();
-  pen.fillStyle = '#7a4a14';
-  ball(pen, -s, -0.35 * s, 0.16 * s); ball(pen, s, -0.35 * s, 0.13 * s);
+  pen.shadowBlur = 0;
+  pen.lineJoin = 'round';
+  pen.lineWidth = 0.13 * s;
+  pen.strokeStyle = '#2b140a';
+  // Bolten ligger på skrå bak.
+  pen.save();
+  pen.rotate(0.72);
+  pen.fillStyle = metal(-0.3 * s, 0.3 * s, '#f0a05a', '#b5561f', '#6d2c10');
+  pen.beginPath(); pen.roundRect(-1.2 * s, -0.2 * s, 2 * s, 0.4 * s, 0.08 * s); pen.fill(); pen.stroke();
+  pen.beginPath(); pen.roundRect(0.72 * s, -0.42 * s, 0.42 * s, 0.84 * s, 0.1 * s); pen.fill(); pen.stroke();
+  pen.lineWidth = 0.07 * s;
+  for (let i = 0; i < 4; i++) line(pen, [(-1.02 + 0.17 * i) * s, -0.18 * s], [(-0.95 + 0.17 * i) * s, 0.18 * s]);
+  pen.restore();
+  // Mutteren ligger foran.
+  pen.lineWidth = 0.13 * s;
+  pen.fillStyle = metal(-0.8 * s, 0.8 * s, '#fff3d6', '#c9b08a', '#7d5b3a');
+  const hex = (r, off = 0) => { for (let i = 0; i <= 6; i++) { const a = (i / 6) * 6.2832 + off; pen[i ? 'lineTo' : 'moveTo'](r * Math.cos(a), r * Math.sin(a)); } };
+  pen.beginPath(); hex(0.84 * s, 0.2); pen.moveTo(0.38 * s, 0); pen.arc(0, 0, 0.38 * s, 0, 6.2832, true); pen.fill('evenodd'); pen.stroke();
+  pen.strokeStyle = 'rgba(255, 255, 255, .75)';
+  pen.lineWidth = 0.08 * s;
+  pen.beginPath(); pen.arc(0, 0, 0.58 * s, 3.5, 5.2); pen.stroke();
+  pen.restore();
+}
+
+export function star(pen, x, y, r, full, tone = '#ffcf5a') {
+  pen.save();
+  pen.translate(x, y);
+  pen.beginPath();
+  for (let i = 0; i < 10; i++) { const [a, k] = [i * 0.6283 - 1.5708, i % 2 ? 0.47 * r : r]; pen.lineTo(k * Math.cos(a), k * Math.sin(a)); }
+  pen.closePath();
+  Object.assign(pen, { lineJoin: 'round', lineWidth: 0.16 * r, fillStyle: tone, strokeStyle: tone, shadowColor: tone, shadowBlur: full ? 0.7 * r : 0 });
+  if (full) pen.fill();
+  pen.stroke();
   pen.restore();
 }
 
@@ -47,7 +77,15 @@ export const DRAW = {
   log(pen) { pen.beginPath(); pen.roundRect(-58, -22, 116, 44, 20); pen.fill(); pen.lineWidth = 6; line(pen, [-36, -22], [-36, -56]); line(pen, [36, -22], [36, -56]); },
   heart(pen) { pen.beginPath(); pen.moveTo(0, 50); pen.bezierCurveTo(-92, -10, -46, -72, 0, -28); pen.bezierCurveTo(46, -72, 92, -10, 0, 50); pen.fill(); },
   nut(pen) { ball(pen, 0, 8, 42); shape(pen, [-30, -34], [-30, -60], [-14, -44], [0, -64], [14, -44], [30, -60], [30, -34]); },
-  bananas(pen) { banana(pen, -20, -14, 34); banana(pen, 16, 12, 38); },
+  bananas(pen) { scrap(pen, -22, -16, 30); scrap(pen, 18, 14, 36); },
+  water(pen) { const drop = (x, y, s) => { pen.beginPath(); pen.moveTo(x, y - 1.5 * s); pen.bezierCurveTo(x + 0.3 * s, y - 0.8 * s, x + s, y - 0.2 * s, x + s, y + 0.35 * s); pen.arc(x, y + 0.35 * s, s, 0, 3.1416); pen.bezierCurveTo(x - s, y - 0.2 * s, x - 0.3 * s, y - 0.8 * s, x, y - 1.5 * s); pen.fill(); }; drop(-14, 6, 31); drop(38, 26, 15); drop(32, -28, 12); },
+  ice(pen) { pen.lineWidth = 9; for (let i = 0; i < 3; i++) { const [c, s] = [Math.cos(i * 1.0472), Math.sin(i * 1.0472)]; line(pen, [-54 * c, -54 * s], [54 * c, 54 * s]); for (const k of [-1, 1]) for (const t of [-0.5, 0.5]) line(pen, [34 * k * c, 34 * k * s], [34 * k * c + 20 * k * Math.cos(i * 1.0472 + t * 1.6), 34 * k * s + 20 * k * Math.sin(i * 1.0472 + t * 1.6)]); } },
+  storm(pen) { shape(pen, [10, -60], [-38, 10], [-6, 10], [-20, 60], [38, -14], [6, -14], [26, -60]); },
+  bigbow(pen) { pen.lineWidth = 12; pen.beginPath(); pen.moveTo(-56, 16); pen.quadraticCurveTo(-34, -30, 0, -30); pen.quadraticCurveTo(34, -30, 56, 16); pen.stroke(); pen.lineWidth = 4; line(pen, [-56, 16], [0, 40], [56, 16]); pen.lineWidth = 9; line(pen, [0, 54], [0, -38]); shape(pen, [-16, -34], [0, -66], [16, -34]); },
+  mill(pen) { shape(pen, [-52, -50], [52, -50], [24, -8], [-24, -8]); pen.save(); pen.translate(0, 26); pen.lineWidth = 12; pen.beginPath(); pen.arc(0, 0, 20, 0, 6.3); pen.stroke(); for (let i = 0; i < 8; i++) { const a = i * 0.7854; line(pen, [24 * Math.cos(a), 24 * Math.sin(a)], [31 * Math.cos(a), 31 * Math.sin(a)]); } pen.restore(); },
+  drum(pen) { pen.beginPath(); pen.ellipse(0, -14, 46, 17, 0, 0, 6.3); pen.fill(); pen.lineWidth = 7; line(pen, [-46, -10], [-36, 44]); line(pen, [46, -10], [36, 44]); pen.beginPath(); pen.ellipse(0, 42, 36, 12, 0, 0, 3.15); pen.stroke(); line(pen, [-42, 4], [-16, 50], [6, 10], [22, 50], [42, 4]); line(pen, [-56, -58], [-12, -26]); line(pen, [56, -58], [12, -26]); },
+  camp(pen) { pen.save(); pen.translate(0, -10); pen.scale(0.8, 0.8); DRAW.fire(pen); pen.restore(); pen.lineWidth = 12; line(pen, [-46, 54], [46, 34]); line(pen, [46, 54], [-46, 34]); },
+  forge(pen) { shape(pen, [-60, -22], [-26, -22], [-26, -32], [46, -32], [46, -8], [18, 6], [18, 24], [36, 42], [-32, 42], [-14, 24], [-14, 6], [-30, -2]); },
 };
 
 // Tegningen på et kort, med lys rundt.
@@ -185,7 +223,7 @@ export class Cards {
       headline(pen, c.name, WIDE / 2, 48, 36, tone, { room: WIDE - 40 });
       emblem(pen, c.art, WIDE / 2, 146, 1.05, tone);
       write(pen, c.note, WIDE / 2, 240, 27, c.can ? PALE : SOFT, { align: 'center', room: WIDE - 40 });
-      if (c.price) { banana(pen, WIDE / 2 - 34, 284, 19); write(pen, String(c.price), WIDE / 2 + 2, 290, 42, c.can ? SUN : RED, { weight: 900 }); }
+      if (c.price) { scrap(pen, WIDE / 2 - 34, 284, 17); write(pen, String(c.price), WIDE / 2 + 2, 290, 42, c.can ? SUN : RED, { weight: 900 }); }
       f.map.needsUpdate = true;
     });
   }

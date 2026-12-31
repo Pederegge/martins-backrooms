@@ -1,33 +1,32 @@
 // Forsvaret i Build to survive: feller og murer på stiene, tårn ved siden av, og de store stokkene som henger i portene.
-// Plassene er faste, se borg.js. Alt betales med bananer. Det du har, kan gjøres sterkere to ganger, og den siste gangen velger du en av to utgaver.
+// Plassene er faste, se borg.js, og det som kan bygges, står i borgliste.js. Alt betales med skrapjern. Det du har, kan gjøres sterkere to ganger, og den siste gangen velger du en av to utgaver.
 // Slår du på et tårn med klubba, skyter det fortere en stund, og en mur blir hel igjen. En brannpil i honningen setter fyr på den.
 import * as THREE from 'three';
 import { BENCH, FIRST_SLOT, HANG, KNOBS, LANES, SLOTS } from './borg.js';
+import { GEAR, backOf, farOf, kindsFor, mostOf, opens, priceOf } from './borgliste.js';
+import { HOT, WORKS, Works } from './borgverk.js';
 import { reach as toss } from './kokos.js';
 import { BARK, BLOOD, CORD, DARK, GREY, IRON, ROCK, RUST, STEEL, STONE, SYRUP, barbs, beam, bind, hoop, rag, rough, sack, shade, sheet, stake } from './raavirke.js';
 import { Pile } from './ruinlys.js';
 import { gap, roll } from './smaatt.js';
 import { ground } from './villmark.js';
 
-// power er hvor mye det gjør, og blir ganget opp for hvert nivå. every er sekunder mellom skuddene, og far hvor langt det rekker. ends er de to siste utgavene.
-export const GEAR = {
-  spikes: { name: 'SPIKES', note: 'Hurts feet', price: 20, path: true, power: 0.6, far: 1.35, ends: [{ key: 'ild', name: 'FIRE PIT', note: 'Sets them on fire', art: 'fire' }, { key: 'mer', name: 'BIG SPIKES', note: 'Hurts double', art: 'spikes' }] },
-  honey: { name: 'HONEY', note: 'Slows them', price: 15, path: true, power: 0.5, far: 1.9, ends: [{ key: 'bier', name: 'HONEY BEES', note: 'They sting!', art: 'bee' }, { key: 'mer', name: 'SUPER STICKY', note: 'Almost stuck', art: 'honey' }] },
-  wall: { name: 'WALL', note: 'Stops them', price: 25, path: true, power: 12, ends: [{ key: 'torn', name: 'THORN WALL', note: 'Hits back', art: 'spikes' }, { key: 'mer', name: 'GIANT WALL', note: 'Twice as strong', art: 'wall' }] },
-  coconuts: { name: 'COCONUTS', note: 'Hits many', price: 35, power: 0.9, every: 3.1, far: 12, ends: [{ key: 'ild', name: 'FIRE NUTS', note: 'Burns them', art: 'fire' }, { key: 'mer', name: 'BIG BOOM', note: 'Hits even more', art: 'coconuts' }] },
-  darts: { name: 'DARTS', note: 'Fast shots', price: 30, power: 0.45, every: 1.25, far: 11, ends: [{ key: 'tre', name: 'TRIPLE DARTS', note: 'Three at once', art: 'darts' }, { key: 'sov', name: 'SLEEPY DARTS', note: 'Slows them', art: 'sleep' }] },
-};
-const KINDS = Object.keys(GEAR);
-const LEVELS = 3;
-const MORE = 0.6;        // så mye mer for hvert nivå
-const BACK = 0.6;        // så mye av prisen får du igjen når du tar noe ned
 const PEP = 8;           // sekunder et tårn skyter dobbelt så fort når du har slått på det
+const MORE = 0.6;        // så mye mer for hvert nivå
 const FIX = 0.25;        // så mye av muren kommer tilbake for hvert slag
 const LIT = 5;           // sekunder honningen brenner
 const BURNS = 2.5;       // sekunder de brenner etterpå
 const DOZE = 1.6;        // sekunder de er trøtte etter en pil
 const STING = 0.35;      // det biene gjør i sekundet
 const GOLDS = 26;        // nøttene i reiret, dem som bæres og dem i lufta
+const WET = 4;           // sekunder de er våte
+const SOAKED = [0.65, 0.4]; // så fort går de da, og med isvann
+const SHOVE = 0.4;       // meter vannet dytter dem bakover
+const [JUMP, JUMPS] = [4.6, [3, 6]]; // så langt hopper lynet, og hvor mange det når
+const BOLT = 0.3;        // sekunder lynet synes
+const DAZED = 1.1;       // sekunder torden lammer dem
+const SPEAR = 34;        // meter i sekundet
+const [BEAT, REST] = [10, 18]; // sekunder tårnene skyter fort etter et slag på tromma, og før den virker igjen
 const SHARP = 0.8;       // sekunder mellom hvert stikk
 const MANY = 8;          // skudd i lufta samtidig, av hvert slag
 const RELOAD = 18;       // sekunder før stokken henger klar igjen
@@ -44,6 +43,7 @@ const at4 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 const globe = (p, x, y, z, r, tint, flat = 1) => p.add(new THREE.SphereGeometry(r, 12, 8), new THREE.Matrix4().makeScale(1, flat, 1).setPosition(x, y, z), tint, 0.3);
 
 const FORMS = {
+  ...WORKS,
   plate(p) { // plassen der noe kan stå: opprørt jord med stein rundt, tau mellom fire plugger og et malt kryss
     p.as(STONE).add(new THREE.CylinderGeometry(0.84, 0.98, 0.08, 18), at4(0, 0.03, 0), SOIL, 0.5);
     for (let i = 0; i < 13; i++) { const a = i * 0.483; p.as(STONE).add(new THREE.DodecahedronGeometry(0.1 + 0.06 * roll(i), 0), new THREE.Matrix4().makeRotationY(i).setPosition(0.93 * Math.cos(a), 0.05, 0.93 * Math.sin(a)), shade(ROCK, 0.5 + 0.35 * roll(i * 3)), 0.4); }
@@ -178,35 +178,65 @@ const FORMS = {
     p.add(new THREE.ConeGeometry(0.3, 0.36, 4).rotateX(Math.PI), at4(0, 0.18, 0), [5, 3.4, 0.5], 0.2);
     p.add(new THREE.BoxGeometry(0.2, 0.34, 0.2).rotateY(Math.PI / 4), at4(0, 0.52, 0), [5, 3.4, 0.5], 0.2);
   },
+  zap(p) { // et stykke lyn, en meter langt
+    let at = [0, 0, -0.5];
+    for (const [i, to] of [[0.09, 0.05, -0.2], [-0.08, 0.07, 0.12], [0.05, -0.07, 0.3], [0, 0, 0.5]].entries()) { p.tube(at, to, 0.028 - 0.003 * i, [HOT, 1, 0.1], 4); at = to; }
+  },
+  drop(p) { p.add(new THREE.OctahedronGeometry(0.15, 1), new THREE.Matrix4().makeScale(0.8, 0.8, 1.9), [HOT, 2, 0.3], 0.1); for (const [x, y, z] of [[0.1, 0.06, -0.34], [-0.08, -0.05, -0.46]]) p.add(new THREE.OctahedronGeometry(0.06, 0), at4(x, y, z), [HOT, 2, 0.3], 0.1); },
+  spear(p) { p.tube([0, 0, -1], [0, 0, 0.8], 0.036, GREY, 6); p.as(IRON).add(new THREE.ConeGeometry(0.085, 0.42, 5).rotateX(Math.PI / 2), at4(0, 0, 1), STEEL, 0.2); for (let i = 0; i < 3; i++) { const a = i * 2.094; p.quad([0, 0, -0.95], [0.14 * Math.cos(a), 0.14 * Math.sin(a), -1], [0.14 * Math.cos(a), 0.14 * Math.sin(a), -0.75], [0, 0, -0.62], BLOOD); } },
+  scrap(p) { // en mutter og en bøyd plate, det monstrene mister
+    p.as(IRON).add(new THREE.TorusGeometry(0.075, 0.034, 4, 6), at4(0.04, 0.02, 0.03), [1.9, 1.5, 0.95], 0.3);
+    p.as(IRON).box([-0.06, -0.03, -0.02], [0.2, 0.025, 0.12], { turn: new THREE.Matrix4().makeRotationX(0.5), tint: RUST });
+  },
+  wheel(p) { // svinghjulet på skrapkverna
+    const q = p.as(IRON);
+    for (let i = 0; i < 12; i++) { const [a, b] = [i, i + 1].map((k) => (k / 12) * 6.2832); q.tube([0, 0.46 * Math.cos(a), 0.46 * Math.sin(a)], [0, 0.46 * Math.cos(b), 0.46 * Math.sin(b)], 0.045, RUST, 4); q.box([0, 0.53 * Math.cos(a), 0.53 * Math.sin(a)], [0.07, 0.1, 0.1], { turn: new THREE.Matrix4().makeRotationX(a), tint: STEEL }); }
+    for (let i = 0; i < 3; i++) { const a = i * 1.047; q.tube([0, 0.44 * Math.cos(a), 0.44 * Math.sin(a)], [0, -0.44 * Math.cos(a), -0.44 * Math.sin(a)], 0.03, STEEL, 5); }
+  },
   dart(p) { p.tube([0, 0, -0.3], [0, 0, 0.25], 0.016, GREY, 6); p.add(new THREE.ConeGeometry(0.045, 0.16, 5).rotateX(Math.PI / 2), at4(0, 0, 0.32), BLOOD, 0.3); },
 };
-const ROOM = { plate: SLOTS.length, log: LANES.length, gold: GOLDS, bench: 1 };
+const ROOM = { plate: SLOTS.length, log: LANES.length, gold: GOLDS };
+// Disse tegnes sammen i ett, se Works i borgverk.js. Hver av dem har ett sete på bakken og ett på kartet.
+const BUILT = [...Object.keys(WORKS), 'coconuts', 'darts', 'bench'];
+const SEATED = SLOTS.filter((s) => !s.path).length + 1;
 // Småtingene tegnes i én omgang. Hver av dem får hele haugen, og bare den delen som er valgt, har noen størrelse.
-const SMALL = ['knob', 'nut', 'dart', 'flame', 'crown', 'bee', 'mark'];
-const BITS = 110;
+const SMALL = ['knob', 'nut', 'dart', 'flame', 'crown', 'bee', 'mark', 'zap', 'drop', 'spear', 'scrap', 'wheel'];
+const BITS = 170;
 
-// Flammene har en egen farge ingen andre har. De er gule nederst og røde øverst, revne i toppen, og slikker oppover.
-const HOT = 12;
+// Det som lyser av seg selv, har en egen farge ingen andre har. Flammene er gule nederst og røde øverst, revne i toppen, og slikker oppover. Lynet er blått og hvitt, og vannet er lyst i kanten.
 const FIRE = /* glsl */`
   if (vKind < 0.5 && vTint.r > ${HOT - 1}.0) {
+    float own_ = vTint.g / vTint.r * float(${HOT}), rim = max(dot(n, v), 0.0);
+    if (own_ > 1.5) {
+      float wave = texture2D(uNoise, vP.xz * 0.5 + vec2(uTime * 0.12, vP.y * 0.6 - uTime * 0.2)).r;
+      c = mix(vec3(0.3, 0.72, 0.85), vec3(0.008, 0.13, 0.24), smoothstep(0.05, 0.75, rim)) + smoothstep(0.56, 0.72, wave) * vec3(0.12, 0.26, 0.3);
+    } else if (own_ > 0.5) {
+      c = mix(vec3(0.02, 0.16, 0.75), vec3(0.32, 0.95, 1.6), pow(rim, 2.2)) * (0.85 + 0.15 * sin(uTime * 7.0 + vP.y * 9.0 + vP.x * 5.0));
+    } else {
     float up_ = vTint.b, lick = texture2D(uNoise, vec2((vP.x + vP.z) * 0.9 + n.x * 0.12, vP.y * 0.55 - uTime * 0.75)).r;
     float heat = 1.25 - 1.15 * up_ + 1.5 * (lick - 0.5);
     if (heat < 0.22) discard;
-    float rim = max(dot(n, v), 0.0);
     heat *= 0.55 + 0.6 * rim;
     c = mix(vec3(0.95, 0.1, 0.01), vec3(1.5, 0.52, 0.04), smoothstep(0.2, 0.5, heat));
     c = mix(c, vec3(1.9, 1.35, 0.42), smoothstep(0.5, 0.95, heat));
+    }
   }`;
 
 // Det samme materialet, men bare den delen av haugen som er valgt, blir tegnet.
 function sorted(material) {
+  const m = fiery(material);
+  m.vertexShader = m.vertexShader.replace('attribute float tone;', 'attribute float tone, part, pick;').replace('position * place.w', 'position * (place.w * step(abs(part - pick), 0.5))');
+  return m;
+}
+
+function fiery(material) {
   const m = material.clone();
   m.uniforms = material.uniforms;
-  m.vertexShader = m.vertexShader.replace('attribute float tone;', 'attribute float tone, part, pick;').replace('position * place.w', 'position * (place.w * step(abs(part - pick), 0.5))');
   m.fragmentShader = m.fragmentShader.replace('gl_FragColor =', `${FIRE}\n      gl_FragColor =`);
   return m;
 }
 
+const r_ = new THREE.Quaternion();
 const [q, v, w] = [new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3()];
 const [UP, SIDE, AHEAD] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1)];
 
@@ -218,7 +248,7 @@ export class Defence {
     this.group = new THREE.Group();
     chapter.group.add(this.group);
     const material = rough(bane.scenery.plank, { relief: 0.024, moss: 0.03, worn: 0.35 });
-    this.meshes = Object.fromEntries([...Object.keys(FORMS).filter((k) => !SMALL.includes(k)), 'small'].map((kind) => {
+    this.meshes = Object.fromEntries([...Object.keys(FORMS).filter((k) => !SMALL.includes(k) && !BUILT.includes(k)), 'small'].map((kind) => {
       const small = kind === 'small';
       const pile = new Pile();
       const part = [];
@@ -236,41 +266,57 @@ export class Defence {
       this.group.add(mesh);
       return [kind, mesh];
     }));
-    this.slots = [...SLOTS, BENCH].map((s) => ({ ...s, y: ground.at(s.x, s.z), kind: null, level: 0, end: null, pep: 0, lit: 0, wait: 0, born: -9, hit: -9, health: 0, aim: 0, kick: 0 }));
+    this.works = new Works(FORMS, SEATED, fiery(material));
+    this.group.add(this.works.mesh);
+    let seat = 0;
+    this.slots = [...SLOTS, BENCH].map((s) => ({ ...s, seat: s.path ? null : seat++, low: ground.at(s.x, s.z), y: ground.at(s.x, s.z) + (s.high ?? 0), kind: null, level: 0, end: null, pep: 0, lit: 0, wait: 0, born: -9, hit: -9, health: 0, aim: 0, kick: 0 }));
     this.logs = LANES.map((lane, n) => { const spot = lane.at(lane.gate); return { lane, n, spot, y: ground.at(spot.x, spot.z), state: 'klar', time: 9, hits: new Set() }; });
-    this.shots = [];
+    Object.assign(this, { shots: [], bolts: [], bits: [] });
   }
 
   reset() {
     for (const s of this.slots) Object.assign(s, { kind: null, level: 0, end: null, pep: 0, lit: 0, health: 0 });
     for (const l of this.logs) Object.assign(l, { state: 'klar', time: 9 });
-    this.shots.length = 0;
+    this.shots.length = this.bolts.length = this.bits.length = 0;
   }
 
   // --- Å sette opp og gjøre sterkere ---
 
-  power(s) { return GEAR[s.kind].power * (1 + MORE * (s.level - 1)) * (s.end === 'mer' ? { spikes: 1.7, wall: 2, coconuts: 1.3 }[s.kind] ?? 1 : 1); }
+  power(s) { return GEAR[s.kind].power * (1 + MORE * (s.level - 1)) * (s.end === 'mer' ? { spikes: 1.7, wall: 2, coconuts: 1.3, storm: 1.5, bigbow: 1.9 }[s.kind] ?? 1 : 1); }
 
   // Det du får igjen når du tar det ned.
-  worth(s) { let sum = 0; for (let n = 0; n < s.level; n++) sum += GEAR[s.kind].price + 10 * n; return Math.floor(BACK * sum); }
+  worth(s) { return backOf(s.kind, s.level, Boolean(s.high)); }
+
+  // Så langt rekker det som står her, eller det kortet du ser på.
+  far(s, kind = s.kind) { return farOf(kind, Boolean(s.high)); }
+
+  // Står bygningen et sted?
+  has(kind) { return this.slots.some((s) => s.kind === kind); }
 
   cards(s) {
     const { bananas } = this.purse;
     if (s.bench) return this.chapter.tools();
-    if (!s.kind) return KINDS.filter((k) => Boolean(GEAR[k].path) === s.path).map((k) => ({ ...GEAR[k], art: k, key: k, can: GEAR[k].price <= bananas }));
+    if (!s.kind) return kindsFor(s.shape).map((k) => {
+      const card = { ...GEAR[k], art: k, key: k };
+      if (!opens(k, this.chapter.waves + 1)) return { ...card, note: `From wave ${GEAR[k].from}`, price: 0, can: false, shut: true };
+      if (mostOf(k) === 1 && this.has(k)) return { ...card, note: 'You have one', price: 0, can: false };
+      const price = priceOf(k, 0, Boolean(s.high));
+      return { ...card, price, can: price <= bananas };
+    });
     const g = GEAR[s.kind];
-    const down = { key: 'ned', name: 'TAKE DOWN', note: `+${this.worth(s)} bananas`, art: 'down', can: true };
-    if (s.level === LEVELS) return [{ key: 'full', name: g.ends.find((e) => e.key === s.end)?.name ?? g.name, note: 'Strongest!', art: s.kind, can: false }, down];
-    const price = g.price + 10 * s.level;
+    const down = { key: 'ned', name: 'TAKE DOWN', note: `+${this.worth(s)} scrap`, art: 'down', can: true };
+    const most = mostOf(s.kind);
+    if (s.level === most) return [{ key: 'full', name: g.ends?.find((e) => e.key === s.end)?.name ?? g.name, note: most > 1 ? 'Strongest!' : g.note, art: s.kind, can: false }, down];
+    const price = priceOf(s.kind, s.level);
     const can = price <= bananas;
-    if (s.level === LEVELS - 1) return [...g.ends.map((e) => ({ ...e, price, can })), down];
+    if (s.level === most - 1) return [...g.ends.map((e) => ({ ...e, price, can })), down];
     return [{ key: 'opp', name: g.name, note: `Make level ${s.level + 1}`, art: 'up', price, can }, down];
   }
 
   // Plassen slik den er hos den som leder.
   set(i, kind, level, health, end = null) {
     const s = this.slots[i];
-    if (!s || s.bench || (end !== null && !GEAR[kind]?.ends?.some((e) => e.key === end)) || (kind !== null && (!Object.hasOwn(GEAR, kind) || Boolean(GEAR[kind].path) !== s.path)) || !Number.isInteger(level) || level < 0 || level > LEVELS || !Number.isFinite(health)) return;
+    if (!s || s.bench || (end !== null && !GEAR[kind]?.ends?.some((e) => e.key === end)) || (kind !== null && (!Object.hasOwn(GEAR, kind) || GEAR[kind].shape !== s.shape)) || !Number.isInteger(level) || level < 0 || (kind !== null && level > (GEAR[kind]?.most ?? 3)) || !Number.isFinite(health)) return;
     const news = kind && (kind !== s.kind || level > s.level);
     if (!kind && s.kind) { this.gone(s); s.lit = s.pep = 0; }
     const fell = s.kind === 'wall' && kind === 'wall' && s.health > 0 && health <= 0;
@@ -283,7 +329,7 @@ export class Defence {
   // Svarer ja når det ble kjøpt.
   buy(s, card) {
     const { game } = this;
-    if (!card.can) { game.sound?.once('knapp'); if (card.price) this.chapter.marks.show(v.set(s.x, s.y + 1, s.z), 'More bananas!', '#ff9a7a', game.head); return false; }
+    if (!card.can) { game.sound?.once('knapp'); if (card.price) this.chapter.marks.show(v.set(s.x, s.y + 1, s.z), 'More scrap!', '#ff9a7a', game.head); return false; }
     if (s.bench) return this.chapter.forge(card);
     if (this.net?.asks('kjop', { n: this.slots.indexOf(s), k: card.key ?? null })) return true;
     if (card.key === 'ned') {
@@ -294,7 +340,7 @@ export class Defence {
       return true;
     }
     this.purse.bananas -= card.price;
-    if (s.kind) { s.level++; if (s.level === LEVELS) s.end = card.key; } else { s.kind = card.key; s.level = 1; s.wait = 0.6; }
+    if (s.kind) { s.level++; if (s.level === mostOf(s.kind)) s.end = card.key; } else { s.kind = card.key; s.level = 1; s.wait = 0.6; }
     s.health = s.kind === 'wall' ? this.power(s) : 0;
     this.stands(s);
     if (this.net) this.net.stated = 0; // si fra med en gang
@@ -328,12 +374,12 @@ export class Defence {
     return true;
   }
 
-  // Det klubba når fram til: et tårn, eller en mur som er slått på.
+  // Det klubba når fram til: et tårn, tromma, eller en mur som er slått på.
   within(at, far) {
     for (const s of this.slots) {
-      if (!s.kind || at.y > s.y + 2.9 || at.y < s.y - 0.2) continue;
+      if (!s.kind || at.y > s.y + 2.9 || at.y < s.low - 0.2) continue;
       const [dx, dz] = [at.x - s.x, at.z - s.z];
-      if (GEAR[s.kind].every) { if (Math.hypot(dx, dz) < 0.55 + far) return s; continue; }
+      if (GEAR[s.kind].every || s.kind === 'drum') { if (Math.hypot(dx, dz) < (s.high ? 1.1 : 0.55) + far) return s; continue; }
       if (s.kind !== 'wall') continue;
       const [aside, ahead] = [dx * Math.cos(s.turn) - dz * Math.sin(s.turn), dx * Math.sin(s.turn) + dz * Math.cos(s.turn)];
       if (Math.abs(aside) < 1.9 && Math.abs(ahead) < 0.25 + far) return s;
@@ -349,7 +395,16 @@ export class Defence {
     if (GEAR[s.kind].every) {
       if (s.pep > PEP - 1) return false;
       s.pep = PEP;
-      say('SPEED UP!', '#ffe27a');
+      if (s.kind === 'storm') s.wait = Math.min(s.wait, 0.2); // slaget lader den
+      say(s.kind === 'storm' ? 'CHARGED!' : 'SPEED UP!', '#ffe27a');
+    } else if (s.kind === 'drum') {
+      if (s.wait > 0) return false;
+      s.wait = REST;
+      s.hit = this.time;
+      for (const o of this.slots) if (o.kind && GEAR[o.kind].every) { o.pep = Math.max(o.pep, BEAT); chapter.marks.show(v.set(o.x, o.y + 2.6, o.z), 'SPEED UP!', '#ffe27a', game.head); }
+      say('WAR DRUM!', '#ffe27a');
+      for (const [k, rate] of [0.42, 0.5].entries()) game.sound?.from('stot', [s.x, s.y + 1, s.z], { level: 1.5 - 0.3 * k, rate, reach: 16 });
+      return true;
     } else if (s.kind === 'wall') {
       const whole = this.power(s);
       if (s.health >= whole) return false;
@@ -371,6 +426,7 @@ export class Defence {
 
   ignite(s) {
     s.lit = LIT;
+    s.told = false;
     this.game.sound?.from('ild', [s.x, s.y + 0.4, s.z], { level: 1.1, rate: 1.2, reach: 9 });
     this.chapter.marks.show(v.set(s.x, s.y + 1.6, s.z), 'FIRE TRAP!', '#ffb14a', this.game.head);
   }
@@ -478,8 +534,9 @@ export class Defence {
     const g = GEAR[s.kind];
     s.wait -= delta * this.boost.rate * (s.pep > 0 ? 2 : 1);
     s.kick = Math.max(0, s.kick - delta * 4);
-    // De skyter på tyver først, og så på den som er nærmest nøttene.
-    const near = this.horde.foes.filter((f) => f.there && gap(f, s) < g.far).sort((a, b) => Number(b.loot > 0) - Number(a.loot > 0) || a.out - b.out);
+    // De skyter på tyver først, og så på den som er nærmest nøttene. Den store buen tar den som tåler mest.
+    const far = this.far(s);
+    const near = this.horde.foes.filter((f) => f.there && gap(f, s) < far).sort((a, b) => (s.kind === 'bigbow' ? b.life - a.life : 0) || Number(b.loot > 0) - Number(a.loot > 0) || a.out - b.out);
     const [to] = near;
     if (!to) return;
     const want = Math.atan2(to.x - s.x, to.z - s.z) - s.aim;
@@ -487,56 +544,120 @@ export class Defence {
     if (s.wait > 0 || this.shots.filter((o) => o.kind === s.kind).length >= (s.kind === 'darts' ? 3 * MANY - 2 : MANY)) return;
     s.wait = g.every;
     s.kick = 1;
+    if (s.kind === 'storm') { this.strike(s, to); return; }
     for (const f of s.end === 'tre' ? near.slice(0, 3) : [to]) this.launch(s, f);
-    this.game.sound?.from('kast', [s.x, s.y + 2, s.z], { level: 0.7, rate: s.kind === 'darts' ? 1.6 : 0.8, reach: 7 });
+    if (s.kind === 'water') this.game.sound?.from('plaskstor', [s.x, s.y + 1.6, s.z], { level: 0.22, rate: 2.2 + 0.2 * Math.random(), reach: 6 });
+    else this.game.sound?.from('kast', [s.x, s.y + 2, s.z], { level: s.kind === 'bigbow' ? 1.1 : 0.7, rate: { darts: 1.6, bigbow: 0.55 }[s.kind] ?? 0.8, reach: s.kind === 'bigbow' ? 12 : 7 });
   }
 
   launch(s, to) {
-    const from = new THREE.Vector3(s.x, s.y + (s.kind === 'darts' ? 2.0 : 2.4), s.z);
+    const [up, out, pace] = { darts: [2.0, 0, 24], water: [1.76, 1.3, 15], bigbow: [1.7, 0.9, SPEAR] }[s.kind] ?? [2.4, 0, 0];
+    const from = new THREE.Vector3(s.x + Math.sin(s.aim) * out, s.y + up, s.z + Math.cos(s.aim) * out);
     const at = to.middle();
-    const seconds = s.kind === 'darts' ? from.distanceTo(at) / 24 : 0.55 + from.distanceTo(at) / 16;
+    const seconds = pace ? from.distanceTo(at) / pace : 0.55 + from.distanceTo(at) / 16;
     // Litt foran den, dit den er på vei.
     at.add(v.copy(to.pace).multiplyScalar(0.8 * seconds));
-    this.shots.push({ kind: s.kind, at: from, speed: toss(from, at, seconds), left: seconds, power: this.power(s) * this.boost.towers, end: s.end, foe: to });
+    const shot = { kind: s.kind, at: from, left: seconds, power: this.power(s) * this.boost.towers, end: s.end, foe: to };
+    // Spydet går rett fram til det treffer noe. Resten går i en bue.
+    if (s.kind === 'bigbow') Object.assign(shot, { speed: at.sub(from).normalize().multiplyScalar(SPEAR), left: (this.far(s) + 3) / SPEAR, line: new Set() });
+    else shot.speed = toss(from, at, seconds);
+    this.shots.push(shot);
+  }
+
+  // Lynet: først den nærmeste, og så videre til dem som står tett. De våte får dobbelt så mye.
+  strike(s, to) {
+    const from = new THREE.Vector3(s.x, s.y + 2.4, s.z);
+    const left = this.horde.foes.filter((f) => f.there);
+    const power = this.power(s) * this.boost.towers;
+    let wet = null;
+    for (let n = JUMPS[s.end === 'lang' ? 1 : 0], f = to; f && n > 0; n--) {
+      const at = f.middle();
+      this.bolts.push({ from: from.clone(), to: at.clone(), born: this.time });
+      left.splice(left.indexOf(f), 1);
+      if (f.wet > 0) wet = f;
+      if (s.end === 'mer' && !f.breed.boss) { f.stun = Math.max(f.stun, DAZED); f.act = null; }
+      f.hurt(power * (f.wet > 0 ? 2 : 1), w.set(at.x - from.x, 0, at.z - from.z).normalize(), 0.5, 'lyn');
+      this.game.spark?.(at, 4);
+      from.copy(at);
+      f = left.filter((o) => gap(o, { x: at.x, z: at.z }) < JUMP).sort((a, b) => Number(b.wet > 0) - Number(a.wet > 0) || gap(a, at) - gap(b, at))[0];
+    }
+    if (wet) this.chapter.combo?.('STORM COMBO!', wet);
+    this.game.sound?.from('torden', [s.x, s.y + 2.3, s.z], { level: 0.7, rate: 1.7 + 0.3 * Math.random(), reach: 10 });
+  }
+
+  // Det blir vått der vannet lander. Vannet slukker ild.
+  soak(o, near) {
+    for (const f of near) {
+      Object.assign(f, { wet: WET, icy: o.end === 'is', burning: 0 });
+      if (!f.breed.boss && !f.climb && !f.leap && !this.net?.follows) { w.copy(o.speed).setY(0).normalize().multiplyScalar(SHOVE); f.shift(w.x, w.z); }
+    }
+    this.game.world.puffs?.ring(o.at.x, Math.max(o.at.y - 0.3, 1), o.at.z, o.end === 'mer' ? 1.5 : 0.7, { many: 3, size: 0.35, seconds: 0.45, up: 0.5 });
+  }
+
+  // Spydet flyr. Svarer ja når det er ferdig.
+  pierce(o) {
+    for (const f of this.horde.foes) {
+      if (!f.there || o.line.has(f)) continue;
+      const mid = f.middle();
+      if (Math.hypot(mid.x - o.at.x, mid.z - o.at.z) > 0.55 + 0.4 * f.size || Math.abs(mid.y - o.at.y) > 1.1 * f.size + 0.3) continue;
+      o.line.add(f);
+      f.hurt(o.power, w.copy(o.speed).setY(0).normalize(), 1.4, 'spyd'); // hornene stopper det ikke
+      this.game.spark?.(o.at, 6);
+      this.game.sound?.from('stot', o.at.toArray(), { level: 0.9, rate: 0.7, reach: 9 });
+      if (o.end !== 'rad') return true;
+    }
+    return o.at.y < ground.at(o.at.x, o.at.z) + 0.1;
   }
 
   fly(delta) {
     for (const o of [...this.shots]) {
-      o.speed.y -= 9.8 * delta;
+      if (!o.line) o.speed.y -= 9.8 * delta;
       o.at.addScaledVector(o.speed, delta);
       o.left -= delta;
-      if (o.left > 0) continue;
+      if (o.line ? !this.pierce(o) && o.left > 0 : o.left > 0) continue;
       this.shots.splice(this.shots.indexOf(o), 1);
+      if (o.line) continue;
       const { x, y, z } = o.at;
-      const near = this.horde.foes.filter((f) => f.there && Math.hypot(f.x - x, f.z - z) < (o.kind === 'darts' ? 0.9 : o.end === 'mer' ? 2.7 : 1.6) && Math.abs(f.h - y) < 2.4);
+      const wide = o.kind === 'darts' ? 0.9 : o.end === 'mer' ? 2.7 : o.kind === 'water' ? 1.3 : 1.6;
+      const near = this.horde.foes.filter((f) => f.there && Math.hypot(f.x - x, f.z - z) < wide && Math.abs(f.h - y) < 2.4);
       const hit = o.kind === 'darts' ? near.slice(0, 1) : near;
+      if (o.kind === 'water') this.soak(o, hit);
+      if (o.kind === 'coconuts' && o.end === 'ild') this.light(o.at, false); // brennende nøtter tenner honningen
       for (const f of hit) {
         if (o.end === 'ild') f.burning = Math.max(f.burning, BURNS);
         if (o.end === 'sov') f.dozy = DOZE;
-        f.hurt(o.power, w.copy(o.speed).setY(0).normalize(), 0.5, 'tårn');
+        f.hurt(o.power, w.copy(o.speed).setY(0).normalize(), o.kind === 'water' ? 0.1 : 0.5, 'tårn');
       }
+      if (o.kind === 'water') continue;
       this.game.sound?.from('kokos', [x, y, z], { level: hit.length ? 0.8 : 0.4, rate: o.kind === 'darts' ? 1.7 : 0.9, reach: 7 });
       if (o.kind === 'coconuts') this.game.world.puffs?.ring(x, Math.max(y - 0.4, 1), z, o.end === 'mer' ? 1.8 : 0.8, { many: 4, size: o.end === 'mer' ? 0.7 : 0.4, seconds: 0.6, up: 0.3 });
     }
+  }
+
+  // Skrapjernet som spretter ut av et monster som faller, og flyr mot den som får det.
+  spill(at, many) {
+    for (let i = 0; i < Math.min(5, many); i++) this.bits.push({ at: at.clone(), speed: new THREE.Vector3(2.4 * (Math.random() - 0.5), 2.6 + 1.6 * Math.random(), 2.4 * (Math.random() - 0.5)), age: -0.05 * i, spin: Math.random() * 6 });
+    if (this.bits.length > 24) this.bits.splice(0, this.bits.length - 24);
   }
 
   // --- Hvert bilde ---
 
   update(delta) {
     this.time += delta;
-    for (const f of this.horde.foes) { f.dozy = Math.max(0, f.dozy - delta); f.slow = f.dozy ? 0.5 : 1; f.sticky = false; }
+    for (const f of this.horde.foes) { f.dozy = Math.max(0, f.dozy - delta); f.wet = Math.max(0, (f.wet ?? 0) - delta); f.slow = Math.min(f.dozy ? 0.5 : 1, f.wet ? SOAKED[f.icy ? 1 : 0] : 1); f.sticky = false; }
     for (const s of this.slots) {
       s.pep = Math.max(0, s.pep - delta);
       s.lit = Math.max(0, s.lit - delta);
       if (!s.kind) continue;
       if (GEAR[s.kind].every) { this.shoot(s, delta); continue; }
-      if (s.kind === 'wall') continue;
+      if (s.kind === 'drum') s.wait = Math.max(0, s.wait - delta);
+      if (s.shape !== 'sti' || s.kind === 'wall') continue;
       for (const f of this.horde.foes) {
         if (!f.there || gap(f, s) > GEAR[s.kind].far || Math.abs(f.h - s.y) > 0.9) continue;
         if (s.kind === 'honey') {
           f.slow = Math.min(f.slow, GEAR.honey.power ** (0.7 + 0.35 * s.level + (s.end === 'mer' ? 0.8 : 0)) / this.boost.traps ** 0.5);
           f.sticky = true;
-          if (s.lit) f.burning = Math.max(f.burning, BURNS);
+          if (s.lit) { f.burning = Math.max(f.burning, BURNS); if (!s.told) { s.told = true; this.chapter.combo?.('FIRE COMBO!', f); } }
           if (s.end === 'bier' && f.hurt(STING * this.boost.traps * delta, null, 0, 'ild')) continue;
         }
         else if (this.time - (f.pricked ?? -9) > SHARP) { f.pricked = this.time; s.hit = this.time; if (s.end === 'ild') f.burning = Math.max(f.burning, BURNS); f.hurt(this.power(s) * this.boost.traps, null, 0.4, 'felle'); }
@@ -544,14 +665,36 @@ export class Defence {
     }
     for (const l of this.logs) this.tumble(l, delta);
     this.fly(delta);
+    this.bolts = this.bolts.filter((b) => this.time - b.born < BOLT);
+    for (const b of this.bits) { b.age += delta; if (b.age > 0) { b.speed.y -= 9.8 * delta; b.at.addScaledVector(b.speed, delta); const low = ground.at(b.at.x, b.at.z) + 0.08; if (b.at.y < low) { b.at.y = low; b.speed.set(b.speed.x * 0.5, Math.abs(b.speed.y) * 0.35, b.speed.z * 0.5); } } }
+    this.bits = this.bits.filter((b) => b.age < 1.5);
     this.draw();
+  }
+
+  // Er det bak deg?
+  behind(x, z) {
+    const { head, forward } = this.game;
+    const [dx, dz] = [x - head.x, z - head.z];
+    return dx * dx + dz * dz > 9 && dx * forward.x + dz * forward.z < 0 && Math.abs(forward.y) < 0.8;
+  }
+
+  // Et lyn mellom to punkter, i stykker som ikke ligger helt på linje og skifter mens det synes.
+  bolt({ from, to, born }) {
+    const n = Math.max(2, Math.round(from.distanceTo(to) / 0.85));
+    const age = (this.time - born) / BOLT;
+    const jolt = (k, i) => (k <= 0 || k >= n ? 0 : 0.7 * (roll(k * 7 + i * 3 + Math.floor(this.time * 14) * 13) - 0.5));
+    const at = (k) => new THREE.Vector3().lerpVectors(from, to, k / n).add(v.set(jolt(k, 1), jolt(k, 2), jolt(k, 3)));
+    for (let k = 0; k < n; k++) {
+      const [a, b] = [at(k), at(k + 1)];
+      const long = a.distanceTo(b);
+      q.setFromUnitVectors(AHEAD, w.copy(b).sub(a).normalize());
+      this.put('zap', (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, q, long * (1.02 - 0.25 * age), 1);
+    }
   }
 
   put(kind, x, y, z, turn, size = 1, tone = 1) {
     // Det som er bak deg, tegnes ikke.
-    const { head, forward } = this.game;
-    const [dx, dz] = [x - head.x, z - head.z];
-    if (dx * dx + dz * dz > 9 && dx * forward.x + dz * forward.z < 0 && Math.abs(forward.y) < 0.8) return;
+    if (this.behind(x, z)) return;
     const { geometry } = this.meshes[kind] ?? this.meshes.small;
     const { attributes: a } = geometry;
     if (geometry.instanceCount >= a.tone.count) return;
@@ -565,9 +708,11 @@ export class Defence {
   draw() {
     const meshes = Object.values(this.meshes);
     for (const m of meshes) m.geometry.instanceCount = 0;
+    const { works } = this;
+    works.clear();
     for (const s of this.slots) {
       if (s.bench) {
-        this.put('bench', s.x, s.y, s.z, q.setFromAxisAngle(UP, s.turn));
+        works.put(s.seat, 'bench', s.x, s.y, s.z, q.setFromAxisAngle(UP, s.turn), this.behind(s.x, s.z) ? 0 : 1, 1);
         // Pila over benken kommer når du har råd til noe der.
         if (this.chapter.plotting && !this.chapter.showing && this.chapter.rich) this.put('mark', s.x, s.y + 2.15 + 0.14 * Math.abs(Math.sin(this.time * 3.2)), s.z, q.setFromAxisAngle(UP, this.time * 1.5), 1.1, 1);
         continue;
@@ -580,7 +725,10 @@ export class Defence {
       const tower = Boolean(GEAR[s.kind].every);
       q.setFromAxisAngle(UP, tower ? s.aim : s.turn + shake);
       const back = tower ? 0.16 * s.kick : 0;
-      this.put(s.kind, s.x - Math.sin(s.aim) * back, s.y, s.z - Math.cos(s.aim) * back, q, grown * (0.94 + 0.09 * s.level), (s.pep > 0 ? 1.5 : 1) * (0.9 + 0.14 * s.level) * (s.kind === 'wall' ? 0.6 + 0.4 * (s.health / this.power(s)) : 1));
+      const [x, z] = [s.x - Math.sin(s.aim) * back, s.z - Math.cos(s.aim) * back];
+      const tone = (s.pep > 0 ? 1.5 : 1) * (0.9 + 0.14 * s.level) * (s.kind === 'wall' ? 0.6 + 0.4 * (s.health / this.power(s)) : 1);
+      if (s.seat === null) this.put(s.kind, x, s.y, z, q, grown * (0.94 + 0.09 * s.level), tone);
+      else works.put(s.seat, s.kind, x, s.y, z, q, this.behind(x, z) ? 0 : grown * (tower ? 0.94 + 0.09 * s.level : 1), s.kind === 'drum' && s.wait > 0 ? 0.75 : tone);
       this.trim(s);
     }
     this.chapter.golds((x, y, z, turn, size = 1) => this.put('gold', x, y, z, q.setFromAxisAngle(UP, turn), size, 1));
@@ -596,15 +744,22 @@ export class Defence {
       q.setFromAxisAngle(UP, Math.atan2(dx, dz)).multiply(new THREE.Quaternion().setFromAxisAngle(SIDE, spin));
       this.put('log', x, y, z, q, 1, 1);
     }
-    for (const o of this.shots) this.put(o.kind === 'darts' ? 'dart' : 'nut', o.at.x, o.at.y, o.at.z, q.setFromUnitVectors(AHEAD, v.copy(o.speed).normalize()));
+    for (const o of this.shots) {
+      q.setFromUnitVectors(AHEAD, v.copy(o.speed).normalize());
+      if (o.kind === 'water') { for (let i = 0; i < 4; i++) { const t = 0.045 * i; this.put('drop', o.at.x - o.speed.x * t, o.at.y - o.speed.y * t - 4.9 * t * t, o.at.z - o.speed.z * t, q, (o.end === 'mer' ? 1.7 : 1.15) * (1 - 0.17 * i), 1); } continue; }
+      this.put({ darts: 'dart', bigbow: 'spear' }[o.kind] ?? 'nut', o.at.x, o.at.y, o.at.z, q);
+    }
+    for (const b of this.bolts) this.bolt(b);
+    for (const b of this.bits) if (b.age > 0) this.put('scrap', b.at.x, b.at.y, b.at.z, q.setFromAxisAngle(w.set(0.6, 0.64, 0.48), b.spin + b.age * 9), 1.5 * Math.min(1, (1.5 - b.age) * 3), 1.3);
     this.chapter.table?.minis((...a) => this.put(...a));
+    works.done();
     for (const m of meshes) { m.visible = m.geometry.instanceCount > 0; for (const name of ['place', 'turn', 'tone', 'pick']) if (m.geometry.attributes[name]) m.geometry.attributes[name].needsUpdate = true; }
   }
 
   // Pila som hopper over en tom plass før bølgen kommer.
   point(s) {
     const { showing, plotting } = this.chapter;
-    if (!plotting || (showing ? s !== this.slots[FIRST_SLOT] : !this.horde.lanes.includes(s.lane))) return;
+    if (!plotting || s.yard || (showing ? s !== this.slots[FIRST_SLOT] : !this.horde.lanes.includes(s.lane))) return;
     this.put('mark', s.x, s.y + 0.75 + 0.14 * Math.abs(Math.sin(this.time * 3.2)), s.z, q.setFromAxisAngle(UP, this.time * 1.5), showing ? 1.5 : 1, 1);
   }
 
@@ -612,19 +767,23 @@ export class Defence {
   glow(s) {
     const { showing } = this.chapter;
     if (showing) return s === this.slots[FIRST_SLOT] ? 2 + 0.9 * Math.sin(this.time * 5) : 0.6;
-    return (this.horde.lanes.includes(s.lane) ? 1.25 : 0.55) + 0.25 * Math.sin(this.time * 3);
+    return (s.yard || this.horde.lanes.includes(s.lane) ? 1.25 : 0.55) + 0.25 * Math.sin(this.time * 3);
   }
 
   // Ilden, biene og krona på det som er ferdig utbygd eller tent på.
   trim(s) {
     const { time } = this;
+    if (s.kind === 'mill') { const [c, d] = [Math.cos(s.turn), Math.sin(s.turn)]; this.put('wheel', s.x + 0.98 * c - 0.16 * d, s.y + 0.98, s.z - 0.98 * d - 0.16 * c, q.setFromAxisAngle(UP, s.turn).multiply(r_.setFromAxisAngle(SIDE, time * 1.3)), 1, 1); return; }
+    if (s.kind === 'storm' && roll(Math.floor(time * 6) + s.x) > 0.55) { const a = roll(Math.floor(time * 6)) * 6.28; this.put('zap', s.x + 0.2 * Math.cos(a), s.y + 2.4, s.z + 0.2 * Math.sin(a), q.setFromAxisAngle(UP, a), 0.42, 1); } // det gnistrer i krona
     const flick = (i) => 0.85 + 0.25 * Math.sin(time * 11 + i * 2.1);
     const tower = Boolean(GEAR[s.kind].every);
+    if (s.kind === 'camp') { for (let i = 0; i < 4; i++) { const a = i * 1.571; const o = i ? 0.17 : 0; this.put('flame', s.x + o * Math.cos(a), s.y + 0.1, s.z + o * Math.sin(a), q.setFromAxisAngle(UP, a), (i ? 0.75 : 1) * flick(i), 1); } return; }
+    if (s.kind === 'forge') { const [c, d] = [Math.cos(s.turn), Math.sin(s.turn)]; this.put('flame', s.x - 0.42 * c - 0.06 * d, s.y + 0.3, s.z + 0.42 * d - 0.06 * c, q.identity(), 0.6 * flick(1), 1); return; }
     if (s.lit || (s.end === 'ild' && !tower)) for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.4; const r = s.lit ? 0.95 : 0.6; this.put('flame', s.x + r * Math.cos(a), s.y, s.z + r * Math.sin(a), q.setFromAxisAngle(UP, a), flick(i), 1); }
     if (s.end === 'ild' && tower) this.put('flame', s.x, s.y + 1.4, s.z, q.identity(), 0.8 * flick(0), 1);
     if (s.end === 'bier') for (let i = 0; i < 5; i++) { const a = time * (1.6 + 0.3 * i) + i * 1.3; this.put('bee', s.x + (0.6 + 0.2 * i) * Math.cos(a), s.y + 0.8 + 0.3 * Math.sin(time * 2.3 + i), s.z + (0.6 + 0.2 * i) * Math.sin(a), q.setFromAxisAngle(UP, -a), 1.3, 1); }
-    if (s.end && !['ild', 'bier'].includes(s.end)) this.put('crown', s.x, s.y + { coconuts: 2.75, darts: 2.5, wall: 2.05 }[s.kind] || 1.1, s.z, q.setFromAxisAngle(UP, time), 1.1, 1.2);
+    if (s.end && !['ild', 'bier'].includes(s.end)) this.put('crown', s.x, s.y + { coconuts: 2.75, darts: 2.5, wall: 2.05, water: 2.0, storm: 2.85, bigbow: 1.95 }[s.kind] || 1.1, s.z, q.setFromAxisAngle(UP, time), 1.1, 1.2);
   }
 
-  dispose() { this.meshes.small.material.dispose(); this.group.removeFromParent(); for (const m of Object.values(this.meshes)) m.geometry.dispose(); }
+  dispose() { this.works.dispose(); this.meshes.small.material.dispose(); this.group.removeFromParent(); for (const m of Object.values(this.meshes)) m.geometry.dispose(); }
 }
