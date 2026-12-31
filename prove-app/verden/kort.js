@@ -180,6 +180,7 @@ export class Cards {
       const under = this.under();
       if (under >= 0) this.eyed = under;
       if (this.pressed && under >= 0 && this.age > SETTLE) taken = under;
+      game.digitsAt = performance.now();
       for (let i = 0; i < list.length; i++) { const held = game.keys.has(`Digit${i + 1}`); if (held && this.ready[i] && this.age > SETTLE) taken = i; this.ready[i] = !held; }
     } else if (list) {
       for (const [side, h] of Object.entries(hands)) {

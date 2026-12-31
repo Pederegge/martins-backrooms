@@ -635,7 +635,9 @@ export class Survival extends Secret {
 
   get mood() {
     const fight = this.state === 'bølge' && !this.over;
-    return { tension: fight ? 0.6 : 0.2 + 0.15 * night.value, hunted: fight && this.horde.near(this.game.head, 13), heat: Math.min(1, this.waves / 6) };
+    const last = this.limit && this.waves >= this.limit - 1;
+    const stage = this.over ? (this.limit && this.waves >= this.limit ? 'seier' : 'tap') : !fight ? 'bygge' : last ? 'siste' : 'kamp'; // delen av låta, se bygglaat.js
+    return { stage, tension: fight ? 0.6 : 0.2 + 0.15 * night.value, hunted: fight && this.horde.near(this.game.head, 13), heat: Math.min(1, this.waves / 6) };
   }
 
   get lines() {

@@ -1,6 +1,7 @@
-// Kopiene av Bo som står mellom deg og romjageren. Når dere har brenselet og kommer til fabrikken, stenges døra til hallen. Så slippes de ned fra taket i tre bølger, først én, så to, og til slutt tre der den siste er stor.
+// Kopiene av Bo som forsvarer romjageren. Når dere er inne i hallen, går døra igjen, og Pip hacker jageren ved nesa på den, se jethack.js. Så slippes de ned fra taket i tre bølger, først én, så to, og til slutt tre der den siste er stor.
+// Den siste gir seg ikke før den går løs på Pip. Pip blir stående og gir den strøm fra laptopen.
 // Høyst to går på deg samtidig, og de andre går rundt og venter på tur. Før hvert slag løfter de alle armene, så du rekker å gå unna eller slå først.
-// Treffer de deg for ofte, koster det et liv, og du begynner ved døra med den samme bølgen. Etter noen forsøk kommer det færre, og til slutt brøler Bo dem i stykker.
+// Treffer de deg for ofte, koster det et liv, og hele jakten begynner på nytt (Peder 30.12.2026). Etter noen forsøk kommer det færre, og til slutt brøler Bo dem i stykker.
 import * as THREE from 'three';
 import { Hunter } from '../monstre/jeger.js';
 import { Voice } from '../monstre/stemme.js';
@@ -8,6 +9,7 @@ import { Chimp, bodyOf, loadApes } from './ape.js';
 import { FRIENDS } from './apeliv.js';
 import * as look from './flater.js';
 import { CELL, HEIGHT, edgeIndex } from './bane.js';
+import { DESK, JetHack, RIG } from './jethack.js';
 import { rules } from './nivaa.js';
 import { wear } from './pynt.js';
 import { clamp, gap, smooth } from './smaatt.js';
@@ -15,10 +17,9 @@ import { Beam } from './venner.js';
 import { talk } from './venneprat.js';
 
 const BO = FRIENDS[0];
-const PLANT = { x: [9.9, 15.6], z: [41, 49] }; // fabrikken, i meter
-const GATE = { x: 5, y: [22, 23] };        // døra derfra til hallen der romjageren står
-const BACK = { x: 9, y: 22, turn: 3 };     // hit kommer du tilbake når de har tatt deg, i kontrollrommet
-const SPOTS = [[11.7, 45], [13.3, 46.6], [14.6, 43.6], [17.8, 44.2], [18.2, 46.8]]; // her lander de
+const HALL = { x: [2, 9.3], z: [38, 60] }; // hallen der jageren står, i meter
+const GATE = { x: 5, y: [22, 23] };        // døra inn dit fra fabrikken
+const SPOTS = [[8.4, 56.2], [4.6, 56.8], [8.2, 48.6], [3.6, 53.6], [6.4, 58]]; // her lander de
 const WAVES = [['armer'], ['hode', null], ['haler', 'armer', 'STOR']];
 const EXTRA = ['armer', 'hode', 'haler']; // det som er galt med hver av de tre
 const [HEALTH, HUGE] = [3, 7];
@@ -34,6 +35,7 @@ const [HELPS, ROARS] = [3, 5];              // etter så mange tap hjelper Bo de
 const SPARED = 1.3;                        // sekunder etter et slag da ingen treffer deg
 const CLEAR = 7;                           // så nær kommer ingen monstre mens dere slåss
 const LEFT = 20;                           // er du så langt unna, gir de seg til du kommer tilbake
+const mix = THREE.MathUtils.lerp;
 const WHO = { bo: 0, kiki: 1, pip: 2 };
 const FIST = 2.2;                          // så fort må neven gå, i meter i sekundet
 const BOLT = 0.7;                          // et skudd er svakere enn et sverdhugg
@@ -45,8 +47,9 @@ const V = (...a) => new THREE.Vector3(...a);
 export class BoCopies {
   constructor(quest) {
     const { game, bane } = quest;
-    Object.assign(this, { quest, game, bane, crew: [], wave: 0, wait: 0, due: 0, struckBy: 0, calm: 0, spared: 0, falls: 0, waits: 0, lives: quest.lives, on: false, done: false, fists: {}, group: new THREE.Group() });
+    Object.assign(this, { quest, game, bane, crew: [], wave: 0, wait: 0, due: 0, felled: 0, struckBy: 0, calm: 0, spared: 0, falls: 0, waits: 0, lives: quest.lives, on: false, done: false, fresh: true, fists: {}, group: new THREE.Group() });
     quest.group.add(this.group);
+    this.hack = new JetHack(this.group);
     this.beams = [0, 1, 2].map(() => new Beam(this.group, 0.8));
     game.sound?.prepare('sjimp-skrik2', 'sjimp-rop', 'kroppsfall', 'straale', 'feltav', 'publikum-bra');
     this.field = look.field([1, 0.3, 0.2], 0.4);
@@ -103,7 +106,6 @@ export class BoCopies {
     game.sound.from(shut ? 'port' : 'feltav', this.gate.position.toArray(), { level: 1.1, reach: 9 });
     quest.friends?.refresh?.();
     this.paths = new Hunter(bane);
-    if (shut) this.alone();
   }
 
   // Når feltet slår på, går det et støt gjennom rommet. Vaktene som er etter dere, går i bakken, og monstrene gir opp. Ellers er du fanget mellom dem og en stengt dør.
@@ -136,6 +138,11 @@ export class BoCopies {
     if (game.giants) game.giants.gone = Math.max(game.giants.gone, 1.5); // hendene fra dem utenfor
     if (patrol) { patrol.wait = Math.max(patrol.wait, 6); patrol.due = 0; }
     for (const m of game.monsters) { m.hunter.wait = Math.max(m.hunter.wait, 3); if (m.hunter.state === 'jager' || m.attack || Math.hypot(m.hunter.x - game.head.x, m.hunter.z - game.head.z) < CLEAR) this.daze(m); }
+  }
+
+  // De som var rett bak deg da døra gikk igjen, rakk det akkurat.
+  inside() {
+    for (const [i, m] of (this.quest.friends?.mates ?? []).entries()) if (m.chimp && m.chimp.x > GATE.x * CELL - 0.3) { m.leave?.(); Object.assign(m.chimp, { x: GATE.x * CELL - 0.9, z: 45 + 0.9 * i }); }
   }
 
   begin() {
@@ -173,6 +180,7 @@ export class BoCopies {
     const { friends } = this.quest;
     if (!friends) return;
     this.post ??= (mate) => {
+      if (mate.id === WHO.pip) return this.hack.post();
       const { game: { head } } = this;
       const c = this.up.sort((a, b) => gap(a.ape, head) - gap(b.ape, head))[0];
       if (!c) return null;
@@ -191,17 +199,19 @@ export class BoCopies {
     const { head } = game;
     if (!this.crew.length || this.done && !this.crew.some((c) => c.state !== 'borte')) return;
     if (quest.finale || game.trip) return;
-    // Mistet du et liv til noe annet, er du langt unna. Da åpnes døra igjen.
-    if (quest.lives !== this.lives) { this.lives = quest.lives; if (!this.done) this.rest(); }
+    // Mistet du et liv, begynner alt på nytt, og da mangler døra strøm igjen.
+    if (quest.lives !== this.lives) { this.lives = quest.lives; this.rest(); this.done = false; this.wave = 0; this.shut(true); }
+    if (this.fresh) { this.fresh = false; this.shut(true); }
+    this.hack.update(delta, this.done ? 1 : this.share, game);
     if (!this.on && !this.done) {
-      const here = head.x > PLANT.x[0] && head.x < PLANT.x[1] && head.z > PLANT.z[0] && head.z < PLANT.z[1];
-      if (quest.unlocked && here) this.shut(true); // døra går igjen, men først ser dere beina, se studio.js
-      if (!this.gate.visible) return;
-      if (!here && Math.hypot(head.x - this.gate.position.x, head.z - this.gate.position.z) > LEFT) { this.shut(false); return; }
+      const here = head.x > HALL.x[0] && head.x < HALL.x[1] && head.z > HALL.z[0] && head.z < HALL.z[1];
+      if (!here) return; // døra står stengt til du har dratt i spaken, se studio.js
+      if (!this.gate.visible) { this.shut(true); this.inside(); this.alone(); this.shield(); this.hack.start(); this.says('pip', 'I can hack it!\nKeep them away!', 'kom'); }
       this.hold();
       // Først må vaktene være borte. Én kamp om gangen.
       if (quest.patrol?.up.length && (this.waits += delta) < 9) return;
-      if (here && !quest.studio?.busy) { if (quest.patrol?.up.length) quest.patrol.clear(); this.begin(); }
+      if (quest.patrol?.up.length) quest.patrol.clear();
+      this.begin();
       return;
     }
     this.spared -= delta;
@@ -233,12 +243,13 @@ export class BoCopies {
     }
     if (this.up.length) return;
     this.wave++;
+    this.felled = 0;
     this.struckBy = 0;
     if (this.wave >= WAVES.length) { this.finish(); return; }
     this.due = this.cast.length;
     this.wait = 1.6;
     if (this.wave === 1) this.says('kiki', 'More Bos?!', 'redd');
-    else this.says('pip', 'That one is BIG!', 'redd');
+    else this.says('bo', 'That one is BIG!', 'redd');
   }
 
   // Bo har fått nok av dem som ser ut som ham.
@@ -253,22 +264,25 @@ export class BoCopies {
     this.finish();
   }
 
+  // Hvor langt Pip er kommet.
+  get share() { return this.on ? Math.min(0.97, (this.wave + 0.12 + 0.8 * this.felled / this.cast.length) / WAVES.length) : 0; }
+
   finish() {
     const { friends } = this.quest;
     this.on = false;
     this.done = true;
-    this.shut(false);
+    this.quest.lightPod();
     if (friends?.post === this.post) friends.post = null;
     this.game.sound.from('sjimp-rop', [this.game.head.x, 1.2, this.game.head.z], { level: 1, rate: 0.7, reach: 8 });
-    this.says('bo', 'Only ONE Bo!\nTo the ship!', 'jubel');
+    this.says('bo', 'Only ONE Bo!\nEverybody in!', 'jubel');
     this.game.sound.beyond?.('publikum-bra', [this.game.head.x + 9, 9, this.game.head.z + 9], { level: 0.4, late: 0.5, dull: 950 });
   }
 
-  // Du ble tatt, eller mistet et liv på en annen måte. De blir borte, og bølgen begynner på nytt når du kommer inn.
+  // Du mistet et liv. De blir borte, og neste gang begynner dere på den første bølgen.
   rest() {
     for (const c of this.crew) this.away(c);
-    this.shut(false);
-    Object.assign(this, { on: false, due: 0, struckBy: 0, spared: 0, waits: 0 });
+    this.hack.reset();
+    Object.assign(this, { on: false, wave: 0, felled: 0, due: 0, struckBy: 0, spared: 0, waits: 0 });
     const { friends } = this.quest;
     if (friends?.post === this.post) friends.post = null;
   }
@@ -317,6 +331,7 @@ export class BoCopies {
       if (t > DROP + STARES) Object.assign(c, { state: 'går', time: 0 });
       return;
     }
+    if (c.state === 'mot pip' || c.state === 'strøm') { this.brave(c, delta, s); return; }
     // Dyttet du ga den.
     if (c.push.lengthSq() > 0.01) {
       const [x, z] = [ape.x + c.push.x * delta, ape.z + c.push.z * delta];
@@ -399,11 +414,43 @@ export class BoCopies {
     }
   }
 
+  // Den siste har fått nok av deg og går på Pip, som ikke løper denne gangen.
+  brave(c, delta, s) {
+    const { game } = this;
+    const { ape } = c;
+    const pip = this.mate('pip') ?? DESK;
+    const far = gap(ape, pip);
+    const facing = Math.atan2(pip.x - ape.x, pip.z - ape.z);
+    ape.heading += clamp(Math.atan2(Math.sin(facing - ape.heading), Math.cos(facing - ape.heading)), -5 * delta, 5 * delta);
+    const eyes = new THREE.Vector3(pip.x, 0.8, pip.z);
+    if (c.state === 'mot pip') {
+      const near = far < 1.75 || c.time > 5;
+      if (!near) { const step = Math.min(far - 1.6, 3.1 * delta); ape.x += Math.sin(facing) * step; ape.z += Math.cos(facing) * step; c.up = null; } else c.up ??= c.time;
+      const lift = near ? smooth(0, 0.7, c.time - c.up) : 0;
+      ape.update(delta, game.head, { look: eyes, mood: 'grin', moving: !near, roll: 0.3, hands: near ? { L: ape.spot(0.4 * s, (0.8 + 0.8 * lift) * s, 0.2), R: ape.spot(-0.4 * s, (0.8 + 0.8 * lift) * s, 0.2) } : null });
+      if (near && !c.spoken) { c.spoken = true; this.says('pip', 'NO! Not today!', 'jubel'); }
+      if (near && c.time - c.up > 1.15) {
+        Object.assign(c, { state: 'strøm', time: 0, shock: 0, spoken: false });
+        game.hitVoice?.(new THREE.Vector3(RIG.x, 0.7, RIG.z))?.once('sjokk', 1.2);
+        c.voice.once('sjokk', 1.2);
+        game.shudder(0.9, 500);
+        game.slow?.(0.3, 0.4);
+      }
+    } else {
+      // Strømmen går fra laptopen og inn i den.
+      if ((c.shock -= delta) < 0) { c.shock = 0.09; for (const k of [0.25, 0.6, 1]) game.spark(new THREE.Vector3(mix(RIG.x, ape.x, k), mix(0.7, 0.9 * s, k), mix(RIG.z, ape.z, k)), 14); }
+      const shake = 0.12 * Math.sin(c.time * 60);
+      ape.update(delta, game.head, { look: eyes, mood: 'horror', roll: 0.3 * Math.sin(c.time * 22), hands: { L: ape.spot((0.6 + shake) * s, 1.1 * s, 0), R: ape.spot((-0.6 + shake) * s, 1.1 * s, 0) } });
+      if (c.time > 0.95) { this.wound(c, 9); this.says('pip', 'I did it!\nI DID IT!', 'jubel'); }
+    }
+    c.position.set(ape.x, ape.ground + 0.75 * s, ape.z);
+  }
+
   wound(c, power, side) {
     const { game } = this;
     const { head } = game;
     const { ape } = c;
-    if (['borte', 'nede', 'faller'].includes(c.state)) return;
+    if (['borte', 'nede', 'faller', 'mot pip'].includes(c.state)) return;
     // Slår du mens den er sliten, tar det mer.
     c.health -= power * (c.state === 'slår' ? 1.5 : 1);
     const far = gap(ape, head) || 1;
@@ -417,7 +464,9 @@ export class BoCopies {
       if (!(c.huge && c.state === 'løfter')) Object.assign(c, { state: 'svimmel', time: 0, length: c.huge ? 0.45 : 0.75 });
       return;
     }
+    if (c.huge && c.state !== 'strøm' && this.mate('pip')) { Object.assign(c, { state: 'mot pip', time: 0, up: null, health: 1 }); this.aim(c, false); this.says('kiki', 'Pip! Behind you!', 'redd'); return; }
     Object.assign(c, { state: 'nede', time: 0, lay: null });
+    this.felled++;
     this.aim(c, false);
     c.voice.stop();
     game.spark(c.position, 60);
@@ -437,11 +486,12 @@ export class BoCopies {
     if (this.struckBy < HITS) { game.say(this.struckBy >= HITS - 1 ? 'Watch out!\nOne more and they get you!' : 'Ouch! Step back\nwhen the arms go up!', 2.4); return; }
     this.falls++;
     this.rest();
-    game.startTrip('hull', BACK, 'The copies got you!');
+    game.startTrip('hull', this.bane.start(), 'The copies got you!');
   }
 
   dispose() {
     this.gone = true;
+    this.hack.dispose();
     for (const c of this.crew) { this.away(c); c.ape.dispose(); }
     for (const b of this.beams) b.dispose();
     this.gate.geometry.dispose();

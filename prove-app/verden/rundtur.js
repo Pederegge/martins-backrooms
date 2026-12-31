@@ -2,7 +2,7 @@
 // Du flyttes i mørket mellom hvert bilde, og kan hoppe over ved å holde inne knappen, se klipp.js. Etterpå er du tilbake hos vennene dine på toppen.
 import { Cuts } from './klipp.js';
 import { unreleased } from './laaser.js';
-import { PLACE } from './leirspeil.js';
+import { STORE as PLACE } from './villmark.js';
 import { Showing } from './visning.js';
 
 const [DAY, NOON] = [0, 60];         // tida på døgnet nede i jungelen mens dere ser, se villnatt.js
@@ -52,8 +52,6 @@ export class Tour extends Cuts {
   get alone() { return false; } // Mango er med og forteller
 
   get mood() { return { tension: 0, heat: 0.8, hunted: false, theme: 'jungel' }; }
-
-  play(delta) { super.play(delta); if (!this.over) this.chapter.style?.update(delta); } // tavla ved bålet er tom til den har sett deg
 
   dispose() { if (this.over) return; super.dispose(); this.showing.dispose(); }
 
