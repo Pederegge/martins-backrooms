@@ -235,7 +235,7 @@ function plate(at) {
   for (let k = 0; k <= 4; k++) rim.push(at(-1, k / 4, 0.001));
   for (let i = 1; i < 16; i++) rim.push(at(i / 8 - 1, 1, 0.001));
   for (let k = 4; k >= 0; k--) rim.push(at(1, k / 4, 0.001));
-  const out = [g.toNonIndexed(), paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim), 40, 0.0022, 6), GOLD, 0.08)];
+  const out = [g.toNonIndexed(), paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim), 26, 0.0022, 4), GOLD, 0.08)];
   for (const a of [-0.78, 0.78]) { const p = at(a, 0.62, 0.003); out.push(paint(ball(0.0034, p.toArray(), [1, 1, 1], 8), '#ffe08a', 0)); }
   g.dispose();
   return out;
@@ -310,17 +310,17 @@ const HATS = {
   // Hjelm av det samme stålet, med gullkant, en kam på toppen og et spisst panneskjold.
   'pet-helmet': () => {
     const steel = (x, y, z) => { const a = Math.atan2(x, z); return y < 0.12 ? '#3a424c' : abs(((a / PI) * 4 + 8) % 1 - 0.5) > 0.44 ? '#2c333b' : y > 0.62 ? '#a3b0bd' : y > 0.40 ? '#7a8794' : '#56616e'; };
-    const parts = [paint(new THREE.SphereGeometry(1, 48, 20, 0, 2 * PI, 0, PI / 2).scale(1, 0.90, 1.05), steel, 0.05)];
-    parts.push(paint(new THREE.TorusGeometry(1.0, 0.075, 10, 40).scale(1, 1.05, 1).rotateX(PI / 2), GOLD, 0.08));
-    const ridge = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0.10, 1.06), V(0, 0.66, 0.78), V(0, 0.92, 0), V(0, 0.66, -0.78), V(0, 0.10, -1.06)]), 30, 0.085, 8);
+    const parts = [paint(new THREE.SphereGeometry(1, 48, 11, 0, 2 * PI, 0, PI / 2).scale(1, 0.90, 1.05), steel, 0.05)];
+    parts.push(paint(new THREE.TorusGeometry(1.0, 0.075, 6, 30).scale(1, 1.05, 1).rotateX(PI / 2), GOLD, 0.08));
+    const ridge = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0.10, 1.06), V(0, 0.66, 0.78), V(0, 0.92, 0), V(0, 0.66, -0.78), V(0, 0.10, -1.06)]), 18, 0.085, 6);
     parts.push(paint(ridge, GOLD, 0.08));
     // Kammen er en rad med røde fjær, høyest midt på.
     for (let i = 0; i < 9; i++) {
       const a = -0.95 + (i / 8) * 2.1;
       const long = 0.62 - 0.22 * abs(i / 4 - 0.8);
-      parts.push(paint(new THREE.SphereGeometry(0.5, 10, 8).scale(0.16, long * 1.25, 0.30).translate(0, 0.90 + long * 0.45, 0).rotateX(-a), (x, y, z) => (Math.hypot(y, z) > 1.35 ? '#ff5a3a' : i % 2 ? '#c81428' : '#a80e20'), 0.12));
+      parts.push(paint(new THREE.SphereGeometry(0.5, 7, 6).scale(0.16, long * 1.25, 0.30).translate(0, 0.90 + long * 0.45, 0).rotateX(-a), (x, y, z) => (Math.hypot(y, z) > 1.35 ? '#ff5a3a' : i % 2 ? '#c81428' : '#a80e20'), 0.12));
     }
-    const shield = new THREE.SphereGeometry(1, 20, 12).scale(0.30, 0.44, 0.10).rotateX(-0.32).translate(0, 0.30, 1.03);
+    const shield = new THREE.SphereGeometry(1, 16, 8).scale(0.30, 0.44, 0.10).rotateX(-0.32).translate(0, 0.30, 1.03);
     parts.push(paint(shield, (x, y, z) => (Math.hypot(x / 0.30, (y - 0.30) / 0.44) > 0.72 ? GOLD : '#8b98a6'), 0.05));
     parts.push(paint(new THREE.OctahedronGeometry(0.12, 1).scale(1, 1.4, 0.6).translate(0, 0.32, 1.13), '#e0243c', 0));
     for (let i = 0; i < 10; i++) { const a = ((i + 0.5) / 10) * 2 * PI; parts.push(paint(ball(0.045, [1.0 * sin(a), 0.16, 1.05 * cos(a)], [1, 1, 1], 6), '#ffe08a', 0)); }
