@@ -205,7 +205,7 @@ export class Gatling {
     if (!game.inVR) {
       this.held = !this.stop && ([0, 2].includes(game.firing) || game.keys.has('KeyE') || game.keys.has('KeyR'));
       want = this.held ? FULL : 0;
-      this.at += this.spin * Math.PI * 2 * delta;
+      this.at -= this.spin * Math.PI * 2 * delta; // framover: toppen av runden går mot munningen
     } else if (hand) {
       const palm = root.worldToLocal(a.copy(hand.position).addScaledVector(hand.direction, 0.06)).sub(AXLE);
       const far = Math.hypot(palm.y, palm.z);
@@ -255,11 +255,13 @@ export class Gatling {
     return Math.abs(this.round) > ROUND ? Math.max(0, this.turns * Math.sign(this.round)) : 0;
   }
 
+  // Knotten på sveiven, der venstre neve holder.
+  knob(out, at = this.at) { return this.root.localToWorld(out.set(AXLE.x, AXLE.y + ARM * Math.cos(at), AXLE.z + ARM * Math.sin(at))); }
+
   // Neven sitter på knotten, også når hånden din går litt utenfor runden.
   fist(hand) {
     const { root } = this;
-    b.set(AXLE.x, AXLE.y + ARM * Math.cos(this.at), AXLE.z + ARM * Math.sin(this.at));
-    root.localToWorld(b);
+    this.knob(b);
     hand.hold = 1;
     hand.fingers = c.set(0, 0, -1).applyQuaternion(root.quaternion).clone();
     hand.thumb = c.set(1, 0, 0).applyQuaternion(root.quaternion).clone();
@@ -323,7 +325,7 @@ export class Gatling {
     const from = game.inVR ? this.root.localToWorld(a.set(0, MIDDLE.y, NOSE)) : game.head;
     b.copy(from).addScaledVector(way, 9);
     if (ring.visible) ring.position.lerp(b, Math.min(1, delta * 22)); else ring.position.copy(b);
-    ring.visible = true;
+    ring.visible = !this.range.quiet?.();
     ring.lookAt(game.head);
     ring.scale.setScalar(ring.position.distanceTo(game.head) * 0.05);
     warm.geometry.setDrawRange(0, 6 * Math.round(48 * Math.min(1, this.heat)));

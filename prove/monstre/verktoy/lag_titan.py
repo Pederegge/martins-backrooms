@@ -230,7 +230,9 @@ def weights(p):
             w[name] = w[name] * (x < 0)
     # Hodet er stivt, og kjeven er for seg.
     skull = smooth(-0.13, -0.20, y) * smooth(2.10, 2.16, z + 0.5 * (y + 0.3))
-    jaw = skull * smooth(2.30, 2.22, z) * smooth(-0.22, -0.26, y)
+    front = smooth(-0.22, -0.26, y) * (z > 2.04) * (abs(x) < 0.14)   # her er det bare underkjeve, halsen er lenger bak
+    skull = np.maximum(skull, front * (z < 2.30))
+    jaw = skull * smooth(2.30, 2.22, z) * front
     for name in w:
         w[name] = w[name] * (1 - skull) if name not in ('Hode', 'Kjeve') else w[name] * 0
     total = sum(w.values())
