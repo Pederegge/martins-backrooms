@@ -240,7 +240,9 @@ function view(now) {
   if (!was?.x) return; const lives = (o) => (stage === 'build' ? o.x.g[0] : o.h), home2 = stage === 'build' ? [61, 114] : d.p[0] ?? [33, 33], less = lives(was) - lives(d);
   if (less > 0 && less < 9) { field.say(home2[0], home2[1], stage === 'build' ? `-${less}` : '-1 life', '#ff8d7c', 1.5); field.shake = 8; buzz([40, 30, 40]); } else if (less < 0 && was.e === d.e) field.say(home2[0], home2[1], '+1', '#a8f07a', 1.5);
   if (stage === 'build') { volleys(was); const more = d.x.g[2] - was.x.g[2]; if (more > 0 && d.n > was.n) field.say(home2[0], home2[1] + 3, `+${more}`, '#ffe27a', .3); }
+  if (levels && !d.x.l?.[1]) { levels(); hint(`They started already. Level ${d.x.l?.[0] ?? 2}`, false, 4000); }
   if (d.x.s === was.x.s) return;
+  if (d.x.s === 'slag' && ['replay', 'aviser', 'slutt'].includes(open()) && !ending) { page(null); later(); }
   if (d.x.s === 'slag') { shout(d.x.c ? 'Here comes the boss!' : stage === 'build' && d.x.b ? 'The GIANT is coming!' : named(), stage === 'build' ? 'Hold the nest' : 'Lay cards while they fight'); buzz(20); } else if (was.x.s === 'slag') { shout(was.x.c ? 'Boss down!' : `${named()} beaten!`, stage === 'build' ? 'More bananas. Build!' : 'Pick who comes next'); buzz(30); }
 }
 
@@ -250,26 +252,28 @@ function setting(where) {
   $('#spill').className = where; const c = document.createElement('canvas'); $('#kart canvas').replaceWith(c); field = new Field(c, where, look()); Object.assign(field, { fresh: {}, glow: under, over: above, lean, live: $('#midten').classList.contains('levende'), fitted: share }); share();
   row(); if (where === 'build' && d.x.l?.[1] && asked !== run) grades(); else hint(where === 'build' ? 'Drag a tower out to a glowing spot' : 'Drag a monster out onto the sand', false, 6000);
 }
-function leaves() { stage = null; field = null; chosen = null; spot = null; if (swapping) swapMode(false); $('#nivaa').className = 'valg2'; $('#spill').inert = false; }
+function leaves() { levels = null; stage = null; field = null; chosen = null; spot = null; if (swapping) swapMode(false); $('#nivaa').className = 'valg2'; $('#spill').inert = false; }
 // Hvor vanskelig det skal være. Kan endres fram til den første bølgen.
 function grades() {
   let level = d?.x?.l?.[0] ?? 2; const box = $('#nivaa'); box.innerHTML = `<div class="board"><h1>How hard?</h1><p>Five waves, and a giant at the end. The harder it is, the more people watch, and the bigger the win.</p><div class="grader">${LEVELS.map(([name, says, tone], i) => `<button type="button" data-l="${i + 1}" aria-pressed="${i + 1 === level}" style="--g: ${tone}"><b>${name}</b><span>${says}</span><em>If you win<span>${I.stjerne.repeat(i + 1)}</span></em></button>`).join('')}</div><button type="button" class="key">Start building</button></div>`; box.className = 'valg2 paa'; box.scrollTop = 0; $('#spill').inert = true;
-  box.onclick = (e) => { const b = e.target.closest('[data-l]'); if (b) { level = Number(b.dataset.l); $$('[data-l]', box).forEach((o) => o.setAttribute('aria-pressed', o === b)); buzz(8); } else if (e.target.closest('.key')) { app.tell?.({ a: 'gjor', k: 'niva', v: level }); asked = run; box.className = 'valg2'; $('#spill').inert = Boolean(open()); hint('Drag a tower out to a glowing spot', false, 6000); } };
+  levels = () => { levels = null; asked = run; box.className = 'valg2'; $('#spill').inert = Boolean(open()); };
+  box.onclick = (e) => { const b = e.target.closest('[data-l]'); if (b) { level = Number(b.dataset.l); $$('[data-l]', box).forEach((o) => o.setAttribute('aria-pressed', o === b)); buzz(8); } else if (e.target.closest('.key')) { app.tell?.({ a: 'gjor', k: 'niva', v: level }); levels(); hint('Drag a tower out to a glowing spot', false, 6000); } };
 }
 
 app.on('er', view); app.on('kort', () => { idle = 0; if (stage) row(); });
 app.on('spilt', ({ k, ok, why }) => { if (!stage) return; if (!ok) { hint(why, true); return; } late = [...late.filter((o) => clockNow() - o.t < 20), { k, t: clockNow() }]; const says = { liv: 'The extra life is out there', evne: 'The power card is out there', skall: 'Banana peel is out', raseri: 'Now they are angry!', jubel: 'Listen to that crowd!', tips: 'Bananas on the way', nott: 'One more golden coconut' }[k]; if (says) hint(says); else if (k.startsWith('m_') && d.x.s === 'slag') hint(`${nameOfCard(k)}! Look at it now`); else if (mon(k)) hint(d.x.s === 'slag' ? `${nameOfCard(k)} is coming in` : `${nameOfCard(k)} waits for the next one`); });
 app.on('kombo', ({ k, fresh }) => { had.add(k); if (stage) shout('Combo!', `${COMBOS.find((c) => c.k === k).name}${fresh ? '. New one: +1 star' : ''}`); buzz([20, 40, 20]); });
 app.on('bok', (b) => { book = b; if (b.r !== run) { run = b.r; late = []; had = new Set(); chiefs = []; } });
-app.on('slutt', (s) => { mine.shows++; keep(); if (!s.real) return; ending = true; clearTimeout(ending.t); setTimeout(() => { ending = false; if (document.body.dataset.page === 'vent') return; after(s); }, leaving ? 0 : 1500); });
+app.on('slutt', (s) => { mine.shows++; keep(); if (!s.real) return; kept = Object.assign(s, { run, where: at }); ending = true; clearTimeout(ending.t); setTimeout(() => { ending = false; if (document.body.dataset.page === 'vent') return; if (d?.x?.s === 'slag') later(); else after(s); }, leaving ? 0 : 1500); });
 app.on('minne', () => { if (open() === 'start') front(); });
 // Gjetningene: litt budsjett for å ha rett.
 app.on('gjett', ({ what, words, answers, right }) => { const box = $('#gjett'); if (what === 'spor') { box.innerHTML = `<p>${words}</p><button type="button" data-ja>${answers[0]}</button><button type="button" data-nei>${answers[1]}</button>`; box.hidden = false; } else if (what === 'svart') { box.innerHTML = '<p>Let us see...</p>'; setTimeout(() => { box.hidden = true; }, 1500); } else { box.hidden = true; if (what === 'fasit' && stage) hint(right ? 'You guessed right! More coins' : 'Wrong guess this time'); } });
-let ending = false, leaving = false;
+let ending = false, leaving = false, kept = null, halt = null, levels = null;   // den siste sendingen, som ligger i menyen, det som stopper reprisen, og det som lukker spørsmålet om nivå
+const later = () => hint('The replay and papers wait in the menu', false, 5000);
 const goals = (b) => `<ul class="maal">${listOf(b).map((s) => `<li class="${s.much(b) >= 1 ? 'on' : ''}">${I.stjerne}<span>${s.words}</span><b>${s.says(b)}</b></li>`).join('')}</ul>`;
 const open = () => $('.ark.paa')?.id ?? null;
 // Apen er i kamp mens du ser på noe annet.
-const naa = () => { $('#naa').hidden = !(d?.x?.s === 'slag' && ['kortene', 'replay', 'aviser', 'slutt'].includes(open())) || ending; };
+const naa = () => { $('#naa').hidden = !(d?.x && (d.x.s === 'slag' || (run && run !== kept?.run)) && ['kortene', 'replay', 'aviser', 'slutt'].includes(open())) || ending; };
 const home = () => { if (!app.live) { page(null); link.page('kode'); } else if (d?.x) page(null); else front(); };
 
 // --- Etter sendingen: reprise, aviser og stjerner ---
@@ -278,10 +282,10 @@ function after(s) {
   link.page('spill'); const clips = s.clips.filter((c) => c.frames.some((f) => f.d.x));
   if (!clips.length) { press(s); return; }
   const box = $('#replay'); box.innerHTML = `<header><h2>The best moments</h2><span class="nr"></span></header><div class="scenen"><canvas></canvas><span class="rep">Replay</span><div class="rop2" hidden></div></div><footer><p><b></b></p><button type="button" class="quiet">Skip</button></footer>`; page('replay');
-  let show = null, c = 0, i = 0, stop = false; const done = () => { if (stop) return; stop = true; clearInterval(timer); if (show) show.gone = true; press(s); };
+  let show = null, c = 0, i = 0, stop = false; const done = () => { if (stop) return; stop = true; halt(); press(s); };
   const start = () => { if (show) show.gone = true; const q = clips[c], sheet = document.createElement('canvas'); $('.scenen canvas', box).replaceWith(sheet); show = new Field(sheet, placeOf(q.frames.find((f) => f.d.x).d), look()); show.lean = lean; $('.nr', box).textContent = `${c + 1} of ${clips.length}`; $('footer p', box).innerHTML = `<b></b><br>+${crowdText(q.gain)} viewers`; $('footer b', box).textContent = q.words; };
   let told = false; start(); const timer = setInterval(() => { const q = clips[c], now = i * .12; if (now < lasts(q)) { const f = frameAt(q, now); if (f.x) { show.set(f); show.crowd = f.x.a ?? 0; show.board = 'REPLAY'; } if (f.now && !told) { told = true; shoutIn($('.rop2', box), q.words, `+${crowdText(q.gain)}`); } i++; } else if (now > lasts(q) + 1.4) { i = 0; told = false; if (++c >= clips.length) done(); else start(); } else i++; }, 120);
-  $('footer button', box).onclick = done;
+  halt = () => { halt = null; stop = true; clearInterval(timer); if (show) show.gone = true; }; $('footer button', box).onclick = done;
 }
 function press(s) {
   const box = $('#aviser'); const n = starsOf(s.book);
@@ -296,7 +300,7 @@ function result(s) {
 
 // --- Forsiden og kortene mine ---
 
-const page = (id) => { if (id) link.page('spill'); $$('.ark').forEach((e) => e.classList.toggle('paa', e.id === id)); if (id) $(`#${id} .rull`)?.scrollTo(0, 0); $('#spill').inert = Boolean(id); naa(); };
+const page = (id) => { if (id !== 'replay') halt?.(); if (id) link.page('spill'); $('#naa').textContent = d?.x?.s === 'slag' ? 'They are fighting! Watch' : 'They are back! Watch'; $$('.ark').forEach((e) => e.classList.toggle('paa', e.id === id)); if (id) $(`#${id} .rull`)?.scrollTo(0, 0); $('#spill').inert = Boolean(id); naa(); };
 const same = (a, b) => [...a].sort().join() === [...b].sort().join();
 const readyDeck = (r) => autoDeck(at, own(), r.mix); const deck = () => deckOf(store.now, at);
 const SAYS = { jevn: 'Monsters and help in balance. Start here.', fest: 'As many monsters as we could fit.', snill: 'Plenty of help for the ape.' };
@@ -349,8 +353,8 @@ function one(k, from) {
   box.onclick = (e) => { if (e.target.closest('[data-kjop]')) { if (store.buy(k)) { if (k.startsWith('b_')) store.lead(k); if (stand.deck === null) stand.deck = [...deck()]; box.classList.remove('paa'); buzz([20, 40, 20]); if (from === 'slutt') { result(result.last); } else deckPage('stokk', $('#kortene .rull')?.scrollTop ?? 0); } return; } if (e.target.closest('[data-av]') || !e.target.closest('.midt > *')) { box.classList.remove('paa'); if (from === 'spill') { page(null); } } };
 }
 function menu() {
-  const box = $('#ett'), sees = mine.eyes !== false; drop(); box.innerHTML = `<div class="midt"><h2>The show goes on</h2>${book ? `<div class="board"><h2>Tonight's stars</h2>${goals(book)}</div>` : ''}<div class="kn"><button type="button" class="key" data-av>Back to the fight</button><button type="button" class="quiet" data-kort>My cards</button><button type="button" class="quiet" data-ser>${sees ? 'Hide' : 'Show'} the player's eyes</button><button type="button" class="quiet" data-slutt>Leave the studio</button></div></div>`; box.classList.add('paa'); $('#spill').inert = true;
-  box.onclick = (e) => { if (e.target.closest('[data-slutt]')) { box.classList.remove('paa'); page(null); link.leave(); } else if (e.target.closest('[data-kort]')) deckPage('stokk'); else if (e.target.closest('[data-ser]')) { mine.eyes = !sees; keep(); if (big !== 'kart') swap(); page(null); } else if (e.target.closest('[data-av]')) page(null); };
+  const box = $('#ett'), sees = mine.eyes !== false; drop(); box.innerHTML = `<div class="midt"><h2>The show goes on</h2>${book ? `<div class="board"><h2>Tonight's stars</h2>${goals(book)}</div>` : ''}<div class="kn"><button type="button" class="key" data-av>Back to the fight</button><button type="button" class="quiet" data-kort>My cards</button>${kept ? '<button type="button" class="quiet" data-forrige>Last show</button>' : ''}<button type="button" class="quiet" data-ser>${sees ? 'Hide' : 'Show'} the player's eyes</button><button type="button" class="quiet" data-slutt>Leave the studio</button></div></div>`; box.classList.add('paa'); $('#spill').inert = true;
+  box.onclick = (e) => { if (e.target.closest('[data-slutt]')) { box.classList.remove('paa'); page(null); link.leave(); } else if (e.target.closest('[data-kort]')) deckPage('stokk'); else if (e.target.closest('[data-forrige]')) after(kept); else if (e.target.closest('[data-ser]')) { mine.eyes = !sees; keep(); if (big !== 'kart') swap(); page(null); } else if (e.target.closest('[data-av]')) page(null); };
 }
 $('#meny').onclick = menu; $('#aapne').onclick = () => { app.openGate(); buzz(20); }; $('#pause .roligere').onclick = grades;
 

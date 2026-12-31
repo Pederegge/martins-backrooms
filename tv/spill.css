@@ -161,3 +161,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .rad .c.loftet { opacity: .28; transform: none; } .drar .flate.liten, .drar #bytte { opacity: .3; } .drar .levende .flate.liten { opacity: 0; } .drar #pause { visibility: hidden; } body:has(.drar) { user-select: none; -webkit-user-select: none; }
 #spill.build #oyne.stor span { bottom: auto; top: 0; border-radius: 0 0 9px 0; }
 #spill:not(.build) .levende #kart::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(farthest-corner at 50% 46%, #0000 68%, #070a12e6 92%); }
+/* I tower defence ligger det lille bildet og knappen nede. Spørsmålet står over dem. */
+#spill.build #gjett { bottom: calc(min(35cqw, 320px) * .625 + 20px); }
+@container (min-width: 760px) { #spill.build #gjett { bottom: 10px; } }
+/* På en smal skjerm står nivået over startknappen, så knappen som bytter bilde, alltid er fri. */
+@container (max-width: 759px) { #spill.build .pause { flex-direction: column; align-items: flex-end; gap: 9px; } #spill.build .pause #aapne { padding-inline: 13px; font-size: 17px; } #spill.build .pause .roligere { min-height: 44px; } }
