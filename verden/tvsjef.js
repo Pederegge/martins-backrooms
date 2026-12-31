@@ -28,6 +28,7 @@ const FULL = 100;                  // så stort kan budsjettet bli
 const FILLS = { easy: 2.2, medium: 3.2, hard: 4.5, legend: 6 }; // budsjett i sekundet, ganget med det annonsørene betaler (pays i seertall.js). Med snillere nivå blir det lenger mellom hver gang
 const PEACE = 300;                 // sekunder før noen kan spørre igjen etter at du kastet ut en
 
+const BACK = 300;                  // så lenge kan den som mistet nettet, komme inn igjen uten å spørre
 const BOOK = 2;                    // sekunder mellom hver gang nettsiden får boka over sendingen
 const GAMES = { spill: { most: 20, wait: 18 }, gjett: { most: 6, wait: 10 } }; // minispillene og gjetningene på nettsiden gir budsjett: høyst så mye, og så lenge mellom hver gang
 // Studioene som har vært her, så Produsenten kan fortsette på en annen mobil eller datamaskin. De ligger bare i nettleseren her.
@@ -52,8 +53,8 @@ export class TvShow {
   constructor(together) {
     const { room, game } = together;
     Object.assign(this, { together, room, game, asks: new Set(), seat: null, host: null, studio: null, ratings: null, tech: none(), kit: startKit(), looks: looksOf(null), power: 45, waits: {}, beat: 0, page: 0, eyes: false, saw: [], look: 0, sent: '', shut: 0 });
-    room.on('tv', ({ seat }) => this.came(seat));
-    room.on('tvborte', ({ seat }) => this.left(seat));
+    room.on('tv', ({ seat, me }) => this.came(seat, me));
+    room.on('tvborte', ({ seat, cut }) => this.left(seat, cut));
     room.on('borte', ({ seat }) => { if (seat === this.host) Object.assign(this, { host: null, seat: null }); });
     room.on('ut', () => this.clear());
     room.on('kom', () => { if (this.mine) this.tellTeam(); });
@@ -65,10 +66,11 @@ export class TvShow {
   get waiting() { return TV && this.seat === null && this.asks.size > 0; }
   get on() { return this.seat !== null; }
 
-  came(seat) {
+  came(seat, me) {
     if (!TV || this.shut > 0) { this.room.tell('tv', { a: TV ? 'nei' : 'av' }, seat); return; }
     if (this.asks.has(seat) || this.on) { if (this.on && seat !== this.seat) this.room.tell('tv', { a: 'opptatt' }, seat); return; }
     this.asks.add(seat);
+    if (this.pass && me?.r === this.pass.r && Date.now() < this.pass.until) { this.letIn(true); return; } // den samme som nettopp var her
     const { game } = this;
     this.room.tell('tv', { a: 'vent' }, seat);
     game.sound?.once('ping');
@@ -76,12 +78,13 @@ export class TvShow {
     this.room.stamp++;
   }
 
-  left(seat) {
+  left(seat, cut = false) {
     this.asks.delete(seat);
     if (seat !== this.seat) return;
     const { mine } = this;
     this.stop();
-    if (mine) this.together.note('The TV boss left.');
+    if (mine) this.pass.until = Date.now() + BACK * 1000;
+    if (mine) this.together.note(cut ? 'Lost the TV boss.\nThey are let back in\nwhen they return.' : 'The TV boss left.');
   }
 
   clear() { this.asks.clear(); this.stop(); }
@@ -101,22 +104,25 @@ export class TvShow {
 
   giveBack(o) { this.blank = false; this.room.tell('tv', { a: 'minne', s: o.s }, this.seat); this.game.sound?.once('ping'); this.room.stamp++; }
 
-  letIn() {
-    const [seat] = this.asks;
+  // again: den som falt ut, er tilbake. Da slipper spilleren å åpne pausemenyen.
+  letIn(again = false) {
+    const seat = again ? [...this.asks].at(-1) : [...this.asks][0];
     if (seat === undefined) return;
     this.asks.delete(seat);
     this.studio?.dispose(); // den kan stå igjen etter en som var vert før deg
     Object.assign(this, { studio: null, fetching: null, seat, blank: false, met: false, ratings: null, tech: none(), kit: startKit(), looks: looksOf(null), told: false, host: this.room.seat, power: 45, waits: {}, sent: '', beat: 0 });
-    this.room.tell('tv', { a: 'ja' }, seat);
+    this.pass = { r: this.pass && again ? this.pass.r : crypto.randomUUID().slice(0, 13), until: Infinity };
+    this.room.tell('tv', { a: 'ja', r: this.pass.r }, seat);
     this.tellTeam();
     this.game.sound?.once('ping');
-    this.game.say('You are on TV!', 3);
+    this.game.say(again ? 'Back on TV!' : 'You are on TV!', 3);
   }
 
   kick() {
     const { seat } = this;
     this.room.tell('tv', { a: 'nei' }, seat);
     this.shut = PEACE;
+    this.pass = null;
     this.stop();
     this.tellTeam();
   }
