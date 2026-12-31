@@ -42,6 +42,10 @@ const BLOCKS = [
 const KING = { at: [50, 8, 13.5], size: 0.6 };
 // Beina og føttene til klossapen, som du møter foran magen.
 const LEGS = [45.8, 51.8].flatMap((x) => [[x, x + 2.4, 8, 9.8, 16, 18.4], [x, x + 2.4, 8, 10.4, 18.3, 18.9]]);
+// Armene til den store apen når de henger: x0, x1, y0, y1, z0, z1. Først den med bananen, så den som vinker.
+const ARMS = [[[44.2, 46.6, 9.2, 16.6, 17.6, 19.2], [43.8, 46.4, 10, 15.4, 11.6, 14.2], [44, 46.4, 9.6, 11.6, 14.2, 17.6]], [[53.6, 56.4, 10, 15.4, 11.6, 14.2], [53.6, 56, 9.6, 11.6, 14.2, 17.6]]];
+// Lysene på kaken: midten, bunnen og toppen.
+const CANDLES = [[5.6, 31.6, 10], [13.4, 31.6, 10], [5.6, 39.4, 10], [13.4, 39.4, 10], [7.5, 33.5, 12], [11.5, 33.5, 12], [7.5, 37.5, 12], [11.5, 37.5, 12]];
 const POOL = [8, 10, 7, 8, 40, 42, 'vann']; // dammen i vest, som renner utfor kanten
 // Der de små klossdyrene hopper: x0, x1, høyden, z0, z1.
 const MEADOWS = [[25, 32, 8, 58, 65], [23, 29, 8, 38, 43], [46, 50, 9, 40.5, 42.5], [5, 13, 8, 28.6, 30.4], [25, 35, 14, 11, 16.4], [43, 57, 8, 20.6, 23.4], [27, 37, 8, 33.5, 36]];
@@ -77,12 +81,16 @@ export function map() {
   const crumbles = CRUMBLES.map((b) => ({ ...flat(b), worn: 0, rest: 0 }));
   const bonks = BONKS.map(({ at: [x, z], what }) => ({ ...box([x - 0.5, x + 0.5, 8 + UNDER, 9 + UNDER, z - 0.5, z + 0.5]), what, hop: 9 }));
   const door = box(DOOR);
+  // Den store apen: hodet som snur seg, og armene. De er borte mens den løfter dem.
+  const head = [[47.4, 52.6, 15, 20.6, 11.6, 16.2], [48, 52, 15, 20.6, 16.2, 17], [48, 52, 15, 20.6, 10.8, 11.6], [48.2, 51.8, 20.6, 21.2, 12.3, 14.1], [48.2, 51.8, 20.6, 21.9, 14.1, 14.7], [48.2, 51.8, 20.6, 21.9, 11.7, 12.3]].map(box);
+  const arms = ARMS.map((arm) => arm.map(box));
   const bane = new Height({
-    name: 'Block world', key: 'klosser', wide: WIDE / 2, long: LONG / 2, kill: 0.5, roof: 26, open: [[2, 2, WIDE - 2, LONG - 2]], start: START,
-    pieces: [...BLOCKS.map(box), box([46, 54, 8, 15, 11, 16]), ...LEGS.map(box), ...beats, ...crumbles, ...bonks, door],
+    name: 'Block world', key: 'klosser', wide: WIDE / 2, long: LONG / 2, kill: 0.5, roof: 26, open: [[0, 0, WIDE, LONG]], start: START,
+    pieces: [...BLOCKS.map(box), box([46, 54, 8, 15, 11, 16]), ...LEGS.map(box), ...head, ...arms.flat(), ...beats, ...crumbles, ...bonks, door],
+    trunks: CANDLES.map(([x, z, y]) => ({ x, z, r: 0.1, low: y, top: y + 1 })),
     things: [{ type: 'portal', x: 14, y: 31, turn: 0, colour: 'varm', to: 'martins-kart' }, { type: 'portal', x: 15, y: 3, turn: 2, colour: 'varm', to: 'martins-kart' }],
   });
-  Object.assign(bane, { beats, crumbles, bonks, door, air: 'lek', pressed: 0 });
+  Object.assign(bane, { beats, crumbles, bonks, door, kingArms: arms, air: 'lek', pressed: 0 });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Secret(quest, { hello: 'Everything is blocks!', nuggets: NUGGETS, chest: { at: [26.9, 55.2], turn: 0.5 }, slings: { list: VINES, ...bane.vines }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
   return bane;
@@ -270,7 +278,7 @@ async function build(bane, renderer) {
 
   // Lysene på kaken, og sola.
   const flames = [];
-  for (const [x, z, y] of [[5.6, 31.6, 10], [13.4, 31.6, 10], [5.6, 39.4, 10], [13.4, 39.4, 10], [7.5, 33.5, 12], [11.5, 33.5, 12], [7.5, 37.5, 12], [11.5, 37.5, 12]]) {
+  for (const [x, z, y] of CANDLES) {
     for (let k = 0; k < 5; k++) lay(round, new THREE.CylinderGeometry(0.1, 0.1, 0.2, 12), [x, y + 0.1 + k * 0.2, z], k % 2 ? '#fbf6ea' : '#4f9aa6');
     flames.push({ place: [x, y + 1.02, z, roll(x + z)], size: [0.4, 0.6] });
   }

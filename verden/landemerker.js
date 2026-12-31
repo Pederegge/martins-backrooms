@@ -165,6 +165,31 @@ export function saucer({ hull, glow, rocks, ground }, [x, y, z], r, { turn = 0, 
   }
 }
 
+// Det av skipet du kan støte mot der du kan gå, sør for from: skroget i ruter, og steinene langs kanten.
+export function wreckage(ground, [x, y, z], r, { turn = 0, tilt = 0.5, roll: side = 0 } = {}, from = 0) {
+  const lean = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tilt, turn, side, 'YXZ')).setPosition(x, y, z);
+  const back = lean.clone().invert(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0).transformDirection(lean).y;
+  const [hull, stones, wide] = [[], [], 0.6];
+  for (let a = x - r; a < x + r; a += wide) for (let b = from; b < z + r; b += wide) {
+    const [cx, cz] = [a + wide / 2, b + wide / 2], low = ground(cx, cz);
+    // Skiva gjennom ruta: hvor den er, og hvor tykk den er så langt fra midten.
+    const flat = p.set(0, 1, 0).applyMatrix4(back).y - p.set(0, 0, 0).applyMatrix4(back).y;
+    p.set(cx, 0, cz).applyMatrix4(back);
+    const at = -p.y / flat, far = p.set(cx, at, cz).applyMatrix4(back).length() / r;
+    if (far > 1.01) continue;
+    const top = at + (0.03 + 0.22 * Math.max(0, 1 - far)) * r / up, under = at - (0.03 + 0.2 * Math.max(0, 1 - far)) * r / up;
+    if (under > low + 3.5 || top < low + 0.1) continue;
+    hull.push({ x0: a, x1: a + wide, z0: b, z1: b + wide, h0: top, h1: top, along: 'x', solid: true, thick: top - under });
+  }
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * FULL, big = r * (0.07 + 0.1 * roll(i * 3.1));
+    p.set(Math.sin(a) * r * 1.02, 0, Math.cos(a) * r * 1.02).applyMatrix4(lean);
+    const low = ground(p.x, p.z);
+    if (p.y <= low + 1.2 && p.z > from - 3) stones.push({ x: p.x, z: p.z, r: big * 1.2, top: low + big * 1.1, stand: true });
+  }
+  return { hull, stones };
+}
+
 // En klynge med krystaller. Hver side har sin egen styrke, og spissen er lysest.
 export function crystals(glow, ground, [x, z], size, tint, seed) {
   for (let i = 0; i < 9; i++) {

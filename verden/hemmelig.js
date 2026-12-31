@@ -143,7 +143,7 @@ export const rim = (x, z, r, top, thick, kind, half = 0.22) => { const many = Ma
 export function slant([ax, ay, az], [bx, by, bz], r, parts = 5) {
   return Array.from({ length: parts }, (_, i) => {
     const [t, u] = [i / parts, (i + 1) / parts];
-    return { x: ax + (bx - ax) * (t + u) / 2, z: az + (bz - az) * (t + u) / 2, r, low: ay + (by - ay) * t - 0.1, top: ay + (by - ay) * u - 0.4 };
+    return { x: ax + (bx - ax) * (t + u) / 2, z: az + (bz - az) * (t + u) / 2, r, low: ay + Math.min((by - ay) * t, (by - ay) * u) - 0.1, top: ay + Math.max((by - ay) * t, (by - ay) * u) - 0.4 };
   });
 }
 
