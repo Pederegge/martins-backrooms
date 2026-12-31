@@ -14,8 +14,8 @@ import { Ways } from './villvei.js';
 
 const FIGURES = { vanlig: 'monster', liten: 'monster-liten', kryper: 'monster-kryper', stor: 'monster-stor', hornet: 'monster-hornet', kjempe: 'monster-kjempe' };
 const MOVES = './figurer/angrep.glb';
-// tough er hvor mye de tåler, speed meter i sekundet, bite hva et slag gjør på en mur, grabs hvor mange nøtter den tar, pays bananene du får, og cost hvor mye den teller av en bølge.
-// climbs hopper over murer og kommer opp til deg, throws kaster stein på deg når du står høyt, og horn tar nesten ikke skade av tårn og feller.
+// tough er hvor mye de tåler, speed meter i sekundet, bite hva et slag gjør på en mur, grabs hvor mange nøtter den tar, pays skrapjernet du får, og cost hvor mye den teller av en bølge.
+// climbs hopper over murer og kommer opp til deg, throws kaster stein på deg når du står høyt, og horn tar nesten ikke skade av tårn og feller, bortsett fra spydet til den store buen.
 export const BREEDS = {
   liten: { tough: 2, speed: 2.1, bite: 1.5, pays: 2, cost: 1 },
   vanlig: { tough: 3, speed: 1.55, bite: 2.5, pays: 3, cost: 1.4 },
@@ -111,7 +111,7 @@ class Foe {
     m.strain = m.aura = m.bred = null;
     const { hunter } = m;
     m.rise(kind, { x, z });
-    Object.assign(this, { kind, mark: null, lost: 0, up: true, breed: BREEDS[kind], life: BREEDS[kind].tough * tough, trail: [], think: 0, act: null, climb: null, still: 0, rest: between(0, 1), stun: 0, lean: 0, leap: null, burning: 0, by: '', lane, side: between(-0.8, 0.8), out: LANES[lane].long, hurl: between(1, HURL), called: false, loot: 0, dozy: 0, angry: false, eyed: false });
+    Object.assign(this, { kind, mark: null, lost: 0, up: true, breed: BREEDS[kind], life: BREEDS[kind].tough * tough, trail: [], think: 0, act: null, climb: null, still: 0, rest: between(0, 1), stun: 0, lean: 0, leap: null, burning: 0, wet: 0, icy: false, by: '', lane, side: between(-0.8, 0.8), out: LANES[lane].long, hurl: between(1, HURL), called: false, loot: 0, dozy: 0, angry: false, eyed: false });
     this.full = this.life;
     m.friendly = m.shield = 0;
     m.armour = 0;
@@ -143,7 +143,7 @@ class Foe {
       return false;
     }
     this.by = by;
-    this.life -= this.breed.horn && ['felle', 'tårn'].includes(by) ? much * 0.3 : much;
+    this.life -= this.breed.horn && ['felle', 'tårn', 'lyn'].includes(by) ? much * 0.3 : much;
     if (this.life < 0.02) this.life = 0; // en rest så liten blir rundet til null hos vennene, og da faller den der og ikke her
     m.hurt = 1;
     const front = way ? way.x * Math.sin(m.hunter.turn) + way.z * Math.cos(m.hunter.turn) : -1;
@@ -179,6 +179,7 @@ class Foe {
     const k = 0.09 * m.hurt * m.hurt;
     const lit = this.burning > 0 ? 0.13 + 0.05 * Math.sin(m.time * 17) : 0;
     m.figure.uniforms.uAura.value.set(0.2 * glow + k + lit, 0.013 * glow + k + 0.3 * lit, k);
+    if (this.wet > 0) { const cold = this.icy ? 1.7 : 1; m.figure.uniforms.uAura.value.add(v.set(0.004, 0.035 * cold, 0.075 * cold)); } // vått og kaldt lys
     if (m.aura) m.figure.uniforms.uAura.value.add(v.set(...m.aura)); // mutasjonen eller pynten fra Produsenten, se tvborg.js
     if (this.life <= 0) {
       m.dig(delta, 1, eye, look);
@@ -689,10 +690,10 @@ export class Horde {
   // --- Det du treffer ---
 
   // Den som er nærmest et punkt, innen far fra kroppen.
-  at(point, far) {
+  at(point, far, but = null) {
     let best = null;
     for (const f of this.foes) {
-      if (!f.there) continue;
+      if (!f.there || f === but) continue;
       const y = point.y - f.m.root.position.y;
       if (y < -0.3 || y > 1.75 * f.size) continue;
       const off = Math.hypot(point.x - f.x, point.z - f.z) - 0.38 * f.size;
@@ -705,12 +706,13 @@ export class Horde {
   aims() { return this.foes.filter((f) => f.there).flatMap((f) => [{ foe: f, position: f.middle(), radius: 0.45 * f.size }, { foe: f, position: f.brow(), radius: 0.24 * f.size, head: true }]); }
 
   // Den første en pil går gjennom på veien fra a til b.
-  pierced(a, b) {
+  pierced(a, b, but = []) {
     const way = w.copy(b).sub(a);
     const long = way.length() || 1;
     let best = null;
     for (const { foe, position, radius, head } of this.aims()) {
       const t = THREE.MathUtils.clamp(v.copy(position).sub(a).dot(way) / (long * long), 0, 1);
+      if (but.includes(foe)) continue;
       const off = v.copy(a).addScaledVector(way, t).distanceTo(position);
       if (off > radius + (head ? 0.05 : 0.14)) continue;
       // Hodet teller foran kroppen på den samme.
