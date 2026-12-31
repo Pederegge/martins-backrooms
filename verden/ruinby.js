@@ -356,7 +356,10 @@ export async function build(bane, renderer) {
   // Hvor titanen har plass. Ledninger, gress og bakken teller ikke.
   const high = tallest(piles.flatMap((p) => [p.wall, p.concrete, p.edge, ...(p === piles[0] ? [p.wood] : [])]), WIDE, LONG);
   const roads = new Roads(high, WIDE, LONG);
-  const shore = new Roads(high, WIDE, LONG, 13, WALL.z1 + 4); // og på stranden, når den har kommet ut
+  // Og på stranden, når den har kommet ut. Den vasser i vannkanten, så brygga er ikke trygg. I båten setter den aldri foten.
+  const low = high.slice();
+  for (let z = 1; z < 9; z++) for (let x = 33; x < 38; x++) low[z * WIDE + x] = Math.max(low[z * WIDE + x], 1.9);
+  const shore = new Roads(low, WIDE, LONG, 1, WALL.z1 + 4);
   await rest();
   const offing = new Pile(); // for seg selv, så byen bak muren slipper å tegne det
   whale(offing);
@@ -704,11 +707,14 @@ function stacks(pile) {
   for (let k = 0; k < 4; k++) rock(-36 + k * 4, 14.5 + 1.6 * Math.sin(k * 1.05), -60, 3.6, 2.7, 3.8, k * 9 + 71, 0.2);
 }
 
+// Toppen av strømstolpene. De heller litt hver sin vei.
+const topOf = (n) => [POSTS[n][0] + (roll(n) - 0.5) * 1.6, 7.6, POSTS[n][1] + (roll(n + 3) - 0.5) * 1.6];
+export const tops = () => POSTS.map((_, n) => topOf(n));
+
 function wires(piles) {
   const tops = [];
   for (const [n, [x, z]] of POSTS.entries()) {
-    const lean = [(roll(n) - 0.5) * 1.6, (roll(n + 3) - 0.5) * 1.6];
-    const top = [x + lean[0], 7.6, z + lean[1]];
+    const top = topOf(n);
     const { iron } = piles[chunk(z)];
     iron.rod([x, base.at(x, z) - 0.3, z], top, 0.13, [0.42, 0.33, 0.27], 6);
     iron.rod([top[0] - 1.1, 7, top[2] - 0.2], [top[0] + 1.1, 7.2, top[2] + 0.2], 0.06, [0.42, 0.33, 0.27], 4);
