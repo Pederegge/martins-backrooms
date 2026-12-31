@@ -3,6 +3,9 @@
 import { GRASS } from './bane.js';
 import { load, play } from './lyd.js';
 import { Pulse, loadPulse } from './puls.js';
+import { SeaSong, SONGS } from './havlaat.js';
+import { RaceSong } from './loypelaat.js';
+import { later } from './senere.js';
 import { THEMES } from './tema.js';
 import { between } from './smaatt.js';
 
@@ -11,22 +14,34 @@ const SLOW = 0.62;      // så sakte går den glade sangen når sola er nede
 const SHINING = [1.95, 1.85, 1.75, 1.4, 1.3]; // hvor høyt hjertet spiller på hvert trinn når det skinner
 const UNDER = { jakt: 0.85, fare: 0.8, uro: 0.55 }; // resten av tiden ligger det under, eller er helt stille
 const LOBBY = 1.9;
+const TALLY = 0.6;      // under tellingen mellom to baner i historien, se regnskap.js
 const FLIGHT = 1.35;    // og på flukten hjem
 const ACTS = { laast: 'laast', inn: 'start', knapper: 'start', tunnel: 'ut', fly: 'fly', sikte: 'fly', hyper: 'hyper', hjem: 'jorda' }; // delene i flukt.js og scenene i puls.js
 const PRESENCE = 5;     // så mange desibel løftes alt over bassen, for høyttalerne i brillene har lite bunn
 const CHASE = [20, 45]; // så lenge skinner musikken når en jakt begynner, og så lenge er det til den kan gjøre det igjen
 const VISIT = [30, 40, 75]; // et besøk av fela og hjertet når alt er stille: lengde, og korteste og lengste vei til neste
 const RUSH = 60;        // så mange sekunder er igjen på klokka når musikken går for fullt
+const STANDS = { 'martins-kart': 'labyrint', krone: 'tretopp', kopiene: 'tenke', kjokken: 'tretopp', takene: 'tretopp', maane: 'tretopp' }; // kart med et tema som heter noe annet
 const UNSEEN = 0.6;     // så langt opp går faren før noe har sett deg. Selve jakten kommer først da.
+const NEVER = { romskip: 0.6, ruinbyen: 0.5, storm: 0.5 }; // her er det aldri helt stille, for stillhet høres ut som en feil
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
+const SPENT = 25; // sekunder musikken holder full fart etter at tiden er ute
+
+function silence(heart) {
+  heart.pulse?.stop();
+  heart.gain.disconnect();
+}
 
 export class Score {
-  constructor(context, output, bane) {
+  constructor(context, output, bane, carried = null) {
     this.context = context;
     this.output = output;
     const { music } = bane.settings;
     this.pulsing = Boolean(bane.key);
-    this.silent = Boolean(bane.sea); // under vann er det stille til det siste minuttet
+    this.key = bane.key;
+    this.silent = Boolean(bane.sea); // under vann slår ikke hjertet før noe jager deg. Der er det havlaat.js som spiller
+    const song = this.silent ? SONGS.havet : bane.key === 'jungel' ? SONGS.skogen : SONGS[bane.key]; // flere baner har også en hel låt
+    this.sea = song && this.pulsing ? new SeaSong(context, output, song) : null;
     this.themes = !this.pulsing && music ? [music] : [];
     this.hearts = new Map();
     this.shining = 0;     // hvor mye resten av lyden skal vike, fra 0 til 1
@@ -42,11 +57,17 @@ export class Score {
     this.bright = Boolean(music) && bane.floor.includes(GRASS);
     if (this.themes.length) this.voice(this.themes[0]);
     if (this.bright) this.voice('sol');
-    this.main = THEMES[bane.key] && bane.key !== 'ettliv' ? bane.key : 'spill'; // modusene har hvert sitt tema, se tema.js
+    const own = bane.key === 'arena' ? 'gladiator' : bane.key; // det er den samme arenaen
+    this.main = STANDS[own] ?? (THEMES[own] && own !== 'ettliv' ? own : 'spill'); // modusene har hvert sitt tema, se tema.js
+    this.home = this.main;
     this.span = 0; // sekunder igjen av det temaet holder på med: spille, eller hvile
-    if (this.pulsing) this.heart(this.main);
+    if (carried) { // det spiller videre der det var. Har banen et annet tema, toner det gamle ut under det nye
+      carried.heart.out.connect(output);
+      this.hearts.set(carried.song, carried.heart);
+    }
+    if (this.pulsing) later(() => { if (!this.stopped) this.heart(this.main); });
     if (bane.key === 'romskip') this.heart('flukt'); // klar til du har funnet romjageren
-    else if (bane.things.some((t) => t.type === 'monster')) for (const name of ['puls', ...HUNTS]) load(context, `musikk-${name}`).catch(() => {});
+    else if (bane.things.some((t) => t.type === 'monster')) for (const name of ['puls', ...HUNTS]) later(() => { load(context, `musikk-${name}`).catch(() => {}); });
   }
 
   // Et stykke som spilles i sløyfe. Det startes første gang det trengs.
@@ -70,7 +91,8 @@ export class Score {
     if (!h) {
       h = { gain: this.context.createGain(), target: 0, rest: 9 };
       h.gain.gain.value = 0;
-      h.gain.connect(new BiquadFilterNode(this.context, { type: 'highshelf', frequency: 250, gain: PRESENCE })).connect(this.output);
+      h.out = new BiquadFilterNode(this.context, { type: 'highshelf', frequency: 250, gain: PRESENCE });
+      h.gain.connect(h.out).connect(this.output);
       this.hearts.set(song, h);
       loadPulse(song).then((buffers) => {
         if (!this.stopped) h.pulse = new Pulse(this.context, buffers, h.gain, song);
@@ -86,7 +108,7 @@ export class Score {
       const level = name === song ? loud : 0;
       if (h.target !== level) {
         h.target = level;
-        h.gain.gain.setTargetAtTime(level, this.context.currentTime, level > 0.8 ? 0.15 : 1.2);
+        h.gain.gain.setTargetAtTime(level, this.context.currentTime, level > 0.8 && !THEMES[name]?.mild ? 0.15 : THEMES[song]?.cuts ? 0.3 : 1.2);
       }
       if (level && h.rest > 4 && h.pulse) h.pulse.calm(Math.floor(Math.random() * 4)); // den har hvilt og begynner rolig et annet sted
       h.rest = level ? 0 : h.rest + delta;
@@ -106,7 +128,7 @@ export class Score {
     const size = ['rolig', 'jakt', 'stor'];
     if (this.moment && size.indexOf(kind) < size.indexOf(this.moment.kind)) return;
     if (kind === 'rolig' && this.main !== 'spill') return; // temaene har sine egne pauser
-    if (kind === 'rolig' && this.hearts.get('spill').rest < 4) this.hearts.get('spill').pulse?.calm();
+    if (kind === 'rolig' && this.hearts.get('spill')?.rest < 4) this.hearts.get('spill').pulse?.calm();
     this.moment = { kind, left: seconds };
   }
 
@@ -128,16 +150,33 @@ export class Score {
     v.gain.gain.setTargetAtTime(level, this.context.currentTime, seconds / 3);
   }
 
-  // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. Svarer ja i det øyeblikket jakten begynner.
-  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1 } = {}) {
-    if (theme && this.pulsing && theme !== this.main) { this.main = theme; this.heart(theme); }
+  // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. watched er sann når noe er ute etter deg uten at du merker det ennå. race er løpet du er i, se loypelaat.js, og near når du står på plassen der det begynner. turns er sann når scenen snur, så høydepunktet som er i gang, må vike for temaet dens. song er navnet på låta stedet ber om, se havlaat.js. Svarer ja i det øyeblikket jakten begynner.
+  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1, watched = false, race = null, turns = false, song = null } = {}) {
+    if (song && this.pulsing) { if (this.sea) this.sea.pick(SONGS[song]); else this.sea = new SeaSong(this.context, this.output, SONGS[song]); }
+    this.sea?.update(delta, (song || !(this.sea.song.asked || theme)) && !watched && !hunted && tension < this.sea.song.calm && !only && !act && !this.moment && this.hunting <= 0 && (left === null || left > RUSH + 5 || this.silent));
+    if (race && !this.race) this.race = new RaceSong(this.context, this.output); // hentes når du nærmer deg gongene
+    this.race?.update(race?.near ? null : race);
+    if (this.race?.playing) {
+      for (const name of this.voices.keys()) this.fade(name, 0, 0.6);
+      this.moment = null;
+      this.shining = 0.6;
+      this.beat(delta, null);
+      return false;
+    }
+    if (turns) this.moment = null;
+    const wanted = theme ?? this.home; // en scene kan be om et annet tema en stund
+    if (this.pulsing && wanted !== this.main) { this.main = wanted; this.heart(wanted); this.span = 0; this.resting = true; }
     const { main } = this;
+    const storied = ['spill', 'ettliv'].includes(main) || THEMES[main]?.story; // disse har jakten og det siste minuttet fra historien
     // Det siste minuttet går foran alt annet, til banen er klart eller du mister et liv. Er tiden ute, står left på 0.
-    if (this.pulsing && left !== null && left <= RUSH) {
+    // Da tikker klokka ikke lenger, og etter en stund er det bare uro igjen, til noe jager deg.
+    this.spent = left === 0 ? (this.spent ?? 0) + delta : 0;
+    if (this.spent > SPENT) tension = Math.max(tension, 0.6);
+    else if (this.pulsing && left !== null && left <= RUSH && (!this.silent || hunted || this.hunting > 0)) { // i havet kommer spenningen først når noe jager deg
       for (const name of this.voices.keys()) this.fade(name, 0, 1);
       this.moment = null;
       this.shining = 1;
-      this.beat(delta, main === 'ettliv' ? main : 'spill', 1, { rush: RUSH - left, level: SHINING[4] });
+      this.beat(delta, storied ? main : 'spill', 1, { rush: RUSH - left, clock: left > 0, level: SHINING[4] });
       return false;
     }
     if (this.pulsing && ACTS[act]) { // flukten hjem har sin egen musikk hele veien, fra du løper mot romjageren
@@ -157,7 +196,7 @@ export class Score {
       this.shining = 1;
       this.since = 0;
       // Et tema tar i med alt det har. Historien låner musikken fra det siste minuttet.
-      this.beat(delta, main, 1, main === 'spill' || main === 'ettliv' ? { rush: 24, clock: false, level: SHINING[4] } : { heat: 1, level: SHINING[3] });
+      this.beat(delta, main, 1, storied ? { rush: 24, clock: false, level: SHINING[4] } : { heat: 1, level: SHINING[3] });
       return false;
     }
     if (only) {
@@ -165,9 +204,10 @@ export class Score {
       const lobby = only === 'lobby' && this.pulsing;
       this.moment = null;
       this.shining = lobby ? 0.85 : only === 'hjem' ? 0.7 : 0;
-      this.beat(delta, lobby ? 'lobby' : null, 0, { level: LOBBY * quiet });
+      const tally = only === 'regnskap' && this.pulsing;
+      this.beat(delta, lobby ? 'lobby' : tally ? main : null, 0, { level: tally ? TALLY : LOBBY * quiet });
       for (const name of this.voices.keys()) if (name !== only) this.fade(name, 0, 2);
-      if (!lobby) this.fade(only, only === 'hjem' ? 0.9 : 0.6, only === 'hjem' ? 1.5 : 4);
+      if (!lobby && !tally && only !== 'stille') this.fade(only, only === 'hjem' ? 0.9 : 0.6, only === 'hjem' ? 1.5 : 4);
       return false;
     }
     for (const name of this.voices.keys()) if (![...this.themes, ...HUNTS, 'sol', 'puls'].includes(name)) this.fade(name, 0, 3);
@@ -186,13 +226,14 @@ export class Score {
       this.since += delta;
       if (chasing && this.since > CHASE[1]) this.shine('jakt', CHASE[0]);
       const theme = THEMES[main];
-      const low = chasing ? UNDER.jakt : theme ? this.under(delta, theme) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? UNDER.uro : 0;
-      if (!theme && !this.moment && !low && dark && (this.visit -= delta) <= 0) this.shine('rolig', VISIT[0]);
+      const floor = NEVER[this.key] ?? 0;
+      const low = chasing ? UNDER.jakt : this.sea?.playing || (main === this.home && this.sea?.song.alone && tension < this.sea.song.calm) ? 0 : theme ? this.under(delta, theme) * (theme.swells ? 0.4 + 0.06 * Math.round(10 * Math.min(1, heat)) : 1) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
+      if (!theme && !this.sea && !this.moment && !low && dark && (this.visit -= delta) <= 0) this.shine('rolig', VISIT[0]);
       const kind = this.moment?.kind;
       if (kind === 'jakt') this.since = 0;
-      const { pulse } = this.hearts.get(main);
-      this.shining = kind ? 1 : 0;
-      const danger = kind === 'jakt' || chasing ? 1 : kind ? 0 : Math.min(tension, UNSEEN);
+      const pulse = this.hearts.get(main)?.pulse;
+      this.shining = kind ? 1 : this.sea?.playing ? 0.45 : 0;
+      const danger = kind === 'jakt' || chasing ? 1 : kind ? 0 : theme?.leaps ? UNSEEN * heat : Math.min(tension, UNSEEN);
       this.beat(delta, kind || low ? main : null, danger, { heat, level: kind ? SHINING[pulse?.step ?? 0] : low });
       return began && !pulse; // hjertet har sitt eget slag når jakten begynner
     }
@@ -212,12 +253,20 @@ export class Score {
     return began;
   }
 
+  // Tar ut hjertet som slår nå, så neste bane kan ha det videre.
+  release() {
+    const heart = this.hearts.get(this.main);
+    if (!heart?.pulse) return null;
+    this.hearts.delete(this.main);
+    heart.out.disconnect();
+    return { song: this.main, heart };
+  }
+
   stop() {
     this.stopped = true;
-    for (const h of this.hearts.values()) {
-      h.pulse?.stop();
-      h.gain.disconnect();
-    }
+    this.sea?.stop();
+    this.race?.stop();
+    for (const h of this.hearts.values()) silence(h);
     for (const v of this.voices.values()) {
       v.source?.stop();
       v.gain.disconnect();

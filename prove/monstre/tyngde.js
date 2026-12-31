@@ -146,7 +146,7 @@ export class Weight {
     const worn = m.opened > 0 || this.weak > 0.5 || this.rage > 0.5 || hunter.tired > 0 ? 1 : hunter.state === 'jager' ? 0.6 : 0;
     this.air = (this.air ?? Math.random() * 6) + delta * lerp(1.5, 5.2, worn) / size ** 0.5;
     // Lite igjen: det henger med hodet og drar seg skjevt av gårde. Rasende: lavt, framover og skjelvende.
-    const part = m.kind.health > 1 ? m.health / m.kind.health : 1;
+    const part = m.kind.health > 1 ? m.health / (m.full ?? m.kind.health) : 1;
     const ease = 1 - Math.exp(-3 * delta);
     this.weak = lerp(this.weak ?? 0, loose && part < 0.4 && !m.fury ? 1 : 0, ease);
     this.rage = lerp(this.rage ?? 0, loose && m.fury && !m.roar ? 1 : 0, ease);

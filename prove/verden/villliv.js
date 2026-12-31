@@ -1,6 +1,7 @@
 // Livet i den store jungelen når dere ikke leker sisten. Apene bader, stuper, spretter på sopp, bygger en flåte, løper etter hverandre,
 // sitter høyt oppe og ser utover, og kommer bort og blir med deg. Om natten samles de rundt bålet.
 import * as THREE from 'three';
+import { SURFACE } from './vann.js';
 import { Bot, between, gap } from './medspillere.js';
 import { Pile, air } from './ruinlys.js';
 import { FIRE, MUSHROOMS, ground } from './villmark.js';
@@ -20,7 +21,7 @@ const WATER = -0.45;
 
 const at = (x, z, h = ground.at(x, z)) => ({ x, z, h });
 const POOL = [at(65, 50.8), at(70.5, 51.3), at(77, 51.2), at(83.6, 50.3)];
-const LOOKOUTS = [at(50, 80), at(40, 50, 2.6), at(44, 43, 5.2), at(104.6, 69.4, 5), at(103, 95, 5), at(121.6, 69.6, 8), at(36, 120, 8.2), at(88, 45.5), at(94, 62), at(66, 90), at(60, 73)];
+const LOOKOUTS = [at(50, 80), at(40, 50, 2.6), at(44, 43, 5.2), at(104.6, 69.4, 13), at(103, 95, 13), at(121.6, 69.6, 16), at(36, 120, 8.2), at(88, 45.5), at(94, 62), at(66, 90), at(60, 73)];
 const CAPS = [0, 1, 17];                        // soppene de kommer opp på
 const SEATS = [0.9, 2.1, 3.3, 4.5, 5.6].map((a) => at(FIRE.x + Math.sin(a) * 1.85, FIRE.z + Math.cos(a) * 1.85));
 const RUNS = [at(84, 94), at(66, 76), at(88, 86), at(64, 82), at(70, 62), at(80, 64), at(76, 90), at(66, 97), at(92, 82), at(58, 82)];
@@ -115,7 +116,7 @@ export class Resident extends Bot {
       act.up = between(0.7, 1.7);
       act.long = 0.9 * Math.sqrt(act.up);
       act.roll = act.up > 1.1 && Math.random() < 0.6;
-      this.squad.bane.scenery.mushrooms.hit(cap.i, air.uTime.value);
+      if (cap.hit) cap.hit(); else this.squad.bane.scenery.mushrooms.hit(cap.i, air.uTime.value);
       if (gap(this.squad.game.head, this) < 16) this.sound?.from('kroppsfall', [cap.x, cap.h, cap.z], { level: 0.4, rate: 1.9, reach: 3 });
       if (act.roll) this.cry('sjimp-glad', 0.9);
     }
@@ -176,7 +177,7 @@ export class Life {
   // --- Hva de vil ---
 
   // Hvor mange andre som er på vei til det samme.
-  taken(b, kind, spot = null) { return this.tag.bots.filter((o) => o !== b && o.plan?.kind === kind && (!spot || o.plan.at === spot)).length; }
+  taken(b, kind, spot = null) { return this.tag.bots.filter((o) => o !== b && o.who.pal === undefined && o.plan?.kind === kind && (!spot || o.plan.at === spot)).length; }
 
   choose(b) {
     const { head } = this.game;
@@ -211,11 +212,31 @@ export class Life {
     return plan;
   }
 
+  // Et sted like ved deg, for en venn som er med. Henger du i et tre, venter den til du er nede.
+  beside() {
+    const { head, forward } = this.game;
+    const h = this.tag.feet;
+    if (head.y - h > 2) return null;
+    const way = Math.atan2(forward.x, forward.z);
+    for (const a of [2.4, -2.4, 3.1, 1.2, -1.2]) { const p = { x: head.x + 1.8 * Math.sin(way + a), z: head.z + 1.8 * Math.cos(way + a) }; if (this.tag.ways.open(p.x, p.z, h) && Math.abs(this.tag.ways.floor(p.x, p.z, h) - h) < 0.6) return p; }
+    return null;
+  }
+
+  // En av vennene dine går etter deg hele tiden. Kommer den ikke fram, dukker den opp hos deg.
+  tags(b, delta) {
+    if (b.plan?.kind !== 'along') { this.drop(b); b.plan = { kind: 'along', time: 0, long: Infinity, there: false, tries: 0 }; b.trail = null; }
+    const far = gap(b, this.game.head) + Math.abs(b.chimp.ground - this.tag.feet);
+    b.lost = far > 9 ? (b.lost ?? 0) + delta : 0;
+    if (far > 40 || b.lost > 9) { const at = this.beside(); if (at) { b.lost = 0; b.leave(); b.trail = null; Object.assign(b.chimp, { ...at, ground: this.tag.feet }); b.was = b.chimp.ground; b.join(); } }
+    return this.along(b, b.plan, delta) ?? this.stay(b);
+  }
+
   // Svarer som et ønske til Bot: et sted den skal, eller noe den skal gjøre der den er.
   update(b, delta) {
     this.quiet -= delta / Math.max(1, this.tag.bots.length);
     if (b.tied || b.pause > 0) return null;
     if (this.meet(b, delta)) return null;
+    if (b.who.pal !== undefined) return this.tags(b, delta);
     if (!b.plan || (b.plan.time > b.plan.long && !b.plan.busy)) { this.drop(b); b.plan = { time: 0, there: false, tries: 0, ...this.choose(b) }; b.did = b.plan.kind; b.trail = null; }
     const { plan } = b;
     if (!plan.at || plan.there) plan.time += delta; else if ((plan.tries += delta) > 75) { this.drop(b); return null; } // kom ikke fram
@@ -389,7 +410,7 @@ export class Life {
     const spot = { x: head.x + Math.sin(way) * 2.3, z: head.z + Math.cos(way) * 2.3 };
     spot.h = this.tag.ways.floor(spot.x, spot.z, h);
     const far = gap(b, head);
-    if (far > 45) { plan.time = Infinity; return null; }
+    if (far > 45 && b.who.pal === undefined) { plan.time = Infinity; return null; }
     if (far < 1.7 && plan.near) return this.stay(b);
     plan.near = far < (plan.near ? 4.2 : 2.9) && Math.abs(b.chimp.ground - h) < 1.5;
     if (plan.near || !this.tag.ways.open(spot.x, spot.z, spot.h) || Math.abs(spot.h - h) > 1) return far < 5 ? this.stay(b) : this.tag.go(b, delta, { x: head.x, z: head.z, h }, JOG) ?? null;
@@ -408,15 +429,15 @@ export class Life {
   }
 
   splash(p, big = 1) {
-    this.game.world.puffs?.ring(p.x, Math.max(0.05, p.y), p.z, 0.5 * big, { many: Math.round(4 + 4 * big), size: 0.5 * big, seconds: 0.8, up: 1.3 * big });
+    if (gap(p, this.game.head) < 30) this.game.water.spray.burst(p.x, SURFACE, p.z, Math.min(1, 0.55 * big));
     if (gap(p, this.game.head) < 20) this.game.sound?.from('plaskstor', [p.x, 0, p.z], { level: 0.35 * big, rate: 1.9 - 0.7 * big + 0.2 * Math.random(), reach: 4 });
   }
 
   tick() {
     if (this.shown !== this.laid) { this.shown = this.laid; this.raft.geometry.setDrawRange(0, this.ends[this.laid - 1]); }
     const { head } = this.game;
-    this.raft.visible = gap(RAFT, head) < 55;
-    this.heap.visible = gap(STACK, head) < 45 && this.laid < DONE;
+    this.raft.visible = gap(RAFT, head) < 26;
+    this.heap.visible = gap(STACK, head) < 26 && this.laid < DONE;
     const b = this.carrier;
     if (!b) return;
     this.load.position.copy(b.at(0, 1.04, 0.05));

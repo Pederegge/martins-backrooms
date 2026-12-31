@@ -1,5 +1,7 @@
 // Vaktene ved håndtakene i byen og ved portalen på øya. De går vakt, og stormer mot deg når de ser deg. Et kast feller dem.
+import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { air } from './ruinlys.js';
 import { Limp } from './slapp.js';
 import { Poise } from '../monstre/tyngde.js';
@@ -17,18 +19,35 @@ export const GUARD = {
   alarm: 1.5,       // så lenge stopper den og brøler før den løper
   stabs: 1.55,      // så nær må den være for å stikke etter deg
   spear: [0.65, 1.7], // spydet treffer etter så mange sekunder, og når så langt
-  gone: 7,          // så lenge blir den liggende
+  dazed: 0.8,       // så lenge vakler den før knærne svikter
+  gone: 7.5,        // så lenge er den slått ut til sammen
   sinks: 1.4,       // og så lenge bruker den på å synke ned i støvet til slutt
 };
-const FILE = './figurer/vakt-lett.glb';
+const FILE = './figurer/vakt-2.glb';
+const ROUGH = './figurer/vakt-2-fjern.bin'; // de samme hjørnene med en femdel av trekantene, laget med verktoy/fjern.mjs
 const STAND_IN = './figurer/romvesen-2.glb'; // til den ordentlige er ferdig
 const SMALL = 0.62;
 
+const AWAY = [7, 8];       // lenger unna enn dette tegnes den grovt, og nærmere enn det første tegnes den fint igjen
+const ROOM = 3;            // er ikke noe innenfor så mange meter fra den i bildet, tegnes den ikke
+const STAGGER = 0.4;       // meter den vakler bakover
+const STARS = { count: 4, wide: 0.27, big: 0.055, turns: 2.4 }; // stjernene over hodet på en som er slått ut
+
 const smooth = THREE.MathUtils.smoothstep;
+const v = new THREE.Vector3();
 
 let file = null;
+// Kroppen til bruk på avstand, i file.rough når den er hentet. Ingen venter på den, og uten den tegnes vakten fint hele tiden.
+async function loadRough(file) {
+  try {
+    const answer = await fetch(new URL(`../monstre/${ROUGH}`, import.meta.url));
+    if (!answer.ok) return;
+    const index = new Uint16Array(await answer.arrayBuffer());
+    file.rough = new THREE.BufferGeometry().setIndex(new THREE.BufferAttribute(index, 1));
+  } catch { /* den fine brukes */ }
+}
 export function loadGuards() {
-  file ??= loadFigure(FILE).then((f) => ({ f, real: true })).catch(() => loadFigure(STAND_IN).then((f) => ({ f, real: false })));
+  file ??= loadFigure(FILE).then((f) => { const out = { f, real: true, rough: null }; loadRough(out); return out; }).catch(() => loadFigure(STAND_IN).then((f) => ({ f, real: false })));
   return file;
 }
 
@@ -43,16 +62,22 @@ export const outside = {
   },
 };
 
-// Et skilt over hodet: gult når den hører deg, rødt når den kommer.
+// Et øye over hodet, det samme som du ser foran deg når du blir oppdaget. Gult og på gløtt når den hører deg, rødt og vidåpent når den kommer.
 const sign = () => {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.ShaderMaterial({
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.5), new THREE.ShaderMaterial({
     uniforms: { ...air, uRed: { value: 0 }, uMuch: { value: 0 } }, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy; gl_Position = projectionMatrix * c; }',
+    vertexShader: 'varying vec2 vAt; void main() { vAt = (uv * 2.0 - 1.0) * vec2(1.7, 1.0); vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy; gl_Position = projectionMatrix * c; }',
     fragmentShader: `uniform float uRed, uMuch; varying vec2 vAt;
       void main() {
-        float bar = smoothstep(0.17, 0.12, abs(vAt.x) + 0.06 * (1.0 - vAt.y)) * step(-0.25, vAt.y) * step(vAt.y, 0.9);
-        float dot_ = smoothstep(0.19, 0.14, length(vAt - vec2(0.0, -0.6)));
-        gl_FragColor = vec4(mix(vec3(1.0, 0.75, 0.1), vec3(1.0, 0.08, 0.03), uRed), max(bar, dot_) * uMuch);
+        float inside = mix(0.5, 0.82, uRed) * uMuch * (1.0 - vAt.x * vAt.x / 2.2) - abs(vAt.y);
+        float soft = fwidth(vAt.y) * 1.5;
+        float line = smoothstep(0.13 + soft, 0.13, abs(inside)) * step(abs(vAt.x), 1.5);
+        float ball = smoothstep(0.48 + soft, 0.48, length(vAt)) * smoothstep(0.0, soft, inside);
+        float slit = smoothstep(0.12, 0.12 - soft, abs(vAt.x) + 0.16 * abs(vAt.y));
+        float a = max(line, ball * (1.0 - slit));
+        float back = 0.6 * smoothstep(-0.12, 0.1, inside);
+        vec3 tone = mix(vec3(1.0, 0.75, 0.1), vec3(1.0, 0.08, 0.03), uRed);
+        gl_FragColor = vec4(tone * a / max(max(a, back), 0.001), max(a, back) * smoothstep(0.02, 0.2, uMuch));
         #include <colorspace_fragment>
       }`,
   }));
@@ -60,22 +85,43 @@ const sign = () => {
   return m;
 };
 
+// Stjerner som går i ring over hodet, så du ser at den er slått ut og ikke noe verre.
+const dizzy = () => {
+  const { count, wide, big } = STARS;
+  const star = new THREE.Shape(Array.from({ length: 10 }, (_, i) => new THREE.Vector2(Math.sin(i * Math.PI / 5), Math.cos(i * Math.PI / 5)).multiplyScalar(big * (i % 2 ? 0.45 : 1))));
+  const shapes = Array.from({ length: count }, (_, i) => new THREE.ExtrudeGeometry(star, { depth: 0.012, bevelEnabled: false }).translate(0, 0, wide).rotateY((i / count) * 2 * Math.PI));
+  const m = new THREE.Mesh(mergeGeometries(shapes), new THREE.MeshBasicMaterial({ color: '#e8c65a', side: THREE.DoubleSide }));
+  for (const g of shapes) g.dispose();
+  m.visible = false;
+  return m;
+};
+
 export class Guard {
-  constructor({ f, real }, game, bane, group, home, { round = 2.4 } = {}) {
+  constructor(file, game, bane, group, home, { round = 2.4 } = {}) {
+    const { f, real } = file;
     Object.assign(this, { game, bane, home, round, real });
-    this.figure = new Figure(f, outside, { own: true });
+    this.figure = new Figure(f, outside, { own: true, form: formOf('vakt') });
     this.root = new THREE.Group();
     this.root.add(this.figure.root);
     this.figure.spot = this.root.position;
     this.shadow = new GroundShadow(this.root);
     this.figure.root.scale.setScalar(real ? 1 : SMALL);
+    for (const m of this.figure.meshes) {
+      if (!m.isSkinnedMesh) continue;
+      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), ROOM); // romslig nok til at den kan falle og stikke uten å bli borte
+      m.frustumCulled = true;
+    }
+    const body = this.figure.meshes.find((m) => m.name === 'Kropp');
+    if (body) this.body = { mesh: body, fine: body.geometry, file };
     this.sign = sign();
-    this.sign.position.y = 2.35;
+    this.sign.position.y = 2.4;
     this.root.add(this.sign);
+    this.stars = dizzy();
+    group.add(this.stars);
     group.add(this.root);
     this.voice = new Voice(game.context, bane, game.sound.master, 0.9);
     this.poise = real ? new Poise(this.figure, this.voice) : null;
-    if (real) { this.figure.uniforms.uSkin.value = 0.6; this.figure.uniforms.uWet.value = 0.3; } // huden skinner litt, og tåler nærbilde
+    if (real) { this.figure.uniforms.uSkin.value = 0.6; this.figure.uniforms.uWet.value = 0.12; } // tåler nærbilde, og stålet skinner så vidt
     this.position = new THREE.Vector3(); // midt på kroppen, til kastene
     this.radius = 0.62;
     this.reset();
@@ -92,7 +138,9 @@ export class Guard {
     this.goal = null;
     this.wait = Math.random() * 2;
     this.fall = 0;
-    this.limp = null;
+    this.limp = this.drops = null;
+    this.figure.bones.Bryst?.scale.setScalar(1);
+    this.stars.visible = false;
     this.root.visible = true;
     this.poise?.reset();
     this.figure.play('Stå');
@@ -110,16 +158,47 @@ export class Guard {
     if (this.real) {
       const push = new THREE.Vector3(speed.x, 0, speed.z);
       if (push.lengthSq() < 0.01) push.set(Math.sin(this.heading), 0, Math.cos(this.heading)).negate();
-      push.setLength(THREE.MathUtils.clamp(push.length() * 0.3, 2.1, 3.4)).setY(0.5);
-      const { bane } = this;
-      this.limp = new Limp(this.figure, push, new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(running), {
-        at, floor: (x, z, y) => bane.floorFor(x, z, y), inside: (x, z) => bane.clearAt(x, z, 0.15), trunks: bane.trunks,
-        onLand: (p) => { this.game.sound?.from('kroppsfall', p.toArray(), { level: 1.5, reach: 4 }); this.game.world.puffs?.puff(p.x, p.y - 0.1, p.z, 0.9, 1.2, 0, 0.35, 0); },
-      });
+      this.drops = { push: push.setLength(THREE.MathUtils.clamp(push.length() * 0.3, 2.1, 3.4) * (this.flung ?? 1)), running, at };
+      this.figure.play('Svimmel', { once: true, fade: 0.06 });
     } else this.figure.play('Fall', { once: true, fade: 0.08 });
     this.voice.once('hyl2', 0.7, undefined, 1.3);
     this.game.shudder?.(0.6, 90);
     this.onFall?.(this);
+  }
+
+  // Slått ut: først vakler den og tar seg til hodet, så svikter knærne, og så ligger den og puster.
+  down(delta) {
+    const { limp, drops, bane, time, stars } = this;
+    this.fall = Math.min(1, this.fall + delta * 2.6);
+    this.root.visible = time < GUARD.gone;
+    stars.visible = this.root.visible && time > 0.25 && time < GUARD.gone - GUARD.sinks;
+    if (time > GUARD.gone) { this.state = 'borte'; return; }
+    if (limp) {
+      limp.update(delta);
+      this.figure.bones.Bryst.scale.setScalar(1 + (limp.done ? 0.025 * Math.sin(time * 2.6) : 0));
+    } else if (drops) {
+      const dazed = this.flung ? 0.06 : GUARD.dazed; // slås den bort, letter den med en gang
+      const long = (STAGGER / GUARD.dazed) * delta * (1 - smooth(time, 0.1, GUARD.dazed));
+      const [x, z] = [this.x + drops.push.x * long, this.z + drops.push.z * long];
+      if (bane.clearAt(x, z, 0.35)) Object.assign(this, { x, z });
+      if (time > dazed) this.drop();
+    }
+    if (!stars.visible) return;
+    this.figure.bones.Hode.getWorldPosition(v);
+    stars.position.set(v.x, v.y + (limp ? 0.42 : 0.62), v.z);
+    stars.rotation.y += delta * STARS.turns;
+  }
+
+  // Kroppen gir etter. Den faller den veien slaget gikk.
+  drop() {
+    const { drops: { push, running, at }, bane } = this;
+    this.drops = null;
+    this.figure.root.updateWorldMatrix(true, true);
+    this.limp = new Limp(this.figure, push.clone().multiplyScalar(0.62).setY(this.flung ? 1.6 : 0), new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)).multiplyScalar(running * 0.3), {
+      at, floor: (x, z, y) => bane.floorFor(x, z, y), inside: (x, z) => bane.clearAt(x, z, 0.15), trunks: bane.trunks,
+      onLand: (p) => { this.game.sound?.from('kroppsfall', p.toArray(), { level: 1.5, reach: 4 }); this.game.world.puffs?.puff(p.x, p.y - 0.1, p.z, 0.9, 1.2, 0, 0.35, 0); },
+    });
+    this.voice.once('knurr', 0.5, undefined, 0.75);
   }
 
   // Ser den deg? Den må være på samme høyde, og husene er i veien.
@@ -157,10 +236,7 @@ export class Guard {
     let what = null;
     let show = 0;
     if (this.state === 'nede') {
-      this.fall = Math.min(1, this.fall + delta * 2.6);
-      this.limp?.update(delta);
-      this.root.visible = this.time < GUARD.gone;
-      if (this.time > GUARD.gone) { this.state = 'borte'; }
+      this.down(delta);
     } else if (this.state === 'vakt') {
       if (!blind && this.sees(head)) { this.state = 'brøl'; this.time = 0; this.voice.once('knurr', 1, undefined, 1.25); this.figure.play('Angrep', { once: true, fade: 0.1 }); } else {
         this.wait -= delta;
@@ -207,8 +283,16 @@ export class Guard {
       const lean = this.state === 'jager' ? 0.35 : 0.08;
       this.figure.root.rotation.set(lean * (1 - s) - 1.5 * s, 0, 0.05 * Math.sin(air.uTime.value * 1.3 + this.turn));
     }
-    this.sign.visible = this.up;
+    this.sign.visible = this.up && this.sign.material.uniforms.uMuch.value > 0.01;
     this.position.set(this.x, this.y + 1.15, this.z);
+    if (this.body?.file.rough) {
+      const { mesh, fine, file: { rough } } = this.body;
+      const far = flat(this, this.game.head);
+      if (far > AWAY[1]) {
+        for (const [name, points] of Object.entries(fine.attributes)) if (!rough.attributes[name]) rough.setAttribute(name, points); // de samme hjørnene
+        mesh.geometry = rough;
+      } else if (far < AWAY[0]) mesh.geometry = fine;
+    }
     this.figure.update(delta, this.game.head);
     if (this.up) this.poise?.update(delta, { x: this.x, y: this.y, z: this.z, heading: this.heading, look: this.watching(), eager: this.keen });
     this.shadow.lay(this.x, this.y, this.z, 0.8 * (this.state === 'nede' ? 1 - smooth(this.time, GUARD.gone - GUARD.sinks, GUARD.gone) : 1), this.figure);
@@ -222,12 +306,15 @@ export class Guard {
   watching() { return this.keen ? this.game.head : this.lure ? { x: this.lure.x, y: this.y + 1, z: this.lure.z } : null; }
 
   // Titanen tråkket på den.
-  crush() { if (this.up) { this.hit({ x: 0, z: 1 }); this.root.visible = false; this.state = 'borte'; } }
+  crush() { if (this.up) { this.hit({ x: 0, z: 1 }); this.root.visible = this.stars.visible = false; this.state = 'borte'; } }
 
   dispose() {
     this.voice.stop?.();
     this.sign.geometry.dispose();
     this.sign.material.dispose();
+    this.stars.geometry.dispose();
+    this.stars.material.dispose();
+    this.stars.removeFromParent();
     this.figure.dispose();
     this.root.removeFromParent();
   }

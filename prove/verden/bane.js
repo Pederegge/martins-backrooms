@@ -1,12 +1,14 @@
 // En bane er kartet Martin tegner. Denne filen vet hvordan den lagres, leses og deles.
 // Kartet består av ruter på 2 x 2 meter. Vegger står på strekene mellom rutene.
+import { addGates } from './plantegning.js';
 import { sameJson } from './samme.js';
 import { addSecrets } from './skjult.js';
-import { movePortal } from './steder.js';
+import { movePortal, sinkPearls } from './steder.js';
 
 export const SIZE = 32;      // antall ruter i hver retning
 export const CELL = 2;       // meter per rute
 export const HEIGHT = 2.7;   // meter fra gulv til tak
+export const LOFT = 3.7;     // og i lobbyen, der det er høyere
 export const POOL = 0.38;    // hvor dypt vannet er, i meter
 export const DEEP = 1.9;     // dypt vann, der man må svømme
 export const SEA = 16;       // havet: her dykker man
@@ -41,6 +43,11 @@ export const LAMP_COLOURS = {
   gronn: { name: 'Grønn', rgb: [0.2, 1, 0.3], css: '#5dff7a' },
   bla: { name: 'Blå', rgb: [0.15, 0.35, 1], css: '#5a8cff' },
   lilla: { name: 'Lilla', rgb: [0.62, 0.2, 1], css: '#b56cff' },
+  // Matte og svake, til steder som skal være skumle: gamle rør, skitne glass og pærer som holder på å dø.
+  syk: { name: 'Matt grønn', rgb: [0.46, 0.6, 0.45], css: '#8fae8c' },
+  kald: { name: 'Matt blå', rgb: [0.36, 0.46, 0.58], css: '#7e93ad' },
+  rust: { name: 'Matt rust', rgb: [0.64, 0.28, 0.13], css: '#b8744c' },
+  sot: { name: 'Matt gul', rgb: [0.5, 0.41, 0.27], css: '#a98a57' },
 };
 export const LAMP_MODES = { lyser: 'Lyser', flimrer: 'Flimrer', odelagt: 'Ødelagt' };
 
@@ -78,7 +85,7 @@ export const THINGS = [
 ];
 
 // Kart en portal kan føre til, og hvor de ligger.
-export const MAPS = { 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', ettliv: './ett-liv.js', gjemsel: './gjemsel.js', kokos: './kokos.js', tretopp: './tretopp.js', klosser: './klosser.js', lava: './lava.js', jungel: './villmark.js', ting: './tinglek.js' };
+export const MAPS = { kjokken: './kjokken.js', takene: './takene.js', maane: './maane.js', duell: './gullape.js', 'martins-kart': './rom/martins-kart.json', romskip: './rom/romskip.json', havet: './rom/havet.json', ruinbyen: './ruinby.js', oya: './oya.js', bum: './rom/bum.json', arena: './rom/arena.json', kopiene: './kopiene.js', gladiator: './gladiator.js', monsteret: './bli-monster.js', uendelig: './uendelig.js', bossjakt: './bossjakt.js', ettliv: './ett-liv.js', sandbox: './sandkasse.js', kokos: './kokos.js', tretopp: './tretopp.js', klosser: './klosser.js', lava: './lava.js', jungel: './villmark.js', krone: './krone.js', overlev: './overlev.js', ting: './statuelek.js' };
 
 export const cellIndex = (x, y) => y * SIZE + x;
 const EDGES = SIZE + 1;
@@ -123,6 +130,12 @@ export class Bane {
     return this.holeAt(x, y) ? HOLE : [0, POOL, DEEP, 0, SEA][this.waterAt(x, y)];
   }
 
+  // Det samme på et sted i meter. I det store havet er noen steder mye dypere enn andre, se grop.js.
+  deepAt(x, z) {
+    const deep = this.depthAt(Math.floor(x / CELL), Math.floor(z / CELL));
+    return this.abyss && deep === SEA ? deep + this.abyss.extra(x, z) : deep;
+  }
+
   // Høyden taklampa henger i, målt fra gulvet. Der det er lokk over vannet, henger den under lokket.
   lampAt(x, y) { return this.airAt(x, y) ? HEIGHT : LID; }
 
@@ -144,13 +157,16 @@ export class Bane {
   // Bare husene og lobbyen har tak. Ellers er det mørkt oppover, og romvesenene ser ned.
   roofAt(x, y) { return [HOUSE, LOBBY].includes(this.floorAt(x, y)); }
 
+  // Høyden på rommet i en rute. Lampene henger like lavt overalt.
+  tallAt(x, y) { return this.floorAt(x, y) === LOBBY ? LOFT : HEIGHT; }
+
   // Hvor høyt er det til taket her?
   ceilingAt(x, z) {
-    return this.roofAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? this.groundAt(x, z) + HEIGHT : Infinity;
+    return this.roofAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? this.groundAt(x, z) + this.tallAt(Math.floor(x / CELL), Math.floor(z / CELL)) : Infinity;
   }
 
   // Så høyt kan hodet komme. Ellers kunne man klatret opp langs veggene og ut av rommet.
-  headroomAt(x, z) { return this.groundAt(x, z) + (this.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? 6 : HEIGHT); }
+  headroomAt(x, z) { return this.groundAt(x, z) + (this.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) ? 6 : this.tallAt(Math.floor(x / CELL), Math.floor(z / CELL))); }
 
   // Regner ut kantene og portalene én gang. Kalles når man går inn i rommet, og må slippes før kartet tegnes på igjen.
   freeze() {
@@ -158,6 +174,19 @@ export class Bane {
     const fast = { edges: [new Uint8Array(EDGES * EDGES), new Uint8Array(EDGES * EDGES)], portals: new Uint8Array(SIZE * SIZE) };
     for (let y = 0; y < EDGES; y++) for (let x = 0; x < EDGES; x++) for (const v of [0, 1]) fast.edges[v][edgeIndex(x, y)] = this.edge(Boolean(v), x, y);
     for (const t of this.things) if (t.type === 'portal') fast.portals[cellIndex(t.x, t.y)] = 1;
+    this.fast = fast;
+    for (const [vertical, x, y] of this.sealed?.values() ?? []) this.seal(vertical, x, y);
+  }
+
+  // Gjør en strek til vegg mens du spiller, uten å endre kartet. Uten on er den slik kartet sier igjen.
+  seal(vertical, x, y, on = true) {
+    const key = `${vertical} ${x} ${y}`;
+    if (on) (this.sealed ??= new Map()).set(key, [vertical, x, y]);
+    else if (!this.sealed?.delete(key)) return;
+    const { fast } = this;
+    if (!fast) return;
+    this.fast = null; // ellers svarer edge() med det som står der nå
+    fast.edges[vertical ? 1 : 0][edgeIndex(x, y)] = on ? 1 : this.edge(vertical, x, y);
     this.fast = fast;
   }
 
@@ -365,10 +394,15 @@ export async function fromCode(code) {
 // Kartet Martin tegnet på ark, gjort om til ruter.
 export const martinsKart = () => loadMap('martins-kart');
 
+// Deler av banene som ellers først hentes når man kommer dit. Alt som hentes med import() underveis, må stå her eller i MAPS, ellers blir det nye filer mot gamle når en ny utgave kommer mens siden er åpen.
+// sperre/navn.cjs stopper hvis noe mangler.
+const LATER = ['studio', 'tvfilm', 'tvganger', 'tvarena', 'tvborg', 'tvboss', 'villbygg', 'villdag', 'gulerom', 'stueting', 'mesterskap', 'oykapittel', 'ruinkapittel', 'innredning', 'soldekk', 'hytte', 'skytebane', 'romning', 'sandjungel', 'duellute', 'duellby', 'jungel', 'romningsoy', 'hus', 'arena', 'maaler'];
+
 // Henter koden og kartene til alle banene mens forsiden står åpen, så hele turen blir med samme utgave.
 export const holdAll = () => Promise.allSettled([
   ...Object.values(MAPS).map((path) => (path.endsWith('.js') ? import(path) : sameJson(new URL(path, import.meta.url)))),
-  ...['gulerom', 'kjeller', 'sikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))), import('./gulerom.js'), import('./stueting.js'), import('./oykapittel.js'), import('./ruinkapittel.js'),
+  ...['gulerom', 'kjeller', 'sikt', 'lobbysikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))),
+  ...LATER.map((name) => import(`./${name}.js`)),
 ]);
 
 // portal er den du kom gjennom. Den kan si hvilken etasje det neste kartet er.
@@ -378,9 +412,14 @@ export async function loadMap(key, portal = null) {
   const bane = Bane.from(await sameJson(new URL(MAPS[key], import.meta.url)));
   bane.key = key;
   if (key === 'bum') { movePortal(bane); (await import('./stueting.js')).moveIn(bane); }
+  if (key === 'havet') sinkPearls(bane);
+  const studio = key === 'romskip' ? await import('./studio.js') : null; // kontrollrommet er hugget ut i kode
+  studio?.carve(bane);
   addSecrets(bane);
+  if (key === 'martins-kart') addGates(bane);
   if (key === 'martins-kart') await (await import('./gulerom.js')).furnish(bane);
-  if (key === 'romskip') (await import('./innredning.js')).dressShip(bane);
+  if (key === 'romskip') { (await import('./innredning.js')).dressShip(bane, { keep: [...[3, 4].flatMap((x) => [18, 19, 20, 21].map((y) => [x, y])), ...studio.KEEP] }); studio.furnish(bane); }
+  if (key === 'arena') (await import('./arena.js')).furnishArena(bane);
   return bane;
 }
 

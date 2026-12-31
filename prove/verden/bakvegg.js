@@ -1,8 +1,9 @@
 // Skjuler det som står bak vegger på Martins kart, så brillene slipper å tegne det. Hvilke ruter som ser hverandre, er regnet ut
 // på forhånd av verktoy/sikt.cjs og ligger i rom/sikt.json. Mangler den, eller er kartet endret, tegnes alt som før.
 import * as THREE from 'three';
-import { CELL, SIZE } from './bane.js';
+import { CELL, LOBBY, SIZE } from './bane.js';
 import { fingerprint } from './gulerom.js';
+import { InView } from './innsyn.js';
 import { sameJson } from './samme.js';
 
 const TALL = 2;      // veggene i kjelleren stikker opp over de gule, så dem ser man fra så mange ruter lenger unna
@@ -17,13 +18,22 @@ const home = new THREE.Vector3();
 
 export async function loadSight(bane) {
   try {
-    const { map, cells, seen } = await sameJson(new URL('./rom/sikt.json', import.meta.url));
+    const [{ map, cells, seen }, near] = await Promise.all(['sikt', 'lobbysikt'].map((name) => sameJson(new URL(`./rom/${name}.json`, import.meta.url))));
     if (map !== fingerprint(bane)) return null;
-    const bits = Uint8Array.from(atob(seen), (c) => c.charCodeAt(0));
+    const unpack = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    const bits = unpack(seen);
     const order = new Int16Array(SIZE * SIZE).fill(-1);
     cells.forEach((c, i) => { order[c] = i; });
-    const sees = (from, to) => { const i = order[from] * cells.length + order[to]; return order[from] < 0 || order[to] < 0 || Boolean(bits[i >> 3] & (1 << (i & 7))); };
-    return { sees, inside: (c) => order[c] >= 0 };
+    const sees = (from, to) => { const i = order[from] * cells.length + order[to]; return !(order[from] >= 0 && order[to] >= 0) || Boolean(bits[i >> 3] & (1 << (i & 7))); };
+    // Det samme fra hver halve meter i lobbyen. Det som ikke står der, kan ses.
+    const [fine, places, far] = [near.map === map && unpack(near.seen), ...[near.places, near.cells].map((list) => new Map(list.map((c, i) => [c, i])))];
+    const clear = (x, z, to) => {
+      const [p, o] = [places.get(Math.floor((z / CELL) * near.fine) * SIZE * near.fine + Math.floor((x / CELL) * near.fine)), far.get(to)];
+      if (!fine || p === undefined || o === undefined) return true;
+      const i = p * far.size + o;
+      return Boolean(fine[i >> 3] & (1 << (i & 7)));
+    };
+    return { sees, clear, inside: (c) => order[c] >= 0, lobby: (c) => bane.floorAt(c % SIZE, Math.floor(c / SIZE)) === LOBBY };
   } catch (error) { console.error(error); return null; }
 }
 
@@ -56,7 +66,7 @@ export class BehindWalls {
         let top = o;
         while (top && !top.userData.loose) top = top.parent;
         if (top) this.loose.push({ o, cells, from: new THREE.Vector3().setFromMatrixPosition(o.matrixWorld) });
-        else this.fixed.push({ o, cells });
+        else this.fixed.push({ o, cells, known: this.nearest(cells) });
       });
     }
   }
@@ -72,6 +82,34 @@ export class BehindWalls {
     return cells.length && cells.length <= WIDEST ? cells : null;
   }
 
+  // Hjørner av en vegg kan ligge i ruter uten gulv. Dem vet vi ikke hvem som ser, og derfor tegnes de alltid ute i gangene.
+  // I lobbyen er det for dyrt, for da blir hele labyrinten med. Der gjelder rutene rundt i stedet.
+  nearest(cells) {
+    const { inside } = this.sight;
+    const out = new Set();
+    for (const c of cells) {
+      if (inside(c)) { out.add(c); continue; }
+      const [x, y] = [c % SIZE, Math.floor(c / SIZE)];
+      for (let j = Math.max(0, y - 1); j <= Math.min(SIZE - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(SIZE - 1, x + 1); i++) if (inside(j * SIZE + i)) out.add(j * SIZE + i);
+    }
+    return out.size ? [...out] : cells;
+  }
+
+  // Kalles rett før bildet tegnes. Bare i lobbyen, for der er det mest å tegne.
+  face(game) {
+    if (this.at < 0 || !this.sight.lobby(this.at)) { this.view?.release(game); return; }
+    this.lens(game).head(game);
+  }
+
+  lens({ scene }) {
+    if (!this.view) {
+      const others = [];
+      scene.traverse((o) => { if (o.isMesh) others.push(o); });
+      this.view = new InView(this.sight, this.fixed, others);
+    }
+    return this.view;
+  }
+
   // layers i stedet for visible, for tingene slår selv visible av og på.
   // waits er det ankomst.js holder på å gjøre klart.
   static show(o, on) { if (!o.userData.waits) o.layers.mask = on ? 1 : 0; }
@@ -84,26 +122,42 @@ export class BehindWalls {
     const sees = (cells) => cells.some((c) => this.sight.sees(here, c));
     if (here !== this.at) {
       this.at = here;
-      for (const { o, cells } of this.fixed) BehindWalls.show(o, sees(cells));
+      const lobby = this.sight.lobby(here);
+      for (const { o, cells, known } of this.fixed) BehindWalls.show(o, sees(lobby ? known : cells));
     }
     // Er den tatt bort fra der den lå, sier de gamle rutene ingenting lenger.
     for (const { o, cells, from } of this.loose) {
       o.updateWorldMatrix(true, false);
       BehindWalls.show(o, home.setFromMatrixPosition(o.matrixWorld).distanceToSquared(from) > 0.01 || sees(cells));
     }
-    for (const thing of this.quest.children) {
-      if (thing === this.lobby) continue;
-      const { place } = thing.geometry?.attributes ?? {};
-      if (place && thing.geometry.instanceCount !== 1) continue;
-      if (place) spot.set(place.getX(0), 0, place.getZ(0));
-      else thing.getWorldPosition(spot);
-      const on = (place && Math.hypot(spot.x - head.x, spot.z - head.z) < GLOWS) || sees(covered(spot.x, spot.x, spot.z, spot.z, 1).filter((c) => this.sight.inside(c)).concat(cellOf(spot.x, spot.z)));
-      thing.traverse((o) => { if (o.isMesh) BehindWalls.show(o, on); });
+    for (const thing of this.quest.children) if (thing !== this.lobby) this.look(thing, head, sees);
+  }
+
+  // Rutene et stykke som er støpt sammen av flere, og ligger spredt på banen, står i. Er de ukjente, tegnes det alltid.
+  spread(o) {
+    if (o.isInstancedMesh || o.isSkinnedMesh || !o.frustumCulled || !o.geometry.attributes.position) return [-1];
+    const cells = (o.userData.spread ??= reachOf(o.geometry, false, 1).filter((c) => this.sight.inside(c)));
+    return cells.length ? cells : [-1];
+  }
+
+  look(thing, head, sees) {
+    const { place } = thing.geometry?.attributes ?? {};
+    if (place && thing.geometry.instanceCount !== 1) return;
+    if (place) spot.set(place.getX(0), 0, place.getZ(0));
+    else thing.getWorldPosition(spot);
+    // En gruppe som ikke er flyttet, sier ingenting om hvor det i den står.
+    if (!place && !spot.x && !spot.z) {
+      if (thing.isMesh) BehindWalls.show(thing, sees(this.spread(thing)));
+      for (const one of thing.children) this.look(one, head, sees);
+      return;
     }
+    const on = (place && Math.hypot(spot.x - head.x, spot.z - head.z) < GLOWS) || sees(covered(spot.x, spot.x, spot.z, spot.z, 1).filter((c) => this.sight.inside(c)).concat(cellOf(spot.x, spot.z)));
+    thing.traverse((o) => { if (o.isMesh) BehindWalls.show(o, on); });
   }
 
   // Alt synes igjen.
-  release() {
+  release(game) {
+    this.view?.release(game);
     if (this.at < 0) return;
     this.at = -1;
     for (const { o } of [...this.fixed, ...this.loose]) BehindWalls.show(o, true);
@@ -112,9 +166,9 @@ export class BehindWalls {
 }
 
 // Rutene en form fra Blender dekker. Høye vegger regnes som synlige litt lenger unna.
-export function reachOf(geometry, tall) {
+export function reachOf(geometry, tall, grow = 0) {
   const p = geometry.attributes.position;
   const cells = new Set();
-  for (let i = 0; i < p.count; i++) for (const c of covered(p.getX(i), p.getX(i), p.getZ(i), p.getZ(i), tall ? TALL : 0)) cells.add(c);
+  for (let i = 0; i < p.count; i++) for (const c of covered(p.getX(i), p.getX(i), p.getZ(i), p.getZ(i), tall ? TALL : grow)) cells.add(c);
   return [...cells];
 }

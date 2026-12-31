@@ -62,6 +62,10 @@ export const THINGS = [
   { k: 'a_skjold', part: 'fighters', name: 'The shield', start: 0, price: [6], says: ['Hides behind a shield. Comes from wave 4'] },
   { k: 'a_kjempe', part: 'fighters', name: 'The giant', start: 0, price: [8], says: ['Huge and slow. Comes from wave 5'] },
   { k: 'a_vakt', part: 'fighters', name: 'The guard', start: 0, price: [4], says: ['As strong as the warrior, with a helmet'] },
+  { k: 'a_bueskytter', part: 'fighters', name: 'The bone archer', start: 0, price: [5], says: ['Fast arrows from far away. Breaks easily. Comes from wave 4'] },
+  { k: 'a_pistolvakt', part: 'fighters', name: 'The plasma guard', start: 0, price: [5], says: ['Three shots in a row that wear down the shield. Comes from wave 5'] },
+  { k: 'a_lavakaster', part: 'fighters', name: 'The lava thrower', start: 0, price: [6], says: ['Throws over pillars and shields. Comes from wave 6'] },
+  { k: 'a_rakettbamse', part: 'fighters', name: 'The rocket teddy', start: 0, price: [7], says: ['One slow rocket with a big bang. It hits your monsters too. Comes from wave 7'] },
   { k: 'en', part: 'fighters', name: 'Bigger gate', start: 1, price: [0, 3, 5], says: ['Send two extra monsters into each fight', 'Three extra monsters', 'Four extra monsters'] },
   { k: 'raseri', part: 'fighters', name: 'Rage', start: 0, price: [3, 4, 5], says: ['Everyone in the arena gets angry for 8 seconds', '10 seconds', '12 seconds'] },
   // Bossene. Én av dem kan stå klar ved siden av kortstokken. De to siste er så store at de bare kommer når spilleren er alene.

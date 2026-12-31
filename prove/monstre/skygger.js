@@ -19,6 +19,10 @@ const MOVE = 3.8;         // sekunder det tar
 const JOINTS = 10;
 const ARM = 2.6;          // hvor tykk armen er
 const SHOULDER = [0.72, 0.25, 0.10];
+const PALM = 0.85;        // så høyt over gulvet ligger håndflaten når hånden hviler. Fingrene ligger utover, aldri ned i gulvet
+const WRIST = [0.8, 2.4]; // håndleddet er så langt ute på armen, og så langt bak midten av hånden når den ligger
+const OVER = 1.1;         // midten av hånden ligger over stedet den slo, og fingrene så langt forbi
+const HIGH = 13;          // skulderen er aldri lavere enn dette, så armen ikke dras ned gjennom gulvet når kroppen synker
 const GRASP = 0.85;       // er du så nær midten av hånden når den slår ned, har den deg
 const HAND = 1.1;         // så nær må bladet komme
 const TIMES = { sikte: 2.3, slag: 0.32, ligger: 0.85, tilbake: 1.3, vekk: 0.8 };
@@ -29,6 +33,7 @@ const AGAIN = 14;         // og når du begynner på nytt etter at noe har tatt 
 const SETTLE = 7;         // de begynner ikke før du har kommet deg så langt fra der du startet, i meter
 const HEADS = 5;          // og da får du minst så mange sekunder til
 const KIND = { sight: 0.18, rest: 0.6, most: 3 }; // for hver gang en hånd har tatt deg, sikter de litt lenger og hviler mer, opp til most ganger
+const LESSONS = 2;        // de første slagene bommer med vilje, så du ser hva skyggen betyr før det gjelder
 const GONE = 9;           // så lenge lar de deg være når du har slått hendene vekk tre ganger
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -37,7 +42,7 @@ const [a, b, c, e] = Array.from({ length: 4 }, () => new THREE.Vector3());
 const r = new THREE.Quaternion();
 
 // Svart figur med lys nedenfra. glow er for øynene.
-function shade(uniforms, { glow = 0, near = 0 } = {}) {
+export function shade(uniforms, { glow = 0, near = 0 } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...uniforms, uNoise: shared.uNoise, uFine: shared.uFine, uGlow: { value: glow }, uNear: { value: near } },
     vertexShader: `#include <skinning_pars_vertex>
@@ -89,7 +94,7 @@ function shade(uniforms, { glow = 0, near = 0 } = {}) {
 }
 
 // Et svakt skinn av tåke bak dem, så de svarte formene synes mot det svarte.
-function mist() {
+export function mist() {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
     uniforms: { uShow: { value: 0 }, uTime: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -283,7 +288,11 @@ export class Shadows {
     let curl = 0.25 + 0.15 * Math.sin(this.time * 1.1 + arm.side);
     const { root } = arm.owner.figure;
     const from = b.set(arm.side * SHOULDER[0], SHOULDER[1], SHOULDER[2]).applyMatrix4(root.matrixWorld);
-    const hang = a.set(mix(from.x, head.x, 0.72), floor + 9 + 0.5 * Math.sin(this.time * 0.8 + arm.side * 2) - DEEP * (1 - smooth(arm.owner.there, 0, 1)), mix(from.z, head.z, 0.72));
+    from.y = Math.max(from.y, floor + HIGH);
+    // Skifter hånden eier, flytter skulderen seg dit i ro og mak, oppe i mørket.
+    arm.from = arm.from && !arm.lost ? arm.from.lerp(from, 1 - Math.exp(-delta * 3)) : from.clone();
+    let flat = 0;
+    const hang = a.set(mix(from.x, head.x, 0.72), floor + 9 + 0.5 * Math.sin(this.time * 0.8 + arm.side * 2) + HIGH * (1 - smooth(arm.owner.there, 0, 1)), mix(from.z, head.z, 0.72));
     // Etter en ny start begynner hånden hos eieren, og ikke der den tok deg.
     if (arm.lost) { hand.copy(hang); arm.lost = false; }
     if (arm.state === 'venter') {
@@ -308,8 +317,9 @@ export class Shadows {
       }
     } else if (arm.state === 'slag') {
       const k = Math.min(1, t / TIMES.slag);
-      hand.lerpVectors(arm.start, c.copy(target).setY(floor + 0.45), k * k);
-      curl = 0.15;
+      hand.lerpVectors(arm.start, c.copy(target).setY(floor + PALM), k * k);
+      curl = -0.1;
+      flat = k;
       this.warn(arm, floor, 1, 2.5);
       if (this.touched(arm, sword)) return this.block(arm, head);
       if (k >= 1) {
@@ -318,10 +328,11 @@ export class Shadows {
         const near = Math.hypot(hand.x - head.x, hand.z - head.z);
         this.sound(arm, head, 'nedslag', 1, 1);
         this.onHit(1 - smooth(near, 1, 9));
-        if (near < GRASP && head.y < floor + 2.2) { done = 'tatt'; this.taken = (this.taken ?? 0) + 1; }
+        if (near < GRASP && head.y < floor + 2.2 && !arm.lesson) { done = 'tatt'; this.taken = (this.taken ?? 0) + 1; }
       }
     } else if (arm.state === 'ligger') {
-      curl = 0.75;
+      curl = 0.12;
+      flat = 1;
       if (this.touched(arm, sword)) return this.block(arm, head);
       if (t > TIMES.ligger) this.go(arm, 'tilbake');
     } else {
@@ -340,7 +351,8 @@ export class Shadows {
       disc.position.copy(target).setY(floor + 0.03);
     } else if (arm.state !== 'sikte' && arm.state !== 'slag') disc.visible = false;
     arm.curl = mix(arm.curl, curl, Math.min(1, delta * (arm.state === 'ligger' ? 14 : 6)));
-    this.bend(arm, from);
+    arm.flat = arm.state === 'slag' || arm.state === 'ligger' ? flat : (arm.flat ?? 0) * Math.exp(-delta * 3.5);
+    this.bend(arm, arm.from);
     ring.material.uniforms.uTime.value = this.time;
     return done;
   }
@@ -348,7 +360,8 @@ export class Shadows {
   // Annenhver gang følger skyggen deg. Ellers kommer hånden ned foran deg, litt til siden for dit du går.
   aim(arm, other, { head, look, floor }) {
     this.count = (this.count ?? 0) + 1;
-    arm.follows = this.count % 2 === 0 && !(other.state === 'sikte' && other.follows);
+    arm.lesson = this.count <= LESSONS;
+    arm.follows = !arm.lesson && this.count % 2 === 0 && !(other.state === 'sikte' && other.follows);
     if (!arm.follows) {
       // Går du rett fram, bommer den så vidt. Den som svinger inn i skyggen, må stoppe eller løpe.
       const side = (Math.random() < 0.5 ? -1 : 1) * 1.25;
@@ -404,9 +417,21 @@ export class Shadows {
     const high = Math.max(from.y, hand.y) + 1.5;
     const two = new THREE.Vector3(mix(from.x, hand.x, 0.6), high + 3, mix(from.z, hand.z, 0.6));
     const three = new THREE.Vector3(mix(hand.x, from.x, 0.10), hand.y + 0.55 * (high - hand.y) + 1, mix(hand.z, from.z, 0.10));
-    layArm(joints, (t, out) => {
+    const curve = (t, end, out) => {
       const s = 1 - t;
-      return out.set(0, 0, 0).addScaledVector(one, s * s * s).addScaledVector(two, 3 * s * s * t).addScaledVector(three, 3 * s * t * t).addScaledVector(hand, t * t * t);
+      return out.set(0, 0, 0).addScaledVector(one, s * s * s).addScaledVector(two, 3 * s * s * t).addScaledVector(three, 3 * s * t * t).addScaledVector(end, t * t * t);
+    };
+    // Når hånden ligger, bøyer den seg i håndleddet, så håndflaten og fingrene ligger langs gulvet.
+    const { flat } = arm;
+    const way = new THREE.Vector3(hand.x - from.x, 0, hand.z - from.z).normalize();
+    const tip = hand.clone().addScaledVector(way, -OVER);
+    const wrist = tip.clone().addScaledVector(way, -WRIST[1]);
+    wrist.y += 0.5;
+    layArm(joints, (t, out) => {
+      curve(t, hand, out);
+      if (flat < 0.01) return out;
+      const low = t < WRIST[0] ? curve(t / WRIST[0], wrist, new THREE.Vector3()) : new THREE.Vector3().lerpVectors(wrist, tip, (t - WRIST[0]) / (1 - WRIST[0]));
+      return out.lerp(low, flat);
     }, ARM);
     claws.forEach((claw, i) => {
       claw.quaternion.copy(straight[i]).multiply(r.setFromAxisAngle(e.set(1, 0, 0), arm.curl * (claw.name.endsWith('1') ? 0.9 : 0.5)));

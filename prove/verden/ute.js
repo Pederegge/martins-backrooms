@@ -4,7 +4,8 @@ import { CELL, GRASS, SIZE } from './bane.js';
 import { dusk } from './lys.js';
 import * as look from './flater.js';
 import { House, lid, windows } from './hus.js';
-import { country, trees } from './utenfor.js';
+import { country, heightAt, trees } from './utenfor.js';
+import { farmland } from './landemerker.js';
 import { buildMeadow, lanterns } from './eng.js';
 import { roll } from './smaatt.js';
 
@@ -26,20 +27,22 @@ export function buildOutdoors(parts, bane, set) {
   for (const hill of bane.hills) if (hill.ghost) ghostHill(parts, bane, hill);
   const glass = [];
   for (const [i, t] of bane.things.filter((thing) => thing.type === 'hus').entries()) new House(parts, bane, t, i, glass);
+  bane.glass = glass; // vinduene, for den som skal sitte i et av dem
   if (glass.length) meshes.push(windows(glass, set.rooms));
   // Et lite, flatt tak over ruter med hus der ingen har satt et hus.
   const roofed = (x, y) => bane.things.some((t) => t.type === 'hus' && x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h);
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (bane.floorAt(x, y) && !bane.outdoorsAt(x, y) && !roofed(x, y)) lid(parts, bane, x, y);
   country(parts, bane, `floor${GRASS}`);
-  meshes.push(trees(bane, set.tree));
+  meshes.push(trees(bane, set.tree), farmland((x, z) => heightAt(bane, x, z)));
   const life = buildMeadow(parts, bane, set, lamps);
   bane.ground = life.ground;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
   sky.frustumCulled = false;
   sky.renderOrder = 10; // etter alt som er tett, så brillene slipper å regne ut skyer bak hus og bakker
   meshes.push(sky, look.billboards(grassTufts(bane, parts.light), set.tufts), ...life.meshes, look.billboards(scatter(bane, BANKS, 3), look.banks()), look.billboards(scatter(bane, WAITING, 11), look.standing()));
+  if (bane.extra) meshes.push(bane.extra()); // det Gun Ape PvP har satt ut for å gjemme seg bak
   const fence = panes(bane, (x, y) => bane.outdoorsAt(x, y), (x, y) => !bane.floorAt(x, y), FENCE);
-  if (fence) meshes.push(new THREE.Mesh(fence, look.field([0.12, 0.7, 0.35], 0.16)));
+  if (fence) meshes.push(new THREE.Mesh(fence, look.field([0.12, 0.7, 0.35], 0.16, { open: true })));
   return meshes;
 }
 

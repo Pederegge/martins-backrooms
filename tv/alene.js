@@ -5,6 +5,10 @@ const APES = [
   { k: 'pip', name: 'Pip', says: 'Scared of everything, and learns fast' },
 ];
 export { APES };
+// Det hver ape husker: hvilken sending den er på, og hva som har slått den ut.
+const KEEP = 'apeduction.tv.alene';
+const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } };
+export const showOf = (ape) => kept()[ape]?.nr ?? 1;
 
 export class Alone {
   constructor(ape, talks) {
@@ -17,14 +21,16 @@ export class Alone {
     this.hear = ({ data, origin, source }) => {
       const m = data?.alene;
       if (origin !== location.origin || source !== frame.contentWindow || !m) return;
-      if (m.t === 'klar') { this.readyState = 1; this.gives({ t: 'hei', seat: 3, boss: 0, who: [{ seat: 0, me: null }] }); } else if (m.t === 'feil') this.close(true); else if (m.t === 'sier') talks(m); else this.gives(m);
+      if (m.t === 'klar') { this.readyState = 1; this.gives({ t: 'hei', seat: 3, boss: 0, who: [{ seat: 0, me: null }] }); } else if (m.t === 'feil') this.close(true); else if (m.t === 'husk') localStorage.setItem(KEEP, JSON.stringify({ ...kept(), [ape]: { nr: m.nr, known: m.known } })); else if (m.t === 'sier') talks(m); else this.gives(m);
     };
     addEventListener('message', this.hear);
-    frame.src = `../verden/tvalene.html?sted=gladiator&hvem=${encodeURIComponent(ape)}${new URLSearchParams(location.search).has('prove') ? '&prove' : ''}`;
+    frame.src = `../verden/tvalene.html?sted=gladiator&hvem=${encodeURIComponent(ape)}&nr=${showOf(ape)}&husker=${encodeURIComponent(JSON.stringify(kept()[ape]?.known ?? {}))}${new URLSearchParams(location.search).has('prove') ? '&prove' : ''}`;
     document.body.append(frame);
   }
 
   gives(m) { this.onmessage?.({ data: JSON.stringify(m) }); }
   send(text) { if (this.readyState === 1 && text !== 'ping') this.frame.contentWindow.postMessage({ side: JSON.parse(text) }, location.origin); }
+  // Produsenten er tilbake på kartet. Er sendingen slutt, begynner den neste.
+  more() { if (this.readyState === 1) this.frame.contentWindow.postMessage({ side: { t: 'mer' } }, location.origin); }
   close(failed = false) { this.readyState = 3; removeEventListener('message', this.hear); this.frame.remove(); if (failed) this.onclose?.({ code: 1011 }); }
 }

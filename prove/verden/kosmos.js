@@ -1,8 +1,9 @@
 // Verdensrommet i filmene: jorda slik satellittene ser den, melkeveien, en spiralgalakse, sola og hyperfarten.
 // Bildene lages av verktoy/kosmos.py.
 import * as THREE from 'three';
-import { prop, shared } from './flater.js';
+import { join, prop, shared } from './flater.js';
 import { roll } from './smaatt.js';
+import { STREAK, STREAK_LIGHT, STRIP, strip } from './striper.js';
 
 export const GLOWING = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 const PLAIN = 'varying vec2 vUv; varying vec3 vP; void main() { vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
@@ -214,16 +215,35 @@ export function galaxy(size) {
   return group;
 }
 
-// Sola med stråler rundt. Den snus alltid mot deg.
-export const sunStar = (size) => new THREE.Mesh(new THREE.PlaneGeometry(size, size), shader({ uShow: { value: 1 } }, `uniform float uShow;
+// Sola med stråler rundt, og en bred stripe som fra en filmlinse. Den snus alltid mot deg.
+const sunShape = (size) => join([new THREE.PlaneGeometry(size, size), strip()]);
+export const sunStar = (size) => new THREE.Mesh(sunShape(size), shader({ uShow: { value: 1 } }, `uniform float uShow;
+  ${STREAK_LIGHT}
   void main() {
+    if (vP.y > 1e5) {
+      gl_FragColor = vec4(streakLight(vUv, vec3(0.34, 0.5, 0.95)) * vP.x * uShow, 1.0);
+      #include <colorspace_fragment>
+      return;
+    }
     vec2 p = vUv * 2.0 - 1.0;
     float r = length(p), a = atan(p.y, p.x);
     float spike = pow(abs(cos(a * 3.0 + 0.4)), 90.0) * exp(-r * 4.2) + 0.5 * pow(abs(cos(a * 4.0 + 1.3)), 60.0) * exp(-r * 7.0);
     float light = smoothstep(0.052, 0.04, r) * 3.0 + 0.055 / (r + 0.03) * exp(-r * 3.2) + spike * 0.8;
     gl_FragColor = vec4(mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.97, 0.9), smoothstep(0.4, 1.4, light)) * light * smoothstep(1.0, 0.6, r) * uShow, 1.0);
     #include <colorspace_fragment>
-  }`, GLOWING));
+  }`, { ...GLOWING, vertexShader: /* glsl */`
+  varying vec2 vUv; varying vec3 vP;
+  ${STREAK}
+  void main() {
+    vUv = uv; vP = position;
+    vec4 p = modelMatrix * vec4(position, 1.0);
+    if (position.y == ${STRIP.toFixed(1)} && position.z != 0.0) { // stripa. Resten er flatt
+      vec3 at = modelMatrix[3].xyz;
+      vUv = position.xz; vP = vec3(streakSeen(at), 1e6, 0.0);
+      p.xyz = streak(at, position.xz, vec2(0.75, 0.02));
+    }
+    gl_Position = projectionMatrix * viewMatrix * p;
+  }` }));
 
 // Stjernene er korte streker rundt deg. I hyperfart blir de lange.
 export function starfield() {

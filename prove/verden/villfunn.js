@@ -1,12 +1,14 @@
 // Gullbananene som er gjemt i den store jungelen. De du har funnet, huskes i nettleseren, og de låser opp nye ting å bygge med.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { SHAPES } from './hytte.js';
+import { SHAPES } from './byggedeler.js';
 import { gritMany, Pile } from './ruinlys.js';
 import { banana } from './oppgaver.js';
 import { TESTING } from './tester.js';
 import { BANANAS } from './villmark.js';
 
+const SEEN = 40; // lenger unna er det bare skinnet du ser, i meter
+export const GOLD = BANANAS.length; // så mange finnes det
 const STORE = `chimps.bananer${TESTING ? '.test' : ''}`;
 
 function read() {
@@ -15,6 +17,8 @@ function read() {
     return new Set((Array.isArray(list) ? list : []).filter((i) => Number.isInteger(i) && i >= 0 && i < BANANAS.length));
   } catch { return new Set(); }
 }
+
+export const goldFound = () => read().size;
 
 export class Bananas {
   // onFound kalles med hvor mange du har nå.
@@ -52,26 +56,29 @@ export class Bananas {
     this.time += delta;
     const { place, turn } = this.mesh.geometry.attributes;
     const { game } = this;
+    let many = 0;
     this.spots.forEach(([x, y, z], i) => {
-      if (this.found.has(i)) { place.setXYZW(i, x, y, z, 0); return; }
+      if (this.found.has(i) || Math.hypot(game.head.x - x, game.head.z - z) > SEEN) return;
       const a = this.time * 0.9 + i;
-      place.setXYZW(i, x, y + 0.06 * Math.sin(this.time * 1.8 + i * 2), z, 1);
-      turn.setXYZW(i, 0, Math.sin(a / 2), 0, Math.cos(a / 2));
+      place.setXYZW(many, x, y + 0.06 * Math.sin(this.time * 1.8 + i * 2), z, 1);
+      turn.setXYZW(many++, 0, Math.sin(a / 2), 0, Math.cos(a / 2));
       const { head } = game;
       if (game.trip || Math.hypot(head.x - x, head.z - z) > 2.2) return;
       const near = Math.hypot(head.x - x, head.z - z) < 0.95 && Math.abs(head.y - 0.5 - y) < 1.5;
       const hand = game.inVR && Object.values(game.hands()).some((h) => h && h.position.distanceTo({ x, y, z }) < 0.38);
       if (near || hand) this.take(i);
     });
+    this.mesh.geometry.instanceCount = many;
+    this.mesh.visible = many > 0;
     place.needsUpdate = turn.needsUpdate = true;
   }
 
   take(i) {
     const { game } = this;
     this.found.add(i);
-    banana(BANANAS.length - this.size);
     try { localStorage.setItem(STORE, JSON.stringify([...this.found])); } catch { /* da huskes den bare til siden lukkes */ }
     const [x, y, z] = this.spots[i];
+    banana(BANANAS.length - this.size, { x, y, z });
     game.world.puffs?.ring(x, y, z, 0.6, { many: 8, size: 0.4, seconds: 1, up: 0.8 });
     game.sound?.once(this.size === BANANAS.length ? 'jubel' : 'nokkel');
     game.shudder?.(0.8, 160);

@@ -3,10 +3,25 @@ import * as THREE from 'three';
 
 const FAR = 3.2;       // så langt unna henger det, i meter, eller nærmere når bossen er det
 const STEEP = 0.36;    // høyeste vinkel over øynene dine, i radianer
-const STEPS = 60;
 const [W, H] = [768, 144];
 
 const way = new THREE.Vector3();
+// Navnet og rammen er et bilde som tegnes én gang for hver boss. Selve strekene er tall skjermkortet får, for ble bildet tegnet på nytt hver gang de krympet, rykket det midt i kampen.
+const [LEFT, LONG, LOW, HIGH] = [22 / W, (W - 44) / W, 1 - 120 / H, 1 - 96 / H];
+const material = (map) => new THREE.ShaderMaterial({
+  uniforms: { uMap: { value: map }, uOpacity: { value: 0 }, uFull: { value: 1 }, uGhost: { value: 1 }, uColour: { value: new THREE.Color() }, uPale: { value: new THREE.Color('#e8c27a') } },
+  transparent: true, depthTest: false, depthWrite: false,
+  vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D uMap; uniform float uOpacity, uFull, uGhost; uniform vec3 uColour, uPale; varying vec2 vAt;
+    void main() {
+      vec4 c = texture2D(uMap, vAt);
+      float along = (vAt.x - ${LEFT.toFixed(5)}) / ${LONG.toFixed(5)}, on = step(0.0, along) * step(${LOW.toFixed(5)}, vAt.y) * step(vAt.y, ${HIGH.toFixed(5)});
+      c = mix(c, vec4(uPale, 1.0), on * step(along, uGhost));
+      c = mix(c, vec4(uColour, 1.0), on * step(along, uFull));
+      gl_FragColor = vec4(c.rgb, c.a * uOpacity);
+      #include <colorspace_fragment>
+    }`,
+});
 
 export class BossBar {
   constructor(scene) {
@@ -14,7 +29,7 @@ export class BossBar {
     this.pen = canvas.getContext('2d');
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, H / W), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, depthTest: false, depthWrite: false, fog: false, opacity: 0 }));
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, H / W), material(this.map));
     this.mesh.renderOrder = 20;
     this.mesh.visible = false;
     scene.add(this.mesh);
@@ -23,15 +38,18 @@ export class BossBar {
 
   update(delta, boss, head) {
     const { mesh } = this;
-    const { material } = mesh;
-    material.opacity += ((boss ? 1 : 0) - material.opacity) * Math.min(1, 5 * delta);
-    mesh.visible = material.opacity > 0.03;
+    const { uOpacity, uFull, uGhost, uColour } = mesh.material.uniforms;
+    uOpacity.value += ((boss ? 1 : 0) - uOpacity.value) * Math.min(1, 5 * delta);
+    mesh.visible = uOpacity.value > 0.03;
     if (!mesh.visible) { this.who = null; return; }
     if (!boss) return;
     const full = Math.max(0, boss.health / (boss.whole ?? boss.kind.health));
-    if (this.who !== boss.name) { this.who = boss.name; this.ghost = full; this.seen = ''; }
+    if (this.who !== boss.name) { this.who = boss.name; this.ghost = full; }
     this.ghost = Math.max(full, this.ghost - delta * 0.35);
-    this.draw(boss.kind.title, full, this.ghost, boss.fury);
+    uFull.value = full;
+    uGhost.value = this.ghost;
+    uColour.value.set(boss.fury ? '#ff5a2a' : '#c23a2c');
+    this.draw(boss.kind.title);
     const { x, y, z } = boss.root.position;
     way.set(x - head.x, 0, z - head.z);
     const gap = Math.max(0.6, way.length());
@@ -48,10 +66,9 @@ export class BossBar {
     mesh.scale.setScalar(0.36 * at.distanceTo(head));
   }
 
-  draw(title, full, ghost, angry) {
-    const seen = [title, Math.round(full * STEPS), Math.round(ghost * STEPS), angry].join();
-    if (seen === this.seen) return;
-    this.seen = seen;
+  draw(title) {
+    if (title === this.title) return;
+    this.title = title;
     const { pen } = this;
     pen.clearRect(0, 0, W, H);
     pen.font = '700 58px system-ui, sans-serif';
@@ -64,10 +81,6 @@ export class BossBar {
     pen.fillText(title, W / 2, 44);
     pen.fillStyle = 'rgba(8,6,5,0.82)';
     pen.fillRect(14, 88, W - 28, 40);
-    pen.fillStyle = '#e8c27a';
-    pen.fillRect(22, 96, (W - 44) * ghost, 24);
-    pen.fillStyle = angry ? '#ff5a2a' : '#c23a2c';
-    pen.fillRect(22, 96, (W - 44) * full, 24);
     pen.strokeStyle = '#b98f46';
     pen.lineWidth = 4;
     pen.strokeRect(14, 88, W - 28, 40);

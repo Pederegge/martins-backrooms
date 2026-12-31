@@ -15,6 +15,17 @@ const TUNES = {
     'E5 - - D5 - - B4 - D5 - - B4 - - A4 -', 'G4 - A4 - B4 - D5 - E5 - - - . . . .', 'C5 - - B4 - - A4 - G4 - A4 - B4 - G4 -', 'A4 - F#4 - D#4 - F#4 - E4 - - - . . . .'],
   bass: ['E2 E2 . E2 E2 . E2 E3 E2 E2 . E2 D2 . D3 .', 'E2 E2 . E2 E2 . E2 E3 G2 G2 . G2 A2 . B2 .', 'C3 C3 . C3 C3 . C3 C2 G2 G2 . G2 G2 . B2 .', 'D3 D3 . D3 D3 . D3 D2 B2 B2 . B2 B2 . D#3 .',
     'E2 E2 . E2 E2 . E2 E3 G2 G2 . G2 G2 . G3 .', 'A2 A2 . A2 A2 . A2 A3 E2 E2 . E2 E2 . E3 .', 'C3 C3 . C3 C3 . C3 C2 G2 G2 . G2 G2 . G3 .', 'B2 B2 . B2 B2 . B2 B2 E2 E2 . E2 E2 . E3 .'], drum: 'x.hho.h.x.hxo.hh' },
+  // Spillemaskinen: den ene er lett og gyngende, så man får tenke, og den andre er på vei oppover hele tiden.
+  frukt: { step: 0.125, lead: [
+    'A4 - . F4 . . C5 - . . A4 - G4 - . .', 'A#4 - . G4 . . D5 - - - C5 - . . . .', 'A4 - . F4 . . D5 - . . C5 - A4 - . .', 'G4 - A4 - A#4 - G4 - F4 - - - . . . .',
+    'D5 - . C5 . . A#4 - . . D5 - F5 - . .', 'C5 - . A4 . . F4 - . . A4 - C5 - . .', 'A#4 - . A4 . . G4 - . . D4 - E4 - . .', 'G4 - . A4 . . G4 - F4 - - - . . . .'],
+  bass: ['F2 . . F3 . . C3 . F2 . . F3 . . C3 .', 'G2 . . G3 . . D3 . C3 . . C3 . . E3 .', 'F2 . . F3 . . C3 . D3 . . D3 . . A2 .', 'G2 . . G2 . . C3 . F2 . . C3 . . F2 .',
+    'A#2 . . A#2 . . F3 . A#2 . . A#2 . . D3 .', 'F2 . . F3 . . C3 . A2 . . A2 . . C3 .', 'G2 . . G2 . . D3 . C3 . . C3 . . G2 .', 'C3 . . E3 . . C3 . F2 . . C3 . . F2 .'], drum: 'x..h..o.x..h.ho.' },
+  klatre: { step: 0.107, lead: [
+    'D4 . F4 . A4 - . G4 . F4 G4 - A4 - . .', 'D4 . F4 . A4 - . C5 . A4 G4 - F4 - . .', 'E4 . G4 . A#4 - . A4 . G4 A4 - C5 - . .', 'D5 - . C5 A4 - G4 - A4 - - - . . . .',
+    'F4 . A4 . C5 - . D5 . C5 A4 - C5 - . .', 'G4 . A#4 . D5 - . E5 . D5 C5 - A#4 - . .', 'A4 . C5 . F5 - . E5 . D5 C5 - A4 - . .', 'G4 - A4 - C5 - E4 - D4 - - - . . . .'],
+  bass: ['D2 . D3 . D2 . D3 . D2 . D3 . C3 . C3 .', 'D2 . D3 . D2 . D3 . A#2 . A#2 . C3 . C3 .', 'E2 . E3 . E2 . E3 . F2 . F3 . F2 . F3 .', 'G2 . G3 . A2 . A3 . D2 . D3 . A2 . D3 .',
+    'F2 . F3 . F2 . F3 . F2 . F3 . A2 . A2 .', 'G2 . G3 . G2 . G3 . C3 . C3 . C3 . E3 .', 'F2 . F3 . F2 . F3 . A2 . A3 . A2 . A3 .', 'G2 . G3 . A2 . A3 . D2 . D3 . A2 . D3 .'], drum: 'x.hhx.hhx.hhx.oh' },
 };
 
 // Lydene i spillene: [bølge, fra, til, lengde, styrke, forsinkelse]. Bølgen er pulse, thin, triangle eller noise.
@@ -26,6 +37,9 @@ const EFFECTS = {
   point: UP('E5', 'G5', 'C6'), win: UP('C5', 'E5', 'G5', 'E5', 'G5', 'C6'), round: UP('A4', 'A4'), fight: [['pulse', 330, 880, 0.3, 0.5, 0]],
   light: [['noise', 1800, 500, 0.08, 0.6, 0], ['pulse', 240, 120, 0.07, 0.4, 0]], heavy: [['noise', 1200, 200, 0.2, 0.9, 0], ['triangle', 180, 50, 0.2, 1, 0]],
   guard: [['thin', 1200, 900, 0.05, 0.4, 0], ['noise', 4000, 2500, 0.05, 0.25, 0]], thud: [['triangle', 110, 45, 0.14, 0.9, 0]], charge: [['thin', 300, 1500, 0.2, 0.35, 0]],
+  // Fruktene plopper som bobler, og høyere for hver gang det går av seg selv etter hverandre.
+  ...Object.fromEntries([1, 2, 3, 4, 5].map((k) => [`frukt${k}`, [0, 1, 2].map((i) => ['triangle', 150 + k * 45 + i * 60, 300 + k * 80 + i * 110, 0.07, 0.9, i * 0.055])])),
+  tukan: [['pulse', 900, 1300, 0.08, 0.4, 0], ['pulse', 850, 1250, 0.08, 0.4, 0.13], ['noise', 1500, 3500, 0.35, 0.3, 0.1]], fluer: [['triangle', 1050, 1400, 0.06, 0.6, 0]], tick: [['thin', 620, 560, 0.05, 0.35, 0]],
   bue: [['thin', 700, 500, 0.3, 0.3, 0]], nott: [['pulse', 500, 200, 0.16, 0.4, 0]], skjelv: [['noise', 500, 80, 0.5, 1, 0], ['triangle', 90, 35, 0.45, 1, 0]], lyn: [['thin', 1800, 200, 0.24, 0.45, 0], ['noise', 5000, 1500, 0.2, 0.4, 0]],
   ko: [['noise', 1500, 100, 0.5, 1, 0], ['pulse', 600, 60, 0.6, 0.6, 0]],
 };

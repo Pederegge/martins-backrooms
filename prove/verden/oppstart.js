@@ -1,13 +1,17 @@
 // Slår på nyeste.js før resten av spillet lastes, så gamle og nye filer aldri blandes.
 // Stopper lastingen, prøver siden på nytt av seg selv én gang, uten nyeste.js. Går det heller ikke, sier den hvorfor.
+import { freshCode } from './hentnytt.js';
+
 const STILL = 15_000; // så lenge kan det stå helt stille før vi prøver på nytt
-const TRIED = 'martins-backrooms.forsok';
+const TRIED = 'apeduction.forsok';
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
+const HEADSET = /OculusBrowser|Quest/.test(navigator.userAgent);
+
 const STEPS = {
   files: 'The game files did not load. Check the wifi.',
-  graphics: 'The graphics did not start. Restart the headset.',
+  graphics: HEADSET ? 'The graphics did not start. Restart the headset.' : 'Turn on graphics acceleration in your browser, or try Chrome.',
   headset: 'The headset did not answer. Restart the headset.',
   map: 'The first place did not load. Check the wifi.',
 };
@@ -62,6 +66,7 @@ async function failed(error) {
   // Grafikk som ikke starter, blir ikke bedre av å laste siden på nytt.
   if (!second && step() !== 'graphics' && tried(true)) {
     await Promise.race([dropWorker().catch(() => {}), wait(2000)]);
+    if (step() === 'files') await freshCode(); // gamle og nye filer kan være blandet
     await wait(1500); // er tjeneren opptatt, trenger den en liten pause
     location.reload();
     return;

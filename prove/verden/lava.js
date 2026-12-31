@@ -3,10 +3,12 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { shared } from './flater.js';
-import { Height, Secret, finish, sign } from './hemmelig.js';
+import { Height, Secret, finish, pin } from './hemmelig.js';
+import { sign } from './skilt.js';
 import { DUSTY, MOODS, Pile, air, falling, grit, gritMany, picture } from './ruinlys.js';
 import { lamplit, rich } from './dagslys.js';
 import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour } from './dyr.js';
+import { ladle, lavafalls } from './landemerker.js';
 import { peel } from './tretopp.js';
 import { rollB as roll } from './smaatt.js';
 
@@ -14,7 +16,7 @@ const [WIDE, LONG] = [60, 72];
 const START = { x: 13, y: 31, turn: 0 };
 
 // Lyset kommer nedenfra, fra lavaen.
-MOODS.lava = { low: [0.13, 0.05, 0.035], glow: [0.42, 0.15, 0.06], high: [0.035, 0.026, 0.034], sun: [2.6, 0.85, 0.22], soft: [0.36, 0.3, 0.31], way: [0.12, -0.96, -0.2], thick: 0.012 };
+MOODS.lava = { low: [0.1, 0.034, 0.024], glow: [0.32, 0.1, 0.04], high: [0.022, 0.016, 0.02], sun: [2.5, 0.78, 0.2], soft: [0.29, 0.24, 0.25], way: [0.12, -0.96, -0.2], thick: 0.0065 };
 
 // Platene: x0, x1, z0, z1 og høyden over lavaen.
 const DECKS = [
@@ -41,6 +43,8 @@ const SLIDES = [[27, 29.5, 2.9, 5, 2.2, 0], [27, 25.2, 2.9, 5, 2.2, 1.8], [27, 2
 // Apekongen i jern på nordveggen, med lava ut av munnen. Han brøler med jevne mellomrom.
 const KING = { at: [27, 15, -1.2], size: 7, kind: 'jern', tilt: 0.42 };
 const ROAR = 34;          // sekunder mellom hvert brøl
+// Fossene av lava ned hulveggen: hvilken vei fra midten, hvor høyt de begynner og hvor brede de er.
+const FALLS = [[Math.PI - 0.62, 17, 5.5], [Math.PI + 0.66, 15, 4.2], [Math.PI / 2 + 0.42, 16, 6], [Math.PI / 2 - 0.5, 12, 3.4], [-Math.PI / 2 - 0.25, 17, 6.5], [-Math.PI / 2 + 0.6, 13, 3.6], [0.35, 15, 4.5]];
 const PACE = 0.5;        // så fort de glir, i radianer i sekundet
 // Radene med flammer på broen: hvor de står, og når på runden de tennes.
 const HOLD = 0.8;         // sekunder en søyle tåler deg før den begynner å synke
@@ -48,11 +52,11 @@ const JETS = [[29.4, 0], [25.6, 1.6], [21.6, 0.7]];
 const [ROUND, BURN, WARN] = [3.2, 1.15, 0.6]; // sekunder på en runde, hvor lenge det brenner, og hvor lenge det bare ryker først
 
 const NUGGETS = [
-  { at: [31.4, 6.1, 48.2] },  // på søylen som synker fort
-  { at: [36.6, 5.7, 12] },    // i luftekanalen
-  { at: [12.1, 14.2, 24.1] }, // på toppen av tårnet
-  { at: [10, 8.5, 33.7] },    // øverst på kassene
-  { at: [48, 3.1, 24.2] },    // under broen
+  { at: [31.4, 6.1, 48.2], hint: 'Grab it fast!\nThat one sinks.' },  // på søylen som synker fort
+  { at: [36.6, 5.7, 12], hint: 'Look in the pipe.' },    // i luftekanalen
+  { at: [12.1, 14.2, 24.1], hint: 'Climb the tower!' }, // på toppen av tårnet
+  { at: [10, 8.5, 33.7], hint: 'Climb the crates!' },    // øverst på kassene
+  { at: [48, 3.1, 24.2], hint: 'Look under the bridge.' },    // under broen
 ];
 
 const CHAINS = [
@@ -79,9 +83,10 @@ export function map() {
     walls: [[32, 10.95, 42, 10.95, 6.4], [32, 13.05, 42, 13.05, 6.4]],
     things: [{ type: 'portal', x: 13, y: 33, turn: 0, colour: 'varm', to: 'romskip' }, { type: 'portal', x: 13, y: 4, turn: 2, colour: 'varm', to: 'romskip' }],
   });
+  bane.trunks.push(...BARRELS.map(([x, h, z]) => ({ x, z, r: 0.35, top: h + 0.95, stand: true })));
   Object.assign(bane, { sinks, slides, air: 'smelte' });
   bane.build = (renderer) => build(bane, renderer);
-  bane.chapter = (quest) => new Secret(quest, { hello: 'The floor is lava!', nuggets: NUGGETS, slings: { list: CHAINS, ...bane.chains }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
+  bane.chapter = (quest) => new Secret(quest, { hello: 'The floor is lava!', nuggets: NUGGETS, chest: { at: [24.5, 59], turn: 0.55 }, slings: { list: CHAINS, ...bane.chains }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
   return bane;
 }
 
@@ -230,6 +235,19 @@ function heated(material) {
   return material;
 }
 
+// Glødende sprekker i fjellet. De er bare nederst mot lavaen, få og mørkerøde, så hulen er mørk oppover.
+function veined(material) {
+  material.fragmentShader = material.fragmentShader.replace('gl_FragColor =', `vec2 rock_ = abs(n.y) > 0.7 ? vP.xz : vec2(abs(n.x) > abs(n.z) ? vP.z : vP.x, vP.y);
+        vec2 bent_ = rock_ + 3.2 * (texture2D(uNoise, rock_ * 0.045).rg - 0.5);
+        float crack_ = abs(texture2D(uNoise, bent_ * 0.034 + 0.3).r - 0.5), fine_ = abs(texture2D(uNoise, bent_ * 0.083 + 0.7).g - 0.5);
+        float reach_ = smoothstep(11.0, -1.0, vP.y) * smoothstep(0.5, 0.64, texture2D(uNoise, rock_ * 0.021 + 0.5).b + 0.06);
+        float vein_ = (smoothstep(0.02, 0.004, crack_) + 0.6 * smoothstep(0.014, 0.002, fine_)) * reach_, halo_ = exp(-crack_ * 26.0) * reach_;
+        float pulse_ = 0.55 + 0.75 * texture2D(uNoise, rock_ * 0.05 - uTime * 0.012).r;
+        c += (vec3(1.1, 0.17, 0.015) * vein_ + vec3(0.2, 0.02, 0.002) * halo_) * pulse_;
+        gl_FragColor =`);
+  return material;
+}
+
 async function build(bane, renderer) {
   const [floor, rust, stone, concrete, beasts] = await Promise.all([picture('romskip-gulv', { renderer, along: 4 }), picture('metall-vegg', { renderer }), picture('by-grus', { renderer }), picture('by-betong', { renderer }), loadBeasts()]);
   const group = new THREE.Group();
@@ -238,7 +256,8 @@ async function build(bane, renderer) {
   const deep = (map, more, how) => heated(lamplit(rich(grit(map, more), { shade: false, ...how }), lamps));
   const mats = {
     floor: deep(floor, { pale: 0.2, bright: 2.5, wet: 0.5 }, { relief: 0.02, worn: 0.55 }), rust: deep(rust, { pale: 0.3, bright: 1.5, wet: 0.3 }, { relief: 0.015, worn: 0.4 }), concrete: deep(concrete, { pale: 0.5, bright: 1.7 }, { relief: 0.02, worn: 0.5 }),
-    stone: heated(rich(grit(stone, { pale: 0.6, bright: 1.7, wet: 0.2 }), { shade: false, relief: 0.05, worn: 0.45 })),
+    stone: veined(heated(rich(grit(stone, { pale: 0.6, bright: 1.7, wet: 0.2 }), { shade: false, relief: 0.05, worn: 0.45 }))),
+    step: heated(rich(grit(stone, { pale: 0.6, bright: 1.7, wet: 0.2 }), { shade: false, relief: 0.05, worn: 0.45 })), // steinene du hopper på har ingen sprekker, ellers ser trygg grunn ut som lava
   };
   const steel = [0.75, 0.74, 0.76];
   for (const [n, [x0, x1, z0, z1, h, kind]] of DECKS.entries()) {
@@ -260,6 +279,7 @@ async function build(bane, renderer) {
     if (!thin) for (const s of [-1, 1]) {
       const [x, z] = [cx + s * (w / 2 - 0.15), cz + s * (d / 2 - 0.15)];
       iron.rod([x, h, z], [x, h + 2.2, z], 0.05, steel, 6);
+      bane.plates.push(pin(x, z, h, h + 2.2));
       iron.add(new THREE.CylinderGeometry(0.05, 0.24, 0.16, 10), new THREE.Matrix4().makeTranslation(x, h + 2.46, z), steel, 0.4);
     }
   }
@@ -286,7 +306,7 @@ async function build(bane, renderer) {
     iron.box([cx, h - 0.7, cz], [w, 1.4, d], { tint: [0.95, 0.8, 0.66], scale: 0.5 });
     for (const y of [h - 0.07, h - 1.33]) iron.box([cx, y, cz], [w + 0.05, 0.12, d + 0.05], { tint: [0.6, 0.6, 0.62] });
     if (n === 5) continue;
-    const label = sign([mark], { wide: 0.8, high: 0.8, board: '#5a4a3c', ink: '#f0dcb0' });
+    const label = sign([mark], { kind: 'metall', wide: 0.8, high: 0.8, board: '#5a4a3c', ink: '#f0dcb0' });
     label.position.set(cx, h - 0.7, z1 + 0.01);
     group.add(label);
   }
@@ -353,14 +373,25 @@ async function build(bane, renderer) {
   group.add(king, stream, spurts.mesh, lizards.mesh);
   const rumble = new Steady('lavaelv', [kx, 4, 5], { level: 0.7, reach: 6 });
   belongings(iron, plate);
+  // Fossene, og støpeøsa som henger over lavaen og heller.
+  const spout = ladle(iron, [38.5, 13.5, 47], 2.5, 28);
+  const falls = FALLS.map(([a, y, wide]) => [30 + Math.sin(a) * 37.5, y, 36 + Math.cos(a) * 37.5 * 1.1, a + Math.PI, wide, 5, y]);
+  for (const [n, [x, y, z, , wide]] of falls.entries()) for (let i = 0; i < 10; i++) { // steinkanten den renner over, og en karm av stein ned på hver side
+    const [a, brim] = [FALLS[n][0], i < 2], side = i % 2 ? 1 : -1, s = 1.6 + 1.1 * roll(n * 7 + i);
+    const off = brim ? side * wide * 0.26 : side * (wide * 0.5 + 0.8 + 0.6 * roll(i + n)), back = brim ? 1.3 : 1.1 - 1.6 * (1 - (i >> 1) / 5);
+    const high = brim ? y - 1.6 : y * (1.02 - ((i >> 1) - 1) * 0.31);
+    rock.add(lump, new THREE.Matrix4().compose(new THREE.Vector3(x + Math.cos(a) * off + Math.sin(a) * back, high, z - Math.sin(a) * off + Math.cos(a) * back), new THREE.Quaternion().setFromEuler(new THREE.Euler(i, n, i * 2)), new THREE.Vector3(s, brim ? s : y * 0.21, s)), [0.42, 0.36, 0.35], 0.5);
+  }
+  group.add(lavafalls([...falls, [...spout, Math.PI / 2, 1.1, 1.1, spout[1]]]));
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2).translate(30, 0, 36), lavaMaterial());
   group.add(lava);
-  group.add(look.billboards(lamps.map((at) => ({ place: [...at, 0], size: [1.7, 1.7], tint: [1.5, 0.85, 0.4, 0] })), look.halo()));
+  const splashes = [...falls.map(([x, , z, turn, wide]) => [x + Math.sin(turn) * 5.6, 1.4, z + Math.cos(turn) * 5.6, wide]), [spout[0] + 1.2, 0.8, spout[2], 1.6]]; // skjæret der de treffer
+  group.add(look.billboards([...lamps.map((at) => ({ place: [...at, 0], size: [1.7, 1.7], tint: [1.5, 0.85, 0.4, 0] })), ...splashes.map(([x, y, z, wide]) => ({ place: [x, y, z, 0], size: [wide * 2.6, wide * 1.7], tint: [1.5, 0.5, 0.1, 0] }))], look.halo()));
   const bulbs = new Pile();
   for (const at of lamps) bulbs.add(new THREE.SphereGeometry(0.11, 10, 8), new THREE.Matrix4().makeTranslation(...at));
   group.add(bulbs.mesh(new THREE.MeshBasicMaterial({ color: '#ffd9a0' })));
 
-  const stones = bane.sinks.map((p, i) => { const m = new THREE.Mesh(basalt(p.x1 - p.x0, 8, i * 9), mats.stone); m.position.set((p.x0 + p.x1) / 2, p.h0, (p.z0 + p.z1) / 2); group.add(m); return [p, m]; });
+  const stones = bane.sinks.map((p, i) => { const m = new THREE.Mesh(basalt(p.x1 - p.x0, 8, i * 9), mats.step); m.position.set((p.x0 + p.x1) / 2, p.h0, (p.z0 + p.z1) / 2); group.add(m); return [p, m]; });
   const trays = bane.slides.map((p) => {
     const pile = new Pile();
     const s = p.wide * 2;
@@ -381,10 +412,10 @@ async function build(bane, renderer) {
   group.add(fires, look.billboards(Array.from({ length: 60 }, (_, i) => ({ place: [8 + 46 * roll(i * 1.3), 0.2 + 4 * roll(i * 3), 6 + 60 * roll(i * 2.1), roll(i)], size: [0.07, 0.07] })), look.embers()), falling(130, { speed: 0.25, wide: 15, size: 0.02, tint: [1, 0.5, 0.25], alpha: 0.8, wind: [0.2, -1.8] }));
 
   const words = [
-    [sign(['THE FLOOR', 'IS LAVA'], { wide: 1.8, high: 0.95, board: '#4b2a1e', ink: '#ffb45a' }), [29.6, 6.1, 58.4], 0, 5],
-    [sign(['SUS?'], { wide: 0.9, high: 0.5, board: '#444a50', ink: '#e8e4da', tilt: -0.06 }), [42.12, 6.75, 12], Math.PI / 2, null],
-    [sign(['GET GOOD'], { wide: 1.6, high: 0.6, board: '#3c3632', ink: '#ffcf80' }), [12, 7.6, 26.1], 0, null],
-    [sign(["DON'T WALK.", 'GO APE!'], { wide: 1.6, high: 0.85, board: '#4b3a2c', ink: '#f0dcb0' }), [44.8, 5.1, 32.3], 0, 4],
+    [sign(['THE FLOOR', 'IS LAVA'], { kind: 'metall', wide: 1.8, high: 0.95, board: '#8a2412', ink: '#ffc46a' }), [29.6, 6.1, 58.4], 0, 5],
+    [sign(['SUS?'], { kind: 'metall', wide: 0.9, high: 0.5, board: '#c78a1e', ink: '#26140a', tilt: -0.06 }), [42.12, 6.75, 12], Math.PI / 2, null],
+    [sign(['GET GOOD'], { kind: 'metall', wide: 1.6, high: 0.6, board: '#2f3a40', ink: '#ffcf80' }), [12, 7.6, 26.1], 0, null],
+    [sign(["DON'T WALK.", 'SWING!'], { wide: 1.6, high: 0.85, board: '#4b3a2c', ink: '#f0dcb0' }), [44.8, 5.1, 32.3], 0, 4],
   ];
   for (const [mesh, [x, y, z], turn, low] of words) {
     mesh.position.set(x, y, z);
@@ -453,13 +484,15 @@ async function build(bane, renderer) {
   return world;
 }
 
+const BARRELS = [[31.3, 5, 59], [31.2, 5, 59.9], [22.8, 5, 33], [51.2, 4, 39.2], [50.4, 4, 39.3], [43, 5, 17.2], [8.8, 5, 12], [9.7, 5, 11.8], [31.2, 5, 17.2]];
+
 // Det arbeiderne lot stå igjen: tønner, bøtter, spader og det de spiste.
 function belongings(iron, plate) {
   const barrel = (x, h, z, k = 1) => {
     iron.add(new THREE.CylinderGeometry(0.34 * k, 0.34 * k, 0.95 * k, 16), new THREE.Matrix4().makeTranslation(x, h + 0.475 * k, z), [0.75, 0.45, 0.32], 0.5);
     for (const y of [0.03, 0.33, 0.63, 0.93]) iron.add(new THREE.TorusGeometry(0.345 * k, 0.022, 6, 18).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(x, h + y * k, z), [0.95, 0.85, 0.8], 0.5);
   };
-  for (const [x, h, z] of [[31.3, 5, 59], [31.2, 5, 59.9], [22.8, 5, 33], [51.2, 4, 39.2], [50.4, 4, 39.3], [43, 5, 17.2], [8.8, 5, 12], [9.7, 5, 11.8], [31.2, 5, 17.2]]) barrel(x, h, z);
+  for (const [x, h, z] of BARRELS) barrel(x, h, z);
   for (const [x, h, z, turn] of [[23, 5, 64, 0.4], [14.6, 5, 33.4, 2], [43.4, 5, 11.4, 1]]) {
     iron.add(new THREE.CylinderGeometry(0.2, 0.15, 0.32, 12, 1, true), new THREE.Matrix4().makeTranslation(x, h + 0.16, z), [0.9, 0.9, 0.95], 0.5);
     // En spade ligger ved siden av.

@@ -30,6 +30,7 @@
 - `strek.js`: tegneseriestilen på apen, med skygge i to trinn og mørk strek rundt. Gjelder figurer med `_STREK` på punktene.
 - `drakt.js`: draktene og hanskene fra butikken, malt på apen i skyggekoden. De følger kroppen fordi de regnes ut fra formen i hvilestilling, så alle apene kan bruke dem.
 - `liv.js`: øynene til apen, blunking, blikk og ører som rykker til.
+- `mimikk.js`: ansiktsuttrykkene. Hodet er bygget uten munn og bryn (`BLANK=1` i `verktoy/lag_spiller.py`), og de tegnes her. Uttrykkene står i `LOOKS`, målene per ape i `FACES`. En film uten egen klokke bruker `pose(figure, { fierce: 0.7, hurt: 0.3 })`.
 - `pels.js`: tykk pels i lag for figurer med `_PELS` på punktene. Den valgte apen har glatte flater og bruker den ikke.
 - `svommetak.js`: crawl og brysttak for apen når du spiller på skjerm.
 - `figur.js`: gir figurene lys og tåke fra rommet.

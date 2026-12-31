@@ -1,4 +1,6 @@
 // Regner ut lyset én gang når banen åpnes. Da slipper brillene å gjøre det mens man spiller.
+import { BULBS } from './plantegning.js';
+import { sealed } from './laaser.js';
 import { CELL, HEIGHT, LAMP_COLOURS, SEA } from './bane.js';
 
 // Farger lyset som spretter tilbake fra gulv og vegger i hver romtype.
@@ -7,7 +9,7 @@ const REACH = 11; // så langt når en lampe, i meter
 const CORNERS = [[-0.4, -0.2], [0.4, -0.2], [-0.4, 0.2], [0.4, 0.2]]; // fire punkter på lampen gir myke skygger
 const POOL = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]; // og flekken på gulvet under den er større
 
-const PEARLY = [[0.42, 0.88, 1], [1, 0.62, 0.88], [0.55, 1, 0.75]]; // perlene i havet, i samme rekkefølge som i dypet.js
+const PEARLY = [[0.42, 0.88, 1], [1, 0.62, 0.88], [0.55, 1, 0.75], [1, 0.72, 0.3], [0.75, 0.6, 1]]; // perlene i havet, i samme rekkefølge som i dypet.js
 
 // Lamper som flimrer, er delt i to grupper, så de ikke blinker i takt.
 export const STEADY = 0;
@@ -47,7 +49,7 @@ export class Light {
       const x = (t.x + 0.5) * CELL;
       const z = (t.y + 0.5) * CELL;
       const ground = bane.groundAt(x, z);
-      const low = ground - bane.depthAt(t.x, t.y);
+      const low = ground - bane.deepAt(x, z);
       const sea = bane.depthAt(t.x, t.y) === SEA;
       if (t.type === 'lampe' && t.mode !== 'odelagt') {
         const rgb = LAMP_COLOURS[t.colour].rgb;
@@ -62,15 +64,16 @@ export class Light {
       }
       // På havbunnen lyser perlene og boblene opp det som ligger rundt.
       // Fargen er den samme som på søylen over perlen. key og soft er slik at armene dine ikke blir hvite når du strekker dem mot den.
-      if (sea && (t.type === 'perle' || t.type === 'bobler')) this.sources.push({ x, z, y: low + 1.6, rgb: t.type === 'perle' ? PEARLY[pearls++ % 3] : [0.2, 0.5, 0.6], group: STEADY, power: t.type === 'perle' ? 20 : 7, soft: t.type === 'perle' ? 9 : 3, key: t.type === 'perle' ? 0.3 : 1, down: null, reach: 13, corners: [[0, 0]] });
+      if (sea && ((t.type === 'perle' && !t.borne) || t.type === 'bobler')) this.sources.push({ x, z, y: low + 1.6, rgb: t.type === 'perle' ? PEARLY[pearls++ % PEARLY.length] : [0.2, 0.5, 0.6], group: STEADY, power: t.type === 'perle' ? 13 : 7, soft: t.type === 'perle' ? 9 : 3, key: t.type === 'perle' ? 0.3 : 1, down: null, reach: 13, corners: [[0, 0]] });
       if (t.type === 'portal') {
-        this.sources.push({ x, z, y: low + 1.3, rgb: LAMP_COLOURS[t.colour].rgb, group: STEADY, power: sea ? 14 : 2.4, down: null, corners: [[0, 0]] });
+        this.sources.push({ x, z, y: low + 1.3, rgb: t.rgb ?? LAMP_COLOURS[t.colour].rgb, group: STEADY, power: sea ? 14 : t.gate ? (sealed(t) ? 0.3 : 1.5) : t.glow ?? 2.4, down: null, corners: [[0, 0]] });
       }
       if (t.type === 'tank') this.sources.push({ x, z, y: low + 1, rgb: tankColour(bane.things.indexOf(t)), group: STEADY, power: 1.6, down: null, reach: 5, corners: [[0, 0]] });
       if (t.type === 'ild') {
         this.sources.push({ x, z, y: ground + 1.35, rgb: [1, 1, 1], group: FIRE, power: 4.2, down: null, corners: [[-0.15, 0], [0.15, 0]] });
       }
     }
+    if (bane.things.some((t) => t.gate)) for (const { at: [x, y, z], rgb, power } of BULBS) this.sources.push({ x, y, z, rgb, group: STEADY, power, soft: 1.2, down: null, reach: 8, corners: [[0, 0]] });
     // Rommene bak rutene på skipet lyser inn, og så gjør viftene.
     for (const w of bane.fittings?.windows ?? []) {
       const out = [Math.sin(w.turn), Math.cos(w.turn)];

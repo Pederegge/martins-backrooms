@@ -23,6 +23,9 @@ function store(file, renderer) {
   return stores.get(file);
 }
 
+// Ferdig når tingene i fila er lastet ned.
+export const loaded = (file, renderer = null) => store(file, renderer).ready;
+
 // To lamper som følger med rommet, og litt gjenskinn. uLight er fargen på lyset der tingen står.
 const ROOM = /* glsl */`
   uniform vec3 uLight;
@@ -150,9 +153,15 @@ export function blank(pen, w, h, tint = '125, 255, 184') {
   for (let y = 0; y < h; y += 4) pen.fillRect(0, y, w, 1);
 }
 
-export function write(pen, words, x, y, size, colour = ON, { align = 'left', weight = 600 } = {}) {
+// Hvor bred teksten blir når den skrives med write, i punkter.
+export function wideOf(pen, words, size, weight = 800) { pen.font = `${weight} ${size}px ${MONO}`; return pen.measureText(words).width; }
+
+// room er plassen det er til teksten. Er den for lang, blir den mindre.
+export function write(pen, words, x, y, size, colour = ON, { align = 'left', weight = 600, room = Infinity } = {}) {
   pen.fillStyle = colour;
   pen.font = `${weight} ${size}px ${MONO}`;
+  const wide = room < Infinity ? pen.measureText(words).width : 0;
+  if (wide > room) pen.font = `${weight} ${Math.floor((size * room) / wide)}px ${MONO}`;
   pen.textAlign = align;
   pen.textBaseline = 'middle';
   pen.fillText(words, x, y);

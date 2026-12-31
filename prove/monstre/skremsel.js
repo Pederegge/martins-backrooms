@@ -61,7 +61,7 @@ export const SCARES = {
   // Den muterte apen har grepet deg med den tykke hånden. Den løfter deg opp til ansiktet, ser på deg, gaper og spiser deg.
   // Det er apen som flyttes nedover i mørket. Bildet ditt flyttes aldri.
   spist: {
-    strike: 2.2, scream: 'skrik2', before: [[0, 'smell', 1], [0, 'uhyre', 0.8], [1.45, 'sug', 1], [2.9, 'knas', 1], [3.3, 'knas', 0.7]], swallow: true, calm: true, held: true, clip: 'Svelg',
+    own: true, strike: 2.2, scream: 'skrik2', before: [[0, 'smell', 1], [0, 'uhyre', 0.8], [1.45, 'sug', 1], [2.9, 'knas', 1], [3.3, 'knas', 0.7]], swallow: true, calm: true, held: true, clip: 'Svelg',
     path: (t, u) => ({ gap: mix(mix(0.95, 0.4, smooth(t, 0.1, 1.2)), 0.03, smooth(u, 0.3, 0.72)), up: 0.95 * (1 - smooth(t, 0.1, 1.2)), size: 1 + 0.9 * smooth(u, 0.2, 0.72), black: true, hidden: u > 0.7, lit: u < 0 ? 2.4 : 1, move: 'Hold' }),
   },
 
@@ -77,9 +77,9 @@ export const SCARES = {
     path: (t, u) => ({ gap: maul(u, 0.6), up: 0.9 * (1 - smooth(u, 0, 0.08)), roll: 0.3 * (1 - smooth(u, 0.34, 0.5)) + 0.05 * Math.sin(t * 5) }),
   },
 
-  // Bare Saw monster: ansiktet er rett foran deg, og de to sagene kommer opp på hver sin side av det og lukker seg. Så blir det svart før noe treffer.
+  // Bare Sword-Saw: ansiktet er rett foran deg, og de to sagene kommer opp på hver sin side av det og lukker seg. Så blir det svart før noe treffer.
   sagene: {
-    strike: NOW, scream: 'skrik3', before: [[0, 'motorsag', 1, -0.7, 1.12], [0, 'motorsag', 0.9, 0.7, 1.2]], only: 'sagmann', calm: true,
+    strike: NOW, scream: 'skrik3', before: [[0, 'kjederus', 1, -0.7, 0.97], [0, 'kjederus', 0.9, 0.7, 1.06]], only: 'sagmann', own: true, calm: true,
     path: (t, u) => ({ gap: mix(mix(0.9, 0.34, smooth(u, 0, 0.07)), 0.16, smooth(u, 0.7, 1.3)), black: true, hidden: u > 1.38, roll: 0.05 * Math.sin(t * 7) }),
   },
 

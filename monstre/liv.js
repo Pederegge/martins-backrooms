@@ -1,6 +1,7 @@
 // Det som gjør apen levende: øyne med dybde og glans, blunking, et blikk som søker deg, og ører som rykker til.
 import * as THREE from 'three';
 import { between } from '../verden/smaatt.js';
+import { Mimic, actingEye, actingFace, giveFace } from './mimikk.js';
 
 export const EYE = 'Øye'; // materialet på øynene. Bildet på det er bare iris og pupill
 
@@ -11,7 +12,8 @@ const LIDS = { bo: [0.40, 0.275, 0.29], gibbon: [0.105, 0.070, 0.085], orang: [0
 export const lidOf = (name) => new THREE.Vector3(...(LIDS[name] ?? [0.86, 0.60, 0.46]));
 
 // Øyet er en blank kuppel med irisen innenfor. Glansen er festet i forhold til den som ser, så øynene alltid har liv.
-export function livingEye(shader) {
+export function livingEye(shader, acts = false) {
+  if (acts) { actingEye(shader, { depth: DEPTH }); return; }
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nuniform float uBlink;\nuniform vec3 uLid;\nuniform vec4 uMood;\nuniform vec2 uGaze;\nuniform float uWrong;\nfloat vLid;')
     .replace('#include <map_fragment>', `
@@ -74,10 +76,39 @@ export function faceOf(figure, name) {
   uLid.value = lidOf(name);
   uLean.value = leanOf(name);
   figure.rests = RESTS[name] ?? null;
+  figure.acts = giveFace(figure, name); // tegnes munnen og brynene av mimikk.js?
 }
 
+const WRONG = `
+      // En kopi som har sluttet å late som: gliset går helt ut i kinnene, fullt av tynne tenner, og huden mister fargen.
+      if (uWrong > 0.01) {
+        float ash = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
+        diffuseColor.rgb = mix(diffuseColor.rgb, ash * vec3(0.74, 0.86, 0.90), 0.55 * uWrong);
+        vec2 hole = vec2(abs(vSpot.x) - 0.086, vSpot.y - 0.748);
+        if (vSpot.z > 0.05) {
+          float veins = abs(sin(atan(hole.y, hole.x) * 9.0 + 3.0 * sin(length(hole) * 60.0)));
+          float ring = length(hole * vec2(1.0, 0.8));
+          diffuseColor.rgb *= 1.0 - uWrong * (0.75 * smoothstep(0.085, 0.045, ring) + 0.5 * smoothstep(0.25, 0.0, veins) * smoothstep(0.13, 0.06, ring));
+          float wide = mix(uMouth.y, 0.158, uWrong), u = vSpot.x / wide;
+          if (abs(u) < 1.0) {
+            float gape = (0.030 + 0.030 * uMood.w) * uWrong * sqrt(1.0 - u * u) + 0.004 * uWrong;
+            float line = 0.648 + 0.055 * uWrong * u * u;
+            float top = line + 0.42 * gape, low = line - gape, y = vSpot.y, edge = fwidth(y) + 0.0002;
+            float inside = smoothstep(-edge, edge, top - y) * smoothstep(-edge, edge, y - low);
+            float a = abs(fract(vSpot.x * 62.0) - 0.5) * 2.0, b = abs(fract(vSpot.x * 62.0 + 0.5) - 0.5) * 2.0;
+            float upper = top - gape * 0.95 * (1.0 - pow(a, 1.6)), lower = low + gape * 0.75 * (1.0 - pow(b, 1.6));
+            float tooth = max(smoothstep(-edge, edge, y - upper), smoothstep(-edge, edge, lower - y));
+            vec3 bone = mix(vec3(0.80, 0.74, 0.52), vec3(0.34, 0.20, 0.13), smoothstep(0.35, 1.0, max((y - line) / (0.42 * gape), (line - y) / gape)));
+            vec3 gap = mix(vec3(0.012, 0.002, 0.003), bone, tooth);
+            diffuseColor.rgb = mix(diffuseColor.rgb, gap, inside);
+            diffuseColor.rgb *= 1.0 - 0.6 * uWrong * (1.0 - inside) * smoothstep(0.014, 0.0, max(y - top, low - y));
+          }
+        }
+      }`;
+
 // Munnen åpner seg under streken som er malt der, og hjørnene kan henge.
-export function livingMouth(shader) {
+export function livingMouth(shader, acts = false) {
+  if (acts) { actingFace(shader); shader.fragmentShader = shader.fragmentShader.replace('// SLUTT PÅ ANSIKTET', WRONG); return; }
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nuniform vec4 uMood;\nuniform vec4 uMouth;\nuniform vec4 uLean;')
     .replace('if (vCut > 0.5)', `if (position.z > 0.08 && head > 0.5) {
@@ -111,31 +142,7 @@ export function livingMouth(shader) {
         vec3 colour = mix(vec3(0.105, 0.010, 0.014), vec3(0.62, 0.17, 0.18), tongue);
         diffuseColor.rgb = mix(diffuseColor.rgb, colour, inside);
       }
-      // En kopi som har sluttet å late som: gliset går helt ut i kinnene, fullt av tynne tenner, og huden mister fargen.
-      if (uWrong > 0.01) {
-        float ash = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15));
-        diffuseColor.rgb = mix(diffuseColor.rgb, ash * vec3(0.74, 0.86, 0.90), 0.55 * uWrong);
-        vec2 hole = vec2(abs(vSpot.x) - 0.086, vSpot.y - 0.748);
-        if (vSpot.z > 0.05) {
-          float veins = abs(sin(atan(hole.y, hole.x) * 9.0 + 3.0 * sin(length(hole) * 60.0)));
-          float ring = length(hole * vec2(1.0, 0.8));
-          diffuseColor.rgb *= 1.0 - uWrong * (0.75 * smoothstep(0.085, 0.045, ring) + 0.5 * smoothstep(0.25, 0.0, veins) * smoothstep(0.13, 0.06, ring));
-          float wide = mix(uMouth.y, 0.158, uWrong), u = vSpot.x / wide;
-          if (abs(u) < 1.0) {
-            float gape = (0.030 + 0.030 * uMood.w) * uWrong * sqrt(1.0 - u * u) + 0.004 * uWrong;
-            float line = 0.648 + 0.055 * uWrong * u * u;
-            float top = line + 0.42 * gape, low = line - gape, y = vSpot.y, edge = fwidth(y) + 0.0002;
-            float inside = smoothstep(-edge, edge, top - y) * smoothstep(-edge, edge, y - low);
-            float a = abs(fract(vSpot.x * 62.0) - 0.5) * 2.0, b = abs(fract(vSpot.x * 62.0 + 0.5) - 0.5) * 2.0;
-            float upper = top - gape * 0.95 * (1.0 - pow(a, 1.6)), lower = low + gape * 0.75 * (1.0 - pow(b, 1.6));
-            float tooth = max(smoothstep(-edge, edge, y - upper), smoothstep(-edge, edge, lower - y));
-            vec3 bone = mix(vec3(0.80, 0.74, 0.52), vec3(0.34, 0.20, 0.13), smoothstep(0.35, 1.0, max((y - line) / (0.42 * gape), (line - y) / gape)));
-            vec3 gap = mix(vec3(0.012, 0.002, 0.003), bone, tooth);
-            diffuseColor.rgb = mix(diffuseColor.rgb, gap, inside);
-            diffuseColor.rgb *= 1.0 - 0.6 * uWrong * (1.0 - inside) * smoothstep(0.014, 0.0, max(y - top, low - y));
-          }
-        }
-      }`);
+${WRONG}`);
 }
 
 // Slik ser ansiktet ut når den kjenner på noe: smil, redsel, tristhet (under null er modig) og åpen munn, fra 0 til 1.
@@ -169,6 +176,7 @@ export class Alive {
     this.gaze = new THREE.Vector2();
     this.hold = 0;
     this.mood = 'calm';
+    this.mix = null; // en blanding av uttrykk i stedet for mood, se mimikk.js
     this.talk = 0; // sekunder igjen av lyden den lager
     this.ears = ['L', 'R'].flatMap((side) => {
       const bone = figure.bones[`Øre${side}`];
@@ -179,21 +187,33 @@ export class Alive {
   // Den lager en lyd, og munnen følger med.
   say(seconds = 0.45) { this.talk = Math.max(this.talk, seconds); }
 
-  // eye er stedet apen ser på. Uten det ser den rett fram.
-  update(delta, { eye = null } = {}) {
-    const { figure, gaze } = this;
-    // Ansiktet glir fra det ene til det andre. Redsel kommer fort, og resten litt roligere.
+  // De som fortsatt har ansiktet malt på.
+  painted(delta, relaxed) {
+    const { figure } = this;
     const { rests } = figure;
-    const relaxed = rests && EASY.has(this.mood);
+    // Ansiktet glir fra det ene til det andre. Redsel kommer fort, og resten litt roligere.
     const aim = relaxed ? leaning(MOODS[this.mood], rests) : MOODS[this.mood] ?? MOODS.calm;
     const now = figure.uniforms.uMood.value;
-    this.talk -= delta;
     const open = this.talk > 0 ? Math.max(aim[3], 0.55 + 0.35 * Math.sin(this.talk * 23)) : aim[3];
     const quick = 1 - Math.exp(-(aim[1] > 0.5 ? 16 : 7) * delta);
     now.x += (aim[0] - now.x) * quick;
     now.y += (aim[1] - now.y) * quick;
     now.z += (aim[2] - now.z) * quick;
     now.w += (open - now.w) * (1 - Math.exp(-18 * delta));
+  }
+
+  // eye er stedet apen ser på. Uten det ser den rett fram.
+  update(delta, { eye = null } = {}) {
+    const { figure, gaze } = this;
+    const acts = figure.acts ? (this.mimic ??= new Mimic(figure)) : null;
+    const { rests } = figure;
+    const relaxed = !acts && rests && EASY.has(this.mood);
+    this.talk -= delta;
+    const now = figure.uniforms.uMood.value;
+    if (acts) {
+      if (acts.update(delta, this.mood, this.mix, this.talk, now.w) && this.shut <= 0 && Math.random() < 0.7) this.wait = 0; // blikket skifter med et blunk
+    } else this.painted(delta, relaxed);
+    const quick = 1 - Math.exp(-(now.y > 0.5 ? 16 : 7) * delta);
     // Blunker hvert tredje sekund eller så, noen ganger to ganger på rad.
     this.wait -= delta;
     if (this.wait < 0) { this.shut = 0.0001; this.wait = Math.random() < 0.2 ? 0.28 : between(2.2, 5); }

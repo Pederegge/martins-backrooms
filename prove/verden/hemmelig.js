@@ -1,16 +1,17 @@
 // De hemmelige verdenene. Bak veggene med feil bilde står det en gyllen portal, og hver av dem fører til sitt eget sted i høyden.
 // Der er det gjemt fem nuggets. Faller du, begynner du igjen på det siste stedet du sto, og det koster ingenting.
-// Her står det de har felles. Selve stedene er tretopp.js, klosser.js og lava.js.
+// Her står det de har felles. Selve stedene er tretopp.js, klosser.js, lava.js, kjokken.js, takene.js og maane.js.
 import * as THREE from 'three';
-import * as look from './flater.js';
 import { shared } from './flater.js';
 import { CELL, LAMP_COLOURS } from './bane.js';
 import { nugget as earned } from './oppgaver.js';
-import { EVERY, TOTAL, foundAll, foundIn, keepNugget } from './nuggets.js';
-import { opening, pool, rays, shineAround, specks } from './portaler.js';
+import { EVERY, TOTAL, foundAll, foundIn, hasNugget, keepNugget } from './nuggets.js';
+import { standing } from './portaler.js';
 import { place } from './ruinby.js';
 import { Puffs, skyDome } from './ruinlys.js';
-import { NUGGETS, isSecret } from './skjult.js';
+import { firstTime } from './forklart.js';
+import { Chest } from './kiste.js';
+import { NUGGETS, isBonus, isSecret } from './skjult.js';
 import { Slings } from './slenge.js';
 import { Terrain } from './terreng.js';
 import { outside } from './vakter.js';
@@ -21,12 +22,18 @@ const EYE = 0.75;
 
 // --- Kartet du kom fra, som skal være slik du forlot det ---
 
-const nameOf = (item) => `${item.kind} ${item.home.x.toFixed(1)} ${item.home.z.toFixed(1)}`;
+// from er stedet på kartet. Tingen kan ligge i en ny kiste hver gang, så home holder ikke.
+const nameOf = (item) => `${item.kind} ${item.from.x.toFixed(1)} ${item.from.z.toFixed(1)}`;
 
 export function pause(quest) {
   const { bane, items, left, tempo } = quest;
+  if (isSecret(bane.key)) return; // fra et hemmelig sted til et annet. Det er fortsatt kartet før det du skal tilbake til
   quest.visit = {
     key: bane.key, left, loose: new Set(items.filter((i) => !i.taken).map(nameOf)),
+    kept: quest.chapter?.keep?.() ?? null, // det kapittelet må huske selv. Det leser det igjen fra visit når det lages på nytt
+    bane: bane.key === 'bum' ? bane : null, visited: quest.visited, clues: quest.clues, safe: quest.safe, stage: quest.stage,
+    dropped: items.filter((i) => !i.taken && ['kjerne', 'kassett'].includes(i.kind)).map((i) => [i.kind, i.home.clone()]), // hvilke hus du har vært i, og hva lappene sa
+    spare: items.filter((i) => !i.taken && i.kind === 'liv').map((i) => i.home.clone()),
     tempo: { key: tempo.key, usual: tempo.usual, used: tempo.used, spare: tempo.spare, guess: tempo.guess },
   };
 }
@@ -38,8 +45,14 @@ export function resume(quest) {
   quest.visit = null;
   if (visit.key !== quest.bane.key) return false;
   quest.left = visit.left;
+  if (visit.bane && visit.clues) {
+    Object.assign(quest, { visited: visit.visited, clues: visit.clues, safe: visit.safe });
+    for (const [kind, at] of visit.dropped) if (!quest.items.some((i) => i.kind === kind)) quest.addItem(kind, at);
+  }
   Object.assign(quest.tempo, visit.tempo);
-  for (const item of quest.items) if (!item.taken && !visit.loose.has(nameOf(item))) quest.hide(item);
+  // Om det ligger ekstra liv der, trekkes på nytt hver gang, så de legges tilbake for seg.
+  for (const item of quest.items) if (!item.taken && (item.kind === 'liv' || !visit.loose.has(nameOf(item)))) quest.hide(item);
+  for (const at of visit.spare) quest.addItem('liv', at);
   quest.lightPod();
   return true;
 }
@@ -50,7 +63,7 @@ export class Height extends Terrain {
   // kill er høyden der fallet er over. roof er så høyt du kan komme.
   constructor({ kill, roof, ...more }) {
     super({ ground: () => kill - 12, climb: true, ...more });
-    Object.assign(this, { kill, roof, leaps: true });
+    Object.assign(this, { kill, roof, leaps: true, plates: [] });
   }
 
   headroomAt(x, z) { return Math.min(this.ceilingAt(x, z), this.roof); }
@@ -64,6 +77,7 @@ export class Height extends Terrain {
       if (h - (eyes - EYE) < 0.45 || eyes < h - (p.thick ?? 50)) continue;
       out.push([p.x0, p.z0, p.x1, p.z0], [p.x1, p.z0, p.x1, p.z1], [p.x1, p.z1, p.x0, p.z1], [p.x0, p.z1, p.x0, p.z0]);
     }
+    for (const w of this.plates) if (eyes > w.low - 0.1 && eyes < w.high + 0.35 && x > Math.min(w[0], w[2]) - 1 && x < Math.max(w[0], w[2]) + 1 && z > Math.min(w[1], w[3]) - 1 && z < Math.max(w[1], w[3]) + 1) out.push(w);
     return out.length ? out.concat(super.wallsAt(x, z, eyes)) : super.wallsAt(x, z, eyes);
   }
 
@@ -116,19 +130,38 @@ export class Height extends Terrain {
   under(x, z, feet) { return this.pieces.find((p) => !p.gone && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && Math.abs(Terrain.heightOf(p, x, z) - feet) < 0.2) ?? null; }
 }
 
+// Tynne ting som stopper hodet uten at man kan stå på dem eller klatre i dem: et brett, eller en stolpe når a og b er nesten samme sted.
+export const plate = ([ax, az], [bx, bz], low, high) => Object.assign([ax, az, bx, bz], { low, high });
+export const pin = (x, z, low, high) => plate([x - 0.03, z], [x + 0.03, z], low, high);
+
+// Et skrått rør, som korte loddrette stykker oppå hverandre.
+export function slant([ax, ay, az], [bx, by, bz], r, parts = 5) {
+  return Array.from({ length: parts }, (_, i) => {
+    const [t, u] = [i / parts, (i + 1) / parts];
+    return { x: ax + (bx - ax) * (t + u) / 2, z: az + (bz - az) * (t + u) / 2, r, low: ay + (by - ay) * t - 0.1, top: ay + (by - ay) * u - 0.4 };
+  });
+}
+
+// Skiltene er like faste som det de henger på.
+function boards(bane, group) {
+  const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
+  group.updateMatrixWorld(true);
+  group.traverse((m) => {
+    if (!m.board) return;
+    const { wide, high } = m.board;
+    m.localToWorld(a.set(-wide / 2, 0, 0));
+    m.localToWorld(b.set(wide / 2, 0, 0));
+    bane.plates?.push(plate([a.x, a.z], [b.x, b.z], (a.y + b.y - high) / 2, (a.y + b.y + high) / 2));
+  });
+}
+
 // Deler alle stedene har: portalene hjem, skyene av støv og lyset. fog er fargen på lufta rundt figurene.
 export async function finish(bane, renderer, group, { mood, fog, sky = true, update = () => {}, ...more }) {
   await loadMaterials(renderer);
-  const set = { portal: opening(), rays: rays(), specks: specks(), pool: pool() };
+  boards(bane, group);
   for (const t of bane.things.filter((o) => o.type === 'portal')) {
     const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL];
-    const low = bane.topAt(x, z);
-    const rgb = LAMP_COLOURS[t.colour].rgb.map((c, i) => c * [0.42, 0.34, 0.2][i]); // mot en lys himmel blir den ellers bare hvit
-    const door = look.billboards([{ place: [x, low + 1.3, z, 0.4], size: [2.3, 3.1], tint: [...rgb, 0] }], set.portal);
-    door.renderOrder = 12;
-    const halo = shineAround([x, low + 1.3, z], low + 0.03, rgb, set);
-    halo.children.forEach((m) => { m.renderOrder = 12; });
-    group.add(door, halo);
+    group.add(standing([x, bane.topAt(x, z), z], LAMP_COLOURS[t.colour].rgb.map((c, i) => c * [0.42, 0.34, 0.2][i]), t.to)); // mot en lys himmel blir den ellers bare hvit
   }
   if (sky) group.add(skyDome(shared.uNoise));
   const puffs = new Puffs(shared.uNoise, 40, [0.8, 0.78, 0.74]);
@@ -139,52 +172,24 @@ export async function finish(bane, renderer, group, { mood, fog, sky = true, upd
   return world;
 }
 
-// Et skilt på en stolpe eller en vegg. lines er teksten, og board fargene på brettet og skriften.
-export function sign(lines, { wide = 1.3, high = 0.7, board = '#7a5230', ink = '#f3e4bd', font = '900 {}px ui-rounded, system-ui, sans-serif', bright = 0.75, tilt = 0 } = {}) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: Math.round((512 * high) / wide) });
-  const pen = canvas.getContext('2d');
-  pen.fillStyle = board;
-  pen.fillRect(0, 0, 512, canvas.height);
-  for (let i = 0; i < 60; i++) { pen.fillStyle = `rgba(${i % 2 ? '0,0,0' : '255,235,200'},.05)`; pen.fillRect(0, (i * 53) % canvas.height, 512, 2 + (i % 5)); }
-  pen.strokeStyle = 'rgba(0, 0, 0, .45)';
-  pen.lineWidth = 14;
-  pen.strokeRect(7, 7, 498, canvas.height - 14);
-  pen.fillStyle = ink;
-  pen.textAlign = 'center';
-  pen.textBaseline = 'middle';
-  const size = Math.min(110, (canvas.height - 50) / lines.length / 1.05);
-  lines.forEach((line, i) => {
-    pen.font = font.replace('{}', size);
-    pen.fillText(line, 256, canvas.height / 2 + (i - (lines.length - 1) / 2) * size * 1.08, 450);
-  });
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  // Sidene og baksiden henter fargen fra kanten av bildet, så hele skiltet tegnes i ett.
-  const box = new THREE.BoxGeometry(wide, high, 0.06);
-  for (let i = 0; i < 24; i++) if (i < 16 || i > 19) box.attributes.uv.setXY(i, 0.5, 0.01);
-  const mesh = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ map, color: new THREE.Color(bright, bright, bright) }));
-  mesh.rotation.z = tilt;
-  return mesh;
-}
-
 // --- Det som skjer der ---
 
 export class Secret {
   // slings er tauene og hvordan de ser ut, nuggets er stedene de ligger, og tick kalles hvert bilde med { game, bane, secret, delta }.
-  // En nugget med shut kommer ikke fram før reveal(nummeret).
-  constructor(quest, { hello, nuggets, slings = null, tick = null, setup = null }) {
+  // En nugget med shut kommer ikke fram før reveal(nummeret). hint er det Mango sier når den viser vei dit, og via er stedet du må innom først, som [x, y, z] eller en funksjon.
+  // chest er hvor skattekisten står, se kiste.js.
+  constructor(quest, { hello, nuggets, chest = null, slings = null, tick = null, setup = null }) {
     this.quest = quest;
     const { game, bane } = quest;
     Object.assign(this, { game, bane, tick, time: 0, spots: nuggets, falls: 0 });
     this.key = bane.key;
-    this.hello = `${hello}\n${NUGGETS[this.key]} hidden nuggets.`;
+    this.then = hello;
     this.far = game.camera.far;
     game.camera.far = FAR;
     game.camera.updateProjectionMatrix();
     bane.game = game;
     // Huker du deg ned på noe du står på, er det fortsatt under deg.
-    bane.eyes = () => this.lift ?? Math.max(game.head.y, (this.stood ?? -Infinity) + 0.45);
+    bane.eyes = () => this.lift ?? Math.max(game.aloft, (this.stood ?? -Infinity) + 0.45);
     this.group = new THREE.Group();
     game.world.group.add(this.group);
     this.usual = game.me?.figure.light;
@@ -192,6 +197,9 @@ export class Secret {
     if (slings) game.slings = this.slings = new Slings(game, this.group, slings.list, slings);
     nuggets.forEach((n, i) => { if (!n.shut) this.reveal(i); });
     setup?.(this);
+    if (chest) this.chest = new Chest(this, { ...chest, at: [chest.at[0], bane.topAt(...chest.at), chest.at[1]] });
+    this.hello = this.greeting();
+    this.points = nuggets.map((n) => new THREE.Vector3(...n.at));
     const start = bane.start();
     this.lift = Infinity; // du skal stå øverst når du kommer
     this.safe = { x: (start.x + 0.5) * CELL, z: (start.y + 0.5) * CELL, h: bane.topAt((start.x + 0.5) * CELL, (start.y + 0.5) * CELL) };
@@ -209,6 +217,54 @@ export class Secret {
 
   get done() { return null; }
 
+  // Det første som blir sagt.
+  greeting() {
+    const [n, of] = [foundIn(this.key), NUGGETS[this.key]];
+    if (!this.chest) return `${this.then}\n${of} hidden nuggets.`;
+    if (this.chest.done) return 'We opened this chest!\nNow we can just play.';
+    return n === of ? 'The chest is full.\nOpen it!' : n ? `${n} of ${of} in the chest.\nFind the last ${of - n === 1 ? 'one' : of - n}!` : `Open the big chest!\nFind ${of} gold nuggets.`;
+  }
+
+  // Dit Mango viser vei: nuggetene du mangler, så kisten, og så portalen hjem.
+  get wanted() {
+    const { chest, key, bane } = this;
+    if (!chest) return [];
+    if (chest.done) return chest.stand ? [] : [this.exit ??= this.wayOut()];
+    if (chest.ready) return chest.flying.length ? [] : [chest.mid];
+    return this.spots.map((s, i) => {
+      if (hasNugget(`${key}-${i}`)) return null;
+      const via = typeof s.via === 'function' ? s.via(bane, this.game) : s.via;
+      const item = this.quest.items.find((o) => o.kind === 'nugget' && o.id === `${key}-${i}`);
+      const p = this.points[i];
+      if (via) p.set(...via); else if (item) p.copy(item.home); else p.set(...s.at); // en av dem flytter på seg
+      return p;
+    }).filter(Boolean);
+  }
+
+  wayOut() {
+    const { x, y } = this.bane.things.find((t) => t.type === 'portal');
+    const [a, b] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
+    return new THREE.Vector3(a, this.bane.topAt(a, b) + 1, b);
+  }
+
+  adviceFor(goal) {
+    if (!this.chest) return '';
+    if (goal === this.exit) return 'The portal takes us\nback to the story.';
+    if (goal === this.chest.mid) return 'Open the chest!';
+    return this.spots[this.points.indexOf(goal)]?.hint ?? '';
+  }
+
+  // Alle hullene er fulle.
+  filled() {
+    const { game, chest, bane } = this;
+    const near = game.head.distanceTo(chest.mid) < 6;
+    game.say(near ? 'The chest is full.\nOpen it!' : bane.kill < 0 ? 'The chest is full!\nGo back and open it.' : 'The chest is full! Jump\ndown and we land by it.', 5);
+    this.quest.help?.show();
+  }
+
+  // Hatten er ute av kisten.
+  won(prize) { this.game.say(`${prize.name}! It is yours.\nNo shop has this hat.`, 5); }
+
   reveal(i) {
     const { at } = this.spots[i];
     this.out ??= new Set();
@@ -219,8 +275,10 @@ export class Secret {
 
   // Bakken forsvant. Du kommer tilbake til det siste stedet du sto støtt.
   fall(words = '') {
-    const { game, safe } = this;
+    const { game } = this;
     if (game.trip) return;
+    if (this.chest?.ready) this.safe = this.chest.front; // skatten venter
+    const { safe } = this;
     this.falls++;
     this.lift = safe.h + EYE + 0.4;
     game.slings?.drop(false);
@@ -245,6 +303,8 @@ export class Secret {
     this.stood = under ? base : null;
     this.touchdown(delta, under, base);
     this.tick?.({ game, bane, secret: this, delta, under });
+    this.chest?.update(delta);
+    if (this.chest && !this.chest.done && !this.spoke && this.time > 8 && !game.note.visible && !game.trip) { this.spoke = true; if (!foundIn(this.key)) game.say(this.then, 3.5); } // så det som er spesielt her
     if (head.y < bane.kill) this.fall();
   }
 
@@ -272,25 +332,35 @@ export class Secret {
   leave() {
     const { game } = this;
     this.slings?.dispose();
+    this.chest?.dispose();
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
     game.camera.far = this.far;
     game.camera.updateProjectionMatrix();
   }
 }
 
+// Noe slenger deg opp i lufta: en trampolin, en brødrister eller et kast av damp. way er farten som [x, opp, z].
+export function fling(game, [ax, up, az]) {
+  game.arms.velocity.set(ax, up, az);
+  game.arms.flung = Math.hypot(ax, az);
+  if (game.inVR) game.low += 0.06; else { game.fallSpeed = -up; game.gliding = { x: ax, z: az }; }
+}
+
 // Du fant en nugget. Svarer med det som skal stå.
-export function takeNugget(quest, id) {
+export function takeNugget(quest, id, at = null) {
   const { game } = quest;
   const place = id.slice(0, id.lastIndexOf('-'));
   if (!keepNugget(id)) return '';
-  earned();
+  earned(at);
   const many = foundAll();
   if (quest.bane?.game) quest.bane.wake = 2.4; // apekongen merker det
-  game.sound?.once(foundIn(place) === NUGGETS[place] ? 'jubel' : 'nokkel');
+  game.sound?.once(foundIn(place) === NUGGETS[place] && !isBonus(place) ? 'jubel' : 'nokkel'); // i bonusverdenene jubler det når kisten åpner seg
   game.shudder?.(0.8, 160);
   const extra = many % EVERY ? '' : '\nExtra life!';
   if (extra) quest.lives++;
   if (many === TOTAL) return `Every nugget!\nA crown for you!${extra}`;
+  if (isBonus(place)) return `${foundIn(place)} of ${NUGGETS[place]}!${extra}`;
   if (foundIn(place) === NUGGETS[place]) return `All ${NUGGETS[place]} here!${extra}`;
-  return extra ? `${many} nuggets!${extra}` : `Nugget ${foundIn(place)} of ${NUGGETS[place]}`;
+  if (firstTime('nugget')) return `A gold nugget! ${EVERY} of them\ngive us an extra life.${extra}`;
+  return extra ? `${many} nuggets!${extra}` : `Bonus!\nNugget ${foundIn(place)} of ${NUGGETS[place]}`;
 }

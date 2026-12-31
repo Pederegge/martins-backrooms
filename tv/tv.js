@@ -3,11 +3,12 @@
 import { app } from './app.js';
 import { spill } from './spill.js';
 import { APES, Alone } from './alene.js';
+import { nameOfCard } from './kortet.js';
 import { canFilm, Reel } from './filmen.js';
 
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const asked = new URLSearchParams(location.search);
-const ROOMS = (LOCAL && asked.get('rom')) || 'wss://ape-rom.apeduction.workers.dev'; // som HOME i verden/rom.js
+const ROOMS = (LOCAL && asked.get('rom')) || 'wss://rooms.apeduction.com'; // som HOME i verden/rom.js
 const WHY = { 4001: 'The room is full. There is space for four.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Too many tries. Wait a minute.', 4006: 'Load this page again.', 4009: 'The rooms are closed right now.' };
 const [GONE, MANY] = [4002, 4005];
 const CELL = 2; // meter per rute, som i bane.js
@@ -44,7 +45,7 @@ const $ = (id) => document.getElementById(id);
 const page = (name) => { const was = document.body.dataset.page; document.body.dataset.page = name; dress(name === 'spill'); if (name === 'studio' && was !== 'studio') requestAnimationFrame(draw); };
 // Kortspillet (spill.js) har sitt eget stilark. Bare ett av dem er på om gangen.
 function dress(cards) { $('stil-tv').media = cards ? 'not all' : 'all'; $('stil-spill').media = cards ? 'all' : 'not all'; $('kortspillet').hidden = !cards; }
-spill.link({ page: (name) => page(name), leave: () => stop(), plan: () => show.plan, cut: (utsnitt) => { if (eyes.ready) eyes.post({ utsnitt }); }, reel: () => reel, film: (clip, says) => eyes.film(clip, says) });
+spill.link({ page: (name) => page(name), leave: () => stop(), plan: () => show.plan, cut: (utsnitt) => { if (eyes.ready) eyes.post({ utsnitt }); }, reel: () => reel, more: () => net.line?.more?.(), solo: () => APES.find(({ k }) => k === net.ape)?.name, film: (clip, says) => eyes.film(clip, says) });
 const digits = (text) => text.replace(/\D/g, '').slice(0, 6);
 
 // --- Rommet ---
@@ -683,22 +684,20 @@ $('form').addEventListener('submit', (e) => {
   waits('Calling the studio', '');
   join();
 });
-// Uten noen i brillene. Bare med ?alene til det er prøvd. Se alene.js.
+// Uten noen i brillene. Se alene.js.
 let hush = 0;
-function bubble({ name, words }) {
+const called = (kind) => { for (const k of [`a_${kind}`, `b_${kind}`]) { try { return nameOfCard(k); } catch { /* ikke det slaget */ } } return 'monster'; };
+function bubble({ name, words, kind, long }) {
   const box = $('replikk');
   box.innerHTML = '<b></b><span></span>';
   box.firstChild.textContent = name;
-  box.lastChild.textContent = words;
+  box.lastChild.textContent = words.replace('{m}', () => called(kind));
   box.hidden = false;
   clearTimeout(hush);
-  hush = setTimeout(() => { box.hidden = true; }, 3500);
+  hush = setTimeout(() => { box.hidden = true; }, long ? 6000 : 3500);
 }
-if (asked.has('alene')) {
-  $('alene').hidden = false;
-  $('alene').querySelector('div').innerHTML = APES.map(({ k, name, says }) => `<button type="button" data-ape="${k}"><img src="../verden/bilder/side-${k}.webp" alt=""><b>${name}</b><span>${says}</span></button>`).join('');
-  $('alene').onclick = (e) => { const b = e.target.closest('[data-ape]'); if (!b) return; Object.assign(net, { ape: b.dataset.ape, tries: 0 }); waits(`${b.querySelector('b').textContent} is getting ready`, 'The arena is opening. It takes a moment the first time.'); join(); };
-}
+$('alene').querySelector('div').innerHTML = APES.map(({ k, name, says }) => `<button type="button" data-ape="${k}"><img src="../verden/bilder/side-${k}.webp" alt=""><b>${name}</b><span>${says}</span></button>`).join('');
+$('alene').onclick = (e) => { const b = e.target.closest('[data-ape]'); if (!b) return; Object.assign(net, { ape: b.dataset.ape, tries: 0 }); waits(`${b.querySelector('b').textContent} is getting ready`, 'The arena is opening. It takes a moment the first time.'); join(); };
 $('leave').onclick = () => stop();
 $('quit').onclick = () => stop();
 $('mine').onclick = () => { page('spill'); spill.cards(); };
