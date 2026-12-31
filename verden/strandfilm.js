@@ -208,7 +208,7 @@ const SHOTS = {
     if (f.came) f.case.open(smooth(t, f.came + 0.9, f.came + 1.5));
     if (f.came && f.at(f.came + 1.6)) f.hear('klikker', theft.at, 0.9, 4);
     if (f.at(1)) f.think('They took Pip’s laptop!', 2.6);
-  }, end(f) { f.came = null; f.island.theft.rests(); if (f.thief) { f.thief.reset(); f.thief.place(0); } } },
+  }, end(f) { f.came = null; f.island.theft.rests(); f.island.theft.show(false); if (f.thief) { f.thief.reset(); f.thief.place(0); } } },
   // Bare ansiktet hans. Først redd, og så ikke.
   vows: { long: 4.6, go(f) {
     const { bane } = f.game;
@@ -270,6 +270,7 @@ export class ShoreFilm extends Cuts {
     super(game, names.map((name) => SHOTS[name]), done);
     Object.assign(this, { island, waited: 0, leaves: false }); // leaves er om busken er med i bildet
     island.world.door.visible = false; // portalen skjønner du ikke hva er ennå
+    island.theft.show(false); // kommandoplassen er bak murene herfra, og vises bare i sitt eget bilde
     this.key = game.quest.items.find((i) => i.kind === 'nokkel' && i.id === 0);
     game.sound.prepare('gisp', 'kjetting', 'sjimp-skrik', 'sjimp-klynk2', 'bolge', 'blader', 'motorhost', 'porttung', 'metall', 'skrogslag', 'knirk');
     this.tone = new FilmSound(game.sound);
