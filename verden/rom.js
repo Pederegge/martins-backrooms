@@ -10,7 +10,7 @@ import { blocked } from './sperret.js';
 
 // Er de åpne stedene åpne for alle? Da er rommene med kode det også. Se lobbyOpen under.
 export const FOR_ALL = true;
-const HOME = 'wss://ape-rom.apeduction.workers.dev'; // adressen til tjenesten
+const HOME = 'wss://rooms.apeduction.com'; // adressen til tjenesten
 const ROOMS = globalThis.APE_ROOMS ?? (FOR_ALL ? HOME : familyOnly(HOME)); // bare for familien til videre. globalThis er bare for prøvene
 const PROTO = 1;                            // den samme som i tjeneste/rom/rom.js
 // Det spillet sier til vennene, uten at tjenesten bryr seg. Økes når de meldingene endres. Den som har det laveste tallet, får beskjed om å hente den nye utgaven.
@@ -32,7 +32,7 @@ const MOVED = 4012;                         // de andre i det åpne rommet ville
 const WAIT = 4011;                          // det er ikke plass til flere rom akkurat nå
 const AGAIN = 45;                           // sekunder før vi spør igjen. Hvert spørsmål bruker av gratisdøgnet
 const LOST = 'No contact. Try again.';
-const TRIES = [0.5, 1, 2, 4, 8, 8];         // sekunder mellom forsøkene når nettet ryker
+const TRIES = [0.5, 1, 2, 4, 8, 8, 8, 8, 8]; // sekunder mellom forsøkene når nettet ryker
 const PATIENCE = 12;                        // sekunder før et forsøk gis opp
 const PING = 20;
 const OWNS = 5;                             // sekunder mellom hver gang vi prøver å vise at du er eieren
@@ -225,8 +225,10 @@ export class Room {
   empty() {
     const gone = [...this.people.keys()];
     this.people.clear();
+    const shows = [...this.tvs];
     this.tvs.clear();
     for (const seat of gone) this.shout('borte', { seat });
+    for (const seat of shows) this.shout('tvborte', { seat, cut: true }); // det var vi som mistet dem
     this.stamp++;
   }
 

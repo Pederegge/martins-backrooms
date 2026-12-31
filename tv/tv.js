@@ -1,12 +1,15 @@
 // Nettsiden til TV-sjefen. Den går inn i rommet med koden, blir godkjent av den i brillene, og styrer så banen derfra.
 // Alt som skjer, avgjøres i spillet (verden/tvsjef.js og tvganger.js). Her er det bare kartet, knappene og hva du trykker på.
+import { app } from './app.js';
+import { spill } from './spill.js';
+
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const asked = new URLSearchParams(location.search);
-const ROOMS = (LOCAL && asked.get('rom')) || 'wss://ape-rom.apeduction.workers.dev'; // som HOME i verden/rom.js
+const ROOMS = (LOCAL && asked.get('rom')) || 'wss://rooms.apeduction.com'; // som HOME i verden/rom.js
 const WHY = { 4001: 'The room is full. There is space for four.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Too many tries. Wait a minute.', 4006: 'Load this page again.', 4009: 'The rooms are closed right now.' };
-const GONE = 4002;
+const [GONE, MANY] = [4002, 4005];
 const CELL = 2; // meter per rute, som i bane.js
-const AGAIN = [2, 3, 5, 8, 12, 20]; // sekunder mellom forsøkene når forbindelsen ryker
+const AGAIN = [2, 3, 5, 5, 5, 8, 8, 8, 12, 12, 20]; // sekunder mellom forsøkene når forbindelsen ryker
 
 const icon = (d) => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
 // spot er at du må peke på kartet først.
@@ -22,19 +25,28 @@ const ACTS = {
   reklame: { name: 'Ad break', kind: 'fun', icon: icon('<path d="M4 8h24v14H4zM12 27h8M10 18l3-6 3 6M11 16h4M19 12v6c4 0 4-6 0-6z"/>') },
   tid: { name: '+10 seconds', kind: 'help', icon: icon('<circle cx="16" cy="17" r="10"/><path d="M16 11v6l4 3M13 3h6"/>') },
   liv: { name: 'Extra life', kind: 'help', spot: 'Tap where to drop it', icon: icon('<path d="M16 27S5 20 5 12a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 8-11 15-11 15z"/>') },
+  alarm: { name: 'Alarm plate', kind: 'bad', spot: 'Tap where to put it', icon: icon('<circle cx="16" cy="19" r="8"/><circle cx="16" cy="19" r="2.5"/><path d="M16 6v2M6 9l2 2M26 9l-2 2"/>') },
+  lyd: { name: 'Spooky noise', kind: 'bad', spot: 'Tap where it comes from', icon: icon('<path d="M5 13v6h5l7 6V7l-7 6zM21 12c2 2 2 6 0 8M25 8c4 4 4 12 0 16"/>') },
+  skall: { name: 'Banana peel', kind: 'help', spot: 'Tap where to drop it', icon: icon('<path d="M16 5v8M16 13c-7 1-11 6-11 12 4-1 8-4 11-9 3 5 7 8 11 9 0-6-4-11-11-12zM16 16v11"/>') },
+  en: { name: 'One more', kind: 'bad', icon: icon('<path d="M7 25V13a7 7 0 0 1 14 0v12l-3.5-2.5L14 25l-3.5-2.5zM25 5v8M21 9h8"/>') },
+  raseri: { name: 'Rage', kind: 'bad', icon: icon('<path d="M16 3c1 6 8 8 8 16a8 8 0 0 1-16 0c0-4 2-6 4-8 0 3 1 4 2 5 2-3 2-8 2-13z"/>') },
+  evne: { name: 'Power card', kind: 'help', spot: 'Tap where to drop it', icon: icon('<rect x="8" y="4" width="16" height="24" rx="3"/><path d="M17 9l-5 8h4l-1 6 5-8h-4z"/>') },
   jubel: { name: 'Cheer', kind: 'fun', icon: icon('<path d="M5 27l6-16 10 10zM19 9c0-3 3-3 3-6M23 13c3 0 3-3 6-3M22 17l5 2"/>') },
 };
 // Rekkefølgen på knappene: trøbbel, utvikling, hjelp og moro. Den er den samme hele tiden, også når noe er låst.
-const ORDER = ['port', 'monster', 'lys', 'mutant', 'fart', 'sans', 'tid', 'liv', 'roer', 'venn', 'reklame', 'jubel'];
-const KEYS = '1234567890+-';
+const ORDER = ['port', 'monster', 'lys', 'alarm', 'lyd', 'mutant', 'en', 'raseri', 'fart', 'sans', 'tid', 'liv', 'evne', 'skall', 'roer', 'venn', 'reklame', 'jubel'];
+const KEYS = '1234567890+-qwe';
 
 const $ = (id) => document.getElementById(id);
-const page = (name) => { document.body.dataset.page = name; };
+const page = (name) => { const was = document.body.dataset.page; document.body.dataset.page = name; dress(name === 'spill'); if (name === 'studio' && was !== 'studio') requestAnimationFrame(draw); };
+// Kortspillet (spill.js) har sitt eget stilark. Bare ett av dem er på om gangen.
+function dress(cards) { $('stil-tv').media = cards ? 'not all' : 'all'; $('stil-spill').media = cards ? 'all' : 'not all'; $('kortspillet').hidden = !cards; }
+spill.link({ page: (name) => page(name), leave: () => stop(), plan: () => show.plan, cut: (utsnitt) => { if (eyes.ready) eyes.post({ utsnitt }); } });
 const digits = (text) => text.replace(/\D/g, '').slice(0, 6);
 
 // --- Rommet ---
 
-const net = { line: null, seat: null, host: null, code: '', tries: 0, beat: 0, retry: 0, silent: 0, hello: null, folk: new Map() };
+const net = { line: null, seat: null, host: null, code: '', tries: 0, beat: 0, retry: 0, silent: 0, hello: null, pass: null, folk: new Map() };
 
 function join() {
   clearTimeout(net.retry);
@@ -63,13 +75,15 @@ function stop(problem = '') {
   show.reset();
   eyes.shut();
   $('problem').textContent = problem;
+  spill.shut();
   page('kode');
   ready();
+  app.end();
 }
 
 function lost(code) {
-  const been = net.tries > 0 || net.host !== null || document.body.dataset.page === 'studio';
-  if ((WHY[code] && !(code === GONE && been)) || net.tries >= AGAIN.length || !been) { stop(WHY[code] ?? 'No contact. Try again.'); return; }
+  const been = net.tries > 0 || net.host !== null || ['studio', 'spill'].includes(document.body.dataset.page);
+  if ((WHY[code] && !([GONE, MANY].includes(code) && been)) || net.tries >= AGAIN.length || !been) { stop(WHY[code] ?? 'No contact. Try again.'); return; }
   drop();
   eyes.shut();
   waits('Lost the signal', 'Trying to get back to the game.');
@@ -86,7 +100,7 @@ function take(m) {
     net.hello = m;
     net.folk = new Map((m.who ?? []).map((p) => [p.seat, p]));
     if (m.boss === m.seat) { net.tries ||= 1; lost(GONE); return; } // ingen spiller her. Siden skal aldri holde et rom åpent alene
-    net.line.send(JSON.stringify({ t: 'jeg', me: { tv: 1 } }));
+    net.line.send(JSON.stringify({ t: 'jeg', me: { tv: 1, ...(net.pass && { r: net.pass }) } }));
     waits('Calling the studio', '');
     net.silent = setTimeout(() => stop('This game cannot be on TV yet. It needs the newest version.'), 6000);
   }
@@ -108,14 +122,20 @@ function hear(d, from) {
   if (d.a === 'av') { if (net.host === null && document.body.dataset.page === 'vent') { stop('TV is not turned on in this game.'); } return; }
   if (d.a === 'vent' && net.host === null) { clearTimeout(net.silent); net.tries = 0; waits('Waiting for a yes', 'The player opens the pause menu and presses LET THE TV BOSS IN.'); return; }
   if (d.a === 'opptatt') { stop('This show already has a TV boss.'); return; }
-  if (d.a === 'nei') { if (net.host === null || from === net.host) stop('The player said no this time.'); return; }
-  if (d.a === 'ja' && net.host === null) { clearTimeout(net.silent); net.host = from; net.tries = 0; page('studio'); show.begin(); awake(); return; }
+  if (d.a === 'nei') { net.pass = null; if (net.host === null || from === net.host) stop('The player said no this time.'); return; }
+  // Beviset gjør at spillet slipper oss inn igjen uten å spørre hvis nettet ryker.
+  if (d.a === 'ja' && (net.host === null || from === net.host) && typeof d.r === 'string') { net.pass = d.r; net.line.send(JSON.stringify({ t: 'jeg', me: { tv: 1, r: d.r } })); }
+  if (d.a === 'ja' && from === net.host) { app.equip(); tell({ a: 'kart?' }, net.host); eyes.ask(); return; } // spillet mistet nettet, men ikke vi
+  if (d.a === 'ja' && net.host === null) { clearTimeout(net.silent); net.host = from; net.tries = 0; show.begin(); app.begin((what) => tell(what, net.host)); page('spill'); spill.begin(); awake(); return; }
   if (from !== net.host) return;
   if (d.a === 'kart') show.map(d);
   if (d.a === 'er') show.state(d);
   if (d.a === 'syn') eyes.see(d);
-  if (d.a === 'nix') show.hint(d.y, 'bad');
-  if (d.a === 'gjor') show.done(d);
+  if (d.a === 'bok') app.book(d);
+  if (d.a === 'minne') app.remembers(d.s);
+  if (d.a === 'nix') { show.hint(d.y, 'bad'); spill.no(d.k, d.y); app.answered(d.k, d.y); }
+  if (d.a === 'gjor') { show.done(d); spill.did(d); app.answered(d.k); }
+  if (d.a === 'kombo') app.combo(d.k);
 }
 
 // Skjermen på mobilen skal ikke slukke midt i en runde.
@@ -133,7 +153,7 @@ const show = {
 
   reset() { Object.assign(this, { plan: null, now: null, picked: null, still: null, at: null, seen: '', flash: [], spots: { p: [], m: [] } }); this.hint(''); },
 
-  begin() { this.reset(); ratings.reset(); this.buttons({}); this.hint('Waiting for the player to go in'); requestAnimationFrame(draw); },
+  begin() { this.reset(); ratings.reset(); this.buttons({}); this.hint('Waiting for the player to go in'); },
 
   hint(words, tone = '') {
     clearTimeout(this.told);
@@ -142,7 +162,7 @@ const show = {
     if (tone) this.told = setTimeout(() => this.hint(this.asks()), 2200);
   },
 
-  asks() { const act = this.picked && this.act(this.picked); return act ? act.spot : !this.plan ? 'Ask the player to go into Endless halls' : ''; },
+  asks() { const act = this.picked && this.act(this.picked); return act ? act.spot : !this.plan ? 'Ask the player to go into Endless halls or Battle arena' : ''; },
 
   act(k) { return ACTS[k]; },
 
@@ -188,20 +208,27 @@ const show = {
     this.send(k);
   },
 
-  send(k, at) { tell({ a: 'gjor', k, ...at }, net.host); navigator.vibrate?.(12); },
+  send(k, at) { tell({ a: 'gjor', k, ...(k === 'mutant' && app.strain && { s: app.strain }), ...at }, net.host); navigator.vibrate?.(12); },
 
   map(d) { this.plan = { ...d, doors: doorways(d) }; this.still = null; this.picked = null; this.spots = { p: [], m: [] }; this.hint(this.asks()); },
 
   state(d) {
     const was = this.now;
     this.now = d;
-    $('swap').hidden = !d.g;
+    app.watch(d);
+    // Gangene styres på kartet. Alt annet er kortspillet, også ventingen og det som kommer etter sendingen.
+    const want = d.g && !d.x && !spill.busy ? 'studio' : 'spill';
+    if (document.body.dataset.page !== want) { page(want); if (want === 'studio') spill.rest(); else if (!spill.busy) spill.front(); }
+    $('swap').hidden = !d.g || Boolean(d.x); // i kampene ligger bildet i hjørnet av kartet, se spill.js
+    eyes.map(Boolean(d.g && d.x));
     if (d.k === 'ute' || !d.g) {
       eyes.shut(); if (this.plan || !was) { this.plan = null; this.still = null; this.picked = null; this.buttons({}); this.hint(this.asks()); } $('power').style.transform = `scaleX(${d.w / 100})`; return; }
     if (this.plan && this.plan.g !== d.g) this.plan = null; // det nye kartet er på vei
     $('floor').textContent = d.e;
     $('time').textContent = d.q ? 'RUN!' : `${Math.floor(d.t / 60)}:${String(d.t % 60).padStart(2, '0')}`;
-    $('time').className = d.t <= 10 ? 'short' : '';
+    $('time').className = d.t <= 10 && !d.x ? 'short' : ''; // i arenaen teller klokka opp
+    const what = $('floor').previousSibling; // ordet foran tallet
+    if (what) what.textContent = d.x ? 'Wave' : 'Floor';
     $('lives').textContent = d.h;
     $('points').textContent = d.n;
     $('power').style.transform = `scaleX(${d.w / 100})`;
@@ -216,9 +243,9 @@ const show = {
   done(d) {
     if (this.picked === d.k) this.picked = null;
     if (!this.picked) eyes.aside(false);
-    if (d.k === 'port') eyes.post({ gjor: 'port', r: d.r });
+    if (d.k === 'port') eyes.post({ gjor: 'port', r: d.r, l: d.l });
     if (Number.isFinite(d.x)) this.flash.push({ x: d.x, z: d.z, k: d.k, from: performance.now() });
-    this.hint({ port: 'The gate is coming down', monster: 'It is on its way', lys: 'Lights out!', tid: '+10 seconds', liv: 'Extra life dropped', mutant: 'Something is growing out there', roer: 'Iron pipe dropped', venn: 'A friend is on the way', reklame: 'We will be right back!', jubel: 'They heard you!', fart: 'The monsters are faster now', sans: 'They see and hear better now' }[d.k] ?? '', 'good');
+    this.hint({ port: 'The gate is coming down', monster: 'It is on its way', lys: 'Lights out!', tid: `+${d.l ?? 10} seconds`, alarm: 'The plate is ready', lyd: 'They heard something', skall: 'Banana peel dropped', utlost: d.t ? 'It slipped!' : 'Somebody stepped on the alarm!', liv: 'Extra life dropped', mutant: 'Something is growing out there', roer: 'Iron pipe dropped', evne: 'Power card dropped', en: 'One more is on its way', raseri: 'They are ANGRY!', neste: 'The next wave is ready', venn: 'A friend is on the way', reklame: 'We will be right back!', jubel: 'They heard you!', fart: 'The monsters are faster now', sans: 'They see and hear better now' }[d.k] ?? '', 'good');
   },
 };
 
@@ -245,7 +272,7 @@ const ratings = {
     }
     // Ble noe åpnet nå?
     const fresh = was?.o && Object.keys(d.b).find((k) => was.o[k] > 0);
-    if (fresh) { show.hint(`New: ${ACTS[fresh].name}!`, 'good'); setTimeout(() => { const b = $('acts').querySelector(`[data-k=${fresh}]`); b?.classList.add('fresh'); setTimeout(() => b?.classList.remove('fresh'), 4000); }); }
+    if (fresh && ACTS[fresh]) { show.hint(`New: ${ACTS[fresh].name}!`, 'good'); setTimeout(() => { const b = $('acts').querySelector(`[data-k=${fresh}]`); b?.classList.add('fresh'); setTimeout(() => b?.classList.remove('fresh'), 4000); }); }
   },
 
   draw(delta) {
@@ -287,9 +314,18 @@ const small = Object.assign(document.createElement('canvas'), { width: 320, heig
 
 // Siden begynner alltid på kartet, for noe av det man ser i brillene, er skummelt.
 const eyes = {
-  on: false, away: false, ground: '', ready: false, late: 0,
+  on: false, away: false, ground: '', ready: false, late: 0, corner: false, broken: false, heardAt: 0,
 
-  get frame() { return $('eyes'); },
+  // I kampene er det en egen ramme i hjørnet av kartet, som står på av seg selv. I gangene velger man det med knappen.
+  get frame() { return $(this.corner ? 'blikk' : 'eyes'); },
+  map(corner) {
+    if (this.corner !== corner) { this.shut(); this.corner = corner; }
+    if (!corner || this.broken) return;
+    const now = performance.now();
+    if (this.on === spill.wantsEyes) { if (this.on && now - this.heardAt > 4000) { this.heardAt = now; this.ask(); } return; }
+    this.heardAt = now;
+    if (spill.wantsEyes) this.turn(true); else { this.shut(); this.ask(); }
+  },
   post(what) { if (this.ground) this.frame.contentWindow?.postMessage(what, location.origin); },
   ask() { tell({ a: 'se', on: this.on }, net.host); },
 
@@ -306,6 +342,7 @@ const eyes = {
   aside(away) { if (this.on && this.away !== away) { this.away = away; this.draw(); } },
 
   draw() {
+    if (this.corner) { $('oyne').hidden = !this.on; $('oyne').classList.toggle('bygger', !this.ready); return; }
     const shown = this.on && !this.away;
     this.frame.hidden = !shown;
     $('swap').replaceChildren(shown ? small : halls, Object.assign(document.createElement('b'), { textContent: shown ? 'MAP' : 'THEIR EYES' }));
@@ -315,35 +352,40 @@ const eyes = {
 
   see(d) {
     if (!this.on) return;
+    this.heardAt = performance.now();
     if (d.g !== this.ground) this.build(d);
     if (this.ready !== null) this.post({ syn: d });
-    $('caught').hidden = !d.x || this.frame.hidden;
+    if (!this.corner) $('caught').hidden = !d.x || this.frame.hidden;
   },
 
   build({ g, y, v }) {
-    const [, seed, floor] = String(g).split(':');
+    const [place, seed, floor] = String(g).split(':');
     Object.assign(this, { ground: g, ready: false });
+    spill.live(false);
     show.hint('Building the picture');
     clearTimeout(this.late);
     this.late = setTimeout(() => { if (!this.ready) this.fail(); }, 60000);
-    this.frame.src = `../verden/tvblikk.html?${new URLSearchParams({ tall: seed, etasje: floor, ape: y, nivaa: v })}`;
+    this.frame.src = `../verden/tvblikk.html?${new URLSearchParams(place === 'uendelig' ? { tall: seed, etasje: floor, ape: y, nivaa: v } : { sted: g, ape: y, nivaa: v })}`;
   },
 
-  fail() { this.turn(false); this.empty(); show.hint('This phone or computer cannot show it. Use the map', 'bad'); },
+  fail() { this.broken = this.corner; this.turn(false); this.empty(); show.hint('This phone or computer cannot show it. Use the map', 'bad'); },
 
   // De andre apene i rommet, uten den du ser gjennom.
   friend(m) { const seat = m.f ?? m.seat; if (this.on && this.ready && seat !== net.host && seat !== net.seat) this.post({ rom: m }); },
 
   heard({ blikk }) {
     if (blikk === 'feil') this.fail();
+    if (blikk === 'kart' && this.ready && this.corner) spill.live(true);
     if (blikk !== 'klar') return;
     this.ready = true;
     clearTimeout(this.late);
+    this.draw();
     show.hint(show.asks());
+    if (this.corner) this.post({ utsnitt: spill.cut });
     this.post({ rom: { ...net.hello, who: [...net.folk.values()].filter((p) => p.seat !== net.host && p.me?.tv !== 1) } });
   },
 
-  empty() { clearTimeout(this.late); if (this.ground) this.frame.src = 'about:blank'; Object.assign(this, { ground: '', ready: false }); },
+  empty() { clearTimeout(this.late); spill.live(false); if (this.ground) this.frame.src = 'about:blank'; Object.assign(this, { ground: '', ready: false }); },
   shut() { if (!this.on && !this.ground) return; this.empty(); Object.assign(this, { on: false, away: false }); this.draw(); },
 };
 addEventListener('message', ({ data, origin, source }) => { if (origin === location.origin && source === eyes.frame.contentWindow && data?.blikk) eyes.heard(data); });
@@ -465,10 +507,13 @@ function ape({ x, z, a }, me, r) {
   pen.restore();
 }
 
+const TINT = { kjempe: '#4a2a63', rask: '#1f6f9c', lyser: '#2f7a1c', gull: '#b97a08' };
 function monster({ x, z, to }, r, t) {
   const hunting = to[2] === 1;
+  if (to[3] === 'kjempe') r *= 1.3;
+  if (to[3] === 'rask') r *= 0.8;
   if (hunting) { pen.strokeStyle = '#d3240c'; pen.lineWidth = r * 0.22; pen.globalAlpha = 0.65 + 0.35 * Math.sin(t / 260); disc(x, z, r * 1.62); pen.stroke(); pen.globalAlpha = 1; }
-  Object.assign(pen, { shadowColor: '#120a03', shadowBlur: 8, fillStyle: hunting ? '#d3240c' : '#7c2f3e', strokeStyle: '#fff2d4', lineWidth: r * 0.18 });
+  Object.assign(pen, { shadowColor: '#120a03', shadowBlur: 8, fillStyle: hunting ? '#d3240c' : TINT[to[3]] ?? '#7c2f3e', strokeStyle: '#fff2d4', lineWidth: r * 0.18 });
   disc(x, z, r * 1.12); pen.fill();
   pen.shadowBlur = 0;
   pen.stroke();
@@ -480,6 +525,14 @@ function monster({ x, z, to }, r, t) {
   pen.fill();
   pen.fillStyle = '#331c0c';
   for (const s of [-1, 1]) { pen.beginPath(); pen.ellipse(x + s * r * 0.23, z - r * 0.08, r * 0.12, r * 0.18, 0, 0, Math.PI * 2); pen.fill(); }
+}
+
+// Alarmplaten og bananskallet.
+function laid(x, z, r, peel) {
+  Object.assign(pen, { strokeStyle: '#2a1807', lineWidth: 2.5 });
+  if (!peel) { pen.fillStyle = '#5b625f'; disc(x, z, r * 0.85); pen.fill(); pen.stroke(); pen.fillStyle = '#ff3a22'; disc(x, z, r * 0.42); pen.fill(); return; }
+  pen.fillStyle = '#ffcf33';
+  for (let i = 0; i < 4; i++) { pen.save(); pen.translate(x, z); pen.rotate(i * Math.PI / 2 + 0.4); pen.beginPath(); pen.ellipse(r * 0.55, 0, r * 0.55, r * 0.24, 0, 0, 7); pen.fill(); pen.stroke(); pen.restore(); }
 }
 
 let last = 0;
@@ -504,7 +557,7 @@ function draw(t) {
   const py = (z) => v.top + z * v.size;
   const r = Math.max(9, Math.min(22, v.size * 0.85));
   // Portalen de skal til.
-  const [ux, uy] = [px((plan.u[0] + 0.5) * CELL), py((plan.u[1] + 0.5) * CELL)];
+  const [ux, uy] = !plan.u ? [-99, -99] : [px((plan.u[0] + 0.5) * CELL), py((plan.u[1] + 0.5) * CELL)];
   const light = pen.createRadialGradient(ux, uy, 0, ux, uy, r * 2.6);
   light.addColorStop(0, '#4f9d2fdd'); light.addColorStop(1, '#4f9d2f00');
   pen.fillStyle = light; disc(ux, uy, r * 2.6); pen.fill();
@@ -544,13 +597,14 @@ function draw(t) {
   }
   // Stedene monstre er på vei til.
   for (const [x, z] of now.s) { Object.assign(pen, { strokeStyle: '#b32a12', lineWidth: 3 }); pen.setLineDash([5, 5]); disc(px(x), py(z), r * 1.1); pen.stroke(); pen.setLineDash([]); }
+  for (const o of now.j ?? []) laid(px(o[0]), py(o[1]), r, o[2] === 1);
   const k = 1 - Math.exp(-delta * 8);
   for (const s of [...show.spots.m, ...show.spots.p]) { s.x += (s.to[0] - s.x) * k; s.z += (s.to[1] - s.z) * k; if (s.to.length > 2) s.a += Math.atan2(Math.sin(s.to[2] - s.a), Math.cos(s.to[2] - s.a)) * k; }
   for (const s of show.spots.m) monster({ ...s, x: px(s.x), z: py(s.z) }, r, calm.matches ? 0 : t);
   show.spots.p.forEach((s, i) => ape({ ...s, x: px(s.x), z: py(s.z) }, i === 0, r));
   // Der du trykket.
   show.flash = show.flash.filter((f) => t - f.from < 700);
-  for (const f of show.flash) { const m = Math.max(0, (t - f.from) / 700); Object.assign(pen, { strokeStyle: ['liv', 'roer', 'venn'].includes(f.k) ? '#3f8524' : '#b32a12', lineWidth: 4, globalAlpha: 1 - m }); disc(px(f.x), py(f.z), 8 + 34 * m); pen.stroke(); pen.globalAlpha = 1; }
+  for (const f of show.flash) { const m = Math.max(0, (t - f.from) / 700); Object.assign(pen, { strokeStyle: ['liv', 'roer', 'venn', 'skall', 'evne'].includes(f.k) ? '#3f8524' : '#b32a12', lineWidth: 4, globalAlpha: 1 - m }); disc(px(f.x), py(f.z), 8 + 34 * m); pen.stroke(); pen.globalAlpha = 1; }
   if (now.z) banner(v, 'PAUSE');
   if (!$('eyes').hidden && t - glimpsed > 200) glimpse(v, t);
 }
@@ -612,5 +666,6 @@ $('form').addEventListener('submit', (e) => {
 });
 $('leave').onclick = () => stop();
 $('quit').onclick = () => stop();
+$('mine').onclick = () => { page('spill'); spill.cards(); };
 if (asked.has('kode')) $('code').value = digits(asked.get('kode')); // lenken i en melding eller en QR-kode kan ha koden med
 ready();

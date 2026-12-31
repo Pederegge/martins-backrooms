@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import * as look from './flater.js';
+import { LIGHT } from './svake.js';
 
 const KINDS = ['senator', 'soldat', 'hette', 'patrisier'];
-const NEAR = 10;   // så nær må de være for å tegnes med alle detaljene, i meter
-const MOST = 26;   // men aldri flere enn så mange, ellers blir det for tungt når du står inntil benkene
+const NEAR = LIGHT ? 6 : 10;   // så nær må de være for å tegnes med alle detaljene, i meter
+const MOST = LIGHT ? 10 : 26;   // men aldri flere enn så mange, ellers blir det for tungt når du står inntil benkene
 const STRIDE = 0.8; // og så langt går du før det regnes ut på nytt
 
 let file = null;
@@ -18,13 +19,13 @@ export function loadCrowd() {
 
 function material() {
   return new THREE.ShaderMaterial({
-    uniforms: { ...look.shared, uCheer: { value: 0 }, uBoo: { value: 0 }, uBreak: { value: 0 } },
+    uniforms: { ...look.shared, uCheer: { value: 0 }, uBoo: { value: 0 }, uBreak: { value: 0 }, uHide: { value: 0 }, uSeated: { value: 0 } }, // uHide 1 er bare omrisset, uten ansikt og øyne. uSeated 1 holder dem på benken
     vertexShader: /* glsl */`
       attribute vec4 color;  // stoff, hvor åpent det er, kroppsdel og kjeve
       attribute vec4 place;  // stedet de sitter, og et tilfeldig tall
       attribute vec4 pose;   // hvilken vei de ser, om de står, størrelsen og hva slags tilskuer det er
       attribute vec4 fire;   // veien mot ilden, og hvor sterk den er
-      uniform float uTime, uCheer, uBoo;
+      uniform float uTime, uCheer, uBoo, uSeated;
       varying vec3 vN, vWorld, vAt; varying float vOpen, vRim;
       flat varying float vMatter, vSeed, vKind, vBlink; flat varying vec4 vFire;
       mat2 turn(float a) { float s = sin(a), c = cos(a); return mat2(c, s, -s, c); }
@@ -39,7 +40,7 @@ function material() {
         float joy = smoothstep(0.35 * more, 0.35 * more + 0.6, uCheer);
         float cross = smoothstep(0.3 * more, 0.3 * more + 0.6, uBoo) * step(0.25, third);
         float beat = uTime * (5.0 + 2.4 * seed) + seed * 40.0;
-        float up = max(pose.y, max(joy * step(0.38, third), cross * step(0.6, third)));
+        float up = max(pose.y, max(joy * step(0.38, third), cross * step(0.6, third)) * (1.0 - uSeated));
         float hop = joy * up * abs(sin(beat * 0.6)) * 0.07;
 
         if (part == 1.0) {
@@ -99,7 +100,7 @@ function material() {
     fragmentShader: /* glsl */`
       varying vec3 vN, vWorld, vAt; varying float vOpen, vRim;
       flat varying float vMatter, vSeed, vKind, vBlink; flat varying vec4 vFire;
-      uniform sampler2D uNoise; uniform vec4 uLevels; uniform float uCheer, uBreak, uFine;
+      uniform sampler2D uNoise; uniform vec4 uLevels; uniform float uCheer, uBreak, uFine, uHide;
       ${look.FINISH}
       void main() {
         vec3 n = normalize(vN), view = cameraPosition - vWorld; float d = length(view); view /= d;
@@ -151,6 +152,7 @@ function material() {
         c += (0.5 * warm * level + vec3(0.02, 0.05, 0.05)) * edge * (0.12 + 0.1 * shine); // faklene bak dem tegner en kant
         c += warm * level * open * shine * 0.55 * pow(max(dot(n, normalize(l + view)), 0.0), tight) * mix(vec3(1.0), vec3(1.0, 0.8, 0.5), step(1.0, shine));
         c += glow;
+        c = mix(c, vec3(0.0012, 0.0022, 0.003) * (1.0 + 1.6 * smoothstep(2.0, 7.0, d)) + (vec3(0.045, 0.08, 0.095) * edge + warm * 0.03 * open * vFire.w * pow(max(n.y, 0.0), 2.0)) * smoothstep(0.1, 0.9, n.y), uHide);
         // Når illusjonen ryker, er de bare lys, og så er de borte.
         if (uBreak > 0.0) {
           if (fract(vWorld.y * 9.0 + vSeed * 7.0) < uBreak * 2.2 - vSeed * 0.6) discard;
@@ -165,12 +167,13 @@ function material() {
 
 // people er [{ place: [x, y, z, tilfeldig], turn, stand, size, kind, fire: [x, y, z, styrke] }].
 export class Crowd {
-  constructor(shapes, people) {
+  constructor(shapes, people, { most = MOST } = {}) {
+    this.most = most;
     this.group = new THREE.Group();
     this.material = material();
     this.at = new THREE.Vector3(Infinity, 0, 0);
     this.flocks = KINDS.map((name, kind) => {
-      const members = people.filter((p) => p.kind === kind);
+      const members = people.filter((p, i) => p.kind === kind && !(LIGHT && i % 3 === 1));
       const [near, far] = [name, `${name}-fjern`].map((shape) => {
         const geometry = new THREE.InstancedBufferGeometry();
         geometry.index = shapes[shape].index;
@@ -189,7 +192,7 @@ export class Crowd {
   // De nærmeste får alle detaljene, resten den enkle utgaven.
   sort(eye) {
     const far2 = (p) => (p.place[0] - eye.x) ** 2 + (p.place[1] - eye.y) ** 2 + (p.place[2] - eye.z) ** 2;
-    const closest = new Set(this.flocks.flatMap(({ members }) => members.map((p) => [far2(p), p]).filter(([d]) => d < NEAR * NEAR)).sort((a, b) => a[0] - b[0]).slice(0, MOST).map(([, p]) => p));
+    const closest = new Set(this.flocks.flatMap(({ members }) => members.map((p) => [far2(p), p]).filter(([d]) => d < NEAR * NEAR)).sort((a, b) => a[0] - b[0]).slice(0, this.most).map(([, p]) => p));
     for (const { members, near, far } of this.flocks) {
       const counts = [0, 0];
       for (const p of members) {
