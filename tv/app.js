@@ -181,7 +181,7 @@ export const app = {
   },
 
   // Sletter alt mobilen husker: studioet og avisene.
-  forget() { store.forget(); emptyAlbum(); },
+  forget() { store.forget(); emptyAlbum(); try { for (const k of ['alene', 'hjelp', 'kortspill']) localStorage.removeItem(`apeduction.tv.${k}`); } catch { /* da var det ingenting der */ } },
 
   end() { this.wrap(); if (this.calls?.now) this.says('gjett', { what: 'borte' }); Object.assign(this, { tell: null, calls: null, chased: false, hand: null, trying: null, state: null }); },
 };

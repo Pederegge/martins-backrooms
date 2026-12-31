@@ -93,7 +93,8 @@ function lead(team) {
 }
 
 const step = game.step.bind(game);
-game.step = (delta) => {
+game.step = (real) => {
+  const delta = film ? film.step(real) : real;
   const { chapter } = game.quest ?? {};
   if (now) {
     const to = vector(now.h);
@@ -132,20 +133,36 @@ function friends(m) {
   if (m.t === 'p') room.take(JSON.stringify({ ...m, f: at }));
 }
 
+// Det spillet i brillene forteller, ti ganger i sekundet.
+function sees(syn) {
+  if (!game.quest?.chapter?.net) return;
+  const first = !now;
+  now = syn;
+  if (first) { eye.copy(vector(syn.h)); turn.fromArray(syn.h, 3).normalize(); hears('her', { g: game.quest.chapter.net.ground, c: true, z: 0, n: 1e5, o: 1e5, b: true, r: true }); say('klar'); }
+  for (const [a, more] of syn.e ?? []) hears(a, more);
+  if (syn.o) room.take(JSON.stringify({ t: 'jeg', f: HOST, me: syn.o }));
+  room.take(JSON.stringify({ t: 'p', f: HOST, h: syn.h, l: syn.l, r: syn.r, v: syn.l || syn.r ? 1 : 0, g: syn.f, k: game.bane.key, n: Math.round(performance.now()) })); // apen din, sett ovenfra
+}
+
+// Reprisen som film. Se tvfilm.js.
+let film = null;
+async function films(clip) {
+  const answers = (what) => parent.postMessage({ film: what }, location.origin);
+  try {
+    film ??= new (await import('./tvfilm.js')).Film({ game, draw, host: HOST, sees, says: answers });
+    answers({ blob: await film.make(clip) });
+  } catch (error) { console.error(error); answers({ failed: true }); }
+}
+
 addEventListener('message', ({ data, origin, source }) => {
   if (origin !== location.origin || source !== parent || !data) return;
   const { syn, rom } = data;
+  if (data.film) { films(data.film); return; }
   if ('utsnitt' in data) frames(data.utsnitt);
   if (rom) friends(rom);
-  if (syn?.g === place && game.quest?.chapter?.net) {
-    const first = !now;
-    now = syn;
-    if (first) { eye.copy(vector(syn.h)); turn.fromArray(syn.h, 3).normalize(); hears('her', { g: game.quest.chapter.net.ground, c: true, z: 0, n: 1e5, o: 1e5, b: true, r: true }); say('klar'); }
-    for (const [a, more] of syn.e ?? []) hears(a, more);
-    if (syn.o) room.take(JSON.stringify({ t: 'jeg', f: HOST, me: syn.o }));
-    room.take(JSON.stringify({ t: 'p', f: HOST, h: syn.h, l: syn.l, r: syn.r, v: syn.l || syn.r ? 1 : 0, g: syn.f, k: game.bane.key, n: Math.round(performance.now()) })); // apen din, sett ovenfra
-  }
+  if (syn?.g === place && !film?.on) sees(syn);
 });
+
 
 // --- Kartet ovenfra ---
 
@@ -310,6 +327,7 @@ function through(w, h) {
 }
 
 renderer.render = (scene, camera) => {
+  if (film?.on && now && scene === game.scene && camera === game.camera && !renderer.getRenderTarget()) { film.render(); return; }
   if (!cut || !now || scene !== game.scene || camera !== game.camera || renderer.getRenderTarget()) { draw(scene, camera); return; }
   const size = renderer.getSize(new THREE.Vector2());
   const views = [[cut.stor === 'kart' ? above : through, [0, 0, size.x, size.y]]];
