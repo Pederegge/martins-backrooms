@@ -231,6 +231,7 @@ export class FightGame extends ScareGame {
     this.gainSword();
     this.sword.flash = 1;
     this.flat('etenn', 1);
+    this.flat('shing', 1, 0.86);
     this.show('sjokk');
     this.say?.(this.inVR ? 'Swing it hard!' : this.clickShoots ? 'Press E to swing' : 'Click to swing', 5);
   }
@@ -972,6 +973,7 @@ export class FightGame extends ScareGame {
         // En kule du har slått tilbake, gjør mye mer enn et vanlig skudd. Den store gjør mest, og tar dem som står rundt også.
         const force = bolt.back ? (bolt.weak ? 1.2 : 3) : bolt.heavy ? 2.6 * bolt.heavy : 0.8;
         if (this.wound(m, this.boltPower(m), force, bolt.back || bolt.heavy ? 1.5 : 0.35, (p, r) => passes(from, at.clone().addScaledVector(bolt.way, m.kind.size), p) < 0.6 * r + bolt.size)) this.fell(m, bolt.way);
+        this.quest?.chapter?.styled?.(bolt.back ? 'return' : 'shot', bolt.back ? 2 : 0);
         if (bolt.heavy) this.blastAround(at, m);
         if (bolt.load) this.charges.hit(bolt.load, at.clone(), m, bolt.heavy);
         return true;
@@ -1284,7 +1286,7 @@ export class FightGame extends ScareGame {
       sword.strokes.short = null;
       if (!sword.clean) { this.glance(m, at); continue; }
       const blocked = m.blocks(this.head.x, this.head.z);
-      if (!blocked) m.voice.once('slag', 0.8);
+      if (!blocked) m.voice.once('slag', this.arena ? 0.45 : 0.8);
       const neat = this.finesse.weigh(m, { way: wayOf(sword, was).clone(), camera: this.camera, click: sword.swing > 0, stab: sword.thrust, finish: sword.screen.move?.finish, strict: Boolean(this.crowd.pace.tricks) && rules().tough >= 1 && !m.attack });
       sword.lit = this.bladeLit;
       const hard = sword.force > 1.35 || neat.along || neat.finish;
@@ -1293,7 +1295,7 @@ export class FightGame extends ScareGame {
       if (matt) this.spark(at, 22);
       else this.glint(at, hard ? 26 : 14);
       if (dull || !(m.opened > 0)) this.marks.mark(matt ? 'matt' : hard ? 'hardt' : 'treff', at, { way: sword.thrust ? undefined : wayOf(sword, was), big: Math.sqrt(m.kind.size) });
-      this.shudder(Math.min(1, 0.55 + 0.25 * sword.force), 90, 'R');
+      if (this.arena) this.heft(m, at, sword.force, hard, matt); else this.shudder(Math.min(1, 0.55 + 0.25 * sword.force), 90, 'R');
       // Treffer du i hodehøyde, gjør det mer vondt. Er det nok til å felle det, ryker hodet.
       const neck = m.figure.bones.Hode?.getWorldPosition(v).clone();
       const lit = m.opened > 0;
@@ -1313,13 +1315,41 @@ export class FightGame extends ScareGame {
         m.hunter.stun = Math.min(m.hunter.stun, 0.12);
         this.crowd.provoke(m, true);
       }
-      if (!dead && !dull && hard) m.stall = Math.max(m.stall, 0.09); // et hardt slag biter seg fast et øyeblikk
+      if (!dead && !dull && (hard || this.arena)) m.stall = Math.max(m.stall, hard ? 0.09 : 0.045); // et hardt slag biter seg fast et øyeblikk
+      if (!neat.covered) this.quest?.chapter?.styled?.(neat.finish ? 'finish' : sword.thrust ? 'stab' : part ?? this.sweptFrom(sword, was), (counter ? 1.5 : 0) + (dead ? 1 : 0));
       if ((counter || (neat.finish && !dull && m.kind.health < 10)) && !dead) this.throwOff(m);
       if (part?.startsWith('arm') && worn(m, part.at(-1), neat.along || neat.finish || sword.force > 2)) this.sever(m, part.at(-1), sword.swing > 0 ? this.swept() : wayOf(sword, was).clone());
       if (!dead && !dull && neat.along && neat.stab && m.kind.health < 10) this.throwOff(m); // et stikk i magen tar pusten fra den
       if (loose || counter) this.disarm(m);
       if (dead) this.fell(m, high && !lit ? (sword.swing > 0 ? this.swept() : sword.way) : null);
     }
+  }
+
+  // Tyngden i et treff i arenaen: hammer på ambolt når det er hardt, et tørt hogg ellers, og et skjelv i skaftet etterpå.
+  // Bladet synger bare av og til, ellers blir det en tone man blir lei av.
+  heft(m, at, force, hard, matt) {
+    const big = THREE.MathUtils.clamp((force - 1) / 1.3, 0, 1);
+    const pitch = (1.05 - 0.13 * big) * (m.kind.size > 1.3 ? 0.92 : 1);
+    const voice = this.hitVoice(at);
+    if (hard) voice?.once('ambolt', matt ? 0.6 : 0.7 + 0.25 * big, undefined, matt ? 1.22 : pitch);
+    else voice?.once(matt ? 'dunk' : 'hogg', 0.6 + 0.25 * big, undefined, pitch);
+    if (hard && !matt) this.ring(at, 0.5);
+    this.jolt(hard ? 'hammer' : 'hogg', 'R');
+    if (hard && m.root.position.y < 0.3) this.world?.arena?.crater(m.root.position.x, m.root.position.z, (0.5 + 0.35 * big) * m.kind.size); // sanden spruter rundt føttene
+  }
+
+  ring(at, much) {
+    const now = performance.now();
+    if (now - (this.rang ?? -1e4) < 1200) return;
+    this.rang = now;
+    this.hitVoice(at)?.once('shing', much, undefined, 0.97 + 0.06 * Math.random());
+  }
+
+  // Hvilken vei hogget kom, sett fra deg, så publikum ser om du bytter.
+  sweptFrom(sword, was) {
+    if (sword.swing > 0) return sword.screen.name ?? 'cut';
+    const way = wayOf(sword, was), aside = way.x * -this.forward.z + way.z * this.forward.x;
+    return Math.abs(way.y) > Math.abs(aside) ? (way.y > 0 ? 'up' : 'down') : aside > 0 ? 'right' : 'left';
   }
 
   // Så mye bladet gløder av rene treff på rad. På skjermen er det to før det store slaget, og i brillene tre.
@@ -1349,8 +1379,7 @@ export class FightGame extends ScareGame {
     const at = { x: head.x + 1.1 * forward.x, z: head.z + 1.1 * forward.z };
     const [struck, floor] = [this.struckTwice, this.bane.groundAt?.(at.x, at.z) ?? 0];
     this.crowd.slam(at, struck ? 1.9 : 0.8, 5); // støv og en bølge
-    this.flat('dunk', 0.9, 0.7);
-    this.shudder(1, 160, 'R');
+    if (this.arena) { this.flat('ambolt', 0.75, 0.72); this.jolt('hammer', 'R'); } else { this.flat('dunk', 0.9, 0.7); this.shudder(1, 160, 'R'); }
     this.shine(v.set(at.x, floor + 0.1, at.z).clone(), struck ? 40 : 12);
     if (!struck) return;
     for (const m of this.monsters) {
@@ -1544,10 +1573,12 @@ export class FightGame extends ScareGame {
     this.spark(at, clean ? 34 : 16);
     this.marks.mark(clean ? 'parert' : 'blokkert', at);
     this.onBlock?.();
+    this.quest?.chapter?.styled?.('block', clean ? 2 : 0);
     if (clean) this.slow(0.3, 0.22);
     m.voice.bite(); // har den motorsager, skjærer de mot sverdet
     this.hitVoice(at)?.once(clean ? 'parade' : 'dunk', 0.6, undefined, clean ? 1 : 1.25);
     this.hitVoice(at)?.once('eparade', clean ? 0.9 : 0.55, undefined, clean ? 1 : 0.8);
+    if (clean && this.arena) this.ring(at, 0.8);
     if (clean) this.jolt('parade', 'R');
     else this.shudder(1, 110, 'R');
     if (this.guard.across && this.lesson.learn()) this.say?.('Great block!', 2);
@@ -1768,6 +1799,7 @@ export class FightGame extends ScareGame {
         if (spear.long && bare && loose.stick(spear, m, to, way)) this.hitVoice(to)?.once('dunk', 1, undefined, 0.8);
         if (spear.long && m.roar > 0) spear.used = false; // mens en boss brøler, biter ingenting, så det kan du ta igjen
         // Et kast slår ut av balanse det det ikke feller, også et skjold.
+        this.quest?.chapter?.styled?.('spear', 1);
         if (dead) this.fell(m, null);
         else if (!(m.opened > 0) && !(m.roar > 0)) this.throwOff(m);
         return true;

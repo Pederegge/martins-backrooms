@@ -9,6 +9,15 @@
     }
   },
   {
+    "navn": "Tyngden i treffene i The Colosseum",
+    "kilde": "Skrevet for spillet: hammer på ambolt, bladet som synger og et tungt hogg. Hogget har også litt av sverdhugg.mp3, som er klippet av CC0-opptak",
+    "lisens": "CC0",
+    "bevis": "kamp-tyngde.py i prosjektmappen musikk/lydeffekter",
+    "filer": {
+      "monstre/lyd": "ambolt-2.mp3 ambolt-3.mp3 ambolt.mp3 hogg-2.mp3 hogg-3.mp3 hogg.mp3 shing-2.mp3 shing.mp3"
+    }
+  },
+  {
     "navn": "Fiolinen",
     "kilde": "Bach Violin Dataset: John Garner, MinJi Kim og Ko Donghwi (Team DR)",
     "lisens": "CC BY 3.0",

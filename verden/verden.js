@@ -813,7 +813,9 @@ export async function buildWorld(bane, renderer, behind = false) {
         power.level += ((power.out > 0 ? 0.03 : 1) - power.level) * Math.min(1, delta * (power.out > 0 ? 9 : 3));
       }
       this.dark = power.level < 0.3 && !safe;
-      const fire = 0.88 + 0.07 * Math.sin(time * 5.1) + 0.05 * Math.sin(time * 7.7 + 1);
+      const { dusk = 0 } = this; // entreen i arenaen demper lyset, se entre.js
+      if (dusk > 0.002) look.shared.uAmbient.value.multiplyScalar(1 - 0.75 * dusk);
+      const fire = (1 - 0.84 * dusk) * (0.88 + 0.07 * Math.sin(time * 5.1) + 0.05 * Math.sin(time * 7.7 + 1));
       look.shared.uLevels.value.set(...(safe ? [1, 1, 1] : [1, flicker[0].level, flicker[1].level].map((l) => l * power.level * fed)), fire);
     },
     dispose() {

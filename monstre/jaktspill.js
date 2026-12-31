@@ -559,6 +559,8 @@ export class HuntGame extends FightGame {
   // Henter opp neste fiende når det er plass, og gjør dem tøffere jo nærmere utgangen du er.
   muster(delta) {
     const { danger } = this;
+    const entrance = this.arena ? this.quest?.chapter?.entrance : null; // porten er stengt til lyset er nede, se verden/entre.js
+    if (entrance?.holding) return;
     this.pause = (this.pause ?? 0) - delta;
     if (this.pause > 0) return;
     this.pause = 0.8 * (this.quest?.chapter?.soon ?? 1); // én om gangen, så det ikke hakker
@@ -588,10 +590,12 @@ export class HuntGame extends FightGame {
     const gate = gates[Math.floor(Math.random() * gates.length)];
     // De levende kommer ut av dørene i muren. Med venner over nett kommer alle opp av sanden, for der flytter en annen på dem.
     const { doors } = this.world.arena ?? {};
-    const wish = this.arena ? this.quest?.chapter?.booker?.landing?.(this.queue[0], free.hunter) ?? null : null; // stedet Produsenten pekte på, se verden/tvarena.js
+    const kept = entrance?.kept(this.queue[0]) ?? null; // stedet lyskasterne alt peker på
+    const wish = this.arena && !kept ? this.quest?.chapter?.booker?.landing?.(this.queue[0], free.hunter) ?? null : null; // stedet Produsenten pekte på, se verden/tvarena.js
     const by = this.arena && !wish && doors && !this.mates && this.nest?.kind !== this.queue[0] && THROUGH(this.queue[0]);
-    const door = by ? doors.pick(this.head, this.forward, by === 'stor') : null;
+    const door = kept ? kept.door : by ? doors.pick(this.head, this.forward, by === 'stor') : null;
     if (door) {
+      if (!kept && entrance?.takes(this.queue[0], door)) { this.pause = 0; return; }
       free.grit = this.grit;
       free.rise(this.queue.shift(), door, true);
       doors.lift(door, free.enter(door) + 0.6, this.sound);
@@ -600,8 +604,9 @@ export class HuntGame extends FightGame {
       free.voice.once('knurr', 1);
       return;
     }
-    const spot = wish ?? this.beside(free.hunter) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
+    const spot = kept?.spot ?? wish ?? this.beside(free.hunter) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
     if (!spot) return;
+    if (!kept && entrance?.takes(this.queue[0], null, spot)) { this.pause = 0; return; }
     free.grit = this.grit;
     free.rise(this.queue.shift(), spot, true);
     free.greeted = false;

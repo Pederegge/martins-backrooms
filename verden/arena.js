@@ -200,7 +200,7 @@ export class Arena {
       this.sound?.prepare(...Object.values(REACTIONS).map((r) => r.file), 'sandbrudd');
       this.murmur = this.sound ? [-1, 1].map((s) => this.sound.hold('publikum-sorl', [MIDDLE + s * (FLAT + 3), HEIGHT + 2, MIDDLE], { reach: 9 })) : [];
     }
-    const quiet = this.illusion.uBreak.value > 0 ? 0 : this.loud > 0 ? 0.2 : 0.34;
+    const quiet = this.illusion.uBreak.value > 0 ? 0 : this.still > 0 ? 0.05 : this.loud > 0 ? 0.2 : this.fever === undefined ? 0.34 : 0.18 + 0.06 * Math.round(5 * this.fever);
     if (quiet !== this.hum) { this.hum = quiet; for (const m of this.murmur) m.set({ level: quiet }); }
     const dry = (x, z) => Math.abs(game.bane.groundAt(x, z)) < 0.05;
     const { body, head } = game;
@@ -434,6 +434,12 @@ export class Arena {
   // Tilskuerne reiser seg og jubler en stund.
   cheer(seconds = 4) { this.loud = seconds; }
 
+  // Målene lysbåndet trenger.
+  get shape() { return { middle: MIDDLE, flat: FLAT, slant: SLANT }; }
+
+  // De blir helt stille en stund, rett før noe kommer. fever er hvor mye de liker deg, fra 0 til 1, og da sitter de aldri helt i ro. Se gunst.js.
+  hush(seconds) { this.still = seconds; this.loud = 0; }
+
   update(delta, eye) {
     this.illusion.update(delta);
     this.doors?.update(delta, this.illusion.uBreak.value === 0);
@@ -442,7 +448,8 @@ export class Arena {
     this.loud = Math.max(0, (this.loud ?? 0) - delta);
     this.rest = Math.max(0, (this.rest ?? 0) - delta);
     this.cross = Math.max(0, (this.cross ?? 0) - delta);
-    this.people.update(delta, this.loud > 0, this.cross > 0, eye);
+    this.still = Math.max(0, (this.still ?? 0) - delta);
+    this.people.update(delta, this.loud > 0 ? 1 : this.still > 0 ? 0 : 0.55 * Math.max(0, (this.fever ?? 0) - 0.3), this.cross > 0, eye);
   }
 }
 
