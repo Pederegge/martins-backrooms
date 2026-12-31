@@ -2,13 +2,13 @@
 // Snurreangrepet, lynet og bølgene ligger i sverdkraft.js.
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
-import { swordMesh } from './klinge.js';
+import { swordMesh } from './storsverd.js';
 import { Strokes, needs } from './finesse.js';
 import { Hand, LONG } from './slag.js';
 import { fistAt } from './kropp.js';
 import { LOOKS, swordLook } from './sverdpynt.js';
 
-export { readySwordParts, swordMesh, swordPartMesh } from './klinge.js';
+export { readySwordParts, swordMesh, swordPartMesh } from './storsverd.js';
 
 export const MOST_POWER = 6;
 const REACH = 0.3;        // så nær skaftet må hånden være, i meter

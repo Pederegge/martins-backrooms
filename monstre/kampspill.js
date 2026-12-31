@@ -1,6 +1,6 @@
 // Kampen: evnene, sverdet, buen, blasteren, skjoldet og duellen. Tallene for duellen står i duell.js.
 import * as THREE from 'three';
-import { BANG } from './bue.js';
+import { BOW_SOUNDS, BANG } from './bue.js';
 import { ApeVoice } from '../verden/apelyd.js';
 import { HEIGHT } from '../verden/bane.js';
 import { POKE } from './skjermhender.js';
@@ -230,8 +230,8 @@ export class FightGame extends ScareGame {
   wonSword() {
     this.gainSword();
     this.sword.flash = 1;
-    this.flat('etenn', 1);
-    this.flat('shing', 1, 0.86);
+    this.flat('ftrekk', 1, 0.94);
+    this.flat('etenn', 0.5);
     this.show('sjokk');
     this.say?.(this.inVR ? 'Swing it hard!' : this.clickShoots ? 'Press E to swing' : 'Click to swing', 5);
   }
@@ -244,7 +244,7 @@ export class FightGame extends ScareGame {
     if (this.fizz && (!on || this.fizz.sound !== sound)) { this.fizz.loop.stop(); this.fizz = null; }
     if (sword.struck) {
       sword.struck = false;
-      if (on) this.hitVoice(sword.end)?.once('sverdhugg', Math.min(1, 0.6 + 0.08 * sword.power + 0.2 * (sword.force - 1)), undefined, 1.08 - 0.05 * sword.power);
+      if (on) this.hitVoice(sword.end)?.once('ftreff', (this.arena ? 0.45 : 0.65) * Math.min(1.3, 0.65 + 0.08 * sword.power + 0.2 * (sword.force - 1)), undefined, 1.08 - 0.05 * sword.power);
     }
     if (!on) return;
     this.fizz ??= { sound, loop: sound.hold('energi', sword.end.toArray(), { reach: 0.8 }), heat: 0 };
@@ -258,7 +258,8 @@ export class FightGame extends ScareGame {
     const { sword } = this;
     sword.power = Math.min(MOST_POWER, sword.power + 1);
     sword.flash = 1;
-    this.flat('etenn', 0.9, 1 - 0.05 * sword.power);
+    this.flat('fkraft', 0.8, 1.12 - 0.05 * sword.power);
+    this.flat('etenn', 0.5, 1 - 0.05 * sword.power);
     const { stormAt } = this;
     if (sword.power === stormAt) this.say?.(this.inVR ? 'LIGHTNING SWORD!\nHold right trigger.\nPoint it at the sky!' : 'LIGHTNING SWORD!\nHold E until gold: slash.\nHold longer: lightning.', 7);
     else if (sword.power === this.spinAt) this.say?.(this.inVR ? 'SPIN ATTACK!\nHold right trigger.\nSwing when it rings!' : 'SPIN ATTACK!\nHold E.\nLet go when it rings!', 7);
@@ -313,7 +314,7 @@ export class FightGame extends ScareGame {
       const way = v.copy(this.forward).setY(0).normalize().clone();
       if (this.inVR) way.lerp(this.eyeing(), 0.5).normalize(); else sword.swirl();
       might.shoot(sword.end.clone().lerp(sword.from, 0.4), way, sword.end.clone().sub(sword.from));
-      this.flat('staalsus', 1, 0.8);
+      this.flat('fkraft', 0.85, 1.15);
       this.flat('elyn', 0.25, 1.6);
       this.shudder(1, 180, 'R');
     }
@@ -355,8 +356,8 @@ export class FightGame extends ScareGame {
     const far = 2.3 + 0.2 * sword.power;
     const floor = bane.groundAt?.(head.x, head.z) ?? 0;
     might.spin(new THREE.Vector3(head.x, Math.max(floor + 0.35, head.y - 0.3), head.z), far, Math.atan2(this.forward.z, this.forward.x), this.inVR && sword.way.dot(v.set(this.forward.z, 0, -this.forward.x)) > 0 ? -1 : 1);
-    this.flat('staalspinn', 1);
-    this.flat('espinn', 0.6);
+    this.flat('fkraft', 0.9);
+    this.flat('espinn', 0.35);
     this.shudder(1, 520);
     this.slow(0.12, 0.35);
     this.whirled(far, floor);
@@ -485,6 +486,7 @@ export class FightGame extends ScareGame {
   // Buen med sprengpiler. Så lenge du har den, er sverdet og blasteren borte.
   gainBow() {
     this.bow.gain();
+    this.sound?.prepare?.(...BOW_SOUNDS);
     this.flat('evne', 0.8);
     this.say?.(this.inVR ? 'Grab the string: right trigger.\nPull, aim, let go!' : 'Hold click to pull.\nLet go to shoot!', 5);
   }
@@ -590,7 +592,7 @@ export class FightGame extends ScareGame {
       if (shot?.empty) this.say?.('Empty!', 2);
       else if (shot) this.shudder(1, 90);
       else if (bow.gripped) {
-        if (before < 0.97 && bow.draw >= 0.97) { this.shudder(0.9, 45); this.hitVoice(bow.root.position)?.once('klikk', 0.5, undefined, 1.3); } // helt trukket
+        if (before < 0.97 && bow.draw >= 0.97) this.shudder(0.9, 45); // helt trukket
         // Strengen knirker i hendene mens du trekker.
         this.creak = (this.creak ?? 0) + Math.abs(bow.draw - before);
         if (!was || this.creak > 0.07) { this.creak = 0; this.shudder(0.2 + 0.5 * bow.draw, 30); }
@@ -1135,6 +1137,7 @@ export class FightGame extends ScareGame {
       this.slow(0.6, 0.35);
       this.marks.mark('slått', v.copy(m.root.position).setY(m.root.position.y + 0.8 * m.kind.size), { big: 1.5 * Math.sqrt(m.kind.size) });
       this.hitVoice(m.root.position)?.once('nådestøt', 1, undefined, 1);
+      this.ching(m.root.position, 0.9);
       this.jolt('nådestøt');
     }
     this.world?.arena?.react('felt');
@@ -1231,7 +1234,7 @@ export class FightGame extends ScareGame {
     this.dazed = Math.max(0, dazed - delta);
     sword.dead = this.dazed > 0;
     const was = this.tipWas = sword.end?.clone(); // der tuppen var i forrige bilde
-    sword.onDraw ??= () => { this.flat('sverdkling', 0.5, 0.82); this.flat('staalsus', 0.5, 1.2); sword.flash = 1; if (this.arena) this.advise('hogg', 'Click: quick cut\nHold: heavy cut', 3); };
+    sword.onDraw ??= () => { this.flat('ftrekk', 0.9); sword.flash = 1; if (this.arena) this.advise('hogg', 'Click: quick cut\nHold: heavy cut', 3); };
     sword.onStrike ??= () => { this.struckTwice = this.finesse.chain >= 2; };
     sword.onReady ??= () => { sword.flash = 1; this.flat('sverdkling', 0.22, 1.5); }; // bladet er løftet, og slaget blir tungt
     if (dazed > 0 && !this.dazed && (sword.owned || this.blaster.owned)) { sword.flash = 1; this.flat('etenn', 0.45, 1.15); this.shudder(0.4, 60); } // klar igjen
@@ -1257,7 +1260,7 @@ export class FightGame extends ScareGame {
     const met = this.monsters.some((m) => m.root.visible && m.away <= 0 && m.sunk < 0.6 && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < 1.4 + 1.2 * m.kind.size);
     this.striding = this.planted > 0 && !(met && !this.arms.hands.R.touch);
     // Jo hardere du svinger, jo mer suser det.
-    if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('staalsus', 0.95 + 0.45 * (sword.force - 1), undefined, 1.12 - 0.12 * (sword.force - 1) - 0.04 * sword.power + 0.1 * Math.random());
+    if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('fsus', 0.95 + 0.45 * (sword.force - 1), undefined, 1.12 - 0.12 * (sword.force - 1) - 0.04 * sword.power + 0.1 * Math.random());
     if (sword.swinging && !this.whoosh && !this.striding) this.sidestep();
     this.scrape(delta);
     this.guard.update(delta, sword, this.forward);
@@ -1293,6 +1296,7 @@ export class FightGame extends ScareGame {
       const hard = sword.force > 1.35 || neat.along || neat.finish;
       const dull = blocked || m.armour > 0 || m.roar > 0;
       const matt = dull || neat.covered;
+      if (!matt) this.ching(at, hard ? 0.9 : 0.6);
       if (matt) this.spark(at, 22);
       else this.glint(at, hard ? 26 : 14);
       if (dull || !(m.opened > 0)) this.marks.mark(matt ? 'matt' : hard ? 'hardt' : 'treff', at, { way: sword.thrust ? undefined : wayOf(sword, was), big: Math.sqrt(m.kind.size) });
@@ -1324,6 +1328,14 @@ export class FightGame extends ScareGame {
       if (loose || counter) this.disarm(m);
       if (dead) this.fell(m, high && !lit ? (sword.swing > 0 ? this.swept() : sword.way) : null);
     }
+  }
+
+  // Stålet synger når bladet treffer, høyest ved et hardt treff, en parering eller det siste hogget. Aldri på løse sving, og aldri tett etter hverandre.
+  ching(at, much) {
+    const now = performance.now();
+    if (now - (this.chinged ?? -9999) < 1300) return;
+    this.chinged = now;
+    this.hitVoice(at)?.once('fching', much, undefined, 1.04 - 0.03 * this.sword.power);
   }
 
   // Tyngden i et treff i arenaen: hammer på ambolt når det er hardt, et tørt hogg ellers, og et skjelv i skaftet etterpå.
@@ -1580,6 +1592,7 @@ export class FightGame extends ScareGame {
     this.hitVoice(at)?.once(clean ? 'parade' : 'dunk', 0.6, undefined, clean ? 1 : 1.25);
     this.hitVoice(at)?.once('eparade', clean ? 0.9 : 0.55, undefined, clean ? 1 : 0.8);
     if (clean && this.arena) this.ring(at, 0.8);
+    if (clean) this.ching(at, 0.9);
     if (clean) this.jolt('parade', 'R');
     else this.shudder(1, 110, 'R');
     if (this.guard.across && this.lesson.learn()) this.say?.('Great block!', 2);
