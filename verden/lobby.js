@@ -37,7 +37,7 @@ import { GuestSign, guestsWelcome } from './moduser.js';
 import { ICE, ledges } from './lysramme.js';
 import { CABINET, HALL, PORTRAIT, LOUNGE, OPENING, SCORES, SHOP, STORY, WARDROBE, beside } from './plantegning.js';
 import { DeckDoor } from './dekkdor.js';
-import { LobbyFolk, folkComes } from './lobbyfolk.js';
+import { LobbyFolk } from './lobbyfolk.js';
 import { TopBoard, leads } from './toppliste.js';
 import { YourBoard } from './poengkort.js';
 import { Mirror } from './speil.js';
@@ -206,7 +206,7 @@ export class Lobby {
     this.pets.tells = true; // er dyret på tur, får du vite det her
     this.pets.busy = () => Boolean(this.toys.held.L || this.toys.held.R || this.toys.aim); // da har du en annen leke i hendene
     if (wasHome()) this.followers = new Followers(this);
-    if (folkComes()) this.folk = new LobbyFolk(this);
+    this.folk = new LobbyFolk(this);
     this.sofa = new SofaCorner(this);
     this.arcade = new ArcadeMachine(this);
     this.shop = new Shop(this.game, this.wall(this.group, SHOP.x, SHOP.z, SHOP.turn));

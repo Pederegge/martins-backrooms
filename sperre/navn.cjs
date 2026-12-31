@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Leter etter navn i koden som ikke finnes. Prøvene legger game i vinduet, så en glemt this. foran game merkes ikke der, bare hos spilleren.
+// Leter etter navn i koden som ikke finnes, og navn som er brukt to ganger i samme klasse. Prøvene legger game i vinduet, så en glemt this. foran game merkes ikke der, bare hos spilleren.
 //   ROOT=<mappe> node sperre/navn.cjs
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.env.ROOT || path.join(__dirname, '..'));
@@ -7,7 +7,7 @@ let Linter, globals;
 try { ({ Linter } = require('eslint')); globals = require('globals'); } catch { console.log('RØDT eslint mangler. Kjør npm install i sperre/'); process.exit(1); }
 
 const linter = new Linter();
-const config = [{ files: ['**/*.js'], languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...globals.serviceworker, ...globals.audioWorklet } }, rules: { 'no-undef': 'error' } }];
+const config = [{ files: ['**/*.js'], languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...globals.serviceworker, ...globals.audioWorklet } }, rules: { 'no-undef': 'error', 'no-dupe-class-members': 'error', 'no-dupe-keys': 'error' } }];
 const all = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? all(path.join(dir, f.name)) : f.name.endsWith('.js') ? [path.join(dir, f.name)] : []));
 let seen = 0, bad = 0;
 for (const file of ['verden', 'monstre'].flatMap((d) => all(path.join(ROOT, d)))) {
