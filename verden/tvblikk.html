@@ -23,6 +23,6 @@
 </head>
 <body>
 <div id="view"></div>
-<script type="module" src="tvblikk.js"></script>
+<script type="module">import(new URLSearchParams(location.search).has('sted') ? './tvrunde.js' : './tvblikk.js');</script>
 </body>
 </html>

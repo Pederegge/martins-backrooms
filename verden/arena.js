@@ -94,7 +94,7 @@ const [THICK, PLINTH] = [0.52, 0.22];
 
 export function ruin(bane) {
   bane.ruins = RUINS;
-  const boxes = RUINS.map(({ x, z, drums }) => ({ x, z, turn: x + z, wide: 2 * THICK, deep: 2 * THICK, high: PLINTH + drums.reduce((a, b) => a + b, 0) }));
+  const boxes = RUINS.map(({ x, z, drums }) => ({ x, z, turn: x + z, cos: Math.cos(x + z), sin: Math.sin(x + z), wide: 2 * THICK, deep: 2 * THICK, high: PLINTH + drums.reduce((a, b) => a + b, 0) }));
   bane.furniture.add(boxes);
   const { wallsBetween } = bane;
   bane.wallsBetween = function (ax, az, bx, bz, ...more) {
