@@ -140,7 +140,9 @@ export const LOGS = [
 ];
 // Brygga i lagunen, og en flåte ute på vannet.
 // De følger rutene, for det er rutene som sier hvor det er vann.
-export const PIER = [deck(80, 44, 82, 58, 0.5, { kind: 'brygge' }), deck(78, 40, 84, 44, 0.5, { kind: 'brygge' }), deck(60, 30, 64, 34, 0.18, { kind: 'brygge', raft: true })];
+// Kantene er faste, så den som svømmer, må dykke under eller klatre opp, og ikke får bordene gjennom hodet.
+const quay = { kind: 'brygge', solid: true, thick: 0.35 };
+export const PIER = [deck(80, 44, 82, 58, 0.5, quay), deck(78, 40, 84, 44, 0.5, quay), deck(60, 30, 64, 34, 0.18, { ...quay, raft: true })];
 
 export const PIECES = [...CLIFFS, ...TEMPLE, ...DECKS, LEDGE, ...BRIDGES, ...LOGS, ...PIER, ...course.STANDS, ...ferd.STANDS];
 
