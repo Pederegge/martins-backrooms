@@ -283,9 +283,9 @@ export class Soundscape {
 
   // En lyd som spilles én gang fra et bestemt sted. Svarer med kilden når den er i gang, så den kan stanses.
   from(name, at, { level = 1, rate = 1, reach = 3, to } = {}) {
-    if (this.crowd && name === 'steg') { // skrittene til vennene skal ikke fylle hele arenaen
+    if ((this.crowd || this.atmos.wild) && name === 'steg') { // skrittene til vennene skal ikke fylle hele arenaen eller jungelen
       const now = this.context.currentTime;
-      if (now - (this.stepped ?? -9) < 0.2 || this.master.warned()) return Promise.resolve(null);
+      if (now - (this.stepped ?? -9) < 0.2 || this.master.warned?.()) return Promise.resolve(null);
       this.stepped = now;
       level *= 0.5;
     }
