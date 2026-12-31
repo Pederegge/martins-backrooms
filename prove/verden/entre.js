@@ -6,6 +6,7 @@ import { KINDS } from '../monstre/monster.js';
 import { MOODS } from './lysbaand.js';
 import * as style from './tavlestil.js';
 
+const BOSS = 2.4;                  // sjefen lar vente på seg. Slaget i musikken faller idet porten går opp
 const [HOLD, SHORT] = [1.35, 0.8]; // sekunder i mørket før den kommer, og når andre alt er oppe
 const SHOWS = 4.4;                 // så lenge henger skiltet
 const RISES = 2.1;                 // og fra da av kommer lyset tilbake
@@ -66,7 +67,7 @@ export class Entrance {
     const who = this.expects(kind);
     if (!who) return false;
     const busy = this.game.monsters.some((m) => m.away <= 0 && m.root.visible);
-    this.begin(who, door ?? spot, busy ? SHORT : HOLD, busy);
+    this.begin(who, door ?? spot, who.boss ? BOSS : busy ? SHORT : HOLD, busy);
     Object.assign(this.now, { waits: true, door, spot });
     return true;
   }
@@ -82,7 +83,8 @@ export class Entrance {
     band.raise(game.head, { x, z });
     band.wants = 1;
     game.world.arena?.hush(hold + 0.3);
-    game.world.arena?.react('stor');
+    game.world.arena?.react('gisp');
+    if (who.boss) { this.now.slam = hold || BOSS; game.sound?.mark('inn', this.now.slam); game.sound?.makeRoom(this.now.slam - 0.02, 0.4); }
     game.sound?.from('porttung', [x, 1.5, z], { level: 1.5, rate: 0.62, reach: 16 });
     game.flat('dyp', 0.7, 0.8);
     game.shudder(0.35, 260);
@@ -91,11 +93,11 @@ export class Entrance {
   update(delta) {
     const { game, chapter, now, band } = this;
     const { booker } = chapter;
-    // Produsenten sendte en ekstra midt i bølgen. Den ligger sist i køen.
+    // Produsenten sendte en ekstra midt i bølgen. asked er hvem det er.
     // Hos de andre på laget kommer køen litt etter, så der ventes det et øyeblikk.
     if (booker && booker.extra > this.extra) this.late = chapter.net.follows ? 0.6 : 0;
     this.extra = booker?.extra ?? 0;
-    if (this.late !== null && (this.late -= delta) <= 0) { this.late = null; if (game.queue.length) this.due.push(game.queue.at(-1)); }
+    if (this.late !== null && (this.late -= delta) <= 0) { this.late = null; if (game.queue.length) this.due.push(booker?.asked ?? game.queue.at(-1)); }
     // Hos dem som ikke leder, kommer monstrene av seg selv. Da vises skiltet idet den reiser seg.
     for (const m of game.monsters) {
       if (m.away > 0) { this.up.delete(m); continue; }
@@ -109,7 +111,10 @@ export class Entrance {
     if (now) {
       now.time += delta;
       const past = now.time - now.hold;
-      if (past > 0.25 && !now.cheered) { now.cheered = true; chapter.cheer(4); }
+      if (now.slam && !now.drawn && now.time > now.slam - 1.2) { now.drawn = true; arena?.voices?.gasp(); }
+      if (now.slam && !now.hushed && now.time > now.slam - 0.6) { now.hushed = true; game.sound?.makeRoom(0.58, 0.1); }
+      if (now.slam && now.time > now.slam + 0.25 && !now.cheered) game.sound?.shine('stor', 24);
+      if ((now.slam ? now.time - now.slam : past) > 0.25 && !now.cheered) { now.cheered = true; chapter.cheer(4); }
       if (past > SHOWS - HOLD || chapter.state !== 'slag') band.wants = 0;
       if (past > SHOWS || chapter.state !== 'slag') this.now = null;
     }

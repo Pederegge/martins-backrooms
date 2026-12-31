@@ -63,7 +63,7 @@ const asks = (k) => ({ plass: isGear(k) ? `Put it on ${SPOTS[GEAR[k].shape]}` : 
 const hint = (() => { let t; return (words, bad = false, ms = 2600) => { const h = $('#sier'); if (bad && words) play('kan_ikke', .7); h.textContent = words; h.className = bad ? 'bad' : ''; clearTimeout(t); if (words && ms) t = setTimeout(() => { said = false; advise(); }, ms); said = Boolean(words); if (!words) advise(); }; })();
 // Hjelpen underveis, fra hjelp.js: ett råd om gangen, og det den peker på, lyser. En beskjed om noe du nettopp gjorde, går foran.
 const help = new Help(); let said = false;
-const NEAR = { kort: '#rad', bytte: '#bytte', start: '#aapne, #slipp', mynter: '.pung', seere: '.se', kart: '#kart' };
+const NEAR = { kort: '#rad', bytte: '#bytte', start: '#aapne, #slipp', mynter: '.pung', seere: '.se', kart: '#kart', spak: '#spak .spor' };
 function advise() { const o = chosen || !stage ? null : help.hint, h = $('#sier'), at = o && $(NEAR[o.near]); for (const e of $$('.pek')) if (e !== at) e.classList.remove('pek'); at?.classList.add('pek'); if (said) return; const words = chosen ? asks(chosen.k) : o?.says ?? ''; if (h.textContent !== words) h.textContent = words; h.className = o ? 'raad' : ''; }
 const NAMES = { arena: 'The Colosseum', boss: 'Boss rush', build: 'Build to survive' }; const goal = (words) => { if (words) shout(NAMES[stage], words, 6000); };
 const shoutIn = (r, big1, small = '', ms = 2200) => { r.classList.toggle('lenge', ms > 3000); r.hidden = true; void r.offsetWidth; r.innerHTML = '<b></b>'; $('b', r).textContent = big1; r.append(small); r.hidden = false; clearTimeout(r.t); r.t = setTimeout(() => { r.hidden = true; }, ms); };
@@ -295,7 +295,7 @@ function view(now) {
   field.set(d); field.crowd = d.x.a ?? 0; field.board = field.crowd > 79 ? 'WILD!' : named(Math.max(1, d.x.s === 'slag' ? d.e : d.e + 1)).toUpperCase(); numbers(was);
   if (chosen && (stops(chosen.k) || (!isGear(chosen.k) && chosen.i !== 'boss' && app.hand?.cards[chosen.i] !== chosen.k)) && !(chosen.i === MOVES && d.x.s !== 'slag')) { const why = stops(chosen.k); drop(); if (why) hint(why, true); }
   if (row.key !== keyOf()) row(); else dim(); if (spot !== null) built(); pause(); naa(); if (!levels && !open() && clockNow() - wonAt > 9) help.see(d, app.hand?.cards ?? []); advise();
-  score(); if (!was?.x) return; fight(was); const lives = (o) => (stage === 'build' ? o.x.g[0] : o.h), home2 = stage === 'build' ? [61, 114] : d.p[0] ?? [33, 33], less = lives(was) - lives(d);
+  score(); lever.see(); if (!was?.x) return; fight(was); const lives = (o) => (stage === 'build' ? o.x.g[0] : o.h), home2 = stage === 'build' ? [61, 114] : d.p[0] ?? [33, 33], less = lives(was) - lives(d);
   if (less > 0 && less < 9) { field.say(home2[0], home2[1], stage === 'build' ? `-${less}` : '-1 life', '#ff8d7c', 1.5); field.shake = 8; play('publikum_gisper'); play('au'); buzz([40, 30, 40]); } else if (less < 0 && was.e === d.e) field.say(home2[0], home2[1], '+1', '#a8f07a', 1.5);
   if (stage === 'build') { volleys(was); const more = d.x.g[2] - was.x.g[2]; if (more > 0 && d.n > was.n) field.say(home2[0], home2[1] + 3, `+${more}`, '#ffe27a', .3); }
   if (levels && !d.x.l?.[1]) { levels(); hint(`They started already. Level ${d.x.l?.[0] ?? 2}`, false, 4000); }
@@ -321,6 +321,30 @@ function fight(was) {
   if (was.x.s === 'slag') for (const o of was.m) if (!d.m.some((m) => m[6] === o[6] && m[4] === o[4])) { play(pick('hogg', 3), far); play('fall', .8 * far, .12); if (stage === 'arena') play('publikum_jubler', .45, .2); }
 }
 tune({ rolig: .8 }); // på forsiden, fra det første trykket
+// Mayhem-spaken: man holder den oppe med tommelen mens de slåss, og slipper for å få poengene i hus. Spillet bestemmer alt (LEVER i verden/tvarena.js), her er bare hånden.
+const lever = (() => {
+  const box = $('#spak'), track = $('.spor', box), said = $('output', box); let at = 0, held = null, sent = 0, words = '', shut = 0;
+  const show = () => { track.style.setProperty('--at', at / 3); track.setAttribute('aria-valuenow', at); box.dataset.trinn = at; };
+  const tells = () => { sent = performance.now(); app.tell?.({ a: 'gjor', k: 'spak', v: at }); };
+  const to = (n) => { if (d?.x?.q?.[3] > 0) n = 0; if (n === at) return; at = n; show(); tells(); play(n ? 'oppgradering' : 'tilbake', .35 + n * .2); buzz(8 + n * 10); };
+  const read = (e) => { const r = track.getBoundingClientRect(); to(Math.max(0, Math.min(3, Math.round((r.bottom - 26 - e.clientY) / (r.height - 52) * 3)))); };
+  const off = () => { if (held === null) return; held = null; box.classList.remove('holdt'); to(0); };
+  track.addEventListener('pointerdown', (e) => { e.preventDefault(); held = e.pointerId; track.setPointerCapture?.(held); box.classList.add('holdt'); read(e); });
+  track.addEventListener('pointermove', (e) => { if (e.pointerId === held) read(e); });
+  for (const what of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(what, off);
+  track.addEventListener('keydown', (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); held = null; to(Math.max(0, Math.min(3, at + (e.key === 'ArrowUp' ? 1 : -1)))); } });
+  setInterval(() => { if (at && performance.now() - sent > 700) tells(); }, 200);
+  addEventListener('blur', off);
+  return {
+    // Hver gang det kommer nytt om hvordan det står.
+    see() {
+      const q = d?.x?.q, on = Boolean(q) && stage === 'arena' && d.x.s === 'slag'; if (box.hidden === on) { box.hidden = !on; if (!on) { held = null; at = 0; show(); } } if (!on) return;
+      const [, air, warm, lock, downs] = q; if (lock > 0 && at) { at = 0; held = null; box.classList.remove('holdt'); show(); }
+      box.classList.toggle('stengt', lock > 0); track.style.setProperty('--varm', warm / 100);
+      const now = lock > 0 ? `${lock}` : air >= 1 ? `+${Math.floor(air)}` : ''; if (now !== words) { words = now; said.textContent = now; } box.classList.toggle('lufta', !at && air >= 1 && !lock); box.dataset.felt = at > 1 ? downs : 0;
+    },
+  };
+})();
 function leaves() { tune({ rolig: .8 }); levels = null; stage = null; field = null; chosen = null; spot = null; $('#mellom').hidden = true; $('#nivaa').className = 'valg2'; $('#spill').inert = false; }
 // Hvor vanskelig det skal være. Kan endres fram til den første bølgen.
 function grades() {
@@ -499,9 +523,12 @@ document.addEventListener('error', ({ target: e }) => { if (e.tagName === 'IMG' 
 
 // Svarene fra spillet på det som bygges, og det som skjedde på kartet.
 function did(m) {
-  help.did(m.k); if (!field || !d?.x) return; const { k, x, z, i } = m, there = Number.isFinite(x) && x > 0;
+  if (m.k !== 'spak') help.did(m.k); if (!field || !d?.x) return; const { k, x, z, i } = m, there = Number.isFinite(x) && x > 0;
   if (k === 'bygg') { field.fresh[i] = field.time; delete field.ends[i]; field.poof(x, z, '#ffe2a8', 12); hint(''); }
   else if (k === 'opp') { const b = d.x.d.find((o) => o[5] === i); field.fresh[i] = field.time; const n = b ? (GEAR[b[2]].ends ?? []).findIndex((q) => q.key === m.t) : -1; if (n >= 0) field.ends[i] = n; if (b) field.ring(b[0], b[1], '#ffd06a', 3); }
+  else if (k === 'pott' && m.y > 0) { help.did('trygt'); shout(`+${m.y} safe!`, 'The points are yours'); play('seier', .6); buzz(20); }
+  else if (k === 'mistet') { shout(`${m.n} points gone!`, 'The ape got hit before they landed'); play('tap', .7); buzz([60, 40, 60]); }
+  else if (k === 'brekk') { field.shake = 12; shout('THE LEVER BROKE!', 'Double points, and the monsters are dizzy', 3000); play('publikum_jubler'); play('oppgradering', 1, .1); buzz([40, 40, 40, 40, 120]); }
   else if (k === 'niva') hint(`${LEVELS[m.v - 1]?.[0] ?? 'Level'} it is`); else if (k === 'raseri') { field.shake = 8; shout('They are ANGRY!'); } else if (k === 'jubel') shout('Listen to that crowd!');
   else if (k === 'utlost' && there) field.say(x, z, 'Slip!', '#ffe27a', 1.5);
   else if (['en', 'liv', 'evne', 'skall'].includes(k) && there) { field.poof(x, z, '#c9a070', 14); field.ring(x, z, '#ffd9a0', 1.6); }

@@ -2,7 +2,7 @@
 // Du svinger i krokene fra kranene, kjører heisen til vindusvaskeren, balanserer på en kranarm og blir blåst opp av en vifte.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { Height, Secret, finish, fling, pin, plate } from './hemmelig.js';
+import { Height, Secret, finish, disc, fling, pin, plate } from './hemmelig.js';
 import { sign } from './skilt.js';
 import { bigCity } from './storby.js';
 import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
@@ -48,9 +48,12 @@ const CHIMNEYS = [[25.4, 74.6, 14], [26.8, 74.8, 14], [38.6, 52.6, 14], [56.6, 4
 const VENTS = [[27.2, 61.8, 14], [38.8, 65.9, 14], [25.4, 40.2, 14], [17, 53, 12.6], [47.4, 54.6, 17], [26.4, 21.4, 19], [16.8, 21.2, 16], [36.2, 14.8, 26]];
 const DISHES = [[25.2, 62.4, 14, 0.5], [57, 54.4, 17, 2.4], [39, 31.4, 19, -0.8]];
 const PARASOLS = [[26.6, 68.6, 14], [48.6, 48.4, 17]];
+const LOUNGERS = [[25.8, 14, 67.4, -1.9], [25.9, 14, 69.8, -1.4], [47.6, 17, 47.4, 2.4], [29.4, 26, 13.6, -0.6]]; // solstolene: midten, høyden og hvilken vei de står
 const POLES = [[24.4, 76.6, 14], [39.6, 76.6, 14], [24.4, 60.4, 14], [27.3, 7.3, 26], [36.7, 7.3, 26], [36.7, 15.7, 26], [27.3, 15.7, 26]];
 const PLANK = { x0: 17.7, x1: 24.3, z0: 45.6, z1: 46.8, h0: 12.65, h1: 14.05, along: 'x', solid: false, thick: 0.2 };
 const STAIR = { x0: 12.6, x1: 14.2, z0: 31.8, z1: 40.2, h0: 16.05, h1: 12.65, along: 'z', solid: false, thick: 0.2 };
+// Stolpene i rekkverket, på hver side av trappa: x, z og høyden på trinnet.
+const RAILS = [STAIR.x0, STAIR.x1].map((x) => Array.from({ length: 7 }, (_, i) => [x, STAIR.z0 + 0.05 + (i / 6) * (STAIR.z1 - STAIR.z0 - 0.1), STAIR.h0 + (i / 6) * (STAIR.h1 - STAIR.h0)]));
 const LIFT = { x: 43, z: 48, wide: 3.6, deep: 5, low: 13.9, high: 17.1 };
 const FAN = { x: 32, z: 22.4, r: 1.5, up: 14.2 };
 
@@ -74,13 +77,23 @@ export function map() {
   const lift = { ...flat([LIFT.x - LIFT.wide / 2, LIFT.x + LIFT.wide / 2, LIFT.z - LIFT.deep / 2, LIFT.z + LIFT.deep / 2, LIFT.low, 0.4, 'heis']), moves: true };
   const bane = new Height({
     name: 'The rooftops', key: 'takene', wide: WIDE / 2, long: LONG / 2, kill: 6, roof: 44, open: [[4, 4, WIDE - 4, LONG - 4]], start: START,
-    pieces: [...PLACES.map(flat), ...CHIMNEYS.map(([x, z, h]) => flat([x - 0.45, x + 0.45, z - 0.45, z + 0.45, h + 1.8, 1.9, 'pipe'])), PLANK, STAIR, lift],
+    pieces: [...PLACES.map(flat), ...CHIMNEYS.map(([x, z, h]) => flat([x - 0.45, x + 0.45, z - 0.45, z + 0.45, h + 1.8, 1.9, 'pipe'])),
+      ...disc(37.3, 61.7, 1.85, 23.6, 3.1, 'tank').map(flat), ...PARASOLS.flatMap(([x, z, h]) => disc(x + 0.12, z, 1.3, h + 2.4, 0.5, 'duk').map(flat)), PLANK, STAIR, lift],
+    trunks: [
+      ...CHIMNEYS.map(([x, z, h]) => ({ x, z, r: 0.28, low: h + 1.7, top: h + 2.25, stand: true })),
+      ...PLACES.filter((p) => p[6] === 'bed').flatMap((p) => dress.stems(p, p[0]).filter((s) => s.high).map(({ x, z, high }) => ({ x, z, r: 0.08, low: p[4] - 0.1, top: p[4] + high - 0.1 }))),
+      ...DISHES.map(([x, z, h]) => ({ x, z, r: 0.5, low: h + 0.65, top: h + 1.45, stand: true })),
+      // Solstolene: setet og ryggen.
+      ...LOUNGERS.flatMap(([x, h, z, turn]) => [[0.25, 0.34, 0.3], [-0.6, 0.36, 0.9]].map(([out, r, top]) => ({ x: x + Math.sin(turn) * out, z: z + Math.cos(turn) * out, r, low: h, top: h + top, stand: true }))),
+    ],
     things: [{ type: 'portal', x: 16, y: 37, turn: 0, colour: 'varm', to: 'ruinbyen' }, { type: 'portal', x: 14, y: 4, turn: 2, colour: 'varm', to: 'ruinbyen' }],
   });
   // Stolper, rør og beina under vanntårnet. Høyere enn et hode når de du ikke skal klatre i.
   const post = (x, z, h) => pin(x, z, h - 0.2, h + 2.6);
   bane.plates.push(
-    ...[[35.6, 60.8], [39, 60.8], [39, 62.6], [35.6, 62.6], [22.4 + 0.07, 60.5], [39.6 + 0.07, 60.5], [24.2, 61.8], [37.8, 61.8], [35.4, 66.6], [36, 67.2], [25, 66], [25, 73.4], [39, 40]].map(([x, z]) => post(x, z, 14)),
+    ...RAILS.flatMap((line) => line.slice(1).map(([x, z, y], i) => plate([line[i][0], line[i][1]], [x, z], y - 0.1, line[i][2] + 0.95))),
+    ...[[35.6, 60.8], [39, 60.8], [39, 62.6], [35.6, 62.6]].map(([x, z]) => pin(x, z, 13.8, 20.6)),
+    ...[[22.4 + 0.07, 60.5], [39.6 + 0.07, 60.5], [24.2, 61.8], [37.8, 61.8], [35.4, 66.6], [36, 67.2], [25, 66], [25, 73.4], [39, 40]].map(([x, z]) => post(x, z, 14)),
     ...[...VENTS, ...DISHES, ...PARASOLS, ...POLES].map(([x, z, h]) => post(x, z, h)),
     post(35.4, 14.2, 26), post(28, 8.2, 26), post(27, 27.5, 19), post(26.4, 30.6, 19), post(12.6, 27.5, 16), post(16.6, 52.6, 12.6), post(56.6, 54.6, 17),
     ...[7.4, 12, 16.6].flatMap((x) => [post(x, 24.4, 16), post(x, 22.8, 16)]),
@@ -196,7 +209,9 @@ async function build(bane, renderer) {
   const down = Math.atan2(3.4, 8.4);
   iron.box([13.4, 14.27, 36], [1.6, 0.12, 9.06], { tint: [0.7, 0.5, 0.42], turn: new THREE.Matrix4().makeRotationX(down) });
   for (let k = 0; k < 17; k++) iron.box([13.4, 16.05 - k * 0.2125, 31.9 + k * 0.52], [1.6, 0.07, 0.22], { tint: [0.95, 0.7, 0.5] });
-  for (const s of [-0.8, 0.8]) gloss.rod([13.4 + s, 17, 31.8], [13.4 + s, 13.6, 40.2], 0.04, dark, 6);
+  // Rekkverket står på stolper, med en stang til midt på.
+  for (const [x, z, y] of RAILS.flat()) gloss.rod([x, y - 0.12, z], [x, y + 0.98, z], 0.035, dark, 6);
+  for (const line of RAILS) for (const up of [0.5, 0.95]) gloss.rod([line[0][0], line[0][2] + up, line[0][1]], [line.at(-1)[0], line.at(-1)[2] + up, line.at(-1)[1]], up > 0.9 ? 0.04 : 0.025, dark, 6);
   // Krana på hustaket i øst: tårn, førerhus, motvekt og vaiere. Den andre bærer krokene over den første gata.
   truss([52.2, 17, 44], [52.2, 17.01, 45.4], 1.4, 0.1, yellow);
   for (const [a, b] of [[51.4, 42.4], [53, 42.4], [53, 44], [51.4, 44]]) gloss.tube([a, 17, b], [a, 27, b], 0.09, yellow, 12);
@@ -232,7 +247,7 @@ async function build(bane, renderer) {
   for (const [x, z, h] of VENTS) dress.vent(piles, shadows, [x, h, z], 1);
   for (const [x, z, h, turn] of DISHES) dress.dish(piles, shadows, [x, h, z], turn);
   for (const [k, [x, z, h]] of PARASOLS.entries()) dress.parasol(piles, shadows, [x, h, z], k ? teal : red);
-  for (const [x, y, z, turn, tint] of [[25.8, 14, 67.4, -1.9, red], [25.9, 14, 69.8, -1.4, teal], [47.6, 17, 47.4, 2.4, red], [29.4, 26, 13.6, -0.6, yellow]]) dress.lounger(piles, shadows, [x, y, z], turn, tint);
+  for (const [k, [x, y, z, turn]] of LOUNGERS.entries()) dress.lounger(piles, shadows, [x, y, z], turn, [red, teal, red, yellow][k]);
   for (const [x, z, h] of POLES) { gloss.tube([x, h, z], [x, h + 3.1, z], 0.05, dark, 12); gloss.add(new THREE.SphereGeometry(0.08, 12, 8), at(x, h + 3.12, z), yellow); shadows.push({ at: [x, h, z], wide: [0.06, 0.06], round: 1, soft: 0.2 }); }
   for (const [a, b, sag] of [[[24.4, 17, 76.6], [39.6, 17, 76.6], 0.8], [[39.6, 17, 76.6], [39.02, 19.4, 62.6], 1.2], [[24.4, 17, 76.6], [24.4, 17, 60.4], 0.8], [[27.3, 29, 15.7], [27.3, 29, 7.3], 0.5], [[27.3, 29, 7.3], [36.7, 29, 7.3], 0.6], [[36.7, 29, 7.3], [36.7, 29, 15.7], 0.5]]) lit.push(...dress.bulbs(gloss, a, b, sag));
   // Antenner, piper og tøy på snor.

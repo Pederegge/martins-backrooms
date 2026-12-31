@@ -114,7 +114,7 @@ class Fighter extends Bot {
     const side = act.side ??= Math.random() < 0.5 ? 1 : -1;
     const hand = this.at(-0.24 + side * 0.32 * (go - 0.4), 0.45 + 0.5 * back - 0.55 * go * back, 0.2 + 0.32 * go * back);
     this.aim = this.at(-0.1 + side * 0.5 * (go - 0.3), 1.2 - 1.05 * go, -0.35 + 1.2 * go).sub(V(this.x, this.chimp.ground, this.z));
-    if (act.time > WIND && !act.swung) { act.swung = true; this.squad.game.hitVoice(hand)?.once(this.armed ? 'sverdsus' : 'sving', 0.25, undefined, 1.2); if (Math.random() < 0.3) this.cry('sjimp-rop', 0.8); }
+    if (act.time > WIND && !act.swung) { act.swung = true; this.squad.game.hitVoice(hand)?.once(this.armed ? 'fsus' : 'sving', 0.25, undefined, 1.2); if (Math.random() < 0.3) this.cry('sjimp-rop', 0.8); }
     if (act.time > SWING && !act.done) { act.done = true; this.squad.land(this, m); }
     const at = V(m.hunter.x, m.root.position.y + 0.9 * m.kind.size, m.hunter.z);
     return { look: at, hands: { R: hand, L: this.at(0.26, 0.4 + 0.1 * back, 0.24) } };
@@ -469,6 +469,7 @@ export class Team extends Squad {
     const dull = m.blocks(b.x, b.z) || m.armour > 0 || m.roar > 0;
     if (dull) game.spark(at, 10); else game.glint(at, 9);
     m.voice.once(dull ? 'dunk' : 'slag', 0.6, undefined, 1.2);
+    if (!dull && Math.random() < 0.15) game.world.arena?.react('hei');
     const { gift } = b;
     const dead = m.aid(b.x, b.z, game.sword.power, FORCE * gift.force);
     if (gift.shove && !dead && !dull && b.trick < 0 && !(m instanceof Part)) { b.trick = between(...gift.every); m.shove(b.x, b.z, m.kind.health >= BIG ? 0.5 : gift.shove); this.stagger(m, gift.stun); b.cry('sjimp-rop', 1); }
@@ -534,7 +535,7 @@ export class Team extends Squad {
     b.floored = true;
     b.helped = 0;
     b.leave();
-    game.world.arena?.react('stor');
+    game.world.arena?.react('gisp');
     game.say(`${b.name} is down!${this.told ? '' : '\nGo and help.'}`, 3);
     this.told = true;
   }

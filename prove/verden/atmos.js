@@ -10,7 +10,7 @@ const PLACES = {
   ute: { bed: 'atmos-ute', level: 0.65, wait: [7, 15], far: [12, 22], events: ['natt-ugle', 'skriklangt', 'natt-ugle', 'tungeskritt', 'natt-rev', 'natt-ugle', 'knirk', 'natt-ulv', 'hvisking'] },
   hav: { bed: 'atmos-hav', level: 0.95, wait: [16, 34], far: [14, 26], events: ['hval', 'hval', 'knirk'] },
   flate: { bed: 'atmos-flate', level: 0.7, wait: [20, 40], far: [18, 26], events: ['hval'] },
-  arena: { bed: 'atmos-arena', level: 0.55, wait: [16, 32], far: [14, 22], events: ['kjetting', 'skriklangt', 'tungeskritt'] },
+  arena: { bed: 'atmos-vind', level: 0.55, wait: [16, 32], far: [14, 22], events: ['kjetting', 'skriklangt', 'tungeskritt'] },
   lobby: { bed: 'atmos-lobby', level: 0.4, wait: [18, 40], far: [9, 14], events: ['tungeskritt', 'banking', 'kjetting', 'knirk'] },
   natt: { bed: 'atmos-natt', level: 0.7, wait: [6, 12], far: [10, 18], events: ['knirk', 'tungeskritt'] },
   by: { bed: 'atmos-by', level: 0.75, wait: [9, 20], far: [14, 26], events: ['ras', 'knirk', 'metall', 'kjetting'] },
