@@ -28,7 +28,7 @@ export const costOf = (k, own) => (k === 'liv' && own?.liv > 1 ? 45 : k === 'evn
 const WORDS = { m_rask: 'Fast', m_lyser: 'Glows', m_kjempe: 'Grows', m_gull: 'Gold', raseri: 'All angry', evne: 'Hits x2', liv: '+1 life', skall: 'Trips one', reklame: '+25 coins', jubel: 'Crowd!', tips: '+20', nott: '+1' };
 const ART = { raseri: 'x-raseri', evne: 'x-evne', liv: 'k-liv', skall: 'k-banan', reklame: 'k-reklame', jubel: 'k-jubel', tips: 'k-banan', nott: 'k-nott' };
 export const kindOf = (k) => (k.startsWith('a_') ? 'enemy' : k.startsWith('b_') ? 'boss' : k.startsWith('m_') ? 'mut' : card(k).helps && k !== 'reklame' ? 'help' : 'show');
-const SHORT = { skall: 'Banana' };
+const SHORT = { skall: 'Banana', a_bueskytter: 'Archer', a_pistolvakt: 'Gun guard', a_lavakaster: 'Lava rock', a_rakettbamse: 'Rocket ted' };
 export const mon = (k) => /^[ab]_/.test(k);
 export const nameOfCard = (k) => { const n = card(k).name.replace(/^The /, ''); return n[0].toUpperCase() + n.slice(1); };
 // miniboss i spillet er kroppen til den med saga.

@@ -572,7 +572,7 @@ export class Shooters {
       // Pila blir stående og dirre litt.
       gone();
       game.spark(from, wall ? 14 : 5);
-      game.sound?.from('dunk', from.toArray(), { level: 0.6, rate: 1.7, reach: 4 });
+      game.hitVoice(from)?.once('dunk', 0.6, undefined, 1.6);
       if (!wall) game.crowd.onDust({ x: now.x, z: now.z }, 0.3);
       if (s.left <= 0) { this.away(s); continue; }
       s.left = LIES;
