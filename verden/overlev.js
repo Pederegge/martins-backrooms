@@ -611,7 +611,7 @@ export class Survival extends Secret {
     }
     this.struck(at);
     if (this.armoury.sword) this.game.sound?.from('ftreff', at.toArray(), { level: 0.75, rate: 1.1 - 0.05 * this.armoury.sword, reach: 5 });
-    if (this.armoury.sword && foe.life <= 0) this.game.ching?.(at, 0.5); // stålet synger når den faller
+    if (this.armoury.sword) this.game.ching?.(at, foe.life <= 0 ? 0.9 : 0.6); // stålet synger, høyest når den faller
     this.game.struck?.(foe.life, foe.full);
     this.armoury.flash();
     this.game.shudder?.(0.9, 90, 'R');

@@ -1137,7 +1137,7 @@ export class FightGame extends ScareGame {
       this.slow(0.6, 0.35);
       this.marks.mark('slått', v.copy(m.root.position).setY(m.root.position.y + 0.8 * m.kind.size), { big: 1.5 * Math.sqrt(m.kind.size) });
       this.hitVoice(m.root.position)?.once('nådestøt', 1, undefined, 1);
-      this.ching(m.root.position, 0.6);
+      this.ching(m.root.position, 0.9);
       this.jolt('nådestøt');
     }
     this.world?.arena?.react('felt');
@@ -1296,7 +1296,7 @@ export class FightGame extends ScareGame {
       const hard = sword.force > 1.35 || neat.along || neat.finish;
       const dull = blocked || m.armour > 0 || m.roar > 0;
       const matt = dull || neat.covered;
-      if (hard && !matt) this.ching(at);
+      if (!matt) this.ching(at, hard ? 0.9 : 0.6);
       if (matt) this.spark(at, 22);
       else this.glint(at, hard ? 26 : 14);
       if (dull || !(m.opened > 0)) this.marks.mark(matt ? 'matt' : hard ? 'hardt' : 'treff', at, { way: sword.thrust ? undefined : wayOf(sword, was), big: Math.sqrt(m.kind.size) });
@@ -1330,8 +1330,8 @@ export class FightGame extends ScareGame {
     }
   }
 
-  // Stålet synger når noe ble gjort rent: et hardt treff, en parering eller det siste hogget. Aldri tett etter hverandre.
-  ching(at, much = 0.5) {
+  // Stålet synger når bladet treffer, høyest ved et hardt treff, en parering eller det siste hogget. Aldri på løse sving, og aldri tett etter hverandre.
+  ching(at, much) {
     const now = performance.now();
     if (now - (this.chinged ?? -9999) < 1300) return;
     this.chinged = now;
@@ -1592,7 +1592,7 @@ export class FightGame extends ScareGame {
     this.hitVoice(at)?.once(clean ? 'parade' : 'dunk', 0.6, undefined, clean ? 1 : 1.25);
     this.hitVoice(at)?.once('eparade', clean ? 0.9 : 0.55, undefined, clean ? 1 : 0.8);
     if (clean && this.arena) this.ring(at, 0.8);
-    if (clean) this.ching(at, 0.55);
+    if (clean) this.ching(at, 0.9);
     if (clean) this.jolt('parade', 'R');
     else this.shudder(1, 110, 'R');
     if (this.guard.across && this.lesson.learn()) this.say?.('Great block!', 2);

@@ -2,7 +2,7 @@
 // Du ser dem i hendene til vennene og botene og når de ligger og venter. Din egen hammer og bazooka er også laget her.
 import * as THREE from 'three';
 import { BRIGHT, Craft, DULL, FEATHER, GOLD, LEATHER, LIGHT, PAINT, PALE, SMOOTH, STEEL, WOOD, block, coarse, leaf, ring, turned } from './smie.js';
-import { HORN, horn, outline } from './storsverd.js';
+import { crossbar, outline } from './storsverd.js';
 
 const [IRON, DARK, RED, OLIVE, BRASS, CREAM, STRAP] = [[0.42, 0.44, 0.48], [0.13, 0.135, 0.15], [0.5, 0.06, 0.03], [0.115, 0.15, 0.055], [0.85, 0.55, 0.2], [0.72, 0.62, 0.44], [0.22, 0.12, 0.065]];
 const RUST = [0.36, 0.15, 0.065];
@@ -48,7 +48,7 @@ export function swordCraft(k) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.computeVertexNormals();
   k.put(BRIGHT, g, [0.62, 0.65, 0.7]);
-  for (const s of [-1, 1]) k.put(BRIGHT, horn(HORN, s, { sides: 6, fine: 2 }), [0.26, 0.265, 0.3]);
+  crossbar(k, [0.26, 0.265, 0.3], [0.36, 0.37, 0.41], { size: [0.84, 0.86], y: 0 });
   for (const z of [-1, 1]) {
     k.put(LIGHT, block(0.006, 0.4, 0.002, 0.0008), PLASMA, { at: [0, 0.33, z * 0.0085] });
     k.put(LIGHT, new THREE.OctahedronGeometry(0.011, 0), PLASMA, { at: [0, 0, z * 0.016], size: [1, 1.7, 0.6] });
