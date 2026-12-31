@@ -4,8 +4,8 @@ import { later } from '../verden/senere.js';
 
 const own = (name) => `./lyd/${name}.mp3`;
 const FILES = { pust: '../verden/lyd/pust.mp3', hvisk: '../verden/lyd/hvisking.mp3' };
-for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'ambolt', 'hogg', 'shing', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag', 'skrik', 'skrik2', 'skrik3', 'sug', 'knas', 'negler', 'mumle', 'skudd', 'fnis', 'boing', 'spilledåse', 'dyp', 'smell', 'jakt1', 'jakt2', 'glefs', 'spytt', 'brus', 'plasma', 'plasmastor', 'plasmatreff', 'plasmasmell', 'lad', 'damp', 'klikk', 'nedslag', 'parade', 'lystreff', 'avvæpnet', 'nådestøt', 'bossfall', 'kjedetomgang', 'kjedegass', 'kjederus', 'kjedebitt', 'sverdsus', 'sverdhugg', 'eparade', 'etenn', 'espinn', 'elyn', 'sverdlad', 'sverdkling']) FILES[name] = own(name.replace('æ', 'ae').replace('å', 'aa').replace('ø', 'oe'));
-const TAKES = { slag: 4, ambolt: 3, hogg: 3, shing: 2, dunk: 3, sjokk: 3, sverdsus: 4, sverdhugg: 4, eparade: 2 }; // de som høres ofte, finnes i flere utgaver
+for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'ambolt', 'hogg', 'shing', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag', 'skrik', 'skrik2', 'skrik3', 'sug', 'knas', 'negler', 'mumle', 'skudd', 'fnis', 'boing', 'spilledåse', 'dyp', 'smell', 'jakt1', 'jakt2', 'glefs', 'spytt', 'brus', 'plasma', 'plasmastor', 'plasmatreff', 'plasmasmell', 'lad', 'damp', 'klikk', 'nedslag', 'parade', 'lystreff', 'avvæpnet', 'nådestøt', 'bossfall', 'kjedetomgang', 'kjedegass', 'kjederus', 'kjedebitt', 'sverdsus', 'staalsus', 'staalspinn', 'sverdhugg', 'eparade', 'etenn', 'espinn', 'elyn', 'sverdlad', 'sverdkling']) FILES[name] = own(name.replace('æ', 'ae').replace('å', 'aa').replace('ø', 'oe'));
+const TAKES = { slag: 4, ambolt: 3, hogg: 3, shing: 2, dunk: 3, sjokk: 3, sverdsus: 4, staalsus: 4, sverdhugg: 4, eparade: 2 }; // de som høres ofte, finnes i flere utgaver
 for (const [name, count] of Object.entries(TAKES)) for (let i = 2; i <= count; i++) FILES[`${name}-${i}`] = own(`${name}-${i}`);
 const last = {};
 function take(name) {

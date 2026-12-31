@@ -313,7 +313,7 @@ export class FightGame extends ScareGame {
       const way = v.copy(this.forward).setY(0).normalize().clone();
       if (this.inVR) way.lerp(this.eyeing(), 0.5).normalize(); else sword.swirl();
       might.shoot(sword.end.clone().lerp(sword.from, 0.4), way, sword.end.clone().sub(sword.from));
-      this.flat('sverdsus', 1, 0.8);
+      this.flat('staalsus', 1, 0.8);
       this.flat('elyn', 0.25, 1.6);
       this.shudder(1, 180, 'R');
     }
@@ -355,9 +355,9 @@ export class FightGame extends ScareGame {
     const far = 2.3 + 0.2 * sword.power;
     const floor = bane.groundAt?.(head.x, head.z) ?? 0;
     might.spin(new THREE.Vector3(head.x, Math.max(floor + 0.35, head.y - 0.3), head.z), far, Math.atan2(this.forward.z, this.forward.x), this.inVR && sword.way.dot(v.set(this.forward.z, 0, -this.forward.x)) > 0 ? -1 : 1);
-    this.flat('espinn', 1);
-    this.flat('sveip', 0.5, 0.8);
-    this.shudder(1, 320);
+    this.flat('staalspinn', 1);
+    this.flat('espinn', 0.6);
+    this.shudder(1, 520);
     this.slow(0.12, 0.35);
     this.whirled(far, floor);
     if (!this.inVR) sword.swirl();
@@ -375,10 +375,11 @@ export class FightGame extends ScareGame {
 
   // Gnistene kastes ut fra virvelen, hele veien rundt.
   whirled(far, floor) {
-    this.motes.burst(36, floor + 0.01, (d) => {
+    this.motes.burst(64, floor + 0.01, (d) => {
       const w = Math.random() * 2 * Math.PI;
       d.at.set(this.head.x + 0.6 * far * Math.cos(w), Math.max(floor + 0.3, this.head.y - 0.5 + 0.3 * Math.random()), this.head.z + 0.6 * far * Math.sin(w));
-      d.speed.set(-Math.sin(w) * 2.5 + Math.cos(w) * 2, 0.8 + 1.4 * Math.random(), Math.cos(w) * 2.5 + Math.sin(w) * 2);
+      const fast = 1 + 0.9 * Math.random();
+      d.speed.set((-Math.sin(w) * 3 + Math.cos(w) * 2.4) * fast, 0.8 + 2.2 * Math.random(), (Math.cos(w) * 3 + Math.sin(w) * 2.4) * fast);
     });
   }
 
@@ -1230,7 +1231,7 @@ export class FightGame extends ScareGame {
     this.dazed = Math.max(0, dazed - delta);
     sword.dead = this.dazed > 0;
     const was = this.tipWas = sword.end?.clone(); // der tuppen var i forrige bilde
-    sword.onDraw ??= () => { this.flat('sverdkling', 0.5, 0.82); this.flat('sverdsus', 0.5, 1.25); sword.flash = 1; if (this.arena) this.advise('hogg', 'Click: quick cut\nHold: heavy cut', 3); };
+    sword.onDraw ??= () => { this.flat('sverdkling', 0.5, 0.82); this.flat('staalsus', 0.5, 1.2); sword.flash = 1; if (this.arena) this.advise('hogg', 'Click: quick cut\nHold: heavy cut', 3); };
     sword.onStrike ??= () => { this.struckTwice = this.finesse.chain >= 2; };
     sword.onReady ??= () => { sword.flash = 1; this.flat('sverdkling', 0.22, 1.5); }; // bladet er løftet, og slaget blir tungt
     if (dazed > 0 && !this.dazed && (sword.owned || this.blaster.owned)) { sword.flash = 1; this.flat('etenn', 0.45, 1.15); this.shudder(0.4, 60); } // klar igjen
@@ -1256,7 +1257,7 @@ export class FightGame extends ScareGame {
     const met = this.monsters.some((m) => m.root.visible && m.away <= 0 && m.sunk < 0.6 && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < 1.4 + 1.2 * m.kind.size);
     this.striding = this.planted > 0 && !(met && !this.arms.hands.R.touch);
     // Jo hardere du svinger, jo mer suser det.
-    if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('sverdsus', 0.95 + 0.45 * (sword.force - 1), undefined, 1.12 - 0.12 * (sword.force - 1) - 0.04 * sword.power + 0.1 * Math.random());
+    if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('staalsus', 0.95 + 0.45 * (sword.force - 1), undefined, 1.12 - 0.12 * (sword.force - 1) - 0.04 * sword.power + 0.1 * Math.random());
     if (sword.swinging && !this.whoosh && !this.striding) this.sidestep();
     this.scrape(delta);
     this.guard.update(delta, sword, this.forward);

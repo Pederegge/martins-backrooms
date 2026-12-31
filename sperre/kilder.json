@@ -1,5 +1,15 @@
 [
   {
+    "navn": "Mer sus og metall i sverdet, og smellet i bazookaen",
+    "kilde": "Skrevet for spillet. Suset har også litt av opptaket 263595 (PorkMuncher, CC0) fra freesound.org, og smellet litt av eksplosjon.mp3 fra spillet",
+    "lisens": "CC0",
+    "bevis": "runde-31-12.py i prosjektmappen musikk/lydeffekter",
+    "filer": {
+      "monstre/lyd": "staalspinn.mp3 staalsus-2.mp3 staalsus-3.mp3 staalsus-4.mp3 staalsus.mp3",
+      "verden/lyd": "rakettskudd.mp3 rakettsmell-2.mp3 rakettsmell-3.mp3 rakettsmell.mp3"
+    }
+  },
+  {
     "navn": "Sverdet, suset og hugget",
     "kilde": "Opptak fra freesound.org: 263595 (PorkMuncher), 784302 (SecureSubset), 411122 (vdovitsky), 782966 (GrayEpic), 448009 (Kneeling) og 523514 (Eelke), klippet og satt sammen",
     "lisens": "CC0",

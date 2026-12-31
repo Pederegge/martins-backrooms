@@ -18,7 +18,7 @@ import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
 import { inFront } from '../verden/forrest.js';
-import { screenHands } from './skjermhender.js';
+import { gripped, screenHands } from './skjermhender.js';
 import { Disguise } from './forkledning.js';
 import { Shadows } from './skygger.js';
 import { Visitor } from './besoker.js';
@@ -722,6 +722,7 @@ export class HuntGame extends FightGame {
       const near = (root) => () => root.position.distanceTo(this.head) < 1.5; // det bøddelen holder, er ikke ditt
       for (const root of [this.me.root, this.disguise?.root]) if (root) inFront(root, this);
       for (const root of [this.sword.root, this.blaster.root]) inFront(root, this, near(root));
+      for (const [root, on] of gripped(this)) inFront(root, this, on);
     }
     const signs = this.signs?.update(this.light ? 0 : delta) ?? null; // gester på skjerm
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands: this.quest?.fight?.headsman?.paws(hands) ?? signs ?? (this.slings?.hanging && !trip && !scare ? this.slings.grasped(hands) : this.inVR || scare || trip ? hands : { ...hands, ...screenHands(this, hands) }), big: this.big, swimming: this.swims && !trip && !scare, under: this.under, hang: !trip && !scare ? this.slings?.pull ?? null : null, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
