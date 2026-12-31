@@ -59,6 +59,12 @@ export const GOODS = [
   { id: 'gladiatorhjelm', slot: 'hat', name: 'Champion helmet', story: 'arena' },
   { id: 'pels-alien', slot: 'mark', mark: 'alien', name: 'Alien fur', story: 'romskip', hidden: true },
 
+  // Tingene fra kurvene du fyller sammen med vennene, eller med apene når du er alene. crew er hvor mange fulle kurver det tar, se felleskurv.js. Formene er i lagting.js.
+  { id: 'fruktkurv', slot: 'hat', name: 'Fruit basket', crew: 1 },
+  { id: 'toFugler', slot: 'buddy', name: 'Two birds', crew: 3 },
+  { id: 'bladbriller', slot: 'face', name: 'Leaf glasses', crew: 6 },
+  { id: 'trehoder', slot: 'hat', name: 'Three apes', crew: 10 },
+
   // Medaljene. Du får den når du tar en av pokalene i cups, se pokalene i samlebok-liste.js. win er stedet du vinner den, og tint er båndet.
   { id: 'medalje-gladiator', slot: 'medal', name: 'Gladiator medal', cups: ['gladiator'], win: 'Gladiator', tint: '#d3202c' },
   { id: 'medalje-duell', slot: 'medal', name: 'PvP medal', cups: ['duell'], win: 'Gun Ape PvP', tint: '#f2701c' },
@@ -120,6 +126,7 @@ export const GOODS = [
 export const SHELF = GOODS.filter((g) => g.price && !g.pack && !['dog', 'petneck', 'pethat', 'pack', 'mark'].includes(g.slot)); // det som ikke hører til en pakke
 export const TROPHIES = GOODS.filter((g) => g.book || g.level); // bildene deres ligger i bilder/trofeer-1.webp i samme rekkefølge. Kister og medaljer tegnes i butikk.js
 export const STORY = GOODS.filter((g) => g.story);
+export const CREW = GOODS.filter((g) => g.crew);
 export const PACKS = GOODS.filter((g) => g.slot === 'pack');
 export const SLOTS = ['face', 'hands', 'buddy', 'trail', 'suit', 'hat', 'blade', 'medal', 'dog', 'petneck', 'pethat'];
 export const MEDALS = GOODS.filter((g) => g.slot === 'medal');

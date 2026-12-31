@@ -1,5 +1,6 @@
 // Kortspillet i APEduction TV: skjermene. Reglene er i kort.js, studioet i lager.js, og hva som går an i app.js. Her er bare det man ser og trykker på.
 // Kampen er et kart sett ovenfra (kartet.js). Man trykker på et kort nederst og så på stedet, eller drar kortet dit. Det spilleren ser, ligger i hjørnet, se eyes i tv.js.
+import { canFilm, fileOf, save, share as shares } from './filmen.js';
 import { COMBOS, SKINS, crowdText, listOf, power, starsOf } from '../verden/tvting.js';
 import { app, store } from './app.js';
 import { CARDS, READY, RULES, STAGES, autoDeck, card, deckOf, has, messageOf, placeOf, wrong } from './kort.js';
@@ -269,8 +270,8 @@ function grades() {
 app.on('er', view); app.on('kort', () => { idle = 0; if (stage) row(); });
 app.on('spilt', ({ k, ok, why }) => { if (!stage) return; if (!ok) { hint(why, true); return; } late = [...late.filter((o) => clockNow() - o.t < 20), { k, t: clockNow() }]; const says = { liv: 'The extra life is out there', evne: 'The power card is out there', skall: 'Banana peel is out', raseri: 'Now they are angry!', jubel: 'Listen to that crowd!', tips: 'Bananas on the way', nott: 'One more golden coconut' }[k]; if (says) hint(says); else if (k.startsWith('m_') && d.x.s === 'slag') hint(`${nameOfCard(k)}! Look at it now`); else if (mon(k)) hint(d.x.s === 'slag' ? `${nameOfCard(k)} is coming in` : `${nameOfCard(k)} waits for the next one`); });
 app.on('kombo', ({ k, fresh }) => { had.add(k); if (stage) shout('Combo!', `${COMBOS.find((c) => c.k === k).name}${fresh ? '. New one: +1 star' : ''}`); buzz([20, 40, 20]); });
-app.on('bok', (b) => { book = b; if (b.r !== run) { run = b.r; late = []; had = new Set(); chiefs = []; } });
-app.on('slutt', (s) => { mine.shows++; keep(); if (!s.real) return; kept = Object.assign(s, { run, where: at }); ending = true; clearTimeout(ending.t); setTimeout(() => { ending = false; if (document.body.dataset.page === 'vent') return; if (d?.x?.s === 'slag') later(); else after(s); }, leaving ? 0 : 1500); });
+app.on('bok', (b) => { book = b; if (b.r !== run) { if (kept) kept.films ??= link.reel().top(); link.reel().clear(); run = b.r; late = []; had = new Set(); chiefs = []; } });
+app.on('slutt', (s) => { mine.shows++; keep(); if (!s.real) { setTimeout(() => link.more?.(), 1600); return; } kept = Object.assign(s, { run, where: at }); ending = true; clearTimeout(ending.t); setTimeout(() => { ending = false; if (document.body.dataset.page === 'vent') return; if (d?.x?.s === 'slag') later(); else after(s); }, leaving ? 0 : 1500); });
 app.on('minne', () => { if (open() === 'start') front(); });
 // Gjetningene: litt budsjett for å ha rett.
 app.on('gjett', ({ what, words, answers, right }) => { const box = $('#gjett'); if (what === 'spor') { box.innerHTML = `<p>${words}</p><button type="button" data-ja>${answers[0]}</button><button type="button" data-nei>${answers[1]}</button>`; box.hidden = false; } else if (what === 'svart') { box.innerHTML = '<p>Let us see...</p>'; setTimeout(() => { box.hidden = true; }, 1500); } else { box.hidden = true; if (what === 'fasit' && stage) hint(right ? 'You guessed right! More coins' : 'Wrong guess this time'); } });
@@ -279,7 +280,7 @@ const later = () => hint('The replay and papers wait in the menu', false, 5000);
 const goals = (b) => `<ul class="maal">${listOf(b).map((s) => `<li class="${s.much(b) >= 1 ? 'on' : ''}">${I.stjerne}<span>${s.words}</span><b>${s.says(b)}</b></li>`).join('')}</ul>`;
 const open = () => $('.ark.paa')?.id ?? null;
 // Apen er i kamp mens du ser på noe annet.
-const naa = () => { $('#naa').hidden = !(d?.x && (d.x.s === 'slag' || (run && run !== kept?.run)) && ['kortene', 'replay', 'aviser', 'slutt'].includes(open())) || ending; };
+const naa = () => { $('#naa').hidden = !(d?.x && (d.x.s === 'slag' || (run && run !== kept?.run)) && ['kortene', 'replay', 'aviser', 'slutt', 'filmen'].includes(open())) || ending; };
 const home = () => { if (!app.live) { page(null); link.page('kode'); } else if (d?.x) page(null); else front(); };
 
 // --- Etter sendingen: reprise, aviser og stjerner ---
@@ -300,13 +301,46 @@ function press(s) {
 }
 function result(s) {
   const money = purse(); const locked = CARDS.filter((c) => (c.places.includes(at) || (c.kind === 'bosses' && at !== 'build')) && !own()[c.k] && priceToGet(c.k)).sort((a, b) => priceToGet(a.k) - priceToGet(b.k)); const can = locked.filter((c) => priceToGet(c.k) <= money); const from = can.length >= 3 ? can : locked; const turn = (l, n) => l[(mine.shows + n) % Math.max(1, l.length)]; const three = [...new Set([turn(from.filter((c) => c.k.startsWith('a_')), 0), turn(from.filter((c) => !mon(c.k)), 0), turn(from.filter((c) => c.kind === 'bosses' && priceToGet(c.k) < 12), 0), ...from].filter(Boolean).map((c) => c.k))].slice(0, 3);
-  const all = s.got + (s.bonus ?? 0), box = $('#slutt'); box.innerHTML = `<div class="rull"><div class="board ${s.bonus ? 'seier' : ''}">${s.bonus ? `<h1>${WINS[s.bonus - 1]}</h1><div class="stj">${Array.from({ length: s.bonus }, (_, n) => I.stjerne.replace('<svg', `<svg style="--n:${n}"`)).join('')}</div><p>You held the nest on <b>${LEVELS[s.bonus - 1][0]}</b>. ${s.bonus} extra ${s.bonus === 1 ? 'star' : 'stars'}!</p>` : `<h1>${all ? `${all} ${all === 1 ? 'star' : 'stars'} tonight` : 'Off the air'}</h1>`}${goals(s.book)}${s.awards.length ? `<p><b>New prize:</b> ${s.awards.map((w) => w.name).join(', ')}</p>` : ''}<p class="kasselinje">You have ${starry(money)}</p>${three.length ? `<h2>${can.length ? 'Pick a new card' : 'Coming up'}</h2><div class="tre">${three.map((k) => face(k, { get: true, cls: priceToGet(k) > money ? 'vent' : '' })).join('')}</div>` : ''}<button type="button" class="key" data-igjen>${app.live ? 'One more show' : 'Done'}</button><button type="button" class="quiet" data-hjem>My cards</button></div></div>`;
-  page('slutt'); if (s.bonus && result.last !== s) party(s.bonus); result.last = s; box.onclick = (e) => { const c = e.target.closest('.c'); if (c) one(c.dataset.k, 'slutt'); else if (e.target.closest('[data-igjen]')) home(); else if (e.target.closest('[data-hjem]')) deckPage('stokk'); };
+  const all = s.got + (s.bonus ?? 0), box = $('#slutt'); box.innerHTML = `<div class="rull"><div class="board ${s.bonus ? 'seier' : ''}">${s.bonus && s.book.w === 'arena' ? `<h1>${link.solo?.() ?? 'The ape'} made it!</h1><p>All the waves are down. One extra star! The next show is harder.</p>` : s.bonus ? `<h1>${WINS[s.bonus - 1]}</h1><div class="stj">${Array.from({ length: s.bonus }, (_, n) => I.stjerne.replace('<svg', `<svg style="--n:${n}"`)).join('')}</div><p>You held the nest on <b>${LEVELS[s.bonus - 1][0]}</b>. ${s.bonus} extra ${s.bonus === 1 ? 'star' : 'stars'}!</p>` : `<h1>${all ? `${all} ${all === 1 ? 'star' : 'stars'} tonight` : 'Off the air'}</h1>${link.solo?.() ? `<p>${link.solo()} remembers what happened. Try again!</p>` : ''}`}${goals(s.book)}${basketOf()}${s.awards.length ? `<p><b>New prize:</b> ${s.awards.map((w) => w.name).join(', ')}</p>` : ''}<p class="kasselinje">You have ${starry(money)}</p>${three.length ? `<h2>${can.length ? 'Pick a new card' : 'Coming up'}</h2><div class="tre">${three.map((k) => face(k, { get: true, cls: priceToGet(k) > money ? 'vent' : '' })).join('')}</div>` : ''}<button type="button" class="key" data-igjen>${app.live ? 'One more show' : 'Done'}</button>${filmsOf(s).length ? '<button type="button" class="quiet" data-film>Make a film to share</button>' : ''}<button type="button" class="quiet" data-hjem>My cards</button></div></div>`;
+  page('slutt'); if (s.bonus && result.last !== s) party(s.bonus); result.last = s; box.onclick = (e) => { const c = e.target.closest('.c'); if (c) one(c.dataset.k, 'slutt'); else if (e.target.closest('[data-igjen]')) home(); else if (e.target.closest('[data-film]')) films(s); else if (e.target.closest('[data-hjem]')) deckPage('stokk'); };
+}
+
+// Kurven alle i rommet fyller sammen. Den på mobilen legger i sin del når den har vært med på en runde, se verden/felleskurv.js.
+let shared = null;
+const inBasket = ([have, full, each, done, left, gift]) => `<p><b>Your basket</b><span>${have} of ${full}</span></p><div class="lages"><i style="transform:scaleX(${Math.min(1, have / full)})"></i></div><small>${done ? 'You have filled all of today. More tomorrow!' : gift && left === 1 ? `Fill it together. Next up for all of you: ${gift}` : `You all fill it, you too. Full means ${each} points each`}</small>`;
+const basketOf = () => (shared ? `<div class="kurv">${inBasket(shared)}</div>` : '');
+app.on('er', ({ kurv }) => {
+  const was = shared; shared = Array.isArray(kurv) && kurv.length === 6 && kurv.slice(0, 5).every(Number.isFinite) && kurv[1] > 0 ? [...kurv.slice(0, 5), String(kurv[5]).replace(/[^\w' -]/g, '').slice(0, 40)] : null;
+  if (!shared || String(was) === String(shared)) return;
+  if (was && shared[0] < was[0] - was[1] / 4 && was[0] > was[1] / 3) { shout('Basket full!', `${shared[2]} points for each of you`); buzz([20, 40, 20, 40, 60]); }
+  for (const box of $$('.kurv')) box.innerHTML = inBasket(shared);
+});
+
+// Filmen å dele: velg et øyeblikk, vent mens den lages, og se den før du deler den. Den lages på mobilen, se filmen.js.
+const filmsOf = (s) => (canFilm() ? s.films ?? link.reel().top() : []);
+function films(s) {
+  const clips = filmsOf(s), box = $('#filmen'); let file = null, url = null, busy = false;
+  const board = (words) => { box.innerHTML = `<div class="rull"><div class="board">${words}</div></div>`; };
+  const pick = () => { busy = false; board(`<h1>Make a film</h1><p>The game films it again with a new camera. No names, voices or codes.</p><div class="velg">${clips.map((c, i) => `<button type="button" class="${i ? 'quiet' : 'key'}" data-klipp="${i}">${c.words}<small>+${crowdText(c.gain)} viewers</small></button>`).join('')}</div><button type="button" class="quiet" data-ut>Back</button>`); };
+  const make = async (clip) => {
+    busy = true; board('<h1>Filming</h1><p>Keep this page open. It takes about 20 seconds.</p><div class="lages"><i></i></div>');
+    try {
+      const blob = await link.film(clip, (p) => { const bar = $('.lages i', box); if (bar) bar.style.transform = `scaleX(${p})`; });
+      busy = false; file = fileOf(blob); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
+      board(`<video src="${url}" playsinline autoplay loop controls></video><button type="button" class="key" data-del>Share</button><button type="button" class="quiet" data-lagre>Save to this device</button>${clips.length > 1 ? '<button type="button" class="quiet" data-annen>Pick another moment</button>' : ''}<button type="button" class="quiet" data-ut>Back</button>`);
+    } catch { busy = false; board('<h1>No film this time</h1><p>This phone or computer could not make it.</p><button type="button" class="quiet" data-ut>Back</button>'); }
+  };
+  box.onclick = (e) => {
+    const c = e.target.closest('[data-klipp]'), on = (k) => e.target.closest(`[data-${k}]`);
+    if (busy) return;
+    if (c) make(clips[c.dataset.klipp]); else if (on('del')) shares(file); else if (on('lagre')) save(file); else if (on('annen')) pick(); else if (on('ut')) result(s);
+  };
+  pick(); page('filmen');
 }
 
 // --- Forsiden og kortene mine ---
 
-const page = (id) => { if (id !== 'replay') halt?.(); if (id) link.page('spill'); $('#naa').textContent = d?.x?.s === 'slag' ? 'They are fighting! Watch' : 'They are back! Watch'; $$('.ark').forEach((e) => e.classList.toggle('paa', e.id === id)); if (id) $(`#${id} .rull`)?.scrollTo(0, 0); $('#spill').inert = Boolean(id); naa(); };
+const page = (id) => { if (!id) link.more?.(); if (id !== 'replay') halt?.(); if (id) link.page('spill'); $('#naa').textContent = d?.x?.s === 'slag' ? 'They are fighting! Watch' : 'They are back! Watch'; $$('.ark').forEach((e) => e.classList.toggle('paa', e.id === id)); if (id) $(`#${id} .rull`)?.scrollTo(0, 0); $('#spill').inert = Boolean(id); naa(); };
 const same = (a, b) => [...a].sort().join() === [...b].sort().join();
 const readyDeck = (r) => autoDeck(at, own(), r.mix); const deck = () => deckOf(store.now, at);
 const SAYS = { jevn: 'Monsters and help in balance. Start here.', fest: 'As many monsters as we could fit.', snill: 'Plenty of help for the ape.' };
@@ -359,7 +393,7 @@ function one(k, from) {
   box.onclick = (e) => { if (e.target.closest('[data-kjop]')) { if (store.buy(k)) { if (k.startsWith('b_')) store.lead(k); if (stand.deck === null) stand.deck = [...deck()]; box.classList.remove('paa'); buzz([20, 40, 20]); if (from === 'slutt') { result(result.last); } else deckPage('stokk', $('#kortene .rull')?.scrollTop ?? 0); } return; } if (e.target.closest('[data-av]') || !e.target.closest('.midt > *')) { box.classList.remove('paa'); if (from === 'spill') { page(null); } } };
 }
 function menu() {
-  const box = $('#ett'), sees = mine.eyes !== false; drop(); box.innerHTML = `<div class="midt"><h2>The show goes on</h2>${book ? `<div class="board"><h2>Tonight's stars</h2>${goals(book)}</div>` : ''}<div class="kn"><button type="button" class="key" data-av>Back to the fight</button><button type="button" class="quiet" data-hjelp>How to play</button><button type="button" class="quiet" data-kort>My cards</button>${kept ? '<button type="button" class="quiet" data-forrige>Last show</button>' : ''}<button type="button" class="quiet" data-ser>${sees ? 'Hide' : 'Show'} the player's eyes</button><button type="button" class="quiet" data-slutt>Leave the studio</button></div></div>`; box.classList.add('paa'); $('#spill').inert = true;
+  const box = $('#ett'), sees = mine.eyes !== false; drop(); box.innerHTML = `<div class="midt"><h2>The show goes on</h2>${book ? `<div class="board"><h2>Tonight's stars</h2>${goals(book)}</div>` : ''}${basketOf()}<div class="kn"><button type="button" class="key" data-av>Back to the fight</button><button type="button" class="quiet" data-hjelp>How to play</button><button type="button" class="quiet" data-kort>My cards</button>${kept ? '<button type="button" class="quiet" data-forrige>Last show</button>' : ''}<button type="button" class="quiet" data-ser>${sees ? 'Hide' : 'Show'} the player's eyes</button><button type="button" class="quiet" data-slutt>Leave the studio</button></div></div>`; box.classList.add('paa'); $('#spill').inert = true;
   box.onclick = (e) => { if (e.target.closest('[data-slutt]')) { box.classList.remove('paa'); page(null); link.leave(); } else if (e.target.closest('[data-kort]')) deckPage('stokk'); else if (e.target.closest('[data-hjelp]')) { const words = help.again(); page(null); goal(words); } else if (e.target.closest('[data-forrige]')) after(kept); else if (e.target.closest('[data-ser]')) { mine.eyes = !sees; keep(); if (big !== 'kart') swap(); page(null); } else if (e.target.closest('[data-av]')) page(null); };
 }
 $('#meny').onclick = menu; $('#aapne').onclick = () => { app.openGate(); buzz(20); }; $('#pause .roligere').onclick = grades;
@@ -399,5 +433,5 @@ export const spill = {
   // Tegner spillet kartet selv? Da skjules bakgrunnen, figurene og tårnene våre.
   live(on) { $('#midten').classList.toggle('levende', on); if (field) field.live = on; if (!on) share.key = ''; },
   get cut() { const c = cutOf(); share.key = JSON.stringify(c); return c; },
-  get field() { return field; }, after, front,
+  get field() { return field; }, after, front, films,
 };
