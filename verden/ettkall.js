@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { litMaterial } from '../monstre/figur.js';
 import { EYE } from '../monstre/liv.js';
-import { LIDDED } from '../monstre/mimikk.js';
 import { coarse } from './grovt.js';
 
 // Punkter i samme rute blir ett. Tallene er i meter på figuren: kroppen, og det den har på seg, for hver av de tre utgavene.
@@ -147,7 +146,7 @@ function whole(sewn, eyes, acts) {
       .replace('#include <common>', '#include <common>\nattribute vec3 tint;\nvarying vec3 vTint_;')
       .replace('#include <begin_vertex>', 'vTint_ = tint;\n#include <begin_vertex>');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uEyes;\nuniform float uBlink;\nuniform vec3 uLid;\nuniform vec2 uGaze;\nvarying vec3 vTint_;' + (acts ? LIDDED : ''))
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uEyes;\nuniform float uBlink;\nuniform vec3 uLid;\nuniform vec2 uGaze;\nvarying vec3 vTint_;')
       .replace('if (uDress.x + uDress.y', `float glint_ = 0.0;
       vec4 iris_ = texture2D(uEyes, clamp(vMapUv - uGaze * vec2(0.5, -0.5), 0.01, 0.99));
       if (vPart > ${THINGS - 0.5}) diffuseColor.rgb = vTint_;

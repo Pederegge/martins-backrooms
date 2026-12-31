@@ -165,7 +165,7 @@ export class Mimic {
 
 // ---- Tegningen ----
 const HEADER = 'uniform vec4 uFaceBrow[2], uFaceLid[2], uFaceM[2], uFaceB[2], uFaceMouth, uFaceLips, uFaceMore, uFaceEyes; uniform vec3 uFaceInk, uFaceFur;';
-export const BROWS = `
+const BROWS = `
   // Hvor mye av brynet som dekker et punkt. Det brukes både på hodet og på øynene, så et bryn kan gå ned foran øyet.
   float brow_(vec3 p) {
     int i = p.x > 0.0 ? 0 : 1;
@@ -193,6 +193,15 @@ const LIPS = `
     return vec2(line + 0.013 * uFaceLips.x * q * (0.35 + 1.9 * u * u) * min(1.0, uFaceMouth.x * 4.0) + 0.007 * uFaceMouth.x * bowl, line - uFaceM[1].z * uFaceMouth.x * bowl);
   }`;
 
+// Lokkene: et punkt på øyet er dekket når det er over det øvre eller under det nedre. outer er bortover, der pluss er ut fra nesa.
+const LIDDED = `
+  vec2 lids_(vec2 e, float outer, float side, float blink) {
+    vec4 lid = side > 0.0 ? uFaceLid[0] : uFaceLid[1];
+    float shut = mix(-0.40, 0.10, lid.w), bow = mix(0.24, -0.42, lid.w), down = max(clamp(lid.x, -0.5, 1.0), blink), up = max(clamp(lid.z, 0.0, 0.9), smoothstep(0.70, 1.0, down));
+    float tilt = lid.y * (1.0 - down * down) * 0.62;
+    return vec2(mix(0.96, shut, down) + tilt * outer - 0.20 * abs(tilt) + mix(-0.34, bow, down * down) * e.x * e.x, mix(-1.05, shut - 0.05, up) + mix(0.10 - 0.42 * lid.z, bow, up) * e.x * e.x);
+  }`;
+
 export function actingFace(shader) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>\n${HEADER}\nuniform float uWrong;`)
@@ -205,7 +214,7 @@ export function actingFace(shader) {
       }
       if (vCut > 0.5)`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nuniform vec4 uMood, uMouth;\nuniform float uWrong;\n${HEADER}\n${BROWS}\n${LIPS}`)
+    .replace('#include <common>', `#include <common>\nuniform vec4 uMood, uMouth;\nuniform float uWrong;\n${HEADER}\n${BROWS}\n${LIPS}\n${LIDDED}`)
     .replace('#include <map_fragment>', `#include <map_fragment>
       if (vSpot.z > 0.06 && vHead > 0.5) {
         vec3 p_ = vSpot;
@@ -215,7 +224,7 @@ export function actingFace(shader) {
         diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 0.66, 0.60), 0.6 * clamp(uFaceEyes.z, 0.0, 1.0) * exp(-dot(rosy_, rosy_)));
         // Rynken mellom brynene.
         float fold_ = abs(abs(p_.x + 0.05 * (p_.y - 0.81)) - 0.0105 - 0.10 * (p_.y - 0.81));
-        diffuseColor.rgb *= 1.0 - 0.42 * clamp(uFaceEyes.w, 0.0, 1.0) * smoothstep(0.0030 + soft_, 0.0, fold_) * smoothstep(0.021, 0.006, abs(p_.y - 0.812));
+        diffuseColor.rgb *= vec3(1.0) - vec3(0.12, 0.24, 0.26) * clamp(uFaceEyes.w, 0.0, 1.0) * smoothstep(0.0042 + soft_, 0.0, fold_) * smoothstep(0.021, 0.006, abs(p_.y - 0.812));
         diffuseColor.rgb = mix(diffuseColor.rgb, uFaceFur, brow_(p_));
         float half_ = uFaceM[0].y * (1.0 + 0.45 * uFaceMouth.y), x_ = p_.x - 0.014 * uFaceMore.x, u_ = x_ / half_;
         if (abs(u_) < 1.6 && uWrong < 0.5) {
@@ -242,22 +251,13 @@ export function actingFace(shader) {
           mouth_ = mix(mouth_, white_, tooth_ * smoothstep(0.004, 0.009, gap_));
           diffuseColor.rgb = mix(diffuseColor.rgb, mouth_, in_);
           // Streken rundt, tynnest i munnvikene.
-          float pen_ = uFaceM[1].y * mix(1.0, 0.62, smoothstep(0.0, 0.012, gap_)) * (1.0 - 0.72 * smoothstep(0.62, 1.0, abs(u_)));
+          float pen_ = uFaceM[1].y * mix(1.0, 0.55, smoothstep(0.0, 0.006, gap_)) * (1.0 - 0.72 * smoothstep(0.62, 1.0, abs(u_)));
           float ink_ = smoothstep(pen_ + soft_ * 0.6 + 0.0004, pen_ - soft_ * 0.6, length(vec2(past_, min(way_.x, way_.y))));
           diffuseColor.rgb = mix(diffuseColor.rgb, uFaceInk, 0.95 * ink_);
         }
       }
       // SLUTT PÅ ANSIKTET`);
 }
-
-// Lokkene: et punkt på øyet er dekket når det er over det øvre eller under det nedre. outer er bortover, der pluss er ut fra nesa.
-export const LIDDED = `
-  vec2 lids_(vec2 e, float outer, float side, float blink) {
-    vec4 lid = side > 0.0 ? uFaceLid[0] : uFaceLid[1];
-    float shut = mix(-0.40, 0.10, lid.w), bow = mix(0.24, -0.42, lid.w), down = max(clamp(lid.x, -0.5, 1.0), blink), up = max(clamp(lid.z, 0.0, 0.9), smoothstep(0.70, 1.0, down));
-    float tilt = lid.y * (1.0 - down * down) * 0.62;
-    return vec2(mix(0.96, shut, down) + tilt * outer - 0.20 * abs(tilt) + mix(-0.34, bow, down * down) * e.x * e.x, mix(-1.05, shut - 0.05, up) + mix(0.10 - 0.42 * lid.z, bow, up) * e.x * e.x);
-  }`;
 
 export function actingEye(shader, { depth }) {
   shader.fragmentShader = shader.fragmentShader
