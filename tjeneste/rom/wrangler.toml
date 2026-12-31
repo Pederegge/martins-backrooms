@@ -1,8 +1,7 @@
 name = "ape-rom"
 main = "rom.js"
 compatibility_date = "2026-12-01"
-workers_dev = true # slås av noen dager etter at spillet har byttet til adressen under
-routes = [{ pattern = "rooms.apeduction.com", custom_domain = true }]
+workers_dev = true
 
 [[durable_objects.bindings]]
 name = "ROM"

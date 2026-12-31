@@ -262,7 +262,7 @@ function renew(error) {
   if (!isMixed(error) || !mayMend()) return false;
   try { sessionStorage.setItem(RENEWED, '1'); } catch { /* da kommer det ingen beskjed */ }
   $('problem').textContent = 'Getting the new version …';
-  freshCode().then(() => { document.body.dataset.fresh = '1'; location.reload(); });
+  freshCode().then(() => location.reload());
   return true;
 }
 game.onTrouble = (error) => {
@@ -270,22 +270,12 @@ game.onTrouble = (error) => {
   $('problem').textContent = `A place did not load. Check the wifi and press ${$('play').textContent}.`;
 };
 if (sessionStorage.getItem(RENEWED)) { sessionStorage.removeItem(RENEWED); $('problem').textContent = 'The game was updated. Press Play to go on.'; }
-game.onBroken = (error) => { fell(`feil: ${String(error?.message ?? error).slice(0, 200)}`); $('problem').textContent = `Something broke. Press ${$('play').textContent} to go on from where you were.`; };
+game.onBroken = () => { $('problem').textContent = `Something broke. Press ${$('play').textContent} to go on from where you were.`; };
 game.renderer.domElement.addEventListener('webglcontextlost', () => {
   game.counter?.broke();
-  fell('bildet stoppet');
   leave();
   $('problem').textContent = vr ? 'The headset ran out of memory. Reload the page and try again.' : 'The picture stopped. Close other tabs, reload this page and try again.';
 });
-// På en Mac er et sveip med to fingre det samme som tilbakeknappen, og da var man plutselig ute av spillet. Mens du spiller på skjerm, gjør det ingenting,
-// og lukkes siden på en annen måte, spør nettleseren først.
-const playing = () => game.running && !vr && !game.inVR;
-addEventListener('wheel', (e) => { if (playing() && e.cancelable) e.preventDefault(); }, { passive: false });
-addEventListener('beforeunload', (e) => { if (playing() && !document.body.dataset.fresh) e.preventDefault(); });
-// Hvorfor man sist kom ut uten å be om det, så vi kan se det etterpå.
-const LOST = 'apeduction.falt';
-const fell = (why) => { try { localStorage.setItem(LOST, JSON.stringify([[new Date().toISOString(), why, game.bane?.key], ...JSON.parse(localStorage.getItem(LOST) ?? '[]')].slice(0, 6))); } catch { /* da huskes det ikke */ } };
-addEventListener('pagehide', () => { if (playing()) fell('siden ble lukket'); });
 // Ett klikk spør først, så et bomtrykk i pausen ikke kaster deg ut.
 let sure = 0;
 const calm = () => { clearTimeout(sure); sure = 0; $('out').textContent = 'Quit'; };

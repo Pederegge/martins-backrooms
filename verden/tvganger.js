@@ -6,27 +6,26 @@ import { CELL, HEIGHT, SIZE, cellIndex } from './bane.js';
 import { number, short } from './fellesskap.js';
 import * as look from './flater.js';
 import { NEXT, OPENS, Ratings } from './seertall.js';
-import { LIVES, Stage } from './tvscene.js';
-import { STRAINS, power } from './tvting.js';
 import { footing, stepsFrom } from './steder.js';
 
-const GATE = { most: 2, falls: 1.6, rises: 0.9, near: 1.9, room: 0.75 }; // hvor mange, sekunder ned og opp, og så nær kan ingen stå når den begynner, og mens den faller
+const GATE = { most: 2, falls: 1.6, stays: 11, rises: 0.9, near: 1.9, room: 0.75 }; // hvor mange, sekunder ned, nede og opp, og så nær kan ingen stå når den begynner, og mens den faller
 const SEND = { near: 5, lasts: 14 };  // så nær deg kan de ikke sendes, i meter, og så lenge vises målet på nettsiden
 const PEACE = 7;                      // sekunder du får i fred på en ny etasje
+const MORE = 10;                      // sekunder ekstra
 // Det første av tech-treet: to greiner med to trinn hver. Tallene ganges med det monstrene har fra før, se CHOICES i jeger.js.
 const TREE = {
   fart: [{ cost: 45, more: { chase: 1.08, walk: 1.15 } }, { cost: 75, more: { chase: 1.16, walk: 1.3 } }],
   sans: [{ cost: 45, more: { sight: 1.2, hearing: 1.3, memory: 1.25 } }, { cost: 75, more: { sight: 1.4, hearing: 1.6, memory: 1.5 } }],
 };
-const PLATE = { near: 3.5, hits: 0.75, arms: 1.5 }; // alarmplaten: så nær en ape kan den ikke legges, så nær må man gå, og sekunder før den virker
-const NOISES = ['banking', 'hvisking', 'knirk', 'metall'];
+const BREAK = { lasts: 6, pays: 25 };  // reklamen: sekunder alle monstrene står stille, og hva annonsørene betaler
 const CHANGE = 7;                     // så langt unna apene må et monster være for å bli til noe annet, i meter
 const WORSE = { liten: 'kryper', vanlig: 'stor', kryper: 'sag', sag: 'hornet', stor: 'hornet', hornet: 'kjempe' }; // det de blir til. Bare slag som alt er på etasjene i lett.js
 // Det som ikke må utvikles, og det TV-sjefen får prøve når seertallet er høyt nok.
 const ACTS = {
-  port: { cost: 25, wait: 3 }, lys: { cost: 30, wait: 25 }, alarm: { cost: 20, wait: 8 }, lyd: { cost: 12, wait: 9 }, monster: { cost: 30, wait: 9 }, mutant: { cost: 60, wait: 20 }, fart: null, sans: null,
-  tid: { cost: 25, wait: 12 }, liv: { cost: 55, wait: 20 }, skall: { cost: 25, wait: 8 }, roer: { cost: 40, wait: 20 }, venn: { cost: 40, wait: 20 }, reklame: { cost: 0, wait: 45 }, jubel: { cost: 0, wait: 6 },
+  port: { cost: 25, wait: 3 }, monster: { cost: 30, wait: 9 }, lys: { cost: 30, wait: 25 }, mutant: { cost: 60, wait: 20 }, fart: null, sans: null,
+  tid: { cost: 25, wait: 12 }, liv: { cost: 55, wait: 20 }, roer: { cost: 40, wait: 20 }, venn: { cost: 40, wait: 20 }, reklame: { cost: 0, wait: 45 }, jubel: { cost: 0, wait: 6 },
 };
+const LIVES = 5;                      // flere liv enn dette får du ikke
 const [WIDE, HIGH, SLAT] = [CELL - 0.04, HEIGHT - 0.12, 0.16];
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]]; // som i jeger.js
 
@@ -67,8 +66,7 @@ class Gate {
     studio.group.add(this.root);
   }
 
-  drop([vertical, x, y], stays) {
-    this.stays = stays;
+  drop([vertical, x, y]) {
     const { game } = this.studio;
     Object.assign(this, { edge: [Boolean(vertical), x, y], state: 'faller', time: 0, down: 0, mid: middle([vertical, x, y]) });
     this.root.position.set(this.mid.x, 0, this.mid.z);
@@ -101,7 +99,7 @@ class Gate {
         game.sound?.from('port', [mid.x, 0.5, mid.z], { level: 0.9, rate: 0.8, reach: 6 });
         if (Math.hypot(game.head.x - mid.x, game.head.z - mid.z) < 7) game.shudder?.(0.5, 120);
       } else if (this.time > 6) this.lift();
-    } else if (this.state === 'nede' && this.time > (this.stays ?? 11)) this.lift();
+    } else if (this.state === 'nede' && this.time > GATE.stays) this.lift();
     else if (this.state === 'opp') {
       this.down = Math.max(0, this.down - delta / GATE.rises);
       if (!this.down) { this.state = 'fri'; this.root.visible = false; }
@@ -117,26 +115,17 @@ class Gate {
   dispose() { if (this.state === 'nede') this.studio.seal(this, false); this.state = 'fri'; for (const m of Object.values(this.skins)) m.dispose(); }
 }
 
-// Alarmplaten: en rund plate av stål med en rød lampe i midten. Den er lav, så ingen snubler i den.
-let round = null;
-function plate() {
-  round ??= [look.join([new THREE.CylinderGeometry(0.5, 0.56, 0.05, 28).translate(0, 0.025, 0), new THREE.TorusGeometry(0.41, 0.028, 8, 28).rotateX(Math.PI / 2).translate(0, 0.055, 0)]), look.join([new THREE.CylinderGeometry(0.24, 0.27, 0.05, 24).translate(0, 0.055, 0), ...[0, 1, 2, 3].map((i) => box(0.05, 0.02, 0.13, 0, 0.055, 0.33).rotateY((i * Math.PI) / 2))])];
-  const root = new THREE.Group();
-  root.add(new THREE.Mesh(round[0], look.prop('#4a4f4d', { shine: 0.7 })), new THREE.Mesh(round[1], look.prop('#ff2d18', { glow: 0.6 })));
-  return root;
-}
-
 const middle = ([vertical, x, y]) => (vertical ? { x: x * CELL, z: (y + 0.5) * CELL } : { x: (x + 0.5) * CELL, z: y * CELL });
 
-export class Studio extends Stage {
+export class Studio {
   constructor(show, chapter) {
-    super(show, chapter);
     const { game } = show;
-    Object.assign(this, { sends: [], plates: [], later: [], floor: chapter.floor });
+    Object.assign(this, { show, chapter, game, bane: chapter.bane, age: 0, gifted: false, sends: [], floor: chapter.floor });
+    this.group = new THREE.Group();
+    chapter.group.add(this.group);
     this.gates = Array.from({ length: GATE.most }, () => new Gate(this));
     game.cold = true;
-    const kit = this.kit;
-    if (show.ratings?.constructor !== Ratings) show.ratings = new Ratings({ first: power(kit, 'fans', 'first'), owns: Object.keys(OPENS).filter((k) => kit[k] > 0) });
+    show.ratings ??= new Ratings();
     // Monstrene husker det de har lært, også på neste etasje. Det de er blitt til, er borte da.
     this.raised = game.monsters.map(({ hunter }) => ({ hunter, was: {}, now: {} }));
     this.grow();
@@ -146,15 +135,13 @@ export class Studio extends Stage {
   locked(k) {
     const { ratings, tech } = this.show;
     if (!ratings.has(k)) return OPENS[k];
-    return Object.hasOwn(TREE, k) && tech[k] > 0 && !power(this.kit, k, 'from') && ratings.best < NEXT ? NEXT : 0;
+    return Object.hasOwn(TREE, k) && tech[k] > 0 && ratings.best < NEXT ? NEXT : 0;
   }
 
   // Det som går an nå, og hva det koster.
   get acts() {
     const { tech } = this.show;
-    const { kit } = this;
-    const own = { port: ['cost'], lys: ['wait'], lyd: ['cost'], monster: ['wait'], mutant: ['cost'], liv: ['cost'], venn: ['cost'] }; // det som blir billigere eller fortere klart
-    const price = (k) => (ACTS[k] ? { ...ACTS[k], ...Object.fromEntries((own[k] ?? []).map((what) => [what, power(kit, k, what)])) } : TREE[k][tech[k]] && { cost: Math.round(TREE[k][tech[k]].cost * power(kit, k, 'cost')), wait: 2 });
+    const price = (k) => ACTS[k] ?? (TREE[k][tech[k]] && { cost: TREE[k][tech[k]].cost, wait: 2 });
     return Object.fromEntries(Object.keys(ACTS).map((k) => [k, price(k)]).filter(([k, act]) => act && !this.locked(k)));
   }
 
@@ -181,39 +168,59 @@ export class Studio extends Stage {
   // Går runden nå?
   get live() { const { game, chapter } = this; return !game.trip && !game.travelling && !game.scare && !chapter.over && !game.quest.dead; }
 
+  // Alle apene som er her: deg, og vennene over nett.
+  get apes() { return [this.game.head, ...this.chapter.net.pals.map((p) => p.guest?.head).filter(Boolean)]; }
+
   // --- Det nettsiden får ---
+
+  get map() {
+    const { bane } = this;
+    const used = [...bane.floor.keys()].filter((i) => bane.floor[i]);
+    const [xs, ys] = [used.map((i) => i % SIZE), used.map((i) => Math.floor(i / SIZE))];
+    const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    const rows = (wide, high, f) => Array.from({ length: wide * high }, (_, i) => f(x0 + (i % wide), y0 + Math.floor(i / wide))).join('');
+    const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
+    const kept = bane.sealed; // portene som er nede akkurat nå, står i meldingen om hvordan det er
+    const shut = new Set([...kept?.values() ?? []].map((e) => e.join()));
+    const edge = (v) => (x, y) => (shut.has([v, x, y].join()) ? 0 : bane.edge(v, x, y));
+    return {
+      g: this.ground, e: this.floor, x0, y0, w, h, u: [bane.exit.x, bane.exit.y],
+      f: rows(w, h, (x, y) => (bane.floorAt(x, y) ? 1 + bane.cornerAt(x, y) : 0)), // 0 er tomt, 1 er gulv, og 2 til 5 mangler et hjørne
+      v: rows(w + 1, h, edge(true)), o: rows(w, h + 1, edge(false)),
+    };
+  }
 
   get state() {
     const { chapter, game, gates } = this;
     const at = ({ x, z }) => [short(x), short(z)];
     const turn = Math.atan2(game.forward.x, game.forward.z);
     return {
-      g: this.ground, l: this.live ? 1 : 0, q: chapter.late ? 1 : 0, d: chapter.dark ? 1 : 0, e: this.floor, t: Math.ceil(chapter.run.left), n: chapter.score, h: game.quest.lives, i: this.gifts, j: [...this.plates.map((o) => [short(o.x), short(o.z), 0]), ...this.peels.map((o) => [short(o.x), short(o.z), 1])], u: this.show.tech, b: Object.fromEntries(Object.entries(this.acts).map(([k, a]) => [k, a.cost])), o: this.shut, ...this.show.ratings.news,
+      g: this.ground, l: this.live ? 1 : 0, q: chapter.late ? 1 : 0, d: chapter.dark ? 1 : 0, e: this.floor, t: Math.ceil(chapter.run.left), n: chapter.score, h: game.quest.lives, i: this.gifted ? 1 : 0, u: this.show.tech, b: Object.fromEntries(Object.entries(this.acts).map(([k, a]) => [k, a.cost])), o: this.shut, ...this.show.ratings.news,
       p: this.apes.map((a, i) => (i ? at(a) : [...at(a), short(turn)])),
-      m: game.monsters.filter((m) => m.root.visible && !(m.sunk > 0.6) && m.away <= 0).map((m) => [...at(m.hunter), m.hunter.state === 'jager' ? 1 : 0, m.strain ?? 0]),
-      r: gates.filter((g) => ['faller', 'nede'].includes(g.state)).map((g) => [g.edge[0] ? 1 : 0, g.edge[1], g.edge[2], g.state === 'nede' ? 1 : 0, g.state === 'nede' ? Math.ceil(g.stays - g.time) : 0]),
+      m: game.monsters.filter((m) => m.root.visible && !(m.sunk > 0.6) && m.away <= 0).map((m) => [...at(m.hunter), m.hunter.state === 'jager' ? 1 : 0]),
+      r: gates.filter((g) => ['faller', 'nede'].includes(g.state)).map((g) => [g.edge[0] ? 1 : 0, g.edge[1], g.edge[2], g.state === 'nede' ? 1 : 0, g.state === 'nede' ? Math.ceil(GATE.stays - g.time) : 0]),
       s: this.sends.map((s) => at(s)),
     };
   }
 
   // --- Går det an? Svarer med det som skal gjøres, eller hvorfor ikke ---
 
-  plan(k, x, z, strain = null) {
+  plan(k, x, z) {
     const { chapter, game } = this;
     if (!this.live) return 'Not right now';
     if (k === 'jubel') return {};
-    if (k === 'reklame') return chapter.late ? 'Not in the finale' : this.awake.length ? { l: power(this.kit, k, 'lasts') } : 'The monsters are resting already';
+    if (k === 'reklame') return chapter.late ? 'Not in the finale' : this.awake.length ? {} : 'The monsters are resting already';
     if (Object.hasOwn(TREE, k)) return { u: { ...this.show.tech, [k]: this.show.tech[k] + 1 } };
     if (chapter.late && k !== 'tid') return 'Time is up. Let them run';
-    if (['port', 'monster', 'lys', 'mutant', 'alarm'].includes(k) && this.age < PEACE) return 'Give them a head start';
-    if (k === 'tid') return chapter.late ? 'Too late' : { l: power(this.kit, k, 'more') };
-    if (k === 'lys') return chapter.dark ? 'It is dark already' : game.monsters.some((m) => m.hunter.state === 'jager') ? 'Not while they are being chased' : { l: power(this.kit, k, 'lasts') };
+    if (['port', 'monster', 'lys', 'mutant'].includes(k) && this.age < PEACE) return 'Give them a head start';
+    if (k === 'tid') return chapter.late ? 'Too late' : {};
+    if (k === 'lys') return chapter.dark ? 'It is dark already' : game.monsters.some((m) => m.hunter.state === 'jager') ? 'Not while they are being chased' : {};
     if (k === 'mutant') {
       const far = (m) => Math.min(...this.apes.map((a) => Math.hypot(a.x - m.hunter.x, a.z - m.hunter.z)));
-      const able = game.monsters.filter((m) => !m.prey?.mate && m.root.visible && !m.sunk && m.away <= 0 && m.hunter.state === 'lusker' && (strain ? m.strain !== strain && m.kind.health < 9 : WORSE[m.name]));
+      const able = game.monsters.filter((m) => !m.prey?.mate && m.root.visible && !m.sunk && m.away <= 0 && m.hunter.state === 'lusker' && WORSE[m.name]);
       if (!able.length) return 'They cannot get any worse right now';
       const [m] = able.filter((o) => far(o) > CHANGE).sort((a, b) => far(a) - far(b));
-      return m ? { i: game.monsters.indexOf(m), ...(strain ? { s: strain } : { m: WORSE[m.name] }), x: short(m.hunter.x), z: short(m.hunter.z) } : 'Too close to the ape';
+      return m ? { i: game.monsters.indexOf(m), m: WORSE[m.name], x: short(m.hunter.x), z: short(m.hunter.z) } : 'Too close to the ape';
     }
     if (k === 'venn') {
       if (chapter.net.company) return 'Their friends are here already';
@@ -223,14 +230,10 @@ export class Studio extends Stage {
     if (k === 'roer') {
       if (chapter.pipe.owned || chapter.pipe.lying.some((r) => r.visible)) return 'There is a pipe here already';
       const c = [Math.floor(x / CELL), Math.floor(z / CELL)];
-      return this.reached(...c) ? { x: (c[0] + 0.5) * CELL, z: (c[1] + 0.5) * CELL, h: power(this.kit, k, 'hits') } : 'They cannot get there';
+      return this.reached(...c) ? { x: (c[0] + 0.5) * CELL, z: (c[1] + 0.5) * CELL } : 'They cannot get there';
     }
-    if (k === 'alarm' || k === 'skall') return this.lays(k, x, z);
-    if (k === 'lyd') return this.bane.isInside(x, z) ? { x: short(x), z: short(z), i: Math.floor(Math.random() * NOISES.length), l: power(this.kit, k, 'sounds') } : 'Tap on the floor';
     if (k === 'liv') {
-      const most = power(this.kit, k, 'floor');
-      if (this.gifts >= most) return most > 1 ? 'Two extra lives on each floor' : 'One extra life on each floor';
-      if (game.quest.items.some((i) => i.kind === 'liv' && !i.taken && i.gift)) return 'They have not found the last one yet';
+      if (this.gifted) return 'One extra life on each floor';
       if (game.quest.lives >= LIVES) return 'They have enough lives';
       const c = [Math.floor(x / CELL), Math.floor(z / CELL)];
       return this.reached(...c) ? { x: (c[0] + 0.5) * CELL, z: (c[1] + 0.5) * CELL } : 'They cannot get there';
@@ -239,29 +242,16 @@ export class Studio extends Stage {
       if (!this.bane.isInside(x, z)) return 'Tap on the floor';
       if (!this.reached(Math.floor(x / CELL), Math.floor(z / CELL))) return 'They cannot get in there';
       if (this.apes.some((a) => Math.hypot(a.x - x, a.z - z) < SEND.near)) return 'Too close to the ape';
-      return this.idle(x, z).length ? { x: short(x), z: short(z), l: power(this.kit, k, 'many') } : 'They are all busy';
+      return this.idle(x, z).length ? { x: short(x), z: short(z) } : 'They are all busy';
     }
     if (k === 'port') {
       if (this.gates.every((g) => g.state !== 'fri')) return 'Two gates at a time';
       const edge = this.doorway(x, z);
       if (!edge) return 'Tap an opening between two walls';
       if (this.crowded(edge, GATE.near)) return 'Too close to someone';
-      return this.leavesWay(edge) ? { r: [edge[0] ? 1 : 0, edge[1], edge[2]], l: power(this.kit, k, 'stays') } : 'That would trap them';
+      return this.leavesWay(edge) ? { r: [edge[0] ? 1 : 0, edge[1], edge[2]] } : 'That would trap them';
     }
     return 'Not here';
-  }
-
-  // En alarmplate eller et bananskall midt i en rute de kan komme til.
-  lays(k, x, z) {
-    const c = [Math.floor(x / CELL), Math.floor(z / CELL)];
-    const at = { x: (c[0] + 0.5) * CELL, z: (c[1] + 0.5) * CELL };
-    const [list, near] = k === 'alarm' ? [this.plates, PLATE.near] : [this.peels, 1.2];
-    const most = power(this.kit, k, 'most');
-    if (list.length >= most) return most > 1 ? `Only ${most} at a time` : 'One at a time';
-    if (!this.reached(...c) || this.bane.waterAt?.(...c)) return 'They cannot get there';
-    if ([...this.plates, ...this.peels].some((o) => Math.hypot(o.x - at.x, o.z - at.z) < 0.5)) return 'There is something there already';
-    if (this.apes.some((a) => Math.hypot(a.x - at.x, a.z - at.z) < near)) return 'Too close to the ape';
-    return { ...at, l: k === 'alarm' ? power(this.kit, k, 'calls') : power(this.kit, k, 'stun') };
   }
 
   // Åpningen nærmest der det ble trykket. Den må ha vegg i begge ender, ellers går man bare rundt.
@@ -309,6 +299,9 @@ export class Studio extends Stage {
     return free;
   }
 
+  // Monstrene som er oppe.
+  get awake() { return this.game.monsters.filter((m) => m.root.visible && !m.sunk && m.away <= 0); }
+
   // Et sted en venn kan komme inn: nær apen, men ikke rett foran nesa.
   nearby() {
     const { bane, game: { head } } = this;
@@ -330,19 +323,24 @@ export class Studio extends Stage {
     const { chapter, game, bane } = this;
     if (k === 'port' && Array.isArray(d.r)) {
       const [v, x, y] = d.r.map((n) => number(n, 0, SIZE));
-      this.gates.find((g) => g.state === 'fri')?.drop([v === 1, x, y], number(d.l, 5, 30, 11));
+      this.gates.find((g) => g.state === 'fri')?.drop([v === 1, x, y]);
       return;
     }
     if (k === 'monster') {
       const [x, z] = [number(d.x, 0, SIZE * CELL), number(d.z, 0, SIZE * CELL)];
       this.sends.push({ x, z, left: SEND.lasts });
-      this.call(x, z, Math.round(number(d.l, 1, 2, 1)));
+      // Det nærmeste monsteret går dit. Med venner er det den som har monsteret, som sender det.
+      const [m] = this.idle(x, z);
+      if (!m || (chapter.net.company && !chapter.net.twins[game.monsters.indexOf(m)]?.mine)) return;
+      const goal = m.hunter.near({ x, z }, 0, 1);
+      if (!goal) return;
+      Object.assign(m.hunter, { goal, wait: 0, tired: 0, bored: 0 });
+      m.voice?.once?.('uhyre', 0.5, undefined, 0.9);
       return;
     }
     if (k === 'mutant') {
       const m = game.monsters[Math.round(number(d.i, 0, 99))];
       // Med venner er det den som har monsteret, som gjør det, og så følger de andre etter. Se kampnett.js.
-      if (m && Object.hasOwn(STRAINS, d.s ?? '')) { this.breed(m, d.s); return; }
       if (!m || !Object.values(WORSE).includes(d.m)) return;
       chapter.learnNow(d.m).then(() => {
         if (this.gone || !m.figures[d.m] || (chapter.net.company && !chapter.net.twins[d.i]?.mine)) return;
@@ -353,24 +351,34 @@ export class Studio extends Stage {
       return;
     }
     if (k === 'roer') {
-      chapter.pipe.tough = Math.round(number(d.h, 1, 9, 3));
       chapter.pipe.lay(new THREE.Vector3(number(d.x, 0, SIZE * CELL), 0, number(d.z, 0, SIZE * CELL)));
       game.sound?.from('metall', [d.x, 0.4, d.z], { level: 0.7, reach: 8 });
       game.say('The TV boss dropped\nan iron pipe!', 3);
       return;
     }
     if (k === 'venn') { chapter.pals.rally({ x: number(d.x, 0, SIZE * CELL), z: number(d.z, 0, SIZE * CELL) }); return; }
-    if (k === 'reklame') { this.adbreak(d); return; }
-    if (k === 'lys') { chapter.gloomy = number(d.l, 3, 15, 7); bane.blackout = chapter.here; return; } // resten gjør outage() i uendelig.js, og det venter til ingen er jaget
-    if (k === 'tid') {
-      const more = Math.round(number(d.l, 5, 30, 10));
-      if (!chapter.net.follows && chapter.run.left > 0) chapter.run.left += more;
-      chapter.net.stated = 0;
-      game.sound?.once('bit');
-      game.say(`+${more} seconds from the TV boss!`, 2.5);
+    if (k === 'reklame') {
+      this.adverts = BREAK.lasts;
+      for (const m of this.awake) if (!m.twin) m.hunter.stun = Math.max(m.hunter.stun, BREAK.lasts);
+      game.sound?.once('ping');
+      game.say('AD BREAK!\nThe monsters have to wait.', 3);
       return;
     }
-    if (k === 'liv') { this.life(d); return; }
+    if (k === 'lys') { bane.blackout = chapter.here; return; } // resten gjør outage() i uendelig.js, og det venter til ingen er jaget
+    if (k === 'tid') {
+      if (!chapter.net.follows && chapter.run.left > 0) chapter.run.left += MORE;
+      chapter.net.stated = 0;
+      game.sound?.once('bit');
+      game.say(`+${MORE} seconds from the TV boss!`, 2.5);
+      return;
+    }
+    if (k === 'liv') {
+      this.gifted = true;
+      game.quest.addItem('liv', new THREE.Vector3(number(d.x, 0, SIZE * CELL), 0.55, number(d.z, 0, SIZE * CELL)));
+      game.sound?.once('ping');
+      game.say('The TV boss dropped\nan extra life!', 3);
+      return;
+    }
     if (Object.hasOwn(TREE, k)) {
       this.show.learn(d.u);
       this.grow();
@@ -379,62 +387,11 @@ export class Studio extends Stage {
       game.say(k === 'fart' ? 'The monsters got faster!' : 'The monsters can hear\nand see you better!', 3);
       return;
     }
-    if (k === 'jubel') { this.cheer(this.kit.jubel); return; }
-    if (k === 'alarm' || k === 'skall') { this.put(k, number(d.x, 0, SIZE * CELL), number(d.z, 0, SIZE * CELL), number(d.l, 1, 9, 1)); return; }
-    if (k === 'lyd') { this.haunt(number(d.x, 0, SIZE * CELL), number(d.z, 0, SIZE * CELL), NOISES[Math.round(number(d.i, 0, NOISES.length - 1))], Math.round(number(d.l, 1, 5, 1))); return; }
-    if (k === 'utlost') this.sprung(d);
+    if (k === 'jubel') this.cheer();
   }
-
-  // De nærmeste monstrene går dit. Med venner er det den som har monsteret, som sender det.
-  call(x, z, many) {
-    const { chapter, game } = this;
-    for (const m of this.idle(x, z).slice(0, many)) {
-      if (chapter.net.company && !chapter.net.twins[game.monsters.indexOf(m)]?.mine) continue;
-      const goal = m.hunter.near({ x, z }, 0, 1);
-      if (!goal) continue;
-      Object.assign(m.hunter, { goal, wait: 0, tired: 0, bored: 0 });
-      m.voice?.once?.('uhyre', 0.5, undefined, 0.9);
-    }
-  }
-
-  // --- Alarmplaten og lydene ---
-
-  put(k, x, z, much) {
-    if (k === 'skall') { super.put(k, x, z, much); return; }
-    this.lay(this.plates, plate(), x, z, much, 'metall');
-  }
-
-  // Bare hos verten: har noen gått på noe?
-  trod() {
-    const plate = this.plates.find((o) => o.age > PLATE.arms && this.apes.some((a) => Math.hypot(a.x - o.x, a.z - o.z) < PLATE.hits));
-    if (plate) return { t: 0, x: plate.x, z: plate.z };
-    return super.trod();
-  }
-
-  sprung(d) {
-    const { game } = this;
-    if (d.t === 1) { super.sprung(d); return; }
-    const o = this.plates.find((p) => Math.hypot(p.x - d.x, p.z - d.z) < 0.3);
-    if (!o) return;
-    this.take(this.plates, o);
-    game.sound?.from('alarm', [o.x, 1, o.z], { level: 0.6, reach: 8 });
-    if (Math.hypot(game.head.x - o.x, game.head.z - o.z) < 2) { game.shudder?.(0.5, 160); game.say('An alarm!\nSomething heard that.', 2.5); }
-    this.call(o.x, o.z, Math.round(o.much));
-  }
-
-  // Lyder fra et sted. Er det flere, kommer de nærmere apen, ett og ett skritt, men aldri helt bort.
-  haunt(x, z, name, many) {
-    const { head } = this.game;
-    const far = Math.hypot(head.x - x, head.z - z);
-    for (let i = 0; i < many; i++) {
-      const k = many > 1 ? Math.min(i / (many - 1), Math.max(0, 1 - 2.5 / Math.max(2.5, far))) : 0;
-      this.later.push({ left: i * 0.8, x: x + (head.x - x) * k, z: z + (head.z - z) * k, name: many > 1 && i ? 'skritt' : name });
-    }
-  }
-
 
   // Svakt, og et stykke unna, som om det kommer fra bak veggene.
-  cheer(size = 1) { const { head } = this.game; this.game.sound?.from('jubel', [head.x + 3, 2.6, head.z + 3], { level: 0.3 + 0.12 * Math.min(3, size), reach: 6 }); }
+  cheer() { const { head } = this.game; this.game.sound?.from('jubel', [head.x + 3, 2.6, head.z + 3], { level: 0.4, reach: 6 }); }
 
   // Stenger streken for alle, og sier fra til monstrene, som har regnet ut veiene på forhånd.
   seal(gate, on) {
@@ -457,32 +414,30 @@ export class Studio extends Stage {
     const { run } = chapter;
     return {
       live: this.live, ads: this.adverts > 0, lives: game.quest.lives, left: run.left, late: chapter.late, dark: chapter.dark, fruit: run.fruit, time: run.time, floor: this.floor, over: chapter.over, apes: this.apes,
-      foes: this.foes,
+      foes: this.awake.map((m) => ({ id: game.monsters.indexOf(m), x: m.hunter.x, z: m.hunter.z, hunts: m.hunter.state === 'jager' && !m.prey?.mate && m.hunter.stun <= 0, hurt: m.hunter.stun > 0 && !(this.adverts > 0) })),
     };
   }
 
   // Bare hos verten. TV-sjefen gjorde noe, og seerne mener noe om det.
   judged(k) {
     const { game, chapter, show } = this;
-    show.ratings.did(k, { lives: game.quest.lives, left: chapter.run.left, chased: this.sight.foes.some((f) => f.hunts), loud: power(this.kit, 'jubel', 'loud') });
-    if (k === 'reklame') show.reward(power(this.kit, k, 'pays'));
+    show.ratings.did(k, { lives: game.quest.lives, left: chapter.run.left, chased: this.sight.foes.some((f) => f.hunts) });
+    if (k === 'reklame') show.reward(BREAK.pays);
   }
 
   update(delta) {
-    super.update(delta);
+    this.adverts = Math.max(0, (this.adverts ?? 0) - delta);
+    if (this.live) this.age += delta;
     if (!this.chapter.late) this.grow(); // når tiden er ute, løper de så fort de kan uansett
     for (const g of this.gates) g.update(delta);
-    for (const o of this.plates) o.age += delta;
-    for (const { root, age } of this.plates) root.children[1].material.uniforms.uGlow.value = 0.35 + 0.35 * Math.sin(age * 5);
-    for (const o of this.later) if ((o.left -= delta) <= 0) this.game.sound?.from(o.name, [o.x, 1, o.z], { level: 0.8, reach: 7 });
-    this.later = this.later.filter((o) => o.left > 0);
     for (const s of this.sends) s.left -= delta;
     this.sends = this.sends.filter((s) => s.left > 0);
   }
 
   dispose() {
+    this.gone = true;
     this.shrink();
     for (const g of this.gates) g.dispose();
-    super.dispose();
+    this.group.removeFromParent();
   }
 }

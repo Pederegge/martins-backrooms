@@ -7,12 +7,10 @@ import { PLACES } from './lagret.js';
 import { DOTS, HIGH, MenuBoard, MOST, TALL, WIDE } from './menytavle.js';
 import { isMode } from './moduser.js';
 import { PeoplePages } from './folkmeny.js';
-import { PHONE, basket } from './felleskurv.js';
+import { basket } from './felleskurv.js';
 import { happened } from './hendt.js';
 import { nextGood, points } from './oppgaver.js';
 import { update } from './utgave.js';
-import { words } from './samtykke-tavle.js';
-import { PALE, SUN, write as writes } from './tavlestil.js';
 import { opinionRows, reasonRows, reportingOpen, wishRows } from './varsel.js';
 
 const AWAY = 1.35;                  // så langt foran deg, i meter
@@ -41,36 +39,15 @@ export class PauseMenu extends MenuBoard {
     return Boolean(game.trip || game.scare || game.stuck || game.travelling || game.quest?.finale || game.quest?.dead);
   }
 
-  titles() { return { root: 'PAUSE', tv: 'GO ON TV?', galt: this.answer || 'WHAT HAPPENED?', mening: 'IS THIS PLACE FUN?', endre: this.answer || 'WHAT SHOULD WE CHANGE?', ...this.people.titles(), ...super.titles() }; }
+  titles() { return { root: 'PAUSE', galt: this.answer || 'WHAT HAPPENED?', mening: 'IS THIS PLACE FUN?', endre: this.answer || 'WHAT SHOULD WE CHANGE?', ...this.people.titles(), ...super.titles() }; }
 
   // Poengene dine, og det neste du kan spare til i butikken, står under overskriften.
   get high() { return this.page === 'root' ? 58 : super.high; }
   paint(write) {
-    if (this.page === 'tv') this.asked();
     if (this.page === 'tale') this.people.voicePage.paint(write);
     if (this.page !== 'root') return;
     const [next, crew] = [nextGood(), basket()];
-    write(`\u2605 ${points()} points${crew && !crew.alone ? `  \u00b7  Friends' basket ${crew.have}/${crew.full}` : next ? `  \u00b7  ${next.left ? `${next.name} in ${next.left}` : `Get the ${next.name}!`}` : ''}`, DOTS / 2, 114, 30, '#ffffff');
-  }
-
-  // Noen på mobil eller Mac vil være produsent. Spørsmålet kommer først når menyen åpnes, og sier hva det er. Se tvsjef.js.
-  get asks() { return Boolean(this.game.together?.tv?.waiting); }
-  raise() { super.raise(); if (this.asks) this.turn('tv'); }
-  tv() {
-    const { tv } = this.game.together;
-    const half = (x) => [x, 640, 339, 110];
-    return [
-      { name: 'YES!', big: true, box: half(40), run: () => tv.letIn() },
-      { name: 'NOT NOW', big: true, box: half(389), run: () => tv.refuse() },
-    ];
-  }
-  asked() {
-    const { pen } = this;
-    let y = words(pen, 'A friend on a phone wants to be your PRODUCER.', 150, 40, { colour: SUN }) + 16;
-    for (const line of ['They send in monsters, and they help you survive.', 'They see what you see. They never hear you.', `You both win! Each round with a producer puts ${PHONE} extra in your fruit basket. A full basket gives points.`]) {
-      writes(pen, '\u2022', 48, y, 36, SUN);
-      y = words(pen, line, y, 35, { x: 80, room: 636, colour: PALE }) + 16;
-    }
+    write(`\u2605 ${points()} points${crew ? `  \u00b7  Friends' basket ${crew.have}/${crew.full}` : next ? `  \u00b7  ${next.left ? `${next.name} in ${next.left}` : `Get the ${next.name}!`}` : ''}`, DOTS / 2, 114, 30, '#ffffff');
   }
 
   // De du er sammen med: demp, blokker eller meld fra der du står.
@@ -188,7 +165,6 @@ export class PauseMenu extends MenuBoard {
   update() {
     const { game } = this;
     if (!this.open) return;
-    if (this.page === 'tv' && !this.asks) this.turn('root'); // den som spurte, er borte
     this.people.update();
     if (!game.inVR) { this.flat(); return; }
     this.point();

@@ -184,14 +184,3 @@ dd { font: 400 23px/1.05 var(--title); font-variant-numeric: tabular-nums; }
   .desk:has(details) { grid-template-columns: minmax(0, 1fr) auto; } .desk:has(details) > :not(details, #quit) { grid-column: 1 / -1; } .desk:has(details) #quit { align-self: start; padding: 6px 12px; }
   .desk:has(details[open]) details { grid-column: 1 / -1; }
 }
-
-/* Uten noen i brillene */
-#alene { margin: 18px 0 6px; padding-top: 14px; border-top: 3px solid rgba(60, 30, 10, .35); }
-#alene h2 { margin: 0 0 4px; font-size: 24px; }
-#alene div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-#alene button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 8px 4px 10px; border: 3px solid #2c170a; border-radius: 14px; background: #f6dfa8; color: #2c170a; font: inherit; cursor: pointer; }
-#alene button:active { transform: translateY(2px); }
-#alene img { width: 100%; height: 84px; object-fit: contain; }
-#alene b { font-size: 19px; }
-#alene span { font-size: 13px; line-height: 1.2; }
-#replikk[hidden] { display: none; }

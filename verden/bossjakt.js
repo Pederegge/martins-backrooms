@@ -5,7 +5,7 @@ import { CELL } from './bane.js';
 import { HUGE, MIDDLE, arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
 import { number } from './fellesskap.js';
 import { FightNet } from './kampnett.js';
-import { BOSSES, onScreen, TEAM } from './lett.js';
+import { BOSSES, TEAM } from './lett.js';
 import { Tide } from './medgang.js';
 import { level, livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
@@ -74,7 +74,7 @@ export class BossRush {
 
   begin() {
     const { game, quest } = this;
-    Object.assign(this, { order: BOSSES.order, mixed: false, state: 'sverd', beaten: 0, geared: false, time: 0, wait: HINT, waited: 0, health: 1, short: false, listed: false, paid: undefined, goal: ALL * LAPS[pick('bossjakt', 'rounds')], long: recordOf(LONG).beaten ?? 0, best: recordOf(RECORD).time ?? 0 });
+    Object.assign(this, { state: 'sverd', beaten: 0, geared: false, time: 0, wait: HINT, waited: 0, health: 1, short: false, listed: false, paid: undefined, goal: ALL * LAPS[pick('bossjakt', 'rounds')], long: recordOf(LONG).beaten ?? 0, best: recordOf(RECORD).time ?? 0 });
     this.dropPrize();
     this.drop(this.pistol);
     this.pistol = quest.addItem('blaster', this.spot.clone().add(new THREE.Vector3(-1.1, 0.1, -2.6))); // den ligger ved steinen fra starten
@@ -96,28 +96,7 @@ export class BossRush {
   // Hvilken runde dere er i, fra 0, og hvilken boss i den.
   get lap() { return Math.floor(Math.min(this.beaten, this.goal - 1) / ALL); }
   get at() { return Math.min(this.beaten, this.goal - 1) % ALL; }
-  get boss() { return this.order[this.at]; }
-
-  // Produsenten kan bestemme hvem av dem som er igjen i runden, som kommer nå, se tvboss.js. De to bytter plass. Premien og tempoet hører til plassen, og den får så mye å tåle at det passer med sverdet du har.
-  bring(kind) {
-    const to = this.order.findIndex((b) => b.kind === kind);
-    if (to <= this.at || this.state === 'slag') return;
-    const kinds = this.order.map((b) => b.kind);
-    [kinds[this.at], kinds[to]] = [kinds[to], kinds[this.at]];
-    this.arrange(kinds);
-  }
-
-  arrange(kinds) {
-    const { order } = BOSSES;
-    if (!Array.isArray(kinds) || kinds.length !== ALL || !order.every((b) => kinds.includes(b.kind))) return;
-    this.order = order.map((spot, i) => {
-      const own = order.findIndex((b) => b.kind === kinds[i]);
-      if (own === i) return spot;
-      const huge = kinds[i] in HUGE || spot.kind in HUGE;
-      return { ...order[own], prize: spot.prize, danger: spot.danger, pace: huge ? order[own].pace : spot.pace, fit: bite(i) / bite(own) };
-    });
-    this.mixed = this.order.some((b, i) => b !== order[i]);
-  }
+  get boss() { return BOSSES.order[this.at]; }
 
   get friends() { return this.net.company ? this.net.pals.length : 0; }
 
@@ -127,8 +106,8 @@ export class BossRush {
   // Hvor mye mer bossen tåler enn det som står i bosser.js: graden, hvor mange dere er, om det er folk eller boter, og runden.
   get bulk() {
     const bots = this.friends ? 0 : Math.max(0, this.team.bots.length - 2);
-    const again = this.lap ? (bite(ALL) / bite(BOSSES.order.findIndex((b) => b.kind === this.boss.kind))) * (1 + BOSSES.laps.tough * this.lap) : 1;
-    return (this.lap ? 1 : this.boss.fit ?? 1) * BOSSES.grades[level()].tough * (1 + BOSSES.friend * this.friends ** 0.7 + BOSSES.bot * bots) * again * (this.friends ? this.tide.foes : 1);
+    const again = this.lap ? (bite(ALL) / bite(this.at)) * (1 + BOSSES.laps.tough * this.lap) : 1;
+    return BOSSES.grades[level()].tough * (1 + BOSSES.friend * this.friends ** 0.7 + BOSSES.bot * bots) * again * (this.friends ? this.tide.foes : 1);
   }
 
   // Slaget livvakten er av, og hvor mye mer den tåler enn de små, som tåler ett slag. Se BOSSES.guards.
@@ -251,7 +230,7 @@ export class BossRush {
     if (m) this.health = Math.max(0, Math.min(1, m.health / (m.whole ?? m.kind.health)));
   }
 
-  get standing() { return { s: this.state, n: this.beaten, t: Math.round(this.time * 10) / 10, v: Math.round(this.wait * 10) / 10, p: this.game.sword.power, k: this.short, h: this.tide.level, ...(this.mixed && { o: this.order.map((b) => b.kind) }) }; }
+  get standing() { return { s: this.state, n: this.beaten, t: Math.round(this.time * 10) / 10, v: Math.round(this.wait * 10) / 10, p: this.game.sword.power, k: this.short, h: this.tide.level }; }
 
   // Det lederen sier.
   stands(d, fresh) {
@@ -260,7 +239,6 @@ export class BossRush {
     this.time = number(d.t, 0, 1e5);
     this.short = d.k === true;
     this.tide.set(d.h);
-    if (d.o) this.arrange(d.o);
     if (d.s === 'sverd') { if (this.state !== 'sverd') this.begin(); return; }
     if (this.state === 'sverd' && !fresh && !this.game.sword.owned && d.s === 'pause') return;
     if (beaten > this.beaten && !fresh && this.state === 'slag') { this.beaten = beaten - 1; this.down(); } else {
@@ -277,7 +255,7 @@ export class BossRush {
   rest() {
     this.waited = 0;
     this.state = 'pause';
-    this.wait = this.booker?.waits ?? BOSSES.rest;
+    this.wait = BOSSES.rest;
     this.cheer(4);
   }
 
@@ -326,7 +304,7 @@ export class BossRush {
     shutGate(game);
     const { bulk } = this;
     for (const m of game.monsters) m.bulk = bulk; // tas i bruk når bossen kommer opp
-    game.crowd.pace = onScreen(this.pace, game.inVR);
+    game.crowd.pace = this.pace;
     game.sound.once('horn');
     game.sound.shine('stor', 24);
     this.cheer(5);
@@ -382,7 +360,7 @@ export class BossRush {
     if (this.at === 0) this.turn(); else game.say(`${again ? `${this.beaten}` : `${this.beaten} of ${ALL}`} beaten!`, 3);
     game.refill?.(); // fullt magasin til neste boss
     this.state = 'pause';
-    this.wait = this.booker?.waits ?? BOSSES.rest;
+    this.wait = BOSSES.rest;
   }
 
   // Setter runden inn på lista. Bare den første runden teller der, så alle kan sammenlignes. Resten gir poeng, og blir den lange rekka di.
