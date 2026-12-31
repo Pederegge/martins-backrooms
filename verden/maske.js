@@ -1,7 +1,10 @@
 // Masken i leken ved tromma. Den som har den på, jakter. Den er skåret i tre og har tre øyne, som Mimicen til Martin, og tørre palmeblader rundt, så den synes bakfra også.
 // Alle maskene er ett tegnekall. Kroppen under skifter aldri farge. Masken flyr fra den som tar deg, og flyter opp når du mister den i lagunen.
+// Øynene er på gløtt til den er nær noen som løper. Da våkner den, og det tredje øyet åpner seg.
+// Den som har den på, ser lysende håndavtrykk der de andre har løpt. Apene går på hendene, så det er hender og ikke føtter. De andre ser dem ikke.
 import * as THREE from 'three';
 import { shared } from './flater.js';
+import { picture } from './gjormehender.js';
 import { skullOf } from './hattemaal.js';
 import { DUSTY, air } from './ruinlys.js';
 
@@ -84,29 +87,34 @@ const material = () => new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: { ...air, uNoise: shared.uNoise, uFine: shared.uFine, uEyes: { value: EYES.map((e) => V(...e)) } },
   vertexShader: /* glsl */`
-    attribute vec3 tint, kind; uniform float uTime; varying vec3 vN, vP, vTint, vKind, vAt;
+    attribute vec3 tint, kind; attribute float wake; uniform float uTime; varying float vWake; varying vec3 vN, vP, vTint, vKind, vAt;
     void main() {
       vec3 p = position;
       if (kind.x > 0.5) p += kind.y * kind.y * 0.05 * vec3(sin(uTime * 2.3 + kind.z * 1.7), 0.0, cos(uTime * 1.9 + kind.z * 2.3));
       vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
-      vP = w.xyz; vN = mat3(modelMatrix) * mat3(instanceMatrix) * normal; vTint = tint; vKind = kind; vAt = position;
+      vP = w.xyz; vN = mat3(modelMatrix) * mat3(instanceMatrix) * normal; vTint = tint; vKind = kind; vAt = position; vWake = wake;
       gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D uNoise; uniform float uFine; uniform vec3 uEyes[3]; varying vec3 vN, vP, vTint, vKind, vAt;
+    uniform sampler2D uNoise; uniform float uFine; uniform vec3 uEyes[3]; varying float vWake; varying vec3 vN, vP, vTint, vKind, vAt;
     ${DUSTY}
     void main() {
       vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
-      float glow = 0.0;
+      float glow = 0.0, lid = 0.0;
       if (vKind.x < 0.5) {
         for (int i = 0; i < 3; i++) {
           float d = distance(vAt.xy, uEyes[i].xy) / uEyes[i].z;
           if (!gl_FrontFacing && d < 0.85) discard; // innenfra ser du ut gjennom øynene
-          glow += smoothstep(0.5, 0.34, d) + 0.16 * smoothstep(0.95, 0.3, d);
+          // Lokket går ned over øyet når masken døser. Det i panna er helt igjen.
+          float open = i == 2 ? vWake : 0.36 + 0.64 * vWake;
+          float over = smoothstep(open - 0.06, open + 0.06, abs(vAt.y - uEyes[i].y) / uEyes[i].z / 0.9) * smoothstep(0.98, 0.9, d);
+          lid = max(lid, over);
+          glow += (1.0 - over) * (smoothstep(0.5, 0.34, d) + 0.16 * smoothstep(0.95, 0.3, d)) * (0.5 + 0.7 * vWake);
         }
       }
       if (!gl_FrontFacing) n = -n;
       vec3 c = vTint;
+      c = mix(c, vec3(0.17, 0.1, 0.055), lid);
       float shine = 0.0;
       if (vKind.x < 0.5) {
         float grain = texture2D(uNoise, vec2(vAt.x * 1.9 + 0.06 * sin(vAt.y * 5.0), vAt.y * 0.16)).g;
@@ -146,12 +154,78 @@ function muzzle(figure, eyes) {
   return far;
 }
 
+// --- Sporene ---
+
+const [TRACKS, LASTS, STRIDE] = [220, 11, 0.75]; // så mange avtrykk, så mange sekunder synes de, og så langt er det mellom dem
+const NEARBY = 34;
+
+export class Tracks {
+  // floor(x, z, h) er høyden på det man går på.
+  constructor(group, floor) {
+    Object.assign(this, { floor, list: [], last: new Map() });
+    const g = new THREE.PlaneGeometry(0.52, 0.52).rotateX(-PI / 2);
+    g.setAttribute('fade', this.fade = new THREE.InstancedBufferAttribute(new Float32Array(TRACKS), 1).setUsage(THREE.DynamicDrawUsage));
+    this.map = picture();
+    this.mesh = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { uMap: { value: this.map } },
+      vertexShader: 'attribute float fade; varying vec2 vUv; varying float vFade; void main() { vUv = uv; vFade = fade; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vFade;
+        void main() {
+          float a = texture2D(uMap, vec2(vUv.x * 0.5, vUv.y)).a, soft = texture2D(uMap, vec2(vUv.x * 0.5, vUv.y), 4.0).a;
+          gl_FragColor = vec4(mix(vec3(0.1, 0.05, 0.02), vec3(1.0, 0.86, 0.42), a), max(a, 0.8 * soft * smoothstep(0.7, 0.4, length(vUv - 0.5))) * vFade);
+          #include <colorspace_fragment>
+        }`,
+    }), TRACKS);
+    Object.assign(this.mesh, { frustumCulled: false, visible: false, count: 0, renderOrder: 2 });
+    group.add(this.mesh);
+  }
+
+  // runners er de som løper: { id, x, z, h, air }. Sporene settes hele tiden, så de er der når du får masken. shown er om du ser dem.
+  update(delta, runners, shown, eye) {
+    for (const t of this.list) t.age += delta;
+    while (this.list.length && this.list[0].age > LASTS) this.list.shift();
+    const here = new Set();
+    for (const { id, x, z, h, air } of runners) {
+      here.add(id);
+      const was = this.last.get(id);
+      if (!was) { this.last.set(id, { x, z, side: 1 }); continue; }
+      const [dx, dz] = [x - was.x, z - was.z];
+      const far = hypot(dx, dz);
+      if (far < STRIDE) continue;
+      const side = -was.side;
+      this.last.set(id, { x, z, side });
+      if (air || far > 3) continue;
+      const way = Math.atan2(dx, dz);
+      const [px, pz] = [x + side * 0.2 * cos(way), z - side * 0.2 * sin(way)];
+      const y = this.floor(px, pz, h);
+      if (abs(y - h) > 0.5 || y < 0.03) continue; // i lufta, eller i vann
+      const slope = (ax, az) => THREE.MathUtils.clamp((this.floor(px + ax, pz + az, h) - this.floor(px - ax, pz - az, h)) / 0.3, -1, 1);
+      const up = V(-slope(0.15, 0), 1, -slope(0, 0.15)).normalize();
+      const turn = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), up).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), way + PI));
+      this.list.push({ at: V(px, y + 0.025, pz), turn, side, age: 0 });
+      if (this.list.length > TRACKS) this.list.shift();
+    }
+    for (const id of this.last.keys()) if (!here.has(id)) this.last.delete(id);
+    let n = 0;
+    if (shown) for (const t of this.list) {
+      if (t.at.distanceTo(eye) > NEARBY) continue;
+      this.mesh.setMatrixAt(n, spare.m.compose(t.at, t.turn, spare.s.set(t.side, 1, 1)));
+      this.fade.setX(n++, 0.9 * (1 - step(t.age, LASTS * 0.35, LASTS)));
+    }
+    Object.assign(this.mesh, { count: n, visible: n > 0 });
+    this.mesh.instanceMatrix.needsUpdate = this.fade.needsUpdate = true;
+  }
+
+  clear() { this.list.length = 0; this.last.clear(); }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); this.map.dispose(); }
+}
+
 const spare = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), p: V(), p2: V(), s: V(), s2: V(), e: new THREE.Euler() };
 
 export class Masks {
   constructor(group) {
     Object.assign(this, { group, worn: new Map(), loose: [], time: 0, rest: null, from: null, mine: null });
-    const make = (g, n) => { const m = new THREE.InstancedMesh(g, this.paint, n); m.frustumCulled = false; m.count = 0; m.visible = false; group.add(m); return m; };
+    const make = (g, n) => { const m = new THREE.InstancedMesh(g, this.paint, n); g.setAttribute('wake', new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1).setUsage(THREE.DynamicDrawUsage)); m.frustumCulled = false; m.count = 0; m.visible = false; group.add(m); return m; };
     this.paint = material();
     this.mesh = make(carved(), MOST);
     this.make = make;
@@ -180,26 +254,28 @@ export class Masks {
   // Den kommer mot deg og legger seg over ansiktet ditt. Du ser ut gjennom øynene et øyeblikk, og så kjenner du den ikke mer.
   onto(from) { this.mine = { from: from.clone(), age: 0 }; }
 
-  // wearers er alle andre med maske: { id, figure }. eye er hodet ditt, og hands hendene dine når de skal ha blader på seg.
+  // wearers er alle andre med maske: { id, figure, wake }, der wake er hvor våken den er, fra 0 til 1. eye er hodet ditt, og hands hendene dine når de skal ha blader på seg.
   update(delta, wearers, { head, look, hands = [] }) {
     this.time += delta;
     const { mesh, worn } = this;
     let n = 0;
-    const put = (m) => { if (n < MOST) mesh.setMatrixAt(n++, m); };
+    const wakes = mesh.geometry.attributes.wake;
+    const put = (m, wake = 1) => { if (n < MOST) { wakes.setX(n, wake); mesh.setMatrixAt(n++, m); } };
     const seen = new Set();
-    for (const { id, figure } of wearers) {
+    for (const { id, figure, wake = 1 } of wearers) {
       seen.add(id);
       let w = worn.get(id);
-      if (!w) { worn.set(id, w = { from: this.from, age: this.from ? 0 : FLIES, at: new THREE.Matrix4() }); if (!(--this.many > 0)) this.from = null; }
+      if (!w) { worn.set(id, w = { wake: 0, from: this.from, age: this.from ? 0 : FLIES, at: new THREE.Matrix4() }); if (!(--this.many > 0)) this.from = null; }
       w.age += delta;
+      w.wake += (wake - w.wake) * Math.min(1, 6 * delta);
       if (!this.seat(figure, w.at)) continue;
       spare.p.setFromMatrixPosition(w.at);
       if (spare.p.distanceTo(head) > SEEN) continue;
       if (w.age < FLIES) this.flight(w.from, w.at, w.age / FLIES);
-      put(w.at);
+      put(w.at, w.wake);
     }
     for (const id of worn.keys()) if (!seen.has(id)) worn.delete(id);
-    if (this.rest && this.rest.at.distanceTo(head) < SEEN) put(spare.m.compose(this.rest.at, spare.q.setFromEuler(spare.e.set(-0.12, this.rest.turn, 0.05 * sin(this.time * 0.9))), spare.s.setScalar(this.rest.size)));
+    if (this.rest && this.rest.at.distanceTo(head) < SEEN) put(spare.m.compose(this.rest.at, spare.q.setFromEuler(spare.e.set(-0.12, this.rest.turn, 0.05 * sin(this.time * 0.9))), spare.s.setScalar(this.rest.size)), this.rest.at.distanceTo(head) < 5 ? 1 : 0.25);
     for (const l of this.loose) {
       l.age += delta;
       const sink = step(l.age, FLOATS - 1.5, FLOATS);
@@ -237,7 +313,7 @@ export class Masks {
     at.compose(spare.p, spare.q, spare.s);
   }
 
-  show(mesh, n) { mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; }
+  show(mesh, n) { mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = mesh.geometry.attributes.wake.needsUpdate = true; }
 
   dispose() {
     for (const m of [this.mesh, this.cuffs]) { if (!m) continue; m.removeFromParent(); m.geometry.dispose(); m.dispose(); }
