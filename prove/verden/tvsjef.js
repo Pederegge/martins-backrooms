@@ -6,6 +6,7 @@ import { number, short } from './fellesskap.js';
 import { level } from './nivaa.js';
 import { homeApe } from '../monstre/valgt.js';
 import { whole } from './helstil.js';
+import { basket } from './felleskurv.js';
 import { themeOf } from './klestema.js';
 import { COATS, Combos, ENTRANCES, STRAINS, cleanKit, power, startKit, studioName } from './tvting.js';
 
@@ -235,6 +236,9 @@ export class TvShow {
   // Hva apen har på seg, så avisene kan skrive om det. Se klestema.js.
   get outfit() { const { ape, head, fur, ...rest } = whole(); return { f: fur ?? null, s: Object.values(rest).filter((v) => typeof v === 'string').slice(0, 12) }; }
 
+  // Kurven alle i rommet fyller, også den på mobilen: hvor full den er, hva hver får når den er full, om det er nok for i dag, og hva den neste tingen heter. Se felleskurv.js.
+  get basket() { const b = basket(); return b && !b.alone ? [Math.round(b.have), b.full, b.each, b.done ? 1 : 0, b.next?.left ?? 0, b.next?.name ?? ''] : 0; }
+
   // Penger rett inn i budsjettet.
   reward(much) { this.power = Math.min(FULL, this.power + much); }
 
@@ -277,6 +281,6 @@ export class TvShow {
     if ((this.beat -= delta) > 0) return;
     this.beat = studio ? EACH : SLOW;
     if (studio && this.sent !== studio.ground) { this.sent = studio.ground; room.tell('tv', { a: 'kart', ...studio.map }, this.seat); }
-    room.tell('tv', { a: 'er', k: studio ? key : 'ute', w: Math.round(this.power), c: this.waits, z: game.light ? 1 : 0, ...studio?.state }, this.seat);
+    room.tell('tv', { a: 'er', k: studio ? key : 'ute', w: Math.round(this.power), c: this.waits, z: game.light ? 1 : 0, kurv: this.basket, ...studio?.state }, this.seat);
   }
 }
