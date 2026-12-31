@@ -5,12 +5,14 @@ import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { CELL } from '../verden/bane.js';
 import { FILM, shared } from '../verden/flater.js';
 import { Sway } from './fjaer.js';
-import { EYE, FACE, livingEye, livingMouth, mouthOf } from './liv.js';
+import { EYE, FACE, leanOf, livingEye, livingMouth, lidOf, mouthOf } from './liv.js';
 import { chosenApe } from './valgt.js';
 import { ink, toon } from './strek.js';
 import { sew } from './sy.js';
+import { Rot, rotOf } from './raate.js';
+import { FOLDS, bodyUniforms, embody, kinOf, study, tickBodies } from './livsform.js';
 
-const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+export const SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const tone = new THREE.Vector3();
 const NIGHT = new THREE.Vector3(1, 1, 1);
 const FLESH = [0.2, 0.1, 0.07]; // fargen på lyset som skinner gjennom tynn hud. Dempet rødt, så det ikke ligner kjøtt
@@ -92,19 +94,21 @@ const SKIN = `
         }`;
 
 // Rommet har ingen vanlige lamper å lyse på figuren med. Den får i stedet lyset fra seks kanter.
-export function litMaterial(from, common, extra = null) {
+// kin er hva delen er laget av, se livsform.js.
+export function litMaterial(from, common, extra = null, kin = null) {
   // Pupillene lyser litt av seg selv, også i mørket.
   const uniforms = { ...common, uGlow: { value: (from.emissive ?? new THREE.Color(0)).clone().multiplyScalar(from.emissiveIntensity ?? 1) } };
   if (Math.max(...uniforms.uGlow.value) > 0) uniforms.uDried = { value: 0 }; // øyne som lyser, beholder fargen
   if (from.name === EYE || Math.max(...uniforms.uGlow.value) > 0) uniforms.uSkin = { value: 0 }; // øyne er blanke
   const m = new THREE.MeshBasicMaterial({ color: from.color, map: from.map, vertexColors: from.vertexColors, side: from.side, alphaTest: from.alphaTest });
   m.userData.glow = uniforms.uGlow.value;
+  // spot og along er stedet og retningen på selve tingen. Samles flere i ett kall, følger de med ved siden av, se sammekall.js.
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform vec3 uNeck;\nattribute float head;\nvarying float vHead;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
+      .replace('#include <common>', '#include <common>\n#ifdef USE_BATCHING\nattribute vec3 spot, along;\n#else\n#define spot position\n#define along normal\n#endif\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform float uMine;\nuniform vec3 uNeck;\nattribute float head;\nattribute float arm;\nvarying float vHead;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
       // Er hodet borte, samles alt i det i halsen, og den lukker seg.
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = position;\nvHead = head;\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = spot;\nvHead = head;\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;\nif (uMine > 0.0) vCut = arm - 1.0;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         #ifndef USE_SKINNING
           vec3 transformedNormal = normalMatrix * normal; // det figuren holder i, har ikke egne knokler
@@ -117,10 +121,18 @@ export function litMaterial(from, common, extra = null) {
         // Med uFront på 1 tegnes figuren foran alt annet, men skygger fortsatt riktig for seg selv.
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `${FILM}\n#include <common>\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uKey[2];\nuniform vec3 uKeyAt[2];\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nuniform sampler2D uNoise;\nuniform float uFine;\nuniform float uSkin;\nuniform float uPlush;\nuniform float uFur;\nuniform float uRim;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;\nvarying float vHead;`)
+      .replace('#include <common>', `${FILM}\n#include <common>\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uKey[2];\nuniform vec3 uKeyAt[2];\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nuniform sampler2D uNoise;\nuniform float uFine;\nuniform float uSkin;\nuniform float uPlush;\nuniform float uFur;\nuniform float uRim;\nuniform float uMine;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;\nvarying float vHead;`)
       .replace('#include <opaque_fragment>', `
+        // Kroppen din når du er et monster: innsiden av den tegnes aldri, og det som er helt oppi øynene, løser seg opp.
+        if (uMine > 0.0) {
+          if (!gl_FrontFacing) discard;
+          float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (length(vView) < uMine * (1.0 + 0.45 * grain)) discard;
+          if (-vCut > 0.2 + 0.12 * grain) discard; // armen slutter jevnt ved skulderen
+        }
         vec3 wN = normalize(vWn), six = vSix;
         ${SKIN}
+        // STOFF
         // Pelsen til apene: korte strøk på nært hold, bare der det er pels og ikke hud.
         if (uFur > 0.0 && uFine > 0.0) {
           float close_ = uFur * uFine * smoothstep(1.9, 0.5, length(vView)) * (1.0 - smoothstep(0.4, 0.6, vHead)) * (1.0 - smoothstep(0.17, 0.28, min(outgoingLight.r, min(outgoingLight.g, outgoingLight.b))));
@@ -214,9 +226,10 @@ export function litMaterial(from, common, extra = null) {
         #include <opaque_fragment>`);
     if (from.name === EYE && from.map) livingEye(shader);
     if (from.name === FACE) livingMouth(shader);
+    if (kin) embody(shader, kin, common.body);
     extra?.(shader);
   };
-  m.customProgramCacheKey = () => `figur ${from.name === EYE && Boolean(from.map)} ${from.name === FACE} ${extra?.name ?? ''}`;
+  m.customProgramCacheKey = () => `figur ${from.name === EYE && Boolean(from.map)} ${from.name === FACE} ${extra?.name ?? ''} ${kin ?? ''}`;
   return m;
 }
 
@@ -246,7 +259,7 @@ export function looseHead(figure) {
   const fade = bone.userData.fade = { value: 0 };
   for (const mesh of figure.meshes) {
     const { geometry } = mesh;
-    if (!mesh.material.visible) continue; // panser som er slått av
+    if (!mesh.material.visible || !mesh.visible) continue; // panser som er slått av, og den andre utgaven av bamsen
     const { head, position, normal, uv, color } = geometry.attributes;
     if (!head || !geometry.index) continue;
     const { index } = geometry;
@@ -262,7 +275,7 @@ export function looseHead(figure) {
     }
     if (!order.length) continue;
     const count = from.size;
-    const out = { position: new Float32Array(count * 3), normal: new Float32Array(count * 3), uv: new Float32Array(count * 2), color: color && new Float32Array(count * color.itemSize) };
+    const out = { position: new Float32Array(count * 3), normal: new Float32Array(count * 3), uv: new Float32Array(count * 2), lag: geometry.attributes.lag && new Float32Array(count * 4), color: color && new Float32Array(count * color.itemSize) };
     for (const [k, i] of from) {
       const inside = head.getX(k) > 0.5;
       if (inside) {
@@ -277,30 +290,32 @@ export function looseHead(figure) {
       out.position.set([p.x, p.y, p.z], i * 3);
       out.normal.set([n.x, n.y, n.z], i * 3);
       if (uv) out.uv.set([uv.getX(k), uv.getY(k)], i * 2);
+      if (out.lag) for (let c = 0; c < 4; c++) out.lag[i * 4 + c] = geometry.attributes.lag.getComponent(k, c);
       if (color) for (let c = 0; c < color.itemSize; c++) out.color[i * color.itemSize + c] = color.getComponent(k, c);
     }
     const g = new THREE.BufferGeometry();
     g.setIndex(order);
-    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', color?.itemSize]]) if (out[name]) g.setAttribute(name, new THREE.BufferAttribute(out[name], size));
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['lag', 4], ['color', color?.itemSize]]) if (out[name]) g.setAttribute(name, new THREE.BufferAttribute(out[name], size));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(count * 4), 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(Float32Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
-    const loose = new THREE.SkinnedMesh(g, litMaterial(mesh.userData.original, { ...figure.uniforms, uCut: { value: 0 }, uFront: { value: 0 }, uFade: fade }));
+    const loose = new THREE.SkinnedMesh(g, litMaterial(mesh.userData.original, { ...figure.uniforms, body: figure.uniforms.body, uCut: { value: 0 }, uFront: { value: 0 }, uFade: fade }, null, mesh.userData.kin));
     loose.frustumCulled = false;
     loose.bind(skeleton, new THREE.Matrix4());
     loose.bindMode = 'detached';
     bone.userData.meshes = [...(bone.userData.meshes ?? []), loose];
   }
+  if (!bone.userData.meshes) return null; // figuren tegnes ikke akkurat nå, så det er ikke noe hode å løsne
   bone.position.copy(neck);
   return bone;
 }
 
 // Lyset på en figur, og alt annet materialet trenger å vite om den.
-export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() } });
+export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uMine: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uLid: { value: lidOf() }, uLean: { value: leanOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uRot: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() }, uDye: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: new THREE.Vector2() } });
 
 export class Figure {
   // Med own: true får figuren sin egen kopi, så det kan være flere av samme slag i rommet.
   // whole syr delene som har strek sammen til én, så figuren tegnes med færre kall. Den svarer ja for delene som skal være med.
-  constructor(file, light, { own = false, wet = 0, whole = null } = {}) {
+  constructor(file, light, { own = false, wet = 0, whole = null, form = null } = {}) {
     this.light = light;
     // En kopi får ikke med seg materialet figuren kom med når den allerede er tatt i bruk et annet sted.
     const first = [];
@@ -310,11 +325,21 @@ export class Figure {
     this.root.rotation.set(0, 0, 0);
     this.root.scale.setScalar(1);
     this.uniforms = figureUniforms(wet);
+    this.form = form;
     this.samples = null;
     this.wait = 0;
     this.bones = {};
     this.meshes = [];
     if (own && whole) sew(this.root, first, whole);
+    const rots = this.root.getObjectByName('Råtten');
+    if (form) {
+      // Stoffet har sitt eget gjenskinn, og noen av dem egne folder.
+      Object.defineProperty(this.uniforms, 'body', { value: bodyUniforms(form) }); // ikke en uniform selv
+      this.uniforms.uSkin.value = FOLDS[form.kin] ?? 0;
+      const parts = [];
+      this.root.traverse((o) => { if (o.isMesh) parts.push(o); });
+      study(parts, parts.map((o, i) => (o.userData.kin = kinOf(form, o.name, Boolean(first[i]?.map)))));
+    }
     this.root.traverse((o) => {
       if (o.isBone) this.bones[o.name] = o;
       if (!o.isMesh) return;
@@ -322,9 +347,11 @@ export class Figure {
       if (o.isSkinnedMesh) markHead(o, this.uniforms.uNeck.value);
       o.frustumCulled = false; // boksen rundt figuren følger ikke med når den bøyer seg
       o.userData.original = first[this.meshes.length - 1];
-      o.material = litMaterial(o.userData.original, this.uniforms, o.userData.sewn ?? (o.geometry.attributes._strek ? toon : null));
+      o.material = litMaterial(o.userData.original, this.uniforms, o.userData.sewn ?? (rots && rotOf(o.name)) ?? (o.geometry.attributes._strek ? toon : null), o.userData.kin);
+      if (o.geometry.attributes._strek) o.material.side = THREE.DoubleSide; // se toon i strek.js
     });
     if (own) ink(this); // figurer som er tegnet med strek
+    this.rot = Rot.of(this);
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = Object.fromEntries(file.animations.map((clip) => [clip.name.normalize('NFC'), this.mixer.clipAction(clip)]));
     this.now = null;
@@ -403,9 +430,11 @@ export class Figure {
   }
 
   update(delta, eye) {
+    if (this.form && delta) tickBodies();
     this.sway?.rest();
     this.move(delta);
     this.sway?.update(delta);
+    this.rot?.update(delta);
     const p = this.spot ?? this.root.position; // spot er for det som er langt unna sin egen rot
     this.wait -= delta;
     if (this.wait <= 0 || !this.samples) {

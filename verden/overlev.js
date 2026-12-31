@@ -379,19 +379,12 @@ export class Survival extends Secret {
   plot(wave) {
     const { horde } = this;
     horde.plot(wave);
-    this.tally();
-  }
-
-  // Skiltene ved stiene.
-  tally() {
-    const { horde } = this;
     const counts = LANES.map(() => null);
-    horde.coming.forEach((kind, i) => {
-      const lane = kind === 'kjempe' ? 0 : horde.booker?.lane(kind) ?? horde.lanes[i % horde.lanes.length];
+    horde.next.list.forEach((kind, i) => {
+      const lane = kind === 'kjempe' ? 0 : horde.lanes[i % horde.lanes.length];
       (counts[lane] ??= {})[kind] = (counts[lane][kind] ?? 0) + 1;
     });
     this.warnings.tell(counts);
-    this.tide = counts;
   }
 
   send() {
@@ -486,7 +479,7 @@ export class Survival extends Secret {
     this.table.hide();
     this.night.jump(DAWN);
     this.list();
-    game.say(`${this.horde.stage?.v >= 4 ? 'EPIC WIN!' : 'YOU WON!'}\nAll ${waves} waves, ${this.nuts} coconuts left!`, 7);
+    game.say(`YOU WON!\nAll ${waves} waves, ${this.nuts} coconuts left!`, 7);
     this.cheer = CHEER;
   }
 
@@ -540,7 +533,6 @@ export class Survival extends Secret {
     this.net.all('falt', { i: this.horde.foes.indexOf(foe), p: pay, m: mine, c: combo, x: foe.way?.x ?? null, z: foe.way?.z ?? null });
     if (foe.loot) { this.bananas += RETURNED * foe.loot; this.health = Math.min(WHOLE, this.health + foe.loot * NUT); }
     this.reward(foe, pay, mine, combo);
-    if (!mine) this.horde.booker?.spills?.(foe);
   }
 
   reward(foe, pay, mine, combo) {

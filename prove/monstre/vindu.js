@@ -1,6 +1,7 @@
 // Et av de enorme romvesenene har fått tak i nødpoden. Ansiktet er større enn ruta. Den ene hånden holder fast i poden,
 // den andre slår på ruta mens du prøver å starte, og ruta sprekker mer og mer. Når poden drar, mister det taket og blir slynget av.
 // Den ryker aldri helt. Cockpiten rister ikke heller, for det gjør folk kvalme i brillene. Kontrollerne rister i stedet.
+import { formOf } from './livsform.js';
 import * as THREE from 'three';
 import { Figure, loadFigure } from './figur.js';
 import { gape } from './gap.js';
@@ -16,6 +17,10 @@ const SLIP = 1.1;        // sekunder fingrene sklir når poden drar
 const THROWN = 2.6;      // og så lenge faller det bakover etterpå
 const SMASH = 0.16;      // sekunder fra hånden er løftet til den treffer
 const CRACKS = 7;
+// Armene: hold er der på ruta hånden klorer seg fast, i deler av bredden og høyden. Den uten slår. late er hvor sint det må være før den kommer.
+const ARMS = [{ side: -1, hold: [-0.34, 0.1] }, { side: 1 }, { side: -1, hold: [-0.17, 0.4], late: 0.3 }, { side: 1, hold: [0.38, 0.3], late: 0.55 }];
+const CLOSER = 0.5;      // så mye nærmere ruta presser ansiktet seg når det er på det sinteste
+const BIGGER = 1.28;     // og så mye større er det da
 
 const [turn, lean] = [new THREE.Quaternion(), new THREE.Euler()];
 const ASIDE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -1.75);
@@ -27,7 +32,7 @@ const DARK = { at: () => [0.05, 0.06, 0.07, 0, 0, 0, 0, 0, 0, 0] }; // ute i han
 // Kalles på forhånd, så det ikke hakker når scenen begynner.
 export const loadWindowAttack = () => Promise.all(['./figurer/romvesen-2.glb', './figurer/romvesen-arm.glb'].map(loadFigure));
 
-function crackedGlass(width, height) {
+export function crackedGlass(width, height) {
   const at = Array.from({ length: CRACKS }, () => new THREE.Vector3(0, 0, 0)); // x, y og hvor stor sprekken er
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.ShaderMaterial({
     uniforms: { uCracks: { value: at }, uSize: { value: new THREE.Vector2(width, height) } },
@@ -81,17 +86,17 @@ export class WindowAttack {
   }
 
   build(face, arm) {
-    this.face = new Figure(face, DARK, { own: true, wet: 1.4 });
+    this.face = new Figure(face, DARK, { own: true, wet: 1.4, form: formOf('romvesen') });
     this.face.root.visible = false; // til den er på plass første gang
     this.group.add(this.face.root);
-    this.arms = [-1, 1].map((side) => {
-      const figure = new Figure(arm, DARK, { own: true, wet: 1.4 });
+    this.arms = ARMS.map(({ side, hold = null, late = 0 }) => {
+      const figure = new Figure(arm, DARK, { own: true, wet: 1.4, form: formOf('romvesen') });
       figure.spot = new THREE.Vector3();
       this.group.add(figure.root);
       const joints = Array.from({ length: JOINTS }, (_, i) => figure.bones[`Ledd${i}`]);
       for (const j of joints) j.matrixAutoUpdate = j.matrixWorldAutoUpdate = false;
       const claws = Object.values(figure.bones).filter((o) => o.name.startsWith('Klo'));
-      return { side, figure, joints, claws, straight: claws.map((c) => c.quaternion.clone()), clock: side < 0 ? 0.9 : 0, hand: new THREE.Vector3(side * 2, 0.6, -2.5), target: this.pick(side) };
+      return { side, hold, late, up: late ? 0 : 1, figure, joints, claws, straight: claws.map((c) => c.quaternion.clone()), clock: side < 0 ? 0.9 : 0, hand: new THREE.Vector3(side * 2, 0.6, -2.5), target: this.pick(side) };
     });
   }
 
@@ -118,7 +123,9 @@ export class WindowAttack {
     const fall = Math.max(0, (this.loose ?? 0) - SLIP); // sekunder siden taket røk
     const push = Math.max(0, ...this.arms.map((o) => o.press ?? 0));
     // Ansiktet stiger opp foran ruta, tungt og sakte, og ser fra side til side etter deg.
-    root.scale.setScalar(FACE);
+    this.close = (this.close ?? 0) + (smooth(anger, 0.25, 1) - (this.close ?? 0)) * Math.min(1, delta * 1.2); // jo nærmere dere er å slippe unna, jo mer dekker det
+    const { close } = this;
+    root.scale.setScalar(FACE * mix(1, BIGGER, close));
     turn.setFromEuler(lean.set(0.08 - 0.12 * slip, 0.10 * Math.sin(this.time * 0.37), 0.05 * Math.sin(this.time * 0.5)));
     // Vinden tar det: kroppen slår ut til siden og så bakover, over kalesjen og forbi deg.
     turn.slerp(ASIDE, smooth(fall, 0, 0.9)).slerp(BEHIND, smooth(fall, 0.5, 1.6));
@@ -133,23 +140,27 @@ export class WindowAttack {
     root.visible = true;
     root.updateWorldMatrix(true, true);
     const mouth = this.group.worldToLocal((this.face.bones.Munn ?? this.face.bones.Hode).getWorldPosition(new THREE.Vector3()));
-    const at = this.at = new THREE.Vector3(0.22 * Math.sin(this.time * 0.37) * (1 - slip), mix(-6, MOUTH, up) - 0.1 * slip, -AWAY + 0.25 * push - 0.3 * slip);
+    const at = this.at = new THREE.Vector3(0.22 * Math.sin(this.time * 0.37) * (1 - slip), mix(-6, MOUTH - 0.12 * close, up) - 0.1 * slip, -AWAY + CLOSER * close + 0.25 * push - 0.3 * slip);
     at.x -= 1.9 * smooth(fall, 0, 0.9);
     at.y += 2.7 * smooth(fall, 0, 0.9);
     at.z += 6 * Math.max(0, fall - 0.35) ** 2 - 0.5 * smooth(fall, 0, 0.5);
     root.position.copy(at).sub(mouth);
-    for (const arm of this.arms) this.swing(delta, arm, anger, up, slip, fall);
+    for (const arm of this.arms) {
+      if (arm.late) arm.up += ((anger > arm.late ? 1 : 0) - arm.up) * Math.min(1, delta * 2.2);
+      this.swing(delta, arm, anger, up * arm.up, slip, fall);
+    }
   }
 
   swing(delta, arm, anger, up, slip, fall) {
-    const { side, hand, target, joints, figure, claws } = arm;
+    const { side, hold: at, hand, target, joints, figure, claws } = arm;
     const wind = mix(2.6, 1.3, anger);
     const hold = 0.7;
     arm.press = 0;
     let curl = 0.1;
-    if (side < 0) {
+    figure.root.visible = up > 0.01;
+    if (at) {
       // Denne hånden klorer seg fast i poden og flytter litt på grepet.
-      const grip = new THREE.Vector3(-this.width * 0.34 + 0.03 * Math.sin(this.time * 0.9), this.height * 0.10 + 0.02 * Math.sin(this.time * 1.3) - 5 * (1 - up), 0);
+      const grip = new THREE.Vector3(this.width * at[0] + 0.03 * Math.sin(this.time * 0.9 + 9 * at[1]), this.height * at[1] + 0.02 * Math.sin(this.time * 1.3 + 9 * at[0]) - 5 * (1 - up), 0);
       hand.lerp(grip, 1 - Math.exp(-delta * 6));
       curl = 0.55 + 0.12 * Math.sin(this.time * 2.1);
     } else {
@@ -187,10 +198,10 @@ export class WindowAttack {
     arm.curl = mix(arm.curl ?? 0, curl, Math.min(1, delta * 10));
     claws.forEach((c, i) => c.quaternion.copy(arm.straight[i]).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), arm.curl * 0.8)));
     const from = on(side * 1.1, -1.7, -1.9);
-    const high = on(side * 2.7, 1.6, -1.3);
+    const high = arm.late ? on(side * 1.9, 2.5, -1.2) : on(side * 2.7, 1.6, -1.3);
     // Hånden kommer ovenfra og legger seg flatt mot glasset. Ingenting stikker inn til deg.
     const near = new THREE.Vector3(reach.x + side * 0.4, reach.y + 1.25, reach.z - 0.75);
-    const end = reach.clone().setZ(reach.z - (side < 0 ? 0.46 : 0.40) * (1 - smooth(fall, 0, 0.4)));
+    const end = reach.clone().setZ(reach.z - (at ? 0.46 : 0.40) * (1 - smooth(fall, 0, 0.4)));
     this.group.updateWorldMatrix(true, false);
     layArm(joints, (k, out) => {
       const s = 1 - k;

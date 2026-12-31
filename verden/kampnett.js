@@ -201,7 +201,7 @@ export class FightNet extends Fellowship {
   watch() {
     const { crowd } = this.game;
     const kept = { slam: crowd.slam, mark: crowd.mark, onShoot: crowd.onShoot, onHeave: crowd.onHeave };
-    const send = (a, more) => { if ((this.company || this.spy) && !this.hushed) this.tell(a, more); };
+    const send = (a, more) => { if (this.company && !this.hushed) this.tell(a, more); };
     crowd.slam = (at, far, speed) => { kept.slam.call(crowd, at, far, speed); send('smell', { x: short(at.x), z: short(at.z), f: short(far), s: short(speed) }); };
     crowd.mark = (x, z, wide, time, rock = false, pool = 0) => { send('merke', { x: short(x), z: short(z), w: short(wide), t: short(time), k: rock, p: pool }); return kept.mark.call(crowd, x, z, wide, time, rock, pool); };
     crowd.onShoot = (m, how) => { kept.onShoot(m, how); send('skudd', { i: this.game.monsters.indexOf(m), h: how }); };
@@ -472,11 +472,6 @@ export class FightNet extends Fellowship {
   lead(delta) {
     if ((this.stated -= delta) > 0) return;
     this.stated = STATE;
-    this.tell('stand', this.stand);
+    this.tell('stand', { ...this.chapter.standing, l: this.chapter.quest.lives, q: this.game.queue });
   }
-
-  get stand() { return { ...this.chapter.standing, l: this.chapter.quest.lives, q: this.game.queue }; }
-
-  // Alt en som bare ser på, trenger for å vise det samme.
-  get moves() { return ['f', { l: this.twins.map((t) => t.row) }]; }
 }

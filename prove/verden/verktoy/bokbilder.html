@@ -1,0 +1,331 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Bilder til samleboka</title>
+<!-- Tar bilde av én ting om gangen til samleboka i lobbyen. Brukes av bokbilder.cjs. -->
+<script type="importmap">{ "imports": { "three": "../../vendor/three.module.js" } }</script>
+<body style="margin:0;background:#000"></body>
+<script type="module">
+import * as THREE from 'three';
+import '../../monstre/bamser.js';
+import { memoryCard } from '../../monstre/armband.js';
+import { makeKraken } from '../../monstre/blekksprut.js';
+import { BADGES, blasterMesh } from '../../monstre/blaster.js';
+import { cellMesh } from '../../monstre/ammo.js';
+import { BOSS_FIGURES } from '../../monstre/bosser.js';
+import { bowMesh } from '../../monstre/bue.js';
+import { Figure, loadFigure } from '../../monstre/figur.js';
+import { apeFile } from '../../monstre/valgt.js';
+import { Disguise } from '../../monstre/forkledning.js';
+import { ARENA } from '../../monstre/kjempekamp.js';
+import { swordMesh } from '../../monstre/klinge.js';
+import { KINDS } from '../../monstre/monster.js';
+import { Sword } from '../../monstre/sverd.js';
+import { kiteMesh } from '../../monstre/ridderskjold.js';
+import { Chimp } from '../ape.js';
+import { SHAPES } from '../byggedeler.js';
+import { nut } from '../kokos.js';
+import { leafBush } from '../leir.js';
+import { Quest } from '../oppdrag.js';
+import { pipeModel } from '../ror.js';
+import { elvenBow } from '../../monstre/alvebue.js';
+import { paint as smithPaint } from '../../monstre/smie.js';
+import { crafted, hammerCraft, launcherCraft } from '../../monstre/vaapenformer.js';
+import { Critters } from '../villdyr.js';
+import { Gathering } from '../villsanking.js';
+import { makeNoise, shared } from '../flater.js';
+import { paint } from '../formfarge.js';
+import { hatMesh, roomPaint } from '../hatter.js';
+import { nuggetMesh } from '../nuggets.js';
+import { keepsake } from '../pynt.js';
+import { model, wear } from '../pynt-paa.js';
+import { Pile } from '../ruinlys.js';
+import { GOODS, goodOf } from '../varer.js';
+import { mergeGeometries } from '../../vendor/utils/BufferGeometryUtils.js';
+
+const SIZE = 640;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+renderer.setSize(SIZE, SIZE);
+renderer.setClearColor(0, 0);
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(24, 1, 0.01, 400);
+// Mye lys ovenfra og forfra, varmt på den ene siden og kaldt på den andre, så formen synes godt på et lite bilde.
+const lit = (strong) => ({ at: (x, y, z, nx, ny, nz) => {
+  const [a, b] = [Math.max(0, nx * 0.5 + ny * 0.5 + nz * 0.7), Math.max(0, -nx)];
+  return [strong * (0.3 + a + 0.12 * b), strong * (0.3 + 0.94 * a + 0.2 * b), strong * (0.3 + 0.84 * a + 0.36 * b), 0, 0, 0, 0, 0, 0, 0];
+} });
+shared.uLevels.value.set(1, 1, 1, 1);
+shared.uGain.value = 1;
+shared.uNoise.value = makeNoise();
+shared.uFog.value = 0;
+
+const FILES = { vanlig: 'monster', liten: 'monster-liten', stor: 'monster-stor', sag: 'monster-sag', kriger: 'monster-kriger', kjempe: 'monster-kjempe', kryper: 'monster-kryper', hornet: 'monster-hornet', spytter: 'monster-spytter', mutant: 'mutant-2', sagmann: 'sagmann', titan: 'titan-lett', vakt: 'vakt-2' };
+const fileOf = (kind) => { const f = KINDS[kind]?.figure ?? kind; return BOSS_FIGURES[f] ?? `./figurer/${FILES[f]}.glb`; };
+const box = (w, h, d, x, y, z, colour) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), colour, 0.06);
+const pipe = (r1, r2, h, x, y, z, colour) => paint(new THREE.CylinderGeometry(r1, r2, h, 24).translate(x, y, z), colour, 0.06);
+const built = (parts) => new THREE.Mesh(mergeGeometries(parts), roomPaint());
+const waiting = (o) => new Promise((done) => { const t = setInterval(() => { let n = 0; o.traverse((m) => { if (m.isMesh) n++; }); if (n) { clearInterval(t); setTimeout(done, 200); } }, 50); });
+
+// Hver ting svarer med formen, hvor mye den er snudd, hvor høyt kameraet står, og hvor stor del av høyden som er med, regnet ovenfra.
+async function monster(kind) {
+  if (kind === 'kraken') {
+    const k = await makeKraken(ARENA);
+    const arms = Array.from({ length: 8 }, (_, i) => { const a = (i % 2 ? 1 : -1) * (0.5 + 0.32 * i); return { tip: new THREE.Vector3(Math.sin(a) * (15 + i), 9 + ((i * 7) % 12), Math.cos(a) * 9), curl: 0.9, power: 0.3 }; });
+    for (let i = 0; i < 40; i++) k.update(0.05, { at: new THREE.Vector3(), heading: 0, look: new THREE.Vector3(4, 14, 60), mouth: 0.8, arms });
+    return { root: k.root, turn: 0.25, top: 0.92 };
+  }
+  if (kind === 'kopi') {
+    const file = await loadFigure('./figurer/spiller-natt.glb');
+    const group = new THREE.Group();
+    const ape = new Chimp(file, lit(0.8), group, { x: 0, z: 0, heading: 0.35, extra: 'armer', legs: true, whole: true });
+    for (let i = 0; i < 40; i++) ape.update(0.05, new THREE.Vector3(0, 0.7, 3), { look: new THREE.Vector3(0.4, 0.7, 3), hands: null, mood: 'happy' });
+    return { root: group, top: 0.8 };
+  }
+  const file = await loadFigure(fileOf(kind));
+  const d = new Disguise(file, KINDS[kind] ?? {}, lit({ titan: 0.6, golemboss: 0.9, ormboss: 0.85, bukkboss: 0.8, bamseboss: 0.8, bamsejeger: 1.1, romboss: 0.95 }[kind] ?? 1.2));
+  d.root.visible = true;
+  d.figure.uniforms.uRim.value = 1.2;
+  if (d.figure.actions.Stå) { d.figure.play('Stå'); d.figure.mixer?.update(0.4); }
+  if (kind === 'kriger') { const m = (await loadFigure('./figurer/angrep.glb')).scene.getObjectByName('Spyd'); d.figure.carry(m); }
+  d.figure.update(0.01, d.root.position);
+  if (d.shield) await new Promise((r) => setTimeout(r, 1500));
+  const whole = ['liten', 'kryper', 'edderkoppboss', 'bamseboss', 'bamsejeger', 'golemboss', 'krabbeboss', 'flaggermusboss'].includes(kind);
+  return { root: d.root, turn: { stor: -0.5, sagboss: -0.45, mutantboss: -0.4, kjempeboss: -0.45, sagmannboss: -0.4, skjoldboss: -0.35, ormboss: 0.6, edderkoppboss: 0.5, krabbeboss: 0.35, flaggermusboss: 0.3, bukkboss: 0.6, kryper: 0.5 }[kind] ?? 0.32, top: whole ? 1 : { titan: 0.5, ormboss: 0.75, stor: 0.42, skjold: 0.85, skjoldboss: 0.85 }[kind] ?? 0.6 };
+}
+
+// Former fra Pile har sine egne farger. De males om, så de kan tas bilde av i samme lys som resten.
+function plain(root) {
+  root.traverse((o) => {
+    const tint = o.geometry?.attributes.tint;
+    if (!tint) return;
+    o.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(tint.array).map((c) => Math.min(1, c * 0.4)), 3));
+    o.geometry.deleteAttribute('tint');
+    o.material = roomPaint();
+  });
+  return root;
+}
+const shaped = (kind) => { const pile = new Pile(); SHAPES[kind](pile);
+  if (kind === 'huske') { for (const s of [-1, 1]) pile.tube([s * 0.25, 0.86, 0.1], [s * 0.25, 3.46, 0], 0.03, [2.2, 1.7, 1.0], 6); pile.box([0, 0.83, 0.1], [0.66, 0.07, 0.3], { tint: [0.25, 1.35, 1.35] }); } // setet henges opp for seg i spillet
+  return plain(new THREE.Mesh(pile.geometry())); };
+
+// Skattene i historien, slik de ligger der.
+async function treasure(kind) {
+  const group = new THREE.Group();
+  const quest = { game: { swordPower: 0 }, items: [], group: new THREE.Group(), carried: new Set(), placed: new Set() };
+  for (const id of kind === 'bit' ? [0, 1, 2, 3] : [0]) group.add(Quest.prototype.addItem.call(quest, kind, new THREE.Vector3(), id).mesh);
+  await new Promise((r) => setTimeout(r, 1500));
+  return { root: group, turn: { kassett: 0.4, bit: 0.3, perle: 0.4 }[kind] ?? 0.3, high: kind === 'perle' ? 0.35 : 0.1, tilt: kind === 'nokkel' ? -0.5 : 0 };
+}
+
+// Ett dyr fra jungelen. De andre krympes til ingenting.
+function animal(kind) {
+  const group = new THREE.Group();
+  const far = new THREE.Vector3(0, 0, 1e4);
+  const all = new Critters({ game: { head: far, forward: new THREE.Vector3(0, 0, 1), hands: () => ({}) }, group });
+  all.fish.visible = all.shade.visible = false;
+  all.mesh.visible = true;
+  all.data.fill(0);
+  if (kind === 'noodle') {
+    const { eel } = all;
+    eel.track.forEach((p, i) => p.set(0.55 * Math.sin(i * 0.16), 0.5 - 0.004 * i, -0.09 * i));
+    eel.at.copy(eel.track[0]);
+    Object.assign(eel, { turn: 0.5, tilt: 0.1 });
+    all.pose();
+  } else {
+    const a = all.animals.find((o) => o.kind === kind);
+    Object.assign(a, { x: 0, z: 0, turn: 0.7, look: 0.2 });
+    all.stand(a, 0);
+  }
+  all.bones.needsUpdate = true;
+  return { root: group, high: kind === 'noodle' ? 0.7 : 0.25 };
+}
+
+async function gear(id) {
+  const stub = { bane: { scenery: { plank: new THREE.Texture() } } };
+  if (id === 'kokos') return { root: plain(new THREE.Mesh(nut())), turn: 0.4, high: 0.5 };
+  if (id === 'stein') return { root: built([paint(new THREE.DodecahedronGeometry(0.1, 1).scale(1.2, 0.85, 1), '#8f8a80', 0.3)]), turn: 0.4, high: 0.3 };
+  if (id === 'ror') return { root: plain(pipeModel().root), tilt: -0.75 };
+  if (id === 'klubbe' || id === 'steinspyd') { const root = plain(id === 'klubbe' ? Gathering.prototype.club.call(stub) : Gathering.prototype.spear.call(stub)); root.visible = true; return { root, tilt: -0.75, turn: 0.4 }; }
+  if (id === 'bambusbue') return { root: elvenBow({ spare: 5, endless: true }).root, turn: 1.2, tilt: 0.3 };
+  if (id === 'busk') return { root: plain(leafBush(roomPaint())), turn: 0.4, high: 0.3 };
+  if (id.startsWith('skjold')) { const root = kiteMesh(Number(id.at(-1))); await waiting(root); return { root, turn: 0.35 }; }
+  if (id === 'bue') { const m = bowMesh(); await m.ready; return { root: m.root, turn: 1.2, tilt: 0.3 }; }
+  if (id === 'pistol') { const root = blasterMesh(); await new Promise((r) => setTimeout(r, 1200)); return { root: root.isObject3D ? root : root.root, turn: 1.95, tilt: 0.25 }; }
+  if (id === 'sverd' || id === 'snurr' || id === 'lyn') { const m = swordMesh(); const root = m.isObject3D ? m : m.root; await new Promise((r) => setTimeout(r, 800)); return { root, turn: 0.2, tilt: -0.75 }; }
+  if (['ild', 'strom', 'syre'].includes(id)) return { root: cellMesh(id), tilt: -0.5, turn: 0.4, high: 0.35 };
+  if (id === 'spyd') return { root: spear(), tilt: -0.75 };
+  if (id === 'hammer') return { root: crafted(hammerCraft).mesh(smithPaint()), turn: 0.5, tilt: -0.5, high: 0.25 };
+  return { root: crafted(launcherCraft).mesh(smithPaint()), turn: 2.0, tilt: 0.3, high: 0.15 };
+}
+
+const spear = () => built([pipe(0.016, 0.018, 1.5, 0, 0, 0, '#7b4e2a'), paint(new THREE.ConeGeometry(0.055, 0.3, 4).scale(1, 1, 0.35).translate(0, 0.9, 0), '#c3cad0', 0.04), ...[0.72, 0.68, 0.64].map((y) => pipe(0.024, 0.024, 0.02, 0, y, 0, '#b3281c')), pipe(0.02, 0.012, 0.08, 0, -0.78, 0, '#6d7479')]);
+
+const cup = () => built([
+  paint(new THREE.LatheGeometry([[0, 0.5], [0.05, 0.5], [0.07, 0.54], [0.2, 0.64], [0.27, 0.78], [0.29, 0.98], [0.31, 1], [0.27, 0.99], [0.24, 0.8], [0.1, 0.62], [0, 0.6]].map(([r, y]) => new THREE.Vector2(r, y)), 40), '#ffc02e', 0.1),
+  ...[-1, 1].map((s) => paint(new THREE.TorusGeometry(0.12, 0.025, 10, 24, Math.PI * 1.2).rotateZ(s > 0 ? -Math.PI * 0.6 : Math.PI * 0.4).translate(s * 0.29, 0.82, 0), '#ffc02e', 0.05)),
+  pipe(0.035, 0.05, 0.22, 0, 0.42, 0, '#e8a21c'), pipe(0.13, 0.15, 0.05, 0, 0.3, 0, '#ffc02e'), pipe(0.17, 0.19, 0.16, 0, 0.2, 0, '#6b3a1e'),
+  paint(new THREE.ExtrudeGeometry(new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const [a, r] = [(i * Math.PI) / 5, i % 2 ? 0.045 : 0.1]; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); })), { depth: 0.03, bevelEnabled: false }).translate(0, 0.84, 0.26), '#fff3c4', 0),
+]);
+
+const VIEWS = { hat: { view: [0.98, 1.95, 1.05], turn: 0.4 }, face: { view: [0.79, 1.2, 0.83], turn: 0.3 }, suit: { view: [0.56, 2.3, 0.75], turn: 0.35 }, hands: { view: [0.05, 0.85, 0.2], turn: 0.5, side: 0.4, near: 0.95 } };
+// Det du har på deg, vises på apen, slik som i butikken.
+async function worn({ slot, id }) {
+  if (slot === 'blade') { const w = new Sword(); w.dress(id); w.model.update(100, 6); w.root.visible = true; await new Promise((r) => setTimeout(r, 300)); return { root: w.root, turn: 0.3, tilt: -0.75, glow: false }; }
+  const all = slot === 'pack' ? Object.fromEntries(GOODS.filter((g) => g.pack === id).map((g) => [g.slot, g.id])) : null; // hele pakken på én gang
+  if (all) slot = 'suit';
+  const fur = slot === 'mark' && goodOf(id).mark; // en pels males på hele apen
+  if (fur) slot = 'suit';
+  if (['petneck', 'pethat'].includes(slot)) return { root: await model(id), turn: 0.35, high: 0.3 };
+  if (slot === 'buddy') return { root: await model(id), turn: 0.5, high: 0.25 };
+  const figure = new Figure(await loadFigure(apeFile('blaa')), lit(0.75), { own: true });
+  figure.uniforms.uFur.value = 1;
+  for (const m of figure.meshes) if (m.name.startsWith('Stubb')) m.visible = false;
+  figure.play('Stå');
+  figure.root.rotation.y = VIEWS[slot].turn;
+  scene.add(figure.root);
+  figure.update(0.01, figure.root.position);
+  figure.root.updateWorldMatrix(true, true);
+  wear({ figure, root: figure.root }, all ?? (fur ? { style: { mark: fur } } : { [slot]: id }), { head: true, armed: Boolean(all) });
+  figure.update(0.01, figure.root.position);
+  return { root: figure.root, turn: VIEWS[slot].turn, own: VIEWS[slot] };
+}
+
+async function thing(id) {
+  const [what, ...rest] = id.split('-');
+  const name = rest.join('-');
+  if (what === 'monster') return monster(name);
+  if (what === 'utstyr') return gear(name);
+  if (what === 'del') return { root: shaped(name), turn: 0.55, high: 0.25 };
+  if (what === 'skatt') return treasure(name);
+  if (what === 'dyr') return animal(name);
+  if (what === 'evne') return { root: memoryCard(name), turn: 0.25 };
+  if (what === 'hatt') return { root: hatMesh(name), turn: 0.45, high: 0.3 };
+  if (what === 'minne') return { root: keepsake(name, 1.1), turn: 0.4, high: 0.5 };
+  if (what === 'ting') { const good = GOODS.find((g) => g.id === name); return good.slot === 'trail' ? null : worn(good); }
+  if (id === 'nugget') return { root: new THREE.Mesh(paint(nuggetMesh().geometry, '#ffb21e', 0.1), roomPaint()), turn: 0.4, high: 0.2 };
+  if (id === 'pokal') return { root: cup(), turn: 0.3, high: 0.15 };
+  if (id === 'jungelgull') return { root: shaped('gull'), turn: 0.5, high: 0.1 };
+  if (id === 'venn-max') {
+    const figure = new Figure(await loadFigure('./figurer/max.glb'), lit(0.8), { own: true });
+    figure.uniforms.uFur.value = 1;
+    const first = Object.keys(figure.actions)[0];
+    if (first) figure.play(figure.actions.Sitt ? 'Sitt' : first);
+    figure.update(0.3, figure.root.position);
+    return { root: figure.root, turn: 0.6 };
+  }
+  return null;
+}
+
+// Rammen rundt det som er tegnet, i punkter.
+function bounds() {
+  const c = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE });
+  const pen = c.getContext('2d', { willReadFrequently: true });
+  pen.drawImage(renderer.domElement, 0, 0);
+  const { data } = pen.getImageData(0, 0, SIZE, SIZE);
+  let [l, t, r, b] = [SIZE, SIZE, -1, -1];
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (data[(y * SIZE + x) * 4 + 3] > 40) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+  return { l, t, r, b };
+}
+
+// Sporene etter hendene finnes bare i bevegelse, så de tegnes her.
+const TRAILS = {
+  'ting-mynter': (pen, r, k) => {
+    const wide = [1, 0.55, 0.9, 0.3][k % 4];
+    for (const [q, c] of [[1, '#b86a0c'], [0.88, '#ffd04a'], [0.66, '#e79a1e'], [0.58, '#ffd970']]) { pen.beginPath(); pen.ellipse(0, 0, r * q * wide, r * q, 0, 0, 7); pen.fillStyle = c; pen.fill(); }
+  },
+  'ting-strossel': (pen, r, k) => { pen.rotate(k * 2.1); pen.beginPath(); pen.roundRect(-r * 1.15, -r * 0.42, r * 2.3, r * 0.84, r * 0.42); pen.fillStyle = ['#ff4f8a', '#ffd23f', '#35c98a', '#3f86ff'][k % 4]; pen.fill(); },
+  'ting-piksler': (pen, r, k) => { for (const [q, c] of [[1.7, ['#1fe0d2', '#ff3fa4', '#ff9a1c'][k % 3]], [0.8, '#ffffff']]) { pen.fillStyle = c; pen.fillRect(-r * q / 2, -r * q / 2, r * q, r * q); } },
+};
+function trail(draw, cell) {
+  const c = Object.assign(document.createElement('canvas'), { width: cell, height: cell });
+  const pen = c.getContext('2d');
+  pen.scale(cell / 192, cell / 192);
+  for (let k = 0; k < 11; k++) { const t = k / 10; pen.save(); pen.translate(24 + 142 * t, 152 - 116 * t ** 1.4 + 20 * Math.sin(k * 2.3)); draw(pen, 9 + 15 * t, k); pen.restore(); }
+  return c.toDataURL('image/png');
+}
+
+// Svarer med bildet, eller null når tingen ikke kan tas bilde av her.
+window.shot = async (id, cell) => {
+  if (TRAILS[id]) return trail(TRAILS[id], cell);
+  scene.clear();
+  const got = await thing(id);
+  if (!got) return null;
+  const { root, turn = 0, tilt = 0, high = 0, top = 1, own = null } = got;
+  const holder = new THREE.Group();
+  holder.rotation.z = tilt;
+  if (!own) { root.rotation.y += turn; holder.add(root); scene.add(holder); }
+  scene.updateMatrixWorld(true);
+  // Gløden er tegnet som lys oppå det som er bak, og det finnes ikke her. Den males på etterpå.
+  root.traverse((o) => { o.frustumCulled = false; if ((id.startsWith('utstyr') || got.glow === false) && o.material?.blending === THREE.AdditiveBlending) o.visible = false; });
+  const look = (middle, far, side = 0, up = high) => { camera.position.set(middle.x + side, middle.y + far * up, middle.z + far); camera.lookAt(middle.x + side, middle.y, middle.z); renderer.render(scene, camera); };
+  if (own) {
+    camera.position.set(own.side ?? 0, own.view[2], own.view[1] * (own.near ?? 1.25));
+    camera.lookAt(own.side ?? 0, own.view[0], 0);
+    renderer.render(scene, camera);
+  } else {
+    // Først langt unna, så nærmere og nærmere, til den fyller bildet.
+    const middle = new THREE.Vector3(0, 0.5, 0);
+    const across = (far) => 2 * far * Math.sqrt(1 + high * high) * Math.tan((camera.fov * Math.PI) / 360); // meter fra kant til kant
+    let far = 200;
+    let edge = null;
+    for (let i = 0; i < 10; i++) {
+      look(middle, far);
+      edge = bounds();
+      if (edge.r < 0) { far *= 0.55; continue; }
+      const { l, t, r, b } = edge;
+      const unit = across(far) / SIZE;
+      middle.x += ((l + r) / 2 - SIZE / 2) * unit;
+      middle.y -= ((t + b) / 2 - SIZE / 2) * unit;
+      const fill = Math.max(r - l, b - t) / SIZE;
+      if (i > 5 && Math.abs(fill - 0.92) < 0.03) break;
+      far *= THREE.MathUtils.clamp(fill / 0.92, 0.06, 1.4);
+    }
+    // Av de høye er bare den øverste delen med, så ansiktet blir stort nok.
+    if (top < 1) {
+      look(middle, far);
+      const { l, t, r, b } = bounds();
+      const unit = across(far) / SIZE;
+      const [wide, tall] = [(r - l) * unit, (b - t) * unit];
+      middle.y += (tall * (1 - top)) / 2;
+      far *= Math.max(Math.min(wide, tall * top * 1.1), tall * top) / 0.94 / across(far);
+    }
+    look(middle, far);
+  }
+  const c = Object.assign(document.createElement('canvas'), { width: cell, height: cell });
+  const pen = c.getContext('2d');
+  pen.imageSmoothingQuality = 'high';
+  const s = cell / 192;
+  if (id === 'utstyr-skjold4') {
+    const glow = pen.createRadialGradient(cell / 2, cell / 2, 20 * s, cell / 2, cell / 2, cell / 2);
+    glow.addColorStop(0, 'rgba(255, 226, 120, 1)'); glow.addColorStop(0.55, 'rgba(255, 196, 60, .8)'); glow.addColorStop(1, 'rgba(255, 180, 40, 0)');
+    pen.fillStyle = glow; pen.fillRect(0, 0, cell, cell);
+    pen.drawImage(renderer.domElement, 20 * s, 20 * s, cell - 40 * s, cell - 40 * s);
+  } else pen.drawImage(renderer.domElement, 0, 0, cell, cell);
+  if (own?.near) { // bare hånden, ikke det som så vidt vises av kroppen
+    pen.clearRect(0, 0, 26 * s, cell);
+    const hand = pen.getImageData(0, 0, cell - 40 * s, cell);
+    pen.clearRect(0, 0, cell, cell);
+    pen.putImageData(hand, 40 * s, 22 * s);
+  }
+  const badge = BADGES[id.slice(7)];
+  if (badge) {
+    pen.save(); pen.translate(136 * s, 132 * s); pen.scale(1.35 * s, 1.35 * s);
+    pen.lineJoin = 'round'; pen.lineWidth = 9; pen.strokeStyle = '#2a2420'; pen.stroke(new Path2D(badge));
+    pen.fillStyle = { ild: '#ff7a24', strom: '#a566ff', syre: '#6fd61e' }[id.slice(7)]; pen.fill(new Path2D(badge)); pen.restore();
+  }
+  if (id === 'utstyr-snurr') for (const [r, w] of [[76, 9], [58, 5]]) for (const a of [0.2, Math.PI + 0.2]) {
+    pen.beginPath(); pen.ellipse(cell / 2, cell / 2, r * s, r * 0.5 * s, 0.35, a, a + 2.3); pen.lineCap = 'round'; pen.lineWidth = w * s; pen.strokeStyle = '#ff8a1e'; pen.stroke();
+  }
+  if (id === 'utstyr-lyn') for (const [w, colour] of [[14, '#2f8fe8'], [6, '#d8f2ff']]) {
+    pen.beginPath(); [[18, 26], [70, 58], [58, 78], [112, 104], [98, 122], [170, 168]].forEach(([x, y]) => pen.lineTo(x * s, y * s));
+    pen.lineJoin = 'miter'; pen.lineWidth = w * s; pen.strokeStyle = colour; pen.stroke();
+  }
+  if (['nugget', 'jungelgull', 'pokal'].includes(id)) for (const [x, y, r] of { nugget: [[66, 58, 22], [128, 100, 12]], jungelgull: [[88, 40, 18], [116, 104, 11]], pokal: [[62, 42, 18], [120, 70, 10]] }[id]) {
+    pen.beginPath();
+    for (let k = 0; k < 8; k++) { const [a, q] = [(k * Math.PI) / 4, (k % 2 ? 0.22 : 1) * r * s]; pen.lineTo(x * s + q * Math.sin(a), y * s - q * Math.cos(a)); }
+    pen.closePath(); pen.fillStyle = '#fffbe2'; pen.fill();
+  }
+  return c.toDataURL('image/png');
+};
+window.ready = true;
+</script>

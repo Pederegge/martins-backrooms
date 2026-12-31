@@ -6,6 +6,7 @@ import { between } from './smaatt.js';
 
 const { clamp, lerp, smoothstep: smooth } = THREE.MathUtils;
 const [ROCKS, COMETS] = [80, 7];
+const LOW = 28;             // så mange ganger sin egen størrelse unna får en stein færre flater
 const AHEAD = 420;           // så langt framme dukker steinene opp
 const SPEED = 36;            // meter i sekundet
 const [TURN, CLIMB] = [0.42, 0.32]; // radianer i sekundet med stikka helt ute
@@ -18,8 +19,9 @@ export const NOSE = 0.21;     // siktet på glasset står litt over rett fram, o
 const TAIL = new THREE.Vector3(-0.55, -0.12, 0.83).normalize(); // halene peker bort fra sola
 
 // Steinene: en kule med bulker og groper, i lyset fra sola.
-function rocks() {
-  const ball = new THREE.IcosahedronGeometry(1, 3);
+// `fine` er hvor mange flater den har. De som er langt unna, får færre, og det ser du ikke, for lyset er like mykt på begge.
+function rocks(fine) {
+  const ball = new THREE.IcosahedronGeometry(1, fine);
   const at = ball.attributes.position;
   const p = new THREE.Vector3();
   const wave = (x, y, z) => Math.sin(x * 2.3 + 1.1) * Math.sin(y * 2.9 + 0.4) * Math.sin(z * 2.6 + 2.2);
@@ -38,8 +40,7 @@ function rocks() {
     shared.get(key(i)).add(p.fromBufferAttribute(normal, i));
   }
   for (let i = 0; i < at.count; i++) normal.setXYZ(i, ...shared.get(key(i)).clone().normalize());
-  const spin = new THREE.InstancedBufferAttribute(Float32Array.from({ length: ROCKS * 4 }, (_, i) => (i % 4 === 3 ? between(-0.5, 0.5) : Math.random() - 0.5)), 4);
-  ball.setAttribute('spin', spin);
+  ball.setAttribute('spin', new THREE.InstancedBufferAttribute(new Float32Array(ROCKS * 4), 4));
   const m = new THREE.InstancedMesh(ball, new THREE.ShaderMaterial({
     uniforms: { ...shader({}, '').uniforms, uSun: { value: new THREE.Vector3(0, 1, 0) } },
     vertexShader: /* glsl */`
@@ -136,9 +137,11 @@ export class Flight {
     this.away = new THREE.Group();   // det som er så langt borte at det bare svinger
     this.field = new THREE.Group();  // det du flyr forbi
     group.add(this.away, this.field);
-    this.rocks = rocks();
+    this.rocks = rocks(3);
+    this.far = rocks(1);
+    this.far.material = this.rocks.material;
     this.comets = comets();
-    this.field.add(this.rocks, this.comets);
+    this.field.add(this.rocks, this.far, this.comets);
     this.field.visible = false;
     this.at = new THREE.Vector3();
     this.yaw = this.pitch = this.turning = this.climbing = 0;
@@ -153,7 +156,7 @@ export class Flight {
     this.matrix = new THREE.Matrix4();
     this.size = new THREE.Vector3();
     this.list = [
-      ...Array.from({ length: ROCKS }, () => ({ at: new THREE.Vector3(), pace: new THREE.Vector3() })),
+      ...Array.from({ length: ROCKS }, () => ({ at: new THREE.Vector3(), pace: new THREE.Vector3(), spin: [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5, between(-0.5, 0.5)] })),
       ...Array.from({ length: COMETS }, () => ({ comet: true, at: new THREE.Vector3(), pace: new THREE.Vector3() })),
     ];
   }
@@ -255,6 +258,7 @@ export class Flight {
 
   fly(delta) {
     const to = new THREE.Vector3();
+    let tails = false; // er noen av kometene fortsatt foran deg? Ellers tegnes de ikke
     for (const o of this.list) {
       o.at.addScaledVector(o.pace, delta);
       to.subVectors(o.at, this.at);
@@ -271,17 +275,23 @@ export class Flight {
         this.onPass?.(o);
       }
       const along = to.dot(this.way);
+      if (o.comet) tails ||= along > -150;
       if (along < (o.comet ? -150 : -25) && !this.leaving) this.lay(o, AHEAD * between(0.96, 1.05));
     }
+    this.comets.visible = tails || !this.leaving;
     this.write();
   }
 
   write() {
-    const { rocks: { instanceMatrix }, comets: { geometry: { attributes: { place, kind } } } } = this;
-    const { array } = instanceMatrix;
+    const { rocks, far, comets: { geometry: { attributes: { place, kind } } } } = this;
+    const to = new THREE.Vector3();
+    rocks.count = far.count = 0;
     this.list.forEach((o, i) => {
-      const k = i * 16;
       if (!o.comet) {
+        const along = to.subVectors(o.at, this.at).dot(this.way);
+        if (along < -25) return; // den er bak deg
+        const mesh = to.length() > o.size * LOW ? far : rocks, n = mesh.count++, k = n * 16, { array } = mesh.instanceMatrix;
+        mesh.geometry.attributes.spin.array.set(o.spin, n * 4);
         array[k] = o.size; array[k + 5] = o.size; array[k + 10] = o.size; array[k + 15] = 1;
         array[k + 12] = o.at.x; array[k + 13] = o.at.y; array[k + 14] = o.at.z;
         return;
@@ -292,7 +302,11 @@ export class Flight {
       place.setXYZW(j + COMETS, o.at.x, o.at.y, o.at.z, o.seed);
       kind.setXYZ(j + COMETS, 0, o.size * 9, o.tint);
     });
-    instanceMatrix.needsUpdate = place.needsUpdate = kind.needsUpdate = true;
+    for (const mesh of [rocks, far]) {
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.needsUpdate = mesh.geometry.attributes.spin.needsUpdate = true;
+    }
+    place.needsUpdate = kind.needsUpdate = true;
   }
 
   // Vrir rommet motsatt av jageren.

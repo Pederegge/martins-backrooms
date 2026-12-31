@@ -81,7 +81,7 @@ export class Breaker {
           // Nede ved foten følger den bølgene i sjøen. Høyere opp er flaten bulkete og full av drag.
           float up = smoothstep(0.02, 0.2, f.y / max(uWall.y, 1.0));
           float lip = smoothstep(${PARTS[0].toFixed(1)}, ${(PARTS[0] + PARTS[1]).toFixed(1)}, position.z);
-          Swell s = swellAt(p.xz, uTime, 0.5, distance(p, cameraPosition), uWild);
+          Swell s = swellAt(p.xz, uTime, vec2(0.65, 0.5), distance(p, cameraPosition), uWild);
           p.y += s.move.y * (1.0 - up);
           float a = position.z * 0.55 - uTime * 2.1;
           float bulge = sin(x * 0.23 + 1.7 * sin(a * 0.31)) * sin(a * 0.7 + x * 0.05) + 0.6 * sin(x * 0.61 + a) * sin(a * 1.3 - x * 0.12);

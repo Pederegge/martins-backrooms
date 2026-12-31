@@ -3,9 +3,8 @@
 import * as THREE from 'three';
 import { DUSTY, KIND, air } from './ruinlys.js';
 import { PUSH, shared } from './flater.js';
-import { LIGHT } from './svake.js';
 
-const WIDE = LIGHT ? 1024 : 2048;
+const WIDE = 2048;
 export const shading = { uShadeMap: { value: null }, uShadeView: { value: new THREE.Matrix4() }, uShadeOn: { value: 0 } };
 
 // Hvor mye av sola som når fram til et sted, fra 0 til 1.

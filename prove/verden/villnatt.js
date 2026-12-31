@@ -4,11 +4,13 @@ import * as THREE from 'three';
 import { Fires } from './bakkelys.js';
 import * as look from './flater.js';
 import { shared } from './flater.js';
-import { SHAPES } from './hytte.js';
-import { Pile, gritMany, setMood } from './ruinlys.js';
+import { SHAPES } from './byggedeler.js';
+import { Pile, air, gritMany, setMood } from './ruinlys.js';
 import { rich } from './dagslys.js';
+import { Smoke } from './villroyk.js';
 import { DECKS, FIRE, MUSHROOMS, PIER, RUIN, ground } from './villmark.js';
 import { night } from './villstoff.js';
+import { Closest } from './naert.js';
 
 // [sekunder, fra, til, hvor mye natt fra og til, hva som skygger etterpå]. Lyset bytter mellom sol og måne mens det er mørkest.
 const DAY = [
@@ -27,6 +29,7 @@ const NIGHT = 5;
 const HASTE = 20;   // så mye fortere går det når du slår på gongen
 const FOG = [[0.4, 0.42, 0.34], [0.05, 0.08, 0.105]];
 const LAMP = [2.2, 1.2, 0.48];
+const MIST = { thick: 1.1, low: new THREE.Vector3(0.022, 0.085, 0.085), glow: new THREE.Vector3(0.05, 0.19, 0.18) }; // disen når UFO-en er her: hvor mye tettere det blir, og fargen lyset gir den
 export const GONG = { x: 80.4, z: 86.4, turn: -2.07, high: 1.25 };
 
 // Lyktene langs stiene, på brygga og oppe i trærne: x, z, veien de peker, og høyden når de ikke står på bakken.
@@ -43,19 +46,61 @@ const SHROOMS = [[1, [0.9, 0.35, 0.2]], [8, [0.15, 0.75, 0.95]], [12, [0.9, 0.6,
 let where = { step: 0, time: 0 }; // tiden på døgnet huskes når du går ut og inn igjen
 
 export class Nightfall {
-  constructor(chapter) {
+  // pace(steget) er hvor fort tiden går. Uten den går døgnet som det pleier, og fortsetter der det var sist.
+  constructor(chapter, pace = null) {
     const { game, bane } = chapter;
+    this.pace = pace;
+    if (pace) { this.usual = where; where = { step: 0, time: 0 }; }
     Object.assign(this, { chapter, game, bane, haste: 0, ring: 0, fires: null });
     this.lamps = this.posts();
     this.gong = this.makeGong();
     const { group } = chapter;
     group.add(this.lamps, this.gong);
+    if (!pace) group.add((this.smoke = new Smoke()).mesh);
     // Tar nettleseren en pause, settes lyset tilbake etterpå.
-    bane.relight = () => { this.shadow = null; this.light(); };
+    bane.relight = () => { if (bane.aloft) { chapter.top.relight(); return; } this.shadow = null; this.light(); };
     this.light();
   }
 
   get dark() { return night.value; }
+
+  get step() { return where.step; }
+
+  // Sekunder til det begynner å bli mørkt.
+  get daylight() { return where.step ? 0 : (DAY[0][0] - where.time) / this.pace(0); }
+
+  // Rett til et steg: 0 er dag, og 6 er begynnelsen på morgenen.
+  jump(step) { where = { step, time: 0 }; this.haste = 0; this.hurried = false; this.light(); }
+
+  // Kommer du ned fra toppen, er det like sent her som der.
+  to(step, time) { where = { step, time }; this.haste = 0; this.hurried = false; this.shadow = null; this.light(); }
+
+  // Klokka i jungelen, slik den sendes til vennene, og slik den som eier stedet har den.
+  get clock() { return [where.step, where.time]; }
+
+  follow([step, time]) {
+    if (this.pace || this.locked || this.bane.aloft || !DAY[step] || !(time >= 0) || time > DAY[step][0]) return;
+    if (step === where.step && Math.abs(time - where.time) < 4) return;
+    where = { step, time };
+    this.light();
+  }
+
+  // Dis mellom trærne, fra 0 til 1. Den kommer og går med UFO-en, og lyset fra strålen gir den farge.
+  haze(much) {
+    if (much === (this.mist ?? 0)) return;
+    this.mist = much;
+    this.light();
+  }
+
+  // Det blir natt på noen sekunder, og ingenting kan stoppe det. Er det på vei mot morgen, snur det.
+  fall() {
+    this.locked = this.told = true;
+    if (where.step === NIGHT) return;
+    if (where.step === 0) where = { step: 1, time: 0 };
+    else if (where.step > NIGHT) { const back = DAY.length - where.step; where = { step: back, time: DAY[back][0] * (1 - where.time / DAY[where.step][0]) }; }
+    this.haste = NIGHT;
+    this.hurried = true;
+  }
 
   posts() {
     const pile = new Pile();
@@ -77,6 +122,7 @@ export class Nightfall {
     g.instanceCount = LAMPS.length;
     const mesh = new THREE.Mesh(g, rich(gritMany(this.bane.scenery.plank, { pale: 0.5, bright: 2.3 }), { relief: 0.02, moss: 0.2, worn: 0.3 }));
     mesh.frustumCulled = false;
+    this.closest = new Closest(g, ['place', 'turn'], this.spots.map(([x, , z]) => ({ x, z })), 26);
     return mesh;
   }
 
@@ -112,10 +158,16 @@ export class Nightfall {
 
   light() {
     const { bane } = this;
+    if (bane.aloft) return; // oppe over løvet er det topp.js som styrer lyset
     const [seconds, a, b, from, to] = DAY[where.step];
     const part = where.time / seconds;
     const smooth = part * part * (3 - 2 * part);
     setMood(a, b, smooth);
+    if (this.mist) {
+      air.uThick.value *= 1 + MIST.thick * this.mist;
+      air.uLow.value.lerp(MIST.low, this.mist);
+      air.uGlowing.value.lerp(MIST.glow, this.mist);
+    }
     night.value = from + (to - from) * smooth;
     const sun = where.step <= 3 || where.step > 7;
     const wanted = sun ? 'sun' : 'moon';
@@ -123,17 +175,20 @@ export class Nightfall {
     const n = night.value;
     shared.uFogColour.value.setRGB(...FOG[0].map((c, i) => c + (FOG[1][i] - c) * n), THREE.LinearSRGBColorSpace);
     const { rays, pollen, flutter, parrots, flies, eyes, sky } = bane.scenery;
+    eyes.visible = Boolean(this.pace) && n > 0.01; // øyne i buskene er bare med der det kommer monstre
     rays.visible = where.step < 2 || where.step > 8;
     for (const m of [pollen, flutter, parrots.group]) m.visible = n < 0.6;
-    for (const m of [flies, eyes, sky]) m.visible = n > 0.01;
+    for (const m of [flies, sky]) m.visible = n > 0.01;
     bane.air = n > 0.5 ? 'jungelnatt' : 'dag';
   }
 
   // Svarer ja hvis gongen er så nær at du kan slå på den.
   get near() { const { head } = this.game; return Math.hypot(head.x - GONG.x, head.z - GONG.z) < 2.1; }
 
-  strike(hard = 0.7) {
-    if (this.ring > 1.2) return;
+  // tells er usant når det var en venn som slo.
+  strike(hard = 0.7, tells = true) {
+    if (this.locked || this.ring > 1.2 || (this.pace && where.step)) return;
+    if (tells) this.onStrike?.();
     const { game } = this;
     const at = [GONG.x, this.gong.position.y + GONG.high, GONG.z];
     this.ring = 2.4;
@@ -149,14 +204,16 @@ export class Nightfall {
   }
 
   update(delta) {
+    this.closest.update(this.game?.head ?? this.chapter.game.head);
     const { game } = this;
+    this.smoke?.update(game.head, night.value);
     if (this.hurried && where.step === this.haste) { this.hurried = false; this.haste = 0; }
     const before = where.step;
-    where.time += delta * (this.hurried ? HASTE : 1);
+    where.time += delta * (this.hurried ? HASTE : this.pace?.(where.step) ?? 1);
     while (where.time >= DAY[where.step][0]) { where.time -= DAY[where.step][0]; where.step = (where.step + 1) % DAY.length; if (this.hurried && where.step === this.haste) where.time = 0; }
     if (where.step !== before || (where.step !== 0 && where.step !== NIGHT)) this.light();
     if (before !== where.step) {
-      if (where.step === 2 && !this.told) { this.told = true; game.say('Night is coming!\nFollow the lights.', 4); }
+      if (where.step === 2 && !this.told) { this.told = true; game.say(this.pace ? 'Night is coming!\nGet up high.' : 'Night is coming!\nFollow the lights.', 4); }
       if (where.step === 9) game.sound?.from('papegoye', [game.head.x + 8, game.head.y + 6, game.head.z - 8], { level: 1.2, reach: 6 });
     }
     // Figurene får nytt lys når det skifter.
@@ -192,6 +249,7 @@ export class Nightfall {
 
   leave() {
     this.bane.relight = null;
+    if (this.usual) where = this.usual;
     night.value = 0;
     this.fires?.dispose();
   }

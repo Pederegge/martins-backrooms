@@ -1,5 +1,6 @@
 // Strømmen i ruinbyen: transformatoren som mangler to deler, delene, kablene på bakken og de store håndtakene.
-// Du finner delene, setter dem på plass med hendene, slår på hovedbryteren, og så går det strøm til porten.
+// Du finner delene én om gangen, setter dem på plass med hendene, drar i den store spaken, og da åpner porten seg.
+// Bare det du skal til nå, har lys over seg.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { CABLES, PARTS, STATION, base } from './ruinby.js';
@@ -8,20 +9,20 @@ import { LAMP, Pile, WARN, air } from './ruinlys.js';
 const GRIP = 0.42;           // så nær håndtaket må hånden være
 export const NEAR = 2.8;     // og så nær du må stå på skjermen
 const PULL = 0.5;            // så langt må hånden ned, i meter
-const SNAP = 0.6;            // så nær holderen må delen være før den går på plass
+const SNAP = 0.8;            // så nær holderen må delen være før den går på plass
 // Slitt industri: mørk maling, bart stål og gummi. Det som er klart til bruk, har én liten varm lampe, og fare er mørkerød.
 const WARM = new THREE.Color(LAMP);
 const OFF = new THREE.Color('#1d1a17');
 const mix = THREE.MathUtils.lerp;
 const way = new THREE.Vector3();
 
-// En lysstripe opp i lufta, så du ser langt unna hvor noe er.
-export function pillar(colour) {
-  return new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.1, 34, 10, 1, true).translate(0, 18, 0), new THREE.ShaderMaterial({
+// En lysstripe opp i lufta, så du ser langt unna hvor noe er. high er hvor høy den er. Den blir bredere med avstanden, så den ikke forsvinner.
+export function pillar(colour, high = 34, strong = 0.2) {
+  return new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.1, high, 10, 1, true).translate(0, high / 2 + 1, 0), new THREE.ShaderMaterial({
     uniforms: { uTint: { value: colour.clone() }, uMuch: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
+    vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main() { vUv = uv; float far = length((modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz); vec4 p = modelViewMatrix * vec4(position * vec3(1.0 + 0.03 * far, 1.0, 1.0 + 0.03 * far), 1.0); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }',
     fragmentShader: `uniform vec3 uTint; uniform float uMuch; varying vec2 vUv; varying vec3 vN, vV;
-      void main() { float e = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uTint * uMuch * 0.2 * e * e * pow(1.0 - vUv.y, 1.6) * smoothstep(1.5, 9.0, length(vV)), 1.0);
+      void main() { float e = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uTint * uMuch * ${strong.toFixed(2)} * e * e * pow(1.0 - vUv.y, 1.6) * smoothstep(1.5, 9.0, length(vV)), 1.0);
       #include <colorspace_fragment>
       }`,
   }));
@@ -185,7 +186,7 @@ export class Power {
       group.add(m);
       return m;
     });
-    this.beam = pillar(WARM);
+    this.beam = pillar(WARM, 95, 0.6);
     this.beam.position.set(x, y, z);
     group.add(this.hint, this.beam);
     this.main = new Lever({ x: x + 2.6, z: z - 0.2, h: 0 }, mats);
@@ -202,7 +203,7 @@ export class Power {
       cabinet.box([0, 1.31, 0.05], [0.8, 0.05, 0.4], { tint: [0.42, 0.43, 0.41] });
       const home = new THREE.Group();
       home.position.copy(at);
-      const beam = pillar(WARM);
+      const beam = pillar(WARM, 95, 0.6);
       const mesh = partModel(KINDS[i], mats);
       mesh.position.copy(at).y += 0.82;
       const glow = look.billboards([{ place: [at.x, at.y + 0.82, at.z, 0], size: [1.5, 1.5], tint: [0.6, 0.5, 0.34, 0] }], look.halo());
@@ -212,10 +213,34 @@ export class Power {
     });
     this.cables = CABLES.map((points) => cable(points, bane));
     for (const c of this.cables) group.add(c.mesh);
-    this.cables[0].uniforms.uFlow.value = 0.55;
+    // Den nærmeste kommer først.
+    this.parts.sort((a, b) => b.place.z - a.place.z);
+  }
+
+  // Delene er der de var da du gikk. list er i samme rekkefølge som KINDS, og on er sant når strømmen er på.
+  recall(list, on) {
+    for (const part of this.parts) {
+      const { state, side } = list[KINDS.indexOf(part.kind)];
+      if (state === 'ligger') continue;
+      Object.assign(part, { state, side, fresh: 1 });
+      part.beam.visible = part.glow.visible = false;
+      if (state !== 'inne') continue;
+      const socket = this.sockets.find((s) => s.kind === part.kind);
+      socket.full = true;
+      part.slide = 1;
+      part.mesh.position.copy(socket.at);
+      this.lamps[KINDS.indexOf(part.kind)].material.color.set(LAMP);
+    }
+    if (!on) return;
+    this.stage = 'på';
+    Object.assign(this.main, { live: true, done: true, value: 1 });
+    this.main.show();
   }
 
   get found() { return this.parts.filter((p) => p.state !== 'ligger').length; }
+
+  // Den delen du skal finne nå.
+  get next() { return this.parts.find((p) => p.state === 'ligger'); }
 
   get placed() { return this.parts.filter((p) => p.state === 'inne').length; }
 
@@ -229,6 +254,7 @@ export class Power {
       const { mesh } = part;
       if (part.state === 'ligger') {
         mesh.rotation.y += delta * 0.9;
+        part.beam.visible = part === this.next;
         if (part.home.rotation.y === 0) part.home.rotation.y = 0.001 + Math.atan2(part.at.x - head.x, part.at.z - head.z);
         const near = game.inVR ? Object.values(hands).some((h) => h.position.distanceTo(mesh.position) < 0.55) : Math.hypot(head.x - part.at.x, head.z - part.at.z) < 1.5 && Math.abs(head.y - 0.75 - part.y) < 1.2;
         if (!near) continue;
@@ -252,7 +278,9 @@ export class Power {
           mesh.rotation.set(0, Math.atan2(game.forward.x, game.forward.z), 0.15);
         }
         const socket = this.sockets.find((s) => s.kind === part.kind);
-        const reach = game.inVR ? h && mesh.position.distanceTo(socket.at) < SNAP : head.distanceTo(socket.at) < NEAR && (game.keys.has('Space') || game.keys.has('Enter') || game.mouseDown) && !this.waits;
+        // Når den første er på plass, følger den andre etter av seg selv.
+        const along = this.placed > 0 && !this.waits && head.distanceTo(socket.at) < NEAR;
+        const reach = along || game.inVR ? along || (h && mesh.position.distanceTo(socket.at) < SNAP) : head.distanceTo(socket.at) < NEAR && (game.keys.has('Space') || game.keys.has('Enter') || game.mouseDown) && !this.waits;
         if (!reach) continue;
         this.waits = 0.5;
         part.state = 'inne';
@@ -279,11 +307,12 @@ export class Power {
     this.waits = Math.max(0, (this.waits ?? 0) - delta);
     if (this.stage === 'deler' && this.parts.every((p) => p.state === 'inne' && p.slide === 1)) { this.stage = 'bryter'; this.main.live = true; this.main.show(); }
     if (this.stage === 'bryter' && this.main.update(delta, game)) { this.stage = 'på'; event = { what: 'strøm' }; }
-    this.beam.visible = this.stage === 'deler';
+    const home = this.stage === 'deler' && !this.next; // du har begge, og skal til maskinen
+    this.beam.visible = home;
     this.hint.visible = this.stage === 'deler' && this.parts.some((p) => p.state === 'med');
     const [first, second] = this.cables.map((c) => c.uniforms.uFlow);
     const on = this.stage === 'på' ? 1 : 0;
-    first.value += (0.55 * (1 - on) - first.value) * Math.min(1, delta * 2);
+    first.value += ((home ? 0.55 : 0) - first.value) * Math.min(1, delta * 2);
     second.value += (on - second.value) * Math.min(1, delta * 1.2);
     return event;
   }

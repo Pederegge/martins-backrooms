@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
-import { CELL, SEA } from './bane.js';
+import { CELL, SEA, SIZE } from './bane.js';
 import * as look from './flater.js';
 import { Massive } from './massiv.js';
+import { SeaDoor } from './sjodor.js';
 import { rollC as roll } from './smaatt.js';
 
 export const DROP = 25;       // så høyt over vannet du slippes, i meter
@@ -14,14 +15,14 @@ const WHALE = { colour: [0.12, 0.75, 0.95], reach: 13 };
 const IDOL = { colour: [0.95, 0.34, 0.75], reach: 21, lamp: [-1.2, 4.2, 2.6] };
 const WRECK = { colour: [0.35, 1, 0.6], reach: 13 };
 const GATE = { colour: [0.2, 1, 0.45], reach: 10 };
-const KINDS = [WHALE, IDOL, WRECK];
 
-// Perlene i kartet ligger ved hver sin ting, i den rekkefølgen de står i.
+// relics er stedene til skjelettet, hodet og vraket. Perlene har hver sin farge, og ligger ved et av dem eller for seg selv, se sinkPearls.
 function places(bane) {
-  const at = (t) => new THREE.Vector3((t.x + 0.5) * CELL, -SEA, (t.y + 0.5) * CELL);
-  const pearls = bane.things.filter((t) => t.type === 'perle').slice(0, KINDS.length).map((t, i) => ({ kind: KINDS[i], at: at(t) }));
+  const at = (t) => { const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]; return new THREE.Vector3(x, -bane.deepAt(x, z), z); };
+  const pearls = bane.things.filter((t) => t.type === 'perle' && !t.borne).map((t, i) => ({ kind: { colour: glowOf(i) }, at: at(t) }));
   const gate = bane.things.find((t) => t.type === 'portal');
-  return { pearls, gate: gate && { kind: GATE, at: at(gate) } };
+  const relics = bane.relics?.map(at) ?? pearls.map((p) => p.at);
+  return { pearls, relics, gate: gate && { kind: GATE, at: at(gate) } };
 }
 
 // --- Svermene ---
@@ -32,11 +33,14 @@ function swarmShape() {
   return mergeGeometries([bell, ...threads]);
 }
 
+// Hvor mye manetene lyser. De slukner når en ål våkner.
+export const hush = { value: 1 };
+
 // Hver sverm driver samlet, og hver manet pulserer for seg selv. Kommer du nær, viker de unna.
 const swarmLook = () => new THREE.ShaderMaterial({
-  uniforms: look.shared, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  uniforms: { ...look.shared, uHush: hush }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
   vertexShader: /* glsl */`
-    uniform float uTime, uFog;
+    uniform float uTime, uFog, uHush;
     attribute vec4 place, off; attribute vec3 tint;
     varying vec3 vLight;
     void main() {
@@ -53,14 +57,14 @@ const swarmLook = () => new THREE.ShaderMaterial({
       vec3 away = centre - cameraPosition;
       float d = length(away);
       centre += away / max(d, 0.01) * 1.6 * smoothstep(2.6, 0.3, d);
-      vec3 at = centre + p * (0.05 + 0.09 * fract(s * 11.0));
+      vec3 at = centre + p * (0.05 + 0.09 * fract(s * 11.0)) * uHush;
       vec3 n = normalize(normal);
       float rim = 1.0 - abs(dot(n, normalize(at - cameraPosition)));
       float bell = step(-0.2, position.y);
       // De lyser lenger enn vannet ellers slipper gjennom, så du ser svermene som stjerner langt der borte.
       float reach = exp(-pow(d * uFog * 0.6, 1.3));
       float pulse = 0.7 + 0.3 * sin(uTime * 0.8 + place.w * 20.0 + off.y);
-      vLight = tint * (bell * (0.25 + 0.95 * rim * rim) + (1.0 - bell) * 0.3 * smoothstep(-3.0, 0.0, position.y)) * reach * pulse * smoothstep(0.25, 0.8, d);
+      vLight = tint * (bell * (0.25 + 0.95 * rim * rim) + (1.0 - bell) * 0.3 * smoothstep(-3.0, 0.0, position.y)) * reach * pulse * smoothstep(0.25, 0.8, d) * uHush;
       gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
     }`,
   fragmentShader: /* glsl */`
@@ -73,9 +77,9 @@ const swarmLook = () => new THREE.ShaderMaterial({
 
 // Et lite lysskjær per manet, så en sverm langt unna blir en tåke av lys.
 const glowLook = () => new THREE.ShaderMaterial({
-  uniforms: look.shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { ...look.shared, uHush: hush }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: /* glsl */`
-    uniform float uTime, uFog;
+    uniform float uTime, uFog, uHush;
     attribute vec4 off; attribute vec4 place2; attribute vec3 tint;
     varying vec3 vLight;
     void main() {
@@ -83,7 +87,7 @@ const glowLook = () => new THREE.ShaderMaterial({
       vec3 heart = place2.xyz + vec3(sin(drift) * 3.0, sin(drift * 1.7) * 1.1, cos(drift * 0.8) * 3.0);
       vec3 at = heart + vec3(off.x * cos(turn) - off.z * sin(turn), off.y, off.x * sin(turn) + off.z * cos(turn));
       float d = distance(at, cameraPosition);
-      vLight = tint * 0.32 * exp(-pow(d * uFog * 0.6, 1.3)) * smoothstep(2.0, 6.0, d);
+      vLight = uHush * tint * 0.32 * exp(-pow(d * uFog * 0.6, 1.3)) * smoothstep(2.0, 6.0, d);
       gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
       gl_PointSize = clamp(420.0 / d, 3.0, 60.0);
     }`,
@@ -101,8 +105,7 @@ function swarms(bane, { pearls, gate }) {
   const from = new THREE.Vector3((start.x + 0.5) * CELL, -5, (start.y + 0.5) * CELL);
   const hearts = [];
   // Svermene ligger som en sti av lys fra der du faller i, og ned til hver perle.
-  for (const { kind, at } of pearls) for (const k of [0.36, 0.72, 0.98]) hearts.push({ at: from.clone().lerp(at.clone().setY(k > 0.9 ? -SEA + 5.5 : -SEA + 4), k), rgb: kind.colour, many: k > 0.9 ? 34 : 24, wide: k > 0.9 ? 4.5 : 2.6 });
-  if (gate) hearts.push({ at: gate.at.clone().setY(-SEA + 6), rgb: gate.kind.colour, many: 26, wide: 4 });
+  for (const { kind, at } of pearls) for (const k of [0.36, 0.72, 0.98]) hearts.push({ at: from.clone().lerp(at.clone().setY(at.y + (k > 0.9 ? 5.5 : 4)), k), rgb: kind.colour, many: k > 0.9 ? 26 : 14, wide: k > 0.9 ? 4.5 : 2.6 });
   hearts.push({ at: from.clone().setY(-7), rgb: [0.4, 0.7, 1], many: 30, wide: 5 });
   const [place, off, tint] = [[], [], []];
   let n = 5;
@@ -127,7 +130,7 @@ function swarms(bane, { pearls, gate }) {
   const p = new THREE.BufferGeometry();
   p.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
   for (const [name, data, size] of [['place2', place, 4], ['off', off, 4], ['tint', tint, 3]]) p.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
-  return [new THREE.Mesh(g, swarmLook()), new THREE.Points(p, glowLook())].map((m) => { m.frustumCulled = false; return m; });
+  return [new THREE.Mesh(g, swarmLook()), new THREE.Points(p, glowLook())].map((m) => { m.frustumCulled = false; m.name = 'sverm'; return m; });
 }
 
 // --- Det som ligger på bunnen ---
@@ -228,13 +231,28 @@ const relic = (kind, at, { map, size = 2, colour = [1, 1, 1], blocks = 0, metal 
 
 // Steiner på bunnen, samlet i ett stykke.
 function rocks(bane, shapes) {
-  const cells = bane.things.filter((t) => ['perle', 'portal', 'bobler'].includes(t.type));
+  const bed = (x, z) => SEA + (bane.abyss?.extra(x, z) ?? 0); // også utenfor kartet
+  const cells = [...bane.things.filter((t) => ['perle', 'portal', 'bobler'].includes(t.type)), ...(bane.relics ?? [])];
   const out = [];
   for (let i = 0; i < 90; i++) {
     const [x, y] = [2 + 28 * roll(i + 0.1), 2 + 28 * roll(i + 0.7)];
-    if (!bane.floorAt(Math.floor(x), Math.floor(y)) || cells.some((t) => Math.hypot(t.x + 0.5 - x, t.y + 0.5 - y) < 2.4)) continue;
+    if (!bane.floorAt(Math.floor(x), Math.floor(y)) || cells.some((t) => Math.hypot(t.x + 0.5 - x, t.y + 0.5 - y) < 2.4) || (bane.sleeper && Math.hypot(bane.sleeper.x + 0.5 - x, bane.sleeper.y + 0.5 - y) < 6)) continue;
     const size = 0.35 + 2.1 * roll(i + 0.4) ** 3;
-    out.push(shapes[`stein${i % 4}`].clone().scale(size * 1.15, size * 0.85, size).rotateY(roll(i) * 6).translate(x * CELL, -SEA + size * 0.15, y * CELL));
+    out.push(shapes[`stein${i % 4}`].clone().scale(size * 1.15, size * 0.85, size).rotateY(roll(i) * 6).translate(x * CELL, size * 0.15 - bed(x * CELL, y * CELL), y * CELL));
+  }
+  // Noen i stupene også. Selve fjellet er i grop.js.
+  for (let i = 0; bane.abyss && i < 70; i++) {
+    const [x, y] = [1.5 + 29 * roll(i + 0.17), 5 + 20 * roll(i + 0.57)];
+    if (bane.abyss.flat(x * CELL, y * CELL, 1.6)) continue;
+    const size = 0.5 + 1.5 * roll(i + 0.37) ** 2;
+    out.push(shapes[`stein${i % 4}`].clone().scale(size * 1.3, size * 0.7, size).rotateY(roll(i) * 6).translate(x * CELL, -size * 0.1 - bed(x * CELL, y * CELL), y * CELL));
+  }
+  // Noen store utenfor kartet, så bunnen ikke ser ut til å ta slutt.
+  for (let i = 0; i < 34; i++) {
+    const [x, y] = [-7 + 46 * roll(i + 0.23), -7 + 46 * roll(i + 0.83)];
+    if (bane.floorAt(Math.floor(x), Math.floor(y))) continue;
+    const size = 0.8 + 3.2 * roll(i + 0.43) ** 2;
+    out.push(shapes[`stein${i % 4}`].clone().scale(size * 1.15, size * 0.85, size).rotateY(roll(i) * 6).translate(x * CELL, size * 0.15 - bed(x * CELL, y * CELL), y * CELL));
   }
   return out;
 }
@@ -244,21 +262,32 @@ export function buildDeep(bane, { shapes, stone, rust, bone }) {
   const out = [];
   const set = (kind, shape, made, at, turn, { shift = [0, 0], tilt = [0, 0], lift = 0 } = {}) => {
     const mesh = new THREE.Mesh(shapes[shape], relic(kind, at.clone().add(new THREE.Vector3(...(kind.lamp ?? [0, 1.8, 0]))), made));
-    mesh.position.set(at.x + shift[0], -SEA + lift, at.z + shift[1]);
+    mesh.position.set(at.x + shift[0], at.y + lift, at.z + shift[1]);
     mesh.rotation.set(tilt[0], turn, tilt[1], 'YXZ');
     out.push(mesh);
   };
-  const [a, b, c] = all.pearls;
-  if (a) set(WHALE, 'hval', { map: bone, size: 1.3, colour: [1.75, 1.65, 1.35], grown: 0.35 }, a.at, 0.5);
-  // Hodet ser mot der du kommer fra, og perla ligger foran munnen.
-  if (b) set(IDOL, 'hode', { map: stone, size: 2.6, blocks: 1.25, eyes: true }, b.at, -0.75, { shift: [Math.sin(-0.75) * -6.6, Math.cos(-0.75) * -6.6], tilt: [0.03, 0.07] });
-  if (c) set(WRECK, 'vrak', { map: rust, size: 2.2, metal: true, colour: [1.3, 1.3, 1.3], grown: 0.5 }, c.at, 2.4, { shift: [-3.2, -4.4], tilt: [0.12, 0.44], lift: 3.1 });
+  const [a, b, c] = all.relics;
+  if (a) set(WHALE, 'hval', { map: bone, size: 1.3, colour: [1.75, 1.65, 1.35], grown: 0.35 }, a, 0.5);
+  // Hodet ser mot der du kommer fra, og det er plass til en perle foran munnen.
+  if (b) {
+    const from = bane.start();
+    const turn = Math.atan2((from.x + 0.5) * CELL - b.x, (from.y + 0.5) * CELL - b.z);
+    set(IDOL, 'hode', { map: stone, size: 2.6, blocks: 1.25, eyes: true }, b, turn, { shift: [Math.sin(turn) * -6.6, Math.cos(turn) * -6.6], tilt: [0.03, 0.07] });
+  }
+  if (c) set(WRECK, 'vrak', { map: rust, size: 2.2, metal: true, colour: [1.3, 1.3, 1.3], grown: 0.5 }, c, 2.4, { shift: [-3.2, -4.4], tilt: [0.12, 0.44], lift: 3.1 });
   if (all.gate) set(GATE, 'port', { map: stone, size: 1.8 }, all.gate.at, 0, { shift: [0, -0.6] });
   const stones = rocks(bane, shapes);
-  if (stones.length) out.push(new THREE.Mesh(mergeGeometries(stones), relic(WHALE, new THREE.Vector3(0, 900, 0), { map: stone, size: 2, colour: [0.8, 0.85, 0.85] })));
+  const cliffs = bane.abyss?.cliffs(SEA, 0, SIZE * CELL) ?? [];
+  const rocky = relic(WHALE, new THREE.Vector3(0, 900, 0), { map: stone, size: 2, colour: [0.8, 0.85, 0.85] });
+  if (stones.length) out.push(new THREE.Mesh(mergeGeometries(stones), rocky));
   // Alt som ligger på bunnen, er fast. Hendene stopper også mot det.
-  bane.massive = new Massive(out);
+  bane.massive = new Massive(out, cliffs.map((g) => new THREE.Mesh(g)));
+  if (cliffs.length) out.push(new THREE.Mesh(mergeGeometries(cliffs), rocky));
   bane.solidAt = (x, y, z) => bane.massive.touches(x, y, z, 0.05);
+  if (all.gate) {
+    bane.seaDoor = new SeaDoor(all.gate.at, relic(GATE, all.gate.at.clone().add(new THREE.Vector3(0, 2.6, 2.4)), { map: rust, size: 1.6, metal: true, colour: [1.5, 1.35, 1.1], grown: 0.5 }), bane.things.filter((t) => t.type === 'perle').map((_, i) => glowOf(i)));
+    out.push(bane.seaDoor.group);
+  }
   out.push(...swarms(bane, all), moon());
   return out;
 }
@@ -334,6 +363,7 @@ export class Plunge {
           #include <colorspace_fragment>
         }`,
     }));
+    this.clouds.renderOrder = this.rain.renderOrder = 2; // over havflaten, ellers skjærer kanten av den gjennom skyene
     this.foam.frustumCulled = this.rain.frustumCulled = false;
     this.foam.visible = false;
     this.group.add(this.rain, this.clouds, this.foam);
@@ -377,21 +407,22 @@ const cloudLook = () => new THREE.ShaderMaterial({
 });
 
 // En tynn søyle av lys som står opp fra hver perle, så du ser hvor du skal helt fra overflaten.
-export function beacon(x, z, rgb) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.9, SEA - 1.5, 14, 1, true).translate(x, -SEA / 2 - 0.4, z), new THREE.ShaderMaterial({
+export function beacon(x, z, rgb, deep = SEA) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.9, deep - 1.5, 14, 1, true).translate(x, -deep / 2 - 0.4, z), new THREE.ShaderMaterial({
     uniforms: { ...look.shared, uTint: { value: new THREE.Vector3(...rgb) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 vUv; varying vec3 vWorld, vOut; void main() { vUv = uv; vWorld = position; vOut = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise; uniform vec3 uTint; uniform float uTime, uFog; varying vec2 vUv; varying vec3 vWorld, vOut;
       void main() {
         vec3 to = vWorld - cameraPosition; float d = length(to);
-        float thin = pow(abs(dot(normalize(vOut), to / d)), 1.4);
+        float thin = pow(abs(dot(normalize(vOut), to / d)), 3.0);
         float ray = 0.35 + texture2D(uNoise, vec2(vUv.x * 2.0, vUv.y * 0.6 - uTime * 0.05)).r;
-        gl_FragColor = vec4(uTint * thin * ray * pow(1.0 - vUv.y, 1.2) * smoothstep(0.0, 0.1, vUv.y) * 0.2 * exp(-pow(d * uFog * 0.5, 1.3)) * smoothstep(0.6, 3.0, d), 1.0);
+        gl_FragColor = vec4(uTint * thin * ray * pow(1.0 - vUv.y, 1.2) * smoothstep(0.02, 0.24, vUv.y) * 0.2 * exp(-pow(d * uFog * 0.5, 1.3)) * smoothstep(0.6, 9.0, d), 1.0); // tynn når du er framme, så du ser perlen
         #include <colorspace_fragment>
       }`,
   }));
   mesh.frustumCulled = false;
   return mesh;
 }
-export const glowOf = (i) => (KINDS[i] ?? WHALE).colour;
+const COLOURS = [WHALE.colour, IDOL.colour, WRECK.colour, [1, 0.6, 0.18], [0.6, 0.42, 1]]; // en farge for hver perle
+export const glowOf = (i) => COLOURS[i] ?? WHALE.colour;

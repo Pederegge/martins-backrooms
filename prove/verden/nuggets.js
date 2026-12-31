@@ -1,7 +1,8 @@
 // De gjemte gullnuggetene. De du har funnet, huskes i nettleseren, også når spillet begynner på nytt.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { NUGGETS } from './skjult.js';
+import { onFresh } from './friskt.js';
+import { NUGGETS, reachable } from './skjult.js';
 
 const STORE = 'chimps.nuggets';
 export const EVERY = 5;  // for hver femte du finner, får du et ekstra liv
@@ -19,9 +20,12 @@ function read() {
   return mine;
 }
 
+onFresh(() => { mine = null; });
 export const hasNugget = (id) => read().has(id);
 export const foundIn = (place) => [...read()].filter((id) => id.startsWith(`${place}-`)).length;
 export const foundAll = () => read().size;
+// Så mange er det igjen å finne nå. De i bonusverdenene teller først når de er åpne.
+export const leftNow = () => all.filter((id) => !read().has(id) && reachable(id.replace(/-\d+$/, ''))).length;
 
 // Svarer nei hvis du hadde den fra før.
 export function keepNugget(id) {

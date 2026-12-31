@@ -1,16 +1,19 @@
 // Romjageren: slik den står i hangaren på romskipet, og slik den ser ut rundt deg når du flyr hjem i den.
-// Formen er laget i verktoy/skip.py, i samme mål som cockpiten: øynene dine er i null, og nesa peker mot -z.
+// Det er en stealth jet. Formen er laget i verktoy/fluktskip.py, i samme mål som cockpiten: øynene dine er i null, og nesa peker mot -z.
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { baked, loadBaked } from './metall.js';
+import { loadCockpit } from './cockpit.js';
 import { Trails, Vapour, plume } from './vingestriper.js';
 
-const WING = [2.1, -0.32, 1.3]; // hengslet til vingene, det samme som i skip.py
+const WING = [2.45, -0.7, 1.2]; // hengslet til vingene, det samme som HINGE i fluktskip.py
 const FOLDED = 1.45;             // så langt opp er de brettet, i radianer
-const SPREAD = 0.36;             // og så mye peker de opp når den flyr
-const GROUND = 1.75;             // fra øynene ned til bakken den står på
+const SPREAD = 0.02;             // og så mye peker de opp når den flyr
+const NOZZLE = [1.12, -0.1, 4.75]; // dysene er flate, så ilden er bred og lav
+const FLAT = [1.75, 0.5, 1];
+export const GROUND = 1.75;             // fra øynene ned til bakken den står på
 
-export const loadFighter = (renderer) => loadBaked('jager', renderer, true);
+export const loadFighter = (renderer) => loadBaked('stealthjet', renderer, true);
 
 // Lyset i rommet der den står: det som er i lufta, lampene over den, og blanke flater som speiler dem.
 const HALL = /* glsl */`
@@ -33,6 +36,8 @@ const OUTSIDE = /* glsl */`
     c += spill(normalize(uWay), uSunny, 0.0, n, v, base, f0, rough);
     vec3 r = reflect(-v, n);
     c += f0 * (1.0 - 0.8 * rough) * uAir * (0.4 + 2.0 * smoothstep(0.2, 0.9, r.y));
+    float gloss = smoothstep(0.3, 0.12, rough);
+    c += gloss * (f0 + 0.04) * (uSunny * (smoothstep(0.1, 0.16, r.y) * smoothstep(0.5, 0.2, r.y) * 0.55 + 0.5 * smoothstep(0.55, 0.6, r.y + 0.15 * r.x)) + uAir * 2.0);
     return c + uAir * 0.35 * pow(1.0 - max(dot(n, v), 0.0), 4.0) * (1.0 - rough);
   }`;
 
@@ -69,15 +74,26 @@ export function fighterModel(lamp, renderer) {
   body.rotation.y = Math.PI;
   model.add(body);
   loadFighter(renderer).then(({ parts, maps, text }) => {
-    fold(assemble(body, parts, baked(maps, {}, HALL), lamp, ['skrog', 'understell', 'glass']), 1);
+    const metal = baked(maps, {}, HALL);
+    fold(assemble(body, parts, metal, lamp, ['skrog', 'understell']), 1);
+    model.canopy = new THREE.Mesh(parts.glass.geometry, metal);
+    model.canopy.visible = !model.cabin.visible; // kalesjen er åpen mens dere setter dere inn
+    body.add(model.canopy);
     body.add(new THREE.Mesh(parts.skilt.geometry, signs(text, 'uAmbient', look.shared)));
   }).catch((error) => console.error(error));
+  // Setet, pultene og veggene inni. De vises bare i filmen der dere setter dere, se tilskipet.js.
+  model.cabin = new THREE.Group();
+  model.cabin.visible = false;
+  model.open = () => { model.cabin.visible = true; if (model.canopy) model.canopy.visible = false; };
+  body.add(model.cabin);
+  loadCockpit(renderer).then(({ parts, maps }) => { model.cabin.add(new THREE.Mesh(parts.skall.geometry, baked(maps, {}, HALL))); }).catch((error) => console.error(error));
   return model;
 }
 
 // Jageren rundt deg mens du flyr. Den henger på cockpiten.
 export class Fighter {
-  constructor(game, parent) {
+  // seen er sant når den ses utenfra. Da er kalesjen med.
+  constructor(game, parent, { seen = false } = {}) {
     this.uniforms = { uCab: { value: new THREE.Matrix4() }, uAir: { value: new THREE.Vector3(0.1, 0.15, 0.13) }, uSunny: { value: new THREE.Vector3(0.5, 0.6, 0.55) }, uWay: { value: new THREE.Vector3(0.2, 1, 0.3) } };
     this.root = new THREE.Group();
     parent.add(this.root);
@@ -91,7 +107,7 @@ export class Fighter {
       if (this.gone) return;
       // Formene er de samme som på kartet, så de kopieres før filmen kaster sine.
       const own = Object.fromEntries(Object.entries(parts).map(([name, o]) => [name, { geometry: o.geometry.clone() }]));
-      this.wings = assemble(this.root, own, baked(maps, this.uniforms, OUTSIDE, { frame: true }), this.lamps, ['skrog']);
+      this.wings = assemble(this.root, own, baked(maps, this.uniforms, OUTSIDE, { frame: true }), this.lamps, seen ? ['skrog', 'glass'] : ['skrog']);
       this.root.add(new THREE.Mesh(own.skilt.geometry, signs(text, 'uAir', this.uniforms)));
       this.flames();
       for (const w of this.wings) {
@@ -110,7 +126,8 @@ export class Fighter {
     this.fire = { uTime: look.shared.uTime, uMuch: { value: 0 } };
     for (const s of [-1, 1]) {
       const m = plume(this.fire);
-      m.position.set(s * 1.62, -0.74, 3.3);
+      m.position.set(s * NOZZLE[0], NOZZLE[1], NOZZLE[2]);
+      m.scale.set(...FLAT);
       this.root.add(m);
     }
   }

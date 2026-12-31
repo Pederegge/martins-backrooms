@@ -23,13 +23,13 @@ async function picture(renderer, name, colour, more = {}) {
   return map;
 }
 
-// Svarer med { parts, maps }. parts er formene etter navn, og maps er bildene som uniforms.
+// Svarer med { parts, maps }. parts er formene etter navn, og maps er bildene som uniforms. signs er sant når den har skilt, eller tallet bak navnet på skiltene når de er byttet.
 export function loadBaked(name, renderer, signs = false) {
   if (!files.has(name)) {
     const file = Promise.all([
       new GLTFLoader().loadAsync(here(`./modeller/${name}.glb`)),
       picture(renderer, `${name}-farge`, true), picture(renderer, `${name}-form`), picture(renderer, `${name}-data`),
-      signs ? picture(renderer, `${name}-skilt`, true) : null,
+      signs ? picture(renderer, `${name}-skilt${signs === true ? '' : signs}`, true) : null,
     ]).then(([gltf, colour, form, data, text]) => {
       const parts = {};
       gltf.scene.updateMatrixWorld(true);

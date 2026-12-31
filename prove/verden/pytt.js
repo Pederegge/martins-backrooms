@@ -2,6 +2,7 @@
 //
 // Speilbildet er en kopi av kroppen din som står opp ned under bakken. Først tegnes bakken, så skjæres det et hull i den,
 // så apen, og til slutt legges flaten over hullet igjen. Da trengs ikke noe ekstra bilde, slik lobbyspeilet må ha.
+import { tell } from './fortell.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import * as look from './flater.js';
@@ -17,13 +18,14 @@ const SIZE = [0.92, 0.72]; // halve bredden og halve lengden
 // Et ekte speil på bakken viser deg bare når du ser rett ned. Dette heller litt mot deg, så du ser deg selv når du ser ned på skrå.
 const LEAN = 0.68;
 const BIGGER = 1.35;       // og det er litt større enn i virkeligheten, så ansiktet synes godt
-const BITES = 3;
+const BITES = 2;
 const PATIENCE = 40;       // sekunder før det går videre uansett
+const [DOWN, CORNER] = [-0.35, [-0.5, -0.72]]; // ser du så langt ned, flytter Mango seg dit: til venstre og ned, i meter
 const STAYS = 5;             // så nær må du være for å se speilbildet etterpå
 const AWAY = 2.7;          // går du din vei, går det også videre
 const [NEAR, OFF] = [0.24, 0.34]; // så nær munnen må hånden for å ta en bit, i meter, og så langt bort før den neste
 const CHEW = 0.9;
-const LEFT = [14, 11, 8, 6]; // hvor mye som er igjen av bananen etter hver bit
+const LEFT = [14, 10, 6]; // hvor mye som er igjen av bananen etter hver bit
 
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);
@@ -206,11 +208,14 @@ export class Puddle {
     rings.value.z += delta;
     const { me } = game;
     if (!me) return;
+    // Ser du ned i pytten, holder Mango seg nede i hjørnet, så ansiktet ditt er fritt.
+    const looks = game.camera.getWorldDirection(b).y < DOWN && Math.hypot(game.head.x - this.at.x, game.head.z - this.at.z) < STAYS;
+    game.wordsAside = looks ? CORNER : undefined;
     if (this.done) { this.linger(delta); return; }
     const t = this.time;
     if (!game.inVR && !this.over) this.tilt(delta, t);
-    if (!this.told && t > 0.9) { this.told = 1; game.say('That is you.', game.inVR ? 3.6 : 2.2); }
-    if (this.told === 1 && t > (game.inVR ? 5.2 : 4.6) && !this.bites) { this.told = 2; game.say(game.inVR ? 'Eat the banana!' : 'Space to eat', 5); }
+    if (!this.told && t > 0.9) { this.told = 1; tell(game, 'hvem'); }
+    if (this.told === 1 && t > 7 && !this.bites) { this.told = 2; game.say(game.inVR ? 'Eat the banana!' : 'Hold E to eat', 5); }
 
     const hand = this.hold(delta);
     if (hand) this.eat(delta, hand);
@@ -330,6 +335,7 @@ export class Puddle {
   }
 
   dispose() {
+    this.game.wordsAside = undefined;
     this.gone = true;
     this.twin?.dispose();
   }
