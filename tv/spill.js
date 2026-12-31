@@ -59,8 +59,8 @@ const pairs = (k) => COMBOS.some((c) => !had.has(c.k) && late.some((o) => (suits
 const wants = (k) => (isGear(k) ? 'plass' : k.startsWith('a_') ? (stage === 'build' ? 'sti' : 'sand') : k.startsWith('m_') ? (d?.x?.s === 'slag' ? 'monster' : null) : k === 'skall' ? (stage === 'build' ? 'sti' : 'sand') : ['liv', 'evne'].includes(k) ? 'sand' : null);
 const asks = (k) => ({ plass: GEAR[k]?.path ? 'Put it on a glowing spot on a path' : 'Put it on a glowing spot beside a path', sti: k === 'skall' ? 'Drop it on a path' : 'Put it on the path it should come down', sand: k.startsWith('a_') ? 'Put it where it should dig itself up' : 'Put it where it should land', monster: 'Put it on the monster to change' }[wants(k)] ?? '');
 const hint = (() => { let t; return (words, bad = false, ms = 2600) => { const h = $('#sier'); h.textContent = words; h.className = bad ? 'bad' : ''; clearTimeout(t); if (words && ms) t = setTimeout(() => { h.textContent = chosen ? asks(chosen.k) : ''; h.className = ''; }, ms); }; })();
-const shoutIn = (r, big1, small = '') => { r.hidden = true; void r.offsetWidth; r.innerHTML = '<b></b>'; $('b', r).textContent = big1; r.append(small); r.hidden = false; clearTimeout(r.t); r.t = setTimeout(() => { r.hidden = true; }, 2200); };
-const shout = (big1, small) => shoutIn($('#rop'), big1, small);
+const shoutIn = (r, big1, small = '', ms = 2200) => { r.style.animationDuration = `${ms}ms`; r.hidden = true; void r.offsetWidth; r.innerHTML = '<b></b>'; $('b', r).textContent = big1; r.append(small); r.hidden = false; clearTimeout(r.t); r.t = setTimeout(() => { r.hidden = true; }, ms); };
+const shout = (big1, small, ms) => shoutIn($('#rop'), big1, small, ms);
 
 const gearCard = (k) => { const g = GEAR[k]; return `<button type="button" class="c help bygg ${g.path ? 'sti' : ''}" data-k="${k}" aria-label="${g.name}, ${priceOf(k)} bananas. ${g.note}"><span class="art"><span class="tn" style="background-position: 0 ${LOOKS.indexOf(k) * 25}%"></span></span>${FRAME.show}<b class="navn"><span>${g.name}</span></b><span class="pris"><b>${priceOf(k)}</b></span><span class="bunn"><span class="ord">${g.note}</span></span></button>`; };
 const building = () => stage === 'build' && tab === 0;
@@ -217,7 +217,7 @@ function volleys(was) { if (!was?.x?.d?.length) return; for (const m of d.m) { c
 const named = (n = d.e) => (stage === 'boss' ? `Boss ${n}` : `Wave ${n}`);
 function pause() {
   $('#spill').classList.toggle('velger', chosen !== null);
-  const p = $('#pause'), { s } = d.x, calm = s !== 'slag' && !chosen && spot === null; p.hidden = !calm || !$('#gjett').hidden; if (p.hidden) return;
+  const p = $('#pause'), { s } = d.x, calm = s !== 'slag' && !chosen && spot === null; p.hidden = !calm || !$('#gjett').hidden || clockNow() - wonAt < 9; if (p.hidden) return;
   const v = d.x.v ?? [], build = stage === 'build', most = stage === 'boss' ? 2 : 3; $('span', p).textContent = d.z ? 'Paused' : s === 'sverd' ? 'Waiting for the sword' : s === 'premie' && !build ? 'The ape picks a prize' : build ? '' : v.length ? `${v.length} of ${most} waiting` : d.x.b && stage === 'arena' ? 'Boss wave next' : 'Pick who comes next';
   $('#aapne').hidden = s !== 'pause'; $('#aapne').textContent = `Start ${named(d.e + 1).toLowerCase()} (${d.x.w})`; const l = $('.roligere', p); l.hidden = !(build && d.x.l?.[1]); if (!l.hidden) l.textContent = `Level ${d.x.l[0]}`;
 }
@@ -243,7 +243,7 @@ function view(now) {
   if (levels && !d.x.l?.[1]) { levels(); hint(`They started already. Level ${d.x.l?.[0] ?? 2}`, false, 4000); }
   if (d.x.s === was.x.s) return;
   if (d.x.s === 'slag' && ['replay', 'aviser', 'slutt'].includes(open()) && !ending) { page(null); later(); }
-  if (d.x.s === 'slag') { shout(d.x.c ? 'Here comes the boss!' : stage === 'build' && d.x.b ? 'The GIANT is coming!' : named(), stage === 'build' ? 'Hold the nest' : 'Lay cards while they fight'); buzz(20); } else if (was.x.s === 'slag') { shout(was.x.c ? 'Boss down!' : `${named()} beaten!`, stage === 'build' ? 'More bananas. Build!' : 'Pick who comes next'); buzz(30); }
+  if (d.x.s === 'slag') { shout(d.x.c ? 'Here comes the boss!' : stage === 'build' && d.x.b ? 'The GIANT is coming!' : named(), stage === 'build' ? 'Hold the nest' : 'Lay cards while they fight'); buzz(20); } else if (was.x.s === 'slag' && stage === 'build' && d.e === 5 && d.x.g[0] > 0) { wonAt = clockNow(); shout(WINS[(d.x.l?.[0] ?? 2) - 1], 'All five waves beaten. You did it!', 7000); $('#gjett').hidden = true; field.ring(61, 114, '#ffd06a', 6); field.poof(61, 114, '#ffd06a', 40); buzz([40, 60, 40, 60, 120]); $('#pause').hidden = true; } else if (was.x.s === 'slag') { shout(was.x.c ? 'Boss down!' : `${named()} beaten!`, stage === 'build' ? 'More bananas. Build!' : 'Pick who comes next'); buzz(30); }
 }
 
 // Kartet bygges når apen kommer inn, og hver gang det blir et annet sted.
@@ -268,7 +268,7 @@ app.on('slutt', (s) => { mine.shows++; keep(); if (!s.real) return; kept = Objec
 app.on('minne', () => { if (open() === 'start') front(); });
 // Gjetningene: litt budsjett for å ha rett.
 app.on('gjett', ({ what, words, answers, right }) => { const box = $('#gjett'); if (what === 'spor') { box.innerHTML = `<p>${words}</p><button type="button" data-ja>${answers[0]}</button><button type="button" data-nei>${answers[1]}</button>`; box.hidden = false; } else if (what === 'svart') { box.innerHTML = '<p>Let us see...</p>'; setTimeout(() => { box.hidden = true; }, 1500); } else { box.hidden = true; if (what === 'fasit' && stage) hint(right ? 'You guessed right! More coins' : 'Wrong guess this time'); } });
-let ending = false, leaving = false, kept = null, halt = null, levels = null;   // den siste sendingen, som ligger i menyen, det som stopper reprisen, og det som lukker spørsmålet om nivå
+let ending = false, leaving = false, wonAt = -99, kept = null, halt = null, levels = null;   // den siste sendingen, som ligger i menyen, det som stopper reprisen, og det som lukker spørsmålet om nivå
 const later = () => hint('The replay and papers wait in the menu', false, 5000);
 const goals = (b) => `<ul class="maal">${listOf(b).map((s) => `<li class="${s.much(b) >= 1 ? 'on' : ''}">${I.stjerne}<span>${s.words}</span><b>${s.says(b)}</b></li>`).join('')}</ul>`;
 const open = () => $('.ark.paa')?.id ?? null;
