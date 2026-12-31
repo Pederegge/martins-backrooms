@@ -86,7 +86,7 @@ export class KeyBar {
     game.keyRows = () => this.keys(); // til arket i pausen
     try { this.hidden = Boolean(localStorage.getItem(HIDDEN)); } catch { this.hidden = false; }
     addEventListener('keydown', (e) => {
-      if (e.code !== 'KeyH' || e.repeat || e.metaKey || e.ctrlKey || !game.running || game.inVR || e.target.closest?.('input, textarea, select')) return;
+      if (e.code !== 'KeyH' || e.repeat || e.metaKey || e.ctrlKey || !game.running || game.inVR || (game.pad?.active && game.quest?.help?.asking) || e.target.closest?.('input, textarea, select')) return;
       this.hidden = !this.hidden;
       try { this.hidden ? localStorage.setItem(HIDDEN, '1') : localStorage.removeItem(HIDDEN); } catch { /* da gjelder det til siden lukkes */ }
       this.draw();

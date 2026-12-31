@@ -6,7 +6,7 @@ const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip:
 (async () => {
   const [map, seed = 1, most = process.argv[2] === 'martins-kart' ? 560 : 260] = process.argv.slice(2); // i labyrinten går den helt til porten etter Kiki. Det tar rundt 355 s når alt går bra
   const first = map === 'martins-kart';
-  const s = await open(first ? { fresh: true, seed: +seed } : { map, seed: +seed });
+  const s = await open({ prepare: "localStorage.setItem('chimps.innstillinger', '{\"help\":2}')", seed: +seed, ...(first ? { fresh: true } : { map }) });
   await s.run(3);
   if (first) { // velger historien i menyen, hopper over filmen og går ut av lobbyen
     await s.begin();
