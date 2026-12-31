@@ -35,7 +35,7 @@ import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
 import { Kite } from './ridderskjold.js';
 import { Gunner } from './skytter.js';
-import { Throwers } from './spydkaster.js';
+import { Shooters } from './skyttere.js';
 import { Ammo } from './ammo.js';
 import { Charges } from './ladninger.js';
 import { SwordPower } from './sverdkraft.js';
@@ -50,9 +50,9 @@ import { FightGame, MOST, PACKED } from './kampspill.js';
 import { LITTLE } from './yngel.js';
 
 const RED = 0.6;          // hvor rødt et monster i arenaen lyser rett før det slår
-const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', vakt: './figurer/vakt-2.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
+const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', vakt: './figurer/vakt-2.glb', skjelett: './figurer/skjelett.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
 // Hvilken dør i arenaen kommer den ut av? Skjelettene og krypet kommer opp av sanden, og det gjør også bossene som ikke får plass i den store døra.
-const BURIED = new Set(['vanlig', 'liten', 'kryper', 'hornet']);
+const BURIED = new Set(['vanlig', 'liten', 'kryper', 'hornet', 'bueskytter', 'lavakaster']);
 const THROUGH = (kind) => {
   const { title, tall = 1, size = 1, girth = 0, health = 0 } = KINDS[kind] ?? {};
   if (BURIED.has(kind) || (title && (tall * size > 2.55 || girth > 1.45)) || !health) return null;
@@ -188,8 +188,8 @@ export class HuntGame extends FightGame {
     this.bar = new BossBar(this.scene);
     this.kite = new Kite(this.scene);
     this.gunner = new Gunner(this.scene);
-    this.throwers = new Throwers(this);
-    this.crowd.placeOf = (m, player) => this.throwers.place(m, player);
+    this.shooters = new Shooters(this);
+    this.crowd.placeOf = (m, player) => this.shooters.place(m, player);
     this.ammo = new Ammo(this.scene); // plasmaet fiendene slipper
     this.charges = new Charges(this); // ild, strøm og syre fra pistolen
     this.might = new SwordPower(this.scene); // ringen, lynet og bølgene fra sverdet
@@ -367,7 +367,7 @@ export class HuntGame extends FightGame {
     this.lag.left = 0;
     this.loose.clear();
     this.gunner.reset();
-    this.throwers.reset();
+    this.shooters.reset();
     this.guard.reset();
     this.finesse.reset();
     this.kite.reset();
@@ -669,7 +669,7 @@ export class HuntGame extends FightGame {
       this.roll(delta);
       this.hunt(delta, hands);
       this.gunners(delta);
-      if (this.arena) this.throwers.update(delta);
+      if (this.arena) this.shooters.update(delta);
       this.glow(delta);
       this.dodge(delta);
       this.dive(delta);

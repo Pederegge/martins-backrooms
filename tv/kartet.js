@@ -12,7 +12,7 @@ export const DYE = { rask: '#3aa0ff', lyser: '#7dff3a', kjempe: '#b06af0', gull:
 // Pynten: fargen på monstrene, og drysset når de kommer.
 const COAT = { is: '#8fd0ff', godteri: '#ff8fd0', lava: '#ff5a1e', gress: '#6fc04a', gresskar: '#ff9a1e' };
 const ENTER = { konfetti: '#ff6ac0', bananer: '#ffd83a', sno: '#eaf6ff', gnister: '#ffa02e' };
-const ALIAS = { sagboss: 'miniboss', smaastein: 'golemboss', spydkaster: 'vakt' }; // de som ikke har eget ark
+const ALIAS = { sagboss: 'miniboss', smaastein: 'golemboss', bueskytter: 'vanlig', pistolvakt: 'vakt', rakettbamse: 'bamseboss', lavakaster: 'golemboss' }; // de som ikke har eget ark
 const KINDS = { spikes: 0, honey: 1, wall: 2, coconuts: 3, darts: 4 };
 const pictures = new Map();
 export const picture = (name) => { if (!pictures.has(name)) { const i = new Image(); i.src = new URL(`./bilder/${name}`, import.meta.url).href; pictures.set(name, i); } return pictures.get(name); };

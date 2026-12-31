@@ -49,7 +49,7 @@ export class Crowd {
   // onDust(sted, størrelse) er støv uten støt, og onShoot(monster, volley) sender av gårde skudd.
   constructor(scene, slam = () => {}) {
     this.onDust = this.onShoot = this.onHeave = this.onThrow = () => {};
-    this.placeOf = () => null; // hvor spydkasteren skal stå, se spydkaster.js
+    this.placeOf = () => null; // hvor skytterne skal stå, se skyttere.js
     this.rocks = new Rocks(scene, (o) => { if (o.rock) slam(o, true); else if (o.burst) this.onDust(o, 0.8); });
     this.active = [];
     this.pace = { ...CALM };

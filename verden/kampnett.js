@@ -362,7 +362,7 @@ export class FightNet extends Fellowship {
     if (d.a === 'smell') crowd.slam({ x: d.x, z: d.z }, number(d.f, 0, 20), number(d.s, 0, 20));
     if (d.a === 'puff') crowd.onHeave({ x: d.x, z: d.z }, number(d.r, 0, 8), number(d.f, 0, 4));
     if (d.a === 'merke') crowd.mark(d.x, d.z, number(d.w, 0, 6), number(d.t, 0, 6), d.k === true, number(d.p, 0, 10));
-    if (d.a === 'spyd' && twin?.on && twin.goal) this.game.throwers.copy(twin.m, { x: d.x, y: number(d.y, 0, 6), z: d.z });
+    if (d.a === 'spyd' && twin?.on && twin.goal) this.game.shooters.copy(twin.m, { x: d.x, y: number(d.y, 0, 6), z: d.z });
     if (d.a === 'skudd' && twin?.on && twin.goal && d.h) {
       const { h } = d;
       crowd.onShoot(twin.m, { fan: number(h.fan, 1, 9), spread: number(h.spread, 0, 2), speed: number(h.speed, 1, 20), size: number(h.size, 0.02, 1), plasma: h.plasma === true });
