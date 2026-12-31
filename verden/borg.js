@@ -13,9 +13,9 @@ export const CORE = { x: 60, z: 114 };
 // Hver sti går fra reiret og ut til skogkanten, godt over førti meter, så du ser dem komme lenge før de er framme.
 // gate er meter ut til porten med stokken, og pull er tauet som slipper den. towers er plassene ved siden av stien. Kjempen kommer på den første.
 export const LANES = [
-  { name: 'east', points: [[62, 114], [69, 110.5], [79, 114.5], [88, 109.5], [101, 112]], gate: 7, pull: [67.2, 113.9], towers: [[72.6, 115.4], [83.4, 107.4]] },
+  { name: 'east', points: [[62, 114], [69, 110.5], [79, 114.5], [88, 109.5], [101, 112]], gate: 7, pull: [67.2, 113.9], towers: [[72.6, 115.4], [80, 103.6, 1]] },
   { name: 'north', points: [[61.2, 112.2], [65.5, 103], [71, 94], [79.5, 90.6], [87, 86.8], [95.4, 84]], gate: 8, pull: [66.6, 105.6], towers: [[62, 102.4], [76.6, 95.4]] },
-  { name: 'south', points: [[61.2, 115.8], [64, 124], [72, 128.5], [82, 126], [90, 131], [100, 129.5]], gate: 7.4, pull: [65.6, 121.6], towers: [[66.4, 131], [80.6, 122.6]] },
+  { name: 'south', points: [[61.2, 115.8], [64, 124], [72, 128.5], [82, 126], [90, 131], [100, 129.5]], gate: 7.4, pull: [65.6, 121.6], towers: [[66.4, 131], [80.6, 121.4, 0]] },
 ].map((lane) => {
   const { points } = lane;
   const legs = points.slice(1).map((b, i) => ({ a: points[i], b, long: Math.hypot(b[0] - points[i][0], b[1] - points[i][1]) }));
@@ -43,11 +43,13 @@ export const LANES = [
   return { ...lane, long, at, along };
 });
 
-// Plassene man kan sette noe på. De på stien er til feller og murer, og de ved siden av er til tårn.
+// Plassene man kan sette noe på. De på stien er til feller og murer, og de ved siden av er til tårn. To av dem er på høyder av tømmer og rekker over til nabostien.
+// De tre siste er til bygninger ved reiret. Nye plasser må legges sist, for vennene og appen kjenner dem på nummeret.
+const RISE = 1.9;                    // meter opp til dekket
 export const SLOTS = LANES.flatMap((lane, n) => [
-  ...[4, 11, 18].map((far) => { const s = lane.gate + far; const { x, z, dx, dz } = lane.at(s); return { lane: n, s, x, z, turn: Math.atan2(dx, dz), path: true }; }),
-  ...lane.towers.map(([x, z]) => ({ lane: n, x, z, turn: 0, path: false })),
-]);
+  ...[4, 11, 18].map((far) => { const s = lane.gate + far; const { x, z, dx, dz } = lane.at(s); return { lane: n, lanes: [n], s, x, z, turn: Math.atan2(dx, dz), shape: 'sti', path: true }; }),
+  ...lane.towers.map(([x, z, other]) => ({ lane: n, lanes: [n, ...(other === undefined ? [] : [other])], x, z, turn: 0, shape: 'tårn', path: false, ...(other === undefined ? {} : { high: RISE }) })),
+]).concat([[58.9, 107.4, 0.9], [54.4, 109.4, 1.3], [55.4, 121.9, 2.1]].map(([x, z, turn]) => ({ lane: -1, lanes: [], x, z, turn, shape: 'leir', path: false, yard: true })));
 export const FIRST_SLOT = 0;         // plassen Mango viser deg først, midt i porten på den første stien
 // Arbeidsbenken ved reiret, der du gjør våpnene dine bedre. Den er en plass som de andre.
 export const BENCH = { x: 58.6, z: 118.4, turn: 2.6, bench: true };
@@ -125,7 +127,7 @@ function den(p, lane, n) {
 export function mow({ below, meadow, thicket }, walls = []) {
   const off = (x, z) => Math.min(...LANES.map((l) => l.along(x, z).off));
   const bare = (x, z) => Math.min(off(x, z), Math.hypot(x - CORE.x, z - CORE.z) - 3.4);
-  const kept = [...SLOTS.filter((s) => !s.path), BENCH, ...FRONT.map(([i, j]) => ({ x: i * 2 + 2, z: j * 2 + 2, wide: 3 })), ...LOOKOUTS.map(([i, j]) => ({ x: i * 2 + 1, z: j * 2 + 1, wide: 2.2 })), { x: MAST[0], z: MAST[1], wide: 5 }];
+  const kept = [...SLOTS.filter((s) => !s.path).map((s) => ({ ...s, wide: s.high ? 2.2 : s.yard ? 1.9 : 1.5 })), BENCH, ...FRONT.map(([i, j]) => ({ x: i * 2 + 2, z: j * 2 + 2, wide: 3 })), ...LOOKOUTS.map(([i, j]) => ({ x: i * 2 + 1, z: j * 2 + 1, wide: 2.2 })), { x: MAST[0], z: MAST[1], wide: 5 }];
   for (const [key, list] of meadow.cells) meadow.cells.set(key, list.filter(({ kind, x, z }) => {
     const far = bare(x, z);
     return far > 1.7 && (kind === 0 || far > 7) && !kept.some((s) => Math.hypot(s.x - x, s.z - z) < (s.wide ?? 1.5)) && !walls.some((s) => Math.hypot(s.x - x, s.z - z) < 0.9);
@@ -197,12 +199,35 @@ function tower(p) {
   }
 }
 
+// Beina under en høyde: fire på skrå, med stein rundt.
+export const PERCHES = SLOTS.filter((s) => s.high).flatMap((s) => [-1, 1].flatMap((a) => [-1, 1].map((b) => [s.x + a * 1.2, s.z + b * 1.2, s])));
+
+// En høyde for et tårn: et tykt dekk på fire bein, med kryss, stein og sekker rundt foten, og en stige opp siden.
+function perch(p, { x, z, high }) {
+  const y = ground.at(x, z);
+  const deck = y + high;
+  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    beam(p, [x + a * 1.25, y - 0.3, z + b * 1.25], [x + a * 1.02, deck - 0.02, z + b * 1.02], 0.15, a + b * 3 + x, BARK);
+    bind(p, [x + a * 1.04, deck - 0.24, z + b * 1.04], 0.16, 'y', a + b);
+    const [c, d] = [-b, a]; // neste hjørne
+    beam(p, [x + a * 1.2, y + 0.25, z + b * 1.2], [x + c * 1.05, deck - 0.3, z + d * 1.05], 0.06, a * 5 + b, DARK);
+    for (let i = 0; i < 5; i++) { const [u, w] = [x + a * 1.25 + 0.75 * (roll(i + a * 3 + x) - 0.5), z + b * 1.25 + 0.75 * (roll(i * 3 + b + z) - 0.5)]; p.as(STONE).add(new THREE.DodecahedronGeometry(0.17 + 0.15 * roll(i * 7 + a), 0), new THREE.Matrix4().makeRotationY(i * 2).setPosition(u, ground.at(u, w) + 0.05, w), shade(GRAVEL, 0.5 + 0.3 * roll(i + b)), 0.5); }
+  }
+  for (const s of [-1, 1]) beam(p, [x + s * 0.98, deck - 0.2, z - 1.3], [x + s * 0.98, deck - 0.18, z + 1.3], 0.1, s + z, GREY);
+  for (let i = 0; i < 9; i++) p.box([x + 0.05 * (roll(i) - 0.5), deck - 0.06, z - 1.12 + i * 0.28], [2.5 + 0.25 * roll(i * 3), 0.1, 0.26], { tint: shade(i % 3 ? GREY : BARK, 0.75 + 0.4 * roll(i * 5)), skew: 0.04, seed: i });
+  for (const s of [-1, 1]) beam(p, [x - 1.42, y - 0.1, z + s * 0.24], [x - 1.24, deck + 0.35, z + s * 0.22], 0.045, s, GREY);
+  for (let i = 0; i < 6; i++) p.tube([x - 1.39 + i * 0.028, y + 0.25 + i * 0.31, z - 0.32], [x - 1.39 + i * 0.028, y + 0.27 + i * 0.31, z + 0.32], 0.034, shade(GREY, 0.8 + 0.3 * roll(i)), 6);
+  sheet(p, [x + 1.28, deck + 0.02, z - 0.9], [x + 1.3, deck - 0.02, z + 0.35], [x + 1.36, deck - 0.86, z + 0.3], [x + 1.34, deck - 0.8, z - 0.85], x);
+  rag(p, (v, u) => [x + 1.12 + 0.02 * u, deck + 0.02 - 0.75 * u, z + 0.5 + 0.5 * v], BLOOD, { wide: 3, tall: 5, torn: 0.4, seed: z });
+}
+
 // Stiene, portene og tauene som slipper stokkene. Alt tegnes i én omgang.
 // more er det som skal tegnes sammen med den.
 export function castle(scenery, more) {
   const p = new Pile();
   tower(p);
   more?.(p);
+  for (const s of SLOTS) if (s.high) perch(p, s);
   for (const [n, lane] of LANES.entries()) {
     for (let s = 2.4, i = n * 90; s < lane.long; s += 0.82, i += 2) for (const side of [-1, 1]) {
       const { x, z, dx, dz } = lane.at(s + 0.3 * side + 0.25 * roll(i + side));

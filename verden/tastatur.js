@@ -90,7 +90,7 @@ export class KeyBar {
     game.keyRows = () => this.keys(); // til arket i pausen
     try { this.hidden = Boolean(localStorage.getItem(HIDDEN)); } catch { this.hidden = false; }
     addEventListener('keydown', (e) => {
-      if (e.code !== 'KeyH' || e.repeat || e.metaKey || e.ctrlKey || !game.running || game.inVR || e.target.closest?.('input, textarea, select')) return;
+      if (e.code !== 'KeyH' || e.repeat || e.metaKey || e.ctrlKey || !game.running || game.inVR || (game.pad?.active && game.quest?.help?.asking) || e.target.closest?.('input, textarea, select')) return;
       this.hidden = !this.hidden;
       try { this.hidden ? localStorage.setItem(HIDDEN, '1') : localStorage.removeItem(HIDDEN); } catch { /* da gjelder det til siden lukkes */ }
       this.draw();
@@ -111,8 +111,10 @@ export class KeyBar {
     if (game.signs?.choosing > 0) return SIGNS.map((s, i) => [String(i + 1), s.name]);
     const shoots = game.clickShoots;
     const social = game.signs?.direct ? [['1 - 9', 'Wave and more']] : game.together?.room.alone === false ? [['V', 'Wave and more']] : [];
+    const pet = (game.quest?.lobby?.pets ?? chapter?.pets)?.calls; // dyret ditt: be det vente, eller rop på det
+    const calls = pet ? [['Q', pet]] : [];
     const toys = game.quest?.lobby?.toys?.keys; // i lobbyen: det du holder eller ser på
-    if (toys) return [...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...toys, ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause']];
+    if (toys) return [...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...toys, ...calls, ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause']];
     if (chapter?.beast && chapter.state === 'jakt') return [...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ['W W', 'Run'], ['X', 'Turn'], ['CLICK', 'Grab'], ['F', chapter.roared > 0 ? `Roar in ${Math.ceil(chapter.roared)}` : 'Roar'], ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause']];
     if (chapter?.thing) return [['W A S D', 'Move'], ['MOUSE', 'Look'], ['SPACE', 'Hop'], ['C', 'Lock'], ['F', 'Tease'], ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause']];
     if (game.under || game.swims) return [['W A S D', 'Swim'], ['MOUSE', 'Look'], ['SPACE', 'Up'], ['C', 'Down'], ['E', game.quest?.dive?.within ? 'Grab the pearl' : 'Grab'], ...(shoots ? [['CLICK', 'Shoot']] : []), ...(deckKeys(game) ?? game.powerKeys ?? []), ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause']];
@@ -120,10 +122,10 @@ export class KeyBar {
     const loads = Boolean(shoots && !bow && game.blaster?.spare && game.blaster.root.visible);
     return [
       ...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...(game.typing.runs ? [] : [['W W', 'Run']]), game.slings?.held ? ['SPACE', 'Fly'] : game.slings?.offer ? ['SPACE', 'Grab'] : game.climbable ? ['SPACE', 'Jump, hold to climb'] : ['SPACE', 'Jump'], ['X', 'Turn'],
-      ...(game.loose?.held ? [['CLICK', 'Throw spear']] : shoots || bow ? [['CLICK', bow ? 'Shoot, hold for more' : 'Shoot'], ...(loads ? [['R', 'Reload']] : []), ...(chapter?.archery?.drawn ? [] : [['E', chapter?.throws ? 'Hit, throw' : 'Hit']])] : [['CLICK', 'Hit, throw'], ['E', 'Hit, hold']]),
+      ...(game.loose?.held ? [['CLICK', 'Throw spear']] : shoots || bow ? [['CLICK', bow ? 'Shoot, hold for more' : 'Shoot'], ...(loads ? [['R', 'Reload']] : []), ...(chapter?.archery?.drawn ? [] : [['E', chapter?.throws ? 'Hit, throw' : game.sword?.owned ? 'Cut, hold for heavy' : 'Hit']])] : [['CLICK', game.sword?.owned ? 'Cut, hold for heavy' : 'Hit, throw'], ...(game.sword?.owned ? [] : [['E', 'Hit']])]),
       ...(game.kite?.owned || chapter?.me?.shield ? [['Q', 'Shield']] : []),
       ...(deckKeys(game) ?? game.powerKeys ?? []),
-      ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause'],
+      ...calls, ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause'],
     ];
   }
 

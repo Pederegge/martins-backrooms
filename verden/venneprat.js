@@ -1,5 +1,5 @@
 // Vennene snakker apespråk: hver har tre eller fire korte lyder, stemt til samme tone, som går i en liten melodi mens ordene skrives ut i en boble over hodet. De ler også, hver med sin egen latter.
-// Bare ekte opptak, aldri datastemmer, og disse lydene er valgt av Peder 27.12.2026. Lydene er apesprak2.mp3, laget av apesprak2.py, og venn-<hvem>-latter<nr>.mp3.
+// Bare ekte opptak, aldri datastemmer, og disse lydene er valgt av Peder 27.12.2026. Lydene er apesprak3.mp3, laget av apesprak2.py og lydrydd.py, og venn-<hvem>-latter<nr>.mp3.
 // chatter(game, vennen, 'hei'), eller chatter(game, 'pip', 'hei', stedet). Med 'deg' kommer det fra din egen munn, uten boble.
 import * as THREE from 'three';
 import { load } from './lyd.js';
@@ -15,7 +15,7 @@ const LINES = {
 // Melodien i halvtoner, og hvor lang tid hver stavelse får.
 const MOODS = { hei: [[0, 2, 0, 4, 2, 5], 1], jubel: [[0, 4, 7, 4, 9, 7, 12], 0.92], kom: [[0, 0, 5, 0, 7, 5], 0.95], undring: [[0, 2, 4, 7, 9], 1.3], redd: [[5, 6, 5, 8, 6, 9], 0.78], hjelp: [[7, 9, 7, 12], 0.8] };
 // I lydfila har hver ape fire plasser til stavelser og så ett rop til slutt. beat er sekunder mellom stavelsene, end er hvor lenge ropet varer.
-const FILE = 'apesprak2';
+const FILE = 'apesprak3';
 const [CUTS, CUT, CALL] = [4, 0.25, 0.65];
 const VOICES = { pip: { place: 0, beat: 0.1, end: 0.22 }, bo: { place: 1, beat: 0.17, end: 0.49 }, kiki: { place: 2, beat: 0.13, end: 0.2 }, deg: { place: 3, beat: 0.14, end: 0.13 } };
 export const COLOUR = { pip: '#d9a066', bo: '#e2603c', kiki: '#ff86ad', mango: '#e9a92c' };

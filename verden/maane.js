@@ -5,6 +5,7 @@ import * as look from './flater.js';
 import { Height, Secret, finish, fling, plate, slant } from './hemmelig.js';
 import { grounded } from './underskygge.js';
 import * as built from './maanepynt.js';
+import { POCKED } from './langtned.js';
 import { crystals, nebula, saucer, wreckage } from './landemerker.js';
 import { sign } from './skilt.js';
 import { MOODS, Pile, grit, picture } from './ruinlys.js';
@@ -244,8 +245,8 @@ async function build(bane, renderer) {
   const group = new THREE.Group();
   const coat = painted();
   const mats = {
-    dust: rich(grit(dust, { pale: 0.94, bright: 1.55 }), { relief: 0.006, worn: 0.25, warm: 0.02 }),
-    stone: rich(grit(dust, { pale: 0.9, bright: 1.35 }), { relief: 0.022, worn: 0.35, warm: 0.02 }),
+    dust: rich(grit(dust, { pale: 0.94, bright: 1.55 }), { relief: 0.002, worn: 0.25, warm: 0.02, more: POCKED }),
+    stone: rich(grit(dust, { pale: 0.9, bright: 1.35 }), { relief: 0.006, worn: 0.35, warm: 0.02 }),
     gloss: rich(grit(coat, { pale: 0, bright: 1.1, wet: 0.7 }), { relief: 0, worn: 0.1, warm: 0.03 }),
   };
   // Bakken, og fjellene rundt.

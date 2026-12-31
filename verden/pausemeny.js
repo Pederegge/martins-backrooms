@@ -164,7 +164,7 @@ export class PauseMenu extends MenuBoard {
     sheet.mesh.visible = both;
     sheet.mesh.rotation.y = 0;
     sheet.mesh.scale.setScalar(SHEET / sheet.wide);
-    sheet.mesh.position.set((WIDE + SHEET) / 2 + BESIDE, 0.5 * (HIGH - SHEET / 2) - 0.012, 0);
+    sheet.mesh.position.set((WIDE + SHEET) / 2 + BESIDE, 0.5 * (HIGH - (SHEET * sheet.high) / sheet.wide), 0);
     mesh.updateMatrixWorld(true);
   }
 

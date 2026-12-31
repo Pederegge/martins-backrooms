@@ -26,6 +26,7 @@ import { RiseFilm, SleepFilm } from './sover.js';
 import { Waking } from './vaakne.js';
 import { leapsIn } from './gaainn.js';
 import { follow } from './prikker.js';
+import { TossedFilm } from './stupfilm.js';
 import { RATE, ScreenSharpness, Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
@@ -37,7 +38,7 @@ import { loadJungle } from './jungel.js';
 import { BehindMenu } from './bakmenyen.js';
 import { Breath, Patience, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Beforehand } from './paaforhand.js';
-import { Companion, voiceOf } from './folge.js';
+import { Companion, reading, voiceOf } from './folge.js';
 import { carried } from './ihaanden.js';
 import { Room } from './plass.js';
 import { card } from './metall.js';
@@ -48,6 +49,7 @@ import { ScreenGait } from './skjermgang.js';
 import { PictureStore } from './bildelager.js';
 import { LIGHT } from './svake.js';
 import { thinFoes } from './grovt.js';
+import { Light } from './lys.js';
 
 const WALK = 2.5;             // meter i sekundet på skjerm, omtrent som med stikka i brillene. Over 2,7 hører monstrene deg, se jaktspill.js
 const RUN = 4.1;
@@ -95,8 +97,7 @@ const RUNS_BY = 0.6;          // på skjerm løper man lett innom den midt i run
 const LINGER_HERE = 1.3;      // så lenge må du stå i portalen hjem fra en modus, i sekunder
 const STRIDE = 0.2;           // lengre enn dette flyttes du aldri uten at det sjekkes om noe er i veien, i meter
 const LOWLY = 0.36;           // lavere ting enn dette på gulvet stopper deg ikke, i meter
-const HIGH_WORDS = 0.42;      // og der hjertene står nede, står den over siktet
-const LOW_WORDS = -0.64;       // så langt ned står teksten på skjerm, målt en og en halv meter fram
+const [HIGH_WORDS, HIGH_VR] = [0.36, 0.2]; // så høyt står teksten på skjerm og i brillene, målt en og en halv meter fram
 const RELOCK = 1400;           // ms fra nettleseren sa nei til å låse musa, til vi spør igjen
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 const GIVE_UP = 4;            // så mange sekunder kan hvert bilde feile før du sendes til forsiden
@@ -248,6 +249,7 @@ export class Game {
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat && !this.quest?.lobby?.hatch.press()) this.pressUse?.();
       if (e.code === 'KeyX' && !e.repeat) this.turnRound();
+      if (e.code === 'KeyN' && !e.repeat) this.quest?.help?.call();
       if (e.code === 'KeyE' && !e.repeat) this.pressSwing?.();
       if (e.code === 'Space' && !e.repeat && !this.light) this.quest?.chapter?.pressJump?.();
       if (e.code === 'KeyR' && !e.repeat && !this.reloads?.()) this.pressFire?.();
@@ -414,6 +416,7 @@ export class Game {
     this.onScreen.reset();
     this.around.reset();
     this.world = world;
+    this.figureLight = world.light ?? new Light(bane); // før kapitlene lager figurene sine. Ellers får de lyset fra forrige bane, og er nesten svarte her
     this.screening = new Screening(bane, world, this); // det som står bak vegger, tegnes ikke
     this.around.screening = this.screening;
     for (const tint of [shared.uShade, shared.uGrade]) tint.value.set(1, 1, 1); // banen setter sin egen fargetone
@@ -1044,6 +1047,7 @@ export class Game {
       text = worded(this.lastSaid.text);
     }
     if (!text || this.mate.holds(text, seconds, who)) return;
+    if (!this.quest?.finale || this.trip?.free) seconds = Math.max(seconds, reading(text)); // i filmene bestemmer klippene
     this.mate.saying = text;
     if (this.mate.tell(this.notePen, voiceOf(text, this, who))) this.showNote(seconds);
     else this.sayPlain(text, seconds);
@@ -1111,8 +1115,8 @@ export class Game {
     const caption = this.inVR ? this.mate.caption : null;
     const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
     const spot = this.spot ??= new THREE.Vector2(0, -0.28);
-    const usual = this.inVR ? -0.28 : this.quest?.chapter?.gauge || this.quest?.chapter?.plank ? HIGH_WORDS : LOW_WORDS; // på skjerm sikter du midt i bildet, så der står teksten lenger ned
-    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? (this.inVR ? -0.22 : usual) : aside?.[1] ?? usual)];
+    const usual = this.inVR ? HIGH_VR : HIGH_WORDS; // omtrent to tredjedeler opp i bildet, over det du sikter på (Peder 31.12)
+    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? usual : aside?.[1] ?? usual)];
     let [x, y] = [side, this.inVR && low < 0 ? low * RAISED : low];
     const free = this.seated || !(fights || aside || this.wordsAt !== undefined || caption || this.light);
     if (free) [x, y] = (this.room ??= new Room(this)).choose(delta, [x, y]);
@@ -1281,6 +1285,10 @@ export class Game {
       // Filmen om stedet kommer først, i det samme mørket. Ellers så du banen et øyeblikk før den begynte.
       this.endTrip();
       this.quest.tell(true);
+    } else if (this.quest?.between && this.bane !== from && this.bane.sea && this.travelled && !this.quest.finale) {
+      // Du ser deg selv rulle ut av portalen først, og så faller du med egne øyne.
+      this.endTrip();
+      this.quest.finale = new TossedFilm(this, () => { this.trip = null; this.plunge(true, true); });
     } else this.arrive(plain);
   }
 
@@ -1350,11 +1358,11 @@ export class Game {
     this.veil.material.opacity = 1;
   }
 
-  // Til havet kommer du høyt oppe i lufta. Et øyeblikk henger du der, og så faller du.
-  plunge(plain) {
+  // Til havet kommer du høyt oppe i lufta. Et øyeblikk henger du der, og så faller du. Med tossed har du sett deg selv henge der alt, se stupfilm.js.
+  plunge(plain, tossed = false) {
     const top = this.low;
     this.travelled = false;
-    this.trip = { kind: 'stup', target: null, time: 0, speed: 0, plain, top, age: -1 };
+    this.trip = { kind: 'stup', target: null, time: 0, speed: 0, plain, top, age: -1, hang: tossed ? 0 : HANG };
     this.low = top + DROP;
     this.plunging = new Plunge(this.scene, new THREE.Vector3(this.body.position.x, 0, this.body.position.z));
     this.veil.visible = true;
@@ -1393,7 +1401,7 @@ export class Game {
     this.veil.material.opacity = THREE.MathUtils.clamp(1 - trip.time / 0.35, 0, 1);
     this.veil.visible = this.veil.material.opacity > 0;
     if (trip.age < 0) {
-      if (trip.time > HANG) trip.speed += GRAVITY * delta;
+      if (trip.time > trip.hang) trip.speed += GRAVITY * delta;
       this.low -= trip.speed * delta;
       this.carried = Math.min(1, trip.speed / 8);
       this.plunging.update(-1, this.low - trip.top);
