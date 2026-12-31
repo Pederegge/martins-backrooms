@@ -9,7 +9,7 @@ import { version } from './utgave.js';
 import { grownUpSum } from './voksen.js';
 
 const ON = globalThis.APE_REPORT ?? true; // globalThis er bare for prøvene
-const SERVER = globalThis.APE_SERVER ?? 'https://ape-toppliste.apeduction.workers.dev';
+const SERVER = globalThis.APE_SERVER ?? 'https://scores.apeduction.com';
 const YES = 'chimps.varsel';   // «ja» når en voksen har sagt ja til at spillet melder fra selv
 const MOST = 5;                // så mange feil meldes selv til siden lukkes
 const PATIENCE = 8000;         // millisekunder før vi gir opp et svar

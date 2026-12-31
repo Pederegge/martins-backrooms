@@ -106,7 +106,9 @@ class Foe {
   rise(kind, { x, z, h, lane }, tough) {
     this.times = (this.times ?? 0) + 1;
     this.quarry = null;
+    this.quick = 1;
     const { m } = this;
+    m.strain = m.aura = m.bred = null;
     const { hunter } = m;
     m.rise(kind, { x, z });
     Object.assign(this, { kind, mark: null, lost: 0, up: true, breed: BREEDS[kind], life: BREEDS[kind].tough * tough, trail: [], think: 0, act: null, climb: null, still: 0, rest: between(0, 1), stun: 0, lean: 0, leap: null, burning: 0, by: '', lane, side: between(-0.8, 0.8), out: LANES[lane].long, hurl: between(1, HURL), called: false, loot: 0, dozy: 0, angry: false, eyed: false });
@@ -177,6 +179,7 @@ class Foe {
     const k = 0.09 * m.hurt * m.hurt;
     const lit = this.burning > 0 ? 0.13 + 0.05 * Math.sin(m.time * 17) : 0;
     m.figure.uniforms.uAura.value.set(0.2 * glow + k + lit, 0.013 * glow + k + 0.3 * lit, k);
+    if (m.aura) m.figure.uniforms.uAura.value.add(v.set(...m.aura)); // mutasjonen eller pynten fra Produsenten, se tvborg.js
     if (this.life <= 0) {
       m.dig(delta, 1, eye, look);
       if (m.sunk >= 1) { this.up = false; m.root.visible = false; }
@@ -463,7 +466,7 @@ class Foe {
       const room = 0.55 * (o.size + this.size);
       if (off < room && off > 0.01) { dx += ((this.x - o.x) / off) * (1 - off / room) * 1.2; dz += ((this.z - o.z) / off) * (1 - off / room) * 1.2; }
     }
-    const pace = breed.speed * horde.haste * this.slow * (this.loot ? FLEE : 1 + (HASTY - 1) * Math.min(1, Math.max(0, (this.out - FAR) / 6)));
+    const pace = breed.speed * (this.quick ?? 1) * horde.haste * (horde.mad ?? 1) * this.slow * (this.loot ? FLEE : 1 + (HASTY - 1) * Math.min(1, Math.max(0, (this.out - FAR) / 6)));
     const move = Math.min(far, pace * delta);
     const [x, z] = [hunter.x + dx * move, hunter.z + dz * move];
     const h = horde.ways.floor(x, z, this.h);
@@ -602,16 +605,19 @@ export class Horde {
     this.lanes = LANES.map((_, i) => (first + (wave > 1 ? 1 : 0) + i) % LANES.length).slice(0, this.next.lanes);
   }
 
+  // Hvem som kommer. Produsenten kan bytte ut noen av dem, se tvborg.js.
+  get coming() { return this.booker?.mixed(this.next.list) ?? this.next.list; }
+
   // Hvor harde de er i denne bølgen.
   pitch(wave) {
-    this.tough = (1 + 0.14 * (wave - 1)) * rules().tough * (this.net?.tough ?? 1);
-    this.haste = Math.min(1.5, 0.96 + 0.03 * wave) * rules().fierce * (this.net?.haste ?? 1);
+    this.tough = (1 + 0.14 * (wave - 1)) * rules().tough * (this.net?.tough ?? 1) * (this.stage?.tough ?? 1);
+    this.haste = Math.min(1.5, 0.96 + 0.03 * wave) * rules().fierce * (this.net?.haste ?? 1) * (this.stage?.haste ?? 1);
     this.most = Math.min(MOST, 3 + wave + (this.net?.pals.length ?? 0));
   }
 
   send(wave) {
     if ((this.net?.more ?? 0) !== this.counted) this.next = { ...waveOf(wave, Math.random, this.net.more), lanes: this.next.lanes }; // noen kom eller gikk mens dere bygde
-    this.queue = [...this.next.list];
+    this.queue = [...this.coming];
     this.pitch(wave);
     this.wait = 0.6;
     this.count = 0;
@@ -665,7 +671,7 @@ export class Horde {
     if (this.queue.length && this.ready && !this.net?.follows && this.wait < 0 && this.foes.filter((f) => f.up).length < this.most) {
       const boss = this.queue[0] === 'kjempe';
       const free = this.foes.find((f, i) => !f.up && (i === MOST - 1) === boss);
-      const lane = boss ? 0 : this.lanes[this.count % this.lanes.length]; // kjempen kommer alltid midt imot deg
+      const lane = boss ? 0 : this.booker?.lane(this.queue[0]) ?? this.lanes[this.count % this.lanes.length]; // kjempen kommer alltid midt imot deg
       const at = free && this.place(lane);
       if (at) {
         const kind = this.queue.shift();

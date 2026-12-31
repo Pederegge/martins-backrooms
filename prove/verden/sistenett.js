@@ -275,7 +275,7 @@ export class TagNet {
       tag.you = mine[1] === 1;
       this.caughts = 0;
       Object.assign(this, { wet: 0, dry: 0 });
-      if (d.s === 'jakt') { this.dry = DRY; this.say(tag.you ? 'You have the mask!\nGet the others.' : 'You are in!\nRUN from the masks.', 4); } else this.announce([...rows].filter(([, r]) => r[1] === 1).map(([s]) => s).concat(Array.isArray(d.r) ? d.r.filter((n) => NAMES.has(n)) : []));
+      if (d.s === 'jakt') { this.dry = DRY; this.say(tag.you ? 'You have the mask!\nFollow the glowing hands.' : 'You are in!\nRUN from the masks.', 4); } else this.announce([...rows].filter(([, r]) => r[1] === 1).map(([s]) => s).concat(Array.isArray(d.r) ? d.r.filter((n) => NAMES.has(n)) : []));
     }
     this.washes = mine[3] === 1;
     if (d.s === 'teller') tag.left = number(d.l, 0, HEAD);
@@ -307,7 +307,7 @@ export class TagNet {
     this.caughts = 0;
     tag.picked(first.length);
     const them = first.filter((id) => id !== this.room.seat).map((id) => this.nameOf(id));
-    this.say(tag.you ? `The mask picks you${them.length ? `\nand ${both(them)}!` : '!\nCount, then get them all.'}` : `The mask picks\n${both(them)}. RUN!`, 4);
+    this.say(tag.you ? `The mask picks you${them.length ? `\nand ${both(them)}!` : '!\nFollow the glowing hands.'}` : `The mask picks\n${both(them)}. RUN!`, 4);
     tag.chapter.quest.refresh();
   }
 
@@ -327,7 +327,7 @@ export class TagNet {
     if (who === null) {
       if (!this.member || tag.you) return;
       tag.turnYou(b === -1 ? null : this.find(b));
-      this.say(`${name ? `${name} masked you!` : 'The mask picks you!'}\n${!tag.runners.length ? 'You were the last one.' : this.washes ? 'Get the others, or lose\nthe mask in the lagoon.' : 'Now get the others.'}`, 3.5);
+      this.say(`${name ? `${name} masked you!` : 'The mask picks you!'}\n${!tag.runners.length ? 'You were the last one.' : this.washes ? 'Follow the glowing hands, or\nlose the mask in the lagoon.' : 'Follow the glowing hands.'}`, 3.5);
     } else {
       if (who) { if (who.red) return; if (who.human ? who.guest?.shown : who.chimp) tag.turn(who, mine && this.member ? null : (b === -1 ? undefined : this.find(b)) ?? undefined); else who.red = true; }
       if (mine && this.member) this.caughts++;

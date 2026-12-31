@@ -159,3 +159,28 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .brikke { position: fixed; left: 0; top: 0; z-index: 70; width: 0; height: 0; pointer-events: none; will-change: transform; } .brikke::before { content: ''; position: absolute; left: -26px; top: -7px; width: 52px; height: 20px; border-radius: 50%; background: radial-gradient(closest-side, #000a, #0000); } .brikke > * { position: absolute; left: -46px; bottom: -4px; width: 92px; height: 92px; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 10px 5px #0008); }
 .brikke.sjef > * { left: -66px; width: 132px; height: 132px; } .brikke.bygg > * { left: -60px; bottom: -60px; width: 120px; height: 120px; background: url(bilder/taarn.webp) 0 0 / 400% 500% no-repeat; } .brikke > .rund { left: -30px; bottom: 6px; width: 60px; height: 60px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px #ffd06a; } .brikke.feil > * { filter: grayscale(.8) brightness(.75) drop-shadow(0 8px 4px #0008); opacity: .8; } .brikke[hidden] { display: none; }
 .rad .c.loftet { opacity: .28; transform: none; } .drar .flate.liten, .drar #bytte { opacity: .3; } .drar .levende .flate.liten { opacity: 0; } .drar #pause { visibility: hidden; } body:has(.drar) { user-select: none; -webkit-user-select: none; }
+#spill.build #oyne.stor span { bottom: auto; top: 0; border-radius: 0 0 9px 0; }
+#spill:not(.build) .levende #kart::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(farthest-corner at 50% 46%, #0000 68%, #070a12e6 92%); }
+/* I tower defence ligger det lille bildet og knappen nede. Spørsmålet står over dem. */
+#spill.build #gjett { bottom: calc(min(35cqw, 320px) * .625 + 20px); }
+@container (min-width: 760px) { #spill.build #gjett { bottom: 10px; } }
+/* På en smal skjerm står nivået over startknappen, så knappen som bytter bilde, alltid er fri. */
+@container (max-width: 759px) { #spill.build .pause { flex-direction: column; align-items: flex-end; gap: 9px; } #spill.build .pause #aapne { padding-inline: 13px; font-size: 17px; } #spill.build .pause .roligere { min-height: 44px; } }
+/* Rådet som står nå, og det den peker på. */
+#midten #sier.raad { background: #ffd97a; box-shadow: 0 0 0 3px #4a2405, 0 6px 16px #000a; font-size: 16.5px; }
+.pek { animation: pek 1.3s ease-in-out infinite; } #rad.pek { animation: none; } #rad.pek .c:not(.dyr2) { animation: pek2 1.3s ease-in-out infinite; } #kart.pek { animation: none; }
+@keyframes pek { 50% { filter: brightness(1.3) drop-shadow(0 0 5px #fff2c4) drop-shadow(0 0 12px #ffb02e); } } @keyframes pek2 { 50% { filter: brightness(1.18) drop-shadow(0 0 8px #ffd06a); } }
+.rop2.lenge { animation: ropinn .35s ease-out forwards; } @keyframes ropinn { from { transform: translate(-50%, -50%) scale(.3) rotate(9deg); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-1.5deg); opacity: 1; } }
+#spill:not(.build) .midten:has(#gjett:not([hidden])) #sier { bottom: 132px; }
+@media (prefers-reduced-motion: reduce) { .pek, #rad.pek .c { animation: none !important; outline: 3px solid #ffd06a; outline-offset: 2px; } }
+
+/* Det den datastyrte apen sier, se alene.js */
+#replikk { position: fixed; left: 50%; top: 200px; z-index: 30; transform: translateX(-50%); width: max-content; max-width: min(78vw, 340px); margin: 0; padding: 8px 14px 9px; border: 3px solid #2c170a; border-radius: 16px; background: #fff6dc; color: #2c170a; font-size: 16px; font-weight: 800; line-height: 1.2; text-align: center; pointer-events: none; box-shadow: 0 4px 0 #2c170a88; animation: replikk .22s ease-out; }
+#replikk[hidden] { display: none; }
+#replikk b { display: block; color: #a3391a; font-size: 13px; }
+@keyframes replikk { from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(.94); } }
+
+#filmen .velg { display: grid; gap: 10px; margin: 14px 0; } #filmen .velg button { display: grid; gap: 1px; } #filmen .velg small { font: 700 14px/1.2 var(--text); } #filmen video { display: block; width: auto; max-width: 100%; height: min(56vh, 620px); margin: 0 auto 12px; border-radius: 14px; background: #120a06; }
+.lages { height: 20px; margin: 18px 0 6px; border-radius: 10px; background: #4a3428; overflow: hidden; } .lages i { display: block; height: 100%; background: linear-gradient(#ffd45a, #ff9d1c); transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s linear; }
+.kurv { margin: 12px 0; padding: 11px 14px 12px; border-radius: 14px; background: #2c1a0c; color: #ffe9c4; text-align: left; } .kurv p { display: flex; justify-content: space-between; margin: 0; font: 400 20px/1.2 var(--title); } .kurv .lages { height: 14px; margin: 8px 0; } .kurv small { display: block; font: 700 15px/1.3 var(--text); }
+#ett { overflow: auto; } #ett .midt { margin: auto; } #ett .kn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #ett .kn .key { grid-column: 1 / 3; } #ett .kn .quiet { width: auto; min-width: 0; margin: 0; padding-inline: 8px; } #ett .kn .quiet:last-child:nth-child(even) { grid-column: 1 / 3; }

@@ -37,23 +37,12 @@ export class Studio extends Stage {
     const { Judge, opens } = this;
     if (show.ratings?.constructor !== Judge) show.ratings = new Judge({ first: power(kit, 'fans', 'first'), owns: Object.keys(opens).filter((k) => kit[k] > 0) });
     chapter.booker = this;
-    this.hire();
   }
 
   // Det som er annerledes i de andre kampene, se tvborg.js og tvboss.js: hvem som regner ut seertallet, hva som må åpnes, og alt Produsenten kan gjøre.
   get Judge() { return ArenaRatings; }
   get opens() { return ARENA_OPENS; }
   get all() { return ACTS; }
-
-  // Fiender som ikke er med i spillet fra før, hentes først når Produsenten har dem.
-  async hire() {
-    const { chapter, game, kit } = this;
-    if (this.hiring || !kit.a_vakt || chapter.kinds.has('vakt') || chapter.waiting.some(([k]) => k === 'vakt')) return;
-    this.hiring = true;
-    const learn = await game.recruit('vakt').catch((error) => console.warn('vakt', error));
-    if (learn && !this.gone && !chapter.gone) chapter.waiting.push(['vakt', learn]);
-    this.hiring = false;
-  }
 
   get acts() {
     const { ratings } = this.show;
@@ -154,7 +143,7 @@ export class Studio extends Stage {
   get more() { return {}; }
   // Så hardt er det et monster har igjen, i prosent.
   whole(m) { return Math.round(100 * Math.min(1, m.health / (this.up.get(m) || m.health || 1))); }
-  hits(m) { return Boolean(m.attack); }
+  hits(m) { return Boolean(m.attack) || m.aims > 0; } // også den som sikter med et spyd
   rests(m) { return m.away > 0; } // ligger den og venter på neste gang?
 
   plan(k, x, z, strain = null, list = null, boss = null, on = null) {
@@ -301,7 +290,6 @@ export class Studio extends Stage {
     for (const m of this.crowd) if (m.strain && this.rests(m)) m.strain = m.aura = m.bred = null;
     super.update(delta);
     if (this.rage > 0 && (this.rage -= delta) <= 0) this.calm();
-    if (this.kit !== this.hired) { this.hired = this.kit; this.hire(); }
     const { floor } = this;
     if (floor < this.wave) Object.assign(this, { gifts: 0, next: null, bred: null, extra: 0 }); // en ny kamp
     if (floor > this.wave) {

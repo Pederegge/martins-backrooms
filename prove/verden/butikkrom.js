@@ -64,7 +64,7 @@ const [FORWARD, UP] = [V(0, 0, -1), V(0, 1, 0)];
 const rgb = (c) => `#${new THREE.Color(...c).getHexString()}`;
 
 // Det som finnes i en rad. free er det som er gratis, wall en hatt fra veggen, og good en vare.
-const last = (g) => (g.chest || g.story ? 1 : g.level || g.book || g.cups || !g.price ? 2 : 0);
+const last = (g) => (g.chest || g.story || g.crew ? 1 : g.level || g.book || g.cups || !g.price ? 2 : 0);
 function thingsIn(row) {
   if (row === 'ape') return FIGURES.filter((f) => f.side === 'good' && !f.pal).map((f) => ({ id: f.id, name: f.name, free: true, tile: `ape-${f.id}` }));
   if (row === 'mark') return STYLE.mark.map((s) => { const good = furOf(s.id); return { id: good?.id ?? s.id, mark: s.id, name: good?.name ?? s.name, good, free: !good, tile: s.id ? `mark-${s.id}` : `ape-${chosenApe()}` }; });
@@ -75,7 +75,7 @@ function thingsIn(row) {
 }
 const parts = (pack) => partsIn(pack).filter((g) => g.slot !== 'build');
 const has = (t) => t.free || (t.wall ? open(t.wall) : owns(t.id));
-const howTo = ({ good, wall }) => (wall ? `Find ${wall.needs} nuggets` : PETSTUFF.includes(good) ? 'Your pet finds it in the jungle' : good.story ? wayTo(good) : good.cups ? waitsFor(good.win) || `Win a trophy in ${good.win}` : good.chest ? `Treasure in ${WORLDS[good.chest]}` : good.level ? `Become a ${LEVELS[good.level - 1].name}` : `Find ${good.book} things for the book`);
+const howTo = ({ good, wall }) => (wall ? `Find ${wall.needs} nuggets` : PETSTUFF.includes(good) ? 'Your pet finds it in the jungle' : good.story ? wayTo(good) : good.crew ? `Fill ${good.crew === 1 ? 'a basket' : `${good.crew} baskets`}, alone or together` : good.cups ? waitsFor(good.win) || `Win a trophy in ${good.win}` : good.chest ? `Treasure in ${WORLDS[good.chest]}` : good.level ? `Become a ${LEVELS[good.level - 1].name}` : `Find ${good.book} things for the book`);
 
 let shots = null;
 function pictures() {
@@ -778,7 +778,7 @@ export class ShopRoom {
       b.plate(x, y, w, h, on ? SUN : t.id === this.pick?.id ? '#235367' : TILE);
       if (on) b.plate(x + 6, y + 6, w - 12, h - 46, '#2c2410', 11);
       this.thing(b, t, x + (w - 124) / 2, y + 4, 124, !own && !price && !t.good?.chest);
-      b.text(t.free ? t.name.toUpperCase() : own ? 'YOURS' : price ? String(price) : t.good?.chest ? 'TREASURE' : t.wall ? `${t.wall.needs} NUGGETS` : t.good?.story ? 'STORY' : this.row === 'pet' ? 'A GIFT' : 'TO WIN', x + w / 2, y + h - 20, price && !own ? 32 : 26, on ? INK : own ? LEAF : price ? SUN : SOFT, { align: 'center', room: w - 14 });
+      b.text(t.free ? t.name.toUpperCase() : own ? 'YOURS' : price ? String(price) : t.good?.chest ? 'TREASURE' : t.wall ? `${t.wall.needs} NUGGETS` : t.good?.story ? 'STORY' : t.good?.crew ? 'BASKET' : this.row === 'pet' ? 'A GIFT' : 'TO WIN', x + w / 2, y + h - 20, price && !own ? 32 : 26, on ? INK : own ? LEAF : price ? SUN : SOFT, { align: 'center', room: w - 14 });
       b.spots.push({ id: `tile-${t.id}`, x, y, w, h, run: () => this.take(t) });
     });
     const low = top + DOWN * (h + gap) + 8;
