@@ -85,6 +85,8 @@ const FLYING = 1.7;             // så mye fortere går det å fly enn å gå
 const THROWN = 7; // meter over sanden når romvesenene slipper deg i arenaen
 const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 2.1;            // farten opp en stamme på skjerm
+const LEDGE = 0.7;            // så høyt over føttene kan en kant være når du drar deg opp på den midt i et hopp
+const [GRIPS, RISES, VAULT] = [0.2, 1.6, 2.2]; // sekunder du holder mellomrom før du griper, farten oppover da hoppet er nesten på topp, og farten inn over kanten
 const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på kartene med kløfter
 const JUMPS = 0.16;   // så lenge husker spillet at du trykket på hoppeknappen, i sekunder
 const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
@@ -1675,7 +1677,14 @@ export class Game {
     }
 
     this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
-    if (!this.inVR && !still && !swung && !swimming && move.y < 0 && this.keys.has('KeyV') && this.climbs()) { dx = dz = 0; this.gait.stop(); }
+    this.leans = !still && move.y < -0.3; // framover, med W eller stikka
+    if (!this.inVR && !still && !swung && !swimming && this.clung) {
+      if (!this.onto) { if (move.y < 0) { dx = dz = 0; this.gait.stop(); } }
+      else if (move.y <= 0) { // kanten er nådd, og du drar deg inn på den
+        const long = Math.hypot(this.forward.x, this.forward.z) || 1;
+        [dx, dz] = [(this.forward.x / long) * VAULT * delta, (this.forward.z / long) * VAULT * delta];
+      }
+    }
     const [fromX, fromZ] = [this.head.x, this.head.z];
     const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.glide(dx, dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
@@ -1818,17 +1827,38 @@ export class Game {
     if (!this.inVR) { this.camera.position.y += (EYES - eyes) * 0.2; this.gait.offset = 0; }
   }
 
-  // Det du kan klatre i der du står, på skjerm.
-  get climbable() { return trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5) ?? this.holdNear(); }
+  // Det du kan klatre i der du står, på skjerm. En stokk på bakken hopper du over.
+  get climbable() {
+    const trunk = trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5);
+    return (trunk?.log ? null : trunk) ?? this.holdNear();
+  }
 
-  // Er du på vei opp en stamme på skjermen? Da holder W deg inntil den, til det er noe å gå ut på foran deg.
-  climbs() {
-    const trunk = this.climbable;
-    if (!trunk || trunk.log) return false;
+  // Et trykk på mellomrom er alltid et hopp. Holder du tasten inne ved noe du kan klatre i, griper du det og klatrer til du slipper.
+  clings(delta, swimming) {
+    const down = this.keys.has('KeyV');
+    this.gripped = down ? (this.gripped ?? 0) + delta : 0;
+    // Hopper du mot en kant og holder W, drar du deg opp på den uten å holde mellomrom.
+    const heaves = !down && this.leans && (this.clung || (this.gait.airborne && this.fallSpeed > -RISES)) && this.ledgeAhead(LEDGE);
+    const hold = (down || heaves) && !swimming && !this.seated && this.climbable;
+    if (!hold) return false;
+    if (this.clung || heaves) return true;
+    if (this.gripped < GRIPS || this.fallSpeed < -RISES) return false; // først hoppet, så grepet
+    return hold.r === undefined || (hold.x - this.head.x) * this.forward.x + (hold.z - this.head.z) * this.forward.z > 0; // stammer bak deg griper du ikke
+  }
+
+  // Har du klatret høyt nok til at det er noe å gå ut på foran deg?
+  get onto() { return this.ledgeAhead(0.4); }
+
+  // Er det noe å stå på foran deg, høyst high over føttene?
+  ledgeAhead(high) {
     const { x, z } = this.head;
     const long = Math.hypot(this.forward.x, this.forward.z) || 1;
     const here = this.baseAt(x, z);
-    return ![0.4, 0.8, 1.2].some((d) => { const base = this.baseAt(x + this.forward.x / long * d, z + this.forward.z / long * d); return base > here + 0.8 && Math.abs(base - this.low) < 0.4; });
+    return [0.4, 0.8, 1.2].some((d) => {
+      const [ax, az] = [x + (this.forward.x / long) * d, z + (this.forward.z / long) * d];
+      const base = this.baseAt(ax, az);
+      return base > here + 0.3 && base - this.low > -0.4 && base - this.low < high;
+    });
   }
 
   // Holder kroppen over bakken og under taket.
@@ -1836,13 +1866,14 @@ export class Game {
     const bottom = this.baseAt(at.x, at.z);
     const slow = Math.min(1, delta * 12);
     if (!this.inVR) {
-      // Hold mellomrom inntil en stamme for å klatre.
-      const trunk = !swimming && this.keys.has('KeyV') && this.climbable;
+      const trunk = this.clings(delta, swimming);
+      if (trunk && !this.clung) this.gait.climb = Math.max(0, -(this.fallSpeed || 0)); // farten fra hoppet blir med
+      this.clung = trunk;
       const over = this.low - bottom;
       const falling = !swimming && !trunk && (this.fallSpeed < 0 || over > (this.fallSpeed ? 0 : 0.35)); // små kanter og bakker går du mykt ned
       this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * (this.arms?.pull ?? 1) * delta) : 0;
       if (swimming) this.float(delta, at, bottom);
-      else if (trunk && !trunk.log) this.low += this.gait.climbing(delta, true, CLIMB) * delta;
+      else if (trunk && !trunk.log) this.low = Math.min(this.low + this.gait.climbing(delta, true, CLIMB) * delta, Math.max(this.low, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
       else if (falling) {
         this.low = Math.max(bottom, this.low - this.fallSpeed * delta);
         if (this.fallSpeed < 0) this.low = Math.min(this.low, Math.max(bottom, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
@@ -1852,7 +1883,7 @@ export class Game {
       // Hoppet er et ordentlig hopp, og høyere på kart der man må over kløfter. I brillene gjør du det selv.
       const grounded = !swimming && !this.seated && !trunk && !this.fallSpeed && Math.abs(this.low - bottom) < 0.35;
       this.gait.airborne = !swimming && !trunk && !grounded;
-      if (this.gait.jumps(delta, this.keys.has('KeyV'), grounded, swimming || Boolean(trunk) || this.fallSpeed < 0)) {
+      if (this.gait.jumps(delta, this.keys.has('KeyV'), grounded, swimming || trunk || this.fallSpeed < 0)) {
         this.fallSpeed = -(this.bane.leaps ? LEAP : SPRING) * Math.sqrt(this.arms?.spring ?? 1);
         this.jumps = (this.jumps ?? 0) + 1;
         this.gliding = null; // farten du løp med, blir med i hoppet

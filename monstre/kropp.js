@@ -324,7 +324,8 @@ export class PlayerBody {
     this.small += (small - this.small) * soon;
     this.bent += (bent - this.bent) * soon;
     this.root.scale.setScalar(this.small);
-    this.root.rotation.set(this.bent, this.turn, 0, 'YXZ');
+    const { lie, roll } = this.strokes; // på skjerm ligger kroppen framover når du svømmer
+    this.root.rotation.set(this.bent + lie, this.turn, roll, 'YXZ');
     // Kroppen henger under hodet.
     this.trail ??= new THREE.Vector3();
     this.trail.lerp(hang ? e.set(hang.up.x, 0, hang.up.z).multiplyScalar(HANGS).addScaledVector(hang.sway, -SWAYS) : e.set(0, 0, 0), 1 - Math.exp(-(hang ? 9 : 5) * delta));
@@ -346,7 +347,7 @@ export class PlayerBody {
     for (const side of ['L', 'R']) this.figure.bones[`Overarm${side}`]?.scale.setScalar(big);
     this.walk(delta);
     this.alive.update(delta);
-    this.figure.bones.Hode?.rotateX(-this.bent).scale.setScalar((this.headed ?? 1) / this.small); // i speilet er hodet like stort og ser fortsatt fram
+    this.figure.bones.Hode?.rotateX(-this.bent - lie).scale.setScalar((this.headed ?? 1) / this.small); // i speilet er hodet like stort og ser fortsatt fram
     this.root.updateWorldMatrix(true, true);
     this.raised = {};
     for (const side of ['L', 'R']) if (hands[side]) { this.raise(side, hands[side], big); if (!(hands[side].on < 1)) this.raised[side] = { hand: hands[side], big }; }
@@ -395,11 +396,12 @@ export class PlayerBody {
     const { Hofte: hips, Rygg: spine } = this.figure.bones;
     for (const [bone, k] of [[hips, -HIPS], [spine, HIPS * 0.35]]) if (bone && Math.abs(this.loose.twist.at) > 1e-3) bone.rotateY(k * this.loose.twist.at);
     this.step = ((this.step ?? 0) + this.speed * delta * 3.2) % (2 * Math.PI);
-    const much = Math.min(1, this.speed / 1.5) * (this.whole ? 1 : 0.35);
+    const { on, legs } = this.strokes; // svømmer du, er det takene som bestemmer hva beina gjør
+    const much = Math.min(1, this.speed / 1.5) * (this.whole ? 1 : 0.35) * (1 - on);
     for (const [side, half] of [['L', 0], ['R', Math.PI]]) {
       const w = this.step + half;
       const { [`Lår${side}`]: thigh, [`Legg${side}`]: shin, [`Fot${side}`]: foot } = this.figure.bones;
-      for (const [bone, angle, more] of [[thigh, 0.42 * Math.sin(w), this.loose[side].at], [shin, 0.5 * Math.max(0, Math.cos(w)), -Math.max(0, this.loose[`knee${side}`].at)], [foot, -0.3 * Math.max(0, Math.cos(w)), 0]]) {
+      for (const [bone, angle, more] of [[thigh, 0.42 * Math.sin(w), this.loose[side].at + legs[side][0]], [shin, 0.5 * Math.max(0, Math.cos(w)), -Math.max(0, this.loose[`knee${side}`].at) - legs[side][1]], [foot, -0.3 * Math.max(0, Math.cos(w)), 0]]) {
         if (!bone) continue;
         if (!homes.has(bone)) homes.set(bone, bone.quaternion.clone());
         const home = homes.get(bone);

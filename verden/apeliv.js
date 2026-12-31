@@ -3,7 +3,7 @@
 // Brukes i jungelen i starten, i arenaen og hjemme igjen til slutt.
 import * as THREE from 'three';
 import { chuckle } from './venneprat.js';
-import { Chimp, bodyOf } from './ape.js';
+import { Chimp, bodyOf, leapAt } from './ape.js';
 import { wear } from './pynt.js';
 import { Spring } from '../monstre/fjaer.js';
 import { Berth } from '../monstre/fri.js';
@@ -322,8 +322,9 @@ export class Mate {
     if (!act.said) { act.said = true; this.cry('sjimp-glad', 1); }
     if (gap(eye, this) < 8) this.turn(delta, eye.x, eye.z, 4);
     act.high = (act.low ? 0.09 : 0.26) * Math.abs(Math.sin(act.time * 6.2));
-    const hand = (s) => this.at(s * (act.low ? 0.22 : 0.34), (act.low ? 0.72 : 1.02) + 0.1 * Math.sin(this.time * 13 + s), 0.1);
-    return { look: eye, hands: { L: hand(1), R: hand(-1) } };
+    const { rises } = this.chimp; // beina skyver fra, så den hopper ikke på rumpa
+    const hand = (s) => this.at(s * (act.low ? 0.22 : 0.4), (act.low ? 0.72 : 1.02) + 0.8 * rises + 0.1 * Math.sin(this.time * 13 + s), 0.1);
+    return { look: eye, leap: leapAt(((act.time * 6.2) / Math.PI) % 1, act.form ??= []), hands: { L: hand(1), R: hand(-1) } };
   }
 
   // Løfter hendene høyt og klapper så mange ganger den skal. Den tenker seg om først, så du rekker å se på den.

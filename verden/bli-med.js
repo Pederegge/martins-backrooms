@@ -225,6 +225,7 @@ export class JoinIn {
     const last = path.at(-1);
     if (!last) { path.push({ ...me, s: 0 }); return; }
     const [d, up] = [gap(me, last), abs(me.h - last.h)];
+    if (this.game.quest?.chapter?.rides?.on) { this.lost += delta; return; } // de kommer etter når du er nede, og ikke gjennom renna
     if (head.y - me.h > 2.15) { this.lost += up > 2.4 || d > 6 ? delta : 0; return; } // du er i lufta
     if (d < CRUMB && up < 0.3) { this.lost = 0; return; }
     if ((d < 3.5 && up < 1.3) || (d < 9 && this.ways.clear(last, me))) {
