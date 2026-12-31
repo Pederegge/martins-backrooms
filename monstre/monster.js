@@ -48,6 +48,11 @@ export const KINDS = {
   sagmann: { hold: [0.36, 0.36, 0.45], health: 2, size: 1.04, pitch: 0.95, upright: true, chains: true, wet: 0.2, dried: 0.3, tricks: ['sagmann', 'sagmann', 'saghugg'], choices: { walk: 1.3, chase: 2.6, sight: 20, hearing: 8, reach: 1.1 } },
   // Vakten med spyd, den samme som går på øya og holder Bo i arenaen. Den går på to bein og har egne bevegelser.
   vakt: { health: 2, moves: ['vakt', 'vaktstorm'], size: 1, pitch: 0.85, upright: true, wet: 0.12, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.4, chase: 1.8, sight: 20, reach: 1.0 } },
+  // Skytterne i arenaen, se skyttere.js. De holder avstand og er svake når du kommer bort til dem.
+  bueskytter: { health: 1, figure: 'skjelett', size: 1.04, pitch: 1.35, upright: true, throws: 'bue', wet: 0, glow: { Glød: [0.9, 2.2, 3.6] }, stride: { Gå: 0.9, Løp: 2.1 }, choices: { walk: 1.5, chase: 1.9, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
+  pistolvakt: { health: 2, figure: 'vakt', size: 1.06, pitch: 1.0, upright: true, throws: 'plasma', wet: 0.12, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.3, chase: 1.6, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
+  rakettbamse: { health: 3, figure: 'bamse', own: true, size: 1.75, loom: 0.95, pitch: 0.8, throws: 'rakett', tint: { Kropp: [1.25, 0.62, 0.22], Råtten: [1.35, 1.15, 0.95] }, glow: { RåttenØyne: [1.6, 0.12, 0.05] }, rots: { wait: 0.6, long: 2.5 }, stride: { Gå: 0.5, Løp: 0.6 }, choices: { walk: 0.9, chase: 1.1, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
+  lavakaster: { health: 3, figure: 'golem', own: true, size: 1.0, loom: 0.72, pitch: 0.75, throws: 'stein', glow: { Glød: [1, 0.42, 0.07] }, molten: [2.6, 0.95, 0.16], stride: { Gå: 0.7, Løp: 1.8 }, choices: { walk: 1.0, chase: 1.3, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
   kjempe: { health: 4, moves: ['kjempe', 'kjempesveip'], size: 1.75, head: 0.8, skull: [1.1, 0.8, 1], jaw: [1.2, 1.08, 1.2], pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
 };
 const PLAIN = [1, 1, 1];
