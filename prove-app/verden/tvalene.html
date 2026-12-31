@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>APEduction TV</title>
+<style>
+  html, body, #view { margin: 0; height: 100%; background: #050d13; overflow: hidden; }
+  canvas { display: block; }
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<script>
+  // En hel kamp uten noen i brillene. Den skal ikke lese eller lagre noe av ditt eget spill, og ikke sende noe til rommene, topplista eller tellingen.
+  (() => {
+    const asked = new URLSearchParams(location.search);
+    const all = new Map([['chimps.helse', '1'], ['chimps.hjelp', 'nei1'], ['chimps.tv', '1'], ['chimps.ape', asked.get('ape') ?? ''], ['chimps.nivaa', asked.get('nivaa') ?? '']]);
+    const memory = { getItem: (k) => all.get(String(k)) ?? null, setItem(k, v) { all.set(String(k), String(v)); }, removeItem(k) { all.delete(String(k)); }, clear() { all.clear(); }, key: (i) => [...all.keys()][i] ?? null, get length() { return all.size; } };
+    Object.defineProperty(window, 'localStorage', { value: memory });
+    globalThis.APE_ROOMS = '';
+    const fetches = window.fetch.bind(window);
+    window.fetch = (what, how) => (new URL(what?.url ?? what, location.href).origin === location.origin ? fetches(what, how) : Promise.reject(new TypeError('ikke herfra')));
+    navigator.sendBeacon = () => false;
+    window.WebSocket = class { constructor() { throw new Error('ikke herfra'); } };
+  })();
+</script>
+</head>
+<body>
+<div id="view"></div>
+<script type="module" src="./tvalene.js"></script>
+</body>
+</html>
