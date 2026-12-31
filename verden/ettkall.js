@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { litMaterial } from '../monstre/figur.js';
 import { EYE } from '../monstre/liv.js';
+import { LIDDED } from '../monstre/mimikk.js';
 import { coarse } from './grovt.js';
 
 // Punkter i samme rute blir ett. Tallene er i meter på figuren: kroppen, og det den har på seg, for hver av de tre utgavene.
@@ -138,7 +139,7 @@ function geometryOf(all) {
 }
 
 // Øynene er enklere enn i liv.js, men lokkene, blikket og blinket i dem er med. Det den har på seg, har sin egen farge.
-function whole(sewn, eyes) {
+function whole(sewn, eyes, acts) {
   return function together(shader) {
     sewn(shader);
     shader.uniforms.uEyes = { value: eyes };
@@ -146,16 +147,18 @@ function whole(sewn, eyes) {
       .replace('#include <common>', '#include <common>\nattribute vec3 tint;\nvarying vec3 vTint_;')
       .replace('#include <begin_vertex>', 'vTint_ = tint;\n#include <begin_vertex>');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uEyes;\nuniform float uBlink;\nuniform vec3 uLid;\nuniform vec2 uGaze;\nvarying vec3 vTint_;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uEyes;\nuniform float uBlink;\nuniform vec3 uLid;\nuniform vec2 uGaze;\nvarying vec3 vTint_;' + (acts ? LIDDED : ''))
       .replace('if (uDress.x + uDress.y', `float glint_ = 0.0;
       vec4 iris_ = texture2D(uEyes, clamp(vMapUv - uGaze * vec2(0.5, -0.5), 0.01, 0.99));
       if (vPart > ${THINGS - 0.5}) diffuseColor.rgb = vTint_;
       else if (vPart > ${EYES - 0.5}) {
         vec2 e = vec2(vMapUv.x * 2.0 - 1.0, 1.0 - vMapUv.y * 2.0);
         diffuseColor.rgb = iris_.rgb * mix(0.38, 1.0, smoothstep(0.80, 0.0, e.y)) * (1.0 - 0.45 * smoothstep(0.62, 0.95, length(e)));
-        float upper = mix(1.3 - 0.86 * abs(uMood.z) - 0.78 * uMood.z * e.x * sign(vSpot.x), mix(-0.40, 0.12, uMood.x), uBlink);
-        float lid = max(step(upper, e.y), step(e.y, mix(-1.3 + 0.86 * uMood.x, mix(-0.46, 0.06, uMood.x), uBlink)));
+${acts ? `vec2 edge_ = lids_(e, e.x * sign(vSpot.x), vSpot.x, uBlink);
+        float lid = max(step(edge_.x, e.y), step(e.y, edge_.y));` : `float upper = mix(1.3 - 0.86 * abs(uMood.z) - 0.78 * uMood.z * e.x * sign(vSpot.x), mix(-0.40, 0.12, uMood.x), uBlink);
+        float lid = max(step(upper, e.y), step(e.y, mix(-1.3 + 0.86 * uMood.x, mix(-0.46, 0.06, uMood.x), uBlink)));`}
         diffuseColor.rgb = mix(diffuseColor.rgb, uLid, lid);
+        ${acts ? 'float brow = brow_(vSpot); diffuseColor.rgb = mix(diffuseColor.rgb, uFaceFur, brow); lid = max(lid, brow);' : ''}
         glint_ = (1.0 - lid) * smoothstep(1.2, 0.8, length((e - vec2(-0.17, 0.25)) / vec2(0.2, 0.22)));
       } else if (uDress.x + uDress.y`)
       .replace('if (!gl_FrontFacing && dot', 'if (vPart < 2.5 && !gl_FrontFacing && dot')
@@ -186,7 +189,7 @@ export class OneCall {
     this.whole = { flesh, eyes };
     this.made = [];
     this.tier = null;
-    const material = litMaterial(flesh.userData.original, figure.uniforms, whole(flesh.userData.sewn, eyes?.material.map ?? flesh.material.map));
+    const material = litMaterial(flesh.userData.original, figure.uniforms, whole(flesh.userData.sewn, eyes?.material.map ?? flesh.material.map, figure.acts));
     material.side = THREE.DoubleSide;
     this.mesh = new THREE.SkinnedMesh(this.shape(0), material);
     this.mesh.name = 'Alt i ett';

@@ -496,8 +496,14 @@ def lip(p):
     return WAY['mouth'][0] + WAY['mouth'][1] * p[:, 0] ** 2 + WAY['skew'] * p[:, 0] + WAY['smirk'] * np.maximum(p[:, 0], 0) ** 2
 
 
+# Med BLANK=1 bygges hodet uten munn og bryn. Da tegner spillet dem selv, se monstre/mimikk.js, og tallene det trenger, skrives ut til slutt.
+BLANK = bool(os.environ.get('BLANK'))
+
+
 def smile(p):
     """Hvor langt et punkt er fra den lille munnen. Vikene går opp og inn i kinnene."""
+    if BLANK:
+        return np.full(len(p), 9, np.float32)
     x = np.abs(p[:, 0])
     return np.abs(p[:, 2] - lip(p)) + 0.004 * smooth(0.65, 1.0, x / WAY['mouth'][2]) + 9 * ((x > WAY['mouth'][2]) | (p[:, 1] > -0.085))
 
@@ -620,7 +626,7 @@ CHEEKS = [((0.128, -0.022, 1.128), (0.158, -0.018, 1.092), (0.174, -0.012, 1.060
 
 def gape(p):
     """Den åpne munnen: større enn 0 inne i den. Overkanten er smilet."""
-    if not WAY['open']:
+    if BLANK or not WAY['open']:
         return np.full(len(p), -1, np.float32)
     x, wide = np.abs(p[:, 0]), WAY['mouth'][2]
     return np.where((x < wide * 1.02) & (p[:, 1] < -0.070), np.minimum(lip(p) - p[:, 2], p[:, 2] - lip(p) + WAY['open'] * (1 - (x / wide) ** 2)), -1)
@@ -786,11 +792,11 @@ def head_colour(p, n, open_):
         rim = eyeball(p, m, 1.0)
         above = smooth(-0.6, 0.7, (p[:, 2] - EYE[1]) / TALL)
         c = f.mix(c, vec(0.86, 0.60, 0.50), (0.12 if CLEAN else 0.40) * smooth(0.016, 0.003, rim) * front)
-        c = f.mix(c, vec(0.20, 0.10, 0.09), WAY['rim'] ** 0.2 * smooth(0.0012 + 0.0022 * above, 0.0004 + 0.0014 * above, rim / max(WAY['rim'], 0.01)) * front)
+        c = f.mix(c, vec(0.20, 0.10, 0.09), (0 if BLANK else 1) * WAY['rim'] ** 0.2 * smooth(0.0012 + 0.0022 * above, 0.0004 + 0.0014 * above, rim / max(WAY['rim'], 0.01)) * front)
         bx = m * p[:, 0] - EYE[0]
         long, thick, lift, slope = WAY['brows']
         brow = np.hypot(np.maximum(np.abs(bx) - long, 0), p[:, 2] - (EYE[1] + TALL + lift + (WAY['cock'] if m < 0 else 0) - (slope + (WAY['cockslope'] if m < 0 else 0)) * bx - 12 * bx ** 2))
-        c = f.mix(c, vec(*(WAY['brow_colour'] or BLUE[0])), WAY['brow'] * smooth(thick, thick * (0.7 if CLEAN else 0.26), brow) * front)
+        c = f.mix(c, vec(*(WAY['brow_colour'] or BLUE[0])), (0 if BLANK else WAY['brow']) * smooth(thick, thick * (0.7 if CLEAN else 0.26), brow) * front)
         if WAY['lashes']:   # to små vipper ytterst på hvert øye
             for (ax, az), (cx, cz) in (((0.66, 0.70), (0.98, 1.00)), ((0.86, 0.42), (1.24, 0.62))):
                 a, b = np.array((ax * WIDE, az * TALL)), np.array((cx * WIDE, cz * TALL))
@@ -1080,6 +1086,18 @@ Ikke gi nytt navn til knokler, bevegelser eller delene som heter Hodet, Bein ell
 """
 
 
+def look_at_face():
+    """Hvor munnen, øynene og brynene er på den ferdige figuren, i meter. Limes inn i FACES i monstre/mimikk.js."""
+    big = HEAD * (1.19 - SEAT) / (EYES - SEAT)
+    high = lambda z: ((z - EYE[1]) * HEAD + EYES - SEAT) * (1.19 - SEAT) / (EYES - SEAT)
+    height, bend, half = WAY['mouth']
+    long, thick, lift, slope = WAY['brows']
+    linear = lambda c: [round(float((q + 0.055) / 1.055) ** 2.4 if q > 0.04045 else q / 12.92, 4) for q in c]
+    print('FACE', dict(mouth=[round(q, 5) for q in (high(height), 0.876 * half * big, bend / big, WAY['skew'], WAY['smirk'] / big, 0.0028 * big)],
+                       brow=[round(q, 5) for q in (EYE[0] * big, high(EYE[1] + TALL + lift), long * big, thick * 0.85 * big, slope, 12 / big, WAY['cock'] * big, WAY['cockslope'])],
+                       eye=[round(q, 5) for q in (EYE[0] * big, high(EYE[1]), WIDE * big, TALL * big)], stroke=linear(WAY['stroke']), fur=linear(f.mix(vec(*WAY['skin'][1]), vec(*(WAY['brow_colour'] or BLUE[0])), WAY['brow']))))
+
+
 REACH = max(0.46, WAY['arm'][2][0] + 0.10 * PAW)   # så langt ut kroppen går
 
 
@@ -1134,6 +1152,8 @@ def main():
             ears = ears * 0
         f.bind(part, rig, {'Hode': 1 - ears, 'Øre.L': ears * (p[:, 0] > 0), 'Øre.R': ears * (p[:, 0] < 0)})
 
+    if BLANK:
+        look_at_face()
     # Setter figuren ned på gulvet.
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.transform.translate(value=(0, 0, -SEAT))
