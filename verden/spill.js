@@ -239,6 +239,7 @@ export class Game {
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       // Tallene er også våpen og kort, så en gest skal ta tasten alene.
       if (!this.inVR && !this.starts && this.signs.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (e.code === 'KeyE' && !this.light && (e.repeat ? this.keys.has('Grab') : this.slings?.claims())) { this.typing.grab(); e.preventDefault(); e.stopImmediatePropagation(); return; } // hånden er på en liane, se slenge.js
       this.typing.press(e.code, e.repeat);
       if (this.seated) { if (['KeyP', 'Escape'].includes(e.code) && !e.repeat) { this.seated.leaving = true; this.shifted = performance.now(); } e.preventDefault(); return; } // ut av spillet på TV-en eller maskinen
       if (e.code === 'Escape' && !e.repeat && !this.light && !this.inVR && document.pointerLockElement !== canvas) this.pressLight(); // er musa alt fri, sier ikke nettleseren fra om Esc
