@@ -20,7 +20,6 @@ export const FORMS = {
   sagmann: { kin: 'dod', gloss: 0.8, dust: 0.12, vein: 0.4, a: [1.20, 1.08, 1.12], b: [0.022, 0.019, 0.016], c: [0.95, 0.55, 0.18], metal: ['Sager'], motes: 'eksos' },
   mutant: { kin: 'pels', gloss: 0.5, dust: 0.15, vein: 0.5, a: [0.90, 1.02, 1.12], b: [0.05, 0.04, 0.028], c: [0.9, 0.6, 0.25], motes: 'fluer' },
   vakt: { kin: 'skall', gloss: 0.75, dust: 0.35, vein: 0.3, a: [0.80, 0.74, 0.86], b: [0.10, 0.08, 0.06], c: [0.9, 0.85, 0.35] },
-  skjelett: { kin: 'skall', gloss: 0.3, dust: 0.6, vein: 0.5, a: [1.0, 0.92, 0.78], b: SAND, c: [0.10, 0.45, 0.80], motes: 'sand' },
   boddel: { kin: 'metall', steel: 0.22, gloss: 0.6, dust: 0.35, vein: 0.5, a: [1.20, 1.36, 1.02], b: SAND, c: [1.0, 0.30, 0.05], motes: 'pust' },
   mester: { kin: 'metall', gloss: 1.1, dust: 0.5, vein: 0.4, a: [1.0, 0.88, 0.74], b: SAND, c: [1.0, 0.45, 0.08], motes: 'pust' },
   golem: { kin: 'stein', gloss: 0.1, dust: 0.8, vein: 1.0, a: [0.62, 0.60, 0.58], b: [0.035, 0.05, 0.018], c: [1.0, 0.30, 0.035], motes: 'glor' },

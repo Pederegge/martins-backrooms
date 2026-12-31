@@ -10,7 +10,6 @@ import { METALS } from './pokaler.js';
 import { petThing } from './dyrepynt.js';
 import { paint } from './formfarge.js';
 import { FIXED, STORY_SHAPES } from './historieting.js';
-import { CREW_FIXED, CREW_SHAPES } from './lagting.js';
 import { eyesOf, fits, seat, skullOf, tuck, untuck } from './hattemaal.js';
 import { roomPaint } from './hatter.js';
 import { CHEST_SHAPES } from './kistehatter.js';
@@ -55,7 +54,6 @@ const eyes = (x, y, z, r) => [-1, 1].flatMap((s) => [paint(ball(r, [s * x, y, z]
 const SHAPES = {
   ...CHEST_SHAPES,
   ...STORY_SHAPES,
-  ...CREW_SHAPES,
   nese: (e) => [paint(ball(0.037, [0, e.y - 0.055, e.z + 0.036]), '#e0182a', 0)],
   briller: (e) => {
     const out = [];
@@ -320,7 +318,7 @@ const BUDDY = 1.2;
 const made = new Map();
 function shape(name, e) {
   if (PETSTUFF.some((g) => g.id === name)) { if (!made.has(name)) made.set(name, petThing(name)); return made.get(name); }
-  const key = ['and', 'salamander', 'drage', 'romling', 'romsekk', 'romring', ...FIXED, ...CREW_FIXED].includes(name) ? name : `${name} ${e.x.toFixed(3)} ${e.y.toFixed(3)} ${e.z.toFixed(3)}`;
+  const key = ['and', 'salamander', 'drage', 'romling', 'romsekk', 'romring', ...FIXED].includes(name) ? name : `${name} ${e.x.toFixed(3)} ${e.y.toFixed(3)} ${e.z.toFixed(3)}`;
   if (!made.has(key)) made.set(key, mergeGeometries(SHAPES[name](e)));
   return made.get(key);
 }

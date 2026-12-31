@@ -112,7 +112,8 @@ export class ArenaBazooka extends Bazooka {
 
   update(delta, hands, { clicked, grip, busy }) {
     const { game, root } = this;
-    this.cloud.visible = this.state !== 'borte';
+    this.cloud.visible = this.state !== 'borte' || this.lent > 0; // lent: bamsen med rakettkasteren låner røyken
+    this.lent = Math.max(0, (this.lent ?? 0) - delta);
     air.uTime.value += delta; // røyken og ilden går etter denne, og i arenaen er det ingen andre som stiller den
     this.fly(delta);
     this.blasts.rings.visible = false; // trykkbølgen er skum på vann, og her er det sand
