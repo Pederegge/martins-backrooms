@@ -66,7 +66,7 @@ export const TOUR = [
 // also er flere moduser bak den samme portalen. Da heter den name, du velger mellom dem på panelet, og den andre rekordtavla henger på veggen rundt hjørnet til venstre.
 // Boss rush og Gladiator deler, for det er nesten samme spill (Peder 29.12.2026). Hver har sine egne regler, poeng og lister.
 export const GATES = [
-  { to: 'gladiator', also: ['bossjakt'], name: 'Battle arena', x: 3, y: 0, turn: 2, colour: 'rod', rgb: [1, 0.14, 0.06], side: 1 },
+  { to: 'gladiator', also: ['bossjakt'], name: 'The Colosseum', x: 3, y: 0, turn: 2, colour: 'rod', rgb: [1, 0.14, 0.06], side: 1 },
   { to: 'duell', x: 5, y: 0, turn: 2, colour: 'varm', rgb: [1, 0.4, 0.04], side: 1 },
   { to: 'monsteret', x: 7, y: 0, turn: 2, colour: 'gronn', rgb: [0.12, 0.9, 0.22], side: 1 },
   { to: 'kokos', x: 9, y: 0, turn: 2, colour: 'varm', rgb: [1, 0.72, 0.08], side: 1 },
