@@ -130,9 +130,9 @@ export class FightGame extends ScareGame {
     if (chapter?.hut && chapter.builds !== false && !chapter.busy && !chapter.tag?.near && !chapter.night?.near && !chapter.use?.near) return [['F', 'Build'], ...second];
     if (chapter?.keys) return chapter.keys;
     if (chapter?.pressUse) return [...(chapter.roared === undefined ? [] : [['F', 'Roar']]), ...second];
-    const many = [...skills.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1;
-    const power = skills.chosen ? SKILLS[skills.chosen].name : mine();
-    return [...(power ? [['F', power]] : []), ...(skills.chosen && cast?.on && !blaster.root.visible ? [['B', mine()]] : []), ...(many ? [['G', 'Next power']] : []), ...second, ...loads];
+    const { left, rest } = skills.owned.get(skills.chosen) ?? {}; // på skjerm ser du bare den siste evnen du fant, og om den er klar. G bytter ennå
+    const power = skills.chosen ? `${SKILLS[skills.chosen].name}${left > 0 ? ' is on' : rest > 0 ? ` in ${Math.ceil(rest)}` : ''}` : mine();
+    return [...(power ? [['F', power]] : []), ...(skills.chosen && cast?.on && !blaster.root.visible ? [['B', mine()]] : []), ...second, ...loads];
   }
 
   pressUse() {
@@ -703,7 +703,7 @@ export class FightGame extends ScareGame {
       if (at.y < (this.bane.groundAt?.(at.x, at.z) ?? 0) || (at.y < HEIGHT && this.bane.wallsBetween(x, z, at.x, at.z))) break;
     }
     this.reaches = Math.min(14, Math.max(2.5, far));
-    let best = drawn ? BOW_AIM : AIM * (this.inVR ? 1 : steady ?? 2.2); // med styreflate og stikke er det lettere å bomme litt
+    let best = drawn ? BOW_AIM * (this.inVR ? 1 : 0.85) : AIM * (this.inVR ? 1 : steady ?? 1.8); // med styreflate og stikke er det lettere å bomme litt
     for (const { position, radius, lead } of this.aims()) {
       const to = v.copy(lead ?? position).sub(from);
       const along = to.dot(way);
