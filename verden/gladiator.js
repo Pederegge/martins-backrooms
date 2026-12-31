@@ -299,7 +299,10 @@ export class Gladiator {
   titleOf(kind) { return KINDS[kind]?.title ?? HUGE[kind]?.title; }
 
   // Våpnene sier fra om hvert slag som satt, se monstre/kampspill.js.
-  styled(move, bold) { this.favour.struck(move, bold); }
+  styled(move, bold) {
+    this.favour.struck(move, bold);
+    if (bold >= 1 || Math.random() < 0.35) this.game.world.arena.react(bold >= 1.5 ? 'stor' : 'hei');
+  }
 
   // Vennene over nett. Alene er det ingen, og da er alt som før.
   get others() { return this.net.company ? this.net.pals.length : 0; }
@@ -324,9 +327,17 @@ export class Gladiator {
     }[this.state];
   }
 
+  // Hvor mye trommene tar i: mer utover i kampen og når de er mange. Er det bare én igjen, blir det spent.
+  get war() {
+    if (this.state !== 'slag') return 0;
+    if (this.chief || this.wave > 8) return 3;
+    if (this.foes === 1 && this.before !== undefined && this.wave > 1) return 'siste';
+    return this.wave > 2 || this.foes > 2 ? 2 : 1;
+  }
+
   get mood() {
     const hunted = this.state === 'slag' && this.game.hunters.some((h) => h.state === 'jager');
-    return { tension: this.state === 'slag' ? Math.min(1, 0.5 + 0.05 * this.wave) : 0.2, hunted, heat: Math.min(1, (this.wave - 1) / 9) };
+    return { tension: this.state === 'slag' ? Math.min(1, 0.5 + 0.05 * this.wave) : 0.2, hunted, heat: Math.min(1, (this.wave - 1) / 9), war: this.war };
   }
 
   update(delta) {
@@ -472,9 +483,9 @@ export class Gladiator {
     game.shieldAt = null;
     this.bane.settings.danger = dangerOf(this.wave);
     shutGate(game);
-    game.sound.once('horn');
+    game.sound.mark('bolge');
     game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
-    this.cheer(5);
+    game.world.arena.cheer(3);
     this.entrance.opens(chief);
     const pace = paceOf(this.wave);
     game.crowd.pace = onScreen({ ...pace, pause: pace.pause * TEAM.gladiator.pause ** this.others * this.tide.pause, ...(this.others && { miss: TEAM.gladiator.miss * this.tide.pause, wide: 1 }) }, game.inVR);
@@ -491,6 +502,7 @@ export class Gladiator {
     this.wait = NUDGE;
     this.waited = 0;
     this.cheer(7);
+    game.sound.mark('seier');
     this.score();
     this.shut = true;
     const what = this.prize || this.gunman || (this.wave === BOSS && !game.blaster.owned) ? 'blaster' : prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
@@ -533,6 +545,7 @@ export class Gladiator {
   lose() {
     const { game, quest } = this;
     quest.lives--;
+    game.sound.mark('tap');
     if (quest.lives > 0) {
       game.say(`${quest.lives} ${quest.lives > 1 ? 'lives' : 'life'} left`, 5);
       return false;
@@ -549,7 +562,7 @@ export class Gladiator {
     const better = this.score();
     this.last = { wave, time, felled, better, place: this.list() };
     this.begin();
-    game.sound.once('jubel');
+    game.world.arena.react(better ? 'vunnet' : 'tapt');
     game.say(`${better ? 'New record!' : this.last.place ? `Number ${this.last.place} on the list!` : 'Game over.'} \nWave ${wave}, ${clock(time)}`, 9);
   }
 
@@ -569,8 +582,8 @@ export class Gladiator {
   }
 
   cheer(seconds) {
+    this.game.world.arena.react(seconds > 6 ? 'vunnet' : 'felt');
     this.game.world.arena.cheer(seconds);
-    this.game.sound.once('jubel');
   }
 
   // Det som står på lysbåndet. Den store tavla folder seg sammen mens du slåss, for da har du båndet rundt deg, og brillene får mindre å tegne.

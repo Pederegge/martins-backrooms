@@ -87,7 +87,7 @@ export class Crowd {
       m.attack = new Attack(m, QUICK * rules().warning * (this.eased ?? 1) * slower(m));
       this.chosen(m);
       hunter.held = true;
-      m.voice.once(how.tell, 1);
+      m.voice.tells(how.tell);
     }
     m.windup = m.attack.time + 0.0001;
     const what = m.attack.update(delta, player, this);
@@ -343,7 +343,7 @@ export class Crowd {
       m.attack = new Attack(m, (this.pace.windup ?? 1) * rules().warning * (this.eased ?? 1) * slower(m));
       this.chosen(m);
       hunter.held = true;
-      m.voice.once(how.tell, 1);
+      m.voice.tells(how.tell);
     }
     m.windup = m.attack.time + 0.0001;
     const { attack } = m;

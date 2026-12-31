@@ -5,6 +5,7 @@ import { FIRE, STEADY } from './lys.js';
 import * as look from './flater.js';
 import { BAYS, TORCH, gallery, glows } from './galleri.js';
 import { Crowd } from './publikum.js';
+import { Stands } from './tribunelyd.js';
 import { CRATER, Tracks } from './sand.js';
 import { Spotlights } from './lyskaster.js';
 import { Illusion, clearing, crumbling } from './illusjon.js';
@@ -19,11 +20,14 @@ const [ROWS, DEEP, RISE] = [7, 1.15, 0.72];
 const BACK = ROWS * DEEP;        // så langt ut går benkene
 const TOP = HEIGHT + ROWS * RISE;
 const WALL = TOP + 5;            // høyden på muren bak dem
-// Hvordan publikum svarer. Tallene er styrke, og sekunder.
+// Hvordan publikum svarer. Et større svar går foran et mindre. cheer og boo er sekunder, og rest er hvor lenge det er til neste. Lydene står i publikum.js.
 const REACTIONS = {
-  felt: { file: 'publikum-bra', level: 0.9, cheer: 2.4, rest: 3 },     // noe falt
-  stor: { file: 'publikum-gisp', level: 0.9, rest: 3 },                 // en parering, eller en venn ble skadet
-  tapt: { file: 'publikum-buu', level: 1, boo: 4.5, rest: 6 },          // du ble tatt
+  hei: { size: 0, rest: 1.4 },             // et godt treff
+  stor: { size: 1, rest: 1.4 },            // en parering eller et stort slag
+  gisp: { size: 1, rest: 1.6 },            // noen ble skadet, eller noe stort er på vei
+  felt: { size: 2, cheer: 2.4, rest: 2.2 },// noe falt
+  tapt: { size: 3, boo: 4.5, rest: 5 },    // du ble tatt
+  vunnet: { size: 4, cheer: 7, rest: 5 },  // bølgen er slått
 };
 const PLACE = 0.98;              // bredden på en sitteplass
 const SEAT = 3;                  // benken skjermen henger over
@@ -181,13 +185,12 @@ export class Arena {
 
   // Det publikum gjør når noe skjer på sanden: lyden, hvor høyt, hvor lenge de jubler eller buer, og hvor lenge til neste gang.
   react(what) {
-    const { file, level, cheer = 0, boo = 0, rest } = REACTIONS[what];
-    if (this.illusion.uBreak.value > 0 || this.rest > 0 && what !== 'tapt') return;
-    this.rest = rest;
+    const { size, cheer = 0, boo = 0, rest } = REACTIONS[what];
+    if (this.illusion.uBreak.value > 0 || (this.rest > 0 && size <= this.said)) return;
+    Object.assign(this, { rest, said: size });
     if (cheer) this.loud = Math.max(this.loud ?? 0, cheer);
     if (boo) { this.cross = boo; this.loud = 0; }
-    // Lyden kommer fra benkene på begge sider, ikke fra midt i hodet.
-    for (const s of [-1, 1]) this.sound?.from(file, [MIDDLE + s * (FLAT + 3), HEIGHT + 2, MIDDLE - 3 * s], { level, rate: 0.96 + 0.08 * Math.random(), reach: 12 });
+    this.voices?.answer(what);
   }
 
   // Alt som går på sanden, setter spor, og publikum mumler mens de venter.
@@ -197,11 +200,10 @@ export class Arena {
     this.spotlights.update(delta, game, this.shine);
     if (this.sound !== game.sound) {
       this.sound = game.sound;
-      this.sound?.prepare(...Object.values(REACTIONS).map((r) => r.file), 'sandbrudd');
-      this.murmur = this.sound ? [-1, 1].map((s) => this.sound.hold('publikum-sorl', [MIDDLE + s * (FLAT + 3), HEIGHT + 2, MIDDLE], { reach: 9 })) : [];
+      this.sound?.prepare('sandbrudd');
+      this.voices = this.sound ? this.sound.crowd = new Stands(this.sound, [-1, 1].map((s) => [MIDDLE + s * (FLAT + 3), HEIGHT + 2, MIDDLE - 3 * s])) : null;
     }
-    const quiet = this.illusion.uBreak.value > 0 ? 0 : this.still > 0 ? 0.05 : this.loud > 0 ? 0.2 : this.fever === undefined ? 0.34 : 0.18 + 0.06 * Math.round(5 * this.fever);
-    if (quiet !== this.hum) { this.hum = quiet; for (const m of this.murmur) m.set({ level: quiet }); }
+    this.voices?.update(delta, { gone: this.illusion.uBreak.value > 0, still: this.still > 0, loud: this.loud > 0, fever: this.fever });
     const dry = (x, z) => Math.abs(game.bane.groundAt(x, z)) < 0.05;
     const { body, head } = game;
     if (Math.abs(body.position.y) < 0.35 && dry(head.x, head.z)) tracks.walk('deg', head.x, head.z, { size: 0.9 });

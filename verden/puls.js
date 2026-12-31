@@ -171,9 +171,12 @@ function fetchSound(name, type) {
 // Alle frasene en del kan spille.
 const phrasesOf = ({ rounds = [], rare = [], calls = [], answers = [], pads = [] }) => [...[...rounds, ...rare].flat(), ...calls, ...answers, ...pads].map(([name]) => name);
 
+// Trommelagene og merkene i The Colosseum.
+const warOf = (song) => { const { war } = THEMES[song] ?? {}; return war ? [...war.layers, war.last, war.floor, ...Object.values(war.marks)].map(([name]) => name) : []; };
+
 export async function loadPulse(song) {
   const takes = Object.entries({ ...TAKES, ...Object.fromEntries((THEMES[song]?.skins ?? []).map((name) => [name, EXTRA[name]])) }).flatMap(([name, count]) => Array.from({ length: count }, (_, i) => name + (i + 1)));
-  const long = ['grunn', 'stot', ...(song === 'flukt' ? ['krasj', 'braak'] : []), ...SONGS[song].flatMap(phrasesOf)];
+  const long = ['grunn', 'stot', ...(song === 'flukt' ? ['krasj', 'braak'] : []), ...SONGS[song].flatMap(phrasesOf), ...warOf(song)];
   const list = [...takes.map((name) => [name, KIT.test(name) ? 'mp3' : 'flac']), ...[...new Set(long)].map((name) => [name, 'mp3'])];
   // Bare hjertet i spillet og låten som skal spilles nå, blir liggende i minnet.
   const keep = new Set([...list.map(([name]) => name), ...SONGS.spill.flatMap(phrasesOf)]);
@@ -236,14 +239,14 @@ export class Pulse {
     return (this.scene?.tempo ?? this.song[this.step]?.tempo ?? STEPS[this.step].tempo) * this.pitch;
   }
 
-  hit(name, when, level, output = this.out, length = 0, rate = 1) { // length kutter lyden etter så mange sekunder, med en kort uttoning
+  hit(name, when, level, output = this.out, length = 0, rate = 1, from = 0) { // from er hvor i lyden den begynner, length kutter lyden etter så mange sekunder, med en kort uttoning
     const source = this.context.createBufferSource();
     const gain = this.context.createGain();
     source.buffer = this.buffers[name];
     source.playbackRate.value = rate * this.pitch;
     gain.gain.setValueAtTime(level, when);
     source.connect(gain).connect(output);
-    source.start(when);
+    source.start(when, from);
     if (length) {
       gain.gain.setTargetAtTime(0, when + length, 0.025);
       source.stop(when + length + 0.2);
@@ -265,6 +268,34 @@ export class Pulse {
     const voice = this.hit(name, when, level);
     this.playing.add(voice);
     voice.source.onended = () => this.playing.delete(voice);
+  }
+
+  // En bit av en sløyfe, akkurat så lang som den skal være i takten. Kommer det en bit til, ligger de kant i kant.
+  loop([name, level], when, long) {
+    const source = new AudioBufferSourceNode(this.context, { buffer: this.buffers[name], playbackRate: this.pitch });
+    const gain = new GainNode(this.context, { gain: 0 });
+    gain.gain.setValueAtTime(0, when);
+    gain.gain.linearRampToValueAtTime(level, when + 0.012);
+    gain.gain.setValueAtTime(level, when + long);
+    gain.gain.linearRampToValueAtTime(0, when + long + 0.012);
+    source.connect(gain).connect(this.out);
+    source.start(when, PAD);
+    source.stop(when + long + 0.05);
+    const voice = { source, gain };
+    this.playing.add(voice);
+    source.onended = () => this.playing.delete(voice);
+  }
+
+  // Et merke: slaget i det faller på takten. late er sekunder til slaget tidligst skal falle, når noe på skjermen bestemmer det.
+  mark(name, late = 0) {
+    const [file, level, lead] = this.theme.war?.marks[name] ?? [];
+    if (!file) return;
+    const now = this.context.currentTime + 0.02;
+    let hit = this.next;
+    if (late) hit = now + late; else while (hit - lead < now) hit += 60 / this.tempo;
+    const skip = Math.max(0, now - (hit - lead)); // er det for kort tid, begynner det inne i opptakten
+    const voice = this.hit(file, Math.max(now, hit - lead), level, this.out, 0, 1, skip);
+    if (skip) { voice.gain.gain.setValueAtTime(0, now); voice.gain.gain.linearRampToValueAtTime(level, now + 0.08); }
   }
 
   // Et nytt trinn. Det som var i gang i det gamle tempoet, tones ut, og runden begynner forfra.
@@ -353,6 +384,14 @@ export class Pulse {
     }
     const beat = 60 / this.tempo;
     const swing = part.swing ?? (step >= HUNT || this.scene?.scene === 'jorda' ? 0 : SWING); // jakten går helt rett fram
+    // Trommelagene i The Colosseum. Ett om gangen, og da viker resten.
+    const { war } = this.theme;
+    if (war && n % 16 === 0) this.layer = step >= 2 ? this.war || 0 : 0;
+    const layer = war && step >= 2 ? this.layer : 0;
+    if (layer === 'siste') { if (n % 8 === 0) this.loop(war.last, at, 8 * beat); }
+    else if (layer && n % 16 === 0) this.phrase(war.layers[layer - 1][0], at, war.layers[layer - 1][1]);
+    else if (war && step < 2 && n % 32 === 0) this.loop(war.floor, at, 32 * beat);
+    this.skins.gain.setTargetAtTime(HANDS * (layer ? 0.4 : 1), at, 0.03);
     this.hands(drawn ? this.drawn.hands : hands, at, beat, n, swing, drawn);
     round = climbs && round >= rounds.length ? rounds.length - 2 + round % 2 : round % rounds.length;
     const near = [0, 0.3, 0.75, 1, 1][step];
@@ -368,7 +407,7 @@ export class Pulse {
       this.play(`bass-${tone}`, at + offset(place, beat, swing), bass * force, this.out, length * beat / 4);
     }
     for (const [name, place, level] of drawn ? this.drawn.phrases : rounds[round]) {
-      if (Math.floor(place / 4) === n % 16) this.phrase(name, at + offset(place, beat, swing), level);
+      if (Math.floor(place / 4) === n % 16) this.phrase(name, at + offset(place, beat, swing), level * (layer ? 0.6 : 1));
     }
   }
 

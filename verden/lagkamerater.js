@@ -534,7 +534,7 @@ export class Team extends Squad {
     b.floored = true;
     b.helped = 0;
     b.leave();
-    game.world.arena?.react('stor');
+    game.world.arena?.react('gisp');
     game.say(`${b.name} is down!${this.told ? '' : '\nGo and help.'}`, 3);
     this.told = true;
   }

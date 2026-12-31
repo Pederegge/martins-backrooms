@@ -39,7 +39,7 @@ export function load(context, name) {
 }
 
 const BRIEF = 2.6;      // så lenge varer en lyd som ellers går i ring, når den bare skal høres én gang
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['publikum-sorl', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor', 'energi', 'regn', 'skurr', 'nottsveiv'].includes(name);
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['publikum-sorl', 'pub-murr', 'pub-varm', 'pub-vill', 'pub-stamp', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor', 'energi', 'regn', 'skurr', 'nottsveiv'].includes(name);
 
 export function play(context, buffer, name, output) {
   const source = context.createBufferSource();
@@ -122,7 +122,11 @@ export class Soundscape {
     this.music.gain.value = music ? 0.9 : 0;
     if (!music) this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
     this.aside = context.createGain(); // viker når noen snakker
-    this.music.connect(this.aside).connect(this.loudness);
+    this.yields = context.createGain(); // og når noe farlig er på vei mot deg, se makeRoom
+    this.music.connect(this.aside).connect(this.yields).connect(this.loudness);
+    this.stands = context.createGain(); // publikum i The Colosseum, se publikum.js
+    this.stands.connect(this.master);
+    this.master.makeRoom = (seconds, left) => this.makeRoom(seconds, left);
     // Det som kommer fra et sted i rommet, klinger også i rommet. room følger med master, så stemmene til monstrene finner det.
     this.klang = new Klang(context, this.master, bane);
     this.master.room = this.klang.in;
@@ -175,6 +179,9 @@ export class Soundscape {
   // Et høydepunkt der musikken kommer helt fram: 'rolig', 'jakt' eller 'stor'. Bruk det sjelden, så det merkes.
   shine(kind, seconds) { this.score.shine(kind, seconds); }
 
+  // Et merke i musikken, på takten: 'inn', 'bolge', 'seier' eller 'tap'. late er sekunder til slaget skal falle.
+  mark(name, late) { this.score.mark(name, late); }
+
   // En lyd som bare spilles én gang, midt i hodet.
   once(name) {
     load(this.context, take(name)).then((buffer) => {
@@ -204,6 +211,16 @@ export class Soundscape {
     gain.cancelScheduledValues(now);
     gain.setTargetAtTime(1 - 0.5 * much, now, 0.008);
     gain.setTargetAtTime(1, now + 0.11, 0.12);
+  }
+
+  // Et varsel skal høres: musikken og publikum viker så lenge det varer. Et nytt varsel forlenger det.
+  makeRoom(seconds, left = 0.55) {
+    const now = this.context.currentTime;
+    for (const { gain } of [this.yields, this.stands]) {
+      gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(left, now, 0.05);
+      gain.setTargetAtTime(1, now + seconds, 0.18);
+    }
   }
 
   // Noen sier noe du skal få med deg. Musikken går ned så lenge det varer, i sekunder.
@@ -250,12 +267,12 @@ export class Soundscape {
   }
 
   // En lyd som spilles én gang fra et bestemt sted.
-  from(name, at, { level = 1, rate = 1, reach = 3 } = {}) {
+  from(name, at, { level = 1, rate = 1, reach = 3, to } = {}) {
     load(this.context, take(name)).then((buffer) => {
       if (this.stopped || this.crowded(name)) return;
       const gain = this.context.createGain();
       gain.gain.value = level;
-      const panner = this.way(at, reach);
+      const panner = this.way(at, reach, to);
       // Er det en vegg imellom, blir den dumpere. Det aller største høres gjennom alt.
       const walls = !this.ground && this.ear && reach < 10 && Math.hypot(at[0] - this.ear.x, at[2] - this.ear.z) > 3 ? this.bane.wallsBetween(this.ear.x, this.ear.z, at[0], at[2], 3) : 0;
       if (walls) gain.connect(new BiquadFilterNode(this.context, { type: 'lowpass', frequency: [0, 2400, 1500, 1000][walls] })).connect(panner);
@@ -417,7 +434,7 @@ export class Soundscape {
     if (this.score.update(delta, mood)) this.once('stot');
     if (this.score.shining !== this.shining) {
       this.shining = this.score.shining;
-      this.out.gain.setTargetAtTime(1 - DUCK * this.shining, this.context.currentTime, this.shining ? 0.25 : 1);
+      this.out.gain.setTargetAtTime(1 - (this.crowd ? 0.4 : 1) * DUCK * this.shining, this.context.currentTime, this.shining ? 0.25 : 1);
     }
     const ear = this.context.listener;
     if (ear.positionX) {

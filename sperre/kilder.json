@@ -1,5 +1,32 @@
 [
   {
+    "navn": "Trommelagene og merkene i musikken i The Colosseum",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 218890 (qubodup), 329515 (LPA134), 350414 (bevibeldesign), 464125 (takeabeat), 481787 (Crinkem), 512177 (Metamorphose), 530209 (Richard27), 546402 (szegvari), 556714 (NachtmahrTV), 593489 (Scottrex05), 669719 (vestibule-door), 784156 (loganzsound), 841804 (OOF9), 844329 (NahuelMartinez), 883375 (CaveDwellerFan26). Trommene er fra VCSL (Versilian Studios) og Virtuosity Drums på GitHub, begge CC0",
+    "lisens": "CC0",
+    "bevis": "Lisensen er sett på siden til hvert opptak 31.12.2026. colosseum.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/colosseum/musikk",
+    "filer": {
+      "verden/lyd/puls": "arena-bolge.mp3 arena-bunn.mp3 arena-inn.mp3 arena-krig1.mp3 arena-krig2.mp3 arena-krig3.mp3 arena-seier.mp3 arena-siste.mp3 arena-tap.mp3"
+    }
+  },
+  {
+    "navn": "Publikum og vinden i The Colosseum",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 197435 (Yuval), 199282 (qubodup), 264378 (HowardV), 264499 (noah0189), 265538 (Refrain), 386560 (laptaper), 449915 (jonsept), 452484 (kyles), 462654 (vhschool2019), 464125 (takeabeat), 557189 (Julien_Matthey), 678538 (mglennsound), 763812 (ShangusBurger), 763813 (ShangusBurger), 763816 (ShangusBurger), 763820 (ShangusBurger), 763823 (ShangusBurger), 763828 (ShangusBurger), 763829 (ShangusBurger), 763830 (ShangusBurger), 763833 (ShangusBurger), 763834 (ShangusBurger), 763835 (ShangusBurger), 763838 (ShangusBurger), 763842 (ShangusBurger), 763855 (ShangusBurger), 763857 (ShangusBurger), 763858 (ShangusBurger), 763866 (ShangusBurger), 763867 (ShangusBurger), 763868 (ShangusBurger), 763869 (ShangusBurger), 763870 (ShangusBurger), 763873 (ShangusBurger), 763874 (ShangusBurger), 763875 (ShangusBurger), 763876 (ShangusBurger), 763881 (ShangusBurger), 763882 (ShangusBurger), 763883 (ShangusBurger), 763895 (ShangusBurger), 763896 (ShangusBurger), 763897 (ShangusBurger), 784295 (dilly_deelin)",
+    "lisens": "CC0",
+    "bevis": "Lisensen er sett på siden til hvert opptak 31.12.2026. publikum.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/colosseum/publikum",
+    "filer": {
+      "verden/lyd": "atmos-vind.mp3 pub-buu-2.mp3 pub-buu-3.mp3 pub-buu.mp3 pub-eksplo-2.mp3 pub-eksplo.mp3 pub-gisp-2.mp3 pub-gisp-3.mp3 pub-gisp.mp3 pub-hei-2.mp3 pub-hei-3.mp3 pub-hei-4.mp3 pub-hei.mp3 pub-jubel-2.mp3 pub-jubel-3.mp3 pub-jubel-4.mp3 pub-jubel.mp3 pub-latter-2.mp3 pub-latter-3.mp3 pub-latter.mp3 pub-murr.mp3 pub-ooh-2.mp3 pub-ooh-3.mp3 pub-ooh-4.mp3 pub-ooh.mp3 pub-pust.mp3 pub-stamp.mp3 pub-varm.mp3 pub-vill.mp3"
+    }
+  },
+  {
+    "navn": "Stemmene, skrittene og varslene til monstrene i The Colosseum",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 179341 (lolamadeus), 194870 (toadie), 194871 (toadie), 257858 (tompallant), 365142 (gibarroule), 383490 (Daphne_in_Wonderland), 385912 (Pól), 388307 (isbeorn), 397236 (black_trillium), 401820 (Mystikuum), 507470 (Danjocross), 516923 (mariethompson), 536187 (IENBA), 538697 (bruno.auzet), 581156 (ChunaawChika09), 629942 (kyles), 667283 (alegemaate), 680733 (nifvimp), 680735 (nifvimp), 685761 (jlseagull), 693564 (schots), 740195 (el_boss), 830862 (Sheyvan), 844329 (NahuelMartinez), 849186 (Diim_1). Resten er regnet ut fra bunnen av",
+    "lisens": "CC0",
+    "bevis": "Lisensen er sett på siden til hvert opptak 31.12.2026. monstre.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/colosseum/monstre",
+    "filer": {
+      "monstre/lyd": "mbrol-2.mp3 mbrol-3.mp3 mbrol.mp3 mfall-2.mp3 mfall-3.mp3 mfall.mp3 mknurr-2.mp3 mknurr-3.mp3 mknurr-4.mp3 mknurr.mp3 mpust.mp3 msus-2.mp3 msus-3.mp3 msus.mp3 mtelle-stikk-2.mp3 mtelle-stikk.mp3 mtelle-sveip-2.mp3 mtelle-sveip.mp3 mtelle-tungt-2.mp3 mtelle-tungt.mp3 mtramp-2.mp3 mtramp-3.mp3 mtramp-4.mp3 mtramp.mp3 mvondt-2.mp3 mvondt-3.mp3 mvondt-4.mp3 mvondt.mp3"
+    }
+  },
+  {
     "navn": "Mer sus og metall i sverdet, og smellet i bazookaen",
     "kilde": "Skrevet for spillet. Suset har også litt av opptaket 263595 (PorkMuncher, CC0) fra freesound.org, og smellet litt av eksplosjon.mp3 fra spillet",
     "lisens": "CC0",

@@ -82,7 +82,8 @@ export class Entrance {
     band.raise(game.head, { x, z });
     band.wants = 1;
     game.world.arena?.hush(hold + 0.3);
-    game.world.arena?.react('stor');
+    game.world.arena?.react('gisp');
+    if (who.boss) { game.sound?.mark('inn', Math.max(0.25, hold)); game.sound?.makeRoom(hold + 0.9, 0.45); }
     game.sound?.from('porttung', [x, 1.5, z], { level: 1.5, rate: 0.62, reach: 16 });
     game.flat('dyp', 0.7, 0.8);
     game.shudder(0.35, 260);

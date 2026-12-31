@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as look from '../verden/flater.js';
 import { bendArm } from './kropp.js';
+import { WARNS } from './stemme.js';
 import { wrap } from '../verden/smaatt.js';
 
 const FPS = 24;
@@ -272,6 +273,15 @@ export class Attack {
     }
   }
 
+  // Varselet rett før slaget: ett for stikk, ett for sveip og ett for det som går i bakken.
+  warn(left, kind = this.how.ring || this.how.line || this.how.rain || this.how.leap || ['ned', 'kløyv'].includes(this.how.way) ? 'tungt' : this.how.arc ? 'sveip' : 'stikk') {
+    if (this.done) return;
+    if (left > WARNS[kind]) { this.warned = false; return; }
+    if (this.warned) return;
+    this.warned = true;
+    this.m.voice.warn(kind, !this.m.prey && this.m.voice.far < 9);
+  }
+
   // Når slag nummer i treffer.
   hitAt(i) { return this.wind + (this.how.hits[i] - this.how.hits[0]) / FPS; }
 
@@ -281,6 +291,7 @@ export class Attack {
     this.time += delta;
     const left = this.wind - this.time;
     const next = how.hits[this.done];
+    if (m.voice.wild && !how.burrow) this.warn(left);
     if (!this.locked) {
       // Følger etter deg med blikket, men ikke fortere enn at du rekker å løpe rundt det.
       const turn = wrap(Math.atan2(player.x - hunter.x, player.z - hunter.z) - hunter.turn);
@@ -453,9 +464,10 @@ export class Attack {
       this.phase = 'varsel';
       this.clock = 0;
       crowd.mark(hunter.x, hunter.z, wide * size, warn);
-      m.voice.once('knurr', 1, m.voice.output, 0.5);
+      if (!m.voice.wild) m.voice.once('knurr', 1, m.voice.output, 0.5);
     } else if (this.phase === 'varsel') {
       m.tell = 1;
+      if (m.voice.wild) this.warn(warn - this.clock, 'tungt');
       if (above) this.lift = down * (1 - smooth(this.clock, warn - 0.45, warn) ** 2);
       if (this.clock < warn) return null;
       this.phase = 'opp';
@@ -504,7 +516,7 @@ export class Attack {
       this.wind = this.time + AGAIN;
       this.clip = m.figure.actions[how.clip] ? how.clip : 'Angrep';
       this.pace = how.hits[0] / FPS / AGAIN;
-      m.voice.once(how.tell, 0.8);
+      m.voice.tells(how.tell, 0.8);
       return null;
     }
     if (!free && how.charge) {
