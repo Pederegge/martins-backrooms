@@ -188,6 +188,17 @@
     back(); out.nodes = nodes; V.seen = seen; V.step = step;
     return out;
   };
+  // Ting du skal finne, som står inne i en vegg: [hva, x, y, z, hvor nær veggen er, navnet på den].
+  V.stuck = (near = 0.22) => {
+    const out = [];
+    for (const i of window.T.game.quest?.items ?? []) {
+      if (i.taken) continue;
+      const { x, y, z } = i.home, thing = inside(x, y, z); let best = null;
+      for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8, hit = cast(x, y, z, Math.cos(a), 0, Math.sin(a), near, 1); if (hit && !(hit[0] > (best?.[0] ?? 9))) best = hit; }
+      if (thing || best) out.push([`${i.kind} ${i.id ?? ''}`, x, y, z, best ? +best[0].toFixed(2) : 0, thing?.[0] ?? nameOf(best)]);
+    }
+    return out;
+  };
   // Flater som ligger oppå hverandre og flimrer. gap i meter.
   V.flicker = ({ gap = 0.004, least = 0.05 } = {}) => {
     const { tri, kinds, what } = V, planes = new Map(), out = new Map();

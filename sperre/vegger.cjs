@@ -43,6 +43,7 @@ const guard = async (part, of) => {
     const s = await exports.enter(where, 5, { quiet: true, vr: Boolean(vr) });
     await s.ev(() => V.gather());
     const o = await s.ev(() => V.roam(40, { dt: 0.1, seed: 5 }));
+    for (const p of await s.ev(() => V.stuck(0.12))) { red++; console.log(`RØDT ${place}: ${p[0]} står inne i veggen (${p[5]}) ved ${f1(p.slice(1))}`); }
     console.log(`${place}: ${o.far.toFixed(0)} m, ${Object.keys(MOST).map((k) => `${k} ${o[k].length}`).join(', ')}`);
     for (const k in MOST) if (o[k].length > (k === 'through' && LOOSE[place] || MOST[k])) { red++; const p = o[k][0]; console.log(`RØDT ${place}: ${SAID[k]} ${k === 'stuck' ? '' : `${o[k].length} ganger, `}ved ${f1(p)} ${typeof p.at(-1) === 'string' ? p.at(-1) : ''}. Se nærmere med BILDE=/tmp/v LANG=40 HAKK=1 node sperre/vegger.cjs ${where} 5`); }
     await s.close();
@@ -75,6 +76,7 @@ else if (require.main === module) (async () => {
   await tell('NEDI gulvet du ser', r.sunk, (p) => p[5], (p) => p[4].toFixed(2));
   await tell('LØFTES brått', r.drop, (p) => p[5], (p) => p[4].toFixed(2));
   const z = await s.ev(() => V.flicker());
+  const stuck = await s.ev(() => V.stuck()); console.log(`  TING INNE I VEGGEN: ${stuck.length}`); for (const p of stuck) console.log('    ', p.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' '));
   console.log(`  FLIMRER: ${z.length}`); for (const [n, a, at, nor] of z.slice(0, 15)) console.log(`    ${a} m² ${n} ved ${at} normal ${nor}`);
   if (process.env.BILDE) {
     fs.mkdirSync(process.env.BILDE, { recursive: true });
