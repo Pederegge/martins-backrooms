@@ -3,6 +3,7 @@
 // Får du det ikke til etter noen forsøk, slår Pip dem av. Ingen blir sittende fast.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { laserDeath } from './laserdod.js';
 import { rules } from './nivaa.js';
 import { talk } from './venneprat.js';
 
@@ -114,7 +115,8 @@ export class FloorLasers {
     game.sound.from('stot', at, { level: 1.1, rate: 1.5, reach: 5 });
     game.shudder?.(0.6, 120);
     game.spark?.(new THREE.Vector3(f.along ? head.x : f.x + f.side * LONG / 2, 0.3, f.along ? f.z + f.side * LONG / 2 : head.z), 10);
-    if (f.hits < (rules().tough < 1 ? 3 : 6)) return;
+    // På romskipet er det første støtet en advarsel. Går du på igjen, tar laseren deg.
+    if (f.hits < (rules().tough < 1 ? 3 : 6)) { if (this.quest.flight && f.hits % 2 === 0) laserDeath(game, new THREE.Vector3(...at)); return; }
     f.on = false;
     game.sound.from('feltav', [f.x, 0.3, f.z], { level: 1.2, reach: 6 });
     const pip = this.mates.find((m) => (m.who?.id ?? m.id) === PIP && m.chimp.root.visible);
