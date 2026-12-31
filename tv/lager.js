@@ -208,5 +208,5 @@ export class Store {
     this.save();
   }
 
-  forget() { this.now = fresh(); this.lately = {}; try { localStorage.removeItem(LABEL); localStorage.removeItem(`${LABEL}.sist`); } catch { /* da var det ingenting der */ } this.save(); }
+  forget() { this.device = token(5); write(DEVICE, this.device); this.now = fresh(); this.lately = {}; try { localStorage.removeItem(LABEL); localStorage.removeItem(`${LABEL}.sist`); } catch { /* da var det ingenting der */ } this.save(); }
 }
