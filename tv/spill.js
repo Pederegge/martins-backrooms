@@ -9,7 +9,7 @@ import { I, body, costOf, face, kindOf, mon, nameOfCard, pic, priceToGet, saysOf
 import { DYE, Field, picture } from './kartet.js';
 import { album, critics, tipOf } from './avis.js';
 import { GEAR, SHAPES, farOf, kindsFor, mostOf, opens, priceOf as gearPrice } from '../verden/borgliste.js';
-import { play, setSounds, sounds } from './lyd.js';
+import { play, setSounds, sounds, under as tune } from './lyd.js';
 import { GAMES } from './minispill.js';
 import { Help } from './hjelp.js';
 import { at as frameAt, lasts } from './reprise.js';
@@ -295,8 +295,8 @@ function view(now) {
   field.set(d); field.crowd = d.x.a ?? 0; field.board = field.crowd > 79 ? 'WILD!' : named(Math.max(1, d.x.s === 'slag' ? d.e : d.e + 1)).toUpperCase(); numbers(was);
   if (chosen && (stops(chosen.k) || (!isGear(chosen.k) && chosen.i !== 'boss' && app.hand?.cards[chosen.i] !== chosen.k)) && !(chosen.i === MOVES && d.x.s !== 'slag')) { const why = stops(chosen.k); drop(); if (why) hint(why, true); }
   if (row.key !== keyOf()) row(); else dim(); if (spot !== null) built(); pause(); naa(); if (!levels && !open() && clockNow() - wonAt > 9) help.see(d, app.hand?.cards ?? []); advise();
-  if (!was?.x) return; const lives = (o) => (stage === 'build' ? o.x.g[0] : o.h), home2 = stage === 'build' ? [61, 114] : d.p[0] ?? [33, 33], less = lives(was) - lives(d);
-  if (less > 0 && less < 9) { field.say(home2[0], home2[1], stage === 'build' ? `-${less}` : '-1 life', '#ff8d7c', 1.5); field.shake = 8; play('publikum_gisper'); buzz([40, 30, 40]); } else if (less < 0 && was.e === d.e) field.say(home2[0], home2[1], '+1', '#a8f07a', 1.5);
+  score(); if (!was?.x) return; fight(was); const lives = (o) => (stage === 'build' ? o.x.g[0] : o.h), home2 = stage === 'build' ? [61, 114] : d.p[0] ?? [33, 33], less = lives(was) - lives(d);
+  if (less > 0 && less < 9) { field.say(home2[0], home2[1], stage === 'build' ? `-${less}` : '-1 life', '#ff8d7c', 1.5); field.shake = 8; play('publikum_gisper'); play('au'); buzz([40, 30, 40]); } else if (less < 0 && was.e === d.e) field.say(home2[0], home2[1], '+1', '#a8f07a', 1.5);
   if (stage === 'build') { volleys(was); const more = d.x.g[2] - was.x.g[2]; if (more > 0 && d.n > was.n) field.say(home2[0], home2[1] + 3, `+${more}`, '#ffe27a', .3); }
   if (levels && !d.x.l?.[1]) { levels(); hint(`They started already. Level ${d.x.l?.[0] ?? 2}`, false, 4000); }
   if (d.x.s === was.x.s) return; if ((d.x.s === 'slag') !== (was.x.s === 'slag')) field.fit();
@@ -312,7 +312,16 @@ function setting(where) {
   $('#spill').className = where; const c = document.createElement('canvas'); $('#kart canvas').replaceWith(c); field = new Field(c, where, look()); Object.assign(field, { fresh: {}, glow: under, over: above, lean, live: $('#midten').classList.contains('levende'), fitted: share, room }); field.fit(); share();
   row(); if (where === 'build' && d.x.l?.[1] && asked !== run) grades(); else goal(help.start(where));
 }
-function leaves() { levels = null; stage = null; field = null; chosen = null; spot = null; $('#mellom').hidden = true; $('#nivaa').className = 'valg2'; $('#spill').inert = false; }
+// Musikken og salen følger det som skjer. Salen er høyere jo mer stemning det er.
+function score() { const hot = d?.x?.s === 'slag', on = Boolean(stage) && !ending; tune(on ? { rolig: hot ? 0 : 1, kamp: hot ? 1 : 0, salen: (hot ? .35 : .15) + Math.min(100, d.x.a ?? 0) / 170 } : { rolig: .8 }); }
+// Det man hører fra sanden: hvert treff, hvert monster som faller, og hvert som kommer inn.
+function fight(was) {
+  if (d.x.s !== 'slag') return; const far = stage === 'build' ? .4 : 1, pick = (n, k) => `${n}${1 + Math.floor(Math.random() * k)}`;
+  for (const m of d.m) { const o = was.m.find((q) => q[6] === m[6] && q[4] === m[4]); if (!o) play(pick('hyl', 3), .7 * far); else if (m[5] < o[5]) play(pick('hogg', 3), .9 * far); }
+  if (was.x.s === 'slag') for (const o of was.m) if (!d.m.some((m) => m[6] === o[6] && m[4] === o[4])) { play(pick('hogg', 3), far); play('fall', .8 * far, .12); if (stage === 'arena') play('publikum_jubler', .45, .2); }
+}
+tune({ rolig: .8 }); // på forsiden, fra det første trykket
+function leaves() { tune({ rolig: .8 }); levels = null; stage = null; field = null; chosen = null; spot = null; $('#mellom').hidden = true; $('#nivaa').className = 'valg2'; $('#spill').inert = false; }
 // Hvor vanskelig det skal være. Kan endres fram til den første bølgen.
 function grades() {
   let level = d?.x?.l?.[0] ?? 2; const box = $('#nivaa'); box.innerHTML = `<div class="board"><h1>How hard?</h1><p>Five waves, and a giant at the end. The harder it is, the more people watch, and the bigger the win.</p><div class="grader">${LEVELS.map(([name, says, tone], i) => `<button type="button" data-l="${i + 1}" aria-pressed="${i + 1 === level}" style="--g: ${tone}"><b>${name}</b><span>${says}</span><em>If you win<span>${I.stjerne.repeat(i + 1)}</span></em></button>`).join('')}</div><button type="button" class="key">Start building</button></div>`; box.className = 'valg2 paa'; box.scrollTop = 0; $('#spill').inert = true;

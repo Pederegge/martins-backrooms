@@ -25,6 +25,7 @@ import { Hunter, CHOICES } from '../monstre/jeger.js';
 import { Voice } from '../monstre/stemme.js';
 import { keepApart } from '../monstre/avstand.js';
 import { shuffled } from './smaatt.js';
+import { Grapple } from './brytetak.js';
 import { Blackout } from './kopimorke.js';
 import { CopyClock } from './kopiklokke.js';
 import { Cameras } from './kopikameraer.js';
@@ -48,6 +49,8 @@ const TALK = 2.6;        // så nær glasset må du være for at apen sier noe
 const SHOWN = 19;        // rom lenger unna enn dette tegnes ikke, i meter
 const LUNGE = [0.5, 1.45]; // sekunder den samler seg, og så langt den når
 const TELLS = 1.5;       // sekunder fra glasset går opp til kopien viser hvem den er
+const DAZED = 2.2;        // så lenge ligger den når du har slengt den av deg
+const LEAPS = 0.75;       // slapp du den ut selv, hopper den på deg så fort
 const STARTLED = 0.9;    // så lenge står den og skriker før den kommer, så du rekker å lese at du må løpe
 const HEARD = 14;        // og så nær må du være for at den snakker til deg
 const LOUD = 3.2;        // så høyt den snakker når den er ute
@@ -322,6 +325,11 @@ export class Copies {
     }
     this.dusk.update(delta);
     this.clock.update(delta);
+    if (this.wrestle) { // ingen andre kommer mens den har tak i deg
+      for (const c of this.hunters) c.hunter.stun = Math.max(c.hunter.stun, 1);
+      this.wrestle.update(delta);
+      return;
+    }
     this.cameras.update(delta);
     this.tiny.update(delta);
     if (this.taken) { this.kiki.update(delta); this.taken.update(delta); return; }
@@ -485,12 +493,12 @@ export class Copies {
   release(room, b) {
     this.lift(b);
     this.game.shudder(0.8, 120);
-    if (!b.real) { this.wrong(); return; }
+    if (!b.real) { b.chosen = true; this.wrong(); return; }
     this.game.say('That is Bo!', 2.2); // platen er ved siden av glasset, så du ser ham ikke alltid selv
     this.solve(room);
   }
 
-  // Feil valg: alarmen går, klokka på veggen mister tid og blinker, og kopien kommer etter deg.
+  // Feil valg: alarmen går, klokka på veggen viser hva du tapte, og kopien hopper på deg.
   wrong() {
     const { game, quest } = this;
     game.sound.once('alarm');
@@ -498,7 +506,6 @@ export class Copies {
     const loses = quest.timed && quest.left > COSTS + 15;
     if (loses) quest.left -= COSTS;
     this.clock.angry = 4;
-    game.say(loses ? `Wrong Bo!\nWe lost ${COSTS} seconds.` : 'Wrong Bo!', 1.6);
   }
 
   solve(room) {
@@ -521,7 +528,22 @@ export class Copies {
     ape.update(delta, game.head, { look: game.head, mood: 'grin', roll: 0.6 * Math.min(1, b.since) });
     const words = b.mimic.next(delta);
     if (words) game.sound.from(words, [ape.x, 1, ape.z], { level: 1.6, reach: 3 });
+    if (b.chosen && b.since > LEAPS) { this.grapple(b); return; }
     if (b.since > TELLS) this.unleash(b).hunter.stun = STARTLED;
+  }
+
+  // Den tar tak i deg. Bryter du deg løs, må du løpe. Klarer du det ikke, mister du et liv.
+  grapple(b) {
+    const { game } = this;
+    if (game.scare || game.trip || this.wrestle) return;
+    b.chosen = false;
+    b.loose = true;
+    this.group.add(b.ape.root);
+    this.wrestle = new Grapple(game, b.ape, (free) => {
+      this.wrestle = null;
+      const c = this.unleash(b, !free);
+      if (free) c.hunter.stun = DAZED; else this.caught(c);
+    });
   }
 
   // Strålen kommer ned i cella og tar ham. t er sekunder siden den kom.
@@ -671,7 +693,7 @@ export class Copies {
 
   // --- Kopien som er sluppet ut ---
 
-  unleash(b) {
+  unleash(b, quiet = false) {
     const { game, bane } = this;
     const { ape } = b;
     b.loose = true;
@@ -687,9 +709,10 @@ export class Copies {
     ape.onStep = (at) => { if (at.distanceTo(game.head) < ALIVE) game.sound.from('steg', at.toArray(), { level: 0.35, rate: 1.7, reach: 3 }); };
     this.loose.push(c);
     game.targets.push(c);
+    if (quiet) return c;
     game.sound.from('sjimp-skrik2', [ape.x, 1, ape.z], { level: 1.8, rate: 0.62, reach: 6 });
     game.shudder(0.9, 400);
-    if (!this.free) game.say('That is a copy! RUN!', 3);
+    if (!this.free && !game.note.visible) game.say('That is a copy! RUN!', 3);
     return c;
   }
 
@@ -852,6 +875,7 @@ export class Copies {
 
   leave() {
     this.gone = true;
+    this.wrestle?.dispose();
     this.taken?.dispose();
     this.kiki.dispose();
     this.dusk.dispose();

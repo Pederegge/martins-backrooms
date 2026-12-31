@@ -281,6 +281,7 @@ async function build(bane, renderer) {
   // Romskipet som styrtet i fjellet mot nord, og krystallene som vokser i kanten rundt.
   saucer({ hull: kit, glow: glows, rocks, ground }, [75, 10, -5], 15, { turn: -0.35, tilt: 0.62, roll: 0.16 });
   for (const [i, [x, z, size, tint]] of CRYSTALS.entries()) crystals(glows, ground, [x, z], size, tint, i * 17 + 3);
+  const radar = built.base(piles, ground, mats.gloss);
   const { x: lx, z: lz } = LANDER;
   built.lander(piles, LANDER, ground, signs);
   // Flagget med bananen, stivet av med en stang, og månebilen.
@@ -311,7 +312,7 @@ async function build(bane, renderer) {
   for (const s of [-1.05, 1.05]) for (let k = 0; k < 44; k++) { const [x, z] = [cx + s + 1.6 * (k / 44) ** 2 * 3, cz + 1.9 + k * 0.26]; if (z < LONG - 7) prints.push({ at: [x, ground(x, z) + 0.012, z], wide: [0.14, 0.05], soft: 0.05, much: 0.5 }); }
   const meshes = { land: new THREE.Mesh(land, mats.dust), rocks: rocks.mesh(mats.stone), kit: kit.mesh(mats.gloss), gold: gold.mesh(built.foil()) };
   const helper = new built.Helper(HELPER, ground, mats.gloss);
-  group.add(...Object.values(meshes), glows.mesh(built.lit()), green.mesh(built.grown(leaves)), grounded(prints), helper.group, nebula([0.95, 0.42, -0.35], MOODS.maane.way), stars(), earth(globe));
+  group.add(...Object.values(meshes), glows.mesh(built.lit()), green.mesh(built.grown(leaves)), grounded(prints), helper.group, radar, nebula([0.95, 0.42, -0.35], MOODS.maane.way), stars(), earth(globe));
   for (const [lines, more, [x, y, z], turn] of signs) { const s = sign(lines, more); s.position.set(x, y, z); s.rotation.y = turn; group.add(s); }
   const flag = sign(['APES', 'WERE HERE'], { kind: 'duk', wide: 1.8, high: 1.1, board: '#e9b52f', ink: '#4a2f16', bright: 1 });
   flag.position.set(fx + 0.95, fy + 2.58, fz);
@@ -333,6 +334,7 @@ async function build(bane, renderer) {
 
   const shade = renderer ? new Shade(renderer, Object.values(meshes).map((m) => ({ geometry: m.geometry })), new THREE.Vector3(WIDE / 2, 6, LONG / 2), MOODS.maane.way, 62) : null;
   const world = await finish(bane, renderer, group, { mood: 'maane', fog: [0.01, 0.012, 0.02], sky: false, dispose: () => shade?.dispose(), update: (delta) => {
+    radar.rotation.y += delta * 0.25;
     helper.update(delta, bane.game?.head, bane.game?.sound);
     for (const [f, m] of floats) m.position.set((f.x0 + f.x1) / 2, f.h0, (f.z0 + f.z1) / 2);
     for (const [i, [x, z]] of VENTS.entries()) if (Math.random() < delta * (bane.vent === i ? 14 : 2.2)) world.puffs.puff(x + (Math.random() - 0.5) * 1.4, ground(x, z) + 0.2, z + (Math.random() - 0.5) * 1.4, 0.7, 3, 0, bane.vent === i ? 2.4 : 0.9, 0);

@@ -1,5 +1,6 @@
 // Pip får kontakt midt i kampen mot sjømonsteret. Nå er du nær nok til å få signal, og mens monsteret er under vann, ser du hvem som ringer:
-// Pip henger i et bur under et romskip som flyr gjennom det samme uværet, med en liten radio gjemt i pelsen (Peder 30.12.2026).
+// Pip henger i et bur under et romskip som flyr gjennom det samme uværet, med en hemmelig klokke vaktene ikke har funnet (Peder 30. og 31.12.2026).
+// Det første forsøket kommer alt i ruinbyen, men der er det mest støy, se StaticCall nederst og radiokontakt.js.
 // Klippet gir deg også en pause i kampen. Den som har sett det før på samme tur, får det ikke igjen, se storm.js.
 import * as THREE from 'three';
 import { FRIENDS } from './apeliv.js';
@@ -17,12 +18,12 @@ const [WIDE, TALL, BARS] = [1.25, 1.25, 5]; // med fem felt er det en åpning mi
 const FLIES = 2.6;           // meter i sekundet i det første bildet. I det neste er du med skipet, så det er uværet som farer forbi
 const LINES = [
   [0, 1.1, '“Ace? It’s Pip!”', 'hei', 2.2],
-  [1, 0.5, '“I hid a radio\nin my fur!”', 'jubel', 2.4],
+  [1, 0.5, '“They missed\nmy secret watch!”', 'jubel', 2.4],
   [1, 3.1, '“They’re taking me\nto an island!”', 'hjelp', 2.7],
   [1, 6.0, '“Past the storm!”', 'hjelp', 1.6],
   [1, 7.9, '“Shh! Guards!”', 'redd', 1.6],
 ];
-const LAMP = 7.4;            // da feier lyset fra skipet over buret, og radioen må vekk
+const LAMP = 7.4;            // da feier lyset fra skipet over buret, og klokka må vekk
 const [FIRST, SECOND] = [3.7, 9.6];
 const V = (...a) => new THREE.Vector3(...a);
 const smooth = THREE.MathUtils.smoothstep;
@@ -45,22 +46,20 @@ function cage(iron) {
   return box.mesh(iron);
 }
 
-// Radioen: en liten boks med antenne, laget av skrap, med ett grønt lys.
-function radio() {
+// Klokka: en tykk urkasse på en slitt reim, med en liten grønn skjerm og en antenne av ståltråd som Pip har satt på selv. Origo er midt i reima.
+function watch() {
   const group = new THREE.Group();
-  const flat = (g) => (g.index ? g.toNonIndexed() : g);
-  const solid = (list, colour, shine) => new THREE.Mesh(look.join(list.map(flat).map((g) => Object.assign(g, { index: new THREE.BufferAttribute(Uint32Array.from({ length: g.attributes.position.count }, (_, i) => i), 1) }))), look.prop(colour, { light: [0.5, 0.55, 0.55], shine }));
-  const slab = (w, h, d, r) => { const s = new THREE.Shape(); const [x, y] = [w / 2, h / 2]; s.moveTo(-x + r, -y).lineTo(x - r, -y).quadraticCurveTo(x, -y, x, -y + r).lineTo(x, y - r).quadraticCurveTo(x, y, x - r, y).lineTo(-x + r, y).quadraticCurveTo(-x, y, -x, y - r).lineTo(-x, -y + r).quadraticCurveTo(-x, -y, -x + r, -y); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 3, curveSegments: 6 }).translate(0, 0, -d / 2); };
-  // Mørkt skall med antenne og knapp, og gul teip, skruer og rist foran.
-  group.add(solid([slab(0.075, 0.125, 0.026, 0.014), new THREE.CylinderGeometry(0.01, 0.011, 0.022, 14).translate(-0.02, 0.076, 0), new THREE.CylinderGeometry(0.007, 0.009, 0.05, 12).translate(0.024, 0.09, 0), new THREE.CylinderGeometry(0.0025, 0.004, 0.13, 8).translate(0.024, 0.175, 0), new THREE.SphereGeometry(0.0065, 12, 8).translate(0.024, 0.242, 0),
-    ...[0, 1, 2, 3].map((i) => new THREE.BoxGeometry(0.045, 0.004, 0.006).translate(0, -0.012 - i * 0.011, 0.018))], '#2f3a40', 0.6));
-  group.add(solid([slab(0.0765, 0.02, 0.0275, 0.004).translate(0, 0.012, 0), ...[-1, 1].flatMap((x) => [-1, 1].map((y) => new THREE.CylinderGeometry(0.004, 0.004, 0.004, 10).rotateX(Math.PI / 2).translate(x * 0.028, y * 0.052, 0.018)))], '#d9a21f', 0.35));
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 12, 8).translate(0.018, 0.04, 0.018), new THREE.MeshBasicMaterial({ color: '#7dff9a', fog: false }));
-  group.add(lamp);
+  const flat = (g) => { const f = g.index ? g.toNonIndexed() : g; f.setIndex(Array.from({ length: f.attributes.position.count }, (_, i) => i)); return f; };
+  const solid = (list, colour, light, shine) => new THREE.Mesh(look.join(list.map(flat)), look.prop(colour, { light, shine }));
+  group.add(solid([new THREE.TorusGeometry(0.047, 0.012, 8, 28).scale(1, 1, 1.9), new THREE.BoxGeometry(0.03, 0.012, 0.05).translate(0, -0.056, 0)], '#4a3324', [0.95, 0.85, 0.75], 0.25));
+  group.add(solid([new THREE.CylinderGeometry(0.04, 0.043, 0.02, 28).translate(0, 0.06, 0), new THREE.TorusGeometry(0.038, 0.006, 8, 28).rotateX(Math.PI / 2).translate(0, 0.071, 0),
+    new THREE.CylinderGeometry(0.007, 0.007, 0.014, 12).rotateZ(Math.PI / 2).translate(0.049, 0.06, 0), new THREE.CylinderGeometry(0.0022, 0.0028, 0.12, 8).rotateZ(-0.35).translate(-0.02, 0.12, -0.02), new THREE.SphereGeometry(0.006, 10, 8).translate(0, 0.177, -0.02)], '#7d8790', [1, 1.05, 1.1], 0.95));
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.034, 28).rotateX(-Math.PI / 2).translate(0, 0.0725, 0), new THREE.MeshBasicMaterial({ color: '#7dff9a', fog: false }));
+  group.add(face);
   return group;
 }
 
-// Skipet, buret og radioen. De lages mens dere slåss, så klippet kan begynne med en gang.
+// Skipet, buret og klokka. De lages mens dere slåss, så klippet kan begynne med en gang.
 export function aloft(game) {
   const set = new THREE.Group();
   game.world.group.add(set);
@@ -68,25 +67,26 @@ export function aloft(game) {
   const ufo = new Ufo(set);
   const box = new THREE.Group();
   box.add(cage(game.world.mats.iron));
-  const walkie = radio();
-  set.add(box, walkie);
+  const wrist = watch();
+  set.add(box, wrist);
   game.sound.prepare?.('skurr', 'ufo');
   game.cold = true;
-  return { set, ufo, box, radio: walkie, dispose() { set.removeFromParent(); set.traverse((o) => o.geometry?.dispose()); } };
+  return { set, ufo, box, wrist, dispose() { set.removeFromParent(); set.traverse((o) => o.geometry?.dispose()); } };
 }
 
 export class PipCall extends Cuts {
-  constructor(ride, stage, done) {
+  constructor(ride, stage, done, shots = null) {
     const { game } = ride;
-    super(game, [
+    super(game, shots ?? [
       { long: FIRST, lens: 52, go: (film) => film.wide(), play: (film, t, delta) => film.pass(t, delta) },
       { long: SECOND, lens: 34, go: (film) => film.close(), play: (film, t, delta) => film.whisper(t, delta) },
     ], done, { clear: true });
     this.ride = ride;
+    this.lines = LINES;
     this.scene = 0;
     this.spot = V(ride.home.x, OVER, ride.z - 30); // rett opp, så sjøen og himmelen er der de skal
     this.stage = stage;
-    Object.assign(this, { set: stage.set, ufo: stage.ufo, box: stage.box, radio: stage.radio });
+    Object.assign(this, { set: stage.set, ufo: stage.ufo, box: stage.box, wrist: stage.wrist });
     // Skipet lyser grønt og svakt på Pip, og lampa kommer hvitt og hardt ovenfra.
     this.beam = 0;
     const dim = evenLight([0.22, 0.27, 0.28], [0.38, 0.56, 0.5], [0.08, 0.09, 0.1]);
@@ -135,9 +135,9 @@ export class PipCall extends Cuts {
     return box.position;
   }
 
-  // hush er hvor langt Pip er kommet med å gjemme radioen, fra 0 til 1.
+  // hush er hvor langt Pip er kommet med å gjemme klokka, fra 0 til 1.
   pose(t, delta, hush) {
-    const { pip, radio, box } = this;
+    const { pip, wrist: strap, box } = this;
     if (!pip) return;
     Object.assign(pip.chimp, { x: (box.position.x || this.spot.x) - 0.035, z: this.spot.z + 0.26 });
     pip.y = OVER + 0.03;
@@ -148,19 +148,20 @@ export class PipCall extends Cuts {
     const R = mouth.clone().lerp(fur, hush);
     const bar = V((box.position.x || this.spot.x) - 0.375, OVER + 0.52, this.spot.z + WIDE / 2 - 0.03); // hånden holder i en stang
     const L = bar.lerp(pip.at(-0.2, 0.75, 0.42), hush);
-    // Pip ser på deg gjennom radioen, kikker opp mot skipet innimellom, og så opp i lyset.
+    // Pip ser på deg gjennom klokka, kikker opp mot skipet innimellom, og så opp i lyset.
     const up = Math.max(smooth(t, 2.55, 2.8) * (1 - smooth(t, 3.2, 3.5)), smooth(t, LAMP, LAMP + 0.25));
     const { head } = this.game;
     const at = V(head.x, head.y - 0.08, head.z).lerp(V(box.position.x + 0.7, OVER + 3, this.spot.z + 1.6), up * 0.75);
     pip.to = at;
     pip.pose(delta, { high: 0.012 * Math.sin(t * 2.4), roll: box.rotation.z * 0.6, hands: { L: R, R: L }, mood: this.scene ? 'scared' : 'horror' });
-    radio.visible = hush < 0.85;
-    radio.position.copy(R).add(V(0.015, 0.03, 0.035));
-    radio.rotation.set(-0.15, 0.55, -0.3);
+    // Klokka sitter på håndleddet, med skiva mot munnen til Pip.
+    strap.visible = hush < 0.85;
+    strap.position.copy(R).add(V(0.03, -0.055, -0.01));
+    strap.rotation.set(0.75, 0.2, -0.35);
   }
 
   speak(t) {
-    for (const [scene, when, text, what, long] of LINES) {
+    for (const [scene, when, text, what, long] of this.lines) {
       if (scene !== this.scene || !this.at(when)) continue;
       this.game.say(text, long);
       voice(this.game, 'pip', text.replace(/[“”]/g, ''), what);
@@ -192,4 +193,61 @@ export class PipCall extends Cuts {
     this.noise?.stop();
     this.stage.dispose();
   }
+}
+
+// ---- Det første forsøket, i ruinbyen ----
+
+const TRIES = 8.2;           // så lenge er bildet framme
+const CLEAR = [[1.1, 2.5], [4.6, 5.9]]; // sekundene der støyen letter så mye at du ser hvem det er
+const BITS = [
+  [1, 1.2, '“...Ace? Kssh...”', 'hei', 1.7],
+  [1, 3.1, '“Kssh... cage... kssh...”', 'hjelp', 1.7],
+  [1, 4.9, '“...the sea... kssh!”', 'redd', 1.9],
+];
+
+export class StaticCall extends PipCall {
+  constructor(ride, stage, done) {
+    super(ride, stage, done, [{ long: TRIES, lens: 34, go: (film) => film.tune(), play: (film, t, delta) => film.flicker(t, delta) }]);
+    this.lines = BITS;
+    // Støyen ligger som en flate mellom deg og buret: korn, linjer og brede striper som siger nedover. Den skifter mykt, så ingenting blinker.
+    this.snow = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.2), new THREE.ShaderMaterial({
+      uniforms: { uMuch: { value: 1 }, uTime: { value: 0 }, uNoise: look.shared.uNoise }, transparent: true, depthWrite: false, depthTest: false,
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */`
+        uniform float uMuch, uTime; uniform sampler2D uNoise; varying vec2 vUv;
+        float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main() {
+          vec2 cell = floor(vUv * vec2(900.0, 660.0) * vec2(0.5, 1.0));
+          float snow = grain(cell + floor(uTime * 24.0) * 7.31);
+          float line = 0.82 + 0.18 * step(0.5, fract(vUv.y * 120.0));
+          float band = smoothstep(0.42, 0.66, texture2D(uNoise, vec2(0.13, vUv.y * 0.55 + uTime * 0.11)).r);
+          float much = clamp(uMuch * (0.8 + 0.3 * band) + 0.3 * band * (1.0 - uMuch), 0.0, 1.0);
+          vec2 e = smoothstep(vec2(0.0), vec2(0.16), min(vUv, 1.0 - vUv));
+          gl_FragColor = vec4(vec3(0.02, 0.032, 0.03) + vec3(0.5, 0.64, 0.6) * snow * snow * line * (0.35 + 0.65 * band), much * e.x * e.y);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    this.snow.renderOrder = 8;
+    this.snow.frustumCulled = false;
+    this.set.add(this.snow);
+  }
+
+  tune() {
+    this.close();
+    this.hum = this.noise = this.game.sound.hold?.('skurr', this.spot.toArray(), { reach: 9 });
+    this.snow.position.set(this.spot.x + 0.02, OVER + 0.55, this.spot.z + 0.98);
+  }
+
+  flicker(t, delta) {
+    const clear = CLEAR.reduce((much, [a, b]) => Math.max(much, smooth(t, a, a + 0.35) * (1 - smooth(t, b, b + 0.4))), 0);
+    const { uMuch, uTime } = this.snow.material.uniforms;
+    uTime.value = t;
+    uMuch.value = 1 - 0.86 * clear;
+    this.place(t, 0, 0.02 * Math.sin(t * 1.3));
+    this.pose(t, delta, 0);
+    this.speak(t);
+    this.noise?.set({ level: 0.55 - 0.35 * clear });
+  }
+
+  dispose() { if (!this.gone) this.snow.material.dispose(); super.dispose(); }
 }

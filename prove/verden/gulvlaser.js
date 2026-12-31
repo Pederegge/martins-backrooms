@@ -9,7 +9,7 @@ import { talk } from './venneprat.js';
 // x og z er midten i meter, way er veien gangen går, long er hvor langt feltet er langs den, og wide er hvor bred gangen er.
 export const LASERS = {
   kopiene: [{ x: 52, z: 31, way: 'z', wide: 4 }, { x: 33, z: 31, way: 'z', wide: 2 }],
-  romskip: [{ x: 34, z: 46, way: 'z', wide: 4 }, { x: 16, z: 54, way: 'x', wide: 4 }, { x: 8, z: 40, way: 'z', wide: 4 }],
+  romskip: [{ x: 53, z: 8, way: 'x', wide: 4 }, { x: 47, z: 8, way: 'x', wide: 4 }, { x: 34, z: 46, way: 'z', wide: 4 }],
 };
 const LONG = 3;               // så langt er feltet, i meter
 const LINES = 9;              // stråler på tvers i hvert felt
