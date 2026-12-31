@@ -17,11 +17,11 @@ const TASTE = 0.9;      // så lenge hører du det du stiller på i pausemenyen
 const CROWD = 8;        // så mange ganger kan den samme lyden gå på likt
 const ASIDE = 0.4;      // så mye er igjen av musikken mens noen snakker
 const FADING = 0.4;     // sekunder lyden bruker på å bli borte når banen lukkes
-const LOUDNESS = { vifte: 0.4, summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
+const LOUDNESS = { vifte: 0.4, summing: 0.06, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
 
 // Beskjeder midt i hodet skal høres, men ikke være sterkere enn slagene og stemmene i rommet.
 const NOTICE = { alarm: 0.5, metall: 0.6, bit: 0.7, nokkel: 0.75, jubel: 0.7, feltav: 0.6, gjennom: 0.65, ping: 0.65, port: 0.7, liv: 0.8, horn: 0.8, kast: 0.8, hvisking: 0.8, loft: 0.8, sirene: 0.6 };
-const TAKES = { kroppsfall: 3, nottsus: 3, nottdunk: 3, nottskudd: 4, nottreff: 3 }; // finnes i flere utgaver
+const TAKES = { kroppsfall: 3, nottsus: 3, nottdunk: 3, nottskudd: 4, nottreff: 3, rakettsmell: 3 }; // finnes i flere utgaver
 const take = (name) => { const i = TAKES[name] ? 1 + Math.floor(Math.random() * TAKES[name]) : 1; return i > 1 ? `${name}-${i}` : name; };
 
 const buffers = new Map();
@@ -38,6 +38,7 @@ export function load(context, name) {
   return buffers.get(name);
 }
 
+const BRIEF = 2.6;      // så lenge varer en lyd som ellers går i ring, når den bare skal høres én gang
 const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['publikum-sorl', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor', 'energi', 'regn', 'skurr', 'nottsveiv'].includes(name);
 
 export function play(context, buffer, name, output) {
@@ -52,6 +53,19 @@ export function play(context, buffer, name, output) {
   } else {
     source.start();
   }
+  return source;
+}
+
+// Den samme lyden én eneste gang. En sløyfe får en myk begynnelse og slutt, ellers ville den gått til banen lukkes.
+function playOnce(context, buffer, name, output) {
+  if (!isLoop(name)) return play(context, buffer, name, output);
+  const now = context.currentTime;
+  const gain = new GainNode(context, { gain: 0 });
+  gain.gain.setTargetAtTime(1, now, 0.03);
+  gain.gain.setTargetAtTime(0, now + BRIEF * 0.45, BRIEF * 0.14);
+  gain.connect(output);
+  const source = play(context, buffer, name, gain);
+  source.stop(now + BRIEF);
   return source;
 }
 
@@ -165,7 +179,7 @@ export class Soundscape {
   once(name) {
     load(this.context, take(name)).then((buffer) => {
       if (this.stopped || this.crowded(name)) return;
-      this.count(name, play(this.context, buffer, name, this.voiced(name)));
+      this.count(name, playOnce(this.context, buffer, name, this.voiced(name)));
     }).catch(() => {});
   }
 
@@ -246,7 +260,7 @@ export class Soundscape {
       const walls = !this.ground && this.ear && reach < 10 && Math.hypot(at[0] - this.ear.x, at[2] - this.ear.z) > 3 ? this.bane.wallsBetween(this.ear.x, this.ear.z, at[0], at[2], 3) : 0;
       if (walls) gain.connect(new BiquadFilterNode(this.context, { type: 'lowpass', frequency: [0, 2400, 1500, 1000][walls] })).connect(panner);
       else gain.connect(panner);
-      const source = play(this.context, buffer, name, gain);
+      const source = playOnce(this.context, buffer, name, gain);
       source.playbackRate.value = rate;
       this.count(name, source, () => panner.disconnect());
     }).catch(() => {});

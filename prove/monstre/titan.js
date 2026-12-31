@@ -69,7 +69,7 @@ const TEETH = /* glsl */`
 
 // SIZE er hvor stor den er. I byen er den 26 meter, og i arenaen er en mindre slektning, se kjempekamp.js.
 export async function makeTitan(look = PLAIN, SIZE = WHOLE) {
-  const file = await loadFigure(new URL('./figurer/titan-lett.glb', import.meta.url).href);
+  const file = await loadFigure(new URL('./figurer/titan-lett-2.glb', import.meta.url).href);
   const root = new THREE.Group();
   const body = file.scene;
   body.scale.setScalar(SIZE);
