@@ -120,10 +120,14 @@ export class Score {
       h.pulse.rush = level ? rush : null;
       h.pulse.clock = clock;
       if (name === song) h.pulse.heat = heat;
+      h.pulse.war = this.war;
       if (act && name === song) h.pulse.act = act;
       h.pulse.plan(this.context.currentTime + 0.25);
     }
   }
+
+  // Et merke i temaet som spiller nå, se marks i tema.js.
+  mark(name, late = 0) { this.hearts.get(this.main)?.pulse?.mark(name, late); }
 
   // Et høydepunkt. 'rolig' er fela og hjertet alene, 'jakt' er jakten og 'stor' er det største vi har. Et mindre avbryter aldri et større.
   shine(kind, seconds) {
@@ -154,7 +158,9 @@ export class Score {
   }
 
   // tension er fra 0 til 1. hunted er sann når et monster jager deg. act er delen av flukten du er i. left er sekunder igjen på klokka i banen, eller null. watched er sann når noe er ute etter deg uten at du merker det ennå. stage er delen av runden i Build to survive, se bygglaat.js. race er løpet du er i, se loypelaat.js, og near når du står på plassen der det begynner. turns er sann når scenen snur, så høydepunktet som er i gang, må vike for temaet dens. song er navnet på låta stedet ber om, se havlaat.js. Svarer ja i det øyeblikket jakten begynner.
-  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, theme = null, quiet = 1, watched = false, race = null, turns = false, song = null, stage = null } = {}) {
+  // war er trommelaget i The Colosseum, fra 1 til 3 eller 'siste', se war i tema.js.
+  update(delta, { tension = 0, hunted = false, only = null, act = null, day = 0, low = 1, left = null, heat = 0, war = 0, theme = null, quiet = 1, watched = false, race = null, turns = false, song = null, stage = null } = {}) {
+    this.war = war;
     if (stage && !this.build) this.build = new BuildSong(this.context, this.output);
     this.build?.update(stage);
     if (song && this.pulsing) { if (this.sea) this.sea.pick(SONGS[song]); else this.sea = new SeaSong(this.context, this.output, SONGS[song]); }
@@ -201,7 +207,7 @@ export class Score {
       this.shining = 1;
       this.since = 0;
       // Et tema tar i med alt det har. Historien låner musikken fra det siste minuttet.
-      this.beat(delta, main, 1, storied ? { rush: 24, clock: false, level: SHINING[4] } : { heat: 1, level: SHINING[3] });
+      this.beat(delta, main, 1, storied ? { rush: 24, clock: false, level: SHINING[4] } : { heat: 1, level: SHINING[3] * (THEMES[main]?.war?.shines ?? 1) });
       return false;
     }
     if (only) {
@@ -239,7 +245,7 @@ export class Score {
       const pulse = this.hearts.get(main)?.pulse;
       this.shining = kind ? 1 : this.sea?.playing ? 0.45 : 0;
       const danger = kind === 'jakt' || chasing ? 1 : kind ? 0 : theme?.leaps ? UNSEEN * heat : Math.min(tension, UNSEEN);
-      this.beat(delta, kind || low ? main : null, danger, { heat, level: kind ? SHINING[pulse?.step ?? 0] : low });
+      this.beat(delta, kind || low ? main : null, danger, { heat, level: (kind ? SHINING[pulse?.step ?? 0] * (theme?.war?.shines ?? 1) : low * (chasing ? theme?.war?.under ?? 1 : 1)) }); // i The Colosseum skal du høre fienden og publikum over musikken
       return began && !pulse; // hjertet har sitt eget slag når jakten begynner
     }
     this.wait -= delta;

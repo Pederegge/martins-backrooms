@@ -469,6 +469,7 @@ export class Team extends Squad {
     const dull = m.blocks(b.x, b.z) || m.armour > 0 || m.roar > 0;
     if (dull) game.spark(at, 10); else game.glint(at, 9);
     m.voice.once(dull ? 'dunk' : 'slag', 0.6, undefined, 1.2);
+    if (!dull && Math.random() < 0.15) game.world.arena?.react('hei');
     const { gift } = b;
     const dead = m.aid(b.x, b.z, game.sword.power, FORCE * gift.force);
     if (gift.shove && !dead && !dull && b.trick < 0 && !(m instanceof Part)) { b.trick = between(...gift.every); m.shove(b.x, b.z, m.kind.health >= BIG ? 0.5 : gift.shove); this.stagger(m, gift.stun); b.cry('sjimp-rop', 1); }
@@ -534,7 +535,7 @@ export class Team extends Squad {
     b.floored = true;
     b.helped = 0;
     b.leave();
-    game.world.arena?.react('stor');
+    game.world.arena?.react('gisp');
     game.say(`${b.name} is down!${this.told ? '' : '\nGo and help.'}`, 3);
     this.told = true;
   }
