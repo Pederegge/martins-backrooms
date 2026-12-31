@@ -115,12 +115,12 @@ export class Entrance {
     }
     const dark = now && now.time < Math.max(now.hold + 0.5, RISES) && chapter.state === 'slag' ? now.deep : 0;
     this.dusk += (dark - this.dusk) * (1 - Math.exp(-delta * (dark ? 4.5 : 1.8)));
-    game.world.dusk = this.dusk;
+    game.world.dimmed = this.dusk;
     if (arena) { arena.spotlights.aim = dark ? now : null; arena.spotlights.dusk = this.dusk; }
   }
 
   dispose() {
-    this.game.world.dusk = 0;
+    this.game.world.dimmed = 0;
     const lamps = this.game.world.arena?.spotlights;
     if (lamps) Object.assign(lamps, { aim: null, dusk: 0 });
   }
