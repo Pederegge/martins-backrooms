@@ -151,6 +151,7 @@ export class WarMap {
     if (free ? ray.ray.intersectPlane(level, v) : this.dot.visible) { root.worldToLocal(v); this.dot.position.set(v.x, v.y, 0.05); this.eyed = this.under((v.x + 0.5) * WIDE, (SIZE[1] / 2 - v.y) * WIDE); }
     if (this.pressed) this.press(this.eyed);
     this.pressed = false;
+    game.digitsAt = performance.now();
     for (let i = 0; i < 3; i++) { const held = game.keys.has(`Digit${i + 1}`); if (held && this.ready[i]) this.press(this.targets.find((t) => t.i === i)); this.ready[i] = !held; }
   }
 

@@ -130,6 +130,8 @@ function makeCurtain() {
   return { curtain, text, write, blackness: night };
 }
 
+const CORNER = 190; // punkter fra bunnen av skjermen. Knappene for lyd, prat og vinking ligger under
+
 export class HuntGame extends FightGame {
   // Med unmarked: true kommer det et monster også på kart der ingen har satt det ut.
   constructor(container, { unmarked = false } = {}) {
@@ -867,7 +869,7 @@ export class HuntGame extends FightGame {
     if (this.inVR || this.light || this.scare || this.trip || this.bane.bare || !this.skills.owned.size) { panel.visible = false; return; }
     panel.scale.setScalar(2.8);
     const high = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    panel.position.set(high * this.camera.aspect - 0.25, 0.14 - high, -1).applyMatrix4(this.camera.matrixWorld);
+    panel.position.set(high * this.camera.aspect - 0.25, (2 * high * CORNER) / innerHeight - high + (this.skills.owned.has('sjokk') ? 0.084 : 0), -1).applyMatrix4(this.camera.matrixWorld);
     panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
   }
 }
