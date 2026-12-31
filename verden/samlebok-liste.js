@@ -77,7 +77,7 @@ export const CHAPTERS = [
     ]),
   ] },
   { key: 'venner', name: 'FRIENDS', colour: '#d0568a', items: [
-    ...PALS, { id: 'venn-max', name: 'Max', hint: 'He waits in the lobby.', of: 1, have: () => Number(owns('max')) },
+    ...PALS, { id: 'venn-max', name: 'Max', hint: 'Pick him in the treetops after the story.', of: 1, have: () => Number(owns('max')) },
     // Den som hentes i arenaen etterpå, teller også.
     once('venn-alle', 'All together', 'Bring every friend home.', { have: () => Number(noted('venn-alle') || PALS.every((p) => p.have())) }),
     ...[...MEMORIES.filter((kind) => KEPT[kind]), 'radio'].map((kind) => once(`minne-${kind}`, KEPT[kind]?.[0] ?? 'A memory', KEPT[kind]?.[1] ?? 'Something a friend has lost.', KEPT[kind]?.[2])),

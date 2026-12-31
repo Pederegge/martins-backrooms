@@ -2,7 +2,7 @@
 // Det slåss aldri bedre enn Max. Er det lenge siden det fikk mat, treffer det sjeldnere og hviler oftere, og setter seg ned innimellom. Det blir aldri sykt eller borte, og ingen maser om det. Regnet i petPower() i dyret.js.
 // Først ute er katten. De andre dyrene står i FIGHTERS i dyret.js når de kan det samme.
 import { SmallPet, loadPet } from '../monstre/smaadyr.js';
-import { fighter, growth, nameOfPet, petPower, petWear, playPet, sizeOf } from './dyret.js';
+import { fighter, growth, nameOfPet, petAway, petPower, petWear, playPet, sizeOf } from './dyret.js';
 import { dressPet, undressPet } from './dyrepynt.js';
 import { Max, SKILL, beside, hasMax } from './max.js';
 import { gap } from './smaatt.js';
@@ -13,36 +13,24 @@ const TIRED = 0.8;           // slåss det dårligere enn dette, ser du at det e
 let told = false;            // tipset om mat kommer høyst én gang, til du laster siden på nytt
 
 // Har du med en som slåss?
-export const hasPartner = () => hasMax() || Boolean(fighter());
+const maxComes = () => hasMax() && !petAway(); // er han på tur, er han ikke her
+export const hasPartner = () => maxComes() || Boolean(fighter());
 export async function callPartner(game, group, place, at) {
-  const kind = hasMax() ? null : fighter();
-  if (!kind) return Max.make(game, group, place, at);
+  const kind = maxComes() ? null : fighter();
+  if (!kind) return FightMax.make(game, group, place, at);
   const file = await loadPet(kind);
   game.sound?.prepare?.(...new Set(Object.values(VOICES[kind])));
   return new FightPet(game, place, file, kind, game.figureLight, group, { ...at, ground: place.ground(at.x, at.z), size: sizeOf(kind) });
 }
 
-class FightPet extends beside(SmallPet) {
-  constructor(...all) {
-    super(...all);
-    Object.assign(this, { calm: this.size, puffed: 0 });
-    dressPet(this, petWear());
-  }
-
+// Er det lenge siden det fikk mat, slåss det litt dårligere. Det gjelder alle, også Max.
+const tended = (Body) => class extends Body {
   get skill() {
     const power = (this.power ??= petPower()); // leses én gang, for det går ingen dager midt i en kamp
     const { force, hits, rest } = SKILL;
     return (this.skilled ??= { force, hits: hits * power, rest: rest.map((s) => s / power), health: power < TIRED ? 2 : SKILL.health });
   }
-  get voices() { return VOICES[this.kind]; }
-  get name() { return nameOfPet(this.kind); }
-  get arm() { return 0.1 * (this.puffed ?? 0); }
-  get back() { return 0.27 * this.size; }
-  get mouth() { return this.spot(0, 0.30 * this.size, 0.42 * this.size); }
   get hungry() { return this.power < TIRED; }
-
-  snap() { this.swipe = 0; this.paw = -this.paw; }
-  woof() { this.jump(); }
 
   fight(delta, foes, keen) {
     if (this.hungry && !told) { told = true; this.game.say(`${this.name} fights better\nafter some fruit`, 3); }
@@ -56,6 +44,33 @@ class FightPet extends beside(SmallPet) {
     }
     super.fight(delta, foes, keen);
   }
+};
+
+class FightMax extends tended(Max) {
+  constructor(...all) {
+    super(...all);
+    this.kind = 'max';
+    dressPet(this, petWear());
+  }
+
+  dispose() { undressPet(this); super.dispose(); }
+}
+
+class FightPet extends tended(beside(SmallPet)) {
+  constructor(...all) {
+    super(...all);
+    Object.assign(this, { calm: this.size, puffed: 0 });
+    dressPet(this, petWear());
+  }
+
+  get voices() { return VOICES[this.kind]; }
+  get name() { return nameOfPet(this.kind); }
+  get arm() { return 0.1 * (this.puffed ?? 0); }
+  get back() { return 0.27 * this.size; }
+  get mouth() { return this.spot(0, 0.30 * this.size, 0.42 * this.size); }
+
+  snap() { this.swipe = 0; this.paw = -this.paw; }
+  woof() { this.jump(); }
 
   land(m) { this.fought = true; super.land(m); }
 

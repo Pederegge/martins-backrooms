@@ -74,7 +74,7 @@ function read() {
   if (old.length) news.push({ big: true, text: old.length > 1 ? `${old.length} story prizes\nin the shop!` : `Story prize!\n${old[0].name}` });
   const extra = foundAll() - mine.nuggets;
   if (extra > 0) { mine.points += extra * EXTRAS.nugget; mine.nuggets = foundAll(); dirty = true; }
-  sums.seed(s ? mine.points + owned.reduce((n, id) => n + (goodOf(id).price ?? 0), 0) - GIFT : 0);
+  sums.seed(s ? mine.points + owned.reduce((n, id) => n + (goodOf(id).price ?? goodOf(id).was ?? 0), 0) - GIFT : 0);
   for (const kind of KINDS) if (!mine.now[kind] || (!BUILDING && ['sanket', 'bygd'].includes(LISTS[kind].find((t) => t.id === mine.now[kind].id).on))) next(kind);
   return mine;
 }

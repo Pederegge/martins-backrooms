@@ -1,6 +1,6 @@
 // Dyret ditt: hvilket du har, hvor mye det har spist, og hva de andre i rommet får vite om det. Hvordan de ser ut og går, står i monstre/smaadyr.js.
 // Du velger det sammen med vennene dine på toppen av jungelen når historien er ferdig, se velgdyr.js. Det kan ikke kjøpes.
-// Dyret ligger blant varene med slot 'dog', samme plass som Max, så du har én av dem med deg om gangen. Derfra følger det kontoen.
+// Dyrene ligger blant varene med slot 'dog', så du har én av dem med deg om gangen. Max er en av dem, se makshund.js. Derfra følger det kontoen.
 //
 // Til oppdrag og annet: petKind() er dyret du har med deg eller null, fullPet() om det er mett, feedPet() gir det mat, og onFed(fn) sier fra når det har spist.
 import { befriend, owns, putOn, worn } from './oppgaver.js';
@@ -35,14 +35,16 @@ function read() {
 function save() { try { localStorage.setItem(STORE, JSON.stringify(mine)); } catch { /* da huskes det til siden lukkes */ } }
 
 export const petOwned = () => PETS.some((p) => owns(p.id));
+// Har du valgt et dyr på toppen? De som låste opp Max i lobbyen før, har et dyr, men skal få den stunden likevel.
+export const petPicked = () => Boolean(read().last) || PETS.some((p) => p.pet !== 'max' && owns(p.id));
 export const nameOfPet = (kind) => PETS.find((p) => p.pet === kind)?.name ?? '';
 
-// Dyret du har med deg nå. Er Max hjemme i kurven, kommer dyret av seg selv.
+// Dyret du har med deg nå. Har du ingen av dem på, kommer det du valgte sist, eller Max når du har ham fra før.
 export function petKind() {
   const on = goodOf(worn().dog);
   if (on) return on.pet ?? null;
-  const { last } = read();
-  if (!last || !owns(last)) return null;
+  const last = read().last ?? 'max';
+  if (!owns(last)) return null;
   putOn(last);
   return goodOf(last).pet;
 }
@@ -61,8 +63,8 @@ export function freeTiny() { read().free = true; save(); }
 export const freedTiny = () => read().free;
 
 export const mealsOf = (kind) => read().meals[kind] ?? 0;
-// Det vokser både av mat og av at dere gjør noe sammen.
-const grown = (kind) => Math.min(1, (mealsOf(kind) + (read().fun[kind] ?? 0)) / MEALS);
+// Det vokser både av mat og av at dere gjør noe sammen. Max er voksen fra før.
+const grown = (kind) => kind === 'max' ? 1 : Math.min(1, (mealsOf(kind) + (read().fun[kind] ?? 0)) / MEALS);
 export const sizeOf = (kind) => SMALL + (GROWN - SMALL) * grown(kind);
 const stageOf = (kind) => Math.floor(grown(kind) * STAGES);
 export const fullPet = () => read().day === today() && mine.ate >= DAILY;
@@ -105,13 +107,14 @@ export function growth() {
 
 // --- I kampen ---
 
+// Max tar plassen sin selv, se callPartner() i kampdyr.js. Dette er de andre.
 // Dyret som er stort nok til å slåss sammen med deg, eller null.
 export function fighter() {
   const kind = petKind();
   return FIGHTERS.includes(kind) && grown(kind) >= BRAVE && !petAway() ? kind : null;
 }
 // Hvor godt det slåss, fra WEAK til 1. Det blir aldri sykt og går aldri ned i størrelse, og ett måltid er nok til at det er på topp igjen.
-export const petPower = () => Math.max(WEAK, 1 - SLACK * Math.max(0, today() - read().day - FRESH));
+export const petPower = () => (read().day ? Math.max(WEAK, 1 - SLACK * Math.max(0, today() - mine.day - FRESH)) : 1); // har det aldri fått mat her, er det mett hjemmefra
 
 // Er det lenge siden det spiste, tar det det med ro og ser etter mat. Ett måltid, og det er seg selv igjen.
 export const petPeckish = () => { const { day } = read(); return day > 0 && today() - day > FRESH; };

@@ -37,12 +37,12 @@ export const SCORES = { x: LOUNGE.x[1], z: 14.1, turn: -quarter, you: 1.05, boar
 export const beside = ({ x, z, turn }, along, out = 0) => ({ x: x + along * Math.cos(turn) + out * Math.sin(turn), z: z - along * Math.sin(turn) + out * Math.cos(turn), turn });
 // Gullsporene til historien, fra gulvet der du kommer inn og rett bort til porten. Punktene er [x, z].
 export const TO_STORY = [[2.9, 6.3], [1.5, 5.4], [0.1, 5.05], [-1.3, 5], [-2.6, 5]];
-// Kurven til Max, på langveggen innenfor porten.
-export const KENNEL = { x: LOUNGE.x[0], z: 8.35, turn: quarter };
+// Bildet av gjengen etter historien, på langveggen innenfor porten.
+export const PORTRAIT = { x: LOUNGE.x[0], z: 8.35, turn: quarter };
 // Skapet med veien til den store jungelen, på endeveggen. Portalen inni står på kartet, se SECRETS i skjult.js, så de må flyttes sammen.
 export const CABINET = { x: 2, z: LOUNGE.z[1], turn: Math.PI };
 
-// Plassen til en spillemaskin for én, på langveggen mellom kurven og TV-kroken: 0,8 m bred og dyp, og 1,2 m fritt gulv foran.
+// Plassen til en spillemaskin for én, på langveggen mellom bildet og TV-kroken: 0,8 m bred og dyp, og 1,2 m fritt gulv foran.
 export const ARCADE = { x: LOUNGE.x[0], z: 11.4, turn: quarter };
 // TV-kroken står fritt på gulvet, så alle som kommer inn, ser hvem som spiller (Peder 28.12.2026). x er midten, og sofa og tv er hvor langt ut de står.
 export const TELLY = { x: -0.2, sofa: 14.3, tv: 15.92 };

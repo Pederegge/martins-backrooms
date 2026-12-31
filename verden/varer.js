@@ -1,7 +1,6 @@
 // Det du kan kjøpe for poeng i butikken i lobbyen. Priser og navn endres her, og ingen andre steder.
 // slot er hvor den sitter. Du kan ha én av hver slot på samtidig. Bildene ligger i bilder/butikk-2.webp i samme rekkefølge, fem bortover.
-// Ingenting her gjør deg sterkere eller raskere, og alt du har kjøpt, er ditt for alltid. Max er unntaket: han slåss sammen med deg, se max.js.
-// Han står ikke på hylla, men har sin egen plass ved siden av, se makskrok.js.
+// Ingenting her gjør deg sterkere eller raskere, og alt du har kjøpt, er ditt for alltid. Dyrene er noe for seg: de velges på toppen av jungelen, og Max og katten kan slåss sammen med deg, se velgdyr.js og kampdyr.js.
 import { BUILDING } from './bygging.js';
 import { PETWEAR } from './dyrevarer.js';
 import { tierOf } from './pokaler.js';
@@ -71,8 +70,9 @@ export const GOODS = [
   { id: 'medalje-tv', slot: 'medal', name: 'Arcade medal', cups: ['tennis', 'brawl', 'frukt', 'klatre'], win: 'the TV', tint: '#ff3f9a' },
   { id: 'medalje-loype', slot: 'medal', name: 'Race medal', cups: ['loype', 'loype2'], win: 'a jungle race', tint: '#2f6bff' },
 
-  { id: 'max', slot: 'dog', name: 'Max', price: 150 },
   // Dyrene du får velge blant når historien er ferdig, se dyret.js og velgdyr.js. pet er slaget i monstre/smaadyr.js. De kan ikke kjøpes.
+  // Max kostet 150 poeng i lobbyen før han ble ett av dyrene, og de som kjøpte ham, har ham fortsatt. was er det de ga.
+  { id: 'max', slot: 'dog', pet: 'max', name: 'Max', was: 150 },
   { id: 'dyr-katt', slot: 'dog', pet: 'katt', name: 'Fluffy Fluffs' },
   { id: 'dyr-klone', slot: 'dog', pet: 'klone', name: 'Mini you' },
   { id: 'dyr-panda', slot: 'dog', pet: 'panda', name: 'Red panda' },

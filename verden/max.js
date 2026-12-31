@@ -1,8 +1,8 @@
-// Max, hunden du kan låse opp i lobbyen. Han følger deg, vil bli klappet, henter leker, og slåss sammen med deg i arenaen.
+// Max, hunden, slik han er når han slåss sammen med deg i arenaen. Han er ett av dyrene du kan velge på toppen, og der og i lobbyen er han DogPet i makshund.js.
 // Han er ikke sterkere enn en av apene på laget, og i Gladiator og Bossjakt har du ham i stedet for en av dem, så topplistene er like for alle.
 // Han blir aldri borte: når han har fått nok, løper han unna, legger seg og puster, og så kommer han tilbake.
 // Alt han gjør, står i beside(), så dyret ditt kan slåss på samme måte, se kampdyr.js.
-// Hvordan han ser ut og beveger seg, står i monstre/hund.js. Kurven og skiltet i lobbyen står i makskrok.js.
+// Hvordan han ser ut og beveger seg, står i monstre/hund.js.
 import * as THREE from 'three';
 import { Dog, loadMax } from '../monstre/hund.js';
 import { attackOf } from '../monstre/angrep.js';
@@ -50,7 +50,7 @@ export const beside = (Body) => class extends Body {
   get voices() { return VOICES; }
   get name() { return 'Max'; }
   get arm() { return 0; }    // så mye lenger når han enn Max
-  get back() { return 0.42 - this.at.drop; }
+  get back() { return 0.42 - this.held.drop; }
 
   // Det som er etter ham, bruker de samme navnene som for apene.
   get chimp() { return this; }
@@ -370,6 +370,6 @@ export class Max extends beside(Dog) {
   static async make(game, group, place, at) {
     const file = await loadMax();
     game.sound?.prepare?.(...SOUNDS);
-    return new Max(game, place, file, game.figureLight, group, at); // lyset kan bli laget mens filen hentes
+    return new this(game, place, file, game.figureLight, group, at); // lyset kan bli laget mens filen hentes
   }
 }

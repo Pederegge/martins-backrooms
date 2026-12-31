@@ -7,6 +7,8 @@ import { cameHome, growth, nameOfPet, petAway, petKind, petPeckish, petWear, pla
 import { PetBall } from './dyreball.js';
 import { dressPet, undressPet } from './dyrepynt.js';
 import { stamp } from './oppgaver.js';
+import { loadMax } from '../monstre/hund.js';
+import { DogPet } from './makshund.js';
 import { TinyMe, loadTiny, myLook } from './miniklone.js';
 import { between, clamp, gap, pick, wrap } from './smaatt.js';
 
@@ -27,6 +29,7 @@ const TAKES = 1.5;           // så nær må maten være før det hopper opp og 
 // Hvert dyr har et sted det liker best å bli klødd, og sin egen måte å vise det på når det blir overlykkelig.
 // quick er hvor fort det løper etter ballen, og grabs hva det gjør når det får tak i den.
 const WAYS = {
+  max: { likes: 'back', joy: 'bounce', quick: 5.4, grabs: 'jump' },
   katt: { likes: 'ear', joy: 'lie', quick: 4.6, grabs: 'pounce', purrs: true },
   klone: { likes: 'chin', joy: 'cheer', quick: 4.2, grabs: 'throw' },
   panda: { likes: 'chin', joy: 'spin', quick: 3.6, grabs: 'jump' },
@@ -441,10 +444,12 @@ const along = (Kind) => class Companion extends Kind {
 };
 const Animal = along(SmallPet);
 const Mini = along(TinyMe);
+const Hound = along(DogPet);
+const PLAIN = { klone: TinyMe, max: DogPet };
 
 // Henter figuren og lager dyret. look er hvordan eieren ser ut, og brukes bare av den lille klonen.
-export const loadKind = (kind, look) => (kind === 'klone' ? loadTiny(look) : loadPet(kind));
-export const plainPet = (file, kind, light, group, more) => new (kind === 'klone' ? TinyMe : SmallPet)(file, kind, light, group, more);
+export const loadKind = (kind, look) => (kind === 'klone' ? loadTiny(look) : kind === 'max' ? loadMax() : loadPet(kind));
+export const plainPet = (file, kind, light, group, more) => new (PLAIN[kind] ?? SmallPet)(file, kind, light, group, more);
 // Dyret ditt slik det ser ut nå, til butikken. Selve figuren styres av den som viser den: update(delta, øyet, { pose, look, happy }). Svarer med null når du ikke har noe.
 export async function showPet(light, group, at = {}) {
   const kind = petKind();
@@ -457,7 +462,7 @@ export async function showPet(light, group, at = {}) {
 }
 async function makePet(game, kind, group, place, at, look) {
   const file = await loadKind(kind, look);
-  return new (kind === 'klone' ? Mini : Animal)(file, kind, game, group, place, at, game.figureLight);
+  return new ({ klone: Mini, max: Hound }[kind] ?? Animal)(file, kind, game, group, place, at, game.figureLight);
 }
 
 // Ser du på det, på skjermen?

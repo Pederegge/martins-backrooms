@@ -12,6 +12,7 @@ const AROUND = 48;
 
 // neck er midten av halsen (opp og fram), hvor mye ringen heller framover, og hvor langt ut den høyst går. hat er stedet på hodet (opp og fram), hellingen og halve bredden. back er midten av kroppen (opp) og hvor langt ut den høyst går, for dem som kan ha plater på ryggen.
 const FIT = {
+  max: { back: [0.345, 0.17], neck: [0.398, 0.200, 0.62, 0.165], hat: [0.655, 0.262, -0.02, 0.085] },
   katt: { back: [0.195, 0.120], neck: [0.262, 0.098, 0.62, 0.105], hat: [0.436, 0.176, 0.06, 0.066] },
   jaguar: { back: [0.195, 0.120], neck: [0.268, 0.100, 0.62, 0.110], hat: [0.446, 0.182, 0.06, 0.066] },
   panda: { back: [0.195, 0.120], neck: [0.246, 0.102, 0.62, 0.115], hat: [0.420, 0.184, 0.06, 0.070] },
