@@ -9,12 +9,13 @@ import { drifting, moths } from './svev.js';
 import { recipeOf } from './stemninger.js';
 
 import { roll } from './smaatt.js';
+import { LIGHT } from './svake.js';
 
 const HALF = 0.1; // halve tykkelsen på veggene inne i rommet, som i verden.js
 // 3 er alt, 2 er litt mindre av det som er gjennomsiktig, 1 er bare det som er gratis, og 0 er av. ?look=0 i adressen setter det for hånd.
 const asked = new URLSearchParams(location.search).get('look');
 const WEAK = /Quest( 2| Pro|;|\))/.test(navigator.userAgent);
-export const strength = asked === null ? (WEAK ? 1 : 3) : THREE.MathUtils.clamp(Number(asked) || 0, 0, 3);
+export const strength = asked === null ? (WEAK || LIGHT ? 1 : 3) : THREE.MathUtils.clamp(Number(asked) || 0, 0, 3);
 const PART = [0, 0, 0.6, 1][strength]; // hvor mye som er igjen av det som koster
 
 const pick = ([a, b], r) => a + (b - a) * r;

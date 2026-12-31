@@ -49,6 +49,14 @@ export function screenHands(game, base = {}) {
     const up = thumb.clone().multiplyScalar(Math.sin(TILT)).addScaledVector(fingers, -Math.cos(TILT));
     hands.R = around('R', root, fingers, thumb, direction, up, thumb.clone().multiplyScalar(-GRIP * root.scale.x));
   }
+  // Buen, også den i Build to survive: venstre neve rundt grepet, og høyre på strengen mens du trekker.
+  const bow = [game.bow, game.quest?.chapter?.archery?.bow].find((b) => b?.owned && b.root.visible);
+  if (bow && !hands.R && !hands.L) {
+    const { root } = bow;
+    const [thumb, fingers] = [way(root, 0, 1, 0), way(root, 0, 0, -1)];
+    hands.L = around('L', root, fingers, thumb, fingers, thumb, new THREE.Vector3());
+    if (bow.draw > 0) hands.R = around('R', { position: bow.nock(new THREE.Vector3()), scale: root.scale }, fingers, thumb, fingers, thumb, new THREE.Vector3());
+  }
   if (!hands.R && racket?.visible && racket.parent) {
     // Bordtennisracketen: bladet er utover z, og håndflaten ligger langs flata. Se bordtennis.js.
     const root = { position: racket.getWorldPosition(new THREE.Vector3()), quaternion: racket.getWorldQuaternion(new THREE.Quaternion()), scale: ONE };
@@ -72,6 +80,16 @@ export function screenHands(game, base = {}) {
     const thumb = right.clone().multiplyScalar(m).addScaledVector(fingers, -m * right.dot(fingers)).normalize();
     const hand = around(off, { position: carried.position, scale: ONE }, fingers, thumb, fingers, thumb, up.multiplyScalar(-0.075));
     hand.hold = 0.35;
+    hands[off] = hand;
+  }
+  if (!hands[off] && game.stroke) {
+    // Du klapper dyret: hånda går fra der den hang og bort til pelsen. Se dyrevenn.js.
+    const { at, fingers, thumb, on } = game.stroke;
+    const across = thumb.clone().multiplyScalar(m).addScaledVector(fingers, -m * thumb.dot(fingers)).normalize();
+    const hand = around(off, { position: at, scale: ONE }, fingers, across, fingers, across, new THREE.Vector3());
+    const rest = resting(off, camera, game, false);
+    if (rest) { hand.position.lerpVectors(rest.position, hand.position, on); for (const way of ['fingers', 'thumb']) hand[way] = rest[way].clone().lerp(hand[way], on).normalize(); hand.direction = hand.fingers; hand.up = hand.thumb; }
+    hand.hold = 0.12 + 0.4 * (1 - on);
     hands[off] = hand;
   }
   if (!hands[off] && poke > 0) {

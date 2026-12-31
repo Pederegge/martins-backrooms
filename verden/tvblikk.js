@@ -57,7 +57,7 @@ game.step = (delta) => {
   look();
   step(delta);
   look();
-  if (chapter) { studio ??= new Studio({ game, tech: { fart: 0, sans: 0 }, reward: nothing, learn: nothing }, chapter); studio.update(delta); }
+  if (chapter) { studio ??= new Studio({ game, tech: { fart: 0, sans: 0 }, reward: nothing, learn: nothing }, chapter); if (now?.o) studio.copies(now.o, now.s ?? []); studio.update(delta); }
 };
 
 // De datastyrte vennene er de samme som hos spilleren, og går dit de går der.
@@ -99,7 +99,7 @@ function beasts(rows) {
 addEventListener('message', ({ data, origin, source }) => {
   if (origin !== location.origin || source !== parent || !data) return;
   if (data.syn && data.syn.g === game.bane?.shared) { const first = !now; now = data.syn; if (first) { eye.copy(vector(now.h, 0)); turn.fromArray(now.h, 3).normalize(); } beasts(now.m); if (first) say('klar'); }
-  if (data.gjor === 'port') studio?.does('port', { r: data.r });
+  if (data.gjor === 'port') studio?.does('port', { r: data.r, l: data.l });
   // Et rom med flere: de andre apene kommer med meldingene deres. Den som ses gjennom, er ikke med.
   if (data.rom) game.together.room.take(JSON.stringify(data.rom));
 });

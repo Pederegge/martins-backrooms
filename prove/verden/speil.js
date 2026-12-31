@@ -95,10 +95,7 @@ export class Mirror {
     const straight = this.seen(game) && gaze.z < -0.75 && away < 5;
     if (!straight || this.stared > STARE) return;
     this.stared += delta;
-    if (this.stared > STARE) {
-      this.ghost = GHOST;
-      game.sound.once('pust');
-    }
+    if (this.stared > STARE) this.ghost = GHOST; // uten lyd: i lobbyen hørtes pusten bare ut som en feil
   }
 
   reflect(game) {

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>APEduction test, the story</title>
+<link rel="icon" href="../verden/bilder/ikon-2.webp">
+<!-- Inngangen til historien i testutgaven, som en helt ny spiller. -->
+<link rel="stylesheet" href="../verden/landsbyen.css">
+<style>
+  :root { --forest: url(../verden/bilder/side-scene.webp); }
+  body { box-sizing: border-box; min-height: 100dvh; margin: 0; padding: max(12px, env(safe-area-inset-top)) 16px 28px; background: linear-gradient(#2a160433, #2a1604b3), var(--forest) center / cover fixed #4a2c12; }
+  .key { box-sizing: border-box; display: grid; place-content: center; min-height: 84px; margin: 0 0 18px; text-align: center; text-decoration: none; }
+  .key small { display: block; margin-top: 5px; font: 750 16px/1.2 var(--text); }
+  .board .key { color: #3a1a06; }
+  .board h1 { text-align: center; }
+  .top { display: block; width: auto; height: min(38vh, 340px); margin: 0 auto 12px; }
+  .key[hidden] { display: none; }
+</style>
+</head>
+<body>
+<img class="top" src="../verden/bilder/side-logo.webp" alt="APEduction" width="720" height="809">
+<main class="board">
+  <h1>The story</h1>
+  <a class="key" id="go" href="../verden/" hidden>Continue<small>Pick up where you stopped</small></a>
+  <a class="key new" id="all" href="../verden/">New player, with secret worlds<small>Clears this test game on this computer</small></a>
+  <a class="key new" id="new" href="../verden/">Start as a new player<small>Clears this test game on this computer</small></a>
+</main>
+<script>
+// Hele historien slik en ny spiller møter den. Bare det testutgaven husker (nøklene som begynner med prove.), nullstilles, og bare når man trykker.
+const mine = (store) => Object.keys(store).filter((key) => key.startsWith('prove.'));
+try { document.getElementById('go').hidden = !localStorage.getItem('prove.chimps.lagret'); } catch { /* uten lagring */ }
+for (const start of document.querySelectorAll('.new')) start.addEventListener('click', () => {
+  try {
+    for (const store of [localStorage, sessionStorage]) for (const key of mine(store)) store.removeItem(key);
+    localStorage.setItem('prove.chimps.hjemme', 'false'); // ellers sier egen.js at historien er fullført
+    localStorage.setItem('prove.chimps.ny', 'true');
+    if (start.id === 'all') localStorage.setItem('prove.chimps.bonus', 'true'); // se bonusOpen i skjult.js, som er endret bare her i prove/
+  } catch { /* uten lagring er alle nye */ }
+});
+</script>
+</body>
+</html>
