@@ -14,6 +14,23 @@ const V = (...a) => new THREE.Vector3(...a);
 const K = { stal: 0, fare: 1, lys: 2, hud: 3, gummi: 4, skjerm: 5, rist: 6, plysj: 7, taarn: 10, studio: 11, fabrikk: 12, tak: 13, sjakt: 14, gel: 20, puter: 21, skum: 22 };
 const DO = { z: 1, x: 2, y: 3, presse: 4, fjaer: 5, bane: 6, sving: 7, vipp: 8, puls: 9 };
 
+// Lyset i hallene, som også hendene fra taket står i.
+export const LAMPS = /* glsl */`
+      // Lyset i de tre hallene: grønt nedenfra i tårnet, kalde lyskastere i studioet, og ild i fabrikken.
+      vec3 zone(vec3 p) { float b = smoothstep(26.0, 31.0, p.z), c = smoothstep(44.5, 48.0, p.z); return vec3(1.0 - b, b * (1.0 - c), c); }
+      vec3 lamps(vec3 p, vec3 n, vec3 z, out vec3 key) {
+        vec3 tower = vec3(0.10, 0.95, 0.52) * (0.18 + 0.9 * max(0.0, 0.35 - n.y)) * exp(-max(0.0, p.y - 5.0) * 0.105)
+          + vec3(0.30, 0.52, 0.62) * (0.16 + 0.5 * max(n.y, 0.0)) + vec3(0.05, 0.5, 0.3) * max(0.0, dot(n, normalize(vec3(46.5, p.y, 12.5) - p + 0.001))) * 1.4 / (1.0 + 0.05 * dot(p.xz - vec2(46.5, 12.5), p.xz - vec2(46.5, 12.5)));
+        vec3 show = vec3(0.62, 0.72, 0.95) * (0.13 + 0.85 * max(n.y, 0.0)) + vec3(0.9, 0.12, 0.2) * max(0.0, -n.x) * 0.32 + vec3(0.12, 0.3, 0.95) * max(0.0, n.x) * 0.45 + vec3(0.1, 0.13, 0.3) * max(0.0, -n.y);
+        vec3 fire = normalize(vec3(58.5, 3.0, 57.0) - p);
+        float near = length(vec3(58.5, 3.0, 57.0) - p);
+        float lick = 0.86 + 0.14 * sin(uClock * 7.0) * sin(uClock * 4.3);
+        vec3 plant = vec3(1.0, 0.36, 0.08) * lick * (1.25 * max(dot(n, fire), 0.0) + 0.25) * (1.0 / (1.0 + near * near * 0.006)) + vec3(1.0, 0.72, 0.38) * (0.1 + 0.55 * max(n.y, 0.0)) + vec3(0.75, 0.1, 0.05) * max(0.0, -n.y) * 0.5;
+        key = z.x * vec3(0.4, 1.0, 0.75) + z.y * vec3(0.8, 0.9, 1.0) + z.z * vec3(1.0, 0.65, 0.3);
+        return tower * z.x + show * z.y + plant * z.z;
+      }
+`;
+
 // Samler former til én, med farge, stoff og bevegelse i hvert punkt.
 export class Heap {
   constructor() { Object.assign(this, { at: [], n: [], tint: [], act: [], pivot: [], index: [] }); }
@@ -134,19 +151,7 @@ export function machinery(uniforms) {
       ${look.FINISH}
       float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float line(float v, float wide) { float d = abs(v), w = fwidth(v) + 1e-4; return smoothstep(wide + w, wide - w * 0.5, d) * min(1.0, wide / w + 0.2); }
-      // Lyset i de tre hallene: grønt nedenfra i tårnet, kalde lyskastere i studioet, og ild i fabrikken.
-      vec3 zone(vec3 p) { float b = smoothstep(26.0, 31.0, p.z), c = smoothstep(44.5, 48.0, p.z); return vec3(1.0 - b, b * (1.0 - c), c); }
-      vec3 lamps(vec3 p, vec3 n, vec3 z, out vec3 key) {
-        vec3 tower = vec3(0.10, 0.95, 0.52) * (0.18 + 0.9 * max(0.0, 0.35 - n.y)) * exp(-max(0.0, p.y - 5.0) * 0.105)
-          + vec3(0.30, 0.52, 0.62) * (0.16 + 0.5 * max(n.y, 0.0)) + vec3(0.05, 0.5, 0.3) * max(0.0, dot(n, normalize(vec3(46.5, p.y, 12.5) - p + 0.001))) * 1.4 / (1.0 + 0.05 * dot(p.xz - vec2(46.5, 12.5), p.xz - vec2(46.5, 12.5)));
-        vec3 show = vec3(0.62, 0.72, 0.95) * (0.13 + 0.85 * max(n.y, 0.0)) + vec3(0.9, 0.12, 0.2) * max(0.0, -n.x) * 0.32 + vec3(0.12, 0.3, 0.95) * max(0.0, n.x) * 0.45 + vec3(0.1, 0.13, 0.3) * max(0.0, -n.y);
-        vec3 fire = normalize(vec3(58.5, 3.0, 57.0) - p);
-        float near = length(vec3(58.5, 3.0, 57.0) - p);
-        float lick = 0.86 + 0.14 * sin(uClock * 7.0) * sin(uClock * 4.3);
-        vec3 plant = vec3(1.0, 0.36, 0.08) * lick * (1.25 * max(dot(n, fire), 0.0) + 0.25) * (1.0 / (1.0 + near * near * 0.006)) + vec3(1.0, 0.72, 0.38) * (0.1 + 0.55 * max(n.y, 0.0)) + vec3(0.75, 0.1, 0.05) * max(0.0, -n.y) * 0.5;
-        key = z.x * vec3(0.4, 1.0, 0.75) + z.y * vec3(0.8, 0.9, 1.0) + z.z * vec3(1.0, 0.65, 0.3);
-        return tower * z.x + show * z.y + plant * z.z;
-      }
+      ${LAMPS}
       vec3 picture(vec2 uv, float cell) { return texture2D(uMap, (vec2(mod(cell, 4.0), 1.0 - floor(cell / 4.0)) + clamp(uv, 0.01, 0.99)) / vec2(4.0, 2.0)).rgb; }
       void main() {
         vec3 v = cameraPosition - vP; float far = length(v); v /= far;
@@ -181,7 +186,7 @@ export function machinery(uniforms) {
         else if (kind < 5.5) { // skjermer med linjer, støy og bilder som skifter
           vec2 uv = vSpot.xy; float cell = floor(vSpot.z + 0.5), t = uClock * 0.23 + cell * 1.7;
           float cut = h1(vec2(floor(t), cell)); float swap = smoothstep(0.0, 0.05, fract(t));
-          float shown = mod(floor(cut * 8.0), 8.0);
+          float shown = mod(cell * 3.0 + floor(t) * 5.0, 8.0);
           vec2 s = uv; s.x += (1.0 - swap) * 0.2 * (h1(vec2(floor(uv.y * 24.0), floor(uClock * 12.0))) - 0.5);
           c = picture(s, shown); float lum = dot(c, vec3(0.4, 0.5, 0.1));
           c = mix(vec3(lum) * vTint, c * vTint, 0.55);
@@ -427,7 +432,7 @@ function tower() {
 
 function studio() {
   const h = new Heap();
-  side(h, 28, 30, 28, 46.4, 0, TOP, K.studio); side(h, 44, 30, 44, 44, 0, TOP, K.studio); side(h, 28, 30, 34, 30, 0, TOP, K.studio); side(h, 42, 30, 44, 30, 0, TOP, K.studio); side(h, 34, 30, 42, 30, 0, 14.5, K.studio);
+  side(h, 28, 30, 28, 46.4, 0, TOP, K.studio); side(h, 44, 30, 44, 46.4, 0, TOP, K.studio); side(h, 28, 30, 34, 30, 0, TOP, K.studio); side(h, 42, 30, 44, 30, 0, TOP, K.studio); side(h, 34, 30, 42, 30, 0, 14.5, K.studio);
   roof(h, 28, 44, 30, 46.4);
   ground(h, SOFT.bags, K.puter);
   for (const k of ['d', 'e']) deck(h, FLOORS[k]);
@@ -673,7 +678,7 @@ export function buildMachines(parent, many) {
       PRESSES.forEach((o, i) => { uniforms.uRam.value[i] = pressed(o, time); });
       rush.springs.forEach((s, i) => { uniforms.uSunk.value[i] = s.sunk; });
       const { x, z, y } = head;
-      const seen = [z < 31.5 || (y > 12 && z < 38), z > 24 && z < 51 && x < 46, z > 43.5 || (y > 12 && z > 37)];
+      const seen = [z < 31.5 || (y > 12 && z < 38), z > 24 && x < 57 && (z < 51 || y > 4), z > 31 && y > 9 || z > 43.5];
       const out = x < 27.9 || (z > 22.2 && x > 45 && y < 3); // i kontrollrommet og der dere våkner
       halls.forEach((m, i) => { m.visible = seen[i] && !out; for (const o of extra[i]) o.visible = m.visible; });
       red.mesh.visible = !out;

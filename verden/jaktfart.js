@@ -19,14 +19,14 @@ const [SHOCK, LIMIT] = [1.4, 3];    // sekunder fred etter et treff, og så mang
 const beam = (a, b, move, seconds, phase, more = {}) => ({ a, b, move, seconds, phase, ...more });
 // Laserne: fra a til b, og hvor langt de går til hver side av midten. rolls går bare én vei, og begynner forfra.
 export const BEAMS = [
-  beam([49.3, 10.5, 2.3], [49.3, 10.5, 11.2], [0, 2.4, 0], 3.6, 0),
-  beam([45.4, 10.9, 2.3], [45.4, 10.9, 8.6], [0, 2.4, 0], 3.2, 0.4),
+  beam([47.6, 10.7, 2.3], [47.6, 10.7, 8.6], [0, 2.4, 0], 3.6, 0),
+  beam([45.2, 10.9, 2.3], [45.2, 10.9, 8.6], [0, 2.4, 0], 3.2, 0.4),
   beam([41.4, 11.2, 2.3], [41.4, 11.2, 8.6], [0, 2.4, 0], 3, 0.1),
   beam([34.2, 10.2, 17.5], [38.8, 10.2, 17.5], [0, 1.9, 0], 3.4, 0.2),
   beam([33.2, 15.2, 36.6], [43.2, 15.2, 40.4], [0, 2.1, 0], 3.8, 0.6),
-  beam([53.6, 6.34, 52.5], [53.6, 6.34, 56.1], [-6.6, 0, 0], 4.4, 0, { rolls: true, back: true }),
-  beam([53.6, 6.34, 52.5], [53.6, 6.34, 56.1], [-6.6, 0, 0], 4.4, 0.5, { rolls: true, back: true }),
-  beam([41, 5.34, 52.5], [41, 5.34, 56.1], [-6.4, 0, 0], 4.6, 0.3, { rolls: true, back: true }),
+  beam([53.6, 6.27, 52.5], [53.6, 6.27, 56.1], [-6.6, 0, 0], 4.4, 0, { rolls: true, back: true }),
+  beam([53.6, 6.27, 52.5], [53.6, 6.27, 56.1], [-6.6, 0, 0], 4.4, 0.5, { rolls: true, back: true }),
+  beam([41, 5.27, 52.5], [41, 5.27, 56.1], [-6.4, 0, 0], 4.6, 0.3, { rolls: true, back: true }),
 ];
 // Pressene over båndene: midten, gulvet under, sekunder mellom slagene og når det første kommer.
 export const PRESSES = [{ x: 51.4, z: 54.3, h: 6, seconds: 2.9, phase: 0 }, { x: 47.6, z: 54.3, h: 6, seconds: 2.9, phase: 0.45 }, { x: 37.8, z: 54.3, h: 5, seconds: 2.6, phase: 0.2 }];

@@ -8,7 +8,9 @@ import { buildSets } from './jaktbygg.js';
 import { Rush } from './jaktfart.js';
 import { Brawls } from './jaktkamp.js';
 import { RUN, SPRINGS, WAY, floorOf } from './jaktvei.js';
+import { laserDeath } from './laserdod.js';
 import { rules } from './nivaa.js';
+import { RoofHand } from './romhand.js';
 import { clamp, gap, smooth } from './smaatt.js';
 import { talk } from './venneprat.js';
 
@@ -51,8 +53,8 @@ function ring() {
       uniform float uLeft, uPain, uTime; varying vec2 vUv;
       void main() {
         vec2 p = (vUv - 0.5) * 3.4; float r = length(p), a = atan(p.x, p.y) / 6.2832 + 0.5;
-        float wide = mix(0.62, 1.45, uLeft), soft = fwidth(r) * 1.2;
-        float line = smoothstep(0.055 + soft, 0.055, abs(r - wide)) * step(a, uLeft);
+        float wide = mix(0.6, 1.3, uLeft), soft = fwidth(r) * 1.2;
+        float line = smoothstep(0.035 + soft, 0.035, abs(r - wide)) * step(a, uLeft);
         float track = smoothstep(0.02 + soft, 0.02, abs(r - wide)) * 0.35;
         vec3 c = mix(vec3(1.0, 0.08, 0.04), vec3(0.25, 1.0, 0.4), smoothstep(0.25, 0.7, uLeft));
         c = mix(c, vec3(1.0), uPain) * (uLeft < 0.35 ? 0.8 + 0.2 * sin(uTime * 12.0) : 1.0);
@@ -73,6 +75,7 @@ export class Flight {
     bane.eyes = () => game.aloft;
     this.sets = buildSets(quest.group, quest);
     this.ring = ring();
+    this.palms = [0, 1].map(() => new RoofHand(quest.group));
     this.group = quest.group;
     this.rush = new Rush(game, bane, { hurt: (what, from) => this.caught(what, from), flies: (spring) => this.flies(spring), lands: (on) => this.landed(on) });
     this.brawls = new Brawls(this);
@@ -90,7 +93,7 @@ export class Flight {
     this.rush?.reset();
     this.brawls?.reset();
     this.quiet();
-    Object.assign(this, { s: 0, grab: null, peril: null, taken: new Set(), lifted: 0, over: false, chase: null, tossed: [] });
+    Object.assign(this, { s: 0, grab: null, peril: null, taken: new Set(), lifted: 0, over: false, chase: null, tossed: [], fell: 0 });
     this.said ??= new Set();
     this.runs = new Map();
     for (const m of this.quest.friends?.mates ?? []) if (m.led === m.runs) m.led = null;
@@ -106,6 +109,7 @@ export class Flight {
 
   // Slaget vei der s meter er, og hvor den går. Prøvespilleren bruker det.
   get way() { return P; }
+  whereIs(o) { return L[P.findIndex((p) => Math.hypot(p.x - o.x, p.z - o.z) < 0.6)] ?? -1; }
   kindAt(s) { return KINDS[pieceAt(s)]; }
   dirAt(s) { const i = pieceAt(s); const k = KINDS[i] === 'opp' ? i + 2 : i + 1; return V(P[k].x - P[i].x, 0, P[k].z - P[i].z).normalize(); }
 
@@ -167,6 +171,7 @@ export class Flight {
     // Hendene fra taket slår bare på dekkene, og aldri mens en av dem holder en venn eller dere slåss.
     const slams = !this.peril && !brawls.on && !rush.flight && !game.slings?.held && this.taken.has('pip') && ((this.s > MARK.bru + 1 && this.s < MARK.skjerm) || (this.s > MARK.topp && this.s < MARK.svev2) || (this.s > MARK.fabrikk + 1 && this.s < MARK.band - 1));
     if (game.giants) game.giants.uniforms.uLit.value = 1; // lampene henger rett over dem
+    if (game.giants) Object.assign(game.giants, { indoors: this.over ? 0 : 27, palms: this.palms });
     if (game.giants) game.giants.gone = slams ? Math.min(game.giants.gone, 0) : Math.max(game.giants.gone, 1.2);
     if (!this.over && this.s > MARK.studio - 0.5) this.finish();
     if (this.active) { this.beats(delta); this.threat(delta); brawls.update(delta); if (!game.trip) this.hunt(delta); if (!game.trip) this.snatch(delta); }
@@ -221,7 +226,7 @@ export class Flight {
   caught(what, from) {
     const { game } = this;
     game.sound?.once('publikum-gisp');
-    if (what === 'laser' && game.laserDeath) game.laserDeath(from);
+    if (what === 'laser') laserDeath(game, from);
     else game.startTrip('hull', this.bane.start(), { laser: 'The laser got you!', presse: 'Flat as a pancake!', maskin: 'The machine got you!' }[what] ?? 'They got you!');
   }
 
@@ -312,7 +317,7 @@ export class Flight {
   // ---- Maskinen som jager ----
 
   wake() {
-    if (rules().tough < 1 && this.game.quest.falls > 2) return;
+    if (rules().tough < 1 && this.rush.falls > 2) return;
     this.chase = { s: MARK.tarn - 5, speed: 0, gap: 9 };
     this.game.sound?.from('stalbrak', [56, 11, 9.5], { level: 1.6, reach: 14 });
     this.game.shudder?.(0.8, 500);
@@ -330,11 +335,15 @@ export class Flight {
     const held = this.peril || this.brawls.on || (this.s > MARK.ut - 1);
     const easy = rules().tough < 1 ? 0.75 : 1;
     let want = CHASE.pace * easy * rules().fierce;
+    if (this.s > MARK.band - 2) want *= 0.62; // båndet går mot deg, og det er mye å passe på
     if (away > CHASE.most) want = CHASE.quick;
     if (held) want = clamp((away - CHASE.waits) * 1.5, -3, 3); // den venter, og ser på
     if (game.slings?.held || rush.slowed) want *= 0.5;
+    // Faller du, mister den deg av syne en stund. Et fall skal koste tid, ikke hele jakten.
+    if (rush.falls !== this.fell) { this.fell = rush.falls; chase.lost = 2.4; }
+    if ((chase.lost = (chase.lost ?? 0) - delta) > 0) { chase.s = Math.min(chase.s, this.s - 6.5); chase.speed = want = 0; }
     chase.speed += (want - chase.speed) * Math.min(1, 3 * delta);
-    chase.s = Math.max(MARK.tarn - 5, chase.s + chase.speed * delta);
+    chase.s = Math.max(MARK.tarn - 9, chase.s + chase.speed * delta);
     const at = along(chase.s, chase.at ??= V());
     at.y += CHASE.high + 0.12 * Math.sin(this.time * 7);
     const near = smooth(9, 2.5, away);
@@ -406,6 +415,16 @@ export class Flight {
     peril.wait -= delta;
     const { giants } = game;
     const holds = peril.state === 'holder';
+    // Står du midt i den, trekker hånden vennen litt unna, så du ser hvem den har.
+    const deck = holds && floorOf(spot.x, spot.z, spot.y + 0.3);
+    if (deck && gap(game.head, spot) < 1.5) {
+      const [dx, dz] = [spot.x - game.head.x, spot.z - game.head.z];
+      const far = Math.hypot(dx, dz) || 1;
+      const middle = far < 0.4 ? [(deck.x0 + deck.x1) / 2 - game.head.x, (deck.z0 + deck.z1) / 2 - game.head.z] : [dx, dz];
+      const long = Math.hypot(...middle) || 1;
+      spot.x = clamp(spot.x + 2.4 * delta * middle[0] / long, deck.x0 + 0.6, deck.x1 - 0.6);
+      spot.z = clamp(spot.z + 2.4 * delta * middle[1] / long, deck.z0 + 0.6, deck.z1 - 0.6);
+    }
     const up = holds ? LIFTS * smooth(0, 0.9, peril.time) : 0;
     const shake = peril.pain * 0.16 * Math.sin(this.time * 34);
     at.set(spot.x + shake, spot.y + 0.62 + up + 0.04 * Math.sin(this.time * 2.1), spot.z + 0.6 * shake);
@@ -491,7 +510,8 @@ export class Flight {
     if (peril?.mate === mate && peril.state === 'holder') {
       run.s = peril.s;
       Object.assign(chimp, { x: peril.at.x, z: peril.at.z, ground: peril.at.y - 0.62 * mate.size });
-      chimp.heading += Math.sin(this.time * 5) * delta * 1.4;
+      const you = Math.atan2(game.head.x - chimp.x, game.head.z - chimp.z) + 0.35 * Math.sin(this.time * 4);
+      chimp.heading += Math.atan2(Math.sin(you - chimp.heading), Math.cos(you - chimp.heading)) * Math.min(1, 5 * delta);
       const wave = (k) => chimp.spot(0.42 * k, 0.75 + 0.25 * Math.sin(this.time * 11 + k), 0.2 + 0.1 * Math.sin(this.time * 9 - k));
       chimp.update(delta, game.head, { look: game.head, mood: 'horror', hands: { L: wave(1), R: wave(-1) }, roll: 0.25 * Math.sin(this.time * 6) });
       return;
@@ -574,6 +594,8 @@ export class Flight {
     removeEventListener('keydown', this.bite);
     this.let();
     this.sets.dispose();
+    for (const o of this.palms) o.dispose();
+    if (this.game.giants) Object.assign(this.game.giants, { indoors: 0, palms: null });
     this.quiet();
     this.brawls.dispose();
     this.ring.geometry.dispose();

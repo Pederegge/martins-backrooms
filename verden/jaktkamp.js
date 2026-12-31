@@ -33,16 +33,24 @@ export class Brawls {
   get gate() { return this.now || this.lifted > 0.01 ? { line: FIGHTS[this.now ?? this.last].gate, h: FLOORS[this.now ?? this.last].h, much: this.lifted } : null; }
   get fence() { const { now } = this; return now ? [FIGHTS[now].gate.flat()] : []; }
 
+  // Er du over eller forbi dekket der de slåss?
+  outside(key) {
+    const { x0, x1, z0, z1, h } = FLOORS[key];
+    const { head } = this.game;
+    return head.x < x0 - 1 || head.x > x1 + 1 || head.z < z0 - 1 || head.z > z1 + 1 || Math.abs(this.flight.feet - h) > 3.5;
+  }
+
   start(key) {
     if (this.now || this.done.has(key)) return;
     this.done.add(key);
+    if (this.outside(key)) return; // du svingte rett forbi
     const fight = FIGHTS[key];
     const many = rules().tough < 1 ? Math.max(1, fight.spots.length - 1) : fight.spots.length;
     const { h } = FLOORS[key];
     for (const [i, [x, z]] of fight.spots.slice(0, many).entries()) {
       const own = fight.kind === 'klon' ? this.quest.clones?.crew[i]?.ape : this.pool[fight.kind][i];
       if (!own) continue;
-      const c = { i, kind: fight.kind, fight, floor: FLOORS[key], own, x, z, y: h, state: 'kommer', time: -0.28 * i, health: Math.max(1, Math.round((fight.kind === 'klon' ? 2 : 1.4) * rules().tough)), push: V(), position: V(x, h + 1, z), radius: 0.55, heading: 0, side: i % 2 ? 1 : -1 };
+      const c = { i, kind: fight.kind, fight, floor: FLOORS[key], own, x, z, y: h, state: 'kommer', time: -0.28 * i, health: Math.max(1, Math.round((fight.kind === 'klon' ? 3 : 2.5) * rules().tough)), push: V(), position: V(x, h + 1, z), radius: 0.55, heading: 0, side: i % 2 ? 1 : -1 };
       c.target = { position: c.position, radius: 0.6, hit: (power) => this.wound(c, Math.max(1, power)) };
       if (c.kind === 'klon') { own.root.scale.setScalar(own.size ?? 1); own.figure.uniforms.uFade.value = 0; Object.assign(own, { x, z, ground: h }); own.root.quaternion.identity(); } else own.scale.setScalar(1);
       this.crew.push(c);
@@ -71,6 +79,8 @@ export class Brawls {
     for (const c of this.crew) { this.move(c, delta, bites); if (game.trip) return; }
     if (game.inVR) for (const [side, h] of Object.entries(game.hands())) if (h) (this.fists[side] ??= V()).copy(h.position);
     this.crew = this.crew.filter((c) => c.state !== 'borte');
+    this.gone = this.now && this.outside(this.now) && !this.flight.rush.flight ? (this.gone ?? 0) + delta : 0;
+    if (this.gone > 0.8) this.left = 0;
     if (this.now && ((this.left -= delta) <= 0 || this.crew.every((c) => c.state === 'nede'))) {
       const { now } = this;
       if (this.left <= 0) for (const c of this.crew) this.fell(c);
