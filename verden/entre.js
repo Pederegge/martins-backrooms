@@ -93,11 +93,11 @@ export class Entrance {
   update(delta) {
     const { game, chapter, now, band } = this;
     const { booker } = chapter;
-    // Produsenten sendte en ekstra midt i bølgen. Den ligger sist i køen.
+    // Produsenten sendte en ekstra midt i bølgen. asked er hvem det er.
     // Hos de andre på laget kommer køen litt etter, så der ventes det et øyeblikk.
     if (booker && booker.extra > this.extra) this.late = chapter.net.follows ? 0.6 : 0;
     this.extra = booker?.extra ?? 0;
-    if (this.late !== null && (this.late -= delta) <= 0) { this.late = null; if (game.queue.length) this.due.push(game.queue.at(-1)); }
+    if (this.late !== null && (this.late -= delta) <= 0) { this.late = null; if (game.queue.length) this.due.push(booker?.asked ?? game.queue.at(-1)); }
     // Hos dem som ikke leder, kommer monstrene av seg selv. Da vises skiltet idet den reiser seg.
     for (const m of game.monsters) {
       if (m.away > 0) { this.up.delete(m); continue; }
