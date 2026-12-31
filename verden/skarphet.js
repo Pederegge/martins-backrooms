@@ -86,6 +86,7 @@ export class ScreenSharpness {
     this.step = 0;
     this.finest = -FINER.length; // det fineste trinnet denne maskinen har klart
     this.roomy = matchMedia('(pointer: fine)').matches && !/OculusBrowser|Quest|Android/.test(navigator.userAgent);
+    this.vain = 0; // så lang tid gikk det mellom bildene da et grovere bilde ikke hjalp
     this.own = null; // millisekunder mellom bildene på denne skjermen, når den er tregere enn 60 i sekundet
     this.reset();
   }
@@ -163,9 +164,10 @@ export class ScreenSharpness {
     if (this.before !== null) { // var det verdt det?
       const { before } = this;
       this.before = null;
-      if (mean > before * 0.92) { this.step--; this.stuck = true; this.apply(); return; }
+      if (mean > before * 0.92) { this.vain = before; this.step--; this.stuck = true; this.apply(); return; }
     }
-    if (late > 0.1 && this.step < RATIOS.length - 1 && this.ratioAt(this.step + 1) < this.ratioAt(this.step)) {
+    // Er det skjermen eller kabelen som er ujevn, hjelper det ikke å tegne grovere. Da prøves det bare én gang, og på nytt hvis det blir mye tregere.
+    if (late > 0.1 && mean > this.vain * 1.2 && this.step < RATIOS.length - 1 && this.ratioAt(this.step + 1) < this.ratioAt(this.step)) {
       this.before = mean;
       this.step++;
       this.wait = 0.5;
