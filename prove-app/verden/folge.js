@@ -47,6 +47,9 @@ const BUTTONS = /\b(press|space|squeeze|hold|stick|trigger|click|mouse|WASD|ente
 const CRIES = /^(Pip|Bo|Kiki)!$/;         // det roper du selv
 const present = (game) => (game.quest?.chapter?.story?.mates ?? game.quest?.finale?.mates ?? []).filter((m) => m.chimp?.root.visible && m.risen === undefined);
 
+// Så lenge må en beskjed stå for at du skal rekke å lese den.
+export const reading = (text) => READY + text.length / READS;
+
 export function voiceOf(text, game, who = null) {
   if (COMPANION && game.mate?.caged && !NOT_MINE.test(text) && !SCORE.test(text)) {
     const mates = present(game);
@@ -73,6 +76,7 @@ const VOICE = 'papegoye-ekte2';         // ekte papegøyer, laget av papegoye_ek
 const SLOT = 0.9;                      // hver lyd har så mange sekunder i lydfila
 const CALLS = { skrik: [[0, 0.5], [1, 0.55], [2, 0.32]], rop: [[3, 0.47], [4, 0.44], [5, 0.49], [6, 0.45]], floyt: [[7, 0.86], [8, 0.7]] }; // plassen i fila, og hvor lenge den varer
 const [AKS, AK] = [8, 0.25];           // og så de korte stavelsene, klippet ut av de samme skrikene
+const HARSH = 3;                       // de første av dem er hese. De andre er rene toner, og høres ut som en ape når de går fort
 const [BEAT, BREATH, MOST] = [0.125, 0.07, 14]; // sekunder per stavelse, pausen mellom ordene, og flest stavelser
 const TUNES = [[1.2, 1.5, 1.2, 1.7], [1.6, 1.35, 1.15, 1.35], [1.15, 1.15, 1.55, 1.3, 1.8], [1.7, 1.2, 1.7, 1.25], [1.1, 1.3, 1.5, 1.75]]; // hvor lyst hver stavelse er
 const [LOUD, ROOM] = [3, 0.12];          // styrken, og så mye av den som går ut i rommet og kommer tilbake
@@ -88,8 +92,11 @@ const DITTIES = [
 ];
 const [CALM, SOFT] = [[150, 300], 0.35]; // så mange sekunder med ro før den plystrer for seg selv, og hvor svakt
 const LATE = 2.5;                      // så mange sekunder for sent kan den begynne
-const [KEEPS, QUEUE] = [5, 2];          // så mange sekunder er en beskjed verdt å vente på, og så mange kan vente
+const [KEEPS, QUEUE] = [8, 2];          // så mange sekunder er en beskjed verdt å vente på, og så mange kan vente
 const [LINGER, GLIMPSE] = [1, 0.9];     // så lenge står en setning etter at den er sagt, og så lenge står en beskjed uten prat, før den neste kommer
+const [READS, READY] = [15, 1.4];       // så mange bokstaver i sekundet leser en på ti, og så lenge før en har fått øye på teksten
+const HOVERS = 3;                      // så lenge venter den der fremme etter en setning, i tilfelle det kommer en til
+const CLEARS = 1.15;                   // så langt unna hodet ditt holder den seg når den flyr, i meter
 const HUSH = 1;                        // minst så mange sekunder mellom hver gang den lager lyd
 const [WIDE, TALL, LINE] = [1024, 256, 76];
 const PLATE = [18, 16, 13];
@@ -403,7 +410,7 @@ export class Companion {
     this.excited = text.includes('!') || danger;
     this.perch = [((left + 78) / WIDE - 0.5) * 1.1, (tall / 2 / TALL) * 0.275];
     this.chat = danger || again || !loud ? 0 : this.letters / LETTERS;
-    this.busy = this.time + (this.chat ? this.chat + LINGER : GLIMPSE); // før dette kommer ingen annen beskjed oppå
+    this.busy = this.time + (danger ? GLIMPSE : Math.max(this.chat + LINGER, reading(text) - 0.6)); // før dette kommer ingen annen beskjed oppå
     if (this.chat) {
       this.lines = lines.map((line, i) => ({ start: (WIDE - widths[i] * squeeze) / 2, at: Array.from({ length: line.length + 1 }, (_, k) => pen.measureText(line.slice(0, k)).width * squeeze) }));
       this.span.value.set(left + 12, left + wide - 12);
@@ -453,29 +460,27 @@ export class Companion {
       said.push({ from: slot * SLOT, long, at, rate, bend, last: long / (rate * (1 + bend) / 2) });
       at += said.at(-1).last + pause;
     };
-    if (text === 'redd') { // to korte «ak» først, så du hører at det er Mango som roper, og ikke noe som jager deg
-      for (const rate of [1.75, 2.05]) { said.push({ from: CALLS_END + Math.floor(Math.random() * AKS) * AK, long: 0.2, at, rate, bend: 1.12, last: 0.16 / rate }); at += BEAT; }
-      add('rop', 1.3, 1.15);
-      return said;
-    }
-    if (text === 'hint') { add('floyt', 1.1, 1.25); return said; }
-    if (text === 'hei') { add('skrik', 1.2, 1.2); return said; }
+    const ak = (rate) => { said.push({ from: CALLS_END + Math.floor(Math.random() * HARSH) * AK, long: 0.2, at, rate, bend: 0.94, last: 0.16 / rate }); at += BEAT; };
+    // Hest og litt synkende, som en papegøye. Lyse, stigende rop høres ut som en ape i nød (Peder 31.12).
+    if (text === 'redd') { ak(1); ak(1.1); add('skrik', 1.02, 0.92); return said; }
+    if (text === 'hint') { ak(0.95); ak(1.05); return said; }
+    if (text === 'hei') { add('skrik', 0.98, 0.94); return said; }
     const tune = any(TUNES);
-    const base = (this.mood ? 1.12 : 0.95) + 0.12 * Math.random(); // er den redd, blir stemmen lysere
+    const base = (this.mood ? 0.8 : 0.7) + 0.06 * Math.random(); // er den redd, blir stemmen litt lysere
     let n = 0;
     for (const word of text.split(/\s+/)) {
       const beats = Math.max(1, (word.replace(/e\b/i, '').match(/[aeiouy]+/gi) ?? []).length);
       for (let i = 0; i < beats && n < MOST; i++, n++) {
         const rate = base * tune[n % tune.length];
-        said.push({ from: CALLS_END + Math.floor(Math.random() * AKS) * AK, long: 0.2, at, rate, bend: i === beats - 1 ? 1.12 : 0.9, last: 0.16 / rate });
+        said.push({ from: CALLS_END + Math.floor(Math.random() * HARSH) * AK, long: 0.2, at, rate, bend: i === beats - 1 ? 1.12 : 0.9, last: 0.16 / rate });
         at += BEAT;
       }
       if (n < MOST) at += BREATH;
     }
     if (!ends) return said;
     at += 0.04;
-    if (/\?$/.test(text)) add('floyt', 1.05, 1.35);
-    else if (/!$/.test(text)) add('skrik', 1.15, 1.25);
+    if (/\?$/.test(text)) add('floyt', 1, 1.12);
+    else if (/!$/.test(text)) add('skrik', 1, 0.92);
     else if (!this.mood) said.push(...this.ditty(at));
     return said;
   }
@@ -609,7 +614,7 @@ export class Companion {
     this.notice();
     u.uTime.value = this.time % 1000;
     const { note, camera, head, trip } = game;
-    if (game.context && !this.fetched) { this.fetched = true; for (const name of [VOICE, 'apesprak2']) load(game.context, name).catch(() => {}); } // klar før den første beskjeden
+    if (game.context && !this.fetched) { this.fetched = true; for (const name of [VOICE, 'apesprak3']) load(game.context, name).catch(() => {}); } // klar før den første beskjeden
     if (this.lines) {
       this.spoken = Math.min(this.chat, this.spoken + delta);
       this.write();
@@ -617,7 +622,10 @@ export class Companion {
     if (this.caged) { this.sitIn(delta); return; }
     const cast = !game.scare && !game.quest?.finale?.alone && !(trip && trip.kind !== 'slutt' && !game.note.visible);
     const lead = this.target(note);
-    const speaks = this.who === 'fugl' && note.visible && !this.aloft && !game.seated && game.noteLeft > FLIGHT * 0.6;
+    const says = this.who === 'fugl' && note.visible && !this.aloft && !game.seated && game.noteLeft > FLIGHT * 0.6;
+    // Mellom setningene blir den der den er, i stedet for å fly til skulderen og tilbake (Peder 31.12).
+    this.stays = says ? HOVERS : Math.max(0, (this.stays ?? 0) - delta);
+    const speaks = says || (this.stays > 0 && this.out > 0 && !this.aloft && !lead && !game.seated && !this.tense);
     this.out = clamp(this.out + (speaks ? delta : -delta) / FLIGHT, 0, 1);
     // På skulderen sitter den bare når du styrer deg selv, og ikke når du er gjort om til en ting.
     const rests = !trip || Boolean(trip.free);
@@ -708,8 +716,8 @@ export class Companion {
     // Vakten løper med Kiki. Mango følger med ved siden av, så du ser dem.
     const chase = !help?.lead && seized?.leads ? seized.perch(this.after ??= new THREE.Vector3()) : null;
     const way = help?.lead ?? chase;
-    // Venter den på deg ved porten i lobbyen, snakker den derfra så lenge du ser den. Ellers kommer den bort til deg.
-    const near = Boolean(beckon?.stays) && beckon.distanceTo(this.game.head) < EARSHOT && !this.game.bane.wallsBetween(this.game.head.x, this.game.head.z, beckon.x, beckon.z);
+    // Er den i nærheten, snakker den derfra så lenge du ser den, i stedet for å fly bort til deg og tilbake mellom hver setning. Ellers kommer den bort til deg.
+    const near = Boolean(beckon) && beckon.distanceTo(this.game.head) < EARSHOT && !this.game.bane.wallsBetween(this.game.head.x, this.game.head.z, beckon.x, beckon.z);
     this.guides = beckon ? near : Boolean(way);
     if (this.guides && this.who === 'fugl') this.aloft = true; else if (!note.visible) this.aloft = false;
     return beckon ?? way;
@@ -743,6 +751,7 @@ export class Companion {
     const step = Math.min(far, SPEED * delta * clamp(far / 0.8, 0.15, 1.6));
     c.copy(to).sub(this.at).multiplyScalar(far > 0.001 ? step / far : 0);
     this.at.add(c);
+    this.dodge(delta, Boolean(lead));
     this.going.lerp(c.divideScalar(Math.max(delta, 0.001)), Math.min(1, delta * 6));
     if (!lead?.stays) this.shout -= delta; // den som venter, maser ikke
     if (lead && this.shout < 0) {
@@ -750,6 +759,21 @@ export class Companion {
       if (this.time - this.quiet > 3) { this.quiet = this.time; this.sing(this.game, this.phrase('hint'), LOW); }
     }
     return true;
+  }
+
+  // Den flyr rundt deg og ikke rett over hodet ditt. På vei hjem til skulderen får den komme nær.
+  dodge(delta, on) {
+    this.wide = clamp((this.wide ?? 0) + (on ? 2.2 : -4) * delta, 0, CLEARS);
+    const { head } = this.game;
+    const [dx, dz] = [this.at.x - head.x, this.at.z - head.z];
+    const far = Math.hypot(dx, dz);
+    if (!on || far >= this.wide) return;
+    const { x, z } = this.going;
+    const side = dx * z - dz * x < 0 ? 1 : -1; // den siden den alt er på
+    const [ux, uz] = far > 0.05 ? [dx / far, dz / far] : [Math.sin(this.heading), Math.cos(this.heading)];
+    const slip = Math.min(1, SPEED * delta / Math.max(0.3, this.wide)); // litt rundt også, så den ikke blir hengende rett bak deg
+    this.at.x = head.x + (ux * Math.cos(slip) - side * uz * Math.sin(slip)) * this.wide;
+    this.at.z = head.z + (uz * Math.cos(slip) + side * ux * Math.sin(slip)) * this.wide;
   }
 
   // Det nærmeste som jager deg. Papegøya ser det før deg.

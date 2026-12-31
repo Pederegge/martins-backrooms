@@ -146,10 +146,16 @@ export async function map() {
     const x = x0 > 1 ? x1 : x0;
     solid.walls.push(Object.assign([x, z0, x, z1, -2, 42], { slick: true }));
   }
+  for (const { walls, floor } of HULLS.map(hull)) { solid.walls.push(...walls); solid.floors.push(floor); }
   // Skurene har vegger på tre sider, og åpningen vender mot porten.
   for (const [x, z, a] of SHEDS) {
     rooms.push({ x0: x - 2.4, z0: z - 2, x1: x + 2.4, z1: z + 2, high: base.at(x, z) + 2.3, open: true }); // under taket ser ikke titanen deg
     const at = (u, v) => [x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a)];
+    const roof = (px, pz) => { // taket heller litt framover
+      const [u, v] = [(px - x) * Math.cos(a) - (pz - z) * Math.sin(a), (px - x) * Math.sin(a) + (pz - z) * Math.cos(a) + 0.2];
+      return Math.abs(u) < 2.3 && Math.abs(v) < 1.7 ? base.at(x, z) + 2.4 - 0.14 * v : base.at(px, pz);
+    };
+    solid.floors.push({ x0: x - 2.9, x1: x + 2.9, z0: z - 2.7, z1: z + 2.7, at: roof });
     for (const [p, q] of [[at(-2, -1.5), at(2, -1.5)], [at(-2, -1.5), at(-2, 1.5)], [at(2, -1.5), at(2, 1.5)]]) solid.walls.push([...p, ...q, base.at(x, z) - 0.5, base.at(x, z) + 2.2]);
   }
   // Tårnene ved porten, på begge sider av muren.
@@ -160,7 +166,6 @@ export async function map() {
   const trunks = [
     ...solid.posts,
     ...rot().trunks,
-    ...HULLS.flatMap(hullPosts),
     ...cliffs().flatMap((set) => footing(...set, base.at, { top: 9 })).map((t) => ({ ...t, r: t.r + 0.2 })), // dem kommer du ikke opp på
     ...rocks().filter(([, [, , z]]) => z < WALL.z0).flatMap((set) => footing(...set, base.at)),
     ...shoreline().flatMap((set) => footing(...set, base.at)),
@@ -265,19 +270,34 @@ function ribs(x, z, a, long) {
     return new THREE.Vector3(Math.sin(b) * w, 0.35 - Math.cos(b) * 1.05 * grow * (0.45 + 0.55 * w / 1.15 / grow) + 0.3 * Math.max(0, t) ** 1.5, t * long).applyMatrix4(turn).toArray();
   };
 }
-// Det av skroget som er i veien, ett spant om gangen: fra den ene siden til den andre av det som er høyere enn du skritter.
-const hullPosts = ([x, z, a, long]) => {
-  const rib = ribs(x, z, a, long);
-  const ground = base.at(x, z);
-  return Array.from({ length: HULL[0] * 2 + 1 }, (_, i) => {
-    const all = Array.from({ length: 22 }, (_, k) => rib(i / 2, k / 3)).filter(([, y]) => y > ground + 0.42 && y < ground + 1.6);
-    if (!all.length) return null;
-    const side = all.map(([px, , pz]) => (px - x) * Math.cos(a) - (pz - z) * Math.sin(a));
-    const [low, high] = [Math.min(...side), Math.max(...side)];
-    const along = all.reduce((sum, [px, , pz]) => sum + (px - x) * Math.sin(a) + (pz - z) * Math.cos(a), 0) / all.length;
-    const [u, r] = [(low + high) / 2, Math.max(0.1, (high - low) / 2 - 0.05)];
-    return { x: x + u * Math.cos(a) + along * Math.sin(a), z: z - u * Math.sin(a) + along * Math.cos(a), r, top: Math.max(...all.map(([, y]) => y)) };
-  }).filter(Boolean);
+// Skroget slik du møter det: sidene er murer du kan klatre over, og inni står du på bordene. walls og floors er som i ruin().
+const hull = ([x, z, a, long]) => {
+  const rib = ribs(x, z, a, long), ground = base.at(x, z), walls = [];
+  const out = ([px, , pz]) => (px - x) * Math.cos(a) - (pz - z) * Math.sin(a);
+  for (const side of [0, 1]) {
+    let last = null;
+    for (let i = 0; i <= HULL[0]; i += 0.5) {
+      const high = Array.from({ length: 12 }, (_, n) => rib(i, side ? HULL[1] - n / 3 : n / 3)).filter(([, y]) => y > ground + 0.42);
+      if (!high.length) { last = null; continue; }
+      const way = Math.sign(out(high[0]) - out(rib(i, HULL[1] / 2))) || 1;
+      const far = high.reduce((p, q) => (out(q) * way > out(p) * way ? q : p)), near = high.at(-1), top = Math.max(...high.map((p) => p[1]));
+      if (last) for (const [n, p] of [far, near].entries()) walls.push([last[n][0], last[n][2], p[0], p[2], ground - 1, Math.min(last[2], top)]); // utenfra, og innenfra der bordene blir for bratte
+      // Endene er åpne lavt nede, og tette der spantet er høyere enn et skritt.
+      if (!i || i === HULL[0] || !last) walls.push([near[0], near[2], far[0], far[2], ground - 1, top]);
+      last = [far, near, top];
+    }
+  }
+  // Høyden på bordene, i ruter på en desimeter.
+  const [STEP, half] = [0.1, long / 2 + 1], n = Math.ceil((half * 2) / STEP), lie = new Float32Array(n * n).fill(Infinity);
+  for (let i = 0; i <= HULL[0]; i += 0.08) for (let k = 0; k <= HULL[1]; k += 0.08) {
+    const [px, py, pz] = rib(i, k), c = Math.floor((pz - z + half) / STEP) * n + Math.floor((px - x + half) / STEP);
+    lie[c] = Math.min(lie[c], py);
+  }
+  const at = (px, pz) => {
+    const y = lie[Math.floor((pz - z + half) / STEP) * n + Math.floor((px - x + half) / STEP)], low = base.at(px, pz);
+    return y < Infinity ? Math.max(low, y + 0.03) : low;
+  };
+  return { walls, floor: { x0: x - half + STEP, x1: x + half - STEP, z0: z - half + STEP, z1: z + half - STEP, at } };
 };
 
 // Steinene, klippene og drivveden på stranden: navn, sted og hvordan de står. Det som tegnes og det du støter mot, er det samme.
