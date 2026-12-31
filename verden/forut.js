@@ -1,6 +1,7 @@
 // Henter filene til den neste banen i historien mens du spiller den du er i. Da slipper du å stå i mørket og vente på nettet.
 // Filene legges bare i minnet til nettleseren. Listene lages av verktoy/filer.cjs.
 import { sameJson } from './samme.js';
+import { lighter } from './svake.js';
 
 const NEXT = { jungel: 'martins-kart', 'martins-kart': 'havet', havet: 'bum', bum: 'ruinbyen', ruinbyen: 'oya', oya: 'kopiene', kopiene: 'arena', arena: 'romskip', romskip: 'jungel' };
 const WAIT = 25;   // sekunder på banen før vi begynner, så det du er midt i, går foran
@@ -24,7 +25,7 @@ export async function fetchStart(stop) {
   const { start } = await sameJson(new URL('./rom/filer.json', import.meta.url));
   const next = async () => {
     while (start.length && !stop() && navigator.onLine !== false) {
-      try { await (await fetch(new URL(`../${start.shift()}`, import.meta.url), { priority: 'low' })).blob(); } catch { /* da hentes den når spillet starter */ }
+      try { await (await fetch(lighter(new URL(`../${start.shift()}`, import.meta.url).href), { priority: 'low' })).blob(); } catch { /* da hentes den når spillet starter */ }
     }
   };
   await Promise.all(Array.from({ length: AT_FRONT }, next));
@@ -55,7 +56,7 @@ export class Ahead {
   async take(file) {
     this.busy++;
     fetched.add(file);
-    try { await (await fetch(new URL(`../${file}`, import.meta.url), { priority: 'low' })).blob(); } catch { fetched.delete(file); } // da hentes den når du kommer fram
+    try { await (await fetch(lighter(new URL(`../${file}`, import.meta.url).href), { priority: 'low' })).blob(); } catch { fetched.delete(file); } // da hentes den når du kommer fram
     this.busy--;
   }
 }
