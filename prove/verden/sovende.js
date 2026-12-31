@@ -9,6 +9,7 @@ import { glowOf } from './dypet.js';
 import { coarse } from './grovt.js';
 import * as look from './flater.js';
 import { rules } from './nivaa.js';
+import { buildEdge } from './ytterkant.js';
 
 export const SCALE = 1.5;        // så stor er den mot den i stormen, uten forstørrelsen der. Armene rekker fra den ene enden av bunnen til den andre
 const SUNK = 3.5;                  // så langt nede i sanden er roten, i dens egne mål
@@ -64,6 +65,7 @@ export class Sleeper {
     kraken.root.scale.setScalar(SCALE);
     kraken.root.rotation.y = one.turn;
     for (let i = 0; i < 40; i++) one.pose(0.1, null);
+    one.edge = buildEdge(bane, gems.uStir, one.at.x, one.at.z);
     kraken.root.visible = false; // oppe ved flaten tegnes den ikke. update() viser den når du er dypt nok
     return one;
   }
@@ -152,6 +154,7 @@ export class Sleeper {
     const { root } = this.kraken;
     const far = this.far = this.skull.distanceTo(head);
     root.visible = far < SEEN && head.y < -12;
+    this.edge.visible = head.y < -12;
     const moved = this.was ? this.was.distanceTo(head) / Math.max(delta, 0.001) : 0;
     (this.was ??= new THREE.Vector3()).copy(head);
     if (!root.visible || !delta) return;
