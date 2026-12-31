@@ -301,7 +301,10 @@ export class Gladiator {
   // Våpnene sier fra om hvert slag som satt, se monstre/kampspill.js.
   styled(move, bold) {
     this.favour.struck(move, bold);
-    if (bold >= 1 || Math.random() < 0.35) this.game.world.arena.react(bold >= 1.5 ? 'stor' : 'hei');
+    this.unseen = (this.unseen ?? 0) + 1; // de svarer aldri på hvert slag, men det går høyst to uten
+    if (bold < 1 && this.unseen < 3 && Math.random() > 0.35) return;
+    this.unseen = 0;
+    this.game.world.arena.react(bold >= 1.5 ? 'stor' : 'hei');
   }
 
   // Vennene over nett. Alene er det ingen, og da er alt som før.
@@ -330,9 +333,10 @@ export class Gladiator {
   // Hvor mye trommene tar i: mer utover i kampen og når de er mange. Er det bare én igjen, blir det spent.
   get war() {
     if (this.state !== 'slag') return 0;
+    if (this.entrance.now?.slam && !this.entrance.now.cheered) return 0; // stille før sjefen
     if (this.chief || this.wave > 8) return 3;
     if (this.foes === 1 && this.before !== undefined && this.wave > 1) return 'siste';
-    return this.wave > 2 || this.foes > 2 ? 2 : 1;
+    return Math.min(3, (this.wave > 2 ? 2 : 1) + (this.foes > 5 ? 1 : 0));
   }
 
   get mood() {
@@ -483,9 +487,8 @@ export class Gladiator {
     game.shieldAt = null;
     this.bane.settings.danger = dangerOf(this.wave);
     shutGate(game);
-    game.sound.mark('bolge');
-    game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
-    game.world.arena.cheer(3);
+    // Sjefen har sin egen inngang, og musikken slår ikke til før han er der, se entre.js.
+    if (!boss) { game.sound.mark('bolge'); game.sound.shine('jakt', 14); game.world.arena.cheer(3); }
     this.entrance.opens(chief);
     const pace = paceOf(this.wave);
     game.crowd.pace = onScreen({ ...pace, pause: pace.pause * TEAM.gladiator.pause ** this.others * this.tide.pause, ...(this.others && { miss: TEAM.gladiator.miss * this.tide.pause, wide: 1 }) }, game.inVR);

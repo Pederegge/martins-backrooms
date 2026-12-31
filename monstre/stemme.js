@@ -15,6 +15,9 @@ const OWN = { mknurr: 4, mfall: 3, mbrol: 3, mtramp: 4, msus: 3, mvondt: 4, 'mte
 Object.assign(TAKES, OWN);
 const NEW = Object.entries(OWN).flatMap(([name, count]) => Array.from({ length: count }, (_, i) => (i ? `${name}-${i + 1}` : name)));
 for (const name of NEW) FILES[name] = own(name);
+const [NEAR, APART] = [7, 0.17]; // så nær må den være for at skrittene høres, i meter, og sekunder mellom hvert
+const trod = new WeakMap();
+const FAINT = 2200; // varsler som gjelder andre, mangler det lyse som betyr at det er deg
 const SORE = 0.35; // sekunder mellom hver gang det roper av et treff
 export const WARNS = { stikk: 0.48, sveip: 0.58, tungt: 0.68 }; // så lenge varer varslene. De slutter idet slaget kommer
 const last = {};
@@ -170,12 +173,21 @@ export class Voice {
   async once(name, volume, output = this.filter, pitch = this.pitch * (0.95 + 0.1 * Math.random())) {
     if (this.wild) {
       if (name === 'slag' && output === this.filter) this.sore();
-      if (name === 'tramp' && this.far > 11) return null; // mange på en gang blir bare støy
+      if (name === 'tramp' && !this.treads()) return null;
       const other = WILD[name];
       if (other) { name = other[0]; volume *= other[1]; pitch = Math.min(other[3], Math.max(other[2], pitch)); }
     }
     const buffer = await load(this.context, take(name)).catch(() => null);
     return this.play(buffer, volume, output, pitch);
+  }
+
+  // Skal dette skrittet høres? De store høres alltid. Av de andre er det bare de nære, ikke for tett, og aldri oppå et varsel som gjelder deg.
+  treads() {
+    if (this.pitch < 0.62) return true;
+    const now = this.context.currentTime;
+    if (this.far > NEAR || now - (trod.get(this.context) ?? -9) < APART || this.output.warned?.()) return false;
+    trod.set(this.context, now);
+    return true;
   }
 
   // Det gjør vondt. Ikke for hvert treff når de kommer tett.
@@ -192,9 +204,24 @@ export class Voice {
   // De siste tidelene før slaget kommer. Alle varslene slutter likt, så du lærer å kjenne dem igjen. Gjelder det deg, viker musikken og publikum.
   warn(kind, mine) {
     // Det skal høres like godt om det står rett ved deg eller fire meter unna.
-    const level = mine ? 1.9 * Math.min(2.2, 1 + 0.5 * Math.max(0, this.far - 1.6)) : 0.6;
-    this.once(`mtelle-${kind}`, level, undefined, 0.97 + 0.06 * Math.random());
-    if (mine) this.output.makeRoom?.(WARNS[kind] + 0.1, 0.4);
+    const pitch = 0.97 + 0.06 * Math.random();
+    if (mine) {
+      this.once(`mtelle-${kind}`, 1.9 * Math.min(2.2, 1 + 0.5 * Math.max(0, this.far - 1.6)), undefined, pitch);
+      this.output.danger?.(WARNS[kind] + 0.1);
+      return;
+    }
+    if (!this.dull) { this.dull = new BiquadFilterNode(this.context, { type: 'lowpass', frequency: FAINT }); this.dull.connect(this.filter); }
+    this.once(`mtelle-${kind}`, 0.35, this.dull, pitch);
+  }
+
+  // Slag nummer to og tre i et angrep: bare det siste av varselet.
+  async again(kind) {
+    const buffer = await load(this.context, take(`mtelle-${kind}`)).catch(() => null);
+    if (!buffer || this.stopped) return;
+    const source = new AudioBufferSourceNode(this.context, { buffer });
+    source.connect(new GainNode(this.context, { gain: 1.2 })).connect(this.filter);
+    source.start(0, Math.max(0, WARNS[kind] - 0.25));
+    this.output.danger?.(0.3);
   }
 
   // En lyd som er hentet et annet sted, for eksempel ordene til Mimicen i verden/mimic.js.

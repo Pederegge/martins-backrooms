@@ -25,6 +25,7 @@ const REACTIONS = {
   hei: { size: 0, rest: 1.4 },             // et godt treff
   stor: { size: 1, rest: 1.4 },            // en parering eller et stort slag
   gisp: { size: 1, rest: 1.6 },            // noen ble skadet, eller noe stort er på vei
+  falt: { size: 3, rest: 3 },              // du ble tatt, men har liv igjen
   felt: { size: 2, cheer: 2.4, rest: 2.2 },// noe falt
   tapt: { size: 3, boo: 4.5, rest: 5 },    // du ble tatt
   vunnet: { size: 4, cheer: 7, rest: 5 },  // bølgen er slått
@@ -185,6 +186,11 @@ export class Arena {
 
   // Det publikum gjør når noe skjer på sanden: lyden, hvor høyt, hvor lenge de jubler eller buer, og hvor lenge til neste gang.
   react(what) {
+    // Skjer det flere ting i det samme bildet, svarer de bare på det største.
+    if (!this.wish || REACTIONS[what].size > REACTIONS[this.wish].size) this.wish = what;
+  }
+
+  reply(what) {
     const { size, cheer = 0, boo = 0, rest } = REACTIONS[what];
     if (this.illusion.uBreak.value > 0 || (this.rest > 0 && size <= this.said)) return;
     Object.assign(this, { rest, said: size });
@@ -443,6 +449,7 @@ export class Arena {
   hush(seconds) { this.still = seconds; this.loud = 0; }
 
   update(delta, eye) {
+    if (this.wish) { this.reply(this.wish); this.wish = null; }
     this.illusion.update(delta);
     this.doors?.update(delta, this.illusion.uBreak.value === 0);
     const burns = this.glows.visible = this.illusion.uBreak.value < 0.12; // faklene slukner først, ilden i skålene brenner videre

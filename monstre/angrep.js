@@ -275,7 +275,11 @@ export class Attack {
 
   // Varselet rett før slaget: ett for stikk, ett for sveip og ett for det som går i bakken.
   warn(left, kind = this.how.ring || this.how.line || this.how.rain || this.how.leap || ['ned', 'kløyv'].includes(this.how.way) ? 'tungt' : this.how.arc ? 'sveip' : 'stikk') {
-    if (this.done) return;
+    if (this.done) {
+      const next = this.how.flurry && this.how.hits[this.done] !== undefined ? this.hitAt(this.done) - this.time : 0;
+      if (next > 0 && next < 0.25 && this.chimed !== this.done && !this.m.prey) { this.chimed = this.done; this.m.voice.again(kind); }
+      return;
+    }
     if (left > WARNS[kind]) { this.warned = false; return; }
     if (this.warned) return;
     this.warned = true;
@@ -291,7 +295,7 @@ export class Attack {
     this.time += delta;
     const left = this.wind - this.time;
     const next = how.hits[this.done];
-    if (m.voice.wild && !how.burrow) this.warn(left);
+    if (m.voice.wild && !how.burrow) this.warn(left - (how.dash?.time ?? 0)); // den som kaster seg fram, er farlig fra den slipper bakken
     if (!this.locked) {
       // Følger etter deg med blikket, men ikke fortere enn at du rekker å løpe rundt det.
       const turn = wrap(Math.atan2(player.x - hunter.x, player.z - hunter.z) - hunter.turn);

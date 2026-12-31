@@ -126,7 +126,8 @@ export class Soundscape {
     this.music.connect(this.aside).connect(this.yields).connect(this.loudness);
     this.stands = context.createGain(); // publikum i The Colosseum, se publikum.js
     this.stands.connect(this.master);
-    this.master.makeRoom = (seconds, left) => this.makeRoom(seconds, left);
+    this.master.danger = (seconds) => this.danger(seconds);
+    this.master.warned = () => (this.warnedTo ?? 0) > this.context.currentTime;
     // Det som kommer fra et sted i rommet, klinger også i rommet. room følger med master, så stemmene til monstrene finner det.
     this.klang = new Klang(context, this.master, bane);
     this.master.room = this.klang.in;
@@ -213,14 +214,28 @@ export class Soundscape {
     gain.setTargetAtTime(1, now + 0.11, 0.12);
   }
 
-  // Et varsel skal høres: musikken og publikum viker så lenge det varer. Et nytt varsel forlenger det.
-  makeRoom(seconds, left = 0.55) {
+  // Musikken og publikum viker for noe som er viktigere. Kommer det en til imens, gjelder det som varer lengst og viker mest.
+  makeRoom(seconds, left = 0.4) {
     const now = this.context.currentTime;
+    const { until = 0, low = 1 } = this.room ?? {};
+    const room = this.room = until > now ? { until: Math.max(until, now + seconds), low: Math.min(low, left) } : { until: now + seconds, low: left };
     for (const { gain } of [this.yields, this.stands]) {
       gain.cancelScheduledValues(now);
-      gain.setTargetAtTime(left, now, 0.05);
-      gain.setTargetAtTime(1, now + seconds, 0.18);
+      gain.setTargetAtTime(room.low, now, 0.05);
+      gain.setTargetAtTime(1, room.until, 0.18);
     }
+  }
+
+  // Et slag mot deg er på vei. Varselet går foran alt, også Mango.
+  danger(seconds) {
+    const now = this.context.currentTime;
+    this.warnedTo = now + seconds;
+    this.makeRoom(seconds);
+    for (const [node, level] of [[this.beside, 1], [this.talk, 0.45]]) {
+      node.gain.cancelScheduledValues(now);
+      node.gain.setTargetAtTime(level, now, 0.03);
+    }
+    this.talk.gain.setTargetAtTime(1.25, now + seconds, 0.15);
   }
 
   // Noen sier noe du skal få med deg. Musikken går ned så lenge det varer, i sekunder.
@@ -268,6 +283,12 @@ export class Soundscape {
 
   // En lyd som spilles én gang fra et bestemt sted. Svarer med kilden når den er i gang, så den kan stanses.
   from(name, at, { level = 1, rate = 1, reach = 3, to } = {}) {
+    if (this.crowd && name === 'steg') { // skrittene til vennene skal ikke fylle hele arenaen
+      const now = this.context.currentTime;
+      if (now - (this.stepped ?? -9) < 0.2 || this.master.warned()) return Promise.resolve(null);
+      this.stepped = now;
+      level *= 0.5;
+    }
     return load(this.context, take(name)).then((buffer) => {
       if (this.stopped || this.crowded(name)) return null;
       const gain = this.context.createGain();

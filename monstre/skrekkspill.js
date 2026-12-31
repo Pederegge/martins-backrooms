@@ -290,7 +290,7 @@ export class ScareGame extends Game {
       if (this.quest) this.quest.lose(true);
       else this.loseSkills();
       this.onDeath();
-      this.world.arena?.react('tapt');
+      this.world.arena?.react(this.quest?.chapter?.styled && this.quest.lives > 0 ? 'falt' : 'tapt');
       this.place(this.quest?.chapter?.revives?.() ?? this.bane.start());
       this.body.position.y = this.low;
       this.body.updateMatrixWorld(true);

@@ -10,9 +10,11 @@ const LOUD = 0.34;      // så mye varmere høres de ut mens de jubler
 const IDLE = 0.4;       // der ingen måler stemningen
 // Svarene: utgaver, styrke, og hvor mye teppet viker imens.
 const ANSWERS = {
-  hei: ['pub-hei', 4, 0.6, 1], stor: ['pub-ooh', 4, 0.8, 0.7], gisp: ['pub-gisp', 3, 0.85, 0.6],
+  hei: ['pub-hei', 4, 0.6, 1], stor: ['pub-ooh', 4, 1.1, 0.7], gisp: ['pub-gisp', 3, 0.95, 0.6], falt: ['pub-gisp', 3, 0.95, 0.5],
   felt: ['pub-jubel', 4, 0.85, 1], tapt: ['pub-buu', 3, 0.85, 0.7], vunnet: ['pub-eksplo', 2, 0.95, 1],
 };
+const LAUGH = ['pub-latter', 3, 0.7, 1]; // når du dummer deg ut, men aldri ofte
+const [LAUGHS, RARELY, LATER] = [0.4, 60, 900]; // hvor ofte, sekunder mellom hver gang, og millisekunder etter gispet
 const takes = ([name, count]) => Array.from({ length: count }, (_, i) => (i ? `${name}-${i + 1}` : name));
 
 export class Stands {
@@ -26,7 +28,7 @@ export class Stands {
       load(context, name).then((buffer) => { if (!sound.stopped) play(context, buffer, name, bed.gain); }).catch(() => {});
       return bed;
     });
-    sound.prepare(...Object.values(ANSWERS).flatMap(takes));
+    sound.prepare(...[...Object.values(ANSWERS), LAUGH].flatMap(takes), 'pub-pust');
   }
 
   // fever er stemningen fra 0 til 1, loud er at de jubler, still at de holder pusten, og gone at de er borte.
@@ -56,11 +58,17 @@ export class Stands {
     });
   }
 
-  // De to sidene ropes av hver sin gjeng, og den ene er litt sen.
+  // Hele tribunen trekker pusten rett før noe stort kommer.
+  gasp() { this.sound.once('pub-pust'); }
+
+  // På hver side roper hver sin gjeng, og den ene er litt sen.
   answer(what) {
     const { sound, sides, last } = this;
-    const [, , level, dip] = ANSWERS[what];
-    const free = takes(ANSWERS[what]).filter((name) => name !== last[what] || ANSWERS[what][1] < 3);
+    const now = sound.context.currentTime;
+    if (what === 'falt' && now - (this.laughed ?? -99) > RARELY && Math.random() < LAUGHS) { this.laughed = now; setTimeout(() => { if (!sound.stopped) this.answer('latter'); }, LATER); }
+    const kind = ANSWERS[what] ?? LAUGH;
+    const [, , level, dip] = kind;
+    const free = takes(kind).filter((name) => name !== last[what] || kind[1] < 3);
     const first = Math.floor(Math.random() * free.length);
     const pair = [free[first], free[(first + 1) % free.length]];
     last[what] = pair[0];

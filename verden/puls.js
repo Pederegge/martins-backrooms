@@ -386,7 +386,10 @@ export class Pulse {
     const swing = part.swing ?? (step >= HUNT || this.scene?.scene === 'jorda' ? 0 : SWING); // jakten går helt rett fram
     // Trommelagene i The Colosseum. Ett om gangen, og da viker resten.
     const { war } = this.theme;
-    if (war && n % 16 === 0) this.layer = step >= 2 ? this.war || 0 : 0;
+    if (war && n % 16 === 0) { // hver fjerde runde er det bare hendene og bassen, så trommene ikke går i ring
+      this.turns = step >= 2 ? (this.turns ?? 0) + 1 : 0;
+      this.layer = step >= 2 && (this.turns % 4 || this.war === 'siste') ? this.war || 0 : 0;
+    }
     const layer = war && step >= 2 ? this.layer : 0;
     if (layer === 'siste') { if (n % 8 === 0) this.loop(war.last, at, 8 * beat); }
     else if (layer && n % 16 === 0) this.phrase(war.layers[layer - 1][0], at, war.layers[layer - 1][1]);
