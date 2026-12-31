@@ -7,9 +7,9 @@ const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const asked = new URLSearchParams(location.search);
 const ROOMS = (LOCAL && asked.get('rom')) || 'wss://ape-rom.apeduction.workers.dev'; // som HOME i verden/rom.js
 const WHY = { 4001: 'The room is full. There is space for four.', 4002: 'No room with that code.', 4003: 'The room is locked.', 4004: 'You were taken out.', 4005: 'Too many tries. Wait a minute.', 4006: 'Load this page again.', 4009: 'The rooms are closed right now.' };
-const GONE = 4002;
+const [GONE, MANY] = [4002, 4005];
 const CELL = 2; // meter per rute, som i bane.js
-const AGAIN = [2, 3, 5, 8, 12, 20]; // sekunder mellom forsøkene når forbindelsen ryker
+const AGAIN = [2, 3, 5, 5, 5, 8, 8, 8, 12, 12, 20]; // sekunder mellom forsøkene når forbindelsen ryker
 
 const icon = (d) => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
 // spot er at du må peke på kartet først.
@@ -46,7 +46,7 @@ const digits = (text) => text.replace(/\D/g, '').slice(0, 6);
 
 // --- Rommet ---
 
-const net = { line: null, seat: null, host: null, code: '', tries: 0, beat: 0, retry: 0, silent: 0, hello: null, folk: new Map() };
+const net = { line: null, seat: null, host: null, code: '', tries: 0, beat: 0, retry: 0, silent: 0, hello: null, pass: null, folk: new Map() };
 
 function join() {
   clearTimeout(net.retry);
@@ -83,7 +83,7 @@ function stop(problem = '') {
 
 function lost(code) {
   const been = net.tries > 0 || net.host !== null || ['studio', 'spill'].includes(document.body.dataset.page);
-  if ((WHY[code] && !(code === GONE && been)) || net.tries >= AGAIN.length || !been) { stop(WHY[code] ?? 'No contact. Try again.'); return; }
+  if ((WHY[code] && !([GONE, MANY].includes(code) && been)) || net.tries >= AGAIN.length || !been) { stop(WHY[code] ?? 'No contact. Try again.'); return; }
   drop();
   eyes.shut();
   waits('Lost the signal', 'Trying to get back to the game.');
@@ -100,7 +100,7 @@ function take(m) {
     net.hello = m;
     net.folk = new Map((m.who ?? []).map((p) => [p.seat, p]));
     if (m.boss === m.seat) { net.tries ||= 1; lost(GONE); return; } // ingen spiller her. Siden skal aldri holde et rom åpent alene
-    net.line.send(JSON.stringify({ t: 'jeg', me: { tv: 1 } }));
+    net.line.send(JSON.stringify({ t: 'jeg', me: { tv: 1, ...(net.pass && { r: net.pass }) } }));
     waits('Calling the studio', '');
     net.silent = setTimeout(() => stop('This game cannot be on TV yet. It needs the newest version.'), 6000);
   }
@@ -122,7 +122,10 @@ function hear(d, from) {
   if (d.a === 'av') { if (net.host === null && document.body.dataset.page === 'vent') { stop('TV is not turned on in this game.'); } return; }
   if (d.a === 'vent' && net.host === null) { clearTimeout(net.silent); net.tries = 0; waits('Waiting for a yes', 'The player opens the pause menu and presses LET THE TV BOSS IN.'); return; }
   if (d.a === 'opptatt') { stop('This show already has a TV boss.'); return; }
-  if (d.a === 'nei') { if (net.host === null || from === net.host) stop('The player said no this time.'); return; }
+  if (d.a === 'nei') { net.pass = null; if (net.host === null || from === net.host) stop('The player said no this time.'); return; }
+  // Beviset gjør at spillet slipper oss inn igjen uten å spørre hvis nettet ryker.
+  if (d.a === 'ja' && (net.host === null || from === net.host) && typeof d.r === 'string') { net.pass = d.r; net.line.send(JSON.stringify({ t: 'jeg', me: { tv: 1, r: d.r } })); }
+  if (d.a === 'ja' && from === net.host) { app.equip(); tell({ a: 'kart?' }, net.host); eyes.ask(); return; } // spillet mistet nettet, men ikke vi
   if (d.a === 'ja' && net.host === null) { clearTimeout(net.silent); net.host = from; net.tries = 0; show.begin(); app.begin((what) => tell(what, net.host)); page('spill'); spill.begin(); awake(); return; }
   if (from !== net.host) return;
   if (d.a === 'kart') show.map(d);
