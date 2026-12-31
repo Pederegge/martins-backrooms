@@ -3,7 +3,7 @@
 //
 // Alt er i meter. x går mot øst og z mot sør. Leiren er i midten, lagunen i nord, byggeplassen i vest, kjempetrærne i øst,
 // soppskogen i sørøst og ruinene i sørvest.
-import { town } from './lyktekart.js';
+import { town, mountainside } from './lyktekart.js';
 import { CELL } from './bane.js';
 import { addSecrets } from './skjult.js';
 import { Height } from './hemmelig.js';
@@ -496,10 +496,24 @@ const stakes = (land) => [[-1.5, -0.1, 0.28], [-1.95, -0.35, 0.28], [-2.4, -0.6,
 });
 
 // race er sant når hinderløypa er med.
+// Steinene rundt foten av klippene og langs vannet: x, z, størrelsen og nummeret.
+export const PEBBLES = Array.from({ length: 150 }, (_, i) => {
+  const near = CLIFFS[i % CLIFFS.length], t = roll(i * 7);
+  const [x, z] = [[near.x0 + (near.x1 - near.x0) * t, near.z1 + 0.5], [near.x1 + 0.5, near.z0 + (near.z1 - near.z0) * t], [near.x0 - 0.5, near.z0 + (near.z1 - near.z0) * t], [near.x0 + (near.x1 - near.x0) * t, near.z0 - 0.5]][Math.floor(roll(i * 3) * 4)];
+  return [x, z, 0.25 + 0.5 * roll(i * 5), i];
+}).filter(([x, z]) => !CLIFFS.some((q) => x > q.x0 - 0.2 && x < q.x1 + 0.2 && z > q.z0 - 0.2 && z < q.z1 + 0.2) && !(Math.abs(x - 73) < 4 && z > 14 && z < 22));
+// Steinene som er falt ned rundt ruinen. a er hvilken vei de ligger fra midten.
+export const FALLEN = Array.from({ length: 26 }, (_, i) => {
+  const a = roll(i * 3) * 6.28, r = 15 + 5 * roll(i * 7);
+  return { x: RUIN.x + Math.cos(a) * r, z: RUIN.z + Math.sin(a) * r, size: 0.6 + 0.5 * roll(i), a, i };
+}).filter(({ x, z }) => toPath(x, z) >= 2 && Math.abs(z - RUIN.z) >= 2.4);
+
 export function trunksOf(race = true) {
   const land = (x, z) => ground.at(x, z);
   const tower = ferd.TOWER;
   return [
+    ...PEBBLES.filter(([, , size]) => size > 0.4).map(([x, z, size]) => ({ x, z, r: size * 0.85, top: land(x, z) + size * 0.55, stand: true })),
+    ...FALLEN.map(({ x, z, size }) => ({ x, z, r: size * 0.85, top: land(x, z) + 0.12 + size * 0.62, stand: true })),
     ...TREES.filter((t) => !t.ring).map((t) => ({ x: t.x, z: t.z, r: t.r, top: land(t.x, t.z) + t.tall, tree: true })),
     ...PALMS.map((t) => ({ x: t.x, z: t.z, r: 0.24, top: land(t.x, t.z) + t.tall, stand: true, wide: 0.45 })),
     ...GIANTS.map(([x, z, , r]) => ({ x, z, r, top: GIANT, tree: true })),
@@ -522,7 +536,7 @@ export async function wildMap({ name, key, start, gate, chapter }) {
   const race = key === 'jungel'; // i de andre modusene her er løypa borte, så de har plass til sitt
   const bane = new Wild({ name, key, start, pieces: race ? PIECES : PIECES.filter((p) => !p.course), trunks: trunksOf(race), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
   bane.race = race;
-  if (race) { bane.crown(); for (const w of TOWN.walls) bane.raise(w); }
+  if (race) { bane.crown(); for (const w of [...TOWN.walls, ...mountainside()]) bane.raise(w); }
   for (const w of curbs()) bane.raise(w);
   addSecrets(bane);
   bane.air = 'dag';
