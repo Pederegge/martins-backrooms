@@ -26,7 +26,7 @@ const from = process.env.START === 'martins-kart' ? undefined : process.env.STAR
       await s.run(70, { until: "game.quest.finale?.part === 'vindu'" }); // skipet flyr inn over fjellene først, se kommer.js
       await s.run(200, { until: "game.bane.key === 'martins-kart' && !game.quest.finale && !game.trip" }); await ev(() => { T.each = null; T.keys(); });
     },
-    'martins-kart': () => loops(70, async () => {
+    'martins-kart': () => loops(200, async () => {
       const r = await ev(async () => { const g = T.game, q = g.quest; if ((g.bane.key ?? 'martins-kart') !== 'martins-kart') return 'ut'; let goal, what; const bits = q.items.filter((i) => i.kind === 'bit' && !i.taken); const len = (p) => T.path(p.x, p.z)?.length ?? 999;
         if (q.key) { const p = g.bane.things.find((t) => t.type === 'portal' && t.locked); goal = { x: (p.x + .5) * 2, z: (p.y + .5) * 2 }; what = 'port'; } else if (bits.length) { bits.sort((a, b) => len(a.home) - len(b.home)); goal = bits[0].home; what = 'bit'; } else { goal = q.table.position; what = 'bord'; }
         const n0 = q.carried.size + q.placed.size; await N.go(goal.x, goal.z, { limit: 9, near: what === 'bord' ? 1.6 : 0.3, until: what === 'bit' ? `game.quest.carried.size+game.quest.placed.size>${n0}` : undefined }); if (q.winds) { T.keys('KeyE'); await T.run(3); T.keys(); } if (q.seized?.busy) await T.run(1); }); // nøkkelen vris om ved bordet, og Kiki bæres gjennom porten, og den slipper deg inn etterpå

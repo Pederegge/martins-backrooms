@@ -273,6 +273,7 @@ export class Copies {
     if (this.free) return this.bold === undefined ? [this.kiki.goal] : [];
     const sure = this.quest.help.much > SURE;
     const next = this.rooms.find((r) => !r.done);
+    if (!next) return []; // den siste er funnet, men Bo er ikke ute ennå
     if (next.gate && !next.opening) return [next.lock.at];
     return [sure ? next.booths.find((b) => b.real).at : next.centre];
   }
