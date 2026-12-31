@@ -45,6 +45,7 @@ export class Studio extends Stage {
     const { Judge, opens } = this;
     if (show.ratings?.constructor !== Judge) show.ratings = new Judge({ first: power(kit, 'fans', 'first'), owns: Object.keys(opens).filter((k) => kit[k] > 0) });
     chapter.booker = this;
+    if (this.dares && this.part === 'pause' && !chapter.net.follows) chapter.wait = Math.max(chapter.wait, THINKS); // kommer Produsenten rett før bølgen, skal den også rekke å sette ut
   }
 
   // Det som er annerledes i de andre kampene, se tvborg.js og tvboss.js: hvem som regner ut seertallet, hva som må åpnes, og alt Produsenten kan gjøre.

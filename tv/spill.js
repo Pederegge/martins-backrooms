@@ -8,6 +8,7 @@ import { rank, stars } from './lager.js';
 import { I, body, costOf, face, kindOf, mon, nameOfCard, pic, priceToGet, saysOf, svg } from './kortet.js';
 import { DYE, Field, picture } from './kartet.js';
 import { album, critics, tipOf } from './avis.js';
+import { GEAR, SHAPES, farOf, kindsFor, mostOf, opens, priceOf as gearPrice } from '../verden/borgliste.js';
 import { GAMES } from './minispill.js';
 import { Help } from './hjelp.js';
 import { at as frameAt, lasts } from './reprise.js';
@@ -27,28 +28,25 @@ let tab = 0, chosen = null, big = 'kart', spot = null, aim = null, asked = null;
 let link = { page() {}, leave() {}, plan: () => null }; // det tv.js gir oss
 const clockNow = () => performance.now() / 1000;
 
-// Det som kan bygges i Build to survive, som GEAR i verden/forsvar.js. Prisene kommer fra spillet.
-const GEAR = {
-  darts: { name: 'Darts', note: 'Fast shots', price: 30, far: 11, ends: { tre: ['Triple darts', 'Three at once'], sov: ['Sleepy darts', 'Slows them'] } },
-  coconuts: { name: 'Coconuts', note: 'Hits many', price: 35, far: 12, ends: { ild: ['Fire nuts', 'Burns them'], mer: ['Big boom', 'Hits even more'] } },
-  spikes: { name: 'Spikes', note: 'Hurts feet', price: 20, path: true, far: 1.35, ends: { ild: ['Fire pit', 'Sets them on fire'], mer: ['Big spikes', 'Hurts double'] } },
-  honey: { name: 'Honey', note: 'Slows them', price: 15, path: true, far: 1.9, ends: { bier: ['Honey bees', 'They sting!'], mer: ['Super sticky', 'Almost stuck'] } },
-  wall: { name: 'Wall', note: 'Stops them', price: 25, path: true, far: 0, ends: { torn: ['Thorn wall', 'Hits back'], mer: ['Giant wall', 'Twice as strong'] } },
-};
-const LOOKS = ['spikes', 'honey', 'wall', 'coconuts', 'darts']; // rekkene i taarn.webp
+// Det som kan bygges i Build to survive, står i ../verden/borgliste.js. Fanene er formen på plassen det kan stå på.
+const KINDS3 = ['sti', 'tårn', 'leir'], SPOTS = { sti: 'a glowing square on a path', tårn: 'a glowing circle beside a path', leir: 'a glowing tent by the nest' };
+const calm = (words) => words[0] + words.slice(1).toLowerCase();   // lista har navnene med store bokstaver
+const shapeOf = (k) => SHAPES[GEAR[k].shape].n;
+const LOOKS = ['spikes', 'honey', 'wall', 'coconuts', 'darts'], NEW = ['water', 'storm', 'bigbow', 'mill', 'drum', 'camp', 'forge']; // rekkene i taarn.webp, og bildene bortover i bygg.webp
+const lookOf = (k) => (NEW.includes(k) ? `background-image: url(bilder/bygg.webp), radial-gradient(#8fae3a, #47651a); background-size: 700% 100%, auto; background-position: ${NEW.indexOf(k) * 100 / 6}% 0, 0 0` : `background-position: 0 ${LOOKS.indexOf(k) * 25}%`);
 const LEVELS = [['Banana walk', 'Slow monsters. Good for a first try.', '#4f8a22'], ['Jungle night', 'The way it was made.', '#1c7f8c'], ['Wild', 'Tougher, faster, and louder.', '#b5660c'], ['Savage', 'You both have to be good.', '#c8432a'], ['Legend', 'Almost nobody gets through this.', '#7a2ea0']];
 const WINS = ['The nest is safe', 'What a night!', 'WILD victory!', 'SAVAGE victory!', 'LEGENDS!'];
 const MOOD = [[80, 'WILD!'], [58, 'Loud'], [36, 'Warm'], [16, 'Quiet'], [0, 'Asleep']];
 const SAND = [[25.6, 20.6], [40.4, 20.6], [46.6, 27], [46.6, 38.4], [39.6, 45.6], [26.4, 45.6], [19.4, 38.4], [19.4, 27]]; // sanden i arenaen
 const POOL = [[30, 28], [36, 28], [36, 30], [38, 30], [38, 36], [36, 36], [36, 38], [30, 38], [30, 36], [28, 36], [28, 30], [30, 30]]; // vannet midt i
-const isGear = (k) => Object.hasOwn(GEAR, k); const priceOf = (k) => (isGear(k) ? d?.x?.o?.[k] ?? GEAR[k].price : app.price(k) ?? costOf(k, own()));
+const isGear = (k) => Object.hasOwn(GEAR, k); const priceOf = (k, high = false) => (isGear(k) ? gearPrice(k, 0, high) : app.price(k) ?? costOf(k, own()));
 
 // --- Kampen ---
 
 const waitOf = (k, s) => (mon(k) ? s.x.s === 'slag' && !k.startsWith('b_') ? 'en' : 'neste' : k.startsWith('m_') ? s.x.s === 'slag' ? 'mutant' : 'neste' : k);
 // Hvorfor kortet ikke går nå, eller null.
 function stops(k) {
-  if (isGear(k)) { const less = priceOf(k) - d.x.g[2]; return less > 0 ? `${less} more bananas` : null; }
+  if (isGear(k)) { if (!opens(k, d.e + 1)) return `Comes in wave ${GEAR[k].from}`; if (mostOf(k) === 1 && d.x.d.some((b) => b[2] === k)) return 'You have one'; const less = priceOf(k) - d.x.g[2]; return less > 0 ? `${less} more scrap` : null; }
   const m = messageOf(k, d); if (typeof m === 'string') return m;
   if (['skall', 'raseri', 'reklame'].includes(k) && d.x.s !== 'slag') return 'Save it for the fight'; if (k.startsWith('m_') && d.x.s === 'slag' && !d.m.length) return 'Nobody to change yet';
   if (k === 'liv' && d.h >= 5) return 'The ape has enough lives'; if (k === 'skall' && d.j.length >= power(own(), 'skall', 'most')) return 'One peel at a time'; if (!d.l && !mon(k) && !k.startsWith('m_')) return 'Not right now';
@@ -60,7 +58,7 @@ const pairs = (k) => COMBOS.some((c) => !had.has(c.k) && late.some((o) => (suits
 
 // Hva kortet må legges på: en plass, en av stiene, sanden, et monster eller ingenting.
 const wants = (k) => (isGear(k) ? 'plass' : k.startsWith('a_') ? (stage === 'build' ? 'sti' : 'sand') : k.startsWith('m_') ? (d?.x?.s === 'slag' ? 'monster' : null) : k === 'skall' ? (stage === 'build' ? 'sti' : 'sand') : ['liv', 'evne'].includes(k) ? 'sand' : null);
-const asks = (k) => ({ plass: GEAR[k]?.path ? 'Put it on a glowing spot on a path' : 'Put it on a glowing spot beside a path', sti: k === 'skall' ? 'Drop it on a path' : 'Put it on the path it should come down', sand: SHOOTS[k] ? 'It shoots. Put it far from the ape' : k.startsWith('a_') ? 'Put it where it should come up' : 'Put it where it should land', monster: 'Put it on the monster to change' }[wants(k)] ?? '');
+const asks = (k) => ({ plass: isGear(k) ? `Put it on ${SPOTS[GEAR[k].shape]}` : '', sti: k === 'skall' ? 'Drop it on a path' : 'Put it on the path it should come down', sand: SHOOTS[k] ? 'It shoots. Put it far from the ape' : k.startsWith('a_') ? 'Put it where it should come up' : 'Put it where it should land', monster: 'Put it on the monster to change' }[wants(k)] ?? '');
 const hint = (() => { let t; return (words, bad = false, ms = 2600) => { const h = $('#sier'); h.textContent = words; h.className = bad ? 'bad' : ''; clearTimeout(t); if (words && ms) t = setTimeout(() => { said = false; advise(); }, ms); said = Boolean(words); if (!words) advise(); }; })();
 // Hjelpen underveis, fra hjelp.js: ett råd om gangen, og det den peker på, lyser. En beskjed om noe du nettopp gjorde, går foran.
 const help = new Help(); let said = false;
@@ -75,19 +73,19 @@ const SHOOTS = { a_bueskytter: [3, 16], a_pistolvakt: [2, 12], a_rakettbamse: [3
 const AIM = svg('<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>');
 const tile = (k, i, cls = '') => `<button type="button" class="brikk ${kindOf(k)} ${cls}" data-k="${k}" data-i="${i}" aria-label="${nameOfCard(k)}, ${costOf(k, own())} coins. ${saysOf(k)}"><img src="${pic(k)}" alt=""><b>${nameOfCard(k)}</b><em>${costOf(k, own())}</em>${SHOOTS[k] ? `<i class="sikter">${AIM}</i>` : ''}</button>`;
 const aid = (k, i, name, cls = '') => `<button type="button" class="hjelp ${cls}" data-k="${k}" data-i="${i}" aria-label="${nameOfCard(k)}, ${costOf(k, own())} coins. ${saysOf(k)}"><img src="${pic(k)}" alt=""><span>${name}<small>${costOf(k, own()) || 'Free'}</small></span></button>`;
-const gearTile = (k) => { const g = GEAR[k]; return `<button type="button" class="brikk bygg ${g.path ? 'sti' : ''}" data-k="${k}" aria-label="${g.name}, ${priceOf(k)} bananas. ${g.note}"><span class="tn" style="background-position: 0 ${LOOKS.indexOf(k) * 25}%"></span><b>${g.name}</b><em>${priceOf(k)}</em></button>`; };
-const building = () => stage === 'build' && tab === 0;
+const gearTile = (k) => { const g = GEAR[k], shut = !opens(k, d.e + 1); return `<button type="button" class="brikk bygg ${g.shape === 'sti' ? 'sti' : ''}" data-k="${k}" aria-label="${calm(g.name)}, ${priceOf(k)} scrap. ${g.note}"><span class="tn" style="${lookOf(k)}"></span><b>${calm(g.name)}<small>${shut ? `Wave ${g.from}` : g.note}</small></b><em>${priceOf(k)}</em></button>`; };
+const building = () => stage === 'build' && tab < 3;
 const lead = () => (d?.x?.b && !d.x.y && d.x.s !== 'slag' && app.boss && typeof messageOf(app.boss, d) !== 'string' ? app.boss : null); // bossen som kan settes inn nå
 const AIDS = { skall: 'Banana', liv: 'Life', nott: 'Coconut' };
 // Nederst: de fem, og under dem mynter, hjelp og vrien. I Build to survive er det du kan bygge først, og de fem bak en knapp.
 function row() {
   if (!stage) return; const hand = app.hand, chief = building() ? null : lead();
-  $('#faner').hidden = stage !== 'build'; $('#faner').innerHTML = stage === 'build' ? ['Build', 'Monsters'].map((n, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('') : '';
-  const list = building() ? Object.keys(GEAR).map(gearTile) : (hand?.crew ?? []).map((k, i) => tile(k, i)); if (chief) list.unshift(tile(chief, 'boss', 'tips'));
+  $('#faner').hidden = stage !== 'build'; $('#faner').innerHTML = stage === 'build' ? ['Traps', 'Towers', 'Camp', 'Monsters'].map((n, i) => `<button type="button" data-tab="${i}" aria-pressed="${i === tab}">${n}</button>`).join('') : '';
+  const list = building() ? kindsFor(KINDS3[tab]).map(gearTile) : (hand?.crew ?? []).map((k, i) => tile(k, i)); if (chief) list.unshift(tile(chief, 'boss', 'tips'));
   const first = hand?.crew.length ?? 0, aids = building() || !hand ? '' : hand.help.map((k, n) => aid(k, first + n, AIDS[k])).join('') + (hand.twist ? aid(hand.twist, first + hand.help.length, nameOfCard(hand.twist), 'vri') : '');
   $('#rad').innerHTML = `<div class="fem5" style="--n:${list.length}">${list.join('')}</div><div class="fot"><span class="pung"><i></i><b></b></span>${aids}</div>`; row.key = keyOf(); dim();
 }
-const keyOf = () => [stage, tab, building() ? '' : app.hand?.cards.join(), building() ? '' : lead()].join('|');
+const keyOf = () => [stage, tab, building() ? d.e : app.hand?.cards.join(), building() ? '' : lead()].join('|');
 function dim() {
   if (!d?.x || !$('.pung b')) return; const ban = building(), tip = !ban && idle > 14 ? tipCard() : -1; $('.pung i').className = ban ? 'ban' : 'mynt'; $('.pung b').textContent = ban ? d.x.g[2] : d.w;
   $$('#rad [data-k]').forEach((e) => { const { k, i } = e.dataset; e.classList.toggle('dyr2', Boolean(stops(k))); e.classList.toggle('ute', mon(k) && (d.x.v ?? []).includes(k.slice(2)) && d.x.s !== 'slag'); e.classList.toggle('valgt', chosen !== null && chosen.k === k && String(chosen.i) === String(i)); if (!ban && i !== 'boss') e.classList.toggle('tips', Number(i) === tip); });
@@ -131,7 +129,7 @@ const inSand = (x, z) => SAND.every((b, i) => { const a = SAND.at(i - 1); return
 function target(px, py, k = chosen?.k) {
   const [x, z] = field.ground_(px, py), want = wants(k), far = 7;
   if (want === 'monster') { const i = field.foeAt(px, py), f = i === null ? null : [...field.figures.values()].find((o) => o.foe === i && !o.ape); return f ? { ok: true, i, x: f.x, z: f.z } : { ok: false, x, z, why: d.m.length ? 'Closer to a monster' : 'No monsters out there yet' }; }
-  if (want === 'plass') { const q = free(link.plan()?.i ?? [], k).map(([o]) => [Math.hypot(o[0] - x, o[1] - z), o]).sort((a, b) => a[0] - b[0])[0]; return q && q[0] < far ? { ok: true, x: q[1][0], z: q[1][1] } : { ok: false, x, z, why: q ? `${GEAR[k].name} go on a glowing spot` : 'Every spot is taken' }; }
+  if (want === 'plass') { const q = free(link.plan()?.i ?? [], k).map(([o]) => [Math.hypot(o[0] - x, o[1] - z), o]).sort((a, b) => a[0] - b[0])[0]; return q && q[0] < far ? { ok: true, x: q[1][0], z: q[1][1], high: Boolean(q[1][3]) } : { ok: false, x, z, why: q ? `Put it on ${SPOTS[GEAR[k].shape]}` : 'Every spot is taken' }; }
   if (want === 'sti') { const q = (link.plan()?.l ?? []).map((l, n) => [...nearestOn(l, x, z), n]).sort((a, b) => a[0] - b[0])[0]; return q && q[0] < far + 2 ? { ok: true, x: q[1], z: q[2], lane: q[3] } : { ok: false, x, z, why: 'Drop it on a path' }; }
   if (want === 'sand') {
     let [u, v] = [x, z]; if (!inSand(u, v)) { const q = nearestOn(SAND, u, v, true); if (q[0] > 5) return { ok: false, x, z, why: 'Drop it on the sand' }; [, u, v] = q; }
@@ -197,13 +195,19 @@ function lay(k, i, ok) {
 function built() {
   const box = $('#bygd'), b = spot === null ? null : d?.x?.d?.find((o) => o[5] === spot); box.hidden = !b; if (!b) { spot = null; built.key = ''; return; }
   const [x, z, kind, lvl, , i, price, gets, ends] = b, g = GEAR[kind], coins = d.x.g[2], key = [i, lvl, coins >= price].join(); if (key === built.key) return; built.key = key; const tag = (n) => `<span class="p">${n}<i class="ban"></i></span>`, no = coins < price ? 'disabled' : '';
-  box.innerHTML = `<h3>${g.name}<small>Level ${lvl} of 3</small></h3><div>${ends ? ends.map((t) => `<button type="button" data-opp="${t}" ${no}>${g.ends[t]?.[0] ?? 'Stronger'} ${tag(price)}<small>${g.ends[t]?.[1] ?? ''}</small></button>`).join('') : lvl < 3 ? `<button type="button" data-opp ${no}>Make it stronger ${tag(price)}<small>Level ${lvl + 1}</small></button>` : ''}<button type="button" class="ro" data-ned>Take down<small>${tag(`+${gets}`)}</small></button></div>`;
-  box.onclick = (e) => { const o = e.target.closest('[data-opp]'), n = e.target.closest('[data-ned]'); if (o) { if (o.dataset.opp) field.ends[i] = Object.keys(g.ends).indexOf(o.dataset.opp); app.tell?.({ a: 'gjor', k: 'opp', i, ...(o.dataset.opp && { t: o.dataset.opp }) }); buzz(16); } else if (n) { app.tell?.({ a: 'gjor', k: 'selg', i }); field.poof(x, z, '#c98a56'); spot = null; built(); } };
+  const top = mostOf(kind), end = (t) => g.ends?.find((o) => o.key === t);
+  box.innerHTML = `<h3>${calm(g.name)}<small>${top > 1 ? `Level ${lvl} of ${top}` : g.note}</small></h3><div>${ends ? ends.map((t) => `<button type="button" data-opp="${t}" ${no}>${end(t) ? calm(end(t).name) : 'Stronger'} ${tag(price)}<small>${end(t)?.note ?? ''}</small></button>`).join('') : lvl < top ? `<button type="button" data-opp ${no}>Make it stronger ${tag(price)}<small>Level ${lvl + 1}</small></button>` : ''}<button type="button" class="ro" data-ned>Take down<small>${tag(`+${gets}`)}</small></button></div>`;
+  box.onclick = (e) => { const o = e.target.closest('[data-opp]'), n = e.target.closest('[data-ned]'); if (o) { if (o.dataset.opp) field.ends[i] = g.ends.findIndex((q) => q.key === o.dataset.opp); app.tell?.({ a: 'gjor', k: 'opp', i, ...(o.dataset.opp && { t: o.dataset.opp }) }); buzz(16); } else if (n) { app.tell?.({ a: 'gjor', k: 'selg', i }); field.poof(x, z, '#c98a56'); spot = null; built(); } };
 }
 
 // --- Det som lyser på kartet ---
 
-const free = (slots, k) => slots.map((q, i) => [q, i]).filter(([q, i]) => Boolean(q[2]) === Boolean(GEAR[k].path) && !d.x.d.some((b) => b[5] === i));
+const free = (slots, k) => slots.map((q, i) => [q, i]).filter(([q, i]) => q[2] === shapeOf(k) && !d.x.d.some((b) => b[5] === i));
+// Plassen har formen til det som kan stå der: firkant på stien, runding for tårn, telt ved reiret. En høy plass har en stjerne: derfra rekker tårnet lenger, og det koster litt mer.
+function place3(f, [x, z, shape, high], beat) {
+  const { pen, unit } = f, [a, b] = f.spot(x, z), r = Math.max(9, unit * 1.15); pen.beginPath(); if (shape === 1) pen.rect(a - r, b - r * .8, 2 * r, 1.6 * r); else if (shape === 2) { pen.moveTo(a, b - r * 1.2); pen.lineTo(a + r * 1.2, b + r * .8); pen.lineTo(a - r * 1.2, b + r * .8); pen.closePath(); } else pen.ellipse(a, b, r, r * .9, 0, 0, 7);
+  pen.fillStyle = `rgba(190,255,120,${.25 + .3 * beat})`; pen.fill(); pen.strokeStyle = '#f0ffd0'; pen.stroke(); if (high) f.text('★', a, b + 5, 15, '#ffd97a');
+}
 function under(f) {
   if (!d?.x) return; const { pen } = f, plan = link.plan(), beat = .55 + .35 * Math.sin(f.time * 5), k = chosen?.k, want = k && wants(k); const flat = f.place === 'arena' ? .68 : .9;
   const oval = (x, z, r, fill, line) => { const [a, b] = f.spot(x, z), q = r * f.unit; pen.beginPath(); pen.ellipse(a, b, q, q * flat, 0, 0, 7); if (fill) { pen.fillStyle = fill; pen.fill(); } if (line) { pen.strokeStyle = line; pen.stroke(); } };
@@ -213,9 +217,9 @@ function under(f) {
     if (SHOOTS[k] && at && f.figures.size) { const me = [...f.figures.values()].find((o) => o.ape); if (me) reach(f, k, at, me); }
     const { v, p = [] } = d.x; if (d.x.s !== 'slag') (v ?? []).forEach((q, i) => p[i] && !(chosen?.i === MOVES && k === `a_${q}` && aim) && f.thing([p[i][0], p[i][1], q]));
   } else {
-    if (want === 'plass') for (const [q] of free(plan?.i ?? [], k)) oval(q[0], q[1], 1.2, `rgba(190,255,120,${.25 + .3 * beat})`, '#f0ffd0');
+    if (want === 'plass') for (const [q] of free(plan?.i ?? [], k)) place3(f, q, beat);
     if (want === 'sti') for (const [n, l] of (plan?.l ?? []).entries()) { pen.save(); pen.globalAlpha = aim?.ok ? (aim.lane === n ? .9 : .15) : .35 + .3 * beat; pen.strokeStyle = '#ffb02e'; pen.lineWidth = f.unit * .8; pen.lineCap = pen.lineJoin = 'round'; pen.beginPath(); for (const p of l) pen.lineTo(...f.spot(...p)); pen.stroke(); pen.restore(); }
-    const b = spot !== null && d.x.d.find((o) => o[5] === spot); const see = b ? [b[0], b[1], GEAR[b[2]].far] : at && want === 'plass' && !GEAR[k].path ? [...at, GEAR[k].far] : null; if (see) { const [a, c] = f.spot(see[0], see[1]), [e] = f.spot(see[0], see[1] + (see[2] || 2)); pen.beginPath(); pen.ellipse(a, c, e - a, (e - a) * .9, 0, 0, 7); pen.fillStyle = '#ffffff22'; pen.fill(); pen.lineWidth = 2; pen.strokeStyle = '#ffffffb0'; pen.stroke(); }
+    const b = spot !== null && d.x.d.find((o) => o[5] === spot); const see = b ? [b[0], b[1], farOf(b[2], Boolean(plan?.i[b[5]]?.[3]))] : at && want === 'plass' && GEAR[k].every ? [...at, farOf(k, aim.high)] : null; if (see) { const [a, c] = f.spot(see[0], see[1]), [e] = f.spot(see[0], see[1] + (see[2] || 2)); pen.beginPath(); pen.ellipse(a, c, e - a, (e - a) * .9, 0, 0, 7); pen.fillStyle = '#ffffff22'; pen.fill(); pen.lineWidth = 2; pen.strokeStyle = '#ffffffb0'; pen.stroke(); }
   }
   if (aim) { const n = isGear(k) ? 1.5 : want === 'monster' ? 1.5 : 1.1; oval(aim.x, aim.z, n, aim.ok ? '#d8ff9a66' : '#ff3a1e55', aim.ok ? '#f4ffd8' : '#ff7a5a'); oval(aim.x, aim.z, n * (.35 + .5 * ((f.time * 1.4) % 1)), null, aim.ok ? '#ffffffb0' : '#ff7a5a80'); }
   if (want === 'monster') for (const o of f.figures.values()) if (!o.ape && !o.strain) oval(o.x, o.z, 1 + .12 * beat, null, DYE[k.slice(2)]);
@@ -232,7 +236,7 @@ function above(f) {
 // Fellene ligger på tvers av stien.
 function lean(x, z) { let best = [1e9, 0]; for (const l of link.plan()?.l ?? []) for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))), far = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); if (far < best[0]) best = [far, Math.atan2(dz, dx)]; } const a = best[1]; return best[0] > 1.5 ? 0 : a > Math.PI / 2 ? a - Math.PI : a < -Math.PI / 2 ? a + Math.PI : a; }
 // Spillet sier ikke hvem tårnene skyter på. Mister noen helse nær et tårn, var det tårnet.
-function volleys(was) { if (!was?.x?.d?.length) return; for (const m of d.m) { const o = was.m.find((q) => q[6] === m[6] && q[4] === m[4]); if (!o || m[5] >= o[5] || d.p.some((a) => Math.hypot(a[0] - m[0], a[1] - m[1]) < 3)) continue; const t = d.x.d.filter((b) => ['darts', 'coconuts'].includes(b[2])).map((b) => [Math.hypot(b[0] - m[0], b[1] - m[1]), b]).filter(([far, b]) => far < GEAR[b[2]].far + 1).sort((a, b) => a[0] - b[0])[0]; if (t) field.shoot([t[1][0], t[1][1]], [m[0], m[1]], t[1][2] === 'coconuts' ? 'nut' : 'dart', t[1][2] === 'coconuts' ? .5 : .22); } }
+function volleys(was) { if (!was?.x?.d?.length) return; for (const m of d.m) { const o = was.m.find((q) => q[6] === m[6] && q[4] === m[4]); if (!o || m[5] >= o[5] || d.p.some((a) => Math.hypot(a[0] - m[0], a[1] - m[1]) < 3)) continue; const t = d.x.d.filter((b) => GEAR[b[2]].every).map((b) => [Math.hypot(b[0] - m[0], b[1] - m[1]), b]).filter(([far, b]) => far < GEAR[b[2]].far + 1).sort((a, b) => a[0] - b[0])[0]; if (t) field.shoot([t[1][0], t[1][1]], [m[0], m[1]], t[1][2] === 'coconuts' ? 'nut' : 'dart', t[1][2] === 'coconuts' ? .5 : .22); } }
 
 // --- Hvordan det står ---
 
@@ -252,12 +256,12 @@ function between() {
   const box = $('#mellom'), hand = app.hand; const calm = d?.x && d.x.s !== 'slag' && !d.z && !(d.x.l?.[1]) && !levels && clockNow() - wonAt > 9;
   if (calm && hand && d.e > 0 && offered !== d.e) { offered = d.e; hand.offer(d, own()); }
   if (!calm && hand?.offers.length) hand.offers = [];
-  const twists = calm && hand?.offers.length > 1, dare = calm && !twists && !chosen && d.x.z; const show = big !== 'kart' ? '' : twists ? 'vrier' : dare ? 'sats' : ''; $('#midten').dataset.mellom = show; box.hidden = !show;
+  const twists = calm && hand?.offers.length > 1, dare = calm && !twists && !chosen && d.x.z; const show = big !== 'kart' ? '' : twists ? 'vrier' : dare ? 'sats' : ''; $('#midten').dataset.mellom = show; box.hidden = !show; const rest = d?.x?.z && d.x.s !== 'slag' ? '1' : ''; if (($('#midten').dataset.rolig ?? '') !== rest) { $('#midten').dataset.rolig = rest; field?.fit(); }
   if (!show) { between.key = ''; return; }
   const v = d.x.v ?? [], key = twists ? `v${offered}${hand.offers.map((o) => `${o.k}${price(o.k) > d.w}`)}` : `s${d.x.z[0]}${v.length}${d.x.s}${d.x.b}`; if (key === between.key) { const b = $('#slipp i', box); if (b) b.textContent = d.x.w; return; } between.key = key;
   if (twists) { box.innerHTML = `<h2>${cleared || `${named()} is over`}</h2><p>Pick one twist for the next one.</p>${hand.offers.map(({ k, why }) => `<button type="button" class="vri3" data-vri="${k}" ${price(k) > d.w && k.startsWith('m_') ? 'disabled' : ''}><img src="${pic(k)}" alt=""><span><b>${nameOfCard(k)}</b>${saysOf(k)}<small>${why}</small></span><em>${price(k) || 'Free'}</em></button>`).join('')}<button type="button" class="hopp" data-vri="">No twist this time</button>`; return; }
-  const [bet, , , , pays] = d.x.z; const say = d.x.b && v.length < 1 ? 'A boss is next! It locks your points.' : v.length ? `${v.length} of ${GATE} are out. Drag them to a better spot.` : 'Drag monsters onto the sand.';
-  box.innerHTML = `<p class="raad2">${say}</p><h3>How much can the ape handle?</h3><div class="satser">${DARES.map(([name, note, tone], i) => `<button type="button" data-sats="${i + 1}" aria-pressed="${i + 1 === bet}" style="--t:${tone}"><b>${name}</b><small>${note}</small><em>+${[5, 10, 20][i]}</em></button>`).join('')}</div><button type="button" class="key" id="slipp" ${d.x.s === 'pause' ? '' : 'disabled'}>${d.x.s === 'pause' ? `${named(d.e + 1)}, go! <i>${d.x.w}</i>` : d.x.s === 'sverd' ? 'The ape is getting ready' : 'The ape picks a prize'}</button>`; void pays;
+  const [bet] = d.x.z; const say = d.x.b ? 'A boss is next. It locks your points' : v.length ? `${v.length} of ${GATE} are out. You can move them` : 'Drag monsters onto the sand'; if (!said && (d.x.b || d.e < 2)) hint(say, false, 6000);
+  box.innerHTML = `<h3>How much can the ape handle?</h3><div class="satser">${DARES.map(([name, note, tone], i) => `<button type="button" data-sats="${i + 1}" title="${note}" aria-pressed="${i + 1 === bet}" style="--t:${tone}"><b>${name}</b><em>+${[5, 10, 20][i]}</em></button>`).join('')}</div><button type="button" class="key" id="slipp" ${d.x.s === 'pause' ? '' : 'disabled'}>${d.x.s === 'pause' ? `${named(d.e + 1)}, go! <i>${d.x.w}</i>` : d.x.s === 'sverd' ? 'The ape is getting ready' : 'The ape picks a prize'}</button>`;
 }
 const price = (k) => costOf(k, own()) ?? 0;
 $('#mellom').onclick = (e) => {
@@ -275,7 +279,7 @@ function numbers(was) {
   $('#naal').style.transform = `rotate(${v * .78}deg)`; $('#maaler').dataset.sier = v < -45 ? 'lett' : v > 45 ? 'hardt' : 'bra'; $('#maaler').setAttribute('aria-label', v < -45 ? 'Too easy' : v > 45 ? 'Too mean' : 'Great TV');
   const n = Math.max(1, d.e), goal = d.x.u?.[2]; const hearts = d.h > 5 ? `${I.hjerte}<b>${d.h}</b>` : I.hjerte.repeat(Math.max(0, d.h)); let html = stage === 'build' ? `<span class="nuts" aria-label="${d.x.g[0]} golden coconuts"><i class="nut"></i><b>${d.x.g[0]}</b></span><span>${n > 5 ? `Wave ${n}` : `Wave ${n} of 5`}</span>` : `<span class="hj ${d.h <= 1 ? 'fare' : ''}" aria-label="${d.h} lives">${hearts}</span><span>${stage === 'boss' ? `Boss ${n}${goal ? ` of ${goal}` : ''}` : d.x.s === 'slag' ? `Wave ${n}: ${d.x.n} left` : named(d.e + 1)}</span>`;
   if (html !== numbers.html) { numbers.html = html; $('#stand').innerHTML = html; }
-  const z = d.x.z, pot = $('#pott'); pot.hidden = !z; if (!z) return; const [bet, now, safe, hurt, pays] = z; html = `<b>${now}</b> ${safe ? `<span class="laast">${LOCK}${safe}</span>` : ''}<small class="${hurt ? 'ned' : ''}">${d.x.s === 'slag' ? (hurt ? 'Hurt. No points this wave' : `+${pays} if the ape is not hurt`) : now ? 'Beat a boss to lock them' : 'Points for you both'}</small>`; pot.dataset.sats = bet; if (html !== numbers.pot) { numbers.pot = html; pot.innerHTML = html; }
+  const z = d.x.z, pot = $('#pott'); pot.hidden = !z; if (!z) return; const [bet, now, safe, hurt, pays] = z; html = `<b>${now}</b> ${safe ? `<span class="laast">${LOCK}${safe}</span>` : ''}<small class="${hurt && d.x.s === 'slag' ? 'ned' : ''}">${d.x.s === 'slag' ? (hurt ? 'Hurt. No points this wave' : `+${pays} if the ape is not hurt`) : now ? 'Beat a boss to lock them' : 'Points for you both'}</small>`; pot.dataset.sats = bet; if (html !== numbers.pot) { numbers.pot = html; pot.innerHTML = html; }
 }
 const LOCK = svg('<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>');
 // Alt om hvordan det står, fire ganger i sekundet.
@@ -295,11 +299,11 @@ function view(now) {
   if (levels && !d.x.l?.[1]) { levels(); hint(`They started already. Level ${d.x.l?.[0] ?? 2}`, false, 4000); }
   if (d.x.s === was.x.s) return; if ((d.x.s === 'slag') !== (was.x.s === 'slag')) field.fit();
   if (d.x.s === 'slag' && ['replay', 'aviser', 'slutt', 'utklipp', 'leken'].includes(open()) && !ending) { page(null); later(); }
-  if (d.x.s === 'slag') { shout(d.x.c ? 'Here comes the boss!' : stage === 'build' && d.x.b ? 'The GIANT is coming!' : named(), stage === 'build' ? 'Hold the nest' : 'Send in more while they fight'); buzz(20); } else if (was.x.s === 'slag' && stage === 'build' && d.e === 5 && d.x.g[0] > 0) { wonAt = clockNow(); help.pause(); shout(WINS[(d.x.l?.[0] ?? 2) - 1], 'All five waves beaten. You did it!', 7000); $('#gjett').hidden = true; field.ring(61, 114, '#ffd06a', 6); field.poof(61, 114, '#ffd06a', 40); buzz([40, 60, 40, 60, 120]); $('#pause').hidden = true; } else if (was.x.s === 'slag') { shout(was.x.c ? 'Boss down!' : `${named()} beaten!`, stage === 'build' ? 'More bananas. Build!' : d.x.z ? (d.x.z[3] ? 'But the ape got hurt' : `+${d.x.z[4]} for you both`) : 'Pick who comes next'); buzz(30); }
+  if (d.x.s === 'slag') { shout(d.x.c ? 'Here comes the boss!' : stage === 'build' && d.x.b ? 'The GIANT is coming!' : named(), stage === 'build' ? 'Hold the nest' : 'Send in more while they fight'); buzz(20); } else if (was.x.s === 'slag' && stage === 'build' && d.e === 5 && d.x.g[0] > 0) { wonAt = clockNow(); help.pause(); shout(WINS[(d.x.l?.[0] ?? 2) - 1], 'All five waves beaten. You did it!', 7000); $('#gjett').hidden = true; field.ring(61, 114, '#ffd06a', 6); field.poof(61, 114, '#ffd06a', 40); buzz([40, 60, 40, 60, 120]); $('#pause').hidden = true; } else if (was.x.s === 'slag') { shout(was.x.c ? 'Boss down!' : `${named()} beaten!`, stage === 'build' ? 'More scrap. Build!' : d.x.z ? (d.x.z[3] ? 'But the ape got hurt' : `+${d.x.z[4]} for you both`) : 'Pick who comes next'); buzz(30); }
 }
 
 // Plassen kartet har: under TV-en og måleren på mobil, og til høyre for dem på en bred skjerm. Er øynene store, er det bare en liten rute.
-function room(w, h) { if (big !== 'kart') return null; const p = $('#pult').getBoundingClientRect(), m = $('#midten').getBoundingClientRect(); return innerWidth >= 860 ? [p.right - m.left + 6, 0, w, h] : [0, p.bottom - m.top + 2, w, h - (stage === 'arena' && d?.x?.s !== 'slag' ? Math.min(150, h * .2) : 0)]; }
+function room(w, h) { if (big !== 'kart') return null; const p = $('#pult').getBoundingClientRect(), m = $('#midten').getBoundingClientRect(); return innerWidth >= 860 ? [p.right - m.left + 6, 0, w, h] : [0, p.bottom - m.top + 2, w, h - (stage === 'arena' && d?.x?.s !== 'slag' ? 108 : 0)]; }
 // Kartet bygges når apen kommer inn, og hver gang det blir et annet sted.
 function setting(where) {
   stage = where; at = where; endGame(); tab = 0; late = []; idle = 0; numbers.html = ''; spot = null; built(); chosen = null; $('#gjett').hidden = true; $('#rop').hidden = true; offered = d.e; cleared = ''; between.key = ''; numbers.pot = ''; hint(''); if (big !== 'kart') swap();
@@ -315,7 +319,7 @@ function grades() {
 }
 
 app.on('er', view); app.on('kort', () => { idle = 0; if (stage) row(); });
-app.on('spilt', ({ k, ok, why }) => { if (!stage) return; if (!ok) { hint(why, true); return; } late = [...late.filter((o) => clockNow() - o.t < 20), { k, t: clockNow() }]; const says = { liv: 'The extra life is out there', evne: 'The power card is out there', skall: 'Banana peel is out', raseri: 'Now they are angry!', jubel: 'Listen to that crowd!', tips: 'Bananas on the way', nott: 'One more golden coconut' }[k]; if (says) hint(says); else if (k.startsWith('m_') && d.x.s === 'slag') hint(`${nameOfCard(k)}! Look at it now`); else if (mon(k)) hint(d.x.s === 'slag' ? `${nameOfCard(k)} is coming in` : `${nameOfCard(k)} waits for the next one`); });
+app.on('spilt', ({ k, ok, why }) => { if (!stage) return; if (!ok) { hint(why, true); return; } late = [...late.filter((o) => clockNow() - o.t < 20), { k, t: clockNow() }]; const says = { liv: 'The extra life is out there', evne: 'The power card is out there', skall: 'Banana peel is out', raseri: 'Now they are angry!', jubel: 'Listen to that crowd!', tips: 'Scrap on the way', nott: 'One more golden coconut' }[k]; if (says) hint(says); else if (k.startsWith('m_') && d.x.s === 'slag') hint(`${nameOfCard(k)}! Look at it now`); else if (mon(k)) hint(d.x.s === 'slag' ? `${nameOfCard(k)} is coming in` : `${nameOfCard(k)} waits for the next one`); });
 app.on('kombo', ({ k, fresh }) => { had.add(k); if (stage) shout('Combo!', `${COMBOS.find((c) => c.k === k).name}${fresh ? '. New one: +1 star' : ''}`); buzz([20, 40, 20]); });
 app.on('bok', (b) => { book = b; if (b.r !== run) { if (kept) kept.films ??= link.reel().top(); link.reel().clear(); run = b.r; late = []; had = new Set(); chiefs = []; } });
 app.on('slutt', (s) => { mine.shows++; keep(); if (!s.real) { setTimeout(() => link.more?.(), 1600); return; } kept = Object.assign(s, { run, where: at }); ending = true; clearTimeout(ending.t); setTimeout(() => { ending = false; if (document.body.dataset.page === 'vent') return; if (d?.x?.s === 'slag') later(); else after(s); }, leaving ? 0 : 1500); });
@@ -346,7 +350,7 @@ function press(s) {
   const box = $('#aviser'), [p, ...more] = s.pages, b = s.book; if (!p) { result(s); return; } const row5 = (n) => `<span class="fem" aria-label="${n} of 5">${Array.from({ length: 5 }, (_, j) => svg('<path d="M12 2.500l2.900 6.100 6.600.9-4.800 4.700 1.200 6.700L12 17.700l-5.900 3.200 1.200-6.700L2.500 9.500l6.600-.9z"/>', j < n ? 'class="on"' : '')).join('')}</span>`;
   const beast = body(p.kind === 'boss' ? chiefs.at(-1) ?? p.face : p.face), end = b.w === 'arena' ? `The ape got to wave ${b.e}${b.p ? `, and ${b.p} points went to you both` : ''}.` : b.w === 'build' ? `The nest held until wave ${b.e}.` : `The ape got to boss ${b.e}.`;
   box.innerHTML = `<div class="rull"><article class="blad"><p class="ore"><span>No. ${mine.shows}</span><span>Evening edition</span><span>1 coconut</span></p><h3>${p.paper}</h3><p class="linja">${day()} &nbsp;•&nbsp; ${crowdText(b.b)} watched</p><h2>${p.head}</h2><p class="ingress">${p.sub}</p>${p.face ? `<figure><img class="bg" src="bilder/${b.w === 'build' ? 'kart-stier' : 'arena'}.webp" alt=""><img class="mo" src="bilder/h-${beast}.webp" alt=""><img class="ap" src="bilder/side-ape.webp" alt=""></figure>` : ''}
-    <div class="spalter"><p>${end} The show was on air for ${Math.max(1, Math.round(b.t / 60))} ${b.t < 90 ? 'minute' : 'minutes'}.</p>${more.length ? more.map((q) => `<p><b>${q.head}</b> ${q.sub}</p>`).join('') : `<p>${p.small.at(-1)}.</p>`}</div>
+    <div class="spalter"><p>${end} The show was on air for ${Math.max(1, Math.round(b.t / 60))} ${b.t < 90 ? 'minute' : 'minutes'}.</p>${more.length ? more.map((q) => `<p><b>${q.head}${/[.!?]$/.test(q.head) ? '' : '.'}</b> ${q.sub}</p>`).join('') : `<p>${p.small.at(-1)}.</p>`}</div>
     <h4>What the critics say</h4><div class="kritikk">${critics(b).map((c) => `<div><b>${c.name}</b>${row5(c.stars)}<p>${c.says}</p></div>`).join('')}</div><p class="raadet"><b>Next time, try this</b>${mine.tip ?? tipOf(b)}</p></article></div><footer><button type="button" class="key" data-igjen>${app.live ? 'One more show' : 'Done'}</button></footer>`;
   page('aviser'); $('footer .key', box).onclick = home;
 }
@@ -483,7 +487,7 @@ document.addEventListener('error', ({ target: e }) => { if (e.tagName === 'IMG' 
 function did(m) {
   help.did(m.k); if (!field || !d?.x) return; const { k, x, z, i } = m, there = Number.isFinite(x) && x > 0;
   if (k === 'bygg') { field.fresh[i] = field.time; delete field.ends[i]; field.poof(x, z, '#ffe2a8', 12); hint(''); }
-  else if (k === 'opp') { const b = d.x.d.find((o) => o[5] === i); field.fresh[i] = field.time; const n = b ? Object.keys(GEAR[b[2]].ends).indexOf(m.t) : -1; if (n >= 0) field.ends[i] = n; if (b) field.ring(b[0], b[1], '#ffd06a', 3); }
+  else if (k === 'opp') { const b = d.x.d.find((o) => o[5] === i); field.fresh[i] = field.time; const n = b ? (GEAR[b[2]].ends ?? []).findIndex((q) => q.key === m.t) : -1; if (n >= 0) field.ends[i] = n; if (b) field.ring(b[0], b[1], '#ffd06a', 3); }
   else if (k === 'niva') hint(`${LEVELS[m.v - 1]?.[0] ?? 'Level'} it is`); else if (k === 'raseri') { field.shake = 8; shout('They are ANGRY!'); } else if (k === 'jubel') shout('Listen to that crowd!');
   else if (k === 'utlost' && there) field.say(x, z, 'Slip!', '#ffe27a', 1.5);
   else if (['en', 'liv', 'evne', 'skall'].includes(k) && there) { field.poof(x, z, '#c9a070', 14); field.ring(x, z, '#ffd9a0', 1.6); }

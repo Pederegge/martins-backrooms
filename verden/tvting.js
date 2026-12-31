@@ -86,7 +86,7 @@ export const THINGS = [
   { k: 'skall', part: 'help', name: 'Banana peel', start: 1, price: [0, 4, 5], says: ['A monster that steps on it falls over for 3 seconds', 'Falls over for longer, and you can have two', 'Even longer, and you can have three'] },
   { k: 'roer', part: 'help', name: 'Iron pipe', start: 0, price: [4, 4, 5], says: ['Drops a pipe that lasts for 3 hits', 'Lasts for 5 hits', 'Lasts for 7 hits'] },
   { k: 'venn', part: 'help', name: 'Friend', start: 0, price: [4, 4, 5], says: ['Brings a lost friend back', 'Costs less', 'Costs even less'] },
-  { k: 'tips', part: 'help', name: 'Banana tip', start: 1, price: [0, 3, 5], says: ['20 bananas to build with, in Build to survive', '28 bananas', '36 bananas'] },
+  { k: 'tips', part: 'help', name: 'Scrap tip', start: 1, price: [0, 3, 5], says: ['20 scrap to build with, in Build to survive', '28 scrap', '36 scrap'] },
   { k: 'nott', part: 'help', name: 'Spare coconut', start: 1, price: [0, 4, 6], says: ['Puts a golden coconut back in the nest, in Build to survive', 'Costs less', 'You can do it more often'] },
   { k: 'kasse', part: 'show', name: 'Bigger budget', start: 0, price: [3, 5, 8], says: ['Every show starts with 60', 'Starts with 75', 'Starts with 90'] },
   { k: 'fans', part: 'show', name: 'Loyal fans', start: 0, price: [3, 5, 8], says: ['More people watch from the start', 'Even more from the start', 'A packed house from the start'] },
@@ -133,7 +133,7 @@ export const STARS = [
 // Og i arenaen, der det gjelder å gjøre kampene jevne.
 export const ARENA_STARS = [
   { k: 'bra', words: 'One minute of great TV', much: (b) => (b.g ?? 0) / 60, says: (b) => `${Math.floor(b.g ?? 0)} s` },
-  { k: 'alle', words: 'Four different monsters on stage', much: (b) => (b.k?.length ?? 0) / 4, says: (b) => `${b.k?.length ?? 0} of 4` },
+  { k: 'alle', words: 'Four different monsters on stage', much: (b) => (b.k?.length ?? 0) / 4, says: (b) => `${Math.min(4, b.k?.length ?? 0)} of 4` },
   { k: 'mot', words: 'The ape beats a WILD wave unhurt', much: (b) => (b.h ?? 0) / 3, says: (b) => (b.h > 2 ? 'Yes!' : 'Not yet') },
   { k: 'folk', words: '1 million watching at once', much: (b) => b.b / 1e6, says: (b) => crowdText(b.b) },
   { k: 'bolge', words: 'The ape reaches wave 6', much: (b) => b.e / 6, says: (b) => `Wave ${b.e}` },
