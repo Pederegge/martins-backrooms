@@ -200,14 +200,13 @@ export class FightNet extends Fellowship {
   // Smell i bakken og skudd vises også hos de andre.
   watch() {
     const { crowd } = this.game;
-    const kept = { slam: crowd.slam, mark: crowd.mark, onShoot: crowd.onShoot, onHeave: crowd.onHeave, onThrow: crowd.onThrow };
-    const send = (a, more) => { if ((this.company || this.spy) && !this.hushed) this.tell(a, more); };
+    const kept = { slam: crowd.slam, mark: crowd.mark, onShoot: crowd.onShoot, onHeave: crowd.onHeave };
+    const send = (a, more) => { if (this.company && !this.hushed) this.tell(a, more); };
     crowd.slam = (at, far, speed) => { kept.slam.call(crowd, at, far, speed); send('smell', { x: short(at.x), z: short(at.z), f: short(far), s: short(speed) }); };
     crowd.mark = (x, z, wide, time, rock = false, pool = 0) => { send('merke', { x: short(x), z: short(z), w: short(wide), t: short(time), k: rock, p: pool }); return kept.mark.call(crowd, x, z, wide, time, rock, pool); };
     crowd.onShoot = (m, how) => { kept.onShoot(m, how); send('skudd', { i: this.game.monsters.indexOf(m), h: how }); };
     crowd.onHeave = (at, reach, far) => { kept.onHeave(at, reach, far); send('puff', { x: short(at.x), z: short(at.z), r: short(reach), f: short(far) }); };
-    crowd.onThrow = (m, to) => { kept.onThrow(m, to); send('spyd', { i: this.game.monsters.indexOf(m), x: short(to.x), y: short(to.y), z: short(to.z) }); };
-    this.unwatch = () => { crowd.onThrow = kept.onThrow; crowd.onHeave = kept.onHeave; delete crowd.slam; delete crowd.mark; crowd.onShoot = kept.onShoot; };
+    this.unwatch = () => { crowd.onHeave = kept.onHeave; delete crowd.slam; delete crowd.mark; crowd.onShoot = kept.onShoot; };
   }
 
   dispose() {
@@ -267,7 +266,7 @@ export class FightNet extends Fellowship {
     if (a === 'over') { if (twin && Array.isArray(d.r) && d.t > twin.turn && Number.isInteger(d.o)) this.handed(twin, d); return; }
     if (a === 'felt') { if (twin && d.t > twin.turn) this.fallen(twin, d); return; }
     if (a === 'bort') { if (twin && d.t > twin.turn) { twin.turn = d.t; twin.clear(); } return; }
-    if (a === 'smell' || a === 'merke' || a === 'skudd' || a === 'spyd' || a === 'puff') { this.seen(d, twin); return; }
+    if (a === 'smell' || a === 'merke' || a === 'skudd' || a === 'puff') { this.seen(d, twin); return; }
     if (a === 'liv') {
       const change = number(d.d, -5, 5, 0);
       this.lives = quest.lives = Math.max(0, quest.lives + change);
@@ -362,7 +361,6 @@ export class FightNet extends Fellowship {
     if (d.a === 'smell') crowd.slam({ x: d.x, z: d.z }, number(d.f, 0, 20), number(d.s, 0, 20));
     if (d.a === 'puff') crowd.onHeave({ x: d.x, z: d.z }, number(d.r, 0, 8), number(d.f, 0, 4));
     if (d.a === 'merke') crowd.mark(d.x, d.z, number(d.w, 0, 6), number(d.t, 0, 6), d.k === true, number(d.p, 0, 10));
-    if (d.a === 'spyd' && twin?.on && twin.goal) this.game.shooters.copy(twin.m, { x: d.x, y: number(d.y, 0, 6), z: d.z });
     if (d.a === 'skudd' && twin?.on && twin.goal && d.h) {
       const { h } = d;
       crowd.onShoot(twin.m, { fan: number(h.fan, 1, 9), spread: number(h.spread, 0, 2), speed: number(h.speed, 1, 20), size: number(h.size, 0.02, 1), plasma: h.plasma === true });
@@ -474,11 +472,6 @@ export class FightNet extends Fellowship {
   lead(delta) {
     if ((this.stated -= delta) > 0) return;
     this.stated = STATE;
-    this.tell('stand', this.stand);
+    this.tell('stand', { ...this.chapter.standing, l: this.chapter.quest.lives, q: this.game.queue });
   }
-
-  get stand() { return { ...this.chapter.standing, l: this.chapter.quest.lives, q: this.game.queue }; }
-
-  // Alt en som bare ser på, trenger for å vise det samme.
-  get moves() { return ['f', { l: this.twins.map((t) => t.row) }]; }
 }

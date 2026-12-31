@@ -280,7 +280,7 @@ export class Endless {
   outage(delta) {
     const { game, bane } = this;
     this.here += delta;
-    if (!this.dark && this.here >= bane.blackout && game.monsters.every((m) => m.hunter.state !== 'jager')) { this.dark = true; this.back = this.here + (this.gloomy ?? BLACKOUT.lasts); this.gloomy = null; bane.blackout = Infinity; }
+    if (!this.dark && this.here >= bane.blackout && game.monsters.every((m) => m.hunter.state !== 'jager')) { this.dark = true; this.back = this.here + BLACKOUT.lasts; bane.blackout = Infinity; }
     else if (this.dark && this.here >= this.back) this.dark = false;
     else return;
     game.sound.once(this.dark ? 'feltav' : 'stot');
@@ -354,8 +354,7 @@ export class Endless {
   armed(delta, hands, camera) {
     const { game, pipe, run } = this;
     if (pipe.find(hands)) {
-      run.pipe = pipe.tough ?? DEEPER.pipe.hits; // et rør fra Produsenten kan vare lenger
-      pipe.tough = null;
+      run.pipe = DEEPER.pipe.hits;
       game.sound.once('metall');
       game.shudder?.(0.7, 110);
       game.say(game.inVR ? 'Iron pipe!\nSwing it hard!' : game.clickShoots ? 'Iron pipe!\nPress E to swing' : 'Iron pipe!\nClick to swing', 3);

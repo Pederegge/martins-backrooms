@@ -1,8 +1,7 @@
 name = "ape-toppliste"
 main = "tjeneste.js"
 compatibility_date = "2026-12-01"
-workers_dev = true # slås av noen dager etter at spillet har byttet til adressen under
-routes = [{ pattern = "scores.apeduction.com", custom_domain = true }]
+workers_dev = true
 
 [[d1_databases]]
 binding = "DB"

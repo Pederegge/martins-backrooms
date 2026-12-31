@@ -4,8 +4,7 @@ import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { PLACES } from './lagret.js';
 import { MODES } from './moduser.js';
-import { MOST as LEVELS, RATE } from './skarphet.js';
-import { LIGHT } from './svake.js';
+import { RATE } from './skarphet.js';
 
 const STORE = 'chimps.maaler';
 const PART = 0.5;           // millisekunder i hver søyle når vi teller hvor lang tid bildene tok
@@ -16,6 +15,7 @@ const CLIMB = 20_000;       // så lenge får skarpheten på å finne nivået si
 const EVERY = 30_000;       // så ofte lagres tallene mens du spiller
 const ASK = 10;             // skjermkortet spørres om tiden på hvert tiende bilde
 const SHOWN = 1000;         // så ofte skifter tallene foran deg
+const LEVELS = 4;           // trinnene i skarphet.js
 const WORST = 2;            // så mange av de lengste stoppene huskes på hver bane
 const KEPT = 3;             // så mange eldre utgaver av spillet huskes, så en ny utgave midt på dagen ikke sletter noe
 const FULL = 0.8;           // bruker koden mer av tiden enn dette, er det den som er for treg
@@ -133,7 +133,7 @@ export class Meter {
 
   // Tallene for denne utgaven av spillet.
   renew() {
-    const build = this.build() && `${this.build()}${LIGHT ? ' light' : ''}`; // den lette utgaven telles for seg
+    const build = this.build();
     if (this.all && build && this.all.build && this.all.build !== build) {
       const older = [[this.all.build, ...details(this.all)].join('\n'), ...(this.all.older ?? [])].slice(0, KEPT);
       this.all = { places: {}, runs: [], older };
@@ -308,7 +308,7 @@ function judge(p, rate) {
   const card = free(most(p.card), usual);
   const heavy = share > 0.02;
   // Uten klokke i skjermkortet er skarpheten det vi har å gå etter. Den går opp så lenge det er plass.
-  const graphics = card !== null ? `${card}% free` : level === null ? '?' : heavy && p.byCode < p.lost / 2 ? 'too heavy' : level > LEVELS - 0.3 ? 'room left' : level > LEVELS / 2 ? 'nearly full' : 'full';
+  const graphics = card !== null ? `${card}% free` : level === null ? '?' : heavy && p.byCode < p.lost / 2 ? 'too heavy' : level > 3.7 ? 'room left' : level > 2 ? 'nearly full' : 'full';
   return { share, level, heavy, graphics, fps: Math.min(rate, (p.frames * 1000) / p.time), code: free(most(p.code), usual), byCode: p.byCode >= p.lost / 2 };
 }
 
@@ -318,7 +318,7 @@ function details(all) {
   const places = Object.values(all.places).filter((p) => p.time > SEEN).map((p) => {
     const { share, level } = judge(p, rate);
     const spot = spotOf(p);
-    return [`${p.name}: ${Math.round(p.time / 1000)} s`, `${p.calls} calls`, `${Math.round(p.tris / 1000)}k tri`, `lost ${(share * 100).toFixed(1)}%`, level && `sharp ${level.toFixed(1)}/${LEVELS}`, p.flat > 1000 && 'flat', `load ${p.load}`, spot && `at ${spot[0]} x${spot[1]}`, ...p.worst.map((w) => `${w.ms}/${w.code} ms at ${w.at} after ${w.after} s, ${w.monsters} m`)].filter(Boolean).join(' · ');
+    return [`${p.name}: ${Math.round(p.time / 1000)} s`, `${p.calls} calls`, `${Math.round(p.tris / 1000)}k tri`, `lost ${(share * 100).toFixed(1)}%`, level && `sharp ${level.toFixed(1)}/4`, p.flat > 1000 && 'flat', `load ${p.load}`, spot && `at ${spot[0]} x${spot[1]}`, ...p.worst.map((w) => `${w.ms}/${w.code} ms at ${w.at} after ${w.after} s, ${w.monsters} m`)].filter(Boolean).join(' · ');
   });
   const runs = all.runs.map((r, i) => `Player ${i + 1}, ${new Date(r.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}: ${(r.time / 60_000).toFixed(1)} min, ${r.stops} stops, longest ${r.long} ms, ended at ${r.place}`);
   return [...places, ...runs];

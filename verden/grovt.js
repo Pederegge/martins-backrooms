@@ -1,7 +1,6 @@
 // Apene er noe av det tyngste i jungelen. Litt unna ser man ikke forskjell på dem og de samme med færre flater, så da byttes det.
 // Streken rundt dem trenger aldri alle flatene. Punktene er de samme, og det er bare trekantene mellom dem som er færre.
 import * as THREE from 'three';
-import { LIGHT } from './svake.js';
 
 const FINE = [34, 20];   // punkter som ligger tettere enn så mange deler av høyden, slås sammen: litt unna, og langt unna
 const PATCH = 14;        // men bildet på huden og lyset beholdes der det er sømmer. Det er delt i så mange ruter hver vei
@@ -74,7 +73,7 @@ export function thin(chimps, eye) {
   }
 }
 
-const FOES = LIGHT ? 3 : 6.5;        // monstrene er større enn apene, så de byttes litt lenger unna
+const FOES = 6.5;        // monstrene er større enn apene, så de byttes litt lenger unna
 // Det samme for monstrene. Tenner, øyne og klør er som før, for det er dem man ser i mørket.
 export function thinFoes(foes, eye) {
   for (const foe of foes) {

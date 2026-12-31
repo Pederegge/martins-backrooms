@@ -9,7 +9,7 @@ import { keep, profile, setWorld, settle } from './samlet.js';
 import { dayOf, empty, spell, weekOf } from './satser.js';
 import { TESTING } from './tester.js';
 
-const SERVER = globalThis.APE_SERVER ?? familyOnly('https://scores.apeduction.com'); // adressen til tjenesten. globalThis er bare for prøvene
+const SERVER = globalThis.APE_SERVER ?? familyOnly('https://ape-toppliste.apeduction.workers.dev'); // adressen til tjenesten. globalThis er bare for prøvene
 const STORE = `chimps.konto${TESTING ? '.test' : ''}`; // pakken vi og nettet hadde sist, for hver konto på brillene
 const EVERY = 90;           // sekunder mellom hver gang i lobbyen
 const AFTER_ERROR = 300;

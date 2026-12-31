@@ -14,7 +14,6 @@ import { HandTrail } from './haandspor.js';
 import { crest } from './hattemaal.js';
 import { HATS, chooseHat, chosenHat, hatMesh, hatOff, open, putHat } from './hatter.js';
 import { putWhole, strip, whole } from './helstil.js';
-import { Catwalk } from './catwalk.js';
 import { drawHidden } from './klargjoring.js';
 import { waitsFor } from './laaser.js';
 import { canvasTexture } from './kosmos.js';
@@ -32,7 +31,6 @@ import { chest, medal, picture, sheetOf } from './rombilder.js';
 import { WORLDS } from './skjult.js';
 import { SLOTS, STYLE, keepLook, looks, restyle, roleOf, styled } from './stil.js';
 import { myLook } from './miniklone.js';
-import { Parade } from './moteshow.js';
 import { MONO } from './teknikk.js';
 import { GOODS, PETSTUFF, furOf, goodOf, metalOf, partsIn } from './varer.js';
 
@@ -64,7 +62,7 @@ const [FORWARD, UP] = [V(0, 0, -1), V(0, 1, 0)];
 const rgb = (c) => `#${new THREE.Color(...c).getHexString()}`;
 
 // Det som finnes i en rad. free er det som er gratis, wall en hatt fra veggen, og good en vare.
-const last = (g) => (g.chest || g.story || g.crew ? 1 : g.level || g.book || g.cups || !g.price ? 2 : 0);
+const last = (g) => (g.chest || g.story ? 1 : g.level || g.book || g.cups || !g.price ? 2 : 0);
 function thingsIn(row) {
   if (row === 'ape') return FIGURES.filter((f) => f.side === 'good' && !f.pal).map((f) => ({ id: f.id, name: f.name, free: true, tile: `ape-${f.id}` }));
   if (row === 'mark') return STYLE.mark.map((s) => { const good = furOf(s.id); return { id: good?.id ?? s.id, mark: s.id, name: good?.name ?? s.name, good, free: !good, tile: s.id ? `mark-${s.id}` : `ape-${chosenApe()}` }; });
@@ -75,7 +73,7 @@ function thingsIn(row) {
 }
 const parts = (pack) => partsIn(pack).filter((g) => g.slot !== 'build');
 const has = (t) => t.free || (t.wall ? open(t.wall) : owns(t.id));
-const howTo = ({ good, wall }) => (wall ? `Find ${wall.needs} nuggets` : PETSTUFF.includes(good) ? 'Your pet finds it in the jungle' : good.story ? wayTo(good) : good.crew ? `Fill ${good.crew === 1 ? 'a basket' : `${good.crew} baskets`}, alone or together` : good.cups ? waitsFor(good.win) || `Win a trophy in ${good.win}` : good.chest ? `Treasure in ${WORLDS[good.chest]}` : good.level ? `Become a ${LEVELS[good.level - 1].name}` : `Find ${good.book} things for the book`);
+const howTo = ({ good, wall }) => (wall ? `Find ${wall.needs} nuggets` : PETSTUFF.includes(good) ? 'Your pet finds it in the jungle' : good.story ? wayTo(good) : good.cups ? waitsFor(good.win) || `Win a trophy in ${good.win}` : good.chest ? `Treasure in ${WORLDS[good.chest]}` : good.level ? `Become a ${LEVELS[good.level - 1].name}` : `Find ${good.book} things for the book`);
 
 let shots = null;
 function pictures() {
@@ -148,7 +146,7 @@ class Board {
 export class ShopRoom {
   // done kalles når du går ut igjen.
   constructor(game, done = () => {}) {
-    Object.assign(this, { game, done, row: 'suit', page: 0, filter: 'all', pick: null, tries: {}, past: [], turn: 0.42, push: 0, spin: 0, party: 0, dance: 0, beat: 0, arrive: 3, cheering: 0, dip: 0, time: 0, power: 0, inside: false, saving: false, sure: null, word: '', wordLeft: 0, open: true, chosen: false, stirred: true, held: { fire: true, back: true, stick: true } });
+    Object.assign(this, { game, done, row: 'suit', page: 0, filter: 'all', pick: null, tries: {}, past: [], turn: 0.42, push: 0, spin: 0, party: 0, dance: 0, beat: 0, time: 0, power: 0, inside: false, saving: false, sure: null, word: '', wordLeft: 0, open: true, chosen: false, stirred: true, held: { fire: true, back: true, stick: true } });
     this.feeling = game.feeling;
     this.trip = game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     this.root = new THREE.Group();
@@ -201,10 +199,8 @@ export class ShopRoom {
     cone.setAttribute('tint', new THREE.Float32BufferAttribute(Array.from({ length: cone.attributes.position.count }, () => [0.8, 0.62, 0.36]).flat(), 3));
     this.beam = beams([cone]);
     this.show = new THREE.Group();
-    this.shade = shade;
     this.show.add(this.disc, shade, this.beam);
     this.root.add(this.show);
-    this.walk = new Catwalk(this.show, this.people);
   }
 
   // Setter alt på plass foran deg. På skjerm etter størrelsen på bildet, i brillene i en bue rundt deg.
@@ -239,16 +235,14 @@ export class ShopRoom {
       boards.foot.put(0, (top - LEFT[1] - 20 - FOOT[1] / 2) * u, -DEEP, u);
       const room = wide - LEFT[0] - RIGHT[0] - 2 * EDGE;
       this.size = Math.min(680, room * 0.95) * u;
-      show.position.set(this.parade ? 0 : ((LEFT[0] - RIGHT[0]) / 2) * u, (top - LEFT[1] + 175) * u, -DEEP);
+      show.position.set(((LEFT[0] - RIGHT[0]) / 2) * u, (top - LEFT[1] + 175) * u, -DEEP);
       camera.rotation.x = 0;
       camera.rotation.y = this.facing - game.body.rotation.y;
     }
-    for (const b of Object.values(boards)) b.mesh.material.depthTest = this.vr; // på skjerm skal ingen på benkene stikke fram foran tavlene
     show.scale.setScalar(this.size);
     root.updateMatrixWorld(true);
     this.spot = show.getWorldPosition(V());
     this.leaves.face(this.facing + Math.PI);
-    this.walk.seat();
     this.stirred = true;
   }
 
@@ -286,8 +280,6 @@ export class ShopRoom {
   }
 
   clear() {
-    this.parade?.dispose();
-    this.parade = null;
     this.putAway();
     this.toyed = null;
     if (!this.twin) return;
@@ -428,46 +420,6 @@ export class ShopRoom {
     return true;
   }
 
-  // Publikum klapper litt. Lyden er lav, for den kommer ofte.
-  cheer() {
-    this.cheering = 1.8;
-    const { sound } = this.game;
-    for (const s of [-1, 1]) sound?.from?.('klapp-2', this.show.localToWorld(at.set(1.4 * s, -0.4, -0.8 - 0.6 * s)).toArray(), { level: 0.5, rate: 0.95 + 0.1 * Math.random(), reach: 2 });
-  }
-
-  // Showet: menyene går bort, og apene kommer fram én og én. Se moteshow.js.
-  begin() {
-    if (this.parade || !this.twin) return;
-    Object.assign(this, { only: false, spin: 0, turn: 0, party: 0, dance: 0, arrive: 0, saving: false, sure: null, wordLeft: 0, dip: 1 });
-    this.toy(0);
-    this.dress();
-    if (this.pet) { this.pet.root.visible = false; this.pet.shadow.mesh.visible = false; }
-    if (this.sign) this.sign.tag.visible = false;
-    this.trail.update(0, null, this.twin.figure.bones);
-    this.twin.root.visible = true;
-    this.parade = new Parade(this);
-    this.place();
-    this.walk.shoot(2);
-  }
-
-  // Tilbake til hylla, med det du så, hvis du vil prøve det.
-  end(look = null) {
-    if (!this.parade) return;
-    this.parade.dispose();
-    this.parade = null;
-    Object.assign(this, { turn: 0.42, dip: 1 });
-    if (this.sign) this.sign.tag.visible = true;
-    this.place();
-    if (!look) return;
-    this.remember();
-    for (const id of look.goods) { const g = goodOf(id); this.on(g.slot, thingsIn(g.slot).find((t) => t.id === id)); }
-    this.filter = 'all';
-    this.go(look.row);
-    this.pick = thingsIn(look.row).find((t) => t.id === look.id) ?? this.pick;
-    [this.spin, this.page] = [1, Math.max(0, Math.floor(this.shelf.findIndex((t) => t.id === look.id) / (ACROSS * DOWN)))];
-    this.walk.shoot(2);
-  }
-
   act(delta) {
     const { twin, spot, game } = this;
     this.dress();
@@ -481,10 +433,8 @@ export class ShopRoom {
     const glad = this.party > 0;
     const step = this.dance > 0 ? this.beat * 7.2 : 0;
     const hop = (glad ? 0.09 * Math.abs(Math.sin(this.party * 9)) : step ? 0.05 * Math.abs(Math.sin(step)) : 0) * size;
-    // Når du kommer inn, går apen din det siste stykket fram. Velger du noe med en gang, står den der alt.
-    this.arrive = Math.max(0, this.arrive - delta * 1.7);
-    twin.x = spot.x - this.arrive * size * Math.sin(this.facing);
-    twin.z = spot.z - this.arrive * size * Math.cos(this.facing);
+    twin.x = spot.x;
+    twin.z = spot.z;
     twin.root.scale.setScalar(size);
     twin.ground = spot.y + hop;
     twin.heading = this.facing + this.turn + (step ? 0.45 * Math.sin(step / 2) : 0) + 2 * Math.PI * (this.spin ? s * s * (3 - 2 * s) : 0);
@@ -496,7 +446,7 @@ export class ShopRoom {
     else if (this.row === 'hands') hands = this.lone ? { L: hand(0.2, 0.62, 0.42), R: hand(-0.2, 0.62, 0.42) } : { L: hand(0.3, 0.55, 0.24), R: hand(-0.3, 0.55, 0.24) };
     else if (this.now('blade')) hands = { R: Object.assign(hand(-0.42, 0.42, 0.3), { way: twin.spot(-0.6, -1, 0.4).sub(twin.spot(0, 0, 0)).normalize() }) };
     const away = Math.abs(Math.atan2(Math.sin(this.turn), Math.cos(this.turn))) > 1.4;
-    twin.update(delta, game.head, { moving: this.arrive > 0, look: this.spin || step || away ? null : game.head, hands, mood: glad || step ? 'laugh' : 'happy' });
+    twin.update(delta, game.head, { look: this.spin || step || away ? null : game.head, hands, mood: glad || step ? 'laugh' : 'happy' });
     twin.figure.bones.Hode?.scale.setScalar(twin.headed ?? 1);
     // Høye hatter på store hoder skal også få plass på skjermen, så da blir apen litt mindre.
     const skull = twin.figure.bones.Hode;
@@ -513,8 +463,7 @@ export class ShopRoom {
       this.fit += (Math.min(1, (this.fit * (room - twin.ground)) / (top - twin.ground)) - this.fit) * Math.min(1, delta * 8);
     }
     if (this.hat?.blades) this.hat.blades.rotation.y += delta * 9;
-    limelight(twin.figure, twin.root.position, at.set(Math.sin(this.facing), 0, Math.cos(this.facing)), 1, this.power, spot.y + 1.7 * size);
-    this.walk.lit(twin.figure);
+    limelight(twin.figure, spot, at.set(Math.sin(this.facing), 0, Math.cos(this.facing)), 1, this.power, spot.y + 1.7 * size);
     live(twin, delta);
     twin.root.visible = !this.petting(delta, alone) && !alone && this.row !== 'pet';
     this.signed();
@@ -600,7 +549,6 @@ export class ShopRoom {
   // Trykk på en ting: den kommer på apen. Er den din, har du den på ordentlig, ellers prøver du den.
   take(t) {
     this.sure = null;
-    this.arrive = 0;
     const same = this.isOn(t);
     this.pick = t;
     if (!has(t)) happened('prov', t.id);
@@ -610,7 +558,6 @@ export class ShopRoom {
     if (t.free) { delete this.tries[this.row]; if (this.row === 'ape') choose(this.game, t.id); else restyle({ [this.row]: t.id }); } else if (this.row === 'set') for (const g of parts(t.id)) this.on(g.slot, thingsIn(g.slot).find((one) => one.id === g.id));
     else this.on(this.slotOf(t), t);
     if (!['fur', 'paint', 'head', 'role'].includes(this.row)) this.spin = 1;
-    this.walk.shoot(1);
   }
 
   on(row, t) {
@@ -648,8 +595,6 @@ export class ShopRoom {
     for (const g of this.row === 'set' ? parts(pick.id) : [pick.good]) this.on(g.slot, thingsIn(g.slot).find((t) => t.id === g.id));
     [this.party, this.spin] = [NEW, 1];
     this.tell('It is yours forever!', 4);
-    this.walk.shoot(3);
-    this.cheer();
     game.sound.once('jubel');
     game.sound.once('sjimp-glad');
     game.shudder?.(0.7, 220);
@@ -711,9 +656,9 @@ export class ShopRoom {
   // --- Tegningene ---
 
   draw() {
-    const { left, right } = this.boards;
-    for (const b of [left, right]) b.mesh.visible = !this.parade;
-    if (this.parade) { left.spots = []; right.spots = []; this.drawShow(); } else { this.drawLeft(); this.drawRight(); this.drawFoot(); }
+    this.drawLeft();
+    this.drawRight();
+    this.drawFoot();
     const { focus } = this;
     if (focus && !this.boards[focus.board].spots.some((s) => s.id === focus.id)) this.focus = null;
   }
@@ -778,7 +723,7 @@ export class ShopRoom {
       b.plate(x, y, w, h, on ? SUN : t.id === this.pick?.id ? '#235367' : TILE);
       if (on) b.plate(x + 6, y + 6, w - 12, h - 46, '#2c2410', 11);
       this.thing(b, t, x + (w - 124) / 2, y + 4, 124, !own && !price && !t.good?.chest);
-      b.text(t.free ? t.name.toUpperCase() : own ? 'YOURS' : price ? String(price) : t.good?.chest ? 'TREASURE' : t.wall ? `${t.wall.needs} NUGGETS` : t.good?.story ? 'STORY' : t.good?.crew ? 'BASKET' : this.row === 'pet' ? 'A GIFT' : 'TO WIN', x + w / 2, y + h - 20, price && !own ? 32 : 26, on ? INK : own ? LEAF : price ? SUN : SOFT, { align: 'center', room: w - 14 });
+      b.text(t.free ? t.name.toUpperCase() : own ? 'YOURS' : price ? String(price) : t.good?.chest ? 'TREASURE' : t.wall ? `${t.wall.needs} NUGGETS` : t.good?.story ? 'STORY' : this.row === 'pet' ? 'A GIFT' : 'TO WIN', x + w / 2, y + h - 20, price && !own ? 32 : 26, on ? INK : own ? LEAF : price ? SUN : SOFT, { align: 'center', room: w - 14 });
       b.spots.push({ id: `tile-${t.id}`, x, y, w, h, run: () => this.take(t) });
     });
     const low = top + DOWN * (h + gap) + 8;
@@ -807,44 +752,27 @@ export class ShopRoom {
     else if (price) b.key('act', this.sure?.id === pick.id ? 'SURE?' : short > 0 ? (goal() === pick.id ? 'SAVING UP' : 'SAVE FOR IT') : `BUY  ${price}`, box, () => this.press(), { gold: short <= 0 || goal() === pick.id, size: short > 0 ? 32 : 38 });
   }
 
-  // Tavla mens apene går: hva den forrest har på seg, og tre knapper.
-  drawShow() {
-    const b = this.boards.foot;
-    const { parade } = this;
-    const [y, h] = [42, 156];
-    const [name, more] = parade.title;
-    b.begin();
-    b.key('back', 'TO THE\nSHOP', [46, y, 220, h], () => this.end(), { size: 38 });
-    b.text(name.toUpperCase(), 306, more ? 98 : 122, 54, SUN, { room: 830 });
-    if (more) b.text(more, 306, 164, 32, SOFT, { room: 830 });
-    b.key('still', parade.still ? 'GO ON' : 'STAND\nSTILL', [1170, y, 220, h], () => parade.toggle(), { gold: parade.still, size: 38 });
-    b.key('next', 'NEXT', [1402, y, 220, h], () => parade.next(), { size: 40 });
-    b.key('try', 'TRY IT ON', [1634, y, 420, h], () => this.end(parade.front?.look), { gold: parade.canTry, size: 50, off: !parade.canTry });
-    b.end();
-  }
-
   drawFoot() {
     const b = this.boards.foot;
     const [y, h] = [42, 156];
     b.begin();
     b.key('back', 'BACK', [46, y, 160, h], () => this.leave(), { size: 38 });
     for (let i = 0; i < SLOTS; i++) {
-      const [x, w] = [220 + i * 134, 124];
+      const [x, w] = [236 + i * 160, 148];
       const look = looks()[i];
       const asks = this.sure?.slot === i;
       b.plate(x, y, w, h, asks ? SUN : this.saving ? '#235367' : TILE);
       const image = look && shotOf(pictureOf(i), () => { this.stirred = true; });
-      if (image) b.pen.drawImage(image, x + 4, y + 8, 116, 116);
+      if (image) b.pen.drawImage(image, x + 8, y + 2, 132, 132);
       else b.text(look ? String(i + 1) : '+', x + w / 2, y + 66, 60, look ? SUN : '#3f6470', { align: 'center' });
-      b.text(asks ? 'REPLACE?' : look ? `OUTFIT ${i + 1}` : 'SAVE HERE', x + w / 2, y + h - 18, 22, asks ? INK : look ? LEAF : SOFT, { align: 'center', room: w - 10 });
+      b.text(asks ? 'REPLACE?' : look ? `OUTFIT ${i + 1}` : 'SAVE HERE', x + w / 2, y + h - 18, 24, asks ? INK : look ? LEAF : SOFT, { align: 'center' });
       b.spots.push({ id: `slot-${i}`, x, y, w, h, run: () => this.slot(i) });
     }
-    b.key('save', this.saving ? 'PICK\nONE' : 'SAVE', [1034, y, 124, h], () => { this.saving = !this.saving; this.sure = null; }, { gold: this.saving, size: 38 });
-    b.key('undo', 'UNDO', [1168, y, 124, h], () => this.undo(), { off: !this.past.length, size: 38 });
-    b.key('dance', 'DANCE', [1302, y, 134, h], () => { this.dance = 5; this.only = false; }, { size: 38 });
-    b.key('only', this.only ? 'ON\nAPE' : 'ITEM\nONLY', [1446, y, 124, h], () => { this.only = !this.only; if (this.only && !this.pick) this.tell('Now pick something.'); }, { gold: this.only, size: 38, off: FREE.includes(this.row) });
-    b.key('catwalk', 'CATWALK', [1580, y, 238, h], () => this.begin(), { gold: true, size: 42 });
-    b.key('surprise', 'SURPRISE\nME!', [1828, y, 226, h], () => this.surprise(), { size: 38 });
+    b.key('save', this.saving ? 'PICK\nONE' : 'SAVE', [1212, y, 132, h], () => { this.saving = !this.saving; this.sure = null; }, { gold: this.saving, size: 38 });
+    b.key('undo', 'UNDO', [1354, y, 132, h], () => this.undo(), { off: !this.past.length, size: 38 });
+    b.key('dance', 'DANCE', [1496, y, 142, h], () => { this.dance = 5; this.only = false; }, { size: 38 });
+    b.key('only', this.only ? 'ON\nAPE' : 'ITEM\nONLY', [1648, y, 142, h], () => { this.only = !this.only; if (this.only && !this.pick) this.tell('Now pick something.'); }, { gold: this.only, size: 38, off: FREE.includes(this.row) });
+    b.key('surprise', 'SURPRISE\nME!', [1800, y, 254, h], () => this.surprise(), { gold: true, size: 40 });
     b.end();
   }
 
@@ -855,7 +783,7 @@ export class ShopRoom {
   }
 
   strike(origin, direction) {
-    return Object.values(this.boards).filter((b) => b.mesh.visible).map((b) => b.hit(origin, direction)).filter(Boolean).sort((a, b) => a.far - b.far)[0] ?? null;
+    return Object.values(this.boards).map((b) => b.hit(origin, direction)).filter(Boolean).sort((a, b) => a.far - b.far)[0] ?? null;
   }
 
   use() {
@@ -957,7 +885,7 @@ export class ShopRoom {
 
   // --- Hvert bilde ---
 
-  leave() { if (this.parade) { this.end(); this.stirred = true; return; } if (this.inside && !this.leaving) { this.leaving = 0.001; this.sure = null; } }
+  leave() { if (this.inside && !this.leaving) { this.leaving = 0.001; this.sure = null; } }
 
   veil(much) {
     const { veil } = this.game;
@@ -980,37 +908,19 @@ export class ShopRoom {
       this.leaving += delta;
       this.veil(this.leaving / FADE);
       if (this.leaving > FADE) { this.finish(); return; }
-    } else { this.dip = Math.max(0, this.dip - delta / (2 * FADE)); this.veil(Math.max(this.dip, 1 - (this.time - FADE) / FADE)); } // dip er et kort mørke når menyene kommer og går
+    } else this.veil(1 - (this.time - FADE) / FADE);
     if (this.vr !== game.inVR || (!this.vr && this.aspect !== game.camera.aspect)) this.place();
     this.beat += delta;
     this.leaves.update(delta, game.head, 1);
     if (this.ape !== chosenApe()) this.fetch().catch((error) => console.error(error));
     if (game.inVR) this.point(delta); else for (const { mesh } of this.rays) mesh.visible = false;
     if (this.push) { const k = this.push * Math.min(1, delta * 6); this.turn += k; this.push -= k; if (Math.abs(this.push) < 0.01) this.push = 0; }
-    this.beam.material.uniforms.uPower.value = this.power;
-    if (this.parade) this.march(delta); else if (this.twin) this.act(delta);
+    if (this.twin) this.act(delta);
     if (this.shoot !== undefined && this.twin && !this.spin && this.wore !== null) this.keepShot();
     if (this.wordLeft > 0 && (this.wordLeft -= delta) <= 0) this.stirred = true;
     if (this.sure && (this.sure.left -= delta) <= 0) { this.sure = null; this.stirred = true; }
     if (this.stirred) { this.stirred = false; this.draw(); }
-    this.cheering = Math.max(0, this.cheering - delta);
-    const { parade } = this;
-    this.shade.visible = parade ? parade.walkers.some((w) => w.z > -0.4) : this.arrive < 0.4;
-    this.walk.update(delta, game.head, { power: this.power, show: parade ? 1 : 0, feet: parade?.feet ?? (this.arrive > 0.4 ? [{ x: 0, z: -this.arrive, much: 1 }] : []), open: parade?.open ?? 0, cheer: this.cheering > 0, busy: Boolean(parade) && !parade.still, quiet: Boolean(parade?.still) });
     this.frame();
-  }
-
-  march(delta) {
-    const { parade } = this;
-    this.power += (1 - this.power) * Math.min(1, delta * 3);
-    this.spin = Math.max(0, this.spin - delta * 1.2);
-    const still = parade.still;
-    parade.update(delta);
-    if (still !== parade.still) this.stirred = true;
-    const front = parade.front;
-    const trail = front?.mine ? this.now('trail')?.id : front?.trail;
-    this.trail.update(delta, front ? trail ?? null : null, (front?.me ?? this.twin).figure.bones);
-    this.beam.material.uniforms.uTime.value = this.beat;
   }
 
   keepShot() {
@@ -1044,7 +954,6 @@ export class ShopRoom {
     this.leaves?.dispose();
     for (const b of Object.values(this.boards)) b.dispose();
     for (const { mesh } of this.rays) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); }
-    this.walk.dispose();
     this.show.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
     this.glow.geometry.dispose();
     this.glow.material.dispose();
