@@ -41,6 +41,9 @@ export class PauseMenu extends MenuBoard {
     return Boolean(game.trip || game.scare || game.stuck || game.travelling || game.quest?.finale || game.quest?.dead);
   }
 
+  // Ut av en modus skal du alltid komme, også når runden er slutt eller noe har tak i deg. Bare ikke når du alt er på vei et sted.
+  get leaves() { const { game } = this; return !game.trip && !game.travelling && !game.scare; }
+
   titles() { return { root: 'PAUSE', tv: 'GO ON TV?', galt: this.answer || 'WHAT HAPPENED?', mening: 'IS THIS PLACE FUN?', endre: this.answer || 'WHAT SHOULD WE CHANGE?', ...this.people.titles(), ...super.titles() }; }
 
   // Poengene dine, og det neste du kan spare til i butikken, står under overskriften.
@@ -83,15 +86,16 @@ export class PauseMenu extends MenuBoard {
     const { game } = this;
     const { bane, quest } = game;
     const list = [{ name: 'CONTINUE', about: 'Keep playing', run: () => {} }, ...(game.together.room.old ? [{ name: 'UPDATE GAME', about: 'Restart with the new version', stay: true, run: update }] : []), ...this.people.button()];
-    if (this.busy) return this.rest(list);
     const { key } = bane;
+    const out = key && key !== 'martins-kart' ? { name: 'LEAVE', about: PLACES[key] ? 'To the lobby. You can come back here' : 'Back to the lobby', run: () => this.lobby() } : null;
+    if (this.busy) return this.rest(out && isMode(key) && this.leaves ? [list[0], out, ...list.slice(1)] : list);
+    if (out) list.splice(1, 0, out);
     // Midt i en øvelse er det den du vil ut av først.
     const task = quest.chapter?.running;
     if (task) list.push({ name: `STOP ${task.name}`, about: 'Go and play', run: () => task.stop() });
     list.push({ name: "I'M STUCK", about: 'Back to a safe spot', run: () => this.free() });
     if (key !== 'duell') list.push({ name: 'RESTART', about: isMode(key) || !key ? 'Start again from the beginning' : 'Back to the start, keep your things', run: () => this.again() });
     if (key === 'martins-kart' && quest.parked) list.push({ name: 'GO BACK', about: PLACES[quest.parked.map], run: () => game.startTrip('kart', { to: quest.parked.map, dark: true }) });
-    else if (key && key !== 'martins-kart') list.push({ name: 'LOBBY', about: PLACES[key] ? 'You can come back here' : 'Hats, games and friends', run: () => this.lobby() });
     return this.rest(list);
   }
 
@@ -160,7 +164,7 @@ export class PauseMenu extends MenuBoard {
     sheet.mesh.visible = both;
     sheet.mesh.rotation.y = 0;
     sheet.mesh.scale.setScalar(SHEET / sheet.wide);
-    sheet.mesh.position.set((WIDE + SHEET) / 2 + BESIDE, 0.5 * (HIGH - SHEET / 2) - 0.012, 0);
+    sheet.mesh.position.set((WIDE + SHEET) / 2 + BESIDE, 0.5 * (HIGH - (SHEET * sheet.high) / sheet.wide), 0);
     mesh.updateMatrixWorld(true);
   }
 

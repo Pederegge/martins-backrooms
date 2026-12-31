@@ -20,7 +20,7 @@ const KEYS = {
   5: ['KeyE'],              // RB
   6: ['KeyQ'],              // LT
   9: ['KeyP'],              // meny
-  8: ['KeyH'],              // vis
+  8: ['KeyH', 'KeyN'],      // vis. Spør Mango om du vil ha hjelp, er den svaret
   10: ['ShiftLeft'],        // venstre pinne inn
   11: ['KeyX'],             // høyre pinne inn: snu
   12: ['KeyV'],             // opp
@@ -35,10 +35,10 @@ const PICKS = { 0: 'Enter', 1: 'KeyC', 4: 'KeyG', 9: 'KeyP', 12: 'PadUp', 13: 'P
 
 // Det tastene heter på kontrolleren, til linja nederst, arket i pausen og det Mango sier.
 const NAMES = {
-  'W A S D': 'LEFT STICK', ARROWS: 'RIGHT STICK', MOUSE: 'RIGHT STICK', SCROLL: 'D-PAD', 'W W': 'PUSH LEFT STICK', SPACE: 'A', ENTER: 'A', CLICK: 'RT', E: 'RB', Q: 'LT', F: 'Y', G: 'LB', R: 'X', C: 'B', B: 'D-PAD LEFT', X: 'PUSH RIGHT STICK', V: 'D-PAD UP', Z: 'D-PAD DOWN', T: 'D-PAD RIGHT', P: 'MENU', H: 'VIEW',
+  'W A S D': 'LEFT STICK', ARROWS: 'RIGHT STICK', MOUSE: 'RIGHT STICK', SCROLL: 'D-PAD', 'W W': 'PUSH LEFT STICK', SPACE: 'A', ENTER: 'A', CLICK: 'RT', E: 'RB', Q: 'LT', F: 'Y', G: 'LB', R: 'X', C: 'B', B: 'D-PAD LEFT', X: 'PUSH RIGHT STICK', V: 'D-PAD UP', Z: 'D-PAD DOWN', T: 'D-PAD RIGHT', P: 'MENU', H: 'VIEW', N: 'VIEW',
 };
 const SAID = [[/\bWASD\b|W A S D/g, 'Left stick'], [/\b(hold|press) click\b/gi, 'Hold RT'], [/\bclick\b(?= (?:to|bamboo|a))/gi, 'RT'], [/\bSPACE\b|\bSpace\b/g, 'A'], [/\bENTER\b|\bEnter\b/g, 'A'], [/\bScroll\b/g, 'D-pad'], [/\bClick(?=:)/g, 'RT'], [/(?<=\. )R(?=:)/g, 'X']];
-const LETTERS = /(^|\n|\b(?:Press|Hold|PRESS|press|hold) )([EQFGRCBTPXVZ])(?=$|\n|:|!|\.| (?:to|for|and|by|until|jumps|at)\b)/g;
+const LETTERS = /(^|\n|\b(?:Press|Hold|PRESS|press|hold) )([EQFGRCBTPXVZN])(?=$|\n|:|!|\.| (?:to|for|and|by|until|jumps|at)\b)/g;
 
 let latest = null; // kontrolleren som er i bruk, om det er en
 
