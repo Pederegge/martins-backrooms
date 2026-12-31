@@ -115,25 +115,25 @@ def mask(x, y, z):
     ax = np.abs(x)
     # Hodet: smalt nede ved porten, bredt over, rundt på toppen.
     half = 2.42 + 1.32 * step(3.0, 4.5, y) - 0.5 * step(5.0, 6.0, y)
-    top = 5.75 - 0.055 * x * x
-    front = 0.12 + 0.3 * step(2.95, 3.3, y) - 0.22 * (ax / 3.8) ** 2 * step(3, 4, y)
+    top = 5.95 - 0.055 * x * x
+    front = -0.16 + 0.58 * step(2.8, 3.3, y) - 0.22 * (ax / 3.8) ** 2 * step(3, 4, y)
     d = np.maximum(np.maximum(ax - half, y - top) * 0.8, np.maximum(z - front, -2.2 - z))
     d = smooth(d, np.maximum(ball(x, y - 4.75, z + 0.9, 3.75, 1.2, 1.5), -2.2 - z), 0.25)
     # Kinnene.
     for s in (-1, 1):
         d = smooth(d, ball(x - s * 2.45, y - 3.62, z - 0.18, 0.82, 0.5, 0.45), 0.2)
-        d = np.minimum(d, box(x - s * 2.2, y - 1.55, z + 0.05, 0.22, 1.55, 0.17, 0.05)) # huden ned langs porten
+        d = np.minimum(d, box(x - s * 2.24, y - 1.55, z + 0.1, 0.27, 1.55, 0.4, 0.1)) # huden ned langs porten
         # Øyehulene: samme form som på fanene, skrådd ned mot nesa, og dype.
     # Brynet er en tung bjelke som henger over øynene.
-    bow = 5.02 - 0.05 * ax ** 2 + 0.2 * np.clip(ax / 1.4, 0, 1)
+    bow = 5.24 - 0.05 * ax ** 2 + 0.2 * np.clip(ax / 1.4, 0, 1)
     brow = box(x, y - bow, z - 0.42, 3.3, 0.3, 0.5, 0.2)
     d = smooth(d, brow, 0.12)
     for s in (-1, 1):
-        ex, ey = turn(x - s * 1.55, y - 4.32, -s * 0.24)
-        d = carve(d, np.maximum(almond(ex, ey, 1.02, 0.47), -0.26 - z), 0.05)
-        d = np.minimum(d, np.maximum(np.maximum(np.abs(almond(ex, ey, 1.12, 0.52)) - 0.07, z - 0.5), 0.1 - z)) # kanten rundt
+        ex, ey = turn(x - s * 1.55, y - 4.36, -s * 0.27)
+        d = carve(d, np.maximum(almond(ex, ey, 1.08, 0.63), -0.4 - z), 0.05)
+        d = np.minimum(d, np.maximum(np.maximum(np.abs(almond(ex, ey, 1.18, 0.68)) - 0.07, z - 0.5), 0.1 - z)) # kanten rundt
     # Nesa er kort og bred, med to furer opp i panna.
-    nose = smooth(rod(x, y, z, (0, 4.95, 0.66), (0, 4.02, 0.62), 0.3, 0.3), ball(x, y - 3.93, z - 0.5, 0.6, 0.2, 0.36), 0.2)
+    nose = smooth(rod(x, y, z, (0, 5.1, 0.7), (0, 4.02, 0.62), 0.3, 0.3), ball(x, y - 3.93, z - 0.5, 0.6, 0.2, 0.36), 0.2)
     d = smooth(d, nose, 0.1)
     for s in (-1, 1): d = carve(d, box(*turn(x - s * 0.2, y - 3.95, s * 0.25), z - 0.88, 0.035, 0.17, 0.2, 0.02), 0.03) # smale spalter, ikke nesebor
     # Overleppa, og seks butte tenner over karmen.
@@ -147,8 +147,8 @@ def mask(x, y, z):
     # Kransen av laurbærblader langs brynet. To er brukket av.
     for i in range(10):
         s = -1 if i < 5 else 1; k = i % 5 if s > 0 else 4 - i
-        if (s, k) in ((1, 3), (-1, 1)): continue
-        cx, cy = s * (0.42 + 0.66 * k), 5.42 - 0.05 * (0.42 + 0.66 * k) ** 2 + 0.06
+        if k in (0, 3): continue # tre på hver side
+        cx, cy = s * (0.42 + 0.66 * k), 5.64 - 0.05 * (0.42 + 0.66 * k) ** 2 + 0.06
         lx, ly = turn(x - cx, y - cy, -s * (0.55 + 0.1 * k)) if s > 0 else turn(x - cx, y - cy, 0.55 + 0.1 * k)
         lz = z - 0.62 + 0.03 * k
         leaf = np.maximum(almond(lx, ly, 0.52, 0.23), np.abs(lz - 0.1 * np.abs(ly) / 0.23) - 0.1)
@@ -197,7 +197,7 @@ def arch(x, y, z, until, seed):
 SHAPES = { # felt, kasse, rute, trekanter, trekanter i den lette utgaven
     'koloss': (lambda x, y, z: colossus(x, y, z, False), [(-2, 2), (-1.6, 7.9), (-0.6, 2.2)], 0.034, 5200, 1500),
     'koloss-brukket': (lambda x, y, z: colossus(x, y, z, True), [(-2, 2), (-1.6, 7.9), (-0.6, 2.2)], 0.034, 5200, 1500),
-    'maske': (mask, [(-4.2, 4.2), (-0.1, 6.4), (-2.4, 1.5)], 0.05, 6000, 2000),
+    'maske': (mask, [(-4.2, 4.2), (-0.1, 6.7), (-2.4, 1.5)], 0.05, 6000, 2000),
     'bue-lang': (lambda x, y, z: arch(x, y, z, 11.6, 0.4), [(-1, 1), (-0.4, 7), (-1.4, 12.2)], 0.055, 1100, 420),
     'bue-midt': (lambda x, y, z: arch(x, y, z, 7.4, 2.2), [(-1, 1), (-0.4, 7), (-1.4, 8.4)], 0.055, 800, 300),
     'bue-stump': (lambda x, y, z: arch(x, y, z, 3.1, 4.1), [(-1, 1), (-0.4, 5), (-1.4, 3.2)], 0.05, 450, 180),
@@ -233,8 +233,8 @@ def make(name):
             shut += w * np.clip((far - f(*(P + N * far).T)) / far, 0, 1)
         if name == 'maske': # øynene er tomme og svarte
             for s in (-1, 1):
-                ex, ey = turn(P[:, 0] - s * 1.55, P[:, 1] - 4.32, -s * 0.24)
-                shut = np.maximum(shut, 0.95 * step(0.06, -0.08, almond(ex, ey, 1.02, 0.47)) * step(0.3, 0.0, P[:, 2]))
+                ex, ey = turn(P[:, 0] - s * 1.55, P[:, 1] - 4.36, -s * 0.27)
+                shut = np.maximum(shut, 0.95 * step(0.06, -0.08, almond(ex, ey, 1.08, 0.63)) * step(0.34, 0.1, P[:, 2]))
         out.append((P, N, np.clip(1 - 1.15 * shut, 0, 1), np.array(I)))
         print(name, 'trekanter', len(t), 'punkter', len(P), 'høyde', P[:, 1].max().round(2), flush=True)
     return out

@@ -167,6 +167,7 @@ export function gallery(bays, stone, uBreak) {
             c *= 1.0 - 0.6 * mine * smoothstep(0.45, 0.05, abs(soot.x)) * smoothstep(-0.7, 0.2, soot.y) * smoothstep(1.7, 0.5, soot.y);
           }
           float shade = 0.55 + 0.45 * smoothstep(0.0, 0.12, vAt.z); // mørkere inn mot muren
+          if (vTorch.z < 90.0) shade *= 1.0 - 0.6 * smoothstep(3.0, 1.0, abs(vAt.x - vTorch.z)); // skyggen bak kolossen
           vec3 cold = vec3(0.05, 0.07, 0.085) * (1.0 + 0.7 * n.y + 0.35 * n.x) * 1.5;
           c *= (cold + FIRE * torches(vAt, n) * 1.6) * shade;
         }

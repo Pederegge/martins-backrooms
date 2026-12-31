@@ -76,6 +76,8 @@ export function monuments(shapes, list, { pans, bowls, lamps, stone, uBreak, lig
         const far = d.length();
         cold += Math.max(0, d.dot(n) / far) ** 1.5 * Math.max(0, 1 - far / 46);
       }
+      if (who === 1) warm *= 0.45 + 0.95 * open; // brynet, nesa og kinnene fanger lyset, og resten faller av
+      if (who === 0) warm *= p.y < y + 4 ? 1.7 : 1.15; // karet står lavt, så kappen får mest
       if (who === 2) { warm *= 1.7; cold *= 1.7; }
       if (who === 3) warm = p.y > y - 0.1 ? 1.6 : 0.5; // glør i kanten, mørkere under
       position.push(p.x, p.y, p.z); normal.push(n.x, n.y, n.z);
@@ -100,8 +102,10 @@ export function monuments(shapes, list, { pans, bowls, lamps, stone, uBreak, lig
       ${look.FINISH}
       void main() {
         vec3 n = normalize(vN), side = abs(n);
-        // Rundt arenaen er sidene skrå, så mønsteret følger den veien flaten ligger.
-        vec2 along = side.x > side.z ? vec2(vWorld.z, vWorld.y) : vec2(vWorld.x, vWorld.y);
+        // Formene står på skrå i verden. Mønsteret regnes langs dem, ellers hopper det fram og tilbake mellom to retninger på samme flate.
+        const mat2 SLANT = mat2(0.7071, 0.7071, -0.7071, 0.7071);
+        vec2 flat2 = SLANT * vWorld.xz, facing = abs(SLANT * n.xz);
+        vec2 along = vec2(facing.x > facing.y ? flat2.y : flat2.x, vWorld.y);
         vec2 uv = side.y > 0.75 ? vWorld.xz : along;
         vec3 c = mix(texture2D(uStone, uv / 2.7, 3.0).rgb, texture2D(uStone, uv / 1.3).rgb, 0.35) * 1.15;
         float stain = texture2D(uNoise, vec2(uv.x, uv.y * 0.28) * 0.23).r;
@@ -121,7 +125,7 @@ export function monuments(shapes, list, { pans, bowls, lamps, stone, uBreak, lig
           if (gone > 0.1) discard;
           c = mix(c, vec3(0.08, 0.9, 0.75) * (0.12 + 0.9 * step(0.9, fract((vWorld.y + vWorld.x * 0.4) * 14.0))), smoothstep(-0.12, 0.08, gone));
         }
-        c = mix(c, uFogColour * 0.05, fogAmount(distance(vWorld, cameraPosition)));
+        c = mix(c, uFogColour * 0.05, fogAmount(distance(vWorld, cameraPosition)) * (abs(vLit.w - 1.0) < 0.1 ? smoothstep(0.0, 0.3, vLit.z) : 1.0)); // øyehulene er svarte også på avstand
         gl_FragColor = vec4(finish(c, vWorld, vec3(0.05 + 0.3 * vLit.x)), 1.0);
         #include <colorspace_fragment>
       }`,
