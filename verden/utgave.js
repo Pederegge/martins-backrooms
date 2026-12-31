@@ -36,6 +36,7 @@ async function mend(now) {
 // Du trykket på UPDATE GAME. Siden lastes på nytt med de nyeste filene. Rommet huskes, så du kommer tilbake til vennene dine.
 export async function update() {
   await published().then(mend).catch(() => false);
+  document.body.dataset.fresh = '1'; // siden skal ikke spørre om du vil gå
   location.reload();
 }
 

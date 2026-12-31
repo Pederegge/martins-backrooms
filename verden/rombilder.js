@@ -1,4 +1,4 @@
-// Bildene i den store butikken, se butikkrom.js. De ligger på ett ark, bilder/butikkrom-4.webp, i denne rekkefølgen. Arket lages av verktoy/rombilder.cjs.
+// Bildene i den store butikken, se butikkrom.js. De ligger på ett ark, bilder/butikkrom-5.webp, i denne rekkefølgen. Arket lages av verktoy/rombilder.cjs.
 import { APES, PALS } from '../monstre/valgt.js';
 import { METALS } from './pokaler.js';
 import { GOODS } from './varer.js';
@@ -18,7 +18,7 @@ export const TILES = [
 let sheet = null;
 // Arket hentes første gang noen spør. ready kalles når det er kommet.
 export function sheetOf(ready) {
-  if (!sheet) { sheet = new Image(); sheet.src = new URL('bilder/butikkrom-4.webp', import.meta.url).href; }
+  if (!sheet) { sheet = new Image(); sheet.src = new URL('bilder/butikkrom-5.webp', import.meta.url).href; }
   if (!sheet.complete) sheet.addEventListener('load', ready, { once: true });
   return sheet;
 }
