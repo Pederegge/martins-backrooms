@@ -126,7 +126,7 @@ export class Archery {
     const flight = this.bow.flying.find((f) => f.at === to) ?? {};
     const hit = this.horde.pierced(from, to, flight.through);
     if (hit) {
-      this.game.sound?.from('pil-treff', hit.at.toArray(), { level: 0.9, rate: 0.95 + 0.1 * Math.random(), reach: 9 });
+      this.game.sound?.from('pil-treff', hit.at.toArray(), { level: 0.8, rate: 0.96 + 0.08 * Math.random(), reach: 9 });
       this.onHit(hit.foe, to.clone().sub(from).normalize(), to.distanceTo(from) > FULL * SWIFT * this.beat, hit.at, hit.head || hit.foe.eyed, flight.part);
       // En sterk bue skyter gjennom, og pila fortsetter til den neste.
       const { through = [] } = flight;
@@ -142,7 +142,7 @@ export class Archery {
 
   landed(at) {
     this.onLand?.(at);
-    this.game.sound?.from('pil-treff', at.toArray(), { level: 0.5, rate: 1.2, reach: 6 });
+    this.game.sound?.from('pil-treff', at.toArray(), { level: 0.6, rate: 1.05, reach: 6 });
     this.game.world.puffs?.ring(at.x, at.y, at.z, 0.15, { many: 3, size: 0.2, seconds: 0.5, up: 0.1 });
   }
 
