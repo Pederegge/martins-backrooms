@@ -233,6 +233,7 @@ export class Tally {
     }
     if (push && !this.pushed) this.pick = this.pick < 0 ? (push > 0 ? 0 : CHOICES.length - 1) : (this.pick + push + CHOICES.length) % CHOICES.length;
     this.pushed = Boolean(push);
+    game.digitsAt = performance.now();
     const digit = CHOICES.findIndex((_, i) => game.keys.has(`Digit${i + 1}`));
     if (digit >= 0) this.pick = digit;
     if (this.pick !== before) { game.sound?.once?.('knapp'); this.ends = Math.max(this.ends, this.time + ANSWERS); }

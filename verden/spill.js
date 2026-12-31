@@ -239,8 +239,10 @@ export class Game {
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       // Tallene er også våpen og kort, så en gest skal ta tasten alene.
       if (!this.inVR && !this.starts && this.signs.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (e.code === 'KeyE' && !this.light && (e.repeat ? this.keys.has('Grab') : this.slings?.claims())) { this.typing.grab(); e.preventDefault(); e.stopImmediatePropagation(); return; } // hånden er på en liane, se slenge.js
       this.typing.press(e.code, e.repeat);
-      if (this.seated) { e.preventDefault(); return; }
+      if (this.seated) { if (['KeyP', 'Escape'].includes(e.code) && !e.repeat) { this.seated.leaving = true; this.shifted = performance.now(); } e.preventDefault(); return; } // ut av spillet på TV-en eller maskinen
+      if (e.code === 'Escape' && !e.repeat && !this.light && !this.inVR && document.pointerLockElement !== canvas) this.pressLight(); // er musa alt fri, sier ikke nettleseren fra om Esc
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat && !this.quest?.lobby?.hatch.press()) this.pressUse?.();
       if (e.code === 'KeyX' && !e.repeat) this.turnRound();
@@ -287,6 +289,7 @@ export class Game {
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas;
+      if (!locked && this.seated && performance.now() > (this.swapping ?? 0) && this.running && !this.inVR) { this.seated.leaving = true; this.shifted = performance.now(); }
       if (!locked && performance.now() > (this.swapping ?? 0) && this.running && !this.inVR && !this.light && !this.seated && !this.asleep) this.pressLight(); // Esc er pause
       this.onLock(locked);
     });
@@ -404,6 +407,7 @@ export class Game {
       if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;
+    this.stuck = false; // det som holdt deg fast, ble igjen på det forrige stedet
     this.sharp.reset();
     this.onScreen.reset();
     this.around.reset();

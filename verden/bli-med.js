@@ -152,7 +152,7 @@ export class JoinIn {
     const { head } = game;
     if (!game.inVR) {
       const now = game.signs?.now ?? null;
-      if (now && now !== this.sign && now.id === 'wave' && this.host?.phase !== 'du') { const p = this.facing(MEETS, 0.6); if (p) this.slap(p, null); }
+      if (now && now !== this.sign && ['wave', 'five'].includes(now.id) && this.host?.phase !== 'du') { const p = this.facing(MEETS, 0.6); if (p) this.slap(p, null); }
       this.sign = now;
       return;
     }

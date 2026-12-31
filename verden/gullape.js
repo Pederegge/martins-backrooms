@@ -482,7 +482,7 @@ export class Duel {
   }
 
   // Med mus og tastatur hjelper siktet mer og ser lenger, akkurat som i Coconut throw.
-  get steady() { return 4.5; }
+  get steady() { return 3.7; }
 
   get outlook() { return 34; }
 
