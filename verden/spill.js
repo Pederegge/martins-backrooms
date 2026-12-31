@@ -1832,7 +1832,7 @@ export class Game {
     const down = this.keys.has('KeyV');
     this.gripped = down ? (this.gripped ?? 0) + delta : 0;
     // Hopper du mot en kant og holder W, drar du deg opp på den uten å holde mellomrom.
-    const heaves = !down && this.leans && (this.clung || (this.gait.airborne && this.fallSpeed > -RISES)) && this.reaches(LEDGE);
+    const heaves = !down && this.leans && (this.clung || (this.gait.airborne && this.fallSpeed > -RISES)) && this.ledgeAhead(LEDGE);
     const hold = (down || heaves) && !swimming && !this.seated && this.climbable;
     if (!hold) return false;
     if (this.clung || heaves) return true;
@@ -1841,14 +1841,18 @@ export class Game {
   }
 
   // Har du klatret høyt nok til at det er noe å gå ut på foran deg?
-  get onto() { return this.reaches(0.4); }
+  get onto() { return this.ledgeAhead(0.4); }
 
   // Er det noe å stå på foran deg, høyst high over føttene?
-  reaches(high) {
+  ledgeAhead(high) {
     const { x, z } = this.head;
     const long = Math.hypot(this.forward.x, this.forward.z) || 1;
     const here = this.baseAt(x, z);
-    return [0.4, 0.8, 1.2].some((d) => { const base = this.baseAt(x + this.forward.x / long * d, z + this.forward.z / long * d); return base > here + 0.3 && base - this.low > -0.4 && base - this.low < high; });
+    return [0.4, 0.8, 1.2].some((d) => {
+      const [ax, az] = [x + (this.forward.x / long) * d, z + (this.forward.z / long) * d];
+      const base = this.baseAt(ax, az);
+      return base > here + 0.3 && base - this.low > -0.4 && base - this.low < high;
+    });
   }
 
   // Holder kroppen over bakken og under taket.
@@ -1863,7 +1867,7 @@ export class Game {
       const falling = !swimming && !trunk && (this.fallSpeed < 0 || over > (this.fallSpeed ? 0 : 0.35)); // små kanter og bakker går du mykt ned
       this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * (this.arms?.pull ?? 1) * delta) : 0;
       if (swimming) this.float(delta, at, bottom);
-      else if (trunk) this.low += this.gait.climbing(delta, true, CLIMB) * delta;
+      else if (trunk && !trunk.log) this.low = Math.min(this.low + this.gait.climbing(delta, true, CLIMB) * delta, Math.max(this.low, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
       else if (falling) {
         this.low = Math.max(bottom, this.low - this.fallSpeed * delta);
         if (this.fallSpeed < 0) this.low = Math.min(this.low, Math.max(bottom, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
