@@ -24,17 +24,19 @@
 <main class="board">
   <h1>The story</h1>
   <a class="key" id="go" href="../verden/" hidden>Continue<small>Pick up where you stopped</small></a>
-  <a class="key" id="new" href="../verden/">Start as a new player<small>Clears this test game on this computer</small></a>
+  <a class="key new" id="all" href="../verden/">New player, with secret worlds<small>Clears this test game on this computer</small></a>
+  <a class="key new" id="new" href="../verden/">Start as a new player<small>Clears this test game on this computer</small></a>
 </main>
 <script>
 // Hele historien slik en ny spiller møter den. Bare det testutgaven husker (nøklene som begynner med prove.), nullstilles, og bare når man trykker.
 const mine = (store) => Object.keys(store).filter((key) => key.startsWith('prove.'));
 try { document.getElementById('go').hidden = !localStorage.getItem('prove.chimps.lagret'); } catch { /* uten lagring */ }
-document.getElementById('new').addEventListener('click', () => {
+for (const start of document.querySelectorAll('.new')) start.addEventListener('click', () => {
   try {
     for (const store of [localStorage, sessionStorage]) for (const key of mine(store)) store.removeItem(key);
     localStorage.setItem('prove.chimps.hjemme', 'false'); // ellers sier egen.js at historien er fullført
     localStorage.setItem('prove.chimps.ny', 'true');
+    if (start.id === 'all') localStorage.setItem('prove.chimps.bonus', 'true'); // se bonusOpen i skjult.js, som er endret bare her i prove/
   } catch { /* uten lagring er alle nye */ }
 });
 </script>
