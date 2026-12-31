@@ -43,6 +43,7 @@ import { Trifles } from './smaadeler.js';
 import { JoinIn } from './bli-med.js';
 import { Favours } from './oppdragjungel.js';
 import { PetFood } from './dyremat.js';
+import { PetTrip } from './dyretur.js';
 import { PetsAlong } from './dyrevenn.js';
 import { buildNooks } from './skogrom.js';
 import { buildTemple } from './tempelplass.js';
@@ -104,7 +105,7 @@ export class Wilderness extends Secret {
     if (bane.race && !first) { this.rides = new Rides(this); this.swingway = new Swingway(this); }
     if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this), village: new Village(this), folk: new ForestFolk(this), join: new JoinIn(this) });
     if (this.join) this.favours = new Favours(this); // tolv aper som trenger hjelp før festen
-    if (this.join) { this.food = new PetFood(this); this.pets = new PetsAlong(this.game, this.top.both, this.tag.ways, { food: () => this.food.offer() }); }
+    if (this.join) { this.food = new PetFood(this); this.pets = new PetsAlong(this.game, this.top.both, this.tag.ways, { food: () => this.food.offer() }); this.petTrip = new PetTrip(this); }
     if (bane.race) { buildNooks(this); buildTemple(this); }
     if (this.village) this.trifles = new Trifles([...bane.rests.list.map((r) => r.object).filter((m) => /^(bark|wood) \d \d$/.test(m.name)), ...this.village.group.children.filter((m) => m.isMesh && m.position.lengthSq() === 0)]);
     if (first) for (const r of bane.rests.list) if (r.low < Infinity) r.low = -Infinity; // på turen er kameraet andre steder enn hodet ditt, så da hviler ikke skogen
@@ -303,6 +304,7 @@ export class Wilderness extends Secret {
     this.join?.update(delta);
     this.favours?.update(delta);
     this.food?.update(delta);
+    this.petTrip?.update(delta);
     this.fort?.update(delta);
   }
 
@@ -326,6 +328,7 @@ export class Wilderness extends Secret {
     this.village?.leave();
     this.favours?.leave();
     this.join?.leave();
+    this.petTrip?.dispose();
     this.pets?.dispose();
     this.food?.dispose();
     this.folk?.leave();

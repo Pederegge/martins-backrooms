@@ -82,6 +82,16 @@ export function screenHands(game, base = {}) {
     hand.hold = 0.35;
     hands[off] = hand;
   }
+  if (!hands[off] && game.stroke) {
+    // Du klapper dyret: hånda går fra der den hang og bort til pelsen. Se dyrevenn.js.
+    const { at, fingers, thumb, on } = game.stroke;
+    const across = thumb.clone().multiplyScalar(m).addScaledVector(fingers, -m * thumb.dot(fingers)).normalize();
+    const hand = around(off, { position: at, scale: ONE }, fingers, across, fingers, across, new THREE.Vector3());
+    const rest = resting(off, camera, game, false);
+    if (rest) { hand.position.lerpVectors(rest.position, hand.position, on); for (const way of ['fingers', 'thumb']) hand[way] = rest[way].clone().lerp(hand[way], on).normalize(); hand.direction = hand.fingers; hand.up = hand.thumb; }
+    hand.hold = 0.12 + 0.4 * (1 - on);
+    hands[off] = hand;
+  }
   if (!hands[off] && poke > 0) {
     // Et slag med bare neven.
     const out = Math.sin(Math.PI * Math.min(1, poke / POKE));

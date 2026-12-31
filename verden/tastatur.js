@@ -111,8 +111,10 @@ export class KeyBar {
     if (game.signs?.choosing > 0) return SIGNS.map((s, i) => [String(i + 1), s.name]);
     const shoots = game.clickShoots;
     const social = game.signs?.direct ? [['1 - 9', 'Wave and more']] : game.together?.room.alone === false ? [['V', 'Wave and more']] : [];
+    const pet = (game.quest?.lobby?.pets ?? chapter?.pets)?.calls; // dyret ditt: be det vente, eller rop på det
+    const calls = pet ? [['Q', pet]] : [];
     const toys = game.quest?.lobby?.toys?.keys; // i lobbyen: det du holder eller ser på
-    if (toys) return [...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...toys, ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause']];
+    if (toys) return [...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...toys, ...calls, ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause']];
     if (chapter?.beast && chapter.state === 'jakt') return [...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ['W W', 'Run'], ['X', 'Turn'], ['CLICK', 'Grab'], ['F', chapter.roared > 0 ? `Roar in ${Math.ceil(chapter.roared)}` : 'Roar'], ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause']];
     if (chapter?.thing) return [['W A S D', 'Move'], ['MOUSE', 'Look'], ['SPACE', 'Hop'], ['C', 'Lock'], ['F', 'Tease'], ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause']];
     if (game.under || game.swims) return [['W A S D', 'Swim'], ['MOUSE', 'Look'], ['SPACE', 'Up'], ['C', 'Down'], ['E', game.quest?.dive?.within ? 'Grab the pearl' : 'Grab'], ...(shoots ? [['CLICK', 'Shoot']] : []), ...(deckKeys(game) ?? game.powerKeys ?? []), ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause']];
@@ -123,7 +125,7 @@ export class KeyBar {
       ...(game.loose?.held ? [['CLICK', 'Throw spear']] : shoots || bow ? [['CLICK', bow ? 'Shoot, hold for more' : 'Shoot'], ...(loads ? [['R', 'Reload']] : []), ...(chapter?.archery?.drawn ? [] : [['E', chapter?.throws ? 'Hit, throw' : game.sword?.owned ? 'Cut, hold for heavy' : 'Hit']])] : [['CLICK', game.sword?.owned ? 'Cut, hold for heavy' : 'Hit, throw'], ...(game.sword?.owned ? [] : [['E', 'Hit']])]),
       ...(game.kite?.owned || chapter?.me?.shield ? [['Q', 'Shield']] : []),
       ...(deckKeys(game) ?? game.powerKeys ?? []),
-      ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause'],
+      ...calls, ['P', game.bane?.key && game.bane.key !== 'martins-kart' ? 'Pause, leave' : 'Pause'],
     ];
   }
 
