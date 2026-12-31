@@ -166,3 +166,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 @container (min-width: 760px) { #spill.build #gjett { bottom: 10px; } }
 /* På en smal skjerm står nivået over startknappen, så knappen som bytter bilde, alltid er fri. */
 @container (max-width: 759px) { #spill.build .pause { flex-direction: column; align-items: flex-end; gap: 9px; } #spill.build .pause #aapne { padding-inline: 13px; font-size: 17px; } #spill.build .pause .roligere { min-height: 44px; } }
+/* Rådet som står nå, og det den peker på. */
+#midten #sier.raad { background: #ffd97a; box-shadow: 0 0 0 3px #4a2405, 0 6px 16px #000a; font-size: 16.5px; }
+.pek { animation: pek 1.3s ease-in-out infinite; } #rad.pek { animation: none; } #rad.pek .c:not(.dyr2) { animation: pek2 1.3s ease-in-out infinite; } #kart.pek { animation: none; }
+@keyframes pek { 50% { filter: brightness(1.3) drop-shadow(0 0 5px #fff2c4) drop-shadow(0 0 12px #ffb02e); } } @keyframes pek2 { 50% { filter: brightness(1.18) drop-shadow(0 0 8px #ffd06a); } }
+.rop2.lenge { animation: ropinn .35s ease-out forwards; } @keyframes ropinn { from { transform: translate(-50%, -50%) scale(.3) rotate(9deg); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-1.5deg); opacity: 1; } }
+#spill:not(.build) .midten:has(#gjett:not([hidden])) #sier { bottom: 132px; }
+@media (prefers-reduced-motion: reduce) { .pek, #rad.pek .c { animation: none !important; outline: 3px solid #ffd06a; outline-offset: 2px; } }
