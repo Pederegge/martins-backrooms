@@ -204,6 +204,24 @@ export class Mate {
     return false;
   }
 
+  // Stopper flere på samme sted, går de litt fra hverandre, så de aldri blir stående inni hverandre. Holder de på med noe sammen, får de stå tett.
+  makesRoom(delta) {
+    const { chimp, place } = this;
+    const still = (a) => !a.busy && !a.aloft && !a.rude && !a.act?.held;
+    if (!still(this) || !Number.isFinite(this.act?.length) || WITH.includes(this.act.name)) return; // på vei et sted går de rundt hverandre selv, og har de fått en plass, blir de der
+    for (const p of place.pals ?? []) {
+      if (p === this || !still(p) || Math.abs(p.chimp.ground - chimp.ground) > 0.8) continue;
+      const d = gap(p, chimp);
+      const apart = 0.62 + chimp.build.room + p.chimp.build.room;
+      if (d > apart) continue;
+      const [nx, nz] = d > 0.02 ? [(chimp.x - p.x) / d, (chimp.z - p.z) / d] : [Math.sin(this.time), Math.cos(this.time)];
+      const go = Math.min(1.3 * delta, (apart - d) * 5 * delta);
+      const [x, z] = [chimp.x + nx * go, chimp.z + nz * go];
+      if (place.free(x, z, this)) Object.assign(chimp, { x, z });
+      else if (place.free(chimp.x - nz * go, chimp.z + nx * go, this)) Object.assign(chimp, { x: chimp.x - nz * go, z: chimp.z + nx * go }); // langs veggen
+    }
+  }
+
   // wish er noe den skal: { x, z, close, speed, act } er et sted, og act det den gjør når den er framme, om noe spesielt.
   // Uten et ønske finner den på ting selv.
   update(delta, eye, wish = null) {
@@ -246,6 +264,7 @@ export class Mate {
         if (place.free(x, z, this)) Object.assign(chimp, { x, z });
       }
     }
+    this.makesRoom(delta);
     // Flytter den på seg for deg, går den. Ellers ser det ut som den sklir.
     if (gap(stood, chimp) > 0.4 * delta && !this.busy && !WITH.includes(this.act?.name) && this.act?.name !== 'tumble') this.shuffles = this.time + 0.2;
     if (this.shuffles > this.time && pose && !this.act?.held && !this.busy) pose = { ...pose, moving: true };
@@ -428,7 +447,7 @@ export class Mate {
     act.gave = Math.min(1, Math.max(0, (act.gave ?? 0) + (act.given ? 2 : -2) * delta));
     const rest = this.at(-0.12, 0.42, 0.2);
     act.palm = rest.clone().lerp(this.at(-0.17, 0.5, 0.44), smooth(act.time, 0, 0.6)).lerp(rest, act.gave);
-    return { look: eye, mood: act.gave > 0.5 ? 'cosy' : 'happy', roll: -0.2 * act.gave, hands: { R: act.palm, L: this.at(0.1, 0.42, 0.2) } };
+    return { look: eye, mood: act.gave > 0.5 ? 'cosy' : 'happy', roll: -0.2 * act.gave, hands: { R: act.stick ? this.chimp.fist('R', act.palm, this.at(0.15, 0, 1).sub(this.at(0, 0, 0)), act.stick) : act.palm, L: this.at(0.1, 0.42, 0.2) } };
   }
 
   // Stiller seg mellom deg og det som kommer, med armene ut.
@@ -454,7 +473,10 @@ export class Mate {
     this.turn(delta, x, z, 6);
     const up = smooth(act.time, 0, 0.6);
     const near = this.at(0, 0.5, 0.3).lerp(act.at, Math.min(0.85, 0.75 / Math.max(0.5, act.at.distanceTo(this.at(0, 0.5, 0))))); // den når bare så langt
-    const hand = (s) => this.at(s * 0.16, 0.35, 0.2).lerp(near.clone().add(this.at(s * 0.06, 0.02 * Math.sin(act.time * 13 + 2 * s), 0).sub(this.at(0, 0, 0))), up);
+    // Fingrene peker mot det den holder på med. Er act.keys satt, er det tastene, en til hver hånd.
+    const way = this.at(0, 0, 1).sub(this.at(0, 0, 0)).setY(-0.3).normalize();
+    const goal = (s) => (act.keys ? act.keys[s > 0 ? 0 : 1].clone().addScaledVector(way, -0.09).add(V(0, 0.05 + 0.04 * Math.max(0, Math.sin(act.time * 13 + 1.6 * s)), 0)) : near.clone().add(this.at(s * 0.06, 0.02 * Math.sin(act.time * 13 + 2 * s), 0).sub(this.at(0, 0, 0))));
+    const hand = (s) => Object.assign(this.at(s * 0.16, 0.35, 0.2).lerp(goal(s), up), { way });
     return { look: act.at, hands: { L: hand(1), R: hand(-1) } };
   }
 
