@@ -75,6 +75,7 @@ export class Studio extends Arena {
   get live() { const { game, chapter } = this; return !game.travelling && !chapter.over && !chapter.after && !chapter.lesson; }
   get giant() { return null; }
   get bossy() { return false; }
+  get dares() { return false; }
   get waits() { return WAITS[0]; }
 
   open(kind) {

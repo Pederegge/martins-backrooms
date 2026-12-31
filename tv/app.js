@@ -51,14 +51,14 @@ export class Calls {
       return;
     }
     if (this.rest > 0 || !d.l) return;
-    if (d.x) { if (began) this.ask('bolge', { build: 'Can they keep every coconut in this wave?', boss: 'Can they beat this boss without losing a life?' }[placeOf(d)] ?? 'Can they beat this wave without getting caught?', 'Easy', 'No way'); return; } // i arenaen
+    if (d.x) { if (began && !d.x.z) this.ask('bolge', { build: 'Can they keep every coconut in this wave?', boss: 'Can they beat this boss without losing a life?' }[placeOf(d)] ?? 'Can they beat this wave without getting caught?', 'Easy', 'No way'); return; } // i arenaen er det satsen som er gjettingen
     if (!d.q && d.t <= CALL.floor && d.t > CALL.floor - 6) this.ask('portal', 'Do they find the portal in time?', 'They make it', 'Too late');
     else if (hunted) this.ask('jakt', 'What happens now?', 'They get away', 'They get caught');
   }
 }
 
 export const app = {
-  heard: {}, tell: null, now: null, calls: null, last: null, chased: false, since: 0, strain: null, replay: new Replay(), faces: new Set(), hand: null, trying: null,
+  heard: {}, tell: null, now: null, calls: null, last: null, chased: false, since: 0, strain: null, replay: new Replay(), who: 0, faces: new Set(), hand: null, trying: null,
 
   on(name, f) { (this.heard[name] ??= []).push(f); },
   says(name, what) { for (const f of this.heard[name] ?? []) f(what); },
@@ -83,7 +83,7 @@ export const app = {
     if (back) this.says('minne', { name: nameOf(store.now), stars: stars(store.now) });
   },
 
-  equip() { this.tell?.({ a: 'utstyr', e: cleanKit(store.now.own), i: store.now.id, n: store.now.name, s: packed(store.now), l: { coat: store.now.coat, entrance: store.now.entrance }, ...(store.empty && { o: 1 }) }); },
+  equip() { this.tell?.({ a: 'utstyr', e: cleanKit(store.now.own), i: store.now.id, n: store.now.name, w: this.who, s: packed(store.now), l: { coat: store.now.coat, entrance: store.now.entrance }, ...(store.empty && { o: 1 }) }); },
 
   // Neste bølge i arenaen: hvem som kommer, og mutasjonen.
   sendWave(kinds, strain) { this.tell?.({ a: 'gjor', k: 'neste', v: kinds, ...(strain && { s: strain }) }); },
@@ -93,19 +93,19 @@ export const app = {
 
   // --- Kortene ---
 
-  // Hånden følger stedet: én kortstokk til gangene og én til arenaen. Blar man mellom dem, begynner man på nytt.
+  // De fem følger stedet: ett lag til gangene og ett til arenaen. Går man mellom dem, begynner man på nytt.
   deal(d) {
     const place = placeOf(d);
     if ((this.hand?.place ?? null) !== place) { this.hand = place && new Hand(place, deckOf(store.now, place)); this.trying = null; this.says('kort', this.hand); }
     if (!place) return;
-    // Seertallet åpnet noe du ikke eier. Det kortet er gjest i stokken din i kveld.
+    // Seertallet åpnet noe du ikke eier. Det kan komme som vri i kveld.
     if (this.hand.invite(Object.keys(d.b), store.now.own)) this.says('kort', this.hand);
   },
 
   // Hva kortet koster nå, eller null hvis det ikke går an å spille det akkurat nå.
   price(k) { return this.state ? priceNow(k, this.state) : null; },
 
-  // Bossen ved siden av stokken. Den er klar til hver femte bølge, og spilles med play('boss').
+  // Bossen ved siden av de fem. Den er klar til hver femte bølge, og spilles med play('boss').
   get boss() { return ['arena', 'boss'].includes(this.hand?.place) ? bossOf(store.now) : null; },
 
   // Spiller kort nummer i. at er stedet på kartet, hvis kortet trenger det. Kortet blir på hånden til spillet har sagt ja.
@@ -128,7 +128,15 @@ export const app = {
     this.says('spilt', { k: t.k, card: card(t.k), ok: !why, why });
   },
 
-  swap(i) { const ok = !this.trying && this.hand?.swap(i); if (ok) this.says('kort', this.hand); return Boolean(ok); },
+  // Vrien du valgte. En mutasjon gjelder den neste bølgen med en gang, og resten blir stående til du bruker den.
+  pick(k) {
+    const { hand } = this;
+    if (!hand?.offers.some((o) => o.k === k)) return false;
+    Object.assign(hand, { twist: k, last: k, offers: [] });
+    if (k.startsWith('m_') && this.state?.x && this.state.x.s !== 'slag') this.play(hand.cards.length - 1);
+    this.says('kort', hand);
+    return true;
+  },
 
   combo(k) { const found = store.found(k); this.says('kombo', { k, fresh: Boolean(found) }); this.prizes(found?.awards); },
 
@@ -173,7 +181,6 @@ export const app = {
     this.replay.take(d, delta);
     if (d.g) for (const m of d.m) if (typeof m[4] === 'string' && this.faces.size < 8) this.faces.add(m[4]);
     this.deal(d);
-    if (this.hand?.tick(delta)) this.says('kort', this.hand);
     this.says('er', d);
     this.calls?.watch(d, delta);
     const chased = Boolean(d.g && d.m.some((m) => m[2] === 1));

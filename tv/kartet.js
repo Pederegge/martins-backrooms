@@ -44,7 +44,9 @@ export class Field {
   fit() {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement; if (!w || !h) return;
     const dpr = Math.min(2.5, devicePixelRatio || 1); Object.assign(this.canvas, { width: Math.round(w * dpr), height: Math.round(h * dpr) });
-    const [l, t, r, b] = this.safe; this.k = Math.min(w / (r - l), h / (b - t)); this.ox = w / 2 - ((l + r) / 2) * this.k; this.oy = this.place === 'build' && h - (b - t) * this.k > 8 ? h - 6 - b * this.k - Math.max(0, h - (b - t) * this.k - 60) / 2 : h / 2 - ((t + b) / 2) * this.k;
+    // room er plassen som er fri til kartet: venstre, topp, høyre og bunn i punkter. Resten ligger under det spilleren ser og måleren.
+    const [x0, y0, x1, y1] = this.room?.(w, h) ?? [0, 0, w, h], wide = x1 - x0, high = y1 - y0;
+    const [l, t, r, b] = this.safe; this.k = Math.min(wide / (r - l), high / (b - t)); this.ox = (x0 + x1) / 2 - ((l + r) / 2) * this.k; this.oy = (y0 + y1) / 2 - ((t + b) / 2) * this.k;
     Object.assign(this, { w, h, dpr, unit: this.k * (this.place === 'arena' ? 84 : 48) }); this.fitted?.();
   }
 
@@ -133,8 +135,10 @@ export class Field {
     if (k === 'bananer') { pen.save(); pen.translate(px, py - 4 + bob); pen.rotate(-.5); for (const [w, c] of [[6.5, '#4a2405'], [4, '#ffd83a']]) { pen.lineWidth = w; pen.strokeStyle = c; pen.lineCap = 'round'; pen.beginPath(); pen.arc(0, -5, 7, .5, 2.6); pen.stroke(); } pen.restore(); return; }
     const i = picture({ liv: 'k-liv.webp', evne: 'x-evne.webp' }[k] ?? `m-${k}.webp`), s = unit * .8;
     if (['liv', 'evne'].includes(k)) { pen.fillStyle = '#ffd06a55'; pen.beginPath(); pen.ellipse(px, py, s * .7, s * .4, 0, 0, 7); pen.fill(); if (ready(i)) pen.drawImage(i, px - s / 2, py - s * .8 + bob, s, s); return; }
-    // Et monster som venter under sanden til porten åpnes.
-    pen.strokeStyle = '#ff8d5c'; pen.setLineDash([5, 5]); pen.lineWidth = 2.5; pen.beginPath(); pen.ellipse(px, py, s * .75, s * .42, 0, 0, 7); pen.stroke(); pen.setLineDash([]); if (ready(i)) { pen.globalAlpha = .75; pen.drawImage(i, px - s * .65, py - s * 1.05, s * 1.3, s * 1.3); pen.globalAlpha = 1; }
+    // Et monster som er satt ut, og venter på at bølgen skal begynne. Det står på en lysende plate, og kan flyttes.
+    const f = picture(`h-${k}.webp`), q = unit * 2.5 * this.scale(k), beat = still ? 1 : .75 + .25 * Math.sin(this.time * 3 + x);
+    pen.fillStyle = `rgba(90,240,225,${.2 * beat})`; pen.strokeStyle = '#7ff5e6'; pen.lineWidth = 2.5; pen.beginPath(); pen.ellipse(px, py, unit * .95, unit * .55, 0, 0, 7); pen.fill(); pen.stroke();
+    if (ready(f)) { const r = f.naturalWidth / f.naturalHeight; pen.drawImage(f, px - (q * r) / 2, py - q * .93, q * r, q); } else if (ready(i)) pen.drawImage(i, px - s * .65, py - s * 1.05, s * 1.3, s * 1.3);
   }
 
   // Det som er bygd. Rekka i taarn.webp er slaget, og bortover er nivå 1, 2 og de to utgavene av nivå 3.
