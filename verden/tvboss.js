@@ -19,7 +19,6 @@ export class Studio extends Arena {
   }
 
   get Judge() { return BossRatings; }
-  hire() {}
 
   get part() { const { state } = this.chapter; return state === 'ferdig' ? 'premie' : state === 'pause' && this.since < AFTER ? 'premie' : state; }
   get floor() { return this.chapter.beaten + (this.fighting ? 1 : 0); }
