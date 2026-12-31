@@ -1,6 +1,7 @@
 // Mango forteller. Hver rekke er noen få replikker som kommer etter hverandre, og scenene starter dem: tell(game, 'kiki', { mates }).
 // hush(game) stopper med en gang. Endrer du en replikk, hold den kort nok til å leses på de sekundene den har.
 import { chatter, readyVoices } from './venneprat.js';
+import { reading } from './folge.js';
 
 const [BO, KIKI, PIP] = [0, 1, 2];
 // [teksten, sekunder, og hvem som ler eller sier noe rett etterpå]
@@ -71,6 +72,9 @@ const FRIENDS = {
   ufo: [['pip', 'What is THAT?', 1.6, KIKI, 'redd', 'redd'], ['bo', 'That is not the moon!', 1.6, null, null, 'redd']],
 };
 
+// Sekundene i lista er det minste. Er teksten lang, står den til du har rukket å lese den.
+const lasts = ([text, long]) => Math.max(long, reading(text));
+
 class Tale {
   constructor(game, name, mates) {
     const friends = game.mate.caged && FRIENDS[name];
@@ -88,8 +92,9 @@ class Tale {
     if (this.left > 0) return true;
     const line = this.lines[++this.at];
     if (!line) return false;
-    const [text, long, who, what, mood = null] = line;
+    const [text, , who, what, mood = null] = line;
     const { game } = this;
+    const long = lasts(line);
     this.left = long;
     this.reply = what ? { who, what, at: long * 0.42 } : null;
     game.mate.mood = mood; // rolig, urolig eller redd
@@ -100,7 +105,7 @@ class Tale {
 }
 
 export const has = (name) => name in STORIES;
-export const length = (name) => STORIES[name].reduce((sum, [, long]) => sum + long, 0);
+export const length = (name) => STORIES[name].reduce((sum, line) => sum + lasts(line), 0);
 export const telling = (game) => game.mate?.tale?.name ?? null;
 
 // Starter en rekke. Går det en annen, tar denne over. mates er vennene i scenen, så latteren kommer fra dem.

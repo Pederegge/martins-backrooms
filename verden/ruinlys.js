@@ -137,7 +137,8 @@ export const RELIEF = /* glsl */`
     // Helt inntil flaten er et punkt i bildet større enn et punkt på skjermen. Da måles det lenger ut, så det ikke blir firkanter.
     float far = max(1.0, 1.5 / (1024.0 * max(length(ux), length(uy)) + 1e-6));
     float hx = greyOf(textureGrad(map, at + ux * far, ux, uy).rgb) - here, hy = greyOf(textureGrad(map, at + uy * far, ux, uy).rgb) - here;
-    return normalize(abs(det) * n - sign(det) * deep / far * near * (hx * r1 + hy * r2));
+    vec3 bent = abs(det) * n - sign(det) * deep / far * near * (hx * r1 + hy * r2);
+    return dot(bent, bent) > 0.0 ? normalize(bent) : n; // helt inntil kan regnestykket gå i stykker, og da ble bakken svart
   }`;
 
 // Et materiale med farge i hvert hjørne (tint) og et bilde lagt oppå. pale demper fargene i bildet.

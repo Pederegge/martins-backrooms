@@ -101,7 +101,7 @@ export const THEMES = {
   }))) },
 
   // Du skal høre monsteret, så her er det nesten bare hjertet ditt. Lange pauser.
-  gjemsel: { skins: ['kloss'], calm: 0.85, plays: [28, 45], rests: [14, 26], parts: [0, 1, 2].map((step) => ({ tempo: 66, swing: 0,
+  gjemsel: { skins: ['kloss'], calm: 0.85, plays: [28, 45], rests: [14, 26], hush: true, parts: [0, 1, 2].map((step) => ({ tempo: 66, swing: 0,
     lines: [bass(HUSH, 'a', 'a', 'a', 'a'), bass(HUSH, 'a', 'a', 'f', 'e'), bass(HUSH, 'a', 'a', 'bb', 'a')],
     hands: step < 2 ? [] : [['kloss', 0.12, 0, '5.......5.......', '5.......5...4...'], ['tumba', 0.26, 0, '......4.........', '......4.......3.']],
     calls: [['gjem-rop1', 0.6], ['gjem-rop2', 0.6], ['gjem-rop3', 0.5], ['gjem-rop4', 0.55]],
@@ -243,7 +243,7 @@ THEMES.tretopp = { mild: true, kit: true, opens: true, swells: true, calm: 1, pl
     over(0, [['topp-flate0', 0, 0.7], ['topp-harpe0', 0, 0.5], ['topp-venn1', 0, 0.6], ['topp-horn1', 0, 1, 0.5]], { second: true, then: 2 }),
     over(1, [['topp-flate1', 0, 0.7], ['topp-harpe1', 0, 0.5], ['topp-venn2', 0, 0.6], ['topp-horn2', 0, 1, 0.5]], { second: true }),
     over(2, [['topp-flate2', 0, 0.6], ['topp-harpe2', 0, 0.6], ['topp-vandre', 0, 0.8]]),
-    over(0, [['topp-harpe0', 0, 0.7], ['topp-venn1', 0, 0.8], ['topp-flate0', 0, 0.55, 0.3]], { then: 2 }),
+    over(0, [['topp-flate0', 0, 0.7, 0.3], ['topp-harpe0', 0, 0.7], ['topp-venn1', 0, 0.8]], { then: 2 }),
     over(1, [['topp-flate1', 0, 0.7], ['topp-harpe1', 0, 0.7]]),
   ],
 }) };

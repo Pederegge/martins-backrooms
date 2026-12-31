@@ -120,11 +120,12 @@ export class TopLife {
     gong.cheer();
   }
 
-  // Første gang du står ved gongen, klapper Kiki. Ingen sier hva den gjør, det finner du ut selv (Peder 27.12.2026).
+  // Første gang du står ved gongen, klapper Kiki. Etter historien får du også vite hvordan du slår ordentlig, så skipet kommer og henter dere igjen (Peder 31.12.2026).
   ask() {
     const { game, chapter: { gong } } = this;
     if (this.told || game.trip || !gong.near || Math.hypot(game.head.x - GONG.x, game.head.z - GONG.z) > ASKS) return;
     this.told = true;
+    if (wasHome()) game.say(game.inVR ? 'Take the mallet.\nHit it hard and\nthe ship comes back!' : 'Press F to hit it.\nThe ship comes back!', 5);
     const kiki = this.mates.find((m) => m.who.name === 'Kiki');
     if (kiki && !kiki.busy && gap(kiki, GONG) < 9) answer(kiki, { times: 1 });
   }

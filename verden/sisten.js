@@ -1,6 +1,7 @@
 // Maskeleken i den store jungelen. Masken på tromma velger en av dere. Den som har den på, jakter, og alle den tar, får en maske og blir med. De som er uten når tiden er ute, vinner. Se maske.js.
 // Er du i jungelen sammen med andre, leker dere sammen, se sistenett.js. Alene er annenhver gang det du som begynner med å ha den. Medspillerne er de samme som i modusene, se medspillere.js, og de klatrer og hopper som deg.
 import * as THREE from 'three';
+import { leapAt } from './ape.js';
 import { follows } from './flokk.js';
 import { sign } from './skilt.js';
 import { Squad, between, gap } from './medspillere.js';
@@ -81,7 +82,9 @@ class Player extends Resident {
     this.turn(delta, to.x, to.z, 12);
     if (!act.said) { act.said = true; if (Math.random() < 0.4) this.cry('sjimp-glad', 0.8); }
     if (t === 1) { chimp.ground = to.h; if (to.h < -0.2) this.squad.life.splash(V(to.x, 0, to.z), 1.6); else if (gap(this, this.squad.game.head) < 12) this.sound?.from('steg', [to.x, to.h, to.z], { level: 0.7, rate: 1, reach: 3 }); return null; }
-    return { hands: { L: this.at(0.42, 0.75, 0.1), R: this.at(-0.42, 0.75, 0.1) } };
+    const leap = leapAt(0.16 + 0.84 * t, act.form ??= []);
+    const [out, up, ahead] = leap.slice(5);
+    return { leap, hands: { L: this.at(out, up, ahead), R: this.at(-out, up, ahead) } };
   }
 
   // Opp stammen du henger i. Slipper du, eller når den fram, er det over.

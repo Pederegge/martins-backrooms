@@ -15,6 +15,7 @@ const WHO = { bo: FRIENDS[0], kiki: FRIENDS[1], pip: FRIENDS[2] };
 const DARK = evenLight([0.2, 0.15, 0.16], [0.24, 0.17, 0.14]);
 const GOLD = evenLight([0.62, 0.42, 0.28], [0.5, 0.34, 0.2], [-0.12, -0.06, -0.02]);
 const EDGE = 1.75;           // så langt foran sekkene er kanten, i meter
+const FLY = [4.6, 0.9];      // farten over trærne og helt framme, i meter i sekundet. Høyt oppe tåler man mer enn ellers i filmene, for alt er langt unna
 const LOOKS = [2.4, 0.9];    // sekunder: Kiki peker, og så snur de seg mot hverandre
 const TURNS = 1.3;            // da ser de på hverandre i det siste bildet
 const smooth = THREE.MathUtils.smoothstep;
@@ -23,30 +24,21 @@ const breathe = (t, i) => 0.012 * Math.sin(1.5 * t + 1.7 * i);
 const eyes = (f, at, to, y, tilt) => { f.stand(at.x, at.z, to, tilt); f.raise(FLOOR + y); };
 const row = (f, light) => { f.all = NAMES.map((n) => f.hero({ ...seat(n), y: FLOOR + SOFT, heading: FACING, who: WHO[n] ?? null, light, legs: true })); };
 
-// Høyt over trærne tåler man mer fart enn ellers i filmene, for alt er langt unna.
-const fly = (f, from, to, tilt, how) => {
-  f.stand(from.x, from.z, to, tilt);
-  f.raise(from.y);
-  f.flies(how);
-};
-
 const far = (right) => V(spot(right, 60).x, FLOOR + 3, spot(right, 60).z);
 // De andre sitter og ser utover mens bildet handler om én av dem.
 const rests = (f, t, delta) => { for (const [i, h] of f.all.entries()) if (h && h !== f.star) { h.to = far(0); h.pose(delta, { high: breathe(t, i), mood: 'happy' }); } };
 
 const SHOTS = [
-  // Lavt over kronene, og så stiger dere og svinger mot sola. Paviljongen er bare en prikk der framme.
-  { long: 5.6, still: true, go(f) {
-    fly(f, { x: 82, y: FLOOR + 8, z: 126 }, { x: 92, z: 60 }, -0.1, { speed: 6, rise: 2.4, turn: -9, bank: 5 });
-    f.hear('blader', { x: 80, y: FLOOR + 6, z: 116 }, 0.7, 30);
-  } },
-  // Rundt toppen i en bue: fossen, sjøen og broene mellom trærne.
-  { long: 5, still: true, go(f) { fly(f, { x: 0, y: FLOOR + 13, z: 72 }, { x: 40, z: 74 }, -0.13, { speed: 5, rise: -0.8, turn: -10, bank: 5 }); } },
-  // Fram mot dere, over løvet. Fire små aper helt ute på kanten.
-  { long: 4.8, still: true, go(f) {
+  // Én lang bevegelse: lavt over kronene, og så inn mot toppen til dere sitter der, fire små aper helt ute på kanten. Ingen krengning og ingen sving. Tre korte flybilder så ut som et fly (Peder 31.12.2026).
+  { long: 11.5, still: true, go(f) {
     row(f, GOLD);
-    fly(f, { ...spot(5.5, 17.5), y: FLOOR + 1.6 }, spot(3.4, 0), -0.05, { speed: 2.6, rise: 0.35, turn: 4, bank: 2 });
+    const from = spot(9.5, 44);
+    f.stand(from.x, from.z, spot(1.2, 0), -0.05);
+    f.raise(FLOOR + 6.4);
+    f.flies({ speed: FLY[0], rise: -0.42 });
+    f.hear('blader', { x: from.x, y: FLOOR + 5, z: from.z }, 0.7, 30);
   }, play(f, t, delta) {
+    if (f.flight) f.flight.speed = FLY[0] + (FLY[1] - FLY[0]) * smooth(t, 5, 11); // den bremser hele veien inn
     for (const [i, h] of f.all.entries()) if (h) { h.to = V(f.game.head.x, f.game.head.y + 2, f.game.head.z); h.pose(delta, { high: breathe(t, i), mood: 'happy' }); }
   } },
   // Fra lufta utenfor kanten: fire ansikter i det gule lyset.

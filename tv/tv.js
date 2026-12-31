@@ -1,5 +1,6 @@
 // Nettsiden til TV-sjefen. Den går inn i rommet med koden, blir godkjent av den i brillene, og styrer så banen derfra.
 // Alt som skjer, avgjøres i spillet (verden/tvsjef.js og tvganger.js). Her er det bare kartet, knappene og hva du trykker på.
+import { play } from './lyd.js';
 import { app } from './app.js';
 import { spill } from './spill.js';
 import { APES, Alone } from './alene.js';
@@ -166,7 +167,7 @@ const show = {
     if (tone) this.told = setTimeout(() => this.hint(this.asks()), 2200);
   },
 
-  asks() { const act = this.picked && this.act(this.picked); return act ? act.spot : !this.plan ? 'Ask the player to go into Endless halls or Battle arena' : ''; },
+  asks() { const act = this.picked && this.act(this.picked); return act ? act.spot : !this.plan ? 'Ask the player to go into Endless halls or The Colosseum' : ''; },
 
   act(k) { return ACTS[k]; },
 
@@ -687,6 +688,7 @@ $('code').addEventListener('input', (e) => { e.target.value = digits(e.target.va
 $('form').addEventListener('submit', (e) => {
   e.preventDefault();
   if ($('go').disabled) return;
+  play('foresporsel');
   $('code').blur();
   Object.assign(net, { code: $('code').value, tries: 0, ape: null });
   waits('Calling the studio', '');

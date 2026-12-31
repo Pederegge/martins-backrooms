@@ -11,7 +11,7 @@ import { LeafRoom } from './loevrom.js';
 import { MODES, clock } from './moduser.js';
 import { ICE, glowing, pane, slot } from './lysramme.js';
 import { ladderBar, levelOf } from './nivaaer.js';
-import { NUGGETS, SECRETS } from './skjult.js';
+import { NUGGETS, SECRETS, bonusOpen, isBonus } from './skjult.js';
 import { foundIn } from './nuggets.js';
 import { EXTRAS } from './satser.js';
 import { LISTS } from './toppliste.js';
@@ -129,12 +129,17 @@ export function partsOf({ key, rounds, parts }) {
 }
 
 // Linjene for en bane: gullet og tiden. Alt annet du fikk poeng for, står samlet i LEVEL POINTS under, så det er lite å lese.
-export function linesOf({ from, nuggets, time }) {
+export function linesOf({ from, nuggets, time, key: to }) {
+  const home = !to;
   const from2 = Object.keys(SECRETS).filter((key) => SECRETS[key].from === from && NUGGETS[key] && foundIn(key));
   const places = [from, ...from2].filter((key) => NUGGETS[key]);
   const gold = nuggets * EXTRAS.nugget;
   const lines = [];
   if (places.length) lines.push({ name: 'GOLD NUGGETS', count: places.reduce((n, key) => n + foundIn(key), 0), of: places.reduce((n, key) => n + NUGGETS[key], 0), gives: gold });
+  // Bonusverdenene på banen, så du skjønner at de finnes. Første gang er de stengt, og når du er hjemme, åpner de.
+  const worlds = Object.keys(SECRETS).filter((key) => SECRETS[key].from === from && isBonus(key));
+  if (home) lines.push({ name: 'SECRET WORLDS', count: 0, text: 'NOW OPEN!' });
+  else if (worlds.length) lines.push({ name: worlds.length > 1 ? 'SECRET WORLDS' : 'SECRET WORLD', count: worlds.filter((key) => foundIn(key)).length, of: worlds.length, ...(!bonusOpen() && { text: 'LOCKED' }) });
   lines.push({ name: 'TIME', count: Math.floor(time), clock: true });
   return lines;
 }
@@ -233,6 +238,7 @@ export class Tally {
     }
     if (push && !this.pushed) this.pick = this.pick < 0 ? (push > 0 ? 0 : CHOICES.length - 1) : (this.pick + push + CHOICES.length) % CHOICES.length;
     this.pushed = Boolean(push);
+    game.digitsAt = performance.now();
     const digit = CHOICES.findIndex((_, i) => game.keys.has(`Digit${i + 1}`));
     if (digit >= 0) this.pick = digit;
     if (this.pick !== before) { game.sound?.once?.('knapp'); this.ends = Math.max(this.ends, this.time + ANSWERS); }
@@ -351,20 +357,20 @@ export class Tally {
     this.words(mode ? mode.name : sum.key ? `${(PLACES[sum.from] ?? 'The maze').toUpperCase()}` : 'YOU MADE IT HOME!', W / 2, 92, 74, GOLD, 'center');
     if (mode ? mode.text : sum.key) this.words(mode ? mode.text : 'LEVEL CLEARED', W / 2, 158, 40, LEAF, 'center');
     const wide = lines.length < 3 && !sum.won?.length; // er det en premie, må linjene gi plass til den
-    const [tall, apart] = wide ? [130, 148] : [70, 82];
+    const [tall, apart] = wide ? [130, 148] : lines.length > 2 && sum.won?.length ? [48, 54] : [70, 82];
     lines.forEach((line, i) => {
       const t = (time - FIRST - i * APART) / COUNTS;
       if (t <= 0) return;
       const top = 206 + i * apart;
       const y = top + tall / 2;
       const n = Math.round(line.count * smooth(clamp(t, 0, 1)));
-      const size = wide ? 66 : 50;
+      const size = wide ? 66 : tall < 60 ? 40 : 50;
       slot(pen, 60, top, W - 120, tall, line.plus || line.gives > 0 ? GOLD : ICE);
       this.words(line.name, 92, y, size * 0.72, CREAM, 'left', 470);
       const gives = line.gives > 0;
-      const value = line.clock ? clock(n) : line.of ? `${n}/${line.of}` : `+${n}`;
+      const value = line.text ? (t >= 1 ? line.text : '') : line.clock ? clock(n) : line.of ? `${n}/${line.of}` : `+${n}`;
       const swell = 1 + 0.25 * Math.max(0, 1 - Math.abs(t - 1) * 4);
-      this.words(value, gives ? 750 : 936, y, size * swell, line.plus ? GOLD : line.of && line.count >= line.of ? LEAF : CREAM, 'right', 330);
+      this.words(value, gives ? 750 : 936, y, size * swell, line.plus || line.text === 'NOW OPEN!' ? GOLD : line.of && line.count >= line.of ? LEAF : CREAM, 'right', 330);
       if (gives && t >= 1) this.words(`+${line.gives}`, 936, y, size, GOLD, 'right', 170);
     });
     this.prizes();
@@ -405,11 +411,10 @@ export class Tally {
       pen.restore();
       if (many) return;
       const [left, room] = [x + 176, w - 200];
-      this.words('STORY PRIZE', left, top + (t ? 40 : 79), 32, t ? LEAF : CREAM, 'left', room);
+      this.words('STORY PRIZE', left, top + (t ? 52 : 79), 32, t ? LEAF : CREAM, 'left', room);
       if (!t) return;
       pen.globalAlpha = t;
-      this.words(good.name.toUpperCase(), left, top + 84, won.length > 1 ? 44 : 60, GOLD, 'left', room);
-      this.words('NOW IN THE SHOP', left, top + 128, 28, CREAM, 'left', room);
+      this.words(good.name.toUpperCase(), left, top + 102, won.length > 1 ? 44 : 60, GOLD, 'left', room);
       pen.globalAlpha = 1;
     });
   }
