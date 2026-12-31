@@ -318,13 +318,13 @@ const small = Object.assign(document.createElement('canvas'), { width: 320, heig
 
 // Siden begynner alltid på kartet, for noe av det man ser i brillene, er skummelt.
 const eyes = {
-  on: false, away: false, ground: '', ready: false, late: 0, corner: false, broken: false, heardAt: 0,
+  on: false, away: false, ground: '', ready: false, late: 0, corner: false, broken: 0, tries: 0, heardAt: 0,
 
   // I kampene er det en egen ramme i hjørnet av kartet, som står på av seg selv. I gangene velger man det med knappen.
   get frame() { return $(this.corner ? 'blikk' : 'eyes'); },
   map(corner) {
     if (this.corner !== corner) { this.shut(); this.corner = corner; }
-    if (!corner || this.broken) return;
+    if (!corner || this.broken > performance.now()) return;
     const now = performance.now();
     if (this.on === spill.wantsEyes) { if (this.on && now - this.heardAt > 4000) { this.heardAt = now; this.ask(); } return; }
     this.heardAt = now;
@@ -371,10 +371,17 @@ const eyes = {
     show.hint('Building the picture');
     clearTimeout(this.late);
     this.late = setTimeout(() => { if (!this.ready) this.fail(); }, 60000);
-    this.frame.src = `../verden/tvblikk.html?${new URLSearchParams(place === 'uendelig' ? { tall: seed, etasje: floor, ape: y, nivaa: v } : { sted: g, ape: y, nivaa: v })}`;
+    this.frame.src = `../verden/tvblikk.html?${new URLSearchParams(place === 'uendelig' ? { tall: seed, etasje: floor, ape: y, nivaa: v } : { sted: g, ape: y, nivaa: v, ...(this.tries && { light: '' }) })}`;
   },
 
-  fail() { this.broken = this.corner; this.turn(false); this.empty(); show.hint('This phone or computer cannot show it. Use the map', 'bad'); },
+  // Går det ikke i hjørnet av kartet, prøver den på nytt med den lette utgaven to ganger, og så en gang i minuttet.
+  fail() {
+    if (this.corner && !this.filming && ++this.tries % 3) { this.empty(); this.draw(); show.hint('Building the picture'); return; }
+    this.broken = this.corner ? performance.now() + 60000 : 0;
+    this.turn(false);
+    this.empty();
+    show.hint('This phone or computer cannot show it. Use the map', 'bad');
+  },
 
   // De andre apene i rommet, uten den du ser gjennom.
   friend(m) { const seat = m.f ?? m.seat; if (this.on && this.ready && seat !== net.host && seat !== net.seat) this.post({ rom: m }); },

@@ -114,6 +114,9 @@ export const DEEPER = {
   size: (floor) => Math.min(23, 11 + floor),                    // hvor bredt gulvet er, i ruter
 };
 
+// På skjerm ser du ikke til sidene, og sverdet når kortere enn en arm i brillene. Der varsler monstrene i arenaen lenger, og det går lenger mellom angrepene.
+export const onScreen = (pace, inVR) => (inVR ? pace : { ...pace, windup: (pace.windup ?? 1) * 1.3, pause: Math.max(0.6, (pace.pause ?? 1) * 1.8) });
+
 // Bossjakt. bosses er bossene etter tur. kind er slaget i KINDS, og bossene står i monstre/bosser.js.
 // brood er de små som kommer opp rundt dem underveis, se monstre/yngel.js. danger og pace er hvor farlige og hissige de er.
 export const BOSSES = {
