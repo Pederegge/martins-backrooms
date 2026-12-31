@@ -45,7 +45,8 @@ const one = (list) => { const free = list.filter((o) => o !== had); had = free[M
 // --- Apen ---
 
 let nr = Math.max(1, Math.min(99, Math.floor(Number(asked.get('nr'))) || 1)); // hvilken sending dette er for den apen
-let over = false, still = 0;
+let over = false, still = 0, calm = true; // calm: første bølge venter til Produsenten har rørt noe, for på nettet kan kartet bruke lang tid på å komme
+const OPENS = 40; // så lenge har man til resten når man først er i gang
 const known = {}; // hvor mange ganger hvert slag har tatt den. Den husker, og viker oftere neste gang
 const brain = { rest: 1, roll: 0, side: 1, dodging: 0, poses: 0, lives: null, felled: 0, last: null, ended: null };
 try { for (const [k, n] of Object.entries(JSON.parse(asked.get('husker')) ?? {})) if (n > 0) known[k] = Math.min(LEARNS, n); } catch { /* den har ikke møtt noen ennå */ }
@@ -114,6 +115,8 @@ const tonight = () => { const n = WAVES(nr); say({ t: 'sier', name: `Show ${nr}`
 const step = game.step.bind(game);
 game.step = (delta) => {
   if (!(delta > 0) || (still && (still = Math.max(0.001, still - delta)) <= 0.001)) return;
+  const show = game.quest?.chapter;
+  if (calm && show?.state === 'pause' && !show.wave) show.wait = 100;
   if (game.quest?.chapter) { if (!game.scare && !over) thinks(delta); shows(); }
   step(delta);
 };
@@ -123,6 +126,7 @@ async function begins() {
   game.resetSword({ owned: true, power: 1 });
   Object.assign(brain, { rest: 1, roll: 0, dodging: 0, poses: 0, lives: null, felled: 0, last: null });
   over = false;
+  calm = true;
   still = 0;
 }
 
@@ -133,7 +137,10 @@ addEventListener('message', ({ data, origin, source }) => {
   if (origin !== location.origin || source !== parent || !m) return;
   if (m.t === 'mer') { if (still && still <= 0.001) begins().then(tonight).catch((error) => { console.error(error); say({ t: 'feil' }); }); return; }
   if (m.t === 'jeg' && !tv.on) { room.tvs.add(SIDE); tv.came(SIDE, m.me); tv.letIn(); tonight(); setTimeout(() => talks(who.starts), 6000); }
-  if (m.t === 'm' && m.k === 'tv' && m.d && typeof m.d === 'object') tv.heard(m.d, SIDE);
+  if (m.t === 'm' && m.k === 'tv' && m.d && typeof m.d === 'object') {
+    if (calm && m.d.a === 'gjor') { calm = false; const { chapter } = game.quest; if (chapter.state === 'pause' && !chapter.wave) chapter.wait = OPENS; }
+    tv.heard(m.d, SIDE);
+  }
 });
 
 try {
