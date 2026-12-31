@@ -124,7 +124,7 @@ function join2() { drop(); eyes.shut(); waits('Calling the studio', ''); net.tri
 
 function hear(d, from) {
   if (d.a === 'av') { if (net.host === null && document.body.dataset.page === 'vent') { stop('TV is not turned on in this game.'); } return; }
-  if (d.a === 'vent' && net.host === null) { clearTimeout(net.silent); net.tries = 0; waits('Waiting for a yes', 'The player opens the pause menu and presses LET THE TV BOSS IN.'); return; }
+  if (d.a === 'vent' && net.host === null) { clearTimeout(net.silent); net.tries = 0; waits('Waiting for a yes', 'Your friend got a question in the game. If they are busy, they open the pause menu and press YES.'); return; }
   if (d.a === 'opptatt') { stop('This show already has a TV boss.'); return; }
   if (d.a === 'nei') { net.pass = null; if (net.host === null || from === net.host) stop('The player said no this time.'); return; }
   // Beviset gjør at spillet slipper oss inn igjen uten å spørre hvis nettet ryker.
