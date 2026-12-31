@@ -1,10 +1,10 @@
-// Det Produsenten kan gjøre i Build to survive: velge hvem som kommer i neste bølge, mutere dem, sende inn flere, og hjelpe med bananer og en ekstra kokosnøtt. Se tvsjef.js og tvarena.js.
+// Det Produsenten kan gjøre i Build to survive: velge hvem som kommer i neste bølge, mutere dem, sende inn flere, og hjelpe med skrapjern og en ekstra kokosnøtt. Se tvsjef.js og tvarena.js.
 // Bølgen veier like mye som uten Produsenten. Monstrene han velger, tar plassen til noen av de andre, og det er aldri flere oppe samtidig enn horde.js sier.
 import * as THREE from 'three';
 import { CORE, LANES, SLOTS } from './borg.js';
 import { number, short } from './fellesskap.js';
 import { BREEDS as FOES } from './horde.js';
-import { GEAR } from './forsvar.js';
+import { GEAR, SHAPES } from './borgliste.js';
 import { BUILD_OPENS, BuildRatings } from './seertall.js';
 import { Drops } from './tvbananer.js';
 import { STRAINS, power } from './tvting.js';
@@ -75,6 +75,7 @@ export class Studio extends Arena {
   get live() { const { game, chapter } = this; return !game.travelling && !chapter.over && !chapter.after && !chapter.lesson; }
   get giant() { return null; }
   get bossy() { return false; }
+  get dares() { return false; }
   get waits() { return WAITS[0]; }
 
   open(kind) {
@@ -112,7 +113,7 @@ export class Studio extends Arena {
     const [x1, y1] = [Math.max(...ends.map((p) => p[0])), Math.max(CORE.z + YARD, ...ends.map((p) => p[1]))].map((n) => Math.ceil(n / GRID) + 1);
     const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
     const f = Array.from({ length: w * h }, (_, i) => (near((x0 + (i % w) + 0.5) * GRID, (y0 + Math.floor(i / w) + 0.5) * GRID) ? 1 : 0)).join('');
-    return { g: this.ground, e: this.floor, x0, y0, w, h, u: null, f, v: '0'.repeat((w + 1) * h), o: '0'.repeat(w * (h + 1)), c: [CORE.x, CORE.z], l: LANES.map((l) => l.points), i: SLOTS.map((s) => [short(s.x), short(s.z), s.path ? 1 : 0]) };
+    return { g: this.ground, e: this.floor, x0, y0, w, h, u: null, f, v: '0'.repeat((w + 1) * h), o: '0'.repeat(w * (h + 1)), c: [CORE.x, CORE.z], l: LANES.map((l) => l.points), i: SLOTS.map((s) => [short(s.x), short(s.z), SHAPES[s.shape].n, s.high ? 1 : 0]) };
   }
 
   // --- Bølgen ---
@@ -172,26 +173,27 @@ export class Studio extends Arena {
     return super.plan(k, x, z, strain, list, boss, on);
   }
 
-  // Å bygge, forbedre og selge. Bananene er spillerens, og det er de som tjener dem.
+  // Å bygge, forbedre og selge. Skrapjernet er spillerens, og det er de som tjener dem.
   crafts(k, x, z, on, kind) {
     const { chapter } = this;
     const { defence } = chapter;
     if (chapter.over || chapter.after) return 'Not right now';
     if (k === 'bygg') {
       if (!Object.hasOwn(GEAR, kind ?? '')) return 'Not that one';
-      const path = Boolean(GEAR[kind].path);
-      const spots = defence.slots.filter((s) => !s.bench && s.path === path).map((s) => ({ s, far: Math.hypot(s.x - x, s.z - z) })).sort((a, b) => a.far - b.far);
-      if (!(spots[0].far < REACH)) return path ? 'Tap on a spot on the path' : 'Tap on a tower spot';
+      const { shape } = GEAR[kind];
+      const spots = defence.slots.filter((s) => s.shape === shape).map((s) => ({ s, far: Math.hypot(s.x - x, s.z - z) })).sort((a, b) => a.far - b.far);
+      if (!(spots[0].far < REACH)) return { sti: 'Tap on a square on the path', leir: 'Tap on a tent by the nest' }[shape] ?? 'Tap on a tower circle';
       const free = spots.find((o) => !o.s.kind && o.far < REACH);
       if (!free) return 'Something is there already';
-      return GEAR[kind].price > chapter.bananas ? 'Not enough bananas' : { i: defence.slots.indexOf(free.s), t: kind, x: short(free.s.x), z: short(free.s.z) };
+      const card = defence.cards(free.s).find((c) => c.key === kind);
+      return !card.can ? (card.price ? 'Not enough scrap' : card.note) : { i: defence.slots.indexOf(free.s), t: kind, x: short(free.s.x), z: short(free.s.z) };
     }
     const s = defence.slots[on];
     if (!s?.kind || s.bench) return 'Nothing is built there';
     if (k === 'selg') return { i: on };
     const next = defence.cards(s).filter((c) => !['ned', 'full'].includes(c.key));
     const card = next.find((c) => c.key === kind) ?? next[0];
-    return !card ? 'It is as strong as it gets' : card.can ? { i: on, t: card.key } : 'Not enough bananas';
+    return !card ? 'It is as strong as it gets' : card.can ? { i: on, t: card.key } : 'Not enough scrap';
   }
 
   get most() { return 1 + Math.floor(Math.max(0, this.floor - 1) / (power(this.kit, 'nott', 'floor') > 1 ? 2 : 3)); }
@@ -250,7 +252,7 @@ export class Studio extends Arena {
       if (leads) { chapter.bananas += much; chapter.net.stated = 0; }
       chapter.marks.show(new THREE.Vector3(chapter.core.x, chapter.core.h + 2.4, chapter.core.z), `+${much}`, '#ffe27a', game.head);
       game.sound?.once('ping');
-      game.say(`The TV boss sent\n${much} bananas!`, 3);
+      game.say(`The TV boss sent\n${much} scrap!`, 3);
       return;
     }
     if (k === 'nott') {

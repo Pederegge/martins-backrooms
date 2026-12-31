@@ -12,7 +12,7 @@ import { streaks } from './striper.js';
 
 export const GONG = { x: 59.5, z: 22.9, h: 40, high: 1.6, r: 1.18, turn: Math.atan2(-0.56, 0.83) }; // vendt slik at du ser mot fjellet bak når du slår
 const [THICK, NEAR] = [0.34, 2.9];       // så nær skiva må hånden være, og så nær må du stå for å slå på skjerm
-const [TAP, HARD] = [0.7, 3];            // farten på hånden eller hodet på kølla, i meter i sekundet: et lite slag, og et ordentlig
+const [TAP, HARD] = [0.7, 2.2];            // farten på hånden eller hodet på kølla, i meter i sekundet: et lite slag, og et ordentlig
 const [RINGS, REST] = [5, 0.9];          // sekunder den svinger, og før den kan slås igjen
 const HEARD = 0.5;                       // hardere enn dette høres den over hele skogen
 const [WIDE, DEEP] = [1.55, 0.4];        // så stort er stativet, så du ikke går gjennom det
@@ -123,7 +123,7 @@ export class BigGong {
 
   get place() { return V(GONG.x, GONG.h + GONG.high, GONG.z); }
 
-  get near() { const { head } = this.game; return this.chapter.top.open && Math.abs(head.y - GONG.h - 1) < 1.6 && Math.hypot(head.x - GONG.x, head.z - GONG.z) < NEAR; }
+  get near() { const { head } = this.game; return this.group.visible && this.chapter.top.open && Math.abs(head.y - GONG.h - 1) < 1.6 && Math.hypot(head.x - GONG.x, head.z - GONG.z) < NEAR; }
 
   // Et punkt sett fra skiva: til siden, opp og ut fra den.
   local(p) {
@@ -159,6 +159,9 @@ export class BigGong {
     else this.hit(HEARD * 0.6); // du har ikke fått den ennå
     return true;
   }
+
+  // I starten av historien er den ikke der før alle er ferdige med å se utover, se toppen.js.
+  show(on) { this.group.visible = this.mallet.mesh.visible = on; }
 
   update(delta) {
     const { game, group } = this;

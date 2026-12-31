@@ -44,7 +44,7 @@ export function basket() {
 }
 export class Basket {
   constructor(together) {
-    Object.assign(this, { together, parts: new Map(), wait: 0, stirred: false, on: false, rest: 0, phone: false });
+    Object.assign(this, { together, parts: new Map(), wait: 0, stirred: false, on: false, rest: 0, phone: false, stake: 0 }); // stake er det dere har låst i The Colosseum, se settle() i tvarena.js
     now = this;
     const { room } = together;
     room.hear('kurv', (d, seat) => this.take(d, seat));
@@ -74,7 +74,8 @@ export class Basket {
   ended() {
     if (!this.phone) return;
     this.phone = false;
-    this.add(PHONE);
+    this.add(PHONE + this.stake);
+    this.stake = 0;
   }
 
   // En venn sier fra om sin del. least er den første kurven vi hører på etter en full, så en melding som var underveis, ikke teller to ganger.
