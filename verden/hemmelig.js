@@ -134,6 +134,11 @@ export class Height extends Terrain {
 export const plate = ([ax, az], [bx, bz], low, high) => Object.assign([ax, az, bx, bz], { low, high });
 export const pin = (x, z, low, high) => plate([x - 0.03, z], [x + 0.03, z], low, high);
 
+// Runde ting å stå på: tre firkanter oppå hverandre, så ingen stanger i et hjørne som ikke er der. Svarer på samme form som PLACES i banene.
+export const disc = (x, z, r, top, thick, kind) => [0.39, 0.785, 1.18].map((a) => [x - r * Math.cos(a), x + r * Math.cos(a), z - r * Math.sin(a), z + r * Math.sin(a), top, thick, kind]);
+// En rund kant, av små stykker tett i tett.
+export const rim = (x, z, r, top, thick, kind, half = 0.22) => { const many = Math.ceil((Math.PI * 2 * r) / half / 1.9); return Array.from({ length: many }, (_, i) => (i / many) * Math.PI * 2).map((a) => [x + Math.cos(a) * (r - half), z + Math.sin(a) * (r - half)]).map(([a, b]) => [a - half, a + half, b - half, b + half, top, thick, kind]); };
+
 // Et skrått rør, som korte loddrette stykker oppå hverandre.
 export function slant([ax, ay, az], [bx, by, bz], r, parts = 5) {
   return Array.from({ length: parts }, (_, i) => {
