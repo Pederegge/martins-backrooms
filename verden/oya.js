@@ -22,6 +22,7 @@ const [WIDE, LONG] = [64, 72];
 export const START = { x: 16, y: 26, turn: 0 };
 export const GATEWAY = { x: 20, y: 25 }; // ruta med portalen. Den står på en høyde langt nede på stranden, så du ser utover når vaktene kommer, og du må ut av leiren igjen med vennen din
 const KNOLL = { x: 39, z: 52, top: 3.8, foot: 6.7, high: 1.9, blunt: 1.25 }; // høyden: midten, hvor stort det er flatt oppå, hvor langt ut den går, hvor høyt det er, i meter, og hvor mye brattere den er mot nord, der lastebilen skal forbi
+const BLOCKS = [[0.35, 0.8], [0.62, 0.5], [2.5, 0.7], [2.75, 0.45], [3.9, 0.9], [4.2, 0.55], [5.9, 0.6]]; // steinblokkene langs kanten av den: retningen fra midten, og størrelsen
 export const CONSOLE = [36.8, 52.2]; // og pulten der den stilles inn
 const OLD_BOAT = [48.2, 51];       // båten som ligger på stranden fra før
 // Rundene vaktene går, i meter. De begynner forfra på det første stedet, så hver vakt går rundt sitt hus.
@@ -87,6 +88,7 @@ export async function map() {
     ...FIRES.map(([x, z, kind]) => ({ x, z, r: kind === 'baal' ? 0.6 : 0.34, top: ground.at(x, z) + (kind === 'baal' ? 0.5 : 0.95) })),
     ...LANTERNS.map(([x, z]) => ({ x, z, r: 0.12, top: ground.at(x, z) + 1.9 })),
     { x: CONSOLE[0], z: CONSOLE[1], r: 0.3, top: ground.at(...CONSOLE) + 0.95 },
+    ...BLOCKS.filter(([, big]) => big > 0.6).map(([w, big]) => { const [x, z] = [KNOLL.x + (KNOLL.top + 0.5) * Math.cos(w), KNOLL.z + (KNOLL.top + 0.5) * Math.sin(w)]; return { x, z, r: big * 0.52, top: ground.at(x, z) + 0.4 * big, stand: true }; }),
     { x: cx, z: cz, r: CAGE, top: ground.at(cx, cz) + 1.45, stand: true },
   ];
   // Steinene, drivveden og det som står i husene. Kassene og bålene over tar plassen til det som er stablet der.
@@ -374,7 +376,7 @@ function gateway(pile) {
     const [a, b] = [x + i * 0.98 + 0.12 * Math.sin(j * 5), z + j * 0.98 - 0.2];
     pile.box([a, ground.at(a, b) + 0.03 + 0.02 * Math.sin(i * 7 + j * 3), b], [0.94, 0.14, 0.94], { tint: [0.46, 0.44, 0.5].map((c) => c * (0.8 + 0.2 * roll(i * 3 + j * 7 + 20))), skew: 0.03, seed: i * 5 + j + 20, scale: 0.4 });
   }
-  for (const [w, big] of [[0.35, 0.8], [0.62, 0.5], [2.5, 0.7], [2.75, 0.45], [3.9, 0.9], [4.2, 0.55], [5.9, 0.6]]) {
+  for (const [w, big] of BLOCKS) {
     const [a, b] = [KNOLL.x + (KNOLL.top + 0.5) * Math.cos(w), KNOLL.z + (KNOLL.top + 0.5) * Math.sin(w)];
     pile.box([a, ground.at(a, b) + 0.1 * big, b], [big, 0.6 * big, 0.8 * big], { turn: new THREE.Matrix4().makeRotationY(w * 2.3), tint: [0.5, 0.48, 0.53], skew: 0.16, seed: Math.round(w * 9), scale: 0.4 });
   }

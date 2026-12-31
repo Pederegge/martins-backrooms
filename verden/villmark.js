@@ -536,7 +536,8 @@ export async function wildMap({ name, key, start, gate, chapter }) {
   const race = key === 'jungel'; // i de andre modusene her er løypa borte, så de har plass til sitt
   const bane = new Wild({ name, key, start, pieces: race ? PIECES : PIECES.filter((p) => !p.course), trunks: trunksOf(race), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
   bane.race = race;
-  if (race) { bane.crown(); for (const w of [...TOWN.walls, ...mountainside()]) bane.raise(w); }
+  if (race) { bane.crown(); for (const w of TOWN.walls) bane.raise(w); }
+  for (const w of mountainside()) bane.raise(w);
   for (const w of curbs()) bane.raise(w);
   addSecrets(bane);
   bane.air = 'dag';

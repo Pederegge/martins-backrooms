@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Archery } from './bambusbue.js';
 import { CELL } from './bane.js';
-import { BASE, CORE, FIRST_SLOT, LANES, TORCHES, VINES, castle, mow } from './borg.js';
+import { BASE, CORE, DENS, FIRST_SLOT, LANES, TORCHES, VINES, castle, mow } from './borg.js';
 import { CastleNet } from './borgnett.js';
 import { WarMap } from './borgkart.js';
 import { SHAPES } from './byggedeler.js';
@@ -108,7 +108,7 @@ export class Survival extends Secret {
     this.core = { ...CORE, h: bane.earth(CORE.x, CORE.z) };
     this.group.add(castle(bane.scenery, fort));
     for (const t of POLES) bane.plant(t);
-    for (const w of RAILS) bane.raise(w);
+    for (const w of [...RAILS, ...DENS]) bane.raise(w);
     this.clear();
     this.net = new CastleNet(this);
     this.horde = new Horde(this, {

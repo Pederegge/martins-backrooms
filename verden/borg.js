@@ -86,6 +86,14 @@ export const TORCHES = LANES.map(({ at, gate }) => { const { x, z, dx, dz } = at
 const WOOD = BARK;
 const HAY = [1.5, 1.2, 0.68];
 
+// Veggene rundt hula til monstrene. Monstrene følger stien ut av den, og du skal ikke inn.
+export const DENS = LANES.flatMap((lane) => {
+  const { x, z, dx, dz } = lane.at(lane.long);
+  const at = (aside, out) => [x - dz * aside + dx * out, z + dx * aside + dz * out];
+  const round = [at(-2, 0.3), at(2, 0.3), at(2.2, 1.4), at(1.4, 2.2), at(-1.4, 2.2), at(-2.2, 1.4)], y = ground.at(x, z);
+  return round.map(([ax, az], i) => { const [bx, bz] = round[(i + 1) % round.length]; return { ax, az, bx, bz, lo: y - 1, hi: y + 2.4, leaf: true }; });
+});
+
 // Hula ytterst på stien, der monstrene kommer fra: en haug av stein og svarte røtter rundt et mørkt hull, med røde øyne inni.
 function den(p, lane, n) {
   const { x, z, dx, dz } = lane.at(lane.long);
