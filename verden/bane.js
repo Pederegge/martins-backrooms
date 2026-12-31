@@ -396,7 +396,7 @@ export const martinsKart = () => loadMap('martins-kart');
 
 // Deler av banene som ellers først hentes når man kommer dit. Alt som hentes med import() underveis, må stå her eller i MAPS, ellers blir det nye filer mot gamle når en ny utgave kommer mens siden er åpen.
 // sperre/navn.cjs stopper hvis noe mangler.
-const LATER = ['studio', 'tvfilm', 'tvganger', 'tvarena', 'tvborg', 'tvboss', 'villbygg', 'villdag', 'gulerom', 'stueting', 'mesterskap', 'oykapittel', 'ruinkapittel', 'innredning', 'soldekk', 'hytte', 'skytebane', 'romning', 'sandjungel', 'duellute', 'duellby', 'jungel', 'romningsoy', 'hus', 'arena', 'maaler'];
+const LATER = ['studio', 'tvganger', 'villbygg', 'villdag', 'gulerom', 'stueting', 'mesterskap', 'oykapittel', 'ruinkapittel', 'innredning', 'soldekk', 'hytte', 'skytebane', 'romning', 'sandjungel', 'duellute', 'duellby', 'jungel', 'romningsoy', 'hus', 'arena', 'maaler'];
 
 // Henter koden og kartene til alle banene mens forsiden står åpen, så hele turen blir med samme utgave.
 export const holdAll = () => Promise.allSettled([

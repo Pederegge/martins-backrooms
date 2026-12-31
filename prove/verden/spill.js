@@ -25,7 +25,6 @@ import { DROP, Plunge } from './dypet.js';
 import { RiseFilm, SleepFilm } from './sover.js';
 import { Waking } from './vaakne.js';
 import { leapsIn } from './gaainn.js';
-import { follow } from './prikker.js';
 import { RATE, ScreenSharpness, Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
@@ -148,7 +147,6 @@ export class Game {
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
     this.around = new Reflections(this.renderer); // det metallet speiler
-    follow(this.renderer); // støv og gnister er like store uansett skarphet
     this.onScreen = new ScreenSharpness(this.renderer); // det samme på skjerm
     this.sharp = new Sharpness(this.renderer); // så skarpt som brillene rekker å tegne
     container.append(this.renderer.domElement);

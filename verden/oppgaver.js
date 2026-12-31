@@ -154,9 +154,9 @@ export function swap(kind) {
   changed();
 }
 
-// Hører på alt som tjenes, og på når en runde er slutt. Kurven du fyller sammen med vennene bruker det, se felleskurv.js.
-let [hears, ends] = [null, null];
-export const onGain = (gained, ended = null) => { [hears, ends] = [gained, ended]; };
+// Hører på alt som tjenes. Kurven du fyller sammen med vennene bruker den, se felleskurv.js.
+let hears = null;
+export const onGain = (f) => { hears = f; };
 
 // Alt som tjenes, går gjennom her. put legger det i regnskapet i samlet.js.
 function gain(n, put, part = 'more') {
@@ -346,7 +346,6 @@ export function round(key, row, leads = false, own = false) {
   lap = visit && begin(visit.key);
   changed();
   sums.keep();
-  ends?.(key);
 }
 
 // Det du plukker opp, spretter opp med summen din under, der det lå.
@@ -453,7 +452,7 @@ export function buy(id) {
   return give(good, 'poeng');
 }
 
-// how er hvordan du fikk den: poeng, bok, pokal, kurv eller gave. Kan noe en dag kjøpes for penger, skal det ikke telle mot premiene i boka, og da må det være skrevet ned.
+// how er hvordan du fikk den: poeng, bok, pokal eller gave. Kan noe en dag kjøpes for penger, skal det ikke telle mot premiene i boka, og da må det være skrevet ned.
 function got(id, how) {
   mine.owned.push(id);
   if (mine.goal && has(mine.owned, mine.goal)) mine.goal = null;
@@ -490,15 +489,6 @@ export function befriend(id) {
 export function gift(id) {
   const good = goodOf(id);
   return PETSTUFF.includes(good) && !good.price && !owns(id) && give(good, 'gave');
-}
-
-// En ting for kurvene dere har fylt sammen, se felleskurv.js. Du tar den på i butikken når du vil.
-export function forBaskets(id) {
-  const good = goodOf(id);
-  if (!good?.crew || owns(id)) return null;
-  got(id, 'kurv');
-  changed();
-  return good;
 }
 
 // Tar på eller av noe du eier.

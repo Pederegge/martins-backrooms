@@ -612,7 +612,7 @@ export class Colossus {
   struck() {
     const { game, parts, hand, figure } = this;
     const { sword } = game;
-    this.showMarks();
+    this.open();
     if (!sword.swinging || game.striding) return;
     if (this.state === 'ned') {
       const { neck } = figure;
@@ -628,7 +628,7 @@ export class Colossus {
   }
 
   // En strek av lys der den kan kuttes nå: i ankelen, i hånden som ligger, eller i nakken.
-  showMarks() {
+  open() {
     const { game: { finesse }, parts, hand, figure } = this;
     const show = (part, { x, z }, y, open) => finesse.offer(part, x, y, z, { open, size: 2, health: 10 });
     if (this.state === 'ned') { show(parts.nakke, figure.neck, Math.min(1.5, figure.neck.y + 0.2), this.time > FALLS && this.peek.much > 0.6); return; }
