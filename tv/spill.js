@@ -253,16 +253,17 @@ function pause() {
 
 const DARES = [['Calm', 'Few monsters', '#6fd0e8'], ['Hot', 'A real fight', '#ffb02e'], ['Wild', 'Can they do it?', '#ff5a3a']];
 let offered = null, cleared = '';
+const left = () => (d.x.w > 90 ? '' : d.x.w); // venter den på deg, er det ingen klokke
 function between() {
   const box = $('#mellom'), hand = app.hand; const calm = d?.x && d.x.s !== 'slag' && !d.z && !(d.x.l?.[1]) && !levels && clockNow() - wonAt > 9;
   if (calm && hand && d.e > 0 && offered !== d.e) { offered = d.e; hand.offer(d, own()); }
   if (!calm && hand?.offers.length) hand.offers = [];
   const twists = calm && hand?.offers.length > 1, dare = calm && !twists && !chosen && d.x.z; const show = big !== 'kart' ? '' : twists ? 'vrier' : dare ? 'sats' : ''; $('#midten').dataset.mellom = show; box.hidden = !show; const rest = d?.x?.z && d.x.s !== 'slag' ? '1' : ''; if (($('#midten').dataset.rolig ?? '') !== rest) { $('#midten').dataset.rolig = rest; field?.fit(); }
   if (!show) { between.key = ''; return; }
-  const v = d.x.v ?? [], key = twists ? `v${offered}${hand.offers.map((o) => `${o.k}${price(o.k) > d.w}`)}` : `s${d.x.z[0]}${v.length}${d.x.s}${d.x.b}`; if (key === between.key) { const b = $('#slipp i', box); if (b) b.textContent = d.x.w; return; } between.key = key;
+  const v = d.x.v ?? [], key = twists ? `v${offered}${hand.offers.map((o) => `${o.k}${price(o.k) > d.w}`)}` : `s${d.x.z[0]}${v.length}${d.x.s}${d.x.b}`; if (key === between.key) { const b = $('#slipp i', box); if (b) b.textContent = left(); return; } between.key = key;
   if (twists) { box.innerHTML = `<h2>${cleared || `${named()} is over`}</h2><p>Pick one twist for the next one.</p>${hand.offers.map(({ k, why }) => `<button type="button" class="vri3" data-vri="${k}" ${price(k) > d.w && k.startsWith('m_') ? 'disabled' : ''}><img src="${pic(k)}" alt=""><span><b>${nameOfCard(k)}</b>${saysOf(k)}<small>${why}</small></span><em>${price(k) || 'Free'}</em></button>`).join('')}<button type="button" class="hopp" data-vri="">No twist this time</button>`; return; }
   const [bet] = d.x.z; const say = d.x.b ? 'A boss is next. It locks your points' : v.length ? `${v.length} of ${GATE} are out. You can move them` : 'Drag monsters onto the sand'; if (!said && (d.x.b || d.e < 2)) hint(say, false, 6000);
-  box.innerHTML = `<h3>How much can the ape handle?</h3><div class="satser">${DARES.map(([name, note, tone], i) => `<button type="button" data-sats="${i + 1}" title="${note}" aria-pressed="${i + 1 === bet}" style="--t:${tone}"><b>${name}</b><em>+${[5, 10, 20][i]}</em></button>`).join('')}</div><button type="button" class="key" id="slipp" ${d.x.s === 'pause' ? '' : 'disabled'}>${d.x.s === 'pause' ? `${named(d.e + 1)}, go! <i>${d.x.w}</i>` : d.x.s === 'sverd' ? 'The ape is getting ready' : 'The ape picks a prize'}</button>`;
+  box.innerHTML = `<h3>How much can the ape handle?</h3><div class="satser">${DARES.map(([name, note, tone], i) => `<button type="button" data-sats="${i + 1}" title="${note}" aria-pressed="${i + 1 === bet}" style="--t:${tone}"><b>${name}</b><em>+${[5, 10, 20][i]}</em></button>`).join('')}</div><button type="button" class="key" id="slipp" ${d.x.s === 'pause' ? '' : 'disabled'}>${d.x.s === 'pause' ? `${named(d.e + 1)}, go! <i>${left()}</i>` : d.x.s === 'sverd' ? 'The ape is getting ready' : 'The ape picks a prize'}</button>`;
 }
 const price = (k) => costOf(k, own()) ?? 0;
 $('#mellom').onclick = (e) => {
