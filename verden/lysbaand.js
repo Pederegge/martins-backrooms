@@ -14,7 +14,8 @@ const BAR = { x: 752, y: 110, w: 560, h: 32 };                    // måleren i 
 export const GIFT = 65;           // så godt likt må du være før de kaster ned noe
 const PARTS = { screen: 0, frame: 1, sign: 2, edge: 3 };
 // Stemningen fra 0 til 100: hva den heter, og fargen på den.
-export const MOODS = [[0, 'BORED', '#6fa8ff'], [25, 'WATCHING', '#7de6ff'], [50, 'EXCITED', '#ffc93c'], [78, 'WILD', '#ff7a3c']];
+const DARED = [['CALM', '#6fd0e8'], ['HOT', '#ffb02e'], ['WILD', '#ff5a3a']]; // samme ord og farger som i appen, se DARES i tv/spill.js
+export const MOODS = [[0, 'BORED', '#6fa8ff'], [25, 'WATCHING', '#7de6ff'], [50, 'EXCITED', '#ffc93c'], [78, 'CRAZY', '#ff7a3c']];
 export const moodOf = (heat) => MOODS.findLast(([from]) => heat >= from);
 const BOO = '#ff5a5a';
 const TEAM = ['#ffb45c', '#ff8fc8', '#7dffb8', '#b69cff', '#8fd0ff', '#ffe27a'];
@@ -180,7 +181,8 @@ export class LightBand {
     style.write(pen, `WAVE ${wave || 1}`, 1420, left === null ? 84 : 46, left === null ? 96 : 66, style.SOFT, { weight: 900, room: 330 });
     if (left !== null) style.write(pen, left === 1 ? 'LAST ONE' : `${left} LEFT`, 1420, 116, 80, style.PALE, { weight: 900, room: 330 });
     if (right) {
-      style.write(pen, bet > 1 ? `POT x${bet}` : 'POT', 2010, 46, 62, style.SUN, { align: 'right', weight: 900, room: 250 });
+      const [name, tone] = DARED[bet - 1] ?? ['POT', style.SUN]; // hvor mye Produsenten tror du tåler, og poengene som står på spill
+      style.write(pen, name, 2010, 46, 62, tone, { align: 'right', weight: 900, room: 250 });
       style.write(pen, String(pot), 2010, 116, 80, style.PALE, { align: 'right', weight: 900, room: 250 });
     }
     if (words && words !== this.said) this.uniforms.uNews.value = 1;
