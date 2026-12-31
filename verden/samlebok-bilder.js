@@ -17,6 +17,7 @@ export const SHOWN = [
   'ting-bobler', 'ting-salamander', 'ting-stjerner', 'ting-drage', 'ting-frosk', 'ting-skjelett', 'ting-ninja', 'ting-romfarer', 'ting-gull', 'ting-exithatt',
   'ting-blekksprut', 'ting-lappebamse', 'ting-kjegle', 'ting-tordensky', 'ting-banankasse', 'ting-ekstraoyne', 'ting-gladiatorhjelm', 'ting-pels-alien', 'ting-redehatt', 'ting-klosshatt',
   'ting-smeltehjelm', 'ting-kokkehatt', 'ting-pipehatt', 'ting-astronauthjelm', 'ting-pet-bell', 'ting-pet-bandana', 'ting-pet-bow', 'ting-pet-flowers', 'ting-pet-acorn', 'ting-pet-straw',
-  'ting-pet-propeller', 'ting-pet-crown', 'ting-pet-detective', 'ting-pet-armor', 'ting-pet-helmet', 'ting-godteridrakt', 'ting-sukkerstav', 'ting-strossel', 'ting-piratdrakt', 'ting-sabel',
-  'ting-mynter', 'ting-robotdrakt', 'ting-kretsblad', 'ting-piksler', 'pokal', 'ting-monokkel', 'ting-sommerfugler', 'ting-romling', 'ting-galaksehender', 'ting-galakse',
+  'ting-pet-propeller', 'ting-pet-crown', 'ting-pet-detective', 'ting-pet-armor', 'ting-pet-helmet', 'ting-pet-shells', 'ting-pet-mushroom', 'ting-pet-leaves', 'ting-pet-coconut', 'ting-godteridrakt',
+  'ting-sukkerstav', 'ting-strossel', 'ting-piratdrakt', 'ting-sabel', 'ting-mynter', 'ting-robotdrakt', 'ting-kretsblad', 'ting-piksler', 'pokal', 'ting-monokkel',
+  'ting-sommerfugler', 'ting-romling', 'ting-galaksehender', 'ting-galakse',
 ];
