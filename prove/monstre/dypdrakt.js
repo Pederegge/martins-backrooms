@@ -2,6 +2,7 @@
 // Før fikk hele kroppen samme tåke, målt fra ett punkt, og den ble grå som vannet bak. Her regnes tåka for hvert punkt,
 // og den går mot svart i stedet for grått. Helt i det fjerne løser skyggen seg opp i vannet.
 import * as THREE from 'three';
+import { dots } from '../verden/prikker.js';
 
 export const SEEN = 88; // så langt unna synes den, i meter
 const FADE = [52, 86];  // her løser den seg opp
@@ -123,7 +124,7 @@ export class Wake {
           #include <colorspace_fragment>
         }`,
     }));
-    this.points.onBeforeRender = (renderer) => { this.points.material.uniforms.uHigh.value = renderer.getRenderTarget()?.height ?? renderer.domElement.height; };
+    this.points.onBeforeRender = (renderer) => { this.points.material.uniforms.uHigh.value = (renderer.getRenderTarget()?.height ?? renderer.domElement.height) / dots(); }; // prikker.js ganger med dots()
     this.points.frustumCulled = false;
     this.points.renderOrder = -3;
     parent.add(this.points);
