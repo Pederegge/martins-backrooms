@@ -89,6 +89,7 @@ export class CastleNet extends Fellowship {
     if (d.a === 'vekk') chapter.fled(number(d.n, 0, 3), Number.isFinite(d.l) ? number(d.l, 0, 10) : undefined);
     if (d.a === 'slatt') chapter.wounded(horde.foes[d.i] ?? null);
     if (d.a === 'stein' && fine(...d.p, ...d.s)) horde.pebble(new THREE.Vector3(...d.p), new THREE.Vector3(...d.s));
+    if (d.a === 'vant' && !chapter.over) { chapter.waves = number(d.w, 0, 999); chapter.won(); }
     if (d.a === 'tapt' && !chapter.over) { chapter.waves = number(d.w, 0, 999); chapter.lost(); }
   }
 
