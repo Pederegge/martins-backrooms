@@ -168,7 +168,7 @@ WAYS.update({
     'bo': dict(B, brows=(0.026, 0.0110, -0.001, -0.16), cock=0.019, cockslope=0.12, skew=0.36, smirk=9.0),
     'kiki': dict(K, brows=(0.017, 0.0062, 0.007, -0.16), cock=0.027, cockslope=0.24, skew=0.20, smirk=16.0, mouth=(K['mouth'][0], K['mouth'][1], K['mouth'][2] * 1.45)),
     # Kiki, mer rampete og kvikk: skarpere øyelokk, spiss og bustete lugg med mørke tupper, åpent, skjevt flir med en hjørnetann, fregner og slankere kropp.
-    'kiki3': dict(K, brows=(0.019, 0.0072, 0.002, -0.26), cock=0.033, cockslope=0.36, skew=0.16, smirk=5.0, mouth=(1.0700, 8.0, 0.036), open=0.023, tooth=1.0, freckles=1.0, blush=0.45, brow_colour=(0.42, 0.07, 0.20), tuft='rampelugg',
+    'kiki3': dict(K, brows=(0.019, 0.0072, 0.002, -0.26), cock=0.033, cockslope=0.36, skew=0.16, smirk=5.0, mouth=(1.0700, 8.0, 0.044), freckles=1.0, blush=0.45, brow_colour=(0.42, 0.07, 0.20), tuft='rampelugg',
                   dip=((0.62, 0.10, 0.34), (0.70, 0.14, 0.40)), ball=(0.038, 0.044, 0.033), lid=(0.051, 0.034, 0.055), iris=((0.20, 0.05, 0.42), (0.86, 0.44, 1.0)), fur=((0.96, 0.36, 0.50), (0.99, 0.44, 0.56)), fringe=1.5, snout=(-0.1070, 1.0712, 0.049, 0.048, 0.033),
                   body=(0.150, 0.132, 0.112), thick=(0.047, 0.042, 0.035), ear=(0.176, 1.156, 0.058, 0.070)),
     'pip': dict(P, brows=(0.015, 0.0058, 0.010, -0.16), cock=0.018, cockslope=0.22, skew=0.22, smirk=16.0, mouth=(P['mouth'][0], P['mouth'][1], P['mouth'][2] * 1.5)),
