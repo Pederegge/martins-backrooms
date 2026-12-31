@@ -1894,7 +1894,7 @@ export class Game {
       }
       return steps;
     });
-    const fits = (s) => s.roof - s.y > EYES + 0.15;
+    const fits = (s) => s.roof - s.y > EYES + 0.15 && !(this.bane.waterAt(Math.floor(s.x / CELL), Math.floor(s.z / CELL)) > 1); // vannflaten er ikke en kant, ellers kom du aldri under den
     try {
       const flat = ahead(0);
       for (let up = 0.2; up <= reach + 0.01; up += 0.16) {
