@@ -15,16 +15,16 @@ const RATE = 90;                     // så tett er kroppen regnet ut
 const FAST = 1.35;                   // farten mellom slagene
 const RUSH = 2.2;                    // og når det er langt mellom dem
 const SLOW = 0.07;                   // og når bladet treffer
-const LAST = 0.3;                    // etter det siste treffet varer det lenger
+const LAST = 0.5;                    // etter det siste treffet varer det lenger
 // Farten rundt hvert treff: [tid fra treffet i kampen, fart]. Satsen, piskeslaget, treffet og bladet som går videre. 0 er farten utenfor.
 const PACE = {
-  stor: [[-0.5, 0], [-0.38, 0.34], [-0.15, 0.3], [-0.11, 0.62], [-0.045, 0.5], [-0.018, 0.07], [0.02, 0.07], [0.05, 0.26], [0.19, 0.36], [0.3, 0]],
-  rask: [[-0.3, 0], [-0.22, 0.75], [-0.05, 0.6], [-0.016, 0.12], [0.02, 0.12], [0.05, 0.38], [0.17, 0.5], [0.26, 0]],
+  stor: [[-0.5, 0], [-0.38, 0.4], [-0.15, 0.3], [-0.11, 0.62], [-0.045, 0.5], [-0.018, 0.07], [0.02, 0.07], [0.05, 0.22], [0.2, 0.26], [0.34, 0.5], [0.44, 0]],
+  rask: [[-0.3, 0], [-0.22, 0.75], [-0.05, 0.6], [-0.016, 0.12], [0.02, 0.12], [0.05, 0.3], [0.2, 0.42], [0.32, 0]],
   lett: [[-0.12, 0], [-0.02, 0.45], [0.05, 0.45], [0.14, 0]],
-  siste: [[-0.62, 0], [-0.44, 0.36], [-0.17, 0.2], [-0.145, 0.04], [-0.13, 0.04], [-0.1, 0.5], [-0.04, 0.42], [-0.014, 0.045], [0.018, 0.045], [0.05, 0.2], [0.24, 0.3], [0.5, 1]],
+  siste: [[-0.62, 0], [-0.44, 0.36], [-0.17, 0.2], [-0.145, 0.045], [-0.13, 0.045], [-0.1, 0.5], [-0.04, 0.42], [-0.014, 0.045], [0.018, 0.045], [0.05, 0.16], [0.3, 0.2], [0.5, 0.6], [0.7, 1]],
 };
 const REST = 4.1;                    // så lenge står bildet til slutt
-const RISE = 0.17;                   // øynene i brillene er lavere enn når apen står på beina
+const RISE = 0;                      // øynene i brillene er lavere enn når apen står på beina
 const UP = V(0, 1, 0);
 const Q = (a, i = 0) => new THREE.Quaternion(a[i], a[i + 1], a[i + 2], a[i + 3]);
 const flat = (v) => V(v.x, 0, v.z);
@@ -62,7 +62,7 @@ class Sparks {
     const rnd = (n) => { const x = Math.sin(n * 127.1 + seed * 311.7) * 43758.5; return x - Math.floor(x); };
     this.all = Array.from({ length: count }, (_, i) => {
       const spread = V(rnd(i) - 0.5, rnd(i + 200) - 0.35, rnd(i + 400) - 0.5).multiplyScalar(2);
-      return { v: way.clone().multiplyScalar(1.4 + 5 * rnd(i + 600) ** 2).addScaledVector(spread, 1.1 + 1.6 * rnd(i + 800)), life: 0.16 + 0.5 * rnd(i + 1000) ** 1.5, size: 0.004 + 0.009 * rnd(i + 1200) ** 2, gold: rnd(i + 1400) };
+      return { v: way.clone().multiplyScalar(1.4 + 5 * rnd(i + 600) ** 2).addScaledVector(spread, 1.1 + 1.6 * rnd(i + 800)), life: 0.16 + 0.5 * rnd(i + 1000) ** 1.5, size: 0.0016 + 0.0042 * rnd(i + 1200) ** 3, gold: rnd(i + 1400) };
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', this.position = new THREE.BufferAttribute(new Float32Array(count * 12), 3).setUsage(THREE.DynamicDrawUsage));
@@ -79,12 +79,12 @@ class Sparks {
     this.all.forEach(({ v, life, size, gold }, i) => {
       const drag = (u) => (1 - Math.exp(-4 * u)) / 4;
       const spot = (u) => this.at.clone().addScaledVector(v, drag(u)).add(V(0, -3.2 * u * u, 0));
-      const [a, b] = [spot(s), spot(Math.max(0, s - 0.022 - 0.02 * gold))];
+      const [a, b] = [spot(s), spot(Math.max(0, s - 0.018 - 0.03 * gold))];
       const side = b.clone().sub(a).cross(camera.position.clone().sub(a)).normalize().multiplyScalar(size);
-      const on = (s < life ? (1 - s / life) ** 0.7 : 0) * smooth(a.distanceTo(camera.position), 0.6, 1.6);
-      [[a, 1], [a, -1], [b, 0.4], [b, -0.4]].forEach(([p, k], n) => {
+      const on = (s < life ? (1 - s / life) ** 0.7 : 0) * lerp(0.12, 1, smooth(s, 0, 0.06)) * smooth(a.distanceTo(camera.position), 0.6, 1.6);
+      [[a, 1], [a, -1], [b, 0.06], [b, -0.06]].forEach(([p, k], n) => {
         this.position.setXYZ(i * 4 + n, p.x + side.x * k, Math.max(0.01, p.y + side.y * k), p.z + side.z * k);
-        this.color.setXYZW(i * 4 + n, 1.6, lerp(0.75, 1.35, gold), lerp(0.25, 0.9, gold), on * (n < 2 ? 1 : 0.15));
+        this.color.setXYZW(i * 4 + n, 1.7, lerp(0.62, 1.15, gold), lerp(0.14, 0.55, gold), on * (n < 2 ? 1 : 0));
       });
     });
     this.position.needsUpdate = this.color.needsUpdate = true;
@@ -114,7 +114,7 @@ export class Take {
     const seen = new Set(this.rows.filter((r) => r.t > this.from - 0.3 && r.t < this.until).flatMap((r) => r.m.map((m) => m[0])));
     const [file, ...kinds] = await Promise.all([loadApes(this.ape), ...[...seen].map((n) => loadFigure(new URL(`../../monstre/figurer/${FILES[log.names[n].figure]}.glb`, import.meta.url).href)), fx.loadFont()]);
     this.lit = new FilmLight(); this.monsterLight = new FilmLight();
-    this.star = new Star(file, this.lit, { ape: this.ape, sword: this.own });
+    this.star = new Star(file, this.lit, { ape: this.ape, sword: this.own, legs: false });
     this.group.add(this.star.root);
     this.foes = new Map([...seen].map((n, i) => {
       const figure = new Figure(kinds[i], this.monsterLight, { own: true, wet: 1 });
@@ -142,7 +142,7 @@ export class Take {
     // Hvor stort hvert treff skal være, etter hva som skjedde: det siste mest, så de der hodet gikk av, og aldri to store rett etter hverandre.
     beats.forEach((h, i) => {
       const off = this.log.ev.some(([t, what]) => what === 'hode' && Math.abs(t - h.t) < 0.02); const was = beats[i - 1];
-      h.size = i === beats.length - 1 ? 'siste' : h.what === 'treff' ? 'lett' : ((off || i === 0) && was?.size !== 'stor' && !this.crammed(h)) && !(was && h.t - was.t < 0.58) ? 'stor' : 'rask';
+      h.size = i === beats.length - 1 ? 'siste' : h.what === 'treff' ? 'lett' : ((off || !beats.slice(0, i).some((o) => o.what === 'felt')) && was?.size !== 'stor' && !this.crammed(h)) && !(was && h.t - was.t < 0.58) ? 'stor' : 'rask';
     });
     const pace = (T) => {
       const next = beats.find((h) => h.t > T); const was = beats.findLast((h) => h.t <= T);
@@ -234,12 +234,12 @@ export class Take {
     const hips = glide(raw.map((r, i) => {
       const f = ways[i]; const right = V(-f.z, 0, f.x);
       const eye = heads[i].clone().add(V(0, RISE + 0.12 * (1 - eager[i]), 0));
-      const hip = eye.addScaledVector(UP, -0.67 * Math.cos(lean[i])).addScaledVector(f, -0.67 * Math.sin(lean[i]));
+      const hip = eye.addScaledVector(UP, -0.62 * Math.cos(lean[i])).addScaledVector(f, -0.62 * Math.sin(lean[i]));
       const shoulder = hip.clone().addScaledVector(UP, 0.43 * Math.cos(lean[i])).addScaledVector(f, 0.43 * Math.sin(lean[i])).addScaledVector(right, 0.15);
       const to = r.hilt.clone().addScaledVector(r.blade, -0.05).sub(shoulder);
       const more = Math.max(0, to.length() - 0.52);
       return hip.addScaledVector(to.normalize(), more * 0.85);
-    }), 0.045).map((v) => { v.y = clamp(v.y, 0.17, 0.39); return v; });
+    }), 0.045).map((v) => { v.y = clamp(v.y, 0.12, 0.5); return v; });
     // Hvor høyt hånden er: over skulderen bøyes ryggen bakover, under hofta krummes den fram.
     const lift = glide(raw.map((r, i) => clamp((r.hilt.y - hips[i].y - 0.4) / 0.5, -1, 1)), 0.03);
     // Begge hendene er på skaftet når den venstre var der i opptaket.
@@ -248,32 +248,16 @@ export class Take {
     this.walk(n, T);
   }
 
-  // Beina: en fot står til kroppen har gått fra den, og så tar den et skritt dit kroppen er på vei.
+  // Apen har ingen bein. Den spretter fram på stubbene, og de slenger litt etter kroppen.
   walk(n, T) {
-    const { ways, hips, eager } = this.pose_;
-    const going = glide(hips.map((h, i) => flat(hips[Math.min(n - 1, i + 3)]).sub(flat(hips[Math.max(0, i - 3)])).multiplyScalar(RATE / 6)), 0.06);
-    const ideal = (i, s, ahead = 0) => { const f = ways[i]; const out = V(f.z, 0, -f.x).multiplyScalar(s); return flat(hips[i]).addScaledVector(out, 0.15 + 0.05 * eager[i]).addScaledVector(f, s * (0.05 + 0.13 * eager[i])).addScaledVector(going[i], ahead); };
-    const feet = { L: { s: 1, at: ideal(0, 1) }, R: { s: -1, at: ideal(0, -1) } };
-    this.feet = { L: [], R: [] }; this.stamps = [];
+    const { hips } = this.pose_; this.stamps = []; this.sling = []; let far = 0; let [at, speed] = [0, 0];
+    const going = glide(hips.map((h, i) => flat(h).distanceTo(flat(hips[Math.max(0, i - 1)])) * RATE), 0.06);
     for (let i = 0; i < n; i++) {
-      const fast = going[i].length();
-      for (const [k, other] of [['L', 'R'], ['R', 'L']]) {
-        const f = feet[k];
-        if (!f.go) {
-          const far = f.at.distanceTo(ideal(i, f.s));
-          const free = !feet[other].go || i - feet[other].go.from > feet[other].go.long * (fast > 1.6 ? 0.6 : 0.95);
-          if (far > 0.16 + 0.05 * fast && free && far >= feet[other].at.distanceTo(ideal(i, -f.s)) - 0.02) { const long = Math.round(RATE * clamp(0.24 - 0.028 * fast, 0.13, 0.24)); f.go = { from: i, long, was: f.at.clone() }; }
-        }
-        let [lift, tip] = [0, 0];
-        if (f.go) {
-          const u = (i - f.go.from) / f.go.long;
-          const end = ideal(Math.min(n - 1, f.go.from + f.go.long), f.s, clamp(0.1, 0, 0.1));
-          f.at = f.go.was.clone().lerp(end, smooth(u, 0, 1));
-          lift = Math.sin(Math.PI * clamp(u, 0, 1)) * (0.06 + 0.035 * fast); tip = 0.9 * Math.sin(Math.PI * clamp(u * 1.1, 0, 1)) * (u < 0.5 ? 1 : -0.35) * Math.min(1, fast / 2);
-          if (u >= 1) { if (fast > 1.7 && T(i) > this.from && T(i) < this.until && this.stamps.length < 14) this.stamps.push([T(i), f.at.clone()]); f.go = null; lift = tip = 0; }
-        }
-        this.feet[k].push({ at: f.at.clone().setY(0.05 + lift), tip });
-      }
+      const was = Math.floor(far); far += going[i] / RATE / 0.62;
+      if (Math.floor(far) > was && going[i] > 0.9 && T(i) > this.from && T(i) < this.until && this.stamps.length < 14) this.stamps.push([T(i), flat(hips[i])]);
+      const up = Math.sin(Math.PI * (far % 1)) * Math.min(1, going[i] / 2.2);
+      hips[i].y += 0.075 * up;
+      const aim = 0.5 * up + 0.12 * Math.min(1, going[i] / 2.5); speed += ((aim - at) * 220 - speed * 16) / RATE; at += speed / RATE; this.sling.push(at);
     }
   }
 
@@ -283,8 +267,12 @@ export class Take {
     const { star } = this; const head = live ? star.body.figure.bones.Hode.getWorldPosition(V()) : hip.clone().addScaledVector(UP, 0.55).addScaledVector(way, 0.15);
     const hilt = live ? star.hilt.clone() : now.hilt; const tip = live ? star.tip.clone() : now.tip;
     const foe = this.skull(T, slot) ?? head.clone().addScaledVector(way, 1);
+    // Den som faller: midt mellom kroppen og hodet, om hodet er løst.
+    const id = this.log.ev.find(([t, what, own]) => what === 'hode' && own === slot && t <= T)?.[3]; const off = id === undefined ? null : this.rowAt(T)[0].k.find((o) => o[0] === id);
+    const dead = foe.clone(); if (off) { const p = V(off[1], off[2], off[3]); if (p.distanceTo(foe) < 1.8) dead.lerp(p, 0.55); } dead.y = Math.max(0.25, dead.y);
+    const mid = hilt.clone().lerp(tip, 0.5);
     const eyes = head.clone().add(V(0, 0.07, 0)).addScaledVector(way, 0.08);
-    return { eyes, hand: hilt, tip, foe, hip, blade: hilt.clone().lerp(tip, 0.55), hero: hip.clone().add(V(0, 0.22, 0)), both: hip.clone().add(V(0, 0.3, 0)).lerp(foe, 0.45), feet: hip.clone().setY(0.3), clash: hip.clone().add(V(0, 0.35, 0)).lerp(foe, 0.62), sky: hip.clone().add(V(0, 0.62, 0)) };
+    return { eyes, hand: hilt, tip, foe, hip, blade: hilt.clone().lerp(tip, 0.55), edge: hilt.clone().lerp(tip, 0.68).lerp(foe, 0.14), dead, hero: hip.clone().add(V(0, 0.3, 0)).lerp(mid, 0.38), both: hip.clone().add(V(0, 0.3, 0)).lerp(foe, 0.45), feet: hip.clone().setY(0.3), clash: hip.clone().add(V(0, 0.35, 0)).lerp(foe, 0.62), sky: hip.clone().add(V(0, 0.62, 0)) };
   }
 
   // Planen for kameraet. Hvert treff får sine nøkler etter hvordan hogget gikk: hvor bladet kom fra, og om det gikk ned, opp eller på tvers.
@@ -297,47 +285,42 @@ export class Take {
     const keys = []; const end = this.when(this.last + LAST);
     const put = (f, h, aim, high, az, el, roll = 0, fov = 34) => keys.push({ f, slot: h.slot, T: this.clock[clamp(Math.round(f * FPS), 0, this.clock.length - 1)][0], aim, high, az, el, roll, fov });
     const first = this.beats[0];
-    put(0, first, 'eyes', 0.95, 42, -4, 0.12, 42); if (this.when(first.t - 0.3) > 0.5) put(0.35, first, 'eyes', 0.85, 36, -4, 0.08, 42);
+    put(0, first, 'hero', 2.4, 62, -6, 0.1, 40);
     this.beats.forEach((h, i) => {
       const on = (d) => this.when(h.t + d);
       const [a, b] = [this.at(h.t - 0.05), this.at(h.t + 0.05)]; const way = this.sample(this.pose_.ways, h.t); const right = V(-way.z, 0, way.x);
       const cut = b.tip.clone().sub(a.tip); h.from = Math.sign(-cut.dot(right)) || 1; h.steep = clamp(cut.y / cut.length(), -1, 1);
       const r = 0.22 * h.from * (h.steep > 0.3 ? -1 : 1); // bildet heller med bladet
-      if (h.size === 'siste') {
-        put(on(-0.6), h, 'both', 3.1, 80, 1, 0, 34);
-        put(on(-0.33), h, 'eyes', 1.15, 48, -4, r * 0.4, 42);
-        put(on(-0.142), h, 'eyes', 0.62, 30, -5, r * 0.7, 42);
-        put(on(-0.125), h, 'eyes', 0.6, 28, -5, r * 0.75, 42);
-        put(on(-0.04), h, 'blade', 2.0, 62, 4, -r, 36);
-        put(on(0), h, 'clash', 1.95, 84, 4, -r * 1.2, 36);
-        put(on(0.03), h, 'clash', 1.8, 92, 6, -r * 1.1, 36);
-        put(on(0.2), h, 'both', 2.7, 70, -1, 0.05, 36);
+      const next = this.beats[i + 1]; const room = (d) => !next || h.t + d < next.t - 0.3; // er det tid til å se den falle før neste sats
+      if (h.size === 'siste') { // langs egga i satsen, forbi hodet på apen og mot monsteret
+        put(on(-0.6), h, 'hero', 2.6, 96, 6, 0, 36);
+        put(on(-0.33), h, 'blade', 1.45, 138, 12, r * 0.6, 40);
+        put(on(-0.142), h, 'edge', 0.95, 158, 5, r, 42);
+        put(on(-0.127), h, 'edge', 0.86, 156, 4, r, 42);
+        put(on(-0.04), h, 'blade', 1.8, 112, 6, -r, 40);
+        put(on(0), h, 'clash', 1.6, 90, 4, -r * 1.2, 38);
+        put(on(0.03), h, 'foe', 1.15, 82, 2, -r * 1.1, 38);
+        put(on(0.2), h, 'dead', 1.45, 74, -4, -r * 0.4, 38);
+        put(on(0.45), h, 'both', 2.3, 62, 2, 0, 38);
       } else if (h.size === 'stor') {
-        // Det nærbildet som har fri sikt, og helst ett vi ikke har brukt.
-        const views = [['eyes', 0.8, 40, -5], ['hand', 0.85, 132, 12], ['hero', 1.5, 56, -10]]; this.used ??= [0, 0, 0];
-        const price = views.map(([aim, size, az, el], n) => 1.1 * this.used[n] + 0.02 * n + [-0.34, -0.24, -0.15].reduce((sum, d) => sum + this.sight(h.t + d, h.slot, aim, size, az, el), 0));
-        const kind = price.indexOf(Math.min(...price)); this.used[kind]++;
-        if (kind === 0) { // øynene i satsen, så blir kameraet med spissen
-          put(on(-0.36), h, 'eyes', 0.9, 34, -6, r * 0.6, 42); put(on(-0.13), h, 'eyes', 0.74, 44, -4, r, 42);
-          put(on(-0.03), h, 'tip', 1.5, 76, 6, -r, 38); put(on(0.02), h, 'clash', 1.8, 96, 4, -r * 1.3, 38); put(on(0.17), h, 'both', 2.3, 70, -2, 0, 36);
-        } else if (kind === 1) { // over skulderen: neven på skaftet, og monsteret som kommer
-          put(on(-0.36), h, 'hand', 0.95, 138, 14, r * 1.4, 34); put(on(-0.13), h, 'hand', 0.8, 126, 10, r, 34);
-          put(on(-0.03), h, 'blade', 1.5, 112, 12, -r * 0.6, 38); put(on(0.02), h, 'clash', 1.7, 104, 8, -r, 38); put(on(0.17), h, 'both', 2.3, 66, 0, -r * 0.4, 36);
-        } else { // helt nede ved sanden, opp langs kroppen
-          put(on(-0.36), h, 'feet', 1.0, 62, 6, r, 40); put(on(-0.13), h, 'hero', 1.5, 52, -14, r * 1.2, 40);
-          put(on(-0.03), h, 'hand', 1.3, 74, -12, -r, 40); put(on(0.02), h, 'clash', 1.9, 90, -3, -r, 38); put(on(0.17), h, 'both', 2.5, 80, 24, 0, 36);
-        }
-      } else if (h.size === 'lett') put(on(0.04), h, 'clash', 2.3, 78, 5, r * 0.6, 36);
+        // Det nærbildet som har fri sikt, og aldri det samme to ganger på rad: egga, monsteret, neven eller øynene.
+        const views = [['edge', 0.95, 112, 5], ['foe', 0.95, 150, 6], ['hand', 0.72, 122, 12], ['eyes', 1.15, 48, -5]]; this.used ??= [0, 0, 0, 0];
+        const price = views.map(([aim, size, az, el], n) => 1.3 * this.used[n] + 0.12 * n + [-0.34, -0.24, -0.15].reduce((sum, d) => sum + this.sight(h.t + d, h.slot, aim, size, az, el), 0));
+        const kind = price.indexOf(Math.min(...price)); this.used[kind]++; const [aim, size, az, el] = views[kind];
+        put(on(-0.36), h, aim, size * 1.25, az + 10, el, r * 0.7, 42); put(on(-0.13), h, aim, size, az, el, r, 42);
+        put(on(-0.03), h, 'blade', 1.6, 84, 6, -r, 40); put(on(0.02), h, 'clash', 1.55, 94, 3, -r * 1.2, 38);
+        put(on(0.1), h, 'dead', 1.25, 88, -2, -r * 0.8, 38); if (room(0.3)) put(on(0.3), h, 'both', 2.2, 72, 4, 0, 38);
+      } else if (h.size === 'lett') put(on(0.04), h, 'clash', 2.3, 78, 5, r * 0.6, 38);
       else {
         const views = [[104, 30], [58, -8], [128, 10], [82, 14], [70, 42]]; this.seen ??= views.map(() => 0);
         const price = views.map(([a2, e2], n) => 0.7 * this.seen[n] + 0.02 * n + [[-0.15, 'hero', 2.3], [-0.05, 'hero', 2.2], [0, 'clash', 2.0], [0.08, 'both', 2.2]].reduce((sum, [d, aim, size]) => sum + this.sight(h.t + d, h.slot, aim, size, a2, e2), 0));
         const kind = price.indexOf(Math.min(...price)); this.seen[kind]++; const [az, el] = views[kind];
-        put(on(-0.18), h, 'hero', 2.3, az, el, r * 0.7, 38); put(on(0), h, 'clash', 2.0, az - 14, el * 0.6, -r, 38); put(on(0.14), h, 'both', 2.4, az - 26, el * 0.4, -r * 0.4, 36);
+        put(on(-0.18), h, 'hero', 2.1, az, el, r * 0.7, 38); put(on(0), h, 'clash', 1.6, az - 14, el * 0.6, -r, 38); put(on(0.12), h, 'dead', 1.6, az - 26, el * 0.4, -r * 0.4, 38);
       }
     });
     const l = this.beats.at(-1);
-    put(end + 0.55, l, 'eyes', 1.1, 30, -3, 0.03, 32); put(end + 1.05, l, 'eyes', 1.0, 22, -4, 0.02, 32);
-    put(end + 2.0, l, 'sky', 3.15, 16, 0, 0, 36); put(end + REST + 1, l, 'sky', 3.0, 12, 0, 0, 36);
+    put(end + 0.5, l, 'hero', 2.1, 34, -5, 0.04, 38);
+    put(end + 1.7, l, 'sky', 3.15, 16, 0, 0, 36); put(end + REST + 1, l, 'sky', 3.0, 12, 0, 0, 36);
     // Lange strekk mellom slagene: et bilde som løper med.
     for (let i = keys.length - 1; i > 0; i--) if (keys[i].f - keys[i - 1].f > 0.75 && keys[i].f < end) { const f = (keys[i].f + keys[i - 1].f) / 2; const n = keys.length; put(f, { slot: keys[i].slot }, 'hero', 2.7, i % 2 ? 80 : 118, i % 2 ? 3 : 9, 0, 40); keys.splice(i, 0, ...keys.splice(n, 1)); }
     // Sidene velges slik at sikten er fri, og kameraet slipper å rase rundt.
@@ -346,11 +329,11 @@ export class Take {
       const way = this.sample(this.pose_.ways, k.T); const yaw = Math.atan2(way.x, way.z); const spot = this.spots(k.T, k.slot)[k.aim]; const far = k.high / 2 / Math.tan(THREE.MathUtils.degToRad(k.fov / 2));
       let best = null;
       for (const s of [1, -1]) for (const more of [0, 18, -18, 36, -36, 54, -54]) {
-        let turn = yaw - s * THREE.MathUtils.degToRad(k.az + more);
+        let turn = k.aim === 'edge' ? this.past(k.T, k.slot) - s * THREE.MathUtils.degToRad(12 + more * 0.6) : yaw - s * THREE.MathUtils.degToRad(k.az + more);
         if (was) turn = was.turn + Math.atan2(Math.sin(turn - was.turn), Math.cos(turn - was.turn));
         const el = THREE.MathUtils.degToRad(k.el); const eye = spot.clone().add(V(Math.sin(turn) * Math.cos(el), Math.sin(el), Math.cos(turn) * Math.cos(el)).multiplyScalar(far)); eye.y = Math.max(0.12, eye.y);
         const race = was ? Math.abs(turn - was.turn) / Math.max(0.12, k.f - was.f) : 0;
-        const near = ['eyes', 'hand', 'hero', 'feet', 'sky'].includes(k.aim); const hidden = near ? 0 : 1.6 * this.veil(k.T, eye, k.slot); const cost = hidden + Math.abs(more) / (k.aim === 'eyes' ? 30 : 60) + 0.1 * Math.max(0, race - 2.5) ** 1.5 + 5 * this.blocked(k.T, spot, eye, k.aim === 'hand' ? 'hand' : near ? -1 : k.slot) + (was ? [0.35, 0.7].reduce((n, x) => { const f = lerp(was.f, k.f, x); const T = this.clock[clamp(Math.round(f * FPS), 0, this.clock.length - 1)][0]; const at = this.spots(T, was.slot)[was.aim].lerp(this.spots(T, k.slot)[k.aim], smooth(x, 0, 1)); const w = lerp(was.turn, turn, x); const e = lerp(THREE.MathUtils.degToRad(was.el), el, x); const out = Math.exp(lerp(Math.log(was.high), Math.log(k.high), x)) / 2 / Math.tan(THREE.MathUtils.degToRad(k.fov / 2)); return n + 2 * this.blocked(T, at, at.clone().add(V(Math.sin(w) * Math.cos(e), Math.sin(e), Math.cos(w) * Math.cos(e)).multiplyScalar(out)), k.slot); }, 0) : 0);
+        const near = ['eyes', 'hand', 'hero', 'edge', 'sky'].includes(k.aim); const hidden = k.aim === 'eyes' ? 0 : 1.3 * this.veil(k.T, eye, k.slot); const cost = hidden + Math.abs(more) / (k.aim === 'eyes' ? 30 : 60) + 0.1 * Math.max(0, race - 2.5) ** 1.5 + 5 * this.blocked(k.T, spot, eye, k.aim === 'hand' || k.aim === 'edge' ? 'hand' : near ? -1 : k.slot) + (was ? [0.35, 0.7].reduce((n, x) => { const f = lerp(was.f, k.f, x); const T = this.clock[clamp(Math.round(f * FPS), 0, this.clock.length - 1)][0]; const at = this.spots(T, was.slot)[was.aim].lerp(this.spots(T, k.slot)[k.aim], smooth(x, 0, 1)); const w = lerp(was.turn, turn, x); const e = lerp(THREE.MathUtils.degToRad(was.el), el, x); const out = Math.exp(lerp(Math.log(was.high), Math.log(k.high), x)) / 2 / Math.tan(THREE.MathUtils.degToRad(k.fov / 2)); return n + 2 * this.blocked(T, at, at.clone().add(V(Math.sin(w) * Math.cos(e), Math.sin(e), Math.cos(w) * Math.cos(e)).multiplyScalar(out)), k.slot); }, 0) : 0);
         if (!best || cost < best.cost) best = { cost, turn };
       }
       k.turn = best.turn; k.cost = best.cost; was = k;
@@ -368,10 +351,13 @@ export class Take {
     return [0.3, 0.65, 1].reduce((n, x) => { const p = now.hilt.clone().addScaledVector(now.blade, x); const line = eye.clone().sub(p); const far = line.length(); return n + (bodies.some((b) => { const k = b.clone().sub(p).dot(line) / (far * far); return k > 0.03 && k < 1 && p.clone().addScaledVector(line, k).distanceTo(b) < 0.26; }) ? 0.33 : 0); }, 0) + 0.8 * thin ** 2;
   }
 
+  // Retningen der egga ligger foran i bildet og monsteret står bak den.
+  past(T, slot) { const { edge, foe } = this.spots(T, slot); const d = edge.clone().sub(foe); return Math.atan2(d.x, d.z); }
+
   // Den beste sikten et bilde kan få, fra høyre eller venstre.
   sight(T, slot, aim, high, az, el) {
     const way = this.sample(this.pose_.ways, T); const yaw = Math.atan2(way.x, way.z); const spot = this.spots(T, slot)[aim]; const far = high / 2 / Math.tan(THREE.MathUtils.degToRad(21)); const e = THREE.MathUtils.degToRad(el);
-    return Math.min(...[1, -1].map((s) => { const w = yaw - s * THREE.MathUtils.degToRad(az); return this.blocked(T, spot, spot.clone().add(V(Math.sin(w) * Math.cos(e), Math.sin(e), Math.cos(w) * Math.cos(e)).multiplyScalar(far)), aim === 'hand' ? 'hand' : aim === 'clash' || aim === 'both' ? slot : -1); }));
+    return Math.min(...[1, -1].map((s) => { const w = aim === 'edge' ? this.past(T, slot) - s * 0.21 : yaw - s * THREE.MathUtils.degToRad(az); return this.blocked(T, spot, spot.clone().add(V(Math.sin(w) * Math.cos(e), Math.sin(e), Math.cos(w) * Math.cos(e)).multiplyScalar(far)), aim === 'hand' || aim === 'edge' ? 'hand' : aim === 'clash' || aim === 'both' || aim === 'foe' ? slot : -1); }));
   }
 
   // Så mye som står mellom kameraet og det vi skal se: monstrene, og alt i arenaen.
@@ -417,7 +403,6 @@ export class Take {
     const [way, lean, twist, hip, eager] = ['ways', 'lean', 'twist', 'hips', 'eager'].map((k) => this.sample(p[k], T));
     const yaw = Math.atan2(way.x, way.z);
     const end = smooth(T, this.last + LAST, this.last + LAST + 0.6);
-    const foot = (k) => { const x = clamp((T - this.T0) * RATE, 0, this.feet[k].length - 1.001); const i = Math.floor(x); const [a, b] = [this.feet[k][i], this.feet[k][i + 1]]; const s = k === 'L' ? 1 : -1; const out = V(way.z, 0, -way.x).multiplyScalar(s); return { at: a.at.clone().lerp(b.at, x - i), tip: lerp(a.tip, b.tip, x - i), yaw: yaw + s * 0.3, knee: way.clone().addScaledVector(out, 0.35).add(V(0, 0.15, 0)) }; };
     const left = now.left ?? hip.clone().add(V(0, 0.2, 0));
     const shoulder = hip.clone().addScaledVector(UP, 0.43).addScaledVector(V(way.z, 0, -way.x), 0.16);
     left.sub(shoulder).clampLength(0, 0.5).add(shoulder); left.y = Math.max(0.12, left.y);
@@ -433,22 +418,18 @@ export class Take {
     return { at: hip, turn: [yaw + turn, lean * 0.42 + arch * 0.25, 0], spine: [lean * 0.35 + arch * 0.6, bend, tilt * 0.6], chest: [lean * 0.22 + arch * 0.5, coil, tilt], head: [-lean * 0.85 - arch * 1.1 - 0.04, -(turn + bend + coil) * 0.86, -tilt * 1.2],
       mood: 'fierce', look: target ? this.skull(T, target.slot) ?? target.at.clone().setY(0.9) : hip.clone().add(way).add(V(0, 0.7, 0)), blink: false, flash: 0.22 + 0.7 * (1 - smooth(near, 0.02, 0.16)), power: 1,
       hands: { R: { at: now.hilt.clone().addScaledVector(now.blade, -0.055), elbow: right.clone().add(V(0, -0.35 + 0.5 * Math.max(0, lift), 0)).addScaledVector(way, -0.5) }, L: { grip: both > 0.85, at: left.lerp(grip, smooth(both, 0, 0.85)), way: way.clone().multiplyScalar(0.7).add(V(0, -0.5 * (1 - end), 0)), thumb: UP.clone(), hold: 0.85, elbow: right.clone().multiplyScalar(-1).add(V(0, -0.1, 0)).addScaledVector(way, -0.4) } },
-      blade: now.blade, edge: now.edge, feet: { L: foot('L'), R: foot('R') } };
+      blade: now.blade, edge: now.edge, feet: {}, swing: { L: this.sample(this.sling, T), R: this.sample(this.sling, T - 0.03) * 0.85 } };
   }
 
   // Ansiktet etter det som skjer: sammenbitt i satsen, brøl gjennom hogget, pust etterpå, og et stolt smil til slutt. [smil, redd, trist eller morsk, åpen munn, halvt lukkede øyne]
   face(T) {
-    const calm = [0, 0, -0.9, 0.2, 0.08];
+    const calm = [0, 0, -0.55, 0, 0.06];
     const mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
     let f = calm;
-    for (const h of this.beats) {
-      const d = T - h.t; const much = h.size === 'lett' ? 0.4 : h.size === 'rask' ? 0.8 : 1;
-      f = mix(f, [0, 0, -1, 0.24, 0.36], much * smooth(d, -0.42, -0.28) * (1 - smooth(d, -0.15, -0.09)));
-      f = mix(f, [0, 0, -1, 0.95, 0], much * smooth(d, -0.14, -0.06) * (1 - smooth(d, 0.12, 0.3)));
-    }
+    for (const h of this.beats) { const d = T - h.t; f = mix(f, [0, 0, -0.7, h.size === 'lett' ? 0.1 : 0.42, 0], smooth(d, -0.14, -0.05) * (1 - smooth(d, 0.1, 0.3))); }
     const after = T - this.last;
-    f = mix(f, [0.05, 0, -0.45, 0.4, 0.25], smooth(after, 0.28, 0.45));
-    return mix(f, [0.62, 0, -0.5, 0.22, 0.12], smooth(after, 0.95, 1.4));
+    f = mix(f, [0, 0, -0.3, 0.16, 0.12], smooth(after, 0.35, 0.6));
+    return mix(f, [0.25, 0, -0.35, 0, 0.05], smooth(after, 1.2, 1.7));
   }
 
   // Monstrene settes knokkel for knokkel, slik de var.
@@ -497,12 +478,15 @@ export class Take {
     const { camera, keys } = this;
     const i = clamp(keys.findIndex((k) => k.f > t), 1, keys.length - 1) || keys.length - 1; const [a, b] = [keys[i - 1], keys[i]];
     const k = smooth(t, a.f, b.f);
-    const goal = this.spots(T, a.slot, true)[a.aim].lerp(this.spots(T, b.slot, true)[b.aim], k);
-    this.aim = this.aim ? this.aim.lerp(goal, 1 - Math.exp(-13 / FPS)) : goal;
+    const [p, q] = [this.spots(T, a.slot, true)[a.aim], this.spots(T, b.slot, true)[b.aim]]; const apart = p.distanceTo(q); const goal = p.lerp(q, k);
+    // Den som holder kameraet, henger litt etter og går litt for langt før det retter seg.
+    if (!this.aim) { this.aim = goal.clone(); this.drift = V(); } else for (let q = 0; q < 4; q++) { this.drift.addScaledVector(goal.clone().sub(this.aim), 210 / FPS / 4).multiplyScalar(Math.exp(-19 / FPS / 4)); this.aim.addScaledVector(this.drift, 1 / FPS / 4); }
     const [turn, el, size, roll, fov] = this.ride(t);
-    const high = this.tall = Math.exp(size); const far = high / 2 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
-    // Håndholdt: noen få millimeter og en liten vridning, sakte og aldri likt.
-    const sway = (n) => 0.5 * Math.sin(t * 2.3 + n * 1.7) + 0.32 * Math.sin(t * 4.1 + n * 2.9) + 0.18 * Math.sin(t * 7.7 + n * 4.3);
+    // Er det langt mellom det vi forlater og det vi går til, trekker kameraet seg ut, så begge er med.
+    const high = this.tall = Math.exp(size) + Math.min(0.7, 0.8 * Math.max(0, apart - 0.5)) * 4 * k * (1 - k); const far = high / 2 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
+    // Håndholdt: pusten, tyngden som skifter, og små rykk i håndleddet. Roligere til slutt.
+    const calm = 1 - 0.6 * smooth(t, this.when(this.last + LAST) + 1, this.when(this.last + LAST) + 2.2);
+    const sway = (n) => calm * (0.42 * Math.sin(t * 2.1 + n * 1.7) + 0.3 * Math.sin(t * 5.3 + n * 2.9 + Math.sin(t * 1.3 + n)) + 0.2 * Math.sin(t * 9.7 + n * 4.3) * (0.6 + 0.4 * Math.sin(t * 1.9 + n)) + 0.12 * Math.sin(t * 17.3 + n * 6.1));
     const much = 0.35 + 0.65 * smooth(high, 0.4, 2);
     const jolt = this.beats.reduce((s, h) => { const d = t - this.when(h.t); return s + (d >= 0 && d < 0.3 && h.size !== 'lett' ? Math.exp(-d * 14) : 0); }, 0);
     // Står et monster i veien, glir kameraet forbi det og nærmere, med videre linse så utsnittet er det samme.
@@ -512,11 +496,11 @@ export class Take {
     free = Math.max(free, high / 2 / Math.tan(THREE.MathUtils.degToRad(39))) / far;
     this.free = lerp(this.free ?? free, free, free < (this.free ?? 1) ? 0.45 : 0.12);
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(high / 2 / (far * this.free)));
-    camera.position.copy(this.aim).addScaledVector(way, far * this.free).add(V(sway(0), sway(1), sway(2)).multiplyScalar(0.011 * much));
+    camera.position.copy(this.aim).addScaledVector(way, far * this.free).add(V(sway(0), sway(1), sway(2)).multiplyScalar(0.034 * much));
     camera.position.y = Math.max(0.1, camera.position.y);
     camera.up.set(0, 1, 0);
     camera.lookAt(this.aim);
-    camera.rotateX(0.0045 * sway(3) + 0.007 * jolt * Math.sin(t * 60)); camera.rotateY(0.0045 * sway(4)); camera.rotateZ(roll + 0.006 * sway(5) + 0.01 * jolt * Math.sin(t * 47));
+    camera.rotateX(0.016 * sway(3) + 0.016 * jolt * Math.sin(t * 60)); camera.rotateY(0.016 * sway(4) + 0.012 * jolt * Math.sin(t * 71)); camera.rotateZ(roll + 0.02 * sway(5) + 0.018 * jolt * Math.sin(t * 47));
     camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
     this.end = smooth(t, this.when(this.last + LAST), this.when(this.last + LAST) + 1.5);
     // Lampene følger kameraet: en varm skrått forfra, og sterkt lys bakfra som gir kant på kropp og sverd.
@@ -539,7 +523,7 @@ export class Take {
     const { uMood, uBlink } = star.body.figure.uniforms; const f5 = this.face(T); uMood.value.set(...f5.slice(0, 4)); uBlink.value = f5[4];
     // Munnen er rett og sammenbitt i kampen, og blir til det vanlige smilet når den er ferdig.
     const { uLean, uMouth } = star.body.figure.uniforms; this.mouth ??= [uLean.value.clone(), uMouth.value.clone()]; const easy = smooth(T, this.last + 0.9, this.last + 1.4);
-    uLean.value.copy(this.mouth[0]).multiplyScalar(easy); uMouth.value.copy(this.mouth[1]); uMouth.value.z *= lerp(-0.8, 1, easy); uMouth.value.y *= lerp(1.3, 1, easy);
+    uLean.value.copy(this.mouth[0]).multiplyScalar(easy); uMouth.value.copy(this.mouth[1]); uMouth.value.z *= lerp(0.25, 1, easy);
     this.film(t, T);
     // Hånden til apen kan være litt innenfor der hånden var i opptaket. Sporet følger bladet man ser.
     const real = this.at(T); const off = star.hilt.clone().sub(real.hilt); const was = this.off ?? off;
@@ -550,7 +534,7 @@ export class Take {
     for (const head of this.loose.values()) if (head.position.distanceTo(camera.position) < 0.85) for (const o of head.userData.meshes) o.visible = false;
     // Det samme med et monster som står helt inntil linsa, om det ikke er det vi ser på.
     this.gone ??= new Set(); const { slot, aim } = this.keys.findLast((k) => k.f <= t) ?? this.keys[0];
-    for (const [n, { root, figure }] of this.foes) if (root.visible) { const near = Math.min(...['Hode', 'Bryst', 'Hofte'].map((b) => figure.bones[b]?.getWorldPosition(V()).distanceTo(camera.position) ?? 9)); const close = this.log.names[n].slot === slot && !['eyes', 'hero', 'hand', 'sky'].includes(aim) ? 0.55 : 0.95; const was = this.gone.has(n); if (near < (was ? close + 0.55 : close)) { this.gone.add(n); root.visible = false; } else this.gone.delete(n); }
+    for (const [n, { root, figure }] of this.foes) if (root.visible) { const near = Math.min(...['Hode', 'Bryst', 'Hofte'].map((b) => figure.bones[b]?.getWorldPosition(V()).distanceTo(camera.position) ?? 9)); const close = this.log.names[n].slot === slot && !['eyes', 'hero', 'hand', 'sky', 'edge'].includes(aim) ? 0.55 : 0.95; const was = this.gone.has(n); if (near < (was ? close + 0.55 : close)) { this.gone.add(n); root.visible = false; } else this.gone.delete(n); }
     for (const s of this.sparks) s.update(T, camera);
     for (const d of this.dust) d.update(T, camera, 0.6);
     for (const d of this.steps) d.update(T, camera, 0.75);

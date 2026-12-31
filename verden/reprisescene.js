@@ -53,8 +53,9 @@ export class FilmLight {
 
 // Helten. Kroppen er den samme som i spillet, men stillingen kommer fra filmen: midten av kroppen, hvor den er vendt, ryggen, hodet, hendene og føttene.
 export class Star {
-  constructor(file, light, { ape, sword = null }) {
-    this.body = new PlayerBody(file, light, { guest: true, legs: true, ape });
+  constructor(file, light, { ape, sword = null, legs = true }) {
+    this.body = new PlayerBody(file, light, { guest: true, legs, ape });
+    this.stumps = !legs; // slik apen er i spillet etter romvesenene
     this.root = new THREE.Group();
     this.root.add(this.body.root);
     this.sword = sword ?? swordMesh();
@@ -107,7 +108,9 @@ export class Star {
     const bend = (name, [x, y, z]) => bones[name].quaternion.multiply(q.setFromEuler(new THREE.Euler(x, y, z, 'YXZ')));
     bend('Rygg', p.spine); bend('Bryst', p.chest); bend('Hode', p.head);
     root.updateWorldMatrix(true, true);
-    for (const s of ['L', 'R']) {
+    // Uten bein svinger stubbene litt etter kroppen.
+    if (this.stumps) for (const s of ['L', 'R']) bones[`Lår${s}`].quaternion.multiply(q.setFromAxisAngle(V(1, 0, 0), p.swing?.[s] ?? 0));
+    else for (const s of ['L', 'R']) {
       const f = p.feet[s];
       this.leg(s, f.at, f.knee, f.turn ?? Q().setFromEuler(new THREE.Euler(f.tip ?? 0, f.yaw ?? p.turn[0], 0, 'YXZ')));
     }
