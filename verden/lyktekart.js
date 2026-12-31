@@ -54,11 +54,3 @@ export function town(trees, ground) {
 
 // Står det noe fra byen på bakken her? Da holder buskene avstand.
 export const built = (x, z, far) => Math.hypot(x - PAVILION.x, z - PAVILION.z) < PAVILION.r + 0.9 + far || GATES.some((g) => [-1, 0, 1].some((s) => Math.hypot(x - g.x - s * g.wide * cos(g.turn), z - g.z - s * g.wide * sin(g.turn)) < 0.9 + far));
-
-// Fjellet bak lagunen. Hver blokk: x fra og til, z fra og til, hvor høy den er, og hvor fossen renner ut.
-export const PEAKS = [[38, 50, 5, 12, 13], [46, 58, 3, 10.5, 19, 53], [56, 66, 1, 8.5, 25, 61.5], [64, 71, 3, 9.5, 17], [70, 81, 0, 8, 22, 76], [79, 86, 3, 10, 16], [84, 95, 1, 9, 27, 90], [93, 103, 4, 11, 19, 98], [101, 110, 5, 12, 13]];
-// Sidene av det, så du ikke går inn i steinen fra klippene foran. Det er for bratt til å klatre i.
-export const mountainside = () => PEAKS.flatMap(([x0, x1, z0, z1, top]) => [[x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, z1]].map(([ax, az, bx, bz], i) => {
-  const [dx, dz] = [[0, 0.6], [-0.6, 0], [0.6, 0]][i];
-  return { ax: ax + dx, az: az + dz, bx: bx + dx, bz: bz + dz, lo: 4, hi: top, leaf: true };
-}));

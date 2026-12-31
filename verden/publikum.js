@@ -213,7 +213,7 @@ export class Crowd {
 
   update(delta, cheering, booing, eye) {
     const { uCheer, uBoo } = this.material.uniforms;
-    uCheer.value += (Number(cheering) - uCheer.value) * Math.min(1, delta * 2.5);
+    uCheer.value += ((cheering ? 1 : 0) - uCheer.value) * Math.min(1, delta * 2.5);
     uBoo.value += ((booing ? 1 : 0) - uBoo.value) * Math.min(1, delta * 2.5);
     if (!eye || !this.group.visible || this.at.distanceToSquared(eye) < STRIDE * STRIDE) return;
     this.at.copy(eye);

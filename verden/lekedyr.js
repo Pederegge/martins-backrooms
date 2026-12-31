@@ -87,7 +87,6 @@ export class Beasts {
     if (this.range.wilds) { this.range.wilds.bane.duel.guide.lead(hunter); hunter.seeks = () => this.hungry; }
     hunter.depth = () => from(() => own.depth.call(hunter));
     hunter.update = (delta, ...rest) => from(() => {
-      beast.monster.placed = Boolean(beast.fly) || !net.leads; // da skal den ikke dyttes herfra, se monstre/avstand.js
       if (beast.fly) return this.soar(beast, Math.min(delta, 0.05));
       if (!net.leads) return this.walk(beast, delta);
       this.spaced(beast.monster);
@@ -240,7 +239,6 @@ export class Beasts {
     beast.fly = null;
     const { monster } = beast;
     delete monster.hunter.update;
-    delete monster.placed;
     delete monster.hunter.depth;
     this.range.wilds?.bane.duel.guide.free(monster.hunter);
     monster.prey = CALM;

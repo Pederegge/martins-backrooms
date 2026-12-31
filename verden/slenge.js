@@ -1,16 +1,12 @@
 // Tau, lianer og ringer man kan slenge seg i. Hold inne knappen på siden av kontrolleren for å gripe, og slipp for å fly videre.
-// På skjerm griper man med mellomrom eller E: et kort trykk henger til neste trykk, og holder du inne, slipper du når du løfter fingeren. Kroppen henger i hånden som en pendel, og du får fart dit du ser.
+// På skjerm holder man V inne og slipper den. Kroppen henger i hånden som en pendel, og du får fart dit du ser.
 import * as THREE from 'three';
 import { fistAt } from '../monstre/kropp.js';
 import * as look from './flater.js';
 
 const GRAVITY = 9.8;
 const REACH = 0.34;        // så nær tauet må hånden være for å få tak, i meter
-const NEARLY = 0.8;        // og så nær på skjerm
-const SOON = 0.4;          // og så langt utenfor det igjen sier skjermen hvilken tast du griper med
-const TAPS = 0.3;          // sekunder. Slipper du tasten så fort etter grepet, henger du til neste trykk
-const EARLY = 0.35;        // sekunder. Et trykk så mye før lianen er innen rekkevidde, teller likevel
-const LEARNT = 10;         // så mange grep trenger man hjelpen på skjermen
+const NEARLY = 0.62;       // og så nær på skjerm
 const EAGER = 1.05;        // lianene i en rekke får du tak i så langt unna, for der svinger den neste mot deg
 const COMES = 2.4;         // og så fort gjør den det
 const PASSED = 1.2;        // så lenge kommer ikke den du slapp, deg i møte igjen, i sekunder
@@ -400,12 +396,12 @@ export class Slings {
   reach(s) { return s === this.next ? EAGER : this.game.inVR ? REACH : NEARLY; }
 
   // Tauet hånden er inntil, og hvor langt nede på det.
-  find(at, but = null, more = 0) {
+  find(at, but = null) {
     let best = null;
     for (const s of this.list) {
       if (s === but || s.arm) continue;
       if (s.lively && this.hangs(s)) {
-        const reach = this.reach(s) + more;
+        const reach = this.reach(s);
         for (let i = 1; i < JOINTS; i++) {
           const [a, b] = [s.joints[i - 1], s.joints[i]];
           out.copy(b.at).sub(a.at);
@@ -419,7 +415,7 @@ export class Slings {
       const long = out.length();
       const down = clamp(spot.copy(at).sub(s.top).dot(out) / (long * long), 0.12, 1);
       const far = spot.copy(s.top).addScaledVector(out, down).distanceTo(at);
-      if (far < this.reach(s) + more && far < (best?.far ?? Infinity)) best = { sling: s, far, long: down * long };
+      if (far < this.reach(s) && far < (best?.far ?? Infinity)) best = { sling: s, far, long: down * long };
     }
     return best;
   }
@@ -437,41 +433,7 @@ export class Slings {
     hand.x += (game.forward.x / level) * HAND[0];
     hand.z += (game.forward.z / level) * HAND[0];
     hand.y += HAND[1];
-    yield ['R', hand, this.clings()];
-  }
-
-  // E er også slag, kast og mat. Den griper bare når du er i lufta eller ikke har sverd, og ikke holder noe annet.
-  get handy() { const { game } = this; return !game.loose?.held && (game.gait.airborne || !(game.sword?.owned && game.sword.root.visible)); }
-
-  // Skal hånden holde på skjerm? Et kort trykk henger til neste trykk. Holder du tasten inne, slipper du når du løfter fingeren.
-  clings() {
-    const { game: { keys }, held, time } = this;
-    const down = keys.has('KeyV') || keys.has('Grab') || (keys.has('KeyE') && this.handy);
-    const fresh = down && !this.was;
-    this.was = down;
-    if (!held) {
-      this.latched = false;
-      if (fresh) this.wants = time + EARLY;
-      return down || time < (this.wants ?? 0);
-    }
-    this.wants = 0;
-    if (this.latched) return !fresh;
-    if (!down && held.gone < TAPS) this.latched = true;
-    return down || this.latched;
-  }
-
-  // Tar lianen E-trykket, i stedet for sverdet eller det du kan kaste?
-  claims() {
-    if (this.game.inVR || this.quiet) return false;
-    if (this.held) return this.latched && this.handy;
-    return this.handy && Boolean(this.offer);
-  }
-
-  // Det skjermen skal si om tasten akkurat nå, se skjermsikte.js.
-  get advice() {
-    if (this.quiet || this.game.inVR || (this.grabs ?? 0) > LEARNT) return null;
-    if (this.held) return this.held.gone < 0.7 ? null : this.latched ? 'Press to fly' : 'Let go to fly';
-    return this.offer ? 'Grab' : null;
+    yield ['R', hand, game.keys.has('KeyV')];
   }
 
   // Svarer med hvor kroppen skal flyttes, eller null når du ikke henger i noe.
@@ -479,8 +441,7 @@ export class Slings {
     const { game } = this;
     const { velocity, flung } = game.arms;
     this.rush.update(game, delta, still ? 0 : this.held ? this.held.speed.length() : flung ? Math.hypot(velocity.x, velocity.y, velocity.z) : 0, this.held?.side);
-    this.quiet = still;
-    if (still) { this.drop(false); this.offer = null; return null; }
+    if (still) { this.drop(false); return null; }
     this.sway(delta);
     if (this.goal) this.rise();
     let active = null;
@@ -499,7 +460,6 @@ export class Slings {
       }
       if (this.held?.side === side) active = at.clone();
     }
-    if (!game.inVR) this.offer = this.held ? null : this.find(hand, this.hands.R.wait > 0 ? this.hands.R.last : null, SOON);
     if (!this.held || !active) { this.hint(); return null; }
     return this.swing(delta, active);
   }
@@ -513,7 +473,6 @@ export class Slings {
     if (!this.held && !game.inVR) { const k = game.gliding ? 0.5 : 1; speed.x += k * game.gait.x; speed.z += k * game.gait.z; } // løper du inn i et tau, svinger det
     if (this.held && this.held.sling !== sling) this.leave(this.held.sling);
     this.held = { sling, side, long: Math.max(0.2, Math.min(long, sling.long)), speed: speed.clampLength(0, SWIFT), arm: new THREE.Vector3(), from: at.clone().sub(game.head), gone: 0 };
-    this.grabs = (this.grabs ?? 0) + 1;
     this.held.deep = sling === this.next;
     if (this.held.deep) this.carry(at);
     known = true;
@@ -723,14 +682,14 @@ export class Slings {
   // Beina dine tok i bakken. Da faller du ikke mer.
   land() { if (this.held) this.held.speed.y = Math.max(0, this.held.speed.y); }
 
-  // Første gang du kommer bort til et tau, får du vite hvordan man griper. På skjerm står det i advice.
+  // Første gang du kommer bort til et tau, får du vite hvordan man griper.
   hint() {
     const { game } = this;
-    if (!game.inVR || known || this.tips >= 2 || this.told > this.time || game.note.visible || game.quest?.help?.lead || game.quest?.chapter?.cards?.open || game.feeling?.hunted) return;
+    if (known || this.tips >= 2 || this.told > this.time || game.note.visible || game.quest?.help?.lead || game.quest?.chapter?.cards?.open || game.feeling?.hunted) return;
     if (!this.list.some((s) => Math.hypot(s.end.x - game.head.x, s.end.z - game.head.z) < TIP && Math.abs(s.end.y - game.head.y) < 2.5)) return;
     this.told = this.time + 14;
     this.tips = (this.tips ?? 0) + 1;
-    game.say(`${game.armed('R') ? 'Hold the side button' : 'Squeeze your pointer finger'}\nto grab. Let go to fly!`, 5);
+    game.say(game.inVR ? `${game.armed('R') ? 'Hold the side button' : 'Squeeze your pointer finger'}\nto grab. Let go to fly!` : 'Hold SPACE to grab.\nLet go to fly!', 5);
   }
 
   // Lianer og løse tau henger i seg selv. Det som er stivt eller drives av noe, følger festet sitt.

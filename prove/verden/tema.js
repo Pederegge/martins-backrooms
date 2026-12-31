@@ -21,7 +21,7 @@ export const THEMES = {
   // Sanden og publikum. Et stort tema for lavt messing over brede akkorder, i to deler som følger etter hverandre, og et rørblad som sørger mellom bølgene.
   // Hver runde er skrevet til sin egen basslinje. then er runden som må komme etter, og second kan bare komme slik.
   // Det siste tallet i en frase er hvor langt du må ha kommet før den er med: -stor er med trompeter, og spilles over den andre.
-  gladiator: { root: -7, pauke: ['a', 5], metal: false, skins: ['stokk', 'gong'], calm: 0.8, plays: [70, 120], rests: [6, 12], parts: ((calm, battle) => [calm, calm, battle, battle])({
+  gladiator: { war: { shines: 0.62, under: 0.52, layers: [['arena-krig1', 1], ['arena-krig2', 0.95], ['arena-krig3', 0.9]], last: ['arena-siste', 0.9], floor: ['arena-bunn', 0.9], marks: { inn: ['arena-inn', 0.9, 2.36], bolge: ['arena-bolge', 0.7, 0.268], seier: ['arena-seier', 0.95, 0], tap: ['arena-tap', 0.9, 0] } }, root: -7, pauke: ['a', 5], metal: false, skins: ['stokk', 'gong'], calm: 0.8, plays: [70, 120], rests: [6, 12], parts: ((calm, battle) => [calm, calm, battle, battle])({
     tempo: 80, swing: 0, toms: [15], grows: true,
     line: [bass(STOMP, 'd', 'd', 'g', 'a'), bass(HUSH, 'd', 'd', 'g', 'a')],
     hands: [['kjempe', 0.36, 0, '8...............', '8.........5.....'], ['tumba', 0.26, 0, '....4.....4..3..', '....4..3..4..34.'], ['stokk', 0.26, 0, '......5.6...5...', '......5.6..45.5.']],

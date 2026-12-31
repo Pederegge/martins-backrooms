@@ -26,8 +26,25 @@ export const SPECIES = {
   frosk: { lid: [0.16, 0.42, 0.02], fur: 0, wide: 0.22, crown: [0.268, 0.090], gait: 'hop', whole: 0.52, sit: [0, 0], look: 0.45 },
   blekk: { lid: [0.36, 0.045, 0.20], fur: 0, wide: 0.25, crown: [0.392, -0.040], gait: 'float', whole: 0.9, sit: [0.018, 0], look: 1.4 },
 };
-const NEWER = { katt: 'katt-2' }; // en figur som er endret etter at den ble lagt ut, får nytt navn på filen
-export const loadPet = (kind) => loadFigure(`figurer/dyr-${NEWER[kind] ?? kind}.glb`);
+// Trinnene et dyr vokser gjennom når det har spist nok, se FORMS i verden/dyret.js. Det første er dyret selv. Laget med verktoy/lag_rovdyr.py.
+// jaw er hvor langt kjeven er åpen i figuren, stern er hvor strengt det ser ut, og prowl hvor lavt det sniker seg når det ikke blir klappet.
+Object.assign(SPECIES, {
+  katt2: { chin: [0.155, -0.02], lid: [0.30, 0.165, 0.070], fur: 0.8, wide: 0.20, crown: [0.420, 0.200], whiskers: [0.022, 0.324, 0.300], drowsy: 0.05, gait: 'walk', whole: 0.46, sit: [0.050, -0.50], look: 1.1, jaw: 0.42, stern: 0.30 },
+  katt3: { chin: [0.215, -0.02], lid: [0.050, 0.028, 0.018], fur: 0.5, wide: 0.22, crown: [0.392, 0.300], whiskers: [0.020, 0.312, 0.402], gait: 'walk', whole: 0.56, sit: [0.052, -0.44], look: 1.0, jaw: 0.42, stern: 0.30, prowl: 0.13 },
+  katt4: { chin: [0.255, -0.03], lid: [0.034, 0.020, 0.014], fur: 0.5, wide: 0.25, crown: [0.378, 0.342], whiskers: [0.021, 0.290, 0.462], gait: 'walk', whole: 0.64, sit: [0.054, -0.40], look: 0.95, jaw: 0.42, stern: 0.28, prowl: 0.17 },
+  jaguar2: { chin: [0.140, -0.02], lid: [0.36, 0.150, 0.030], fur: 0.6, wide: 0.22, crown: [0.396, 0.205], drowsy: 0.05, gait: 'walk', whole: 0.46, sit: [0.054, -0.50], look: 1.1, jaw: 0.42, stern: 0.35 },
+  jaguar3: { chin: [0.190, -0.02], lid: [0.060, 0.034, 0.020], fur: 0.4, wide: 0.25, crown: [0.366, 0.288], gait: 'walk', whole: 0.58, sit: [0.052, -0.44], look: 1.0, jaw: 0.42, stern: 0.30, prowl: 0.12 },
+  jaguar4: { chin: [0.230, -0.03], lid: [0.012, 0.011, 0.014], fur: 0.35, wide: 0.28, crown: [0.360, 0.330], gait: 'walk', whole: 0.66, sit: [0.054, -0.40], look: 0.95, jaw: 0.42, stern: 0.28, prowl: 0.16 },
+  panda2: { chin: [0.140, -0.01], lid: [0.30, 0.070, 0.022], fur: 0.8, wide: 0.22, crown: [0.396, 0.195], drowsy: 0.05, gait: 'walk', whole: 0.48, sit: [0.052, -0.50], look: 1.1, jaw: 0.42, stern: 0.35 },
+  panda3: { chin: [0.180, -0.02], lid: [0.050, 0.018, 0.012], fur: 0.7, wide: 0.26, crown: [0.366, 0.270], gait: 'walk', whole: 0.58, sit: [0.052, -0.44], look: 1.0, jaw: 0.42, stern: 0.30, prowl: 0.10 },
+  panda4: { chin: [0.215, -0.03], lid: [0.020, 0.010, 0.009], fur: 0.7, wide: 0.29, crown: [0.364, 0.310], gait: 'walk', whole: 0.68, sit: [0.054, -0.40], look: 0.95, jaw: 0.42, stern: 0.28, prowl: 0.12 },
+  tapir2: { chin: [0.140, -0.01], lid: [0.13, 0.055, 0.028], fur: 0.4, wide: 0.22, crown: [0.386, 0.195], drowsy: 0.05, gait: 'walk', whole: 0.48, sit: [0.052, -0.46], look: 0.95, jaw: 0.42, stern: 0.35 },
+  tapir3: { chin: [0.180, -0.02], lid: [0.060, 0.030, 0.020], fur: 0.2, wide: 0.26, crown: [0.356, 0.255], gait: 'walk', whole: 0.60, sit: [0.052, -0.42], look: 0.9, jaw: 0.42, stern: 0.30, prowl: 0.05 },
+  tapir4: { chin: [0.215, -0.03], lid: [0.024, 0.017, 0.014], fur: 0.1, wide: 0.30, crown: [0.354, 0.295], gait: 'walk', whole: 0.72, sit: [0.054, -0.38], look: 0.85, jaw: 0.42, stern: 0.28, prowl: 0.05 },
+});
+const NEWER = { katt: 'katt-2', ...Object.fromEntries(['katt', 'jaguar', 'panda', 'tapir'].flatMap((k) => [2, 3, 4].map((n) => [k + n, `${k}-trinn${n}`]))) }; // en figur som er endret etter at den ble lagt ut, får nytt navn på filen
+const shapeOf = (kind, form) => (form > 1 && SPECIES[kind + form] ? kind + form : kind);
+export const loadPet = (kind, form = 1) => { const shape = shapeOf(kind, form); return loadFigure(`figurer/dyr-${NEWER[shape] ?? shape}.glb`); };
 
 const LEGS = [ // step er når i skrittet foten løftes
   { names: ['OverarmL', 'UnderarmL', 'PoteL'], tip: 'TåFL', front: true, side: 1, step: 0 },
@@ -43,9 +60,9 @@ const [foot, axis, move] = [V(), V(), V()];
 const [q, back] = [new THREE.Quaternion(), new THREE.Quaternion()];
 
 // Værhår: fire tynne, bøyde strå på hver side av snuten. at er der de vokser ut, i figurens mål.
-let hairs = null;
+const hairs = new Map();
 function whiskers([x, y, z]) {
-  if (hairs) return hairs;
+  if (hairs.has(z)) return hairs.get(z);
   const at = [];
   for (const side of [-1, 1]) for (const [i, [rise, back, long]] of [[0.022, 0.012, 0.094], [0.004, 0.008, 0.104], [-0.016, 0.010, 0.094], [0.034, 0.004, 0.066]].entries()) {
     const point = (k) => [side * (x + long * k), y - 0.004 * i + rise * k - 0.016 * k * k, z + back * k - 0.020 * k * k];
@@ -55,9 +72,10 @@ function whiskers([x, y, z]) {
       at.push(a[0], a[1] - p, a[2], b[0], b[1] - w, b[2], b[0], b[1] + w, b[2], a[0], a[1] - p, a[2], b[0], b[1] + w, b[2], a[0], a[1] + p, a[2]);
     }
   }
-  hairs = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-  hairs.setAttribute('normal', new THREE.Float32BufferAttribute(at.map((_, i) => (i % 3 === 1 ? 0.8 : i % 3 === 2 ? 0.6 : 0)), 3));
-  return hairs;
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(at.map((_, i) => (i % 3 === 1 ? 0.8 : i % 3 === 2 ? 0.6 : 0)), 3));
+  hairs.set(z, g);
+  return g;
 }
 
 // Pels som stikker ut: små, spisse dotter over hele kroppen, lengst på kinnene, brystet, magen og halen. De er en del av den samme formen, så de følger kroppen og koster ingen egne tegnekall.
@@ -83,6 +101,24 @@ const FLUFF = {
     return [leg ? 0.008 : 0.012 + 0.022 * chest + 0.012 * belly, foot.set(0, -0.8 - 0.4 * chest, leg ? -0.4 : -0.7 * (1 - chest))];
   },
 };
+// For trinnene regnes alt ut fra hvor hodet, brystet og ryggen er: [hode opp, fram, størrelse], [bryst opp, fram], og hvor lang pelsen er.
+const wild = ([hy, hz, s], [cy, cz], long) => (p, n) => {
+  if (p.y < 0.055) return null;
+  const [x, y, z] = [Math.abs(p.x) / s, (p.y - hy) / s, (p.z - hz) / s];
+  if (z > 0.045 && y > -0.32) return null; // snuten og kjeven
+  if (z > -0.05 && y > -0.12) {
+    if (y > 0.045 && x > 0.035 || y < -0.04 && x < 0.05) return null; // ansiktet, ørene og munnen
+    const cheek = Math.max(0, 1 - Math.hypot(x - 0.10, y + 0.03, z + 0.01) / 0.06);
+    return [long * (0.012 + 0.030 * cheek), foot.set(Math.sign(p.x) * 0.8 * cheek, -0.6, -0.8)];
+  }
+  if (p.z < -0.21) return [0.016 * long, foot.set(0, 0.2, -1)];
+  const chest = near(p, [0, cy - 0.02, cz + 0.07], 0.11);
+  const nape = p.y > cy + 0.05 && p.z > -0.02 ? 1 : 0;
+  const belly = n.y < -0.4 && p.y > 0.12 ? 1 : 0;
+  const leg = p.y < 0.13 ? 1 : 0;
+  return [long * (leg ? 0.009 : 0.013 + 0.024 * chest + 0.014 * belly + 0.012 * nape), foot.set(0, -0.6 - 0.6 * chest + 0.3 * nape, leg ? -0.4 : -0.8 * (1 - chest))];
+};
+Object.assign(FLUFF, { katt2: wild([0.352, 0.205, 0.94], [0.240, 0.105], 1), katt3: wild([0.338, 0.305, 0.90], [0.272, 0.130], 0.62), katt4: wild([0.318, 0.350, 0.96], [0.284, 0.150], 0.78), panda2: wild([0.322, 0.205, 1.0], [0.216, 0.098], 1.0), panda3: wild([0.300, 0.275, 1.02], [0.236, 0.120], 0.95), panda4: wild([0.298, 0.318, 1.12], [0.262, 0.138], 1.05) });
 function fluffed(mesh, kind) {
   const old = mesh.geometry;
   if (old.userData.fluffy) return old.userData.fluffy;
@@ -149,9 +185,11 @@ function fluffed(mesh, kind) {
 }
 
 export class SmallPet extends Rigged {
-  constructor(file, kind, light, group, { x = 0, z = 0, heading = 0, ground = 0, size = 1 } = {}) {
+  constructor(file, kind, light, group, { x = 0, z = 0, heading = 0, ground = 0, size = 1, form = 1 } = {}) {
     super();
-    const own = SPECIES[kind];
+    this.fine = 1; // hvor langt unna pels og værhår tegnes, 1 er vanlig
+    const shape = shapeOf(kind, form);
+    const own = SPECIES[shape];
     this.figure = new Figure(file, light, { own: true });
     const { figure } = this;
     const { uniforms } = figure;
@@ -160,12 +198,13 @@ export class SmallPet extends Rigged {
     uniforms.uFur.value = own.fur;
     uniforms.uLid.value = V(...own.lid);
     this.lines = figure.meshes.filter((m) => m.name.endsWith('strek'));
-    for (const m of this.lines) m.geometry = coarse(m.geometry); // streken trenger ikke alle flatene
-    if (FLUFF[kind]) {
+    for (const m of this.lines) if (own.jaw) { m.removeFromParent(); m.material.dispose(); figure.meshes.splice(figure.meshes.indexOf(m), 1); } else m.geometry = coarse(m.geometry); // streken trenger ikke alle flatene. Rovdyrene har den ikke: den la seg som svarte trekanter i den åpne munnen
+    if (own.jaw) this.lines = [];
+    if (FLUFF[shape]) {
       const body = figure.meshes.filter((m) => m.isSkinnedMesh && !m.name.endsWith('strek')).sort((a, b) => b.geometry.index.count - a.geometry.index.count)[0];
-      body.geometry = fluffed(body, kind);
+      body.geometry = fluffed(body, shape);
       const { base } = body.geometry.userData;
-      body.onBeforeRender = () => { body.geometry.setDrawRange(0, this.apart < FUZZY ? Infinity : base); }; // formen deles av alle katter, så det settes rett før hver tegnes
+      body.onBeforeRender = () => { body.geometry.setDrawRange(0, this.apart < FUZZY * this.fine ? Infinity : base); }; // formen deles av alle katter, så det settes rett før hver tegnes
     }
     this.root = figure.root;
     group.add(this.root);
@@ -179,7 +218,7 @@ export class SmallPet extends Rigged {
     }
     this.wings = Boolean(figure.bones.VingeL);
     this.trunk = Boolean(figure.bones.Snute1);
-    Object.assign(this, { kind, own, x, z, heading, ground, size, high: 0, air: 0, speed: 0, phase: Math.random(), time: Math.random() * 20, spin: 0, yaw: 0, pitch: 0, roll: 0, wag: 0, ears: 0, wing: 0, down: 0, tip: 0, eats: 0, blink: 1 + Math.random() * 3, hop: 9, shake: 9, joy: 0.4, fury: 0, swipe: 9, paw: 1 });
+    Object.assign(this, { kind, form, shape, own, jaw: 0, roar: 9, x, z, heading, ground, size, high: 0, air: 0, speed: 0, phase: Math.random(), time: Math.random() * 20, spin: 0, yaw: 0, pitch: 0, roll: 0, wag: 0, ears: 0, wing: 0, down: 0, tip: 0, eats: 0, blink: 1 + Math.random() * 3, hop: 9, shake: 9, joy: 0.4, fury: 0, swipe: 9, paw: 1 });
     this.learn(own.gait === 'float' ? [] : LEGS, (l) => this.rest[l.tip].p.clone());
     this.hips = own.gait === 'float' ? 0.12 : this.legs[0].a.p.y;
     this.last = { x, z, heading };
@@ -189,6 +228,9 @@ export class SmallPet extends Rigged {
   // Der hodet er nå, og toppen av det.
   get crown() { const [up, ahead] = this.own.crown; return this.spot(0, up * this.size + this.air, ahead * this.size); }
   get head() { return this.figure.bones.Hode.getWorldPosition(V()); }
+
+  // Så mye lenger fram enn en kattunge det rekker, i meter. De som er store, må holde mer avstand.
+  get long() { return Math.max(0, (this.own.crown[1] + 0.13) * this.size - 0.38) * (this.form > 1 ? 1 : 0); }
 
   jump() { this.hop = 0; }
   shiver() { this.shake = 0; }
@@ -221,6 +263,7 @@ export class SmallPet extends Rigged {
     this.hop += delta;
     this.shake += delta;
     this.swipe += delta;
+    this.roar += delta;
     const wring = this.shake < 0.8 ? Math.sin(Math.PI * this.shake / 0.8) * Math.sin(this.shake * 44) : 0;
 
     // Et slag med labben: det samler seg, spretter fram og klorer. Labben treffer etter 0,3 sekunder, se LANDS i verden/max.js.
@@ -230,7 +273,8 @@ export class SmallPet extends Rigged {
     const spring = Math.sin(Math.PI * clamp((this.swipe - 0.13) / 0.40, 0, 1));
 
     // Hvor lavt og skrått kroppen er.
-    const [sink, lean] = pose === 'sit' ? own.sit : pose === 'lie' ? [hips * 0.5, 0] : pose === 'tense' ? [hips * 0.14, 0.05] : pose === 'eat' ? [hips * 0.10, own.gait === 'walk' ? 0.20 : 0.08] : [0, 0];
+    const stalks = (own.prowl ?? 0) * (1 - smooth(this.joy, 0.4, 1)) * (1 - run);
+    const [sink, lean] = pose === 'sit' ? own.sit : pose === 'lie' ? [hips * 0.5, 0] : pose === 'tense' ? [hips * 0.14, 0.05] : pose === 'eat' ? [hips * 0.10, own.gait === 'walk' ? 0.20 : 0.08] : [hips * stalks, 0.35 * stalks];
     this.down += (sink - this.down) * soft(8);
     this.tip += (lean - this.tip) * soft(8);
     this.eats += ((pose === 'eat' ? 1 : 0) - this.eats) * soft(7);
@@ -288,9 +332,17 @@ export class SmallPet extends Rigged {
     const bites = this.eats * (0.46 + 0.10 * Math.max(0, Math.sin(t * 15)));
     this.bend('Hode', stiff * (this.pitch + bites) - 0.72 * this.tip - 0.55 * nose - 0.03 * walks * Math.sin(2 * beat + 1) + 0.016 * Math.sin(t * 1.3), this.yaw - 0.9 * sway, stiff * this.roll + 0.35 * wring - 0.6 * bank);
 
+    // Kjeven. Den er laget åpen, så den lukkes her. Slaget og brølet åpner den helt.
+    if (this.rest.Kjeve) {
+      const roars = smooth(this.roar, 0, 0.25) * (1 - smooth(this.roar, 1.1, 1.6));
+      const wide = Math.max(roars * 1.45, 1.5 * smooth(this.swipe, 0.02, 0.16) * (1 - smooth(this.swipe, 0.26, 0.34)), 0.42 * fury * (1 - strike), this.eats * (0.35 + 0.35 * Math.sin(t * 15)));
+      this.jaw += (wide - this.jaw) * soft(22);
+      this.bend('Kjeve', own.jaw * (this.jaw - 1));
+    }
+
     // Ører, snabel og vinger.
     if (this.rest.ØreL) {
-      const ear = clamp(0.5 * run - 0.3 * smooth(this.joy, 0.5, 1) + (closed ? 0.5 : 0) + 0.9 * fury + (figure.sway?.ears.at ?? 0), -0.6, 0.8);
+      const ear = clamp(0.5 * run + 1.6 * stalks - 0.3 * smooth(this.joy, 0.5, 1) + (closed ? 0.5 : 0) + 0.9 * fury + (figure.sway?.ears.at ?? 0), -0.6, 0.8);
       this.ears += (ear - this.ears) * soft(9);
       const flick = Math.max(0, Math.sin(t * 0.9) - 0.985) * 30;
       for (const [name, s] of [['ØreL', 1], ['ØreR', -1]]) this.bend(name, -0.30 * this.ears, -s * 0.35 * this.ears, -s * (0.35 * this.ears + 0.5 * wring + (s > 0 ? flick : 0)));
@@ -324,11 +376,12 @@ export class SmallPet extends Rigged {
     if (this.blink < -SHUT) this.blink = Math.random() < 0.15 ? 0.12 : 1.5 + Math.random() * 4;
     this.shut = (this.shut ?? 0) + ((closed ? 1 : 0) - (this.shut ?? 0)) * soft(10);
     uniforms.uBlink.value = Math.max(this.shut, (own.drowsy ?? 0) * (1 - fury), this.blink < 0 ? Math.sin(Math.PI * -this.blink / SHUT) : 0.5 * smooth(Math.abs(wring), 0, 0.3));
-    uniforms.uMood.value.set(0.55 * smooth(this.joy, 0.5, 1) * (1 - fury), 0, -0.85 * fury, 0);
+    const cross = Math.max(fury, (own.stern ?? 0) * (1 - 0.7 * smooth(this.joy, 0.6, 1))); // rovdyrene ser strenge ut til de blir klappet
+    uniforms.uMood.value.set(0.55 * smooth(this.joy, 0.5, 1) * (1 - cross), 0, -(own.stern ? 1.15 : 0.85) * cross, 0);
     uniforms.uGaze.value.set(clamp((turn - this.yaw) * 0.3, -0.2, 0.2), 0);
     figure.update(delta, eye);
     const far = Math.hypot(this.x - eye.x, this.z - eye.z);
-    if (this.hairs) this.hairs.visible = far < 3;
+    if (this.hairs) this.hairs.visible = far < 3 * this.fine;
     this.apart = far;
     for (const m of this.lines) m.visible = far < LINED;
     const lift = Math.min(1, this.high / (0.6 * size));

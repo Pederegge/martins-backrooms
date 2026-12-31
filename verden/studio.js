@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { CELL, SHIP, SIZE, cellIndex } from './bane.js';
 import { gap } from './smaatt.js';
 import { talk } from './venneprat.js';
-import { JetLever } from './jethack.js';
 import { buildStudio, readyStudio } from './studioting.js';
 
 const EDGES = SIZE + 1;
@@ -64,11 +63,8 @@ export class Studio {
   constructor(quest) {
     const { game } = quest;
     Object.assign(this, { quest, game, time: 0, part: 0, wait: 0, group: new THREE.Group(), legs: null, tugged: 0 });
-    this.lives = quest.lives;
-    this.dark = 0;        // hvor mye av lyset i glassene med beina som er borte
     this.group.visible = false;
     quest.group.add(this.group);
-    this.lever = new JetLever(this.group);
     this.ready = readyStudio().then((files) => { // turen hit venter på dette, se travel i spill.js
       if (this.gone) return;
       this.set = buildStudio(this.group, files, game.world.light);
@@ -76,11 +72,8 @@ export class Studio {
     game.sound?.prepare('publikum-bra', 'alarm');
   }
 
-  // Har døra til romjageren fått strøm?
-  get power() { return this.lever.done; }
-
-  // Du mistet et liv, og runden begynner på nytt. Det de har sagt om skjermene, sier de ikke en gang til.
-  reset() { this.lever.reset(); Object.assign(this, { legs: null, tugged: 0, dark: 0, lines: [], alarm: false }); }
+  // Så lenge dere ser på beina, venter kopiene av Bo.
+  get busy() { return this.legs !== 'gikk' || this.lines?.length > 0; }
 
   mate(id) { return this.quest.friends?.mates.find((m) => m.who?.id === WHO[id] && m.taken === undefined && m.chimp); } // er de utenfor synsfeltet, er de skjult, men fortsatt med
 
@@ -90,12 +83,10 @@ export class Studio {
   update(delta) {
     const { game, group } = this;
     const { head } = game;
-    if (this.lives !== this.quest.lives) { this.lives = this.quest.lives; this.reset(); }
     group.visible = head.x > SEEN.x[0] && head.x < SEEN.x[1] && head.z > SEEN.z[0] && head.z < SEEN.z[1];
     if (!group.visible || !this.set) return;
     this.time += delta;
-    this.dark += ((this.power ? 1 : 0) - this.dark) * Math.min(1, 3 * delta);
-    this.set.update(delta, this.time, head, { tug: this.tugged, dark: this.dark });
+    this.set.update(delta, this.time, head, { tug: this.tugged });
     if (game.trip || game.asleep || this.quest.finale) return;
     this.tell(delta);
   }
@@ -117,8 +108,7 @@ export class Studio {
       this.wait = 0.7;
     }
     const away = Math.hypot(head.x - SHELF.x, head.z - SHELF.z);
-    if (plant && !this.power && this.lever.update(delta, game)) this.pulled();
-    if (!this.legs && plant && away < NOTICE) {
+    if (!this.legs && plant && (away < NOTICE || quest.clones?.gate.visible)) {
       this.legs = 'ser';
       this.at = 0;
       this.lines = [['pip', 'Our legs!'], ['bo', 'Grab them!', 1.5], ['kiki', 'Too heavy!', 1.6]];
@@ -132,9 +122,11 @@ export class Studio {
         this.legs = 'gikk';
         this.tugged = 0;
         game.sound?.once('alarm');
-        this.lines = [['kiki', 'Guards!\nPull the lever!']];
+        const shut = quest.clones?.gate.visible; // da er det ingen vei ut, og ingen vakter
+        this.lines = [['pip', shut ? 'They saw us!\nLeave the legs!' : 'Guards! Leave them!\nRUN!']];
         this.wait = 0.6;
-        quest.patrol?.chase?.([[20, 41], [20, 43]]);
+        const { patrol } = quest;
+        if (!shut && patrol?.crew.length) { patrol.send(); patrol.told = true; }
       }
     }
     if (this.lines?.length && this.wait <= 0) {
@@ -142,17 +134,6 @@ export class Studio {
       this.says(who, text, /!/.test(text) ? 'redd' : 'undring');
       this.wait = this.lines[0]?.[2] ?? 0;
     }
-  }
-
-  // Strømmen går fra glassene til døra. Beina må stå igjen.
-  pulled() {
-    const { game, quest } = this;
-    this.legs = 'gikk';
-    this.tugged = 0;
-    game.sound.from('feltav', [SHELF.x, 1, SHELF.z], { level: 1.2, reach: 8 });
-    quest.clones?.shut(false);
-    this.lines = [['bo', 'Bye, legs.'], ['pip', 'To the jet!\nRUN!', 1.2]];
-    this.wait = 0.5;
   }
 
   // Tar du i glassene, kjenner du at de ikke lar seg flytte.
@@ -166,5 +147,5 @@ export class Studio {
     }
   }
 
-  dispose() { this.gone = true; this.lever.dispose(); this.set?.dispose(); this.group.removeFromParent(); }
+  dispose() { this.gone = true; this.set?.dispose(); this.group.removeFromParent(); }
 }

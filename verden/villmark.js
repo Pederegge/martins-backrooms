@@ -3,7 +3,7 @@
 //
 // Alt er i meter. x går mot øst og z mot sør. Leiren er i midten, lagunen i nord, byggeplassen i vest, kjempetrærne i øst,
 // soppskogen i sørøst og ruinene i sørvest.
-import { town, mountainside } from './lyktekart.js';
+import { town } from './lyktekart.js';
 import { CELL } from './bane.js';
 import { addSecrets } from './skjult.js';
 import { Height } from './hemmelig.js';
@@ -37,7 +37,7 @@ export const crafts = (x, z) => Math.hypot(x - STORE.x, z - STORE.z) < STORE.r +
 // Stedene vender mot den nærmeste stien, så du ser inn i dem når du kommer.
 const openings = [];
 export const opening = (i) => openings[i] ??= (() => { const [, x, z] = NOOKS[i]; const [a, b] = [toPath(x - 1, z) - toPath(x + 1, z), toPath(x, z - 1) - toPath(x, z + 1)]; const l = Math.hypot(a, b) || 1; return [a / l, b / l]; })();
-export const STORE = { x: 80.8, z: 76, r: 2.5, turn: Math.atan2(76 - 80.8, 79.4 - 76) }; // inngangen til den store butikken, rett ved leirbålet og vendt mot det, se villbutikk.js
+export const STORE = { x: 86, z: 91.5, r: 2.5, turn: Math.atan2(76 - 86, 84 - 91.5) }; // plassen til inngangen til den store butikken, vendt mot leiren. Butikktråden bygger den
 export const RUIN = { x: 36, z: 122, base: 1.2 };
 export const FORT = { x: 55.4, z: 74.9, turn: 0.95, room: 4.6 };         // skiltet til Build to survive ved stien til byggeplassen, og hvor mye plass det har for planter
 export const GROVE = { x: 118, z: 122 };                            // soppskogen
@@ -140,9 +140,7 @@ export const LOGS = [
 ];
 // Brygga i lagunen, og en flåte ute på vannet.
 // De følger rutene, for det er rutene som sier hvor det er vann.
-// Kantene er faste, så den som svømmer, må dykke under eller klatre opp, og ikke får bordene gjennom hodet.
-const quay = { kind: 'brygge', solid: true, thick: 0.35 };
-export const PIER = [deck(80, 44, 82, 58, 0.5, quay), deck(78, 40, 84, 44, 0.5, quay), deck(60, 30, 64, 34, 0.18, { ...quay, raft: true })];
+export const PIER = [deck(80, 44, 82, 58, 0.5, { kind: 'brygge' }), deck(78, 40, 84, 44, 0.5, { kind: 'brygge' }), deck(60, 30, 64, 34, 0.18, { kind: 'brygge', raft: true })];
 
 export const PIECES = [...CLIFFS, ...TEMPLE, ...DECKS, LEDGE, ...BRIDGES, ...LOGS, ...PIER, ...course.STANDS, ...ferd.STANDS];
 
@@ -496,24 +494,10 @@ const stakes = (land) => [[-1.5, -0.1, 0.28], [-1.95, -0.35, 0.28], [-2.4, -0.6,
 });
 
 // race er sant når hinderløypa er med.
-// Steinene rundt foten av klippene og langs vannet: x, z, størrelsen og nummeret.
-export const PEBBLES = Array.from({ length: 150 }, (_, i) => {
-  const near = CLIFFS[i % CLIFFS.length], t = roll(i * 7);
-  const [x, z] = [[near.x0 + (near.x1 - near.x0) * t, near.z1 + 0.5], [near.x1 + 0.5, near.z0 + (near.z1 - near.z0) * t], [near.x0 - 0.5, near.z0 + (near.z1 - near.z0) * t], [near.x0 + (near.x1 - near.x0) * t, near.z0 - 0.5]][Math.floor(roll(i * 3) * 4)];
-  return [x, z, 0.25 + 0.5 * roll(i * 5), i];
-}).filter(([x, z]) => !CLIFFS.some((q) => x > q.x0 - 0.2 && x < q.x1 + 0.2 && z > q.z0 - 0.2 && z < q.z1 + 0.2) && !(Math.abs(x - 73) < 4 && z > 14 && z < 22));
-// Steinene som er falt ned rundt ruinen. a er hvilken vei de ligger fra midten.
-export const FALLEN = Array.from({ length: 26 }, (_, i) => {
-  const a = roll(i * 3) * 6.28, r = 15 + 5 * roll(i * 7);
-  return { x: RUIN.x + Math.cos(a) * r, z: RUIN.z + Math.sin(a) * r, size: 0.6 + 0.5 * roll(i), a, i };
-}).filter(({ x, z }) => toPath(x, z) >= 2 && Math.abs(z - RUIN.z) >= 2.4);
-
 export function trunksOf(race = true) {
   const land = (x, z) => ground.at(x, z);
   const tower = ferd.TOWER;
   return [
-    ...PEBBLES.filter(([, , size]) => size > 0.4).map(([x, z, size]) => ({ x, z, r: size * 0.85, top: land(x, z) + size * 0.55, stand: true })),
-    ...FALLEN.map(({ x, z, size }) => ({ x, z, r: size * 0.85, top: land(x, z) + 0.12 + size * 0.62, stand: true })),
     ...TREES.filter((t) => !t.ring).map((t) => ({ x: t.x, z: t.z, r: t.r, top: land(t.x, t.z) + t.tall, tree: true })),
     ...PALMS.map((t) => ({ x: t.x, z: t.z, r: 0.24, top: land(t.x, t.z) + t.tall, stand: true, wide: 0.45 })),
     ...GIANTS.map(([x, z, , r]) => ({ x, z, r, top: GIANT, tree: true })),
@@ -537,7 +521,6 @@ export async function wildMap({ name, key, start, gate, chapter }) {
   const bane = new Wild({ name, key, start, pieces: race ? PIECES : PIECES.filter((p) => !p.course), trunks: trunksOf(race), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
   bane.race = race;
   if (race) { bane.crown(); for (const w of TOWN.walls) bane.raise(w); }
-  for (const w of mountainside()) bane.raise(w);
   for (const w of curbs()) bane.raise(w);
   addSecrets(bane);
   bane.air = 'dag';

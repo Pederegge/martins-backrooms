@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { pour } from './dyr.js';
-import { DECK, GATES, HATCH, HIGH, PAVILION, WALL, built, corner, PEAKS } from './lyktekart.js';
+import { DECK, GATES, HATCH, HIGH, PAVILION, WALL, built, corner } from './lyktekart.js';
 import { Pile, falling } from './ruinlys.js';
 import { LEAF, leaf } from './tretopp.js';
 import { bent, boulder, bush } from './villbygg.js';
@@ -168,6 +168,8 @@ function pavilion(chunks, lamps) {
 
 // --- Fjellet bak lagunen ---
 
+// Hver blokk: x fra og til, z fra og til, hvor høy den er, og hvor fossen renner ut.
+const PEAKS = [[38, 50, 5, 12, 13], [46, 58, 3, 10.5, 19, 53], [56, 66, 1, 8.5, 25, 61.5], [64, 71, 3, 9.5, 17], [70, 81, 0, 8, 22, 76], [79, 86, 3, 10, 16], [84, 95, 1, 9, 27, 90], [93, 103, 4, 11, 19, 98], [101, 110, 5, 12, 13]];
 const LANDS = 7.4; // så høyt forsvinner fossene bak kanten foran
 
 function mountain(chunks) {

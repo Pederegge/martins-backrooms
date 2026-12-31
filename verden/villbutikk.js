@@ -1,5 +1,5 @@
-// Inngangen til den store butikken i den store jungelen, se butikkrom.js. Den står ved leirbålet, der man før endret apen på en egen tavle: et treskilt mellom to stokker, tak av palmeblader, to lykter, og hatter på stokkene, så man ser hva det er.
-// Skiltet heter CHANGE LOOKS, for butikken er i lobbyen (Peder 31.12). Man trykker på det. Alt man kan endre på apen, ligger i butikken.
+// Inngangen til den store butikken i den store jungelen, se butikkrom.js. Den står i kanten av leiren: et treskilt mellom to stokker, tak av palmeblader, to lykter, og hatter på stokkene, så man ser hva det er.
+// Man trykker på skiltet, som på tavla ved leirbålet.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { ShopRoom, roomy } from './butikkrom.js';
@@ -28,7 +28,7 @@ export class ShopGate {
     this.root.position.set(STORE.x, ground.at(STORE.x, STORE.z), STORE.z);
     this.root.rotation.y = STORE.turn;
     parent.add(this.root);
-    this.board = sign(['CHANGE', 'LOOKS'], { wide: WIDE, high: HIGH, ink: GOLD });
+    this.board = sign(['ENTER', 'SHOP'], { wide: WIDE, high: HIGH, ink: GOLD });
     this.board.position.set(0, LOW + HIGH / 2, 0.06);
     this.wood = new THREE.Mesh(this.build(), roomPaint());
     const glass = [-1, 1].map((s) => tinted(new THREE.CylinderGeometry(0.062, 0.075, 0.15, 6).translate(s * (POST + 0.02), LOW + HIGH - 0.06, 0.2), '#ffcf6b'));

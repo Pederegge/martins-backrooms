@@ -13,7 +13,7 @@ const colour = (...c) => new THREE.Vector3(...c);
 // sun er lyset fra himmelen der det er lysest, soft er lyset fra alle kanter, og thick er hvor tett lufta er.
 export const MOODS = {
   dykk: { low: [0.012, 0.05, 0.055], glow: [0.02, 0.085, 0.09], high: [0.05, 0.17, 0.18], sun: [0.1, 0.22, 0.2], soft: [0.09, 0.19, 0.19], way: [-0.35, 0.8, -0.45], thick: 0.16 }, // under vann ved stranden
-  by: { low: [0.13, 0.108, 0.108], glow: [0.66, 0.41, 0.28], high: [0.11, 0.098, 0.12], sun: [2.45, 1.52, 1.0], soft: [0.158, 0.15, 0.168], way: [-0.72, 0.43, -0.55], thick: 0.012 },
+  by: { low: [0.125, 0.1, 0.1], glow: [0.62, 0.35, 0.22], high: [0.085, 0.078, 0.1], sun: [1.8, 1.02, 0.62], soft: [0.14, 0.135, 0.155], way: [-0.72, 0.4, -0.55], thick: 0.0125 },
   storm: { low: [0.02, 0.028, 0.036], glow: [0.075, 0.105, 0.115], high: [0.013, 0.018, 0.026], sun: [0.3, 0.4, 0.44], soft: [0.075, 0.1, 0.12], way: [0.25, 0.42, -0.87], thick: 0.0135 },
   oy: { low: [0.02, 0.031, 0.048], glow: [0.07, 0.095, 0.125], high: [0.007, 0.011, 0.022], sun: [0.4, 0.5, 0.62], soft: [0.078, 0.1, 0.135], way: [-0.5, 0.5, -0.7], thick: 0.0135 },
 };
@@ -137,8 +137,7 @@ export const RELIEF = /* glsl */`
     // Helt inntil flaten er et punkt i bildet større enn et punkt på skjermen. Da måles det lenger ut, så det ikke blir firkanter.
     float far = max(1.0, 1.5 / (1024.0 * max(length(ux), length(uy)) + 1e-6));
     float hx = greyOf(textureGrad(map, at + ux * far, ux, uy).rgb) - here, hy = greyOf(textureGrad(map, at + uy * far, ux, uy).rgb) - here;
-    vec3 bent = abs(det) * n - sign(det) * deep / far * near * (hx * r1 + hy * r2);
-    return dot(bent, bent) > 0.0 ? normalize(bent) : n; // helt inntil kan regnestykket gå i stykker, og da ble bakken svart
+    return normalize(abs(det) * n - sign(det) * deep / far * near * (hx * r1 + hy * r2));
   }`;
 
 // Et materiale med farge i hvert hjørne (tint) og et bilde lagt oppå. pale demper fargene i bildet.

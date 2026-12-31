@@ -120,6 +120,6 @@ export class Swingway {
     if ((top !== DECK && !game.slings?.next) || this.quiet || this.told >= TIMES || game.note.visible || this.chapter.running) return;
     this.told++;
     this.quiet = 20;
-    game.say(game.inVR ? 'Right hand, left hand!\nReach for the next vine.' : 'Press SPACE to grab.\nPress again to fly!', 4.5);
+    game.say(game.inVR ? 'Right hand, left hand!\nReach for the next vine.' : 'Hold SPACE to grab.\nLet go, then grab the next!', 4.5);
   }
 }

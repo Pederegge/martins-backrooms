@@ -6,7 +6,6 @@ import { DUSTY, LAMP, Pile, air } from './ruinlys.js';
 import * as look from './flater.js';
 import { LEVEL, heightAt } from './sjo.js';
 import { Navy } from './marinen.js';
-import { crisp } from './sokelys.js';
 import { DARK, PLACES, build, number, panes } from './krigsskrog.js';
 
 export const START = 130;       // så langt unna er du når blekkspruten reiser seg
@@ -85,10 +84,10 @@ export class Warship {
     gear.box([0, 0.2, 0.1], [1.5, 0.16, 0.7], { tint: DARK });
     this.fore = new THREE.Group();
     this.aft = new THREE.Group();
-    for (const [part, pile] of [[this.fore, fore], [this.aft, aft]]) { part.add(pile.mesh(crisp(mats.paint))); part.rotation.order = 'YXZ'; this.root.add(part); }
+    for (const [part, pile] of [[this.fore, fore], [this.aft, aft]]) { part.add(pile.mesh(mats.paint)); part.rotation.order = 'YXZ'; this.root.add(part); }
     this.rack = new THREE.Group();
     this.rack.position.set(...PLACES.rack);
-    this.rack.add(gear.mesh(crisp(mats.iron)));
+    this.rack.add(gear.mesh(mats.iron));
     this.aft.add(this.rack);
     this.aft.add(badges([[[1.62, 2.5, 8.2], 1.1, Math.PI / 2], [[-1.62, 2.5, 8.2], 1.1, -Math.PI / 2]]));
     this.fore.add(decal(...number(0)));

@@ -1,11 +1,9 @@
 // Lastebilen som kjører Pip inn i leiren mens du ligger i buskene på stranden. Den kjøres av filmen i strandfilm.js. Etterpå er porten stengt igjen.
 import * as THREE from 'three';
-import { Laptop } from './laptop.js';
 import * as look from './flater.js';
 import { evenLight } from './helt.js';
 import { Pile } from './ruinlys.js';
 
-const CASE = 0.62; // laptopen til Pip i buret, mot vanlig størrelse
 const ROAD = [[14.6, 45.6], [20, 47], [27, 47.6], [33, 46.8], [38, 45.6], [42.6, 43.7], [44, 40.5], [44, 34.5]]; // fra venstre, forbi busken og gjennom den høyre porten
 const GATE = 1;                      // hvilken av de to portene i piggtråden den kjører gjennom
 const [SLOW, FAST] = [2.3, 3.4];     // meter i sekundet når den er rett ved deg, og ellers
@@ -154,13 +152,12 @@ export class Arrival {
     }
   }
 
-  // Pip sitter i buret med laptopen sin under armen, holder i en stang og ser seg om etter hjelp. Uten brillene ser han deg ikke.
+  // Pip sitter i buret, holder i stengene og ser seg om etter hjelp. Uten brillene ser han deg ikke.
   carry(delta, head) {
-    const { truck, game, island } = this;
-    const { friends } = island;
+    const { truck, game, island: { friends } } = this;
     const [mate] = friends?.mates ?? [];
     if (!mate) return;
-    if (!this.pip) { this.pip = mate; island.blind(mate); mate.leave(); this.dim = mate.chimp.figure.light; Object.assign(mate.chimp.figure, { light: LANTERN, samples: null }); }
+    if (!this.pip) { this.pip = mate; this.island.blind(mate); mate.leave(); this.dim = mate.chimp.figure.light; Object.assign(mate.chimp.figure, { light: LANTERN, samples: null }); }
     const { chimp } = mate;
     const side = truck.root.worldToLocal(V(head.x, 0, head.z)).x > 0 ? 1 : -1;
     const at = truck.spot(0.3 * side, BED + 0.07, PEN.z); // ved gitteret på din side
@@ -173,11 +170,7 @@ export class Arrival {
     chimp.root.visible = true;
     const hold = (s) => mate.at(s * 0.22, 0.72 + 0.03 * Math.sin(this.time * 6 + s), 0.55);
     const turn = this.stares ? 0 : 0.5 * Math.sin(this.time * 1.4); // stares er når han har fått øye på deg
-    chimp.update(delta, head, { nod: V(0, turn, 0), mood: 'scared', hands: { L: mate.at(0.17, 0.3, 0.3), R: hold(-1) } });
-    // Lokket med bananen vender ut mot deg, så du kjenner den igjen når vaktene har tatt den.
-    if (!this.laptop) { this.laptop = new Laptop(null); this.laptop.open(0); this.laptop.group.scale.setScalar(CASE * mate.size); island.group.add(this.laptop.group); }
-    this.laptop.group.position.copy(mate.at(0.03, 0.5 + 0.008 * Math.sin(this.time * 6), 0.24));
-    this.laptop.group.rotation.set(Math.PI / 2 - 0.12, chimp.heading, 0, 'YXZ');
+    chimp.update(delta, head, { nod: V(0, turn, 0), mood: 'scared', hands: { L: hold(1), R: hold(-1) } });
     if (this.once('roper', far < 9)) { game.sound.from('sjimp-klynk2', [at.x, at.y + 0.5, at.z], { level: 1.5, reach: 5 }); }
     if (this.once('ropte', this.along > 0.66)) { game.sound.from('sjimp-skrik', [at.x, at.y + 0.5, at.z], { level: 1.1, reach: 6 }); }
   }
@@ -187,7 +180,6 @@ export class Arrival {
     this.over = true;
     this.motor.stop();
     this.truck.dispose();
-    this.laptop?.dispose();
     const { island, pip } = this;
     const gate = island.gates[0].doors[GATE];
     gate.swing(0);

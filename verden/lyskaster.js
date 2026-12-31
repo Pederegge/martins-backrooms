@@ -82,20 +82,18 @@ export class Spotlights {
   update(delta, game, on) {
     this.time += delta;
     const { head, bane } = game;
-    const { aim = null, dusk = 0 } = this; // under en entre peker begge på porten, se entre.js
     const seen = game.monsters.filter((m) => m.root.visible && m.away !== Infinity && m.tip === null).map((m) => ({ m, far: Math.hypot(m.root.position.x - head.x, m.root.position.z - head.z) - (this.lamps.some((l) => l.prey === m) ? 1.5 : 0) })).sort((a, b) => a.far - b.far).slice(0, 2).map(({ m }) => m);
     // De bytter ikke mål med hverandre.
     for (const l of this.lamps) if (!seen.includes(l.prey)) l.prey = null;
     for (const m of seen) if (!this.lamps.some((l) => l.prey === m)) this.lamps.filter((l) => !l.prey).sort((a, b) => a.at.distanceTo(m.root.position) - b.at.distanceTo(m.root.position))[0].prey = m;
     this.lamps.forEach((l, i) => {
-      if (aim) spot.set(aim.x + (this.middle - aim.x) * 0.1, 0, aim.z + (this.middle - aim.z) * 0.1);
-      else if (l.prey) spot.copy(l.prey.root.position);
+      if (l.prey) spot.copy(l.prey.root.position);
       else { const a = this.time * 0.22 + i * Math.PI; spot.set(this.middle + Math.cos(a) * 7.5, 0, this.middle + Math.sin(a * 1.3) * 7.5); } // leter over sanden
       way.set(spot.x - l.at.x, 0, spot.z - l.at.z);
       const far = way.length();
-      if (far > 0.02) l.at.addScaledVector(way, Math.min(1, (Math.min(aim ? 26 : FAST, 0.6 + far * (aim ? 4.5 : 2.2)) * delta) / far));
+      if (far > 0.02) l.at.addScaledVector(way, Math.min(1, (Math.min(FAST, 0.6 + far * 2.2) * delta) / far));
       l.at.y = bane.groundAt(l.at.x, l.at.z);
-      l.power = POWER * on * (1 + 0.5 * dusk);
+      l.power = POWER * on;
       way.set(l.at.x - l.x, l.at.y - l.y, l.at.z - l.z);
       const long = way.length();
       place.compose(spot.set(l.x, l.y, l.z), turn.setFromUnitVectors(down, way.divideScalar(long)), size.set(WIDE, long + 0.6, WIDE)).toArray(this.places.array, i * 16);
@@ -103,7 +101,7 @@ export class Spotlights {
       shared.uSpots.value[i].set(l.at.x, l.at.z, WIDE, on);
     });
     this.places.needsUpdate = true;
-    this.material.uniforms.uMuch.value = on * (1 + 0.9 * dusk);
+    this.material.uniforms.uMuch.value = on;
     this.rays.visible = on > 0.01;
   }
 

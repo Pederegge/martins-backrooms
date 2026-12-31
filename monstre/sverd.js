@@ -2,13 +2,12 @@
 // Snurreangrepet, lynet og bølgene ligger i sverdkraft.js.
 import * as THREE from 'three';
 import { CELL } from '../verden/bane.js';
-import { swordMesh } from './storsverd.js';
+import { swordMesh } from './klinge.js';
 import { Strokes, needs } from './finesse.js';
-import { Hand, LONG } from './slag.js';
 import { fistAt } from './kropp.js';
 import { LOOKS, swordLook } from './sverdpynt.js';
 
-export { readySwordParts, swordMesh, swordPartMesh } from './storsverd.js';
+export { readySwordParts, swordMesh, swordPartMesh } from './klinge.js';
 
 export const MOST_POWER = 6;
 const REACH = 0.3;        // så nær skaftet må hånden være, i meter
@@ -22,6 +21,32 @@ const SHORT = 0.6;        // et stikk er kortere enn et slag, så hånden trenge
 const AGAIN = 0.4;        // sekunder før den samme fienden kan treffes på nytt
 const TILT = 0.95;        // bladet peker opp fra hånden, så du kan gå med det
 const GRIP = 0.055;      // så langt under hjaltet er midten av grepet
+// Et slag på skjerm: når, og så stedet foran kameraet, hvor mye bladet tippes fram og hvor mye det heller.
+const POSES = [
+  [0, 0.27, -0.26, -0.52, -0.35, -0.25],
+  [0.2, 0.33, -0.14, -0.48, 0.05, -0.75],
+  [0.42, 0.12, -0.16, -0.62, -1.15, 0.15],
+  [0.62, -0.12, -0.27, -0.58, -1.6, 1.15],
+  [1, 0.27, -0.26, -0.52, -0.35, -0.25],
+];
+// Og et stikk: tilbake til hofta, rett fram med spissen først, og hjem igjen.
+const LUNGE = [
+  POSES[0],
+  [0.24, 0.24, -0.3, -0.3, -1.2, -0.1],
+  [0.46, 0.05, -0.24, -0.92, -1.5, 0],
+  [0.62, 0.05, -0.24, -0.9, -1.5, 0],
+  [1, ...POSES[0].slice(1)],
+];
+function posed(t, poses) {
+  const i = Math.max(1, poses.findIndex(([at]) => at >= t));
+  const [from, to] = [poses[i - 1], poses[i]];
+  const k = (t - from[0]) / (to[0] - from[0]);
+  const s = i === 3 ? k : k * k * (3 - 2 * k);
+  return to.slice(1).map((v, n) => from[n + 1] + (v - from[n + 1]) * s);
+}
+
+const STROKE = 0.42;      // sekunder et slag varer på skjermen
+
 const up = new THREE.Vector3(0, 1, 0);
 const turned = new THREE.Matrix4();
 const [a, b, c] = Array.from({ length: 3 }, () => new THREE.Vector3());
@@ -48,8 +73,6 @@ export class Sword {
     this.filmed = false; // en film viser det i hånda til en annen
     this.stone = null;   // stedet det står i vannet, i meter
     this.dead = false;   // du har fått støt, og bladet er slukket et øyeblikk
-    this.screen = new Hand(); // slagene på skjerm, se slag.js
-    this.shown = 9;            // så lenge siden bladet var framme
     this.reset();
   }
 
@@ -58,17 +81,14 @@ export class Sword {
     this.raised = 0;
     this.tip = null;
     this.flash = 0;
-    this.screen.reset();
-    this.swing = 0;      // sekunder igjen av slaget på skjermen
-    this.sloppy = false; // hamret du løs, preller det av
-    this.next = false;
-    this.early = 0;
+    this.swing = 0;
     this.speed = 0;
     this.sweep = 0;      // hvor langt hånden har gått i dette slaget
     this.palm = null;
     this.pace = 0;
     this.way = new THREE.Vector3();
     this.jab = false;    // går hånden rett fram langs bladet nå?
+    this.lunges = false; // og er slaget på skjermen et stikk?
     this.hits = new Map();
     this.strokes = new Strokes();
     this.lit = 0;        // så mye det gløder av rene treff på rad, fra 0 til 1
@@ -77,7 +97,6 @@ export class Sword {
   // Finner sverdet på et nytt kart.
   open(bane) {
     this.reset();
-    this.shown = 0; // på et nytt sted trekker du det på nytt
     const t = bane.things.find((o) => o.type === 'sverd');
     this.stone = t && !this.owned ? new THREE.Vector3((t.x + 0.5) * CELL, bane.groundAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL), (t.y + 0.5) * CELL) : null;
   }
@@ -129,31 +148,27 @@ export class Sword {
     return 'opp';
   }
 
-  // Du klikket. Trykker du én gang for tidlig, venter slaget til bladet er klart. Hamrer du løs, kommer det likevel ikke fortere, og da preller det av.
-  // På easy er det alltid rent. Hvor lenge knappen var nede, avgjør om det blir et raskt eller et tungt slag, se slag.js.
+  // Trykker du én gang for tidlig, venter slaget til bladet er klart, og er rent. Hamrer du løs, venter det ikke, og da preller det av.
+  // På easy venter det alltid.
   slash() {
     if (!this.owned) return;
-    this.early = this.screen.free && !this.next ? 0 : this.early + 1;
+    if (this.loosed) this.early = 0;
+    else this.early = (this.early ?? 0) + 1;
     this.next = true;
+    if (this.loosed) this.strike();
   }
 
-  // Slaget begynner. name er satt når det er kraften i bladet som bestemmer hvilket.
-  strike(name) {
-    const heavy = this.screen.heldFor >= LONG;
-    this.screen.strike(heavy, name);
-    Object.assign(this, { next: false, began: true, sloppy: !name && this.early > needs().early, early: 0 });
-    this.hits.clear(); // hver fiende treffes én gang per slag
-    this.onStrike?.(this.screen);
-  }
+  get hasty() { return this.early > needs().early; }
 
-  // Virvelen og det lange slaget sender bladet rundt med en gang.
-  swirl() { if (this.owned) this.strike('virvel'); }
+  get loosed() { return this.swing <= 0 && (this.hasty || this.strokes.clock - this.strokes.last >= needs().click); }
+
+  strike() { if (this.next && this.owned) Object.assign(this, { next: false, early: 0, swing: STROKE, began: true, lunges: Boolean(this.aimed?.()) }); } // aimed svarer ja når du sikter på en ring, se kampspill.js
 
   // Holder sverdet i høyre hånd. camera brukes på skjermen, der sverdet svinges med museknappen.
-  carry(delta, hand, camera, big = 1, { down = false, speed = 0 } = {}) {
+  carry(delta, hand, camera, big = 1) {
     const { root } = this;
     root.visible = this.owned && (Boolean(hand) || Boolean(camera));
-    if (!root.visible) { this.tip = null; this.shown = 0; this.swing = 0; this.next = false; return; }
+    if (!root.visible) { this.tip = null; return; }
     if (hand) {
       // Skaftet ligger i neven langs tommelen, og eggen peker dit knokene peker. Da følger bladet håndleddet hele veien rundt.
       const lift = hand.up ?? up;
@@ -163,14 +178,14 @@ export class Sword {
       root.quaternion.setFromRotationMatrix(turned.makeBasis(hand.fingers, hand.thumb, c.crossVectors(hand.fingers, hand.thumb)));
       fistAt('R', hand, hand.fingers, hand.thumb, big, root.position).addScaledVector(hand.thumb, GRIP * big);
     } else {
-      const { screen } = this;
-      if (!this.shown) { screen.draw(); this.onDraw?.(); } // det kommer fram, så det trekkes
-      if (screen.update(delta, { down: down || false, camera, speed }) === 'klar') this.onReady?.();
-      if (this.next && screen.free && !down) this.strike();
-      this.swing = screen.left;
-      screen.apply(root, camera);
+      this.swing = Math.max(0, this.swing - delta);
+      if (this.loosed) this.strike();
+      const t = this.swing > 0 ? 1 - this.swing / STROKE : 0;
+      // Opp til høyre, og så ned mot venstre foran deg. Eggen går først hele veien.
+      const [x, y, z, tip, lean] = posed(t, this.lunges ? LUNGE : POSES);
+      root.position.set(x, y, z).applyMatrix4(camera.matrixWorld);
+      root.quaternion.setFromEuler(new THREE.Euler(tip, 0, lean, 'YXZ')).premultiply(camera.getWorldQuaternion(new THREE.Quaternion()));
     }
-    this.shown = 9;
     root.scale.setScalar(big);
     this.flash = Math.max(0, this.flash - delta * 2.2);
     // Er det slukket, blafrer det bare så vidt. Vifter du, blir det matt, og rene treff på rad får det til å gløde.
@@ -208,27 +223,27 @@ export class Sword {
   }
 
   // Er det spissen som går først?
-  get thrust() { return this.swing > 0 ? Boolean(this.screen.move?.stab) : this.jab; }
+  get thrust() { return this.swing > 0 ? this.lunges : this.jab; }
 
-  get swinging() { return this.root.visible && this.tip !== null && ((this.swing > 0 && this.screen.swinging) || this.jab || (this.speed > SWING && this.pace > ARM && this.sweep > SWEEP)); }
+  get swinging() { return this.root.visible && this.tip !== null && (this.swing > 0 || this.jab || (this.speed > SWING && this.pace > ARM && this.sweep > SWEEP)); }
 
   // Går bladet bare fram og tilbake?
-  get messy() { return this.swing > 0 ? this.sloppy : this.strokes.messy(); }
+  get messy() { return this.strokes.messy(this.swing > 0); }
 
   // Et rent slag: litt luft siden forrige treff, og en lang nok bue. Se finesse.js.
-  get rested() { return this.swing > 0 ? !this.sloppy : this.strokes.rest >= needs().rest; }
+  get rested() { return this.strokes.rest >= (this.swing > 0 ? needs().click : needs().rest); }
   get clean() { return this.rested && (this.swing > 0 || this.sweep >= needs().long * (this.jab ? SHORT : 1)); }
 
   // Hvor mye av slaget som biter. Brukes av bossene med egne kropper.
   get bite() { return this.clean ? 1 : needs().dull; }
 
   // Hvor hardt slaget er. Et stort og fort slag gjør nesten dobbelt så mye.
-  get force() { return this.swing > 0 ? this.screen.move?.force ?? 1 : THREE.MathUtils.clamp(0.6 + this.sweep * 0.5 + this.speed * 0.05, 1, 1.9); }
+  get force() { return this.swing > 0 ? 1 : THREE.MathUtils.clamp(0.6 + this.sweep * 0.5 + this.speed * 0.05, 1, 1.9); }
 
   // Treffer bladet noe loddrett, som et monster? radius er hvor tykt det er. Hver fiende treffes én gang per slag.
   strikes(who, x, z, low, high, radius) {
-    if (!this.swinging || (this.swing > 0 && !this.screen.cutting)) return false;
-    const reach = this.swing > 0 ? this.screen.move.reach : 0; // litt snillere på skjermen
+    if (!this.swinging) return false;
+    const reach = this.swing > 0 ? 0.5 : 0; // litt snillere på skjermen
     if (gap(this.from, this.end, x, z, low, high) > radius + reach) return false;
     this.strokes.touch();
     if (this.hits.has(who)) return false;
@@ -254,7 +269,7 @@ export class Sword {
   touches(who, point, radius) { return this.strikes(who, point.x, point.z, point.y, point.y, radius); }
 
   hit(who) {
-    this.hits.set(who, Math.max(AGAIN, this.swing + 0.05));
+    this.hits.set(who, AGAIN);
     this.flash = 0.8;
     this.struck = true;  // spillet lager lyden, og setter den tilbake
   }

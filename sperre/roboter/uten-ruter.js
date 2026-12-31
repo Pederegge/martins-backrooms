@@ -30,7 +30,7 @@
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         const [i, j] = [a.i + dx, a.j + dz];
         const y = C.spot(i * S, j * S, a.y); if (y === null || y - a.y > 0.55 || y - a.y < -1.5) continue;
-        const mid = C.spot((a.i + dx / 2) * S, (a.j + dz / 2) * S, a.y); if (mid === null || mid - a.y > 0.45 || y - mid > 0.45) continue; // en brå kant over 0,45 m (STEP i terreng.js) går ikke spilleren opp uten å klatre
+        if (C.spot((a.i + dx / 2) * S, (a.j + dz / 2) * S, a.y) === null) continue;
         if (best.has(key(i, j, y))) continue;
         const g2 = a.g + Math.hypot(dx, dz) * S + (cost ? cost(i * S, j * S, y) : 0);
         push({ i, j, y, g: g2, f: g2 + Math.hypot(i * S - gx, j * S - gz), p: a });

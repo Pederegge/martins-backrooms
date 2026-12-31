@@ -68,14 +68,8 @@ class Pop {
 export class Pops {
   constructor(game) { Object.assign(this, { game, pool: [], sums: null }); }
 
-  // Tar bort dem som er framme, med en gang.
-  hush() { for (const p of this.pool) { p.left = 0; p.sprite.visible = false; } }
-  // Når en film begynner, står alt i lufta stille. Da skal ikke et tall bli hengende i bildet.
-  clear() { for (const p of this.pool) { p.left = 0; p.sprite.visible = false; } }
-
   update(delta) {
     const { game, pool } = this;
-    if (game.quest?.finale) { this.clear(); return; } // filmen begynte nettopp. Tallene kommer etter den
     for (const p of pool) p.update(delta);
     for (const what of popped()) {
       const pop = pool.find((p) => p.left <= 0) ?? (pool.length < POOL ? pool[pool.push(new Pop(game.scene)) - 1] : pool.reduce((a, b) => (a.left < b.left ? a : b)));
