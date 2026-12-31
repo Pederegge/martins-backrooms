@@ -23,6 +23,7 @@ import { BORROWED, Mimic, TRAPPED, WORDS } from './mimic.js';
 import { LAMP } from './teknikk.js';
 import { Hunter, CHOICES } from '../monstre/jeger.js';
 import { Voice } from '../monstre/stemme.js';
+import { keepApart } from '../monstre/avstand.js';
 import { shuffled } from './smaatt.js';
 import { Blackout } from './kopimorke.js';
 import { CopyClock } from './kopiklokke.js';
@@ -50,6 +51,7 @@ const TELLS = 1.5;       // sekunder fra glasset går opp til kopien viser hvem 
 const STARTLED = 0.9;    // så lenge står den og skriker før den kommer, så du rekker å lese at du må løpe
 const HEARD = 14;        // og så nær må du være for at den snakker til deg
 const LOUD = 3.2;        // så høyt den snakker når den er ute
+const COPY = { size: 0.9 }; // så stor er en kopi når de skal holde avstand til hverandre
 const BO = FRIENDS[0];   // han sitter i alle rommene. Pip er med fra øya
 const [CLUE, PUZZLED] = [18, 80]; // sekunder foran burene før Pip sier hva du kan se etter, og før Mango sier det tydeligere
 const CLUES = ['Count arms and heads!', 'Count eyes and hands!', 'Wave! Who copies you?']; // ett til hvert rom
@@ -318,6 +320,7 @@ export class Copies {
     this.kiki.update(delta);
     if (!this.free && this.friends.stay && Math.hypot(LEADS.x - head.x, LEADS.z - head.z) < MET) this.friends.stay = null; // nå blir den med deg
     for (const c of this.loose) this.chase(delta, c);
+    keepApart(delta, this.hunters.map((c) => Object.assign(c.body ??= { kind: COPY }, { hunter: c.hunter })), head);
   }
 
   // Kopiene i rommet bryter seg ut alle på en gang. Bo stiller seg mellom, og brøler dem i stykker.

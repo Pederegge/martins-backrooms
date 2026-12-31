@@ -17,7 +17,6 @@ const TURN = 6;          // så lenge kan én holde på før neste får prøve
 const BREAK = 1.6;       // pusterom mellom to angripere
 const MISS = 1.9;        // så lenge står det og tar seg inn etter en bom
 const STAGGER = 0.7;     // så lenge etter den første kan neste begynne, når de er flere om det
-const APART = 1.3;       // så langt holder de seg fra hverandre
 const QUICK = 0.68;      // varselet i historien, der bare ett monster er etter deg, er så mye kortere
 const PICKY = 4;         // så lenge venter en boss på å bruke det neste angrepet sitt før den tar et annet
 const HOLD = 0.95;       // så nær går det før det slår, ganget med størrelsen. Alle slag når fram herfra
@@ -298,19 +297,8 @@ export class Crowd {
         if (behind) this.warn(delta, m, away);
       } else hunter.ring = null;
     });
-    // De går ikke oppå hverandre.
+    // Den som venter, viker når du kommer mot den. At de ikke går oppå hverandre, står i avstand.js.
     for (const a of up) {
-      for (const b of up) {
-        if (a === b) continue;
-        const [dx, dz] = [a.hunter.x - b.hunter.x, a.hunter.z - b.hunter.z];
-        const d = Math.hypot(dx, dz) || 0.01;
-        const room = APART * (a.kind.size + b.kind.size) / 2;
-        if (d >= room || this.active.includes(a)) continue;
-        const push = Math.min(room - d, delta * 2.5);
-        const [x, z] = [a.hunter.x + (dx / d) * push, a.hunter.z + (dz / d) * push];
-        if (a.hunter.clear(x, z)) { a.hunter.x = x; a.hunter.z = z; }
-      }
-      // Den som venter, viker når du kommer mot den.
       if (!this.active.includes(a) && a.hunter.ring && !shy(a)) {
         const [dx, dz] = [a.hunter.x - player.x, a.hunter.z - player.z];
         const d = Math.hypot(dx, dz) || 0.01;
