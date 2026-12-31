@@ -9,6 +9,7 @@ import { growth, kiteMesh, kiteUniforms } from '../monstre/ridderskjold.js';
 import { paint } from '../monstre/smie.js';
 import { LOOKS, swordLook } from '../monstre/sverdpynt.js';
 import { crafted, hammerCraft, launcherCraft, pipeCraft, pistolCraft, spearCraft, swordCraft } from '../monstre/vaapenformer.js';
+import { swordShape } from './borgvaapen.js';
 import { tinted } from './duellanter.js';
 import { SHAPES } from './duellting.js';
 import { nut } from './kokos.js';
@@ -67,6 +68,7 @@ const THINGS = [
   { name: 'kokosmine', ...plain(() => shape((p) => SHAPES.mine(p))) },
   { name: 'stinkfrukt', ...plain(() => shape((p) => SHAPES.stinker(p))) },
   { name: 'jernrør', grip: SHAFT, ...smith(pipeCraft) },
+  ...[1, 2, 3].map((level) => ({ name: `borgsverd${level}`, grip: SHAFT, ...plain(() => shape((p) => swordShape(Object.assign(p, { as: () => p }), level))) })),
 ];
 const CODE = Object.fromEntries(THINGS.map(({ name }, i) => [name, i]));
 const THROWN = { nuts: 'kokosnøtt', pines: 'ananas', spears: 'kastespyd', mines: 'kokosmine', gas: 'stinkfrukt' };
@@ -101,7 +103,7 @@ export function* carried(game) {
   const kind = THROWN[throws?.kind];
   if (kind) for (const mesh of [throws.held.R, throws.held.L, throws.held.mus, throws.palm[throws.kind]]) if (mesh?.visible) { yield [kind, mesh, throws.side]; break; }
   const tool = chapter?.gathering?.tool;
-  if (tool) yield [chapter.gathering.sharp ? 'steinspyd' : 'klubbe', tool, 'R'];
+  if (tool) yield [chapter.gathering.forged ? `borgsverd${chapter.gathering.forged}` : chapter.gathering.sharp ? 'steinspyd' : 'klubbe', tool, 'R'];
   const { sofa } = lobby ?? {};
   if (sofa?.seated) yield ['kontroller', sofa.pads[sofa.seated.side].mesh, inVR ? 'R' : null];
   const flung = game.cast?.powers?.throws.held;

@@ -689,10 +689,10 @@ export class Horde {
   // --- Det du treffer ---
 
   // Den som er nærmest et punkt, innen far fra kroppen.
-  at(point, far) {
+  at(point, far, but = null) {
     let best = null;
     for (const f of this.foes) {
-      if (!f.there) continue;
+      if (!f.there || f === but) continue;
       const y = point.y - f.m.root.position.y;
       if (y < -0.3 || y > 1.75 * f.size) continue;
       const off = Math.hypot(point.x - f.x, point.z - f.z) - 0.38 * f.size;
@@ -705,12 +705,13 @@ export class Horde {
   aims() { return this.foes.filter((f) => f.there).flatMap((f) => [{ foe: f, position: f.middle(), radius: 0.45 * f.size }, { foe: f, position: f.brow(), radius: 0.24 * f.size, head: true }]); }
 
   // Den første en pil går gjennom på veien fra a til b.
-  pierced(a, b) {
+  pierced(a, b, but = []) {
     const way = w.copy(b).sub(a);
     const long = way.length() || 1;
     let best = null;
     for (const { foe, position, radius, head } of this.aims()) {
       const t = THREE.MathUtils.clamp(v.copy(position).sub(a).dot(way) / (long * long), 0, 1);
+      if (but.includes(foe)) continue;
       const off = v.copy(a).addScaledVector(way, t).distanceTo(position);
       if (off > radius + (head ? 0.05 : 0.14)) continue;
       // Hodet teller foran kroppen på den samme.

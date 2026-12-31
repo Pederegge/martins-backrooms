@@ -39,6 +39,7 @@ export const DRAW = {
   down(pen) { shape(pen, [0, 54], [50, 0], [22, 0], [22, -46], [-22, -46], [-22, 0], [-50, 0]); },
   up(pen) { shape(pen, [0, -54], [50, 0], [22, 0], [22, 46], [-22, 46], [-22, 0], [-50, 0]); },
   club(pen) { pen.lineWidth = 14; line(pen, [-42, 46], [14, -12]); pen.beginPath(); pen.ellipse(26, -24, 36, 24, -0.8, 0, 6.3); pen.fill(); },
+  sword(pen) { shape(pen, [-22, 14], [40, -56], [58, -58], [56, -38], [-10, 28]); pen.lineWidth = 11; line(pen, [-38, 4], [-4, 40]); line(pen, [-24, 24], [-48, 50]); },
   spear(pen) { pen.lineWidth = 9; line(pen, [-54, 50], [22, -22]); shape(pen, [58, -56], [36, 2], [2, -36]); },
   bow(pen) { pen.lineWidth = 9; pen.beginPath(); pen.arc(-26, 0, 50, -1.15, 1.15); pen.stroke(); pen.lineWidth = 4; line(pen, [-6, -46], [-6, 46]); line(pen, [-46, 0], [46, 0]); shape(pen, [42, -11], [64, 0], [42, 11]); },
   fire(pen) { pen.beginPath(); pen.moveTo(0, -58); pen.bezierCurveTo(52, -14, 44, 48, 0, 50); pen.bezierCurveTo(-48, 48, -42, 2, -18, -14); pen.bezierCurveTo(-12, 6, 4, -14, 0, -58); pen.fill(); },

@@ -56,7 +56,8 @@ export class WarMap {
 
   hide() { this.open = this.root.visible = false; this.spot = this.eyed = null; }
 
-  toggle() { if (this.open) this.hide(); else this.show(); }
+  // weapons: du står ved arbeidsbenken, så våpnene ligger framme med en gang.
+  toggle(weapons = false) { if (this.open) this.hide(); else { this.show(); if (weapons) this.spot = this.defence.slots.find((s) => s.bench); } }
 
   // I brillene ligger det skrått foran deg, i høyde med albuene. På skjermen fyller det bildet.
   place() {
@@ -193,7 +194,7 @@ export class WarMap {
     const { chapter, defence, spot, pen } = this;
     const { counts } = chapter.warnings;
     const pause = chapter.state === 'pause';
-    const now = [photo.complete, chapter.bananas, chapter.waves, chapter.state, chapter.lesson, chapter.health, spot && defence.slots.indexOf(spot), this.sure, this.told, ...defence.slots.map((s) => `${s.kind}${s.level}${s.end}`), JSON.stringify(counts), JSON.stringify(spot?.bench ? defence.cards(spot) : 0)].join();
+    const now = [photo.complete, chapter.bananas, chapter.waves, chapter.state, chapter.lesson, chapter.health, spot && defence.slots.indexOf(spot), this.sure, this.told, ...defence.slots.map((s) => `${s.kind}${s.level}${s.end}`), JSON.stringify(counts), chapter.rich, JSON.stringify(spot?.bench ? defence.cards(spot) : 0)].join();
     if (now === this.drawn) return;
     this.drawn = now;
     backdrop(pen, WIDE, HIGH, SUN);
@@ -278,10 +279,11 @@ export class WarMap {
     pen.stroke();
     pen.shadowBlur = 0;
     pen.fillStyle = pen.strokeStyle = tone;
-    if (s.bench) { pen.scale(0.34, 0.34); pen.lineCap = 'round'; DRAW.bow(pen); }
+    if (s.bench) { pen.scale(0.34, 0.34); pen.lineCap = 'round'; DRAW.sword(pen); }
     else if (!s.kind) { pen.fillRect(-11, -3, 22, 6); pen.fillRect(-3, -11, 6, 22); }
     else for (let i = 0; i < s.level; i++) { pen.beginPath(); pen.arc((i - (s.level - 1) / 2) * 13, 37, 5, 0, 6.3); pen.fill(); } // en prikk for hvert nivå
     pen.restore();
+    if (s.bench) chip(pen, 'WEAPONS', x + 98, y + 6, 24, chapter.rich ? LEAF : ICE);
   }
 
   // Hvem som kommer, ved hula de kommer fra.
@@ -308,12 +310,14 @@ export class WarMap {
 
   card(c, x, y) {
     const { pen, chapter } = this;
+    const step = c.level !== undefined; // et våpen viser hvor langt du er kommet
     const down = c.key === 'ned';
     const tone = !c.can ? SOFT : down ? RED : SUN;
     panel(pen, x, y, ...CARD, { tone, lit: c.can, edge: 3 });
     write(pen, down && this.sure ? 'SURE?' : c.name, x + CARD[0] / 2, y + 30, 32, c.can ? PALE : SOFT, { align: 'center', weight: 900, room: CARD[0] - 24 });
     emblem(pen, c.art, x + CARD[0] / 2, y + 92, 0.72, tone);
     write(pen, down && this.sure ? chapter.game.inVR ? 'Touch again' : 'Click again' : c.note, x + CARD[0] / 2, y + 151, 24, c.can ? PALE : SOFT, { align: 'center', room: CARD[0] - 24 });
+    if (step) for (let i = 0; i < (c.key === 'fire' ? 2 : 3); i++) { pen.beginPath(); pen.arc(x + 24, y + 66 + i * 24, 7, 0, 6.3); pen.fillStyle = pen.strokeStyle = i < c.level ? LEAF : SOFT; pen.lineWidth = 3; if (i < c.level) pen.fill(); else pen.stroke(); }
     if (!c.price) return;
     banana(pen, x + CARD[0] / 2 - 30, y + 180, 17);
     write(pen, String(c.price), x + CARD[0] / 2 + 2, y + 187, 36, c.can ? SUN : RED, { weight: 900 });

@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import { Archery } from './bambusbue.js';
 import { CELL } from './bane.js';
-import { BASE, CORE, FIRST_SLOT, LANES, TORCHES, VINES, castle, mow } from './borg.js';
+import { BASE, BENCH, CORE, FIRST_SLOT, LANES, TORCHES, VINES, castle, mow } from './borg.js';
 import { CastleNet } from './borgnett.js';
+import { Armoury, LEVELS } from './borgvaapen.js';
 import { WarMap } from './borgkart.js';
 import { SHAPES } from './byggedeler.js';
 import { POLES, RAILS, fort } from './festning.js';
@@ -67,13 +68,15 @@ const LEARN = 40;         // sekunder Mango venter på at du skal bygge noe
 const [SMALL, LAGOON_END] = [6, 68]; // meter: små ting hviler nærmere enn store, og alt ved lagunen står bak skogen
 const [SHADE, NIGHT, DAWN] = [2, 5, 6]; // stegene i DAY i villnatt.js
 
-// Det du kan gjøre bedre på arbeidsbenken. most er hvor mange ganger, og prisen går opp for hver.
+// Det du kan gjøre bedre på arbeidsbenken. Hvert nivå av sverdet og buen har sitt eget navn, se borgvaapen.js. Brannpilene kan kjøpes to ganger.
 const TOOLS = [
-  { key: 'bow', art: 'bow', name: 'STRONG BOW', price: 25, most: 3, take: (c) => { c.boost.bow += 1; } },
-  { key: 'fire', art: 'fire', name: 'FIRE ARROWS', price: 35, most: 2, take: (c) => { c.boost.fire += 3.5; } },
-  { key: 'club', art: 'club', name: 'BIG CLUB', price: 25, most: 3, take: (c) => { c.boost.club += 0.9; } },
+  { key: 'sword', levels: LEVELS.sword },
+  { key: 'bow', levels: LEVELS.bow },
+  { key: 'fire', levels: [{ name: 'FIRE ARROWS', note: 'Light the honey!', price: 35 }, { name: 'FIRE ARROWS', note: 'Burns longer', price: 55 }] },
 ];
-const DEARER = 20;
+const FIRE = 3.5;         // sekunder de brenner for hvert kjøp
+const BY_BENCH = 2.8;     // er du så nær benken, åpner kartet seg med våpnene framme
+const WIDE = 0.9;         // så langt til siden når et bredt sverd den neste
 
 // Premiene når kjempen er slått. most er hvor mange ganger du kan ta den.
 const PERKS = [
@@ -118,7 +121,8 @@ export class Survival extends Secret {
     });
     this.boost = {};
     this.defence = new Defence(this, { horde: this.horde, purse: this, boost: this.boost, net: this.net });
-    this.archery = new Archery(this, { horde: this.horde, onHit: (...hit) => this.shot(...hit), onLand: (at) => { if (this.boost.fire) this.defence.light(at); } });
+    this.archery = new Archery(this, { horde: this.horde, strength: () => this.armoury.string, onHit: (...hit) => this.shot(...hit), onLand: (at) => { if (this.boost.fire) this.defence.light(at); } });
+    this.armoury = new Armoury(this);
     this.warnings = new Warnings(this.group);
     this.tokens = new Tokens(this.group, 6);
     this.cards = new Cards(this.game, this.group);
@@ -306,7 +310,7 @@ export class Survival extends Secret {
     const { drawn, known } = archery;
     if (this.taught || this.lesson || this.state !== 'bølge' || game.note.visible || !this.horde.near(game.head, drawn ? 4.5 : 16) || (!drawn && known)) return;
     this.taught = true;
-    game.say(`Press ${game.inVR ? 'X' : 'G'} for your ${drawn ? 'club' : 'bow'}!`, 3);
+    game.say(`Press ${game.inVR ? 'X' : 'G'} for your ${!drawn ? 'bow' : this.owns.sword ? 'sword' : 'club'}!`, 3);
   }
 
   // Et monster er framme ved reiret. Svarer hvor mange nøtter den fikk med seg.
@@ -362,7 +366,7 @@ export class Survival extends Secret {
     if (this.net.leads) this.net.run = 1 + Math.floor(Math.random() * 1e6);
     this.most = livesIn('overlev', livesOf); // så mange slag tåler du før du går i bakken
     Object.assign(this, { waves: 0, health: WHOLE, hearts: this.most, bananas: PURSE, state: 'pause', left: READY, played: 0, over: false, calm: 0, hit: 0, warned: -99, perks: {}, owns: {}, homing: [], offer: null, streak: [], better: false });
-    Object.assign(this.boost, { club: 0, bow: 0, fire: 0, rate: 1, traps: 1, towers: 1, reload: 1 });
+    Object.assign(this.boost, { sword: 0, bow: 0, fire: 0, rate: 1, traps: 1, towers: 1, reload: 1 });
     this.horde.clear();
     this.horde.felled = 0;
     this.horde.lanes = [];
@@ -370,6 +374,7 @@ export class Survival extends Secret {
     this.table?.hide();
     this.defence.reset();
     this.archery.reset();
+    this.armoury.fit(this.owns);
     this.archery.drawn = Boolean(this.archery.known); // den du kan, har du klar
     this.cards.hide();
     this.night.jump(SHADE);
@@ -455,24 +460,28 @@ export class Survival extends Secret {
     game.say(`${perk.name}!`, 1.8);
   }
 
-  // Kortene på arbeidsbenken.
+  // Kortene på arbeidsbenken: det neste nivået av hvert våpen.
   tools() {
-    return TOOLS.map((t) => {
-      const has = this.owns[t.key] ?? 0;
-      const price = t.price + DEARER * has;
-      return has < t.most ? { ...t, note: has ? `Make level ${has + 1}` : { bow: 'Arrows hurt more', fire: 'Light the honey!', club: 'Hit harder' }[t.key], price, can: price <= this.bananas } : { ...t, note: 'Strongest!', price: 0, can: false };
+    return TOOLS.map(({ key, levels }) => {
+      const has = this.owns[key] ?? 0;
+      const next = levels[has];
+      return next ? { ...next, key, art: key, level: has, can: next.price <= this.bananas } : { key, art: key, name: levels.at(-1).name, note: 'Strongest!', level: has, price: 0, can: false };
     });
   }
+
+  // Har du råd til et bedre våpen?
+  get rich() { return TOOLS.some(({ key, levels }) => levels[this.owns[key] ?? 0]?.price <= this.bananas); }
 
   // Et bedre våpen. Det er ditt eget, men bananene er felles.
   forge(card) {
     this.net.asks('verk', { p: card.price });
     this.bananas -= card.price;
     this.owns[card.key] = (this.owns[card.key] ?? 0) + 1;
-    card.take(this);
+    if (card.key === 'fire') this.boost.fire += FIRE; else this.boost[card.key] += card.more;
+    this.armoury.fit(this.owns);
     this.net.stated = 0;
     this.game.sound?.once('nokkel');
-    this.game.say(card.key === 'fire' && this.owns.fire === 1 ? 'Fire arrows!\nShoot the honey!' : `${card.name}!`, 2.4);
+    this.game.say(card.key === 'fire' && this.owns.fire === 1 ? 'Fire arrows!\nShoot the honey!' : `${card.name}!\n${card.note}`, 2.4);
     return true;
   }
 
@@ -557,6 +566,8 @@ export class Survival extends Secret {
 
   // Treff med klubba: stedet det traff, og veien det svingte.
   smite(at, way, far, force) {
+    const { wide, burns = 0 } = this.armoury.blade;
+    if (!this.game.inVR && this.owns.sword) far += 0.3; // på skjerm når et sverd lenger enn klubba
     const foe = this.horde.at(at, far);
     if (!foe) {
       if (!this.defence.whack(at, far)) return false;
@@ -564,7 +575,10 @@ export class Survival extends Secret {
       return true;
     }
     const push = new THREE.Vector3(way.x, 0, way.z).normalize();
-    foe.hurt((1.2 + this.boost.club) * (force > 1.1 ? 1.5 : 1) * (foe.sticky ? STICKY : 1), push, 1.2);
+    for (const f of [foe, wide ? this.horde.at(at, far + WIDE, foe) : null]) if (f) {
+      if (burns) f.burning = Math.max(f.burning, burns);
+      f.hurt((1.2 + this.boost.sword) * (force > 1.1 ? 1.5 : 1) * (f.sticky ? STICKY : 1), push, 1.2);
+    }
     this.struck(at);
     this.game.struck?.(foe.life, foe.full);
     this.game.shudder?.(0.9, 90, 'R');
@@ -572,9 +586,9 @@ export class Survival extends Secret {
   }
 
   // En pil traff. I hodet gjør den mer.
-  shot(foe, way, full, at, head = false) {
+  shot(foe, way, full, at, head = false, part = 1) {
     if (this.boost.fire) { foe.burning = this.boost.fire; if (foe.sticky) this.defence.light(at); }
-    foe.hurt(((full ? ARROW[1] : ARROW[0]) + this.boost.bow) * (head ? HEAD : 1) * (foe.sticky ? STICKY : 1), way, 0.9);
+    foe.hurt(((full ? ARROW[1] : ARROW[0]) + this.boost.bow) * part * (head ? HEAD : 1) * (foe.sticky ? STICKY : 1), way, 0.9);
     if (head) { this.marks.show(foe.brow().addScaledVector(UP, 0.5), 'HEADSHOT!', '#ffb14a', this.game.head); this.game.sound?.once('ping'); }
     if (foe === this.first) this.sharp = true;
     this.struck(at);
@@ -627,7 +641,7 @@ export class Survival extends Secret {
   // --- Knappene ---
 
   // A, eller F på skjerm: kartet du bygger på. Det kommer bare når du ber om det, så du kan slåss i fred.
-  pressUse() { if (!this.over && !this.offer && !this.game.trip && !EARLY.includes(this.lesson)) this.table.toggle(); }
+  pressUse() { if (!this.over && !this.offer && !this.game.trip && !EARLY.includes(this.lesson)) this.table.toggle(gap(this.game.head, BENCH) < BY_BENCH); }
 
   // Tasten på skjerm, til linja nederst.
   get keys() { return this.offer || EARLY.includes(this.lesson) ? [] : [['F', 'Map and build']]; }
