@@ -5,7 +5,8 @@ import * as look from './flater.js';
 import { Height, Secret, finish, fling, plate, slant } from './hemmelig.js';
 import { grounded } from './underskygge.js';
 import * as built from './maanepynt.js';
-import { crystals, nebula, saucer } from './landemerker.js';
+import { POCKED } from './langtned.js';
+import { crystals, nebula, saucer, wreckage } from './landemerker.js';
 import { sign } from './skilt.js';
 import { MOODS, Pile, grit, picture } from './ruinlys.js';
 import { Shade, rich } from './dagslys.js';
@@ -59,6 +60,7 @@ const HELPER = [[31.5, 60], [33.4, 64.5], [32, 69], [27, 68.6], [24, 64.5], [28,
 const LOOSE = Array.from({ length: 150 }, (_, i) => ({ i, x: 5 + (WIDE - 10) * roll(i * 1.3), z: 5 + (LONG - 10) * roll(i * 2.9), s: 0.12 + 0.75 * roll(i * 5.1) ** 4 }))
   .filter(({ x, z }) => Math.hypot(x - 41, z - 76) >= 6 && Math.hypot(x - HOUSE.x, z - HOUSE.z) >= 5 && HELPER.every(([a, b]) => Math.hypot(a - x, b - z) >= 2.4) && VENTS.every(([a, b]) => Math.hypot(a - x, b - z) >= 2));
 const ROVER = { x: 49, z: 68 };
+const WRECK = [[75, 10, -5], 15, { turn: -0.35, tilt: 0.62, roll: 0.16 }]; // romskipet som styrtet i fjellet mot nord
 const FLAG = { x: 36, z: 66 };
 
 // Søylene er bredere nederst enn der du står, så veggen følger steinen utover et stykke om gangen.
@@ -78,13 +80,14 @@ function solids() {
   const legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => {
     const [x, z] = [lx + a * 3.7, lz + b * 3.7];
     const y = ground(x, z);
-    return [...slant([x, y + 0.2, z], [lx + a * 2.4, 3, lz + b * 2.4], 0.12), ...slant([x, y + 0.9, z], [lx + a * 1.4, 2.1, lz + b * 2.4], 0.07)];
+    return [...slant([x, y + 0.2, z], [lx + a * 2.4, 3, lz + b * 2.4], 0.12), ...slant([x, y + 0.9, z], [lx + a * 1.4, 2.1, lz + b * 2.4], 0.07), ...slant([x, y + 0.9, z], [lx + a * 2.4, 2.1, lz + b * 1.4], 0.07)];
   });
   const cy = ground(ROVER.x, ROVER.z);
   return [
     ...LOOSE.filter(({ s }) => s > 0.3).map(({ x, z, s }) => ({ x, z, r: s * 1.1, top: ground(x, z) + s * 0.9 - 0.01, stand: true })),
     ...legs, { x: lx, z: lz, r: 0.95, top: 2.1 },
-    // Kuppelen på veksthuset, i trinn, så du kan hoppe opp på den.
+    // Slusen inn til veksthuset, og kuppelen i trinn, så du kan hoppe opp på den.
+    ...[3, 3.5].map((far) => ({ x: HOUSE.x + Math.sin(0.75) * far, z: HOUSE.z + Math.cos(0.75) * far, r: 0.75, top: ground(HOUSE.x, HOUSE.z) + 1.5, stand: true })),
     ...[[3.1, 1.3], [2.75, 2.15], [2.2, 2.85], [1.4, 3.35], [0.55, 3.65]].map(([r, top]) => ({ x: HOUSE.x, z: HOUSE.z, r, top: ground(HOUSE.x, HOUSE.z) + top, stand: true })),
     { x: FLAG.x, z: FLAG.z, r: 0.05, top: ground(FLAG.x, FLAG.z) + 3.2 },
     { x: ROVER.x, z: ROVER.z - 1.2, r: 0.05, low: cy, top: cy + 2.2 }, { x: ROVER.x, z: ROVER.z - 1.2, r: 0.7, low: cy + 1.9, top: cy + 2.3 },
@@ -96,7 +99,7 @@ function rover() {
   const { x, z } = ROVER;
   const y = ground(x, z);
   const box = (x0, x1, z0, z1, h, thick) => ({ x0: x + x0, x1: x + x1, z0: z + z0, z1: z + z1, h0: y + h, h1: y + h, along: 'x', solid: true, thick });
-  return [box(-1.15, 1.15, -1.65, 1.65, 0.83, 1.6), box(-0.73, 0.73, -0.1, 0.57, 1.11, 0.3), box(-0.73, 0.73, 0.45, 0.6, 1.75, 1)];
+  return [box(-1.15, 1.15, -1.65, 1.65, 0.83, 1.6), box(-0.73, 0.73, -0.1, 0.57, 1.11, 0.3), box(-0.73, 0.73, 0.45, 0.6, 1.75, 1), box(-0.7, 0.7, 0.8, 1.5, 1.25, 0.5)];
 }
 
 const flat = (x, z, w, h, thick, more = {}) => ({ x0: x - w / 2, x1: x + w / 2, z0: z - w / 2, z1: z + w / 2, h0: h, h1: h, along: 'x', solid: true, thick, ...more });
@@ -104,18 +107,20 @@ const flat = (x, z, w, h, thick, more = {}) => ({ x0: x - w / 2, x1: x + w / 2, 
 export function map() {
   const floats = FLOATS.map(([x, z, w, h, far, phase]) => flat(x, z, w, h, 1.6, { moves: true, middle: [x, z], half: w / 2, far, phase }));
   const [ix0, ix1, iz0, iz1, ih] = ISLAND;
+  const { hull, stones } = wreckage(ground, ...WRECK, 4);
+  const helper = { x: HELPER[0][0], z: HELPER[0][1], r: 0.42, top: 1.6 }; // følger roboten rundt
   const bane = new Height({
     name: 'The moon', key: 'maane', wide: WIDE / 2, long: LONG / 2, kill: -40, roof: 60, ground, open: [[6, 6, WIDE - 6, LONG - 6]], start: START,
     pieces: [
       ...STACKS.map(([x, z, w, h]) => flat(x, z, w, h, 30)), ...floats,
       { x0: ix0, x1: ix1, z0: iz0, z1: iz1, h0: ih, h1: ih, along: 'x', solid: true, thick: 3 },
-      ...LAND.map(([x0, x1, z0, z1, h, thick]) => ({ x0: LANDER.x + x0, x1: LANDER.x + x1, z0: LANDER.z + z0, z1: LANDER.z + z1, h0: h, h1: h, along: 'x', solid: true, thick })), ...rover(),
+      ...LAND.map(([x0, x1, z0, z1, h, thick]) => ({ x0: LANDER.x + x0, x1: LANDER.x + x1, z0: LANDER.z + z0, z1: LANDER.z + z1, h0: h, h1: h, along: 'x', solid: true, thick })), ...rover(), ...hull,
     ],
-    trunks: solids(),
+    trunks: [...solids(), ...stones, helper],
     things: [{ type: 'portal', x: 20, y: 39, turn: 0, colour: 'varm', to: 'kopiene' }, { type: 'portal', x: 11, y: 14, turn: 2, colour: 'varm', to: 'kopiene' }],
   });
   bane.plates.push(...feet);
-  Object.assign(bane, { floats, air: 'maane' });
+  Object.assign(bane, { floats, helper, air: 'maane' });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Moon(quest);
   return bane;
@@ -240,8 +245,8 @@ async function build(bane, renderer) {
   const group = new THREE.Group();
   const coat = painted();
   const mats = {
-    dust: rich(grit(dust, { pale: 0.94, bright: 1.55 }), { relief: 0.006, worn: 0.25, warm: 0.02 }),
-    stone: rich(grit(dust, { pale: 0.9, bright: 1.35 }), { relief: 0.022, worn: 0.35, warm: 0.02 }),
+    dust: rich(grit(dust, { pale: 0.94, bright: 1.55 }), { relief: 0.002, worn: 0.25, warm: 0.02, more: POCKED }),
+    stone: rich(grit(dust, { pale: 0.9, bright: 1.35 }), { relief: 0.006, worn: 0.35, warm: 0.02 }),
     gloss: rich(grit(coat, { pale: 0, bright: 1.1, wet: 0.7 }), { relief: 0, worn: 0.1, warm: 0.03 }),
   };
   // Bakken, og fjellene rundt.
@@ -278,8 +283,9 @@ async function build(bane, renderer) {
   const piles = { kit, gold, glow: glows, green };
   const [signs, white] = [[], [0.95, 0.95, 0.95]];
   // Romskipet som styrtet i fjellet mot nord, og krystallene som vokser i kanten rundt.
-  saucer({ hull: kit, glow: glows, rocks, ground }, [75, 10, -5], 15, { turn: -0.35, tilt: 0.62, roll: 0.16 });
+  saucer({ hull: kit, glow: glows, rocks, ground }, ...WRECK);
   for (const [i, [x, z, size, tint]] of CRYSTALS.entries()) crystals(glows, ground, [x, z], size, tint, i * 17 + 3);
+  const radar = built.base(piles, ground, mats.gloss);
   const { x: lx, z: lz } = LANDER;
   built.lander(piles, LANDER, ground, signs);
   // Flagget med bananen, stivet av med en stang, og månebilen.
@@ -310,7 +316,7 @@ async function build(bane, renderer) {
   for (const s of [-1.05, 1.05]) for (let k = 0; k < 44; k++) { const [x, z] = [cx + s + 1.6 * (k / 44) ** 2 * 3, cz + 1.9 + k * 0.26]; if (z < LONG - 7) prints.push({ at: [x, ground(x, z) + 0.012, z], wide: [0.14, 0.05], soft: 0.05, much: 0.5 }); }
   const meshes = { land: new THREE.Mesh(land, mats.dust), rocks: rocks.mesh(mats.stone), kit: kit.mesh(mats.gloss), gold: gold.mesh(built.foil()) };
   const helper = new built.Helper(HELPER, ground, mats.gloss);
-  group.add(...Object.values(meshes), glows.mesh(built.lit()), green.mesh(built.grown(leaves)), grounded(prints), helper.group, nebula([0.95, 0.42, -0.35], MOODS.maane.way), stars(), earth(globe));
+  group.add(...Object.values(meshes), glows.mesh(built.lit()), green.mesh(built.grown(leaves)), grounded(prints), helper.group, radar, nebula([0.95, 0.42, -0.35], MOODS.maane.way), stars(), earth(globe));
   for (const [lines, more, [x, y, z], turn] of signs) { const s = sign(lines, more); s.position.set(x, y, z); s.rotation.y = turn; group.add(s); }
   const flag = sign(['APES', 'WERE HERE'], { kind: 'duk', wide: 1.8, high: 1.1, board: '#e9b52f', ink: '#4a2f16', bright: 1 });
   flag.position.set(fx + 0.95, fy + 2.58, fz);
@@ -332,7 +338,9 @@ async function build(bane, renderer) {
 
   const shade = renderer ? new Shade(renderer, Object.values(meshes).map((m) => ({ geometry: m.geometry })), new THREE.Vector3(WIDE / 2, 6, LONG / 2), MOODS.maane.way, 62) : null;
   const world = await finish(bane, renderer, group, { mood: 'maane', fog: [0.01, 0.012, 0.02], sky: false, dispose: () => shade?.dispose(), update: (delta) => {
+    radar.rotation.y += delta * 0.25;
     helper.update(delta, bane.game?.head, bane.game?.sound);
+    Object.assign(bane.helper, { x: helper.group.position.x, z: helper.group.position.z, low: helper.group.position.y, top: helper.group.position.y + 1.5 });
     for (const [f, m] of floats) m.position.set((f.x0 + f.x1) / 2, f.h0, (f.z0 + f.z1) / 2);
     for (const [i, [x, z]] of VENTS.entries()) if (Math.random() < delta * (bane.vent === i ? 14 : 2.2)) world.puffs.puff(x + (Math.random() - 0.5) * 1.4, ground(x, z) + 0.2, z + (Math.random() - 0.5) * 1.4, 0.7, 3, 0, bane.vent === i ? 2.4 : 0.9, 0);
   } });

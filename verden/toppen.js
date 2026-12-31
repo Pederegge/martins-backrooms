@@ -1,6 +1,6 @@
 // Toppen av trærne i starten av historien. Vennene dine tar deg med opp trappa gjennom løvet, og hodet ditt kommer opp over hele jungelen i solnedgang.
 // Dere går over brua til paviljongen og er sammen der et øyeblikk. Så løper de ned til bålet for å lage mat, og da kommer UFO-en.
-// Etterpå får de øye på den svære gongen, som ikke var der i går. De går bort og lurer på den, Bo pirker borti den, og Pip finner kølla og gir den til deg.
+// Så blir det mørkt et øyeblikk, og der står den svære gongen, som ikke var der før. De går bort og lurer på den, Bo pirker borti den, og Pip finner kølla og gir den til deg.
 // Du slår, se storgong.js. Det er den UFO-en hører, men det er det ingen som sier.
 // De løper mot deg over brua og roper, og så prøver dere å stikke av sammen, ned den lange brua mot vest. Strålen er rett bak dere,
 // og du ser dem bli tatt en for en foran deg, før den kommer etter deg. Til slutt ser du deg selv utenfra, se hentet.js.
@@ -40,7 +40,7 @@ const [FETCHED, OFFERS, HANDED] = [3.5, 2.6, 7]; // så lenge leter Pip høyst, 
 const TOOK = 12;                         // og så lenge går det høyst fra Pip fant den, uansett hvor du er
 const ASLANT = 0.3;                      // så langt til siden for gongen, i radianer
 const ARM = 1.75;                        // så nær deg stopper Pip, og så kommer Pip det siste skrittet mens kølla holdes fram
-const LOST_IT = 2.4;                     // sekunder du har på å få øye på den selv
+const LOST_IT = 0.4;                     // sekunder etter klemmen: da blir det mørkt, og gongen står der når det blir lyst
 const V = (...a) => new THREE.Vector3(...a);
 const PEG = { x: GONG.x - 1.5 * Math.cos(GONG.turn) + 0.75 * Math.sin(GONG.turn), z: GONG.z + 1.5 * Math.sin(GONG.turn) + 0.75 * Math.cos(GONG.turn) }; // foran kroken der kølla henger
 const BEFORE = { x: GONG.x + 2.5 * Math.sin(GONG.turn), z: GONG.z + 2.5 * Math.cos(GONG.turn), h: GONG.h }; // foran den, med plass til å slå
@@ -63,14 +63,14 @@ const CATCHES = { x: 56, y: 37.5 };      // og her ser du deg selv i strålen ut
 const FLIGHT = [[56, 38], [55.8, 31.5], [50.5, 26.6], [47.6, 26], [30.2, 26], [26, 29], [25, 33.4], [25, 52.6], [25, 58]].map(([x, z]) => ({ x, z }));
 FLIGHT.forEach((p, i) => { p.far = i ? FLIGHT[i - 1].far + gap(p, FLIGHT[i - 1]) : 0; });
 const BRINK = FLIGHT[3].far;             // her begynner brua ned
-const AHEADS = [8.6, 6, 3.8];            // så langt foran deg løper Bo, Kiki og Pip. Den fremste tas først, så du ser det, og Pip til slutt
+const AHEADS = [7.4, 5.8, 4.4];            // så langt foran deg løper Bo, Kiki og Pip. Den fremste tas først, så du ser det, og Pip til slutt
 const GUSTS = 3.6;                       // nærmere lyset enn dette kommer du ikke mens det holder en av dem
 const [SPRINT, CHASE] = [8, 6.2];        // så fort løper de, og så fort kommer strålen etter, i meter i sekundet
 const BACK = 7;                          // og så langt bak deg er den til den slår til
 const LEADS = 5;                          // så langt foran deg er Bo før den slår til
 const PATIENT = 8.6;                     // står du og ser feil vei så lenge, snus du dit vennene er
-const [CLIMBS, WAITS, SPENDS] = [4, 11, 2.7]; // så langt må du ha løpt før den slår til, så lenge venter den likevel, og så lenge har dere til å se på hverandre
-const [REACHING, LIFTS] = [1.9, 0.55];    // sekundene en venn strekker seg mot deg, og farten opp imens
+const [CLIMBS, WAITS, SPENDS] = [4, 11, 1.15]; // så langt må du ha løpt før den slår til, så lenge venter den likevel, og så lenge har dere til å se på hverandre
+const [REACHING, LIFTS] = [0.75, 0.8];    // sekundene en venn strekker seg mot deg, og farten opp imens
 const DRAGS = 2.2;                       // på skjerm bæres du framover så fort om du ikke løper selv
 const LOWER = -0.68;                      // og så lavt henger det Mango sier imens
 const [HELPS, STUCK] = [8, 25];
@@ -89,6 +89,7 @@ export class Summit extends Raid {
     for (const m of this.mates) m.up = 0;
     bane.raise({ ax: 53.9, az: 54, bx: 53.9, bz: 60.4, lo: FOOT - 0.5, hi: FOOT + 1.6 }); // så du går opp trappa og ikke inn under den
     chapter.gong.easy = true;
+    chapter.gong.show(false); // den kommer mens det er mørkt, se gong()
     chapter.gong.onHit = (force) => { if (force > 0.5) this.rung(); };
     top.jump(...EVENING);
     top.hold(true);
@@ -251,19 +252,19 @@ export class Summit extends Raid {
     if (kiki) chatter(this.game, kiki, 'undring');
   }
 
-  // Gongen var der ikke i går. De går bort og lurer på den, og så får du kølla av Pip. Venter du lenge etter det, slår Bo på den selv.
+  // Gongen var der ikke før. De går bort og lurer på den, og så får du kølla av Pip. Venter du lenge etter det, slår Bo på den selv.
   gong(delta) {
     const { game, chapter: { gong }, story } = this;
     const { mallet } = gong;
-    // Ser du en annen vei, blir det mørkt et øyeblikk, og så står du foran den. Ellers leter du over hele skogen etter den.
+    // Det blir mørkt et øyeblikk, og så står du foran den. Sto den der hele tiden, gikk du forbi den, så på utsikten og gikk tilbake (Peder 31.12.2026).
     if (this.since > LOST_IT && !this.shown) {
       this.shown = true;
-      const { head, forward } = game;
-      const off = Math.atan2(GONG.x - head.x, GONG.z - head.z) - Math.atan2(forward.x, forward.z);
-      const text = "That wasn't here\nyesterday.";
-      if (Math.cos(off) < 0.8 && !gong.near && !story.moving) story.moving = { time: 0, to: BEFORE, see: GONG, say: text };
-      else game.say(text, 3, 'kiki');
-      this.notice();
+      story.moving = { time: 0, to: BEFORE, see: GONG, say: "That wasn't here\nbefore!", then: () => {
+        gong.show(true);
+        gong.hit(0.12, 'vinden'); // så vidt en summing, så man skjønner at det er noe med den
+        for (const m of this.mates) { const [x, z] = ROUND[m.id]; Object.assign(m.chimp, { x: x + 0.5, z: z + 0.9, ground: GONG.h }); m.leave(); }
+        this.notice();
+      } };
     }
     if (this.since > 3) { story.leads({ x: GONG.x - 0.8, z: GONG.z + 1.2, h: GONG.h + 1.2 }); this.greet(GONG); }
     if (this.wonders === undefined || story.moving) return;
@@ -324,7 +325,8 @@ export class Summit extends Raid {
     const { act } = pip;
     if (act?.name !== 'offer' || !act.palm) return belt;
     const k = smooth(act.time, 0.1, 0.5);
-    return { at: belt.at.lerp(act.palm, k), way: belt.way.lerp(slant(0.3, 0.1), k).normalize() };
+    const way = act.stick = belt.way.lerp(slant(0.3, 0.1), k).normalize(); // og hånda lukker seg rundt den, se offer i apeliv.js
+    return { at: belt.at.lerp(act.palm, k), way };
   }
 
   // Hva hver av dem gjør mens de lurer på den.
@@ -449,6 +451,7 @@ export class Summit extends Raid {
 
   begin() {
     const { game, chapter: { top } } = this;
+    this.chapter.gong.show(true);
     this.edge = Math.max(EDGE, game.head.z + 0.6);
     this.start();
     this.chapter.gong.hush();
@@ -458,7 +461,7 @@ export class Summit extends Raid {
     hush(game);
     tell(game, 'ufo', { mates: this.mates });
     game.sound?.once('torden');
-    game.sound?.from('vinger', [game.head.x + 5, game.head.y + 4, game.head.z - 5], { reach: 8 });
+    game.sound?.from('vinger-2', [game.head.x + 5, game.head.y + 4, game.head.z - 5], { reach: 8 });
     this.arrives();
   }
 
@@ -553,7 +556,7 @@ export class Summit extends Raid {
 
   get spends() { return SPENDS; }
 
-  get last() { return 5 * SPENDS; }
+  get last() { return 7 * SPENDS; }
 
   // Den som er kommet nærmest deg tas, og hver gang ser du på den som er igjen.
   snatches(delta, prey) {
