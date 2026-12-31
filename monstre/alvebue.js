@@ -1,7 +1,7 @@
-// Buen: lang og slank, skåret i lyst tre, med blader av sølv, ranker av gull og en stein i grepet som våkner når du trekker strengen.
+// Buen: en rolig, klassisk alvebue i fire størrelser, med rene linjer i polert tre og litt sølv.
 // Den brukes overalt der det er en bue. Den skyter mot minus z, hånden er i origo, og bakover er pluss z, som i bue.js.
 import * as THREE from 'three';
-import { BRIGHT, Craft, DULL, FEATHER, GOLD, LEATHER, LIGHT, PALE, SILVER, SMOOTH, STEEL, WOOD, coarse, leaf, paint, ring, sweep } from './smie.js';
+import { BRIGHT, Craft, DULL, FEATHER, LEATHER, LIGHT, PALE, SILVER, SMOOTH, STEEL, coarse, leaf, paint, ring, sweep } from './smie.js';
 
 const HIGH = 0.072;       // så høyt over hånden pila ligger
 const REST = 0.135;       // så langt bak hånden er strengen i ro
@@ -11,98 +11,67 @@ const V = (...n) => new THREE.Vector3(...n);
 const up = V(0, 1, 0);
 const [a, b] = [V(), V()];
 
-// En lem sett fra siden: hvor høyt, hvor langt bak, og hvor bred og tykk den er der.
-const LIMB = [[0.0, 0.0, 0.017, 0.021], [0.07, 0.006, 0.0155, 0.02], [0.13, -0.012, 0.0165, 0.016], [0.22, -0.05, 0.019, 0.0115], [0.33, -0.062, 0.0175, 0.0095], [0.44, -0.03, 0.0145, 0.008], [0.53, 0.035, 0.011, 0.0068], [0.585, 0.075, 0.0085, 0.006], [0.625, 0.078, 0.006, 0.005], [0.648, 0.055, 0.004, 0.004], [0.645, 0.03, 0.0022, 0.0028]];
-const TIP = [0.6, 0.082]; // der strengen sitter
+// Hvert nivå er en egen bue: en kort bue, to mellomting og en stor langbue. Den blir lengre og slankere, og får litt mer sølv. Aldri krøller eller smykker.
+// long er hvor langt fra hånden enden av lemmen er, wood er treet, og bow er hvor dypt den er spent.
+export const BOWS = [
+  { long: 0.44, wood: [0.33, 0.14, 0.05], back: [0.46, 0.22, 0.085], bow: 0.82 },
+  { long: 0.54, wood: [0.5, 0.25, 0.075], back: [0.64, 0.37, 0.13], bow: 0.92 },
+  { long: 0.66, wood: [0.19, 0.075, 0.035], back: [0.36, 0.17, 0.08], bow: 1.04 },
+  { long: 0.82, wood: [0.78, 0.63, 0.43], back: [0.96, 0.86, 0.68], bow: 1.2 },
+];
+const GLOW = [0.3, 0.75, 0.8];
+// Lemmen sett fra siden: hvor langt ut, hvor langt bak, og hvor bred og tykk den er. En eneste rolig S som smalner hele veien.
+const CURVE = [[0, -0.004, 1, 1], [0.12, -0.02, 1.06, 0.82], [0.3, -0.046, 1, 0.66], [0.5, -0.044, 0.86, 0.56], [0.68, -0.008, 0.68, 0.48], [0.82, 0.042, 0.52, 0.42], [0.92, 0.07, 0.4, 0.38], [0.97, 0.073, 0.32, 0.34], [1, 0.066, 0.2, 0.24]];
+const NOCK = 6; // strengen sitter ved dette punktet
+const limbRows = ({ long, bow }) => CURVE.map(([t, z, w, d]) => [ROOT + t * (long - ROOT), z * bow, 0.0165 * w, 0.0155 * d]);
 
 const along = (rows, m) => new THREE.CatmullRomCurve3(rows.map(([y, z]) => V(0, m * y, z)));
 
-// Hvor mye lengre lemmene er for hvert nivå, og treet de er skåret i: fra mørk eik til hvitt måneved.
-const TALL = [1, 1.1, 1.2, 1.3];
-const TREES = [WOOD, [0.46, 0.27, 0.12], [0.62, 0.52, 0.38], [0.8, 0.82, 0.8]];
-const GLOW = [0.4, 0.85, 1];
-
 function limb(kit, m, level = 0) {
   const put = (...p) => kit.put(...p);
-  const rows = LIMB.slice(2);
-  put(SMOOTH, sweep(rows, m), TREES[level]);
-  // En lys list langs ryggen, og en tynn strek som lyser når du trekker.
-  put(SMOOTH, sweep(rows.slice(0, 7).map(([y, z, w, t]) => [y, z - t * 0.62, w * 0.62, t * 0.55]), m, { sides: 6 }), PALE);
-  put(LIGHT, sweep(rows.slice(1, 7).map(([y, z, w, t]) => [y, z - t * 1.12, w * 0.13, t * 0.16]), m, { sides: 4, ridge: 0 }), [0.4, 0.85, 1]);
-  put(LIGHT, sweep(rows.slice(1, 6).map(([y, z, w, t]) => [y, z + t * 1.0, w * 0.12, t * 0.16]), m, { sides: 4, ridge: 0 }), [0.4, 0.85, 1]);
-  // En tynn gren løsner fra lemmen, går i en bue foran og møter den igjen lenger ute.
-  put(SMOOTH, sweep([[0.15, -0.018, 0.009, 0.008], [0.2, -0.066, 0.0085, 0.0062], [0.27, -0.102, 0.008, 0.0055], [0.35, -0.104, 0.007, 0.005], [0.42, -0.07, 0.006, 0.0045], [0.475, -0.012, 0.005, 0.004]], m, { sides: 7 }), PALE);
-  // Krøllen ytterst er av sølv.
-  put(BRIGHT, sweep(LIMB.slice(6).map(([y, z, w, t]) => [y, z, w * 1.13, t * 1.16]), m), SILVER);
-  const line = along(rows, m);
-  // Ranken av gull snor seg oppover, med blader som blir mindre.
-  const vine = Array.from({ length: 60 }, (_, i) => { const t = 0.02 + 0.6 * (i / 59); const w = i * 0.42 * m; const p = line.getPoint(t); return p.add(V(Math.cos(w) * 0.0185, 0, Math.sin(w) * 0.0125)); });
-  put(BRIGHT, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vine), kit.light ? 44 : 110, 0.0016, kit.light ? 3 : 5), GOLD);
-  for (let i = 0; i < 5; i++) {
-    const t = 0.06 + i * 0.13;
-    const at = line.getPoint(t);
-    const side = i % 2 ? 1 : -1;
-    const size = 1 - i * 0.13;
-    put(BRIGHT, leaf(0.085 * size, 0.0145 * size, 0.003).rotateY(side * 1.15).rotateZ(-side * 0.34), i % 2 ? GOLD : SILVER, { at: [at.x + side * 0.013, at.y, at.z], turn: [m > 0 ? 0 : Math.PI, 0, 0] });
-  }
-  put(BRIGHT, ring(0.0185, 0.0022), GOLD, { at: [0, m * ROOT, -0.012] });
-  if (level) finer(kit, m, level);
-}
-
-// Det som kommer på lemmen når buen blir bedre. Hvert nivå har alt det forrige hadde.
-function finer(kit, m, level) {
-  const put = (...p) => kit.put(...p);
-  const line = along(LIMB.slice(2), m);
-  // Myke buer av sølv og gull, som smalner i begge ender. rows er som i LIMB.
-  const arc = (rows, tint, thick = 1) => put(BRIGHT, sweep(rows.map(([y, z], i) => { const w = thick * (0.25 + Math.sin((Math.PI * (i + 0.35)) / (rows.length - 0.3))); return [y, z, 0.0042 * w, 0.0052 * w]; }), m, { sides: 7, fine: 5 }), tint);
-  const stone = (y, z, size) => {
-    put(LIGHT, new THREE.OctahedronGeometry(size, 2), GLOW, { at: [0, m * y, z], size: [0.8, 1.7, 1] });
-    put(BRIGHT, new THREE.TorusGeometry(size * 1.3, 0.0017, 5, 18).rotateY(Math.PI / 2), GOLD, { at: [0, m * y, z], size: [1, 1.6, 1] });
-  };
-  // Lange, slanke blader som ligger inntil treet og følger det oppover.
-  const spray = (y, z, all) => { for (const [lean, long, tint] of all) put(BRIGHT, leaf(long, 0.0135, 0.0028, 0.1).rotateY(Math.PI / 2), tint, { at: [0, m * y, z], turn: [m > 0 ? -lean : Math.PI + lean, 0, 0] }); };
-  // Nivå 1: en kam av sølv langs ryggen, tre blader der lemmen begynner, og en stein i roten av dem.
-  put(BRIGHT, sweep([[0.13, -0.022, 0.003, 0.004], [0.2, -0.06, 0.006, 0.013], [0.3, -0.077, 0.006, 0.015], [0.4, -0.06, 0.005, 0.011], [0.5, 0.0, 0.0035, 0.006], [0.56, 0.048, 0.002, 0.003]], m), SILVER);
-  spray(0.14, -0.02, [[0.42, 0.16, SILVER], [0.66, 0.12, GOLD], [0.92, 0.085, SILVER]]);
-  stone(0.142, -0.026, 0.0085);
+  const how = BOWS[level];
+  const rows = limbRows(how);
+  put(SMOOTH, sweep(rows, m, { sides: 12, ridge: 0.2 }), how.wood);
+  // Ryggen er et tynt lag av lysere tre, limt på utsiden.
+  put(SMOOTH, sweep(rows.map(([y, z, w, t]) => [y, z - t * 0.72, w * 0.8, t * 0.42]), m, { sides: 8 }), how.back);
+  // Enden: horn på den korte, sølv på de andre, med et hakk til strengen.
+  const tip = rows.slice(NOCK - 1);
+  put(level ? BRIGHT : SMOOTH, sweep(tip.map(([y, z, w, t]) => [y, z, w * 1.16, t * 1.2]), m, { sides: 8 }), level ? SILVER : [0.7, 0.6, 0.45]);
+  const [ny, nz, nw] = rows[NOCK];
+  put(level ? BRIGHT : DULL, ring(nw * 1.15, 0.0016), level ? SILVER : LEATHER, { at: [0, m * ny, nz], turn: [m * 0.5, 0, 0] });
+  // Et tynt bånd av sølv der lemmen møter grepet.
+  put(BRIGHT, ring(0.0178, 0.0016), SILVER, { at: [0, m * (ROOT + 0.004), -0.004] });
+  if (!level) return;
+  // Nivå 1: én tynn strek av sølv langs ryggen, helt ut.
+  put(BRIGHT, sweep(rows.slice(1, NOCK).map(([y, z, w, t]) => [y, z - t * 1.13, w * 0.1, t * 0.1]), m, { sides: 4, ridge: 0 }), SILVER);
   if (level < 2) return;
-  // Nivå 2: en stor bue av sølv foran lemmen, med en tynn av gull innenfor og en stein mellom dem. Krøllen ytterst blir en spiral.
-  arc([[0.15, -0.03], [0.19, -0.1], [0.27, -0.15], [0.36, -0.15], [0.44, -0.108], [0.5, -0.04], [0.535, 0.02]], SILVER, 1.35);
-  arc([[0.19, -0.075], [0.25, -0.122], [0.32, -0.135], [0.39, -0.118], [0.45, -0.07]], GOLD, 0.6);
-  stone(0.31, -0.108, 0.0115);
-  const curl = Array.from({ length: 16 }, (_, i) => { const w = 0.6 + i * 0.52; const far = 0.036 * (1 - i / 17); return [0.612 + far * Math.sin(w), 0.028 + far * Math.cos(w)]; });
-  arc(curl, SILVER, 0.8);
+  // Nivå 2: ett slankt blad på hver side, felt ned i treet, og en strek på innsiden som våkner når du trekker.
+  const line = along(rows, m);
+  for (const s of [-1, 1]) put(BRIGHT, leaf(level > 2 ? 0.17 : 0.13, 0.0085, 0.0016, 0).rotateY(s * Math.PI / 2), SILVER, { at: [s * 0.0168, m * (ROOT + 0.008), -0.007], turn: [m > 0 ? -0.24 : Math.PI + 0.24, 0, 0] });
+  put(LIGHT, sweep(rows.slice(1, NOCK).map(([y, z, w, t]) => [y, z + t * 1.0, w * 0.1, t * 0.12]), m, { sides: 4, ridge: 0 }), GLOW);
   if (level < 3) return;
-  // Nivå 3: en bue til utenfor den første, som slipper lemmen og ender i en krøll, en stein i spiralen, og tegn som lyser langs treet.
-  arc([[0.16, -0.05], [0.18, -0.125], [0.25, -0.188], [0.34, -0.2], [0.44, -0.172], [0.52, -0.12], [0.565, -0.125], [0.565, -0.158], [0.535, -0.158]], [0.92, 0.96, 1], 1.5);
-  arc([[0.49, -0.045], [0.545, -0.045], [0.6, -0.03], [0.65, -0.045], [0.66, -0.075], [0.635, -0.082]], GOLD, 0.9);
-  spray(0.43, -0.036, [[0.1, 0.13, SILVER], [0.36, 0.1, GOLD]]);
-  stone(0.612, 0.028, 0.0095);
-  stone(0.47, -0.092, 0.008);
-  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) {
-    const at = line.getPoint(0.1 + i * 0.075);
-    put(LIGHT, new THREE.BoxGeometry(0.0012, 0.009 + 0.005 * (i % 3), 0.0024), GLOW, { at: [s * 0.0178 * (1 - 0.035 * i), at.y, at.z], turn: [i % 2 ? 0.5 : -0.4, 0, 0] });
+  // Nivå 3: to hårtynne linjer på siden av lemmen, som møtes og skilles som en stilk i vind.
+  for (const s of [-1, 1]) for (const k of [-1, 1]) {
+    const wave = Array.from({ length: 26 }, (_, i) => { const t = 0.2 + 0.58 * (i / 25); const p = line.getPoint(t); const wide = 0.0165 * (1.02 - 0.62 * t); return p.add(V(s * wide, 0, k * 0.0052 * (1 - 0.6 * t) * Math.sin(i * 0.5))); });
+    put(BRIGHT, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wave), kit.light ? 20 : 50, 0.0007, 4), SILVER);
   }
 }
 
 function handle(kit, level = 0) {
   const put = (...p) => kit.put(...p);
-  for (const m of [1, -1]) put(SMOOTH, sweep(LIMB.slice(0, 3), m), TREES[level]);
-  // Fra nivå 2 har buen et vern av to lange blader foran neven, og fra nivå 3 en stein mellom dem.
-  if (level > 1) for (const m of [1, -1]) {
-    put(BRIGHT, sweep([[0.11, -0.022, 0.007, 0.004], [0.085, -0.058, 0.008, 0.0036], [0.045, -0.078, 0.007, 0.003], [0.008, -0.083, 0.003, 0.002]], m), SILVER);
-    put(BRIGHT, leaf(0.07, 0.009, 0.0024, 0.2), GOLD, { at: [0, m * 0.095, -0.04], turn: [m > 0 ? -1.1 : Math.PI + 1.1, 0, 0] });
+  const { wood } = BOWS[level];
+  for (const m of [1, -1]) put(SMOOTH, sweep([[0, 0, 0.0165, 0.02], [0.06, 0.003, 0.0158, 0.0195], [0.1, 0.0, 0.0162, 0.0175], [ROOT, -0.004, 0.0165, 0.0155]], m, { sides: 12, ridge: 0.2 }), wood);
+  // Grepet er lær i tette, flate vindinger.
+  put(DULL, new THREE.CylinderGeometry(0.0195, 0.0195, 0.112, 16, 10), LEATHER, { at: [0, -0.012, 0.002], size: [0.95, 1, 1.18] });
+  for (let i = 0; i < 9; i++) put(DULL, ring(0.0198, 0.0014), [0.2, 0.105, 0.06], { at: [0, -0.06 + i * 0.012, 0.002], turn: [0.2, 0, 0], size: [0.95, 1, 1.18] });
+  for (const y of [-0.07, 0.046]) put(BRIGHT, ring(0.0198, 0.002), SILVER, { at: [0, y, 0.002], size: [0.96, 1, 1.16] });
+  // Hylla pila ligger på.
+  put(level ? BRIGHT : SMOOTH, leaf(0.04, 0.008, 0.0018), level ? SILVER : [0.7, 0.6, 0.45], { at: [0.012, HIGH - 0.0095, 0.01], turn: [-1.45, 0, 0] });
+  // Den store har én liten månestein over grepet.
+  if (level > 2) for (const s of [-1, 1]) {
+    put(LIGHT, new THREE.OctahedronGeometry(0.0058, 2), GLOW, { at: [s * 0.0152, 0.094, 0], size: [0.45, 1.5, 1] });
+    put(BRIGHT, new THREE.TorusGeometry(0.0068, 0.0009, 5, 20).rotateY(Math.PI / 2), SILVER, { at: [s * 0.0158, 0.094, 0], size: [1, 1.45, 1] });
   }
-  if (level > 2) put(LIGHT, new THREE.OctahedronGeometry(0.012, 2), GLOW, { at: [0, 0, -0.083], size: [0.7, 1.6, 0.8] });
-  put(DULL, new THREE.CylinderGeometry(0.0205, 0.0205, 0.115, 14, 10), LEATHER, { at: [0, -0.012, 0.002], size: [0.95, 1, 1.22] });
-  for (let i = 0; i < 6; i++) put(DULL, ring(0.0212, 0.0021), [0.24, 0.13, 0.07], { at: [0, -0.058 + i * 0.0185, 0.002], turn: [0.16, 0, 0], size: [0.95, 1, 1.22] });
-  for (const y of [-0.072, 0.047]) { put(BRIGHT, ring(0.0205, 0.003), SILVER, { at: [0, y, 0.002], size: [1, 1, 1.12] }); put(BRIGHT, ring(0.0205, 0.0013), GOLD, { at: [0, y + 0.0055, 0.002], size: [1, 1, 1.12] }); }
-  // Steinen over grepet, med blader rundt. Pila ligger på det ene.
-  for (const s of [-1, 1]) {
-    put(LIGHT, new THREE.OctahedronGeometry(0.0095, 2), [0.4, 0.85, 1], { at: [s * 0.0165, 0.082, -0.004], size: [0.55, 1.35, 1] });
-    for (const [turn, long] of [[0.55, 0.05], [-0.55, 0.05], [2.6, 0.042], [-2.6, 0.042]]) put(BRIGHT, leaf(long, 0.0085, 0.002).rotateY(Math.PI / 2 * s), GOLD, { at: [s * 0.0165, 0.082 + 0.009 * Math.sign(Math.cos(turn)), -0.004], turn: [turn, 0, 0] });
-  }
-  put(BRIGHT, leaf(0.05, 0.011, 0.002), SILVER, { at: [0.012, HIGH - 0.011, 0.012], turn: [-1.45, 0, 0] });
 }
 
 // Pila peker mot minus z, og spissen er 0,46 foran midten. fire gir den en gnist i spissen, for da smeller den.
@@ -111,9 +80,9 @@ function arrowKit(kit, fire, move = null) {
   const put = (...p) => kit.put(...p);
   put(SMOOTH, new THREE.CylinderGeometry(0.0042, 0.0042, 0.76, 7).rotateX(Math.PI / 2), PALE, { at: [0, 0, -0.04] });
   put(BRIGHT, leaf(0.095, 0.013, 0.0036, 0).rotateX(-Math.PI / 2), STEEL, { at: [0, 0, -0.4] });
-  put(BRIGHT, new THREE.CylinderGeometry(0.006, 0.0048, 0.03, 8).rotateX(Math.PI / 2), GOLD, { at: [0, 0, -0.4] });
+  put(BRIGHT, new THREE.CylinderGeometry(0.006, 0.0048, 0.03, 8).rotateX(Math.PI / 2), SILVER, { at: [0, 0, -0.4] });
   if (fire) put(LIGHT, new THREE.CylinderGeometry(0.0068, 0.0068, 0.034, 10).rotateX(Math.PI / 2), [1.7, 0.5, 0.08], { at: [0, 0, -0.366] });
-  for (let i = 0; i < 3; i++) put(DULL, leaf(0.12, 0.02, 0.0012).rotateX(-Math.PI / 2).rotateZ(Math.PI / 2), i ? FEATHER : [0.2, 0.62, 0.5], { at: [0.008 * Math.cos(i * 2.094 + 1.57), 0.008 * Math.sin(i * 2.094 + 1.57), 0.33], turn: [0, 0, i * 2.094] });
+  for (let i = 0; i < 3; i++) put(DULL, leaf(0.12, 0.02, 0.0012).rotateX(-Math.PI / 2).rotateZ(Math.PI / 2), i ? FEATHER : [0.35, 0.42, 0.36], { at: [0.008 * Math.cos(i * 2.094 + 1.57), 0.008 * Math.sin(i * 2.094 + 1.57), 0.33], turn: [0, 0, i * 2.094] });
   put(BRIGHT, new THREE.CylinderGeometry(0.0052, 0.0052, 0.016, 7).rotateX(Math.PI / 2), SILVER, { at: [0, 0, 0.342] });
   if (move) for (let i = start; i < kit.position.length; i += 3) {
     a.fromArray(kit.position, i).applyMatrix4(move).toArray(kit.position, i);
@@ -123,16 +92,15 @@ function arrowKit(kit, fire, move = null) {
 }
 
 // Hele buen. spare er hvor mange piler du ser på siden av den, og de vises etter hvor mange du har igjen.
-// level er 0 til 3: større lemmer, lysere tre og mer sølv, gull og stein for hvert nivå. Bare Build to survive bruker det.
-// endless er når pilene aldri tar slutt, og da er de en del av buen. fire er sprengpiler.
-export function elvenBow({ spare = 3, endless = false, fire = false, level = 0 } = {}) {
+// level er 0 til 3, se BOWS. Build to survive går gjennom alle fire, og ellers brukes nummer 2.
+// endless er når pilene aldri tar slutt, og da vises ingen ekstra. fire er sprengpiler.
+export function elvenBow({ spare = 3, endless = false, fire = false, level = 2 } = {}) {
   const root = new THREE.Group();
   const material = paint({ wake: 0 });
   const one = new Craft();
   handle(one, level);
-  const tall = TALL[level];
+  const [ty, tz] = limbRows(BOWS[level])[NOCK];
   const beside = (i) => new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0.046, -0.13, -0.012 + 0.024 * i);
-  if (endless) for (let i = 0; i < spare; i++) arrowKit(one, fire, beside(i));
   root.add(one.mesh(material));
   const limbs = [1, -1].map((m) => {
     const kit = new Craft();
@@ -140,14 +108,13 @@ export function elvenBow({ spare = 3, endless = false, fire = false, level = 0 }
     for (let i = 1; i < kit.position.length; i += 3) kit.position[i] -= m * ROOT; // lemmen svinger om stedet den er festet
     const mesh = kit.mesh(material);
     mesh.position.y = m * ROOT;
-    mesh.scale.set(1 + 0.1 * level, tall, tall);
     root.add(mesh);
     return { mesh, m, tip: V() };
   });
-  const thread = new THREE.MeshBasicMaterial({ color: 0xd8ecf2 });
-  const strings = [0, 1].map(() => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 1, 5), thread); s.frustumCulled = false; root.add(s); return s; });
+  const thread = new THREE.MeshBasicMaterial({ color: 0xcfd3cf });
+  const strings = [0, 1].map(() => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 1, 5), thread); s.frustumCulled = false; root.add(s); return s; });
   const first = arrowKit(new Craft(), fire).mesh(material);
-  const model = { root, material, drawn: 0, ready: Promise.resolve(), quiver: [] };
+  const model = { root, material, level, drawn: 0, ready: Promise.resolve(), quiver: [] };
   // Bue.js legger pila 0,6 m bak spissen, så her flyttes den fram.
   model.arrow = () => { const g = new THREE.Group(); const m = first.clone(); m.position.z = -0.12; g.add(m); return g; };
   model.nocked = first.clone();
@@ -163,7 +130,7 @@ export function elvenBow({ spare = 3, endless = false, fire = false, level = 0 }
     const bent = 0.4 * drawn;
     for (const { mesh, m, tip } of limbs) {
       mesh.rotation.x = m * bent;
-      const [y, z] = [tall * (TIP[0] - ROOT), tall * TIP[1]];
+      const [y, z] = [ty - ROOT, tz];
       tip.set(0, m * (ROOT + y * Math.cos(bent) - z * Math.sin(bent)), y * Math.sin(bent) + z * Math.cos(bent));
     }
     const at = b.set(shiver, HIGH, REST + LONGEST * drawn);
@@ -186,8 +153,9 @@ export function elvenBow({ spare = 3, endless = false, fire = false, level = 0 }
 export function elvenShape() {
   const kit = new Craft();
   kit.light = true;
-  coarse(() => { handle(kit); limb(kit, 1); limb(kit, -1); });
-  for (const m of [1, -1]) kit.rod(DULL, [0, m * TIP[0], TIP[1]], [0, HIGH, REST], 0.0019, [0.8, 0.88, 0.92], 5);
+  coarse(() => { handle(kit, 2); limb(kit, 1, 2); limb(kit, -1, 2); });
+  const [ty, tz] = limbRows(BOWS[2])[NOCK];
+  for (const m of [1, -1]) kit.rod(DULL, [0, m * ty, tz], [0, HIGH, REST], 0.0019, [0.8, 0.88, 0.92], 5);
   return kit;
 }
 

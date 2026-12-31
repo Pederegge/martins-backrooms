@@ -167,7 +167,7 @@ const show = {
     if (tone) this.told = setTimeout(() => this.hint(this.asks()), 2200);
   },
 
-  asks() { const act = this.picked && this.act(this.picked); return act ? act.spot : !this.plan ? 'Ask the player to go into Endless halls or Battle arena' : ''; },
+  asks() { const act = this.picked && this.act(this.picked); return act ? act.spot : !this.plan ? 'Ask the player to go into Endless halls or The Colosseum' : ''; },
 
   act(k) { return ACTS[k]; },
 
