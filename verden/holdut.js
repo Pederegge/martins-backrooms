@@ -78,7 +78,7 @@ export class Siege {
     this.arm();
     note('minne-radio');
     friends.stay = null;
-    friends.post = () => ({ x: desk.at.x - 0.62, z: desk.at.z, act: 'unpick', more: { at: desk.at.clone().setY(desk.at.y + 0.8), faces: desk.at }, speed: 3.4 });
+    friends.post = () => ({ x: desk.at.x - 0.55, z: desk.at.z, act: 'unpick', more: { at: desk.at.clone().setY(desk.at.y + 0.8), faces: desk.at, keys: [desk.grip(0), desk.grip(1)] }, speed: 3.4 });
     game.sound.prepare?.('holo', 'horn', 'knapp', 'kroppsfall', 'plaskstor', 'nottreff', 'nottreff-2', 'nottreff-3');
     loadGuards().then((file) => {
       if (this.gone) return;
@@ -321,6 +321,33 @@ export class Siege {
     if (wet) { game.sound.from('plaskstor', [x, 0.3, z], { level: 1.6, rate: 0.8, reach: 14 }); this.island.world.puffs.puff(x, 0.1, z, 1.4, 1.2, 0, 1.4, 0); }
     g.figure.play('Jakt', { speed: 0.8 });
     this.island.aims();
+  }
+
+  // Den første flokken er alt på vei når filmen slutter, der filmen slapp dem, se peilefilm.js. Før var stranden tom når du fikk se den selv (Peder 31.12.2026).
+  get runners() { return this.comes.filter((c) => !c.from && c.when < WAVES[1][0]).length; }
+
+  // Et sted på veien deres, så mange meter før de er framme ved nøttesprøyta.
+  trek(far) {
+    const { places: [{ from, to, by }], lying: { position: gun } } = this;
+    const way = [gun, by, { x: to[0], z: to[1] }, { x: from[0], z: from[1] }];
+    for (let i = 1; i < way.length; i++) {
+      const long = gap(way[i - 1], way[i]);
+      if (far <= long || i === way.length - 1) { const k = Math.min(1, far / long); return { x: way[i - 1].x + (way[i].x - way[i - 1].x) * k, z: way[i - 1].z + (way[i].z - way[i - 1].z) * k, leg: i }; }
+      far -= long;
+    }
+    return null;
+  }
+
+  // Slipper dem løs, så mange meter unna hver av dem er.
+  meets(fars) {
+    for (const far of fars) {
+      const g = this.crew.find((o) => o.state === 'borte');
+      if (!g) return;
+      this.send();
+      const { x, z, leg } = this.trek(far);
+      Object.assign(g, { x, z, y: this.bane.groundAt(x, z), enters: leg > 2 ? g.enters : null, by: leg > 1 ? g.by : null });
+      g.place(0);
+    }
   }
 
   move(delta, g) {

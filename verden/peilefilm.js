@@ -19,8 +19,9 @@ const BLUE = new THREE.Color(0.35, 0.95, 1);
 const OPEN = new THREE.Color(0.3, 1.5, 0.6);
 const RINGS = [[0.17, 1.9, 2.2], [0.25, -1.4, 0.9], [0.33, 1.1, 2]]; // radius, farten rundt, og når den låses i sitt bilde
 const [CAUGHT, COMING] = [2.7, 1]; // sekunder ut i bildet: da blir skjermen rød, og da kommer vaktene ut av porten
+const LASTS = 4;      // sekunder i det siste bildet
 const RUNS = 2.9;     // meter i sekundet i filmen
-const RING = [[0, 12], [0.85, 12.5], [-0.8, 12], [0.4, 14], [-0.4, 14.5], [1.15, 13]]; // hvor vaktene kommer fra i det siste bildet, i radianer fra porten, og hvor langt unna
+const ENDS = [11, 13.5, 16, 18]; // så mange meter unna er vaktene når filmen slutter. Der er de når kampen begynner også
 const FAR = { x: 0, y: 0, z: 999 };
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);
@@ -142,8 +143,10 @@ function hacks(f, lift = 0) {
 }
 
 function types(f, t, delta, more = {}) {
-  const tap = (s) => f.desk.grip(s > 0 ? 0 : 1).add(V(0, 0.05 * Math.max(0, Math.sin(t * 13 + 1.6 * s)), 0));
   if (!f.pip) return;
+  // Hendene ligger over tastene med fingrene framover og litt ned, og det er de som hopper.
+  const over = f.pip.at(0, 0, 1).sub(f.pip.at(0, 0, 0)).setY(-0.5).normalize();
+  const tap = (s) => Object.assign(f.desk.grip(s > 0 ? 0 : 1).addScaledVector(over, -0.09).add(V(0, 0.01 + 0.05 * Math.max(0, Math.sin(t * 13 + 1.6 * s)), 0)), { way: over });
   f.pip.to = f.desk.at.clone().setY(f.desk.at.y + 1.1);
   f.pip.pose(delta, { mood: 'brave', hands: { L: tap(1), R: tap(-1) }, ...more });
   f.tick = (f.tick ?? 0) - delta;
@@ -327,40 +330,44 @@ const START = [
     for (const s of [2.25, 2.95]) if (f.at(s)) f.hear(s < 2.5 ? 'plaskstor' : 'horn', f.spot(s < 2.5 ? -8 : 8, 6), 1.6, 12);
     if (f.at(2.9)) f.think('“They are\neverywhere!”', 1.6);
   } },
-  // Bak ham på høyden. De kommer fra porten, og fra begge sider.
-  { long: 4, go(f) {
+  // Bak ham på høyden. De kommer løpende over stranden, og de er der fortsatt når du får styre selv.
+  { long: LASTS, lens: 40, go(f) {
     aims(f, -0.6);
-    const eye = f.spot(1.5, -1.9);
-    f.stand(eye.x, eye.z, f.spot(-0.3, 3.5), -0.08);
-    f.raise(f.floorAt + 1.45);
+    const eye = f.spot(1.1, -2.6);
+    f.stand(eye.x, eye.z, f.spot(0.6, 9), -0.05);
+    f.raise(f.floorAt + 1.3);
     f.moves(0, 0.08, 0.2);
-    for (const [i, g] of f.crew.entries()) {
-      const [turn, far] = RING[i % RING.length];
+    for (const g of f.crew) {
       g.reset();
-      const at = f.spot(-far * Math.sin(turn), far * Math.cos(turn));
-      Object.assign(g, { x: at.x, z: at.z, y: f.game.bane.groundAt(at.x, at.z) });
       g.figure.play('Jakt', { speed: 0.85 });
-      g.place(0);
     }
+    closes(f, 0, 0);
   }, play(f, t, delta) {
     f.tones = { drone: 1, pulse: 4 };
     f.siege.gat.root.visible = true;
     f.siege.lying.visible = f.siege.halo.visible = false;
     if (f.at(0.2)) { f.tone.brass(1); f.game.shudder?.(0.6, 300); }
-    const to = f.spot(0, 0);
-    for (const g of f.crew) {
-      g.time += delta;
-      g.heading = Math.atan2(to.x - g.x, to.z - g.z);
-      g.x += RUNS * delta * Math.sin(g.heading);
-      g.z += RUNS * delta * Math.cos(g.heading);
-      g.y = f.game.bane.groundAt(g.x, g.z);
-      g.place(delta);
-    }
+    closes(f, t, delta);
     const near = f.crew[t < 1.6 ? 0 : t < 2.7 ? 1 : 2];
     holds(f, delta, { spin: 1.4 * smooth(t, 0.4, 1), look: near ? V(near.x, near.y + 1.2, near.z) : null });
     if (f.at(1.6)) f.think('Protect Pip!', 1.8);
   }, end: away },
 ];
+
+// Vaktene på vei fram i det siste bildet, på den veien de går i kampen.
+function closes(f, t, delta) {
+  for (const [i, g] of f.crew.entries()) {
+    const far = ENDS[i] + RUNS * (LASTS - t);
+    const [at, to] = [f.siege.trek(far), f.siege.trek(far - 1)];
+    const aside = [0, 0.9, -0.8, 0.4][i];
+    g.time += delta;
+    g.heading = Math.atan2(to.x - at.x, to.z - at.z);
+    Object.assign(g, { x: at.x + aside * Math.cos(g.heading), z: at.z - aside * Math.sin(g.heading) });
+    g.y = f.game.bane.groundAt(g.x, g.z);
+    g.place(delta);
+    g.figure.uniforms?.uAura?.value.set(0.075, 0.018, 0.008); // rødt i kanten, som i kampen, ellers er de bare svarte mot stranden
+  }
+}
 
 // Vaktene er borte igjen til kampen begynner.
 function away(f) { for (const g of f.crew) { g.reset(); g.state = 'borte'; g.root.visible = false; } }
@@ -384,11 +391,11 @@ function holds(f, delta, { up = 1, spin = 0, look = null, shoots = false, mood =
   if (!me) return;
   const { root, crank, drum, flash } = gat;
   f.round = (f.round ?? 0) + spin * Math.PI * 2 * delta;
-  root.position.copy(me.at(-0.2, 0.2 + 0.12 * up, 0.32)).addScaledVector(f.ahead, -0.02 * (shoots ? Math.abs(Math.sin(f.round * 3)) : 0));
+  root.position.copy(me.at(-0.17, 0.26 + 0.12 * up, 0.3)).addScaledVector(f.ahead, -0.02 * (shoots ? Math.abs(Math.sin(f.round * 3)) : 0));
   const way = f.ahead.clone().setY(-0.35 + 0.45 * up);
   root.up.set(0, 1, 0);
   root.lookAt(root.position.clone().sub(way));
-  crank.rotation.x = f.round;
+  crank.rotation.x = -f.round; // framover
   drum.rotation.z = -f.round;
   root.updateMatrixWorld(true);
   const shot = Math.floor((f.round * 3) / Math.PI);
@@ -396,7 +403,10 @@ function holds(f, delta, { up = 1, spin = 0, look = null, shoots = false, mood =
   f.lit = (f.lit ?? 0) - delta;
   flash.visible = f.lit > 0;
   me.to = look ?? root.position.clone().addScaledVector(way, 3);
-  me.pose(delta, { mood, high: 0.008 * Math.sin(f.t * 2), hands: { R: root.position.clone(), L: crank.localToWorld(V(-0.05, 0.075, 0)) } });
+  me.pose(delta, { mood, high: 0.008 * Math.sin(f.t * 2), hands: {
+    R: me.chimp.fist('R', root.position, way.clone().normalize(), V(0, 1, 0)),
+    L: me.chimp.fist('L', gat.knob(V(), -f.round), way.clone().normalize(), V(1, 0, 0).applyQuaternion(root.quaternion)),
+  } });
 }
 
 // Det de to filmene ved pulten har felles. De ekte figurene er ute av bildet så lenge.
@@ -442,7 +452,7 @@ export class HackFilm extends DeskFilm {
     if (siege.radio?.visible) this.hid.push(siege.radio); // filmen har sin egen, på den andre siden av pulten
   }
 
-  get crew() { return this.siege.crew; }
+  get crew() { return this.siege.crew.slice(0, this.siege.runners); } // de som kommer først. Resten er ikke på vei ennå
 
   get mood() { return { tension: 0.8, hunted: false }; }
 
@@ -458,6 +468,7 @@ export class HackFilm extends DeskFilm {
     lying.visible = halo.visible = !gat.owned;
     gat.root.visible = gat.flash.visible = false;
     gat.crank.rotation.x = gat.at;
+    this.siege.meets(ENDS.slice(0, this.siege.runners));
     super.finish();
   }
 }
