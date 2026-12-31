@@ -17,6 +17,7 @@ import { buildShip, holo } from './skip.js';
 import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
 import { buildDeep, loadDeep } from './dypet.js';
+import { buildFar } from './havfjernt.js';
 import { Sleeper } from './sovende.js';
 import { guide } from './veiviser.js';
 import { isMade, madeRooms } from './gulerom.js';
@@ -634,7 +635,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   }
   if (bane.floor.includes(GRASS)) { group.add(...buildOutdoors(parts, bane, set)); furnish(parts, bane); if (bane.belongings) group.add(placeBelongings(parts, bane, await loadBelongings())); }
   if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane, await loadDeep()));
-  if (bane.sleeper) { bane.asleep = await Sleeper.make(bane); group.add(bane.asleep.kraken.root); }
+  if (bane.sleeper) { bane.asleep = await Sleeper.make(bane); group.add(bane.asleep.kraken.root, ...buildFar(bane, (await loadDeep()).shapes)); }
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
   const fittings = bane.fittings ? await buildFittings(bane, light, renderer) : null;
   if (fittings) group.add(fittings.group);
@@ -813,7 +814,9 @@ export async function buildWorld(bane, renderer, behind = false) {
         power.level += ((power.out > 0 ? 0.03 : 1) - power.level) * Math.min(1, delta * (power.out > 0 ? 9 : 3));
       }
       this.dark = power.level < 0.3 && !safe;
-      const fire = 0.88 + 0.07 * Math.sin(time * 5.1) + 0.05 * Math.sin(time * 7.7 + 1);
+      const { dimmed = 0 } = this; // entreen i arenaen demper lyset, se entre.js
+      if (dimmed > 0.002) look.shared.uAmbient.value.multiplyScalar(1 - 0.75 * dimmed);
+      const fire = (1 - 0.84 * dimmed) * (0.88 + 0.07 * Math.sin(time * 5.1) + 0.05 * Math.sin(time * 7.7 + 1));
       look.shared.uLevels.value.set(...(safe ? [1, 1, 1] : [1, flicker[0].level, flicker[1].level].map((l) => l * power.level * fed)), fire);
     },
     dispose() {

@@ -26,6 +26,7 @@ import { RiseFilm, SleepFilm } from './sover.js';
 import { Waking } from './vaakne.js';
 import { leapsIn } from './gaainn.js';
 import { follow } from './prikker.js';
+import { TossedFilm } from './stupfilm.js';
 import { RATE, ScreenSharpness, Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
@@ -37,7 +38,7 @@ import { loadJungle } from './jungel.js';
 import { BehindMenu } from './bakmenyen.js';
 import { Breath, Patience, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Beforehand } from './paaforhand.js';
-import { Companion, voiceOf } from './folge.js';
+import { Companion, reading, voiceOf } from './folge.js';
 import { carried } from './ihaanden.js';
 import { Room } from './plass.js';
 import { card } from './metall.js';
@@ -48,6 +49,7 @@ import { ScreenGait } from './skjermgang.js';
 import { PictureStore } from './bildelager.js';
 import { LIGHT } from './svake.js';
 import { thinFoes } from './grovt.js';
+import { Light } from './lys.js';
 
 const WALK = 2.5;             // meter i sekundet på skjerm, omtrent som med stikka i brillene. Over 2,7 hører monstrene deg, se jaktspill.js
 const RUN = 4.1;
@@ -84,6 +86,8 @@ const FLYING = 1.7;             // så mye fortere går det å fly enn å gå
 const THROWN = 7; // meter over sanden når romvesenene slipper deg i arenaen
 const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 2.1;            // farten opp en stamme på skjerm
+const LEDGE = 0.7;            // så høyt over føttene kan en kant være når du drar deg opp på den midt i et hopp
+const [GRIPS, RISES, VAULT] = [0.2, 1.6, 2.2]; // sekunder du holder mellomrom før du griper, farten oppover da hoppet er nesten på topp, og farten inn over kanten
 const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på kartene med kløfter
 const JUMPS = 0.16;   // så lenge husker spillet at du trykket på hoppeknappen, i sekunder
 const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
@@ -93,8 +97,7 @@ const RUNS_BY = 0.6;          // på skjerm løper man lett innom den midt i run
 const LINGER_HERE = 1.3;      // så lenge må du stå i portalen hjem fra en modus, i sekunder
 const STRIDE = 0.2;           // lengre enn dette flyttes du aldri uten at det sjekkes om noe er i veien, i meter
 const LOWLY = 0.36;           // lavere ting enn dette på gulvet stopper deg ikke, i meter
-const HIGH_WORDS = 0.42;      // og der hjertene står nede, står den over siktet
-const LOW_WORDS = -0.64;       // så langt ned står teksten på skjerm, målt en og en halv meter fram
+const [HIGH_WORDS, HIGH_VR] = [0.36, 0.2]; // så høyt står teksten på skjerm og i brillene, målt en og en halv meter fram
 const RELOCK = 1400;           // ms fra nettleseren sa nei til å låse musa, til vi spør igjen
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 const GIVE_UP = 4;            // så mange sekunder kan hvert bilde feile før du sendes til forsiden
@@ -239,11 +242,14 @@ export class Game {
       if (!e.repeat && this.quest?.gates?.panel.key(e.code)) { e.preventDefault(); return; }
       // Tallene er også våpen og kort, så en gest skal ta tasten alene.
       if (!this.inVR && !this.starts && this.signs.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      if (e.code === 'KeyE' && !this.light && (e.repeat ? this.keys.has('Grab') : this.slings?.claims())) { this.typing.grab(); e.preventDefault(); e.stopImmediatePropagation(); return; } // hånden er på en liane, se slenge.js
       this.typing.press(e.code, e.repeat);
-      if (this.seated) { e.preventDefault(); return; }
+      if (this.seated) { if (['KeyP', 'Escape'].includes(e.code) && !e.repeat) { this.seated.leaving = true; this.shifted = performance.now(); } e.preventDefault(); return; } // ut av spillet på TV-en eller maskinen
+      if (e.code === 'Escape' && !e.repeat && !this.light && !this.inVR && document.pointerLockElement !== canvas) this.pressLight(); // er musa alt fri, sier ikke nettleseren fra om Esc
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat && !this.quest?.lobby?.hatch.press()) this.pressUse?.();
       if (e.code === 'KeyX' && !e.repeat) this.turnRound();
+      if (e.code === 'KeyN' && !e.repeat) this.quest?.help?.call();
       if (e.code === 'KeyE' && !e.repeat) this.pressSwing?.();
       if (e.code === 'Space' && !e.repeat && !this.light) this.quest?.chapter?.pressJump?.();
       if (e.code === 'KeyR' && !e.repeat && !this.reloads?.()) this.pressFire?.();
@@ -287,6 +293,7 @@ export class Game {
     document.addEventListener('visibilitychange', () => { if (!this.inVR && this.running) this.setAsleep(document.hidden); });
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === canvas;
+      if (!locked && this.seated && performance.now() > (this.swapping ?? 0) && this.running && !this.inVR) { this.seated.leaving = true; this.shifted = performance.now(); }
       if (!locked && performance.now() > (this.swapping ?? 0) && this.running && !this.inVR && !this.light && !this.seated && !this.asleep) this.pressLight(); // Esc er pause
       this.onLock(locked);
     });
@@ -404,10 +411,12 @@ export class Game {
       if (single) Object.assign(this.quest, { single: true, lives: 1, run: resume?.time ?? 0 });
     }
     this.bane = bane;
+    this.stuck = false; // det som holdt deg fast, ble igjen på det forrige stedet
     this.sharp.reset();
     this.onScreen.reset();
     this.around.reset();
     this.world = world;
+    this.figureLight = world.light ?? new Light(bane); // før kapitlene lager figurene sine. Ellers får de lyset fra forrige bane, og er nesten svarte her
     this.screening = new Screening(bane, world, this); // det som står bak vegger, tegnes ikke
     this.around.screening = this.screening;
     for (const tint of [shared.uShade, shared.uGrade]) tint.value.set(1, 1, 1); // banen setter sin egen fargetone
@@ -1038,6 +1047,7 @@ export class Game {
       text = worded(this.lastSaid.text);
     }
     if (!text || this.mate.holds(text, seconds, who)) return;
+    if (!this.quest?.finale || this.trip?.free) seconds = Math.max(seconds, reading(text)); // i filmene bestemmer klippene
     this.mate.saying = text;
     if (this.mate.tell(this.notePen, voiceOf(text, this, who))) this.showNote(seconds);
     else this.sayPlain(text, seconds);
@@ -1105,8 +1115,8 @@ export class Game {
     const caption = this.inVR ? this.mate.caption : null;
     const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
     const spot = this.spot ??= new THREE.Vector2(0, -0.28);
-    const usual = this.inVR ? -0.28 : this.quest?.chapter?.gauge || this.quest?.chapter?.plank ? HIGH_WORDS : LOW_WORDS; // på skjerm sikter du midt i bildet, så der står teksten lenger ned
-    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? (this.inVR ? -0.22 : usual) : aside?.[1] ?? usual)];
+    const usual = this.inVR ? HIGH_VR : HIGH_WORDS; // omtrent to tredjedeler opp i bildet, over det du sikter på (Peder 31.12)
+    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? usual : aside?.[1] ?? usual)];
     let [x, y] = [side, this.inVR && low < 0 ? low * RAISED : low];
     const free = this.seated || !(fights || aside || this.wordsAt !== undefined || caption || this.light);
     if (free) [x, y] = (this.room ??= new Room(this)).choose(delta, [x, y]);
@@ -1275,6 +1285,10 @@ export class Game {
       // Filmen om stedet kommer først, i det samme mørket. Ellers så du banen et øyeblikk før den begynte.
       this.endTrip();
       this.quest.tell(true);
+    } else if (this.quest?.between && this.bane !== from && this.bane.sea && this.travelled && !this.quest.finale) {
+      // Du ser deg selv rulle ut av portalen først, og så faller du med egne øyne.
+      this.endTrip();
+      this.quest.finale = new TossedFilm(this, () => { this.trip = null; this.plunge(true, true); });
     } else this.arrive(plain);
   }
 
@@ -1344,11 +1358,11 @@ export class Game {
     this.veil.material.opacity = 1;
   }
 
-  // Til havet kommer du høyt oppe i lufta. Et øyeblikk henger du der, og så faller du.
-  plunge(plain) {
+  // Til havet kommer du høyt oppe i lufta. Et øyeblikk henger du der, og så faller du. Med tossed har du sett deg selv henge der alt, se stupfilm.js.
+  plunge(plain, tossed = false) {
     const top = this.low;
     this.travelled = false;
-    this.trip = { kind: 'stup', target: null, time: 0, speed: 0, plain, top, age: -1 };
+    this.trip = { kind: 'stup', target: null, time: 0, speed: 0, plain, top, age: -1, hang: tossed ? 0 : HANG };
     this.low = top + DROP;
     this.plunging = new Plunge(this.scene, new THREE.Vector3(this.body.position.x, 0, this.body.position.z));
     this.veil.visible = true;
@@ -1387,7 +1401,7 @@ export class Game {
     this.veil.material.opacity = THREE.MathUtils.clamp(1 - trip.time / 0.35, 0, 1);
     this.veil.visible = this.veil.material.opacity > 0;
     if (trip.age < 0) {
-      if (trip.time > HANG) trip.speed += GRAVITY * delta;
+      if (trip.time > trip.hang) trip.speed += GRAVITY * delta;
       this.low -= trip.speed * delta;
       this.carried = Math.min(1, trip.speed / 8);
       this.plunging.update(-1, this.low - trip.top);
@@ -1665,7 +1679,14 @@ export class Game {
     }
 
     this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
-    if (!this.inVR && !still && !swung && !swimming && move.y < 0 && this.keys.has('KeyV') && this.climbs()) { dx = dz = 0; this.gait.stop(); }
+    this.leans = !still && move.y < -0.3; // framover, med W eller stikka
+    if (!this.inVR && !still && !swung && !swimming && this.clung) {
+      if (!this.onto) { if (move.y < 0) { dx = dz = 0; this.gait.stop(); } }
+      else if (move.y <= 0) { // kanten er nådd, og du drar deg inn på den
+        const long = Math.hypot(this.forward.x, this.forward.z) || 1;
+        [dx, dz] = [(this.forward.x / long) * VAULT * delta, (this.forward.z / long) * VAULT * delta];
+      }
+    }
     const [fromX, fromZ] = [this.head.x, this.head.z];
     const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.glide(dx, dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
@@ -1808,17 +1829,38 @@ export class Game {
     if (!this.inVR) { this.camera.position.y += (EYES - eyes) * 0.2; this.gait.offset = 0; }
   }
 
-  // Det du kan klatre i der du står, på skjerm.
-  get climbable() { return trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5) ?? this.holdNear(); }
+  // Det du kan klatre i der du står, på skjerm. En stokk på bakken hopper du over.
+  get climbable() {
+    const trunk = trunkAt(this.bane, this.head.x, this.head.y - 1.1, this.head.z, 0.5);
+    return (trunk?.log ? null : trunk) ?? this.holdNear();
+  }
 
-  // Er du på vei opp en stamme på skjermen? Da holder W deg inntil den, til det er noe å gå ut på foran deg.
-  climbs() {
-    const trunk = this.climbable;
-    if (!trunk || trunk.log) return false;
+  // Et trykk på mellomrom er alltid et hopp. Holder du tasten inne ved noe du kan klatre i, griper du det og klatrer til du slipper.
+  clings(delta, swimming) {
+    const down = this.keys.has('KeyV');
+    this.gripped = down ? (this.gripped ?? 0) + delta : 0;
+    // Hopper du mot en kant og holder W, drar du deg opp på den uten å holde mellomrom.
+    const heaves = !down && this.leans && (this.clung || (this.gait.airborne && this.fallSpeed > -RISES)) && this.ledgeAhead(LEDGE);
+    const hold = (down || heaves) && !swimming && !this.seated && this.climbable;
+    if (!hold) return false;
+    if (this.clung || heaves) return true;
+    if (this.gripped < GRIPS || this.fallSpeed < -RISES) return false; // først hoppet, så grepet
+    return hold.r === undefined || (hold.x - this.head.x) * this.forward.x + (hold.z - this.head.z) * this.forward.z > 0; // stammer bak deg griper du ikke
+  }
+
+  // Har du klatret høyt nok til at det er noe å gå ut på foran deg?
+  get onto() { return this.ledgeAhead(0.4); }
+
+  // Er det noe å stå på foran deg, høyst high over føttene?
+  ledgeAhead(high) {
     const { x, z } = this.head;
     const long = Math.hypot(this.forward.x, this.forward.z) || 1;
     const here = this.baseAt(x, z);
-    return ![0.4, 0.8, 1.2].some((d) => { const base = this.baseAt(x + this.forward.x / long * d, z + this.forward.z / long * d); return base > here + 0.8 && Math.abs(base - this.low) < 0.4; });
+    return [0.4, 0.8, 1.2].some((d) => {
+      const [ax, az] = [x + (this.forward.x / long) * d, z + (this.forward.z / long) * d];
+      const base = this.baseAt(ax, az);
+      return base > here + 0.3 && base - this.low > -0.4 && base - this.low < high;
+    });
   }
 
   // Holder kroppen over bakken og under taket.
@@ -1826,13 +1868,14 @@ export class Game {
     const bottom = this.baseAt(at.x, at.z);
     const slow = Math.min(1, delta * 12);
     if (!this.inVR) {
-      // Hold mellomrom inntil en stamme for å klatre.
-      const trunk = !swimming && this.keys.has('KeyV') && this.climbable;
+      const trunk = this.clings(delta, swimming);
+      if (trunk && !this.clung) this.gait.climb = Math.max(0, -(this.fallSpeed || 0)); // farten fra hoppet blir med
+      this.clung = trunk;
       const over = this.low - bottom;
       const falling = !swimming && !trunk && (this.fallSpeed < 0 || over > (this.fallSpeed ? 0 : 0.35)); // små kanter og bakker går du mykt ned
       this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * (this.arms?.pull ?? 1) * delta) : 0;
       if (swimming) this.float(delta, at, bottom);
-      else if (trunk && !trunk.log) this.low += this.gait.climbing(delta, true, CLIMB) * delta;
+      else if (trunk && !trunk.log) this.low = Math.min(this.low + this.gait.climbing(delta, true, CLIMB) * delta, Math.max(this.low, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
       else if (falling) {
         this.low = Math.max(bottom, this.low - this.fallSpeed * delta);
         if (this.fallSpeed < 0) this.low = Math.min(this.low, Math.max(bottom, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
@@ -1842,7 +1885,7 @@ export class Game {
       // Hoppet er et ordentlig hopp, og høyere på kart der man må over kløfter. I brillene gjør du det selv.
       const grounded = !swimming && !this.seated && !trunk && !this.fallSpeed && Math.abs(this.low - bottom) < 0.35;
       this.gait.airborne = !swimming && !trunk && !grounded;
-      if (this.gait.jumps(delta, this.keys.has('KeyV'), grounded, swimming || Boolean(trunk) || this.fallSpeed < 0)) {
+      if (this.gait.jumps(delta, this.keys.has('KeyV'), grounded, swimming || trunk || this.fallSpeed < 0)) {
         this.fallSpeed = -(this.bane.leaps ? LEAP : SPRING) * Math.sqrt(this.arms?.spring ?? 1);
         this.jumps = (this.jumps ?? 0) + 1;
         this.gliding = null; // farten du løp med, blir med i hoppet

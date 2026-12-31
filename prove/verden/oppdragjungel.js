@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { Dots, PIC, Props, pulse } from './oppdragjungelbygg.js';
 import { LIST, PARTY, PET } from './oppdragjungelliste.js';
-import { petKind } from './dyret.js';
+import { petAway, petKind } from './dyret.js';
 import { feat } from './laaser.js';
 import { PartyBoard } from './oppdragjungeltavle.js';
 import { play } from './oppgaver.js';
@@ -57,7 +57,7 @@ export class Favours {
 
   // De tre som står for tur. Er alle hjulpet, er det festen, og etter den er det tre nye hver gang.
   // Har du et dyr, spør en fjerde om hjelp fra det.
-  get turn() { return [...this.three, ...(petKind() ? [PET] : [])]; }
+  get turn() { return [...this.three, ...(petKind() && !petAway() ? [PET] : [])]; }
   get three() {
     const { done, partied } = this.saved;
     const left = LIST.filter((f) => !done.includes(f.id));

@@ -8,6 +8,7 @@ import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
 import { beacon, glowOf, hush } from './dypet.js';
 import { tell } from './fortell.js';
+import { FarSong } from './havfjernt.js';
 import { showAngry, showGate } from './sjoport.js';
 import { rollC as roll } from './smaatt.js';
 
@@ -534,7 +535,7 @@ export class Dive {
       const close = 1 - THREE.MathUtils.smoothstep(Math.hypot(item.home.x - game.head.x, item.home.z - game.head.z), ...SHY);
       const help = item === near ? 0.7 * THREE.MathUtils.smoothstep(this.since, ...(game.inVR ? HELP : SOON)) : 0;
       // Hos den som sover, er det mørkt. Der holder det med et svakt skinn.
-      const dark = this.quest.bane.asleep && item.home.distanceTo(this.quest.bane.asleep.at) < 18 ? 0.14 : 1;
+      const dark = this.quest.bane.asleep && item.home.distanceTo(this.quest.bane.asleep.skull) < 19 ? 0.14 : 1;
       const on = this.found.has(item.id) ? 0 : dark * Math.max(close, help);
       b.visible = on > 0.01;
       if (b.visible) b.material.uniforms.uTint.value.set(...glowOf(item.id)).multiplyScalar(7 * on);
@@ -636,7 +637,7 @@ export class Dive {
     if (eel.angry) {
       eel.recall();
       if (!eel.bare) game.say(`${left} left`, 4);
-      else if (this.quest.bane.asleep?.far < 15) { this.later = true; game.say('Now sneak away...', 3); } else this.lastOne();
+      else if (this.quest.bane.asleep?.far < 20) { this.later = true; game.say('Now sneak away...', 3); } else this.lastOne();
       return;
     }
     eel.follow();
@@ -734,7 +735,8 @@ export class Dive {
     const { asleep } = this.quest.bane;
     if (!game.trip && !this.quest.finale) asleep?.update(delta, this);
     // Filmen om den siste perlen venter til du er borte fra den som sover.
-    if (this.later && !(asleep?.far < 15) && !game.trip && !this.quest.finale) { this.later = false; this.lastOne(); }
+    if (this.later && !(asleep?.far < 20) && !game.trip && !this.quest.finale) { this.later = false; this.lastOne(); }
+    if (asleep && !game.trip && !this.quest.finale) (this.far ??= new FarSong()).update(delta, game);
     this.current(delta);
     this.bar(delta);
     this.warn();
