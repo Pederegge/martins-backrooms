@@ -6,6 +6,7 @@ import * as look from './flater.js';
 import { LEVEL, heightAt } from './sjo.js';
 import { Blaze, DARK, PLACES, STEEL, Smoke, number } from './krigsskrog.js';
 import { START, decal } from './skipet.js';
+import { Searchlights, crisp } from './sokelys.js';
 
 const smooth = THREE.MathUtils.smoothstep;
 const [a, b, c] = Array.from({ length: 3 }, () => new THREE.Vector3());
@@ -33,7 +34,7 @@ export function turret(mats) {
     pile.tube([s, 0.5, -3.85], [s, 0.5, -4.2], 0.16, DARK, 12);
   }
   const root = new THREE.Group();
-  root.add(pile.mesh(mats.iron));
+  root.add(pile.mesh(crisp(mats.iron)));
   root.rotation.order = 'YXZ';
   return root;
 }
@@ -87,6 +88,7 @@ export class Navy {
     const shell = new THREE.CylinderGeometry(0.05, 0.17, 9, 8).rotateX(Math.PI / 2);
     const hot = look.prop('#ffb45a', { glow: 2.4 });
     this.shells = Array.from({ length: 14 }, () => { const mesh = new THREE.Mesh(shell, hot); mesh.visible = false; ride.group.add(mesh); return { mesh, goal: new THREE.Vector3(), far: 0 }; });
+    this.beams = new Searchlights(ride.group, 3);
     this.smoke = new Smoke(ride.group, look.shared.uNoise);
     this.blaze = new Blaze(ride.group, look.shared.uNoise);
     this.reset();
@@ -94,6 +96,7 @@ export class Navy {
 
   reset() {
     this.smoke.clear();
+    this.beams.show(false);
     this.blaze.clear();
     this.later = [];      // smellene som kommer etter det første, når noe om bord tar fyr
     this.wait = 0.7;
@@ -164,6 +167,7 @@ export class Navy {
       const ready = this.wait < 0 ? this.ready(t, slam) : [];
       if (ready.length) { this.wait = PACE[t < 0 ? 0 : 1]; this.turn++; this.shoot(ready[(this.turn * 2) % ready.length], goal, t < 0); }
     }
+    this.search(delta, t, slam, near);
     this.burn(delta, t, slam, near);
     for (const f of this.flames) {
       if (!f.visible) continue;
@@ -172,6 +176,19 @@ export class Navy {
       f.visible = f.left > 0;
     }
     for (const s of this.shells) this.fly(s, delta);
+  }
+
+  // Lyskasterne på broene. Før den er oppe, leter de over sjøen, hver i sin takt. De slukner når skipet knekker.
+  search(delta, t, slam, near) {
+    const { ship } = this;
+    [{ fore: ship.fore, slam }, ...this.boats.map((o) => ({ fore: o.fore, slam: o.plan.slam }))].forEach(({ fore, slam: hit }, i) => {
+      const on = near ? 1 - smooth(t, hit, hit + 0.4) : 0;
+      if (on) fore.localToWorld(a.set(0, 7.2, -6.4)); else a.set(0, -50, 0);
+      if (t < 0) { const turn = 0.5 * Math.sin(ship.ride.time * 0.45 + i * 2.1); b.set(this.deep.x + 60 * turn, 1, this.deep.z + 22 + 14 * Math.cos(ship.ride.time * 0.37 + i)); }
+      else b.copy(ship.ride.kraken.head).add(c.set((i - 1) * 3, i ? -9 : -2, 0));
+      this.beams.set(i, a, b, on, delta);
+    });
+    this.beams.show(near && t < slam + 0.5);
   }
 
   // En salve: begge løpene, en flamme og røyk. De treffer kroppen og armene, men biter nesten ikke på. Noen går i sjøen.
@@ -256,5 +273,5 @@ export class Navy {
     ride.roar = 1.2;
   }
 
-  dispose() { for (const o of [...this.boats.map((q) => q.root), ...this.flames, ...this.shells.map((s) => s.mesh), this.smoke.mesh, this.blaze.mesh]) o.removeFromParent(); }
+  dispose() { for (const o of [...this.boats.map((q) => q.root), ...this.flames, ...this.shells.map((s) => s.mesh), this.beams.mesh, this.smoke.mesh, this.blaze.mesh]) o.removeFromParent(); }
 }

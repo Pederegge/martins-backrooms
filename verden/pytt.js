@@ -1,4 +1,4 @@
-// Det aller første: en sølepytt på stien, og apen som ser på deg nede i den mens du spiser en banan. Den er deg.
+// Det aller første: en sølepytt på stien, og apen som ser på deg nede i den mens du spiser en banan. Den er deg. Bananen får du ikke ha i fred, se leder.js.
 //
 // Speilbildet er en kopi av kroppen din som står opp ned under bakken. Først tegnes bakken, så skjæres det et hull i den,
 // så apen, og til slutt legges flaten over hullet igjen. Da trengs ikke noe ekstra bilde, slik lobbyspeilet må ha.
@@ -195,6 +195,17 @@ export class Puddle {
     }
   }
 
+  // Kiki tar bananen fra deg. Fra nå er det hun som flytter den, se snatch i leder.js.
+  take() {
+    this.taken = true;
+    this.over = 0.01;
+    this.copy.visible = false;
+    return this.banana;
+  }
+
+  // Og det siste av den.
+  finishOff() { this.bites = BITES; this.cut(); }
+
   // Hvor langt det er fra hånden til munnen i stua. Armene til apen er lengre enn dine, så avstanden i spillet passer ikke.
   reach(side) {
     const { camera, held } = this.game;
@@ -215,7 +226,7 @@ export class Puddle {
     const t = this.time;
     if (!game.inVR && !this.over) this.tilt(delta, t);
     if (!this.told && t > 0.9) { this.told = 1; tell(game, 'hvem'); }
-    if (this.told === 1 && t > 7 && !this.bites) { this.told = 2; game.say(game.inVR ? 'Eat the banana!' : 'Hold E to eat', 5); }
+    if (this.told === 1 && t > 6 && !this.bites && !this.saved) { this.told = 2; game.say(game.inVR ? 'Eat the banana!' : 'Hold E to eat', 5); }
 
     const hand = this.hold(delta);
     if (hand) this.eat(delta, hand);
@@ -260,7 +271,7 @@ export class Puddle {
   eat(delta, { side, position, direction }) {
     const { game, banana } = this;
     const palm = game.me.figure.bones[`Hånd${side}`];
-    if (!palm) return;
+    if (!palm || this.taken) return;
     // Bananen står på tvers i neven, med toppen opp og litt mot deg.
     const inward = V(side === 'R' ? 1 : -1, 0, 0).applyAxisAngle(V(0, 1, 0), game.me.turn); // mot midten av kroppen, så bananen ikke gjemmer seg bak hånden
     const top = game.inVR ? V(0, 1, 0).applyQuaternion(palm.getWorldQuaternion(q)).lerp(V(0, 1, 0), 0.75).normalize() : V(0, 1, 0).addScaledVector(game.forward, -0.3).addScaledVector(inward, 0.35).normalize();
@@ -270,7 +281,7 @@ export class Puddle {
     const far = game.inVR ? this.reach(side) : 0;
     const near = game.inVR ? far < NEAR : this.lift >= 1;
     this.chewing = Math.max(0, this.chewing - delta);
-    if (this.armed && near && this.bites < BITES) {
+    if (this.armed && near && this.bites < BITES && !this.saved) {
       this.armed = false;
       this.bites++;
       this.chewing = CHEW;
@@ -290,7 +301,7 @@ export class Puddle {
   // Tvillingen under vannet gjør nøyaktig det samme som du gjør.
   reflect(delta) {
     const { game, twin, copy, banana } = this;
-    copy.visible = banana.visible;
+    copy.visible = banana.visible && !this.taken;
     copy.position.copy(banana.position);
     copy.quaternion.copy(banana.quaternion);
     if (!twin) return;
@@ -324,7 +335,7 @@ export class Puddle {
   // Bananen er borte, men speilbildet blir så lenge du er i nærheten. Snurrer du rundt, er apen der fremdeles.
   finish() {
     this.done = true;
-    this.banana.visible = false;
+    if (!this.taken) this.banana.visible = false;
     this.linger(0);
   }
 

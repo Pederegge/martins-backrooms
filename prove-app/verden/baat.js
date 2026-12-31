@@ -202,6 +202,8 @@ export function boatModel(mats, props = null) {
       root.position.y = heightAt(x, z);
       body.rotation.set((heightAt(x, z - 1.5) - heightAt(x, z + 1.5)) * 0.25, 0, (heightAt(x + 0.8, z) - heightAt(x - 0.8, z)) * 0.4);
       this.cord();
+      root.updateMatrixWorld(true);
+      hullAt.value.copy(body.matrixWorld).invert(); // så det ikke står vann inne i den
     },
   };
 }

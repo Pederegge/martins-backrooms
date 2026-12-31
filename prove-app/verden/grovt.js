@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 import { LIGHT } from './svake.js';
 
-const FINE = [34, 20];   // punkter som ligger tettere enn så mange deler av høyden, slås sammen: litt unna, og langt unna
+const FINE = [34, 20, 64]; // punkter som ligger tettere enn så mange deler av høyden, slås sammen: litt unna, langt unna, og store ting man ser hele tiden
 const PATCH = 14;        // men bildet på huden og lyset beholdes der det er sømmer. Det er delt i så mange ruter hver vei
 const AWAY = [4.4, 11];  // så langt unna byttes det, i meter
 const SLACK = 0.6;       // og så mye nærmere må de komme før det byttes tilbake
-const made = [new WeakMap(), new WeakMap()];
+const made = FINE.map(() => new WeakMap());
 
 export function coarse(geometry, level = 0) {
   if (made[level].has(geometry)) return made[level].get(geometry);

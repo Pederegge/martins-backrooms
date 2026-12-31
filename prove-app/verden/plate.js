@@ -44,7 +44,7 @@ export function plate(at, heading) {
 }
 
 // Hånda må ligge på platen litt, så du ikke åpner noe ved et uhell mens du drar deg fram.
-// b er { at, held, bar }. Svarer ja når den er holdt lenge nok.
+// b er { at, held, bar }. Svarer ja når den er holdt lenge nok. Med long tar den så mange sekunder, og med keeps beholder den det du har holdt om du må slippe.
 export function pressed(delta, game, b, hands) {
   let on = null;
   if (game.inVR) {
@@ -59,7 +59,7 @@ export function pressed(delta, game, b, hands) {
     if (aimed && b.held < 1 && (far < CLOSE || held)) game.holdable = { near: far < CLOSE, much: b.held, until: performance.now() + 150 };
   }
   const before = b.held;
-  b.held = THREE.MathUtils.clamp(b.held + (on ? delta / HOLD : -delta * 2.5), 0, 1);
+  b.held = THREE.MathUtils.clamp(b.held + (on ? delta / (b.long ?? HOLD) : b.keeps ? 0 : -delta * 2.5), 0, 1);
   b.bar.scale.x = Math.max(0.001, b.held);
   b.bar.visible = b.held > 0;
   if (b.held !== before) b.front.material.color.setRGB(1 - 0.75 * b.held, 1, 1 - 0.5 * b.held); // hånda blir grønn mens du holder

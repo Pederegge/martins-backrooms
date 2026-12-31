@@ -39,7 +39,7 @@ const CLIMBS = [[36, 45.6, 0.7, 15.6, 1.0], [33, 18.4, 1.05, 20.4, 1.1]];
 
 const NUGGETS = [
   { at: [36, 16.3, 45.6], hint: 'Climb the lookout tree!' },   // i utkikkstreet
-  { at: [51.4, 10.9, 18.6], hint: 'Look under\nthe high deck.' }, // på hyllen under dekket
+  { at: [51.15, 10.9, 18.3], hint: 'Look under\nthe high deck.' }, // på hyllen under dekket
   { at: [33, 21.2, 18.4], hint: 'Climb to the very top!' },   // helt øverst
   { at: [7.4, 13.2, 19.4], hint: 'Look behind the leaves!' },  // bak løvet
   { at: [45.9, 11.1, 59.8], hint: 'Swing to\nthe little deck!' }, // på den lille plassen

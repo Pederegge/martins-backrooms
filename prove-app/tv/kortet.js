@@ -35,7 +35,7 @@ export const nameOfCard = (k) => { const n = card(k).name.replace(/^The /, ''); 
 export const body = (k) => ({ miniboss: 'sag', sagboss: 'sagmann', smaastein: 'golemboss' }[k] ?? k);
 export const pic = (k) => `bilder/${mon(k) ? `m-${k.slice(2)}` : k.startsWith('m_') ? `x-${k.slice(2)}` : ART[k]}.webp`;
 export const priceToGet = (k) => THINGS.find((t) => t.k === k)?.price[0] ?? 0;
-const plain = (k) => ({ evne: 'The ape finds a power card and hits twice as hard for a while.', liv: 'The ape gets one more life.', skall: 'The next monster that attacks slips and falls over.' }[k] ?? card(k).says);
+const plain = (k) => ({ evne: 'The ape picks it up and gets a super power for a while.', liv: 'The ape gets one more life.', skall: 'A monster that walks over it slips and falls.' }[k] ?? card(k).says);
 export const saysOf = (k) => ({ enemy: `${plain(k)}. ${STATS[k.slice(2)]?.[1]} ${STATS[k.slice(2)]?.[1] === 1 ? 'hit' : 'hits'} to beat.`, boss: `${plain(k)}. Can come every fifth wave.`, mut: `${plain(k)}. Lay it on a monster.` }[kindOf(k)] ?? plain(k)).replace(/\.\. /, '. ').replace(/([^.!])$/, '$1.');
 export const face = (k, { more = '', cls = '', tag = 'button', attr = '', get = false, own = null } = {}) => {
   const t = kindOf(k), [a, h] = STATS[k.slice(2)] ?? [];

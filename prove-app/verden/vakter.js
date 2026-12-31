@@ -287,7 +287,7 @@ export class Guard {
     this.position.set(this.x, this.y + 1.15, this.z);
     if (this.body?.file.rough) {
       const { mesh, fine, file: { rough } } = this.body;
-      const far = flat(this, this.game.head);
+      const far = this.coarse ? Infinity : flat(this, this.game.head); // coarse er satt når det er mange av dem, se holdut.js
       if (far > AWAY[1]) {
         for (const [name, points] of Object.entries(fine.attributes)) if (!rough.attributes[name]) rough.setAttribute(name, points); // de samme hjørnene
         mesh.geometry = rough;

@@ -1,6 +1,6 @@
 // Det første minnekortet. Det ligger på veien til den tredje nøkkeldelen i labyrinten, og der forklarer Mango hva det er til.
 import * as THREE from 'three';
-import { CELL } from './bane.js';
+import { CELL, cellIndex } from './bane.js';
 import { gap } from './smaatt.js';
 
 const AFTER = 2;             // så mange nøkkeldeler har du funnet når kortet kommer
@@ -18,7 +18,8 @@ export class FirstCard {
     const ways = items.filter((i) => i.kind === 'bit' && !i.taken).map((i) => help.through(at, i.home)).filter(Boolean).sort((a, b) => a.far - b.far);
     const path = (ways[0]?.path ?? []).slice(STEPS[0], STEPS[1] + 1).filter((p) => {
       const [x, y] = [Math.floor(p.x / CELL), Math.floor(p.z / CELL)];
-      return bane.floorAt(x, y) && !bane.waterAt(x, y) && !bane.things.some((t) => t.x === x && t.y === y);
+      // Der veggen går på skrå, er midten av ruta inne i veggen.
+      return bane.floorAt(x, y) && !bane.waterAt(x, y) && !bane.cornerAt(x, y) && !bane.holeAt(x, y) && !bane.furniture?.crowded(0.6).has(cellIndex(x, y)) && !bane.things.some((t) => t.x === x && t.y === y);
     });
     return path.find((p) => bane.wallsBetween(head.x, head.z, p.x, p.z)) ?? path.at(-1);
   }

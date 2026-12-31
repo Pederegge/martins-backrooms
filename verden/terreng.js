@@ -89,7 +89,7 @@ export class Terrain extends Bane {
     const reach = GRIP * (hung ? 2.2 : 1);
     if (this.grid && y > this.houses.top) return null;
     for (const w of this.near('walls', x, z)) if (!w.slick && y > w[4] - 0.1 && y < w[5] + reach && Terrain.gap(w, x, z) < (w[6] ?? THICK) + reach) return w;
-    for (const f of this.near('floors', x, z)) if (Math.abs(y - f.at(x, z) + 0.12) < 0.16 + reach) return f;
+    for (const f of this.near('floors', x, z)) if (x > f.x0 - reach && x < f.x1 + reach && z > f.z0 - reach && z < f.z1 + reach && Math.abs(y - f.at(x, z) + 0.12) < 0.16 + reach && f.at(x, z) > this.earth(x, z) + 0.5) return f;
     if (!this.climb) return null;
     for (const p of this.pieces) {
       if (x < p.x0 - reach || x > p.x1 + reach || z < p.z0 - reach || z > p.z1 + reach) continue;
@@ -204,7 +204,7 @@ export class Terrain extends Bane {
     const eyes = this.eyes();
     let low = Infinity;
     for (const p of this.pieces) if (!p.solid && x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) { const h = Terrain.heightOf(p, x, z) - 0.35; if (h > eyes - 0.3) low = Math.min(low, h); }
-    for (const f of this.near('floors', x, z)) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) { const h = f.at(x, z) - 0.32; if (h > eyes - 0.3) low = Math.min(low, h); }
+    for (const f of this.near('floors', x, z)) if (!f.ledge && x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) { const h = f.at(x, z) - 0.32; if (h > eyes - 0.3) low = Math.min(low, h); }
     if (!this.grid) for (const r of this.rooms) if (this.within(r, x, z, eyes)) low = Math.min(low, r.high);
     return low;
   }

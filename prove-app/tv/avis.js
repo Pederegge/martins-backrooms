@@ -22,6 +22,7 @@ const STORIES = [
   { kind: 'banan', when: (l) => l.slip, say: ['Banana 1, monster 0', 'Slip of the century', 'Peel good story'], sub: () => 'Experts call it the oldest trick in the jungle.' },
   { kind: 'alarm', when: (l) => l.alarm, say: ['Do not step there!', 'One small step, one big mistake'], sub: () => 'The red plate got the biggest gasp of the night.' },
   { kind: 'redning', when: (l) => l.saved, say: ['Boss with a big heart', 'A gift from above'], sub: () => 'The TV boss saved the show. And the ape.' },
+  { kind: 'spak', when: (l) => l.broke, say: ['APE BREAKS TV STATION', 'The lever is in pieces'], sub: () => 'The TV boss is looking for the handle.' },
   { kind: 'kombo', when: (l) => l.combo, say: ['Pure TV magic', 'Who thinks of these things?'], sub: () => 'Two cards, one idea, millions of happy viewers.' },
   { kind: 'mutant', when: (l) => l.monster, say: ['What IS that thing?', 'Science has gone too far'], sub: () => 'The monster lab says everything is under control.' },
   { kind: 'mange', when: (l, b) => b.b >= 2e6, say: ['THE WHOLE JUNGLE WATCHED', 'Streets empty, sofas full'], sub: (b) => `${crowdText(b.b)} people at the same time.` },
@@ -40,7 +41,7 @@ export function papers(book, { studio = '', theme = null, outfit = null, faces =
   const roll = dice(book.r);
   const names = [...PAPERS].sort((a, b) => a.length * (1 + (book.r.charCodeAt(0) % 5)) % 7 - b.length * (1 + (book.r.charCodeAt(0) % 5)) % 7);
   const page = (s, i) => ({ paper: names[i], head: roll(s.say), sub: s.sub(book), kind: s.kind, face: faces.length ? roll(faces) : null, theme: null });
-  const good = STORIES.filter((s) => s.when(book.l, book));
+  const good = STORIES.filter((s, _, all) => s.when(book.l, book) && !(s.kind === 'lett' && all.find((o) => o.kind === 'grusom').when(book.l, book))); // den kan ikke være både for slem og for snill
   const pages = [...good, ALWAYS].slice(0, 3).map(page);
   while (pages.length < 2) pages.push(page({ ...ALWAYS, say: ['Tomorrow: more monsters'] }, pages.length));
   // Traff apen temaet, er det en egen forside. Det er den eneste gleden av det, ved siden av å være fin.
