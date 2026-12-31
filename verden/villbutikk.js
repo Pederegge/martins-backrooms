@@ -1,5 +1,5 @@
-// Inngangen til den store butikken i den store jungelen, se butikkrom.js. Den står i kanten av leiren: et treskilt mellom to stokker, tak av palmeblader, to lykter, og hatter på stokkene, så man ser hva det er.
-// Man trykker på skiltet, som på tavla ved leirbålet.
+// Inngangen til den store butikken i den store jungelen, se butikkrom.js. Den står ved leirbålet, der man før endret apen på en egen tavle: et treskilt mellom to stokker, tak av palmeblader, to lykter, og hatter på stokkene, så man ser hva det er.
+// Man trykker på skiltet. Alt man kan endre på apen, ligger i butikken.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { ShopRoom, roomy } from './butikkrom.js';

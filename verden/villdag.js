@@ -6,7 +6,6 @@ import { BUILDING } from './bygging.js';
 import { Use } from './bruk.js';
 import { Course } from './egenloype.js';
 import { Hut } from './hytte.js';
-import { CampMirror } from './leirspeil.js';
 import { earn } from './laaser.js';
 import { did, play } from './oppgaver.js';
 import { air } from './ruinlys.js';
@@ -101,8 +100,7 @@ export class Wilderness extends Secret {
     for (const m of [this.critters.mesh, this.critters.fish]) bane.rests.add(m, LAGOON.x, LAGOON.z, 52);
     this.race = new Race(this);
     this.plunge = new Plunge(this);
-    if (!this.first && bane.race) this.style = new CampMirror(this.game, this.group, bane); // bare i jungelen selv, ikke i modusene som spilles her
-    if (bane.race && !first && ShopGate.open) this.gate = new ShopGate(this.game, this.group, bane);
+    if (bane.race && !first && ShopGate.open) this.gate = new ShopGate(this.game, this.group, bane); // bare i jungelen selv, ikke i modusene som spilles her
     if (bane.race && !first) { this.rides = new Rides(this); this.swingway = new Swingway(this); }
     if (bane.race && !first) Object.assign(this, { camp: new CampPlay(this), fort: new Fort(this), village: new Village(this), folk: new ForestFolk(this), join: new JoinIn(this) });
     if (this.join) this.favours = new Favours(this); // tolv aper som trenger hjelp før festen
@@ -111,7 +109,7 @@ export class Wilderness extends Secret {
     if (this.village) this.trifles = new Trifles([...bane.rests.list.map((r) => r.object).filter((m) => /^(bark|wood) \d \d$/.test(m.name)), ...this.village.group.children.filter((m) => m.isMesh && m.position.lengthSq() === 0)]);
     if (first) for (const r of bane.rests.list) if (r.low < Infinity) r.low = -Infinity; // på turen er kameraet andre steder enn hodet ditt, så da hviler ikke skogen
     // Det lille i leiren synes ikke fra landsbyen og tempelet.
-    for (const [m, at = m?.position] of [[this.night.gong, CAMP], [this.night.disc, CAMP], [this.tag.drum, CAMP], [this.style?.root, CAMP], [this.gate?.root, STORE], ...(this.fort?.boards ?? []).map((b) => [b, FORT])]) if (m) bane.rests.add(m, at.x, at.z, 32);
+    for (const [m, at = m?.position] of [[this.night.gong, CAMP], [this.night.disc, CAMP], [this.tag.drum, CAMP], [this.gate?.root, STORE], ...(this.fort?.boards ?? []).map((b) => [b, FORT])]) if (m) bane.rests.add(m, at.x, at.z, 32);
     this.plank = new Plank(this.game, this.top.both);
     if (this.first) { this.story = new Oasis(this); this.hello = ''; this.tag.gate.locked = true; this.spare(); }
   }
@@ -296,7 +294,6 @@ export class Wilderness extends Secret {
     thin(this.tag.bots.map((b) => b.chimp), game.head);
     this.critters.update(delta);
     this.race.update(delta);
-    this.style?.update(delta);
     this.gate?.update();
     this.steps?.update(delta);
     this.camp?.update(delta);
@@ -340,7 +337,6 @@ export class Wilderness extends Secret {
     this.life?.leave();
     this.critters.dispose();
     this.race.dispose();
-    this.style?.dispose();
     this.gate?.dispose();
     this.plunge.leave();
     this.rides?.stop();
