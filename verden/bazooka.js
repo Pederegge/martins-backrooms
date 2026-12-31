@@ -141,7 +141,6 @@ export class Bazooka {
     this.root.add(this.lure, this.arrows);
     this.land = land;
     this.blasts = new (land ? Booms : Blasts)(group, shared.uNoise);
-    this.after = []; // småsmellene som følger etter et treff
     game.sound?.prepare?.('rakettskudd', 'rakettsmell', 'rakettsmell-2', 'rakettsmell-3');
     this.fill(load);
   }
@@ -377,12 +376,11 @@ export class Bazooka {
         return line.closestPointToPoint(t.position, true, new THREE.Vector3()).distanceTo(t.position) < t.radius;
       });
       if (!hit && f.left > 0 && position.y > Math.max(-0.3, this.ground(position.x, position.z))) continue;
-      this.burst(position, hit ? (this.land ? 5.2 : 6.2) : 3.2, Boolean(hit));
+      this.burst(position, hit ? 5.2 : 3.2, Boolean(hit));
       if (hit) hit.hit(position.clone()); else this.onMiss();
       f.mesh.removeFromParent();
       this.flying.splice(this.flying.indexOf(f), 1);
     }
-    for (const a of [...this.after]) if ((a.wait -= delta) < 0) { this.after.splice(this.after.indexOf(a), 1); this.blasts.burst(a.at, a.size, true); }
     this.blasts.update(this.game.head);
   }
 
@@ -391,8 +389,6 @@ export class Bazooka {
     const wet = this.sea !== false && !hit && at.y < 3; // i arenaen er det sand og ikke vann
     this.blasts.burst(at, size, hit, this.land ? this.ground(at.x, at.z) : undefined);
     const { puffs } = this;
-    // Treffer den monsteret i sjøen, går det to smell til inn i kroppen like etter.
-    if (hit && !this.land) for (const [wait, big] of [[0.13, 0.62], [0.3, 0.8]]) this.after.push({ wait, size: size * big, at: at.clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 - 0.1, Math.random() - 0.5).multiplyScalar(size * 0.9)) });
     for (let i = 0; i < 9; i++) { const a = i * 0.7; puffs.puff(at.x, at.y, at.z, size * 0.8, 2, Math.cos(a) * size * 1.2, 1 + 2 * Math.random(), Math.sin(a) * size * 1.2); }
     // I vannet slår den opp en søyle som faller ned igjen.
     if (wet) for (let i = 0; i < 9; i++) puffs.puff(at.x + (Math.random() - 0.5) * 1.6, 0.6 + i * 0.5, at.z + (Math.random() - 0.5) * 1.6, 2.4 + 0.2 * i, 1.5 + 0.08 * i, (Math.random() - 0.5) * 2, 9 + 1.3 * i, (Math.random() - 0.5) * 2);
@@ -404,5 +400,5 @@ export class Bazooka {
     this.game.shudder(hit ? 1 : 0.6, hit ? 480 : 300);
   }
 
-  clear() { for (const f of this.flying) f.mesh.removeFromParent(); this.flying = []; this.after = []; this.blasts.clear(); }
+  clear() { for (const f of this.flying) f.mesh.removeFromParent(); this.flying = []; this.blasts.clear(); }
 }
