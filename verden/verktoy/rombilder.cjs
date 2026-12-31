@@ -1,4 +1,4 @@
-// Lager bilder/butikkrom-4.webp, alle bildene i den store butikken. Kjøres når noe i varer.js, pynt-paa.js, hatter.js, stil.js eller drakt.js er endret.
+// Lager bilder/butikkrom-5.webp, alle bildene i den store butikken. Kjøres når noe i varer.js, pynt-paa.js, hatter.js, stil.js eller drakt.js er endret.
 // node verden/verktoy/rombilder.cjs   (trenger playwright)
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -51,7 +51,7 @@ const PACKS = { godteri: { suit: 'godteridrakt', hat: 'kremtopp' }, pirat: { sui
     }
     return canvas.toDataURL('image/webp', 0.88);
   }, [pictures, CELL, ACROSS]);
-  fs.writeFileSync(path.join(__dirname, '../bilder/butikkrom-4.webp'), Buffer.from(url.split(',')[1], 'base64'));
+  fs.writeFileSync(path.join(__dirname, '../bilder/butikkrom-5.webp'), Buffer.from(url.split(',')[1], 'base64'));
   console.log(pictures.length, 'bilder');
   await browser.close();
   server.close();

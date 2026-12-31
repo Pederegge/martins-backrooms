@@ -89,6 +89,7 @@ export class CastleNet extends Fellowship {
     if (d.a === 'vekk') chapter.fled(number(d.n, 0, 3), Number.isFinite(d.l) ? number(d.l, 0, 10) : undefined);
     if (d.a === 'slatt') chapter.wounded(horde.foes[d.i] ?? null);
     if (d.a === 'stein' && fine(...d.p, ...d.s)) horde.pebble(new THREE.Vector3(...d.p), new THREE.Vector3(...d.s));
+    if (d.a === 'vant' && !chapter.over) { chapter.waves = number(d.w, 0, 999); chapter.won(); }
     if (d.a === 'tapt' && !chapter.over) { chapter.waves = number(d.w, 0, 999); chapter.lost(); }
   }
 
@@ -136,31 +137,38 @@ export class CastleNet extends Fellowship {
   // Et monster slo en av vennene.
   strikes(foe, player) { this.tell('slatt', { i: this.chapter.horde.foes.indexOf(foe) }, player.seat); }
 
-  threw(from, speed) { if (this.company) this.tell('stein', { p: from.toArray().map(short), s: speed.toArray().map(short) }); }
+  threw(from, speed) { if (this.company || this.spy) this.tell('stein', { p: from.toArray().map(short), s: speed.toArray().map(short) }); }
 
   picks(key) { if (this.company && SHARED.includes(key)) this.tell('kort', { k: key }); }
 
   // Spør den som leder. Svarer ja når det var der spørsmålet gikk.
   asks(a, more) { if (!this.follows) return false; this.tell(a, more, this.boss); return true; }
 
-  all(a, more) { if (this.company) this.tell(a, more); this.stated = 0; }
+  all(a, more) { if (this.company || this.spy) this.tell(a, more); this.stated = 0; }
 
   update(delta) {
     super.update(delta);
     if (!this.leads || !this.company || (this.streamed -= delta) > 0) return;
     this.streamed = MOVES;
-    this.tell('er', { l: this.chapter.horde.foes.flatMap((f, i) => (f.up && f.life > 0 ? [f.row(i)] : [])) });
+    this.tell(...this.moves);
   }
+
+  get moves() { return ['er', { l: this.chapter.horde.foes.flatMap((f, i) => (f.up && f.life > 0 ? [f.row(i)] : [])) }]; }
 
   lead(delta) {
     if ((this.stated -= delta) > 0) return;
     this.stated = STATE;
+    const { stand } = this;
+    if (stand) this.tell('stand', stand);
+  }
+
+  get stand() {
     const { chapter } = this;
     const { horde, defence } = chapter;
-    if (chapter.over || chapter.after) return;
-    this.tell('stand', {
+    if (chapter.over || chapter.after) return null;
+    return {
       g: this.run, s: chapter.state, w: chapter.waves, h: short(chapter.health), b: chapter.bananas, v: short(chapter.left), t: short(chapter.played), n: horde.felled, r: horde.left, f: chapter.fresh ?? null, e: chapter.lesson, m: this.tide.level,
       q: horde.queue, l: horde.lanes, p: defence.slots.filter((s) => !s.bench).map((s) => [s.kind, s.level, short(s.health), s.end]),
-    });
+    };
   }
 }
