@@ -67,6 +67,7 @@ export class TvShow {
   get mine() { return this.seat !== null && this.host === this.room.seat; }
   get waiting() { return TV && this.seat === null && this.asks.size > 0; }
   get on() { return this.seat !== null; }
+  get able() { return TV || this.on || this.always === true; } // always: mot en datastyrt ape, se tvalene.js
 
   came(seat, me) {
     if (!TV || this.shut > 0) { this.room.tell('tv', { a: TV ? 'nei' : 'av' }, seat); return; }

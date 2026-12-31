@@ -38,6 +38,7 @@ game.context.suspend();
 game.renderer.render = () => {};
 
 const { room, tv } = game.together;
+tv.always = true;
 Object.defineProperties(room, { inside: { get: () => true }, alone: { get: () => true } });
 for (const what of ['post', 'pose', 'back', 'dress', 'sayOwner', 'leave', 'leaveOpen']) room[what] = () => {};
 Object.assign(room, { state: 'inne', seat: HOST, boss: HOST });
