@@ -141,7 +141,7 @@ Also through portals.`, 3.5); }
   // Gestene på tastaturet.
   signed(id) {
     const near = this.facing(FIVE + 0.5);
-    if (id === 'wave' || id === 'five') { if (near) this.five(near); else this.wave(); return; }
+    if (id === 'wave') { if (near) this.five(near); else this.wave(); return; }
     const w = { chest: 'bryst', thumb: 'tommel', clap: 'klapp' }[id];
     if (!w) return;
     const { head } = this.game;

@@ -17,7 +17,6 @@ import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, 
 import { LEAF, leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildToys } from './lekebygg.js';
-import { chuteAt } from './lekekart.js';
 import { buildSwing } from './svingbygg.js';
 import { buildFerd } from './villferdbygg.js';
 import { buildTop } from './toppbygg.js';
@@ -517,7 +516,7 @@ function camp(chunks, group, race) {
   // Skiltene står der stiene begynner, vendt mot midten.
   for (const [x, z, name, ink] of [[73.3, 75.4, 'LAGOON', '#9fe8ff'], ...(race ? [[67.4, 86.4, 'TREETOPS', '#d3b8ff']] : []), [68.6, 81, BUILDING ? 'BUILD HERE' : 'VILLAGE', '#ffe08a'], [82.4, 78.8, 'BIG TREES', '#b9f08a'], [81.4, 90, 'MUSHROOMS', '#ffb09a'], [70.4, 90.6, 'RUINS', '#e6dcc0'], [78.6, 90.4, 'TREE RACE', '#ffd257']]) post(x, z, Math.atan2(CAMP.x - x, CAMP.z + 0.6 - z), [name], ink);
   // Flagg mellom stolper rundt plassen.
-  const spots = [[69.5, 86.6], [70.8, 77.6], [79.2, 76.6], [83.6, 83.4]]; // på denne siden av rutsjebanen, så snora ikke går gjennom den
+  const spots = [[69.5, 86.6], [70.8, 77.6], [79, 73.6], [83.6, 83.4]];
   for (const [x, z] of spots) pole(bark, [x, ground.at(x, z) - 0.2, z], [x, ground.at(x, z) + 3.3, z], 0.07, [0.85, 0.75, 0.6], 8);
   for (let k = 0; k + 1 < spots.length; k++) {
     const [[ax, az], [bx, bz]] = [spots[k], spots[k + 1]];
@@ -675,7 +674,6 @@ export class Meadow {
       if (!glade && flock(x, z, 11) + 0.5 * lush < 0.3 * roll(i * 4.7)) continue; // her og der er det åpent
       const size = (glade ? 0.28 : [0.6, 0.95, 0.85, 0.95][kind]) * (0.6 + 0.65 * roll(i * 5.1) + 0.55 * roll(i * 6.7) ** 5) * (path < 3 ? 0.62 : 1 + 0.3 * lush);
       if (!glade && crowded(x, z, size * [1.0, 1.35, 0.8, 1.1][kind])) continue;
-      if (chuteAt(x, z, 0.75 + 0.6 * size) < y + 1.1 * size + 0.1) continue; // ingen blader opp gjennom rutsjebanen
       const key = `${Math.floor(x / 8)} ${Math.floor(z / 8)}`;
       if (!this.cells.has(key)) this.cells.set(key, []);
       this.cells.get(key).push({ kind, x, y: y - 0.04, z, size, turn: roll(i) * 6.28, hue: 0.5 * flock(x, z, 3) + 0.5 * roll(i * 2.9), tone: 0.7 + 0.5 * roll(i * 7.7), tall: 0.8 + 0.4 * roll(i * 9.1) });

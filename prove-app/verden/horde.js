@@ -2,6 +2,7 @@
 // De bruker figurene til de vanlige monstrene. Kommer du nær, går de etter deg. Stiene og murene er i borg.js og forsvar.js.
 import * as THREE from 'three';
 import { attackOf } from '../monstre/angrep.js';
+import { between as roomFor } from '../monstre/avstand.js';
 import { loadFigure } from '../monstre/figur.js';
 import { Monster } from '../monstre/monster.js';
 import { LANES } from './borg.js';
@@ -296,7 +297,7 @@ class Foe {
       dx += Math.sin(a) * (1 - off / room);
       dz += Math.cos(a) * (1 - off / room);
     };
-    for (const o of horde.foes) if (o !== this && o.there && Math.abs(o.h - this.h) < 1) from(o, 0.5 * (o.size + this.size));
+    for (const o of horde.foes) if (o !== this && o.there && Math.abs(o.h - this.h) < 1) from(o, 0.95 * roomFor(o.m.kind, this.m.kind));
     if (Math.abs(horde.core.h - this.h) < 1) from(horde.core, 0.5 + 0.35 * this.size);
     if (dx || dz) this.shift(dx * 2.2 * delta, dz * 2.2 * delta);
   }
@@ -464,7 +465,7 @@ class Foe {
     for (const o of horde.foes) {
       if (o === this || !o.there || Math.abs(o.h - this.h) > 1) continue;
       const off = gap(o, this);
-      const room = 0.55 * (o.size + this.size);
+      const room = roomFor(o.m.kind, this.m.kind);
       if (off < room && off > 0.01) { dx += ((this.x - o.x) / off) * (1 - off / room) * 1.2; dz += ((this.z - o.z) / off) * (1 - off / room) * 1.2; }
     }
     const pace = breed.speed * (this.quick ?? 1) * horde.haste * (horde.mad ?? 1) * this.slow * (this.loot ? FLEE : 1 + (HASTY - 1) * Math.min(1, Math.max(0, (this.out - FAR) / 6)));

@@ -92,18 +92,15 @@ export class Lever {
       }
     } else if (far < NEAR) {
       const to = grip.clone().sub(game.head).normalize();
-      if (game.keys.has('Space') || game.keys.has('KeyE') || game.keys.has('Enter') || (game.mouseDown && to.dot(game.forward) > 0.8)) { this.value += delta / 0.8; pulled = true; }
+      if (game.keys.has('Space') || game.keys.has('Enter') || (game.mouseDown && to.dot(game.forward) > 0.8)) { this.value += delta / 0.8; pulled = true; }
     }
     // Sperrehakene holder den der du slapp, og tikker når den går forbi dem.
     if (!pulled && this.value < 0.15) this.value = Math.max(0, this.value - delta * 0.5);
     const tooth = Math.floor(this.value * 9);
     if (tooth > (this.tooth ?? 0)) { game.shudder(0.35 + this.value * 0.4, 30); game.sound.from('metall', grip.toArray(), { level: 0.3, rate: 2, reach: 2 }); }
     this.tooth = tooth;
-    // Slapp du den på veien ned, får du vite at den skal helt ned.
-    if (pulled) this.pulling = true;
-    else if (this.pulling && this.value < 0.6) { this.pulling = false; if (this.value > 0.02) game.say('Keep going!\nPull it all the way down.', 3); }
     // Det siste stykket faller den på plass av seg selv.
-    if (this.value >= 0.6) this.value = Math.min(1, this.value + delta * 2.2);
+    if (this.value >= 0.82) this.value = Math.min(1, this.value + delta * 2.2);
     if (this.value >= 1) this.done = true;
     this.show();
     return this.done;

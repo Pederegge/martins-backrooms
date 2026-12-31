@@ -9,6 +9,7 @@ const HIGH = 3072;        // høyden på bildet alle skiltene tegnes i
 // Hvert skilt, som linjer med tekst og størrelse. Lisensene (CC BY) krever at de som tok opp apene og fiolinistene, er nevnt.
 const SIGNS = [
   null, // logoen
+  [['Starring', 56], ['Ace the Ape', 124], ['with Bo, Kiki and Pip', 66]],
   [['Ideas, maps and monsters', 56], [MAKER, 124]],
   [['Made one slow Christmas', 56], ['together with', 56], [HELPER, 124]],
   [['Playtesters', 56], ...TESTERS.map((line) => [line, 92])],

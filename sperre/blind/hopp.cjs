@@ -16,8 +16,8 @@ exports.freeMango = async (s) => {
   await s.run(3, { until: 'game.quest.way.cage.free' });
   await s.ev(() => T.keys());
   if (!await s.ev(() => T.game.quest.way.cage.free)) throw new Error('Buret til Mango gikk ikke opp');
-  await s.run(35, { until: "game.quest.way.cage.state !== 'ut'" });
+  await s.run(20, { until: "game.quest.way.cage.state !== 'ut'" });
   await s.ev(() => { const { door } = T.game.quest.way.cage; return T.walk(door.x, door.z, { limit: 40, near: 1.5 }); });
-  await s.run(25, { until: 'game.quest.way.cage.opened' });
+  await s.run(12, { until: 'game.quest.way.cage.opened' });
   if (!await s.ev(() => T.game.quest.way.cage.opened)) throw new Error('Døra i lobbyen gikk ikke opp');
 };

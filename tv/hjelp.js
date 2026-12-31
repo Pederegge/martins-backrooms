@@ -7,7 +7,7 @@ const READ = 8;      // så lenge står et hint som bare skal leses
 const PLAYS = ['neste', 'en', 'mutant', 'lyd', 'port', 'lys', 'monster'];
 
 const GOALS = {
-  arena: 'Drag monsters onto the sand. A great fight, but keep the ape alive!',
+  arena: 'Send in monsters and make it a great fight. Keep the ape alive!',
   boss: 'One boss after another. Keep the ape alive, and the crowd on its feet!',
   build: 'Monsters steal the coconuts. You build towers, the ape fights!',
   halls: 'The ape is looking for the way out. Make it exciting to watch!',
@@ -16,16 +16,16 @@ const GOALS = {
 const holds = (hand, ...ks) => ks.some((k) => hand.includes(k));
 const fights = (d) => d.x?.s === 'slag';
 const HINTS = [
-  { k: 'bygg', at: ['build'], near: 'kort', says: 'Drag a tower out to a glowing circle', when: (d) => !d.x.d?.length, acts: ['bygg'] },
+  { k: 'bygg', at: ['build'], near: 'kort', says: 'Drag a tower out to a glowing spot', when: (d) => !d.x.d?.length, acts: ['bygg'] },
   { k: 'klar', at: ['build'], near: 'start', says: 'Ready? Start the wave. More towers can come later', when: (d) => d.x.d?.length > 0 && !fights(d), acts: ['klar'] },
-  { k: 'hent', at: ['build'], near: 'kart', says: 'Scrap on the ground! Tell the ape to go and get it', when: (d) => d.x.j?.length > 0, acts: ['hentet'] },
+  { k: 'hent', at: ['build'], near: 'kart', says: 'Bananas on the ground! Tell the ape to go and get them', when: (d) => d.x.j?.length > 0, acts: ['hentet'] },
   { k: 'liv', at: ['arena', 'boss', 'halls'], near: 'kort', says: 'The ape is in trouble! Send in the extra life', when: (d, hand) => d.h <= 2 && holds(hand, 'liv'), acts: ['liv'] },
   { k: 'dra', at: ['arena', 'boss'], near: 'kort', says: 'Drag a monster onto the sand. The ape has to fight it', when: (d, hand) => hand.some((k) => k?.startsWith('a_')), acts: PLAYS },
   { k: 'kort', at: ['halls'], near: 'kort', says: 'Tap a card, then tap the map where it should happen', when: () => true, acts: PLAYS },
-  { k: 'oyne', at: ['arena', 'boss', 'build'], near: 'bytte', says: 'Tap the TV to see it big', when: (d) => fights(d) && !globalThis.document?.querySelector('#oyne')?.hidden, acts: ['oyne'] },
+  { k: 'oyne', at: ['arena', 'boss', 'build'], near: 'bytte', says: 'Tap the round gold button to see what the ape sees', when: fights, acts: ['oyne'] },
   { k: 'opp', at: ['build'], near: 'kart', says: 'Tap a tower to make it stronger', when: (d) => (d.x.d ?? []).some((o) => o[6] && o[6] <= d.x.g[2]), acts: ['opp'] },
   { k: 'sti', at: ['build'], near: 'kort', says: 'Drag a monster onto a path. Harder waves bring more viewers', when: (d, hand) => d.n > 0 && !fights(d) && hand.some((k) => k?.startsWith('a_')), acts: PLAYS },
-  { k: 'mynter', at: ['arena', 'boss', 'build', 'halls'], near: 'mynter', says: 'Monsters cost coins. You get more when more people watch', when: (d) => fights(d) || d.g === 'uendelig' },
+  { k: 'mynter', at: ['arena', 'boss', 'build', 'halls'], near: 'mynter', says: 'Cards cost coins. You get more when more people watch', when: (d) => fights(d) || d.g === 'uendelig' },
   { k: 'seere', at: ['arena', 'boss', 'build', 'halls'], near: 'seere', says: 'Close calls bring viewers. Too easy, and they switch off', when: (d) => fights(d) || d.g === 'uendelig' },
 ];
 

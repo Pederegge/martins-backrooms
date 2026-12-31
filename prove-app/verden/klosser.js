@@ -2,6 +2,7 @@
 // Noen klosser kommer og går, noen smuldrer når du står på dem, og noen har noe inni seg hvis du dunker hodet eller hånden i dem.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { blockLand } from './langtned.js';
 import { Height, Secret, finish, fling } from './hemmelig.js';
 import { sign } from './skilt.js';
 import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
@@ -14,7 +15,7 @@ import { rollB as roll } from './smaatt.js';
 const [WIDE, LONG] = [60, 70];
 const START = { x: 14, y: 29, turn: 0 };
 
-MOODS.klosser = { low: [0.4, 0.62, 0.9], glow: [0.95, 0.88, 0.78], high: [0.07, 0.25, 0.68], sun: [1.75, 1.5, 1.12], soft: [0.52, 0.6, 0.72], way: [-0.5, 0.72, 0.48], thick: 0.0055 };
+MOODS.klosser = { low: [0.4, 0.62, 0.9], glow: [0.95, 0.88, 0.78], high: [0.07, 0.25, 0.68], sun: [1.75, 1.5, 1.12], soft: [0.52, 0.6, 0.72], way: [-0.5, 0.72, 0.48], thick: 0.0034 };
 
 // Klossene: x0, x1, y0, y1, z0, z1 og hva de er laget av. Alt er i hele meter, og du kan stå på alt.
 const BLOCKS = [
@@ -172,16 +173,16 @@ async function build(bane, renderer) {
     }
     if (i % 2) {
       lay(away, new THREE.CylinderGeometry(0.45, 0.5, 3, 10), [cx + 0.5, cy + 2.5, cz + 0.5], '#a87446');
-      ['#4f9a63', '#e9b444', '#e3764f'].forEach((colour, k) => lay(away, new THREE.ConeGeometry(2.6 - 0.6 * k, 2.4, 16), [cx + 0.5, cy + 4.6 + 1.5 * k, cz + 0.5], colour));
+      ['#4f9a63', '#e9b444', '#e3764f'].forEach((colour, k) => lay(away, new THREE.ConeGeometry(2.6 - 0.6 * k, 2.4, 10), [cx + 0.5, cy + 4.6 + 1.5 * k, cz + 0.5], colour));
     }
   }
   const pile = all.into(new Pile());
   // Blomster av tre: en pinne, en skive og en knott.
   const flower = (x, y, z, seed) => {
     const high = 0.22 + 0.22 * roll(seed * 3);
-    lay(round, new THREE.CylinderGeometry(0.022, 0.022, high, 5, 1, true), [x, y + high / 2, z], '#4f8a4a');
-    lay(round, new THREE.CylinderGeometry(0.1, 0.1, 0.045, 9), [x, y + high, z], ['#e2607c', '#f0f0ea', '#5f8fd0', '#e8794a'][Math.floor(roll(seed * 7) * 4)], { turn: [0.3 * (roll(seed) - 0.5), 0, 0.3 * (roll(seed * 5) - 0.5)] });
-    lay(round, new THREE.SphereGeometry(0.042, 6, 4), [x, y + high + 0.03, z], '#f2c13c');
+    lay(round, new THREE.CylinderGeometry(0.022, 0.022, high, 4, 1, true), [x, y + high / 2, z], '#4f8a4a');
+    lay(round, new THREE.CylinderGeometry(0.1, 0.1, 0.045, 7), [x, y + high, z], ['#e2607c', '#f0f0ea', '#5f8fd0', '#e8794a'][Math.floor(roll(seed * 7) * 4)], { turn: [0.3 * (roll(seed) - 0.5), 0, 0.3 * (roll(seed * 5) - 0.5)] });
+    lay(round, new THREE.SphereGeometry(0.042, 5, 3), [x, y + high + 0.03, z], '#f2c13c');
   };
   for (const [n, [x0, x1, , y1, z0, z1, kind]] of BLOCKS.entries()) if (kind === 'gress') for (let i = 0; i < (x1 - x0) * (z1 - z0) * 0.17; i++) {
     const [x, z] = [x0 + (x1 - x0) * roll(i * 1.3 + n), z0 + (z1 - z0) * roll(i * 2.9 + n)];
@@ -193,6 +194,7 @@ async function build(bane, renderer) {
   // Skyene har flat bunn og hauger oppå, store i midten og små ytterst.
   const clouds = new Pile();
   for (let i = 0; i < 24; i++) {
+    if (i > 3 && i < 15) continue; // bare noen få under deg, så du ser landet helt der nede
     const [cx, cy, cz] = [-50 + 160 * roll(i * 1.9), i < 15 ? -9 - 6 * roll(i) : 30 + 9 * roll(i), -50 + 170 * roll(i * 2.7)];
     const big = 0.85 + 0.6 * roll(i * 4.1);
     for (const [k, [x, z, r]] of [[0, 0, 4.4], [-4.3, 0.8, 3.1], [4.1, -0.6, 3.4], [-7.4, -0.3, 1.9], [7.3, 0.7, 2.1], [1.4, 3, 2.8], [-1.8, -2.9, 2.9]].entries()) {
@@ -222,7 +224,7 @@ async function build(bane, renderer) {
   const toy = (kind, x, y, z, n) => {
     const [c, s] = [Math.cos(n), Math.sin(n)], put = (g, a, up, b, colour, turn = [0, n, 0]) => lay(round, g, [x + a * c + b * s, y + up, z - a * s + b * c], colour, { turn });
     if (kind === 0) { for (const [k, r] of [0.3, 0.2].entries()) put(new THREE.TorusGeometry(r, 0.047, 4, 7, Math.PI), 0, 0.02, 0, hue(n + k)); }
-    else if (kind === 1) { for (let k = 0; k < 4; k++) put(new THREE.CylinderGeometry(0.17 - 0.035 * k, 0.185 - 0.035 * k, 0.075, 9), 0, 0.04 + 0.08 * k, 0, hue(n * 3 + k)); put(new THREE.SphereGeometry(0.05, 7, 5), 0, 0.37, 0, '#f3ead6'); }
+    else if (kind === 1) { for (let k = 0; k < 4; k++) put(new THREE.CylinderGeometry(0.17 - 0.035 * k, 0.185 - 0.035 * k, 0.075, 8), 0, 0.04 + 0.08 * k, 0, hue(n * 3 + k)); put(new THREE.SphereGeometry(0.05, 7, 5), 0, 0.37, 0, '#f3ead6'); }
     else if (kind === 2) { put(new THREE.LatheGeometry([[0, 0], [0.16, 0.16], [0.17, 0.2], [0.03, 0.23], [0.025, 0.34], [0, 0.35]].map((q) => new THREE.Vector2(...q)), 12), 0, 0.03, 0, hue(n), [0.42, n, 0]); }
     else if (kind === 3) { for (let k = 0; k < 6; k++) put(new THREE.BoxGeometry(0.035, 0.22, 0.11), k * 0.13 - 0.33, 0.105 - (k > 3 ? 0.025 : 0), 0, k % 2 ? '#f3ead6' : hue(n), [0, n, k > 3 ? -0.55 : 0]); }
     else { put(new THREE.BoxGeometry(0.26, 0.22, 0.22), 0, 0.11, 0, '#f3ead6'); put(new THREE.CylinderGeometry(0.0, 0.22, 0.16, 4), 0, 0.3, 0, hue(n), [0, n + 0.785, 0]); put(new THREE.BoxGeometry(0.07, 0.12, 0.01), 0, 0.06, 0.113, '#7a5230'); }
@@ -235,7 +237,7 @@ async function build(bane, renderer) {
   }
   const ground = pile.mesh(mat);
   const sky = clouds.mesh(airy(1.15));
-  group.add(ground, far.into(away, 0).mesh(airy(0.95)), sky);
+  group.add(ground, far.into(away, 0).mesh(airy(0.95)), sky, blockLand());
   const king = new BlockKing(KING, mat, Blocks);
   const hoppers = new Hoppers(MEADOWS, [cu, cv], map);
   const fallsAt = [9, 7.96, 42.02];

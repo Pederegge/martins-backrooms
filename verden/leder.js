@@ -2,12 +2,10 @@
 // og Bo løfter bort steinen som ligger i veien. Du blir kjent med dem én om gangen, og hver av dem viser det den er god på.
 // De gjør alt først, så du ser hvordan, og til slutt løper dere gjennom løvet og ut i den store jungelen, se oase.js.
 import * as THREE from 'three';
-import { SETS, leapAt } from './ape.js';
 import { FRIENDS, Mate } from './apeliv.js';
 import { tell } from './fortell.js';
 import { CURTAIN, LOG } from './jungel.js';
 import { solid } from './kosmos.js';
-import { wear } from './pynt.js';
 import { FACING, SOFT, SUN } from './sitteplass.js';
 import { gap, roll } from './smaatt.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
@@ -24,7 +22,6 @@ const THROWN = { x: 26.6, z: 41.4 };              // og der Bo kaster den
 const AWAITS = [{ x: 28.9, z: 46.4, close: 0.6 }, { x: 32.6, z: 47.6, close: 0.6 }, { x: 31.2, z: 44.7, close: 0.6 }]; // der de er mens du ser i pytten
 const [TAKES, LIFTED, THROWS, LANDS] = [0.6, 1.3, 1.9, 2.6]; // sekunder: han får tak, den er over hodet, han kaster, og den lander
 const PROUD = 1.8;         // sekunder Bo er stolt etterpå
-const HANGS = [0.55, -0.75, 0.2, 0.6, 0.05]; // beina i lianen, se leapAt
 const smooth = THREE.MathUtils.smoothstep;
 
 // De vinker bare innimellom, og bare når du står stille. Ellers sitter de og ser seg rundt (Peder 27.12.2026: det var slitsomt når Kiki vinket hele tiden).
@@ -42,9 +39,8 @@ export class Friend extends Mate {
     act.high = 0.95 * Math.sin(Math.PI * t);
     this.turn(delta, act.to.x, act.to.z, 9);
     if (t >= 1) return null;
-    const leap = leapAt(0.16 + 0.84 * t, act.form ??= []);
-    const [out, up, ahead] = leap.slice(5);
-    return { leap, look: this.eye, hands: { L: this.at(out, up, ahead), R: this.at(-out, up, ahead) } };
+    const hand = (s) => this.at(s * 0.3, 0.75 + 0.2 * Math.sin(Math.PI * t), 0.25);
+    return { moving: true, look: this.eye, hands: { L: hand(1), R: hand(-1) } };
   }
 
   // Et sprang i lufta fra der den er til act.to, som { x, z, h }. act.arch er hvor høyt buen går, og act.need sekundene det tar. act.dips er sant når den svinger seg i en liane: da går det ned i en bue først.
@@ -54,8 +50,7 @@ export class Friend extends Mate {
     const { to, dips } = act;
     act.held = true;
     act.need ??= dips ? 1.5 : 0.4 + 0.09 * gap(from, to) + 0.07 * Math.abs(to.h - from.h);
-    const whole = Math.min(1, act.time / act.need);
-    const t = dips ? whole : Math.max(0, (whole - SETS) / (1 - SETS)); // først tar den sats
+    const t = Math.min(1, act.time / act.need);
     const k = dips ? smooth(t, 0, 1) : t;
     chimp.x = from.x + (to.x - from.x) * k;
     chimp.z = from.z + (to.z - from.z) * k;
@@ -63,12 +58,9 @@ export class Friend extends Mate {
     act.clear?.(chimp); // til siden for deg, så ingen flyr gjennom hodet ditt
     const at = act.eyes ?? to; // spretter den på stedet, ser den på deg
     this.turn(delta, at.x, at.z, 12);
-    if (whole === 1) { chimp.ground = to.h; return null; }
-    if (dips) return { leap: HANGS, hands: { L: this.at(0.07, 1.25, 0.1), R: this.at(-0.07, 1.15, 0.1) } };
-    const leap = leapAt(whole, act.form ??= []);
-    const [out, up, ahead] = leap.slice(5);
-    const wave = act.eyes ? 0.22 * Math.sin(act.time * 11) * smooth(whole, 0.2, 0.35) * (1 - smooth(whole, 0.75, 0.9)) : 0; // og vinker
-    return { leap, mood: 'laugh', hands: { L: this.at(out, up, ahead), R: this.at(-out, up + (act.eyes ? 0.25 : 0) * smooth(whole, 0.2, 0.35) * (1 - smooth(whole, 0.75, 0.9)) + wave, ahead) } };
+    if (t === 1) { chimp.ground = to.h; return null; }
+    const wave = act.eyes ? 0.35 * Math.sin(act.time * 11) : 0.1 * Math.sin(act.time * 14); // og vinker
+    return { moving: true, hands: dips ? { L: this.at(0.07, 1.25, 0.1), R: this.at(-0.07, 1.15, 0.1) } : { L: this.at(0.42, 0.8 + wave, 0.1), R: this.at(-0.42, 0.8 - wave, 0.1) } };
   }
 
   // Holder i lianen som går rett opp.
@@ -148,12 +140,7 @@ export class Friend extends Mate {
   }
 }
 
-// Bare i åpningen. Pip har laptopen på ryggen, så du har sett den før den blir borte.
-export const friends = (file, light, group, place, sound, spots) => FRIENDS.map((who) => {
-  const m = Object.assign(new Friend(file, light, group, place, { x: spots[who.id][0], z: spots[who.id][1], heading: who.id, who, legs: true, sound }), { id: who.id });
-  if (who.name === 'Pip') wear(m.chimp, 'laptop');
-  return m;
-});
+export const friends = (file, light, group, place, sound, spots) => FRIENDS.map((who) => Object.assign(new Friend(file, light, group, place, { x: spots[who.id][0], z: spots[who.id][1], heading: who.id, who, legs: true, sound }), { id: who.id }));
 
 // Den aller første gangen du møter en av dem, forteller Mango hvem det er, se fortell.js.
 export function present(cuddle, m) {

@@ -106,19 +106,6 @@ export function groundMap(bane, light, lines) {
   return map;
 }
 
-// Tråkker ned gress og blomster rundt noe som settes på bakken etterpå.
-export function trample(map, x, z, wide = 0.6) {
-  const { data } = map.image;
-  const step = WIDE / FINE, many = Math.ceil((wide + 0.4) / step);
-  const [mx, mz] = [Math.floor(x / step), Math.floor(z / step)];
-  for (let j = Math.max(0, mz - many); j <= Math.min(FINE - 1, mz + many); j++) for (let k = Math.max(0, mx - many); k <= Math.min(FINE - 1, mx + many); k++) {
-    const i = (j * FINE + k) * 4 + 1;
-    const worn = 1 - THREE.MathUtils.smoothstep(Math.hypot((k + 0.5) * step - x, (j + 0.5) * step - z), wide, wide + 0.4);
-    data[i] = THREE.DataUtils.toHalfFloat(Math.max(THREE.DataUtils.fromHalfFloat(data[i]), worn));
-  }
-  map.needsUpdate = true;
-}
-
 const TINT = 'vec3(0.65, 1.0, 0.87)'; // skumringen i lys.js, målt mot det grønne
 
 function instanced(g, many, attributes = {}) {
@@ -268,13 +255,13 @@ function meadow(bane, light, ground, lines) {
     uniforms: look.shared, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
       attribute vec4 place, tint; attribute vec2 part;
-      uniform sampler2D uGround; uniform float uTime, uDay, uLow; uniform vec3 uDaylight;
+      uniform float uTime, uDay, uLow; uniform vec3 uDaylight;
       varying vec3 vColour; varying float vDist;
       ${look.PUSH}
       ${look.SUN}
       void main() {
         vDist = distance(place.xyz, cameraPosition);
-        float s = place.w, tall = (0.2 + 0.2 * fract(s * 7.0)) * smoothstep(24.0, 18.0, vDist) * step(textureLod(uGround, place.xz / ${WIDE.toFixed(1)}, 0.0).g, 0.6);
+        float s = place.w, tall = (0.2 + 0.2 * fract(s * 7.0)) * smoothstep(24.0, 18.0, vDist);
         if (tall < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
         vec3 p = position;
         float r = length(p.xz);

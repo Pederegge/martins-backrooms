@@ -9,12 +9,13 @@ import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
 import { earn, feat } from './laaser.js';
-import { Max, hasMax } from './max.js';
+import { callPartner, hasPartner } from './kampdyr.js';
 import { Offering } from './ofring.js';
 import { Headsman } from './boddel.js';
 import { Hack } from './hacking.js';
 import { IllusionFilm } from './illusjonsfilm.js';
 import { FindFilm } from './oppdagelse.js';
+import { shaft } from './mellomfilm.js';
 import { fetchReel } from './kino.js';
 import { loaded, piece } from './teknikk.js';
 import { readySwordParts } from '../monstre/sverd.js';
@@ -46,6 +47,8 @@ const RISEN = 4.5;    // så lenge har du bøddelen for deg selv, før vaktene s
 const LANDS = [[-1.7, -1.1], [1.7, -0.9], [-0.7, -2.6], [1, -2.9]]; // der vennene havner når dere kastes ned, målt fra deg
 const REST = 3.5;     // sekunder mellom delen er tatt og neste bølge
 const NUDGE = 14;    // sekunder før du får et hint til
+const [HOVERS, RISES] = [0.55, 1.6]; // så høyt over steinen svever delen, og så lenge bruker den opp
+const SIZES = { sverddel: 1.9, blaster: 1.6 }; // og så stor er den, så den synes langt unna
 const [LINGERS, DRIFTS] = [20, 1.4]; // så lenge ligger delen og venter. Så kommer den til deg, i meter i sekundet, for kampen går ikke videre uten
 const [BREATH, MARVEL] = [2.4, 4]; // sekunder fra den siste er slått til filmen, og til reisen prøves igjen hvis den ikke gikk
 // Hver gang du mister et liv i en bølge, går den litt roligere for seg: lengre varsel, lengre pauser og færre oppe samtidig.
@@ -72,7 +75,13 @@ export class Fight {
   constructor(quest, spot, wave = 0, { owed = false, friends, falls = 0, left = null, boss = Infinity, cut = 0 } = {}) {
     wave = Math.min(wave, WAVES.length);
     this.quest = quest;
-    this.spot = spot;          // der delene til sverdet dukker opp
+    this.shore = spot;         // foran steinen, der bazookaen ligger
+    this.spot = this.onStone(spot); // der delene til sverdet dukker opp
+    this.beam = shaft();
+    this.beam.visible = false;
+    this.beam.position.set(this.spot.x, 0, this.spot.z);
+    this.beam.scale.set(2.6, 7, 1);
+    quest.group.add(this.beam);
     this.whirl = 1;            // det er bare to deler til sverdet her: snurreangrepet kommer med den første
     this.storm = 2;            // og lynet med den siste
     this.wave = wave;          // hvor mange bølger som har begynt, med bossen
@@ -90,15 +99,15 @@ export class Fight {
     const ids = free ? [0, 1, 2] : THROWN;
     this.cut = free ? 3 : cut;
     this.friends = quest.friends = new Friends(quest, LANDS.map(([a, b]) => [x + a, z + b]), { home: { x, z, r: 4.5 }, ids, fights: true, thrown: Boolean(quest.game.travelling?.target.thrown) });
-    // Max er med hvis du har ham, men ikke i Ett liv, for der er det en toppliste.
-    if (hasMax() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
+    // Max eller dyret ditt er med hvis du har dem, men ikke i Ett liv, for der er det en toppliste.
+    if (hasPartner() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
     this.offering = free ? null : new Offering(this, { cut, out: wave >= RESCUE || cut > 0 });
     this.headsman = quest.game.world.arena && !quest.single && !wave ? new Headsman(this) : null;
     this.stock = readyStock(quest);
     this.kept = null;          // det som lagres, så du kan gå ut og fortsette etter den siste bølgen du slo
     if (wave) this.keep(owed);
     const prize = owed && WAVES[wave - 1]?.prize;
-    if (prize) Object.assign(this, { state: 'del', part: quest.addItem(prize, spot), wait: 6 });
+    if (prize) { this.state = 'del'; this.raise(prize); this.wait = 6; }
     const { arena } = quest.game.world;
     arena?.illusion.mend();
     if (arena && !quest.single) this.lived = new Survived(quest);
@@ -112,7 +121,7 @@ export class Fight {
     const { game, group } = this.quest;
     const { place } = this.friends;
     const spots = [1.4, -1.4, 2.2, -2.2, 3.1].map((a) => ({ x: x + 1.5 * Math.sin(a), z: z + 1.5 * Math.cos(a), heading: a + Math.PI }));
-    const max = await Max.make(game, group, place, spots.find((s) => place.free(s.x, s.z)) ?? { x, z });
+    const max = await callPartner(game, group, place, spots.find((s) => place.free(s.x, s.z)) ?? { x, z });
     if (this.gone) { max.dispose(); return; }
     this.max = max;
     max.cheer();
@@ -209,7 +218,7 @@ export class Fight {
       game.sound.once('horn');
       game.sound.shine(boss ? 'stor' : 'jakt', boss ? 24 : 14);
       if (game.crowd) game.crowd.pace = { ...CALM, ...pace };
-      if (game.gunner) game.gunner.goal = WAVES[this.wave - 1].prize === 'blaster' ? this.spot.clone() : null; // der blasteren hans lander
+      if (game.gunner) game.gunner.goal = WAVES[this.wave - 1].prize === 'blaster' ? this.spot.clone().setY(this.spot.y - quest.bane.groundAt(this.spot.x, this.spot.z)) : null; // der blasteren hans lander
       const alone = kinds.includes('boddel');
       game.wave(kinds.length, kinds, alone ? 1 : most); // bøddelen møter du alene først
       this.after = alone ? most : 0;
@@ -239,11 +248,11 @@ export class Fight {
       const { prize } = WAVES[this.wave - 1];
       if (prize) {
         this.state = 'del';
-        this.part = quest.addItem(prize, this.spot);
+        this.raise(prize);
         this.wait = 0;
       } else if (this.wave < WAVES.length) this.rest(REST);
       else this.over = true;
-      if (this.wave === WAVES.length - 1) game.offerBazooka?.(this.spot.clone().setX(this.spot.x - 1.9)); // til den siste bølgen
+      if (this.wave === WAVES.length - 1) game.offerBazooka?.(this.shore.clone().setX(this.shore.x - 1.9)); // til den siste bølgen
       this.keep(Boolean(prize));
       quest.save();
       if (this.over) { this.breach(); return; }
@@ -257,6 +266,7 @@ export class Fight {
       this.wait = NUDGE;
       game.say(this.part.kind === 'blaster' ? 'He dropped his\nblaster. Take it!' : 'Take the sword part.', 4);
     }
+    this.lift(delta);
     this.lain = this.state === 'del' && !this.part.taken ? (this.lain ?? 0) + delta : 0;
     if (this.lain > LINGERS) this.bring(delta);
     if (state === 'ferdig' && this.wait <= 0) {
@@ -266,6 +276,41 @@ export class Fight {
       this.hack = null;
       if (game.world.arena && !this.told) { this.told = true; quest.finale = new IllusionFilm(game, quest.group, on); } else on();
     }
+  }
+
+  // Toppen av steinen midt i vannet, så delen synes fra hele arenaen.
+  onStone(spot) {
+    const { rock } = this.quest.game.world.arena ?? {};
+    if (!rock) return spot;
+    rock.geometry.computeBoundingBox();
+    return new THREE.Vector3(rock.position.x, rock.position.y + rock.geometry.boundingBox.max.y + HOVERS, rock.position.z);
+  }
+
+  raise(prize) {
+    const { game } = this.quest;
+    this.part = this.quest.addItem(prize, this.spot);
+    this.risen = 0;
+    this.lift(0);
+    game.sound.from('holo', this.spot.toArray(), { level: 1.4, rate: 0.8, reach: 16 });
+  }
+
+  // Den stiger opp av steinen, i en lysstråle som står der til du har tatt den.
+  lift(delta) {
+    const { part, beam, quest } = this;
+    const lies = this.state === 'del' && !part.taken;
+    if (!lies && !beam.visible) return;
+    const { uShow } = beam.material.uniforms;
+    const far = Math.hypot(quest.game.head.x - beam.position.x, quest.game.head.z - beam.position.z);
+    const strong = 0.2 + 1.5 * THREE.MathUtils.smoothstep(far, 2, 9); // svakere når du står ved den, så du ser selve delen
+    uShow.value += ((lies ? strong : 0) - uShow.value) * Math.min(1, delta * (lies ? 1.5 : 5));
+    beam.visible = lies || uShow.value > 0.02;
+    beam.position.set((part.home ?? this.spot).x, 0, (part.home ?? this.spot).z);
+    beam.rotation.y = Math.atan2(quest.game.head.x - beam.position.x, quest.game.head.z - beam.position.z);
+    if (!lies || this.risen >= 1) return;
+    this.risen = Math.min(1, this.risen + delta / RISES);
+    const t = 1 - (1 - this.risen) ** 3;
+    part.mesh.scale.setScalar(SIZES[part.kind] * (0.3 + 0.7 * t));
+    quest.move(part, this.spot.x, this.spot.y - HOVERS * (1 - t), this.spot.z);
   }
 
   // Delen svever bort til deg, til den er så nær at du tar den.
@@ -397,6 +442,9 @@ export class Fight {
     this.quest.game.finding = false;
     if (this.quest.game.onBlock === this.block) this.quest.game.onBlock = null;
     this.stock.removeFromParent();
+    this.beam.removeFromParent();
+    this.beam.geometry.dispose();
+    this.beam.material.dispose();
     this.max?.dispose();
     this.offering?.dispose();
     this.headsman?.dispose();

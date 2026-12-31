@@ -1,7 +1,6 @@
 // Alt man ser på kjøkkenet: rommet, bordet, benkene og maten. Hvor det står og hva det gjør, er i kjokken.js, og overflatene er i kjokkenflater.js.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { sleepingCat } from './langtned.js';
 import { Shade, rich, shafts } from './dagslys.js';
 import { Bits } from './dyr.js';
 import { finish } from './hemmelig.js';
@@ -406,7 +405,6 @@ export async function build(bane, renderer) {
   print.add(face, at(X1 - 0.24, 24, 16.5).multiply(turned(-Math.PI / 2)));
   gloss.add(new THREE.TorusGeometry(2.55, 0.26, 14, 56).rotateY(Math.PI / 2), at(X1 - 0.24, 24, 16.5), red);
 
-  const cat = await sleepingCat(group, { gloss, matt }, shadows);
   const meshes = Object.fromEntries(Object.entries({ wood, gloss, steel, baked, matt, print, wall, floor }).map(([name, pile]) => [name, pile.mesh(mats[name])]));
   const ants = new Ants(TRAIL, TABLE);
   group.add(...Object.values(meshes), water, bulb, garden, grounded(shadows), ants.group);
@@ -461,7 +459,6 @@ export async function build(bane, renderer) {
 
   const shade = renderer ? new Shade(renderer, [meshes.wood, meshes.gloss, meshes.steel, meshes.baked, meshes.matt, meshes.wall].map((m) => ({ geometry: m.geometry })), new THREE.Vector3(30, 12, 30), way, 46) : null;
   const world = await finish(bane, renderer, group, { mood: 'kjokken', fog: [0.6, 0.5, 0.38], sky: false, dispose: () => shade?.dispose(), update: (delta) => {
-    cat(delta);
     const time = bane.clock?.() ?? 0;
     for (const [p, m] of mallows) m.position.set((p.x0 + p.x1) / 2, p.h0, (p.z0 + p.z1) / 2);
     const d = bane.duck;

@@ -4,7 +4,6 @@ import { CELL } from './bane.js';
 import { DECKS, GIANTS } from './villmark.js';
 import { Terrain } from './terreng.js';
 import { gap } from './smaatt.js';
-import { chuteAt } from './lekekart.js';
 
 const STEP = 0.55;     // så høyt kan de gå opp uten å klatre
 const SCALE = 7;       // så høyt klatrer de i ett strekk
@@ -46,7 +45,6 @@ export class Ways {
     const [i, j] = [Math.floor(x / CELL), Math.floor(z / CELL)];
     if (!bane.floorAt(i, j)) return false;
     for (const t of bane.close(x, z).trunks) if (t.top > h + 0.35 && (t.low ?? -Infinity) < h + 0.8 && Math.hypot(t.x - x, t.z - z) < t.r + 0.22) return false;
-    if (bane.race) { const low = chuteAt(x, z); if (h + 1.25 > low && h < low + 0.8) return false; } // ikke midt i rutsjebanen
     return !bane.solidAt(x, h + 0.65, z);
   }
 

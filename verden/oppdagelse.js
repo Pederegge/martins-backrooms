@@ -8,7 +8,7 @@ import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
 import { keyed, portrait } from './naerbilde.js';
 import { RIG } from './hacking.js';
-import { Laptop, typing } from './laptop.js';
+import { Laptop } from './laptop.js';
 import { BAD, ON, blank, write } from './teknikk.js';
 
 const [BO, , PIP] = FRIENDS;
@@ -85,14 +85,11 @@ const SHOTS = [
     laptop.open(open);
     if (f.at(0.35)) f.hear('spak', PLACE, 0.7, 6);
     if (f.at(1)) f.hear('holo', PLACE, 1, 6);
-    const keys = typing(V(PLACE.x, f.floor + RIG.y, PLACE.z + RIG.z), t);
-    // Han slår opp lokket med den ene hånda, og så tar han tastene.
-    const lift = 1 - smooth(t, 0.95, 1.3);
-    if (lift > 0) for (const [side, s] of [['L', -1], ['R', 1]]) keys[side].addScaledVector(V(0.1 * s, 0.05 + (side === 'R' ? 0.3 * open : 0), side === 'R' ? 0.1 - 0.16 * open : 0.12), lift);
+    const key = (s) => V(PLACE.x + 0.12 * s, f.floor + RIG.y + 0.05 + 0.04 * Math.max(0, Math.sin(t * 13 + 1.6 * s)), PLACE.z + RIG.z - 0.03);
     if (pip) {
       const looks = t > 1.8 && t < 3.3;
       pip.to = looks ? V(PLACE.x + 1.15, f.floor + 0.95, PLACE.z + 1.5) : V(PLACE.x, f.floor + 0.88, PLACE.z + 0.3);
-      pip.pose(delta, { mood: looks ? 'happy' : 'brave', hands: keys });
+      pip.pose(delta, { mood: looks ? 'happy' : 'brave', hands: { L: key(-1), R: key(1) } });
     }
     if (bo) { bo.to = pip?.at(0, 0.7, 0) ?? null; bo.pose(delta, { mood: t > 2 ? 'happy' : 'calm' }); }
     if (open === 1 && Math.floor(t * 8) !== f.taps) { f.taps = Math.floor(t * 8); f.hear('knapp', PLACE, 0.4, 4); }

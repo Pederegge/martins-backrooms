@@ -242,19 +242,11 @@ export class Gathering {
   // Spydet er lengre, slår hardere og hogger fortere enn klubba.
   sharpen(on = true) {
     this.tool.removeFromParent();
-    this.tool.geometry?.dispose();
+    this.tool.geometry.dispose();
     this.sharp = on;
     this.long = on ? POINT : HEAD;
     this.tool = on ? this.spear() : this.club();
     this.chapter.group.add(this.tool);
-  }
-
-  // Noe annet å slå med, som sverdet i Build to survive. Den som ga det fra seg, rydder det bort selv.
-  hold(tool) {
-    this.tool.removeFromParent();
-    this.tool.geometry?.dispose();
-    this.tool = tool;
-    this.chapter.group.add(tool);
   }
 
   spear() {

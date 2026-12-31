@@ -26,7 +26,6 @@ export class Studio extends Arena {
   get fallen() { return this.chapter.beaten; }
   get resting() { return ['pause', 'sverd'].includes(this.chapter.state); }
   get bossy() { return this.resting; }
-  get dares() { return false; }
   get waits() { return WAITS[0]; }
   get set() { return false; }
   get giant() { const { huge } = this.chapter; return huge?.alive ? { x: huge.x, z: huge.z } : null; }
