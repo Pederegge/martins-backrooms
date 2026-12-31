@@ -1,25 +1,31 @@
-// Pip er fanget langt borte, men har en hemmelig klokke. Midt i ruinbyen skurrer det i klokka på håndleddet ditt, og så får du et lite glimt av Pip i buret, nesten borte i støyen.
-// Dere er for langt unna til å høre hva Pip sier, men signalet kommer fra havet, så det er dit dere må (Peder 30. og 31.12.2026).
+// Pip er fanget langt borte, men har gjemt en liten radio i pelsen. Midt i ruinbyen skurrer det i klokka på håndleddet ditt, og inni støyen er det en stemme.
+// Dere er for langt unna til å høre hva Pip sier, men signalet kommer fra havet, så det er dit dere må (Peder 30.12.2026).
 // Ordene kommer først i stormen, se pipkall.js. Blir det farlig, er det stille til det er rolig igjen.
-import { StaticCall, aloft } from './pipkall.js';
-import { loadBaked } from './metall.js';
+import { voice } from './venneprat.js';
 
+// Med what er det Pip, borte i støyen. Ellers er det Mango som sier det.
+const SAYS = [
+  ['“Kssh... A... kssh...”', 'hjelp', 2.6],
+  ['Is that Pip?\nWe are too far away!', null, 3],
+  ['“...kssh... st...”', 'redd', 2.2],
+  ['The signal comes\nfrom the sea!', null, 3.4],
+];
 const FIRST = 72;            // sekunder i byen, så romskipet med Kiki har reist forbi først
 const CALM = 2.5;            // så lenge må det ha vært rolig
-const [CRACKLE, READY] = [2.2, 0.6]; // bare skurr i klokka før bildet kommer, og når i den tiden skipet og buret lages
-const AGAIN = 30 * 60e3;     // begynner du på byen på nytt rett etterpå, har du alt sett det
+const [CRACKLE, GAP] = [1.3, 0.5]; // bare skurr før Pip sier noe, og pausen mellom setningene
+const AGAIN = 30 * 60e3;     // begynner du på byen på nytt rett etterpå, har du alt hørt det
 let heard = -Infinity;
 
 export class RadioCall {
   constructor(quest) {
-    Object.assign(this, { quest, game: quest.game, calm: 0, wait: CRACKLE, noise: null });
+    Object.assign(this, { quest, game: quest.game, at: 0, calm: 0, wait: CRACKLE, noise: null });
     this.done = Boolean(quest.visit) || performance.now() - heard < AGAIN;
     if (!this.done) this.game.sound?.prepare('skurr');
   }
 
   get busy() {
     const { game, quest: { chapter, finale } } = this;
-    return Boolean(finale || game.trip || game.scare || game.asleep || game.feeling?.hunted || chapter?.mood?.hunted || (game.note.visible && !this.saying) || (chapter?.kiki && !chapter.kiki.over));
+    return Boolean(finale || game.trip || game.asleep || game.feeling?.hunted || chapter?.mood?.hunted || (game.note.visible && !this.saying) || (chapter?.kiki && !chapter.kiki.over));
   }
 
   // Skurringen kommer fra klokka.
@@ -36,30 +42,22 @@ export class RadioCall {
     const { game, quest } = this;
     if (quest.chapter?.stage !== 'by') { this.stop(); return; }
     if (quest.time < FIRST) return;
-    if (this.busy) { this.calm = 0; this.wait = CRACKLE; this.saying = false; this.hiss(0); return; }
+    this.saying = Math.max(0, (this.saying ?? 0) - delta);
+    if (this.busy) { this.calm = 0; this.wait = CRACKLE; this.hiss(0); return; }
     if ((this.calm += delta) < CALM) return;
-    if (!this.noise) { game.shudder(0.4, 160, 'L'); game.say('Your watch!\nWho is that?', 2.2); this.saying = true; loadBaked('ufo').catch((error) => console.error(error)); }
-    this.hiss(0.35);
-    this.wait -= delta;
-    if (this.wait < CRACKLE - READY) this.stage ??= aloft(game);
-    if (this.wait > 0) return;
-    this.show();
+    if (!this.noise) game.shudder(0.4, 160, 'L');
+    this.hiss(!this.saying ? 0.35 : this.lost ? 0.5 : 0.14); // støyen er sterkest når Pip snakker
+    if (this.saying || (this.wait -= delta) > 0) return;
+    if (this.at === SAYS.length) { this.stop(); heard = performance.now(); return; }
+    const [text, what, long] = SAYS[this.at++];
+    game.say(text, long);
+    this.lost = Boolean(what);
+    if (what) voice(game, 'pip', text.replace(/[“”.]|kssh/gi, '').trim() || 'a', what);
+    this.saying = long + 0.3;
+    this.wait = GAP;
   }
 
-  show() {
-    const { game, quest } = this;
-    const { stage } = this;
-    this.stage = null;
-    this.stop();
-    heard = performance.now();
-    const { x, z } = game.head;
-    quest.finale = new StaticCall({ game, home: { x }, z, weather() {} }, stage, () => {
-      game.arrive(true);
-      game.say('That was Pip!\nThe signal comes\nfrom the sea.', 4.5);
-    });
-  }
-
-  stop() { this.done = true; this.saying = false; this.hiss(0); this.stage?.dispose(); this.stage = null; }
+  stop() { this.done = true; this.hiss(0); }
 
   dispose() { this.stop(); }
 }

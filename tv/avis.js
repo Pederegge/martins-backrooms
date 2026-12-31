@@ -58,32 +58,3 @@ export function clip(pages) { const list = [...pages, ...album().filter((p) => p
 export function emptyAlbum() { try { localStorage.removeItem(ALBUM); } catch { /* da var det ingenting der */ } }
 // De beste sendingene dine, etter hvor mange som så på.
 export const bests = (n = 5) => [...new Map(album().map((p) => [p.r, p])).values()].sort((a, b) => b.viewers - a.viewers).slice(0, n);
-
-// --- Kritikerne: tre som liker hver sin ting, så man ser hva som virket og hva som kan prøves neste gang ---
-
-const count = (b, ...ks) => ks.reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);
-const held = (n) => Math.max(1, Math.min(5, Math.round(n)));
-const most = (list) => list.find(([yes]) => yes)[1];
-export function critics(b) {
-  const great = (b.g ?? 0) / Math.max(30, b.t), kind = count(b, 'saved', 'card', 'friend', 'slip'), cruel = count(b, 'cruel', 'again'), soft = count(b, 'soft', 'easy'), wild = b.h ?? 0, slips = count(b, 'slip'), close = count(b, 'dodge', 'hair', 'brink');
-  return [
-    { name: 'Granny Moss', stars: held(3.4 + Math.min(1.6, kind * .8) - cruel * 1.2), says: most([[cruel, 'Poor little ape! I had to look away.'], [count(b, 'saved'), 'You saved it just in time. I cried!'], [kind, 'So nice of you to help.'], [true, 'Good. But a little help would not hurt.']]) },
-    { name: 'Professor Peel', stars: held(1.5 + great * 4.5 + (soft ? -.5 : .5)), says: most([[soft > 1, 'Too easy. I solved a crossword.'], [great > .5, 'Very well balanced. I took notes.'], [(b.k?.length ?? 9) < 3, 'Always the same monsters. Mix them!'], [true, 'Good moments, with long gaps between.']]) },
-    { name: "Lil' Coco", stars: held(2 + wild + Math.min(1, slips) - (count(b, 'ads', 'cut') ? 1 : 0)), says: most([[count(b, 'ads', 'cut'), 'ADS?! I went to get a snack.'], [slips, 'It SLIPPED! On a BANANA! Haha!'], [wild > 2, 'WILD! Again! Again!'], [close > 4, 'So close! Do it more!'], [true, 'Why no bananas?']]) },
-  ];
-}
-
-// Ett råd til neste sending, etter det som manglet mest.
-export function tipOf(b) {
-  const arena = b.w === 'arena';
-  return most([
-    [count(b, 'early'), arena ? 'Start with a CALM wave. Let the ape warm up first.' : 'Go easy at the start. A longer show gets more people watching.'],
-    [count(b, 'cruel', 'again') > 1, 'When the needle says TOO MEAN, send a life or a banana.'],
-    [count(b, 'soft', 'easy') > 1, arena ? 'The ape is better than you think. Try a HOT or WILD wave.' : 'The ape is better than you think. Send in more.'],
-    [arena && (b.k?.length ?? 0) < 4, 'Use more of your five monsters. The crowd loves a new face.'],
-    [arena && (b.h ?? 0) < 3, 'Dare a WILD wave when the ape has many lives.'],
-    [!count(b, 'slip'), 'Drop a banana peel in front of a monster. It never gets old.'],
-    [arena, 'Put the archer behind a crowd. Then the ape has to choose.'],
-    [true, 'Wait for a quiet moment, then send in something big.'],
-  ]);
-}

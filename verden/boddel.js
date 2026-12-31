@@ -14,9 +14,8 @@ import { smooth, wrap } from './smaatt.js';
 
 // Når ting skjer, i sekunder.
 const T = { walks: 0.7, there: 2.6, lifts: 2.7, high: 4.7, breaks: 6.4, lands: 7.3, turns: 7.6, held: 9.4 };
-const DRAGS = { x: 4.6, z: -0.5, steps: 4, each: 0.45 }; // så langt bortover sanden vakler de, langs vannet, på så mange tunge skritt
-const DRY = 6.6;                               // så langt fra midten av vannet blir han stående når han har mistet sverdet
-const HELPS = 3;                               // så nær må du komme for å hjelpe til, i meter
+const DRAGS = { far: 4.2, steps: 4, each: 0.45 }; // så langt inn i arenaen vakler de, på så mange tunge skritt
+const HELPS = 2.7;                             // så nær må du komme for å hjelpe til, i meter
 const CALLS = 4.5;                             // sekunder mellom hver gang Bo roper på deg
 const ALONE = 15;                              // kommer du ikke, vakler han til deg etter så lenge
 const TILTS = 1.35;                            // så nær Pip stiller han seg, i meter
@@ -271,7 +270,7 @@ export class Headsman {
     const far = Math.hypot(game.head.x - at.x, game.head.z - at.z);
     if ((this.called += delta) > CALLS) { this.called = 0; this.mate(0)?.cry('sjimp-rop', 1.6); game.sayPlain('Run to Bo!', 2); }
     this.alone = far > HELPS && this.ran > ALONE;
-    if (this.ran < 0.9 || (far > HELPS && !this.alone)) return;
+    if (this.ran < 1.4 || (far > HELPS && !this.alone)) return;
     // Framme. Nå er det dere to mot ham.
     this.part = 'tar';
     this.helped = true;
@@ -326,8 +325,7 @@ export class Headsman {
       const step = Math.min(DRAGS.steps, this.ran / DRAGS.each);
       const go = (Math.floor(step) + smooth(0.15, 0.85, step % 1)) / DRAGS.steps;
       const { base, ran } = this;
-      const back = Math.atan2(-DRAGS.x, -DRAGS.z);
-      Object.assign(at, { x: base.x + DRAGS.x * go, z: base.z + DRAGS.z * go + 0.3 * go * Math.sin(ran * 1.4), turn: base.turn + wrap(back - base.turn) * 0.7 * go + 0.42 * Math.sin(ran * 2.1) });
+      Object.assign(at, { x: base.x + 0.3 * go * Math.sin(ran * 1.4), z: base.z - DRAGS.far * go, turn: base.turn + 0.42 * Math.sin(ran * 2.1) });
     } else if (this.part !== 'mister') {
       // Han vakler med Bo på ryggen, og sverdarmen ender hos deg.
       const goal = this.spot();
@@ -337,8 +335,7 @@ export class Headsman {
       Object.assign(at, { x: mix(this.from.x, goal.x, t) - 0.5 * reel, z: mix(this.from.z, goal.z, t), turn: this.from.turn + wrap(goal.turn - this.from.turn) * t + 0.5 * reel * Math.sin(time * 4) + (this.real ? 0 : struggle) });
     } else {
       const t = 1 - (1 - Math.min(1, this.lost / STAGGERS[1])) ** 2;
-      const to = this.fallen ??= this.ashore({ x: this.from.x + Math.sin(this.aim.way) * STAGGERS[0], z: this.from.z + Math.cos(this.aim.way) * STAGGERS[0] });
-      Object.assign(at, { x: mix(this.from.x, to.x, t), z: mix(this.from.z, to.z, t) });
+      Object.assign(at, { x: this.from.x + Math.sin(this.aim.way) * STAGGERS[0] * t, z: this.from.z + Math.cos(this.aim.way) * STAGGERS[0] * t });
     }
     this.pose();
     figure.root.position.set(at.x, game.bane.groundAt(at.x, at.z), at.z);
@@ -346,16 +343,6 @@ export class Headsman {
     figure.bones.OverarmR?.scale.setScalar(1);
     figure.update(delta, game.head);
     this.grip(delta);
-  }
-
-  // Han skal ikke ende i vannet.
-  ashore({ x, z }) {
-    const { rock } = this.game.world.arena ?? {};
-    if (!rock) return { x, z };
-    const { x: mx, z: mz } = rock.position;
-    const far = Math.hypot(x - mx, z - mz) || 1;
-    const k = Math.max(1, DRY / far);
-    return { x: mx + (x - mx) * k, z: mz + (z - mz) * k };
   }
 
   // Bevegelsen han er i. Har figuren den ikke, tar den noe som ligner, og armen bøyes for hånd.
@@ -464,7 +451,7 @@ export class Headsman {
   pip(delta, { chimp }) {
     const { time, game, at } = this;
     const { pip } = BLOCK;
-    const safe = { x: pip.x - 1.6, z: pip.z + 1.2 }; // til den andre siden enn den veien de vakler, så du kan løpe rett bort
+    const safe = { x: pip.x + 1.5, z: pip.z + 1.5 };
     const t = smooth(T.turns - 0.1, T.turns + 1.3, time + this.ran);
     const moving = t > 0 && t < 1;
     const { crown } = chimp.build;

@@ -173,9 +173,7 @@ export function launcherCraft(k) {
   k.put(PAINT, eye([[0.021, 0.055], [0.026, 0.06], [0.026, 0.09], [0.019, 0.1], [0.019, 0.17], [0.03, 0.2], [0.03, 0.25]]), DARK);
   k.put(BRIGHT, eye([[0.03, 0.238], [0.0335, 0.241], [0.0335, 0.254], [0.027, 0.256]]), BRASS);
   k.put(BRIGHT, eye([[0.0265, 0.062], [0.0285, 0.064], [0.0285, 0.076], [0.0265, 0.078]]), BRASS);
-  // Glasset du ser rett på: mørkt langs kanten, dypt blått innover og et gjenskinn øverst.
-  for (const [r, tint, z, x, y] of [[0.0215, [0.002, 0.006, 0.01], 0, 0, 0], [0.0178, [0.003, 0.018, 0.03], 0.0004, 0, 0], [0.0135, [0.006, 0.045, 0.07], 0.0008, 0, -0.0015], [0.0075, [0.02, 0.11, 0.15], 0.0012, 0.001, -0.004]]) k.put(LIGHT, new THREE.CircleGeometry(r, 20), tint, { at: [-0.07 + x, 0.222 + y, -0.054 + z] });
-  k.put(LIGHT, new THREE.RingGeometry(0.0135, 0.0165, 14, 1, 0.9, 1.3), [0.35, 0.5, 0.55], { at: [-0.07, 0.222, -0.0524] });
+  k.put(LIGHT, new THREE.CircleGeometry(0.0205, 16), [0.008, 0.06, 0.085], { at: [-0.07, 0.222, -0.054] });
   k.put(LIGHT, new THREE.CircleGeometry(0.028, 16).rotateY(PI), [0.008, 0.06, 0.085], { at: [-0.07, 0.222, -0.252] });
   for (const z of [-0.12, -0.18]) k.put(BRIGHT, block(0.052, 0.018, 0.018, 0.004), IRON, { at: [-0.05, 0.196, z], turn: [0, 0, -0.5] });
   // Siktet foran: en ring med en prikk.

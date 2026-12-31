@@ -37,7 +37,7 @@ export const crafts = (x, z) => Math.hypot(x - STORE.x, z - STORE.z) < STORE.r +
 // Stedene vender mot den nærmeste stien, så du ser inn i dem når du kommer.
 const openings = [];
 export const opening = (i) => openings[i] ??= (() => { const [, x, z] = NOOKS[i]; const [a, b] = [toPath(x - 1, z) - toPath(x + 1, z), toPath(x, z - 1) - toPath(x, z + 1)]; const l = Math.hypot(a, b) || 1; return [a / l, b / l]; })();
-export const STORE = { x: 80.8, z: 76, r: 2.5, turn: Math.atan2(76 - 80.8, 79.4 - 76) }; // inngangen til den store butikken, rett ved leirbålet og vendt mot det, se villbutikk.js
+export const STORE = { x: 86, z: 91.5, r: 2.5, turn: Math.atan2(76 - 86, 84 - 91.5) }; // plassen til inngangen til den store butikken, vendt mot leiren. Butikktråden bygger den
 export const RUIN = { x: 36, z: 122, base: 1.2 };
 export const FORT = { x: 55.4, z: 74.9, turn: 0.95, room: 4.6 };         // skiltet til Build to survive ved stien til byggeplassen, og hvor mye plass det har for planter
 export const GROVE = { x: 118, z: 122 };                            // soppskogen

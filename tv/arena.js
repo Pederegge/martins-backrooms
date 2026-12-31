@@ -13,7 +13,7 @@ export function portrait(kind) {
   const e = make('span', { className: 'face' });
   const i = SHOWN.indexOf(`monster-${kind}`);
   const rows = Math.ceil(SHOWN.length / COLUMNS);
-  e.style.backgroundImage = `url(${new URL('../verden/bilder/bokbilder-21.webp', import.meta.url)})`;
+  e.style.backgroundImage = `url(${new URL('../verden/bilder/bokbilder-19.webp', import.meta.url)})`;
   e.style.backgroundSize = `${COLUMNS * 100}% ${rows * 100}%`;
   e.style.backgroundPosition = `${(i % COLUMNS) / (COLUMNS - 1) * 100}% ${Math.floor(i / COLUMNS) / (rows - 1) * 100}%`;
   return e;

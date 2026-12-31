@@ -68,7 +68,7 @@ export class Guns {
       const far = v.length();
       if (far < NEAR || far > FAR) continue;
       const off = Math.max(0, v.angleTo(flight.way) - Math.atan(o.size / far));
-      const worth = off + far * 0.00025 - (o.ship ? 0.06 : 0) - (o.first ?? 0); // skipene går foran, og det som er på vei mot dere aller først
+      const worth = off + far * 0.00025 - (o.ship ? 0.06 : 0); // skipene går foran
       if (off < (o.ship ? this.help : HELP) && (!best || worth < best.worth)) best = { o, worth };
     }
     return best?.o ?? null;

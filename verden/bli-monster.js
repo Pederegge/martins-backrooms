@@ -16,7 +16,7 @@ import { CATCH } from './lett.js';
 import { ASIDE, MonsterNet, Puppet, figureOf, seenAs } from './monsternett.js';
 import { Badge, COLOURS, MonsterBoard } from './monstertavle.js';
 import { beat, clock, giveBack, setAside } from './moduser.js';
-import { beasts, chosenBeast, hintOf, meet, met, wishFor } from './figurer.js';
+import { beasts, chosenBeast, hintOf, met, wishFor } from './figurer.js';
 import { staff } from './familie.js';
 import * as ladder from './monsterrekke.js';
 import { nameOf } from './slagene.js';
@@ -261,7 +261,7 @@ export class BeTheMonster {
     const { game, board } = this;
     const own = who.id === ME;
     game.sound.from('knapp', board.root.position.toArray(), { level: own ? 0.9 : 0.5, rate: own ? 1 : 1.15, reach: 4 });
-    if (own && met(kind)) { wishFor(kind); meet(kind); }
+    if (own && met(kind)) wishFor(kind);
   }
 
   on_klar({ who }) { this.game.sound.from('ping', this.board.root.position.toArray(), { level: who.id === ME ? 0.8 : 0.45, rate: who.id === ME ? 1 : 1.2, reach: 4 }); }

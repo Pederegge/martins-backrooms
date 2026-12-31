@@ -52,7 +52,7 @@ export function stored(first = FIRST) {
 }
 
 // Steder som må være åpne: porten hjem, bålet og gongen. x, z og hvor langt unna.
-const CLEAR = [[77, 93, 3.4], [77, 85, 2.6], [FIRE.x, FIRE.z, 2.6], [GONG.x, GONG.z, 1.8], [80.4, 76.4, 2.8]]; // og inngangen til butikken, se villbutikk.js
+const CLEAR = [[77, 93, 3.4], [77, 85, 2.6], [FIRE.x, FIRE.z, 2.6], [GONG.x, GONG.z, 1.8], [80.4, 76.4, 2.8]]; // og tavla der du kler deg om, se leirspeil.js
 const STATIC = new Set(PIECES);
 const likeOf = (kind) => PART[kind].like ?? kind; // delene i pakkene oppfører seg som en vanlig del
 const BEARERS = new Set(PARTS.filter((p) => ['vegg', 'dor'].includes(likeOf(p.kind))).map((p) => p.kind));

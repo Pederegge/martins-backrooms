@@ -1,6 +1,6 @@
 // Når arenaen er vunnet, og dere fire er sammen igjen. Klemmen kom da Kiki ble fri, se kikifri.js.
 // Nå ser Pip det de andre ikke har sett: lyset på himmelen blinker. Himmelen, murene og sanden forsvinner etter tur, se illusjon.js,
-// og bak står øya du kom fra, som kulisse. Taket er åpent, og de som har sett på hele tiden, bøyer seg inn og griper etter dere. Filmen slutter i hånda.
+// og bak står alle stedene du har vært, som kulisser. Taket er åpent, og de som har sett på hele tiden, bøyer seg inn og griper etter dere. Filmen slutter i hånda.
 import { formOf } from '../monstre/livsform.js';
 import * as THREE from 'three';
 import { FRIENDS } from './apeliv.js';
@@ -65,8 +65,8 @@ const SHOTS = [
     f.tones = { drone: smooth(t, 0.7, 2), rise: 0.3 * smooth(t, 2, 5) };
     each(f, (h, _, i) => h.pose(delta, { high: breathe(t, i), mood: t > 0.9 ? 'horror' : 'scared' }));
   } },
-  // Så murene. Bak dem står øya du kom fra, malt på et lerret.
-  { long: 5.6, still: true, go(f) {
+  // Så murene. Bak dem står alle stedene du har vært.
+  { long: 7, still: true, go(f) {
     f.all = huddle(f, COLD);
     f.illusion.drop(SKY);
     f.stand(HERE.x + 1.2, HERE.z + 7.5, at(0, -4), 0.05);
@@ -76,8 +76,7 @@ const SHOTS = [
     if (f.at(0.5)) { f.illusion.drop(WALLS); f.sets.show(); f.game.sound.once('ras'); f.game.shudder?.(0.5, 900); }
     f.tones = { drone: 1, rise: 0.4 };
     each(f, (h, _, i) => { h.to = V(HERE.x + 12 * Math.sin(t * 0.7 + 0.3 * i), f.floor + 4, HERE.z - 20); h.pose(delta, { high: breathe(t, i), mood: 'scared' }); });
-    if (f.at(2.4)) f.think('“That is the island!\nIt was painted?!”', 1.6);
-    if (f.at(4.1)) f.think('“They were watching.”', 1.5);
+    if (f.at(3.7)) f.think('“They were watching.”', 2.6);
   } },
   // Gulvet under dere, og de som har sett på.
   { long: 6.4, go(f) {
@@ -185,35 +184,12 @@ function run(f, t, delta) {
   }
 }
 
-// Trekantene til venstre arm, resten er borte. Filen deles, så dette er en egen kopi.
-function armOf({ geometry, skeleton }) {
-  const mine = new Set(skeleton.bones.flatMap((b, i) => (['OverarmL', 'UnderarmL', 'HåndL', 'TuppL'].includes(b.name) ? [i] : [])));
-  const { skinIndex, skinWeight } = geometry.attributes;
-  const held = (v) => { let sum = 0; for (let k = 0; k < 4; k++) if (mine.has(skinIndex.getComponent(v, k))) sum += skinWeight.getComponent(v, k); return sum > 0.5; };
-  const g = geometry.clone();
-  const at = geometry.index;
-  const left = [];
-  for (let i = 0; i < at.count; i += 3) { const t = [at.getX(i), at.getX(i + 1), at.getX(i + 2)]; if (t.some(held)) left.push(...t); }
-  g.setIndex(left);
-  return g;
-}
-
-// Bøyer et ledd om aksen på tvers av veien dere løper. Pluss er framover.
-function bends(bone, angle) {
-  if (!bone) return;
-  bone.parent.getWorldQuaternion(turned).invert();
-  bone.quaternion.premultiply(bent.setFromAxisAngle(across.set(0, 0, 1).applyQuaternion(turned), angle));
-  bone.updateWorldMatrix(false, true);
-}
-const [turned, bent, across] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Vector3()];
-const mix = THREE.MathUtils.lerp;
-
-const TAPED = 25.6; // så mange sekunder er tatt opp. Flukten etterpå vises levende
+const TAPED = 27; // så mange sekunder er tatt opp. Flukten etterpå vises levende
 
 export class IllusionFilm extends Cuts {
   // group er det som hører til banen, og done kalles i mørket.
   constructor(game, group, done) {
-    super(game, SHOTS, done); // opptaket i opptak/illusjon.webm viser den gamle utgaven. Et nytt settes inn igjen med { reel, until: TAPED }
+    super(game, SHOTS, done, { reel: 'illusjon', until: TAPED });
     this.illusion = game.world.arena.illusion;
     this.floor = game.bane.groundAt(HERE.x, HERE.z);
     this.tone = new FilmSound(game.sound);
@@ -253,8 +229,7 @@ export class IllusionFilm extends Cuts {
       const figure = new Figure(file, COLD, { own: true, form: formOf('vakt') });
       figure.uniforms.uSkin.value = 0.6;
       figure.uniforms.uAura?.value.set(0.012, 0.016, 0.016);
-      // Bare armen. Med kroppen på så du mest frakken og beina, og ingen skjønte at det var en hånd.
-      for (const m of figure.meshes) { m.visible = m.name === 'Kropp'; if (m.visible) m.geometry = m.geometry.index ? armOf(m) : m.geometry; }
+      for (const m of figure.meshes) if (m.name !== 'Kropp') m.visible = false;
       figure.root.scale.setScalar(BIG);
       figure.root.visible = false;
       figure.spot = V(HERE.x, this.floor, HERE.z); // roten er langt unna hånden
@@ -263,20 +238,15 @@ export class IllusionFilm extends Cuts {
     });
   }
 
-  // De to hendene leter etter dere mens dere løper: de kommer ned, famler fra side til side, griper etter den bakerste, lukker seg rundt ingenting, og leter videre (Peder 31.12.2026).
-  // slams er når den griper, hvilken hånd det er, og hvor langt til siden.
+  // Hendene slår ned rett bak dere mens dere løper. slams er når, hvilken av dem det er, og hvor langt til siden.
   claws(t, delta, slams, tilt) {
     const { runs, floor } = this;
     const last = Math.min(...runs.filter(Boolean).map((h) => h.chimp.x));
     this.reach?.forEach((figure, who) => {
       const own = slams.filter((s) => s[1] === who);
-      const [when, , side] = own.find((s) => t < s[0] + 0.9) ?? own.at(-1);
-      const k = t - when;
+      const [when, , side] = own.find((s) => t < s[0] + 0.8) ?? own.at(-1);
       const { root, bones } = figure;
-      const down = smooth(k, -0.24, 0) * (1 - smooth(k, 0.3, 0.8));
-      const here = smooth(t, own[0][0] - 1.3, own[0][0] - 0.75); // første gang kommer den langt ovenfra
-      const shut = smooth(k, -0.06, 0.12) * (1 - smooth(k, 0.55, 0.95));
-      const gropes = 1 - smooth(k, -0.4, -0.15) + smooth(k, 0.7, 1.1);
+      const down = smooth(t, when - 0.4, when) * (1 - 0.7 * smooth(t, when + 0.4, when + 1));
       root.visible = true;
       figure.play('Stå', { speed: 0.4 });
       figure.update(delta, this.game.head); // bare move() ga dem aldri lys, og da var de helt svarte
@@ -284,11 +254,8 @@ export class IllusionFilm extends Cuts {
       root.rotation.set(tilt, Math.PI / 2, 0, 'YXZ'); // de lener seg inn ovenfra
       for (const name of ['OverarmL', 'UnderarmL']) bones[name]?.rotateX(-0.35 * (1 - down));
       root.updateWorldMatrix(true, true);
-      // Hånda er åpen med fingrene framover når den leter, og knytter seg når den griper.
-      bends(bones.HåndL, mix(0.55 + 0.25 * Math.sin(t * 5 + 2 * who) * gropes, -0.25, shut));
-      bends(bones.TuppL, mix(0.35 + 0.3 * Math.sin(t * 7 + who) * gropes, -1.5, shut));
       const palm = (bones.TuppL ?? bones.HåndL).getWorldPosition(V());
-      root.position.set(last - 0.95 - 0.9 * (1 - down), floor + 0.45 + 1.5 * (1 - down) + 3.5 * (1 - here) + 0.35 * shut * (1 - down), HERE.z + side + 0.85 * gropes * Math.sin(t * 4.2 + 1.5 * who)).sub(palm);
+      root.position.set(last - 1.3 - 1.4 * (1 - down), floor + 0.5 + 4 * (1 - down), HERE.z + side).sub(palm);
     });
   }
 
@@ -305,7 +272,7 @@ export class IllusionFilm extends Cuts {
     this.tone.dispose();
     this.sets.dispose();
     this.giants.dispose();
-    for (const figure of this.reach ?? []) { for (const m of figure.meshes) if (m.visible) m.geometry.dispose(); figure.dispose(); }
+    for (const figure of this.reach ?? []) figure.dispose();
     this.stage.removeFromParent();
     this.stage.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
     for (const o of this.hid) o.visible = true;

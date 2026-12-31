@@ -2,7 +2,7 @@
 // Kroppen er en lett utgave av spiller.glb, laget med verktoy/fange.mjs, så fire av dem kan stå ved siden av hverandre.
 import * as THREE from 'three';
 import { Figure, loadFigure } from '../monstre/figur.js';
-import { aim, bendArm, fistAt, gripWith, handsOf } from '../monstre/kropp.js';
+import { bendArm } from '../monstre/kropp.js';
 import { mark } from '../monstre/kjennetegn.js';
 import { Alive, faceOf } from '../monstre/liv.js';
 import { apeFile, chosenApe, smallApeFile } from '../monstre/valgt.js';
@@ -13,33 +13,10 @@ const MIDDLE = 0.34;     // så høyt oppe er magen
 const SOFT = 9;          // hvor fort hendene glir over når den begynner med noe nytt
 const LIFT = 0.17;       // sekunder hvert håndflytt tar
 
-// Et sprang: når i spranget, låret og leggen (0 er rett ned, positivt er fram), foten, hvor høyt kroppen er løftet fra sittende (1 er strake bein),
-// hvor mye den lener seg fram, og hvor hendene er (ut, opp og fram). Den går ned i knærne, skyver fra, trekker beina opp i lufta og strekker dem mot bakken.
-const LEAPS = [
-  [0.00, 0.95, -0.80, 1.30, 0.62, 0.16, 0.30, 0.50, 0.10],
-  [0.07, 1.45, -0.95, 1.40, 0.36, 0.30, 0.34, 0.42, -0.12],
-  [0.16, -0.12, -0.25, 0.50, 1.00, 0.16, 0.26, 0.95, 0.32],
-  [0.30, -0.30, -0.85, 0.00, 1.00, 0.06, 0.52, 1.28, 0.10],
-  [0.55, 1.15, -0.35, 0.60, 0.92, 0.10, 0.66, 1.16, -0.02],
-  [0.84, 0.62, 0.05, 1.10, 1.00, -0.04, 0.54, 0.92, 0.16],
-  [1.00, 0.45, -0.30, 1.45, 0.88, 0.10, 0.34, 0.60, 0.26],
-];
-export const SETS = 0.16; // så stor del av spranget står den på bakken og tar sats
-
-// Formen i spranget etter t, fra 0 til 1.
-export function leapAt(t, out = []) {
-  const i = Math.max(1, LEAPS.findIndex((s) => s[0] >= t));
-  const [a, b] = [LEAPS[i - 1], LEAPS[i]];
-  const k = THREE.MathUtils.smoothstep(t, a[0], b[0]);
-  for (let j = 1; j < a.length; j++) out[j - 1] = a[j] + (b[j] - a[j]) * k;
-  return out;
-}
-
 const V = (...a) => new THREE.Vector3(...a);
 const clamp = THREE.MathUtils.clamp;
 const smooth = THREE.MathUtils.smoothstep;
-const STRETCH = 1.3; // så mye lengre enn ellers kan en arm bli når hånda skal et sted
-const [v, w, w2] = [V(), V(), V()];
+const [v, w] = [V(), V()];
 const turn = new THREE.Quaternion();
 const lean = new THREE.Euler();
 
@@ -140,7 +117,6 @@ export class Chimp {
     this.figure.play('Stå');
     this.figure.mixer.update(this.time);
     this.root.updateWorldMatrix(true, true);
-    this.learnLegs(legs);
     for (const e of OWN[file.ape]?.[extra] ?? EXTRAS[extra] ?? []) this.sprout(e);
     this.place();
     this.figure.update(0, this.root.position); // så den har lys på seg fra det første bildet, også mens du er på vei inn
@@ -202,33 +178,6 @@ export class Chimp {
     this.limbs.push(limb);
   }
 
-  // Hvor lange beina er, og hvordan de ligger når den sitter.
-  learnLegs(legs) {
-    this.shanks = ['L', 'R'].map((side) => [`Lår${side}`, `Legg${side}`, `Fot${side}`].map((n) => this.figure.bones[n]).filter(Boolean).map((bone) => ({ bone, home: bone.quaternion.clone(), at: bone.getWorldPosition(V()) })));
-    const [[thigh, shin, foot]] = this.shanks;
-    this.leap = 0;
-    if (!foot) { this.shanks = []; return; }
-    const [upper, lower] = [thigh.at.distanceTo(shin.at), shin.at.distanceTo(foot.at)];
-    this.rises = Math.max(0, (legs ? upper + lower + 0.03 : upper) - (thigh.at.y - this.root.position.y)); // stubbene er korte
-  }
-
-  // Beina i et sprang. form er fra leapAt.
-  spring(form) {
-    if (!this.shanks.length) return;
-    const [thigh, shin, foot] = form;
-    for (const [i, side] of this.shanks.entries()) {
-      const s = i ? -1 : 1;
-      for (const { bone, home } of side) bone.quaternion.copy(home);
-      side[0].bone.parent.updateWorldMatrix(true, true);
-      const late = 0.12 * s * Math.min(1, Math.abs(thigh)); // beina gjør aldri akkurat det samme
-      for (const [j, a, out] of [[0, thigh + late, 0.22], [1, shin + late, 0.06], [2, shin + foot, 0.08]]) {
-        const { bone, home } = side[j];
-        aim(bone, w.set(s * out, -Math.cos(a), Math.sin(a)).normalize().applyQuaternion(this.root.quaternion));
-        if (this.leap < 1) { bone.quaternion.copy(turn.copy(home).slerp(bone.quaternion, this.leap)); bone.updateWorldMatrix(false, true); }
-      }
-    }
-  }
-
   // En kopi uten noe ekstra får to armer til idet den slutter å late som. De vokser ut av ryggen.
   burst() {
     for (const e of EXTRAS.armer) this.sprout(e);
@@ -255,22 +204,17 @@ export class Chimp {
   }
 
   // look er punktet den ser på, om noe. hands er steder hendene skal være, som { L, R }.
-  // moving er sant når den drar seg fram på armene. air er sant i lufta. leap er formen i et sprang, se leapAt.
-  update(delta, eye, { look = null, hands = null, moving = false, air = false, roll = 0, nod = null, mood = 'calm', leap = null } = {}) {
+  // moving er sant når den drar seg fram på armene.
+  update(delta, eye, { look = null, hands = null, moving = false, roll = 0, nod = null, mood = 'calm' } = {}) {
     stage.set(this, performance.now());
     const { figure } = this;
     this.alive.mood = mood; // ansiktet, se MOODS i liv.js
     if (this.bare) figure.uniforms.uWrong.value = Math.min(1, figure.uniforms.uWrong.value + delta * 1.7);
     this.time += delta;
-    if (air) moving = false; // i lufta tar den ikke i bakken
-    this.pace += ((moving ? 1 : 0) - this.pace) * Math.min(1, delta * (air ? 30 : 6));
+    this.pace += ((moving ? 1 : 0) - this.pace) * Math.min(1, delta * 6);
     this.grown += ((this.bare ? 1.3 : 1) - this.grown) * Math.min(1, delta * 2.5);
     this.height = this.pace * (0.1 + 0.05 * Math.abs(Math.sin(this.time * 7)));
     this.tip = this.pace * (this.bare ? 0.5 : 0.25);
-    if (leap) { this.form = leap; this.pace = 0; }
-    const leapt = this.leap;
-    this.leap = clamp(this.leap + (leap ? 9 : -6) * delta, 0, 1);
-    if (this.leap) { this.height += this.leap * this.form[3] * this.rises * this.root.scale.y; this.tip += this.leap * this.form[4]; }
     this.place();
     figure.update(delta, eye);
     this.alive.update(delta, { eye: look });
@@ -280,9 +224,6 @@ export class Chimp {
       l.twin.scale.setScalar(l.scale * l.size * (l.grows ? this.grown : 1));
     }
     this.root.updateWorldMatrix(true, true);
-
-    if (this.leap) this.spring(this.form);
-    else if (leapt) for (const { bone, home } of this.shanks.flat()) bone.quaternion.copy(home);
 
     // Hodet snur seg rolig mot det den ser på.
     const { Hode } = figure.bones;
@@ -299,12 +240,12 @@ export class Chimp {
 
     this.back = turn.copy(this.root.quaternion).invert().clone();
     this.tick = delta;
-    if (moving || (this.pace > 0.3 && !air)) this.crawl(delta);
+    if (moving || this.pace > 0.3) this.crawl(delta);
     else {
       for (const arm of this.own) {
         arm.foot = null;
         const own = !arm.extra && hands?.[arm.side];
-        if (own) this.hold(arm, own, own.way ?? w.set(0, 1, 0), own.elbow ?? null, 'tak'); // way er dit fingrene peker, og elbow dit albuen peker
+        if (own) this.hold(arm, own, own.way ?? w.set(0, 1, 0), null, 'tak'); // way er dit fingrene peker
         else if (!arm.extra) this.loosen(arm);
         else if (arm.extra) {
           const sway = 0.04 * Math.sin(this.time * 1.3 + arm.out * 9);
@@ -313,23 +254,6 @@ export class Chimp {
       }
     }
     Hode.updateWorldMatrix(false, true);
-  }
-
-  // En neve rundt noe: at er midten av det den holder i, fingers dit fingrene peker før de lukkes, og thumb dit tommelen peker, langs skaftet.
-  fist(side, at, fingers, thumb, { hold = 1, elbow = null } = {}) {
-    const f = fingers.clone().normalize();
-    const along = thumb.clone().addScaledVector(f, -thumb.dot(f)).normalize();
-    const big = this.root.scale.x * (this.build.palm ?? 1);
-    return Object.assign(at.clone().sub(fistAt(side, { position: V() }, f, along, big, V())), { way: f, elbow, grip: { fingers: f, thumb: along, hold } });
-  }
-
-  grips(arm, grip) {
-    arm.grip = grip ?? arm.grip;
-    const to = grip ? 1 : 0;
-    arm.shut = (arm.shut ?? 0) + (to - (arm.shut ?? 0)) * Math.min(1, this.tick * 14);
-    if (!arm.grip || arm.shut < 0.01) return;
-    gripWith(this.figure, this.held ??= handsOf(this.figure), arm.side, arm.grip, arm.shut, arm.shut * arm.grip.hold);
-    if (!grip && arm.shut < 0.02) arm.grip = null;
   }
 
   // Ingen har bestemt hvor hånda skal være. Da henger den slik den er tegnet, og glir dit fra der den var.
@@ -347,13 +271,8 @@ export class Chimp {
   soften(arm, position, direction, kind) {
     const goal = this.near(position.clone());
     if (arm.at0) {
-      // En hånd som går fort, hopper ikke. Det er bare et hopp når den er et annet sted enn farten dens skulle tilsi. Ellers ble den hengende igjen midt i alt den gjorde.
-      const next = arm.goal ? w2.copy(arm.goal) : goal;
-      if (arm.goal && arm.pace) next.add(arm.pace);
-      const jump = arm.kind !== kind || (kind === 'tak' && !arm.fresh && goal.distanceTo(next) > Math.max(0.05, 5 * this.tick));
+      const jump = arm.kind !== kind || (kind === 'tak' && goal.distanceTo(arm.goal ?? goal) > Math.max(0.05, 5 * this.tick));
       if (jump) (arm.off ??= V()).copy(arm.at0).sub(goal);
-      arm.pace = jump || !arm.goal ? null : (arm.pace ?? V()).copy(goal).sub(arm.goal);
-      arm.fresh = jump;
     }
     arm.kind = kind;
     arm.goal = goal.clone();
@@ -368,8 +287,7 @@ export class Chimp {
     if (!arm.extra) ({ position, direction } = this.soften(arm, position, direction, kind));
     // Armen begynner i vanlig lengde hver gang, og bendArm strekker den hvis den må.
     if (!arm.extra) arm.bones[`Overarm${arm.side}`].scale.setScalar(arm.big);
-    // En venn som strekker seg, får en litt lengre arm, men aldri en tykk eller en lang som et tau (Peder 31.12.2026: armen til Pip gikk helt bort til laptopen, og Bo fikk en kjempearm i high fiven).
-    bendArm(arm.bones, arm.side, { position, direction, elbow, most: kind === 'gå' ? undefined : STRETCH }, this.heading, arm.big * (arm.extra ? arm.extra.size * this.grown : 1), !arm.extra);
+    bendArm(arm.bones, arm.side, { position, direction, elbow }, this.heading, arm.big * (arm.extra ? arm.extra.size * this.grown : 1));
   }
 
   // Hendene settes i gulvet, en etter en, og kroppen dras etter. Med flere armer ser det ut som en edderkopp.
@@ -387,7 +305,6 @@ export class Chimp {
         this.hold(arm, this.spot(arm.out * 0.7 + grab, 1.15 + grab, 0.5), ahead);
         return;
       }
-      if (arm.foot && Math.abs(arm.foot.y - this.ground - 0.03) > 0.3) arm.foot.y = this.ground + 0.03 + 0.3 * Math.sign(arm.foot.y - this.ground); // hopper den, blir hånda med
       const goal = this.spot(arm.out * 1.25, 0.03, arm.ahead + STRIDE * 0.45 + 0.06 * this.speed);
       if (!arm.foot) { arm.foot = goal.clone(); arm.step = 1; }
       if (arm.step < 1) {

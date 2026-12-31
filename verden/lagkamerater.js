@@ -7,7 +7,7 @@ import { Bot, Squad, between, gap, wrap } from './medspillere.js';
 import { litMaterial } from '../monstre/figur.js';
 import { attackOf } from '../monstre/angrep.js';
 import { along } from './flokk.js';
-import { callPartner, hasPartner } from './kampdyr.js';
+import { Max, hasMax } from './max.js';
 import { pick } from './smaatt.js';
 
 const HEALTH = 3;        // så mange slag tåler de før de blir liggende
@@ -195,12 +195,12 @@ class Part {
 }
 
 export class Team extends Squad {
-  // Har du med Max eller et dyr som er stort nok, er det med i stedet for den ene av dem. Da er dere like mange uansett.
-  constructor(chapter, count = Math.max(hasPartner() ? 1 : 2, along().length)) {
+  // Har du med Max, er han med i stedet for den ene av dem. Da er dere like mange uansett.
+  constructor(chapter, count = Math.max(hasMax() ? 1 : 2, along().length)) {
     const { game, quest } = chapter;
     super(game, quest.group, { count, door: { x: 16.5 * CELL, z: 21.4 * CELL }, Kind: Fighter });
     this.chapter = chapter;
-    this.maxed = hasPartner() && count < 3; // er alle tre vennene med, er laget fullt
+    this.maxed = hasMax() && count < 3; // er alle tre vennene med, er laget fullt
     this.place.yields = true;
     this.place.perches = (game.world.arena?.bowls ?? []).map(({ x, z }) => ({ x, z, r: 0.33, top: 2.2 }));
     this.block = (x, z) => this.place.perches.some((p) => gap(p, { x, z }) < p.r + 0.12);
@@ -211,7 +211,7 @@ export class Team extends Squad {
   }
 
   async whistle() {
-    const max = await callPartner(this.game, this.group, this.place, this.spawn());
+    const max = await Max.make(this.game, this.group, this.place, this.spawn());
     if (this.gone) { max.dispose(); return; }
     this.max = max;
     max.cheer();

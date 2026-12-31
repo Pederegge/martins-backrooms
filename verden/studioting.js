@@ -154,7 +154,7 @@ function tinted(g, colour) {
 
 // Malt metall, plysj og papp: fargen og lyset ligger i punktene. uMove flytter det som går på båndet.
 const solid = (moves = false) => new THREE.ShaderMaterial({
-  uniforms: { ...look.shared, uAt: { value: 0 }, uShake: { value: 0 }, uDark: { value: 0 } }, defines: moves ? { MOVES: '' } : {},
+  uniforms: { ...look.shared, uAt: { value: 0 }, uShake: { value: 0 } }, defines: moves ? { MOVES: '' } : {},
   vertexShader: /* glsl */`
     attribute vec3 color, lamp; attribute float eye; uniform float uAt, uShake, uTime;
     #ifdef MOVES
@@ -173,7 +173,7 @@ const solid = (moves = false) => new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D uNoise; uniform float uDark; varying vec3 vColour, vLamp, vN, vWorld, vOwn; varying float vEye;
+    uniform sampler2D uNoise; varying vec3 vColour, vLamp, vN, vWorld, vOwn; varying float vEye;
     ${look.FINISH}
     void main() {
       #ifdef MOVES
@@ -183,7 +183,7 @@ const solid = (moves = false) => new THREE.ShaderMaterial({
       vec3 n = normalize(vN), v = away / far;
       float fuzz = texture2D(uNoise, vOwn.xy * 3.1 + vOwn.z * 2.3).r, rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
       vec3 light = vLamp + vec3(0.035, 0.05, 0.06);
-      if (vEye > 1.5) light += vec3(0.3, 0.62, 0.55) * (0.55 + 0.45 * n.x) + vec3(0.2, 0.5, 0.42) * max(-n.y, 0.0) - uDark * 0.9 * (vec3(0.3, 0.62, 0.55) * (0.55 + 0.45 * n.x) + vec3(0.2, 0.5, 0.42) * max(-n.y, 0.0));
+      if (vEye > 1.5) light += vec3(0.3, 0.62, 0.55) * (0.55 + 0.45 * n.x) + vec3(0.2, 0.5, 0.42) * max(-n.y, 0.0);
       // Skjermene lyser på det som står foran dem.
       light += vec3(0.16, 0.24, 0.27) * smoothstep(13.0, 2.0, 50.0 - vWorld.z + max(0.0, 16.0 - vWorld.x) * 3.0) * max(n.z, 0.0);
       vec3 c = vColour * light * (0.72 + 0.5 * fuzz) * 1.5 + vColour * rim * light * 0.8;
@@ -396,10 +396,9 @@ export function buildStudio(group, { apes, monster, map }, light) {
 
   return {
     list,
-    update(delta, time, head, { tug = 0, dark = 0 } = {}) {
+    update(delta, time, head, { tug = 0 } = {}) {
       belt.material.uniforms.uAt.value = (time * PACE) % (b1 - b0);
       stands.material.uniforms.uShake.value = tug;
-      stands.material.uniforms.uDark.value = dark;
     },
     dispose() { group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); map.dispose(); },
   };

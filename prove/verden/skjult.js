@@ -5,7 +5,7 @@ import { wasHome } from './lagret.js';
 export const SECRETS = {
   tretopp: { from: 'martins-kart', x: 0, y: 17, turn: 1 },
   klosser: { from: 'martins-kart', x: 25, y: 30, turn: 0 },
-  lava: { from: 'romskip', x: 4, y: 9, turn: 2 },
+  lava: { from: 'romskip', x: 11, y: 1, turn: 2 },
   jungel: { from: 'martins-kart', x: 14, y: 5, turn: 3, colour: 'gronn' }, // skapet i lobbyen, se makeFarWall i lobby.js. Der er det ingen nuggets
   kjokken: { from: 'bum', x: 4, y: 27, turn: 2 },        // det minste huset, der nissen står
   takene: { from: 'ruinbyen', x: 6, y: 37, turn: 0 },    // øverst på parkeringshuset
@@ -30,7 +30,6 @@ const wet = { low: 0.5 };
 export const CHAINS = {
   'martins-kart': [chain(10, 50, [1, 0], 0, { wide: 2.6 }), chain(49, 34, [1, 0], 1, wet), chain(38, 15.4, [1, 0]), chain(43.6, 15.4, [1, 0], 2), chain(49.2, 15.4, [1, 0], 4)],
   // De to siste på romskipet og begge hos kopiene henger over laserne på gulvet, se gulvlaser.js.
-  romskip: [chain(33, 27.4, [0, 1], 0, wet), chain(33, 34.6, [0, 1], 3, wet), chain(34, 46, [0, 1], 1), chain(16, 54, [1, 0], 2), chain(8, 40, [0, 1], 3)],
   kopiene: [chain(52, 31, [0, 1], 0), chain(33, 31, [0, 1], 2)],
 };
 
