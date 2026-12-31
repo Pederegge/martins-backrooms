@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import { number, short } from './fellesskap.js';
 import { KINDS } from '../monstre/monster.js';
+import { air, others } from '../monstre/avstand.js';
 import { FOES, HUGE, blowsOf } from './gladiator.js';
 import { SKILLS } from '../monstre/evner.js';
 import { ARENA_OPENS, ArenaRatings } from './seertall.js';
@@ -146,7 +147,8 @@ export class Studio extends Stage {
     const at = i >= 0 ? this.once.splice(i, 1)[0] : this.places[kind] && { x: this.places[kind][0], z: this.places[kind][1] };
     if (!at) return null;
     const open = this.reached(hunter);
-    const free = (o) => open(o) && this.apes.every((a) => Math.hypot(a.x - o.x, a.z - o.z) > AWAY * 0.7) && !this.awake.some((m) => Math.hypot(m.hunter.x - o.x, m.hunter.z - o.z) < 1.2);
+    const crowd = others(this.game.monsters, this.game.monsters.find((m) => m.hunter === hunter)); // også de som er på vei opp
+    const free = (o) => open(o) && this.apes.every((a) => Math.hypot(a.x - o.x, a.z - o.z) > AWAY * 0.7) && air(o, KINDS[kind] ?? KINDS.vanlig, crowd) > 0.4;
     for (let r = 0; r < 5; r += 0.7) for (let k = 0; k < (r ? 9 : 1); k++) { const o = { x: at.x + r * Math.sin(k * 0.7 + r), z: at.z + r * Math.cos(k * 0.7 + r) }; if (free(o)) return o; }
     return null;
   }

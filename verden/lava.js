@@ -9,6 +9,7 @@ import { DUSTY, MOODS, Pile, air, falling, grit, gritMany, picture } from './rui
 import { lamplit, rich } from './dagslys.js';
 import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour } from './dyr.js';
 import { ladle, lavafalls } from './landemerker.js';
+import { gears } from './langtned.js';
 import { peel } from './tretopp.js';
 import { rollB as roll } from './smaatt.js';
 
@@ -440,7 +441,10 @@ async function build(bane, renderer) {
 
   const awake = king.material.uniforms.uAwake;
   let [splash, breath] = [2, 0];
+  const mill = gears(mats.rust);
+  group.add(...mill.wheels);
   const world = await finish(bane, renderer, group, { mood: 'lava', fog: [0.16, 0.07, 0.045], sky: false, dispose: () => rumble.dispose(), update: (delta) => {
+    mill.update(delta);
     const { game } = bane;
     if (game) {
       const { head } = game;
