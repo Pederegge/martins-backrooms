@@ -1681,6 +1681,7 @@ export class Game {
     }
 
     this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
+    this.leans = !still && move.y < -0.3; // framover, med W eller stikka
     if (this.inVR || still || flying || swung || this.seated) this.ledging = null;
     else {
       this.ledging ??= this.findLedge(delta, dx, dz, move, swimming);
@@ -1856,6 +1857,14 @@ export class Game {
     try { return f(); } finally { head.y = eyes; body.position.y = feet; }
   }
 
+  // Høyden på brygga du svømmer inntil, eller null.
+  shoreAhead() {
+    const { bane, head: { x, y, z }, forward } = this, long = Math.hypot(forward.x, forward.z) || 1;
+    if (!bane.floorFor || !this.leans) return null;
+    const top = bane.floorFor(x + (forward.x / long) * 0.6, z + (forward.z / long) * 0.6, y + 0.7);
+    return top > this.low + 0.3 && top < this.low + 1.3 && !(top < y - 0.6) ? top + 0.02 : null;
+  }
+
   // På skjerm: er det en kant foran deg som du når, drar du deg opp på den av deg selv. Svarer med veien dit, eller null.
   findLedge(delta, dx, dz, move, swimming) {
     const { gait, clung } = this;
@@ -1948,8 +1957,13 @@ export class Game {
       const over = this.low - bottom;
       const falling = !swimming && !trunk && (this.fallSpeed < 0 || over > (this.fallSpeed ? 0 : 0.35)); // små kanter og bakker går du mykt ned
       this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * (this.arms?.pull ?? 1) * delta) : 0;
-      if (swimming) this.float(delta, at, bottom);
-      else if (trunk && !trunk.log) this.low = Math.min(this.low + this.gait.climbing(delta, true, CLIMB) * delta, Math.max(this.low, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
+      if (swimming) {
+        const deck = this.keys.has('KeyV') && this.shoreAhead();
+        if (deck) this.low = Math.min(deck, this.low + CLIMB * delta); // du heiser deg opp på en brygge eller en flåte
+        else this.float(delta, at, bottom);
+        const roof = this.bane.headroomAt(at.x, at.z) - 0.15 - EYES; // under en brygge er det brygga som er taket
+        if (this.low > roof) this.low = Math.max(roof, this.low - HOIST * delta);
+      } else if (trunk && !trunk.log) this.low = Math.min(this.low + this.gait.climbing(delta, true, CLIMB) * delta, Math.max(this.low, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
       else if (falling) {
         this.low = Math.max(bottom, this.low - this.fallSpeed * delta);
         if (this.fallSpeed < 0) this.low = Math.min(this.low, Math.max(bottom, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
