@@ -15,7 +15,7 @@ export const FINDS = {
   ruinbyen: [19, 110, 0.7, 0],
   oya: [52.8, 26.4, 0.7],
   kopiene: [3, 45, 0.7],
-  romskip: [25, 59, 0.7],
+  romskip: [23, 41, 0.7],
 };
 export const findOf = (map) => STORY.find((g) => g.hidden && g.story === map) ?? null;
 

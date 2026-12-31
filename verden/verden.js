@@ -558,6 +558,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   const lampsHere = bane.things.filter((t) => t.type === 'lampe' && t.mode !== 'odelagt').map((t) => ({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL, rgb: LAMP_COLOURS[t.colour].rgb, group: lampGroup(t) }));
   const rooms = bane.glows ? await Promise.all(['gulerom', 'kjeller'].map((name) => madeRooms(name, renderer, pictures, lampsHere, behind))) : [];
   const made = rooms.length && rooms.every(Boolean) ? rooms : null;
+  if (bane.airy) parts.done = (x, y) => bane.airy(x, y); // hallene på romskipet tegnes av jaktmaskin.js
   if (made) {
     parts.done = (x, y) => isMade(bane.floorAt(x, y));
     for (const g of bane.glows) light.sources.push({ ...g, group: STEADY, down: null, reach: g.under ? 6 : 9, soft: 2, corners: [[0, 0]] });

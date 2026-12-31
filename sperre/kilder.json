@@ -393,5 +393,14 @@
     "filer": {
       "tv/lyd": "musikk_kamp.mp3 musikk_rolig.mp3"
     }
+  },
+  {
+    "navn": "Hånden fra taket i flukten",
+    "kilde": "Laget av oss, regnet ut fra bunnen av i kode",
+    "lisens": "Vår egen",
+    "bevis": "verden/verktoy/romhand.py",
+    "filer": {
+      "monstre": "romhand.bin"
+    }
   }
 ]
