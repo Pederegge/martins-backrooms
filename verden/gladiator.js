@@ -6,7 +6,7 @@ import * as style from './tavlestil.js';
 import { FightNet } from './kampnett.js';
 import { clock, giveBack, setAside } from './moduser.js';
 import { livesOf, rules } from './nivaa.js';
-import { onScreen, TEAM } from './lett.js';
+import { MORE_LIVES, onScreen, TEAM } from './lett.js';
 import { Tide } from './medgang.js';
 import { SKILLS } from '../monstre/evner.js';
 import { sameJson } from './samme.js';
@@ -266,7 +266,7 @@ export class Gladiator {
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
     this.tide.set(0);
-    this.net.start(livesIn('gladiator', livesOf));
+    this.net.start(livesIn('gladiator', (usual) => livesOf(usual) + (this.game.inVR ? 0 : MORE_LIVES)));
     this.team.begin();
     game.unlock();
   }
