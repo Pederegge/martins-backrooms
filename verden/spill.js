@@ -26,6 +26,7 @@ import { RiseFilm, SleepFilm } from './sover.js';
 import { Waking } from './vaakne.js';
 import { leapsIn } from './gaainn.js';
 import { follow } from './prikker.js';
+import { TossedFilm } from './stupfilm.js';
 import { RATE, ScreenSharpness, Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
@@ -1280,6 +1281,10 @@ export class Game {
       // Filmen om stedet kommer først, i det samme mørket. Ellers så du banen et øyeblikk før den begynte.
       this.endTrip();
       this.quest.tell(true);
+    } else if (this.quest?.between && this.bane !== from && this.bane.sea && this.travelled && !this.quest.finale) {
+      // Du ser deg selv rulle ut av portalen først, og så faller du med egne øyne.
+      this.endTrip();
+      this.quest.finale = new TossedFilm(this, () => { this.trip = null; this.plunge(true, true); });
     } else this.arrive(plain);
   }
 
@@ -1349,11 +1354,11 @@ export class Game {
     this.veil.material.opacity = 1;
   }
 
-  // Til havet kommer du høyt oppe i lufta. Et øyeblikk henger du der, og så faller du.
-  plunge(plain) {
+  // Til havet kommer du høyt oppe i lufta. Et øyeblikk henger du der, og så faller du. Med tossed har du sett deg selv henge der alt, se stupfilm.js.
+  plunge(plain, tossed = false) {
     const top = this.low;
     this.travelled = false;
-    this.trip = { kind: 'stup', target: null, time: 0, speed: 0, plain, top, age: -1 };
+    this.trip = { kind: 'stup', target: null, time: 0, speed: 0, plain, top, age: -1, hang: tossed ? 0 : HANG };
     this.low = top + DROP;
     this.plunging = new Plunge(this.scene, new THREE.Vector3(this.body.position.x, 0, this.body.position.z));
     this.veil.visible = true;
@@ -1392,7 +1397,7 @@ export class Game {
     this.veil.material.opacity = THREE.MathUtils.clamp(1 - trip.time / 0.35, 0, 1);
     this.veil.visible = this.veil.material.opacity > 0;
     if (trip.age < 0) {
-      if (trip.time > HANG) trip.speed += GRAVITY * delta;
+      if (trip.time > trip.hang) trip.speed += GRAVITY * delta;
       this.low -= trip.speed * delta;
       this.carried = Math.min(1, trip.speed / 8);
       this.plunging.update(-1, this.low - trip.top);
