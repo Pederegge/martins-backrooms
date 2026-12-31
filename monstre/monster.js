@@ -13,6 +13,7 @@ import { GroundShadow } from './bakkeskygge.js';
 import { poiseOf, spotOf, weaponOf } from './duell.js';
 import { Shed } from './svevestov.js';
 import { formOf } from './livsform.js';
+import { hide, whole } from './lemmer.js';
 import { rules } from '../verden/nivaa.js';
 
 // Slagene av monstre. De er bygget av samme figur, men er ulike å møte.
@@ -157,6 +158,7 @@ export class Monster {
 
   heal() {
     this.gather();
+    whole(this);
     this.full = this.kind.health * rules().tough * (this.kind.title ? this.bulk ?? 1 : 1); // så mye den tåler på graden du spiller på
     this.health = this.full * (this.kind.health < BIG ? this.grit : 1);
     this.whole = this.kind.health >= BIG && this.full !== this.kind.health ? this.full : null; // hvor mye en boss begynte med, når det ikke er det vanlige
@@ -620,6 +622,7 @@ export class Monster {
   pose(delta, eye) {
     this.move(delta, eye);
     this.features();
+    hide(this);
     const { figure, root, kind, hunter } = this;
     this.shed.update(delta, { figure, root, eye, size: kind.size, turn: hunter.turn, busy: Boolean(this.attack) || hunter.state === 'jager', digging: this.sunk > 0.05 && this.sunk < 0.95 && this.tip === null && !this.entry && !hunter.swimming });
   }

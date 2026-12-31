@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { ATTACKS, Attack, Shock, attackOf } from './angrep.js';
 import { LATE, weaponOf } from './duell.js';
+import { slower } from './lemmer.js';
 import { Rocks } from './stein.js';
 import { Berth } from './fri.js';
 import { rules } from '../verden/nivaa.js';
@@ -80,7 +81,7 @@ export class Crowd {
       const how = this.choose(m, far, delta);
       if (!how || (far > how.from * m.kind.size && !reached)) return false;
       if (hunter.bane.wallsBetween(hunter.x, hunter.z, player.x, player.z)) return false;
-      m.attack = new Attack(m, QUICK * rules().warning);
+      m.attack = new Attack(m, QUICK * rules().warning * (this.eased ?? 1) * slower(m));
       this.chosen(m);
       hunter.held = true;
       m.voice.once(how.tell, 1);
@@ -346,7 +347,7 @@ export class Crowd {
       if (!how || far > how.from * m.kind.size || hunter.bane.wallsBetween(hunter.x, hunter.z, player.x, player.z)) return false;
       // Et kast trenger fri bane.
       if ((how.dash || how.charge) && far > 1 && !hunter.clear(hunter.x + (player.x - hunter.x) * 0.7, hunter.z + (player.z - hunter.z) * 0.7)) return false;
-      m.attack = new Attack(m, (this.pace.windup ?? 1) * rules().warning);
+      m.attack = new Attack(m, (this.pace.windup ?? 1) * rules().warning * (this.eased ?? 1) * slower(m));
       this.chosen(m);
       hunter.held = true;
       m.voice.once(how.tell, 1);

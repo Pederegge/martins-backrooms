@@ -18,6 +18,7 @@ import { GIVES, HOLDS, LOADS } from './ladninger.js';
 import { FULL, HOLY, REACH } from './ridderskjold.js';
 import { Fright } from './stemme.js';
 import { needs } from './finesse.js';
+import { HARM, holdsIn, lose, partHit, worn } from './lemmer.js';
 import { Core, LATE, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
 import { wayOf } from './treff.js';
 import { ScareGame } from './skrekkspill.js';
@@ -309,7 +310,7 @@ export class FightGame extends ScareGame {
     else if (what === 'lyn') { this.thundered = true; this.storm(); }
     else if (what === 'bølge') {
       const way = v.copy(this.forward).setY(0).normalize().clone();
-      if (this.inVR) way.lerp(this.eyeing(), 0.5).normalize(); else sword.slash();
+      if (this.inVR) way.lerp(this.eyeing(), 0.5).normalize(); else sword.swirl();
       might.shoot(sword.end.clone().lerp(sword.from, 0.4), way, sword.end.clone().sub(sword.from));
       this.flat('sverdsus', 1, 0.8);
       this.flat('elyn', 0.25, 1.6);
@@ -358,7 +359,7 @@ export class FightGame extends ScareGame {
     this.shudder(1, 320);
     this.slow(0.12, 0.35);
     this.whirled(far, floor);
-    if (!this.inVR) sword.slash();
+    if (!this.inVR) sword.swirl();
     for (const m of [...this.monsters]) {
       if (!m.root.visible || m.sunk > 0.6 || m.away > 0) continue;
       const { x, z } = m.hunter;
@@ -1218,11 +1219,14 @@ export class FightGame extends ScareGame {
     for (const one of [sofa, arcade]) one?.carry(delta, hands, !this.scare && !this.trip && this.quest.lobby.where() === 'lobby');
     if (this.seated) return;
     const { sword } = this;
+    this.crowd.eased = this.inVR ? 1 : 1.2; // på skjermen ser du mindre rundt deg, så de varsler litt lenger
     const dazed = this.dazed ?? 0;
     this.dazed = Math.max(0, dazed - delta);
     sword.dead = this.dazed > 0;
     const was = this.tipWas = sword.end?.clone(); // der tuppen var i forrige bilde
-    sword.aimed ??= () => this.finesse.aimedStab(this.camera);
+    sword.onDraw ??= () => { this.flat('sverdkling', 0.5, 0.82); this.flat('sverdsus', 0.5, 1.25); sword.flash = 1; if (this.arena) this.advise('hogg', 'Click: quick cut\nHold: heavy cut', 3); };
+    sword.onStrike ??= () => { this.struckTwice = this.finesse.chain >= 2; };
+    sword.onReady ??= () => { sword.flash = 1; this.flat('sverdkling', 0.22, 1.5); }; // bladet er løftet, og slaget blir tungt
     if (dazed > 0 && !this.dazed && (sword.owned || this.blaster.owned)) { sword.flash = 1; this.flat('etenn', 0.45, 1.15); this.shudder(0.4, 60); } // klar igjen
     this.shoot(delta, hands);
     if (sword.pull(delta, this.inVR ? hands : null, this.head) === 'opp') this.wonSword();
@@ -1234,10 +1238,10 @@ export class FightGame extends ScareGame {
     this.launching = false;
     if (sword.stone || sword.taken) return;
     const hand = this.inVR && !this.laidDown && !this.racking ? hands.R : null;
-    sword.carry(delta, hand, (this.inVR && !hand) || this.laidDown ? null : this.camera, Math.sqrt(this.big));
+    sword.carry(delta, hand, (this.inVR && !hand) || this.laidDown ? null : this.camera, Math.sqrt(this.big), { down: this.loading && !this.trip && !this.scare, speed: this.strolling(delta) });
     this.quest?.chapter?.armed?.(delta, hands, this.camera);
     this.hum(delta, sword);
-    this.marks.trail.update(delta, sword.root.visible && sword.swinging && !(sword.swing > 0 && sword.swing < 0.15) && !this.striding && !sword.dead, sword.root.visible ? sword.from : null, sword.end, sword.force);
+    this.marks.trail.update(delta, sword.root.visible && (sword.swing > 0 ? sword.screen.cutting : sword.swinging) && !this.striding && !sword.dead, sword.root.visible ? sword.from : null, sword.end, sword.force);
     this.unleash(delta);
     if (!sword.owned || this.laidDown || this.dazed > 0) return;
     // Går du med armene, går sverdet fram og tilbake for hvert skritt. Det skal ikke høres som et slag.
@@ -1256,7 +1260,8 @@ export class FightGame extends ScareGame {
     this.whoosh = sword.swinging && (this.whoosh || !this.striding);
     this.missed(delta, sword);
     this.tapped(sword);
-    sword.lit = this.finesse.chain / 3;
+    this.quake(sword);
+    sword.lit = this.bladeLit;
     for (const eel of this.eels) {
       if (!sword.swinging || !eel.root.visible || eel.fear || Math.min(sword.distance(eel.middle), sword.distance(eel.snout)) >= 0.7 * eel.kind.size) continue;
       eel.hurt();
@@ -1276,8 +1281,8 @@ export class FightGame extends ScareGame {
       if (!sword.clean) { this.glance(m, at); continue; }
       const blocked = m.blocks(this.head.x, this.head.z);
       if (!blocked) m.voice.once('slag', 0.8);
-      const neat = this.finesse.weigh(m, { way: wayOf(sword, was).clone(), camera: this.camera, click: sword.swing > 0, stab: sword.thrust, strict: Boolean(this.crowd.pace.tricks) && rules().tough >= 1 && !m.attack });
-      sword.lit = this.finesse.chain / 3;
+      const neat = this.finesse.weigh(m, { way: wayOf(sword, was).clone(), camera: this.camera, click: sword.swing > 0, stab: sword.thrust, finish: sword.screen.move?.finish, strict: Boolean(this.crowd.pace.tricks) && rules().tough >= 1 && !m.attack });
+      sword.lit = this.bladeLit;
       const hard = sword.force > 1.35 || neat.along || neat.finish;
       const dull = blocked || m.armour > 0 || m.roar > 0;
       const matt = dull || neat.covered;
@@ -1287,14 +1292,16 @@ export class FightGame extends ScareGame {
       this.shudder(Math.min(1, 0.55 + 0.25 * sword.force), 90, 'R');
       // Treffer du i hodehøyde, gjør det mer vondt. Er det nok til å felle det, ryker hodet.
       const neck = m.figure.bones.Hode?.getWorldPosition(v).clone();
-      const high = neck && !sword.thrust && (sword.swing > 0 || sword.distance(neck) < 0.45 * m.kind.size);
+      const lit = m.opened > 0;
+      // Armen, halsen eller hjertet? Traff du merket, er det stedet der det lyste.
+      const part = dull || neat.covered ? null : neat.part ?? partHit(m, sword, this.camera, sword.swing > 0);
+      const high = neck && !sword.thrust && (sword.swing > 0 ? part === 'hals' : sword.distance(neck) < 0.45 * m.kind.size);
       // Treffer du det akkurat når det skal til å slå, mister det balansen. De tunge slagene lar seg ikke alltid stoppe slik.
       const { attack } = m;
       const counter = !blocked && attack?.locked && !attack.done && !attack.spent && !(attack.how.heavy && this.crowd.pace.steady > 0);
       const loose = !blocked && hitsWeapon(m, sword);
-      const lit = m.opened > 0;
       if (!dull) this.praise(m, at, neat);
-      const dead = this.wound(m, sword.power, sword.force * neat.much * (high && !lit ? 1.4 : 1), undefined, (p, r) => sword.distance(p) < r + (sword.swing > 0 ? (this.inVR ? 0.35 : 0.5) : 0));
+      const dead = this.wound(m, sword.power, sword.force * neat.much * (lit ? 1 : neat.part ? 1 : HARM[part] ?? (high ? 1.4 : 1)), undefined, (p, r) => sword.distance(p) < r + (sword.swing > 0 ? (this.inVR ? 0.35 : 0.5) : 0));
       if (neat.covered && !dead && !dull) {
         // Den tok av for slaget og står støtt, og nå er det dens tur.
         if (!this.inVR && !(sword.strokes.clock - this.toldLight < 4)) { this.toldLight = sword.strokes.clock; this.say?.('Blocked!\nAim at the light.', 2); }
@@ -1304,16 +1311,69 @@ export class FightGame extends ScareGame {
       }
       if (!dead && !dull && hard) m.stall = Math.max(m.stall, 0.09); // et hardt slag biter seg fast et øyeblikk
       if ((counter || (neat.finish && !dull && m.kind.health < 10)) && !dead) this.throwOff(m);
-      if (!dead && !dull && neat.along && sword.thrust && m.kind.health < 10) this.throwOff(m); // et stikk i magen tar pusten fra den
+      if (part?.startsWith('arm') && worn(m, part.at(-1), neat.along || neat.finish || sword.force > 2)) this.sever(m, part.at(-1), sword.swing > 0 ? this.swept() : wayOf(sword, was).clone());
+      if (!dead && !dull && neat.along && neat.stab && m.kind.health < 10) this.throwOff(m); // et stikk i magen tar pusten fra den
       if (loose || counter) this.disarm(m);
-      if (dead) this.fell(m, high && !lit ? sword.way : null);
+      if (dead) this.fell(m, high && !lit ? (sword.swing > 0 ? this.swept() : sword.way) : null);
     }
+  }
+
+  // Så mye bladet gløder av rene treff på rad. På skjermen er det to før det store slaget, og i brillene tre.
+  get bladeLit() { return Math.min(1, this.finesse.chain / (this.inVR ? 3 : 2)); }
+
+  // Hvor fort du går, i meter i sekundet. Bare på skjermen, der bladet gynger med skrittene.
+  strolling(delta) {
+    const { x, z } = this.head;
+    const [px, pz] = this.trod ?? [x, z];
+    this.trod = [x, z];
+    const pace = delta > 0 ? Math.hypot(x - px, z - pz) / delta : 0;
+    return pace < 12 ? pace : 0;
+  }
+
+  // Veien slaget på skjermen går over bildet, i verden.
+  swept() {
+    const { aside = 0 } = this.sword.screen.move ?? {};
+    return new THREE.Vector3(-this.forward.z * aside, 0, this.forward.x * aside).addScaledVector(this.forward, 0.5).setY(0).normalize();
+  }
+
+  // Slår du bladet i bakken etter to treff på rad, mister de som står foran deg, balansen.
+  quake(sword) {
+    const { screen } = sword;
+    if (!(sword.swing > 0) || !screen.move?.quake || screen.quaked || screen.time < screen.move.quake) return;
+    screen.quaked = true;
+    const { head, forward } = this;
+    const at = { x: head.x + 1.1 * forward.x, z: head.z + 1.1 * forward.z };
+    const [struck, floor] = [this.struckTwice, this.bane.groundAt?.(at.x, at.z) ?? 0];
+    this.crowd.slam(at, struck ? 1.9 : 0.8, 5); // støv og en bølge
+    this.flat('dunk', 0.9, 0.7);
+    this.shudder(1, 160, 'R');
+    this.shine(v.set(at.x, floor + 0.1, at.z).clone(), struck ? 40 : 12);
+    if (!struck) return;
+    for (const m of this.monsters) {
+      if (!m.root.visible || m.away > 0 || m.sunk > 0.3 || m.kind.health >= 10 || m.armour > 0 || m.opened > 0) continue;
+      const [dx, dz] = [m.hunter.x - head.x, m.hunter.z - head.z];
+      if (Math.hypot(dx, dz) < 2.4 && dx * forward.x + dz * forward.z > 0) this.throwOff(m);
+    }
+  }
+
+  // Armen faller av, spinner bort og løser seg opp i lys. quiet er når det skjedde hos en venn.
+  sever(m, side, way, quiet = false) {
+    if (m.lost?.[side] || !m.figure.bones[`Overarm${side}`]) return;
+    if (!quiet && m.twin) m.twin.say('arm', { s: side, x: Math.round(100 * this.head.x) / 100, z: Math.round(100 * this.head.z) / 100 });
+    if (holdsIn(m, side)) this.disarm(m);
+    if (m.root.visible) this.loosen(m, `Overarm${side}`, way ?? this.forward, true);
+    lose(m, side);
+    if (quiet) return;
+    m.voice.once('hyl2', 0.6, undefined, 1.2 * m.kind.pitch || 1.2);
+    this.shudder(1, 140, 'R');
+    this.slow(0.14, 0.3);
+    if (!(m.opened > 0) && m.health > 0) this.throwOff(m);
   }
 
   // Et rent slag mot en som har meldt seg i finesse.offer(). Svarer med { much, along, finish }: hvor mye mer det gjør, og om det traff streken eller var det store.
   slice(cut, at) {
     const { sword } = this;
-    const neat = this.finesse.weigh(cut, { way: wayOf(sword, this.tipWas).clone(), camera: this.camera, click: sword.swing > 0, stab: sword.thrust });
+    const neat = this.finesse.weigh(cut, { way: wayOf(sword, this.tipWas).clone(), camera: this.camera, click: sword.swing > 0, stab: sword.thrust, finish: sword.screen.move?.finish });
     this.connected = true;
     this.praise(cut, at, neat);
     return neat;
@@ -1351,7 +1411,7 @@ export class FightGame extends ScareGame {
     }
     if (!back) return;
     if (this.arena) this.crowd.provoke(m);
-    if ((this.scolded = (this.scolded ?? 0) + 1) % 3 === 1 && this.scolded < 8) this.say?.(this.inVR ? 'Big swings!\nOne at a time.' : 'One hit at a time!\nWait for the glow.', 2.5);
+    if ((this.scolded = (this.scolded ?? 0) + 1) % 3 === 1 && this.scolded < 8) this.say?.(this.inVR ? 'Big swings!\nOne at a time.' : 'Too fast!\nFollow the blade.', 2.5);
   }
 
   // Et slag langs streken, eller det store slaget etter tre rene på rad.
@@ -1367,8 +1427,8 @@ export class FightGame extends ScareGame {
       this.shine(at, 24);
       this.hitVoice(at)?.once('lystreff', 0.5, undefined, 1.35);
     }
-    if (this.finesse.full) { this.flat('etenn', 0.5, 1.3); this.shudder(0.6, 160, 'R'); }
-    this.sword.lit = this.finesse.chain / 3;
+    if (this.inVR ? this.finesse.full : this.finesse.chain === 2) { this.flat('etenn', 0.5, 1.3); this.shudder(0.6, 160, 'R'); }
+    this.sword.lit = this.bladeLit;
   }
 
   // Bommet du på noe som sto like ved? Da høres et tynt sus etter slaget, og bommer du flere ganger på rad, får du et råd.
@@ -1770,10 +1830,10 @@ export class FightGame extends ScareGame {
     const armed = this.sword.owned || this.blaster.owned;
     // De som tåler mer enn ett slag, dekker seg, og viser hvor de er åpne.
     const fencing = this.sword.owned && this.sword.root.visible && !this.sword.dead && !this.scare && !this.trip;
-    this.finesse.update(delta, this.monsters, this.head, (m) => fencing && ('open' in m ? m.open : m.kind.health > 1 && (m.kind.title || (!m.twin && !m.prey)) && m.root.visible && m.sunk === 0 && m.away <= 0 && m.tip === null && !(m.opened > 0) && !(m.roar > 0) && !(m.armour > 0) && !m.blocks(this.head.x, this.head.z)));
+    this.finesse.update(delta, this.monsters, this.head, (m) => fencing && ('open' in m ? m.open : m.kind.health > 1 && (m.kind.title || (!m.twin && !m.prey)) && m.root.visible && m.sunk === 0 && m.away <= 0 && m.tip === null && !(m.opened > 0) && !(m.roar > 0) && !(m.armour > 0) && !m.blocks(this.head.x, this.head.z)), !this.inVR);
     const lit = (stab) => this.finesse.shown.some(({ rift }) => rift.open && rift.much > 0.7 && Boolean(rift.stab) === stab);
-    if (lit(true)) this.advise('stikk', this.inVR ? 'Stab\nthe ring!' : 'Aim at the ring\nand hit!', 3);
-    if (lit(false)) this.advise('strek', this.inVR ? 'Cut along\nthe light!' : 'Aim at the light\nand hit!', 3);
+    if (lit(true)) this.advise('stikk', this.inVR ? 'Stab\nthe ring!' : 'Hit the mark!', 3);
+    if (lit(false)) this.advise('strek', this.inVR ? 'Cut along\nthe light!' : 'Hit the mark!', 3);
     this.monsters.forEach((m, i) => {
       if (!this.cores[i]) this.cores.push(new Core(this.scene));
       const on = armed && m.opened > 0 && m.sunk === 0 && m.away <= 0 && m.tip === null && m.root.visible;
@@ -1792,32 +1852,45 @@ export class FightGame extends ScareGame {
 
   // Hodet løsner den veien sverdet gikk, stiger og går i oppløsning i lys. Kroppen synker ned i bakken.
   behead(monster, way) {
-    const head = looseHead(monster.figure);
-    if (!head) return;
+    if (!this.loosen(monster, 'Hode', way)) return;
     monster.figure.uniforms.uCut.value = 1;
     this.fright ??= new Fright(this.context);
     this.fright.play('evne', 0.5, 0, 1.3);
+  }
+
+  // En del av kroppen blir en egen form i lufta. falls er om den faller til bakken, som en arm. Hodene stiger.
+  loosen(monster, name, way, falls = false) {
+    const head = looseHead(monster.figure, name);
+    if (!head) return null;
     const push = way.clone().setY(0);
     if (push.lengthSq() < 0.5) push.copy(this.forward).setY(0);
-    head.userData.speed = push.normalize().multiplyScalar(1.3).setY(1.1);
+    head.userData.speed = push.normalize().multiplyScalar(falls ? 2.1 : 1.3).setY(falls ? 2.2 : 1.1);
+    head.userData.falls = falls;
     head.userData.turn = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
     head.userData.age = 0;
     head.userData.size = 0.14 * monster.kind.size;
     this.scene.add(head, ...head.userData.meshes);
     this.heads.push(head);
-    this.glint(head.position, 70, 2.6);
+    this.glint(head.position, falls ? 34 : 70, 2.6);
+    return head;
   }
 
   roll(delta) {
     this.motes.fly(delta);
     for (const head of [...this.heads]) {
-      const { speed, turn, size, fade } = head.userData;
+      const { speed, turn, size, fade, falls } = head.userData;
       const age = head.userData.age += delta;
-      speed.multiplyScalar(Math.exp(-delta * 1.6));
+      speed.multiplyScalar(Math.exp(-delta * (falls ? 0.6 : 1.6)));
+      if (falls) speed.y -= 9 * delta;
       const { x, z } = head.position;
       head.position.addScaledVector(speed, delta);
       if (this.bane.wallsBetween(x, z, head.position.x, head.position.z)) { head.position.x = x; head.position.z = z; speed.x = speed.z = 0; }
-      head.rotateOnWorldAxis(turn, 1.6 * delta);
+      if (falls) {
+        // Den spretter så vidt og blir liggende.
+        const floor = (this.bane.groundAt?.(head.position.x, head.position.z) ?? 0) + 0.09;
+        if (head.position.y < floor) { head.position.y = floor; speed.set(0.4 * speed.x, speed.y < -1 ? -0.25 * speed.y : 0, 0.4 * speed.z); head.userData.spin = (head.userData.spin ?? 6) * 0.35; }
+      }
+      head.rotateOnWorldAxis(turn, (falls ? head.userData.spin ?? 6 : 1.6) * delta);
       fade.value = smooth(age, 0.1, DISSOLVE);
       if (Math.random() < delta * 60 * (1 - age / DISSOLVE)) this.glint(v.copy(head.position).add(toward.set(Math.random() - 0.5, Math.random() + 0.3, Math.random() - 0.5).multiplyScalar(size * 2.4)), 1, 0.8);
       if (age > DISSOLVE) this.drop(head);
