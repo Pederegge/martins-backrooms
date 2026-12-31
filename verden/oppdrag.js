@@ -939,6 +939,7 @@ export class Quest {
     // Romvesenene har dere, eller dere er i lufta over arenaen. Da går bare det videre.
     if (['holdt', 'kast'].includes(game.trip?.kind)) { this.friends?.update(delta); this.chapter?.update(delta); }
     if (game.trip?.kind === 'portal' && !this.finale && !this.between) this.fight?.headsman?.wait(); // det blir lyst
+    if (game.zap) { game.zap.update(delta); if (game.zap) return; } // en laser har tatt deg, se laserdod.js
     if (game.trip || game.scare) return;
     if (this.between) { this.tell(); return; }
     // Når himmelen skifter farge. At bamsene forandrer seg, skal du oppdage selv (Peder 28.12.2026).
