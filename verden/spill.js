@@ -86,8 +86,10 @@ const FLYING = 1.7;             // så mye fortere går det å fly enn å gå
 const THROWN = 7; // meter over sanden når romvesenene slipper deg i arenaen
 const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 2.1;            // farten opp en stamme på skjerm
-const LEDGE = 0.7;            // så høyt over føttene kan en kant være når du drar deg opp på den midt i et hopp
-const [GRIPS, RISES, VAULT] = [0.2, 1.6, 2.2]; // sekunder du holder mellomrom før du griper, farten oppover da hoppet er nesten på topp, og farten inn over kanten
+// Så høyt over føttene kan en kant være når du drar deg opp på den på skjerm: i et hopp, når du klatrer uten å gå framover, når du går rett mot den, og opp av vannet. Den siste er noe smalt du hopper over, som en vinduskarm.
+const LEDGE = { hopp: 1.25, klatrer: 0.5, gaar: 0.62, vann: 1.2, over: 0.7 };
+const LEANS = 0.14;           // så lenge går du mot kanten før du drar deg opp uten å ha hoppet
+const [GRIPS, RISES] = [0.2, 1.6]; // sekunder du holder mellomrom før du griper, og farten oppover da hoppet er nesten på topp
 const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på kartene med kløfter
 const JUMPS = 0.16;   // så lenge husker spillet at du trykket på hoppeknappen, i sekunder
 const HOIST = 2.4;            // så fort løftes du når bakken er høyere enn der du er, for eksempel opp av vannet, i meter i sekundet
@@ -1679,22 +1681,20 @@ export class Game {
     }
 
     this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
-    this.leans = !still && move.y < -0.3; // framover, med W eller stikka
-    if (!this.inVR && !still && !swung && !swimming && this.clung) {
-      if (!this.onto) { if (move.y < 0) { dx = dz = 0; this.gait.stop(); } }
-      else if (move.y <= 0) { // kanten er nådd, og du drar deg inn på den
-        const long = Math.hypot(this.forward.x, this.forward.z) || 1;
-        [dx, dz] = [(this.forward.x / long) * VAULT * delta, (this.forward.z / long) * VAULT * delta];
-      }
+    if (this.inVR || still || flying || swung || this.seated) this.ledging = null;
+    else {
+      this.ledging ??= this.findLedge(delta, dx, dz, move, swimming);
+      if (this.clung && move.y < 0) { dx = dz = 0; this.gait.stop(); } // du klatrer rett opp til du når kanten
     }
     const [fromX, fromZ] = [this.head.x, this.head.z];
-    const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.glide(dx, dz);
+    const fixed = this.seated ? { x: this.head.x, z: this.head.z } : this.ledging ? this.ledgeStep(delta) : this.glide(dx, dz);
     if (swung) this.slings.bump(Math.abs(fixed.x - this.head.x - dx) > 0.001, Math.abs(fixed.z - this.head.z - dz) > 0.001);
     // Traff du noe, mister du bare farten rett inn i det. Langs veggen og rundt stammen fortsetter du.
     // På vei mot en sopp eller et dekk beholder du alt, ellers falt du rett ned midt i hoppet.
     const [offX, offZ] = [fixed.x - this.head.x - dx, fixed.z - this.head.z - dz];
     const off = Math.hypot(offX, offZ);
-    if (!this.inVR && !this.homing) this.gait.hit(offX, offZ);
+    if (!this.inVR && !this.homing && !this.ledging) this.gait.hit(offX, offZ);
+    this.pushing = off > 0.6 * Math.hypot(dx, dz) && !this.ledging ? (this.pushing ?? 0) + delta : 0; // så lenge har du gått rett mot noe
     if (swung) this.gait.stop();
     this.moved = Math.hypot(fixed.x - this.head.x, fixed.z - this.head.z) / delta;
     if (!this.homing && off > 0.001) {
@@ -1708,6 +1708,7 @@ export class Game {
     const aimed = this.low;
     if (flying && !still) this.hover(delta, fixed);
     else if (swung) this.dangle(fixed);
+    else if (this.ledging) this.ledgeRise(delta);
     else if (!still) this.settle(delta, fixed, swimming);
     this.slings?.draw();
     this.falls(before, still || flying || swimming);
@@ -1839,28 +1840,101 @@ export class Game {
   clings(delta, swimming) {
     const down = this.keys.has('KeyV');
     this.gripped = down ? (this.gripped ?? 0) + delta : 0;
-    // Hopper du mot en kant og holder W, drar du deg opp på den uten å holde mellomrom.
-    const heaves = !down && this.leans && (this.clung || (this.gait.airborne && this.fallSpeed > -RISES)) && this.ledgeAhead(LEDGE);
-    const hold = (down || heaves) && !swimming && !this.seated && this.climbable;
+    const hold = down && !swimming && !this.seated && this.climbable;
     if (!hold) return false;
-    if (this.clung || heaves) return true;
+    if (this.clung) return true;
     if (this.gripped < GRIPS || this.fallSpeed < -RISES) return false; // først hoppet, så grepet
     return hold.r === undefined || (hold.x - this.head.x) * this.forward.x + (hold.z - this.head.z) * this.forward.z > 0; // stammer bak deg griper du ikke
   }
 
-  // Har du klatret høyt nok til at det er noe å gå ut på foran deg?
-  get onto() { return this.ledgeAhead(0.4); }
+  // Svarer som om du var så mye høyere oppe. Banene regner ut gulv, tak og vegger fra hvor øynene dine er.
+  asIf(up, f) {
+    const { head, body } = this;
+    const [eyes, feet] = [head.y, body.position.y];
+    head.y += up;
+    body.position.y += up;
+    try { return f(); } finally { head.y = eyes; body.position.y = feet; }
+  }
 
-  // Er det noe å stå på foran deg, høyst high over føttene?
-  ledgeAhead(high) {
+  // På skjerm: er det en kant foran deg som du når, drar du deg opp på den av deg selv. Svarer med veien dit, eller null.
+  findLedge(delta, dx, dz, move, swimming) {
+    const { gait, clung } = this;
+    const going = move.lengthSq() > 0.1 && Math.hypot(dx, dz) + (this.pushing ?? 0) > 0.001;
+    if (clung ? move.y > 0 : !going || (swimming && this.under)) return null;
+    const aloft = !clung && !swimming && gait.airborne;
+    const walks = !clung && !swimming && !aloft;
+    if (walks && !(this.pushing > LEANS)) return null;
+    const reach = clung ? (move.y < 0 ? LEDGE.hopp : LEDGE.klatrer) : aloft ? LEDGE.hopp : swimming ? LEDGE.vann : LEDGE.gaar;
+    const way = Math.atan2(-this.forward.x, -this.forward.z);
+    const [side, on] = clung || !going ? [0, -1] : [move.x, move.y];
+    const [mx, mz] = [side * Math.cos(way) + on * Math.sin(way), on * Math.cos(way) - side * Math.sin(way)];
+    const long = Math.hypot(mx, mz) || 1;
+    const [ux, uz] = [mx / long, mz / long];
+    const rising = Math.max(0, -(this.fallSpeed || 0));
+    const least = this.low + Math.max(0.2, aloft ? (rising * rising) / (2 * GRAVITY * (this.arms?.pull ?? 1)) : 0); // kommer du opp med hoppet alene, får du gjøre det
+    const safe = this.lastSafe;
     const { x, z } = this.head;
-    const long = Math.hypot(this.forward.x, this.forward.z) || 1;
-    const here = this.baseAt(x, z);
-    return [0.4, 0.8, 1.2].some((d) => {
-      const [ax, az] = [x + (this.forward.x / long) * d, z + (this.forward.z / long) * d];
-      const base = this.baseAt(ax, az);
-      return base > here + 0.3 && base - this.low > -0.4 && base - this.low < high;
+    const ahead = (up) => this.asIf(up, () => {
+      const steps = [];
+      let at = { x, z };
+      for (let i = 1; i <= 5; i++) {
+        const to = this.collide(at.x + ux * 0.2, at.z + uz * 0.2);
+        const [sx, sz] = [to.x - at.x, to.z - at.z];
+        if (sx * ux + sz * uz < 0.13) break;
+        at = { x: to.x, z: to.z };
+        steps.push({ ...at, y: this.baseAt(at.x, at.z), roof: this.bane.headroomAt(at.x, at.z) });
+      }
+      return steps;
     });
+    const fits = (s) => s.roof - s.y > EYES + 0.15;
+    try {
+      const flat = ahead(0);
+      for (let up = 0.2; up <= reach + 0.01; up += 0.16) {
+        if (this.asIf(up, () => this.bane.headroomAt(x, z)) < this.low + up + EYES + 0.05) break;
+        const steps = ahead(up);
+        let i = steps.findIndex((s) => s.y > least && s.y <= this.low + Math.min(reach, up + 0.1) && fits(s));
+        if (i >= 0) {
+          if (steps[i + 1] && Math.abs(steps[i + 1].y - steps[i].y) < 0.15 && fits(steps[i + 1])) i++; // litt inn på den, så du ikke står på tærne
+          return this.ledgePath(steps[i], steps[i].y);
+        }
+        // Noe smalt i veien, med gulv på den andre siden.
+        const last = steps.at(-1);
+        if (!walks && up <= LEDGE.over && flat.length < 2 && steps.length === 5 && fits(last) && last.y > this.low - 1.2 && last.y <= this.low + 0.2) return this.ledgePath(last, this.low + up);
+      }
+      return null;
+    } finally { this.lastSafe = safe; }
+  }
+
+  ledgePath(to, top) {
+    const from = { x: this.head.x, y: this.low, z: this.head.z };
+    return { from, to: { x: to.x, y: top, z: to.z }, t: 0, time: 0.2 + 0.24 * Math.max(0, top - from.y) + 0.1 * Math.hypot(to.x - from.x, to.z - from.z) };
+  }
+
+  // Først opp, så inn over kanten.
+  ledgeStep(delta) {
+    const { from, to, time } = this.ledging;
+    const t = this.ledging.t = Math.min(1, this.ledging.t + delta / time);
+    const k = THREE.MathUtils.smoothstep(t, 0.3, 1);
+    return { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k };
+  }
+
+  ledgeRise(delta) {
+    const { from, to, t, time } = this.ledging;
+    this.low = from.y + (to.y - from.y) * THREE.MathUtils.smoothstep(t, 0, 0.75);
+    this.fallSpeed = 0;
+    this.clung = this.gait.airborne = false;
+    this.gait.climb = 0;
+    this.gripped = 0;
+    this.gait.stop();
+    this.camera.position.y += (EYES - this.camera.position.y) * Math.min(1, delta * 14);
+    this.gait.offset = 0;
+    if (t < 1) return;
+    const far = Math.hypot(to.x - from.x, to.z - from.z) || 1; // farten blir med videre
+    this.gait.x = ((to.x - from.x) / far) * Math.min(WALK, far / time);
+    this.gait.z = ((to.z - from.z) / far) * Math.min(WALK, far / time);
+    this.gait.landed(2.2);
+    this.lastSafe = { x: to.x, z: to.z };
+    this.ledging = null;
   }
 
   // Holder kroppen over bakken og under taket.
