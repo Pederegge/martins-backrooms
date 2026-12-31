@@ -216,7 +216,7 @@ export class Bow {
     this.scene.add(mesh);
     this.flying.push(flight);
     this.aim(flight);
-    this.onSound('bue-slipp', 0.5 + 0.35 * draw, this.tone);
+    this.onSound('bue-slipp', 0.65 + 0.35 * draw, this.tone);
     this.onSound('pil-sus', 0.2 + 0.35 * draw, 0.95 + 0.15 * draw);
     return flight;
   }

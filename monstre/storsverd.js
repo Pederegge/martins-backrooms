@@ -4,7 +4,7 @@
 //   1 en slipt egg av sølv med to mothaker, så bladet blir bredere og lengre
 //   2 hjertet: to krystaller i en krone ved roten, som tenner lyset i bladet
 //   3 to spiraler av messing opp langs roten, og ringer på hornene
-//   4 to lange tenner som vokser opp langs bladet, en lysende egg og full strøm
+//   4 to lange tenner som vokser opp langs bladet, en lysende egg og full strøm. Da blir hjaltet av gull, med vinger som sveiper ut og opp
 import * as THREE from 'three';
 import { MIRROR, MIRROR_UNIFORMS, NOISE } from './klinge.js';
 import { BRIGHT, Craft, DULL, LEATHER, LIGHT, SILVER, block, paint, ring, sweep, turned } from './smie.js';
@@ -12,6 +12,7 @@ import { BRIGHT, Craft, DULL, LEATHER, LIGHT, SILVER, block, paint, ring, sweep,
 const ROOT = 0.05;      // så langt over hånden begynner bladet
 const GUARD = 0.036;    // midten av hjaltet
 const [IRON, BRASS] = [[0.15, 0.155, 0.175], [0.78, 0.5, 0.2]];
+const GOLD = [1.0, 0.68, 0.24];
 const PLASMA = [0.16, 0.7, 1.1];
 const V = (...n) => new THREE.Vector3(...n);
 const { smoothstep } = THREE.MathUtils;
@@ -82,25 +83,45 @@ function arch(w, h) {
 }
 const wire = (points, r, closed = false, many = 40, sides = 5) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, closed), many, r, sides, closed);
 
-function hilt(k) {
-  // Grepet: lær med en tråd av messing i spor.
-  k.put(DULL, turned(Array.from({ length: 27 }, (_, i) => { const t = i / 26; return [0.0132 + 0.0022 * Math.sin(Math.PI * t) + 0.0011 * Math.abs(Math.sin(i * 1.05)), -0.135 + t * 0.142]; }), 14), LEATHER);
-  k.put(BRIGHT, wire(Array.from({ length: 60 }, (_, i) => { const t = i / 59; const w = t * 34; const r = 0.0144 + 0.0022 * Math.sin(Math.PI * t); return V(Math.cos(w) * r, -0.133 + t * 0.138, Math.sin(w) * r); }), 0.0009, false, 150, 4), BRASS);
-  for (const y of [-0.136, 0.008]) k.put(BRIGHT, ring(0.0158, 0.0026), BRASS, { at: [0, y, 0] });
-  // Knappen: en krystall holdt av fire klør.
-  k.put(BRIGHT, turned([[0.0125, -0.136], [0.019, -0.145], [0.017, -0.152], [0.009, -0.156]], 8).toNonIndexed(), IRON);
-  k.put(LIGHT, new THREE.OctahedronGeometry(0.0115, 0), PLASMA, { at: [0, -0.171, 0], size: [1, 1.55, 1] });
-  for (let i = 0; i < 4; i++) k.put(BRIGHT, sweep([[0.148, 0.012, 0.0045, 0.004], [0.16, 0.0185, 0.004, 0.0036], [0.176, 0.0165, 0.003, 0.003], [0.194, 0.004, 0.0008, 0.001]], -1, { sides: 6, fine: 4 }), IRON, { turn: [0, Math.PI / 4 + i * Math.PI / 2, 0] });
-  // Hornene, med en list av messing på toppen, og en spore under hver.
+// En vinge av gull i tre fjær som ligger over hverandre. De er brede og flate i planet til bladet, og hver har en rygg midt på.
+const FEATHERS = [
+  [[0.012, 0.004, 0.012, 0.015], [0.05, 0.004, 0.0105, 0.0165], [0.092, 0.016, 0.0085, 0.0165], [0.126, 0.046, 0.0065, 0.0135], [0.146, 0.088, 0.004, 0.0085], [0.156, 0.132, 0.0006, 0.0008]],
+  [[0.014, 0.018, 0.0105, 0.012], [0.05, 0.028, 0.0095, 0.014], [0.08, 0.052, 0.0078, 0.0125], [0.098, 0.088, 0.0052, 0.0085], [0.106, 0.124, 0.0006, 0.0008]],
+  [[0.012, -0.012, 0.0095, 0.01], [0.046, -0.02, 0.0085, 0.0115], [0.08, -0.018, 0.0068, 0.01], [0.108, -0.004, 0.0045, 0.007], [0.128, 0.018, 0.0006, 0.0008]],
+];
+function wings(k) {
+  for (const m of [-1, 1]) for (const rows of FEATHERS) {
+    k.put(BRIGHT, horn(rows, m, { sides: 8, fine: 6, ridge: 0.9 }), GOLD, { at: [0, GUARD, 0] });
+    for (const z of [-1, 1]) k.put(BRIGHT, horn(rows.slice(0, -1).map(([x, y, d, t]) => [x, y, d * 0.22, t * 0.16]), m, { sides: 5, fine: 5, ridge: 0 }), [1.0, 0.86, 0.5], { at: [0, GUARD, z * 0.0085] });
+  }
+}
+
+// Det av hjaltet som skifter fra svart jern til gull: knappen og skjoldet i midten.
+function noble(k, metal) {
+  k.put(BRIGHT, turned([[0.0125, -0.136], [0.019, -0.145], [0.017, -0.152], [0.009, -0.156]], 8).toNonIndexed(), metal);
+  for (let i = 0; i < 4; i++) k.put(BRIGHT, sweep([[0.148, 0.012, 0.0045, 0.004], [0.16, 0.0185, 0.004, 0.0036], [0.176, 0.0165, 0.003, 0.003], [0.194, 0.004, 0.0008, 0.001]], -1, { sides: 6, fine: 4 }), metal, { turn: [0, Math.PI / 4 + i * Math.PI / 2, 0] });
+  const plate = new THREE.ExtrudeGeometry(arch(0.021, 0.03), { depth: 0.03, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1, steps: 1, curveSegments: 7 }).translate(0, 0, -0.015);
+  k.put(BRIGHT, plate, metal, { at: [0, GUARD, 0] });
+}
+
+// Hornene av svart jern, med en list av messing på toppen, og en spore under hver.
+function horns(k) {
   for (const m of [-1, 1]) {
     k.put(BRIGHT, horn(HORN, m), IRON, { at: [0, GUARD, 0] });
     k.put(BRIGHT, horn(HORN.slice(1, 6).map(([x, y, d, t]) => [x, y + t * 0.8, d * 0.45, t * 0.4]), m, { sides: 6, fine: 5, ridge: 0 }), BRASS, { at: [0, GUARD, 0] });
     k.put(BRIGHT, horn(SPUR, m), IRON, { at: [0, GUARD, 0] });
     k.put(BRIGHT, new THREE.TorusGeometry(0.0112, 0.0026, 6, 14).rotateY(Math.PI / 2), BRASS, { at: [m * 0.034, GUARD - 0.005, 0] });
   }
-  // Midten: et skjold formet som en spiss bue på hver side, med en stein i.
-  const plate = new THREE.ExtrudeGeometry(arch(0.021, 0.03), { depth: 0.03, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1, steps: 1, curveSegments: 7 }).translate(0, 0, -0.015);
-  k.put(BRIGHT, plate, IRON, { at: [0, GUARD, 0] });
+}
+
+function hilt(k) {
+  // Grepet: lær med en tråd av messing i spor.
+  k.put(DULL, turned(Array.from({ length: 27 }, (_, i) => { const t = i / 26; return [0.0132 + 0.0022 * Math.sin(Math.PI * t) + 0.0011 * Math.abs(Math.sin(i * 1.05)), -0.135 + t * 0.142]; }), 14), LEATHER);
+  k.put(BRIGHT, wire(Array.from({ length: 60 }, (_, i) => { const t = i / 59; const w = t * 34; const r = 0.0144 + 0.0022 * Math.sin(Math.PI * t); return V(Math.cos(w) * r, -0.133 + t * 0.138, Math.sin(w) * r); }), 0.0009, false, 150, 4), BRASS);
+  for (const y of [-0.136, 0.008]) k.put(BRIGHT, ring(0.0158, 0.0026), BRASS, { at: [0, y, 0] });
+  // Knappen: en krystall. Klørne rundt den står i noble().
+  k.put(LIGHT, new THREE.OctahedronGeometry(0.0115, 0), PLASMA, { at: [0, -0.171, 0], size: [1, 1.55, 1] });
+  // Rammen og steinen på skjoldet i midten.
   const around = arch(0.0165, 0.0245).getPoints(8).slice(0, -1);
   for (const z of [-1, 1]) {
     k.put(BRIGHT, wire(around.map((p) => V(p.x, p.y, z * 0.0185)), 0.0015, true, 44), BRASS, { at: [0, GUARD, 0] });
@@ -154,6 +175,8 @@ export function swordMesh() {
   const make = (build) => { const k = new Craft(); build(k); const m = k.mesh(material); return m; };
   const grip = make(hilt);
   root.add(grip);
+  const dark = make((k) => { noble(k, IRON); horns(k); });
+  const golden = make((k) => noble(k, GOLD));
 
   // Delene. Hver av dem glir på plass når den kommer på.
   const parts = [];
@@ -173,15 +196,19 @@ export function swordMesh() {
       k.put(BRIGHT, block(0.054, 0.0045, 0.004, 0.0012), BRASS, { at: [0, 0.0835, z * 0.0155] });
     }
   }, [0, 0.12, 0]);
-  part((k) => { // spiralene
+  const coil = part((k) => { // spiralene
     for (const s of [0, Math.PI]) k.put(BRIGHT, wire(Array.from({ length: 56 }, (_, i) => { const t = i / 55; const w = s + t * Math.PI * 7; const wide = 0.028 + 0.011 * smoothstep(t, 0.2, 0.5) - 0.004 * t; return V(Math.cos(w) * wide, 0.094 + t * 0.2, Math.sin(w) * (0.0165 - 0.005 * t)); }), 0.0026, false, 190, 6), BRASS);
-    for (const m of [-1, 1]) for (let i = 0; i < 4; i++) { const x = 0.046 + i * 0.0095; k.put(BRIGHT, new THREE.TorusGeometry(0.0114 - i * 0.0005, 0.0022, 6, 14).rotateY(Math.PI / 2), BRASS, { at: [m * x, GUARD - 0.0065 + i * 0.0012 + (i > 2 ? 0.002 : 0), 0] }); }
   }, [0, -0.2, 0]);
+  const bands = make((k) => {
+    for (const m of [-1, 1]) for (let i = 0; i < 4; i++) { const x = 0.046 + i * 0.0095; k.put(BRIGHT, new THREE.TorusGeometry(0.0114 - i * 0.0005, 0.0022, 6, 14).rotateY(Math.PI / 2), BRASS, { at: [m * x, GUARD - 0.0065 + i * 0.0012 + (i > 2 ? 0.002 : 0), 0] }); }
+  });
+  coil.add(bands);
   const line = part((k) => { for (const m of [-1, 1]) k.put(LIGHT, rim(m, 0.18, 0.985, 0.0068, 0.0108, 0.0015), PLASMA); }, [0, 0.12, 0]);
   const fangs = make((k) => {
+    wings(k);
     const rows = [[0.026, 0.012, 0.008, 0.008], [0.05, 0.03, 0.0072, 0.0085], [0.062, 0.066, 0.006, 0.0075], [0.063, 0.112, 0.0045, 0.006], [0.056, 0.158, 0.0025, 0.0035], [0.051, 0.186, 0.0005, 0.0006]];
     for (const m of [-1, 1]) {
-      k.put(BRIGHT, horn(rows, m), IRON, { at: [0, GUARD, 0] });
+      k.put(BRIGHT, horn(rows, m), GOLD, { at: [0, GUARD, 0] });
       k.put(LIGHT, horn(rows.slice(0, 5).map(([x, y, d, t]) => [x + t * 0.1, y, d * 1.12, t * 0.2]), m, { sides: 6, fine: 5, ridge: 0 }), PLASMA, { at: [0, GUARD, 0] });
     }
   });
@@ -218,7 +245,7 @@ export function swordMesh() {
   });
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 1.08, 1, 6).translate(0, 0.55, 0), bolts);
   glow.frustumCulled = false;
-  root.add(glow);
+  root.add(glow, dark, golden); // sist, for delene hentes ut etter plassen sin
 
   let look = null; // et utseende fra butikken, eller null når det er strømsverdet
   const state = { power: 0, long: 0.7 };
@@ -259,6 +286,10 @@ export function swordMesh() {
         o.visible = on > 0.02 && !look;
         o.position.fromArray(o.userData.from).multiplyScalar((1 - on) ** 2);
       });
+      const rich = p > 3.6; // helt ferdig: jernet er byttet med gull
+      dark.visible = !rich && !look;
+      golden.visible = rich && !look;
+      bands.visible = !rich;
       // Eggene og linja følger bladet, mens tennene på hjaltet står i ro.
       edges.scale.set(wide, long, 1.2);
       line.scale.set(wide, long, 1.2);
@@ -291,6 +322,7 @@ export function swordPartMesh(level = 1) {
 function swordPart(mesh) {
   const root = new THREE.Group();
   mesh.removeFromParent();
+  mesh.traverse((o) => { o.visible = true; });
   const middle = new THREE.Box3().setFromObject(mesh);
   const size = middle.getSize(new THREE.Vector3()).length();
   const hold = new THREE.Group();
