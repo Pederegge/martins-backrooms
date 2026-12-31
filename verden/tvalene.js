@@ -8,15 +8,18 @@ const place = asked.get('sted') ?? 'gladiator';
 const [HOST, SIDE] = [0, 3]; // plassene i det rommet vi later som vi er i
 const say = (m) => parent.postMessage({ alene: m }, location.origin);
 
-// Apene. speed er meter i sekundet, reach hvor nær de går, rest sekunder mellom slagene, steps hvor ofte de viker unna et angrep, brave hvor mange monstre de tåler rundt seg.
+// Apene. speed er meter i sekundet, reach hvor nær de går, rest sekunder mellom slagene, steps hvor ofte de viker unna et angrep, poses hvor lenge de jubler for seg selv etter en seier, og da er de lette å ta, brave hvor mange monstre de tåler rundt seg.
 const APES = {
-  pip: { name: 'Pip', speed: 3, reach: 2, rest: 1.05, dodge: 0.75, brave: 1, starts: 'Do I really have to go in there?', hit: 'I did that? I DID THAT!', ouch: 'I knew it. I KNEW it!', learnt: (m) => `I am watching you, ${m}!`, flees: 'Nope. Nope. Nope!' },
-  bo: { name: 'Bo', speed: 2.3, reach: 1.7, rest: 1.25, dodge: 0.3, brave: 4, starts: 'Bo hungry. Bo fight first.', hit: 'Bo wins. Snack time?', ouch: 'That tickled. A lot.', learnt: (m) => `Bo remember ${m}.`, flees: 'Bo go this way now.' },
-  kiki: { name: 'Kiki', speed: 3.6, reach: 1.9, rest: 0.8, dodge: 0.55, brave: 2, starts: 'Cameras on me? Good!', hit: 'Did you film that?', ouch: 'Do NOT show that again!', learnt: (m) => `Same trick again, ${m}? Please.`, flees: 'This is called strategy!' },
+  pip: { name: 'Pip', speed: 3, reach: 1.8, rest: 1.7, dodge: 0.4, poses: 0.9, brave: 2, starts: 'Do I really have to go in there?', hit: 'I did that? I DID THAT!', ouch: 'I knew it. I KNEW it!', learnt: (m) => `I am watching you, ${m}!`, flees: 'Nope. Nope. Nope!', wins: 'I lived. Somebody write that down!', loses: 'Told you. I told ALL of you!' },
+  bo: { name: 'Bo', speed: 2.3, reach: 1.4, rest: 2, dodge: 0.08, poses: 1.6, brave: 9, starts: 'Bo hungry. Bo fight first.', hit: 'Bo wins. Snack time?', ouch: 'That tickled. A lot.', learnt: (m) => `Bo remember ${m}.`, flees: 'Bo go this way now.', wins: 'All gone. Now dinner.', loses: 'Bo lie down a little.' },
+  kiki: { name: 'Kiki', speed: 3.6, reach: 1.6, rest: 1.3, dodge: 0.2, poses: 2.2, brave: 3, starts: 'Cameras on me? Good!', hit: 'Did you film that?', ouch: 'Do NOT show that again!', learnt: (m) => `Same trick again, ${m}? Please.`, flees: 'This is called strategy!', wins: 'And THAT is a finale!', loses: 'Cut! We go again!' },
 };
 const who = APES[asked.get('hvem')] ?? APES.kiki;
 const NEAR = 2.5;     // så nær må et monster være for at slaget når
 const DANGER = 3.2;   // og så nær når apen vurderer å vike
+const LEARNS = 4;     // så mange ganger lærer den av det samme monsteret
+const WAVES = (nr) => Math.min(5, nr + 2); // bølger i sendingen: tre i den første, og fra den tredje slutter den med en boss
+const BOW = 1.4;      // sekunder fra sendingen er slutt til alt står stille og venter
 const TALKS = 6;      // sekunder mellom hver gang apen sier noe
 const [EDGE, MIDDLE] = [13, [33, 34]]; // så langt fra midten går den
 
@@ -38,8 +41,12 @@ const talks = (words) => { if (!words || quiet > 0) return; quiet = TALKS; say({
 
 // --- Apen ---
 
+let nr = Math.max(1, Math.min(99, Math.floor(Number(asked.get('nr'))) || 1)); // hvilken sending dette er for den apen
+let over = false, still = 0;
 const known = {}; // hvor mange ganger hvert slag har tatt den. Den husker, og viker oftere neste gang
-const brain = { rest: 1, roll: 0, side: 1, dodging: 0, lives: null, felled: 0, last: null };
+const brain = { rest: 1, roll: 0, side: 1, dodging: 0, poses: 0, lives: null, felled: 0, last: null, ended: null };
+try { for (const [k, n] of Object.entries(JSON.parse(asked.get('husker')) ?? {})) if (n > 0) known[k] = Math.min(LEARNS, n); } catch { /* den har ikke møtt noen ennå */ }
+const keeps = () => say({ t: 'husk', nr, known });
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function thinks(delta) {
@@ -50,11 +57,13 @@ function thinks(delta) {
   const [first] = foes;
   if (brain.lives !== null && game.quest.lives < brain.lives) {
     const kind = brain.last;
-    if (kind) { known[kind] = (known[kind] ?? 0) + 1; quiet = 0; talks(known[kind] > 1 ? who.learnt(kind) : who.ouch); }
+    if (kind) { brain.poses = 0; known[kind] = Math.min(LEARNS, (known[kind] ?? 0) + 1); keeps(); quiet = 0; talks(known[kind] > 1 ? who.learnt(kind) : who.ouch); }
   }
-  if ((chapter.felled ?? 0) > brain.felled && Math.random() < 0.5) talks(who.hit);
+  if ((chapter.felled ?? 0) > brain.felled) { brain.poses = who.poses; if (Math.random() < 0.5) talks(who.hit); }
   Object.assign(brain, { lives: game.quest.lives, felled: chapter.felled ?? 0 });
-  if (!first) { if (chapter.prize && !chapter.prize.taken && chapter.prize.position) walk(chapter.prize.position, 0.2, delta); return; }
+  // Feirer den, står den og snurrer til publikum. Et slag i ryggen vekker den.
+  if ((brain.poses -= delta) > 0) { body.rotation.y += delta * 4; return; }
+  if (!first) { if (chapter.prize && !chapter.prize.taken && chapter.prize.mesh) walk(chapter.prize.mesh.position, 0.15, delta); return; }
   brain.last = first.m.name;
   const close = foes.filter((f) => f.far < DANGER).length;
   const turn = Math.atan2(-(first.at.x - head.x), -(first.at.z - head.z)) - Math.atan2(-forward.x, -forward.z);
@@ -85,21 +94,47 @@ function go(x, z, far) {
   body.position.z += MIDDLE[1] + mz * k - head.z;
 }
 
+// Sendingen er over når bølgene er tatt, eller når apen er slått ut. Så venter alt til Produsenten vil ha en til.
+function shows() {
+  const { studio, ratings } = tv;
+  const { chapter } = game.quest;
+  if (studio && !studio.solo) {
+    studio.solo = true;
+    Object.defineProperty(studio, 'sight', { get: () => ({ ...Reflect.get(Object.getPrototypeOf(studio), 'sight', studio), over, full: over }) });
+  }
+  if (!over && chapter.state === 'premie' && chapter.wave >= WAVES(nr)) { over = true; nr++; keeps(); quiet = 0; talks(who.wins); }
+  if (!still && ratings?.book.x && brain.ended !== ratings.book.r) { brain.ended = ratings.book.r; still = BOW; if (!over) { quiet = 0; talks(who.loses); } }
+}
+
+const tonight = () => { const n = WAVES(nr); say({ t: 'sier', name: `Show ${nr}`, words: `${n} waves${n === 5 ? ', and a boss at the end' : ''}. Keep ${who.name} alive!`, long: true }); quiet = 5; };
+
 const step = game.step.bind(game);
-game.step = (delta) => { if (!(delta > 0)) return; if (game.quest?.chapter && !game.scare) thinks(delta); step(delta); };
+game.step = (delta) => {
+  if (!(delta > 0) || (still && (still = Math.max(0.001, still - delta)) <= 0.001)) return;
+  if (game.quest?.chapter) { if (!game.scare && !over) thinks(delta); shows(); }
+  step(delta);
+};
+
+async function begins() {
+  await game.open(await loadMap(place));
+  game.resetSword({ owned: true, power: 1 });
+  Object.assign(brain, { rest: 1, roll: 0, dodging: 0, poses: 0, lives: null, felled: 0, last: null });
+  over = false;
+  still = 0;
+}
 
 // --- Nettsiden ---
 
 addEventListener('message', ({ data, origin, source }) => {
   const m = data?.side;
   if (origin !== location.origin || source !== parent || !m) return;
-  if (m.t === 'jeg' && !tv.on) { room.tvs.add(SIDE); tv.came(SIDE, m.me); tv.letIn(); talks(who.starts); }
+  if (m.t === 'mer') { if (still && still <= 0.001) begins().then(tonight).catch((error) => { console.error(error); say({ t: 'feil' }); }); return; }
+  if (m.t === 'jeg' && !tv.on) { room.tvs.add(SIDE); tv.came(SIDE, m.me); tv.letIn(); tonight(); setTimeout(() => talks(who.starts), 6000); }
   if (m.t === 'm' && m.k === 'tv' && m.d && typeof m.d === 'object') tv.heard(m.d, SIDE);
 });
 
 try {
-  await game.open(await loadMap(place));
-  game.resetSword({ owned: true, power: 1 });
+  await begins();
   say({ t: 'klar' });
 } catch (error) { console.error(error); say({ t: 'feil' }); }
 Object.assign(globalThis, asked.has('prove') && { game, known });

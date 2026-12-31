@@ -44,7 +44,7 @@ const $ = (id) => document.getElementById(id);
 const page = (name) => { const was = document.body.dataset.page; document.body.dataset.page = name; dress(name === 'spill'); if (name === 'studio' && was !== 'studio') requestAnimationFrame(draw); };
 // Kortspillet (spill.js) har sitt eget stilark. Bare ett av dem er på om gangen.
 function dress(cards) { $('stil-tv').media = cards ? 'not all' : 'all'; $('stil-spill').media = cards ? 'all' : 'not all'; $('kortspillet').hidden = !cards; }
-spill.link({ page: (name) => page(name), leave: () => stop(), plan: () => show.plan, cut: (utsnitt) => { if (eyes.ready) eyes.post({ utsnitt }); }, reel: () => reel, film: (clip, says) => eyes.film(clip, says) });
+spill.link({ page: (name) => page(name), leave: () => stop(), plan: () => show.plan, cut: (utsnitt) => { if (eyes.ready) eyes.post({ utsnitt }); }, reel: () => reel, more: () => net.line?.more?.(), film: (clip, says) => eyes.film(clip, says) });
 const digits = (text) => text.replace(/\D/g, '').slice(0, 6);
 
 // --- Rommet ---
@@ -685,14 +685,14 @@ $('form').addEventListener('submit', (e) => {
 });
 // Uten noen i brillene. Bare med ?alene til det er prøvd. Se alene.js.
 let hush = 0;
-function bubble({ name, words }) {
+function bubble({ name, words, long }) {
   const box = $('replikk');
   box.innerHTML = '<b></b><span></span>';
   box.firstChild.textContent = name;
   box.lastChild.textContent = words;
   box.hidden = false;
   clearTimeout(hush);
-  hush = setTimeout(() => { box.hidden = true; }, 3500);
+  hush = setTimeout(() => { box.hidden = true; }, long ? 6000 : 3500);
 }
 if (asked.has('alene')) {
   $('alene').hidden = false;
