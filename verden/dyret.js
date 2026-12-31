@@ -17,6 +17,7 @@ const FUN = 4;               // så mange ganger om dagen vokser det av at dere 
 export const FIGHTERS = ['katt']; // de som kan slåss sammen med deg, se kampdyr.js
 const BRAVE = 0.5;           // så langt må det ha vokst før det tør å bli med i arenaen
 const [FRESH, SLACK, WEAK] = [2, 0.15, 0.5]; // så mange dager holder et måltid. Så slåss det litt dårligere for hver dag, men aldri dårligere enn det siste
+const [ROAMS, HOME] = [3, 2]; // så mange dager borte før det drar ut og leter etter mat, og så mange dager etterpå kommer det hjem av seg selv
 export const STAGES = 4;     // så mange ganger får du høre at det har vokst
 
 const today = () => Math.floor(Date.now() / 86400000);
@@ -28,7 +29,7 @@ function read() {
   if (mine) return mine;
   let s = null;
   try { s = JSON.parse(localStorage.getItem(STORE)); } catch { /* da begynner det på nytt */ }
-  mine = { meals: Object.fromEntries(PETS.map((p) => [p.pet, count(s?.meals?.[p.pet])])), last: PETS.some((p) => p.id === s?.last) ? s.last : null, fun: Object.fromEntries(PETS.map((p) => [p.pet, count(s?.fun?.[p.pet])])), played: count(s?.played), plays: count(s?.plays), day: count(s?.day), ate: count(s?.ate), free: s?.free === true };
+  mine = { meals: Object.fromEntries(PETS.map((p) => [p.pet, count(s?.meals?.[p.pet])])), last: PETS.some((p) => p.id === s?.last) ? s.last : null, fun: Object.fromEntries(PETS.map((p) => [p.pet, count(s?.fun?.[p.pet])])), played: count(s?.played), plays: count(s?.plays), day: count(s?.day), ate: count(s?.ate), free: s?.free === true, seen: count(s?.seen), trips: count(s?.trips), trip: PETS.some((p) => p.pet === s?.trip?.kind) ? { kind: s.trip.kind, n: count(s.trip.n), day: count(s.trip.day) } : null };
   return mine;
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(mine)); } catch { /* da huskes det til siden lukkes */ } }
@@ -51,7 +52,7 @@ export function choosePet(kind) {
   const good = PETS.find((p) => p.pet === kind);
   if (!good) return;
   if (!befriend(good.id)) putOn(good.id);
-  read().last = good.id;
+  Object.assign(read(), { last: good.id, seen: today(), trip: null });
   save();
 }
 
@@ -107,10 +108,37 @@ export function growth() {
 // Dyret som er stort nok til å slåss sammen med deg, eller null.
 export function fighter() {
   const kind = petKind();
-  return FIGHTERS.includes(kind) && grown(kind) >= BRAVE ? kind : null;
+  return FIGHTERS.includes(kind) && grown(kind) >= BRAVE && !petAway() ? kind : null;
 }
 // Hvor godt det slåss, fra WEAK til 1. Det blir aldri sykt og går aldri ned i størrelse, og ett måltid er nok til at det er på topp igjen.
 export const petPower = () => Math.max(WEAK, 1 - SLACK * Math.max(0, today() - read().day - FRESH));
+
+// Er det lenge siden det spiste, tar det det med ro og ser etter mat. Ett måltid, og det er seg selv igjen.
+export const petPeckish = () => { const { day } = read(); return day > 0 && today() - day > FRESH; };
+
+// --- På tur ---
+
+// Har du vært borte noen dager, har dyret gått ut i jungelen for å finne frukt. Du følger sporene og finner det, se dyretur.js.
+// Det er fortsatt ditt, det mister ingenting, og leter du ikke, kommer det hjem av seg selv.
+let home = false;
+export function petAway() {
+  const s = read();
+  if (s.seen !== today() && petOwned()) {
+    const gone = s.seen ? today() - s.seen : 0;
+    const kind = petKind();
+    s.seen = today();
+    if (!s.trip) { if (kind && gone >= ROAMS) s.trip = { kind, n: s.trips, day: s.seen }; }
+    else if (gone >= ROAMS || s.trip.day > s.seen) s.trip.day = s.seen;
+    else if (s.seen - s.trip.day >= HOME) { s.trip = null; home = true; }
+    save();
+  }
+  return s.trip && s.trip.kind === petKind() ? s.trip : null;
+}
+export function petFound() { Object.assign(read(), { trip: null, trips: mine.trips + 1 }); save(); }
+// Sant én gang, når det nettopp kom hjem av seg selv.
+export function cameHome() { const was = home; home = false; return was; }
+// Til prøver: som om du hadde vært borte så mange dager.
+export function beenAway(days, n = read().trips) { Object.assign(read(), { seen: today() - days, day: Math.min(mine.day, today() - days), trips: n, trip: null }); save(); }
 
 // Det dyret ditt har på seg, se dyrepynt.js.
 export const petWear = () => ({ neck: worn().petneck ?? null, hat: worn().pethat ?? null });
@@ -122,7 +150,7 @@ const number = (id) => PETWEAR.findIndex((g) => g.id === id) + 1;
 const thing = (n, slot) => { const g = Number.isInteger(n) ? PETWEAR[n - 1] : null; return g?.slot === slot ? g.id : null; };
 export function petCard() {
   const k = petKind();
-  if (!k) return null;
+  if (!k || petAway()) return null;
   const [n, h] = Object.values(petWear()).map(number);
   return { k, s: stageOf(k), ...(n ? { n } : {}), ...(h ? { h } : {}) };
 }

@@ -3,7 +3,7 @@
 // De andre i rommet ser dyret ditt også. Hver maskin går med det selv, så ingenting om hvor det er blir sendt, bare hvilket det er.
 import * as THREE from 'three';
 import { SmallPet, loadPet } from '../monstre/smaadyr.js';
-import { growth, petKind, petWear, playPet, sizeOf } from './dyret.js';
+import { cameHome, growth, nameOfPet, petAway, petKind, petPeckish, petWear, playPet, sizeOf } from './dyret.js';
 import { PetBall } from './dyreball.js';
 import { dressPet, undressPet } from './dyrepynt.js';
 import { stamp } from './oppgaver.js';
@@ -210,9 +210,11 @@ const along = (Kind) => class Companion extends Kind {
       return;
     }
     this.pace = max(0, this.pace - 10 * delta);
-    if (this.idle < 0) { this.idle = between(5, 11); this.trick = { name: pick(['jump', 'tilt', 'tilt', 'shiver', 'sniff', 'spin']), time: 0, way: pick([-1, 1]) }; return; }
+    const slack = mine && petPeckish(); // sulten: det legger seg fort, og snuser etter mat i stedet for å sprette
+    if (slack) this.mood = min(this.mood, 0.3);
+    if (this.idle < 0) { this.idle = between(5, 11); this.trick = { name: pick(slack ? ['sniff', 'tilt'] : ['jump', 'tilt', 'tilt', 'shiver', 'sniff', 'spin']), time: 0, way: pick([-1, 1]) }; return; }
     if (abs(wrap(atan2(head.x - this.x, head.z - this.z) - this.heading)) > (this.still > 1.2 ? 0.9 : 0.25)) this.face(delta, head, 3.4);
-    this.show(delta, { pose: this.still > 45 ? 'lie' : this.still > 1.1 ? 'sit' : 'stand', closed: this.still > 60, look: seen || sin(this.time * 0.35) > -0.3 ? head : this.spot(1.5 * sin(this.time * 0.23), 0.4, 2) });
+    this.show(delta, { pose: this.still > (slack ? 3.5 : 45) ? 'lie' : this.still > 1.1 ? 'sit' : 'stand', closed: this.still > 60, look: seen || sin(this.time * 0.35) > -0.3 ? head : this.spot(1.5 * sin(this.time * 0.23), 0.4, 2) });
   }
 
   around(head, to) {
@@ -555,16 +557,21 @@ export class PetsAlong {
   // on er usant når det ikke skal være noen dyr her nå.
   update(delta, on = true) {
     const { game } = this;
-    const kind = on ? petKind() : null;
+    // Er det på tur, er det ikke her. waits er stedet der du finner det igjen, se dyretur.js.
+    const away = on && Boolean(petAway());
+    const kind = on && (!away || this.waits) ? petKind() : null;
+    if (on && kind && cameHome()) this.word = { text: `${nameOfPet(kind)} is home!\nFull of fruit.`, wait: 3 };
+    if (away && this.tells && !this.told) { this.told = true; this.word = { text: `${nameOfPet(petKind())} is out finding fruit!\nLook in the jungle.`, wait: 5 }; }
+    if (this.word && !game.note?.visible && !game.trip && (this.word.wait -= delta) < 0) { game.say(this.word.text, 5); this.word = null; }
     // Den lille klonen skifter klær når du gjør det.
     const looks = kind === 'klone' ? JSON.stringify(myLook()) : null;
     if (looks !== this.looks && kind === this.kind && this.pet) { const { x, z, ground, heading } = this.pet; this.from = { x, z, ground, heading }; this.kind = null; }
     this.looks = looks;
-    if (kind !== this.kind && game.figureLight) this.fetch(kind, this.from ?? null);
+    if (kind !== this.kind && game.figureLight) this.fetch(kind, this.from ?? this.waits ?? null);
     this.from = null;
     const { pet } = this;
     if (this.bought !== stamp()) { this.bought = stamp(); if (pet) dressPet(pet, petWear()); }
-    if (pet) {
+    if (pet && this.waits) { pet.mood = 1; pet.petted = 0; pet.show(delta, this.waits.how); } else if (pet) {
       const lead = this.lead(game.head, game.forward);
       lead.food = this.food?.() ?? null;
       const taken = this.ball.state === 'hand' || this.ball.aimed;
@@ -581,7 +588,7 @@ export class PetsAlong {
   // Gjelder et klikk på skjermen dyret eller ballen? Da skal det ikke også dytte noen eller slå på noe.
   get aimed() {
     const { pet, ball, game } = this;
-    return Boolean(pet) && !game.inVR && (ball.state === 'hand' || ball.aimed || (gap(game.head, pet) < 2.4 && aims(game, pet.spot(0, pet.own.crown[0] * 0.7 * pet.size, 0), 0.32)));
+    return Boolean(pet) && !this.waits && !game.inVR && (ball.state === 'hand' || ball.aimed || (gap(game.head, pet) < 2.4 && aims(game, pet.spot(0, pet.own.crown[0] * 0.7 * pet.size, 0), 0.32)));
   }
 
   // Er hånda ved dyret eller ballen? Da skal den klappe og ta, ikke dra deg bortover gulvet, se spill.js.

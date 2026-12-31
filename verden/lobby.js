@@ -204,6 +204,7 @@ export class Lobby {
     this.pals = new Pals(this);
     // Dyret ditt og dyrene til de andre. Gulvet er flatt overalt her.
     this.pets = new PetsAlong(this.game, this.game.world.group, { floor: () => 0, open: (x, z) => this.petRoom(x, z), clear: (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25); for (let i = 1; i < n; i++) if (!this.petRoom(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false; return true; } });
+    this.pets.tells = true; // er dyret på tur, får du vite det her
     this.pets.busy = () => Boolean(this.toys.held.L || this.toys.held.R || this.toys.aim); // da har du en annen leke i hendene
     if (wasHome()) this.followers = new Followers(this);
     if (folkComes()) this.folk = new LobbyFolk(this);
