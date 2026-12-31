@@ -1118,6 +1118,7 @@ export class FightGame extends ScareGame {
       this.loose.take(m, v.set(m.hunter.x - this.head.x, 0, m.hunter.z - this.head.z).clone(), this.bane, (at) => this.sound?.from('metall', at.toArray(), { level: 0.3, rate: 1.3, reach: 2 }));
       m.arm(false);
     }
+    this.throwers.fell(m);
     this.loose.orphan(m);
     m.roar = 0;
     if (m.kind.health >= 10) this.finale(m);

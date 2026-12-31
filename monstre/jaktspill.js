@@ -35,6 +35,7 @@ import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
 import { Kite } from './ridderskjold.js';
 import { Gunner } from './skytter.js';
+import { Throwers } from './spydkaster.js';
 import { Ammo } from './ammo.js';
 import { Charges } from './ladninger.js';
 import { SwordPower } from './sverdkraft.js';
@@ -187,6 +188,8 @@ export class HuntGame extends FightGame {
     this.bar = new BossBar(this.scene);
     this.kite = new Kite(this.scene);
     this.gunner = new Gunner(this.scene);
+    this.throwers = new Throwers(this);
+    this.crowd.placeOf = (m, player) => this.throwers.place(m, player);
     this.ammo = new Ammo(this.scene); // plasmaet fiendene slipper
     this.charges = new Charges(this); // ild, strøm og syre fra pistolen
     this.might = new SwordPower(this.scene); // ringen, lynet og bølgene fra sverdet
@@ -364,6 +367,7 @@ export class HuntGame extends FightGame {
     this.lag.left = 0;
     this.loose.clear();
     this.gunner.reset();
+    this.throwers.reset();
     this.guard.reset();
     this.finesse.reset();
     this.kite.reset();
@@ -665,6 +669,7 @@ export class HuntGame extends FightGame {
       this.roll(delta);
       this.hunt(delta, hands);
       this.gunners(delta);
+      if (this.arena) this.throwers.update(delta);
       this.glow(delta);
       this.dodge(delta);
       this.dive(delta);
@@ -727,6 +732,25 @@ export class HuntGame extends FightGame {
     for (const m of this.monsters) {
       m.voice.update(m.root.position, this.head, { present: m.root.visible && !this.light && !(scare && scare.time > scare.strike + DARKEN), chasing: m.hunter.state === 'jager' });
     }
+  }
+
+  // m har tatt deg. Svarer ja når det koster et liv.
+  taken(m, name) {
+    m.voice.bite();
+    const { head } = this;
+    if (this.skills.use('sjokk')) {
+      m.shove(head.x, head.z, 2);
+      m.hunter.stun = 6;
+      m.shaking = true;
+      m.voice.once('sjokk', 1);
+      this.show('sjokk');
+      this.spark(m.root.position.clone().setY(m.root.position.y + m.kind.size), 50);
+      this.say?.('Shock! Get away!', 2.5);
+      return false;
+    }
+    if (this.quest?.chapter?.caught?.(m)) return false; // Sandbox avgjør selv, se verden/sandkasse.js
+    this.startScare(m, name);
+    return true;
   }
 
   hunt(delta, hands) {
@@ -795,20 +819,7 @@ export class HuntGame extends FightGame {
       if (m.stepped) this.stepOf(m);
       if (m.hunter.state === 'jager' && !m.prey) near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
       if (!caught) continue;
-      m.voice.bite();
-      if (this.skills.use('sjokk')) {
-        m.shove(player.x, player.z, 2);
-        m.hunter.stun = 6;
-        m.shaking = true;
-        m.voice.once('sjokk', 1);
-        this.show('sjokk');
-        this.spark(m.root.position.clone().setY(m.root.position.y + m.kind.size), 50);
-        this.say?.('Shock! Get away!', 2.5);
-        continue;
-      }
-      if (this.quest?.chapter?.caught?.(m)) continue; // Sandbox avgjør selv, se verden/sandkasse.js
-      this.startScare(m, grabs ? 'spist' : m.kind.chains ? 'sagene' : undefined);
-      return;
+      if (this.taken(m, grabs ? 'spist' : m.kind.chains ? 'sagene' : undefined)) return;
     }
     if (this.eel && !this.eel.big && ['lurer', 'sikter', 'stuper'].includes(this.eel.state)) near = Math.min(near, this.eel.near);
     // Hjertet slår fortere jo nærmere det som jager deg er.

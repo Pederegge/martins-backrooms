@@ -40,7 +40,6 @@ export class Studio extends Arena {
   get opens() { return BUILD_OPENS; }
   get all() { return ALL; }
   get far() { return 200; }
-  hire() {}
 
   get horde_() { return this.chapter.horde?.foes ?? []; }
   get crowd() { return this.horde_.map((f) => f.m); }

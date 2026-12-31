@@ -6,7 +6,7 @@ import { fits } from '../verden/klestema.js';
 const PAPERS = ['The Banana Times', 'Jungle Post', 'The Daily Ape', 'Treetop News', 'Coconut Weekly', 'The Morning Vine'];
 const ALBUM = 'apeduction.tv.album';
 const KEEPS = 30;
-const FACES = { vanlig: 'Thin one', liten: 'Creep', kryper: 'Crawler', stor: 'Big one', sag: 'Saw', spytter: 'Spitter', kriger: 'Warrior', hornet: 'Horned one', mutant: 'Mutant', sagmann: 'Sword-Saw', skjold: 'Shield', kjempe: 'Giant', vakt: 'Guard' };
+const FACES = { vanlig: 'Thin one', liten: 'Creep', kryper: 'Crawler', stor: 'Big one', sag: 'Saw', spytter: 'Spitter', kriger: 'Warrior', hornet: 'Horned one', mutant: 'Mutant', sagmann: 'Sword-Saw', skjold: 'Shield', kjempe: 'Giant', vakt: 'Guard', spydkaster: 'Spear thrower' };
 const plain = (k) => FACES[k] ?? 'A big one';
 
 // Sakene, de viktigste først. when sier om det skjedde, og l er linjene i boka over sendingen.

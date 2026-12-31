@@ -48,6 +48,8 @@ export const KINDS = {
   sagmann: { hold: [0.36, 0.36, 0.45], health: 2, size: 1.04, pitch: 0.95, upright: true, chains: true, wet: 0.2, dried: 0.3, tricks: ['sagmann', 'sagmann', 'saghugg'], choices: { walk: 1.3, chase: 2.6, sight: 20, hearing: 8, reach: 1.1 } },
   // Vakten med spyd, den samme som går på øya og holder Bo i arenaen. Den går på to bein og har egne bevegelser.
   vakt: { health: 2, moves: ['vakt', 'vaktstorm'], size: 1, pitch: 0.85, upright: true, wet: 0.12, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.4, chase: 1.8, sight: 20, reach: 1.0 } },
+  // Vakten som kaster spydet i stedet for å stikke. Den holder avstand og er svak når du kommer bort til den, se spydkaster.js.
+  spydkaster: { health: 2, figure: 'vakt', size: 1.06, pitch: 1.0, upright: true, throws: true, wet: 0.12, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.3, chase: 1.5, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
   kjempe: { health: 4, moves: ['kjempe', 'kjempesveip'], size: 1.75, head: 0.8, skull: [1.1, 0.8, 1], jaw: [1.2, 1.08, 1.2], pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
 };
 const PLAIN = [1, 1, 1];

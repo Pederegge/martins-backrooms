@@ -62,6 +62,7 @@ export const THINGS = [
   { k: 'a_skjold', part: 'fighters', name: 'The shield', start: 0, price: [6], says: ['Hides behind a shield. Comes from wave 4'] },
   { k: 'a_kjempe', part: 'fighters', name: 'The giant', start: 0, price: [8], says: ['Huge and slow. Comes from wave 5'] },
   { k: 'a_vakt', part: 'fighters', name: 'The guard', start: 0, price: [4], says: ['As strong as the warrior, with a helmet'] },
+  { k: 'a_spydkaster', part: 'fighters', name: 'The spear thrower', start: 0, price: [5], says: ['Throws spears from far away. Pillars stop them. Comes from wave 4'] },
   { k: 'en', part: 'fighters', name: 'Bigger gate', start: 1, price: [0, 3, 5], says: ['Send two extra monsters into each fight', 'Three extra monsters', 'Four extra monsters'] },
   { k: 'raseri', part: 'fighters', name: 'Rage', start: 0, price: [3, 4, 5], says: ['Everyone in the arena gets angry for 8 seconds', '10 seconds', '12 seconds'] },
   // Bossene. Én av dem kan stå klar ved siden av kortstokken. De to siste er så store at de bare kommer når spilleren er alene.

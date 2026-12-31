@@ -47,12 +47,13 @@ export const FOES = {
   sagmann: { cost: 2, from: 6 }, mutant: { cost: 2, from: 4 },
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
   spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
+  spydkaster: { cost: 2, from: 6 }, // holder avstand og kaster, se monstre/spydkaster.js
   vakt: { cost: 2, from: Infinity }, // kommer bare når Produsenten har den, se tvarena.js
 };
-const ALONE = { mutant: 5, sagmann: 8 }; // bare én av hver om gangen fram til denne bølgen
+const ALONE = { mutant: 5, sagmann: 8, spydkaster: 8 }; // bare én av hver om gangen fram til denne bølgen
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
-const LATER = ['kriger', 'sagmann', 'mutant', 'sag', 'stor', 'spytter', 'hornet', 'kjempe'];
+const LATER = ['kriger', 'sagmann', 'mutant', 'sag', 'stor', 'spytter', 'hornet', 'vakt', 'kjempe'];
 // Bossene på bølge 5, 10, 15 og så videre, og figuren hver av dem trenger. Etterpå er det tilfeldig hvem av de vanskeligste som kommer.
 // blows er hvor mange slag de tåler. titan og kraken er for store til å være vanlige monstre, og har egne filer, se HUGE.
 // På bølge 10 og 15 kommer de to største. Den du ikke møtte sist, kommer først, se chiefOf.
@@ -112,8 +113,8 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
     }
   }
   while (left >= 1) {
-    const spits = kinds.filter((k) => k === 'spytter').length;
-    const free = [...ready].filter((k) => (booked || FOES[k].from <= wave) && FOES[k].cost <= left && !(k === 'spytter' && spits > 1) && !(wave < ALONE[k] && kinds.includes(k)));
+    const many = (k) => kinds.filter((o) => o === k).length;
+    const free = [...ready].filter((k) => (booked || FOES[k].from <= wave) && FOES[k].cost <= left && !(['spytter', 'spydkaster'].includes(k) && many(k) > 1) && !(wave < ALONE[k] && kinds.includes(k)));
     if (!free.length) { if (!kinds.length) kinds.push('vanlig'); break; }
     // Trekker to og tar den tyngste, så de små blir sjeldnere etter hvert.
     const [a, b] = [0, 1].map(() => free[Math.floor(random() * free.length)]);
@@ -351,6 +352,7 @@ export class Gladiator {
     this.bodies.add(kind);
     if (kind in FOES) this.kinds.add(kind);
     if (kind === 'kriger') this.kinds.add('skjold'); // samme figur, med skjold
+    if (kind === 'vakt') this.kinds.add('spydkaster'); // samme figur, men den kaster spydet
   }
 
   // --- Med venner over nett, se kampnett.js. Lederen slipper løs bølgene, og her skjer det samme. ---
