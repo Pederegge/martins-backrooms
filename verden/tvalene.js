@@ -10,9 +10,9 @@ const say = (m) => parent.postMessage({ alene: m }, location.origin);
 
 // Apene. speed er meter i sekundet, reach hvor nær de går, rest sekunder mellom slagene, steps hvor ofte de viker unna et angrep, poses hvor lenge de jubler for seg selv etter en seier, og da er de lette å ta, brave hvor mange monstre de tåler rundt seg.
 const APES = {
-  pip: { name: 'Pip', speed: 3, reach: 1.8, rest: 1.7, dodge: 0.4, poses: 0.9, brave: 2, starts: 'Do I really have to go in there?', hit: 'I did that? I DID THAT!', ouch: 'I knew it. I KNEW it!', learnt: (m) => `I am watching you, ${m}!`, flees: 'Nope. Nope. Nope!', wins: 'I lived. Somebody write that down!', loses: 'Told you. I told ALL of you!' },
-  bo: { name: 'Bo', speed: 2.3, reach: 1.4, rest: 2, dodge: 0.08, poses: 1.6, brave: 9, starts: 'Bo hungry. Bo fight first.', hit: 'Bo wins. Snack time?', ouch: 'That tickled. A lot.', learnt: (m) => `Bo remember ${m}.`, flees: 'Bo go this way now.', wins: 'All gone. Now dinner.', loses: 'Bo lie down a little.' },
-  kiki: { name: 'Kiki', speed: 3.6, reach: 1.6, rest: 1.3, dodge: 0.2, poses: 2.2, brave: 3, starts: 'Cameras on me? Good!', hit: 'Did you film that?', ouch: 'Do NOT show that again!', learnt: (m) => `Same trick again, ${m}? Please.`, flees: 'This is called strategy!', wins: 'And THAT is a finale!', loses: 'Cut! We go again!' },
+  pip: { name: 'Pip', speed: 3, reach: 1.8, rest: 1.7, dodge: 0.4, poses: 0.9, brave: 2, starts: 'Do I really have to go in there?', hit: ['I did that? I DID THAT!', 'My eyes were closed!', 'Sorry! Sorry. Sorry!', 'One less thing to run from.', 'Was that my sword?'], ouch: ['I knew it. I KNEW it!', 'Not the face!', 'Can we stop now?'], learnt: 'I know what you do now, {m}!', flees: 'Nope. Nope. Nope!', wins: 'I lived. Somebody write that down!', loses: 'Told you. I told ALL of you!' },
+  bo: { name: 'Bo', speed: 2.3, reach: 1.4, rest: 2, dodge: 0.08, poses: 1.6, brave: 9, starts: 'Bo hungry. Bo fight first.', hit: ['Bo wins. Snack time?', 'Crunch.', 'Bo not even sweating.', 'That one was small.', 'Next!'], ouch: ['That tickled. A lot.', 'Hey! Bo was dancing!', 'Rude.'], learnt: 'Bo remember you, {m}.', flees: 'Bo go this way now.', wins: 'All gone. Now dinner.', loses: 'Bo lie down a little.' },
+  kiki: { name: 'Kiki', speed: 3.6, reach: 1.6, rest: 1.3, dodge: 0.2, poses: 2.2, brave: 3, starts: 'Cameras on me? Good!', hit: ['Did you film that?', 'Again, but in slow motion!', 'That was my good side.', 'Next one, please!', 'Hello, front row!'], ouch: ['Do NOT show that again!', 'My hair!', 'That was a stunt. On purpose.'], learnt: 'Same trick again, {m}? Please.', flees: 'This is called strategy!', wins: 'And THAT is a finale!', loses: 'Cut! We go again!' },
 };
 const who = APES[asked.get('hvem')] ?? APES.kiki;
 const NEAR = 2.5;     // så nær må et monster være for at slaget når
@@ -34,10 +34,13 @@ const { room, tv } = game.together;
 Object.defineProperties(room, { inside: { get: () => true }, alone: { get: () => true } });
 for (const what of ['post', 'pose', 'back', 'dress', 'sayOwner', 'leave', 'leaveOpen']) room[what] = () => {};
 Object.assign(room, { state: 'inne', seat: HOST, boss: HOST });
-room.tell = (k, d, to) => { if (k === 'tv' && (to === undefined || to === SIDE)) say({ t: 'm', k, d, f: HOST }); };
+// «ute» er når arenaen settes opp på nytt. Siden skal ikke tro at apen gikk hjem.
+room.tell = (k, d, to) => { if (d?.k !== 'ute' && k === 'tv' && (to === undefined || to === SIDE)) say({ t: 'm', k, d: d.a === 'er' ? { ...d, kurv: 0 } : d, f: HOST }); }; // kurven er for dem som spiller sammen
 
 let quiet = 0;
-const talks = (words) => { if (!words || quiet > 0) return; quiet = TALKS; say({ t: 'sier', name: who.name, words }); };
+const talks = (words, kind) => { if (!words || quiet > 0) return; quiet = TALKS; say({ t: 'sier', name: who.name, words, kind }); }; // {m} i ordene er navnet på monsteret, som siden kjenner
+let had = '';
+const one = (list) => { const free = list.filter((o) => o !== had); had = free[Math.floor(Math.random() * free.length)]; return had; };
 
 // --- Apen ---
 
@@ -57,9 +60,9 @@ function thinks(delta) {
   const [first] = foes;
   if (brain.lives !== null && game.quest.lives < brain.lives) {
     const kind = brain.last;
-    if (kind) { brain.poses = 0; known[kind] = Math.min(LEARNS, (known[kind] ?? 0) + 1); keeps(); quiet = 0; talks(known[kind] > 1 ? who.learnt(kind) : who.ouch); }
+    if (kind) { brain.poses = 0; known[kind] = Math.min(LEARNS, (known[kind] ?? 0) + 1); keeps(); quiet = 0; talks(known[kind] > 1 ? who.learnt : one(who.ouch), kind); }
   }
-  if ((chapter.felled ?? 0) > brain.felled) { brain.poses = who.poses; if (Math.random() < 0.5) talks(who.hit); }
+  if ((chapter.felled ?? 0) > brain.felled) { brain.poses = who.poses; if (Math.random() < 0.5) talks(one(who.hit)); }
   Object.assign(brain, { lives: game.quest.lives, felled: chapter.felled ?? 0 });
   // Feirer den, står den og snurrer til publikum. Et slag i ryggen vekker den.
   if ((brain.poses -= delta) > 0) { body.rotation.y += delta * 4; return; }
@@ -102,7 +105,7 @@ function shows() {
     studio.solo = true;
     Object.defineProperty(studio, 'sight', { get: () => ({ ...Reflect.get(Object.getPrototypeOf(studio), 'sight', studio), over, full: over }) });
   }
-  if (!over && chapter.state === 'premie' && chapter.wave >= WAVES(nr)) { over = true; nr++; keeps(); quiet = 0; talks(who.wins); }
+  if (!over && chapter.state === 'premie' && chapter.wave >= WAVES(nr)) { over = true; ratings.book.n = 1; nr++; keeps(); quiet = 0; talks(who.wins); }
   if (!still && ratings?.book.x && brain.ended !== ratings.book.r) { brain.ended = ratings.book.r; still = BOW; if (!over) { quiet = 0; talks(who.loses); } }
 }
 
