@@ -47,7 +47,9 @@ export function forestFloor() {
       own = uSunny * 0.45 * pow(max(dot(r, normalize(vec3(uWay.x, 0.9, uWay.z))), 0.0), 26.0) + airAt(r) * 0.16;
       float foam = smoothstep(0.56, 0.7, f.r * 0.6 + f.g * 0.4 + 0.22 * smoothstep(1.2, 0.0, wide - off) + 0.4 * smoothstep(12.0, 2.0, length(p - vec2(43.0, 11.0)))); c = mix(c, vec3(0.75, 0.82, 0.76), foam);
     }
-    gl_FragColor = vec4(tone(throughAir(c * light * 1.5 + own, vP)), 1.0);`));
+    // Langt ute går bakken over i disen, så du ikke ser hvor den slutter.
+    vec3 seen_ = throughAir(c * light * 1.5 + own, vP);
+    gl_FragColor = vec4(tone(mix(seen_, airAt(normalize(vP - cameraPosition)), smoothstep(70.0, 142.0, length(p - vec2(34.0, 36.0))))), 1.0);`));
   // Undervegetasjonen: runde kroner, bregner sett ovenfra, og steiner langs elva.
   const pile = new Pile();
   const ball = new THREE.SphereGeometry(1, 7, 3, 0, 6.2832, 0, 1.75); // du ser dem bare ovenfra
@@ -79,9 +81,11 @@ const CELL = 5;
 // Hva slags land det er i en rute: 0 hav, 1 strand, 2 gress, 3 åker, 4 skog og 5 fjell.
 const lay_ = (x, z) => Math.sin(x * 0.021 + 1.2) + Math.cos(z * 0.024 - 0.6) + 0.55 * Math.sin((x + z) * 0.043) + 0.3 * Math.sin(x * 0.09) * Math.cos(z * 0.08);
 const landAt = (i, j) => { const h = lay_((i + 0.5) * CELL, (j + 0.5) * CELL); return h < -0.35 ? 0 : h < -0.12 ? 1 : h > 1.35 ? 5 : roll(Math.floor(i / 3) * 7.1 + Math.floor(j / 3) * 3.3) < 0.3 ? 3 : roll(Math.floor(i / 4) * 5.3 + Math.floor(j / 4) * 9.7) < 0.35 ? 4 : 2; };
-const HUES = [[[0.05, 0.3, 0.62], [0.07, 0.38, 0.7]], [[0.86, 0.7, 0.36], [0.92, 0.77, 0.45]], [[0.16, 0.5, 0.14], [0.24, 0.58, 0.16]], [[0.85, 0.6, 0.1], [0.62, 0.66, 0.14]], [[0.09, 0.36, 0.14], [0.12, 0.42, 0.13]], [[0.5, 0.5, 0.56], [0.6, 0.6, 0.66]]];
+const HUES = [[[0.05, 0.3, 0.62], [0.07, 0.38, 0.7]], [[0.86, 0.7, 0.36], [0.92, 0.77, 0.45]], [[0.16, 0.5, 0.14], [0.24, 0.58, 0.16]], [[0.85, 0.6, 0.1], [0.62, 0.66, 0.14]], [[0.09, 0.36, 0.14], [0.12, 0.42, 0.13]], [[0.3, 0.2, 0.32], [0.42, 0.29, 0.36]]];
 
 // Det flate landet er malt på havflaten ut fra et lite kart, for herfra ser du bare toppene. Bare fjell, trær, hus og båter er ekte klosser.
+// Fargene her nede er klarere enn luften ellers ville latt dem være, mest rett under deg og mindre mot horisonten.
+const CLEAR = 'vec3 clearly(vec3 c, vec3 p) { float far = distance(p, cameraPosition); return mix(mix(throughAir(c, p), c, 0.85 * exp(-far * far / 90000.0)), airAt(normalize(p - cameraPosition)), smoothstep(225.0, 318.0, length(p.xz - vec2(30.0, 36.0)))); }';
 export function blockLand() {
   const pile = new Pile();
   const [REACH, MANY, I0, J0] = [48, 96, -42, -41];
@@ -95,7 +99,7 @@ export function blockLand() {
     const top = [0, 1, 2, 2, 2.4, 3][kind] + (kind === 5 ? Math.floor(luck * 5 + (lay_(x, z) - 1.35) * 14) * 2.5 : 0);
     const hue = HUES[kind][(gi + gj) & 1].map((c) => c * (0.9 + 0.2 * luck));
     if (kind) land.set([...hue.map((c) => Math.min(255, Math.round(Math.sqrt(c) * 255))), 60 + top * 6], (j * MANY + i) * 4);
-    if (kind === 5 && top > 5) box(x, PLAY, z, CELL - 0.12, top, CELL - 0.12, top > 19 ? [0.95, 0.96, 1] : hue);
+    if (kind === 5 && top > 5) box(x, PLAY, z, CELL - 0.12, top, CELL - 0.12, top > 19 ? [0.84, 0.86, 0.896] : hue);
     if (kind === 4 && luck > 0.62) box(x, PLAY + 1.4, z, 3.6, 3.6 + luck, 3.6, luck > 0.8 ? [0.1, 0.42, 0.16] : [0.16, 0.52, 0.18]);
     if (kind === 2 && luck > 0.91) { // et hus med tak
       const wall = [[0.94, 0.9, 0.8], [0.9, 0.5, 0.35], [0.5, 0.7, 0.8]][Math.floor(luck * 91) % 3], roof = [[0.8, 0.14, 0.1], [0.1, 0.3, 0.65], [0.95, 0.55, 0.08]][Math.floor(luck * 57) % 3];
@@ -106,13 +110,18 @@ export function blockLand() {
   const map = new THREE.DataTexture(land, MANY, MANY);
   map.needsUpdate = true;
   const group = new THREE.Group();
-  group.add(plain(pile.geometry(), '', /* glsl */`
+  group.add(plain(pile.geometry(), CLEAR, /* glsl */`
+    // Fjellene har stein i lag nederst og snø på toppen.
+    if (c.r > 0.6 && abs(c.b / c.g - 1.042) < 0.012) {
+      vec2 at_ = floor(p / 5.0); float step_ = floor((vP.y + 86.0) / 2.5);
+      if (vP.y < -71.0 + 2.5 * floor(hash(at_) * 3.0)) c = mix(vec3(0.2, 0.15, 0.24), vec3(0.42, 0.32, 0.36), hash(at_ + step_ * 7.0));
+    }
     // Årer i treet, og litt lys på kanten.
     vec4 e = texture2D(uNoise, vec2(p.x * 0.5, p.y * 0.06) + vP.yy * 0.1);
     c *= 0.86 + 0.28 * e.r;
     vec3 light = uSoft * (0.62 + 0.45 * n.y) + uSunny * max(dot(n, uWay), 0.0) * (0.55 + 0.45 * smoothstep(0.35, 0.6, texture2D(uNoise, p * 0.006 + uTime * 0.0015).r)); // skyene kaster skygge
-    gl_FragColor = vec4(tone(throughAir(c * light, vP)), 1.0);`));
-  const ground = plain(field(30, PLAY + 0.05, 36, 640), `uniform sampler2D uLand; vec4 landAt(vec2 q) { q -= vec2(${I0}.0, ${J0}.0); return any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(${MANY - 1}.0))) ? vec4(0.0) : texture2D(uLand, (q + 0.5) / ${MANY}.0); }`, /* glsl */`
+    gl_FragColor = vec4(tone(clearly(c * light, vP)), 1.0);`));
+  const ground = plain(field(30, PLAY + 0.05, 36, 640), `${CLEAR} uniform sampler2D uLand; vec4 landAt(vec2 q) { q -= vec2(${I0}.0, ${J0}.0); return any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(${MANY - 1}.0))) ? vec4(0.0) : texture2D(uLand, (q + 0.5) / ${MANY}.0); }`, /* glsl */`
     vec2 cell = floor(p / 5.0), in_ = fract(p / 5.0); vec4 here = landAt(cell);
     if (here.a > 0.1) {
       // Fugen rundt klossen, årene i treet, og skyggen fra naboen når den er høyere og står mot sola.
@@ -121,7 +130,7 @@ export function blockLand() {
       vec4 e = texture2D(uNoise, vec2(p.x * 0.5, p.y * 0.06));
       c = here.rgb * here.rgb * (0.86 + 0.28 * e.r) * (0.45 + 0.55 * smoothstep(0.05, 0.3, gap)) * (1.0 + 0.25 * smoothstep(0.6, 0.35, gap) * smoothstep(0.2, 0.35, gap));
       float sun = max(uWay.y, 0.0) * (0.55 + 0.45 * smoothstep(0.35, 0.6, texture2D(uNoise, p * 0.006 + uTime * 0.0015).r)) * (1.0 - 0.75 * smoothstep(0.0, 0.5, tall));
-      gl_FragColor = vec4(tone(throughAir(c * (uSoft * 1.07 + uSunny * sun), vP)), 1.0);
+      gl_FragColor = vec4(tone(clearly(c * (uSoft * 1.07 + uSunny * sun), vP)), 1.0);
       #include <colorspace_fragment>
       return;
     }
@@ -129,7 +138,7 @@ export function blockLand() {
     c = mix(vec3(0.035, 0.24, 0.55), vec3(0.08, 0.42, 0.74), 0.5 + 0.35 * wave + 0.25 * (hash(q) - 0.5)) * (0.86 + 0.14 * step(0.03, min(f.x, f.y)));
     vec3 v = normalize(vP - cameraPosition), r = reflect(v, normalize(vec3(wave * 0.12, 1.0, (hash(q) - 0.5) * 0.16)));
     own = uSunny * 0.5 * pow(max(dot(r, uWay), 0.0), 30.0);
-    gl_FragColor = vec4(tone(throughAir(c * (uSoft + uSunny * 0.6) + own, vP)), 1.0);`);
+    gl_FragColor = vec4(tone(clearly(c * (uSoft + uSunny * 0.6) + own, vP)), 1.0);`);
   ground.material.uniforms.uLand = { value: map };
   group.add(ground);
   return group;
