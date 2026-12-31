@@ -190,7 +190,7 @@ export class Range extends Duel {
   }
 
   // Så mye siktet på pistolen hjelper på skjermen, og så langt det ser.
-  get steady() { return 5; }
+  get steady() { return 4.2; }
 
   get outlook() { return 34; }
 

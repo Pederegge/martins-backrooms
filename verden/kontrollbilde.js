@@ -20,11 +20,11 @@ const KEYS = [
   ['POINTER FINGER', 'Hold on and climb', 'or use what you hold', 750, 370, 'center', [[540, 290], [960, 290]]],
   ['SIDE BUTTON', 'Always holds on', '', 750, 580, 'center', [[466, 412], [1034, 412]]],
 ];
-const TYPED = [['W A S D', 'Walk. Tap W twice to run'], ['ARROWS', 'Look, or use the trackpad'], ['SPACE', 'Jump. Hold at a tree to climb'], ['CLICK', 'Shoot. Hold for a big shot'], ['E', 'Hit, hold and eat'], ['Q', 'Shield'], ['F', 'Use power'], ['G', 'Next power'], ['R', 'Reload'], ['B', 'Swap ammo'], ['C', 'Duck'], ['X', 'Turn around'], ['V', 'Wave, and choose more'], ['P', 'Pause']];
+const TYPED = [['W A S D', 'Walk. Tap W twice to run'], ['ARROWS', 'Look, or use the trackpad'], ['SPACE', 'Jump. Hold at a tree to climb'], ['CLICK', 'Shoot. Hold for a big shot'], ['E', 'Hit, hold and eat'], ['Q', 'Shield'], ['F', 'Use power'], ['G', 'Next power'], ['R', 'Reload'], ['B', 'Swap ammo'], ['C', 'Duck'], ['X', 'Turn around'], ['1 - 9', 'Wave, high five and more'], ['P', 'Pause or leave']];
 
-const PADDED = { 'W A S D': 'Walk. Push it in to run', ARROWS: 'Look', V: 'Wave', 'W W': 'Run' }; // og på håndkontrollen
+const PADDED = { 'W A S D': 'Walk. Push it in to run', ARROWS: 'Look', '1 - 9': 'Wave', 'W W': 'Run' }; // og på håndkontrollen
 
-const MORE = ['ARROWS', 'C', 'X', 'V', 'P']; // disse gjelder overalt, også når linja nederst ikke har plass til dem
+const MORE = ['ARROWS', 'C', 'X', '1 - 9', 'P']; // disse gjelder overalt, også når linja nederst ikke har plass til dem
 
 // Det som gjelder akkurat her, først, slik det står på linja nederst. rows er den linja.
 function rowsFor(rows) {
