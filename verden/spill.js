@@ -37,7 +37,7 @@ import { loadJungle } from './jungel.js';
 import { BehindMenu } from './bakmenyen.js';
 import { Breath, Patience, Readying, hiddenPicture, drawHidden } from './klargjoring.js';
 import { Beforehand } from './paaforhand.js';
-import { Companion, voiceOf } from './folge.js';
+import { Companion, reading, voiceOf } from './folge.js';
 import { carried } from './ihaanden.js';
 import { Room } from './plass.js';
 import { card } from './metall.js';
@@ -93,8 +93,7 @@ const RUNS_BY = 0.6;          // på skjerm løper man lett innom den midt i run
 const LINGER_HERE = 1.3;      // så lenge må du stå i portalen hjem fra en modus, i sekunder
 const STRIDE = 0.2;           // lengre enn dette flyttes du aldri uten at det sjekkes om noe er i veien, i meter
 const LOWLY = 0.36;           // lavere ting enn dette på gulvet stopper deg ikke, i meter
-const HIGH_WORDS = 0.42;      // og der hjertene står nede, står den over siktet
-const LOW_WORDS = -0.64;       // så langt ned står teksten på skjerm, målt en og en halv meter fram
+const [HIGH_WORDS, HIGH_VR] = [0.36, 0.2]; // så høyt står teksten på skjerm og i brillene, målt en og en halv meter fram
 const RELOCK = 1400;           // ms fra nettleseren sa nei til å låse musa, til vi spør igjen
 const DEAD = 0.15;            // små bevegelser på styrespaken teller ikke
 const GIVE_UP = 4;            // så mange sekunder kan hvert bilde feile før du sendes til forsiden
@@ -246,6 +245,7 @@ export class Game {
       if ((e.code === 'KeyL' || e.code === 'KeyP') && !e.repeat) this.pressLight();
       if (e.code === 'KeyF' && !e.repeat && !this.quest?.lobby?.hatch.press()) this.pressUse?.();
       if (e.code === 'KeyX' && !e.repeat) this.turnRound();
+      if (e.code === 'KeyN' && !e.repeat) this.quest?.help?.call();
       if (e.code === 'KeyE' && !e.repeat) this.pressSwing?.();
       if (e.code === 'Space' && !e.repeat && !this.light) this.quest?.chapter?.pressJump?.();
       if (e.code === 'KeyR' && !e.repeat && !this.reloads?.()) this.pressFire?.();
@@ -1042,6 +1042,7 @@ export class Game {
       text = worded(this.lastSaid.text);
     }
     if (!text || this.mate.holds(text, seconds, who)) return;
+    if (!this.quest?.finale || this.trip?.free) seconds = Math.max(seconds, reading(text)); // i filmene bestemmer klippene
     this.mate.saying = text;
     if (this.mate.tell(this.notePen, voiceOf(text, this, who))) this.showNote(seconds);
     else this.sayPlain(text, seconds);
@@ -1109,8 +1110,8 @@ export class Game {
     const caption = this.inVR ? this.mate.caption : null;
     const aside = this.wordsAside; // [til siden, ned], når noe annet skal være midt i bildet
     const spot = this.spot ??= new THREE.Vector2(0, -0.28);
-    const usual = this.inVR ? -0.28 : this.quest?.chapter?.gauge || this.quest?.chapter?.plank ? HIGH_WORDS : LOW_WORDS; // på skjerm sikter du midt i bildet, så der står teksten lenger ned
-    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? (this.inVR ? -0.22 : usual) : aside?.[1] ?? usual)];
+    const usual = this.inVR ? HIGH_VR : HIGH_WORDS; // omtrent to tredjedeler opp i bildet, over det du sikter på (Peder 31.12)
+    const [side, low] = [fights ? -0.5 : aside?.[0] ?? 0, this.wordsAt ?? (fights ? usual : aside?.[1] ?? usual)];
     let [x, y] = [side, this.inVR && low < 0 ? low * RAISED : low];
     const free = this.seated || !(fights || aside || this.wordsAt !== undefined || caption || this.light);
     if (free) [x, y] = (this.room ??= new Room(this)).choose(delta, [x, y]);
