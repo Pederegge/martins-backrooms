@@ -130,7 +130,7 @@ def mask(x, y, z):
     d = smooth(d, brow, 0.12)
     for s in (-1, 1):
         ex, ey = turn(x - s * 1.55, y - 4.36, -s * 0.27)
-        d = carve(d, np.maximum(almond(ex, ey, 1.08, 0.63), -0.4 - z), 0.05)
+        d = carve(d, np.maximum(almond(ex, ey, 1.08, 0.63), -0.12 - z), 0.05) # grunnere enn gitteret i porten, som heises opp bak
         d = np.minimum(d, np.maximum(np.maximum(np.abs(almond(ex, ey, 1.18, 0.68)) - 0.07, z - 0.5), 0.1 - z)) # kanten rundt
     # Nesa er kort og bred, med to furer opp i panna.
     nose = smooth(rod(x, y, z, (0, 5.1, 0.7), (0, 4.02, 0.62), 0.3, 0.3), ball(x, y - 3.93, z - 0.5, 0.6, 0.2, 0.36), 0.2)
