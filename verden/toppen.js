@@ -458,7 +458,7 @@ export class Summit extends Raid {
     hush(game);
     tell(game, 'ufo', { mates: this.mates });
     game.sound?.once('torden');
-    game.sound?.from('vinger', [game.head.x + 5, game.head.y + 4, game.head.z - 5], { reach: 8 });
+    game.sound?.from('vinger-2', [game.head.x + 5, game.head.y + 4, game.head.z - 5], { reach: 8 });
     this.arrives();
   }
 

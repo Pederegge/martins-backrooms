@@ -210,7 +210,7 @@ export class Secret {
     const { game, bane } = this;
     const { x, z, y } = game.head;
     const drop = Math.max(0, y - 1.6 - bane.topAt(x, z));
-    return { tension: Math.min(0.58, 0.16 + 0.3 * (foundIn(this.key) / NUGGETS[this.key]) + 0.03 * Math.min(8, drop) + (this.key === 'lava' ? 0.12 : 0)), hunted: false };
+    return { tension: Math.min(0.58, 0.16 + 0.3 * (foundIn(this.key) / NUGGETS[this.key]) + 0.03 * Math.min(8, drop) + (this.key === 'lava' ? 0.12 : 0)), heat: 0.8, hunted: false }; // heat løfter temaene med swells, ellers er de nesten borte
   }
 
   get lines() { return ['Nuggets', `${foundIn(this.key)} of ${NUGGETS[this.key]}`]; }

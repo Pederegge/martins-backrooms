@@ -609,7 +609,7 @@ export class Companion {
     this.notice();
     u.uTime.value = this.time % 1000;
     const { note, camera, head, trip } = game;
-    if (game.context && !this.fetched) { this.fetched = true; for (const name of [VOICE, 'apesprak2']) load(game.context, name).catch(() => {}); } // klar før den første beskjeden
+    if (game.context && !this.fetched) { this.fetched = true; for (const name of [VOICE, 'apesprak3']) load(game.context, name).catch(() => {}); } // klar før den første beskjeden
     if (this.lines) {
       this.spoken = Math.min(this.chat, this.spoken + delta);
       this.write();

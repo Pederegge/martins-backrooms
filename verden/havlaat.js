@@ -6,14 +6,14 @@ const bars = (tempo, ...at) => [0, ...at.map((n) => 0.05 + (n * 240) / tempo)]; 
 // file er fila, parts er stedene der delene begynner, og level er styrken. first er sekundene før den begynner, rest er hvilen mellom hver gang,
 // alone er sann når hjertet i puls.js skal tie også i hvilen, til noe jager deg. safe er hvor lenge det må være trygt før den kommer tilbake, og calm er hvor spent det kan være uten at den gir seg.
 export const SONGS = {
-  havet: { file: 'hav-laat', parts: [0, 12.05, 24.05, 48.05], level: 1.1, first: [1, 2], rest: [3, 6], safe: 6, calm: 0.3, alone: true },
-  oya: { file: 'oy-snik', parts: bars(82, 8, 16, 24, 28), level: 1.1, first: [1, 2], rest: [3, 6], safe: 4, calm: 0.97, alone: true },
+  havet: { file: 'hav-laat', parts: [0, 12.05, 24.05, 48.05], level: 1.1, first: [1, 2], rest: [0.4, 1], safe: 2.5, calm: 0.3, alone: true },
+  oya: { file: 'oy-snik-2', parts: bars(82, 8, 16, 24, 28), level: 1.1, first: [1, 2], rest: [0.4, 1], safe: 2, calm: 0.97, alone: true },
   romskip: { file: 'romskip-laat', parts: bars(86, 8, 16, 24), level: 1, first: [5, 8], rest: [20, 35], safe: 8, calm: 0.5 },
   krone: { file: 'traer-laat', parts: bars(88, 4, 12, 20, 28), level: 1, first: [2, 4], rest: [40, 60], safe: 5, calm: 0.4 }, // også i jungelen om natten
   sandbox: { file: 'lek-laat', parts: bars(124, 8, 16, 24, 36), level: 1, first: [2, 4], rest: [30, 50], safe: 6, calm: 0.4 },
   maane: { file: 'maane-laat', parts: bars(80, 4, 12, 20, 28), level: 1, first: [2, 4], rest: [40, 60], safe: 5, calm: 0.7 },
-  ruinbyen: { file: 'ruinby-laat', parts: bars(54, 4, 8, 12, 16, 20), level: 1.1, first: [1, 2], rest: [3, 6], safe: 5, calm: 0.6, alone: true },
-  stormen: { file: 'storm-laat', parts: bars(120, 8, 16, 24, 30, 38), level: 1.1, first: [0.5, 1], rest: [2, 4], safe: 4, calm: 0.7, asked: true }, // se mood i storm.js
+  ruinbyen: { file: 'ruinby-laat', parts: bars(54, 4, 8, 12, 16, 20), level: 1.1, first: [1, 2], rest: [0.4, 1], safe: 2, calm: 0.6, alone: true },
+  stormen: { file: 'storm-laat', parts: bars(120, 8, 16, 24, 30, 38), level: 1.1, first: [0.5, 1], rest: [0.4, 1], safe: 2, calm: 0.7, asked: true }, // se mood i storm.js
   // I jungelen må stedet be om låta si, se mood i villdag.js. Imellom spiller jungelen sitt eget tema.
   skogen: { file: 'skog-laat', parts: bars(84, 8, 16, 24), level: 1, first: [30, 45], rest: [90, 140], safe: 5, calm: 0.4, asked: true },
   lagunen: { file: 'lagune-laat', parts: bars(76, 4, 12, 20, 28), level: 1, first: [2, 4], rest: [60, 90], safe: 5, calm: 0.4, asked: true },
