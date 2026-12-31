@@ -328,7 +328,7 @@ async function build(bane, renderer) {
   // Lamper på kantene og de røde lysene på antennene.
   const glow = (spots, tint, size) => group.add(look.billboards(spots.map((p) => ({ place: [...p, 0], size: [size, size], tint: [...tint, 0] })), look.halo()));
   glow([[35.4, 30, 14.2], [52.2, 29.2, 43.2], ...FAR.filter((_, i) => i % 3 === 0).map(([x, z, , , h]) => [x, h + 9, z])], [1.6, 0.16, 0.08], 2.2);
-  const birds = new Parrots(beasts, [[8.2, 15, 42.4], [10.4, 15, 44.6], [13, 12.6, 42], [24.6, 14, 39], [39.4, 14, 60.6], [47, 17, 55], [57, 17, 41], [26, 19, 21], [17, 16, 31], [36, 26, 8], [49.55, 17.5, 20], [33, 14, 40]], 7, { coat: 'due', call: 'vinger', size: 0.8 });
+  const birds = new Parrots(beasts, [[8.2, 15, 42.4], [10.4, 15, 44.6], [13, 12.6, 42], [24.6, 14, 39], [39.4, 14, 60.6], [47, 17, 55], [57, 17, 41], [26, 19, 21], [17, 16, 31], [36, 26, 8], [49.55, 17.5, 20], [33, 14, 40]], 7, { coat: 'due', call: 'vinger-2', size: 0.8 });
   group.add(birds.group);
   const bits = new Bits([[0.6, 0.55, 0.5], [0.4, 0.38, 0.36]], { size: 0.03 });
   group.add(bits.mesh);

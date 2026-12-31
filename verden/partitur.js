@@ -24,7 +24,9 @@ const VISIT = [30, 40, 75]; // et besøk av fela og hjertet når alt er stille: 
 const RUSH = 60;        // så mange sekunder er igjen på klokka når musikken går for fullt
 const STANDS = { 'martins-kart': 'labyrint', krone: 'tretopp', kopiene: 'tenke', kjokken: 'tretopp', takene: 'tretopp', maane: 'tretopp' }; // kart med et tema som heter noe annet
 const UNSEEN = 0.6;     // så langt opp går faren før noe har sett deg. Selve jakten kommer først da.
-const NEVER = { romskip: 0.6, ruinbyen: 0.5, storm: 0.5 }; // her er det aldri helt stille, for stillhet høres ut som en feil
+const NEVER = { romskip: 0.6, havet: 0 };  // så høyt ligger historien når ingenting skjer. Andre steder er det FLOOR, for stillhet høres ut som en feil
+const FLOOR = 0.5;
+const THIN = 0.5;       // så mye er igjen av et tema når det hviler
 const LOUD = { calm: 0.32, tense: 0.5, hunt: 0.62 };
 const SPENT = 25; // sekunder musikken holder full fart etter at tiden er ute
 
@@ -133,14 +135,14 @@ export class Score {
     this.moment = { kind, left: seconds };
   }
 
-  // Et tema i ro: det spiller en stund og hviler en stund. Er noe nær, spiller det hele tiden.
-  under(delta, { calm, plays = [55, 100], rests = [10, 20] }) {
+  // Et tema i ro: det spiller en stund og ligger tynnere en stund. Bare temaer med hush blir helt stille imellom. Er noe nær, spiller det hele tiden.
+  under(delta, { calm, plays = [55, 100], rests = [10, 20], hush = false }) {
     if (this.nerve > 0.5) { this.span = Math.max(this.span, 6); this.resting = false; return Math.max(calm, UNDER.fare); }
     if ((this.span -= delta) <= 0) {
       this.resting = this.resting === false;
       this.span = between(...(this.resting ? rests : plays));
     }
-    return this.resting ? 0 : calm;
+    return this.resting ? (hush ? 0 : calm * THIN) : calm;
   }
 
   fade(name, level, seconds) {
@@ -229,7 +231,7 @@ export class Score {
       this.since += delta;
       if (chasing && this.since > CHASE[1]) this.shine('jakt', CHASE[0]);
       const theme = THEMES[main];
-      const floor = NEVER[this.key] ?? 0;
+      const floor = NEVER[this.key] ?? FLOOR;
       const low = chasing ? UNDER.jakt : this.sea?.playing || (main === this.home && this.sea?.song.alone && tension < this.sea.song.calm) ? 0 : theme ? this.under(delta, theme) * (theme.swells ? 0.4 + 0.06 * Math.round(10 * Math.min(1, heat)) : 1) : this.silent || !dark ? 0 : this.nerve > 0.5 ? UNDER.fare : this.nerve > 0.34 ? Math.max(UNDER.uro, floor) : floor;
       if (!theme && !this.sea && !this.moment && !low && dark && (this.visit -= delta) <= 0) this.shine('rolig', VISIT[0]);
       const kind = this.moment?.kind;
