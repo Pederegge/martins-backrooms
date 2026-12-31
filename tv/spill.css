@@ -150,3 +150,19 @@ body #replikk { animation: none; top: calc(max(10px, env(safe-area-inset-top)) +
   .brikk > img, .brikk .tn { max-height: 104px; } .benk { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); } .kritikk { gap: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important; } }
+
+/* Mayhem-spaken: et messingspor i mørkt tre til høyre på kartet, med en rød kule man holder i. Glasset i sporet blir varmt nedenfra. */
+.spak { position: absolute; z-index: 6; right: 8px; bottom: 10px; width: 74px; display: grid; justify-items: center; gap: 4px; }
+.spak[hidden] { display: none; }
+.spak strong { font: 400 14px/1 var(--title); letter-spacing: .02em; color: #ffd97a; text-shadow: 0 2px 0 #120702, 0 0 8px #000; }
+.spak output { min-height: 28px; font: 400 26px/28px var(--title); color: #ffe27a; text-shadow: 0 2px 0 #4a1d04, 0 0 10px #000; }
+.spak.lufta output { animation: lander 1.5s ease-in both; } @keyframes lander { from { transform: translateY(-10px) scale(1.15); } to { transform: translateY(6px) scale(.95); } }
+.spor { position: relative; width: 62px; height: clamp(150px, 26dvh, 230px); border-radius: 20px; touch-action: none; cursor: grab; background: linear-gradient(90deg, #0000 38%, #120702 38% 62%, #0000 62%) center / 100% calc(100% - 40px) no-repeat, linear-gradient(100deg, #8a5426b0, #4a270dc8 60%, #381b08dd), var(--grain, none) 0 0 / 300px, #5a3417; box-shadow: 0 0 0 3px #e0a748, 0 0 0 5px #120702, inset 0 2px 0 #ffd98a66, inset 0 -10px 18px #0009, 0 8px 16px #000a; }
+.spor .varme { position: absolute; left: 50%; bottom: 22px; width: 12px; margin-left: -6px; height: calc((100% - 44px) * var(--varm, 0)); border-radius: 6px; background: linear-gradient(0deg, #ffb02e, #ff4a1f); box-shadow: 0 0 12px #ff6a2a; transition: height .25s linear; }
+.spor .hakk { position: absolute; left: 9px; right: 9px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #e0a748 0 26%, #0000 26% 74%, #e0a748 74%); } .spor .hakk:nth-of-type(2) { bottom: calc(26px + (100% - 52px) / 3); } .spor .hakk:nth-of-type(3) { bottom: calc(26px + (100% - 52px) * 2 / 3); } .spor .hakk:nth-of-type(4) { top: 24px; background: linear-gradient(90deg, #ff5b33 0 26%, #0000 26% 74%, #ff5b33 74%); }
+.spor .arm { position: absolute; left: 50%; bottom: calc(26px + (100% - 52px) * var(--at, 0)); width: 54px; height: 54px; margin: 0 0 -27px -27px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ffd9c4 0 7%, #ff7a55 16%, #d62a12 48%, #7a1006 82%, #4a0803); box-shadow: 0 0 0 3px #120702, 0 7px 10px #000b, inset 0 -6px 10px #3a0502aa; transition: bottom .12s ease-out; }
+.spak.holdt .spor { cursor: grabbing; } .spak[data-trinn='3'] .spor { box-shadow: 0 0 0 3px #ffb04a, 0 0 0 5px #120702, 0 0 26px 6px #ff4a1f99, inset 0 2px 0 #ffd98a66, inset 0 -10px 18px #0009; } .spak[data-trinn='3'] strong { color: #ff8a5c; }
+.spak[data-felt='1'] .arm::after { content: ''; position: absolute; inset: 9px 22px 9px 24px; background: #2a0402; clip-path: polygon(40% 0, 70% 28%, 45% 48%, 85% 74%, 50% 100%, 60% 72%, 15% 50%, 48% 28%); }
+.spak.stengt .spor { filter: grayscale(.8) brightness(.6); } .spak.stengt output { color: #cbb99a; }
+@media (min-width: 860px) { .spak { right: 22px; bottom: 22px; width: 92px; } .spor { height: 260px; } }
+@media (prefers-reduced-motion: reduce) { .spak.lufta output { animation: none; } }

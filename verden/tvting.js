@@ -83,7 +83,7 @@ export const THINGS = [
   { k: 'evne', part: 'help', name: 'Power card', start: 1, price: [0, 4, 5], says: ['Drops a power card in the arena', 'Costs less', 'Costs even less'] },
   { k: 'tid', part: 'help', name: 'More time', start: 1, price: [0, 3, 5], says: ['+10 seconds on the clock', '+14 seconds', '+18 seconds'] },
   { k: 'liv', part: 'help', name: 'Extra life', start: 1, price: [0, 4, 7], says: ['Drops an extra life, once on each floor', 'Costs less', 'Twice on each floor'] },
-  { k: 'skall', part: 'help', name: 'Banana peel', start: 1, price: [0, 4, 5], says: ['A monster that steps on it falls over for 3 seconds', 'Falls over for longer, and you can have two', 'Even longer, and you can have three'] },
+  { k: 'skall', part: 'help', name: 'Banana peel', start: 1, price: [0, 4, 5], says: ['A monster that walks over it falls for 3 seconds', 'Falls over for longer, and you can have two', 'Even longer, and you can have three'] },
   { k: 'roer', part: 'help', name: 'Iron pipe', start: 0, price: [4, 4, 5], says: ['Drops a pipe that lasts for 3 hits', 'Lasts for 5 hits', 'Lasts for 7 hits'] },
   { k: 'venn', part: 'help', name: 'Friend', start: 0, price: [4, 4, 5], says: ['Brings a lost friend back', 'Costs less', 'Costs even less'] },
   { k: 'tips', part: 'help', name: 'Scrap tip', start: 1, price: [0, 3, 5], says: ['20 scrap to build with, in Build to survive', '28 scrap', '36 scrap'] },
@@ -136,7 +136,7 @@ export const ARENA_STARS = [
   { k: 'alle', words: 'Four different monsters on stage', much: (b) => (b.k?.length ?? 0) / 4, says: (b) => `${Math.min(4, b.k?.length ?? 0)} of 4` },
   { k: 'mot', words: 'The ape beats a WILD wave unhurt', much: (b) => (b.h ?? 0) / 3, says: (b) => (b.h > 2 ? 'Yes!' : 'Not yet') },
   { k: 'folk', words: '1 million watching at once', much: (b) => b.b / 1e6, says: (b) => crowdText(b.b) },
-  { k: 'bolge', words: 'The ape reaches wave 6', much: (b) => b.e / 6, says: (b) => `Wave ${b.e}` },
+  { k: 'bolge', words: 'The ape reaches wave 5', much: (b) => b.e / 5, says: (b) => `Wave ${b.e}` },
 ];
 const FIGHTS = [...COMMON, { k: 'jevn', words: '3 fair fights', much: (b) => fair(b) / 3, says: (b) => `${fair(b)} of 3` }];
 // I Build to survive og Boss rush gjelder det samme, med hver sin siste stjerne.

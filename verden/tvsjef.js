@@ -174,7 +174,7 @@ export class TvShow {
     if (typeof made === 'string') { no(made); return; }
     const { cost = act.cost, ...rest } = made; // i arenaen kommer prisen an på hvem det er
     if (this.power < cost) { no('Not enough budget'); return; }
-    const played = ['niva', 'bygg', 'opp', 'selg', 'sats', 'flytt'].includes(k) ? [] : k === 'neste' ? [...rest.v.map((o) => `a_${o}`), ...(rest.s ? [`m_${rest.s}`] : [])] : k === 'en' ? [`a_${rest.n}`] : k === 'klar' ? [] : k === 'mutant' ? [`m_${rest.s}`] : [k];
+    const played = ['niva', 'bygg', 'opp', 'selg', 'sats', 'flytt', 'spak'].includes(k) ? [] : k === 'neste' ? [...rest.v.map((o) => `a_${o}`), ...(rest.s ? [`m_${rest.s}`] : [])] : k === 'en' ? [`a_${rest.n}`] : k === 'klar' ? [] : k === 'mutant' ? [`m_${rest.s}`] : [k];
     this.power -= cost;
     if (played.length) this.together.basket.card?.(); // den på mobilen er med på kurven, se felleskurv.js
     this.waits[k] = act.wait;

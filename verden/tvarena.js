@@ -12,7 +12,7 @@ import { STRAINS, power } from './tvting.js';
 import { LIVES, Stage } from './tvscene.js';
 
 export const ACTS = {
-  sats: { cost: 0, wait: 0 }, flytt: { cost: 0, wait: 0 },
+  sats: { cost: 0, wait: 0 }, flytt: { cost: 0, wait: 0 }, spak: { cost: 0, wait: 0 },
   neste: { cost: 0, wait: 0.4 }, klar: { cost: 0, wait: 1 }, mutant: { cost: 20, wait: 8 }, en: { cost: 35, wait: 6 }, raseri: { cost: 30, wait: 22 },
   liv: { cost: 55, wait: 25 }, evne: { cost: 40, wait: 25 }, skall: { cost: 25, wait: 8 }, reklame: { cost: 0, wait: 45 }, jubel: { cost: 0, wait: 6 },
 };
@@ -38,10 +38,14 @@ const COINS = [5, 10, 20];            // og så mye får Produsenten til budsjet
 const POSTED = ['bueskytter', 'pistolvakt', 'rakettbamse', 'lavakaster']; // de som skyter, holder stedet de ble satt på, se place() i monstre/skyttere.js
 export const RAGE = { windup: 0.82, pause: 0.5, together: 1 };
 
+// Mayhem-spaken: Produsenten holder den oppe mens de slåss. Trinnene er hvor mye tempoet øker, poeng og stemning i sekundet, og hvor fort den blir varm. Øverst er det samme som når de er sinte (RAGE), aldri mer.
+export const LEVER = [null, { windup: 0.95, pause: 0.8, together: 0, pays: 0.5, heat: 0.6, warms: 1 / 40 }, { windup: 0.9, pause: 0.65, together: 0, pays: 1, heat: 1.2, warms: 1 / 20 }, { ...RAGE, pays: 2, heat: 2.4, warms: 1 / 12 }];
+const PULL = { lands: 1.5, most: 20, cools: 1 / 22, quiet: 2.4, locks: 5, broken: 9, downs: 2, stun: 3 }; // sekunder til poengene er i hus etter at den er sluppet, høyst i en bølge, hvor lenge den holder uten beskjed fra mobilen, og hvor mange apen må felle mens den er oppe for å knekke den
+
 export class Studio extends Stage {
   constructor(show, chapter) {
     super(show, chapter);
-    Object.assign(this, { blind: true, places: {}, once: [], next: null, bred: null, up: new Map(), extra: 0, wave: this.floor, rage: 0, bet: 2, pot: { now: 0, safe: 0 }, hurt: false, held: null });
+    Object.assign(this, { blind: true, places: {}, once: [], next: null, bred: null, up: new Map(), extra: 0, wave: this.floor, rage: 0, lever: 0, pull: { air: 0, warm: 0, lock: 0, land: 0, downs: 0, quiet: 0, paid: 0 }, bet: 2, pot: { now: 0, safe: 0 }, hurt: false, held: null });
     const { kit } = this;
     const { Judge, opens } = this;
     if (show.ratings?.constructor !== Judge) show.ratings = new Judge({ first: power(kit, 'fans', 'first'), owns: Object.keys(opens).filter((k) => kit[k] > 0) });
@@ -117,7 +121,7 @@ export class Studio extends Stage {
       p: this.apes.map((a, i) => (i ? at(a) : [...at(a), short(Math.atan2(game.forward.x, game.forward.z))])),
       m: [...this.awake.map((m) => [...at(m.hunter), this.hits(m) ? 1 : 0, m.strain ?? 0, m.name, this.whole(m), this.crowd.indexOf(m), this.dazed(m) ? 1 : 0]), ...(giant ? [[...at(giant), 1, 0, (chapter.chief ?? chapter.boss)?.kind ?? 0, 100, 99, 0]] : [])], // nummeret er det samme så lenge monsteret er oppe, og 1 til slutt er at det ligger nede
       // x er det som bare finnes i arenaen: hvor i kampen vi er, hvor mange som er igjen, sekunder til neste bølge, valget til den, om den er en boss, bossen som er valgt (y), hvor mange ekstra som kan sendes inn nå (r), om apen har et evnekort, om de er sinte og om det er reklame (f), og hvem som kan velges (k, og bossene i h). z er hvor mye Produsenten tror apen tåler, potten, det som er låst, om apen har mistet et liv i denne bølgen, og hva bølgen gir.
-      x: { s: this.part, n: this.left, w: Math.max(0, Math.ceil(chapter.wait)), v: this.next?.v ?? null, m: this.next?.s ?? 0, b: this.bossy ? 1 : 0, y: this.next?.b ?? 0, f: [game.skills.owned.size ? 1 : 0, this.rage > 0 ? 1 : 0, this.adverts > 0 ? 1 : 0], r: Math.max(0, power(this.kit, 'en', 'more') - this.extra), h: this.bossy ? Object.fromEntries(Object.keys(CHIEFS).map((k) => [k, this.ready(k)])) : 0, k: Object.fromEntries(Object.keys(FOES).map((k) => [k, this.open(k)])), c: chapter.chief?.kind ?? 0, a: Math.round(this.show.ratings.heat), ...(this.dares && { z: [this.bet, this.pot.now, this.pot.safe, this.hurt ? 1 : 0, DARES[this.bet - 1].pays] }), p: (this.next?.v ?? []).map((k) => this.places[k] ?? 0), ...this.more },
+      x: { s: this.part, n: this.left, w: Math.max(0, Math.ceil(chapter.wait)), v: this.next?.v ?? null, m: this.next?.s ?? 0, b: this.bossy ? 1 : 0, y: this.next?.b ?? 0, f: [game.skills.owned.size ? 1 : 0, this.rage > 0 ? 1 : 0, this.adverts > 0 ? 1 : 0], r: Math.max(0, power(this.kit, 'en', 'more') - this.extra), h: this.bossy ? Object.fromEntries(Object.keys(CHIEFS).map((k) => [k, this.ready(k)])) : 0, k: Object.fromEntries(Object.keys(FOES).map((k) => [k, this.open(k)])), c: chapter.chief?.kind ?? 0, a: Math.round(this.show.ratings.heat), ...(this.dares && { z: [this.bet, this.pot.now, this.pot.safe, this.hurt ? 1 : 0, DARES[this.bet - 1].pays], q: [this.lever, short(this.pull.air), Math.round(this.pull.warm * 100), Math.ceil(this.pull.lock), this.pull.downs] }), p: (this.next?.v ?? []).map((k) => this.places[k] ?? 0), ...this.more },
     };
   }
 
@@ -183,6 +187,7 @@ export class Studio extends Stage {
       return at ? { v: who, ...at } : 'Too close to the ape';
     }
     if (k === 'klar') return this.part === 'pause' ? {} : 'Not right now';
+    if (k === 'spak') return this.dares && this.fighting && Number.isInteger(list) && list >= 0 && list < LEVER.length ? { v: this.pull.lock > 0 ? 0 : list } : 'Not right now';
     if (!this.live) return 'Not right now';
     if (k === 'jubel') return {};
     if (['mutant', 'en', 'raseri', 'reklame', 'skall'].includes(k) && !this.fighting) return 'Wait for the next wave';
@@ -244,6 +249,22 @@ export class Studio extends Stage {
     if (k === 'flytt') { if (this.next?.v.includes(d.v)) this.places[d.v] = [number(d.x, 0, this.far), number(d.z, 0, this.far)]; return; }
     if (k === 'pott') { this.pot = { now: number(d.n, 0, 9999), safe: number(d.s, 0, 9999) }; return; }
     if (k === 'klar') { this.gate(); return; }
+    if (k === 'spak') {
+      const to = Math.round(number(d.v, 0, LEVER.length - 1, 0));
+      this.pull.quiet = 0;
+      if (to === this.lever) return;
+      if (to === LEVER.length - 1 && this.told !== this.floor) { this.told = this.floor; game.say('MAYHEM!', 2); this.awake[0]?.voice?.once?.('uhyre', 0.7, undefined, 0.8); }
+      this.lever = to;
+      this.paces();
+      return;
+    }
+    if (k === 'brekk') { // apen felte så mange mens spaken var oppe, at den knakk
+      for (const m of this.awake) if (!(m.name in HUGE)) this.daze(m, PULL.stun);
+      chapter.cheer(8);
+      game.sound?.once('horn');
+      game.say('You broke the\nMAYHEM lever!', 3);
+      return;
+    }
     if (k === 'mutant' || k === 'avl') { const m = this.crowd[Math.round(number(d.i, 0, 99))]; if (m && this.awake.includes(m) && Object.hasOwn(STRAINS, d.s ?? '')) this.breed(m, d.s); return; }
     if (k === 'en') {
       this.extra++;
@@ -254,11 +275,8 @@ export class Studio extends Stage {
       return;
     }
     if (k === 'raseri') {
-      const { pace } = game.crowd;
-      this.calm();
       this.rage = number(d.l, 3, 15, 8);
-      this.kept = pace;
-      this.mad = game.crowd.pace = { ...pace, windup: (pace.windup ?? 1) * RAGE.windup, pause: (pace.pause ?? 1) * RAGE.pause, together: (pace.together ?? 1) + RAGE.together };
+      this.paces();
       for (const m of this.awake.slice(0, 2)) m.voice?.once?.('uhyre', 0.8, undefined, 0.8);
       game.say('The TV boss made\nthem ANGRY!', 3);
       return;
@@ -282,7 +300,70 @@ export class Studio extends Stage {
   gate() { const { chapter } = this; if (this.part === 'pause' && !chapter.net.follows) chapter.wait = Math.min(chapter.wait, WAITS[1]); }
 
   // Roer dem ned igjen. Har bølgen byttet tempo imens, er det det nye som gjelder.
-  calm() { const { crowd } = this.game; if (this.mad && crowd.pace === this.mad) crowd.pace = this.kept; Object.assign(this, { rage: 0, mad: null, kept: null }); }
+  calm() { this.rage = 0; this.paces(); }
+
+  // Tempoet i kampen etter spaken og sinnet. De legges ikke oppå hverandre, det sterkeste gjelder.
+  paces() {
+    const { crowd } = this.game;
+    if (!this.mad || crowd.pace !== this.mad) this.kept = crowd.pace;
+    const on = [this.rage > 0 ? RAGE : null, LEVER[this.lever]].filter(Boolean);
+    if (!on.length) { if (this.mad) crowd.pace = this.kept; Object.assign(this, { mad: null, kept: null }); return; }
+    const { kept } = this;
+    this.mad = crowd.pace = { ...kept, windup: (kept.windup ?? 1) * Math.min(...on.map((o) => o.windup)), pause: (kept.pause ?? 1) * Math.min(...on.map((o) => o.pause)), together: (kept.together ?? 1) + Math.max(...on.map((o) => o.together)) };
+  }
+
+  // Poengene fra spaken henger i lufta til den er sluppet og de har landet. Blir apen truffet først, er de borte. Bare hos verten.
+  pulls(delta) {
+    const { pull, chapter, show } = this;
+    const { ratings, room } = show;
+    const tells = (k, d) => { room.tell('tv', { a: 'gjor', k, ...d }); this.does(k, d); };
+    const lands = (times = 1) => {
+      const much = Math.min(PULL.most - pull.paid, Math.floor(pull.air * times));
+      Object.assign(pull, { air: 0, land: 0, paid: pull.paid + Math.max(0, much) });
+      if (much < 1) return;
+      const d = { n: this.pot.now + much, s: this.pot.safe, y: much }; // y er det som kom fra spaken, til mobilen
+      tells('pott', d);
+      ratings.book.p = d.n + d.s;
+    };
+    const { lives } = this.game.quest;
+    const fell = chapter.felled ?? 0;
+    const more = fell - (pull.fell ?? fell);
+    const lost = lives < (pull.lives ?? lives);
+    Object.assign(pull, { fell, lives });
+    pull.lock = Math.max(0, pull.lock - delta);
+    if (!this.fighting) {
+      if (pull.air > 0) lands(); // tok apen den siste mens spaken var oppe, er de i hus
+      if (this.lever) tells('spak', { v: 0 });
+      Object.assign(pull, { warm: 0, lock: 0, downs: 0, paid: 0 });
+      return;
+    }
+    if (lost) {
+      if (pull.air >= 1) tells('mistet', { n: Math.floor(pull.air) });
+      Object.assign(pull, { air: 0, land: 0, downs: 0, lock: PULL.locks });
+      if (this.lever) tells('spak', { v: 0 });
+      return;
+    }
+    const step = LEVER[this.lever];
+    if (!step) {
+      pull.warm = Math.max(0, pull.warm - PULL.cools * delta);
+      pull.downs = 0;
+      if (pull.air > 0 && (pull.land += delta) >= PULL.lands) lands();
+      return;
+    }
+    pull.land = 0;
+    pull.warm += step.warms * delta;
+    if ((ratings.even ?? 0) < 0.75) pull.air = Math.min(PULL.most - pull.paid, pull.air + step.pays * delta);
+    ratings.heat = Math.min(100, ratings.heat + step.heat * delta);
+    if (this.lever > 1 && more > 0 && (pull.downs += more) >= PULL.downs) {
+      lands(2);
+      Object.assign(pull, { lock: PULL.broken, downs: 0, warm: 0 });
+      tells('spak', { v: 0 });
+      tells('brekk', {});
+      ratings.moment('broke');
+      return;
+    }
+    if (pull.warm >= 1) { pull.lock = PULL.locks; tells('spak', { v: 0 }); } else if ((pull.quiet += delta) > PULL.quiet) tells('spak', { v: 0 });
+  }
 
   breed(m, strain) {
     if (!this.bears(m, strain)) return;
@@ -298,7 +379,7 @@ export class Studio extends Stage {
 
   get sight() {
     const { game, chapter } = this;
-    return { live: this.live && this.fighting, ads: this.adverts > 0, state: this.part, lives: game.quest.lives, floor: this.floor, time: chapter.time, over: false, boss: Boolean(chapter.chief), apes: this.apes, foes: this.foes };
+    return { live: this.live && this.fighting, ads: this.adverts > 0, state: this.part, lives: game.quest.lives, floor: this.floor, time: chapter.time, over: false, boss: Boolean(chapter.chief), dared: this.dares && this.bet === DARES.length, apes: this.apes, foes: this.foes };
   }
 
   // Følger med på om apen klarte det Produsenten trodde. Bare hos verten, og alle på laget får vite det.
@@ -323,7 +404,7 @@ export class Studio extends Stage {
   // Bare hos verten.
   judged(k) {
     const { game, show } = this;
-    if (k === 'sats' || k === 'flytt') return;
+    if (k === 'sats' || k === 'flytt' || k === 'spak') return;
     show.ratings.did(k, { lives: game.quest.lives, left: 99, chased: this.awake.some((m) => m.attack), loud: power(this.kit, 'jubel', 'loud') });
     if (k === 'reklame') show.reward(power(this.kit, k, 'pays'));
   }
@@ -347,7 +428,7 @@ export class Studio extends Stage {
     if (this.fought && !this.fighting) Object.assign(this, { places: {}, once: [] });
     this.fought = this.fighting;
     if (!show.mine) return;
-    if (this.dares) this.settle();
+    if (this.dares) { this.settle(); this.pulls(delta); }
     // De første som reiser seg, er de muterte.
     const { awake, up, bred } = this;
     for (const m of awake) {
@@ -366,6 +447,7 @@ export class Studio extends Stage {
   }
 
   dispose() {
+    this.lever = 0;
     this.calm();
     if (this.chapter.booker === this) this.chapter.booker = null;
     super.dispose();
