@@ -179,3 +179,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 #replikk[hidden] { display: none; }
 #replikk b { display: block; color: #a3391a; font-size: 13px; }
 @keyframes replikk { from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(.94); } }
+
+#filmen .velg { display: grid; gap: 10px; margin: 14px 0; } #filmen .velg button { display: grid; gap: 1px; } #filmen .velg small { font: 700 14px/1.2 var(--text); } #filmen video { display: block; width: auto; max-width: 100%; height: min(56vh, 620px); margin: 0 auto 12px; border-radius: 14px; background: #120a06; }
+.lages { height: 20px; margin: 18px 0 6px; border-radius: 10px; background: #4a3428; overflow: hidden; } .lages i { display: block; height: 100%; background: linear-gradient(#ffd45a, #ff9d1c); transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s linear; }

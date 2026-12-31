@@ -3,6 +3,7 @@
 import { app } from './app.js';
 import { spill } from './spill.js';
 import { APES, Alone } from './alene.js';
+import { canFilm, Reel } from './filmen.js';
 
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const asked = new URLSearchParams(location.search);
@@ -37,12 +38,13 @@ const ACTS = {
 // Rekkefølgen på knappene: trøbbel, utvikling, hjelp og moro. Den er den samme hele tiden, også når noe er låst.
 const ORDER = ['port', 'monster', 'lys', 'alarm', 'lyd', 'mutant', 'en', 'raseri', 'fart', 'sans', 'tid', 'liv', 'evne', 'skall', 'roer', 'venn', 'reklame', 'jubel'];
 const KEYS = '1234567890+-qwe';
+const reel = new Reel(); // de beste øyeblikkene, til filmen etter sendingen
 
 const $ = (id) => document.getElementById(id);
 const page = (name) => { const was = document.body.dataset.page; document.body.dataset.page = name; dress(name === 'spill'); if (name === 'studio' && was !== 'studio') requestAnimationFrame(draw); };
 // Kortspillet (spill.js) har sitt eget stilark. Bare ett av dem er på om gangen.
 function dress(cards) { $('stil-tv').media = cards ? 'not all' : 'all'; $('stil-spill').media = cards ? 'all' : 'not all'; $('kortspillet').hidden = !cards; }
-spill.link({ page: (name) => page(name), leave: () => stop(), plan: () => show.plan, cut: (utsnitt) => { if (eyes.ready) eyes.post({ utsnitt }); } });
+spill.link({ page: (name) => page(name), leave: () => stop(), plan: () => show.plan, cut: (utsnitt) => { if (eyes.ready) eyes.post({ utsnitt }); }, reel: () => reel, film: (clip, says) => eyes.film(clip, says) });
 const digits = (text) => text.replace(/\D/g, '').slice(0, 6);
 
 // --- Rommet ---
@@ -130,7 +132,7 @@ function hear(d, from) {
   if (d.a === 'ja' && net.host === null) { clearTimeout(net.silent); net.host = from; net.tries = 0; show.begin(); app.begin((what) => tell(what, net.host)); page('spill'); spill.begin(); awake(); return; }
   if (from !== net.host) return;
   if (d.a === 'kart') show.map(d);
-  if (d.a === 'er') show.state(d);
+  if (d.a === 'er') { show.state(d); if (canFilm()) reel.watch(d); }
   if (d.a === 'syn') eyes.see(d);
   if (d.a === 'bok') app.book(d);
   if (d.a === 'minne') app.remembers(d.s);
@@ -352,7 +354,9 @@ const eyes = {
   },
 
   see(d) {
+    if (this.filming) { this.heardAt = performance.now(); return; }
     if (!this.on) return;
+    if (this.corner && canFilm()) reel.take(d);
     this.heardAt = performance.now();
     if (d.g !== this.ground) this.build(d);
     if (this.ready !== null) this.post({ syn: d });
@@ -386,10 +390,24 @@ const eyes = {
     this.post({ rom: { ...net.hello, who: [...net.folk.values()].filter((p) => p.seat !== net.host && p.me?.tv !== 1) } });
   },
 
-  empty() { clearTimeout(this.late); spill.live(false); if (this.ground) this.frame.src = 'about:blank'; Object.assign(this, { ground: '', ready: false }); },
+  // Lager en film av et øyeblikk i den samme rammen. Imens står kartet stille. Svarer med fila.
+  film(clip, says) {
+    if (this.filming) return Promise.reject(new Error('en om gangen'));
+    return new Promise((ok, no) => {
+      const ends = (then) => { clearTimeout(late); clearInterval(feeds); this.filming = null; if (this.on) this.ask(); else this.empty(); then(); };
+      const late = setTimeout(() => ends(() => no(new Error('for sent'))), 180_000);
+      const send = () => this.post({ film: { syns: clip.syns, at: clip.at, words: clip.words, gain: clip.gain } });
+      if (!this.ready || this.ground !== clip.g) { this.corner = true; this.build(clip.syns[0][1]); }
+      this.filming = (what) => { if (what.p !== undefined) says(what.p); else if (what.blob) ends(() => ok(what.blob)); else ends(() => no(new Error('gikk ikke'))); };
+      let sent = false;
+      const feeds = setInterval(() => { if (!this.ready) this.post({ syn: clip.syns[0][1] }); else if (!sent) { sent = true; send(); } }, 250);
+    });
+  },
+
+  empty() { if (this.filming) return; clearTimeout(this.late); spill.live(false); if (this.ground) this.frame.src = 'about:blank'; Object.assign(this, { ground: '', ready: false }); },
   shut() { if (!this.on && !this.ground) return; this.empty(); Object.assign(this, { on: false, away: false }); this.draw(); },
 };
-addEventListener('message', ({ data, origin, source }) => { if (origin === location.origin && source === eyes.frame.contentWindow && data?.blikk) eyes.heard(data); });
+addEventListener('message', ({ data, origin, source }) => { if (origin !== location.origin || source !== eyes.frame.contentWindow) return; if (data?.blikk) eyes.heard(data); if (data?.film) eyes.filming?.(data.film); });
 $('swap').onclick = () => (eyes.on && eyes.away ? eyes.aside(false) : eyes.turn(!eyes.on));
 eyes.draw();
 
