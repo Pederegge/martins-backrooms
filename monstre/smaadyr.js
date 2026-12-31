@@ -178,6 +178,7 @@ function fluffed(mesh, kind) {
 export class SmallPet extends Rigged {
   constructor(file, kind, light, group, { x = 0, z = 0, heading = 0, ground = 0, size = 1, form = 1 } = {}) {
     super();
+    this.fine = 1; // hvor langt unna pels og værhår tegnes, 1 er vanlig
     const shape = shapeOf(kind, form);
     const own = SPECIES[shape];
     this.figure = new Figure(file, light, { own: true });
@@ -194,7 +195,7 @@ export class SmallPet extends Rigged {
       const body = figure.meshes.filter((m) => m.isSkinnedMesh && !m.name.endsWith('strek')).sort((a, b) => b.geometry.index.count - a.geometry.index.count)[0];
       body.geometry = fluffed(body, shape);
       const { base } = body.geometry.userData;
-      body.onBeforeRender = () => { body.geometry.setDrawRange(0, this.apart < FUZZY ? Infinity : base); }; // formen deles av alle katter, så det settes rett før hver tegnes
+      body.onBeforeRender = () => { body.geometry.setDrawRange(0, this.apart < FUZZY * this.fine ? Infinity : base); }; // formen deles av alle katter, så det settes rett før hver tegnes
     }
     this.root = figure.root;
     group.add(this.root);
@@ -370,7 +371,7 @@ export class SmallPet extends Rigged {
     uniforms.uGaze.value.set(clamp((turn - this.yaw) * 0.3, -0.2, 0.2), 0);
     figure.update(delta, eye);
     const far = Math.hypot(this.x - eye.x, this.z - eye.z);
-    if (this.hairs) this.hairs.visible = far < 3;
+    if (this.hairs) this.hairs.visible = far < 3 * this.fine;
     this.apart = far;
     for (const m of this.lines) m.visible = far < LINED;
     const lift = Math.min(1, this.high / (0.6 * size));

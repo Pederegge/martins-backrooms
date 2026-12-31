@@ -63,7 +63,7 @@ class FightMax extends tended(Max) {
 class FightPet extends tended(beside(SmallPet)) {
   constructor(...all) {
     super(...all);
-    Object.assign(this, { calm: this.size, puffed: 0, might: petMight(this.kind), skilled: null });
+    Object.assign(this, { calm: this.size, puffed: 0, might: petMight(this.kind), skilled: null, fine: 0.55 }); // i kamp er det mye annet å tegne, så pelsen tas bort nærmere enn ellers
     dressPet(this, petWear());
   }
 
