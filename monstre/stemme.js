@@ -10,7 +10,7 @@ for (const name of ['fsus', 'ftreff', 'fching', 'fkraft', 'ftrekk']) FILES[name]
 for (const [name, count] of Object.entries(TAKES)) for (let i = 2; i <= count; i++) FILES[`${name}-${i}`] = FILES[name].replace('.mp3', `-${i}.mp3`);
 // Monstrene i The Colosseum har sine egne stemmer: [lyden de har i stedet, hvor sterk den er mot den gamle, og hvor dypt og lyst den kan spilles].
 const HOME = new Set(['arena', 'gladiator', 'bossjakt']);
-const WILD = { knurr: ['mknurr', 0.8, 0.8, 1.25], hyl2: ['mknurr', 0.95, 0.85, 1.3], hyl3: ['mfall', 1.5, 0.75, 1.25], uhyre: ['mbrol', 1, 0.7, 1.1], tramp: ['mtramp', 0.62, 0.8, 1.2], sving: ['msus', 0.85, 0.8, 1.2], hjerte: ['hjerte', 0.55, 0.9, 1.1] };
+const WILD = { knurr: ['mknurr', 0.8, 0.8, 1.25], hyl2: ['mknurr', 0.95, 0.85, 1.3], hyl3: ['mfall', 1.5, 0.75, 1.25], uhyre: ['mbrol', 1, 0.7, 1.1], tramp: ['mtramp', 0.45, 0.8, 1.2], sving: ['msus', 0.85, 0.8, 1.2], hjerte: ['hjerte', 0.55, 0.9, 1.1] };
 const OWN = { mknurr: 4, mfall: 3, mbrol: 3, mtramp: 4, msus: 3, mvondt: 4, 'mtelle-stikk': 2, 'mtelle-sveip': 2, 'mtelle-tungt': 2, mpust: 1 };
 Object.assign(TAKES, OWN);
 const NEW = Object.entries(OWN).flatMap(([name, count]) => Array.from({ length: count }, (_, i) => (i ? `${name}-${i + 1}` : name)));
@@ -170,6 +170,7 @@ export class Voice {
   async once(name, volume, output = this.filter, pitch = this.pitch * (0.95 + 0.1 * Math.random())) {
     if (this.wild) {
       if (name === 'slag' && output === this.filter) this.sore();
+      if (name === 'tramp' && this.far > 11) return null; // mange på en gang blir bare støy
       const other = WILD[name];
       if (other) { name = other[0]; volume *= other[1]; pitch = Math.min(other[3], Math.max(other[2], pitch)); }
     }
