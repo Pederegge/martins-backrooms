@@ -1,10 +1,10 @@
-// Stilen din: fargen på pelsen, mønsteret, ansiktsmalingen, hodet og rollen din. Du endrer den ved leirbålet i jungelen, se leirspeil.js.
+// Stilen din: fargen på pelsen, mønsteret, ansiktsmalingen, hodet og rollen din. Du endrer den i den store butikken, se butikkrom.js.
 // Den følger deg overalt, og vennene i rommet ser den. Det meste er gratis, og ingenting av det gjør deg sterkere. Spesialpelsene koster poeng, se slot mark i varer.js. Malingen er i monstre/drakt.js.
 import { onFresh } from './friskt.js';
 import { TESTING } from './tester.js';
 
 const STORE = `chimps.stil${TESTING ? '.test' : ''}`;
-export const SLOTS = 6; // så mange stiler kan lagres. Ved leirbålet er det plass til de tre første, i den store butikken til alle
+export const SLOTS = 6; // så mange stiler kan lagres. De lagres i den store butikken
 
 // Det første i hver liste er slik apen er fra før. rgb er fargen i lyset, ikke på skjermen.
 export const STYLE = {

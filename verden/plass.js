@@ -11,6 +11,7 @@ const COVERED = 0.15;                // så stor del av tingen må være dekket 
 const [SOON, STAYS] = [0.12, 0.9];   // sekunder den må være dekket før teksten flytter seg, og så lenge den blir der den kom
 const SEATED = [0, -0.6];            // i sofaen: under TV-en
 const HIGH = [0, 0.24];
+const LOW = -0.42;                   // er det opptatt der oppe, går den ned dit
 
 const [p, q] = [new THREE.Vector3(), new THREE.Vector3()];
 const overlap = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0] - a[2], b[0] - b[2])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1] - a[3], b[1] - b[3]));
@@ -79,8 +80,8 @@ export class Room {
     this.hidden = this.at && this.covers(this.at, sights) ? this.hidden + delta : 0;
     if (this.at && (this.hidden < SOON || this.since < STAYS)) return this.at;
     const side = Math.min(0.85, game.mate.box[0] + 0.28);
-    const [low, up] = [home[1], HIGH[1]];
-    const spots = [home, HIGH, [-side, low], [side, low], [-side, up], [side, up], [0, -0.52]].filter(([x]) => game.inVR || Math.abs(x) + game.mate.box[0] < DEEP * Math.tan(game.camera.fov * Math.PI / 360) * game.camera.aspect);
+    const [low, up] = [LOW, Math.max(home[1], HIGH[1])];
+    const spots = [home, [-side, up], [side, up], [0, low], [-side, low], [side, low], [0, -0.52]].filter(([x]) => game.inVR || Math.abs(x) + game.mate.box[0] < DEEP * Math.tan(game.camera.fov * Math.PI / 360) * game.camera.aspect);
     if (game.keyshow?.showing) spots.unshift(HIGH); // hendene er oftest nederst i bildet
     let [best, least] = [this.at ?? home, this.at ? this.covers(this.at, sights) * 0.7 : Infinity];
     for (const spot of spots) {
