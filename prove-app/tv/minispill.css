@@ -1,0 +1,29 @@
+/* Minispillene. De fyller boksen de får (.game), og bruker fargene i ../verden/landsbyen.css. */
+.game { position: relative; min-height: 236px; overflow: hidden; border: 8px solid var(--bark); border-radius: 18px; background: linear-gradient(#fbe6bbf0, #eccb8ff0), var(--grain) 0 0 / 420px #e9c993; color: var(--ink); font: 700 16px/1.3 var(--text); }
+.game .sheet { display: block; width: 100%; height: clamp(220px, 34vh, 340px); touch-action: none; cursor: pointer; }
+.game .sheet:focus-visible { outline: 3px solid #fff6c8; outline-offset: -4px; }
+.game .count { position: absolute; top: 8px; right: 14px; color: #fff; font: 400 38px/1 var(--title); text-shadow: 0 2px 0 #2a1807, 0 0 6px #2a1807; pointer-events: none; }
+.game .how { position: absolute; left: 0; right: 0; bottom: 12px; width: fit-content; max-width: 90%; margin: 0 auto; padding: 7px 14px; border-radius: 10px; background: #fff6df; font-weight: 800; text-align: center; pointer-events: none; }
+.game .says { min-height: 2.6em; margin: 0; display: grid; place-items: center; text-align: center; text-wrap: balance; font-weight: 800; }
+.game .good { color: #365c12; } .game .bad { color: #a02412; }
+.lab { display: grid; justify-items: center; gap: 8px; padding: 10px 12px 12px; }
+.lab .tries { display: grid; grid-template-columns: repeat(2, auto); gap: 6px 18px; margin: 0; padding: 0; list-style: none; }
+.lab .tries li { display: flex; gap: 5px; padding: 3px; border-radius: 12px; }
+.lab .tries .now { box-shadow: 0 0 0 3px var(--gold); }
+.jar { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #7a4a1a33; box-shadow: inset 0 2px 4px #7a4a1a66; }
+.jar[aria-label] { background: var(--tone); box-shadow: inset 0 2px 0 #fff5, 0 2px 0 var(--bark); }
+.jar > svg { width: 28px; height: 28px; fill: #fff3; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.jar i { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff6df; background: #55402f; }
+.jar .near { background: #a86400; } .jar .yes { background: #2f7a1c; }
+.jar i svg { display: block; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.shelf { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; width: min(100%, 420px); }
+.shelf button { display: grid; justify-items: center; gap: 3px; min-height: 66px; padding: 5px 0; border: 0; border-radius: 12px; background: #fff6df; box-shadow: 0 3px 0 #7a4a1a; color: var(--ink); font: 800 13px/1 var(--text); cursor: pointer; touch-action: manipulation; }
+.shelf button:disabled { opacity: .55; cursor: default; }
+.cutting { display: grid; gap: 8px; padding: 10px 14px 16px; outline: 0; }
+.cutting .clock { height: 10px; margin-right: 58px; overflow: hidden; border-radius: 5px; background: #3a2110; }
+.cutting .clock i { display: block; height: 100%; background: var(--gold); transform-origin: left; transition: transform .1s linear; }
+.cutting .count { color: #7c2f12; text-shadow: 0 1px 0 #ffeec6; font-size: 32px; }
+.clip { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 14px; min-height: 92px; padding: 10px 16px; border-radius: 12px; background: #1d2c14; box-shadow: inset 0 0 0 3px #ffdf9c99; color: #fff2d4; font: 400 20px/1.15 var(--title); text-wrap: balance; }
+.clip svg { width: 58px; height: 58px; fill: none; stroke: #ffd97a; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.cutting .cut { background: linear-gradient(#e8785a, var(--red) 60%, #a83019); box-shadow: inset 0 2px 0 #ffc2ae, 0 6px 0 #5c1808; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .cutting .clock i { transition: none; } }
