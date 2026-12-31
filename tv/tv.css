@@ -195,3 +195,4 @@ dd { font: 400 23px/1.05 var(--title); font-variant-numeric: tabular-nums; }
 #alene b { font-size: 19px; }
 #alene span { font-size: 13px; line-height: 1.2; }
 #replikk[hidden] { display: none; }
+#mine + small { display: block; margin-top: 10px; }
