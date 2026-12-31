@@ -12,6 +12,11 @@ import { GOODS, goodOf } from './varer.js';
 const STORE = `chimps.dyr${TESTING ? '.test' : ''}`;
 export const PETS = GOODS.filter((g) => g.pet);
 const [SMALL, GROWN, MEALS] = [0.82, 1.18, 24]; // så stort er det først, så stort blir det, og så mange måltider tar det
+// Noen dyr vokser gjennom fire trinn, fra søtt til farlig. Hver linje er [så mange ganger det har spist eller lekt, størrelsen, trinnet]. De andre dyrene får sine etter hvert.
+// Figurene til trinnene er laget med monstre/verktoy/lag_rovdyr.py. Et dyr går aldri tilbake til et tidligere trinn.
+const FORMS = { katt: [[0, 0.82, 1], [4, 0.95, 1], [8, 1.22, 2], [14, 1.42, 2], [20, 1.72, 3], [30, 1.95, 3], [40, 2.25, 4]] };
+const CALLED = [null, null, 'a WILDCAT', 'a HUNTER', 'a SABERTOOTH'];
+const MIGHT = [1, 1, 0.8, 0.9, 1]; // hvor godt hvert trinn slåss. Aldri bedre enn Max, så topplistene er like for alle
 const DAILY = 6;             // etter så mange måltider på en dag er det mett
 const FUN = 4;               // så mange ganger om dagen vokser det av at dere leker eller slåss sammen
 export const FIGHTERS = ['katt']; // de som kan slåss sammen med deg, se kampdyr.js
@@ -65,8 +70,11 @@ export const freedTiny = () => read().free;
 export const mealsOf = (kind) => read().meals[kind] ?? 0;
 // Det vokser både av mat og av at dere gjør noe sammen. Max er voksen fra før.
 const grown = (kind) => kind === 'max' ? 1 : Math.min(1, (mealsOf(kind) + (read().fun[kind] ?? 0)) / MEALS);
-export const sizeOf = (kind) => SMALL + (GROWN - SMALL) * grown(kind);
-const stageOf = (kind) => Math.floor(grown(kind) * STAGES);
+const eaten = (kind) => mealsOf(kind) + (read().fun[kind] ?? 0);
+export const sizeOf = (kind) => FORMS[kind]?.[stageOf(kind)][1] ?? SMALL + (GROWN - SMALL) * grown(kind);
+const stageOf = (kind) => (FORMS[kind] ? FORMS[kind].findLastIndex(([at]) => eaten(kind) >= at) : Math.floor(grown(kind) * STAGES));
+// Trinnet det er på: 1 er slik du fikk det, og 4 er helt utvokst.
+export const formOf = (kind) => FORMS[kind]?.[stageOf(kind)][2] ?? 1;
 export const fullPet = () => read().day === today() && mine.ate >= DAILY;
 
 const ears = new Set();
@@ -102,7 +110,9 @@ export function playPet() {
 // Det du får høre når det har vokst.
 export function growth() {
   const kind = petKind();
-  return `${nameOfPet(kind)} is growing!${fighter() && stageOf(kind) === BRAVE * STAGES ? '\nReady for the arena!' : ''}`;
+  const [now, was] = [stageOf(kind), stageOf(kind) - 1].map((s) => FORMS[kind]?.[s]?.[2]);
+  if (now > was) return `${nameOfPet(kind)} is now\n${CALLED[now]}!${now === 2 ? ' Ready to fight!' : ''}`;
+  return `${nameOfPet(kind)} is growing!${!FORMS[kind] && fighter() && stageOf(kind) === BRAVE * STAGES ? '\nReady for the arena!' : ''}`;
 }
 
 // --- I kampen ---
@@ -111,10 +121,12 @@ export function growth() {
 // Dyret som er stort nok til å slåss sammen med deg, eller null.
 export function fighter() {
   const kind = petKind();
-  return FIGHTERS.includes(kind) && grown(kind) >= BRAVE && !petAway() ? kind : null;
+  return FIGHTERS.includes(kind) && (FORMS[kind] ? formOf(kind) > 1 : grown(kind) >= BRAVE) && !petAway() ? kind : null;
 }
 // Hvor godt det slåss, fra WEAK til 1. Det blir aldri sykt og går aldri ned i størrelse, og ett måltid er nok til at det er på topp igjen.
 export const petPower = () => (read().day ? Math.max(WEAK, 1 - SLACK * Math.max(0, today() - mine.day - FRESH)) : 1); // har det aldri fått mat her, er det mett hjemmefra
+
+export const petMight = (kind) => MIGHT[formOf(kind)];
 
 // Er det lenge siden det spiste, tar det det med ro og ser etter mat. Ett måltid, og det er seg selv igjen.
 export const petPeckish = () => { const { day } = read(); return day > 0 && today() - day > FRESH; };
@@ -159,6 +171,7 @@ export function petCard() {
 }
 export function petOf(card) {
   if (!PETS.some((p) => p.pet === card?.k)) return null;
-  const s = Number.isInteger(card.s) ? Math.min(STAGES, Math.max(0, card.s)) : 0;
-  return { kind: card.k, size: SMALL + (GROWN - SMALL) * (s / STAGES), wear: { neck: thing(card.n, 'petneck'), hat: thing(card.h, 'pethat') } };
+  const steps = FORMS[card.k];
+  const s = Number.isInteger(card.s) ? Math.min(steps ? steps.length - 1 : STAGES, Math.max(0, card.s)) : 0;
+  return { kind: card.k, form: steps?.[s][2] ?? 1, size: steps?.[s][1] ?? SMALL + (GROWN - SMALL) * (s / STAGES), wear: { neck: thing(card.n, 'petneck'), hat: thing(card.h, 'pethat') } };
 }

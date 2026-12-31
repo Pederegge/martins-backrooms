@@ -14,6 +14,9 @@ const AROUND = 48;
 const FIT = {
   max: { back: [0.345, 0.17], neck: [0.398, 0.200, 0.62, 0.165], hat: [0.655, 0.262, -0.02, 0.085] },
   katt: { back: [0.195, 0.120], neck: [0.262, 0.098, 0.62, 0.105], hat: [0.436, 0.176, 0.06, 0.066] },
+  katt2: { back: [0.232, 0.120], neck: [0.292, 0.142, 0.75, 0.115], hat: [0.430, 0.192, 0.06, 0.062] },
+  katt3: { back: [0.240, 0.140], neck: [0.292, 0.196, 1.00, 0.130], hat: [0.408, 0.268, 0.10, 0.060] },
+  katt4: { back: [0.262, 0.165], neck: [0.312, 0.216, 1.05, 0.160], hat: [0.416, 0.308, 0.10, 0.066] },
   jaguar: { back: [0.195, 0.120], neck: [0.268, 0.100, 0.62, 0.110], hat: [0.446, 0.182, 0.06, 0.066] },
   panda: { back: [0.195, 0.120], neck: [0.246, 0.102, 0.62, 0.115], hat: [0.420, 0.184, 0.06, 0.070] },
   tapir: { back: [0.195, 0.120], neck: [0.278, 0.100, 0.62, 0.115], hat: [0.448, 0.168, 0.06, 0.066] },
@@ -382,7 +385,7 @@ const off = (thing) => { if (!thing) return; thing.mesh.removeFromParent(); thin
 
 // Tar på det dyret skal ha, og av det det ikke skal ha. Koster ingenting når det alt har det på.
 export function dressPet(pet, { neck = null, hat = null } = {}) {
-  const fit = FIT[pet?.kind];
+  const fit = FIT[pet?.shape ?? pet?.kind];
   if (!fit) return; // den lille klonen har dine egne klær
   const on = (pet.dressed ??= { neck: null, hat: null });
   const want = { neck: NECKS[neck] ? neck : null, hat: HATS[hat] ? hat : null };

@@ -2,7 +2,7 @@
 // Rør ved ett av dem, så blir det glad. Hold hånda der litt til, så er det ditt. På skjermen klikker du to ganger.
 // De andre bor her videre, så du kan komme tilbake og bytte. Dyret ditt vokser og husker hvor mye det har spist, også om du bytter.
 import * as THREE from 'three';
-import { PETS, choosePet, freedTiny, nameOfPet, petKind, petPicked, sizeOf } from './dyret.js';
+import { PETS, choosePet, formOf, freedTiny, nameOfPet, petKind, petPicked, sizeOf } from './dyret.js';
 import { Hearts, aims, loadKind, plainPet } from './dyrevenn.js';
 import { Pile } from './ruinlys.js';
 import { between, gap, pick, roll } from './smaatt.js';
@@ -74,7 +74,7 @@ export class PetChoice {
 
   load() {
     this.state = 'henter';
-    Promise.all(PETS.map((p) => loadKind(p.pet))).then((files) => {
+    Promise.all(PETS.map((p) => loadKind(p.pet, undefined, formOf(p.pet)))).then((files) => {
       if (this.gone) return;
       const { game } = this;
       const row = PETS.filter((p) => p.pet !== 'max');
@@ -83,7 +83,7 @@ export class PetChoice {
         const dog = kind === 'max';
         const a = dog ? DOG[0] : TO + (FROM - TO) * (i / (row.length - 1));
         const { x, z } = at(a, dog ? DOG[1] : ROUND);
-        const p = plainPet(files[PETS.indexOf(good)], kind, game.figureLight, this.group, { x, z, heading: a + Math.PI, ground: dog ? FLOOR : FLOOR + TALL, size: 0.02 });
+        const p = plainPet(files[PETS.indexOf(good)], kind, game.figureLight, this.group, { x, z, heading: a + Math.PI, ground: dog ? FLOOR : FLOOR + TALL, size: 0.02, form: formOf(kind) });
         return Object.assign(p, { place: { x, z, a }, comes: i * NEXT, grown: 0, mood: 0.5, trick: between(3, 9), petted: 0 });
       });
       game.cold = true;
@@ -191,7 +191,8 @@ export class PetChoice {
     if (this.time < p.comes) { p.root.visible = p.shadow.mesh.visible = false; return; }
     if (!p.grown) { game.world.puffs?.ring(p.x, p.ground + 0.1, p.z, 0.2, { many: 5, size: 0.3, seconds: 0.7, up: 0.5 }); game.sound?.from('nottdunk', [p.x, p.ground, p.z], { level: 0.25, rate: 1.5, reach: 4 }); p.jump(); }
     p.grown = min(1, p.grown + delta * 2.6);
-    p.size = sizeOf(p.kind) * (p.grown < 1 ? 0.1 + 0.9 * (p.grown + 0.25 * sin(Math.PI * p.grown)) : 1);
+    p.size = min(sizeOf(p.kind), 1.25) * // de store må få plass på stokken
+       (p.grown < 1 ? 0.1 + 0.9 * (p.grown + 0.25 * sin(Math.PI * p.grown)) : 1);
     p.petted = max(0, p.petted - delta);
     const far = gap(p, head);
     const liked = p.petted > 0 || this.seen === p;

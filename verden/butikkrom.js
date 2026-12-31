@@ -7,7 +7,7 @@ import { chosenApe } from '../monstre/valgt.js';
 import { Chimp, loadApes } from './ape.js';
 import { swordLook } from '../monstre/sverdpynt.js';
 import { dressPet, undressPet } from './dyrepynt.js';
-import { petKind, petOwned, petWear, sizeOf } from './dyret.js';
+import { formOf, petKind, petOwned, petWear, sizeOf } from './dyret.js';
 import { loadKind, plainPet } from './dyrevenn.js';
 import { FIGURES, choose } from './figurer.js';
 import { HandTrail } from './haandspor.js';
@@ -389,13 +389,14 @@ export class ShopRoom {
   // Henter dyret til scenen når raden er framme. Den lille klonen har klærne dine, og hentes på nytt når de er byttet.
   async fetchPet() {
     const { kind } = this;
-    const want = kind === 'klone' ? `${kind} ${JSON.stringify(myLook())}` : kind;
+    const form = formOf(kind);
+    const want = kind === 'klone' ? `${kind} ${JSON.stringify(myLook())}` : `${kind}${form}`;
     if (!kind || this.petWant === want) return;
     this.petWant = want;
-    const file = await loadKind(kind);
+    const file = await loadKind(kind, undefined, form);
     if (this.gone || this.petWant !== want) return;
     this.dropPet();
-    this.pet = plainPet(file, kind, this.game.figureLight ?? this.game.world.light, this.people, { x: this.spot.x, z: this.spot.z, ground: this.spot.y });
+    this.pet = plainPet(file, kind, this.game.figureLight ?? this.game.world.light, this.people, { x: this.spot.x, z: this.spot.z, ground: this.spot.y, form });
     this.game.cold = true;
   }
 
@@ -420,7 +421,7 @@ export class ShopRoom {
     if (glad && pet.hop > 0.7) pet.jump();
     const s = 1 - this.spin;
     const heading = this.facing + this.turn + 2 * Math.PI * (this.spin ? s * s * (3 - 2 * s) : 0);
-    Object.assign(pet, { x: spot.x, z: spot.z, ground: spot.y, heading, size: (PET_HIGH / pet.own.crown[0]) * (0.85 + 0.15 * sizeOf(pet.kind) / 1.18) * size });
+    Object.assign(pet, { x: spot.x, z: spot.z, ground: spot.y, heading, size: (PET_HIGH / pet.own.crown[0]) * (0.85 + 0.15 * Math.min(1.5, sizeOf(pet.kind) / 1.18)) * size });
     Object.assign(pet.last, { x: spot.x, z: spot.z, heading }); // scenen snurrer, dyret går ikke
     const away = Math.abs(Math.atan2(Math.sin(this.turn), Math.cos(this.turn))) > 1.4;
     pet.update(delta, game.head, { pose: 'stand', look: this.spin || away ? null : game.head, happy: glad ? 1 : 0.6 });
