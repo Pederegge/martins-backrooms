@@ -2,6 +2,7 @@
 // Alt som skjer, avgjøres i spillet (verden/tvsjef.js og tvganger.js). Her er det bare kartet, knappene og hva du trykker på.
 import { app } from './app.js';
 import { spill } from './spill.js';
+import { APES, Alone } from './alene.js';
 
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const asked = new URLSearchParams(location.search);
@@ -46,12 +47,12 @@ const digits = (text) => text.replace(/\D/g, '').slice(0, 6);
 
 // --- Rommet ---
 
-const net = { line: null, seat: null, host: null, code: '', tries: 0, beat: 0, retry: 0, silent: 0, hello: null, pass: null, folk: new Map() };
+const net = { line: null, seat: null, host: null, code: '', tries: 0, beat: 0, retry: 0, silent: 0, hello: null, pass: null, ape: null, folk: new Map() };
 
 function join() {
   clearTimeout(net.retry);
   let line;
-  try { line = new WebSocket(`${ROOMS}/rom/${net.code}?v=1`); } catch { stop('No contact. Try again.'); return; }
+  try { line = net.ape ? new Alone(net.ape, bubble) : new WebSocket(`${ROOMS}/rom/${net.code}?v=1`); } catch { stop('No contact. Try again.'); return; }
   net.line = line;
   clearInterval(net.beat);
   net.beat = setInterval(() => { if (line.readyState === 1) line.send('ping'); }, 20000);
@@ -660,10 +661,26 @@ $('form').addEventListener('submit', (e) => {
   e.preventDefault();
   if ($('go').disabled) return;
   $('code').blur();
-  Object.assign(net, { code: $('code').value, tries: 0 });
+  Object.assign(net, { code: $('code').value, tries: 0, ape: null });
   waits('Calling the studio', '');
   join();
 });
+// Uten noen i brillene. Bare med ?alene til det er prøvd. Se alene.js.
+let hush = 0;
+function bubble({ name, words }) {
+  const box = $('replikk');
+  box.innerHTML = '<b></b><span></span>';
+  box.firstChild.textContent = name;
+  box.lastChild.textContent = words;
+  box.hidden = false;
+  clearTimeout(hush);
+  hush = setTimeout(() => { box.hidden = true; }, 3500);
+}
+if (asked.has('alene')) {
+  $('alene').hidden = false;
+  $('alene').querySelector('div').innerHTML = APES.map(({ k, name, says }) => `<button type="button" data-ape="${k}"><img src="../verden/bilder/side-${k}.webp" alt=""><b>${name}</b><span>${says}</span></button>`).join('');
+  $('alene').onclick = (e) => { const b = e.target.closest('[data-ape]'); if (!b) return; Object.assign(net, { ape: b.dataset.ape, tries: 0 }); waits(`${b.querySelector('b').textContent} is getting ready`, 'The arena is opening. It takes a moment the first time.'); join(); };
+}
 $('leave').onclick = () => stop();
 $('quit').onclick = () => stop();
 $('mine').onclick = () => { page('spill'); spill.cards(); };

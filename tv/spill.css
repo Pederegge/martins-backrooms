@@ -173,3 +173,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 .rop2.lenge { animation: ropinn .35s ease-out forwards; } @keyframes ropinn { from { transform: translate(-50%, -50%) scale(.3) rotate(9deg); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-1.5deg); opacity: 1; } }
 #spill:not(.build) .midten:has(#gjett:not([hidden])) #sier { bottom: 132px; }
 @media (prefers-reduced-motion: reduce) { .pek, #rad.pek .c { animation: none !important; outline: 3px solid #ffd06a; outline-offset: 2px; } }
+
+/* Det den datastyrte apen sier, se alene.js */
+#replikk { position: fixed; left: 50%; top: 200px; z-index: 30; transform: translateX(-50%); width: max-content; max-width: min(78vw, 340px); margin: 0; padding: 8px 14px 9px; border: 3px solid #2c170a; border-radius: 16px; background: #fff6dc; color: #2c170a; font-size: 16px; font-weight: 800; line-height: 1.2; text-align: center; pointer-events: none; box-shadow: 0 4px 0 #2c170a88; animation: replikk .22s ease-out; }
+#replikk[hidden] { display: none; }
+#replikk b { display: block; color: #a3391a; font-size: 13px; }
+@keyframes replikk { from { opacity: 0; transform: translateX(-50%) translateY(8px) scale(.94); } }
