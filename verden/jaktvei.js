@@ -1,119 +1,197 @@
-// Ruta gjennom romskipet, fra der dere våkner til romjageren: én vei, med to sjakter å klatre opp og ledninger å svinge i (Peder 30.12.2026).
-// Det som ikke er på ruta, er borte. Banene dere har vært på, står langs den som kulisser, se jaktbygg.js. Selve jakten er i jakten.js.
-// Bruene er et ekstra gulv oppe i høyden, se duellhoyder.js. Vakter og venner spør om gulvet nede, for groundAt svarer etter hvor høyt øynene dine er.
-import { CELL, HEIGHT, SIZE, cellIndex } from './bane.js';
-import { Levels, lofts, raise } from './duellhoyder.js';
+// Den siste flukten gjennom romskipet, fra der dere våkner til kontrollrommet (Peder 31.12.2026: rask, høy og truende, og det er her de blir aper igjen).
+// Alt er hugget ut i kode: en teknisk sjakt, tårnet der de kloner aper, broa, skjermveggen, TV-studioet, sklia og leketøysfabrikken. Det som skjer, står i jakten.js.
+// Gulvet i de store hallene er mykt: en hinne, luftputer og skumgummi. Faller du, spretter du opp igjen der du var, se jaktfart.js. Derfor er det ingen bunn å gå seg bort på.
+import { CELL, HEIGHT, SHIP, SIZE, cellIndex } from './bane.js';
+import { Levels } from './duellhoyder.js';
 
 const EDGES = SIZE + 1;
-export const HIGH = 3.2;         // så høyt ligger bruene, over kanten på veggene
-export const LIP = 2.7;          // så høyt når veggen under dem
-const SKY = 12;                  // der man klatrer og svinger, er det åpent oppover
-// Bruene: x, y, bredde og dybde i ruter. A er toppen av den første sjakten, B er der ledningene slutter, C er den lange brua, og D er midt i kamerahallen.
-export const DECKS = { a: [28, 3, 2, 4], b: [21, 3, 1, 2], c: [16, 6, 2, 5], d: [16, 17, 2, 2] };
-// Her er det ikke noe rekkverk, for her kommer man opp, svinger seg av gårde eller lander.
-const OPEN = [[28, 7], [29, 7], [27, 3], [27, 4], [22, 3], [22, 4], [20, 4], [20, 3], [16, 5], [17, 5], [16, 11], [17, 11], [16, 16], [17, 16], [16, 19], [17, 19]];
-// Buret Kiki lurer vaktene inn i: midten, og hvor langt det er. Det er åpent mot øst.
-export const CAGE = { x: 28.6, z: 5, long: 3.2, wide: 2.6, high: 2.5 };
-// Veggene under bruene som man klatrer opp langs: midten, bredden, og veien ut fra dem som [x, z]. Alle når opp til kanten.
+const SKY = 25;                  // så høyt kan hodet komme i hallene
+const [STEP, THICK, RIM] = [0.35, 0.2, 0.42]; // er føttene så lite under en kant, står du på den
+// Hvor høyt det myke gulvet ligger. Utenfor er gulvet 0.
+export const [GEL, BAGS, FOAM] = [5, 10, 1.2];
+export const SOFT = {
+  gel: { x0: 34, x1: 56, z0: 2, z1: 18, h: GEL },       // tårnet
+  gel2: { x0: 34, x1: 42, z0: 18, z1: 30, h: GEL },     // under broa
+  bags: { x0: 28, x1: 44, z0: 30, z1: 46.4, h: BAGS },  // studioet
+  foam: { x0: 28, x1: 58, z0: 46.4, z1: 60, h: FOAM },  // fabrikken
+};
+// Det man går på. run er farten et bånd har, i meter i sekundet, og h1 er høyden i den andre enden av en skråning.
+export const FLOORS = {
+  hylla: { x0: 56.1, x1: 60, z0: 8, z1: 13.95, h: 4.4 },
+  a: { x0: 51, x1: 56.1, z0: 6, z1: 11, h: 9 },
+  b: { x0: 34.5, x1: 38.5, z0: 7.5, z1: 11.5, h: 10 },
+  c: { x0: 34.5, x1: 38.5, z0: 23.5, z1: 29.95, h: 10 },
+  d: { x0: 34.5, x1: 43, z0: 30, z1: 33.5, h: 15 },
+  e: { x0: 28.6, x1: 33, z0: 46.6, z1: 50.4, h: 14 },
+  sklie: { x0: 33, x1: 54, z0: 46.8, z1: 50.2, h: 14, h1: 6, slide: true },
+  f: { x0: 54, x1: 57.6, z0: 46.6, z1: 56, h: 6 },
+  band1: { x0: 45.6, x1: 54, z0: 52.6, z1: 56, h: 6, run: 1.5 },
+  band2: { x0: 34.4, x1: 41.2, z0: 52.6, z1: 56, h: 5, run: 1.5 },
+  g: { x0: 28, x1: 31, z0: 51, z1: 56, h: 2.6 },
+};
+// Stempler og kosedyr som spretter: midten, radien, toppen, og stedet de sender deg.
+export const SPRINGS = [
+  { x: 58, z: 10.2, r: 0.95, top: 4.55, to: [53.9, 8.5, 9] },
+  { x: 47.5, z: 5.3, r: 1.15, top: 8.5, to: [43.3, 3.9, 9.1] },
+  { x: 43.3, z: 3.9, r: 1.1, top: 9.1, to: [39.4, 4.9, 9.7] },
+  { x: 39.4, z: 4.9, r: 1.1, top: 9.7, to: [36.6, 9.3, 10] },
+  { x: 43.4, z: 54.3, r: 1.2, top: 5.3, to: [40.2, 54.3, 5], toy: true },
+  { x: 32.7, z: 54.3, r: 1.1, top: 3.6, to: [29.6, 53.6, 2.6], toy: true },
+];
+// Veggene man klatrer i: midten, bredden, veien ut som [x, z], og hvor de begynner og slutter.
 export const SHAFTS = [
-  { x: 58, z: 14, wide: 3.9, out: [0, 1] },   // den første sjakten
-  { x: 56, z: 8, wide: 3.9, out: [-1, 0] },   // tilbake opp fra laserne
-  { x: 44, z: 8, wide: 3.9, out: [1, 0] },    // eller opp på den andre siden
-  { x: 34, z: 12, wide: 3.9, out: [0, -1] },  // den andre sjakten
-  { x: 34, z: 22, wide: 3.9, out: [0, 1] },   // tilbake opp fra kamerahallen
+  { x: 58, z: 14, wide: 3.9, out: [0, 1], low: 0, high: 4.4 },
+  { x: 36.5, z: 30, wide: 4, out: [0, -1], low: GEL, high: 15 },
 ];
-const BACK = { x: 42, z: 8, wide: 3.9, out: [-1, 0] }; // baksiden av bru B, der det ikke er noe å klatre i
-// Ledningene: x, z og veien de svinger. De henger så høyt at man kan gripe dem fra brua.
-const WIRES = [[52.7, 7.8, 1, 0], [47.3, 8.2, 1, 0], [34, 25.4, 0, 1], [34, 31.1, 0, 1]];
-const [LONG, TOP] = [8.3, HIGH + 6.6];
-export const wires = () => WIRES.map(([x, z, ...way], i) => ({ x, y: TOP, z, long: LONG, wide: 0.25, way, phase: i * 1.7, thick: 0.034 }));
-export const chains = [{ x: 34, y: 7, z: 46, long: Math.hypot(7 - 0.95, 2.2), wide: 2.2, way: [0, 1], phase: 1, thick: 0.05 }];
-export const lands = () => Object.values(DECKS).map(([x, y, w, h]) => ({ x0: x * CELL, x1: (x + w) * CELL, z0: y * CELL, z1: (y + h) * CELL, h0: HIGH }));
-// Veien midt i ruta, som x, y og z i meter. Den går også opp sjaktene og gjennom lufta. Mango flyr langs den, og vennene følger den.
+// Vegger som stopper deg inne i hallene: x, z, bredde langs x, bredde langs z, fra og til.
+const WALLS = [
+  [58, 14, 3.9, 0.24, 0, 3.9], [56, 5, 0.24, 6, 0, 26], [56, 14.5, 0.24, 7, 0, 26], [56, 9.5, 0.24, 3, 0, 8.5],
+  [58, 8, 4, 0.24, 0, 26], [38, 30, 8, 0.24, 0, 14.5], [36, 46.4, 16, 0.24, 0, 9.7], [38, 18, 0.24, 0.24, 0, 0.1],
+];
+// Ledningene: x, z, veien de svinger, og høyden på det du kommer fra. De henger så høyt at man kan gripe dem fra kanten.
+const way = (() => { const [a, b] = [31.6 - 41, 47 - 33.5]; const l = Math.hypot(a, b); return [a / l, b / l, l]; })();
+export const RUN = { from: [41, 33.5], way };
+const WIRES = [[36.5, 14.8, 0, 1, 10], [36.5, 20.2, 0, 1, 10], ...[3.25, 8.25, 13.25].map((s, i) => [41 + way[0] * s, 33.5 + way[1] * s, way[0], way[1], 15 - 0.3 * i])];
+const [LONG, OVER] = [8.3, 6.6];
+export const wires = () => WIRES.map(([x, z, a, b, h], i) => ({ x, y: h + OVER, z, long: LONG, wide: 0.25, way: [a, b], phase: i * 1.7, thick: 0.034 }));
+export const chains = [];
+export const lands = () => ['a', 'b', 'c', 'd', 'e'].map((k) => { const p = FLOORS[k]; return { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, h0: p.h }; });
+const at = (s) => [41 + way[0] * s, 33.5 + way[1] * s];
+// Veien midt i ruta, som x, y og z i meter. Mango flyr langs den, og vennene følger den.
 export const WAY = [
-  [57, 0, 31], [58, 0, 26], [58, 0, 14.45, 'sjakt'], [58, HIGH, 14.4], [58, HIGH, 9.5], [56.8, HIGH, 8, 'svev'],
-  [43, HIGH, 8, 'landet'], [41.4, HIGH, 8.8], [40.4, 0, 9, 'lab'], [36, 0, 9.2], [34, 0, 11.55, 'sjakt2'],
-  [34, HIGH, 11.6, 'bru'], [34, HIGH, 21.6, 'svev2'], [34, HIGH, 34.6, 'landet2'], [34, HIGH, 37.6], [34, 0, 38.8, 'gang'],
-  [34, 0, 42.6, 'svev3'], [34, 0, 49.4, 'landet3'], [33, 0, 51], [30, 0, 51.2, 'gul'], [25, 0, 51], [25, 0, 48.6, 'studio'],
-  [23.5, 0, 46.5], [17, 0, 46], [13, 0, 45.6], [10.5, 0, 46], [7.6, 0, 47.4],
+  [57, 0, 31], [58, 0, 26], [58, 0, 14.45, 'sjakt'], [58, 4.4, 14.4], [58, 4.4, 12.2], [58, 4.5, 10.3, 'hopp'],
+  [54, 9, 8.6, 'tarn'], [51.1, 9, 7.8, 'hopp2'], [47.5, 8.5, 5.3, 'hopp3'], [43.3, 9.1, 3.9, 'hopp4'], [39.4, 9.7, 4.9, 'hopp5'],
+  [36.6, 10, 8.8, 'landet'], [36.5, 10, 11.4, 'svev'], [36.5, 10, 23.7, 'bru'], [36.5, 10, 29.5, 'skjerm'], [36.5, 15, 29.6],
+  [36.7, 15, 31.6, 'topp'], [40.6, 15, 32.4], [41, 15, 33.4, 'svev2'], [31.6, 14, 46.8, 'landet2'], [31.4, 14, 48.4], [33, 14, 48.5, 'rutsj'],
+  [54, 6, 48.5, 'fabrikk'], [55.7, 6, 50.6], [55.6, 6, 54], [54, 6, 54.3, 'band'], [45.7, 6, 54.3, 'hopp6'], [43.4, 5.3, 54.3, 'hopp7'],
+  [41, 5, 54.3, 'band2'], [34.5, 5, 54.3, 'hopp8'], [32.7, 3.6, 54.3, 'hopp9'], [30.4, 2.6, 53.8, 'ut'], [28.1, 2.6, 52.6, 'ned'], [26.8, 0, 52, 'gul'],
+  [25, 0, 51.2], [25, 0, 48.6, 'studio'], [23.5, 0, 46.5], [17, 0, 46], [13, 0, 45.6], [10.5, 0, 46], [7.6, 0, 47.4],
 ];
-const START = [28, 15];
-const SHUT = [['v', 21, 15, 16], ['v', 13, 11, 19], ['v', 18, 25, 29], ['h', 17, 10, 11], ['h', 18, 10, 11]];
-const LAVA = { x: 11, y: 1 };    // porten til smelteverket er innerst i laboratoriet nå, for den gamle kroken er borte
-const LAMPS = [[25, 4, 'kald'], [15, 3, 'syk'], [16, 14, 'kald'], [19, 17, 'bla'], [16, 23, 'rust'], [15, 27, 'kald'], [12, 27, 'varm']];
+void at;
 
-// Er stedet like ved ruta, der den går på gulvet? Under bruene og bak sjaktene kommer man ikke, så der skal det ikke ligge noe å hente.
+const START = [28, 15];
+// Rutene som er med, som x, y, bredde og høyde. Resten øst for kontrollrommet er borte.
+const ROOMS = [[26, 11, 6, 9], [22, 15, 4, 2], [28, 4, 2, 7], [17, 1, 11, 8], [17, 9, 4, 6], [14, 15, 8, 9], [14, 22, 15, 8], [12, 25, 2, 2]];
+const LAVA = { x: 11, y: 1 };
+const LAMPS = [[29, 9, 'rod'], [12, 26, 'kald']];
+const cells = ([x, y, w, h]) => Array.from({ length: w * h }, (_, i) => [x + i % w, y + Math.floor(i / w)]);
+const HALLS = ROOMS.slice(3, 7).flatMap(cells).concat(cells([28, 4, 2, 4]));
+const halls = new Set(HALLS.map(([x, y]) => cellIndex(x, y)));
+
+// Er stedet like ved ruta, der den går på gulvet? Oppe i hallene skal det ikke ligge noe å hente.
 const ASIDE = 3.4;
 const beside = (bane, x, z) => WAY.some(([ax, ah, az], i) => {
-  const [bx, bh, bz, how = ''] = WAY[i + 1] ?? [];
-  if (bx === undefined || ah || bh || WAY[i][3]?.startsWith('svev') || (how.startsWith('landet'))) return false;
+  const [bx, bh, bz] = WAY[i + 1] ?? [];
+  if (bx === undefined || ah || bh || WAY[i][3] === 'sjakt') return false;
   const long = (bx - ax) ** 2 + (bz - az) ** 2;
   const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long));
   const [px, pz] = [ax + t * (bx - ax), az + t * (bz - az)];
   return Math.hypot(px - x, pz - z) < ASIDE && !bane.wallsBetween(px, pz, x, z);
 });
 
-// Stenger det som ikke er på ruta, og tar bort det bak. Kalles rett etter carve i studio.js.
+// Hugger hallene ut, og tar bort det som var der. Kalles rett etter carve i studio.js.
 export function seal(bane) {
   bane.airy = open;
-  const wall = (kind, x, y) => { (kind === 'v' ? bane.wallV : bane.wallH)[y * EDGES + x] = 1; };
-  for (const [kind, at, from, to] of SHUT) for (let i = from; i <= to; i++) if (kind === 'v') wall('v', at, i); else wall('h', i, at);
-  const kept = new Set([cellIndex(...START)]);
-  const queue = [START];
-  while (queue.length) {
-    const [x, y] = queue.pop();
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const [a, b] = [x + dx, y + dy];
-      if (!bane.floorAt(a, b) || kept.has(cellIndex(a, b)) || bane.edge(dx !== 0, Math.max(x, a), Math.max(y, b))) continue;
-      kept.add(cellIndex(a, b));
-      queue.push([a, b]);
-    }
+  const mine = (x, y) => x >= 13 || (x >= 11 && y >= 25);
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (mine(x, y) || (y < 17 && x > 7)) bane.floor[cellIndex(x, y)] = 0;
+  const lost = (x, y) => (mine(x, y) || (y < 17 && x > 7));
+  for (let y = 0; y <= SIZE; y++) for (let x = 0; x <= SIZE; x++) {
+    if (lost(x, y) && lost(x - 1, y)) bane.wallV[y * EDGES + x] = 0;
+    if (lost(x, y) && lost(x, y - 1)) bane.wallH[y * EDGES + x] = 0;
   }
-  // Gangen vaktene kommer fra, er med. Den ender i en lukket dør.
-  for (let i = 0; i < SIZE * SIZE; i++) if (!kept.has(i)) bane.floor[i] = 0;
-  const decks = new Set(Object.values(DECKS).flatMap(([x, y, w, h]) => Array.from({ length: w * h }, (_, i) => cellIndex(x + i % w, y + Math.floor(i / w)))));
-  const clear = new Set([...decks, ...WAY.map(([x, , z]) => cellIndex(Math.floor(x / CELL), Math.floor(z / CELL)))]);
-  bane.things = bane.things.filter((t) => {
-    if (!bane.floorAt(t.x, t.y) || t.type === 'celle' || t.type === 'monster') return false; // vaktene og hendene er nok, og ingen skal lete
-    return !(clear.has(cellIndex(t.x, t.y)) && ['tank', 'hologram', 'romvesen', 'lampe'].includes(t.type));
-  });
-  bane.within = (x, y) => !decks.has(cellIndex(x, y)) && beside(bane, (x + 0.5) * CELL, (y + 0.5) * CELL);
+  for (const room of ROOMS) for (const [x, y] of cells(room)) { bane.floor[cellIndex(x, y)] = SHIP; bane.water[cellIndex(x, y)] = 0; }
+  for (const y of [15, 16]) bane.wallV[y * EDGES + 22] = 1; // vaktene kommer ut her, og hallen er på den andre siden
+  bane.things = bane.things.filter((t) => bane.floorAt(t.x, t.y) && !halls.has(cellIndex(t.x, t.y)) && !['celle', 'monster'].includes(t.type)
+    && !(['tank', 'hologram', 'romvesen'].includes(t.type) && [28, 29].includes(t.x)));
+  for (const y of [11, 13]) for (const x of [26, 31]) if (!bane.things.some((t) => t.x === x && t.y === y)) bane.things.push({ type: 'tank', x, y });
   for (const [x, y, colour] of LAMPS) bane.things.push({ type: 'lampe', x, y, colour });
+  bane.within = (x, y) => !halls.has(cellIndex(x, y)) && beside(bane, (x + 0.5) * CELL, (y + 0.5) * CELL);
+  void START; void LAVA;
 }
 
-export const keep = Object.values(DECKS).flatMap(([x, y, w, h]) => Array.from({ length: w * h }, (_, i) => [x + i % w, y + Math.floor(i / w)]))
-  .concat([[28, 7], [29, 7], [28, 8], [29, 8], [16, 5], [17, 5], [LAVA.x, LAVA.y], ...[11, 12, 13, 14, 15].flatMap((x) => [1, 2, 3, 4, 5].map((y) => [x, y])), ...[22, 23, 24, 25, 26, 27].flatMap((x) => [[x, 3], [x, 4]]), ...[21, 22, 23, 24].flatMap((y) => [[16, y], [17, y]]), ...[11, 12, 13, 14, 15, 16, 17].flatMap((x) => [25, 26, 27, 28, 29].map((y) => [x, y]))]);
+export const keep = [...HALLS, ...cells([28, 8, 2, 12]), ...cells([12, 25, 2, 2])];
 
-// Her er det ingen bjelker i taket, for her går veien i høyden. Da ser du lerretene over veggene.
-export const open = (x, y) => (y <= 9 && x >= 20) || (y <= 19 && x >= 13 && x <= 20);
+// Her er det ingen bjelker i taket.
+export const open = (x, y) => halls.has(cellIndex(x, y));
 
-const board = ({ x, z, wide, out: [dx, dz] }) => ({ x, z, turn: 0, wide: dx ? 0.24 : wide, deep: dz ? 0.24 : wide, low: 0, high: LIP, rail: true });
+const inside = (p, x, z, more = 0) => x > p.x0 - more && x < p.x1 + more && z > p.z0 - more && z < p.z1 + more;
+const top = (p, x) => (p.h1 === undefined ? p.h : p.h + (p.h1 - p.h) * Math.min(1, Math.max(0, (x - p.x0) / (p.x1 - p.x0))));
+const DISCS = SPRINGS.map((s) => ({ ...s, x0: s.x - s.r, x1: s.x + s.r, z0: s.z - s.r, z1: s.z + s.r, h: s.top, disc: true }));
+const ALL = [...Object.entries(FLOORS).map(([key, p]) => Object.assign(p, { key })), ...DISCS];
+const over = (p, x, z) => inside(p, x, z) && (!p.disc || Math.hypot(x - p.x, z - p.z) < p.r);
 
-const bars = () => { const { x, z, long, wide, high } = CAGE; return [...[-1, 1].map((k) => ({ x, z: z + k * wide / 2, turn: 0, wide: long, deep: 0.14, high })), { x: x - long / 2, z, turn: 0, wide: 0.14, deep: wide, high }]; };
+// Det du står på når føttene er i høyden from: et av gulvene, eller null når det er bakken.
+export function floorOf(x, z, from) {
+  let best = null;
+  for (const p of ALL) if (over(p, x, z) && from > top(p, x) - STEP && (!best || top(p, x) > top(best, x))) best = p;
+  return best;
+}
 
-// Løfter bruene på plass. Kalles når alt annet på gulvet er satt ut.
+// Rekkverk der man ikke skal utfor: langs sklia, bak dekkene og langs båndene er det åpent.
+const rail = (x0, z0, x1, z1, h) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, turn: 0, wide: Math.max(0.16, x1 - x0), deep: Math.max(0.16, z1 - z0), low: h - THICK, lift: h - THICK, high: h + RIM, rail: true });
+export const RAILS = [
+  [51, 11, 56, 11, 9], [54, 6, 56, 6, 9], [34.5, 7.5, 34.5, 11.5, 10], [38.5, 8.6, 38.5, 11.5, 10],
+  [34.5, 23.5, 34.5, 29.8, 10], [38.5, 23.5, 38.5, 29.8, 10], [34.5, 30.2, 34.5, 33.5, 15], [34.5, 33.5, 38.8, 33.5, 15], [43, 30.2, 43, 33.5, 15],
+  [28.6, 46.8, 28.6, 50.4, 14], [28.6, 50.4, 33, 50.4, 14], [57.6, 46.6, 57.6, 56, 6], [54, 56, 57.6, 56, 6],
+].map((r) => rail(...r));
+const slope = (z) => Array.from({ length: 14 }, (_, i) => { const x = 33 + 1.5 * (i + 0.5); const h = top(FLOORS.sklie, x); return { x, z, turn: 0, wide: 1.5, deep: 0.2, low: h - 0.7, lift: h - 0.7, high: h + 0.9, rail: true }; });
+
+// Gulvene i flere høyder. Den svarer på det samme som lofts i duellhoyder.js.
+function levels(flat) {
+  const soft = Object.values(SOFT);
+  const solid = (x, z) => soft.find((s) => x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1)?.h ?? flat(x, z);
+  return {
+    list: ALL, solid, rims: [], ramped: new Set(),
+    at: (x, z) => ALL.find((p) => over(p, x, z)) ?? null,
+    floor(x, z, from) { const p = floorOf(x, z, from); return Math.max(solid(x, z), p ? top(p, x) : -Infinity); },
+    // Det øverste gulvet. Vaktene spør om det.
+    highest: (x, z) => ALL.reduce((h, p) => (over(p, x, z) ? Math.max(h, top(p, x)) : h), solid(x, z)),
+    roof(x, z, from) { let low = Infinity; for (const p of ALL) if (!p.disc && over(p, x, z) && from <= top(p, x) - STEP) low = Math.min(low, top(p, x) - THICK); return low; },
+    between(a, b) {
+      return ALL.some((p) => {
+        const h = top(p, (a.x + b.x) / 2);
+        if ((a.y > h) === (b.y > h)) return false;
+        const t = (h - a.y) / (b.y - a.y);
+        return over(p, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
+      });
+    },
+  };
+}
+
+// Setter det inn i banen. Kalles når alt annet på gulvet er satt ut.
 export function build(bane) {
   const flat = bane.groundAt.bind(bane);
-  const walled = (x, y, dx, dy) => bane.edge(dx !== 0, Math.max(x, x + dx), Math.max(y, y + dy)) > 0;
-  const up = lofts(Object.values(DECKS).map((r) => ({ rects: [r], ramps: [], level: HIGH, open: OPEN })), flat, walled);
-  raise(bane, up, { solid: flat, ship: true });
+  const up = levels(flat);
+  bane.lofts = up;
   bane.raised = true;
-  const old = bane.furniture?.boxes ?? [];
-  const wide = (x, z) => ['a', 'b', 'c', 'd'].some((k) => { const [a, b, w, h] = DECKS[k]; return x > a * CELL && x < (a + w) * CELL && z > b * CELL && z < (b + h) * CELL; });
-  bane.furniture = new Levels([...old, ...SHAFTS.map(board), board(BACK), ...bars(), ...up.fences, ...up.posts.filter((p) => !WAY.some(([x, y, z]) => !y && Math.hypot(x - p.x, z - p.z) < 1.3) && !SHAFTS.some((q) => Math.abs(q.x - p.x) < (q.out[0] ? 0.4 : q.wide / 2) && Math.abs(q.z - p.z) < (q.out[1] ? 0.4 : q.wide / 2)))], bane);
+  bane.rims = [];
+  bane.eyes = () => 0;
+  const feet = () => bane.eyes() - 0.45;
+  bane.floorFor = (x, z, from) => up.floor(x, z, from);
+  bane.floorUnder = (x, z, from) => up.floor(x, z, from - 0.2);
+  bane.groundAt = (x, z) => up.floor(x, z, feet());
+  const hall = (x, z) => halls.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL)));
+  bane.roofOver = (x, z, from) => (hall(x, z) ? Math.min(SKY, up.roof(x, z, from - 0.2)) : HEIGHT + 0.3);
+  const ceiling = bane.ceilingAt.bind(bane);
+  bane.ceilingAt = (x, z) => (hall(x, z) ? Math.min(SKY, up.roof(x, z, feet())) : ceiling(x, z));
+  bane.headroomAt = (x, z) => (hall(x, z) ? Math.min(SKY, up.roof(x, z, feet())) : flat(x, z) + HEIGHT);
+  const walls = WALLS.map(([x, z, wide, deep, low, high]) => ({ x, z, turn: 0, wide, deep, low, high, rail: true }));
+  bane.furniture = new Levels([...(bane.furniture?.boxes ?? []), ...walls, ...RAILS, ...slope(46.7), ...slope(50.3)], bane);
   bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
-  // Der man klatrer, svinger og går i høyden, er det åpent oppover. Ellers når hodet til kanten av veggen, som før.
-  const free = (x, z) => wide(x, z) || (x > 42 && x < 60 && z > 6 && z < 20) || (x > 40 && x < 60 && z > 6 && z < 10) || (x > 32 && x < 36 && z > 8 && z < 40);
-  bane.headroomAt = (x, z) => (free(x, z) ? Math.min(SKY, up.roof(x, z, bane.eyes() - 0.45)) : flat(x, z) + HEIGHT);
-  const lip = bane.holdAt;
+  // Man kan holde seg fast i sjakten, i skjermveggen, og i kanten av alle dekk.
   bane.holdAt = (x, y, z, hung = false) => {
     const reach = hung ? 0.42 : 0.24;
     for (const s of SHAFTS) {
       const [dx, dz] = s.out;
       const off = dx ? (x - s.x) * dx : (z - s.z) * dz;
       const along = dx ? z - s.z : x - s.x;
-      if (y > -0.1 && y < HIGH + 0.25 && Math.abs(along) < s.wide / 2 + 0.05 && off > -reach && off < 0.12 + reach) return s;
+      if (y > s.low - 0.1 && y < s.high + 0.25 && Math.abs(along) < s.wide / 2 + 0.05 && off > -reach && off < 0.12 + reach) return s;
     }
-    return lip(x, y, z, hung);
+    for (const p of ALL) {
+      if (p.slide || !inside(p, x, z, reach) || Math.abs(y - (p.h - 0.1)) > reach + 0.1) continue;
+      const deep = Math.min(x - p.x0, p.x1 - x, z - p.z0, p.z1 - z);
+      if (deep < reach) return p;
+    }
+    return null;
   };
 }

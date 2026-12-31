@@ -53,7 +53,7 @@ function blended({ index, attributes: { uv, position, part } }, pictures) {
 }
 
 // Figuren slik den står nå, som én form med farge i punktene. bones velger bare det som henger på de knoklene, og uten den er alt med.
-function frozen(root, bones = null, grain = GRAIN) {
+export function frozen(root, bones = null, grain = GRAIN) {
   root.updateMatrixWorld(true);
   const [position, color, eye, uv, index] = [[], [], [], [], []];
   const [p, c] = [V(), new THREE.Color()];
@@ -81,7 +81,7 @@ function frozen(root, bones = null, grain = GRAIN) {
       if (!found.has(key)) { found.set(key, position.length / 3); position.push(p.x, p.y, p.z); color.push(...rgb); eye.push(0); uv.push(0, 0); }
       to.push(found.get(key));
     }
-    const list = o.geometry.index;
+    const list = o.geometry.index ?? { count: at.count, getX: (i) => i };
     const { skinIndex, skinWeight } = o.geometry.attributes;
     const mine = bones && new Set(o.skeleton?.bones.flatMap((b, i) => (bones.test(b.name.normalize('NFC')) ? [i] : [])));
     const held = (i) => { let sum = 0; for (let k = 0; k < 4; k++) if (mine.has(skinIndex.getComponent(i, k))) sum += skinWeight.getComponent(i, k); return sum > 0.5; };
@@ -100,7 +100,7 @@ function frozen(root, bones = null, grain = GRAIN) {
 
 const at = new THREE.Vector3();
 // Midt i null, og så høy som high.
-function sized(g, high, wide = Infinity) {
+export function sized(g, high, wide = Infinity) {
   const used = new THREE.Box3();
   for (const i of g.index.array) used.expandByPoint(at.fromBufferAttribute(g.attributes.position, i));
   const { min, max } = used;
