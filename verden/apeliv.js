@@ -208,7 +208,8 @@ export class Mate {
   makesRoom(delta) {
     const { chimp, place } = this;
     const still = (a) => !a.busy && !a.aloft && !a.rude && !a.act?.held;
-    if (!still(this) || !Number.isFinite(this.act?.length) || WITH.includes(this.act.name)) return; // på vei et sted går de rundt hverandre selv, og har de fått en plass, blir de der
+    const scared = this.act?.name === 'cower'; // redde krøp de sammen inni hverandre på romskipet
+    if (!still(this) || (!scared && (!Number.isFinite(this.act?.length) || WITH.includes(this.act.name)))) return; // på vei et sted går de rundt hverandre selv, og har de fått en plass, blir de der
     for (const p of place.pals ?? []) {
       if (p === this || !still(p) || Math.abs(p.chimp.ground - chimp.ground) > 0.8) continue;
       const d = gap(p, chimp);
