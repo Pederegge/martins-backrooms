@@ -298,5 +298,14 @@
     "filer": {
       "tv/lyd": "bolge_starter.mp3 foresporsel.mp3 godtatt.mp3 kan_ikke.mp3 kort_trekkes.mp3 kort_ut.mp3 monster_ut.mp3 ny_avis.mp3 oppgradering.mp3 publikum_gisper.mp3 publikum_jubler.mp3 seier.mp3 stjerne.mp3 taarn_bygges.mp3 tap.mp3 tilbake.mp3 trykk.mp3"
     }
+  },
+  {
+    "navn": "Musikken i appen (romvesenklubben)",
+    "kilde": "Skrevet av oss og spilt på opptak fra VCSL, VSCO 2 CE og Karoryfer",
+    "lisens": "CC0",
+    "bevis": "ny3.py og ny3miks.py (appA) i prosjektmappen musikk/bygg-31-12/runde-2",
+    "filer": {
+      "tv/lyd": "musikk_kamp.mp3 musikk_rolig.mp3"
+    }
   }
 ]
