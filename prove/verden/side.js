@@ -1,16 +1,40 @@
 // Siden man åpner i brillene. Henter rom fra Macen og starter spillet.
+import { freshCode, isMixed, mayMend } from './hentnytt.js';
 import { Bane, holdAll, example, fromCode, loadMap, martinsKart } from './bane.js';
+import { anyLocked, hintOf, isOpen, letGuestIn, unreleased } from './laaser.js';
 import { MODES, noteOf } from './moduser.js';
+import { askFirst, careFirst } from './helsevarsel.js';
+import { helpSwitch } from './samtykke-side.js';
+import { startCounting } from './teller.js';
+import { fetchStart } from './forut.js';
 import { HuntGame } from '../monstre/jaktspill.js';
-import { PLACES, readTrip, wasHome } from './lagret.js';
+import { PLACES, isNew, readTrip, wasHome } from './lagret.js';
 import { receive } from './overfor.js';
 import { STOPS, TESTING } from './tester.js';
 import { keepNew } from './utgave.js';
+import { ScreenAim } from './skjermsikte.js';
+import { listen, reportButton } from './varsel.js';
+import { ScreenKeys } from './skjermknapper.js';
+import { SignWheel } from './gestehjul.js';
+import { KeyBar } from './tastatur.js';
+import { PurseCorner } from './pung.js';
+import { voiceSwitch } from './tale-side.js';
 
-const LAST_ROOM = 'martins-backrooms.siste';
-const LAST_CODE = 'martins-backrooms.sistekode';
-const LAST_MAP = 'martins-backrooms.kartet'; // utgaven av Martins kart som sist ble vist her
-const CHOSEN = 'martins-backrooms.valgt'; // 'kart' eller 'eget', det som ble brukt sist
+isNew(); // spørres før spillet lagrer noe annet
+
+// Rom fra Macen og måleren er bare for oss. Åpne siden med ?family én gang, så husker brillene det.
+const FAMILY = 'chimps.familie';
+const family = (() => {
+  try {
+    if (new URLSearchParams(location.search).has('family')) localStorage.setItem(FAMILY, '1');
+    return Boolean(localStorage.getItem(FAMILY) ?? localStorage.getItem('chimps.maaler.paa') ?? localStorage.getItem('apeduction.sistekode'));
+  } catch { return false; }
+})();
+
+const LAST_ROOM = 'apeduction.siste';
+const LAST_CODE = 'apeduction.sistekode';
+const LAST_MAP = 'apeduction.kartet'; // utgaven av Martins kart som sist ble vist her
+const CHOSEN = 'apeduction.valgt'; // 'kart' eller 'eget', det som ble brukt sist
 const METER = 'chimps.maaler.paa'; // finnes bare når måleren er på
 const AWAY = 60_000;
 const $ = (id) => document.getElementById(id);
@@ -19,11 +43,16 @@ const logo = $('name').firstElementChild; // står der navnet på rommet ellers 
 // oppstart.js leser dette, så siden kan si hva den stoppet på.
 const at = (step) => { document.body.dataset.at = step; };
 
+$('mac').hidden = $('meter').hidden = !family && !TESTING;
+
 at('graphics');
 const game = new HuntGame($('view'));
+listen(game);
+startCounting(game);
 at('headset');
 const vr = await HuntGame.canVR();
 at('map');
+const phone = !vr && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; // uten tastatur kommer man ikke forbi introen
 let bane = null;
 let map = null; // Martins kart, slik det er nå
 const modes = {}; // kartene til spillmodusene, som har hver sin knapp
@@ -34,15 +63,30 @@ let saved = null; // der du slapp sist, og kartet som hører til
 const HELP = vr ? [
   ['Move', 'Pull the floor with your hands'],
   ['Turn', 'Right stick'],
-  ['Light', 'B or Y. It stops the game, but the monsters get closer'],
+  ['Jump', 'B'],
+  ['Hold on and climb', 'Squeeze with your pointer finger'],
+  ['Pause', 'Y. Here you can start over and see all the buttons'],
   ['Use a power', 'A'],
   ['Next power', 'X'],
+  ['Reload', 'Squeeze again when empty, or click the right stick'],
+  ['Swap ammo', 'Click the left stick'],
 ] : [
-  ['Move', 'W A S D, faster with Shift'],
-  ['Look', 'Mouse'],
-  ['Light', 'L. It stops the game, but the monsters get closer'],
+  ['Move', 'W A S D. Tap W twice to run'],
+  ['Look', 'Trackpad, mouse or arrow keys'],
+  ['Jump', 'Space. Hold it at a tree to climb'],
+  ['Shoot', 'Click. Hold for a big shot'],
+  ['Hit', 'E. Hold it to use things'],
+  ['Shield', 'Q'],
+  ['Wave to friends', 'V, then pick one on the wheel'],
+  ['Pause', 'P. Here you can start over and see all the keys'],
   ['Use a power', 'F'],
   ['Next power', 'G'],
+  ['Reload', 'R'],
+  ['Swap ammo', 'B'],
+  ['Turn around', 'X'],
+  ['Full screen', 'U'],
+  ['Game sound on or off', 'O'],
+  ['Gamepad', 'Works too. Just press a button'],
 ];
 $('help').replaceChildren(...HELP.map(([what, how]) => {
   const line = document.createElement('li');
@@ -52,27 +96,32 @@ $('help').replaceChildren(...HELP.map(([what, how]) => {
   return line;
 }));
 
+if (!vr) { new ScreenAim(game, $('aim')); new KeyBar(game, $('keybar')); new SignWheel(game, $('signs'), $('wave')); if (!phone) new ScreenKeys(game, $('corner')); new PurseCorner(game, $('purse')); }
+
 function show(next, about) {
   bane = next;
   drawSwitch();
-  $('name').replaceChildren(bane === map ? logo : bane.name);
+  if (bane !== map) $('name').replaceChildren(bane.name);
+  else if (!logo.isConnected) $('name').replaceChildren(logo); // settes den inn på nytt, begynner filmen i den forfra
   $('about').textContent = about;
   $('play').disabled = false;
+  game.readyIn ??= performance.now() / 1000; // så lenge måtte de vente
   drawPlay();
 }
 
-// Er du midt i spillet, er den store knappen «Continue», og en mindre begynner forfra.
+// Om du vil fortsette eller begynne på nytt, velger du i startmenyen inne i spillet, se startmeny.js.
 function drawPlay() {
   const going = bane === map && saved;
-  $('play').textContent = going ? 'Continue' : vr ? 'Enter VR' : 'Play';
-  $('again').hidden = !going;
-  if (bane === map) $('about').textContent = going ? PLACES[saved.trip.map] : wasHome() ? 'You got home! Play again?' : 'The aliens took you. Get home.';
+  $('play').textContent = vr ? 'Enter VR' : 'Play';
+  if (bane === map) $('about').textContent = going ? `You are at: ${PLACES[saved.trip.map]}` : wasHome() ? 'You got home! Play again?' : 'The aliens took you. Get home.';
+  $('play').hidden = phone;
+  if (phone) $('about').textContent = 'Open this page in the browser on a Meta Quest, or on a computer. It does not work on phones.';
 }
 
 // Kartet du slapp på, må være hentet før man trykker.
 async function findSaved() {
   const trip = readTrip();
-  saved = trip && Object.hasOwn(PLACES, trip.map) ? await loadMap(trip.map).then((bane) => ({ trip, bane }), () => null) : null;
+  saved = trip && Object.hasOwn(PLACES, trip.map) ? await loadMap(trip.map).then((bane) => ({ trip, bane }), (error) => { renew(error); return null; }) : null;
   if (bane) drawPlay();
 }
 
@@ -186,8 +235,11 @@ addEventListener('keydown', (e) => {
 
 // --- Inn og ut av spillet ---
 
+const resting = () => !game.running && !$('menu').hidden; // forsiden er framme
+
 function leave() {
   game.meter?.save();
+  game.counter?.end();
   newest();
   fetchModes();
   fetchStops();
@@ -199,18 +251,46 @@ function leave() {
   $('view').hidden = true;
   $('menu').hidden = false;
   $('out').hidden = true;
+  game.onScreen.listen(resting);
+  warn();
 }
 game.onEnd = leave;
+const RENEWED = 'apeduction.fornyet'; // siden ble lastet på nytt fordi det kom en ny utgave
 // Det som går galt inne i brillene, står her når man kommer ut.
-game.onTrouble = (error) => { $('problem').textContent = `A place did not load: ${error.message}`; };
+// En ny utgave er lagt ut mens siden var åpen, og de nye filene passer ikke med dem du har. Turen er lagret, så siden hentes på nytt. Svarer med om det skjer.
+function renew(error) {
+  if (!isMixed(error) || !mayMend()) return false;
+  try { sessionStorage.setItem(RENEWED, '1'); } catch { /* da kommer det ingen beskjed */ }
+  $('problem').textContent = 'Getting the new version …';
+  freshCode().then(() => location.reload());
+  return true;
+}
+game.onTrouble = (error) => {
+  if (renew(error)) return;
+  $('problem').textContent = `A place did not load. Check the wifi and press ${$('play').textContent}.`;
+};
+if (sessionStorage.getItem(RENEWED)) { sessionStorage.removeItem(RENEWED); $('problem').textContent = 'The game was updated. Press Play to go on.'; }
+game.onBroken = () => { $('problem').textContent = `Something broke. Press ${$('play').textContent} to go on from where you were.`; };
 game.renderer.domElement.addEventListener('webglcontextlost', () => {
+  game.counter?.broke();
   leave();
-  $('problem').textContent = 'The headset ran out of memory. Reload the page and try again.';
+  $('problem').textContent = vr ? 'The headset ran out of memory. Reload the page and try again.' : 'The picture stopped. Close other tabs, reload this page and try again.';
 });
-$('out').addEventListener('click', leave);
+// Ett klikk spør først, så et bomtrykk i pausen ikke kaster deg ut.
+let sure = 0;
+const calm = () => { clearTimeout(sure); sure = 0; $('out').textContent = 'Quit'; };
+$('out').addEventListener('click', () => { if (sure) { calm(); leave(); return; } $('out').textContent = 'Sure? Quit'; sure = setTimeout(calm, 3000); });
+$('out').tabIndex = -1; // i spillet er tastene til å spille med
+// Knappen ut er bare framme når musa er fri. Ellers er det pausen som er veien ut.
+document.addEventListener('pointerlockchange', () => { if (!vr && game.running) { $('out').hidden = Boolean(document.pointerLockElement); calm(); } });
 
 function setBusy(busy) {
-  for (const b of [$('play'), $('again'), ...$('modes').children, ...$('stops').children]) b.disabled = busy;
+  for (const b of [$('play'), ...$('modes').children, ...$('stops').children]) b.disabled = busy;
+}
+
+// Kan ikke nettleseren lagre, må spilleren få vite det før de har spilt i to timer.
+function warn() {
+  if (window.forgetful && !$('problem').textContent) $('problem').textContent = 'This browser is not saving. Your game is lost when you close the page.';
 }
 
 async function enter(bane, resume = null, then = null) {
@@ -233,12 +313,12 @@ async function enter(bane, resume = null, then = null) {
     $('problem').textContent = '';
   } catch (error) {
     leave();
-    $('problem').textContent = `That did not work: ${error.message}`;
+    if (renew(error)) return;
+    $('problem').textContent = navigator.onLine === false || /fetch/i.test(error.message) ? 'No internet. Check the wifi and try again.' : /webgl|context/i.test(error.message) ? 'The graphics stopped. Reload the page and try again.' : vr ? `The headset did not start the game. Press Enter VR again. (${error.message})` : `The game did not start. Press Play again. (${error.message})`;
   }
   setBusy(false);
 }
-$('play').addEventListener('click', () => (bane === map && saved ? enter(saved.bane, saved.trip) : enter(bane)));
-$('again').addEventListener('click', () => enter(map));
+$('play').addEventListener('click', () => { if (window.appStart?.session) enter(bane); else askFirst(() => enter(bane)); }); // i appen spør tavla inne i spillet
 $('mac').addEventListener('click', () => {
   $('fetch').hidden = !$('fetch').hidden;
   $('mac').ariaExpanded = String(!$('fetch').hidden);
@@ -293,18 +373,28 @@ async function fetchModes() {
   await Promise.all(MODES.map(async ({ key }) => { modes[key] = await loadMap(key).catch(() => null); }));
   $('modes').replaceChildren(...MODES.filter(({ key }) => modes[key]).map((mode) => {
     const button = document.createElement('button');
-    const note = noteOf(mode);
+    const open = isOpen(mode.key);
+    const note = open ? noteOf(mode) : unreleased(mode.key) ? hintOf(mode.key) : `Locked. ${hintOf(mode.key)}.`;
     button.textContent = mode.name;
+    button.classList.toggle('locked', !open);
     if (note) {
       const small = document.createElement('small');
       small.textContent = note;
       button.append(small);
     }
-    button.addEventListener('click', () => enter(modes[mode.key]));
+    if (open) button.addEventListener('click', () => careFirst(() => enter(modes[mode.key])));
+    else button.setAttribute('aria-disabled', 'true');
     return button;
   }));
+  $('guest').hidden = !anyLocked();
   $('modes').hidden = $('modesname').hidden = !$('modes').children.length;
 }
+
+voiceSwitch($('voice'), $('voicepanel'));
+helpSwitch($('helps'), $('helpspanel'), $('choices'));
+reportButton($('wrong'), $('wrongpanel'));
+
+$('guest').addEventListener('click', () => { letGuestIn(); fetchModes(); });
 
 // På testdager har hver bane sin knapp.
 async function fetchStops() {
@@ -314,7 +404,7 @@ async function fetchStops() {
     const button = document.createElement('button');
     button.textContent = `${i + 1}. ${name}`;
     button.disabled = !banes[i];
-    button.addEventListener('click', () => enter(banes[i], trip, then));
+    button.addEventListener('click', () => careFirst(() => enter(banes[i], trip, then)));
     return button;
   }));
   $('stopsname').before($('modesname'), $('modes')); // modusene skal prøves først
@@ -333,8 +423,13 @@ document.addEventListener('visibilitychange', () => {
 drawKeys();
 try { if (TESTING || localStorage.getItem(METER)) startMeter().catch(() => {}); } catch { /* da er den av */ }
 holdAll();
+game.onScreen.listen(resting);
 await findSaved();
 await first();
+if (!phone) fetchStart(() => game.running || $('play').disabled).catch(() => {});
+if (await window.appStart?.ready && window.appStart.session) $('play').click(); // appen går rett inn
 await fetchModes();
 HuntGame.prepare('gladiator').catch(() => {}); // så det er klart når man trykker
 fetchStops();
+warn();
+if (vr) navigator.storage?.persist?.().catch(() => {}); // så brillene ikke sletter turen når det blir trangt

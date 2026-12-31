@@ -14,6 +14,8 @@ const NOSE = 0.52;           // så langt fra deg stopper ansiktet når den kikk
 const LOW = 0.25;            // og så høyt over bakken er hodeleddet da
 const TUCK = 0.05;           // så langt trekkes skuldrene inn
 const EYES = [0.054, 2.425, 0.398, 0.0085]; // øynene i hvilestillingen: til siden, opp, fram og radius
+const HEEL = [0.15, 0.17, -0.07]; // hælsenen i hvilestillingen: til siden, opp og fram
+const NAPE = [0, 2.17, 0.10];     // og nakken
 const PALE = new THREE.Color(1, 0.82, 0.45);
 const SIDES = [['L', 1], ['R', -1]];
 
@@ -47,6 +49,11 @@ const SKIN = /* glsl */`
     n = normalize(n - slope / (1.0 + 0.7 * length(slope)));
     c *= 0.80 + 0.32 * smoothstep(0.25, 0.7, folds) * close + 0.20 * (1.0 - close);
   }
+  // Det du kan skade den på, gløder: baksiden av anklene, og nakken når den ligger.
+  vec3 heel = vec3(abs(o.x) - ${HEEL[0]}, o.y - ${HEEL[1]}, o.z - ${HEEL[2]});
+  vec3 nape = vec3(o.x, o.y - ${NAPE[1]}, o.z - ${NAPE[2]});
+  float raw = (o.x > 0.0 ? uSore.x : uSore.y) * exp(-dot(heel, heel) * 210.0) + uSore.z * exp(-dot(nape, nape) * 95.0);
+  shine += vec3(1.0, 0.30, 0.07) * raw * (0.75 + 0.25 * fine) * 1.5;
   // Øynene lyser opp hulene de ligger i.
   vec3 hole = vec3(abs(o.x) - ${EYES[0]}, o.y - ${EYES[1]}, o.z - ${EYES[2]});
   shine += uGlow * uLid * 0.55 * exp(-dot(hole, hole) * 900.0) * c;`;
@@ -67,8 +74,8 @@ export async function makeTitan(look = PLAIN, SIZE = WHOLE) {
   const body = file.scene;
   body.scale.setScalar(SIZE);
   root.add(body);
-  const eyes = { uAwake: { value: 0 }, uGlow: { value: PALE.clone() }, uLook: { value: new THREE.Vector2() }, uLid: { value: 1 } };
-  const EYE_LIGHT = 'uniform float uAwake, uLid; uniform vec3 uGlow; uniform vec2 uLook;\n';
+  const eyes = { uAwake: { value: 0 }, uGlow: { value: PALE.clone() }, uLook: { value: new THREE.Vector2() }, uLid: { value: 1 }, uSore: { value: new THREE.Vector3() } };
+  const EYE_LIGHT = 'uniform float uAwake, uLid; uniform vec3 uGlow; uniform vec2 uLook; uniform vec3 uSore;\n';
   body.traverse((o) => {
     if (!o.isMesh) return;
     o.frustumCulled = false;
@@ -88,17 +95,24 @@ export async function makeTitan(look = PLAIN, SIZE = WHOLE) {
   // Når en fot treffer bakken, synker hele kjempen sammen og reiser seg igjen. Hodet og armene kommer etter.
   const [drop, nod, sway] = [new Spring(26, 5), new Spring(18, 3.6), new Spring(14, 2.6)];
   const hips = new THREE.Vector3();
-  const lean = { down: 0, grab: 0, hold: 0, x: 0, z: 0, yaw: 0, roar: 0, headX: 0, headY: 0, speed: 0 };
+  const lean = { down: 0, grab: 0, hold: 0, x: 0, z: 0, yaw: 0, roar: 0, headX: 0, headY: 0, speed: 0, run: 0 };
   const feet = Object.fromEntries(SIDES.map(([side]) => [side, { yaw: 0, tilt: 0, was: new THREE.Vector3(), at: new THREE.Vector3(), swing: 0 }]));
 
   return {
     root,
     head: new THREE.Vector3(), // der hodet er nå, til lyd
+    neck: new THREE.Vector3(), // nakken
     hands: { L: new THREE.Vector3(), R: new THREE.Vector3() }, // og fingrene
 
-    // peek: { at, much } får den ned på huk med hendene i bakken, så den ser inn til at under et tak. Føttene står der de står.
+    // Neste stilling tas rett opp, uten å gli dit fra den forrige.
+    reset() { fresh = true; },
+
+    // peek: { at, much, low } får den ned på huk med hendene i bakken, så den ser inn til at under et tak. Føttene står der de står.
+    // sore er hvor mye den venstre ankelen, den høyre og nakken gløder.
+    // run: { much, hip, tilt } når den løper, se verden/titanlop.js. hip er der hoften er, og tilt hvor mye hver hæl er løftet.
     // reach: { side, at, much, hold, flat } strekker en hånd mot et sted. hold lukker den, og flat legger håndflaten ned på det.
-    update(delta, { feet: soles, heading, look, roar = 0, peek = null, reach: grab = null, tint = PALE }) {
+    update(delta, { feet: soles, heading, look, roar = 0, peek = null, reach: grab = null, tint = PALE, sore = null, run = null }) {
+      lean.run = near(lean.run, run?.much ?? 0, fresh ? 1e6 : 5, delta);
       const down = near(lean.down, clamp(peek?.much ?? 0, 0, 1), 7 * (fresh ? 1e6 : 1), delta);
       lean.down = down;
       const eye = face.copy(look);
@@ -129,7 +143,7 @@ export async function makeTitan(look = PLAIN, SIZE = WHOLE) {
         if (fresh) foot.yaw = heading;
         else if (up > 0.03) foot.yaw += wrap(heading - foot.yaw) * (1 - Math.exp(-2.5 * delta));
         const hang = up < 0.004 ? 0 : clamp(up * 1.6, 0, 0.55) * (rising > -1.5 ? 1 : 0.25);
-        foot.tilt = near(foot.tilt, hang, 6 * speed, delta);
+        foot.tilt = run ? mix(near(foot.tilt, hang, 6 * speed, delta), run.tilt[side], run.much) : near(foot.tilt, hang, 6 * speed, delta);
       }
 
       // Tyngden ligger over foten som står, og kroppen kommer tungt etter.
@@ -145,16 +159,23 @@ export async function makeTitan(look = PLAIN, SIZE = WHOLE) {
         high = Math.min(high, at.y + ANKLE + Math.sqrt(Math.max(0.12, (reach * 0.985) ** 2 - away * away)));
       }
       hips.y = near(hips.y, high, (high < hips.y ? 9 : 2.5) * speed, delta);
+      if (run) {
+        // I løp er hoften gitt. Den ruller fra ben til ben og går opp og ned med stegene.
+        local(run.hip, a);
+        hips.x = mix(hips.x, a.x + 0.35 * aside, run.much);
+        hips.z = mix(hips.z, a.z, run.much);
+        hips.y = mix(hips.y, a.y, run.much);
+      }
       if (delta > 0) { drop.step(delta, 0); nod.step(delta, 0); sway.step(delta, 0); }
       const spread = clamp((feet.L.at.z - feet.R.at.z) * 0.55, -0.5, 0.5);
-      lean.yaw = near(lean.yaw, -spread, 3 * speed, delta);
+      lean.yaw = near(lean.yaw, -spread * (1 - 0.35 * lean.run), (3 + 9 * lean.run) * speed, delta);
       lean.z = near(lean.z, clamp((feet.L.at.y - feet.R.at.y) * 0.22, -0.12, 0.12), 3 * speed, delta);
       lean.roar = near(lean.roar, roar, 5 * speed, delta);
       // Der ansiktet skal være når den kikker: rett foran deg, lavt nede. Overkroppen ruller ned først, og så setter den seg på huk.
       const fold = smooth(down, 0, 0.8);
       const squat = clamp((down - 0.08) / 0.92, 0, 1);
       local(eye, spot);
-      const bow = (1 - fold) * (0.10 + 0.10 * smooth(Math.hypot(eye.x - root.position.x, eye.z - root.position.z), 34, 8) - 0.16 * lean.roar);
+      const bow = (1 - fold) * (0.10 + 0.10 * smooth(Math.hypot(eye.x - root.position.x, eye.z - root.position.z), 34, 8) - 0.16 * lean.roar + 0.17 * lean.run);
 
       const rot = by.Rot;
       rot.turn.identity();
@@ -172,10 +193,10 @@ export async function makeTitan(look = PLAIN, SIZE = WHOLE) {
         const to = joints.place('Hode').at;
         const flat = Math.max(0.001, Math.hypot(spot.x, spot.z));
         const far = clamp(flat - NOSE, 0.12, 1.05);
-        a.set(clamp(spot.x / flat * far, -0.3, 0.3), LOW + 0.02 * Math.sin(time * 1.1), Math.max(0.1, spot.z / flat * far)).sub(to);
+        a.set(clamp(spot.x / flat * far, -0.3, 0.3), (peek?.low ?? LOW) + 0.02 * Math.sin(time * 1.1), Math.max(0.1, spot.z / flat * far)).sub(to);
         const y = hip.at.y;
         hip.at.addScaledVector(a, squat);
-        hip.at.y = mix(y, clamp(hip.at.y, 0.42, y), squat);
+        hip.at.y = mix(y, clamp(hip.at.y, peek?.low ? 0.24 : 0.42, y), squat);
         for (const [side, m] of SIDES) {
           const { at } = feet[side];
           const [x, z] = [hip.at.x + m * 0.15 - at.x, hip.at.z - at.z + SOLE];
@@ -204,13 +225,13 @@ export async function makeTitan(look = PLAIN, SIZE = WHOLE) {
       // Armene er lange og henger tett inntil kroppen, så den får plass mellom husene. De svinger motsatt av bena, litt på etterskudd.
       for (const [side, m] of SIDES) {
         const foot = feet[side];
-        foot.swing = near(foot.swing, clamp(foot.at.z - hips.z, -0.6, 0.6) * 0.75, 2.2 * speed, delta);
+        foot.swing = near(foot.swing, clamp(foot.at.z - hips.z, -0.6, 0.6) * (0.75 + 0.4 * lean.run), (2.2 + 7 * lean.run) * speed, delta);
         const wave = Math.sin(time * 0.8 + m) * 0.03;
         const wide = m * (-0.10 + 0.22 * lean.roar);
         const upper = joints.place(`Overarm${side}`);
         upper.at.addScaledVector(a.set(-m * TUCK, 0, 0.02).applyQuaternion(by.Bryst.turn), 1);
         upper.turn.copy(by.Hofte.turn).multiply(q.setFromAxisAngle(Z, wide + wave)).multiply(q.setFromAxisAngle(X, foot.swing * 0.8 + 0.02 - 0.45 * sway.at + 0.35 * lean.roar));
-        const bent = -0.42 - 0.6 * Math.abs(sway.at) - 0.30 * Math.max(0, -foot.swing) - 0.55 * lean.roar;
+        const bent = -0.42 - 0.6 * Math.abs(sway.at) - 0.30 * Math.max(0, -foot.swing) - 0.55 * lean.roar - 0.75 * lean.run;
         joints.place(`Underarm${side}`).turn.copy(by[`Overarm${side}`].turn).multiply(q.setFromAxisAngle(X, bent)).multiply(q.setFromAxisAngle(Z, m * (-0.16 + 0.22 * lean.roar)));
         joints.place(`Hånd${side}`).turn.copy(by[`Underarm${side}`].turn).multiply(q.setFromAxisAngle(X, -0.12 + wave * 3 + 0.5 * lean.roar));
         joints.place(`Fingre${side}`).turn.copy(by[`Hånd${side}`].turn).multiply(q.setFromAxisAngle(X, -0.18 + 0.05 * Math.sin(time * 1.7 + m * 2) - 0.45 * lean.roar));
@@ -264,6 +285,8 @@ export async function makeTitan(look = PLAIN, SIZE = WHOLE) {
       joints.apply();
       this.head.copy(by.Hode.at).applyQuaternion(root.quaternion).multiplyScalar(SIZE).add(root.position);
       for (const [side] of SIDES) this.hands[side].copy(by[`Fingre${side}`].at).applyQuaternion(root.quaternion).multiplyScalar(SIZE).add(root.position);
+      this.neck.copy(by.Hals.at).applyQuaternion(root.quaternion).multiplyScalar(SIZE).add(root.position);
+      if (sore) eyes.uSore.value.copy(sore);
       eyes.uAwake.value = lean.roar;
       eyes.uGlow.value.copy(tint);
       // Pupillen er framme før hodet er det, og den blunker sjelden og sakte.

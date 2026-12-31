@@ -2,6 +2,7 @@
 // Gjelder figurer som har _strek på punktene fra Blender. Tallet sier hvor tykk streken er der, og 0 er ingen strek.
 import * as THREE from 'three';
 import { shared } from '../verden/flater.js';
+import { LIGHT, outlines } from '../verden/svake.js';
 import { dressing } from './drakt.js';
 import { litMaterial } from './figur.js';
 
@@ -16,6 +17,8 @@ export function toon(shader) {
         float kant = 1.0 - max(0.0, -dot(normalize(vView), wn1));
         vec3 flat2 = around * (mix(0.74, 1.12, smoothstep(0.90, 0.96, high)) + 0.16 * smoothstep(0.64, 0.70, kant) * smoothstep(0.90, 0.96, high));
         outgoingLight = mix(outgoingLight * (mix(flat2, vSix, 0.25) + torch)`);
+  // En bøyd arm kan brette en trekant, så den vender innsiden ut. Da tegnes den som pels, ellers ser man den mørke streken bak som et hull.
+  shader.fragmentShader = shader.fragmentShader.replace('vec3 wN = normalize(vWn), six = vSix;', 'if (!gl_FrontFacing && dot(normalize(vView), normalize(vWn)) > 0.1) discard;\n        vec3 wN = normalize(vWn), six = vSix;');
   dressing(shader, shared.uTime);
 }
 
@@ -31,7 +34,8 @@ function hull(shader) {
       vMine = step(abs(position.x), 0.23) * step(length(over.xz), 0.4) * step(0.3, over.y) * step(over.y, 1.0);`);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying float vMine;')
-    .replace('#include <map_fragment>', 'if (vMine > 0.01) discard;');
+    // Der formen bretter seg ved en bøyd arm, kan baksiden havne foran. Vender den mot deg, er det ingen kant der.
+    .replace('#include <map_fragment>', 'if (vMine > 0.01 || dot(normalize(vView), normalize(vWn)) > 0.0) discard;');
 }
 
 // Tegner streken rundt en figur. Den heter det samme som delen den hører til, så de skjules og ryddes bort sammen.
@@ -47,6 +51,8 @@ export function ink(figure) {
     line.frustumCulled = false;
     line.renderOrder = mesh.renderOrder;
     line.visible = mesh.visible;
+    // Den er like tung som figuren selv, så den lette utgaven slår av alle på en gang. Lag og visible på formen brukes av andre.
+    if (LIGHT) Object.defineProperty(line.material, 'visible', { get: () => outlines.on, set() {} });
     line.position.copy(mesh.position);
     line.quaternion.copy(mesh.quaternion);
     line.scale.copy(mesh.scale);

@@ -41,12 +41,13 @@ export function tallest(piles, wide, long) {
 }
 
 export class Roads {
-  constructor(high, wide, long) {
-    Object.assign(this, { high, wide, long });
+  // first og last er hvor langs z den får være.
+  constructor(high, wide, long, first = FIRST, last = long) {
+    Object.assign(this, { high, wide, long, first, last });
     const n = wide * long;
     this.room = new Uint8Array(n);     // 1 der midten av kroppen kan være
     this.tight = new Float32Array(n);  // hvor trangt det er der, så den heller går midt i gata
-    for (let z = FIRST; z < long; z++) for (let x = 0; x < wide; x++) {
+    for (let z = first; z < last; z++) for (let x = 0; x < wide; x++) {
       const i = z * wide + x;
       const [cx, cz] = [x + 0.5, z + 0.5];
       if (this.most(cx, cz, LEGS) >= STEP || this.most(cx, cz, THIN) >= WAIST) continue;
@@ -74,7 +75,7 @@ export class Roads {
     let top = -9;
     for (let j = Math.floor(z - r); j <= z + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) {
       if (Math.hypot(Math.max(i - x, x - i - 1, 0), Math.max(j - z, z - j - 1, 0)) > r) continue;
-      top = Math.max(top, j < FIRST || i < 0 || i >= this.wide || j >= this.long ? 99 : this.high[j * this.wide + i]);
+      top = Math.max(top, j < this.first || i < 0 || i >= this.wide || j >= this.long ? 99 : this.high[j * this.wide + i]);
     }
     return top;
   }
@@ -84,7 +85,7 @@ export class Roads {
   // Nærmeste sted kroppen har plass. least er hvor nær målet den får lov å være.
   nearest(x, z, least = 0) {
     let [best, cost] = [null, Infinity];
-    for (let j = FIRST; j < this.long; j++) for (let i = 0; i < this.wide; i++) {
+    for (let j = this.first; j < this.last; j++) for (let i = 0; i < this.wide; i++) {
       if (!this.room[j * this.wide + i]) continue;
       const d = Math.hypot(i + 0.5 - x, j + 0.5 - z);
       const c = d < least ? least + (least - d) * 2 : d;

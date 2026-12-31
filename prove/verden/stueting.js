@@ -14,12 +14,12 @@ const SIZES = {
 
 // Huset, og hva som står hvor: N2 er på nordveggen to meter fra hjørnet, og NV er kroken i nordvest. Det etter + står oppå.
 const HOMES = {
-  '3,5': 'N2 dagseng, NV nattbord+tv, V2 kommode+klokke, SV gyngestol, Ø2 koffert, NØ bord+lampe',
-  '10,10': 'N4 sofa, N2 skap+vase, N6 kommode+fat, NV gyngestol, NØ ovn, V2 dagseng, V4 nattbord+tv, V6 koffert, Ø2 koffert+kurv, Ø4 sofa, SØ bord+lampe, S6 skap+hest, SV lenestol',
-  '19,6': 'S2 sofa, S4 skap+klokke, SV gyngestol, Ø2 dagseng, NØ ovn, N4 nattbord+tv, SØ bord+vase',
+  '3,5': 'N2 dagseng, NV nattbord+tv, V2 kommode+klokke, NØ bord+lampe',
+  '10,10': 'N4 sofa, N2 skap+vase, N6 kommode+fat, NV gyngestol, NØ ovn, V2 dagseng, V4 nattbord+tv, Ø4 sofa, SØ bord+lampe, S6 skap+hest, SV lenestol',
+  '19,6': 'S2 sofa, S4 skap+klokke, Ø2 dagseng, NØ ovn, N4 nattbord+tv, SØ bord+vase',
   '23,7': 'N2 sofa, NØ bord+lampe, Ø2 kommode+hest, NV ovn',
-  '26,12': 'N2 skap+fat, Ø2 dagseng, Ø4 nattbord+tv, V2 sofa, NV lenestol, NØ bord+vase, SØ ovn, S2 koffert',
-  '21,22': 'N2 kommode+klokke, N4 sofa, NØ ovn, Ø2 skap+fat, Ø4 dagseng, SØ gyngestol, S4 nattbord+tv, S2 koffert+kurv, SV bord+lampe, NV lenestol',
+  '26,12': 'N2 skap+fat, Ø2 dagseng, Ø4 nattbord+tv, V2 sofa, NV lenestol, NØ bord+vase, SØ ovn',
+  '21,22': 'N2 kommode+klokke, N4 sofa, NØ ovn, Ø2 skap+fat, Ø4 dagseng, SØ gyngestol, S4 nattbord+tv, SV bord+lampe, NV lenestol',
   '4,27': 'SV nisse, NV krakk+kurv',
 };
 const CLOSE = 0.13;        // så nær veggen begynner møbelet, i meter
@@ -35,7 +35,7 @@ export function moveIn(bane) {
     if (h.type !== 'hus' || bane.outdoorsAt(h.x, h.y)) continue;
     const [x0, z0, w, d] = [h.x, h.y, h.w, h.h].map((v) => v * CELL);
     const low = bane.groundAt(x0 + w / 2, z0 + d / 2);
-    for (const line of HOMES[`${h.x},${h.y}`]?.split(', ') ?? []) {
+    for (const line of (bane.homes ?? HOMES)[`${h.x},${h.y}`]?.split(', ') ?? []) {
       const [spot, what] = line.split(' ');
       const [name, top] = what.split('+');
       const [wide, deep, high, size] = SIZES[name].map((v, i, all) => (i < 3 ? v * all[3] : v));
@@ -76,12 +76,12 @@ const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -
 const LAYERS = [0.3, 1.1];
 
 // Legger tingene i parts, og svarer med de myke skyggene under dem.
-export function placeBelongings(parts, bane, forms) {
+export function placeBelongings(parts, bane, forms, list = bane.belongings, material = 'stueting') {
   const spots = [];
   const put = (name, { x, y, z, turn, size }, front) => {
     const g = forms[name];
     if (!g) return;
-    const part = parts.get('stueting', Math.floor(x / CELL), Math.floor(z / CELL));
+    const part = parts.get(material, Math.floor(x / CELL), Math.floor(z / CELL));
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     // Lyset måles foran tingen, ikke inne i veggen.
     const light = LAYERS.map((h) => SIDES.map((n) => parts.light.at(front[0], front[1] + h, front[2], ...n)));
@@ -104,11 +104,11 @@ export function placeBelongings(parts, bane, forms) {
     }
     for (let i = 0; i < g.index.count; i++) part.index.push(g.index.getX(i) + first);
   };
-  for (const t of bane.belongings) {
+  for (const t of list) {
     const front = [t.x + Math.sin(t.turn) * (t.deep / 2 + 0.2), t.y, t.z + Math.cos(t.turn) * (t.deep / 2 + 0.2)];
     put(t.name, t, front);
     if (t.top) put(t.top, { ...t, y: t.y + t.high - 0.005, turn: t.turn + (t.top === 'tv' ? 0.12 : 0.35), size: t.top === 'tv' ? 0.85 : 0.8 }, front);
-    spots.push(t);
+    if (!t.up) spots.push(t);
   }
   return shadows(spots);
 }

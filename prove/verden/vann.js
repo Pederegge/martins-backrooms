@@ -2,9 +2,13 @@
 import * as THREE from 'three';
 import { CELL } from './bane.js';
 import { shared } from './flater.js';
+import { Spray } from './skvett.js';
 
-const DROPS = 170;
 export const SURFACE = -0.07;   // vannflaten tegnes så langt under kanten
+const SLAP = 0.7;        // så fort må hånden gå gjennom flaten før det spruter, i meter i sekundet
+const SKIM = 1.3;        // og så fort langs flaten før den drar med seg en skvett
+const NEAR = 0.14;       // så nær flaten er hånden når den skummer
+const AGAIN = 0.07;      // sekunder mellom hver skvett fra den samme hånden
 const FALL = 7;
 const MURK = [0.02, 0.2, 0.24];
 const THICK = 0.13;      // så tett er vannet å se gjennom
@@ -27,20 +31,7 @@ const dropShader = {
     }`,
 };
 
-const ringShader = {
-  vertexShader: 'varying vec2 vAt; void main() { vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: /* glsl */`
-    uniform float uLit, uAge; varying vec2 vAt;
-    void main() {
-      float r = length(vAt);
-      float wide = 0.15 + uAge * 0.8;
-      float ring = smoothstep(0.1, 0.0, abs(r - wide)) + 0.5 * smoothstep(0.08, 0.0, abs(r - wide * 0.6));
-      gl_FragColor = vec4(vec3(0.6, 0.8, 0.85) * uLit, ring * max(0.0, 1.0 - uAge) * smoothstep(0.0, 0.12, uAge) * 0.6);
-      #include <colorspace_fragment>
-    }`,
-};
-
-// Dråper som spruter og faller: vann, lys og gnister. Alle tegnes i én omgang.
+// Prikker som spruter og faller: lys, gnister og fliser. Vannet er i skvett.js. Alle tegnes i én omgang.
 export class Drops {
   constructor(scene, count, tint, { lit = { value: 0.4 }, size = 0.016 } = {}) {
     this.drops = Array.from({ length: count }, () => ({ at: new THREE.Vector3(), speed: new THREE.Vector3(), life: 0, floor: 0 }));
@@ -89,18 +80,12 @@ export class Drops {
 export class Water {
   constructor(scene) {
     this.lit = { value: 0.4 };
-    this.drops = new Drops(scene, DROPS, [0.7, 0.9, 0.95], { lit: this.lit });
-    const flat = new THREE.PlaneGeometry(2.4, 2.4).rotateX(-Math.PI / 2);
-    this.rings = Array.from({ length: 3 }, () => {
-      const uniforms = { uLit: this.lit, uAge: { value: 1 } };
-      return new THREE.Mesh(flat, new THREE.ShaderMaterial({ ...ringShader, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-    });
-    for (const m of this.rings) { m.frustumCulled = false; m.visible = false; m.renderOrder = 5; }
+    this.spray = new Spray(scene, this.lit);
     // Alt får vannets farge, også det som ikke bryr seg om tåka.
     this.veil = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 8), new THREE.MeshBasicMaterial({ color: 0x0b4a55, transparent: true, opacity: 0.28, side: THREE.BackSide, depthTest: false, depthWrite: false }));
     this.veil.renderOrder = 900;
     this.veil.visible = false;
-    scene.add(this.veil, ...this.rings);
+    scene.add(this.veil);
     this.fog = new THREE.Color();
     this.reset();
   }
@@ -112,7 +97,9 @@ export class Water {
     this.quiet = 0;
     this.tinted = false;
     this.veil.visible = false;
-    this.drops.clear();
+    this.spray.clear();
+    this.palms = {};
+    this.wake = 0;
   }
 
   // Etter at du er flyttet: er du gått i vannet, dukket eller kommet opp?
@@ -120,8 +107,9 @@ export class Water {
     const { head, bane, arms } = game;
     this.quiet -= delta;
     this.time += delta;
-    const wading = bane.waterAt(Math.floor(head.x / CELL), Math.floor(head.z / CELL));
-    const surface = (bane.groundAt?.(head.x, head.z) ?? 0) + SURFACE;
+    const tide = bane.tide?.(head.x, head.z) ?? null; // høyden på sjøen ved en strand, der bunnen er en vanlig bakke
+    const wading = bane.waterAt(Math.floor(head.x / CELL), Math.floor(head.z / CELL)) || Number(tide !== null && game.low < tide - 0.05);
+    const surface = tide ?? (bane.groundAt?.(head.x, head.z) ?? 0) + SURFACE;
     const deep = wading > 1;
     const down = game.inVR ? arms.velocity.y : ((game.low - (this.low ?? game.low)) / delta);
     this.low = game.low;
@@ -140,50 +128,72 @@ export class Water {
       this.time = 0;
       this.splash(game, head.x + game.forward.x * 0.5, surface, head.z + game.forward.z * 0.5, 0.3);
     }
-    if (deep && !under) {
-      const hands = game.hands();
-      for (const [side, h] of Object.entries(hands)) {
-        const { dip } = arms.hands[side];
-        if (dip > 1.2) this.splash(game, h.position.x, surface, h.position.z, Math.min(0.4, dip / 12));
-      }
-    }
+    this.paddle(delta, game);
+    this.trail(delta, game, surface, wet, deep);
     this.fly(delta);
   }
 
-  // hard går fra 0 til 1.
-  splash(game, x, y, z, hard) {
-    this.drops.burst(Math.round(12 + 110 * hard), y, (d) => {
-      const way = Math.random() * Math.PI * 2;
-      const out = (0.3 + Math.random()) * (0.4 + hard);
-      d.at.set(x + Math.cos(way) * 0.25 * hard, y, z + Math.sin(way) * 0.25 * hard);
-      d.speed.set(Math.cos(way) * out, (0.8 + Math.random() * 1.6) * (0.6 + hard), Math.sin(way) * out);
-    });
-    const ring = this.rings.reduce((a, b) => (a.material.uniforms.uAge.value > b.material.uniforms.uAge.value ? a : b));
-    ring.position.set(x, y + 0.015, z);
-    ring.material.uniforms.uAge.value = 0;
+  // Hendene mot vannflaten, også der det er så grunt at du går. Slår du, spruter det opp, og stryker du bortover, går skvetten den veien.
+  paddle(delta, game) {
+    if (!game.inVR || delta <= 0) return;
+    for (const [side, h] of Object.entries(game.hands())) {
+      const p = h.position;
+      const was = (this.palms ??= {})[side];
+      const now = this.palms[side] = { at: p.clone(), wait: Math.max(0, (was?.wait ?? 0) - delta) };
+      const tide = game.bane.tide?.(p.x, p.z) ?? null;
+      if (!was || (tide === null && !game.bane.waterAt(Math.floor(p.x / CELL), Math.floor(p.z / CELL)))) continue;
+      const surface = tide ?? (game.bane.groundAt?.(p.x, p.z) ?? 0) + SURFACE;
+      const speed = p.clone().sub(was.at).divideScalar(delta);
+      if (speed.length() > 25 || now.wait > 0) continue;
+      if (this.under) { // bobler etter hånden når du svømmer
+        if (speed.length() > 1.6 && p.y < surface) { now.wait = AGAIN; this.spray.bubbles(p.x, p.y, p.z, surface, 3, speed); }
+        continue;
+      }
+      const [low, high] = [Math.min(p.y, was.at.y), Math.max(p.y, was.at.y)];
+      const through = low < surface && high >= surface && Math.abs(speed.y) > SLAP;
+      const along = Math.hypot(speed.x, speed.z);
+      if (!through && !(along > SKIM && Math.abs(p.y - surface) < NEAR)) continue;
+      now.wait = AGAIN;
+      const force = through ? Math.max(-speed.y, 0.6 * speed.y, 0.5 * along) : 0.6 * along;
+      const hard = THREE.MathUtils.clamp(force / 7, 0.06, through ? 0.8 : 0.4);
+      this.splash(game, p.x, surface, p.z, hard, { x: speed.x * 0.55, z: speed.z * 0.55 });
+      game.shudder?.(0.15 + 0.5 * hard, 25 + 45 * hard, side);
+    }
+  }
+
+  // hard går fra 0 til 1. way er farten vannet tar med seg bortover.
+  splash(game, x, y, z, hard, push = null) {
+    this.spray.burst(x, y, z, hard, push);
     if (this.quiet > 0) return;
     this.quiet = 0.15;
     game.flat?.('plask', 0.25 + 0.75 * hard);
   }
 
-  fly(delta) {
-    this.drops.fly(delta);
-    for (const r of this.rings) {
-      const { uAge } = r.material.uniforms;
-      uAge.value = Math.min(1, uAge.value + delta / 1.3);
-      r.visible = uAge.value < 1;
-    }
+  // Ringene rundt kroppen: tette og med skum når du er i fart, og rolige når du ligger stille.
+  trail(delta, game, surface, wet, deep) {
+    const { head } = game;
+    const was = this.swum ?? head.clone();
+    const speed = Math.min(5, Math.hypot(head.x - was.x, head.z - was.z) / Math.max(delta, 0.001));
+    this.swum = was.copy(head);
+    if (!wet || this.under || head.y - surface > 1.4) return;
+    this.wake -= delta * (0.6 + 1.5 * speed);
+    if (this.wake > 0) return;
+    this.wake = 1;
+    const fast = THREE.MathUtils.smoothstep(speed, 0.5, 2.5);
+    this.spray.ring(head.x - game.forward.x * 0.1, surface, head.z - game.forward.z * 0.1, (deep ? 0.75 : 0.5) + 0.5 * fast, { foam: 0.65 * fast, seconds: 1.7 + 0.5 * fast });
   }
+
+  fly(delta) { this.spray.update(delta); }
 
   // Farge, tåke og dempet lyd under vann. Kalles etter at rommet har satt sin egen tåke.
   tint(game) {
-    const night = game.world.night ?? 1;
-    this.lit.value = 0.9 - 0.55 * night;
+    const night = Math.max(game.world.night ?? 1, game.quest?.chapter?.night?.value ?? 0);
+    this.lit.value = 0.9 - 0.66 * night;
     const wet = this.under && !game.light;
     this.veil.visible = this.under && !game.trip;
     this.veil.position.copy(game.head);
     this.veil.material.color.setHex(game.world.murk?.veil ?? 0x0b4a55);
-    shared.uDeep.value = wet && game.world.murk ? 1 : 0;
+    shared.uDeep.value = wet && game.world.murk ? 1 - 0.6 * THREE.MathUtils.smoothstep(-game.head.y, 14, 40) : 0; // månelyset når ikke helt ned
     if (wet !== this.tinted) {
       if (wet) this.fog.copy(shared.uFogColour.value);
       else shared.uFogColour.value.copy(this.fog);

@@ -58,13 +58,13 @@ export const LIT = /* glsl */`
 // lift er det minste lyset den får, til ting du må kunne se godt selv om de står i skyggen.
 // bump er til ting uten eget bilde av ruheten: da leses den ut av fargen, og tallet er hvor dyp den er i meter.
 // over er et bilde til som ligger i flekker oppå det første, slik grus ligger på asfalt.
-export function surface({ map, relief = null, bump = 0, over = null, overRelief = null, bright = 1.5, deep = 1, streaks = 0, dust = 0.3, wet = 0, copies = false, lift = 0, side = THREE.FrontSide }) {
+export function surface({ map, relief = null, bump = 0, over = null, overRelief = null, ponds = 0, bright = 1.5, deep = 1, streaks = 0, dust = 0.3, wet = 0, copies = false, lift = 0, side = THREE.FrontSide }) {
   return new THREE.ShaderMaterial({
     uniforms: {
       ...air, uFine: shared.uFine, uRoom: room, uNoise: shared.uNoise, uMap: { value: map }, uRelief: { value: relief }, uOver: { value: over }, uOverRelief: { value: overRelief },
       uBright: { value: bright }, uDeep: { value: deep }, uStreaks: { value: streaks }, uDust: { value: dust }, uWet: { value: wet }, uLift: { value: lift },
     },
-    defines: { ...(bump && { BUMP: bump.toFixed(4) }), ...(over && { OVER: 1 }), ...(copies && { COPIES: 1 }) },
+    defines: { ...(bump && { BUMP: bump.toFixed(4) }), ...(over && { OVER: 1 }), ...(ponds && { PONDS: ponds.toFixed(2) }), ...(copies && { COPIES: 1 }) },
     side,
     vertexShader: /* glsl */`
       attribute vec3 tint; varying vec3 vN, vP, vTint; varying vec2 vUv;
@@ -119,6 +119,12 @@ export function surface({ map, relief = null, bump = 0, over = null, overRelief 
         float grey = dot(c, vec3(0.35, 0.5, 0.15));
         float lies2 = uDust * clamp(up * (0.4 + cloud.r) + wall * exp(-max(vP.y, 0.0) * 1.1) * 0.8, 0.0, 1.0);
         c = mix(c, vec3(1.12, 0.96, 0.82) * (grey * 0.55 + 0.13), lies2);
+        #ifdef PONDS
+          // Regnvann i søkkene. Det dekker sprekkene, og kanten rundt er mørk og våt.
+          float pond = pondAt(uNoise, vP.xz, PONDS - 0.05 * (greyOf(texture2D(uMap, vUv).rgb) - 0.3)) * smoothstep(0.93, 0.98, n.y);
+          c *= 1.0 - 0.5 * pondAt(uNoise, vP.xz, PONDS + 0.05) * up;
+          m = normalize(mix(m, vec3(0.0, 1.0, 0.0), pond)); r = mix(r, vec3(0.5, 0.5, 1.0), pond);
+        #endif
         // Lyset: himmelen som når fram, sola som når fram, og litt som kastes tilbake fra bakken.
         vec2 lit = max(litAt(vP + n * 0.42), uLift);
         float hollow = r.b * r.b;
@@ -132,6 +138,16 @@ export function surface({ map, relief = null, bump = 0, over = null, overRelief 
         light += firesOn(vP, m) * (0.4 + 0.6 * r.b);
         light += titanOn(vP, m) * smoothstep(0.2, 0.5, lit.r) * (0.4 + 0.6 * r.b);
         c *= light;
+        #ifdef PONDS
+          if (pond > 0.0 && uFine > 0.0) {
+            vec3 v = normalize(cameraPosition - vP);
+            vec2 wrinkle = texture2D(uNoise, vP.xz * 0.5 + uTime * vec2(0.03, 0.021)).rg - 0.5;
+            vec3 way = reflect(-v, normalize(vec3(wrinkle.x * 0.07, 1.0, wrinkle.y * 0.07))); way.y = max(way.y, 0.02); way = normalize(way);
+            // Lysrommet vet hvor det står hus. Treffer speilstrålen et, er det huset du ser og ikke himmelen.
+            float free = smoothstep(0.1, 0.6, litAt(vP + way * 3.5).r) * smoothstep(0.1, 0.6, litAt(vP + way * 9.0).r) * smoothstep(0.1, 0.6, litAt(vP + way * 17.0).r);
+            c = mix(c, mirrored(uNoise, vP, way, 0.22 + 0.78 * free) * 1.15, pond * (0.08 + 0.92 * pow(1.0 - max(v.y, 0.0), 3.5)) * 0.92);
+          }
+        #endif
         c += uWet * (uSunny * lit.g + uSoft * lit.r) * pow(max(dot(reflect(-uWay, m), normalize(cameraPosition - vP)), 0.0), 14.0) * 0.5;
         gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
         #include <colorspace_fragment>

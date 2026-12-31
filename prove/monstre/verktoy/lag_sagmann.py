@@ -1,4 +1,4 @@
-"""Bygger Saw monster etter tegningen til Martin.
+"""Bygger Sword-Saw etter tegningen til Martin.
 
 Høy og tynn, med sprukket, mørkeblått lærskinn og rester av en ringbrynje. Øynene er to store, tomme huler med en liten pupill langt inne.
 Nesen er to sprekker, munnen er bare noen prikker til den skriker, og føttene har tre tær. Hendene er borte: på hver
@@ -708,7 +708,7 @@ def scare():
     return out
 
 
-HELP = """Saw monster
+HELP = """Sword-Saw
 
 Bevegelsene heter Stå, Gå, Løp, Raseri, Hugg og Angrep. 24 bilder i sekundet.
 Raseri: fire hogg, på bilde 28, 40, 52 og 66. Hugg: sagene treffer på bilde 26. Angrep er når den har tatt deg.

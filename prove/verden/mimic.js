@@ -10,7 +10,7 @@ const PAUSE = [2.8, 3.6];        // fra én setning til den neste, med kopiert s
 const SLOW = [5, 8];             // og med dens egen
 const LOOSE = 4;                 // så mange setninger finnes det av hver
 const TRUE = 4;
-const GLASS = 5;
+const GLASS = 4;
 export const TRAPPED = 2;
 const CASTS = ['a', 'b'];
 
@@ -18,7 +18,7 @@ const upTo = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
 // Alle lydene, så de kan hentes før de trengs.
 export const WORDS = [
-  ...CASTS.flatMap((c) => [...upTo(GLASS).map((i) => `mimic-glass${i}-${c}`), ...upTo(LOOSE).map((i) => `mimic-ute${i}-${c}`), `mimic-skifte-${c}`]),
+  ...CASTS.flatMap((c) => [...upTo(GLASS).map((i) => `mimic-bak${i}-${c}`), ...upTo(LOOSE).map((i) => `mimic-ute${i}-${c}`), `mimic-skifte-${c}`]),
   ...upTo(TRUE).map((i) => `mimic-egen${i}`), ...upTo(TRAPPED).map((i) => `mimic-fanget${i}`),
 ];
 

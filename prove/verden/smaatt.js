@@ -7,6 +7,7 @@ export const between = (a, b) => a + Math.random() * (b - a);
 export const within = ([a, b]) => a + Math.random() * (b - a);
 export const pick = (list) => list[Math.floor(Math.random() * list.length)];
 export const shuffled = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+export const COMPASS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // nord, øst, sør og vest
 
 // Tilfeldige tall mellom 0 og 1 som blir de samme hver gang for samme n. De tre gir hver sin rekke. Byttes de om, flytter tingene på banene seg.
 export const roll = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -14,3 +15,11 @@ export const rollB = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453
 export const rollC = (n) => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// Lar bildet slippe til mens noe stort bygges, når det har gått så mange millisekunder siden sist. Uten dette fryser bildet i brillene.
+let paused = 0;
+export async function breathe(most = 7) {
+  if (performance.now() - paused < most) return;
+  await new Promise((next) => setTimeout(next));
+  paused = performance.now();
+}

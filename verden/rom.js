@@ -10,7 +10,7 @@ import { blocked } from './sperret.js';
 
 // Er de åpne stedene åpne for alle? Da er rommene med kode det også. Se lobbyOpen under.
 export const FOR_ALL = true;
-const HOME = 'wss://ape-rom.apeduction.workers.dev'; // adressen til tjenesten
+const HOME = 'wss://rooms.apeduction.com'; // adressen til tjenesten
 const ROOMS = globalThis.APE_ROOMS ?? (FOR_ALL ? HOME : familyOnly(HOME)); // bare for familien til videre. globalThis er bare for prøvene
 const PROTO = 1;                            // den samme som i tjeneste/rom/rom.js
 // Det spillet sier til vennene, uten at tjenesten bryr seg. Økes når de meldingene endres. Den som har det laveste tallet, får beskjed om å hente den nye utgaven.
