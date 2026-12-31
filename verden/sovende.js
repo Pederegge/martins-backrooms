@@ -6,6 +6,7 @@ import { ARMS, glide, makeKraken } from '../monstre/blekksprut.js';
 import { CELL, SEA } from './bane.js';
 import { TIPS } from './steder.js';
 import { glowOf } from './dypet.js';
+import { coarse } from './grovt.js';
 import * as look from './flater.js';
 import { rules } from './nivaa.js';
 
@@ -20,6 +21,8 @@ const HOLD = { most: 4.2, pull: 1.7, need: 3.2, stop: 13 }; // har den deg: leng
 const FEARED = 19;               // så nær våger ikke ålen seg, i meter
 const SKULL = [4.4, 6.2, 5.4];   // halve hodet i bredden, høyden og dybden, i dens egne mål, med plass til deg utenfor
 const SEEN = 74;                 // lenger unna er den borte i mørket, og tegnes ikke
+
+const ROUGH = [34, 38];           // meter fra hodet: nærmere enn det første er alt med, og lenger unna enn det andre er sugekoppene og de minste flatene borte
 
 const { smoothstep: smooth, clamp } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -61,6 +64,7 @@ export class Sleeper {
     kraken.root.scale.setScalar(SCALE);
     kraken.root.rotation.y = one.turn;
     for (let i = 0; i < 40; i++) one.pose(0.1, null);
+    kraken.root.visible = false; // oppe ved flaten tegnes den ikke. update() viser den når du er dypt nok
     return one;
   }
 
@@ -130,6 +134,17 @@ export class Sleeper {
     return push;
   }
 
+  // I mørket langt unna ser du bare omrisset, så da er den lettere å tegne.
+  thin(far) {
+    const rough = far > ROUGH[this.rough ? 0 : 1];
+    if (rough === this.rough) return;
+    this.rough = rough;
+    this.kraken.root.traverse((m) => {
+      if (m.isSkinnedMesh && (m.userData.fine ?? m.geometry).index.count > 9000) { m.userData.fine ??= m.geometry; m.geometry = rough ? coarse(m.userData.fine) : m.userData.fine; }
+      if (m.geometry?.userData.tube) m.geometry.setDrawRange(0, rough ? m.geometry.userData.tube : Infinity);
+    });
+  }
+
   update(delta, dive) {
     const { game } = dive;
     const { head } = game;
@@ -140,6 +155,7 @@ export class Sleeper {
     const moved = this.was ? this.was.distanceTo(head) / Math.max(delta, 0.001) : 0;
     (this.was ??= new THREE.Vector3()).copy(head);
     if (!root.visible || !delta) return;
+    this.thin(far);
     this.speed = (this.speed ?? 0) + (Math.min(moved, 8) - (this.speed ?? 0)) * Math.min(1, delta * 3);
     this.gems(dive);
     if (far < FEARED) for (const eel of game.eels ?? []) eel.held = Math.max(eel.held ?? 0, 1.5);

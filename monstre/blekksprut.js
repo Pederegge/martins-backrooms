@@ -147,6 +147,7 @@ function armShape() {
   g.setAttribute('bump', new THREE.Float32BufferAttribute(bump, 2));
   g.setAttribute('which', new THREE.InstancedBufferAttribute(Float32Array.from({ length: ALL }, (_, i) => i), 1));
   g.setIndex(index);
+  g.userData.tube = LONG * ROUND * 6; // så mye av den er røret, uten sugekoppene
   g.instanceCount = ALL;
   return g;
 }
