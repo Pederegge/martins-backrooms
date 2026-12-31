@@ -55,7 +55,7 @@ export function livingEye(shader) {
 }
 
 // Munnen til apene: [høyde midt på, halve bredden, hvor mye hjørnene er løftet, om den kan åpnes (under null: munnen er skåret åpen i formen)], målt på figuren i meter.
-const MOUTHS = { blaa: [0.653, 0.051, 0.025, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, -1], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.6532, 0.046, 0.022, 1], pip: [0.6354, 0.054, 0.0184, 1], bo: [0.6416, 0.062, 0.017, 0],
+const MOUTHS = { blaa: [0.653, 0.051, 0.025, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, -1], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.6620, 0.049, 0.018, -1], pip: [0.6354, 0.054, 0.0184, 1], bo: [0.6416, 0.062, 0.017, 0],
   gibbon: [0.656, 0.040, 0.014, -1], orang: [0.6443, 0.060, 0.018, 1], brole: [0.6787, 0.056, 0.015, -1], tamarin: [0.6409, 0.026, 0.007, 1], mandrill: [0.6266, 0.047, 0.017, 1], saki: [0.6473, 0.041, 0.014, 1] };
 export const FACE = 'Pels Hodet'; // materialet på hodet til apene
 export const mouthOf = (name) => new THREE.Vector4(...(MOUTHS[name] ?? MOUTHS.blaa));
@@ -84,7 +84,7 @@ export const lipsOf = (name) => (SKINS[name] ?? SKINS.blaa).map((c) => new THREE
 const LEANS = { blaa: [0.009, 0.0236, 0.014, 0.012], bo: [0.0231, 0.0265, 0.020, 0.024], kiki: [0.0109, 0.0176, 0.028, 0.014], pip: [0.0163, 0.0161, 0.022, 0.014] };
 export const leanOf = (name) => new THREE.Vector4(...(LEANS[name] ?? [0, 0, 0, 0]));
 // Slik ser den ut når ingenting spesielt skjer: hvor langt lokkene er nede, et lite smil, og et modig drag over øynene.
-const RESTS = { blaa: [0.08, 0.16, -0.08], bo: [0.66, 0, 0], kiki: [0.16, 0.26, -0.08], pip: [0.16, 0.12, -0.12] };
+const RESTS = { blaa: [0.08, 0.16, -0.08], bo: [0.66, 0, 0], kiki: [0.30, 0.10, -0.22], pip: [0.16, 0.12, -0.12] };
 
 // Gir en figur ansiktet til apen den er.
 export function faceOf(figure, name) {
