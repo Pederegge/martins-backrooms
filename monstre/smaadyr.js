@@ -179,7 +179,7 @@ export class SmallPet extends Rigged {
     }
     this.wings = Boolean(figure.bones.VingeL);
     this.trunk = Boolean(figure.bones.Snute1);
-    Object.assign(this, { kind, own, x, z, heading, ground, size, high: 0, air: 0, speed: 0, phase: Math.random(), time: Math.random() * 20, spin: 0, yaw: 0, pitch: 0, roll: 0, wag: 0, ears: 0, wing: 0, down: 0, tip: 0, eats: 0, blink: 1 + Math.random() * 3, hop: 9, shake: 9, joy: 0.4, fury: 0, swipe: 9, paw: 1 });
+    Object.assign(this, { kind, own, x, z, heading, ground, size, high: 0, air: 0, speed: 0, phase: Math.random(), time: Math.random() * 20, spin: 0, yaw: 0, pitch: 0, roll: 0, wag: 0, ears: 0, wing: 0, down: 0, tip: 0, eats: 0, blink: 1 + Math.random() * 3, hop: 9, shake: 9, joy: 0.4 });
     this.learn(own.gait === 'float' ? [] : LEGS, (l) => this.rest[l.tip].p.clone());
     this.hips = own.gait === 'float' ? 0.12 : this.legs[0].a.p.y;
     this.last = { x, z, heading };
@@ -194,8 +194,8 @@ export class SmallPet extends Rigged {
   shiver() { this.shake = 0; }
 
   // how: pose er 'stand', 'sit', 'lie' eller 'eat'. look er stedet det ser på. happy er hvor glad det er fra 0 til 1.
-  // closed er om øynene er lukket, og tilt om det legger hodet på skakke. angry er hvor sint det er fra 0 til 1, se kampdyr.js.
-  update(delta, eye, { pose = 'stand', look = null, happy = 0.4, closed = false, tilt = 0, angry = 0 } = {}) {
+  // closed er om øynene er lukket, og tilt om det legger hodet på skakke.
+  update(delta, eye, { pose = 'stand', look = null, happy = 0.4, closed = false, tilt = 0 } = {}) {
     const { figure, own, last, size, hips } = this;
     const { uniforms } = figure;
     const soft = (k) => (delta ? 1 - Math.exp(-k * delta) : 1);
@@ -207,8 +207,7 @@ export class SmallPet extends Rigged {
       this.speed += (clamp(moved, -2, 6) - this.speed) * soft(12);
       this.spin += (clamp(wrap(this.heading - last.heading) / delta, -7, 7) - this.spin) * soft(9);
       Object.assign(last, { x: this.x, z: this.z, heading: this.heading });
-      this.joy += (happy * (1 - angry) - this.joy) * soft(4);
-      this.fury += (angry - this.fury) * soft(6);
+      this.joy += (happy - this.joy) * soft(4);
     }
     const quick = Math.max(Math.abs(this.speed), Math.abs(this.spin) * 0.12) / size;
     const go = smooth(quick, 0.05, 0.4);
@@ -220,17 +219,10 @@ export class SmallPet extends Rigged {
     const beat = 2 * Math.PI * this.phase;
     this.hop += delta;
     this.shake += delta;
-    this.swipe += delta;
     const wring = this.shake < 0.8 ? Math.sin(Math.PI * this.shake / 0.8) * Math.sin(this.shake * 44) : 0;
 
-    // Et slag med labben: det samler seg, spretter fram og klorer. Labben treffer etter 0,3 sekunder, se LANDS i verden/max.js.
-    const { fury } = this;
-    const gather = smooth(this.swipe, 0, 0.11) * (1 - smooth(this.swipe, 0.13, 0.26));
-    const strike = smooth(this.swipe, 0.13, 0.30) * (1 - smooth(this.swipe, 0.36, 0.62));
-    const spring = Math.sin(Math.PI * clamp((this.swipe - 0.13) / 0.40, 0, 1));
-
     // Hvor lavt og skrått kroppen er.
-    const [sink, lean] = pose === 'sit' ? own.sit : pose === 'lie' ? [hips * 0.5, 0] : pose === 'tense' ? [hips * 0.14, 0.05] : pose === 'eat' ? [hips * 0.10, own.gait === 'walk' ? 0.20 : 0.08] : [0, 0];
+    const [sink, lean] = pose === 'sit' ? own.sit : pose === 'lie' ? [hips * 0.5, 0] : pose === 'eat' ? [hips * 0.10, own.gait === 'walk' ? 0.20 : 0.08] : [0, 0];
     this.down += (sink - this.down) * soft(8);
     this.tip += (lean - this.tip) * soft(8);
     this.eats += ((pose === 'eat' ? 1 : 0) - this.eats) * soft(7);
@@ -251,8 +243,8 @@ export class SmallPet extends Rigged {
       this.lands = go > 0.5 && before < 0.86 && this.phase >= 0.86;
     } else this.lands = go > 0.5 && Math.floor(before * 2) !== Math.floor(this.phase * 2);
     const hover = own.gait === 'float' ? 0.030 + 0.014 * Math.sin(t * 1.9) + go * (0.05 + 0.10 * run) : 0;
-    this.high = (hover * (pose === 'stand' || go > 0.2 ? 1 : 0.35) + flies * (0.34 + 0.05 * Math.sin(t * 5)) + arc * lerp(0.13, 0.26, run) + leap * 0.16 + spring * 0.07) * size;
-    const ahead = lag + (0.20 * strike - 0.05 * gather) * size;
+    this.high = (hover * (pose === 'stand' || go > 0.2 ? 1 : 0.35) + flies * (0.34 + 0.05 * Math.sin(t * 5)) + arc * lerp(0.13, 0.26, run) + leap * 0.16) * size;
+    const ahead = lag;
     const sin = Math.sin(this.heading);
     const cos = Math.cos(this.heading);
     this.root.position.set(this.x + ahead * sin, this.ground + this.high, this.z + ahead * cos);
@@ -263,14 +255,14 @@ export class SmallPet extends Rigged {
     // Kroppen gynger, puster og heller inn i svingen.
     const walks = own.gait === 'walk' || own.gait === 'glide' ? go * (1 - flies) : 0;
     const breath = Math.sin(t * 2.2) * (1 - go);
-    const bob = walks * hips * 0.055 * Math.sin(2 * beat + 0.4) + 0.0022 * breath - 0.028 * squash - 0.03 * crouch - 0.026 * gather + 0.012 * fury * (1 - walks);
+    const bob = walks * hips * 0.055 * Math.sin(2 * beat + 0.4) + 0.0022 * breath - 0.028 * squash - 0.03 * crouch;
     const sway = own.gait === 'glide' ? 0.16 * walks * Math.sin(beat) : 0.05 * walks * Math.sin(beat);
     const bank = -clamp(this.spin * this.speed * 0.05, -0.32, 0.32) * (0.4 + flies);
-    const nose = -0.42 * reach + 0.30 * arc * smooth(this.phase, 0.6, 0.86) * go + 0.05 * run * walks - 0.10 * flies - 0.16 * leap + 0.12 * gather - 0.42 * strike;
+    const nose = -0.42 * reach + 0.30 * arc * smooth(this.phase, 0.6, 0.86) * go + 0.05 * run * walks - 0.10 * flies - 0.16 * leap;
     const bounce = own.gait === 'float' ? 0.12 * run + 0.05 * Math.sin(t * 1.3) : 0;
     this.bend('Rot', 0);
     this.bend('Kropp', this.tip + nose + bounce, sway, bank + 0.14 * wring + 0.05 * walks * Math.sin(beat), move.set(0, bob - this.down, 0));
-    this.bend('Bakkropp', 0.16 * fury - 0.5 * nose - 0.02 * breath + (own.gait === 'walk' ? 0.05 * walks * Math.sin(2 * beat) : 0), -1.4 * sway - clamp(this.spin * 0.04, -0.25, 0.25), -0.12 * wring);
+    this.bend('Bakkropp', -0.5 * nose - 0.02 * breath + (own.gait === 'walk' ? 0.05 * walks * Math.sin(2 * beat) : 0), -1.4 * sway - clamp(this.spin * 0.04, -0.25, 0.25), -0.12 * wring);
     this.bend('Bryst', 0.02 * breath, 0.8 * sway + clamp(this.spin * 0.04, -0.25, 0.25), -0.20 * wring);
 
     // Hodet søker det dyret ser på. Når det spiser, er snuten nede og går opp og ned.
@@ -290,7 +282,7 @@ export class SmallPet extends Rigged {
 
     // Ører, snabel og vinger.
     if (this.rest.ØreL) {
-      const ear = clamp(0.5 * run - 0.3 * smooth(this.joy, 0.5, 1) + (closed ? 0.5 : 0) + 0.9 * fury + (figure.sway?.ears.at ?? 0), -0.6, 0.8);
+      const ear = clamp(0.5 * run - 0.3 * smooth(this.joy, 0.5, 1) + (closed ? 0.5 : 0) + (figure.sway?.ears.at ?? 0), -0.6, 0.8);
       this.ears += (ear - this.ears) * soft(9);
       const flick = Math.max(0, Math.sin(t * 0.9) - 0.985) * 30;
       for (const [name, s] of [['ØreL', 1], ['ØreR', -1]]) this.bend(name, -0.30 * this.ears, -s * 0.35 * this.ears, -s * (0.35 * this.ears + 0.5 * wring + (s > 0 ? flick : 0)));
@@ -310,21 +302,20 @@ export class SmallPet extends Rigged {
     }
     if (this.rest.Hale1) {
       const much = this.joy * (1 - 0.6 * run);
-      this.wag += delta * (3 + 7 * this.joy + 3 * fury);
-      figure.bones.Hale1.scale.setScalar(1 + 0.32 * fury); // halen blir tykk når det reiser bust
+      this.wag += delta * (3 + 7 * this.joy);
       const flat = pose === 'sit' ? -this.tip * 0.75 : 0;
-      TAIL.forEach((name, i) => this.bend(name, (i ? 0.05 * Math.sin(t * 1.1 - i) : flat + 0.12 * run - 0.5 * nose) + (i ? -0.10 : 0.12) * run, (0.10 + 0.22 * much + 0.10 * fury) * Math.sin(this.wag - 0.8 * i) - 0.8 * sway * (i ? 0.6 : 1), 0));
+      TAIL.forEach((name, i) => this.bend(name, (i ? 0.05 * Math.sin(t * 1.1 - i) : flat + 0.12 * run - 0.5 * nose) + (i ? -0.10 : 0.12) * run, (0.10 + 0.22 * much) * Math.sin(this.wag - 0.8 * i) - 0.8 * sway * (i ? 0.6 : 1), 0));
     }
 
     if (own.gait === 'float') this.waves(go, run, leap, pose);
-    else this.walks({ go, run, flies, whole, arc, reach, leap, pose, gather, strike });
+    else this.walks({ go, run, flies, whole, arc, reach, leap, pose });
 
     // Ansiktet.
     this.blink -= delta;
     if (this.blink < -SHUT) this.blink = Math.random() < 0.15 ? 0.12 : 1.5 + Math.random() * 4;
     this.shut = (this.shut ?? 0) + ((closed ? 1 : 0) - (this.shut ?? 0)) * soft(10);
-    uniforms.uBlink.value = Math.max(this.shut, (own.drowsy ?? 0) * (1 - fury), this.blink < 0 ? Math.sin(Math.PI * -this.blink / SHUT) : 0.5 * smooth(Math.abs(wring), 0, 0.3));
-    uniforms.uMood.value.set(0.55 * smooth(this.joy, 0.5, 1) * (1 - fury), 0, -0.85 * fury, 0);
+    uniforms.uBlink.value = Math.max(this.shut, own.drowsy ?? 0, this.blink < 0 ? Math.sin(Math.PI * -this.blink / SHUT) : 0.5 * smooth(Math.abs(wring), 0, 0.3));
+    uniforms.uMood.value.set(0.55 * smooth(this.joy, 0.5, 1), 0, 0, 0);
     uniforms.uGaze.value.set(clamp((turn - this.yaw) * 0.3, -0.2, 0.2), 0);
     figure.update(delta, eye);
     const far = Math.hypot(this.x - eye.x, this.z - eye.z);
@@ -337,7 +328,7 @@ export class SmallPet extends Rigged {
   }
 
   // Beina. I hvert skritt står foten stille på bakken mens kroppen går over den.
-  walks({ go, run, flies, whole, arc, reach, leap, pose, gather, strike }) {
+  walks({ go, run, flies, whole, arc, reach, leap, pose }) {
     const { hips, own, size } = this;
     const pace = clamp(this.speed / size, -1.2, 4.5);
     const down = lerp(0.62, 0.42, run);
@@ -371,13 +362,6 @@ export class SmallPet extends Rigged {
       foot.z += along + (pose === 'sit' && !hop ? (leg.front ? 0 : 0.055) : pose === 'lie' && !hop ? (leg.front ? 0.055 : 0.03) : 0) * (1 - go);
       foot.x += leg.side * (out + (pose === 'sit' && !leg.front && !hop ? 0.014 : 0));
       foot.y += lift;
-      if (leg.front && !hop) {
-        const claws = leg.side === this.paw;
-        foot.z += (claws ? 0.02 * gather + 0.13 * strike : 0.05 * strike);
-        foot.y += claws ? 0.07 * gather + 0.13 * strike : 0.05 * strike;
-        foot.x -= claws ? leg.side * 0.045 * strike : 0;
-        curl += claws ? 0.7 * gather - 0.9 * strike : 0.3 * strike;
-      }
       this.step(leg, curl, foot);
     }
   }

@@ -19,8 +19,6 @@ const inside = (step) => {
   const s = [Math.round((at.x + 0.5) * CELL / step), Math.round((at.y + 0.5) * CELL / step)];
   const queue = [s];
   seen.set(key(...s), true);
-  // På romskipet klatrer og svinger du mellom delene av ruta, og jaktroboten viser at det går. Her regnes gulvet langs hele ruta som nådd.
-  for (const { x, y: h, z } of q.flight?.way ?? []) { const p = [Math.round(x / step), Math.round(z / step)]; if (!h && free(...p) && !seen.has(key(...p))) { seen.set(key(...p), true); queue.push(p); } }
   for (const [i, j] of queue) {
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const [a, c] = [i + di, j + dj], k = key(a, c);

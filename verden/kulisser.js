@@ -6,8 +6,7 @@ const PICTURE = new URL('./bilder/kulisser-1.webp', import.meta.url).href;
 const [MIDDLE, FAR] = [33, 34];
 const [WIDE, HIGH, LOW] = [17.5, 10.9, 0.7];
 // Plassen i bildet, og veien dit fra midten, i grader. 0 er rett bak skjermen på tribunen.
-// Bare øya står her. De andre løper dere forbi på romskipet, se jaktbygg.js (Peder 30.12.2026).
-const PLACES = [[3, -24]];
+const PLACES = [[0, -29], [1, 29], [2, 88], [3, 146], [4, 206], [5, 268]];
 const TURN = WIDE / FAR;      // så mye av sirkelen hver av dem dekker
 const LIGHTS = [0.9, 0.45];   // når lyset på den første tennes, og så lenge til den neste
 

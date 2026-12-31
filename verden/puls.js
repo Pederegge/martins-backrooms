@@ -387,7 +387,7 @@ export class Pulse {
     const { line, lines, rounds, rare, grows = Boolean(part.calls), hands = [], calls, answers, pads = [], air = 0.12 } = part;
     this.count = (this.count ?? 0) + 1;
     this.pitch = 2 ** (-Math.round((this.theme.sinks ?? 0) * Math.max(0, this.heat)) / 12); // dypere for hver etasje
-    // Med noen runders mellomrom trekker melodien pusten. Kompet blir liggende, ellers høres det ut som om musikken faller ut.
+    // Med noen runders mellomrom trekker melodien pusten.
     this.breath = (this.breath ?? 3 + Math.floor(Math.random() * 3)) - 1;
     const second = this.after; // den andre halvdelen av et tema får ingen pust foran seg
     this.after = null;
@@ -402,15 +402,13 @@ export class Pulse {
       const call = this.pick(calls, `rop${step}`);
       const answer = this.pick(answers.filter(([name]) => name !== call[0]), `svar${step}`);
       const luck = Math.random();
-      if (breathes) phrases = pads.length || this.theme.hush ? [] : [[call[0], 0, call[1] * 0.7]];
-      else phrases = luck < air ? [[answer[0], 0, answer[1]]] : luck < 2 * air ? [[call[0], 32, call[1]]] : [[call[0], 0, call[1]], [answer[0], 32, answer[1]]];
+      if (!breathes) phrases = luck < air ? [[answer[0], 0, answer[1]]] : luck < 2 * air ? [[call[0], 32, call[1]]] : [[call[0], 0, call[1]], [answer[0], 32, answer[1]]];
       if (pads.length && (breathes || Math.random() < 0.2 + 0.5 * this.heat)) { const pad = this.pick(pads, `teppe${step}`); phrases.push([pad[0], breathes ? 0 : 32, pad[1]]); }
     } else {
       const round = rare && this.count % 8 === 0 ? this.pick(rare, `sjelden${step}`) : opening ? rounds[0] : second ?? this.pick(rounds.filter((one) => !one.second), `runde${step}`);
       if (round.line !== undefined) bass = line[round.line];
-      phrases = round.filter(([, , , from = 0]) => from <= Math.max(0, this.heat));
-      // I hvile er det bare hjertet og bassen der det skal være stille (hush). Ellers står den første halvdelen av runden igjen, minst to stemmer, og der ligger kompet.
-      if (breathes && (step < 2 || grows)) phrases = this.theme.hush ? [] : phrases.slice(0, Math.max(2, Math.ceil(phrases.length / 2)));
+      // I hvile er det bare hjertet og bassen iblant.
+      phrases = breathes && (step < 2 || grows) ? [] : round.filter(([, , , from = 0]) => from <= Math.max(0, this.heat));
       if (phrases.length && round.then) this.after = rounds[round.then];
     }
     // Trommene kommer og går. Det er flere av dem jo lenger runden har kommet, og alle i en runde uten melodi.
@@ -423,7 +421,7 @@ export class Pulse {
       some = some.filter((_, i) => i !== out);
     }
     // Bassen hopper over noen av de lette tonene, ulikt hver gang.
-    return { phrases, line: bass.filter(([, , , force]) => force >= 0.88 || Math.random() > (breathes ? 0.35 : 0.16)), hands: some, turn: Math.floor(Math.random() * 2) };
+    return { phrases, line: bass.filter(([, , , force]) => force >= 0.88 || Math.random() > (breathes ? 0.6 : 0.16)), hands: some, turn: Math.floor(Math.random() * 2) };
   }
 
   // Perkusjonen spilles slag for slag, så den aldri går i sløyfe. loose er sann når noen slag kan falle bort og andre komme til.

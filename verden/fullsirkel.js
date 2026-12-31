@@ -3,13 +3,11 @@
 // Alle ser opp, men det er bare et stjerneskudd. Til slutt sitter dere fire på rekke, der det sto en tom plass i det første bildet. Bak dere blinker den lille lampa på gongen.
 // Scenen startes av villdag.js når dere er kommet hjem, og går rett over i spillet igjen.
 import * as THREE from 'three';
-import { LONG, STILL, Suite, framed } from '../monstre/produsent.js';
 import { FRIENDS } from './apeliv.js';
 import { evenLight } from './helt.js';
 import { glide } from './filmspraak.js';
 import { Cuts } from './klipp.js';
 import { LastLight } from './kveldslys.js';
-import { load } from './lyd.js';
 import { wear } from './pynt.js';
 import { FACING, MIDDLE, SEATS, SOFT, SUN, seat, spot } from './sitteplass.js';
 import { DECKS } from './toppkart.js';
@@ -48,47 +46,6 @@ const PAIR = 0.4; // Bo og Pip er litt snudd mot hverandre
 
 const breathe = (t, i) => 0.012 * Math.sin(1.5 * t + 1.7 * i);
 
-// Et helt annet sted sitter noen og ser på det samme som deg. Bare hånden på armlenet vises, se monstre/produsent.js. Ingen sier hvem det er.
-// Rommet står langt over jungelen mens det varer, og alt annet er skjult. I brillene er bildet helt stille.
-const AWAY = 400;
-const SEES = ['arena-1', 'bum-3', 'jungelen-2', 'ruinbyen-2', 'oya-1', 'kopiene-1', 'basseng-1', 'gule-1', 'villmark-1', 'betong-1', 'romning-1', 'bunker-1'].map((n) => `/verden/bilder/bane-${n}.webp`);
-const READY = false; // klippet av hånden er ikke med før Peder har valgt vinkelen (30.12.2026)
-const HAND = { long: LONG, still: true, go(f) {
-  const { game, suite, light: { audio } } = f;
-  const from = game.inVR ? { at: STILL.eye, to: STILL.ahead } : framed(0);
-  suite.group.position.set(MIDDLE.x - from.at[0], AWAY, MIDDLE.z - from.at[2]);
-  game.scene.add(suite.group);
-  const { position: o } = suite.group;
-  f.stand(o.x + from.at[0], o.z + from.at[2], { x: o.x + from.to[0], z: o.z + from.to[2] }, 0);
-  f.raise(o.y + from.at[1]);
-  f.apart = { hidden: game.scene.children.filter((c) => c !== suite.group && c !== game.body && !c.isLight && c.visible), sky: game.scene.background };
-  game.scene.background = null;
-  // Bare klippet høres.
-  audio.mute(true, 0.1);
-  if (audio.context) load(audio.context, 'produsent-hand-2').then((buffer) => { if (f.shot !== HAND) return; f.tune = new AudioBufferSourceNode(audio.context, { buffer }); f.tune.connect(game.sound.talk); /* filmlyden er slutt nå, se ENDS i kveldslys.js */ f.tune.start(0, Math.max(0, f.t || 0)); }).catch((error) => { console.error(error); });
-}, play(f, t, delta) {
-  const { game, suite } = f;
-  for (const c of f.apart.hidden) c.visible = false;
-  if (!game.inVR) {
-    const { to, lens } = framed(t);
-    const at = V(...to).add(suite.group.position);
-    f.watch = () => at;
-    f.zoom(lens);
-    f.follow(1);
-  }
-  suite.update(delta, game.head);
-  f.light.audio.update(0);
-}, end(f) {
-  for (const c of f.apart?.hidden ?? []) c.visible = true;
-  if (f.apart) f.game.scene.background = f.apart.sky;
-  f.apart = null;
-  f.tune?.stop();
-  f.tune = f.watch = null;
-  f.suite?.dispose();
-  f.suite = null;
-  f.light.audio.mute(false);
-} };
-
 const SHOTS = [
   // Fire plasser. Tre små rygger mot sola, og en som er åpen.
   { long: 7, still: true, go(f) {
@@ -121,14 +78,13 @@ const SHOTS = [
     if (!pip || !bo) return;
     const hit = 2.3;
     const up = smooth(t, 0.9, 1.5) * (1 - smooth(t, 3.1, 3.7)), meet = smooth(t, 1.7, hit) * (1 - smooth(t, hit + 0.25, hit + 0.8));
-    // De møtes midt mellom seg og litt foran, mot deg, så du ser begge hendene. Hver bruker hånda som er nærmest den andre (Peder 31.12.2026: Bo krysset armene).
-    const [mine, his] = [pip.at(0.3, 0.95, 0.34), bo.at(-0.4, 0.62, 0.36)];
-    const mid = V(0, 0, 0).lerpVectors(bo.at(0, 0, 0), pip.at(0, 0, 0), 0.56).add(V(0.36 * SUN.x, 0, 0.36 * SUN.z)).setY(FLOOR + 0.82);
+    const [mine, his] = [pip.at(0.4, 0.95, 0.16), bo.at(-0.56, 0.5, 0.04)]; // hånda til Bo holdes ut til siden, så armen ikke går foran ansiktet hans
+    const mid = mine.clone().lerp(his, 0.7).setY(FLOOR + 0.8);
     pip.to = t < 0.7 ? high(spot(1, 40), 5) : bo.at(0, 0.75, 0);
     bo.to = t < 1.2 ? high(spot(1, 40), 5) : pip.at(0, 0.75, 0);
     const joy = t > hit;
     pip.pose(delta, { high: breathe(t, 2) + (joy ? 0.05 * Math.abs(Math.sin((t - hit) * 7)) * (1 - smooth(t, 3.6, 4.6)) : 0), mood: joy ? 'laugh' : 'happy', hands: { L: pip.at(0.2, 0.28, 0.24).lerp(mine, up).lerp(mid, meet), R: pip.at(-0.2, 0.28, 0.24) } });
-    bo.pose(delta, { high: breathe(t, 0), mood: joy ? 'happy' : 'calm', hands: { R: bo.at(-0.34, 0.16, 0.24).lerp(his, smooth(t, 1.3, 1.8) * (1 - smooth(t, 3.1, 3.7))).lerp(mid, meet), L: bo.at(0.36, 0.14, 0.18) } });
+    bo.pose(delta, { high: breathe(t, 0), mood: joy ? 'happy' : 'calm', hands: { R: bo.at(-0.42, 0.16, 0.16).lerp(his, smooth(t, 1.3, 1.8) * (1 - smooth(t, 3.1, 3.7))).lerp(mid, meet), L: bo.at(0.36, 0.14, 0.18) } });
     if (f.at(hit)) { f.hear('klapp', bo.chimp, 0.9, 4); f.game.shudder?.(0.3, 120); }
     if (f.at(hit + 0.2)) f.think('“We did it!”', 1.8);
   } },
@@ -228,7 +184,6 @@ const SHOTS = [
     for (const [i, h] of Object.values(f.all).entries()) h?.pose(delta, { high: breathe(t, i), roll: h === f.all.kiki ? LEANS : 0, mood: 'cosy' });
     if (f.at(5.2)) f.think('Home.', 2.6);
   } },
-  HAND,
   // Bak dem står gongen der ennå. En liten lampe på stolpen blinker rolig, og langt borte er det noen som jubler. Ingen av dem ser det, og ingen sier noe.
   { long: 8, still: true, lens: 58, go(f) {
     f.all = row(f, GOLD, ['kiki', 'me', 'bo', 'pip'], { scarf: true, flower: true });
@@ -248,18 +203,15 @@ const SHOTS = [
 export class FullCircle extends Cuts {
   // scene er den store jungelen, se villdag.js. done kalles i mørket når den er slutt.
   constructor(game, scene, done) {
-    super(game, SHOTS.filter((s) => READY || s !== HAND), done);
+    super(game, SHOTS, done);
     Object.assign(this, { scene, extra: [] });
     game.sound.prepare('sjimp-glad', 'sjimp-klynk2', 'blader', 'klapp', 'publikum-bra');
     scene.top.jump(EVENING, FROM);
     scene.top.hold(false);
-    if (READY) game.sound.prepare('produsent-hand-2');
-    if (READY) Suite.load(SEES, '/verden/bilder/produsent-hjemme.webp').then((files) => { if (!this.over) this.suite = new Suite(files); }).catch((error) => { console.error(error); }); // mangler det, hoppes bildet over
     this.light = new LastLight(game, scene.top.both); // sola, stjerneskuddet, stillheten og melodien
   }
 
   play(delta) {
-    if (this.shots[1] === HAND && !this.suite && this.time - this.from > this.shot.long - 0.1) { this.shots.splice(1, 1); this.long -= HAND.long; }
     super.play(delta);
     this.scene.top.tick(delta); // sola går ned mens dere ser på
     this.light.update(delta, this.time);
@@ -275,5 +227,5 @@ export class FullCircle extends Cuts {
 
   clean() { super.clean(); for (const m of this.extra.splice(0)) m.material.dispose(); }
 
-  dispose() { super.dispose(); this.suite?.dispose(); this.light.dispose(); this.scene.top.hold(true); }
+  dispose() { super.dispose(); this.light.dispose(); this.scene.top.hold(true); }
 }

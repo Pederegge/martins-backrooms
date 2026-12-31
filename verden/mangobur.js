@@ -8,7 +8,6 @@ import { route } from './etterlatt.js';
 import { tell, telling } from './fortell.js';
 import { isOpen } from './laaser.js';
 import { meetMango } from './lagret.js';
-import { Choice } from './mangovalg.js';
 import { mouse, plate, pressed } from './plate.js';
 import { CAGE, TOUR, WAKE } from './plantegning.js';
 import { pool, rays, shineAround, specks } from './portaler.js';
@@ -307,28 +306,7 @@ export class MangoCage {
     const { x, z } = this.root.position, { head } = this.game, far = Math.max(0.01, Math.hypot(head.x - x, head.z - z));
     this.hover((this.mid ??= V()).set(x + (0.7 * (head.x - x)) / far, HEIGHT - 0.1, z + (0.7 * (head.z - z)) / far));
     if (!this.told && this.time > 0.9) { this.told = true; tell(this.game, 'fri'); }
-    if (this.told && !telling(this.game)) this.asks();
-  }
-
-  // Hjelpe vennene, eller se seg rundt først? Går du rett til døra, er det svar nok, og svarer du ikke, viser Mango deg rommet.
-  asks() {
-    this.next('valg');
-    this.choice = new Choice(this.quest, this.root.position);
-    this.group.add(this.choice.root);
-    this.mid.copy(this.choice.perch);
-    tell(this.game, 'valg');
-  }
-
-  valg(delta) {
-    this.hover(this.mid);
-    const answer = this.choice.update(delta);
-    if (!answer && !this.hurries()) return;
-    this.choice.dispose();
-    this.choice = null;
-    if (!answer) return;
-    tell(this.game, answer);
-    if (answer === 'hjelp') this.stop = this.tour.length - 1;
-    this.go();
+    if (this.told && !telling(this.game)) this.go();
   }
 
   // Til neste stopp, og til slutt døra.
@@ -347,7 +325,6 @@ export class MangoCage {
     this.guide(at, (this.show ??= V()).set(at.x + 0.45 * (see.x - at.x), HEIGHT, at.z + 0.45 * (see.z - at.z)));
     this.light(see);
     if (gap(game.head, at) > ARRIVES) { if (this.time > WAITS) this.go(); return; } // den snakker bare til deg når du er der
-    if (telling(game)) return;
     (this.mid ??= V()).copy(this.show);
     this.told = true;
     tell(game, name);
@@ -381,7 +358,6 @@ export class MangoCage {
       game.shudder?.(0.3, 160);
     }
     if (this.told) { if (!telling(game) || this.time > 9) this.unlock(); return; }
-    if (telling(game) === 'hjelp') return;
     if (gap(game.head, before) > AT_DOOR && gap(game.head, door) > AT_DOOR && this.time < LAZY) return;
     this.told = true;
     this.time = 0;
@@ -401,8 +377,6 @@ export class MangoCage {
 
   // Hopper over alt sammen.
   finish() {
-    this.choice?.dispose();
-    this.choice = null;
     if (!this.free) { this.next('ut'); this.loose(); }
     this.light(null);
     this.unlock();

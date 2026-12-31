@@ -48,21 +48,13 @@ const material = () => new THREE.ShaderMaterial({
     }`,
 });
 
-// Skrapjernet i Build to survive, ute i dagslys og med plass til most: to muttere, en bolt og en bøyd plate. Se tvbananer.js.
-export function scrapMesh(most) {
-  const pile = new Pile();
-  const [brass, rust, steel] = [[1.05, 0.78, 0.4], [0.72, 0.3, 0.12], [0.72, 0.74, 0.8]];
-  const at = (x, y, z, a, b) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(a, b, 0)).setPosition(x, y, z);
-  pile.add(new THREE.TorusGeometry(0.085, 0.036, 6, 6), at(0.05, 0.05, 0.06, 0.3, 0.4), brass);
-  pile.add(new THREE.TorusGeometry(0.06, 0.027, 6, 6), at(-0.08, -0.05, 0.08, 1.2, 0.3), steel);
-  pile.add(new THREE.CylinderGeometry(0.026, 0.026, 0.26, 8), at(-0.02, 0.02, -0.03, 0.9, 1.1), rust);
-  pile.add(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 6), at(0.075, 0.1, -0.01, 0.9, 1.1), rust);
-  pile.add(new THREE.BoxGeometry(0.24, 0.018, 0.15), at(0, -0.07, -0.05, 0.35, 0.5), rust.map((c) => c * 1.2));
-  const g = pile.geometry();
+// Bananer ute i dagslys, med plass til most. Se tvbananer.js.
+export function bananaMesh(most) {
+  const g = form().clone();
   g.setAttribute('own', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: most }, (_, i) => [0.95, 0.95, 0.95, (i * 0.377) % 1]).flat()), 4));
   const mesh = new THREE.InstancedMesh(g, material(), most);
   mesh.frustumCulled = false;
-  for (let i = 0; i < most; i++) mesh.setColorAt(i, new THREE.Color(1, 1, 1));
+  for (let i = 0; i < most; i++) mesh.setColorAt(i, new THREE.Color(...YELLOW));
   return mesh;
 }
 

@@ -28,6 +28,7 @@ import { Pals } from './lobbyaper.js';
 import { PetsAlong } from './dyrevenn.js';
 import { Portrait } from './bildet.js';
 import { isNew, wasHome } from './lagret.js';
+import { MaxCorner } from './makskrok.js';
 import { Book } from './samlebok.js';
 import { crown } from './samling.js';
 import { BLOCKS, SofaCorner } from './sofakrok.js';
@@ -35,9 +36,9 @@ import { ArcadeMachine } from './spillemaskin.js';
 import { CLOCK, PILLARS, StoryPort } from './storport.js';
 import { GuestSign, guestsWelcome } from './moduser.js';
 import { ICE, ledges } from './lysramme.js';
-import { CABINET, HALL, PORTRAIT, LOUNGE, OPENING, SCORES, SHOP, STORY, WARDROBE, beside } from './plantegning.js';
+import { CABINET, HALL, KENNEL, LOUNGE, OPENING, SCORES, SHOP, STORY, WARDROBE, beside } from './plantegning.js';
 import { DeckDoor } from './dekkdor.js';
-import { LobbyFolk } from './lobbyfolk.js';
+import { LobbyFolk, folkComes } from './lobbyfolk.js';
 import { TopBoard, leads } from './toppliste.js';
 import { YourBoard } from './poengkort.js';
 import { Mirror } from './speil.js';
@@ -203,10 +204,9 @@ export class Lobby {
     this.pals = new Pals(this);
     // Dyret ditt og dyrene til de andre. Gulvet er flatt overalt her.
     this.pets = new PetsAlong(this.game, this.game.world.group, { floor: () => 0, open: (x, z) => this.petRoom(x, z), clear: (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25); for (let i = 1; i < n; i++) if (!this.petRoom(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false; return true; } });
-    this.pets.tells = true; // er dyret på tur, får du vite det her
     this.pets.busy = () => Boolean(this.toys.held.L || this.toys.held.R || this.toys.aim); // da har du en annen leke i hendene
     if (wasHome()) this.followers = new Followers(this);
-    this.folk = new LobbyFolk(this);
+    if (folkComes()) this.folk = new LobbyFolk(this);
     this.sofa = new SofaCorner(this);
     this.arcade = new ArcadeMachine(this);
     this.shop = new Shop(this.game, this.wall(this.group, SHOP.x, SHOP.z, SHOP.turn));
@@ -220,11 +220,12 @@ export class Lobby {
     if (guestsWelcome()) this.guests = new GuestSign(this.quest, this.wall(this.group, HALL.x[0], 1, Math.PI / 2));
     this.hatch = new DeckDoor(this); // soldekket
     this.best = new TopBoard(this.wall(this.group, HALL.x[1] - 1.3, HALL.z[1], Math.PI));
-    const shelf = this.wall(this.group, -2, 0, 0);
+    const [shelf, corner] = [this.wall(this.group, -2, 0, 0), this.wall(this.group, KENNEL.x, KENNEL.z, KENNEL.turn)];
     this.book = new Book(this.game, shelf);
-    this.far = [shelf];
+    this.max = new MaxCorner(this, corner);
+    this.far = [shelf, corner, this.max.group];
     if (wasHome()) {
-      const spot = this.wall(this.group, PORTRAIT.x, PORTRAIT.z, PORTRAIT.turn);
+      const spot = this.wall(this.group, KENNEL.x, KENNEL.z, KENNEL.turn);
       spot.position.y = 1.72;
       spot.translateZ(0.14);
       this.portrait = new Portrait(spot);
@@ -701,6 +702,7 @@ export class Lobby {
     this.sofa.update(delta);
     this.arcade?.update(delta);
     this.shop?.update(delta);
+    this.max?.update(delta);
     this.yours?.update(delta);
     this.story.update(delta);
     this.rank.update(delta);
@@ -712,13 +714,13 @@ export class Lobby {
     crown(game.me, leads());
     this.mirror.watch(delta, game);
     const { x, z } = this.group.worldToLocal(game.head.clone());
-    // Boka og vifta er for små til å ses langt inne i hallen, og de er tunge å tegne.
+    // Boka, Max og vifta er for små til å ses langt inne i hallen, og de er tunge å tegne.
     const deep = x > HALL.x[0] + 2;
-    for (const g of this.far ?? []) g.visible = !deep;
+    for (const g of this.far ?? []) g.visible = !deep; // max.update har akkurat satt sin
     if (this.hats) this.hats.root.visible = x > OPENING.x - 0.3; // de henger rundt hjørnet, og ses ikke fra stua
     if (this.far && z > 13) this.far[0].visible = false; // boka, fra enden med TV-en
     this.hideSmall(z > 13);
-    for (const { figure, root } of this.pals.mates.map((m) => m.chimp)) outline(figure, root.getWorldPosition(this.spot ??= new THREE.Vector3()).distanceTo(game.head) < 5);
+    for (const { figure, root } of [...this.pals.mates.map((m) => m.chimp), this.max?.max].filter(Boolean)) outline(figure, root.getWorldPosition(this.spot ??= new THREE.Vector3()).distanceTo(game.head) < 5);
     if (this.fan) this.fan.visible = !deep;
     this.hidden.visible = z < 0.1 && x < HALL.x[0];
     this.panic = Math.max(0, this.panic - delta);
@@ -773,6 +775,7 @@ export class Lobby {
     this.sofa.dispose();
     this.arcade?.dispose();
     this.shop?.dispose();
+    this.max?.dispose();
     this.portrait?.dispose();
     this.yours?.dispose();
     this.rank.dispose();

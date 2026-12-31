@@ -18,7 +18,7 @@ import { Bracelet } from './armband.js';
 import { SKILLS, Skills } from './evner.js';
 import { PlayerBody } from './kropp.js';
 import { inFront } from '../verden/forrest.js';
-import { gripped, screenHands } from './skjermhender.js';
+import { screenHands } from './skjermhender.js';
 import { Disguise } from './forkledning.js';
 import { Shadows } from './skygger.js';
 import { Visitor } from './besoker.js';
@@ -31,7 +31,6 @@ import { CASTING } from '../verden/kamp.js';
 import { FIERCE, GENTLE, MONSTERS, TEAM } from '../verden/lett.js';
 import { onLevel, rules } from '../verden/nivaa.js';
 import { Crowd } from './flokk.js';
-import { air, clearSpot, keepApart, others, reaches } from './avstand.js';
 import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
 import { Kite } from './ridderskjold.js';
@@ -59,16 +58,15 @@ const THROUGH = (kind) => {
   if (BURIED.has(kind) || (title && (tall * size > 2.55 || girth > 1.45)) || !health) return null;
   return title || size > 1.35 ? 'stor' : 'liten';
 };
-const SPREAD = 1.6;       // så mye luft skal det helst være mellom den som kommer opp og de andre, i meter
 const KEEN = 0.8;         // så mye fortere løper den som kom fra en dør, når den er langt unna deg
-const COSTUMES = { ...FIGURES, titan: './figurer/titan-lett-2.glb', bamsejeger: './figurer/bamse-3.glb' }; // de du kan være
+const COSTUMES = { ...FIGURES, titan: './figurer/titan-lett.glb', bamsejeger: './figurer/bamse-2.glb' }; // de du kan være
 const GIANT = './figurer/romvesen-2.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
 const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor', 'liten', 'kryper', 'vanlig'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], bossjakt: ['vanlig', 'stor'], andre: ['vanlig', 'liten', 'sag'] };
 const MOVES = ['./figurer/angrep.glb', './figurer/angrep-sag.glb']; // angrepene, for de vanlige og for den med saga
 const EEL = { hav: './figurer/dypaal.glb', basseng: './figurer/aal.glb' };
-const BEAR = './figurer/bamse-3.glb';
+const BEAR = './figurer/bamse-2.glb';
 const FINDS = 7; // er en av de siste fiendene lenger unna enn dette, i meter, lyser den
 const UP = new THREE.Vector3(0, 1, 0);
 const GRIT = [2.2, 0.9]; // har du sverdet, tåler de så mange ganger mer, og litt til for hver del på sverdet
@@ -131,8 +129,6 @@ function makeCurtain() {
   };
   return { curtain, text, write, blackness: night };
 }
-
-const CORNER = 190; // punkter fra bunnen av skjermen. Knappene for lyd, prat og vinking ligger under
 
 export class HuntGame extends FightGame {
   // Med unmarked: true kommer det et monster også på kart der ingen har satt det ut.
@@ -563,8 +559,6 @@ export class HuntGame extends FightGame {
   // Henter opp neste fiende når det er plass, og gjør dem tøffere jo nærmere utgangen du er.
   muster(delta) {
     const { danger } = this;
-    const entrance = this.arena ? this.quest?.chapter?.entrance : null; // porten er stengt til lyset er nede, se verden/entre.js
-    if (entrance?.holding) return;
     this.pause = (this.pause ?? 0) - delta;
     if (this.pause > 0) return;
     this.pause = 0.8 * (this.quest?.chapter?.soon ?? 1); // én om gangen, så det ikke hakker
@@ -591,20 +585,13 @@ export class HuntGame extends FightGame {
       const ahead = gates.filter((t) => off(t) < 0.9);
       gates.splice(Math.max(1, ahead.length));
     }
-    // Helst der det ikke står noen fra før. Er det fullt overalt, kommer den likevel.
-    const kind = KINDS[this.queue[0]] ?? KINDS.vanlig;
-    const crowd = others(this.monsters, free);
-    const lonely = gates.filter((t) => air(free.hunter.spot(t.x, t.y), kind, crowd) > SPREAD);
-    if (lonely.length) gates.splice(0, Infinity, ...lonely);
     const gate = gates[Math.floor(Math.random() * gates.length)];
     // De levende kommer ut av dørene i muren. Med venner over nett kommer alle opp av sanden, for der flytter en annen på dem.
     const { doors } = this.world.arena ?? {};
-    const kept = entrance?.kept(this.queue[0]) ?? null; // stedet lyskasterne alt peker på
-    const wish = this.arena && !kept ? this.quest?.chapter?.booker?.landing?.(this.queue[0], free.hunter) ?? null : null; // stedet Produsenten pekte på, se verden/tvarena.js
+    const wish = this.arena ? this.quest?.chapter?.booker?.landing?.(this.queue[0], free.hunter) ?? null : null; // stedet Produsenten pekte på, se verden/tvarena.js
     const by = this.arena && !wish && doors && !this.mates && this.nest?.kind !== this.queue[0] && THROUGH(this.queue[0]);
-    const door = kept ? kept.door : by ? doors.pick(this.head, this.forward, by === 'stor', (d) => air(d, kind, crowd) > 1) : null;
+    const door = by ? doors.pick(this.head, this.forward, by === 'stor') : null;
     if (door) {
-      if (!kept && entrance?.takes(this.queue[0], door)) { this.pause = 0; return; }
       free.grit = this.grit;
       free.rise(this.queue.shift(), door, true);
       doors.lift(door, free.enter(door) + 0.6, this.sound);
@@ -613,11 +600,8 @@ export class HuntGame extends FightGame {
       free.voice.once('knurr', 1);
       return;
     }
-    const place = kept?.spot ?? wish ?? this.beside(free.hunter, kind, crowd) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
-    if (!place) return;
-    const fits = reaches(free.hunter, place);
-    const spot = kept?.spot ?? clearSpot(place, kind, crowd, (at) => fits(at) && Math.hypot(at.x - this.head.x, at.z - this.head.z) > 3);
-    if (!kept && entrance?.takes(this.queue[0], null, spot)) { this.pause = 0; return; }
+    const spot = wish ?? this.beside(free.hunter) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
+    if (!spot) return;
     free.grit = this.grit;
     free.rise(this.queue.shift(), spot, true);
     free.greeted = false;
@@ -630,20 +614,15 @@ export class HuntGame extends FightGame {
   }
 
   // De små og livvaktene kommer opp rundt bossen sin, se yngel.js og bossjakt.js.
-  beside(hunter, kind, crowd) {
+  beside(hunter) {
     const { nest, head } = this;
     if (!nest || ![nest.kind, nest.guard].includes(this.queue[0])) return null;
-    let best = null, most = -Infinity;
     for (let i = 0; i < 20; i++) {
       const [a, r] = [Math.random() * 2 * Math.PI, nest.ring[0] + Math.random() * (nest.ring[1] - nest.ring[0])];
       const at = { x: nest.x + Math.sin(a) * r, z: nest.z + Math.cos(a) * r };
-      if (hunter.clear(at.x, at.z) && Math.hypot(at.x - head.x, at.z - head.z) > nest.near) {
-        const free = air(at, kind, crowd);
-        if (free > 0.5) return at;
-        if (free > most) [best, most] = [at, free];
-      }
+      if (hunter.clear(at.x, at.z) && Math.hypot(at.x - head.x, at.z - head.z) > nest.near) return at;
     }
-    return best;
+    return null;
   }
 
   // I en av spillmodusene er du monsteret selv.
@@ -722,7 +701,6 @@ export class HuntGame extends FightGame {
       const near = (root) => () => root.position.distanceTo(this.head) < 1.5; // det bøddelen holder, er ikke ditt
       for (const root of [this.me.root, this.disguise?.root]) if (root) inFront(root, this);
       for (const root of [this.sword.root, this.blaster.root]) inFront(root, this, near(root));
-      for (const [root, on] of gripped(this)) inFront(root, this, on);
     }
     const signs = this.signs?.update(this.light ? 0 : delta) ?? null; // gester på skjerm
     this.me.update(this.light ? 0 : delta, { head: this.head, forward: this.forward, upward: crown.set(0, 1, 0).transformDirection(this.camera.matrixWorld), inVR: this.inVR, hands: this.quest?.fight?.headsman?.paws(hands) ?? signs ?? (this.slings?.hanging && !trip && !scare ? this.slings.grasped(hands) : this.inVR || scare || trip ? hands : { ...hands, ...screenHands(this, hands) }), big: this.big, swimming: this.swims && !trip && !scare, under: this.under, hang: !trip && !scare ? this.slings?.pull ?? null : null, floor: this.inVR && !this.swims && (!trip || trip.free) && !scare ? this.baseAt(this.head.x, this.head.z) + this.standing - EYES : null });
@@ -797,7 +775,6 @@ export class HuntGame extends FightGame {
     if (fair) this.crowd.update(delta, this.monsters.some((m) => m.prey) ? this.monsters.filter((m) => !m.prey) : this.monsters, player, this.forward, this.bane);
     else { this.crowd.release(this.monsters); this.crowd.ripple(delta); }
     this.crowd.room(delta, this.monsters, player, this.forward);
-    keepApart(delta, this.monsters, player);
     // På den første banen er det bare ett som jager om gangen.
     const turns = (this.bane.gentle ?? GENTLE[this.bane.key])?.turns;
     const first = turns && this.monsters.find((m) => m.hunter.state === 'jager' && !m.twin); // det som er etter en venn, holder ikke igjen de andre
@@ -890,7 +867,7 @@ export class HuntGame extends FightGame {
     if (this.inVR || this.light || this.scare || this.trip || this.bane.bare || !this.skills.owned.size) { panel.visible = false; return; }
     panel.scale.setScalar(2.8);
     const high = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    panel.position.set(high * this.camera.aspect - 0.25, (2 * high * CORNER) / innerHeight - high + (this.skills.owned.has('sjokk') ? 0.084 : 0), -1).applyMatrix4(this.camera.matrixWorld);
+    panel.position.set(high * this.camera.aspect - 0.25, 0.14 - high, -1).applyMatrix4(this.camera.matrixWorld);
     panel.quaternion.setFromRotationMatrix(this.camera.matrixWorld);
   }
 }

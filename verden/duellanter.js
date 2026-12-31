@@ -516,7 +516,7 @@ export class Duellists extends Squad {
     if (state === 'teller') return { ...here, act: b.who.nerve > 0.7 ? 'beat' : 'hop' };
     if (state === 'slutt' && this.range.cheers > 0) return { ...here, act: this.match.table[0].id === b.name ? 'beat' : b.who.nerve > 0.6 ? 'sit' : 'hop' };
     const { around } = this.range;
-    if (this.range.inTheWay(b)) return { ...around, close: 0.5, speed: b.who.speed }; // ikke stå mellom deg og tavlene
+    if (this.range.blocks(b)) return { ...around, close: 0.5, speed: b.who.speed }; // ikke stå mellom deg og tavlene
     if (this.greet(b, delta)) return null;
     return gap(b, around) > 2.3 || (b.coming && gap(b, around) > 1.3) ? { ...around, close: 1.1, speed: b.who.speed * 0.9 } : null;
   }

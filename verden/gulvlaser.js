@@ -3,14 +3,13 @@
 // Får du det ikke til etter noen forsøk, slår Pip dem av. Ingen blir sittende fast.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { laserDeath } from './laserdod.js';
 import { rules } from './nivaa.js';
 import { talk } from './venneprat.js';
 
 // x og z er midten i meter, way er veien gangen går, long er hvor langt feltet er langs den, og wide er hvor bred gangen er.
 export const LASERS = {
   kopiene: [{ x: 52, z: 31, way: 'z', wide: 4 }, { x: 33, z: 31, way: 'z', wide: 2 }],
-  romskip: [{ x: 53, z: 8, way: 'x', wide: 4 }, { x: 47, z: 8, way: 'x', wide: 4 }, { x: 34, z: 46, way: 'z', wide: 4 }],
+  romskip: [{ x: 34, z: 46, way: 'z', wide: 4 }, { x: 16, z: 54, way: 'x', wide: 4 }, { x: 8, z: 40, way: 'z', wide: 4 }],
 };
 const LONG = 3;               // så langt er feltet, i meter
 const LINES = 9;              // stråler på tvers i hvert felt
@@ -115,8 +114,7 @@ export class FloorLasers {
     game.sound.from('stot', at, { level: 1.1, rate: 1.5, reach: 5 });
     game.shudder?.(0.6, 120);
     game.spark?.(new THREE.Vector3(f.along ? head.x : f.x + f.side * LONG / 2, 0.3, f.along ? f.z + f.side * LONG / 2 : head.z), 10);
-    // På romskipet er det første støtet en advarsel. Går du på igjen, tar laseren deg.
-    if (f.hits < (rules().tough < 1 ? 3 : 6)) { if (this.quest.flight && f.hits % 2 === 0) laserDeath(game, new THREE.Vector3(...at)); return; }
+    if (f.hits < (rules().tough < 1 ? 3 : 6)) return;
     f.on = false;
     game.sound.from('feltav', [f.x, 0.3, f.z], { level: 1.2, reach: 6 });
     const pip = this.mates.find((m) => (m.who?.id ?? m.id) === PIP && m.chimp.root.visible);

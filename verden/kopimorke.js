@@ -1,4 +1,4 @@
-// Strømmen hos kopiene svikter mens du leter etter Bo. Når lyset kommer tilbake, står alle fire helt inntil glasset og ser på deg. Bo også, ellers røper det hvem som er ekte (Peder 31.12.2026).
+// Strømmen hos kopiene svikter mens du leter etter Bo. Når lyset kommer tilbake, står kopiene helt inntil glasset og ser på deg. Bo har ikke rørt seg.
 // Blir du for lenge i et rom, slår en av dem seg ut. Det første rommet er rolig, så du får lære hva du skal.
 import { smooth } from './smaatt.js';
 
@@ -17,7 +17,7 @@ export class Blackout {
 
   // Hvor nær glasset de står, fra 0 til 1.
   press(room, b) {
-    if (room !== this.room || this.time < 0) return 0;
+    if (b.real || room !== this.room || this.time < 0) return 0;
     return smooth(OUT, OUT + 0.4, this.time) * (1 - smooth(OUT + BLACK + STAYS, OUT + BLACK + STAYS + 1.6, this.time));
   }
 

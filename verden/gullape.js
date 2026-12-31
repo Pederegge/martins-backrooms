@@ -363,7 +363,7 @@ export class Duel {
   }
 
   // Står q mellom noen av dere og noe dere skal lese eller skyte på?
-  inTheWay(q) {
+  blocks(q) {
     const people = [this.game.head, ...this.net.pals.filter((p) => p.guest?.shown).map((p) => p.at)];
     return [this.sign, this.board, this.gallery].some((s) => s?.open && people.some((at) => gap(s.position, at) < 7 && away(q, at, s.position) < 0.85));
   }
@@ -482,7 +482,7 @@ export class Duel {
   }
 
   // Med mus og tastatur hjelper siktet mer og ser lenger, akkurat som i Coconut throw.
-  get steady() { return 3.7; }
+  get steady() { return 4.5; }
 
   get outlook() { return 34; }
 
