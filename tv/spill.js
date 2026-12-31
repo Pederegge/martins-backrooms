@@ -172,7 +172,7 @@ function lay(k, i, ok) {
 }
 { let g = null; const box = $('#rad');
   const of = (c) => ({ k: c.dataset.k, i: c.dataset.i === undefined ? undefined : c.dataset.i === 'boss' ? 'boss' : Number(c.dataset.i) });
-  box.addEventListener('pointerdown', (e) => { const c = e.target.closest('[data-k]'); if (!c || !e.isPrimary || g) return; const o = of(c); g = { ...o, x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }; held = false; if (!isGear(o.k)) g.t = setTimeout(() => { if (g && !g.moved) { held = true; g = null; drop(); one(o.k, 'spill'); } }, 480); });
+  box.addEventListener('pointerdown', (e) => { const c = e.target.closest('[data-k]'); if (!c || !e.isPrimary || g) return; const o = of(c); g = { ...o, x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }; held = false; if (!isGear(o.k)) { const mine1 = g; g.t = setTimeout(() => requestAnimationFrame(() => { mine1.t = setTimeout(() => { if (g === mine1 && !g.moved) { held = true; g = null; drop(); one(o.k, 'spill'); } }, 30); }), 430); } }); /* on a slow phone the finger may already have moved, so let that be read first */
   $('#kart').addEventListener('pointerdown', (e) => { if (big !== 'kart' || !e.isPrimary || g) return; const at = here(e), m = !chosen && at ? waiting(...at) : null; if (chosen || m) g = { ...(chosen ?? { k: m, i: MOVES }), x: e.clientX, y: e.clientY, id: e.pointerId, moved: false }; });
   addEventListener('pointermove', (e) => {
     if (!g || e.pointerId !== g.id) return;
