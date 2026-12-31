@@ -21,7 +21,7 @@ const RINGS = [[0.17, 1.9, 2.2], [0.25, -1.4, 0.9], [0.33, 1.1, 2]]; // radius, 
 const [CAUGHT, COMING] = [2.7, 1]; // sekunder ut i bildet: da blir skjermen rød, og da kommer vaktene ut av porten
 const LASTS = 4;      // sekunder i det siste bildet
 const RUNS = 2.9;     // meter i sekundet i filmen
-const ENDS = [11, 13.5, 16, 18]; // så mange meter unna er vaktene når filmen slutter. Der er de når kampen begynner også
+const ENDS = [11, 13.5, 16, 18, 20.5]; // så mange meter unna er vaktene når filmen slutter. Der er de når kampen begynner også
 const FAR = { x: 0, y: 0, z: 999 };
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);
@@ -36,14 +36,14 @@ export class Console {
     const steel = look.prop('#474c4c', { light: [0.6, 0.64, 0.66], shine: 0.7 });
     const box = (w, h, d, x, up, z, lean = 0) => new THREE.BoxGeometry(w, h, d).rotateZ(lean).translate(x, up, z);
     this.group.add(new THREE.Mesh(look.join([
-      box(0.62, 0.05, 0.96, 0, 0.66, 0), box(0.5, 0.5, 0.07, 0.03, 0.36, 0.38), box(0.5, 0.5, 0.07, 0.03, 0.36, -0.38), box(0.05, 0.3, 0.7, 0.2, 0.45, 0), box(0.66, 0.1, 1, 0, 0.06, 0),
-      new THREE.CylinderGeometry(0.012, 0.016, 0.62, 8).translate(0.24, 1.44, -0.12), new THREE.SphereGeometry(0.17, 18, 8, 0, Math.PI * 2, 0, 0.9).rotateZ(-0.9).translate(0.2, 1.66, -0.12),
+      box(0.62, 0.05, 0.96, 0, 0.66, 0), box(0.5, 0.54, 0.07, 0.03, 0.38, 0.38), box(0.5, 0.54, 0.07, 0.03, 0.38, -0.38), box(0.05, 0.3, 0.7, 0.2, 0.45, 0), box(0.66, 0.1, 1, 0, 0.06, 0),
+      new THREE.CylinderGeometry(0.012, 0.018, 1.12, 8).translate(0.24, 1.2, -0.38), new THREE.SphereGeometry(0.17, 18, 8, 0, Math.PI * 2, 0, 0.9).rotateZ(-0.9).translate(0.2, 1.7, -0.38),
     ]), steel));
     this.canvas = Object.assign(document.createElement('canvas'), { width: WIDE, height: TALL });
     this.picture = new THREE.CanvasTexture(this.canvas);
     this.picture.colorSpace = THREE.SRGBColorSpace;
     // Laptopen til Pip står på pulten, og er koblet til antennen.
-    this.laptop = new Laptop(this.picture, { wire: [0.1, 0.12, -0.3] });
+    this.laptop = new Laptop(this.picture, { wire: [-0.36, 0.1, -0.31], sag: -0.2 });
     this.laptop.group.position.set(-0.08, 0.69, 0);
     this.laptop.group.rotation.y = -Math.PI / 2;
     this.screen = this.laptop.screen;
@@ -359,7 +359,7 @@ function closes(f, t, delta) {
   for (const [i, g] of f.crew.entries()) {
     const far = ENDS[i] + RUNS * (LASTS - t);
     const [at, to] = [f.siege.trek(far), f.siege.trek(far - 1)];
-    const aside = [0, 0.9, -0.8, 0.4][i];
+    const aside = [0, 0.9, -0.8, 0.4, -0.5][i];
     g.time += delta;
     g.heading = Math.atan2(to.x - at.x, to.z - at.z);
     Object.assign(g, { x: at.x + aside * Math.cos(g.heading), z: at.z - aside * Math.sin(g.heading) });
