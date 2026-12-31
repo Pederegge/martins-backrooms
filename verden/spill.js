@@ -25,6 +25,7 @@ import { DROP, Plunge } from './dypet.js';
 import { RiseFilm, SleepFilm } from './sover.js';
 import { Waking } from './vaakne.js';
 import { leapsIn } from './gaainn.js';
+import { follow } from './prikker.js';
 import { RATE, ScreenSharpness, Sharpness } from './skarphet.js';
 import { Reflections } from './gjenskinn.js';
 import { Traces } from './avtrykk.js';
@@ -45,6 +46,8 @@ import { Pad, worded } from './handkontroll.js';
 import { Typing } from './tastatur.js';
 import { ScreenGait } from './skjermgang.js';
 import { PictureStore } from './bildelager.js';
+import { LIGHT } from './svake.js';
+import { thinFoes } from './grovt.js';
 
 const WALK = 2.5;             // meter i sekundet på skjerm, omtrent som med stikka i brillene. Over 2,7 hører monstrene deg, se jaktspill.js
 const RUN = 4.1;
@@ -145,6 +148,7 @@ export class Game {
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
     this.around = new Reflections(this.renderer); // det metallet speiler
+    follow(this.renderer); // støv og gnister er like store uansett skarphet
     this.onScreen = new ScreenSharpness(this.renderer); // det samme på skjerm
     this.sharp = new Sharpness(this.renderer); // så skarpt som brillene rekker å tegne
     container.append(this.renderer.domElement);
@@ -832,7 +836,7 @@ export class Game {
   frame(time) {
     const now = this.inVR || !(Math.abs(time - performance.now()) < 100) ? performance.now() : time;
     const gap = Math.max(0, now - this.last) / 1000;
-    const delta = Math.min(0.1, gap);
+    const delta = Math.min(0.1, Math.max(0.001, gap)); // etter et hakk kan to bilder få samme tid, og gangen på skjerm deler på delta
     this.last = now;
     if (this.asleep) {
       this.meter?.rest();
@@ -865,6 +869,7 @@ export class Game {
     this.touches();
     this.traces.update(delta);
     this.pushGrass();
+    if (LIGHT) thinFoes([...(this.monsters ?? []), ...(this.quest?.chapter?.horde?.foes ?? []).map((f) => f.m)], this.head);
     this.comfort.update(delta, this, Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0)), this.inVR && !this.light ? setting('comfort') : 0);
     this.world.update(now / 1000, delta, this.head);
     this.atmosphere.update(delta, this.head);

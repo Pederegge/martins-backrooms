@@ -11,7 +11,7 @@ import { helps, onHelp } from './samtykke.js';
 import { dayOf } from './satser.js';
 import { countable, GAMES, KEYS, KINDSOF, LOADS, MOST, PLAYED, REST, STEPS, STORY } from './tellinger.js';
 
-const SERVER = globalThis.APE_SERVER ?? 'https://ape-toppliste.apeduction.workers.dev'; // globalThis er bare for prøvene
+const SERVER = globalThis.APE_SERVER ?? 'https://scores.apeduction.com'; // globalThis er bare for prøvene
 const STORE = 'chimps.teller';     // dagen de spilte første og siste gang, hvilke steg som er talt, stedet de er på nå, og det som ikke er sendt ennå
 const PART = 30;                   // sekunder i hver telling av hakking
 const ROUGH = 0.02;                // mangler det mer enn dette av bildene, hakket det. Samme grense som i maaler.js
