@@ -796,6 +796,13 @@ def build(kind, folder, size=1024):
     claw = mix(np.ones(t.shape + (3,), np.float32) * vec(0.10, 0.070, 0.055), vec(0.36, 0.30, 0.25), smooth(0.2, 1.0, t))
     image[:int(STRIP * size)] = np.where((wide < 0.5)[..., None], bone_, claw)
     weights = d_.weigh(pet, body, far)
+    # Hele poten følger foten. Ellers henger klørne igjen når den løftes.
+    spot, foot = f.points_of(body.data), pet.FRONT[-1]
+    grip = smooth(foot[2] + 0.030, foot[2] + 0.004, spot[:, 2]) * smooth(0.075, 0.045, spot[:, 1] - foot[1])
+    for side, m in (('L', 1), ('R', -1)):
+        on = grip * (spot[:, 0] * m > 0)
+        weights = {k: w * (1 - on) for k, w in weights.items()}
+        weights[f'Pote.{side}'] = weights[f'Pote.{side}'] + on
     p = f.points_of(mesh)
     l = pet.local(mirror(p))
     jaw = smooth(0.0035, -0.0035, pet.lower(l) - pet.upper(l)) * smooth(HINGE[1] + 0.004, HINGE[1] - 0.026, l[:, 1]) * smooth(0.02, 0.008, pet.lower(l))
