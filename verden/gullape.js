@@ -363,7 +363,7 @@ export class Duel {
   }
 
   // Står q mellom noen av dere og noe dere skal lese eller skyte på?
-  blocks(q) {
+  inTheWay(q) {
     const people = [this.game.head, ...this.net.pals.filter((p) => p.guest?.shown).map((p) => p.at)];
     return [this.sign, this.board, this.gallery].some((s) => s?.open && people.some((at) => gap(s.position, at) < 7 && away(q, at, s.position) < 0.85));
   }
