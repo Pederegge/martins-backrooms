@@ -120,7 +120,7 @@
   ];
   // step er rutene i meter. seeds er flere steder å begynne, ellers prøves alle ruter som ikke ble nådd, hver for seg.
   V.map = ({ step = 0.2, most = 400000, all = true, raised = true } = {}) => {
-    const g = window.T.game, b = g.bane, back = keep(g), seen = new Map(), out = { through: [], ghost: [], floor: [], sunk: [], drop: [], parts: [], inside: [] };
+    const g = window.T.game, b = g.bane, back = keep(g), seen = new Map(), out = { through: [], ghost: [], floor: [], sunk: [], drop: [], parts: [], inside: [], roof: [] };
     const key = (i, j, l) => (i * 4096 + j) * 256 + (Math.round(l / 0.6) & 255);
     let nodes = 0, part = 0; const at = b.start(), bottom = g.low - 7;
     // Hemmelige vegger skal du gå gjennom.
@@ -139,6 +139,7 @@
           if (!hit) out.floor.push([x, low, z, part, 9, '-']);
           else { const over = hit[0] - 0.6; if (over > 0.22) out.floor.push([x, low, z, part, over, nameOf(hit)]); else if (over < -0.2) out.sunk.push([x, low, z, part, -over, nameOf(hit)]); }
         }
+        { stand(g, x, low, z); const roof = b.headroomAt?.(x, z) ?? Infinity, hit = roof - low < 9 || b.climb ? cast(x + 0.013, low + EYES, z + 0.017, 0, 1, 0, 4, 2) : null; if (hit && hit[2] > 0.5 && roof > low + EYES + hit[0] + 0.3) out.roof.push([x, low, z, part, +(low + EYES + hit[0]).toFixed(2), nameOf(hit), hit[1]]); }
         const thing = inside(x, low + EYES, z); if (thing) out.inside.push([x, low, z, part, 0, thing[0], thing[1]]);
         for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const [a, c] = [i + di, j + dj], [ax, az] = [a * step + OFF, c * step + OFF];
@@ -223,7 +224,7 @@
   };
   // Spiller på ekte med tastene langs kantene, og melder fra når du går gjennom noe tegnet, kastes, eller synker under gulvet du ser.
   V.roam = async (seconds, { dt = 1 / 30, jump = 0.15, climb = false, seed = 1, each } = {}) => {
-    const T = window.T, g = T.game, out = { through: [], thrown: [], under: [], buried: [], stuck: [], out: [], inside: [], far: 0, t: 0 }; let r = seed * 7919;
+    const T = window.T, g = T.game, out = { through: [], thrown: [], under: [], buried: [], stuck: [], out: [], inside: [], over: [], far: 0, t: 0 }; let r = seed * 7919;
     const rnd = () => { r = (r * 16807 + 11) % 2147483647; return r / 2147483647; };
     let last = null, way = rnd() * 6.28, left = 0, still = 0, hold = 0, tried = 0; const map = g.bane, from = T.t, before = T.each;
     const quiet = () => g.trip || g.scare || g.stuck || g.light || g.homing || g.slings?.hanging || g.seated || g.travelling || g.readying;
@@ -244,6 +245,7 @@
         if (far > (T.vr ? 7 : 3.6 * 1.6) * d + 0.12) out.thrown.push([...last, ...now, +far.toFixed(2)]);
         if (far > 0.005) { const hit = cast(...last, dx / far, 0, dz / far, far, 2); if (hit && hit[2] < 0.8) out.through.push([...last, dx / far, dz / far, nameOf(hit)]); }
         if (dy < -0.02) { const hit = cast(...last, 0, -1, 0, -dy, 2); if (hit) out.under.push([...now, 'falt gjennom ' + nameOf(hit)]); }
+        if (dy > 0.005) { const hit = cast(...last, 0, 1, 0, dy + 0.05, 2); if (hit && hit[2] > 0.5) out.over.push([...now, 'opp gjennom ' + nameOf(hit)]); }
         still = far < 0.004 ? still + d : 0;
         if (still > 0.4) { way += 1.3 + rnd(); still = 0; tried++; if (tried > 9) { out.stuck.push(now); tried = 0; } } else if (far > 0.05) tried = 0;
       }

@@ -1832,7 +1832,7 @@ export class Game {
       const falling = !swimming && !trunk && (this.fallSpeed < 0 || over > (this.fallSpeed ? 0 : 0.35)); // små kanter og bakker går du mykt ned
       this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * (this.arms?.pull ?? 1) * delta) : 0;
       if (swimming) this.float(delta, at, bottom);
-      else if (trunk && !trunk.log) this.low += this.gait.climbing(delta, true, CLIMB) * delta;
+      else if (trunk && !trunk.log) this.low = Math.min(this.low + this.gait.climbing(delta, true, CLIMB) * delta, Math.max(this.low, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
       else if (falling) {
         this.low = Math.max(bottom, this.low - this.fallSpeed * delta);
         if (this.fallSpeed < 0) this.low = Math.min(this.low, Math.max(bottom, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));

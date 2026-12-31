@@ -71,6 +71,7 @@ else if (require.main === module) (async () => {
   };
   await tell('GJENNOM noe som er tegnet', r.through, (p) => p[5], (p, g) => `retning ${p[6]},${p[7]} øyne ${g.pts.filter((q) => q[4]).length} høyder ${Math.max(...g.pts.map((q) => q[8]))}/5`);
   await tell('ØYNENE ER INNE I noe', r.inside, (p) => p[5], () => '');
+  await tell('OPP GJENNOM TAKET, spillet stopper deg ikke der taket er tegnet', r.roof, (p) => p[5], (p) => `tegnet i ${p[4]}`);
   await tell('USYNLIG vegg', r.ghost, () => '', (p) => `mot ${p[4]},${p[5]}`);
   await tell('SVEVER over gulvet du ser, eller ikke noe gulv', r.floor, (p) => p[5], (p) => p[4].toFixed(2));
   await tell('NEDI gulvet du ser', r.sunk, (p) => p[5], (p) => p[4].toFixed(2));
@@ -90,7 +91,7 @@ else if (require.main === module) (async () => {
   if (process.env.LANG) {
     const o = await s.ev(([n, dt, seed, climb]) => V.roam(n, { dt, seed, climb }), [+process.env.LANG, process.env.HAKK ? 0.1 : 1 / 30, +seed, Boolean(process.env.KLATRE)]);
     console.log(`  LØP ${o.far.toFixed(0)} m på ${o.t.toFixed(0)} s, endte på ${o.map}`);
-    for (const k of ['inside', 'through', 'thrown', 'under', 'buried', 'stuck']) { console.log(`    ${k}: ${o[k].length}`); for (const p of o[k].slice(0, 8)) console.log('      ', p.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' ')); }
+    for (const k of ['inside', 'through', 'over', 'thrown', 'under', 'buried', 'stuck']) { console.log(`    ${k}: ${o[k].length}`); for (const p of o[k].slice(0, 8)) console.log('      ', p.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' ')); }
   }
   await s.close();
 })().catch((e) => { console.error(e); process.exit(1); });

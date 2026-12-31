@@ -110,7 +110,7 @@ const FOOT = 0.6; // meter ned i bakken
 
 // Et utbombet hus. Veggene er tykke, vinduene har dype karmer, og toppen er revet av skrått.
 // Med solid får du bare vite hva som er i veien, så det du støter mot og klatrer på, er det samme som du ser: walls er [ax, az, bx, bz, lo, hi], der hver bit
-// av veggen er tett fra lo til hi, floors er etasjene, og posts er søylene. Høyere enn CLIMB regnes det ikke.
+// av veggen er tett fra lo til hi, floors er etasjene, og posts er søylene. Taket over den øverste etasjen du kommer til er med, og veggene over det. Høyere regnes det ikke.
 export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0, worn = 1, open = [], firm = false } = {}, solid = null) {
   const { wall, concrete, edge, iron, inside } = piles;
   const nx = Math.max(1, Math.round((x1 - x0) / 4));
@@ -132,7 +132,7 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
   }
   const stands = (i, j, f) => i >= 0 && j >= 0 && i < nx && j < nz && Math.min(tall(i, j), tall(i + 1, j), tall(i, j + 1), tall(i + 1, j + 1)) >= f - 0.6
     && !(i > 0 && j > 0 && i < nx - 1 && j < nz - 1 && f < floors && roll(seed + f + i * 3 + j) > 0.35);
-  for (let f = 1; f <= (solid ? Math.min(floors, CLIMB) : floors); f++) {
+  for (let f = 1; f <= (solid ? Math.min(floors, CLIMB + 1) : floors); f++) {
     const y = low + f * high;
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       if (!stands(i, j, f)) continue;
@@ -235,7 +235,7 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
   };
   // Veggene går slik at utsiden vender ut.
   let k = 0;
-  for (let f = 0; f < (solid ? Math.min(floors, CLIMB + 1) : floors); f++) {
+  for (let f = 0; f < (solid ? Math.min(floors, CLIMB + 2) : floors); f++) {
     for (let i = 0; i < nx; i++) {
       const [ax] = at(i, 0);
       facade(ax + dx, z0 - 0.2, ax, z0 - 0.2, f, k++, i + 1, 0, i, 0);
