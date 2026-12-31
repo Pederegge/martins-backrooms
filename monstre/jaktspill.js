@@ -31,6 +31,7 @@ import { CASTING } from '../verden/kamp.js';
 import { FIERCE, GENTLE, MONSTERS, TEAM } from '../verden/lett.js';
 import { onLevel, rules } from '../verden/nivaa.js';
 import { Crowd } from './flokk.js';
+import { air, clearSpot, keepApart, others, reaches } from './avstand.js';
 import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
 import { Kite } from './ridderskjold.js';
@@ -58,6 +59,7 @@ const THROUGH = (kind) => {
   if (BURIED.has(kind) || (title && (tall * size > 2.55 || girth > 1.45)) || !health) return null;
   return title || size > 1.35 ? 'stor' : 'liten';
 };
+const SPREAD = 1.6;       // så mye luft skal det helst være mellom den som kommer opp og de andre, i meter
 const KEEN = 0.8;         // så mye fortere løper den som kom fra en dør, når den er langt unna deg
 const COSTUMES = { ...FIGURES, titan: './figurer/titan-lett-2.glb', bamsejeger: './figurer/bamse-2.glb' }; // de du kan være
 const GIANT = './figurer/romvesen-2.glb';
@@ -589,13 +591,18 @@ export class HuntGame extends FightGame {
       const ahead = gates.filter((t) => off(t) < 0.9);
       gates.splice(Math.max(1, ahead.length));
     }
+    // Helst der det ikke står noen fra før. Er det fullt overalt, kommer den likevel.
+    const kind = KINDS[this.queue[0]] ?? KINDS.vanlig;
+    const crowd = others(this.monsters, free);
+    const lonely = gates.filter((t) => air(free.hunter.spot(t.x, t.y), kind, crowd) > SPREAD);
+    if (lonely.length) gates.splice(0, Infinity, ...lonely);
     const gate = gates[Math.floor(Math.random() * gates.length)];
     // De levende kommer ut av dørene i muren. Med venner over nett kommer alle opp av sanden, for der flytter en annen på dem.
     const { doors } = this.world.arena ?? {};
     const kept = entrance?.kept(this.queue[0]) ?? null; // stedet lyskasterne alt peker på
     const wish = this.arena && !kept ? this.quest?.chapter?.booker?.landing?.(this.queue[0], free.hunter) ?? null : null; // stedet Produsenten pekte på, se verden/tvarena.js
     const by = this.arena && !wish && doors && !this.mates && this.nest?.kind !== this.queue[0] && THROUGH(this.queue[0]);
-    const door = kept ? kept.door : by ? doors.pick(this.head, this.forward, by === 'stor') : null;
+    const door = kept ? kept.door : by ? doors.pick(this.head, this.forward, by === 'stor', (d) => air(d, kind, crowd) > 1) : null;
     if (door) {
       if (!kept && entrance?.takes(this.queue[0], door)) { this.pause = 0; return; }
       free.grit = this.grit;
@@ -606,8 +613,10 @@ export class HuntGame extends FightGame {
       free.voice.once('knurr', 1);
       return;
     }
-    const spot = kept?.spot ?? wish ?? this.beside(free.hunter) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
-    if (!spot) return;
+    const place = kept?.spot ?? wish ?? this.beside(free.hunter, kind, crowd) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
+    if (!place) return;
+    const fits = reaches(free.hunter, place);
+    const spot = kept?.spot ?? clearSpot(place, kind, crowd, (at) => fits(at) && Math.hypot(at.x - this.head.x, at.z - this.head.z) > 3);
     if (!kept && entrance?.takes(this.queue[0], null, spot)) { this.pause = 0; return; }
     free.grit = this.grit;
     free.rise(this.queue.shift(), spot, true);
@@ -621,15 +630,20 @@ export class HuntGame extends FightGame {
   }
 
   // De små og livvaktene kommer opp rundt bossen sin, se yngel.js og bossjakt.js.
-  beside(hunter) {
+  beside(hunter, kind, crowd) {
     const { nest, head } = this;
     if (!nest || ![nest.kind, nest.guard].includes(this.queue[0])) return null;
+    let best = null, most = -Infinity;
     for (let i = 0; i < 20; i++) {
       const [a, r] = [Math.random() * 2 * Math.PI, nest.ring[0] + Math.random() * (nest.ring[1] - nest.ring[0])];
       const at = { x: nest.x + Math.sin(a) * r, z: nest.z + Math.cos(a) * r };
-      if (hunter.clear(at.x, at.z) && Math.hypot(at.x - head.x, at.z - head.z) > nest.near) return at;
+      if (hunter.clear(at.x, at.z) && Math.hypot(at.x - head.x, at.z - head.z) > nest.near) {
+        const free = air(at, kind, crowd);
+        if (free > 0.5) return at;
+        if (free > most) [best, most] = [at, free];
+      }
     }
-    return null;
+    return best;
   }
 
   // I en av spillmodusene er du monsteret selv.
@@ -782,6 +796,7 @@ export class HuntGame extends FightGame {
     if (fair) this.crowd.update(delta, this.monsters.some((m) => m.prey) ? this.monsters.filter((m) => !m.prey) : this.monsters, player, this.forward, this.bane);
     else { this.crowd.release(this.monsters); this.crowd.ripple(delta); }
     this.crowd.room(delta, this.monsters, player, this.forward);
+    keepApart(delta, this.monsters, player);
     // På den første banen er det bare ett som jager om gangen.
     const turns = (this.bane.gentle ?? GENTLE[this.bane.key])?.turns;
     const first = turns && this.monsters.find((m) => m.hunter.state === 'jager' && !m.twin); // det som er etter en venn, holder ikke igjen de andre

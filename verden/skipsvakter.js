@@ -10,6 +10,7 @@ import { Guard, loadGuards } from './vakter.js';
 const FIRST = 3;              // sekunder fra du kan gå til den første kommer
 const WAVES = [1, 1, 2, 1, 2, 2]; // så mange kommer om gangen. Etterpå kommer det én i ny og ne
 const RESTS = [9, 26];        // sekunder fri mellom dem, og når rekken er ferdig
+const ROOM = 1.15;             // så nær går to av dem hverandre, i meter
 const APART = 1.6;            // sekunder mellom to som kommer sammen
 const STEPS = [6, 14];        // så mange ruter å gå fra deg begynner de
 const RUN = 2.5;              // meter i sekundet. Du er raskere
@@ -226,6 +227,19 @@ export class ShipGuards {
     } else if (g.update(quick, head) === 'tatt') this.stab(g);
   }
 
+  // To vakter går ikke inni hverandre. Den som er lengst fra deg, viker.
+  part(delta) {
+    const { game: { head }, paths, up } = this;
+    if (up.length < 2) return;
+    const [front, back] = [...up].sort((a, b) => gap(a, head) - gap(b, head));
+    const off = gap(front, back) || 0.01;
+    if (off >= ROOM) return;
+    const go = Math.min(ROOM - off, 2.5 * delta) / off;
+    const [x, z] = [back.x + (back.x - front.x) * go, back.z + (back.z - front.z) * go];
+    Object.assign(paths, { x: back.x, z: back.z });
+    if (paths.clear(x, z)) Object.assign(back, { x, z });
+  }
+
   update(delta) {
     const { game, quest, crew } = this;
     if (!crew.length) return;
@@ -234,6 +248,7 @@ export class ShipGuards {
     this.spared = Math.max(0, this.spared - delta);
     if (this.stabbed && (this.calm -= delta) <= 0) this.stabbed = 0;
     for (const g of crew) { if (g.up) { game.finesse.offer(g, g.x, g.y + 1.25, g.z); this.struck(g, delta); } this.move(g, delta); if (game.trip) return; }
+    this.part(delta);
     if (game.inVR) for (const [side, h] of Object.entries(game.hands())) if (h) (this.fists[side] ??= new THREE.Vector3()).copy(h.position);
     this.shelter();
     const { up } = this;
