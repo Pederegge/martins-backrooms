@@ -96,7 +96,7 @@ function shape({ path, long, count, foot }, free) {
     tops.forEach((at) => lamp(at.clone().setY(at.y + 0.09), i * each, 0.1));
   }
   function lamp(at, d, r) {
-    const [rows, sides] = [2, 5];
+    const [rows, sides] = r > 0.08 ? [4, 6] : [2, 5]; // de på buene har du tett på
     let last = null;
     for (let j = 0; j <= rows; j++) {
       const b = (j / rows) * Math.PI;
