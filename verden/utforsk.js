@@ -9,7 +9,7 @@ import { STORY } from './varer.js';
 
 // x og z i meter, og hvor høyt over bakken. Ligger den under tak, er det siste tallet høyden på gulvet.
 export const FINDS = {
-  'martins-kart': [5, 45, 0.7],
+  'martins-kart': [5.2, 47, 0.7],
   havet: [56.5, 56.5, 0.6],
   bum: [57, 5, 0.7],
   ruinbyen: [19, 110, 0.7, 0],

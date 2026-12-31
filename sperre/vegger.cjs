@@ -1,7 +1,7 @@
 // Stemmer det du ser med det du går i? Leser alt som er tegnet på et sted, går over alt man kan stå på, og sammenligner.
 // node sperre/vegger.cjs <sted> [frø]. Et sted er et kart (havet, bum …), en modus (gladiator …), lobby, eller duell:<bane>.
 // node sperre/vegger.cjs vakt <del> <av> er den faste prøven i sperren.
-// BILDE=<mappe> lager bilde av hvert funn. LANG=<sekunder> lar en spiller løpe på måfå i tillegg, og HAKK=1 gjør det med ti bilder i sekundet. BRILLER=1 løper med stikka i simulerte briller i stedet, og leser ikke kartet.
+// BILDE=<mappe> lager bilde av hvert funn. LANG=<sekunder> lar en spiller løpe på måfå i tillegg, og HAKK=1 gjør det med ti bilder i sekundet. KLATRE=1 hopper og klatrer den samtidig. BRILLER=1 løper med stikka i simulerte briller i stedet, og leser ikke kartet.
 const fs = require('fs'), path = require('path');
 const { open } = require('./lib.cjs');
 const { skipFilm } = require('./blind/hopp.cjs');
@@ -43,6 +43,7 @@ const guard = async (part, of) => {
     const s = await exports.enter(where, 5, { quiet: true, vr: Boolean(vr) });
     await s.ev(() => V.gather());
     const o = await s.ev(() => V.roam(40, { dt: 0.1, seed: 5 }));
+    for (const p of await s.ev(() => V.stuck(0.12))) { red++; console.log(`RØDT ${place}: ${p[0]} står inne i veggen (${p[5]}) ved ${f1(p.slice(1))}`); }
     console.log(`${place}: ${o.far.toFixed(0)} m, ${Object.keys(MOST).map((k) => `${k} ${o[k].length}`).join(', ')}`);
     for (const k in MOST) if (o[k].length > (k === 'through' && LOOSE[place] || MOST[k])) { red++; const p = o[k][0]; console.log(`RØDT ${place}: ${SAID[k]} ${k === 'stuck' ? '' : `${o[k].length} ganger, `}ved ${f1(p)} ${typeof p.at(-1) === 'string' ? p.at(-1) : ''}. Se nærmere med BILDE=/tmp/v LANG=40 HAKK=1 node sperre/vegger.cjs ${where} 5`); }
     await s.close();
@@ -61,17 +62,22 @@ else if (require.main === module) (async () => {
   const r = await s.ev((o) => V.map(o), { step: +(process.env.STEG || 0.2) });
   console.log(`  ${r.nodes} punkter. Deler: ${r.parts.map(([n, m2, x, y, z]) => `${n}: ${m2.toFixed(0)} m² fra ${f1([x, y, z])}`).slice(0, 14).join(', ')}`);
   const shots = [];
-  const tell = (title, list, name, show) => {
+  // Hvor stor delen er, så du vet hva som må bli fast.
+  const size = async (i) => { const b = await s.ev((i) => V.piece(i), i), f = (v) => +v.toFixed(2); return `| ${b.round ? `rund ${f((b.x0 + b.x1) / 2)}, ${f((b.z0 + b.z1) / 2)} r ${b.round}` : `x ${f(b.x0)} til ${f(b.x1)}, z ${f(b.z0)} til ${f(b.z1)}`}, y ${f(b.y0)} til ${f(b.y1)}`; };
+  const tell = async (title, list, name, show) => {
     const all = groups(list, name).filter((g) => g.pts.length > 1);
     console.log(`  ${title}: ${all.length} steder`);
-    for (const g of all.slice(0, +(process.env.ANTALL || 25))) { const best = g.pts.filter((q) => q.length > 8 && q[4]), p = (best.length ? best : g.pts)[(best.length || g.pts.length) >> 1]; console.log(`    ${String(g.pts.length).padStart(4)}  del ${g.part}  ${f1(p)}  ${g.name}${show ? ' ' + show(p, g) : ''}`); shots.push([title.split(' ')[0], p, g]); }
+    for (const g of all.slice(0, +(process.env.ANTALL || 25))) { const best = g.pts.filter((q) => q.length > 8 && q[4]), p = (best.length ? best : g.pts)[(best.length || g.pts.length) >> 1]; console.log(`    ${String(g.pts.length).padStart(4)}  del ${g.part}  ${f1(p)}  ${g.name}${show ? ' ' + show(p, g) : ''} ${p.length > 10 ? await size(p[10]) : title.startsWith('ØYNENE') ? await size(p[6]) : ''}`); shots.push([title.split(' ')[0], p, g]); }
   };
-  tell('GJENNOM noe som er tegnet', r.through, (p) => p[5], (p, g) => `retning ${p[6]},${p[7]} øyne ${g.pts.filter((q) => q[4]).length} høyder ${Math.max(...g.pts.map((q) => q[8]))}/5`);
-  tell('USYNLIG vegg', r.ghost, () => '', (p) => `mot ${p[4]},${p[5]}`);
-  tell('SVEVER over gulvet du ser, eller ikke noe gulv', r.floor, (p) => p[5], (p) => p[4].toFixed(2));
-  tell('NEDI gulvet du ser', r.sunk, (p) => p[5], (p) => p[4].toFixed(2));
-  tell('LØFTES brått', r.drop, (p) => p[5], (p) => p[4].toFixed(2));
+  await tell('GJENNOM noe som er tegnet', r.through, (p) => p[5], (p, g) => `retning ${p[6]},${p[7]} øyne ${g.pts.filter((q) => q[4]).length} høyder ${Math.max(...g.pts.map((q) => q[8]))}/5`);
+  await tell('ØYNENE ER INNE I noe', r.inside, (p) => p[5], () => '');
+  await tell('OPP GJENNOM TAKET, spillet stopper deg ikke der taket er tegnet', r.roof, (p) => p[5], (p) => `tegnet i ${p[4]}`);
+  await tell('USYNLIG vegg', r.ghost, () => '', (p) => `mot ${p[4]},${p[5]}`);
+  await tell('SVEVER over gulvet du ser, eller ikke noe gulv', r.floor, (p) => p[5], (p) => p[4].toFixed(2));
+  await tell('NEDI gulvet du ser', r.sunk, (p) => p[5], (p) => p[4].toFixed(2));
+  await tell('LØFTES brått', r.drop, (p) => p[5], (p) => p[4].toFixed(2));
   const z = await s.ev(() => V.flicker());
+  const stuck = await s.ev(() => V.stuck()); console.log(`  TING INNE I VEGGEN: ${stuck.length}`); for (const p of stuck) console.log('    ', p.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' '));
   console.log(`  FLIMRER: ${z.length}`); for (const [n, a, at, nor] of z.slice(0, 15)) console.log(`    ${a} m² ${n} ved ${at} normal ${nor}`);
   if (process.env.BILDE) {
     fs.mkdirSync(process.env.BILDE, { recursive: true });
@@ -83,9 +89,9 @@ else if (require.main === module) (async () => {
   }
   }
   if (process.env.LANG) {
-    const o = await s.ev(([n, dt, seed]) => V.roam(n, { dt, seed }), [+process.env.LANG, process.env.HAKK ? 0.1 : 1 / 30, +seed]);
+    const o = await s.ev(([n, dt, seed, climb]) => V.roam(n, { dt, seed, climb }), [+process.env.LANG, process.env.HAKK ? 0.1 : 1 / 30, +seed, Boolean(process.env.KLATRE)]);
     console.log(`  LØP ${o.far.toFixed(0)} m på ${o.t.toFixed(0)} s, endte på ${o.map}`);
-    for (const k of ['through', 'thrown', 'under', 'buried', 'stuck']) { console.log(`    ${k}: ${o[k].length}`); for (const p of o[k].slice(0, 8)) console.log('      ', p.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' ')); }
+    for (const k of ['inside', 'through', 'over', 'thrown', 'under', 'buried', 'stuck']) { console.log(`    ${k}: ${o[k].length}`); for (const p of o[k].slice(0, 8)) console.log('      ', p.map((v) => (typeof v === 'number' ? +v.toFixed(2) : v)).join(' ')); }
   }
   await s.close();
 })().catch((e) => { console.error(e); process.exit(1); });

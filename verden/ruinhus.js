@@ -110,7 +110,7 @@ const FOOT = 0.6; // meter ned i bakken
 
 // Et utbombet hus. Veggene er tykke, vinduene har dype karmer, og toppen er revet av skrått.
 // Med solid får du bare vite hva som er i veien, så det du støter mot og klatrer på, er det samme som du ser: walls er [ax, az, bx, bz, lo, hi], der hver bit
-// av veggen er tett fra lo til hi, floors er etasjene, og posts er søylene. Høyere enn CLIMB regnes det ikke.
+// av veggen er tett fra lo til hi, floors er etasjene, og posts er søylene. Taket over den øverste etasjen du kommer til er med, og veggene over det. Høyere regnes det ikke.
 export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0, worn = 1, open = [], firm = false } = {}, solid = null) {
   const { wall, concrete, edge, iron, inside } = piles;
   const nx = Math.max(1, Math.round((x1 - x0) / 4));
@@ -132,7 +132,7 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
   }
   const stands = (i, j, f) => i >= 0 && j >= 0 && i < nx && j < nz && Math.min(tall(i, j), tall(i + 1, j), tall(i, j + 1), tall(i + 1, j + 1)) >= f - 0.6
     && !(i > 0 && j > 0 && i < nx - 1 && j < nz - 1 && f < floors && roll(seed + f + i * 3 + j) > 0.35);
-  for (let f = 1; f <= (solid ? Math.min(floors, CLIMB) : floors); f++) {
+  for (let f = 1; f <= (solid ? Math.min(floors, CLIMB + 1) : floors); f++) {
     const y = low + f * high;
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       if (!stands(i, j, f)) continue;
@@ -188,8 +188,13 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
     if (door && whole) ring.splice(1, 0, [d0, y0], [d0 - 0.12, y0 + 0.7], [d0 + 0.18, y0 + 1.5], [mix(d0, d1, 0.4), y0 + 2.25], [mix(d0, d1, 0.7), y0 + 2.05], [d1 + 0.1, y0 + 1.3], [d1, y0]);
     if (solid) {
       // Hullene i veggen: vinduene, og det granaten tok.
-      const gaps = shot ? (whole && !door ? [[long * (0.35 + 0.3 * roll(k)) - 0.85, long * (0.35 + 0.3 * roll(k)) + 0.85, y0 + 0.62, y0 + 2.3]] : [])
-        : wide.filter(([p, q]) => whole || Math.min(edgeAt(p), edgeAt(q), edgeAt((p + q) / 2)) >= lintel + 0.3).map(([p, q]) => [p, q, sill, lintel]);
+      const gaps = shot ? (whole && !door ? [[long * (0.35 + 0.3 * roll(k)) - 0.72, long * (0.35 + 0.3 * roll(k)) + 0.72, y0 + 0.76, y0 + 2.2]] : [])
+        : wide.filter(([p, q]) => whole || Math.min(edgeAt(p), edgeAt(q), edgeAt((p + q) / 2)) >= lintel + 0.3).map(([p, q]) => [p - 0.15, q + 0.15, sill, lintel]); // litt bredere enn karmen, ellers må du treffe på noen centimeter for å komme inn
+      // Karmen er et sted å sette foten, så du kommer inn av vinduet uten å falle ned igjen. ledge er ikke noe tak for den som står under.
+      for (const [p, q, y] of gaps) {
+        const [from, to] = [spot(p, 0, 0.15), spot(q, 0, 0.15)], out = 0.46;
+        solid.floors.push({ x0: Math.min(from[0], to[0]) - Math.abs(uz) * out, x1: Math.max(from[0], to[0]) + Math.abs(uz) * out, z0: Math.min(from[2], to[2]) - Math.abs(ux) * out, z1: Math.max(from[2], to[2]) + Math.abs(ux) * out, at: () => y, ledge: true });
+      }
       const cuts = [...new Set([...Array.from({ length: 13 }, (_, i) => (i / 12) * long), ...gaps.flatMap(([p, q]) => [p, q]), ...(door && whole ? [d0, d1] : [])])].sort((p, q) => p - q);
       let last = null;
       for (let i = 1; i < cuts.length; i++) {
@@ -235,7 +240,7 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
   };
   // Veggene går slik at utsiden vender ut.
   let k = 0;
-  for (let f = 0; f < (solid ? Math.min(floors, CLIMB + 1) : floors); f++) {
+  for (let f = 0; f < (solid ? Math.min(floors, CLIMB + 2) : floors); f++) {
     for (let i = 0; i < nx; i++) {
       const [ax] = at(i, 0);
       facade(ax + dx, z0 - 0.2, ax, z0 - 0.2, f, k++, i + 1, 0, i, 0);
