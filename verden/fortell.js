@@ -30,7 +30,7 @@ const STORIES = {
   hjelp: [['Yes! Follow me!', 1.8, 'mango', 'jubel']],
   titt: [['Come on!\nI will show you around.', 2.4]],
   garderobe: [['The wardrobe! Try on\nanyone you have met.', 2.8]],
-  portaler: [['Every door is a game.\nThey open one by one!', 2.8], ['Giant bosses! Ape battles!\nEven hide and seek!', 2.8, 'mango', 'latter'], ['Play the story\nto open them all.', 2.4]],
+  portaler: [['These doors are games.\nWalk right in!', 2.8], ['Ape battles! Coconut fights!\nMore doors open soon!', 2.8, 'mango', 'latter']],
   stue: [['And a sofa with TV games!\nMy favourite.', 2.6]],
   dora: [['Over here!\nSee these tracks?', 2.2], ['Maybe your friends\nwere taken this way.', 2.6, null, null, 'urolig']],
   // Mango venter ved porten når historien begynner på nytt. En ny av disse hver gang, se startvei.js.
@@ -42,7 +42,7 @@ const STORIES = {
   'runde-2': [['You did it once!\nNow secret worlds are open.', 2.8, null, 'jubel'], ['Yellow wallpaper in a\nstrange place? Walk in!', 2.8], ['There is a treasure\nin each one.', 2.2]],
   nokkel: [['This is a maze. I think\nthe aliens built it.', 2.8, null, null, 'urolig'], ['Your friends were\ntaken through here!', 2.6, null, null, 'urolig'], ['The way out needs a key.\nFind the 4 pieces!', 3, null, null, 'urolig']],
   perler: [['The gate has 5 locks.\nEach pearl opens one!', 3], ['Look for them\non the bottom!', 2.6]],
-  'hjem-portaler': [['You did it! All the games\nare open now.', 2.8, null, 'jubel']],
+  'hjem-portaler': [['You did it! Come and see\nall the games.', 2.8, null, 'jubel']],
   // Til de korte klippene fra modusene, se visning.js. Så lange som klippene.
   'klipp-duell': [['Gun Ape PvP!\nBlast each other.', 2.5, 'mango', 'latter']],
   'klipp-monsteret': [['Be the monster!\nCatch all the apes.', 2.5]],

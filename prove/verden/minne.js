@@ -119,9 +119,12 @@ const STORIES = {
         // Den virker, og de to andre danser.
         r.noise?.set({ level: 0 });
         r.tune.set({ level: 0.9 });
+        r.tuned = true;
         for (const id of [0, 1]) r.friend(id).begin('hop', { length: 2 });
       }
-      if (r.at(7.2)) r.tune.set({ level: 0 });
+      if (r.at(7.2)) r.tune.set({ level: 0.55 }); // lavere mens ordene kommer, men den spiller til minnet er over
+      if (r.at(11.5)) r.tune.set({ level: 0.35 });
+      if (r.at(13.7)) r.tune.set({ level: 0 });
       if (r.at(6.7)) { pip.also.visible = false; pip.begin('grope', { length: 2.6 }); }
       if (r.at(9.2)) pip.begin('seek'); // en klem
     },
@@ -225,7 +228,7 @@ export class Recall extends Glimpse {
 
   get alone() { return true; } // Mango var ikke der den gangen
   get recalls() { return true; } // og ordene er dine egne
-  get mood() { return { tension: 0, hunted: false, theme: 'savn' }; }
+  get mood() { return this.tuned ? { only: 'stille' } : { tension: 0, hunted: false, theme: 'savn' }; } // radioen har musikken alene
   get hands() { return true; }
 
   ready(delta) {

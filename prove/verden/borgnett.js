@@ -69,6 +69,7 @@ export class CastleNet extends Fellowship {
     const { horde, defence } = chapter;
     if (d.a === 'tau' && defence.logs[d.n]) { defence.pull(defence.logs[d.n], false); return; }
     if (d.a === 'banket' && defence.slots[d.n]) { defence.helped(d.n); return; }
+    if (d.a === 'nede') { chapter.slipped(); return; }
     if (d.a === 'tent' && defence.slots[d.n]?.kind === 'honey') { defence.ignite(defence.slots[d.n]); return; }
     if (d.a === 'kort' && SHARED.includes(d.k)) { chapter.shares(d.k, pal.name); this.stated = 0; return; }
     if (this.leads) {
@@ -116,7 +117,8 @@ export class CastleNet extends Fellowship {
     if (d.s === 'bølge' && (chapter.state !== 'bølge' || chapter.waves !== waves)) { chapter.waves = waves; chapter.open(waves + 1, typeof d.f === 'string' ? d.f : null); }
     if (late) chapter.game.say(`You joined wave ${waves + 1}!\nKeep the coconuts safe!`, 5);
     if (d.s === 'pause' && chapter.state === 'pause') chapter.heed(['se', 'tyv', 'bygg', 'bue'].includes(d.e) ? d.e : null);
-    if (d.s === 'pause' && chapter.state === 'bølge') { chapter.waves = waves - 1; chapter.survived(); }
+    if (d.s === 'pause' && chapter.state === 'bølge') { chapter.waves = waves - 1; this.graded = Array.isArray(d.z?.[1]) ? d.z[1].slice(0, 3).map(Boolean) : null; chapter.survived(); }
+    if (Array.isArray(d.z)) { chapter.stars = number(d.z[0], 0, 1e4); if (d.z[2] === 1) chapter.combined = true; if (d.z[3] === 1) chapter.slip = true; }
     Object.assign(chapter, { waves, health: number(d.h, 0, 100), bananas: number(d.b, 0, 1e5), left: number(d.v, 0, 999), played: number(d.t, 0, 1e5) });
     if (chapter.health < (this.health ?? 0)) chapter.nibbled();
     this.health = chapter.health;
@@ -167,7 +169,7 @@ export class CastleNet extends Fellowship {
     const { horde, defence } = chapter;
     if (chapter.over || chapter.after) return null;
     return {
-      g: this.run, s: chapter.state, w: chapter.waves, h: short(chapter.health), b: chapter.bananas, v: short(chapter.left), t: short(chapter.played), n: horde.felled, r: horde.left, f: chapter.fresh ?? null, e: chapter.lesson, m: this.tide.level,
+      g: this.run, s: chapter.state, w: chapter.waves, h: short(chapter.health), b: chapter.bananas, v: short(chapter.left), t: short(chapter.played), n: horde.felled, r: horde.left, f: chapter.fresh ?? null, e: chapter.lesson, m: this.tide.level, z: [chapter.stars, chapter.graded, chapter.combined ? 1 : 0, chapter.slip ? 1 : 0],
       q: horde.queue, l: horde.lanes, p: defence.slots.filter((s) => !s.bench).map((s) => [s.kind, s.level, short(s.health), s.end]),
     };
   }
