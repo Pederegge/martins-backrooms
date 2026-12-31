@@ -87,7 +87,7 @@ function city(bane, shapes) {
     }
   }
   // To porter og to hoder. Det største hodet står på den siden av bunnen der blekkspruten ikke ligger, og ser på deg.
-  const head = coarse(plain(shapes.hode.clone()), 0.62), port = coarse(plain(shapes.port.clone()), 0.5);
+  const head = coarse(plain(shapes.hode.clone()), 0.85), port = coarse(plain(shapes.port.clone()), 0.7);
   const face = (x, z) => Math.atan2(MID - x, MID - z);
   for (const [x, z, size, sunk, lean] of heads) set(head.clone().scale(size, size, size), x, z, { turn: face(x, z), sunk, lean: [0.05, lean] });
   for (const [x, z, size] of [[MID - side * 46, 24, 2.6], [MID + side * 42, 44, 1.6]]) set(port.clone().scale(size, size, size), x, z, { turn: face(x, z) + 0.4, sunk: 1 });

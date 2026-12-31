@@ -61,14 +61,14 @@ const THROUGH = (kind) => {
 };
 const SPREAD = 1.6;       // så mye luft skal det helst være mellom den som kommer opp og de andre, i meter
 const KEEN = 0.8;         // så mye fortere løper den som kom fra en dør, når den er langt unna deg
-const COSTUMES = { ...FIGURES, titan: './figurer/titan-lett-2.glb', bamsejeger: './figurer/bamse-2.glb' }; // de du kan være
+const COSTUMES = { ...FIGURES, titan: './figurer/titan-lett-2.glb', bamsejeger: './figurer/bamse-3.glb' }; // de du kan være
 const GIANT = './figurer/romvesen-2.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.
 const CAST = { 'martins-kart': ['vanlig', 'sag', 'stor', 'liten', 'kryper', 'vanlig'], bum: ['vanlig', 'sag', 'liten'], romskip: ['sag', 'kryper', 'hornet'], gladiator: ['vanlig', 'liten', 'kryper'], bossjakt: ['vanlig', 'stor'], andre: ['vanlig', 'liten', 'sag'] };
 const MOVES = ['./figurer/angrep.glb', './figurer/angrep-sag.glb']; // angrepene, for de vanlige og for den med saga
 const EEL = { hav: './figurer/dypaal.glb', basseng: './figurer/aal.glb' };
-const BEAR = './figurer/bamse-2.glb';
+const BEAR = './figurer/bamse-3.glb';
 const FINDS = 7; // er en av de siste fiendene lenger unna enn dette, i meter, lyser den
 const UP = new THREE.Vector3(0, 1, 0);
 const GRIT = [2.2, 0.9]; // har du sverdet, tåler de så mange ganger mer, og litt til for hver del på sverdet
