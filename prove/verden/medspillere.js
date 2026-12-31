@@ -1,25 +1,39 @@
 // Medspillere som styres av spillet, men skal oppføre seg som andre som er med. De har hvert sitt navn, sin egen ape og sitt eget lynne.
 // De vet bare det de har sett eller hørt, de bruker tid på å reagere, og de velger feil iblant.
-// Det de gjør når de ikke skal noe, kommer fra Mate i apeliv.js. Hva de vil i hver modus, står i gjemmere.js, lagkamerater.js, bytte.js og utforskere.js.
+// Det de gjør når de ikke skal noe, kommer fra Mate i apeliv.js. Hva de vil i hver modus, står i lagkamerater.js, bytte.js og utforskere.js.
 import * as THREE from 'three';
 import { loadApes } from './ape.js';
 import { Mate } from './apeliv.js';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
-import { mouthOf } from '../monstre/liv.js';
+import { FAKTER } from './fakter.js';
+import { along, fill } from './flokk.js';
+import { Jokes } from './ablegoyer.js';
+import { FRIENDS } from './apeliv.js';
+import { talk } from './venneprat.js';
 import { Hunter } from '../monstre/jeger.js';
 import { chosenApe } from '../monstre/valgt.js';
 
 // nerve er hvor modig den er, wits hvor klokt den velger, og restless hvor vanskelig den har for å stå stille, alle fra 0 til 1.
-// plain er de som ligner mest på den vanlige apen. react er sekunder før den skjønner hva den ser, og speed farten når den løper, i meter i sekundet.
-const PLAYERS = [
-  { name: 'Zip', ape: 'anime', plain: true, size: 0.94, nerve: 0.35, wits: 0.45, restless: 0.8, react: 0.3, speed: 2.6, likes: { tumble: 3, hop: 2.5, sit: 0.3 } },
-  { name: 'Moss', ape: 'r4', plain: true, size: 1.04, nerve: 0.8, wits: 0.85, restless: 0.2, react: 0.5, speed: 2.1, likes: { sit: 2, scratch: 2 } },
-  { name: 'Pixel', ape: 'natt', size: 0.98, nerve: 0.55, wits: 0.7, restless: 0.45, react: 0.35, speed: 2.4, likes: { scratch: 2, hop: 1.5 } },
-  { name: 'Bean', ape: 'baby', size: 0.82, nerve: 0.2, wits: 0.55, restless: 0.55, react: 0.4, speed: 2.3, likes: { sit: 1.5, tumble: 1.5 } },
-  { name: 'Duke', ape: 'loeve', size: 1.08, nerve: 0.95, wits: 0.35, restless: 0.6, react: 0.45, speed: 2.2, likes: { beat: 5 } },
-  { name: 'Nova', ape: 'stjerne', size: 0.96, nerve: 0.65, wits: 0.65, restless: 0.35, react: 0.28, speed: 2.5, likes: { hop: 2, beat: 1.3 } },
+// ape er kroppen. Hver er sin egen apeart: gibbon, orangutang, brøleape, tamarin, mandrill og saki. Kroppene bygges av monstre/verktoy/lag_spiller.py.
+// react er sekunder før den skjønner hva den ser, og speed farten når den løper, i meter i sekundet.
+export const PLAYERS = [
+  { name: 'Ooka', ape: 'gibbon', size: 0.96, nerve: 0.35, wits: 0.45, restless: 0.8, react: 0.3, speed: 2.6, likes: { tumble: 3, hop: 2.5, sit: 0.3 } },
+  { name: 'Gombe', ape: 'orang', size: 1.12, nerve: 0.8, wits: 0.85, restless: 0.2, react: 0.5, speed: 2.1, likes: { sit: 2, scratch: 2 } },
+  { name: 'Howla', ape: 'brole', size: 0.98, nerve: 0.55, wits: 0.7, restless: 0.45, react: 0.35, speed: 2.4, likes: { scratch: 2, hop: 1.5 } },
+  { name: 'Lulu', ape: 'tamarin', size: 0.76, nerve: 0.2, wits: 0.55, restless: 0.55, react: 0.4, speed: 2.3, likes: { sit: 1.5, tumble: 1.5 } },
+  { name: 'Rumba', ape: 'mandrill', size: 1.1, nerve: 0.95, wits: 0.35, restless: 0.6, react: 0.45, speed: 2.2, likes: { beat: 5 } },
+  { name: 'Saki', ape: 'saki', size: 0.96, nerve: 0.65, wits: 0.65, restless: 0.35, react: 0.28, speed: 2.5, likes: { hop: 2, beat: 1.3 } },
 ];
+
+// Vennene dine, når de er med, se flokk.js. pal er nummeret deres i FRIENDS i apeliv.js. Bo er modig og treg, Kiki er rask og kan ikke stå stille, og Pip er redd og lur.
+export const PALS = [
+  { ape: 'bo', nerve: 1, wits: 0.6, restless: 0.2, react: 0.45, speed: 2.3 },
+  { ape: 'kiki', nerve: 0.85, wits: 0.6, restless: 0.95, react: 0.24, speed: 2.9 },
+  { ape: 'pip', nerve: 0.25, wits: 0.95, restless: 0.4, react: 0.26, speed: 2.4 },
+].map((p, pal) => ({ ...FRIENDS[pal], ...p, id: pal, pal }));
+// Er dette navnet på en av våre? Navn som kommer over nettet, sjekkes her før de vises, så ingen kan sette inn sine egne ord på tavla.
+export const known = (name) => PLAYERS.find((p) => p.name === name) ?? PALS.find((p) => p.name === name);
 
 const TAG = [2, 9];        // navnet synes fra så nær til så langt unna, i meter
 const SIDE = 1.25;         // så langt til hver side ser de, i radianer fra dit hodet peker
@@ -33,33 +47,48 @@ export const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const smooth = THREE.MathUtils.smoothstep;
 
 // Navnet over hodet.
-function nameTag(name) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 64 });
+// role er en linje til under navnet, for dem som har valgt seg en rolle. userData.tall er hvor mye høyere skiltet da er.
+export function nameTag(name, colour = '#ece6d4', role = null) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: role === 'OWNER' ? 116 : role ? 104 : 64 });
   const pen = canvas.getContext('2d');
-  pen.font = '700 40px ui-rounded, system-ui, sans-serif';
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
-  const wide = pen.measureText(name).width + 40;
-  pen.fillStyle = 'rgba(7, 8, 8, .55)';
-  pen.beginPath();
-  pen.roundRect(128 - wide / 2, 5, wide, 54, 27);
-  pen.fill();
-  pen.fillStyle = '#ece6d4';
-  pen.fillText(name, 128, 34);
+  const line = (words, size, y, tone, deep, back = 'rgba(7, 8, 8, .55)') => {
+    const font = (s) => { pen.font = `700 ${s}px ui-rounded, system-ui, sans-serif`; };
+    font(size);
+    const long = pen.measureText(words).width;
+    if (long > 212) font(Math.floor((size * 212) / long));
+    const wide = Math.min(long, 212) + size;
+    pen.fillStyle = back;
+    pen.beginPath();
+    pen.roundRect(128 - wide / 2, y - deep / 2, wide, deep, deep / 2);
+    pen.fill();
+    pen.fillStyle = tone;
+    pen.fillText(words, 128, y + 2);
+  };
+  line(name, 40, 32, colour, 54);
+  if (role === 'OWNER') line(role, 40, 88, '#1c1204', 50, '#ffbe3c'); else if (role) line(role, 28, 82, '#ffd27a', 38);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, opacity: 0 }));
-  tag.scale.set(0.48, 0.12, 1);
+  tag.userData.tall = canvas.height / 64;
+  tag.scale.set(0.48, 0.12 * tag.userData.tall, 1);
   tag.visible = false;
+  tag.renderOrder = 3; // foran lysende skilt som henger lenger bak
   return tag;
+}
+
+// Den svarte streken rundt en ape, av eller på.
+export function outlined(mate, on) {
+  if (!mate.lines) { mate.lines = []; mate.chimp.root.traverse((o) => { if (o.isMesh && / ?strek$/.test(o.name)) mate.lines.push(o); }); }
+  for (const o of mate.lines) o.visible = on;
 }
 
 export class Bot extends Mate {
   constructor(squad, file, who, at) {
-    super(file, squad.light, squad.group, squad.place, { ...at, who: null, size: who.size, sound: squad.game.sound });
+    super(file, squad.light, squad.group, squad.place, { ...at, who: who.pal === undefined ? null : who, size: who.size, sound: squad.game.sound });
     this.who = { id: -1, ...who };
     this.squad = squad;
-    this.chimp.figure.uniforms.uMouth.value = mouthOf(who.ape);
     this.plate = nameTag(who.name);
     squad.group.add(this.plate);
     Object.assign(this, { noticed: new Map(), pace: 0, pause: 0, glance: 0, gaze: null, feeling: null, met: -99, risen: 0, tired: 0, call: Infinity });
@@ -67,6 +96,9 @@ export class Bot extends Mate {
   }
 
   get name() { return this.who.name; }
+
+  // En av vennene dine sier noe. De andre snakker ikke.
+  says(text, what) { if (this.who.pal !== undefined) talk(this.squad.game, this, text, what); }
   get head() { return V(this.x, this.chimp.ground + 0.72 * this.size, this.z); }
 
   // Ser den dette stedet? Den ser ikke bak seg og ikke gjennom vegger. blind er steder som skjuler mer, som et forheng.
@@ -138,10 +170,7 @@ export class Bot extends Mate {
   }
 
   // Om omrisset skal tegnes. Uten det koster den et kall mindre.
-  inked(on) {
-    if (!this.lines) { this.lines = []; this.chimp.root.traverse((o) => { if (o.isMesh && / ?strek$/.test(o.name)) this.lines.push(o); }); }
-    for (const o of this.lines) o.visible = on;
-  }
+  inked(on) { outlined(this, on); }
 
   rise(delta) {
     if (this.risen >= 1) return;
@@ -155,10 +184,13 @@ export class Bot extends Mate {
     const { plate, squad } = this;
     const far = gap(this, eye);
     const { forward } = squad.game;
+    // På skjerm er alle i kampen like små, så der er vennene merket med grønt, også på lang avstand.
+    const pals = !squad.game.inVR && Boolean(squad.game.arena);
+    const edge = pals ? 24 : TAG[1];
     const ahead = ((this.x - eye.x) * forward.x + (this.z - eye.z) * forward.z) / (far || 1);
-    const on = this.chimp.root.visible && !this.secret && far < (this.floored ? 3 : 1) * TAG[1] && ahead > 0.8 ? smooth(far, 0.7, 1.1) * (this.floored ? 1 : 1 - smooth(far, TAG[1] - 2.5, TAG[1])) : 0;
+    const on = this.chimp.root.visible && !this.secret && far < (this.floored ? 3 : 1) * edge && ahead > 0.8 ? smooth(far, 0.7, 1.1) * (this.floored ? 1 : 1 - smooth(far, edge - 2.5, edge)) : 0;
     const m = plate.material;
-    m.color.setRGB(1, this.floored ? 0.35 : 1, this.floored ? 0.25 : 1); // rødt når den trenger hjelp
+    m.color.setRGB(pals && !this.floored ? 0.45 : 1, this.floored ? 0.35 : 1, this.floored ? 0.25 : pals ? 0.5 : 1); // rødt når den trenger hjelp
     m.opacity += (0.9 * on - m.opacity) * 0.15;
     plate.visible = m.opacity > 0.02;
     if (!plate.visible) return;
@@ -264,6 +296,8 @@ export class Bot extends Mate {
   }
 }
 
+Object.assign(Bot.prototype, FAKTER);
+
 export class Squad {
   // count er hvor mange som er med, og door stedet de kommer inn, som { x, z }.
   // all tar også med den apen du har valgt selv, for når du er noe annet.
@@ -271,7 +305,7 @@ export class Squad {
   // blind(bot, at) sier om noe annet enn vegger er i veien for det den ser.
   constructor(game, group, { count, door, blind = null, Kind = Bot, all = false, names = null, guide = new Hunter(game.bane) }) {
     const { bane } = game;
-    Object.assign(this, { game, group, bane, blind, door, Kind, bots: [], flashes: [], clock: 0, guide });
+    Object.assign(this, { game, group, bane, blind, door, Kind, bots: [], flashes: [], clock: 0, guide, called: new Set() });
     this.place = {
       home: { x: door.x, z: door.z, r: 4 }, pals: this.bots, perches: [],
       ground: (x, z, bot) => this.ground(x, z, bot),
@@ -279,10 +313,11 @@ export class Squad {
       route: (bot, goal) => this.route(bot, goal),
     };
     game.sound.prepare?.('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik', 'sjimp-skrik2', 'gjennom', 'pesing', 'steg', 'kokos');
-    // Helst de som er lettest å kjenne fra hverandre, og aldri samme ape som du har valgt.
-    const free = PLAYERS.filter((p) => all || p.ape !== chosenApe()).map((p) => [Math.random() + (p.plain ? 1 : 0), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
-    this.coming = names ? names.map((name) => PLAYERS.find((p) => p.name === name)) : free.slice(0, count);
-    this.fetch();
+    // Aldri samme ape som du har valgt.
+    const free = PLAYERS.filter((p) => all || p.ape !== chosenApe()).map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+    // Har du bedt med noen av vennene, tar de plassen til like mange av de andre.
+    this.coming = (names ?? fill(free.map((p) => p.name), Math.max(count, along().length))).map(known);
+    this.fetching = this.fetch();
   }
 
   get light() { return this.game.figureLight; }
@@ -297,15 +332,58 @@ export class Squad {
     this.fetched = true;
   }
 
-  // De som er hentet, kommer inn når det passer. Svarer med den som kom.
-  admit() {
+  // De som er hentet, kommer inn når det passer. Svarer med den som kom. quiet er når ingen ser det.
+  admit(quiet = false) {
     const next = this.waiting?.shift();
     if (!next) return null;
     const [file, who] = next;
-    const bot = new this.Kind(this, file, who, this.spawn());
+    const bot = new this.Kind(this, file, who, this.spawn(who));
+    bot.file = next;
     this.game.cold = true;
-    bot.join();
+    if (!quiet) bot.join();
     return bot;
+  }
+
+  // Går ut igjen, og kan komme tilbake senere.
+  part(b) {
+    this.flash(b, 1.4);
+    b.dispose();
+    (this.waiting ??= []).push(b.file);
+  }
+
+  // Er det venner med over nett, er det ikke bruk for noen av dem. De kommer tilbake når du er alene igjen.
+  apart(on) {
+    if (!on) { if (this.resting?.length) { this.waiting = [...(this.waiting ?? []), ...this.resting]; this.resting = null; } return; }
+    if (this.bots.length) this.calm?.();
+    for (const b of [...this.bots]) { this.flash(b, 1.4); b.dispose(); (this.resting ??= []).push(b.file); }
+    if (this.waiting?.length) (this.resting ??= []).push(...this.waiting.splice(0));
+  }
+
+  // Leder en venn, er det de samme her som der. Én kommer om gangen. Svarer med den som kom.
+  follow(names) {
+    for (const b of [...this.bots]) if (!names.includes(b.name)) this.part(b);
+    for (const name of names) {
+      if (this.bots.some((b) => b.name === name)) continue;
+      const i = this.waiting?.findIndex(([, who]) => who.name === name) ?? -1;
+      if (i >= 0) { this.waiting.unshift(...this.waiting.splice(i, 1)); return this.admit(); }
+      const who = known(name);
+      if (!who || this.called.has(name)) continue;
+      this.called.add(name);
+      loadApes(who.ape).then((file) => { if (!this.gone) (this.waiting ??= []).push([file, who]); }, () => { setTimeout(() => this.called.delete(name), 5000); });
+    }
+    return null;
+  }
+
+  // Vennene dine kommer og går mens du er her, i jungelen. ids er de som skal være med nå.
+  gather(ids) {
+    for (const b of [...this.bots]) if (b.who.pal !== undefined && !ids.includes(b.who.pal)) { this.flash(b, 1.4); b.dispose(); }
+    for (const id of ids) {
+      const { name } = PALS[id];
+      if (this.bots.some((b) => b.who.pal === id) || this.waiting?.some(([, who]) => who.pal === id) || this.called.has(name) || !this.fetched) continue;
+      this.called.add(name);
+      loadApes(PALS[id].ape).then((file) => { this.called.delete(name); if (!this.gone) (this.waiting ??= []).unshift([file, PALS[id]]); }, () => { setTimeout(() => this.called.delete(name), 5000); });
+    }
+    if (this.waiting) this.waiting = this.waiting.filter(([, who]) => who.pal === undefined || ids.includes(who.pal));
   }
 
   // Et ledig sted ved inngangen.
@@ -352,6 +430,9 @@ export class Squad {
       this.flashes.splice(this.flashes.indexOf(f), 1);
     }
   }
+
+  // Vennene dine tuller når det er rolig, se ablegoyer.js.
+  jokes(delta, calm = true) { if (this.bots.some((b) => b.who.pal !== undefined)) (this.fun ??= new Jokes(this.game)).update(delta, this.bots, calm); }
 
   // Et lysglimt der noen kommer eller går.
   flash({ x, z }, size = 2) {

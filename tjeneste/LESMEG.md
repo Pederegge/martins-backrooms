@@ -21,7 +21,7 @@ Tjenesten ligger på https://ape-toppliste.apeduction.workers.dev fra 27.12.2026
 - En konto er et navn fra ordlistene, apen, poengene og det spilleren har samlet. Ingen e-post og ikke noe passord.
 - Koden på tolv sifre er måten å logge inn på nye briller. Den kan vises igjen under «My account» så lenge man er logget inn ett sted. Er den borte, og brillene også, er kontoen borte.
 - «New code» gir en ny kode og logger ut alle andre briller. Høyst åtte briller kan være inne samtidig.
-- Det man har fra før, blir med når kontoen lages: høyst 20 000 poeng til sammen og 2500 i uka. Det slutter 1. februar 2027 (`BEFORE_ENDS`), så ingen kan finne på en fortid.
+- Det man har fra før, blir med når kontoen lages: høyst 3000 poeng til sammen og 500 i uka. Det slutter 1. februar 2027 (`BEFORE_ENDS`), så ingen kan finne på en fortid.
 - På egne briller følger tingene med: pungen, butikktingene, samleboka, rekordene, låsene, trehytta, materialene og historien. `verden/flytting.js` sier hva og hvordan. Hos en venn teller bare poengene.
 - Har to briller endret noe hver for seg, legges alt man har samlet sammen. Det det bare kan være én av, som trehytta, blir den som ble lagret sist.
 - Flere på de samme brillene kan ha hver sin konto. De deler fortsatt pung og ting der.
@@ -90,6 +90,7 @@ Spillet kjører hos spilleren, og koden er åpen, så juks kan ikke stoppes helt
 - Spillet sender hva som er gjort, ikke poeng. Tjenesten regner selv, med tak på hver runde.
 - Hver spiller får bare plass til 40 nye poeng i minuttet, og høyst 2500 på en gang.
 - Hver pakke har et nummer og telles én gang. Nøkkelen til hver brille er signert av tjenesten.
+- De samme brillene kan spørre høyst 40 ganger i minuttet (`TAKT`), og høyst 1500 kontoer kan ha noe lagret (`SAVES`), så databasen ikke går full.
 - Koder kan gjettes ti ganger i minuttet fra samme nett, og det finnes tusen milliarder av dem.
 - Det man har samlet, kan jukses med. Det synes bare hos en selv og gir ikke plass på lista.
 - Dagens utfordring avviser tall ingen kan få.

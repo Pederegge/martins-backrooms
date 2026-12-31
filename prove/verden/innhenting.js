@@ -1,14 +1,15 @@
-// Mens du starter båten, bryter titanen seg ut gjennom porten og kommer etter deg over stranden.
+// Titanen er ute på stranden når du går om bord. Først leter den lenger borte, men når motoren hoster, hører den deg og kommer.
 // Den går så fort at den nesten rekker deg: jo lenger du er kommet med motoren, jo nærmere er den.
 import * as THREE from 'three';
-import { WALL } from './ruinby.js';
 import { air } from './ruinlys.js';
+import { wrap } from './smaatt.js';
 
-// Alt i sekunder. pounds er når den slår i muren, out når den bryter gjennom, walk hvor lenge den bruker til båten,
+// Alt i sekunder. out er når den hører deg, walk hvor lenge den bruker til båten,
 // foot hvor lenge foten henger over deg, kinder hvor mye mer tid du får for hver gang den har tatt deg,
 // og dead hvor stor del av walk den bruker når motoren har kvelt seg.
-export const COMES = { pounds: [2.5, 6, 9.5, 12], out: 14, walk: 24, foot: 6, kinder: 14, dead: 0.75 };
-const [FROM, STOP] = [41, 13.5]; // hvor den går fra og til, langs z
+export const COMES = { out: 14, walk: 24, foot: 6, kinder: 14, dead: 0.75 };
+const STOP = 13.5;               // hvor nær vannet den går, langs z
+const SEEKS = [[14, 23.5], [24, 25]]; // og hvor den leter til den hører deg. Den går mellom dem
 const LONG = 3.7;                // meter i hvert steg
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -23,18 +24,30 @@ export class Chase {
   }
 
   begin() {
-    const open = this.world.breach.open;
-    this.time = open ? COMES.out - 3 - 4 * this.caught : 0; // er muren alt brutt, trenger den ikke slå seg gjennom
-    this.pounded = open ? COMES.pounds.length : 0;
-    this.part = 'inne';   // inne, går, fot, etter
-    this.z = FROM;
+    this.time = this.caught ? COMES.out - 3 - 4 * this.caught : 0; // har den tatt deg før, vet den hvor du er
+    this.part = 'inne';   // inne (den leter), går, fot, etter
     this.swing = null;
     this.side = 'L';
     this.pause = 0;
     this.roar = 0;
     this.dark = 0;
     this.titan.hide();
+    // Den står et stykke borte på stranden, med ryggen til.
+    const [x, z] = SEEKS[0];
+    this.goal = 1;
+    this.heading = this.facing = -Math.PI / 2;
+    this.feet = { L: new THREE.Vector3(x, this.floor(x, z - 1.9), z - 1.9), R: new THREE.Vector3(x, this.floor(x, z + 1.9), z + 1.9) };
+    this.eye = new THREE.Vector3(x - 8, 0, z);
+    this.pause = 1.5;
+    this.titan.lit = 0;
+    this.titan.spot.copy(this.eye);
+    this.titan.figure.reset();
+    this.titan.figure.root.visible = true;
+    for (const b of this.titan.beams) b.mesh.visible = true;
   }
+
+  // Midt mellom føttene.
+  get at() { return { x: (this.feet.L.x + this.feet.R.x) / 2, z: (this.feet.L.z + this.feet.R.z) / 2 }; }
 
   get extra() { return COMES.kinder * Math.min(3, this.caught); }
 
@@ -43,13 +56,14 @@ export class Chase {
   update(delta) {
     this.time += delta;
     this[{ inne: 'inside', går: 'walk', fot: 'foot', etter: 'after' }[this.part]](delta);
-    if (this.part === 'inne') return;
+    this.heading += wrap(this.facing - this.heading) * Math.min(1, delta * 1.1);
     this.roar = Math.max(0, this.roar - delta);
     const { figure, feet, titan, game } = this;
-    figure.update(delta, { feet, heading: this.heading, look: game.head, roar: Math.min(1, this.roar * 2) });
+    const seeks = this.part === 'inne';
+    figure.update(delta, { feet, heading: this.heading, look: seeks ? this.eye : game.head, roar: Math.min(1, this.roar * 2), tint: titan.tint });
     // Lyset fra øynene ligger på båten, så du merker den også når du ser ned på motoren.
-    titan.spot.lerp(this.ride.boat.root.position, 1 - Math.exp(-delta * 2.5));
-    titan.seen = true;
+    titan.spot.lerp(seeks ? this.eye : this.ride.boat.root.position, 1 - Math.exp(-delta * 2.5));
+    titan.seen = !seeks;
     titan.shine(delta);
     // Lyset rekker ikke etter deg ut på havet.
     const reach = 1 - smooth(-this.ride.z, 12, 55);
@@ -57,37 +71,38 @@ export class Chase {
     for (const b of titan.beams) b.uniforms.uMuch.value *= reach;
   }
 
-  inside() {
-    const { city, game } = this;
-    if (this.pounded < COMES.pounds.length && this.time > COMES.pounds[this.pounded]) {
-      this.pounded++;
-      city.slam(32 + (Math.random() - 0.5) * 5, 1 + 0.25 * this.pounded);
-    }
+  inside(delta) {
+    const { game } = this;
+    // Lyset leter over sanden og vrakene, og streifer vannet ved siden av båten.
+    const { x, z } = this.at;
+    const t = this.time * 0.55;
+    this.eye.set(x + 9 * Math.sin(t) + 5, 0, z - 9 - 5 * Math.cos(t * 1.4));
+    this.stride(delta, () => {
+      const [gx, gz] = SEEKS[this.goal];
+      if (Math.hypot(gx - x, gz - z) < 2.5) this.goal = 1 - this.goal;
+      const [tx, tz] = SEEKS[this.goal];
+      this.pause = 1 + Math.random();
+      return { x: tx, z: tz, long: 3.4 };
+    });
     // Er du rask, kommer den i det motoren kveles. Se stall() i storm.js.
     if (this.time < COMES.out + this.extra * 0.4) return;
     this.part = 'går';
-    this.heading = Math.PI;
-    this.feet = { L: new THREE.Vector3(30.2, this.floor(30, FROM), FROM), R: new THREE.Vector3(33.8, this.floor(33, FROM), FROM) };
     this.gone = 0;
-    this.roar = 2;
-    this.titan.figure.root.visible = true;
-    this.titan.lit = 0;
-    for (const b of this.titan.beams) b.mesh.visible = true;
-    this.titan.spot.set(32, 0, 24);
-    if (!this.world.breach.open) {
-      this.world.breach.break();
-      const { puffs } = this.world;
-      for (let i = 0; i < 26; i++) puffs.puff(32 + (Math.random() - 0.5) * 9, 1 + 26 * Math.random(), WALL.z0 - 1, 5 + 3 * Math.random(), 3.4, (Math.random() - 0.5) * 6, -1.5, -5 - 4 * Math.random());
-      game.sound?.from('ras', [32, 8, WALL.z0], { level: 2, rate: 0.8, reach: 30 });
-      game.sound?.from('eksplosjon', [32, 8, WALL.z0], { level: 2.2, rate: 0.6, reach: 30 });
-      game.shudder(1, 900);
-      game.say('It broke through!', 3);
-    } else game.say('It is coming!', 2.5);
-    game.sound?.from('titanbrol', [32, 20, WALL.z0 + 6], { level: 1.9, reach: 30 });
+    this.roar = 2.4;
+    this.pause = 1.4; // den snur seg først
+    this.face();
+    game.shudder(0.8, 500);
+    game.say('It heard you!', 3);
+    game.sound?.from('titanbrol', [x, 20, z], { level: 2.2, reach: 30 });
   }
 
-  walk(delta) {
-    this.gone += delta;
+  // Der den skal stå for å nå båten.
+  get stand() { return { x: this.ride.home.x - 0.5, z: STOP }; }
+
+  face() { const { at, stand } = this; this.facing = Math.atan2(stand.x - at.x, Math.min(-2, stand.z - at.z)); }
+
+  // Ett steg om gangen. next() svarer med stedet den er på vei til, eller null når den er framme.
+  stride(delta, next) {
     const { swing: w, feet } = this;
     if (w) {
       w.time += delta;
@@ -95,26 +110,37 @@ export class Chase {
       const s = t * t * (3 - 2 * t);
       feet[w.side].lerpVectors(w.from, w.to, s);
       feet[w.side].y = mix(w.from.y, w.to.y, s) + 4.4 * Math.sin(Math.PI * t) ** 0.9;
-      this.z = (feet.L.z + feet.R.z) / 2;
       if (t < 1) return;
       this.swing = null;
       this.side = w.side === 'L' ? 'R' : 'L';
       this.city.step(w.to, false, false);
-      // Så lenge hviler den før det neste steget. Tiden den har igjen, og hvor langt du er kommet, bestemmer.
-      const left = Math.max(1, Math.ceil((this.z - STOP) / LONG * 2));
-      const hurry = 1 + 0.35 * this.ride.step;
-      this.pause = Math.max(0.05, ((COMES.walk * (this.ride.stalled && !this.caught ? COMES.dead : 1) + this.extra - this.gone) / hurry) / left - 1.05);
       return;
     }
     if ((this.pause -= delta) > 0) return;
-    const own = feet[this.side];
-    const other = feet[this.side === 'L' ? 'R' : 'L'];
-    if (Math.min(own.z, other.z) <= STOP) { if (this.part === 'går') this.raise(); return; }
-    const z = Math.max(STOP - 0.5, other.z - LONG);
-    // Fra porten og bort til båten.
-    const mid = mix(32, this.ride.home.x - 0.5, 1 - smooth(z, STOP, 30));
-    const x = mid + (this.side === 'L' ? -1.9 : 1.9);
-    this.swing = { side: this.side, time: 0, long: 1.05, from: own.clone(), to: new THREE.Vector3(x, this.floor(x, z), z) };
+    const to = next();
+    if (!to) return;
+    const { at } = this;
+    const far = Math.hypot(to.x - at.x, to.z - at.z);
+    const way = far > 0.5 ? Math.atan2(to.x - at.x, to.z - at.z) : this.facing;
+    this.facing = to.turn ?? way;
+    const s = this.side === 'L' ? 1.9 : -1.9;
+    const go = Math.min(to.long, far);
+    const [x, z] = [at.x + Math.sin(way) * go + Math.cos(this.facing) * s, Math.max(STOP - 0.8, at.z + Math.cos(way) * go - Math.sin(this.facing) * s)];
+    this.swing = { side: this.side, time: 0, long: 1.05, from: feet[this.side].clone(), to: new THREE.Vector3(x, this.floor(x, z), z) };
+  }
+
+  walk(delta) {
+    this.gone += delta;
+    this.stride(delta, () => {
+      const { at, stand } = this;
+      const far = Math.hypot(stand.x - at.x, stand.z - at.z);
+      if (far < 1.2) { this.facing = Math.PI; if (this.part === 'går') this.raise(); return null; }
+      // Så lenge hviler den før det neste steget. Tiden den har igjen, og hvor langt du er kommet, bestemmer.
+      const left = Math.max(1, Math.ceil(far / (LONG / 1.5)));
+      const hurry = 1 + 0.5 * this.ride.step;
+      this.pause = Math.max(0.05, ((COMES.walk * (this.ride.stalled && !this.caught ? COMES.dead : 1) + this.extra - this.gone) / hurry) / left - 1.05);
+      return { ...stand, long: LONG, turn: far < 8 ? Math.PI : undefined };
+    });
   }
 
   // Den er framme. Foten løftes over båten, og skyggen vokser rundt deg.
@@ -189,8 +215,8 @@ export class Chase {
   }
 
   after(delta) {
-    const { game, feet } = this;
-    if (this.swing || Math.min(feet.L.z, feet.R.z) > STOP) { this.gone = COMES.walk; this.walk(delta); }
+    const { game, at, stand } = this;
+    if (this.swing || Math.hypot(stand.x - at.x, stand.z - at.z) > 1.2) { this.gone = COMES.walk; this.walk(delta); }
     this.roars -= delta;
     if (this.roars > 0) return;
     this.roars = 5;

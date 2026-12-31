@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a1807">
+<meta name="robots" content="noindex">
+<meta name="description" content="Be the TV boss while your friend plays APEduction in VR.">
+<link rel="icon" href="../verden/bilder/ikon-2.webp">
+<title>APEduction TV</title>
+<link rel="stylesheet" href="../verden/landsbyen.css">
+<link rel="stylesheet" href="tv.css">
+</head>
+<body data-page="kode">
+<header>
+  <img src="../verden/bilder/side-logo.webp" alt="APEduction">
+  <b class="tv"><i></i>TV</b>
+</header>
+
+<div class="scene">
+  <img class="logo" src="../verden/bilder/side-logo.webp" alt="APEduction" width="720" height="809">
+  <div class="cast"><img src="../verden/bilder/side-bo.webp" alt=""><img src="../verden/bilder/side-kiki.webp" alt=""><img src="../verden/bilder/side-pip.webp" alt=""><img src="../verden/bilder/side-ace.webp" alt=""></div>
+</div>
+
+<main id="kode">
+  <div class="board">
+  <form id="form">
+    <h1>Run the show</h1>
+    <p>Your friend is in the headset. You are the producer. Get as many people watching as you can.</p>
+    <img class="wall" src="../verden/bilder/side-stol.webp" alt="">
+    <label class="lab" for="code">Room code</label>
+    <div class="code"><input id="code" inputmode="numeric" autocomplete="off" pattern="[0-9]*" maxlength="6" aria-describedby="problem"><div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <p id="problem" role="alert"></p>
+    <button id="go" class="key" disabled>GO ON AIR</button>
+  </form>
+  <ol>
+    <li>In the game, make a room with a code in the lobby.</li>
+    <li>Type the six numbers here.</li>
+    <li>The player presses LET THE TV BOSS IN in the pause menu.</li>
+  </ol>
+  <small>No account. Nothing you do here is saved.</small>
+  </div>
+</main>
+
+<main id="vent" aria-live="polite">
+  <div class="board">
+  <div class="dial"><i></i><i></i><i></i></div>
+  <h1 id="wait">Calling the studio</h1>
+  <p id="about"></p>
+  <button id="leave" class="quiet">Leave</button>
+  </div>
+</main>
+
+<main id="studio">
+  <section class="screen">
+    <canvas id="map" tabindex="0" aria-label="Map of the halls seen from above"></canvas>
+    <iframe id="eyes" title="What the player sees" hidden></iframe>
+    <p id="caught" hidden>CAUGHT!</p>
+    <div class="live"><i></i>LIVE</div>
+    <button type="button" id="swap" aria-pressed="false" hidden></button>
+    <p id="hint" aria-live="polite"></p>
+  </section>
+  <section class="desk">
+    <section class="ratings">
+      <div><strong id="viewers">0</strong><i id="trend" data-way="flat" aria-hidden="true"></i><span>watching</span></div>
+      <canvas id="curve" aria-hidden="true"></canvas>
+      <p id="why" aria-live="polite"></p>
+    </section>
+    <dl>
+      <div><dt>Floor</dt><dd id="floor">1</dd></div>
+      <div><dt>Time</dt><dd id="time">0:00</dd></div>
+      <div><dt>Lives</dt><dd id="lives">0</dd></div>
+      <div><dt>Points</dt><dd id="points">0</dd></div>
+    </dl>
+    <div class="power" role="meter" aria-label="Budget" aria-valuemin="0" aria-valuemax="100"><i id="power"></i><span id="much"></span></div>
+    <div id="acts"></div>
+    <details>
+      <summary>How to get more viewers</summary>
+      <ul>
+        <li>Chases, close calls and last second escapes bring people in.</li>
+        <li>Nothing happening makes them leave. So does the same trick again and again.</li>
+        <li>Keep the player alive. If they get caught too often, people switch off.</li>
+        <li>Help when it is close, not when it is easy.</li>
+        <li>Ads pay well, but nobody likes them.</li>
+      </ul>
+    </details>
+    <button id="quit" class="quiet">Leave the studio</button>
+  </section>
+</main>
+<script type="module" src="tv.js"></script>
+</body>
+</html>

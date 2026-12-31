@@ -1,5 +1,8 @@
 // Spiller musikk og lyder. Hver lyd kommer fra et sted og blir dumpere når det er vegger imellom.
+import { speakers } from './lydbryter.js';
 import { CELL, LOOPING, SOUNDS } from './bane.js';
+import { setting } from './innstillinger.js';
+import { sealed } from './laaser.js';
 import { Score } from './partitur.js';
 import { Atmosphere } from './atmos.js';
 import { Klang } from './klang.js';
@@ -10,12 +13,15 @@ const HEARD = 20;       // så langt unna kan en lyd høres, i meter
 const AT_ONCE = 6;      // brillene får høyst så mange steder å regne på samtidig
 const DUCK = 0.3;       // så mye viker slagene og stemmene når musikken skinner. Teppet i atmos.js og det som står og surrer, viker mye mer
 const BESIDE = 0.35;    // og av lydene i rommet mens Mango snakker
-const ASIDE = 0.22;     // så mye er igjen av musikken mens noen snakker
+const TASTE = 0.9;      // så lenge hører du det du stiller på i pausemenyen
+const CROWD = 8;        // så mange ganger kan den samme lyden gå på likt
+const ASIDE = 0.4;      // så mye er igjen av musikken mens noen snakker
+const FADING = 0.4;     // sekunder lyden bruker på å bli borte når banen lukkes
 const LOUDNESS = { vifte: 0.4, summing: 0.35, vann: 0.5, ild: 0.9, vind: 0.7, portal: 0.7, fall: 1, pust: 0.8, drypp: 0.8, torden: 1.2, felt: 0.6 };
 
 // Beskjeder midt i hodet skal høres, men ikke være sterkere enn slagene og stemmene i rommet.
 const NOTICE = { alarm: 0.5, metall: 0.6, bit: 0.7, nokkel: 0.75, jubel: 0.7, feltav: 0.6, gjennom: 0.65, ping: 0.65, port: 0.7, liv: 0.8, horn: 0.8, kast: 0.8, hvisking: 0.8, loft: 0.8, sirene: 0.6 };
-const TAKES = { kroppsfall: 3 }; // finnes i flere utgaver
+const TAKES = { kroppsfall: 3, nottsus: 3, nottdunk: 3, nottskudd: 4, nottreff: 3 }; // finnes i flere utgaver
 const take = (name) => { const i = TAKES[name] ? 1 + Math.floor(Math.random() * TAKES[name]) : 1; return i > 1 ? `${name}-${i}` : name; };
 
 const buffers = new Map();
@@ -32,7 +38,7 @@ export function load(context, name) {
   return buffers.get(name);
 }
 
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['publikum-sorl', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor'].includes(name);
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['publikum-sorl', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor', 'energi', 'regn', 'skurr', 'nottsveiv'].includes(name);
 
 export function play(context, buffer, name, output) {
   const source = context.createBufferSource();
@@ -59,7 +65,7 @@ export async function hear(context, name) {
   sample?.stop();
   const gain = context.createGain();
   gain.gain.value = 0.7 * (LOUDNESS[name] ?? 1);
-  gain.connect(context.destination);
+  gain.connect(speakers(context));
   const source = play(context, buffer, name, gain);
   if (isLoop(name)) {
     gain.gain.setValueAtTime(gain.gain.value, context.currentTime + 5);
@@ -74,7 +80,8 @@ export function hush() {
 }
 
 export class Soundscape {
-  constructor(context, bane) {
+  // music er musikken fra banen du kom fra, når den skal spille videre her, se carry().
+  constructor(context, bane, music = null) {
     this.context = context;
     this.bane = bane;
     this.stopped = false;
@@ -86,20 +93,26 @@ export class Soundscape {
     // Alt går gjennom et tak til slutt, så ingenting sprekker når mye skjer på en gang. Taket løfter litt, og det tas igjen med end.
     const roof = new DynamicsCompressorNode(context, { threshold: -4, knee: 3, ratio: 20, attack: 0.002, release: 0.15 });
     this.end = new GainNode(context, { gain: 0.8 });
-    roof.connect(this.end).connect(context.destination);
+    roof.connect(this.end).connect(speakers(context));
     this.out = context.createGain();
     this.beside = context.createGain(); // lydene i rommet viker når Mango snakker
-    this.master.connect(this.out).connect(this.beside).connect(roof);
+    // Det spilleren har stilt på i menyen, ligger ytterst, så ingenting annet i spillet endrer det.
+    this.volume = new GainNode(context, { gain: setting('sound') });
+    this.loudness = new GainNode(context, { gain: setting('music') });
+    this.volume.connect(roof);
+    this.loudness.connect(roof);
+    this.master.connect(this.out).connect(this.beside).connect(this.volume);
     this.talk = new GainNode(context, { gain: 1.25 }); // stemmen til Mango går utenom, så den alltid høres
-    this.talk.connect(roof);
+    this.talk.connect(this.volume);
     this.music = context.createGain();
-    this.music.gain.value = 0;
-    this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
+    this.music.gain.value = music ? 0.9 : 0;
+    if (!music) this.music.gain.linearRampToValueAtTime(0.9, context.currentTime + 1.5);
     this.aside = context.createGain(); // viker når noen snakker
-    this.music.connect(this.aside).connect(roof);
+    this.music.connect(this.aside).connect(this.loudness);
     // Det som kommer fra et sted i rommet, klinger også i rommet. room følger med master, så stemmene til monstrene finner det.
     this.klang = new Klang(context, this.master, bane);
     this.master.room = this.klang.in;
+    this.master.hushed = () => Math.max(this.quiet ?? 0, this.spoken ?? 0) > this.context.currentTime; // noen snakker, og motorsagene skal være lavere
     this.underlag = new Underlag(this);
     if (bane.key) this.underlag.ready(underlagOn(bane));
     this.shining = 0;
@@ -112,14 +125,14 @@ export class Soundscape {
       if (t.type === 'lyd') this.add(t.sound, at).eerie = true; // høres bare om natta, der det er dag og natt
       if (t.type === 'musikk') this.add(`musikk-${t.music}`, at);
       if (t.type === 'ild') this.add('ild', at);
-      if (t.type === 'portal' && !t.locked) this.add('portal', at);
+      if (t.type === 'portal' && !t.locked && !sealed(t) && !(t.gate && t.x % 4 !== 3)) this.add('portal', at);
       if (t.type === 'lampe' && t.mode === 'flimrer') this.add('summing', [at[0], 2.6, at[2]]);
     }
     for (const f of bane.fittings?.fans ?? []) this.add('vifte', [f.x + 0.3 * Math.sin(f.turn), 2.05, f.z + 0.3 * Math.cos(f.turn)]);
     if (bane.fittings) load(context, 'banking').catch(() => {});
-    for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel', 'kroppsfall', 'kroppsfall-2', 'kroppsfall-3', 'knapp', 'ping', 'metall', 'port', 'kast', 'knirk', ...(bane.sea ? ['gisp', 'bobler', 'hjerte', 'fallvind', 'plaskstor'] : [])] : ['stot']) load(context, name).catch(() => {});
+    for (const name of bane.key ? ['stot', 'bit', 'liv', 'jubel', 'ras', 'gjennom', 'alarm', 'feltav', 'nokkel', 'kroppsfall', 'kroppsfall-2', 'kroppsfall-3', 'knapp', 'ping', 'metall', 'port', 'kast', 'knirk', 'klapp', 'klapp-2', ...(bane.sea ? ['gisp', 'bobler', 'hjerte', 'fallvind', 'plaskstor'] : [])] : ['stot']) load(context, name).catch(() => {});
     this.addWater();
-    this.score = new Score(context, bane.key ? this.music : this.master, bane);
+    this.score = new Score(context, bane.key ? this.music : this.master, bane, music);
     this.atmos = new Atmosphere(this);
   }
 
@@ -150,8 +163,9 @@ export class Soundscape {
 
   // En lyd som bare spilles én gang, midt i hodet.
   once(name) {
-    load(this.context, name).then((buffer) => {
-      if (!this.stopped) play(this.context, buffer, name, this.voiced(name));
+    load(this.context, take(name)).then((buffer) => {
+      if (this.stopped || this.crowded(name)) return;
+      this.count(name, play(this.context, buffer, name, this.voiced(name)));
     }).catch(() => {});
   }
 
@@ -179,42 +193,52 @@ export class Soundscape {
   }
 
   // Noen sier noe du skal få med deg. Musikken går ned så lenge det varer, i sekunder.
-  listen(seconds) {
+  listen(seconds, left = ASIDE) {
     const { gain } = this.aside;
     const now = this.context.currentTime;
     gain.cancelScheduledValues(now);
     this.quiet = now + seconds;
-    gain.setTargetAtTime(ASIDE, now, 0.06);
+    gain.setTargetAtTime(left, now, 0.06);
     gain.setTargetAtTime(1, now + seconds, 0.35);
   }
 
   // Mango snakker. Da viker både musikken og lydene i rommet.
-  give(seconds) {
-    this.listen(seconds);
+  give(seconds, left = BESIDE, music = ASIDE) {
+    this.listen(seconds, music);
     const { gain } = this.beside;
     const now = this.context.currentTime;
     gain.cancelScheduledValues(now);
-    gain.setTargetAtTime(BESIDE, now, 0.06);
+    gain.setTargetAtTime(left, now, 0.06);
     gain.setTargetAtTime(1, now + seconds, 0.25);
   }
 
   // En vei ut til hodetelefonene fra et sted i rommet. reach er hvor nær den må være for å være på sitt høyeste.
-  way(at, reach) {
+  // to er stemmen til en venn: den går utenom, så lydene i rommet kan vike for den.
+  way(at, reach, to = this.master) {
     const panner = this.context.createPanner();
     panner.panningModel = 'HRTF';
     panner.distanceModel = 'inverse';
     panner.refDistance = reach;
     panner.rolloffFactor = 1.1;
     ['X', 'Y', 'Z'].forEach((axis, i) => { panner[`position${axis}`].value = at[i]; });
-    panner.connect(this.master);
+    panner.connect(to);
     panner.connect(this.klang.in);
     return panner;
+  }
+
+  // Går denne lyden alt mange ganger på likt? Da er det en feil et sted, og hundre like lyder oppå hverandre kveler alt annet.
+  crowded(name) { return (this.going?.get(name) ?? 0) >= CROWD; }
+
+  count(name, source, done) {
+    this.going ??= new Map();
+    this.going.set(name, (this.going.get(name) ?? 0) + 1);
+    source.onended = () => { this.going.set(name, this.going.get(name) - 1); done?.(); };
   }
 
   // En lyd som spilles én gang fra et bestemt sted.
   from(name, at, { level = 1, rate = 1, reach = 3 } = {}) {
     load(this.context, take(name)).then((buffer) => {
-      if (this.stopped) return;
+      if (this.stopped || this.crowded(name)) return;
       const gain = this.context.createGain();
       gain.gain.value = level;
       const panner = this.way(at, reach);
@@ -224,6 +248,20 @@ export class Soundscape {
       else gain.connect(panner);
       const source = play(this.context, buffer, name, gain);
       source.playbackRate.value = rate;
+      this.count(name, source, () => panner.disconnect());
+    }).catch(() => {});
+  }
+
+  // Noe som skjer på den andre siden av veggen eller taket. dull er hvor dump lyden er, i hertz, og late er sekunder til den kommer.
+  beyond(name, at, { level = 1, late = 0, dull = 1000 } = {}) {
+    load(this.context, take(name)).then((buffer) => {
+      if (this.stopped) return;
+      const { context } = this;
+      const panner = this.way(at, 40);
+      const [gain, wall] = [new GainNode(context, { gain: level }), new BiquadFilterNode(context, { type: 'lowpass', frequency: dull, Q: 0.4 })];
+      const source = new AudioBufferSourceNode(context, { buffer });
+      source.connect(gain).connect(wall).connect(panner);
+      source.start(context.currentTime + late);
       source.onended = () => panner.disconnect();
     }).catch(() => {});
   }
@@ -334,6 +372,23 @@ export class Soundscape {
     e.gain.gain.setTargetAtTime((LOUDNESS[e.name] ?? 1) * (e.eerie ? 1 - this.day : 1) * [1, 0.75, 0.5, 0.35][walls] * (1 - 0.6 * this.shining), this.context.currentTime, time);
   }
 
+  // Spilleren har stilt på musikken eller lydene.
+  tune() {
+    const now = this.context.currentTime;
+    this.volume.gain.setTargetAtTime(setting('sound'), now, 0.05);
+    this.loudness.gain.setTargetAtTime(setting('music'), now, 0.05);
+  }
+
+  // I pausen er det stille. Dette lar deg høre litt av det du stiller på.
+  taste(what) {
+    const { gain } = what === 'music' ? this.music : this.master;
+    const now = this.context.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(0.9, now, 0.05);
+    gain.setTargetAtTime(0, now + TASTE, 0.2);
+    if (what === 'sound') this.once('sjimp-glad');
+  }
+
   setSafe(on) {
     for (const { gain } of [this.master, this.music]) {
       gain.cancelScheduledValues(this.context.currentTime);
@@ -415,13 +470,23 @@ export class Soundscape {
     });
   }
 
+  // Musikken som spiller nå, tas ut herfra så den kan fortsette i neste bane uten et kutt.
+  carry() { return this.score.release(); }
+
+  // Lyden tones ut på et øyeblikk. Kuttes den tvert, høres det ut som noe gikk i stykker.
   stop() {
+    if (this.stopped) return;
     this.stopped = true;
+    this.end.gain.setTargetAtTime(0, this.context.currentTime, FADING / 4);
+    setTimeout(() => this.cut(), FADING * 1000);
+  }
+
+  cut() {
     this.score.stop();
     this.atmos.stop();
     this.klang.stop();
     for (const end of [...(this.held ?? [])]) end();
     for (const e of this.emitters) if (e.live) this.close(e);
-    for (const node of [this.master, this.out, this.beside, this.talk, this.music, this.aside, this.end]) node.disconnect();
+    for (const node of [this.master, this.out, this.beside, this.talk, this.music, this.aside, this.volume, this.loudness, this.end]) node.disconnect();
   }
 }

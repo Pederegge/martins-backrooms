@@ -415,8 +415,9 @@ export class FightGame extends ScareGame {
   gainBlaster() {
     this.blaster.owned = true;
     this.blaster.refill();
+    this.gunHand = this.gunSide;
     this.flat('evne', 0.8);
-    this.say?.(this.inVR ? 'Left trigger to shoot.\nHold to charge.' : 'Click to shoot. E to hit.\nHold to charge.', 5);
+    this.say?.(this.inVR ? `${this.gunHand === 'R' ? 'Right' : 'Left'} trigger to shoot.\nHold to charge.` : 'Click to shoot. E to hit.\nHold to charge.', 5);
   }
 
   // Skjoldet lå på bakken, og nå spennes det fast på armen din. Har du det alt, blir det sterkere.
@@ -488,11 +489,42 @@ export class FightGame extends ScareGame {
   // Er sverdet lagt bort fordi høyre hånd har noe annet?
   get laidDown() { return this.bow.owned || Boolean(this.launcher?.owned) || this.banner?.side === 'R' || this.spearIn('R'); }
 
+  // Hvilken hånd pistolen hører hjemme i: den høyre når du ikke har sverd, og den venstre når høyre hånd har sverdet eller noe annet (Peder, 30.12).
+  // Det du kaster i Gun Ape PvP, ligger i den hånden som er igjen, se Throws i duellvaapen.js.
+  get gunSide() {
+    const { chapter } = this.quest ?? {};
+    const taken = this.sword.owned || this.banner?.side === 'R' || this.spearIn('R') || chapter?.throwing?.held?.R || chapter?.pipe?.owned || chapter?.handful || chapter?.arms?.fills;
+    return this.blaster.owned && !taken ? 'R' : 'L';
+  }
+
+  // Bytter pistolen hånd, slipper den det den holdt på med, og avtrekkeren må trykkes på nytt.
+  regrip() {
+    const side = this.gunSide;
+    if (side === (this.gunHand ??= 'L')) return;
+    this.gunHand = side;
+    const { blaster } = this;
+    this.chargeSound?.stop();
+    this.chargeSound = null;
+    blaster.letGo();
+    blaster.holding = blaster.close = this.racking = false;
+    this['pressFire-left'] = this['pressFire-right'] = true;
+    if (this.inVR && blaster.root.visible) this.shudder(0.5, 60, side);
+  }
+
+  // Hånden som er ledig til å lade pistolen med.
+  get offHand() { return this.gunHand === 'R' ? 'L' : 'R'; }
+
   // Har denne hånden et spyd fra bakken? Da er det den ellers holder, borte til du har kastet.
   spearIn(side) { return Boolean(this.inVR && this.loose.held && this.loose.side === side); }
 
   // Og er venstre hånd opptatt, så blasteren og skjoldet er borte?
-  get fullHands() { return this.bow.owned || Boolean(this.launcher?.owned) || this.banner?.side === 'L' || Boolean(this.quest?.chapter?.arms?.gat?.owned); }
+  get fullHands() { return this.twoHands || this.banner?.side === 'L'; }
+
+  // Er begge hendene opptatt med ett våpen?
+  get twoHands() { return this.bow.owned || Boolean(this.launcher?.owned) || Boolean(this.quest?.chapter?.arms?.gat?.owned); }
+
+  // Er pistolen lagt bort fordi hånden den er i, har noe annet?
+  get holstered() { return this.twoHands || this.banner?.side === this.gunHand || this.spearIn(this.gunHand); }
 
   // Legger en bazooka på bakken, så du kan ta den. Har du en fra før, blir den fylt.
   readyBazooka() { this.launcher ??= new ArenaBazooka(this, this.scene); }
@@ -537,9 +569,11 @@ export class FightGame extends ScareGame {
     return null;
   }
 
-  // Avtrekkeren på høyre hånd.
-  get pinching() {
-    for (const s of this.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'right') return Boolean(s.gamepad?.buttons[0]?.pressed || s.gamepad?.buttons[1]?.pressed);
+  get pinching() { return this.pinches('R'); }
+
+  // Klemmer denne hånden, med avtrekkeren eller sideknappen?
+  pinches(side) {
+    for (const s of this.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === (side === 'R' ? 'right' : 'left')) return Boolean(s.gamepad?.buttons[0]?.pressed || s.gamepad?.buttons[1]?.pressed);
     return false;
   }
 
@@ -599,7 +633,7 @@ export class FightGame extends ScareGame {
 
   // Avtrekkeren på venstre hånd, eller venstre museknapp. Et trykk skyter. Holder du inne, lader den til et stort skudd.
   pressFire() {
-    if (this.loose.held || this.launcher?.owned || this.banner?.side === 'L' || this.quest?.chapter?.pressFire?.()) return;
+    if (this.loose.held || this.launcher?.owned || (this.banner && this.banner.side === this.gunHand) || this.quest?.chapter?.pressFire?.()) return;
     if (this.bow.owned) { this.bow.holding = !this.inVR && !this.light && !this.scare && !this.trip; return; }
     if (this.light || this.scare || this.trip) return;
     if (this.dazed > 0) { if (this.blaster.owned) this.flat('klikk', 0.5); return; }
@@ -706,7 +740,7 @@ export class FightGame extends ScareGame {
   fired(how) {
     if (!how) return;
     this.flat(how === 'stor' ? 'plasmastor' : 'plasma', how === 'stor' ? 0.9 : 0.6, (0.95 + 0.1 * Math.random()) * (LOADS[this.blaster.fired]?.pitch ?? 1));
-    this.shudder(1, how === 'stor' ? 320 : 130, 'L');
+    this.shudder(1, how === 'stor' ? 320 : 130, this.gunHand);
   }
 
   // Blasteren lader opp et stort skudd, går tom, eller sluttstykket blir trukket.
@@ -717,8 +751,8 @@ export class FightGame extends ScareGame {
       this.flat(name, volume, pitch);
       if (what === 'ladet') this.flat('evne', 0.18, 1.7);
       if (this.inVR) {
-        if (what !== 'tomt') this.shudder(feel, what === 'ladet' ? 110 : what === 'ved' ? 25 : 60, 'R');
-        if (what !== 'ved' && what !== 'grep') this.shudder(feel, what === 'ladet' ? 110 : 45, 'L');
+        if (what !== 'tomt') this.shudder(feel, what === 'ladet' ? 110 : what === 'ved' ? 25 : 60, this.offHand);
+        if (what !== 'ved' && what !== 'grep') this.shudder(feel, what === 'ladet' ? 110 : 45, this.gunHand);
       }
       if (what === 'tomt') this.advise('lade', this.inVR ? 'Empty!\nSqueeze again to reload.' : this.blaster.spare ? 'Empty!\nPress R to reload.' : 'No ammo!\nUse the sword: Press E', 4);
       return;
@@ -733,28 +767,30 @@ export class FightGame extends ScareGame {
   shoot(delta, hands) {
     const { blaster } = this;
     this.nagged = Math.max(0, (this.nagged ?? 0) - delta);
-    const hand = this.inVR && !this.fullHands && !this.spearIn('L') ? hands.L : null;
+    this.regrip();
+    const { gunHand, offHand } = this;
+    const hand = this.inVR && !this.holstered ? hands[gunHand] : null;
     this.archery(delta, hands);
-    blaster.carry(delta, hand, this.inVR || this.fullHands || this.loose.held ? null : this.camera, Math.sqrt(this.big));
+    blaster.carry(delta, hand, this.inVR || this.holstered || this.loose.held ? null : this.camera, Math.sqrt(this.big), gunHand);
     if (this.eager && (blaster.ready || !(blaster.wait > 0))) {
       const up = this.eager === 'sluppet';
       this.eager = null;
       if (!this.light && !this.scare && !this.trip && !(this.dazed > 0)) this.fired(blaster.fire(this.aim));
       if (up) blaster.holding = false;
     }
-    // Høyre hånd kan ta tak i sluttstykket. Da er sverdet borte så lenge.
-    const free = this.inVR && blaster.root.visible && !this.fullHands && !this.arms.hands.R.hung;
-    this.racking = blaster.rack(free ? hands.R : null, free && this.pinching, delta);
-    if (this.racking) hands.R.hold = 1;
+    // Den andre hånden kan ta tak i sluttstykket. Er det den høyre, er sverdet borte så lenge.
+    const free = this.inVR && blaster.root.visible && this.banner?.side !== offHand && !this.arms.hands[offHand].hung;
+    this.racking = blaster.rack(free ? hands[offHand] : null, free && this.pinches(offHand), delta);
+    if (this.racking) hands[offHand].hold = 1;
     this.shieldUp(delta, hands);
     this.gather(delta, hands);
     this.takeAim(delta);
     if (blaster.charge > 0.1) {
       this.tremble = (this.tremble ?? 0) - delta;
-      if (this.tremble < 0) { this.tremble = 0.09; this.shudder(0.12 + 0.35 * blaster.charge, 60, 'L'); }
+      if (this.tremble < 0) { this.tremble = 0.09; this.shudder(0.12 + 0.35 * blaster.charge, 60, gunHand); }
     }
     // Et klikk når skuddet er stort nok, og et til når det er så stort det kan bli.
-    for (const [full, pitch] of [[0.56, 1.1], [1, 1.5]]) if ((this.charged ?? 0) < full && blaster.charge >= full) { this.shudder(0.9, 45, 'L'); this.flat('klikk', 0.45, pitch); }
+    for (const [full, pitch] of [[0.56, 1.1], [1, 1.5]]) if ((this.charged ?? 0) < full && blaster.charge >= full) { this.shudder(0.9, 45, gunHand); this.flat('klikk', 0.45, pitch); }
     this.charged = blaster.charge;
     this.sparks.fly(delta);
     this.gold.fly(delta);
@@ -803,7 +839,7 @@ export class FightGame extends ScareGame {
     // På romskipet løper du, og der er det nok med blaster og sverd (Peder, 27.12).
     kite.owned = kite.earned && !this.fullHands && !this.disguised && this.bane.key !== 'romskip' && !this.quest?.fight; // i historien er du uten, også om du har det lagret fra før
     kite.easy = rules().tough < 1;
-    kite.aimed = this.blaster.owned && this.blaster.root.visible;
+    kite.aimed = (this.gunHand === 'L' && this.blaster.owned && this.blaster.root.visible) || Boolean(this.quest?.chapter?.throws?.held.L);
     kite.worn = inVR; // på armen, og ikke styrt med en knapp
     kite.update(delta, inVR ? hands.L : null, this.camera, this.keys.has('KeyX'), Math.sqrt(this.big), { six: this.me?.figure.uniforms.uSix.value, head: this.head, forward: this.forward, free: !this.arms.hands.L.hung && !this.clinging?.L, yaw: this.body.rotation.y });
     if (kite.clicked) { kite.clicked = false; this.hitVoice(kite.middle)?.once('dunk', 0.35, undefined, 1.7); this.shudder(0.7, 70, 'L'); } // det låste seg i vakt
@@ -1622,11 +1658,12 @@ export class FightGame extends ScareGame {
     const { loose } = this;
     const { gripping } = this;
     // Høyre hånd er opptatt når den holder noe annet enn sverdet, og ingen av dem kan ta noe mens de klatrer.
-    const busy = !this.spearIn('R') && (this.laidDown || this.racking || this.blaster.wants);
+    const loads = this.racking || this.blaster.wants;
+    const busy = !this.spearIn('R') && (this.laidDown || (this.offHand === 'R' && loads));
     // Løper du på hendene forbi et spyd, griper du gulvet og ikke spydet.
     const pace = Math.hypot(this.head.x - (this.stood?.x ?? this.head.x), this.head.z - (this.stood?.z ?? this.head.z)) / Math.max(delta, 0.001);
     this.stood = { x: this.head.x, z: this.head.z, pace: THREE.MathUtils.damp(this.stood?.pace ?? 0, Math.min(pace, 6), 8, delta) };
-    const free = this.inVR && this.stood.pace < RUNNING ? { L: this.clinging?.L ? null : hands.L, R: busy || this.clinging?.R ? null : hands.R } : null;
+    const free = this.inVR && this.stood.pace < RUNNING ? { L: this.clinging?.L || (this.offHand === 'L' && loads && !this.spearIn('L')) ? null : hands.L, R: busy || this.clinging?.R ? null : hands.R } : null;
     const off = (t) => Math.hypot(t.hold.position.x - this.head.x, t.hold.position.z - this.head.z);
     let spear = this.arena && !loose.held ? loose.things.filter((t) => t.long && t.down && !t.thrown && !t.used && off(t) < (this.inVR ? 1.2 : 1.8)).sort((p, q) => off(p) - off(q))[0] : null;
     // Rådet kommer når du har ro til å følge det, ikke mens noen står og slår på deg.

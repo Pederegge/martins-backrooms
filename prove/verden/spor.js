@@ -36,7 +36,7 @@ export class Clues {
 
   get lines() {
     const [a, b, c, d] = this.said.map((s) => s.short);
-    return !a ? ['Read the', 'notes'] : d ? [`${b}, ${c}`, d] : c ? [`${a}, ${b}`, c] : b ? [a, b] : ['The house is', a];
+    return !a ? ['Look inside', 'the houses'] : d ? [`${b}, ${c}`, d] : c ? [`${a}, ${b}`, c] : b ? [a, b] : ['The house is', a];
   }
 
   // Teksten på den neste lappen, eller ingenting når alle er lest.

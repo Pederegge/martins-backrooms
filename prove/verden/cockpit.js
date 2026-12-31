@@ -333,11 +333,11 @@ export class Cockpit {
         break;
       }
     }
-    // Tommelstikkene virker også, og på skjermen er det tastene.
+    // Tommelstikkene virker også, når ingen holder i stikka. De går samme vei som den: dras de mot deg, går nesa opp. På skjermen er det tastene.
     if (game.inVR) {
-      for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) {
+      if (!stick.hold) for (const s of game.renderer.xr.getSession?.()?.inputSources ?? []) {
         const [x, y] = [s.gamepad?.axes[2] ?? 0, s.gamepad?.axes[3] ?? 0];
-        if (Math.hypot(x, y) > 0.18) want = { x, y: -y };
+        if (Math.hypot(x, y) > 0.18) want = { x, y };
       }
     } else {
       const down = (...codes) => Number(codes.some((c) => game.keys.has(c)));
@@ -439,14 +439,20 @@ export class Cockpit {
     let touched = null;
     // På skjermen ser du på den og holder knappen på musa inne, eller trykker mellomrom.
     let aimed = null;
-    if (!game.inVR && (this.mouse || clicked || game.keys.has('Space') || game.keys.has('KeyE'))) {
+    this.over = null;
+    if (!game.inVR) {
       const ray = new THREE.Ray(game.head.clone(), game.forward.clone());
-      const gaps = list.map((c) => ray.distanceToPoint(at(c)));
+      const gaps = list.map((c) => ray.distanceToPoint(at(c)) - (c === wanted ? 0.12 : 0)); // den som skal tas i nå, er lettest å treffe
       const best = gaps.indexOf(Math.min(...gaps));
-      if (gaps[best] < 0.11) aimed = list[best];
+      if (gaps[best] < 0.11) this.over = list[best];
+    }
+    if (!game.inVR && (this.mouse || clicked || game.keys.has('Space') || game.keys.has('KeyE'))) {
+      aimed = this.over;
       // Spaken flytter seg når du skyver den. Har du først tatt i den, holder du den til du slipper knappen.
       if (this.gripped === wanted && wanted?.kind === 'lever') aimed = wanted;
     }
+    // Heter knappen det samme som en på håndkontrollen, virker den også.
+    if (game.pad?.active && wanted?.kind === 'button' && game.keys.has({ a: 'Space', b: 'KeyC', c: 'KeyR', start: 'Space' }[wanted.name])) aimed = wanted;
     this.gripped = aimed;
     for (const c of list) {
       const spot = at(c);

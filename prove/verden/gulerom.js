@@ -7,11 +7,19 @@ import { BROKEN, FINISH, shared, surface } from './flater.js';
 import { loadSight, reachOf } from './bakvegg.js';
 import { Furniture } from './moebler.js';
 import { sameJson } from './samme.js';
+import { TOPS, rebuilt, remains, taller } from './veggtopp.js';
 
 export const YELLOW = 1;
 const CELLAR = [2, 3, 4]; // flis, betong og rust
 // Lysene som er lagt til i verktoy/kjeller.py: under vann, to slags nødlys og arbeidslamper.
 const GLOWS = [[0.1, 0.8, 0.85], [1, 0.5, 0.16], [1, 0.08, 0.04], [0.9, 0.95, 1]];
+// Dette mangler i lista over møbler: eskene som er stablet to i høyden, og plaststolene som står i det grunne vannet.
+const MORE = [
+  { x: 6.6, z: 31.5, turn: 3.26, wide: 0.42, deep: 0.52, high: 0.68 }, { x: 7.34, z: 23.59, turn: 3.26, wide: 0.52, deep: 0.55, high: 0.68 }, { x: 13.2, z: 16.5, turn: 0.12, wide: 0.48, deep: 0.55, high: 0.68 },
+  { x: 53.36, z: 51.5, turn: 0, wide: 0.6, deep: 0.56, high: 0.5 }, { x: 36.24, z: 49.64, turn: 0, wide: 0.6, deep: 0.6, high: 0.5 },
+];
+// Kostene har ikke noe skaft når de tegnes, bare hodet på gulvet. Boksene rundt skaftene var vegger ingen så.
+const isBroom = ({ wide, high }) => (wide === 0.406 && high === 1.198) || (wide === 1.198 && high === 0.406);
 const FAR = 9; // møbler lenger unna enn dette tegnes grovere, i meter
 const here = (path) => new URL(path, import.meta.url).href;
 
@@ -33,7 +41,7 @@ export async function furnish(bane) {
     const same = fingerprint(bane);
     if (halls.map !== same || cellar.map !== same) { console.warn('Kartet er endret. Kjør verktoy/gulerom.py og verktoy/kjeller.py for å få tilbake de nye rommene.'); return; }
     bane.sight = await loadSight(bane);
-    bane.furniture = new Furniture([...halls.boxes, ...cellar.boxes]);
+    bane.furniture = new Furniture([...halls.boxes, ...cellar.boxes, ...MORE].filter((b) => !isBroom(b)));
     bane.solidAt = (x, y, z) => bane.furniture.touches(x, y, z);
     bane.glows = cellar.lights.map(({ at: [x, y, z], glow, power }) => ({ x, y, z, rgb: GLOWS[glow], under: y < 0, power: power * 0.06 }));
   } catch (error) { console.error(error); }
@@ -48,27 +56,29 @@ const flat = (...colours) => {
 
 // Hvordan flatene ser ut i hver av de to filene. walls er bildene fra verden.js, etter romtype.
 const LOOKS = {
-  gulerom: (walls, ceiling, room) => ({
-    vegg: surface(walls[1].wall, { ...room, damp: 1, relief: 0.35, shine: 0.25 }),
-    feil: surface(walls[3].wall, { ...room, dirt: 0.4, bright: 1.5, relief: 1.1, shine: 0.3 }),
+  gulerom: (walls, ceiling, room, wall = { ...room, crown: TOPS.gulerom }) => ({
+    vegg: surface(walls[1].wall, { ...wall, damp: 1, relief: 0.35, shine: 0.25 }),
+    feil: surface(walls[3].wall, { ...wall, dirt: 0.4, bright: 1.5, relief: 1.1, shine: 0.3 }),
     gulv: surface(walls[1].floor, { ...room, damp: 2, relief: 0.8 }),
-    tak: surface(ceiling, { ...room, dirt: 0.8 }),
-    list: surface(flat([122, 102, 62]), { ...room, dirt: 0.8 }),
-    stal: surface(flat([116, 116, 108]), { ...room, dirt: 0.5 }),
+    list: surface(flat([122, 102, 62]), { ...wall, dirt: 0.8, side: THREE.DoubleSide }),
+    rester: surface(ceiling, { ...wall, dirt: 0.8, bright: 0.75, side: THREE.DoubleSide }),
   }),
-  kjeller: (walls, ceiling, room) => ({
-    vegg1: surface(walls[1].wall, { ...room, damp: 1, relief: 0.35, shine: 0.25 }),
-    vegg2: surface(walls[2].wall, { ...room, damp: 1, dirt: 0.7, bright: 1.15, relief: 0.5, shine: 1 }),
-    gulv2: surface(walls[2].floor, { ...room, dirt: 0.8, bright: 1.1, relief: 0.5, shine: 1, gloss: 0.6 }),
-    vegg3: surface(walls[3].wall, { ...room, damp: 1, dirt: 0.25, bright: 1.7, relief: 1.1, shine: 0.3 }),
-    gulv3: surface(walls[3].floor, { ...room, dirt: 0.35, bright: 1.6, relief: 1.1, shine: 0.9, gloss: 0.6 }),
-    vegg4: surface(walls[4].wall, { ...room, damp: 1, dirt: 0.5, bright: 1.7, relief: 0.8, shine: 0.9 }),
-    gulv4: surface(walls[4].floor, { ...room, dirt: 0.5, bright: 1.5, relief: 0.8, shine: 0.9, gloss: 0.6 }),
+  kjeller: (walls, ceiling, room, wall = { ...room, crown: TOPS.kjeller }) => ({
+    vegg1: surface(walls[1].wall, { ...wall, damp: 1, relief: 0.35, shine: 0.25 }),
+    vegg2: surface(walls[2].wall, { ...wall, damp: 1, dirt: 0.7, bright: 1.15, relief: 0.5, shine: 1 }),
+    gulv2: surface(walls[2].floor, { ...room, dirt: 0.8, bright: 1.1, relief: 0.5, shine: 1, gloss: 0.6, ponds: 0.49 }),
+    vegg3: surface(walls[3].wall, { ...wall, damp: 1, dirt: 0.25, bright: 1.7, relief: 1.1, shine: 0.3 }),
+    gulv3: surface(walls[3].floor, { ...room, dirt: 0.35, bright: 1.6, relief: 1.1, shine: 0.9, gloss: 0.6, ponds: 0.49 }),
+    vegg4: surface(walls[4].wall, { ...wall, damp: 1, dirt: 0.5, bright: 1.7, relief: 0.8, shine: 0.9 }),
+    gulv4: surface(walls[4].floor, { ...room, dirt: 0.5, bright: 1.5, relief: 0.8, shine: 0.9, gloss: 0.6, ponds: 0.49 }),
     stripe: surface(flat([38, 84, 88]), { ...room, dirt: 0.8, shine: 0.6 }),
     kant: surface(flat([176, 184, 172]), { ...room, dirt: 0.9 }),
     ...Object.fromEntries(GLOWS.map((rgb, i) => [`glod${i}`, glowing(rgb)])),
   }),
 };
+
+// Takplatene og stålet de lå i. De er i fila, men de sto i veien for romvesenene som kikker ned på deg. I stedet henger det bare rester langs veggene, se veggtopp.js.
+const GONE = ['tak', 'stal'];
 
 // Bildene av betong og blikk dekker mer enn de to meterne det ble regnet med i Blender.
 const STRETCH = { vegg4: [2 / 2.4, 2 / 2.4], vegg3: [2 / 3.6, 2 / 3.6], feil: [2 / 3.6, 2 / 3.6], gulv3: [2 / 3, 2 / 3], gulv4: [2 / 3, 2 / 3] };
@@ -112,6 +122,7 @@ function unpacked(packed) {
   return new THREE.BufferAttribute(out, 3);
 }
 
+const MODELS = { gulerom: 'gulerom-3', kjeller: 'kjeller' }; // døra til lobbyen er flyttet i den første, og stua er gjort lengre, se verktoy/flyttdor.cjs og verktoy/storrelobby.cjs
 const files = {};
 const users = {}; // så mange baner bruker bildene nå
 
@@ -127,27 +138,33 @@ function load(name, renderer, walls, lamps) {
       return map;
     };
     const [gltf, ceiling, things, light, blink, thingLight, thingBlink] = await Promise.all([
-      new GLTFLoader().loadAsync(here(`./modeller/${name}.glb`)), loader.loadAsync(here('../room/ceiling.webp')),
+      new GLTFLoader().loadAsync(here(`./modeller/${MODELS[name]}.glb`)), name === 'gulerom' ? loader.loadAsync(here('../room/ceiling.webp')) : null,
       picture('ting', true, true), picture('lys'), picture('blink'), picture('ting-lys'), picture('ting-blink'),
     ]);
-    Object.assign(ceiling, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+    if (ceiling) Object.assign(ceiling, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
     const tinted = name === 'kjeller';
     const looks = LOOKS[name](walls, ceiling, { baked: [light, blink], tinted });
     const ting = surface(things, { baked: [thingLight, thingBlink], tinted, dirt: 0.25, bright: tinted ? 1.25 : 1 });
     const meshes = [];
     const pieces = {};
     gltf.scene.updateMatrixWorld(true);
+    let rest = null;
+    if (ceiling) gltf.scene.traverse((o) => { if (o.isMesh && o.material.name === 'vegg') rest = remains(o.geometry, TOPS[name]); });
+    if (rest) meshes.push({ name: 'rester', near: rest.tiles, look: looks.rester, cells: reachOf(rest.tiles) });
     gltf.scene.traverse((o) => {
-      if (!o.isMesh) return;
-      const { uv, position } = o.geometry.attributes;
+      if (!o.isMesh || GONE.includes(o.material.name)) return;
+      const { position } = o.geometry.attributes;
       if (position.normalized) {
         o.geometry.setAttribute('position', unpacked(position));
         // Ytterkantene fra fila gjelder de pakkede tallene. Står de igjen, blir veggene borte når du snur deg.
         o.geometry.computeBoundingBox();
         o.geometry.computeBoundingSphere();
       }
+      if (/^(vegg|feil)/.test(o.material.name)) o.geometry = taller(o.geometry, TOPS[name]);
+      if (rest && o.material.name === 'list') o.geometry = rebuilt(o.geometry, rest.bars);
       if (tinted) tint(o.geometry, lamps);
       const look = looks[o.material.name];
+      const { uv } = o.geometry.attributes;
       // Bildene til veggene er lagret opp ned i forhold til det Blender skriver.
       const [wide, tall] = STRETCH[o.material.name] ?? [1, 1];
       if (look) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * wide, (1 - uv.getY(i)) * tall);
@@ -164,7 +181,7 @@ function load(name, renderer, walls, lamps) {
       for (const g of [p.near, p.far]) { g.translate(-p.at.x, -p.at.y, -p.at.z); g.computeBoundingSphere(); }
       meshes.push(p);
     }
-    return { meshes, maps: [things, light, blink, thingLight, thingBlink] };
+    return { meshes, maps: [...(ceiling ? [ceiling] : []), things, light, blink, thingLight, thingBlink] };
   })();
   files[name].catch(() => { files[name] = null; });
   return files[name];
@@ -179,10 +196,10 @@ function place({ name, near, far, at, look, cells }) {
 }
 
 // Svarer med formene, eller null når de ikke kan hentes. release() gir minnet tilbake når man går videre til neste bane.
-export async function madeRooms(name, renderer, walls, lamps) {
+export async function madeRooms(name, renderer, walls, lamps, behind = false) {
   try {
     const { meshes, maps } = await load(name, renderer, walls, lamps);
-    for (const map of maps) { renderer.initTexture(map); await new Promise((next) => setTimeout(next)); } // ett om gangen, så det ikke hakker
+    if (!behind) for (const map of maps) { renderer.initTexture(map); await new Promise((next) => setTimeout(next)); } // ett om gangen, så det ikke hakker
     users[name] = (users[name] ?? 0) + 1;
     return { meshes: meshes.map(place), release() { if (!--users[name]) for (const map of maps) map.dispose(); } };
   } catch (error) {

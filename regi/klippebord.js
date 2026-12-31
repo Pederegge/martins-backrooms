@@ -6,6 +6,7 @@ import { loadMap } from '../verden/bane.js';
 import { Director, LIMITS, along, fastest, near } from '../verden/regi.js';
 import { setting } from '../verden/innstillinger.js';
 import { fovOf, mmOf } from './felles.js';
+import { Lens, STOPS, focusAt, spread } from './fokus.js';
 import { SCENES } from './scener.js';
 
 const LENSES = [14, 18, 24, 35, 50, 85, 135];
@@ -33,7 +34,8 @@ const undone = { back: [], next: [] };
 
 // --- Klippene ---
 
-const fresh = () => ({ v: 1, film: scene.film, clips: takes.map((s, i) => ({ take: i, in: 0, out: s.long, join: 'dark', cam: null })) });
+const whole = (i) => scene.clip?.(takes[i].long) ?? { take: i, in: 0, out: takes[i].long, join: 'dark', cam: null };
+const fresh = () => ({ v: 1, film: scene.film, clips: takes.map((s, i) => whole(i)) });
 const longOf = (c) => c.out - c.in;
 const startOf = (i) => edit.clips.slice(0, i).reduce((sum, c) => sum + longOf(c), 0);
 const total = () => startOf(edit.clips.length);
@@ -46,7 +48,8 @@ const under = (t) => { let i = 0; while (i < edit.clips.length - 1 && startOf(i 
 function valid(e) {
   const n = Number.isFinite;
   return e?.v === 1 && e.film === scene.film && Array.isArray(e.clips) && e.clips.length > 0 && e.clips.every((c) => takes[c.take] && n(c.in) && n(c.out) && c.in >= 0 && c.out > c.in && ['cut', 'dark'].includes(c.join)
-    && (c.cam === null || (Array.isArray(c.cam?.keys) && c.cam.keys.length > 0 && c.cam.keys.every((k) => ['t', 'x', 'y', 'z', 'yaw', 'pitch', 'roll', 'fov'].every((p) => n(k[p]))))));
+    && (c.cam === null || (Array.isArray(c.cam?.keys) && c.cam.keys.length > 0 && c.cam.keys.every((k) => ['t', 'x', 'y', 'z', 'yaw', 'pitch', 'roll', 'fov'].every((p) => n(k[p])))))
+    && (!c.focus || (n(c.focus.stop) && Array.isArray(c.focus.keys) && c.focus.keys.length > 0 && c.focus.keys.every((k) => n(k.t) && n(k.over) && k.at?.length === 3 && k.at.every(n)))));
 }
 
 function store() {
@@ -96,20 +99,85 @@ function go(t, follow = true) {
 const playing = () => !director.held;
 function play() {
   if (now() > total() - 0.1) go(0);
-  game.context?.resume?.();
-  game.sound?.context?.resume?.();
+  if (!scene.quiet) { game.context?.resume?.(); game.sound?.context?.resume?.(); }
   director.held = false;
+  hear();
   draw();
 }
 function stop() {
   if (!playing()) return;
   director.held = true;
+  track?.pause();
   director.thaw();
   game.sound?.context?.suspend?.();
   game.hush?.();
   film.hush();
   if (film.shot) chosen = under(now());
   draw();
+}
+
+// Lyden til scenen er ett opptak som følger handlingen.
+const track = scene.sound ? Object.assign(new Audio(scene.sound), { preload: 'auto' }) : null;
+function hear() {
+  if (!track) return;
+  const [i, t] = [under(now()), now()];
+  const at = edit.clips[i].in + t - startOf(i);
+  if (at >= (track.duration || Infinity)) { track.pause(); return; }
+  if (Math.abs(track.currentTime - at) > 0.12 && !track.seeking) track.currentTime = at;
+  if (track.paused) track.play().catch(() => {});
+}
+
+// --- Fokus ---
+
+let lens = null;      // tegner dybdeskarpheten, for scener som har den
+let choosing = false; // det neste trykket i bildet velger hva som skal være skarpt
+let peaks = 0;        // så lenge vises de skarpe kantene, i millisekunder fra start
+const eye = new THREE.Vector3();
+const depthOf = ([x, y, z]) => Math.max(0.12, eye.set(x, y, z).sub(game.head).dot(game.forward));
+const shownClip = () => director.clip ?? clip();
+const shownAt = () => (film.shot?.clips ? film.shot.clips[0].in + film.time - film.from : 0);
+const sharpAt = (c = shownClip(), t = shownAt()) => focusAt(c.focus, t, depthOf);
+const shift_ = (c, t) => c.focus.keys.findLast((k) => k.t <= t + SAME) ?? c.focus.keys[0]; // skiftet som gjelder nå
+
+function focusing(what, how) {
+  if (playing()) stop();
+  change(`fokus ${what}`, () => how(clip().focus, shift_(clip(), inTake())));
+  peaks = performance.now() + 1500;
+  picture(chosen);
+  draw();
+}
+const nameOf = (at) => Object.entries(scene.marks ?? {}).find(([, p]) => p.every((v, i) => Math.abs(v - at[i]) < 0.001))?.[0] ?? 'Valgt i bildet';
+
+// Et sted i bildet blir et sted i rommet, så det holder seg skarpt når kameraet flytter seg.
+function pickAt(e) {
+  const box = touch.getBoundingClientRect();
+  const [x, y] = [(e.clientX - box.left) / box.width, 1 - (e.clientY - box.top) / box.height];
+  const away = lens.away(x, y);
+  choosing = false;
+  if (!away || away > 150) { tip('Der er det ingenting å stille skarpt på.'); draw(); return; }
+  const ray = new THREE.Vector3(x * 2 - 1, y * 2 - 1, 0.5).unproject(game.camera).sub(game.head).normalize();
+  const at = ray.multiplyScalar(away / ray.dot(game.forward)).add(game.head).toArray().map((v) => Number(v.toFixed(3)));
+  focusing('sted', (_, k) => { k.at = at; });
+}
+
+function focusPanel() {
+  const c = clip();
+  const t = inTake();
+  const { focus } = c;
+  const k = shift_(c, t);
+  const i = focus.keys.indexOf(k);
+  const box = make('section', {}, make('h2', {}, 'Fokus', make('small', { textContent: `skarpt på ${num(sharpAt(c, t), 2)} m` })));
+  box.append(make('p', { className: 'quiet', textContent: choosing ? 'Klikk på det som skal være skarpt.' : i ? `Skifte ${i} begynner på ${num(startOf(chosen) + k.t - c.in)} s. Dra den blå prikken på tidslinja for å flytte det.` : focus.keys.length > 1 ? 'Fokus fra starten av klippet.' : 'Samme fokus hele klippet. Gå til et annet sekund og trykk Skift fokus her.' }),
+    make('div', { className: 'row' }, pressed(button('Velg i bildet', () => { stop(); choosing = !choosing; draw(); }), choosing),
+      ...Object.entries(scene.marks ?? {}).map(([name, at]) => pressed(button(name, () => focusing('sted', (_, k) => { k.at = [...at]; })), nameOf(k.at) === name))),
+    make('div', { className: 'row' },
+      button('Skift fokus her', () => { focusing('skifte', (f, k) => { f.keys.push({ t: inTake(), at: [...k.at], over: 1.5 }); f.keys.sort((a, b) => a.t - b.t); }); choosing = true; draw(); }, { title: 'F', disabled: focus.keys.some((o) => Math.abs(o.t - t) < SAME) }),
+      button('Slett skiftet', () => focusing('slett', (f, k) => { f.keys.splice(f.keys.indexOf(k), 1); }), { disabled: !i })));
+  if (i) box.append(range('Varighet', 0, 6, 0.1, k.over, (v) => `${num(v)} s`, (v) => focusing('fart', () => { k.over = v; })));
+  const near_ = STOPS.reduce((a, b, n) => (Math.abs(Math.log(b / focus.stop)) < Math.abs(Math.log(STOPS[a] / focus.stop)) ? n : a), 0);
+  box.append(range('Blender', 0, STOPS.length - 1, 1, near_, (v) => `f/${num(STOPS[v], STOPS[v] % 1 ? 1 : 0)}`, (v) => focusing('blender', (f) => { f.stop = STOPS[v]; })));
+  if (worn) for (const e of box.querySelectorAll('input, button')) e.disabled = true;
+  return box;
 }
 
 // --- Kameraet ---
@@ -121,7 +189,7 @@ function pose() {
   gaze.setFromRotationMatrix(camera.matrixWorld);
   return { x: head.x, y: head.y, z: head.z, yaw: gaze.y, pitch: gaze.x, roll: gaze.z, fov: camera.fov };
 }
-const keyHere = () => { const c = clip().cam; if (!c) return null; return c.keys.length === 1 ? c.keys[0] : c.keys.find((k) => Math.abs(k.t - inTake()) < SAME) ?? null; };
+const keyHere = () => { const c = clip().cam; if (!c) return null; return c.keys.length === 1 ? c.keys[0] : c.keys.find((k) => Math.abs(k.t - inTake()) < SAME) ?? (inTake() > c.keys.at(-1).t ? c.keys.at(-1) : inTake() < c.keys[0].t ? c.keys[0] : null); }; // utenfor punktene står kameraet på det nærmeste
 
 // Kameraet er ditt fra nå. Uten bevegelse står det der du ser fra nå.
 function own() {
@@ -155,6 +223,10 @@ function steer(what, how) {
   picture(chosen);
   draw();
 }
+
+// Linsa er den samme i hele klippet, med mindre du har valgt å zoome.
+const zooms = (cam) => cam.zoom ?? cam.keys.some((k) => Math.abs(k.fov - cam.keys[0].fov) > 0.01);
+function lensTo(how) { steer('linse', (k) => { const { cam } = clip(); const fov = fovOf(how(mmOf(k.fov))); for (const o of zooms(cam) ? [k] : cam.keys) o.fov = fov; }); }
 
 // Tar med seg bevegelsen filmen har fra før, som punkter du kan flytte.
 function takeOver() {
@@ -221,6 +293,7 @@ function judge(c) {
   if (cam.soft && f.move > 0.01 && cam.vr !== 'still') why.push(cam.vr === 'glide' ? 'Farten er jevn i brillene.' : 'Myk start og stopp kan kjennes i magen. Jevn fart er tryggere.');
   if (cam.keys.some((k) => Math.abs(k.roll) > 0.01)) why.push('Bildet er skjevt bare på skjerm.');
   if (cam.keys.some((k) => mmOf(k.fov) > 28) ) why.push(cam.follow ? `Brillene har ingen linse. Der flyttes du nærmere ${cam.follow} i stedet.` : 'Brillene har ingen linse, så alt ser lenger unna ut der. Følg en ape, så flyttes du nærmere.');
+  if (c.focus?.keys.length > 1) why.push('Brillene kan ikke skifte fokus i rommet. Der blir bare det som er på skjermene, uskarpt.');
   return { fine: !why.length, why };
 }
 
@@ -257,11 +330,14 @@ function panel() {
   }
   parts.push(camera);
 
+  if (c.focus) parts.push(focusPanel());
+
   const lens = make('section', {}, make('h2', {}, 'Linse', make('small', { textContent: 'fullformat' })));
   const mm = mmOf(p.fov);
-  const put = (v) => steer('linse', (k) => { k.fov = fovOf(v); });
+  const put = (v) => lensTo(() => v);
   lens.append(range('Linse', 0, 1, 0.002, Math.log(mm / 12) / Math.log(150 / 12), (v) => `${Math.round(12 * (150 / 12) ** v)} mm`, (v) => put(12 * (150 / 12) ** v)),
     make('div', { className: 'row lenses' }, ...LENSES.map((v) => pressed(button(String(v), () => put(v)), Math.abs(v - mm) < 0.5))),
+    ...(cam?.keys.length > 1 ? [make('div', { className: 'row' }, ...[[false, 'Samme linse hele klippet'], [true, 'Zoom']].map(([z, text]) => pressed(button(text, () => { change('zoom', () => { cam.zoom = z; if (!z) for (const k of cam.keys) k.fov = p.fov; judge(c); }); rebuild(); }), zooms(cam) === z)))] : []),
     range('Skjevt', -20, 20, 0.5, p.roll * DEG, (v) => `${num(v)}°`, (v) => steer('skjevt', (k) => { k.roll = v / DEG; })));
   const names = Object.keys(director.named);
   if (names.length) {
@@ -392,6 +468,13 @@ function line() {
       d.dataset.key = n;
       e.append(d);
     }
+    for (const [n, k] of (c.focus?.keys ?? []).entries()) if (n && k.t >= c.in - 0.01 && k.t <= c.out + 0.01) {
+      const d = make('i', { className: `focus${on && k === shift_(c, inTake()) ? ' on' : ''}`, title: `Fokus skifter til: ${nameOf(k.at)}. Dra for å flytte det i tid.` });
+      d.style.left = `${clamp((k.t - c.in) * perSecond, 0, longOf(c) * perSecond - 12)}px`;
+      d.style.width = `${Math.max(12, Math.min(k.over, c.out - k.t) * perSecond)}px`;
+      d.dataset.focus = n;
+      e.append(d);
+    }
     return e;
   }), ...edit.clips.slice(1).map((c, n) => {
     const i = n + 1;
@@ -410,7 +493,7 @@ $('line').addEventListener('pointerdown', (e) => {
   stop();
   const box = e.target.closest('.clip');
   const i = box ? Number(box.dataset.i) : null;
-  const { trim, key: point } = e.target.dataset;
+  const { trim, key: point, focus: shifts } = e.target.dataset;
   $('line').setPointerCapture(e.pointerId);
   if (i !== null) chosen = i;
   if (trim) { const c = clip(); pull = { trim, x: e.clientX, was: c[trim], per: perSecond }; } else if (point !== undefined) {
@@ -418,6 +501,11 @@ $('line').addEventListener('pointerdown', (e) => {
     const k = c.cam.keys[point];
     pull = { k, x: e.clientX, was: k.t, per: perSecond };
     go(startOf(i) + clamp(k.t - c.in, 0, longOf(c) - 0.002), false);
+    return;
+  } else if (shifts !== undefined) {
+    const k = clip().focus.keys[shifts];
+    pull = { f: k, x: e.clientX, was: k.t, per: perSecond };
+    go(startOf(i) + clamp(k.t - clip().in, 0, longOf(clip()) - 0.002), false);
     return;
   } else pull = { scrub: true };
   if (pull.scrub) scrub(e);
@@ -436,6 +524,13 @@ $('line').addEventListener('pointermove', (e) => {
     go(startOf(chosen) + clamp(pull.k.t - c.in, 0, longOf(c) - 0.002), false);
     return;
   }
+  if (pull.f) {
+    const { keys } = c.focus;
+    const n = keys.indexOf(pull.f);
+    change('flytt fokus', () => { pull.f.t = clamp(pull.was + by, Math.max(c.in, keys[n - 1].t) + 0.1, Math.min(c.out, keys[n + 1]?.t ?? Infinity) - 0.1); });
+    go(startOf(chosen) + clamp(pull.f.t - c.in, 0, longOf(c) - 0.002), false);
+    return;
+  }
   pull.moved = true;
   change('trim', () => {
     if (pull.trim === 'in') c.in = clamp(pull.was + by, 0, c.out - SHORTEST);
@@ -445,9 +540,9 @@ $('line').addEventListener('pointermove', (e) => {
 });
 const letGo = () => {
   if (!pull) return;
-  const { trim, moved, k } = pull;
+  const { trim, moved, k, f } = pull;
   pull = null;
-  if (k) { judge(clip()); draw(); } else if (moved) { judge(clip()); rebuild(trim === 'in' ? startOf(chosen) : startOf(chosen + 1) - 0.002); picture(chosen); }
+  if (f) draw(); else if (k) { judge(clip()); draw(); } else if (moved) { judge(clip()); rebuild(trim === 'in' ? startOf(chosen) : startOf(chosen + 1) - 0.002); picture(chosen); }
 };
 $('line').addEventListener('pointerup', letGo);
 $('line').addEventListener('pointercancel', letGo);
@@ -490,7 +585,7 @@ function bank() {
   const box = $('box');
   box.replaceChildren(make('h2', { textContent: 'Legg til et bilde etter klippet du er på' }), make('div', { className: 'bank' }, ...takes.map((s, i) => {
     const b = button(`${scene.takes[i]}, ${num(s.long)} s`, () => {
-      change('legg til', () => { edit.clips.splice(chosen + 1, 0, { take: i, in: 0, out: s.long, join: 'dark', cam: null }); });
+      change('legg til', () => { edit.clips.splice(chosen + 1, 0, whole(i)); });
       box.close();
       rebuild(startOf(chosen + 1));
     });
@@ -505,8 +600,11 @@ function bank() {
 const pictureOf = (c) => `${c.take} ${c.in.toFixed(2)} ${JSON.stringify(c.cam?.keys[0] ?? null)}`;
 function snap() {
   const small = make('canvas', { width: 256, height: 144 });
+  const were = peaks;
+  peaks = 0;
   game.renderer.render(game.scene, game.camera);
   small.getContext('2d').drawImage(game.renderer.domElement, 0, 0, 256, 144);
+  peaks = were;
   return small.toDataURL('image/jpeg', 0.7);
 }
 let soon = 0;
@@ -532,10 +630,10 @@ function shift(right, up, ahead) {
 }
 const reach = () => { // langt fra apene flytter hvert drag mer
   const all = Object.values(director.named).map((a) => { const p = a.at(0, 0.7, 0); return Math.hypot(p.x - game.head.x, p.y - game.head.y, p.z - game.head.z); });
-  return clamp(all.length ? Math.min(...all) : 20, 0.6, 20);
+  return clamp(all.length ? Math.min(...all) : 20, scene.marks ? 0.3 : 0.6, 20);
 };
 let hold = null;
-touch.addEventListener('pointerdown', (e) => { stop(); if (worn) { tip('Bytt til Skjerm for å flytte kameraet.'); return; } touch.focus(); hold = [e.clientX, e.clientY]; touch.setPointerCapture(e.pointerId); touch.classList.add('moving'); });
+touch.addEventListener('pointerdown', (e) => { stop(); if (worn) { tip('Bytt til Skjerm for å flytte kameraet.'); return; } touch.focus(); if (choosing) { pickAt(e); return; } hold = [e.clientX, e.clientY]; touch.setPointerCapture(e.pointerId); touch.classList.add('moving'); });
 touch.addEventListener('pointermove', (e) => {
   if (!hold) return;
   const [dx, dy] = [e.clientX - hold[0], e.clientY - hold[1]];
@@ -550,7 +648,7 @@ touch.addEventListener('pointercancel', free);
 touch.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (worn) { tip('Bytt til Skjerm for å flytte kameraet.'); return; }
-  if (e.altKey || e.ctrlKey) steer('linse', (k) => { k.fov = fovOf(clamp(mmOf(k.fov) * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), 12, 150)); });
+  if (e.altKey || e.ctrlKey) lensTo((mm) => clamp(mm * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), 12, 150));
   else shift(e.shiftKey ? 0 : e.deltaX * 0.0012 * reach(), 0, -e.deltaY * 0.0012 * reach());
 }, { passive: false });
 
@@ -566,6 +664,7 @@ addEventListener('keydown', (e) => {
       Space: () => (playing() ? stop() : play()), KeyK: () => { stop(); if (!worn) { change('punkt', () => { own(); addKey(); judge(clip()); }); draw(); } }, KeyC: split, Home: () => { stop(); go(0); }, End: () => { stop(); go(total()); },
       ArrowLeft: () => { stop(); go(now() - (e.shiftKey ? 1 : 1 / 25)); }, ArrowRight: () => { stop(); go(now() + (e.shiftKey ? 1 : 1 / 25)); },
       Backspace: remove, Delete: remove,
+      KeyF: () => $('side').querySelector('[title=F]:not(:disabled)')?.click(),
     }[e.code];
     if (e.metaKey || e.ctrlKey) { if (e.code === 'KeyZ') { e.preventDefault(); (e.shiftKey ? () => step(undone.next, undone.back) : () => step(undone.back, undone.next))(); } if (e.code === 'KeyS') { e.preventDefault(); save(); } } else if (act) { e.preventDefault(); act(); } else if (WALK[e.code]) { e.preventDefault(); if (!DOWN.size) walk(); DOWN.add(e.code); }
   }
@@ -609,7 +708,7 @@ $('file').addEventListener('change', async () => {
 });
 
 for (const [id, on] of Object.entries({
-  undo: () => step(undone.back, undone.next), redo: () => step(undone.next, undone.back), open: () => $('file').click(), save,
+  again: () => { change('på nytt', () => { edit = fresh(); chosen = 0; }); rebuild(0); picture(0); }, undo: () => step(undone.back, undone.next), redo: () => step(undone.next, undone.back), open: () => $('file').click(), save,
   first: () => { stop(); go(0); }, play: () => (playing() ? stop() : play()), split, add: () => { stop(); bank(); }, earlier: () => moves(-1), later: () => moves(1), remove,
   asscreen: () => wears(false), asworn: () => wears(true),
 })) $(id).addEventListener('click', on);
@@ -641,6 +740,9 @@ function draw() {
 // --- Start ---
 
 async function begin() {
+  document.title = `${scene.name}, klippebordet`;
+  $('films').replaceChildren(...Object.entries(SCENES).map(([k, s]) => make('option', { value: k, textContent: s.name, selected: s === scene })));
+  $('films').onchange = () => { location.search = `?film=${$('films').value}`; };
   const bane = await loadMap(scene.map);
   game = new HuntGame($('view'));
   game.lock = () => {}; // musa er fri her
@@ -648,22 +750,35 @@ async function begin() {
   game.onBroken = (error) => { throw error; };
   game.resume = scene.trip;
   await game.open(bane);
-  while (game.travelling || game.readying || !game.quest?.chapter) await wait(100);
+  while (game.travelling || game.readying || !game.quest || scene.ready?.(game) === false) await wait(100);
   await wait(500);
   film = await scene.start(game, wait);
   takes = [...film.shots];
   try { edit = JSON.parse(KEPT.getItem(STORE)); } catch { edit = null; }
-  if (!valid(edit)) edit = fresh();
+  if (!valid(edit) || (scene.before && JSON.stringify(edit.clips) === JSON.stringify([scene.before(takes[0].long)]))) edit = fresh();
   director = new Director(film, edit, { wears: () => worn });
+  film.director = director;
   director.held = true;
   film.wantsOut = () => false;
-  film.finish = () => { director.held = true; film.time = film.long - 0.001; stop2(); };
+  film.finish = () => { director.held = true; track?.pause(); film.time = film.long - 0.001; stop2(); };
   const { update } = Object.getPrototypeOf(film);
   film.update = function (delta) {
     update.call(film, delta);
-    if (director.held) { game.veil.visible = false; game.note.visible = false; }
+    if (director.held) { game.veil.visible = false; game.note.visible = false; } else hear();
     if (worn && !game.inVR) { game.camera.fov = WORN; game.camera.updateProjectionMatrix(); }
   };
+  if (scene.marks) {
+    lens = new Lens(game.renderer);
+    const paint = game.renderer.render.bind(game.renderer);
+    game.renderer.render = (what, camera) => {
+      const c = shownClip();
+      const mm = mmOf(game.camera.fov);
+      const free = what === game.scene && !game.renderer.getRenderTarget() && c?.focus && film.shot;
+      if (what === game.scene) film.sets?.(free && worn ? clamp(40 * spread(depthOf(scene.marks.Skjermen), sharpAt(), mmOf(c.cam?.keys[0].fov ?? 40), c.focus.stop), 0, 1) : 0);
+      if (!free || worn) { paint(what, camera); return; }
+      lens.draw(paint, what, camera, { focus: sharpAt(), mm, stop: c.focus.stop, peak: playing() ? 0 : clamp((peaks - performance.now()) / 400, 0, 1) });
+    };
+  }
   game.quest.finale = film;
   while (!film.ready()) await wait(50);
   film.placed = true;
@@ -679,13 +794,12 @@ async function begin() {
   }
   rebuild(0);
   $('cover').remove();
-  $('title').textContent = scene.name;
   store();
   game.sound?.context?.suspend?.();
   tip('Dra i bildet for å dreie kameraet. Rull for å gå nærmere.');
   setInterval(() => { if (playing()) { const i = under(now()); if (i !== chosen) { chosen = i; draw(); } else needle(); } }, 40);
   new ResizeObserver(draw).observe($('line'));
-  window.klippebord = { game, film, director, get edit() { return edit; }, go, play, stop, get now() { return now(); } };
+  window.klippebord = { game, film, director, get edit() { return edit; }, go, play, stop, get now() { return now(); }, lens };
 }
 function stop2() { game.sound?.context?.suspend?.(); film.hush(); draw(); }
 begin().catch((error) => { console.error(error); $('loading').textContent = `Klippebordet startet ikke: ${error.message}. Last siden på nytt.`; });

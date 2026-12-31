@@ -23,8 +23,8 @@ function shelf() {
   return mergeGeometries([kind(half([[0.5, 0], [0.49, 0.07], [0.3, 0.18], [0, 0.24]]), 1), kind(half([[0, -0.12], [0.5, 0]]), 2)]);
 }
 
-// jungle er jungelen, og sites er { x, z, r } for hver stamme.
-export function mushrooms(jungle, sites, instanced, done) {
+// jungle er jungelen, og sites er { x, z, r } for hver stamme. log er en stokk som ligger på tvers, der man står: { x, y, z, thick }.
+export function mushrooms(jungle, sites, instanced, done, log = null) {
   const { bane } = jungle;
   const [caps, shelves, glows] = [[], [], []];
   sites.forEach(({ x, z, r }, i) => {
@@ -51,6 +51,13 @@ export function mushrooms(jungle, sites, instanced, done) {
       shelves.push([[x + Math.cos(turn) * thick, base + up, z + Math.sin(turn) * thick, roll(i + k * 1.1)], [0.3 + 0.34 * roll(i + k * 5.1), Math.PI / 2 - turn, 0, 0]]);
     }
   });
+  if (log) for (let i = 0; i < 13; i++) {
+    // Små hyller i flokk på siden mot deg, og tuster med sopp oppå.
+    const x = log.x - 4.6 + 9.2 * ((i * 0.618) % 1);
+    const wide = 0.33 * log.thick;
+    for (let k = 0; k < 3; k++) shelves.push([[x + (k - 1) * 0.13, log.y + wide * (0.05 + 0.42 * roll(i + k * 2.1)), log.z + wide * 0.9, roll(i * 1.3 + k)], [0.12 + 0.13 * roll(i + k * 4.4), 0.5 * (roll(i + k) - 0.5), 0, 0]]);
+    if (i % 2) for (let k = 0; k < 4; k++) caps.push([[x + 0.5 + 0.22 * (roll(i + k * 1.9) - 0.5), log.y + wide * 0.9, log.z + 0.16 * (roll(i + k * 2.7) - 0.5), roll(i + k * 4.1)], [0.05 + 0.08 * roll(i + k * 3.7), k, 0, 0]]);
+  }
   const vertex = `attribute vec4 place, extra; attribute float kind; varying float vKind;
     void main() {
       float s = sin(extra.y), c = cos(extra.y);

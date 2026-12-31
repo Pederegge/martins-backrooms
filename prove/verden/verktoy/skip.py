@@ -503,102 +503,125 @@ def blade(k, look, root, tip, at=(0, 0, 0), turn=(0, 0, 0), lift=0.0, **more):
     return k._add(build, at, turn, look, **more)
 
 
+def wing(k, look, rows, at=(0, 0, 0), turn=(0, 0, 0), lift=0.0, **more):
+    """En buet vinge gjennom flere tverrsnitt: (x, y, z foran, z bak, tykkelse). Rund foran og tynn bak."""
+    def build(m):
+        rings = []
+        for x, y, fore, aft, thick in rows:
+            rings.append([m.verts.new((x, y + h * thick / 2 + math.copysign(lift, h) * (h != 0), fore + t * (aft - fore))) for t, h in ((0, 0), (.04, .6), (.16, .95), (.4, 1), (.75, .6), (1, .1), (1, -.1), (.75, -.6), (.4, -1), (.16, -.95), (.04, -.6))])
+        n = len(rings[0])
+        for p, q in zip(rings, rings[1:]):
+            for i in range(n):
+                j = (i + 1) % n
+                m.faces.new([p[i], p[j], q[j], q[i]])
+        m.faces.new(rings[0])
+        m.faces.new(rings[-1][::-1])
+        bmesh.ops.recalc_face_normals(m, faces=m.faces[:])
+    more.setdefault('smooth', True)
+    return k._add(build, at, turn, look, **more)
+
+
 def thruster(k, lamp, s):
-    """Den store motoren på siden: luftinntak foran, ribber, og en dyse med kronblader bak."""
+    """Den runde motoren bak på siden: en tykk pære med gitter foran og en kort dyse bak."""
     at = (s * 1.62, -.74, 0)
-    lying = (PI / 2, 0, 0)
-    # y i profilen er -z her, så inntaket ligger øverst i lista.
-    k.lathe('hull', [(.5, -3.2), (.6, -2.6), (.63, -1.6), (.63, .0), (.6, .5), (.57, .62), (.5, .62), (.47, .45), (.44, .1), (.0, .1)], at, (-PI / 2, 0, 0), sides=28)
-    k.lathe('orange', [(.632, -.32), (.644, -.3), (.644, -.12), (.632, -.1)], at, (-PI / 2, 0, 0), sides=28)
-    k.lathe('dark', [(.634, -1.95), (.655, -1.9), (.655, -1.35), (.634, -1.3)], at, (-PI / 2, 0, 0), sides=28)
-    with k.inside((at[0], at[1], -.12)):
-        k.lathe('steel', [(0, .34), (.05, .3), (.12, .1), (.14, 0)], (0, 0, 0), (-PI / 2, 0, 0), sides=16)
-        for i in range(12):
-            k.box('iron', (.33, .012, .1), (.27 * math.cos(i * PI / 6), .27 * math.sin(i * PI / 6), .02), (0, 0, i * PI / 6), bevel=.003)
-    lamp.lathe('lamp', [(.452, .0), (.462, .02), (.452, .04)], (at[0], at[1], -.36), lying, sides=24)
-    for i in range(14):
-        a = i * math.tau / 14
-        with k.inside((at[0], at[1], 3.2), (0, 0, a)):
-            k.box('dark', (.05, .2, .72), (.47, 0, .3), (0, -.16, 0), bevel=.012)
-    k.lathe('iron', [(.5, 0), (.52, .1), (.5, .2), (.42, .24), (.4, .1), (0, .1)], (at[0], at[1], 3.05), lying, sides=24)
+    ahead, lying = (-PI / 2, 0, 0), (PI / 2, 0, 0)
+    # y i profilen er -z her, så forsiden ligger øverst i lista.
+    k.lathe('leaf', [(.5, -3.2), (.62, -2.95), (.73, -2.4), (.76, -1.9), (.7, -1.4), (.56, -1.08), (.47, -1.0), (.44, -1.1), (.42, -1.4), (0, -1.4)], at, ahead, sides=28)
+    k.lathe('banana', [(.755, -2.16), (.772, -2.13), (.774, -1.97), (.762, -1.94)], at, ahead, sides=28)
+    with k.inside((at[0], at[1], 1.32)):
+        k.lathe('steel', [(0, .3), (.07, .26), (.14, .1), (.16, 0)], (0, 0, 0), ahead, sides=16)
+        for i in range(10):
+            k.box('iron', (.3, .012, .1), (.27 * math.cos(i * PI / 5), .27 * math.sin(i * PI / 5), .02), (0, 0, i * PI / 5), bevel=.003)
+    lamp.lathe('lamp', [(.452, .0), (.462, .02), (.452, .04)], (at[0], at[1], 1.05), lying, sides=24)
+    k.lathe('dark', [(.5, 0), (.56, .1), (.52, .42), (.45, .44), (.4, .1), (0, .1)], (at[0], at[1], 3.05), lying, sides=24)
     lamp.rod('lamp', .37, .02, (at[0], at[1], 3.22), lying, sides=24)
-    # Panser oppå, med rister og nagler.
-    for i in range(4):
-        with k.inside((at[0], at[1], .85 + i * .62), (0, 0, -s * .35)):
-            k.box('grey' if i % 2 else 'mid', (.62, .05, .56), (0, .62, 0), bevel=.018)
-            for j in range(4):
-                k.box('hole' if i % 2 else 'iron', (.4, .012, .04), (0, .648, -.15 + j * .1), bevel=0)
-    for i, (look, r) in enumerate((('iron', .035), ('foil', .026), ('rubber', .022))):
-        a = -.9 - i * .22
-        x, y = math.cos(a) * .66, math.sin(a) * .66
-        k.tube(look, [(at[0] + s * x, at[1] + y, .4), (at[0] + s * x * 1.05, at[1] + y * 1.05, .8), (at[0] + s * x * 1.05, at[1] + y * 1.05, 2.2), (at[0] + s * x * .9, at[1] + y * .9, 2.9)], r, sides=6, steps=2)
+    # Luker og nagler oppå.
+    for i in range(3):
+        with k.inside((at[0], at[1], 1.65 + i * .45), (0, 0, -s * .4)):
+            k.box('dark', (.34, .04, .3), (0, .735 - .05 * (i == 2), 0), bevel=.015)
+            for j in range(3):
+                k.box('hole', (.24, .012, .03), (0, .758 - .05 * (i == 2), -.08 + j * .08), bevel=0)
 
 
 # Der vingene er hengslet. De står brettet opp til jageren er ute av hangaren.
 WING = (2.1, -.32, 1.3)
+RING = (.62, 3.55, 1.28)  # ringen bak: hvor høyt midten er, hvor langt bak, og hvor stor
 
 
 def jager():
-    """Romjageren, i samme mål som cockpiten: øynene dine er i null, nesa peker mot -z og bakken er 1,75 meter under."""
+    """Romjageren, i samme mål som cockpiten: øynene dine er i null, nesa peker mot -z og bakken er 1,75 meter under.
+    Den skal være vår egen: rund og butt som en bille, gul og grønn, med vinger som blader og en ring bak. Ingen spiss nese og ingen kanoner på vingene."""
     clear()
     signs = Signs(512, 256)
     b, text, lamp = Kit('skrog'), Kit('skilt'), Kit('lampe')
-    # Kroppen: en lang, flat nese, et kar rundt cockpiten og en rygg bakover.
-    hull(b, [(-1.24, 1.0, -1.02, -.235), (-1.9, .86, -.97, -.265), (-3.0, .62, -.9, -.325), (-4.3, .42, -.83, -.4), (-5.6, .25, -.77, -.5), (-6.5, .14, -.72, -.58), (-6.75, .05, -.68, -.62)], sides=28, power=2.7, look='hull')
+    # Kroppen: en bred, rund snute, et kar rundt cockpiten og en rygg bakover.
+    hull(b, [(-1.24, 1.06, -1.1, -.235), (-1.9, 1.16, -1.16, -.262), (-2.6, 1.2, -1.18, -.31), (-3.3, 1.14, -1.16, -.385), (-3.9, .98, -1.1, -.48), (-4.35, .74, -1.02, -.58), (-4.62, .44, -.93, -.68), (-4.72, .16, -.86, -.76)], sides=32, power=2.5, look='banana')
     for s in (-1, 1):
         # Karet er to vegger og en bunn, så det ikke ligger noe inne i cockpiten.
-        blade(b, 'hull', (s * 1.045, -1.0, -1.32, 1.1, .02), (s * 1.045, -.2, -1.32, 1.1, .02))
-        b.box('hull', (.1, .82, 2.3), (s * 1.09, -.62, -.12), bevel=.03, steps=2)
+        blade(b, 'banana', (s * 1.045, -1.0, -1.32, 1.1, .02), (s * 1.045, -.2, -1.32, 1.1, .02))
+        b.box('banana', (.1, .82, 2.3), (s * 1.09, -.62, -.12), bevel=.03, steps=2)
         b.box('dark', (.05, .16, 2.1), (s * 1.15, -.5, -.12), bevel=.02)
-        b.box('orange', (.03, .035, 2.1), (s * 1.16, -.28, -.12), bevel=.008)
+        b.box('leaf', (.03, .06, 2.1), (s * 1.16, -.28, -.12), bevel=.012)
     b.box('dark', (2.1, .12, 2.4), (0, -1.12, -.12), bevel=.04)
-    hull(b, [(4.3, .3, -.55, -.1), (3.6, .46, -.75, .08), (2.4, .74, -.95, .38), (1.5, .92, -1.05, .62), (1.0, 1.02, -1.1, .72)], sides=28, power=2.5, look='hull')
-    # Nesa: mørkt felt mot blending foran ruta, striper, luker og følere.
-    for i, (z, w, y, tilt) in enumerate(((-1.75, .74, -.25, .05), (-2.55, .58, -.294, .055), (-3.45, .44, -.345, .058), (-4.35, .32, -.398, .07))):
-        b.box('black', (w * .55, .02, .7), (0, y, z), (-tilt, 0, 0), bevel=.008)
-        if i in (0, 2):
-            b.box('dark', (w * .4, .02, .4), (0, y + .012, z), (-tilt, 0, 0), bevel=.006)
+    hull(b, [(4.1, .24, -.5, -.05), (3.5, .5, -.75, .16), (2.5, .84, -1.0, .5), (1.6, 1.0, -1.1, .68), (1.0, 1.06, -1.12, .74)], sides=28, power=2.4, look='banana')
+    # Snuta: mørkt felt mot blending foran ruta, en luke og grønne kinn.
+    for i, (z, w, y, tilt) in enumerate(((-1.75, .95, -.252, .045), (-2.5, .86, -.298, .07), (-3.2, .7, -.366, .12))):
+        b.box('black', (w * .72, .024, .68), (0, y, z), (-tilt, 0, 0), bevel=.01)
+        if i == 1:
+            b.box('dark', (.44, .02, .4), (0, y + .014, z), (-tilt, 0, 0), bevel=.006)
             for j in range(4):
-                b.box('hole', (w * .3, .008, .03), (0, y + .024, z - .12 + j * .08), (-tilt, 0, 0), bevel=0)
+                b.box('hole', (.34, .008, .03), (0, y + .026, z - .12 + j * .08), (-tilt, 0, 0), bevel=0)
     for s in (-1, 1):
-        for z, x, y, w in ((-2.0, .73, -.4, .85), (-3.0, .54, -.44, .85), (-3.95, .42, -.49, .8)):
-            with b.inside((s * x, y, z), (.055, s * .2, -s * .75)):
-                b.box('orange' if z == -2.0 else 'tile2', (.2, .025, w), bevel=.01)
-        b.box('dark', (.05, .12, 2.6), (s * .69, -.7, -2.8), (0, s * .24, 0), bevel=.02)
-        # Små finner foran.
-        blade(b, 'grey', (s * .4, -.6, -4.6, -3.7, .07), (s * 1.25, -.52, -3.9, -3.5, .02))
-        b.tube('steel', [(s * .2, -.72, -5.4), (s * .2, -.77, -6.2), (s * .2, -.77, -7.0)], .03, sides=8, steps=2)
-        b.rod('iron', .045, .5, (s * .2, -.77, -6.5), (PI / 2, 0, 0), sides=10)
-        lamp.box('lamp', (.02, .03, .5), (s * .295, -.62, -5.3), (0, s * .13, 0), bevel=.005)
-    b.rod('steel', .012, .9, (0, -.65, -7.1), (-PI / 2, 0, 0), sides=6, top=.004)
-    # Ryggen: luftinntak bak kalesjen, kjøleribber og to finner.
-    b.box('dark', (.7, .16, .5), (0, .7, 1.25), (.12, 0, 0), bevel=.05, steps=2)
-    b.box('hole', (.56, .09, .02), (0, .72, 1.0), bevel=0)
-    for i in range(9):
-        b.box('iron', (.5 - i * .02, .05, .05), (0, .6 - i * .055, 1.7 + i * .2), (.26, 0, 0), bevel=.008)
+        # To runde lykter som øyne, i hver sin grønne krage.
+        with b.inside((s * .74, -.66, -3.98), (.12, -s * .5, 0)):
+            b.lathe('leaf', [(.36, -.3), (.37, .06), (.33, .15), (.26, .16), (.24, .06), (0, .05)], (0, 0, 0), (-PI / 2, 0, 0), sides=26)
+        with lamp.inside((s * .74, -.66, -3.98), (.12, -s * .5, 0)):
+            lamp.lathe('lamp', [(.235, .062), (.17, .13), (.08, .165), (0, .175)], (0, 0, 0), (-PI / 2, 0, 0), sides=24)
+        # Grønne plater bakover fra lyktene.
+        for z, x, w in ((-3.0, 1.165, .62), (-2.25, 1.19, .7), (-1.55, 1.12, .6)):
+            with b.inside((s * x, -.7, z), (0, s * (.09 if z == -3.0 else -.07 if z == -1.55 else 0), 0)):
+                b.box('leaf', (.06, .42, w), bevel=.03, steps=2)
+                b.box('iron', (.075, .05, w * .6), (0, 0, 0), bevel=.012)
+        # Kanonene: to korte, tykke løp under snuta.
+        with b.inside((s * .5, -1.2, -3.1)):
+            b.lathe('dark', [(0, -.9), (.13, -.85), (.19, -.5), (.19, .35), (.13, .6), (.13, 1.1), (.16, 1.12), (.16, 1.3), (.09, 1.3), (.07, 1.0), (0, 1.0)], (0, 0, 0), (-PI / 2, 0, 0), sides=18)
+            b.box('leaf', (.16, .22, .7), (0, .12, .1), bevel=.03)
+            for z in (-.2, 0, .2):
+                b.lathe('steel', [(.19, -.02), (.205, -.012), (.205, .012), (.19, .02)], (0, 0, z), (PI / 2, 0, 0), sides=18)
+        # Små luftehull som gjeller.
+        for i in range(3):
+            b.box('hole', (.02, .3, .05), (s * (1.12 - i * .035), -.35, 1.2 + i * .16), (0, 0, s * .28), bevel=0)
+    # Ryggen: luftinntak bak kalesjen og kjøleribber.
+    b.box('dark', (.8, .16, .5), (0, .72, 1.25), (.1, 0, 0), bevel=.06, steps=2)
+    b.box('hole', (.64, .09, .02), (0, .74, 1.0), bevel=0)
+    for i in range(6):
+        b.box('iron', (.62 - i * .05, .05, .06), (0, .66 - i * .055, 1.7 + i * .2), (.26, 0, 0), bevel=.008)
+    # Ringen bak, som hele halen går gjennom, og lys på innsiden.
+    high, back, big = RING
+    b.lathe('leaf', [(big, -.42), (big + .06, -.36), (big + .1, .1), (big + .07, .34), (big, .42), (big - .06, .3), (big - .05, -.3), (big, -.42)], (0, high, back), (-PI / 2, 0, 0), sides=44)
+    b.lathe('banana', [(big + .075, .2), (big + .1, .215), (big + .087, .34), (big + .06, .36)], (0, high, back), (-PI / 2, 0, 0), sides=44)
+    lamp.lathe('lamp', [(big + .005, .0), (big + .022, .02), (big + .005, .04)], (0, high, back + .425), (PI / 2, 0, 0), sides=44)
+    wing(b, 'dark', [(0, 0, 2.7, 3.7, .1), (big * .98, 0, 3.25, 3.85, .07)], (0, high - .15, 0), (0, 0, PI / 2))
     for s in (-1, 1):
-        blade(b, 'grey', (0, 0, 2.6, 4.3, .13), (1.25, 0, 3.7, 4.6, .04), (s * .42, .12, 0), (0, 0, PI / 2 - s * .42))
-        blade(b, 'orange', (.86, 0, 3.36, 4.48, .072), (1.262, 0, 3.7, 4.61, .045), (s * .42, .12, 0), (0, 0, PI / 2 - s * .42), lift=.004)
+        wing(b, 'dark', [(0, 0, 2.75, 3.75, .1), (big * .96, 0, 3.25, 3.85, .07)], (0, high - .3, 0), (0, 0, -.12 if s > 0 else PI + .12))
         # Fra kroppen ut til motoren.
-        blade(b, 'dark', (s * .85, -.55, .35, 3.0, .34), (s * 1.3, -.66, .6, 2.9, .3))
+        blade(b, 'dark', (s * .85, -.55, .7, 3.0, .4), (s * 1.3, -.66, 1.2, 2.9, .34))
         thruster(b, lamp, s)
-        # Korte finner under.
-        blade(b, 'grey', (0, 0, 1.5, 2.9, .12), (.6, 0, 2.1, 3.0, .05), (s * 1.95, -1.1, 0), (0, 0, (-.95 if s > 0 else PI + .95)))
         # Hengslet til vingen.
-        b.rod('steel', .09, 1.7, (s * WING[0], WING[1], WING[2] + .25), (PI / 2, 0, 0), sides=12)
-        for z in (.75, 1.5, 2.25):
-            b.box('dark', (.26, .2, .2), (s * (WING[0] - .06), WING[1] - .03, z), bevel=.03)
+        b.rod('steel', .1, 1.9, (s * WING[0], WING[1], WING[2] + .35), (PI / 2, 0, 0), sides=12)
+        for z in (.8, 1.6, 2.4):
+            b.box('dark', (.3, .24, .22), (s * (WING[0] - .08), WING[1] - .04, z), bevel=.04)
         with text.inside((s * 1.148, -.74, -.1), (0, s * PI / 2, 0)):
-            stick(text, signs.text('CHIMP-03', '#2a2c2c', None, 60), .17, (0, 0, .002))
-            stick(text, signs.text('RESCUE', '#a8551c', None, 40), .06, (0, -.14, .002))
+            stick(text, signs.text('APE-03', '#22301f', None, 60), .17, (0, 0, .002))
+            stick(text, signs.text('RESCUE', '#2f5a3c', None, 40), .06, (0, -.14, .002))
         for z in (-.7, 0, .7):
             lamp.box('lamp', (.02, .025, .16), (s * 1.18, -.42, z), bevel=.004)
     # Understell og mørkt glass når den står i hangaren. Det er borte når du sitter i den.
     gear, glass = Kit('understell'), Kit('glass')
-    for x, z in ((0, -3.0), (-.9, 1.7), (.9, 1.7)):
-        gear.tube('steel', [(x, -.85, z), (x * 1.1, -1.3, z + .05), (x * 1.15, -1.68, z)], .05, sides=8, steps=2)
-        gear.tube('iron', [(x, -.85, z + .35), (x * 1.12, -1.35, z + .06)], .032, sides=8, steps=1)
-        gear.box('iron', (.3, .07, .46), (x * 1.15, -1.715, z), bevel=.025, steps=2)
+    for x, z in ((0, -2.5), (-.9, 1.7), (.9, 1.7)):
+        gear.tube('steel', [(x, -.95, z), (x * 1.1, -1.35, z + .05), (x * 1.15, -1.68, z)], .06, sides=8, steps=2)
+        gear.tube('iron', [(x, -.95, z + .35), (x * 1.12, -1.4, z + .06)], .036, sides=8, steps=1)
+        gear.box('iron', (.36, .07, .5), (x * 1.15, -1.715, z), bevel=.025, steps=2)
 
     def dome(m):
         rows = [[m.verts.new((*arch(PI * i / 16, -.012), z)) for i in range(17)] for z in (.8, -1.2)]
@@ -606,25 +629,25 @@ def jager():
             m.faces.new([rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]])
         m.faces.new(rows[1])
     glass._add(dome, (0, 0, 0), (0, 0, 0), 'glass', smooth=True)
-    # Vingene: framoverbøyd, med lang kanon ytterst og lys langs kanten.
+    # Vingene: brede blader som buer opp, ut og ned igjen, og spisser seg bakover. Ingen våpen ytterst.
     wings = []
     for s in (-1, 1):
         k, light = Kit('vinge-v' if s < 0 else 'vinge-h'), Kit('vingelys-v' if s < 0 else 'vingelys-h')
-        blade(k, 'hull', (0, 0, -.95, 1.35, .2), (s * 3.3, .0, -2.5, -1.35, .07))
-        blade(k, 'orange', (s * 2.3, 0, -2.03, -.55, .112), (s * 2.75, 0, -2.24, -.93, .092), lift=.004)
-        blade(k, 'dark', (s * .25, 0, -.6, .7, .188), (s * 1.9, 0, -1.4, -.45, .12), lift=.012)
-        blade(k, 'grey', (s * .45, 0, .75, 1.2, .1), (s * 2.1, 0, -.35, .1, .07), lift=.012)
+        shape = [(0, 0, -.75, 1.35, .22), (.6, .1, -.95, 1.6, .2), (1.3, .16, -.85, 1.85, .16), (2.0, .12, -.4, 2.05, .12), (2.65, -.04, .35, 2.25, .09), (3.15, -.26, 1.15, 2.45, .06), (3.45, -.46, 1.95, 2.6, .04)]
+        wing(k, 'leaf', [(s * x, *more) for x, *more in shape])
+        wing(k, 'banana', [(s * x, *more) for x, *more in shape[4:]], lift=.006)
+        # Ribbene i bladet: én langs midten og fem ut til hver side.
+        spine = [(x, y + t / 2 + .008, a + (c - a) * .42) for x, y, a, c, t in shape]
+        for up in (1, -1):
+            k.tube('banana', [(s * x, y if up > 0 else y - 2 * (.008 + t / 2), z) for (x, y, z), (*_, t) in zip(spine, shape)], .03, sides=6, steps=2)
         for i in range(5):
-            x = .5 + i * .28
-            for d in (-1, 1):
-                k.box('iron', (.05, .02, .5), (s * x, d * (.115 - i * .006), -.05 - i * .22), bevel=.004)
-        light.tube('lamp', [(s * .15, 0, -1.04), (s * 3.2, 0, -2.47)], .018, sides=5, steps=1)
-        with k.inside((s * 3.38, 0, -1.9)):
-            k.lathe('dark', [(0, -.9), (.09, -.85), (.14, -.6), (.14, .5), (.1, .7), (.05, .72)], (0, 0, 0), (-PI / 2, 0, 0), sides=14)
-            k.lathe('orange', [(.142, .1), (.15, .12), (.15, .24), (.142, .26)], (0, 0, 0), (-PI / 2, 0, 0), sides=14)
-            k.rod('steel', .034, 1.3, (0, 0, -1.3), (PI / 2, 0, 0), sides=10)
-            k.lathe('iron', [(.03, 0), (.06, .02), (.06, .2), (.04, .22), (.02, .1)], (0, 0, -1.8), (-PI / 2, 0, 0), sides=12)
-            light.rod('lamp', .07, .02, (0, 0, .91), (PI / 2, 0, 0), sides=10)
+            (x, y, a, c, t), (_, y2, a2, c2, t2) = shape[i], shape[i + 1]
+            mid = a + (c - a) * .42
+            for d, end in ((-1, a2 + (c2 - a2) * .12), (1, a2 + (c2 - a2) * .8)):
+                high_ = y2 + t2 * (.42 if d < 0 else .27) + .012
+                k.tube('dark', [(s * (x + .05), y + t / 2 + .006, mid), (s * (x + .4), (y + t / 2 + high_) / 2 + .008, (mid + end) / 2), (s * (x + .62), high_, end)], .017, sides=5, steps=2)
+        light.tube('lamp', [(s * x, y, a - .012) for x, y, a, *_ in shape], .02, sides=5, steps=2)
+        light.rod('lamp', .05, .05, (s * 3.45, -.46, 2.62), (PI / 2, 0, 0), sides=10)
         place = matrix((s * WING[0], WING[1], WING[2]))
         for kit in (k, light):
             o = kit.object()
@@ -633,9 +656,9 @@ def jager():
     solid = [b.object(), gear.object(), glass.object(), wings[0], wings[2]]
     print('trekanter', {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in solid}, flush=True)
     unwrap(solid, .0015)
-    bake(solid, metal(bevel=.012, dirt=.4, grain=.7, chips=.75), 'jager', 1024 if FAST else 2048, f'{OUT}/bilder', samples=2 if FAST else 8)
-    signs.sheet.save(f'{OUT}/bilder/jager-skilt.webp', quality=92, method=5, exact=True)
-    export([*solid, wings[1], wings[3], text.object(), lamp.object()], f'{OUT}/modeller/jager.glb')
+    bake(solid, metal(bevel=.012, dirt=.4, grain=.7, chips=.55), 'apeskip', 1024 if FAST else 2048, f'{OUT}/bilder', samples=2 if FAST else 8)
+    signs.sheet.save(f'{OUT}/bilder/apeskip-skilt.webp', quality=92, method=5, exact=True)
+    export([*solid, wings[1], wings[3], text.object(), lamp.object()], f'{OUT}/modeller/apeskip.glb')
 
 
 # UFO-en fra midten under, ut til kanten og opp til toppen: (radius, høyde).

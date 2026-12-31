@@ -1,6 +1,7 @@
 // Blekksprutmonsteret i stormen, etter Martins tegning av monster 3. Banen bestemmer hvor kroppen og tuppene på armene er,
 // og her bøyes resten. De åtte armene er én form som tegnes åtte ganger i samme omgang.
 import * as THREE from 'three';
+import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { loadFigure } from './figur.js';
 import { Joints, PLAIN, hide } from './ledd.js';
 import { wrap } from '../verden/smaatt.js';
@@ -9,6 +10,7 @@ export const ARMS = 8;
 export const SORE = 0.5;         // så langt ute på armen sitter det såre stedet, fra 0 til 1. Der ryker den
 const LOOSE = 3;                // så mange avrevne armer kan være i lufta samtidig
 const ALL = ARMS + LOOSE;
+const BENT = [0.35, 0.75, 0.55, -1.7]; // så mye bøyes hvert ledd framover når den sover, i radianer. Hodet bøyes tilbake, så det hviler på haken
 const SIZE = 10;                 // figuren er 2,4 meter i Blender
 const EYES = [0.162, 2.055, 0.318, 0.132]; // midten av øynene og størrelsen, i figurens mål
 const ROOTS = [4.4, 7.6, 10.8, 12.6, 11.8, 9.6, 6.4, 3.2]; // så høyt på kroppen sitter armene, i meter
@@ -35,12 +37,44 @@ export function glide(at, v, goal, pace, delta) {
   }
 }
 
+// Ute i stormen er huden nesten svart og dryppende våt. Lyset kommer bakfra, gjennom skyene, og tegner kanten. Sjøen under og øynene lyser på den forfra.
+// wetAt er stedet på huden i meter.
+const DRENCHED = /* glsl */`
+  if (uOwn > 0.0) {
+    vec3 v = normalize(cameraPosition - p);
+    float pale = smoothstep(0.02, 0.16, min(c.r, c.g) - c.b);
+    c *= mix(vec3(0.42, 0.34, 0.50), vec3(0.50, 0.54, 0.44), pale);
+    c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.62); // lite farge: den skal være mørk og truende
+    // Vannet renner nedover i render, og mellom dem står det i blanke buler.
+    float run = cloud(vec3(p.x * 0.34, p.y * 0.05 + uTime * 0.9, p.z * 0.34)), thin = cloud(vec3(p.x * 1.1, p.y * 0.11 + uTime * 1.7, p.z * 1.1));
+    float rill = smoothstep(0.5, 0.8, run * 0.55 + thin * 0.5);
+    vec3 lumps = vec3(cloud(wetAt * 1.6), cloud(wetAt * 1.6 + 31.0), cloud(wetAt * 1.6 + 57.0)) - 0.5;
+    vec3 m = normalize(n + 0.75 * lumps + 0.3 * vec3(thin - 0.5, run - 0.5, 0.5 - thin));
+    float graze = pow(1.0 - max(dot(m, v), 0.0), 3.0), back = max(dot(m, uWay) + 0.35, 0.0);
+    vec3 r = reflect(-v, m), burn = vec3(1.0, 0.92, 0.9);
+    vec3 wetness = burn * 0.8 * graze * back; // kanten mot det lyse i skyene
+    wetness += burn * (0.3 * pow(max(dot(r, uWay), 0.0), 12.0) + 0.42 * pow(max(dot(r, normalize(vec3(-0.5, 0.75, 0.42))), 0.0), 26.0)) * (0.55 + 0.9 * rill);
+    wetness += (vec3(0.02, 0.028, 0.04) + c * 0.55) * (pow(max(dot(m, normalize(vec3(-0.6, 0.65, 0.4))), 0.0), 1.6) + graze * 0.6); // kaldt lys fra himmelen foran
+    wetness += vec3(0.5, 0.6, 0.66) * rill * 0.045 * (0.4 + 0.6 * max(m.y + 0.5, 0.0));
+    wetness += uBolt * vec3(0.7, 0.85, 1.0) * (0.5 * graze + 0.8 * pow(max(r.y, 0.0), 5.0) + 0.16);
+    // Lyset som bor i vannet rundt den, slår opp under haka og armene.
+    float low = exp(-max(p.y, 0.0) * 0.024);
+    wetness += vec3(0.012, 0.050, 0.052) * low * (0.08 + 0.6 * max(-m.y * 0.8 + 0.3, 0.0)) * (0.85 + 0.15 * sin(uTime * 0.8));
+    // Prikker i pistasj som lyser opp og slukner i bølger bortover huden, som på dyr fra dypet.
+    vec3 cell = floor(wetAt * 1.5), in_ = fract(wetAt * 1.5) - 0.5;
+    float dot_ = smoothstep(0.34, 0.05, length(in_)) * step(0.80, rnd(cell));
+    wetness += vec3(0.34, 0.52, 0.42) * dot_ * (0.01 + 0.16 * pow(0.5 + 0.5 * sin(uTime * 1.3 - dot(wetAt, vec3(0.12, 0.5, 0.42))), 4.0));
+    n = m;
+    shine = shine * 0.25 + wetness * uOwn * uDim * exp(-distance(cameraPosition, p) * 0.0022);
+  }`;
 // Våt hud: et skarpt lys fra himmelen, og en blek kant som skiller den fra mørket.
 const WET = /* glsl */`
   vec3 v = normalize(cameraPosition - p);
   float edge = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-  float haze = exp(-distance(cameraPosition, p) * 0.022);
-  shine += (uSunny + uSoft * 1.6 + uBolt * vec3(0.6, 0.7, 0.8)) * (pow(max(dot(reflect(-uWay, n), v), 0.0), 20.0) * 0.55 + edge * 0.16) * haze * uDim;`;
+  float haze = exp(-distance(cameraPosition, p) * 0.022 * uClose);
+  shine += (uSunny + uSoft * 1.6 + uBolt * vec3(0.6, 0.7, 0.8)) * (pow(max(dot(reflect(-uWay, n), v), 0.0), 20.0) * 0.55 + edge * 0.16) * haze * uDim;
+  // Ute i stormen har den sitt eget lys: huden gløder i lilla og blått, og kanten er blek pistasj, så formen skiller seg fra skyene.
+  shine += uOwn * uDim * (c * vec3(0.38, 0.32, 0.48) * (0.1 + 0.9 * pow(max(dot(n, normalize(vec3(-0.6, 0.65, 0.4))), 0.0), 1.5)) + vec3(0.10, 0.16, 0.10) * edge * (0.45 + 0.55 * max(n.y, 0.0)));`;
 // Flekkene i pistasj lyser svakt av seg selv, som på dyr fra dypet.
 const SKIN = /* glsl */`
   c = pow(c, vec3(0.72)) * 1.75;
@@ -48,6 +82,13 @@ const SKIN = /* glsl */`
   c *= 0.72 + 0.56 * fine;
   float nut = smoothstep(0.02, 0.16, min(c.r, c.g) - c.b);
   shine += vec3(0.20, 0.34, 0.09) * nut * (0.35 + 0.25 * sin(uTime * 0.9 + p.y * 0.5));
+  vec3 wetAt = o * ${SIZE.toFixed(1)};
+  ${DRENCHED}
+  // Øynene lyser på pannen, kinnene og nesa.
+  if (uOwn > 0.0) {
+    float eye = length(vec3(abs(o.x) - ${EYES[0]}, o.y - ${EYES[1]}, max(o.z - ${EYES[2]}, 0.0) * 0.6));
+    shine += uOwn * uDim * (1.0 - uOut) * vec3(0.50, 0.33, 0.07) * (0.13 * exp(-eye * 15.0) + 0.010 * exp(-eye * 5.0)) * (0.4 + 0.6 * fine) * smoothstep(0.05, 0.25, o.z);
+  }
   ${WET}`;
 const EYE = /* glsl */`
   if (hue.a < 0.5) {
@@ -61,8 +102,16 @@ const EYE = /* glsl */`
     float slit = abs(e.x) - (0.045 + 0.07 * uWide) * sqrt(max(0.0, 1.0 - e.y * e.y * 1.75));
     iris *= smoothstep(-0.005, 0.045, slit);
     iris *= smoothstep(0.62, 0.15, abs(e.y + 0.05)) * 0.8 + 0.2; // skygge fra lokkene
+    iris *= mix(vec3(1.0), vec3(0.78, 0.50, 0.55), uOwn); // i stormen mørkt rav, ikke gult
     c = iris * 0.5;
-    shine = iris * (0.30 + 0.30 * uWide);
+    shine = iris * (0.30 + 0.30 * uWide + uOwn * 0.12) + uOwn * vec3(0.95, 0.46, 0.08) * smoothstep(0.62, 0.05, r) * smoothstep(0.0, 0.05, slit) * 0.34; // i stormen ulmer de innenfra
+    shine *= 1.0 - 0.9 * uOut;
+    // Lokkene møtes litt under midten. Med uLid 1 er øyet igjen, og da er det bare en mørk strek der.
+    float gap = 1.25 * (1.0 - uLid), off = abs(e.y + 0.18 + 0.10 * e.x * e.x);
+    float lid = smoothstep(gap - 0.03, gap + 0.03, off + 0.02) * step(0.001, uLid);
+    vec3 fold = vec3(0.10, 0.028, 0.17) * (0.55 + 0.7 * cloud(vec3(e * 5.0, 2.0))) * smoothstep(0.0, 0.10, off) * (0.8 + 0.2 * sin(off * 26.0));
+    c = mix(c, fold, lid);
+    shine *= 1.0 - lid;
   }
   ${WET}`;
 
@@ -178,6 +227,8 @@ function armMaterial({ DUSTY, air }) {
         c *= 0.75 + 0.7 * fine;
         n = normalize(n + 0.45 * (vec3(cloud(o * 6.0 + 3.0), cloud(o * 6.0 + 31.0), cloud(o * 6.0 + 57.0)) - 0.5));
         shine += nut * (spot * 0.10 + vBump.x * 0.05 * smoothstep(0.8, 0.3, vBump.y)) * (0.7 + 0.3 * sin(uTime * 1.1 + vAt.z * 20.0));
+        vec3 wetAt = o;
+        ${DRENCHED}
         ${WET}
         // Syra lyser gjennom huden på vei mot tuppen.
         vec3 s = uState[int(vAt.w + 0.5)];
@@ -197,26 +248,47 @@ function armMaterial({ DUSTY, air }) {
   });
 }
 
-export async function makeKraken(look = PLAIN) {
+// Er den mange ganger større, må lufta mellom dere regnes som tynnere. Ellers blir den bare en skygge i tåka.
+function clearer({ DUSTY, air }) {
+  const own = { uClose: { value: 1 }, uOwn: { value: 0 }, uOut: { value: 0 } }; // uOut er 1 når øynene har sluknet
+  return { air: { ...air, ...own }, DUSTY: `uniform float uClose, uOwn, uOut;\n${DUSTY.replace('float d = length(to);\n    float thick', 'float d = length(to) * uClose;\n    float thick').replace('mix(airAt(to / max(d, 0.01)), c', 'mix(airAt(to / max(d, 0.01)) * (1.0 - 0.7 * uOwn), c')}` };
+}
+
+// En egen utgave av figuren, til en bane som kan være åpen samtidig med en annen som bruker den. Merkelappene på delene kan ikke kopieres.
+function copyOf(scene) {
+  const kept = new Map();
+  scene.traverse((o) => { kept.set(o, o.userData); o.userData = {}; });
+  const mine = clone(scene);
+  for (const [o, data] of kept) o.userData = data;
+  const skins = [];
+  scene.traverse((o) => { if (o.isMesh) skins.push(o.userData.skin ?? o.material.map ?? false); });
+  mine.traverse((o) => { if (o.isMesh) o.userData.skin = skins.shift(); });
+  return mine;
+}
+
+// own gir en egen utgave av figuren, og loose er om armene kan rives av.
+export async function makeKraken(around = PLAIN, { own = false, tears = true } = {}) {
+  const look = clearer(around);
   const file = await loadFigure(new URL('./figurer/blekksprut-lett.glb', import.meta.url).href);
   const root = new THREE.Group();
-  const body = file.scene;
+  const body = own ? copyOf(file.scene) : file.scene;
   body.scale.setScalar(1);
   body.position.set(0, 0, 0);
   body.quaternion.identity();
-  const wide = { value: 0 };
+  const [wide, lid] = [{ value: 0 }, { value: 0 }];
   body.traverse((o) => {
     if (!o.isMesh) return;
     o.frustumCulled = false;
     const map = o.userData.skin ??= o.material.map ?? false; // figuren brukes om igjen når banen åpnes på nytt
-    o.material = map ? hide(look, { map, extra: SKIN }) : hide(look, { extra: EYE, uniforms: { uWide: wide }, side: THREE.DoubleSide });
-    if (!map) o.material.fragmentShader = `uniform float uWide;\n${o.material.fragmentShader}`;
+    o.material = map ? hide(look, { map, extra: SKIN }) : hide(look, { extra: EYE, uniforms: { uWide: wide, uLid: lid }, side: THREE.DoubleSide });
+    if (!map) o.material.fragmentShader = `uniform float uWide, uLid;\n${o.material.fragmentShader}`;
   });
   const joints = new Joints(body);
   const { by } = joints;
   body.scale.setScalar(SIZE);
   const arms = new THREE.Mesh(armShape(), armMaterial(look));
   arms.frustumCulled = false;
+  if (!tears) arms.geometry.instanceCount = ARMS;
   root.add(body, arms);
   const { uA, uB, uC, uD, uUnder, uState, uPart } = arms.material.uniforms;
   const loose = Array.from({ length: LOOSE }, () => ({ left: 0, push: [0, 1, 2, 3].map(() => new THREE.Vector3()) }));
@@ -233,6 +305,7 @@ export async function makeKraken(look = PLAIN) {
   return {
     root,
     head: new THREE.Vector3(), // der hodet er nå, til lyd
+    eyes: [new THREE.Vector3(), new THREE.Vector3()], // og øynene, til skinnet rundt dem
 
     // Et sted på arm nummer i, der t er hvor langt ut. Samme regning som i skyggeleggeren, uten krøllen ytterst.
     spot(i, t, to) {
@@ -249,7 +322,7 @@ export async function makeKraken(look = PLAIN) {
 
     // Hvor mye det såre stedet på armene lyser, fra 0 til 1.
     // which sier om det gjelder arm nummer i.
-    sore(much, which = () => true) { for (let i = 0; i < ARMS; i++) uPart.value[i].z = uPart.value[i].y < 1 || !which(i) ? 0 : much; },
+    sore(much, which = () => true) { for (let i = 0; i < ARMS; i++) uPart.value[i].z = uPart.value[i].y < 1 ? 0 : much * which(i); },
 
     // Armen ryker. Stumpen blir sittende, og resten virvler ned i sjøen. fling er veien den kastes.
     cut(i, fling = null) {
@@ -266,10 +339,13 @@ export async function makeKraken(look = PLAIN) {
       loose[n].push.forEach((p, k) => p.copy(fling).multiplyScalar(1 - 0.12 * k).y += 13 - 3.2 * k);
     },
 
+    // close er hvor mye av tåka som gjelder den, og own hvor mye den lyser selv.
+    stand(close, own) { look.air.uClose.value = close; look.air.uOwn.value = own; },
+
     whole() { uPart.value.forEach((p, i) => p.set(0, i < ARMS ? 1 : 0, 0)); for (const l of loose) l.left = 0; },
 
     // hurt er 1 når den blir truffet og faller mot 0. dying går fra 0 til 1 mens den segner om.
-    update(delta, { at, heading, look: eye, mouth = 0, hurt = 0, dying = 0, arms: goals }) {
+    update(delta, { at, heading, look: eye, mouth = 0, hurt = 0, dying = 0, sleep = 0, lids = 0, arms: goals }) {
       time += delta;
       const speed = fresh ? 1e6 : 1;
       body.position.copy(at);
@@ -277,11 +353,13 @@ export async function makeKraken(look = PLAIN) {
       now.mouth = near(now.mouth, mouth, 7 * speed, delta);
       now.hurt = near(now.hurt, hurt, (hurt > now.hurt ? 9 : 2.5) * speed, delta);
       wide.value = now.mouth;
+      lid.value = lids;
+      look.air.uOut.value = look.air.uOwn.value * clamp(dying * 1.3 - 0.2, 0, 1);
 
       // Kroppen svaier tungt, og hodet følger båten.
       const bone = (name, x, y, z = 0) => joints.place(name).turn.copy(by[name].parent.turn).multiply(q.setFromAxisAngle(Y, y)).multiply(q.setFromAxisAngle(X, x)).multiply(q.setFromAxisAngle(Z, z));
       by.Rot.turn.identity();
-      b.set(0, 20, 0).add(at);
+      b.set(0, mix(20, 7, sleep), 0).add(at);
       b.subVectors(eye, b);
       const yaw = clamp(wrap(Math.atan2(b.x, b.z) - heading), -1.1, 1.1);
       const down = clamp(-Math.atan2(b.y, Math.hypot(b.x, b.z)), -0.3, 0.95);
@@ -291,10 +369,10 @@ export async function makeKraken(look = PLAIN) {
       // Et treff kaster overkroppen bakover, og når den dør, siger den om på siden.
       const lunge = 0.10 * now.mouth * (1 - now.hurt) - 0.20 * now.hurt - 0.10 * dying;
       const slump = 0.26 * dying + 0.10 * now.hurt * Math.sin(time * 5);
-      bone('Kropp0', 0.02 + 0.02 * Math.sin(time * 0.8), now.y * 0.10, 0.035 * sway + slump * 0.6);
-      bone('Kropp1', 0.05 + 0.03 * Math.sin(time * 0.8 - 0.7) + lunge, now.y * 0.18, 0.05 * Math.sin(time * 0.55 - 0.6) + slump * 0.8);
-      bone('Kropp2', 0.05 + 0.03 * Math.sin(time * 0.8 - 1.4) + lunge, now.y * 0.22, 0.05 * Math.sin(time * 0.55 - 1.2) + slump);
-      bone('Hode', now.x * 0.75 - 0.12 - 2 * lunge, now.y * 0.5, 0.06 * Math.sin(time * 0.55 - 2));
+      bone('Kropp0', 0.02 + 0.02 * Math.sin(time * 0.8) + BENT[0] * sleep, now.y * 0.10, 0.035 * sway + slump * 0.6);
+      bone('Kropp1', 0.05 + 0.03 * Math.sin(time * 0.8 - 0.7) + lunge + BENT[1] * sleep, now.y * 0.18, 0.05 * Math.sin(time * 0.55 - 0.6) + slump * 0.8);
+      bone('Kropp2', 0.05 + 0.03 * Math.sin(time * 0.8 - 1.4) + lunge + BENT[2] * sleep, now.y * 0.22, 0.05 * Math.sin(time * 0.55 - 1.2) + slump);
+      bone('Hode', now.x * 0.75 * (1 - 0.8 * sleep) - 0.12 - 2 * lunge + BENT[3] * sleep, now.y * 0.5, 0.06 * Math.sin(time * 0.55 - 2));
       bone('Kjeve', 0.03 * Math.sin(time * 1.3) + 0.62 * now.mouth - 0.05, 0);
       // Øynene er alltid på deg, også når hodet henger etter.
       for (const e of ['ØyeL', 'ØyeR']) bone(e, clamp(now.x * 0.25 + down - now.x, -0.3, 0.3), clamp(yaw - now.y, -0.35, 0.35));
@@ -304,6 +382,8 @@ export async function makeKraken(look = PLAIN) {
       }));
       joints.apply();
       this.head.copy(by.Hode.at).applyAxisAngle(Y, heading).multiplyScalar(SIZE).add(at);
+
+      ['ØyeL', 'ØyeR'].forEach((e, i) => this.eyes[i].copy(by[e].at).applyAxisAngle(Y, heading).multiplyScalar(SIZE).add(at));
 
       loose.forEach((l, n) => {
         if (l.left <= 0) return;

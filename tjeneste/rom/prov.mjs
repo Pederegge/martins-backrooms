@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { makePass, readPass, sign } from '../bevis.js';
 import { LASTS, memory } from './forelder.js';
+import { netOf } from './nett.js';
 import { isName } from '../../verden/satser.js';
 import { LEFT, dayShare, weightOf } from './tak.js';
 
@@ -49,6 +50,8 @@ function join(path, { v = 1, origin = 'http://localhost:1' } = {}) {
   p.next = (t, fits = () => true) => new Promise((ok, no) => { waits.push({ fits: (m) => m.t === t && fits(m), ok }); setTimeout(() => no(new Error(`fikk aldri ${t}`)), 3000); check(); });
   return p;
 }
+const crewOf = async (code, until = Date.now() + 36e5) => `${until}.${await sign('prove', `flokk ${code}.${until}`)}`;
+const [crew1, crew2] = [await crewOf('123456'), await crewOf('654321')];
 const quiet = () => new Promise((ok) => setTimeout(ok, 120));
 
 if (port) console.log(`Rommene står på ${url}. Ctrl C stopper dem.`);
@@ -287,7 +290,7 @@ else try {
   {
     await mf.dispose(); mf = make(10000, 'alle', '', 'alle'); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
     const go = async (more) => { const p = join(`apen?${more}`); p.hei = await p.next('hei'); p.send({ t: 'p', n: 1, h: [p.hei.seat * 30, 1, 0, 0, 0, 0, 1], k: 'martins-kart' }); return p; };
-    const [a, b, c, d, e] = [await go('flokk=123456&vennetale=1'), await go('flokk=123456&vennetale=1'), await go('flokk=654321&vennetale=1&tale=1'), await go('tale=1'), await go('flokk=123456&vennetale=f')];
+    const [a, b, c, d, e] = [await go(`flokk=123456&flokkbevis=${crew1}&vennetale=1`), await go(`flokk=123456&flokkbevis=${crew1}&vennetale=1`), await go(`flokk=654321&flokkbevis=${crew2}&vennetale=1&tale=1`), await go('tale=1'), await go(`flokk=123456&flokkbevis=${crew1}&vennetale=f`)];
     assert.equal(a.hei.tale, true); assert.equal(d.hei.tale, false); assert.equal(e.hei.tale, false, 'under 13 uten ja'); assert.equal(e.hei.nei, true);
     assert.equal(b.hei.who[0].talk, true); assert.equal(c.hei.who[0].talk, false, 'ser ikke tale hos en den ikke kan høre'); assert.ok(!JSON.stringify([a, b, c].map((p) => [p.hei, p.all])).includes('123456'), 'koden går ikke til noen');
     a.send({ t: 'lag', seat: c.hei.seat }); await c.next('lag'); c.send({ t: 'lag', seat: a.hei.seat }); await c.next('lag', (x) => x.how === 'nå');
@@ -296,8 +299,34 @@ else try {
     b.send({ t: 'meld', seat: a.hei.seat, why: 1 }); await b.next('meldt'); await quiet(); assert.deepEqual(await (await fetch(`${url.replace(/^ws/, 'http')}/opptak`, { headers: { 'x-kontroll': 'hemmelig' } })).json(), []);
     // Er talen med fremmede på, kan en som bare har ja til venner, fortsatt bare høres av dem
     await mf.dispose(); mf = make(10000, 'alle', 'alle', 'alle'); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
-    const [x, y, z] = [await go('flokk=123456&vennetale=1'), await go('flokk=123456&vennetale=1&tale=1'), await go('tale=1')]; for (const p of [x, y, z]) p.send({ t: 'p', n: 1, h: [p.hei.seat, 1, 0, 0, 0, 0, 1], k: 'martins-kart' }); await quiet();
+    const [x, y, z] = [await go(`flokk=123456&flokkbevis=${crew1}&vennetale=1`), await go(`flokk=123456&flokkbevis=${crew1}&vennetale=1&tale=1`), await go('tale=1')]; for (const p of [x, y, z]) p.send({ t: 'p', n: 1, h: [p.hei.seat, 1, 0, 0, 0, 0, 1], k: 'martins-kart' }); await quiet();
     x.ws.send(new Uint8Array([5])); await y.next('lyd'); await quiet(); assert.equal(heard(z), 0); z.ws.send(new Uint8Array([6])); await y.next('lyd'); await quiet(); assert.equal(heard(x), 0); y.ws.send(new Uint8Array([7])); await x.next('lyd'); await z.next('lyd');
+  }
+  // Én person med mange faner: høyst fire fra samme nett, ett lag kan ikke gå forbi taket, én stemme og én melding fra hvert nett, og høyst ti meldinger i døgnet
+  {
+    await mf.dispose(); seats = ''; most = '8'; mf = make(10000, 'alle', '', 'alle'); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
+    const go = async (more) => { const p = join(`apen?${more}`); p.hei = await p.next('hei'); return p; };
+    const pack = []; for (let i = 0; i < 4; i++) pack.push(await go('nett=aaaa'));
+    assert.equal(await join('apen?nett=aaaa').end, 4011, 'den femte fra samme nett må vente'); const other = await go('nett=bbbb'); assert.equal(other.hei.who.length, 4, 'andre slipper inn');
+    pack[0].ws.close(); await quiet(); await quiet(); pack[0] = await go(`nett=aaaa&nr=${pack[0].hei.nr}`);
+    for (const p of [...pack, other]) p.ws.close(); await quiet(); await quiet();
+    await go('nett=cccc&lag=bbbbbbbbbbbb&n=4'); assert.equal(await join('apen?nett=cccc').end, 4011, 'plassene til laget teller også');
+    for (let i = 0; i < 3; i++) await go(`nett=d${i}&lag=bbbbbbbbbbbb&n=4`); for (let i = 0; i < 4; i++) await go(`nett=e${i}`);
+    assert.equal(await join('apen?nett=f&lag=bbbbbbbbbbbb&n=4').end, 4011, 'merket til et fullt lag er ikke en vei forbi taket');
+    await mf.dispose(); most = ''; mf = make(10000, 'alle', '', 'alle'); url = String(await mf.ready).replace(/^http/, 'ws').replace(/\/$/, '');
+    const aged = async () => { const id = crypto.randomUUID().replaceAll('-', ''); const born = Date.now() - 36e5; return `${id}.${born}.${await sign('prove', `nummer ${id}.${born}`)}`; };
+    const victim = await go(`nett=v&nr=${await aged()}`); const mob = []; for (let i = 0; i < 3; i++) mob.push(await go(`nett=ond&nr=${await aged()}`));
+    for (const p of mob) { p.send({ t: 'flytt', seat: victim.hei.seat }); assert.equal((await p.next('flytt')).done, false, 'samme nett er én stemme'); p.send({ t: 'meld', seat: victim.hei.seat, why: 1 }); assert.equal((await p.next('meldt')).ok, true); }
+    await quiet(); assert.equal(victim.closed, null, 'én person kan ikke stenge ute en annen');
+    let told = 0; for (let i = 0; i < 9; i++) { const p = await go(`nett=ond2&nr=${await aged()}`); p.send({ t: 'meld', seat: victim.hei.seat, why: 1 }); told += (await p.next('meldt')).ok; p.ws.close(); await p.end; await quiet(); } assert.equal(told, 9); assert.equal(victim.closed, null);
+    mob[0].ws.close(); await quiet(); for (let i = 0; i < 3; i++) { const p = await go(`nett=ond2&nr=${await aged()}`); p.send({ t: 'meld', seat: victim.hei.seat, why: 1 }); told += (await p.next('meldt')).ok; p.ws.close(); await p.end; await quiet(); } assert.equal(told, 10, 'høyst ti i døgnet');
+    const last = await go(`nett=god&nr=${await aged()}`); last.send({ t: 'meld', seat: victim.hei.seat, why: 1 }); assert.equal(await victim.end, 4010, 'tre ulike nett er nok');
+    // Bare den som var i rommet med kode, er en venn
+    const host = join('ny?tale=1&nett=v'); const { code, flokk } = await host.next('hei'); const a = await go(`nett=a&flokk=${code}&flokkbevis=${flokk}&vennetale=1`); assert.equal(a.hei.tale, true);
+    for (const wrong of ['', `&flokkbevis=${await crewOf('111111')}`, `&flokkbevis=${await crewOf(code, Date.now() - 1000)}`, '&flokkbevis=tull']) { const p = await go(`nett=${wrong.length}&flokk=${code}${wrong}&vennetale=1`); assert.equal(p.hei.tale, false, `gjettet kode ${wrong}`); }
+    // Merket for nettet: likt i samme hjem, ulikt neste dag, og for kort til å regnes tilbake
+    const at = (ip, now = 1e12) => netOf({ BEVIS: 'x' }, new Request('https://x/', { headers: { 'CF-Connecting-IP': ip } }), now);
+    assert.equal(await at('2001:db8::1'), await at('2001:0db8:0:0:abcd:1:2:3')); assert.notEqual(await at('1.2.3.4'), await at('1.2.3.5')); assert.notEqual(await at('1.2.3.4'), await at('1.2.3.4', 1e12 + 864e5)); assert.match(await at('1.2.3.4'), /^[0-9a-f]{4}$/);
   }
   // Gratisutgaven: rommene med kode telles med, og er det meste av døgnet brukt, slipper ingen nye inn på de åpne stedene. Vennene kommer inn som før
   {

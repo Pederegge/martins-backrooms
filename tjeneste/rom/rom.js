@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { readPass, same, sign } from '../bevis.js';
 import { Minute, PLACES, ROUNDS, SHUT, cleanNews, cleanPose, friendsOpen, isOpen, numberOf, seatsOf, talkOpen, vote } from './aapent.js';
 import { TOLD } from './tak.js';
+import { netOf } from './nett.js';
 import { fromGame, fromKws, offPage, parentPage, parentsReady } from './forelder.js';
 
 export { Fordeler } from './aapent.js';
@@ -23,6 +24,7 @@ const FLOOD = 500;                    // så mange for mye før vi regner med at
 const [BLOCKS, KEY] = [30, 12];       // så mange kan én ha blokkert, og så mye av who er merket til den som er blokkert
 const GROUNDS = ['stygge ord', 'mobbing', 'spurte om private ting', 'voksenprat', 'noe annet'];
 const REASONS = GROUNDS.length;       // så mange grunner å velge mellom når man melder fra, se verden/romtavle.js
+const GRAVE = [2, 3];                 // spurte om private ting, og voksenprat. De får sin egen e-post, så de ikke venter bak en mindre alvorlig
 const QUIET = 600e3;                  // så lenge mellom hver e-post fra samme rom
 const MAKES = 8;                      // koder vi prøver før vi gir opp å finne en ledig
 // Hvorfor forbindelsen ble lukket. Spillet leser tallene, se WHY i verden/rom.js.
@@ -38,6 +40,14 @@ const TALKS = { gladiator: 'kamp', uendelig: 'kamp', bossjakt: 'kamp', overlev: 
 for (const mode of ROUNDS) HEARS[mode] = ['evne', 'rop', 'syn', TALKS[mode] ?? mode];
 const MATES = 4;                      // så mange på et lag
 const TEAM = /^[a-z0-9]{12}$/;        // merket til et lag som går inn i den åpne lobbyen sammen
+
+// Vennene fra et rom med kode kan høre hverandre på de åpne stedene også. Rommet gir dem et bevis på at de var der, så ingen kan gjette seg til en kode og bli regnet som venn.
+const CREW = 12 * 36e5;               // så lenge gjelder beviset
+const crewPass = async (env, code) => { const until = Date.now() + CREW; return `${until}.${await sign(env.BEVIS, `flokk ${code}.${until}`)}`; };
+async function crewOk(env, code, text) {
+  const [, until, seal] = String(text ?? '').match(/^(\d{13})\.([0-9a-f]{64})$/) ?? [];
+  return Boolean(until) && Number(until) > Date.now() && same(seal, await sign(env.BEVIS, `flokk ${code}.${until}`));
+}
 
 const keyOf = (p) => p.who?.slice(0, KEY);
 // Har en av de to blokkert den andre?
@@ -72,17 +82,18 @@ async function enterOpen(request, env, asked) {
   const yes = child && await parentSaid(env, who);
   const meets = talkOpen(env) && (yes || asked.get('tale') === '1'); // tale med fremmede
   // Vennene fra rommet med kode hører hverandre her også når talen med fremmede er av. flokk er koden dere kom fra, og vennetale er som tale, men gjelder bare dem.
-  const flock = /^\d{6}$/.test(asked.get('flokk') ?? '') ? asked.get('flokk') : null;
+  const flock = /^\d{6}$/.test(asked.get('flokk') ?? '') && await crewOk(env, asked.get('flokk'), asked.get('flokkbevis')) ? asked.get('flokk') : null;
+  const net = await netOf(env, request);
   const how = flock && friendsOpen(env, asked.get('ord')) ? asked.get('vennetale') : null;
   const mates = how === '1' || (how === 'f' && await parentSaid(env, who, FRIENDS));
   const no = !mates && ((child && !yes) || how === 'f');
   const blocked = (asked.get('sperret') ?? '').split('.').filter((k) => k.length === KEY).slice(-BLOCKS);
   let not = null;
   for (let i = 0; i < 3; i++) {
-    const { code, out, wait } = await hall(env).place({ who, team, size: Number(asked.get('n')) || 1, not, place, own });
+    const { code, out, wait } = await hall(env).place({ who, team, size: Number(asked.get('n')) || 1, not, place, own, net });
     if (out) return refuse(NO.pause);
     if (wait) return refuse(NO.wait);
-    const answer = await openOf(env, code).fetch(`https://rom/${code}/apen`, { headers: { Upgrade: 'websocket', 'x-spiller': JSON.stringify({ text, who, name, born, team, talk: meets || mates, meets, mates, flock, child: child || how === 'f', no, place, blocked }) } });
+    const answer = await openOf(env, code).fetch(`https://rom/${code}/apen`, { headers: { Upgrade: 'websocket', 'x-spiller': JSON.stringify({ text, who, name, born, net, team, talk: meets || mates, meets, mates, flock, child: child || how === 'f', no, place, blocked }) } });
     if (answer.status === 101) return answer;
     not = code;
   }
@@ -111,7 +122,7 @@ async function parents(request, env, what, origin) {
   // Å ta jaet tilbake skal alltid gå.
   const everyone = talkOpen(env) && isOpen(env, asked?.ord);
   if (what !== 'av' && (!land || !parentsReady(env) || !friendsOpen(env, asked?.ord) || SHUT.includes(land))) return answer({ stand: 'stengt' });
-  return answer({ nr: text, ...await fromGame(env, ask, what, { who, email: asked?.epost, land, everyone }) });
+  return answer({ nr: text, ...await fromGame(env, ask, what, { who, email: asked?.epost, land, everyone, net: await netOf(env, request) }) });
 }
 
 // Talen i et rom med venner. Den har de samme reglene for alder som talen med fremmede, og krever ingen konto. Uten den er spilleren med som før.
@@ -150,7 +161,8 @@ export default {
     if (url.pathname === '/rom/apen') return enterOpen(request, env, url.searchParams);
     const shut = SHUT.includes(env.PROVE ? url.searchParams.get('land') : request.cf?.country); // her er talen av
     const voice = shut ? { shut } : await voiceOf(env, Object.fromEntries(url.searchParams));
-    const knock = (code, how) => roomOf(env, code).fetch(`https://rom/${code}/${how}`, { headers: { Upgrade: 'websocket', ...(voice && { 'x-tale': JSON.stringify(voice) }) } });
+    const net = await netOf(env, request);
+    const knock = (code, how) => roomOf(env, code).fetch(`https://rom/${code}/${how}`, { headers: { Upgrade: 'websocket', ...(net && { 'x-nett': net }), ...(voice && { 'x-tale': JSON.stringify(voice) }) } });
     const [, code] = url.pathname.match(/^\/rom\/(\d{6})$/) ?? [];
     // Mistet du nettet, kommer du tilbake til det samme rommet, også om du var alene i det.
     if (code) return knock(code, url.searchParams.has('igjen') ? 'igjen' : 'inn');
@@ -203,7 +215,7 @@ export class Rom extends DurableObject {
   sayCount(n, got) { return hall(this.env).friendly(this.ctx.id.toString(), n, got); }
 
   // Fordeleren spør når den ikke har hørt noe på en stund.
-  here() { return this.people().length; }
+  names() { return this.people().map((p) => p.who ?? null); }
 
   // Meldingene siden sist. De telles, for de bruker av gratisdøgnet.
   got = 0;
@@ -218,6 +230,7 @@ export class Rom extends DurableObject {
 
   async fetch(request) {
     const [, code, how] = new URL(request.url).pathname.split('/');
+    const crew = this.env.BEVIS ? await crewPass(this.env, code) : null;
     const here = this.people();
     if (how === 'ny' && here.length) return new Response('opptatt', { status: 409 });
     if (how === 'inn' && !here.length) return refuse(NO.none);
@@ -227,8 +240,8 @@ export class Rom extends DurableObject {
     this.ctx.acceptWebSocket(ours);
     const seat = [...Array(SEATS).keys()].find((i) => !here.some((p) => p.seat === i));
     const { text, no, ...voice } = JSON.parse(request.headers.get('x-tale') ?? '{}');
-    ours.serializeAttachment({ seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, locked: false, room: code, ...voice });
-    ours.send(JSON.stringify({ t: 'hei', code, seat, boss: here[0]?.seat ?? seat, ...(text && { nr: text, name: voice.name, tale: voice.talk }), ...(no && { nei: true }), ...(this.env.EIER && { sikker: true }), who: here.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, eier: p.owner })) }));
+    ours.serializeAttachment({ seat, order: (here.at(-1)?.order ?? 0) + 1, me: null, locked: false, room: code, net: request.headers.get('x-nett'), ...voice });
+    ours.send(JSON.stringify({ t: 'hei', code, ...(crew && { flokk: crew }), seat, boss: here[0]?.seat ?? seat, ...(text && { nr: text, name: voice.name, tale: voice.talk }), ...(no && { nei: true }), ...(this.env.EIER && { sikker: true }), who: here.map((p) => ({ seat: p.seat, me: p.me, name: p.name, talk: p.talk, eier: p.owner })) }));
     this.tell({ t: 'inn', seat, name: voice.name, talk: voice.talk }, ours);
     this.ctx.waitUntil(this.count());
     return new Response(null, { status: 101, webSocket: theirs });
@@ -332,20 +345,24 @@ export class Rom extends DurableObject {
     ws.serializeAttachment({ ...mine, told: [...(mine.told ?? []), keyOf(them)].slice(-8) });
     let ok = false;
     try {
+      if (!await hall(this.env).mayTell(mine.net)) throw new Error('for mange');
       const text = JSON.stringify({ room: mine.room, from: mine.who ?? null, about: them.who, name: them.name, why, at: Date.now() });
       ok = (await this.env.KONTO.fetch('https://konto/melding', { method: 'POST', body: JSON.stringify({ text, seal: await sign(this.env.BEVIS, `melding ${text}`) }) })).ok;
       if (ok) this.ctx.waitUntil(this.mail(why, them.who, mine.room));
     } catch { /* spilleren får vite at det ikke gikk */ }
     if (!ok) { const now = ws.deserializeAttachment(); ws.serializeAttachment({ ...now, told: now.told?.filter((k) => k !== keyOf(them)) }); }
     this.send(ws, JSON.stringify({ t: 'meldt', seat, ok }));
+    return ok;
   }
 
   // Sier fra til den voksne som følger med. Uten TIL og POST i oppsettet skjer det ingenting. Meldingen er lagret uansett.
   async mail(why, about, room) {
     const { POST, TIL } = this.env;
-    if (!POST || !TIL || Date.now() - (this.mailed ?? 0) < QUIET) return;
-    this.mailed = Date.now();
-    try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nEr det mange meldinger på én gang fra samme rom, får du bare den første. Skriv «hør på meldingene» i prosjektchatten, så hentes opptakene. De slettes etter 30 dager.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
+    const grave = GRAVE.includes(why);
+    const last = grave ? 'mailedGrave' : 'mailed';
+    if (!POST || !TIL || Date.now() - (this[last] ?? 0) < QUIET) return;
+    this[last] = Date.now();
+    try { await POST.send({ to: TIL, from: 'lobby@apeduction.com', subject: grave ? 'HASTER: melding om en spiller i APEduction' : 'Noen har meldt fra om en spiller i APEduction', text: `Grunn: ${GROUNDS[why]}\nSpiller: ${about}\nRom: ${room}\n\nEr det mange meldinger på én gang fra samme rom, får du bare den første. Skriv «hør på meldingene» i prosjektchatten, så hentes opptakene. De slettes etter 30 dager.` }); } catch { console.error('E-posten om meldingen ble ikke sendt'); }
   }
 
   // Skiltet «OWNER». Bare kontoene i EIER får det, også på åpne steder, og de andre får bare vite at skiltet er på.
@@ -656,9 +673,9 @@ export class Aapen extends Rom {
     const them = this.seenBy(ws, mine).find((p) => p.seat === m.seat);
     if (!them || !Number.isInteger(m.why) || m.why < 0 || m.why >= REASONS || mine.told?.includes(keyOf(them))) return;
     const sound = this.minutes.get(them.ws)?.packed();
-    await super.report(ws, mine, m);
+    if (!await super.report(ws, mine, m)) return;
     if (sound) await hall(this.env).keep({ about: them.who, why: m.why, room: mine.room, sound });
-    if (await hall(this.env).report({ about: them.who, from: mine.who, born: mine.born })) this.out(them.ws, NO.pause);
+    if (await hall(this.env).report({ about: them.who, from: mine.who, born: mine.born, net: mine.net, since: Math.max(mine.since, them.since) })) this.out(them.ws, NO.pause);
   }
 
   left(ws) {

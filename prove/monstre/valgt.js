@@ -2,12 +2,19 @@
 // Valget ligger bare i nettleseren.
 const STORE = 'chimps.ape';
 
-// Rekkefølgen er den samme som på bildet i figurer/aper.webp. Den første er den vanlige.
+// Rekkefølgen er den samme som på bildet i figurer/aper-2.webp. Den første er den vanlige.
 export const APES = ['blaa', 'r3', 'r4', 'anime', 'baby', 'loeve', 'natt', 'stjerne'];
 
-let mine = null;
+// Vennene fra historien. Dem kan du bare være i lobbyen og i modusene, for i historien er de der selv. Rekkefølgen er den samme som i figurer/venneaper-2.webp.
+export const PALS = ['kiki', 'bo', 'pip'];
+const PAL = 'chimps.modusape';
 
-export function chosenApe() {
+let mine = null;
+let pal;             // vennen du er i modusene, eller null
+let playful = false; // er du et sted der du kan være en av dem nå?
+
+// Apen du er i historien og på topplistene.
+export function homeApe() {
   if (!mine) {
     try { mine = localStorage.getItem(STORE); } catch { /* da blir det den vanlige */ }
     if (!APES.includes(mine)) [mine] = APES;
@@ -15,12 +22,33 @@ export function chosenApe() {
   return mine;
 }
 
+export function chosenPal() {
+  if (pal === undefined) {
+    try { pal = localStorage.getItem(PAL); } catch { /* da er du den samme overalt */ }
+    if (!PALS.includes(pal)) pal = null;
+  }
+  return pal;
+}
+
+export function choosePal(name) {
+  pal = name;
+  try { if (name) localStorage.setItem(PAL, name); else localStorage.removeItem(PAL); } catch { /* da gjelder valget bare til du lukker spillet */ }
+}
+
+// Sier fra om du er et sted der du kan være en av vennene, se figurer.js.
+export function allowPal(on) { playful = on; }
+
+// Apen du er akkurat nå.
+export const chosenApe = () => (playful && chosenPal()) || homeApe();
+
 export function chooseApe(name) {
   mine = name;
   try { localStorage.setItem(STORE, name); } catch { /* da gjelder valget bare til du lukker spillet */ }
 }
 
-const file = (part, ape = chosenApe()) => `./figurer/${part}${ape === APES[0] ? '' : `-${ape}`}.glb`;
+// Hvilken utgave av figuren som gjelder. Endres en figur som er ute, må filen få nytt navn, ellers kan noen få hodet fra den gamle og kroppen fra den nye.
+const EDITION = { blaa: 2, bo: 2, kiki: 2, pip: 2 };
+const file = (part, ape = chosenApe()) => `./figurer/${part}${ape === APES[0] ? '' : `-${ape}`}${EDITION[ape] ? `-${EDITION[ape]}` : ''}.glb`;
 
 // Uten ape er det den du har valgt.
 export const apeFile = (ape) => file('spiller', ape);      // hele figuren

@@ -57,7 +57,7 @@ export class Deep extends Colossus {
     this.boss = { name: 'kraken', kind: { title: Deep.title, tall: 5.2, size: 1, health }, root: figure.root, health, whole: health, fury: false };
     // Den som får sitt eget spytt i retur, se impact i kampspill.js.
     this.who = { away: 0, hunter: { x: home.x, z: home.z }, root: { position: new THREE.Vector3(home.x, 3, home.z) }, kind: { size: 1.4 } };
-    Object.assign(this, { x: home.x, z: home.z, home, state: 'opp', time: 0, rest: 1.2, lost: 0, high: -DEPTH, mouth: 0, hurts: 0, dying: 0, mercy: 0, dust: 0, spits: 7 });
+    Object.assign(this, { x: home.x, z: home.z, home, state: 'opp', time: 0, rest: 1.2, lost: 0, high: -DEPTH, after: null, stung: null, mouth: 0, hurts: 0, dying: 0, mercy: 0, dust: 0, spits: 7 });
     this.heading = Math.atan2(game.head.x - home.x, game.head.z - home.z);
     for (const arm of this.arms) {
       Object.assign(arm, { cuts: 0, gone: false, strike: null, power: 0, curl: 0, whip: 0, spit: 0 });
@@ -69,6 +69,29 @@ export class Deep extends Colossus {
     game.sound.from('blekkbrol', [home.x, 2, home.z], { level: 1.3, rate: 0.9, reach: 14 });
     game.sound.from('plaskstor', [home.x, 0.3, home.z], { level: 1.3, reach: 10 });
     game.world.arena?.react('stor');
+  }
+
+  get far() { return REACH; }
+
+  // Det en venn når: den armen som ligger i sanden, eller hodet når det har sunket sammen. Se sting i kjempekamp.js.
+  within(b) {
+    if (this.state === 'nede') return this.time > 0.6 && this.time < this.until - 1 ? { what: 'hode', at: this.face } : null;
+    if (this.state !== 'oppe') return null;
+    const off = (p) => Math.hypot(p.x - b.x, p.z - b.z);
+    let best = null;
+    for (const arm of this.arms) {
+      if (!arm.strike?.lies || arm.gone) continue;
+      for (const t of [0.42, SORE, 0.6, 0.72, 0.84]) {
+        const p = this.outward(this.figure.spot(arm.i, t, spot));
+        if (p.y < 1.4 && (!best || off(p) < off(best.at))) best = { what: 'arm', at: p.clone(), arm };
+      }
+    }
+    return best;
+  }
+
+  sting({ what, arm }, mate) {
+    this.bite(what, mate, HURTS[what]);
+    if (arm) arm.cuts = Math.max(arm.cuts, Math.min(CUTS - 1, arm.cuts + 0.34));
   }
 
   // Fra arenaen til dyrets egne mål, og tilbake.
@@ -90,7 +113,8 @@ export class Deep extends Colossus {
     this.mercy -= delta;
     const busy = Boolean(game.trip || game.scare);
     const { head } = game;
-    const off = wrap(Math.atan2(head.x - this.x, head.z - this.z) - this.heading);
+    const goal = this.prize;
+    const off = wrap(Math.atan2(goal.x - this.x, goal.z - this.z) - this.heading);
     if (['oppe', 'opp'].includes(this.state)) this.heading += Math.max(-0.5 * delta, Math.min(0.5 * delta, off));
     this.hurts = Math.max(0, this.hurts - 2 * delta);
     for (const arm of this.arms) { this.idle(arm, this.clock = (this.clock ?? 0) + delta / ARMS); Object.assign(arm, { want: 0, coil: 0.35, fast: 0 }); }
@@ -104,7 +128,7 @@ export class Deep extends Colossus {
       arm.whip = arm.fast;
     }
     figure.sore(1, (i) => this.arms[i].strike?.lies); // bare den du kan nå, lyser
-    figure.update(delta, { at: this.at.set(0, this.high, 0), heading: this.heading, look: this.inward(head, this.eye), mouth: this.mouth, hurt: this.hurts, dying: this.dying, arms: this.arms });
+    figure.update(delta, { at: this.at.set(0, this.high, 0), heading: this.heading, look: this.inward(goal, this.eye), mouth: this.mouth, hurt: this.hurts, dying: this.dying, arms: this.arms });
     figure.root.updateMatrixWorld(true);
     this.face = this.outward(spot.copy(figure.head)).clone();
   }
@@ -163,7 +187,8 @@ export class Deep extends Colossus {
 
   // Den armen som er nærmest deg, løftes. Merket ligger der du står nå.
   strike() {
-    const { head } = this.game;
+    this.choose();
+    const head = this.prize;
     const to = Math.atan2(head.x - this.x, head.z - this.z);
     const turn = (o) => Math.abs(wrap(Math.atan2(o.tip.x, o.tip.z) - to));
     const arm = this.arms.filter((o) => !o.gone && !o.strike).sort((a, b) => turn(a) - turn(b))[0];
@@ -206,36 +231,54 @@ export class Deep extends Colossus {
     for (let i = 0; i < fan; i++) game.blaster.send(from, way.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, (i - (fan - 1) / 2) * 0.3), false, 5, 0.2, 0, { who: this.who, spit: true });
   }
 
-  // Du kan ikke gå inn i det.
-  fend() {
-    const { head, body } = this.game;
+  // Ingen kan gå inn i det.
+  fend(head = this.game.head, move = this.game.body.position) {
     const [dx, dz] = [head.x - this.x, head.z - this.z];
     const away = Math.hypot(dx, dz);
     if (away >= THICK || away < 0.01) return;
-    body.position.x += dx * (THICK / away - 1);
-    body.position.z += dz * (THICK / away - 1);
+    move.x += dx * (THICK / away - 1);
+    move.z += dz * (THICK / away - 1);
   }
 
   struck() {
     const { game } = this;
     const { sword } = game;
+    this.open();
     if (!sword.swinging || game.striding) return;
     if (this.state === 'nede') {
-      if (this.time > 0.6 && sword.strikes(this.skull, this.face.x, this.face.z, 0, this.face.y + 0.9, 1.15)) this.hurt('hode');
+      if (this.time > 0.6 && sword.strikes(this.skull, this.face.x, this.face.z, 0, this.face.y + 0.9, 1.15)) this.hurt('hode', null, this.force(this.skull));
       return;
     }
     for (const arm of this.arms) {
       if (!arm.strike?.lies || arm.gone) continue;
       // Hele den delen som ligger i sanden, teller.
       const hit = [0.42, SORE, 0.6, 0.72, 0.84, 0.95].some((t) => { this.outward(this.figure.spot(arm.i, t, spot)); return spot.y < 1.7 && sword.distance(spot) < 0.55 + (sword.swing > 0 ? 0.45 : 0); });
+      if (hit) sword.strokes.touch();
       if (!hit || sword.hits.has(arm.key)) continue;
       sword.hit(arm.key);
-      this.hurt('arm', null, undefined, arm);
+      this.hurt('arm', null, this.force(arm), arm);
       return;
     }
   }
 
-  hurt(what, where = null, force = this.game.sword.force, arm = null) {
+  // En strek av lys på det som kan kuttes nå: armene i sanden, eller hodet når det ligger nede.
+  open() {
+    const { game: { finesse } } = this;
+    if (this.state === 'nede') { finesse.offer(this.skull, this.face.x, Math.min(1.6, this.face.y + 0.4), this.face.z, { open: this.time > 0.6, size: 2, health: 10 }); return; }
+    for (const arm of this.arms) {
+      if (!arm.strike?.lies || arm.gone) continue;
+      this.outward(this.figure.spot(arm.i, SORE, spot));
+      if (spot.y < 1.7) finesse.offer(arm, spot.x, spot.y + 0.1, spot.z, { size: 1.4, health: 10, stab: false });
+    }
+  }
+
+  // Så hardt treffer sverdet. Følger det streken, gjør det mer.
+  force(part) {
+    const { game, game: { sword } } = this;
+    return sword.force * sword.bite * (sword.clean && part.cut ? game.slice(part.cut, sword.end.clone()).much : 1);
+  }
+
+  hurt(what, where = null, force = this.game.sword.force * this.game.sword.bite, arm = null) {
     const { game, boss } = this;
     const big = what === 'hode';
     this.hurts = Math.min(1, this.hurts + (big ? 0.8 : 0.3));
@@ -293,7 +336,7 @@ export class Deep extends Colossus {
 
   shot(a, b, bolt, passes) {
     if (!this.alive || this.state === 'opp' || !this.face) return false;
-    const force = bolt.back ? 3 : bolt.heavy ? 2.5 * bolt.heavy : 1;
+    const force = bolt.back ? 3 : bolt.kind === 'rakett' ? 3 : bolt.kind === 'spyd' ? 1.6 : bolt.heavy ? 1.2 * bolt.heavy : 0.35; // pistolen bare klør. Sverdet, spyd og raketter biter
     if (passes(a, b, this.face) < 1.1 + bolt.size) { this.hurt(this.state === 'nede' ? 'hode' : 'skudd', b, force * (this.state === 'nede' ? 0.6 : 1.6)); return true; }
     const y = Math.max(0.3, Math.min(this.face.y, b.y));
     if (passes(a, b, spot.set(this.x, y, this.z)) > 1 + bolt.size) return false;
@@ -306,7 +349,9 @@ export class Deep extends Colossus {
     this.rocks.clear();
     for (const arm of this.arms) arm.strike = null;
     this.boss.health = 0;
+    game.dropAmmo?.(this.face ?? new THREE.Vector3(this.x, 0, this.z), 3);
     this.go('dør');
+    game.onFell?.({ health: 80, name: 'kraken' }, { x: this.x, y: 4, z: this.z });
     game.slow(0.7, 0.3);
     game.sound.from('blekkbrol', [this.x, 3, this.z], { level: 1.6, rate: 0.7, reach: 14 });
     game.world.arena?.cheer(7);

@@ -9,7 +9,8 @@ const WIDE = 512;   // flere punkter enn det er bortover et kart
 const AROUND = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 export class Furniture {
-  // boxes er { x, z, turn, wide, deep, high }: midten, retningen og målene i meter.
+  // boxes er { x, z, turn, wide, deep, high }: midten, retningen og målene i meter. open stopper kroppen, men ikke hendene.
+  // slim er en søyle eller en stolpe. Den stopper deg, men sperrer ikke veien fra rute til rute for dem som jager.
   constructor(boxes) {
     this.boxes = [];
     this.add(boxes);
@@ -19,6 +20,13 @@ export class Furniture {
     this.boxes.push(...boxes.map((b) => ({ ...b, cos: Math.cos(b.turn), sin: Math.sin(b.turn), far: Math.hypot(b.wide, b.deep) / 2 })));
     this.near = new Map();
     this.full = this.steps = undefined;
+  }
+
+  // Tar bort et møbel som er lagt til med add.
+  remove(box) {
+    const left = this.boxes.filter((b) => b.x !== box.x || b.z !== box.z);
+    this.boxes = [];
+    this.add(left);
   }
 
   // Bare møblene rundt ruta er verdt å se på.
@@ -41,11 +49,13 @@ export class Furniture {
     return Math.hypot(Math.max(0, Math.abs(u) - b.wide / 2), Math.max(0, Math.abs(v) - b.deep / 2));
   }
 
-  touches(x, y, z, room = 0.05) { return this.around(x, z).some((b) => y < b.high + room && Furniture.distance(b, x, z) < room); }
+  touches(x, y, z, room = 0.05) { return this.around(x, z).some((b) => !b.open && y < b.high + room && Furniture.distance(b, x, z) < room); }
 
-  // Skyver et punkt ut, så det blir reach meter fra alle møblene.
-  push(x, z, reach) {
+  // Skyver et punkt ut, så det blir reach meter fra alle møblene som er høyere enn over.
+  push(x, z, reach, over = 0) {
+    if (this.soft) return { x, z }; // du sto fast i jakten på Kiki, se jaktkiki.js
     for (const b of this.around(x, z)) {
+      if (b.high <= over) continue;
       const [u, v] = Furniture.inside(b, x, z);
       const [w, d] = [b.wide / 2, b.deep / 2];
       const [ou, ov] = [u - Math.min(w, Math.max(-w, u)), v - Math.min(d, Math.max(-d, v))];
@@ -78,6 +88,7 @@ export class Furniture {
   // Er det plass til en kropp hele veien? Står den alt for nær et møbel, får den lov til å gå bort fra det.
   clear(ax, az, bx, bz, room) {
     return !this.boxes.some((b) => {
+      if (b.slim) return false;
       const reach = Math.hypot(bx - ax, bz - az) / 2 + b.far + room;
       if (Math.hypot((ax + bx) / 2 - b.x, (az + bz) / 2 - b.z) > reach) return false;
       const [now, then] = [Furniture.distance(b, ax, az), Furniture.distance(b, bx, bz)];
@@ -133,7 +144,7 @@ export class Furniture {
 
   // Skjuler et møbel deg for den som står i (x, z)? Bare når du er tett bak det.
   hides(x, z, you) {
-    return this.around(you.x, you.z).some((b) => b.high >= LOW && Furniture.distance(b, you.x, you.z) < COVER && Furniture.crosses(b, x, z, you.x, you.z));
+    return this.around(you.x, you.z).some((b) => b.high >= LOW && !b.slim && Furniture.distance(b, you.x, you.z) < COVER && Furniture.crosses(b, x, z, you.x, you.z));
   }
 
   // Rutene der det ikke er plass til et monster midt i.
@@ -141,7 +152,7 @@ export class Furniture {
     this.full ??= new Map();
     if (!this.full.has(room)) {
       const cells = new Set();
-      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (this.around((x + 0.5) * CELL, (y + 0.5) * CELL).some((b) => Furniture.distance(b, (x + 0.5) * CELL, (y + 0.5) * CELL) < room)) cells.add(cellIndex(x, y));
+      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (this.around((x + 0.5) * CELL, (y + 0.5) * CELL).some((b) => !b.slim && Furniture.distance(b, (x + 0.5) * CELL, (y + 0.5) * CELL) < room)) cells.add(cellIndex(x, y));
       this.full.set(room, cells);
     }
     return this.full.get(room);

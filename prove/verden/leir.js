@@ -1,9 +1,12 @@
 // Leiren til vaktene på øya: murene du gjemmer deg bak, hva de skjuler, og veien vaktene går rundt dem.
 // Alle murene er høyere enn en vakt, så det er enkelt å vite når du er trygg: er det en mur mellom dere, ser den deg ikke.
 import * as THREE from 'three';
+import { Pile } from './ruinlys.js';
 import { rollB as roll } from './smaatt.js';
 
 export const THICK = 0.34;      // så tykke er murene
+const TALL = 3.3;               // så høye er de lange murene, uten piggene
+const PIECE = 6;                // og så lange biter er de delt i, så toppen følger bakken
 const ROOM = 0.42;              // så mye plass trenger en vakt fra midten av muren
 
 // Et hus uten tak: x0, z0, x1, z1 og åpningene, som [side, fra, til]. n og s er veggene mot nord og sør, v og o mot vest og øst.
@@ -13,7 +16,7 @@ const HOUSES = [
   [19.5, 23, 26, 27.2, [['s', 21.4, 23.2], ['o', 24.4, 26]]],
   [35, 22.8, 42.4, 27.2, [['n', 37.4, 39.2], ['v', 24.2, 26]]],
 ];
-// De lange murene tvers over øya, med åpninger. De går helt ut i vannet.
+// De lange murene tvers over øya. I åpningene står det låste porter, se porter.js. De går helt ut i vannet, og du kommer ikke over dem.
 export const ACROSS = [
   { z: 30, gaps: [[27.4, 31], [46.6, 50]] },
   { z: 20, gaps: [[19.8, 23.4], [43, 46.6]] },
@@ -34,7 +37,13 @@ export function wallsOf(ground, island, wide) {
     let [from, to] = [0, wide];
     while (island(from, z) > 1.02) from += 0.5;
     while (island(to, z) > 1.02) to -= 0.5;
-    holed(from, to, gaps, (a, b) => add(a, z, b, z, 2.9));
+    holed(from, to, gaps, (a, b) => {
+      const many = Math.ceil((b - a) / PIECE);
+      for (let i = 0; i < many; i++) {
+        const [p, q] = [a + ((b - a) * i) / many, a + ((b - a) * (i + 1)) / many];
+        out.push(Object.assign([p, z, q, z, Math.max(ground(p, z), ground(q, z), ground((p + q) / 2, z), -0.2) + TALL], { sealed: true }));
+      }
+    });
   }
   for (const [x0, z0, x1, z1, doors] of HOUSES) {
     const of = (side) => doors.filter(([s]) => s === side).map(([, a, b]) => [a, b]);
@@ -79,7 +88,8 @@ export function behindWall(walls, from, to) {
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 export class Ways {
   constructor(bane, wide, long, wires, middle) {
-    Object.assign(this, { bane, wide, long, walls: [...bane.walls, ...wires] });
+    // Portene regnes som åpne her, og stenges med shut() etterpå.
+    Object.assign(this, { bane, wide, long, walls: [...bane.walls.filter((w) => !w.gate), ...wires], version: 0 });
     this.open = new Uint8Array(wide * long); // én bit for hver side du kan gå ut av ruta
     const free = new Uint8Array(wide * long);
     for (let z = 0; z < long; z++) for (let x = 0; x < wide; x++) {
@@ -100,6 +110,34 @@ export class Ways {
     for (let i = 0; i < far.length; i++) if (far[i] < 0) this.open[i] = 0;
   }
 
+  // En port som er låst, står i veien til den åpnes. wall går på tvers av øya.
+  shut(wall) {
+    this.walls.push(wall);
+    this.version++;
+    const [ax, z, bx] = wall;
+    wall.cut = [];
+    for (let x = Math.floor(ax); x < bx; x++) for (const [i, k] of [[(z - 1) * this.wide + x, 1], [z * this.wide + x, 3]]) {
+      if (!(this.open[i] & (1 << k))) continue;
+      this.open[i] &= ~(1 << k);
+      wall.cut.push([i, k]);
+    }
+  }
+
+  unshut(wall) {
+    if (!wall.cut) return;
+    this.walls.splice(this.walls.indexOf(wall), 1);
+    this.version++;
+    for (const [i, k] of wall.cut) this.open[i] |= 1 << k;
+    wall.cut = null;
+  }
+
+  // Finnes det en vei fra a til b nå?
+  linked(a, b) {
+    this.reached = this.to(b.x, b.z, this.reached);
+    const c = this.cell(a.x, a.z);
+    return c >= 0 && this.reached.far[c] >= 0;
+  }
+
   // Den nærmeste ruta det går an å stå i.
   cell(x, z) {
     let [best, near] = [-1, 9];
@@ -117,9 +155,10 @@ export class Ways {
   // Avstanden til målet fra alle rutene. field brukes om igjen når det er gitt.
   to(x, z, field = null) {
     const goal = this.cell(x, z);
-    if (field?.goal === goal) return field;
+    if (field?.goal === goal && field.version === this.version) return field;
     const f = field ?? { far: new Int16Array(this.wide * this.long) };
     f.goal = goal;
+    f.version = this.version;
     f.far.fill(-1);
     if (goal < 0) return f;
     const { queue, open, wide } = this;
@@ -178,7 +217,9 @@ export class Ways {
 // Murene er støpt i biter, med slitt topp, stolper i endene og jern som stikker opp der noe er brukket av.
 export function buildWalls(pile, iron, walls, ground) {
   const [grey, dark] = [[0.8, 0.8, 0.78], [0.56, 0.56, 0.56]];
-  for (const [n, [ax, az, bx, bz, top]] of walls.entries()) {
+  for (const [n, wall] of walls.entries()) {
+    const [ax, az, bx, bz, top] = wall;
+    if (wall.sealed) spikes(iron, ax, bx, az, top, n);
     const long = Math.hypot(bx - ax, bz - az);
     const across = Math.abs(bx - ax) > Math.abs(bz - az);
     const parts = Math.max(1, Math.round(long / 1.9));
@@ -202,6 +243,32 @@ export function buildWalls(pile, iron, walls, ground) {
       const low = ground(x, z) - 0.25;
       post(pile, x, z, low, top + 0.12, dark.map((c) => c * 1.15), across);
     }
+  }
+}
+
+// En pigg med tre sider, spiss i toppen.
+export function spike(iron, [x, y, z], tip, r, tint) {
+  const foot = [0, 1, 2].map((i) => [x + r * Math.sin(i * 2.094), y, z + r * Math.cos(i * 2.094)]);
+  for (let i = 0; i < 3; i++) iron.quad(foot[i], foot[(i + 1) % 3], tip, tip, tint, [[0, 0], [0.05, 0], [0.05, 0.3], [0, 0.3]]);
+}
+
+// Pigger og piggtråd langs toppen av en lang mur, så du ser at det ikke er vits i å klatre. Muren går fra a til b på tvers av øya.
+export function spikes(iron, a, b, z, y, seed = 0) {
+  const [rust, wire] = [[1.05, 0.72, 0.52], [1.5, 1.45, 1.4]];
+  const many = Math.max(1, Math.round((b - a) / 0.5));
+  for (let i = 0; i < many; i++) {
+    const x = a + ((i + 0.5) * (b - a)) / many;
+    const lean = (i % 2 ? 1 : -1) * (0.16 + 0.1 * roll(seed + i));
+    spike(iron, [x, y - 0.08, z], [x + 0.08 * (roll(i * 3 + seed) - 0.5), y + 0.52 + 0.14 * roll(i + seed * 5), z + lean], 0.03, rust);
+  }
+  // Spiralen ligger rundt piggene.
+  let last = null;
+  const turns = Math.max(1, Math.round((b - a) / 0.9));
+  for (let k = 0; k <= turns * 6; k++) {
+    const angle = (k / 6) * Math.PI * 2;
+    const at = [a + ((b - a) * k) / (turns * 6), y + 0.4 + 0.24 * Math.cos(angle), z + 0.26 * Math.sin(angle)];
+    if (last) iron.rod(last, at, 0.011, wire, 3);
+    last = at;
   }
 }
 
@@ -239,43 +306,40 @@ function post(pile, x, z, low, high, tint, across) {
   pile.quad(...p.map(([a, b]) => [x + a, high, z + b]), tint, null, 0.28);
 }
 
-// Bananer på en kasse, malt med sjablong.
-function label() {
-  const c = document.createElement('canvas');
-  [c.width, c.height] = [256, 128];
-  const pen = c.getContext('2d');
-  pen.fillStyle = '#e0b040';
-  pen.font = '800 44px ui-monospace, monospace';
-  pen.textAlign = 'center';
-  pen.fillText('BANANAS', 128, 106);
-  pen.strokeStyle = '#e0b040';
-  pen.lineCap = 'round';
-  for (const [r, w] of [[52, 13], [36, 12]]) { pen.lineWidth = w; pen.beginPath(); pen.arc(128, 4, r, 0.35, Math.PI - 0.35); pen.stroke(); }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-const BOX = { wide: 1.06, high: 0.8, slit: [0.36, 0.56] };
-// Kassen uten bunn. Du ser ut gjennom sprekken hele veien rundt.
-export function bananaBox(pile, wood) {
-  const { wide, high, slit } = BOX;
-  const [w, t] = [wide / 2, 0.03];
-  const boards = [[0.09, 0.16], [0.27, 0.16], [slit[1] + 0.1, 0.18]];
-  for (const [x, z, a] of [[0, -w, true], [0, w, true], [-w, 0, false], [w, 0, false]]) {
-    for (const [i, [y, h]] of boards.entries()) pile.box([x, y, z], a ? [wide, h, t] : [t, h, wide], { tint: [0.86, 0.68, 0.46].map((c) => c * (0.85 + 0.25 * roll(i + x * 3 + z * 5))), scale: 0.9 });
+// En busk av store blader som du holder over deg. De er bundet sammen øverst og henger ned rundt deg, og du ser ut mellom dem.
+const LEAVES = [
+  { many: 8, out: 0.62, top: 0.98, low: 0, wide: 0.21, full: 1.35, tone: 1, turn: Math.PI / 8 },        // helt ned til bakken
+  { many: 6, out: 0.74, top: 1.04, low: 0.5, wide: 0.21, full: 0.8, tone: 1.25, turn: 0.45 },   // og et lag oppå som bare går halvveis
+  { many: 5, out: 0.36, top: 1.0, low: 1.3, wide: 0.13, full: 0.8, tone: 1.4, turn: 0.2 },      // de korte som stikker opp
+];
+export function leafBush(leaf) {
+  const pile = new Pile();
+  const STEPS = 7;
+  for (const [n, l] of LEAVES.entries()) for (let i = 0; i < l.many; i++) {
+    const seed = n * 13 + i;
+    const even = l.turn + ((i + 0.3 * (roll(seed) - 0.5)) / l.many) * Math.PI * 2;
+    const way = even - 0.24 * Math.sin(even); // litt glissere foran, så du ser rett fram
+    const long = 0.92 + 0.16 * roll(seed + 5);
+    const [s, c] = [Math.sin(way), Math.cos(way)];
+    // Midtribben buer ut fra toppen og ned, og hver halvdel av bladet faller litt ned fra den.
+    const at = (t, side) => {
+      const r = l.out * long * Math.sin(Math.min(1, t * 1.25) * Math.PI / 2);
+      const y = l.top + (l.low - l.top) * t ** 1.9 + 0.05 * Math.sin(t * Math.PI);
+      const half = side * l.wide * Math.sin(Math.PI * (0.06 + 0.92 * t) ** l.full) * (1 + 0.1 * Math.sin(t * 19 + seed));
+      const drop = 0.22 * Math.abs(half);
+      return [s * (r - drop) + c * half, y - drop, c * (r - drop) - s * half];
+    };
+    const green = (t, k) => [0.36, 0.72, 0.24].map((v) => v * l.tone * k * (0.55 + 0.5 * t) * (0.85 + 0.3 * roll(seed + 9)));
+    for (let k = 0; k < STEPS; k++) for (const side of [1, -1]) {
+      const [a, b] = [k / STEPS, (k + 1) / STEPS];
+      const four = [at(a, 0), at(b, 0), at(b, side), at(a, side)];
+      const tints = [green(a, 1.35), green(b, 1.35), green(b, 0.8), green(a, 0.8)]; // lysest langs ribben
+      if (side > 0) pile.quad(...four, tints, null, 0.6); else pile.quad(four[0], four[3], four[2], four[1], [tints[0], tints[3], tints[2], tints[1]], null, 0.6);
+    }
+    for (let k = 0; k < STEPS - 1; k++) pile.rod(at(k / STEPS, 0), at((k + 1) / STEPS, 0), 0.011 * (1 - k / STEPS) + 0.003, green(1, 1.7), 4);
   }
-  for (const x of [-w, w]) for (const z of [-w, w]) pile.box([x * 0.95, high / 2, z * 0.95], [0.08, high, 0.08], { tint: [0.62, 0.48, 0.33], scale: 0.9 });
-  for (let i = 0; i < 5; i++) pile.box([0, high, -w + (i + 0.5) * (wide / 5)], [wide + 0.04, t, wide / 5 - 0.015], { tint: [0.86, 0.68, 0.46].map((c) => c * (0.85 + 0.25 * roll(i * 7))), scale: 0.9 });
   const group = new THREE.Group();
-  group.add(pile.mesh(wood));
-  const paint = new THREE.MeshBasicMaterial({ map: label(), transparent: true, depthWrite: false, color: 0x6a6a6a, side: THREE.FrontSide });
-  for (const [x, z, a] of [[0, w + 0.02, 0], [0, -w - 0.02, Math.PI], [w + 0.02, 0, Math.PI / 2], [-w - 0.02, 0, -Math.PI / 2]]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.31), paint);
-    m.position.set(x, 0.19, z);
-    m.rotation.y = a;
-    group.add(m);
-  }
+  group.add(pile.mesh(leaf));
   return group;
 }
 

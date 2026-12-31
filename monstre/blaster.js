@@ -1,4 +1,4 @@
-// Plasmablasteren til venstre hånd: et kort, tungt våpen fullt av smeltet, lyseblått plasma.
+// Plasmablasteren. Den er i høyre hånd når du ikke har sverd, og ellers i venstre: et kort, tungt våpen fullt av smeltet, lyseblått plasma.
 // Trykk, og den skyter med en gang. Hold inne, så lader den opp. Slipp når den synger, og det kommer en stor kule som sprenges.
 // Magasinet har ROUNDS skudd. Er det tomt, blir sluttstykket stående åpent til du trekker det tilbake og slipper.
 // Du trenger bare å få tak et sted ved det og dra litt, og Y på samme kontroller lader også.
@@ -734,8 +734,8 @@ export class Blaster {
     return true;
   }
 
-  // Holder den på venstre hånd, eller nede til venstre i bildet på skjermen.
-  carry(delta, hand, camera, big = 1) {
+  // Holder den i hånden side, eller nede på den siden av bildet på skjermen.
+  carry(delta, hand, camera, big = 1, side = 'L') {
     const { root } = this;
     this.splash.update(delta);
     this.globs.update(delta);
@@ -754,6 +754,7 @@ export class Blaster {
     }
     this.flash = Math.max(0, this.flash - delta * 6);
     this.kick = Math.max(0, this.kick - delta * 3.6);
+    root.shown = root.visible;
     root.visible = this.owned && Boolean(hand || camera);
     if (!root.visible) return;
     const kick = this.kick * this.kick;
@@ -764,12 +765,14 @@ export class Blaster {
       hand.fingers = hand.direction.clone().multiplyScalar(Math.cos(LEAN)).addScaledVector(up, -Math.sin(LEAN));
       hand.hold = 0.92;
       hand.position.addScaledVector(hand.direction, -0.10 * kick);
-      fistAt('L', hand, hand.fingers, hand.thumb, big, root.position).addScaledVector(up, 0.042 * big).addScaledVector(hand.direction, 0.028 * big);
+      fistAt(side, hand, hand.fingers, hand.thumb, big, root.position).addScaledVector(up, 0.042 * big).addScaledVector(hand.direction, 0.028 * big);
       root.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(a.set(0, 0, 0), hand.direction, up));
     } else {
-      root.position.set(-0.23, -0.27, -0.46 + 0.17 * kick).applyMatrix4(camera.matrixWorld);
+      const to = side === 'R' ? 1 : -1;
+      this.across = root.shown ? mix(this.across, to, Math.min(1, delta * 16)) : to; // bytter den hånd, glir den over
+      root.position.set(0.23 * this.across, -0.27, -0.46 + 0.17 * kick).applyMatrix4(camera.matrixWorld);
       camera.getWorldQuaternion(root.quaternion);
-      root.rotateY(-0.10);
+      root.rotateY(0.10 * this.across);
     }
     root.rotateX(0.34 * kick - 0.05 * Math.sin(Math.min(1, this.kick) * Math.PI)); // munningen slår opp, og faller litt for langt ned igjen
     root.rotateZ(0.05 * kick);

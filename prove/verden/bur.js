@@ -40,7 +40,7 @@ export class Cage {
     group.add(this.root);
     // Platen står på en stolpe ved siden av døra, i brysthøyde for en ape.
     const at = new THREE.Vector3(w + 0.3, 0.82, w + 0.06).applyAxisAngle(new THREE.Vector3(0, 1, 0), heading).add(this.root.position);
-    this.lock = { at, held: 0, ...plate(at, heading) };
+    this.lock = { at, held: 0, wide: 1.5, ...plate(at, heading) };
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.95, 8), look.prop('#43484a', { light: [0.6, 0.66, 0.68], shine: 0.6 }));
     post.position.set(at.x, y + 0.42, at.z).addScaledVector(new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading)), -0.07);
     group.add(this.lock.group, post);
@@ -61,10 +61,11 @@ export class Cage {
     if (!mate) return false;
     const far = Math.hypot(game.head.x - this.x, game.head.z - this.z);
     this.wait -= delta;
+    if (mate.act?.name === 'clap') this.wait = Math.max(this.wait, 2.5); // han svarer deg
     if (this.wait < 0 && far < HEARD && !quiet) {
       this.wait = CALLS[0] + Math.random() * (CALLS[1] - CALLS[0]);
       mate.cry(far < 6 ? 'sjimp-glad' : 'sjimp-klynk2', 1.5);
-      if (far < 7) mate.begin('hop');
+      if (far < 7) mate.begin('hop', { low: true });
     }
     if (far > 4 || !pressed(delta, game, this.lock, game.hands())) return false;
     this.freed = true;
