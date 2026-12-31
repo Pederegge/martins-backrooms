@@ -371,7 +371,8 @@ const eyes = {
     show.hint('Building the picture');
     clearTimeout(this.late);
     this.late = setTimeout(() => { if (!this.ready) this.fail(); }, 60000);
-    this.frame.src = `../verden/tvblikk.html?${new URLSearchParams(place === 'uendelig' ? { tall: seed, etasje: floor, ape: y, nivaa: v } : { sted: g, ape: y, nivaa: v, ...(this.tries && { light: '' }) })}`;
+    // Jungelen i Build to survive er det tyngste stedet, så en mobil får den lette utgaven med en gang.
+    this.frame.src = `../verden/tvblikk.html?${new URLSearchParams(place === 'uendelig' ? { tall: seed, etasje: floor, ape: y, nivaa: v } : { sted: g, ape: y, nivaa: v, ...((this.tries || (place === 'overlev' && matchMedia('(pointer: coarse)').matches)) && { light: '' }) })}`;
   },
 
   // Går det ikke i hjørnet av kartet, prøver den på nytt med den lette utgaven to ganger, og så en gang i minuttet.
