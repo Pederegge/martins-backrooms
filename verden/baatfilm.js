@@ -85,11 +85,11 @@ const SHOTS = [
     const tank = aboard(f, TANK);
     f.me = f.hero({ x, z, y, heading: Math.atan2(tank.x - x, tank.z - z), light: DUSK });
     f.can.visible = true;
-    // Fra baugen, så du ser ansiktet hans, hele grepet og tuten ned i tanken.
-    const eye = aboard(f, [0.12, 0, -1.5]);
-    f.stand(eye.x, eye.z, { x: (x + tank.x) / 2, z: (z + tank.z) / 2 }, -0.22);
+    // Fra bryggesiden, over tanken: ansiktet hans, hele grepet og lokket under tuten.
+    const eye = aboard(f, [-1.75, 0, 0.55]);
+    f.stand(eye.x, eye.z, { x: aboard(f, [-0.42, 0, 0.3]).x, z: aboard(f, [-0.42, 0, 0.3]).z }, -0.42);
     f.raise(y + 1.3);
-    f.moves(-0.05, 0, 0.09);
+    f.moves(0.03, 0, 0.04);
     runs(f, LAST);
   }, play(f, t, delta) {
     const { me } = f;
