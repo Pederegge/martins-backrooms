@@ -20,13 +20,49 @@ const SHOW = 1.3;      // sekunder mellom hver gang den viser hvordan
 const ALONE = 2.2;     // sekunder det tar når det går av seg selv: på skjerm, eller når venstre hånd ikke er å se
 export const HELP = 0.12; // så skjevt kan du sikte og fortsatt treffe, i radianer
 
+// Hullet i siden av røret når det er tomt. Det følger det runde røret, og du ser inn på den blanke innsiden med riller, så det aldri er en svart flate.
+function breech() {
+  const [long, high, r] = [0.24, 0.1, 0.0674];
+  const g = new THREE.PlaneGeometry(long, high, 1, 10);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const [z, a] = [p.getX(i), p.getY(i) / r]; p.setXYZ(i, -r * Math.cos(a), r * Math.sin(a), z); }
+  g.computeBoundingSphere();
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    vertexShader: 'varying vec3 vAt, vEye; varying vec2 vUv; void main() { vAt = position; vUv = uv; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 vAt, vEye; varying vec2 vUv;
+    void main() {
+      vec2 edge = (0.5 - abs(vUv - 0.5)) * vec2(${long}, ${high});                   // meter inn fra kanten
+      vec2 corner = max(vec2(0.018) - edge, 0.0);
+      float rim = 0.018 - length(corner);                                             // runde hjørner
+      if (min(rim, min(edge.x, edge.y)) < 0.0) discard;
+      rim = min(rim, min(edge.x, edge.y));
+      vec3 way = normalize(vAt - vEye), from = vAt;
+      const float R = 0.058;                                                          // innsiden av røret
+      float a = max(dot(way.xy, way.xy), 1e-4), b = dot(from.xy, way.xy), c = dot(from.xy, from.xy) - R * R;
+      float t = (-b + sqrt(max(b * b - a * c, 0.0))) / a;
+      vec3 hit = from + way * t;
+      vec2 n = -hit.xy / R;
+      float mouth = exp(-pow(max(abs(hit.z) - 0.10, 0.0) / 0.07, 1.0));                // lyset kommer inn gjennom luken
+      float groove = 0.75 + 0.25 * smoothstep(0.25, 0.5, abs(fract(hit.z * 34.0 + atan(hit.y, hit.x) * 0.8) - 0.5));
+      float sheen = pow(max(0.0, n.y * 0.55 + 0.45), 1.5) + 0.8 * pow(max(0.0, 1.0 - abs(n.y - 0.25) * 2.2), 3.0);
+      vec3 inside = mix(vec3(0.018, 0.022, 0.026), vec3(0.17, 0.19, 0.205), sheen) * groove * (0.18 + 0.82 * mouth);
+      vec3 cut = mix(vec3(0.30, 0.25, 0.14), vec3(0.62, 0.52, 0.30), smoothstep(0.0, 0.004, rim)); // messingkanten rundt
+      gl_FragColor = vec4(mix(cut, inside, smoothstep(0.0055, 0.0075, rim)), 1.0);
+      #include <colorspace_fragment>
+    }`,
+  }));
+  mesh.position.set(0, 0.13, -0.02);
+  return mesh;
+}
+
 function model(skin) {
   const root = new THREE.Group();
   root.add(crafted(launcherCraft).mesh(skin));
   const hole = new THREE.Mesh(new THREE.CircleGeometry(0.08, 24).rotateY(Math.PI).translate(0, 0.13, -0.683), new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.DoubleSide }));
   root.add(hole);
-  // Luken på venstre side av røret: et mørkt hull, og et lokk som henger ned når røret er tomt.
-  const gap = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.085).rotateY(-Math.PI / 2).translate(-0.071, 0.13, -0.02), new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.DoubleSide }));
+  // Luken på venstre side av røret: et hull du ser inn i, og et lokk som henger ned når røret er tomt.
+  const gap = breech();
   const lid = new Craft();
   lid.put(PAINT, block(0.01, 0.1, 0.25, 0.003), [0.24, 0.28, 0.13], { at: [-0.005, 0.05, 0] });
   lid.put(BRIGHT, block(0.026, 0.012, 0.07, 0.003), STEEL, { at: [-0.018, 0.085, 0] });
@@ -105,6 +141,8 @@ export class Bazooka {
     this.root.add(this.lure, this.arrows);
     this.land = land;
     this.blasts = new (land ? Booms : Blasts)(group, shared.uNoise);
+    this.after = []; // småsmellene som følger etter et treff
+    game.sound?.prepare?.('rakettskudd', 'rakettsmell', 'rakettsmell-2', 'rakettsmell-3');
     this.fill(load);
   }
 
@@ -316,7 +354,8 @@ export class Bazooka {
     mesh.position.copy(muzzle);
     this.group.add(mesh);
     this.flying.push({ mesh, way: way.clone(), goal, left: 3 });
-    game.sound.once('bazooka');
+    game.sound.once('rakettskudd');
+    game.sound.once('bazooka'); // suset etter smellet
     game.shudder(1, 260);
     const back = root.localToWorld(new THREE.Vector3(0, 0.13, 0.9));
     for (let i = 0; i < 4; i++) this.puffs.puff(back.x, back.y, back.z, 0.9, 1, -way.x * (3 + 2 * i), 0.4, -way.z * (3 + 2 * i));
@@ -338,11 +377,12 @@ export class Bazooka {
         return line.closestPointToPoint(t.position, true, new THREE.Vector3()).distanceTo(t.position) < t.radius;
       });
       if (!hit && f.left > 0 && position.y > Math.max(-0.3, this.ground(position.x, position.z))) continue;
-      this.burst(position, hit ? 5.2 : 3.2, Boolean(hit));
+      this.burst(position, hit ? (this.land ? 5.2 : 6.2) : 3.2, Boolean(hit));
       if (hit) hit.hit(position.clone()); else this.onMiss();
       f.mesh.removeFromParent();
       this.flying.splice(this.flying.indexOf(f), 1);
     }
+    for (const a of [...this.after]) if ((a.wait -= delta) < 0) { this.after.splice(this.after.indexOf(a), 1); this.blasts.burst(a.at, a.size, true); }
     this.blasts.update(this.game.head);
   }
 
@@ -351,16 +391,18 @@ export class Bazooka {
     const wet = this.sea !== false && !hit && at.y < 3; // i arenaen er det sand og ikke vann
     this.blasts.burst(at, size, hit, this.land ? this.ground(at.x, at.z) : undefined);
     const { puffs } = this;
+    // Treffer den monsteret i sjøen, går det to smell til inn i kroppen like etter.
+    if (hit && !this.land) for (const [wait, big] of [[0.13, 0.62], [0.3, 0.8]]) this.after.push({ wait, size: size * big, at: at.clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 - 0.1, Math.random() - 0.5).multiplyScalar(size * 0.9)) });
     for (let i = 0; i < 9; i++) { const a = i * 0.7; puffs.puff(at.x, at.y, at.z, size * 0.8, 2, Math.cos(a) * size * 1.2, 1 + 2 * Math.random(), Math.sin(a) * size * 1.2); }
     // I vannet slår den opp en søyle som faller ned igjen.
     if (wet) for (let i = 0; i < 9; i++) puffs.puff(at.x + (Math.random() - 0.5) * 1.6, 0.6 + i * 0.5, at.z + (Math.random() - 0.5) * 1.6, 2.4 + 0.2 * i, 1.5 + 0.08 * i, (Math.random() - 0.5) * 2, 9 + 1.3 * i, (Math.random() - 0.5) * 2);
     const { sound } = this.game;
     const spot = at.toArray();
-    sound.from('eksplosjon', spot, { level: 3.4, rate: hit ? 0.82 : 1, reach: 16 });
+    sound.from('rakettsmell', spot, { level: hit ? 3.6 : 2.6, rate: hit ? 0.9 : 1.05, reach: 18 });
     if (hit) sound.from('titantramp', spot, { level: 2, rate: 0.7, reach: 16 }); // dypet i smellet
     if (wet) sound.from('plaskstor', spot, { level: 1.6, rate: 0.8, reach: 10 });
     this.game.shudder(hit ? 1 : 0.6, hit ? 480 : 300);
   }
 
-  clear() { for (const f of this.flying) f.mesh.removeFromParent(); this.flying = []; this.blasts.clear(); }
+  clear() { for (const f of this.flying) f.mesh.removeFromParent(); this.flying = []; this.after = []; this.blasts.clear(); }
 }

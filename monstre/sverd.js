@@ -147,7 +147,7 @@ export class Sword {
   }
 
   // Virvelen og det lange slaget sender bladet rundt med en gang.
-  swirl() { if (this.owned) this.strike('sveip'); }
+  swirl() { if (this.owned) this.strike('virvel'); }
 
   // Holder sverdet i høyre hånd. camera brukes på skjermen, der sverdet svinges med museknappen.
   carry(delta, hand, camera, big = 1, { down = false, speed = 0 } = {}) {
