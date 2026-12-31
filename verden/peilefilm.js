@@ -35,14 +35,14 @@ export class Console {
     const steel = look.prop('#474c4c', { light: [0.6, 0.64, 0.66], shine: 0.7 });
     const box = (w, h, d, x, up, z, lean = 0) => new THREE.BoxGeometry(w, h, d).rotateZ(lean).translate(x, up, z);
     this.group.add(new THREE.Mesh(look.join([
-      box(0.62, 0.05, 0.96, 0, 0.66, 0), box(0.5, 0.5, 0.07, 0.03, 0.36, 0.38), box(0.5, 0.5, 0.07, 0.03, 0.36, -0.38), box(0.05, 0.3, 0.7, 0.2, 0.45, 0), box(0.66, 0.1, 1, 0, 0.06, 0),
-      new THREE.CylinderGeometry(0.012, 0.016, 0.62, 8).translate(0.24, 1.44, -0.12), new THREE.SphereGeometry(0.17, 18, 8, 0, Math.PI * 2, 0, 0.9).rotateZ(-0.9).translate(0.2, 1.66, -0.12),
+      box(0.62, 0.05, 0.96, 0, 0.66, 0), box(0.5, 0.54, 0.07, 0.03, 0.38, 0.38), box(0.5, 0.54, 0.07, 0.03, 0.38, -0.38), box(0.05, 0.3, 0.7, 0.2, 0.45, 0), box(0.66, 0.1, 1, 0, 0.06, 0),
+      new THREE.CylinderGeometry(0.012, 0.018, 1.12, 8).translate(0.24, 1.2, -0.38), new THREE.SphereGeometry(0.17, 18, 8, 0, Math.PI * 2, 0, 0.9).rotateZ(-0.9).translate(0.2, 1.7, -0.38),
     ]), steel));
     this.canvas = Object.assign(document.createElement('canvas'), { width: WIDE, height: TALL });
     this.picture = new THREE.CanvasTexture(this.canvas);
     this.picture.colorSpace = THREE.SRGBColorSpace;
     // Laptopen til Pip står på pulten, og er koblet til antennen.
-    this.laptop = new Laptop(this.picture, { wire: [0.1, 0.12, -0.3] });
+    this.laptop = new Laptop(this.picture, { wire: [-0.36, 0.1, -0.31], sag: -0.2 });
     this.laptop.group.position.set(-0.08, 0.69, 0);
     this.laptop.group.rotation.y = -Math.PI / 2;
     this.screen = this.laptop.screen;

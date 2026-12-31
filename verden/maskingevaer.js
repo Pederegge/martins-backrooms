@@ -323,7 +323,7 @@ export class Gatling {
     const from = game.inVR ? this.root.localToWorld(a.set(0, MIDDLE.y, NOSE)) : game.head;
     b.copy(from).addScaledVector(way, 9);
     if (ring.visible) ring.position.lerp(b, Math.min(1, delta * 22)); else ring.position.copy(b);
-    ring.visible = true;
+    ring.visible = !this.range.quiet?.();
     ring.lookAt(game.head);
     ring.scale.setScalar(ring.position.distanceTo(game.head) * 0.05);
     warm.geometry.setDrawRange(0, 6 * Math.round(48 * Math.min(1, this.heat)));

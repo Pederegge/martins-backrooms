@@ -34,8 +34,8 @@ function banana() {
 }
 
 export class Laptop {
-  // map er bildet på skjermen. legs er høyden på stativet under, om den ikke står på noe. wire er stedet den er koblet til, målt fra origo.
-  constructor(map, { legs = 0, wire = null } = {}) {
+  // map er bildet på skjermen. legs er høyden på stativet under, om den ikke står på noe. sag er hvor langt under laptopen ledningen henger. wire er stedet den er koblet til, målt fra origo.
+  constructor(map, { legs = 0, wire = null, sag = 0.05 } = {}) {
     this.group = new THREE.Group();
     this.metal = look.prop('#30343d', { light: [0.5, 0.56, 0.62], shine: 0.75 });
     this.lit = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
@@ -58,15 +58,15 @@ export class Laptop {
       const [x, y, z] = wire;
       const from = new THREE.Vector3(-wide / 2, thick / 2, -0.1);
       base.push(new THREE.CylinderGeometry(0.06, 0.075, 0.04, 16).rotateX(Math.PI / 2).translate(x, y, z));
-      lights.push([new THREE.TubeGeometry(new THREE.CubicBezierCurve3(from, new THREE.Vector3(-wide / 2 - 0.22, -0.05, -0.05), new THREE.Vector3(x - 0.05, y - 0.35, z + 0.25), new THREE.Vector3(x, y, z + 0.02)), 26, 0.008, 6), '#7dffa0', 0.8]);
+      lights.push([new THREE.TubeGeometry(new THREE.CubicBezierCurve3(from, new THREE.Vector3(-wide / 2 - 0.22, -sag, -0.05), new THREE.Vector3(x - 0.05, y - 0.3 - sag, z + 0.25), new THREE.Vector3(x, y, z + 0.02)), 26, 0.008, 6), '#7dffa0', 0.8]);
       lights.push([new THREE.TorusGeometry(0.05, 0.007, 6, 24).translate(x, y, z + 0.022), '#7dffa0', 1.3]);
     }
     this.lid = new THREE.Group();
     this.lid.position.set(0, thick, HINGE);
     const cover = [slab(wide, tall, 0.025, 0.012).translate(0, tall / 2, -0.012)];
-    const outside = [[banana().rotateY(Math.PI).translate(0, tall * 0.54, -0.0135), '#ffd84a', 1.2],
-      [new THREE.CircleGeometry(0.032, 20).rotateY(Math.PI).translate(0.2, tall * 0.28, -0.0135), '#ff4f7b', 0.7], [new THREE.CircleGeometry(0.02, 6).rotateY(Math.PI).translate(-0.21, tall * 0.76, -0.0135), CYAN, 0.8],
-      [new THREE.PlaneGeometry(0.1, 0.03).rotateZ(0.25).rotateY(Math.PI).translate(-0.17, tall * 0.25, -0.0135), '#7dffa0', 0.7]];
+    const outside = [[banana().rotateY(Math.PI).translate(0, tall * 0.54, -0.0165), '#ffd84a', 1.2],
+      [new THREE.CircleGeometry(0.032, 20).rotateY(Math.PI).translate(0.2, tall * 0.28, -0.0165), '#ff4f7b', 0.7], [new THREE.CircleGeometry(0.02, 6).rotateY(Math.PI).translate(-0.21, tall * 0.76, -0.0165), CYAN, 0.8],
+      [new THREE.PlaneGeometry(0.1, 0.03).rotateZ(0.25).rotateY(Math.PI).translate(-0.17, tall * 0.25, -0.0165), '#7dffa0', 0.7]];
     this.screen = new THREE.Mesh(new THREE.PlaneGeometry(wide - 0.03, tall - 0.03).translate(0, tall / 2, 0.0015), this.picture);
     this.lid.add(new THREE.Mesh(look.join(cover.map(flat)), this.metal), new THREE.Mesh(glow(outside), this.lit), this.screen);
     this.group.add(new THREE.Mesh(look.join(base.map(flat)), this.metal), new THREE.Mesh(glow(lights), this.lit), this.lid);

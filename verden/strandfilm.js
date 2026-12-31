@@ -6,6 +6,7 @@ import { FRIENDS } from './apeliv.js';
 import { Cuts } from './klipp.js';
 import { portrait } from './naerbilde.js';
 import { FilmSound } from './filmspraak.js';
+import { POST } from './kommandoplass.js';
 import { Arrival } from './lastebil.js';
 import { outside } from './vakter.js';
 
@@ -15,6 +16,8 @@ const BUSH = { x: 30.6, z: 50.4 };   // og busken du gjemmer deg i
 const TIDE = { x: 32.4, z: 55.9 };   // vannkanten
 const GATE = { x: 44, z: 42 };       // porten bilen kjører gjennom
 const SLAM = 3.7;                    // sekunder ut i bildet, da smeller den igjen
+const THIEF = 3;                     // vakten som går rundt kommandoplassen, i ROUTES
+const CARRIES = 1.35;                // meter i sekundet når han bærer laptopen inn
 const SILENT = 2.8;                  // så lenge er motoren død, med Pip rett foran deg
 const smooth = THREE.MathUtils.smoothstep;
 const V = (...a) => new THREE.Vector3(...a);
@@ -163,6 +166,49 @@ const SHOTS = {
     if (f.at(SLAM + 0.4)) f.think('Three gates in the way.', 2.2);
     if (f.at(SLAM + 0.75)) { f.arrival.dispose(); f.hear('kjetting', GATE, 1.3, 8); }
   } },
+  // Inne i kommandoplassen. En vakt kommer inn med laptopen til Pip, setter den på pulten og prøver et passord. Nå vet du hvor den er.
+  robs: { long: 6.4, go(f) {
+    const { island, game: { bane } } = f;
+    const { desk, door } = POST;
+    const guard = f.thief = island.guards[THIEF] ?? island.guards[0];
+    if (guard) { guard.reset(); Object.assign(guard, { x: door.x, z: door.z - 0.9 }); guard.figure.play('Gå', { speed: 1.1 }); }
+    f.case = island.theft.laptop;
+    f.case.open(0);
+    f.stand(desk.x - 2, desk.z + 1.75, { x: desk.x - 0.45, z: desk.z - 0.4 }, 0);
+    f.raise(bane.groundAt(desk.x - 2, desk.z + 1.75) + 1.2);
+  }, play(f, t, delta) {
+    const { thief: g, island: { theft } } = f;
+    const { desk, door } = POST;
+    const { group } = f.case;
+    f.tones = { drone: 0.6, pulse: 1 };
+    theft.show(true);
+    if (!g) return;
+    const way = [[door.x, door.z - 0.9], [door.x + 0.1, door.z + 1], [desk.x - 0.8, desk.z - 0.62]];
+    let left = CARRIES * t;
+    let at = way[0];
+    let to = way[1];
+    for (let i = 1; i < way.length; i++) { const far = Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]); to = way[i]; const k = Math.min(1, left / far); at = [0, 1].map((n) => way[i - 1][n] + (way[i][n] - way[i - 1][n]) * k); if (k < 1) break; left -= far; }
+    const there = at[0] === way[2][0] && at[1] === way[2][1];
+    const want = there ? Math.atan2(desk.x - at[0], desk.z + 0.1 - at[1]) : Math.atan2(to[0] - at[0], to[1] - at[1]);
+    g.heading += Math.atan2(Math.sin(want - g.heading), Math.cos(want - g.heading)) * Math.min(1, delta * 7);
+    if (t < 0.05) g.heading = want;
+    Object.assign(g, { x: at[0], z: at[1] });
+    g.time += delta;
+    g.going = !there;
+    g.root.visible = true;
+    g.place(delta);
+    if (there && !f.came) { f.came = t; g.figure.play('Stå'); }
+    const put = f.came ? smooth(t, f.came + 0.1, f.came + 0.7) : 0;
+    // Under armen på vei inn, og så ned på pulten.
+    const hand = g.figure.bones.HåndL.getWorldPosition(V(0, 0, 0));
+    const held = V(g.x + 0.3 * Math.cos(g.heading) + 0.34 * Math.sin(g.heading), hand.y + 0.12, g.z - 0.3 * Math.sin(g.heading) + 0.34 * Math.cos(g.heading));
+    group.position.lerpVectors(held, theft.at, put);
+    group.rotation.set((1 - put) * Math.PI / 2, THREE.MathUtils.lerp(g.heading - Math.PI / 2, -Math.PI / 2, put), 0, 'YXZ');
+    if (f.came && f.at(f.came + 0.7)) { f.hear('stot', theft.at, 1, 4); f.game.shudder?.(0.4, 90); }
+    if (f.came) f.case.open(smooth(t, f.came + 0.9, f.came + 1.5));
+    if (f.came && f.at(f.came + 1.6)) f.hear('klikker', theft.at, 0.9, 4);
+    if (f.at(1)) f.think('They took Pip’s laptop!', 2.6);
+  }, end(f) { f.came = null; f.island.theft.rests(); if (f.thief) { f.thief.reset(); f.thief.place(0); } } },
   // Bare ansiktet hans. Først redd, og så ikke.
   vows: { long: 4.6, go(f) {
     const { bane } = f.game;
