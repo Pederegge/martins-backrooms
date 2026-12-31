@@ -1260,7 +1260,10 @@ export class FightGame extends ScareGame {
     const met = this.monsters.some((m) => m.root.visible && m.away <= 0 && m.sunk < 0.6 && Math.hypot(m.hunter.x - this.head.x, m.hunter.z - this.head.z) < 1.4 + 1.2 * m.kind.size);
     this.striding = this.planted > 0 && !(met && !this.arms.hands.R.touch);
     // Jo hardere du svinger, jo mer suser det.
-    if (sword.swinging && !this.whoosh && !this.striding) this.hitVoice(sword.end)?.once('fsus', 0.95 + 0.45 * (sword.force - 1), undefined, 1.12 - 0.12 * (sword.force - 1) - 0.04 * sword.power + 0.1 * Math.random());
+    if (sword.swinging && !this.whoosh && !this.striding) {
+      const sings = sword.force > 1.35 && (this.sang = !this.sang); // annethvert harde sving synger
+      this.hitVoice(sword.end)?.once(sings ? 'fsyng' : 'fsus', sings ? 0.9 : 0.95 + 0.45 * (sword.force - 1), undefined, 1.12 - 0.12 * (sword.force - 1) - 0.04 * sword.power + 0.1 * Math.random());
+    }
     if (sword.swinging && !this.whoosh && !this.striding) this.sidestep();
     this.scrape(delta);
     this.guard.update(delta, sword, this.forward);
@@ -1296,7 +1299,7 @@ export class FightGame extends ScareGame {
       const hard = sword.force > 1.35 || neat.along || neat.finish;
       const dull = blocked || m.armour > 0 || m.roar > 0;
       const matt = dull || neat.covered;
-      if (!matt) this.ching(at, hard ? 0.9 : 0.6);
+      if (!matt) this.ching(at, hard ? 0.9 : 0.5);
       if (matt) this.spark(at, 22);
       else this.glint(at, hard ? 26 : 14);
       if (dull || !(m.opened > 0)) this.marks.mark(matt ? 'matt' : hard ? 'hardt' : 'treff', at, { way: sword.thrust ? undefined : wayOf(sword, was), big: Math.sqrt(m.kind.size) });
@@ -1333,7 +1336,7 @@ export class FightGame extends ScareGame {
   // Stålet synger når bladet treffer, høyest ved et hardt treff, en parering eller det siste hogget. Aldri på løse sving, og aldri tett etter hverandre.
   ching(at, much) {
     const now = performance.now();
-    if (now - (this.chinged ?? -9999) < 1300) return;
+    if (now - (this.chinged ?? -9999) < (much > 0.8 ? 900 : 1600)) return;
     this.chinged = now;
     this.hitVoice(at)?.once('fching', much, undefined, 1.04 - 0.03 * this.sword.power);
   }

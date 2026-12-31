@@ -13,7 +13,7 @@ const LEAST = 0.25;      // trekker du mindre enn dette, går det ikke noe skudd
 const FAST = [13, 30];   // farten på pila ved lite og fullt trekk, i meter i sekundet
 export const DROP = 3.2;        // hvor fort den faller. Mye mindre enn i virkeligheten, så det er lett å treffe
 export const BOW_SOUNDS = ['bue-spenn', 'bue-ladet', 'bue-slipp', 'bue-slipp-2', 'bue-slipp-3', 'pil-sus', 'pil-sus-2', 'pil-treff', 'pil-treff-2', 'pil-treff-3'];
-const TONE = [1.15, 1.05, 0.95, 0.85]; // en stor bue er dypere enn en liten
+const TONE = [1.05, 1.02, 0.99, 0.96]; // en stor bue er dypere enn en liten
 const HELP = 0.1;        // så skjevt kan du sikte og fortsatt treffe, i radianer
 const AGAIN = 0.55;      // sekunder før neste pil er lagt på
 const SNAP = 0.4;        // et kort klikk på skjermen trekker så mye før pila går
@@ -177,7 +177,7 @@ export class Bow {
   // Treet knaker mens du trekker. Lyden stanser når strengen slippes.
   strain() {
     const mine = this.straining = {};
-    Promise.resolve(this.onSound('bue-spenn', 0.7, this.tone)).then((sound) => { if (this.straining === mine) mine.stop = () => sound?.stop?.(); else sound?.stop?.(); });
+    Promise.resolve(this.onSound('bue-spenn', 0.6, this.tone)).then((sound) => { if (this.straining === mine) mine.stop = () => sound?.stop?.(); else sound?.stop?.(); });
   }
 
   relax() { this.straining?.stop?.(); this.straining = null; }
@@ -216,8 +216,8 @@ export class Bow {
     this.scene.add(mesh);
     this.flying.push(flight);
     this.aim(flight);
-    this.onSound('bue-slipp', 0.65 + 0.35 * draw, this.tone);
-    this.onSound('pil-sus', 0.2 + 0.35 * draw, 0.95 + 0.15 * draw);
+    this.onSound('bue-slipp', 0.7 + 0.25 * draw, this.tone);
+    this.onSound('pil-sus', 0.8, 0.97 + 0.07 * draw);
     return flight;
   }
 
