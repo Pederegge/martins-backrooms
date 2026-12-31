@@ -68,6 +68,9 @@ class Pop {
 export class Pops {
   constructor(game) { Object.assign(this, { game, pool: [], sums: null }); }
 
+  // Når en film begynner, står alt i lufta stille. Da skal ikke et tall bli hengende i bildet.
+  clear() { for (const p of this.pool) { p.left = 0; p.sprite.visible = false; } }
+
   update(delta) {
     const { game, pool } = this;
     for (const p of pool) p.update(delta);

@@ -574,6 +574,7 @@ export class Island {
     const { x, z, heading } = this.bane.cage;
     const { front } = this.cage;
     const clear = { x: front.x + 1.2 * Math.sin(heading), z: front.z + 1.2 * Math.cos(heading) }; // et par skritt unna gitteret
+    this.quest.game.outfit?.pops?.clear();
     this.quest.finale = new PipFilm(game, { spot: clear, avoid: { x, z, r: 1.5 }, from: { x: head.x, z: head.z }, mates: friends.mates, laptop: this.theft.got }, () => { game.arrive(true); this.flee(); });
   }
 
@@ -621,6 +622,7 @@ export class Island {
     for (const g of this.guards) g.root.visible = false;
     this.eye.update(1, 0, false);
     this.siege = new Siege(this, LINES[0], () => { this.siege.dispose(); this.siege = null; this.arrive(); });
+    this.quest.game.outfit?.pops?.clear();
     this.quest.finale = new HackFilm(this.game, this, this.siege, () => { this.siege.faces(); this.game.arrive(true); this.aims(); });
     this.aims();
   }
@@ -653,6 +655,7 @@ export class Island {
   arrive() {
     const { game } = this;
     for (const g of this.guards) g.root.visible = g.state !== 'borte';
+    this.quest.game.outfit?.pops?.clear();
     this.quest.finale = new AimFilm(game, this, this.portal, () => {
       this.unlocked = true;
       for (const g of this.guards) if (g.up) g.reset(Math.floor(Math.random() * g.route.length));
