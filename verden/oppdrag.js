@@ -55,6 +55,7 @@ import { foundIn, hasNugget, nuggetMesh } from './nuggets.js';
 import { pause, resume, takeNugget } from './hemmelig.js';
 import { FINDS, findMesh, findOf, inSight } from './utforsk.js';
 import { Plaques, emptied } from './kiste.js';
+import { SecretTrail } from './bonusspor.js';
 import { CHAINS, HIDDEN, NUGGETS, isBonus, isSecret } from './skjult.js';
 import { Slings, indoors } from './slenge.js';
 import { FloorLasers, LASERS } from './gulvlaser.js';
@@ -328,6 +329,7 @@ export class Quest {
     this.radio = bane.key === 'ruinbyen' ? new RadioCall(this) : null; // Pip får kontakt med deg
     this.help = new Help(this); // når tiden er ute
     this.plaques = new Plaques(this); // over portalene til bonusverdenene
+    this.trail = new SecretTrail(this);
     if (first) this.card = new FirstCard(this);
     this.wonders = first ? new Wonders(this) : null;
     this.wasOpen = this.unlocked;
@@ -916,6 +918,7 @@ export class Quest {
     }
     this.pointOut(delta);
     this.plaques.update();
+    this.trail.update(delta);
     this.carryIn(delta);
     if (this.keyModel) this.keyModel.rotation.y += delta * (this.key ? 1.6 : 0.5);
     if (this.falling && this.field) {

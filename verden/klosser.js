@@ -2,6 +2,7 @@
 // Noen klosser kommer og går, noen smuldrer når du står på dem, og noen har noe inni seg hvis du dunker hodet eller hånden i dem.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { blockLand } from './langtned.js';
 import { Height, Secret, finish, fling } from './hemmelig.js';
 import { sign } from './skilt.js';
 import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
@@ -14,7 +15,7 @@ import { rollB as roll } from './smaatt.js';
 const [WIDE, LONG] = [60, 70];
 const START = { x: 14, y: 29, turn: 0 };
 
-MOODS.klosser = { low: [0.4, 0.62, 0.9], glow: [0.95, 0.88, 0.78], high: [0.07, 0.25, 0.68], sun: [1.75, 1.5, 1.12], soft: [0.52, 0.6, 0.72], way: [-0.5, 0.72, 0.48], thick: 0.0055 };
+MOODS.klosser = { low: [0.4, 0.62, 0.9], glow: [0.95, 0.88, 0.78], high: [0.07, 0.25, 0.68], sun: [1.75, 1.5, 1.12], soft: [0.52, 0.6, 0.72], way: [-0.5, 0.72, 0.48], thick: 0.0034 };
 
 // Klossene: x0, x1, y0, y1, z0, z1 og hva de er laget av. Alt er i hele meter, og du kan stå på alt.
 const BLOCKS = [
@@ -235,7 +236,7 @@ async function build(bane, renderer) {
   }
   const ground = pile.mesh(mat);
   const sky = clouds.mesh(airy(1.15));
-  group.add(ground, far.into(away, 0).mesh(airy(0.95)), sky);
+  group.add(ground, far.into(away, 0).mesh(airy(0.95)), sky, blockLand());
   const king = new BlockKing(KING, mat, Blocks);
   const hoppers = new Hoppers(MEADOWS, [cu, cv], map);
   const fallsAt = [9, 7.96, 42.02];

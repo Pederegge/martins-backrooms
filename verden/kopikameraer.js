@@ -111,7 +111,8 @@ export class Cameras {
       vec3 to = cameraPosition - vAt; float far = length(to);
       float edge = abs(dot(normalize(vN), to / max(far, 1e-3)));
       float dust = texture2D(uNoise, vAt.xz * 0.12 + vec2(uTime * 0.01, vAt.y * 0.15 - uTime * 0.015)).b;
-      light = edge * edge * mix(0.34, 0.07, smoothstep(0.0, 0.9, -vP.y)) * (0.5 + smoothstep(0.3, 0.7, dust)) * smoothstep(0.3, 1.8, far);`);
+      light = pow(edge, 3.2) * mix(0.3, 0.0, smoothstep(0.0, 1.0, -vP.y)) * (0.5 + smoothstep(0.3, 0.7, dust)) * smoothstep(0.3, 1.8, far)
+        * smoothstep(0.02, 1.15, vAt.y) * smoothstep(0.0, 0.12, -vP.y);`); // den tynnes ut mot gulvet, ellers slutter den i en skarp kant
     this.pools = light(new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2), /* glsl */`
       float r = length(vP.xz);
       light = 0.2 * (1.0 - 0.4 * r) + 0.75 * smoothstep(0.86, 0.94, r) * smoothstep(1.0, 0.96, r) + 0.12 * smoothstep(0.06, 0.0, abs(fract(r * 2.0 - uTime * 0.7) - 0.5));`);
