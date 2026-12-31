@@ -36,7 +36,7 @@ export const CHAINS = {
 
 // Første gang du spiller historien, finnes ikke bonusverdenene. De kommer når du har kommet deg hjem én gang (Peder 27.12.2026), også om du begynner på nytt etterpå.
 // Testutgaven kan ha dem med fra start, se historien/ ved siden av. Knappen der setter merket.
-const EARLY = (() => { try { return localStorage.getItem('chimps.bonus') === 'true'; } catch { return false; } })();
+const EARLY = (() => { try { return localStorage.getItem(`chimps.bonus`) === `true`; } catch { return false; } })();
 export const bonusOpen = () => EARLY || wasHome();
 // Og hva de heter der det skal stå hvor noe er.
 export const WORLDS = { tretopp: 'The treetops', klosser: 'The blocks', lava: 'The smelter', kjokken: 'The giant kitchen', takene: 'The rooftops', maane: 'The moon' };
