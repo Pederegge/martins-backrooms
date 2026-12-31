@@ -36,6 +36,7 @@ import { TopPlay } from './toppleker.js';
 import { CampPlay } from './leirkos.js';
 import { Fort } from './villborg.js';
 import { RAFT, STRAW, TOYS, UP } from './turvei.js';
+import { TopFolk } from './toppfolk.js';
 import { TopLife } from './toppliv.js';
 import { FirstSteps } from './nykommer.js';
 import { FIRES, Village } from './landsby.js';
@@ -93,6 +94,7 @@ export class Wilderness extends Secret {
     this.topgate = new TopGate(this);
     if (bane.race && !first && FirstSteps.due) this.steps = new FirstSteps(this);
     if (!this.first) this.life = new TopLife(this);
+    if (bane.race && !first) this.topfolk = new TopFolk(this);
     this.play = new TopPlay(this);
     this.tag = new Tag(this);
     this.critters = new Critters(this);
@@ -272,6 +274,7 @@ export class Wilderness extends Secret {
     this.topgate.update(delta);
     this.gong.update(delta);
     this.life?.update(delta);
+    this.topfolk?.update(delta, this.top.open && !game.quest.finale && (!this.story || Boolean(this.story.again)));
     this.pets?.update(delta, !this.story && !game.quest.finale);
     if (!this.story?.flight) this.plunge.update(delta);
     this.rides?.update(delta);
@@ -338,6 +341,7 @@ export class Wilderness extends Secret {
     this.top.leave();
     this.bounce.leave();
     this.life?.leave();
+    this.topfolk?.leave();
     this.critters.dispose();
     this.race.dispose();
     this.style?.dispose();
