@@ -64,7 +64,7 @@ import { FloorLasers, LASERS } from './gulvlaser.js';
 import { isMode } from './moduser.js';
 import { Gates } from './portalhall.js';
 import { placed } from './navn.js';
-import { findHere, foe, onTheWay, owns, place, roundDue, tallied, visited } from './oppgaver.js';
+import { bonus, findHere, foe, onTheWay, owns, place, roundDue, tallied, visited } from './oppgaver.js';
 import { settle } from './samlet.js';
 import { Outfit } from './antrekk.js';
 import { swordPartMesh } from '../monstre/sverd.js';
@@ -75,7 +75,7 @@ import { memoryCard } from '../monstre/armband.js';
 import { SKILLS } from '../monstre/evner.js';
 import { BAD, DIM, ON, blank, cells, ghost, heart, piece, plasma, write } from './teknikk.js';
 import { COLOURS, keyCard } from './porter.js';
-import { clock } from './smaatt.js';
+import { clock, wrap } from './smaatt.js';
 
 const PIECES = 4;
 const MOST_LIVES = 7;    // så mange kan du ha hvis du er heldig
@@ -84,6 +84,8 @@ const BOW = 0.12;    // så ofte på hver plass der det ikke ligger et liv, og h
 const SPOTTED = 4.5;     // så nær en bonusportal må du være før Mango forteller hva den er
 const TOUCH = 0.95;      // så nær hodet må en ting være for at du tar den
 const GRAB = 0.4;        // og så nær en hånd
+const [WINDS, HOLDS, ALONE] = [1.25, 0.9, 14]; // så langt vris nøkkelen, i radianer, så mange sekunder tar det på skjerm, og så lenge venter den før den vrir seg selv
+const UPRIGHT = 0.98;    // så høyt over bordet står nøkkelen, i meter
 const TABLE = 2.3;       // så nær bordet må du være for å sette på bitene
 const FLIGHT = 0.24;     // sekunder tingen du tar, bruker på å fly inn i hånden
 const SHOWS = 1.1;       // så lenge henger en perle foran deg før den flyr inn i hånden
@@ -717,7 +719,7 @@ export class Quest {
       key.add(slot.real, slot.hint);
       this.slots.push(slot);
     }
-    key.position.y = 0.98;
+    key.position.y = UPRIGHT;
     key.scale.setScalar(1.25);
     table.add(key);
     // I lobbyen står nøkkelen på det store bordet, ved siden av øksene.
@@ -924,7 +926,8 @@ export class Quest {
     this.pointOut(delta);
     this.plaques.update();
     this.carryIn(delta);
-    if (this.keyModel) this.keyModel.rotation.y += delta * (this.key ? 1.6 : 0.5);
+    if (this.keyModel && !this.key && !this.winds) this.keyModel.rotation.y += delta * 0.5;
+    this.windKey(delta);
     if (this.falling && this.field) {
       const power = this.field.material.uniforms.uPower;
       power.value = Math.max(0, power.value - delta / 2.2);
@@ -1140,7 +1143,7 @@ export class Quest {
     // Til du har sverdet, er det sverdet som skal lyse i arenaen.
     if (this.fight) for (const item of this.items) if (item.kind === 'liv' && !item.taken && Boolean(item.stowed) !== (this.fight.state === 'sverd')) item.stowed = !(item.mesh.visible = item.halo.visible = this.fight.state !== 'sverd');
     for (const item of this.items) {
-      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, game.inVR ? 0.7 : 1.3, 0.36, game.inVR ? 0.8 : 1.4) : near(item.mesh.position, item.body, item.hand, item.tall)) || (item.kind === 'liv' && this.lives >= MOST_LIVES)) continue;
+      if (item.taken || item.stowed || !(item.kind === 'nugget' ? near(item.mesh.position, game.inVR ? 0.7 : 1.3, 0.36, game.inVR ? 0.8 : 1.4) : near(item.mesh.position, item.body, item.hand, item.tall))) continue;
       this.fetch(item, hands.sort(([, a], [, b]) => a.position.distanceTo(item.mesh.position) - b.position.distanceTo(item.mesh.position))[0]?.[0] ?? null);
       if (item.kind === 'nugget') { game.say(takeNugget(this, item.id, item.home), 4); continue; }
       if (item.kind === 'funn') { game.sound.once('jubel'); game.shudder?.(0.8, 160); game.say(`You found a secret!\n${findHere(this.bane.key)?.name ?? ''}`, 4); continue; }
@@ -1151,6 +1154,8 @@ export class Quest {
         const left = this.count - this.carried.size - this.placed.size;
         game.say(left ? `${left} left` : 'Back to the base!', 3.5);
       } else if (item.kind === 'liv') {
+        // Har du så mange du kan ha, tar du det likevel og får poeng i stedet.
+        if (this.lives >= MOST_LIVES) { bonus('igjen', item.home); game.say('Lives are full!\nPoints instead.', 3); continue; }
         this.lives++;
         game.say(firstTime('liv') ? 'An extra life! If they catch\nus, we get one more try.' : 'An extra life!', 4);
       } else if (item.kind === 'celle') {
@@ -1190,7 +1195,7 @@ export class Quest {
   keepsake(kind) {
     const { game } = this;
     game.sound.once('nokkel');
-    game.say(kind === 'kassett' ? 'A game for the TV!' : 'The golden coconut!', 3.5);
+    game.say(kind === 'kassett' ? 'A game for the TV!' : 'The golden coconut!\nA treasure for your book.\nBonus points for the shop!', kind === 'kassett' ? 3.5 : 5.5);
     if (kind === 'kassett') earn('retro');
   }
 
@@ -1207,15 +1212,59 @@ export class Quest {
     }
     this.carried.clear();
     if (this.placed.size >= this.count) {
-      this.key = true;
       this.game.sound.once('nokkel');
-      this.game.unlock();
-      this.game.sound.shine('rolig', 25);
-      this.game.say(this.quiet > this.time ? 'They got you!\nBut now the gate is open!' : 'The gate is open!', 3); // ble du tatt på veien hit, skal du vite det
+      this.wind = null; // nå skal den vris om, se windKey
     } else {
       this.game.sound.once('bit');
       this.game.say(`${this.count - this.placed.size} left`, 3);
     }
+    this.fillSlots();
+  }
+
+  // Er alle bitene på plass, synker nøkkelen ned i låsen på bordet, og så vrir du den om. Da ser du at det er du som åpner porten (Peder 31.12.2026).
+  get winds() { return Boolean(this.table && !this.key && this.placed.size >= this.count && !this.slots.some((s) => s.from)); }
+
+  windKey(delta) {
+    const { game, keyModel: key } = this;
+    if (!this.winds) return;
+    const w = (this.wind ??= { time: 0, much: 0, from: key.rotation.y % (Math.PI * 2), hands: {} });
+    const before = w.much;
+    w.time += delta;
+    const at = this.table.localToWorld(new THREE.Vector3(0, UPRIGHT, 0));
+    const near = Math.hypot(at.x - game.head.x, at.z - game.head.z) < TABLE + 0.4;
+    if (w.time > 0.5 && !w.told) { w.told = true; game.sound.from('stalslag', at.toArray(), { level: 0.6, rate: 1.5, reach: 3 }); game.shudder?.(0.5, 60); game.say(game.inVR ? 'Turn the key!' : 'Turn the key!\nHold E', 4); }
+    let turning = false;
+    if (w.told && game.inVR) {
+      // Hånden rundt nøkkelen: både å vri håndleddet og å dra den rundt teller, begge veier.
+      for (const [side, h] of Object.entries(game.hands())) {
+        const palm = h.position.clone().addScaledVector(h.direction, 0.08);
+        if (Math.hypot(palm.x - at.x, palm.z - at.z) > (w.hands[side] ? 0.45 : 0.34) || Math.abs(palm.y - at.y) > 0.6) { delete w.hands[side]; continue; }
+        const now = { turn: Math.atan2(h.direction.x, h.direction.z), roll: h.up ? Math.atan2(h.up.x, h.up.y) : 0, x: palm.x - at.x, z: palm.z - at.z };
+        const was = w.hands[side];
+        if (!was) game.shudder?.(0.35, 40, side);
+        else {
+          const moved = Math.hypot(now.x - was.x, now.z - was.z) * 5;
+          w.much += Math.min(4 * delta, Math.max(Math.abs(wrap(now.turn - was.turn)), Math.abs(wrap(now.roll - was.roll)), moved)) / WINDS + 0.12 * delta;
+        }
+        w.hands[side] = now;
+        turning = true;
+      }
+    } else if (w.told && near && (game.keys.has('KeyE') || game.keys.has('Space') || game.keys.has('Enter') || game.mouseDown)) { w.much += delta / HOLDS; turning = true; }
+    if (!turning && w.time > ALONE) w.much += delta / HOLDS; // ingen blir stående fast
+    w.much = Math.min(1, w.much);
+    const down = THREE.MathUtils.smoothstep(w.time, 0, 0.5);
+    key.position.y = UPRIGHT - 0.1 * down;
+    key.rotation.y = THREE.MathUtils.lerp(w.from, -WINDS, down) + WINDS * w.much; // den ender med flaten mot rommet
+    if (Math.floor(before * 6) !== Math.floor(w.much * 6)) { game.sound.from('spak', at.toArray(), { level: 0.6, rate: 1.3 + 0.4 * w.much, reach: 3 }); game.shudder?.(0.3 + 0.4 * w.much, 35); }
+    if (w.much < 1) return;
+    this.key = true;
+    game.sound.once('nokkel');
+    game.sound.from('stalbrak', at.toArray(), { level: 0.8, rate: 1.3, reach: 5 });
+    game.shudder?.(1, 220);
+    game.spark?.(at, 26);
+    game.unlock();
+    game.sound.shine('rolig', 25);
+    game.say(this.quiet > this.time ? 'They got you!\nBut now the gate is open!' : 'The gate is open!', 3); // ble du tatt på veien hit, skal du vite det
     this.fillSlots();
   }
 

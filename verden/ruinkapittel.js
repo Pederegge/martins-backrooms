@@ -374,11 +374,11 @@ export class City {
   }
 
   get lines() {
-    if (this.quest.radio?.saying) return ['Radio', 'Pip'];
+    if (this.quest.radio?.saying) return ['Your watch', 'Kssh'];
     if (this.stage === 'by') {
       const { power } = this;
       if (this.open) return ['The gate', 'is open'];
-      if (power.stage === 'bryter') return ['Pull the', 'big lever'];
+      if (power.stage === 'bryter') return ['Big lever', 'All down'];
       return power.next ? ['Find the', 'light beam'] : power.placed ? ['Machine', `${power.placed} of ${NEEDED}`] : ['Fix the', 'machine'];
     }
     if (this.stage === 'båt') return ['Cross', 'the sea'];
@@ -548,7 +548,7 @@ export class City {
       game.sound.from('spak', event.part.mesh.position.toArray(), { level: 0.9, reach: 4 });
       game.shudder(1, 160);
       this.sparks(event.part.mesh.position);
-      if (power.stage === 'bryter' || power.parts.every((p) => p.slide === 1)) game.say(game.inVR ? 'Open the gate!\nPull the big lever.' : 'Open the gate!\nHold E by the lever', 4);
+      if (power.stage === 'bryter' || power.parts.every((p) => p.slide === 1)) game.say(game.inVR ? 'Open the gate!\nPull the big lever\nall the way down.' : 'Open the gate!\nHold E by the lever', 4);
     } else if (event?.what === 'strøm') {
       game.sound.from('loft', power.main.grip.toArray(), { level: 1.3, reach: 6 });
       game.shudder(1, 500);

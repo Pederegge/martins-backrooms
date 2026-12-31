@@ -183,6 +183,7 @@ export class Flight {
     if (!game.trip) this.follow();
     // Hendene fra taket slår bare på bruene og i gangen mot kontrollrommet, og aldri mens en av dem holder en venn.
     const slams = !this.peril && this.taken.has('pip') && ((this.s > MARK.bru + 5 && this.s < MARK.svev2) || (this.s > MARK.gang && this.s < MARK.gul - 3));
+    if (game.giants) game.giants.uniforms.uLit.value = 1; // studiolampene henger rett over dem
     if (game.giants) game.giants.gone = slams ? Math.min(game.giants.gone, 0) : Math.max(game.giants.gone, 1.2);
     if (!this.over && this.s > MARK.studio - 0.5) this.finish();
     if (this.active) { this.beats(delta); this.held(delta); this.threat(delta); }

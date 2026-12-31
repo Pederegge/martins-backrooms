@@ -9,7 +9,7 @@ const { wide, deep, thick, tall } = LAPTOP;
 const LEAN = 0.3;            // så langt bakover lokket står, i radianer
 const HINGE = -deep / 2 + 0.012;
 const [CYAN, VIOLET] = ['#4df3ff', '#a86bff'];
-const slab = (w, h, r, d) => {
+export const slab = (w, h, r, d) => {
   const s = new THREE.Shape();
   const [x, y] = [w / 2, h / 2];
   s.moveTo(-x + r, -y).lineTo(x - r, -y).quadraticCurveTo(x, -y, x, -y + r).lineTo(x, y - r).quadraticCurveTo(x, y, x - r, y).lineTo(-x + r, y).quadraticCurveTo(-x, y, -x, y - r).lineTo(-x, -y + r).quadraticCurveTo(-x, -y, -x + r, -y);
@@ -27,7 +27,7 @@ function glow(list) {
 }
 
 // En banan på lokket.
-function banana() {
+export function banana() {
   const s = new THREE.Shape();
   s.moveTo(-0.05, 0.02).quadraticCurveTo(-0.02, -0.045, 0.05, -0.012).lineTo(0.056, 0.004).quadraticCurveTo(-0.004, -0.012, -0.036, 0.028).lineTo(-0.05, 0.02);
   return new THREE.ShapeGeometry(s, 8);

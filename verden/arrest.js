@@ -6,6 +6,7 @@ import { fetchReel } from './kino.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
 import { mist, shade } from '../monstre/skygger.js';
 import { loadGuards } from './vakter.js';
+import { GuardGun } from './vaktpistol.js';
 
 // Når det skjer, i sekunder etter at du prøvde å slippe henne ut.
 const ALARM = 0.2;
@@ -26,6 +27,7 @@ const [CLOSE, MARCH] = [2.7, 2.9];     // så nær deg kommer de, og farten, i m
 const POINTS = [0.66, 0.05];             // hvor i støtet de står og holder spydet, i sekunder
 const TIGHT = 1.9;                      // og så nær når ringen strammes
 
+const [WARNS, GLOWS] = [6.6, 1.1]; // et varselskudd går over hodet ditt når de har stilt seg opp, og så lenge lades det. Da vet du hva pistolene er før arenaen (Peder 31.12.2026)
 const REACH = 0.6;      // så langt inn i slaget er hånda lengst framme, i sekunder
 
 const WRIST = 0.12;     // fra håndflaten til håndleddet
@@ -121,7 +123,36 @@ export class Arrest {
       figure.root.visible = false;
       this.group.add(figure.root);
       this.guards.push({ figure, a, wait: door.wait + 0.45 * i, x: door.x, z: door.z, in: door.to, turn: Math.PI });
+      // Annenhver har plasmapistol i stedet for spyd.
+      if (i % 2 === d % 2) this.armed(this.guards.at(-1));
     }));
+  }
+
+  armed(g) {
+    const { game, bane } = this.quest;
+    g.gun = new GuardGun({ game, bane, figure: g.figure, root: g.figure.root, up: true, y: 0, get heading() { return g.turn; } }, this.group);
+    g.gun.arm(true);
+  }
+
+  // De sikter på dere hele tiden, og den første av dem skyter én gang over hodet ditt.
+  aims(g, delta) {
+    const { game } = this.quest;
+    const { gun } = g;
+    if (!g.figure.root.visible) return;
+    const first = this.guards.find((o) => o.gun) === g;
+    const loads = first ? smooth(this.time, WARNS - GLOWS, WARNS) * (this.time < WARNS ? 1 : 0) : 0;
+    gun.to.set(game.head.x, game.head.y + (first ? 0.75 * smooth(this.time, WARNS - GLOWS, WARNS - 0.4) * (1 - smooth(this.time, WARNS + 0.4, WARNS + 1)) : -0.1), game.head.z);
+    gun.stands = g.there || loads ? 1 : 0;
+    gun.aims = 1.25 * loads;
+    gun.hold(delta);
+    if (!first || !this.now(WARNS, delta)) return;
+    const { root } = gun.model;
+    const from = new THREE.Vector3(0, 0.02, -0.3).applyMatrix4(root.matrixWorld);
+    game.spark(from, 10);
+    game.blaster?.send(from, gun.to.clone().sub(from), false, 6, 0.2, 0, { ghost: true });
+    game.flat?.('plasma', 0.7);
+    game.shudder?.(0.7, 160);
+    game.say('Blasters! Hands up!', 2.2);
   }
 
   // Et sted i ringen, eller nærmere hvis det står en vegg der.
@@ -149,7 +180,7 @@ export class Arrest {
       const far = Math.hypot(dx, dz);
       const there = !g.in && Math.abs(off) < 0.3 && far < (g.there ? 0.5 : 0.15);
       if (!there && g.there) { g.there = false; figure.play('Jakt', { fade: 0.2, speed: 0.6 }); }
-      if (there && !g.there) { g.there = true; figure.play('Angrep', { once: true, fade: 0.3, speed: 0 }); game.shudder?.(0.25, 80); game.sound.from('metall', [g.x, 1, g.z], { level: 0.7, rate: 1.3, reach: 5 }); }
+      if (there && !g.there) { g.there = true; if (g.gun) figure.play('Stå', { fade: 0.3 }); else figure.play('Angrep', { once: true, fade: 0.3, speed: 0 }); game.shudder?.(0.25, 80); game.sound.from('metall', [g.x, 1, g.z], { level: 0.7, rate: 1.3, reach: 5 }); }
       const want = there ? Math.atan2(game.head.x - g.x, game.head.z - g.z) : Math.atan2(dx, dz);
       g.turn += Math.atan2(Math.sin(want - g.turn), Math.cos(want - g.turn)) * Math.min(1, delta * 7);
       if (!there) {
@@ -161,8 +192,9 @@ export class Arrest {
       }
       figure.root.position.set(g.x, bane.groundAt(g.x, g.z), g.z);
       figure.root.rotation.y = g.turn;
-      if (g.there) figure.now.time = POINTS[0] + POINTS[1] * Math.sin(this.time * 5 + g.a); // spydet er senket mot dere, og det rykker i det
+      if (g.there && !g.gun) figure.now.time = POINTS[0] + POINTS[1] * Math.sin(this.time * 5 + g.a); // spydet er senket mot dere, og det rykker i det
       figure.update(delta, game.head);
+      if (g.gun) this.aims(g, delta);
     }
   }
 
@@ -247,7 +279,7 @@ export class Arrest {
 
   dispose() {
     this.gone = true;
-    for (const { figure } of this.guards) figure.dispose();
+    for (const { figure, gun } of this.guards) { gun?.dispose(); figure.dispose(); }
     this.giants.dispose();
     for (const m of Object.values(this.cuffs)) { m.geometry.dispose(); m.material.dispose(); }
     this.group.removeFromParent();

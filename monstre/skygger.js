@@ -44,7 +44,7 @@ const r = new THREE.Quaternion();
 // Svart figur med lys nedenfra. glow er for øynene.
 export function shade(uniforms, { glow = 0, near = 0 } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, uNoise: shared.uNoise, uFine: shared.uFine, uGlow: { value: glow }, uNear: { value: near } },
+    uniforms: { ...uniforms, uNoise: shared.uNoise, uFine: shared.uFine, uGlow: { value: glow }, uNear: { value: near }, uLit: uniforms.uLit ?? { value: 0 } },
     vertexShader: `#include <skinning_pars_vertex>
       varying vec3 vN, vW, vO;
       void main() {
@@ -59,7 +59,7 @@ export function shade(uniforms, { glow = 0, near = 0 } = {}) {
         vN = normalize(mat3(modelMatrix) * objectNormal);
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
-    fragmentShader: `uniform float uTime, uGlow, uNear, uFloor, uFine; uniform sampler2D uNoise; varying vec3 vN, vW, vO;
+    fragmentShader: `uniform float uTime, uGlow, uNear, uFloor, uFine, uLit; uniform sampler2D uNoise; varying vec3 vN, vW, vO;
       void main() {
         vec3 n = normalize(vN), v = cameraPosition - vW; float far = length(v); v /= far;
         float high = max(0.0, vW.y - uFloor);
@@ -86,6 +86,14 @@ export function shade(uniforms, { glow = 0, near = 0 } = {}) {
         c += uNear * vec3(0.030, 0.029, 0.026) * max(dot(n, v), 0.0) / (1.0 + 0.10 * far * far);
         c *= worn;
         c += skin * vec3(0.05, 0.055, 0.055) * pow(max(dot(reflect(-v, n), normalize(vec3(0.2, -0.7, 0.3))), 0.0), 12.0); // fuktig hud speiler lampene i gangen
+        // I studiohallen på romskipet henger det lamper rett over dem, og da er de ikke lenger bare skygger (Peder 31.12.2026).
+        if (uLit > 0.0) {
+          vec2 a1 = vO.xy + vO.z * vec2(0.71, 0.62);
+          float mottle = texture2D(uNoise, a1 * 0.45).g, wrinkles = abs(texture2D(uNoise, a1 * vec2(0.5, 1.5)).r * 2.0 - 1.0);
+          vec3 hide = mix(vec3(0.055, 0.062, 0.085), vec3(0.15, 0.085, 0.10), smoothstep(0.3, 0.7, mottle)) * (0.3 + 0.7 * smoothstep(0.0, 0.22, wrinkles));
+          float lamps = 0.3 + 1.0 * max(n.y, 0.0) + 0.55 * max(dot(n, normalize(vec3(0.5, 0.25, 0.6))), 0.0);
+          c += uLit * (0.68 * hide * lamps * (0.35 + 0.65 * worn) + vec3(0.07, 0.1, 0.13) * rim);
+        }
         c += uGlow * vec3(1.0, 0.20, 0.03) * (0.75 + 0.25 * sin(uTime * 0.7));
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -149,7 +157,7 @@ export class Shadows {
     this.figure = new Figure(file, light, { own: true, wet: 1.4 });
     this.root = this.figure.root;
     this.group.add(this.root);
-    this.uniforms = { uTime: { value: 0 }, uFloor: { value: 0 } };
+    this.uniforms = { uTime: { value: 0 }, uFloor: { value: 0 }, uLit: { value: 0 } };
     const [dark, tooth, ember, hand] = [shade(this.uniforms), shade(this.uniforms), shade(this.uniforms, { glow: 0.9 }), shade(this.uniforms, { near: 1 })];
     this.materials = [dark, tooth, ember, hand];
     const dress = (figure, pick) => { for (const m of figure.meshes) { m.material.dispose(); m.material = pick(m); } };
