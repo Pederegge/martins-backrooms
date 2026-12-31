@@ -142,14 +142,16 @@ export class Doors {
   }
 
   // Døra den neste kommer ut av. Den er foran deg når det går, og aldri like ved deg. big er til dem som ikke får plass i de små.
-  pick({ x, z }, forward, big) {
+  pick({ x, z }, forward, big, vacant = () => true) {
     const flat = Math.hypot(forward.x, forward.z) || 1;
     const off = (d) => {
       const [dx, dz] = [d.x - x, d.z - z];
       return Math.acos(THREE.MathUtils.clamp((dx * forward.x + dz * forward.z) / (Math.hypot(dx, dz) * flat || 1), -1, 1));
     };
     const free = this.list.filter((d) => d.big === big && !(d.wait > 0) && Math.hypot(d.x - x, d.z - z) > CLOSE).sort((a, b) => off(a) - off(b));
-    const ahead = free.filter((d) => off(d) < AHEAD);
+    const seen = free.filter((d) => off(d) < AHEAD);
+    const empty = seen.filter(vacant); // helst en der ingen står rett utenfor
+    const ahead = empty.length ? empty : seen;
     return ahead.length ? ahead[Math.floor(Math.random() * ahead.length)] : free[0] ?? null;
   }
 

@@ -125,7 +125,7 @@ async function owner(name) {
   } catch (e) { red++; console.log('RØDT, prøven stoppet:', e.message.slice(0, 300)); }
   try {
     const n = await s.ev(() => [...document.querySelectorAll('#stops button')].findIndex((b) => /big jungle/.test(b.textContent)) + 1);
-    await s.stop(n, 6); await tell('Jungelen'); await picture('leir', 'CampMirror');
+    await s.stop(n, 6); await tell('Jungelen'); await picture('leir', 'ShopGate');
   } catch (e) { red++; console.log('RØDT, prøven stoppet:', e.message.slice(0, 300)); }
   try {
     const bad = await s.ev(async () => {
