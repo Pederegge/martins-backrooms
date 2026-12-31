@@ -6,7 +6,7 @@ import * as style from './tavlestil.js';
 import { FightNet } from './kampnett.js';
 import { clock, giveBack, setAside } from './moduser.js';
 import { livesOf, rules } from './nivaa.js';
-import { TEAM } from './lett.js';
+import { MORE_LIVES, onScreen, TEAM } from './lett.js';
 import { Tide } from './medgang.js';
 import { SKILLS } from '../monstre/evner.js';
 import { sameJson } from './samme.js';
@@ -266,7 +266,7 @@ export class Gladiator {
     game.loseSkills();
     game.resetSword({ owned: false, power: 0 });
     this.tide.set(0);
-    this.net.start(livesIn('gladiator', livesOf));
+    this.net.start(livesIn('gladiator', (usual) => livesOf(usual) + (this.game.inVR ? 0 : MORE_LIVES)));
     this.team.begin();
     game.unlock();
   }
@@ -454,7 +454,7 @@ export class Gladiator {
     game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
     this.cheer(5);
     const pace = paceOf(this.wave);
-    game.crowd.pace = { ...pace, pause: pace.pause * TEAM.gladiator.pause ** this.others * this.tide.pause, ...(this.others && { miss: TEAM.gladiator.miss * this.tide.pause, wide: 1 }) };
+    game.crowd.pace = onScreen({ ...pace, pause: pace.pause * TEAM.gladiator.pause ** this.others * this.tide.pause, ...(this.others && { miss: TEAM.gladiator.miss * this.tide.pause, wide: 1 }) }, game.inVR);
     game.gunner.goal = this.gunman ? this.spot.clone() : null; // der blasteren hans lander
     game.say(this.chief?.kind === GUNMAN ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? HUGE[this.chief.kind].title}!` : `Wave ${this.wave}`, boss ? 5 : 3);
   }

@@ -49,6 +49,14 @@ export function screenHands(game, base = {}) {
     const up = thumb.clone().multiplyScalar(Math.sin(TILT)).addScaledVector(fingers, -Math.cos(TILT));
     hands.R = around('R', root, fingers, thumb, direction, up, thumb.clone().multiplyScalar(-GRIP * root.scale.x));
   }
+  // Buen, også den i Build to survive: venstre neve rundt grepet, og høyre på strengen mens du trekker.
+  const bow = [game.bow, game.quest?.chapter?.archery?.bow].find((b) => b?.owned && b.root.visible);
+  if (bow && !hands.R && !hands.L) {
+    const { root } = bow;
+    const [thumb, fingers] = [way(root, 0, 1, 0), way(root, 0, 0, -1)];
+    hands.L = around('L', root, fingers, thumb, fingers, thumb, new THREE.Vector3());
+    if (bow.draw > 0) hands.R = around('R', { position: bow.nock(new THREE.Vector3()), scale: root.scale }, fingers, thumb, fingers, thumb, new THREE.Vector3());
+  }
   if (!hands.R && racket?.visible && racket.parent) {
     // Bordtennisracketen: bladet er utover z, og håndflaten ligger langs flata. Se bordtennis.js.
     const root = { position: racket.getWorldPosition(new THREE.Vector3()), quaternion: racket.getWorldQuaternion(new THREE.Quaternion()), scale: ONE };
