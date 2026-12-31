@@ -193,6 +193,87 @@ function whole() {
   if (defence && defence.game === game) defence.game = Object.assign(Object.create(game), { head: new THREE.Vector3(-100, 2, 114), forward: new THREE.Vector3(1, 0, 0) });
 }
 
+// På en mobil er alt lite ovenfra. Derfor er alle på banen, og det som er bygd, tegnet større i kartet, og bare der. De står på det samme stedet.
+const LARGER = place === 'overlev' ? 2.2 : 1.75;
+const LIT = 0.3;           // lyset ovenfra de får i tillegg, så man ser hvem det er
+const BACK = new THREE.Color(place === 'overlev' ? 0x2c3a14 : 0x070a12); // utenfor kanten av stedet
+const BUILT = [2.1, 1.4]; // tårnene, og det som ligger på stien
+const RINGS = { ape: 0x55e0f2, pal: 0xf2d27a, monster: 0xff5a2e };
+const rings = new THREE.Group();
+rings.visible = false;
+game.scene.add(rings);
+const round = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+const halo = (() => {
+  const c = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
+  const p = c.getContext('2d');
+  const g = p.createRadialGradient(64, 64, 0, 64, 64, 63);
+  for (const [at, a] of [[0, 0.5], [0.55, 0.28], [0.8, 0.2], [0.86, 0.95], [0.94, 0.95], [1, 0]]) g.addColorStop(at, `rgba(255,255,255,${a})`);
+  p.fillStyle = g;
+  p.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+const inks = Object.fromEntries(Object.entries(RINGS).map(([k, color]) => [k, new THREE.MeshBasicMaterial({ map: halo, color, transparent: true, depthWrite: false, fog: false, toneMapped: false })]));
+
+// Gir tilbake det som må til for at alt blir som før.
+function enlarge() {
+  const { chapter } = game.quest ?? {};
+  const undo = [];
+  let n = 0;
+  const grow = (root, figure, kind, size = 1, wide = 0.75) => {
+    const s = 1 + (LARGER - 1) / Math.max(1, size * size);
+    const was = root.scale.clone();
+    root.scale.multiplyScalar(s);
+    undo.push(() => root.scale.copy(was));
+    const six = figure?.uniforms?.uSix?.value;
+    if (six) { const dark = six.map((v) => v.clone()); six.forEach((v, i) => v.multiplyScalar(1.5).addScalar(i === 2 ? LIT * 1.6 : LIT)); undo.push(() => six.forEach((v, i) => v.copy(dark[i]))); }
+    const ring = rings.children[n] ?? new THREE.Mesh(round, inks[kind]);
+    if (!ring.parent) rings.add(ring);
+    n++;
+    ring.material = inks[kind];
+    ring.visible = true;
+    ring.position.set(root.position.x, root.position.y + 0.08, root.position.z);
+    ring.scale.setScalar(wide * size * s);
+  };
+  const show = (o) => { if (!o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); } };
+  const foes = chapter?.horde ? chapter.horde.foes.filter((f) => f.up && f.life > 0).map((f) => f.m) : (game.monsters ?? []).filter((m) => m.away <= 0);
+  for (const m of foes) {
+    if (!m.root.visible || m.sunk >= 1) continue;
+    for (const o of m.figure.meshes) if (o.name === 'Kropp' || !chapter.horde) show(o); // de er skjult når spilleren ikke ser dem
+    grow(m.root, m.figure, 'monster', Math.max(1, m.root.scale.x));
+  }
+  for (const b of chapter?.team?.bots ?? []) if (b.chimp?.root.visible) grow(b.chimp.root, b.chimp.figure, 'pal');
+  for (const [seat, g] of game.together.guests) {
+    const { root } = g.body ?? {};
+    if (!root) continue;
+    if (seat === HOST) { g.body.ghost?.(false); show(root); }
+    if (root.visible) grow(root, g.body.figure, seat === HOST ? 'ape' : 'pal');
+  }
+  for (let i = n; i < rings.children.length; i++) rings.children[i].visible = false;
+  rings.visible = true;
+  undo.push(() => { rings.visible = false; });
+  const slots = (chapter?.defence?.slots ?? []).filter((s) => s.kind && !s.bench);
+  if (slots.length) for (const { geometry } of Object.values(chapter.defence.meshes)) {
+    const { place: at } = geometry.attributes;
+    if (!at || !geometry.instanceCount) continue;
+    const was = at.array.slice(0, geometry.instanceCount * 4);
+    let any = false;
+    for (let i = 0; i < was.length; i += 4) {
+      const s = slots.find((o) => Math.hypot(o.x - was[i], o.z - was[i + 2]) < 1.6);
+      if (!s) continue;
+      const k = BUILT[s.path ? 1 : 0];
+      any = true;
+      at.array.set([s.x + (was[i] - s.x) * k, s.y + (was[i + 1] - s.y) * k, s.z + (was[i + 2] - s.z) * k, was[i + 3] * k], i);
+    }
+    if (!any) continue;
+    const { tone } = geometry.attributes;
+    const shade = tone?.array.slice(0, geometry.instanceCount);
+    if (tone) { for (let i = 0; i < shade.length; i++) tone.array[i] *= 1.5; tone.needsUpdate = true; }
+    at.needsUpdate = true;
+    undo.push(() => { at.array.set(was); at.needsUpdate = true; if (tone) { tone.array.set(shade); tone.needsUpdate = true; } });
+  }
+  return undo;
+}
+
 function above() {
   const { pos, at, fov, full } = VIEWS[place];
   const [x, y, wide, high] = cut.kart;
@@ -201,13 +282,11 @@ function above() {
   sky.lookAt(...at);
   sky.setViewOffset(...full, x, y, wide, high);
   if (performance.now() - looked > LOOKS) { looked = performance.now(); veiled = veils(); whole(); }
-  const guest = game.together.guests.get(HOST);
   const hidden = [game.me?.root, game.bracelet?.root, ...game.camera.children, ...veiled].filter((o) => o?.visible);
   for (const o of hidden) o.visible = false;
-  const ape = guest?.body?.root;
-  if (ape) ape.visible = true;
-  const { fog } = game.scene;
-  game.scene.fog = null;
+  const undo = enlarge();
+  const { fog, background } = game.scene;
+  Object.assign(game.scene, { fog: null, background: BACK });
   const haze = [...hazes].map((u) => [u, u.value]);
   for (const u of hazes) u.value = 0;
   game.screening?.showBehind(true);
@@ -216,8 +295,8 @@ function above() {
     for (const o of hidden) o.visible = true;
     for (const [u, v] of haze) u.value = v;
     game.screening?.showBehind(false);
-    if (ape) ape.visible = false;
-    game.scene.fog = fog;
+    for (const back of undo) back();
+    Object.assign(game.scene, { fog, background });
     flying.value = 0;
   }
 }
