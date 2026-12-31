@@ -1,15 +1,23 @@
 // Hvor skarpt bildet i brillene er. Det begynner forsiktig og blir skarpere trinn for trinn så lenge brillene henger med.
-// Mister de bilder, går det ett trinn ned igjen, og så prøver det ikke det trinnet på nytt på samme bane.
+// Mister de bilder, går det ett trinn ned igjen, og så går det en stund før det prøver det trinnet på nytt. Et kort hakk skal ikke gi grovt bilde resten av banen.
 import { shared } from './flater.js';
 import { thinner } from '../monstre/pels.js';
 import { LIGHT, outlines } from './svake.js';
 
-const BIG = LIGHT ? 1 : 1.25;                            // plassen som settes av, som del av det brillene selv foreslår
+const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+
+const OLDER = /Quest 2|Quest Pro/.test(navigator.userAgent); // disse tegner omtrent halvparten så mye som Quest 3
+const BIG = LIGHT ? 1 : OLDER ? 1.1 : 1.25;              // plassen som settes av, som del av det brillene selv foreslår
 const [INKED, FINE] = [1, 2];                             // det den lette utgaven får tilbake: streken rundt figurene, og så relieffet også
-// Størrelsen på bildet, hvor grovt det er ytterst, og det over. Meta vil ha minst 0,85
-const STEPS = LIGHT ? [[0.75, 1, 0], [0.85, 1, 0], [1, 0.8, 0], [1, 0.8, INKED], [1, 0.8, FINE]] : [[0.9, 1], [1, 0.8], [1.1, 0.6], [1.2, 0.4]];
+// Størrelsen på bildet, hvor grovt det er ytterst, og det over. Meta vil ha minst 0,85. Skjermene i Quest 3 har plass til omtrent 1,25
+const STEPS = LIGHT ? [[0.75, 1, 0], [0.85, 1, 0], [1, 0.8, 0], [1, 0.8, INKED], [1, 0.8, FINE]]
+  : OLDER ? [[0.85, 1], [0.9, 1], [1, 0.8], [1.1, 0.6]]
+    : [[0.9, 1], [1, 0.8], [1.1, 0.5], [1.2, 0.2], [1.25, 0]];
 export const MOST = STEPS.length;
-const FIRST = LIGHT ? 1 : 0;                             // trinnet det begynner på
+const FIRST = LIGHT || OLDER ? 1 : 2;                    // trinnet det begynner på
+const FIXED = LIGHT ? 1 : OLDER ? 0 : 2;                 // og størrelsen når den ikke kan endres underveis
+const STIFF = 'chimps.fast-bilde';                       // husker at brillene ikke endrer størrelsen underveis, selv om de sier det
+const AGAIN = 30;                                        // så mange sekunder må det gå jevnt før et trinn som var for tungt, prøves på nytt. Dobles hver gang
 const CALM = 5;                                          // så mange sekunder må alt gå jevnt før neste trinn
 const LATE = 1.45;                                       // et bilde som bruker så mye mer enn vanlig, kom for sent
 
@@ -19,15 +27,18 @@ export class Sharpness {
   constructor(renderer) {
     this.xr = renderer.xr;
     // Uten denne kan ikke størrelsen endres underveis, og da står den på det trygge trinnet.
-    this.able = typeof XRView !== 'undefined' && 'requestViewportScale' in XRView.prototype;
-    this.xr.setFramebufferScaleFactor(this.able ? BIG : STEPS[FIRST][0]);
+    this.able = typeof XRView !== 'undefined' && 'requestViewportScale' in XRView.prototype && !read(STIFF);
+    this.widths = {};
+    this.xr.setFramebufferScaleFactor(this.able ? BIG : STEPS[FIXED][0]);
     this.reset();
   }
 
   // En ny bane kan være tyngre eller lettere enn den forrige.
   reset() {
     this.top = STEPS.length - 1;
-    this.rest = 0;
+    this.rest = this.good = 0;
+    this.again = AGAIN;
+    this.tried = false;
     this.fine = !LIGHT; // dybden i fugene og platene er på
     shared.uFine.value = LIGHT ? 0 : 1;
     thinner(LIGHT);
@@ -44,13 +55,22 @@ export class Sharpness {
     if (this.fine !== more >= FINE) { this.fine = !this.fine; this.rest = 2.5; }
   }
 
+  // Ble bildet virkelig større eller mindre på dette trinnet? Hvis ikke settes det av en fast, trygg størrelse neste gang.
+  check() {
+    const wide = this.xr.getCamera?.().cameras?.[0]?.viewport?.z;
+    if (!wide) return;
+    this.widths[this.step] = wide;
+    const all = Object.values(this.widths);
+    if (!LIGHT && all.length > 1 && all.every((w) => w === all[0])) { this.able = false; try { localStorage.setItem(STIFF, '1'); } catch { /* da prøves det igjen */ } }
+  }
+
   // Kalles for hvert bilde. busy er når noe lastes, og da sier ikke tiden noe om hvor tungt det er å tegne.
   update(now, busy = false) {
     const gap = now - (this.last ?? now);
     this.last = now;
     if (shared.uFine.value !== Number(this.fine)) shared.uFine.value = Math.min(1, Math.max(0, shared.uFine.value + (this.fine ? 1 : -1) * Math.min(gap, 50) / 1500)); // tones, så du ikke ser det
-    if (!this.able || !this.xr.isPresenting) return;
-    const space = this.xr.getReferenceSpace();
+    if (!this.xr.isPresenting) return;
+    const space = this.able && this.xr.getReferenceSpace();
     const pose = space && this.xr.getFrame()?.getViewerPose(space);
     for (const view of pose?.views ?? []) view.requestViewportScale?.(STEPS[this.step][0] / BIG);
     this.rest = Math.max(0, this.rest - gap / 1000); // venter til dybden er tonet bort, før det måles på nytt
@@ -59,12 +79,24 @@ export class Sharpness {
     this.time += gap / 1000;
     this.count++;
     if (gap > usual * LATE) this.late++;
+    if (this.able && this.count === 20) this.check();
     if (this.late > 6 && this.late > this.count * 0.06) {
+      if (this.tried) this.again = Math.min(this.again * 2, 240);
+      this.tried = false;
+      this.good = 0;
       // Skarpheten er viktigere enn dybden i flatene og tykk pels, så den ryker først.
       if (!LIGHT && this.fine && this.step < 2) { this.fine = false; thinner(true); this.rest = 2.5; this.set(this.step); }
       else if (this.step) { this.top = this.step - 1; this.set(this.step - 1); }
       else this.set(0);
-    } else if (this.time > CALM) this.set(this.late <= 2 ? Math.min(this.top, this.step + 1) : this.step);
+    } else if (this.time > CALM) {
+      this.good = this.late <= 2 ? this.good + this.time : 0;
+      if (this.good > this.again && this.step === this.top) { // lenge jevnt: dybden tilbake først, og så ett trinn til
+        this.good = 0;
+        this.tried = this.top < STEPS.length - 1 || !this.fine;
+        if (!LIGHT && !this.fine) { this.fine = true; thinner(false); this.rest = 2.5; } else this.top = Math.min(this.top + 1, STEPS.length - 1);
+      }
+      this.set(this.late <= 2 ? Math.min(this.top, this.step + 1) : this.step);
+    }
   }
 }
 

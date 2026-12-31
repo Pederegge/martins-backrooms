@@ -217,6 +217,21 @@ const checks = {
       return seen.join(' ');
     });
     tell(vain === '1.5 2 | | |', 'skarphet: en ujevn skjerm får også skarpt bilde', vain);
+    // Brillene: opp når det går jevnt, ned når det hakker, og opp igjen etter et kort hakk. cost er hvor tungt bildet er ved full størrelse, i millisekunder.
+    const worn = await s.ev(async () => {
+      const { Sharpness } = await import('./skarphet.js');
+      window.XRView ??= class {};
+      XRView.prototype.requestViewportScale ??= function () {};
+      const play = (cost, { stiff = false, hitch = 0, long = 60 } = {}) => {
+        let scale = 1, want = 1, fov = 1, big = 1; const views = [{ requestViewportScale: (v) => { want = v; } }];
+        const xr = { isPresenting: true, setFramebufferScaleFactor: (v) => { big = v; }, setFoveation: (v) => { fov = v; }, getReferenceSpace: () => ({}), getFrame: () => ({ getViewerPose: () => ({ views }) }), getSession: () => ({ frameRate: 72 }), getCamera: () => ({ cameras: [{ viewport: { z: Math.round(1680 * big * scale) } }] }) };
+        const it = new Sharpness({ xr }); it.able = true; const seen = []; let t = 0;
+        while (t < long * 1000) { const ms = cost * (big * scale) ** 2 * (1 - 0.25 * fov); t += (hitch && t > hitch * 1000 && t < hitch * 1000 + 400) || ms > 13.9 ? 27.8 : 13.9; it.update(t); if (!stiff) scale = want; if (seen.at(-1) !== it.step) seen.push(it.step); }
+        const { able } = it; localStorage.removeItem('chimps.fast-bilde'); return `${seen.join(' ')}${able ? '' : ' fast'}`;
+      };
+      return [play(6), play(11), play(30), play(6, { hitch: 20, long: 120 }), play(6, { stiff: true })];
+    });
+    tell(worn.join('|') === '2 3 4|2 3 2 3 2|2 1 0|2 3 4 3 2 3 4|2 3 4 fast', 'skarphet i brillene: opp når det går jevnt, ned når det hakker, og opp igjen etter et kort hakk', worn.join('|'));
     // Prikkene skal være like store på siden ved dobbel skarphet. Måler én prikk.
     const [one, two] = await s.ev(async () => {
       const THREE = await import('three'), { renderer } = T.game, was = renderer.getPixelRatio();
