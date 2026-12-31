@@ -96,7 +96,7 @@ export class Intro extends Film {
     game.sound.atmos.place = from === 'lek' ? 'dag' : 'natt';
     game.sound.ground = 'gress';
     game.sound.underlag.ready(['gress', 'tre']);
-    game.sound.prepare('vinger-2', 'papegoye');
+    game.sound.prepare('vinger-2', 'papegoye', 'plaskstor', 'armslag');
     this.falls = game.sound.hold('foss', roarAt, { reach: 7 });
     this.falls.set({ level: 1.2 });
     if (from === 'vindu') this.aboard();
