@@ -1,13 +1,15 @@
 // Dyret ditt i kampen. Er det stort nok, slåss det sammen med deg i arenaen, og i Gladiator og Bossjakt tar det plassen til en av apene, akkurat som Max.
 // Det slåss aldri bedre enn Max. Er det lenge siden det fikk mat, treffer det sjeldnere og hviler oftere, og setter seg ned innimellom. Det blir aldri sykt eller borte, og ingen maser om det. Regnet i petPower() i dyret.js.
-// Først ute er katten. De andre dyrene står i FIGHTERS i dyret.js når de kan det samme.
+// De som kan slåss, står i FORMS i dyret.js.
 import { SmallPet, loadPet } from '../monstre/smaadyr.js';
-import { fighter, formOf, growth, nameOfPet, petAway, petMight, petPower, petWear, playPet, sizeOf } from './dyret.js';
+import { DEEP, fighter, formOf, growth, nameOfPet, petAway, petMight, petPower, petWear, playPet, sizeOf } from './dyret.js';
 import { dressPet, undressPet } from './dyrepynt.js';
 import { Max, SKILL, beside, hasMax } from './max.js';
 import { gap } from './smaatt.js';
 
-const VOICES = { katt: { call: 'katt-mjau', calls: 'katt-mjau', growl: 'katt-murr', cry: 'katt-klynk', pant: 'katt-maling', bite: 'katt-fres' } };
+const CAT = { call: 'katt-mjau', calls: 'katt-mjau', growl: 'katt-murr', cry: 'katt-klynk', pant: 'katt-maling', bite: 'katt-fres' };
+const GRUFF = { call: 'max-knurr', calls: 'max-knurr', growl: 'max-knurr', cry: 'max-klynk', pant: 'max-pes', bite: 'katt-fres' }; // de som ikke mjauer
+const VOICES = { katt: CAT, jaguar: CAT, panda: GRUFF, tapir: GRUFF };
 // Fra trinn 3 har det stemmen til et rovdyr. rate gjør den dypere for hvert trinn.
 const WILD = { call: 'rovdyr-knurr', calls: 'rovdyr-brol', growl: 'rovdyr-knurr', cry: 'katt-klynk', pant: 'katt-maling', bite: 'rovdyr-bitt' };
 const PITCH = [1, 1, 0.82, 1.18, 0.95];
@@ -68,7 +70,7 @@ class FightPet extends tended(beside(SmallPet)) {
   }
 
   get voices() { return this.form > 2 ? WILD : VOICES[this.kind]; }
-  say(what, level = 0.9, rate = 1) { super.say(what, level, rate * (what === 'cry' || what === 'pant' ? 1 - 0.1 * (this.form - 1) : PITCH[this.form])); }
+  say(what, level = 0.9, rate = 1) { super.say(what, level, rate * (what === 'cry' || what === 'pant' ? 1 - 0.1 * (this.form - 1) : PITCH[this.form]) * (DEEP[this.kind] ?? 1)); }
   get name() { return nameOfPet(this.kind); }
   get arm() { return 0.1 * (this.puffed ?? 0) + 0.7 * this.long; }
   get back() { return 0.27 * this.size; }

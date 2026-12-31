@@ -27,13 +27,22 @@ export const SPECIES = {
   blekk: { lid: [0.36, 0.045, 0.20], fur: 0, wide: 0.25, crown: [0.392, -0.040], gait: 'float', whole: 0.9, sit: [0.018, 0], look: 1.4 },
 };
 // Trinnene et dyr vokser gjennom når det har spist nok, se FORMS i verden/dyret.js. Det første er dyret selv. Laget med verktoy/lag_rovdyr.py.
-// jaw er hvor langt kjeven er åpen i figuren, og stern er hvor strengt det ser ut.
+// jaw er hvor langt kjeven er åpen i figuren, stern er hvor strengt det ser ut, og prowl hvor lavt det sniker seg når det ikke blir klappet.
 Object.assign(SPECIES, {
   katt2: { chin: [0.155, -0.02], lid: [0.30, 0.165, 0.070], fur: 0.8, wide: 0.20, crown: [0.420, 0.200], whiskers: [0.022, 0.324, 0.300], drowsy: 0.05, gait: 'walk', whole: 0.46, sit: [0.050, -0.50], look: 1.1, jaw: 0.42, stern: 0.30 },
-  katt3: { chin: [0.195, -0.035], lid: [0.24, 0.125, 0.050], fur: 0.8, wide: 0.25, crown: [0.402, 0.278], whiskers: [0.020, 0.311, 0.392], drowsy: 0.16, gait: 'walk', whole: 0.54, sit: [0.052, -0.44], look: 1.0, jaw: 0.42, stern: 0.80 },
-  katt4: { chin: [0.235, -0.055], lid: [0.15, 0.075, 0.032], fur: 0.8, wide: 0.29, crown: [0.412, 0.320], whiskers: [0.021, 0.310, 0.455], drowsy: 0.16, gait: 'walk', whole: 0.62, sit: [0.054, -0.40], look: 0.95, jaw: 0.42, stern: 0.92 },
+  katt3: { chin: [0.215, -0.02], lid: [0.050, 0.028, 0.018], fur: 0.5, wide: 0.22, crown: [0.392, 0.300], whiskers: [0.020, 0.312, 0.402], gait: 'walk', whole: 0.56, sit: [0.052, -0.44], look: 1.0, jaw: 0.42, stern: 0.30, prowl: 0.13 },
+  katt4: { chin: [0.255, -0.03], lid: [0.034, 0.020, 0.014], fur: 0.5, wide: 0.25, crown: [0.378, 0.342], whiskers: [0.021, 0.290, 0.462], gait: 'walk', whole: 0.64, sit: [0.054, -0.40], look: 0.95, jaw: 0.42, stern: 0.28, prowl: 0.17 },
+  jaguar2: { chin: [0.140, -0.02], lid: [0.36, 0.150, 0.030], fur: 0.6, wide: 0.22, crown: [0.396, 0.205], drowsy: 0.05, gait: 'walk', whole: 0.46, sit: [0.054, -0.50], look: 1.1, jaw: 0.42, stern: 0.35 },
+  jaguar3: { chin: [0.190, -0.02], lid: [0.060, 0.034, 0.020], fur: 0.4, wide: 0.25, crown: [0.366, 0.288], gait: 'walk', whole: 0.58, sit: [0.052, -0.44], look: 1.0, jaw: 0.42, stern: 0.30, prowl: 0.12 },
+  jaguar4: { chin: [0.230, -0.03], lid: [0.012, 0.011, 0.014], fur: 0.35, wide: 0.28, crown: [0.360, 0.330], gait: 'walk', whole: 0.66, sit: [0.054, -0.40], look: 0.95, jaw: 0.42, stern: 0.28, prowl: 0.16 },
+  panda2: { chin: [0.140, -0.01], lid: [0.30, 0.070, 0.022], fur: 0.8, wide: 0.22, crown: [0.396, 0.195], drowsy: 0.05, gait: 'walk', whole: 0.48, sit: [0.052, -0.50], look: 1.1, jaw: 0.42, stern: 0.35 },
+  panda3: { chin: [0.180, -0.02], lid: [0.050, 0.018, 0.012], fur: 0.7, wide: 0.26, crown: [0.366, 0.270], gait: 'walk', whole: 0.58, sit: [0.052, -0.44], look: 1.0, jaw: 0.42, stern: 0.30, prowl: 0.10 },
+  panda4: { chin: [0.215, -0.03], lid: [0.020, 0.010, 0.009], fur: 0.7, wide: 0.29, crown: [0.364, 0.310], gait: 'walk', whole: 0.68, sit: [0.054, -0.40], look: 0.95, jaw: 0.42, stern: 0.28, prowl: 0.12 },
+  tapir2: { chin: [0.140, -0.01], lid: [0.13, 0.055, 0.028], fur: 0.4, wide: 0.22, crown: [0.386, 0.195], drowsy: 0.05, gait: 'walk', whole: 0.48, sit: [0.052, -0.46], look: 0.95, jaw: 0.42, stern: 0.35 },
+  tapir3: { chin: [0.180, -0.02], lid: [0.060, 0.030, 0.020], fur: 0.2, wide: 0.26, crown: [0.356, 0.255], gait: 'walk', whole: 0.60, sit: [0.052, -0.42], look: 0.9, jaw: 0.42, stern: 0.30, prowl: 0.05 },
+  tapir4: { chin: [0.215, -0.03], lid: [0.024, 0.017, 0.014], fur: 0.1, wide: 0.30, crown: [0.354, 0.295], gait: 'walk', whole: 0.72, sit: [0.054, -0.38], look: 0.85, jaw: 0.42, stern: 0.28, prowl: 0.05 },
 });
-const NEWER = { katt: 'katt-2', katt2: 'katt-trinn2', katt3: 'katt-trinn3', katt4: 'katt-trinn4' }; // en figur som er endret etter at den ble lagt ut, får nytt navn på filen
+const NEWER = { katt: 'katt-2', ...Object.fromEntries(['katt', 'jaguar', 'panda', 'tapir'].flatMap((k) => [2, 3, 4].map((n) => [k + n, `${k}-trinn${n}`]))) }; // en figur som er endret etter at den ble lagt ut, får nytt navn på filen
 const shapeOf = (kind, form) => (form > 1 && SPECIES[kind + form] ? kind + form : kind);
 export const loadPet = (kind, form = 1) => { const shape = shapeOf(kind, form); return loadFigure(`figurer/dyr-${NEWER[shape] ?? shape}.glb`); };
 
@@ -109,7 +118,7 @@ const wild = ([hy, hz, s], [cy, cz], long) => (p, n) => {
   const leg = p.y < 0.13 ? 1 : 0;
   return [long * (leg ? 0.009 : 0.013 + 0.024 * chest + 0.014 * belly + 0.012 * nape), foot.set(0, -0.6 - 0.6 * chest + 0.3 * nape, leg ? -0.4 : -0.8 * (1 - chest))];
 };
-Object.assign(FLUFF, { katt2: wild([0.352, 0.205, 0.94], [0.240, 0.105], 1), katt3: wild([0.338, 0.282, 0.88], [0.252, 0.135], 0.95), katt4: wild([0.340, 0.325, 0.96], [0.276, 0.150], 1.25) });
+Object.assign(FLUFF, { katt2: wild([0.352, 0.205, 0.94], [0.240, 0.105], 1), katt3: wild([0.338, 0.305, 0.90], [0.272, 0.130], 0.62), katt4: wild([0.318, 0.350, 0.96], [0.284, 0.150], 0.78), panda2: wild([0.322, 0.205, 1.0], [0.216, 0.098], 1.0), panda3: wild([0.300, 0.275, 1.02], [0.236, 0.120], 0.95), panda4: wild([0.298, 0.318, 1.12], [0.262, 0.138], 1.05) });
 function fluffed(mesh, kind) {
   const old = mesh.geometry;
   if (old.userData.fluffy) return old.userData.fluffy;
@@ -264,7 +273,8 @@ export class SmallPet extends Rigged {
     const spring = Math.sin(Math.PI * clamp((this.swipe - 0.13) / 0.40, 0, 1));
 
     // Hvor lavt og skrått kroppen er.
-    const [sink, lean] = pose === 'sit' ? own.sit : pose === 'lie' ? [hips * 0.5, 0] : pose === 'tense' ? [hips * 0.14, 0.05] : pose === 'eat' ? [hips * 0.10, own.gait === 'walk' ? 0.20 : 0.08] : [0, 0];
+    const stalks = (own.prowl ?? 0) * (1 - smooth(this.joy, 0.4, 1)) * (1 - run);
+    const [sink, lean] = pose === 'sit' ? own.sit : pose === 'lie' ? [hips * 0.5, 0] : pose === 'tense' ? [hips * 0.14, 0.05] : pose === 'eat' ? [hips * 0.10, own.gait === 'walk' ? 0.20 : 0.08] : [hips * stalks, 0.35 * stalks];
     this.down += (sink - this.down) * soft(8);
     this.tip += (lean - this.tip) * soft(8);
     this.eats += ((pose === 'eat' ? 1 : 0) - this.eats) * soft(7);
@@ -332,7 +342,7 @@ export class SmallPet extends Rigged {
 
     // Ører, snabel og vinger.
     if (this.rest.ØreL) {
-      const ear = clamp(0.5 * run - 0.3 * smooth(this.joy, 0.5, 1) + (closed ? 0.5 : 0) + 0.9 * fury + (figure.sway?.ears.at ?? 0), -0.6, 0.8);
+      const ear = clamp(0.5 * run + 1.6 * stalks - 0.3 * smooth(this.joy, 0.5, 1) + (closed ? 0.5 : 0) + 0.9 * fury + (figure.sway?.ears.at ?? 0), -0.6, 0.8);
       this.ears += (ear - this.ears) * soft(9);
       const flick = Math.max(0, Math.sin(t * 0.9) - 0.985) * 30;
       for (const [name, s] of [['ØreL', 1], ['ØreR', -1]]) this.bend(name, -0.30 * this.ears, -s * 0.35 * this.ears, -s * (0.35 * this.ears + 0.5 * wring + (s > 0 ? flick : 0)));

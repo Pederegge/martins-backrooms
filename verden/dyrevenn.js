@@ -3,7 +3,7 @@
 // De andre i rommet ser dyret ditt også. Hver maskin går med det selv, så ingenting om hvor det er blir sendt, bare hvilket det er.
 import * as THREE from 'three';
 import { SmallPet, loadPet } from '../monstre/smaadyr.js';
-import { cameHome, formOf, growth, nameOfPet, petAway, petKind, petPeckish, petWear, playPet, sizeOf } from './dyret.js';
+import { DEEP, cameHome, formOf, growth, nameOfPet, petAway, petKind, petPeckish, petWear, playPet, sizeOf } from './dyret.js';
 import { PetBall } from './dyreball.js';
 import { dressPet, undressPet } from './dyrepynt.js';
 import { stamp } from './oppgaver.js';
@@ -472,7 +472,7 @@ const along = (Kind) => class Companion extends Kind {
   // Stemmen til trinnet det er på: villkatten freser, jegeren og sabeltannen brøler.
   voice(level = 0.8) {
     this.roar = 0;
-    this.game.sound?.from(this.form > 2 ? 'rovdyr-brol' : 'katt-fres', [this.x, this.ground + 0.4, this.z], { level, rate: [1, 1, 0.8, 1.2, 0.95][this.form] ?? 1, reach: 6 });
+    this.game.sound?.from(this.form > 2 ? 'rovdyr-brol' : 'katt-fres', [this.x, this.ground + 0.4, this.z], { level, rate: ([1, 1, 0.8, 1.2, 0.95][this.form] ?? 1) * (DEEP[this.kind] ?? 1), reach: 6 });
   }
 
   loved() { this.onLove?.(this.crown); }

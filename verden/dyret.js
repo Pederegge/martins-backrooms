@@ -12,14 +12,21 @@ import { GOODS, goodOf } from './varer.js';
 const STORE = `chimps.dyr${TESTING ? '.test' : ''}`;
 export const PETS = GOODS.filter((g) => g.pet);
 const [SMALL, GROWN, MEALS] = [0.82, 1.18, 24]; // så stort er det først, så stort blir det, og så mange måltider tar det
-// Noen dyr vokser gjennom fire trinn, fra søtt til farlig. Hver linje er [så mange ganger det har spist eller lekt, størrelsen, trinnet]. De andre dyrene får sine etter hvert.
+// Noen dyr vokser gjennom fire trinn, fra søtt til farlig. Hver linje er [så mange ganger det har spist eller lekt, størrelsen, trinnet]. De som ikke står her, vokser bare i størrelse.
 // Figurene til trinnene er laget med monstre/verktoy/lag_rovdyr.py. Et dyr går aldri tilbake til et tidligere trinn.
-const FORMS = { katt: [[0, 0.82, 1], [4, 0.95, 1], [8, 1.22, 2], [14, 1.42, 2], [20, 1.72, 3], [30, 1.95, 3], [40, 2.25, 4]] };
-const CALLED = [null, null, 'a WILDCAT', 'a HUNTER', 'a SABERTOOTH'];
+const STEPS = [[0, 0.82, 1], [4, 0.95, 1], [8, 1.22, 2], [14, 1.42, 2], [20, 1.72, 3], [30, 1.95, 3], [40, 2.25, 4]];
+const FORMS = { katt: STEPS, jaguar: STEPS, panda: STEPS, tapir: STEPS };
+const CALLED = { // det du får høre når det går opp til trinn 2, 3 og 4
+  katt: ['a WILDCAT', 'a HUNTER', 'a SABERTOOTH'],
+  jaguar: ['a STALKER', 'a JAGUAR', 'a BLACK JAGUAR'],
+  panda: ['a RAIDER', 'a MAULER', 'a FIRE BEAST'],
+  tapir: ['a TUSKER', 'a RAZORBACK', 'a COLOSSUS'],
+};
+export const DEEP = { jaguar: 0.86, panda: 1.12, tapir: 0.74 }; // hvor dyp stemmen er mot kattens
 const MIGHT = [1, 1, 0.8, 0.9, 1]; // hvor godt hvert trinn slåss. Aldri bedre enn Max, så topplistene er like for alle
 const DAILY = 6;             // etter så mange måltider på en dag er det mett
 const FUN = 4;               // så mange ganger om dagen vokser det av at dere leker eller slåss sammen
-export const FIGHTERS = ['katt']; // de som kan slåss sammen med deg, se kampdyr.js
+export const FIGHTERS = Object.keys(FORMS); // de som kan slåss sammen med deg, se kampdyr.js
 const BRAVE = 0.5;           // så langt må det ha vokst før det tør å bli med i arenaen
 const [FRESH, SLACK, WEAK] = [2, 0.15, 0.5]; // så mange dager holder et måltid. Så slåss det litt dårligere for hver dag, men aldri dårligere enn det siste
 const [ROAMS, HOME] = [3, 2]; // så mange dager borte før det drar ut og leter etter mat, og så mange dager etterpå kommer det hjem av seg selv
@@ -111,7 +118,7 @@ export function playPet() {
 export function growth() {
   const kind = petKind();
   const [now, was] = [stageOf(kind), stageOf(kind) - 1].map((s) => FORMS[kind]?.[s]?.[2]);
-  if (now > was) return `${nameOfPet(kind)} is now\n${CALLED[now]}!${now === 2 ? ' Ready to fight!' : ''}`;
+  if (now > was) return `${nameOfPet(kind)} is now\n${CALLED[kind][now - 2]}!${now === 2 ? ' Ready to fight!' : ''}`;
   return `${nameOfPet(kind)} is growing!${!FORMS[kind] && fighter() && stageOf(kind) === BRAVE * STAGES ? '\nReady for the arena!' : ''}`;
 }
 
