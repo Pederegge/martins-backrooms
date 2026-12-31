@@ -33,6 +33,18 @@ function banana() {
   return new THREE.ShapeGeometry(s, 8);
 }
 
+// Hendene til en som skriver: håndleddene over kanten foran, fingrene framover og litt ned mot tastene, og albuene ut til siden så armene går over maskinen og ikke gjennom den.
+// at er origo for laptopen i verden, og den som skriver, ser mot minus z.
+export function typing(at, time) {
+  const hand = (s) => {
+    const p = at.clone().add(new THREE.Vector3(s * (0.115 + 0.03 * Math.sin(time * 3.1 + s)), thick + 0.075 + 0.028 * Math.max(0, Math.sin(time * 14 + 1.6 * s)), 0.135 + 0.015 * Math.sin(time * 4.3 + 2 * s)));
+    p.way = new THREE.Vector3(-0.22 * s, -0.3, -1).normalize();
+    p.elbow = new THREE.Vector3(s, 0.35, 0.3);
+    return p;
+  };
+  return { L: hand(-1), R: hand(1) };
+}
+
 export class Laptop {
   // map er bildet på skjermen. legs er høyden på stativet under, om den ikke står på noe. wire er stedet den er koblet til, målt fra origo.
   constructor(map, { legs = 0, wire = null } = {}) {
