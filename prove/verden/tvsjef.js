@@ -27,6 +27,7 @@ const GLIMPSES = new Set(['smell', 'merke', 'skudd', 'puff', 'felt', 'falt', 'st
 const EYES = 0.1;                  // og når den ser det du ser, får den vite hvor hodet, hendene og monstrene er så ofte
 const FULL = 100;                  // så stort kan budsjettet bli
 const FILLS = { easy: 2.2, medium: 3.2, hard: 4.5, legend: 6 }; // budsjett i sekundet, ganget med det annonsørene betaler (pays i seertall.js). Med snillere nivå blir det lenger mellom hver gang
+const LATER = 30;                  // og så lenge etter et «ikke nå»
 const PEACE = 300;                 // sekunder før noen kan spørre igjen etter at du kastet ut en
 
 const BACK = 300;                  // så lenge kan den som mistet nettet, komme inn igjen uten å spørre
@@ -75,8 +76,10 @@ export class TvShow {
     const { game } = this;
     this.room.tell('tv', { a: 'vent' }, seat);
     game.sound?.once('ping');
-    this.together.note(`A TV PRODUCER wants to\nrun your show!\n${game.inVR ? 'Press Y' : 'Press P'} to let them in.`);
     this.room.stamp++;
+    // I lobbyen kommer spørsmålet rett opp. Andre steder kan det være midt i en kamp, og da venter det i pausemenyen.
+    if (game.bane?.key === 'martins-kart' && game.running && !game.light && !game.menu.busy) { game.setLight(true); return; }
+    this.together.note(`A PRODUCER wants to\njoin your show!\n${game.inVR ? 'Press Y' : 'Press P'} to answer.`);
   }
 
   left(seat, cut = false) {
@@ -117,6 +120,14 @@ export class TvShow {
     this.tellTeam();
     this.game.sound?.once('ping');
     this.game.say(again ? 'Back on TV!' : 'You are on TV!', 3);
+  }
+
+  // Ikke nå. Den som spurte, får vite det, og kan spørre igjen om litt.
+  refuse() {
+    for (const seat of this.asks) this.room.tell('tv', { a: 'nei' }, seat);
+    this.asks.clear();
+    this.shut = LATER;
+    this.room.stamp++;
   }
 
   kick() {
@@ -237,7 +248,7 @@ export class TvShow {
   get outfit() { const { ape, head, fur, ...rest } = whole(); return { f: fur ?? null, s: Object.values(rest).filter((v) => typeof v === 'string').slice(0, 12) }; }
 
   // Kurven alle i rommet fyller, også den på mobilen: hvor full den er, hva hver får når den er full, om det er nok for i dag, og hva den neste tingen heter. Se felleskurv.js.
-  get basket() { const b = basket(); return b && !b.alone ? [Math.round(b.have), b.full, b.each, b.done ? 1 : 0, b.next?.left ?? 0, b.next?.name ?? ''] : 0; }
+  get basket() { const b = basket(); return b ? [Math.round(b.have), b.full, b.each, b.done ? 1 : 0, b.next?.left ?? 0, b.next?.name ?? ''] : 0; }
 
   // Penger rett inn i budsjettet.
   reward(much) { this.power = Math.min(FULL, this.power + much); }

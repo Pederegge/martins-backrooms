@@ -195,6 +195,42 @@ const checks = {
     await s.done('lade');
   },
   // Håndkontroll: gå, se, skyte, pause og velge i menyen.
+  // Et hakk kan gi to bilder samme tid. Gangen deler på tiden, og det kastet spilleren ut. Skarpheten skal opp når det går jevnt, og ned for godt når det hakker.
+  async hakk() {
+    const s = await begin({ mode: 'overlev' });
+    await s.ev(() => T.keys('KeyW'));
+    await s.run(0.3);
+    tell(await s.ev(() => { const g = T.game; g.frame(g.last); g.frame(g.last); g.frame(g.last - 40); return [...g.head.toArray(), g.low, g.body.position.x].every(Number.isFinite); }), 'hakk: to bilder med samme tid gir fortsatt en gyldig plass');
+    await s.run(0.5);
+    const got = await s.ev(async () => {
+      const { ScreenSharpness } = await import('./skarphet.js');
+      const play = (slow) => { let ratio = 1; const r = { getPixelRatio: () => ratio, setPixelRatio: (v) => { ratio = v; }, domElement: { clientWidth: 1280, clientHeight: 800 } }; const it = new ScreenSharpness(r); Object.assign(it, { stuck: false, roomy: true }); const seen = []; for (let t = 0, i = 0; t < 40000; i++) { t += slow(ratio) ? 33.4 : 16.7; it.update(t); if (seen.at(-1) !== ratio) seen.push(ratio); } return seen.join(' '); };
+      return [play(() => false), play((r) => r > 1.6), play((r) => r > 1.2), play(() => true)];
+    });
+    tell(got.join('|') === '1 1.5 2|1 1.5 2 1.5|1 1.5 1|1 0.8 1', 'skarphet: opp når det går jevnt, og tilbake når maskinen ikke klarer det', got.join('|'));
+    // Ujevn skjerm: et grovere bilde hjelper ikke, og det prøves bare på det første stedet.
+    const vain = await s.ev(async () => {
+      const { ScreenSharpness } = await import('./skarphet.js');
+      let ratio = 1; const seen = []; const r = { getPixelRatio: () => ratio, setPixelRatio: (v) => { ratio = v; seen.push(v); }, domElement: { clientWidth: 1280, clientHeight: 800 } };
+      const it = new ScreenSharpness(r); let t = 0;
+      for (let place = 0; place < 3; place++) { it.reset(); Object.assign(it, { stuck: false, roomy: true }); for (let i = 0; i < 900; i++) { t += i % 4 ? 16.7 : 28; it.update(t); } seen.push('|'); }
+      return seen.join(' ');
+    });
+    tell(vain === '0.8 1 | | |', 'skarphet: en ujevn skjerm gir ikke grovere bilde på hvert sted', vain);
+    // Prikkene skal være like store på siden ved dobbel skarphet. Måler én prikk.
+    const [one, two] = await s.ev(async () => {
+      const THREE = await import('three'), { renderer } = T.game, was = renderer.getPixelRatio();
+      const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 10);
+      const dot = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -2], 3)), new THREE.ShaderMaterial({ vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(20.0, 1.0, 30.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' }));
+      scene.add(dot); scene.background = new THREE.Color(0);
+      const gl = renderer.getContext();
+      const wide = (ratio) => { renderer.setPixelRatio(ratio); renderer.setRenderTarget(null); T.render(scene, camera); const w = gl.drawingBufferWidth, row = new Uint8Array(w * 4); gl.readPixels(0, gl.drawingBufferHeight >> 1, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, row); let n = 0; for (let i = 0; i < w; i++) if (row[i * 4] > 128) n++; return n; };
+      const out = [wide(1), wide(2)]; renderer.setPixelRatio(was); return out;
+    });
+    tell(one >= 19 && one <= 21 && Math.abs(two - 2 * one) <= 2, 'støv og gnister er like store ved dobbel skarphet', `${one} og ${two} punkter`);
+    await s.done('hakk');
+  },
+
   async kontroll() {
     const s = await begin({ mode: 'gladiator', prepare: fakePad });
     const pad = async (o, sec) => { await s.ev((o) => { Object.assign(PAD, o); }, o); await s.run(sec); };

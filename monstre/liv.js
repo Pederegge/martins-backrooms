@@ -6,7 +6,7 @@ import { Mimic, actingEye, actingFace, giveFace } from './mimikk.js';
 export const EYE = 'Øye'; // materialet på øynene. Bildet på det er bare iris og pupill
 
 const DEPTH = 0.13;         // hvor dypt inne i øyet irisen ligger
-const [SMALL, OPENS] = [0.5, 1.25]; // hvor mye irisen krymper av redsel, og hvor høy munnen er når den er helt åpen, i halve munnbredder
+const [SMALL, OPENS] = [0.5, 0.80]; // hvor mye irisen krymper av redsel, og hvor høy munnen er når den er helt åpen, i halve munnbredder
 // Fargen på øyelokkene. De som er mørke i ansiktet, har mørke lokk.
 const LIDS = { bo: [0.40, 0.275, 0.29], gibbon: [0.105, 0.070, 0.085], orang: [0.50, 0.23, 0.16], brole: [0.20, 0.10, 0.10], tamarin: [0.11, 0.075, 0.105], mandrill: [0.15, 0.10, 0.09] };
 export const lidOf = (name) => new THREE.Vector3(...(LIDS[name] ?? [0.86, 0.60, 0.46]));
@@ -56,15 +56,34 @@ export function livingEye(shader, acts = false) {
       outgoingLight += uWrong * vec3(1.0, 0.86, 0.70) * smoothstep(0.13, 0.05, length(e - uGaze * 0.8 + inward * 0.25));`);
 }
 
-// Munnen til apene: [høyde midt på, halve bredden, hvor mye hjørnene er løftet, om den kan åpnes], målt på figuren i meter.
-const MOUTHS = { blaa: [0.653, 0.051, 0.026, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, 0], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.653, 0.046, 0.021, 1], pip: [0.6347, 0.054, 0.020, 1], bo: [0.6417, 0.062, 0.018, 0],
-  gibbon: [0.656, 0.040, 0.014, 0], orang: [0.6443, 0.060, 0.018, 1], brole: [0.6787, 0.056, 0.015, 0], tamarin: [0.6409, 0.026, 0.007, 1], mandrill: [0.6266, 0.047, 0.017, 1], saki: [0.6473, 0.041, 0.014, 1] };
+// Munnen til apene: [høyde midt på, halve bredden, hvor mye hjørnene er løftet, om den kan åpnes (under null: munnen er skåret åpen i formen)], målt på figuren i meter.
+const MOUTHS = { blaa: [0.653, 0.051, 0.025, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, -1], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.6532, 0.046, 0.022, 1], pip: [0.6354, 0.054, 0.0184, 1], bo: [0.6416, 0.062, 0.017, 0],
+  gibbon: [0.656, 0.040, 0.014, -1], orang: [0.6443, 0.060, 0.018, 1], brole: [0.6787, 0.056, 0.015, -1], tamarin: [0.6409, 0.026, 0.007, 1], mandrill: [0.6266, 0.047, 0.017, 1], saki: [0.6473, 0.041, 0.014, 1] };
 export const FACE = 'Pels Hodet'; // materialet på hodet til apene
 export const mouthOf = (name) => new THREE.Vector4(...(MOUTHS[name] ?? MOUTHS.blaa));
 
+// Huden rett over det malte smilet og rett under det (til venstre, midt på og til høyre), og fargen på streken. Målt med verktoy/munnhud.py.
+const SKINS = {
+  blaa: [[0.790, 0.604, 0.463], [0.749, 0.578, 0.441], [0.701, 0.546, 0.422], [0.727, 0.537, 0.396], [0.743, 0.557, 0.391], [0.747, 0.573, 0.449], [0.080, 0.019, 0.016]],
+  anime: [[0.795, 0.633, 0.505], [0.665, 0.543, 0.437], [0.808, 0.638, 0.510], [0.697, 0.537, 0.418], [0.698, 0.541, 0.432], [0.693, 0.536, 0.436], [0.072, 0.018, 0.014]],
+  baby: [[0.777, 0.554, 0.419], [0.742, 0.560, 0.415], [0.770, 0.557, 0.416], [0.632, 0.404, 0.288], [0.695, 0.458, 0.346], [0.633, 0.406, 0.284], [0.084, 0.019, 0.018]],
+  loeve: [[0.803, 0.638, 0.494], [0.785, 0.621, 0.488], [0.815, 0.641, 0.495], [0.809, 0.627, 0.507], [0.774, 0.628, 0.478], [0.801, 0.629, 0.491], [0.087, 0.022, 0.016]],
+  natt: [[0.722, 0.570, 0.457], [0.655, 0.511, 0.422], [0.721, 0.566, 0.451], [0.642, 0.468, 0.393], [0.602, 0.436, 0.368], [0.644, 0.480, 0.402], [0.072, 0.018, 0.014]],
+  r4: [[0.818, 0.627, 0.483], [0.703, 0.538, 0.412], [0.803, 0.623, 0.472], [0.729, 0.538, 0.400], [0.725, 0.530, 0.375], [0.738, 0.536, 0.401], [0.078, 0.018, 0.015]],
+  stjerne: [[0.774, 0.604, 0.455], [0.713, 0.559, 0.436], [0.785, 0.609, 0.462], [0.734, 0.573, 0.441], [0.730, 0.562, 0.430], [0.743, 0.572, 0.445], [0.078, 0.021, 0.016]],
+  kiki: [[0.793, 0.612, 0.470], [0.735, 0.581, 0.436], [0.741, 0.568, 0.435], [0.743, 0.552, 0.401], [0.755, 0.552, 0.402], [0.733, 0.559, 0.434], [0.080, 0.019, 0.015]],
+  pip: [[0.779, 0.591, 0.449], [0.770, 0.584, 0.459], [0.759, 0.574, 0.450], [0.718, 0.497, 0.371], [0.730, 0.531, 0.406], [0.733, 0.559, 0.433], [0.074, 0.019, 0.014]],
+  bo: [[0.155, 0.078, 0.103], [0.225, 0.111, 0.143], [0.246, 0.130, 0.161], [0.199, 0.099, 0.129], [0.215, 0.105, 0.138], [0.222, 0.111, 0.143], [0.068, 0.014, 0.015]],
+  orang: [[0.464, 0.231, 0.163], [0.490, 0.272, 0.189], [0.484, 0.242, 0.172], [0.431, 0.207, 0.145], [0.447, 0.221, 0.152], [0.428, 0.206, 0.141], [0.091, 0.017, 0.016]],
+  tamarin: [[0.503, 0.397, 0.373], [0.485, 0.373, 0.373], [0.522, 0.402, 0.394], [0.175, 0.124, 0.151], [0.114, 0.081, 0.110], [0.163, 0.115, 0.142], [0.031, 0.008, 0.010]],
+  mandrill: [[0.093, 0.134, 0.290], [0.138, 0.087, 0.079], [0.148, 0.103, 0.096], [0.135, 0.087, 0.082], [0.125, 0.085, 0.077], [0.129, 0.086, 0.080], [0.017, 0.005, 0.005]],
+  saki: [[0.516, 0.385, 0.274], [0.506, 0.383, 0.283], [0.530, 0.402, 0.293], [0.704, 0.578, 0.403], [0.730, 0.606, 0.424], [0.669, 0.526, 0.382], [0.080, 0.023, 0.016]],
+};
+export const lipsOf = (name) => (SKINS[name] ?? SKINS.blaa).map((c) => new THREE.Vector3(...c));
+
 // Holdningen som er malt i ansiktet: hvor mye høyere smilet går på den ene siden [jevnt, ytterst], og hvor mye det ene brynet er løftet og begge heller innover.
 // Når den er redd eller trist, trekkes alt dette tilbake, så den ikke flirer i de alvorlige scenene.
-const LEANS = { blaa: [0.009, 0.027, 0.014, 0.012], bo: [0.022, 0.033, 0.020, 0.024], kiki: [0.009, 0.025, 0.028, 0.014], pip: [0.0115, 0.030, 0.022, 0.014] };
+const LEANS = { blaa: [0.009, 0.0236, 0.014, 0.012], bo: [0.0231, 0.0265, 0.020, 0.024], kiki: [0.0109, 0.0176, 0.028, 0.014], pip: [0.0163, 0.0161, 0.022, 0.014] };
 export const leanOf = (name) => new THREE.Vector4(...(LEANS[name] ?? [0, 0, 0, 0]));
 // Slik ser den ut når ingenting spesielt skjer: hvor langt lokkene er nede, et lite smil, og et modig drag over øynene.
 const RESTS = { blaa: [0.08, 0.16, -0.08], bo: [0.66, 0, 0], kiki: [0.16, 0.26, -0.08], pip: [0.16, 0.12, -0.12] };
@@ -75,6 +94,7 @@ export function faceOf(figure, name) {
   uMouth.value = mouthOf(name);
   uLid.value = lidOf(name);
   uLean.value = leanOf(name);
+  figure.uniforms.uLips.value = lipsOf(name);
   figure.rests = RESTS[name] ?? null;
   figure.acts = giveFace(figure, name); // tegnes munnen og brynene av mimikk.js?
 }
@@ -112,13 +132,13 @@ export function livingMouth(shader, acts = false) {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nuniform vec4 uMood;\nuniform vec4 uMouth;\nuniform vec4 uLean;')
     .replace('if (vCut > 0.5)', `if (position.z > 0.08 && head > 0.5) {
-        float side = position.x / uMouth.y, off = position.y - uMouth.x;
+        // Bare munner som er skåret åpne i formen, flyttes her. De andre flyttes i bildet, for hodet har for få punkter til å bøye en tynn strek uten at den revner.
+        float side = position.x / uMouth.y, off = position.y - uMouth.x, grave = min(1.0, uMood.y + max(uMood.z, 0.0));
         float droop = max(uMood.z, 0.0) * uMouth.z * (0.9 - 2.3 * min(side * side, 1.0)) + 0.35 * uMood.x * uMouth.z * min(side * side, 1.0);
-        transformed.y += droop * exp(-off * off * 900.0) * (1.0 - smoothstep(1.0, 1.9, abs(side)));
-        // Det skjeve smilet og det løftede brynet hører til når den har det bra.
-        float grave = min(1.0, uMood.y + max(uMood.z, 0.0)), near_ = clamp(side, -1.0, 1.0), smirk = uLean.x * near_ + uLean.y * max(near_, 0.0) * near_;
-        float from = position.y - uMouth.x - uMouth.z * near_ * near_ - smirk;
-        transformed.y -= grave * smirk * exp(-from * from * (from < 0.0 ? 1100.0 : 420.0)) * (1.0 - smoothstep(1.0, 2.2, abs(side))) * (1.0 - smoothstep(0.045, 0.085, position.y - uMouth.x));
+        transformed.y += step(uMouth.w, -0.5) * droop * exp(-off * off * 900.0) * (1.0 - smoothstep(1.0, 1.9, abs(side)));
+        // Fyller igjen furen som er skåret der smilet er malt, så streken ikke får knekk.
+        float cut = off - uMouth.z * side * side - uLean.x * side - uLean.y * max(side, 0.0) * side;
+        transformed.z += step(-0.5, uMouth.w) * 0.0035 * exp(-cut * cut * 90000.0) * (1.0 - smoothstep(1.0, 1.15, abs(side)));
         // Brynene: innerst opp når den er trist, innerst ned når den er modig, og begge opp når den er redd.
         float far = (abs(position.x) - 0.095) / 0.045, up = position.y - 0.862;
         transformed.y += (0.011 * uMood.y - 0.013 * uMood.z * clamp(far, -1.2, 1.2)) * exp(-up * up * 1100.0) * exp(-far * far * far * far * 0.35);
@@ -127,20 +147,34 @@ export function livingMouth(shader, acts = false) {
       }
       if (vCut > 0.5)`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform vec4 uMood;\nuniform vec4 uMouth;\nuniform vec4 uLean;\nuniform float uWrong;')
+    .replace('#include <common>', '#include <common>\nuniform vec4 uMood;\nuniform vec4 uMouth;\nuniform vec4 uLean;\nuniform vec3 uLips[7];\nuniform float uWrong;')
     .replace('#include <map_fragment>', `#include <map_fragment>
-      if (uMood.w * uMouth.w * (1.0 - uWrong) > 0.02 && vSpot.z > 0.08) {
-        float side = vSpot.x / uMouth.y;
-        float wide = mix(0.92, 0.62, uMood.y); // redd: en liten, rund munn
-        float round = sqrt(max(0.0, 1.0 - (side * side) / (wide * wide)));
-        float line = uMouth.x + uMouth.z * side * side + (1.0 - min(1.0, uMood.y + max(uMood.z, 0.0))) * (uLean.x * side + uLean.y * max(side, 0.0) * side);
-        float deep = uMood.w * uMouth.y * ${OPENS.toFixed(2)} * round;
-        float down = line + 0.10 * uMouth.y * round - vSpot.y;
-        float edge = fwidth(vSpot.y) + 0.0002;
-        float inside = smoothstep(-edge, edge, down) * smoothstep(-edge, edge, deep - down) * step(abs(side), wide);
-        float tongue = smoothstep(-edge, edge, down - uMood.w * uMouth.y * ${OPENS.toFixed(2)} * (0.56 + 0.35 * side * side));
-        vec3 colour = mix(vec3(0.105, 0.010, 0.014), vec3(0.62, 0.17, 0.18), tongue);
-        diffuseColor.rgb = mix(diffuseColor.rgb, colour, inside);
+      if (uMouth.w > -0.5 && uWrong < 0.99 && vSpot.z > 0.08 && abs(vSpot.y - uMouth.x) < 0.12 && abs(vSpot.x) < uMouth.y * 1.6) {
+        float side = vSpot.x / uMouth.y, one = min(side * side, 1.0), edge = fwidth(vSpot.y) + 0.0002;
+        // Det malte smilet, og der munnen er nå: rett når den er redd, hjørnene ned når den er trist, og litt opp når den smiler.
+        float grave = min(1.0, uMood.y + max(uMood.z, 0.0)), smirk = uLean.x * side + uLean.y * max(side, 0.0) * side;
+        float was = uMouth.x + uMouth.z * side * side + smirk;
+        float line = was - grave * smirk + max(uMood.z, 0.0) * uMouth.z * (0.9 - 2.3 * one) - 0.7 * uMood.y * uMouth.z * one;
+        // Når de to skiller lag, males huden inn over den gamle streken, og den nye tegnes.
+        float moved = 1.0 - uWrong;
+        if (moved > 0.0) {
+          float off = vSpot.y - was;
+          vec3 way = vec3(clamp(-side, 0.0, 1.0), 1.0 - min(abs(side), 1.0), clamp(side, 0.0, 1.0));
+          vec3 over = uLips[0] * way.x + uLips[1] * way.y + uLips[2] * way.z, under = uLips[3] * way.x + uLips[4] * way.y + uLips[5] * way.z;
+          float cover = smoothstep(0.013, 0.007, abs(off)) * smoothstep(1.30, 1.12, abs(side));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(under, over, smoothstep(-0.010, 0.010, off)), cover * moved);
+          float thick = 0.0036 * sqrt(max(0.0, 1.0 - side * side * 1.06));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uLips[6] * 0.7, 0.95 * moved * step(0.0001, thick) * smoothstep(thick + edge, thick - edge, abs(vSpot.y - line)));
+        }
+        if (uMood.w * uMouth.w > 0.02) {
+          float wide = mix(0.92, 0.66, uMood.y); // redd: en liten, rund munn
+          float round = sqrt(max(0.0, 1.0 - (side * side) / (wide * wide)));
+          float deep = uMood.w * uMouth.y * ${OPENS.toFixed(2)} * round;
+          float down = line + 0.10 * uMouth.y * round - vSpot.y;
+          float inside = smoothstep(-edge, edge, down) * smoothstep(-edge, edge, deep - down) * step(abs(side), wide) * (1.0 - uWrong);
+          float tongue = smoothstep(-edge, edge, down - uMood.w * uMouth.y * ${OPENS.toFixed(2)} * (0.56 + 0.35 * side * side));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.105, 0.010, 0.014), vec3(0.62, 0.17, 0.18), tongue), inside);
+        }
       }
 ${WRONG}`);
 }
