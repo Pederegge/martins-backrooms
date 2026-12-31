@@ -1,6 +1,7 @@
 // Det som faller, drypper og ryker av monstrene: sand av de døde, glør av steinen, vann av krabben, syre, damp, eksos, gnister og fluer.
 // Alt for alle monstrene tegnes i ett kall, og ingenting når det ikke er noe i lufta.
 import * as THREE from 'three';
+import { dots } from '../verden/prikker.js';
 import { shared } from '../verden/flater.js';
 
 const MANY = 220;
@@ -59,7 +60,7 @@ class Air {
         }`,
     }));
     this.points.name = 'Svevestøv';
-    this.points.onBeforeRender = (renderer) => { this.points.material.uniforms.uHigh.value = renderer.getRenderTarget()?.height ?? renderer.domElement.height; };
+    this.points.onBeforeRender = (renderer) => { this.points.material.uniforms.uHigh.value = (renderer.getRenderTarget()?.height ?? renderer.domElement.height) / dots(); }; // prikker.js ganger med dots()
     this.points.frustumCulled = false;
     this.points.renderOrder = 6;
     this.points.visible = false;

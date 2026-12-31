@@ -5,7 +5,7 @@ import { CELL } from './bane.js';
 import { HUGE, MIDDLE, arenaMap, openGate, shutGate, standBoard } from './gladiator.js';
 import { number } from './fellesskap.js';
 import { FightNet } from './kampnett.js';
-import { BOSSES, TEAM } from './lett.js';
+import { BOSSES, onScreen, TEAM } from './lett.js';
 import { Tide } from './medgang.js';
 import { level, livesOf, rules } from './nivaa.js';
 import { beat, clock, giveBack, recordOf, setAside } from './moduser.js';
@@ -326,7 +326,7 @@ export class BossRush {
     shutGate(game);
     const { bulk } = this;
     for (const m of game.monsters) m.bulk = bulk; // tas i bruk når bossen kommer opp
-    game.crowd.pace = this.pace;
+    game.crowd.pace = onScreen(this.pace, game.inVR);
     game.sound.once('horn');
     game.sound.shine('stor', 24);
     this.cheer(5);

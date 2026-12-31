@@ -8,7 +8,7 @@ export const SIGNS = [
   { id: 'thumb', icon: '👍', name: 'Thumbs up', long: 2.2 },
   { id: 'five', icon: '✋', name: 'High five', long: 2.8 },
   { id: 'clap', icon: '👏', name: 'Clap', long: 2 },
-  { id: 'six', icon: '🤷', name: 'Six seven', long: 2.6 }, // på 6 med vilje
+  { id: 'itch', icon: '🐵', name: 'Ape scratch', long: 2.4 },
   { id: 'dab', icon: '😎', name: 'Dab', long: 1.7 },
   { id: 'heart', icon: '🫶', name: 'Heart', long: 2.6 },
   { id: 'point', icon: '👉', name: 'Point', long: 2.4 },
@@ -22,7 +22,8 @@ const TAKEN = 200;           // ms. Så lenge etter at en tavle så etter tallta
 const [MEETS, FACES] = [1.9, 0.5]; // så nær må to være for en high five, i meter, og så rett mot hverandre
 const PALMS = 0.45;          // og så nær hånden til en i briller må være hånden din
 const AGAIN = 0.35;          // og mellom to gester
-const BEAT = { clap: 0.36, chest: 0.27 };
+const BEAT = { clap: 0.36, chest: 0.27, itch: 9 }; // til kløingen kommer det bare ett rop
+const OWN = { itch: { R: [0.12, -0.09, 0.3], L: [-0.12, 0.07, 0.3] }, chest: { R: [0.05, 0.09, 0.14], L: [-0.05, 0.09, 0.14] } }; // så langt flyttes hendene i ditt eget bilde: til siden, opp og fram
 const up = new THREE.Vector3(0, 1, 0);
 const smooth = (t) => { const x = THREE.MathUtils.clamp(t, 0, 1); return x * x * (3 - 2 * x); };
 
@@ -61,10 +62,10 @@ export class Sign {
       const push = smooth((t - 0.25) / 0.2); // opp, og så fram
       return { R: hand([0.2, 0.04, 0.34 + 0.16 * push], [0, 1, 0.1], [-1, 0, 0], { hold: 0 }) };
     }
-    if (id === 'six') {
-      // Håndflatene opp, og så veier de mot hverandre.
-      const one = (m) => hand([m * 0.27, -0.2 + 0.11 * m * Math.sin(t * 8.5), 0.44], [m * 0.1, 0.12, 1], [m, 0, 0], { hold: 0.1 });
-      return { R: one(1), L: one(-1) };
+    if (id === 'itch') {
+      // Apeklø: den ene hånden på hodet, den andre under armen.
+      const rub = Math.sin(t * 21);
+      return { R: hand([0.13 + 0.03 * rub, 0.17, 0.12], [-0.9, -0.1, -0.2], [0, 0.3, 1], { hold: 0.45 }), L: hand([-0.12, -0.31 + 0.035 * rub, 0.13], [0.7, 0.7, -0.1], [0, 0.4, 1], { hold: 0.45 }) };
     }
     if (id === 'dab') return { R: hand([-0.14, -0.05, 0.27], [-0.9, 0.42, 0.1], [0.4, 0.9, 0], { hold: 0.15 }), L: hand([-0.62, 0.24, 0.2], [-0.88, 0.46, 0.1], [0.4, 0.9, 0], { hold: 0.05 }) };
     if (id === 'heart') {
@@ -77,7 +78,7 @@ export class Sign {
       const one = (m) => hand([m * gap, -0.2, 0.42], [-m * 0.15, 0.7, 0.7], [0, 0.7, -0.7], { hold: 0 });
       return { R: one(1), L: one(-1) };
     }
-    const one = (m, turn) => hand([m * 0.13, -0.36, 0.15 + 0.2 * Math.abs(Math.sin((phase + turn) * Math.PI / 2))], [-m, 0.25, 0.1], [0, 1, 0.1], { hold: 1 });
+    const one = (m, turn) => hand([m * 0.12, -0.31, 0.15 + 0.2 * Math.abs(Math.sin((phase + turn) * Math.PI / 2))], [-m, 0.25, 0.1], [0, 1, 0.1], { hold: 1 });
     return { R: one(1, 0), L: one(-1, 1) };
   }
 }
@@ -88,6 +89,7 @@ export const known = (id) => SIGNS.some((s) => s.id === id);
 // Lyden av hendene, der de er.
 export function clap(game, id, { x, y, z }) {
   if (id === 'clap') game.sound?.from('klapp', [x, y - 0.2, z], { level: 0.8, rate: 0.95 + 0.1 * Math.random(), reach: 3 });
+  else if (id === 'itch') game.sound?.from('sjimp-glad', [x, y, z], { level: 0.45, rate: 0.98 + 0.12 * Math.random(), reach: 4 });
   else game.sound?.from('armslag', [x, y - 0.4, z], { level: 0.55, rate: 0.62 + 0.06 * Math.random(), reach: 3 });
 }
 
@@ -204,6 +206,8 @@ export class Signs {
     }
     if (!this.now) return null;
     const hands = this.now.hands(delta, game.head, game.forward, (id) => clap(game, id, game.head));
+    const seen = OWN[this.now.id]; // du skal se hendene dine selv også
+    if (seen) for (const [side, [x, y, z]] of Object.entries(seen)) hands[side].position.add(new THREE.Vector3(-game.forward.z, 0, game.forward.x).normalize().multiplyScalar(x)).addScaledVector(up, y).add(new THREE.Vector3(game.forward.x, 0, game.forward.z).normalize().multiplyScalar(z));
     this.now.palm = hands.R?.position;
     if (this.now.over) this.now = null;
     return hands;
