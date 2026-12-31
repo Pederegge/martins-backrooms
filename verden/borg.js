@@ -5,6 +5,7 @@ import { rich } from './dagslys.js';
 import { Pile, grit } from './ruinlys.js';
 import { BARK, BLOOD, CORD, DARK, GREY, IRON, RUST, STRAW, STONE, ROCK as GRAVEL, beam, bind, hoop, rag, shade, sheet } from './raavirke.js';
 import { roll } from './smaatt.js';
+import { LIGHT } from './svake.js';
 import { ROPES, ground } from './villmark.js';
 
 export const CORE = { x: 60, z: 114 };
@@ -222,5 +223,28 @@ export function castle(scenery, more) {
     p.tube([a, top, b], [x, y + 3.3, z], 0.014, CORD, 5);
     p.tube([a - 0.3, top, b], [a + 0.3, top, b], 0.05, DARK, 7);
   }
-  return p.mesh(rich(grit(scenery.plank, { pale: 0.84, bright: 3 }), { relief: 0.024, moss: 0.08, worn: 0.4, kinds: true }));
+  const mesh = p.mesh(rich(grit(scenery.plank, { pale: 0.84, bright: 3 }), { relief: 0.024, moss: 0.08, worn: 0.4, kinds: true }));
+  return LIGHT ? quarters(mesh) : mesh;
+}
+
+// Deler formen i fire etter hvilken side av reiret den står på. Punktene er felles, så det er bare trekantene som deles.
+function quarters({ geometry, material }) {
+  const { attributes: { position }, index: { array } } = geometry;
+  const lists = [[], [], [], []];
+  for (let i = 0; i < array.length; i += 3) {
+    const [x, z] = [position.getX(array[i]) - CORE.x, position.getZ(array[i]) - CORE.z];
+    lists[(x + z > 0 ? 1 : 0) + (x - z > 0 ? 2 : 0)].push(array[i], array[i + 1], array[i + 2]);
+  }
+  const group = new THREE.Group();
+  const at = new THREE.Vector3();
+  for (const list of lists) {
+    const g = new THREE.BufferGeometry();
+    Object.assign(g.attributes, geometry.attributes);
+    g.setIndex(list);
+    g.boundingBox = new THREE.Box3();
+    for (const i of list) g.boundingBox.expandByPoint(at.fromBufferAttribute(position, i));
+    g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+    group.add(new THREE.Mesh(g, material));
+  }
+  return group;
 }

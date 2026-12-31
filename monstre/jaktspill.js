@@ -584,7 +584,8 @@ export class HuntGame extends FightGame {
     const gate = gates[Math.floor(Math.random() * gates.length)];
     // De levende kommer ut av dørene i muren. Med venner over nett kommer alle opp av sanden, for der flytter en annen på dem.
     const { doors } = this.world.arena ?? {};
-    const by = this.arena && doors && !this.mates && this.nest?.kind !== this.queue[0] && THROUGH(this.queue[0]);
+    const wish = this.arena ? this.quest?.chapter?.booker?.landing?.(this.queue[0], free.hunter) ?? null : null; // stedet Produsenten pekte på, se verden/tvarena.js
+    const by = this.arena && !wish && doors && !this.mates && this.nest?.kind !== this.queue[0] && THROUGH(this.queue[0]);
     const door = by ? doors.pick(this.head, this.forward, by === 'stor') : null;
     if (door) {
       free.grit = this.grit;
@@ -595,7 +596,7 @@ export class HuntGame extends FightGame {
       free.voice.once('knurr', 1);
       return;
     }
-    const spot = this.beside(free.hunter) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
+    const spot = wish ?? this.beside(free.hunter) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
     if (!spot) return;
     free.grit = this.grit;
     free.rise(this.queue.shift(), spot, true);
@@ -781,6 +782,7 @@ export class HuntGame extends FightGame {
         const red = (this.quest?.fight && !this.quest.single) || (!this.inVR && this.arena && m.kind.title) ? RED * Math.max(m.tell, attack && !attack.done ? 0.3 + 0.7 * Math.min(1, attack.time / attack.wind) : 0) : 0.19 * m.tell;
         uAura.value.set(red, 0.07 * red, 0);
       }
+      else if (m.aura) uAura.value.set(...m.aura); // en mutasjon fra Produsenten, se verden/tvting.js
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hurt > 0) uAura.value.addScalar(0.3 * m.hurt * m.hurt); // et kort lysglimt i det du traff, så du ser at det satt
       if (m.due) this.rage(m);
