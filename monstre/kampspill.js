@@ -317,7 +317,7 @@ export class FightGame extends ScareGame {
     }
     might.update(delta, {
       solid: (...way) => this.bane.wallsBetween?.(...way) > 0,
-      touch: (wave, from) => this.slice(wave, from),
+      touch: (wave, from) => this.cleaves(wave, from),
     });
   }
 
@@ -332,7 +332,7 @@ export class FightGame extends ScareGame {
   eyeing() { return this.camera.getWorldDirection(new THREE.Vector3()); }
 
   // Bølgen går tvers gjennom dem den feller, og stopper i dem som tåler den.
-  slice(wave, from) {
+  cleaves(wave, from) {
     if (this.huge?.shot(from, wave.at, { mine: true, kind: 'sverd', size: 0.5, heavy: 0, way: wave.way, at: wave.at }, passes)) { this.spark(wave.at, 30); return true; }
     for (const m of this.monsters) {
       if (!m.root.visible || m.sunk > 0.6 || m.away > 0 || wave.hit.has(m)) continue;
