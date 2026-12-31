@@ -163,7 +163,7 @@ export class Arena {
     // Lyskasterne henger på muren bak benkene, på hver sin side.
     this.spotlights = new Spotlights(light, MIDDLE, [[-1, 0.42], [1, -0.42]].map(([a, b]) => [MIDDLE + a * (FLAT + BACK - 0.9), WALL - 0.7, MIDDLE + b * FLAT]));
     // Kaldt skjær fra vannet i midten.
-    light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.35, 0.75, 1], group: STEADY, power: 5, down: null, corners: [[0, 0]] });
+    light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.62, 0.82, 1], group: STEADY, power: 3.2, down: null, corners: [[0, 0]] });
   }
 
   // Lyset på benkene. Veggen foran skygger ikke, for ildfatene henger over den.

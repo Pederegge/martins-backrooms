@@ -245,7 +245,7 @@ export class Chimp {
       for (const arm of this.own) {
         arm.foot = null;
         const own = !arm.extra && hands?.[arm.side];
-        if (own) this.hold(arm, own, own.way ?? w.set(0, 1, 0), null, 'tak'); // way er dit fingrene peker
+        if (own) this.hold(arm, own, own.way ?? w.set(0, 1, 0), own.elbow ?? null, 'tak'); // way er dit fingrene peker, og elbow dit albuen peker
         else if (!arm.extra) this.loosen(arm);
         else if (arm.extra) {
           const sway = 0.04 * Math.sin(this.time * 1.3 + arm.out * 9);
