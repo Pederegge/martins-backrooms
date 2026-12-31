@@ -1,0 +1,435 @@
+// Gun Ape PvP med venner over nett. Den som kom først til banen, leder: der kjører reglene og botene, og de andre viser det samme. Uten venner her gjør filen ingenting.
+// Alle ser alle skuddene, men hver spiller avgjør selv om den selv er truffet. Da virker skjold og sverd, og ingen blir tatt av noe de ikke så. Treff på en bot avgjøres av den som skjøt.
+// I meldingene er en spiller s og plassen i rommet, og en bot er navnet sitt. Her hos oss er du «you» og en venn p og plassen.
+import { known } from './medspillere.js';
+import * as THREE from 'three';
+import { EDGE } from './duellanter.js';
+import { KEYS, choose, isGround } from './duellbaner.js';
+import { AWARDS, NEAR } from './duellregler.js';
+import { Fellowship, number, short } from './fellesskap.js';
+import { sendPea } from './maskingevaer.js';
+import { NAMES } from './rom.js';
+
+const V = (...a) => new THREE.Vector3(...a);
+const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const [BOTS, STATE] = [0.1, 0.5]; // sekunder mellom hver gang vi sier hvor botene er, og hvordan det står
+const ROW = ['score', 'bonks', 'bonked', 'health', 'down', 'safe', 'streak', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed', 'bubble', 'out', 'side'];
+const KEEP = ['score', 'bonks', 'bonked', 'best', 'gold', 'blasts', 'close', 'longest', 'revenge', 'landed', 'out', 'side'];
+const POSES = ['beat', 'hop', 'sit'];
+
+const list = (v) => [short(v.x), short(v.y), short(v.z)];
+const spot = (a, most = 500) => (Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(x) && Math.abs(x) < most) ? V(...a) : null);
+
+// En venn på banen. Navnet er det samme som i reglene, så kuler og slag vet hvem de kom fra.
+class Pal {
+  constructor(net, seat) {
+    Object.assign(this, { net, seat, name: `p${seat}`, title: net.room.nameOf(seat), tone: NAMES[seat].colour, size: 1, heard: 0, chest: V(0, -50, 0), at: { x: 0, z: 0 }, speed: V(), fired: 0 });
+  }
+
+  get guest() { return this.net.range.game.together.guests.get(this.seat); }
+
+  stop() {} // en bot som blir parert, mister balansen. En venn gjør det selv
+
+  update(delta) {
+    const { guest, net } = this;
+    if (!guest) return;
+    const p = net.range.match.get(this.name);
+    guest.ghost = (p?.down ?? 0) > 0;
+    const { head } = guest;
+    if (guest.shown && delta > 0) this.speed.lerp(V(head.x - this.at.x, 0, head.z - this.at.z).divideScalar(delta).clampLength(0, 5), Math.min(1, delta * 6));
+    this.at = { x: head.x, y: guest.beast?.on ? Math.min(head.y - 0.75, guest.floor ?? Infinity) : head.y - 0.75, z: head.z };
+    this.chest = V(head.x, head.y - 0.22, head.z);
+    if (net.range.law.bubble) this.stand(guest); else if (net.range.match.teams) this.lines(guest);
+  }
+
+  // Alle er like store her, også den som er et monster. Fargen i kanten er den samme som på pistolen.
+  stand({ beast, body, head }) {
+    const { game } = this.net.range;
+    if (beast) {
+      const high = Math.max(0.6, head.y - game.floorAt(head.x, head.z)) + 0.12;
+      beast.natural ??= beast.tall / beast.size;
+      beast.size = Math.min(1, high / beast.natural);
+      beast.tall = beast.natural * beast.size;
+    }
+    this.lines({ beast, body });
+  }
+
+  // Fargen i kanten.
+  lines({ beast, body }) {
+    const { r, g, b } = this.edge = new THREE.Color(this.tone);
+    (beast ?? body)?.figure.uniforms.uAura?.value.set(r, g, b).multiplyScalar(EDGE);
+  }
+
+  fighter(match) {
+    const { guest, chest, at } = this;
+    const p = match.get(this.name);
+    return p && { id: this.name, pal: this, at, chest, low: chest.y - 0.48, top: chest.y + 0.32, speed: this.speed, down: p.down > 0 || !guest?.shown, safe: p.safe > 0, gold: match.isGold(this.name) };
+  }
+
+  dispose() { if (this.guest) this.guest.ghost = false; }
+}
+
+export class DuelNet extends Fellowship {
+  constructor(range) {
+    super(range.game, { kind: range.mode, me: 'you', Pal, fits: isGround });
+    Object.assign(this, { range, streamed: 0, stated: 0, bolts: new WeakMap(), spots: new Map(), names: [] });
+  }
+
+  get ground() { return this.range.ground.id; }
+  get settled() { return this.range.match.state === 'runde' && this.company; }
+  get more() { return { f: this.range.me.fired }; }
+
+  // Den som ledet, er borte, og nå kjører botene og reglene her.
+  inherit() {
+    const { match, apes } = this.range;
+    match.next = Math.max(match.next ?? 0, 15);
+    match.said ??= 4;
+    match.first ||= [...match.players.values(), ...this.kept.values()].some((p) => p.bonks); // det første dunket kan være gjort før du tok over
+    if (match.state === 'teller') match.wait = Math.max(match.wait, 0.1);
+    for (const b of apes?.bots ?? []) Object.assign(b, { foe: null, goal: null, load: 1, charges: 0 });
+  }
+
+  // De som er her, er med i reglene. Kommer noen tilbake, har de poengene sine.
+  enlist() {
+    const { match } = this.range;
+    for (const p of this.pals) if (!match.get(p.name)) {
+      const it = Object.assign(match.join(p.name, p.title), this.kept.get(p.name));
+      if (it.out) it.down = 9999; // den som var ute, er det fortsatt
+    }
+    for (const id of [...match.players.keys()]) {
+      if (!/^p\d+$/.test(id) || this.pals.some((p) => p.name === id)) continue;
+      this.kept.set(id, Object.fromEntries(KEEP.map((k) => [k, match.get(id)[k]])));
+      match.drop(id);
+    }
+  }
+
+  travel(ground) {
+    const { range } = this;
+    choose(ground.split(':')[0]);
+    range.game.startTrip('kart', { ...range.home, to: range.mode, ground, turn: 0 });
+  }
+
+  // --- Det som kommer fra de andre ---
+
+  heard(d, seat, pal) {
+    const { range } = this;
+    const { match } = range;
+    if (d.a === 'skudd') { this.incoming(d, seat); return; }
+    if (d.a === 'slag') { this.struck(d, pal); return; }
+    if (d.a === 'klikk') { const p = spot(d.p); if (p) range.throws?.heardClick(p); return; }
+    if (this.claim) {
+      if (d.a === 'au') this.claimed(d, seat);
+      if (d.a === 'ta') this.fetches(match.spots[d.i], pal);
+      if (d.a === 'gull') match.takeGold(pal.name);
+      if (d.a === 'bombe' && match.bomb?.spot && gap(pal.at, match.bomb.spot) < 2.5) match.takeBomb(pal.name);
+      if (d.a === 'lag' && !range.muster?.ids.has(pal.name)) { match.swap(pal.name, d.t); this.stated = 0; }
+      if (d.a === 'start' && KEYS.includes(d.g) && !['teller', 'runde'].includes(match.state)) { if (d.g !== range.picked) range.pick(d.g); if (d.g === range.ground.key) range.ready(pal.name); else range.ring(); }
+      return;
+    }
+    if (seat !== this.boss) return;
+    if (d.a === 'reis') this.go(d.g);
+    if (d.a === 'klar' && Array.isArray(d.l) && !['teller', 'runde'].includes(match.state)) range.muster = { left: number(d.t, 0, 20), ids: new Set(d.l.map((w) => this.local(String(w)))) };
+    if (d.a === 'stand') this.stands(d);
+    if (d.a === 'hendte') this.happened(d);
+    if (d.a === 'aper' && Array.isArray(d.l)) for (const [name, x, z, h, charges, pose, y] of d.l) if (spot([x, 0, z]) && Number.isFinite(h)) this.spots.set(name, { x, y: number(y, -20, 40, 0), z, heading: h, charges: Boolean(charges), pose: POSES.includes(pose) ? pose : null });
+    if (d.a === 'akt') this.acted(d);
+    if (d.a === 'rop') { const b = this.bot(d.b); if (b) { b.cry('sjimp-rop', 1.2); range.sting.warn(b); } }
+  }
+
+  met(p, d, seat) {
+    const q = this.range.match.get(p.name);
+    if (q) q.name = p.title = this.room.nameOf(seat);
+    if (q && this.leads) q.fired = number(d.f, 0, 1e5);
+  }
+
+  bot(name) { return this.range.apes?.bots.find((b) => b.name === name); }
+
+  // Noen sier at de er truffet, eller at de traff en bot.
+  claimed(d, seat) {
+    const { range } = this;
+    const [id, by] = [this.local(d.i), this.local(d.b)];
+    const own = `p${seat}`;
+    if (!(d.h in range.law.harm) || (id !== own && !(by === own && this.bot(id)))) return;
+    const most = 1.6 * range.law.harm[d.h];
+    range.hitFrom = spot(d.p) ?? range.find(id)?.at ?? V();
+    range.match.hurt(id, by, d.h, { far: number(d.r, 0, 60), much: number(d.m, 0, most, range.law.harm[d.h]) });
+  }
+
+  // Noen slo deg, eller en bot, med noe de holder. Hos deg er det du som ser om skjoldet var i veien.
+  struck(d, pal) {
+    const { range } = this;
+    const by = d.b === undefined ? pal : pal.seat === this.boss ? this.bot(d.b) : null;
+    const me = range.find('you');
+    if (!by || !NEAR.includes(d.h) || !me || me.down || gap(by.chest, me.at) > 3.5) return;
+    range.whack(by, me, d.h);
+  }
+
+  // Et skudd eller et kast fra en annen. Det flyr her også, og treffer deg om du står i veien.
+  incoming(d, seat) {
+    const { range } = this;
+    const id = this.local(d.b);
+    const who = id === `p${seat}` ? this.peers.get(seat) : seat === this.boss ? this.bot(id) : null;
+    const [from, way] = [spot(d.p), spot(d.v, 60)];
+    if (!who || !from || !way || way.lengthSq() < 1e-4 || !range.throws || range.match.state !== 'runde') return;
+    if (d.k === 'kule') {
+      const { blaster } = range.game;
+      if (d.w === 1) {
+        const pea = sendPea(blaster, from, way, who, number(d.q, 4, 60, 30));
+        if (pea) this.bolts.set(pea, { gone: 0, back: false });
+        range.game.sound.from('kokos', from.toArray(), { level: 0.7, rate: 1.8, reach: 6 });
+        return;
+      }
+      const heavy = number(d.s, 0, 1);
+      blaster.send(from, way, false, number(d.q, 4, 60, range.law.bolt), 0.15 + 0.15 * heavy, heavy, { who });
+      const bolt = blaster.bolts.findLast((o) => o.live && o.who === who && o.gone === 0);
+      if (!bolt) return;
+      this.bolts.set(bolt, { gone: 0, back: false });
+      bolt.mesh.material.uniforms.uColour.value.set(...new THREE.Color(range.match.isGold(id) ? '#ffc23a' : who.tone).toArray());
+      range.game.hitVoice(from)?.once('plasma', 0.55, undefined, 1);
+    } else if (d.k === 'rakett') {
+      const { rockets } = range.arms;
+      rockets.send(from, way.normalize(), id);
+      const goal = spot(d.g);
+      Object.assign(rockets.flying.at(-1), { told: true, goal: goal && { position: goal } });
+    } else if (['nuts', 'pines', 'spears', 'arrows', 'mines', 'gas'].includes(d.k)) {
+      if (/^p\d+$/.test(id) && d.k !== 'arrows' && !range.throws.fair(id, d.k)) return;
+      range.throws.send(from, way, id, d.k);
+      range.throws.flying.at(-1).told = true;
+    }
+  }
+
+  acted(d) {
+    const b = this.bot(d.b);
+    if (!b || !['shoot', 'lob', 'smack', 'dodge'].includes(d.n)) return;
+    const more = d.n === 'dodge' ? { way: number(d.w, -10, 10, 0), from: spot(d.p) ?? undefined } : { foe: this.local(d.f), shots: number(d.s, 1, 6), how: d.h, kind: d.k, with: d.v ?? null };
+    b.stop(d.n, number(d.l, 0.1, 5), more);
+  }
+
+  // --- Når en annen leder ---
+
+  rows(rows) {
+    const { match } = this.range;
+    const here = new Set(['you']);
+    if (!Array.isArray(rows)) return;
+    for (const [w, ...values] of rows.slice(0, 24).filter(Array.isArray)) {
+      if (typeof w !== 'string') continue;
+      const id = this.local(w);
+      if (!/^(you|p\d+)$/.test(id) && !known(id)) continue;
+      const p = match.get(id) ?? match.join(id, /^p\d+$/.test(id) ? this.room.nameOf(Number(id.slice(1))) : String(id));
+      ROW.forEach((k, i) => { if (Number.isFinite(values[i])) p[k] = values[i]; });
+      here.add(id);
+    }
+    for (const id of [...match.players.keys()]) if (!here.has(id)) match.players.delete(id);
+    this.names = [...here].filter((id) => !/^(you|p\d+)$/.test(id));
+  }
+
+  stands(d) {
+    const { range } = this;
+    const { match } = range;
+    // Kom du midt i en runde, er du med fra nå.
+    if (['teller', 'runde'].includes(d.s) && !['teller', 'runde'].includes(match.state)) range.opens();
+    const over = match.state === 'runde' && d.s === 'slutt';
+    match.state = d.s;
+    this.rows(d.r);
+    match.time = number(d.t, 0, range.law.time);
+    match.wait = number(d.w, 0, 5);
+    const away = Array.isArray(d.x) ? d.x : [];
+    match.spots.forEach((s, i) => { s.away = away.includes(i) ? 9 : 0; });
+    this.golden(d.g);
+    this.scores(d);
+    if (over) range.ends({ table: match.table, awards: new Map() });
+  }
+
+  // Poengene til lagene, og hvor bomben er.
+  scores({ q, m }) {
+    const { match } = this.range;
+    if (Array.isArray(q)) match.tally = [0, number(q[0], 0, 999, 0), number(q[1], 0, 999, 0)];
+    match.bomb = Array.isArray(m) ? { owner: m[0] ? this.local(m[0]) : null, at: null, left: Infinity, spot: m[0] ? null : spot([m[1], m[2], m[3]]) } : null;
+  }
+
+  golden(g) {
+    const { match } = this.range;
+    match.gold = Array.isArray(g) ? { owner: g[0] ? this.local(g[0]) : null, at: null, left: number(g[1], 0, 60), spot: spot([g[2], g[4] ?? 0, g[3]]) } : null;
+  }
+
+  happened(d) {
+    const { range } = this;
+    const { match, me } = range;
+    if (d.w === 'start') {
+      const starts = (Array.isArray(d.z) ? d.z : []).filter((z) => Array.isArray(z)).map(([w, ...at]) => [this.local(String(w)), spot(at)]).filter(([, at]) => at);
+      range.opens(starts.length ? new Map(starts) : null);
+      return;
+    }
+    if (d.r) this.rows(d.r);
+    if ('g' in d) this.golden(d.g);
+    if (d.q) this.scores(d);
+    const who = match.get(this.local(d.i)) ?? null;
+    const data = { who, by: match.get(this.local(d.b)) ?? null, how: d.h, far: d.f, said: Array.isArray(d.s) ? d.s : [], golden: d.k === true, n: d.n, seconds: d.n, gold: match.gold, bomb: match.bomb, at: spot([d.x, d.y ?? 0, d.z]) };
+    range.hitFrom = spot(d.p) ?? V();
+    if (['treff', 'dunk', 'tilbake', 'tok', 'gullape', 'bombetatt', 'bombesmell'].includes(d.w) && !who) return;
+    if (['bombe', 'bombemist'].includes(d.w) && !match.bomb?.spot) return;
+    if (d.w === 'tell') match.state = 'teller';
+    if (d.w === 'kjør') match.state = 'runde';
+    if (d.w === 'tilbake' && who === me) match.ready(me);
+    if (['tok', 'ligger', 'snart'].includes(d.w)) {
+      data.spot = match.spots[d.o];
+      if (!data.spot) return;
+      data.spot.away = d.w === 'ligger' ? 0 : 9;
+      if (who === me) Object.assign(data, match.gain(me, data.spot));
+    }
+    if (d.w === 'slutt') {
+      match.state = 'slutt';
+      // Står to likt, er rekkefølgen den samme hos alle.
+      Object.assign(data, { table: (Array.isArray(d.r) ? d.r.filter(Array.isArray) : []).map(([w]) => match.get(this.local(w))).filter(Boolean), awards: new Map((Array.isArray(d.l) ? d.l : []).filter((l) => Array.isArray(l) && AWARDS[l[1]]).map(([w, nr]) => [this.local(w), AWARDS[nr]])) });
+    }
+    range.happens(d.w, data);
+  }
+
+  // Klokka går her også, mellom hver gang vi får høre hvordan det står.
+  tick(delta) {
+    const { match } = this.range;
+    if (this.leads) { match.update(delta); return; }
+    if (match.state !== 'runde') return;
+    match.time = Math.max(0, match.time - delta);
+    for (const p of match.players.values()) { p.safe = Math.max(0, p.safe - delta); p.calm += delta; if (p.down > 0) p.down = Math.max(0.01, p.down - delta); }
+    if (match.gold) match.gold.left -= delta;
+  }
+
+  // --- Det vi sier til de andre ---
+
+  // Alt som skjer i reglene, etter at det er vist her.
+  told(what, d) {
+    if (!this.leads || !this.company) return;
+    const { hitFrom } = this.range;
+    const more = { w: what };
+    if (d.who) more.i = this.wire(d.who.id);
+    if (d.by) more.b = this.wire(d.by.id);
+    if (d.how) Object.assign(more, { h: d.how, p: hitFrom ? [short(hitFrom.x), short(hitFrom.y ?? 0), short(hitFrom.z)] : undefined });
+    if (d.far) more.f = short(d.far);
+    if (d.said?.length) more.s = d.said;
+    if (d.golden) more.k = true;
+    if (d.n ?? d.seconds) more.n = d.n ?? d.seconds;
+    if (d.spot) more.o = d.spot.id;
+    if (d.starts) more.z = [...d.starts].map(([id, p]) => [this.wire(id), short(p.x), short(p.y ?? 0), short(p.z)]);
+    if (/^gull/.test(what)) more.g = this.gold;
+    if (['treff', 'dunk', 'tilbake', 'tok', 'gullape', 'slutt', 'kjør'].includes(what)) more.r = this.table;
+    if (this.range.match.teams) Object.assign(more, this.standing);
+    if (what === 'bombesmell') more.r = this.table;
+    const b = what === 'tilbake' && this.bot(d.who.id);
+    if (b) Object.assign(more, { x: short(b.x), y: short(b.chimp.ground), z: short(b.z) });
+    if (what === 'slutt') more.l = [...d.awards].map(([id, title]) => [this.wire(id), AWARDS.indexOf(title)]);
+    this.tell('hendte', more);
+    if (what === 'start') { this.kept.clear(); this.stated = 0; }
+    if (what === 'kjør') this.streamed = 0;
+  }
+
+  get table() { return this.range.match.table.map((p) => [this.wire(p.id), ...ROW.map((k) => short(p[k] ?? 0))]); }
+
+  // Poengene til lagene og bomben, slik de sendes.
+  get standing() {
+    const { tally, bomb, teams } = this.range.match;
+    if (!teams) return {};
+    return { q: [tally[1], tally[2]], m: bomb && [bomb.owner ? this.wire(bomb.owner) : 0, short(bomb.spot?.x ?? 0), short(bomb.spot?.y ?? 0), short(bomb.spot?.z ?? 0)] };
+  }
+
+  get gold() {
+    const { gold } = this.range.match;
+    return gold && [gold.owner ? this.wire(gold.owner) : 0, short(gold.left), short(gold.spot?.x ?? 0), short(gold.spot?.z ?? 0), short(gold.spot?.y ?? 0)];
+  }
+
+  lead(delta) {
+    const { match, apes } = this.range;
+    if ((this.stated -= delta) < 0) {
+      this.stated = STATE;
+      this.tell('stand', { s: match.state, t: short(match.time), w: short(match.wait), r: this.table, x: match.spots.filter((s) => s.away > 0).map((s) => s.id), g: this.gold, ...this.standing });
+    }
+    if ((this.streamed -= delta) < 0 && apes?.bots.length) {
+      this.streamed = BOTS;
+      this.tell('aper', { l: apes.bots.map((b) => [b.name, short(b.x), short(b.z), short(b.chimp.heading), b.charges > apes.clock ? 1 : 0, POSES.includes(b.act?.name) ? b.act.name : 0, short(b.chimp.ground)]) });
+    }
+  }
+
+  // En bot gjør noe som skal synes hos de andre.
+  acts(b, name, more) {
+    if (!this.leads || !this.company) return;
+    this.tell('akt', { b: b.name, n: name, l: short(more.length ?? 1), ...(name === 'dodge' ? { w: short(more.way), p: list(more.from) } : { f: this.wire(more.foe), s: more.shots, h: more.how, k: more.kind, v: more.with }) });
+  }
+
+  // En bot bak ryggen til en venn sier fra før den skyter.
+  // En mine gikk av her. Da går den av hos alle, også der den som gikk på den, så ut til å stå et annet sted.
+  clicks(p) { if (this.company) this.tell('klikk', { p: list(p) }); }
+
+  warn(pal, b) { this.tell('rop', { b: b.name }, pal.seat); }
+
+  // Hvem avgjør om dette traff? Svarer ja når det skal se ut som et treff her.
+  hurts(f, by, how, more) {
+    const { match, hitFrom } = this.range;
+    if (!this.company) return match.hurt(f.id, by, how, more);
+    const mine = f.bot ? by === 'you' || (this.leads && !this.pals.some((p) => p.name === by)) : f.id === 'you';
+    if (!mine) {
+      if (by === 'you' && f.pal && NEAR.includes(how) && !f.safe) this.tell('slag', { h: how }, f.pal.seat);
+      return !f.safe;
+    }
+    if (this.leads) return match.hurt(f.id, by, how, more);
+    if (this.boss === null || match.state !== 'runde' || f.down || f.safe) return false;
+    this.tell('au', { i: this.wire(f.id), b: this.wire(by), h: how, r: short(more.far ?? 0), m: more.much === undefined ? undefined : short(more.much), p: hitFrom && [short(hitFrom.x), 0, short(hitFrom.z)] }, this.boss);
+    return true;
+  }
+
+  // Et slag fra en bot mot en venn avgjøres hos vennen. Svarer ja når det er sendt dit.
+  passes(b, f, how) {
+    if (!f.pal) return false;
+    if (b.squad) this.tell('slag', { b: b.name, h: how }, f.pal.seat);
+    return true;
+  }
+
+  pickUp(s) {
+    const { match } = this.range;
+    if (this.leads) { match.take('you', s); return; }
+    if (match.wants('you', s.kind) && this.may(s.id)) this.tell('ta', { i: s.id }, this.boss);
+  }
+
+  pickGold() {
+    if (this.leads) this.range.match.takeGold('you');
+    else if (this.may('gull')) this.tell('gull', {}, this.boss);
+  }
+
+  pickBomb() {
+    if (this.leads) this.range.match.takeBomb('you');
+    else if (this.may('bombe')) this.tell('bombe', {}, this.boss);
+  }
+
+  // En venn tar noe. Hvor mye vennen har fra før, vet bare vennen selv.
+  fetches(s, pal) {
+    const { match } = this.range;
+    const p = match.get(pal.name);
+    if (!s || !p || gap(pal.at, s) > 2.5) return;
+    if (s.kind !== 'bananas') match.empty(p);
+    match.take(p.id, s);
+  }
+
+  // Ser etter nye skudd og kast som begynte her, og sier fra om dem.
+  watch() {
+    if (!this.company) return;
+    const { game, throws, arms, match } = this.range;
+    const { bolts } = this;
+    for (const o of game.blaster.bolts) {
+      if (!o.live) { bolts.delete(o); continue; }
+      const seen = bolts.get(o);
+      const turned = o.back && seen && !seen.back; // slått tilbake med sverdet
+      const fresh = !seen || o.gone < seen.gone;
+      bolts.set(o, { gone: o.gone, back: o.back });
+      if (match.state !== 'runde' || !(turned || (fresh && !o.who?.net))) continue;
+      const from = turned ? o.at : o.at.clone().addScaledVector(o.way, -o.gone);
+      this.tell('skudd', { b: this.wire(o.mine || o.back ? 'you' : o.who?.name ?? 'you'), k: 'kule', p: list(from), v: list(o.way.clone().multiplyScalar(10)), q: short(o.speed), s: o.heavy ? short(o.heavy) : undefined, w: o.kind === 'gatling' ? 1 : undefined });
+    }
+    const send = (f, k, p, v, g) => {
+      if (f.told) return;
+      f.told = true;
+      this.tell('skudd', { b: this.wire(f.who ?? 'you'), k, p: list(p), v: list(v), g });
+    };
+    for (const f of throws?.flying ?? []) send(f, f.kind, f.mesh.position, f.speed);
+    for (const f of arms?.rockets.flying ?? []) send(f, 'rakett', f.mesh.position, f.way.clone().multiplyScalar(10), f.goal ? list(f.goal.position) : undefined);
+    for (const f of game.bow.flying) send(f, 'arrows', f.at, f.speed);
+  }
+}
