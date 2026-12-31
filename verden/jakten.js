@@ -256,7 +256,7 @@ export class Flight {
     return 2.6;
   }
 
-  toss({ x, z, top, to }) {
+  toss({ x, z, to }) {
     const { patrol } = this.quest;
     if (!patrol?.crew.length) return;
     const [dx, dz] = [to[0] - x, to[2] - z];
@@ -264,12 +264,14 @@ export class Flight {
     for (const [i, g] of patrol.crew.entries()) {
       const side = i ? -1 : 1;
       patrol.aim(g, false);
-      const at = V(x + dx * (0.45 + 0.3 * i) + side * 2.1 * dz / long, top - 2.6, z + dz * (0.45 + 0.3 * i) - side * 2.1 * dx / long);
+// De står der du skal lande, og ryker rett opp foran ansiktet ditt og ut over kanten på hver sin side.
+      const k = 0.95 + 0.3 * i;
+      const at = V(x + dx * k + side * 0.7 * dz / long, to[1], z + dz * k - side * 0.7 * dx / long);
       patrol.start(g, at.x, at.z);
       patrol.aim(g, false);
       g.state = 'flyr';
       g.figure.play('Fall', { once: true, fade: 0.05, speed: 0.4 });
-      const o = { g, at, fast: V(-side * 0.35 * dz / long, 9.4 - 0.7 * i, side * 0.35 * dx / long), spin: side * 1.9, turn: 0, time: 0, position: V(), radius: 0.8 };
+      const o = { g, at, fast: V(side * 1.9 * dz / long, 6.6 - 0.5 * i, -side * 1.9 * dx / long), spin: side * 1.9, turn: 0, time: 0, position: V(), radius: 0.8 };
       o.target = { position: o.position, radius: 0.8, hit: () => this.smack(o) };
       this.game.targets.push(o.target);
       this.tossed.push(o);
