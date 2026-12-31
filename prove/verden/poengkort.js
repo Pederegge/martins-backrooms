@@ -87,7 +87,7 @@ export class YourBoard {
     pen.fillStyle = mine.tint;
     pen.beginPath(); pen.roundRect(bx, by, Math.max(34, bw * part), 34, 17); pen.fill();
     if (next) write(pen, `GIFT: ${goodOf(next.gift)?.name.toUpperCase() ?? '?'}`, W / 2, by + 18, 25, '#ffffff', { align: 'center', weight: 800 });
-    // Er du med venner, står kurven dere fyller sammen her.
+    // Kurven du fyller sammen med vennene, eller med apene når du er alene.
     const crew = basket();
     if (crew) {
       pen.fillStyle = '#050a08';
@@ -97,8 +97,8 @@ export class YourBoard {
       pen.fillStyle = '#b8641e';
       pen.fillRect(18, 480, (W - 36) * (crew.have / crew.full), 44);
       pen.restore();
-      write(pen, `FRIENDS' BASKET ${crew.have}/${crew.full}`, 40, 503, 28, '#ffffff', { weight: 800 });
-      write(pen, `+${crew.each} EACH`, W - 40, 503, 28, GOLD, { align: 'right', weight: 800 });
+      write(pen, `FRUIT BASKET ${crew.have}/${crew.full}`, 40, 503, 28, '#ffffff', { weight: 800 });
+      write(pen, crew.done ? 'DONE FOR TODAY' : `+${crew.each}${crew.alone ? '' : ' EACH'}`, W - 40, 503, 28, GOLD, { align: 'right', weight: 800 });
     } else {
       write(pen, 'MORE POINTS', 24, 502, 34, GOLD, { weight: 800 });
       write(pen, `SWITCH GAMES: +${EXTRAS.skift}`, W - 24, 503, 26, ON, { align: 'right', weight: 700 });

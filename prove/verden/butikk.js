@@ -44,7 +44,7 @@ const NEAR = 1.9;                       // så nær må du stå for å trykke
 const SEEN = 6;                         // og så nær for at noe tegnes på nytt eller rører seg
 
 const V = (...a) => new THREE.Vector3(...a);
-const list = (slot) => GOODS.filter((g) => g.slot === slot && !g.story).sort((a, b) => (a.chest ? 1 : a.level ? 2 : 0) - (b.chest ? 1 : b.level ? 2 : 0)); // det som ikke kan kjøpes, står sist
+const list = (slot) => GOODS.filter((g) => g.slot === slot && !g.story && !g.crew).sort((a, b) => (a.chest ? 1 : a.level ? 2 : 0) - (b.chest ? 1 : b.level ? 2 : 0)); // det som ikke kan kjøpes, står sist
 const placeOf = (good) => WORLDS[good.chest];
 const canvasOf = (wide, high) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(wide * DOTS), height: Math.round(high * DOTS) });
