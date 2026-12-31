@@ -59,7 +59,7 @@ export function newSpots(bane, random = Math.random) {
   const far = Math.max(...steps);
   const { apart = 9, zones } = REACH[bane.key] ?? {};
   const cells = [...steps.keys()].map((i) => ({ i, x: i % SIZE, y: Math.floor(i / SIZE) })).filter(({ i, x, y }) => steps[i] >= Math.min(8, far * 0.3)
-    && !base.has(i) && !bane.furniture?.crowded(0.6).has(i) && bane.waterAt(x, y) !== 2 && !bane.cornerAt(x, y)
+    && !base.has(i) && !bane.furniture?.crowded(0.6).has(i) && bane.waterAt(x, y) !== 2 && !bane.cornerAt(x, y) && (bane.within?.(x, y) ?? true) // på romskipet bare langs ruta
     && !bane.things.some((t) => STEADY.includes(t.type) && Math.hypot(t.x - x, t.y - y) < (t.type === 'monster' ? 4 : t.type === 'perle' ? 5 : 1.5)) && !bane.relics?.some((r) => Math.hypot(r.x - x, r.y - y) < 4));
   // Et hemmelig rom har fortsatt noe i seg. Evnene som er gjemt der, blir der.
   const sunk = bane.sea; // på havbunnen ligger alt nede i vannet

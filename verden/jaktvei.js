@@ -42,6 +42,17 @@ const SHUT = [['v', 21, 15, 16], ['v', 13, 11, 19], ['v', 18, 25, 29], ['h', 17,
 const LAVA = { x: 11, y: 1 };    // porten til smelteverket er innerst i laboratoriet nå, for den gamle kroken er borte
 const LAMPS = [[25, 4, 'kald'], [15, 3, 'syk'], [16, 14, 'kald'], [19, 17, 'bla'], [16, 23, 'rust'], [15, 27, 'kald'], [12, 27, 'varm']];
 
+// Er stedet like ved ruta, der den går på gulvet? Under bruene og bak sjaktene kommer man ikke, så der skal det ikke ligge noe å hente.
+const ASIDE = 3.4;
+const beside = (bane, x, z) => WAY.some(([ax, ah, az], i) => {
+  const [bx, bh, bz, how = ''] = WAY[i + 1] ?? [];
+  if (bx === undefined || ah || bh || WAY[i][3]?.startsWith('svev') || (how.startsWith('landet'))) return false;
+  const long = (bx - ax) ** 2 + (bz - az) ** 2;
+  const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long));
+  const [px, pz] = [ax + t * (bx - ax), az + t * (bz - az)];
+  return Math.hypot(px - x, pz - z) < ASIDE && !bane.wallsBetween(px, pz, x, z);
+});
+
 // Stenger det som ikke er på ruta, og tar bort det bak. Kalles rett etter carve i studio.js.
 export function seal(bane) {
   bane.airy = open;
@@ -66,6 +77,7 @@ export function seal(bane) {
     if (!bane.floorAt(t.x, t.y) || t.type === 'celle' || t.type === 'monster') return false; // vaktene og hendene er nok, og ingen skal lete
     return !(clear.has(cellIndex(t.x, t.y)) && ['tank', 'hologram', 'romvesen', 'lampe'].includes(t.type));
   });
+  bane.within = (x, y) => !decks.has(cellIndex(x, y)) && beside(bane, (x + 0.5) * CELL, (y + 0.5) * CELL);
   for (const [x, y, colour] of LAMPS) bane.things.push({ type: 'lampe', x, y, colour });
 }
 
