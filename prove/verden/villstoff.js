@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { SHADE, shading } from './dagslys.js';
 import { PUSH, shared } from './flater.js';
 import { DUSTY, RELIEF, air } from './ruinlys.js';
+import { LAND, MIRROR, POOL, land, mirror } from './villglans.js';
 
 // Hvor mye natt det er, fra 0 til 1. Det som lyser av seg selv, spør om dette.
 export const night = { value: 0 };
@@ -10,15 +11,16 @@ export const night = { value: 0 };
 // Bakken. mixed sier hva som ligger øverst: sand, tråkket sti og nakent løv fra 0 til 1. Resten er gress.
 export function soil({ grass, litter, sand }) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...air, ...shading, uNoise: shared.uNoise, uFine: shared.uFine, uGrass: { value: grass }, uLitter: { value: litter }, uSand: { value: sand } },
+    uniforms: { ...air, ...shading, ...land, uNight: night, uNoise: shared.uNoise, uFine: shared.uFine, uGrass: { value: grass }, uLitter: { value: litter }, uSand: { value: sand } },
     vertexShader: /* glsl */`
       attribute vec3 mixed; varying vec3 vN, vP, vMixed;
       void main() { vP = position; vN = normal; vMixed = mixed; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uGrass, uLitter, uSand, uNoise; varying vec3 vN, vP, vMixed;
+      uniform sampler2D uGrass, uLitter, uSand, uNoise; uniform float uNight; varying vec3 vN, vP, vMixed;
       ${DUSTY}
       ${RELIEF}
       ${SHADE}
+      ${LAND}
       void main() {
         vec3 n = normalize(vN), flat_ = n;
         vec2 p = vP.xz;
@@ -26,10 +28,16 @@ export function soil({ grass, litter, sand }) {
         float edge = (small.r - 0.5) * 0.9 + (texture2D(uNoise, p * 0.9).g - 0.5) * 0.5;
         float sandy = smoothstep(0.3, 0.7, vMixed.x + edge * 0.5);
         float worn = smoothstep(0.25, 0.75, vMixed.y + edge * 0.6);
-        float bare = smoothstep(0.35, 0.75, vMixed.z + edge * 0.8 + (big.g - 0.5) * 0.7);
+        vec4 land = landAt(vP);
+        float bare = smoothstep(0.35, 0.75, vMixed.z + edge * 0.8 + (big.g - 0.5) * 0.9 + 0.5 * land.b * (1.0 - land.g) + 0.1 * land.b);
         vec4 leaf = texture2D(uLitter, p * 0.31);
         vec3 earth = mix(vec3(0.105, 0.07, 0.042), vec3(0.2, 0.135, 0.08), small.g);
-        vec3 grass = texture2D(uGrass, p * 0.27).rgb * vec3(0.95, 1.02, 0.75) * (0.75 + 0.9 * texture2D(uNoise, p * 0.06).r);
+        // Gresset er gyllent i det åpne og dypt grønt inne i skogen, og mosen legger seg i tuer der det er skygge.
+        float patch_ = texture2D(uNoise, p * 0.06).r;
+        vec3 blades = texture2D(uGrass, p * 0.27).rgb;
+        vec3 grass = blades * mix(vec3(0.92, 1.02, 0.6), vec3(0.42, 0.78, 0.4), clamp(land.b * 0.8 + (patch_ - 0.5) * 1.6, 0.0, 1.0)) * (0.75 + 0.9 * patch_);
+        float cushion = smoothstep(0.52, 0.66, small.b * 0.6 + big.b * 0.4 + 0.12 * (1.0 - land.g)) * land.b;
+        grass = mix(grass, mix(vec3(0.05, 0.12, 0.02), vec3(0.24, 0.36, 0.05), texture2D(uNoise, p * 1.3).r), cushion * 0.8);
         vec3 litter = mix(earth, leaf.rgb * vec3(0.95, 0.88, 0.7), smoothstep(0.35, 0.7, leaf.a));
         vec3 trod = mix(earth * 1.7 + 0.03, leaf.rgb, smoothstep(0.6, 0.9, leaf.a) * 0.4);
         vec3 beach = texture2D(uSand, p * 0.23).rgb * vec3(1.55, 1.5, 1.35);
@@ -39,8 +47,8 @@ export function soil({ grass, litter, sand }) {
         c *= mix(1.0, 0.5, wet);
         float grey = dot(c, vec3(0.35, 0.5, 0.15));
         n = rough(uSand, p * 0.23, greyOf(texture2D(uSand, p * 0.23).rgb), vP, n, 0.03 * sandy + 0.0001);
-        float open = mix(0.12, 1.0, reaches(vP, flat_));
-        vec3 light = uSoft * (0.72 + 0.4 * n.y) + uSunny * max(dot(n, uWay), 0.0) * open;
+        float open = mix(0.12, 1.0, reaches(vP, flat_)) * fleck(uNoise, vP, land.b);
+        vec3 light = (uSoft * (0.72 + 0.4 * n.y) + uSunny * vec3(0.03, 0.045, 0.012)) * mix(0.42, 1.0, land.g) + uSunny * max(dot(n, uWay), 0.0) * open;
         if (vP.y < -0.05) {
           vec2 q = p * 0.16; float t = uTime * 0.035;
           float a = texture2D(uNoise, q + vec2(t, t * 0.7)).r, b = texture2D(uNoise, q * 1.3 - vec2(t * 0.8, t)).r;
@@ -50,6 +58,12 @@ export function soil({ grass, litter, sand }) {
         c *= light + gazeOn(vP, n);
         vec3 v = normalize(cameraPosition - vP);
         c += wet * light * pow(max(dot(reflect(-uWay, n), v), 0.0), 20.0) * 0.35;
+        if (uNight > 0.01) { // sporer i mosen som våkner der du går
+          float away = distance(p, cameraPosition.xz), ring = 0.6 + 0.4 * sin(away * 2.2 - uTime * 2.4);
+          vec4 star = texture2D(uNoise, p * 2.1);
+          float speck = smoothstep(0.66, 0.76, star.r * 0.6 + star.b * 0.4) * (1.0 - worn) * (1.0 - sandy);
+          c += mix(vec3(0.05, 0.75, 0.6), vec3(0.35, 0.3, 0.95), smoothstep(0.4, 0.6, big.r)) * speck * ring * uNight * smoothstep(7.0, 1.0, away) * 0.6;
+        }
         gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -59,12 +73,13 @@ export function soil({ grass, litter, sand }) {
 // Lagunen: klar og turkis ved stranden, dypere blå der det er dypt. deep er hvor dypt det er i hvert hjørne.
 export function lagoon(foam) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...air, ...shading, uNoise: shared.uNoise, uFoam: { value: foam }, uNight: night }, transparent: true, side: THREE.DoubleSide, depthWrite: false,
+    uniforms: { ...air, ...shading, ...mirror, uNoise: shared.uNoise, uFoam: { value: foam }, uNight: night }, transparent: true, side: THREE.DoubleSide, depthWrite: false,
     vertexShader: 'attribute float deep; varying float vDeep; varying vec3 vP; void main() { vP = position; vDeep = deep; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise, uFoam; uniform float uNight; varying float vDeep; varying vec3 vP;
       ${DUSTY}
       ${SHADE}
+      ${MIRROR}
       vec2 slope(vec2 p) {
         float t = uTime * 0.03;
         vec2 a = texture2D(uNoise, p * 0.11 + vec2(t, t * 0.6)).rg - 0.5, b = texture2D(uNoise, p * 0.29 - vec2(t * 1.3, -t)).gr - 0.5, c = texture2D(uNoise, p * 0.83 + vec2(-t, t * 2.0)).rg - 0.5;
@@ -74,6 +89,9 @@ export function lagoon(foam) {
         if (vDeep < -0.12) discard;
         vec3 to = vP - cameraPosition; float far = length(to); to /= far;
         vec2 s = slope(vP.xz) / (1.0 + far * 0.03);
+        // Ringene fra fossen løper utover og dør ut.
+        vec2 off = vP.xz - vec2(${POOL.x.toFixed(2)}, ${POOL.z.toFixed(2)}); float ring = length(off * vec2(0.8, 1.0)), rush = smoothstep(9.0, 0.5, ring);
+        s += off / max(ring, 0.3) * sin(ring * 5.0 - uTime * 6.0 + texture2D(uNoise, vP.xz * 0.2).r * 5.0) * 0.16 * rush;
         vec3 n = normalize(vec3(s.x, 1.0, s.y));
         float open = mix(0.25, 1.0, reaches(vP, vec3(0.0, 1.0, 0.0)));
         if (!gl_FrontFacing) { // nedenfra er flaten et lyst tak
@@ -84,9 +102,9 @@ export function lagoon(foam) {
           return;
         }
         float deep = max(0.0, vDeep), look = deep / max(0.25, -to.y);
-        vec3 body = mix(vec3(0.05, 0.36, 0.34), vec3(0.008, 0.1, 0.15), smoothstep(0.3, 4.5, deep)) * (uSoft * 1.1 + uSunny * 0.5 * open);
+        vec3 body = mix(vec3(0.04, 0.36, 0.32), vec3(0.004, 0.085, 0.125), smoothstep(0.2, 3.6, deep)) * (uSoft * 1.1 + uSunny * 0.5 * open);
         body += vec3(0.0, 0.055, 0.075) * uNight * smoothstep(0.55, 0.75, texture2D(uNoise, vP.xz * 0.2 + uTime * 0.01).r); // vannet gløder svakt om natten
-        float up = 1.0 - max(dot(-to, n), 0.0), mirror = 0.03 + 0.8 * up * up * up * up * up;
+        float up = 1.0 - max(dot(-to, n), 0.0), mirror = 0.07 + 0.78 * up * up * up * sqrt(up);
         vec3 back = reflect(to, n); back.y = abs(back.y);
         vec3 sky = airAt(back);
         float a = 1.0 - exp(-look * 0.42);
@@ -96,21 +114,29 @@ export function lagoon(foam) {
         float wash = sin(uTime * 0.7 + texture2D(uNoise, vP.xz * 0.03).r * 14.0) * 0.06;
         float lace = texture2D(uFoam, vP.xz * 0.22 + uTime * 0.012).r;
         float rim = smoothstep(0.34 + wash, 0.0, vDeep) * smoothstep(0.25, 0.7, lace + 0.35 * smoothstep(0.12, 0.0, vDeep - wash));
+        // Der fossen lander, koker det.
+        float boil = smoothstep(4.2, 0.6, ring + (texture2D(uNoise, vP.xz * 0.35 - vec2(0.0, uTime * 0.12)).r - 0.5) * 5.0) * smoothstep(0.2, 0.55, texture2D(uFoam, vP.xz * 0.3 - vec2(0.0, uTime * 0.09)).r + 0.4 * smoothstep(2.4, 0.4, ring));
+        rim = max(rim, boil);
         c = mix(c, vec3(0.8) * (uSoft * 1.3 + uSunny * 0.45 * open), rim * 0.85);
-        gl_FragColor = vec4(tone(throughAir(c, vP)), max(max(a, mirror), rim * 0.85) * smoothstep(-0.12, -0.02, vDeep));
+        // Speilbildet bølger mindre enn glansen, ellers går det i oppløsning.
+        vec3 glass = reflect(to, normalize(vec3(s.x * 0.22, 1.0, s.y * 0.22))); glass.y = abs(glass.y);
+        vec3 seen = tone(throughAir(c, vP));
+        if (uMirrorOn > 0.0) seen = mix(seen, mirrored(vP, glass) * vec3(0.72, 0.98, 1.0) * uDim, mirror * 0.92 * uMirrorOn * (1.0 - rim * 0.8));
+        gl_FragColor = vec4(seen, max(max(a, mirror), rim * 0.85) * smoothstep(-0.12, -0.02, vDeep));
         #include <colorspace_fragment>
       }`,
   });
 }
 
 // Planter rundt deg. place er stedet og størrelsen, turn retningen, tone og et tilfeldig tall. De vokser opp i kanten av det du ser, så ingenting hopper fram.
-export function sprouts(map, { bright = 1.6, reach = 34, sway = 1 } = {}) {
+export function sprouts(map, { bright = 1.6, reach = 34, sway = 1, gold = null } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...air, ...shading, uPush: shared.uPush, uMap: { value: map }, uFrom: { value: new THREE.Vector3() } }, side: THREE.DoubleSide, alphaToCoverage: true,
+    uniforms: { ...air, ...shading, ...land, uPush: shared.uPush, uNoise: shared.uNoise, uNight: night, uMap: { value: map } }, side: THREE.DoubleSide, alphaToCoverage: true,
     vertexShader: /* glsl */`
-      attribute vec3 tint; attribute vec4 place, other; uniform float uTime; varying vec3 vP, vTint, vN; varying vec2 vUv; varying float vSun;
+      attribute vec3 tint; attribute vec4 place, other; uniform float uTime, uNight; uniform vec3 uWay, uSunny, uSoft; uniform sampler2D uNoise; varying vec3 vP, vTint, vN, vGlow; varying vec2 vUv; varying float vSun;
       ${PUSH}
       ${SHADE}
+      ${LAND}
       void main() {
         float grown = smoothstep(${reach.toFixed(1)}, ${(reach * 0.74).toFixed(1)}, distance(place.xz, cameraPosition.xz));
         float c = cos(other.x), s = sin(other.x);
@@ -118,15 +144,20 @@ export function sprouts(map, { bright = 1.6, reach = 34, sway = 1 } = {}) {
         vec3 w = vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s) + place.xyz;
         vN = vec3(normal.x * c + normal.z * s, normal.y, normal.z * c - normal.x * s);
         vSun = mix(0.1, 1.0, reaches(place.xyz + vec3(0.0, 0.45 * place.w, 0.0), vec3(0.0)));
+        vec4 land = landAt(w);
+        vSun *= fleck(uNoise, w, land.b);
         float h = clamp(position.y, 0.0, 1.0);
         w += pushed(vec3(w.x, w.y - 0.3, w.z), h) * 0.9 * step(0.001, h);
         float gust = 0.6 + 0.6 * sin(uTime * 0.31 + w.x * 0.05 + w.z * 0.07);
         w.xz += ${sway.toFixed(2)} * gust * h * h * 0.1 * vec2(sin(uTime * 1.7 + w.x * 0.8 + w.z * 0.5), cos(uTime * 1.3 + w.z * 0.7));
-        vP = w; vTint = tint * other.y * (0.45 + 0.55 * smoothstep(0.0, 0.35, h)); vUv = uv;
+        vP = w; vTint = tint * other.y * (0.3 + 0.7 * smoothstep(0.0, 0.5, h)) * mix(0.62, 1.0, land.g) * mix(vec3(1.0), vec3(0.72, 0.92, 0.8), land.b); vUv = uv;
+${gold ? `        if (other.w > 0.9) vTint *= vec3(${gold.map((c) => c.toFixed(2)).join(', ')});\n` : ''}        // Om natten våkner plantene når du kommer, og lyset løper utover fra deg. other.w er fargen.
+        float away = distance(place.xz, cameraPosition.xz), beat = 0.5 + 0.5 * sin(away * 1.7 - uTime * 2.1 + other.x);
+        vGlow = uNight * (smoothstep(12.0, 1.5, away) * (0.4 + 0.6 * beat) + 0.14 * beat) * (0.25 + 0.75 * h * h) * (other.w < 0.4 ? vec3(0.05, 0.85, 0.7) : other.w < 0.75 ? vec3(0.12, 0.42, 1.0) : vec3(0.75, 0.22, 0.95));
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uMap; varying vec3 vP, vTint, vN; varying vec2 vUv; varying float vSun;
+      uniform sampler2D uMap; varying vec3 vP, vTint, vN, vGlow; varying vec2 vUv; varying float vSun;
       ${DUSTY}
       void main() {
         vec4 t = texture2D(uMap, vUv);
@@ -136,7 +167,8 @@ export function sprouts(map, { bright = 1.6, reach = 34, sway = 1 } = {}) {
         vec3 n = normalize(vN), to = normalize(vP - cameraPosition);
         float through = pow(max(dot(to, uWay), 0.0), 3.0);
         vec3 light = uSoft * (0.8 + 0.5 * n.y) + uSunny * vSun * (0.2 + 0.5 * max(dot(n, uWay) * 0.6 + 0.4, 0.0));
-        c = c * (light + firesOn(vP, vec3(0.0, 1.0, 0.0)) * 0.8) + c * vec3(1.15, 1.2, 0.35) * uSunny * vSun * through * 0.8;
+        c = c * (light + firesOn(vP, vec3(0.0, 1.0, 0.0)) * 0.8) + c * vec3(1.15, 1.2, 0.35) * uSunny * vSun * through * 1.5;
+        c += vGlow * (0.12 + 1.5 * smoothstep(0.12, 0.45, t.g)) * 1.1; // årene lyser sterkest
         gl_FragColor = vec4(tone(throughAir(c, vP)), min(a, 1.0));
         #include <colorspace_fragment>
       }`,
@@ -258,14 +290,14 @@ export function fireflies(count = 90, wide = 26) {
 }
 
 // Månen og stjernene. De ligger bak alt annet og kommer fram når det mørkner.
-export function heavens(way) {
+export function heavens(way, many = 420) {
   const g = new THREE.InstancedBufferGeometry();
   const plane = new THREE.PlaneGeometry(1, 1);
   g.index = plane.index;
   g.setAttribute('position', plane.attributes.position);
   const roll = (n) => { const s = Math.sin(n * 78.233 + 2) * 43758.5453; return s - Math.floor(s); };
   const spots = [...new THREE.Vector3(...way).normalize().toArray(), 1];
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < many; i++) {
     const [a, y] = [roll(i) * 6.2832, 0.06 + 0.94 * roll(i + 500)];
     const r = Math.sqrt(1 - y * y);
     spots.push(Math.cos(a) * r, y, Math.sin(a) * r, -0.15 - 0.85 * roll(i + 900) ** 4);
@@ -278,7 +310,7 @@ export function heavens(way) {
       attribute vec4 spot; varying vec2 vAt; varying float vKind;
       void main() {
         vec3 right = normalize(cross(spot.xyz, vec3(0.0, 1.0, 0.01))), up = cross(right, spot.xyz);
-        float size = spot.w > 0.0 ? 0.3 : 0.0045 + 0.008 * -spot.w;
+        float size = spot.w > 0.0 ? 0.3 : 0.003 + 0.006 * -spot.w + 0.02 * smoothstep(0.75, 1.0, -spot.w);
         vAt = position.xy * 2.0; vKind = spot.w;
         vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(spot.xyz + (right * position.x + up * position.y) * size, 1.0);
         gl_Position = p.xyww;
@@ -289,8 +321,12 @@ export function heavens(way) {
         float r = length(vAt); vec3 c;
         if (vKind > 0.0) {
           float disc = smoothstep(0.36, 0.345, r), sea = smoothstep(0.42, 0.62, texture2D(uNoise, vAt * 0.42 + 0.3).r);
-          c = disc * mix(vec3(0.95, 0.95, 0.86), vec3(0.6, 0.64, 0.66), sea * 0.75) * (1.0 - 0.35 * r / 0.36) + vec3(0.2, 0.28, 0.4) * pow(max(0.0, 1.0 - r), 2.5) * (1.0 - disc);
-        } else c = mix(vec3(0.8, 0.88, 1.0), vec3(1.0, 0.85, 0.65), fract(vKind * 17.0)) * smoothstep(1.0, 0.1, r) * (0.35 - vKind * 0.75) * (0.85 + 0.15 * sin(uTime * 2.0 + vKind * 400.0));
+          c = disc * mix(vec3(0.4, 0.4, 0.34), vec3(0.1, 0.13, 0.17), sea * 0.9) * (1.0 - 0.35 * r / 0.36) + vec3(0.2, 0.28, 0.4) * pow(max(0.0, 1.0 - r), 2.5) * (1.0 - disc);
+        } else {
+          // De fleste er små prikker. De aller sterkeste har en liten kjerne med stråler.
+          float big = smoothstep(0.75, 1.0, -vKind), rays = max(0.0, 1.0 - 14.0 * min(abs(vAt.x), abs(vAt.y))) * (1.0 - r);
+          c = mix(vec3(0.62, 0.78, 1.0), vec3(1.0, 0.76, 0.5), fract(vKind * 17.0)) * (mix(smoothstep(1.0, 0.1, r), 1.3 * exp(-r * r * 40.0) + 0.7 * max(rays, 0.0), big)) * (0.4 - vKind * 0.75) * (0.8 + 0.2 * sin(uTime * 2.0 + vKind * 400.0));
+        }
         gl_FragColor = vec4(c * uNight * uDim, 1.0);
         #include <colorspace_fragment>
       }`,

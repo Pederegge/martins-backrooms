@@ -3,19 +3,24 @@
 (() => {
   const began = performance.now();
   const lines = [];
-  const LAST = 'martins-backrooms.vrstart'; // står igjen hvis nettleseren krasjet mens VR åpnet
+  const LAST = 'apeduction.vrstart'; // står igjen hvis nettleseren krasjet mens VR åpnet
   const remember = (text) => { try { text ? localStorage.setItem(LAST, text) : localStorage.removeItem(LAST); } catch { /* går fint uten */ } };
+  // Spilleren skal ikke møte kode. Den ligger bak et trykk, for den som skal hjelpe.
+  const fold = document.createElement('details');
   const box = document.createElement('pre');
-  box.style.cssText = 'position:relative;white-space:pre-wrap;margin:24px;font:16px/1.4 monospace;color:#c9bf94';
+  fold.style.cssText = 'margin:24px;color:#c9bf94';
+  fold.innerHTML = '<summary style="cursor:pointer">Something went wrong. Show details</summary>';
+  fold.append(box);
+  box.style.cssText = 'position:relative;white-space:pre-wrap;margin:12px 0;font:16px/1.4 monospace;color:#c9bf94';
   const say = (text) => {
     if (lines.length >= 14) return;
     lines.push(`${((performance.now() - began) / 1000).toFixed(1)} s  ${String(text).slice(0, 420)}`);
     box.textContent = lines.join('\n');
   };
-  box.hidden = true;
-  const wrong = (text) => { box.hidden = false; say(text); };
+  fold.hidden = true;
+  const wrong = (text) => { fold.hidden = false; say(text); };
   window.trouble = wrong;
-  document.body.append(box);
+  document.body.append(fold);
   say(navigator.userAgent);
   try {
     const before = localStorage.getItem(LAST);

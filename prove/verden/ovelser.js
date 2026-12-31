@@ -1,27 +1,31 @@
 // Øvelsene i jungelen: en banan å ta, og to lysende hender som viser hvordan du beveger deg.
 import * as THREE from 'three';
-import { LOG, STUMP } from './jungel.js';
-import { GLOWING, canvasTexture, shader, solid } from './kosmos.js';
-import { Buttons } from './knapper.js';
+import { CURTAIN, LOG } from './jungel.js';
+import { GLOWING, shader, solid } from './kosmos.js';
+import { KeySheet, fetchPicture } from './kontrollbilde.js';
+import { PAUSED, keep, kept } from './trener.js';
 import { ghost, handShape } from './viserhender.js';
 
-const PATIENCE = [26, 14, 30, 40]; // sekunder før du får gå videre uten bananen
-const [LEARN, PLAY] = [0, 1];
-const ROAM = 12;               // sekunder du har jungelen for deg selv når du hopper over øvelsene
-const AFTER = 20;              // og så lenge får du leke når du har lært alt
-const ANSWER = 25;             // svarer du ikke, begynner spillet uten øvelser
+const PATIENCE = [20, 12, 22, 11, 26]; // sekunder før du får gå videre uten bananen
+const PRESSES = 45;            // og så lenge venter den i brillene på at du trykker på hoppeknappen
+const AFTER = 0.1;             // sekunder etter at du er framme ved løvet, før det lukker seg rundt deg
+const PAST = 1;                // meter forbi, så teller det også. Den som løper fra bananen, skal ikke løpe fra vennene sine
+const PASSED = 8;              // men er du alt over stokken, bare så lenge
+const STICK = 9;               // sekunder du ser stikka du går med
+const ASIDE = [1.45, 0.62];    // så langt til høyre for stien henger arket med knappene, i meter, og så mye er det snudd mot deg
 const AGAIN = 9;               // så ofte kommer beskjeden på nytt
 const smooth = THREE.MathUtils.smoothstep;
 
 // Øvelsene i rekkefølge. x og z er stedet, og up er hvor høyt over det bananen henger.
 const LESSONS = [
-  { show: 'walk', x: 31.4, z: 45, up: 0.75, vr: 'Pull yourself forward\nwith your hands!', screen: 'W A S D to walk' },
-  { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Hold SHIFT to run' },
-  { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Push down with both hands!', screen: 'V to jump' },
-  { show: 'climb', x: STUMP.x, z: STUMP.z, up: STUMP.top + 0.6, vr: 'Grab the tree\nand pull down!', screen: 'Hold V to climb' },
+  { show: 'walk', x: 31.4, z: 45.9, up: 0.75, vr: 'Walk with the left stick,\nor pull with your hands!', screen: 'W A S D to walk' },
+  { show: 'fast', x: 31, z: LOG + 1.9, up: 0.75, vr: 'Faster!\nLeft, right, left, right.', screen: 'Tap W twice to run' },
+  { show: 'push', x: 31, z: LOG, up: 1.85, vr: 'Press B to jump\nover the log!', screen: 'SPACE to jump' },
+  { show: 'keys', x: 31, z: CURTAIN + 0.5, up: 1.15, vr: 'These are your buttons.\nPress Y to see them again!', screen: 'These are your keys.\nPress P to see them again!' },
+  { show: 'walk', x: 31, z: CURTAIN, up: 0.75, vr: 'Through the leaves!', screen: 'Through the leaves!' },
 ];
 
-function bananaShape() {
+export function bananaShape() {
   const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.13, 0.06, 0), new THREE.Vector3(0, -0.11, 0), new THREE.Vector3(0.13, 0.06, 0));
   const g = new THREE.TubeGeometry(curve, 14, 0.036, 6);
   const at = g.attributes.position;
@@ -57,111 +61,39 @@ export class Lessons {
     this.group.add(this.banana, this.halo, ...this.hands);
     group.add(this.group);
     this.turn = 0;
-    this.ask();
+    if (game.inVR) fetchPicture().catch(() => {}); // så bildet er klart når du kommer til arket
   }
 
-  // Først får du velge: lære å bevege deg, eller spille med en gang.
-  ask() {
-    const { pen, map } = canvasTexture(768, 420);
-    pen.fillStyle = '#17120c';
-    pen.fillRect(0, 0, 768, 420);
-    pen.strokeStyle = '#8a7347';
-    pen.lineWidth = 8;
-    pen.strokeRect(14, 14, 740, 392);
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    pen.fillStyle = '#f1e6cc';
-    pen.font = '800 58px system-ui, sans-serif';
-    pen.fillText('Do you know how to move?', 384, 84, 700);
-    pen.font = '800 50px system-ui, sans-serif';
-    pen.fillStyle = '#ffd257';
-    pen.fillText('TEACH ME', 200, 330);
-    pen.fillStyle = '#7dffb0';
-    pen.fillText('JUST PLAY', 568, 330);
-    if (!this.game.inVR) {
-      pen.font = '600 32px system-ui, sans-serif';
-      pen.fillStyle = '#b9a888';
-      pen.fillText('press 1', 200, 374);
-      pen.fillText('press 2', 568, 374);
-    }
-    const board = new THREE.Group();
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.46), new THREE.MeshBasicMaterial({ map }));
-    board.add(sign);
-    const { game } = this;
-    this.choice = new Buttons(game, ['#ffc83a', '#35e07a'].map((colour, i) => {
-      const material = solid(colour, { light: [0.7, 0.6, 0.4], shine: 1, glow: 0.35 });
-      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.056, 0.05, 24), material);
-      const place = new THREE.Vector3(i ? 0.2 : -0.2, 0, 0.035);
-      mesh.rotation.x = Math.PI / 2;
-      mesh.position.copy(place);
-      board.add(mesh);
-      return { mesh, material, place, down: 0, wall: true };
-    }), 0.11);
-    this.board = board;
-    this.boardMap = map;
-    board.visible = false;
-    this.group.parent.add(board);
-    this.group.visible = false;
-  }
-
-  // Skiltet henger foran deg til du svarer eller går din vei.
-  choose(delta) {
-    const { game, board } = this;
-    this.waited = (this.waited ?? 0) + delta;
-    if (this.waited < 1) return;
-    if (!board.visible) {
-      const away = game.inVR ? 0.62 : 1.05;
-      const level = Math.hypot(game.forward.x, game.forward.z) || 1;
-      board.position.set(game.head.x + (game.forward.x / level) * away, game.head.y - (game.inVR ? 0.22 : 0.05), game.head.z + (game.forward.z / level) * away);
-      board.lookAt(game.head.x, board.position.y, game.head.z);
-      board.visible = true;
-      this.choice.clicked = false;
-    }
-    let answer = this.choice.read();
-    this.choice.spring(delta);
-    if (answer < 0 && (this.waited > ANSWER || Math.hypot(game.head.x - board.position.x, game.head.z - board.position.z) > 2.6)) answer = PLAY;
-    if (answer < 0) return;
-    game.sound.once('knapp');
-    this.answer = answer;
-    this.close();
-    if (answer === LEARN) this.group.visible = true;
-  }
-
-  close() {
-    if (!this.choice) return;
-    this.choice.dispose();
-    this.boardMap.dispose();
-    this.board.removeFromParent();
-    this.choice = null;
-  }
-
-  get done() { return this.now >= LESSONS.length && (this.answer === PLAY || this.free > AFTER); }
+  get done() { return this.now >= LESSONS.length && this.free > AFTER; }
 
   spot(l = LESSONS[this.now]) { return new THREE.Vector3(l.x, this.bane.earthAt(l.x, l.z) + l.up, l.z); }
 
   update(delta) {
     const { game } = this;
     this.clock += delta;
-    if (this.done) { this.group.visible = false; this.close(); return; }
-    if (this.choice) { this.choose(delta); return; }
-    if (this.answer !== PLAY && this.now >= LESSONS.length) { this.free = (this.free ?? 0) + delta; this.group.visible = false; return; }
-    if (this.answer === PLAY) {
-      this.time += delta;
-      if (this.time > ROAM) this.now = Infinity;
-      return;
-    }
+    if (this.done) { this.group.visible = false; return; }
+    if (this.now >= LESSONS.length) { this.free = (this.free ?? 0) + delta; this.group.visible = false; return; }
     const l = LESSONS[this.now];
+    if (l.show === 'keys') { this.board(delta, l); return; }
+    if (this.hold) { this.group.visible = false; return; } // Bo rydder veien først
+    this.group.visible = true;
     this.time += delta;
     this.told += delta;
-    if (this.told > AGAIN && this.time > 1.2) { this.told = 0; game.say(game.inVR ? l.vr : l.screen, 5); }
+    if (this.told > AGAIN && this.time > 1.2 && !game.note.visible) { this.told = 0; game.say(game.inVR ? l.vr : l.screen, 5); }
     const at = this.spot(l);
     this.banana.position.copy(at).y += 0.05 * Math.sin(this.clock * 2);
     this.banana.rotation.set(0.3, this.clock * 1.4, 0.2);
     this.halo.position.copy(this.banana.position);
     this.halo.lookAt(game.head);
-    this.show(l, at);
+    const button = l.show === 'push' && game.inVR; // ett trykk på knappen, og da skal du ikke se på noe annet enn den
+    for (const hand of this.hands) hand.visible = !button;
+    if (button) {
+      this.leaps ??= game.arms.jumps ?? 0;
+      if ((game.arms.jumps ?? 0) === this.leaps) { game.keyshow?.need('b', 'R'); if (this.time < (game.head.z < l.z - PAST ? PASSED : PRESSES)) return; }
+    } else this.show(l, at);
+    if (!this.now && this.time < STICK) game.keyshow?.need('stick', 'L');
     const hands = Object.values(game.hands()).map((h) => h.position);
-    const got = game.head.distanceTo(at) < 0.8 || hands.some((h) => h.distanceTo(at) < 0.38);
+    const got = game.head.distanceTo(at) < 0.8 || game.head.z < l.z - PAST || hands.some((h) => h.distanceTo(at) < 0.38);
     if (!got && this.time < PATIENCE[this.now]) return;
     if (got) {
       this.eaten++;
@@ -171,6 +103,43 @@ export class Lessons {
     this.now++;
     this.time = 0;
     this.told = got ? AGAIN - 1.2 : AGAIN;
+  }
+
+  // Et ark med alle knappene ved siden av stien, og hvilken som er pause. Du kan gå rett forbi (Peder 28.12: det sto i veien). Bare første gang.
+  board(delta, l) {
+    const { game, sheet } = this;
+    if (!this.time && kept(PAUSED)) { this.now++; this.told = AGAIN - 1.2; return; }
+    this.group.visible = false;
+    this.time += delta;
+    const at = this.spot(l);
+    if (!sheet) {
+      this.shifts = game.shifted;
+      this.sheet = new KeySheet();
+      this.sheet.mesh.material.depthTest = true; // vennene kan gå foran det
+      this.sheet.mesh.position.copy(at).x += ASIDE[0];
+      this.sheet.mesh.rotation.y = -ASIDE[1];
+      this.sheet.mesh.onBeforeRender = (r, s, c, g, material) => { material.opacity = game.light ? 0 : smooth(this.time, 0, 0.5); }; // i pausen henger det et ark til
+      this.sheet.show(Boolean(game.inVR));
+      this.group.parent.add(this.sheet.mesh);
+      game.say(game.inVR ? l.vr : l.screen, 7);
+    }
+    if (this.time > 2) game.keyshow?.need('y', 'L');
+    if (game.shifted === this.shifts && this.time < PATIENCE[this.now] && game.head.z > l.z + 0.2) return;
+    keep(PAUSED);
+    this.clear();
+    this.now++;
+    this.time = 0;
+    this.told = AGAIN - 1.2;
+  }
+
+  clear() {
+    const { sheet } = this;
+    if (!sheet) return;
+    sheet.mesh.removeFromParent();
+    sheet.mesh.geometry.dispose();
+    sheet.mesh.material.dispose();
+    sheet.map.dispose();
+    this.sheet = null;
   }
 
   // Hendene viser bevegelsen der du skal gjøre den.
@@ -202,14 +171,6 @@ export class Lessons {
         const front = Math.sign(head.z - LOG) || 1;
         put(hand, side * 0.3, 0, 0, -0.5 * (1 - down), new THREE.Vector3(at.x, 0, LOG + 0.1 * front));
         hand.position.y = 0.5 + 0.5 * (1 - down);
-      } else {
-        const u = (t * 0.55 + i * 0.5) % 1;
-        const pull = u < 0.55 ? smooth(u, 0, 0.55) : 1 - smooth(u, 0.55, 1);
-        const out = u < 0.55 ? 0 : Math.sin(((u - 0.55) / 0.45) * Math.PI);
-        const low = this.bane.earthAt(STUMP.x, STUMP.z);
-        put(hand, side * 0.26, 0, STUMP.r + 0.1 + 0.16 * out, 1.35, new THREE.Vector3(STUMP.x, 0, STUMP.z));
-        const reach = Math.min(STUMP.top - 0.4, Math.max(1.5, head.y - low + 0.75));
-        hand.position.y = low + reach - 0.75 * pull;
       }
     });
   }

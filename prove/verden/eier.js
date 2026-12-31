@@ -1,13 +1,15 @@
-// Datamaskinen i rommet bak speilet. Den har to knapper: navneskiltet over Martin, og å fly.
+// Datamaskinen i rommet bak speilet. Den har to knapper: navneskiltet over den som eier spillet, og å fly.
 import * as THREE from 'three';
+import { HELPER, MAKER } from './kallenavn.js';
 import { Buttons } from './knapper.js';
 import { DIM, LAMP, ON, blank, piece, write } from './teknikk.js';
 
 const LIGHT = [0.38, 0.44, 0.52];
 const TAG = 'chimps.owner';
-const ABOVE = 0.42;   // så høyt over øynene henger skiltet
+const WHO = [MAKER, HELPER]; // hvem skiltet kan vise. Lagret som 1 og 2, og 0 er av
+const ABOVE = 0.54;   // så høyt over øynene henger skiltet, over hårtusten
 
-// Skiltet «OWNER» over hodet. Det synes i speilet, og kan sees av andre når flere kan spille sammen.
+// Skiltet «OWNER» over hodet. Det synes i speilet. Vennene ser OWNER under navnet ditt, se gjest.js.
 export class NameTag {
   constructor(scene) {
     const canvas = Object.assign(document.createElement('canvas'), { width: 512, height: 224 });
@@ -15,7 +17,7 @@ export class NameTag {
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     pen.lineJoin = 'round';
-    const line = (text, y, size, colour) => {
+    this.line = (text, y, size, colour) => {
       pen.font = `900 ${size}px system-ui, sans-serif`;
       pen.lineWidth = size * 0.2;
       pen.strokeStyle = 'rgba(8, 5, 2, .9)';
@@ -23,24 +25,36 @@ export class NameTag {
       pen.fillStyle = colour;
       pen.fillText(text, 256, y);
     };
-    line('OWNER', 70, 104, '#ffbe3c');
-    line('Martin', 172, 68, '#f3eee2');
+    this.pen = pen;
     this.map = new THREE.CanvasTexture(canvas);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.27), new THREE.MeshBasicMaterial({ map: this.map, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     this.mesh.visible = false;
     scene.add(this.mesh);
-    this.on = localStorage.getItem(TAG) === '1';
+    this.set(Number(localStorage.getItem(TAG)) || 0, false);
   }
 
-  set(on) {
-    this.on = on;
-    localStorage.setItem(TAG, on ? '1' : '0');
+  // which er 0 for av, 1 eller true for den første i WHO, og 2 for den andre.
+  set(which, keep = true) {
+    this.which = Number(which) <= WHO.length ? Number(which) : 0;
+    if (keep) localStorage.setItem(TAG, String(this.which));
+    if (!this.on) return;
+    this.pen.clearRect(0, 0, 512, 224);
+    this.line('OWNER', 70, 104, '#ffbe3c');
+    this.line(this.name, 172, 68, '#f3eee2');
+    this.map.needsUpdate = true;
   }
 
-  // Viser skiltet over hodet for ett bilde. I et speil snus det, så det går an å lese.
-  show(head, camera, mirrored) {
-    this.mesh.position.set(head.x, head.y + ABOVE, head.z);
+  get on() { return this.which > 0; }
+
+  get name() { return WHO[this.which - 1] ?? ''; }
+
+  // Fra av, gjennom navnene og tilbake til av.
+  next() { this.set((this.which + 1) % (WHO.length + 1)); }
+
+  // Viser skiltet over hodet for ett bilde. I et speil snus det, så det går an å lese. top er hvor høyt over øynene hatten eller monsteret går.
+  show(head, camera, mirrored, top = 0) {
+    this.mesh.position.set(head.x, head.y + Math.max(ABOVE, top + 0.17), head.z);
     this.mesh.quaternion.copy(camera.quaternion);
     this.mesh.scale.x = mirrored ? -1 : 1;
     this.mesh.visible = true;
@@ -88,7 +102,7 @@ export class OwnerComputer {
       pen.lineWidth = 2;
       pen.strokeRect(34, y - 44, 572, 88);
       write(pen, `${i + 1}`, 60, y + 2, 30, DIM);
-      write(pen, name, 104, y + 2, 46, ON, { weight: 700 });
+      write(pen, i === 0 && on ? this.game.tag.name.toUpperCase() : name, 104, y + 2, 46, ON, { weight: 700, room: 360 });
       pen.fillStyle = on ? ON : '#0d1a14';
       pen.fillRect(478, y - 28, 108, 56);
       write(pen, on ? 'ON' : 'OFF', 532, y + 2, 36, on ? '#030605' : '#6b7d72', { align: 'center', weight: 700 });
@@ -103,11 +117,11 @@ export class OwnerComputer {
     this.buttons.list[i].down = 1;
     game.sound.once('knapp');
     if (i === 0) {
-      game.tag.set(!game.tag.on);
-      game.say(game.tag.on ? 'You are the OWNER.' : 'Name tag off.', 4);
+      game.tag.next();
+      game.say(game.tag.on ? `You are the OWNER.\nYour name is ${game.tag.name}.` : 'Name tag off.', 4);
     } else {
       game.flying = !game.flying;
-      game.say(!game.flying ? '' : game.inVR ? 'Look up and push the stick.' : 'V up, C down.', 5);
+      game.say(!game.flying ? '' : game.inVR ? 'Look up and push the stick.' : 'SPACE up, C down.', 5);
     }
     this.draw();
   }

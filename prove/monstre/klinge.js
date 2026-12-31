@@ -279,7 +279,8 @@ export function swordMesh() {
     kit.add(new THREE.BoxGeometry(0.005, 0.15, 0.007), BRONZE, { at: [m * 0.0405, 0.135, z * 0.008], turn: [0, 0, m * 0.03] });
     for (let k = 0; k < 6; k++) kit.add(new THREE.BoxGeometry(0.0052, 0.125 - k * 0.013, 0.0035), k % 2 ? DARK : STEEL, { at: [m * (0.036 - k * 0.0052), 0.125 - k * 0.006, z * (0.0115 - k * 0.0006)], turn: [z * 0.06, 0, m * 0.05], shade: (p) => 0.35 + 0.65 * (p.z * z > 0 ? 1 : 0) });
   }
-  root.add(kit.mesh(metal(uniforms)));
+  const hilt = kit.mesh(metal(uniforms));
+  root.add(hilt);
 
   // Delene. Hver av dem glir på plass når den kommer på.
   const parts = [];
@@ -377,11 +378,22 @@ export function swordMesh() {
   glow.frustumCulled = false;
   root.add(glow);
 
+  let look = null; // et utseende fra butikken, eller null når det er strømsverdet
   const state = { power: 0, long: 0.7 };
   const colour = uniforms.uColour.value;
   return {
     root,
     get length() { return blade.scale.y; },
+    uniforms,
+    // Bytter bare hvordan sverdet ser ut. next er fra swordLook i sverdpynt.js, eller null.
+    dress(next) {
+      if (next === look) return;
+      if (look) root.remove(look.blade, look.hilt);
+      look = next;
+      if (look) root.add(look.blade, look.hilt);
+      blade.visible = hilt.visible = !look;
+      this.update(0, state.power);
+    },
     // power er 0 til 4, og flash er et kort skinn når det treffer noe.
     update(delta, power, flash = 0) {
       state.power += (power - state.power) * Math.min(1, delta * 2);
@@ -392,6 +404,7 @@ export function swordMesh() {
       uniforms.uLive.value = THREE.MathUtils.clamp(p - 1, 0, 1);
       uniforms.uFlash.value = flash;
       colour.setRGB(0.10 + 0.04 * p, 0.62 + 0.04 * p, 1.0);
+      if (look) colour.setRGB(...look.colour);
       const first = Math.min(1, p);
       const long = 0.70 + 0.14 * first + 0.055 * Math.max(0, p - 1);
       const wide = 0.86 + 0.2 * first + 0.06 * Math.max(0, p - 1);
@@ -400,24 +413,40 @@ export function swordMesh() {
       glow.visible = p > 1 || flash > 0.02;
       parts.forEach((o, i) => {
         const on = THREE.MathUtils.clamp(p - i, 0, 1);
-        o.visible = on > 0.02;
+        o.visible = on > 0.02 && !look;
         o.position.fromArray(o.userData.from).multiplyScalar((1 - on) ** 2);
       });
       // Eggene og linja følger bladet, mens buene på hjaltet står i ro.
       edges.scale.set(wide, long, 1.2);
       line.scale.set(wide, long, 1.2);
       bows.scale.set(1 / wide, 1 / long, 1 / 1.2);
+      look?.blade.scale.set(0.9 + 0.05 * p, long, 1 + 0.05 * p);
     },
     dispose() { root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); },
   };
 }
 
-// Delen som ligger og venter. level er kraften sverdet har fra før, så man finner den neste.
-export function swordPartMesh(level = 1) {
-  const root = new THREE.Group();
+// Å bygge et helt sverd for å ta ut én del av det er tungt. Der delene skal deles ut midt i en kamp, bygges de derfor på forhånd og ligger her.
+const made = new Map();
+export function readySwordParts() {
   const whole = swordMesh();
   whole.update(100, 4);
-  const mesh = whole.root.children[2 + THREE.MathUtils.clamp(level, 0, MOST - 1)];
+  whole.root.children.slice(2, 2 + MOST).forEach((mesh, level) => made.set(level, swordPart(mesh)));
+  return [...made.values()];
+}
+
+// Delen som ligger og venter. level er kraften sverdet har fra før, så man finner den neste.
+export function swordPartMesh(level = 1) {
+  const which = THREE.MathUtils.clamp(level, 0, MOST - 1);
+  const ready = made.get(which);
+  if (ready) { made.delete(which); return ready; }
+  const whole = swordMesh();
+  whole.update(100, 4);
+  return swordPart(whole.root.children[2 + which]);
+}
+
+function swordPart(mesh) {
+  const root = new THREE.Group();
   mesh.removeFromParent();
   const middle = new THREE.Box3().setFromObject(mesh);
   const size = middle.getSize(new THREE.Vector3()).length();

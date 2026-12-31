@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { air } from './ruinlys.js';
 import { behindWall, reach } from './leir.js';
 import { GUARD, Guard } from './vakter.js';
-import { gap as flat, wrap } from './smaatt.js';
+import { gap as flat, pick, wrap } from './smaatt.js';
+import { bendArm } from '../monstre/kropp.js';
+import { streaks } from './striper.js';
 
 export const RUSH = 2.5;        // så fort løper vaktene når alarmen går. Du er raskere hvis du drar godt i
 export const SIGHT = 11;        // så langt ser en vakt
@@ -11,8 +13,13 @@ const WIDE = 0.6;        // og så bredt, i radianer til hver side
 const AWAKE = 0.85;             // det samme mens alarmen går
 const SEEKS = 7.5;              // og så langt ser den når den leter og ikke vet hvor du er
 const FEEL = 1.7;               // nærmere enn dette merker den deg uansett, hvis det ikke er en mur mellom dere
+const BLIND = 1.95;              // så langt fra rett fram, i radianer, er du bak ryggen på den. Der merker den deg ikke, så du kan stjele det den har i beltet
 const WALK = 1.05;
 const REACHES = 14;             // så langt fra tårnet leter en lyskaster etter deg
+const BULB = 0.6;              // så nær lampa i tårnet må en kokosnøtt komme for å knuse den
+const STOPS = 3.8;             // så lenge står den på hvert hjørne av runden. Mens den står, speider den, klør seg i hodet eller gjesper
+const LIVES = 26;              // lenger unna enn dette er det ingen som ser hva den gjør med hånden
+const [MISSES, FEELS] = [6, 3.2]; // sekunder etter at du tok nøkkelen, da leter den etter den, og så lenge
 const START = 1;                // så lenge brøler den før den løper, så du får et forsprang
 const [YELLOW, RED] = [new THREE.Color(1, 0.72, 0.25), new THREE.Color(1, 0.07, 0.03)];
 
@@ -101,6 +108,9 @@ export class Glow {
 }
 
 // En vakt som går en fast runde. Den undersøker det den hører og ser litt av, løper etter deg når alarmen går, og leter der den så deg sist.
+// Står du bak ryggen på vakten?
+export const behind = (g, head) => Math.abs(wrap(Math.atan2(head.x - g.x, head.z - g.z) - g.heading)) > BLIND;
+
 export class Watch extends Guard {
   // veiled(hode, avstand) svarer på om du er gjemt for en vakt så langt unna. ways er veien rundt murene.
   constructor(file, game, bane, group, route, { ground, veiled, ways }) {
@@ -126,10 +136,14 @@ export class Watch extends Guard {
     if (!this.route) return;
     this.next = (from + 1) % this.route.length;
     this.wait = 0.5;
+    this.idle = null;
     this.going = false;
     this.heading = Math.atan2(this.route[this.next][0] - this.x, this.route[this.next][1] - this.z);
     this.fan.mesh.visible = true;
   }
+
+  // Går av vakt for godt.
+  leaves() { this.off = true; this.state = 'borte'; this.strength = 0; this.root.visible = this.fan.mesh.visible = false; }
 
   get mad() { return this.state === 'alarm' || this.state === 'stikk'; }
 
@@ -137,7 +151,7 @@ export class Watch extends Guard {
   looks(head, alarm = false, sight = SIGHT) {
     const far = flat(this, head);
     if (far > sight || !this.up) return 0;
-    if (Math.abs(wrap(Math.atan2(head.x - this.x, head.z - this.z) - this.heading)) > (alarm ? AWAKE : WIDE) && far > FEEL) return 0;
+    if (Math.abs(wrap(Math.atan2(head.x - this.x, head.z - this.z) - this.heading)) > (alarm ? AWAKE : WIDE) && (far > FEEL || behind(this, head))) return 0;
     const veil = this.veiled(head, far);
     if (veil >= 1 || !clear(this.bane, { x: this.x, y: this.y + 1.65, z: this.z }, head)) return 0;
     return (0.3 + 0.7 * (1 - smooth(far, 3, SIGHT))) * (1 - veil);
@@ -171,12 +185,64 @@ export class Watch extends Guard {
     this.lure = null;
     this.going = false;
     this.wait = 1.2 + Math.random();
+    this.idle = null;
     let near = Infinity;
     for (const [i, [x, z]] of this.route.entries()) { const far = Math.hypot(x - this.x, z - this.z); if (far < near) { near = far; this.next = i; } }
     this.play('Stå', { fade: 0.3 });
   }
 
   play(name, how = {}) { this.doing = name; this.figure.play(name, how); }
+
+  // Den stopper og gjør noe mens den står der. idle er 'speider', 'klør', 'gjesper' eller 'leter'.
+  stops(idle = pick(['speider', 'speider', 'klør', 'gjesper']), long = STOPS) {
+    Object.assign(this, { idle, long, wait: long, going: false, faces: this.heading, yawned: false });
+    this.play('Stå');
+  }
+
+  // Hodet går fra side til side mens den speider, og bak til hofta når den leter etter nøkkelen.
+  watching() {
+    const at = super.watching();
+    if (at || this.state !== 'vakt' || this.going || !this.idle || this.wait < 0) return at;
+    const t = this.long - this.wait;
+    const side = this.idle === 'leter' ? 1.2 * Math.sign(Math.sin(t * 2.4)) : 0.95 * Math.sin(t * 1.9 - 0.5);
+    const up = { speider: 1.6, klør: 1.3, gjesper: 3.4, leter: 0.3 }[this.idle];
+    return { x: this.x + 4 * Math.sin(this.heading + side), y: this.y + up, z: this.z + 4 * Math.cos(this.heading + side) };
+  }
+
+  place(delta) {
+    super.place(delta);
+    if (this.real && this.idle) this.gesture(delta);
+  }
+
+  // Venstre hånd: over øynene, i nakken, foran munnen eller bak på beltet. Den høyre holder spydet.
+  gesture(delta) {
+    const { idle, wait, long } = this;
+    const on = this.state === 'vakt' && !this.going && wait > 0.9 && wait < long - 0.25 && flat(this, this.game.head) < LIVES;
+    this.raised = (this.raised ?? 0) + ((on ? 1 : 0) - (this.raised ?? 0)) * Math.min(1, delta * 5);
+    if (this.raised < 0.02) return;
+    const { bones } = this.figure;
+    const t = long - wait;
+    const [s, c] = [Math.sin(this.heading), Math.cos(this.heading)];
+    const from = (left, up, ahead) => new THREE.Vector3(c * left + s * ahead, up, -s * left + c * ahead);
+    const hip = idle === 'leter';
+    const [reach, points] = {
+      speider: [from(0.15, 0.2, 0.2), from(-0.9, 0.05, 0.25)],
+      klør: [from(0.17, 0.2 + 0.03 * Math.sin(t * 17), -0.04), from(-0.8, 0.3, -0.3)],
+      gjesper: [from(0.06, 0.02, 0.27), from(-0.8, 0.4, -0.2)],
+      leter: [from(0.27 + 0.05 * Math.sin(t * 9), 0.05, -0.12), from(-0.3, -0.8, -0.3)],
+    }[idle];
+    if (idle === 'gjesper' && on) {
+      this.poise.mouth = Math.max(this.poise.mouth, 1.1);
+      this.poise.said = 0.1;
+      if (!this.yawned) { this.yawned = true; this.voice.once('knurr', 0.25, undefined, 0.6); }
+    }
+    const arm = ['OverarmL', 'UnderarmL', 'HåndL'].map((name) => bones[name]);
+    if (arm.some((b) => !b)) return;
+    const was = arm.map((b) => b.quaternion.clone());
+    this.root.updateWorldMatrix(true, true);
+    bendArm(bones, 'L', { position: (hip ? bones.Hofte : bones.Hode).getWorldPosition(new THREE.Vector3()).add(reach), direction: points.normalize() }, this.heading);
+    for (const [i, b] of arm.entries()) b.quaternion.copy(was[i].slerp(b.quaternion, this.raised));
+  }
 
   walk(delta, to, speed) {
     // Veien regnes ut fire ganger i sekundet, og når målet flytter seg.
@@ -201,20 +267,20 @@ export class Watch extends Guard {
     }
     this.time += delta;
     let what = null;
+    if (this.robbed !== undefined && this.state === 'vakt' && (this.robbed += delta) > MISSES) { this.robbed = undefined; this.stops('leter', FEELS); this.voice.once('knurr', 0.4, undefined, 1.5); }
     if (this.state === 'nede') {
-      this.limp?.update(delta);
-      this.root.visible = this.time < GUARD.gone;
-      if (this.time > GUARD.gone) this.state = 'borte';
+      this.down(delta);
     } else if (alarm && chase && !this.mad) this.rush();
     else if (this.state === 'vakt') {
       this.wait -= delta;
       if (this.wait < 0) {
         const to = { x: this.route[this.next][0], z: this.route[this.next][1] };
         if (!this.going) { this.going = true; this.play('Gå', { speed: 1.15 }); }
-        if (!this.walk(delta, to, WALK) || flat(this, to) < 0.25) { this.next = (this.next + 1) % this.route.length; this.wait = 2; this.going = false; this.play('Stå'); }
+        if (!this.walk(delta, to, WALK * (this.slow ?? 1)) || flat(this, to) < 0.25) { this.next = (this.next + 1) % this.route.length; this.stops(undefined, STOPS * (this.stands ?? 1)); }
       } else {
         // På hjørnet stopper den og snur seg rolig før den går videre. Da rekker du å komme deg forbi.
         const to = this.route[this.next];
+        if (this.wait > 1.1 && this.idle) this.look(this.faces + 0.5 * Math.sin((this.long - this.wait) * 1.9), delta, 2.2);
         if (this.wait < 1.1) this.look(Math.atan2(to[0] - this.x, to[1] - this.z), delta, 2.6);
       }
     } else if (this.state === 'hører') {
@@ -226,7 +292,7 @@ export class Watch extends Guard {
         if (!this.there) this.there = this.time;
         if (this.doing !== 'Stå') this.play('Stå');
         this.heading += Math.sin((this.time - this.there) * 1.6) * delta * 0.9;
-        if (this.time - this.there > 4) { this.state = 'vakt'; this.there = 0; this.going = false; this.wait = 0.4; }
+        if (this.time - this.there > 4) { this.state = 'vakt'; this.there = 0; this.going = false; this.idle = null; this.wait = 0.4; }
       }
     } else if (this.state === 'alarm' && !this.ran) {
       this.look(Math.atan2(known.x - this.x, known.z - this.z), delta, 6);
@@ -312,18 +378,35 @@ export class Beam {
   dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.removeFromParent(); }
 }
 
-// En lyskaster på et tårn. Lyset går rolig fra sted til sted og venter litt på hvert.
+// En lyskaster på et tårn. Lyset går rolig fra sted til sted og venter litt på hvert. En kokosnøtt i lampa slukker den for godt.
 export class Lamp {
   constructor(group, ground, { at, high = 5.6, path, radius = 2.7, speed = 2.6 }) {
-    Object.assign(this, { path, radius, speed, next: 1, wait: 1 });
+    Object.assign(this, { path, radius, speed, next: 1, wait: 1, broken: false });
     this.top = new THREE.Vector3(at[0], ground(...at) + high, at[1]);
     this.spot = new THREE.Vector3(path[0][0], 0, path[0][1]);
     this.pool = new Glow(group, ground, 0.28);
     this.ground = ground;
     this.beam = new Beam(group, 0.045);
-    this.head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff2cc, fog: false }));
+    // Selve lyset i lampa og stripa ut fra det. De får samme farge som strålen.
+    this.head = streaks([{ at: [0, 0, 0], size: [0.85, 0.85], tint: [1.7, 1.7, 1.7], pull: 0.4, round: true }, { at: [0, 0, 0], size: [0.55, 0.022], tint: [0.34, 0.44, 0.66], pull: 0.6 }], { uniforms: { uTint: this.beam.uniforms.uTint, uDim: air.uDim } });
     this.head.position.copy(this.top);
     group.add(this.head);
+  }
+
+  // Det kokosnøttene treffer. aimed er om det var lampa du så på da du kastet, og ikke vakten under den.
+  target(forward, onHit) {
+    const { top } = this;
+    const way = new THREE.Vector3();
+    return {
+      position: top, radius: BULB, lamp: this,
+      aimed: (from) => {
+        way.copy(top).sub(from);
+        const rise = Math.atan2(way.y, Math.hypot(way.x, way.z));
+        const looks = Math.asin(clamp(forward.y, -1, 1));
+        return Math.abs(looks - rise) < Math.max(0.12, rise * 0.45);
+      },
+      hit: (speed) => { if (!this.broken) { this.broken = true; onHit(this, speed); } },
+    };
   }
 
   reset() { this.next = 1; this.wait = 1; this.spot.set(this.path[0][0], 0, this.path[0][1]); }
@@ -332,6 +415,7 @@ export class Lamp {
   // Mens alarmen går, leter de nærmeste tårnene der de tror du er. Lyset går saktere enn du løper, så du kan komme deg ut av det.
   update(delta, head, { bane, hidden, alarm = false, known = head, off = false }) {
     const { spot } = this;
+    off ||= this.broken;
     alarm = alarm && Math.hypot(known.x - this.top.x, known.z - this.top.z) < REACHES;
     const [x, z] = alarm ? [known.x, known.z] : this.path[this.next];
     const far = Math.hypot(x - spot.x, z - spot.z);
@@ -362,17 +446,18 @@ export class Lamp {
 export class Eye {
   constructor(game) {
     this.game = game;
-    this.uniforms = { uFull: { value: 0 }, uOpen: { value: 0 }, uRed: { value: 0 }, uTime: air.uTime };
+    this.uniforms = { uFull: { value: 0 }, uOpen: { value: 0 }, uRed: { value: 0 }, uSafe: { value: 0 }, uTime: air.uTime };
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vAt; void main() { vAt = (uv * 2.0 - 1.0) * vec2(1.7, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uFull, uOpen, uRed; varying vec2 vAt;
+      fragmentShader: `uniform float uFull, uOpen, uRed, uSafe; varying vec2 vAt;
         void main() {
           // To buer møtes i hver ende. Mellom dem er øyet, og det fylles nedenfra.
           float lid = 0.78 * uOpen * (1.0 - vAt.x * vAt.x / 2.2);
           float inside = lid - abs(vAt.y);
           float soft = fwidth(vAt.y) * 1.5;
           vec3 tone = mix(mix(vec3(1.0, 0.95, 0.7), vec3(1.0, 0.6, 0.08), smoothstep(0.2, 0.7, uFull)), vec3(1.0, 0.06, 0.03), max(uRed, smoothstep(0.7, 1.0, uFull)));
+          tone = mix(tone, vec3(0.2, 1.0, 0.35), uSafe);
           float line = smoothstep(0.1 + soft, 0.1, abs(inside)) * step(abs(vAt.x), 1.5);
           float r = length(vAt);
           float ball = smoothstep(0.43 + soft, 0.43, r) * smoothstep(0.0, soft, inside);
@@ -389,11 +474,14 @@ export class Eye {
     game.scene.add(this.mesh);
   }
 
-  update(delta, level, alarm) {
-    const { uFull, uOpen, uRed } = this.uniforms;
-    uFull.value = level;
+  // safe er sant et øyeblikk etter at den som jaget, har mistet deg. Da blir øyet grønt før det lukker seg.
+  update(delta, level, alarm, safe = false) {
+    const { uFull, uOpen, uRed, uSafe } = this.uniforms;
+    uFull.value = safe ? 1 : level;
     uRed.value = alarm ? 1 : 0;
-    uOpen.value += ((alarm ? 1 : clamp(level * 2.4, 0, 1)) - uOpen.value) * Math.min(1, delta * 9);
+    if (safe || uOpen.value < 0.05) uSafe.value = safe ? 1 : 0;
+    if (alarm) uSafe.value = 0;
+    uOpen.value += ((alarm || safe ? 1 : clamp(level * 2.4, 0, 1)) - uOpen.value) * Math.min(1, delta * 9);
     this.mesh.visible = uOpen.value > 0.03;
     const { camera } = this.game;
     camera.updateWorldMatrix(true, false);

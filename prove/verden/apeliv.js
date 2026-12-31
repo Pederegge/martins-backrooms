@@ -2,20 +2,28 @@
 // plukker i pelsen til hverandre og dunker seg på brystet. Når noen ber dem gå et sted, går de dit, og finner på noe der også.
 // Brukes i jungelen i starten, i arenaen og hjemme igjen til slutt.
 import * as THREE from 'three';
-import { Chimp } from './ape.js';
+import { chuckle } from './venneprat.js';
+import { Chimp, bodyOf } from './ape.js';
 import { wear } from './pynt.js';
 import { Spring } from '../monstre/fjaer.js';
+import { Berth } from '../monstre/fri.js';
 import { between, gap, pick, wrap } from './smaatt.js';
 
 const APART = 0.75;      // så langt fra hverandre holder de seg når de går
 const [STROLL, RUN, CATCH] = [1.5, 2.7, 4]; // meter i sekundet: når de rusler, leker og skal ta deg igjen
 const CLEAR = 4;       // mens du slåss, holder de seg ute av synet ditt så langt fra deg
 const ASIDE = 0.6;     // og så langt til siden, i radianer
-const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem
+const BACK = 0.8;      // like langt ut fra ryggen din holder de seg også, så du kan rygge
+const ARMS = 1.12;       // men så nær går de når de rekker deg noe
+const FACE = 1.35;       // så langt fra ansiktet ditt holder de seg, når de ikke gir deg en klem. place.room kan gi deg mer plass
+const WITH = ['seek', 'pat', 'five', 'kiss', 'wave', 'fallen', 'knocked', 'cower', 'mourn', 'greet', 'copy', 'show', 'dress', 'preen', 'couch', 'pong', 'clap', 'grope', 'unpick', 'warn', 'peek', 'hold', 'shield', 'offer']; // mens de gjør dette, blir de stående selv om du kommer
 const [ASKS, HUGS] = [0.7, 2.6]; // sekunder den står med åpne armer, og så lenge klemmen varer
+const AWAY = 2.3;        // og de slår seg ikke ned nærmere enn dette
+const LEANS = 0.22;      // så mye kan du flytte hodet i en klem før den slipper og går unna
 const HUG = 1.02;        // så nær kommer de når de gir deg en klem
 const SPIN = 7;          // så fort kan de snu seg, i radianer i sekundet
 const DETOUR = 0.7;      // sekunder de holder på veien de valgte rundt noe
+const [JAM, GIVES] = [0.8, 2.4]; // sekunder uten å komme noen vei før den klemmer seg forbi de andre, og før den gir seg
 const FALL = 7;          // hvor fort de kommer ned hvis de slipper taket
 const CALLS = ['sjimp-klynk2', 'sjimp-glad', 'sjimp-rop'];
 
@@ -39,20 +47,22 @@ const ACTS = {
 };
 
 // Ansiktet de har når de holder på med noe.
-const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', groom: 'busy', climb: 'happy', cower: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror' };
+const FACES = { scratch: 'busy', beat: 'brave', hop: 'laugh', tumble: 'laugh', flee: 'laugh', tag: 'laugh', kiss: 'cosy', groom: 'busy', climb: 'happy', cower: 'horror', knocked: 'horror', seek: 'happy', pat: 'cosy', mourn: 'sad', reach: 'horror', clap: 'happy', grope: 'scared', unpick: 'busy', warn: 'horror', peek: 'scared', hold: 'scared', shield: 'brave' };
 const NEAR = 4.5;        // så nær må et monster være før det synes på dem
 
 export class Mate {
   // place er stedet de er: ground(x, z) er høyden på bakken, free(x, z) om det går an å stå der, perches er stammer med { x, z, r, top },
-  // home er { x, z, r } der de holder seg, og pals er alle apene. route(mate, goal) kan finne en vei rundt vegger.
+  // home er { x, z, r } der de holder seg, yields er sant når de skal gå ut av veien for deg, og pals er alle apene. route(mate, goal) kan finne en vei rundt vegger.
   constructor(file, light, group, place, { x, z, heading = 0, who = null, size = who?.size ?? 1, legs = false, sound = null }) {
-    this.chimp = new Chimp(file, light, group, { x, z, heading, legs, whole: true });
+    this.chimp = new Chimp(bodyOf(file, who), light, group, { x, z, heading, legs, whole: true });
     this.chimp.root.scale.setScalar(size);
-    if (who) wear(this.chimp, who.wears);
+    if (who?.wears) wear(this.chimp, who.wears);
+    if (who?.also) this.also = wear(this.chimp, who.also);
     Object.assign(this, { who, place, size, sound, act: null, time: Math.random() * 20, call: between(2, 9), rate: 1.12 - 0.14 * size + 0.05 * Math.random(), last: null });
     this.chimp.ground = place.ground(x, z, this);
     this.bounce = new Spring(260, 15); // kroppen strekker seg i spranget og trykkes sammen når den lander
     this.was = this.chimp.ground;
+    this.berth = new Berth();
     place.pals.push(this);
   }
 
@@ -95,13 +105,14 @@ export class Mate {
   }
 
   // Midt i noe med en annen.
-  get busy() { return ['tag', 'groom', 'flee', 'climb', 'seek', 'pat', 'mourn', 'reach'].includes(this.act?.name); }
+  get busy() { return ['tag', 'groom', 'flee', 'climb', 'seek', 'pat', 'mourn', 'reach', 'knocked'].includes(this.act?.name); }
 
   somewhere() {
     const { home, free } = this.place;
     for (let i = 0; i < 12; i++) {
       const [a, r] = [Math.random() * 2 * Math.PI, home.r * Math.sqrt(Math.random())];
       const at = { x: home.x + Math.sin(a) * r, z: home.z + Math.cos(a) * r };
+      if (this.eye && this.place.yields && gap(at, this.eye) < AWAY) continue; // ikke rett ved deg
       if (free(at.x, at.z, this)) return at;
     }
     return { x: this.x, z: this.z };
@@ -114,6 +125,7 @@ export class Mate {
       if (now < spoke.at) spoke.at = -99; // en ny lydklokke
       if (now - spoke.at < (name === spoke.name ? 2 : 1) * CHATTER) return;
       Object.assign(spoke, { at: now, name });
+      if (chuckle(this, name)) return;
     }
     this.sound?.from(name, [this.x, this.chimp.ground + 0.7, this.z], { level, rate: this.rate, reach: 4 });
   }
@@ -129,21 +141,43 @@ export class Mate {
     this.chimp.heading += THREE.MathUtils.clamp(off * Math.min(1, delta * quick), -SPIN * delta, SPIN * delta);
   }
 
+  // Hvor mange sekunder den har prøvd å gå uten å komme noen vei. Etter litt klemmer den seg forbi de andre, og hjelper ikke det, gjør den noe annet en stund.
+  jams(delta) {
+    const { chimp } = this;
+    const from = this.jamAt ??= { x: chimp.x, z: chimp.z };
+    if (this.time - (this.gone ?? -9) > 0.4 || gap(from, chimp) > 0.5) { Object.assign(from, { x: chimp.x, z: chimp.z }); this.jam = 0; }
+    this.jam += delta;
+    if (this.jam > JAM && this.jam - delta <= JAM) this.squeezes = this.time + 1.3;
+    if (this.jam > GIVES) { this.rests = this.time + between(1.2, 2.4); this.jam = 0; this.way = null; if (ACTS[this.act?.name]?.far || this.act?.name === 'flee') this.act.length = 0; }
+    return this.jam;
+  }
+
   // Et skritt mot målet. Svarer ja når den er framme.
   walk(delta, goal, speed, close = 0.25) {
     const { chimp, place } = this;
     const far = gap(goal, chimp);
     if (far < close) return true;
     const to = place.route?.(this, goal) ?? goal;
+    const jam = this.jams(delta);
     const push = V(to.x - chimp.x, 0, to.z - chimp.z).normalize();
-    for (const p of place.pals) {
+    const { x: fx, z: fz } = push;
+    // De går til siden for det som er i veien, og forbi det. Møtes to, går begge til høyre. Står de likevel og skyver, klemmer de seg forbi.
+    const past = (p, d, much, back) => {
+      const [nx, nz] = [(chimp.x - p.x) / d, (chimp.z - p.z) / d];
+      const ahead = -(nx * fx + nz * fz);
+      const off = nz * fx - nx * fz; // over null er den til høyre for det som er i veien
+      push.add(V(nx, 0, nz).multiplyScalar(much * (ahead > 0 ? back : 1)));
+      if (ahead > 0) { const s = (off < -0.25 ? -1 : 1) * ahead * Math.min(1, 1.6 * much); push.x -= fz * s; push.z += fx * s; }
+    };
+    if (!(this.squeezes > this.time)) for (const p of place.pals) {
       const d = gap(p, chimp);
-      if (p !== this && d < APART && d > 0.01) push.add(V(chimp.x - p.x, 0, chimp.z - p.z).multiplyScalar((APART - d) * 1.6 / d));
+      const apart = APART + chimp.build.room + p.chimp.build.room;
+      if (p !== this && d < apart && d > 0.01) past(p, d, (apart - d) * 1.6, 0.35);
     }
     // Ikke midt i ansiktet ditt.
     const { eye } = this;
     const face = eye && !this.rude ? gap(eye, chimp) : 9;
-    if (face < FACE + 0.25 && face > 0.01 && this.act?.name !== 'seek') push.add(V(chimp.x - eye.x, 0, chimp.z - eye.z).multiplyScalar((FACE + 0.25 - face) * 4 / face));
+    if (face < FACE + 0.25 && face > 0.01 && this.act?.name !== 'seek') past(eye, face, (FACE + 0.25 - face) * 4, 1);
     // Veien endrer seg mykt. Trekker målet den én vei og du eller en venn en annen, blir den stående i stedet for å riste fram og tilbake.
     if (!this.going || this.time - this.gone > 0.3) this.going = push.clone();
     else this.going.lerp(push, Math.min(1, delta * 10));
@@ -154,10 +188,11 @@ export class Mate {
     // Står noe i veien, går den rundt på den siden den først prøvde, og holder seg til den veien en stund.
     this.side ??= Math.random() < 0.5 ? 1 : -1;
     const round = this.round > this.time ? [this.bend, 0, 0.5, 1, 1.5, 2.1] : [0, 0.5, 1, 1.5, 2.1];
+    const inside = jam > JAM && !place.free(chimp.x, chimp.z, this); // den står inne i noe, og må få gå ut igjen
     for (const off of round) {
       const at = way + off * this.side;
       const [x, z] = [chimp.x + Math.sin(at) * go, chimp.z + Math.cos(at) * go];
-      if (!place.free(x + Math.sin(at) * 0.12, z + Math.cos(at) * 0.12, this)) continue;
+      if (!inside && !place.free(x + Math.sin(at) * 0.12, z + Math.cos(at) * 0.12, this)) continue;
       if (off && off !== this.bend) { this.bend = off; this.round = this.time + DETOUR; }
       if (!off) this.bend = 0;
       chimp.x = x;
@@ -191,23 +226,29 @@ export class Mate {
       if (time > length || pose === null) this.leave();
     }
     const near = gap(eye, chimp);
-    if (near < FACE && near > 0.01 && !this.rude && this.act?.name !== 'seek' && !this.act?.held) {
-      const go = Math.min(FACE - near, 2.4 * delta) / near;
-      const [x, z] = [chimp.x + (chimp.x - eye.x) * go, chimp.z + (chimp.z - eye.z) * go];
-      if (place.free(x, z, this)) Object.assign(chimp, { x, z });
+    const stood = { x: chimp.x, z: chimp.z };
+    if (!this.rude && !this.act?.held && !this.aloft) {
+      const close = WITH.includes(this.act?.name);
+      const to = this.berth.step(delta, chimp, eye, close ? (this.act.name === 'seek' ? (HUG + this.chimp.build.room) * 0.94 : FACE * 0.8) : (place.room ?? FACE) + this.chimp.build.room, (x, z) => place.free(x, z, this), !close && Boolean(place.yields));
+      if (to) Object.assign(chimp, to);
     }
-    // Mens du slåss, går de ut av synsfeltet ditt, så de ikke står foran det du sikter på.
+    // Mens du slåss, går de ut av synsfeltet ditt og bort fra ryggen din, så de ikke står foran det du sikter på eller der du rygger.
     const { sight } = place;
-    if (sight && near < CLEAR && near > 0.01 && !this.busy && !this.act?.held) {
+    if (sight && near < CLEAR && near > 0.01 && !this.busy && !this.apart && !this.act?.held) {
       const [dx, dz] = [chimp.x - eye.x, chimp.z - eye.z];
       const off = wrap(Math.atan2(dx, dz) - sight.way);
-      const much = Math.max(0, 1 - Math.abs(off) / ASIDE);
+      const front = Math.max(0, 1 - Math.abs(off) / ASIDE);
+      const back = Math.max(0, 1 - (Math.PI - Math.abs(off)) / BACK);
+      const much = Math.max(front, back);
       if (much > 0) {
-        const go = (off < 0 ? -1 : 1) * Math.min(1, much * 3) * 2.6 * delta;
+        const go = (off < 0 ? -1 : 1) * (front ? 1 : -1) * Math.min(1, much * 3) * 2.6 * delta;
         const [x, z] = [chimp.x + (dz / near) * go, chimp.z - (dx / near) * go];
         if (place.free(x, z, this)) Object.assign(chimp, { x, z });
       }
     }
+    // Flytter den på seg for deg, går den. Ellers ser det ut som den sklir.
+    if (gap(stood, chimp) > 0.4 * delta && !this.busy && !WITH.includes(this.act?.name) && this.act?.name !== 'tumble') this.shuffles = this.time + 0.2;
+    if (this.shuffles > this.time && pose && !this.act?.held && !this.busy) pose = { ...pose, moving: true };
     // Bakken under den. Den faller mykt hvis den har sluppet en stamme.
     if (!this.act?.held) {
       const floor = place.ground(chimp.x, chimp.z, this) + (this.act?.high ?? 0);
@@ -223,21 +264,24 @@ export class Mate {
     const { place, act, who } = this;
     if (!act?.said && (place.threat?.(this.x, this.z) ?? 99) < NEAR && !['beat', 'reach', 'cower'].includes(act?.name)) return who?.id === 0 ? 'brave' : 'scared';
     if (place.sad?.() && !['pat', 'seek', 'reach'].includes(act?.name)) return 'sad';
+    if (this.mirth > 0) return 'laugh';
     return FACES[act?.name] ?? 'calm';
   }
 
   stretch(delta) {
     const { chimp, bounce, size } = this;
     if (delta <= 0) return;
+    this.mirth = Math.max(0, (this.mirth ?? 0) - delta);
     const fast = Math.max(-4, Math.min(4, (chimp.ground - this.was) / delta));
     this.was = chimp.ground;
     const k = Math.max(-0.13, Math.min(0.13, bounce.step(delta, chimp.spin ? 0 : 0.045 * Math.abs(fast) - (fast < 0 && this.down ? 0.02 : 0))));
     if (this.down && Math.abs(fast) < 0.6) bounce.speed -= 1.3; // den lander
     this.down = fast < -1.1;
-    chimp.root.scale.set(size * (1 - 0.5 * k), size * (1 + k), size * (1 - 0.5 * k));
+    const giggle = 0.045 * Math.min(1, this.mirth * 2) * Math.abs(Math.sin(this.time * 13)); // den rister når den ler
+    chimp.root.scale.set(size * (1 - 0.5 * k + 0.4 * giggle), size * (1 + k - giggle), size * (1 - 0.5 * k + 0.4 * giggle));
   }
 
-  travelling(wish) { return gap(wish, this) > (this.coming ? wish.close ?? 0.4 : (wish.close ?? 0.4) + 0.9); }
+  travelling(wish) { return !(this.rests > this.time) && gap(wish, this) > (this.coming ? wish.close ?? 0.4 : (wish.close ?? 0.4) + (wish.slack ?? 0.9)); }
 
   // --- Alt de finner på. Hver av dem svarer med hvordan kroppen er, eller null når den er ferdig ---
 
@@ -273,13 +317,145 @@ export class Mate {
     return { look: eye, hands: { L: hand(1), R: hand(-1) } };
   }
 
-  // Hopper opp og ned med armene i været.
+  // Hopper opp og ned med armene i været. act.low er når det er tak rett over.
   hop(delta, act, eye) {
     if (!act.said) { act.said = true; this.cry('sjimp-glad', 1); }
     if (gap(eye, this) < 8) this.turn(delta, eye.x, eye.z, 4);
-    act.high = 0.26 * Math.abs(Math.sin(act.time * 6.2));
-    const hand = (s) => this.at(s * 0.34, 1.02 + 0.1 * Math.sin(this.time * 13 + s), 0.1);
+    act.high = (act.low ? 0.09 : 0.26) * Math.abs(Math.sin(act.time * 6.2));
+    const hand = (s) => this.at(s * (act.low ? 0.22 : 0.34), (act.low ? 0.72 : 1.02) + 0.1 * Math.sin(this.time * 13 + s), 0.1);
     return { look: eye, hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Løfter hendene høyt og klapper så mange ganger den skal. Den tenker seg om først, så du rekker å se på den.
+  clap(delta, act, eye) {
+    const { wait = 0.5, times = 1 } = act;
+    if (gap(eye, this) < 26) this.turn(delta, eye.x, eye.z, 5);
+    const t = act.time - wait;
+    const beat = Math.floor(t / 0.45 + 0.5); // hvilket klapp som er nærmest
+    act.done ??= 0;
+    if (act.done < times && t >= act.done * 0.45) {
+      act.done++;
+      this.chimp.alive.say(0.3);
+      this.sound?.from('klapp-2', [this.x, this.chimp.ground + 0.7 * this.size, this.z], { level: act.loud ?? 1.1, rate: this.rate, reach: act.far ?? 5 });
+    }
+    // Åpne før hvert klapp, sammen akkurat når det smeller, og så et lite hopp.
+    const off = beat >= 0 && beat < times ? Math.abs(t - beat * 0.45) : t < 0 ? -t : t - (times - 1) * 0.45;
+    const wide = 0.03 + 0.3 * smooth(off, 0.02, 0.2);
+    act.high = act.done ? 0.05 * Math.max(0, 1 - Math.abs(t - (act.done - 1) * 0.45 - 0.1) / 0.1) : 0;
+    const up = smooth(act.time, 0, 0.25) * (1 - smooth(act.time, act.length - 0.3, act.length));
+    const hand = (s) => this.at(s * (0.16 + (wide - 0.16) * up), 0.35 + 0.17 * up, 0.2 + 0.13 * up);
+    return { look: eye, hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Slenger et kyss i forbifarten: hånda til munnen, og så ut mot deg. Uskyldig og ertende. act.onBlow(hånda) er når det slippes.
+  kiss(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 7);
+    const t = act.time;
+    const [up, out] = [smooth(t, 0.05, 0.4), smooth(t, 0.7, 0.95)];
+    if (out > 0.5 && !act.blown) { act.blown = true; this.cry('sjimp-glad', 0.7); }
+    const hand = this.at(-0.16, 0.3, 0.16).lerp(this.at(-0.03, 0.56, 0.27), up).lerp(this.at(-0.42, 0.44, 0.5), out);
+    if (out === 1 && !act.sent) { act.sent = true; act.onBlow?.(hand); }
+    return { look: eye, roll: 0.24 * up - 0.1 * out, mood: out > 0.5 ? 'laugh' : 'cosy', hands: { R: hand, L: this.at(0.2, 0.26, 0.1) } };
+  }
+
+  // Går det siste stykket bort til deg, så hendene deres når hverandre. Står du lenger unna enn most, blir den stående.
+  closeIn(delta, eye, speed, most) {
+    const { chimp } = this;
+    const far = gap(eye, chimp);
+    if (far <= ARMS || far >= most) return;
+    const go = Math.min(far - ARMS, speed * delta) / far;
+    chimp.x += (eye.x - chimp.x) * go;
+    chimp.z += (eye.z - chimp.z) * go;
+  }
+
+  // Håndhilsenen: hånda i været, og et slag til for hver gang dere er blitt bedre kjent. act.touch(hånda) sier om du slo, act.hit er når det skjedde.
+  // act.tease er sant når Bo tuller og trekker hånda unna den første gangen.
+  five(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 8);
+    this.closeIn(delta, eye, 1.4, 3);
+    act.n ??= 0;
+    const since = act.hit ? act.time - act.hit : 9;
+    const s = act.n % 2 ? 1 : -1;
+    const up = smooth(act.time, 0.1, 0.4);
+    const high = Math.max(this.chimp.ground + 0.45, Math.min(eye.y - 0.02, this.chimp.ground + 1.05 * this.size)); // i høyde med øynene dine, om den når
+    const hand = this.at(s * 0.14, 0.5, 0.32);
+    hand.y += (high - hand.y) * up;
+    if (act.tease && act.fooled) hand.y += 0.45 * smooth(act.time - act.fooled, 0, 0.12) * (1 - smooth(act.time - act.fooled, 1.2, 1.5));
+    if (up === 1 && since > 0.45 && act.n < act.times) {
+      if (act.tease && !act.fooled) { if (act.touch(hand, 0.42)) { act.fooled = act.time; act.onFool?.(); } }
+      else if ((!act.fooled || act.time - act.fooled > 1.5) && act.touch(hand, 0.25)) { act.hit = act.time; act.n++; act.onHit?.(hand, act.n); if (act.n >= act.times) { act.length = act.time + 0.55; act.onDone?.(); } }
+    }
+    if (since < 0.45) hand.y -= 0.12 * Math.sin(Math.PI * since / 0.45);
+    const other = this.at(-s * 0.18, 0.32, 0.22);
+    return { look: eye, mood: act.fooled && act.time - act.fooled < 1.4 ? 'laugh' : 'happy', hands: s < 0 ? { R: hand, L: other } : { L: hand, R: other } };
+  }
+
+  // Ser nesten ingenting, og famler foran seg med hendene.
+  grope(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 3);
+    const hand = (s) => this.at(s * 0.16 + 0.1 * Math.sin(act.time * 2.3 + s), 0.42 + 0.07 * Math.sin(act.time * 3.1 + 2 * s), 0.36 + 0.05 * Math.sin(act.time * 2.7 - s));
+    return { look: this.chimp.spot(0.5 * Math.sin(act.time * 1.1), 0.65 * this.size, 1), roll: 0.08 * Math.sin(act.time * 1.6), hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Advarer deg med hele kroppen: rister på hodet og vifter med begge hendene.
+  warn(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 6);
+    const hand = (s) => this.at(s * (0.2 + 0.13 * Math.sin(act.time * 11)), 0.6 + 0.05 * Math.sin(act.time * 7 + s), 0.32);
+    return { look: this.chimp.spot(0.7 * Math.sin(act.time * 9), 0.62 * this.size, 1), hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Bøyer seg inn i noe og ser, og ser så tilbake på deg. act.at er åpningen.
+  peek(delta, act, eye) {
+    const back = act.time > 1.3;
+    const to = back ? eye : act.at;
+    this.turn(delta, to.x, to.z, back ? 4 : 8);
+    return { look: to, roll: back ? 0.15 * Math.sin(act.time * 2.2) : 0, hands: back ? null : { L: this.at(0.2, 0.5, 0.42), R: this.at(-0.2, 0.5, 0.42) } };
+  }
+
+  // Tar deg i hånda og slipper ikke. act.hand() er der hånda di er.
+  hold(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 5);
+    const palm = act.hand();
+    const from = this.at(0, 0.5, 0);
+    const near = from.clone().lerp(palm, Math.min(1, (0.72 * this.size) / Math.max(0.2, palm.distanceTo(from))));
+    return { look: eye, ...(act.mood && { mood: act.mood }), hands: { R: this.at(-0.16, 0.35, 0.2).lerp(near, smooth(act.time, 0, 0.35)) } };
+  }
+
+  // Rekker deg noe. act.palm er der hånda er. Er act.given sant, har du fått det, og den legger hodet på skakke og venter.
+  offer(delta, act, eye) {
+    this.turn(delta, eye.x, eye.z, 6);
+    this.closeIn(delta, eye, 0.6, 2); // det siste skrittet
+    act.gave = Math.min(1, Math.max(0, (act.gave ?? 0) + (act.given ? 2 : -2) * delta));
+    const rest = this.at(-0.12, 0.42, 0.2);
+    act.palm = rest.clone().lerp(this.at(-0.17, 0.5, 0.44), smooth(act.time, 0, 0.6)).lerp(rest, act.gave);
+    return { look: eye, mood: act.gave > 0.5 ? 'cosy' : 'happy', roll: -0.2 * act.gave, hands: { R: act.palm, L: this.at(0.1, 0.42, 0.2) } };
+  }
+
+  // Stiller seg mellom deg og det som kommer, med armene ut.
+  shield(delta, act, eye) {
+    this.turn(delta, act.from.x, act.from.z, 6);
+    const hand = (s) => this.at(s * 0.62, 0.62 + 0.03 * Math.sin(act.time * 2 + s), 0.16);
+    return { look: act.from, hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Slår med begge nevene på noe foran seg, ett slag hvert act.beat sekund.
+  smash(delta, act) {
+    this.turn(delta, act.at.x, act.at.z, 7);
+    const t = (act.time % act.beat) / act.beat;
+    const up = smooth(t, 0, 0.55) * (1 - smooth(t, 0.62, 0.74));
+    act.high = 0.14 * up;
+    const hand = (s) => this.at(s * 0.15, 0.5, 0.5).lerp(this.at(s * 0.2, 1.1, -0.02), up);
+    return { look: act.at, mood: 'brave', hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Fikler med låsen på armbåndet ditt. act.at er stedet.
+  unpick(delta, act, eye) {
+    const { x, z } = act.faces ?? eye;
+    this.turn(delta, x, z, 6);
+    const up = smooth(act.time, 0, 0.6);
+    const near = this.at(0, 0.5, 0.3).lerp(act.at, Math.min(0.85, 0.75 / Math.max(0.5, act.at.distanceTo(this.at(0, 0.5, 0))))); // den når bare så langt
+    const hand = (s) => this.at(s * 0.16, 0.35, 0.2).lerp(near.clone().add(this.at(s * 0.06, 0.02 * Math.sin(act.time * 13 + 2 * s), 0).sub(this.at(0, 0, 0))), up);
+    return { look: act.at, hands: { L: hand(1), R: hand(-1) } };
   }
 
   // En kollbøtte.
@@ -320,13 +496,14 @@ export class Mate {
   groom(delta, act) {
     const { pal } = act;
     if (pal.act?.name !== 'sit' && !act.there) return null;
-    const { heading, ground } = pal.chimp;
-    act.there ||= this.walk(delta, { x: pal.x - Math.sin(heading) * 0.55, z: pal.z - Math.cos(heading) * 0.55 }, STROLL, 0.2);
+    const { heading, ground, build } = pal.chimp;
+    const behind = 0.55 + build.room;
+    act.there ||= this.walk(delta, { x: pal.x - Math.sin(heading) * behind, z: pal.z - Math.cos(heading) * behind }, STROLL, 0.2);
     if (!act.there) return { moving: true };
     if (gap(pal, this) > 1.1) return null;
     this.turn(delta, pal.x, pal.z);
     const hand = (s) => V(pal.x, ground + (s > 0 ? 0.62 : 0.42) * pal.size + 0.03 * Math.sin(act.time * 7 + s), pal.z)
-      .add(V(this.x - pal.x, 0, this.z - pal.z).normalize().multiplyScalar(0.16 + 0.05 * Math.max(0, Math.sin(act.time * 5 + 2 * s))));
+      .add(V(this.x - pal.x, 0, this.z - pal.z).normalize().multiplyScalar((0.16 + build.deep) * (build.room ? pal.size : 1) + 0.05 * Math.max(0, Math.sin(act.time * 5 + 2 * s))));
     return { look: V(pal.x, ground + 0.5, pal.z), hands: { L: hand(1), R: hand(-1) } };
   }
 
@@ -345,7 +522,7 @@ export class Mate {
       act.held = true;
     }
     // Magen inntil stammen.
-    const close = perch.r + 0.17;
+    const close = perch.r + 0.17 + 1.5 * chimp.build.deep;
     chimp.x += (perch.x + (dx / far) * close - chimp.x) * Math.min(1, delta * 6);
     chimp.z += (perch.z + (dz / far) * close - chimp.z) * Math.min(1, delta * 6);
     this.turn(delta, perch.x, perch.z, 10);
@@ -368,7 +545,8 @@ export class Mate {
   // Redd: holder armene over hodet og skjelver.
   cower(delta, act) {
     const shake = 0.012 * Math.sin(this.time * 47);
-    return { hands: { L: this.at(0.09, 0.80 + shake, 0.12), R: this.at(-0.09, 0.80 - shake, 0.12) }, look: this.chimp.spot(0, 0.05, 0.5), roll: shake * 3 };
+    const { crown } = this.chimp.build;
+    return { hands: { L: this.at(0.09, crown + shake, 0.12), R: this.at(-0.09, crown - shake, 0.12) }, look: this.chimp.spot(0, 0.05, 0.5), roll: shake * 3 };
   }
 
   // Kommer bort til deg med åpne armer, og gir deg en klem hvis du blir stående.
@@ -376,13 +554,15 @@ export class Mate {
     const far = gap(eye, this);
     if (far > (act.there ? 1.5 : 12)) return null;
     if (!act.there) {
-      if (!this.walk(delta, eye, STROLL * 1.2, HUG)) return { moving: true, look: eye };
+      if (!this.walk(delta, eye, STROLL * 1.2, HUG + this.chimp.build.room)) return { moving: true, look: eye };
       act.there = true;
       act.since = 0;
+      act.eye = V(eye.x, eye.y, eye.z);
       act.length = Infinity;
       this.cry('sjimp-klynk2', 0.7);
     }
     act.since += delta;
+    if (act.eye.distanceTo(eye) > LEANS) return null; // du bøyer deg eller går, og da slipper den
     this.turn(delta, eye.x, eye.z, 8);
     const hug = smooth(act.since, ASKS, ASKS + 0.6);
     if (hug > 0 && !act.hugged) { act.hugged = true; this.onHug?.(this); }
@@ -390,8 +570,20 @@ export class Mate {
     this.chimp.closed = hug > 0.6;
     // Hendene går fra åpne armer til hver sin side av deg.
     const [dx, dz] = [(eye.x - this.x) / (far || 1), (eye.z - this.z) / (far || 1)];
-    const hand = (s) => this.at(s * 0.42, 0.62 + 0.04 * Math.sin(this.time * 5), 0.26).lerp(V(eye.x - dx * 0.16 + dz * s * 0.27, Math.min(eye.y - 0.36, this.chimp.ground + 0.6), eye.z - dz * 0.16 - dx * s * 0.27), hug);
-    return { look: hug > 0.6 ? null : eye, roll: 0.3 * hug, hands: { L: hand(1), R: hand(-1) } };
+    const wide = 0.27 + 0.5 * this.chimp.build.room;
+    const hand = (s) => this.at(s * 0.42, 0.62 + 0.04 * Math.sin(this.time * 5), 0.26).lerp(V(eye.x - dx * 0.16 + dz * s * wide, Math.min(eye.y - 0.36, this.chimp.ground + 0.6), eye.z - dz * 0.16 - dx * s * wide), hug);
+    // og fingrene legger seg rundt ryggen din.
+    const round = (s) => Object.assign(hand(s), { way: V(dx - 0.35 * dz * s, 0.35, dz + 0.35 * dx * s).multiplyScalar(hug).add(V(0, 1 - hug, 0)).normalize() });
+    return { look: hug > 0.6 ? null : eye, roll: 0.3 * hug, hands: { L: round(1), R: round(-1) } };
+  }
+
+  // Slått over ende. Den ligger der et øyeblikk, ser etter deg og kommer seg opp igjen.
+  knocked(delta, act, eye) {
+    const { length } = act;
+    this.chimp.spin = -1.35 * smooth(act.time, 0, 0.28) * (1 - smooth(act.time, length - 0.5, length));
+    act.high = 0.12 * Math.sin(Math.PI * Math.min(1, act.time / 0.3));
+    const kick = 0.06 * Math.sin(act.time * 11);
+    return { look: act.time > 0.5 ? eye : null, hands: { L: this.at(0.4, 0.12 + kick, -0.2), R: this.at(-0.4, 0.12 - kick, -0.2) } };
   }
 
   // Du klapper den på hodet. Den lukker øynene og lener seg inn i hånda.
@@ -421,8 +613,30 @@ export class Mate {
     return { look: to, hands: { L: hand(1), R: hand(-1) } };
   }
 
-  // Et sted på kroppen, målt i dens egen størrelse.
-  at(right, up, ahead) { return this.chimp.spot(right * this.size, up * this.size, ahead * this.size); }
+  // Lurer på noe den aldri har sett før: ser på det med hodet på skakke, og klør seg på haka. Med touch strekker den ut hånda og rører ved det.
+  wonder(delta, act) {
+    this.turn(delta, act.at.x, act.at.z, 5);
+    const t = act.time + 2.1 * (this.who?.id ?? 0);
+    const chin = smooth(Math.sin(t * 0.9), -0.2, 0.3);
+    const rest = this.at(-0.16, 0.24, 0.2);
+    const hand = act.touch ? rest.lerp(this.at(-0.06, 0.8, 0.62), smooth(act.time, 0.3, 0.9)) : rest.lerp(this.at(-0.05, 0.47 + 0.012 * Math.sin(act.time * 11), 0.24), chin);
+    return { look: act.at, roll: 0.2 * Math.sin(t * 0.7), hands: { R: hand, L: this.at(0.17, 0.2, 0.2) } };
+  }
+
+  // Taster fort. act.at er tastene, og act.screen det den ser på.
+  type(delta, act) {
+    this.turn(delta, act.at.x, act.at.z, 8);
+    const side = V(Math.cos(this.chimp.heading), 0, -Math.sin(this.chimp.heading));
+    const hand = (s) => act.at.clone().addScaledVector(side, s * (0.1 + 0.04 * Math.sin(act.time * 7 + s))).setY(act.at.y + 0.05 + 0.04 * Math.abs(Math.sin(act.time * 15 + s * 1.3)));
+    return { look: act.screen, mood: 'busy', hands: { L: hand(1), R: hand(-1) } };
+  }
+
+  // Et sted på kroppen, målt i dens egen størrelse. Under haken er noen bredere enn andre.
+  at(right, up, ahead) {
+    const { wide, deep } = this.chimp.build;
+    const low = 1 - smooth(up, 0.55, 0.75);
+    return this.chimp.spot(right * this.size * (1 + (wide - 1) * low), up * this.size, (ahead + (ahead > 0 ? deep * low : 0)) * this.size);
+  }
 
   dispose() {
     const { pals } = this.place;
@@ -432,10 +646,9 @@ export class Mate {
 }
 
 // De fire som var sammen med deg i jungelen. likes er hva de helst gjør, der 1 er som alle andre, fond hvor ofte de vil ha en klem,
-// og wears det de har på seg, se pynt.js. Hva de hjelper deg med i kampen, står i venner.js.
+// og wears og also det de har på seg, se pynt.js. Brillene til Pip er also, for de er ikke noe han kan være uten. Kroppene deres står i ape.js. Hva de hjelper deg med i kampen, står i venner.js.
 export const FRIENDS = [
-  { id: 0, name: 'Bo', size: 1.06, wears: 'scarf', fond: 1, likes: { beat: 4, climb: 1.4, sit: 0.7 } },        // stor og modig, og passer på
+  { id: 0, name: 'Bo', size: 1.22, wears: 'scarf', fond: 1, likes: { beat: 4, climb: 1.4, sit: 0.7 } },        // stor og modig, og passer på
   { id: 1, name: 'Kiki', size: 0.92, wears: 'flower', fond: 1.4, likes: { tumble: 3, hop: 2.5, tag: 2, sit: 0.3 } }, // kan ikke sitte stille
-  { id: 2, name: 'Pip', size: 0.78, wears: 'acorn', fond: 2, likes: { sit: 2.5, climb: 1.5, beat: 0.1, tumble: 0.5 } }, // minst, og hører alt
-  { id: 3, name: 'Momo', size: 0.86, wears: 'beads', fond: 3, likes: { groom: 7, sit: 1.5, beat: 0.2 } },         // vil helst stelle med de andre
+  { id: 2, name: 'Pip', size: 0.7, also: 'glasses', fond: 2, likes: { sit: 2.5, climb: 1.5, beat: 0.1, tumble: 0.5 } }, // minst, og hører alt
 ];

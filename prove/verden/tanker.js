@@ -6,7 +6,7 @@ import { loadFigure } from '../monstre/figur.js';
 import * as look from './flater.js';
 
 const FILE = './figurer/monster.glb'; // den er alltid hentet fra før
-const [RADIUS, LOW, HIGH] = [0.56, 0.33, 2.57]; // glasset, i meter
+export const [RADIUS, LOW, HIGH] = [0.56, 0.33, 2.57]; // glasset, i meter
 const [TALL, WIDE] = [1.8, 0.47]; // så stor kan kroppen være
 const GRAIN = 0.026; // punkter som er nærmere hverandre enn dette, slås sammen
 // Hvordan den er krøket sammen, i radianer.
@@ -19,7 +19,7 @@ const turned = (points) => look.join(points.slice(1).map((p, i) => new THREE.Lat
 export const foot = () => turned([[0.8, 0], [0.8, 0.09], [0.74, 0.12], [0.7, 0.25], [0.64, 0.27], [0.64, 0.35], [0.5, 0.36]]);
 export const lid = () => turned([[0.5, 2.54], [0.64, 2.55], [0.64, 2.63], [0.7, 2.65], [0.7, 2.78], [0.5, 2.9], [0.22, 2.94], [0.22, 3.0], [0.15, 3.02], [0.15, 4.2]]);
 
-function instanced(from, items) {
+export function instanced(from, items) {
   const g = new THREE.InstancedBufferGeometry();
   g.index = from.index;
   for (const [name, a] of Object.entries(from.attributes)) g.setAttribute(name, a);
@@ -29,7 +29,7 @@ function instanced(from, items) {
   return g;
 }
 
-const mesh = (geometry, material, order = 0) => {
+export const mesh = (geometry, material, order = 0) => {
   const m = new THREE.Mesh(geometry, material);
   m.frustumCulled = false;
   m.renderOrder = order;
@@ -37,7 +37,7 @@ const mesh = (geometry, material, order = 0) => {
 };
 
 // Dreier en knokkel så den neste ligger i retningen way.
-function point(bones, from, to, way) {
+export function point(bones, from, to, way) {
   const [a, b] = [bones[from], bones[to]];
   if (!a || !b) return;
   const now = b.getWorldPosition(new THREE.Vector3()).sub(a.getWorldPosition(new THREE.Vector3())).normalize();
@@ -47,7 +47,7 @@ function point(bones, from, to, way) {
 }
 
 // Kroppen slik den henger, som én form uten knokler. eye er 1 på øynene og -1 på slangen.
-function asleep(file) {
+export function asleep(file) {
   const root = clone(file.scene);
   root.position.set(0, 0, 0);
   root.traverse((o) => { const turn = o.isBone && (POSE[o.name] ?? POSE[o.userData.name]); if (turn) o.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn))); });
@@ -101,12 +101,12 @@ function asleep(file) {
   return { geometry: g, map };
 }
 
-const PARTS = /* glsl */`
+export const PARTS = /* glsl */`
   attribute vec4 place; attribute vec3 tint;
   varying vec3 vWorld, vN, vTint, vMid; varying float vSeed;`;
 
 // Væsken bak kroppen, malt på innsiden av tanken: lys nedenfra, og noe grumsete som driver.
-const behind = () => new THREE.ShaderMaterial({
+export const behind = () => new THREE.ShaderMaterial({
   uniforms: look.shared, side: THREE.BackSide,
   vertexShader: /* glsl */`
     ${PARTS}
@@ -132,17 +132,24 @@ const behind = () => new THREE.ShaderMaterial({
         c = vN.y < 0.0 ? mix(vTint, vec3(1.0), 0.25) * (0.12 + 0.75 * bars * smoothstep(0.62, 0.1, r)) : vTint * 0.12 * smoothstep(0.6, 0.2, abs(r - 0.3));
       }
       c = mix(c, uFogColour * vTint * 0.3, 0.7 * fogAmount(far));
-      gl_FragColor = vec4(finish(c), 1.0);
+      gl_FragColor = vec4(finish(c, vWorld, vTint * 0.4), 1.0);
       #include <colorspace_fragment>
     }`,
 });
 
-const body = (map) => new THREE.ShaderMaterial({
-  uniforms: { ...look.shared, uMap: { value: map } }, side: THREE.DoubleSide,
+// Uten bilde har formen fargen i punktene, se frossen i studioting.js.
+export const body = (map) => new THREE.ShaderMaterial({
+  uniforms: { ...look.shared, uMap: { value: map } }, side: THREE.DoubleSide, defines: map ? {} : { PAINTED: '' },
   vertexShader: /* glsl */`
     ${PARTS}
     attribute float eye; uniform float uTime; varying vec2 vUv; varying float vEye;
+    #ifdef PAINTED
+      attribute vec3 color; varying vec3 vSkin;
+    #endif
     void main() {
+      #ifdef PAINTED
+        vSkin = color;
+      #endif
       vUv = uv; vEye = eye; vTint = tint; vSeed = place.w; vMid = place.xyz;
       float t = uTime + vSeed * 50.0;
       // Den driver sakte rundt og opp og ned, og det nederste henger etter.
@@ -161,14 +168,24 @@ const body = (map) => new THREE.ShaderMaterial({
     }`,
   fragmentShader: /* glsl */`
     uniform sampler2D uMap, uNoise; varying vec3 vWorld, vN, vTint, vMid; varying vec2 vUv; varying float vSeed, vEye;
+    #ifdef PAINTED
+      varying vec3 vSkin;
+    #endif
     ${look.FINISH}
     void main() {
       vec3 away = vWorld - cameraPosition; float far = length(away); vec3 view = away / far;
       vec3 n = normalize(vN); if (dot(n, view) > 0.0) n = -n;
       float t = uTime + vSeed * 50.0;
-      vec3 skin = texture2D(uMap, vUv).rgb;
+      #ifdef PAINTED
+        vec3 skin = vSkin;
+      #else
+        vec3 skin = texture2D(uMap, vUv).rgb;
+      #endif
       if (vEye < -0.5) skin = vec3(0.05) * (0.6 + 0.4 * step(0.3, fract(vUv.x * 40.0)));
       skin = mix(vec3(dot(skin, vec3(0.35, 0.5, 0.15))), skin, 0.45); // blek av å ligge i vann
+      #ifdef PAINTED
+        skin = mix(vSkin, skin, 0.35) * 1.7; // i kontrollrommet løper du forbi, så her må du kjenne dem igjen med en gang
+      #endif
       float edge = 1.0 - max(-dot(n, view), 0.0);
       // Lampa i foten, et svakere lys i lokket, og væsken som skinner rundt kanten.
       float under = max(0.0, 0.35 - n.y) * (0.5 - 0.32 * (vWorld.y - vMid.y));
@@ -179,17 +196,20 @@ const body = (map) => new THREE.ShaderMaterial({
       c *= 0.75 + 0.6 * smoothstep(0.45, 0.65, dance);
       // Jo lenger inn i væsken, jo mer forsvinner den.
       float deep = clamp(dot(vWorld.xz - vMid.xz, normalize(view.xz)) + 0.45, 0.0, 1.0);
+      #ifdef PAINTED
+        deep *= 0.45;
+      #endif
       c = mix(c, vTint * 0.13, 0.12 + 0.55 * deep);
       float open = smoothstep(4.5, 2.6, length(cameraPosition.xz - vMid.xz)) * smoothstep(0.0, 0.03, abs(fract(t * 0.17) - 0.5));
       c = mix(c, mix(vec3(0.01), vec3(1.5, 0.85, 0.25), open), max(vEye, 0.0));
       c = mix(c, uFogColour * vTint * 0.3, 0.7 * fogAmount(far));
-      gl_FragColor = vec4(finish(c), 1.0);
+      gl_FragColor = vec4(finish(c, vWorld, vTint * 0.4), 1.0);
       #include <colorspace_fragment>
     }`,
 });
 
 // Glasset foran: litt av væsken, bobler som stiger, og rommet som speiler seg, mest i kanten.
-const glass = () => new THREE.ShaderMaterial({
+export const glass = () => new THREE.ShaderMaterial({
   uniforms: look.shared, transparent: true, depthWrite: false,
   vertexShader: /* glsl */`
     ${PARTS}

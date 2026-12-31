@@ -8,9 +8,11 @@ const WORLD = SIZE * CELL;
 // Felles tall som alle flatene leser. Endres ett sted, og gjelder overalt.
 export const shared = {
   uTime: { value: 0 },
+  uStand: { value: new THREE.Vector3() }, // der du har stått det siste sekundet, se portalene i portaler.js
   uLevels: { value: new THREE.Vector4(1, 1, 1, 1) }, // styrken på fast lys, flimmer A, flimmer B og ild
   uAmbient: { value: new THREE.Color() },
   uGain: { value: 1 },
+  uBlast: { value: new THREE.Vector4() }, // lyset fra en eksplosjon: sted og styrke, se brak.js
   uFog: { value: 0 },
   uFogColour: { value: new THREE.Color() },
   uNoise: { value: null },
@@ -42,6 +44,15 @@ export const shared = {
   uSunOn: { value: 0 },
   uMoon: { value: 0 }, // 1 der månen skinner på vannet
   uDeep: { value: 0 }, // 1 når du er under vann på havbanen, og ser månelyset gjennom vannet
+  // Stemningen på banen, se stemning.js. Alt er av når tallene er null.
+  uDrift: { value: new THREE.Vector4() },    // disen langs gulvet: farge, og hvor tett den er
+  uDriftAt: { value: new THREE.Vector4(0, 0.5, 0, 0) }, // hvor gulvet er, hvor høyt disen står, og veien den driver
+  uBeyond: { value: new THREE.Vector4() },     // fargen på det som er langt unna, og hvor mye av den
+  uBeyondAt: { value: new THREE.Vector2(6, 26) }, // hvor den begynner, og hvor den er på det meste
+  uVivid: { value: 0 },                     // sterkere farger over null, og blekere under
+  uPunch: { value: 0 },                     // hvor mye mørkere det blir mellom lampene
+  uToneLow: { value: new THREE.Vector3() }, // det mørke og det lyse i bildet på banene ute, i tillegg til 1
+  uToneHigh: { value: new THREE.Vector3() },
   uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
 };
 
@@ -96,7 +107,7 @@ const LIT_VERTEX = /* glsl */`
   attribute vec3 lightS, lightA, lightB;
   attribute vec2 lightF; // ild og hjørneskygge
   uniform vec4 uLevels;
-  uniform float uGain;
+  uniform float uGain, uPunch;
   uniform vec3 uAmbient, uDaylight;
   vec3 bakedLight() {
     #ifdef OUTDOORS
@@ -105,6 +116,8 @@ const LIT_VERTEX = /* glsl */`
       vec3 steady = lightS;
     #endif
     vec3 l = steady * uLevels.x + lightA * uLevels.y + lightB * uLevels.z + vec3(1.0, 0.42, 0.1) * lightF.x * uLevels.w;
+    float most = max(l.r, max(l.g, l.b)) * uGain;
+    l *= 1.0 + uPunch * (1.9 * smoothstep(0.02, 0.55, most) - 0.7); // lyset samler seg under lampene
     return (l * uGain + uAmbient) * lightF.y;
   }`;
 
@@ -141,6 +154,23 @@ export const SUN = /* glsl */`
     return s * 0.25;
   }`;
 
+// Dis og avstand, det siste som skjer med en flate før fargene. light er lyset der flaten er, så disen ikke lyser i mørket.
+export const SETTLE = /* glsl */`
+  uniform vec4 uDrift, uDriftAt, uBeyond; uniform vec2 uBeyondAt; uniform float uVivid;
+  vec3 settle(vec3 c, vec3 p, vec3 light) {
+    if (uDrift.w + uBeyond.w <= 0.0) return c;
+    vec3 to = p - cameraPosition; float d = length(to);
+    c = mix(c, uBeyond.rgb * light, uBeyond.w * smoothstep(uBeyondAt.x, uBeyondAt.y, d) * smoothstep(5.0 * uBeyondAt.y, 2.0 * uBeyondAt.y, d)); // helt ute tar himmelen over
+    if (uDrift.w <= 0.0) return c;
+    // Disen er tettest nederst. Dette er summen av den hele veien fra øyet og bort til flaten.
+    float eye = max(cameraPosition.y - uDriftAt.x, 0.0) / uDriftAt.y, end = max(p.y - uDriftAt.x, 0.0) / uDriftAt.y, rise = end - eye;
+    float sum = abs(rise) < 0.02 ? exp(-eye) : (exp(-eye) - exp(-end)) / rise;
+    vec2 q = p.xz * 0.55 - uDriftAt.zw * uTime; // nede i en grøft er den jevn, ellers blir det striper på veggene
+    float drift = 1.0 + 0.45 * smoothstep(-1.2, -0.3, p.y - uDriftAt.x) * sin(q.x + 1.7 * sin(q.y * 0.6)) * sin(q.y * 1.3 + 1.1 * sin(q.x * 0.7));
+    return mix(c, uDrift.rgb * (light + 0.035), (1.0 - exp(-uDrift.w * d * sum * drift)) * smoothstep(240.0, 70.0, d));
+  }
+  vec3 vivid(vec3 c) { return max(mix(vec3(dot(c, vec3(0.3, 0.56, 0.14))), c, 1.0 + uVivid), 0.0); }`;
+
 export const FINISH = /* glsl */`
   ${FILM}
   uniform float uFog, uTime;
@@ -150,8 +180,12 @@ export const FINISH = /* glsl */`
   // Fargen på vannet den veien du ser: lyst mot månen og flaten, og svart nedover. Alt langt unna går i ett med det, så du ser omrisset av det som er foran.
   vec3 waterAt(vec3 way) {
     float up = way.y * 0.5 + 0.5, down = clamp(-cameraPosition.y / 14.0, 0.0, 1.0);
-    vec3 c = mix(vec3(0.0015, 0.008, 0.014), vec3(0.012, 0.056, 0.08), pow(up, 2.6) * (1.0 - 0.35 * down));
-    c += vec3(0.04, 0.125, 0.145) * pow(max(dot(way, normalize(vec3(0.33, 0.62, -0.86))), 0.0), 5.0) * (1.0 - 0.4 * down);
+    vec3 c = mix(vec3(0.003, 0.012, 0.034), vec3(0.01, 0.1, 0.125), pow(up, 2.2) * (1.0 - 0.35 * down)); // dypblått ned og grønnblått opp
+    c += vec3(0.05, 0.19, 0.2) * pow(max(dot(way, normalize(vec3(0.33, 0.62, -0.86))), 0.0), 5.0) * (1.0 - 0.4 * down);
+    // Månestrålene står som en vifte ned fra flaten.
+    vec3 moon_ = normalize(vec3(0.33, 0.62, -0.86)), side_ = normalize(cross(moon_, vec3(0.0, 1.0, 0.0)));
+    float turn_ = atan(dot(way, side_), dot(way, cross(side_, moon_))), rays_ = sin(turn_ * 13.0 + uTime * 0.11) * sin(turn_ * 31.0 - uTime * 0.17) + 0.6 * sin(turn_ * 7.0 - uTime * 0.05);
+    c *= 1.0 + 0.3 * rays_ * smoothstep(-0.1, 0.75, dot(way, moon_)) * smoothstep(1.0, 0.93, dot(way, moon_));
     return c * uDeep;
   }
   vec3 inSea(vec3 c, vec3 p) {
@@ -159,12 +193,19 @@ export const FINISH = /* glsl */`
     vec3 to = p - cameraPosition; float d = length(to);
     return c + waterAt(to / max(d, 0.01)) * (1.0 - exp(-pow(d * 0.05, 1.35)));
   }
+  ${SETTLE}
   vec3 finish(vec3 c) {
     c = film(c);
-    c *= mix(uShade, uGrade, smoothstep(0.0, 0.3, dot(c, vec3(0.33))));
+    c = vivid(c * mix(uShade, uGrade, smoothstep(0.0, 0.3, dot(c, vec3(0.33)))));
     // Litt korn, så mørke flater ikke får synlige striper.
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     return max(c + (grain - 0.5) * c * 0.02 + (grain - 0.5) / 2000.0, 0.0);
+  }
+  // For flater som står i rommet: p er stedet, og light er lyset som faller på den.
+  uniform vec4 uBlast;
+  vec3 finish(vec3 c, vec3 p, vec3 light) {
+    if (uBlast.w > 0.0) { vec3 to = p - uBlast.xyz; c = (c * (1.0 + 2.5 * uBlast.w / (1.0 + 0.5 * dot(to, to))) + dot(c, vec3(0.5)) / (light + 0.35) * vec3(1.0, 0.45, 0.14) * uBlast.w / (1.0 + 0.16 * dot(to, to))); }
+    return finish(settle(c, p, 0.02 + min(light, 1.6)));
   }`;
 
 // Skyggene fra skyene, som driver over gresset om dagen.
@@ -175,10 +216,10 @@ export const CLOUDS = /* glsl */`
 const LAMPS = '0.8'; // hvor sterkt lyset fra Blender er mot lyset i lys.js
 
 // Vegger, gulv og tak. baked er to bilder med ferdig lys, se gulerom.js. Uten dem ligger lyset i hjørnene.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, crown = 0, ponds = 0, polish = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss }, ...(baked && { uBaked: { value: baked[0] }, uBlink: { value: baked[1] } }) },
-    defines: { DAMP: damp, ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    defines: { DAMP: damp, ...(gloss && ponds && { PONDS: ponds.toFixed(2) }), ...(polish && { POLISH: '' }), ...(crown && { CROWN: crown.toFixed(2) }), ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       #ifdef BAKED
         attribute vec2 uv1;
@@ -320,6 +361,11 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #ifdef BAKED
           vLight = fromPicture();
         #endif
+        #ifdef CROWN // veggen forsvinner i mørket øverst, lenger ned noen steder enn andre
+          vec4 murk_ = texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.13, vWorld.y * 0.045));
+          float left_ = 1.0 - smoothstep(CROWN - 0.9, CROWN + 0.95, vWorld.y + 1.5 * (murk_.r - 0.5) + 0.7 * (murk_.g - 0.5));
+          vLight *= left_ * left_;
+        #endif
         vec3 c = texture2D(uMap, vUv).rgb;
         #ifdef RELIEF
           float h = dot(c, vec3(0.33));
@@ -345,6 +391,27 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             soil = mix(soil * (1.0 - 0.45 * step(0.62, luck.x) * smoothstep(size_ * 1.5, size_, length(off_ - vec2(0.02, 0.05)))), vec3(0.2, 0.17, 0.17) * (0.7 + 0.5 * luck.y) * (1.0 - 1.3 * off_.y / size_ * 0.35), stone);
             soil *= mix(vec3(1.0), vec3(0.78, 0.6, 1.25), uDay); // sola farger bakken grønn lenger nede, men ikke jorda
             c = mix(c, soil, 0.94 * trail);
+          }
+          // Blomsterjordene utenfor kraftfeltet: rader med tulipaner, én farge i hver stripe og en ny retning på hver jord.
+          vec2 off = max(vec2(3.0) - vWorld.xz, vWorld.xz - vec2(${WORLD.toFixed(1)} - 3.0)); float beyond_ = max(off.x, off.y);
+          if (beyond_ > 5.0 && uDay > 0.0) {
+            vec2 plot = floor((vWorld.xz + 7.0) / 21.0), in_ = fract((vWorld.xz + 7.0) / 21.0);
+            vec2 luck_ = fract(sin(vec2(dot(plot, vec2(12.9, 78.2)), dot(plot, vec2(39.3, 11.1)))) * 43758.5);
+            float row = (luck_.x > 0.5 ? vWorld.x : vWorld.z) + 0.25 * sin((vWorld.x + vWorld.z) * 0.15), band = floor(row / 2.6), line_ = fract(row / 2.6);
+            float pick = fract(sin(band * 12.7 + luck_.y * 40.0) * 437.5), thick_ = 0.7 + 0.6 * texture2D(uNoise, vWorld.xz * 0.9).g;
+            vec3 bloom = pick < 0.24 ? vec3(0.42, 0.05, 0.035) : pick < 0.66 ? vec3(0.5, 0.36, 0.09) : pick < 0.84 ? vec3(0.2, 0.26, 0.07) : vec3(0.52, 0.48, 0.32);
+            float edge_ = smoothstep(0.03, 0.06, min(min(in_.x, in_.y), min(1.0 - in_.x, 1.0 - in_.y)));
+            float sown = step(0.36, luck_.y) * edge_ * smoothstep(5.0, 7.0, beyond_) * smoothstep(0.1, 0.2, line_) * smoothstep(0.98, 0.9, line_);
+            c = mix(c, bloom * thick_ * 0.62, sown * 0.9 * uDay);
+          }
+          // Blomsterengene du går i: store flekker med én farge i hver. Samme regnestykke står i eng.js, der blomstene settes.
+          float eng_ = smoothstep(-0.1, 0.2, sin(vWorld.x * 0.31 + 1.3) * sin(vWorld.z * 0.27 + 0.4) + 0.45 * sin(vWorld.x * 0.63 - vWorld.z * 0.52)) * (1.0 - trail) * step(beyond_, 0.0);
+          if (eng_ > 0.0 && uDay > 0.0) {
+            float far_ = smoothstep(4.0, 16.0, distance(vWorld, cameraPosition)), kind_ = fract(floor((vWorld.x + 0.5 * vWorld.z + 40.0) / 9.0) * 0.4);
+            vec3 petal_ = kind_ < 0.1 ? vec3(0.5, 0.05, 0.03) : kind_ < 0.3 || kind_ > 0.7 ? vec3(0.6, 0.6, 0.42) : vec3(0.6, 0.45, 0.06);
+            vec2 cell_ = floor(vWorld.xz * 6.5), at_ = fract(vWorld.xz * 6.5) - 0.5; vec2 toss_ = fract(sin(vec2(dot(cell_, vec2(12.9, 78.2)), dot(cell_, vec2(39.3, 11.1)))) * 43758.5) - 0.5;
+            float dot_ = smoothstep(0.24, 0.16, length(at_ - toss_ * 0.5)) * step(toss_.x + 0.5, 0.62);
+            c = mix(c, petal_ * vec3(1.15, 0.85, 1.5) * (0.75 + 0.5 * toss_.y), eng_ * uDay * mix(dot_ * 0.8, 0.12 + 0.38 * smoothstep(0.35, 0.65, texture2D(uNoise, vWorld.xz * 0.45).r), far_));
           }
         #endif
         #if (defined(OUTDOORS) && PAINT == 0) || defined(FINER) // nær deg legges bakken på en gang til, i mindre målestokk og vridd, så den ikke er uskarp
@@ -434,6 +501,13 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #ifdef GLOSS
           float damp = smoothstep(0.02, 0.4, vPool) * smoothstep(0.3, 0.55, stain.b + 0.4 * vPool) * step(-0.05, vWorld.y); // vått rundt bassengene
           c *= 1.0 - 0.38 * damp;
+          #ifdef PONDS
+            // Dammer der gulvet er lavest. De har en våt, mørk kant, og er helt blanke i midten.
+            float low_ = stain.b * 0.62 + texture2D(uNoise, vWorld.xz * 0.19 + 0.37).r * 0.38 - 0.07 * (h - 0.2);
+            float pond = smoothstep(1.0 - PONDS, 1.025 - PONDS, low_) * step(-0.05, vWorld.y) * uFine;
+            c *= (1.0 - 0.4 * smoothstep(0.93 - PONDS, 1.0 - PONDS, low_)) * (1.0 - 0.4 * pond);
+            damp = max(damp, pond);
+          #endif
         #endif
         #if defined(OUTDOORS) && PAINT == 0
           c *= mix(1.0, cloudShade(texture2D(uNoise, CLOUDS(vWorld.xz)).b), uDay);
@@ -475,6 +549,8 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             tilt += calm_ * (mid / from * rake * 0.4 * (vWorld.y < -0.05 ? 0.35 : 1.0) * smoothstep(0.3, 0.5, stain.b) + vec2(0.87, 0.48) * blown * 0.26);
             tilt *= clearly;
           }
+          float soaked = smoothstep(0.02, 0.75, vPool + 0.5 * (stain.g - 0.5)) * step(-0.05, vWorld.y); // sanden er våt og mørk rundt vannet
+          c *= 1.0 - 0.5 * soaked; tilt *= 1.0 - 0.6 * soaked;
           vec3 up_ = normalize(vec3(-tilt.x, 1.0, -tilt.y));
           // Midt på sanden er det like langt til alle ildfatene, så der er det skjæret gjennom kuppelen som tegner formene.
           const vec3 dome = vec3(0.52, 0.42, -0.74);
@@ -502,7 +578,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           spots_ *= c;
         #endif
         #ifdef SEA // månelyset som slipper ned gjennom flaten, i et nett som beveger seg
-          c *= vLight + vec3(0.05, 0.135, 0.165) * uDeep * (0.22 + max(normalize(cross(dFdx(vWorld), dFdy(vWorld))).y, 0.0)) * (0.7 + 2.6 * pow(max(1.0 - abs(net) * 5.0, 0.0), 2.0)) * smoothstep(-24.0, 0.0, vWorld.y);
+          c *= vLight + vec3(0.05, 0.135, 0.165) * uDeep * (0.22 + max(normalize(cross(dFdx(vWorld), dFdy(vWorld))).y, 0.0)) * (0.7 + 2.6 * pow(max(1.0 - abs(net) * 5.0, 0.0), 2.0)) * max(smoothstep(-24.0, 0.0, vWorld.y), 0.3);
         #else
         c *= vLight;
         #endif
@@ -519,6 +595,19 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             float fresnel = 0.05 + 0.95 * pow(1.0 - min(abs(ray.y), 1.0), 4.0);
             vec3 r = normalize(vec3(ray.x + (stain.b - 0.5) * 0.1, max(-ray.y, 0.03), ray.z + (stain.a - 0.5) * 0.1));
             c += min(around(r, 0.45), 0.4) * uGloss * uFine * fresnel * max(0.3 + 0.7 * smoothstep(0.4, 0.62, stain.g), damp) * 0.9; // resten av rommet, uskarpt
+            #ifdef PONDS
+              if (pond > 0.0) { // vann speiler skarpere, og det krusner seg så vidt
+                vec2 wrinkle = texture2D(uNoise, vWorld.xz * 0.6 + uTime * vec2(0.02, 0.013)).rg - 0.5;
+                r = normalize(vec3(ray.x + wrinkle.x * 0.05, max(-ray.y, 0.03), ray.z + wrinkle.y * 0.05));
+                fresnel = mix(fresnel, 0.12 + 0.88 * pow(1.0 - min(abs(ray.y), 1.0), 3.0), pond);
+                vec3 at_ = vWorld + r * 5.0 - cameraPosition; // bildet er tatt der du står, så retningen rettes for hvor dammen ligger
+                c += min(around(normalize(at_), 0.12) * 1.4, 0.55) * fresnel * pond;
+              }
+            #endif
+            #ifdef POLISH // polert dørk: vinduer, lyskjegler og vegger speiler seg på platene, og fugene bryter bildet
+              vec3 to_ = vWorld + normalize(vec3(ray.x, max(-ray.y, 0.03), ray.z) + vec3(h - 0.25, 0.0, stain.b - 0.5) * 0.07) * 7.0 - cameraPosition;
+              c += min(around(normalize(to_), 0.2) * 2.0, 0.6) * uGloss * (0.1 + 0.9 * pow(1.0 - min(abs(ray.y), 1.0), 2.5)) * smoothstep(0.01, 0.07, h) * (0.45 + 0.55 * smoothstep(0.35, 0.6, stain.g)) * 0.85;
+            #endif
             float far = (${HEIGHT.toFixed(2)} - vWorld.y) / r.y;
             vec2 hit = vWorld.xz + r.xz * far;
             vec4 lamp = texture2D(uGleam, hit / ${WORLD.toFixed(1)});
@@ -530,7 +619,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
               level *= lampOn(hit);
             #endif
             float open = smoothstep(0.004, 0.06, dot(vLight, vec3(0.33))) * smoothstep(11.0, 5.0, far);
-            c += lamp.rgb * free * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * smoothstep(0.02, 0.14, h) * 2.8;
+            c += lamp.rgb * free * level * uGloss * uFine * fresnel * open * max(0.35 + 0.65 * smoothstep(0.4, 0.62, stain.g), damp) * max(smoothstep(0.02, 0.14, h), damp) * 2.8;
             }
           }
         #endif
@@ -570,10 +659,17 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           f *= 1.0 - 0.45 * uDay; // fargen på husene er et spor, og skal synes på avstand om dagen
         #endif
         c = mix(c, haze, f);
+        #ifdef CROWN
+          c *= smoothstep(0.0, 0.3, left_);
+        #endif
         #ifdef SEA
           c = inSea(c, vWorld);
         #endif
-        gl_FragColor = vec4(finish(c), 1.0);
+        #ifdef CROWN
+          gl_FragColor = vec4(finish(c, vWorld, vLight * smoothstep(0.0, 0.3, left_)), 1.0);
+        #else
+          gl_FragColor = vec4(finish(c, vWorld, vLight), 1.0);
+        #endif
         #include <colorspace_fragment>
       }`,
     ...rest,
@@ -610,6 +706,21 @@ export function lampPanel(map) {
 
 export const MOON = [0.33, 0.38, -0.86]; // retningen til månen over havet
 
+// Havet sett ovenfra, helt ut til horisonten. Flaten på kartet og bakgrunnen bruker det samme, så du ikke ser hvor kartet slutter.
+// Bølgene er satt sammen av store og små mønstre som ligger på skrå for hverandre. Ellers ser du et rutenett når du faller fra himmelen.
+export const OCEAN = /* glsl */`
+  vec3 ocean(vec2 at, vec3 way, float d) {
+    vec2 across = vec2(0.8 * at.x - 0.6 * at.y, 0.6 * at.x + 0.8 * at.y), aslant = vec2(0.31 * at.x + 0.95 * at.y, -0.95 * at.x + 0.31 * at.y);
+    vec2 swell = texture2D(uNoise, across * 0.021 + uTime * vec2(0.004, 0.003)).rg + texture2D(uNoise, aslant * 0.057 - uTime * vec2(0.006, 0.004)).ba - 1.0;
+    vec2 small = texture2D(uNoise, at * 0.19 + uTime * vec2(0.012, 0.008)).rg - 0.5;
+    vec2 tilt = swell * 0.24 * exp(-d * 0.004) + small * 0.3 * exp(-d * 0.03);
+    vec3 n = normalize(vec3(tilt.x, 1.0, tilt.y)), moon = normalize(vec3(${MOON.join(', ')}));
+    float down = max(-way.y, 0.0), rim = pow(1.0 - clamp(dot(-way, n), 0.0, 1.0), 4.0);
+    vec3 c = vec3(0.0022, 0.0062, 0.0088) * (1.0 + 1.5 * swell.x) + vec3(0.016, 0.026, 0.036) * rim;
+    c += vec3(0.5, 0.62, 0.7) * 0.5 * pow(max(dot(reflect(way, n), moon), 0.0), 42.0);
+    return c + vec3(0.007, 0.012, 0.018) * exp(-down * 26.0);
+  }`;
+
 export function water() {
   return new THREE.ShaderMaterial({
     uniforms: shared,
@@ -630,13 +741,15 @@ export function water() {
       const vec3 MOON = vec3(${MOON.join(', ')});
       ${FINISH}
       ${AROUND}
+      ${OCEAN}
       void main() {
         vec2 wave = texture2D(uNoise, vWorld.xz * 0.19 + uTime * vec2(0.012, 0.008)).rg
                   + texture2D(uNoise, vWorld.zx * 0.31 - uTime * vec2(0.009, 0.014)).ba - 1.0;
         vec3 n = normalize(vec3(wave.x * 0.06, 1.0, wave.y * 0.06));
         vec3 toPoint = vWorld - cameraPosition;
         float d = length(toPoint);
-        if (!gl_FrontFacing) {
+        // Høyden på øyet avgjør, ikke gl_FrontFacing: den svarer feil når et hjørne ligger akkurat i øyets plan, og da ble en trekant foran deg tegnet nedenfra.
+        if (toPoint.y > 0.0) {
           // Nedenfra er flaten blank og urolig. Rett over deg ser du gjennom den, og lenger bort speiler den dypet.
           float up = toPoint.y / d;
           float shine = pow(clamp(0.5 + wave.x * 1.6 + wave.y, 0.0, 1.0), 3.0);
@@ -670,14 +783,13 @@ export function water() {
         c = mix(c, uFogColour * (0.02 + vLight * 0.55), f);
         float thick = mix(0.5, 0.86, min(vDeep, 1.0));
         if (uMoon > 0.0) {
-          // Månen ligger som en stripe over sjøen. Ellers er den svart, og så klar at du ser det som lyser der nede.
-          vec3 glint = reflect(toPoint / d, normalize(vec3(wave.x * 0.3, 1.0, wave.y * 0.3)));
-          c += vec3(0.5, 0.62, 0.7) * pow(max(dot(glint, MOON), 0.0), 60.0) * 0.55 * (1.0 - 0.5 * f);
-          thick = 0.35; f *= 0.6;
-          // Mot kanten av kartet går sjøen i ett med mørket.
+          // Månen ligger som en stripe over sjøen. Den er så klar at du ser det som lyser der nede, men mot kanten av kartet går den i ett med havet utenfor.
           vec2 off = abs(vWorld.xz - ${(WORLD / 2).toFixed(1)});
-          c *= smoothstep(28.0, 18.0, max(off.x, off.y));
-          if (toPoint.y < 0.0) c += vec3(0.007, 0.012, 0.018) * exp(toPoint.y / d * 26.0); // himmelen, helt ute mot kanten
+          float open = smoothstep(17.0, 29.0, max(off.x, off.y));
+          gl_FragColor = vec4(finish(ocean(vWorld.xz, toPoint / d, d)), max(mix(0.5, 0.96, fresnel), open));
+          #include <colorspace_fragment>
+          gl_FragColor.rgb /= gl_FragColor.a; // like lyst som havet utenfor, også der du ser ned i dypet
+          return;
         }
         gl_FragColor = vec4(finish(c), max(mix(thick, 0.96, fresnel), f));
         #include <colorspace_fragment>
@@ -688,7 +800,8 @@ export function water() {
 // --- Ting som alltid snur seg mot deg ---
 
 // Hver ting har et sted, en størrelse og et tilfeldig tall. Alle tegnes i én omgang.
-export function billboards(items, material) {
+// around er hvor langt ut fra stedet de kan nå, i meter. Er det oppgitt, hoppes de over når de er bak deg.
+export function billboards(items, material, around = 0) {
   const plane = new THREE.PlaneGeometry(1, 1);
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.index = plane.index;
@@ -699,7 +812,11 @@ export function billboards(items, material) {
   geometry.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap((i) => i.tint ?? [1, 1, 1, 0])), 4));
   geometry.instanceCount = items.length;
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = around > 0;
+  if (around) {
+    geometry.boundingSphere = new THREE.Sphere().setFromPoints(items.map(({ place }) => new THREE.Vector3(...place)));
+    geometry.boundingSphere.radius += around;
+  }
   return mesh;
 }
 
@@ -775,7 +892,7 @@ export function embers() {
 
 // Skjæret rundt en lampe. Blir sterkere når det er tåke i lufta.
 export function halo() {
-  return new THREE.ShaderMaterial({
+  return Object.assign(new THREE.ShaderMaterial({
     uniforms: shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */`
       uniform vec4 uLevels;
@@ -801,7 +918,7 @@ export function halo() {
         gl_FragColor = vec4(vTint.rgb * g * g * g * strength, 1.0);
         #include <colorspace_fragment>
       }`,
-  });
+  }), { alike: true }); // alle er like, så skjerming.js kan tegne dem sammen
 }
 
 // Lyset under en lampe, slik det synes i støvet. En kjegle uten bunn, lysest øverst. Den er smalere enn ruta, så den ikke stikker ut på den andre siden av veggen.
@@ -895,8 +1012,10 @@ export function mist() {
 }
 
 // Kraftfelt: sekskanter av lys. uPower går fra 1 til 0 når det slås av.
-export function field(colour = [0.2, 1, 0.45], strength = 1) {
+// open er for det som står fritt under himmelen: da blir det svakere oppover, og slutter uten en kant.
+export function field(colour = [0.2, 1, 0.45], strength = 1, { open = false } = {}) {
   return new THREE.ShaderMaterial({
+    defines: open ? { OPEN: '' } : {},
     uniforms: { ...shared, uPower: { value: 1 }, uColour: { value: new THREE.Vector3(...colour) }, uStrength: { value: strength } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */`
@@ -928,6 +1047,9 @@ export function field(colour = [0.2, 1, 0.45], strength = 1) {
         float edge = smoothstep(0.93, 1.0, vUv.y) + smoothstep(0.05, 0.0, vUv.y);
         float light = 0.05 + 0.5 * line * (0.35 + n) + 0.25 * wave + 0.12 * smoothstep(0.5, 0.75, n) + 0.4 * edge;
         light *= uPower >= 1.0 ? 1.0 : (1.0 - hole);
+        #ifdef OPEN
+          light = max(light - 0.4 * smoothstep(0.93, 1.0, vUv.y), 0.0) * pow(1.0 - smoothstep(0.1, 1.0, vUv.y + 0.35 * (n - 0.5)), 1.5) * smoothstep(1.0, 0.85, vUv.y);
+        #endif
         gl_FragColor = vec4(uColour * light * uStrength * smoothstep(0.0, 0.3, uPower) * (1.0 - 0.7 * uDay) * (1.0 - 0.94 * fogAmount(distance(vWorld, cameraPosition))), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -1022,7 +1144,7 @@ export function prop(colour, { glow = 0, light = [0.25, 0.3, 0.28], shine = 0.5,
         float pulse = 0.82 + 0.18 * sin(uTime * 2.2);
         c += uColour * uGlow * pulse * (0.45 + 0.9 * rim);
         c = mix(c, uFogColour * uLight * 0.6, fogAmount(distance(vWorld, cameraPosition)) * (uGlow > 0.0 ? 0.5 : 1.0));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vWorld, uLight), 1.0);
         #include <colorspace_fragment>
       }`,
     ...rest,
@@ -1097,7 +1219,12 @@ export function sky() {
         float back = 0.1 + 0.035 * sin(turn * 5.0 + 1.0) + 0.02 * sin(turn * 11.0);
         float front = 0.05 + 0.03 * sin(turn * 7.0 + 4.0) + 0.012 * sin(turn * 16.0);
         vec3 hill = mix(vec3(0.3, 0.75, 0.22), vec3(0.34, 0.16, 0.07), gold);
-        c = mix(c, hill * 1.05 + vec3(0.1, 0.16, 0.24) * (1.0 - gold), smoothstep(0.004, -0.004, w.y - back));
+        // Skogen på åsene: runde kroner, og tettere noen steder enn andre.
+        float crowns = texture2D(uNoise, vec2(turn * 3.1, 0.2)).r * 0.6 + texture2D(uNoise, vec2(turn * 8.7, 0.6)).g * 0.4, stand = smoothstep(0.42, 0.62, texture2D(uNoise, vec2(turn * 0.45, 0.8)).b);
+        float wood = back + stand * 0.034 * smoothstep(0.25, 0.75, crowns);
+        vec3 far_ = hill * 1.05 + vec3(0.1, 0.16, 0.24) * (1.0 - gold);
+        c = mix(c, mix(far_ * vec3(0.55, 0.72, 0.85), far_ * vec3(0.9, 0.98, 0.7), smoothstep(-0.02, 0.0, w.y - wood) * crowns), stand * smoothstep(0.004, -0.004, w.y - wood));
+        c = mix(c, far_ * (0.86 + 0.28 * texture2D(uNoise, vec2(turn * 1.3, w.y * 7.0)).r), smoothstep(0.004, -0.004, w.y - back));
         return mix(c, hill * (0.65 + 3.0 * max(w.y, 0.0)), smoothstep(0.004, -0.004, w.y - front));
       }
       void main() {

@@ -20,11 +20,11 @@ export class Throwing {
     this.flying = [];
     this.was = { L: false, R: false };
     this.clicked = false;
-    this.targets = []; // { position, radius, hit(retning) }
+    this.targets = []; // { position, radius, hit(retning) }. Har målet aimed(fra), får det hjelp bare når den svarer ja, og da går det foran de andre
     this.thrown = 0;
     this.busy = null; // hånden som er opptatt med noe annet, som et jernrør
-    this.click = (e) => { if (e.button === 0 && document.pointerLockElement) this.clicked = true; };
-    this.key = (e) => { if (e.code === 'KeyT' && !e.repeat) this.clicked = true; };
+    this.click = (e) => { if (e.button === (game.clickShoots ? 2 : 0) && document.pointerLockElement) this.clicked = true; }; // skyter venstre knapp, kaster høyre
+    this.key = (e) => { if ((e.code === 'KeyT' || e.code === 'KeyE') && !e.repeat && !e.metaKey && !e.ctrlKey && game.running && !game.light) this.clicked = true; };
     addEventListener('mousedown', this.click);
     addEventListener('keydown', this.key);
   }
@@ -58,11 +58,12 @@ export class Throwing {
     return out;
   }
 
-  take(side) {
+  // quiet er når du får en ny i hånden av deg selv.
+  take(side, quiet = false) {
     const mesh = this.make();
     this.group.add(mesh);
     this.held[side] = mesh;
-    this.game.sound?.once('bit');
+    if (!quiet) this.game.sound?.once('nottgrep');
     return mesh;
   }
 
@@ -98,7 +99,9 @@ export class Throwing {
       }
     } else {
       const mesh = this.held.mus;
-      if (mesh) mesh.position.set(0.24, -0.2, -0.55).applyMatrix4(game.camera.matrixWorld);
+      if (mesh) mesh.position.set(0.32, -0.3, -0.8).applyMatrix4(game.camera.matrixWorld);
+      if (mesh || game.carried === this.carried) game.carried = mesh; // så hånden synes, se skjermhender.js
+      this.carried = mesh;
       if (this.clicked) {
         if (mesh) {
           this.held.mus = null;
@@ -122,7 +125,9 @@ export class Throwing {
         const to = v.copy(t.position).sub(mesh.position);
         const far = Math.hypot(to.x, to.z);
         const off = Math.abs(flat.angleTo(new THREE.Vector2(to.x, to.z)));
-        if (far < 22 && off < HELP + 0.5 / Math.max(1, far) && (!best || off < best.off)) best = { off, far, to: to.clone(), t };
+        const wanted = t.aimed?.(mesh.position);
+        if (wanted === false) continue;
+        if (far < 22 && off < HELP + 0.5 / Math.max(1, far) && (!best || (wanted && !best.t.aimed) || (off < best.off && Boolean(wanted) === Boolean(best.t.aimed)))) best = { off, far, to: to.clone(), t };
       }
       if (best) {
         const quick = Math.max(9, flat.length());
@@ -133,12 +138,16 @@ export class Throwing {
     this.flying.push({ mesh, speed, left: 5, before: mesh.position.clone() });
   }
 
+  // Lyden når den treffer det du siktet på.
+  lands(at) { this.game.sound?.from(this.sound, at.toArray(), { level: 1.6, rate: 0.93 + 0.14 * Math.random(), reach: 5 }); }
+
   fly(delta) {
     for (const f of [...this.flying]) {
       f.left -= delta;
       f.before.copy(f.mesh.position);
       f.speed.y -= FALL * delta;
       f.mesh.position.addScaledVector(f.speed, delta);
+      f.mesh.position.y += 0.5 * FALL * delta * delta; // så den følger samme bue uansett hvor mange bilder i sekundet det er
       f.mesh.rotation.x += this.spin * delta;
       f.mesh.rotation.z += this.spin * 0.6 * delta;
       const at = f.mesh.position;
@@ -150,7 +159,7 @@ export class Throwing {
         if (done || t.position.distanceTo(f.before.clone().addScaledVector(path, k)) > t.radius) continue;
         t.hit(f.speed, f.before.clone().addScaledVector(path, k), f);
         f.hit = true;
-        this.game.sound?.from(this.sound, at.toArray(), { level: 1.6, reach: 5 });
+        this.lands(at, f);
         done = true;
       }
       const low = this.floor(at.x, at.z, at.y + 0.6);
