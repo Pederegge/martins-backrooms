@@ -22,6 +22,7 @@ const HINTS = [
   { k: 'liv', at: ['arena', 'boss', 'halls'], near: 'kort', says: 'The ape is in trouble! Send in the extra life', when: (d, hand) => d.h <= 2 && holds(hand, 'liv'), acts: ['liv'] },
   { k: 'dra', at: ['arena', 'boss'], near: 'kort', says: 'Drag a monster onto the sand. The ape has to fight it', when: (d, hand) => hand.some((k) => k?.startsWith('a_')), acts: PLAYS },
   { k: 'kort', at: ['halls'], near: 'kort', says: 'Tap a card, then tap the map where it should happen', when: () => true, acts: PLAYS },
+  { k: 'spak', at: ['arena'], near: 'spak', says: 'Pull the lever for more monsters. Let go before the ape gets hit', when: (d) => fights(d) && Boolean(d.x.q), acts: ['trygt'] },
   { k: 'oyne', at: ['arena', 'boss', 'build'], near: 'bytte', says: 'Tap the TV to see it big', when: (d) => fights(d) && !globalThis.document?.querySelector('#oyne')?.hidden, acts: ['oyne'] },
   { k: 'opp', at: ['build'], near: 'kart', says: 'Tap a tower to make it stronger', when: (d) => (d.x.d ?? []).some((o) => o[6] && o[6] <= d.x.g[2]), acts: ['opp'] },
   { k: 'sti', at: ['build'], near: 'kort', says: 'Drag a monster onto a path. Harder waves bring more viewers', when: (d, hand) => d.n > 0 && !fights(d) && hand.some((k) => k?.startsWith('a_')), acts: PLAYS },
