@@ -188,8 +188,13 @@ export function ruin(piles, x0, z0, x1, z1, floors, seed, { high = 3.3, low = 0,
     if (door && whole) ring.splice(1, 0, [d0, y0], [d0 - 0.12, y0 + 0.7], [d0 + 0.18, y0 + 1.5], [mix(d0, d1, 0.4), y0 + 2.25], [mix(d0, d1, 0.7), y0 + 2.05], [d1 + 0.1, y0 + 1.3], [d1, y0]);
     if (solid) {
       // Hullene i veggen: vinduene, og det granaten tok.
-      const gaps = shot ? (whole && !door ? [[long * (0.35 + 0.3 * roll(k)) - 0.85, long * (0.35 + 0.3 * roll(k)) + 0.85, y0 + 0.62, y0 + 2.3]] : [])
-        : wide.filter(([p, q]) => whole || Math.min(edgeAt(p), edgeAt(q), edgeAt((p + q) / 2)) >= lintel + 0.3).map(([p, q]) => [p, q, sill, lintel]);
+      const gaps = shot ? (whole && !door ? [[long * (0.35 + 0.3 * roll(k)) - 0.72, long * (0.35 + 0.3 * roll(k)) + 0.72, y0 + 0.76, y0 + 2.2]] : [])
+        : wide.filter(([p, q]) => whole || Math.min(edgeAt(p), edgeAt(q), edgeAt((p + q) / 2)) >= lintel + 0.3).map(([p, q]) => [p - 0.15, q + 0.15, sill, lintel]); // litt bredere enn karmen, ellers må du treffe på noen centimeter for å komme inn
+      // Karmen er et sted å sette foten, så du kommer inn av vinduet uten å falle ned igjen. ledge er ikke noe tak for den som står under.
+      for (const [p, q, y] of gaps) {
+        const [from, to] = [spot(p, 0, 0.15), spot(q, 0, 0.15)], out = 0.46;
+        solid.floors.push({ x0: Math.min(from[0], to[0]) - Math.abs(uz) * out, x1: Math.max(from[0], to[0]) + Math.abs(uz) * out, z0: Math.min(from[2], to[2]) - Math.abs(ux) * out, z1: Math.max(from[2], to[2]) + Math.abs(ux) * out, at: () => y, ledge: true });
+      }
       const cuts = [...new Set([...Array.from({ length: 13 }, (_, i) => (i / 12) * long), ...gaps.flatMap(([p, q]) => [p, q]), ...(door && whole ? [d0, d1] : [])])].sort((p, q) => p - q);
       let last = null;
       for (let i = 1; i < cuts.length; i++) {

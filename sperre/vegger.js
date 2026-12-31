@@ -139,7 +139,7 @@
           if (!hit) out.floor.push([x, low, z, part, 9, '-']);
           else { const over = hit[0] - 0.6; if (over > 0.22) out.floor.push([x, low, z, part, over, nameOf(hit)]); else if (over < -0.2) out.sunk.push([x, low, z, part, -over, nameOf(hit)]); }
         }
-        { stand(g, x, low, z); const roof = b.headroomAt?.(x, z) ?? Infinity, hit = roof - low < 9 || b.climb ? cast(x + 0.013, low + EYES, z + 0.017, 0, 1, 0, 4, 2) : null; if (hit && hit[2] > 0.5 && roof > low + EYES + hit[0] + 0.3) out.roof.push([x, low, z, part, +(low + EYES + hit[0]).toFixed(2), nameOf(hit), hit[1]]); }
+        { stand(g, x, low, z); const roof = b.headroomAt?.(x, z) ?? Infinity, hit = roof - low < 9 || b.climb ? cast(x + 0.013, low + EYES, z + 0.017, 0, 1, 0, 4, 2) : null; if (hit && hit[2] > 0.5 && roof > low + EYES + hit[0] + 0.3 && !b.solidAt?.(x, low + EYES + hit[0] + 0.15, z)) out.roof.push([x, low, z, part, +(low + EYES + hit[0]).toFixed(2), nameOf(hit), hit[1]]); }
         const thing = inside(x, low + EYES, z); if (thing) out.inside.push([x, low, z, part, 0, thing[0], thing[1]]);
         for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const [a, c] = [i + di, j + dj], [ax, az] = [a * step + OFF, c * step + OFF];
