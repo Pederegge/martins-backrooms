@@ -248,9 +248,27 @@ function markHead(mesh, neck) {
   geometry.setAttribute('head', new THREE.BufferAttribute(head, 1));
 }
 
-// Hodet slik det er akkurat nå, som en egen, løs form. Origo er i halsen.
-export function looseHead(figure) {
-  const { Hode } = figure.bones;
+// Hvor mye hvert punkt hører til en knokkel og det som henger i den. Hodet er alt regnet ut.
+const shares = new WeakMap();
+function shareOf(mesh, name) {
+  const { geometry, skeleton } = mesh;
+  if (name === 'Hode') return geometry.attributes.head;
+  if (!shares.has(geometry)) shares.set(geometry, {});
+  const known = shares.get(geometry);
+  if (known[name] !== undefined) return known[name];
+  const at = skeleton?.bones.findIndex((b) => b.name === name) ?? -1;
+  if (at < 0) return known[name] = null;
+  const own = new Set();
+  skeleton.bones[at].traverse((b) => own.add(skeleton.bones.indexOf(b)));
+  const { skinIndex, skinWeight, position } = geometry.attributes;
+  const share = new Float32Array(position.count);
+  for (let i = 0; i < share.length; i++) for (let k = 0; k < 4; k++) if (own.has(skinIndex.getComponent(i, k))) share[i] += skinWeight.getComponent(i, k);
+  return known[name] = new THREE.BufferAttribute(share, 1);
+}
+
+// Hodet slik det er akkurat nå, som en egen, løs form. Origo er i halsen. Med et annet navn er det en arm, og da er origo i skulderen.
+export function looseHead(figure, name = 'Hode') {
+  const Hode = figure.bones[name];
   if (!Hode) return null;
   const bone = new THREE.Bone();
   const neck = Hode.getWorldPosition(new THREE.Vector3());
@@ -260,7 +278,8 @@ export function looseHead(figure) {
   for (const mesh of figure.meshes) {
     const { geometry } = mesh;
     if (!mesh.material.visible || !mesh.visible) continue; // panser som er slått av, og den andre utgaven av bamsen
-    const { head, position, normal, uv, color } = geometry.attributes;
+    const { position, normal, uv, color } = geometry.attributes;
+    const head = mesh.isSkinnedMesh ? shareOf(mesh, name) : null;
     if (!head || !geometry.index) continue;
     const { index } = geometry;
     const from = new Map();
