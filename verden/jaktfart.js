@@ -283,7 +283,7 @@ export class Rush {
     if (this.shocked) return;
     this.shocked = SHOCK;
     game.shudder?.(1, 260);
-    game.flat?.(what === 'laser' ? 'sjokk' : 'stot', 0.8);
+    game.flat?.(what === 'laser' ? 'sjokk' : 'dunk', 0.8);
     game.spark(game.head.clone().setY(game.head.y - 0.4), 24);
     if (++this.zaps >= LIMIT && rules().tough >= 1) { this.stop(); this.hurt(what, from); return; }
     const p0 = this.safe?.p;

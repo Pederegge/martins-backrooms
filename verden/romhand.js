@@ -134,7 +134,8 @@ export class RoofHand {
   // from er der armen kommer ut av taket, og at er midt under håndflaten. curl er -0,5 når hånden er åpen, og 1 når den holder noe.
   show(from, at, curl, time, delta, flat = 0) {
     if (!this.fingers) return;
-    this.root.visible = true;
+    this.root.visible = !this.rests;
+    if (this.rests) return;
     const { uCurve } = this.arm.material.uniforms;
     this.arm.material.uniforms.uClock.value = this.fist.uniforms.uClock.value = time;
     const wrist = this.wrist ??= V();

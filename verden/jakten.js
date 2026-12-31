@@ -171,16 +171,32 @@ export class Flight {
     // Hendene fra taket slår bare på dekkene, og aldri mens en av dem holder en venn eller dere slåss.
     const slams = !this.peril && !brawls.on && !rush.flight && !game.slings?.held && this.taken.has('pip') && ((this.s > MARK.bru + 1 && this.s < MARK.skjerm) || (this.s > MARK.topp && this.s < MARK.svev2) || (this.s > MARK.fabrikk + 1 && this.s < MARK.band - 1));
     if (game.giants) game.giants.uniforms.uLit.value = 1; // lampene henger rett over dem
-    if (game.giants) Object.assign(game.giants, { indoors: this.over ? 0 : 27, palms: this.palms });
+    if (game.giants) Object.assign(game.giants, { indoors: 27, palms: this.palms });
     if (game.giants) game.giants.gone = slams ? Math.min(game.giants.gone, 0) : Math.max(game.giants.gone, 1.2);
+    // Hendene tegnes bare når de skal noe, og litt etter, til de er oppe i taket igjen.
+    this.busy = slams || this.peril || this.reaching ? 1.6 : (this.busy ?? 0) - delta;
+    for (const o of this.palms) o.rests = this.busy <= 0;
     if (!this.over && this.s > MARK.studio - 0.5) this.finish();
     if (this.active) { this.beats(delta); this.threat(delta); brawls.update(delta); if (!game.trip) this.hunt(delta); if (!game.trip) this.snatch(delta); }
     this.bites = false;
     this.fly(delta);
     this.crew(delta);
+    this.ink();
     this.sets.update(delta, this);
     this.ring.material.uniforms.uTime.value = this.time;
     if (game.inVR) for (const [side, h] of Object.entries(game.hands())) if (h) (this.fists[side] ??= V()).copy(h.position);
+  }
+
+  // Streken rundt figurene koster like mye som figuren selv, så bare de som er nær nok til at den synes, har den.
+  ink() {
+    const { head } = this.game;
+    const near = [...(this.quest.friends?.mates ?? []).map((m) => m.chimp), ...this.brawls.crew.map((c) => c.own)].filter((o) => o?.figure?.meshes);
+    for (const o of near) {
+      const lined = gap(o, head) < (o.lined === false ? 3.4 : 4);
+      if (lined === o.lined) continue;
+      o.lined = lined;
+      for (const m of o.figure.meshes) if (m.name.endsWith(' strek')) m.visible = lined;
+    }
   }
 
   // Dere er ved kontrollrommet. Herfra går vennene som ellers.
@@ -339,6 +355,7 @@ export class Flight {
     if (away > CHASE.most) want = CHASE.quick;
     if (held) want = clamp((away - CHASE.waits) * 1.5, -3, 3); // den venter, og ser på
     if (game.slings?.held || rush.slowed) want *= 0.5;
+    if (game.slings?.held) want = Math.min(want, 1.5 * (away - 4)); // henger du i et tau, puster den deg i nakken, men tar deg først når du slipper
     // Faller du, mister den deg av syne en stund. Et fall skal koste tid, ikke hele jakten.
     if (rush.falls !== this.fell) { this.fell = rush.falls; chase.lost = 2.4; }
     if ((chase.lost = (chase.lost ?? 0) - delta) > 0) { chase.s = Math.min(chase.s, this.s - 6.5); chase.speed = want = 0; }

@@ -142,21 +142,26 @@ export function buildSets(parent, quest) {
     const { world } = game;
     if (!world?.group) return;
     if (!hidden) {
-      hidden = { west: [], east: [] };
-      const [box, m] = [new THREE.Box3(), new THREE.Matrix4()];
+      hidden = { west: [], east: [], jars: [] };
+      const box = new THREE.Box3();
+      const low = ({ index, attributes: { place } }) => { if (!place || (index?.count ?? 0) < 90) return false; for (let i = 0; i < place.count; i++) if (place.getY(i) > 2.5) return false; return true; };
+      const alive = (o, root) => { for (let p = o; p && p !== root; p = p.parent) if (p.isBone || p.isSkinnedMesh || p.name === 'Skjelett') return true; return false; };
       for (const root of [world.group, quest.group]) root.traverse((o) => {
-        if (!o.isMesh || o.isSkinnedMesh || !o.frustumCulled || o.geometry.isInstancedBufferGeometry || o.parent !== root && !o.matrixWorld.equals(m)) return;
+        if (!o.isMesh || alive(o, root)) return;
+        const [ox, oz] = [o.matrixWorld.elements[12], o.matrixWorld.elements[14]];
+        if (o.geometry.isInstancedBufferGeometry || !o.frustumCulled) { if (ox > 0.5 && ox < 27 && oz > 0.5) hidden.west.push(o); else if (root === world.group && low(o.geometry)) hidden.jars.push(o); return; }
         o.geometry.boundingBox ?? o.geometry.computeBoundingBox();
         box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
-        if (box.max.x <= 28.3 && box.max.x - box.min.x > 1) hidden.west.push(o); else if (box.min.x >= 43.5 && box.min.z >= 15.5 && box.max.z <= 44) hidden.east.push(o);
+        if (box.max.x <= 28.3 && box.max.x > 0.5) hidden.west.push(o); else if (box.min.x >= 43.5 && box.min.z >= 15.5 && box.max.z <= 44) hidden.east.push(o);
       });
-      for (const o of [...hidden.west, ...hidden.east]) o.userData.shown = o.visible;
     }
     const { x, z } = game.head;
     const up = !over && !game.trip && feet > 3 && x > 28;
     const [west, east] = [!(up && !(z > 51 && x < 41)), !(up && x < 56)];
-    if (west !== hidden.w) { hidden.w = west; for (const o of hidden.west) o.visible = west && o.userData.shown; }
-    if (east !== hidden.e) { hidden.e = east; for (const o of hidden.east) o.visible = east && o.userData.shown; }
+    if (west !== hidden.w) { hidden.w = west; for (const o of hidden.west) if (!o.userData.waits) o.layers.mask = Number(west); }
+    if (east !== hidden.e) { hidden.e = east; for (const o of hidden.east) if (!o.userData.waits) o.layers.mask = Number(east); }
+    const jars = !(!over && !game.trip && feet > 1.2 && x > 28); // glassene på gulvet i gangene, sett fra hallene
+    if (jars !== hidden.j) { hidden.j = jars; for (const o of hidden.jars) if (!o.userData.waits) o.layers.mask = Number(jars); }
     void s;
   };
   const ready = new THREE.TextureLoader().loadAsync(PICTURE).then((map) => {

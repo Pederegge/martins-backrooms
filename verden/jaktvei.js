@@ -53,7 +53,7 @@ const way = (() => { const [a, b] = [31.6 - 41, 47 - 33.5]; const l = Math.hypot
 export const RUN = { from: [41, 33.5], way };
 const WIRES = [[36.5, 14.8, 0, 1, 10], [36.5, 20.2, 0, 1, 10], ...[3.25, 8.25, 13.25].map((s, i) => [41 + way[0] * s, 33.5 + way[1] * s, way[0], way[1], 15 - 0.3 * i])];
 const [LONG, OVER] = [8.3, 6.6];
-export const wires = () => WIRES.map(([x, z, a, b, h], i) => ({ x, y: h + OVER, z, long: LONG, wide: 0.25, way: [a, b], phase: i * 1.7, thick: 0.034 }));
+export const wires = () => WIRES.map(([x, z, a, b, h], i) => ({ x, y: h + OVER, z, long: LONG, wide: 0.25, way: [a, b], phase: i * 1.7, thick: 0.034, hoist: 0.8 }));
 export const chains = [];
 export const lands = () => ['a', 'b', 'c', 'd', 'e'].map((k) => { const p = FLOORS[k]; return { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, h0: p.h }; });
 const at = (s) => [41 + way[0] * s, 33.5 + way[1] * s];
