@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Archery } from './bambusbue.js';
 import { CELL } from './bane.js';
-import { BASE, BENCH, CORE, FIRST_SLOT, LANES, TORCHES, VINES, castle, mow } from './borg.js';
+import { BASE, BENCH, CORE, DENS, FIRST_SLOT, LANES, TORCHES, VINES, castle, mow } from './borg.js';
 import { CastleNet } from './borgnett.js';
 import { Armoury, LEVELS } from './borgvaapen.js';
 import { WarMap } from './borgkart.js';
@@ -114,7 +114,7 @@ export class Survival extends Secret {
     this.core = { ...CORE, h: bane.earth(CORE.x, CORE.z) };
     this.group.add(castle(bane.scenery, fort));
     for (const t of POLES) bane.plant(t);
-    for (const w of RAILS) bane.raise(w);
+    for (const w of [...RAILS, ...DENS]) bane.raise(w);
     this.clear();
     this.net = new CastleNet(this);
     this.horde = new Horde(this, {
@@ -610,6 +610,8 @@ export class Survival extends Secret {
       f.hurt((1.2 + this.boost.sword) * (force > 1.1 ? 1.5 : 1) * (f.sticky ? STICKY : 1), push, 1.2);
     }
     this.struck(at);
+    if (this.armoury.sword) this.game.sound?.from('ftreff', at.toArray(), { level: 0.75, rate: 1.1 - 0.05 * this.armoury.sword, reach: 5 });
+    if (this.armoury.sword) this.game.ching?.(at, foe.life <= 0 ? 0.9 : 0.5); // stålet synger, høyest når den faller
     this.game.struck?.(foe.life, foe.full);
     this.armoury.flash();
     this.game.shudder?.(0.9, 90, 'R');
