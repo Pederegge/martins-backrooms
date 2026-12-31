@@ -8,7 +8,7 @@ import { Sliding, laid } from './sklietur.js';
 
 const [HALF, THICK] = [0.66, 0.07]; // bredden på renna til hver side, og godset
 const GROWS = 2.6;                  // sekunder den bruker på å vokse fram
-const SIDES = 10;
+const SIDES = 8;
 const [LOW, HIGH] = [0.2 * Math.PI, 0.8 * Math.PI]; // hvor langt opp sidene går. Lave sider, så du ser ned mens du sklir
 const WOOD = 0, BLOCKS = 1, STONE = 2, CHINA = 3, STEEL = 4, ICE = 5; // det renna er laget av
 
@@ -57,29 +57,35 @@ function shape({ path, long, count, foot }, free) {
   const frames = path.map((_, i) => cross(i, path));
   const on = (i, a, r) => { const { side, up } = frames[i]; return path[i].clone().addScaledVector(side, -Math.cos(a) * r).addScaledVector(up, HALF - Math.sin(a) * r); };
   let before = null;
-  for (let i = 0; i < path.length; i++) {
-    const { side, up } = frames[i];
-    const rows = [HALF, HALF + THICK].map((r, out) => Array.from({ length: SIDES + 1 }, (_, k) => {
-      const a = LOW + (k / SIDES) * (HIGH - LOW);
-      p.copy(on(i, a, r)); n.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)); if (out) n.negate();
-      return push(i * each, (k / SIDES) * 2 - 1, out ? 0.4 : 0);
-    }));
-    if (before) rows.forEach((row, k) => strip(before[k], row));
-    before = rows;
-  }
-  const every = Array.from({ length: path.length }, (_, i) => i);
+  // Innsiden er glatt, for den har du rett under deg. Utsiden og rørene har halvparten så mange ledd.
+  const wall = (r, out, sides, step) => {
+    let before = null;
+    for (let i = 0; i < path.length; i = i + step < path.length || i === path.length - 1 ? i + step : path.length - 1) {
+      const { side, up } = frames[i];
+      const row = Array.from({ length: sides + 1 }, (_, k) => {
+        const a = LOW + (k / sides) * (HIGH - LOW);
+        p.copy(on(i, a, r)); n.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)); if (out) n.negate();
+        return push(i * each, (k / sides) * 2 - 1, out ? 0.4 : 0);
+      });
+      if (before) strip(before, row);
+      before = row;
+    }
+  };
+  wall(HALF, 0, SIDES, 1);
+  wall(HALF + THICK, 1, 5, 2);
+  const every = Array.from({ length: path.length }, (_, i) => i).filter((i) => i % 2 === 0 || i === path.length - 1);
   const far = every.map((i) => i * each);
-  for (const a of [LOW, HIGH]) tube(every.map((i) => on(i, a, HALF + THICK / 2)), 0.075, 1, far);
-  tube(every.map((i) => on(i, Math.PI / 2, HALF + 0.24)), 0.1, 2, far, 7); // ryggen under
-  for (let i = 3; i < path.length - 2; i += 4) for (const a of [1, Math.PI - 1]) tube([on(i, Math.PI / 2, HALF + 0.24), on(i, a, HALF + 0.07)], 0.04, 2, [i * each], 4);
+  for (const a of [LOW, HIGH]) tube(every.map((i) => on(i, a, HALF + THICK / 2)), 0.075, 1, far, 5);
+  tube(every.map((i) => on(i, Math.PI / 2, HALF + 0.24)), 0.1, 2, far, 5); // ryggen under
+  for (let i = 3; i < path.length - 2; i += 6) for (const a of [1, Math.PI - 1]) tube([on(i, Math.PI / 2, HALF + 0.24), on(i, a, HALF + 0.07)], 0.04, 2, [i * each], 4);
   // Lamper langs kantene, og buer over deg innimellom.
-  for (let i = 4; i < path.length - 8; i += 5) for (const a of [LOW, HIGH]) lamp(on(i, a, HALF + 0.17), i * each, 0.07);
+  for (let i = 4; i < path.length - 8; i += 6) for (const a of [LOW, HIGH]) lamp(on(i, a, HALF + 0.17), i * each, 0.07);
   for (let i = 16; i < path.length - 22; i += 22) {
     const { side, up } = frames[i];
-    const arc = Array.from({ length: 13 }, (_, k) => { const a = (k / 12) * Math.PI; return path[i].clone().addScaledVector(side, -Math.cos(a) * (HALF + 0.75)).addScaledVector(up, HALF + Math.sin(a) * 1.75); });
-    for (const s of [0, 12]) tube([on(i, s ? HIGH : LOW, HALF), arc[s]], 0.05, 1, [i * each], 5);
-    tube(arc, 0.06, 1, [i * each], 6);
-    for (let k = 1; k < 12; k += 2) lamp(arc[k].clone().addScaledVector(up, 0.1), i * each, 0.09);
+    const arc = Array.from({ length: 11 }, (_, k) => { const a = (k / 10) * Math.PI; return path[i].clone().addScaledVector(side, -Math.cos(a) * (HALF + 0.75)).addScaledVector(up, HALF + Math.sin(a) * 1.75); });
+    for (const s of [0, 10]) tube([on(i, s ? HIGH : LOW, HALF), arc[s]], 0.05, 1, [i * each], 5);
+    tube(arc, 0.06, 1, [i * each], 5);
+    for (let k = 1; k < 10; k += 2) lamp(arc[k].clone().addScaledVector(up, 0.1), i * each, 0.09);
   }
   // To stolper opp fra kantene holder skiltet øverst, se show().
   {
@@ -90,7 +96,7 @@ function shape({ path, long, count, foot }, free) {
     tops.forEach((at) => lamp(at.clone().setY(at.y + 0.09), i * each, 0.1));
   }
   function lamp(at, d, r) {
-    const [rows, sides] = [3, 5];
+    const [rows, sides] = [2, 5];
     let last = null;
     for (let j = 0; j <= rows; j++) {
       const b = (j / rows) * Math.PI;

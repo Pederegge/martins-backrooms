@@ -170,7 +170,7 @@ async function build(bane, renderer) {
     for (let i = 0; i < 5; i++) bush(green, [cx + (i % 2 ? 0.9 : -0.9), h0 + (h1 - h0) * (i + 0.7) / 5.4 - 0.7, z0 + ((z1 - z0) * (i + 0.7)) / 5.4], 0.8, 4, n * 90 + i * 13);
   }
   for (const [n, [x, z, r, top, wide]] of CLIMBS.entries()) {
-    trunk(trunks, x, z, r, DOWN, top - 0.12, 200 + n, { sides: 20 });
+    trunk(trunks, x, z, r, DOWN, top - 0.12, 200 + n, { sides: 16 });
     wood.add(new THREE.CylinderGeometry(r + wide, r + wide - 0.12, 0.16, 12), new THREE.Matrix4().makeTranslation(x, top - 0.08, z), [0.9, 0.8, 0.66], 0.34);
     for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28; trunks.rod([x + Math.cos(a) * r * 0.8, top - 1.1, z + Math.sin(a) * r * 0.8], [x + Math.cos(a) * (r + wide * 0.8), top - 0.16, z + Math.sin(a) * (r + wide * 0.8)], 0.07, [0.9, 0.85, 0.76], 5); }
     for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.28 + n; bush(green, [x + Math.cos(a) * (r + wide + 0.5), top - 0.6 - roll(i), z + Math.sin(a) * (r + wide + 0.5)], 1.5, 5, n * 70 + i * 17); }
@@ -183,7 +183,9 @@ async function build(bane, renderer) {
     if (!free || around.some(([a, b]) => Math.hypot(a - x, b - z) < 6.4) || (Math.abs(x - 43) < 11 && z < 14) || Math.abs(x - 43 + (z - 5) * 0.17) < 4 + (60 - z) * 0.03 || ROPES.some((s) => Math.hypot(s.x - x, s.z - z) < 5)) continue;
     around.push([x, z]);
     const r = 0.8 + 1.1 * roll(i + 9);
-    trunk(trunks, x, z, r, DOWN, 62, i, { sides: 14 });
+    // De som står et stykke unna, er like runde med færre sider.
+    const close = DECKS.some(([x0, x1, z0, z1]) => x > x0 - 7 && x < x1 + 7 && z > z0 - 7 && z < z1 + 7);
+    trunk(trunks, x, z, r, DOWN, 62, i, { sides: close ? 12 : 9 });
     if (x > 3 && x < WIDE - 3 && z > 7 && z < LONG - 3) bane.trunks.push({ x, z, r: r * 1.05, top: 62, tree: true });
     for (let k = 0; k < 6; k++) {
       const a = roll(i * 3 + k) * 6.28;
@@ -214,7 +216,7 @@ async function build(bane, renderer) {
     for (let k = 0; k < 4; k++) leaf(green, k ? 'fern' : 'flower', [x, h, z], [Math.cos(k * 1.7 + i), 1.1, Math.sin(k * 1.7 + i)], 0.5 + 0.3 * roll(i + k), [0.9, 1, 0.75]);
   }
   // Et belte av løv under deg, med hull så du ser helt ned til elva.
-  for (let i = 0; i < 46; i++) bush(green, [-8 + 84 * roll(i * 1.9), -14 - 16 * roll(i * 3.1), -8 + 88 * roll(i * 2.3)], 5.5, 5, i * 31 + 4000, 0.55);
+  for (let i = 0; i < 24; i++) bush(green, [-8 + 84 * roll(i * 1.9), -14 - 16 * roll(i * 3.1), -8 + 88 * roll(i * 2.3)], 6.5, 4, i * 31 + 4000, 0.55);
   dwell(wood, trunks, green, bane);
 
   // Apekongen står på en pilar av stein. Vinrankene har vokst over ham.

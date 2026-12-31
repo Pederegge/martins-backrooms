@@ -50,13 +50,13 @@ export function forestFloor() {
     gl_FragColor = vec4(tone(throughAir(c * light * 1.5 + own, vP)), 1.0);`));
   // Undervegetasjonen: runde kroner, bregner sett ovenfra, og steiner langs elva.
   const pile = new Pile();
-  const ball = new THREE.IcosahedronGeometry(1, 1);
-  for (let i = 0; i < 150; i++) {
+  const ball = new THREE.SphereGeometry(1, 7, 3, 0, 6.2832, 0, 1.75); // du ser dem bare ovenfra
+  for (let i = 0; i < 125; i++) {
     const [x, z] = [-40 + 150 * roll(i * 1.3), -40 + 152 * roll(i * 2.1 + 5)];
     const wet = Math.abs(x - bend(z));
     if (wet < 13 - (i % 3)) continue;
     const s = 2.2 + 4.4 * roll(i * 3.7) ** 1.5, k = 0.65 + 0.6 * roll(i * 5.1);
-    for (const [dx, dz, r, up] of [[0, 0, 1, 0.9], [0.8, 0.3, 0.62, 0.55], [-0.6, 0.7, 0.66, 0.5]]) pile.add(ball.clone(), new THREE.Matrix4().makeRotationY(i + r * 5).scale(new THREE.Vector3(s * r, s * r * 0.75, s * r)).setPosition(x + dx * s, FLOOR + s * up, z + dz * s), [0.13 * k, 0.24 * k, 0.05 * k]);
+    for (const [dx, dz, r, up] of [[0, 0, 1, 0.9], [0.75, 0.35, 0.66, 0.6]]) pile.add(ball.clone(), new THREE.Matrix4().makeRotationY(i + r * 5).scale(new THREE.Vector3(s * r, s * r * 0.75, s * r)).setPosition(x + dx * s, FLOOR + s * up, z + dz * s), [0.13 * k, 0.24 * k, 0.05 * k]);
   }
   for (let i = 0; i < 46; i++) {
     const z = 2 + 96 * roll(i * 2.7), x = bend(z) + (i % 2 ? 1 : -1) * (5.2 + 2 * roll(i)), s = 0.7 + 1.5 * roll(i * 4.3);
@@ -81,39 +81,57 @@ const lay_ = (x, z) => Math.sin(x * 0.021 + 1.2) + Math.cos(z * 0.024 - 0.6) + 0
 const landAt = (i, j) => { const h = lay_((i + 0.5) * CELL, (j + 0.5) * CELL); return h < -0.35 ? 0 : h < -0.12 ? 1 : h > 1.35 ? 5 : roll(Math.floor(i / 3) * 7.1 + Math.floor(j / 3) * 3.3) < 0.3 ? 3 : roll(Math.floor(i / 4) * 5.3 + Math.floor(j / 4) * 9.7) < 0.35 ? 4 : 2; };
 const HUES = [[[0.05, 0.3, 0.62], [0.07, 0.38, 0.7]], [[0.86, 0.7, 0.36], [0.92, 0.77, 0.45]], [[0.16, 0.5, 0.14], [0.24, 0.58, 0.16]], [[0.85, 0.6, 0.1], [0.62, 0.66, 0.14]], [[0.09, 0.36, 0.14], [0.12, 0.42, 0.13]], [[0.5, 0.5, 0.56], [0.6, 0.6, 0.66]]];
 
+// Det flate landet er malt på havflaten ut fra et lite kart, for herfra ser du bare toppene. Bare fjell, trær, hus og båter er ekte klosser.
 export function blockLand() {
   const pile = new Pile();
-  const REACH = 48;
+  const [REACH, MANY, I0, J0] = [48, 96, -42, -41];
+  const land = new Uint8Array(MANY * MANY * 4);
   const box = (x, y, z, w, h, d, tint) => pile.box([x, y + h / 2, z], [w, h, d], { tint, under: false });
-  for (let i = -REACH; i < REACH; i++) for (let j = -REACH; j < REACH; j++) {
-    const [gi, gj] = [i + 6, j + 7];
+  for (let i = 0; i < MANY; i++) for (let j = 0; j < MANY; j++) {
+    const [gi, gj] = [i + I0, j + J0];
     const [x, z] = [(gi + 0.5) * CELL, (gj + 0.5) * CELL];
-    if (Math.hypot(i, j) > REACH) continue;
+    if (Math.hypot(i - REACH, j - REACH) > REACH) continue;
     const [kind, luck] = [landAt(gi, gj), roll(gi * 3.17 + gj * 7.31)];
     const top = [0, 1, 2, 2, 2.4, 3][kind] + (kind === 5 ? Math.floor(luck * 5 + (lay_(x, z) - 1.35) * 14) * 2.5 : 0);
     const hue = HUES[kind][(gi + gj) & 1].map((c) => c * (0.9 + 0.2 * luck));
-    const snow = kind === 5 && top > 19 ? [0.95, 0.96, 1] : hue;
-    if (kind) box(x, PLAY, z, CELL - 0.12, top, CELL - 0.12, snow);
-    if (kind === 4 && luck > 0.25) { box(x, PLAY + top, z, 0.9, 1.6, 0.9, [0.4, 0.22, 0.1]); box(x, PLAY + top + 1.6, z, 3.4, 2.2, 3.4, [0.1, 0.42, 0.16]); box(x, PLAY + top + 3.8, z, 2, 1.7, 2, [0.16, 0.52, 0.18]); }
-    if (kind === 2 && luck > 0.86) { // et hus med tak i to trinn
+    if (kind) land.set([...hue.map((c) => Math.min(255, Math.round(Math.sqrt(c) * 255))), 60 + top * 6], (j * MANY + i) * 4);
+    if (kind === 5 && top > 5) box(x, PLAY, z, CELL - 0.12, top, CELL - 0.12, top > 19 ? [0.95, 0.96, 1] : hue);
+    if (kind === 4 && luck > 0.62) box(x, PLAY + 1.4, z, 3.6, 3.6 + luck, 3.6, luck > 0.8 ? [0.1, 0.42, 0.16] : [0.16, 0.52, 0.18]);
+    if (kind === 2 && luck > 0.91) { // et hus med tak
       const wall = [[0.94, 0.9, 0.8], [0.9, 0.5, 0.35], [0.5, 0.7, 0.8]][Math.floor(luck * 91) % 3], roof = [[0.8, 0.14, 0.1], [0.1, 0.3, 0.65], [0.95, 0.55, 0.08]][Math.floor(luck * 57) % 3];
-      box(x, PLAY + top, z, 3.4, 2.4, 3, wall); box(x, PLAY + top + 2.4, z, 3.9, 0.9, 3.5, roof); box(x, PLAY + top + 3.3, z, 2.4, 0.9, 2.2, roof);
+      box(x, PLAY, z, 3.4, 3.4, 3, wall); box(x, PLAY + 3.4, z, 4, 1.4, 3.6, roof);
     }
-    if (kind === 0 && luck > 0.975) { box(x, PLAY + 0.1, z, 3.8, 0.8, 1.6, [0.8, 0.16, 0.1]); box(x, PLAY + 0.9, z, 0.2, 3.4, 0.2, [0.4, 0.22, 0.1]); box(x + 0.7, PLAY + 1.4, z, 1.3, 2.4, 0.12, [0.95, 0.94, 0.88]); }
+    if (kind === 0 && luck > 0.985) { box(x, PLAY + 0.1, z, 3.8, 0.9, 1.6, [0.8, 0.16, 0.1]); box(x + 0.4, PLAY + 1, z, 1.5, 2.8, 0.14, [0.95, 0.94, 0.88]); }
   }
+  const map = new THREE.DataTexture(land, MANY, MANY);
+  map.needsUpdate = true;
   const group = new THREE.Group();
   group.add(plain(pile.geometry(), '', /* glsl */`
-    // En tynn, mørk fuge rundt hver kloss, årer i treet, og litt lys på kanten.
+    // Årer i treet, og litt lys på kanten.
     vec4 e = texture2D(uNoise, vec2(p.x * 0.5, p.y * 0.06) + vP.yy * 0.1);
     c *= 0.86 + 0.28 * e.r;
     vec3 light = uSoft * (0.62 + 0.45 * n.y) + uSunny * max(dot(n, uWay), 0.0) * (0.55 + 0.45 * smoothstep(0.35, 0.6, texture2D(uNoise, p * 0.006 + uTime * 0.0015).r)); // skyene kaster skygge
     gl_FragColor = vec4(tone(throughAir(c * light, vP)), 1.0);`));
-  group.add(plain(field(30, PLAY + 0.05, 36, 640), '', /* glsl */`
+  const ground = plain(field(30, PLAY + 0.05, 36, 640), `uniform sampler2D uLand; vec4 landAt(vec2 q) { q -= vec2(${I0}.0, ${J0}.0); return any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(${MANY - 1}.0))) ? vec4(0.0) : texture2D(uLand, (q + 0.5) / ${MANY}.0); }`, /* glsl */`
+    vec2 cell = floor(p / 5.0), in_ = fract(p / 5.0); vec4 here = landAt(cell);
+    if (here.a > 0.1) {
+      // Fugen rundt klossen, årene i treet, og skyggen fra naboen når den er høyere og står mot sola.
+      vec2 to = sign(uWay.xz), near = mix(in_, 1.0 - in_, step(0.0, to)) * 5.0; float gap = min(min(in_.x, in_.y), min(1.0 - in_.x, 1.0 - in_.y)) * 5.0;
+      float tall = max((landAt(cell + vec2(to.x, 0.0)).a - here.a) * 42.0 - near.x, (landAt(cell + vec2(0.0, to.y)).a - here.a) * 42.0 - near.y);
+      vec4 e = texture2D(uNoise, vec2(p.x * 0.5, p.y * 0.06));
+      c = here.rgb * here.rgb * (0.86 + 0.28 * e.r) * (0.45 + 0.55 * smoothstep(0.05, 0.3, gap)) * (1.0 + 0.25 * smoothstep(0.6, 0.35, gap) * smoothstep(0.2, 0.35, gap));
+      float sun = max(uWay.y, 0.0) * (0.55 + 0.45 * smoothstep(0.35, 0.6, texture2D(uNoise, p * 0.006 + uTime * 0.0015).r)) * (1.0 - 0.75 * smoothstep(0.0, 0.5, tall));
+      gl_FragColor = vec4(tone(throughAir(c * (uSoft * 1.07 + uSunny * sun), vP)), 1.0);
+      #include <colorspace_fragment>
+      return;
+    }
     vec2 q = floor(p / 5.0), f = fract(p / 5.0); float wave = sin(q.x * 0.9 + uTime * 0.7 + sin(q.y * 0.7)) * cos(q.y * 0.8 - uTime * 0.5);
     c = mix(vec3(0.035, 0.24, 0.55), vec3(0.08, 0.42, 0.74), 0.5 + 0.35 * wave + 0.25 * (hash(q) - 0.5)) * (0.86 + 0.14 * step(0.03, min(f.x, f.y)));
     vec3 v = normalize(vP - cameraPosition), r = reflect(v, normalize(vec3(wave * 0.12, 1.0, (hash(q) - 0.5) * 0.16)));
     own = uSunny * 0.5 * pow(max(dot(r, uWay), 0.0), 30.0);
-    gl_FragColor = vec4(tone(throughAir(c * (uSoft + uSunny * 0.6) + own, vP)), 1.0);`));
+    gl_FragColor = vec4(tone(throughAir(c * (uSoft + uSunny * 0.6) + own, vP)), 1.0);`);
+  ground.material.uniforms.uLand = { value: map };
+  group.add(ground);
   return group;
 }
 
@@ -156,7 +174,14 @@ export async function sleepingCat(group, { gloss, matt }, shadows, [x, z] = [11,
   shadows.push({ at: [x, 0.02, z], wide: [8, 8], round: 1, soft: 1, much: 0.5 }, { at: [bx, 0.02, bz], wide: [2.3, 2.3], round: 1, soft: 0.9, much: 0.7 }, { at: [yx, 0.02, yz], wide: [1, 1], round: 1, soft: 1.2, much: 0.7 });
   const cat = new SmallPet(await loadPet('katt'), 'katt', outside, group, { x, z, heading: 0.9, ground: 0.14, size: 15 });
   const eye = new THREE.Vector3(x, 12, z);
-  return (delta) => cat.update(delta * 0.45, eye, { pose: 'lie', closed: true, happy: 0.2, tilt: 0.3 });
+  let time = 0;
+  return (delta) => {
+    cat.update(delta * 0.45, eye, { pose: 'lie', closed: true, happy: 0.2, tilt: 0.3 });
+    // Halen ligger rundt henne, og bare tuppen rører seg litt.
+    time += delta;
+    [[-1.35, 0.5], [-0.1, 0.55], [0, 0.6], [0.05, 0.55 + 0.12 * Math.sin(time * 0.7)]].forEach(([down, round], i) => cat.bend(`Hale${i + 1}`, down, round));
+    cat.root.updateWorldMatrix(true, true);
+  };
 }
 
 // --- Små kratre på månen ---
