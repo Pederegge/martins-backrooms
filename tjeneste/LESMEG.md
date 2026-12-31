@@ -1,6 +1,6 @@
 # Kontoene og topplista for hele verden
 
-Tjenesten ligger på https://scores.apeduction.com (og til videre https://ape-toppliste.apeduction.workers.dev) fra 27.12.2026. Spillet bruker den bare på briller der spillet er åpnet med `?family` én gang, se `verden/familie.js`. Der får tavla i lobbyen knappen «Play the world». Alle andre sender ingenting.
+Tjenesten ligger på https://ape-toppliste.apeduction.workers.dev fra 27.12.2026. Spillet bruker den bare på briller der spillet er åpnet med `?family` én gang, se `verden/familie.js`. Der får tavla i lobbyen knappen «Play the world». Alle andre sender ingenting.
 
 - `tjeneste.js`: tjenesten, en Cloudflare Worker. Den bruker satsene i `verden/satser.js`, de samme som spillet.
 - `bevis.js`: beviset en spiller viser i rommene i `rom/`.

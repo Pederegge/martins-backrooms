@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>APEduction test</title>
+<link rel="icon" href="verden/bilder/ikon-2.webp">
+<!-- Forsiden til testutgaven: én adresse å skrive inn, og så velger man der. Lenkene må holde seg inne i prove/. -->
+<link rel="stylesheet" href="verden/landsbyen.css">
+<style>
+  :root { --forest: url(verden/bilder/side-scene.webp); }
+  body { box-sizing: border-box; min-height: 100dvh; margin: 0; padding: max(12px, env(safe-area-inset-top)) 16px 28px; background: linear-gradient(#2a160433, #2a1604b3), var(--forest) center / cover fixed #4a2c12; }
+  .key { box-sizing: border-box; display: grid; place-content: center; min-height: 84px; margin: 0 0 18px; text-align: center; text-decoration: none; }
+  .key small { display: block; margin-top: 5px; font: 750 16px/1.2 var(--text); }
+  .board .key { color: #3a1a06; }
+  .board h1 { text-align: center; }
+</style>
+</head>
+<body>
+<div class="scene">
+  <img class="logo" src="verden/bilder/side-logo.webp" alt="APEduction" width="720" height="809">
+  <div class="cast"><img src="verden/bilder/side-bo.webp" alt=""><img src="verden/bilder/side-kiki.webp" alt=""><img src="verden/bilder/side-pip.webp" alt=""><img src="verden/bilder/side-ace.webp" alt=""></div>
+</div>
+<main class="board">
+  <h1>Who are you?</h1>
+  <a class="key" id="q2" href="lett/">Player in Quest 2<small>Lighter graphics</small></a>
+  <a class="key" id="tv" href="tv/">TV boss on a phone<small>Run the show with the room code</small></a>
+  <a class="key" id="full" href="verden/">Player on a computer or Quest 3<small>Full graphics</small></a>
+</main>
+</body>
+</html>

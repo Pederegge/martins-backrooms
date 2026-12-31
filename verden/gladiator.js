@@ -43,11 +43,10 @@ export const MIDDLE = { x: (START.x + 0.5) * CELL, z: ((INSIDE[0] + INSIDE[1]) /
 const SAVED = 'apeduction.gladiator';
 
 // Hva hvert slag teller i en bølge, og hvilken bølge det kan komme fra.
-export const FOES = {
+const FOES = {
   sagmann: { cost: 2, from: 6 }, mutant: { cost: 2, from: 4 },
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
   spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
-  vakt: { cost: 2, from: Infinity }, // kommer bare når Produsenten har den, se tvarena.js
 };
 const ALONE = { mutant: 5, sagmann: 8 }; // bare én av hver om gangen fram til denne bølgen
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
@@ -60,7 +59,6 @@ const GUNMAN = 'miniboss'; // han skyter med blasteren du får. Han er bygget av
 const CHIEFS = [
   { kind: GUNMAN, blows: TOUGH[0] + TOUGH[1] }, null, null, { kind: 'golemboss', blows: 16 }, { kind: 'krabbeboss', blows: 17 }, { kind: 'edderkoppboss', blows: 18 }, { kind: 'bukkboss', blows: 21 }, { kind: 'bamseboss', blows: 22 }, { kind: 'ormboss', blows: 26 }, { kind: 'flaggermusboss', blows: 27 }, { kind: 'romboss', blows: 29 }, { kind: 'kjempeboss', blows: 36 }, { kind: 'titan', blows: 80 }, { kind: 'kraken', blows: 66 },
 ];
-export const blowsOf = (kind, wave) => (BIGGEST[kind] ? BIGGEST[kind][Math.min(1, Math.max(0, wave / BOSS - 2))] : Math.min([12, 24][wave / BOSS - 1] ?? 99, CHIEFS.find((c) => c?.kind === kind).blows)); // når Produsenten velger bossen. De første gangene tåler den mindre
 const BIGGEST = { titan: [46, 54], kraken: [36, 44] }; // slagene de tåler på bølge 10 og på bølge 15
 const MET = 'apeduction.sistekjempe';
 export const HUGE = { titan: Colossus, kraken: Deep };
@@ -96,13 +94,13 @@ export function chiefOf(wave, bodies, random = Math.random, met = 'titan') {
 }
 
 // Fiendene i en bølge, i den rekkefølgen de kommer. To like kommer sjelden etter hverandre, og bossen kommer sist.
-// ready er slagene som er hentet. booked er at Produsenten har valgt dem, og da kan de komme før de ellers gjør. Se tvarena.js.
-export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES)), chief = GUNMAN, more = MORE, bearer = false, booked = false) {
-  const boss = wave % BOSS === 0 && (chief !== GUNMAN || ready.has('sag') || booked); // miniboss er bygget av den med saga
+// ready er slagene som er hentet.
+export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(FOES)), chief = GUNMAN, more = MORE, bearer = false) {
+  const boss = wave % BOSS === 0 && (chief !== GUNMAN || ready.has('sag')); // miniboss er bygget av den med saga
   let left = (3 + 1.8 * (wave - 1)) * more;
   const kinds = [];
   if (boss) left = (2.5 * (wave / BOSS) * more - 0.5) * (chief in HUGE ? 0.6 : 1); // rundt de største må det være plass
-  else if (!booked) {
+  else {
     // Et nytt slag er alltid med den første gangen det kan komme. De første bølgene får bare ett av dem, så de ikke blir hardere.
     for (const k of Object.keys(FOES)) {
       if (FOES[k].from !== wave || !ready.has(k) || FOES[k].cost > left) continue;
@@ -113,8 +111,7 @@ export function foesOf(wave, random = Math.random, ready = new Set(Object.keys(F
   }
   while (left >= 1) {
     const spits = kinds.filter((k) => k === 'spytter').length;
-    const free = [...ready].filter((k) => (booked || FOES[k].from <= wave) && FOES[k].cost <= left && !(k === 'spytter' && spits > 1) && !(wave < ALONE[k] && kinds.includes(k)));
-    if (!free.length) { if (!kinds.length) kinds.push('vanlig'); break; }
+    const free = [...ready].filter((k) => FOES[k].from <= wave && FOES[k].cost <= left && !(k === 'spytter' && spits > 1) && !(wave < ALONE[k] && kinds.includes(k)));
     // Trekker to og tar den tyngste, så de små blir sjeldnere etter hvert.
     const [a, b] = [0, 1].map(() => free[Math.floor(random() * free.length)]);
     const kind = wave > 5 && FOES[b].cost > FOES[a].cost ? b : a;
@@ -399,7 +396,7 @@ export class Gladiator {
   rest(seconds) {
     this.waited = 0;
     this.state = 'pause';
-    this.wait = Math.max(seconds, this.booker?.waits ?? 0);
+    this.wait = seconds;
     this.cheer(4);
   }
 
@@ -411,11 +408,10 @@ export class Gladiator {
     this.wave++;
     if (!company) tide.set(0);
     const boss = this.wave % BOSS === 0;
-    this.chief = boss ? this.booker?.chief(this.wave, company) ?? chiefOf(this.wave, company ? new Set([...this.bodies].filter((k) => !(k in HUGE))) : this.bodies, Math.random, this.met) : null;
+    this.chief = boss ? chiefOf(this.wave, company ? new Set([...this.bodies].filter((k) => !(k in HUGE))) : this.bodies, Math.random, this.met) : null;
     if (boss) this.chief = { ...this.chief, blows: this.chief.blows * rules().tough * (1 + TEAM.gladiator.boss * others) };
     if (this.wave === 2 * BOSS && this.chief.kind in HUGE) try { localStorage.setItem(MET, this.chief.kind); } catch { /* da kommer den samme først neste gang */ }
-    const booked = this.booker?.picks() ?? null; // Produsenten kan ha valgt hvem som kommer
-    const kinds = foesOf(this.wave, Math.random, booked ?? this.kinds, this.chief?.kind, company ? TEAM.gladiator.foes * (others + 1) * tide.foes : MORE, this.shieldless && this.kinds.has('skjold'), Boolean(booked));
+    const kinds = foesOf(this.wave, Math.random, this.kinds, this.chief?.kind, company ? TEAM.gladiator.foes * (others + 1) * tide.foes : MORE, this.shieldless && this.kinds.has('skjold'));
     this.open(this.chief);
     this.huge?.clear();
     this.huge = this.giants[this.chief?.kind] ?? null;
@@ -465,7 +461,7 @@ export class Gladiator {
     this.cheer(7);
     this.score();
     this.shut = true;
-    const what = this.prize || this.gunman || (this.wave === BOSS && !game.blaster.owned) ? 'blaster' : prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
+    const what = this.prize || this.gunman ? 'blaster' : prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
     this.bowed ||= what === 'bue';
     this.prize ??= quest.addItem(what, this.spot, what === 'evne' ? this.newSkill() : undefined);
     // Kommer figuren hans sent, venter skjoldet til en bølge der han er med.
